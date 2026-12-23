@@ -91,6 +91,13 @@
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>
 
+    <!-- 対局の記録 -->
+    <dialog id="log" class="sheet">
+        <h2 tabindex="-1" autofocus>記録</h2>
+        <ol id="log-list" class="log-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
     <!-- ギズモの説明 -->
     <dialog id="card-detail" class="sheet card-detail">
         <div id="card-detail-body"></div>
@@ -144,7 +151,7 @@
             <div data-pic="end"></div>
             <p>点は、ギズモの点と得点チップの合計です。同点なら、建てた枚数が多い人、残りのエネルギーが多い人、最初の手番の人から遠い人の順に勝ちです。</p>
             <h3>操作</h3>
-            <p>カード・山札・エネルギーをタップして選び、下のボタンで行動します。光っているカードは、今建てられるものです。連鎖の番では、働いたギズモを選び、光っている相手（エネルギー・カード・山札）をタップします。機械の札をタップすると、説明が出ます。</p>
+            <p>カード・山札・エネルギーをタップして選び、下のボタンで行動します。光っているカードは、今建てられるものです。連鎖の番では、働いたギズモを選び、光っている相手（エネルギー・カード・山札）をタップします。カードと山札は、もう一度押すかボタンで決めます。下の1行を押すと記録が見られます。機械の札をタップすると、説明が出ます。</p>
         </div>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>

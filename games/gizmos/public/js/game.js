@@ -427,6 +427,8 @@ export default class Game {
             if (this.phase === 'research' || this.phase === 'end') return;
             const usable = this.usablePending();
             if (usable.length === 0) {
+                // 使えないまま残ったギズモは、理由を出して飛ばす
+                this.pending.forEach(entry => this.emit({ type: 'skip', seat: this.current, gizmo: entry.gizmo, reason: this.useProblem(this.current, entry) }));
                 this.pending = [];
                 this.endTurn();
                 return;
@@ -686,6 +688,15 @@ export default class Game {
 
 // 選ぶ必要のない効果（自動で使う）
 export const isAutomatic = (effect) => effect.kind === 'draw' || effect.kind === 'vp';
+
+// 順位の1位と2位を分けたもの（点が違えば null）。ranked は順位の順で、points・built・energy を持つ
+export function decidedBy(ranked) {
+    const [first, second] = ranked;
+    if (!second || first.points !== second.points) return null;
+    if (first.built.length !== second.built.length) return '建てた枚数が多い';
+    if (countEnergy(first.energy) !== countEnergy(second.energy)) return '残りのエネルギーが多い';
+    return '最初の手番の人から遠い';
+}
 
 // 順位：点・建てた枚数・残りのエネルギー・最初の手番の人から遠い順
 export function rankPlayers(players, startPlayer) {

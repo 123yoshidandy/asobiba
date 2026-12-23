@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game, {
+    decidedBy,
     CARDS, COLORS, countEnergy, limitsOf, pointsOf, costFor, rankPlayers, END_GIZMOS
 } from '../public/js/game.js';
 import { STARTING_CARDS } from '../public/js/cards.js';
@@ -434,5 +435,26 @@ describe('操作の入口', () => {
 
     it('すべての色が4色そろっている', () => {
         expect(COLORS).toEqual(['red', 'yellow', 'blue', 'black']);
+    });
+});
+
+describe('飛ばしたギズモと同点の決め手', () => {
+    it('使えないまま残ったギズモは、理由をつけた出来事を出して飛ばす', () => {
+        const game = new Game(players(2), { seed: 1, startPlayer: 0 });
+        game.phase = 'chain';
+        const gizmo = CARDS.find(c => c.effect?.kind === 'pick').id;
+        game.pending = [{ gizmo, left: 1 }];
+        game.players[0].energy = energy({ red: 5 });
+        game.settle();
+        expect(game.events.find(e => e.type === 'skip')).toMatchObject({ seat: 0, gizmo, reason: 'エネルギーが上限です' });
+        expect(game.current).toBe(1);
+    });
+
+    it('点が同じときは、枚数・エネルギー・手番の順で決め手を返す', () => {
+        const p = (points, built, red) => ({ points, built: Array(built).fill(0), energy: energy({ red }) });
+        expect(decidedBy([p(10, 5, 1), p(9, 9, 9)])).toBeNull();
+        expect(decidedBy([p(10, 5, 1), p(10, 4, 3)])).toBe('建てた枚数が多い');
+        expect(decidedBy([p(10, 5, 3), p(10, 5, 1)])).toBe('残りのエネルギーが多い');
+        expect(decidedBy([p(10, 5, 1), p(10, 5, 1)])).toBe('最初の手番の人から遠い');
     });
 });

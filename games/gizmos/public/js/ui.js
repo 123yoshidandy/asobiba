@@ -3,7 +3,7 @@
  * 画面はビューだけを見て描く。操作は controller.send() に送る
  */
 
-import { CARDS, COLORS, LEVELS, TYPE_NAMES, costFor, convertersOf, countEnergy, isAutomatic, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { CARDS, COLORS, LEVELS, TYPE_NAMES, costFor, convertersOf, countEnergy, isAutomatic, decidedBy, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { TYPES } from './cards.js';
 import { spendOptions } from './payment.js';
 import { cardText, cardTitle, effectText } from './card-text.js';
@@ -24,6 +24,7 @@ const SETTINGS_KEY = 'gizmos.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const AUTO_PASS_DELAY_MS = 600;
 const RESULT_DELAY_MS = 1200;
+const GUARD_MS = 450; // 欄や窓が切り替わった直後の二度押しで、同じ所に出る「終える」「取らない」を押さないように待つ
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -73,6 +74,8 @@ export default class UI {
         this.payIndex = 0;        // 選んだ払い方
         this.chainGizmo = null;   // 連鎖で使うギズモ
         this.researchCard = null; // 研究で選んだカード
+        this.chainTarget = null;  // 連鎖で保管・建てる・研究する相手（selection と同じ形。2回目かボタンで決める）
+        this.guardUntil = 0;      // これより前の二度押しになる操作は受け付けない（performance.now の時刻）
         this.lastSeq = 0;         // 演出を済ませたイベントの番号
         this.autoTimer = null;
         this.cancelResult = null;
@@ -169,7 +172,7 @@ export default class UI {
         this.controller = null;
         clearTimeout(this.autoTimer);
         this.cancelResult?.();
-        ['#result', '#research', '#player-detail', '#card-detail'].forEach(id => { if ($(id).open) $(id).close(); });
+        ['#result', '#research', '#player-detail', '#card-detail', '#log'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
     clearChoices() {
@@ -177,6 +180,12 @@ export default class UI {
         this.payIndex = 0;
         this.chainGizmo = null;
         this.researchCard = null;
+        this.chainTarget = null;
+    }
+
+    // 切り替わった直後の、指やマウスの操作か（キーボードは detail が 0 なので待たせない）
+    guarded(event) {
+        return event.detail > 0 && performance.now() < this.guardUntil;
     }
 
     // ---- 固定の部品 ----
@@ -242,9 +251,9 @@ export default class UI {
         $('#hint').addEventListener('click', () => this.showHint());
         $('#display').addEventListener('click', (event) => {
             const deck = event.target.closest('[data-deck]');
-            if (deck) return this.tapDeck(Number(deck.dataset.deck));
+            if (deck) return this.tapDeck(Number(deck.dataset.deck), event);
             const card = event.target.closest('.card[data-card]');
-            if (card) this.tapCard(Number(card.dataset.card), 'display');
+            if (card) this.tapCard(Number(card.dataset.card), 'display', event);
         });
         $('#row').addEventListener('click', (event) => {
             const slot = event.target.closest('[data-pick]');
@@ -252,7 +261,7 @@ export default class UI {
         });
         $('#me').addEventListener('click', (event) => {
             const card = event.target.closest('.card[data-card]');
-            if (card) return this.tapCard(Number(card.dataset.card), 'archive');
+            if (card) return this.tapCard(Number(card.dataset.card), 'archive', event);
             const tile = event.target.closest('[data-tile]');
             if (tile) this.showCardDetail(Number(tile.dataset.tile));
         });
@@ -267,6 +276,7 @@ export default class UI {
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
             if (!button || button.disabled) return;
+            if (button.dataset.act === 'stop' && this.guarded(event)) return;
             this.act(button.dataset.act, button.dataset);
         });
         $('#research').addEventListener('click', (event) => {
@@ -277,6 +287,7 @@ export default class UI {
                 return this.renderResearch();
             }
             const button = event.target.closest('button[data-act]');
+            if (button?.dataset.act === 'r-skip' && this.guarded(event)) return;
             if (button && !button.disabled) this.act(button.dataset.act, button.dataset);
         });
 
@@ -328,10 +339,11 @@ export default class UI {
         return CARDS[this.chainGizmo].effect.kind;
     }
 
-    tapCard(card, source) {
+    tapCard(card, source, event) {
         const effect = this.chainEffect();
-        if (effect === 'file' && source === 'display') return this.useChain({ card });
-        if (effect === 'freeBuild' && CARDS[card].level === 1) return this.useChain({ card });
+        if ((effect === 'file' && source === 'display') || (effect === 'freeBuild' && CARDS[card].level === 1)) {
+            return this.aimChain({ kind: 'card', card, source }, event);
+        }
         if (!this.myTurn()) {
             if (source === 'display') this.showCardDetail(card);
             return;
@@ -346,21 +358,43 @@ export default class UI {
     tapSlot(slot) {
         if (this.view.row[slot] === null) return;
         if (this.chainEffect() === 'pick') return this.useChain({ slot });
-        if (!this.myTurn() || storageRoom(this.me) <= 0) return;
+        if (!this.myTurn()) return;
+        if (storageRoom(this.me) <= 0) return this.toast(`エネルギーが上限です（${this.me.limits.storage}個まで）`);
         const same = this.selection?.kind === 'slot' && this.selection.slot === slot;
         music.play(same ? 'cancel' : 'select');
         this.selection = same ? null : { kind: 'slot', slot };
         this.render();
     }
 
-    tapDeck(level) {
+    tapDeck(level, event) {
         if (this.view.deckCounts[level] === 0) return;
-        if (this.chainEffect() === 'research') return this.useChain({ level });
-        if (!this.myTurn() || this.me.blocked.research) return;
+        if (this.chainEffect() === 'research') return this.aimChain({ kind: 'deck', level }, event);
+        if (!this.myTurn()) return;
+        if (this.me.blocked.research) return this.toast('もう研究できません');
         const same = this.selection?.kind === 'deck' && this.selection.level === level;
         music.play(same ? 'cancel' : 'select');
         this.selection = same ? null : { kind: 'deck', level };
         this.render();
+    }
+
+    // 連鎖で保管・建てる・研究する相手を選ぶ。選んである相手をもう一度押すと決める
+    aimChain(target, event) {
+        const now = this.chainTarget;
+        if (now && now.kind === target.kind && now.card === target.card && now.level === target.level) {
+            if (!this.guarded(event)) this.confirmChain();
+            return;
+        }
+        music.play('select');
+        this.chainTarget = target;
+        this.guardUntil = performance.now() + GUARD_MS;
+        this.render();
+    }
+
+    confirmChain() {
+        const target = this.chainTarget;
+        if (!target) return;
+        this.chainTarget = null;
+        this.useChain(target.kind === 'deck' ? { level: target.level } : { card: target.card });
     }
 
     useChain(target) {
@@ -380,6 +414,8 @@ export default class UI {
         if (action === 'cancel') {
             music.play('cancel');
             this.selection = null;
+            this.chainTarget = null;
+            this.guardUntil = performance.now() + GUARD_MS; // 「×」の所に「終える」が出る
             return this.render();
         }
         if (action === 'pay') {
@@ -394,10 +430,13 @@ export default class UI {
             if (options.length === 0) return;
             return this.send({ type: 'build', card: sel.card, spend: options[this.payIndex % options.length].spend });
         }
+        if (action === 'confirm') return this.confirmChain();
+        if (action === 'log') return this.showLog();
         if (action === 'chain') {
             const gizmo = Number(data.gizmo);
             if (isAutomatic(CARDS[gizmo].effect)) return this.send({ type: 'use', gizmo });
-            this.chainGizmo = this.chainGizmo === gizmo ? null : gizmo;
+            if (this.chainGizmo !== gizmo) this.chainTarget = null;
+            this.chainGizmo = gizmo; // 選んでいるものをもう一度押しても、外さない
             return this.render();
         }
         if (action === 'stop') return this.send({ type: 'stop' });
@@ -418,7 +457,9 @@ export default class UI {
         if (!this.controller) return;
         const view = this.controller.getView();
         const before = captureAnchors();
+        const moved = this.view?.phase !== view.phase || (view.events.at(-1)?.seq ?? 0) > this.lastSeq;
         this.view = view;
+        if (moved && view.phase === 'chain') this.guardUntil = performance.now() + GUARD_MS;
         this.validateChoices();
 
         this.renderOpponents();
@@ -453,6 +494,15 @@ export default class UI {
         if (this.myTurn('chain') && this.chainGizmo === null) {
             const choices = view.pending.filter(p => !p.auto);
             if (choices.length === 1) this.chainGizmo = choices[0].gizmo;
+        }
+        const aim = this.chainTarget;
+        if (aim) {
+            const effect = this.chainEffect();
+            const ok = aim.kind === 'deck'
+                ? effect === 'research' && view.deckCounts[aim.level] > 0
+                : (effect === 'file' || effect === 'freeBuild')
+                    && (aim.source === 'archive' ? this.me.archive.includes(aim.card) : displayCards(view).includes(aim.card));
+            if (!ok) this.chainTarget = null;
         }
         if (!this.myTurn('research') || !view.research?.cards?.includes(this.researchCard)) this.researchCard = null;
     }
@@ -540,7 +590,7 @@ export default class UI {
         const me = this.me;
         const mine = this.myTurn();
         const effect = this.chainEffect();
-        const sel = this.selection;
+        const sel = this.chainTarget ?? this.selection;
         const final = view.finalRound && view.phase !== 'end' ? '<span class="final-badge">最後の巡</span>' : '';
         $('#display').innerHTML = [3, 2, 1].map(level => {
             const deckTarget = effect === 'research' || (mine && !me.blocked.research);
@@ -579,7 +629,7 @@ export default class UI {
         const me = this.me;
         const active = view.current === view.you && view.phase !== 'end';
         const mine = this.myTurn();
-        const sel = this.selection;
+        const sel = this.chainTarget ?? this.selection;
         const pending = new Set(view.current === view.you ? view.pending.map(p => p.gizmo) : []);
         const used = new Set(view.current === view.you ? view.used : []);
         const energy = COLORS.map(c => `<span class="me-e" data-me-color="${c}">${sphere(c, { n: me.energy[c], cls: me.energy[c] === 0 ? 'empty' : '' })}</span>`).join('');
@@ -634,7 +684,9 @@ export default class UI {
         const sel = this.selection;
         const cancel = '<button class="btn small ghost" data-act="cancel" aria-label="やめる">×</button>';
         let html;
-        if (this.myTurn('chain')) {
+        if (this.myTurn('chain') && this.chainTarget) {
+            html = chainTargetHtml(this.chainTarget, this.chainEffect(), Math.min(me.limits.research, view.deckCounts[this.chainTarget.level] ?? 0), cancel);
+        } else if (this.myTurn('chain')) {
             const chips = view.pending.map(p => {
                 const chosen = this.chainGizmo === p.gizmo;
                 const left = p.left === 1 && CARDS[p.gizmo].effect.amount === 2 ? '（あと1回）' : '';
@@ -648,8 +700,11 @@ export default class UI {
             const fileable = sel.source === 'display' && canArchive(me);
             const spend = pay ? spendHtml(pay.spend) : '';
             const change = options.length > 1 ? `<button class="btn tiny ghost" data-act="pay" aria-label="払い方を変える">${icon('convert')}</button>` : '';
+            // できない理由は、払い方の行に出す
+            const why = [pay ? '' : shortageText(me, sel.card, sel.source), sel.source === 'display' && !fileable ? fileText(me) : ''].filter(Boolean).join('・');
+            const reason = why ? `<span class="act-why">${why}</span>` : '';
             html = `<span class="act-card">${cardHtml(sel.card, { cls: 'tiny' })}</span>
-                <span class="act-text">${escapeHtml(cardText(sel.card))}${pay ? `<span class="act-pay">${spend}${change}</span>` : ''}</span>
+                <span class="act-text">${escapeHtml(cardText(sel.card))}${pay || why ? `<span class="act-pay">${pay ? `${spend}${change}` : ''}${reason}</span>` : ''}</span>
                 <button class="btn small primary" data-act="build" ${pay ? '' : 'disabled'}>建てる</button>
                 ${sel.source === 'display' ? `<button class="btn small secondary" data-act="file" ${fileable ? '' : 'disabled'}>保管</button>` : ''}${cancel}`;
         } else if (sel?.kind === 'slot') {
@@ -662,7 +717,7 @@ export default class UI {
         } else {
             // 何も選んでいないときは、最後の出来事を1行で控えめに出す
             const last = view.logs.at(-1) ?? '';
-            html = `<span class="act-log">${escapeHtml(last)}</span>`;
+            html = last ? `<button type="button" class="act-log" data-act="log" title="記録を見る">${escapeHtml(last)}</button>` : '';
         }
         $('#actions').innerHTML = html;
     }
@@ -686,14 +741,19 @@ export default class UI {
             const options = payOptions(view, me, card, 'research');
             const pay = options.length > 0 ? options[this.payIndex % options.length] : null;
             const change = options.length > 1 ? `<button class="btn tiny ghost" data-act="pay" aria-label="払い方を変える">${icon('convert')}</button>` : '';
-            $('#research-text').innerHTML = `<b>${escapeHtml(cardTitle(card))}</b><br>${escapeHtml(cardText(card))}${pay ? `<span class="act-pay">${spendHtml(pay.spend)}${change}</span>` : ''}`;
+            const why = [pay ? '' : shortageText(me, card, 'research'), canArchive(me) ? '' : fileText(me)].filter(Boolean).join('・');
+            $('#research-text').innerHTML = `<b>${escapeHtml(cardTitle(card))}</b><br>${escapeHtml(cardText(card))}${pay ? `<span class="act-pay">${spendHtml(pay.spend)}${change}</span>` : ''}${why ? `<br><span class="act-why">${why}</span>` : ''}`;
             buttons = `<button class="btn small primary" data-act="r-build" ${pay ? '' : 'disabled'}>建てる</button>
                 <button class="btn small secondary" data-act="r-file" ${canArchive(me) ? '' : 'disabled'}>保管</button>`;
         } else {
             $('#research-text').textContent = '1枚を選んで、建てるか保管します';
         }
-        $('#research-buttons').innerHTML = `${buttons}<button class="btn small ghost" data-act="r-skip">取らない</button>`;
-        if (!dialog.open) dialog.showModal();
+        // 「取らない」は、ほかのボタンと離して左に置く
+        $('#research-buttons').innerHTML = `<button class="btn small ghost" data-act="r-skip">取らない</button>${buttons}`;
+        if (!dialog.open) {
+            this.guardUntil = performance.now() + GUARD_MS;
+            dialog.showModal();
+        }
     }
 
     // ---- ダイアログ ----
@@ -721,6 +781,11 @@ export default class UI {
         $('#player-detail').showModal();
     }
 
+    showLog() {
+        $('#log-list').innerHTML = [...this.view.logs].reverse().map(line => `<li>${escapeHtml(line)}</li>`).join('');
+        $('#log').showModal();
+    }
+
     // ローカル対戦（人1人と CPU）の結果を、ログインしている人の記録に送る。オンライン対戦はサーバーが記録する
     // id はシードから作る（同じ対戦を2回数えない）
     recordLocalResult(view) {
@@ -737,10 +802,11 @@ export default class UI {
         if (!view || view.phase !== 'end') return;
         const order = rankView(view);
         const youWon = view.winners.includes(view.you);
+        const tie = decidedBy(order);
         $('#result-title').textContent = youWon ? 'あなたの勝ち' : `${view.players[view.winners[0]].name}の勝ち`;
         $('#result-list').innerHTML = order.map(p => `<li class="${view.winners.includes(p.id) ? 'winner' : ''}">
             <span class="r-name">${escapeHtml(p.name)}</span><span class="r-pts"><b>${p.points}</b>点</span>
-            <span class="r-sub">ギズモ${p.built.length}枚・得点チップ${p.vp}・残り${countEnergy(p.energy)}個</span></li>`).join('');
+            <span class="r-sub">カード${p.points - p.vp}点＋チップ${p.vp}点・ギズモ${p.built.length}枚・残り${countEnergy(p.energy)}個${tie && view.winners.includes(p.id) ? `・同点は${tie}人の勝ち` : ''}</span></li>`).join('');
         $('#result').showModal();
     }
 
@@ -758,6 +824,24 @@ const sphereName = (color) => ({ red: '赤', yellow: '黄', blue: '青', black: 
 function spendHtml(spend) {
     const list = COLORS.flatMap(c => Array.from({ length: spend[c] }, () => sphere(c, { cls: 'dot' }))).join('');
     return list || '<b class="free">無料</b>';
+}
+
+// 建てられない理由と、保管できない理由
+function shortageText(me, id, source) {
+    const card = CARDS[id];
+    return `${card.color === 'any' ? 'エネルギー' : sphereName(card.color)}が足りない（${costFor(me, card, source)}個必要）`;
+}
+
+const fileText = (me) => (me.blocked.file ? 'もう保管できない' : '保管庫がいっぱい');
+
+// 連鎖で相手を選んだあとの欄
+function chainTargetHtml(target, effect, count, cancel) {
+    const deck = target.kind === 'deck';
+    const picture = deck ? cardBackHtml(target.level, { cls: 'tiny' }) : cardHtml(target.card, { cls: 'tiny' });
+    const text = deck ? `${count}枚引いて、1枚を建てるか保管する` : escapeHtml(cardText(target.card));
+    const label = deck ? '研究' : effect === 'file' ? '保管' : '建てる';
+    return `<span class="act-card">${picture}</span><span class="act-text">${text}</span>
+        <button class="btn small primary" data-act="confirm">${label}</button>${cancel}`;
 }
 
 function chainHint(kind) {
