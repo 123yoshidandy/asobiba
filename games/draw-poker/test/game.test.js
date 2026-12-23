@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game, {
-    DECK, ANTE, BET_UNITS, MAX_RAISES, START_CHIPS, HAND_NAMES, evaluate, splitPots, normalizeHands, maxDraw
+    DECK, ANTE, BET_UNITS, MAX_RAISES, START_CHIPS, HAND_NAMES, evaluate, splitPots, splitResult, normalizeHands, maxDraw
 } from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
 import { players, makeGame, setup, run, playToEnd, totalChips, TOTAL, snapshot } from './helpers.js';
@@ -396,5 +396,22 @@ describe('記録からの再現', () => {
     it('再現できない記録は投げる', () => {
         const saved = makeGame(43).persist();
         expect(() => Game.replay(saved.players, saved.options, [{ playerId: 3, command: { type: 'check' } }])).toThrow('再現できませんでした');
+    });
+});
+
+describe('戻る分', () => {
+    const players = [{ id: 0, total: 25 }, { id: 1, total: 35 }];
+
+    it('受ける人のいない上のポットは、勝ちに数えない', () => {
+        const split = splitResult({ pots: [{ amount: 50, winners: [0] }, { amount: 10, winners: [1] }], payouts: { 0: 50, 1: 10 } }, players);
+        expect(split.winners).toEqual([0]);
+        expect(split.won).toEqual({ 0: 50, 1: 0 });
+        expect(split.refund).toEqual({ seat: 1, amount: 10 });
+    });
+
+    it('ポットを分けたときは、返す分にしない', () => {
+        const split = splitResult({ pots: [{ amount: 60, winners: [0, 1] }], payouts: { 0: 30, 1: 30 } }, players);
+        expect(split.winners).toEqual([0, 1]);
+        expect(split.refund).toBeNull();
     });
 });

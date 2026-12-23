@@ -70,6 +70,12 @@ export default class LocalGameController {
         this.scheduleCpu();
     }
 
+    // 自分が抜けたあと：CPU の手の間だけを詰めて、終局まで進める（打つ手と乱数の使い方は変えない）
+    skipToEnd() {
+        this.fast = true;
+        this.scheduleCpu();
+    }
+
     // 手番の CPU を、間を置いて動かす。例外が出ても必ず次を予約する
     scheduleCpu() {
         this.cancelCpu?.();
@@ -78,7 +84,7 @@ export default class LocalGameController {
         const last = this.game.events.at(-1)?.type;
         const delay = min + Math.random() * (max - min) + (AFTER_MS[last] ?? 0);
         if (this.stallGuard.stopped(this.game)) return;
-        this.cancelCpu = Motion.afterIdle(() => {
+        const step = () => {
             const before = this.game.commands.length;
             try {
                 const seat = cpuActors(this.game)[0];
@@ -94,7 +100,14 @@ export default class LocalGameController {
                     this.scheduleCpu();
                 }
             }
-        }, delay);
+        };
+        if (this.fast) {
+            // 再生の待ち（Motion）にも合わせない
+            const timer = setTimeout(step, 0);
+            this.cancelCpu = () => clearTimeout(timer);
+            return;
+        }
+        this.cancelCpu = Motion.afterIdle(step, delay);
     }
 
     save() {
