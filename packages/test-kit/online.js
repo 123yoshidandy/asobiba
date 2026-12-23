@@ -157,6 +157,23 @@ export function testOnline({ definition, suggest = null, pick = null, humans = 2
             expect(largest, `届いたメッセージの最大 ${largest} バイトが 128KB を超える`).toBeLessThanOrEqual(128 * 1024);
         }, TIMEOUT_MS);
 
+        // ログを上限で前から捨てるゲームで、mark を配列の長さにすると、上限に届いたあと新しい行が届かなくなる
+        it.runIf(Boolean(definition.mark))('ログが上限を超えても、mark より後の新しい行が届く', async () => {
+            const server = createTestServer(definition, { seed });
+            const clients = await startRoom(server);
+            const room = await roomOf(server, clients);
+            const game = definition.restore ? definition.restore(structuredClone(room.game), room) : structuredClone(room.game);
+            if (typeof game.log !== 'function') return;
+            const last = () => (game.logs ?? game.state?.logs ?? []).at(-1);
+            for (let i = 0; i < 1500; i++) game.log(`共通の検査 ${i}`);
+            const since = definition.mark(game);
+            const before = last();
+            game.log('共通の検査の新しい行');
+            if (last() === before) return; // log() の引数の形が違うゲームは、ここでは調べない
+            const view = definition.view(game, 0, { since, room });
+            if (Array.isArray(view.logs)) expect(view.logs.length).toBeGreaterThan(0);
+        });
+
         it('接続が切れても、トークンで同じ席に戻り、対戦の続きが届く', async () => {
             const server = createTestServer(definition, { seed });
             const clients = await startRoom(server);
