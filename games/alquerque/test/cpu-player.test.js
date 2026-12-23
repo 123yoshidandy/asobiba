@@ -4,6 +4,7 @@ import { chooseMove, decide, normalizeLevel, CPU_LEVELS, LEVELS } from '../publi
 import { analyze, WIN } from '../public/js/engine.js';
 import { FIRST, legalMoves, positionKey, boardAfter } from '../public/js/rules.js';
 import { playMatch, runMatches } from '../scripts/cpu-match.mjs';
+import { createRandom } from '../public/js/random.js';
 import { newGame, boardOf, sq, pathOf, gameWith } from './helpers.js';
 
 const viewOf = (board, current = 0, extra = {}) => createGameView(gameWith(board, { current, ...extra }), current);
@@ -117,5 +118,30 @@ describe('評価と読み', () => {
         expect(r.depth).toBeLessThan(30);
         expect(r.nodes).toBeGreaterThan(0);
         expect(sq([2, 2])).toBe(12);
+    });
+});
+
+describe('ふつうの見落とし', () => {
+    it('ふつうは、ときどき読みが指さない手を指す（見落とし）', () => {
+        const game = newGame([false, false]);
+        const random = createRandom(15);
+        for (let i = 0; i < 4; i++) {
+            const moves = game.moves();
+            const m = moves[Math.floor(random() * moves.length)];
+            game.applyCommand(game.current, { type: 'move', path: m.path });
+        }
+        const view = createGameView(game, game.current);
+        const picks = () => Array.from({ length: 200 }, (_, n) => JSON.stringify(decide({ ...view, ply: n }, 'normal')));
+        const { slip } = LEVELS.normal;
+        let read;
+        try {
+            LEVELS.normal.slip = 0;
+            read = new Set(picks());
+        } finally {
+            LEVELS.normal.slip = slip;
+        }
+        const missed = picks().filter(c => !read.has(c)).length;
+        expect(missed).toBeGreaterThan(0);
+        expect(missed).toBeLessThan(140);
     });
 });
