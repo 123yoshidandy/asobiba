@@ -13,7 +13,8 @@
  *   終わりまでの手番を超える計画は、つなぎきれない見込みが高いので低く見る
  *
  * 強さ：やさしい（easy）・ふつう（normal）・つよい（strong）。やさしいは、約85%、できる手から無作為に選ぶ（残りはふつうと同じ）。
- * つよいは、ふつうに加えて、表の機関車をほとんど取らず（1枚で手番が終わるため）、2枚引ける手番を活かす
+ * ふつうは、ときどき（2割の番）、計画にない3両以上の路線が払えると、つい引いてしまう（列車とカードを無駄にする）
+ * つよいは、このうっかりがなく、表の機関車をほとんど取らず（1枚で手番が終わるため）、2枚引ける手番を活かす
  * CPU の判断にはゲームの乱数を使わない（記録の再現がずれるため）。状態から作った別の乱数を使う
  */
 
@@ -33,7 +34,7 @@ export const LEVELS = {
     // faceUp：表のカードを見る割合、ticketTrains・ticketTurns：新しい目的地を引く、自分の列車の数と終わりまでの手番の見込み（0 なら引かない）
     // turnValue：手番1回の重み（点）
     // farm：目的地をつないだあと、長い路線を狙ってカードを集めるか
-    normal: { faceUp: 1, ticketTrains: 28, ticketTurns: 24, turnValue: 4, farm: true, noise: 0.2 },
+    normal: { faceUp: 1, ticketTrains: 28, ticketTurns: 24, turnValue: 4, farm: true, noise: 0.2, stray: 0.2 }, // stray：計画にない長い路線を、つい引いてしまう割合（ふつうだけ。ヒントでは入れない）
     strong: { faceUp: 1, ticketTrains: 28, ticketTurns: 24, turnValue: 4, farm: true, noise: 0.2, loco: 0.2 }
 };
 
@@ -216,7 +217,7 @@ function randomCommand(view, random) {
 }
 
 // ビューから、次の操作を1つ決める（手番でなければ null）
-export function chooseCommand(view, level = 'normal', random = viewRandom(view)) {
+export function chooseCommand(view, level = 'normal', random = viewRandom(view), careless = true) {
     if (view.phase === 'end' || !view.actors.includes(view.you)) return null;
     level = normalizeLevel(level);
     if (level === 'easy' && random() >= EASY_SENSIBLE) {
@@ -224,6 +225,8 @@ export function chooseCommand(view, level = 'normal', random = viewRandom(view))
         if (command) return command;
     }
     const conf = level === 'easy' ? LEVELS.normal : LEVELS[level];
+    // うっかり（ふつうだけ。ヒントでは入れない）
+    const slip = (rate) => careless && !!rate && random() < rate;
     const me = view.players[view.you];
     if (me.offered) return { type: 'keep', tickets: chooseTickets(view, me, conf, random) };
 
@@ -242,6 +245,14 @@ export function chooseCommand(view, level = 'normal', random = viewRandom(view))
 
     // 引きたい路線を、長いものから
     const wanted = [...plan.routes].filter(id => usable(view, me, id)).sort((a, b) => ROUTES[b].len - ROUTES[a].len);
+    // つい引く：計画になくても、長い路線が払えると引いてしまう
+    if (slip(conf.stray)) {
+        const long = ROUTES.filter(r => r.len >= 3 && usable(view, me, r.id) && paymentOptions(me.hand, r).length > 0);
+        if (long.length) {
+            const r = long[Math.floor(random() * long.length)];
+            return { type: 'claim', route: r.id, ...choosePayment(me, r, needs) };
+        }
+    }
     for (const id of wanted) {
         const pay = choosePayment(me, ROUTES[id], needs);
         if (pay) return { type: 'claim', route: id, ...pay };
@@ -267,7 +278,7 @@ export function chooseCommand(view, level = 'normal', random = viewRandom(view))
 
 // ヒント：人のビューから、おすすめの手（CPU の「ふつう」が選ぶ手）を返す。自分の番でなければ null
 export function suggest(view) {
-    return chooseCommand(view, 'normal');
+    return chooseCommand(view, 'normal', undefined, false);
 }
 
 // ---- ゲームを進める ----
