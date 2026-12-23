@@ -17,7 +17,7 @@ import { getServerUrl } from './online-config.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { tileHtml, backHtml } from './art.js';
-import { createWork, isChanged, moveTiles, valuesOf, freshPoints } from './work.js';
+import { createWork, cloneWork, isChanged, moveTiles, valuesOf, freshPoints, setProblem } from './work.js';
 import { notifyBrokenSave } from './safe-storage.js';
 
 const GAME = 'tile-rummy';
@@ -54,6 +54,9 @@ export default class UI {
         this.workMoves = -1;    // work を作ったときの手数（ビューの手数が進んだら作り直す）
         this.picked = [];       // 選んだタイル
         this.drawn = [];        // 引いたばかりのタイル（印を付ける）
+        this.history = [];      // この番の並べ替えの控え（1手ずつ戻す）
+        this.rivalPlaced = new Set();   // 自分の前の番より後に、ほかの人が場に出したタイル
+        this.resultShown = false;
         this.hint = null;
         this.couldAct = false;
         this.drag = null;
@@ -124,11 +127,15 @@ export default class UI {
         this.hint = null;
         this.picked = [];
         this.drawn = [];
+        this.history = [];
+        this.rivalPlaced = new Set();
+        this.resultShown = false;
         this.work = null;
         this.workMoves = -1;
         this.couldAct = false;
         this.recordedId = null;
         this.view = this.controller.getView();
+        this.noteRivalMove(this.view);
         this.syncWork();
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
@@ -184,6 +191,7 @@ export default class UI {
             $('#result').close();
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });
+        $('#result-look').addEventListener('click', () => $('#result').close());
         $('#result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
         $('#home').addEventListener('click', () => this.goHome());
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
@@ -249,14 +257,24 @@ export default class UI {
             this.work = null;
             this.workMoves = -1;
             this.picked = [];
+            this.history = [];
             return;
         }
         if (!this.work || this.workMoves !== this.view.moves) {
             this.work = createWork(this.view);
             this.workMoves = this.view.moves;
             this.picked = [];
+            this.history = [];
             this.hint = null;
         }
+    }
+
+    // ほかの人が場に出したタイルを覚える（自分が打ったら忘れる）
+    noteRivalMove(view) {
+        const move = view.lastMove;
+        if (!move) return;
+        if (move.seat === view.you) this.rivalPlaced = new Set();
+        else move.placed.forEach(t => this.rivalPlaced.add(t));
     }
 
     // ---- 操作 ----
@@ -304,7 +322,16 @@ export default class UI {
             music.play('cancel');
             return this.renderPlay();
         }
-        if (this.picked.length > 0) return this.moveTo(this.picked, { set: index });
+        if (this.picked.length > 0) {
+            const set = this.work.table[index];
+            if (this.picked.every(t => set.includes(t))) {
+                // 同じ組の別のタイルは、選びに足す。余白なら、選ぶのをやめる
+                this.picked = tileEl ? [...this.picked, tileEl.dataset.tile] : [];
+                music.play(tileEl ? 'select' : 'cancel');
+                return this.renderPlay();
+            }
+            return this.moveTo(this.picked, { set: index });
+        }
         if (tileEl) {
             this.picked = [tileEl.dataset.tile];
             music.play('select');
@@ -315,8 +342,10 @@ export default class UI {
 
     // 選んだタイル（か引っぱったタイル）を動かす
     moveTo(tiles, target) {
+        const before = cloneWork(this.work);
         const result = moveTiles(this.work, tiles, target);
         if (!result.ok) return this.reject(result.error);
+        this.remember(before);
         this.picked = [];
         this.hint = null;
         music.play('place');
@@ -324,7 +353,14 @@ export default class UI {
         return undefined;
     }
 
+    // 形が変わったときだけ、前の形を控える
+    remember(before) {
+        const shape = (work) => JSON.stringify([work.table, work.hand]);
+        if (shape(before) !== shape(this.work)) this.history.push(before);
+    }
+
     act(act) {
+        if (act === 'result') return this.showResult();
         if (act === 'draw') {
             if (!this.active() || isChanged(this.work, this.view)) return undefined;
             this.picked = [];
@@ -332,7 +368,7 @@ export default class UI {
         }
         if (act === 'undo') {
             if (!this.active()) return undefined;
-            this.work = createWork(this.view);
+            this.work = this.history.pop() ?? createWork(this.view);
             this.picked = [];
             this.hint = null;
             music.play('cancel');
@@ -351,7 +387,11 @@ export default class UI {
 
     checkWork() {
         const me = this.view.players[this.view.you];
-        return checkPlay({ table: this.view.table, hand: this.view.hand, melded: me.melded, newTable: this.work.table });
+        const result = checkPlay({ table: this.view.table, hand: this.view.hand, melded: me.melded, newTable: this.work.table });
+        if (result.ok) return result;
+        // 組にならない組があれば、どの組の何かを出す
+        const problem = this.work.table.map(setProblem).find(Boolean);
+        return problem ? { ok: false, error: problem } : result;
     }
 
     // ---- 引っぱる操作 ----
@@ -407,7 +447,8 @@ export default class UI {
         this.cleanupDrag();
         // 引っぱったあとに続けて起きる click は、無視する
         setTimeout(() => { this.drag = null; }, 0);
-        if (target && this.active()) this.moveTo(tiles, target.target);
+        // 中断されたときは、動かさない
+        if (event.type !== 'pointercancel' && target && this.active()) this.moveTo(tiles, target.target);
         else this.renderPlay();
     }
 
@@ -445,6 +486,14 @@ export default class UI {
         this.view = this.controller.getView();
         this.recordLocalResult(this.view); // 勝敗は、結果の窓を待たずに記録する（窓が出る前に戻っても残る）
         const view = this.view;
+        if (prev && view.moves < prev.moves) {
+            // 別の対局に替わった
+            this.rivalPlaced = new Set();
+            this.history = [];
+            this.drawn = [];
+            this.work = null;
+        }
+        if (!prev || view.moves !== prev.moves) this.noteRivalMove(view);
         // 引いたばかりのタイルに印を付ける
         if (prev && view.you !== null && view.moves > prev.moves) {
             const before = new Set(prev.hand);
@@ -466,7 +515,8 @@ export default class UI {
         const canAct = this.active();
         if (canAct && !this.couldAct) music.play('turn', { delay: 0.15 });
         this.couldAct = canAct;
-        if (this.view.phase === 'end' && !$('#result').open) this.showResult();
+        if (this.view.phase !== 'end') this.resultShown = false;
+        else if (!this.resultShown) this.showResult();
     }
 
     // ---- ヒント ----
@@ -476,12 +526,14 @@ export default class UI {
         const command = suggest(this.controller.game, this.view.you);
         if (!command) return;
         music.play('select');
+        const before = cloneWork(this.work);
         this.work = createWork(this.view);
         if (command.type === 'play') {
             const onTable = new Set(command.table.flat());
             this.work.table = command.table.map(set => [...set]);
             this.work.hand = this.view.hand.filter(t => !onTable.has(t));
         }
+        this.remember(before);
         this.picked = [];
         this.hint = { command };
         this.renderPlay();
@@ -544,7 +596,8 @@ export default class UI {
         const v = this.view;
         const work = this.active() ? this.work : null;
         const sets = work ? work.table : v.table;
-        const placed = new Set(work ? [] : (v.lastMove?.placed ?? []));
+        // 印は、場に見えているタイルにだけ付く
+        const placed = new Set([...this.rivalPlaced, ...(work ? [] : (v.lastMove?.placed ?? []))]);
         const mineNew = work ? (t) => !work.fixed.has(t) : () => false;
         const html = sets.map((set, i) => {
             const valid = Boolean(analyzeSet(set));
@@ -609,13 +662,17 @@ export default class UI {
             } else if (this.picked.length > 0) {
                 text = `${this.picked.length}枚を選びました。組を押すと足せます`;
                 cls = '';
+            } else if (v.lastMove && v.lastMove.seat !== v.you) {
+                text = `${this.moveText(v.lastMove)}。あなたの番です`;
             } else text = 'タイルを選んで、場の組に足すか「新しい組」へ。出せなければ引きます';
             html = `${label(text, cls)}<div class="act-buttons">
                 <button class="btn secondary" data-act="draw" ${changed ? 'disabled' : ''}>${v.stockCount > 0 ? '山から引く' : 'パス'}</button>
-                <button class="btn secondary" data-act="undo" ${changed ? '' : 'disabled'}>元に戻す</button>
+                <button class="btn secondary" data-act="undo" ${changed || this.history.length ? '' : 'disabled'}>元に戻す</button>
                 <button class="btn primary" data-act="confirm" ${check?.ok ? '' : 'disabled'}>確定</button></div>`;
         } else if (v.phase === 'play' && v.turn !== null) {
             html = label(`${escapeHtml(this.nameOf(v.turn))}の番`, 'muted') + this.lastMoveNote();
+        } else if (v.phase === 'end') {
+            html = '<div class="act-buttons"><button class="btn secondary" data-act="result">結果</button></div>';
         }
         $('#actions').innerHTML = html;
         this.markHint();
@@ -629,9 +686,12 @@ export default class UI {
     lastMoveNote() {
         const m = this.view.lastMove;
         if (!m) return '';
+        return `<span class="act-label last">${escapeHtml(this.moveText(m))}</span>`;
+    }
+
+    moveText(m) {
         const who = this.nameOf(m.seat);
-        const text = m.type === 'play' ? `${who}：${m.placed.length}枚を出しました` : m.type === 'draw' ? `${who}：山から引きました` : `${who}：パスしました`;
-        return `<span class="act-label last">${escapeHtml(text)}</span>`;
+        return m.type === 'play' ? `${who}：${m.placed.length}枚を出しました` : m.type === 'draw' ? `${who}：山から引きました` : `${who}：パスしました`;
     }
 
     // ---- ダイアログ ----
@@ -658,9 +718,11 @@ export default class UI {
         const view = this.view;
         this.recordLocalResult(view);
         if ($('#result').open) return;
+        const first = !this.resultShown;
+        this.resultShown = true;
         const { players, you, winners, deltas, reveal } = view;
         const youWon = winners.includes(you);
-        music.play(youWon ? 'win' : 'lose');
+        if (first) music.play(youWon ? 'win' : 'lose');
         $('#result-title').textContent = winners.length > 1 ? '引き分け' : youWon ? 'あなたの勝ち' : `${players[winners[0]].name}の勝ち`;
         const out = players.some(p => p.count === 0);
         $('#result-note').textContent = out ? '手札をなくした人が上がり。残った手札の点が引かれ、上がった人がもらいます'

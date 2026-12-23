@@ -310,7 +310,7 @@ dialog.sheet[open] { display: flex; flex-direction: column; gap: 10px; }
 dialog::backdrop { background: rgba(5, 10, 20, .65); }
 dialog h2 { margin: 0; font-size: 19px; text-align: center; outline: none; }
 dialog h3 { margin: 8px 0 2px; font-size: 14px; color: var(--accent); }
-dialog .buttons { display: flex; justify-content: center; gap: 12px; flex: none; }
+dialog .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; flex: none; }
 dialog :focus-visible { outline: 2px solid rgba(240, 184, 74, .7); outline-offset: 2px; }
 dialog h2:focus-visible { outline: none; }
 .muted { color: var(--muted); }

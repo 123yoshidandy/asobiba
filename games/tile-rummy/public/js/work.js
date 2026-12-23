@@ -5,7 +5,7 @@
  * 組になる並びなら、自動で並べ直す（arrangeSet）。組にならない並びは、足した順のまま置く
  */
 
-import { arrangeSet, analyzeSet, sortTiles, setKey } from './game.js';
+import { arrangeSet, analyzeSet, sortTiles, setKey, isJoker, colorOf, numberOf, COLOR_NAMES } from './game.js';
 
 export function createWork(view) {
     return {
@@ -24,6 +24,27 @@ export function isChanged(work, view) {
 }
 
 const tidy = (set) => arrangeSet(set) ?? set;
+
+// 組にならない理由（どの組かが分かる短い文）。組になるなら null
+export function setProblem(set) {
+    if (arrangeSet(set)) return null;
+    if (set.length < 3) return `${set.length}枚だけの組があります（3枚から）`;
+    const plain = set.filter(t => !isJoker(t));
+    const numbers = plain.map(numberOf);
+    const colors = plain.map(colorOf);
+    if (new Set(numbers).size === 1) {
+        const twice = colors.find((c, i) => colors.indexOf(c) !== i);
+        return twice ? `${numbers[0]}の組：${COLOR_NAMES[twice]}が2枚あります` : `${numbers[0]}の組：4枚までです`;
+    }
+    if (new Set(colors).size === 1) {
+        const name = COLOR_NAMES[colors[0]];
+        const twice = numbers.find((n, i) => numbers.indexOf(n) !== i);
+        if (twice !== undefined) return `${name}の組：${twice}が2枚あります`;
+        const sorted = [...numbers].sort((a, b) => a - b);
+        for (let n = sorted[0]; n < sorted.at(-1); n++) if (!sorted.includes(n)) return `${name}の組：${n}が抜けています`;
+    }
+    return '色も数字もそろわない組があります';
+}
 
 /**
  * tiles を、target に動かす。target：{ set: 場の組の番号 } か { newSet: true } か { hand: true }

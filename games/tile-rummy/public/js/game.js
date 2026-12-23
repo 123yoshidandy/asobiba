@@ -301,7 +301,8 @@ export default class Game {
         this.table = result.sets;
         this.passes = 0;
         this.lastMove = { seat, type: 'play', placed: sortTiles(result.placed), seq: this.commands.length + 1 };
-        this.log(`${player.name}：${result.placed.length}枚を出しました${result.initial === null ? '' : `（最初の出し ${result.initial}点）`}`);
+        const tiles = this.lastMove.placed.map(tileText).join('・');
+        this.log(`${player.name}：${result.placed.length}枚を出しました${result.initial === null ? '' : `（最初の出し ${result.initial}点）`}：${tiles}`);
         if (player.hand.length === 0) this.finish(seat);
         else this.nextTurn(seat);
         return true;

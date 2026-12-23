@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createWork, moveTiles, isChanged, freshPoints, valuesOf } from '../public/js/work.js';
+import { createWork, moveTiles, isChanged, freshPoints, valuesOf, setProblem } from '../public/js/work.js';
 
 const view = (over = {}) => ({ table: [['R3b', 'R4b', 'R5b']], hand: ['R6a', 'B2a', 'G9a', 'G10a', 'G11a', 'J1'], ...over });
 
@@ -55,5 +55,13 @@ describe('作業中の場（番の間の組み替え）', () => {
 
     it('ジョーカーが表す数字を返す', () => {
         expect(valuesOf(['R5a', 'J1', 'R7a'])).toEqual([5, 6, 7]);
+    });
+
+    it('組にならない理由を、どの組かが分かる文で返す', () => {
+        expect(setProblem(['R3a', 'R4a', 'R5a'])).toBe(null);
+        expect(setProblem(['R3a', 'R4a'])).toBe('2枚だけの組があります（3枚から）');
+        expect(setProblem(['R7a', 'R7b', 'B7a'])).toBe('7の組：赤が2枚あります');
+        expect(setProblem(['R3a', 'R4a', 'R8a'])).toBe('赤の組：5が抜けています');
+        expect(setProblem(['R3a', 'B4a', 'G9a'])).toBe('色も数字もそろわない組があります');
     });
 });
