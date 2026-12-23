@@ -13,9 +13,9 @@
   },
   "numberlink": {
     "examples.js": "0448e61afd3f276ff79cc9e6f52c74b38a35317533e21175314da482fa30ddf6",
-    "index.js": "6fefaf9278070501a3ec2fce67da8f0bab356736ab7470624537355dce875080",
-    "logic.js": "2a92c098cf8d4e462d4abd3cafd9362e6f6ec38c2ccebe29cb2cfaae2ce9f7b4",
-    "render.js": "24325570576be591572acccf8d73cb0694d6cadbe83e0e8555b21f114fff16e9"
+    "index.js": "d9cc4259973eca0c2cfd584c6488fcfe3fa04cccbeb5ba8295e93a27b2d4b3be",
+    "logic.js": "643229262422daf6ea62ca2aeae17483897adadb73d46be5e6dc1c6f54fdbd3f",
+    "render.js": "456a2b57f5d630e941fcf491150b0d5b7c21ab39a416f6be49f0bd5dcd8bf752"
   },
   "nonogram": {
     "examples.js": "db8f4c1a2f2482d08ab993c96610a6e61430c941f7576934b842bd224cf49d53",
@@ -27,20 +27,20 @@
     "examples.js": "71ec9cc07b1b4dd37532d3b5dad011e74f019cd27efe281e88f7fa40766cba94",
     "index.js": "d1dbb022e3de3eb5ae8bf51c69113ad46687fd75e178400cedca2e3276a161aa",
     "logic.js": "891ce6e9d81d83692274176d50ae5689adcc4270f2b60f769a3933f45b3276dc",
-    "render.js": "a10f41d345268c93fd968ac237cc3c5e89ae10b9ce78bb26be8491f02b16b632"
+    "render.js": "e96e129eaed67164f883560cdad15e898a8716a34949b289e9e0ed060330504b"
   },
   "nurikabe": {
     "examples.js": "e285226292e36470af5770ae148f2150332665df5facef25b1e6169de7291807",
     "index.js": "32a131ed3ef76b0cb125e0d3f85b4dde41bd8e6d3b10af6bb5063bd073edb909",
     "logic.js": "8c90b53cbed677fff8fb049f107e180e287c5654597208ac17cc79931e725e4c",
     "pool.js": "e6de95fd6df9774e6b259b91c4e2ff085b794c84d3f87ff4d90f84c908ba4c37",
-    "render.js": "36c9369b12ce3ae0148e4a1d8ee480dd758fa71f60ba4fc95c9d421a7250ddae"
+    "render.js": "6090832987cd58056670512f652fcb46b720630c97a1948ea83ba7b715e7af79"
   },
   "tents": {
     "examples.js": "511f631a02aa2d4d2e056d1e5b05ba8afad19640a205012e9a38e7aded470087",
     "index.js": "ef57dc4658ce79c25dd7ca13ca78a38d2817a1157a4c00312f61e1ee46232097",
     "logic.js": "13d0ca6919d81c26aa455775d882e3836b65fb098fa4ad365542959e3cf737ca",
-    "render.js": "35f5e31104865ae7efc97fe9882f426e00ff52c5efa089c8acaa0e979e12fd87"
+    "render.js": "948c483883836f46c794f597b306d1d43362e2164d4051936475534ff8c009d8"
   },
   "futoshiki": {
     "examples.js": "864a58748b145ff3c790a6dfb41850a5a0aac8730a8e9224e99994831e7b9ec6",

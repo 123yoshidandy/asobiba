@@ -57,6 +57,49 @@ export function layPath(paths, pair, path) {
     });
 }
 
+// ---------- 理屈で決まる手 ----------
+
+// 引いてある線（正しいとする）から、行き先が足りない分しかないマスを1つ返す（なければ null）。数字のマスは線が1本、ほかのマスは2本
+// つなげないのは、埋まったマス・違う数字につながる線どうし・同じ線の中（輪になる）。今の画面で引ける手（数字か線の先から出る手）だけを返す
+// 返り値：{ cell, others: [つなぐ先のマス], kind: 'number' | 'tip' | 'empty' }
+export function forcedMove(puzzle, paths) {
+    const { width, height } = puzzle;
+    const size = width * height;
+    const nbrs = neighborsOf(width, height);
+    const owners = endGrid(puzzle);
+    const degree = new Int8Array(size);
+    const color = Int8Array.from(owners);
+    const line = new Int8Array(size).fill(-1);
+    const drawable = new Set(); // そこから指で引き始められるマス（線の先と、まだ線のない組の数字）
+    paths.forEach((path, pair) => {
+        if (!path.length) {
+            puzzle.ends[pair].forEach(cell => drawable.add(cell));
+            return;
+        }
+        path.forEach((cell, i) => {
+            color[cell] = pair;
+            line[cell] = pair;
+            degree[cell] = (i > 0) + (i < path.length - 1);
+        });
+        const tip = path[path.length - 1];
+        if (owners[tip] < 0) drawable.add(tip);
+    });
+    const open = (cell) => degree[cell] < (owners[cell] >= 0 ? 1 : 2);
+    const joinable = (a, b) => open(b)
+        && (line[a] < 0 || line[a] !== line[b])
+        && (color[a] < 0 || color[b] < 0 || color[a] === color[b]);
+    // 線の先と数字を先に見る（そのまま引き始められるので、分かりやすい）
+    const cells = Array.from({ length: size }, (_, i) => i).sort((a, b) => drawable.has(b) - drawable.has(a) || a - b);
+    for (const cell of cells) {
+        if (!open(cell)) continue;
+        const need = (owners[cell] >= 0 ? 1 : 2) - degree[cell];
+        const others = nbrs[cell].filter(n => joinable(cell, n));
+        if (others.length !== need || !(drawable.has(cell) || others.some(n => drawable.has(n)))) continue;
+        return { cell, others, kind: owners[cell] >= 0 ? 'number' : degree[cell] ? 'tip' : 'empty' };
+    }
+    return null;
+}
+
 // ---------- 解く（解の数を limit まで数える） ----------
 
 export function countSolutions(puzzle, limit = 2, { maxNodes = 2_000_000, keep = false } = {}) {
