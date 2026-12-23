@@ -364,6 +364,14 @@ button {
 .status .dice.rolled .die { animation: roll calc(.45s * var(--motion-scale, 1)) ease-out; }
 @keyframes roll { 0% { transform: rotate(-90deg) scale(.6); } 70% { transform: rotate(10deg) scale(1.1); } 100% { transform: none; } }
 .status .last { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; }
+/* コインの動き：帯の高さは変えず、小さい字で2行まで */
+.status .last.pays { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; font-size: 12px; line-height: 15px; }
+.pay-line { display: inline-block; max-width: 100%; margin-right: 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; vertical-align: bottom; }
+.pay-line.gain { color: var(--gold); }
+.pay-line.loss { color: #ff9c8f; }
+.pay-name { display: inline-block; max-width: 5em; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.build-block { color: var(--gold); font-weight: 800; }
+.result-reason { text-align: center; }
 .status .ico { color: var(--muted); }
 
 .market {
