@@ -218,7 +218,7 @@ class Searcher {
     // 手を打ったあとの点（打った側から見る）。mask：取った駒、to：動かした先
     after(color, code, mask, depth, alpha, beta, ply) {
         const foe = 3 - color;
-        if (this.cnt[foe] === 0) return WIN - ply;
+        if (this.cnt[foe] === 0 && this.h[foe] === 0) return WIN - ply; // 置く段階で、相手がまだ置いていないだけのときは勝ちではない
         if ((code >> 5) === REMOVE) return this.nega(depth - 1, color, alpha, beta, ply + 1, -1); // 取り除いたあとも、同じ側が動かす
         if (mask) {
             const to = code & 31;
