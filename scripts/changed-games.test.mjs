@@ -111,10 +111,11 @@ test('このリポジトリで packages/storage を変えたら、保存の部�
 });
 
 test('このリポジトリで packages/random を変えたら、乱数の写しを持つゲームも流す', () => {
-    const withCopy = readdirSync(join(root, 'games')).filter((name) => existsSync(join(root, 'games', name, 'random.lock.json')));
+    // パズルは、乱数の写しを puzzle-kit から受け取る（random.lock.json を持たない）。ほかの部品をたどって多めに選ばれる分は、数えない
+    const withCopy = readdirSync(join(root, 'games')).filter((name) => ['random.lock.json', 'puzzle-kit.lock.json'].some((file) => existsSync(join(root, 'games', name, file))));
     assert.ok(withCopy.length > 100);
     const selected = selectWorkspaces(['packages/random/src/random.js']);
-    assert.deepEqual(selected.filter((path) => path.startsWith('games/')).sort(), withCopy.map((name) => `games/${name}`).sort());
+    assert.deepEqual(withCopy.map((name) => `games/${name}`).filter((path) => !selected.includes(path)), []);
     assert.ok(selected.includes('packages/random'));
 });
 
