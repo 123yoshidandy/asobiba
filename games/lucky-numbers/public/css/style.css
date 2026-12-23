@@ -1029,10 +1029,15 @@ button.link {
     font-size: 15px;
 }
 
-/* 「続きから」が出ているときは、3つのボタンを少し詰めて1行に収める */
+/* 「続きから」が出ているときは、3つのボタンを少し詰めて1行に収める（入らない幅では折り返す） */
 #screen-title .buttons:has(#resume:not(.hidden)) {
-    flex-wrap: nowrap;
     gap: 8px;
+}
+
+/* 開始のボタンの共通の幅（title-size の 328px）のままだと、横に並ばず画面の外へ出る */
+#screen-title .buttons:has(#resume:not(.hidden)) #start-local {
+    width: auto;
+    flex: 1 1 auto;
 }
 
 #screen-title .buttons:has(#resume:not(.hidden)) button {
