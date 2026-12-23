@@ -270,6 +270,14 @@ export default class UI {
             this.userCam = false;
             this.render();
         });
+        // 相手の手の行を押すと、その人の地を開く（最後に置いたタイルは印が付く）
+        $('#recent').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-seat]');
+            if (!button || !this.view) return;
+            this.viewSeat = Number(button.dataset.seat);
+            this.userCam = false;
+            this.render();
+        });
         $('#market').addEventListener('click', (event) => this.onMarket(event));
         $('#act').addEventListener('click', (event) => this.onAct(event));
         window.addEventListener('resize', () => { if (this.view) this.renderEnv(); });
@@ -341,6 +349,7 @@ export default class UI {
         this.renderMarket();
         this.renderAct();
         this.renderNote();
+        this.renderRecent();
         if (view.phase === 'end' && prev && prev.phase !== 'end') {
             this.resultTimer();
             this.resultTimer = Motion.afterIdle(() => this.showResult(), RESULT_DELAY_MS);
@@ -585,6 +594,7 @@ export default class UI {
         const button = event.target.closest('button[data-slot]');
         if (!button || !this.isMyTurn()) return;
         const v = this.view;
+        this.viewSeat = v.you; // 相手の地を見ていたら、置く自分の地へ戻る
         const slot = Number(button.dataset.slot);
         const part = button.dataset.part;
         const me = v.players[v.you];
@@ -696,6 +706,28 @@ export default class UI {
         if (!this.controller.send(command)) this.render();
     }
 
+    // 自分の前の番より後の、ほかの人の置き方と流し直し（人ごとに1行）。選んでいる間と終局のあとは隠す
+    renderRecent() {
+        const v = this.view;
+        const box = $('#recent');
+        const mine = v.events.findLastIndex(e => e.type === 'place' && e.seat === v.you);
+        const rows = new Map();
+        v.events.slice(mine + 1).forEach(e => {
+            if (e.seat === undefined || e.seat === v.you || (e.type !== 'place' && e.type !== 'wipe')) return;
+            const row = rows.get(e.seat) ?? { wiped: false, placed: null };
+            if (e.type === 'wipe') row.wiped = true;
+            else row.placed = e;
+            rows.set(e.seat, row);
+        });
+        box.hidden = v.phase === 'end' || Boolean(this.sel || this.wiping) || rows.size === 0;
+        box.innerHTML = box.hidden ? '' : [...rows].map(([seat, { wiped, placed }]) => {
+            const parts = [];
+            if (wiped) parts.push('流し直し');
+            if (placed) parts.push(`${tileLabel(placed.tile)}・${ANIMALS[placed.animal].name}${placed.at ? '' : 'は袋へ'}`);
+            return `<button type="button" data-seat="${seat}">${escapeHtml(v.players[seat].name)}：${parts.join('・')}</button>`;
+        }).join('');
+    }
+
     // 下の1行：選んだ組と、置いたときの得点の見込み
     renderNote() {
         const v = this.view;
@@ -782,7 +814,12 @@ export default class UI {
             row(`${natureSvg(16)}自然`, res.players.map(s => s.nature)),
             `<tr class="total"><td>合計</td>${res.players.map((s, i) => `<td class="${winners.has(i) ? 'win' : ''}">${s.total}</td>`).join('')}</tr>`
         ];
-        $('#result-table').innerHTML = `<table><thead><tr><th></th>${cols}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
+        // 合計が同じなら、残った自然トークンの数で決まる
+        const best = Math.max(...res.players.map(s => s.total));
+        const tied = res.players.filter(s => s.total === best).length;
+        const tieNote = !v.solo && res.winners.length < tied
+            ? `<p class="tie-note">同点（${best}点）。残った自然トークンが多い${res.winners.map(i => escapeHtml(v.players[i].name)).join('と')}の勝ち</p>` : '';
+        $('#result-table').innerHTML = `${tieNote}<table><thead><tr><th></th>${cols}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
         $('#result').showModal();
     }
 
@@ -791,7 +828,7 @@ export default class UI {
         const legendA = ANIMAL_ORDER.map(a => `<span>${tokenSvg(a, 26)}${ANIMALS[a].name}</span>`).join('');
         $('#help-body').innerHTML = `
             <h3>目的</h3>
-            <p>タイルをつなげて自分の地を広げ、動物を住まわせます。20手番のあと、<strong>動物の得点カード</strong>と<strong>地形のつながり</strong>の点の合計が多い人の勝ちです。</p>
+            <p>タイルをつなげて自分の地を広げ、動物を住まわせます。20手番のあと、<strong>動物の得点カード</strong>と<strong>地形のつながり</strong>の点の合計が多い人の勝ちです。同点なら、残った自然トークンが多い人の勝ちです（それも同じなら引き分け）。</p>
             <div class="help-legend">${legendH}</div>
             <div class="help-legend">${legendA}</div>
             <h3>手番</h3>
