@@ -215,6 +215,7 @@ export const ITEMS = [
         check: (c) => yes(/prefers-reduced-motion/.test(c.css + c.js))
     },
     {
+        // 今は manifest が landscape のゲームがなく、全ゲーム n/a（横専用のゲームを足したら使う）
         id: 'rotate', name: '縦持ちで横のゲーム', category: 'スマホ', level: 'ゲームによる',
         check: (c) => (c.manifest?.orientation !== 'landscape' ? NA : yes(/orientation:\s*portrait/.test(c.css) || /orientation\.lock/.test(c.js)))
     },

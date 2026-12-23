@@ -126,7 +126,7 @@ games/azul/
 - **写しは直さない。** 直すときは `packages/<部品>/` で直してテストし、全ゲームに同期する。写しの先頭に、元と版を書いた1行が付く
 - **元の変更と、全ゲームへの写し直しは、同じ流れでコミットする。** 元だけを先に入れると、CI の写しの確認が落ちる。ゲームを編集している最中のゲームには、写し直さない（同じファイルがぶつかる）
 - 写しを足したら、`sw.js` の `PRECACHE` に写しのファイルを足す（標準の `sw`。`node packages/pwa/tools/precache.mjs games/<ゲーム>` で作り直せる。食い違いは check-games.mjs が見る）。`const CACHE` の名前は変えない
-- CI は、写しを持つ全部品（`sound`・`motion`・`help-tabs`・`clock`・`random`・`cpu-level`・`storage`・`pwa`・`puzzle-kit`・`netplay-kit`）の写しを、`check-games.mjs` の1つのループで確かめる（部品の一覧は `COPIED_PARTS` の1か所。部品を足したらそこに足す）。部品を変えると、写しを持つゲームのテストも流れる（`scripts/changed-games.mjs` の `COPIED_PACKAGES`）
+- CI は、写しを持つ全部品（`sound`・`motion`・`help-tabs`・`clock`・`random`・`cpu-level`・`storage`・`pwa`・`puzzle-kit`・`netplay-kit`）の写しを、`check-games.mjs` の1つのループで確かめる（部品の一覧は `COPIED_PARTS` の1か所。部品を足したらそこに足す）。部品を変えて写し直すと `games/` が変わるので、写しを持つゲームのテストも流れる
 - netplay-kit のサーバー側は写さない。ゲームの `package.json` の `dependencies` に `"netplay-kit": "*"` を書き、`netplay-kit/server/*.js` として import する（esbuild でまとめる）。`test-kit`（`describePwa`・`testOnline`）も workspace の import で使い、写さない
 
 ## 新しいゲームを足す手順
@@ -136,7 +136,7 @@ games/azul/
    - **コピーした直後に、手本の名前を全部直す。** `package.json` の `name`（フォルダ名と同じにする）、`sw.js` の `const CACHE` の接頭辞、保存の名前の接頭辞（`STORAGE_PREFIX`・`SAVE_KEY` など）、manifest の `name`・`short_name`、README、`portal` の定義、パズルなら `puzzles/<名前>/` のフォルダ名と import のパス。手本の名前が残ると、`name` の重複で全ゲームの `npm -w` が止まり、キャッシュ・保存の名前が手本と重なる。直したら `node scripts/check-games.mjs` を流して、自分のゲームの指摘がないことを確かめる
 2. **`package.json`。** `name`・`private`・`type: module`・`scripts.test`（`vitest run`）・`dependencies`（netplay-kit）・`portal`（`original`・`genres`・`minutes`・`weight`、必要なら `players`・`aliases`）。当てはまらない標準の項目は `standards.skip` に理由付きで宣言する
 3. **公開するファイル。** `public/` に `index.html`（viewport・theme-color・アイコン）・`manifest.webmanifest`・`sw.js`・アイコン6種・`css/style.css`。タイトル画面・遊び方・ホーム・要望のリンクなどは [standards.md](standards.md) の表に従う
-4. **共通部品を同期する。** sound・motion・random・pwa・help-tabs と、オンライン対戦があれば netplay-kit（`--client-only`）。`sw.js` の `PRECACHE` に写しを足す
+4. **共通部品を同期する。** sound・motion・random・pwa・help-tabs・storage・cpu-level（CPU と対戦するとき）と、オンライン対戦があれば netplay-kit（`--client-only`）。`sw.js` の `PRECACHE` に写しを足す
 5. **ロジックとテスト。** `game.js`・`game-view.js`・`cpu-player.js`・`game-controller.js` を分け、`test/` に、ルール・CPU・記録からの再現・ヒント（`hint.test.js`）・`pwa.test.js`（`describePwa`）を置く。`vitest.config.js` は `../../vitest.base.js` を import する（`testTimeout` は 60000）
 6. **オンライン対戦（あれば）。** `server/src/game-definition.js`（`handler.js` は書かない。まとめたサーバーが game-definition.js を直接読む）、`public/js/online-config.js`（`GAME` と `createServerUrlGetter(GAME)` だけの3行。ほかのゲームのファイルを写す）、`test/online.test.js`（`testOnline`）。[online.md](online.md) に従う
 7. **標準と検査を通す。** 次を、どれも終了コード 0 にする（詳しくは [testing.md](testing.md)）
