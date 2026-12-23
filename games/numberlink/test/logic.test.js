@@ -39,4 +39,16 @@ describe('ナンバーリンクのロジック', () => {
         expect(numberlink.check(puzzle, state).solved).toBe(true);
         expect(numberlink.applyInput(puzzle, state, { type: 'clear', pair: 0 }).paths[0]).toEqual([]);
     });
+
+    it('理屈で決まる手のヒントは、答えの線の上にある', () => {
+        for (let seed = 1; seed <= 10; seed++) {
+            const puzzle = generate(seed, 'normal');
+            const answer = numberlink.solve(puzzle).solution.paths;
+            const hint = numberlink.hint(puzzle, numberlink.initialState(puzzle));
+            hint.cells.slice(1).forEach((cell, i) => {
+                const before = hint.cells[i];
+                expect(answer.some(path => path.includes(cell) && path.includes(before) && Math.abs(path.indexOf(cell) - path.indexOf(before)) === 1)).toBe(true);
+            });
+        }
+    });
 });
