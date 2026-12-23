@@ -2,7 +2,7 @@
  * ギャラクシーの画面
  * マスの間の線に沿って、点から点へなぞると、通った辺に線を引く（最初の辺にすでに線があれば、なぞった辺の線を消す）
  * 線を押すと、その線を引く・消す。指を離したときに1つの入力として送る
- * 白丸は、マスの中心・辺の真ん中・角の点に描く。ヒントの光らせるもの（highlight）はマスの番号
+ * 白丸は、マスの中心・辺の真ん中・角の点に描く。ヒントの光らせるもの（highlight）はマスの番号と、仮定の { k: 'basis', i: マス }
  */
 
 import { injectStyle, svg, observeSize, cellsBetween } from '../common/dom.js';
@@ -19,6 +19,7 @@ const CSS = `
 .galaxies .cell-mark { fill: transparent; }
 .galaxies .cell-mark.error { fill: var(--error); fill-opacity: .25; }
 .galaxies .cell-mark.recommended { fill: var(--hint-fill); }
+.galaxies .cell-mark.basis { stroke: var(--hint); stroke-width: .08; stroke-dasharray: .18 .12; }
 .galaxies .grid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 3; }
 .galaxies .dot { fill: var(--ink-faint); }
 .galaxies .edge { stroke: var(--ink); stroke-linecap: round; }
@@ -108,6 +109,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         marks.forEach((mark, i) => {
             mark.classList.toggle('error', errors.has(i));
             mark.classList.toggle('recommended', lit.has(i));
+            mark.classList.toggle('basis', (decoration.highlight ?? []).some(x => x?.k === 'basis' && x.i === i));
         });
         const splitDots = new Set(split);
         starNodes.forEach((node, d) => node.classList.toggle('error', splitDots.has(d)));
