@@ -25,6 +25,7 @@ import {
     symbolsSvg, icon, tileShape, treasureShape, leaderShape, catastropheShape, monumentShape,
     tileSvg, leaderSvg, dynastySvg, treasureSvg, monumentSvg, SEAT_COLORS
 } from './art.js';
+import { pickSquare, chosenSquare } from './choices.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
@@ -63,6 +64,7 @@ export default class UI {
         this.lastSeq = 0;
         this.sel = null;       // 選んでいるもの { kind: 'tile' | 'leader' | 'cat' | 'swap' | 'pass', color, picked }
         this.target = null;    // 下書きのマス
+        this.square = null;    // 記念碑を建てる正方形（左上のマス）
         this.support = null;   // 争いで出す枚数 { key, count }
         this.zoomed = false;
         this.cancelResult = null;
@@ -130,6 +132,7 @@ export default class UI {
         this.view = null;
         this.sel = null;
         this.target = null;
+        this.square = null;
         this.support = null;
         this.setZoom(false);
         this.animateNext = false; // 前の対戦の盤との差も動かさない
@@ -318,6 +321,15 @@ export default class UI {
         const row = Math.floor(p.y / U);
         if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return;
         const cell = row * COLS + col;
+        if (this.waitingFor('monument')) {
+            const { squares } = this.view.monumentChoice;
+            const next = pickSquare(squares, this.square, cell);
+            if (next === this.square) return;
+            this.square = next;
+            music.play('select');
+            this.render();
+            return;
+        }
         if (!this.waitingFor('action')) return;
         const legal = this.legalCells();
         const x = this.view.board[cell];
@@ -408,7 +420,7 @@ export default class UI {
             this.send({ type: 'war', color });
             return;
         } else if (act === 'monument') {
-            this.send({ type: 'monument', cell: this.view.monumentChoice.squares[Number(b.dataset.square)], monument: Number(b.dataset.monument) });
+            this.send({ type: 'monument', cell: this.square, monument: Number(b.dataset.monument) });
             return;
         } else if (act === 'skip') {
             this.send({ type: 'skip' });
@@ -511,6 +523,7 @@ export default class UI {
             this.sel = null;
         }
         if (this.target !== null && !this.legalCells().has(this.target)) this.target = null;
+        this.square = this.waitingFor('monument') ? chosenSquare(view.monumentChoice.squares, this.square) : null;
         // 争いで出す枚数の初期値：守るときは同点にできる分、攻めるときは0
         if (this.waitingFor('support')) {
             const c = view.conflict;
@@ -640,7 +653,7 @@ export default class UI {
         if (view.monumentChoice) {
             view.monumentChoice.squares.forEach(top => {
                 const { x, y } = xy(top);
-                marks += `<rect class="square" x="${x + 0.3}" y="${y + 0.3}" width="${2 * U - 0.6}" height="${2 * U - 0.6}" rx="2"/>`;
+                marks += `<rect class="square${view.monumentChoice.squares.length > 1 && top === this.square ? ' chosen' : ''}" x="${x + 0.3}" y="${y + 0.3}" width="${2 * U - 0.6}" height="${2 * U - 0.6}" rx="2"/>`;
             });
         }
         $('#marks').innerHTML = marks;
@@ -696,7 +709,7 @@ export default class UI {
         } else if (this.waitingFor('warOrder')) {
             text = 'どの争いから始めるか選ぶ';
         } else if (this.waitingFor('monument')) {
-            text = '記念碑を建てますか';
+            text = view.monumentChoice.squares.length > 1 ? '建てる場所を盤で選ぶ' : '記念碑を建てますか';
         } else {
             text = `${escapeHtml(view.players[view.answering[0]]?.name ?? '')}が考えています`;
         }
@@ -727,7 +740,7 @@ export default class UI {
             const color = view.monumentChoice.color;
             top = '<div class="dock-text">記念碑</div>';
             bottom = view.monuments.map((m, id) => (m.cell === null && m.colors.includes(color)
-                ? `<button class="btn secondary small choice mon" data-act="monument" data-monument="${id}" data-square="0" aria-label="${m.colors.map(x => COLOR_INFO[x].name).join('と')}の記念碑">${monumentSvg(m.colors)}</button>` : '')).join('')
+                ? `<button class="btn secondary small choice mon" data-act="monument" data-monument="${id}" aria-label="${m.colors.map(x => COLOR_INFO[x].name).join('と')}の記念碑">${monumentSvg(m.colors)}</button>` : '')).join('')
                 + '<button class="btn secondary small" data-act="skip">建てない</button>';
         } else {
             const acting = this.waitingFor('action');
@@ -800,6 +813,7 @@ export default class UI {
             this.target = null;
         }
         if (command.type === 'support' && this.support) this.support.count = command.count;
+        if (command.type === 'monument') this.square = command.cell;
         this.render();
         const text = {
             tile: '光っているマスにタイルを置く', leader: '光っているマスに指導者を置く', catastrophe: '光っているマスに災害を置く',
