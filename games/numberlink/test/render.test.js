@@ -43,7 +43,9 @@ function mount(paths = [[], []]) {
     });
     const board = container.children[0].children[0];
     const fire = (type, cell) => board.listeners[type]({ type, button: 0, pointerId: 1, clientX: (cell % 3) * 10 + 5, clientY: Math.floor(cell / 3) * 10 + 5, preventDefault() {} });
-    return { inputs, fire, state: () => state };
+    // 盤面の座標（マスの大きさを1）で指を動かす
+    const at = (type, x, y) => board.listeners[type]({ type, button: 0, pointerId: 1, clientX: x * 10, clientY: y * 10, preventDefault() {} });
+    return { inputs, fire, at, state: () => state };
 }
 
 describe('ナンバーリンクのなぞり', () => {
@@ -57,6 +59,23 @@ describe('ナンバーリンクのなぞり', () => {
         fire('pointerup', 8);
         expect(inputs).toEqual([{ type: 'path', pair: 1, cells: [3, 4, 5, 8] }]);
         expect(state().paths[1]).toEqual([3, 4, 5, 8]);
+    });
+
+    it('角を斜めに抜けて速くなぞっても、通ったマスを順にたどる', () => {
+        const { inputs, at, fire } = mount();
+        fire('pointerdown', 0);
+        at('pointermove', 1.7, 1.5);
+        fire('pointerup', 4);
+        expect(inputs).toEqual([{ type: 'path', pair: 0, cells: [0, 1, 4] }]);
+    });
+
+    it('指が数字のマスから出たのに伸びなかったときは、線を消さない', () => {
+        const { inputs, fire, state } = mount([[0, 1, 2], []]);
+        fire('pointerdown', 0);
+        fire('pointermove', 3); // ほかの数字へは伸びない
+        fire('pointerup', 3);
+        expect(inputs).toEqual([]);
+        expect(state().paths[0]).toEqual([0, 1, 2]);
     });
 
     it('数字を押して離すと、その線を消す', () => {
