@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import definition from '../server/src/game-definition.js';
 import { createRandom } from '../public/js/random.js';
 import { chooseCommand, runCpuStep } from '../public/js/cpu-player.js';
-import { JACK, DETECTIVE } from '../public/js/game.js';
+import Game, { JACK, DETECTIVE } from '../public/js/game.js';
 import { SUSPECTS } from '../public/js/data.js';
 import { snapshot, newGame, setFaces } from './helpers.js';
 
@@ -57,6 +57,30 @@ describe('オンライン対戦のゲームの定義', () => {
         const ctx = ctxFor(game, null, null);
         definition.onPlayerGone(ctx, { seat: 1, reason: 'disconnected' });
         expect(ctx.ignored).toBe(true);
+    });
+});
+
+describe('席1がジャックの対局', () => {
+    const play = (jackSeat) => {
+        const players = [{ name: 'J', isCPU: true, cpuLevel: 'normal' }, { name: 'D', isCPU: true, cpuLevel: 'normal' }];
+        const game = new Game(jackSeat ? [players[1], players[0]] : players, { seed: 11, jackSeat });
+        const views = [];
+        while (!game.isOver() && views.length < 100) {
+            runCpuStep(game);
+            views.push([JACK, DETECTIVE, null].map(role => definition.view(game, role === null ? null : game.seatOfRole(role))));
+        }
+        return { game, views };
+    };
+
+    it('役が同じ側のビューは全手で同じになり、勝った席は役の席で、記録から再現できる', () => {
+        const a = play(0);
+        const b = play(1);
+        expect(b.views).toEqual(a.views);
+        expect(b.game.winner).toBe(1 - a.game.winner);
+        const saved = JSON.parse(JSON.stringify(definition.persist(b.game)));
+        expect(saved.options.jackSeat).toBe(1);
+        expect(snapshot(definition.restore(saved))).toBe(snapshot(b.game));
+        expect(a.game.persist().options).not.toHaveProperty('jackSeat');
     });
 });
 

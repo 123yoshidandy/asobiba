@@ -3,7 +3,8 @@
  * DOM に依存しないので、ブラウザ・テスト・オンライン対戦のサーバーのどこでも動く
  * 受け付けた操作を commands に記録し、Game.replay で同じゲームを再現できる（タイルの並び・行動タイルの面・アリバイの山はシードから決まる）
  *
- * 席0がジャック側、席1が刑事側
+ * 役は JACK（0）・DETECTIVE（1）。ジャック側の席は options.jackSeat（0か1。既定は席0で、記録に入れない）。オンラインの部屋は対局ごとに引き直す
+ * 操作（applyCommand・actors・winner・出来事の seat と winner）は席の番号。pickOrder と行動の決まりは役で考える
  *
  * ルール（細かい点の決め方は README にも書く）
  * - 3×3 の街区タイル（容疑者9人。各タイルは1辺に壁がある T 字の通り）。まわりの道を刑事3人（ホームズ・ワトソン・トビー）が時計回りに動く
@@ -67,15 +68,16 @@ export function visibleSuspects(tiles, detectives) {
 }
 
 export default class Game {
-    // players: [{ name, isCPU, cpuLevel }]（席0がジャック側、席1が刑事側）、options: { seed }
+    // players: [{ name, isCPU, cpuLevel }]（席の順）、options: { seed, jackSeat }
     constructor(players, options = {}) {
         if (players.length !== 2) throw new Error('2人で遊びます');
         const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         this.cpuSalt = Math.floor(this.random() * 2 ** 32) >>> 0;
-        this.options = { seed };
+        this.jackSeat = options.jackSeat === 1 ? 1 : 0;
+        this.options = { seed, ...(this.jackSeat ? { jackSeat: 1 } : {}) };
         this.players = players.map((p, id) => ({
-            id, name: String(p.name ?? (id === JACK ? 'ジャック' : '刑事')), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null
+            id, name: String(p.name ?? (id === this.jackSeat ? 'ジャック' : '刑事')), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null
         }));
         // タイル：並びと向きはでたらめ。最初に刑事と向き合う3枚は、壁を刑事に向ける
         const order = shuffle(SUSPECTS.map(s => s.key), this.random);
@@ -109,12 +111,21 @@ export default class Game {
         this.startRound();
     }
 
+    // 席の役と、役の席。入れ替えは2通りなので、同じ式になる
+    roleOfSeat(seat) {
+        return seat ^ this.jackSeat;
+    }
+
+    seatOfRole(role) {
+        return role ^ this.jackSeat;
+    }
+
     isOver() {
         return this.phase === 'end';
     }
 
     actors() {
-        return this.phase === 'end' ? [] : [pickOrder(this.round)[this.pick]];
+        return this.phase === 'end' ? [] : [this.seatOfRole(pickOrder(this.round)[this.pick])];
     }
 
     // ジャック側の砂時計（伏せたアリバイの分も含む）
@@ -136,7 +147,7 @@ export default class Game {
         this.rotated = [];
         this.pick = 0;
         this.emit({ type: 'round', round: this.round, faces: this.tokens.map(t => t.face) });
-        this.log(`ラウンド${this.round}：${this.players[pickOrder(this.round)[0]].name}から`);
+        this.log(`ラウンド${this.round}：${this.players[this.seatOfRole(pickOrder(this.round)[0])].name}から`);
     }
 
     // 今使える行動（使っていない行動タイルの上の面）
@@ -176,8 +187,9 @@ export default class Game {
             if (c.steps !== 1 && c.steps !== 2) return '1マスか2マス進めます';
         } else if (c.type === 'joker') {
             if (!DETECTIVE_KEYS.includes(c.who)) return '刑事を選んでください';
-            const allowed = seat === JACK ? [0, 1] : [1];
-            if (!allowed.includes(c.steps)) return seat === JACK ? '0マスか1マス進めます' : '1マス進めます';
+            const jack = this.roleOfSeat(seat) === JACK;
+            const allowed = jack ? [0, 1] : [1];
+            if (!allowed.includes(c.steps)) return jack ? '0マスか1マス進めます' : '1マス進めます';
         } else if (c.type === 'rotate') {
             if (!Number.isInteger(c.tile) || c.tile < 0 || c.tile >= SIZE * SIZE) return 'タイルを選んでください';
             if (!Number.isInteger(c.rot) || c.rot < 0 || c.rot > 3) return '向きを選んでください';
@@ -215,7 +227,7 @@ export default class Game {
             this.log(`${name}：タイルを入れ替えました`);
         } else if (c.type === 'alibi') {
             const card = this.deck.shift();
-            if (seat === JACK) {
+            if (this.roleOfSeat(seat) === JACK) {
                 this.jackCards.push(card);
                 this.emit({ type: 'alibi', seat });
                 this.log(`${name}：アリバイカードを引きました`);
@@ -268,12 +280,14 @@ export default class Game {
         this.startRound();
     }
 
-    finish(winner, reason) {
+    // role：勝った役。winner には、その役の席を入れる
+    finish(role, reason) {
+        const winner = this.seatOfRole(role);
         this.phase = 'end';
         this.winner = winner;
         this.endReason = reason;
         this.emit({ type: 'end', winner, reason, jack: this.jack });
-        this.log(`${winner === JACK ? 'ジャック側' : '刑事側'}の勝ち（ジャックは${SUSPECT_NAME[this.jack]}）`);
+        this.log(`${role === JACK ? 'ジャック側' : '刑事側'}の勝ち（ジャックは${SUSPECT_NAME[this.jack]}）`);
     }
 
     emit(event) {
