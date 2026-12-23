@@ -20,6 +20,7 @@
 import { describe, it, expect } from 'vitest';
 import { createTestServer } from 'netplay-kit/server/testing.js';
 import { createMovePicker } from './picker.js';
+import { checkLeaveRestore, LEAVE_POINTS } from './leave.js';
 
 const TIMEOUT_MS = 120_000;
 
@@ -192,6 +193,19 @@ export function testOnline({ definition, suggest = null, pick = null, humans = 2
             const result = await playOut(server, clients, stayers);
             expect(result.rejected).toBe(0);
             expect(result.status).toBe('ended');
+        }, TIMEOUT_MS);
+
+        it.runIf(leaveContinues && humanCount >= 2 && Boolean(definition.onPlayerGone))('途中のいくつかの局面で席を CPU に替えても、保存から復元したビューが変わらない', async () => {
+            const server = createTestServer(definition, { seed });
+            const clients = await startRoom(server);
+            const seats = clients.map((_, seat) => seat);
+            let played = 0;
+            for (const at of LEAVE_POINTS) {
+                const result = await playOut(server, clients, seats, at - played);
+                played += result.moves;
+                if (result.status !== 'playing') break;
+                await checkLeaveRestore({ definition, server, clients, seats });
+            }
         }, TIMEOUT_MS);
 
         it.runIf(definition.perfectInformation !== true)('ビュー（各席・観戦者）に、シードや乱数の状態が入らない', async () => {
