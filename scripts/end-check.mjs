@@ -1,0 +1,271 @@
+// 対局を終局まで進めて、例外・console.error がなく、結果が出ることを確かめる（ヘッドレス Chrome。決まりは docs/standards.md の「終局の画面の検査」）
+// 1. 画面で開始を押し、「続きから」の保存（席と設定）を読む
+// 2. node で全部の席を CPU にして終局まで打たせる（scripts/end-check-sim.mjs）
+// 3. 人の席の最後の操作の直後で切った保存を画面に入れて「続きから」で開く。残りは CPU が打ち、対局の途中から終局する
+// 使い方:
+//   node scripts/end-check.mjs chess go                指定したゲームだけ
+//   node scripts/end-check.mjs --site _site --shard 1/4 build-site.mjs で集めた _site/ を配り、4つに分けた1つ目（CI）
+//   node scripts/end-check.mjs --report <フォルダ>      分けて流した results.json を集めて、表を出す
+// 結果は --out のフォルダの results.json・results.md と、NG の画面の PNG。知らせるだけなので、NG があっても終了コード0（--strict で1）
+import { readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync, mkdtempSync } from 'node:fs';
+import { join, dirname, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { Worker } from 'node:worker_threads';
+import { gameConfig, resolveFile, startChrome } from './layout-check.mjs';
+import { SIZES, parseArgs, phoneSize, shardGames } from './layout-check-rules.mjs';
+import { findSave, chooseCut, buildSave, withLevel, staticSkipReason, judge, summarize, formatMarkdown } from './end-check-rules.mjs';
+import { listGames, publicDirOf } from './lib/games.mjs';
+import { startStaticServer } from './lib/static-server.mjs';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const gamesDir = join(root, 'games');
+
+const GAME_TIMEOUT = 90000;   // 1本の上限
+const SIM_TIMEOUT = 30000;    // node で打たせる1回の上限
+const STALL_MS = 8000;        // 画面で記録がこれだけ変わらなければ、人の番で止まったとみなす
+const ROUNDS = 3;             // 切り直して開き直す回数の上限
+const LEVELS = ['easy', 'normal']; // やさしいで終局しないゲームは、ふつうで打たせ直す
+
+const RESUME = ['#resume', '#resume-button', '#resume-game', '#resume-play', '#resume-cpu'];
+const RESULT = ['dialog[open][id*="result"]', '#result', '#result-dialog', '#result-overlay', '#overlay', '#again-board', '#result-open', '#result-button'];
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function simulate(game, saved, level) {
+    return new Promise((done) => {
+        const worker = new Worker(new URL('./end-check-sim.mjs', import.meta.url), {
+            workerData: { task: 'end-check', dir: join(publicDirOf(gamesDir, game), 'js'), saved, level },
+            stdout: true,
+            stderr: true
+        });
+        const finish = (result) => {
+            clearTimeout(timer);
+            worker.terminate();
+            done(result);
+        };
+        const timer = setTimeout(() => finish({ error: '終局まで打たせると時間がかかりすぎる' }), SIM_TIMEOUT);
+        worker.on('message', finish);
+        worker.on('error', (error) => finish({ error: error.message.split('\n')[0] }));
+    });
+}
+
+// 終局まで打たせて、画面で開く保存を作る
+async function prepare(game, saved) {
+    let reason = '';
+    for (const level of LEVELS) {
+        const { commands, error } = await simulate(game, saved, level);
+        if (error) {
+            reason = `node で終局まで進められない：${error}`;
+            continue;
+        }
+        const plan = chooseCut(commands, saved.players);
+        if (plan.reason) return { reason: plan.reason };
+        return { data: buildSave(withLevel(saved, level), commands, plan, level) };
+    }
+    return { reason };
+}
+
+// ---- ページの中で動かす式
+
+const visibleExpr = (selectors) => `(() => ${JSON.stringify(selectors)}.some((s) => [...document.querySelectorAll(s)].some((el) => {
+    const r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) return false;
+    for (let n = el; n; n = n.parentElement) {
+        const style = getComputedStyle(n);
+        if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return false;
+    }
+    return true;
+})))()`;
+
+// 見えている最初の要素を押す。selectors になければ、文言で探す
+const clickExpr = (selectors, text) => `(() => {
+    const shown = (el) => el.getClientRects().length > 0 && !el.disabled && getComputedStyle(el).visibility !== 'hidden';
+    const found = ${JSON.stringify(selectors)}.flatMap((s) => [...document.querySelectorAll(s)]).find(shown)
+        ?? [...document.querySelectorAll('button')].find((b) => shown(b) && new RegExp(${JSON.stringify(text)}).test(b.textContent.trim()));
+    found?.click();
+    return Boolean(found);
+})()`;
+
+const STORAGE_EXPR = '(() => Object.keys(localStorage).map((key) => [key, localStorage.getItem(key)]))()';
+
+// ---- 1つのゲーム
+
+async function checkGame(chrome, baseUrl, game, { out }) {
+    const started = Date.now();
+    const config = gameConfig(game);
+    const done = (status, reason = '') => ({ game, status, reason, ms: Date.now() - started });
+    const skip = staticSkipReason({ hasController: existsSync(join(publicDirOf(gamesDir, game), 'js', 'game-controller.js')), hasStart: !config.noStart });
+    if (skip) return done('skip', skip);
+
+    const size = SIZES[phoneSize(config.primary)];
+    const errors = [];
+    const { browserContextId } = await chrome.cdp('Target.createBrowserContext', { disposeOnDetach: true });
+    let sessionId = null;
+    let loaded = false;
+    const left = () => Math.max(500, started + GAME_TIMEOUT - Date.now());
+    const evaluate = async (expression) => {
+        const result = await Promise.race([
+            chrome.cdp('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, sessionId),
+            sleep(left()).then(() => { throw new Error(`時間切れ（${GAME_TIMEOUT / 1000} 秒）`); })
+        ]);
+        if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+        return result.result.value;
+    };
+    const waitFor = async (check, ms) => {
+        const end = Date.now() + Math.min(ms, left());
+        while (Date.now() < end) {
+            const value = await check();
+            if (value) return value;
+            await sleep(200);
+        }
+        return null;
+    };
+    const open = async (path) => {
+        loaded = false;
+        await chrome.cdp('Page.navigate', { url: `${baseUrl}/${game}/${path}` }, sessionId);
+        if (!await waitFor(() => loaded, 15000)) throw new Error('読み込みが終わらない（15 秒）');
+    };
+    let observed = null;
+    try {
+        const { targetId } = await chrome.cdp('Target.createTarget', { url: 'about:blank', browserContextId });
+        ({ sessionId } = await chrome.cdp('Target.attachToTarget', { targetId, flatten: true }));
+        chrome.listeners.set(sessionId, (method, params) => {
+            if (method === 'Runtime.exceptionThrown') {
+                const d = params.exceptionDetails;
+                errors.push(`例外：${(d.exception?.description ?? d.text ?? '').split('\n').slice(0, 2).join(' ')}`);
+            } else if (method === 'Runtime.consoleAPICalled' && (params.type === 'error' || params.type === 'assert')) {
+                errors.push(`console.error：${params.args.map((a) => a.value ?? a.description ?? '').join(' ').split('\n')[0]}`);
+            } else if (method === 'Network.responseReceived' && params.response.status >= 400 && !params.response.url.endsWith('/__blank__')) {
+                errors.push(`${params.response.status} ${new URL(params.response.url).pathname}`);
+            } else if (method === 'Page.loadEventFired') {
+                loaded = true;
+            }
+        });
+        for (const [method, params] of [
+            ['Page.enable', {}], ['Runtime.enable', {}], ['Network.enable', {}], ['Network.setCacheDisabled', { cacheDisabled: true }],
+            ['Network.setBlockedURLs', { urls: ['https://*', 'wss://*'] }],
+            ['Emulation.setDeviceMetricsOverride', { width: size.width, height: size.height, deviceScaleFactor: 1, mobile: true }],
+            ['Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }],
+            ['Emulation.setFocusEmulationEnabled', { enabled: true }]
+        ]) await chrome.cdp(method, params, sessionId);
+
+        // 開始を押して、保存を読む
+        await open('');
+        if (!await waitFor(() => evaluate(clickExpr(config.selectors.start, '開始|スタート|はじめる|始める')), 5000)) return done('skip', '開始のボタンが見つからない');
+        const save = await waitFor(async () => findSave(await evaluate(STORAGE_EXPR)), 6000);
+        if (!save) return errors.length > 0 ? done('fail', errors.join(' / ')) : done('skip', '開始の直後に「続きから」の保存がない');
+        const key = JSON.stringify(save.key);
+        const read = () => evaluate(`localStorage.getItem(${key})`);
+        const resultShown = () => evaluate(visibleExpr([config.hints.result, ...RESULT].filter(Boolean)));
+        // 保存が残っていても終局とみなせるのは、対局の結果の窓だけ（局の区切りの窓は含めない）
+        const finalShown = () => evaluate(visibleExpr([config.hints.result, '#result[open]', '#result-dialog[open]'].filter(Boolean)));
+
+        let current = save.data;
+        let over = false;
+        for (let round = 0; round < ROUNDS && !over && errors.length === 0; round++) {
+            const { data, reason } = await prepare(game, current);
+            if (!data) return done('skip', reason);
+            // ゲームの画面を離れてから書く（開いたままだと、ゲームが上書きする）
+            await open('__blank__');
+            await evaluate(`localStorage.setItem(${key}, ${JSON.stringify(JSON.stringify(data))})`);
+            await open('');
+            if (!await waitFor(() => evaluate(clickExpr(RESUME, '続きから')), 5000)) {
+                return errors.length > 0 ? done('fail', errors.join(' / ')) : done('skip', '「続きから」のボタンが出ない');
+            }
+            let last = await read();
+            let since = Date.now();
+            over = Boolean(await waitFor(async () => {
+                const now = await read();
+                if (now === null) return 'over';
+                if (now !== last) {
+                    last = now;
+                    since = Date.now();
+                    return null;
+                }
+                if (errors.length > 0 || Date.now() - since > STALL_MS) return 'stalled';
+                return null;
+            }, 40000) === 'over') || await finalShown();
+            const raw = over ? null : await read();
+            if (raw !== null) current = JSON.parse(raw);
+        }
+        const shown = over ? Boolean(await waitFor(resultShown, 10000)) : false;
+        // 結果を出したあとに遅れて出る例外も拾う
+        if (over) await sleep(500);
+        observed = { over, resultShown: shown, errors: [...new Set(errors)] };
+        const verdict = judge(observed);
+        if (verdict.status === 'fail' && out) {
+            const { data } = await chrome.cdp('Page.captureScreenshot', { format: 'png' }, sessionId);
+            writeFileSync(join(out, `${game}.png`), Buffer.from(data, 'base64'));
+        }
+        return done(verdict.status, verdict.reason);
+    } catch (error) {
+        return done('fail', [...errors, error.message.split('\n')[0]].join(' / '));
+    } finally {
+        if (sessionId) chrome.listeners.delete(sessionId);
+        await chrome.cdp('Target.disposeBrowserContext', { browserContextId }).catch(() => {});
+    }
+}
+
+function collectResults(dir) {
+    return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) return collectResults(path);
+        return entry.name === 'results.json' ? JSON.parse(readFileSync(path, 'utf8')).results : [];
+    });
+}
+
+async function main() {
+    const argv = process.argv.slice(2);
+    const strict = argv.includes('--strict');
+    const options = parseArgs(argv.filter((a) => a !== '--strict'));
+    const exitCode = (results) => (strict && summarize(results).fail > 0 ? 1 : 0);
+    if (options.report) {
+        const results = collectResults(options.report);
+        console.log(formatMarkdown(results));
+        process.exitCode = exitCode(results);
+        return;
+    }
+    const all = listGames(gamesDir);
+    const unknown = options.games.filter((game) => !all.includes(game));
+    if (unknown.length > 0) throw new Error(`ゲームがありません: ${unknown.join(', ')}`);
+    const games = shardGames(options.games.length > 0 ? options.games : all, options.shard);
+    const out = resolve(options.out ?? mkdtempSync(join(tmpdir(), 'asobiba-end-check-')));
+    mkdirSync(out, { recursive: true });
+    const site = options.site ? resolve(options.site) : null;
+
+    const server = await startStaticServer((pathname) => resolveFile(pathname, site));
+    const baseUrl = `http://127.0.0.1:${server.address().port}`;
+    let chrome = null;
+    const results = [];
+    try {
+        chrome = await startChrome();
+        let next = 0;
+        const worker = async () => {
+            while (next < games.length) {
+                const result = await checkGame(chrome, baseUrl, games[next++], { out });
+                results.push(result);
+                console.log(`${{ ok: 'OK    ', fail: 'NG    ', skip: '対象外' }[result.status]} ${result.game} ${(result.ms / 1000).toFixed(1)}s${result.reason ? `：${result.reason}` : ''}`);
+                // GitHub の画面の目立つ所にも出す（ジョブは失敗にしない）
+                if (result.status === 'fail' && process.env.GITHUB_ACTIONS) console.log(`::warning title=終局の画面 ${result.game}::${result.reason.replace(/\s+/g, ' ')}`);
+            }
+        };
+        await Promise.all(Array.from({ length: Math.min(options.jobs, games.length) }, worker));
+    } finally {
+        await chrome?.close();
+        server.closeAllConnections();
+        await new Promise((r) => server.close(r));
+    }
+    writeFileSync(join(out, 'results.json'), `${JSON.stringify({ results }, null, 2)}\n`);
+    writeFileSync(join(out, 'results.md'), `${formatMarkdown(results)}\n`);
+    const s = summarize(results);
+    console.log(`\n${s.total} 本：OK ${s.ok}・NG ${s.fail}・対象外 ${s.skip}\n結果：${join(out, 'results.md')}`);
+    process.exitCode = exitCode(results);
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+    main().catch((error) => {
+        console.error(error.message);
+        process.exitCode = 2;
+    }).finally(() => process.exit());
+}

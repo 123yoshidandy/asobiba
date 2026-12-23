@@ -181,7 +181,7 @@ NG があれば終了コード1。ゲームは本番と同じ `/<ゲーム>/` �
 
 ### 標準の id で見つからないゲームの手がかり
 
-開始や BGM の切り替えが標準の id・文言で見つからないゲームだけ、package.json の最上位に `layoutCheck` を書く（`standards` の欄は決めた欄以外を誤りにするので分けた）。書ける欄は次の5つで、ほかの欄は検査で NG になる。
+開始や BGM の切り替えが標準の id・文言で見つからないゲームだけ、package.json の最上位に `layoutCheck` を書く（`standards` の欄は決めた欄以外を誤りにするので分けた）。書ける欄は次の6つで、ほかの欄は検査で NG になる。
 
 ```json
 "layoutCheck": {
@@ -193,7 +193,20 @@ NG があれば終了コード1。ゲームは本番と同じ `/<ゲーム>/` �
 - `start`：開始のボタンの CSS セレクタ。タイトル画面がない（開いてすぐ遊ぶ）ゲームは `null` にし、開始のあとの検査と音を n/a にする
 - `help`：遊び方のボタンの CSS セレクタ
 - `bgmToggle`：BGM の切り替えの CSS セレクタ。独自の音（`bgm` を宣言で n/a にしたゲーム）は、これを書かないと BGM の切り替えを確かめない
+- `result`：結果の表示の CSS セレクタ（下の「終局の画面の検査」だけが使う）
 - `portalOpen`：一覧へのリンクが遊び方などのダイアログの中にあるとき、開くボタンの CSS セレクタ
 - `orientation`：主に遊ぶ向き（`"portrait"` か `"landscape"`）。省くと、manifest が portrait・landscape ならその向き、any なら縦。既定の phone の大きさ（縦 390×664・横 844×390）が、これで決まる。横が主なゲームは `"landscape"` と書く
 
 `orientation` 以外の手がかりを今書いているのは3本：mine-blocks（開始）・panel-de-pon（開始と、タイトル画面のラジオボタンのサウンドの切り替え）・golf-solitaire。`start: null` と `portalOpen` を使うゲームは、今はない。
+
+## 終局の画面の検査
+
+`scripts/end-check.mjs` は、対局を終局まで進めて、例外・`console.error`・読み込みの失敗がなく、結果の窓か結果の表示が見えることを確かめる。判定は `scripts/end-check-rules.mjs`（テストは `scripts/end-check.test.mjs`）。CI は `.github/workflows/end-check.yml`（知らせるだけ。NG は実行の Summary と注記に出る）。手で流すときは `gh workflow run end-check.yml -f games="go chess"`。
+
+進め方は、ゲームごとの手書きなし：
+
+1. 画面で開始を押し、「続きから」の保存（`commands` の配列を持つもの）を読む
+2. node で進行役（`public/js/game-controller.js`）を仮の時計で回し、全部の席を CPU にして終局まで打たせる
+3. 人の席の最後の操作の直後で記録を切り、画面の保存に入れて「続きから」で開く。残りは CPU が打ち、対局の途中から終局する
+
+確かめられないゲームは、理由と一緒に「対象外」に出す（失敗にしない）：進行役がない1人用、開始の直後に保存がない、node で終局まで打たせられない、など。上限は、1本 90 秒・3000 手。結果の表示が決まった id（`#result`・`#result-dialog`・`#overlay` など）でないゲームは、`package.json` の `layoutCheck.result` にセレクタを書く。
