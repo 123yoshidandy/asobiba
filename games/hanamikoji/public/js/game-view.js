@@ -55,3 +55,18 @@ function hideEvent(event, seat) {
     }
     return structuredClone(event);
 }
+
+// 自分の贈り物・競争から相手が取ったあと、自分が次に行動するまでの { picker, taken, received }（差し出した札は公開の情報）
+export function lastPick(view) {
+    const events = view.events;
+    const at = events.findLastIndex(e => e.type === 'pick' && e.from === view.you);
+    if (at < 0 || events.slice(at + 1).some(e => e.type === 'deal' || (e.seat === view.you && ['secret', 'discard', 'offer', 'pick'].includes(e.type)))) return null;
+    const pick = events[at];
+    return { picker: pick.seat, taken: pick.mine, received: pick.theirs };
+}
+
+// ラウンドの結果で、芸者ごとの印の動き（'kept'：同じ枚数で前のまま、'moved'：移った、''）
+export function favorNote(result, g) {
+    if (result.favorBefore && result.favorBefore[g] !== result.favor[g]) return 'moved';
+    return result.favor[g] !== null && result.counts[0][g] === result.counts[1][g] ? 'kept' : '';
+}

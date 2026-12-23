@@ -18,6 +18,7 @@ import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, cardBackHtml, geishaHtml, chipHtml, actionTokenHtml, markerHtml } from './art.js';
 import * as Motion from './motion/motion.js';
 import { captureAnchors, playEvents } from './animator.js';
+import { lastPick, favorNote } from './game-view.js';
 import { notifyBrokenSave } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
@@ -525,7 +526,8 @@ export default class UI {
         if (this.renderEndActions()) return;
         const view = this.view;
         const cancel = '<button class="btn small ghost" data-act="cancel" aria-label="やめる">×</button>';
-        const log = `<span class="act-log">${escapeHtml(this.frozen ? `第${this.frozen.round}ラウンドの終わり` : view.logs.at(-1) ?? '')}</span>`;
+        const picked = this.frozen ? '' : this.pickSummary();
+        const log = `<span class="act-log ${picked ? 'summary' : ''}">${escapeHtml(this.frozen ? `第${this.frozen.round}ラウンドの終わり` : picked || view.logs.at(-1) || '')}</span>`;
         if (!this.myTurn() || this.sel.length === 0) {
             $('#actions').innerHTML = log;
             return;
@@ -535,6 +537,14 @@ export default class UI {
         const reason = action.ok ? '' : `<span class="act-reason">${action.reason}</span>`;
         const button = action.ok ? `<button class="btn small primary" data-act="go">${GO_LABELS[action.action]}</button>` : '';
         $('#actions').innerHTML = `${action.ok ? '' : name}${reason}${button}${cancel}`;
+    }
+
+    // 自分が差し出した札から、相手が何を取り、何が来たか
+    pickSummary() {
+        const pick = lastPick(this.view);
+        if (!pick) return '';
+        const names = cards => cards.map(g => GEISHA[g].name).join('・');
+        return `${this.view.players[pick.picker].name}が取った：${names(pick.taken)}／あなたに来た：${names(pick.received)}`;
     }
 
     renderOffer() {
@@ -569,7 +579,7 @@ export default class UI {
             const owner = event.favor[g] === you ? 'me' : event.favor[g] === 1 - you ? 'op' : '';
             return `<tr class="${owner ? `own-${owner}` : ''}">
                 <td class="n op">${owner === 'op' ? markerHtml('op') : ''}${event.counts[1 - you][g]}</td>
-                <th>${geishaHtml(g, 'row')}</th>
+                <th>${geishaHtml(g, 'row')}${{ moved: '<small class="favor-note">移った</small>', kept: '<small class="favor-note">同数・前のまま</small>', '': '' }[favorNote(event, g)]}</th>
                 <td class="n me">${event.counts[you][g]}${owner === 'me' ? markerHtml('me') : ''}</td></tr>`;
         }).join('');
         const secret = (seat) => (event.secrets[seat] === null ? '−' : cardHtml(event.secrets[seat], { cls: 'mini' }));
@@ -610,6 +620,10 @@ export default class UI {
         const youWon = winner === view.you;
         $('#result-title').textContent = youWon ? 'あなたの勝ち' : view.players[winner] ? `${view.players[winner].name}の勝ち` : '終局';
         $('#result-note').textContent = !event ? '' : `第${event.round}ラウンドで、${event.reason === 'points' ? `${POINTS_TO_WIN}点に届きました` : `芸者${GEISHAS_TO_WIN}人の好意を得ました`}`;
+        // 点は芸者の人数より先に見るので、相手も人数の条件を満たしていたら、決め手を書く
+        if (event?.reason === 'points' && event.geishas[1 - winner] >= GEISHAS_TO_WIN) {
+            $('#result-note').textContent += `（芸者${GEISHAS_TO_WIN}人より${POINTS_TO_WIN}点が優先）`;
+        }
         $('#result-body').innerHTML = event ? this.roundTable(event) : '';
         if (!$('#result').open) $('#result').showModal();
     }
