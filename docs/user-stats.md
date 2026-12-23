@@ -121,35 +121,13 @@ AWS の資格情報は `AWS_PROFILE`・`AWS_REGION` で渡す（aws CLI を使�
 
 ## デプロイ
 
-みんなのオンラインの順位（`GET /stats/online`）：`npm run build:server` のあと `npm run deploy:server`。足されるのは `StatsOnlineRoute` 1つと、`StatsFunction` のコードの更新だけ（IAM・テーブルは変わらない）。入口のページは公開し直せば入る
+記録のテーブル・関数・HTTP API は、まとめたサーバーのスタック（`web-games-online`）に入っている（[server-merge.md](server-merge.md)）。サーバー側を直したら、ほかと同じく main への push（か `npm run deploy:server`）で反映される。出力の `StatsApiUrl` が変わったときは `node scripts/set-online-url.mjs --stats <URL>` で `online-url.js` に書く（ゲームへの同期は要らない。公開し直せば全ゲームと入口のページに入る）。
 
-遊んだ履歴（1.20.0）：`npm run deploy:server` で `HistoryTable`・`StatsHistoryRoute`・`StatsHistorySummaryRoute` が足され、`GameFunction`・`StatsFunction`（環境変数 `HISTORY_TABLE_NAME`）とそれぞれの実行ロール（履歴のテーブルの権限）が変わる。置き換え（Replacement）は出ないはず。テーブルの名前は `web-games-online-HistoryTable-<乱数>` なので、`web-games-cfn-deploy` の今の権限で作れる。デプロイのあとに「遊んだ履歴を補う」を流す。入口のページは公開し直せば「履歴」タブが入る（ゲームへの同期は要らない）
+## どのゲームの結果が記録されるか
 
-以下は、記録を初めて入れたときの手順：
+オンライン対戦の結果は、全ゲームで記録される。勝ち負けは、定義の `result` か、`game` の決まった形の項目から取り出す（取れなければ回数だけを数える）。取れるかは `node scripts/user-stats-coverage.mjs` で確かめる。CPU だけで終わりまで進めて試すので、CPU のないゲームと、CPU が予定で進むゲーム（パズル・ひとり用の競争）は「試せない」になる。定義に `result` のあるものは、そのままでよい。
 
-1. netplay-kit（1.18.0）の変更をコミットし、azul・seven-wonders を同期し直す（`node packages/netplay-kit/scripts/sync.mjs games/azul`。今の写しのヘッダーは `-dirty`）
-2. `npm run build:server`
-3. 変更セットを作って中身を見る：`cd server && sam deploy --no-execute-changeset`
-   - 足されるもの：`StatsTable`・`StatsFunction`・`StatsFunctionRole`・`StatsFunctionLogGroup`・`StatsApi`・`StatsIntegration`・`StatsGetRoute`・`StatsPostRoute`・`StatsStage`・`StatsInvokePermission`
-   - 変わるもの：`GameFunction`（環境変数 `STATS_TABLE_NAME`）・`GameFunctionRole`（記録のテーブルの権限）。置き換え（Replacement）は出ないはず
-4. 問題なければ実行する（`sam deploy`。`confirm_changeset = true` なので確かめてから実行される）
-5. 出力の `StatsApiUrl` を `node scripts/set-online-url.mjs --stats <URL>` で `online-url.js` に書き、コミットする（ゲームへの同期は要らない。公開し直せば全ゲームと入口のページに入る）
-
-IAM：`web-games-cfn-deploy` は、`web-games-online-*` の Lambda・テーブル・ロググループ・実行ロールと、API Gateway の `/apis/*` を扱えるので、足すリソース（HTTP API も `/apis/*`）は今の権限で作れる。変更は要らない。
-
-## 残りのゲームへの展開
-
-オンライン対戦の結果は、デプロイすれば全ゲーム（112 本）で記録が始まる。`node scripts/user-stats-coverage.mjs` で数えた結果（2026-11-27）：
-
-- **取れる：88 本**（ゲーム側の作業なし）
-  abalone, agricola, alhambra, azul, backgammon, bang-dice, blokus, bluff, bohnanza, brass-birmingham, calico, cant-stop, carcassonne, cartographers, cascadia, castles-of-burgundy, century, chess, citadels, coloretto, concordia, coup, draftosaurus, dune-imperium, everdell, for-sale, gizmos, go, great-western-trail, hanamikoji, hearts, hey-thats-my-fish, hive, ingenious, istanbul, jaipur, king-of-tokyo, kingdom-builder, kingdomino, lords-of-waterdeep, lost-cities, love-letter, machi-koro, modern-art, mr-jack-pocket, nimmt, no-thanks, omaroke, onitama, pokemon-card-game, port-royal, power-grid, puerto-rico, quacks, quoridor, qwirkle, ra, race-for-the-galaxy, railroad-ink, reversi, root, saboteur, sagrada, santorini, schotten-totten, scythe, sea-salt-paper, seven-wonders, seven-wonders-duel, shogi, skull, small-world, splendor, splendor-duel, star-realms, stone-age, sushi-go, takenoko, terraforming-mars, tichu, ticket-to-ride, tigris-euphrates, tokaido, tsuro, viticulture, welcome-to, wingspan, yahtzee
-  - チームや役割で勝つゲーム（tichu・saboteur・bang-dice・root など）は、取れた `winners` がチームの全員を含むかを見て、違えば `result` を足す
-- **取れない：19 本**（定義に `result` を足す）
-  - 協力（`{ coop: true, won }`）：flash-point, forbidden-desert, forbidden-island, hanabi, pandemic, sky-team, spirit-island, the-crew, the-game
-  - 勝ち負けの持ち方が違う：cockroach-poker（負けた人）, dominion, katan, lucky-numbers, mahjong, patchwork, terra-mystica, third-force, ricochet-robots, ubongo
-- **試せない：5 本**（CPU だけでは終わらない。`result` が要るかを手で確かめる）：mine-blocks, panel-de-pon, set, wordle（定義に CPU がない）, puzzle-collection（作業中）
-
-ローカル対戦の結果は、ゲームごとに次を行う（azul・seven-wonders が見本。1本ずつ独立なので、エージェントに分けられる）：
+ローカル対戦の結果は、画面が `recordResult` で送る。新しいゲームでは次のようにする（azul・seven-wonders が見本）。
 
 1. netplay-kit の画面側を同期する：`node packages/netplay-kit/scripts/sync.mjs games/<名前>`（`netplay/user-stats.js` が入る）
 2. `sw.js` の `PRECACHE` に `'js/netplay/user-stats.js'` を足す
@@ -161,4 +139,5 @@ IAM：`web-games-cfn-deploy` は、`web-games-online-*` の Lambda・テーブ�
    - 協力・ひとり用は、クリアなら `'win'`、失敗なら `'loss'`。勝ち負けのないものは `null`（回数だけ）
    - 人の席が2つ以上（1台で交代）なら送らない
    - id は同じ対戦なら同じになるもの（シード、なければ始めた時刻を保存に持たせる）
+   - ひとり用の「最初から」（同じ配りのやり直し）は、結果が付いたあとのものは送らない（`packages/test-kit/solo-restart.js`）
 4. 確かめる：`npm run dev:online` と画面で、ログインして最後まで遊び、入口のページに回数が出ること。オンラインは `node scripts/online-e2e.mjs <名前> --finish`（終わりまで打てるゲーム）で、両方の記録が入ること
