@@ -8,7 +8,7 @@ testOnline({ definition, suggest });
 
 describe('オンライン対戦（ブタのしっぽ）', () => {
     it('輪の札の中身は、めくるまでだれにも届かない', async () => {
-        const server = createTestServer(definition);
+        const server = createTestServer(definition, { random: () => 0 }); // 先手のくじを席0（人）にする（CPU が先手だと、見る前に手が進む）
         const [a, b] = await server.createRoom(['あお', 'みどり']);
         await a.send('addCpu');
         await a.send('start');
