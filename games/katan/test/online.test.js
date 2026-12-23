@@ -272,7 +272,7 @@ describe('オンライン対戦（ゲームの定義）', () => {
         const humans = [a, b];
         await a.send('addCpu');
         await a.send('start');
-        // 人間の番は最小限の手（初期配置・サイコロ・7の処理・手番を終える）だけで進め、CPU に勝たせる
+        // 人間の番は最小限の手（初期配置・サイコロ・7の処理・手番を終える）だけで進め、CPU に勝たせる（CPU からの交渉は断る）
         for (let i = 0; i < 6000 && a.last('lobby').status === 'playing'; i++) {
             for (const [seat, client] of humans.entries()) {
                 const view = client.last('state').view;
@@ -286,6 +286,8 @@ describe('オンライン対戦（ゲームの定義）', () => {
                         cards[r] = (cards[r] ?? 0) + 1;
                     }
                     command = { type: 'discard', cards };
+                } else if (view.trade && view.trade.from !== seat && !view.trade.responses[seat]) {
+                    command = { type: 'respondTrade', id: view.trade.id, accept: false };
                 } else if (view.currentPlayerId !== seat) {
                     continue;
                 } else if (view.phase === 'setup') {
