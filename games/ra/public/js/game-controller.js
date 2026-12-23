@@ -36,6 +36,7 @@ export default class LocalGameController {
             : new Game(setup.players, setup.options);
         this.humanSeat = this.game.players.findIndex(p => !p.isCPU);
         this.cancelCpu = null;
+        this.paused = false;
         this.save();
     }
 
@@ -79,10 +80,12 @@ export default class LocalGameController {
     scheduleCpu() {
         this.cancelCpu?.();
         this.cancelCpu = null;
-        if (!isCpuTurn(this.game)) return;
+        if (this.paused || !isCpuTurn(this.game)) return;
         // 手番の操作の前は長めに、競りの答えは短めに待つ
         const fresh = this.game.phase === 'play';
-        const delay = fresh ? CPU_TURN_START_MS : CPU_STEP_MS;
+        // 表の太陽駒がなくなった人は時代の終わりまで選ぶことがないので、間を半分にする
+        const resting = this.game.players[this.humanSeat]?.suns.every(s => !s.up);
+        const delay = (fresh ? CPU_TURN_START_MS : CPU_STEP_MS) / (resting ? 2 : 1);
         if (this.stallGuard.stopped(this.game)) return;
         this.cancelCpu = Motion.afterIdle(() => {
             // 待っている間に新しい動きが始まっていたら、また動き終わるのを待つ
@@ -102,6 +105,18 @@ export default class LocalGameController {
                 }
             }
         }, delay);
+    }
+
+    // 時代の得点を読んでいる間は、CPU を止める
+    pause() {
+        this.paused = true;
+        this.stop();
+    }
+
+    resume() {
+        if (!this.paused) return;
+        this.paused = false;
+        this.scheduleCpu();
     }
 
     save() {

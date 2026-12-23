@@ -279,6 +279,9 @@ export default class UI {
             }
             dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
         });
+        $('#epoch').addEventListener('close', () => {
+            if (!$('#epoch').open) this.controller?.resume?.();
+        });
         $('#others').addEventListener('click', (event) => {
             const row = event.target.closest('[data-player]');
             if (row) this.showDetail(Number(row.dataset.player));
@@ -299,6 +302,8 @@ export default class UI {
         $('#me').addEventListener('click', (event) => {
             const sun = event.target.closest('[data-sun]');
             if (sun && this.myPrompt('auction')) return this.send({ type: 'bid', sun: Number(sun.dataset.sun) });
+            const low = event.target.closest('[data-low]');
+            if (low) return this.toast(`${this.view.auction?.high?.sun} より大きい太陽駒だけ出せます`);
             const tile = event.target.closest('[data-type]');
             if (tile) this.toast(this.tileText(tile.dataset.type));
         });
@@ -565,14 +570,14 @@ export default class UI {
                 <span class="center">${sunHtml(view.center, { cls: 'big' })}</span></div>
             <div class="auction">${slots}</div>
             <div class="note">${note}</div>
-            <div class="last-log">${escapeHtml(view.logs.at(-1) ?? '')}</div>`;
+            ${view.logs.slice(-2).map(line => `<div class="last-log">${escapeHtml(line)}</div>`).join('')}`;
     }
 
     renderMe(view) {
         const me = this.me();
         const bidding = this.myPrompt('auction');
         const high = view.auction?.high?.sun ?? 0;
-        const suns = me.suns.map(v => sunHtml(v, { cls: bidding && v > high ? 'can' : '', attrs: bidding && v > high ? `data-sun="${v}"` : '' })).join('');
+        const suns = me.suns.map(v => sunHtml(v, { cls: bidding && v > high ? 'can' : '', attrs: !bidding ? '' : v > high ? `data-sun="${v}"` : 'data-low' })).join('');
         const down = (me.downSuns ?? []).map(v => sunHtml(v, { down: true })).join('');
         $('#me').innerHTML = `<div class="me-head">${suns}${down}<span class="me-score">あなた <b data-score="${me.id}">${me.score}</b>点</span></div>
             <div class="me-tiles">${holdingsHtml(me.tiles)}</div>`;
@@ -601,6 +606,7 @@ export default class UI {
                 html = `<button class="act" data-act="draw" ${full ? 'disabled' : ''}>引く</button>
                     <button class="act ra" data-act="ra">ラー</button>
                     ${gods && view.auctionTrack.some(t => t !== 'god') ? `<button class="act god" data-act="god">神で取る</button>` : ''}`;
+                if (full) html = `<span class="hint">トラックがいっぱいです</span>${html}`;
             }
         } else if (this.myPrompt('auction')) {
             html = `<span class="hint">${view.mustBid ? '太陽駒を出してください（自分でラー宣言した競り）' : '出す太陽駒を押す'}</span>${view.mustBid ? '' : '<button class="act" data-act="pass">見送る</button>'}`;
@@ -634,15 +640,22 @@ export default class UI {
         const keys = Object.keys(ROWS).filter(k => final || (k !== 'monument' && k !== 'sun'));
         const head = `<tr><th></th>${rows.map(r => `<th>${escapeHtml(view.players[r.seat].name)}</th>`).join('')}</tr>`;
         const body = keys.map(k => `<tr><td>${ROWS[k]}</td>${rows.map(r => `<td class="${r[k] < 0 ? 'neg' : ''}">${r[k] ? (r[k] > 0 ? `+${r[k]}` : r[k]) : '·'}</td>`).join('')}</tr>`).join('');
-        const total = `<tr class="total"><td>計</td>${rows.map(r => `<td>${r.after}</td>`).join('')}</tr>`;
-        return `<table class="score-table">${head}${body}${total}</table>`;
+        const before = `<tr><td>前の点</td>${rows.map(r => `<td>${r.before}</td>`).join('')}</tr>`;
+        // 点は0より下がらないので、切り捨てた列には印を付ける
+        const floored = r => r.before + r.total < 0;
+        const total = `<tr class="total"><td>計</td>${rows.map(r => `<td>${r.after}${floored(r) ? '<small>※</small>' : ''}</td>`).join('')}</tr>`;
+        const note = rows.some(floored) ? '<p class="score-note">※ 点は0より下がりません</p>' : '';
+        return `<table class="score-table">${head}${before}${body}${total}</table>${note}`;
     }
 
     showEpoch(event) {
         const v = this.view;
         $('#epoch-title').textContent = `第${event.epoch}時代の得点`;
         $('#epoch-body').innerHTML = this.epochTable(event.rows, v, { final: event.epoch === 3 });
-        if (event.epoch < 3) $('#epoch').showModal();
+        if (event.epoch < 3) {
+            this.controller?.pause?.();
+            $('#epoch').showModal();
+        }
     }
 
     showDetail(seat) {
@@ -672,7 +685,7 @@ export default class UI {
         if (!v || !v.over) return;
         $('#result-title').textContent = v.winner === v.you ? 'あなたの勝ち' : `${v.players[v.winner].name}の勝ち`;
         const ranking = v.ranking.map((seat, i) => `<li><span class="rank-no">${i + 1}</span><span class="name">${escapeHtml(v.players[seat].name)}</span><span class="total">${v.players[seat].score}点</span></li>`).join('');
-        $('#result-body').innerHTML = `<ol class="result-list">${ranking}</ol><h3>第3時代の得点</h3>${this.epochTable(v.epochScores.at(-1), v, { final: true })}`;
+        $('#result-body').innerHTML = `<ol class="result-list">${ranking}</ol><h3>第3時代の得点</h3>${this.epochTable(v.epochScores.at(-1), v, { final: true })}${v.epochScores.slice(0, -1).map((rows, i) => `<details><summary>第${i + 1}時代の得点</summary>${this.epochTable(rows, v)}</details>`).join('')}`;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         $('#result').showModal();
     }
