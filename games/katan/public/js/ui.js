@@ -7,14 +7,14 @@ import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } fro
 import { notifyBrokenSave } from './safe-storage.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
-import { hydrateGameView } from './game-view.js';
+import { hydrateGameView, spotTaken } from './game-view.js';
 import { attachOnlineExtras, cpuStepDelayFor, CPU_STEP_DELAY_MS } from './online-extras.js';
 import { currentUser, recordResult } from './netplay/user-stats.js';
 import { LOCAL_SELF_NAME } from './player-name.js';
 import Game, {
     MIN_PLAYERS, MAX_PLAYERS, RESOURCES, RESOURCE_NAMES, COSTS, DEV_NAMES, PIECE_NAMES, hasCards, countCards
 } from './game.js';
-import { GEOMETRY } from './board.js';
+import { GEOMETRY, harborAtVertices } from './board.js';
 import { renderBoard, injectSymbols, resourceIcon, pieceIcon, vertexPips, PLAYER_COLORS } from './board-view.js';
 import { runCpuStep, normalizeLevel } from './cpu-player.js';
 import { unlockSound, playEffect, onSoundChange } from './sound.js';
@@ -123,6 +123,7 @@ export default class UI {
         this.localPlayers = null;
         this.mode = null;       // 建てる場所を選んでいるもの（road / settlement / city）
         this.lastView = null;
+        this.draft = null;      // 盤面で押して、まだ決めていない場所 { kind, id, piece, key }
         this.toastTimer = null;
         this.autoTimer = null;
         this.tradeTab = 'bank';
@@ -180,6 +181,7 @@ export default class UI {
         this.controller = null;
         this.lastView = null;
         this.mode = null;
+        this.draft = null;
         this.showSetup();
     }
 
@@ -289,6 +291,7 @@ export default class UI {
         ['road', 'settlement', 'city'].forEach(piece => {
             $(`act-${piece}`).addEventListener('click', () => {
                 this.mode = this.mode === piece ? null : piece;
+                this.draft = null;
                 this.renderGame();
             });
         });
@@ -304,6 +307,7 @@ export default class UI {
             this.openDialog('trade-dialog');
         });
         $('act-end').addEventListener('click', () => this.send({ type: 'endTurn' }));
+        $('act-confirm').addEventListener('click', () => this.confirmDraft());
 
         // 交換
         document.querySelectorAll('#trade-dialog [data-tab]').forEach(button => {
@@ -384,6 +388,10 @@ export default class UI {
     }
 
     openDialog(id) {
+        if (this.draft) {
+            this.draft = null;
+            this.renderGame();
+        }
         const dialog = $(id);
         if (!dialog.open) this.showModal(dialog);
         this.renderDialogs(this.view());
@@ -472,6 +480,7 @@ export default class UI {
         this.lastView = null;
         this.autoRejectedTrade = null;
         this.mode = null;
+        this.draft = null;
         this.controller = new LocalGameController(players, {
             onUpdate: () => this.renderGame(),
             onError: (message) => this.toast(message)
@@ -500,6 +509,7 @@ export default class UI {
                 this.controller = controller;
                 this.lastView = null;
                 this.mode = null;
+                this.draft = null;
                 attachOnlineExtras(controller, { onStamp: ({ seat, stamp }) => this.showStamp(seat, stamp) });
                 this.renderStampButtons();
                 $('stamp-button').classList.remove('hidden');
@@ -517,6 +527,7 @@ export default class UI {
                 this.controller = null;
                 this.lastView = null;
                 this.mode = null;
+                this.draft = null;
                 this.showSetup();
             }
         });
@@ -553,6 +564,7 @@ export default class UI {
 
     send(command) {
         unlockSound();
+        this.draft = null;
         return this.controller?.send(command) ?? false;
     }
 
@@ -570,6 +582,7 @@ export default class UI {
         }
         // 建てる場所を選んでいる途中で、建てられなくなったらやめる
         if (this.mode && !this.canBuild(view, this.mode)) this.mode = null;
+        this.dropStaleDraft(view);
 
         this.renderBoardArea(view);
         this.renderPlayers(view);
@@ -579,6 +592,7 @@ export default class UI {
         const coached = renderCoach($('coach'), view, { assist: this.assist && !trading, mode: this.mode });
         $('guide').classList.toggle('hidden', coached || trading);
         if (!coached && !trading) this.renderGuide(view);
+        if (this.draft && !trading) this.renderDraftInfo(view, coached);
         this.renderTradeStatus(view);
         this.renderHand(view);
         this.renderActions(view);
@@ -667,12 +681,10 @@ export default class UI {
             best: this.bestSpot(view),
             labels: this.assist ? Object.fromEntries((spots.vertices ?? []).map(v => [v, vertexPips(view.board, v)])) : null,
             rolled: this.assist && sum !== 7 ? sum : null,
-            onVertex: (vertex) => this.onVertex(view, vertex),
-            onEdge: (edge) => {
-                this.mode = null;
-                this.send({ type: 'build', piece: 'road', at: edge });
-            },
-            onHex: (hex) => this.onHex(hex)
+            draft: this.draft && { ...this.draft, owner: view.me.id },
+            onVertex: (vertex) => this.tapSpot('vertex', vertex),
+            onEdge: (edge) => this.tapSpot('edge', edge),
+            onHex: (hex) => this.tapSpot('hex', hex)
         });
         this.renderDice(view);
     }
@@ -685,16 +697,93 @@ export default class UI {
         return { vertex: vertex >= 0 ? vertex : null, edge: edge >= 0 ? edge : null };
     }
 
-    onVertex(view, vertex) {
-        const piece = view.phase === 'setup' ? 'settlement' : this.mode;
-        if (!piece) return;
-        this.mode = null;
-        this.send({ type: 'build', piece, at: vertex });
+    // 盤面で今置こうとしているもの（settlement / road / city / robber）
+    placingPiece(view) {
+        if (view.phase === 'setup') return view.setup.step;
+        if (view.pending?.type === 'robber') return 'robber';
+        if (view.pending?.type === 'roadBuilding') return 'road';
+        return this.mode;
     }
 
-    onHex(hex) {
+    // 下書きが続く条件。手番・初期配置の段階・置くものが変わったら別のもの
+    draftKey(view) {
+        return [view.me?.id, view.phase, view.turnNumber, view.pending?.type, this.placingPiece(view)].join(':');
+    }
+
+    spotAvailable(view, kind, id) {
+        const spots = this.boardSpots(view);
+        return Boolean({ vertex: spots.vertices, edge: spots.edges, hex: spots.hexes }[kind]?.includes(id));
+    }
+
+    // 1回目のタップは下書き（薄く置く）。同じ場所をもう一度押すと決まる
+    tapSpot(kind, id) {
         const view = this.view();
-        if (view.pending?.type !== 'robber' || !view.isMyTurn) return;
+        if (!view || !this.spotAvailable(view, kind, id)) return;
+        if (this.draft?.kind === kind && this.draft.id === id) {
+            this.confirmDraft();
+            return;
+        }
+        this.draft = { kind, id, piece: this.placingPiece(view), key: this.draftKey(view) };
+        this.renderGame();
+    }
+
+    confirmDraft() {
+        const view = this.view();
+        const draft = this.draft;
+        if (!view || !draft) return;
+        if (!this.spotAvailable(view, draft.kind, draft.id)) {
+            this.renderGame();
+            return;
+        }
+        this.draft = null;
+        if (draft.kind === 'hex') {
+            this.moveRobberTo(view, draft.id);
+            this.renderGame();
+            return;
+        }
+        this.mode = null;
+        this.send({ type: 'build', piece: draft.piece, at: draft.id });
+    }
+
+    // 画面が更新されて置けなくなった下書きは消す。ほかの人に取られたときは知らせる
+    dropStaleDraft(view) {
+        const draft = this.draft;
+        if (!draft) return;
+        if (draft.key === this.draftKey(view) && this.spotAvailable(view, draft.kind, draft.id)) return;
+        this.draft = null;
+        if (draft.key.startsWith(`${view.me?.id}:`) && spotTaken(view, draft)) this.toast('ほかの人に先に建てられて、そこには置けなくなりました');
+    }
+
+    // 下書きの場所の説明。作戦の欄か案内の行に、高さを変えずに出す
+    renderDraftInfo(view, coached) {
+        const { kind, id, piece } = this.draft;
+        const tile = (hexId) => {
+            const { terrain, number } = view.board.hexes[hexId];
+            const node = element('span', { className: 'draft-tile', title: RESOURCE_NAMES[terrain] ?? '砂漠' }, [resourceIcon(terrain, 'mini-icon')]);
+            if (number) node.append(element('span', { className: `coach-num${number === 6 || number === 8 ? ' hot' : ''}`, text: String(number) }));
+            return node;
+        };
+        let parts;
+        if (kind === 'hex') {
+            parts = ['盗賊を', tile(id), 'のタイルへ動かします。'];
+        } else if (kind === 'edge') {
+            parts = ['道をここに置きます。'];
+        } else {
+            parts = [`${PIECE_NAMES[piece]}の周り `, ...GEOMETRY.vertices[id].hexes.map(tile)];
+            const harbor = harborAtVertices(view.board.harbors).get(id);
+            if (harbor) parts.push(harbor === 'any' ? '港 3:1' : `${RESOURCE_NAMES[harbor]}の港 2:1`);
+        }
+        const info = element('span');
+        info.append(...parts);
+        const how = 'もう一度押すと決まります';
+        if (coached) {
+            $('coach').replaceChildren(element('p', { className: 'coach-text' }, [info, element('span', { className: 'coach-act', text: ` ${how}` })]));
+        } else {
+            $('guide').replaceChildren(info, kind === 'edge' ? how : '');
+        }
+    }
+
+    moveRobberTo(view, hex) {
         const victims = this.robberVictims(view, hex);
         if (victims.length <= 1) {
             this.send({ type: 'moveRobber', hex, victim: victims[0] ?? null });
@@ -942,6 +1031,14 @@ export default class UI {
             $('act-roll').classList.toggle('hidden', view.rolled && view.isMyTurn);
             $('act-end').classList.toggle('hidden', !(view.rolled && view.isMyTurn));
             $('act-end').textContent = '手番を終える';
+        }
+        // 下書きがあるときは、サイコロ・手番終了の場所に、決めるボタンを出す
+        const confirm = $('act-confirm');
+        confirm.classList.toggle('hidden', !this.draft);
+        confirm.textContent = this.draft?.kind === 'hex' ? 'ここに動かす' : 'ここに建てる';
+        if (this.draft) {
+            $('act-roll').classList.add('hidden');
+            $('act-end').classList.add('hidden');
         }
         ['road', 'settlement', 'city'].forEach(piece => {
             const button = $(`act-${piece}`);

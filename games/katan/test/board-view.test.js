@@ -1,0 +1,49 @@
+import { describe, it, expect } from 'vitest';
+import { nearestSpot, HEX_SIZE, TOUCH_RADIUS } from '../public/js/board-view.js';
+import { GEOMETRY } from '../public/js/board.js';
+import { spotTaken } from '../public/js/game-view.js';
+
+const pos = ({ x, y }) => ({ x: x * HEX_SIZE, y: y * HEX_SIZE });
+
+describe('盤面の当たり', () => {
+    const vertex = GEOMETRY.vertices[0];
+    const next = vertex.neighbors[0];
+    const between = (t) => {
+        const a = pos(vertex);
+        const b = pos(GEOMETRY.vertices[next]);
+        return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+    };
+
+    it('隣の角と重なる所は、近いほうを選ぶ', () => {
+        const spots = { vertices: [vertex.id, next] };
+        expect(nearestSpot(between(0.4), spots)).toEqual({ kind: 'vertex', id: vertex.id });
+        expect(nearestSpot(between(0.6), spots)).toEqual({ kind: 'vertex', id: next });
+    });
+
+    it('辺は中点に近いものを選び、届かない所では何も選ばない', () => {
+        const edge = GEOMETRY.edges[vertex.edges[0]];
+        const mid = pos(edge);
+        expect(nearestSpot(mid, { edges: vertex.edges })).toEqual({ kind: 'edge', id: edge.id });
+        expect(nearestSpot({ x: mid.x + TOUCH_RADIUS * 10, y: mid.y }, { edges: vertex.edges })).toBeNull();
+    });
+});
+
+describe('下書きの場所が取られたか', () => {
+    const view = () => ({ me: { id: 0 }, buildings: GEOMETRY.vertices.map(() => null), roads: GEOMETRY.edges.map(() => null) });
+
+    it('開拓地は、その角か隣の角にほかの人が建てたら置けない', () => {
+        const draft = { kind: 'vertex', id: 0, piece: 'settlement' };
+        const state = view();
+        expect(spotTaken(state, draft)).toBe(false);
+        state.buildings[GEOMETRY.vertices[0].neighbors[0]] = { owner: 1, type: 'settlement' };
+        expect(spotTaken(state, draft)).toBe(true);
+    });
+
+    it('道は、その辺にほかの人の道があれば取られている', () => {
+        const state = view();
+        state.roads[3] = 0;
+        expect(spotTaken(state, { kind: 'edge', id: 3, piece: 'road' })).toBe(false);
+        state.roads[3] = 2;
+        expect(spotTaken(state, { kind: 'edge', id: 3, piece: 'road' })).toBe(true);
+    });
+});

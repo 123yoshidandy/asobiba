@@ -88,7 +88,9 @@ export const BOARD_VIEWBOX = '-312 -282 624 564';
 // 盤面を描く
 // state: { board, robber, buildings, roads }
 // options: { spots: { vertices, edges, hexes }, onVertex, onEdge, onHex, recent: { vertex, edge },
-//            best: { vertex, edge, hex }（おすすめに★を付ける）, labels: { 頂点: 数字 }（候補の印に出す）, rolled: 出た目 }
+//            best: { vertex, edge, hex }（おすすめに★を付ける）, labels: { 頂点: 数字 }（候補の印に出す）, rolled: 出た目,
+//            draft: { kind: 'vertex' | 'edge' | 'hex', id, piece, owner }（決める前の下書き。薄く置いて見せる） }
+// 角と辺は、押した位置にいちばん近い候補を選ぶ（見た目より当たりが広い）
 export function renderBoard(root, state, options = {}) {
     root.setAttribute('viewBox', BOARD_VIEWBOX);
     root.replaceChildren();
@@ -150,7 +152,6 @@ export function renderBoard(root, state, options = {}) {
         group.append(svg('line', { class: 'spot-line', x1: a.x, y1: a.y, x2: b.x, y2: b.y }));
         group.append(svg('circle', { class: 'spot-mark', cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, r: 8 }));
         group.append(svg('circle', { class: 'spot-hit', cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, r: 19 }));
-        group.addEventListener('click', () => options.onEdge?.(edgeId));
         root.append(group);
         if (best.edge === edgeId) stars.push({ x: (a.x + b.x) / 2 + 11, y: (a.y + b.y) / 2 - 11 });
     });
@@ -165,13 +166,73 @@ export function renderBoard(root, state, options = {}) {
             group.append(text);
         }
         group.append(svg('circle', { class: 'spot-hit', cx: x, cy: y, r: 22 }));
-        group.addEventListener('click', () => options.onVertex?.(vertexId));
         root.append(group);
         if (best.vertex === vertexId) stars.push({ x: x + 13, y: y - 13 });
     });
 
     // おすすめの★（タップは下の候補に通す）
     stars.forEach(({ x, y }) => root.append(svg('polygon', { class: 'best-star', points: starPoints(x, y, 11) })));
+
+    if (options.draft) root.append(draftPiece(options.draft));
+
+    root.onclick = spots.vertices?.length || spots.edges?.length ? (event) => {
+        const spot = spotFromEvent(root, event, spots);
+        if (spot?.kind === 'vertex') options.onVertex?.(spot.id);
+        if (spot?.kind === 'edge') options.onEdge?.(spot.id);
+    } : null;
+}
+
+// 角・辺を選べる距離（SVG の座標）。隣の候補と重なる所は、近いほうを選ぶ
+export const TOUCH_RADIUS = 42;
+
+// point（SVG の座標）にいちばん近い候補 { kind, id }。辺は中点との距離で比べる。届く候補がなければ null
+export function nearestSpot(point, spots) {
+    let best = null;
+    let distance = TOUCH_RADIUS;
+    const consider = (kind, id, target) => {
+        const { x, y } = at(target);
+        const d = Math.hypot(point.x - x, point.y - y);
+        if (d <= distance) {
+            best = { kind, id };
+            distance = d;
+        }
+    };
+    (spots.vertices ?? []).forEach(id => consider('vertex', id, GEOMETRY.vertices[id]));
+    (spots.edges ?? []).forEach(id => consider('edge', id, GEOMETRY.edges[id]));
+    return best;
+}
+
+function spotFromEvent(root, event, spots) {
+    const matrix = root.getScreenCTM?.();
+    // 座標のないクリック（要素の click() など）は、押された候補そのものを使う
+    if (matrix && (event.clientX || event.clientY)) {
+        const inverse = matrix.inverse();
+        const { clientX: x, clientY: y } = event;
+        return nearestSpot({ x: inverse.a * x + inverse.c * y + inverse.e, y: inverse.b * x + inverse.d * y + inverse.f }, spots);
+    }
+    const group = event.target.closest?.('.spot-vertex, .spot-edge');
+    if (!group) return null;
+    const vertex = group.getAttribute('data-vertex');
+    return vertex !== null ? { kind: 'vertex', id: Number(vertex) } : { kind: 'edge', id: Number(group.getAttribute('data-edge')) };
+}
+
+// 決める前の下書き：自分の色の駒を薄く置き、白い破線で囲む
+function draftPiece({ kind, id, piece, owner }) {
+    const group = svg('g', { class: 'draft', 'data-draft': kind });
+    if (kind === 'hex') {
+        const { x, y } = at(GEOMETRY.hexes[id]);
+        group.append(svg('polygon', { class: 'draft-ring', points: hexPoints(x, y, HEX_SIZE - 7) }));
+        group.append(robberPiece(x, y - 28));
+    } else if (kind === 'edge') {
+        const { x, y } = at(GEOMETRY.edges[id]);
+        group.append(svg('circle', { class: 'draft-ring', cx: x, cy: y, r: 21 }));
+        group.append(roadPiece(id, owner, false));
+    } else {
+        const { x, y } = at(GEOMETRY.vertices[id]);
+        group.append(svg('circle', { class: 'draft-ring', cx: x, cy: y, r: 19 }));
+        group.append(svg('path', { class: `building ${piece}`, d: BUILDING_PATHS[piece], transform: `translate(${x} ${y})`, fill: PLAYER_COLORS[owner] }));
+    }
+    return group;
 }
 
 export const starPoints = (cx, cy, r) => Array.from({ length: 10 }, (_, i) => {

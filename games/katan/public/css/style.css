@@ -610,6 +610,44 @@ input {
     animation: blink 1.3s ease-in-out infinite;
 }
 
+/* 決める前の下書き（薄い駒と白い破線）。タップは下に通す */
+.draft {
+    pointer-events: none;
+}
+
+.draft > :not(.draft-ring) {
+    opacity: 0.72;
+}
+
+.draft-ring {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 4;
+    stroke-dasharray: 7 5;
+    filter: drop-shadow(0 0 2px #000);
+}
+
+/* 下書きの場所の説明（作戦の欄・案内の行） */
+.draft-tile {
+    white-space: nowrap;
+    margin-right: 4px;
+}
+
+.draft-tile .mini-icon {
+    width: 14px;
+    height: 14px;
+    vertical-align: -2px;
+}
+
+.guide .coach-num {
+    color: var(--ink);
+    text-shadow: none;
+}
+
+.coach-num.hot {
+    color: #b3261e;
+}
+
 /* アシスト：場所の出やすさ・おすすめの★・出た目のタイル */
 .spot-label {
     font-size: 12px;
