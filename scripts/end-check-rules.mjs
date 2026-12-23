@@ -61,6 +61,8 @@ export function buildSave(saved, commands, { cut, human }, level) {
     const data = withLevel(saved, level);
     data.commands = commands.slice(0, cut);
     data.players = data.players.map((p, index) => ({ ...p, isCPU: index !== human }));
+    // 協力ゲームの「全員を操作」のままだと、CPU の席も人の操作を待ち、画面が進まない
+    if (data.mode === 'all') data.mode = 'team';
     return data;
 }
 
