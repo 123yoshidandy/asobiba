@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    generate, countSolutions, violations, ringRuns, judge, solutionBlack, directDeductions, statusOf, SPECS, BLACK
+    generate, countSolutions, violations, ringRuns, judge, solutionBlack, directDeductions, statusOf, SPECS, BLACK, errorReason
 } from '../public/js/puzzles/tapa/logic.js';
 import tapa from '../public/js/puzzles/tapa/index.js';
 import STAGES from '../public/js/puzzles/tapa/stages.js';
@@ -149,5 +149,26 @@ describe('タパのロジック', () => {
             expect(new Set(keys).size).toBe(10);
         }
         expect(tapa.stages).toHaveLength(30);
+    });
+});
+
+describe('まちがいの一言', () => {
+    const marks = (n, ones = [], twos = []) => Array.from({ length: n }, (_, i) => (ones.includes(i) ? 1 : twos.includes(i) ? 2 : 0));
+
+    it('解けた盤と、解いている途中の盤では、理由が出ない', () => {
+        const puzzle = generate(3, 'easy');
+        let state = tapa.initialState(puzzle);
+        for (let step = 0; step < 300 && !tapa.check(puzzle, state).solved; step++) {
+            expect(errorReason(puzzle, state)).toBeNull();
+            state = tapa.applyInput(puzzle, state, tapa.hint(puzzle, state).input);
+        }
+        expect(tapa.check(puzzle, state).solved).toBe(true);
+        expect(errorReason(puzzle, state)).toBeNull();
+    });
+
+    it('破っている決まりを、1つだけ言う', () => {
+        expect(errorReason({ size: 3, clues: Array(9).fill(null) }, { marks: marks(9, [0, 1, 3, 4], []) })).toBe('黒が2×2になっています');
+        expect(errorReason({ size: 3, clues: Array.from({ length: 9 }, (_, i) => (i === 4 ? [8] : null)) }, { marks: marks(9, [], [0]) })).toBe('数字と黒の並びが合いません');
+        expect(errorReason({ size: 3, clues: Array(9).fill(null) }, { marks: marks(9, [0, 8], [1, 2, 3, 4, 5, 6, 7]) })).toBe('黒がつながらなくなっています');
     });
 });

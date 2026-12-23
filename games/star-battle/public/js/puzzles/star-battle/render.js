@@ -5,6 +5,7 @@
  */
 
 import { injectStyle, el, svg, observeSize } from '../common/dom.js';
+import { errorReason } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
 // 領域の色（最大12領域。となりあう領域も別の色になる）
@@ -145,7 +146,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             decoration = options;
             if (options.highlight?.length) selected = options.highlight[0];
             if (options.errors?.length) {
-                note.textContent = '！のマスは、いまの時点でまちがいです（星が隣りあう・行や列や領域の星が多すぎる）';
+                note.textContent = `！のマスは、いまの時点でまちがいです（${errorReason(puzzle, state)}）`;
             } else note.textContent = LEGEND;
             paint();
         },

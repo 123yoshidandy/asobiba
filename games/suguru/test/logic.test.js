@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    generate, countSolutions, conflicts, judge, singleDeductions, geometry, SPECS, MAX_BLOCK
+    generate, countSolutions, conflicts, judge, singleDeductions, geometry, SPECS, MAX_BLOCK, errorReason
 } from '../public/js/puzzles/suguru/logic.js';
 import suguru from '../public/js/puzzles/suguru/index.js';
 
@@ -166,5 +166,24 @@ describe('スグルの種類（index.js）', () => {
                 }
             }
         }
+    });
+});
+
+describe('まちがいの一言', () => {
+
+    it('解けた盤と、解いている途中の盤では、理由が出ない', () => {
+        const puzzle = generate(3, 'easy');
+        let state = suguru.initialState(puzzle);
+        for (let step = 0; step < 300 && !suguru.check(puzzle, state).solved; step++) {
+            expect(errorReason(puzzle, state)).toBeNull();
+            state = suguru.applyInput(puzzle, state, suguru.hint(puzzle, state).input);
+        }
+        expect(suguru.check(puzzle, state).solved).toBe(true);
+        expect(errorReason(puzzle, state)).toBeNull();
+    });
+
+    it('破っている決まりを、1つだけ言う', () => {
+        expect(errorReason({ size: 4, blocks: [0, 0, 0, 1, 0, 1, 1, 1, 2, 2, 2, 1, 3, 3, 3, 3], givens: Array(16).fill(0) }, { values: Array.from({ length: 16 }, (_, i) => ({"0":1,"1":1})[i] ?? 0) })).toBe('同じ数字が、となり合っています（斜めも）');
+        expect(errorReason({ size: 4, blocks: [0, 0, 0, 1, 0, 1, 1, 1, 2, 2, 2, 1, 3, 3, 3, 3], givens: Array(16).fill(0) }, { values: Array.from({ length: 16 }, (_, i) => ({"0":1,"2":1})[i] ?? 0) })).toBe('同じブロックに、同じ数字があります');
     });
 });

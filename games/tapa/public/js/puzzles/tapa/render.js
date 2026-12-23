@@ -7,7 +7,7 @@
  */
 
 import { injectStyle, el, svg, observeSize } from '../common/dom.js';
-import { blackOf, clueSatisfied } from './logic.js';
+import { blackOf, clueSatisfied, errorReason } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
 const CSS = `
@@ -143,7 +143,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             decoration = options;
             if (options.highlight?.length) selected = options.highlight[0];
             if (options.errors?.length) {
-                note.textContent = `！のマスは、いまの時点でまちがいです（数字の黒の並びが合わない・黒が2×2になる・黒がつながらない）`;
+                note.textContent = `！のマスは、いまの時点でまちがいです（${errorReason(puzzle, state)}）`;
             } else note.textContent = LEGEND;
             paint();
         },
