@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.5.1 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.5.2 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * パズルのゲームの画面（タイトル・遊ぶ画面・結果・遊び方・記録・オンライン）。種類と名前はゲームの js/game.js から読む
  * 1人用の遊びは session.js の applyCommand に操作を通し、時間は止めていた間を数えない時計（clock）で付ける
@@ -285,6 +285,9 @@ function renderDaily(stats) {
     return status;
 }
 
+// 保存した続きから始める（再生できなければ例外）
+const restart = (saved) => startLocal(saved.setup, { commands: saved.commands, t: saved.t });
+
 // 今日のパズルのボタン：解いていれば結果、解きかけなら続き、まだなら新しく始める
 function startDaily() {
     const key = dailyKey();
@@ -292,11 +295,7 @@ function startDaily() {
     const status = dailyStatus(saved, key);
     if (status === 'done') return showDailyRecord(saved);
     if (status === 'playing') {
-        try {
-            return startLocal(saved.setup, { commands: saved.commands, t: saved.t });
-        } catch {
-            store.remove(KEYS.daily);
-        }
+        if (store.resumeFrom(KEYS.daily, restart)) return;
     }
     startLocal(newSetup());
 }
@@ -788,17 +787,22 @@ function beginOnline(controller) {
     // 対戦ごとにサーバーが決める startAt と問題の組の目印も合うときだけ使い、盤面の形が合わない状態も使わない（古い保存は startAt がなく、捨てる）
     const saved = store.load(KEYS.online, null);
     const signature = puzzleSignature(view);
-    if (saved?.matchId === matchId && saved.startAt === view.startAt && saved.signature === signature && Array.isArray(saved.states) && saved.states.length === play.states.length
-        && saved.states.every((state, i) => stateFits(play.states[i], state))) {
-        play.states = saved.states;
-        // サーバーがまだ解いたと認めていない問題の「解けた形」は、送られていないので戻す（解けた形のままだと、答えが送られない）
-        const first = nextIndex(me);
-        if (first >= 0) {
-            for (let i = first; i < play.states.length; i++) {
-                const entry = view.puzzles[i];
-                if (getType(entry.type).check(entry.puzzle, play.states[i]).solved) play.states[i] = getType(entry.type).initialState(entry.puzzle);
+    // 同じ対戦なのに盤面の形が合わない保存は、壊れた保存として残す。ほかの対戦の保存は捨てる
+    if (saved?.matchId === matchId && saved.startAt === view.startAt && saved.signature === signature) {
+        store.resumeFrom(KEYS.online, ({ states }) => {
+            if (!Array.isArray(states) || states.length !== play.states.length || !states.every((state, i) => stateFits(play.states[i], state))) {
+                throw new Error('盤面の形が合いません');
             }
-        }
+            play.states = states;
+            // サーバーがまだ解いたと認めていない問題の「解けた形」は、送られていないので戻す（解けた形のままだと、答えが送られない）
+            const first = nextIndex(me);
+            if (first >= 0) {
+                for (let i = first; i < play.states.length; i++) {
+                    const entry = view.puzzles[i];
+                    if (getType(entry.type).check(entry.puzzle, play.states[i]).solved) play.states[i] = getType(entry.type).initialState(entry.puzzle);
+                }
+            }
+        });
     } else if (saved) store.remove(KEYS.online);
     showScene('game');
     mountBoard();
@@ -1153,14 +1157,7 @@ function setup() {
         startLocal(newSetup());
     });
     $('resume').addEventListener('click', () => {
-        const saved = store.load(KEYS.save);
-        if (!saved) return renderTitle();
-        try {
-            startLocal(saved.setup, { commands: saved.commands, t: saved.t });
-        } catch {
-            store.remove(KEYS.save);
-            showScene('title');
-        }
+        if (!store.resumeFrom(KEYS.save, restart)) showScene('title');
     });
     $('online').addEventListener('click', () => online.open());
     $('open-help-title').addEventListener('click', openHelp);
