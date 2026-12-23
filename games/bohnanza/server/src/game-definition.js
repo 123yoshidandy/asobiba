@@ -29,7 +29,9 @@ export function sanitize(command) {
             type,
             to: int(command.to),
             give: { faceUp: ints(command.give?.faceUp, 2), hand: ints(command.give?.hand) },
-            want: { faceUp: ints(command.want?.faceUp, 2), types: types(command.want?.types) }
+            want: { faceUp: ints(command.want?.faceUp, 2), types: types(command.want?.types) },
+            // 選んだときの表の並び（古い提案を断るため）
+            ...(Array.isArray(command.face) ? { face: command.face.slice(0, 3).map(t => String(t).slice(0, 12)) } : {})
         };
         case 'respond': return { type, accept: command.accept === true, hand: ints(command.hand) };
         case 'plantPending': return { type, index: int(command.index), field: int(command.field) };
