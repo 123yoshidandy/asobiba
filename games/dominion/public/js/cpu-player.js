@@ -127,7 +127,6 @@ function isWorthPlaying(card, player, game) {
     const others = player.hand.filter(c => c !== card);
     const hasTrashFodder = others.some(c => isTrashTarget(c) || c.id === 'copper');
     switch (card.id) {
-        case 'salvager':
         case 'island':
         case 'remodel':
         case 'replace':
@@ -135,15 +134,8 @@ function isWorthPlaying(card, player, game) {
         case 'courtier':
         case 'stonemason':
         case 'transmute':
-        case 'apprentice':
         case 'altar':
-        case 'junk_dealer':
-        case 'forager':
-        case 'sacrifice':
-        case 'catapult':
-        case 'temple':
         case 'tanuki':
-        case 'rice_broker':
             return others.length > 0;
         case 'change':
             // 負債があれば財宝 +3。なければ廃棄して高いカードを獲得する
@@ -192,6 +184,14 @@ function isWorthPlaying(card, player, game) {
         case 'stables':
         case 'spice_merchant':
             return others.some(c => c.isType(CARD_TYPES.TREASURE));
+        case 'salvager':
+        case 'apprentice':
+        case 'junk_dealer':
+        case 'forager':
+        case 'sacrifice':
+        case 'catapult':
+        case 'temple':
+        case 'rice_broker':
         case 'broker':
         case 'modify':
         case 'student':

@@ -28,6 +28,15 @@ describe('CPUプレイヤー', () => {
             expect(chooseActionCard(cpu)).toBe(-1);
         });
 
+        it('廃棄が必須のカードは、要らないカードがなければプレイしない（デッキを削り切らない）', () => {
+            for (const key of ['JUNK_DEALER', 'RICE_BROKER', 'APPRENTICE']) {
+                cpu.hand = makeCards([key, 'GOLD', 'PROVINCE']);
+                expect(chooseActionCard(cpu), key).toBe(-1);
+                cpu.hand = makeCards([key, 'ESTATE']);
+                expect(chooseActionCard(cpu), key).toBe(0);
+            }
+        });
+
         it('アクションが残っていなければプレイしない', () => {
             cpu.hand = makeCards(['VILLAGE']);
             cpu.actions = 0;
