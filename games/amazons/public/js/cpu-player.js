@@ -11,13 +11,14 @@
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { analyze, WIN, encodeMove } from './engine.js';
-import { colorOf, queensOf, slideTargets, arrowTargets, movableQueens } from './rules.js';
+import { colorOf, other, queensOf, slideTargets, arrowTargets, movableQueens, legalMoves, hasMove, played, rowOf, colOf, cellOf, DIRS, EMPTY } from './rules.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export { CPU_LEVELS };
 export const LEVELS = {
     easy: { depth: 1, rootQueens: 6, noise: 30, sensible: 0.1 },
-    normal: { depth: 1, rootQueens: 12, noise: 1.5 },
+    // slip：評価を使わず、無作為の手を指す割合
+    normal: { depth: 1, rootQueens: 12, noise: 1.5, slip: 0.66 },
     // endgame：空きマスが少なくなったら、手が少ないので、深く読む
     strong: { depth: 3, rootQueens: 14, rootLimit: 14, widths: { 2: 10 }, queens: { 2: 10, 1: 10 }, noise: 0, budget: 100000,
         endgame: { empties: 36, depth: 5, widths: { 4: 8, 3: 8, 2: 8 }, queens: { 4: 8, 3: 8, 2: 8, 1: 8 }, rootQueens: 14, rootLimit: 14 } }
@@ -52,12 +53,50 @@ export function randomMove(view, random) {
     return { from, to, arrow };
 }
 
+// その色の女王に接している、空きマスの数。1手で塞げるのは動き先と矢の2マスなので、2以下のときだけ閉じ込められる
+function breathing(board, n, color) {
+    const found = new Set();
+    for (const q of queensOf(board, color)) {
+        for (const [dr, dc] of DIRS) {
+            const r = rowOf(q, n) + dr;
+            const c = colOf(q, n) + dc;
+            if (r >= 0 && r < n && c >= 0 && c < n && board[cellOf(r, c, n)] === EMPTY) found.add(cellOf(r, c, n));
+        }
+    }
+    return found.size;
+}
+
+// color の、相手を1手で閉じ込める手（なければ undefined）
+function trapMove(board, n, color) {
+    const foe = other(color);
+    if (breathing(board, n, foe) > 2) return undefined;
+    return legalMoves(board, n, color).find(m => !hasMove(played(board, m.from, m.to, m.arrow), n, foe));
+}
+
+// 見落とし：次にすぐ閉じ込められない手を、無作為に選ぶ（見つからなければ null）
+function slipMove(view, random) {
+    const n = view.size;
+    const color = colorOf(view.current, view.firstSeat ?? 0);
+    for (let i = 0; i < 8; i++) {
+        const move = randomMove(view, random);
+        if (!move) return null;
+        if (!trapMove(played(view.board, move.from, move.to, move.arrow), n, other(color))) return move;
+    }
+    return null;
+}
+
 // 打つ手 { from, to, arrow }（なければ null）
 export function chooseMove(view, level = 'normal') {
     level = normalizeLevel(level);
     const opt = LEVELS[level];
     const random = cpuRandom(view);
     if (level === 'easy' && random() >= opt.sensible) return randomMove(view, random);
+    if (opt.slip) {
+        // 1手で勝てる手は必ず打ち、そのほかはときどき見落とす
+        const slipped = trapMove(view.board, view.size, colorOf(view.current, view.firstSeat ?? 0))
+            ?? (random() < opt.slip ? slipMove(view, random) : null);
+        if (slipped) return slipped;
+    }
     const { scored } = think(view, level);
     if (!scored.length) return randomMove(view, random);
     let best = null;
