@@ -23,3 +23,11 @@ function hideEvent(event, seat) {
     const { hands, ...rest } = event;
     return { ...structuredClone(rest), hand: seat === null ? [] : [...hands[seat]] };
 }
+
+// 席の順位の表示。上がっていなければ空。引き分けで終わったときは、順位を付けない
+export function placeText(state, seat) {
+    if (!state.out.includes(seat)) return '';
+    if (state.phase === 'end' && state.loser === null) return '上がり';
+    // 順位の項目がないビューは、上がった順で数える
+    return `${state.places?.[seat] ?? state.out.indexOf(seat) + 1}位`;
+}

@@ -83,6 +83,7 @@ export default class Game {
         this.cap = 0;               // 今の守り（受け流しで変わる）で、場に出せる攻めの札の数の上限
         this.known = this.players.map(() => []);
         this.out = [];              // 上がった席（上がった順）
+        this.places = this.players.map(() => null); // 上がった順位（同じ攻めで上がった人は同じ順位）
         this.loser = null;
         this.winners = [];
         this.rounds = 0;
@@ -317,9 +318,11 @@ export default class Game {
             if (count > 0) draws.push({ seat, count });
         });
         if (this.stock.length === 0) {
+            const place = this.out.length + 1; // 同じ攻めの終わりに上がった人は、同じ順位
             this.players.forEach(p => {
                 if (p.hand.length === 0 && !this.out.includes(p.id)) {
                     this.out.push(p.id);
+                    this.places[p.id] = place;
                     this.log(`${p.name}が手札をなくして、上がり`);
                 }
             });
@@ -368,6 +371,7 @@ export default class Game {
             transfer: this.options.transfer,
             rounds: this.rounds,
             out: [...this.out],
+            places: [...this.places],
             loser: this.loser,
             winners: [...this.winners],
             players: this.players.map(p => ({ id: p.id, name: p.name, isCPU: p.isCPU, count: p.hand.length }))
