@@ -849,6 +849,8 @@ export class RoomService {
         const definition = this.defOf(room);
         const cpu = definition.cpu;
         if (!cpu || room.status !== 'playing') return [];
+        // 残っている人の席がなければ進めない（見る人も記録もない対局を、終局まで計算しない）。切断中の人は残っている
+        if (!room.players.some(player => !player.isCPU && !player.left)) return [];
         const states = [];
         for (let step = 0; step < definition.maxCpuSteps; step++) {
             if (definition.isOver?.(game)) break;

@@ -1250,3 +1250,41 @@ describe('切断中にゲームを変えられた人が、元のゲームの接�
         expect((await store.getRoom(roomCode)).players).toHaveLength(2);
     });
 });
+
+describe('残っている人がいない部屋の CPU（#251）', () => {
+    // 席0と CPU が交互に1手ずつ進める、終わりのないゲーム
+    const def = () => {
+        let steps = 0;
+        return {
+            minPlayers: 2, maxPlayers: 3, allowCpu: true, maxCpuSteps: 5,
+            create: () => ({}), view: (game) => game,
+            onPlayerGone: (ctx) => { ctx.touched = true; },
+            cpu: { step: () => { steps++; return true; } },
+            get steps() { return steps; }
+        };
+    };
+
+    it('最後の人が抜けたら CPU を進めない。切断中の人が残っていれば、今までどおり進める', async () => {
+        const game = def();
+        const server = createTestServer(game);
+        const [a, b] = await server.createRoom(['A', 'B']);
+        await a.send('addCpu');
+        await a.send('start');
+        await b.disconnect();
+        const before = game.steps;
+        await a.send('leave');
+        expect(game.steps).toBeGreaterThan(before);
+
+        const gone = def();
+        const other = createTestServer(gone);
+        const [c, d] = await other.createRoom(['C', 'D']);
+        await c.send('addCpu');
+        await c.send('start');
+        await d.send('leave');
+        const last = gone.steps;
+        await c.send('leave');
+        expect(gone.steps).toBe(last);
+        const room = await other.store.getRoom(c.last('joined').roomCode);
+        expect(room.players.filter((player) => !player.isCPU).every((player) => player.left)).toBe(true);
+    });
+});
