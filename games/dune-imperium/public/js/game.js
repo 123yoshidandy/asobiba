@@ -50,6 +50,14 @@ export function canPay(p, cost) {
     return Object.entries(cost ?? {}).every(([k, n]) => p[k] >= n);
 }
 
+// 費用を払わないと何も起きない陰謀カードを、今の持ち物で払えないときの理由（払えれば null）。p はビューの席でもよい
+// 規則（check）では断らない（古い記録を再現できるように）。画面・CPU・オンラインの新しい操作で、使わせない
+export function intrigueBlocked(p, id) {
+    const effects = INTRIGUE_BY_ID[id]?.effects;
+    if (!effects?.length || !effects.every(e => e.pay) || effects.some(e => canPay(p, e.pay))) return null;
+    return `${costText(effects[0].pay)}が足りません`;
+}
+
 export default class Game {
     // players: [{ name, isCPU, cpuLevel }]、options: { seed, leaders: [リーダーの id か null] }
     constructor(players, options = {}) {

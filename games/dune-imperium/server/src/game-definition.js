@@ -9,7 +9,7 @@
  * - リーダーはシードで配る
  */
 
-import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
+import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS, intrigueBlocked } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
@@ -65,6 +65,12 @@ export default {
             // 断るときは、状態を変える前に reject する（applyCommand は断るとき状態を変えない）
             const command = sanitize(message?.command);
             if (!command) return reject('今はその操作はできません');
+            // 払えなくて何も起きないカードは使わせない（記録の再現には関わらないように、ここで断る）
+            if (command.type === 'plot' || command.type === 'combat') {
+                const p = game.players[seat];
+                const blocked = p && intrigueBlocked(p, p.intrigue[command.index]);
+                if (blocked) return reject(blocked);
+            }
             if (!game.applyCommand(seat, command)) return reject(game.lastError ?? '今はその操作はできません');
         }
     },

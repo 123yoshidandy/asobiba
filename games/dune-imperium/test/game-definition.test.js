@@ -3,6 +3,8 @@ import definition, { sanitize } from '../server/src/game-definition.js';
 import { createGameView } from '../public/js/game-view.js';
 import { createRandom } from '../public/js/random.js';
 import { newGame, snapshot, setHand } from './helpers.js';
+import { intrigueBlocked } from '../public/js/game.js';
+import { candidates } from '../public/js/cpu-player.js';
 
 const ctxFor = (game, seat, command) => {
     const ctx = { game, seat, message: { command }, rejected: null, ignored: false };
@@ -98,5 +100,24 @@ describe('ビューで隠す', () => {
         expect(game.applyCommand(0, { type: 'agent', card: 0, space: 'stillsuits' })).toBe(true);
         expect(createGameView(game, 0).pending).toMatchObject({ kind: 'deploy', seat: 0 });
         expect(createGameView(game, 1).pending).toEqual({ kind: 'deploy', seat: 0 });
+    });
+});
+
+describe('払えない陰謀カード', () => {
+    it('新しい操作は断り、払えれば通る。古い記録の再現のために、規則では断らない', () => {
+        const game = newGame(3);
+        const seat = game.current;
+        const p = game.players[seat];
+        p.intrigue = ['tribute'];
+        p.spice = 3;
+        const ctx = ctxFor(game, seat, { type: 'plot', index: 0 });
+        definition.actions.command(ctx);
+        expect(ctx.rejected).toBe('スパイス4が足りません');
+        expect(p.intrigue).toEqual(['tribute']);
+        expect(candidates(game, seat).some(c => c.type === 'plot')).toBe(false);
+        expect(game.check(seat, { type: 'plot', index: 0 })).toBe(null);
+        p.spice = 4;
+        expect(intrigueBlocked(p, 'tribute')).toBe(null);
+        expect(candidates(game, seat).some(c => c.type === 'plot')).toBe(true);
     });
 });
