@@ -252,6 +252,7 @@ export default class UI {
         $('wind-note').textContent = `風速：${WINDS.find(w => w.value === this.settings.windUp).note}（始まりは目盛り${LEVELS[this.settings.level].start + this.settings.windUp}段目）`;
         mark('mode', 'mode');
         $('resume').hidden = !peekSavedGame();
+        $('start').className = $('resume').hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
         $('online-button').hidden = !this.online.available;
     }
 

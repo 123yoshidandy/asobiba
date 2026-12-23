@@ -180,6 +180,7 @@ export default class UI {
         $('blaze-note').textContent = this.settings.blaze ? '手番の終わりの延焼が2回になる。難しい' : '延焼は1回（基本ルール）';
         $('level-row').classList.toggle('off', this.settings.mode !== 'experienced');
         $('resume').hidden = !peekSavedGame();
+        $('start').className = $('resume').hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
         $('online-button').hidden = !this.online.available;
     }
 
