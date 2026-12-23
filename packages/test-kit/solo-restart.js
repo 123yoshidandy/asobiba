@@ -24,6 +24,7 @@ const blank = () => new Proxy(function () {}, {
 globalThis.document ??= blank();
 globalThis.window ??= blank();
 globalThis.requestAnimationFrame ??= () => 0;
+globalThis.MutationObserver ??= class { observe() {} disconnect() {} }; // 音のボタンの部品が使う
 
 // 画面の見た目だけを扱うメソッド（何もしないものに置き換える）
 const VIEW_METHODS = [

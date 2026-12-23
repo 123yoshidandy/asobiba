@@ -1,4 +1,4 @@
-// packages/storage 1.2.0 からコピーしたファイル。ここでは直さず、packages/storage で直してから同期する
+// packages/storage 1.3.0 からコピーしたファイル。ここでは直さず、packages/storage で直してから同期する
 /**
  * localStorage の読み書き（使えない環境でも落ちない小さな関数）。
  * プライベートモード・容量いっぱい・保存の禁止などで localStorage が例外を投げても、壊れた JSON が入っていても、
@@ -133,4 +133,23 @@ export function createSaveSlot(key, { validate = hasReplayShape, replay, isOver 
             removeItem(key);
         }
     };
+}
+
+/**
+ * 「続きから」を押したのに読み込めなかった（load() が null の）ときの知らせ。画面の下に数秒だけ出す。
+ * 呼ぶ側は、このあとタイトルを描き直す（再生できない保存はよけてあるので、「続きから」は消え、新しく始められる）。
+ */
+export function notifyBrokenSave(message = '続きのデータを読み込めませんでした。新しく始めてください') {
+    const body = globalThis.document?.body;
+    if (!body) return;
+    const note = globalThis.document.createElement('div');
+    note.setAttribute('role', 'alert');
+    note.textContent = message;
+    Object.assign(note.style, {
+        position: 'fixed', left: '50%', bottom: '24px', transform: 'translateX(-50%)', zIndex: '10000',
+        width: 'max-content', maxWidth: 'calc(100vw - 32px)', boxSizing: 'border-box', padding: '10px 16px',
+        borderRadius: '8px', background: 'rgba(30, 30, 30, 0.92)', color: '#fff', fontSize: '14px', textAlign: 'center'
+    });
+    body.append(note);
+    setTimeout(() => note.remove(), 4000);
 }
