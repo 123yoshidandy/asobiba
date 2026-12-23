@@ -74,6 +74,9 @@ export function buildSoloSave(setup, inputs) {
     return { data: { setup, commands, t: commands.length }, input: inputs.at(-1) };
 }
 
+// 画面に、終わりの近くまで進める口（window.__app の debugSolve(leave)・debugFill(leave)。leave は残す手数）を持つか。source は js の中身
+export const hasFinishHook = (source) => /\bui\.debug(?:Solve|Fill)\s*=/.test(source);
+
 // 対局の進行役を持たないゲーム（1人用のパズルなど）の理由
 export const staticSkipReason = ({ hasController, hasSolo = false, hasStart }) => {
     if (!hasController && !hasSolo) return '1人用（対局の進行役と CPU がなく、終局まで自動で進められない）';

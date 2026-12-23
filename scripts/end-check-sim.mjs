@@ -175,6 +175,31 @@ async function solve(dir, saved) {
     return inputs;
 }
 
+const MAX_DEALS = 500;   // 解ける配りを探す上限
+
+// 解き手（js/solver.js の solve）のあるゲーム：保存の番号（number か seed）を 1 から順に試して、解ける配りの番号を返す。
+// 解き手がないゲーム（どの配りでも埋められる）は、何も変えない
+async function deal(dir, saved) {
+    if (!existsSync(join(dir, 'solver.js'))) return {};
+    const load = (file) => import(pathToFileURL(join(dir, file)).href);
+    const { createGame } = await load('game.js');
+    const { solve: solveDeal } = await load('solver.js');
+    if (typeof solveDeal !== 'function') return {};
+    const key = 'number' in saved ? 'number' : 'seed';
+    for (let value = 1; value <= MAX_DEALS; value++) {
+        const result = solveDeal(createGame({ ...saved, [key]: value }));
+        if (result.status === 'solved' && result.commands.length >= 2) return { [key]: value };
+    }
+    throw new Error(`${MAX_DEALS} 通りの配りに、解けるものがない`);
+}
+
+if (!isMainThread && workerData?.task === 'end-check-deal') {
+    deal(workerData.dir, workerData.saved).then(
+        (patch) => parentPort.postMessage({ patch }),
+        (error) => parentPort.postMessage({ error: String(error?.message ?? error).split('\n')[0] })
+    );
+}
+
 if (!isMainThread && workerData?.task === 'end-check-solo') {
     // dir：ゲームの public/js。saved：開始の直後の保存
     solve(workerData.dir, workerData.saved).then(
