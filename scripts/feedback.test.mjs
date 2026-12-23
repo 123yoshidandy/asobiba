@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { createFeedbackHandler, MemoryFeedbackStore, normalizeFeedback, cleanText, LIMITS, PER_IP_PER_DAY, ALL_PER_DAY } from '../server/src/feedback.js';
-import { buildPayload, submitFeedback } from './feedback/client.js';
+import { buildPayload, resolveApiUrl, submitFeedback } from './feedback/client.js';
 import { feedbackPageHtml } from './feedback/page.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -210,4 +210,15 @@ test('クライアント：送れたら成功、断られたらサーバーの�
     const down = await submitFeedback('https://api.example', {}, async () => { throw new TypeError('network'); });
     assert.equal(down.ok, false);
     assert.match(down.message, /通信できませんでした/);
+});
+
+test('要望ページの ?api= は、手元で試すときだけ使う', () => {
+    const deployed = 'https://api.example/';
+    const at = (hostname, api) => resolveApiUrl({ search: api ? `?api=${encodeURIComponent(api)}` : '', hostname, deployed });
+    assert.equal(at('pages.example', ''), 'https://api.example');
+    assert.equal(at('pages.example', 'https://evil.example'), 'https://api.example');
+    assert.equal(at('pages.example', 'こわれた値'), 'https://api.example');
+    assert.equal(at('pages.example', 'http://localhost:9999/'), 'http://localhost:9999');
+    assert.equal(at('localhost', 'https://other.example'), 'https://other.example');
+    assert.equal(at('127.0.0.1', 'http://192.0.2.1:8787'), 'http://192.0.2.1:8787');
 });
