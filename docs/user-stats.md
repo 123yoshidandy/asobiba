@@ -35,7 +35,7 @@
 | `packages/netplay-kit/server/room-service.js` | `onMatchEnd`（任意）。まとめた入口（`createUnifiedHandler`）は `STATS_TABLE_NAME` があればつなぐ（1ゲームの `createHandler` は `keyPrefix` も要る。ゲーム側の変更は要らない） |
 | `packages/netplay-kit/server/dev-server.js` | `startMultiDevServer`（`npm run dev:online`）が、同じポートの HTTP で記録の API を受け持つ（メモリ） |
 | `packages/netplay-kit/client/user-stats.js` | 画面側：ログイン・待ち行列・送り直し・記録の読み込み。各ゲームの `public/js/netplay/` に同期する |
-| `server/src/stats-handler.js`・`server/template.yaml` | `StatsTable`（消さずに残す）・`StatsFunction`・HTTP API の `StatsApi`。対戦の `GameFunction` にも記録のテーブルの権限 |
+| `server/src/stats-handler.js`・`server/template.yaml` | `StatsTable`（消さずに残す）・`StatsFunction`・HTTP API の `StatsApi`。対戦の `GameFunction` にも記録のテーブルの権限。記録と履歴のテーブルの権限は、使う操作だけ（`GameFunction` は記録に PutItem・UpdateItem、履歴に PutItem。`StatsFunction` は記録に GetItem・PutItem・UpdateItem・DeleteItem、履歴に PutItem・Query・BatchWriteItem）。`dynamo-stats-store.js` で使う操作を増やすときは、`template.yaml` にも足す |
 | `scripts/portal/stats.js`・`stats-view.js` | 入口のページのログインと、「記録」の「オンライン」「オフライン」（自分の成績） |
 | `scripts/portal/favorites.js` | 入口のページのお気に入り（端末とサーバーの持ち方。画面のつなぎは `page.js`） |
 | `packages/netplay-kit/server/play-history.js` | 遊んだ履歴の項目の作り方・問い合わせの確かめ・期間ごとのまとめ（`DynamoStatsStore`・`MemoryStatsStore` が使う） |
