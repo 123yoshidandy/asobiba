@@ -11,6 +11,7 @@
     "check": "node scripts/sync.mjs check"
   },
   "devDependencies": {
+    "netplay-kit": "*",
     "vitest": "^5.0.3"
   }
 }

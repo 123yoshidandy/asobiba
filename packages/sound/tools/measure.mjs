@@ -19,7 +19,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { launchChrome } from './chrome.mjs';
+import { launchChrome } from '../../netplay-kit/tools/chrome.mjs';
 import { findSongFiles, registeredName } from './songs.mjs';
 import { COMMON_LIBRARY, EFFECTS_FILE, measuredProblems } from './effects.mjs';
 
@@ -281,10 +281,14 @@ function analysisCode() {
 
 async function main(argv) {
     const args = parseArgs(argv);
-    const chrome = await launchChrome();
+    // ポートは Chrome に選ばせる。曲の書き出しは長くかかるので、要求の時間の上限は付けない
+    const chrome = await launchChrome({ port: 0, launchTimeout: 15000, timeoutMs: 0, args: ['--autoplay-policy=no-user-gesture-required'] });
     const errors = [];
     try {
-        const page = await chrome.openPage('about:blank', { onConsole: (text) => { if (/error|exception/.test(text)) errors.push(text); } });
+        const page = await chrome.openPage('about:blank', {
+            onConsole: (text) => { if (/error|exception/.test(text)) errors.push(text); },
+            onException: (text) => errors.push(`exception: ${text}`)
+        });
         // --extra・--common だけを指定したときは、ゲームの曲は測らない
         const onlyOthers = args.extra.length > 0 || args.common;
         const gameSongs = args.games || !onlyOthers ? findSongFiles({ games: args.games }) : [];

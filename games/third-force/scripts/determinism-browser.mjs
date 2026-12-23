@@ -22,13 +22,12 @@ const freePort = () => new Promise((resolve, reject) => {
 });
 
 const webPort = await freePort();
-const chromePort = await freePort();
 const web = await startStaticServer((pathname) => fileIn(publicDir, pathname), { port: webPort });
 
 let chrome;
 let failed = 0;
 try {
-    chrome = await launchChrome({ port: chromePort });
+    chrome = await launchChrome({ port: 0 });
     const page = await chrome.openPage(`http://127.0.0.1:${webPort}/`, { ready: '!!window.__app' });
     const results = JSON.parse(await page.eval(`(async () => {
         const { runBattle, hashBattle, ENGINE_VERSION } = await import('./js/battle.js');

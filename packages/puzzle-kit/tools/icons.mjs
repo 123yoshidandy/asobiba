@@ -6,7 +6,7 @@
  *     <絵.svg> は viewBox="0 0 64 64" の SVG（背景は描かない。端から 6 くらいは空ける）
  *     ゲームの public/ に favicon.svg（角の丸い背景つき）・favicon.png（64）・apple-touch-icon.png（180）・
  *     icon-192.png・icon-512.png（角のない背景）・icon-maskable-512.png（周りに余白）を書く
- *   Chrome の場所は CHROME_PATH か、macOS の決まった場所
+ *   Chrome の場所は CHROME_PATH か、決まった場所（netplay-kit の tools/chrome.mjs）
  *   Chrome は、一時フォルダ（TMPDIR の下）に作った空のプロフィールで動かし、終わったら消す（ふだんのプロフィールを使わない）
  *   成否は PNG が書けたかで決める（Chrome の終了コードは、書けていても 0 でないことがある）。書けたら終了コード 0
  */
@@ -16,13 +16,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { ciChromeArgs, findChrome } from 'netplay-kit/tools/chrome.mjs';
 
 const GAMES_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../games');
-const CHROME_PATHS = [process.env.CHROME_PATH, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].filter(Boolean);
 
 export const ICON_FILES = ['favicon.svg', 'favicon.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 
-export const findChrome = () => CHROME_PATHS.find(p => fs.existsSync(p)) ?? null;
+export { findChrome };
 
 // SVG の中身（<svg> の内側）から、アイコン一式を publicDir に書く。書いたファイルの一覧を返す（書けなければ投げる）
 export function makeIcons({ publicDir, art, background = '#f4efe4', chrome = findChrome() }) {
@@ -47,7 +47,7 @@ export function makeIcons({ publicDir, art, background = '#f4efe4', chrome = fin
             fs.writeFileSync(html, `<html><body style="margin:0;background:transparent"><img src="file://${path.join(work, `${svgName}.svg`)}" width="${size}" height="${size}" style="display:block"></body></html>`);
             fs.rmSync(target, { force: true });
             const result = spawnSync(chrome, [
-                '--headless', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
+                '--headless', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', ...ciChromeArgs(),
                 `--user-data-dir=${profile}`, '--default-background-color=00000000',
                 `--window-size=${size},${size}`, `--screenshot=${target}`, `file://${html}`
             ], { stdio: 'ignore', env: { ...process.env, TMPDIR: work }, timeout: 60000 });
