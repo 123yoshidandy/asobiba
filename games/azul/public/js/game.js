@@ -52,6 +52,20 @@ export function canPlaceInLine(player, line, color) {
     return !player.wall[line][wallColumn(line, color)];
 }
 
+// canPlaceInLine が false のときの理由（画面に出す）
+export function placeBlockReason(player, line, color) {
+    const target = player.lines[line];
+    if (!target) return 'その段はありません';
+    if (player.wall[line][wallColumn(line, color)]) return `この段の壁には、もう${COLOR_NAMES[color]}があります`;
+    if (target.count > 0 && target.color !== color) return `この段には${COLOR_NAMES[target.color]}が入っています`;
+    return 'この段はもう埋まっています';
+}
+
+// このラウンドの終わりに、横の列がそろう人がいるか（壁の段に4枚あり、その段のパターンラインが埋まっている。公開の情報だけで決まる）
+export function isLastRound(players) {
+    return players.some(player => player.lines.some((line, row) => line.count === row + 1 && player.wall[row].filter(Boolean).length === 4));
+}
+
 // 床ラインに n 個足したときに増える失点（0 以下）
 export function floorPenaltyFor(floorLength, added) {
     let total = 0;
@@ -294,6 +308,11 @@ export default class Game {
             player.floor = [];
         }
         this.roundReports.push(report);
+        // 得点の内訳を、記録に残す
+        for (const entry of report.players) {
+            const rows = entry.placements.map(p => `${p.row + 1}段目 +${p.points}`).join('、');
+            this.logs.push(`${this.players[entry.seat].name}：壁 +${entry.gained}${rows ? `（${rows}）` : ''}・床 ${entry.penalty ? `−${-entry.penalty}` : '±0'}・計 ${entry.score}点`);
+        }
         if (this.firstTakenBy !== null) this.startSeat = this.firstTakenBy;
         this.firstInCenter = false;
 

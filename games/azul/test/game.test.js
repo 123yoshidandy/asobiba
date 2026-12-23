@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game, {
+    placeBlockReason, isLastRound,
     FACTORY_COUNTS, FIRST, wallColor, wallColumn, placementScore, canPlaceInLine, floorPenaltyFor,
     countRows, countColumns, countColors, previewTake
 } from '../public/js/game.js';
@@ -460,5 +461,27 @@ describe('決める前の見込み', () => {
         expect(game.applyCommand(seat, take('center', 1, 1))).toBe(true);
         expect(game.players[seat].floor).toEqual(plan.floorItems);
         expect(game.lastMove.placed).toBe(plan.placed);
+    });
+});
+
+describe('画面に出す知らせ', () => {
+    const player = () => ({ lines: Array.from({ length: 5 }, () => ({ color: null, count: 0 })), wall: Array.from({ length: 5 }, () => Array(5).fill(false)) });
+
+    it('置けない理由は、壁・別の色・満杯で分ける', () => {
+        const p = player();
+        p.lines[1] = { color: 1, count: 1 };
+        expect(placeBlockReason(p, 1, 0)).toContain('が入っています');
+        p.lines[1].count = 2;
+        expect(placeBlockReason(p, 1, 1)).toBe('この段はもう埋まっています');
+        p.wall[2] = Array(5).fill(true);
+        expect(placeBlockReason(p, 2, 0)).toContain('この段の壁には');
+    });
+
+    it('壁の段が4枚で、その段のラインが埋まったら、最後のラウンド', () => {
+        const p = player();
+        p.wall[0] = [true, true, true, true, false];
+        expect(isLastRound([p])).toBe(false);
+        p.lines[0] = { color: 0, count: 1 };
+        expect(isLastRound([p])).toBe(true);
     });
 });

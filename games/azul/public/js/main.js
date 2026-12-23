@@ -5,7 +5,7 @@
 
 import LocalGameController from './game-controller.js';
 import { portraitSizes } from './layout.js';
-import { canPlaceInLine, previewTake, wallColor, FLOOR_PENALTIES, FIRST, BONUS, COLOR_NAMES, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { canPlaceInLine, placeBlockReason, isLastRound, previewTake, wallColor, FLOOR_PENALTIES, FIRST, BONUS, COLOR_NAMES, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { normalizeLevel } from './cpu-player.js';
 import { measureBefore, playMove } from './motion.js';
 import * as storage from './storage.js';
@@ -253,7 +253,8 @@ function playSounds(previous, view, moved) {
 function render(view) {
     fitLayout(view);
     const myTurn = view.phase === 'offer' && view.current === view.viewer;
-    $('#round-label').textContent = view.phase === 'end' ? '終了' : `ラウンド ${view.round}`;
+    $('#round-label').innerHTML = view.phase === 'end' ? '終了'
+        : `ラウンド ${view.round}${isLastRound(view.players) ? '<span class="last-round">このラウンドで終わります</span>' : ''}`;
     $('#result-button').hidden = view.phase !== 'end';
     $('#hint').hidden = Boolean(app.controller?.isOnline); // ヒントはローカル対戦だけ
     $('#play').classList.toggle('my-turn', myTurn);
@@ -485,6 +486,7 @@ function onPlayClick(event) {
         const me = view.players[view.viewer];
         if (line !== 'floor' && !canPlaceInLine(me, line, app.selection.color)) {
             music.play('error');
+            showNote('置けません', placeBlockReason(me, line, app.selection.color));
             return;
         }
         // 1回目は置いた形を薄く見せ、同じ所をもう一度押したら決める
