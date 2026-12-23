@@ -122,6 +122,7 @@ export default class UI {
         this.view = null;
         this.selected = null;
         this.choose = null;
+        this.resultShown = false; // 結果の窓を一度出したら、盤を見ている間は自動で出し直さない
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         this.lastSeq = this.controller.getView().events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は動かさない
@@ -328,7 +329,7 @@ export default class UI {
         this.playEvents(view, prev, before);
         this.scheduleAutoEnd(view);
         if ($('#log').open) this.renderLog();
-        if (view.winner !== null && !$('#result').open && !this.resultTimer) {
+        if (view.winner !== null && !this.resultShown && !$('#result').open && !this.resultTimer) {
             this.resultTimer = Motion.afterIdle(() => {
                 this.resultTimer = null;
                 this.showResult();
@@ -397,7 +398,7 @@ export default class UI {
 
     renderStage(view) {
         const name = (seat) => escapeHtml(view.players[seat].name);
-        const last = escapeHtml(view.logs.at(-1) ?? '');
+        const last = view.logs.slice(-3).map(line => `<div>${escapeHtml(line)}</div>`).join('');
         let html = '';
         if (view.phase === 'draft' && this.myDraft()) {
             const discard = view.draft.kind === 'discard';
@@ -443,7 +444,7 @@ export default class UI {
         let html = '';
         const sel = this.selected;
         if (view.winner !== null) {
-            html = '';
+            html = '<div class="row-buttons"><button class="btn primary" data-act="result">結果</button></div>';
         } else if (this.myDraft()) {
             if (sel?.kind === 'character') {
                 const discard = view.draft.kind === 'discard';
@@ -459,7 +460,7 @@ export default class UI {
             const d = cardInfo(sel.card);
             const canBuild = view.choices?.build.includes(sel.card);
             html = `<div class="info"><strong>${d.name}</strong>${coinHtml(d.cost)}<span>${COLORS[d.color].name}${d.text ? `：${d.text}` : ''}</span></div>
-                ${canBuild ? '<button class="btn primary" data-act="build">建てる</button>' : ''}`;
+                ${canBuild ? '<button class="btn primary" data-act="build">建てる</button>' : `<span class="why">${this.buildBlocker(view, sel.card)}</span>`}`;
         } else if (this.myPrompt('turn')) {
             const c = view.choices;
             const buttons = [];
@@ -476,6 +477,19 @@ export default class UI {
         }
         $('#actions').innerHTML = html;
         if (this.hint && this.hint.key === this.lastSeq) $(`#actions [data-act="${this.hint.act}"]`)?.classList.add('recommended');
+    }
+
+    // 建てられない理由（game.js の build と同じ順に調べる）。自分の手番でないときは、カードの条件だけ
+    buildBlocker(view, id) {
+        if (view.winner !== null) return '';
+        const me = view.players[view.you];
+        const t = this.myPrompt('turn') ? view.turn : null;
+        if (t && !t.acted) return '先に行動を選ぶ';
+        if (t && t.built >= t.buildLimit) return 'この手番はもう建てた';
+        if (me.city.some(x => cardType(x) === cardType(id))) return '同じ地区がある';
+        const short = cardInfo(id).cost - me.gold;
+        if (short > 0) return `金があと${short}`;
+        return t ? '' : '手番で建てられる';
     }
 
     // ヒント：CPU（ふつう）が選ぶ操作。役割や地区を選んだ状態にし、押すボタンに印を付ける
@@ -535,6 +549,7 @@ export default class UI {
             case 'gold': case 'draw': case 'income': case 'smithy': case 'end':
                 return this.send({ type: act });
             case 'keep-open': return this.openChoose('keep');
+            case 'result': return this.showResult();
             case 'lab': return this.openChoose('lab');
             case 'ability': return this.openChoose(v.choices.ability.type);
         }
@@ -557,7 +572,7 @@ export default class UI {
     // ---- 選ぶ画面（能力・残す札・研究所） ----
 
     openChoose(mode) {
-        this.choose = { mode, picks: [] };
+        this.choose = { mode, picks: [], target: null }; // target：能力の相手（下のボタンで決めるまで送らない）
         this.renderChoose();
         if (!$('#choose').open) $('#choose').showModal();
     }
@@ -595,6 +610,8 @@ export default class UI {
         let body = '';
         let buttons = '';
         const cancel = '<button class="btn secondary" data-do="cancel">やめる</button>';
+        const on = (key, value) => (ch.target?.[key] === value ? ' picked' : '');
+        const confirm = (label) => `<button class="btn primary" data-do="confirm" ${ch.target ? '' : 'disabled'}>${label}</button>`;
         switch (ch.mode) {
             case 'assassinate': case 'steal': {
                 title = ch.mode === 'assassinate' ? '殺す役割' : '金を奪う役割';
@@ -602,18 +619,21 @@ export default class UI {
                 body = `<div class="pick-grid">${CHARACTER_ORDER.map(x => {
                     const ok = allowed.includes(x) && !me.characters.includes(x);
                     const mark = v.draft.faceUp.includes(x) ? '<span class="mark">表</span>' : me.characters.includes(x) ? '<span class="mark">自分</span>' : '';
-                    return `<div class="pick-cell ${ok ? '' : 'disabled'}" data-pick="${x}">${characterCard(x, { cls: 'small' })}${mark}</div>`;
+                    return `<div class="pick-cell ${ok ? '' : 'disabled'}${on('pick', x)}" data-pick="${x}">${characterCard(x, { cls: 'small' })}${mark}</div>`;
                 }).join('')}</div>`;
-                buttons = cancel;
+                const picked = ch.target ? CHARACTERS[ch.target.pick].name : '';
+                buttons = confirm(ch.mode === 'assassinate' ? (picked ? `${picked}を殺す` : '殺す') : (picked ? `${picked}を狙う` : '狙う')) + cancel;
                 break;
             }
             case 'magic': {
                 title = '奇術師';
                 const others = v.players.filter(p => p.id !== v.you);
-                body = `<h3>手札をすべて交換</h3><div class="swap-list">${others.map(p => `<button class="btn swap" data-swap="${p.id}">${escapeHtml(p.name)}<span class="op-hand">${icon('cards')}${p.handCount}</span></button>`).join('')}</div>
+                body = `<h3>手札をすべて交換</h3><div class="swap-list">${others.map(p => `<button class="btn swap${on('swap', String(p.id))}" data-swap="${p.id}">${escapeHtml(p.name)}<span class="op-hand">${icon('cards')}${p.handCount}</span></button>`).join('')}</div>
                     <h3>選んだ札を山の下に戻して、同じ枚数を引く</h3>
                     <div class="pick-cards">${me.hand.map(id => districtCard(id, { cls: `hand-card ${ch.picks.includes(id) ? 'picked' : ''}`, attrs: `data-toggle="${id}"` })).join('') || '<span class="empty">手札はありません</span>'}</div>`;
-                buttons = `<button class="btn primary" data-do="redraw" ${ch.picks.length ? '' : 'disabled'}>${ch.picks.length ? `${ch.picks.length}枚を` : ''}引き直す</button>${cancel}`;
+                buttons = (ch.target
+                    ? confirm(`${escapeHtml(v.players[Number(ch.target.swap)].name)}と交換`)
+                    : `<button class="btn primary" data-do="redraw" ${ch.picks.length ? '' : 'disabled'}>${ch.picks.length ? `${ch.picks.length}枚を` : ''}引き直す</button>`) + cancel;
                 break;
             }
             case 'destroy': {
@@ -623,16 +643,18 @@ export default class UI {
                 const groups = order.map(p => {
                     const list = c.ability.targets.filter(x => x.target === p.id);
                     if (!list.length) return '';
-                    return `<h3>${escapeHtml(p.name)}</h3><div class="pick-cards">${list.map(x => `<div class="pick-cell ${x.cost <= me.gold ? '' : 'disabled'}" data-destroy="${x.target}:${x.card}">${districtCard(x.card, { cls: 'hand-card' })}<span class="cost-mark">${x.cost}金</span></div>`).join('')}</div>`;
+                    return `<h3>${escapeHtml(p.name)}</h3><div class="pick-cards">${list.map(x => `<div class="pick-cell ${x.cost <= me.gold ? '' : 'disabled'}${on('destroy', `${x.target}:${x.card}`)}" data-destroy="${x.target}:${x.card}">${districtCard(x.card, { cls: 'hand-card' })}<span class="cost-mark">${x.cost}金</span></div>`).join('')}</div>`;
                 }).join('');
                 body = groups || '<p class="empty">壊せる地区はありません</p>';
-                buttons = cancel;
+                const chosen = ch.target && c.ability.targets.find(x => `${x.target}:${x.card}` === ch.target.destroy);
+                if (!chosen) ch.target = null;
+                buttons = confirm(chosen ? `${cardInfo(chosen.card).name}を壊す（${chosen.cost}金）` : '壊す') + cancel;
                 break;
             }
             case 'lab': {
                 title = '研究所：捨てて1金';
-                body = `<div class="pick-cards">${me.hand.map(id => `<div class="pick-cell" data-lab="${id}">${districtCard(id, { cls: 'hand-card' })}</div>`).join('')}</div>`;
-                buttons = cancel;
+                body = `<div class="pick-cards">${me.hand.map(id => `<div class="pick-cell${on('lab', String(id))}" data-lab="${id}">${districtCard(id, { cls: 'hand-card' })}</div>`).join('')}</div>`;
+                buttons = confirm(ch.target ? `${cardInfo(Number(ch.target.lab)).name}を捨てる` : '捨てる') + cancel;
                 break;
             }
             case 'keep': {
@@ -660,14 +682,14 @@ export default class UI {
         const el = event.target.closest('[data-pick],[data-swap],[data-toggle],[data-destroy],[data-lab],[data-keep]');
         if (!el || el.classList.contains('disabled')) return;
         const d = el.dataset;
-        if (d.pick) return this.finishChoose({ type: ch.mode, character: d.pick });
-        if (d.swap) return this.finishChoose({ type: 'swap', target: Number(d.swap) });
-        if (d.destroy) {
-            const [target, card] = d.destroy.split(':').map(Number);
-            return this.finishChoose({ type: 'destroy', target, card });
+        if (d.pick || d.swap || d.destroy || d.lab) {
+            ch.target = { ...d };
+            ch.picks = [];
+            music.play('select');
+            return this.renderChoose();
         }
-        if (d.lab) return this.finishChoose({ type: 'lab', card: Number(d.lab) });
         if (d.toggle) {
+            ch.target = null;
             const id = Number(d.toggle);
             ch.picks = ch.picks.includes(id) ? ch.picks.filter(x => x !== id) : [...ch.picks, id];
             return this.renderChoose();
@@ -687,6 +709,14 @@ export default class UI {
         const ch = this.choose;
         if (!ch) return;
         if (action === 'cancel') return $('#choose').close();
+        if (action === 'confirm' && ch.target) {
+            const { pick, swap, destroy, lab } = ch.target;
+            if (pick) return this.finishChoose({ type: ch.mode, character: pick });
+            if (swap) return this.finishChoose({ type: 'swap', target: Number(swap) });
+            if (lab) return this.finishChoose({ type: 'lab', card: Number(lab) });
+            const [target, card] = destroy.split(':').map(Number);
+            return this.finishChoose({ type: 'destroy', target, card });
+        }
         if (action === 'redraw') return this.finishChoose({ type: 'redraw', cards: [...ch.picks] });
         if (action === 'keep' && ch.picks.length === this.view.keepCount) {
             this.choose = null;
@@ -744,14 +774,19 @@ export default class UI {
         this.recordLocalResult(this.view);
         const v = this.view;
         if (!v || v.winner === null) return;
+        this.resultShown = true;
         $('#result-title').textContent = v.winner === v.you ? 'あなたの勝ち' : `${v.players[v.winner].name}の勝ち`;
+        // 点が並んだ人には、順位を分ける費用の合計と金を添える
+        const tied = (seat) => v.players.some(o => o.id !== seat && v.scores[o.id].total === v.scores[seat].total);
+        const costOf = (p) => p.city.reduce((s, id) => s + cardInfo(id).cost, 0);
+        const tieNote = v.players.some(p => tied(p.id)) ? '<li class="tie-note">同点は、地区の費用の合計、次に金の多い人が上</li>' : '';
         $('#result-list').innerHTML = v.ranking.map((seat, i) => {
             const s = v.scores[seat];
             const p = v.players[seat];
-            const parts = [`地区 ${s.districts}`, s.colors ? `5色 +${s.colors}` : '', s.complete ? `完成 +${s.complete}` : ''].filter(Boolean).join('・');
+            const parts = [`地区 ${s.districts}`, s.colors ? `5色 +${s.colors}` : '', s.complete ? `完成 +${s.complete}` : '', tied(seat) ? `費用 ${costOf(p)}・金 ${p.gold}` : ''].filter(Boolean).join('・');
             return `<li><span class="rank-no">${i + 1}</span><span class="name">${escapeHtml(p.name)}<small>${parts}</small></span>
                 <span class="op-city">${p.city.map(id => districtChip(id)).join('')}</span><span class="total">${s.total}点</span></li>`;
-        }).join('');
+        }).join('') + tieNote;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         $('#result').showModal();
     }
