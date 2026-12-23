@@ -10,7 +10,7 @@ import Game, { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { createSaveSlot, notifyBrokenSave } from './safe-storage.js';
 import { normalizeLevel } from './cpu-player.js';
 import { cardOf, GOOD_NAMES, TRADE_VALUE } from './cards.js';
-import { ACTION_NAMES, PHASE_NAMES, HAND_LIMIT } from './game.js';
+import { ACTION_NAMES, PHASE_NAMES, HAND_LIMIT, TABLEAU_END } from './game.js';
 import { fullText, shortText, kindText, powerText } from './card-text.js';
 import { actionIcon, chipIcon, swordIcon, titleArt, describeEvent, ACTION_BONUS, ACTION_SHORT, GOOD_COLORS } from './art.js';
 import { createSeed } from './random.js';
@@ -21,6 +21,7 @@ import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-st
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
 const GAME = 'race-for-the-galaxy';
+const SWITCH_GUARD_MS = 450; // 判断が切り替わった直後の click は無視する（二度押し）
 
 // 自分の操作の音：行動を選ぶ・捨てる・探索で残す・開発/入植・交易/消費/思わぬ収穫
 const COMMAND_SOUND = { action: 'place', startDiscard: 'pay', discard: 'pay', explore: 'draw', develop: 'place', settle: 'place', trade: 'gain', consume: 'gain', windfall: 'gain' };
@@ -58,6 +59,8 @@ let controller = null;
 let view = null;
 let ui = freshUi();
 let seenSeq = 0;
+let sinceSeq = 0;   // 自分が最後に操作したときの出来事の番号（そのあとの、ほかの人の開発・入植を欄に出す）
+let guardUntil = 0;
 let resultShown = false;
 let revealTimer = null;
 let pendingMotion = null; // 行動の公開のダイアログを閉じたあとに流す動き（ダイアログの下では見えないため）
@@ -99,7 +102,7 @@ function showHint() {
     if (!c) return;
     if (c.type === 'startDiscard' || c.type === 'discard') ui.sel = [...c.cards];
     if (c.type === 'action') ui.actions = [...c.actions];
-    if (c.type === 'explore') ui.keep = [...c.keep];
+    if (c.type === 'explore') Object.assign(ui, { keep: [...c.keep], exploreOpen: true });
     if ((c.type === 'develop' || c.type === 'settle') && c.card) {
         Object.assign(ui, { place: c.card, sel: [...c.pay], tactics: [...(c.tactics ?? [])], colonyShip: !!c.colonyShip, payMilitary: !!c.payMilitary });
     }
@@ -186,6 +189,7 @@ function beginGame(next) {
     controller = next;
     view = controller.getView();
     seenSeq = view.eventSeq;
+    sinceSeq = view.eventSeq;
     ui = freshUi();
     showScene('game');
     render();
@@ -312,6 +316,7 @@ function onError(message) {
 function send(command) {
     if (!controller) return;
     sending = true;
+    sinceSeq = view.eventSeq;
     const ok = controller.send(command);
     sending = false;
     const passed = command.card === null || command.done;
@@ -323,7 +328,10 @@ function send(command) {
 function render() {
     if (!view) return;
     const key = JSON.stringify([view.round, view.phase, view.decision]);
-    if (ui.key !== key) ui = { ...freshUi(key), focus: ui.focus };
+    if (ui.key !== key) {
+        if (ui.key !== null) guardUntil = performance.now() + SWITCH_GUARD_MS;
+        ui = { ...freshUi(key), focus: ui.focus };
+    }
     renderStatus();
     renderOpponents();
     renderMine();
@@ -340,8 +348,16 @@ function render() {
 
 function renderStatus() {
     const phase = view.phase === 'action' ? '行動を選ぶ' : view.phase === 'start' ? '準備' : view.phase === 'roundEnd' ? 'ラウンドの終わり' : view.phase === 'end' ? '終了' : PHASE_NAMES[view.phase];
-    $('status').textContent = view.round ? `R${view.round}・${phase}` : phase;
+    const last = view.phase !== 'end' && view.round ? endReason() : '';
+    $('status').textContent = (view.round ? `R${view.round}・${phase}` : phase) + (last ? `　最後のラウンド（${last}）` : '');
     $('pool').innerHTML = `${chipIcon}${Math.max(0, view.pool)}`;
+}
+
+// ゲームが終わる条件を満たしていれば、その理由（このラウンドの終わりで終了）
+function endReason() {
+    const full = view.players.find(p => p.tableau.length >= TABLEAU_END);
+    if (full) return `${nameOf(full.id)}の場が${TABLEAU_END}枚`;
+    return view.pool <= 0 ? 'チップがなくなった' : '';
 }
 
 function actionBadges(actions) {
@@ -354,8 +370,8 @@ function renderOpponents() {
         const acts = view.phase === 'action' ? (p.chosen ? '<span class="chosen-mark">選んだ</span>' : waiting) : actionBadges(p.actions);
         return `<button class="opp" data-seat="${p.id}">
             <span class="opp-name"><span class="opp-label">${esc(p.name)}</span>${view.phase !== 'action' ? waiting : ''}</span>
-            <span class="opp-stats"><span>${chipIcon}${p.chips}</span><span class="tab-count">場${p.tableau.length}</span><span>手${p.handCount}</span><span>${swordIcon}${p.military}</span></span>
-            <span class="opp-acts">${acts}</span>
+            <span class="opp-stats"><span>${chipIcon}${p.chips}</span><span class="tab-count">場${p.tableau.length}/${TABLEAU_END}</span><span>手${p.handCount}</span><span>${swordIcon}${p.military}</span></span>
+            <span class="opp-acts">${acts}${p.tableau.length ? `<span class="opp-last">${esc(cardOf(p.tableau.at(-1)).name)}</span>` : ''}</span>
         </button>`;
     }).join('');
 }
@@ -415,7 +431,7 @@ function handBadge(id) {
 function renderHand() {
     const hand = view.hand ?? [];
     const d = decision();
-    const dim = id => d && !ui.place && ((d.kind === 'develop' && cardOf(id).type !== 'dev') || (d.kind === 'settle' && cardOf(id).type !== 'world'));
+    const dim = id => d && !ui.place && (d.kind === 'develop' || d.kind === 'settle') && (cardOf(id).type !== (d.kind === 'develop' ? 'dev' : 'world') || !payable(id));
     $('hand').innerHTML = hand.length
         ? hand.map(id => cardHtml(id, { cls: `${ui.place === id ? 'placing' : ''} ${ui.sel.includes(id) ? 'selected' : ''} ${ui.focus === id ? 'focus' : ''} ${dim(id) ? 'dim' : ''}`, badge: handBadge(id), data: 'hand' })).join('')
         : '<span class="muted">手札なし</span>';
@@ -432,6 +448,12 @@ function feedLine() {
     return `<div class="feed">${esc(last)}</div>`;
 }
 
+// 自分が前に操作したあとに、ほかの人が開発・入植したカード
+function playsLine() {
+    const plays = view.events.filter(e => e.seq > sinceSeq && (e.type === 'develop' || e.type === 'settle') && e.seat !== view.seat);
+    return plays.length ? `<div class="plays">${plays.slice(-6).map(e => `<span>${esc(nameOf(e.seat))}：「${esc(cardOf(e.card).name)}」を${e.type === 'develop' ? '開発' : '入植'}</span>`).join('')}</div>` : '';
+}
+
 function renderPanel() {
     const d = decision();
     let body = '';
@@ -444,7 +466,7 @@ function renderPanel() {
     // ヒントのボタン（自分が選ぶ番だけ。案内文の右端）
     // ヒントはローカル対戦だけ
     if (d && view.phase !== 'end' && !controller?.isOnline) body = body.replace('<div class="prompt">', `<div class="prompt">${HINT_BUTTON}`);
-    $('panel').innerHTML = feedLine() + body + focusLine();
+    $('panel').innerHTML = feedLine() + playsLine() + body + (ui.note ? `<div class="mil-line ng">${esc(ui.note)}</div>` : '') + focusLine();
 }
 
 function waitingHtml() {
@@ -483,6 +505,22 @@ function placeCost() {
     return o.military ? o.payCost : o.cost;
 }
 
+// 手札が足りない枚数（置くカード自身は払いに使えない）
+const shortfall = cost => Math.max(0, cost - (view.hand.length - 1));
+
+// そのカードを今の手札と軍事力で置けるか
+function payable(id) {
+    if (decision().kind === 'develop') {
+        const o = view.options.develop[id];
+        return !o.duplicate && !shortfall(o.cost);
+    }
+    const o = view.options.settle[id];
+    if (o.colonyShip && !o.military) return true;
+    if (!o.military) return !shortfall(o.cost);
+    if (o.strength + 3 * view.options.tactics.length >= o.need) return true;
+    return o.payCost !== undefined && (o.colonyShip || !shortfall(o.payCost));
+}
+
 function placeHtml() {
     const d = decision();
     const word = d.kind === 'develop' ? '開発' : '世界';
@@ -501,7 +539,7 @@ function placeHtml() {
         if (o.military) {
             const strength = o.strength + 3 * ui.tactics.length;
             if (!ui.payMilitary) {
-                extra += `<div class="mil-line">${swordIcon}軍事力 ${strength} ／ 防御 ${o.need} ${strength >= o.need ? '<b class="ok">置ける</b>' : '<b class="ng">足りない</b>'}</div>`;
+                extra += `<div class="mil-line">${swordIcon}軍事力 ${strength} ／ 防御 ${o.need} ${strength >= o.need ? '<b class="ok">置ける</b>' : `<b class="ng">軍事力があと${o.need - strength}足りません</b>`}</div>`;
                 ready = strength >= o.need;
                 if (view.options.tactics.length) toggles.push('<span class="hint">新戦術（場札）を押すと +3</span>');
             }
@@ -510,6 +548,7 @@ function placeHtml() {
         if (o.colonyShip && (!o.military || ui.payMilitary)) toggles.push(`<button class="chip ${ui.colonyShip ? 'on' : ''}" data-act="colonyShip">植民船を使う（0枚）</button>`);
         if (toggles.length) extra += `<div class="toggle-row">${toggles.join('')}</div>`;
     }
+    if (shortfall(cost)) extra += `<div class="mil-line ng">手札があと${shortfall(cost)}枚足りません</div>`;
     const payText = cost > 0 ? `ほかの手札を${cost}枚選んで払う（${ui.sel.length}/${cost}）` : '払いはなし';
     return `<div class="prompt">「${esc(c.name)}」を置く：${payText} ${bonus}</div>${extra}
         <div class="btn-row"><button class="primary" data-act="place" ${ready ? '' : 'disabled'}>置く</button><button class="secondary" data-act="cancelPlace">選び直す</button><button class="tertiary" data-act="pass">置かない</button></div>`;
@@ -661,8 +700,11 @@ function showResult() {
     const winners = view.winners ?? [];
     $('result-title').textContent = winners.includes(view.seat) ? (winners.length > 1 ? (winners.length === view.players.length ? '引き分け' : '同点で1位') : 'あなたの勝ち') : `${winners.map(nameOf).join('・')}の勝ち`;
     const ranked = [...view.players].sort((a, b) => b.score.total - a.score.total || b.score.tiebreak - a.score.tiebreak);
-    $('result-body').innerHTML = `<table class="score-table"><thead><tr><th></th><th>チップ</th><th>カード</th><th>6コスト</th><th>合計</th></tr></thead><tbody>
-        ${ranked.map(p => `<tr class="${p.id === view.seat ? 'me' : ''}"><td>${esc(nameOf(p.id))}</td><td>${p.score.chips}</td><td>${p.score.cards}</td><td>${p.score.bonus}</td><td><b>${p.score.total}</b></td></tr>`).join('')}
+    const tied = new Set(ranked.map(p => p.score.total)).size < ranked.length;
+    const sixLine = p => (p.score.six ?? []).map(x => `<small class="six-line">「${esc(cardOf(x.card).name)}」+${x.points}</small>`).join('');
+    const reason = endReason();
+    $('result-body').innerHTML = `${reason ? `<p class="muted">終了：${esc(reason)}</p>` : ''}<table class="score-table"><thead><tr><th></th><th>チップ</th><th>カード</th><th>6コスト</th><th>合計</th>${tied ? '<th>商品+手札</th>' : ''}</tr></thead><tbody>
+        ${ranked.map(p => `<tr class="${p.id === view.seat ? 'me' : ''}"><td>${esc(nameOf(p.id))}${sixLine(p)}</td><td>${p.score.chips}</td><td>${p.score.cards}</td><td>${p.score.bonus}</td><td><b>${p.score.total}</b></td>${tied ? `<td>${p.score.tiebreak}</td>` : ''}</tr>`).join('')}
     </tbody></table><p class="muted">同点のときは、商品と手札の合計が多い人の勝ち</p>`;
     openDialog('result-dialog');
 }
@@ -672,13 +714,16 @@ function showResult() {
 function onHand(id) {
     const d = decision();
     ui.focus = id;
+    ui.note = '';
     if (!d) return render();
     const c = cardOf(id);
     if (d.kind === 'startDiscard' || d.kind === 'discard') ui.sel = toggle(ui.sel, id, d.count);
     else if (d.kind === 'develop' || d.kind === 'settle') {
         const type = d.kind === 'develop' ? 'dev' : 'world';
         if (!ui.place) {
-            if (c.type === type && !(d.kind === 'develop' && view.options.develop[id].duplicate)) {
+            const duplicate = d.kind === 'develop' && c.type === type && view.options.develop[id].duplicate;
+            if (duplicate) ui.note = '同じ開発は2枚置けません';
+            else if (c.type === type) {
                 ui.place = id;
                 ui.sel = [];
             }
@@ -780,6 +825,7 @@ function setup() {
     $('tableau').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) onTableau(b.dataset.tab); });
     $('my-summary').addEventListener('click', () => showPlayer(view.seat));
     $('panel').addEventListener('click', e => {
+        if (e.detail > 0 && performance.now() < guardUntil) return;
         const a = e.target.closest('[data-action]');
         if (a) { ui.actions = toggle(ui.actions, a.dataset.action, decision().count); if (decision().count === 1) ui.actions = [a.dataset.action]; music.play('select'); return render(); }
         const u = e.target.closest('[data-use]');
@@ -798,6 +844,7 @@ function setup() {
         music.play('select');
         renderExplore();
     });
+    $('explore-look').addEventListener('click', () => { ui.exploreOpen = false; $('explore-dialog').close(); });
     $('explore-ok').addEventListener('click', () => { $('explore-dialog').close(); send({ type: 'explore', keep: ui.keep }); });
     // 相手の場札のカードを押すと、その効果に切り替える
     $('info-body').addEventListener('click', e => { const b = e.target.closest('[data-info]'); if (b) showInfo(cardOf(b.dataset.info).name, cardInfoHtml(b.dataset.info)); });

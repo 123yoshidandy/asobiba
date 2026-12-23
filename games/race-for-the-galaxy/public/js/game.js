@@ -750,8 +750,9 @@ export default class Game {
     score(seat) {
         const p = this.players[seat];
         const cards = p.tableau.reduce((s, id) => s + cardOf(id).vp, 0);
-        const bonus = p.tableau.reduce((s, id) => s + this.bonusScore(seat, id), 0);
-        return { chips: p.chips, cards, bonus, total: p.chips + cards + bonus, tiebreak: p.goods.length + p.hand.length };
+        const six = p.tableau.filter(id => cardOf(id).bonus).map(id => ({ card: id, points: this.bonusScore(seat, id) }));
+        const bonus = six.reduce((s, x) => s + x.points, 0);
+        return { chips: p.chips, cards, bonus, six, total: p.chips + cards + bonus, tiebreak: p.goods.length + p.hand.length };
     }
 
     finish() {
