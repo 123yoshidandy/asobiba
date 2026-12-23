@@ -108,18 +108,14 @@ jobs:
           ref: ${{ github.ref }}
           fetch-depth: 0
 
-      - name: Set up Node.js 22
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
+      - uses: ./.github/actions/setup
 
       - name: Select games
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          base=$(gh run list -R "$GITHUB_REPOSITORY" --workflow deploy-server.yml --branch main --status success \
-            --limit 1 --json headSha --jq '.[0].headSha // empty' || true)
+          base=$(node scripts/last-run-base.mjs deploy-server.yml main)
           all=false
           if [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
             echo "比べる元: $base（最後に成功したデプロイ）"
@@ -188,16 +184,11 @@ jobs:
         with:
           ref: ${{ needs.plan.outputs.sha }}
 
-      - name: Set up Node.js 22
+      - name: Set up Node.js 22 and install dependencies
         if: needs.plan.outputs.has_tests == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: ./.github/actions/setup
         with:
-          node-version: 22
-          cache: npm
-
-      - name: Install dependencies
-        if: needs.plan.outputs.has_tests == 'true'
-        run: npm ci
+          install: 'true'
 
       - name: Test game definitions of changed games
         if: needs.plan.outputs.has_tests == 'true'
@@ -231,15 +222,9 @@ jobs:
           fetch-depth: 0
 
       # Node.js 22 を用意する
-      - name: Set up Node.js 22
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: ./.github/actions/setup
         with:
-          node-version: 22
-          cache: npm
-
-      # 依存を入れる
-      - name: Install dependencies
-        run: npm ci
+          install: 'true'
 
       # 全ゲームの chunk を一時フォルダに束ね、偽の @aws-sdk の上で handler.mjs・stats-handler.mjs を読み込んで呼ぶ
       - name: Test server bundle

@@ -1,0 +1,17 @@
+# 各ワークフローの準備（checkout のあとに使う）：Node.js 22 を用意し、install が 'true' なら npm のキャッシュを使って npm ci する
+name: Setup
+description: Set up Node.js 22 and optionally install dependencies
+inputs:
+  install:
+    description: "'true' なら npm ci する"
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: 22
+        cache: ${{ inputs.install == 'true' && 'npm' || '' }}
+    - if: inputs.install == 'true'
+      shell: bash
+      run: npm ci
