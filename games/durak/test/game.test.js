@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game, { DECK, beats, power, MIN_PLAYERS, MAX_PLAYERS } from '../public/js/game.js';
-import { createGameView } from '../public/js/game-view.js';
+import { createGameView, placeText } from '../public/js/game-view.js';
 import { runCpuStep, cpuActors, PROFILES } from '../public/js/cpu-player.js';
 import { players, makeGame, setup, at, attack, defend, take, done, transfer, HANDS, snapshot } from './helpers.js';
 
@@ -404,5 +404,32 @@ describe('ビュー（見えてよい情報だけ）', () => {
         view.events.forEach(event => expect(event.hand).toEqual(event.seq === game.events.at(-1).seq ? game.players[2].hand : event.hand));
         expect(JSON.stringify(view.events)).not.toContain('hands');
         expect(JSON.parse(JSON.stringify(view))).toEqual(view);
+    });
+});
+
+describe('上がった順位', () => {
+    it('同じ攻めの終わりに上がった人は、同じ順位', () => {
+        const game = makeGame(1, 3);
+        setup(game, { hands: [['7H'], ['9H'], ['8H', '9D']], stock: [] });
+        attack(game, '7H');
+        defend(game, 0, '9H');
+        expect(game.loser).toBe(2);
+        expect(game.places).toEqual([1, 1, null]);
+        const view = createGameView(game, 0);
+        expect([0, 1, 2].map(seat => placeText(view, seat))).toEqual(['1位', '1位', '']);
+    });
+
+    it('引き分けは順位を付けない', () => {
+        const game = makeGame(1, 2);
+        setup(game, { hands: [['7H'], ['9H']], stock: [] });
+        attack(game, '7H');
+        defend(game, 0, '9H');
+        expect(game.loser).toBe(null);
+        const view = createGameView(game, 0);
+        expect([0, 1].map(seat => placeText(view, seat))).toEqual(['上がり', '上がり']);
+    });
+
+    it('順位の項目がないビューは、上がった順で数える', () => {
+        expect(placeText({ out: [2, 0], phase: 'attack', loser: null }, 0)).toBe('2位');
     });
 });

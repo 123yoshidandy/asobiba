@@ -13,6 +13,7 @@
 
 import { MIN_PLAYERS, MAX_PLAYERS, TRANSFERS, normalizeTransfer, rankOf, beats, suitOf } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
+import { placeText } from './game-view.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
@@ -648,7 +649,7 @@ export default class UI {
     infoHtml(p) {
         const d = this.display;
         let role = '';
-        if (d.out.includes(p.id)) role = `<span class="place">${d.out.indexOf(p.id) + 1}位</span>`;
+        if (d.out.includes(p.id)) role = `<span class="place">${placeText(d, p.id)}</span>`;
         else if (d.phase === 'end' && d.loser === p.id) role = '<span class="place lose">負け</span>';
         else if (d.attacker === p.id) role = '<span class="role atk">攻め</span>';
         else if (d.defender === p.id) role = '<span class="role def">守り</span>';
@@ -813,10 +814,10 @@ export default class UI {
         $('#result-note').textContent = draw ? '最後の札が、同時になくなりました' : '最後に手札が残った人が負けです';
         // 上がった順。最後に、手札が残った人
         const order = [...view.out, ...players.map(p => p.id).filter(id => !view.out.includes(id))];
-        $('#result-list').innerHTML = order.map((seat, i) => {
+        $('#result-list').innerHTML = order.map((seat) => {
             const lose = seat === view.loser;
             return `<li class="${lose ? 'loser' : 'winner'} ${seat === you ? 'mine' : ''}">
-                <span class="r-place">${lose ? '負け' : `${i + 1}位`}</span>
+                <span class="r-place">${lose ? '負け' : draw ? '引き分け' : placeText(view, seat)}</span>
                 <span class="r-name">${escapeHtml(players[seat].name)}</span>
                 <span class="r-card">${lose ? `残り ${players[seat].count} 枚` : '上がり'}</span></li>`;
         }).join('');
