@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { generate, lightsOf, neighbors, minSolution, minMoves, isOff, solveLinear, SIZES } from '../public/js/puzzles/lights-out/logic.js';
-import lightsOut from '../public/js/puzzles/lights-out/index.js';
+import lightsOut, { LAST_ROW } from '../public/js/puzzles/lights-out/index.js';
 
 const zeros = (size) => new Array(size * size).fill(0);
 const pressed = (size, cells) => { const p = zeros(size); cells.forEach(c => { p[c] = 1; }); return p; };
@@ -74,5 +74,24 @@ describe('ライツアウトのロジック', () => {
         const start = state.moves;
         while (!lightsOut.check(puzzle, state).solved) state = lightsOut.applyInput(puzzle, state, lightsOut.hint(puzzle, state).input);
         expect(state.moves - start).toBe(total);
+    });
+});
+
+describe('遊び方の 5×5 の表', () => {
+    const toBits = (text) => [...text].map(c => (c === '●' ? 1 : 0));
+    // 上の段から順に、点いているライトの真下を押す
+    const chase = (lights) => {
+        const puzzle = { size: 5, lights };
+        const presses = zeros(5);
+        for (let cell = 5; cell < 25; cell++) if (lightsOf(puzzle, presses)[cell - 5]) presses[cell] = 1;
+        return lightsOf(puzzle, presses);
+    };
+
+    it('残り方ごとのとおりに最上段を押して、もう一度下ろすと全部消える', () => {
+        for (const [left, top] of LAST_ROW) {
+            const lights = [...zeros(5).slice(0, 20), ...toBits(left)];
+            const next = lightsOf({ size: 5, lights }, [...toBits(top), ...zeros(5).slice(0, 20)]);
+            expect(isOff(chase(next)), left).toBe(true);
+        }
     });
 });

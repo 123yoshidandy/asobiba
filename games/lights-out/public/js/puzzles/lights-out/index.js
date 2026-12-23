@@ -14,12 +14,27 @@ const validBits = (list, length) => Array.isArray(list) && list.length === lengt
 const validPuzzle = (puzzle) => Number.isInteger(puzzle?.size) && puzzle.size >= 2 && puzzle.size <= 8 && validBits(puzzle.lights, puzzle.size ** 2);
 const validState = (puzzle, state) => validBits(state?.presses, puzzle.size ** 2) && Number.isInteger(state.moves) && state.moves >= 0;
 
+// 5×5 の表：[最下段の残り方, そのとき最上段で押すマス]（● が点灯・押すマス。解ける盤の残り方は、この7通りと「残らない」だけ）
+export const LAST_ROW = [
+    ['●●●○○', '○●○○○'],
+    ['○○●●●', '○○○●○'],
+    ['●○●●○', '○○○○●'],
+    ['○●●○●', '●○○○○'],
+    ['●●○●●', '○○●○○'],
+    ['●○○○●', '●●○○○'],
+    ['○●○●○', '●○○●○']
+];
+
 const lightsOut = {
     id: 'lights-out',
     name: 'ライツアウト',
     rules: [
         'ライトを押すと、そのライトと上下左右のライトが反転します（点灯は消灯に、消灯は点灯になります）。',
-        '盤のライトをすべて消せばクリアです。押す回数が少ないほどよく、最少の手数も表示されます。'
+        '盤のライトをすべて消せばクリアです。押す回数が少ないほどよく、最少の手数も表示されます。',
+        '解き方のコツ：上の段に点いているライトがあれば、その真下を押して消します。これを下の段へ順に繰り返すと、残るのは最下段だけになります。4×4 は、これで全部消えます。',
+        '5×5 で最下段が残ったら、下の表のとおりに最上段を押してから、もう一度上から消します。表は左の列から順で、矢印の左の ● が残ったライト、右の ● が最上段で押すマスです。',
+        ...LAST_ROW.map(([left, top]) => `${left} → ${top}`),
+        '6×6 は、最上段の押し方を変えると、最下段の残り方が変わります。'
     ],
     controls: 'ライトを押して、すべて消しましょう。',
     difficulties: { easy: `${SIZES.easy}×${SIZES.easy}`, normal: `${SIZES.normal}×${SIZES.normal}`, hard: `${SIZES.hard}×${SIZES.hard}` },
