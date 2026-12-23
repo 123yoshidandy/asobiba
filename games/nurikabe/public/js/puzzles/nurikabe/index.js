@@ -5,7 +5,7 @@
  * ヒントの cells は、印を付ける（消す）マスの番号と、理由になるマス { why: 番号 }
  */
 
-import { generate, countSolutions, deduce, explainTrial, isSolution, neighborsOf, validPuzzle, EMPTY, WALL, DOT, SPECS } from './logic.js';
+import { generate, countSolutions, deduce, explainTrial, isSolution, neighborsOf, enclosedRegions, validPuzzle, EMPTY, WALL, DOT, SPECS } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
 import { randomInt } from '../../random.js';
@@ -113,7 +113,7 @@ const nurikabe = {
     },
 
     // 解けたか（塗ったマスを壁、ほかを島として、決まりをすべて満たす）と、まちがいの見えるマス
-    // （2×2 の壁・数字が2つの島・大きすぎる島・閉じたのに小さい島・閉じた数字のない島・閉じこめられた壁）
+    // （2×2 の壁・数字が2つの島・大きすぎる島・閉じたのに小さい島・閉じた数字のない島・閉じこめられた壁。壁と端で閉じた場所が数字より小さいときも）
     check(puzzle, state) {
         if (!validPuzzle(puzzle) || !validState(puzzle, state)) return { solved: false, errors: [] };
         const { width, numbers } = puzzle;
@@ -128,6 +128,10 @@ const nurikabe = {
             const size = group.numbers.length === 1 ? numbers[group.numbers[0]] : 0;
             const wrong = group.numbers.length > 1 || (size && group.cells.length > size) || (!group.open && (!size || group.cells.length < size));
             if (wrong) group.cells.forEach(c => errors.add(c));
+        }
+        // 閉じた場所は広がれないので、中の数字より小さければ、まちがいが決まる（大きい・数字なしは、まだ塗れる）
+        for (const region of enclosedRegions(puzzle, c => grid[c] === BLACK)) {
+            if (region.numbers.some(c => region.cells.length < numbers[c])) region.cells.forEach(c => errors.add(c));
         }
         const walls = groups(puzzle, grid, v => v === BLACK);
         if (walls.length > 1) walls.filter(group => !group.open).forEach(group => group.cells.forEach(c => errors.add(c)));
@@ -158,7 +162,9 @@ const nurikabe = {
         }
         if (step) {
             const cells = step.cells;
-            return { input: { cells, value: step.value === BLACK ? WALL : DOT }, cells, message: hintMessage(puzzle, step) };
+            // どの島の話かは、その数字のマスも破線で示す
+            const why = step.number === undefined || cells.includes(step.number) ? [] : [{ why: step.number }];
+            return { input: { cells, value: step.value === BLACK ? WALL : DOT }, cells: [...cells, ...why], message: hintMessage(puzzle, step) };
         }
         const cell = grid.findIndex((v, i) => v === UNKNOWN && answer[i] === BLACK);
         const target = cell >= 0 ? cell : grid.indexOf(UNKNOWN);
