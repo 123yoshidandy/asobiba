@@ -14,6 +14,7 @@ import { withClockController } from './clock-kit.js';
 import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 const CPU_MOVE_MS = 700;    // 前の手で石が返る動きが見えるように待つ
+const CPU_PASS_MS = 900;    // 人がパスして CPU が続けて打つときは、知らせが読めるようにさらに待つ
 const SAVE_KEY = 'reversi.save';
 
 const saveSlot = createSaveSlot(SAVE_KEY, {
@@ -138,7 +139,7 @@ class LocalGameController {
                     this.scheduleCpu();
                 }
             }
-        }, CPU_MOVE_MS);
+        }, CPU_MOVE_MS + (this.game.events.at(-1)?.type === 'pass' ? CPU_PASS_MS : 0));
     }
 
     save() {

@@ -12,6 +12,7 @@ import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } fro
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, stoneSvg, COLOR_NAME } from './art.js';
 import { pic } from './help-pictures.js';
+import { reviewMoves, reviewView, rivalFlips, passedSeat } from './review.js';
 import { RULES } from './game.js';
 import { music } from './music.js';
 import { BLIND_LABELS, normalizeBlind, blindChoices, nextBlind, activeBlind, stoneVisible } from './blind.js';
@@ -34,6 +35,7 @@ const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよ
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
+const chevron = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 
 function loadSettings() {
     const defaults = { mode: 'cpu', level: 'normal', color: 1, size: 8, rule: 'normal', blind: 'off', holes: false, opening: 'standard' };
@@ -68,6 +70,7 @@ class UI {
         this.anim = null;       // 置いた石と返る石の演出 { sq, flips, color }
         this.resultTimer = null;
         this.resultShown = false;
+        this.review = null;     // 終局のあとの見直しで、見せている手の数（null は最後の盤）
         $('#symbols').innerHTML = symbolsSvg();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。2人で、足りない席は CPU
         this.online = new NetplayLobby({
@@ -168,6 +171,7 @@ class UI {
         this.view = null;
         this.anim = null;
         this.resultShown = false;
+        this.review = null;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         this.lastSeq = this.controller.getView().events.at(-1)?.seq ?? 0;
@@ -223,13 +227,16 @@ class UI {
                 this.showTitle();
             }
         });
-        $('#again').addEventListener('click', () => {
-            if (this.controller?.isOnline) {
-                $('#result').close();
-                this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
-                return;
-            }
-            this.newGame();
+        $('#again').addEventListener('click', () => this.playAgain());
+        // 終局のあと、盤の画面に出すボタン
+        $('#again-board').addEventListener('click', () => this.playAgain());
+        $('#result-open').addEventListener('click', () => {
+            this.cancelResult();
+            this.showResult();
+        });
+        $('#players').addEventListener('click', (event) => {
+            const step = event.target.closest('[data-step]');
+            if (step) this.stepReview(Number(step.dataset.step));
         });
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#result-board').addEventListener('click', () => $('#result').close());
@@ -250,6 +257,33 @@ class UI {
     }
 
     // ---- 操作 ----
+
+    playAgain() {
+        if (this.controller?.isOnline) {
+            $('#result').close();
+            this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
+            return;
+        }
+        this.newGame();
+    }
+
+    // 出る前の結果の窓は、出さないことにする（盤を見ている間にかぶさらないように）
+    cancelResult() {
+        this.resultTimer?.();
+        this.resultTimer = null;
+        this.resultShown = true;
+    }
+
+    // 手順の見直し：画面だけを1手戻す・進める（対局と保存はそのまま）
+    stepReview(step) {
+        const moves = this.view && reviewMoves(this.view);
+        if (!moves) return;
+        const next = Math.max(0, Math.min(moves.length, (this.review ?? moves.length) + step));
+        this.review = next === moves.length ? null : next;
+        this.cancelResult();
+        music.play('select');
+        this.render();
+    }
 
     myTurn() {
         const v = this.view;
@@ -345,6 +379,8 @@ class UI {
             <p>石をたくさん返すと負けに近づくので、返す数を抑えたり、置ける場所を残しておくことが大事です。角は取られると返らない石になり、増えるばかりなので、ふつうとは逆に不利になりがちです。CPU も、このルールに合わせて指します。</p>
             <h3>操作</h3>
             <p>置けるマスが光ります。押すと置きます。右上の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
+            <p>相手が返した石には、次に自分が打つまで細い輪が付きます（目隠しのときは出ません）。パスした側の欄には、次の手まで「パス」と出ます。</p>
+            <p>終わったあとは、右上の「もう一度」「結果」が使えます。石の数の欄の左右の矢印で、手順を1手ずつ見返せます。</p>
             <h3 data-tab="ランダム">最初の配置・穴あき</h3>
             <p>タイトル画面（オンラインはロビー）の<b>配置ランダム</b>で、最初の4つの石を、真ん中の 4×4 のどこかに置きます（ひとかたまりで、黒にも白にも置けるマスが4つ以上ある形）。<b>穴あき</b>では、黒い穴（6×6 は2、8×8 は4、10×10 は8）に石を置けず、はさむ並びもそこで切れます。穴の位置は対局ごとに点対称に決まります。</p>
             <h3 data-tab="目隠し">目隠し</h3>
@@ -366,14 +402,19 @@ class UI {
         const prev = this.view;
         this.view = view;
         this.playEvents(view, prev);
-        this.renderPlayers(view);
-        this.renderBoard(view);
+        if (!view.over) this.review = null;
+        const shown = reviewView(view, this.review);
+        this.renderPlayers(shown);
+        this.renderBoard(shown);
         $('#undo').disabled = !view.canUndo;
         // ヒントと「一手戻す」はローカル対戦だけ
         $('#undo').hidden = Boolean(this.controller.isOnline);
-        $('#blind-toggle').hidden = Boolean(this.controller.isOnline);
+        // 終わったら、使わない目隠しとヒントの代わりに「もう一度」「結果」を出す
+        $('#blind-toggle').hidden = Boolean(this.controller.isOnline) || view.over;
         $('#blind-toggle').setAttribute('aria-pressed', String(this.settings.blind !== 'off'));
-        $('#hint').hidden = Boolean(this.controller.isOnline);
+        $('#hint').hidden = Boolean(this.controller.isOnline) || view.over;
+        $('#again-board').hidden = !view.over;
+        $('#result-open').hidden = !view.over;
         if (!view.over) this.resultShown = false;
         if (view.over && !$('#result').open && !this.resultTimer && !this.resultShown) {
             this.resultTimer = Motion.afterIdle(() => {
@@ -400,14 +441,26 @@ class UI {
         const counts = this.blindNow(view) === 'off' ? [0, 1].map(seat => seat === blackSeat ? view.counts.black : view.counts.white) : ['?', '?'];
         // 名前は CPU 戦（あなた／CPU）とオンライン対戦のときに出す。同じ端末で2人で遊ぶときは石の色で分かる
         const named = view.players.some(p => p.isCPU) || Boolean(this.controller?.isOnline);
-        $('#players').innerHTML = [0, 1].map(seat => {
+        // 終局のあとは、左右に手順を戻す・進めるボタンを置く。見直しの間は、名前の代わりに何手目かを出す
+        const moves = reviewMoves(this.view);
+        const at = moves ? this.review ?? moves.length : 0;
+        const step = (by, label, d, off) => moves
+            ? `<button type="button" class="step" data-step="${by}" aria-label="${label}" title="${label}"${off ? ' disabled' : ''}>${chevron(d)}</button>`
+            : '';
+        const reviewing = Boolean(moves) && this.review !== null;
+        const passed = passedSeat(view);
+        $('#players').classList.toggle('reviewing', Boolean(moves));
+        const panels = [0, 1].map(seat => {
             const active = !view.over && view.current === seat;
             const thinking = active && view.players[seat].isCPU;
             const won = view.over && view.winner === seat;
-            const name = named ? `<span class="name">${escapeHtml(active && this.turnName(view) ? `${this.turnName(view)}の番` : this.nameOf(seat))}</span>` : '';
+            const name = named && !reviewing ? `<span class="name">${escapeHtml(active && this.turnName(view) ? `${this.turnName(view)}の番` : this.nameOf(seat))}</span>` : '';
             return `<div class="player ${active ? 'active' : ''} ${thinking ? 'thinking' : ''} ${won ? 'won' : ''}" data-seat="${seat}">
-                ${stoneSvg(colorOf(seat, blackSeat))}<span class="count">${counts[seat]}</span>${name}</div>`;
-        }).join('');
+                ${stoneSvg(colorOf(seat, blackSeat))}<span class="count">${counts[seat]}</span>${name}${passed === seat ? '<span class="pass">パス</span>' : ''}</div>`;
+        });
+        if (reviewing) panels.splice(1, 0, `<span class="review-count" role="status">${at} / ${moves.length}手</span>`);
+        $('#players').classList.toggle('counting', reviewing);
+        $('#players').innerHTML = step(-1, '前の手', 'M15 5l-7 7 7 7', at === 0) + panels.join('') + step(1, '次の手', 'M9 5l7 7-7 7', at === moves?.length);
     }
 
     renderBoard(view) {
@@ -419,6 +472,8 @@ class UI {
         const size = view.size ?? 8;
         $('#board').style.setProperty('--n', size);
         const blind = this.blindNow(view);
+        // 印を付ける石：相手が返した石（見直しでは、その手で返った石）。目隠しのときは出さない
+        const marked = this.review !== null ? new Set(view.lastMove?.flips) : blind === 'off' ? rivalFlips(view) : new Set();
         const mine = colorOf(view.you ?? 0, view.blackSeat ?? 0);
         $('#rule-tag').hidden = !view.misere;
         for (let sq = 0; sq < size * size; sq++) {
@@ -437,7 +492,7 @@ class UI {
                     style = `style="--delay:${(anim.flips.get(sq) * FLIP_STEP_MS + 120) * Motion.speedScale()}ms"`;
                     old = stoneSvg(3 - s, 'old');
                 }
-                disc = `<span class="disc ${cls}" ${style}>${stoneSvg(s, 'new')}${old}${last === sq ? '<span class="last"></span>' : ''}</span>`;
+                disc = `<span class="disc ${cls}" ${style}>${stoneSvg(s, 'new')}${old}${last === sq ? '<span class="last"></span>' : ''}${marked.has(sq) ? '<span class="flipped"></span>' : ''}</span>`;
             }
             const hint = hints.has(sq) ? `<span class="hint c${hintColor}"></span>` : '';
             const best = hints.has(sq) && this.hintSq === sq ? ' recommended' : '';
