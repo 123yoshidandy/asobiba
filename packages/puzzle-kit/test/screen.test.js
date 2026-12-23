@@ -144,7 +144,7 @@ describe('切れている間のオンライン', () => {
     // 自分（席0）はこれから解く。相手は解き終えていて、途中の盤面を見ている
     async function start() {
         const app = await load();
-        const net = { open: false, isOpen() { return this.open; }, serverNow: () => Date.now() };
+        const net = { open: false, isReady() { return this.open; }, serverNow: () => Date.now() };
         const sent = [];
         const player = (solvedAt) => ({ name: 'p', isCPU: false, left: false, solvedAt: [solvedAt], wrong: 0, hints: 0, penaltyMs: 0 });
         const view = { phase: 'playing', startAt: Date.now() - 1000, seat: 0, puzzles: [{ type: 'fake', difficulty: 'easy', puzzle: {} }], players: [player(null), player(500)] };
