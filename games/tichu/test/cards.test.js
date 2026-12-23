@@ -122,3 +122,11 @@ describe('出せる組を並べる', () => {
         expect(enumerateCombos(hand).filter(x => x.type === 'bomb').map(comboLabel)).toEqual(['爆弾（同じ色の階段） 6〜10']);
     });
 });
+
+describe('フルハウスの列挙', () => {
+    it('ペアの数が違うフルハウスは、別の組として残る（願いの数を含むほうを落とさない）', () => {
+        const hand = [cardOf(0, 7), cardOf(1, 7), cardOf(2, 7), cardOf(0, 4), cardOf(1, 4), cardOf(0, 9), cardOf(1, 9)];
+        const houses = enumerateCombos(hand).filter(c => c.type === 'fullhouse' && c.rank === 7);
+        expect(houses.map(c => [...new Set(c.cards.map(rankOf))].sort((a, b) => a - b))).toEqual([[4, 7], [7, 9]]);
+    });
+});
