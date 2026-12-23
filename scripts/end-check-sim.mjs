@@ -156,6 +156,33 @@ async function play(dir, saved, level) {
     return commands;
 }
 
+const MAX_INPUTS = 5000;   // 1人用のパズルを解き終わるまでの入力の上限
+
+// 1人用のパズル（packages/puzzle-kit の作り）：保存の問題を、ヒントを当て続けて解き、入力の並びを返す
+async function solve(dir, saved) {
+    const load = (file) => import(pathToFileURL(join(dir, file)).href);
+    const { createSession, applyCommand, currentType, currentPuzzle } = await load('session.js');
+    const session = createSession(saved.setup);
+    const inputs = [];
+    while (session.phase === 'playing') {
+        if (inputs.length >= MAX_INPUTS) throw new Error(`${MAX_INPUTS} 回の入力で解き終わらない`);
+        const hint = currentType(session).hint(currentPuzzle(session).puzzle, session.states[session.index]);
+        if (!hint) throw new Error('ヒントが出ないので、解き終えられない');
+        const result = applyCommand(session, { type: 'input', t: inputs.length, input: hint.input });
+        if (!result.ok) throw new Error(`ヒントの入力が通らない：${result.error}`);
+        inputs.push(hint.input);
+    }
+    return inputs;
+}
+
+if (!isMainThread && workerData?.task === 'end-check-solo') {
+    // dir：ゲームの public/js。saved：開始の直後の保存
+    solve(workerData.dir, workerData.saved).then(
+        (inputs) => parentPort.postMessage({ inputs }),
+        (error) => parentPort.postMessage({ error: String(error?.message ?? error).split('\n')[0] })
+    );
+}
+
 if (!isMainThread && workerData?.task === 'end-check') {
     // dir：ゲームの public/js。saved：開始の直後の保存。返すのは終局までの操作の記録か、進められなかった理由
     play(workerData.dir, workerData.saved, workerData.level).then(

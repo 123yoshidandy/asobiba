@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findSave, chooseCut, buildSave, withLevel, staticSkipReason, judge, judgeTitle, titleSizes, titleSheet, formatMarkdown, MAX_TAIL } from './end-check-rules.mjs';
+import { findSave, chooseCut, buildSave, buildSoloSave, withLevel, staticSkipReason, judge, judgeTitle, titleSizes, titleSheet, formatMarkdown, MAX_TAIL } from './end-check-rules.mjs';
 
 const players = [{ name: 'a', isCPU: false }, { name: 'b', isCPU: true, cpuLevel: 'strong' }, { name: 'c', isCPU: true }];
 const by = (...seats) => seats.map((playerId) => ({ playerId }));
@@ -47,7 +47,15 @@ test('buildSave：切った記録と、人の席だけを人にする', () => {
     assert.deepEqual(data.players.map((p) => p.isCPU), [true, false, true]);
 });
 
+test('buildSoloSave：最後の入力の手前で切る', () => {
+    const { data, input } = buildSoloSave({ mode: 'free' }, ['a', 'b', 'c']);
+    assert.deepEqual(data, { setup: { mode: 'free' }, commands: [{ type: 'input', t: 0, input: 'a' }, { type: 'input', t: 1, input: 'b' }], t: 2 });
+    assert.equal(input, 'c');
+    assert.ok(buildSoloSave({}, []).reason);
+});
+
 test('staticSkipReason', () => {
+    assert.equal(staticSkipReason({ hasController: false, hasSolo: true, hasStart: true }), null);
     assert.ok(staticSkipReason({ hasController: false, hasStart: true }));
     assert.ok(staticSkipReason({ hasController: true, hasStart: false }));
     assert.equal(staticSkipReason({ hasController: true, hasStart: true }), null);
