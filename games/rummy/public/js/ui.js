@@ -643,7 +643,8 @@ export default class UI {
         if (d.phase === 'end') note = 'ゲーム終了';
         else if (d.turn === this.view.you) {
             note = d.phase === 'draw' ? '山札か捨て札から、1枚取ります'
-                : '出す・足す、のあと、<b>1枚捨てて</b>番を終えます';
+                : d.stockCount === 0 ? '山札がなくなりました。捨てると、<b>この回は終わり</b>です'
+                    : '出す・足す、のあと、<b>1枚捨てて</b>番を終えます';
         } else note = `<b>${escapeHtml(turnName)}</b>の番`;
         $('#field-note').innerHTML = note;
     }
@@ -787,15 +788,18 @@ export default class UI {
         const who = event.winner === null ? '' : event.winner === you ? 'あなた' : players[event.winner].name;
         $('#round-title').textContent = event.winner === null ? 'このラウンドは、点が動きません'
             : event.kind === 'out' ? `${who}の上がり` : `山札がなくなりました。${who}の得点`;
+        const won = (seat) => seat === event.winner;
+        // 山札がなくなって終わった回は、いちばん少ない人との差も出す
+        const low = event.kind === 'stock' && event.winner !== null ? Math.min(...event.left) : null;
         $('#round-list').innerHTML = players.map((p, seat) => {
-            const won = seat === event.winner;
-            const gain = won ? event.points : 0;
+            const diff = low !== null && !won(seat) ? `（差 ${event.left[seat] - low}点）` : '';
+            const gain = won(seat) ? event.points : 0;
             const tag = seat === event.out ? '上がり' : '';
-            return `<li class="wrap ${seat === you ? 'mine' : ''} ${won ? 'winner' : ''}">
+            return `<li class="wrap ${seat === you ? 'mine' : ''} ${won(seat) ? 'winner' : ''}">
                 <span class="r-name">${escapeHtml(seat === you ? 'あなた' : p.name)}</span>${tag ? `<span class="r-tag">${tag}</span>` : ''}
                 <span class="${gain > 0 ? 'r-plus' : 'r-zero'}">${gain > 0 ? `+${gain}` : ''}</span>
                 <b class="r-score">${event.scores[seat]}</b>
-                <span class="r-sub">残った手札 ${event.left[seat]}点</span>${this.miniHand(event.reveal[seat])}</li>`;
+                <span class="r-sub">残った手札 ${event.left[seat]}点${diff}</span>${this.miniHand(event.reveal[seat])}</li>`;
         }).join('');
         $('#round-note').textContent = event.kind === 'out'
             ? '上がった人が、ほかの人の残った手札の点の合計をもらいます'
