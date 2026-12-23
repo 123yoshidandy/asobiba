@@ -17,6 +17,7 @@ import { createGameView, clockView } from './game-view.js';
 import { decide, isCpuTurn, applyDecision, clockBudget } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 const CPU_MOVE_MS = 450;    // 前の手で駒が動くのが見えるように待ってから考え始める（持ち時間が少ないときは縮める）
 const FLAG_SLACK_MS = 5;    // 時間切れのタイマーを、ちょうどの時刻より少しあとにする
@@ -27,11 +28,15 @@ const saveSlot = createSaveSlot(SAVE_KEY, {
 });
 
 export const loadSavedGame = () => saveSlot.load();
+export const peekSavedGame = () => saveSlot.peek();   // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
 export const clearSavedGame = () => saveSlot.clear();
 
 const localDecider = (view, level) => Promise.resolve(decide(view, level));
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players, options } か、保存した { players, options, commands }。listeners: onUpdate()・onError(message)
     // now：時計の時刻（テストで差し替える）
     constructor(setup, listeners = {}, { decider = localDecider, now = () => Date.now() } = {}) {
@@ -48,7 +53,6 @@ export default class LocalGameController {
         this.cpuWait = null;
         this.token = 0;
         this.thinking = false;
-        this.stalls = 0;
         this.game.turnStartedAt = this.clockNow();
         this.save();
         this.scheduleFlag();
@@ -193,6 +197,7 @@ export default class LocalGameController {
         // 持ち時間が少ないときは、手を見せる間も縮める
         const budget = clockBudget({ clock: clockView(this.game) });
         const delay = budget === null ? CPU_MOVE_MS : Math.min(CPU_MOVE_MS, Math.floor(budget * 0.2));
+        if (this.stallGuard.stopped(this.game)) return;
         this.cpuWait = Motion.afterIdle(() => this.runCpu(token), delay); // 駒が動き終わってから
     }
 
@@ -211,19 +216,13 @@ export default class LocalGameController {
         // 考えている間に、待ったやホームで盤が変わった
         if (token !== this.token || game !== this.game) return;
         this.thinking = false;
+        const before = game.commands.length;
         try {
-            const before = game.commands.length;
             applyDecision(game, seat, view, command, this.elapsed());
-            this.stalls = game.commands.length === before ? this.stalls + 1 : 0;
-            if (this.stalls >= 3) {
-                // 3回続けて進まなければ知らせる（applyDecision が最初の合法手まで試すので、ふつうは起きない）
-                this.stalls = 0;
-                this.listeners.onError?.('CPU が進めませんでした');
-                return;
-            }
         } catch (error) {
             console.error(error);
         }
+        if (this.stallGuard.record(game, before)) this.listeners.onError?.(STALL_MESSAGE);
         game.turnStartedAt = this.clockNow();
         this.scheduleFlag();
         this.save();

@@ -10,26 +10,27 @@ import Game from './game.js';
 import { createGameView, hydrateGameView } from './game-view.js';
 import { runCpuStep, isCpuToMove, suggest } from './cpu-player.js';
 import { createSeed } from './random.js';
-import { loadJson, saveJson, removeItem } from './safe-storage.js';
+import { createSaveSlot } from './safe-storage.js';
+import { createStallGuard } from './cpu-levels.js';
 
 const SAVE_KEY = 'dominion.save';
 
 // 保存したローカル対戦の途中経過。なければ null
-export function loadSavedGame() {
-    try {
-        const saved = loadJson(SAVE_KEY, null);
-        if (!Array.isArray(saved?.players) || !saved.options || !Array.isArray(saved.commands)) return null;
-        return saved;
-    } catch {
-        return null;
-    }
-}
+const saveSlot = createSaveSlot(SAVE_KEY, {
+    validate: (saved) => Array.isArray(saved?.players) && Boolean(saved.options) && Array.isArray(saved.commands),
+    replay: (saved) => Game.replay(saved.players, saved.options, saved.commands),
+    isOver: (game) => game.phase === 'end',
+    persist: () => ({})
+});
 
-export function clearSavedGame() {
-    removeItem(SAVE_KEY);
-}
+export const loadSavedGame = () => saveSlot.load();
+export const peekSavedGame = () => saveSlot.peek();   // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
+export const clearSavedGame = () => saveSlot.clear();
 
 class GameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     constructor() {
         this.game = null;
         this.uiController = null;
@@ -74,10 +75,7 @@ class GameController {
     // 終わったゲームは「続きから」に出さない
     save() {
         if (!this.game) return;
-        try {
-            if (this.game.phase === 'end') removeItem(SAVE_KEY);
-            else saveJson(SAVE_KEY, { ...this.setup, commands: this.game.commands });
-        } catch { /* 保存できない環境でも遊べるようにする */ }
+        saveSlot.save(this.game, { ...this.setup, commands: this.game.commands });
     }
 
     // ゲームをやめる（ホームに戻るとき）
@@ -138,7 +136,7 @@ class GameController {
     // CPUがやることがあるか（CPUの手番、または人間の手番中にCPUが答える選択待ちがある）
     // 人間の選択待ちのあいだは、答えが出るまでCPUは待つ
     hasCpuWork() {
-        return Boolean(this.game) && isCpuToMove(this.game);
+        return Boolean(this.game) && !this.stallGuard.stopped(this.game) && isCpuToMove(this.game);
     }
 
     // CPUが1手進めるまでの待ち時間（リアルタイムモードは人間と同時に進めるので短くする。null なら画面の既定）
@@ -146,11 +144,17 @@ class GameController {
         return this.game?.isRealtime() ? 150 : null;
     }
 
-    // CPUの手番を1手進める
+    // CPUの手番を1手進める。進まないのが続いて、これ以上は予約しないときに true
     runCpuStep() {
-        if (!this.game) return;
-        runCpuStep(this.game);
+        if (!this.game) return false;
+        const before = this.game.commands.length;
+        try {
+            runCpuStep(this.game);
+        } catch (error) {
+            console.error(error);
+        }
         this.save();
+        return this.stallGuard.record(this.game, before);
     }
 }
 

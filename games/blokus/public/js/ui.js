@@ -10,7 +10,7 @@
  */
 
 import { SIZE, COLORS, COLOR_NAMES, PIECES, PIECE_ORDER, SHARED, canPlaceCells, placedCells, anchors, legalMoves, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
-import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -18,7 +18,8 @@ import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-st
 import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { renderHelpPictures } from './help-pictures.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const GAME = 'blokus';
 const SETTINGS_KEY = 'blokus.settings';
@@ -81,7 +82,7 @@ export default class UI {
             cpuStepDelayMs: 650,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.begin(controller),
             onUpdate: () => this.render(),
             onError: (message) => {
@@ -100,7 +101,7 @@ export default class UI {
         this.stopGame();
         $('#screen-game').hidden = true;
         $('#screen-title').hidden = false;
-        $('#resume').hidden = !loadSavedGame();
+        $('#resume').hidden = !peekSavedGame();
         $('#online-button').hidden = !this.online.available;
         this.renderSetup();
     }
@@ -122,6 +123,16 @@ export default class UI {
             return;
         }
         this.begin(controller);
+    }
+
+    // 待った（CPU 戦だけ）：直前の自分の手の前に戻して、画面を描き直す
+    undo() {
+        if (this.controller?.isOnline || !this.controller?.undo()) return;
+        this.resultTimer();
+        this.shownResult = null;
+        this.selected = null;
+        this.begin(this.controller);
+        music.play('cancel');
     }
 
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
@@ -167,6 +178,10 @@ export default class UI {
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
+            else {
+                notifyBrokenSave();
+                this.showTitle();
+            }
         });
         $('#home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle())); // オンラインは確かめてから部屋を出る
         $('#result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
@@ -195,6 +210,7 @@ export default class UI {
             music.play('select');
             this.turnPiece(flipOrient);
         });
+        $('#undo').addEventListener('click', () => this.undo());
         $('#hint').addEventListener('click', () => this.showHint());
         $('#cancel').addEventListener('click', () => {
             this.selected = null;
@@ -375,6 +391,8 @@ export default class UI {
     render() {
         if (!this.controller) return;
         this.view = this.controller.getView();
+        $('#undo').disabled = !this.view.canUndo;
+        $('#undo').hidden = Boolean(this.controller?.isOnline); // 待ったはローカル対戦だけ
         $('#hint').hidden = Boolean(this.controller.isOnline); // ヒントはローカル対戦だけ
         $('#place').classList.remove('recommended');
         const v = this.view;

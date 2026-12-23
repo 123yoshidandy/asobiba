@@ -22,7 +22,7 @@
  * - 時代の点は、増減をまとめてから足す（0より下がるときは0にする）
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import { TILES, TILE_ORDER, CIVS, MONUMENTS, DISASTERS, DISASTER_TARGETS, SUN_SETS, RA_TRACK, AUCTION_MAX, EPOCHS, START_SCORE, POINTS } from './data.js';
 
 export const MIN_PLAYERS = 2;
@@ -39,7 +39,7 @@ export default class Game {
     // players: [{ name, isCPU, cpuLevel }]、options: { seed }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は2〜5人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         this.cpuSalt = Math.floor(this.random() * 2 ** 32) >>> 0;
         this.options = { seed };

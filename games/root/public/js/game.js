@@ -17,7 +17,7 @@
  * - 放浪者の同盟の兵を連れて動く・一緒に戦う効果は入れていない
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import {
     CLEARINGS, adjacency, FORESTS, forestAdjacency, CARDS, ITEM_SUPPLY, RUIN_ITEMS, ITEM_NAMES, SUIT_NAMES, CORNERS,
     OPPOSITE_CORNER, FACTIONS, FACTION_INFO, MARQUISE_COST, MARQUISE_VP, MARQUISE_DRAW_AT, MARQUISE_WARRIORS, MARQUISE_WOOD,
@@ -65,7 +65,7 @@ export default class Game {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const factions = players.map(p => p.faction);
         if (factions.some(f => !FACTIONS.includes(f)) || new Set(factions).size !== factions.length) throw new Error('陣営が正しくありません');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         // level：CPU の強さ（'easy'・'strong' のときだけ持つ。ふつうは省く）
         const level = normalizeLevel(options.level);
         this.options = { seed, ...(level === 'normal' ? {} : { level }) };

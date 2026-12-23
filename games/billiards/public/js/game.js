@@ -11,7 +11,7 @@
  * 物理は physics.js（1打を最後まで先に計算する）。受け付けた操作を commands に記録し、Game.replay で同じゲームを再現できる
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import {
     simulate, unit, clampPower, canPlaceCue, R, TABLE_W, FOOT_SPOT, HEAD_SPOT, BALL_COUNT
 } from './physics.js';
@@ -89,7 +89,7 @@ export default class Game {
     // players: [{ name, isCPU }]（2人）、options: { seed }
     constructor(players, options = {}) {
         if (players.length !== PLAYER_COUNT) throw new Error('2人で遊びます');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed };
         const random = createRandom(seed);
         this.first = Math.floor(random() * PLAYER_COUNT);

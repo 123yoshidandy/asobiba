@@ -42,8 +42,8 @@ describe('オンライン対戦のゲームの定義', () => {
 
     it('ロビーの設定は持ち時間だけ（知らない値は捨てる）。記録から同じ状態を再現できる', () => {
         const { settings } = definition;
-        expect(settings.defaults()).toEqual({ clock: 'none' });
-        expect(settings.validate({ rule: 'all' }, {})).toEqual({ clock: 'none' });
+        expect(settings.defaults()).toEqual({ level: 'normal', clock: 'none' });
+        expect(settings.validate({ rule: 'all' }, {})).toEqual({ level: 'normal', clock: 'none' });
         const game = create({});
         const saved = JSON.parse(JSON.stringify(definition.persist(game)));
         expect(snapshot(definition.restore(saved))).toBe(snapshot(game));

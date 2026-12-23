@@ -10,25 +10,30 @@
 
 import Game, { PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
+import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
 import { normalizeRule, RULES } from '../../public/js/rules.js';
-import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
+import { levelSettings } from 'netplay-kit/server/level-settings.js';
 import { withClockDefinition, BYOYOMI_PRESETS } from '../../public/js/clock-kit.js';
+
+// ロビーの設定（CPU の強さは levelSettings が足す）
+const level = levelSettings(normalizeLevel, {
+    base: {
+        defaults: () => ({ rule: 'five' }),
+        validate: (patch, current) => ({ rule: RULES.includes(patch?.rule) ? patch.rule : current?.rule ?? 'five' })
+    }
+});
 
 const definition = {
     minPlayers: PLAYERS,
     maxPlayers: PLAYERS,
     allowCpu: true,
 
-    settings: {
-        defaults: () => ({ rule: 'five' }),
-        validate: (patch, current) => ({ rule: RULES.includes(patch?.rule) ? patch.rule : current?.rule ?? 'five' })
-    },
+    settings: level,
 
-    // 部屋の CPU は「ふつう」で打つ。乱数は使わない
+    // 部屋の CPU の強さは、ロビーで選ぶ。乱数は使わない
     // 先手の席は beginMatch が決めた firstSeat（毎回ランダム）。席順は変えない
     create: ({ players, settings, firstSeat }) => new Game(
-        players.map(p => ({ ...p, cpuLevel: p.isCPU ? 'normal' : null })),
+        level.players(players, settings),
         { firstSeat: firstSeat ?? 0, rule: normalizeRule(settings?.rule) }
     ),
 
@@ -66,9 +71,9 @@ const definition = {
         progress: (game) => game.commands.length
     },
 
-    // 対戦中に部屋を出た人の席は、CPU（ふつう）が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
+    // 対戦中に部屋を出た人の席は、CPU（ロビーで選んだ強さ）が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
     // 切断は戻ってくるかもしれないので待つ
-    onPlayerGone: cpuTakesOver({ cpuLevel: 'normal' })
+    onPlayerGone: level.takeover()
 };
 
 // ロビーの設定に持ち時間を足し、サーバーの時計で判定する（clock-kit.js）

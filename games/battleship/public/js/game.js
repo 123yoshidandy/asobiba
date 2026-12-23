@@ -5,7 +5,7 @@
  * 艦の配置は「place」の操作として記録する（配置は両方が同時にでき、どちらが先でもよい）。両方が置けたら、先手から撃ち合う
  */
 
-import { createRandom } from './random.js';
+import { createSeed, createRandom } from './random.js';
 import {
     createState, fleetProblem, normalizeFleet, placeFleet, fireProblem, fire, knowledge, cellOf, cellName,
     FLEET, SIZE, NONE
@@ -20,7 +20,7 @@ export default class Game {
     // players: [{ name, isCPU }]（2人）、options: { seed, chain }
     constructor(players, options = {}) {
         if (players.length !== PLAYER_COUNT) throw new Error('2人で遊びます');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed, chain: !!options.chain };
         const random = createRandom(seed);
         this.first = Math.floor(random() * PLAYER_COUNT);

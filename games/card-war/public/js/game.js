@@ -26,7 +26,7 @@
  * - habits[席]：その人が出した札が、そのときの手札全体の中でどれくらい強かったか（0 が一番弱い、1 が一番強い）の合計と回数
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 
 export const PLAYERS = 2;
 export const SUITS = ['S', 'H', 'D', 'C'];
@@ -54,7 +54,7 @@ export default class Game {
     // players: [{ name, isCPU }]（2人）、options: { seed, mode }
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error(`人数は${PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed, mode: normalizeMode(options.mode) };
         if (options.cpuLevel !== undefined) this.options.cpuLevel = options.cpuLevel;
         this.mode = this.options.mode;

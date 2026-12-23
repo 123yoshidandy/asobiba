@@ -8,13 +8,22 @@ import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { runCpuStep, isCpuTurn } from './cpu-player.js';
 import { createSeed } from './random.js';
-import * as storage from './storage.js';
+import { createSaveSlot } from './safe-storage.js';
 import * as Motion from './motion/motion.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 export const CPU_STEP_DELAY_MS = 1100; // CPU の手は、何をしたか読める間を置いて1手ずつ見せる
-const SAVE_KEY = 'save';
+// 「続きから」の保存（キーは storage.js の接頭辞を付けた名前）。再生できない保存は load() が <キー>.broken へよける
+const saveSlot = createSaveSlot('hanabi.save', {
+    validate: (saved) => Array.isArray(saved?.players) && Array.isArray(saved.commands),
+    replay: (saved) => Game.replay(saved.players, { seed: saved.seed, variant: saved.variant }, saved.commands),
+    persist: () => ({})
+});
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players: [{ name, isCPU }], seed?, variant?, commands? } / listeners: onUpdate() / onError(message)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
@@ -30,15 +39,12 @@ export default class LocalGameController {
     }
 
     static loadSaved() {
-        const saved = storage.load(SAVE_KEY);
-        if (!saved || !Array.isArray(saved.players) || !Array.isArray(saved.commands)) return null;
-        try {
-            Game.replay(saved.players, { seed: saved.seed, variant: saved.variant }, saved.commands);
-            return saved;
-        } catch {
-            storage.remove(SAVE_KEY);
-            return null;
-        }
+        return saveSlot.load();
+    }
+
+    // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
+    static peekSaved() {
+        return saveSlot.peek();
     }
 
     getView() {
@@ -64,6 +70,7 @@ export default class LocalGameController {
     scheduleCpu(delay = CPU_STEP_DELAY_MS) {
         this.cancelCpu?.();
         if (this.paused || !isCpuTurn(this.game)) return;
+        if (this.stallGuard.stopped(this.game)) return;
         this.cancelCpu = Motion.afterIdle(() => this.cpuStep(), delay);
     }
 
@@ -82,6 +89,7 @@ export default class LocalGameController {
             this.game.applyCommand(seat, this.game.clues < 8 ? { type: 'discard', order: first } : { type: 'play', order: first });
         }
         if (this.game.commands.length !== count) this.stalls = 0;
+        if (this.stallGuard.record(this.game, count)) this.listeners.onError?.(STALL_MESSAGE);
         this.afterMove();
     }
 
@@ -97,8 +105,8 @@ export default class LocalGameController {
     }
 
     persist() {
-        if (this.game.isOver) storage.remove(SAVE_KEY);
-        else storage.save(SAVE_KEY, { ...this.setup, commands: this.game.commands });
+        if (this.game.isOver) saveSlot.clear();
+        else saveSlot.save(this.game, { ...this.setup, commands: this.game.commands });
     }
 
     stop() {

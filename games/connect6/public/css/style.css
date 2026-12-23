@@ -239,3 +239,6 @@ dialog h2:focus-visible { outline: none; }
 .title-bar .icon-btn, .title-bar .portal-link { position: static; display: grid; place-items: center; box-sizing: border-box; flex: none; width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0; }
 .title-bar .icon-btn:focus-visible, .title-bar .portal-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 @media (max-height: 700px) { #screen-title:not([hidden]) { overflow-y: auto; justify-content: safe center; touch-action: pan-y; } }
+
+#blind button:disabled { opacity: .35; }
+#blind-toggle[aria-pressed="true"] { color: var(--gold); }

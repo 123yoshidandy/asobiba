@@ -42,8 +42,8 @@ describe('オンライン対戦のゲームの定義', () => {
         expect(snapshot(game)).toBe(before);
     });
 
-    it('ロビーの設定は持ち時間だけ。先手（ヤギ）の席は firstSeat で決まる', () => {
-        expect(definition.settings.defaults()).toEqual({ clock: 'none' });
+    it('ロビーの設定は CPU の強さと持ち時間。先手（ヤギ）の席は firstSeat で決まる', () => {
+        expect(definition.settings.defaults()).toEqual({ level: 'normal', clock: 'none' });
         expect(create(1).goatSeat).toBe(1);
         expect(create(1).current).toBe(1);
         expect(create().goatSeat).toBe(0);

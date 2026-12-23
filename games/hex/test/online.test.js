@@ -45,7 +45,7 @@ describe('オンライン対戦（ヘックス）', () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['あか', 'あお']);
         await a.send('setSettings', { settings: { swap: 'on' } });
-        expect(b.last('lobby').settings).toEqual({ swap: 'on', clock: 'none' });
+        expect(b.last('lobby').settings).toEqual({ swap: 'on', level: 'normal', clock: 'none' });
         await a.send('start');
         const first = a.last('state').view.redSeat === 0 ? a : b;
         const second = first === a ? b : a;

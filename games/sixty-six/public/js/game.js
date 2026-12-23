@@ -28,7 +28,7 @@
  * - 最後のトリックの10点ボーナスは使わない
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 
 export const PLAYERS = 2;
 export const HAND_SIZE = 6;
@@ -95,7 +95,7 @@ export default class Game {
     // players: [{ name, isCPU }]、options: { seed, target }
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error(`人数は${PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed, target: normalizeTarget(options.target) };
         if (options.cpuLevel !== undefined) this.options.cpuLevel = options.cpuLevel;
         this.random = createRandom(seed);

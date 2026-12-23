@@ -23,7 +23,7 @@
  * - 勝ち：4色のうちいちばん低い色の点（宝物は好きな色に足せる）。同じなら次に低い色で比べる
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import { COLORS, COLOR_INFO, BAG_COUNTS, HAND_SIZE, ACTIONS_PER_TURN, CATASTROPHES_PER_PLAYER, MONUMENTS } from './data.js';
 import { CELL_COUNT, NEIGHBORS, START_TEMPLES, CORNER_TREASURES, isRiver, squaresWith, squareCells, rowOf, colOf } from './board.js';
 
@@ -77,7 +77,7 @@ export default class Game {
     constructor(players, options = {}) {
         if (players.length < 2 || players.length > 4) throw new Error('人数は2〜4人です');
         const n = players.length;
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         // 指定があっても乱数は同じ回数だけ使う（保存した options で再現したときに、並びがずれないように）
         const drawn = Math.floor(this.random() * n);

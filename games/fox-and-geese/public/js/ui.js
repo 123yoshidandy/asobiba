@@ -6,7 +6,7 @@
  */
 
 import { FOX_SIDE, GEESE_SIDE, sideOfSeat, normalizeVariant, normalizeGeese, startBoard, cellOf, VARIANT_NAME, MIN_GEESE, STALL_LIMIT } from './rules.js';
-import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, pieceSvg, sidePieceSvg, SIDE_NAME } from './art.js';
 import { boardSvg } from './board-svg.js';
@@ -16,9 +16,10 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 import { withClockUI, clockSetting } from './clock-ui.js';
 import { FISCHER_PRESETS } from './clock-kit.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'fox-and-geese.settings';
 const RESULT_DELAY_MS = 1300;
@@ -74,7 +75,8 @@ class UI {
             maxPlayers: 2,
             settings: [clockSetting(FISCHER_PRESETS),
                 { key: 'variant', label: '盤', options: [{ value: 'ortho', label: '十字の盤' }, { value: 'diag', label: '斜めの線あり' }] },
-                { key: 'geese', label: 'がちょうの数', options: [{ value: '13', label: '13羽' }, { value: '15', label: '15羽' }, { value: '17', label: '17羽' }] }
+                { key: 'geese', label: 'がちょうの数', options: [{ value: '13', label: '13羽' }, { value: '15', label: '15羽' }, { value: '17', label: '17羽' }] },
+                cpuLevelSetting()
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
@@ -99,7 +101,7 @@ class UI {
         this.stopGame();
         $('#screen-game').hidden = true;
         $('#screen-title').hidden = false;
-        $('#resume').hidden = !loadSavedGame();
+        $('#resume').hidden = !peekSavedGame();
         $('#online-button').hidden = !this.online.available;
         this.renderSetup();
     }
@@ -202,6 +204,10 @@ class UI {
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
+            else {
+                notifyBrokenSave();
+                this.showTitle();
+            }
         });
         $('#again').addEventListener('click', () => {
             if (this.controller?.isOnline) {

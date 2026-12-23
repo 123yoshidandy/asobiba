@@ -27,7 +27,7 @@
  * - お金の山札が尽きたら、捨て札を混ぜて新しい山札にする（ルールブックどおり）。捨て札もなければ、補充できない分は空ける
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import {
     TILES, TYPES, TYPE_NAMES, CURRENCIES, CURRENCY_NAMES, SCORING, FOUNTAIN, START_MONEY, TAKE_LIMIT, MARKET_SIZE,
     DIRK_START, DIRK_AFTER_FIRST, moneyCards
@@ -67,7 +67,7 @@ export default class Game {
     // players: [{ name, isCPU, cpuLevel }]、options: { seed }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は2〜6人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         this.options = { seed };
         this.cards = moneyCards(players.length === 2 ? 2 : 3);

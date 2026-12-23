@@ -8,7 +8,7 @@
  * - 強さ：やさしい＝ほとんど無作為（五連だけは作らない）、ふつう＝1手先、つよい＝相手の返しまで読む
  */
 
-import { EMPTY, DIRECTIONS, centerPoint } from './rules.js';
+import { EMPTY, BLACK, WHITE, DIRECTIONS, centerPoint, playableSquares, run } from './rules.js';
 import { seeded } from './ai.js';
 
 const RUN_PENALTY = [0, 0, 1, 4, 12];       // 置いた石を通る列の長さ（1・2・3・4）ごとの減点。長い列は、あとで自分の毒の点になる
@@ -16,40 +16,29 @@ const STRONG_WIDTH = 8;
 const EASY_SENSIBLE = 0.25;
 
 // sq に color を置いたとき、方向 d の列の長さ（置く石を含む）
-function lengthAlong(board, size, sq, color, [dr, dc]) {
-    const r0 = Math.floor(sq / size);
-    const c0 = sq % size;
-    let n = 1;
-    for (const sign of [1, -1]) {
-        let r = r0 + dr * sign;
-        let c = c0 + dc * sign;
-        while (r >= 0 && r < size && c >= 0 && c < size && board[r * size + c] === color) {
-            n++;
-            r += dr * sign;
-            c += dc * sign;
-        }
-    }
-    return n;
+function lengthAlong(board, size, sq, color, [dr, dc], wrap) {
+    const ahead = run(board, size, sq, dr, dc, color, { wrap });
+    return 1 + ahead + run(board, size, sq, -dr, -dc, color, { wrap, limit: size - 1 - ahead });
 }
 
-export function makesFive(board, size, sq, color) {
-    return DIRECTIONS.some(dir => lengthAlong(board, size, sq, color, dir) >= 5);
+export function makesFive(board, size, sq, color, wrap = false) {
+    return DIRECTIONS.some(dir => lengthAlong(board, size, sq, color, dir, wrap) >= 5);
 }
 
 // color が置くと五連になる、空きの点の数
-function poisonCount(board, size, color) {
+function poisonCount(board, size, color, wrap) {
     let n = 0;
-    for (let sq = 0; sq < board.length; sq++) if (board[sq] === EMPTY && makesFive(board, size, sq, color)) n++;
+    for (let sq = 0; sq < board.length; sq++) if (board[sq] === EMPTY && makesFive(board, size, sq, color, wrap)) n++;
     return n;
 }
 
 // color が置いたあとの盤の見積もり（color から見て大きいほどよい）
-function balance(board, size, color) {
-    return poisonCount(board, size, 3 - color) - poisonCount(board, size, color);
+function balance(board, size, color, wrap) {
+    return poisonCount(board, size, 3 - color, wrap) - poisonCount(board, size, color, wrap);
 }
 
-function shapePenalty(board, size, sq, color) {
-    return DIRECTIONS.reduce((sum, dir) => sum + RUN_PENALTY[Math.min(4, lengthAlong(board, size, sq, color, dir))], 0);
+function shapePenalty(board, size, sq, color, wrap) {
+    return DIRECTIONS.reduce((sum, dir) => sum + RUN_PENALTY[Math.min(4, lengthAlong(board, size, sq, color, dir, wrap))], 0);
 }
 
 function hash(board) {
@@ -59,10 +48,10 @@ function hash(board) {
 }
 
 // 1手先の値（置いたあとの見積もり）。置けない点（五連になる）は null
-function scoreMove(board, size, sq, color) {
-    if (makesFive(board, size, sq, color)) return null;
+function scoreMove(board, size, sq, color, wrap) {
+    if (makesFive(board, size, sq, color, wrap)) return null;
     board[sq] = color;
-    const value = balance(board, size, color) * 2 - shapePenalty(board, size, sq, color);
+    const value = balance(board, size, color, wrap) * 2 - shapePenalty(board, size, sq, color, wrap);
     board[sq] = EMPTY;
     return value;
 }
@@ -72,20 +61,22 @@ function scoreMove(board, size, sq, color) {
  * options：level（easy・normal・strong）、maxMs（読みを打ち切る時間）
  * 置ける点（五連にならない点）がなければ、空きの先頭に置く（負けは避けられない）。盤が埋まっていれば null
  */
-export function chooseMisereMove(board, size, color, { level = 'normal', maxMs = 3000, now = () => Date.now() } = {}) {
-    const empties = [];
+export function chooseMisereMove(board, size, color, { level = 'normal', maxMs = 3000, now = () => Date.now(), field = 'plain' } = {}) {
+    const wrap = field === 'torus';
+    let empties = [];
     let stones = 0;
-    board.forEach((c, sq) => { if (c === EMPTY) empties.push(sq); else stones++; });
+    board.forEach((c, sq) => { if (c === EMPTY) empties.push(sq); else if (c === BLACK || c === WHITE) stones++; });
+    if (field === 'gravity') empties = playableSquares(board, size, field);
     if (!empties.length) return null;
-    if (!stones) return { sq: centerPoint(size), reason: 'open' };
+    if (!stones && field !== 'gravity') return { sq: centerPoint(size), reason: 'open' };
     const work = [...board];
     const random = seeded(hash(board) ^ (stones * 2654435761));
-    const safe = empties.filter(sq => !makesFive(work, size, sq, color));
+    const safe = empties.filter(sq => !makesFive(work, size, sq, color, wrap));
     if (!safe.length) return { sq: empties[0], reason: 'forced' };
     if (level === 'easy' && random() >= EASY_SENSIBLE) return { sq: safe[Math.floor(random() * safe.length)], reason: 'random' };
 
     const started = now();
-    const scored = safe.map(sq => ({ sq, value: scoreMove(work, size, sq, color), tie: random() }));
+    const scored = safe.map(sq => ({ sq, value: scoreMove(work, size, sq, color, wrap), tie: random() }));
     scored.sort((a, b) => b.value - a.value || b.tie - a.tie);
     if (level !== 'strong') return { sq: scored[0].sq, reason: 'search', value: scored[0].value };
 
@@ -96,15 +87,17 @@ export function chooseMisereMove(board, size, color, { level = 'normal', maxMs =
         if (now() - started > maxMs) break;
         work[entry.sq] = color;
         const other = 3 - color;
-        const replies = empties.filter(sq => sq !== entry.sq)
-            .map(sq => ({ sq, value: scoreMove(work, size, sq, other) }))
+        // 重力では、置いた点の上が新しく置けるようになる
+        const open = field === 'gravity' ? playableSquares(work, size, field) : empties.filter(sq => sq !== entry.sq);
+        const replies = open
+            .map(sq => ({ sq, value: scoreMove(work, size, sq, other, wrap) }))
             .filter(r => r.value !== null)
             .sort((a, b) => b.value - a.value)
             .slice(0, STRONG_WIDTH);
         let worst = Infinity;
         for (const reply of replies) {
             work[reply.sq] = other;
-            worst = Math.min(worst, balance(work, size, color) - shapePenalty(work, size, entry.sq, color) / 2);
+            worst = Math.min(worst, balance(work, size, color, wrap) - shapePenalty(work, size, entry.sq, color, wrap) / 2);
             work[reply.sq] = EMPTY;
         }
         // 相手に置ける点がなければ、相手は五連を作るしかない（こちらの勝ち）

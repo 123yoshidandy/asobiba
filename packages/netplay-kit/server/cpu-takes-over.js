@@ -13,7 +13,7 @@
  * オプション（すべて省略可）:
  *   isOver:   終局かどうか。関数 (game) => boolean、または game のプロパティ／メソッド名の文字列。
  *             省略すると game.isOver を見る（isOver() のメソッドでも isOver のプロパティでもよい）
- *   cpuLevel: CPU にした席の cpuLevel。文字列、または (game, seat) => 文字列（省略すると触らない）
+ *   cpuLevel: CPU にした席の cpuLevel。文字列、または (game, seat, settings) => 文字列（settings は部屋の今の設定。省略すると触らない）
  */
 
 export function cpuTakesOver({ isOver, cpuLevel } = {}) {
@@ -22,7 +22,7 @@ export function cpuTakesOver({ isOver, cpuLevel } = {}) {
         if (reason !== 'left' || finished(ctx.game)) return ctx.ignore();
         const player = ctx.game.players[seat];
         player.isCPU = true;
-        if (cpuLevel !== undefined) player.cpuLevel = typeof cpuLevel === 'function' ? cpuLevel(ctx.game, seat) : cpuLevel;
+        if (cpuLevel !== undefined) player.cpuLevel = typeof cpuLevel === 'function' ? cpuLevel(ctx.game, seat, ctx.settings) : cpuLevel;
     };
 }
 

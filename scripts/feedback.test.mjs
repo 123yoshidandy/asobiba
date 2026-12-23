@@ -2,14 +2,15 @@
 // 使い方: node --test scripts/feedback.test.mjs
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { createFeedbackHandler, MemoryFeedbackStore, normalizeFeedback, cleanText, LIMITS, PER_IP_PER_DAY, ALL_PER_DAY } from '../server/src/feedback.js';
 import { buildPayload, resolveApiUrl, submitFeedback } from './feedback/client.js';
-import { feedbackPageHtml } from './feedback/page.mjs';
+import { feedbackPageHtml, readStatsUrl } from './feedback/page.mjs';
+import { setStatsUrl } from './set-online-url.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -175,6 +176,21 @@ test('ページ：送り先を埋め込み、ハニーポットを見えない�
     assert.match(html, /name="viewport"/);
     assert.match(html, /name="website"/);
     assert.match(html, /<script type="module" src="client\.js">/);
+});
+
+test('ページ：送り先は online-url.js の DEPLOYED_STATS_URL（URL を変えると、ページの送り先も変わる。#216）', (t) => {
+    const root = mkdtempSync(join(tmpdir(), 'feedback-url-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const file = join(root, 'online-url.js');
+    copyFileSync(new URL('../online-url.js', import.meta.url), file);
+    assert.ok(feedbackPageHtml().includes(`data-api="${readStatsUrl()}"`));
+    setStatsUrl({ root, url: 'https://new123.execute-api.ap-northeast-1.amazonaws.com' });
+    assert.match(feedbackPageHtml({ apiUrl: readStatsUrl(file) }), /data-api="https:\/\/new123\.execute-api\.ap-northeast-1\.amazonaws\.com"/);
+});
+
+test('クライアント：送り先が空なら、通信せずに知らせる', async () => {
+    const result = await submitFeedback('', { title: 't' }, () => assert.fail('送ってはいけない'));
+    assert.equal(result.ok, false);
 });
 
 test('ページ：?embed=1 で見出しと戻るリンクを省く（ゲームの上のダイアログ用。#120）', () => {

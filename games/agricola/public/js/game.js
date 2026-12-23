@@ -14,7 +14,7 @@
  * - 柵：新しい牧場は、つながったマスを選んで囲う。今の牧場の中のマスだけを選ぶと、その牧場を分ける
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import {
     SPACES, BOARD_SPACES, PLAYER_CARDS, STAGES, MAJORS, MAJOR, FIREPLACES, ROUNDS, HARVEST_ROUNDS, MAX_FAMILY,
     BUILDING_RES, GOOD_NAME, hasAll
@@ -46,7 +46,7 @@ export default class Game {
     // players: [{ name, isCPU, cpuLevel }]、options: { seed }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は1〜4人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         this.options = { seed };
         const n = players.length;

@@ -4,7 +4,7 @@
  */
 
 import { suggest, normalizeLevel } from './cpu-player.js';
-import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { CHARACTER_BY_ID, ROLE_NAMES, FACE_NAMES, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { installSymbols, faceSvg, icon, LINE_ICONS } from './art.js';
 import { HELP_HTML } from './help.js';
@@ -13,7 +13,8 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const GAME = 'bang-dice';
 const SETTINGS_KEY = 'bang-dice.settings';
@@ -90,7 +91,7 @@ export default class UI {
             cpuStepDelayMs: CPU_STEP_DELAY_MS,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.begin(controller),
             onUpdate: () => this.render(),
             onError: (message) => {
@@ -119,7 +120,11 @@ export default class UI {
         $('online-button').addEventListener('click', () => this.online.open());
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
-            if (!saved) return;
+            if (!saved) {
+                notifyBrokenSave();
+                this.renderTitle();
+                return;
+            }
             try {
                 this.startWith(saved);
             } catch (error) {
@@ -143,7 +148,7 @@ export default class UI {
         $('count-down').disabled = this.settings.count <= MIN_PLAYERS;
         $('count-up').disabled = this.settings.count >= MAX_PLAYERS;
         $('level').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.level === this.settings.level));
-        $('resume').hidden = !loadSavedGame();
+        $('resume').hidden = !peekSavedGame();
         $('online-button').hidden = !this.online?.available;
     }
 

@@ -1,11 +1,11 @@
 /**
  * ナンバーリンクの画面
  * 数字からなぞって線を引く。線の途中（か端）からなぞると、そこまでを残して引き直す。数字を押して離すと、その線を消す
- * マスが変わるたびに、その線を引き直す入力（{ type: 'path', pair, cells }）を送る
+ * なぞっている間は下書きを描くだけで、指を離したときに1回だけ入力（{ type: 'path', pair, cells }）を送る（元に戻すも1回）
  */
 
 import { injectStyle, el, svg, observeSize, cellAt } from '../common/dom.js';
-import { endGrid, isAdjacent } from './logic.js';
+import { endGrid, isAdjacent, layPath } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
 const CSS = `
@@ -33,7 +33,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const owners = endGrid(puzzle);
     let state = initial;
     let decoration = {};
-    let drag = null; // { pair, cells }
+    let drag = null; // { pair, cells, fromEnd, moved }
 
     const root = el('div', { class: 'nlink' });
     const board = svg('svg', { viewBox: `0 0 ${w} ${h}`, role: 'img', 'aria-label': '盤面' });
@@ -75,7 +75,9 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     });
 
     const paint = () => {
-        const paths = state.paths.map((path, pair) => (drag && drag.pair === pair ? drag.preview : path));
+        // なぞっている間は、下書きの線を引いた形（重なるほかの線は切れる）を描く。数字を押しただけなら、今の線のまま
+        const draft = drag && (drag.moved || !drag.fromEnd) ? (drag.cells.length > 1 ? drag.cells : []) : null;
+        const paths = draft ? layPath(state.paths, drag.pair, draft) : state.paths;
         const errors = new Set(decoration.errors ?? []);
         pathLayer.replaceChildren(...paths.map((path, pair) => {
             if (path.length < 2) return null;
@@ -128,12 +130,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         return changed;
     };
 
-    const send = () => {
-        const cells = drag.cells.slice();
-        drag.preview = cells.length > 1 ? cells : [];
-        onInput({ type: 'path', pair: drag.pair, cells });
-    };
-
     board.addEventListener('pointerdown', (event) => {
         if (readOnly || decoration.solved || event.button > 0) return;
         const cell = cellAt(board.getBoundingClientRect(), w, h, event.clientX, event.clientY);
@@ -142,8 +138,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         if (!start) return;
         event.preventDefault();
         board.setPointerCapture?.(event.pointerId);
-        drag = { ...start, moved: false, preview: state.paths[start.pair] };
-        if (!start.fromEnd) send();
+        drag = { ...start, moved: false };
         paint();
     });
     board.addEventListener('pointermove', (event) => {
@@ -152,14 +147,19 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         if (cell < 0 || cell === drag.cells[drag.cells.length - 1]) return;
         if (extend(cell)) {
             drag.moved = true;
-            send();
+            paint();
         }
     });
-    const finish = () => {
+    const finish = (event) => {
         if (!drag) return;
-        // 数字を押して動かさずに離したら、その線を消す
-        if (drag.fromEnd && !drag.moved) onInput({ type: 'clear', pair: drag.pair });
+        const { pair, cells, fromEnd, moved } = drag;
         drag = null;
+        // 打ち切られた（pointercancel）ときは、下書きを捨てる
+        if (event.type === 'pointerup') {
+            // 数字を押して動かさずに離したら、その線を消す
+            if (fromEnd && !moved) onInput({ type: 'clear', pair });
+            else onInput({ type: 'path', pair, cells: cells.slice() });
+        }
         paint();
     };
     board.addEventListener('pointerup', finish);
@@ -175,7 +175,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             const joined = next.paths.flatMap((path, pair) => (connected(path, pair) && !connected(state.paths[pair], pair) ? [pair] : []));
             state = next;
             decoration = options;
-            if (drag) drag.preview = state.paths[drag.pair];
             paint();
             // つないだ数字の組は、軽く目立たせる
             for (const pair of joined) {

@@ -20,6 +20,7 @@ import {
     FOODS, HABITATS, DIE_FACES, ACTION_AMOUNTS, BONUS_COLUMNS, EGG_COST, ROW_SIZE, TURNS_PER_ROUND, ROUNDS, GOAL_POINTS,
     BIRDS, birdOf, BONUS_CARDS, bonusOf, bonusPoints, GOALS, goalOf, boardBirds, HABITAT_NAMES, FOOD_NAMES
 } from './birds.js';
+import { createSeed } from './random.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 5;
@@ -158,7 +159,7 @@ export default class Game {
     // players: [{ name, isCPU }]、options: { seed }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed };
         this.rng = seed;
         this.players = players.map((p, id) => ({

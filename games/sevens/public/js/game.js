@@ -28,7 +28,7 @@
  * - 上限を超えるパスにあたる脱落は、操作を待たずに進める（ほかにできることがないため）
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 4;
@@ -115,7 +115,7 @@ export default class Game {
     // players: [{ name, isCPU }]、options: { seed, joker, tunnel, passes, level }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed, joker: !!options.joker, tunnel: !!options.tunnel, passes: normalizePasses(options.passes) };
         if (options.level !== undefined) this.options.level = String(options.level); // CPU の強さ（オンライン対戦で、部屋の設定を残す）
         this.random = createRandom(seed);

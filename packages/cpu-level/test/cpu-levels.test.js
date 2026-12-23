@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CPU_LEVELS, STANDARD_ALIASES, createNormalizeLevel } from '../src/cpu-levels.js';
+import { CPU_LEVELS, STANDARD_ALIASES, createNormalizeLevel, createStallGuard } from '../src/cpu-levels.js';
 
 // 各ゲームの cpu-player.js が持っていた normalizeLevel の入出力（変種ごと）を固定する。
 // ゲームの本数は、置き換え前に全ゲームの normalizeLevel を実際に呼んで数えたもの（sokoban を除く、puzzle-kit の写しを除く）
@@ -70,5 +70,30 @@ describe('createNormalizeLevel', () => {
     it('CPU_LEVELS は easy・normal・strong の順、標準の読み替え表は凍結されている', () => {
         expect(CPU_LEVELS).toEqual(['easy', 'normal', 'strong']);
         expect(Object.isFrozen(STANDARD_ALIASES)).toBe(true);
+    });
+});
+
+describe('createStallGuard', () => {
+    const game = () => ({ commands: [] });
+    const miss = (guard, g) => guard.record(g, g.commands.length);
+
+    it('同じ局面で3回進まなければ、3回目だけ知らせて止める', () => {
+        const guard = createStallGuard();
+        const g = game();
+        expect([miss(guard, g), miss(guard, g)]).toEqual([false, false]);
+        expect(guard.stopped(g)).toBe(false);
+        expect(miss(guard, g)).toBe(true);
+        expect(guard.stopped(g)).toBe(true);
+        expect(miss(guard, g)).toBe(false);
+    });
+
+    it('局面が進む・別の game になると数え直す', () => {
+        const guard = createStallGuard();
+        const g = game();
+        [1, 2, 3].forEach(() => miss(guard, g));
+        g.commands.push('人の操作');
+        expect(guard.stopped(g)).toBe(false);
+        expect(miss(guard, g)).toBe(false);
+        expect(guard.stopped(game())).toBe(false);
     });
 });

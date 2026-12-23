@@ -9,17 +9,19 @@
  */
 
 import { SIZE, CELLS, CENTER, WIN_PAIRS, colorOf, coordName, TOURNAMENT_DIST } from './rules.js';
-import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, stoneSvg, COLOR_NAME } from './art.js';
 import { boardSvg } from './board-svg.js';
 import { pic } from './help-pictures.js';
 import { music } from './music.js';
+import { BLIND_LABELS, normalizeBlind, blindChoices, nextBlind, activeBlind, stoneVisible } from './blind.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'pente.settings';
 const RESULT_DELAY_MS = 1300;
@@ -35,11 +37,12 @@ const reduceMotion = () => !Motion.enabled(); // 動きを減らす設定のと�
 const coarsePointer = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
 function loadSettings() {
-    const defaults = { mode: 'cpu', level: 'normal', color: 1, restrict: 'none' };
+    const defaults = { mode: 'cpu', level: 'normal', color: 1, restrict: 'none', blind: 'off' };
     try {
         const saved = loadJson(SETTINGS_KEY, {});
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
+            blind: normalizeBlind(saved.blind),
             level: normalizeLevel(saved.level ?? defaults.level),
             color: [1, 2].includes(saved.color) ? saved.color : defaults.color,
             restrict: ['none', 'tournament'].includes(saved.restrict) ? saved.restrict : defaults.restrict
@@ -85,7 +88,7 @@ export default class UI {
             cpuStepDelayMs: 700,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [{ key: 'restrict', label: '先手の制限', options: [{ value: 'none', label: 'なし' }, { value: 'tournament', label: 'あり' }] }],
+            settings: [{ key: 'restrict', label: '先手の制限', options: [{ value: 'none', label: 'なし' }, { value: 'tournament', label: 'あり' }] }, cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -111,7 +114,7 @@ export default class UI {
         this.stopGame();
         $('#screen-game').hidden = true;
         $('#screen-title').hidden = false;
-        $('#resume').hidden = !loadSavedGame();
+        $('#resume').hidden = !peekSavedGame();
         $('#online-button').hidden = !this.online.available;
         this.renderSetup();
     }
@@ -205,6 +208,8 @@ export default class UI {
             this.renderSetup();
         });
         pick('#mode', 'mode');
+        pick('#blind', 'blind');
+        $('#blind-toggle').addEventListener('click', () => this.cycleBlind());
         pick('#cpu-level', 'level');
         pick('#color', 'color', Number);
         pick('#restrict-rule', 'restrict');
@@ -212,6 +217,10 @@ export default class UI {
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
+            else {
+                notifyBrokenSave();
+                this.showTitle();
+            }
         });
         $('#again').addEventListener('click', () => {
             if (this.controller?.isOnline) {
@@ -300,12 +309,33 @@ export default class UI {
         $('#result').close();
     }
 
+    // ---- 目隠し ----
+
+    // いまの場面で使う目隠し（終わったら全部見せる。オンラインでは使わない）
+    blindNow(view) {
+        return activeBlind(this.settings.blind, { over: view.over, online: Boolean(this.controller?.isOnline), twoPlayers: this.hotseat(view) });
+    }
+
+    cycleBlind() {
+        if (!this.view || this.controller?.isOnline) return;
+        const two = this.hotseat(this.view);
+        this.settings.blind = nextBlind(activeBlind(this.settings.blind, { twoPlayers: two }), two);
+        saveSettings(this.settings);
+        music.play('select');
+        this.render();
+        this.toast(BLIND_LABELS[this.settings.blind]);
+    }
+
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
         const { mode, level, color, restrict } = this.settings;
         const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
         mark('#mode', mode);
+        // 2人で1台では「相手を隠す」は選べない
+        if (mode === 'two' && this.settings.blind === 'rival') this.settings.blind = 'latest';
+        mark('#blind', this.settings.blind);
+        document.querySelectorAll('#blind button').forEach(b => { b.disabled = !blindChoices(mode === 'two').includes(b.dataset.value); });
         mark('#cpu-level', level);
         mark('#color', color);
         mark('#restrict-rule', restrict);
@@ -344,6 +374,8 @@ export default class UI {
             <h3 data-tab="操作">操作</h3>
             <p>盤の小さい画面（スマホなど）では、交点を押すと<b>仮に石が置かれ</b>、「ここに置く」ボタン（か、同じ交点をもう一度）で決めます。押し間違いを直したいときは、ほかの交点を押します。上の拡大の虫めがねで盤が大きくなり、指でなぞって動かせます。拡大すると、押してすぐ置けます。</p>
             <p>最後に置いた石には白い点が付きます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。</p>
+            <h3 data-tab="目隠し">目隠し</h3>
+            <p>タイトル画面か、対局中の目のボタンで選びます。<b>直前だけ見える</b>は、直前の手の石だけが見えます。<b>相手を隠す</b>（CPU 戦だけ）は、自分の石は見えたまま、相手は直前の手だけが見えます。取った組の数は見えます。石のある交点を押すと、知らせます。終わると全部見えます。見え方だけの設定で、CPU は盤面を見て打ちます。オンライン対戦では使えません。</p>
             <h3 data-tab="操作">CPU の強さ</h3>
             <p>やさしい・ふつう・つよい の3つ。やさしいは、ほとんど思いつきで置きます。ふつうは、並びと挟みを見て2手先まで読みます。つよいは、数手先まで読みます。</p>`;
     }
@@ -411,6 +443,8 @@ export default class UI {
         $('#undo').disabled = !view.canUndo;
         // ヒントと「一手戻す」はローカル対戦だけ
         $('#undo').hidden = Boolean(this.controller.isOnline);
+        $('#blind-toggle').hidden = Boolean(this.controller.isOnline);
+        $('#blind-toggle').setAttribute('aria-pressed', String(this.settings.blind !== 'off'));
         $('#hint').hidden = Boolean(this.controller.isOnline);
         $('#zoom').setAttribute('aria-pressed', String(this.zoom));
         $('#zoom').setAttribute('aria-label', this.zoom ? '縮小' : '拡大');
@@ -495,10 +529,15 @@ export default class UI {
         const blackSeat = view.blackSeat ?? 0;
         const left = box.scrollLeft;
         const top = box.scrollTop;
+        const blind = this.blindNow(view);
+        const own = colorOf(view.you ?? 0, blackSeat);
+        const shown = view.board.map((c, sq) => (stoneVisible(blind, { mine: c === own, latest: view.lastMove?.sq === sq }) ? c : 0));
+        // 目隠しでは、置ける印の出方で石の場所が分からないように、見えない交点はどこも同じにする
+        const hover = blind === 'off' || !this.myTurn() ? open : new Set(shown.flatMap((c, sq) => (c ? [] : [sq])));
         const restricting = view.restrict === 'tournament' && view.ply === 2 && !view.over;
         box.innerHTML = boardSvg({
-            board: view.board,
-            open,
+            board: shown,
+            open: hover,
             pending: this.pending,
             pendingColor: colorOf(view.current, blackSeat),
             win: view.winLine ?? [],

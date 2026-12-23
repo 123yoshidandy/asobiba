@@ -18,6 +18,7 @@ import {
     WORKERS_MAX, POWER_MAX, POPULARITY_MAX, hexOf, isBoard, isFighter, unitsAt, structureAt, workersOnBoard,
     hasAbility, controllerOf, controlledHexes, resourceTotals, reachable, scoreOf, OBJECTIVES, STRUCTURE_BONUSES, terrainName
 } from './rules.js';
+import { createSeed } from './random.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 5;
@@ -84,7 +85,7 @@ export default class Game {
     // players: [{ name, isCPU, faction?, mat? }]（勢力とマットを省くとランダム）、options: { seed }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed };
         this.rng = seed;
         this.setupPlayers = players.map(p => ({ name: String(p.name ?? ''), isCPU: !!p.isCPU, ...(p.faction ? { faction: p.faction } : {}), ...(p.mat ? { mat: p.mat } : {}) }));

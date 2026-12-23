@@ -16,7 +16,7 @@
  * - 感染カードの山が切れたら、捨て札を切り直して山にする（原作では起きない想定）
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import {
     CITIES, CITY_COUNT, NEIGHBORS, COLOR_NAMES, ROLES, START_CITY, EVENTS, EPIDEMIC_BASE,
     INFECTION_RATES, MAX_OUTBREAKS, TURN_EVENTS, EVENT_CHANCE, CUBES_PER_COLOR, MAX_STATIONS, HAND_LIMIT, ACTIONS_PER_TURN, HAND_SIZES, LEVELS,
@@ -65,7 +65,7 @@ export default class Game {
     // players: [{ name, isCPU }]、options: { seed, level（intro・standard・heroic）, roles（役割の key の並び。省くとランダム）, events（'random' でランダムイベント。省くと基本ルール）}
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         const level = Object.hasOwn(LEVELS, options.level) ? options.level : 'standard';
         const roleKeys = ROLES.map(r => r.key);
         const fixedRoles = Array.isArray(options.roles) && options.roles.length === players.length

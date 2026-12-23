@@ -22,7 +22,7 @@
  * 公式のルールにある、チーム戦（4人を2組）は、この簡易版にはない
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
@@ -103,7 +103,7 @@ export default class Game {
     // players: [{ name, isCPU }]、options: { seed, target, cpuLevel }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed, target: normalizeTarget(options.target), cpuLevel: typeof options.cpuLevel === 'string' ? options.cpuLevel : 'normal' };
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({

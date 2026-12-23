@@ -30,7 +30,7 @@
  * - 山札から引いた2枚と、カニで取ったカード、奪ったカードは、ほかの人に見せない
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import { CARDS, TYPES, DECK_SIZE, DUO_PAIRS, DUO_EFFECTS } from './cards.js';
 import { cardPoints, colorBonus, mermaidCount } from './scoring.js';
 
@@ -68,7 +68,7 @@ export default class Game {
     // players: [{ name, isCPU, cpuLevel }]、options: { seed, startPlayer }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は2〜4人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         // 指定があっても乱数は同じ回数だけ使う（保存した options で再現したときに、並びがずれないように）
         const drawn = Math.floor(this.random() * players.length);

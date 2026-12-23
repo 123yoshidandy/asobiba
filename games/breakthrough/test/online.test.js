@@ -47,7 +47,7 @@ describe('オンライン対戦（ブレイクスルー）', () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['だいだい', 'むらさき']);
         await a.send('setSettings', { settings: { size: '6' } });
-        expect(b.last('lobby').settings).toEqual({ size: '6', clock: 'none' });
+        expect(b.last('lobby').settings).toEqual({ size: '6', level: 'normal', clock: 'none' });
         await a.send('start');
         const first = a.last('state').view.orangeSeat === 0 ? a : b;
         const second = first === a ? b : a;

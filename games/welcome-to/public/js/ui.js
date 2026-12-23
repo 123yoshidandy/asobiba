@@ -3,7 +3,7 @@
  * 画面はビューだけを見て描く。操作はコントローラーの send() に渡す
  */
 
-import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import Game, { MIN_PLAYERS, MAX_PLAYERS, CHOICE_EFFECTS, normalizeLevel } from './game.js';
 import {
     EFFECT_NAMES, POOL_SCORES, BIS_PENALTY, ESTATE_VALUES, MAX_REFUSALS
@@ -19,7 +19,8 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'welcome-to.settings';
 // 動き（普通の速さでの長さ。部品が速さの設定を掛ける）
@@ -82,7 +83,7 @@ export default class UI {
             cpuStepDelayMs: CPU_STEP_DELAY_MS,
             minPlayers: Math.max(2, MIN_PLAYERS),
             maxPlayers: MAX_PLAYERS,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.begin(controller),
             onUpdate: () => this.render(),
             onError: (message) => {
@@ -124,7 +125,11 @@ export default class UI {
         $('online-button').addEventListener('click', () => this.online.open());
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
-            if (!saved) return;
+            if (!saved) {
+                notifyBrokenSave();
+                this.renderTitle();
+                return;
+            }
             try {
                 this.startWith(saved);
             } catch (error) {
@@ -149,7 +154,7 @@ export default class UI {
         $('count-up').disabled = this.settings.count >= MAX_PLAYERS;
         $('level').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.level === this.settings.level));
         $('level').closest('.setup-row').classList.toggle('off', this.settings.count === 1);
-        $('resume').hidden = !loadSavedGame();
+        $('resume').hidden = !peekSavedGame();
         $('online-button').hidden = !this.online?.available;
     }
 

@@ -6,7 +6,7 @@
  * - 各人の欄に、押し出した数を6つの丸で出す
  */
 
-import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { createState, lineAxis, STEP, SIZE, BLACK, WHITE, LAYOUTS } from './rules.js';
 import { normalizeLevel } from './cpu-player.js';
 import { COLOR_NAMES, PLAYERS } from './game.js';
@@ -17,7 +17,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 import { withClockUI, clockSetting } from './clock-ui.js';
 import { FISCHER_PRESETS } from './clock-kit.js';
 
@@ -118,7 +118,11 @@ class UI {
         $('online-button').addEventListener('click', () => this.online.open());
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
-            if (!saved) return;
+            if (!saved) {
+                notifyBrokenSave();
+                this.showTitle();
+                return;
+            }
             try {
                 this.start(saved);
             } catch (error) {
@@ -140,6 +144,7 @@ class UI {
             help.showModal();
         });
         help.addEventListener('close', () => this.controller?.resume());
+        $('undo').addEventListener('click', () => this.undo());
         $('hint').addEventListener('click', () => this.showHint());
         $('open-log').addEventListener('click', () => this.showLog());
         document.querySelectorAll('dialog').forEach(d => {
@@ -195,7 +200,7 @@ class UI {
         this.controller?.stop();
         this.controller = null;
         this.renderSettings();
-        $('resume').hidden = !loadSavedGame();
+        $('resume').hidden = !peekSavedGame();
         $('online-button').hidden = !this.online.available;
         $('screen-game').hidden = true;
         $('screen-title').hidden = false;
@@ -219,6 +224,14 @@ class UI {
                 this.toast(message);
             }
         }));
+    }
+
+    // 待った（CPU 戦だけ）：直前の自分の手の前に戻して、画面を描き直す
+    undo() {
+        if (this.controller?.isOnline || !this.controller?.undo()) return;
+        $('result').close();
+        this.begin(this.controller);
+        music.play('cancel');
     }
 
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
@@ -269,6 +282,8 @@ class UI {
         this.renderMarbles(still);
         this.renderMarks();
         this.playSounds(view);
+        $('undo').disabled = !view.canUndo;
+        $('undo').hidden = Boolean(this.controller?.isOnline); // 待ったはローカル対戦だけ
         $('hint').hidden = Boolean(this.controller?.isOnline); // ヒントはローカル対戦だけ
         if (view.over && !this.resultShown) {
             this.resultShown = true;

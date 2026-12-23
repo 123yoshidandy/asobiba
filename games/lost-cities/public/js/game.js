@@ -17,7 +17,7 @@
  * - 合計が同じなら引き分け
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 
 export const COLORS = ['yellow', 'blue', 'white', 'green', 'red'];
 export const COLOR_NAMES = { yellow: '黄', blue: '青', white: '白', green: '緑', red: '赤' };
@@ -70,7 +70,7 @@ export default class Game {
     // players: [{ name, isCPU }]（2人）、options: { seed, rounds }
     constructor(players, options = {}) {
         if (players.length !== 2) throw new Error('ロストシティは2人で遊びます');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         const rounds = ROUND_OPTIONS.includes(options.rounds) ? options.rounds : DEFAULT_ROUNDS;
         this.options = { seed, rounds };
         this.random = createRandom(seed);

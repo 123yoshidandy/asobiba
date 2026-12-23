@@ -18,7 +18,8 @@
  * - 引き分け：取る手もふつうの駒の手もないまま 40手ずつ（80手）続いたとき、または同じ局面が3回出たとき
  */
 
-import { RED, WHITE, SIZE, SIZES, colorOf, legalMoves, applyMove, countPieces, initialBoard, pathName, samePath, isKing } from './rules.js';
+import { RED, WHITE, SIZE, SIZES, colorOf, legalMoves, applyMove, countPieces, initialBoard, randomOpeningBoard, pathName, samePath, isKing } from './rules.js';
+import { createRandom } from './random.js';
 
 export const PLAYERS = 2;
 export const QUIET_LIMIT = 80;      // 取る手もふつうの駒の手もない手の数がこれに届いたら引き分け
@@ -34,6 +35,9 @@ const positionKey = (board, current) => `${current}${board.join('')}`;
 function checkOptions(options) {
     if (options.size !== undefined && !SIZES.includes(options.size)) throw new Error('盤の大きさが正しくありません');
     if (options.misere !== undefined && typeof options.misere !== 'boolean') throw new Error('ルールが正しくありません');
+    if (options.opening !== undefined && options.opening !== 'random') throw new Error('出だしの設定が正しくありません');
+    // シードは、ランダムな出だしを決めるのにだけ使う
+    if (options.opening === 'random' && !(Number.isInteger(options.seed) && options.seed >= 0 && options.seed < 2 ** 32)) throw new Error('シードが正しくありません');
 }
 
 export default class Game {
@@ -45,7 +49,8 @@ export default class Game {
         this.size = options.size ?? SIZE;
         this.misere = options.misere === true;
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
-        this.board = initialBoard(this.size);
+        this.opening = options.opening === 'random';
+        this.board = this.opening ? randomOpeningBoard(this.size, createRandom(options.seed)) : initialBoard(this.size);
         this.redSeat = options.redSeat === 1 ? 1 : 0;
         this.current = this.redSeat;
         this.ply = 0;
@@ -56,7 +61,7 @@ export default class Game {
         this.seen = { [positionKey(this.board, this.current)]: 1 };
         this.lastMove = null;
         this.commands = [];
-        this.logs = [];
+        this.logs = this.opening ? ['出だしを無作為に進めた局面から始めます'] : [];
         this.events = [];
         this.eventSeq = 0;
         this.lastError = null;

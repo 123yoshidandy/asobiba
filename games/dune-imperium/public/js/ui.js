@@ -8,7 +8,7 @@ import {
     INTRIGUE_BY_ID, INTRIGUE_KIND_NAME, LEADERS, LEADER_BY_ID, RESERVE, SELL_RATES, effectText, costText, intrigueText
 } from './cards.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
-import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
@@ -17,7 +17,9 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import { helpHtml, titleArtHtml } from './help.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { createSeed } from './random.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 // 自分の操作の効果音
 const GAME = 'dune-imperium';
@@ -159,7 +161,7 @@ export default class UI {
             cpuStepDelayMs: 650,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
             onError: (message) => {
@@ -180,7 +182,7 @@ export default class UI {
         this.stopGame();
         $('#screen-game').hidden = true;
         $('#screen-title').hidden = false;
-        $('#resume').hidden = !loadSavedGame();
+        $('#resume').hidden = !peekSavedGame();
         $('#online-button').hidden = !this.online.available;
         this.renderSetup();
     }
@@ -235,7 +237,7 @@ export default class UI {
         const players = [{ name: currentUser() || 'あなた', isCPU: false },
             ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true, cpuLevel: level }))];
         const leaders = players.map((_, i) => (i === 0 && leader !== 'random' ? leader : null));
-        this.startGame({ players, options: { seed: Math.floor(Math.random() * 2 ** 32), leaders } });
+        this.startGame({ players, options: { seed: createSeed(), leaders } });
     }
 
     stopGame() {
@@ -290,6 +292,10 @@ export default class UI {
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
+            else {
+                notifyBrokenSave();
+                this.showTitle();
+            }
         });
         $('#again').addEventListener('click', () => {
             if (!this.controller?.isOnline) return this.newGame();

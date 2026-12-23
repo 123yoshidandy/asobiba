@@ -4,20 +4,4 @@ import Sound from './sound/engine.mjs';
 import './sound/effects.js';
 import './sound/bgm.js';
 
-export const music = Sound.createPlayer({ library: 'shisen-sho', storageKey: 'shisen-sho.sound' });
-music.setup();
-music.playBgm('bamboo');
-
-// ボタンの表示（aria-pressed）を ON/OFF に合わせる
-function syncButtons(settings = music.getSettings()) {
-    const on = settings.bgm || settings.effects;
-    document.querySelectorAll('.sound-toggle').forEach(button => {
-        if (button.getAttribute('aria-pressed') !== String(on)) button.setAttribute('aria-pressed', String(on));
-    });
-}
-
-document.addEventListener('click', event => {
-    if (event.target.closest('.sound-toggle')) music.toggleAll();
-});
-music.onChange(syncButtons);
-syncButtons();
+export const music = Sound.setupGameMusic({ library: 'shisen-sho', storageKey: 'shisen-sho.sound', bgm: 'bamboo' });

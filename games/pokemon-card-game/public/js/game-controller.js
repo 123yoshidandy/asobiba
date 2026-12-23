@@ -8,6 +8,8 @@ import { createGameView } from './game-view.js';
 import { runCpuStep, actingPlayerId, minimalAnswer, suggest } from './cpu-player.js';
 import { createSeed } from './random.js';
 import * as Motion from './motion/motion.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
+import { createSaveSlot } from './safe-storage.js';
 
 const CPU_STEP_DELAY_MS = 650; // CPU の手は1手ずつ間を置いて見せる（場が変わった手のあと）
 const CPU_QUICK_DELAY_MS = 300; // 山札を探す・選ぶなど、見た目が変わらない手のあと
@@ -17,32 +19,32 @@ const HUMAN = 0;
 const SAVE_KEY = 'pokemon-card-game:cpu-game'; // 途中の CPU 戦（名前・デッキ・シード・操作の記録）
 
 // 保存した途中の CPU 戦（なければ null）
-export function loadSavedCpuGame() {
-    try {
-        const saved = JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null');
-        return saved && Array.isArray(saved.decks) && Array.isArray(saved.commands) ? saved : null;
-    } catch {
-        return null;
-    }
-}
+const saveSlot = createSaveSlot(SAVE_KEY, {
+    validate: (saved) => Array.isArray(saved?.decks) && Array.isArray(saved.commands),
+    replay: (saved) => Game.replay(playersOf(saved.name), { seed: saved.seed, decks: saved.decks }, saved.commands),
+    isOver: (game) => game.phase === 'end',
+    persist: () => ({})
+});
 
-export function clearSavedCpuGame() {
-    try {
-        localStorage.removeItem(SAVE_KEY);
-    } catch {
-        // 保存できない環境では何もしない
-    }
-}
+export const loadSavedCpuGame = () => saveSlot.load();
+export const peekSavedCpuGame = () => saveSlot.peek();   // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
+export const clearSavedCpuGame = () => saveSlot.clear();
+
+const playersOf = (name) => [{ name, isCPU: false }, { name: 'CPU', isCPU: true }];
+
 const STALL_LIMIT = 3; // CPU の手が進まないことがこの回数続いたら、最小の答えか「番を終える」で抜ける
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // decks: [自分のデッキ, CPU のデッキ]（カードIDの配列） / listeners: onUpdate() / onError(message)
     // commands を渡すと、その記録から途中の対戦を作り直す（続きから）
     constructor({ name, decks, seed = createSeed(), commands = null }, listeners = {}) {
         this.listeners = listeners;
         this.name = name;
         this.options = { seed, decks };
-        this.players = [{ name, isCPU: false }, { name: 'CPU', isCPU: true }];
+        this.players = playersOf(name);
         if (commands) {
             this.game = Game.replay(this.players, this.options, commands);
         } else {
@@ -92,14 +94,17 @@ export default class LocalGameController {
         const playerId = actingPlayerId(this.game);
         if (playerId === null || !this.game.players[playerId].isCPU) return;
         const delay = this.game.phase === 'setup' ? CPU_SETUP_DELAY_MS : this.lastStepVisual === false ? CPU_QUICK_DELAY_MS : CPU_STEP_DELAY_MS;
+        if (this.stallGuard.stopped(this.game)) return;
         // 場の演出（カードが飛ぶなど）が終わってから、間を置いて打つ
         this.cancelCpu = Motion.afterIdle(() => {
             // どこで例外が出ても、必ず次の手を予約する（対戦が止まらないように）
+            const before = this.game.commands.length;
             try {
                 this.stepCpu();
             } catch (error) {
                 console.error(error);
             } finally {
+                if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
                 try {
                     this.listeners.onUpdate?.();
                 } finally {
@@ -111,12 +116,7 @@ export default class LocalGameController {
 
     // 操作のたびに保存する（タブが読み直されても、続きから遊べるように）。決着したら消す
     save() {
-        if (this.game.phase === 'end') return clearSavedCpuGame();
-        try {
-            localStorage.setItem(SAVE_KEY, JSON.stringify({ name: this.name, decks: this.options.decks, seed: this.options.seed, commands: this.game.commands }));
-        } catch {
-            // 保存できない環境でも遊べるようにする
-        }
+        saveSlot.save(this.game, { name: this.name, decks: this.options.decks, seed: this.options.seed, commands: this.game.commands });
     }
 
     stepCpu() {

@@ -44,7 +44,7 @@ describe('オンライン対戦（ペンテ）', () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['くろ', 'しろ']);
         await a.send('setSettings', { settings: { restrict: 'tournament' } });
-        expect(b.last('lobby').settings).toEqual({ restrict: 'tournament' });
+        expect(b.last('lobby').settings).toEqual({ restrict: 'tournament', level: 'normal' });
         await a.send('start');
         const first = a.last('state').view.blackSeat === 0 ? a : b;
         const second = first === a ? b : a;

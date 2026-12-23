@@ -8,16 +8,17 @@
 
 import { BOARD_SIZES, DEFAULT_SIZE, colorOf, cellOf, dropRow } from './rules.js';
 import { RULES } from './game.js';
-import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, discSvg, COLOR_NAME } from './art.js';
 import { pic } from './help-pictures.js';
 import { music } from './music.js';
+import { BLIND_LABELS, normalizeBlind, blindChoices, nextBlind, activeBlind, stoneVisible } from './blind.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 
 const SETTINGS_KEY = 'connect-four.settings';
 const RESULT_DELAY_MS = 1300;
@@ -30,11 +31,12 @@ const reduceMotion = () => !Motion.enabled(); // 動きを減らす設定のと�
 const fallMs = (row) => (FALL_BASE_MS + FALL_STEP_MS * row) * Motion.speedScale();
 
 function loadSettings() {
-    const defaults = { mode: 'cpu', level: 'normal', color: 1, size: DEFAULT_SIZE, rule: 'normal' };
+    const defaults = { mode: 'cpu', level: 'normal', color: 1, size: DEFAULT_SIZE, rule: 'normal', blind: 'off' };
     try {
         const saved = loadJson(SETTINGS_KEY, {});
         return {
-            mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
+            mode: ['cpu', 'two', 'coop'].includes(saved.mode) ? saved.mode : defaults.mode,
+            blind: normalizeBlind(saved.blind),
             level: normalizeLevel(saved.level ?? defaults.level),
             color: [1, 2].includes(saved.color) ? saved.color : defaults.color,
             size: Object.hasOwn(BOARD_SIZES, saved.size) ? saved.size : defaults.size,
@@ -72,6 +74,8 @@ export default class UI {
             minPlayers: 2,
             maxPlayers: 2,
             settings: [
+                { key: 'team', label: '対戦の形', options: [{ value: 'versus', label: 'ふたりで対戦' }, { value: 'coop', label: '協力して CPU と' }] },
+                { key: 'first', label: '協力の先手', options: [{ value: 'random', label: 'おまかせ' }, { value: 'team', label: 'ふたり' }, { value: 'cpu', label: 'CPU' }] },
                 { key: 'size', label: '盤の大きさ（列×段）', options: Object.entries(BOARD_SIZES).map(([value, s]) => ({ value, label: s.label })) },
                 { key: 'rule', label: '遊び方', options: Object.entries(RULES).map(([value, r]) => ({ value, label: r.label })) }
             ],
@@ -98,7 +102,7 @@ export default class UI {
         this.stopGame();
         $('#screen-game').hidden = true;
         $('#screen-title').hidden = false;
-        $('#resume').hidden = !loadSavedGame();
+        $('#resume').hidden = !peekSavedGame();
         $('#online-button').hidden = !this.online.available;
         this.renderSetup();
     }
@@ -164,11 +168,16 @@ export default class UI {
 
     newGame() {
         const { mode, level, color, size, rule } = this.settings;
+        const cpu = { name: 'CPU', isCPU: true, cpuLevel: level };
         const players = mode === 'two'
             ? [{ name: '赤', isCPU: false }, { name: '黄', isCPU: false }]
-            : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
+            : mode === 'coop'
+                ? [{ name: currentUser() || 'ひとりめ', isCPU: false }, { name: 'ふたりめ', isCPU: false }, cpu]
+                : [{ name: currentUser() || 'あなた', isCPU: false }, cpu];
         if (mode === 'cpu' && color === 2) players.reverse();
-        this.startGame({ players, options: { startedAt: Date.now(), ...(size !== DEFAULT_SIZE ? { size } : {}), ...(rule === 'misere' ? { misere: true } : {}) } });
+        // 協力は席の順を変えず、後手なら相手の側を先手にする
+        const team = mode === 'coop' ? { coop: true, ...(color === 2 ? { firstSeat: 1 } : {}) } : {};
+        this.startGame({ players, options: { startedAt: Date.now(), ...team, ...(size !== DEFAULT_SIZE ? { size } : {}), ...(rule === 'misere' ? { misere: true } : {}) } });
     }
 
     stopGame() {
@@ -189,6 +198,8 @@ export default class UI {
             this.renderSetup();
         });
         pick('#mode', 'mode');
+        pick('#blind', 'blind');
+        $('#blind-toggle').addEventListener('click', () => this.cycleBlind());
         pick('#cpu-level', 'level');
         pick('#color', 'color', Number);
         pick('#size', 'size');
@@ -197,6 +208,10 @@ export default class UI {
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
+            else {
+                notifyBrokenSave();
+                this.showTitle();
+            }
         });
         $('#again').addEventListener('click', () => {
             if (this.controller?.isOnline) {
@@ -250,17 +265,38 @@ export default class UI {
         $('#result').close();
     }
 
+    // ---- 目隠し ----
+
+    // いまの場面で使う目隠し（終わったら全部見せる。オンラインでは使わない）
+    blindNow(view) {
+        return activeBlind(this.settings.blind, { over: view.over, online: Boolean(this.controller?.isOnline), twoPlayers: this.hotseat(view) });
+    }
+
+    cycleBlind() {
+        if (!this.view || this.controller?.isOnline) return;
+        const two = this.hotseat(this.view);
+        this.settings.blind = nextBlind(activeBlind(this.settings.blind, { twoPlayers: two }), two);
+        saveSettings(this.settings);
+        music.play('select');
+        this.render();
+        this.toast(BLIND_LABELS[this.settings.blind]);
+    }
+
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
         const { mode, level, color, size, rule } = this.settings;
         const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
         mark('#mode', mode);
+        // 2人で1台では「相手を隠す」は選べない
+        if (mode === 'two' && this.settings.blind === 'rival') this.settings.blind = 'latest';
+        mark('#blind', this.settings.blind);
+        document.querySelectorAll('#blind button').forEach(b => { b.disabled = !blindChoices(mode === 'two').includes(b.dataset.value); });
         mark('#cpu-level', level);
         mark('#color', color);
         mark('#size', size);
         mark('#rule', rule);
-        document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
+        document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode === 'two'));
     }
 
     // 盤の下4段を切り取った絵。赤が斜めに4つ並んだ場面（並んだコマを金の輪で囲む）
@@ -296,6 +332,12 @@ export default class UI {
             <p>自分の3つ並びは、4つ目を落とさされる原因になります。相手に3つ並びを作らせ、4つ目の穴に落とすしかない形に追い込みましょう。落とせる列がすべて4つ並びになるときは、どれかに落として負けます。CPU も、このルールに合わせて指します。</p>
             <h3>操作</h3>
             <p>列を押すと、そこにコマを落とします。押せる列の上に▼が光ります。右上の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
+            <h3 data-tab="目隠し">目隠し</h3>
+            <p>タイトル画面か、対局中の目のボタンで選びます。<b>直前だけ見える</b>は、直前の手のコマだけが見えます。<b>相手を隠す</b>（CPU 戦だけ）は、自分のコマは見えたまま、相手は直前の手だけが見えます。落とせる高さの目印も出ません。終わると全部見えます。見え方だけの設定で、CPU は盤面を見て打ちます。オンライン対戦では使えません。</p>
+            <h3 data-tab="協力">協力（ふたりで CPU と）</h3>
+            <p>タイトル画面で「2人で協力」（オンラインはロビーの「協力して CPU と」）を選ぶと、ふたりが同じ色のコマを<strong>交互に</strong>落とし、CPU と戦います（ひとりめ → CPU → ふたりめ → CPU …）。勝ち負けはふたりいっしょです。</p>
+            <p>どちらの番かは、盤の上の名前の欄に出ます。相談は声でどうぞ。先手・後手と CPU の強さは、CPU との対局と同じように選べます（オンラインの CPU は「ふつう」、先手は「協力の先手」で選びます）。</p>
+            <p>オンラインで片方が部屋を出ると、その人の代わりを CPU が続けます。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい・ふつう・つよい の3つ。強いほど先の手まで読みます。つよいは、終盤を最後まで読み切ります。</p>`;
     }
@@ -313,6 +355,8 @@ export default class UI {
         $('#undo').disabled = !view.canUndo;
         // ヒントと「一手戻す」はローカル対戦だけ
         $('#undo').hidden = Boolean(this.controller.isOnline);
+        $('#blind-toggle').hidden = Boolean(this.controller.isOnline);
+        $('#blind-toggle').setAttribute('aria-pressed', String(this.settings.blind !== 'off'));
         $('#hint').hidden = Boolean(this.controller.isOnline);
         if (!view.over) this.resultShown = false;
         if (view.over && !$('#result').open && !this.resultTimer && !this.resultShown) {
@@ -328,6 +372,13 @@ export default class UI {
         return this.view.players[seat].name;
     }
 
+    // 協力で、次に打つ人の呼び方（相手の番・対戦では null）。オンラインの自分は「あなた」
+    turnName(view) {
+        const coop = view.coop;
+        if (!coop || coop.turn === null) return null;
+        return this.controller?.isOnline && coop.turn === coop.you ? 'あなた' : coop.names[coop.turn];
+    }
+
     renderPlayers(view) {
         const redSeat = view.redSeat ?? 0;
         $('#players').innerHTML = [0, 1].map(seat => {
@@ -335,12 +386,14 @@ export default class UI {
             const thinking = active && view.players[seat].isCPU;
             const won = view.over && view.winner === seat;
             return `<div class="player ${active ? 'active' : ''} ${thinking ? 'thinking' : ''} ${won ? 'won' : ''}" data-seat="${seat}">
-                ${discSvg(colorOf(seat, redSeat))}<span class="name">${escapeHtml(this.nameOf(seat))}</span></div>`;
+                ${discSvg(colorOf(seat, redSeat))}<span class="name">${escapeHtml(active && this.turnName(view) ? `${this.turnName(view)}の番` : this.nameOf(seat))}</span></div>`;
         }).join('');
     }
 
     renderBoard(view) {
         const open = new Set(this.myTurn() ? view.moves : []);
+        const blind = this.blindNow(view);
+        const mine = colorOf(view.you ?? 0, view.redSeat ?? 0);
         const anim = this.anim;
         const last = view.lastMove?.sq ?? null;
         const win = new Set(view.winLine ?? []);
@@ -357,13 +410,13 @@ export default class UI {
                 const sq = cellOf(row, col, cols);
                 const s = view.board[sq];
                 let disc = '';
-                if (s) {
+                if (s && stoneVisible(blind, { mine: s === mine, latest: last === sq })) {
                     const falling = anim?.sq === sq;
                     const style = falling ? `style="--fall:${row + 1};--fall-ms:${fallMs(row)}ms"` : '';
                     const winDelay = falling ? `--win-delay:${fallMs(row)}ms` : '';
                     disc = `<span class="disc${falling ? ' drop' : ''}${win.has(sq) ? ' win' : ''}" ${style || (winDelay ? `style="${winDelay}"` : '')}>${discSvg(s)}${last === sq && !view.over ? '<span class="last"></span>' : ''}</span>`;
                 }
-                slots.push(`<span class="slot${open.has(col) && dropRow(view.board, col) === row ? ' land' : ''}">${disc}</span>`);
+                slots.push(`<span class="slot${blind === 'off' && open.has(col) && dropRow(view.board, col) === row ? ' land' : ''}">${disc}</span>`);
             }
             const full = !view.moves.includes(col) && !view.over;
             const best = open.has(col) && this.hintCol === col ? ' recommended' : '';
@@ -418,6 +471,7 @@ export default class UI {
         const lineColor = v.winner === null ? null : colorOf(v.misere ? 1 - v.winner : v.winner, v.redSeat ?? 0);
         const title = v.winner === null ? '引き分け'
             : twoPlayers ? `${COLOR_NAME[winnerColor]}の勝ち`
+                : v.coop ? (v.winner === 0 ? 'ふたりの勝ち' : 'ふたりの負け')
                 : v.winner === v.you ? 'あなたの勝ち' : this.controller?.isOnline ? `${this.nameOf(v.winner)}の勝ち` : 'CPU の勝ち';
         $('#result-title').textContent = title;
         $('#result-text').innerHTML = winnerColor

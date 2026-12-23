@@ -19,7 +19,7 @@ import { planSet, buildPuzzle } from './puzzle-set.js';
 import { cpuDurations, cumulative, normalizeLevel } from './cpu-player.js';
 import { HINT_PENALTY_MS } from './session.js';
 
-export { CPU_LEVELS, normalizeLevel } from './cpu-player.js';
+export { LEVEL_OPTIONS, normalizeLevel } from './cpu-player.js';
 export const COUNTDOWN_MS = 3500;
 export const TIME_LIMIT_MS = 30 * 60 * 1000;
 export const WRONG_PENALTY_MS = 30000;
@@ -145,7 +145,7 @@ export function applyRaceCommand(game, seat, command, now) {
             player.wrong++;
             player.penaltyMs += WRONG_PENALTY_MS;
         }
-        game.commands.push({ seat, command: { type: 'submit', index, state: command.state }, at });
+        game.commands.push({ seat, command: { type: 'submit', index }, at }); // 盤面は boards にある（記録には残さない）
     } else if (command.type === 'progress') {
         // 解いている途中の盤面。観戦のためだけに覚える（操作の記録には残さず、時間や順位にも関わらない）
         if (!fitsPuzzle(entry, command.state)) return { ok: false, error: '盤面が正しくありません' };

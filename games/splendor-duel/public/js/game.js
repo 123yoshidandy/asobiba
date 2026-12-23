@@ -29,7 +29,7 @@
  * - 能力の選択肢が1つしかないとき（取れるトークンが1個だけ、など）は、自動で選ぶ
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import { CARDS, ROYALS, COLORS, PEARL, GOLD, GEM_AND_PEARL, TOKEN_COLORS, COLOR_NAMES, ABILITY_NAMES } from './cards.js';
 
 export { CARDS, ROYALS, COLORS, PEARL, GOLD, GEM_AND_PEARL, TOKEN_COLORS, COLOR_NAMES, ABILITY_NAMES };
@@ -190,7 +190,7 @@ export default class Game {
     // players: [{ name, isCPU, cpuLevel }]、options: { seed, startPlayer }
     constructor(players, options = {}) {
         if (players.length !== 2) throw new Error('2人で遊びます');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         // 指定があっても乱数は同じ回数だけ使う（保存した options で再現したときに、並びがずれないように）
         const drawn = Math.floor(this.random() * 2);

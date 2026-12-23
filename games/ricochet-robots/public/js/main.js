@@ -16,6 +16,7 @@ import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
+import { notifyBrokenSave } from './safe-storage.js';
 
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const HUMAN_NAME = 'あなた';
@@ -65,7 +66,7 @@ function renderTitle() {
     mark('targets-select', s.targets);
     mark('silver-select', s.silver);
     document.querySelectorAll('.race-only').forEach(el => { el.hidden = s.mode !== 'race'; });
-    $('#resume-button').hidden = !LocalGameController.loadSaved();
+    $('#resume-button').hidden = !LocalGameController.peekSaved();
     $('#online-button').hidden = !app.online?.available;
     $('#replay-title').hidden = !LocalGameController.loadRecord();
     const best = bestRecord();
@@ -868,6 +869,10 @@ function init() {
     $('#resume-button').addEventListener('click', () => {
         const saved = LocalGameController.loadSaved();
         if (saved) startGame(saved);
+        else {
+            notifyBrokenSave();
+            renderTitle();
+        }
     });
 
     const board = $('#board');

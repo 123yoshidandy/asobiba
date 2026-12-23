@@ -4,7 +4,7 @@
  * 受け付けた操作を commands に記録し、Game.replay で同じゲームを再現できる（最初の手番はシードから決まる）
  */
 
-import { createRandom } from './random.js';
+import { createSeed, createRandom } from './random.js';
 import { createState, legalActions, applyAction, actionKey, edgeReason, completes, SIZES, PLAYER_COUNTS } from './rules.js';
 
 export { PLAYER_COUNTS, SIZES };
@@ -20,7 +20,7 @@ export default class Game {
     // players: [{ name, isCPU }]（2〜4人）、options: { seed, size, misere（逆ルール。既定は入れない） }
     constructor(players, options = {}) {
         if (!PLAYER_COUNTS.includes(players.length)) throw new Error('2人から4人で遊びます');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         const size = options.size ?? DEFAULT_SIZE;
         if (!SIZES.includes(size)) throw new Error('盤の大きさが正しくありません');
         if (options.misere !== undefined && typeof options.misere !== 'boolean') throw new Error('ルールが正しくありません');

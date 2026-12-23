@@ -3,7 +3,7 @@
  * ゲームはコントローラー（ローカル対戦 / オンライン対戦）から getView() で受け取ったビューだけを見て描画する
  */
 
-import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-level.js';
 import { suggest } from './cpu-player.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -16,6 +16,7 @@ import { renderHelpPictures } from './help-pictures.js';
 import { captureLayout, detectChanges, animateChanges, FLY_MS } from './tile-motion.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETUP_KEY = 'lucky-numbers.setup'; // 開始画面で選んだ人数・名前・CPU・CPU の強さ
 const TOAST_MS = 2500;
@@ -77,7 +78,7 @@ export default class UI {
         this.setPlayerCount(setup.count, setup.seats);
         this.setLevel(setup.level);
         // 途中のローカル対戦があれば「続きから」を出す
-        $('resume').classList.toggle('hidden', !loadSavedGame());
+        $('resume').classList.toggle('hidden', !peekSavedGame());
         this.showScreen('setup');
     }
 
@@ -145,7 +146,10 @@ export default class UI {
     // 保存した途中のゲームを、記録から再現して続ける
     resumeLocal() {
         const saved = loadSavedGame();
-        if (!saved) return this.showSetup();
+        if (!saved) {
+            this.toast('続きを読み込めませんでした');
+            return this.showSetup();
+        }
         try {
             this.playLocal(saved);
         } catch {
@@ -180,6 +184,7 @@ export default class UI {
             if (this.controller?.isOnline && this.controller.getView()) this.renderGame();
         };
         return new NetplayLobby({
+            settings: [cpuLevelSetting()],
             title: 'Lucky Numbers',
             game: GAME,
             serverUrl: getServerUrl(),

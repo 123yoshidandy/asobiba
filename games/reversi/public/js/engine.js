@@ -104,7 +104,7 @@ function discDiff(b, me, geo) {
     for (let k = 0; k < geo.cells; k++) {
         const s = b[geo.order[k]];
         if (s === me) d++;
-        else if (s) d--;
+        else if (s && s !== 3) d--;  // 3 は縁と穴
     }
     return d;
 }

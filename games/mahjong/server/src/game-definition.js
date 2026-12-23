@@ -8,8 +8,17 @@
 
 import Game, { PLAYER_COUNT, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, cpuActors } from '../../public/js/cpu-player.js';
+import { runCpuStep, cpuActors, normalizeLevel } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
+import { levelSettings } from 'netplay-kit/server/level-settings.js';
+
+// ロビーの設定（CPU の強さは levelSettings が足す）
+const level = levelSettings(normalizeLevel, {
+    base: {
+        defaults: () => ({ length: 'east' }),
+        validate: (patch, current) => ({ length: ['east', 'south'].includes(patch?.length) ? patch.length : current.length })
+    }
+});
 
 export default {
     minPlayers: PLAYER_COUNT,
@@ -17,14 +26,11 @@ export default {
     allowCpu: true,
 
     // ロビーの設定：東風戦か半荘戦か
-    settings: {
-        defaults: () => ({ length: 'east' }),
-        validate: (patch, current) => ({ length: ['east', 'south'].includes(patch?.length) ? patch.length : current.length })
-    },
+    settings: level,
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）。東風戦か半荘戦かは部屋の設定から
     create: ({ players, random, settings }) => new Game(players, {
-        seed: Math.floor(random() * 2 ** 32),
+        seed: Math.floor(random() * 2 ** 32), level: level.of(settings),
         length: settings?.length === 'south' ? 'south' : 'east'
     }),
 

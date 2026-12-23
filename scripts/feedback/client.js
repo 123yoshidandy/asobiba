@@ -32,6 +32,8 @@ export function savedName() {
 
 // 送る。{ ok, message }。通信できない・断られたときは ok: false（入力は消さずに、もう一度送れるようにする）
 export async function submitFeedback(apiUrl, payload, fetchImpl = fetch) {
+    // 送り先が空（online-url.js の DEPLOYED_STATS_URL を '' にした）ときは送らない
+    if (!apiUrl) return { ok: false, message: 'いまは送れません。あとでもう一度お試しください。' };
     try {
         const response = await fetchImpl(`${apiUrl.replace(/\/+$/, '')}/feedback`, {
             method: 'POST',

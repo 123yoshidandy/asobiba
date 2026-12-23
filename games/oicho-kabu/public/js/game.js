@@ -28,7 +28,7 @@
  * - 山札は、残りが配る枚数（人数×3）を下回ったら、ラウンドの初めにシャッフルし直す（出た札の記録も消える）
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
@@ -93,7 +93,7 @@ export default class Game {
     // players: [{ name, isCPU, human? }]、options: { seed, rounds, level }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = {
             seed,
             rounds: ROUND_COUNTS.includes(options.rounds) ? options.rounds : clampInt(options.rounds, DEFAULT_ROUNDS, 1, 1000000)

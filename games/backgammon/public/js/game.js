@@ -8,7 +8,7 @@
  * ダブルできないときは、ロールを自動で行う。動かせる手がなければ、自動で相手の番になる
  */
 
-import { createRandom } from './random.js';
+import { createSeed, createRandom } from './random.js';
 import { createBoard, legalPlays, checkPlay, winKind, pipCount, cloneBoard, BAR, OFF, CHECKERS } from './rules.js';
 
 export const PLAYERS = 2;
@@ -22,7 +22,7 @@ export default class Game {
     // players: [{ name, isCPU }]、options: { seed, matchLength: 1・3・5・7（何点先取か）, cube: ダブリングキューブを使うか }
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         const matchLength = MATCH_LENGTHS.includes(options.matchLength) ? options.matchLength : 3;
         this.options = { seed, matchLength, cube: options.cube !== false };
         this.random = createRandom(seed);

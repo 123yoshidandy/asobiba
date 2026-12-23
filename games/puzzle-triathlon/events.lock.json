@@ -13,9 +13,9 @@
   },
   "numberlink": {
     "examples.js": "0448e61afd3f276ff79cc9e6f52c74b38a35317533e21175314da482fa30ddf6",
-    "index.js": "89be9a1249eeae902c8ff2f8b9db3888ff226f36f550e44cd915795d9277d364",
-    "logic.js": "ccd42087f3d2cb1e69288c3357799b228a143a9c634a488c45f89e97897a9536",
-    "render.js": "58c1554d4a2847856f369f3b9e98a2e025eeff237cf82b61c11cfebfab6b8cb1"
+    "index.js": "fa6d3191983ef5dd4c4adbd8d9e72dfb0716db1725f1c6ad276aaebfbb8f6884",
+    "logic.js": "2a92c098cf8d4e462d4abd3cafd9362e6f6ec38c2ccebe29cb2cfaae2ce9f7b4",
+    "render.js": "24325570576be591572acccf8d73cb0694d6cadbe83e0e8555b21f114fff16e9"
   },
   "nonogram": {
     "examples.js": "db8f4c1a2f2482d08ab993c96610a6e61430c941f7576934b842bd224cf49d53",
