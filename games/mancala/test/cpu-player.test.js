@@ -40,6 +40,15 @@ describe('CPU の手', () => {
         expect(chooseMove(createGameView(game, 0), 'strong')).toBe(0);
     });
 
+    it('ふつうは、たいてい一番の手を選ぶが、ときどき見落とす', () => {
+        const game = new Game(players([true, true]));
+        game.board = [1, 0, 0, 0, 0, 3, 5, 2, 2, 2, 2, 9, 2, 3];
+        const view = createGameView(game, 0);
+        const slipped = Array.from({ length: 200 }, (_, ply) => chooseMove({ ...view, ply }, 'normal')).filter(pit => pit === 5).length;
+        expect(slipped).toBeGreaterThan(0);
+        expect(slipped).toBeLessThan(40);
+    });
+
     it('局面の上限で読みを止める（つよいが終わらないことはない）', () => {
         const r = analyze(initialBoard(), 0, LEVELS.strong);
         expect(r.nodes).toBeLessThan(LEVELS.strong.nodeLimit * 2 + 1000);

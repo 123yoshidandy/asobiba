@@ -4,7 +4,8 @@
  *
  * 強さ（読みは engine.js。深さと局面の数で打ち切り、時間は使わない）
  * - やさしい：ほとんど選べる穴からの無作為（読まない）。1割強だけ、1手読み（ストアが一番増える手）で指す
- * - ふつう：4手読み。同じ点の手は無作為に選び、点が近い手は少し迷う
+ * - ふつう：4手読み。同じ点の手は無作為に選び、点が近い手は少し迷う。ときどき見落とす（点を使わず、負けが決まらない穴から
+ *   無作為に選ぶ。勝ちが読めたときは読みに任せる）
  * - つよい：6手から、局面の上限まで深く（14手まで）。迷わない
  * 旧い保存の強さ（expert・hard）は normalizeLevel で つよい に読み替える
  * 局面の上限は、スマホで1手1秒ほどに収まるように決めた（README に測った値を書く）
@@ -18,7 +19,8 @@ import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 export { CPU_LEVELS };
 export const LEVELS = {
     easy: { depth: 1 },
-    normal: { depth: 4, noise: 0.8 },
+    // slip：読みの良し悪しを使わず、負けが決まらない手から無作為に選ぶ割合
+    normal: { depth: 4, noise: 0.8, slip: 0.08 },
     strong: { depth: 6, maxDepth: 14, nodeLimit: 120000, noise: 0 }
 };
 // やさしいが、無作為ではなく読んで指す割合
@@ -50,6 +52,11 @@ export function chooseMove(view, level = 'normal') {
     }
     const { scored } = think(view, level);
     if (!scored.length) return null;
+    // 見落とし。勝ちが読めたときは、読みに任せる
+    if (opt.slip && !scored.some(s => s.score > WIN / 2) && random() < opt.slip) {
+        const safe = scored.filter(s => s.score > -WIN / 2);
+        if (safe.length) return safe[Math.floor(random() * safe.length)].pit;
+    }
     let best = null;
     let bestScore = -Infinity;
     scored.forEach(({ pit, score }) => {
