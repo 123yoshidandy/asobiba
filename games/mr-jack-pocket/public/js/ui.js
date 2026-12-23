@@ -16,6 +16,7 @@ import { normalizeLevel } from './cpu-player.js';
 import { JACK, DETECTIVE, visibleSuspects, wallOf, pickOrder } from './game.js';
 import { SUSPECTS, DETECTIVES, TOKENS, ACTION_NAMES, ROUNDS, HOURGLASSES_TO_WIN } from './data.js';
 import { TRACK, spaceCell } from './board.js';
+import { jokerTap } from './picks.js';
 import * as Motion from './motion/motion.js';
 import { symbolsSvg, icon, districtShape, detectiveShape, actionIcon, portraitSvg } from './art.js';
 import { pic } from './help-pictures.js';
@@ -271,15 +272,7 @@ export default class UI {
             if (steps === 1 || steps === 2) s.steps = steps;
         } else if (s.action === 'joker') {
             if (space === null) return;
-            const here = DETECTIVES.filter(d => v.detectives[d.key] === space).map(d => d.key);
-            if (here.length) {
-                // 同じマスに何人かいれば、押すたびに順に選ぶ
-                const i = here.indexOf(s.who);
-                s.who = here[(i + 1) % here.length];
-                s.steps = undefined;
-            } else if (s.who && (space - v.detectives[s.who] + TRACK) % TRACK === 1) {
-                s.steps = 1;
-            }
+            Object.assign(s, jokerTap(v.detectives, s, space));
         } else if (s.action === 'rotate') {
             if (pos === null || v.rotated.includes(pos)) return;
             if (s.tile !== pos) {
