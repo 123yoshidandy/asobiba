@@ -368,3 +368,6 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 /* 長い名前は省略して、上の帯を崩さない */
 .topbar .turn { min-width: 0; overflow: hidden; }
 .topbar .turn > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 要望・不具合のリンクも、隣のボタンと同じ色にする（指定がないと、リンクの既定の青になる） */
+.feedback-link { color: inherit; }
