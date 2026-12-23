@@ -21,6 +21,7 @@ const onlineState = {
     game: null,          // 対戦の中身（問題・勝ち数・段階。今の試合のものだけ）
     gameMatchId: null,   // game がどの試合のものか
     currentRound: null,  // 盤面に出している問題の番号
+    solved: null,        // この端末で解いた問題 { matchId, round }（知らせが届かなかったら送り直す）
     countdownTimer: null,
     invitedRoomCode: null // 招待URLで開いて、まだ入っていない部屋（画面には出さない）
 };
@@ -46,6 +47,10 @@ function setupOnline() {
         onlineState.game = state.view;
         onlineState.gameMatchId = state.matchId;
         handleRoomUpdate();
+        // 切断中に解いた知らせは捨てられるので、つなぎ直して状態が届いたら送り直す
+        if (isSolvedUnreported(onlineState.solved, state.matchId, state.view, net.seat)) {
+            net.send('solved', { round: onlineState.solved.round });
+        }
     });
     net.on('left', cleanupOnline);
     net.on('error', ({ message }) => {
@@ -340,7 +345,14 @@ function stopCountdown() {
 
 // 盤面がすべて埋まった：サーバーに知らせる（勝敗はサーバーに届いた順で決まる）
 function onOnlinePuzzleSolved() {
+    onlineState.solved = { matchId: onlineState.gameMatchId, round: onlineState.currentRound };
     net.send('solved', { round: onlineState.currentRound });
+}
+
+// 解いたのに、サーバーの今の問題に自分の結果がまだないか（二重に届いても、サーバーは黙って捨てる）
+function isSolvedUnreported(solved, matchId, game, seat) {
+    return Boolean(solved && game?.round) && solved.matchId === matchId && game.phase === 'playing'
+        && game.round.number === solved.round && !game.round.results[seat];
 }
 
 // 降参：この問題ではもう勝てない。ほかの人が解き終わるのを、想定解を見ながら待つ
@@ -577,6 +589,7 @@ function cleanupOnline() {
     onlineState.game = null;
     onlineState.gameMatchId = null;
     onlineState.currentRound = null;
+    onlineState.solved = null;
 
     elements.onlineModal.classList.remove('active');
     elements.onlineResultModal.classList.remove('active');
