@@ -217,6 +217,7 @@ export default class UI {
         this.els.solvable.setAttribute('aria-checked', String(solvable));
         this.els.glow.setAttribute('aria-checked', String(glow));
         this.els.resume.hidden = !this.savedGame();
+        this.els.start.className = this.els.resume.hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
         const { played, won, fewest, bestMs } = this.stats;
         const parts = [];
         if (played) parts.push(`${won}勝（${played}回）`);
