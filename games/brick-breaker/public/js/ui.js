@@ -28,6 +28,7 @@ const GAME = 'brick-breaker';
 const DT = 1 / FPS;
 const MAX_STEPS_PER_FRAME = 6;
 const MAX_LOG = 60;
+const RESUME_SECONDS = 2;      // 一時停止から戻るとき、動き出すまでの数え
 const RESULT_DELAY_MS = 900;   // 終わってから、結果を出すまで（最後の盤を見せる）
 
 const $ = (id) => document.getElementById(id);
@@ -46,6 +47,7 @@ export default class UI {
         this.stats = normalizeStats(load('stats'));
         this.game = null;
         this.paused = false;
+        this.resumeLeft = 0;            // 再開の数えの残り（秒）。この間はゲームを進めない
         this.resultShown = false;
         this.endedAt = 0;
         this.started = 0;
@@ -192,6 +194,7 @@ export default class UI {
         this.game.emit = (event) => this.onEvent(event);
         this.started = Date.now();
         this.paused = false;
+        this.resumeLeft = 0;            // 再開の数えの残り（秒）。この間はゲームを進めない
         this.resultShown = false;
         this.outcome = null;            // 終わった回の結果（recordEnd が入れる）
         this.endedAt = 0;
@@ -279,7 +282,9 @@ export default class UI {
         const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
         this.last = now;
         const running = game.phase === 'serve' || game.phase === 'play' || game.phase === 'clear';
-        if (!this.paused && running) {
+        if (!this.paused && this.resumeLeft > 0) {
+            this.countResume(dt);
+        } else if (!this.paused && running) {
             this.acc += dt;
             let steps = 0;
             while (this.acc >= DT && steps < MAX_STEPS_PER_FRAME && (game.phase === 'serve' || game.phase === 'play' || game.phase === 'clear')) {
@@ -342,6 +347,18 @@ export default class UI {
         }
         const fx = this.reduceMotion.matches ? { flash: [], particles: [], trail: false } : this.fx;
         drawGame(ctx, sceneOf(game, fx));
+        if (this.resumeLeft > 0) {
+            // 再開の前の数え
+            ctx.save();
+            ctx.fillStyle = 'rgba(6, 10, 24, .55)';
+            ctx.fillRect(0, FH * 0.42, FW, FH * 0.18);
+            ctx.fillStyle = '#ffd24d';
+            ctx.font = `800 ${56}px Georgia, serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(String(Math.ceil(this.resumeLeft)), FW / 2, FH * 0.51);
+            ctx.restore();
+        }
     }
 
     setText(id, text) {
@@ -530,6 +547,19 @@ export default class UI {
         this.paused = false;
         this.last = performance.now();
         this.acc = 0;
+        // ボールが飛んでいるときは、盤に目と指を戻す間を作る（パドルは数えの間も動かせる）
+        if (this.game.phase === 'play') {
+            this.resumeLeft = RESUME_SECONDS;
+            music.play('select');
+        }
+    }
+
+    countResume(dt) {
+        const before = Math.ceil(this.resumeLeft);
+        this.resumeLeft = Math.max(0, this.resumeLeft - dt);
+        const after = Math.ceil(this.resumeLeft);
+        if (after > 0 && after !== before) music.play('select');
+        if (this.aimX !== null) applyCommand(this.game, { type: 'aim', x: this.aimX });
     }
 
     openMenu(note = '') {
