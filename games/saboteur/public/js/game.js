@@ -25,7 +25,7 @@
  * - 次のラウンドは、前のラウンドの最後に手番をした人の左隣（次の席）から始める
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import {
     CARDS, GOAL_CARDS, GOAL_POSITIONS, TOOLS, TOOL_NAMES, ROLES_BY_PLAYERS, HAND_BY_PLAYERS,
     GOLD_CARDS, SABOTEUR_REWARD, MAX_GOLD_DRAW
@@ -51,7 +51,7 @@ export default class Game {
     // players: [{ name, isCPU }]、options: { seed }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed };
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({

@@ -21,6 +21,7 @@ import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import { recordResult } from './netplay/user-stats.js';
+import { createSeed } from './random.js';
 
 const GAME = 'jigsaw';
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -29,7 +30,7 @@ const MARGIN = 0.05; // 全体を見せるときの、絵のまわりの余白�
 const TOUCH_LIFT = 44; // タッチでドラッグするとき、指で隠れないよう、ピースを持ち上げて見せる高さ（px）
 
 const $ = (id) => document.getElementById(id);
-const randomSeed = () => Math.floor(Math.random() * 2 ** 32);
+const randomSeed = () => createSeed();
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 export default class UI {

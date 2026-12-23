@@ -17,7 +17,7 @@
  * - 手数の上限：300手（両者150手ずつ）で決着がつかなければ引き分け（CPU どうしの試合が終わらないのを防ぐ）
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import { CARD_IDS, CARDS, SEAT_COLORS, initialBoard, legalMoves, applyMove, positionKey, seatOf, isMaster, CELLS, normalizeLevel } from './rules.js';
 
 export const PLAYERS = 2;
@@ -34,7 +34,7 @@ export default class Game {
     // players: [{ name, isCPU, cpuLevel }]（席0：藍、席1：朱）、options: { seed }
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         this.options = { seed };
         const deck = shuffle([...CARD_IDS], this.random);

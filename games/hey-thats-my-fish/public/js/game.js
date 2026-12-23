@@ -17,7 +17,7 @@
  * - 抜ける処理は、手番が回ってきたときに自動で行う（操作は要らない）
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import { CELL_COUNT, slides } from './board.js';
 
 export const MIN_PLAYERS = 2;
@@ -35,7 +35,7 @@ export default class Game {
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は2〜4人です');
         const n = players.length;
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         // 指定があっても乱数は同じ回数だけ使う（保存した options で再現したときに、並びがずれないように）
         const drawn = Math.floor(this.random() * n);

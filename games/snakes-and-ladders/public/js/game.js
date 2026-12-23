@@ -15,7 +15,7 @@
  *   - free：越えてもゴール
  */
 
-import { createRandom } from './random.js';
+import { createSeed, createRandom } from './random.js';
 import { boardOf, normalizeBoard, normalizeGoalRule, normalizeTickets, goalIndex, previewMove } from './boards.js';
 
 export const MIN_PLAYERS = 2;
@@ -31,7 +31,7 @@ export default class Game {
     // players: [{ name, isCPU }]、options: { seed, board, goalRule, tickets }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = {
             seed,
             board: normalizeBoard(options.board),

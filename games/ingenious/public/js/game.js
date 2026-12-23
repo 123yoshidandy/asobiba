@@ -23,7 +23,7 @@
  * - 手札がなくなった人（袋が空のとき）は飛ばす。全員の手札がなくなったら終わり
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import { COLORS, COLOR_ORDER, allTiles, HAND_SIZE, MAX_SCORE, MAX_SCORE_DOUBLE } from './colors.js';
 import { CELLS, CELL_COUNT, NEIGHBORS, START_SYMBOLS, radiusFor } from './board.js';
 
@@ -54,7 +54,7 @@ export default class Game {
             throw new Error('人数が遊び方に合っていません');
         }
         const n = players.length;
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         // 指定があっても乱数は同じ回数だけ使う（保存した options で再現したときに、並びがずれないように）
         const drawn = Math.floor(this.random() * n);

@@ -20,6 +20,7 @@ import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import { recordResult } from './netplay/user-stats.js';
+import { createSeed } from './random.js';
 
 const GAME = 'freecell';
 const DRAG_START = 6; // これより動いたら、タップではなくドラッグ
@@ -283,7 +284,7 @@ export default class UI {
         this.hideCards();
         this.showGame();
         let number = chosen;
-        if (number === null) number = this.settings.solvable ? await this.pickSolvable(Math.floor(Math.random() * 2 ** 32)) : randomNumber();
+        if (number === null) number = this.settings.solvable ? await this.pickSolvable(createSeed()) : randomNumber();
         if (number === null) return;
         this.begin({ mode: 'free', number, started: Date.now(), elapsed: 0, hints: 0 }, [], true);
     }

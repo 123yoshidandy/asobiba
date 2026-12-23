@@ -27,7 +27,7 @@
  * - 1ラウンドが長引きすぎたとき（場の回数が200回を超えたとき）は、上がった人なしで終える（全員が残った手札の点を足す）
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 5;
@@ -79,7 +79,7 @@ export function legalCards(hand, trick) {
 }
 
 export const normalizeOptions = (options = {}) => ({
-    seed: (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0,
+    seed: (options.seed ?? createSeed()) >>> 0,
     rounds: ROUND_CHOICES.includes(Number(options.rounds)) ? Number(options.rounds) : DEFAULT_ROUNDS,
     joker: options.joker !== false
 });

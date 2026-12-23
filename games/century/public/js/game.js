@@ -18,7 +18,7 @@
  * - 得点：得点カードの点＋金貨3点・銀貨1点＋黄以外の香辛料1個1点。同点なら、手番の順が後の人の勝ち
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import { SPICES, SPICE_NAMES, MERCHANTS, STARTING_IDS, DECK_IDS, POINT_CARDS, STARTING_SPICES } from './cards.js';
 
 export { SPICES, SPICE_NAMES, MERCHANTS, POINT_CARDS };
@@ -65,7 +65,7 @@ export default class Game {
     // players: [{ name, isCPU }]、options: { seed }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed };
         const random = createRandom(seed);
         const n = players.length;

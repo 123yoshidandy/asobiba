@@ -19,7 +19,7 @@
  */
 
 import { CARD_IDS, cardOf, keyOf, START_WORLDS, TRADE_VALUE } from './cards.js';
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
@@ -52,7 +52,7 @@ export default class Game {
     // players: [{ name, isCPU }] / options: { seed, advanced（2 人の上級ルール） }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`${MIN_PLAYERS}〜${MAX_PLAYERS}人で遊びます`);
-        const seed = options.seed ?? Math.floor(Math.random() * 2 ** 32);
+        const seed = options.seed ?? createSeed();
         this.options = { ...options, seed, advanced: !!options.advanced && players.length === 2 };
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({ id, name: p.name, isCPU: !!p.isCPU, hand: [], tableau: [], goods: [], chips: 0 }));

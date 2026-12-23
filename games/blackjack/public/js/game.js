@@ -30,7 +30,7 @@
  * - シューは、残りが少なくなったら（カットカード）ラウンドの初めにシャッフルし直す
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 
 export const MIN_PLAYERS = 1;
 export const MAX_PLAYERS = 5;
@@ -85,7 +85,7 @@ export default class Game {
     // players: [{ name, isCPU, human? }]、options: { seed, decks, rounds, soft17, level, startChips }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = {
             seed,
             decks: DECK_COUNTS.includes(options.decks) ? options.decks : 6,

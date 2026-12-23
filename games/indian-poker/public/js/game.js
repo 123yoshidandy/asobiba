@@ -29,7 +29,7 @@
  * - observe(seat)：ほかの人の札・この回の動きの記録（history）。自分の札は入れない
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
@@ -71,7 +71,7 @@ export default class Game {
     // players: [{ name, isCPU, human? }]、options: { seed, rounds, chips, turnMs, readyMs, startAt, cpuLevel }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         const positive = (value, fallback) => (Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback);
         this.options = {
             seed,

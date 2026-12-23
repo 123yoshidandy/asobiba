@@ -23,7 +23,7 @@
  * - 機関員の放水は、外れた目（火も煙もないマス）が出たときだけ1回振り直す
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import {
     CELL_COUNT, NEIGHBORS, cellOf, rowOf, colOf, isInside, isOutside, isCell, edgeKey, stepFrom, initialEdges,
     INSIDE_CELLS, DAMAGE_LIMIT, WIN_RESCUED, LOSE_LOST, POI_ON_BOARD, POI_VICTIMS, POI_FALSE, HOTSPOT_SUPPLY, SAVE_LIMIT,
@@ -66,7 +66,7 @@ export default class Game {
     // players: [{ name, isCPU }]、options: { seed, mode（family・experienced）, level（recruit・veteran・heroic）, blaze（true で「炎が拡大」。省くと基本ルール）}
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         const mode = options.mode === 'experienced' ? 'experienced' : 'family';
         const level = Object.hasOwn(LEVELS, options.level) ? options.level : 'recruit';
         const blaze = options.blaze === true;

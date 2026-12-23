@@ -10,6 +10,7 @@ import { recordResult } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
+import { createSeed } from './random.js';
 
 const MODE_STORAGE_KEY = 'wordle-mode';
 const VARIANT_STORAGE_KEY = 'wordle-variant'; // 遊び方（ふつう・毎日の1問・ハードコア・ダブル）
@@ -592,7 +593,7 @@ function startNewGame(announce = true) {
         startDaily(announce);
         return;
     }
-    setupBoard(state.variant, Math.floor(Math.random() * 2 ** 32)); // 答えはこの seed から決まる
+    setupBoard(state.variant, createSeed()); // 答えはこの seed から決まる
     saveGame();
     updateResultButton();
 

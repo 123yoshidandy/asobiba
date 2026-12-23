@@ -4,7 +4,7 @@
  * 受け付けた操作を commands に記録し、Game.replay で同じゲームを再現できる
  */
 
-import { createRandom } from './random.js';
+import { createSeed, createRandom } from './random.js';
 import { createState, legalMoves, examineMove, applyMove, moveKey, positionKey, BLACK, WHITE, LAYOUTS } from './rules.js';
 
 export const PLAYERS = 2;
@@ -29,7 +29,7 @@ export default class Game {
     // players: [{ name, isCPU }]、options: { seed, layout: 'standard' | 'belgian' | 'german' }
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         const layout = Object.hasOwn(LAYOUTS, options.layout) ? options.layout : 'standard';
         this.options = { seed, layout };
         const random = createRandom(seed);

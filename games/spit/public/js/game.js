@@ -25,7 +25,7 @@
  * - 列の下の札と山札の中身は、ビューに入れない（枚数と、列の一番上の札だけを見せる）
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 
 export const SEATS = 2;
 export const MIN_PLAYERS = 2;
@@ -60,7 +60,7 @@ export default class Game {
     // players: [{ name, isCPU }]（2人）、options: { seed }
     constructor(players, options = {}) {
         if (players.length !== SEATS) throw new Error('人数は2人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed };
         if (options.cpuLevel !== undefined) this.options.cpuLevel = options.cpuLevel;
         this.random = createRandom(seed);

@@ -28,6 +28,7 @@ import {
     FIELD_MAX, START_WORKERS, MAX_WORKERS, HAND_LIMIT, MAX_RESIDUAL, WIN_VP, WINE_MIN, WINE_NAME,
     grapePrice, vineValue, cardTitle
 } from './cards.js';
+import { createSeed } from './random.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
@@ -62,7 +63,7 @@ export default class Game {
     // players: [{ name, isCPU, cpuLevel }]、options: { seed }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は2〜6人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.rng = seed;
         this.options = { seed };
         const n = players.length;

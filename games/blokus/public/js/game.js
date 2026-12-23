@@ -19,7 +19,7 @@
  * - 青を持つ人（先手）は、シードから決める
  */
 
-import { createRandom } from './random.js';
+import { createSeed, createRandom } from './random.js';
 import { SIZE, COLORS, COLOR_NAMES, CORNERS, PIECES, PIECE_ORDER, ALL_BONUS, MONO_BONUS } from './pieces.js';
 
 export { SIZE, COLORS, COLOR_NAMES, CORNERS, PIECES, PIECE_ORDER };
@@ -106,7 +106,7 @@ export default class Game {
     // players: [{ name, isCPU, cpuLevel }]、options: { seed, startPlayer, scoring: 'basic' | 'advanced' }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は2〜4人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         const random = createRandom(seed);
         // 指定があっても乱数は同じ回数だけ使う（保存した options で再現したときに、ずれないように）
         const drawn = Math.floor(random() * players.length);

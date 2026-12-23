@@ -23,7 +23,7 @@
  * - ペギングの点と、ショウの点の数え間違いはない（ゲームが数える）
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 2;
@@ -144,7 +144,7 @@ export default class Game {
     // players: [{ name, isCPU }]（2人）、options: { seed, target, cpuLevel }
     constructor(players, options = {}) {
         if (players.length !== 2) throw new Error('人数は2人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed, target: normalizeTarget(options.target) };
         // オンライン対戦の CPU の強さ（ルールには関わらない。保存して、読み込んだあとも同じ強さで続ける）
         if (typeof options.cpuLevel === 'string') this.options.cpuLevel = options.cpuLevel;

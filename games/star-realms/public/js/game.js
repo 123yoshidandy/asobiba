@@ -15,7 +15,7 @@
  * - 権威が0以下になったら負け
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import { CARDS, TRADE_CARDS, EXPLORER, STARTING_AUTHORITY, HAND_SIZE, FIRST_HAND, ROW_SIZE, FACTIONS, isBase } from './cards.js';
 
 const MAX_LOGS = 600;
@@ -38,7 +38,7 @@ export default class Game {
     // players: [{ name, isCPU, cpuLevel }]、options: { seed, startPlayer }
     constructor(players, options = {}) {
         if (players.length !== 2) throw new Error('2人で遊びます');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         const drawn = Math.floor(this.random() * 2);
         this.cpuSalt = Math.floor(this.random() * 2 ** 32) >>> 0;

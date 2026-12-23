@@ -24,7 +24,7 @@
  */
 
 import { createNormalizeLevel } from './cpu-levels.js';
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import {
     CARDS, SOLO_CARD, PLANS, EFFECT_NAMES, MAX_NUMBER, MAX_REFUSALS, TEMP_SCORES, SOLO_TEMP_NEED
 } from './cards.js';
@@ -59,7 +59,7 @@ export default class Game {
     // players: [{ name, isCPU }]、options: { seed, level }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed, level: normalizeLevel(options.level) };
         this.random = createRandom(seed);
         this.solo = players.length === 1;

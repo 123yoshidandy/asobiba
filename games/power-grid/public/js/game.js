@@ -13,7 +13,7 @@
  * - 競りで値を上げる順は、手番の順で競りを始めた人の次から回る
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import { PLANT, PLANTS, STEP3, RESOURCES, RESOURCE_NAMES, START_MARKET, RESUPPLY, TOKENS, SETUP, START_MONEY, HOUSES, MIN_PLAYERS, MAX_PLAYERS, payment } from './data.js';
 import { MAPS } from './maps.js';
 import { regionNeighbors, citiesOf, buildCost, buyPrice, canStore, trimResources, bestPower, actualMarket, supplyLeft } from './rules.js';
@@ -41,7 +41,7 @@ export default class Game {
     constructor(players, options = {}) {
         const n = players.length;
         if (n < MIN_PLAYERS || n > MAX_PLAYERS) throw new Error('人数は2〜6人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         const mapId = MAPS[options.map] ? options.map : 'germany';
         this.random = createRandom(seed);
         this.setup = SETUP[n];

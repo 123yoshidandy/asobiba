@@ -22,7 +22,7 @@ import {
     GOODS, GOOD_PRICE, GOOD_SUPPLY, PLANTATIONS, QUARRIES, ISLAND_SPACES, CITY_SPACES, SETUP,
     BUILDINGS, buildingOf, FACTORY_BONUS, residencePoints
 } from './data.js';
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 5;
@@ -32,7 +32,7 @@ export default class Game {
     constructor(players, options = {}) {
         const n = players.length;
         if (n < MIN_PLAYERS || n > MAX_PLAYERS) throw new Error(`${MIN_PLAYERS}〜${MAX_PLAYERS}人で遊びます`);
-        const seed = options.seed ?? Math.floor(Math.random() * 2 ** 32);
+        const seed = options.seed ?? createSeed();
         this.options = { ...options, seed };
         this.random = createRandom(seed);
         const setup = SETUP[n];

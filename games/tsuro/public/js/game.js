@@ -27,7 +27,7 @@
  * - 手番に手札が1枚もない人（山が空のとき）は、置かずに次の人へ回す
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import { TILE_COUNT, CELLS, HAND_SIZE, START_MARKS, simulate, pointKey } from './tiles.js';
 
 export const MIN_PLAYERS = 2;
@@ -44,7 +44,7 @@ export default class Game {
     // players: [{ name, isCPU, cpuLevel }]、options: { seed }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は2〜8人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         this.options = { seed };
         const n = players.length;

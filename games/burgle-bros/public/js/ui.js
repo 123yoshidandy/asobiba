@@ -18,6 +18,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import { loadJson, saveJson } from './safe-storage.js';
+import { createSeed } from './random.js';
 
 // オンラインのコントローラーを、画面が使うローカルの形（send(seat, command)・canControl(seat) など）に合わせる
 // オンラインでは自分の席だけを動かす。ヒントはない
@@ -168,7 +169,7 @@ export default class UI {
             ? { name: i === 0 ? (currentUser() || 'あなた') : CPU_NAMES[i - 1], isCPU: i > 0 }
             : { name: `${i + 1}P`, isCPU: false }));
         clearSavedGame();
-        const seed = Math.floor(Math.random() * 2 ** 32);
+        const seed = createSeed();
         this.startWith({ players, options: { seed, floors: level }, mode });
     }
 

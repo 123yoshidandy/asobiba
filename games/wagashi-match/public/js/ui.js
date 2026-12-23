@@ -20,6 +20,7 @@ import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import { recordResult } from './netplay/user-stats.js';
+import { createSeed } from './random.js';
 
 const GAME = 'wagashi-match';
 const TIME_LIMIT_MS = MODES.time.seconds * 1000;
@@ -35,7 +36,7 @@ const MODE_NOTES = {
 
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
-const randomSeed = () => Math.floor(Math.random() * 2 ** 32);
+const randomSeed = () => createSeed();
 
 export default class UI {
     constructor() {

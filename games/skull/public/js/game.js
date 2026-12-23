@@ -16,7 +16,7 @@
  * - 次のラウンドは、挑戦した人から。挑戦した人が脱落したら、ほかの人のドクロならその持ち主から、自分のドクロなら次の人から
  */
 
-import { createRandom } from './random.js';
+import { createSeed, createRandom } from './random.js';
 
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 6;
@@ -33,7 +33,7 @@ export default class Game {
     // players: [{ name, isCPU }]、options: { seed }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed };
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
