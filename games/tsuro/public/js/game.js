@@ -226,7 +226,7 @@ export default class Game {
         this.winners = winners;
         this.dragon = null;
         const names = winners.map(s => this.players[s].name).join('・');
-        this.log(winners.length === 1 ? `${names}の勝ち` : `${names}の引き分け`);
+        this.log(winners.length === 1 ? `${names}の勝ち` : winners.length === this.players.length ? `${names}の引き分け` : `${names}が同点で1位`);
         this.pushEvent({ type: 'end', winners: [...winners] });
     }
 

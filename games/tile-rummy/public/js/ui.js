@@ -723,7 +723,7 @@ export default class UI {
         const { players, you, winners, deltas, reveal } = view;
         const youWon = winners.includes(you);
         if (first) music.play(youWon ? 'win' : 'lose');
-        $('#result-title').textContent = winners.length > 1 ? '引き分け' : youWon ? 'あなたの勝ち' : `${players[winners[0]].name}の勝ち`;
+        $('#result-title').textContent = winners.length > 1 && winners.length === players.length ? '引き分け' : youWon ? (winners.length > 1 ? '同点で1位' : 'あなたの勝ち') : `${winners.map(i => players[i].name).join('と')}の勝ち`;
         const out = players.some(p => p.count === 0);
         $('#result-note').textContent = out ? '手札をなくした人が上がり。残った手札の点が引かれ、上がった人がもらいます'
             : winners.length > 1 ? '全員がパスして、手札の点がいちばん少ない人が同点のため、点は動きません'

@@ -859,7 +859,7 @@ export default class UI {
         this.resultShown = true;
         const finals = v.players.map(p => finalValues(p.scores, p.treasures));
         const names = v.winners.map(i => (i === v.you ? (currentUser() || 'あなた') : v.players[i].name));
-        $('#result-title').textContent = v.winners.length > 1 ? `${names.join('と')}の引き分け`
+        $('#result-title').textContent = v.winners.length > 1 ? (v.winners.length === v.players.length ? `${names.join('と')}の引き分け` : v.winners.includes(v.you) ? '同点で1位' : `${names.join('と')}の勝ち`)
             : v.winners[0] === v.you ? 'あなたの勝ち' : `${names[0]}の勝ち`;
         $('#result-reason').textContent = v.endReason === 'treasure' ? '盤の宝物が2つ以下になりました' : '袋のタイルで補充できなくなりました';
         const order = v.players.map(p => p.id).sort((x, y) => compareFinal(finals[y], finals[x]) || x - y);

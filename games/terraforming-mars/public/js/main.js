@@ -630,7 +630,7 @@ function showResult() {
 
     if (!view || view.phase !== 'end') return;
     const winners = view.winners ?? [];
-    $('result-title').textContent = winners.includes(view.seat) ? 'あなたの勝ち' : `${winners.map(nameOf).join('・')}の勝ち`;
+    $('result-title').textContent = winners.length > 1 && winners.length === view.players.length ? '引き分け' : winners.includes(view.seat) ? (winners.length > 1 ? '同点で1位' : 'あなたの勝ち') : `${winners.map(nameOf).join('・')}の勝ち`;
     const ranked = [...view.players].sort((a, b) => b.score.total - a.score.total);
     $('result-body').innerHTML = `<table class="score-table"><thead><tr><th></th><th>TR</th><th>マイル<br>ストーン</th><th>褒賞</th><th>緑地</th><th>都市</th><th>カード</th><th>合計</th></tr></thead><tbody>
         ${ranked.map(p => `<tr class="${p.id === view.seat ? 'me' : ''}"><td>${esc(nameOf(p.id))}</td><td>${p.score.tr}</td><td>${p.score.milestones}</td><td>${p.score.awards}</td><td>${p.score.greenery}</td><td>${p.score.city}</td><td>${p.score.cards}</td><td><b>${p.score.total}</b></td></tr>`).join('')}

@@ -335,7 +335,7 @@ export default class Game {
         this.players.forEach((p, i) => { p.score += deltas[i]; });
         this.reveal = this.players.map(p => sortTiles(p.hand));
         const names = winners.map(id => this.players[id].name).join('と');
-        this.log(out !== null ? `${names}が上がりました` : winners.length > 1 ? '全員がパスして、引き分けです' : `全員がパスして、手札の点がいちばん少ない${names}の勝ちです`);
+        this.log(out !== null ? `${names}が上がりました` : winners.length > 1 ? (winners.length === this.players.length ? '全員がパスして、引き分けです' : `全員がパスして、手札の点がいちばん少ない${names}が同点で1位です`) : `全員がパスして、手札の点がいちばん少ない${names}の勝ちです`);
     }
 
     // ---- 道具 ----

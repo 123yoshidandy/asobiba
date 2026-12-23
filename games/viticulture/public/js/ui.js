@@ -614,7 +614,7 @@ ${seat === view.you && p.hand.length ? p.hand.map(cardHtml).join('') : ''}`;
         const wineTotal = (p) => Object.values(p.cellar).flat().reduce((s, v) => s + v, 0);
         const ranked = [...view.players].sort((a, b) => b.vp - a.vp || b.lira - a.lira || wineTotal(b) - wineTotal(a));
         const won = view.winners.includes(view.you);
-        $('#result-title').textContent = won ? 'あなたの勝ち' : `${view.winners.map(id => view.players[id].name).join('と')}の勝ち`;
+        $('#result-title').textContent = view.winners.length > 1 && view.winners.length === view.players.length ? '引き分け' : won ? (view.winners.length > 1 ? '同点で1位' : 'あなたの勝ち') : `${view.winners.map(id => view.players[id].name).join('と')}の勝ち`;
         $('#result-table').innerHTML = `<table><tr><th></th><th>名前</th><th>点</th><th>リラ</th><th>ワイン</th></tr>${ranked.map((p, i) => `<tr class="${view.winners.includes(p.id) ? 'win' : ''}">
 <td>${i + 1}</td><td><span class="dot" style="--c:${COLORS[p.id]}"></span>${escapeHtml(p.name)}</td><td>${p.vp}</td><td>${p.lira}</td><td>${wineTotal(p)}</td></tr>`).join('')}</table>
 <p class="result-year">${view.year}年目で終わり</p>`;

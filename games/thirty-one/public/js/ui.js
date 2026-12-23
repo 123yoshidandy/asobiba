@@ -561,7 +561,7 @@ export default class UI {
         const players = view.players;
         const names = view.winners.map(seat => this.nameOf(seat)).join('・');
         const won = view.winners.includes(you);
-        $('#result-title').textContent = you === null ? `${names}の勝ち` : won ? 'あなたの勝ち' : `${names}の勝ち`;
+        $('#result-title').textContent = view.winners.length > 1 && view.winners.length === players.length ? '引き分け' : you === null ? `${names}の勝ち` : won ? (view.winners.length > 1 ? '同点で1位' : 'あなたの勝ち') : `${names}の勝ち`;
         $('#result-note').textContent = '最後までライフが残った人の勝ちです';
         music.play(you === null ? 'notify' : won ? 'win' : 'lose');
         // 残りライフの多い順（同じなら席の順）

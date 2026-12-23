@@ -854,7 +854,7 @@ function showResult(view, { record, best }) {
             <ol class="round-times">${view.history.map(h => `<li>ラウンド ${h.round}<span>${h.results[0].solved ? '' : '飛ばし '}${formatTime(h.results[0].time)}</span></li>`).join('')}</ol>`;
     } else {
         const winners = view.ranking.filter(r => r.rank === 1).map(r => nameOf(view, r.seat));
-        title = winners.length > 1 ? `${winners.join('・')} の引き分け` : winners[0] === HUMAN_NAME() ? 'あなたの勝ち！' : `${winners[0]} の勝ち`;
+        title = winners.length > 1 ? (winners.length === view.players.length ? `${winners.join('・')} の引き分け` : winners.includes(HUMAN_NAME()) ? '同点で1位' : `${winners.join('・')} の勝ち`) : winners[0] === HUMAN_NAME() ? 'あなたの勝ち！' : `${winners[0]} の勝ち`;
         body = `<ol class="ranking">${view.ranking.map(r => {
             const gems = view.players[r.seat].gems;
             const colors = GEM_COLORS.slice().sort((a, b) => gems[b] - gems[a]).filter(c => gems[c] > 0);
