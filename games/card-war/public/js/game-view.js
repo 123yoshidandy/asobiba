@@ -21,8 +21,8 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         owned: mine && strategy ? DECK.filter(card => hand.includes(card)) : [],
         chosen: mine ? game.chosen[seat] : null,
         myDown: mine ? [...game.pot.down[seat]] : [],
-        logs: game.logs.slice(Math.max(0, since)),
-        logCount: game.logs.length,
+        logs: game.logs.slice(Math.max(0, since - (game.logDropped || 0))),
+        logCount: (game.logDropped || 0) + game.logs.length,
         events: events ? structuredClone(game.events) : []
     };
 }

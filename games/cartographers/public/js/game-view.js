@@ -35,8 +35,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         mustPlace: mine && game.phase === 'explore',
         fallback: mine && game.phase === 'explore' && mustFallback(game.players[seat].board, exploreCard(card.id), game.ruins),
         monsterTarget: mine && game.phase === 'ambush' ? game.targets[seat] : null,
-        logs: game.logs.slice(Math.max(0, since)),
-        logCount: game.logs.length,
+        logs: game.logs.slice(Math.max(0, since - (game.logDropped || 0))),
+        logCount: (game.logDropped || 0) + game.logs.length,
         events: game.events.map(event => structuredClone(event))
     };
 }

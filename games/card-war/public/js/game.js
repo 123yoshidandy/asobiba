@@ -72,6 +72,7 @@ export default class Game {
         this.reason = null;             // 終わった理由：out（手札がなくなった）・limit（回数の上限）
         this.commands = [];
         this.logs = [];
+        this.logDropped = 0;     // 上限で前から捨てた行の数
         this.events = [];
         this.eventSeq = 0;
         this.lastError = null;
@@ -234,9 +235,14 @@ export default class Game {
         if (this.events.length > MAX_EVENTS) this.events.splice(0, this.events.length - MAX_EVENTS);
     }
 
+    // これまでに記録した行の数（前を捨てても減らない。オンラインで新しい行だけを送る番号）
+    get logTotal() {
+        return this.logDropped + this.logs.length;
+    }
+
     log(text) {
         this.logs.push(text);
-        if (this.logs.length > MAX_LOGS) this.logs.splice(0, this.logs.length - MAX_LOGS);
+        if (this.logs.length > MAX_LOGS) this.logDropped += this.logs.splice(0, this.logs.length - MAX_LOGS).length;
     }
 
     fail(message) {

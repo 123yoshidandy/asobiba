@@ -65,7 +65,7 @@ export function runCpuStep(game) {
     if (seat === null) return null;
     const level = normalizeLevel(game.players[seat].cpuLevel);
     // 記録（ログ）は判断に使わないので入れない
-    const view = createGameView(game, seat, { since: game.logs.length, events: false });
+    const view = createGameView(game, seat, { since: game.logTotal, events: false });
     let command = null;
     try {
         if (level === 'easy') {

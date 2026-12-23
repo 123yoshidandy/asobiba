@@ -56,7 +56,7 @@ export function suggest(game, seat) {
 }
 
 export function chooseCpuCommand(game, seat = game.current, profile = PROFILES[normalizeLevel(game.players[seat]?.cpuLevel)]) {
-    const view = createGameView(game, seat, { since: game.logs.length, events: false });
+    const view = createGameView(game, seat, { since: game.logTotal, events: false });
     const random = cpuRandom(game, seat);
     const candidates = view.phase === 'place' ? placeCandidates(view, seat) : playCandidates(view, seat, profile);
     if (profile.random || (profile.sensible !== undefined && random() >= profile.sensible)) return candidates[Math.floor(random() * candidates.length)].command;
