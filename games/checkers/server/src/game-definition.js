@@ -12,34 +12,39 @@
 import Game, { PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { SIZES } from '../../public/js/rules.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
-import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
+import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
+import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
 const DEFAULT_SIZE = '8';
 const RULES = ['standard', 'misere'];
 
-export default {
-    minPlayers: PLAYERS,
-    maxPlayers: PLAYERS,
-    allowCpu: true,
-
-    settings: {
+const level = levelSettings(normalizeLevel, {
+    base: {
         defaults: () => ({ size: DEFAULT_SIZE, rule: 'standard', opening: 'standard' }),
         validate: (patch, current) => ({
             size: SIZES.map(String).includes(String(patch?.size)) ? String(patch.size) : current?.size ?? DEFAULT_SIZE,
             rule: RULES.includes(patch?.rule) ? patch.rule : current?.rule ?? 'standard',
             opening: ['standard', 'random'].includes(patch?.opening) ? patch.opening : current?.opening ?? 'standard'
         })
-    },
+    }
+});
 
-    // 部屋の CPU は「ふつう」で打つ。乱数は使わない
+export default {
+    minPlayers: PLAYERS,
+    maxPlayers: PLAYERS,
+    allowCpu: true,
+
+    // ロビーの設定（CPU の強さは levelSettings が足す）
+    settings: level,
+
+    // 部屋の CPU の強さは、ロビーで選ぶ（強さのない部屋は「ふつう」）。乱数は使わない
     // 先手（赤）の席は beginMatch が決めた firstSeat（毎回ランダム）。席順は変えない
     create: ({ players, firstSeat, settings, random }) => {
         const size = SIZES.map(String).includes(String(settings?.size)) ? Number(settings.size) : Number(DEFAULT_SIZE);
         const options = { redSeat: firstSeat ?? 0, ...(size !== Number(DEFAULT_SIZE) ? { size } : {}), ...(settings?.rule === 'misere' ? { misere: true } : {}) };
         // ランダムな出だしは、サーバーの乱数のシードから決める（記録に残り、同じ盤を再現できる）
         if (settings?.opening === 'random') Object.assign(options, { opening: 'random', seed: Math.floor((random ?? Math.random)() * 2 ** 32) });
-        return new Game(players.map(p => ({ ...p, cpuLevel: p.isCPU ? 'normal' : null })), options);
+        return new Game(level.players(players, settings), options);
     },
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
@@ -76,7 +81,7 @@ export default {
         progress: (game) => game.commands.length
     },
 
-    // 対戦中に部屋を出た人の席は、CPU（ふつう）が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
+    // 対戦中に部屋を出た人の席は、CPU（ロビーで選んだ強さ）が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
     // 切断は戻ってくるかもしれないので待つ
-    onPlayerGone: cpuTakesOver({ cpuLevel: 'normal' })
+    onPlayerGone: level.takeover()
 };

@@ -23,6 +23,7 @@ import { pic } from './help-pictures.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'shogi.settings';
 const RESULT_DELAY_MS = 900;
@@ -85,7 +86,8 @@ export default class UI {
             settings: [
                 { key: 'clock', label: '持ち時間', options: CLOCK_OPTIONS },
                 { key: 'handicap', label: '駒落ち', options: HANDICAP_IDS.map(value => ({ value, label: handicapLabel(value) })) },
-                { key: 'giver', label: '駒を落とす側', options: [{ value: 'host', label: 'ホスト' }, { value: 'guest', label: '相手' }] }
+                { key: 'giver', label: '駒を落とす側', options: [{ value: 'host', label: 'ホスト' }, { value: 'guest', label: '相手' }] },
+                cpuLevelSetting()
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),

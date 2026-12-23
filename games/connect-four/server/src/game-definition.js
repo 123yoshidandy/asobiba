@@ -6,7 +6,7 @@
  * 四目並べに隠す情報も乱数もない。赤が先手で、赤の席は create に渡される firstSeat（毎回ランダム）で決まる。待った（1手戻す）は、ローカルの対戦だけにする
  *
  * 協力（ロビーの設定 team が coop）：部屋は人2人のままで、相手の CPU は部屋の席にせず、ゲームの3つ目の席に足す。
- * ゲームの席 0・1 は部屋の席と同じ。部屋を出た人の席は CPU（ふつう）が引き継ぐ。記録は、ふたりに同じ結果が付く。
+ * ゲームの席 0・1 は部屋の席と同じ。部屋を出た人の席は CPU が引き継ぐ（相手の CPU も引き継ぐ CPU も、ロビーで選んだ強さ）。記録は、ふたりに同じ結果が付く。
  * 協力の先手は first（random・team・cpu。対戦では使わない）
  *
  * ロビーの設定：盤の大きさ（size。'5x4'・'7x6'・'8x7'。既定 '7x6'）と遊び方（rule。'normal'・'misere'。既定 normal）
@@ -16,16 +16,12 @@
 import Game, { PLAYERS, COMMAND_FIELDS, RULES, normalizeOptions } from '../../public/js/game.js';
 import { BOARD_SIZES, DEFAULT_SIZE } from '../../public/js/rules.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
-import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
+import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
+import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
-export default {
-    minPlayers: PLAYERS,
-    maxPlayers: PLAYERS,
-    allowCpu: true,
-
-    // ロビーで決める盤の大きさ（BOARD_SIZES の名前）と遊び方（RULES の名前）
-    settings: {
+// ロビーで決める盤の大きさ（BOARD_SIZES の名前）と遊び方（RULES の名前）
+const level = levelSettings(normalizeLevel, {
+    base: {
         defaults: () => ({ size: DEFAULT_SIZE, rule: 'normal', team: 'versus', first: 'random' }),
         validate: (patch, current) => ({
             size: Object.hasOwn(BOARD_SIZES, patch?.size) ? patch.size : current?.size ?? DEFAULT_SIZE,
@@ -33,9 +29,18 @@ export default {
             team: ['versus', 'coop'].includes(patch?.team) ? patch.team : current?.team ?? 'versus',
             first: ['random', 'team', 'cpu'].includes(patch?.first) ? patch.first : current?.first ?? 'random'
         })
-    },
+    }
+});
 
-    // 部屋の CPU は「ふつう」で打つ。乱数は使わない
+export default {
+    minPlayers: PLAYERS,
+    maxPlayers: PLAYERS,
+    allowCpu: true,
+
+    // ロビーの設定（CPU の強さは levelSettings が足す）
+    settings: level,
+
+    // 部屋の CPU の強さは、ロビーで選ぶ（強さのない部屋は「ふつう」）。乱数は使わない
     // 先手（赤）の席は beginMatch が決めた firstSeat（毎回ランダム）。席順は変えない
     create: ({ players, firstSeat, settings }) => {
         const coop = settings?.team === 'coop';
@@ -46,7 +51,7 @@ export default {
             ...(settings?.rule === 'misere' ? { misere: true } : {})
         };
         const roster = coop ? [...players, { name: 'CPU', isCPU: true }] : players;
-        return new Game(roster.map(p => ({ ...p, cpuLevel: p.isCPU ? 'normal' : null })), normalizeOptions(options));
+        return new Game(level.players(roster, settings), normalizeOptions(options));
     },
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
@@ -84,7 +89,7 @@ export default {
         progress: (game) => game.commands.length
     },
 
-    // 対戦中に部屋を出た人の席は、CPU（ふつう）が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
+    // 対戦中に部屋を出た人の席は、CPU（ロビーで選んだ強さ）が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
     // 切断は戻ってくるかもしれないので待つ
-    onPlayerGone: cpuTakesOver({ cpuLevel: 'normal' })
+    onPlayerGone: level.takeover()
 };

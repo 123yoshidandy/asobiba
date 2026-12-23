@@ -24,7 +24,7 @@ describe('オンライン対戦（五目並べ）', () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['あお', 'あか']);
         await a.send('setSettings', { settings: { size: '10' } });
-        expect(b.last('lobby').settings).toEqual({ size: '10', clock: 'none', variant: 'standard', swap: 'off', field: 'plain', team: 'versus', first: 'random' });
+        expect(b.last('lobby').settings).toEqual({ size: '10', clock: 'none', variant: 'standard', swap: 'off', field: 'plain', team: 'versus', first: 'random', level: 'normal' });
         await a.send('start');
         expect(b.last('state').view.size).toBe(10);
     });

@@ -15,29 +15,34 @@
 
 import Game, { PLAYERS, COMMAND_FIELDS, CLOCK_PRESETS, clockOption } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
+import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
 import { HANDICAPS } from '../../public/js/rules.js';
-import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
+import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
 const GIVERS = ['host', 'guest'];   // 駒を落とす側
 const isHandicap = (value) => value === 'none' || Object.hasOwn(HANDICAPS, value);
 
-export default {
-    minPlayers: PLAYERS,
-    maxPlayers: PLAYERS,
-    allowCpu: true,
-
-    // ロビーで決める持ち時間（CLOCK_PRESETS の名前。既定はなし）と、駒落ち（HANDICAPS の名前。既定は平手）・駒を落とす側
-    settings: {
+// ロビーで決める持ち時間（CLOCK_PRESETS の名前。既定はなし）と、駒落ち（HANDICAPS の名前。既定は平手）・駒を落とす側
+const level = levelSettings(normalizeLevel, {
+    base: {
         defaults: () => ({ clock: 'none', handicap: 'none', giver: 'host' }),
         validate: (patch, current) => ({
             clock: Object.hasOwn(CLOCK_PRESETS, patch?.clock) ? patch.clock : current?.clock ?? 'none',
             handicap: isHandicap(patch?.handicap) ? patch.handicap : current?.handicap ?? 'none',
             giver: GIVERS.includes(patch?.giver) ? patch.giver : current?.giver ?? 'host'
         })
-    },
+    }
+});
 
-    // 部屋の CPU は「ふつう」で指す。乱数は使わない
+export default {
+    minPlayers: PLAYERS,
+    maxPlayers: PLAYERS,
+    allowCpu: true,
+
+    // ロビーの設定（CPU の強さは levelSettings が足す）
+    settings: level,
+
+    // 部屋の CPU の強さは、ロビーで選ぶ（強さのない部屋は「ふつう」）。乱数は使わない
     create: ({ players, settings, now }) => {
         const clock = clockOption(settings?.clock);
         const handicap = settings?.handicap;
@@ -45,7 +50,7 @@ export default {
             ...(clock ? { clock } : {}),
             ...(handicap && handicap !== 'none' ? { handicap, upper: settings.giver === 'guest' ? 1 : 0 } : {})
         };
-        const game = new Game(players.map(p => ({ ...p, cpuLevel: p.isCPU ? 'normal' : null })), options);
+        const game = new Game(level.players(players, settings), options);
         game.turnStartedAt = now ?? 0;
         return game;
     },
@@ -117,7 +122,7 @@ export default {
         progress: (game) => game.commands.length
     },
 
-    // 対局中に部屋を出た人の席は、CPU（ふつう）が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
+    // 対局中に部屋を出た人の席は、CPU（ロビーで選んだ強さ）が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
     // 切断は戻ってくるかもしれないので待つ
-    onPlayerGone: cpuTakesOver({ cpuLevel: 'normal' })
+    onPlayerGone: level.takeover()
 };
