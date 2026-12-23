@@ -5,8 +5,9 @@
  *
  * 端末から受け付ける操作
  *   { action: 'getSharedDecks' }                     今の共有デッキを返す
- *   { action: 'createSharedDeck', name, cards }      新しく作る（返事の created に、作ったデッキのID）
- *   { action: 'saveSharedDeck', id, name, cards }    編集を保存する
+ *   { action: 'createSharedDeck', name, cards, format }      新しく作る（返事の created に、作ったデッキのID）
+ *   { action: 'saveSharedDeck', id, name, cards, format }    編集を保存する
+ *     format は、エクストラのときだけ 'extra'（ない・ほかの値はスタンダード。前の版の画面は送らない）
  *   { action: 'resetSharedDeck', id }                初期の内容（構築済みはコードの中身、作ったものは作ったときの中身）に戻す
  *   { action: 'deleteSharedDeck', id }               削除する（最後の1つは消せない）
  * 作る・保存するのは、60枚の決まりに合うときだけ
@@ -17,13 +18,14 @@
  * 受け付けられないときは { type: 'sharedDecksError', message } を返す
  *
  * 保存の形（store。キーはデッキのID）
- *   構築済みを変えた：{ name, cards, updatedAt }
+ *   構築済みを変えた：{ name, cards, updatedAt }（エクストラは、name・cards と一緒に format: 'extra'。ほかの形も同じ）
  *   構築済みを消した：{ deleted: true, updatedAt }
  *   作った：{ name, cards, initial: { name, cards }, createdAt, updatedAt }（消したら項目ごと消す）
  */
 
 import { DECKS, expandDeck } from '../../public/js/decks.js';
 import { validateDeck } from '../../public/js/deck-rules.js';
+import { normalizeFormat } from '../../public/js/regulation.js';
 
 const ACTIONS = new Set(['getSharedDecks', 'createSharedDeck', 'saveSharedDeck', 'resetSharedDeck', 'deleteSharedDeck']);
 const MAX_MESSAGE_LENGTH = 8192;
@@ -56,9 +58,9 @@ export function createSharedDecks(store, { now = () => Date.now(), newId = newSh
         for (const [id, entry] of Object.entries(entries)) {
             if (BUILT_IN.has(id)) {
                 if (entry.deleted) deleted.push(id);
-                else decks[id] = { name: entry.name, cards: entry.cards, updatedAt: entry.updatedAt, edited: true };
+                else decks[id] = { ...deckOf(entry), updatedAt: entry.updatedAt, edited: true };
             } else if (entry.initial) {
-                decks[id] = { name: entry.name, cards: entry.cards, createdAt: entry.createdAt, updatedAt: entry.updatedAt, edited: !sameDeck(entry, entry.initial) };
+                decks[id] = { ...deckOf(entry), createdAt: entry.createdAt, updatedAt: entry.updatedAt, edited: !sameDeck(entry, entry.initial) };
             }
         }
         return { type: 'sharedDecks', decks, deleted, ...extra };
@@ -88,7 +90,7 @@ export function createSharedDecks(store, { now = () => Date.now(), newId = newSh
         if (message.action === 'saveSharedDeck') {
             const deck = checkedDeck(message, builtIn?.name ?? entry.name);
             if (typeof deck === 'string') return fail(deck);
-            const next = { ...entry, ...deck, updatedAt: now() };
+            const next = { ...withoutFormat(entry), ...deck, updatedAt: now() };
             await store.put(id, next);
             return reply({ ...entries, [id]: next });
         }
@@ -99,7 +101,7 @@ export function createSharedDecks(store, { now = () => Date.now(), newId = newSh
                 const { [id]: _, ...rest } = entries;
                 return reply(rest);
             }
-            const next = { ...entry, ...entry.initial, updatedAt: now() };
+            const next = { ...withoutFormat(entry), ...entry.initial, updatedAt: now() };
             await store.put(id, next);
             return reply({ ...entries, [id]: next });
         }
@@ -119,18 +121,29 @@ export function createSharedDecks(store, { now = () => Date.now(), newId = newSh
     };
 }
 
-// 名前とカードを確かめて { name, cards } を返す。だめなら理由の文
+// 保存した項目から、デッキの中身だけを取り出す
+function deckOf({ name, cards, format }) {
+    return { name, cards, ...(format === 'extra' ? { format } : {}) };
+}
+
+// format は「エクストラのときだけ持つ」ので、上書きする前に外す
+function withoutFormat({ format, ...entry } = {}) {
+    return entry;
+}
+
+// 名前とカードを確かめて { name, cards, format? } を返す。だめなら理由の文
 function checkedDeck(message, fallbackName = 'デッキ') {
     const cards = cleanCards(message.cards);
     if (!cards) return 'デッキの中身を読めませんでした';
-    const problem = validateDeck(expandDeck({ cards }));
+    const format = normalizeFormat(message.format);
+    const problem = validateDeck(expandDeck({ cards }), format);
     if (problem) return problem;
     const name = String(message.name ?? '').trim().slice(0, MAX_NAME_LENGTH) || fallbackName;
-    return { name, cards };
+    return deckOf({ name, cards, format });
 }
 
 function sameDeck(a, b) {
-    if (a.name !== b.name) return false;
+    if (a.name !== b.name || a.format !== b.format) return false;
     const keys = Object.keys(a.cards);
     return keys.length === Object.keys(b.cards).length && keys.every(id => a.cards[id] === b.cards[id]);
 }

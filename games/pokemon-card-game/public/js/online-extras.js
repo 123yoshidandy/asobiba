@@ -30,8 +30,9 @@ export function attachOnlineExtras(controller, { getDeck, getFormat = () => 'sta
             rejected = 0;
         }
         const fallback = rejected >= 1;
-        const cards = fallback ? expandDeck(DECKS[0]) : getDeck();
-        const format = fallback ? 'standard' : getFormat();
+        const spare = DECKS.find(deck => deck.format !== 'extra') ?? DECKS[0];
+        const cards = fallback ? expandDeck(spare) : getDeck();
+        const format = fallback ? (spare.format ?? 'standard') : getFormat();
         // 送れたときだけ「送った」と覚える（接続が切れていたら、つながり直して状態が届いたときに送る）
         if (controller.send({ type: 'deck', cards, ...(format === 'extra' ? { format } : {}) })) sentFor = matchId;
     };

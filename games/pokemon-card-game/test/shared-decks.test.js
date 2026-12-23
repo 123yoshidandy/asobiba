@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { createSharedDecks, parseSharedDeckMessage, MemorySharedDeckStore } from '../server/src/shared-decks.js';
 import { applySharedDecks } from '../public/js/shared-decks.js';
 import { DECKS } from '../public/js/decks.js';
+import { CARDS } from '../public/js/card-data.js';
 
 const BUILT_INS = [...DECKS];
 const setup = () => {
@@ -120,5 +121,43 @@ describe('共有デッキ（画面）', () => {
         applySharedDecks({}, []);
         expect(DECKS).toEqual(BUILT_INS);
         expect(first.edited).toBe(false);
+    });
+});
+
+describe('エクストラの共有デッキ', () => {
+    // 構築済みの1枚を、エクストラにしかないトレーナーズに差し替える
+    const extraCard = Object.values(CARDS).find(card => card.kind === 'trainer' && card.regulation === 'F' && card.supported).id;
+    const [anyId, count] = Object.entries(first.cards).find(([id]) => CARDS[id].kind === 'trainer');
+    const extraCards = { ...first.cards, [anyId]: count - 1, [extraCard]: 1 };
+    if (count === 1) delete extraCards[anyId];
+
+    afterEach(() => applySharedDecks());
+
+    it('format が extra のときだけ保存でき、画面にも format が届く', async () => {
+        const handle = setup();
+        expect((await handle({ action: 'createSharedDeck', name: 'x', cards: extraCards })).type).toBe('sharedDecksError');
+        const reply = await handle({ action: 'createSharedDeck', name: 'x', cards: extraCards, format: 'extra' });
+        expect(reply.decks['shared-1']).toMatchObject({ format: 'extra', edited: false });
+        applySharedDecks(reply.decks);
+        expect(DECKS.at(-1).format).toBe('extra');
+    });
+
+    it('スタンダードに保存し直す・初期に戻すと、format は残らない・元に戻る', async () => {
+        const handle = setup();
+        await handle({ action: 'createSharedDeck', name: 'x', cards: extraCards, format: 'extra' });
+        const saved = await handle({ action: 'saveSharedDeck', id: 'shared-1', name: 'x', cards: first.cards });
+        expect(saved.decks['shared-1']).not.toHaveProperty('format');
+        expect(saved.decks['shared-1'].edited).toBe(true);
+        const reset = await handle({ action: 'resetSharedDeck', id: 'shared-1' });
+        expect(reset.decks['shared-1']).toMatchObject({ format: 'extra', edited: false });
+    });
+
+    it('構築済みデッキもエクストラにでき、初期に戻すとスタンダードに戻る', async () => {
+        const handle = setup();
+        const reply = await handle({ action: 'saveSharedDeck', id: first.id, cards: extraCards, format: 'extra' });
+        applySharedDecks(reply.decks);
+        expect(DECKS[0].format).toBe('extra');
+        applySharedDecks((await handle({ action: 'resetSharedDeck', id: first.id })).decks);
+        expect(DECKS[0]).not.toHaveProperty('format');
     });
 });

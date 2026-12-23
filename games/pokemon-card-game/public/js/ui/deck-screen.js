@@ -297,9 +297,7 @@ export default class DeckScreens {
         const found = this.store.find(deckId);
         if (!found) return this.showList();
         this.shared = this.store.all().some(deck => deck.shared && deck.id === deckId);
-        this.deck = this.shared ? { id: found.id, name: found.name, cards: { ...found.cards } } : found;
-        // エクストラは、自作のデッキだけ（共有デッキはスタンダード）
-        $('deck-extra').hidden = this.shared;
+        this.deck = this.shared ? { id: found.id, name: found.name, cards: { ...found.cards }, ...(found.format === 'extra' ? { format: 'extra' } : {}) } : found;
         this.untouched = this.shared ? JSON.stringify(this.deck) : null;
         // 共有デッキは、最後の1つだけは消せない（サーバーも断る）
         $('deck-delete').hidden = this.shared && this.store.all().filter(deck => deck.shared).length <= 1;
@@ -329,14 +327,14 @@ export default class DeckScreens {
 
     // エクストラの ON/OFF。OFF にできるのは、エクストラのカード（E〜G）が入っていないとき
     toggleExtra() {
-        if (this.shared) return;
         const turnOn = normalizeFormat(this.deck.format) !== 'extra';
         if (!turnOn && Object.keys(this.deck.cards).some(id => EXTRA_MARKS.includes(getCard(id).regulation))) {
             this.handlers.toast('エクストラのカード（マーク E〜G）が入っているので、OFF にできません');
             return;
         }
         const { format, ...rest } = this.deck;
-        this.deck = this.store.save(turnOn ? { ...rest, format: 'extra' } : rest);
+        const next = turnOn ? { ...rest, format: 'extra' } : rest;
+        this.deck = this.shared ? next : this.store.save(next);
         // OFF にしたら、E〜G のマークでのしぼりこみは外す
         if (!turnOn) Object.values(this.filters).forEach(filters => { filters.mark = (filters.mark ?? []).filter(mark => !EXTRA_MARKS.includes(mark)); });
         this.renderExtraButton();
