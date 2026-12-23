@@ -4,7 +4,7 @@
  * やさしいは 6×6、ふつうは 8×8、むずかしいは 9×9（どれも上の1行と左の1列は和の黒いマス）
  */
 
-import { generate, countSolutions, layout, validPuzzle, initialCandidates, narrow, findPlacement, bitCount, SPECS } from './logic.js';
+import { generate, countSolutions, layout, validPuzzle, initialCandidates, narrow, findPlacement, bitCount, SPECS, digitsOf } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
 import { randomInt } from '../../random.js';
@@ -118,10 +118,10 @@ const kakuro = {
             const names = cellRuns[step.cell].filter(r => r >= 0).map(r => runName(runs[r])).join('と');
             return show(step.cell, step.value, `${names}の組み合わせから、このマスは ${step.value} だけです`);
         }
-        if (step) return show(step.cell, step.value, `${runName(step.run)}には ${step.value} が必ず入り、入れるのはこのマスだけです`);
+        if (step) return show(step.cell, step.value, `${runName(step.run)}には ${step.value} が必ず入り、入れるのはこのマスだけです（このマスの候補：${digitsOf(cand[step.cell]).join('・')}）`);
         let best = -1;
         whites.forEach(cell => { if (!values[cell] && (best < 0 || bitCount(cand[cell]) < bitCount(cand[best]))) best = cell; });
-        return show(best, answer[best], `${cellName(puzzle, best)}は ${answer[best]} です`);
+        return { ...show(best, answer[best], `${cellName(puzzle, best)}は ${answer[best]} です（候補：${digitsOf(cand[best]).join('・')}）`), answerOnly: true };
     },
 
     // 試験用：でたらめな1手
