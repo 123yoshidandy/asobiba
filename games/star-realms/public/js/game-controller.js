@@ -25,6 +25,7 @@ const saveSlot = createSaveSlot(SAVE_KEY, {
 });
 
 export const loadSavedGame = () => saveSlot.load();
+export const peekSavedGame = () => saveSlot.peek();   // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
 export const clearSavedGame = () => saveSlot.clear();
 
 export default class LocalGameController {

@@ -11,7 +11,7 @@
 
 import { SIZE, SENTE, GOTE, HAND_TYPES, PROMOTE, HANDICAPS, sideOf, typeOf } from './rules.js';
 import { KAN, PIECE_NAME, squareName, sideNames, sideMarks } from './notation.js';
-import LocalGameController, { loadSavedGame, clearSavedGame, CPU_MOVE_MS } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_MOVE_MS } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
@@ -22,7 +22,7 @@ import { symbolsSvg, pieceHtml } from './art.js';
 import { pic } from './help-pictures.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 
 const SETTINGS_KEY = 'shogi.settings';
 const RESULT_DELAY_MS = 900;
@@ -115,7 +115,7 @@ export default class UI {
         this.stopGame();
         $('#screen-game').hidden = true;
         $('#screen-title').hidden = false;
-        $('#resume').hidden = !loadSavedGame();
+        $('#resume').hidden = !peekSavedGame();
         $('#online-button').hidden = !this.online.available;
         this.renderSetup();
     }
@@ -214,6 +214,10 @@ export default class UI {
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
+            else {
+                notifyBrokenSave();
+                this.showTitle();
+            }
         });
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#again').addEventListener('click', () => {
