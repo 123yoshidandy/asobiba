@@ -137,6 +137,18 @@ export function collectNews(news, events, seats) {
     return news;
 }
 
+// 終局の点の内訳（それぞれの点。合計は result.points と同じになる）
+export function pointBreakdown(view, seat) {
+    const count = (type) => view.buildings.filter(b => b?.owner === seat && b.type === type).length;
+    return {
+        settlement: count('settlement'),
+        city: count('city') * 2,
+        longestRoad: view.longestRoad === seat ? 2 : 0,
+        largestArmy: view.largestArmy === seat ? 2 : 0,
+        victoryPoint: (view.players[seat].devCards ?? []).filter(c => c.type === 'victoryPoint').length
+    };
+}
+
 // 画面で使いやすいよう、自分・手番の人・自分の番かどうか・自分が操作すべきことを足す
 export function hydrateGameView(view) {
     const me = view.players.find(player => player.id === view.viewerId) ?? null;
