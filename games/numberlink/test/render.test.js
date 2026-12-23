@@ -45,7 +45,8 @@ function mount(paths = [[], []]) {
     const fire = (type, cell) => board.listeners[type]({ type, button: 0, pointerId: 1, clientX: (cell % 3) * 10 + 5, clientY: Math.floor(cell / 3) * 10 + 5, preventDefault() {} });
     // 盤面の座標（マスの大きさを1）で指を動かす
     const at = (type, x, y) => board.listeners[type]({ type, button: 0, pointerId: 1, clientX: x * 10, clientY: y * 10, preventDefault() {} });
-    return { inputs, fire, at, state: () => state };
+    const note = () => container.children[0].children[1].textContent;
+    return { inputs, fire, at, note, state: () => state };
 }
 
 describe('ナンバーリンクのなぞり', () => {
@@ -96,6 +97,17 @@ describe('ナンバーリンクのなぞり', () => {
         fire('pointermove', 7);
         fire('pointerup', 7);
         expect(inputs).toEqual([{ type: 'path', pair: 1, cells: [8, 7] }]);
+    });
+
+    it('すべてつないでも空きマスがあるときは、残りの数を知らせる', () => {
+        const { note, fire } = mount([[0, 1, 2], []]);
+        expect(note()).toBeFalsy();
+        fire('pointerdown', 3);
+        fire('pointermove', 4);
+        fire('pointermove', 5);
+        fire('pointermove', 8);
+        fire('pointerup', 8);
+        expect(note()).toBe('線の通らないマスがあと2つあります');
     });
 
     it('数字を押して離すと、その線を消す', () => {

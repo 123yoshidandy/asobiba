@@ -9,12 +9,16 @@ import { injectStyle, el, svg, observeSize, cellAt, cellsBetween } from '../comm
 import { endGrid, isAdjacent, layPath } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
+// 盤の下の一言の高さ（出ていないときも空けておき、盤を動かさない）
+const NOTE_HEIGHT = 20;
+
 const CSS = `
-.nlink { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; }
+.nlink { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; height: 100%; }
 .nlink svg { display: block; touch-action: none; cursor: pointer; }
 .nlink .bg { fill: var(--cell-bg); stroke: var(--ink); stroke-width: 2; }
 .nlink .grid { stroke: var(--line); stroke-width: 1; }
 .nlink .cell-mark { fill: transparent; }
+.nlink .cell-mark.empty { fill: var(--ink); fill-opacity: .12; }
 .nlink .cell-mark.recommended { fill: var(--hint-fill); stroke: var(--hint); stroke-width: 2; }
 .nlink .path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .nlink .path.error { stroke-dasharray: 2 6; }
@@ -22,6 +26,7 @@ const CSS = `
 .nlink .hint-path { fill: none; stroke: var(--hint); stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 7; opacity: .9; }
 .nlink .end circle { stroke: var(--paper); stroke-width: 2; }
 .nlink .end text { fill: #fff; font-weight: 800; text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; pointer-events: none; }
+.nlink .note { flex: none; margin: 0; height: ${NOTE_HEIGHT}px; line-height: ${NOTE_HEIGHT}px; font-size: 13px; color: var(--ink-soft); white-space: nowrap; }
 .nlink.solved .bg { stroke: var(--accent-strong); }
 `;
 
@@ -40,6 +45,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const root = el('div', { class: 'nlink' });
     const board = svg('svg', { viewBox: `0 0 ${w} ${h}`, role: 'img', 'aria-label': '盤面' });
     root.append(board);
+    const note = readOnly ? null : el('p', { class: 'note', 'aria-live': 'polite' });
+    if (note) root.append(note);
     container.replaceChildren(root);
 
     const center = (cell) => [(cell % w) + 0.5, Math.floor(cell / w) + 0.5];
@@ -71,10 +78,13 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     }));
 
     const stopObserving = observeSize(container, ({ width, height }) => {
-        const cell = Math.floor(Math.min(width / w, height / h, 64));
+        const cell = Math.floor(Math.min(width / w, (height - (readOnly ? 0 : NOTE_HEIGHT + 4)) / h, 64));
         board.setAttribute('width', cell * w);
         board.setAttribute('height', cell * h);
     });
+
+    // 線が両端までつながっているか
+    const connected = (path, pair) => path.length > 1 && path.includes(ends[pair][0]) && path.includes(ends[pair][1]);
 
     const paint = () => {
         // なぞっている間は、下書きの線を引いた形（重なるほかの線は切れる）を描く。数字を押しただけなら、今の線のまま
@@ -91,7 +101,17 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         pathLayer.replaceChildren(...lines);
         const highlight = decoration.highlight ?? [];
         const lit = new Set(highlight);
-        marks.forEach((mark, i) => mark.classList.toggle('recommended', lit.has(i)));
+        // すべての数字がつながったのに、線の通らないマスがあるときは、そのマスに印を付けて数を知らせる
+        const empty = new Set();
+        if (state.paths.every((path, pair) => connected(path, pair))) {
+            const used = new Set(state.paths.flat());
+            for (let i = 0; i < w * h; i++) if (!used.has(i)) empty.add(i);
+        }
+        if (note) note.textContent = empty.size ? `線の通らないマスがあと${empty.size}つあります` : '';
+        marks.forEach((mark, i) => {
+            mark.classList.toggle('recommended', lit.has(i));
+            mark.classList.toggle('empty', empty.has(i));
+        });
         hintLayer.replaceChildren(...(highlight.length > 1 ? [svg('polyline', { class: 'hint-path', points: pointsOf(highlight), 'stroke-width': 0.14 })] : []));
         root.classList.toggle('solved', Boolean(decoration.solved));
     };
@@ -213,9 +233,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     };
     board.addEventListener('pointerup', finish);
     board.addEventListener('pointercancel', finish);
-
-    // 線が両端までつながっているか
-    const connected = (path, pair) => path.length > 1 && path.includes(ends[pair][0]) && path.includes(ends[pair][1]);
 
     paint();
     return {
