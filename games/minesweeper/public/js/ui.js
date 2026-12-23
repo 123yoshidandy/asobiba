@@ -255,6 +255,7 @@ export default class UI {
         this.els.levelNote.textContent = `${spec.cols}×${spec.rows}・地雷 ${spec.mines}`;
         this.els.noguess.setAttribute('aria-checked', String(noGuess));
         this.els.resume.hidden = !this.freeSave();
+        this.els.start.className = this.els.resume.hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
         const key = jstDateKey();
         const { status, entry } = dailyStatus(load('daily'), key, level);
         const note = { new: '', playing: '・途中', done: entry?.done ? `・済 ${formatTime(entry.done.ms)}` : '' }[status];

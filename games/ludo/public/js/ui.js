@@ -191,6 +191,7 @@ export default class UI {
         this.autoTimer = null;
         this.renderSettings();
         $('resume').hidden = !peekSavedGame();
+        $('start').className = $('resume').hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
         $('online-button').hidden = !this.online.available;
         $('screen-game').hidden = true;
         $('screen-title').hidden = false;

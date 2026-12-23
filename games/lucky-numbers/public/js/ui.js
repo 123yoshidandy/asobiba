@@ -79,6 +79,7 @@ export default class UI {
         this.setLevel(setup.level);
         // 途中のローカル対戦があれば「続きから」を出す
         $('resume').classList.toggle('hidden', !peekSavedGame());
+        $('start-local').classList.toggle('primary', $('resume').classList.contains('hidden')); // 途中の対局があるときは「続きから」が主
         this.showScreen('setup');
     }
 

@@ -96,6 +96,7 @@ export default class UI {
         $('record').textContent = bestText(this.stats, this.settings.mode, this.settings.stage);
         const resume = normalizeResume(load('resume'));
         $('continue').hidden = !resume;
+        $('start').className = resume ? 'btn secondary' : 'btn primary'; // 途中の対局があるときは「続きから」が主
         if (resume) $('continue').textContent = `続きから（${MODE_NAMES[resume.mode]}${resume.mode === 'mission' ? ` ${resume.stage} 面` : ''}）`;
     }
 
