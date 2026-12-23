@@ -7,7 +7,7 @@
  * 待った（1手戻す）は、ローカルの対戦だけにする
  *
  * 協力（ロビーの設定 team が coop）：部屋は人2人のままで、相手の CPU は部屋の席にせず、ゲームの3つ目の席に足す。
- * ゲームの席 0・1 は部屋の席と同じ。部屋を出た人の席は CPU（ふつう）が引き継ぐ。記録は、ふたりに同じ結果が付く
+ * ゲームの席 0・1 は部屋の席と同じ。部屋を出た人の席は CPU が引き継ぐ（相手の CPU も引き継ぐ CPU も、ロビーで選んだ強さ）。記録は、ふたりに同じ結果が付く
  *
  * 持ち時間（ロビーの設定 clock）：時刻はサーバーが決める
  * - 手番が始まった時刻（turnStartedAt。サーバーの時刻）を記録と一緒に保存し、操作が届いた時刻との差を、その手にかかった時間にする
@@ -19,11 +19,9 @@
 import Game, { PLAYERS, COMMAND_FIELDS, CLOCK_PRESETS, VARIANTS, normalizeOptions, clockOption } from '../../public/js/game.js';
 import { SIZES, FIELDS } from '../../public/js/rules.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
-import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
+import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
+import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
-// 部屋の CPU は「ふつう」で打つ
-const ROOM_CPU_LEVEL = 'normal';
 const DEFAULT_SIZE = '15';
 
 // 盤の形を確かめて足す。重力と消える石は組み合わせないので、あとから選んだ方を残す
@@ -36,16 +34,10 @@ function withField(patch, current, settings) {
     return { ...settings, field };
 }
 
-export default {
-    minPlayers: PLAYERS,
-    maxPlayers: PLAYERS,
-    allowCpu: true,
-    // 乱数は先手（黒）の席を決めるだけで、隠れた情報も先の乱数もない
-    perfectInformation: true,
-
-    // ロビーで決める盤の大きさ（文字で持つ。'15'・'10'）と持ち時間（CLOCK_PRESETS の名前。既定はなし）と遊び方（VARIANTS の名前。既定はふつう）
-    // とスワップ（'off'・'on'。既定は off。黒の最初の1手のあと、白が色を入れ替えられる。入れ替えは操作 swap として記録に残る）
-    settings: {
+// ロビーで決める盤の大きさ（文字で持つ。'15'・'10'）と持ち時間（CLOCK_PRESETS の名前。既定はなし）と遊び方（VARIANTS の名前。既定はふつう）
+// とスワップ（'off'・'on'。既定は off。黒の最初の1手のあと、白が色を入れ替えられる。入れ替えは操作 swap として記録に残る）
+const level = levelSettings(normalizeLevel, {
+    base: {
         // team（versus・coop）と、協力の先手 first（random・team・cpu。対戦では使わない）
         defaults: () => ({ size: DEFAULT_SIZE, clock: 'none', variant: 'standard', swap: 'off', field: 'plain', team: 'versus', first: 'random' }),
         validate: (patch, current) => withField(patch, current, {
@@ -56,7 +48,18 @@ export default {
             team: ['versus', 'coop'].includes(patch?.team) ? patch.team : current?.team ?? 'versus',
             first: ['random', 'team', 'cpu'].includes(patch?.first) ? patch.first : current?.first ?? 'random'
         })
-    },
+    }
+});
+
+export default {
+    minPlayers: PLAYERS,
+    maxPlayers: PLAYERS,
+    allowCpu: true,
+    // 乱数は先手（黒）の席を決めるだけで、隠れた情報も先の乱数もない
+    perfectInformation: true,
+
+    // ロビーの設定（CPU の強さは levelSettings が足す）
+    settings: level,
 
     // 黒の席はサーバーの乱数で決める（シードをオプションに残し、記録から同じ席を再現する）
     create: ({ players, settings, random, now }) => {
@@ -76,7 +79,7 @@ export default {
             checked = normalizeOptions({ seed, field, ...(clock ? { clock } : {}), variant, ...(swap ? { swap } : {}), ...teamOptions });
         }
         const roster = coop ? [...players, { name: 'CPU', isCPU: true }] : players;
-        const game = new Game(roster.map(p => ({ ...p, cpuLevel: p.isCPU ? ROOM_CPU_LEVEL : null })), checked);
+        const game = new Game(level.players(roster, settings), checked);
         game.turnStartedAt = now ?? 0;
         return game;
     },
@@ -151,7 +154,7 @@ export default {
         progress: (game) => game.commands.length
     },
 
-    // 対戦中に部屋を出た人の席は、CPU（ふつう）が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
+    // 対戦中に部屋を出た人の席は、CPU（ロビーで選んだ強さ）が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
     // CPU になったことは記録（players）に残るので、保存して読み直しても CPU のまま。切断は戻ってくるかもしれないので待つ
-    onPlayerGone: cpuTakesOver({ cpuLevel: ROOM_CPU_LEVEL })
+    onPlayerGone: level.takeover()
 };

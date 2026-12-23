@@ -20,6 +20,7 @@ import { getServerUrl } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const GAME = 'reversi';
 
@@ -80,7 +81,8 @@ export default class UI {
                 { key: 'size', label: '盤の大きさ', options: SIZES.map(n => ({ value: String(n), label: `${n}×${n}` })) },
                 { key: 'rule', label: '遊び方', options: Object.entries(RULES).map(([value, r]) => ({ value, label: r.label })) },
                 { key: 'opening', label: '最初の配置', options: [{ value: 'standard', label: 'ふつう' }, { value: 'random', label: 'ランダム' }] },
-                { key: 'holes', label: '穴あき', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] }
+                { key: 'holes', label: '穴あき', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] },
+                cpuLevelSetting()
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
@@ -346,7 +348,7 @@ export default class UI {
             <p>どちらの番かは、盤の上の名前の欄に出ます。相談は声でどうぞ。先手・後手と CPU の強さは、CPU との対局と同じように選べます（オンラインの CPU は「ふつう」、先手は「協力の先手」で選びます）。</p>
             <p>オンラインで片方が部屋を出ると、その人の代わりを CPU が続けます。</p>
             <h3>CPU の強さ</h3>
-            <p>やさしい・ふつう・つよい・とてもつよい の4つ。強いほど先の手まで読み、終盤は最後まで読み切ります。</p>`;
+            <p>やさしい・ふつう・つよい の3つ。強いほど先の手まで読み、終盤は最後まで読み切ります。</p>`;
     }
 
     // ---- ゲーム画面 ----
