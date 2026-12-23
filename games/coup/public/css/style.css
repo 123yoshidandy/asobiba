@@ -296,6 +296,7 @@ button {
 }
 @keyframes blink { 50% { opacity: .3; } }
 .op-head { display: flex; align-items: center; gap: 5px; min-width: 0; padding-right: 10px; }
+.opponent.thinking .op-head { padding-right: 16px; } /* 考え中の印がコインに重ならないように */
 .op-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; font-weight: 800; }
 .op-cards { display: flex; gap: 3px; }
 .say {
