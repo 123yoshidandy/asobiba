@@ -8,12 +8,12 @@
  *
  * 操作：
  * - 攻める・足す：手札を選んで「出す」（最初は同じ数字だけ。足すときは、場にある数字）。足さないなら「おわり」
- * - 守る：手札を押すと、受けられる札が1つならすぐ受ける（複数なら、そのあと場の札を押す）。受けられないなら「引き取る」
+ * - 守る：手札を押して選び、受けられる札が1つならもう一度押して受ける（複数なら、そのあと場の札を押す）。受けられないなら「引き取る」
  */
 
 import { MIN_PLAYERS, MAX_PLAYERS, TRANSFERS, normalizeTransfer, rankOf, beats, suitOf, transferBlock } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
-import { placeText } from './game-view.js';
+import { placeText, roundText, defendTap } from './game-view.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
@@ -30,6 +30,7 @@ const SETTINGS_KEY = 'durak.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 900, attack: 750, defend: 650, transfer: 800, round: 1300 };
+const GUARD_MS = 450; // ボタンや札の意味が入れ替わった直後の二度押しを、受け付けない間
 // 1列に並べる手札の最大枚数（これより多いときは、重ねて2列・3列にする）
 const ROW_MAX = 14;
 const FLY_SIZE = { width: 40, height: 56 };
@@ -63,6 +64,8 @@ export default class UI {
         this.timer = null;
         this.lastSeq = 0;
         this.sel = new Set();   // 選んだ手札の場所
+        this.guardUntil = 0;    // これより前の指やマウスの押しは、受け・引き取る・出す・おわりにしない
+        this.roundNote = '';    // 直前の攻めがどう終わったか（次の札が出るまで場に出す）
         this.hint = null;
         this.logLines = [];
         this.logSeen = 0;
@@ -132,6 +135,8 @@ export default class UI {
         this.sel = new Set();
         this.queue = [];
         this.couldAct = false;
+        this.guardUntil = 0;
+        this.roundNote = '';
         this.logLines = [];
         this.logSeen = 0;
         this.view = this.controller.getView();
@@ -242,7 +247,7 @@ export default class UI {
         $('#hint').addEventListener('click', () => this.showHint());
         $('#hand').addEventListener('click', (event) => {
             const card = event.target.closest('.card[data-i]');
-            if (card) this.tapOwn(Number(card.dataset.i));
+            if (card) this.tapOwn(Number(card.dataset.i), event.detail);
         });
         $('#table').addEventListener('click', (event) => {
             const slot = event.target.closest('.slot[data-slot]');
@@ -252,6 +257,7 @@ export default class UI {
             const button = event.target.closest('button[data-act]');
             if (!button || button.disabled) return;
             const act = button.dataset.act;
+            if (act !== 'clear' && this.guarded(event.detail)) return;
             if (act === 'play') this.playSelected();
             if (act === 'clear') this.clearSelection();
             if (act === 'done' || act === 'take') this.simple(act);
@@ -336,10 +342,24 @@ export default class UI {
         return transferBlock({ transfer, table, counts: players.map(p => p.count), attacker, defender });
     }
 
-    tapOwn(index) {
+    // 二度押しかどうか。キーボードからの操作（detail が 0）は待たせない
+    guarded(detail) {
+        return detail > 0 && performance.now() < this.guardUntil;
+    }
+
+    // 相手の番に押したときは理由を出す（再生中は黙る）
+    explainWait() {
+        const view = this.view;
+        if (!view || view.phase === 'end' || view.you === null || !this.idle() || this.sending()) return;
+        const actor = view.phase === 'attack' ? view.attacker : view.defender;
+        if (actor !== view.you) this.toast('相手の番です');
+    }
+
+    tapOwn(index, detail = 0) {
         if (index >= this.view.hand.length) return;
         if (this.canAttack()) return this.tapAttackCard(index);
-        if (this.canDefend()) return this.tapDefendCard(index);
+        if (this.canDefend()) return this.tapDefendCard(index, detail);
+        this.explainWait();
     }
 
     tapAttackCard(index) {
@@ -364,30 +384,30 @@ export default class UI {
         this.renderActions();
     }
 
-    tapDefendCard(index) {
-        if (this.sel.has(index)) {
-            music.play('cancel');
-            this.sel = new Set();
-        } else {
-            const targets = this.targetsOf(index);
-            const transfer = this.canTransferWith(index);
-            if (targets.length === 0 && !transfer) {
-                // 同じ数字の札なら、受け流せない理由を出す
-                const why = this.view.transfer === 'on' && this.sameRankAsTable(index) ? this.transferReason() : null;
-                return this.toast(why ?? 'その札では受けられません');
-            }
-            // 受けられる札が1つなら、すぐ受ける（受け流しもできる札は、選ぶだけ）
-            if (targets.length === 1 && !transfer) return this.defendWith(index, targets[0]);
-            music.play('select');
-            this.sel = new Set([index]);
+    tapDefendCard(index, detail) {
+        const targets = this.targetsOf(index);
+        const transfer = this.canTransferWith(index);
+        const act = defendTap({ selected: this.sel.has(index), targets: targets.length, transfer });
+        if (act === 'reject') {
+            // 同じ数字の札なら、受け流せない理由を出す
+            const why = this.view.transfer === 'on' && this.sameRankAsTable(index) ? this.transferReason() : null;
+            return this.toast(why ?? 'その札では受けられません');
         }
+        if (act === 'defend') return this.guarded(detail) ? undefined : this.defendWith(index, targets[0]);
+        music.play(act === 'cancel' ? 'cancel' : 'select');
+        this.sel = act === 'cancel' ? new Set() : new Set([index]);
+        if (act === 'select') this.guardUntil = performance.now() + GUARD_MS;
         this.renderStage();
         this.renderHand();
         this.renderActions();
     }
 
     tapSlot(slot) {
-        if (!this.canDefend() || this.sel.size !== 1) return;
+        if (!this.canDefend()) return this.explainWait();
+        if (this.sel.size !== 1) {
+            if (this.view.table[slot]?.defense === null) this.toast('先に、受ける手札を押してください');
+            return;
+        }
         const index = [...this.sel][0];
         if (!this.targetsOf(index).includes(slot)) return this.toast('その札には、その札では受けられません');
         this.defendWith(index, slot);
@@ -499,6 +519,7 @@ export default class UI {
         this.playSound(event);
         switch (event.type) {
         case 'deal':
+            this.roundNote = '';
             this.display = this.withState(event);
             this.render();
             this.dealIn();
@@ -521,6 +542,7 @@ export default class UI {
         const own = event.seat === you;
         const from = own ? (this.flyFrom ?? []).filter(Boolean) : [rectOf(this.seatEl(event.seat))];
         this.flyFrom = null;
+        this.roundNote = '';
         this.display = this.withState(event);
         this.render();
         cards.forEach((card, k) => {
@@ -536,6 +558,9 @@ export default class UI {
         const you = this.view.you;
         const before = [...document.querySelectorAll('#table .card')].map(el => ({ html: el.outerHTML, rect: rectOf(el) }));
         const previous = this.display?.hand ?? [];
+        const cards = (this.display?.table ?? []).flatMap(slot => [slot.attack, slot.defense]).filter(Boolean);
+        const who = event.defender === you ? 'あなた' : event.state.players[event.defender].name;
+        this.roundNote = cards.length > 0 ? roundText(who, event.took, cards) : '';
         this.display = this.withState(event);
         this.render();
         const to = event.took
@@ -653,7 +678,10 @@ export default class UI {
         this.renderActions();
         // 自分が攻める・守る番になったら知らせる
         const can = this.canAttack() || this.canDefend();
-        if (can && !this.couldAct) music.play('turn', { delay: 0.15 });
+        if (can && !this.couldAct) {
+            music.play('turn', { delay: 0.15 });
+            this.guardUntil = performance.now() + GUARD_MS; // 押せるボタンが入れ替わる
+        }
         this.couldAct = can;
         if (view.phase === 'end' && !$('#result').open) this.showResult();
     }
@@ -716,7 +744,8 @@ export default class UI {
         const sel = this.sel.size === 1 && this.canDefend() ? [...this.sel][0] : null;
         const targets = sel === null ? [] : this.targetsOf(sel);
         $('#table').innerHTML = d.table.map((slot, i) => `<div class="slot ${slot.defense === null ? 'open' : ''} ${targets.includes(i) ? 'target' : ''}" data-slot="${i}" role="button" aria-label="${slot.defense === null ? '受けていない札' : '受けた札'}">
-            <div class="atk">${cardHtml(slot.attack)}</div>${slot.defense ? `<div class="def">${cardHtml(slot.defense)}</div>` : ''}</div>`).join('');
+            <div class="atk">${cardHtml(slot.attack)}</div>${slot.defense ? `<div class="def">${cardHtml(slot.defense)}</div>` : ''}</div>`).join('')
+            || (this.roundNote ? `<p class="round-note">${escapeHtml(this.roundNote)}</p>` : '');
         // いま何をするか
         let message;
         if (d.phase === 'end') message = d.loser === null ? '引き分け' : `${name(d.loser)}がドゥラーク（負け）`;
@@ -724,6 +753,9 @@ export default class UI {
             message = d.table.length === 0 ? '<b class="you">あなた</b>が攻める番：札を選んで「出す」' : '足せる札があれば足す。なければ「おわり」';
         } else if (d.phase === 'defend' && d.defender === you) {
             message = '<b class="you">あなた</b>が守る番：札を押して受ける。受けられなければ「引き取る」';
+            if (sel !== null && targets.length > 1) message = '受ける場の札を押してください';
+            else if (sel !== null && targets.length === 1) message = this.canTransferWith(sel) ? '光る札を押して受けるか、「受け流し」' : 'もう一度押すと、光る札を受けます';
+            else if (sel !== null) message = '「受け流し」を押してください';
         } else if (d.phase === 'attack') message = `${name(d.attacker)}が${d.table.length === 0 ? '攻める' : '足すか考えている'}`;
         else message = `${name(d.defender)}が守る番`;
         $('#stage-msg').innerHTML = `<span>${message}</span>`;

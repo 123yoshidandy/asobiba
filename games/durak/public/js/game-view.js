@@ -5,6 +5,8 @@
  * 画面はビューだけを見て描く。オンライン対戦では、このビューをそのまま各端末に送る
  */
 
+import { cardText } from './game.js';
+
 // seat：見る人の席（null なら観戦者）。since：このログの数より後だけを送る。events：演出用のイベントを入れるか
 export function createGameView(game, seat, { since = 0, events = true } = {}) {
     const mine = seat !== null && seat !== undefined;
@@ -30,4 +32,16 @@ export function placeText(state, seat) {
     if (state.phase === 'end' && state.loser === null) return '上がり';
     // 順位の項目がないビューは、上がった順で数える
     return `${state.places?.[seat] ?? state.out.indexOf(seat) + 1}位`;
+}
+
+// 1回の攻めが終わったあと、次の札が出るまで場に残す文。cards は場にあった札（全員が見た札）
+export function roundText(who, took, cards) {
+    const list = cards.map(cardText).join(' ');
+    return took ? `${who}が${cards.length}枚を引き取った（${list}）` : `${who}が守りきった（捨て札：${list}）`;
+}
+
+// 守る番に手札を押したときにすること。受ける先が1つの札は、1回目で選び、もう一度押して受ける（受け流しもできる札は、選ぶだけ）
+export function defendTap({ selected, targets, transfer }) {
+    if (selected) return targets === 1 && !transfer ? 'defend' : 'cancel';
+    return targets === 0 && !transfer ? 'reject' : 'select';
 }

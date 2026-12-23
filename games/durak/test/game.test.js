@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game, { DECK, beats, power, transferBlock, MIN_PLAYERS, MAX_PLAYERS } from '../public/js/game.js';
-import { createGameView, placeText } from '../public/js/game-view.js';
+import { createGameView, placeText, roundText, defendTap } from '../public/js/game-view.js';
 import { runCpuStep, cpuActors, PROFILES } from '../public/js/cpu-player.js';
 import { players, makeGame, setup, at, attack, defend, take, done, transfer, HANDS, snapshot } from './helpers.js';
 
@@ -443,5 +443,25 @@ describe('受け流せない理由', () => {
         expect(transferBlock({ ...base, table: [{ attack: '7H', defense: '9H' }] })).toContain('受けたあと');
         expect(transferBlock({ ...base, counts: [5, 6, 0] })).toContain('2人');
         expect(transferBlock({ ...base, counts: [5, 6, 1] })).toContain('手札が足りない');
+    });
+});
+
+describe('画面の文と押し方', () => {
+    it('攻めの終わりの文と、引き取りの記録に、札の名前が出る', () => {
+        expect(roundText('P1', true, ['7H', 'TS'])).toBe('P1が2枚を引き取った（♥7 ♠10）');
+        expect(roundText('P1', false, ['7H', '9H'])).toContain('守りきった');
+        const game = makeGame(1, 3);
+        setup(game, { hands: HANDS });
+        attack(game, '7H');
+        take(game);
+        expect(game.logs.at(-1)).toContain('♥7（1枚）を引き取る');
+    });
+
+    it('受ける先が1つの札は、2回目の押しで受ける', () => {
+        expect(defendTap({ selected: false, targets: 1, transfer: false })).toBe('select');
+        expect(defendTap({ selected: true, targets: 1, transfer: false })).toBe('defend');
+        expect(defendTap({ selected: true, targets: 2, transfer: false })).toBe('cancel');
+        expect(defendTap({ selected: true, targets: 1, transfer: true })).toBe('cancel');
+        expect(defendTap({ selected: false, targets: 0, transfer: false })).toBe('reject');
     });
 });
