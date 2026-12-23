@@ -7,7 +7,7 @@
  * （ショーダウンで開いた札だけは、全員に見える。降りた人の札は、開かない）
  */
 
-import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS, normalizeHands } from '../../public/js/game.js';
+import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS, normalizeHands, normalizeWild } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, cpuActors, normalizeLevel, PROFILES } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
@@ -18,20 +18,20 @@ export default {
     allowCpu: true,
     rematch: 'host',
 
-    // 部屋の設定：CPU の強さ・ハンド数（どちらもロビーでホストが決める。値は文字列）
+    // 部屋の設定：CPU の強さ・ハンド数・ワイルド（どれもロビーでホストが決める。値は文字列）
     settings: {
-        defaults: () => ({ level: 'normal', hands: '10' }),
+        defaults: () => ({ level: 'normal', hands: '10', wild: 'none' }),
         validate: (patch, current) => {
             const next = { ...current, ...patch };
             // 古い強さの名前（hard など）は読み替える
-            return { level: normalizeLevel(next.level), hands: String(normalizeHands(next.hands)) };
+            return { level: normalizeLevel(next.level), hands: String(normalizeHands(next.hands)), wild: normalizeWild(next.wild) };
         }
     },
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
     create: ({ players, settings, random }) => new Game(
         players.map(p => ({ name: p.name, isCPU: !!p.isCPU })),
-        { seed: Math.floor(random() * 2 ** 32), hands: normalizeHands(settings?.hands), level: normalizeLevel(settings?.level) }
+        { seed: Math.floor(random() * 2 ** 32), hands: normalizeHands(settings?.hands), wild: normalizeWild(settings?.wild), level: normalizeLevel(settings?.level) }
     ),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する

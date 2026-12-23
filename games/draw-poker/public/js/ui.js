@@ -6,7 +6,7 @@
  * ほかの人の席は上に横に並べ、真ん中にポットと、ショーダウンで開いた手を出し、自分の手札は下に置く
  */
 
-import { MAX_RAISES, HAND_SIZE, HAND_COUNTS, evaluate } from './game.js';
+import { MAX_RAISES, HAND_SIZE, HAND_COUNTS, WILDS, normalizeWild, evaluate } from './game.js';
 import { LEVELS, normalizeLevel, adviceFromView } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -37,10 +37,11 @@ function loadSettings() {
         return {
             count: count >= 2 && count <= 5 ? count : 4,
             level: normalizeLevel(saved.level),
-            hands: HAND_COUNTS.includes(Number(saved.hands)) ? Number(saved.hands) : 10
+            hands: HAND_COUNTS.includes(Number(saved.hands)) ? Number(saved.hands) : 10,
+            wild: normalizeWild(saved.wild)
         };
     } catch {
-        return { count: 4, level: 'normal', hands: 10 };
+        return { count: 4, level: 'normal', hands: 10, wild: 'none' };
     }
 }
 
@@ -71,7 +72,8 @@ export default class UI {
             maxPlayers: 5,
             settings: [
                 { key: 'level', label: 'CPU の強さ', options: options(LEVELS) },
-                { key: 'hands', label: 'ハンド数', options: options(HANDS) }
+                { key: 'hands', label: 'ハンド数', options: options(HANDS) },
+                { key: 'wild', label: 'ワイルド', options: options(WILDS) }
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onUpdate(),
@@ -148,9 +150,9 @@ export default class UI {
     }
 
     newGame() {
-        const { count, level, hands } = this.settings;
+        const { count, level, hands, wild } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: { hands }, level });
+        this.startGame({ players, options: { hands, wild }, level });
     }
 
     stopGame() {
@@ -174,6 +176,7 @@ export default class UI {
         choose('#count', 'count', Number);
         choose('#level', 'level', normalizeLevel);
         choose('#hands', 'hands', Number);
+        choose('#wild', 'wild', normalizeWild);
         $('#start').addEventListener('click', () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
@@ -228,6 +231,7 @@ export default class UI {
         segment('#count', COUNTS, this.settings.count);
         segment('#level', LEVELS, this.settings.level);
         segment('#hands', HANDS, this.settings.hands);
+        segment('#wild', WILDS, this.settings.wild);
     }
 
     renderTitleArt() {
@@ -601,7 +605,7 @@ export default class UI {
         const me = d.players[you];
         const active = d.phase !== 'end' && d.turn === you;
         $('#me').className = `me ${active ? 'active' : ''}`;
-        const ev = d.hand.length === HAND_SIZE ? evaluate(d.hand) : null;
+        const ev = d.hand.length === HAND_SIZE ? evaluate(d.hand, d.rules.wild) : null;
         const label = ev && me.inHand ? `<span class="me-hand" title="いまの手">${escapeHtml(ev.label)}</span>` : '';
         const state = me.status === 'out' ? '<span class="badge out">脱落</span>' : d.phase === 'end' ? '' : !me.inHand ? '<span class="badge fold">降り</span>' : me.allIn ? '<span class="badge allin">オールイン</span>' : me.street > 0 && this.betting() ? `<span class="s-bet">賭け ${me.street}</span>` : '';
         $('#me').innerHTML = `<span class="me-name">${escapeHtml(me.name)}</span>${d.dealer === you ? '<span class="dealer" title="親">親</span>' : ''}${this.saysHtml(you)}
