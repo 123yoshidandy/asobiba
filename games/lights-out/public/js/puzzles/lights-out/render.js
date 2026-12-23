@@ -1,6 +1,7 @@
 /**
  * ライツアウトの画面
  * ライトを押す（指を離したとき、押し始めと同じマスなら1手）。変わったライトは、裏返るように切り替わる
+ * 押した回数が奇数のマスには、右上に小さな点を出す（点灯の丸と重ならない位置。白い点に濃い縁で、点灯・消灯のどちらでも形で分かる）
  * 盤の下に、手数と最少手数を出す。クリアしたら、手数と最少手数の比べを出す
  */
 
@@ -16,6 +17,8 @@ const CSS = `
 .lights-out .lamp.on { fill: #ffd34d; stroke: #b98a12; }
 .lights-out .glow { fill: #fff3b8; pointer-events: none; transition: opacity .12s; opacity: 0; transform-box: fill-box; transform-origin: center; }
 .lights-out .glow.on { opacity: .75; }
+.lights-out .dot { fill: #fff; stroke: #121a30; stroke-width: 1.5; pointer-events: none; opacity: 0; }
+.lights-out .dot.on { opacity: 1; }
 .lights-out .lamp.flip, .lights-out .glow.flip { animation: lights-out-flip .26s ease-out; }
 @keyframes lights-out-flip { 0% { transform: scale(1, 1); } 45% { transform: scale(.12, 1); } 100% { transform: scale(1, 1); } }
 .lights-out .mark { fill: transparent; pointer-events: none; }
@@ -51,13 +54,16 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const lamps = [];
     const glows = [];
     const marks = [];
+    const dots = [];
     for (let i = 0; i < n * n; i++) {
         const x = i % n;
         const y = Math.floor(i / n);
         const lamp = svg('rect', { class: 'lamp', x: x + 0.07, y: y + 0.07, width: 0.86, height: 0.86, rx: 0.16, 'data-cell': i, 'vector-effect': 'non-scaling-stroke' });
         const glow = svg('circle', { class: 'glow', cx: x + 0.5, cy: y + 0.5, r: 0.17 });
         const mark = svg('rect', { class: 'mark', x: x + 0.05, y: y + 0.05, width: 0.9, height: 0.9, rx: 0.17, 'vector-effect': 'non-scaling-stroke' });
-        board.append(lamp, glow);
+        const dot = svg('circle', { class: 'dot', cx: x + 0.77, cy: y + 0.23, r: 0.08, 'vector-effect': 'non-scaling-stroke' });
+        board.append(lamp, glow, dot);
+        dots.push(dot);
         lamps.push(lamp);
         glows.push(glow);
         marks.push(mark);
@@ -78,6 +84,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         lights.forEach((on, i) => {
             lamps[i].classList.toggle('on', Boolean(on));
             glows[i].classList.toggle('on', Boolean(on));
+            dots[i].classList.toggle('on', Boolean(state.presses[i]));
         });
         // 変わったライトは、裏返る
         for (const i of changed) {
