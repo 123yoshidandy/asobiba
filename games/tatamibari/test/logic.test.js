@@ -106,3 +106,20 @@ describe('タタミバリのロジック', () => {
         first.input.edges.forEach(e => expect(answer.edges).toContain(e));
     });
 });
+
+describe('ヒントの理由', () => {
+    it('ヒントを当て続けると解け、どの手も正しく、理由のない文を出さない', () => {
+        for (const difficulty of ['easy', 'normal', 'hard']) {
+            const puzzle = generate(5, difficulty);
+            const answer = tatamibari.solve(puzzle).solution;
+            let state = tatamibari.initialState(puzzle);
+            for (let i = 0; i < 300 && !tatamibari.check(puzzle, state).solved; i++) {
+                const hint = tatamibari.hint(puzzle, state);
+                hint.input.edges.forEach(edge => expect(answer.edges).toContain(edge));
+                expect(hint.message).not.toContain('こうなります');
+                state = tatamibari.applyInput(puzzle, state, hint.input);
+            }
+            expect(tatamibari.check(puzzle, state).solved).toBe(true);
+        }
+    });
+});

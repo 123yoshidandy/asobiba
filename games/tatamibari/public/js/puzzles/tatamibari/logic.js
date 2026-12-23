@@ -259,6 +259,174 @@ export function edgesOfRects(puzzle, rects) {
     return [...set].sort((a, b) => a - b);
 }
 
+// ---------- 理屈（ヒント） ----------
+
+// これより多くは仮置きをためさない（ヒントで固まらないように）
+const MAX_TRIALS = 600;
+
+// どの長方形も通れないマスか、置き方のない記号があれば、そのようす。taken は埋まっているマス
+function stuckOf(domains, taken) {
+    const reach = new Uint8Array(taken.length);
+    for (const [k, list] of domains) {
+        if (!list.length) return { clue: k };
+        for (const { cells } of list) for (const x of cells) reach[x] = 1;
+    }
+    for (let x = 0; x < taken.length; x++) if (!taken[x] && !reach[x]) return { cell: x };
+    return null;
+}
+
+// 置き方が決まった長方形 { k, candidate }。記号の置き方が1つか、そのマスに届く置き方が1つ
+function forcedOf(domains, taken) {
+    for (const [k, list] of domains) if (list.length === 1) return { k, candidate: list[0] };
+    const count = new Uint16Array(taken.length);
+    const by = new Array(taken.length);
+    for (const [k, list] of domains) {
+        for (const candidate of list) for (const x of candidate.cells) { count[x]++; by[x] = { k, candidate, cell: x }; }
+    }
+    const x = count.findIndex((n, i) => n === 1 && !taken[i]);
+    return x < 0 ? null : by[x];
+}
+
+// 長方形を置くと、線が十字になる点があるか（lines は、引くと決まっている線）
+function makesCross(puzzle, lines, rect) {
+    const { width: w, height: h } = puzzle;
+    const [top, left, bottom, right] = rect;
+    const own = new Set(rectEdges(puzzle, rect));
+    const has = (a, b, c, d) => {
+        const edge = edgeBetween(puzzle, a, b, c, d);
+        return lines.has(edge) || own.has(edge);
+    };
+    for (let y = Math.max(1, top); y <= Math.min(h - 1, bottom + 1); y++) {
+        for (let x = Math.max(1, left); x <= Math.min(w - 1, right + 1); x++) {
+            if (has(x - 1, y, x, y) && has(x, y, x + 1, y) && has(x, y - 1, x, y) && has(x, y, x, y + 1)) return true;
+        }
+    }
+    return false;
+}
+
+// 十字になる置き方を除く。除けたら { kind: 'cross', why, from }
+function dropCross(puzzle, domains, lines) {
+    for (const [k, list] of domains) {
+        const next = list.filter(o => !makesCross(puzzle, lines, o.rect));
+        if (next.length < list.length) {
+            domains.set(k, next);
+            return { kind: 'cross', why: [], from: [k] };
+        }
+    }
+    return null;
+}
+
+// 置き方を減らす理屈を1つ使う。減らせたら { kind, why（根拠のマス）, from（減った記号の番号） }
+function narrow(puzzle, domains, taken, lines) {
+    // ある記号のどの置き方も通るマスは、ほかの記号は使えない
+    for (const [j, list] of domains) {
+        const common = list[0].cells.filter(x => list.every(o => o.cells.includes(x)));
+        const from = [];
+        for (const [k, other] of domains) {
+            if (k === j) continue;
+            const next = other.filter(o => !o.cells.some(x => common.includes(x)));
+            if (next.length < other.length) { domains.set(k, next); from.push(k); }
+        }
+        if (from.length) return { kind: 'common', why: common, clue: j, from };
+    }
+    // 1つの記号しか届かないマスは、その記号の長方形が通る
+    for (let x = 0; x < taken.length; x++) {
+        if (taken[x]) continue;
+        const owners = [...domains].filter(([, list]) => list.some(o => o.cells.includes(x)));
+        if (owners.length !== 1) continue;
+        const [k, list] = owners[0];
+        const next = list.filter(o => o.cells.includes(x));
+        if (next.length < list.length) { domains.set(k, next); return { kind: 'only', why: [x], clue: k, from: [k] }; }
+    }
+    return dropCross(puzzle, domains, lines);
+}
+
+// 長方形を置いた後の、ほかの記号の置き方と、埋まるマス・引く線
+function place(puzzle, domains, taken, lines, k, candidate) {
+    const after = taken.slice();
+    candidate.cells.forEach(x => { after[x] = 1; });
+    const drawn = new Set(lines);
+    rectEdges(puzzle, candidate.rect).forEach(e => drawn.add(e));
+    const rest = new Map();
+    for (const [j, list] of domains) {
+        if (j !== k) rest.set(j, list.filter(o => o.cells.every(x => !after[x]) && !makesCross(puzzle, drawn, o.rect)));
+    }
+    return { domains: rest, taken: after, lines: drawn };
+}
+
+// 1つ置くと、どこかが行き詰まる置き方を除く。除けたら { kind: 'dead', why, from }
+function dropDead(puzzle, domains, taken, lines) {
+    for (const [k, list] of domains) {
+        let why = null;
+        const next = list.filter((candidate) => {
+            const after = place(puzzle, domains, taken, lines, k, candidate);
+            const stuck = stuckOf(after.domains, after.taken);
+            if (stuck) why = stuck;
+            return !stuck;
+        });
+        if (next.length < list.length) {
+            domains.set(k, next);
+            return { kind: 'dead', why: why.cell === undefined ? [] : [why.cell], empty: why.clue, from: [k] };
+        }
+    }
+    return null;
+}
+
+// 仮に置いて、上の理屈で先へ進めると行き詰まる置き方を1つ除く
+function dropByTrial(puzzle, domains, taken, lines, budget) {
+    const order = [...domains].sort((a, b) => a[1].length - b[1].length);
+    for (const [k, list] of order) {
+        for (const candidate of list) {
+            if (budget.left-- <= 0) return null;
+            let test = place(puzzle, domains, taken, lines, k, candidate);
+            let stuck = stuckOf(test.domains, test.taken);
+            while (!stuck && test.domains.size) {
+                const found = forcedOf(test.domains, test.taken);
+                if (found) test = place(puzzle, test.domains, test.taken, test.lines, found.k, found.candidate);
+                else if (!narrow(puzzle, test.domains, test.taken, test.lines)) break;
+                stuck = stuckOf(test.domains, test.taken);
+            }
+            if (stuck) {
+                domains.set(k, list.filter(o => o !== candidate));
+                return { kind: 'trial', why: stuck.cell === undefined ? [] : [stuck.cell], empty: stuck.clue, from: [k] };
+            }
+        }
+    }
+    return null;
+}
+
+// 次に決まる長方形を理屈で探す。edges は正しく引けている線
+// { k（記号の番号）, rect, cell（このマスに届くのがその置き方だけ）, reason（置き方を最後に減らした理屈。はじめから1つなら null） } か null
+export function deduceRect(puzzle, edges) {
+    const { width: w, height: h } = puzzle;
+    const lines = new Set(edges);
+    const taken = new Uint8Array(w * h);
+    const done = new Set();
+    for (const region of regionsOf(puzzle, edges).regions) {
+        if (!regionOk(puzzle, region)) continue;
+        done.add(region.clues[0]);
+        region.cells.forEach(x => { taken[x] = 1; });
+    }
+    const domains = new Map();
+    candidatesOf(puzzle).byClue.forEach((list, k) => {
+        if (!done.has(k)) domains.set(k, list.filter(o => o.cells.every(x => !taken[x]) && !innerEdges(puzzle, o.rect).some(e => lines.has(e))));
+    });
+    const reasons = new Map();
+    const budget = { left: MAX_TRIALS };
+    while (domains.size && !stuckOf(domains, taken)) {
+        const found = forcedOf(domains, taken);
+        if (found) {
+            const cell = domains.get(found.k).length > 1 ? found.cell : undefined;
+            return { k: found.k, rect: found.candidate.rect, cell, reason: reasons.get(found.k) ?? null };
+        }
+        const step = narrow(puzzle, domains, taken, lines) ?? dropDead(puzzle, domains, taken, lines)
+            ?? dropByTrial(puzzle, domains, taken, lines, budget);
+        if (!step) break;
+        step.from.forEach(k => reasons.set(k, step));
+    }
+    return null;
+}
+
 // ---------- 作る ----------
 
 // 盤面を長方形に分ける（左上から、まだのマスを角にして、入る大きさから選ぶ）。十字ができたら null
