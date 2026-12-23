@@ -1,19 +1,19 @@
 {
   "sudoku": {
     "examples.js": "8d421eb4df046ddf1af283fa96c2c55398243e4c5c614e697bf79f27aee25d09",
-    "index.js": "354c6c78d69819377eec67c0450358846576838c5e3b8fd2777e66970db82633",
+    "index.js": "9473921d321e60a03db3682be3fe1ed0b168119005d5c72c2d6eef6a017d81ca",
     "logic.js": "0443cbe7bdbb0ca72aba33c1d6148a05606df638b6a4aac9a5d738be403907ea",
     "render.js": "f613de4454c7d7c09de70c3871c0f849104f72f26e3ae8f0c0d29dc08515c7f8"
   },
   "shikaku": {
     "examples.js": "8d2bea54712ba14010bad667631f22146afc9f0f3d0e036a7cbb5e9f23053138",
-    "index.js": "042007e8ca8cedf4f196b7d3e434c69258286910bf22ba0b263ad2ff849ec4ee",
+    "index.js": "b68755a5fa0059874d5cfc394936dbdc840701fc4bc77538f6ae02c2d8661bbf",
     "logic.js": "6196c0f5bc93a513301c4c7367adbe838245da3fcb6ce1db0ec996f87d635c47",
     "render.js": "daf99b4b36e59d9179af76bc4fedaf0f630e241925fe23a090e827c89100618f"
   },
   "numberlink": {
     "examples.js": "0448e61afd3f276ff79cc9e6f52c74b38a35317533e21175314da482fa30ddf6",
-    "index.js": "d9cc4259973eca0c2cfd584c6488fcfe3fa04cccbeb5ba8295e93a27b2d4b3be",
+    "index.js": "8d5e8ac40b2a8deabd4c5d5f529b35a5e0cbc532868fb412f5e7c197ed1dceac",
     "logic.js": "643229262422daf6ea62ca2aeae17483897adadb73d46be5e6dc1c6f54fdbd3f",
     "render.js": "f82c3fa31b41d07581d3f8c527ea59b2758d8f7423359431b5532384dd3bb2ca"
   },
@@ -25,7 +25,7 @@
   },
   "lightup": {
     "examples.js": "71ec9cc07b1b4dd37532d3b5dad011e74f019cd27efe281e88f7fa40766cba94",
-    "index.js": "2115162014d75758f757eec44f2ec269de14ffcb92f40e7fba0ee7c656930197",
+    "index.js": "b4d30e3e96771d76879642cedaa25f56fe3dbf4693bae1372f2dc9562e0f2ead",
     "logic.js": "7df2c65ebc9e04a63fbe31f111f2ce87ffaaa6051a337fdf4fae789a47dbc6c6",
     "render.js": "37028c44915651094075af19653895f536a3522b21f8e19b4ed6aed88bd9351b"
   },
@@ -38,7 +38,7 @@
   },
   "tents": {
     "examples.js": "511f631a02aa2d4d2e056d1e5b05ba8afad19640a205012e9a38e7aded470087",
-    "index.js": "1b1f67230f0f3c97d958772f83875d1d02fe2f66c4a7600071d97f50ae70f7f1",
+    "index.js": "a3886dcdfdfab12286b96247ae9c6ea51c05d9faa43872f0d902e5bfde1b0440",
     "logic.js": "13d0ca6919d81c26aa455775d882e3836b65fb098fa4ad365542959e3cf737ca",
     "render.js": "1f99aefee2f34732db13bdb40137305e7a9305c39f5f53831791673109586393"
   },

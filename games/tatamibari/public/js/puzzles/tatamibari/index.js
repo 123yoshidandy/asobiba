@@ -140,7 +140,7 @@ const tatamibari = {
         });
         choices.sort((x, y) => x.n - y.n || x.clue - y.clue);
         const { rect, clue } = choices[0];
-        return show(rect, `${SYMBOL_NAMES[puzzle.clues[clue][1]]} の長方形は、こうなります`);
+        return { ...show(rect, `${SYMBOL_NAMES[puzzle.clues[clue][1]]} の長方形は、こうなります`), answerOnly: true };
     },
 
     // 試験用：でたらめな1手（1〜3本の線を引くか、消す）

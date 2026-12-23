@@ -125,7 +125,7 @@ const hashi = {
         }
         const e = answer.findIndex((n, i) => n > state.bridges[i]);
         if (e < 0) return null;
-        return show(e, answer[e], `ここには橋が${answer[e]}本かかります`);
+        return { ...show(e, answer[e], `ここには橋が${answer[e]}本かかります`), answerOnly: true };
     },
 
     // 試験用：でたらめな1手（どこかの所の橋を 0〜2 本にする）

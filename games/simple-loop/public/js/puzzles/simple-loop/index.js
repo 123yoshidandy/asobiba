@@ -192,7 +192,7 @@ const simpleLoop = {
         }
 
         // 答えの線を1本教える
-        return lineHint(answer.edges.findIndex((v, i) => v === 1 && state.edges[i] !== LINE), 'ここに線が通ります');
+        return { ...lineHint(answer.edges.findIndex((v, i) => v === 1 && state.edges[i] !== LINE), 'ここに線が通ります'), answerOnly: true };
     },
 
     // 試験用：でたらめな1手

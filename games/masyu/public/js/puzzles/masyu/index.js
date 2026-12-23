@@ -166,7 +166,7 @@ const masyu = {
 
         // 答えの線を1本教える
         const edge = answer.findIndex((v, i) => v === 1 && state.edges[i] !== LINE);
-        return lineHint([edge], 'ここに線が通ります');
+        return { ...lineHint([edge], 'ここに線が通ります'), answerOnly: true };
     },
 
     // 試験用：でたらめな1手
