@@ -4,3 +4,6 @@
     --accent-strong: #155a68;
     --accent-soft: rgba(31, 122, 140, .13);
 }
+/* タイトルの「枚数」の欄（js/disc-picker.js） */
+.discs-select { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--panel); color: inherit; font: inherit; font-size: 14px; }
+#discs-note:empty { display: none; }
