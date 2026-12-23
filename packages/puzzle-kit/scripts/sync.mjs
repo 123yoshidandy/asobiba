@@ -21,6 +21,8 @@ import { createSync } from '../../../scripts/create-sync.mjs';
 
 const KIT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TARGET_DIR = 'public';
+// client/ のうち、ほかの部品の本体をそのまま配るファイル（client/ 側は、部品の中で読むための再輸出だけ）
+const SHARED = { 'js/random.js': '../random/src/random.js' };
 // ゲームが持つはずのファイル（なければ同期のあとで知らせる）
 export const GAME_FILES = ['js/game.js', 'js/online-config.js', 'js/sound/bgm.js', 'js/safe-storage.js', 'js/cpu-levels.js', 'css/theme.css'];
 
@@ -42,7 +44,7 @@ export const { LOCK_FILE, main, copyProblems } = createSync({
     // 先頭の「写しである」の1行は、CSS なら /* */、JS なら //
     files: (kitRoot, headerOf) => {
         const clientDir = path.join(kitRoot, 'client');
-        return Object.fromEntries(clientFiles(clientDir).map(file => [file, headerOf(file) + fs.readFileSync(path.join(clientDir, file), 'utf8')]));
+        return Object.fromEntries(clientFiles(clientDir).map(file => [file, headerOf(file) + fs.readFileSync(SHARED[file] ? path.join(kitRoot, SHARED[file]) : path.join(clientDir, file), 'utf8')]));
     },
     header: (kit, version, file) => {
         const note = `packages/${kit} ${version} からコピーしたファイル。ここでは直さず、packages/${kit} で直してから同期する`;
