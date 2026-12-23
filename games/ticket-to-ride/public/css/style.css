@@ -129,7 +129,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .pl-num small { margin-left: 1px; font-size: 10px; font-weight: 500; color: var(--muted); }
 
 /* 地図（残りの高さを使う） */
-.map { flex: 1; min-height: 0; display: grid; place-items: center; container-type: size; cursor: pointer; }
+.map { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; container-type: size; cursor: pointer; }
 .map .map-svg { width: min(100cqw, 100cqh * 1000 / 700); border-radius: 10px; box-shadow: 0 3px 10px rgba(0, 0, 0, .35); }
 
 /* 表の5枚と山 */
@@ -209,6 +209,19 @@ dialog h2:focus-visible { outline: none; }
 button.ticket { cursor: pointer; opacity: .55; }
 button.ticket.on { opacity: 1; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 .ticket.done { background: #dcefd9; }
+#tickets-list button.ticket { opacity: 1; }
+.tk-no { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #c8202b; color: #fff; font-size: 13px; font-style: normal; font-weight: 800; }
+.choose-map { flex: none; }
+.choose-map .map-svg { display: block; width: 100%; height: auto; max-height: 26dvh; }
+.choose-map .m-label { display: none; }
+.m-pair line { stroke: #c8202b; stroke-width: 9; stroke-dasharray: 18 12; }
+.m-pair.off { opacity: .35; }
+.m-pair-end { fill: none; stroke: #c8202b; stroke-width: 9; }
+.m-pin { fill: #c8202b; stroke: #fff; stroke-width: 5; }
+.m-pin-text { fill: #fff; font: 800 42px var(--font); text-anchor: middle; dominant-baseline: central; }
+.last-badge { position: absolute; left: 4px; bottom: 2px; padding: 2px 8px; border-radius: 999px; background: var(--danger); color: #fff; font-size: 12px; font-weight: 800; pointer-events: none; }
+.pl-dot.who { margin-right: 4px; }
+.log-list .pl-dot { margin-right: 5px; }
 .tk-name { flex: 1; font-size: 15px; font-weight: 800; }
 .tk-pts { font-size: 20px; font-weight: 800; color: #8a4b00; }
 
@@ -224,6 +237,7 @@ button.ticket.on { opacity: 1; border-color: var(--accent); box-shadow: 0 0 0 2p
 .score-table .total { font-size: 20px; font-weight: 800; text-align: right; }
 .score-table .parts { font-size: 11px; color: var(--muted); }
 .score-table .parts .sp { display: inline-block; margin-right: 6px; }
+.score-table tr.detail td { padding-top: 0; font-size: 11px; color: var(--muted); }
 .score-table tr.win .name, .score-table tr.win .total { color: var(--accent); }
 .sp b { margin-left: 2px; font-size: 12px; color: var(--text); }
 .sp.minus b { color: var(--danger); }

@@ -4,7 +4,7 @@
  */
 
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
-import { MIN_PLAYERS, MAX_PLAYERS, DECK_SLOT, routeBlockReason, paymentOptions, connected, normalizeLevel } from './game.js';
+import { MIN_PLAYERS, MAX_PLAYERS, DECK_SLOT, routeBlockReason, paymentOptions, missingCards, connected, normalizeLevel } from './game.js';
 import { CITIES, ROUTES, TICKETS, COLORS, LOCO, COLOR_NAMES, ROUTE_POINTS } from './map.js';
 import { mapSvg, cardSvg, nearestRoute, PLAYER_COLORS, LINE_ICONS } from './art.js';
 import { HELP_HTML } from './help.js';
@@ -49,6 +49,7 @@ export default class UI {
         this.view = null;
         this.selected = null;     // 選んだ路線
         this.payIndex = 0;        // 選んだ払い方
+        this.peek = null;         // 地図で確かめているもの：{ route }（引かれた路線の持ち主）か { ticket }（自分の目的地）
         this.picked = new Set();  // 目的地を選ぶダイアログで、残すもの
         this.resultShown = false;
         $('home').innerHTML = LINE_ICONS.home;
@@ -156,6 +157,7 @@ export default class UI {
     begin(controller) {
         if (this.controller !== controller) this.controller?.stop();
         this.selected = null;
+        this.peek = null;
         this.resultShown = false;
         this.controller = controller;
         this.lastSeq = controller.getView().events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は鳴らさない
@@ -183,6 +185,16 @@ export default class UI {
         });
         $('hand').addEventListener('click', event => {
             if (event.target.closest('#open-tickets')) this.showTickets();
+        });
+        // 目的地の行を押すと、地図で2都市が光る
+        $('tickets-list').addEventListener('click', event => {
+            const b = event.target.closest('[data-ticket]');
+            if (!b) return;
+            this.peek = { ticket: Number(b.dataset.ticket) };
+            this.selected = null;
+            music.play('select');
+            $('tickets-dialog').close();
+            this.render();
         });
         $('actions').addEventListener('click', event => {
             const b = event.target.closest('button');
@@ -251,6 +263,15 @@ export default class UI {
         point.x = event.clientX;
         point.y = event.clientY;
         const p = point.matrixTransform(svg.getScreenCTM().inverse());
+        // 一番近いのが引かれた路線なら、隣を選ばず、持ち主を出す
+        const near = nearestRoute(p.x, p.y);
+        this.peek = null;
+        if (near !== null && this.view.claimed[near] !== null) {
+            this.selected = null;
+            this.peek = { route: near };
+            music.play('select');
+            return this.render();
+        }
         const id = nearestRoute(p.x, p.y, r => this.view.claimed[r.id] === null);
         if (id === null) {
             if (this.selected !== null) music.play('cancel');
@@ -266,6 +287,7 @@ export default class UI {
     draw(slot) {
         if (!this.myTurn()) return;
         this.selected = null;
+        this.peek = null;
         this.send({ type: 'draw', slot });
     }
 
@@ -273,6 +295,7 @@ export default class UI {
         const options = this.payOptions();
         const pay = options[this.payIndex] ?? options[0];
         if (!pay) return;
+        this.peek = null;
         if (this.send({ type: 'claim', route: this.selected, color: pay.color, locos: pay.locos })) this.selected = null;
         this.render();
     }
@@ -302,6 +325,7 @@ export default class UI {
         if (fresh.length > 0) this.hintCommand = null;
         const me = this.me();
         if (this.selected !== null && view.claimed[this.selected] !== null) this.selected = null;
+        if (prev && this.myTurn() && !(prev.phase === 'play' && prev.actors.includes(view.you))) this.peek = null; // 自分の番になったら、案内を出す
         // 市場とデッキの位置は、描き直す前に測る
         const marketRects = Motion.captureRects($('market'), '[data-slot]', 'slot');
         this.renderPlayers(view);
@@ -311,6 +335,7 @@ export default class UI {
         this.renderActions(view, me);
         if (prev && fresh.length > 0) this.animateChanges(prev, view, me, marketRects);
         this.markHint();
+        this.announce(prev, view, me, fresh);
         if (!me.offered && $('choose').open) $('choose').close();
         if (me.offered && !$('choose').open) {
             this.picked = new Set(me.offered);
@@ -322,6 +347,25 @@ export default class UI {
             this.resultShown = true;
             this.cancelResult = Motion.afterIdle(() => this.showResult(), 700);
         }
+    }
+
+    // 最後の1周と、目的地の達成を知らせる
+    announce(prev, view, me, fresh) {
+        const notices = [];
+        const last = fresh.find(e => e.type === 'last-round');
+        if (last && view.phase === 'play') {
+            const who = last.seat === view.you ? 'あなた' : view.players[last.seat].name;
+            notices.push(`${who}の列車が残り${view.players[last.seat].trains}両。最後の1周です`);
+        }
+        const before = prev?.players[view.you];
+        if (before?.tickets) {
+            me.tickets
+                .filter(id => before.tickets.includes(id))
+                .map(id => TICKETS[id])
+                .filter(t => connected(me.routes, t.a, t.b) && !connected(before.routes, t.a, t.b))
+                .forEach(t => notices.push(`目的地を達成：${ticketName(t)} +${t.points}`));
+        }
+        if (notices.length) this.toast(notices.join('　'), 3500);
     }
 
     // 描き直したあと：前のビューとの差を動かす（引いたカードは市場・山札から手札や相手の欄へ飛び、補充された札と取った路線は弾み、点と両数は変わると目立つ）
@@ -439,7 +483,11 @@ export default class UI {
             const mark = connected(me.routes, t.a, t.b) ? 'done' : 'todo';
             [t.a, t.b].forEach(c => { if (ticketCities.get(c) !== 'todo') ticketCities.set(c, mark); });
         });
-        $('map').innerHTML = mapSvg({ claimed: view.claimed, blocked, selected: this.selected, ticketCities });
+        const pairs = this.peek?.ticket === undefined ? [] : [TICKETS[this.peek.ticket]];
+        // 最後の1周の間は、地図の隅に出し続ける（地図の大きさは変えない）
+        const badge = view.phase === 'play' && view.lastPlayer !== null
+            ? `<span class="last-badge">${view.current === view.you ? '最後の手番' : '最後の1周'}</span>` : '';
+        $('map').innerHTML = mapSvg({ claimed: view.claimed, blocked, selected: this.selected, ticketCities, pairs }) + badge;
     }
 
     renderMarket(view, me) {
@@ -465,26 +513,34 @@ export default class UI {
         let prompt = '';
         let bad = false;
         let actions = '';
+        let seat = null; // 案内の頭に色の点を付ける人（地図の色と結びつける）
         const current = view.players[view.current];
         if (view.phase === 'end') prompt = 'ゲーム終了';
         else if (view.phase === 'choose') prompt = me.offered ? '目的地を選んでください' : 'ほかの人が目的地を選んでいます';
-        else if (!this.myTurn()) {
+        else if (!this.myTurn() && this.selected !== null) {
+            // ほかの人の番でも、路線は調べられる
+            const r = ROUTES[this.selected];
+            prompt = `${routeName(r)}（${COLOR_NAMES[r.color]}${r.len}両・${ROUTE_POINTS[r.len]}点）`;
+        } else if (!this.myTurn()) {
             const last = view.logs.at(-1);
             prompt = last && !last.head ? last.text : `${current.name}の番です`;
+            seat = this.seatOfText(prompt);
         } else if (this.selected !== null) {
             const r = ROUTES[this.selected];
             const block = routeBlockReason(view.claimed, view.players.length, me.id, me.trains, r.id);
             const options = this.payOptions();
             prompt = `${routeName(r)}（${COLOR_NAMES[r.color]}${r.len}両・${ROUTE_POINTS[r.len]}点）`;
+            // 引けないわけは、行が切れても読めるように先に出す
+            const why = (reason) => {
+                prompt = `${reason}：${prompt}`;
+                bad = true;
+            };
             if (view.drewOne) {
-                prompt += '：カードをもう1枚引きます';
-                bad = true;
+                why('カードをもう1枚引きます');
             } else if (block) {
-                prompt += `：${block}`;
-                bad = true;
+                why(block);
             } else if (options.length === 0) {
-                prompt += '：カードが足りません';
-                bad = true;
+                why(`${r.color === 'gray' ? '同じ色' : COLOR_NAMES[r.color]}があと${missingCards(me.hand, r)}枚`);
             } else {
                 if (this.payIndex >= options.length) this.payIndex = 0;
                 actions = options.map((o, i) => `<button class="pay${i === this.payIndex ? ' on' : ''}" data-pay="${i}" aria-label="${o.color === LOCO ? '機関車' : COLOR_NAMES[o.color]}で払う">
@@ -503,18 +559,44 @@ export default class UI {
                 actions = '<button id="pass" class="btn secondary small">見送る</button>';
             }
         }
-        $('prompt').textContent = prompt;
+        if (this.selected === null && this.peek && view.phase === 'play' && !view.drewOne) {
+            if (this.peek.route !== undefined) {
+                const owner = view.claimed[this.peek.route];
+                seat = owner;
+                prompt = `${view.players[owner].name}の路線：${routeName(ROUTES[this.peek.route])}`;
+            } else {
+                const t = TICKETS[this.peek.ticket];
+                seat = null;
+                prompt = `目的地 ${ticketName(t)}（${t.points}点）`;
+            }
+        }
+        $('prompt').innerHTML = this.dotHtml(seat) + escapeHtml(prompt);
         $('prompt').classList.toggle('bad', bad);
         $('actions').innerHTML = actions;
+    }
+
+    // 記録の文がだれの話か（名前で始まる文）。なければ null
+    seatOfText(text) {
+        const found = this.view.players
+            .filter(p => text.startsWith(`${p.name}が`) || text.startsWith(`${p.name}の`) || text.startsWith(`${p.name}は`))
+            .sort((a, b) => b.name.length - a.name.length)[0];
+        return found ? found.id : null;
+    }
+
+    dotHtml(seat) {
+        return seat === null ? '' : `<i class="pl-dot who" style="--pc:${PLAYER_COLORS[seat]}"></i>`;
     }
 
     renderChoose() {
         const me = this.me();
         const min = this.view.phase === 'choose' ? 2 : 1;
         $('choose-title').textContent = `目的地を${Math.min(min, me.offered.length)}枚以上残す`;
-        $('choose-list').innerHTML = me.offered.map(id => {
+        // 場所が分かるように、番号を付けた組を小さい地図に出す（残さない組は薄くする）
+        const pairs = me.offered.map((id, i) => ({ ...TICKETS[id], n: i + 1, on: this.picked.has(id) }));
+        $('choose-map').innerHTML = mapSvg({ claimed: this.view.claimed, pairs });
+        $('choose-list').innerHTML = me.offered.map((id, i) => {
             const t = TICKETS[id];
-            return `<button class="ticket${this.picked.has(id) ? ' on' : ''}" data-ticket="${id}"><span class="tk-name">${ticketName(t)}</span><b class="tk-pts">${t.points}</b></button>`;
+            return `<button class="ticket${this.picked.has(id) ? ' on' : ''}" data-ticket="${id}"><i class="tk-no">${i + 1}</i><span class="tk-name">${ticketName(t)}</span><b class="tk-pts">${t.points}</b></button>`;
         }).join('');
         $('choose-ok').disabled = this.picked.size < Math.min(min, me.offered.length);
     }
@@ -524,14 +606,14 @@ export default class UI {
         $('tickets-list').innerHTML = (me.tickets ?? []).map(id => {
             const t = TICKETS[id];
             const done = connected(me.routes, t.a, t.b);
-            return `<div class="ticket${done ? ' done' : ''}"><span class="tk-name">${ticketName(t)}</span><b class="tk-pts">${done ? '✓ ' : ''}${t.points}</b></div>`;
+            return `<button type="button" class="ticket${done ? ' done' : ''}" data-ticket="${id}"><span class="tk-name">${ticketName(t)}</span><b class="tk-pts">${done ? '✓ ' : ''}${t.points}</b></button>`;
         }).join('') || '<p class="dialog-text">目的地はまだありません</p>';
         this.openDialog('tickets-dialog');
     }
 
     showLog() {
         const view = this.controller.getView();
-        $('log-list').innerHTML = view.logs.slice().reverse().map(l => `<p class="${l.head ? 'head' : ''}">${escapeHtml(l.text)}</p>`).join('');
+        $('log-list').innerHTML = view.logs.slice().reverse().map(l => `<p class="${l.head ? 'head' : ''}">${this.dotHtml(this.seatOfText(l.text))}${escapeHtml(l.text)}</p>`).join('');
         this.openDialog('log-dialog');
     }
 
@@ -555,16 +637,21 @@ export default class UI {
             const s = p.score;
             return `<tr class="${view.winners.includes(p.id) ? 'win' : ''}${p.id === view.you ? ' self' : ''}">
                 <td class="name"><i class="pl-dot" style="--pc:${PLAYER_COLORS[p.id]}"></i>${escapeHtml(p.name)}</td><td class="total">${s.total}</td>
-                <td class="parts"><span class="sp">路線<b>${s.routes}</b></span><span class="sp">目的地<b>+${s.ticketPlus}</b></span><span class="sp minus">未達<b>${s.ticketMinus ? '−' : ''}${s.ticketMinus}</b></span><span class="sp">最長<b>${s.bonus}</b></span></td></tr>`;
+                <td class="parts"><span class="sp">路線<b>${s.routes}</b></span><span class="sp">目的地<b>+${s.ticketPlus}</b></span><span class="sp minus">未達<b>${s.ticketMinus ? '−' : ''}${s.ticketMinus}</b></span><span class="sp">最長<b>${s.bonus}</b></span></td></tr>
+                <tr class="detail"><td colspan="3"><span class="sp">最長の路線<b>${s.longest}両</b></span>${(p.tickets ?? []).map(id => {
+        const t = TICKETS[id];
+        const done = connected(p.routes, t.a, t.b);
+        return `<span class="sp${done ? '' : ' minus'}">${done ? '✓' : '×'} ${ticketName(t)}<b>${done ? '' : '−'}${t.points}</b></span>`;
+    }).join('')}</td></tr>`;
         }).join('');
         this.openDialog('result');
     }
 
-    toast(message) {
+    toast(message, ms = 1800) {
         const el = $('toast');
         el.textContent = message;
         el.classList.add('show');
         clearTimeout(this.toastTimer);
-        this.toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+        this.toastTimer = setTimeout(() => el.classList.remove('show'), ms);
     }
 }
