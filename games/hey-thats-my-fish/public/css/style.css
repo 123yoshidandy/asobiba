@@ -178,6 +178,19 @@ button {
 .score.current { box-shadow: inset 0 0 0 2px var(--gold); background: rgba(255, 210, 94, .14); }
 .score.out { opacity: .5; }
 .score b { min-width: 1.2em; text-align: center; }
+.score { flex: 0 1 auto; min-width: 0; }
+.score-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.score-name { display: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 10px; color: var(--muted); }
+.score-tiles { display: none; margin-left: 3px; font-size: 10px; color: var(--muted); }
+.score.me { background: rgba(255, 255, 255, .2); }
+
+/* 直前のほかの人の手 */
+.last-move { pointer-events: none; }
+.last-from { fill: none; stroke: currentColor; stroke-width: 2; stroke-dasharray: 4 3; }
+.last-to { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linejoin: round; }
+.last-fish { fill: currentColor; font-size: 14px; font-weight: 800; text-anchor: middle; dominant-baseline: central; }
+.pending-cell { fill: rgba(255, 255, 255, .35); stroke: #fff; stroke-width: 3; stroke-dasharray: 5 3; cursor: pointer; }
+.result-note { margin: 0; font-size: 13px; text-align: center; color: var(--muted); }
 
 .board-wrap { flex: 1 1 0; min-height: 0; display: flex; align-items: center; justify-content: center; }
 .board { display: block; width: 100%; height: 100%; overflow: visible; touch-action: manipulation; }
@@ -317,11 +330,13 @@ dialog h2:focus-visible { outline: none; }
 .title-bar .icon-btn:focus-visible, .title-bar .portal-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 @media (max-height: 700px) { #screen-title:not([hidden]) { overflow-y: auto; justify-content: safe center; touch-action: pan-y; } }
 
-/* 狭い画面の縦持ち：上の帯にボタンが並ぶので、点の表示は次の行にする */
-@media (max-width: 420px) and (orientation: portrait) and (min-height: 540px) {
+/* 高さがあるとき：上の帯にボタンが並ぶので、点の表示は次の行にして、名前と氷の枚数も出す */
+@media (min-height: 540px) {
     .bar { flex-wrap: wrap; justify-content: flex-end; height: auto; }
     .bar > #home { margin-right: auto; }
     .bar > #scores { order: 2; flex: 1 0 100%; height: 40px; }
+    .score-name, .score-tiles { display: inline; }
+    .score-name { display: block; max-width: 6.5em; }
 }
 
 /* title-size（タイトル画面の見出し・開始ボタン・上部バーの寸法。全ゲーム共通の書き方） */
