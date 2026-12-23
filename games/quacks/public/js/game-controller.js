@@ -14,7 +14,7 @@ import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
 import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
-const CPU_BREW_MS = 330;     // CPU が1つ引く間隔
+const CPU_BREW_MS = 150;     // CPU が1つ引く間隔（自分が止めたあとだけ引くので、待たせない）
 const CPU_CHOICE_MS = 160;   // 占い・買い物などの選択
 const SAVE_KEY = 'quacks.save';
 

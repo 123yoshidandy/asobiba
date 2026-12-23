@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
+import { createGameView } from '../public/js/game-view.js';
 import { FORTUNES, START_BAG, space } from '../public/js/data.js';
 import { runCpuStep, cpuActors, PROFILES } from '../public/js/cpu-player.js';
 import { players, makeGame, restartWith, brewing, stack, act, stopAll, snapshot } from './helpers.js';
@@ -384,5 +385,14 @@ describe('記録と再現', () => {
             const saved = JSON.parse(JSON.stringify(game.persist()));
             expect(snapshot(Game.replay(saved.players, saved.options, saved.commands))).toBe(snapshot(game));
         }
+    });
+});
+
+describe('持っている材料', () => {
+    it('ほかの人に見せる数は、引いて鍋に置いても変わらない', () => {
+        const game = brewing(3, 1);
+        const before = createGameView(game, 1).players[0].owned;
+        act(game, 0, 'draw');
+        expect(createGameView(game, 1).players[0].owned).toEqual(before);
     });
 });
