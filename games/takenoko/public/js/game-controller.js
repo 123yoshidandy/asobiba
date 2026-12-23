@@ -8,13 +8,18 @@ import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { chooseCommand, isCpuTurn, CPU_STYLES, normalizeLevel, suggest } from './cpu-player.js';
 import { createSeed } from './random.js';
-import * as storage from './storage.js';
+import { createSaveSlot } from './safe-storage.js';
 import * as Motion from './motion/motion.js';
 import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 export const CPU_STEP_DELAY_MS = 800;  // 盤面が変わる手は、見える間を置く
 export const CPU_QUICK_DELAY_MS = 300; // 手番を終える・天気を選ぶなど、見た目の変わらない手
-const SAVE_KEY = 'save';
+// 「続きから」の保存（キーは storage.js の接頭辞を付けた名前）。再生できない保存は load() が <キー>.broken へよける
+const saveSlot = createSaveSlot('takenoko.save', {
+    validate: (saved) => Array.isArray(saved?.players) && Array.isArray(saved.commands),
+    replay: (saved) => Game.replay(saved.players, { seed: saved.seed }, saved.commands),
+    persist: () => ({})
+});
 
 export default class LocalGameController {
     // CPU が進まないときに、次の予約をやめる
@@ -37,15 +42,12 @@ export default class LocalGameController {
     }
 
     static loadSaved() {
-        const saved = storage.load(SAVE_KEY);
-        if (!saved || !Array.isArray(saved.players) || !Array.isArray(saved.commands)) return null;
-        try {
-            Game.replay(saved.players, { seed: saved.seed }, saved.commands);
-            return saved;
-        } catch {
-            storage.remove(SAVE_KEY);
-            return null;
-        }
+        return saveSlot.load();
+    }
+
+    // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
+    static peekSaved() {
+        return saveSlot.peek();
     }
 
     getView() {
@@ -117,8 +119,8 @@ export default class LocalGameController {
     }
 
     persist() {
-        if (this.game.isOver) storage.remove(SAVE_KEY);
-        else storage.save(SAVE_KEY, { ...this.setup, commands: this.game.commands });
+        if (this.game.isOver) saveSlot.clear();
+        else saveSlot.save(this.game, { ...this.setup, commands: this.game.commands });
     }
 
     stop() {
