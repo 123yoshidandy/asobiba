@@ -604,7 +604,7 @@ export default class UI {
         const you = view.you;
         const players = view.players;
         const won = you !== null && view.winners.includes(you);
-        $('#result-title').textContent = you === null ? '結果' : won ? '勝ち！' : '負け';
+        $('#result-title').textContent = you === null ? '結果' : view.winners.length > 1 && view.winners.length === view.players.length ? '引き分け' : won ? (view.winners.length > 1 ? '同点で1位' : '勝ち！') : '負け';
         $('#result-note').textContent = `輪の札がなくなりました。手元の札がいちばん少ない人の勝ちです（場に残った${view.table.length}枚は数えません）`;
         const order = [...players].sort((a, b) => a.count - b.count || a.id - b.id);
         let place = 0;

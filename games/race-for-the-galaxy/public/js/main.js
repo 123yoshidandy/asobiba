@@ -659,7 +659,7 @@ function openLog() {
 function showResult() {
     if (!view || view.phase !== 'end' || scene !== 'game') return;
     const winners = view.winners ?? [];
-    $('result-title').textContent = winners.includes(view.seat) ? (winners.length > 1 ? '引き分け' : 'あなたの勝ち') : `${winners.map(nameOf).join('・')}の勝ち`;
+    $('result-title').textContent = winners.includes(view.seat) ? (winners.length > 1 ? (winners.length === view.players.length ? '引き分け' : '同点で1位') : 'あなたの勝ち') : `${winners.map(nameOf).join('・')}の勝ち`;
     const ranked = [...view.players].sort((a, b) => b.score.total - a.score.total || b.score.tiebreak - a.score.tiebreak);
     $('result-body').innerHTML = `<table class="score-table"><thead><tr><th></th><th>チップ</th><th>カード</th><th>6コスト</th><th>合計</th></tr></thead><tbody>
         ${ranked.map(p => `<tr class="${p.id === view.seat ? 'me' : ''}"><td>${esc(nameOf(p.id))}</td><td>${p.score.chips}</td><td>${p.score.cards}</td><td>${p.score.bonus}</td><td><b>${p.score.total}</b></td></tr>`).join('')}

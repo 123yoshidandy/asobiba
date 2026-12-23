@@ -795,7 +795,7 @@ export default class UI {
         const view = this.view;
         const ranked = [...view.players].sort((a, b) => b.score - a.score || (b.result?.space ?? 0) - (a.result?.space ?? 0));
         const youWon = view.winners.includes(view.you);
-        const title = youWon ? (view.winners.length > 1 ? '同点で勝ち' : 'あなたの勝ち') : `${view.winners.map(id => view.players[id].name).join('と')}の勝ち`;
+        const title = youWon ? (view.winners.length > 1 ? (view.winners.length === view.players.length ? '引き分け' : '同点で勝ち') : 'あなたの勝ち') : `${view.winners.map(id => view.players[id].name).join('と')}の勝ち`;
         return `<h2 tabindex="-1" autofocus>${escapeHtml(title)}</h2>
             <ol class="result-list">${ranked.map(p => `<li class="${view.winners.includes(p.id) ? 'winner' : ''} ${p.id === view.you ? 'mine' : ''}">
                 <span class="r-name">${escapeHtml(p.name)}</span>

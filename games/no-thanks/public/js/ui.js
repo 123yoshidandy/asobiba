@@ -467,7 +467,7 @@ export default class UI {
         const ranked = [...view.results].sort((a, b) => a.score - b.score);
         const youWon = view.winners.includes(view.you);
         $('#result-title').textContent = youWon
-            ? (view.winners.length > 1 ? '同点で勝ち' : 'あなたの勝ち')
+            ? (view.winners.length > 1 ? (view.winners.length === view.players.length ? '引き分け' : '同点で勝ち') : 'あなたの勝ち')
             : `${view.winners.map(id => view.players[id].name).join('と')}の勝ち`;
         $('#result-list').innerHTML = ranked.map(r => `<li class="${view.winners.includes(r.seat) ? 'winner' : ''} ${r.seat === view.you ? 'mine' : ''}">
             <span class="r-name">${escapeHtml(view.players[r.seat].name)}</span>

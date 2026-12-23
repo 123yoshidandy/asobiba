@@ -884,9 +884,9 @@ export default class UI {
         if ($('#result').open) return;
         const you = view.you;
         const players = view.players;
-        const tie = view.winners.length === players.length;
+        const tie = view.winners.length > 1 && view.winners.length === players.length;
         const names = view.winners.map(seat => (seat === you ? 'あなた' : players[seat].name)).join('・');
-        $('#result-title').textContent = you === null ? `${names}の勝ち` : tie ? '引き分け' : view.winners.includes(you) ? 'あなたの勝ち' : `${names}の勝ち`;
+        $('#result-title').textContent = you === null ? `${names}の勝ち` : tie ? '引き分け' : view.winners.includes(you) ? (view.winners.length > 1 ? '同点で1位' : 'あなたの勝ち') : `${names}の勝ち`;
         $('#result-note').textContent = view.stalled ? 'なかなか終わらなかったので、残りの札が少ない人の勝ちです' : '全部の札を最初になくした人の勝ちです';
         // 残りの札が少ない順（同じなら同じ順位）
         const order = players.map(p => p.id).sort((a, b) => players[a].left - players[b].left || a - b);

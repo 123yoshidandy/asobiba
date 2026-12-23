@@ -658,7 +658,7 @@ export default class UI {
         const rows = ranked.map(p => `<tr class="${v.winners.includes(p.id) ? 'win' : ''}"><td>${escapeHtml(p.name)}</td><td>${p.score}点</td></tr>`).join('');
         this.openSheet({
             kind: 'result',
-            title: won ? (v.winners.length > 1 ? '引き分け' : 'あなたの勝ち') : `${escapeHtml(v.players[v.winners[0]].name)}の勝ち`,
+            title: won ? (v.winners.length > 1 ? (v.winners.length === v.players.length ? '引き分け' : '同点で1位') : 'あなたの勝ち') : v.winners.length > 1 && v.winners.length === v.players.length ? '引き分け' : `${v.winners.map(i => escapeHtml(v.players[i].name)).join('・')}の勝ち`,
             html: `<p class="sheet-text">${reason}</p><table class="score-table">${rows}</table>`,
             buttons: [
                 // オンラインは、ロビーを出し、ホストの「もう一度」で再戦する
