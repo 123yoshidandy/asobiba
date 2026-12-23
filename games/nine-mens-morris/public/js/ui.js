@@ -501,6 +501,11 @@ class UI {
                     }
                 }
             } else {
+                // 直前に取られた駒の跡は、次の手まで残す
+                if (last?.removed === pt) {
+                    inner += '<span class="taken" aria-hidden="true">✕</span>';
+                    aria += '（直前に駒が取られた）';
+                }
                 if (anim?.removed?.pt === pt) inner += `<span class="piece ghost">${stoneSvg(anim.removed.color)}</span>`;
                 const isPlace = myTurn && view.step === 'place' && placeMill.has(pt);
                 const isDest = myTurn && dest.has(pt);
