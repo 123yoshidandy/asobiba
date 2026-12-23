@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
-import { decide, scoreMoves, runCpuStep, CPU_LEVELS, normalizeLevel } from '../public/js/cpu-player.js';
+import { decide, chooseMove, scoreMoves, runCpuStep, CPU_LEVELS, normalizeLevel, TUNING } from '../public/js/cpu-player.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 import { newGame, setPosition } from './helpers.js';
 
@@ -53,6 +53,20 @@ describe('CPU', () => {
                 if (safe) expect(chosen.score, `${level} ${seed}`).toBeGreaterThan(-50000);
             }
         });
+    });
+
+    it('ふつうは、ときどき読まずに指す（見落とし）', () => {
+        let differ = 0;
+        for (let seed = 1; seed <= 40; seed++) {
+            const view = viewAt(newGame(seed, [true, true]));
+            const a = chooseMove(view, 'normal');
+            const rate = TUNING.slip;
+            TUNING.slip = 0;
+            const b = chooseMove(view, 'normal');
+            TUNING.slip = rate;
+            if (a.card !== b.card || a.from !== b.from || a.to !== b.to) differ++;
+        }
+        expect(differ).toBeGreaterThan(10);
     });
 
     it('同じビューなら同じ手を選び、ビューにはシードが入らない（ビューだけを見る）', () => {
