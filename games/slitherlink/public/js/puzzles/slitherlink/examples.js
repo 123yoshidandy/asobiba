@@ -1,6 +1,6 @@
 /**
  * 遊び方の図（ルールの例。形は puzzle-kit の registry.js の先頭のコメント）
- * 1つの輪・枝分かれ・2つの輪・数字の 3・数字の 0・× の印を見せる
+ * 1つの輪・枝分かれ・2つの輪・数字の 3・数字の 0、解き始めの手がかり（かどの 3・となり合う 3・0 のとなりの 3 と × の印）を見せる
  */
 
 import { geometry, EMPTY, LINE, CROSS } from './logic.js';
@@ -14,6 +14,11 @@ const ANSWER = loopOf([0, 1, 4, 5, 8]);
 const CLUES = geo.cellEdges.map(edges => edges.filter(edge => ANSWER[edge]).length);
 const NUMBERED = { width: 3, height: 3, clues: CLUES };
 const BLANK = { width: 3, height: 3, clues: new Array(9).fill(null) };
+// 手がかりの図：数字のあるマスだけを置いた盤面
+const only = (numbers) => ({ ...BLANK, clues: BLANK.clues.map((_, cell) => numbers[cell] ?? null) });
+const CORNER = only({ 0: 3 });
+const NEIGHBORS = only({ 3: 3, 4: 3 });
+const BESIDE_ZERO = only({ 3: 0, 4: 3 });
 
 // 線を引く辺（lines）と × の辺（crosses）から状態を作る
 const stateOf = (lines, crosses = []) => ({
@@ -44,7 +49,16 @@ export default [
         caption: '左下の 0 のまわりに線を引いたので、だめです（数字が赤くなります）。'
     },
     {
-        puzzle: NUMBERED, state: stateOf([], geo.cellEdges[6]), size: SIZE, rule: 2, verdict: 'ok',
-        caption: '0 のまわりのように、線を引かない辺には × を付けておけます。'
+        puzzle: CORNER, state: stateOf([geo.cellEdges[0][0], geo.cellEdges[0][3]]), size: SIZE, rule: 3,
+        caption: 'かどの 3：かどの外側の2辺には、必ず線が入ります。'
+    },
+    {
+        puzzle: NEIGHBORS, state: stateOf([geo.cellEdges[3][3], geo.cellEdges[3][1], geo.cellEdges[4][1]]), size: SIZE, rule: 3,
+        caption: 'となり合う 3 と 3：間の辺と、両側の平行な辺に線が入ります。'
+    },
+    {
+        puzzle: BESIDE_ZERO,
+        state: stateOf([geo.cellEdges[4][0], geo.cellEdges[4][1], geo.cellEdges[4][2]], geo.cellEdges[3]), size: SIZE, rule: 3,
+        caption: '0 のとなりの 3：0 のまわりは × なので、3 の残りの3辺に線が入ります。'
     }
 ];
