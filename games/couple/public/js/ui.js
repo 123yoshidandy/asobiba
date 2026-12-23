@@ -25,6 +25,7 @@ import { recordResult } from './netplay/user-stats.js';
 
 const GAME = 'couple';
 const GAP_TOP = 8; // 上の段と場のあいだ
+export const EMPTY_GUARD_MS = 400; // 札を取ったマスは、この間「置く」を受け付けない（二度押しの2回目で、今の札を置かないように）
 
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
@@ -52,6 +53,7 @@ export default class UI {
         this.where = null; // 札ごとの位置と場所（render が作る）
         this.faceDown = new Array(CARDS).fill(true); // 札ごとの、伏せているか（動きの途中でも、最後の向きに合わせる）
         this.selected = null; // 選んでいる札：{ from: 's' }（今の札）か { from: 'f', cell }
+        this.emptiedAt = new Map(); // 札を取って空いたマス → 空いた時刻
         this.locked = false; // 自動で上がる・配置を選ぶ間は、操作を受けない
         this.dealToken = 0;
         this.timerSince = null;
@@ -461,6 +463,8 @@ export default class UI {
         if (!result.ok) return false;
         this.clearHint();
         this.selected = null;
+        const emptied = command.type === 'pair' ? [command.a, command.b] : command.type === 'take' ? [command.cell] : [];
+        for (const cell of emptied) this.emptiedAt.set(cell, performance.now());
         this.startTimer();
         const won = result.events.some(event => event.type === 'win');
         if (!quiet && !won) music.play(command.type === 'place' ? 'place' : 'gain');
@@ -573,6 +577,7 @@ export default class UI {
             this.selected = null;
             return this.renderSelection();
         }
+        if (performance.now() - (this.emptiedAt.get(cell) ?? -Infinity) < EMPTY_GUARD_MS) return;
         const command = { type: 'place', cell };
         if (commandError(game, command) || !this.play(command)) music.play('error');
     }
