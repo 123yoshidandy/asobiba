@@ -193,6 +193,7 @@ export default class UI {
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         $('#fx').innerHTML = '';
         this.controller = controller;
+        this.hint = null; // 前の対局のヒントの印を残さない
         this.view = null;
         this.godMode = false;
         $('#screen-title').hidden = true;

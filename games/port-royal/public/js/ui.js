@@ -128,6 +128,7 @@ export default class UI {
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         document.querySelectorAll('.float').forEach(el => el.remove());
         this.controller = controller;
+        this.hint = null; // 前の対局のヒントの印を残さない
         this.view = null;
         this.shownResult = null;
         $('#screen-title').hidden = true;

@@ -116,6 +116,7 @@ export default class UI {
     begin(controller) {
         if (this.controller !== controller) this.stopGame();
         this.controller = controller;
+        this.hint = null; // 前の対局のヒントの印を残さない
         this.view = null;
         this.pickKey = null;
         $('#screen-title').hidden = true;
