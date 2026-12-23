@@ -57,7 +57,7 @@ describe('ヒント', () => {
         applyCommand(game, { type: 'mark', i: hint.cell, mark: MARK_FLAG });
         const next = suggest(game);
         expect(next).toMatchObject({ kind: 'wrongFlag', cell: hint.cell });
-        expect(hintText(game, next)).toMatch('まちがい');
+        expect(hintText(game, next)).toMatch('旗がまちがっています');
     });
 
     it('確実に決まるマスがなければ「運に頼る場面です」', () => {
