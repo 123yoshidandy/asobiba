@@ -72,7 +72,7 @@ export default class Game {
         this.bands = {};
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null,
-            coins: START_COINS, active: null, declined: [], peace: null, lastConquered: [], lastIncome: null
+            coins: START_COINS, active: null, declined: [], peace: null, lastConquered: [], lastIncome: null, history: []
         }));
         this.start = Math.floor(this.random() * n);
         this.current = this.start;
@@ -516,6 +516,7 @@ export default class Game {
         const income = turnIncome(this, this.current);
         player.coins += income.total;
         player.lastIncome = income;
+        player.history.push({ round: this.round, total: income.total, parts: income.parts });
         if (player.active) this.bands[player.active].wealthyPaid = true;
         this.emit({ type: 'income', seat: this.current, coins: income.total, parts: income.parts });
         this.log(`${player.name}が${income.total}金を得た`);

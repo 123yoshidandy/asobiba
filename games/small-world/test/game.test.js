@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { RACE_IDS, POWER_IDS, ROUNDS } from '../public/js/data.js';
-import { conquestCost, conquestTargets, turnIncome, sorceryTargets, dragonTargets, canDecline } from '../public/js/rules.js';
+import { conquestCost, conquestTargets, turnIncome, sorceryTargets, dragonTargets, canDecline, attackBlock } from '../public/js/rules.js';
 import { getMap, MAP_SPECS } from '../public/js/map.js';
 import {
     newGame, clearMap, give, turnOf, run, snapshot, findRegion, isLand, plainLand, adjacentPair, adjacentTriple, players, startTokens
@@ -455,5 +455,22 @@ describe('終わり', () => {
         }
         expect(game.winners).toEqual([0]);
         expect(game.applyCommand(game.current, { type: 'pick', index: 0 })).toBe(false);
+    });
+});
+
+describe('攻められない理由と、収入の控え', () => {
+    it('理由がある領域は、征服できる領域に入らない', () => {
+        const game = new Game([{ name: 'A' }, { name: 'B' }], { seed: 3 });
+        game.applyCommand(game.current, { type: 'pick', index: 0 });
+        const open = game.regions.map((_, id) => id).filter(id => attackBlock(game, game.acting, id) === null);
+        expect(conquestTargets(game).every(t => open.includes(t.id))).toBe(true);
+    });
+
+    it('番ごとの収入は、終局のビューにだけ入る', () => {
+        const game = new Game([{ name: 'A' }, { name: 'B' }], { seed: 3 });
+        game.players[0].history.push({ round: 1, total: 3, parts: [{ label: '領域', coins: 3 }] });
+        expect(createGameView(game, 1).players[0].history).toEqual([]);
+        game.phase = 'end';
+        expect(createGameView(game, 1).players[0].history.length).toBe(1);
     });
 });

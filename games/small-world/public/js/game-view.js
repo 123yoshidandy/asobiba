@@ -29,7 +29,9 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         players: game.players.map(p => ({
             id: p.id, name: p.name, isCPU: p.isCPU, coins: p.coins, active: p.active, declined: [...p.declined],
             peace: p.peace, lastConquered: [...p.lastConquered], lastIncome: p.lastIncome ? structuredClone(p.lastIncome) : null,
-            tokens: game.tokensOf(p.id)
+            tokens: game.tokensOf(p.id),
+            // 番ごとの収入は、終局の内訳にだけ使う（途中では送らない）
+            history: game.phase === 'end' ? structuredClone(p.history) : []
         })),
         income: game.phase === 'play' ? turnIncome(game, game.current) : null,
         winners: [...game.winners],
