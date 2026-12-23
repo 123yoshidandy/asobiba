@@ -277,7 +277,7 @@ describe('持ち時間（オンライン）', () => {
 
     it('ロビーで持ち時間を選べ、ビューに残りの時間と手番の始まった時刻（サーバーの時刻）が入る', async () => {
         const { server, a, b } = await startRoom('3m+10s');
-        expect(b.last('lobby').settings).toEqual({ clock: '3m+10s' });
+        expect(b.last('lobby').settings).toMatchObject({ clock: '3m+10s' });
         const view = a.last('state').view;
         expect(view.clock).toEqual({
             config: { main: 180000, byoyomi: 10000, periods: 1, increment: 0 },
@@ -297,7 +297,7 @@ describe('持ち時間（オンライン）', () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['あお', 'みどり']);
         await a.send('setSettings', { settings: { clock: '99' } });
-        expect(b.last('lobby').settings).toEqual({ clock: 'none' });
+        expect(b.last('lobby').settings).toMatchObject({ clock: 'none' });
     });
 
     it('相手が指さなくても、時計が0になったあとの ping で時間切れになる', async () => {

@@ -1,10 +1,11 @@
 /**
- * 将棋（本将棋・平手）の進行
+ * 将棋（本将棋。平手と駒落ち）の進行
  * DOM に依存しないので、ブラウザ・テスト・オンライン対戦のサーバーのどこでも動く
  * 受け付けた操作を commands に記録し、Game.replay で同じゲームを再現できる（乱数は使わない）
  *
  * ルール（日本将棋連盟の対局規定に合わせる）
  * - 席0が先手（▲、盤の下）、席1が後手（△）。先手から交互に1手ずつ指す
+ * - 駒落ち（options.handicap と options.upper）：upper の席が上手で、駒を落として先に指す。呼び名は上手・下手、棋譜の印は上手が △
  * - 成り（敵陣に入る・敵陣の中で動く・敵陣から出るとき。行き所のなくなる駒は必ず成る）、持ち駒を打つ
  * - 禁じ手：二歩、打ち歩詰め、行き所のない駒、王手の放置。指せない手は受け付けない（反則負けにはしない）
  * - 詰み：手番の側に指せる手がなければ負け
@@ -21,8 +22,8 @@
  * - 時刻は持たない。手番が始まった時刻（turnStartedAt）は、コントローラーとサーバーが外から入れる
  */
 
-import { Position, SENTE, makeMove, makeDrop, moveFrom, moveTo, isDrop, dropType, isPromote, typeOf } from './rules.js';
-import { moveText, SIDE_NAME } from './notation.js';
+import { Position, HANDICAPS, SENTE, makeMove, makeDrop, moveFrom, moveTo, isDrop, dropType, isPromote, typeOf } from './rules.js';
+import { moveText, sideNames, sideMarks } from './notation.js';
 import { normalizeClock, createClockSides, limitOf, spend } from './clock.js';
 
 export const PLAYERS = 2;
@@ -72,13 +73,19 @@ export default class Game {
     // options.clock：持ち時間の設定（clock.js。なければ時計なし）
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
-        const { clock, ...rest } = options;
+        const { clock, handicap, upper, ...rest } = options;
+        // 駒落ち（なければ平手。古い保存にはこの項目がない）
+        this.handicap = handicap && handicap !== 'none' ? handicap : null;
+        if (this.handicap && (!Object.hasOwn(HANDICAPS, this.handicap) || (upper !== 0 && upper !== 1))) throw new Error('駒落ちの指定が正しくありません');
+        this.upper = this.handicap ? upper : null;
+        if (this.handicap) Object.assign(rest, { handicap: this.handicap, upper });
+        const names = sideNames(this.upper);
         this.clockConfig = normalizeClock(clock);
         this.options = this.clockConfig ? { ...rest, clock: { ...this.clockConfig } } : rest;
         this.clock = this.clockConfig ? createClockSides(this.clockConfig) : null;
         this.turnStartedAt = null;  // 手番が始まった時刻（コントローラーとサーバーが入れる。記録には入れない）
-        this.players = players.map((p, id) => ({ id, name: String(p.name ?? SIDE_NAME[id]), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
-        this.pos = Position.initial();
+        this.players = players.map((p, id) => ({ id, name: String(p.name ?? names[id]), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
+        this.pos = this.handicap ? Position.handicap(this.handicap, this.upper) : Position.initial();
         this.ply = 0;
         this.phase = 'play';
         this.winner = null;         // 勝った席（引き分けは null）
@@ -195,7 +202,7 @@ export default class Game {
     // 合法と分かっている手を指す
     play(m) {
         const seat = this.current;
-        const text = moveText(this.pos, m, this.lastMove?.to ?? null);
+        const text = moveText(this.pos, m, this.lastMove?.to ?? null, sideMarks(this.upper));
         const captured = isDrop(m) ? 0 : this.pos.board[moveTo(m)];
         this.pos.make(m);
         this.pos.caps.length = 0;   // 戻さないので、取った駒の記録は要らない
@@ -227,12 +234,13 @@ export default class Game {
         this.phase = 'end';
         this.winner = winner;
         this.reason = reason;
+        const names = sideNames(this.upper);
         const text = {
-            checkmate: `まで${this.ply}手で${SIDE_NAME[winner]}の勝ち`,
-            resign: `${SIDE_NAME[loser]}の投了。まで${this.ply}手で${SIDE_NAME[winner]}の勝ち`,
-            timeout: `まで${this.ply}手で${SIDE_NAME[loser]}の時間切れ。${SIDE_NAME[winner]}の勝ち`,
+            checkmate: `まで${this.ply}手で${names[winner]}の勝ち`,
+            resign: `${names[loser]}の投了。まで${this.ply}手で${names[winner]}の勝ち`,
+            timeout: `まで${this.ply}手で${names[loser]}の時間切れ。${names[winner]}の勝ち`,
             repetition: `まで${this.ply}手で千日手`,
-            'perpetual-check': `連続王手の千日手。まで${this.ply}手で${SIDE_NAME[winner]}の勝ち`
+            'perpetual-check': `連続王手の千日手。まで${this.ply}手で${names[winner]}の勝ち`
         }[reason];
         this.pushEvent({ type: 'end', winner, reason, text });
     }

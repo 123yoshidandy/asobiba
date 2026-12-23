@@ -96,6 +96,19 @@ for (const side of [SENTE, GOTE]) {
 
 const GOLD_LIKE = new Set([KI, TO, NY, NK, NG]);
 
+// ---- 駒落ち ----
+
+// 上手（駒を落とす側）から外す駒の升。上手が後手（上）のときの升で書く（先手が上手なら 180 度回した升）
+// 香落ちは上手の左の香（1一）。並びは手合の軽い順
+export const HANDICAPS = {
+    lance: { label: '香落ち', squares: [sqOf(1, 1)] },
+    bishop: { label: '角落ち', squares: [sqOf(2, 2)] },
+    rook: { label: '飛車落ち', squares: [sqOf(8, 2)] },
+    two: { label: '二枚落ち', squares: [sqOf(8, 2), sqOf(2, 2)] },
+    four: { label: '四枚落ち', squares: [sqOf(8, 2), sqOf(2, 2), sqOf(1, 1), sqOf(9, 1)] },
+    six: { label: '六枚落ち', squares: [sqOf(8, 2), sqOf(2, 2), sqOf(1, 1), sqOf(9, 1), sqOf(2, 1), sqOf(8, 1)] }
+};
+
 // ---- 局面の同一性（CPU の読みで使うハッシュ。2つの 32bit を合わせて 53bit の数にする） ----
 
 const zobrist = (() => {
@@ -121,6 +134,15 @@ export class Position {
 
     static initial() {
         return Position.fromSfen('lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b -');
+    }
+
+    // 駒落ちの最初の局面。upper は上手の側（SENTE・GOTE）で、上手から先に指す
+    static handicap(id, upper) {
+        const pos = Position.initial();
+        for (const sq of HANDICAPS[id].squares) pos.board[upper === GOTE ? sq : 80 - sq] = 0;
+        pos.side = upper;
+        pos.refresh();
+        return pos;
     }
 
     // SFEN（盤・手番・持ち駒。手数は読まない）

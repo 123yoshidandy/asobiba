@@ -27,10 +27,14 @@ export const KAN = ['', '一', '二', '三', '四', '五', '六', '七', '八', 
 export const SIDE_MARK = ['▲', '△'];
 export const SIDE_NAME = ['先手', '後手'];
 
+// 席ごとの呼び名と印。upper は駒落ちの上手の席（平手は null）。上手は先に指すが、慣例どおり △ で書く
+export const sideNames = (upper = null) => (upper === null ? SIDE_NAME : [0, 1].map(side => (side === upper ? '上手' : '下手')));
+export const sideMarks = (upper = null) => (upper === null ? SIDE_MARK : [0, 1].map(side => (side === upper ? '△' : '▲')));
+
 export const squareName = (sq) => `${ZEN[fileOf(sq)]}${KAN[rankOf(sq)]}`;
 
 // 局面 pos（指す前）で手 m を棋譜の文字にする。prevTo は直前の手の行き先（「同」に使う）
-export function moveText(pos, m, prevTo = null) {
+export function moveText(pos, m, prevTo = null, marks = SIDE_MARK) {
     const us = pos.side;
     const to = moveTo(m);
     const place = to === prevTo ? '同' : squareName(to);
@@ -39,7 +43,7 @@ export function moveText(pos, m, prevTo = null) {
         const type = dropType(m);
         // 盤の同じ駒もその升へ行けるときだけ「打」を付ける
         const alsoMove = legal.some(x => !isDrop(x) && moveTo(x) === to && pos.board[moveFrom(x)] === us * 16 + type);
-        return `${SIDE_MARK[us]}${join(place, PIECE_NAME[type])}${alsoMove ? '打' : ''}`;
+        return `${marks[us]}${join(place, PIECE_NAME[type])}${alsoMove ? '打' : ''}`;
     }
     const from = moveFrom(m);
     const p = pos.board[from];
@@ -47,7 +51,7 @@ export function moveText(pos, m, prevTo = null) {
     const others = [...new Set(legal.filter(x => !isDrop(x) && moveTo(x) === to && moveFrom(x) !== from && pos.board[moveFrom(x)] === p).map(moveFrom))];
     const rel = others.length ? relative(us, type, from, to, others) : '';
     const promo = isPromote(m) ? '成' : canPromoteType(type) && (inZone(us, from) || inZone(us, to)) ? '不成' : '';
-    return `${SIDE_MARK[us]}${join(place, PIECE_NAME[type])}${rel}${promo}`;
+    return `${marks[us]}${join(place, PIECE_NAME[type])}${rel}${promo}`;
 }
 
 const join = (place, name) => (place === '同' && name.length === 1 ? `同　${name}` : `${place}${name}`);
