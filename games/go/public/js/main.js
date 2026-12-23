@@ -3,6 +3,7 @@
  */
 
 import UI from './ui.js';
+import TsumeUI from './tsume-ui.js';
 import * as Motion from './motion/motion.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
@@ -22,6 +23,7 @@ Motion.onSpeedChange(paintMotion);
 
 const ui = new UI();
 ui.showTitle();
+new TsumeUI(ui);
 // 招待URL（?room=）か、前回入っていた部屋があれば、オンライン対戦に入る
 ui.online.boot();
 // 確かめるときに、ページの外から状態を見られるようにする
