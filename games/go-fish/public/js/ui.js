@@ -25,6 +25,7 @@ const GAME = 'go-fish';
 const SETTINGS_KEY = 'go-fish.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 // 再生の間（ミリ秒）
+const TAKEN_EXTRA_MS = 700;
 const STEP_MS = { deal: 900, books: 1100, ask: 950, answer: 1250, bookAnswer: 1600, draw: 800, end: 500 };
 const SHOWN_BOOKS = 6;          // 自分の欄に出すブックの数（ほかの人の席は、席の幅に合わせて絞る）
 const POND_CARDS = 4;
@@ -142,6 +143,7 @@ export default class UI {
         this.say = '';
         this.asking = null;
         this.fresh = new Set();
+        this.recent = [];
         this.queue = [];
         this.couldAct = false;
         this.logLines = [];
@@ -160,6 +162,7 @@ export default class UI {
             this.pump();
         } else {
             this.lastSeq = events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は再生しない
+            this.recent = events.filter(e => e.type === 'ask').slice(-3).map(e => this.exchangeText(e));
             this.display = structuredClone(this.view);
             this.render();
             this.afterIdle();
@@ -245,6 +248,7 @@ export default class UI {
             if (seat) this.ask(Number(seat.dataset.seat));
         });
         $('#actions').addEventListener('click', (event) => {
+            if (event.target.closest('button[data-act="skip"]')) return this.skipToEnd();
             const button = event.target.closest('button[data-target]');
             if (button && !button.disabled) this.ask(Number(button.dataset.target));
         });
@@ -294,6 +298,18 @@ export default class UI {
         this.controller?.send({ type: 'ask', target, rank });
     }
 
+    // 手札も山札もなくなったあと、結果まで進む（端末内の対局だけ）
+    skipToEnd() {
+        if (!this.controller || this.controller.isOnline || this.controller.fast || this.view.phase === 'end') return;
+        music.play('select');
+        this.controller.skipToEnd();
+        this.queue = [];
+        this.say = '';
+        this.recent = [];
+        clearTimeout(this.timer);
+        this.pump();
+    }
+
     // ---- 再生 ----
 
     onUpdate() {
@@ -304,6 +320,15 @@ export default class UI {
         this.collectLogs();
         const fresh = this.view.events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = this.view.events.at(-1)?.seq ?? this.lastSeq;
+        if (this.controller.fast) {
+            // 結果まで進めているあいだは、再生せずに今の様子だけを描く
+            this.queue = [];
+            this.say = '';
+            this.recent = [];
+            clearTimeout(this.timer);
+            this.pump();
+            return;
+        }
         this.queue.push(...fresh);
         if (this.timer === null) this.pump();
     }
@@ -405,10 +430,21 @@ export default class UI {
         return STEP_MS.ask;
     }
 
+    // 文に入れる名前（長い名前は省略記号で縮める）
+    shortName(seat) {
+        return seat === this.view.you ? '<b>あなた</b>' : `<b class="nm">${this.nameOf(seat)}</b>`;
+    }
+
+    // 直前のやりとりの1行（全員に見えていることだけ）
+    exchangeText({ seat, target, rank, given }) {
+        const count = Array.isArray(given) ? given.length : 0;
+        return `${this.shortName(seat)}→${this.shortName(target)}「${rankText(rank)}」${count > 0 ? `${count}枚` : 'なし'}`;
+    }
+
     // 答え：もらった（札が相手から飛ぶ）・ゴーフィッシュ（山札から飛ぶ）。ブックが出たら、そのことも見せる
     stepAnswer({ event, state, hand }) {
         const you = this.view.you;
-        const { seat, target, rank, given, fished, drew, drawn, lucky, books } = event;
+        const { seat, target, rank, given, drew, drawn, lucky, books } = event;
         const toEl = this.seatEl(seat);
         if (given.length > 0) {
             const from = rectOf(this.seatEl(target));
@@ -421,16 +457,23 @@ export default class UI {
         this.display = { ...structuredClone(state), you, hand: [...(hand ?? [])] };
         this.asking = { seat, target };
         this.markFresh(books);
+        const asker = this.shortName(seat);
+        const card = `「<b>${rankText(rank)}</b>」`;
+        const again = books.length > 0 ? '' : 'もう一度！';
         let text;
-        if (given.length > 0) text = `${given.length}枚もらった！もう一度たずねられる`;
-        else if (!drew) text = 'ゴーフィッシュ！でも山札がない';
-        else if (lucky) text = 'ゴーフィッシュ！「<b>' + rankText(rank) + '</b>」を引き当てた！もう一度たずねられる';
-        else text = `ゴーフィッシュ！山札から${drawn ? `「<b>${rankText(rankOf(drawn))}</b>」を` : '1枚'}引いた`;
+        if (given.length > 0) {
+            text = target === you ? `あなたの${card}${given.length}枚が${asker}へ` : `${asker}が${this.shortName(target)}から${card}を${given.length}枚もらった！${again}`;
+        } else if (!drew) text = `${asker}はゴーフィッシュ！でも山札がない`;
+        else if (lucky) text = `${asker}はゴーフィッシュ！${card}を引き当てた！${again}`;
+        // 引いた札の数字は、引いた本人の画面にだけ出す
+        else text = `${asker}はゴーフィッシュ！山札から${seat === you && drawn ? `「<b>${rankText(rankOf(drawn))}</b>」を` : '1枚'}引いた`;
         if (books.length > 0) text += ` ${this.bookText(books)}`;
+        this.recent = [...this.recent, this.exchangeText(event)].slice(-3);
         this.say = text;
         this.render();
         this.bump(toEl);
-        return books.length > 0 ? STEP_MS.bookAnswer : STEP_MS.answer;
+        const taken = target === you && given.length > 0 ? TAKEN_EXTRA_MS : 0; // 取られた札は、少し長く見せる
+        return (books.length > 0 ? STEP_MS.bookAnswer : STEP_MS.answer) + taken;
     }
 
     // 手札がないとき・聞ける相手がいないときに、山札から1枚引く
@@ -568,7 +611,10 @@ export default class UI {
         $('#pond').innerHTML = `${fishHtml({ cls: 'f1' })}${fishHtml({ cls: 'f2', color: '#6fd0e8' })}`
             + (d.pondCount > 0 ? `<span class="pond-cards">${backs}</span>` : '<span class="pond-empty">なし</span>')
             + `<span class="pond-label">山札 <b>${d.pondCount}</b>枚</span>`;
-        $('#say').innerHTML = this.say;
+        $('#say').innerHTML = this.say ? `<span>${this.say}</span>` : '';
+        // 一番新しいやりとりは上の吹き出しに出ているので、その前の2件
+        const older = this.asking ? this.recent.slice(0, -1) : this.recent;
+        $('#recent').innerHTML = older.slice(-2).map(line => `<span>${line}</span>`).join('');
     }
 
     renderMe() {
@@ -603,7 +649,15 @@ export default class UI {
         if (!view || !d) return;
         const you = view.you;
         let html = '';
-        if (view.phase === 'play' && you !== null) {
+        // 手札も山札もなければ、もう札は来ない
+        const out = view.phase === 'play' && you !== null && d.phase === 'play' && d.pondCount === 0 && d.players[you].count === 0;
+        if (out && !this.controller.isOnline) {
+            html = this.controller.fast
+                ? '<span class="act-label muted">結果まで進めています…</span>'
+                : '<span class="act-label muted">手札と山札がありません</span><button class="btn primary small" data-act="skip">結果まで進む</button>';
+        } else if (out) {
+            html = '<span class="act-label muted">手札と山札がないので、終わるまで見ています</span>';
+        } else if (view.phase === 'play' && you !== null) {
             if (this.canAct()) {
                 if (this.pick === null) {
                     html = '<span class="act-label">たずねる数字を選んでください</span>';
@@ -651,7 +705,7 @@ export default class UI {
             return `<li class="${win ? 'best' : ''} ${p.id === you ? 'mine' : ''}">
                 <span class="r-place">${place}位</span>
                 <span class="r-name">${escapeHtml(p.name)}</span>
-                <span class="r-count"><b>${p.books.length}</b>ブック</span></li>`;
+                <span class="r-count"><b>${p.books.length}</b>ブック</span>${p.books.length ? `<span class="r-books">${p.books.map(rankText).join('・')}</span>` : ''}</li>`;
         }).join('');
         $('#result').showModal();
     }
