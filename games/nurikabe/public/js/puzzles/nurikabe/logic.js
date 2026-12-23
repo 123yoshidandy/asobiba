@@ -475,3 +475,24 @@ export function generate(seed, difficulty = 'normal') {
     if (list?.length) return transform(decode(list[randomInt(random, list.length)]), randomInt(random, 8));
     return buildPuzzle(spec, random);
 }
+
+// 壁と盤の端で閉じた、壁でないマスのまとまり（もう広がれない島の場所）。isWall(cell) が壁のマス
+export function enclosedRegions(puzzle, isWall) {
+    const nb = neighborsOf(puzzle.width, puzzle.height);
+    const seen = new Uint8Array(puzzle.numbers.length);
+    const regions = [];
+    for (let start = 0; start < seen.length; start++) {
+        if (seen[start] || isWall(start)) continue;
+        const cells = [start];
+        seen[start] = 1;
+        for (let k = 0; k < cells.length; k++) {
+            for (const next of nb[cells[k]]) {
+                if (seen[next] || isWall(next)) continue;
+                seen[next] = 1;
+                cells.push(next);
+            }
+        }
+        regions.push({ cells, numbers: cells.filter(cell => puzzle.numbers[cell]) });
+    }
+    return regions;
+}
