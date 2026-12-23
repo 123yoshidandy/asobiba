@@ -170,7 +170,7 @@ function el(tag, className, text) {
 
 // 盤面と同じ形の、数字の札（盗賊がいれば斜線）
 function numberChip({ number, blocked }) {
-    const chip = el('span', `coach-num${blocked ? ' blocked' : ''}`, String(number));
+    const chip = el('span', `coach-num${number === 6 || number === 8 ? ' hot' : ''}${blocked ? ' blocked' : ''}`, String(number));
     if (blocked) chip.title = '盗賊がいて出ない';
     return chip;
 }
