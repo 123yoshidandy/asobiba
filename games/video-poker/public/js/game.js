@@ -13,7 +13,7 @@
  * 局面は、シード・設定・操作の列から再現できる（replay）
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createRandom, hashSeed, shuffle } from './random.js';
 
 export const SUITS = 4;
 export const RANKS = 13;
@@ -110,11 +110,7 @@ export function mixSeed(base, index) {
 }
 
 // 文字列（日付など）からシードを作る
-export function seedFromText(text) {
-    let h = 2166136261;
-    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
-    return h >>> 0;
-}
+export const seedFromText = (text) => hashSeed(text);
 
 // ハンド index の山札（52枚。先頭から使う）
 export function handDeck(seed, index) {

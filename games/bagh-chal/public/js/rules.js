@@ -12,6 +12,8 @@
  * 引き分け：同じ局面（盤・手番・手元のヤギの数）が3回になったとき。または MAX_PLY 手に達したとき
  */
 
+import { hashSeed } from './random.js';
+
 export const SIZE = 5;
 export const CELLS = SIZE * SIZE;
 export const GOATS_TOTAL = 20;
@@ -141,7 +143,5 @@ export const sameMove = (a, b) => a.kind === b.kind && a.from === b.from && a.to
 // 同じ局面かを調べる鍵（盤・手番の陣営・手元のヤギの数）。数にした要約（hashKey）は、CPU が「繰り返しになる手」を避けるのに使う
 export const positionKey = (board, side, inHand) => `${board.join('')}${side}${inHand}`;
 export function hashKey(key) {
-    let h = 0x811C9DC5;
-    for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193);
-    return h >>> 0;
+    return hashSeed(key);
 }

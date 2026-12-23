@@ -10,7 +10,7 @@
  * 局面は、シード・マークの種類の数・操作の列から再現できる（replay）。「元に戻す」は、最後の操作を除いて再現する
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createRandom, hashSeed, shuffle } from './random.js';
 
 export const RANKS = 13;
 export const PILES = 10;
@@ -39,11 +39,7 @@ export function mixSeed(base, index) {
 }
 
 // 文字列（日付など）からシードを作る
-export function seedFromText(text) {
-    let h = 2166136261;
-    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
-    return h >>> 0;
-}
+export const seedFromText = (text) => hashSeed(text);
 
 // 配る：左の4列に6枚、残りの6列に5枚（一番上だけ表）。残りの50枚が山札（10枚ずつ5回）
 export function createGame({ seed, suits = 1 }) {

@@ -17,7 +17,7 @@
  * CPU の判断にはゲームの乱数を使わない（記録の再現がずれるため）。状態から作った別の乱数を使う
  */
 
-import { createRandom } from './random.js';
+import { createRandom, hashSeed } from './random.js';
 import { ROUTES, TICKETS, CITIES, COLORS, LOCO, ROUTE_POINTS } from './map.js';
 import { routeBlockReason, paymentOptions, connected, DECK_SLOT, normalizeLevel } from './game.js';
 
@@ -176,9 +176,7 @@ function chooseDraw(view, me, needs, conf, random) {
 // rand を渡さないときの迷い。見えている局面から作るので、同じ局面なら同じ手を選ぶ
 function viewRandom(view) {
     const s = JSON.stringify(view);
-    let h = 2166136261;
-    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-    return createRandom(h >>> 0);
+    return createRandom(hashSeed(s));
 }
 
 // やさしい：できる手から無作為に選ぶ（目的地は最少の枚数、カードは表の機関車以外か山）

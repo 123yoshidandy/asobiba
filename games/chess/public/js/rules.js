@@ -11,6 +11,8 @@
  * - 局面の指紋（Zobrist の 64 ビットを 32 ビット 2つで持つ）を、指すたびに差分で更新する
  */
 
+import { nextRandom } from './random.js';
+
 export const WHITE = 0;
 export const BLACK = 1;
 export const PAWN = 1;
@@ -110,11 +112,9 @@ export const promoOfLetter = (letter) => ({ n: KNIGHT, b: BISHOP, r: ROOK, q: QU
 function zobristTable(count) {
     let state = 0x2545F491;
     const next = () => {
-        state = (state + 0x6D2B79F5) >>> 0;
-        let t = state;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return (t ^ (t >>> 14)) | 0;
+        const step = nextRandom(state);
+        state = step.state;
+        return (step.value * 4294967296) | 0; // 値のもとの32ビットの整数に戻す
     };
     const lo = new Int32Array(count);
     const hi = new Int32Array(count);

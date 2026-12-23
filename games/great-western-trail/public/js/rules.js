@@ -17,6 +17,7 @@ import {
     STATIONS, LAST_SPACE, SIGNALS, MASTERS, CITIES, CITY_BY_ID, CITY_LINKS, DISCS, DISC_ORDER, CERT_STEPS, AUX_KINDS,
     START_MONEY, HAZARD_TYPES, BUILDING_NUMBERS
 } from './data.js';
+import { nextRandom } from './random.js';
 
 export class RuleError extends Error {}
 const fail = (message) => { throw new RuleError(message); };
@@ -31,11 +32,9 @@ export const COMMAND_FIELDS = {
 
 // ---- 乱数（状態の中に持つので、写しても同じ続きになる） ----
 function rand(s) {
-    s.rng = (s.rng + 0x6D2B79F5) >>> 0;
-    let t = s.rng;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    const next = nextRandom(s.rng);
+    s.rng = next.state;
+    return next.value;
 }
 function shuffleIn(s, array) {
     for (let i = array.length - 1; i > 0; i--) {

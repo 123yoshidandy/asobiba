@@ -12,7 +12,7 @@
  * 局面は、シード・level・start・layout・操作の列から再現できる（replay）。「元に戻す」は、最後の操作を除いて再現する
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createRandom, hashSeed, shuffle } from './random.js';
 
 export const LEVELS = {
     beginner: { id: 'beginner', label: '初級', cols: 9, rows: 9, mines: 10 },
@@ -35,11 +35,7 @@ export function mixSeed(base, index) {
 }
 
 // 文字列（日付など）からシードを作る
-export function seedFromText(text) {
-    let h = 2166136261;
-    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
-    return h >>> 0;
-}
+export const seedFromText = (text) => hashSeed(text);
 
 // 盤の大きさごとの、各マスのとなり（8方向）。同じ大きさの盤では使い回す
 const NEIGHBOR_CACHE = new Map();

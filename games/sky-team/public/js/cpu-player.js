@@ -7,7 +7,7 @@
  * suggest はヒントと同じ関数（いまの席が打てる手。打てなければ null）
  */
 
-import { createRandom } from './random.js';
+import { createRandom, hashSeed } from './random.js';
 import { createGameView } from './game-view.js';
 import { CPU_LEVELS, normalizeLevel } from './game.js';
 import {
@@ -248,9 +248,7 @@ function boardFromView(view) {
 // ビューから決まるシード（同じ局面では同じ手を選ぶ）
 function hashView(view) {
     const text = JSON.stringify([view.seat, view.board, view.dice, view.eventSeq]);
-    let h = 2166136261;
-    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
-    return h >>> 0;
+    return hashSeed(text);
 }
 
 // 計画の中で、いま置けるわたしの手（必須でない置き場を先に。必須だけなら、相手が置いた側を先に）
