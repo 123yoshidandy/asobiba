@@ -17,6 +17,8 @@ import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-st
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson } from './safe-storage.js';
+import { withClockUI, clockSetting } from './clock-ui.js';
+import { BYOYOMI_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'gunjin-shogi.settings';
 const RESULT_DELAY_MS = 1100;
@@ -44,7 +46,7 @@ function saveSettings(settings) {
     saveJson(SETTINGS_KEY, settings);
 }
 
-export default class UI {
+class UI {
     constructor() {
         this.settings = loadSettings();
         this.controller = null;
@@ -66,7 +68,7 @@ export default class UI {
             cpuStepDelayMs: 900,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [],
+            settings: [clockSetting(BYOYOMI_PRESETS)],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
             onError: (message) => this.onControllerError(message),
@@ -462,6 +464,8 @@ export default class UI {
         const chips = (list, cls) => TYPE_IDS.map(t => [t, list.filter(p => p.type === t).length]).filter(([, n]) => n)
             .map(([t, n]) => `<span class="chip ${cls}">${TYPES[t].name}${n > 1 ? `×${n}` : ''}</span>`).join('');
         const foeLost = foe.filter(p => !p.alive);
+        $('#row-top').dataset.seat = 1 - me;
+        $('#row-bottom').dataset.seat = me;
         $('#row-top').innerHTML = `<span class="who foe">${escapeHtml(foeName)}</span><span class="count">${view.phase === 'setup' ? (view.ready[1 - me] ? '配置済み' : '配置中') : `残り ${left(foe)}/${ZONE_SIZE}`}</span>`
             + (view.over ? chips(foeLost, 'foe') : '');
         const lostMine = chips(mine.filter(p => !p.alive), 'mine');
@@ -553,3 +557,6 @@ export default class UI {
         this.toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
     }
 }
+
+// 持ち時間の選択・対局の時計・時間切れの表示・遊び方は clock-ui.js
+export default withClockUI(UI, { game: 'gunjin-shogi', presets: BYOYOMI_PRESETS, seats: '#row-top, #row-bottom', notify: () => music.play('notify') });

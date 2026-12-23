@@ -6,6 +6,7 @@
 
 import { createRandom } from './random.js';
 import { createState, legalActions, applyAction, actionKey, KIND_NAMES, EXPANSIONS, topAt } from './rules.js';
+import { withClock } from './clock-kit.js';
 
 export { KIND_NAMES, EXPANSIONS };
 export const PLAYERS = 2;
@@ -15,7 +16,7 @@ export const COMMAND_FIELDS = { place: ['kind', 'to'], move: ['from', 'to', 'via
 const MAX_LOGS = 400;
 const MAX_EVENTS = 120;
 
-export default class Game {
+class Game {
     // players: [{ name, isCPU }]、options: { seed, expansions: ['L','M','P'] の一部, tournament }
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
@@ -149,3 +150,6 @@ export default class Game {
         return game;
     }
 }
+
+// 持ち時間（options.clock。clock-kit.js）。時間切れは、手番の側の負け
+export default withClock(Game, { finish: (game, winner) => { game.state = { ...game.state, result: { winner: game.players[winner].color, reason: 'timeout' } }; } });
