@@ -262,19 +262,29 @@ test('時間・難しさ・並べる順を URL に残し、範囲を狭めたも
     assert.deepEqual(clearFilters(state({ players: [2, 3], time: [1, 2], weight: [1, 2] })), EMPTY_STATE, '範囲もすべて外す');
 });
 
-test('短い順・かんたん順に並べ、同じなら一覧の順のまま、時間や難しさのないものは後ろにする', () => {
+test('短い順・かんたん順は、シークバーと同じ順位で並べ、時間や難しさのないものは後ろにする', () => {
     const list = [
-        { id: 'a', minutes: [30, 45], weight: 2 },
-        { id: 'b', minutes: null, weight: null },
-        { id: 'c', minutes: [10, 10], weight: 3 },
-        { id: 'd', minutes: [30, 30], weight: 2 },
-        { id: 'e', minutes: [30, 45], weight: 1 }
+        { id: 'a', timeRank: 3, weightRank: 1 },
+        { id: 'b', timeRank: null, weightRank: null },
+        { id: 'c', timeRank: 0, weightRank: 3 },
+        { id: 'd', timeRank: 1, weightRank: 2 },
+        { id: 'e', timeRank: 2, weightRank: 0 }
     ];
     const ids = (games) => games.map((g) => g.id).join('');
     assert.equal(ids(sortGames(list, null)), 'abcde');
     assert.equal(ids(sortGames(list, 'time')), 'cdeab');
-    assert.equal(ids(sortGames(list, 'weight')), 'edacb');
+    assert.equal(ids(sortGames(list, 'weight')), 'eadcb');
     assert.equal(ids(list), 'abcde', 'もとの一覧は変えない');
+});
+
+test('範囲の上が端のときは番号を書かず、ゲームが増えても端のままにする。古い書き方も読む', () => {
+    const scale = (total) => ({ time: { total, levels: [] }, weight: { total, levels: [] } });
+    const s = { ...EMPTY_STATE, time: [100, 297], weight: [0, 9] };
+    assert.equal(stateToSearch(s, scale(298)), '?time=100-&weight=0-9');
+    assert.deepEqual(parseState('?time=100-', [], scale(300)).time, [100, 299]);
+    assert.deepEqual(parseState('?time=100-297', [], scale(300)).time, [100, 297]);
+    assert.equal(parseState('?time=0-', [], scale(300)).time, null);
+    assert.equal(parseState('?time=100-', []).time, null);
 });
 
 test('標準の並びの鍵：仮名だけの名前はそのまま、漢字や英字の名前は仮名だけの別名（読み）を使い、なければ名前のまま', () => {
