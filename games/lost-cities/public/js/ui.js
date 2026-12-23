@@ -50,6 +50,7 @@ export default class UI {
         this.picked = null;    // 手札から選んだカード
         this.lastSeq = 0;
         this.dialogTimer = null;
+        this.roundPending = false;  // ラウンドが終わって、結果の窓が出るまで
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
             title: 'ロストシティ',
@@ -120,6 +121,7 @@ export default class UI {
         this.hint = null;
         this.picked = null;
         this.view = null;
+        this.roundPending = false;
         this.lastSeq = this.controller.getView().events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は動かさない
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
@@ -142,6 +144,7 @@ export default class UI {
         this.controller = null;
         this.dialogTimer?.();
         this.dialogTimer = null;
+        this.roundPending = false;
         ['#round-result', '#result'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
@@ -252,7 +255,7 @@ export default class UI {
 
     myTurn(phase) {
         const view = this.view;
-        return !!view && view.current === view.you && view.phase === phase && !$('#round-result').open;
+        return !!view && view.current === view.you && view.phase === phase && !this.roundPending && !$('#round-result').open;
     }
 
     me() {
@@ -302,6 +305,9 @@ export default class UI {
         const view = this.controller.getView();
         const before = captureAnchors();
         this.view = view;
+        const fresh = view.events.filter(e => e.seq > this.lastSeq);
+        const roundEnd = fresh.find(e => e.type === 'roundEnd');
+        if (roundEnd) this.roundPending = true; // 描く前に立てる
         if (!this.myTurn('play') || (this.picked !== null && !this.me().hand.includes(this.picked))) this.picked = null;
 
         this.renderTop();
@@ -312,9 +318,7 @@ export default class UI {
         this.renderActions();
         this.renderHint();
 
-        const fresh = view.events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = view.events.at(-1)?.seq ?? this.lastSeq;
-        const roundEnd = fresh.find(e => e.type === 'roundEnd');
         this.playSound(fresh);
         if (fresh.some(e => e.type === 'end')) this.recordLocalResult(view);
         if (roundEnd) {
@@ -458,6 +462,7 @@ export default class UI {
     }
 
     showRoundResult(event, gameOver) {
+        this.roundPending = false;
         if (gameOver) return this.showResult(event);
         $('#round-title').textContent = `第${event.round}ラウンドの結果`;
         $('#round-table').innerHTML = this.scoreTable(event);
