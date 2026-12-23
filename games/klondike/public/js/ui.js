@@ -11,7 +11,7 @@ import {
     suitOf, rankOf, cardOf, normalizeDraw, PILES, SUITS, RANKS
 } from './game.js';
 import { solvableCandidates } from './solver.js';
-import { suggest, commandText } from './hint.js';
+import { suggest, commandText, stuckAfterLap } from './hint.js';
 import { jstDateKey, dateLabel, dailyBaseSeed, dailyResultId, dailyStatus, withDailyEntry } from './daily.js';
 import { normalizeStats, recordGame, recordDaily, dailyStreak, formatTime } from './stats.js';
 import { load, save } from './storage.js';
@@ -211,6 +211,7 @@ export default class UI {
     showTitle() {
         this.dealToken++;
         this.setBusy(null);
+        this.hideToast();
         this.locked = false;
         this.persist();
         this.stopTimer();
@@ -347,6 +348,7 @@ export default class UI {
         this.session = { ...session, done: game.won };
         this.game = game;
         this.clearHint();
+        this.hideToast();
         this.where = null;
         this.els.modeLabel.textContent = session.mode === 'daily' ? `今日の問題 ${dateLabel(session.dailyKey)}・${session.draw}枚めくり` : `${session.draw}枚めくり`;
         if (deal && Motion.enabled()) {
@@ -471,6 +473,7 @@ export default class UI {
         if (this.isOnline && !this.race?.canPlay()) return false;
         const result = applyCommand(game, command);
         if (!result.ok) return false;
+        this.hideToast();
         this.clearHint();
         this.startTimer();
         const won = result.events.some(event => event.type === 'win');
@@ -492,7 +495,10 @@ export default class UI {
             this.race?.changed();
             this.updateActions();
         } else if (won) this.finish();
-        else this.persist();
+        else {
+            this.persist();
+            if (!quiet && stuckAfterLap(game)) this.toast('山札を1周しても、進める手がありません。元に戻すか、新しいゲームを始めてください', 4200);
+        }
         return true;
     }
 
@@ -501,6 +507,19 @@ export default class UI {
         const before = undo(this.game);
         if (!before) return;
         this.game = before;
+        this.hideToast();
+        this.clearHint();
+        music.play('cancel');
+        this.render();
+        this.persist();
+    }
+
+    // ヒントの「N手戻す」：まとめて戻す
+    undoMany(count) {
+        const game = this.game;
+        this.hideToast();
+        if (!game || game.won || this.locked || this.isOnline || count > game.commands.length) return;
+        this.game = replay({ seed: game.seed, draw: game.draw, commands: game.commands.slice(0, -count) });
         this.clearHint();
         music.play('cancel');
         this.render();
@@ -649,8 +668,9 @@ export default class UI {
         this.persist();
         music.play('select');
         if (hint.kind === 'dead') {
-            const back = hint.undo ? `${hint.undo}手 戻すと、上がれる局面に戻ります` : '元に戻すか、新しいゲームを始めてください';
-            return this.toast(`ここからは上がれません。${back}`, 4200);
+            if (!hint.undo) return this.toast('ここからは上がれません。元に戻すか、新しいゲームを始めてください', 4200);
+            const count = hint.undo;
+            return this.toast(`ここからは上がれません。${count}手 戻すと、上がれる局面に戻ります`, 8000, { label: `${count}手戻す`, run: () => this.undoMany(count) });
         }
         if (!hint.command) return this.toast('動かせる手がありません。元に戻すか、新しいゲームを始めてください', 4200);
         this.markCommand(hint.command);
@@ -761,12 +781,27 @@ export default class UI {
         document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
     }
 
-    toast(text, ms = 2800) {
+    // action：{ label, run }。知らせを出している間だけ押せるボタンを付ける
+    toast(text, ms = 2800, action = null) {
         const { toast } = this.els;
         toast.textContent = text;
+        if (action) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'toast-action';
+            button.textContent = action.label;
+            button.addEventListener('click', action.run);
+            toast.append(button);
+        }
+        toast.classList.toggle('has-action', Boolean(action));
         toast.classList.add('show');
         clearTimeout(this.toastTimer);
-        this.toastTimer = setTimeout(() => toast.classList.remove('show'), ms);
+        this.toastTimer = setTimeout(() => this.hideToast(), ms);
+    }
+
+    hideToast() {
+        clearTimeout(this.toastTimer);
+        this.els.toast.classList.remove('show', 'has-action');
     }
 
     bind() {

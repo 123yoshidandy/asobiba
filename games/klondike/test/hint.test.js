@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createGame, applyCommand, cloneGame, mixSeed } from '../public/js/game.js';
 import { solve } from '../public/js/solver.js';
-import { suggest, undoCountToSolvable, commandText, cardText } from '../public/js/hint.js';
+import { suggest, undoCountToSolvable, commandText, cardText, noProgressLeft, stuckAfterLap } from '../public/js/hint.js';
 import { trapGame, stuckGame, c } from './helpers.js';
 
 describe('ヒント', () => {
@@ -26,6 +26,20 @@ describe('ヒント', () => {
             expect(applyCommand(game, hint.command).ok).toBe(true);
         }
         expect(game.won).toBe(true);
+    });
+
+    // 毎回探し直すと、組札と場を同じ札が行き来していた配置
+    it('見つけた手順を覚えていて、同じ札が行き来しない', () => {
+        const game = createGame({ seed: 512825564, draw: 1 });
+        for (let step = 0; step < 600 && !game.won; step++) applyCommand(game, suggest(game).command);
+        expect(game.won).toBe(true);
+    });
+
+    it('進める手がないことを、伏せた札を使わずに調べる', () => {
+        expect(noProgressLeft(stuckGame())).toBe(true);
+        expect(stuckAfterLap(stuckGame())).toBe(true);
+        expect(noProgressLeft(trapGame())).toBe(false);
+        expect(noProgressLeft(createGame({ seed: 1 }))).toBe(false);
     });
 
     it('上がれなくなった局面では、何手戻せばよいかを返す', () => {

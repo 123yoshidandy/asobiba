@@ -322,6 +322,21 @@ dialog h2:focus-visible { outline: none; }
     transition: opacity .2s;
 }
 .toast.show { opacity: 1; }
+.toast.has-action.show { width: max-content; pointer-events: auto; }
+.toast-action { display: none; }
+.toast.has-action .toast-action {
+    display: block;
+    height: 44px;
+    margin: 6px auto 2px;
+    padding: 0 22px;
+    border: none;
+    border-radius: 10px;
+    color: #33250a;
+    background: var(--accent);
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+}
 
 /* 横に広い画面（PC）でも、札が大きくなりすぎないようにする */
 @media (min-width: 700px) {

@@ -51,6 +51,15 @@ function keyOf(s, draw) {
     return draw === 1 ? key : `${key}#${s.pos}`;
 }
 
+// 局面の鍵（同じ鍵なら、この先にできることは同じ）。通った局面へ戻る手順を避けるのに使う
+export const stateKey = (game) => keyOf(fromGame(game), game.draw);
+
+// 今の局面から、めくるだけで使えるようになる札
+export function reachableCards(game) {
+    const state = fromGame(game);
+    return reachable(state, game.draw).map(p => state.talon[p - 1]);
+}
+
 // 今の pos から、めくり続けて一番上にできる「めくった枚数」の一覧（近い順）
 function reachable(s, draw) {
     const n = s.talon.length;
@@ -251,18 +260,19 @@ function toCommands(s, move, draw) {
 
 const isWon = (s) => s.found[0] + s.found[1] + s.found[2] + s.found[3] === 4 * RANKS;
 
-export function solve(game, { maxNodes = DEFAULT_MAX_NODES } = {}) {
+// avoid：通らない局面の鍵（stateKey）。渡したときの 'unsolvable' は、それを通らずには上がれないという意味になる
+export function solve(game, { maxNodes = DEFAULT_MAX_NODES, avoid = [] } = {}) {
     if (game.won) return { status: 'solved', commands: [], nodes: 0 };
-    const first = search(game, false, maxNodes);
+    const first = search(game, false, maxNodes, avoid);
     if (first.status !== 'unsolvable') return first;
-    const second = search(game, true, maxNodes - first.nodes);
+    const second = search(game, true, maxNodes - first.nodes, avoid);
     return { ...second, nodes: first.nodes + second.nodes };
 }
 
-function search(game, full, maxNodes) {
+function search(game, full, maxNodes, avoid) {
     const draw = game.draw;
     const root = { state: fromGame(game), parent: null, move: null };
-    const seen = new Set([keyOf(root.state, draw)]);
+    const seen = new Set([keyOf(root.state, draw), ...avoid]);
     const stack = [root];
     let nodes = 0;
     while (stack.length) {
@@ -315,11 +325,12 @@ export function pickSolvableSeed(base, draw, options) {
  * ソルバーが最初に調べる手（手順が決まらないときのおすすめに使う）。なければ null
  * 返り値は game.js の操作（めくる回数が要るときは、最初の「めくる」）
  */
-export function firstChoice(game) {
+export function firstChoice(game, { avoid = new Set() } = {}) {
     if (game.won) return null;
     const state = fromGame(game);
     const children = expand(state, game.draw, false);
-    return children.length ? toCommands(state, children[0].move, game.draw)[0] : null;
+    const child = children.find(({ next }) => !avoid.has(keyOf(next, game.draw))) ?? children[0];
+    return child ? toCommands(state, child.move, game.draw)[0] : null;
 }
 
 // テストから中の関数を確かめられるようにする
