@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { bestText, emptyStats, formatClock, formatFrames, formatScore, normalizeStats, recordGame } from '../public/js/stats.js';
+import { bestText, emptyStats, formatClock, formatFrames, formatScore, normalizeStats, recordGame, resultTitle } from '../public/js/stats.js';
 
 const result = (over) => ({ mode: 'marathon', score: 0, lines: 0, level: 1, frames: 0, cleared: false, ...over });
 
@@ -48,5 +48,22 @@ describe('記録', () => {
         expect(formatFrames(-5)).toBe('0:00.00');
         expect(formatClock(7200)).toBe('2:00');
         expect(formatClock(3659)).toBe('1:00');
+    });
+});
+
+describe('結果の見出し', () => {
+    it('2分アタックで途中で詰んだら、最高でも「タイムアップ」と出さない', () => {
+        expect(resultTitle(result({ mode: 'ultra', reason: 'blockout' }), false)).toBe('ゲームオーバー');
+        expect(resultTitle(result({ mode: 'ultra', reason: 'lockout' }), true)).toBe('ゲームオーバー');
+        expect(resultTitle(result({ mode: 'ultra', reason: 'time' }), false)).toBe('タイムアップ');
+        expect(resultTitle(result({ mode: 'ultra', reason: 'time' }), true)).toBe('新記録！');
+    });
+
+    it('ほかのモード', () => {
+        expect(resultTitle(result({}), false)).toBe('ゲームオーバー');
+        expect(resultTitle(result({}), true)).toBe('新記録！');
+        expect(resultTitle(result({ mode: 'sprint', cleared: true }), false)).toBe('クリア！');
+        expect(resultTitle(result({ mode: 'sprint', cleared: true }), true)).toBe('最速の新記録！');
+        expect(resultTitle(result({ mode: 'sprint' }), false)).toBe('40 列に届きませんでした');
     });
 });
