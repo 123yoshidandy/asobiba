@@ -42,7 +42,8 @@ export default class Game {
             dice: [],        // 振ったサイコロ（見えるのは本人だけ）。枚数は公開
             count: DICE_EACH, // 持っているサイコロの数
             out: false,
-            lost: 0          // 失ったサイコロの数
+            lost: 0,         // 失ったサイコロの数
+            outRound: null   // 脱落したラウンド
         }));
         this.round = 0;
         this.start = Math.floor(this.random() * players.length);
@@ -166,6 +167,7 @@ export default class Game {
         this.emit({ type: 'lost', seat, remaining: p.count });
         if (p.count === 0) {
             p.out = true;
+            p.outRound = this.round;
             this.emit({ type: 'out', seat });
             this.log(`${p.name}はサイコロがなくなり、脱落しました`);
         }
