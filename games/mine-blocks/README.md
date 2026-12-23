@@ -4,7 +4,7 @@
 
 このゲームは、ゲームの作品集 web-games の `games/mine-blocks/` にあります（もとは単独のリポジトリ）。
 
-- コマンドは web-games の直下で実行する：`npm install`（直下で1回）、`npm test -w games/mine-blocks`、`npm run dev:server -w games/mine-blocks`、`npm run build:server -w games/mine-blocks`
+- コマンドは web-games の直下で実行する：`npm install`（直下で1回）、`npm test -w games/mine-blocks`、`npm run dev:server -w games/mine-blocks`
 - 部屋の仕組みのサーバー側は、web-games の `packages/netplay-kit/server/` を `netplay-kit/server/*.js` として import する（写しは持たない。esbuild で Lambda 用に1つにまとめる）
 - 画面側の `public/js/netplay/` は netplay-kit の写し（ビルドの仕組みがないため）。直すときは netplay-kit で直し、直下で `node packages/netplay-kit/scripts/sync.mjs games/mine-blocks` を実行する（`check` を付けると、手で直されていないかを確かめる）。版は `netplay-kit.lock.json`
 - 公開先は https://123yoshidandy.github.io/asobiba/mine-blocks/。サーバーは全ゲームで1つにまとめたもので、main への push で自動デプロイする（`.github/workflows/deploy-server.yml`。[docs/server-merge.md](../../docs/server-merge.md)）
@@ -112,9 +112,7 @@ MINE BLOCKSは、盤面の数字と赤いマス（マイン）をヒントに、
 - `public/js/netplay/`: netplay-kit からコピーした、オンライン対戦の通信の共通部品（接続・再接続・参加情報の保存・ping・時計のずれの補正・招待URL）
 - `server/`: オンライン対戦のサーバー（部屋の仕組みは web-games の `packages/netplay-kit` を import する）
   - `src/game-definition.js`: 対戦の中身（問題番号と開始時刻の配布、解けた／降参の受け付け、勝敗、勝ち数の設定）
-  - `src/handler.js`: Lambda の入口
   - `dev-server.js`: 手元で試すためのテスト用サーバー
-  - `template.yaml`: AWS SAM のテンプレート
 - `netplay-kit.lock.json`: コピーした netplay-kit（画面側）の版と、各ファイルのハッシュ
 - `test/`: 対戦の中身のテスト（Vitest）
 - `public/js/main.js`: 初期化と問題の生成
@@ -153,8 +151,6 @@ URLに `?server=wss://...` を付けると、接続先のサーバーを変え�
 ## サーバー（AWS）
 
 本番のサーバーは、全ゲームで1つのスタック `web-games-online`（東京リージョン）です。main への push で `deploy-server.yml` が配備します（手元からは、直下の `npm run deploy:server`）。詳しくは [docs/server-merge.md](../../docs/server-merge.md)。
-
-このゲームの `server/template.yaml`・`samconfig.toml`・`src/handler.js` と `deploy:server` は、前に使っていたゲーム単独のスタック（`mine-blocks-online`。削除済み）の設定です。流すと古い構成のスタックが作られるので、使いません。
 
 ## 利用方法
 

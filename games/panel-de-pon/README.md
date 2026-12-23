@@ -10,7 +10,7 @@
 
 このゲームは、ゲームの作品集 web-games の `games/panel-de-pon/` にあります（もとは単独のリポジトリ）。
 
-- コマンドは web-games の直下で実行する：`npm install`（直下で1回）、`npm test -w games/panel-de-pon`、`npm run dev:server -w games/panel-de-pon`、`npm run build:server -w games/panel-de-pon`
+- コマンドは web-games の直下で実行する：`npm install`（直下で1回）、`npm test -w games/panel-de-pon`、`npm run dev:server -w games/panel-de-pon`
 - 部屋の仕組みのサーバー側は、web-games の `packages/netplay-kit/server/` を `netplay-kit/server/*.js` として import する（写しは持たない。esbuild で Lambda 用に1つにまとめる）
 - 画面側の `public/js/netplay/` は netplay-kit の写し（ビルドの仕組みがないため）。直すときは netplay-kit で直し、直下で `node packages/netplay-kit/scripts/sync.mjs games/panel-de-pon` を実行する（`check` を付けると、手で直されていないかを確かめる）。版は `netplay-kit.lock.json`
 - 公開先は https://123yoshidandy.github.io/asobiba/panel-de-pon/。サーバーは全ゲームで1つにまとめたもので、main への push で自動デプロイする（`.github/workflows/deploy-server.yml`。[docs/server-merge.md](../../docs/server-merge.md)）
@@ -105,9 +105,7 @@ public/           公開するファイル（ほかのゲームと同じ置き�
 server/            オンライン対戦のサーバー
   netplay/             部屋の処理・Lambda の入口・保存（netplay-kit からコピーしたもの。ここでは直さない）
   src/game-definition.js  対戦の中身（シードの配布・中継・勝敗・勝ち数）
-  src/handler.js       Lambda の入口
   dev-server.js        手元で試すためのテスト用サーバー
-  template.yaml        AWS SAM のテンプレート
 test/              テスト（Vitest）
 scripts/cpu-match.mjs  CPU 同士の試合の集計
 ```
@@ -123,6 +121,4 @@ scripts/cpu-match.mjs  CPU 同士の試合の集計
 ## サーバー（AWS）
 
 本番のサーバーは、全ゲームで1つのスタック `web-games-online`（東京リージョン）です。main への push で `deploy-server.yml` が配備します（手元からは、直下の `npm run deploy:server`）。詳しくは [docs/server-merge.md](../../docs/server-merge.md)。
-
-このゲームの `server/template.yaml`・`samconfig.toml`・`src/handler.js` と `deploy:server` は、前に使っていたゲーム単独のスタック（`panel-de-pon-online`。削除済み）の設定です。流すと古い構成のスタックが作られるので、使いません。
 

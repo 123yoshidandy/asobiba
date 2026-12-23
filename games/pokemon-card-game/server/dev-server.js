@@ -9,7 +9,7 @@ import { createSharedDecks, parseSharedDeckMessage, MemorySharedDeckStore } from
 
 const { service } = startDevServer(game);
 
-// 共有デッキの操作は、部屋の処理に渡す前に答える（src/handler.js と同じ）
+// 共有デッキの操作は、部屋の処理に渡す前に答える（本番の src/shared-decks-handler.js と同じ）
 const sharedDecks = createSharedDecks(new MemorySharedDeckStore());
 const handleRoomMessage = service.handleRaw.bind(service);
 service.handleRaw = async (connectionId, raw) => {
