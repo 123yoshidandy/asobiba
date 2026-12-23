@@ -505,6 +505,7 @@ function showResult() {
     if (solo) title = `タイム ${formatTime(time)}`;
     else if (winners.length > 1 && winners.includes(view.viewer)) title = '引き分け';
     else if (winners.includes(view.viewer)) title = 'あなたの勝ち';
+    else if (winners.length > 1) title = `${winners.map(seat => view.players[seat].name).join('・')}の勝ち（同点）`;
     else title = `${view.players[winners[0]].name}の勝ち`;
     if (app.controller?.isReplay) title = `リプレイ：${title}`;
     $('#result-title').textContent = title;
