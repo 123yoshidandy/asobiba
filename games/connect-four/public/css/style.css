@@ -66,6 +66,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .btn.secondary { color: #fff; background: linear-gradient(#5a90f0, var(--blue)); box-shadow: 0 4px 0 var(--blue-deep); }
 .btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, .3); }
 
+/* 終局のあと、上の帯に出す小さいボタン（帯の高さは変えない） */
+.btn.mini { min-width: 0; height: 36px; padding: 0 9px; border-radius: 10px; font-size: 14px; white-space: nowrap; }
+
 .icon-btn {
     display: grid; place-items: center; flex: none; width: 38px; height: 38px; border: none; border-radius: 10px;
     color: var(--muted); background: rgba(255, 255, 255, .09); cursor: pointer; --ico: 22px; text-decoration: none;
@@ -156,6 +159,11 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 10px; border-radius: 10px;
     background: rgba(0, 0, 0, .3); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07);
 }
+/* 終局のあと：左右に手順の見直しのボタン */
+.players.reviewing { grid-template-columns: 44px 1fr 1fr 44px; }
+.step { display: grid; place-items: center; min-width: 0; padding: 0; border: none; border-radius: 10px; background: rgba(255, 255, 255, .1); color: var(--gold-light); cursor: pointer; touch-action: manipulation; }
+.step:disabled { opacity: .35; cursor: default; }
+.review-count { position: absolute; left: 0; right: 0; top: 0; height: var(--head); display: grid; place-items: center; color: var(--muted); font-size: 13px; font-weight: 700; pointer-events: none; }
 .player .disc-art { width: 28px; height: 28px; }
 .player .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 15px; font-weight: 800; }
 .player.active { background: rgba(240, 198, 74, .17); box-shadow: inset 0 0 0 2px var(--gold); }
@@ -214,6 +222,7 @@ dialog h2:focus-visible { outline: none; }
 .result-text { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 18px; font-size: 22px; font-weight: 800; }
 .result-text .score { display: inline-flex; align-items: center; gap: 10px; }
 .result-text .disc-art { width: 32px; height: 32px; }
+.result-record { margin: 0; text-align: center; color: var(--muted); font-size: 14px; font-weight: 700; }
 .result-text small { color: var(--muted); font-size: 14px; font-weight: 700; }
 
 .help-body { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; padding-right: 4px; }
@@ -260,6 +269,10 @@ dialog h2:focus-visible { outline: none; }
     }
     .players { width: var(--players-w); height: auto; grid-template-columns: 1fr; gap: 10px; }
     .player { height: 56px; }
+    /* 左の細い列では、名前を2段にして、見直しのボタンはその下に並べる */
+    .players.reviewing { grid-template-columns: 1fr 1fr; }
+    .players.reviewing .player { grid-column: 1 / -1; }
+    .players.reviewing .step { order: 1; height: 44px; }
 }
 
 /* 設定の行が増えたので、短い縦持ちの画面では絵を省いて、ボタンを画面内に収める */

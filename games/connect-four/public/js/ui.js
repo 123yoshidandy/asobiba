@@ -12,6 +12,7 @@ import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } fro
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, discSvg, COLOR_NAME } from './art.js';
 import { pic } from './help-pictures.js';
+import { reviewMoves, reviewView } from './review.js';
 import { music } from './music.js';
 import { BLIND_LABELS, normalizeBlind, blindChoices, nextBlind, activeBlind, stoneVisible } from './blind.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -24,6 +25,9 @@ import { withClockUI, clockSetting } from './clock-ui.js';
 import { FISCHER_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'connect-four.settings';
+const RECORD_KEY = 'connect-four.record';   // 強さごとの勝敗（CPU と1対1の対局。端末に残す）
+const LEVEL_NAME = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
+const MIN_LOCK_MS = 250;      // 2人で1台のとき、続けて押しても次の手にしない時間の下限
 const RESULT_DELAY_MS = 1300;
 const FALL_BASE_MS = 200;     // 落ちる時間：一番上の段で 200ms、1段下がるごとに 60ms 足す
 const FALL_STEP_MS = 60;
@@ -54,6 +58,19 @@ function saveSettings(settings) {
     saveJson(SETTINGS_KEY, settings);
 }
 
+const chevron = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+
+function loadRecord() {
+    const saved = loadJson(RECORD_KEY, {});
+    const count = (n) => (Number.isInteger(n) && n > 0 ? n : 0);
+    const levels = {};
+    Object.keys(LEVEL_NAME).forEach(level => {
+        const r = saved?.levels?.[level];
+        levels[level] = { win: count(r?.win), loss: count(r?.loss), draw: count(r?.draw) };
+    });
+    return { levels, last: saved?.last ?? null };
+}
+
 // タイトルの絵：赤が右上がりの斜めに4つ並んだ盤（4段ぶん。R 赤・Y 黄・. 空き）
 const TITLE_ROWS = ['...R...', '..RY...', '.RYY...', 'RYRY.R.'];
 
@@ -67,6 +84,8 @@ class UI {
         this.anim = null;       // 落としたコマの演出 { sq, row }
         this.resultTimer = null;
         this.resultShown = false;
+        this.review = null;     // 終局のあとの見直しで、見せている手の数（null は最後の盤）
+        this.lockUntil = 0;     // 2人で1台のとき、この時刻まで次の手を受けない
         $('#symbols').innerHTML = symbolsSvg();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。2人で、足りない席は CPU
         this.online = new NetplayLobby({
@@ -165,6 +184,8 @@ class UI {
         this.view = null;
         this.anim = null;
         this.resultShown = false;
+        this.review = null;
+        this.lockUntil = 0;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         this.lastSeq = this.controller.getView().events.at(-1)?.seq ?? 0;
@@ -218,13 +239,16 @@ class UI {
                 this.showTitle();
             }
         });
-        $('#again').addEventListener('click', () => {
-            if (this.controller?.isOnline) {
-                $('#result').close();
-                this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
-                return;
-            }
-            this.newGame();
+        $('#again').addEventListener('click', () => this.playAgain());
+        // 終局のあと、盤の画面に出すボタン
+        $('#again-board').addEventListener('click', () => this.playAgain());
+        $('#result-open').addEventListener('click', () => {
+            this.cancelResult();
+            this.showResult();
+        });
+        $('#players').addEventListener('click', (event) => {
+            const step = event.target.closest('[data-step]');
+            if (step) this.stepReview(Number(step.dataset.step));
         });
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#result-board').addEventListener('click', () => $('#result').close());
@@ -246,6 +270,33 @@ class UI {
 
     // ---- 操作 ----
 
+    playAgain() {
+        if (this.controller?.isOnline) {
+            $('#result').close();
+            this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
+            return;
+        }
+        this.newGame();
+    }
+
+    // 出る前の結果の窓は、出さないことにする（盤を見ている間にかぶさらないように）
+    cancelResult() {
+        this.resultTimer?.();
+        this.resultTimer = null;
+        this.resultShown = true;
+    }
+
+    // 手順の見直し：画面だけを1手戻す・進める（対局と保存はそのまま）
+    stepReview(step) {
+        const moves = this.view && reviewMoves(this.view);
+        if (!moves) return;
+        const next = Math.max(0, Math.min(moves.length, (this.review ?? moves.length) + step));
+        this.review = next === moves.length ? null : next;
+        this.cancelResult();
+        music.play('select');
+        this.render();
+    }
+
     myTurn() {
         const v = this.view;
         return !!v && !v.over && v.myTurn;
@@ -253,6 +304,8 @@ class UI {
 
     onColumn(col) {
         if (!this.myTurn()) return;
+        // 2人で1台：二度押しで、相手の分まで落とさない
+        if (this.hotseat(this.view) && performance.now() < this.lockUntil) return;
         if (!this.view.moves.includes(col)) {
             music.play('error');
             this.toast('その列はいっぱいです');
@@ -264,6 +317,7 @@ class UI {
 
     undo() {
         if (!this.controller?.undo()) return;
+        this.lockUntil = 0;
         music.play('cancel');
         this.resultTimer?.();
         this.resultTimer = null;
@@ -340,6 +394,7 @@ class UI {
             <p>自分の3つ並びは、4つ目を落とさされる原因になります。相手に3つ並びを作らせ、4つ目の穴に落とすしかない形に追い込みましょう。落とせる列がすべて4つ並びになるときは、どれかに落として負けます。CPU も、このルールに合わせて指します。</p>
             <h3>操作</h3>
             <p>列を押すと、そこにコマを落とします。押せる列の上に▼が光ります。右上の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
+            <p>終わったあとは、右上の「もう一度」「結果」が使えます。名前の欄の左右の矢印で、手順を1手ずつ見返せます。CPU との1対1の勝敗は、強さごとにこの端末に残り、結果に出ます。</p>
             <h3 data-tab="目隠し">目隠し</h3>
             <p>タイトル画面か、対局中の目のボタンで選びます。<b>直前だけ見える</b>は、直前の手のコマだけが見えます。<b>相手を隠す</b>（CPU 戦だけ）は、自分のコマは見えたまま、相手は直前の手だけが見えます。落とせる高さの目印も出ません。終わると全部見えます。見え方だけの設定で、CPU は盤面を見て打ちます。オンライン対戦では使えません。</p>
             <h3 data-tab="協力">協力（ふたりで CPU と）</h3>
@@ -359,14 +414,18 @@ class UI {
         const prev = this.view;
         this.view = view;
         this.playEvents(view, prev);
+        if (!view.over) this.review = null;
         this.renderPlayers(view);
         this.renderBoard(view);
         $('#undo').disabled = !view.canUndo;
         // ヒントと「一手戻す」はローカル対戦だけ
         $('#undo').hidden = Boolean(this.controller.isOnline);
-        $('#blind-toggle').hidden = Boolean(this.controller.isOnline);
+        // 終わったら、使わない目隠しとヒントの代わりに「もう一度」「結果」を出す
+        $('#blind-toggle').hidden = Boolean(this.controller.isOnline) || view.over;
         $('#blind-toggle').setAttribute('aria-pressed', String(this.settings.blind !== 'off'));
-        $('#hint').hidden = Boolean(this.controller.isOnline);
+        $('#hint').hidden = Boolean(this.controller.isOnline) || view.over;
+        $('#again-board').hidden = !view.over;
+        $('#result-open').hidden = !view.over;
         if (!view.over) this.resultShown = false;
         if (view.over && !$('#result').open && !this.resultTimer && !this.resultShown) {
             this.resultTimer = Motion.afterIdle(() => {
@@ -390,16 +449,26 @@ class UI {
 
     renderPlayers(view) {
         const redSeat = view.redSeat ?? 0;
-        $('#players').innerHTML = [0, 1].map(seat => {
+        // 終局のあとは、名前の欄の左右に、手順を戻す・進めるボタンを置く
+        const moves = reviewMoves(view);
+        const at = moves ? this.review ?? moves.length : 0;
+        const step = (by, label, d, off) => moves
+            ? `<button type="button" class="step" data-step="${by}" aria-label="${label}" title="${label}"${off ? ' disabled' : ''}>${chevron(d)}</button>`
+            : '';
+        $('#players').classList.toggle('reviewing', Boolean(moves));
+        const names = [0, 1].map(seat => {
             const active = !view.over && view.current === seat;
             const thinking = active && view.players[seat].isCPU;
             const won = view.over && view.winner === seat;
             return `<div class="player ${active ? 'active' : ''} ${thinking ? 'thinking' : ''} ${won ? 'won' : ''}" data-seat="${seat}">
                 ${discSvg(colorOf(seat, redSeat))}<span class="name">${escapeHtml(active && this.turnName(view) ? `${this.turnName(view)}の番` : this.nameOf(seat))}</span></div>`;
         }).join('');
+        $('#players').innerHTML = step(-1, '前の手', 'M15 5l-7 7 7 7', at === 0) + names + step(1, '次の手', 'M9 5l7 7-7 7', at === moves?.length);
     }
 
-    renderBoard(view) {
+    renderBoard(current) {
+        const moves = reviewMoves(current);
+        const view = reviewView(current, this.review);
         const open = new Set(this.myTurn() ? view.moves : []);
         const blind = this.blindNow(view);
         const mine = colorOf(view.you ?? 0, view.redSeat ?? 0);
@@ -423,7 +492,7 @@ class UI {
                     const falling = anim?.sq === sq;
                     const style = falling ? `style="--fall:${row + 1};--fall-ms:${fallMs(row)}ms"` : '';
                     const winDelay = falling ? `--win-delay:${fallMs(row)}ms` : '';
-                    disc = `<span class="disc${falling ? ' drop' : ''}${win.has(sq) ? ' win' : ''}" ${style || (winDelay ? `style="${winDelay}"` : '')}>${discSvg(s)}${last === sq && !view.over ? '<span class="last"></span>' : ''}</span>`;
+                    disc = `<span class="disc${falling ? ' drop' : ''}${win.has(sq) ? ' win' : ''}" ${style || (winDelay ? `style="${winDelay}"` : '')}>${discSvg(s)}${last === sq && (!view.over || this.review !== null) ? '<span class="last"></span>' : ''}</span>`;
                 }
                 slots.push(`<span class="slot${blind === 'off' && open.has(col) && dropRow(view.board, col) === row ? ' land' : ''}">${disc}</span>`);
             }
@@ -431,7 +500,9 @@ class UI {
             const best = open.has(col) && this.hintCol === col ? ' recommended' : '';
             columns.push(`<button type="button" class="col${open.has(col) ? ' open' : ''}${best}" data-col="${col}" aria-label="${col + 1}列目${full ? '（いっぱい）' : ''}"><span class="head" aria-hidden="true">${open.has(col) ? '<svg viewBox="0 0 24 24"><path d="M6 9l6 7 6-7z"/></svg>' : ''}</span>${slots.join('')}</button>`);
         }
-        $('#board').innerHTML = columns.join('');
+        // 見直しの間の、何手目か（落とす前の▼の行は、終わると空く）
+        const count = moves ? `<span class="review-count" role="status">${this.review ?? moves.length} / ${moves.length}手</span>` : '';
+        $('#board').innerHTML = columns.join('') + count;
         $('#board').classList.toggle('mine', open.size > 0);
         $('#board').dataset.turn = String(colorOf(view.current, view.redSeat ?? 0)); // 落とす前の影の色
         this.anim = null;
@@ -457,15 +528,48 @@ class UI {
             setTimeout(() => music.play(ending ? 'place' : name), wait);
         }
         if (ending) {
+            this.countResult(view);
             const result = view.winner === null ? 'notify' : twoPlayers || view.winner === view.you ? 'win' : 'lose';
             setTimeout(() => music.play(result), wait + 350);
             this.recordLocalResult(view);
         }
+        // 2人で1台：コマが落ちる間は、次の押しを受けない
+        if (drop && twoPlayers) this.lockUntil = performance.now() + Math.max(MIN_LOCK_MS, fallMs(drop.row));
         if (drop && !reduceMotion()) {
             this.anim = { sq: drop.sq, row: drop.row };
             // コマが止まるまで、CPU の手を待たせる
             Motion.hold(fallMs(drop.row) + 160);
         }
+    }
+
+    // ---- 勝敗の数 ----
+
+    // CPU と1対1の対局（この端末）の強さ。ほかは null
+    recordLevel(view) {
+        const controller = this.controller;
+        if (!controller || controller.isOnline || view.coop || this.hotseat(view)) return null;
+        const cpu = controller.game.players.find(p => p.isCPU);
+        return cpu ? normalizeLevel(cpu.cpuLevel ?? 'normal') : null;
+    }
+
+    // 同じ対局（始めた時刻が同じ）は、待ったで終わり直しても1回だけ数える
+    countResult(view) {
+        const level = this.recordLevel(view);
+        const id = this.controller?.game?.options.startedAt;
+        if (!level || !id) return;
+        const record = loadRecord();
+        if (record.last === id) return;
+        record.levels[level][view.winner === null ? 'draw' : view.winner === view.you ? 'win' : 'loss']++;
+        record.last = id;
+        saveJson(RECORD_KEY, record);
+    }
+
+    recordText(view) {
+        const level = this.recordLevel(view);
+        if (!level) return '';
+        const { win, loss, draw } = loadRecord().levels[level];
+        if (!win && !loss && !draw) return '';
+        return `${LEVEL_NAME[level]}に ${win}勝${loss}敗${draw ? `${draw}分` : ''}`;
     }
 
     // ---- ダイアログ ----
@@ -486,6 +590,9 @@ class UI {
         $('#result-text').innerHTML = winnerColor && v.winLine
             ? `<span class="score">${discSvg(lineColor)}${v.winLine.length}つ並び${v.misere ? '（並べた方の負け）' : ''}</span>`
             : '<small>盤がいっぱいになりました</small>';
+        const record = this.recordText(v);
+        $('#result-record').textContent = record;
+        $('#result-record').hidden = !record;
         $('#result').showModal();
     }
 
