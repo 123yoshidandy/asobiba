@@ -16,6 +16,7 @@ import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const GAME = 'port-royal';
 
@@ -63,7 +64,7 @@ export default class UI {
             cpuStepDelayMs: 750,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),

@@ -22,6 +22,7 @@ const COMMAND_SOUNDS = { place: 'place', pick: 'gain', quest: 'draw', buy: 'pay'
 import { helpHtml, titleArtHtml } from './help.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 import { createSeed } from './random.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'lords-of-waterdeep.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
@@ -151,7 +152,7 @@ export default class UI {
             cpuStepDelayMs: 650,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
             onError: (message) => {

@@ -18,6 +18,7 @@ import BoardView from './board-view.js';
 import { symbolsSvg, icon, terrainHex, locationHex, houseSvg, PLAYER_COLORS } from './art.js';
 import { helpHtml, titleArtHtml } from './help.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'kingdom-builder.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
@@ -58,7 +59,7 @@ export default class UI {
             cpuStepDelayMs: 700,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
             onError: (message) => {

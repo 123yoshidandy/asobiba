@@ -19,6 +19,7 @@ import { symbolsSvg, suitIcon, cardHtml } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const GAME = 'hearts';
 const SETTINGS_KEY = 'hearts.settings';
@@ -64,7 +65,7 @@ export default class UI {
             cpuStepDelayMs: 700,
             minPlayers: PLAYERS,
             maxPlayers: PLAYERS,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onUpdate(),
             onError: (message) => {

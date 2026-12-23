@@ -17,11 +17,20 @@
 import Game, { PLAYERS, COMMAND_FIELDS, CLOCK_PRESETS, normalizeOptions, clockOption } from '../../public/js/game.js';
 import { SIZES } from '../../public/js/rules.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
-import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
+import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
+import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
-// 部屋の CPU は「ふつう」で打つ
-const ROOM_CPU_LEVEL = 'normal';
+
+// ロビーの設定（CPU の強さは levelSettings が足す）
+const level = levelSettings(normalizeLevel, {
+    base: {
+        defaults: () => ({ size: '9', clock: 'none' }),
+        validate: (patch, current) => ({
+            size: SIZES.map(String).includes(String(patch?.size)) ? String(patch.size) : current?.size ?? '9',
+            clock: Object.hasOwn(CLOCK_PRESETS, patch?.clock) ? patch.clock : current?.clock ?? 'none'
+        })
+    }
+});
 
 export default {
     minPlayers: PLAYERS,
@@ -29,13 +38,7 @@ export default {
     allowCpu: true,
 
     // ロビーで決める盤の大きさ（文字で持つ。'9'・'13'・'19'）と持ち時間（CLOCK_PRESETS の名前。既定はなし）。コミ・置き石は既定の値
-    settings: {
-        defaults: () => ({ size: '9', clock: 'none' }),
-        validate: (patch, current) => ({
-            size: SIZES.map(String).includes(String(patch?.size)) ? String(patch.size) : current?.size ?? '9',
-            clock: Object.hasOwn(CLOCK_PRESETS, patch?.clock) ? patch.clock : current?.clock ?? 'none'
-        })
-    },
+    settings: level,
 
     // options：{ size, komi, handicap }。オンラインの部屋では、ロビーの設定の盤の大きさと持ち時間を使う（正しくなければ既定の値）
     create: ({ players, options, settings, now }) => {
@@ -47,7 +50,7 @@ export default {
         } catch {
             checked = normalizeOptions(clock ? { clock } : {});
         }
-        const game = new Game(players.map(p => ({ ...p, cpuLevel: p.isCPU ? ROOM_CPU_LEVEL : null })), checked);
+        const game = new Game(level.players(players, settings), checked);
         game.turnStartedAt = now ?? 0;
         return game;
     },
@@ -115,7 +118,7 @@ export default {
         progress: (game) => game.commands.length
     },
 
-    // 対戦中に部屋を出た人の席は、CPU（ふつう）が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
+    // 対戦中に部屋を出た人の席は、CPU（ロビーで選んだ強さ）が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
     // 切断は戻ってくるかもしれないので待つ
-    onPlayerGone: cpuTakesOver({ cpuLevel: ROOM_CPU_LEVEL })
+    onPlayerGone: level.takeover()
 };

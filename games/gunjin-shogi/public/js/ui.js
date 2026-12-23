@@ -17,6 +17,7 @@ import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-st
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'gunjin-shogi.settings';
 const RESULT_DELAY_MS = 1100;
@@ -66,7 +67,7 @@ export default class UI {
             cpuStepDelayMs: 900,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
             onError: (message) => this.onControllerError(message),

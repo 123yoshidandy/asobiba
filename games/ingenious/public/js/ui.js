@@ -18,6 +18,7 @@ import { symbolsSvg, hexPoints, symbolUse, symbolIcon, tileSvg, icon } from './a
 import * as Motion from './motion/motion.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'ingenious.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
@@ -84,7 +85,7 @@ export default class UI {
             cpuStepDelayMs: 700,
             minPlayers: 2,
             maxPlayers: 4,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
             onError: (message) => {

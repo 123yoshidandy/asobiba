@@ -23,6 +23,7 @@ import { renderCoach } from './coach.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { playAnimations } from './animator.js';
 import * as Motion from './motion/motion.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETUP_KEY = 'katan.setup'; // 開始画面で選んだ人数・名前・CPU
 const ASSIST_KEY = 'katan.assist'; // アシスト（おすすめの手・出やすさなど）の ON/OFF
@@ -492,7 +493,7 @@ export default class UI {
             hydrate: hydrateGameView,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [{ key: 'mode', label: 'モード', options: [{ value: 'classic', label: '通常' }, { value: 'realtime', label: 'リアルタイム' }] }],
+            settings: [{ key: 'mode', label: 'モード', options: [{ value: 'classic', label: '通常' }, { value: 'realtime', label: 'リアルタイム' }] }, cpuLevelSetting()],
             onStart: (controller) => {
                 // 新しい対戦：前の盤面の記憶を捨てて、盤面を出す（スタンプと、リアルタイムの初期配置の ping は対戦中のコントローラーに足す）
                 if (this.controller !== controller) this.controller?.stop?.();

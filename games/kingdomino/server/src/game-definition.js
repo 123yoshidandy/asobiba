@@ -8,8 +8,9 @@
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
+import { runCpuStep, isCpuTurn, normalizeLevel, CPU_STYLES } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
+import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
 const isInt = (v) => Number.isInteger(v);
 
@@ -25,19 +26,24 @@ function normalize(command) {
     return null;
 }
 
-export default {
-    minPlayers: MIN_PLAYERS,
-    maxPlayers: MAX_PLAYERS,
-    allowCpu: true,
-
-    // 追加ルール（部屋で1つ）
-    settings: {
+// ロビーの設定（CPU の強さは levelSettings が足す）
+const level = levelSettings(normalizeLevel, {
+    base: {
         defaults: () => ({ middleKingdom: false, harmony: false }),
         validate: (patch, current) => ({
             middleKingdom: typeof patch?.middleKingdom === 'boolean' ? patch.middleKingdom : current.middleKingdom,
             harmony: typeof patch?.harmony === 'boolean' ? patch.harmony : current.harmony
         })
-    },
+    }
+});
+
+export default level.remember({
+    minPlayers: MIN_PLAYERS,
+    maxPlayers: MAX_PLAYERS,
+    allowCpu: true,
+
+    // 追加ルール（部屋で1つ）
+    settings: level,
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
     create: ({ players, random, settings }) => new Game(players, {
@@ -73,11 +79,11 @@ export default {
     // CPU の手番なら進める
     cpu: {
         needsStep: (game) => isCpuTurn(game),
-        step: (game) => runCpuStep(game),
+        step: (game) => runCpuStep(game, CPU_STYLES[game.cpuLevel]),
         progress: (game) => game.commands.length
     },
 
     // 対戦中に部屋を出た人の席は、CPU が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
     // 切断は戻ってくるかもしれないので待つ
     onPlayerGone: cpuTakesOver()
-};
+});

@@ -42,10 +42,10 @@ describe('オンライン対戦のゲームの定義', () => {
 
     it('ロビーの設定 restrict：既定はなし。tournament にすると、先手の1手目は中央だけ。知らない値は直前の値のまま', () => {
         const { settings } = definition;
-        expect(settings.defaults()).toEqual({ restrict: 'none' });
-        expect(settings.validate({ restrict: 'tournament' }, settings.defaults())).toEqual({ restrict: 'tournament' });
-        expect(settings.validate({ restrict: 'x' }, { restrict: 'tournament' })).toEqual({ restrict: 'tournament' });
-        expect(settings.validate({}, { restrict: 'none' })).toEqual({ restrict: 'none' });
+        expect(settings.defaults()).toEqual({ restrict: 'none', level: 'normal' });
+        expect(settings.validate({ restrict: 'tournament' }, settings.defaults())).toEqual({ restrict: 'tournament', level: 'normal' });
+        expect(settings.validate({ restrict: 'x' }, { restrict: 'tournament' })).toEqual({ restrict: 'tournament', level: 'normal' });
+        expect(settings.validate({}, { restrict: 'none' })).toEqual({ restrict: 'none', level: 'normal' });
         expect(create({ restrict: 'none' }).moves()).toHaveLength(CELLS);
         const game = create({ restrict: 'tournament' });
         expect(game.options.restrict).toBe('tournament');

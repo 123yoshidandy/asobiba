@@ -17,6 +17,7 @@ import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'hasami-shogi.settings';
 const RESULT_DELAY_MS = 1300;
@@ -68,7 +69,7 @@ export default class UI {
             cpuStepDelayMs: 700,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [{ key: 'rule', label: '勝ち方', options: [{ value: 'five', label: '五枚取り' }, { value: 'all', label: '全取り' }] }],
+            settings: [{ key: 'rule', label: '勝ち方', options: [{ value: 'five', label: '五枚取り' }, { value: 'all', label: '全取り' }] }, cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
