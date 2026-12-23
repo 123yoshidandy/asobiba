@@ -430,7 +430,8 @@ export default class UI {
 
     playEvents(view, prev) {
         const fresh = view.events.filter(e => e.seq > this.lastSeq);
-        this.lastSeq = view.events.at(-1)?.seq ?? this.lastSeq;
+        // 待ったで最初まで戻すと events が空になるので 0 に戻す（オンラインは待ったがないので、前の番号を残す）
+        this.lastSeq = view.events.at(-1)?.seq ?? (this.controller?.isOnline ? this.lastSeq : 0);
         if (!prev || !fresh.length) return;
         const twoPlayers = this.hotseat(view);
         const anim = {};

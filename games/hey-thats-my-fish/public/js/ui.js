@@ -310,7 +310,8 @@ export default class UI {
         const movable = this.movable(view);
         if (this.myTurn() && view.phase === 'move' && movable.length === 1) this.selected = movable[0];
         const fresh = view.events.filter(e => e.seq > this.lastSeq);
-        this.lastSeq = view.events.at(-1)?.seq ?? this.lastSeq;
+        // 待ったで最初まで戻すと events が空になるので 0 に戻す（オンラインは待ったがないので、前の番号を残す）
+        this.lastSeq = view.events.at(-1)?.seq ?? (this.controller?.isOnline ? this.lastSeq : 0);
         this.renderScores(view);
         this.renderTiles(view, prev ? fresh : []);
         this.renderMarks(view);
