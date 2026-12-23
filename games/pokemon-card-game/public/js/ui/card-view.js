@@ -35,7 +35,7 @@ const TRAINER_ICONS = {
 
 const STAGE_NAMES = ['たね', '1進化', '2進化'];
 // V 系・かがやくは、カードの角に「V」「VMAX」「VSTAR」「かがやく」の印を出す
-const RULE_STAGE_NAMES = { v: 'V', vmax: 'VMAX', vstar: 'VSTAR', radiant: 'かがやく' };
+const RULE_STAGE_NAMES = { v: 'V', vmax: 'VMAX', vstar: 'VSTAR', vunion: 'V-UNION', radiant: 'かがやく' };
 const stageLabel = card => RULE_STAGE_NAMES[card.rule] ?? STAGE_NAMES[card.stage];
 const vstarTag = thing => (thing.vstarPower ? '<span class="tag tag-vstar">VSTARパワー</span>' : '');
 
@@ -233,7 +233,7 @@ export function cardDetail(id, pokemon = null) {
             const extras = [];
             if (pokemon.gainedAbility) extras.push(`ワザ「${escape(pokemon.gainedAbility)}」で、特性を持っている`);
             (pokemon.tools ?? []).forEach(tool => extras.push(`どうぐ ${escape(getCard(tool).name)}（${cardText(getCard(tool).text)}）`));
-            if (pokemon.cards.length > 1) extras.push(`進化元 ${pokemon.cards.slice(0, -1).map(c => escape(getCard(c).name)).join(' → ')}`);
+            if (pokemon.cards.length > 1 && card.rule !== 'vunion') extras.push(`進化元 ${pokemon.cards.slice(0, -1).map(c => escape(getCard(c).name)).join(' → ')}`);
             if (extras.length) parts.push(`<div class="detail-extra">${extras.map(e => `<div>${e}</div>`).join('')}</div>`);
         }
         return parts.join('');

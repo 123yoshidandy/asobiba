@@ -214,6 +214,16 @@ function gainAbility(name, hooks) {
 }
 
 export const ATTACK_OVERRIDES = {
+    'モルペコV-UNION/バーストホイール': {
+        // このポケモンについているエネルギーをすべてトラッシュし、その枚数×100ダメージ
+        before: ctx => {
+            const { game, player, attacker } = ctx;
+            const energies = [...attacker.energies].filter(inst => game.removeEnergy(attacker, inst, 'discard'));
+            ctx.damage = energies.length * 100;
+            if (energies.length) game.log(`${player.name}はエネルギーを${energies.length}枚トラッシュした`);
+        },
+        expected: ctx => ctx.attacker.energies.length * 100
+    },
     // ===== 番をもう1回・勝ち =====
     'オリジンディアルガVSTAR/スタークロノス': {
         after: ctx => {
@@ -300,7 +310,7 @@ export const ATTACK_OVERRIDES = {
         // 相手の場の「ポケモンV」（「プテラVSTAR」をのぞく）の特性は、すべてなくなる
         suppressAbility: (game, source, pokemon) => {
             const card = game.topCard(pokemon);
-            return game.ownerOf(pokemon) !== source.player && ['v', 'vmax', 'vstar'].includes(card.rule) && card.name !== 'プテラVSTAR';
+            return game.ownerOf(pokemon) !== source.player && ['v', 'vmax', 'vstar', 'vunion'].includes(card.rule) && card.name !== 'プテラVSTAR';
         }
     }),
     'アンノーンVSTAR/スターサイファー': gainAbility('スターサイファー', {

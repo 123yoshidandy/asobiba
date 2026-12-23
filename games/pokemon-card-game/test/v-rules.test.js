@@ -54,10 +54,9 @@ describe('ポケモンV・VMAX・VSTAR・かがやく：サイドの枚数', () 
         expect(byName('アルセウスV').stage).toBe(0);
     });
 
-    it('ルールが入ったので、V・VMAX・VSTAR・かがやくは使える。V-UNION だけは、まだ使えない', () => {
-        expect([...UNIMPLEMENTED_RULES]).toEqual(['vunion']);
-        expect(Object.values(CARDS).filter(card => card.rule === 'vunion').every(card => !card.supported)).toBe(true);
-        ['v', 'vmax', 'vstar', 'radiant'].forEach(rule => {
+    it('ルールが入ったので、V・VMAX・VSTAR・V-UNION・かがやくは使える', () => {
+        expect([...UNIMPLEMENTED_RULES]).toEqual([]);
+        ['v', 'vmax', 'vstar', 'vunion', 'radiant'].forEach(rule => {
             expect(Object.values(CARDS).some(card => card.rule === rule && card.supported), rule).toBe(true);
             expect(RULE_TEXTS[rule], rule).toBeTruthy();
         });

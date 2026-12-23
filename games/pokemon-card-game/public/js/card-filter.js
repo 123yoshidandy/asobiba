@@ -68,6 +68,7 @@ export const FILTER_GROUPS = {
                 { id: 'v', label: 'ポケモンV', test: card => card.rule === 'v' },
                 { id: 'vmax', label: 'VMAX', test: card => card.rule === 'vmax' },
                 { id: 'vstar', label: 'VSTAR', test: card => card.rule === 'vstar' },
+                { id: 'vunion', label: 'V-UNION', test: card => card.rule === 'vunion' },
                 { id: 'radiant', label: 'かがやく', test: card => card.rule === 'radiant' },
                 { id: 'tera', label: 'テラスタル', test: card => Boolean(card.tera) },
                 { id: 'none', label: 'ルールなし', test: card => !card.rule }

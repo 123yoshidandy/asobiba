@@ -7,7 +7,7 @@
  */
 
 const isActive = (game, pokemon) => game.ownerOf(pokemon)?.active === pokemon;
-const isV = card => card.rule === 'v' || card.rule === 'vmax' || card.rule === 'vstar';
+const isV = card => ['v', 'vmax', 'vstar', 'vunion'].includes(card.rule);
 
 // 1匹に決まれば自動で、2匹以上なら選ばせる
 function pickPokemon(game, player, list, title, purpose, callback) {

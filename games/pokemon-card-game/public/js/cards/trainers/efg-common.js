@@ -15,7 +15,7 @@ export const isTrainerCard = card => card.kind === 'trainer';
 export const hasRule = card => Boolean(card.rule);
 export const isPokemonEx = card => card.rule === 'ex' || card.rule === 'mega';
 // 「ポケモンV」：V・VMAX・VSTAR（card-data.js の V_RULES と同じ。card-data.js を import すると循環するので、ここに持つ）
-export const V_RULES = ['v', 'vmax', 'vstar'];
+export const V_RULES = ['v', 'vmax', 'vstar', 'vunion'];
 export const isPokemonV = card => V_RULES.includes(card.rule);
 
 export const handSize = player => player.hand.length - 1; // canPlay・cpuWants のとき、このカードをのぞいた手札の枚数
