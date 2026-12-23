@@ -562,3 +562,8 @@ div.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; ma
 /* 結果の窓の3つのボタンは、狭い画面でも1段に収める */
 #result .buttons { gap: 8px; }
 #result .buttons .btn { flex: 1 1 0; min-width: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+
+/* もう一度押すと決まる、という状態 */
+.card.armed { transform: translateY(-4px); outline: 3px solid var(--gold); }
+.again-label { display: flex; flex-direction: column; line-height: 1.15; }
+.again-label small { font-size: 11px; font-weight: 600; }

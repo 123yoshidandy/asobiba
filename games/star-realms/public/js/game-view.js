@@ -50,3 +50,23 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         events: game.events.map(e => structuredClone(e))
     };
 }
+
+// 自分の番の初めに出す、前の相手の手番の要約（公開された出来事だけから作る）。自分が何かしたあとは null
+const MY_ACTIONS = ['play', 'buy', 'scrap', 'attack', 'scrapCards', 'discard', 'destroy', 'gain', 'end'];
+
+export function lastTurnSummary(view) {
+    if (view.phase === 'end' || view.current !== view.you) return null;
+    const events = view.events;
+    const mine = events.findLastIndex(e => e.type === 'turn' && e.seat === view.you);
+    if (mine < 0 || events.slice(mine + 1).some(e => e.seat === view.you && MY_ACTIONS.includes(e.type))) return null;
+    const theirs = events.slice(0, mine).findLastIndex(e => e.type === 'turn' && e.seat !== view.you);
+    if (theirs < 0) return null;
+    const turn = events.slice(theirs + 1, mine).filter(e => e.seat === events[theirs].seat);
+    return {
+        seat: events[theirs].seat,
+        damage: turn.filter(e => e.type === 'attack' && e.target === 'player').reduce((n, e) => n + e.damage, 0),
+        destroyed: turn.filter(e => e.type === 'destroy' || (e.type === 'attack' && e.target !== 'player')).map(e => e.key),
+        gained: turn.filter(e => e.type === 'buy' || e.type === 'gain').map(e => e.key),
+        discard: view.prompt?.kind === 'discard' && view.prompt.seat === view.you ? view.prompt.count : 0
+    };
+}
