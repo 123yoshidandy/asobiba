@@ -90,6 +90,7 @@
     <dialog id="result" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <ol id="result-list" class="result-list"></ol>
+        <p id="result-note" class="muted note" hidden></p>
         <div class="buttons">
             <button id="again" class="btn primary">もう一度</button>
             <button id="result-home" class="btn secondary">ホーム</button>
@@ -124,7 +125,7 @@
             <div data-pic="follow"></div>
             <p>一番強い札を出した人が、そのトリックの札を取って、次を始めます。10回で終わりです。</p>
             <h3 data-tab="強い札">札の強さ</h3>
-            <p>強い順に、<strong>マイティ</strong>（スペードのA。切り札がスペードなら、ハートのA）、<strong>正ジャック</strong>（切り札のJ）、<strong>裏ジャック</strong>（切り札と同じ色のJ）、<strong>ジョーカー</strong>、切り札、最初のマークです。切り札なしのときは、ジャックの特別な強さはありません。</p>
+            <p>強い順に、<strong>マイティ</strong>（スペードのA。切り札がスペードなら、ハートのA）、<strong>正ジャック</strong>（切り札のJ）、<strong>裏ジャック</strong>（切り札と同じ色のJ）、<strong>ジョーカー</strong>、切り札、最初のマークです。切り札なしのときは、ジャックの特別な強さはありません。切り札が決まると、手札と場の札の左下に、マ（マイティ）・正（正ジャック）・裏（裏ジャック）・殺（ジョーカー殺し）の印が付きます。</p>
             <div data-pic="strength"></div>
             <p>切り札を持たないマークが出たときは、切り札を出すと、取れます。</p>
             <div data-pic="trump"></div>

@@ -22,7 +22,9 @@ export const symbolsSvg = () => `<svg width="0" height="0" style="position:absol
 export const suitIcon = (suit, cls = '') => `<svg class="suit ${suit === 'H' || suit === 'D' ? 'red' : suit === 'star' ? 'star' : 'black'} ${cls}" viewBox="0 0 24 24" aria-hidden="true"><use href="#suit-${suit}"/></svg>`;
 
 // カードの表。左上に数字とマーク、右下に大きくマーク（絵札は大きく文字）
-export function cardHtml(card, { cls = '', attrs = '' } = {}) {
+const MARK_NAMES = { 'マ': 'マイティ', '正': '正ジャック', '裏': '裏ジャック', '殺': 'ジョーカー殺し' };
+
+export function cardHtml(card, { cls = '', attrs = '', mark = null } = {}) {
     if (card === JOKER) {
         return `<div class="card joker ${cls}" data-card="${card}" ${attrs} role="img" aria-label="ジョーカー">
             <span class="corner"><b class="joker-word">JOKER</b></span>${suitIcon('star', 'pip')}
@@ -32,9 +34,10 @@ export function cardHtml(card, { cls = '', attrs = '' } = {}) {
     const rank = rankLabel(card);
     const face = 'JQK'.includes(card[0]);
     const color = suit === 'H' || suit === 'D' ? 'red' : 'black';
-    return `<div class="card ${color} ${cls}" data-card="${card}" ${attrs} role="img" aria-label="${cardName(card)}">
+    return `<div class="card ${color} ${cls}" data-card="${card}" ${attrs} role="img" aria-label="${cardName(card)}${mark ? `（${MARK_NAMES[mark]}）` : ''}">
         <span class="corner"><b>${rank}</b>${suitIcon(suit)}</span>
         ${face ? `<span class="face">${rank}</span>${suitIcon(suit, 'pip small')}` : suitIcon(suit, 'pip')}
+        ${mark ? `<span class="mark" aria-hidden="true">${mark}</span>` : ''}
     </div>`;
 }
 
