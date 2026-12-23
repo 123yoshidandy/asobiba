@@ -202,6 +202,8 @@ function holdFx() {
 function onUpdate() {
     if (!controller) return;
     view = controller.getView();
+    // 結果の窓が出る前に戻っても残るように、終局を受け取った時点で記録する
+    if (view.phase === 'end') recordLocalResult();
     const fresh = view.events.filter(e => e.seq > seenSeq);
     seenSeq = view.eventSeq;
     fx = { just: null, flash: false, handFrom: null, roll: false };

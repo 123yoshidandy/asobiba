@@ -290,6 +290,8 @@ export default class UI {
     onUpdate() {
         if (!this.controller) return;
         this.view = this.controller.getView();
+        // 結果の窓が出る前に戻っても残るように、終局を受け取った時点で記録する
+        this.recordLocalResult(this.view);
         const fresh = this.view.events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = this.view.events.at(-1)?.seq ?? this.lastSeq;
         this.queue.push(...fresh);
@@ -533,19 +535,21 @@ export default class UI {
     // id はシードから作る（同じ対戦を2回数えない）。1人のときは、そろえ終えたら勝ちとして数える
     recordLocalResult(view) {
         const controller = this.controller;
-        if (!controller || controller.isOnline || !view || view.phase !== 'end') return false;
+        if (!controller || controller.isOnline || !view || view.phase !== 'end') return;
         const id = `${GAME}-${controller.game.options.seed}`;
-        if (this.recordedId === id) return false;
+        if (this.recordedId === id) return;
         this.recordedId = id;
+        this.newFinish = true; // 結果の窓で、1人の自己ベストを1回だけ更新する
         const outcome = view.players.length === 1 ? 'win' : outcomeFromWinners(view.winners, view.you, view.players.length);
         recordResult({ game: GAME, id, outcome });
-        return true;
     }
 
     showResult() {
         const view = this.view;
-        const first = this.recordLocalResult(view);
+        this.recordLocalResult(view);
         if ($('#result').open) return;
+        const first = this.newFinish;
+        this.newFinish = false;
         const { players, winners, you } = view;
         const note = $('#result-note');
         if (players.length === 1) {

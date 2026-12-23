@@ -296,6 +296,8 @@ export default class UI {
         const view = this.controller.getView();
         const before = captureAnchors();
         this.view = view;
+        // 結果の窓が出る前に戻っても残るように、終局を受け取った時点で記録する
+        this.recordLocalResult(this.view);
         $('#hint').hidden = Boolean(this.controller.isOnline); // ヒントはローカル対戦だけ
         if (!this.myTurn('play') || (this.selectedRow !== null && !this.takableRows().includes(this.selectedRow))) this.selectedRow = null;
 

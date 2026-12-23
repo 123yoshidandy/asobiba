@@ -349,6 +349,8 @@ export default class UI {
     onUpdate() {
         if (!this.controller) return;
         this.view = this.controller.getView();
+        // 結果の窓が出る前に戻っても残るように、終局を受け取った時点で記録する
+        this.recordLocalResult(this.view);
         // 交代で遊ぶとき、手札を見る人が変わったら、手札を今のビューにそろえる
         if (this.display && this.display.you !== this.view.you) {
             this.display.you = this.view.you;

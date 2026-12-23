@@ -314,6 +314,8 @@ export default class UI {
         // 描き直す前に、動きの出発点（手札・草原・山札・ワーカー・相手の位置）を測る
         const snap = this.view && Motion.enabled() ? this.measure() : null;
         this.view = this.controller.getView();
+        // 結果の窓が出る前に戻っても残るように、終局を受け取った時点で記録する
+        this.recordLocalResult(this.view);
         const freshEvents = this.view.events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = this.view.events.at(-1)?.seq ?? this.lastSeq;
         const now = Date.now();
