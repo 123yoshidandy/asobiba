@@ -77,7 +77,9 @@
             purgeSharedSessions();
             this.listeners = new Map();
             this.socket = null;
-            this.session = this.loadSession(); // { roomCode, token, seat, name, spectator }
+            this.session = this.loadSession(); // { roomCode, token, seat, name, spectator, leaving? }
+            // 自動で前の部屋につなぎ直すか（退出の途中の参加情報・戻れなかったあとの入口では、ひとりでに戻らない）
+            this.autoRejoin = !this.session?.leaving;
             this.lobby = null;                 // 最後に届いた部屋の状態（部屋に入っていなければ null）
             this.seat = this.session?.seat ?? null;
             this.matchId = null;
@@ -244,7 +246,7 @@
 
         async reconnect() {
             this.clearReconnectTimer();
-            if (this.disposed || this.isLeaving || !this.session || this.isOpen() || this.isConnecting()) return;
+            if (this.disposed || this.isLeaving || !this.autoRejoin || !this.session || this.isOpen() || this.isConnecting()) return;
             try {
                 await this.connect();
                 this.sendRejoin();
@@ -418,7 +420,17 @@
         // joinRoom と同じだが、参加できたら（joined）resolve し、断られたら reject する
         // reject の Error には code がある（サーバーのコード、または 'disconnected'・'timeout'・'not_connected'）
         // fromServer はサーバーに断られたとき true。'error' のイベントも、これまでどおり届く
-        async enterRoom(roomCode, name, { timeoutMs = JOIN_TIMEOUT_MS, spectate = false } = {}) {
+        enterRoom(roomCode, name, { timeoutMs = JOIN_TIMEOUT_MS, spectate = false } = {}) {
+            return this.awaitJoined(() => this.joinRoom(roomCode, name, { spectate }), timeoutMs);
+        }
+
+        // resume と同じだが、戻れたら resolve し、断られたら（返事がなければ）reject する（reject の形は enterRoom と同じ）
+        enterSavedRoom({ timeoutMs = JOIN_TIMEOUT_MS } = {}) {
+            return this.awaitJoined(() => this.resume(), timeoutMs);
+        }
+
+        // send を呼んで、joined が届くのを待つ
+        async awaitJoined(send, timeoutMs) {
             let settle;
             const result = new Promise((resolve, reject) => { settle = { resolve, reject }; });
             result.catch(() => {}); // 呼んだ側が受け取る前に断られても、未処理の reject にしない
@@ -445,7 +457,7 @@
             ];
             const timer = setTimeout(() => done(roomError('サーバーから返事がありません', 'timeout')), timeoutMs);
             try {
-                if (!await this.joinRoom(roomCode, name, { spectate })) done(roomError('サーバーに接続できませんでした', 'not_connected'));
+                if (!await send()) done(roomError('サーバーに接続できませんでした', 'not_connected'));
             } catch (error) {
                 done(Object.assign(error, { code: 'not_connected', fromServer: false }));
             }
@@ -468,6 +480,7 @@
         // 保存した参加情報で、前の席に戻る
         async resume() {
             if (!this.session) return false;
+            this.autoRejoin = true;
             await this.ensureConnected();
             return this.request({ action: 'join', roomCode: this.session.roomCode, token: this.session.token });
         }
@@ -497,6 +510,9 @@
             this.isLeaving = true; // 自動のつなぎ直し（reconnect）を止める。ここで自分でつなぐ
             this.clearReconnectTimer();
             this.setRoomUrl(null, session.roomCode);
+            // 届くまで参加情報は残すが、退出の途中の印を付ける（開き直した画面が、この部屋に戻らないように）
+            const stored = this.storedSession();
+            if (this.isSameSeat(stored, session)) this.saveSession({ ...stored, leaving: true });
             for (let attempt = 0; attempt < LEAVE_ATTEMPTS; attempt++) {
                 if (attempt > 0) await new Promise(resolve => setTimeout(resolve, this.reconnectDelayMs));
                 if (await this.tryLeaveOffline(session) !== 'failed') break;
@@ -604,6 +620,7 @@
                 case 'joined':
                     this.stopRejoin();
                     this.rejoinFailures = 0;
+                    this.autoRejoin = true;
                     this.awaitingRejoin = false;
                     this.lastVersion = -Infinity;
                     this.seat = message.seat;
@@ -652,7 +669,8 @@
                     // 保存した部屋に戻れなかったら（部屋が消えた・退出済み）、参加情報を消して再接続しない
                     if (!this.lobby && this.session?.roomCode === this.joiningRoomCode
                         && ['room_not_found', 'not_member', 'already_started'].includes(message.code)) {
-                        this.clearSession();
+                        // 部屋が別のゲームに変わったときもこの断りになるので、共有の参加情報は残す（そのゲームのページから戻れる）
+                        this.clearSession({ keepShared: message.code === 'room_not_found' });
                     }
                     break;
             }
