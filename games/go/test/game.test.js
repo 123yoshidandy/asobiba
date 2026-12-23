@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import Game, { normalizeOptions, estimateDead, resultText, marginText } from '../public/js/game.js';
 import { BLACK, WHITE, EMPTY, handicapPoints } from '../public/js/rules.js';
 import { createRandom } from '../public/js/random.js';
+import { scoringGuide, confirmCancelled } from '../public/js/game-view.js';
 import { newGame, players, setPosition, snapshot, at } from './helpers.js';
 
 const move = (game, seat, r, c) => game.applyCommand(seat, { type: 'move', sq: at(game.size, r, c) });
@@ -247,5 +248,22 @@ describe('画面のビューから作る勝敗の文', () => {
     it('ビューの結果（勝った席は色の順）だけでも作れる', () => {
         expect(resultText({ result: { winner: 0, reason: 'resign' } })).toBe('黒の中押し勝ち');
         expect(resultText({ result: { winner: 1, reason: 'score', score: { diff: -6.5 } } })).toBe('白の6目半勝ち');
+    });
+});
+
+describe('死に石を決める段階の案内', () => {
+    const view = (agreed, you = 0, phase = 'scoring') => ({ phase, you, agreed });
+
+    it('自分だけ確定したら相手待ち、それまでは直し方を出す（観戦は見出しだけ）', () => {
+        expect(scoringGuide(view([false, true]))).toBe('違う石は押して直す');
+        expect(scoringGuide(view([true, false]))).toBe('相手の確定を待っています');
+        expect(scoringGuide(view([false, false], null))).toBe('死に石の確認');
+    });
+
+    it('確定が外れたときだけ知らせる', () => {
+        expect(confirmCancelled(view([true, false]), view([false, false]))).toBe(true);
+        expect(confirmCancelled(view([false, true]), view([false, false]))).toBe(false);
+        expect(confirmCancelled(view([true, false]), view([false, false], 0, 'play'))).toBe(false);
+        expect(confirmCancelled(null, view([false, false]))).toBe(false);
     });
 });

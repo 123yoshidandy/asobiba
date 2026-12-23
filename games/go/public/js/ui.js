@@ -19,7 +19,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import Game, { resultText, marginText, PLAYERS, CLOCK_PRESETS } from './game.js';
-import { createGameView } from './game-view.js';
+import { createGameView, scoringGuide, confirmCancelled } from './game-view.js';
 import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
 import { paintClocks } from './clock-ui.js';
 import { toSgf, sgfFileName } from './sgf.js';
@@ -262,7 +262,11 @@ export default class UI {
         $('#undo').addEventListener('click', () => this.undo());
         $('#hint').addEventListener('click', () => this.showHint());
         $('#sgf').addEventListener('click', () => this.saveSgf());
-        $('#resign').addEventListener('click', () => $('#resign-confirm').showModal());
+        $('#resign').addEventListener('click', () => {
+            // 2人で1台のときは、手番の側の投了になるので、どちらかを出す
+            $('#resign-title').textContent = !this.controller?.isOnline && this.view?.twoPlayers ? `${COLOR_NAME[this.view.toPlay]}が投了しますか？` : '投了しますか？';
+            $('#resign-confirm').showModal();
+        });
         $('#resign-yes').addEventListener('click', () => {
             $('#resign-confirm').close();
             this.controller?.send({ type: 'resign' });
@@ -549,7 +553,8 @@ export default class UI {
     }
 
     renderPlayers(view) {
-        const named = view.players.some(p => p.isCPU);
+        const online = Boolean(this.controller?.isOnline);
+        const named = online || view.players.some(p => p.isCPU);
         $('#players').classList.toggle('timed', Boolean(view.clock));
         $('#players').innerHTML =[0, 1].map(seat => {
             const color = colorOf(seat);
@@ -558,7 +563,9 @@ export default class UI {
             const won = view.over && view.winner === seat;
             const name = named ? this.nameOf(seat) : COLOR_NAME[color];
             // 時計を出すときは帯が狭いので、コミは省く（タイトル画面と結果に出る）
-            const sub = `アゲハマ ${view.prisoners[color]}${color === 2 && !view.clock ? `・コミ ${view.options.komi}` : ''}`;
+            // 自分の欄は「あなた」を先に出し、帯に収まるようコミは省く
+            const mine = online && view.you === seat;
+            const sub = `${mine ? 'あなた・' : ''}アゲハマ ${view.prisoners[color]}${color === 2 && !view.clock && !mine ? `・コミ ${view.options.komi}` : ''}`;
             const clock = view.clock ? `<span class="clock" data-clock-seat="${seat}"></span>` : '';
             return `<div class="player ${active ? 'active' : ''} ${thinking ? 'thinking' : ''} ${won ? 'won' : ''}" data-seat="${seat}">
                 ${stoneSvg(color)}<span class="who"><span class="name">${escapeHtml(name)}</span><span class="sub">${sub}</span></span>${clock}</div>`;
@@ -660,7 +667,7 @@ export default class UI {
         }
         if (v.phase === 'scoring' || (v.over && v.score)) {
             const s = v.score;
-            const head = v.over ? escapeHtml(resultText({ result: v.result })) : '死に石の確認';
+            const head = v.over ? escapeHtml(resultText({ result: v.result })) : scoringGuide(v);
             el.innerHTML = `<span>${head}</span><span class="side">${stoneSvg(1)}<b>${s.black.total}</b></span><span class="side">${stoneSvg(2)}<b>${s.white.total}</b></span>`;
             return;
         }
@@ -679,7 +686,9 @@ export default class UI {
         }
         const color = colorOf(last.seat);
         const what = last.sq < 0 ? 'パス' : sqName(last.sq, v.size);
-        el.innerHTML = `<span class="side">${stoneSvg(color)}<b>${what}</b>${last.captured.length ? `<span>${last.captured.length}子取り</span>` : ''}</span>`;
+        // パスが1回続いているときは、もう1回で終局になることを添える
+        const passNote = v.passes === 1 ? '<span>続けてパスすると終局</span>' : '';
+        el.innerHTML = `<span class="side">${stoneSvg(color)}<b>${what}</b>${last.captured.length ? `<span>${last.captured.length}子取り</span>` : ''}</span>${passNote}`;
     }
 
     renderActions(view) {
@@ -712,6 +721,7 @@ export default class UI {
         if (pass && view.phase === 'play' && (!cpuGame || view.players[pass.seat].isCPU)) this.toast(`${cpuGame ? this.nameOf(pass.seat) : COLOR_NAME[colorOf(pass.seat)]}はパス`);
         const resume = fresh.find(e => e.type === 'resume');
         if (resume) this.toast('対局再開');
+        if (confirmCancelled(prev, view)) this.toast('死に石が変わりました。もう一度確定してください');
     }
 
     // 1つの更新に1つの音。人の手は置く・取る、CPU の手のあとに自分の番になったら turn
@@ -770,10 +780,11 @@ export default class UI {
         if (!v || !v.over) return;
         this.resultShown = true;
         const r = v.result;
-        const twoPlayers = v.players.every(p => !p.isCPU);
+        const online = Boolean(this.controller?.isOnline);
+        const twoPlayers = !online && v.players.every(p => !p.isCPU);
         const title = r.winner === null ? '持碁'
             : twoPlayers ? `${COLOR_NAME[colorOf(r.winner)]}の勝ち`
-                : r.winner === v.you ? 'あなたの勝ち' : 'CPU の勝ち';
+                : r.winner === v.you ? 'あなたの勝ち' : `${online ? this.nameOf(r.winner) : 'CPU '}の勝ち`;
         $('#result-title').textContent = title;
         $('#result-sub').textContent = resultText({ result: r });
         if (r.score) {
