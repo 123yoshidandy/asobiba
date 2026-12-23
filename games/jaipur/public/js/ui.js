@@ -48,6 +48,7 @@ export default class UI {
         this.lastSeq = 0;
         this.dialogTimer = null;
         this.roundPending = false;  // ラウンドが終わって、結果の窓が出るまで
+        this.finished = false;      // 最後の結果の窓を出した（閉じても開き直せる）
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
             title: 'ジャイプル',
@@ -118,6 +119,7 @@ export default class UI {
         this.sel = emptySelection();
         this.view = null;
         this.roundPending = false;
+        this.finished = false;
         this.lastSeq = this.controller.getView().events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は動かさない
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
@@ -149,6 +151,7 @@ export default class UI {
         this.dialogTimer?.();
         this.dialogTimer = null;
         this.roundPending = false;
+        this.finished = false;
         ['#round-result', '#result'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
@@ -175,11 +178,10 @@ export default class UI {
                 this.showTitle();
             }
         });
-        $('#again').addEventListener('click', () => {
-            if (!this.controller?.isOnline) return this.newGame();
-            $('#result').close();
-            this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
-        });
+        $('#again').addEventListener('click', () => this.playAgain());
+        $('#result-look').addEventListener('click', () => $('#result').close());
+        // 閉じたら（盤を見る）、操作の欄に「結果」と「もう一度」を出す
+        $('#result').addEventListener('close', () => this.render());
         $('#result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
         $('#home').addEventListener('click', () => this.goHome());
         $('#hint').addEventListener('click', () => this.showHint());
@@ -217,8 +219,10 @@ export default class UI {
                 this.hinted = false;
                 this.sel = emptySelection();
                 this.render();
-            } else if (button.dataset.act === 'camels') {
-                this.send({ type: 'camels' });
+            } else if (button.dataset.act === 'result') {
+                $('#result').showModal();
+            } else if (button.dataset.act === 'again') {
+                this.playAgain();
             } else if (button.dataset.act === 'go') {
                 const action = this.analyze();
                 if (action?.ok) this.send(action.command);
@@ -229,6 +233,12 @@ export default class UI {
         document.addEventListener('contextmenu', event => {
             if (!event.target.closest('input, textarea')) event.preventDefault();
         });
+    }
+
+    playAgain() {
+        if (!this.controller?.isOnline) return this.newGame();
+        if ($('#result').open) $('#result').close();
+        this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
     }
 
     send(command) {
@@ -411,7 +421,7 @@ export default class UI {
             this.dialogTimer?.();
             this.dialogTimer = Motion.afterIdle(() => {
                 this.dialogTimer = null;
-                this.showRoundResult(roundEnd, fresh.some(e => e.type === 'end'));
+                this.showRoundResult(roundEnd, fresh.some(e => e.type === 'end'), this.endReason(fresh, roundEnd));
             }, ROUND_DIALOG_DELAY_MS);
         } else {
             playEvents(fresh, before, { you: view.you });
@@ -491,7 +501,9 @@ export default class UI {
         $('#market').innerHTML = view.market.map((card, i) => {
             if (card === null) return '<div class="slot-empty"></div>';
             const picked = card === CAMEL ? sel.camels : sel.market.includes(i);
-            return cardHtml(card, { cls: `${picked ? 'picked' : ''} ${mine ? 'tappable' : ''}`, attrs: `data-market="${i}" ${mine ? 'role="button"' : ''}` });
+            // 何も選んでいないときは、ラクダの札に取り方を書く
+            const guide = mine && card === CAMEL && !this.sel.camels && this.sel.market.length === 0 ? 'take-camels' : '';
+            return cardHtml(card, { cls: `${picked ? 'picked' : ''} ${mine ? 'tappable' : ''} ${guide}`, attrs: `data-market="${i}" ${mine ? 'role="button"' : ''}` });
         }).join('');
     }
 
@@ -522,15 +534,15 @@ export default class UI {
         const view = this.view;
         const cancel = '<button class="btn small ghost" data-act="cancel" aria-label="やめる">×</button>';
         let html;
-        if (!this.myTurn()) {
-            html = `<span class="act-log">${escapeHtml(view.logs.at(-1) ?? '')}</span>`;
+        const log = `<span class="act-log">${escapeHtml(view.logs.at(-1) ?? '')}</span>`;
+        if (view.phase === 'end' && this.finished) {
+            html = '<button class="btn small secondary" data-act="result">結果</button><button class="btn small primary" data-act="again">もう一度</button>';
+        } else if (!this.myTurn()) {
+            html = log;
         } else {
             const action = this.analyze();
             if (!action) {
-                const camels = view.market.filter(c => c === CAMEL).length;
-                html = camels > 0
-                    ? `<button class="btn small secondary" data-act="camels">${icon('camel', 'btn-icon')}ラクダを全部取る（${camels}）</button>`
-                    : `<span class="act-log">${escapeHtml(view.logs.at(-1) ?? '')}</span>`;
+                html = log;
             } else {
                 const note = action.ok ? (action.note ? `<span class="act-note">${action.note}</span>` : '') : (action.reason ? `<span class="act-reason">${action.reason}</span>` : '');
                 html = `${note}<button class="btn small primary${this.hinted && action.ok ? ' suggested' : ''}" data-act="go" ${action.ok ? '' : 'disabled'}>${action.label}</button>${cancel}`;
@@ -541,7 +553,27 @@ export default class UI {
 
     // ---- ダイアログ ----
 
-    showRoundResult(event, gameOver) {
+    // ラウンドが終わった理由と、最後の手
+    endReason(fresh, roundEnd) {
+        const reason = { tokens: 'トークンの山が3つなくなりました', deck: '山札が尽きました' }[roundEnd.reason];
+        if (!reason) return '';
+        const last = fresh.slice(0, fresh.indexOf(roundEnd)).filter(e => ['take', 'camels', 'exchange', 'sell'].includes(e.type)).at(-1);
+        if (!last) return reason;
+        const what = last.type === 'sell' ? `${NAMES[last.good]}を${last.count}枚売って`
+            : last.type === 'take' ? `${NAMES[last.card]}を取って`
+                : last.type === 'camels' ? `ラクダを${last.indices.length}頭取って` : '交換して';
+        return `${this.view.players[last.seat].name}が${what}、${reason}`;
+    }
+
+    // 合計が同じときの、勝ちの決め方
+    tieNote(event) {
+        const [a, b] = event.results;
+        if (event.winner === null || a.score !== b.score) return '';
+        const by = a.bonus !== b.bonus ? 'ボーナスのトークン' : '商品のトークン';
+        return `合計が同点のため、${by}が多い${this.view.players[event.winner].name}の勝ち`;
+    }
+
+    showRoundResult(event, gameOver, reason = '') {
         this.roundPending = false;
         const view = this.view;
         const order = [view.you, 1 - view.you];
@@ -552,10 +584,11 @@ export default class UI {
             return `<tr class="${event.winner === seat ? 'winner' : ''}">
                 <th>${escapeHtml(p.name)}</th><td>${goodsPoints}</td>
                 <td>${r.bonusValues.length ? r.bonusValues.join('+') : '−'}</td>
-                <td>${r.camelToken ? CAMEL_BONUS : '−'}</td><td class="total">${r.score}</td></tr>`;
+                <td>${r.camelToken ? CAMEL_BONUS : '−'}<small class="herd-note">${r.herd}頭</small></td><td class="total">${r.score}</td></tr>`;
         }).join('');
         const title = event.winner === null ? `第${event.round}ラウンドは引き分け` : `第${event.round}ラウンドは${escapeHtml(view.players[event.winner].name)}の勝ち`;
         $('#round-title').innerHTML = title;
+        $('#round-reason').textContent = [reason, this.tieNote(event)].filter(Boolean).join('。');
         $('#round-table').innerHTML = `<thead><tr><th></th><th>商品</th><th>ボーナス</th><th>${icon('camel', 'th-icon')}</th><th>合計</th></tr></thead><tbody>${rows}</tbody>`;
         $('#round-seals').innerHTML = order.map(seat => `<span class="seal-line">${escapeHtml(view.players[seat].name)} ${
             Array.from({ length: SEALS_TO_WIN }, (_, i) => sealHtml(i < event.seals[seat])).join('')}</span>`).join('');
@@ -572,7 +605,9 @@ export default class UI {
         const youWon = view.winner === view.you;
         $('#result-title').textContent = youWon ? 'あなたの勝ち' : `${view.players[view.winner].name}の勝ち`;
         $('#result-round').textContent = event.winner === null ? `第${event.round}ラウンドは引き分け` : `第${event.round}ラウンドは${view.players[event.winner].name}の勝ち`;
+        $('#result-reason').textContent = $('#round-reason').textContent;
         $('#result-table').innerHTML = $('#round-table').innerHTML;
+        this.finished = true;
         $('#result-seals').innerHTML = $('#round-seals').innerHTML;
         if (!$('#result').open) $('#result').showModal();
     }
