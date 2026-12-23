@@ -51,6 +51,7 @@ class UIController {
             handCards: document.getElementById('hand-cards'),
             playedCards: document.getElementById('played-cards'),
             buyBar: document.getElementById('buy-bar'),
+            endProgress: document.getElementById('end-progress'),
             deckPile: document.getElementById('deck-pile'),
             discardCards: document.getElementById('discard-cards'),
             logEntries: document.getElementById('log-entries'),
