@@ -186,7 +186,7 @@ const slitherlink = {
         return { edges };
     },
 
-    // 解けたか（線が1つの輪で、数字がすべて合う）と、ルールに合わない所（線が多すぎる数字・3本以上の線が出る点）
+    // 解けたか（線が1つの輪で、数字がすべて合う）と、ルールに合わない所（線が多すぎる数字・× が多くて線が足りなくなる数字・3本以上の線が出る点・線が1本で先がすべて × の点）
     // 輪が閉じたのに解けていないときは、輪の辺（kind 'loop'）と、足りない数字（kind 'cell'）と、一言の理由（kind 'reason'）も返す
     check(puzzle, state) {
         if (!validState(puzzle, state)) return { solved: false, errors: [] };
@@ -195,10 +195,14 @@ const slitherlink = {
         const errors = [];
         puzzle.clues.forEach((clue, cell) => {
             if (clue === null) return;
-            if (geo.cellEdges[cell].filter(edge => lines[edge]).length > clue) errors.push({ kind: 'cell', index: cell });
+            const count = geo.cellEdges[cell].filter(edge => lines[edge]).length;
+            const open = geo.cellEdges[cell].filter(edge => state.edges[edge] === EMPTY).length;
+            if (count > clue || count + open < clue) errors.push({ kind: 'cell', index: cell });
         });
         geo.vertexEdges.forEach((edges, vertex) => {
-            if (edges.filter(edge => lines[edge]).length > 2) errors.push({ kind: 'vertex', index: vertex });
+            const count = edges.filter(edge => lines[edge]).length;
+            const deadEnd = count === 1 && edges.every(edge => state.edges[edge] !== EMPTY);
+            if (count > 2 || deadEnd) errors.push({ kind: 'vertex', index: vertex });
         });
         const solved = !errors.length && isSolution(puzzle, lines);
         const loop = solved ? [] : closedLoopEdges(geo, lines);
@@ -206,7 +210,7 @@ const slitherlink = {
             const others = lines.filter(Boolean).length > loop.length;
             if (!others) {
                 puzzle.clues.forEach((clue, cell) => {
-                    if (clue !== null && geo.cellEdges[cell].filter(edge => lines[edge]).length < clue) errors.push({ kind: 'cell', index: cell });
+                    if (clue !== null && geo.cellEdges[cell].filter(edge => lines[edge]).length < clue && !errors.some(x => x.kind === 'cell' && x.index === cell)) errors.push({ kind: 'cell', index: cell });
                 });
             }
             loop.forEach(index => errors.push({ kind: 'loop', index }));
@@ -242,7 +246,7 @@ const slitherlink = {
         }
 
         const edge = state.edges.findIndex((v, i) => v === EMPTY && answer[i] === 1);
-        return { input: inputOf([edge], LINE), cells: [{ k: 'e', i: edge }], message: 'ここに線が通ります' };
+        return { answerOnly: true, input: inputOf([edge], LINE), cells: [{ k: 'e', i: edge }], message: 'ここに線が通ります' };
     },
 
     // 試験用：でたらめな1手
