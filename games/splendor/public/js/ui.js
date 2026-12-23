@@ -132,6 +132,7 @@ export default class UI {
         this.resultTimer = null;
         this.controller = controller;
         this.hintCommand = null;
+        this.resultShown = false;
         // ヒント（と待った）はローカル対戦だけ
         document.querySelectorAll('#hint, #undo').forEach(el => { el.hidden = Boolean(controller.isOnline); });
         this.selection = null;
@@ -200,6 +201,7 @@ export default class UI {
         });
         $('#result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
         $('#home').addEventListener('click', () => this.goHome());
+        $('#result-board').addEventListener('click', () => $('#result').close());
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
         $('#hint').addEventListener('click', () => this.showHint());
@@ -356,6 +358,8 @@ export default class UI {
         };
         if (action === 'history') {
             this.showHistory();
+        } else if (action === 'result') {
+            this.showResult();
         } else if (action === 'cancel') {
             music.play('cancel');
             this.selection = null;
@@ -466,7 +470,9 @@ export default class UI {
         }
         if (view.nobleChoices.length > 0) this.showNobleChoice(view.nobleChoices);
         else if ($('#noble-choice').open) $('#noble-choice').close();
-        if (view.phase === 'end' && !$('#result').open) {
+        if (view.phase !== 'end') this.resultShown = false;
+        // 結果は一度だけ自動で出す（閉じて盤面を見ているあいだは、出し直さない）
+        if (view.phase === 'end' && !this.resultShown && !$('#result').open) {
             this.resultTimer?.();
             this.resultTimer = Motion.afterIdle(() => {
                 this.resultTimer = null;
@@ -602,6 +608,7 @@ export default class UI {
             const lines = view.logs.slice(-Math.max(2, Math.min(3, view.players.length - 1)));
             html = `<button type="button" class="act-log" data-act="history" aria-label="これまでの手を見る">${lines.map(line => `<span>${escapeHtml(line)}</span>`).join('')}</button>`;
         }
+        if (view.phase === 'end') html += '<button class="btn small primary" data-act="result">結果</button>';
         $('#actions').innerHTML = html;
     }
 
@@ -636,7 +643,8 @@ export default class UI {
 
     showResult() {
         const view = this.view;
-        if (!view || view.phase !== 'end') return;
+        if (!view || view.phase !== 'end' || $('#result').open) return;
+        this.resultShown = true;
         const ranked = [...view.players].sort((a, b) => b.points - a.points || a.cards.length - b.cards.length);
         const youWon = view.winners.includes(view.you);
         $('#result-title').textContent = youWon ? (view.winners.length > 1 ? '引き分け' : 'あなたの勝ち') : `${view.winners.map(id => view.players[id].name).join('と')}の勝ち`;
