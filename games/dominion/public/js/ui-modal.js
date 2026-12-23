@@ -68,7 +68,7 @@ class UIModal {
 
                     <div class="title-buttons${hasSave ? ' has-resume' : ''}">
                         ${hasSave ? '<button id="resume-btn" class="primary resume">続きから</button>' : ''}
-                        <button id="start-game-btn" class="primary">ゲーム開始</button>
+                        <button id="start-game-btn" class="primary${hasSave ? ' secondary' : ''}">ゲーム開始</button>
                         <button id="online-btn" class="primary online" data-online-entry>オンライン<span class="online-suffix">で遊ぶ</span></button>
                     </div>
                 </div>
