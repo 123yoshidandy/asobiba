@@ -8,20 +8,75 @@
  *   undo:    'dead' のとき、何手戻せば上がれるか（分からなければ null）
  * }
  * おすすめの手を打っても、上がれる局面のまま進める
+ * 見つけた手順は覚えておき、そのとおりに打っている間は続きを返す（毎回探し直すと、同じ札が行き来することがある）
+ * 手順を外れたときは、対局で通った局面へ戻らない手を先に選ぶ
  */
 
-import { replay, cardsAt, suitOf, rankOf, placeIndex, COL0 } from './game.js';
-import { solve, firstChoice } from './solver.js';
+import { createGame, applyCommand, cloneState, replay, cardsAt, suitOf, rankOf, placeIndex, COL0 } from './game.js';
+import { solve, firstChoice, stateKey } from './solver.js';
 
 export const HINT_MAX_NODES = 30000;
 const RESCUE_MAX_NODES = 8000;
 
+// 覚えた手順：局面そのもの → 次の操作。問題の番号が変わったら忘れる
+const plan = new Map();
+let planNumber = null;
+
+const positionOf = (game) => JSON.stringify([game.cells, game.found, game.cols]);
+const copyOf = (game) => ({ ...cloneState(game), number: game.number, commands: [], won: false });
+
+function remember(game, commands) {
+    const sim = copyOf(game);
+    for (const command of commands) {
+        plan.set(positionOf(sim), command);
+        if (!applyCommand(sim, command).ok) return;
+    }
+}
+
+// 今の局面より前に通った局面の鍵
+function pastKeys(game) {
+    const keys = new Set();
+    try {
+        const sim = createGame({ number: game.number });
+        for (const command of game.commands) {
+            keys.add(stateKey(sim));
+            if (!applyCommand(sim, command).ok) break;
+        }
+    } catch {
+        // 再現できない局面（組み立てた局面）は、通った局面なしとして扱う
+    }
+    keys.delete(stateKey(game));
+    return keys;
+}
+
+// 手順が、通った局面へ戻るか
+function revisits(game, commands, past) {
+    const sim = copyOf(game);
+    return commands.some(command => applyCommand(sim, command).ok && past.has(stateKey(sim)));
+}
+
 export function suggest(game, { maxNodes = HINT_MAX_NODES, deadline = Infinity } = {}) {
     if (game.won) return { kind: 'none', command: null, undo: null };
+    if (game.number !== planNumber) {
+        plan.clear();
+        planNumber = game.number;
+    }
+    const known = plan.get(positionOf(game));
+    if (known) return { kind: 'solver', command: { ...known }, undo: null };
+
     const result = solve(game, { maxNodes, deadline });
-    if (result.status === 'solved') return { kind: 'solver', command: result.commands[0], undo: null };
     if (result.status === 'unsolvable') return { kind: 'dead', command: null, undo: undoCountToSolvable(game) };
-    const command = firstChoice(game);
+    const past = pastKeys(game);
+    if (result.status === 'solved') {
+        let { commands } = result;
+        if (revisits(game, commands, past)) {
+            const forward = solve(game, { maxNodes, deadline, avoid: past });
+            if (forward.status === 'solved') commands = forward.commands;
+        }
+        remember(game, commands);
+        return { kind: 'solver', command: commands[0], undo: null };
+    }
+    const command = firstChoice(game, { avoid: past });
     return command ? { kind: 'guess', command, undo: null } : { kind: 'none', command: null, undo: null };
 }
 

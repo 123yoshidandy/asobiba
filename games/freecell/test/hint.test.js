@@ -14,6 +14,18 @@ describe('ヒント', () => {
         expect(game.won).toBe(true);
     });
 
+    it('手順を外れた局面からでも、ヒントに従い続けると往復せずに上がる', () => {
+        // 問題 853278 を11手打った局面。毎回探し直すと、同じ所を行き来して進まなかった
+        const moves = 't4>c0 t4>c1 t6>c2 t6>c3 c0>t5 t1>c0 c1>t2 t3>t2:2 t1>c1 t1>t7 t1>t4'.split(' ');
+        const game = createGame({ number: 853278 });
+        for (const text of moves) {
+            const [from, to, count = 1] = text.split(/[>:]/);
+            expect(applyCommand(game, { type: 'move', from, to, count: Number(count) }).ok).toBe(true);
+        }
+        for (let step = 0; step < 300 && !game.won; step++) expect(applyCommand(game, suggest(game).command).ok).toBe(true);
+        expect(game.won).toBe(true);
+    }, 60_000);
+
     it('上がった局面では、すすめる手がない', () => {
         const game = createGame({ number: 1 });
         game.won = true;
