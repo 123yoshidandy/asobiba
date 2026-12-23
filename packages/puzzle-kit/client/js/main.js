@@ -901,9 +901,9 @@ function sendOnline(command) {
     play.queue.push(command);
     flushQueue();
 }
-// つながっていない間は送らずに並べておき、つながったら（250ms ごとの tickOnline で）送る
+// 切れている間と、つなぎ直して部屋に戻るまでは送らずに並べておき、戻ったら（250ms ごとの tickOnline で）送る
 function flushQueue() {
-    if (play?.kind !== 'online' || !play.controller.net.isOpen()) return;
+    if (play?.kind !== 'online' || !play.controller.net.isReady()) return;
     while (play.queue.length && play.controller.send(play.queue[0])) play.queue.shift();
 }
 
@@ -934,7 +934,7 @@ function sendLive() {
     const view = play.view;
     if (nextIndex(view.players[view.seat]) < 0) return;
     if (!view.players.some((p, s) => s !== view.seat && !p.isCPU && !p.left && nextIndex(p) < 0)) return;
-    if (!play.controller.net.isOpen()) return;
+    if (!play.controller.net.isReady()) return;
     const now = current();
     const state = now.state;
     if (play.liveSent?.state === state && play.liveSent.index === play.index) return;
