@@ -5,7 +5,8 @@
  * 動きを減らす設定のときは飛ばさない（帯には出す）
  */
 
-import { CARDS } from './cards.js';
+import { CARDS, COLOR_NAMES } from './cards.js';
+import { describeCard } from './game.js';
 import { effectText } from './card-text.js';
 import { sphere, cardHtml, cardBackHtml, tileHtml, icon } from './art.js';
 import * as Motion from './motion/motion.js';
@@ -126,16 +127,23 @@ export function playEvents(events, before, { you, names }) {
         delay += STEP_MS;
     };
 
+    // ほかの人の行動は、帯に文字でも流す（出すのは、記録と同じ公開の内容だけ）
+    const said = (seat, text) => {
+        if (seat !== you) tick(`<b class="who">${escapeHtml(names[seat])}</b><span>${text}</span>`, delay);
+    };
+
     events.forEach(event => {
         const seat = event.seat;
         switch (event.type) {
         case 'pick':
+            said(seat, `${COLOR_NAMES[event.color]}を取った`);
             move(sphere(event.color), ball(before[`row:${event.slot}`]), ball(spot(after, seat, event.color)), 'flyer-sphere');
             break;
         case 'draw':
             event.colors.forEach(color => move(sphere(color), ball(before.dispenser), ball(spot(after, seat, color)), 'flyer-sphere'));
             break;
         case 'build': {
+            said(seat, `建てた：${describeCard(event.card)}`);
             const card = CARDS[event.card];
             Object.entries(event.spend).forEach(([color, n]) => {
                 for (let i = 0; i < n; i++) move(sphere(color), ball(spot(before, seat, color)), ball(after.dispenser), 'flyer-sphere');
@@ -147,12 +155,14 @@ export function playEvents(events, before, { you, names }) {
             break;
         }
         case 'file': {
+            said(seat, `保管：${describeCard(event.card)}`);
             const from = event.from.research ? before[`deck:${event.from.research}`] : before[`card:${event.card}`];
             const to = seat === you ? (after[`card:${event.card}`] ?? after['me:archive']) : after[`player:${seat}`];
             move(cardHtml(event.card), from, to, 'flyer-card');
             break;
         }
         case 'research':
+            said(seat, `レベル${event.level}を研究`);
             pulse(`#screen-game [data-deck="${event.level}"]`, delay);
             if (seat !== you) move(cardBackHtml(event.level), before[`deck:${event.level}`], after[`player:${seat}`], 'flyer-card');
             break;
@@ -172,6 +182,12 @@ export function playEvents(events, before, { you, names }) {
             if (seat === you) pulse(`#me [data-tile="${event.gizmo}"]`, delay, 'fire');
             else pulse(`#screen-game [data-player="${seat}"]`, delay, 'fire');
             delay += CHAIN_STEP_MS / 2;
+            break;
+        }
+        case 'skip': {
+            const who = seat === you ? '' : `<b class="who">${escapeHtml(names[seat])}</b>`;
+            tick(`${who}${tileHtml(event.gizmo, { cls: 'flat' })}<span>${event.reason}</span>`, delay);
+            delay += STEP_MS;
             break;
         }
         case 'finalRound':
