@@ -147,13 +147,6 @@ export function submitError(mode, word, length, { online = false } = {}) {
     return mode === 'pokemon' || online ? checkGuess(mode, word, length) : null;
 }
 
-// 物理キーボードのキーを、入れる字にする（モードの字にそろえ、スペースは空白を使うモードだけ空白にする）。入れる字でなければ null
-export function keyToLetter(mode, key) {
-    if (/^[ぁ-んゔァ-ヴー]$/.test(key)) return normalizeLetter(mode, key);
-    if (key === ' ' && usesBlank(mode)) return BLANK;
-    return null;
-}
-
 // 1文字ずつの判定：correct（位置も合う）・present（含まれるが位置が違う）・absent（含まれない）
 export function evaluateGuess(guess, secret) {
     const result = Array(guess.length).fill('absent');

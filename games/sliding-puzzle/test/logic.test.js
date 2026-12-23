@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    goalTiles, isSolvable, validPuzzle, generate, manhattan, isGoal, tilesAfter, chainMoves, cellForDirection,
+    goalTiles, isSolvable, validPuzzle, generate, manhattan, isGoal, tilesAfter, chainMoves,
     optimalPath, stagedPath, solveTiles, pathFrom, neighbors, SIZES, MIN_DISTANCE
 } from '../public/js/puzzles/sliding-puzzle/logic.js';
 import slidingPuzzle from '../public/js/puzzles/sliding-puzzle/index.js';
@@ -72,19 +72,6 @@ describe('スライドパズルのロジック', () => {
         for (const cell of [1, 2, 4, 5, 6, -1, 99, '3', null, 1.5]) {
             expect(slidingPuzzle.applyInput(puzzle, start, { cell }), `cell ${cell}`).toBe(start);
         }
-    });
-
-    it('矢印キーの入力は、タイルが動く向き。盤の外へは動かない', () => {
-        const tiles = [1, 2, 3, 4, 5, 6, 7, 0, 8];
-        expect(cellForDirection(3, tiles, 'right')).toBe(6); // 左のタイルが右へ動く
-        expect(cellForDirection(3, tiles, 'left')).toBe(8);
-        expect(cellForDirection(3, tiles, 'down')).toBe(4); // 上のタイルが下へ動く
-        expect(cellForDirection(3, tiles, 'up')).toBe(-1); // 下に行がない
-        expect(cellForDirection(3, tiles, 'x')).toBe(-1);
-        const puzzle = { size: 3, tiles };
-        const start = slidingPuzzle.initialState(puzzle);
-        expect(slidingPuzzle.applyInput(puzzle, start, { dir: 'left' }).moves).toEqual([8]);
-        expect(slidingPuzzle.applyInput(puzzle, start, { dir: 'up' })).toBe(start);
     });
 
     it('反則の手を含む状態・おかしな問題は、並んだことにならない', () => {

@@ -1,15 +1,14 @@
 /**
  * スライドパズルの画面
- * タイルを押す（または、空きマスのほうへスワイプする。矢印キーは、タイルが動く向き）と、タイルが空きマスへすべる
+ * タイルを押す（または、空きマスのほうへスワイプする）と、タイルが空きマスへすべる
  * 空きマスと同じ行か列のタイルを押すと、間のタイルもいっしょにすべる
  * 位置が合っているタイルには、角に緑の印が付く。盤の下に、手数と、合っているタイルの数を出す
  * 動きは CSS の transition。OS の「視差効果を減らす」では、動かさずに入れ替える
  */
 
 import { injectStyle, el, observeSize, cellAt } from '../common/dom.js';
-import { tilesAfter, chainMoves, cellForDirection } from './logic.js';
+import { tilesAfter, chainMoves } from './logic.js';
 
-const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 const TAP_DISTANCE = 10;
 
 const CSS = `
@@ -143,7 +142,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         else nope(cell);
     };
 
-    let onKey = null;
     if (!readOnly) {
         field.addEventListener('pointerdown', (event) => {
             if (decoration.solved || event.button > 0) return;
@@ -161,17 +159,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             else swipe(start.cell, dx, dy);
         });
         field.addEventListener('pointercancel', () => { down = null; });
-        // 矢印キー：タイルが動く向き（上キーなら、空きマスの下のタイルが上へ動く）
-        onKey = (event) => {
-            const dir = KEYS[event.key];
-            if (!dir || event.altKey || event.ctrlKey || event.metaKey || decoration.solved) return;
-            if (document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName ?? '')) return;
-            if (!root.isConnected || root.offsetParent === null) return;
-            event.preventDefault();
-            const cell = cellForDirection(n, tiles, dir);
-            if (cell >= 0) onInput({ dir });
-        };
-        document.addEventListener('keydown', onKey);
     }
 
     paint();
@@ -183,7 +170,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         },
         destroy() {
             stopObserving();
-            if (onKey) document.removeEventListener('keydown', onKey);
             root.remove();
         }
     };

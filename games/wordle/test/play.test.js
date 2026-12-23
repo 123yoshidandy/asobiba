@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-    BLANK, MAX_ROWS, baseKana, evaluateGuess, gameResult, keyToLetter, strongerStatus, submitError
+    BLANK, MAX_ROWS, baseKana, evaluateGuess, gameResult, strongerStatus, submitError
 } from '../public/js/logic.js';
 
 const C = 'correct';
@@ -45,33 +45,6 @@ describe('同じ字が重なるときの判定（evaluateGuess）', () => {
         const secret = `ピカチュウ${BLANK}`;
         expect(evaluateGuess(`ミュウ${BLANK.repeat(3)}`, secret)).toEqual([A, P, P, A, A, C]);
         expect(evaluateGuess(`イーブイ${BLANK}${BLANK}`, `ミュウ${BLANK.repeat(3)}`)).toEqual([A, A, A, A, C, C]);
-    });
-});
-
-describe('物理キーボードの入力（keyToLetter）', () => {
-    it('ことばモードはひらがなにそろえ、ポケモンモードはカタカナにそろえる', () => {
-        expect(keyToLetter('word', 'あ')).toBe('あ');
-        expect(keyToLetter('word', 'ア')).toBe('あ');
-        expect(keyToLetter('pokemon', 'あ')).toBe('ア');
-        expect(keyToLetter('pokemon', 'ピ')).toBe('ピ');
-    });
-
-    it('小さい字・ゔ・長音も1文字として入る', () => {
-        expect(keyToLetter('word', 'ゃ')).toBe('ゃ');
-        expect(keyToLetter('word', 'ゔ')).toBe('ゔ');
-        expect(keyToLetter('pokemon', 'ー')).toBe('ー');
-    });
-
-    it('スペースは空白を使うモード（ポケモン）だけ空白になる', () => {
-        expect(keyToLetter('pokemon', ' ')).toBe(BLANK);
-        expect(keyToLetter('word', ' ')).toBe(null);
-    });
-
-    it('ひらがな・カタカナ以外のキーは入れない', () => {
-        for (const key of ['a', 'Z', '1', 'Enter', 'Shift', '漢', 'ab', '']) {
-            expect(keyToLetter('word', key)).toBe(null);
-            expect(keyToLetter('pokemon', key)).toBe(null);
-        }
     });
 });
 

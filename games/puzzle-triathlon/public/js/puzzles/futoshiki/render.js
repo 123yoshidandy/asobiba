@@ -1,7 +1,7 @@
 // games/futoshiki からコピーしたファイル。ここでは直さず、games/futoshiki で直してから同期する
 /**
  * 不等式の画面
- * マスを押して選び、下の数字のボタン（キーボードの数字でもよい）で入れる。「メモ」にすると、候補の数字を小さく書く
+ * マスを押して選び、下の数字のボタンで入れる。「メモ」にすると、候補の数字を小さく書く
  * マスとマスのあいだに、大きな不等号（とがったほうが小さい数字）を描く。記号を押すと、その意味と、わかっている数字からの帰結が出る
  * 選んだマスの行・列と、同じ数字を薄く色付けする。ヒントで光ったマスは、そのまま選ぶ
  */
@@ -242,26 +242,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     eraseButton.addEventListener('click', () => enter(0));
     memoButton.addEventListener('click', () => setMemo(!memo));
 
-    // キーボード：数字で入れる・0 や Backspace で消す・矢印で動く・M でメモの切り替え
-    const onKey = (event) => {
-        if (event.ctrlKey || event.metaKey || event.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName ?? '')) return;
-        if (!root.isConnected || decoration.solved) return;
-        const moves = { ArrowUp: -size, ArrowDown: size, ArrowLeft: -1, ArrowRight: 1 };
-        if (/^[1-9]$/.test(event.key) && Number(event.key) <= size) enter(Number(event.key));
-        else if (['0', 'Backspace', 'Delete'].includes(event.key)) enter(0);
-        else if (event.key === 'm' || event.key === 'M') setMemo(!memo);
-        else if (moves[event.key]) {
-            if (selected < 0) select(0);
-            else {
-                const next = selected + moves[event.key];
-                const sameRow = Math.abs(moves[event.key]) === 1 ? Math.floor(next / size) === Math.floor(selected / size) : true;
-                if (next >= 0 && next < n && sameRow) select(next);
-            }
-        } else return;
-        event.preventDefault();
-    };
-    if (!readOnly) document.addEventListener('keydown', onKey);
-
     paint();
     return {
         update(next, options = {}) {
@@ -278,7 +258,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         },
         destroy() {
             stopObserving();
-            document.removeEventListener('keydown', onKey);
             root.remove();
         }
     };

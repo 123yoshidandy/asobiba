@@ -2,7 +2,6 @@
  * カクラスの画面
  * 盤の上と左に位置（1、2、…）、右に各行の数字、下に各列の数字を描く
  * マスを押すたびに、塗る（塗りつぶし）→印（塗らない、の目印。×）→空き の順に切り替わる
- * キーボードは、矢印で動き、スペース・Enter で切り替え、F で塗る・X で印・0 で空き
  * 色だけで区別しない：塗るは塗りつぶし、印は ×、まちがいは赤い破線の枠と「！」、ヒントは太い枠
  * いまの塗りで合計が合った行・列の数字は、下に線が出る。超えた（届かなくなった）数字は、赤で「！」を付ける
  */
@@ -147,27 +146,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         paint();
     });
 
-    const onKey = (event) => {
-        if (event.ctrlKey || event.metaKey || event.altKey || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(event.target?.tagName ?? '')) return;
-        if (!root.isConnected || decoration.solved) return;
-        const moves = { ArrowUp: -size, ArrowDown: size, ArrowLeft: -1, ArrowRight: 1 };
-        if (moves[event.key]) {
-            if (selected < 0) selected = 0;
-            else {
-                const to = selected + moves[event.key];
-                const sameRow = Math.abs(moves[event.key]) === 1 ? Math.floor(to / size) === Math.floor(selected / size) : true;
-                if (to >= 0 && to < n && sameRow) selected = to;
-            }
-            paint();
-        } else if (selected >= 0 && (event.key === ' ' || event.key === 'Enter')) set(selected, next(selected));
-        else if (selected >= 0 && (event.key === 'f' || event.key === 'F')) set(selected, 1);
-        else if (selected >= 0 && (event.key === 'x' || event.key === 'X')) set(selected, 2);
-        else if (selected >= 0 && ['0', 'Backspace', 'Delete'].includes(event.key)) set(selected, 0);
-        else return;
-        event.preventDefault();
-    };
-    if (!readOnly) document.addEventListener('keydown', onKey);
-
     paint();
     return {
         update(nextState, options = {}) {
@@ -181,7 +159,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         },
         destroy() {
             stopObserving();
-            document.removeEventListener('keydown', onKey);
             root.remove();
         }
     };

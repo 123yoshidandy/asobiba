@@ -2,7 +2,6 @@
  * スグルの画面
  * マスを押して選び、盤の下の数字のボタンで入れる（同じ数字をもう一度押すと消える。「消す」ボタンもある）。はじめからある数字のマスは、色がついていて動かない
  * ブロックの境目は太い線。ボタンは、選んだマスのブロックの大きさまで（3マスのブロックなら 1〜3）だけ押せる
- * キーボードは、矢印で動き、数字キーで入れ、0・Backspace・Delete で消す
  * 色だけで区別しない：まちがいは赤い破線の枠と「！」、ヒントは太い枠、最初の数字は色つきの地と太字
  */
 
@@ -162,25 +161,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         else set(selected, value);
     });
 
-    const onKey = (event) => {
-        if (event.ctrlKey || event.metaKey || event.altKey || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(event.target?.tagName ?? '')) return;
-        if (!root.isConnected || decoration.solved) return;
-        const moves = { ArrowUp: -size, ArrowDown: size, ArrowLeft: -1, ArrowRight: 1 };
-        if (moves[event.key]) {
-            if (selected < 0) selected = 0;
-            else {
-                const to = selected + moves[event.key];
-                const sameRow = Math.abs(moves[event.key]) === 1 ? Math.floor(to / size) === Math.floor(selected / size) : true;
-                if (to >= 0 && to < n && sameRow) selected = to;
-            }
-            paint();
-        } else if (selected >= 0 && /^[1-9]$/.test(event.key)) set(selected, Number(event.key));
-        else if (selected >= 0 && ['0', 'Backspace', 'Delete'].includes(event.key)) set(selected, 0);
-        else return;
-        event.preventDefault();
-    };
-    if (!readOnly) document.addEventListener('keydown', onKey);
-
     paint();
     return {
         update(nextState, options = {}) {
@@ -194,7 +174,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         },
         destroy() {
             stopObserving();
-            document.removeEventListener('keydown', onKey);
             root.remove();
         }
     };

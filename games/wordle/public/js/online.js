@@ -212,9 +212,6 @@ export function setupOnline({ onView, onExit, showMessage }) {
         modal.addEventListener('click', (e) => {
             if (e.target === modal) close();
         });
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') close();
-        });
 
         el('online-create').addEventListener('click', async () => {
             try {

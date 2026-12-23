@@ -258,13 +258,6 @@ export default class UI {
         const end = () => this.onPointerUp();
         piles.addEventListener('pointerup', end);
         piles.addEventListener('pointercancel', () => { this.drag = null; });
-        // キーボード：Enter・Space で、その石から右はしまでを選ぶ
-        piles.addEventListener('keydown', (event) => {
-            const stone = event.target.closest?.('.stone');
-            if (!stone || (event.key !== 'Enter' && event.key !== ' ')) return;
-            event.preventDefault();
-            if (this.myTurn()) this.pickStone(Number(stone.dataset.pile), Number(stone.dataset.idx));
-        });
 
         // 長押しでメニューが出ないようにする
         document.addEventListener('contextmenu', event => {
