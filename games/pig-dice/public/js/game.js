@@ -93,7 +93,10 @@ export default class Game {
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, score: 0
         }));
-        this.turn = 0;
+        // 最初に動く席（options.firstSeat。既定は席0で、記録に入れない）。オンラインの部屋は対局ごとに引き直す
+        this.firstSeat = Number.isInteger(options.firstSeat) && options.firstSeat > 0 && options.firstSeat < players.length ? options.firstSeat : 0;
+        if (this.firstSeat) this.options.firstSeat = this.firstSeat;
+        this.turn = this.firstSeat;
         this.round = 1;          // 何巡目か
         this.turnPoints = 0;     // このターンに積み上げた、まだ持ち点に入れていない点
         this.chips = [];         // このターンの1回ごとの点（積み上がる表示用）
@@ -179,7 +182,7 @@ export default class Game {
         this.turnPoints = 0;
         this.chips = [];
         const next = (this.turn + 1) % this.players.length;
-        if (next === 0) this.round++;
+        if (next === this.firstSeat) this.round++;
         this.turn = next;
         this.emit({ type: 'turn', seat: this.turn, round: this.round });
     }

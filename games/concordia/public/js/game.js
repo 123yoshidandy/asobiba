@@ -58,10 +58,13 @@ export default class Game {
             this.cards.push(card);
             return card.id;
         };
+        // 最初に動く席（options.firstSeat。既定は席0で、記録に入れない）。オンラインの部屋は対局ごとに引き直す
+        this.firstSeat = Number.isInteger(options.firstSeat) && options.firstSeat > 0 && options.firstSeat < players.length ? options.firstSeat : 0;
+        if (this.firstSeat) this.options.firstSeat = this.firstSeat;
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null,
             color: COLORS[id],
-            money: START_MONEY[id],
+            money: START_MONEY[(id - this.firstSeat + players.length) % players.length],   // 手番の順に多くなる
             goods: { ...emptyGoods(), ...START_GOODS },
             store: { land: COLONISTS.land - 1, sea: COLONISTS.sea - 1 },   // 倉庫の植民者
             hand: STARTING_HAND.map(newCard),
@@ -91,8 +94,8 @@ export default class Game {
         const deck = buildMarketDeck(players.length, random).map(newCard);
         this.display = deck.splice(0, DISPLAY_SURCHARGE.length);
         this.deck = deck;
-        this.magnus = players.length - 1;   // プラエフェクトゥス・マグヌスは最後の手番の人
-        this.current = 0;
+        this.magnus = (this.firstSeat + players.length - 1) % players.length;   // プラエフェクトゥス・マグヌスは最後の手番の人
+        this.current = this.firstSeat;
         this.phase = 'turn';         // turn：カードを使う / architect：建築家の移動と建築 / end：終わり
         this.architect = null;       // 建築家の途中 { steps, built }
         this.boughtThisTurn = false;
@@ -597,7 +600,7 @@ export default class Game {
             return;
         }
         this.current = (seat + 1) % this.players.length;
-        if (this.current === 0) this.turn++;
+        if (this.current === this.firstSeat) this.turn++;
     }
 
     finish() {

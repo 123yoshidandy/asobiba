@@ -31,9 +31,9 @@ export default {
     settings: { defaults, validate },
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
-    create: ({ players, settings, random }) => {
+    create: ({ players, settings, firstSeat, random }) => {
         const s = validate({}, settings);
-        return new Game(players, { seed: Math.floor(random() * 2 ** 32), cpuLevel: s.level });
+        return new Game(players, { seed: Math.floor(random() * 2 ** 32), cpuLevel: s.level, firstSeat });
     },
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する

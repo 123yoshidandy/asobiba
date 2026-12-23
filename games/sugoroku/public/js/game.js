@@ -40,7 +40,10 @@ export default class Game {
             skip: 0,     // 休む手番の数
             turns: 0     // 使った手番の数（休みは数えない）
         }));
-        this.turn = 0;
+        // 最初に動く席（options.firstSeat。既定は席0で、記録に入れない）。オンラインの部屋は対局ごとに引き直す
+        this.firstSeat = Number.isInteger(options.firstSeat) && options.firstSeat > 0 && options.firstSeat < players.length ? options.firstSeat : 0;
+        if (this.firstSeat) this.options.firstSeat = this.firstSeat;
+        this.turn = this.firstSeat;
         this.round = 1;
         this.phase = 'roll';    // roll：振る / choose：マスの効果を選ぶ / end：終わり
         this.rolled = null;     // 今の手番で最後に出た目
@@ -52,7 +55,7 @@ export default class Game {
         this.events = [];
         this.eventSeq = 0;
         this.lastError = null;
-        this.players[0].turns = 1;
+        this.players[this.turn].turns = 1;
         this.emit({ type: 'turn', seat: 0, round: 1 });
     }
 
@@ -188,7 +191,7 @@ export default class Game {
         let next = this.turn;
         for (let guard = 0; guard < 100; guard++) {
             next = (next + 1) % this.players.length;
-            if (next === 0) this.round++;
+            if (next === this.firstSeat) this.round++;
             const p = this.players[next];
             if (p.skip > 0) {
                 p.skip -= 1;

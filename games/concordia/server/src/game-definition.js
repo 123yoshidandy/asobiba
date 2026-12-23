@@ -24,9 +24,9 @@ export default {
     settings: level,
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）。部屋の CPU の強さは、ロビーで選ぶ
-    create: ({ players, settings, random }) => new Game(
+    create: ({ players, settings, firstSeat, random }) => new Game(
         level.players(players, settings),
-        { seed: Math.floor(random() * 2 ** 32) }
+        { seed: Math.floor(random() * 2 ** 32), firstSeat }
     ),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
