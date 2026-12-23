@@ -45,9 +45,9 @@ describe('番の数え上げ（読みの部品）', () => {
 });
 
 describe('手の選び方', () => {
-    it('ふつう・つよいは、連続して2個取れる手を選び、続きでも取れるなら続ける', () => {
+    it('つよいは、連続して2個取れる手を選び、続きでも取れるなら続ける', () => {
         const board = boardOf([[4, 1]], [[2, 1], [3, 3], [0, 8], [0, 7]]);
-        for (const level of ['normal', 'strong']) {
+        for (const level of ['strong']) {
             const game = gameWith(board, { cpu: [true, false], level });
             runCpuStep(game);
             expect(game.current, level).toBe(0);
@@ -103,4 +103,28 @@ describe('CPU どうしの試合', () => {
         expect(b.winsA + b.draws / 2).toBeGreaterThanOrEqual(5);
         expect(b.winsA).toBeGreaterThan(b.winsB);
     }, 180000);
+});
+
+describe('ふつうの見落とし', () => {
+    it('ふつうは、ときどき読みが指さない手を指す（見落とし）', () => {
+        const view = createGameView(gameWith(startBoard()), 0);
+        const picks = () => Array.from({ length: 200 }, (_, n) => JSON.stringify(decide({ ...view, steps: n }, 'normal')));
+        const { slip } = LEVELS.normal;
+        let read;
+        try {
+            LEVELS.normal.slip = 0;
+            read = new Set(picks());
+        } finally {
+            LEVELS.normal.slip = slip;
+        }
+        const missed = picks().filter(c => !read.has(c)).length;
+        expect(missed).toBeGreaterThan(0);
+        expect(missed).toBeLessThan(180);
+    });
+
+    it('ふつうは、1手で勝てる手を必ず指す', () => {
+        // 白が1つ前へ出れば、最後の黒を取る
+        const view = createGameView(gameWith(boardOf([[2, 2]], [[0, 2]])), 0);
+        for (let steps = 0; steps < 100; steps++) expect(decide({ ...view, steps }, 'normal'), `${steps}`).toMatchObject({ from: sq([2, 2]), to: sq([1, 2]) });
+    });
 });
