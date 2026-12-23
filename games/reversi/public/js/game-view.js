@@ -4,7 +4,14 @@
  * 協力（options.coop）では、players・you・current・winner は側（0 がふたり）で、席の情報は coop に入れる
  */
 
-import { legalMoves, colorOf, countStones } from './rules.js';
+import { legalMoves, colorOf, countStones, HOLE } from './rules.js';
+
+// 置けないマスを押したときの知らせ。hidden（目隠し）では、石があるかどうかを言わない
+export function blockedReason(view, sq, { hidden = false } = {}) {
+    if (view.board[sq] === HOLE) return 'そこは穴です';
+    if (view.board[sq] && !hidden) return 'そこには石があります';
+    return '相手の石をはさめるマスに置けます';
+}
 
 export function createGameView(game, seat, { since = 0 } = {}) {
     const over = game.isOver();
