@@ -56,9 +56,9 @@ describe('オンライン対戦のゲームの定義', () => {
     });
 
     it('設定で CPU の強さと神の力を受け取る。神は2人のときだけ', () => {
-        expect(definition.settings.validate({ level: 'easy', gods: true }, { level: 'normal', gods: false })).toEqual({ level: 'easy', gods: true });
-        expect(definition.settings.validate({ level: 'hard' }, { level: 'normal', gods: false })).toEqual({ level: 'strong', gods: false });
-        expect(definition.settings.validate({ level: 42 }, { level: 'easy', gods: false })).toEqual({ level: 'easy', gods: false });
+        expect(definition.settings.validate({ level: 'easy', gods: true }, { level: 'normal', gods: false })).toEqual({ level: 'easy', gods: true, clock: 'none' });
+        expect(definition.settings.validate({ level: 'hard' }, { level: 'normal', gods: false })).toEqual({ level: 'strong', gods: false, clock: 'none' });
+        expect(definition.settings.validate({ level: 42 }, { level: 'easy', gods: false })).toEqual({ level: 'easy', gods: false, clock: 'none' });
         expect(definition.restore({ ...definition.persist(create()), level: 'expert' }).level).toBe('strong');
         const game = create(2, { level: 'easy', gods: true });
         expect(game.level).toBe('easy');

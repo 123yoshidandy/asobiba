@@ -11,7 +11,7 @@ describe('オンライン対戦（コリドール）', () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['あお', 'あか']);
         await a.send('setSettings', { settings: { level: 'easy' } });
-        expect(b.last('lobby').settings).toEqual({ level: 'easy' });
+        expect(b.last('lobby').settings).toEqual({ level: 'easy', clock: 'none' });
         await a.send('start');
         const room = await server.store.getRoom(a.last('joined').roomCode);
         expect(room.game.level).toBe('easy');

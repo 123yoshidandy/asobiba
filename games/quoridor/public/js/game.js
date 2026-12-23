@@ -6,13 +6,14 @@
 
 import { createRandom } from './random.js';
 import { createState, legalActions, applyAction, actionKey, wallReason, positionKey, cellOf, distances } from './rules.js';
+import { withClock } from './clock-kit.js';
 
 export const PLAYER_COUNTS = [2, 4];
 // 操作の種類ごとに、記録する項目
 export const COMMAND_FIELDS = { move: ['x', 'y'], wall: ['x', 'y', 'o'], pass: [] };
 const MAX_EVENTS = 60;
 
-export default class Game {
+class Game {
     // players: [{ name, isCPU }]（2人か4人）、options: { seed }
     constructor(players, options = {}) {
         if (!PLAYER_COUNTS.includes(players.length)) throw new Error('2人か4人で遊びます');
@@ -133,3 +134,6 @@ export function wallMessage(reason, players, viewerSeat = null) {
         default: return 'そこには置けません';
     }
 }
+
+// 持ち時間（options.clock。clock-kit.js）。時間切れは、手番の側の負け
+export default withClock(Game, { finish: (game, winner) => { game.state = { ...game.state, result: { winner, reason: 'timeout' } }; } });

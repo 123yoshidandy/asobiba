@@ -11,9 +11,10 @@ import Game, { PLAYER_COUNTS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn, PROFILES, normalizeLevel } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
+import { withClockDefinition, FISCHER_PRESETS } from '../../public/js/clock-kit.js';
 
 
-export default {
+const definition = {
     minPlayers: 2,
     maxPlayers: 3,
     // 隠れた情報も先の乱数もない（乱数は先手と神を決めるだけで、どちらも全員に見える）
@@ -72,3 +73,6 @@ export default {
     // 切断は戻ってくるかもしれないので待つ
     onPlayerGone: cpuTakesOver()
 };
+
+// ロビーの設定に持ち時間を足し、サーバーの時計で判定する（clock-kit.js）
+export default withClockDefinition(definition, FISCHER_PRESETS);
