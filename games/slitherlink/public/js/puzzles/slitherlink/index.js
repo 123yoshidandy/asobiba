@@ -46,6 +46,7 @@ const slitherlink = {
     ],
     hintTarget: '次に線が入る辺。× を付ける手は示しません',
     controls: '下の「線」「×」で付けるものを選び、辺を押すか、点から点へなぞります。同じ印の辺を押すと消えます。',
+    controlsShort: '下で「線」「×」を選び、辺をなぞる',
     difficulties: { easy: `${SIZES.easy}×${SIZES.easy}`, normal: `${SIZES.normal}×${SIZES.normal}`, hard: `${SIZES.hard}×${SIZES.hard}` },
     // CPU が1手（ヒント1つ分：1つの決まりで決まる辺）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 2,

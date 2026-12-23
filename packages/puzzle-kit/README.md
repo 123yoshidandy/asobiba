@@ -46,10 +46,20 @@
 | `public/index.html`・`manifest.webmanifest`・`sw.js`・アイコン | ページと PWA |
 | `server/src/game-definition.js` | サーバーの定義（`createRaceDefinition` を呼ぶだけ。`handler.js` は書かない） |
 
+## 遊ぶ画面
+
+- 盤の上は、高さを固定した1行（短い操作の説明。解けたら「正解！」）。盤は、ヒントを出しても手を打っても動かない
+- 盤の下の1行に、最初から・待った・やり直し・ここから試す（目印）・ヒント。`main.js` が、`index.html` の `#reset`・`#undo`・`#hint` を移して組む
+- ヒントの理由とエラーは、盤に重ねるカード（`.tip`）に出す。光るマス（`.recommended`）を隠すときと、光るマスが分からない描き方では、上側に出す。盤面が変わると消える。盤が変わらないうちに電球を押し直しても、回数は増えない
+- 目印（`mark`・`rewind`・`unmark`）とやり直し（`redo`）は、`session.js` の `editBoard` で、1人用の記録にもオンラインの端末の中にも同じように働く（サーバーには送らない）
+
 ## 種類が足せる口（なくてもよい。使わないゲームは何も変わらない）
 
 種類（`js/puzzles/<id>/index.js`）に次を足すと、puzzle-kit の画面が使う。形は `client/js/puzzles/registry.js` の先頭のコメント。
 
+- **短い操作の説明 `controlsShort`**：盤の上の1行に出す（全角22字ほどまで）。全文の `controls` は遊び方に出る
+- **手数を競う種類 `retry: true`**：結果に「同じ問題をもう一度」を出す。解き直しは、解いた数には入るが、最短と手数の記録には入れない
+- **遊び方の最後の一文 `answerNote`**：解き方が何通りもある種類は、「答えは1つに決まります」を差し替える。ヒントで光るものの名前は `hintTarget`
 - **追加の記録欄 `records`**：手数・押した数・最少記録のような、時間のほかの記録。`{ storageKey, key(puzzle), metrics: [{ id, label }], measure(puzzle, state) }`。
   - 解いたとき（1人用もオンラインも）、`measure` の値（小さいほど良い整数）を端末の `<頭>.<storageKey>` に、`key` ごとの最少で覚える。結果の窓に、値と「初めての記録」「最少を更新」「最少 N」を出す（問題が1つなら窓の上、組なら1問ごとの行）
   - 保存の形は `{ <key>: 値 }`（`metrics` が1つなら数、2つ以上なら `metrics` と同じ順の配列）。倉庫番の `sokoban.best`（`[手数, 押した数]`）・スライドパズルの `sliding-puzzle.bestMoves`（`{ 大きさ: 手数 }`）は、この形のまま読める。形のおかしい項目は捨てる

@@ -36,6 +36,9 @@ const sokoban = {
         '全部の荷物が置き場に乗ればクリアです。手数（動いた回数）と、押した数が盤の下に出ます。同じステージは、少ない手で運ぶほど良い記録です。'
     ],
     controls: '盤をなぞる（スワイプ）か、盤の下の矢印ボタンで動きます。盤をタップすると、その向きに1マス動きます。',
+    controlsShort: 'スワイプか矢印ボタンで動く',
+    retry: true,
+    answerNote: 'どの問題も必ず解けます。解き方は、何通りもあることがあります。',
     difficulties: Object.fromEntries(DIFFICULTY_IDS.map(id => [id, boxRange(id)])),
     // CPU が1手（ヒント1つ分：1マス動く）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 1.8,

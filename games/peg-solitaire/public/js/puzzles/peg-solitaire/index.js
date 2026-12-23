@@ -27,6 +27,8 @@ const pegSolitaire = {
         '盤は、十字形の33穴（英国式）と、角を丸めた37穴（フランス式）の2種類です。'
     ],
     controls: '駒を押して、飛び越す先の穴を押します（駒をなぞって動かしてもよい）。',
+    controlsShort: '駒を押して、飛び越す先の穴を押す',
+    answerNote: 'どの問題も必ず解けます。解き方は、何通りもあることがあります。',
     difficulties: {
         easy: `英国式・${PLAN.easy.reverse + 1}個`,
         normal: '英国式・32個',

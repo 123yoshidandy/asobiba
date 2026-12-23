@@ -37,6 +37,7 @@ const tatamibari = {
         '4つの長方形が1つの点に集まる（線が十字になる）分け方はできません。'
     ],
     controls: 'マスの間の線に沿って、点から点へ指をすべらせると線を引きます。線を押すと、その線を消します。',
+    controlsShort: '点から点へなぞって線を引く',
     difficulties: { easy: `${SIZES.easy}×${SIZES.easy}`, normal: `${SIZES.normal}×${SIZES.normal}`, hard: `${SIZES.hard}×${SIZES.hard}` },
     // CPU が1手（ヒント1つ分：長方形1つのふち）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 7,

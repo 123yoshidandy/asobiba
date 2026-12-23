@@ -40,6 +40,9 @@ const towerOfHanoi = {
         'むずかしいは、杭が4本の「4本杭（Reve\'s puzzle）」です。空き杭が1本増えるので、同じ枚数でも最少手数がぐっと減ります。タイトル画面の「枚数」で、円盤の数を選んで遊べます（「おまかせ」なら、問題ごとに変わります）。'
     ],
     controls: '動かす円盤のある杭を押して、移す先の杭を押します（円盤をなぞって、移す先の杭で離してもよい）。',
+    controlsShort: '杭を押して、移す先の杭を押す',
+    retry: true,
+    answerNote: 'どの問題も必ず解けます。解き方は、何通りもあることがあります。',
     difficulties: Object.fromEntries(DIFFICULTY_IDS.map(id => [id, discsText(id)])),
     // CPU が1手（ヒント1つ分：円盤を1枚動かす）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 0.35,

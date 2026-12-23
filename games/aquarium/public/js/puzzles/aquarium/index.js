@@ -65,6 +65,7 @@ const aquarium = {
         'どの行も、どの列も、数字にちょうど合えば完成です。答えが1つだけになるように作ってあります。当てずっぽうはいりません。'
     ],
     controls: 'マスを押すと、そのマスの高さまで水が入ります。水面のマスをもう一度押すと、水が1段減ります。',
+    controlsShort: '押して水を入れる。水面を押すと1段減る',
     difficulties: { easy: sizeLabel('easy'), normal: sizeLabel('normal'), hard: sizeLabel('hard') },
     // CPU が1手（ヒント1つ分）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 15.0,

@@ -35,6 +35,7 @@ const nonogram = {
         '数字のとおりに塗って、絵を完成させましょう。塗らないとわかったマスには × を付けておけます。'
     ],
     controls: '下の「塗る」「×」で付けるものを選び、マスを押すかなぞります。同じ印のマスを押すと消えます。',
+    controlsShort: '下で「塗る」「×」を選び、なぞる',
     difficulties: { easy: `${SIZES.easy}×${SIZES.easy}`, normal: `${SIZES.normal}×${SIZES.normal}`, hard: `${SIZES.hard}×${SIZES.hard}` },
     // CPU が1手（ヒント1つ分：行か列1本の理屈）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 3,

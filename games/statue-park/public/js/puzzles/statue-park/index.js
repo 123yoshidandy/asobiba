@@ -53,6 +53,7 @@ const statuePark = {
         '黒い丸のマスは必ず塗り、白い丸のマスは塗りません。丸のマスは、はじめから決まっています。'
     ],
     controls: '下の「塗る」「・」で付けるものを選び、マスを押すかなぞります。同じ印のマスを押すと消えます。塗らないとわかったマスには「・」を付けておけます。',
+    controlsShort: '下で「塗る」「・」を選び、なぞる',
     difficulties: { easy: sizeLabel('easy'), normal: sizeLabel('normal'), hard: sizeLabel('hard') },
     // CPU が1手（ヒント1つ分：1つの理屈で決まるマス）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 8,

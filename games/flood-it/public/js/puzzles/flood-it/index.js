@@ -28,6 +28,9 @@ const floodIt = {
         '余った手数が多いほど ★ が増えます（目安の手数以内なら ★3つ）。盤は、やさしい 8×8（4色）、ふつう 12×12（5色）、むずかしい 14×14（6色）です。'
     ],
     controls: 'パレットの色を押して塗ります。',
+    controlsShort: '下の色を押して塗る',
+    retry: true,
+    answerNote: 'どの問題も必ず解けます。解き方は、何通りもあることがあります。',
     difficulties: Object.fromEntries(Object.keys(PLAN).map(id => [id, sizeText(id)])),
     // CPU が1手（ヒント1つ分：1回塗る）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 6,

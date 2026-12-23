@@ -39,6 +39,7 @@ const kakuro = {
         '和を作る続きの中では、同じ数字を2回使えません。たとえば 2マスで和が 3 なら、1 と 2 の組だけです。'
     ],
     controls: 'マスを押して選び、下の数字のボタンで入れます。「メモ」にすると、候補の数字を小さく書いておけます。「消す」で選んだマスを消します。',
+    controlsShort: 'マスを選び、下の数字で入れる',
     difficulties: { easy: sizeLabel('easy'), normal: sizeLabel('normal'), hard: sizeLabel('hard') },
     // CPU が1手（ヒント1つ分：数字1つ）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 4,
