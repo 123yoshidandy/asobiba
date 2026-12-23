@@ -1,7 +1,8 @@
 /**
  * スリザーリンクの画面
  * 辺を押すと、下の「線」「×」で選んだ印を付ける（同じ印なら消す）。点から点へなぞると、通った辺にまとめて付ける
- * なぞりの最初の辺がすでに同じ印なら、なぞった辺の印を消す。指を離したときに1つの入力として送る
+ * 付けるなぞりは印のない辺だけ（と最初の辺）、最初の辺がすでに同じ印なら、同じ印の辺だけを消す。指を離したときに1つの入力として送る
+ * 2本目の指は使わず、ブラウザに取り消されたなぞりは捨てる
  * 本数がそろった数字（0 を含む）を押すと、残りの辺にまとめて × を付ける（もう一度押すと消す）
  * ヒントの光らせるもの（highlight）は { k: 'e'|'c'|'v'|'x', i }（引く辺・根拠のマスと点・根拠の × の辺）
  * 輪が閉じたのに解けていないときは、輪を赤くして、盤の下に理由を一言出す
@@ -41,7 +42,7 @@ const CSS = `
 const TOOLS_HEIGHT = 50; // 「線」「×」の行と、その上の隙間
 const NOTE_HEIGHT = 28; // 理由の一言と、その上の隙間
 const MARGIN = 0.4; // 盤面のまわりの余白（マスの大きさを1として）
-const EDGE_REACH = 0.35; // 押した位置が、辺からこれより近ければ、その辺を押したことにする（マスの大きさを1として）
+const EDGE_REACH = 0.42; // 押した位置が、辺からこれより近ければ、その辺を押したことにする（マスの大きさを1として）
 const CLUE_REACH = 0.25; // マスの真ん中から縦横ともこれより近ければ、数字を押したことにする
 const TAP_SLIP = 0.6; // 辺が1本も通らないなぞりは、動きがこれより小さければ、押したことにする
 
@@ -53,7 +54,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let decoration = {};
     let prevShown = null; // 前に描いた印（新しく付いた印だけを軽く現れさせる）
     let mode = LINE;
-    let stroke = null; // なぞっている途中 { x, y, vertices, edges, value, dragging }
+    let stroke = null; // なぞっている途中 { pointer, x, y, vertices, edges, value, dragging }
 
     const vb = [-MARGIN, -MARGIN, w + MARGIN * 2, h + MARGIN * 2];
     const board = svg('svg', { viewBox: vb.join(' '), role: 'img', 'aria-label': '盤面' });
@@ -113,10 +114,16 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         return svg('path', { class: className, d: `M${cx - d} ${cy - d}L${cx + d} ${cy + d}M${cx + d} ${cy - d}L${cx - d} ${cy + d}`, 'stroke-width': 0.055 });
     };
 
+    // なぞりで実際に印を変える辺（別の印は書き換えない・消さない）
+    const targets = () => {
+        const from = state.edges[stroke.edges[0]];
+        return stroke.edges.filter((edge, k) => k === 0 || state.edges[edge] === (stroke.value === EMPTY ? from : EMPTY));
+    };
+
     const paint = () => {
         const shown = state.edges.slice();
         const preview = new Set();
-        if (stroke?.edges.length) stroke.edges.forEach(edge => { shown[edge] = stroke.value; preview.add(edge); });
+        if (stroke?.edges.length) targets().forEach(edge => { shown[edge] = stroke.value; preview.add(edge); });
         const errors = decoration.errors ?? [];
         const loopEdges = new Set(errors.filter(x => x.kind === 'loop').map(x => x.index));
         const marks = [];
@@ -176,7 +183,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         if (hr >= 0 && hr <= h && hc >= 0 && hc < w) options.push([Math.abs(y - hr), hr * w + hc]);
         if (vc >= 0 && vc <= w && vr >= 0 && vr < h) options.push([Math.abs(x - vc), geo.horizontal + vr * (w + 1) + vc]);
         options.sort((a, b) => a[0] - b[0]);
-        // 辺から 0.35 マスまでを押せる所にする（線の両側に、むずかしいでも 12px ほど）。マスの真ん中や数字を押しても、どの辺にもしない
+        // 辺から EDGE_REACH マスまでを押せる所にする（線の両側に、むずかしいでも 12px ほど）。マスの真ん中や数字を押しても、どの辺にもしない
         return options.length && options[0][0] < EDGE_REACH ? options[0][1] : -1;
     };
     const edgeBetween = (a, b) => geo.vertexEdges[a].find(edge => geo.edgeEnds[edge].includes(b)) ?? -1;
@@ -224,14 +231,14 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     };
 
     board.addEventListener('pointerdown', (event) => {
-        if (readOnly || decoration.solved || event.button > 0) return;
+        if (readOnly || decoration.solved || event.button > 0 || stroke) return;
         const [x, y] = toBoard(event);
         event.preventDefault();
         board.setPointerCapture?.(event.pointerId);
-        stroke = { x, y, vertices: [vertexAt(x, y).v], edges: [], value: mode, dragging: false, moved: 0, at: [x, y], passed: [] };
+        stroke = { pointer: event.pointerId, x, y, vertices: [vertexAt(x, y).v], edges: [], value: mode, dragging: false, moved: 0, at: [x, y], passed: [] };
     });
     board.addEventListener('pointermove', (event) => {
-        if (!stroke) return;
+        if (!stroke || event.pointerId !== stroke.pointer) return;
         // 速くなぞっても角が抜けないように、まとめて届く途中の位置も使う。指が通った点の範囲（点を中心にした1マス四方）を順にためておき、
         // 点の近くに来たら、ためた順につなぐ（マスの真ん中あたりをさまようだけでは、何も付かない）
         const points = event.getCoalescedEvents?.() ?? [];
@@ -252,15 +259,16 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         if (changed) paint();
     });
     const finish = (event) => {
-        if (!stroke) return;
-        const { edges, value, dragging, moved, x, y } = stroke;
+        if (!stroke || event.pointerId !== stroke.pointer) return;
+        const edges = stroke.edges.length ? targets() : [];
+        const { value, dragging, moved, x, y } = stroke;
         stroke = null;
         if (edges.length) {
             paint();
-            onInput({ edges: edges.slice(), value, v: GENERATOR_VERSION });
+            onInput({ edges, value, v: GENERATOR_VERSION });
             return;
         }
-        if ((!dragging || moved < TAP_SLIP) && event.type === 'pointerup') {
+        if (!dragging || moved < TAP_SLIP) {
             const input = clueInput(x, y);
             const edge = input ? -1 : edgeAt(x, y);
             if (input) onInput(input);
@@ -269,7 +277,11 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         paint();
     };
     board.addEventListener('pointerup', finish);
-    board.addEventListener('pointercancel', finish);
+    board.addEventListener('pointercancel', (event) => {
+        if (!stroke || event.pointerId !== stroke.pointer) return;
+        stroke = null;
+        paint();
+    });
 
     paint();
     return {
