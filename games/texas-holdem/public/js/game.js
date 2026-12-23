@@ -55,6 +55,33 @@ export const normalizeHands = (value) => (HANDS_CHOICES.includes(Number(value)) 
 export const blindsFor = (handNo) => BLIND_LEVELS[Math.min(BLIND_LEVELS.length - 1, Math.floor((Math.max(1, handNo) - 1) / HANDS_PER_LEVEL))];
 export const STREET_NAMES = { preflop: 'プリフロップ', flop: 'フロップ', turn: 'ターン', river: 'リバー' };
 
+// ハンドの結果を、勝ち取った分と、返す分に分ける（表示と記録用。チップの動きは payouts のまま）
+// 返す分は、いちばん多く出した人の、2番目に多い人を超えた分。受ける人がいないので、勝ちに数えない
+export function splitResult(result, players) {
+    const [top, second] = [...players].sort((a, b) => b.total - a.total);
+    const extra = top.total - (second?.total ?? 0);
+    const last = result.pots.at(-1);
+    const refunded = !result.uncontested && result.pots.length > 1 && extra > 0
+        && last.amount === extra && last.winners.length === 1 && last.winners[0] === top.id;
+    const refund = refunded ? { seat: top.id, amount: extra } : null;
+    const pots = refunded ? result.pots.slice(0, -1) : result.pots;
+    return {
+        pots,
+        refund,
+        winners: [...new Set(pots.flatMap(pot => pot.winners))],
+        won: result.payouts.map((amount, seat) => (seat === refund?.seat ? amount - refund.amount : amount))
+    };
+}
+
+// 対戦の終わりの説明。決めたハンド数より早く終わったときは、そのわけを出す
+export function endNote({ handNo, maxHands, players, you }) {
+    if (handNo >= maxHands) return `${handNo}ハンドを戦って、チップがいちばん多い人の勝ちです`;
+    const alive = players.filter(p => p.chips > 0).length;
+    const reason = you !== null && players[you].chips <= 0 ? 'あなたのチップがなくなったので'
+        : alive <= 1 ? 'チップが残っているのが1人になったので' : '人の参加者のチップがなくなったので';
+    return `${reason}、ここで終わりです（${handNo}/${maxHands}ハンド）`;
+}
+
 export default class Game {
     // players: [{ name, isCPU, human? }]、options: { seed, hands, chips, turnMs, readyMs, startAt, cpuLevel }
     constructor(players, options = {}) {
@@ -507,10 +534,12 @@ export default class Game {
         });
         const winners = this.players.filter(p => payouts[p.id] > 0).map(p => p.id);
         this.result = { uncontested: false, pots, payouts, hands, winners };
-        pots.forEach((pot, i) => {
+        const split = splitResult(this.result, this.players);
+        split.pots.forEach((pot, i) => {
             const names = pot.winners.map(id => `${this.players[id].name}（${hands[id].name}）`).join('・');
-            this.log(`${pots.length > 1 ? (i === 0 ? 'メインポット' : `サイドポット${i}`) : 'ポット'} ${pot.amount}：${names}${pot.winners.length > 1 ? 'で分ける' : 'の勝ち'}`);
+            this.log(`${split.pots.length > 1 ? (i === 0 ? 'メインポット' : `サイドポット${i}`) : 'ポット'} ${pot.amount}：${names}${pot.winners.length > 1 ? 'で分ける' : 'の勝ち'}`);
         });
+        if (split.refund) this.log(`${this.players[split.refund.seat].name}に ${split.refund.amount} を返す（受ける人のいない分）`);
         this.finishHand();
     }
 

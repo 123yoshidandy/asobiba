@@ -269,7 +269,7 @@ b { font-weight: 800; }
 .board .card { --cw: min(52px, calc((100cqw - 24px) / 5)); --ch: calc(var(--cw) * 1.4); }
 /* 席が5つ（6人）のときは、席が高くなる分、場のカードを小さく */
 .seats[data-count="5"] + .table .board .card { --cw: min(44px, calc((100cqw - 24px) / 5)); }
-.message { flex: 0 1 auto; min-height: 20px; max-height: 64px; width: 100%; overflow: hidden; text-align: center; font-size: 13.5px; line-height: 1.45; color: var(--muted); }
+.message { flex: 0 1 auto; min-height: 20px; max-height: 64px; width: 100%; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; text-align: center; font-size: 13.5px; line-height: 1.45; color: var(--muted); }
 .message b { color: var(--text); }
 .message b.you, .advice b { color: var(--gold); }
 .msg-title { font-size: 14.5px; }
@@ -327,6 +327,8 @@ b { font-weight: 800; }
 .actions { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; height: 50px; }
 .actions .btn { flex: 1 1 0; min-width: 0; padding: 0 6px; }
 .actions .btn.wide { flex: 0 1 280px; }
+.actions .btn.quiet { opacity: .55; }
+.returned { flex: none; white-space: nowrap; font-size: 12px; font-weight: 800; color: var(--muted); }
 .act-label { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 800; }
 .act-label.muted { color: var(--muted); font-weight: 500; }
 
