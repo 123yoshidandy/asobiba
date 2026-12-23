@@ -196,6 +196,8 @@ export default class UI {
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });
         $('#result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
+        // 結果を閉じて盤を見たあとの戻り口
+        $('#result-open').addEventListener('click', () => this.showResult());
         $('#result-board').addEventListener('click', () => $('#result').close());
         $('#home').addEventListener('click', () => this.goHome());
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
@@ -231,8 +233,10 @@ export default class UI {
         });
         document.querySelectorAll('dialog').forEach(dialog => {
             dialog.addEventListener('click', (event) => {
-                if (event.target === dialog) dialog.close();
-                if (event.target.closest('[data-close]')) dialog.close();
+                // 窓の中の余白では閉じない。外側（背景）か閉じるボタンを押したときだけ閉じる
+                const box = dialog.getBoundingClientRect();
+                const outside = event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
+                if ((event.target === dialog && outside) || event.target.closest('[data-close]')) dialog.close();
             });
         });
     }
@@ -328,6 +332,9 @@ export default class UI {
         this.animateNext = true;
         this.renderBoard();
         this.renderStatus();
+        // 終局のあとは、結果を閉じて盤を見ても開き直せる
+        $('#result-open').hidden = v.phase !== 'end';
+        $('#hint').hidden = Boolean(this.controller.isOnline) || v.phase === 'end';
         this.renderPlayers();
         PieceMotion.animate(before, $('#screen-game'));
         this.renderPanel();
