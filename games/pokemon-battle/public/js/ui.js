@@ -10,7 +10,8 @@ import {
     W, H, TYPES, MOVES, SPECIES, SPECIES_IDS, CONDITIONS, ACTIONS, MAX_RULES, MOVE_SLOTS, TEAM_SIZE,
     statsOf, moveRangeOf
 } from './data.js';
-import { reachable, attackOptions, targetsFrom, key, dist } from './rules.js';
+import { reachable, targetsFrom, key, dist } from './rules.js';
+import { planAttack, rivalAttacks } from './game-view.js';
 import { normalizeLevel } from './cpu-player.js';
 import { loadTeam, saveTeam, defaultTeam } from './team.js';
 import { HELP_HTML } from './help.js';
@@ -42,6 +43,7 @@ function onlineAdapter(net) {
 
 const SETTINGS_KEY = 'pokemon-battle.settings';
 const AUTO_DELAY_MS = 450;
+const GUARD_MS = 450; // ボタンや行き先が替わった直後の、指やマウスの押し直しは無視する
 const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 
 const $ = (id) => document.getElementById(id);
@@ -89,7 +91,7 @@ export default class UI {
         this.team = loadTeam();
         this.controller = null;
         this.view = null;
-        this.sel = null;         // 動かしているポケモン：{ unit, to: { x, y }, move: null|0|1 }
+        this.sel = null;         // 動かしているポケモン：{ unit, to: { x, y }, move: null|0|1, aim?: 攻撃の下書き }
         this.inspect = null;     // 見ているポケモン：{ seat, unit }
         this.hint = null;        // { key, command }
         this.autoOnce = false;   // 「全員おまかせ」：このフェイズだけ自動で動かす
@@ -401,11 +403,12 @@ export default class UI {
         });
         $('board').addEventListener('click', event => {
             const el = event.target.closest('[data-cx]');
+            this.pointerClick = event.detail > 0;
             if (el) this.tapCell(Number(el.dataset.cx), Number(el.dataset.cy));
         });
         $('actions').addEventListener('click', event => {
             const b = event.target.closest('[data-act]');
-            if (b && !b.disabled) this.doAct(b.dataset.act, b.dataset);
+            if (b && !b.disabled && !this.guarded(event)) this.doAct(b.dataset.act, b.dataset);
         });
         $('overlay').addEventListener('click', event => {
             if (event.target === $('overlay') && !['result', 'slot'].includes(this.sheetKind)) this.closeSheet();
@@ -414,6 +417,11 @@ export default class UI {
             const item = event.target.closest('[data-i]');
             if (item && this.sheetHandlers) this.sheetHandlers[Number(item.dataset.i)]?.();
         });
+    }
+
+    // detail が 0 の click（キーボード）は通す
+    guarded(event) {
+        return event.detail > 0 && performance.now() < (this.guardUntil ?? 0);
     }
 
     get you() {
@@ -507,7 +515,7 @@ export default class UI {
 
     // 描く位置（動かしているポケモンは、選んだマス）
     posOf(seat, i, u) {
-        return this.sel && seat === this.you && i === this.sel.unit ? this.sel.to : u;
+        return this.sel && seat === this.you && i === this.sel.unit ? (this.sel.aim?.to ?? this.sel.to) : u;
     }
 
     unitAt(x, y) {
@@ -543,14 +551,14 @@ export default class UI {
             }
             if (cells.has(key({ x, y })) && !(hit && hit.i === s.unit)) {
                 music.play('select');
-                this.sel = { ...s, to: { x, y } };
+                this.sel = { ...s, to: { x, y }, aim: null };
                 this.render();
                 return;
             }
             if (hit && hit.i === s.unit) return;
-            music.play('cancel');
-            this.sel = null;
-            this.render();
+            // 届かないマスでは選択を外さない（やめるときは「やめる」）
+            music.play('error');
+            this.toast('そこへは動けません');
             return;
         }
         if (hit && hit.seat === me && !hit.u.acted) this.select(hit.i);
@@ -580,19 +588,21 @@ export default class UI {
         const v = this.view;
         const s = this.sel;
         const me = this.you;
-        const moves = s.move === null ? [0, 1] : [s.move];
-        const here = attackOptions(v, me, s.unit, new Map([[key(s.to), { ...s.to, steps: 0 }]])).filter(o => o.target === target && moves.includes(o.move));
-        let pick = here.sort((a, b) => b.exp - a.exp)[0];
-        if (!pick) {
-            const all = attackOptions(v, me, s.unit).filter(o => o.target === target && moves.includes(o.move));
-            pick = all.sort((a, b) => b.exp - a.exp || a.steps - b.steps)[0];
+        // 戻せないので、同じ相手をもう一度押して決める
+        if (s.aim?.target === target) {
+            if (this.pointerClick && performance.now() < this.aimGuardUntil) return;
+            return this.send({ type: 'act', unit: s.unit, to: s.aim.to, move: s.aim.move, target });
         }
+        const pick = planAttack(v, me, s, target);
         if (!pick) {
             music.play('error');
             this.toast(s.move === null ? 'この相手には届きません' : `${MOVES[v.sides[me].units[s.unit].moves[s.move]].name}が届きません`);
             return;
         }
-        this.send({ type: 'act', unit: s.unit, to: pick.to, move: pick.move, target });
+        music.play('select');
+        this.sel = { ...s, aim: pick };
+        this.aimGuardUntil = performance.now() + GUARD_MS;
+        this.render();
     }
 
     doAct(act, data) {
@@ -607,10 +617,19 @@ export default class UI {
         const v = this.view;
         if (!this.isMyTurn()) return;
         const s = this.sel;
+        if (act === 'stop') {
+            music.play('cancel');
+            this.autoOnce = false;
+            this.settings.auto = false;
+            saveSettings(this.settings);
+            this.autoTimer?.();
+            this.render();
+            return;
+        }
         if (act === 'move' && s) {
             music.play('select');
             const m = Number(data.move);
-            this.sel = { ...s, move: s.move === m ? null : m };
+            this.sel = { ...s, move: s.move === m ? null : m, aim: null };
             this.render();
         } else if (act === 'wait' && s) {
             this.send({ type: 'act', unit: s.unit, to: s.to, move: null, target: null });
@@ -707,6 +726,8 @@ export default class UI {
         if (layer.childElementCount !== 2 * v.sides[0].units.length) {
             layer.innerHTML = v.sides.flatMap((side, seat) => side.units.map((u, i) => `<div class="unit" id="u-${seat}-${i}"></div>`)).join('');
         }
+        // 相手の番に攻撃したポケモンと、受けたポケモンに、自分が動かすまで枠を残す
+        const attacks = v.phase === 'battle' ? rivalAttacks(v) : [];
         v.sides.forEach((side, seat) => side.units.forEach((u, i) => {
             const el = $(`u-${seat}-${i}`);
             const at = this.posOf(seat, i, u);
@@ -721,6 +742,7 @@ export default class UI {
             if (seat !== me && targetable.has(i)) cls.push('targetable');
             if (this.inspect && this.inspect.seat === seat && this.inspect.unit === i) cls.push('looking');
             if (hc && ((seat === me && hc.unit === i) || (seat !== me && hc.target === i))) cls.push('recommended');
+            if (attacks.some(a => (seat === me ? a.target : a.unit) === i)) cls.push('rival-hit');
             el.className = cls.join(' ');
             el.innerHTML = `<span class="ball" style="${typeBg(u.types)}">${u.short}</span>${hpBar(u)}`;
         }));
@@ -731,7 +753,7 @@ export default class UI {
         const me = this.you;
         let info = '';
         let actions = '';
-        const unitInfo = (u, own) => `<div class="unit-head">${avatar(u.id)}<div><div class="uname">${own ? '' : '<span class="foe-tag">相手</span>'}${u.name} ${typeChips(u.types)}</div>`
+        const unitInfo = (u, own) => `<div class="unit-head">${avatar(u.id)}<div><div class="uname">${own ? '' : '<span class="foe-tag">相手</span>'}${u.name} ${typeChips(u.types)}${own && u.acted && this.isMyTurn() ? '<small class="acted">行動ずみ</small>' : ''}</div>`
             + `<div class="uhp">${hpBar(u)}<span>${u.hp}/${u.maxHp}</span><small>移動${u.mov}</small></div></div></div>`;
         if (v.phase === 'setup') {
             if (this.controller.isOnline && !v.players[me]?.ready) {
@@ -743,6 +765,8 @@ export default class UI {
         } else if (this.sel && this.isMyTurn()) {
             const u = v.sides[me].units[this.sel.unit];
             info = unitInfo(u, true);
+            const aim = this.sel.aim;
+            if (aim) info += `<p class="status aim">${MOVES[u.moves[aim.move]].name} で ${v.sides[1 - me].units[aim.target].name}（HP ${v.sides[1 - me].units[aim.target].hp}）：予想 約${Math.round(aim.exp)}。もう一度押すと攻撃</p>`;
             actions = u.moves.map((m, i) => `<button type="button" class="act move${this.sel.move === i ? ' on' : ''}" data-act="move" data-move="${i}" style="--tc:${TYPES[MOVES[m].type].color}"><b>${MOVES[m].name}</b><small>威力${MOVES[m].power} 命中${MOVES[m].acc} 射程${MOVES[m].range}</small></button>`).join('')
                 + '<button type="button" class="act" data-act="wait">待機</button><button type="button" class="act" data-act="auto">おまかせ</button><button type="button" class="act ghost" data-act="cancel">やめる</button>';
         } else if (this.inspect) {
@@ -760,11 +784,20 @@ export default class UI {
         } else {
             info = `<p class="status">${v.result.winner === null ? '引き分け' : v.result.winner === me ? 'あなたの勝ち' : 'あなたの負け'}</p>`;
         }
+        const autoRunning = this.isMyTurn() && (this.settings.auto || this.autoOnce) && !this.sel;
+        if (autoRunning) actions = `<button type="button" class="act ghost" data-act="stop">${this.settings.auto ? 'AUTO を切る' : 'おまかせをやめる'}</button>`;
         const last = v.logs.at(-1);
         $('panel').classList.toggle('picking', !!(this.sel && this.isMyTurn()));
-        $('info').innerHTML = info + (last && !this.sel && !this.inspect ? `<p class="last">${escapeHtml(last.text)}</p>` : '');
+        const attacks = v.phase === 'battle' ? rivalAttacks(v) : [];
+        const recent = attacks.length ? `<ul class="rival">${attacks.map(a => `<li>${escapeHtml(a.text)}</li>`).join('')}</ul>`
+            : last ? `<p class="last">${escapeHtml(last.text)}</p>` : '';
+        $('info').innerHTML = info + (!this.sel && !this.inspect ? recent : '');
         // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
         if (v.result) actions = `<button type="button" class="act" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button type="button" class="act" data-act="again">もう一度</button>'}`;
+        // 押すものが入れ替わったら、少しの間だけ押し直しを受けない
+        const buttons = (actions.match(/data-act="\w+"/g) ?? []).join();
+        if (buttons !== this.shownButtons) this.guardUntil = performance.now() + GUARD_MS;
+        this.shownButtons = buttons;
         $('actions').innerHTML = actions;
         $('hint').disabled = !this.isMyTurn() || !!this.controller?.isOnline || this.settings.auto;
     }

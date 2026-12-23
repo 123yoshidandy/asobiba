@@ -119,9 +119,10 @@ export default class Game {
         return [this.current];
     }
 
-    log(text, seat = null) {
+    // extra：攻撃の行の { unit, target }（画面で、相手の攻撃をまとめて示すため）
+    log(text, seat = null, extra = {}) {
         this.logTotal++;
-        this.logs.push({ n: this.logTotal, seat, text });
+        this.logs.push({ n: this.logTotal, seat, text, ...extra });
         if (this.logs.length > 200) this.logs.shift();
     }
 
@@ -233,7 +234,7 @@ export default class Game {
         const head = `${u.name} の ${move.name}${how}`;
         if (!hit) {
             this.events.push({ type: 'attack', seat, unit: i, target, move: moveId, hit: false, damage: 0, eff: 1 });
-            this.log(`${head} → ${t.name} には当たらなかった`, seat);
+            this.log(`${head} → ${t.name} には当たらなかった`, seat, { unit: i, target });
             return;
         }
         const roll = ROLL_MIN + this.random() * (ROLL_MAX - ROLL_MIN);
@@ -243,7 +244,7 @@ export default class Game {
         if (fainted) t.fainted = true;
         this.events.push({ type: 'attack', seat, unit: i, target, move: moveId, hit: true, damage, eff, fainted });
         const effText = eff === 0 ? '（こうかが ないようだ）' : eff > 1 ? '（こうかは ばつぐんだ）' : eff < 1 ? '（こうかは いまひとつ）' : '';
-        this.log(`${head} → ${t.name} に ${damage}${effText}${fainted ? `。${t.name} は たおれた` : ''}`, seat);
+        this.log(`${head} → ${t.name} に ${damage}${effText}${fainted ? `。${t.name} は たおれた` : ''}`, seat, { unit: i, target });
     }
 
     checkEnd(seat) {
