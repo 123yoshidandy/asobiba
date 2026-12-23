@@ -119,3 +119,27 @@ describe('評価と読み', () => {
         expect(Number.isFinite(take.score)).toBe(true);
     });
 });
+
+describe('ふつうの見落とし', () => {
+    it('ふつうは、ときどき読みが指さない手を指す（見落とし）', () => {
+        // 白が隅にしかいないので、黒に取れる駒はない
+        const view = viewOf(boardOf([[5, 0], [3, 2], [2, 4]], [[0, 0], [0, 5]]), 0);
+        const picks = () => Array.from({ length: 200 }, (_, n) => JSON.stringify(decide({ ...view, ply: n }, 'normal')));
+        const { slip } = LEVELS.normal;
+        let read;
+        try {
+            LEVELS.normal.slip = 0;
+            read = new Set(picks());
+        } finally {
+            LEVELS.normal.slip = slip;
+        }
+        const missed = picks().filter(c => !read.has(c)).length;
+        expect(missed).toBeGreaterThan(0);
+        expect(missed).toBeLessThan(60);
+    });
+
+    it('ふつうは、1手で勝てる手を必ず指す', () => {
+        const view = viewOf(boardOf([[4, 1], [5, 5]], [[1, 1]]), 0);
+        for (let ply = 0; ply < 100; ply++) expect(chooseMove({ ...view, ply }, 'normal'), `${ply}`).toEqual({ from: sq([4, 1]), to: sq([1, 1]) });
+    });
+});
