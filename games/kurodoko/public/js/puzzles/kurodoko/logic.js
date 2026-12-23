@@ -471,3 +471,18 @@ export function generate(seed, difficulty = 'normal') {
     throw new Error('問題を作れませんでした');
 }
 
+// 赤くした所が反している決まりを、1つだけ短く言う（いくつもあるときは、場所が見て分かるものを先に）。まちがいがなければ null
+export function errorReason(puzzle, state) {
+    const { errors, violations: v } = judge(puzzle, state);
+    if (!errors.length) return null;
+    if (v.adjacent.length) return '黒が隣りあっています';
+    const ix = indexOf(puzzle);
+    const st = statusOf(puzzle, state.marks);
+    const bounds = ix.clues.map(c => {
+        const rays = rayBounds(ix, st, c);
+        return { need: ix.grid[c] - 1, min: rays.reduce((sum, b) => sum + b.min, 0), max: rays.reduce((sum, b) => sum + b.max, 0) };
+    });
+    if (bounds.some(b => b.min > b.need)) return '数字より多くのマスが見えています';
+    if (bounds.some(b => b.max < b.need)) return '黒にさえぎられて、数字に届きません';
+    return '白が分かれています';
+}

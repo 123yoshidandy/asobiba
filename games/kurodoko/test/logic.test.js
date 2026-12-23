@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    generate, countSolutions, violations, visibleCounts, judge, directDeductions, statusOf, solutionBlack, SPECS, BLACK, MARK
+    generate, countSolutions, violations, visibleCounts, judge, directDeductions, statusOf, solutionBlack, SPECS, BLACK, MARK, errorReason
 } from '../public/js/puzzles/kurodoko/logic.js';
 import kurodoko from '../public/js/puzzles/kurodoko/index.js';
 import STAGES from '../public/js/puzzles/kurodoko/stages.js';
@@ -210,5 +210,27 @@ describe('クロドコのロジック', () => {
             else expect(errors).toEqual([]);
             expect(solved).toBe(Boolean(example.solved));
         }
+    });
+});
+
+describe('まちがいの一言', () => {
+    const marks = (n, ones = [], twos = []) => Array.from({ length: n }, (_, i) => (ones.includes(i) ? 1 : twos.includes(i) ? 2 : 0));
+
+    it('解けた盤と、解いている途中の盤では、理由が出ない', () => {
+        const puzzle = generate(3, 'easy');
+        let state = kurodoko.initialState(puzzle);
+        for (let step = 0; step < 300 && !kurodoko.check(puzzle, state).solved; step++) {
+            expect(errorReason(puzzle, state)).toBeNull();
+            state = kurodoko.applyInput(puzzle, state, kurodoko.hint(puzzle, state).input);
+        }
+        expect(kurodoko.check(puzzle, state).solved).toBe(true);
+        expect(errorReason(puzzle, state)).toBeNull();
+    });
+
+    it('破っている決まりを、1つだけ言う', () => {
+        expect(errorReason({ size: 3, grid: Array(9).fill(0) }, { marks: marks(9, [0, 1], []) })).toBe('黒が隣りあっています');
+        expect(errorReason({ size: 3, grid: Array(9).fill(0).map((c, v) => (v === 4 ? 2 : c)) }, { marks: marks(9, [], [1, 3]) })).toBe('数字より多くのマスが見えています');
+        expect(errorReason({ size: 3, grid: Array(9).fill(0).map((c, v) => (v === 4 ? 5 : c)) }, { marks: marks(9, [1], []) })).toBe('黒にさえぎられて、数字に届きません');
+        expect(errorReason({ size: 3, grid: Array(9).fill(0) }, { marks: marks(9, [1, 3], []) })).toBe('白が分かれています');
     });
 });
