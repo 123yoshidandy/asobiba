@@ -686,7 +686,8 @@ export default class UI {
         this.updateActions();
         const step = Motion.ms(AUTO_STEP_MS);
         for (let i = 0; i < commands.length; i++) {
-            if (this.game !== game) break;
+            // タイトルへ戻ったら止める（裏で上がって、タイトルの上に結果の窓が出ないように）
+            if (this.game !== game || this.els.game.hidden) break;
             this.play(commands[i], { quiet: !step || i % 3 !== 0 });
             if (step) await wait(step);
         }
