@@ -594,15 +594,19 @@ export default class UI {
 
     // ---- ダイアログ ----
 
+    // シュート・ザ・ムーンの1文（なければ隠す）
+    showMoon(el, seat) {
+        el.hidden = seat === null;
+        el.textContent = seat === null ? '' : `${seat === this.view.you ? 'あなた' : this.view.players[seat].name}がシュート・ザ・ムーン。ほかの全員に26点`;
+    }
+
     showRoundResult(event) {
         const players = this.view.players;
         $('#round-title').textContent = `第${event.round}ラウンドの結果`;
-        const moon = $('#round-moon');
-        moon.hidden = event.moon === null;
-        moon.textContent = event.moon === null ? '' : `${event.moon === this.view.you ? 'あなた' : players[event.moon].name}がシュート・ザ・ムーン。ほかの全員に26点`;
+        this.showMoon($('#round-moon'), event.moon);
         const order = [...players.keys()].sort((a, b) => event.scores[a] - event.scores[b]);
         $('#round-list').innerHTML = order.map(seat => `<li class="${seat === this.view.you ? 'mine' : ''}">
-            <span class="r-name">${escapeHtml(players[seat].name)}</span>
+            <span class="r-name">${escapeHtml(players[seat].name)}</span>${this.takenHtml(event.state.players[seat])}
             <span class="r-plus">${event.added[seat] > 0 ? `+${event.added[seat]}` : ''}</span>
             <b class="r-score">${event.scores[seat]}</b></li>`).join('');
         $('#round-result').showModal();
@@ -627,8 +631,9 @@ export default class UI {
         const youWon = winners.includes(you);
         $('#result-title').textContent = youWon ? (winners.length > 1 ? '同点で勝ち' : 'あなたの勝ち') : `${winners.map(id => players[id].name).join('と')}の勝ち`;
         const order = [...players.keys()].sort((a, b) => scores[a] - scores[b]);
+        this.showMoon($('#result-moon'), this.lastRound?.moon ?? null);
         $('#result-list').innerHTML = order.map(seat => `<li class="${winners.includes(seat) ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
-            <span class="r-name">${escapeHtml(players[seat].name)}</span>
+            <span class="r-name">${escapeHtml(players[seat].name)}</span>${this.lastRound ? this.takenHtml(this.lastRound.state.players[seat]) : ''}
             ${this.lastRound?.added !== undefined ? `<span class="r-plus">最後 +${this.lastRound.added[seat]}</span>` : ''}<b class="r-score ${scores[seat] >= END_SCORE ? 'over' : ''}">${scores[seat]}</b></li>`).join('');
         $('#result').showModal();
     }
