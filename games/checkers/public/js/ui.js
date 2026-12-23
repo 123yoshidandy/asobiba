@@ -19,6 +19,7 @@ import { getServerUrl } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const GAME = 'checkers';
 
@@ -89,7 +90,8 @@ export default class UI {
             settings: [
                 { key: 'size', label: '盤の大きさ', options: SIZE_OPTIONS },
                 { key: 'rule', label: 'ルール', options: RULE_OPTIONS },
-                { key: 'opening', label: '出だし', options: [{ value: 'standard', label: 'ふつう' }, { value: 'random', label: 'ランダム' }] }
+                { key: 'opening', label: '出だし', options: [{ value: 'standard', label: 'ふつう' }, { value: 'random', label: 'ランダム' }] },
+                cpuLevelSetting()
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),

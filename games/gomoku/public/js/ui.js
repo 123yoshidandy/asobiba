@@ -26,6 +26,7 @@ import * as Motion from './motion/motion.js';
 import { symbolsSvg, stoneSvg, boardBaseSvg, boardExtent, pointXY, stoneAt, MARGIN } from './art.js';
 import { pic } from './help-pictures.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'gomoku.settings';
 const RESULT_DELAY_MS = 900;
@@ -113,7 +114,8 @@ export default class UI {
                 { key: 'clock', label: '持ち時間', options: CLOCK_OPTIONS },
                 { key: 'variant', label: '遊び方', options: VARIANT_OPTIONS },
                 { key: 'field', label: '盤の形', options: Object.entries(FIELDS).map(([value, f]) => ({ value, label: f.label })) },
-                { key: 'swap', label: 'スワップ', options: SWAP_OPTIONS }
+                { key: 'swap', label: 'スワップ', options: SWAP_OPTIONS },
+                cpuLevelSetting()
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),

@@ -294,7 +294,7 @@ describe('オンライン対戦の設定', () => {
     const create = (settings) => definition.create({ players: [{ name: 'A' }, { name: 'B' }], firstSeat: 0, settings });
 
     it('既定の設定（7×6・ふつう）は、従来と同じゲームを作る', () => {
-        expect(definition.settings.defaults()).toEqual({ size: '7x6', rule: 'normal', team: 'versus', first: 'random' });
+        expect(definition.settings.defaults()).toEqual({ size: '7x6', rule: 'normal', team: 'versus', first: 'random', level: 'normal' });
         const game = create(definition.settings.defaults());
         expect([game.size, game.misere]).toEqual(['7x6', false]);
         expect(game.options).toEqual({ firstSeat: 0 });
@@ -303,8 +303,8 @@ describe('オンライン対戦の設定', () => {
 
     it('大きさと遊び方を、サーバーの側で確かめて、決めた設定で作る', () => {
         const current = definition.settings.defaults();
-        expect(definition.settings.validate({ size: '8x7', rule: 'misere' }, current)).toEqual({ size: '8x7', rule: 'misere', team: 'versus', first: 'random' });
-        expect(definition.settings.validate({ size: '9x9', rule: 'strange' }, { size: '5x4', rule: 'misere' })).toEqual({ size: '5x4', rule: 'misere', team: 'versus', first: 'random' });
+        expect(definition.settings.validate({ size: '8x7', rule: 'misere' }, current)).toEqual({ size: '8x7', rule: 'misere', team: 'versus', first: 'random', level: 'normal' });
+        expect(definition.settings.validate({ size: '9x9', rule: 'strange' }, { size: '5x4', rule: 'misere' })).toEqual({ size: '5x4', rule: 'misere', team: 'versus', first: 'random', level: 'normal' });
         expect(definition.settings.validate({ size: 7 }, current)).toEqual(current);
         expect(definition.settings.validate(null, current)).toEqual(current);
         const game = create({ size: '5x4', rule: 'misere' });

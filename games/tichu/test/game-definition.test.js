@@ -13,7 +13,7 @@ const ctxFor = (game, seat, command) => {
 };
 
 describe('オンライン対戦のゲームの定義', () => {
-    const create = (options) => definition.create({ players: [{ name: 'A' }, { name: 'B', isCPU: true }, { name: 'C', isCPU: true }, { name: 'D', isCPU: true }], random: createRandom(5), options });
+    const create = (settings) => definition.create({ players: [{ name: 'A' }, { name: 'B', isCPU: true }, { name: 'C', isCPU: true }, { name: 'D', isCPU: true }], random: createRandom(5), settings });
 
     it('操作を受け付け、記録から同じ状態を再現できる。余計な項目は記録しない', () => {
         const game = create();
@@ -37,9 +37,19 @@ describe('オンライン対戦のゲームの定義', () => {
         expect(snapshot(game)).toBe(before);
     });
 
-    it('設定（目標点）を受け取る。全員 CPU なら最後まで進む', () => {
-        const game = create({ target: 500 });
-        expect(game.options.target).toBe(500);
+    it('強さの設定がない部屋はふつう。ロビーで選んだ強さは、部屋を読み直しても残る', () => {
+        expect(definition.settings.defaults()).toEqual({ level: 'normal' });
+        expect(create().cpuLevel).toBe('normal');
+        const strong = create(definition.settings.validate({ level: 'strong' }, definition.settings.defaults()));
+        expect(strong.cpuLevel).toBe('strong');
+        expect(definition.restore(JSON.parse(JSON.stringify(definition.persist(strong)))).cpuLevel).toBe('strong');
+    });
+
+    it('全員 CPU なら最後まで進む', () => {
+        const game = create();
+        // 目標点はオンラインでは 1000 点。テストを短くするために下げる
+        expect(game.options.target).toBe(1000);
+        game.options.target = 500;
         game.players.forEach(p => { p.isCPU = true; });
         let steps = 0;
         while (!definition.isOver(game) && definition.cpu.needsStep(game) && steps++ < 100000) definition.cpu.step(game);
