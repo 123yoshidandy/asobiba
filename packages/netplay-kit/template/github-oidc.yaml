@@ -1,5 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 # GitHub Actions からのログインを受け付ける OIDC プロバイダ。アカウントに1つだけで、全ゲームで共有する（同期はしない）
+# 今のスタックは netplay-github-oidc。デプロイ用のロールが信頼しているので、消さない
 # アカウントにすでにあるなら、このスタックは作らない。手順は README の「GitHub Actions での自動デプロイ」を参照
 Description: GitHub Actions OIDC provider shared by netplay-kit games
 

@@ -40,10 +40,10 @@ describe('オンライン対戦のゲームの定義', () => {
         expect(snapshot(game)).toBe(before);
     });
 
-    it('ロビーの設定は CPU の強さだけ（ほかの値は捨てる）。記録から同じ状態を再現できる', () => {
+    it('ロビーの設定は CPU の強さと持ち時間（知らない値は捨てる）。記録から同じ状態を再現できる', () => {
         const { settings } = definition;
-        expect(settings.defaults()).toEqual({ level: 'normal' });
-        expect(settings.validate({ rule: 'all' }, {})).toEqual({ level: 'normal' });
+        expect(settings.defaults()).toEqual({ level: 'normal', clock: 'none' });
+        expect(settings.validate({ rule: 'all' }, {})).toEqual({ level: 'normal', clock: 'none' });
         const game = create({});
         const saved = JSON.parse(JSON.stringify(definition.persist(game)));
         expect(snapshot(definition.restore(saved))).toBe(snapshot(game));

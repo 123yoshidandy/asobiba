@@ -13,7 +13,7 @@
  * CPU の判断にはゲームの乱数を使わない（記録の再現がずれるため）。状態から作った別の乱数を使う
  */
 
-import { createRandom } from './random.js';
+import { createRandom, hashSeed } from './random.js';
 import { CARDS, STREET_SIZES, STREETS, MAX_NUMBER, MAX_ESTATE, ESTATE_VALUES, PLANS } from './cards.js';
 import {
     cloneSheet, writableHouses, bisSpots, fenceSpots, canRaiseEstate, canAddPark, isPoolSpot, segments,
@@ -150,9 +150,7 @@ function contextOf(view, me, conf) {
 // rand を渡さないときの迷い。見えている局面から作るので、同じ局面なら同じ手を選ぶ
 function viewRandom(view) {
     const s = JSON.stringify(view);
-    let h = 2166136261;
-    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-    return createRandom(h >>> 0);
+    return createRandom(hashSeed(s));
 }
 
 // ビューから、次の操作を1つ決める（手を終えていれば null）

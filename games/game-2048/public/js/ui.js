@@ -26,11 +26,6 @@ const MAX_BOARD = 560; // 盤の大きさの上限（px）
 
 const $ = (id) => document.getElementById(id);
 
-const KEY_DIRS = {
-    ArrowUp: 'up', ArrowRight: 'right', ArrowDown: 'down', ArrowLeft: 'left',
-    w: 'up', d: 'right', s: 'down', a: 'left', W: 'up', D: 'right', S: 'down', A: 'left'
-};
-
 export default class UI {
     constructor() {
         this.els = {
@@ -516,20 +511,6 @@ export default class UI {
         const endSwipe = () => { this.swipe = null; };
         stage.addEventListener('pointerup', endSwipe);
         stage.addEventListener('pointercancel', endSwipe);
-
-        // キーボード：矢印・W A S D で動かす。Z で1手戻す、H でヒント
-        document.addEventListener('keydown', event => {
-            if (event.repeat || event.altKey || event.metaKey || event.ctrlKey || this.els.game.hidden || document.querySelector('dialog[open]')) return;
-            const dir = KEY_DIRS[event.key];
-            if (dir) {
-                event.preventDefault();
-                this.move(dir);
-            } else if (event.key === 'z' || event.key === 'Z') {
-                this.undo();
-            } else if (event.key === 'h' || event.key === 'H') {
-                this.showHint();
-            }
-        });
 
         document.addEventListener('visibilitychange', () => {
             if (document.hidden) this.persist();

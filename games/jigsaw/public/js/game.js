@@ -10,7 +10,7 @@
  * 操作の列からは `replay` で同じ局面になる
  */
 
-import { createRandom, shuffle as shuffleArray } from './random.js';
+import { createRandom, hashSeed, shuffle as shuffleArray } from './random.js';
 import { createCut, PIC_W, PIC_H } from './shape.js';
 
 // 絵は 400×300（4:3）。12・48 ピースは正方形、24・96 ピースは縦が1割ほど長いピースになる
@@ -39,11 +39,7 @@ export function mixSeed(base, index) {
 }
 
 // 文字列（日付など）からシードを作る
-export function seedFromText(text) {
-    let h = 2166136261;
-    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
-    return h >>> 0;
-}
+export const seedFromText = (text) => hashSeed(text);
 
 export const normalizeSeed = (value) => {
     const n = Number(value);

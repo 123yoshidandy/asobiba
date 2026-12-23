@@ -9,6 +9,7 @@
 - **一番小さいスマホに、スクロールなしで収める。** 見る大きさは、縦 375×667（Safari のバーが出た状態で約 375×548）、横 667×375・844×390。320 幅は対象にしない。収まったかは、数値で測る（「収まった気がする」で済ませない）
 - viewport は `width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover`
 - Pointer Events に統一する。ドラッグは `setPointerCapture` を使う
+- **ゲームのキーボード操作は作らない。** 操作はタッチとマウスだけにし、遊び方や README にもキーの案内を書かない。文字の入力欄の Enter と、ブラウザが標準で持つ動き（Tab の移動、button を Enter・スペースで押す、dialog を Esc で閉じる）はそのまま使う
 - CSS：
   - ゲームの画面は `touch-action: none`（スクロールさせる画面だけ `pan-y`）。`html` は `touch-action: pan-x pan-y`
   - `overscroll-behavior: none`（`html`・`body`）、スクロールする一覧は `contain`

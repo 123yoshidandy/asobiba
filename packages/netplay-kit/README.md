@@ -20,6 +20,7 @@ web-games のオンライン対戦のあるゲームに共通の、オンライ�
   - `cpu-takes-over.js`: `cpuTakesOver({ isOver, cpuLevel })`。抜けた席を CPU が引き継ぐ `onPlayerGone` を作る（「CPU の引き継ぎ」の節）
   - `stats.js` / `dynamo-stats-store.js` / `stats-handler.js` / `play-history.js`: 利用者ごとの記録・履歴・お気に入り（「利用者ごとの記録」の節）
   - `testing.js`: テストの道具（メモリの保存先、時刻・乱数の固定、N人分の接続）
+  - `random.js`: `testing.js` が使う乱数（中身は packages/random の本体）
 - `client/`: 画面側（各ゲームの `public/js/netplay/` に写す。`public/js` がなければ `js/netplay/`）
   - `netplay-client.js`: 本体（普通の `<script>` で読むと `window.NetplayClient` になる）
   - `netplay-client.mjs`: ES モジュールから使うための入口
@@ -32,10 +33,9 @@ web-games のオンライン対戦のあるゲームに共通の、オンライ�
   - `web/index.html` / `e2e.mjs`: 最小の画面と、ヘッドレス Chrome での通し試験の例
 - `tools/chrome.mjs`: 通し試験の道具（ヘッドレス Chrome を DevTools Protocol で操作する。コピーはしない）
 - `template/template.yaml`: ゲームを単独のスタックで配備するときの AWS SAM のテンプレートの見本（web-games の今のスタックは、直下の `server/template.yaml`。同期はしない）
-- `template/github-oidc.yaml` / `github-deploy.yaml`: GitHub Actions から自動デプロイするための設定（アカウントに1つの OIDC プロバイダと、ロール。同期はしない）
-- `template/deploy-server.yml`: GitHub Actions のワークフローの見本（同期はしない）
+- `template/github-oidc.yaml` / `github-deploy.yaml`: GitHub Actions から自動デプロイするための設定（アカウントに1つの OIDC プロバイダと、デプロイ用のロール。同期はしない）
 - `scripts/sync.mjs`: 各ゲームへの画面側の同期と確認
-- `scripts/setup-github-deploy.sh`: ゲームごとの自動デプロイの用意（ロールのスタックと Secret）
+- `scripts/setup-github-deploy.sh`: 自動デプロイの用意（ロールのスタック `web-games-github-deploy` と Secret）
 - `test/`: テスト（Vitest。web-games の直下で `npm test -w packages/netplay-kit`）
 
 ## ゲームの定義
@@ -494,30 +494,25 @@ web-games の本番は、全ゲームで1つのスタック `web-games-online`�
 
 ### GitHub Actions での自動デプロイ
 
-web-games の自動デプロイは、直下の `.github/workflows/deploy-server.yml`（スタック `web-games-online`。[docs/online.md](../../docs/online.md) の「配備」）。以下は、ゲームを単独のリポジトリ・スタックで配備するときの設定の見本で、`template/` のファイルを使う。
+直下の `.github/workflows/deploy-server.yml` が、main への push でスタック `web-games-online` をデプロイする。ロールと OIDC プロバイダは、次の2つのテンプレートで作る（どちらも同期はしない）。
 
-各ゲームの main への push を起点に、GitHub Actions からサーバー（`<ゲーム>-online` のスタック）をデプロイするための設定。どちらも同期はしない。
-
-- `template/github-oidc.yaml`: GitHub からのログインを受け付ける OIDC プロバイダ。アカウントに1つだけで、全ゲームで共有する
-- `template/github-deploy.yaml`: ゲームごとのロール。ゲームごとに1つデプロイする
-
-ゲームごとのロールは2つに分かれる。
+- `template/github-oidc.yaml`（スタック `netplay-github-oidc`）: GitHub からのログインを受け付ける OIDC プロバイダ。アカウントに1つだけ。**このスタックは消さない**（消すと GitHub Actions のデプロイがすべて失敗する）
+- `template/github-deploy.yaml`（スタック `web-games-github-deploy`。`GameName=web-games`、`RepositoryName=asobiba`）: ロール2つ
 
 | ロール | 使う人 | できること |
 | --- | --- | --- |
-| `<ゲーム>-github-deploy` | GitHub Actions（`<オーナー>/<ゲーム>` の main だけ） | `<ゲーム>-online` のスタックを、CloudFormation 用のロールを渡して CloudFormation に頼む。成果物を共有のバケットの `<ゲーム>-online/` の下に置く |
-| `<ゲーム>-cfn-deploy` | CloudFormation | Lambda・DynamoDB・ロググループ・実行ロール（名前が `<ゲーム>-online-*` のもの）と、API Gateway を作る |
+| `web-games-github-deploy` | GitHub Actions（`123yoshidandy/asobiba` の main だけ） | `web-games-online` のスタックを、CloudFormation 用のロールを渡して CloudFormation に頼む。成果物を共有のバケットの `web-games-online/` の下に置く |
+| `web-games-cfn-deploy` | CloudFormation | Lambda・DynamoDB・ロググループ・実行ロール（名前が `web-games-online-*` のもの）と、API Gateway を作る |
 
-- 1つのゲームのワークフローが乗っ取られても、変えられるのはそのゲームのスタックだけ
 - API Gateway は API の ID が乱数で名前から絞れないので、CloudFormation 用のロールには API 全体を許している。ただし、このロールを使えるのは CloudFormation だけで、CloudFormation は自分のスタックのリソースしか変えない。GitHub 用のロールは API Gateway を直接触れない
 - 実行ロールにはインラインのポリシーを付けられるので、main に push できる人は、Lambda を通して広い権限を持てる。ロールを使えるのを自分のリポジトリの main だけにしているのは、そのため
-- 2つのロールの名前は、`<ゲーム>-online-*` の外にしてある（実行ロールを作る権限で、自分のポリシーを書き換えられないように）
-- GitHub のトークンの sub は、名前の形（`repo:オーナー/リポジトリ:…`）か、ID の形（`repo:オーナー@ID/リポジトリ@ID:…`）で届く。新しく作ったリポジトリ（katan・pokemon-card-game）は ID の形が既定なので、どちらも受け付ける。ID は決め打ちしないので、守りの強さは名前の形と同じ
+- 2つのロールの名前は、`web-games-online-*` の外にしてある（実行ロールを作る権限で、自分のポリシーを書き換えられないように）
+- GitHub のトークンの sub は、名前の形（`repo:オーナー/リポジトリ:…`）か、ID の形（`repo:オーナー@ID/リポジトリ@ID:…`）で届くので、どちらも受け付ける
 - IAM を作るので、組織の SCP で止められることがある。そのときは、止められた操作をエラーから確かめる
 
-**1. OIDC プロバイダを作る（アカウントに1回だけ）**
+**作り直すとき**
 
-アカウントにすでに `token.actions.githubusercontent.com` のプロバイダがあれば、作らない（`aws iam list-open-id-connect-providers` で確かめる）。
+OIDC プロバイダは、アカウントにすでに `token.actions.githubusercontent.com` のプロバイダがあれば作らない（`aws iam list-open-id-connect-providers` で確かめる）。
 
 ```sh
 aws cloudformation deploy \
@@ -526,62 +521,16 @@ aws cloudformation deploy \
   --region ap-northeast-1 --profile <プロフィール>
 ```
 
-**2・3 をまとめて行う**
-
-`scripts/setup-github-deploy.sh` は、ゲームごとにロールのスタックを作り、ロールの ARN を Secret に入れる（手順2・3と同じ）。ゲームは複数並べられる。すでにあるロールは、テンプレートが変わっていなければそのまま。
+ロールのスタックと、GitHub の Secret `AWS_DEPLOY_ROLE_ARN`（出力の `RoleArn`）は、次のスクリプトでまとめて作る。
 
 ```sh
-scripts/setup-github-deploy.sh <プロフィール> dominion lucky-numbers
+scripts/setup-github-deploy.sh <プロフィール>
 ```
 
-**2. ゲームのロールを作る（ゲームを足すたび）**
+**気をつけること**
 
-```sh
-aws cloudformation deploy \
-  --template-file template/github-deploy.yaml \
-  --stack-name <ゲーム>-github-deploy \
-  --capabilities CAPABILITY_NAMED_IAM \
-  --parameter-overrides GameName=<ゲーム> \
-  --region ap-northeast-1 --profile <プロフィール>
-```
-
-**3. ゲームのリポジトリに Secret を登録する**
-
-GitHub 用のロールの ARN（出力の `RoleArn`）を、Secret `AWS_DEPLOY_ROLE_ARN` に入れる。名前はどのゲームでも同じ。
-
-```sh
-ARN=$(aws cloudformation describe-stacks --stack-name <ゲーム>-github-deploy \
-  --query "Stacks[0].Outputs[?OutputKey=='RoleArn'].OutputValue" --output text \
-  --region ap-northeast-1 --profile <プロフィール>)
-gh secret set AWS_DEPLOY_ROLE_ARN --repo 123yoshidandy/<ゲーム> --body "$ARN"
-```
-
-**4. ワークフローを置く**
-
-`template/deploy-server.yml` を、ゲームの `.github/workflows/deploy-server.yml` にそのままコピーする（mine-blocks で動いたものを元にした見本）。ゲームの名前はリポジトリの名前から取るので、書き換えは要らない。次の前提がそろっていれば動く。
-
-- samconfig.toml のスタック名が `<リポジトリの名前>-online`
-- samconfig.toml に `s3_prefix = "<リポジトリの名前>-online"` がある（手元からのデプロイも、CloudFormation 用のロールが読める場所に置くため。下の注意を参照）
-- package.json に `test` と `build:server` がある
-- サーバーのテンプレートと samconfig.toml が `server/` にある
-
-見本がしていること：
-
-- main への push のたびと、手動の実行で動く。同時に2つは動かさない
-  - 変わったファイルでは絞らない。サーバーは、画面側の `public/js/game.js` などのロジックも読み込んでいるので、`server/` だけで絞ると、ルールを直してもサーバーが古いままになる
-  - サーバーに変わりがなければ、`sam deploy` は「No changes to deploy」で終わり、本番には何も起きない
-- テストが通らなければデプロイしない
-- `aws-actions/configure-aws-credentials` に Secret の `AWS_DEPLOY_ROLE_ARN` を渡して、OIDC で認証する。リポジトリは公開なので、アカウント番号はログで伏せる
-- `sam deploy` に、次の引数を付ける
-  - `--role-arn`: CloudFormation 用のロール（`<ゲーム>-cfn-deploy`）。付けないと、変更セットを作れない。ARN にはアカウント番号が入るので、リポジトリには書かず、実行のときに組み立てる
-  - `--s3-prefix <ゲーム>-online`: 成果物を置く場所。GitHub 用のロールは、ここにしか置けない
-  - `--no-confirm-changeset --no-fail-on-empty-changeset`: samconfig.toml は `confirm_changeset = true` なので、確認を飛ばす
-
-使っている Actions は、コミットの番号で固定している。上げるときは、見本を直してから各ゲームにコピーし直す。
-
-一度 `--role-arn` を付けてデプロイすると、そのスタックは以後も CloudFormation 用のロールを使う。手元から `npm run deploy:server` でデプロイしても同じロールが使われるので、権限が足りなければ手元のデプロイも失敗する。権限が足りずに失敗したら、エラーに出た操作を `github-deploy.yaml` に足して、ロールのスタックをデプロイし直す。
-
-手元からのデプロイは、`s3_prefix` がなければ成果物をバケットの前置きなしの場所に置く。CloudFormation 用のロールは `<ゲーム>-online/` の下しか読めない（ほかのゲームの成果物を読めないように絞っている）ので、Lambda の更新が s3:GetObject で断られて元に戻る（dominion で起きた）。自動デプロイを入れたら、samconfig.toml の `[default.deploy.parameters]` に `s3_prefix = "<ゲーム>-online"` を書く。
+- 一度 `--role-arn` を付けてデプロイすると、そのスタックは以後も CloudFormation 用のロールを使う。手元からの `npm run deploy:server` も同じロールで動くので、権限が足りなければ失敗する。そのときは、エラーに出た操作を `github-deploy.yaml` に足して、ロールのスタックをデプロイし直す
+- CloudFormation 用のロールは `web-games-online/` の下の成果物しか読めない。`server/samconfig.toml` の `s3_prefix = "web-games-online"` を外すと、Lambda の更新が s3:GetObject で断られて元に戻る
 
 ## 開発
 
@@ -621,7 +570,7 @@ expect(server.store.writes).toBe(...);              // 保存・読み込みの�
 
 ### 通し試験の道具
 
-`tools/chrome.mjs` の `launchChrome()` で Chrome を起動し、`openPage(url)` で開いたページに `eval`・`waitFor`・`goto`・`shot` を使う。使い方は `examples/e2e.mjs` を参照。音は既定で消す（`--mute-audio`。headless でも鳴るため）。音を確かめたいときは `launchChrome({ mute: false })` にする。
+`tools/chrome.mjs` の `launchChrome()` で Chrome を起動し、`openPage(url)` で開いたページに `eval`・`waitFor`・`goto`・`shot` を使う。使い方は `examples/e2e.mjs` を参照。音は既定で消す（`--mute-audio`。headless でも鳴るため）。音を確かめたいときは `launchChrome({ mute: false })` にする。 `port: 0` で空いているポートを Chrome に選ばせる。CI（Linux で環境変数 `CI` がある）では、サンドボックスを切る引数を自動で足す。DevTools のイベントは `chrome.listeners` で受け取る。Chrome を使う道具（`scripts/layout-check.mjs`、sound の `tools/measure.mjs` など）も、この起動を使う。
 
 `chrome.close()` は Chrome の終了を待ち（5秒で止まらなければ SIGKILL。`launchChrome({ killTimeout })` で変えられる）、一時的なユーザーデータのディレクトリを消す。`finally` で必ず呼ぶ。close を呼ばずに node が終わったとき（`process.exit`・未処理の例外）も、起動した Chrome を止める。ただし Ctrl+C などのシグナルで止めたときは残ることがあるので、`pgrep -fl 'remote-debugging-port=<番号>'` で確かめる。`port`（既定 9333）がすでに使われていると、残った Chrome につながらないよう、エラーにする。同時に動かす試験では、別々の `port` を渡す。
 

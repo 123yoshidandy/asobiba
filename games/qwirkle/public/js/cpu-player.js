@@ -8,7 +8,7 @@
  * - ゲームの乱数は使わない（記録の再現がずれないように）。ゆらぎは状態から作った別の乱数
  */
 
-import { createRandom } from './random.js';
+import { createRandom, hashSeed } from './random.js';
 import { normalizeLevel } from './game.js';
 import { keyOf, lineThrough, kindOf, colorOf, shapeOf, END_BONUS, HAND_SIZE } from './board.js';
 
@@ -46,9 +46,7 @@ export function runCpuStep(game, seat = game.current) {
 
 function seedOf(game, seat) {
     const text = `${game.options.seed}|${game.commands.length}|${seat}|${game.players[seat].hand.join(',')}`;
-    let h = 2166136261;
-    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
-    return h >>> 0;
+    return hashSeed(text);
 }
 
 // careless：ふつうのうっかりを入れるか（ヒントは入れない）

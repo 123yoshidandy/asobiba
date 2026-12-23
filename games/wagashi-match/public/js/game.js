@@ -17,7 +17,7 @@
  * 動かせる手がなくなったら、自動でならべ直す（これも乱数から決まるので、記録は要らない）
  */
 
-import { createRandom, shuffle as shuffleArray } from './random.js';
+import { createRandom, hashSeed, shuffle as shuffleArray } from './random.js';
 
 export const COLS = 7;
 export const ROWS = 7;
@@ -48,11 +48,7 @@ export function mixSeed(base, index) {
 }
 
 // 文字列（日付など）からシードを作る
-export function seedFromText(text) {
-    let h = 2166136261;
-    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
-    return h >>> 0;
-}
+export const seedFromText = (text) => hashSeed(text);
 
 export const normalizeSeed = (value) => {
     const n = Number(value);

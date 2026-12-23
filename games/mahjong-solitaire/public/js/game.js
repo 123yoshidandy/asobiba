@@ -13,7 +13,7 @@
  * 簡略化：麻雀牌の「花・季節の牌は、同じグループなら絵柄がちがっても消せる」という決まりは省き、36種類の絵柄を、どれも4枚ずつにする
  */
 
-import { createRandom, shuffle as shuffleArray } from './random.js';
+import { createRandom, hashSeed, shuffle as shuffleArray } from './random.js';
 
 export const KIND_COUNT = 36;
 export const COPIES = 4; // 1つの絵柄の枚数
@@ -107,11 +107,7 @@ export function mixSeed(base, index) {
 }
 
 // 文字列（日付など）からシードを作る
-export function seedFromText(text) {
-    let h = 2166136261;
-    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
-    return h >>> 0;
-}
+export const seedFromText = (text) => hashSeed(text);
 
 export const normalizeSeed = (value) => {
     const n = Number(value);

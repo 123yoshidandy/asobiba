@@ -7,7 +7,7 @@
 import { cardOf } from './cards.js';
 import { SPACES, isOnMars, neighbors, TEMPERATURE, OXYGEN, OCEANS } from './data.js';
 import { createGameView } from './game-view.js';
-import { createRandom } from './random.js';
+import { createRandom, hashSeed } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 // easy は、mix の割合で、合法な手から無作為に選ぶ（残りはふつうと同じ判断）
@@ -24,10 +24,8 @@ export const normalizeLevel = createNormalizeLevel();
 export const KNOWN_LEVELS = ['easy', 'normal', 'strong', 'hard', 'expert', 'master', 'practice', 'novice', '見習い'];
 
 function viewRandom(view) {
-    let h = 2166136261;
     const s = `${view.seat}|${view.generation}|${view.eventSeq}|${view.decision?.kind}`;
-    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-    return createRandom(h >>> 0);
+    return createRandom(hashSeed(s));
 }
 
 const pick = (list, random) => list[Math.floor(random() * list.length)];

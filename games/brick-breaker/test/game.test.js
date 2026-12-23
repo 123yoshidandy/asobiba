@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
-    BRICK_POINTS, CLEAR_BONUS, CLEAR_FRAMES, COMBO_STEP, DIFFICULTIES, FP, FW, HIT_POINTS, IDLE_FRAMES, ITEM_IDS, ITEM_POINTS, KEY_SPEED,
+    BRICK_POINTS, CLEAR_BONUS, CLEAR_FRAMES, COMBO_STEP, DIFFICULTIES, FP, FW, HIT_POINTS, IDLE_FRAMES, ITEM_IDS, ITEM_POINTS,
     LIFE_BONUS, MAX_BALLS, MAX_LIVES, MAX_SPEED, PAD_Y, SLOW_FRAMES, STAGES, WIDE_FRAMES,
     applyCommand, bounceVector, createGame, paddleWidth, step, summary, targetSpeed
 } from '../public/js/game.js';
@@ -477,18 +477,6 @@ describe('打ち出しと操作', () => {
         const n = game.log.length;
         expect(applyCommand(game, { type: 'launch' })).toBe(false);
         expect(game.log).toHaveLength(n);
-    });
-
-    it('キーで動かしている間、1 フレームに KEY_SPEED ずつ動く。離すと止まる', () => {
-        const game = createGame(3, 'normal');
-        const start = game.paddle.x;
-        applyCommand(game, { type: 'key', dir: 1 });
-        run(game, 5);
-        expect(game.paddle.x).toBe(start + KEY_SPEED * 5);
-        applyCommand(game, { type: 'key', dir: 0 });
-        run(game, 5);
-        expect(game.paddle.x).toBe(start + KEY_SPEED * 5);
-        expect(applyCommand(game, { type: 'key', dir: 0 })).toBe(false);
     });
 
     it('同じ位置への aim は効かない（記録が増えない）。知らない操作・おかしな値は効かない', () => {

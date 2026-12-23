@@ -1,17 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import definition from '../server/src/game-definition.js';
 import { snapshot } from './helpers.js';
-
-const createRandom = (seed) => {
-    let s = seed >>> 0;
-    return () => {
-        s = (s + 0x6D2B79F5) >>> 0;
-        let t = s;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-};
+import { createRandom } from '../public/js/random.js';
 
 // netplay-kit が行う流れ（create → 操作 → persist → restore）を、共通部品なしでなぞる
 const ctxFor = (game, seat, command) => {

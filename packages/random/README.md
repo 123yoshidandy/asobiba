@@ -29,14 +29,14 @@ games/<ゲーム>/
 |---|---|
 | `createSeed()` | 0 以上 2^32 未満のランダムなシード（`Math.random` を使うのはここだけ） |
 | `createRandom(seed)` | [0, 1) の乱数を返す関数（mulberry32）。シードは 32 ビットに丸める |
+| `nextRandom(state)` | 状態を数で持つ形。`{ value, state }` を返す。盤面の状態に持たせるときに使う（値の列は `createRandom` と同じ） |
+| `randomInt(random, n)` | 0 以上 n 未満の整数 |
+| `hashSeed(text)` | 文字列から 32 ビットの整数を作る（FNV-1a。UTF-16 の符号単位ごと） |
 | `shuffle(array, random)` | 配列をその場でシャッフルして、同じ配列を返す（Fisher-Yates） |
 
 ## 写しを持たないゲーム
 
-（chess・dominion は前は関数の一部だけを持ち、panel-de-pon は書き方だけが違う同じ計算だったので、写しに置き換えた。使っている関数の結果は変わらない）
-
-- puzzle-kit を使う10本：puzzle-kit が自分の `random.js` を配っている（中身は同じ）。puzzle-kit の写しのまま
-- everdell（状態を数値1つで持つ `nextRandom` を足している）・ricochet-robots（`mixSeed` を足している）：ゲームの中で足した関数があるので、自前のまま
+- puzzle-kit を使うパズル：puzzle-kit の同期が、ここの `src/random.js` をそのまま `public/js/random.js` に写す（ここを直したら、puzzle-kit も同期し直す）
 - mine-blocks：普通の `<script>` で読み、グローバルの関数で持つ作りなので、自前のまま
 
 ## 同期

@@ -16,6 +16,7 @@
  */
 
 import { initialBoard, legalMoves, applyMove, scoresOf, pitName } from './rules.js';
+import { withClock } from './clock-kit.js';
 
 export const PLAYERS = 2;
 const MAX_LOGS = 500;
@@ -23,7 +24,7 @@ const MAX_EVENTS = 60;
 
 export const COMMAND_FIELDS = { move: ['pit'] };
 
-export default class Game {
+class Game {
     // players: [{ name, isCPU, cpuLevel }]（先手の席は options.firstSeat、既定は席0）
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
@@ -128,3 +129,6 @@ export default class Game {
         return game;
     }
 }
+
+// 持ち時間（options.clock。clock-kit.js）。時間切れは、手番の側の負け
+export default withClock(Game);

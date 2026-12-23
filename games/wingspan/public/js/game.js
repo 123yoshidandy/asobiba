@@ -20,7 +20,7 @@ import {
     FOODS, HABITATS, DIE_FACES, ACTION_AMOUNTS, BONUS_COLUMNS, EGG_COST, ROW_SIZE, TURNS_PER_ROUND, ROUNDS, GOAL_POINTS,
     BIRDS, birdOf, BONUS_CARDS, bonusOf, bonusPoints, GOALS, goalOf, boardBirds, HABITAT_NAMES, FOOD_NAMES
 } from './birds.js';
-import { createSeed } from './random.js';
+import { createSeed, nextRandom } from './random.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 5;
@@ -202,11 +202,9 @@ export default class Game {
     // ---- 乱数（状態を数1つで持つので、写して試せる） ----
 
     rand() {
-        this.rng = (this.rng + 0x6D2B79F5) >>> 0;
-        let t = this.rng;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        const next = nextRandom(this.rng);
+        this.rng = next.state;
+        return next.value;
     }
 
     shuffle(list) {

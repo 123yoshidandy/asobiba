@@ -87,8 +87,11 @@ test('このリポジトリで test-kit を変えたら、全ゲームと test-k
     assert.ok(selected.includes('packages/test-kit'));
 });
 
-test('このリポジトリで packages/clock を変えたら、時計の写しを持つ4本も流す', () => {
-    assert.deepEqual(selectWorkspaces(['packages/clock/src/clock.js']), ['packages/clock', 'games/chess', 'games/go', 'games/gomoku', 'games/shogi']);
+test('このリポジトリで packages/clock を変えたら、時計の写しを持つゲームも流す', () => {
+    const selected = selectWorkspaces(['packages/clock/src/clock.js']);
+    assert.equal(selected[0], 'packages/clock');
+    for (const game of ['chess', 'go', 'gomoku', 'shogi', 'xiangqi']) assert.ok(selected.includes(`games/${game}`), game);
+    assert.ok(!selected.includes('games/sudoku'));
 });
 
 test('このリポジトリで packages/cpu-level を変えたら、CPU の強さの写しを持つゲームも流す', () => {

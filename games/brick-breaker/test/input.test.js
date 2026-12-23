@@ -1,41 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createKeyDirection, directionOfKey } from '../public/js/keys.js';
 import { TAP_DISTANCE, TAP_MS, createTap, toFieldX } from '../public/js/gesture.js';
-
-describe('キーでパドルを動かす向き', () => {
-    it('押している間その向き。両方押したときは、あとから押した向き。離すと残りの向きに戻る', () => {
-        const keys = createKeyDirection();
-        expect(keys.dir).toBe(0);
-        keys.press(-1);
-        expect(keys.dir).toBe(-1);
-        keys.press(1);
-        expect(keys.dir).toBe(1);
-        keys.release(1);
-        expect(keys.dir).toBe(-1);
-        keys.release(-1);
-        expect(keys.dir).toBe(0);
-    });
-
-    it('同じ向きを何度押しても重ならず、clear で全部離す', () => {
-        const keys = createKeyDirection();
-        keys.press(1);
-        keys.press(1);
-        keys.release(1);
-        expect(keys.dir).toBe(0);
-        keys.press(-1);
-        keys.clear();
-        expect(keys.dir).toBe(0);
-    });
-
-    it('← → と A D が向きになる。ほかのキーは 0', () => {
-        expect(directionOfKey('ArrowLeft')).toBe(-1);
-        expect(directionOfKey('KeyA')).toBe(-1);
-        expect(directionOfKey('ArrowRight')).toBe(1);
-        expect(directionOfKey('KeyD')).toBe(1);
-        expect(directionOfKey('Space')).toBe(0);
-        expect(directionOfKey('ArrowUp')).toBe(0);
-    });
-});
 
 describe('マウス・タッチの位置と、タップ', () => {
     const rect = { left: 100, width: 180 };

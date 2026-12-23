@@ -13,7 +13,7 @@
 
 import { GAME_TYPES, BID_VALUES, DECK, PLAYERS, nextBid, minGameValue, sumPoints } from './game.js';
 import { createGameView } from './game-view.js';
-import { createRandom } from './random.js';
+import { createRandom, hashSeed } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 import {
     IDX, toIdx, toCards, tableOf, makeState, cloneState, stepCard, rollout, pickCard, determinize, chooseDiscard,
@@ -40,9 +40,7 @@ const resolve = (profile, random) => (profile.sensible === undefined ? profile :
 export const cpuActors = (game) => game.actors().filter(seat => game.players[seat].isCPU);
 
 function hashString(text) {
-    let h = 0x811C9DC5;
-    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
-    return h >>> 0;
+    return hashSeed(text);
 }
 
 // 判断の揺れの乱数（ゲームの乱数は使わない）

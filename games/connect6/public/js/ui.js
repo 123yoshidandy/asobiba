@@ -20,6 +20,8 @@ import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
+import { withClockUI, clockSetting } from './clock-ui.js';
+import { FISCHER_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'connect6.settings';
 const RESULT_DELAY_MS = 1300;
@@ -53,7 +55,7 @@ function saveSettings(settings) {
 const TITLE_BLACK = [[8, 6], [7, 7], [6, 8], [5, 9], [9, 9]];
 const TITLE_WHITE = [[4, 10], [7, 8], [7, 6], [8, 7], [6, 7], [9, 5]];
 
-export default class UI {
+class UI {
     constructor() {
         this.settings = loadSettings();
         this.controller = null;
@@ -73,6 +75,7 @@ export default class UI {
             minPlayers: 2,
             maxPlayers: 2,
             settings: [
+                clockSetting(FISCHER_PRESETS),
                 { key: 'size', label: '盤の広さ', options: SIZES.map(v => ({ value: String(v), label: SIZE_NAME[v] })) },
                 { key: 'swap', label: 'スワップ', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] },
                 cpuLevelSetting()
@@ -546,3 +549,6 @@ export default class UI {
         this.toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
     }
 }
+
+// 持ち時間の選択・対局の時計・時間切れの表示・遊び方は clock-ui.js
+export default withClockUI(UI, { game: 'connect6', notify: () => music.play('notify') });

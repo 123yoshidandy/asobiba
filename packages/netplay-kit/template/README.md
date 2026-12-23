@@ -1,8 +1,6 @@
-# template（見本）
+# template
 
-このフォルダは、ゲームを1本だけで AWS に配備するときの**見本**です。この monorepo の本番ではありません。
+このフォルダの中身は、同期しません。
 
-- 本番のサーバー（全ゲームをまとめたもの）は、リポジトリ直下の `server/`（`server/template.yaml`）にあります
-- 本番の配備の流れは `.github/workflows/deploy-server.yml` にあります
-- ここの `template.yaml`・`deploy-server.yml` は、それらの写しではなく、別物です。直しても本番には効きません。同期もしません
-- 前からの個別デプロイ用のゲームを作り直すときに、そのまま置いて使うためのものです
+- `github-oidc.yaml`（スタック `netplay-github-oidc`）・`github-deploy.yaml`（スタック `web-games-github-deploy`）: 今の自動デプロイに使っている定義です（README の「GitHub Actions での自動デプロイ」）。`netplay-github-oidc` は消さないでください
+- `template.yaml`: ゲームを1本だけで AWS に配備するときの**見本**です。本番のサーバー（全ゲームをまとめたもの）は、リポジトリ直下の `server/template.yaml` で、直しても本番には効きません

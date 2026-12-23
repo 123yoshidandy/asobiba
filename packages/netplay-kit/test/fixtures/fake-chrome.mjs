@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // テスト用の偽の Chrome：--remote-debugging-port で /json/version と WebSocket だけを受ける
 // FAKE_CHROME_IGNORE_TERM=1 のときは SIGTERM を無視する（SIGKILL まで残る Chrome のまね）
+import fs from 'node:fs';
 import http from 'node:http';
+import path from 'node:path';
 import { WebSocketServer } from 'ws';
 
 const arg = (name) => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
@@ -18,4 +20,7 @@ const server = http.createServer((req, res) => {
     }));
 });
 new WebSocketServer({ server });
-server.listen(port, '127.0.0.1');
+server.listen(port, '127.0.0.1', () => {
+    // ポートを選ばせたときは、本物と同じく DevToolsActivePort に書く
+    if (port === 0) fs.writeFileSync(path.join(arg('user-data-dir'), 'DevToolsActivePort'), `${server.address().port}\n/devtools/browser/fake`);
+});

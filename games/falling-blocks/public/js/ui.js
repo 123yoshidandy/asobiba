@@ -4,7 +4,6 @@
  * 時間は、60 分の 1 秒の「フレーム」で game を進める。描画の速さ（requestAnimationFrame）には依存せず、
  * 足りなかった分は、次のフレームで続けて進める（1 回に進めるフレームの数には上限がある）
  * 入力：
- *   キーボード  ← →（長押しで連続移動）・↓ ソフトドロップ・Space ハードドロップ・X か ↑ 右回り・Z 左回り・C ホールド・P 一時停止
  *   スマホ      「ボタン」（画面の下）か「スワイプ」（盤をなぞる。gesture.js）をタイトルで選ぶ
  * オンライン（同じシードで 2 分間の得点を競う）：配られたシードのゲームを beginOnline で出す。時間は、始まってから終わるまでの間だけ進める（race.canPlay()）
  *   一時停止・成績・最高記録は使わない。1 フレームごとに race.changed()（記録は race が差分で送る）。結果は対戦の終わりに順位の窓で出す
@@ -51,7 +50,6 @@ export default class UI {
         this.onlineLeave = null;        // オンラインの対戦中の「ホーム」（online.js が決める。確認してから部屋を出る）
         this.rep = createRepeater();
         this.swipe = createSwipe({ cell: CELL });
-        this.keys = new Set();
         this.padPointers = new Map();   // pointerId → 動作
         this.swipePointer = null;
         this.flash = [];               // [{ y, k }]
@@ -430,7 +428,6 @@ export default class UI {
 
     releaseInputs() {
         this.rep.clear();
-        this.keys.clear();
         for (const role of this.padPointers.values()) if (role === 'soft') this.command({ type: 'soft', down: false });
         this.padPointers.clear();
         for (const command of this.swipe.cancel()) this.command(command);
@@ -502,40 +499,6 @@ export default class UI {
         for (const command of commands) this.command(command);
     }
 
-    keyAction(event) {
-        switch (event.code) {
-            case 'ArrowLeft': return 'left';
-            case 'ArrowRight': return 'right';
-            case 'ArrowDown': return 'soft';
-            case 'Space': return 'hard';
-            case 'ArrowUp': case 'KeyX': return 'cw';
-            case 'KeyZ': return 'ccw';
-            case 'KeyC': case 'ShiftLeft': case 'ShiftRight': return 'hold';
-            default: return null;
-        }
-    }
-
-    onKeyDown(event) {
-        if (event.code === 'KeyP' && this.game && !event.repeat && !$('screen-game').hidden && !document.querySelector('dialog[open]')) {
-            this.pause();
-            return;
-        }
-        const act = this.keyAction(event);
-        if (!act || !this.gameActive()) return;
-        event.preventDefault();
-        if (event.repeat || this.keys.has(event.code)) return;   // 連続移動は、キーリピートではなく自前（das.js）で
-        this.keys.add(event.code);
-        this.padDown(act);
-    }
-
-    onKeyUp(event) {
-        const act = this.keyAction(event);
-        if (!act) return;
-        if (!$('screen-game').hidden) event.preventDefault();
-        if (!this.keys.delete(event.code)) return;
-        this.padUp(act);
-    }
-
     // ---------- 一時停止・ダイアログ ----------
 
     // 一時停止にする（ダイアログは出さない）
@@ -583,8 +546,6 @@ export default class UI {
         pad.addEventListener('pointercancel', (e) => this.onPadUp(e));
         pad.addEventListener('lostpointercapture', (e) => this.onPadUp(e));
         pad.addEventListener('contextmenu', (e) => e.preventDefault());
-        document.addEventListener('keydown', (e) => this.onKeyDown(e));
-        document.addEventListener('keyup', (e) => this.onKeyUp(e));
         window.addEventListener('resize', () => this.resize());
         window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 200));
 

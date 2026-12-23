@@ -14,7 +14,7 @@
 
 import { ARMS, WIDTH, HEIGHT, OVERLAP, FIRE_RANGE, MAX_TICKS, START_LIFE, START_MONEY, INCOME, RAIDERS, canHit, BAND, bandsOf } from './arms.js';
 import { armOrders, decideSpawns } from './rules.js';
-import { createRandom } from './random.js';
+import { createRandom, hashSeed } from './random.js';
 
 // 対戦の結果が変わる直しをしたら上げる（古い記録は「この版では再現できない」と出す）
 export const ENGINE_VERSION = 1;
@@ -247,11 +247,5 @@ export function hashBattle(battle) {
         for (const a of s.arms) parts.push(a.id, a.type, a.x, a.y, a.life, a.bullets, a.dest, a.ret ? 1 : 0);
     }
     for (const e of battle.events) parts.push(e.t, e.side, e.kind, e.type, e.line ?? '');
-    let h = 0x811c9dc5;
-    const text = parts.join('|');
-    for (let i = 0; i < text.length; i++) {
-        h ^= text.charCodeAt(i);
-        h = Math.imul(h, 0x01000193) >>> 0;
-    }
-    return h.toString(16).padStart(8, '0');
+    return hashSeed(parts.join('|')).toString(16).padStart(8, '0');
 }

@@ -10,7 +10,7 @@
 
 このゲームは、ゲームの作品集 web-games の `games/dominion/` にあります（もとは単独のリポジトリ）。
 
-- コマンドは web-games の直下で実行する：`npm install`（直下で1回）、`npm test -w games/dominion`、`npm run dev:server -w games/dominion`、`npm run build:server -w games/dominion`、`npm run deploy:server -w games/dominion`
+- コマンドは web-games の直下で実行する：`npm install`（直下で1回）、`npm test -w games/dominion`、`npm run dev:server -w games/dominion`、`npm run build:server -w games/dominion`
 - 部屋の仕組みのサーバー側は、web-games の `packages/netplay-kit/server/` を `netplay-kit/server/*.js` として import する（写しは持たない。esbuild で Lambda 用に1つにまとめる）
 - 画面側の `public/js/netplay/` は netplay-kit の写し（ビルドの仕組みがないため）。直すときは netplay-kit で直し、直下で `node packages/netplay-kit/scripts/sync.mjs games/dominion` を実行する（`check` を付けると、手で直されていないかを確かめる）。版は `netplay-kit.lock.json`
 - 公開先は https://123yoshidandy.github.io/asobiba/dominion/。サーバーは全ゲームで1つにまとめたもので、main への push で自動デプロイする（`.github/workflows/deploy-server.yml`。[docs/server-merge.md](../../docs/server-merge.md)）
@@ -131,20 +131,7 @@ test/              テスト（Vitest）
 
 ## サーバー（AWS）
 
-API Gateway（WebSocket）・Lambda・DynamoDB を AWS SAM で作ります（東京リージョン、スタック名 `dominion-online`）。
+本番のサーバーは、全ゲームで1つのスタック `web-games-online`（東京リージョン）です。main への push で `deploy-server.yml` が配備します（手元からは、直下の `npm run deploy:server`）。詳しくは [docs/server-merge.md](../../docs/server-merge.md)。
 
-- 部屋は最後の操作から2日、ログは7日で自動的に消える
-- 想定外のアクセスに備えて、受け付けるリクエストの数に上限を設けている
-- 料金の通知は、組織が管理するアカウント全体の通知に任せる（このスタックでは作らない）
+このゲームの `server/template.yaml`・`samconfig.toml`・`src/handler.js` と `deploy:server` は、前に使っていたゲーム単独のスタック（`dominion-online`。削除済み）の設定です。流すと古い構成のスタックが作られるので、使いません。
 
-### デプロイ
-
-AWS SAM CLI と AWS CLI が必要です。プロフィールは環境変数で渡します。変更内容を表示し、確認してから反映します。
-
-```bash
-AWS_PROFILE=<プロフィール名> npm run deploy:server
-```
-
-デプロイ後に出力される `WebSocketUrl` を、`public/js/online-config.js` の `DEPLOYED_SERVER_URL` に書きます。
-
-画面（`public/`）は main ブランチに push すると GitHub Pages に反映されます。

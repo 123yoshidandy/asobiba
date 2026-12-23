@@ -209,13 +209,6 @@ export default class UI {
         const stop = () => { delete gauge.dataset.drag; };
         gauge.addEventListener('pointerup', stop);
         gauge.addEventListener('pointercancel', stop);
-        gauge.addEventListener('keydown', e => {
-            const step = e.shiftKey ? 10 : 2;
-            if (e.key === 'ArrowRight' || e.key === 'ArrowUp') this.setPower(this.power + step);
-            else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') this.setPower(this.power - step);
-            else return;
-            e.preventDefault();
-        });
         // 向きの微調整（押し続けると繰り返す）
         for (const [id, sign] of [['aim-left', -1], ['aim-right', 1]]) {
             const button = $(id);
@@ -228,9 +221,6 @@ export default class UI {
                 timer = setTimeout(() => { timer = setInterval(() => this.nudgeAim(sign), 70); }, 380);
             });
             for (const type of ['pointerup', 'pointerleave', 'pointercancel']) button.addEventListener(type, stopRepeat);
-            button.addEventListener('keydown', e => {
-                if (e.key === 'Enter' || e.key === ' ') this.nudgeAim(sign);
-            });
         }
         $('shoot').addEventListener('click', () => this.shoot());
         // 長押しのメニューを出さない

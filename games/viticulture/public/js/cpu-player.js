@@ -10,6 +10,7 @@
 import { CARDS, STRUCTURE, WAKE_ROWS, vineValue, WIN_VP } from './cards.js';
 import { wineCount, matchOrder } from './game.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
+import { createRandom } from './random.js';
 
 export { CPU_LEVELS };
 
@@ -28,14 +29,8 @@ export const isCpuTurn = (game) => cpuActors(game).length > 0;
 
 // 状態から作る乱数（同じ場面では同じ値。ゲームの乱数は使わない）
 function cpuRandom(game, seat, salt = 0) {
-    let s = (game.options.seed ^ Math.imul(game.commands.length + 1, 0x9E3779B1) ^ Math.imul(seat + 7, 0x85EBCA6B) ^ Math.imul(salt + 3, 0xC2B2AE35)) >>> 0;
-    return () => {
-        s = (s + 0x6D2B79F5) >>> 0;
-        let t = s;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
+    const s = (game.options.seed ^ Math.imul(game.commands.length + 1, 0x9E3779B1) ^ Math.imul(seat + 7, 0x85EBCA6B) ^ Math.imul(salt + 3, 0xC2B2AE35)) >>> 0;
+    return createRandom(s);
 }
 
 // 1手打つ。進めたら true

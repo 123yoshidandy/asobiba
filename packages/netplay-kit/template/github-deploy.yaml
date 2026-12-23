@@ -1,5 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 # GitHub Actions から1つのゲームのサーバー（<ゲーム>-online のスタック）をデプロイするためのロール。ゲームごとに1つデプロイする（同期はしない）
+# 今は1つだけ：GameName=web-games、RepositoryName=asobiba（スタック web-games-github-deploy。scripts/setup-github-deploy.sh で作る）
 # 先に github-oidc.yaml（アカウントに1つ）を作っておく。手順は README の「GitHub Actions での自動デプロイ」を参照
 #
 # ロールは2つに分ける

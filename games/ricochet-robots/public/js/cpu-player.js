@@ -11,10 +11,21 @@
  */
 
 import { solve } from './solver.js';
-import { createRandom, mixSeed } from './random.js';
+import { createRandom } from './random.js';
 import { MAX_BID, LEVEL_KEYS, normalizeLevel } from './game.js';
 
 export { LEVEL_KEYS, normalizeLevel };
+
+// いくつかの数を混ぜて、別の乱数の種を作る（CPU の迷いを、ゲームの乱数を使わずに決めるため）
+function mixSeed(...values) {
+    let h = 0x811C9DC5;
+    for (const value of values) {
+        h ^= value >>> 0;
+        h = Math.imul(h, 0x01000193) >>> 0;
+        h ^= h >>> 13;
+    }
+    return h >>> 0;
+}
 
 // miss：その目標はどうしても見えず、パスする割合（人も、ときどき詰まる）
 // 見つけるまでの時間 = (base + perMove × 最短の手数) × ひらめきのばらつき（対数正規。spread が広いほど目標ごとの当たり外れが大きい）

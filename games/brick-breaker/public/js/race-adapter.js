@@ -4,7 +4,7 @@
  *
  * 全員が同じシードで、ステージ 1 から遊ぶ（打ち出す向きとアイテムの出方が同じになる）。制限時間のあいだの得点で並ぶ。ライフがなくなる・全ステージをクリアしたら、その得点で確定する
  * 記録は、フレームつきの操作を短い文字にした文字列（差分送り。solo-race-kit の diffLog）。1 操作は「前の操作からのフレーム数（36 進）＋操作の文字」
- *   パドルの位置 'A'＋位置 2 文字（36 進。0〜360）・キーの向き 'M'（左）'N'（止める）'P'（右）・打ち出し 'L'・時間だけ進めた印 'S'（logOf が足す。操作のない間の進みを残す）
+ *   パドルの位置 'A'＋位置 2 文字（36 進。0〜360）・打ち出し 'L'・時間だけ進めた印 'S'（logOf が足す。操作のない間の進みを残す）
  *   例 '1A5k0L2P'。同じ記録を再生すれば、同じ局面になる（乱数はシード、時間はフレーム）
  * 伏せ情報はない（アイテムの出方はシードで決まるので、端末を調べれば先は分かる。不正は防がない。docs/online-solo-race.md）
  * CPU は、ボールの下へパドルを入れるボット。強さは、反応の間隔と位置のずれで変える（1 手＝ 30 フレーム＝ 0.5 秒）
@@ -30,8 +30,7 @@ export const formatMeasure = (measure) => `${new Intl.NumberFormat('ja-JP').form
 // ---- 記録の文字 ----
 
 const COMMAND_CHARS = { launch: 'L', sync: 'S' };
-const KEY_CHARS = { '-1': 'M', 0: 'N', 1: 'P' };
-const TOKEN = /([0-9a-z]+)(?:A([0-9a-z]{2})|([MNPLS]))/y;
+const TOKEN = /([0-9a-z]+)(?:A([0-9a-z]{2})|([LS]))/y;
 
 const x36 = (x) => Math.min(MAX_X, Math.max(0, Math.round(Number(x)))).toString(36).padStart(2, '0');
 
@@ -39,7 +38,6 @@ function encodeEntry(entry, previousT) {
     const head = (entry.t - previousT).toString(36);
     switch (entry.type) {
         case 'aim': return `${head}A${x36(entry.x)}`;
-        case 'key': return `${head}${KEY_CHARS[Math.sign(entry.dir)]}`;
         default: return `${head}${COMMAND_CHARS[entry.type]}`;
     }
 }
@@ -87,8 +85,7 @@ export function decodeLog(text) {
             if (x > MAX_X) throw new Error('記録の形が違います');
             entries.push({ t, type: 'aim', x });
         } else if (match[3] === 'L') entries.push({ t, type: 'launch' });
-        else if (match[3] === 'S') entries.push({ t, type: 'sync' });
-        else entries.push({ t, type: 'key', dir: match[3] === 'M' ? -1 : match[3] === 'P' ? 1 : 0 });
+        else entries.push({ t, type: 'sync' });
     }
     if (encodeLog(entries) !== text) throw new Error('記録の形が違います');
     return entries;

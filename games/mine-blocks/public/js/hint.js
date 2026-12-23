@@ -54,12 +54,9 @@ function setupHint() {
         }
     });
 
-    // 背景のクリックや Esc キーでも閉じる
+    // 背景のクリックでも閉じる
     elements.hintModal.addEventListener('click', (e) => {
         if (e.target === elements.hintModal) closeHint();
-    });
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && elements.hintModal.classList.contains('active')) closeHint();
     });
 }
 

@@ -15,7 +15,7 @@
  * やさしい：ほとんど（EASY_SENSIBLE を除く）合法な手からでたらめに選ぶ。ときどきだけ、ふつうと同じ手を選ぶ
  */
 
-import { createRandom } from './random.js';
+import { createRandom, hashSeed } from './random.js';
 import { createGameView } from './game-view.js';
 import { TILES, GOALS, CATS, COLORS, BUTTON_POINTS, RAINBOW_POINTS } from './data.js';
 import { OPEN_CELLS, NEIGHBORS, GOAL_CELLS, BORDER } from './board.js';
@@ -133,9 +133,7 @@ function chooseGoals(view, level, rand) {
 // rand を渡さないときの迷い。見えている局面から作るので、同じ局面なら同じ手を選ぶ
 function viewRandom(view) {
     const s = JSON.stringify(view);
-    let h = 2166136261;
-    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-    return createRandom(h >>> 0);
+    return createRandom(hashSeed(s));
 }
 
 // ヒント：自分が操作する番に、CPU（ふつう）が選ぶ操作。ビュー（自分に見えるもの）だけで決める

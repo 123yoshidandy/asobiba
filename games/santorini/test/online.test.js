@@ -11,7 +11,7 @@ describe('オンライン対戦（サントリーニ）', () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['あお', 'あか']);
         await a.send('setSettings', { settings: { gods: true, level: 'easy' } });
-        expect(b.last('lobby').settings).toEqual({ level: 'easy', gods: true });
+        expect(b.last('lobby').settings).toEqual({ level: 'easy', gods: true, clock: 'none' });
         await a.send('start');
         const view = b.last('state').view;
         expect(view.seat).toBe(1);

@@ -4,7 +4,6 @@
  * 時間は、固定の刻み（physics.DT）で game を進める。描画の速さ（requestAnimationFrame）には依存せず、
  * 足りなかった分は、次のフレームで続けて進める（1フレームに進める刻みの数には上限がある）
  * 入力：画面の左半分＝左のフリッパー、右半分＝右のフリッパー。待っているときは、どこを押してもスプリングを引く
- *       キーボード：← と Z（左）・→ と /（右）・Space と ↓（スプリング）・P（一時停止）
  * オンライン（同じシードで制限時間のあいだの得点を競う）：配られたシードのゲームを beginOnline で出す。時間は、始まってから終わるまでの間だけ進める（race.canPlay()）
  *   一時停止・成績・ハイスコアは使わない。1 刻みごとに race.changed()（記録は race が差分で送る）。結果は対戦の終わりに順位の窓で出す
  */
@@ -39,7 +38,6 @@ export default class UI {
         this.onlineLeave = null;        // オンラインの対戦中の「ホーム」（online.js が決める。確認してから部屋を出る）
         this.raceNoted = false;         // オンラインで、終わったことを知らせたか
         this.pointers = new Map();   // pointerId → 'left' | 'right' | 'plunger'
-        this.keys = new Set();
         this.flash = { bumpers: [], slings: [], targets: [], lanes: [] };
         this.shake = 0;
         this.acc = 0;
@@ -139,7 +137,6 @@ export default class UI {
         this.shake = 0;
         this.shown = {};
         this.pointers.clear();
-        this.keys.clear();
         this.acc = 0;
         this.lastInput = performance.now();
         this.showScreen('game');
@@ -364,7 +361,6 @@ export default class UI {
     releaseInputs() {
         for (const role of new Set(this.pointers.values())) this.release(role);
         this.pointers.clear();
-        this.keys.clear();
     }
 
     // 離したときの扱い：フリッパーは下げ、スプリングは、一時停止なら取り消し、ふつうは打ち出す
@@ -395,37 +391,6 @@ export default class UI {
         this.pointers.delete(event.pointerId);
         // 同じ役を押している指がほかに残っていれば、離さない
         if ([...this.pointers.values()].includes(role)) return;
-        this.release(role);
-    }
-
-    keyRole(event) {
-        switch (event.code) {
-            case 'ArrowLeft': case 'KeyZ': return 'left';
-            case 'ArrowRight': case 'Slash': return 'right';
-            case 'Space': case 'ArrowDown': return 'plunger';
-            default: return null;
-        }
-    }
-
-    onKeyDown(event) {
-        if (event.code === 'KeyP' && this.game && !event.repeat && !$('screen-game').hidden && !document.querySelector('dialog[open]')) {
-            this.pause();
-            return;
-        }
-        const role = this.keyRole(event);
-        if (!role || !this.gameActive()) return;
-        event.preventDefault();
-        if (event.repeat || this.keys.has(event.code)) return;
-        this.keys.add(event.code);
-        this.press(role, true);
-    }
-
-    onKeyUp(event) {
-        const role = this.keyRole(event);
-        if (!role) return;
-        if (!$('screen-game').hidden) event.preventDefault();
-        if (!this.keys.delete(event.code)) return;
-        if ([...this.keys].some(code => this.keyRole({ code }) === role)) return;
         this.release(role);
     }
 
@@ -470,8 +435,6 @@ export default class UI {
         field.addEventListener('pointercancel', (e) => this.onPointerUp(e));
         field.addEventListener('lostpointercapture', (e) => this.onPointerUp(e));
         field.addEventListener('contextmenu', (e) => e.preventDefault());
-        document.addEventListener('keydown', (e) => this.onKeyDown(e));
-        document.addEventListener('keyup', (e) => this.onKeyUp(e));
         window.addEventListener('resize', () => this.resize());
         window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 200));
 

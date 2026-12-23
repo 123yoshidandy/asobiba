@@ -3,7 +3,7 @@
     "examples.js": "8d421eb4df046ddf1af283fa96c2c55398243e4c5c614e697bf79f27aee25d09",
     "index.js": "a84f3215afbbcbd202147eb8e994d9da8adf9d6c1ab7354beb2d1522a30c6b36",
     "logic.js": "8e028f4c79e0ebf9606af108f49e1717ac968713c39a7007297149072fc44b8d",
-    "render.js": "b1002bf051b11aace5a66edfa1efef5d1797ae964162c7f17cf4844d0bdb58c9"
+    "render.js": "d423671cb257829a2bae4b0065ed2736fb28e7a62ddccfe9bcf3e567cfcce248"
   },
   "shikaku": {
     "examples.js": "8d2bea54712ba14010bad667631f22146afc9f0f3d0e036a7cbb5e9f23053138",
@@ -46,7 +46,7 @@
     "examples.js": "864a58748b145ff3c790a6dfb41850a5a0aac8730a8e9224e99994831e7b9ec6",
     "index.js": "c864c9c57269843d595b0f1f2c0b94ff4ccf9b8943815fd37d75c2793dfc36c1",
     "logic.js": "76f60dec8764f168ad2ae8c45512ec8ab94d2180db6a91383cc4e7489d7d39ac",
-    "render.js": "bb4a6e6adb9253a82c26cedff4000dd2f171e18b2e6899a0dd895097aed05177",
+    "render.js": "71b334c65a5d90e4fa92c47b52ade6d4e99e304f9ab1eb81ab3b84a550a94977",
     "stages.js": "103aba76ccaefe5515805a4701488c0a0ac1309ebeac517125150fb6e35434df"
   }
 }

@@ -14,7 +14,7 @@
  * やさしい：ほとんど（EASY_SENSIBLE を除く）、取る組・置く場所・向き・トークンの置き場をでたらめに選ぶ。ときどきだけ、ふつうと同じ手を選ぶ
  */
 
-import { createRandom } from './random.js';
+import { createRandom, hashSeed } from './random.js';
 import { createGameView } from './game-view.js';
 import { TILES, ANIMALS, HABITATS } from './tiles.js';
 import { key, parseKey, neighbors, neighbor, opposite, edgeHabitat } from './hex.js';
@@ -262,9 +262,7 @@ function chooseEasy(view, seat, rand) {
 // rand を渡さないときの迷い。見えている局面から作るので、同じ局面なら同じ手を選ぶ
 function viewRandom(view) {
     const s = JSON.stringify(view);
-    let h = 2166136261;
-    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-    return createRandom(h >>> 0);
+    return createRandom(hashSeed(s));
 }
 
 // ヒント：自分の番に、CPU（ふつう）が選ぶ置き方。ビュー（自分に見えるもの）だけで決める
