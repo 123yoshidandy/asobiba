@@ -42,6 +42,7 @@ const app = {
     attemptsSeen: 0,
     revealedRound: null,
     drag: null,
+    armed: null,        // 1回押して、もう一度を待っている操作
     online: null,
     lastTick: 0,
     toastTimer: null,
@@ -100,7 +101,7 @@ function startGame(setup) {
 function beginGame(controller) {
     if (app.controller !== controller) app.controller?.stop();
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
-    Object.assign(app, { controller, view: null, boardKey: null, selected: null, trial: null, found: null, hint: null, anim: null, attemptsSeen: 0, revealedRound: null, newRecord: false });
+    Object.assign(app, { controller, view: null, boardKey: null, selected: null, trial: null, found: null, hint: null, anim: null, attemptsSeen: 0, revealedRound: null, newRecord: false, armed: null });
     hideToast();
     showScene('game');
     update();
@@ -528,7 +529,7 @@ function renderControls(view) {
     if (view.mode === 'solo') {
         if (round.phase === 'solve') {
             controls.innerHTML = `${trialTools(round.moves.length, 'solo')}
-                <div class="row"><button type="button" class="btn btn-secondary" data-action="giveup">あきらめる</button></div>
+                <div class="row"><button type="button" class="btn btn-secondary" data-action="giveup">${app.armed === armKey('giveup') ? 'もう一度であきらめる' : 'あきらめる'}</button></div>
                 <p class="controls-note">ロボットを押して矢印へ。払っても動きます</p>`;
         } else {
             controls.innerHTML = `<div class="row"><button type="button" class="btn btn-primary wide" data-action="next">${view.rounds.length >= view.targetTotal ? '結果へ' : '次の目標'}</button></div>`;
@@ -546,11 +547,16 @@ function renderControls(view) {
         const numbers = [...Array(MAX_BID).keys()].map(i => {
             const count = i + 1;
             const disabled = me.bid !== null && count >= me.bid;
-            return `<button type="button" class="num${count === foundCount ? ' found' : ''}" data-action="declare" data-count="${count}"${disabled ? ' disabled' : ''}>${count}</button>`;
+            return `<button type="button" class="num${count === foundCount ? ' found' : ''}${app.armed === armKey('declare', count) ? ' armed' : ''}" data-action="declare" data-count="${count}"${disabled ? ' disabled' : ''}>${count}</button>`;
         }).join('');
+        const armedCount = numbersArmed(view);
+        const note = armedCount ? `もう一度押すと${armedCount}手で宣言` : me.bid ? `宣言：${me.bid}手。もっと少なくもできます` : '見つけたら手数を押して宣言';
+        // 宣言したあとは、パスではなく「これで決める」（宣言は残る）
+        const passButton = me.bid ? '<button type="button" class="btn btn-secondary small" data-action="pass">これで決める</button>'
+            : `<button type="button" class="btn btn-secondary small" data-action="pass">${app.armed === armKey('pass') ? 'もう一度でパス' : 'パス'}</button>`;
         controls.innerHTML = `${trialTools(trialCount, 'trial')}
             <div class="numpad" role="group" aria-label="手数を宣言">${numbers}</div>
-            <div class="row"><span class="controls-note">${me.bid ? `宣言：${me.bid}手。もっと少なくもできます` : '見つけたら手数を押して宣言'}</span><button type="button" class="btn btn-secondary small" data-action="pass">パス</button></div>`;
+            <div class="row"><span class="controls-note">${note}</span>${passButton}</div>`;
         return;
     }
     if (mode === 'demo') {
@@ -559,7 +565,7 @@ function renderControls(view) {
         controls.innerHTML = `${trialTools(count, 'demo', round.demo.count)}
             <div class="row">
                 ${foundOk ? `<button type="button" class="btn btn-primary" data-action="use-found">試した手順（${app.found.moves.length}手）で実演</button>` : ''}
-                <button type="button" class="btn btn-secondary" data-action="concede">あきらめる</button>
+                <button type="button" class="btn btn-secondary" data-action="concede">${app.armed === armKey('concede') ? 'もう一度であきらめる' : 'あきらめる'}</button>
             </div>
             <p class="controls-note">${count >= round.demo.count ? '手数を使い切りました。「最初から」でやり直せます' : 'ロボットを動かして、目標に止めてください'}</p>`;
         return;
@@ -567,6 +573,31 @@ function renderControls(view) {
     let note = '';
     if (round.phase === 'demo') note = `${escapeHtml(nameOf(view, round.demo.seat))}の実演を待っています`;
     controls.innerHTML = `<p class="controls-note big">${note}</p>`;
+}
+
+// 2回押しの1回目を覚える鍵（目標や実演の人が変わったら、別の鍵になって取り消される）
+function armKey(action, count = '') {
+    const round = app.view?.round;
+    return `${action}:${count}:${round?.number}:${round?.attempts.length}`;
+}
+
+function numbersArmed(view) {
+    for (let count = 1; count <= MAX_BID; count++) {
+        const bid = view.players[view.viewer].bid;
+        if ((bid === null || count < bid) && app.armed === armKey('declare', count)) return count;
+    }
+    return null;
+}
+
+// 同じものを2回押したら true。1回目は表示を変えるだけ
+function pressedTwice(key) {
+    if (app.armed === key) {
+        app.armed = null;
+        return true;
+    }
+    app.armed = key;
+    renderControls(app.view);
+    return false;
 }
 
 // 目標の間：前の目標の宣言・実演と、最短の手数
@@ -599,6 +630,7 @@ function doMove(robot, dir) {
     const view = app.view;
     const mode = interaction(view);
     if (!mode || robot === null || robot === undefined) return;
+    app.armed = null;
     const round = view.round;
     if (mode === 'solo') {
         app.controller.send({ type: 'move', robot, dir });
@@ -817,7 +849,15 @@ function openDialog(dialog) {
 }
 
 function onDialogClose() {
-    if (!document.querySelector('dialog[open]')) app.controller?.resume?.();
+    if (!document.hidden && !document.querySelector('dialog[open]')) app.controller?.resume?.();
+}
+
+// ローカルは、裏に回っている間は時計と CPU を止める（オンラインの時計はサーバーのもの）
+// 窓を開いたまま戻ったときは、窓を閉じたときに再開する
+function onVisibilityChange() {
+    if (app.controller?.isOnline) return;
+    if (document.hidden) app.controller?.pause?.();
+    else onDialogClose();
 }
 
 // ===== 大きさ =====
@@ -873,6 +913,10 @@ function init() {
         const action = button?.dataset.action;
         if (!action || button.disabled) return;
         const controller = app.controller;
+        if (!['declare', 'pass', 'concede', 'giveup'].includes(action) && app.armed) {
+            app.armed = null;
+            if (app.view && app.scene === 'game') renderControls(app.view);
+        }
         switch (action) {
             case 'home': goHome(); break;
             case 'help': openDialog($('#help-dialog')); break;
@@ -887,16 +931,23 @@ function init() {
             case 'close-result': $('#result-dialog').close(); break;
             case 'undo': trialUndo(); break;
             case 'reset': trialReset(); break;
-            case 'giveup': controller?.send({ type: 'giveup' }); break;
+            case 'giveup': if (pressedTwice(armKey('giveup'))) controller?.send({ type: 'giveup' }); break;
             case 'next': controller?.send({ type: 'next' }); break;
-            case 'pass': controller?.send({ type: 'pass' }); break;
-            case 'declare':
-                if (controller?.send({ type: 'declare', count: Number(button.dataset.count) })) music.play('select');
+            case 'pass':
+                if (app.view?.players[app.view.viewer]?.bid || pressedTwice(armKey('pass'))) controller?.send({ type: 'pass' });
                 break;
+            case 'declare': {
+                // 急ぐ場面なので2回目はすぐ受ける。試して見つけた手数は1回でよい
+                const count = Number(button.dataset.count);
+                if (!button.classList.contains('found') && !pressedTwice(armKey('declare', count))) break;
+                app.armed = null;
+                if (controller?.send({ type: 'declare', count })) music.play('select');
+                break;
+            }
             case 'use-found':
                 if (app.found) controller?.send({ type: 'demo', moves: app.found.moves.map(move => [...move]) });
                 break;
-            case 'concede': controller?.send({ type: 'demo', moves: [] }); break;
+            case 'concede': if (pressedTwice(armKey('concede'))) controller?.send({ type: 'demo', moves: [] }); break;
             case 'replay': {
                 const record = LocalGameController.loadRecord();
                 if (record) beginGame(new ReplayController(record, { onUpdate: () => update() }));
@@ -934,6 +985,7 @@ function init() {
     window.addEventListener('resize', () => {
         if (app.view && app.scene === 'game') render();
     });
+    document.addEventListener('visibilitychange', onVisibilityChange);
     // 閉じる前に時計を保存する（続きから、で同じ残り時間から始める）
     window.addEventListener('pagehide', () => {
         if (!app.controller?.isOnline && !app.controller?.isReplay) app.controller?.persist?.();
