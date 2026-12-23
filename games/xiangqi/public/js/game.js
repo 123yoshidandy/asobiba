@@ -12,7 +12,7 @@
  * - 駒を取らないまま120手（双方60手ずつ）が過ぎたら引き分け
  */
 
-import { RED, BLACK, startBoard, legalMoves, legalMovesFrom, inCheck, hasLegalMove, kingSquare, positionKey, pieceChar, coordName, SIDE_NAME, CELLS } from './rules.js';
+import { RED, BLACK, startBoard, legalMoves, legalMovesFrom, pseudoMovesFrom, inCheck, hasLegalMove, kingSquare, positionKey, pieceChar, coordName, SIDE_NAME, CELLS } from './rules.js';
 import { withClock } from './clock-kit.js';
 
 export const PLAYERS = 2;
@@ -21,6 +21,21 @@ const MAX_LOGS = 500;
 const MAX_EVENTS = 150;
 
 export const COMMAND_FIELDS = { move: ['from', 'to'] };
+const DRAW_WARNING_MOVES = 10; // 駒を取らない引き分けまで、残りがこれ以下なら知らせる
+
+// 指せない手の理由（指せるなら null）
+export function moveError(board, from, to) {
+    if (legalMovesFrom(board, from).some(m => m.to === to)) return null;
+    if (!pseudoMovesFrom(board, from, []).includes(to)) return 'その駒はそこへ動けません';
+    return inCheck(board, board[from] >> 3) ? '王手を外せません' : '将を取られるので動かせません';
+}
+
+// 指せる手が1つもない駒を押したときの理由
+export function pieceError(board, from) {
+    if (legalMovesFrom(board, from).length) return null;
+    if (!pseudoMovesFrom(board, from, []).length) return 'その駒は、いまは動けるマスがありません';
+    return inCheck(board, board[from] >> 3) ? 'その駒では王手を外せません' : '将を取られるので、その駒は動かせません';
+}
 
 class Game {
     // players: [{ name, isCPU, cpuLevel }]（赤が先手。赤の席は options.firstSeat、既定は席0）
@@ -131,15 +146,33 @@ class Game {
         this.keys.forEach((k, i) => { if (k === key) at.push(i); });
         if (at.length < 3) return null;
         // 前に同じ局面が出てから今までに指された手（keys[i] は i 手目のあとの局面なので、その次の手から）
-        const from = at.at(-2);
+        const checks = this.checksSince(at.at(-2));
+        if (checks[RED] && !checks[BLACK]) return { winner: BLACK, reason: 'perpetual' };
+        if (checks[BLACK] && !checks[RED]) return { winner: RED, reason: 'perpetual' };
+        return { winner: null, reason: 'repeat' };
+    }
+
+    // from 手目から今までに、それぞれの側が王手をかけ続けたか
+    checksSince(from) {
         const checks = [true, true];
         for (let i = from; i < this.gaveCheck.length; i++) {
             const side = this.seatSide(this.commandSeat(i));
             if (!this.gaveCheck[i]) checks[side] = false;
         }
-        if (checks[RED] && !checks[BLACK]) return { winner: BLACK, reason: 'perpetual' };
-        if (checks[BLACK] && !checks[RED]) return { winner: RED, reason: 'perpetual' };
-        return { winner: null, reason: 'repeat' };
+        return checks;
+    }
+
+    // 引き分け・反則負けが近いことの知らせ（なければ null）
+    warning() {
+        if (this.isOver()) return null;
+        const at = [];
+        this.keys.forEach((k, i) => { if (k === this.keys.at(-1)) at.push(i); });
+        if (at.length === 2) {
+            const checks = this.checksSince(at[0]);
+            return checks[RED] !== checks[BLACK] ? '同じ局面2回目（王手し続けた側が負け）' : '同じ局面2回目（3回で引き分け）';
+        }
+        const left = NO_CAPTURE_LIMIT - this.sinceCapture;
+        return left <= DRAW_WARNING_MOVES ? `あと${left}手で引き分け` : null;
     }
 
     // i 手目（0 始まり）を指した席。赤の席が先手なので、偶数手目が赤の席
