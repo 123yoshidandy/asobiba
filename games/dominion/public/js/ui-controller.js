@@ -336,6 +336,7 @@ class UIController {
         this.view.clearLog();
         this.renderedLogCount = 0;
         this.shownPromptId = null;
+        this.hint = null; // 前の対局のヒントの印を残さない
         this.isResultShown = false;
         this.soundView = null;
         this.picked = null;
