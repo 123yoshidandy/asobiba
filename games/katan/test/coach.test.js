@@ -145,7 +145,7 @@ describe('作戦（状況の説明）', () => {
         expect(story(game, seat)).toBe('盗賊を置いたタイルは資源が出なくなり、そこに建物を持つ人から1枚奪えます。《得点の多い相手のタイルを狙います★》');
         game.players[seat].hand = hand({ wood: 4, sheep: 4 });
         game.pending = { type: 'discard', remaining: { [seat]: 4 } };
-        expect(story(game, seat)).toBe('7が出たとき、手札が8枚以上あると半分を捨てます。《次に建てたい物に使わない資源から、4枚捨てます》');
+        expect(story(game, seat)).toBe('7が出たとき、手札が8枚以上あると半分を捨てます。《次に建てたい物に使わない資源から先に、4枚捨てます》');
     });
 
     it('交換の申し出には、何を渡して何をもらうかと、受けるか断るかを言う', () => {

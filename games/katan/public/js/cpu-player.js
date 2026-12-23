@@ -15,7 +15,7 @@
  */
 
 import {
-    RESOURCES, COSTS, countCards, hasCards, emptyCards, WIN_POINTS
+    RESOURCES, COSTS, countCards, hasCards, emptyCards, WIN_POINTS, BANK_SIZE
 } from './game.js';
 import { GEOMETRY, pips, otherEnd } from './board.js';
 import { createNormalizeLevel } from './cpu-levels.js';
@@ -178,7 +178,7 @@ export function runCpuStep(game, seat = cpuActor(game), level = 'normal') {
 export function chooseCommand(game, seat, mind = SHARP) {
     const pending = game.pendingOf(seat);
     if (pending?.type === 'discard') {
-        return { type: 'discard', cards: chooseDiscard(game, seat, pending.remaining[seat]) };
+        return { type: 'discard', cards: chooseDiscard(game, seat, pending.remaining[seat], mind) };
     }
     if (game.trade && seat !== game.trade.from && !game.trade.responses[seat]) {
         return { type: 'respondTrade', id: game.trade.id, accept: wantsTrade(game, seat, mind) };
@@ -316,7 +316,10 @@ function chooseTurn(game, seat, mind) {
         const cost = target ? COSTS[target.piece] : COSTS.city;
         return { type: 'playDev', card: 'yearOfPlenty', resources: yearOfPlentyPick(game, player, cost) };
     }
-    if (playable.includes('monopoly')) return { type: 'playDev', card: 'monopoly', resource: neededMost(player, target ? COSTS[target.piece] : COSTS.city) };
+    if (playable.includes('monopoly')) {
+        const resource = monopolyPick(game, player, target ? COSTS[target.piece] : COSTS.city);
+        if (resource) return { type: 'playDev', card: 'monopoly', resource };
+    }
     if (playable.includes('roadBuilding') && player.pieces.road > 0 && game.settlementSpots(seat).length === 0 && game.roadSpots(seat).length > 0) {
         return { type: 'playDev', card: 'roadBuilding' };
     }
@@ -439,8 +442,15 @@ function planBankTrade(game, seat, cost) {
     return { give: best(givable, spare), get: best(missing, lack) };
 }
 
-function neededMost(player, cost) {
-    return best(RESOURCES, r => (cost[r] ?? 0) - player.hand[r] + (r === 'ore' || r === 'wheat' ? 0.1 : 0));
+const MONOPOLY_MIN = 3; // 足りない分がそろわないときは、この枚数より少ないうちは独占を持っておく
+
+// 独占する資源（まだ使わないなら null）。ほかの人が持つ合計は、銀行の残りと自分の手札から分かる
+function monopolyPick(game, player, cost) {
+    const held = (r) => BANK_SIZE - game.bank[r] - player.hand[r];
+    const lack = (r) => Math.max(0, (cost[r] ?? 0) - player.hand[r]);
+    const resource = best(RESOURCES, r => held(r) + 2 * Math.min(lack(r), held(r)));
+    const fills = lack(resource) > 0 && held(resource) >= lack(resource);
+    return fills || held(resource) >= MONOPOLY_MIN ? resource : null;
 }
 
 function yearOfPlentyPick(game, player, cost) {
@@ -454,14 +464,19 @@ function yearOfPlentyPick(game, player, cost) {
     return picks;
 }
 
-// ===== 捨て札・交渉 =====
+// ===== 捨て札 =====
 
-function chooseDiscard(game, seat, count) {
+// 次に建てたいものの材料は残して、余っている資源から捨てる。余りで足りなければ、一番多いものから
+function chooseDiscard(game, seat, count, mind) {
     const hand = { ...game.players[seat].hand };
+    const target = buildTarget(game, seat, mind);
+    const cost = target ? COSTS[target.piece] : COSTS.city;
+    const spare = (r) => hand[r] - (cost[r] ?? 0);
     const cards = emptyCards();
-    // 一番多く持っている資源から捨てる（都市に使う小麦・鉄は少し残す）
     for (let i = 0; i < count; i++) {
-        const r = best(RESOURCES.filter(x => hand[x] > 0), x => hand[x] - (x === 'ore' || x === 'wheat' ? 0.5 : 0));
+        const held = RESOURCES.filter(r => hand[r] > 0);
+        const spares = held.filter(r => spare(r) > 0);
+        const r = spares.length ? best(spares, spare) : best(held, x => hand[x]);
         hand[r]--;
         cards[r]++;
     }

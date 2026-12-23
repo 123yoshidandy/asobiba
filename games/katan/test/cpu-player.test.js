@@ -59,6 +59,31 @@ describe('CPU', () => {
         expect(answer({ ore: 3 }, { wood: 1 })).toBe(false);
     });
 
+    it('独占は、ほかの人が持っている資源に使う。だれもほとんど持っていないうちは持っておく', () => {
+        const game = new Game(cpus(2), { seed: 2 });
+        while (game.phase === 'setup') runCpuStep(game);
+        const seat = game.currentPlayerIndex;
+        game.applyCommand(seat, { type: 'roll' });
+        game.pending = null;
+        const cards = (some) => ({ wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0, ...some });
+        game.players[seat].hand = cards();
+        game.players[seat].devCards = [{ type: 'monopoly', turn: 0 }];
+        game.bank = { wood: 19, brick: 19, sheep: 19, wheat: 19, ore: 19 };
+        expect(chooseCommand(game, seat).type).toBe('endTurn');
+        game.bank.sheep = 14;
+        expect(chooseCommand(game, seat)).toEqual({ type: 'playDev', card: 'monopoly', resource: 'sheep' });
+    });
+
+    it('7の捨て札は、次に建てたいものの材料を残して、余っている資源から捨てる', () => {
+        const game = new Game(cpus(2), { seed: 2 });
+        while (game.phase === 'setup') runCpuStep(game);
+        const seat = game.currentPlayerIndex;
+        game.players[seat].pieces = { road: 0, settlement: 0, city: 1 };
+        game.players[seat].hand = { wood: 4, brick: 0, sheep: 0, wheat: 2, ore: 3 };
+        game.pending = { type: 'discard', remaining: { [seat]: 4 } };
+        expect(chooseCommand(game, seat).cards).toEqual({ wood: 4, brick: 0, sheep: 0, wheat: 0, ore: 0 });
+    });
+
     it('交渉には人間が先に答え、CPU は人間がみな答えてから答える', () => {
         const game = new Game([{ name: '人A', isCPU: false }, { name: '人B', isCPU: false }, { name: 'CPU', isCPU: true }], { seed: 2 });
         game.players.forEach(p => { p.isCPU = true; });
