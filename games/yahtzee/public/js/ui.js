@@ -580,7 +580,7 @@ export default class UI {
         const multi = view.players.length > 1;
         const youWon = view.winners.includes(view.you);
         $('#result-title').textContent = !multi ? `${me.total}点`
-            : youWon ? (view.winners.length > 1 ? '同点で勝ち' : 'あなたの勝ち')
+            : youWon ? (view.winners.length > 1 ? (view.winners.length === view.players.length ? '引き分け' : '同点で勝ち') : 'あなたの勝ち')
                 : `${view.winners.map(id => view.players[id].name).join('と')}の勝ち`;
         const record = this.lastRecord;
         $('#result-record').innerHTML = !record ? ''

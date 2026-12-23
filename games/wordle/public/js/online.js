@@ -16,6 +16,7 @@ const VARIANT_LABELS = { hardcore: 'ハードコア' }; // 一覧に出す、部
 export function resultMessage(view, seat) {
     const names = view.winners.map(s => view.players[s].name);
     if (view.winners.length === 0) return `引き分け！ 正解は ${view.secret}`;
+    if (view.winners.length > 1 && view.winners.length === view.players.length) return `引き分け！ 全員が正解（${view.secret}）`;
     if (view.winners.includes(seat)) {
         const others = names.filter((_, i) => view.winners[i] !== seat);
         return others.length === 0 ? '正解！ あなたの勝ち' : `正解！ ${others.join('・')}さんと同着`;

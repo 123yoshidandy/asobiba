@@ -1037,7 +1037,7 @@ export default class UI {
         const s = this.view.state;
         if (!s.final) return;
         const rows = [...s.final].sort((a, b) => b.total - a.total);
-        $('#result-title').textContent = s.winners.includes(this.you) ? 'あなたの勝ち！' : `${this.pname(s.winners[0])}の勝ち`;
+        $('#result-title').textContent = s.winners.length > 1 && s.winners.length === s.players.length ? '引き分け' : s.winners.includes(this.you) ? (s.winners.length > 1 ? '同点で1位' : 'あなたの勝ち！') : `${s.winners.map(i => this.pname(i)).join('と')}の勝ち`;
         $('#result-body').innerHTML = `<ol class="result-list">${rows.map((r, i) => {
             const p = s.players[r.seat];
             const cult = r.cultVp.reduce((a, b) => a + b, 0);

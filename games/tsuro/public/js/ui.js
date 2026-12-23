@@ -393,7 +393,7 @@ export default class UI {
         let text;
         if (view.over) {
             const names = view.winners.map(s => view.players[s].name).join('・');
-            text = view.winners.length === 1 ? (view.winners[0] === view.you ? 'あなたの勝ち' : `${names}の勝ち`) : `引き分け（${names}）`;
+            text = view.winners.length === 1 ? (view.winners[0] === view.you ? 'あなたの勝ち' : `${names}の勝ち`) : view.winners.length === view.players.length ? `引き分け（${names}）` : `${names}が同点で1位`;
         } else if (this.myTurn('place')) text = '縁の印に駒を置く';
         else if (this.myTurn('play')) text = view.moves.every(m => m.out) ? 'どう置いても脱落' : 'タイルを置く';
         else text = `${me.alive ? '' : '脱落　'}${current.name}の番`;
@@ -633,7 +633,7 @@ export default class UI {
         if (!v || !v.over) return;
         this.resultShown = true;
         const names = v.winners.map(s => v.players[s].name).join('・');
-        $('#result-title').textContent = v.winners.length > 1 ? `引き分け` : (v.winners[0] === v.you ? 'あなたの勝ち' : `${names}の勝ち`);
+        $('#result-title').textContent = v.winners.length > 1 ? (v.winners.length === v.players.length ? '引き分け' : v.winners.includes(v.you) ? '同点で1位' : `${names}の勝ち`) : (v.winners[0] === v.you ? 'あなたの勝ち' : `${names}の勝ち`);
         // 勝った人、続いて長く残った順
         const order = [...v.players].sort((a, b) => {
             const wa = v.winners.includes(a.id) ? 1 : 0;
@@ -643,7 +643,7 @@ export default class UI {
         });
         $('#result-list').innerHTML = order.map(p => {
             const won = v.winners.includes(p.id);
-            const note = won ? (v.winners.length > 1 ? '引き分け' : '勝ち') : `${p.outTurn}手目に${p.out === 'edge' ? '盤の外へ' : '衝突'}`;
+            const note = won ? (v.winners.length > 1 ? (v.winners.length === v.players.length ? '引き分け' : '同点で1位') : '勝ち') : `${p.outTurn}手目に${p.out === 'edge' ? '盤の外へ' : '衝突'}`;
             return `<li class="${won ? 'win' : ''}">${dotHtml(p.id)}<span class="name">${escapeHtml(p.name)}</span><span class="note">${note}</span></li>`;
         }).join('');
         $('#result').showModal();
