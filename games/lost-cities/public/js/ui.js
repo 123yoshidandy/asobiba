@@ -411,7 +411,7 @@ export default class UI {
         const view = this.view;
         const me = this.me();
         const rival = view.players[1 - view.you];
-        $('#round-info').innerHTML = `第${view.round}<span class="of">/${view.rounds}</span>ラウンド`;
+        $('#round-info').innerHTML = `第${view.round}<span class="of">/${view.rounds}</span>`; // 「ラウンド」まで入れると、合計が負の2桁どうしのとき帯がはみ出す
         $('#totals').innerHTML = `<span title="あなたの合計">${me.total}</span><span class="vs">対</span><span title="${escapeHtml(rival.name)}の合計">${rival.total}</span>`;
         $('#deck').innerHTML = `${cardBackHtml('mini')}<b>${view.deckCount}</b>`;
     }
