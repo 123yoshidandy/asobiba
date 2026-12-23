@@ -13,6 +13,9 @@
  * - 手札は、いつでも並べ替えられる。1枚だけ上に飛び出させることもできる（相手から見える）
  * - 手札がなくなった人から、あがり。最後の1枚（ババ・ジジ）を持っている人の負け
  *
+ * 設定：ババ抜きのジョーカーは1枚（既定）か2枚。2枚のときも、ジョーカー同士はそろわない。
+ * 残りがジョーカーだけになったら終わりで、ジョーカーを持っている人（1人か2人）の負け
+ *
  * 細かい所は、次のように決めた
  * - 最初に引く人は、シードから決める
  * - 引かれて手札がなくなった人と、引いてそろえて手札がなくなった人が同時に出たら、引かれた人を先のあがりとする
@@ -29,6 +32,10 @@ import { createRandom, shuffle } from './random.js';
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 5;
 export const JOKER = 'JK';
+export const JOKER2 = 'JK2';   // ジョーカーが2枚のときの2枚目（札の名前を重ねないため）
+export const JOKER_CHOICES = [1, 2];
+// 選んだ枚数に直す（知らない値と、項目のない古い保存は1枚）
+export const normalizeJokers = (value) => (Number(value) === 2 ? 2 : 1);
 export const SUITS = ['S', 'H', 'D', 'C'];
 export const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q', 'K'];
 export const DECK = SUITS.flatMap(s => RANKS.map(r => r + s));
@@ -40,7 +47,7 @@ export const COMMAND_FIELDS = { draw: ['index'], arrange: ['order', 'raised'] };
 
 export const rankOf = (card) => card[0];
 export const suitOf = (card) => card[1];
-export const isJoker = (card) => card === JOKER;
+export const isJoker = (card) => card === JOKER || card === JOKER2;
 export const normalizeMode = (mode) => (mode === 'jiji' ? 'jiji' : 'baba');
 // 同じ数字の2枚か（ジョーカーは、どの札ともそろわない）
 export const isPair = (a, b) => !isJoker(a) && !isJoker(b) && rankOf(a) === rankOf(b);
@@ -64,11 +71,12 @@ export function bucketOf(index, count) {
 }
 
 export default class Game {
-    // players: [{ name, isCPU }]、options: { seed, mode }
+    // players: [{ name, isCPU }]、options: { seed, mode, jokers }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
-        this.options = { seed, mode: normalizeMode(options.mode) };
+        const mode = normalizeMode(options.mode);
+        this.options = { seed, mode, jokers: mode === 'baba' ? normalizeJokers(options.jokers) : 1 };
         if (options.cpuLevel !== undefined) this.options.cpuLevel = options.cpuLevel;
         this.mode = this.options.mode;
         this.random = createRandom(seed);
@@ -81,7 +89,8 @@ export default class Game {
         this.raised = this.players.map(() => null);   // 上に飛び出させた札の場所
         this.dirty = this.players.map(() => true);    // 手札が変わってから、まだ並べ方を決めていない（CPU が並べ直す合図）
         this.finished = [];          // あがった順の席
-        this.loser = null;
+        this.loser = null;           // 負けた人の1人目（いなければ null）
+        this.losers = [];            // 負けた人の全員（ジョーカーが2枚のときは2人のこともある）
         this.winners = [];
         this.hidden = null;          // ジジ抜きで伏せて抜いた札（終わるまで、だれにも見せない）
         this.discards = [];          // 捨てた組 [[札, 札], …]
@@ -198,9 +207,10 @@ export default class Game {
         out.forEach(id => this.log(`${names[id]}があがり（${this.finished.indexOf(id) + 1}位）`));
 
         const rest = this.active();
-        this.turn = rest.length > 1 ? this.nextActive(seat) : null;
+        const over = this.settled();
+        this.turn = over ? null : this.nextActive(seat);
         this.emit({ type: 'draw', seat, from, index, card, pair, partnerAt: pair ? partnerAt : null, out });
-        if (rest.length <= 1) this.endGame(rest[0] ?? null);
+        if (over) this.endGame(rest);
         return true;
     }
 
@@ -232,9 +242,15 @@ export default class Game {
 
     // ---- 進行 ----
 
+    // 終わりか：札を持つ人が1人以下か、残りがジョーカーだけ
+    settled() {
+        const rest = this.active();
+        return rest.length <= 1 || rest.every(id => this.players[id].hand.every(isJoker));
+    }
+
     deal(count) {
         const deck = [...DECK];
-        if (this.mode === 'baba') deck.push(JOKER);
+        if (this.mode === 'baba') deck.push(...[JOKER, JOKER2].slice(0, this.options.jokers));
         shuffle(deck, this.random);
         if (this.mode === 'jiji') this.hidden = deck.pop();
         deck.forEach((card, i) => this.players[i % count].hand.push(card));
@@ -250,20 +266,24 @@ export default class Game {
         this.players.filter(p => p.hand.length === 0).forEach(p => this.finished.push(p.id));
         const rest = this.active();
         const first = rest[Math.floor(this.random() * rest.length)] ?? null;
-        this.turn = rest.length > 1 ? first : null;
+        const over = this.settled();
+        this.turn = over ? null : first;
         this.log(`${MODES[this.mode]}を始めます`);
         this.emit({ type: 'discard', pairs });
-        if (rest.length <= 1) this.endGame(rest[0] ?? null);
+        if (over) this.endGame(rest);
     }
 
-    endGame(loser) {
+    // losers：札が残った席
+    endGame(losers) {
         this.phase = 'end';
         this.turn = null;
-        this.loser = loser;
+        this.losers = [...losers];
+        this.loser = losers[0] ?? null;
+        const loser = this.loser;
         this.winners = [...this.finished];
         const last = loser === null ? null : this.players[loser].hand[0] ?? null;
-        this.emit({ type: 'end', loser, order: [...this.finished], last, hidden: this.hidden });
-        if (loser !== null) this.log(`${this.players[loser].name}に${this.mode === 'jiji' ? 'ジジ' : 'ババ'}が残りました`);
+        this.emit({ type: 'end', loser, losers: [...losers], order: [...this.finished], last, hidden: this.hidden });
+        if (loser !== null) this.log(`${losers.map(id => this.players[id].name).join('と')}に${this.mode === 'jiji' ? 'ジジ' : 'ババ'}が残りました`);
     }
 
     // ---- 道具 ----
@@ -288,6 +308,8 @@ export default class Game {
             lastPair: this.discards.at(-1) ?? null,
             finished: [...this.finished],
             loser: this.loser,
+            losers: [...this.losers],
+            jokers: this.options.jokers,
             players: this.players.map(p => ({
                 id: p.id, name: p.name, isCPU: p.isCPU, count: p.hand.length, raised: this.raised[p.id],
                 place: this.finished.includes(p.id) ? this.finished.indexOf(p.id) + 1 : null,
