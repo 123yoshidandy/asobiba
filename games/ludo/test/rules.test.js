@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
     createState, target, legalMoves, capturesAt, applyMove, ringOf, isSafeRing, RING, GOAL, YARD, SEAT_COLORS
 } from '../public/js/rules.js';
+import { needsConfirm } from '../public/js/art.js';
 
 const state2 = () => createState({ n: 2, first: 0 }); // 席0＝赤（色0）、席1＝黄（色2）
 
@@ -64,5 +65,22 @@ describe('取る', () => {
         s.pieces[1][0] = 52;
         expect(capturesAt(s, 0, 52)).toEqual([]);
         expect(capturesAt(s, 1, 40)).toEqual([]); // 黄の 40 は外周 14、赤の 40 は外周 40：別のマス
+    });
+});
+
+describe('押し間違えやすい駒', () => {
+    const players = pieces => [{ color: 0, pieces }, { color: 2, pieces: [YARD, YARD, YARD, YARD] }];
+    const moves = (...list) => list.map(([piece, from]) => ({ piece, from }));
+
+    it('別のマスの動かせる駒が2マス以内にあれば、確かめる', () => {
+        const near = players([1, 3, YARD, YARD]);
+        expect(needsConfirm(near, 0, moves([0, 1], [1, 3]), 0)).toBe(true);
+        expect(needsConfirm(near, 0, moves([0, 1], [1, 3]), 1)).toBe(true);
+    });
+
+    it('離れている・同じマス・動かせない駒しか近くにないときは、確かめない', () => {
+        expect(needsConfirm(players([1, 30, YARD, YARD]), 0, moves([0, 1], [1, 30]), 0)).toBe(false);
+        expect(needsConfirm(players([1, 1, YARD, YARD]), 0, moves([0, 1], [1, 1]), 0)).toBe(false);
+        expect(needsConfirm(players([1, 2, 30, YARD]), 0, moves([0, 1], [2, 30]), 0)).toBe(false);
     });
 });

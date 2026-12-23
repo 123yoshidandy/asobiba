@@ -49,6 +49,7 @@ export default class UI {
         this.controller = null;
         this.view = null;
         this.hint = null;         // ヒント { seq, key }
+        this.picked = null;       // 1回押して、まだ動かしていない駒 { seq, piece }
         this.resultShown = false;
         this.resultTimer = null;  // 結果の表示の予約（Motion.afterIdle の取り消し）
         this.autoTimer = null;    // 動かせる駒が1つだけのときの自動の手
@@ -166,6 +167,7 @@ export default class UI {
         $('board').addEventListener('click', e => {
             const pc = e.target.closest('.pc');
             if (pc) this.onPieceTap(Number(pc.dataset.seat), Number(pc.dataset.piece));
+            else this.unpick();
         });
         $('dice').addEventListener('click', () => this.roll());
         $('actions').addEventListener('click', e => {
@@ -243,6 +245,7 @@ export default class UI {
         this.resultShown = view.over;
         this.lastSeq = view.eventSeq;
         this.hint = null;
+        this.picked = null;
         this.log = [];
         $('callout').classList.remove('show');
         $('screen-title').hidden = true;
@@ -272,6 +275,7 @@ export default class UI {
         const view = this.controller.getView();
         this.view = view;
         if (this.hint && this.hint.seq !== view.eventSeq) this.hint = null;
+        if (this.picked && this.picked.seq !== view.eventSeq) this.picked = null;
         $('hint').disabled = !(this.myRoll || this.myMove);
         $('hint').hidden = Boolean(this.controller?.isOnline); // ヒントはローカル対戦だけ
         this.collectLog(view);
@@ -323,14 +327,17 @@ export default class UI {
         const movable = new Set(v.moves.map(m => `${v.seat},${m.piece}`));
         const ghosts = [];
         const seen = new Set();
-        v.moves.forEach(m => {
+        // 選んだ駒があるときは、その行き先だけを出す
+        const shown = this.picked ? v.moves.filter(m => m.piece === this.picked.piece) : v.moves;
+        shown.forEach(m => {
             const [x, y] = art.pointOf(v.players[v.seat].color, m.to, m.piece);
             const key = `${x},${y}`;
             if (seen.has(key)) return;
             seen.add(key);
             ghosts.push({ x, y, capture: m.captures > 0 });
         });
-        art.drawPieces($('board'), v.players, { movable, ghosts, recommended: this.hint?.key ?? null });
+        const selected = this.picked ? `${v.seat},${this.picked.piece}` : null;
+        art.drawPieces($('board'), v.players, { movable, ghosts, selected, recommended: this.hint?.key ?? null });
         $('board-wrap').dataset.mode = this.myMove ? 'pick' : 'view';
     }
 
@@ -347,7 +354,7 @@ export default class UI {
         } else if (v.over) {
             actions.innerHTML = '<button class="btn secondary big" data-act="result">結果</button>';
         } else if (v.phase === 'move' && v.current === v.seat) {
-            actions.innerHTML = `<span class="aim"><b>${v.dice}</b> が出た。光っている駒を押そう</span>`;
+            actions.innerHTML = `<span class="aim"><b>${v.dice}</b> が出た。${this.picked ? 'もう一度押すと動きます' : '光っている駒を押そう'}</span>`;
         } else {
             actions.innerHTML = `<span class="aim">${escapeHtml(this.nameOf(v.current))}が${v.phase === 'roll' ? '振っています…' : '駒を選んでいます…'}</span>`;
         }
@@ -435,17 +442,37 @@ export default class UI {
             return;
         }
         if (!v.moves.some(m => m.piece === piece)) {
+            this.unpick();
             music.play('error');
             this.toast('その駒は動かせません');
             return;
         }
+        // ほかの動かせる駒が近いときは、1回目は選ぶだけ。同じ駒をもう一度押すと動く
+        if (this.picked?.piece !== piece && art.needsConfirm(v.players, v.seat, v.moves, piece)) {
+            music.play('select');
+            this.picked = { seq: v.eventSeq, piece };
+            this.renderPick();
+            return;
+        }
         this.sendMove(piece);
+    }
+
+    unpick() {
+        if (!this.picked) return;
+        this.picked = null;
+        this.renderPick();
+    }
+
+    renderPick() {
+        this.renderBoard();
+        this.renderBottom(false);
     }
 
     sendMove(piece) {
         clearTimeout(this.autoTimer);
         this.autoTimer = null;
         this.hint = null;
+        this.picked = null;
         this.controller.send({ type: 'move', piece });
     }
 

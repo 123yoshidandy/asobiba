@@ -72,6 +72,23 @@ export function layoutPieces(players) {
     return list;
 }
 
+// 押し間違えやすいほど近いと見なす距離（マス）。隣・斜め・1マスあけまで
+export const NEAR_DISTANCE = 2;
+
+// 駒 piece を押したとき、近くに「動かすと結果が違う」ほかの動かせる駒があるか
+// 同じマス（from が同じ）の駒は、どれを動かしても同じなので数えない
+export function needsConfirm(players, seat, moves, piece) {
+    const from = moves.find(m => m.piece === piece)?.from;
+    const items = layoutPieces(players).filter(item => item.seat === seat);
+    const self = items.find(item => item.piece === piece);
+    if (from === undefined || !self) return false;
+    return moves.some(m => {
+        if (m.from === from) return false;
+        const other = items.find(item => item.piece === m.piece);
+        return Math.hypot(other.x - self.x, other.y - self.y) <= NEAR_DISTANCE;
+    });
+}
+
 // 駒の模様（白い図形）
 function markShape(color, r) {
     switch (color) {
@@ -149,7 +166,7 @@ export function drawBoard(svg, colors) {
 }
 
 // 駒の層の更新（駒ごとに同じ要素を使い回すので、位置が変わると滑るように動く）
-// opts: { movable: Set（動かせる駒 "seat,piece"）, recommended: "seat,piece" か null, ghosts: [{x,y}]（行き先）, fresh: Set（動いた駒） }
+// opts: { movable: Set（動かせる駒 "seat,piece"）, recommended: "seat,piece" か null, selected: 1回押して選んだ駒 "seat,piece" か null, ghosts: [{x,y}]（行き先）, fresh: Set（動いた駒） }
 export function drawPieces(svg, players, opts = {}) {
     const layer = svg.querySelector('.pieces');
     const ghosts = svg.querySelector('.ghosts');
@@ -165,7 +182,7 @@ export function drawPieces(svg, players, opts = {}) {
             el.innerHTML = `<g class="pc-in">${tokenMarkup(players[item.seat].color)}</g><circle class="pc-hit" r="0.55"/><circle class="pc-pulse" r="0.5"/>`;
             layer.appendChild(el);
         }
-        el.setAttribute('class', ['pc', movable.has(key) ? 'movable' : '', opts.recommended === key ? 'recommended' : '', opts.fresh?.has(key) ? 'fresh' : ''].filter(Boolean).join(' '));
+        el.setAttribute('class', ['pc', movable.has(key) ? 'movable' : '', opts.recommended === key ? 'recommended' : '', opts.selected === key ? 'selected' : '', opts.fresh?.has(key) ? 'fresh' : ''].filter(Boolean).join(' '));
         el.style.transform = `translate(${item.x}px, ${item.y}px)`;
         el.firstElementChild.style.transform = `scale(${item.scale})`;
     });

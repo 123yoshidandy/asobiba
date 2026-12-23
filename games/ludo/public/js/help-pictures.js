@@ -36,7 +36,7 @@ const SCENES = {
     move: () => `<div class="pic">${panel(
         labeled(boardSvg({ px: 150, viewBox: '0 3.5 8 4', players: [one(0, [1, YARD, YARD, YARD])], colors: [0], ghosts: [pointOf(0, 5)] }), '4つ先へ') + arrow + die(4, '4が出た'))}${caption([
         '出た目の数だけ、<b>時計まわり</b>に好きな駒を進める',
-        '動かせる駒が光るので、押して動かす'
+        '動かせる駒が光るので、押して動かす（近い駒どうしは2回押す）'
     ])}</div>`,
 
     // 取る：ぴったり着くと、相手の駒は陣地へ
