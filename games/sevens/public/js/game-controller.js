@@ -5,7 +5,7 @@
  */
 
 import Game from './game.js';
-import { createGameView } from './game-view.js';
+import { createGameView, isResting } from './game-view.js';
 import { runCpuStep, cpuActors, normalizeLevel, PROFILES } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
@@ -14,6 +14,7 @@ import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 const CPU_DELAY_MS = [550, 950];   // CPU が出すまでの間（毎回少しずつ違う）
 // 直前の出来事を見せる分だけ、余分に待つ
 const AFTER_MS = { deal: 700, joker: 600, pass: 300, out: 900, finish: 500 };
+const RESTING_DELAY_MS = 180;   // 人が上がるか脱落したあとは、CPU どうしの続きを早く進める
 const SAVE_KEY = 'sevens.save';
 
 const saveSlot = createSaveSlot(SAVE_KEY, {
@@ -76,7 +77,8 @@ export default class LocalGameController {
         if (cpuActors(this.game).length === 0) return;
         const [min, max] = CPU_DELAY_MS;
         const last = this.game.events.at(-1)?.type;
-        const delay = min + Math.random() * (max - min) + (AFTER_MS[last] ?? 0);
+        const delay = isResting(this.game.publicState(), this.humanSeat) ? RESTING_DELAY_MS
+            : min + Math.random() * (max - min) + (AFTER_MS[last] ?? 0);
         if (this.stallGuard.stopped(this.game)) return;
         this.cancelCpu = Motion.afterIdle(() => {
             const before = this.game.commands.length;

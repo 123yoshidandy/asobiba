@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game, { DECK, JOKER, MAX_PASSES, PASS_CHOICES, FIRST_CARD, openSlots, legalMoves, frontier, beyond, sortCards } from '../public/js/game.js';
-import { createGameView } from '../public/js/game-view.js';
+import { isResting, createGameView } from '../public/js/game-view.js';
 import { players, makeGame, setup, playToEnd, snapshot, SEVENS } from './helpers.js';
 
 describe('配る', () => {
@@ -295,5 +295,13 @@ describe('ルールの組み合わせ', () => {
                 }
             }
         }
+    });
+});
+
+describe('上がるか脱落したあとは、見ているだけ', () => {
+    it('遊んでいる間と観戦は false、上がり・脱落は true', () => {
+        const state = { players: [{ status: 'play' }, { status: 'done' }, { status: 'out' }] };
+        expect([0, 1, 2].map(seat => isResting(state, seat))).toEqual([false, true, true]);
+        expect(isResting(state, null)).toBe(false);
     });
 });
