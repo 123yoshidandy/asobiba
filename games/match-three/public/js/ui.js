@@ -136,6 +136,7 @@ export default class UI {
         this.paused = false;
         this.busy = false;
         this.resultShown = false;
+        this.outcome = null;
         this.selected = null;
         this.drag = null;
         this.shown = {};
@@ -208,6 +209,19 @@ export default class UI {
         save('resume', { seed: g.seed, mode: g.mode, stage: g.stage, log: g.log, clock: Math.round(this.clock) });
     }
 
+    // 終わった時点で記録する（消える動きや結果の窓を待たずに戻っても残る）。オンラインは数えない
+    record() {
+        if (this.outcome || this.isOnline) return;
+        const game = this.game;
+        const result = summaryOf(game);
+        const { best } = recordGame(this.stats, result);
+        save('stats', this.stats);
+        save('resume', null);
+        const outcome = game.mode === 'mission' ? (game.outcome === 'cleared' ? 'win' : 'loss') : null;
+        recordResult({ game: GAME, id: `${GAME}-${game.seed}-${game.mode}-${game.stage}-${this.started}`, outcome });
+        this.outcome = { result, best };
+    }
+
     finish() {
         if (this.resultShown || !this.game) return;
         this.resultShown = true;
@@ -219,12 +233,8 @@ export default class UI {
             this.toast('終了！ ほかの人を待っています');
             return;
         }
-        const result = summaryOf(game);
-        const { best } = recordGame(this.stats, result);
-        save('stats', this.stats);
-        save('resume', null);
-        const outcome = game.mode === 'mission' ? (game.outcome === 'cleared' ? 'win' : 'loss') : null;
-        recordResult({ game: GAME, id: `${GAME}-${game.seed}-${game.mode}-${game.stage}-${this.started}`, outcome });
+        this.record();
+        const { result, best } = this.outcome;
 
         let title;
         const rows = [];
@@ -284,6 +294,7 @@ export default class UI {
         const game = this.game;
         if (!game || game.over) return;
         applyCommand(game, { type: 'end', t: TIME_LIMIT_MS });
+        this.record();
         this.clock = TIME_LIMIT_MS;
         this.updateHud();
         this.clearSelection();
@@ -651,6 +662,7 @@ export default class UI {
         const token = this.token;
         const t = game.mode === 'time' ? Math.round(this.clock) : null;
         const result = applyCommand(game, { type: 'move', x1, y1, x2, y2, t });
+        if (game.over) this.record();
         await this.animate(result.events);
         if (token !== this.token) return;
         this.syncBoard();
