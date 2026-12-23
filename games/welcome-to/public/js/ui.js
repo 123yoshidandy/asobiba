@@ -473,6 +473,7 @@ export default class UI {
         this.markHint();
         if (before) this.animateUpdate(prev, view, before);
 
+        if (view.phase === 'end') this.recordLocalResult(view); // 勝敗は、結果の窓を待たずに記録する（窓が出る前に戻っても残る）
         if (view.phase === 'end' && !this.resultShown) {
             this.resultShown = true;
             const controller = this.controller;

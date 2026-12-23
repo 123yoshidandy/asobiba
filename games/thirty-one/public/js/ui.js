@@ -292,6 +292,7 @@ export default class UI {
     onUpdate() {
         if (!this.controller) return;
         this.view = this.controller.getView();
+        this.recordLocalResult(this.view); // 勝敗は、結果の窓を待たずに記録する（窓が出る前に戻っても残る）
         this.collectLogs();
         this.playSound();
         this.render();

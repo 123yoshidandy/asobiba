@@ -395,6 +395,7 @@ export default class UI {
     // 描いたあと：終わったら結果を出す
     afterRender() {
         if (this.view.phase === 'end' && !$('#result').open) {
+            this.recordLocalResult(this.view); // 勝敗は、結果の窓を待たずに記録する（窓が出る前に戻っても残る）
             this.resultTimer?.();
             this.resultTimer = Motion.afterIdle(() => {
                 this.resultTimer = null;

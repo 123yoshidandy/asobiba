@@ -372,6 +372,7 @@ export default class UI {
         this.markHint();
         if ($('#log').open) this.renderLog();
         if (moved) this.animateMotion(view, before);
+        if (view.season === 'end') this.recordLocalResult(view); // 勝敗は、結果の窓を待たずに記録する（窓が出る前に戻っても残る）
         // 結果の画面は、最後の手の動きが終わってから出す
         if (view.season === 'end' && !this.resultTimer && !$('#result').open) {
             this.resultTimer = Motion.afterIdle(() => this.showResult(), RESULT_DELAY_MS);
