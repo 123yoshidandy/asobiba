@@ -23,6 +23,7 @@ const SETTINGS_KEY = 'coup.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 const RESULT_DELAY_MS = 900;
 const FLOAT_MS = 1100;
+const ANSWER_GUARD_MS = 600; // 答えの欄が変わった直後は、二度押しで次の窓まで答えないように受け付けない
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -55,6 +56,8 @@ export default class UI {
         this.exchangePick = [];     // 交換で残す札（pool の位置）
         this.exchangeKey = null;    // 交換の画面を開いた番
         this.resultTimer = null;
+        this.answerKey = null;      // いま出している答えの欄の局面
+        this.answerGuardUntil = 0;  // これより前の click では答えない
         $('#symbols').innerHTML = symbolsSvg();
         this.bindStatic();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
@@ -120,6 +123,8 @@ export default class UI {
         this.selecting = null;
         this.armed = null;
         this.exchangeKey = null;
+        this.answerKey = null;
+        this.answerGuardUntil = 0;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         this.lastSeq = this.controller.getView().events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は動かさない
@@ -220,6 +225,12 @@ export default class UI {
             const button = event.target.closest('button');
             if (!button || button.disabled) return;
             const { action, answer, role } = button.dataset;
+            if ('fast' in button.dataset) {
+                this.controller?.fastForward?.();
+                return this.render();
+            }
+            // キーボード（detail が 0）は、二度押しにならないので待たせない
+            if (answer && event.detail > 0 && performance.now() < this.answerGuardUntil) return;
             if (action) return this.chooseAction(action);
             if (answer === 'block') return this.send({ type: 'block', role });
             if (answer) this.send({ type: answer });
@@ -382,9 +393,10 @@ export default class UI {
         }
     }
 
-    // 札の並び：伏せた札のあとに、失った札（表）
+    // 札の並び：伏せた札（終局したら表）のあとに、失った札
     cardsHtml(p, size) {
-        return [...Array.from({ length: p.cardCount }, () => backHtml(size)), ...p.lost.map(r => cardHtml(r, { cls: `${size} lost` }))].join('');
+        const open = this.view.winner !== null && p.hand;
+        return [...(open ? p.hand.map(r => cardHtml(r, { cls: size })) : Array.from({ length: p.cardCount }, () => backHtml(size))), ...p.lost.map(r => cardHtml(r, { cls: `${size} lost` }))].join('');
     }
 
     renderOpponents(view) {
@@ -423,12 +435,28 @@ export default class UI {
         let note = '';
         const me = view.you;
         if (view.winner !== null) note = '';
-        else if (view.phase === 'action') note = view.current === me ? (this.selecting ? '相手を選ぶ' : this.armed ? 'もう一度押すと決まります' : 'あなたの番') : `${name(view.current)}の番`;
-        else if (view.phase === 'lose') note = view.loser === me ? (this.armed ? 'もう一度押すと失います' : '失う札を選ぶ') : `${name(view.loser)}が失う札を選んでいます`;
+        else if (view.phase === 'action') note = view.current === me ? (this.selecting ? '相手を選ぶ' : this.armed ? 'もう一度押すと決まります' : view.players[me].coins >= 10 ? '10コイン以上：クーのみ' : 'あなたの番') : `${name(view.current)}の番`;
+        else if (view.phase === 'lose') {
+            const reason = this.loseReason(view);
+            note = view.loser === me ? `${reason ? `${reason}、` : ''}${this.armed ? 'もう一度押すと失います' : '失う札を選ぶ'}` : `${name(view.loser)}が失う札を選んでいます`;
+        }
         else if (view.phase === 'exchange') note = t.actor === me ? '' : `${name(t.actor)}が交換しています`;
         else if (view.waiting.includes(me)) note = view.phase === 'block' ? 'ブロックする？' : 'チャレンジする？';
-        const last = this.logHistory.at(-1) ?? '';
-        $('#stage').innerHTML = `<div class="st-main">${main}</div>${note ? `<div class="st-note">${note}</div>` : ''}<div class="st-log">${escapeHtml(last)}</div>`;
+        const lines = this.logHistory.slice(-3).map(text => `<div class="st-log">${escapeHtml(text)}</div>`).join('');
+        $('#stage').innerHTML = `<div class="st-main">${main}</div>${note ? `<div class="st-note">${note}</div>` : ''}${lines}`;
+    }
+
+    // 失う札を選ぶ理由（チャレンジの結果、クー、暗殺）
+    loseReason(view) {
+        for (let i = view.events.length - 1; i >= 0; i--) {
+            const e = view.events[i];
+            if (e.type === 'turn' || (e.type === 'lose' && e.seat === view.loser)) break;
+            if (e.type !== 'challenge') continue;
+            if (e.success && e.claimant === view.loser) return 'はったりを見破られて';
+            if (!e.success && e.seat === view.loser) return 'チャレンジに失敗して';
+        }
+        const t = view.turn;
+        return t && t.target === view.loser ? `${escapeHtml(view.players[t.actor].name)}の${ACTIONS[t.action].name}で` : '';
     }
 
     renderMe(view) {
@@ -456,23 +484,33 @@ export default class UI {
         if (this.renderEndActions()) return;
         const me = view.players[view.you];
         let html = '';
-        if (view.winner !== null || !me.alive) {
+        if (view.winner === null && !me.alive && !this.controller.isOnline) {
+            const fast = this.controller.fast;
+            html = `<div class="answer"><button type="button" class="btn primary" data-end="again">もう一度</button><button type="button" class="btn secondary" data-fast ${fast ? 'disabled' : ''}>${fast ? '早送り中' : '早送り'}</button></div>`;
+        } else if (view.winner !== null || !me.alive) {
             html = '';
         } else if (this.myPrompt('action')) {
             html = `<div class="act-grid">${ACTION_ORDER.map(key => {
                 const a = ACTIONS[key];
                 const ok = view.legalActions.includes(key);
                 const armed = this.armed?.value === key;
-                const sub = armed ? 'もう一度押す' : a.claim ? ROLES[a.claim].name : (a.cost ? `${a.cost}コイン` : '');
+                const subs = armed ? ['もう一度押す'] : [a.claim ? ROLES[a.claim].name : '', a.cost ? `${a.cost}コイン` : ''].filter(Boolean);
                 const style = a.claim ? ` style="--rc:${ROLES[a.claim].color}"` : '';
                 return `<button class="act ${a.claim ? 'claim' : ''} ${this.selecting === key || armed ? 'selected' : ''}" data-action="${key}"${style} ${ok ? '' : 'disabled'}>
-                    <span>${a.name}</span>${sub ? `<small>${sub}</small>` : ''}</button>`;
+                    <span>${a.name}</span>${subs.map(s => `<small>${s}</small>`).join('')}</button>`;
             }).join('')}</div>`;
         } else if (view.waiting.includes(me.id) && (view.phase === 'challengeAction' || view.phase === 'challengeBlock')) {
             html = '<div class="answer"><button class="btn danger" data-answer="challenge">チャレンジ</button><button class="btn secondary" data-answer="allow">通す</button></div>';
         } else if (view.waiting.includes(me.id) && view.phase === 'block') {
             const roles = ACTIONS[view.turn.action].blockers;
             html = `<div class="answer">${roles.map(r => `<button class="btn block" style="--rc:${ROLES[r].color}" data-answer="block" data-role="${r}">${ROLES[r].name}でブロック</button>`).join('')}<button class="btn secondary" data-answer="allow">通す</button></div>`;
+        }
+        if (html.includes('data-answer')) {
+            const key = `${view.turnNumber}:${view.phase}`;
+            if (key !== this.answerKey) {
+                this.answerKey = key;
+                this.answerGuardUntil = performance.now() + ANSWER_GUARD_MS;
+            }
         }
         $('#actions').innerHTML = html;
     }
@@ -502,7 +540,12 @@ export default class UI {
     renderExchange() {
         const need = this.view.players[this.view.you].cardCount;
         $('#exchange').querySelector('h2').textContent = `交換：残す札を${need}枚`;
-        $('#exchange-cards').innerHTML = this.exchangePool().map((role, i) => cardHtml(role, { cls: `big ${this.exchangePick.includes(i) ? 'picked' : ''}`, attrs: `data-index="${i}"` })).join('');
+        const held = this.view.players[this.view.you].hand.length;
+        $('#exchange-cards').innerHTML = this.exchangePool().map((role, i) => `<span class="pick-slot">${cardHtml(role, { cls: `big ${this.exchangePick.includes(i) ? 'picked' : ''}`, attrs: `data-index="${i}"` })}<small>${i < held ? '' : '引いた'}</small></span>`).join('');
+        // 盤が隠れるので、表になった札の枚数をここにも出す
+        const lost = this.view.players.flatMap(p => p.lost);
+        const shown = ROLE_ORDER.map(r => [r, lost.filter(x => x === r).length]).filter(([, n]) => n).map(([r, n]) => `${ROLES[r].name}${n}`);
+        $('#exchange-lost').textContent = `表になった札：${shown.join('・') || 'なし'}`;
         $('#exchange-ok').disabled = this.exchangePick.length !== need;
     }
 
@@ -524,7 +567,8 @@ export default class UI {
     // id はシードから作る（同じ対戦を2回数えない）
     recordLocalResult(view) {
         const controller = this.controller;
-        if (!controller || controller.isOnline || !view || view.winner === null) return;
+        // 人が脱落したら、終局を待たずに負けとして記録する（途中で「もう一度」を押せるため）
+        if (!controller || controller.isOnline || !view || (view.winner === null && view.players[view.you]?.alive !== false)) return;
         if (view.players.filter(player => !player.isCPU).length !== 1) return;
         const id = `${GAME}-${controller.game.options.seed}`;
         if (this.recordedId === id) return;
