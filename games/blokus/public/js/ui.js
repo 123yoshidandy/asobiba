@@ -124,6 +124,16 @@ export default class UI {
         this.begin(controller);
     }
 
+    // 待った（CPU 戦だけ）：直前の自分の手の前に戻して、画面を描き直す
+    undo() {
+        if (this.controller?.isOnline || !this.controller?.undo()) return;
+        this.resultTimer();
+        this.shownResult = null;
+        this.selected = null;
+        this.begin(this.controller);
+        music.play('cancel');
+    }
+
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     begin(controller) {
         if (this.controller !== controller) this.stopGame();
@@ -199,6 +209,7 @@ export default class UI {
             music.play('select');
             this.turnPiece(flipOrient);
         });
+        $('#undo').addEventListener('click', () => this.undo());
         $('#hint').addEventListener('click', () => this.showHint());
         $('#cancel').addEventListener('click', () => {
             this.selected = null;
@@ -379,6 +390,8 @@ export default class UI {
     render() {
         if (!this.controller) return;
         this.view = this.controller.getView();
+        $('#undo').disabled = !this.view.canUndo;
+        $('#undo').hidden = Boolean(this.controller?.isOnline); // 待ったはローカル対戦だけ
         $('#hint').hidden = Boolean(this.controller.isOnline); // ヒントはローカル対戦だけ
         $('#place').classList.remove('recommended');
         const v = this.view;

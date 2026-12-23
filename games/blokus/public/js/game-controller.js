@@ -44,7 +44,9 @@ export default class LocalGameController {
     }
 
     getView() {
-        return createGameView(this.game, this.humanSeat);
+        const view = createGameView(this.game, this.humanSeat);
+        view.canUndo = this.undoLength() !== null;
+        return view;
     }
 
     send(command) {
@@ -64,6 +66,26 @@ export default class LocalGameController {
             this.listeners.onError?.(this.game.lastError ?? 'その操作はできません');
             return false;
         }
+        this.afterChange();
+        return true;
+    }
+
+    // 待ったで残す記録の長さ（自分の直前の手の前まで。そのあとの CPU の手もまとめて戻す）。戻せないなら null
+    undoLength() {
+        const commands = this.game.commands;
+        for (let i = commands.length - 1; i >= 0; i--) {
+            if (commands[i].playerId === this.humanSeat) return i;
+        }
+        return null;
+    }
+
+    undo() {
+        const keep = this.undoLength();
+        if (keep === null) return false;
+        this.cancelCpu?.();
+        this.cancelCpu = null;
+        const { players, options, commands } = this.game.persist();
+        this.game = Game.replay(players, options, commands.slice(0, keep));
         this.afterChange();
         return true;
     }

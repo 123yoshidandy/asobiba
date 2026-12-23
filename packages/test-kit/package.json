@@ -7,6 +7,7 @@
     "./online.js": "./online.js",
     "./picker.js": "./picker.js",
     "./resume.js": "./resume.js",
+    "./undo.js": "./undo.js",
     "./hint.js": "./hint.js"
   },
   "dependencies": {

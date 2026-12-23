@@ -142,6 +142,7 @@ export default class UI {
             help.showModal();
         });
         help.addEventListener('close', () => this.controller?.resume());
+        $('undo').addEventListener('click', () => this.undo());
         $('hint').addEventListener('click', () => this.showHint());
         $('open-log').addEventListener('click', () => this.showLog());
         document.querySelectorAll('dialog').forEach(d => {
@@ -223,6 +224,14 @@ export default class UI {
         }));
     }
 
+    // 待った（CPU 戦だけ）：直前の自分の手の前に戻して、画面を描き直す
+    undo() {
+        if (this.controller?.isOnline || !this.controller?.undo()) return;
+        $('result').close();
+        this.begin(this.controller);
+        music.play('cancel');
+    }
+
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     begin(controller) {
         this.cancelResult?.();
@@ -271,6 +280,8 @@ export default class UI {
         this.renderMarbles(still);
         this.renderMarks();
         this.playSounds(view);
+        $('undo').disabled = !view.canUndo;
+        $('undo').hidden = Boolean(this.controller?.isOnline); // 待ったはローカル対戦だけ
         $('hint').hidden = Boolean(this.controller?.isOnline); // ヒントはローカル対戦だけ
         if (view.over && !this.resultShown) {
             this.resultShown = true;

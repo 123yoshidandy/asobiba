@@ -131,6 +131,13 @@ export default class UI {
         this.beginGame(controller);
     }
 
+    // 待った（CPU 戦だけ）：直前の自分の手の前に戻して、画面を描き直す
+    undo() {
+        if (this.controller?.isOnline || !this.controller?.undo()) return;
+        this.beginGame(this.controller);
+        music.play('cancel');
+    }
+
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     beginGame(controller) {
         if (this.controller !== controller) this.stopGame();
@@ -214,6 +221,7 @@ export default class UI {
         $('#look').addEventListener('click', () => $('#result').close());
         $('#result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
         $('#home').addEventListener('click', () => this.goHome());
+        $('#undo').addEventListener('click', () => this.undo());
         $('#hint').addEventListener('click', () => this.showHint());
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
         // 遊び方・記録を開いている間は、CPU を止める
@@ -515,6 +523,8 @@ export default class UI {
         const view = this.controller.getView();
         this.view = view;
         if (!this.myTurn()) this.sel = null;
+        $('#undo').disabled = !view.canUndo;
+        $('#undo').hidden = Boolean(this.controller?.isOnline); // 待ったはローカル対戦だけ
         $('#hint').hidden = Boolean(this.controller?.isOnline); // ヒントはローカル対戦だけ
         $('#hint').disabled = !this.myTurn();
         if (this.sel?.kind === 'board' && !this.movableCells().has(this.sel.cell)) this.sel = null;

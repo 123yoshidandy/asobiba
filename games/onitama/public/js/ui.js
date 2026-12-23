@@ -112,6 +112,13 @@ export default class UI {
         this.toast(message);
     }
 
+    // 待った（CPU 戦だけ）：直前の自分の手の前に戻して、画面を描き直す
+    undo() {
+        if (this.controller?.isOnline || !this.controller?.undo()) return;
+        this.beginGame(this.controller);
+        music.play('cancel');
+    }
+
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     beginGame(controller) {
         if (this.controller !== controller) this.controller?.stop();
@@ -170,6 +177,7 @@ export default class UI {
         $('#result-board').addEventListener('click', () => $('#result').close());
         // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
         $('#home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle()));
+        $('#undo').addEventListener('click', () => this.undo());
         $('#hint').addEventListener('click', () => this.showHint());
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
@@ -296,7 +304,7 @@ export default class UI {
             <h3>引き分け</h3>
             <p>同じ局面（盤・手札・脇・手番）が3回目に現れたら千日手で引き分け。300手で決着がつかないときも引き分けです。</p>
             <h3>操作</h3>
-            <p>自分の駒を押すと、行ける先が光ります。光るマスを押すと動きます。先にカードを押すと、そのカードの動きだけが光ります。2枚のどちらでも行けるマスでは、使うカードを押して選びます。</p>
+            <p>自分の駒を押すと、行ける先が光ります。光るマスを押すと動きます。先にカードを押すと、そのカードの動きだけが光ります。2枚のどちらでも行けるマスでは、使うカードを押して選びます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
             <h3 data-tab="動きのカード">動きのカード（16枚）</h3>
             <ul class="card-list">${cards}</ul>`;
     }
@@ -323,6 +331,8 @@ export default class UI {
         this.view = view;
         if (!this.myTurn()) this.clearSelection();
         $('#hint').disabled = !this.myTurn();
+        $('#undo').disabled = !view.canUndo;
+        $('#undo').hidden = Boolean(this.controller?.isOnline); // 待ったはローカル対戦だけ
         $('#hint').hidden = Boolean(this.controller?.isOnline); // ヒントはローカル対戦だけ
         this.playEvents(view, prev);
         this.renderStatus(view);

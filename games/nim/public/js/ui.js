@@ -138,6 +138,17 @@ export default class UI {
         this.begin(controller);
     }
 
+    // 待った（CPU 戦だけ）：直前の自分の手の前に戻して、画面を描き直す
+    undo() {
+        if (this.controller?.isOnline || !this.controller?.undo()) return;
+        this.resultTimer?.();
+        this.resultTimer = null;
+        this.clearTimers();
+        $('#result').close();
+        this.begin(this.controller);
+        music.play('cancel');
+    }
+
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     begin(controller) {
         if (this.controller !== controller) this.stopGame();
@@ -219,6 +230,7 @@ export default class UI {
         $('#home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle())); // オンラインは確かめてから部屋を出る
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
+        $('#undo').addEventListener('click', () => this.undo());
         $('#hint').addEventListener('click', () => this.showHint());
         $('#open-records').addEventListener('click', () => this.showRecords());
 
@@ -502,6 +514,8 @@ export default class UI {
 
     render() {
         if (!this.view) return;
+        $('#undo').disabled = !this.view.canUndo;
+        $('#undo').hidden = Boolean(this.controller?.isOnline); // 待ったはローカル対戦だけ
         $('#hint').hidden = Boolean(this.controller?.isOnline); // ヒントはローカル対戦だけ
         this.renderTop();
         this.renderBoard();

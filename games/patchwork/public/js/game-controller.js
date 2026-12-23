@@ -57,7 +57,9 @@ export default class LocalGameController {
     }
 
     getView() {
-        return createGameView(this.game, this.humanSeat);
+        const view = createGameView(this.game, this.humanSeat);
+        view.canUndo = this.undoLength() !== null;
+        return view;
     }
 
     // ヒント：人の番なら、おすすめの手（操作）を返す。状態は変えない
@@ -71,6 +73,25 @@ export default class LocalGameController {
             this.listeners.onError?.(this.game.lastError);
             return false;
         }
+        this.afterMove();
+        return true;
+    }
+
+    // 待ったで残す記録の長さ（自分の直前の手の前まで。そのあとの CPU の手もまとめて戻す）。戻せないなら null
+    undoLength() {
+        const commands = this.game.commands;
+        for (let i = commands.length - 1; i >= 0; i--) {
+            if (commands[i].seat === this.humanSeat) return i;
+        }
+        return null;
+    }
+
+    undo() {
+        const keep = this.undoLength();
+        if (keep === null) return false;
+        this.cancelCpu();
+        const { players, seed } = this.setup;
+        this.game = Game.replay(players, { seed }, this.game.commands.slice(0, keep));
         this.afterMove();
         return true;
     }
