@@ -213,3 +213,12 @@ describe('オンライン対戦の部屋（ドミニオン）', () => {
         expect(b.last('state').view.phase).toBe('action');
     });
 });
+
+describe('操作の種類の確かめ', () => {
+    it('Object.prototype の名前の種類は、不明な操作として断る', () => {
+        for (const type of ['constructor', '__proto__', 'toString']) {
+            const reject = (message) => { throw new Error(`reject: ${message}`); };
+            expect(() => game.actions.command({ game: {}, seat: 0, message: { command: { type } }, reject })).toThrow('reject: 不明な操作です');
+        }
+    });
+});

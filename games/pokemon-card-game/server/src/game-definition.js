@@ -48,7 +48,7 @@ export default {
     actions: {
         command({ game, seat, message, reject }) {
             const command = message.command;
-            const fields = command && typeof command === 'object' ? COMMAND_FIELDS[command.type] : null;
+            const fields = command && typeof command === 'object' && Object.hasOwn(COMMAND_FIELDS, command.type) ? COMMAND_FIELDS[command.type] : null;
             if (!fields) return reject('不明な操作です');
             // 記録する項目だけに絞る
             const accepted = { type: command.type, ...Object.fromEntries(fields.map(field => [field, command[field]])) };
