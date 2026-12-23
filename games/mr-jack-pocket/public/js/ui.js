@@ -24,6 +24,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'mr-jack-pocket.settings';
 const RESULT_DELAY_MS = 1400;
@@ -75,7 +76,7 @@ export default class UI {
             cpuStepDelayMs: CPU_ACTION_DELAY_MS,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),

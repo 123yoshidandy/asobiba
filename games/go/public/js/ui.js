@@ -25,6 +25,7 @@ import * as Motion from './motion/motion.js';
 import { symbolsSvg, stoneSvg, boardBaseSvg, boardExtent, pointXY, stoneAt, MARGIN } from './art.js';
 import { pic } from './help-pictures.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'go.settings';
 const RESULT_DELAY_MS = 700;
@@ -94,7 +95,8 @@ export default class UI {
             maxPlayers: PLAYERS,
             settings: [
                 { key: 'size', label: '盤の大きさ', options: [{ value: '9', label: '9路' }, { value: '13', label: '13路' }, { value: '19', label: '19路' }] },
-                { key: 'clock', label: '持ち時間', options: CLOCK_OPTIONS }
+                { key: 'clock', label: '持ち時間', options: CLOCK_OPTIONS },
+                cpuLevelSetting()
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),

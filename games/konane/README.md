@@ -76,6 +76,8 @@ netplay-kit の「サーバーがゲームを進める型」。2人で、足り�
 - 接続先は、サイト直下の `online-url.js` に1か所だけ書く。`public/js/online-config.js` にはゲーム名（`konane`）だけがある
 - テストは `test/online.test.js`（test-kit の `testOnline` と、黒の席・盤の広さ・取り除きから動きまでの流れ）
 
+CPU の強さ（やさしい・ふつう・つよい。はじめは「ふつう」）は、ロビーで選ぶ。抜けた席を引き継いだ CPU にも効く。
+
 ## 開発
 
 素の HTML / CSS / JavaScript（ES Modules）。ビルドはない。

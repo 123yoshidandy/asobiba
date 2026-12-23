@@ -19,6 +19,7 @@ import { symbolsSvg, cardHtml, cardBackHtml, geishaHtml, chipHtml, actionTokenHt
 import * as Motion from './motion/motion.js';
 import { captureAnchors, playEvents } from './animator.js';
 import { notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const CPU_NAME = 'CPU1';
 const ROUND_DIALOG_DELAY_MS = 1100;
@@ -57,7 +58,7 @@ export default class UI {
             cpuStepDelayMs: 800,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
             onError: (message) => {

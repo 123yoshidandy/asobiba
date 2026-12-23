@@ -91,6 +91,8 @@ netplay-kit の「サーバーがゲームを進める型」。2人で、足り�
 - 接続先は `public/js/online-config.js`。サーバーの入口は `server/src/handler.js`（`?game=hex` で呼ばれる）
 - テストは `test/online.test.js`（test-kit の `testOnline` と、スワップの流れ）
 
+CPU の強さ（やさしい・ふつう・つよい。はじめは「ふつう」）は、ロビーで選ぶ。抜けた席を引き継いだ CPU にも効く。
+
 ## 開発
 
 素の HTML / CSS / JavaScript（ES Modules）。ビルドはない。

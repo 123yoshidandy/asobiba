@@ -26,6 +26,7 @@ import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } fro
 import BoardView, { HAZARD_COLORS, TEEPEE_COLORS, posOf, pawnPositions } from './board-view.js';
 import RailView from './rail-view.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'great-western-trail.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
@@ -168,7 +169,7 @@ export default class UI {
             cpuStepDelayMs: 560,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onUpdate(),
             onError: (message) => {

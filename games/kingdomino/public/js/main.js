@@ -16,6 +16,7 @@ import { getServerUrl } from './online-config.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 import { notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const HUMAN_NAME = () => currentUser() || 'あなた';
@@ -161,7 +162,8 @@ const online = new NetplayLobby({
     maxPlayers: MAX_PLAYERS,
     settings: [
         { key: 'middleKingdom', label: '中王国', options: [{ value: false, label: 'なし' }, { value: true, label: 'あり' }] },
-        { key: 'harmony', label: '調和', options: [{ value: false, label: 'なし' }, { value: true, label: 'あり' }] }
+        { key: 'harmony', label: '調和', options: [{ value: false, label: 'なし' }, { value: true, label: 'あり' }] },
+        cpuLevelSetting()
     ],
     onStart: (controller) => beginGame(controller),
     onUpdate: () => update(),

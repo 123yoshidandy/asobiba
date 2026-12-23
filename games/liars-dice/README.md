@@ -75,3 +75,5 @@ netplay-kit の「サーバーがゲームを進める型」。2〜5人で、足
 - 入口とロビーの画面は、netplay-kit の `netplay-lobby.js`（`public/js/netplay/` の写し。ここでは直さない）
 - 接続先の URL は、リポジトリ直下の `online-url.js` に1か所だけ書く（`public/js/online-config.js` はゲーム名だけ）。空のあいだは、公開したページで「オンラインで遊ぶ」を出さない
 - テストは `test/online.test.js`（test-kit の `testOnline` で、部屋の作成・開始・終局まで・再接続・退出を確かめる）
+
+CPU の強さ（やさしい・ふつう・つよい。はじめは「ふつう」）は、ロビーで選ぶ。抜けた席を引き継いだ CPU にも効く。

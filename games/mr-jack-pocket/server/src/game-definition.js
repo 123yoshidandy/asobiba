@@ -11,19 +11,24 @@
 
 import Game, { COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
-import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
+import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
+import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
 const sanitize = (game, seat, since) => createGameView(game, seat, { since: since ?? 0 });
+
+const level = levelSettings(normalizeLevel);
 
 export default {
     minPlayers: 2,
     maxPlayers: 2,
     allowCpu: true,
 
-    // シードは共通部品の乱数から作る。部屋の CPU は「ふつう」で打つ
-    create: ({ players, random }) => new Game(
-        players.map(p => ({ ...p, cpuLevel: p.isCPU ? 'normal' : null })),
+    // ロビーで CPU の強さを選ぶ
+    settings: level,
+
+    // シードは共通部品の乱数から作る。部屋の CPU の強さは、ロビーで選ぶ
+    create: ({ players, settings, random }) => new Game(
+        level.players(players, settings),
         { seed: Math.floor(random() * 2 ** 32) }
     ),
 
@@ -54,6 +59,6 @@ export default {
         progress: (game) => game.commands.length
     },
 
-    // 対戦中に部屋を出た人の席は、CPU（ふつう）が代わりに続ける。切断は戻ってくるかもしれないので待つ
-    onPlayerGone: cpuTakesOver({ cpuLevel: 'normal' })
+    // 対戦中に部屋を出た人の席は、CPU（ロビーで選んだ強さ）が代わりに続ける。切断は戻ってくるかもしれないので待つ
+    onPlayerGone: level.takeover()
 };

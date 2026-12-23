@@ -18,6 +18,7 @@ import { helpHtml, titleArtHtml } from './help.js';
 import * as Motion from './motion/motion.js';
 import { measure, animate } from './animator.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'modern-art.settings';
 const DIALOG_DELAY_MS = 250;   // 動き終わってから、結果を出すまでの間
@@ -63,7 +64,7 @@ export default class UI {
             cpuStepDelayMs: 800,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
             onError: (message) => {

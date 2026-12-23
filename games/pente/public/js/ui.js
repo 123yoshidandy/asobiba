@@ -21,6 +21,7 @@ import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'pente.settings';
 const RESULT_DELAY_MS = 1300;
@@ -87,7 +88,7 @@ export default class UI {
             cpuStepDelayMs: 700,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [{ key: 'restrict', label: '先手の制限', options: [{ value: 'none', label: 'なし' }, { value: 'tournament', label: 'あり' }] }],
+            settings: [{ key: 'restrict', label: '先手の制限', options: [{ value: 'none', label: 'なし' }, { value: 'tournament', label: 'あり' }] }, cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),

@@ -17,6 +17,7 @@ import { pic } from './help-pictures.js';
 import * as Motion from './motion/motion.js';
 import { measure, animate, dealHand } from './animator.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'mahjong.settings';
 const NAMES = ['あなた', '下家', '対面', '上家'];
@@ -63,7 +64,7 @@ export default class UI {
             cpuStepDelayMs: 600,
             minPlayers: PLAYER_COUNT,
             maxPlayers: PLAYER_COUNT,
-            settings: [{ key: 'length', label: '長さ', options: [{ value: 'east', label: '東風戦' }, { value: 'south', label: '半荘戦' }] }],
+            settings: [{ key: 'length', label: '長さ', options: [{ value: 'east', label: '東風戦' }, { value: 'south', label: '半荘戦' }] }, cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
             onError: (message) => {

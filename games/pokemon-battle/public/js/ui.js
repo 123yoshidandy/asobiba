@@ -21,6 +21,7 @@ import { currentUser, recordResult } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 import { createSeed } from './random.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 // オンラインのコントローラーを、画面が使うローカルの形（send(seat, command)・canControl(seat) など）に合わせる
 // オンラインでは自分の席だけを動かす。ヒントはない
@@ -103,6 +104,7 @@ export default class UI {
         });
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。足りない席は CPU
         this.online = new NetplayLobby({
+            settings: [cpuLevelSetting()],
             title: 'ポケモン6対6タクティクス',
             game: GAME,
             serverUrl: getServerUrl(),
