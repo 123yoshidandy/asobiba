@@ -155,8 +155,10 @@ export default class Game {
         this.clues--;
         this.clueLog.push({ turn: this.turn, giver: seat, target, kind, value, touched, newly, fireworks: [...this.fireworks] });
         this.lastMove = { type: 'clue', seat, target, kind, value, touched };
+        // 指した札の位置（左から何枚目か）も記録に残す
+        const positions = touched.map(order => this.hands[target].indexOf(order) + 1).join('・');
         this.record(seat, { type: 'clue', target, kind, value },
-            `${this.players[seat].name} → ${this.players[target].name}：「${clueText(kind, value)}」`);
+            `${this.players[seat].name} → ${this.players[target].name}：「${clueText(kind, value)}」（左から${positions}枚目）`);
         this.endTurn();
         return true;
     }

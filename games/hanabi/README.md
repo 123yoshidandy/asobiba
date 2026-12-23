@@ -53,6 +53,12 @@ npm run cpu-match    # CPU 同士の点数を測る（node scripts/cpu-match.mjs
 - 最初の手番の人はランダム
 - 新しく引いた札は手札の右に入る（一番左が一番古い札）
 
+## 画面
+
+- 自分の前の手より後に受けたヒントで指された札には、自分が打つまで「新」（初めて指された）か「指」の印が残る。記録には指した位置（左から何枚目か）も残る
+- 相手の札を押すと、色のボタンで指される札に「色」、数字のボタンで指される札に「数」が付く
+- 何も選んでいないときは、ボタンの場所に前の手を出す。終局したら自分の手札を表にする
+
 ## CPU
 
 `public/js/cpu-player.js`。協力ゲームなので、強さを抑えるのではなく、人が読みやすい決まった約束事で動く（遊び方の画面にも書いた）。
@@ -79,7 +85,7 @@ CPU 同士の点数（`npm run cpu-match`、各 300 試合）：
 | ファイル | 内容 |
 |---|---|
 | `public/js/game.js` | ルールと状態（DOM に依存しない）。操作は `applyCommand(seat, command)` に通し、`Game.replay` で記録から作り直せる |
-| `public/js/game-view.js` | ビュー（自分の手札は中身を隠し、ヒントで分かったことだけ。山札は枚数だけ） |
+| `public/js/game-view.js` | ビュー（自分の手札は終局まで中身を隠し、ヒントで分かったことだけ。山札は枚数だけ） |
 | `public/js/cpu-player.js` | CPU |
 | `public/js/game-controller.js` | ローカル対戦のコントローラー（`getView()` / `send(command)`）。途中経過の保存 |
 | `public/js/main.js` | 画面と入力 |
