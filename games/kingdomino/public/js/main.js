@@ -15,6 +15,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
+import { notifyBrokenSave } from './safe-storage.js';
 
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const HUMAN_NAME = () => currentUser() || 'あなた';
@@ -115,7 +116,7 @@ function renderTitle() {
     for (const b of document.querySelectorAll('#count-select button')) b.classList.toggle('on', Number(b.dataset.value) === app.settings.count);
     for (const b of document.querySelectorAll('#level-select button')) b.classList.toggle('on', b.dataset.value === app.settings.level);
     for (const b of document.querySelectorAll('#rule-select button')) b.classList.toggle('on', !!app.settings.rules[b.dataset.rule]);
-    $('#resume-button').hidden = !LocalGameController.loadSaved();
+    $('#resume-button').hidden = !LocalGameController.peekSaved();
     $('#online-button').hidden = !online.available;
 }
 
@@ -605,6 +606,10 @@ function init() {
     $('#resume-button').addEventListener('click', () => {
         const saved = LocalGameController.loadSaved();
         if (saved) startGame(saved);
+        else {
+            notifyBrokenSave();
+            renderTitle();
+        }
     });
     $('#play').addEventListener('click', onPlayClick);
 

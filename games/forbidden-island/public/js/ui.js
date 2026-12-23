@@ -4,7 +4,7 @@
  * 島のマスを押すと移動する。「補強」「特技」や特別なカードを選ぶと、押せる場所が光り、押すとその操作になる
  */
 
-import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { MIN_PLAYERS, MAX_PLAYERS, END_REASONS, FLOODED } from './game.js';
 import { TILES, TREASURES, TREASURE_KEYS, ROLE, LEVELS, RISES, SPECIALS, MAX_WATER, FLOOD_RATES, HAND_LIMIT, FOOLS, isTreasureCard, cardName } from './data.js';
 import { islandHtml, titleArtHtml, treasureIcon, pawnHtml, viewGame } from './board.js';
@@ -14,7 +14,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 
 // オンラインのコントローラーを、画面が使うローカルの形（send(seat, command)・canControl(seat) など）に合わせる
 // オンラインでは自分の席だけを動かす。ヒントと待ったはない
@@ -153,6 +153,10 @@ export default class UI {
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startWith(saved);
+            else {
+                notifyBrokenSave();
+                this.renderTitle();
+            }
         });
         $('open-help-title').addEventListener('click', () => this.openHelp());
         $('online-button').addEventListener('click', () => this.online.open());
@@ -165,7 +169,7 @@ export default class UI {
         mark('rise', 'rise');
         $('rise-note').textContent = `水位：${RISES.find(r => r.value === this.settings.rise).note}（始まりは水位${LEVELS[this.settings.level].water + this.settings.rise}）`;
         mark('mode', 'mode');
-        $('resume').hidden = !loadSavedGame();
+        $('resume').hidden = !peekSavedGame();
         $('online-button').hidden = !this.online.available;
     }
 

@@ -3,7 +3,7 @@
  * 画面はビューだけを見て描く。操作はコントローラーの send(seat, command) に渡す
  */
 
-import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import {
     LOCATIONS, NEIGHBORS, DIST, MONSTER_KEYS, ITEMS, COLORS, COLOR_NAMES, HERO, MONSTER, VILLAGERS, PERK_CARDS, PERK, LEVELS, TERROR_MAX, MONSTER_CARDS, SPECIAL_EVENTS
@@ -16,7 +16,7 @@ import * as Motion from './motion/motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { recordResult } from './netplay/user-stats.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 
 // オンラインのコントローラーを、画面が使うローカルの形（send(seat, command)・canControl(seat) など）に合わせる
 // オンラインでは自分の席だけを動かす。ヒント・任せる処理はない
@@ -163,6 +163,10 @@ export default class UI {
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startWith(saved);
+            else {
+                notifyBrokenSave();
+                this.renderTitle();
+            }
         });
         $('open-help-title').addEventListener('click', () => this.openHelp());
         $('online-button').addEventListener('click', () => this.online.open());
@@ -174,7 +178,7 @@ export default class UI {
         mark('level', 'level');
         mark('mode', 'mode');
         $('mode-row').classList.toggle('off', this.settings.count === 1);
-        $('resume').hidden = !loadSavedGame();
+        $('resume').hidden = !peekSavedGame();
         $('online-button').hidden = !this.online.available;
     }
 
