@@ -72,9 +72,17 @@ describe('詰めチェスの画面', () => {
         play(wrongMove());
         expect(message()).toContain('詰みません');
         expect(page.element('#tsume-undo').disabled).toBe(false);
-        expect(page.pending()).toBe(0);
+        // 黒の逃れる手を見せる前に戻すと、待ちが消える
+        expect(page.pending()).toBe(1);
         page.click('#tsume-board', { sq: ui.problem.k.slice(0, 2) });
         expect(ui.selected).toBeNull();
+        page.click('#tsume-undo');
+        expect(ui.pos.fen()).toBe(before);
+        expect(page.pending()).toBe(0);
+        // 見せたあとでも戻せる
+        play(wrongMove());
+        while (page.tick());
+        expect(message()).toContain('戻せます');
         page.click('#tsume-undo');
         expect(ui.pos.fen()).toBe(before);
         expect(page.element('#tsume-undo').disabled).toBe(true);
