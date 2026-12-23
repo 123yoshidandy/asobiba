@@ -13,7 +13,9 @@ const PLAY_MS = 360;
 const COLLECT_MS = 420;
 
 const $ = selector => document.querySelector(selector);
-const seatEl = seat => $(`#seat-${seat}`);
+// 画面の場所は、見ている人の席を下（seat-0）にして回す（オンラインでは席が0とは限らない）
+export const slotOf = (view, seat) => (seat - (view.seat ?? 0) + 4) % 4;
+const seatEl = (view, seat) => $(`#seat-${slotOf(view, seat)}`);
 
 // カードの大きさは --cw（px）で決まるので、位置と一緒に覚える
 function info(el) {
@@ -31,7 +33,7 @@ export function measure(view) {
     });
     const seats = new Map();
     [0, 1, 2, 3].forEach(s => {
-        const rect = Motion.rectOf(seatEl(s));
+        const rect = Motion.rectOf(seatEl(view, s));
         if (rect) seats.set(s, rect);
     });
     const center = [...document.querySelectorAll('#center .trick-cards .card')].map(info).filter(Boolean);
@@ -54,12 +56,12 @@ export function animate(before, prev, view, fresh) {
             flyPlay(before, view, e);
         } else if (e.type === 'trick') {
             // 取った人（竜は渡された人）の席へ、中央の札が飛ぶ
-            const to = seatEl(e.to ?? e.seat);
+            const to = seatEl(view, e.to ?? e.seat);
             before.center.forEach((c, i) => {
                 if (to) Motion.fly(c.rect, to, { content: c.el, duration: COLLECT_MS, delay: 100 + i * 40, lift: false });
             });
         } else if (e.type === 'call') {
-            Motion.popIn(seatEl(e.seat)?.querySelector('.call'), { duration: 300 });
+            Motion.popIn(seatEl(view, e.seat)?.querySelector('.call'), { duration: 300 });
         }
     }
     if (fresh.some(e => e.type === 'roundEnd')) document.querySelectorAll('#scoreboard b').forEach(el => Motion.pulse(el, { duration: 400 }));
