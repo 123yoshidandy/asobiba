@@ -11,7 +11,7 @@
  * - CPU は始めるときに、シード付きの乱数で解き終わる時刻を決める。対戦中に抜けた人の席は、その時点から CPU が解く
  */
 
-import { createRace, applyRaceCommand, raceView, scheduleCpu, finishIfDone, nextIndex, standings, defaultRaceSettings, RACE_COUNTS } from './race.js';
+import { createRace, applyRaceCommand, raceView, scheduleCpu, finishIfDone, nextIndex, standings, endByTimeLimit, defaultRaceSettings, RACE_COUNTS } from './race.js';
 import { getType, DIFFICULTY_IDS } from './puzzles/registry.js';
 import { normalizeLevel } from './cpu-player.js';
 
@@ -61,7 +61,7 @@ export function createRaceDefinition({ GameError }) {
         // 制限時間を過ぎたら、その時点の順位で終える（Lambda はタイマーを持たないので、届いたメッセージのたびに確かめる）
         deadline: (game) => (game.phase === 'playing' ? game.endsAt : null),
         onDeadline(ctx) {
-            ctx.game.phase = 'end';
+            endByTimeLimit(ctx.game);
         },
 
         // CPU は解き終わる時刻を始めに決めるので、ふだんは打たない
