@@ -14,7 +14,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
     return {
         you: seat,
         players: game.players.map(p => ({
-            id: p.id, name: p.name, isCPU: p.isCPU, vp: p.vp, silver: p.silver, workers: p.workers,
+            id: p.id, name: p.name, isCPU: p.isCPU, vp: p.vp, vpFrom: { ...p.vpFrom }, silver: p.silver, workers: p.workers,
             storage: [...p.storage], goods: { ...p.goods }, sold: { ...p.sold }, bonuses: [...p.bonuses],
             estate: [...p.estate], dice: [...p.dice], used: [...p.used], track: p.track, stamp: p.stamp
         })),

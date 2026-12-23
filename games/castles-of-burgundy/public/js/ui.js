@@ -7,6 +7,7 @@
 
 import { CELLS, TILES, KINDS, KIND_ORDER, BUILDINGS, BUILDING_ORDER, KNOWLEDGE, GOODS, PHASES, ROUNDS, REGION_POINTS, PHASE_BONUS, SELL_POINTS, COLOR_BONUS, STORAGE } from './data.js';
 import { workersNeeded, placeProblem, knowledgeOf } from './rules.js';
+const VP_FROM_NAME = { region: '地域', color: '色', animal: '家畜', sell: '売却', building: '見張り塔' };
 import { tileName, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
@@ -109,6 +110,7 @@ export default class UI {
         this.resultTimer = null;
         this.autoTimer = null;
         this.choose = null;
+        this.armed = null;  // 1回押して、もう一度で決まる操作
         $('#symbols').innerHTML = symbolsSvg();
         this.bindStatic();
         // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
@@ -179,6 +181,7 @@ export default class UI {
         this.hint = null; // 前の対局のヒントの印を残さない
         this.view = null;
         this.sel = { die: null, storage: null, buy: false };
+        this.armed = null;
         this.tab = 'board';
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
@@ -264,6 +267,7 @@ export default class UI {
         $('#tabs').addEventListener('click', (event) => {
             const button = event.target.closest('[data-tab]');
             if (!button) return;
+            this.armed = null;
             this.tab = button.dataset.tab;
             this.render();
         });
@@ -296,6 +300,29 @@ export default class UI {
         const ok = this.controller?.send(command);
         if (ok) this.sel = { die: null, storage: null, buy: false };
         return ok;
+    }
+
+    // 1回目は説明を出し、同じものをもう一度押したら true
+    confirm(key, message) {
+        if (this.armed === key) {
+            this.armed = null;
+            return true;
+        }
+        this.armed = key;
+        this.render();
+        this.toast(message);
+        return false;
+    }
+
+    // その行動ができない理由（規則の判定と同じ数え方）。できるなら ''
+    dieProblem(type, target, kind) {
+        if (this.dieOptions(type, target, kind).length) return '';
+        const me = this.me();
+        if (this.top()) return '今の効果では、できません';
+        const dice = [0, 1].filter(i => !me.used[i] && (this.sel.die === null || this.sel.die === i));
+        if (!dice.length) return 'ダイスは使い切りました';
+        const short = Math.min(...dice.map(i => workersNeeded(me, me.dice[i], target, type, kind))) - me.workers;
+        return `労働者があと${short}足りません`;
     }
 
     // ---- 判定 ----
@@ -387,14 +414,18 @@ export default class UI {
         const tile = depot === -1 ? v.black[slot] : v.depots[depot][slot].tile;
         if (tile === null || tile === undefined) return;
         if (this.sel.buy) {
-            if (depot !== -1 && !knowledgeOf(this.me()).has(6)) return this.toast(tileText(tile));
+            if (depot !== -1 && !knowledgeOf(this.me()).has(6)) return this.toast(`買えるのは黒の区域だけです。${tileText(tile)}`);
+            if (!this.confirm(`buy:${depot}:${slot}:${tile}`, `${tileText(tile)}（もう一度押すと買う）`)) return;
             return this.withDiscard(discard => this.send({ type: 'buy', depot, slot, ...discard }));
         }
-        if (depot === -1) return this.toast(tileText(tile));
+        if (!this.myTurn()) return this.toast(tileText(tile));
+        if (depot === -1) return this.toast(`黒の区域は「買う」で取ります。${tileText(tile)}`);
         const top = this.top();
-        if (top?.kind === 'pick' && !top.kinds.includes(TILES[tile].kind)) return this.toast(tileText(tile));
+        if (top?.kind === 'pick' && !top.kinds.includes(TILES[tile].kind)) return this.toast(`この効果では取れません。${tileText(tile)}`);
         const options = this.dieOptions('take', depot + 1);
-        if (!options.length) return this.toast(tileText(tile));
+        if (!options.length) return this.toast(`${this.dieProblem('take', depot + 1)}。${tileText(tile)}`);
+        const cost = options[0].cost ? `労働者${options[0].cost}。` : '';
+        if (!this.confirm(`take:${depot}:${slot}:${tile}:${options[0].die}`, `${tileText(tile)}（${cost}もう一度押すと取る）`)) return;
         this.withDiscard(discard => this.send({ type: 'take', die: options[0].die, depot, slot, ...discard }));
     }
 
@@ -416,12 +447,13 @@ export default class UI {
 
     onCell(cell) {
         if (!this.myTurn() || this.sel.storage === null) return;
+        this.armed = null;
         const tile = this.sel.storage;
         const me = this.me();
         const why = placeProblem(me, tile, cell);
         if (why) return this.toast(why);
         const options = this.dieOptions('place', CELLS[cell].die, TILES[tile].kind);
-        if (!options.length) return this.toast('使えるダイスがありません');
+        if (!options.length) return this.toast(this.dieProblem('place', CELLS[cell].die, TILES[tile].kind));
         this.send({ type: 'place', die: options[0].die, tile, cell });
     }
 
@@ -430,6 +462,7 @@ export default class UI {
         if (storageEl) {
             const tile = Number(storageEl.dataset.storage);
             if (!this.myTurn()) return this.toast(tileText(tile));
+            this.armed = null;
             this.sel.storage = this.sel.storage === tile ? null : tile;
             music.play(this.sel.storage === null ? 'cancel' : 'select');
             this.sel.buy = false;
@@ -443,12 +476,17 @@ export default class UI {
         if (goodsEl && this.myTurn()) {
             const goods = Number(goodsEl.dataset.goods);
             const options = this.dieOptions('sell', goods);
-            if (!options.length) return this.toast(`${GOODS[goods].name}を売るには、${goods}の目が要ります`);
+            if (!options.length) return this.toast(`${GOODS[goods].name}を売るには、${goods}の目が要ります。${this.dieProblem('sell', goods)}`);
+            const count = this.me().goods[goods];
+            const cost = options[0].cost ? `・労働者${options[0].cost}` : '';
+            const points = count * SELL_POINTS[this.view.players.length];
+            if (!this.confirm(`sell:${goods}:${count}:${options[0].die}`, `${GOODS[goods].name}を売る：${count}枚で+${points}点${cost}（もう一度押すと売る）`)) return;
             this.send({ type: 'sell', die: options[0].die, goods });
         }
     }
 
     onAction({ act, die }) {
+        this.armed = null;
         if (die !== undefined) {
             const i = Number(die);
             this.sel.die = this.sel.die === i ? null : i;
@@ -465,6 +503,7 @@ export default class UI {
                 return;
             }
             case 'buy':
+                if (!this.canBuy()) return this.toast(this.view.turn.bought ? '買い物は手番に1回です' : '買うには銀貨が2枚要ります');
                 this.sel.buy = !this.sel.buy;
                 this.sel.storage = null;
                 if (this.sel.buy) this.tab = 'board';
@@ -559,7 +598,10 @@ export default class UI {
         this.recordLocalResult(this.view);
         $('#hint').hidden = Boolean(this.controller.isOnline); // ヒントはローカル対戦だけ
         const me = this.me();
-        if (!this.myTurn()) this.sel = { die: null, storage: null, buy: false };
+        if (!this.myTurn()) {
+            this.sel = { die: null, storage: null, buy: false };
+            this.armed = null;
+        }
         if (this.sel.storage !== null && !me.storage.includes(this.sel.storage)) this.sel.storage = null;
         if (this.sel.die !== null && me.used[this.sel.die]) this.sel.die = null;
         if (this.sel.buy && !this.canBuy()) this.sel.buy = false;
@@ -606,6 +648,20 @@ export default class UI {
         $('#estate').hidden = this.tab !== 'estate';
     }
 
+    // 自分の最後の操作（かフェーズの始まり）より後に、ほかの人が取った枠
+    takenByOthers(view) {
+        const from = view.events.findLastIndex(e => e.type === 'phase' || (e.seat === view.you && e.type !== 'turn')) + 1;
+        return new Set(view.events.slice(from).filter(e => (e.type === 'take' || e.type === 'buy') && e.seat !== view.you).map(e => `${e.depot}:${e.slot}`));
+    }
+
+    // 自分の最後の記録より後の、ほかの人の行（2行まで）
+    recentOfOthers(view) {
+        const mine = this.me().name;
+        const from = view.logs.findLastIndex(line => line.startsWith(`${mine}が`) || line.startsWith(`${mine}は`) || line.startsWith(`${mine}：`)) + 1;
+        const others = view.players.filter(p => p.id !== view.you).map(p => p.name);
+        return view.logs.slice(from).filter(line => others.some(name => line.startsWith(name))).slice(-2);
+    }
+
     renderBanner(view) {
         const el = $('#banner');
         let text = '';
@@ -617,7 +673,10 @@ export default class UI {
             else if (this.sel.buy) text = '買うタイルを選ぶ（銀貨2枚）';
             else if (this.sel.storage !== null) text = '置くマスを選ぶ';
         }
-        el.innerHTML = text;
+        // 案内がないときと相手の手番は、相手の直近の行動も出す
+        const recent = view.over || (this.myTurn() && text) ? [] : this.recentOfOthers(view);
+        const lines = recent.map(line => `<div class="recent">${escapeHtml(line)}</div>`);
+        el.innerHTML = (text ? [`<div>${text}</div>`, ...lines.slice(-1)] : lines).join('');
     }
 
     renderBoard(view) {
@@ -625,10 +684,11 @@ export default class UI {
         const top = this.myTurn() ? this.top() : null;
         const k = knowledgeOf(me);
         const shipping = top?.kind === 'ship';
+        const gone = this.takenByOthers(view);
         const depots = view.depots.map((slots, d) => {
             const options = this.myTurn() && !this.sel.buy ? this.dieOptions('take', d + 1) : [];
             const tiles = slots.map((s, slot) => {
-                if (s.tile === null) return `<div class="hex slot" style="--c:${KINDS[s.kind].hex}"></div>`;
+                if (s.tile === null) return `<div class="hex slot${gone.has(`${d}:${slot}`) ? ' gone' : ''}" style="--c:${KINDS[s.kind].hex}"></div>`;
                 let target = false;
                 let badge = '';
                 if (this.sel.buy) target = k.has(6);
@@ -636,14 +696,15 @@ export default class UI {
                     target = true;
                     badge = options[0].cost ? String(options[0].cost) : '';
                 }
-                return hexHtml(s.tile, { cls: target ? 'target' : '', attrs: `data-depot="${d}" data-slot="${slot}"`, badge });
+                const armed = this.armed?.startsWith(`take:${d}:${slot}:`) || this.armed?.startsWith(`buy:${d}:${slot}:`);
+                return hexHtml(s.tile, { cls: [target ? 'target' : '', armed ? 'selected' : ''].join(' '), attrs: `data-depot="${d}" data-slot="${slot}"`, badge });
             }).join('');
             const goods = view.depotGoods[d];
             return `<div class="depot ${shipping && goods.length ? 'ship-target' : ''}" ${shipping && goods.length ? `data-depot-goods="${d}"` : ''}>
                 <div class="dep-head">${dieSvg(d + 1, 'dep-die')}<span class="dep-goods" data-depot-goods="${d}">${goods.map(g => `<span class="g-sq" style="--g:${GOODS[g].hex}"></span>`).join('')}</span></div>
                 <div class="dep-tiles n${slots.length}">${tiles}</div></div>`;
         }).join('');
-        const black = view.black.map((t, slot) => (t === null ? '<div class="hex slot black-slot"></div>' : hexHtml(t, { cls: this.sel.buy ? 'target' : '', attrs: `data-depot="-1" data-slot="${slot}"` }))).join('');
+        const black = view.black.map((t, slot) => (t === null ? `<div class="hex slot black-slot${gone.has(`-1:${slot}`) ? ' gone' : ''}"></div>` : hexHtml(t, { cls: [this.sel.buy ? 'target' : '', this.armed?.startsWith(`buy:-1:${slot}:`) ? 'selected' : ''].join(' '), attrs: `data-depot="-1" data-slot="${slot}"` }))).join('');
         const goodsLeft = view.roundGoods.map(g => `<span class="g-sq" style="--g:${GOODS[g].hex}"></span>`).join('');
         $('#board').innerHTML = `<div class="depots">${depots}</div>
             <div class="black-depot"><div class="bd-head"><span>黒の区域</span><span class="rg">${goodsLeft ? `次の商品 ${goodsLeft}` : ''}</span></div><div class="bd-tiles">${black}</div></div>`;
@@ -710,7 +771,7 @@ export default class UI {
             } else {
                 const unused = me.used.filter(u => !u).length;
                 if (unused) buttons += '<button class="act" data-act="workers">労働者</button>';
-                if (this.canBuy()) buttons += `<button class="act buy ${this.sel.buy ? 'on' : ''}" data-act="buy">買う</button>`;
+                buttons += `<button class="act buy ${this.sel.buy ? 'on' : ''}" data-act="buy"${this.canBuy() ? '' : ' aria-disabled="true"'}>買う</button>`;
                 if (!unused) buttons += '<button class="act end" data-act="end">終える</button>';
             }
         }
@@ -775,7 +836,9 @@ export default class UI {
         $('#result-title').textContent = v.winner === v.you ? 'あなたの勝ち' : `${v.players[v.winner].name}の勝ち`;
         $('#result-list').innerHTML = v.ranking.map((seat, i) => {
             const s = v.finalScores[seat];
-            const parts = [`盤 ${s.before}`, s.goods ? `商品 ${s.goods}` : '', s.silver ? `銀貨 ${s.silver}` : '', s.workers ? `労働者 ${s.workers}` : '', s.knowledge ? `知識 ${s.knowledge}` : ''].filter(Boolean).join('・');
+            // 内訳の項目がないビューは「盤」のまま
+            const board = s.from ? Object.entries(VP_FROM_NAME).filter(([k]) => s.from[k]).map(([k, label]) => `${label} ${s.from[k]}`) : [`盤 ${s.before}`];
+            const parts = [...board, s.goods ? `商品 ${s.goods}` : '', s.silver ? `銀貨 ${s.silver}` : '', s.workers ? `労働者 ${s.workers}` : '', s.knowledge ? `知識 ${s.knowledge}` : ''].filter(Boolean).join('・');
             return `<li><span class="rank-no">${i + 1}</span><span class="name">${escapeHtml(v.players[seat].name)}<small>${parts}・空き${s.empty}</small></span><span class="total">${s.total}点</span></li>`;
         }).join('');
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
@@ -809,6 +872,7 @@ export default class UI {
         this.playSounds(view, fresh);
         const vp = new Map();
         fresh.forEach(e => {
+            if (e.type === 'fizzle' && e.seat === view.you) this.toast(e.text);
             if (e.type === 'vp') vp.set(e.seat, (vp.get(e.seat) ?? 0) + e.amount);
             if (e.type === 'phase') this.toast(`フェーズ ${PHASES[e.phase]}`);
         });
