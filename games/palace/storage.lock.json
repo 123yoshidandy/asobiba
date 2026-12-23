@@ -1,7 +1,7 @@
 {
-  "version": "1.2.0",
+  "version": "1.3.0",
   "dir": "public/js",
   "files": {
-    "public/js/safe-storage.js": "be09537c14ffbbb1c30def5d68e431900d50db93bde21cb8bb31a5bafbcdb636"
+    "public/js/safe-storage.js": "8370b5a9bcf96a9863a0b70bc1a077e770ef3f8affb051ffb000f9add629dd02"
   }
 }
