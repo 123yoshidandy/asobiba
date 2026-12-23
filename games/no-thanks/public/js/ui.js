@@ -22,6 +22,7 @@ const SETTINGS_KEY = 'no-thanks.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5', 'CPU6'];
 const AUTO_TAKE_MS = 1200;      // チップがないときに、自動で取るまでの間
 const RESULT_DELAY_MS = 900;    // 最後のカードが取られてから、結果を出すまでの間
+const TAKE_GUARD_MS = 450;      // 「取る」の二度押しで、次の札まで取らないように待つ
 const MAX_ANIMATED_EVENTS = 4;  // 1回の更新で、動きを見せる出来事の数の上限（取る＋めくるで2つ）
 
 const $ = (selector) => document.querySelector(selector);
@@ -53,6 +54,7 @@ export default class UI {
         this.lastSeq = 0;
         this.autoTimer = null;
         this.resultTimer = null;
+        this.takeGuardUntil = 0;     // これより前の指・マウスの操作は受け付けない（performance.now の時刻）
         $('#symbols').innerHTML = symbolsSvg();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。足りない席は CPU
         this.online = new NetplayLobby({
@@ -124,6 +126,8 @@ export default class UI {
         if ($('#result').open) $('#result').close();
         this.controller = controller;
         this.hint = null; // 前の対局のヒントの印を残さない
+        this.takeGuardUntil = 0;
+        if ($('#log').open) $('#log').close();
         this.view = this.controller.getView();
         this.lastSeq = this.view.events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は動かさない
         this.endSounded = this.view.phase === 'end';
@@ -148,6 +152,7 @@ export default class UI {
         this.resultTimer?.();
         this.resultTimer = null;
         if ($('#result').open) $('#result').close();
+        if ($('#log').open) $('#log').close();
     }
 
     // ---- 固定の部品 ----
@@ -193,6 +198,7 @@ export default class UI {
         $('#home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle()));
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#hint').addEventListener('click', () => this.showHint());
+        $('#open-log').addEventListener('click', () => this.showLog());
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
 
@@ -209,6 +215,8 @@ export default class UI {
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
             if (!button || button.disabled || !this.myTurn()) return;
+            // キーボードからの操作（detail が 0）は、二度押しにならないので待たせない
+            if (event.detail > 0 && performance.now() < this.takeGuardUntil) return;
             this.hint = null;
             this.controller?.send({ type: button.dataset.act });
         });
@@ -263,7 +271,9 @@ export default class UI {
         this.view = this.controller.getView();
         const fresh = this.view.events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = this.view.events.at(-1)?.seq ?? this.lastSeq;
+        if (fresh.some(e => e.type === 'take' && e.seat === this.view.you)) this.takeGuardUntil = performance.now() + TAKE_GUARD_MS;
         this.render();
+        if ($('#log').open) this.renderLog();
         this.animate(fresh, before);
         this.playSound(fresh);
         this.afterRender();
@@ -353,6 +363,20 @@ export default class UI {
         }
     }
 
+    // ---- 記録 ----
+
+    showLog() {
+        if (!this.view) return;
+        this.renderLog();
+        $('#log').showModal();
+        const list = $('#log-list');
+        list.scrollTop = list.scrollHeight;
+    }
+
+    renderLog() {
+        $('#log-list').innerHTML = (this.view.logs ?? []).slice(-150).map(text => `<li>${escapeHtml(text)}</li>`).join('');
+    }
+
     // ---- 描く ----
 
     // おすすめの手（ノーサンキューか取るか）のボタンを光らせる
@@ -416,7 +440,7 @@ export default class UI {
                 <div class="p-head">
                     <span class="p-name">${escapeHtml(p.name)}</span>
                     ${active ? '<span class="thinking" aria-label="考えています"><i></i><i></i><i></i></span>' : ''}
-                    <span class="p-pts" title="カードの失点（チップは伏せられています）">${p.cardPoints}<small>点</small></span>
+                    <span class="p-pts" title="カードの失点（チップは伏せられています）"><small>札</small>${p.cardPoints}<small>点</small></span>
                 </div>
                 <div class="runs">${runsHtml(p.cards, view.current)}</div>
             </div>`;
