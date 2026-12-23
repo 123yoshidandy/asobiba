@@ -69,8 +69,9 @@ export function chooseMove(game, seat, cfg = LEVELS.normal, random = cpuRandom(g
 
 // もう 1 回振ったときの見込みの進み（バーストしなかった場合の、一番よい進め方の平均）
 const gainCache = new Map();
-function expectedGain(state, cfg) {
-    const key = COLUMNS.map(c => (c in state.runners ? `r${state.runners[c]}` : state.claimed[c] !== null ? 'x' : state.position(c))).join(',');
+// 控えのキーには、値に効く強さの設定（新しいランナーを出す損）も入れる
+export function expectedGain(state, cfg) {
+    const key = `${cfg.newRunnerPenalty}|` + COLUMNS.map(c => (c in state.runners ? `r${state.runners[c]}` : state.claimed[c] !== null ? 'x' : state.position(c))).join(',');
     if (gainCache.has(key)) return gainCache.get(key);
     let total = 0;
     let count = 0;

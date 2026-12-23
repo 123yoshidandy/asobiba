@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { runCpuStep, chooseMove, shouldContinue, normalizeLevel, LEVELS } from '../public/js/cpu-player.js';
+import { runCpuStep, chooseMove, shouldContinue, normalizeLevel, LEVELS, expectedGain } from '../public/js/cpu-player.js';
 import { setupGame, snapshot, players } from './helpers.js';
 
 const cpus = n => players(n).map(p => ({ ...p, isCPU: true }));
@@ -71,5 +71,13 @@ describe('CPU', () => {
         }
         expect(claimed.easy).toBeLessThan(claimed.normal);
         expect(claimed.normal).toBeLessThan(claimed.strong);
+    });
+});
+
+describe('見込みの控え', () => {
+    it('同じ局面でも、強さの設定が違えば別に計算する', () => {
+        const state = new Game(cpus(2), { seed: 1 }).ruleState();
+        const normal = expectedGain(state, LEVELS.normal);
+        expect(expectedGain(state, LEVELS.strong)).toBeLessThan(normal);
     });
 });
