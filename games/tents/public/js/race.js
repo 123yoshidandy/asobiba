@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.7.1 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.7.2 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * オンラインの早解きのロジック（サーバーのゲームの定義と、画面の表示で使う。DOM に触れない）
  *
@@ -170,6 +170,13 @@ export function finishIfDone(game) {
     if (humans.some(p => !isFinished(p))) return false;
     game.phase = 'end';
     return true;
+}
+
+// 制限時間で終える。CPU の解き終わる時刻は始めに全問ぶん決まっているので、制限時間より後の分は解いていないことにする
+export function endByTimeLimit(game) {
+    const limit = game.endsAt - game.startAt;
+    game.players.forEach(player => { player.solvedAt = player.solvedAt.map(at => (at !== null && at > limit ? null : at)); });
+    game.phase = 'end';
 }
 
 // 順位：解き終えた人は合計の時間の短い順、解き終えていない人は、解いた数の多い順・最後に解いた時刻の早い順
