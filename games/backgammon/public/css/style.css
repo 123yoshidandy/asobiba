@@ -96,6 +96,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .target-label.long { font-size: 12px; }
 .target { pointer-events: none; }
 .last-from { fill: none; stroke: rgba(170, 220, 255, .8); stroke-width: 2; stroke-dasharray: 3 4; pointer-events: none; }
+.last-origin { fill: rgba(170, 220, 255, .14); stroke: rgba(170, 220, 255, .55); stroke-width: 1.5; stroke-dasharray: 3 4; pointer-events: none; }
 .hit { fill: transparent; cursor: pointer; }
 
 /* ---- ボタン ---- */
@@ -165,6 +166,13 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .pips b { color: var(--text); font-size: 15px; }
 .points { flex: none; min-width: 3.2em; text-align: right; font-size: 13px; color: var(--muted); }
 .points b { color: var(--accent); font-size: 18px; }
+/* 相手の直前の目と手は、欄の2段目に出す（欄の高さは変えない） */
+#rival:has(.last-turn) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "stone name pips points" "stone last last last"; align-content: center; row-gap: 0; line-height: 1.15; }
+#rival:has(.last-turn) .stone { grid-area: stone; }
+#rival:has(.last-turn) .name { grid-area: name; }
+#rival:has(.last-turn) .pips { grid-area: pips; }
+#rival:has(.last-turn) .points { grid-area: points; }
+.last-turn { grid-area: last; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; color: var(--muted); }
 
 /* 盤：幅に合わせた高さを取り、縦に余った分は名前の欄の外（上と下）に回す */
 .board-wrap {
