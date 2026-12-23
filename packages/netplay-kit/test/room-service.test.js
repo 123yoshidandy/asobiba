@@ -1196,3 +1196,57 @@ describe('抜けた席の扱いと、切断の猶予（#193）', () => {
         expect(a.last('lobby').players[2].disconnectedAt).toBe(server.clock.now);
     });
 });
+
+describe('切断中にゲームを変えられた人が、元のゲームの接続で戻る（#251）', () => {
+    const def = { minPlayers: 2, maxPlayers: 4, maxSpectators: 2, create: () => ({}), view: (game) => game, spectatorView: (game) => game };
+
+    async function setup() {
+        const inbox = {};
+        const store = new MemoryStore();
+        const service = new RoomService({
+            loadGame: (name) => (['aaa', 'bbb'].includes(name) ? def : null),
+            store,
+            send: async (id, message) => { (inbox[id] ??= []).push(message); }
+        });
+        const last = (id, type) => [...(inbox[id] ?? [])].reverse().find((message) => message.type === type);
+        const send = (id, message, game = 'aaa') => service.handle(id, message, { game });
+        await send('h', { action: 'create', name: 'H' });
+        const roomCode = last('h', 'joined').roomCode;
+        await send('p', { action: 'join', roomCode, name: 'P' });
+        await send('w', { action: 'join', roomCode, name: 'W', spectate: true });
+        const seatToken = last('p', 'joined').token;
+        const watchToken = last('w', 'joined').token;
+        await service.disconnect('p', { game: 'aaa' });
+        await service.disconnect('w', { game: 'aaa' });
+        await send('h', { action: 'setGame', game: 'bbb' });
+        return { send, last, store, roomCode, seatToken, watchToken };
+    }
+
+    it('token が席のものなら戻れて、lobby で今のゲームが分かる。同じ接続で ping と leave も通る', async () => {
+        const { send, last, store, roomCode, seatToken } = await setup();
+        await send('p2', { action: 'join', roomCode, token: seatToken });
+        expect(last('p2', 'joined')).toMatchObject({ roomCode, seat: 1 });
+        expect(last('p2', 'lobby')).toMatchObject({ game: 'bbb', status: 'lobby' });
+        await send('p2', { action: 'ping', version: 0 });
+        expect(last('p2', 'error')).toBeUndefined();
+        await send('p2', { action: 'leave' });
+        expect(last('p2', 'left')).toBeTruthy();
+        expect((await store.getRoom(roomCode)).players.map((player) => player.name)).toEqual(['H']);
+    });
+
+    it('観戦者の token でも戻れる', async () => {
+        const { send, last, roomCode, watchToken } = await setup();
+        await send('w2', { action: 'join', roomCode, token: watchToken });
+        expect(last('w2', 'joined')).toMatchObject({ roomCode, spectator: true });
+        expect(last('w2', 'lobby').game).toBe('bbb');
+    });
+
+    it('token がない・合わないときは、今までどおり部屋が見つからない', async () => {
+        const { send, last, store, roomCode } = await setup();
+        await send('x', { action: 'join', roomCode, name: 'X' });
+        await send('y', { action: 'join', roomCode, name: 'Y', token: 'wrong' });
+        await send('z', { action: 'join', roomCode, token: 'wrong' });
+        for (const id of ['x', 'y', 'z']) expect(last(id, 'error')?.code).toBe('room_not_found');
+        expect((await store.getRoom(roomCode)).players).toHaveLength(2);
+    });
+});

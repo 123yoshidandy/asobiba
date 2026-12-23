@@ -399,7 +399,10 @@ export class RoomService {
     async joinRoom(connectionId, { roomCode, name, token, spectate }, gameName) {
         const room = await this.loadRoom(String(roomCode ?? '').trim(), gameName);
         // ほかのゲームの部屋には入らない（部屋番号が全ゲームで共通になったため、ゲームの名前で確かめる）
-        if (!room || (gameName && room.gameName !== gameName)) throw new GameError('部屋が見つかりません', 'room_not_found');
+        // ただし、token がこの部屋の人のものなら通す。切断中にホストがゲームを変えても席に戻れる（画面は lobby の game を見て移る）
+        if (!room || (gameName && room.gameName !== gameName && !this.isMemberToken(room, token, name))) {
+            throw new GameError('部屋が見つかりません', 'room_not_found');
+        }
         const definition = this.defOf(room);
         const lobbyBefore = this.lobbyKey(room);
 
@@ -446,6 +449,14 @@ export class RoomService {
         const others = this.withLobby(room, lobbyBefore, outbox)
             .filter(entry => entry.connectionId !== connectionId);
         return this.withVersion(room, [...messages, ...others]);
+    }
+
+    // token が、この部屋の席（退出していない）か観戦者のものか
+    // CPU に替えられた席は、名前なし（入り直し）なら含める（seat_taken で理由を伝える。名前があると新しい席を作るので通さない）
+    isMemberToken(room, token, name) {
+        if (!token) return false;
+        return room.players.some(player => player.token === token && (!player.left || (player.takenOver && !String(name ?? '').trim())))
+            || this.spectatorsOf(room).some(spectator => spectator.token === token);
     }
 
     // 新しく入れる部屋かを確かめる（席なら開始済み・満員、観戦なら観戦できるか・つながっている観戦者の数）。入れなければ GameError
