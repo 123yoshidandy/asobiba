@@ -3,8 +3,8 @@
  * 画面はビューだけを見て描く。操作は controller.send() に送る
  */
 
-import { CARDS, NOBLES, COLORS, GOLD, TOKEN_COLORS, LEVELS, RESERVE_LIMIT, canAfford, autoPayment, formatTokens, countTokens } from './game.js';
-import { COLOR_NAMES } from './cards.js';
+import { CARDS, NOBLES, COLORS, GOLD, TOKEN_COLORS, LEVELS, RESERVE_LIMIT, TOKEN_LIMIT, canAfford, autoPayment, formatTokens, countTokens } from './game.js';
+import { COLOR_NAMES, NOBLE_POINTS } from './cards.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { normalizeLevel, CPU_LEVELS } from './cpu-player.js';
@@ -57,12 +57,19 @@ function paymentNote(me, card) {
     return `あと ${formatTokens(missing)}${gold ? `（うち${gold}個は黄金で可）` : ''}`;
 }
 
+// 受け取ると持てる数を超えるときの知らせ（gained：受け取る数）。超えなければ空
+function overLimitNote(me, gained) {
+    const total = countTokens(me.tokens) + gained;
+    return total > TOKEN_LIMIT ? `取ると${total}個（${total - TOKEN_LIMIT}個返す）` : '';
+}
+
 export default class UI {
     constructor() {
         this.settings = loadSettings();
         this.controller = null;
         this.view = null;
         this.selection = null;    // { kind: 'tokens', tokens } / { kind: 'card', card, reserved } / { kind: 'deck', level }
+        this.peek = null;          // 相手の番に調べているカード { card, reserved }（操作はしない）
         this.discardPick = {};     // 返す宝石
         this.lastSeq = 0;          // 演出を済ませたイベントの番号
         this.autoTimer = null;
@@ -137,6 +144,7 @@ export default class UI {
         // ヒント（と待った）はローカル対戦だけ
         document.querySelectorAll('#hint, #undo').forEach(el => { el.hidden = Boolean(controller.isOnline); });
         this.selection = null;
+        this.peek = null;
         this.discardPick = {};
         this.view = null;
         $('#screen-title').hidden = true;
@@ -323,8 +331,24 @@ export default class UI {
         return `あと${need}色${twin ? '（同じ色を押すと2個）' : ''}`;
     }
 
+    // 選んでいる（自分の番でなければ、調べている）カードか
+    isMarked(card) {
+        const sel = this.selection;
+        return (sel?.kind === 'card' && sel.card === card) || this.peek?.card === card;
+    }
+
+    // 相手の番は、足りない宝石を調べるだけ。自分の番の選択（selection）には持ち込まない
+    peekCard(card, reserved) {
+        const view = this.view;
+        if (!view || view.phase === 'end' || view.current === view.you) return;
+        const same = this.peek?.card === card;
+        this.peek = same ? null : { card, reserved };
+        music.play(same ? 'cancel' : 'select');
+        this.render();
+    }
+
     pickCard(card, reserved) {
-        if (!this.myTurn()) return;
+        if (!this.myTurn()) return this.peekCard(card, reserved);
         const same = this.selection?.kind === 'card' && this.selection.card === card;
         this.selection = same ? null : { kind: 'card', card, reserved };
         music.play(same ? 'cancel' : 'select');
@@ -423,6 +447,7 @@ export default class UI {
         const prevCurrent = this.view?.current;
         this.view = view;
         if (!this.myTurn()) this.selection = null;
+        this.validatePeek();
         if (!this.myTurn('discard')) this.discardPick = {};
         this.validateSelection();
 
@@ -443,6 +468,17 @@ export default class UI {
         this.playSound(fresh, prevCurrent);
 
         this.afterRender();
+    }
+
+    // 自分の番になった・終わった・カードがなくなったら、調べるのをやめる
+    validatePeek() {
+        const peek = this.peek;
+        if (!peek) return;
+        const view = this.view;
+        const there = peek.reserved
+            ? view.players[view.you].reserved.some(r => r.id === peek.card)
+            : LEVELS.some(l => view.board[l].includes(peek.card));
+        if (!there || view.phase === 'end' || view.current === view.you) this.peek = null;
     }
 
     // 選んでいたものが、場の変化でなくなったら選び直す
@@ -533,7 +569,7 @@ export default class UI {
                 const key = `data-slot="${level}-${slot}"`;
                 if (id === null) return `<div class="slot-empty" ${key}></div>`;
                 const affordable = mine && canAfford(me, CARDS[id]);
-                const selected = sel?.kind === 'card' && sel.card === id;
+                const selected = this.isMarked(id);
                 return `<div class="slot" ${key}>${cardHtml(id, { cls: `${affordable ? 'affordable' : ''} ${selected ? 'selected' : ''}`, attrs: 'role="button"' })}</div>`;
             }).join('');
             return `<div class="board-row">${deck}${slots}</div>`;
@@ -563,7 +599,7 @@ export default class UI {
             const r = me.reserved[i];
             if (!r) return '<div class="slot-empty mini"></div>';
             const affordable = mine && canAfford(me, CARDS[r.id]);
-            const selected = sel?.kind === 'card' && sel.card === r.id;
+            const selected = this.isMarked(r.id);
             return cardHtml(r.id, { cls: `mini ${affordable ? 'affordable' : ''} ${selected ? 'selected' : ''} ${r.hidden ? 'was-hidden' : ''}`, attrs: 'role="button"' });
         }).join('');
         const nobles = me.nobles.length ? `<span class="me-nobles">${me.nobles.map(id => nobleHtml(id, { cls: 'tiny' })).join('')}</span>` : '';
@@ -590,20 +626,27 @@ export default class UI {
                 <button class="btn small primary" data-act="discard" ${total === view.discardCount ? '' : 'disabled'}>返す</button>`;
         } else if (sel?.kind === 'tokens') {
             const chips = Object.entries(sel.tokens).flatMap(([c, n]) => Array.from({ length: n }, () => tokenChip(c))).join('');
-            const note = this.takeNote(sel.tokens);
+            const note = this.takeNote(sel.tokens) || overLimitNote(me, Object.values(sel.tokens).reduce((s, n) => s + n, 0));
             html = `<span class="act-chips">${chips}</span>${note ? `<span class="act-note">${note}</span>` : ''}
                 <button class="btn small primary" data-act="take" ${this.takeIsValid(sel.tokens) ? '' : 'disabled'}>取る</button>${cancel}`;
         } else if (sel?.kind === 'card') {
             const affordable = canAfford(me, CARDS[sel.card]);
             const canReserve = !sel.reserved && me.reserved.length < RESERVE_LIMIT;
+            // 予約できない理由と、予約の黄金で持てる数を超えることを、支払いの下に添える
+            const over = canReserve && view.bank[GOLD] > 0 ? overLimitNote(me, 1) : '';
+            const reserveNote = sel.reserved ? '' : me.reserved.length >= RESERVE_LIMIT ? `予約は${RESERVE_LIMIT}枚まで` : over && `予約で${over.slice(3)}`;
             html = `<span class="act-card">${cardHtml(sel.card, { cls: 'tiny' })}</span>
-                <span class="act-note">${paymentNote(me, CARDS[sel.card])}</span>
+                <span class="act-note">${paymentNote(me, CARDS[sel.card])}${reserveNote ? `<br>${reserveNote}` : ''}</span>
                 <button class="btn small primary" data-act="buy" ${affordable ? '' : 'disabled'}>買う</button>
                 ${sel.reserved ? '' : `<button class="btn small secondary" data-act="reserve" ${canReserve ? '' : 'disabled'}>予約</button>`}${cancel}`;
         } else if (sel?.kind === 'deck') {
             const canReserve = me.reserved.length < RESERVE_LIMIT;
-            html = `<span class="act-card">${cardBackHtml(sel.level, { cls: 'tiny' })}</span>
+            const note = !canReserve ? `予約は${RESERVE_LIMIT}枚まで` : view.bank[GOLD] > 0 ? overLimitNote(me, 1) : '';
+            html = `<span class="act-card">${cardBackHtml(sel.level, { cls: 'tiny' })}</span>${note ? `<span class="act-note">${note}</span>` : ''}
                 <button class="btn small secondary" data-act="reserve-deck" ${canReserve ? '' : 'disabled'}>山札から予約</button>${cancel}`;
+        } else if (this.peek) {
+            html = `<span class="act-card">${cardHtml(this.peek.card, { cls: 'tiny' })}</span>
+                <span class="act-note">${paymentNote(me, CARDS[this.peek.card])}</span>`;
         } else {
             // 何も選んでいないときは、直前の手を控えめに出す（ほかの人の人数分、2〜3行）。押すと履歴
             const lines = view.logs.slice(-Math.max(2, Math.min(3, view.players.length - 1)));
@@ -648,10 +691,15 @@ export default class UI {
         this.resultShown = true;
         const ranked = [...view.players].sort((a, b) => b.points - a.points || a.cards.length - b.cards.length);
         const youWon = view.winners.includes(view.you);
-        $('#result-title').textContent = youWon ? (view.winners.length > 1 ? '引き分け' : 'あなたの勝ち') : `${view.winners.map(id => view.players[id].name).join('と')}の勝ち`;
+        // 成績の付け方（outcomeFromWinners）と同じく、引き分けは全員が並んだときだけ
+        $('#result-title').textContent = view.winners.length === view.players.length ? '引き分け'
+            : youWon ? (view.winners.length > 1 ? '同点で1位' : 'あなたの勝ち') : `${view.winners.map(id => view.players[id].name).join('と')}の勝ち`;
+        // 1位と同じ点の人がいれば、決め方を添える
+        const tied = view.players.filter(p => p.points === ranked[0]?.points).length > 1;
+        const tieNote = tied ? '<li class="r-note">同点はカードが少ない方が上</li>' : '';
         $('#result-list').innerHTML = ranked.map(p => `<li class="${view.winners.includes(p.id) ? 'winner' : ''}">
             <span class="r-name">${escapeHtml(p.name)}</span><span class="r-pts"><b>${p.points}</b>点</span>
-            <span class="r-sub">カード${p.cards.length}枚・貴族${p.nobles.length}</span></li>`).join('');
+            <span class="r-sub">カード${p.points - p.nobles.length * NOBLE_POINTS}点（${p.cards.length}枚）＋貴族${p.nobles.length * NOBLE_POINTS}点</span></li>`).join('') + tieNote;
         $('#result').showModal();
     }
 
