@@ -267,6 +267,7 @@ export default class UI {
         this.els.wrap.setAttribute('aria-checked', String(wrap));
         const saved = this.freeSave();
         this.els.resume.hidden = !saved;
+        document.getElementById('start-round').className = saved ? 'btn secondary' : 'btn primary'; // 途中の対局があるときは「続きから」が主
         if (saved) this.els.resume.textContent = saved.mode === 'round' ? `続きから（ラウンド ${Math.min(HOLES, (saved.hole ?? 0) + 1)}/${HOLES}）` : '続きから（練習）';
         const key = jstDateKey();
         const { status, entry } = dailyStatus(load('daily'), key, wrap);
