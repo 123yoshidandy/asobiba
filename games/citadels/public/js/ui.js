@@ -5,7 +5,7 @@
  */
 
 import { CHARACTERS, CHARACTER_ORDER, DISTRICTS, DISTRICT_ORDER, COLORS, COLOR_ORDER, cardInfo, cardType, districtPoints } from './cards.js';
-import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
@@ -15,7 +15,7 @@ import { getServerUrl } from './online-config.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { pic } from './help-pictures.js';
 import { symbolsSvg, icon, coinHtml, characterCard, characterTag, districtCard, districtChip } from './art.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 
 const GAME = 'citadels';
 const SETTINGS_KEY = 'citadels.settings';
@@ -87,7 +87,7 @@ export default class UI {
         this.stopGame();
         $('#screen-game').hidden = true;
         $('#screen-title').hidden = false;
-        $('#resume').hidden = !loadSavedGame();
+        $('#resume').hidden = !peekSavedGame();
         $('#online-button').hidden = !this.online.available;
         this.renderSetup();
     }
@@ -164,6 +164,10 @@ export default class UI {
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
+            else {
+                notifyBrokenSave();
+                this.showTitle();
+            }
         });
         $('#again').addEventListener('click', () => {
             if (!this.controller?.isOnline) return this.newGame();

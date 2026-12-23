@@ -9,7 +9,7 @@
  * - 出来事は順番に見せる（投げ → エンドの得点 → …）。表の得点などは、見せ終わってから更新する
  */
 
-import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import * as Motion from './motion/motion.js';
 import { createSim, stepSim, isMoving, settle, sweepAt, resting, scoreEnd, STEP, MAX_STEPS, START_X, START_Y, SWEEP_BUDGET } from './physics.js';
 import { ENDS, eventText, outText } from './game.js';
@@ -21,7 +21,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 
 const GAME = 'curling';
 const SETTINGS_KEY = 'curling.settings';
@@ -129,7 +129,11 @@ export default class UI {
         $('start').addEventListener('click', () => this.startNew());
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
-            if (!saved) return;
+            if (!saved) {
+                notifyBrokenSave();
+                this.showTitle();
+                return;
+            }
             try {
                 this.start(saved);
             } catch (error) {
@@ -217,7 +221,7 @@ export default class UI {
         this.queue = [];
         this.phase = 'idle';
         this.renderSettings();
-        $('resume').hidden = !loadSavedGame();
+        $('resume').hidden = !peekSavedGame();
         $('online-button').hidden = !this.online.available;
         $('screen-game').hidden = true;
         $('screen-title').hidden = false;
