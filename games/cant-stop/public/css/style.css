@@ -373,3 +373,6 @@ button.link {
 .banner.who { display: flex; flex-wrap: wrap; justify-content: center; column-gap: .5em; width: max-content; white-space: normal; text-align: center; }
 .banner-name { max-width: 9em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .banner.bust.who { font-size: 22px; }
+
+/* 要望・不具合のリンクも、隣のボタンと同じ色にする（指定がないと、リンクの既定の青になる） */
+.feedback-link { color: inherit; }
