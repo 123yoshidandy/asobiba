@@ -30,6 +30,7 @@ const RESULT_DELAY_MS = 600;
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const reducedMotion = () => !Motion.enabled(); // 動きを減らす設定
+const ACTION_GUARD_MS = 500; // 開ける場面を閉じた直後は、操作の欄を受けない
 
 function loadSettings() {
     try {
@@ -53,6 +54,10 @@ export default class UI {
         this.lastSeq = 0;
         this.pick = null;        // 選んでいる宣言 { count, face }
         this.revealPlay = null;  // 開ける場面の再生
+        this.revealQueue = [];   // 場面を開いている間に届いた開示（閉じたあと順に出す）
+        this.lastReveal = null;  // この対局で最後に開いた場面の出来事（結果と盤の中央に残す）
+        this.countTouched = false; // 個数を −／＋ で自分で変えたか
+        this.actionGuardUntil = 0; // これより前の click は、操作の欄で受けない
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
             title: 'ライアーズダイス',
@@ -120,6 +125,9 @@ export default class UI {
         this.resultTimer = null;
         this.controller = controller;
         this.hintCommand = null;
+        this.lastReveal = null;
+        this.countTouched = false;
+        this.actionGuardUntil = 0;
         // ヒントはローカル対戦だけ
         document.querySelectorAll('#hint').forEach(el => { el.hidden = Boolean(controller.isOnline); });
         this.view = null;
@@ -232,7 +240,9 @@ export default class UI {
 
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
-            if (button) this.act(button.dataset.act, button.dataset);
+            // 場面を閉じた直後の、指やマウスの click は受けない（二度押し）。キーボード（detail が 0）は通す
+            if (!button || (event.detail > 0 && performance.now() < this.actionGuardUntil)) return;
+            this.act(button.dataset.act, button.dataset);
         });
 
         // 長押しでメニューが出ないようにする
@@ -314,14 +324,21 @@ export default class UI {
         if (act === 'face') {
             const face = Number(data.face);
             let pick = { count: this.pick?.count ?? 1, face };
-            // 前の宣言より小さくなるときは、個数を1つ上げる
-            if (!this.isValid(pick) && this.isValid({ count: pick.count + 1, face })) pick = { count: pick.count + 1, face };
+            // 個数を自分で変えていなければ、目を押すたびに、今の宣言を超える最小の個数にする
+            if (!this.countTouched && view.bid) {
+                const min = { count: face > view.bid.face ? view.bid.count : view.bid.count + 1, face };
+                if (this.isValid(min)) pick = min;
+            } else if (!this.isValid(pick) && this.isValid({ count: pick.count + 1, face })) {
+                // 前の宣言より小さくなるときは、個数を1つ上げる
+                pick = { count: pick.count + 1, face };
+            }
             this.pick = pick;
             music.play('select');
             this.render();
         } else if (act === 'minus' || act === 'plus') {
             const count = Math.max(1, Math.min(view.total, (this.pick?.count ?? 1) + (act === 'plus' ? 1 : -1)));
             this.pick = { count, face: this.pick?.face ?? 1 };
+            this.countTouched = true;
             music.play('select');
             this.render();
         } else if (act === 'bid') {
@@ -370,7 +387,10 @@ export default class UI {
         this.recordLocalResult(view);
         const prevCurrent = this.view?.current;
         this.view = view;
-        if (!this.myTurn()) this.pick = null;
+        if (!this.myTurn()) {
+            this.pick = null;
+            this.countTouched = false;
+        }
         else if (!this.pick) this.pick = this.defaultPick();
         else if (view.bid && !this.isValid(this.pick) && prevCurrent !== view.current) this.pick = this.defaultPick();
 
@@ -438,12 +458,15 @@ export default class UI {
         const name = (s) => (s === view.seat ? 'あなた' : escapeHtml(view.players[s].name));
         let html;
         if (view.phase === 'end') {
-            html = `<p class="center-main">${view.winner === view.seat ? 'あなたの勝ち！' : `${name(view.winner)}の勝ち`}</p>`;
+            const last = this.findReveal();
+            html = `<p class="center-main">${view.winner === view.seat ? 'あなたの勝ち！' : `${name(view.winner)}の勝ち`}</p>
+                ${last ? `<p class="center-sub">最後の宣言：${name(last.bidder)}の「${last.face}の目が${last.count}個以上」、実際は${last.total}個</p>` : ''}`;
         } else if (!view.bid) {
             html = `<p class="center-main">${view.current === view.seat ? 'あなたから宣言' : `${name(view.current)}から宣言`}</p>
                 <p class="center-sub">場の${view.total}個のサイコロの中に、◯の目が△個以上ある、と宣言します${view.wild ? '（1はワイルド）' : ''}</p>`;
         } else {
-            const history = view.bids.length > 1 ? view.bids.slice(-6).map(b => this.bidChip(b, b === view.bids.at(-1) ? 'latest' : '')).join('') : '';
+            const short = (s) => (s === view.seat ? 'あなた' : escapeHtml(view.players[s].name.replace(/^CPU/, 'C').slice(0, 3)));
+            const history = view.bids.length > 1 ? view.bids.slice(-6).map(b => `<span class="history-item">${this.bidChip(b, b === view.bids.at(-1) ? 'latest' : '')}<small>${short(b.seat)}</small></span>`).join('') : '';
             const turn = view.current === view.seat ? 'あなたの番：宣言を上げるか、疑う' : `${name(view.current)}が考えています`;
             html = `<p class="center-main"><small>${name(view.bid.seat)}の宣言</small><span class="big-bid"><b class="big">${view.bid.count}</b><i>×</i>${dieHtml(view.bid.face, { cls: 'big' })}</span></p>
                 ${history ? `<div class="history" aria-label="このラウンドの宣言">${history}</div>` : ''}<p class="center-sub">${turn}　場に${view.total}個${view.wild ? '・1はワイルド' : ''}</p>`;
@@ -493,7 +516,7 @@ export default class UI {
                 <span class="step-num">${pick.count}<small>個以上</small></span>
                 <button class="step" data-act="plus" ${pick.count >= view.total ? 'disabled' : ''} aria-label="1増やす">＋</button></span>
                 <button class="btn small primary ${valid ? '' : 'invalid'}" data-act="bid" aria-disabled="${!valid}">宣言する</button>
-                ${view.bid ? '<button class="btn small danger" data-act="doubt">ウソだ！</button>' : ''}</div>`;
+                ${view.bid ? '<button class="btn small danger doubt" data-act="doubt">ウソだ！</button>' : ''}</div>`;
         } else if (view.phase === 'end') {
             html = '<button class="btn small primary" data-act="again">もう一度</button>';
         } else if (view.players[view.seat].out) {
@@ -521,19 +544,28 @@ export default class UI {
     // 疑ったら、全員のカップを開ける場面を出す。出している間は CPU を止める
     startReveal(fresh) {
         const view = this.view;
-        const reveal = fresh.findLast?.(e => e.type === 'reveal') ?? [...fresh].reverse().find(e => e.type === 'reveal');
-        if (!reveal) {
+        const reveals = fresh.filter(e => e.type === 'reveal');
+        if (!reveals.length) {
             if (fresh.some(e => e.type === 'round') && !this.revealPlay) this.rollDice(false);
             return;
         }
-        this.closeReveal(true);
+        this.lastReveal = reveals.at(-1);
+        this.revealQueue.push(...reveals);
+        // 開いている場面があれば、閉じたあとに出す（上書きしない）
+        if (!this.revealPlay) this.playNextReveal();
+    }
+
+    playNextReveal() {
+        const reveal = this.revealQueue.shift();
+        const view = this.view;
+        if (!reveal || !view) return false;
         const me = view.players[view.seat];
         this.controller?.pause();
         // 自分が脱落したあとの対戦は、場面を出さずに見守る（結果は記録に残る）
         if (me.out && view.phase !== 'end' && !reveal.dice[view.seat]?.length) {
             this.toast(`${view.players[reveal.loser].name}がサイコロを1個失いました`);
-            this.controller?.resume();
-            return;
+            if (!this.playNextReveal()) this.controller?.resume();
+            return true;
         }
         $('#screen-game').classList.add('revealing');
         this.revealPlay = playReveal($('#reveal'), reveal, view, {
@@ -543,14 +575,43 @@ export default class UI {
             onDone: () => {
                 this.revealPlay = null;
                 $('#screen-game').classList.remove('revealing');
+                this.actionGuardUntil = performance.now() + ACTION_GUARD_MS;
+                if (this.playNextReveal()) return;
                 if (this.view?.phase !== 'end') this.rollDice();
                 this.resumeCpu();
                 this.render();
             }
         });
+        return true;
+    }
+
+    // 最後に開いた場面の出来事（読み込み直したときは、ビューに残っている出来事から拾う）
+    findReveal() {
+        return this.lastReveal ?? [...(this.view?.events ?? [])].reverse().find(e => e.type === 'reveal') ?? null;
+    }
+
+    // 結果の窓に残す、脱落した順の順位と最後の場面
+    resultLastHtml() {
+        const view = this.view;
+        const name = (s) => (s === view.seat ? 'あなた' : escapeHtml(view.players[s].name));
+        let html = '';
+        // 脱落した回がないビュー（前の版のサーバー）では、順位を出さない
+        const outs = view.players.filter(p => p.id !== view.winner);
+        if (outs.every(p => p.outRound)) {
+            const order = [view.players[view.winner], ...outs.sort((a, b) => b.outRound - a.outRound)];
+            html += `<ol class="rank">${order.map((p, i) => `<li>${i + 1}位　${name(p.id)}${p.outRound ? `<small>（${p.outRound}ラウンドで脱落）</small>` : ''}</li>`).join('')}</ol>`;
+        }
+        const last = this.findReveal();
+        if (last) {
+            const rows = last.dice.map((dice, seat) => (dice.length
+                ? `<div class="last-row"><span>${name(seat)}</span>${dice.map(d => dieHtml(d, { cls: `tiny ${counts(d, last.face, last.wild) ? 'hit' : 'miss'}` })).join('')}</div>` : '')).join('');
+            html += `<p class="note">最後の場面：${name(last.bidder)}の「${last.face}の目が${last.count}個以上」を${name(last.challenger)}が疑い、実際は${last.total}個</p>${rows}`;
+        }
+        return html;
     }
 
     closeReveal(silent = false) {
+        this.revealQueue = [];
         if (!this.revealPlay) return;
         const play = this.revealPlay;
         this.revealPlay = null;
@@ -569,6 +630,7 @@ export default class UI {
         const { out, outRound } = view.players[view.seat] ?? {};
         // 脱落した回がないビュー（前の版のサーバー）では、数字を出さない
         $('#result-detail').textContent = won ? `${view.round}ラウンドで、最後の1人になりました` : (out ? `あなたは脱落しました${outRound ? `（${outRound}ラウンド）` : ''}` : '');
+        $('#result-last').innerHTML = this.resultLastHtml();
         $('#result').showModal();
     }
 
