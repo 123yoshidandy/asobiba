@@ -1,10 +1,11 @@
 /**
  * ライトアップ（美術館）
  * 問題・状態・入力の形は logic.js の先頭。やさしい・ふつうは理屈だけで解ける問題、むずかしいは解が1つの問題を作る
- * ヒントは、まちがった印を消す → 数字や照らし方の理屈で決まるマス → 置くと矛盾するマス → 答えの明かり、の順に出す
+ * ヒントは、まちがった印を消す → 数字や照らし方の理屈で決まるマス → 置く（置かない）と行き詰まるマス、の順に理由と一緒に出す
+ * ヒントの cells は、光らせるマスの番号と、理由になるマス { why: 番号 }
  */
 
-import { generate, countSolutions, propagate, shapeOf, litCells, WHITE, EMPTY, LIGHT, DOT, SIZES } from './logic.js';
+import { generate, countSolutions, findTrial, shapeOf, litCells, WHITE, EMPTY, LIGHT, DOT, SIZES } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
 import { randomInt } from '../../random.js';
@@ -23,6 +24,16 @@ function solutionLights(puzzle) {
 const validPuzzle = (puzzle) => Array.isArray(puzzle?.grid) && puzzle.grid.length === puzzle.width * puzzle.height;
 const validState = (puzzle, state) => Array.isArray(state?.cells) && state.cells.length === puzzle.width * puzzle.height
     && state.cells.every(v => v === EMPTY || v === LIGHT || v === DOT);
+
+// 仮に置く（置かない）と行き詰まるときの文
+function trialText(puzzle, { value, stuck, level }) {
+    const act = value === 0 ? 'ここに明かりを置くと' : 'ここに明かりを置かないと';
+    const when = ['', '決まりで進めた先で、', 'さらに仮に置いて進めると、'][level];
+    const what = stuck.wall !== undefined
+        ? `色の数字 ${puzzle.grid[stuck.wall]} の明かりの数が合わなくなります`
+        : stuck.cell !== undefined ? '色のマスを照らせる場所がなくなります' : '照らし合いをさけられなくなります';
+    return `${act}、${when}${what}`;
+}
 
 const lightup = {
     id: 'lightup',
@@ -113,17 +124,17 @@ const lightup = {
                 return place(free, DOT, `数字の ${puzzle.grid[wall]}：明かりはそろっています。残りのマスには置けません`, [wall]);
             }
         }
-        // 置いてみると矛盾するマス（どこかが照らせなくなる・数字が合わなくなる）
+        // 仮に置く（置かない）と行き詰まるマス
         const known = new Int8Array(puzzle.grid.length).fill(-1);
         whites.forEach(cell => {
             if (state.cells[cell] === LIGHT) known[cell] = 1;
             else if (state.cells[cell] === DOT || lit[cell]) known[cell] = 0;
         });
-        for (const cell of whites) {
-            if (!open(cell) || answer.has(cell)) continue;
-            const trial = known.slice();
-            trial[cell] = 1;
-            if (!propagate(puzzle, trial)) return place([cell], DOT, 'ここに明かりを置くと、あとで矛盾します');
+        const found = findTrial(puzzle, known);
+        if (found && answer.has(found.cell) === (found.value === 1)) {
+            const why = found.stuck.wall ?? found.stuck.cell;
+            const extra = why === undefined || why === found.cell ? [] : [{ why }];
+            return place([found.cell], found.value === 1 ? LIGHT : DOT, trialText(puzzle, found), extra);
         }
         const next = whites.find(cell => answer.has(cell) && state.cells[cell] !== LIGHT);
         if (next === undefined) return null;

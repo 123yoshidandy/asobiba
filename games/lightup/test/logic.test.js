@@ -48,3 +48,20 @@ describe('ライトアップのロジック', () => {
         expect(lightup.check(line, both).solved).toBe(false);
     });
 });
+
+describe('ヒントの理由', () => {
+    it('ヒントを当て続けると解け、どの手も正しく、理由のない文を出さない', () => {
+        for (const difficulty of ['easy', 'normal', 'hard']) {
+            const puzzle = generate(5, difficulty);
+            const answer = lightup.solve(puzzle).solution;
+            let state = lightup.initialState(puzzle);
+            for (let i = 0; i < 300 && !lightup.check(puzzle, state).solved; i++) {
+                const hint = lightup.hint(puzzle, state);
+                hint.input.cells.forEach(cell => expect(hint.input.value === LIGHT).toBe(answer.cells[cell] === LIGHT));
+                expect(hint.message).not.toContain('あとで矛盾');
+                state = lightup.applyInput(puzzle, state, hint.input);
+            }
+            expect(lightup.check(puzzle, state).solved).toBe(true);
+        }
+    });
+});
