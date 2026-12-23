@@ -10,7 +10,7 @@ export { LEGACY_IDS as C } from '../public/js/cards/catalog.js';
 export const PLAYERS = [{ name: 'A' }, { name: 'B' }];
 
 export function deckOptions(seed = 1, deckIds = ['charizard', 'miraidon']) {
-    return { seed, decks: deckIds.map(id => expandDeck([...TEST_DECKS, ...DECKS].find(deck => deck.id === id))) };
+    return { seed, rules: 2, decks: deckIds.map(id => expandDeck([...TEST_DECKS, ...DECKS].find(deck => deck.id === id))) };
 }
 
 // 準備（先攻の決定・バトル場・ベンチ）を CPU に任せ、最初の番が始まったところで返す

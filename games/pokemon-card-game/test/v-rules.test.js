@@ -125,7 +125,7 @@ describe('VSTARパワー：対戦中に1回だけ', () => {
         ];
         expect(validateDeck(deck, 'extra')).toBe(null);
         const players = PLAYERS.map(player => ({ ...player, isCPU: true }));
-        const options = { seed: 7, decks: [deck, deck] };
+        const options = { seed: 7, rules: 2, decks: [deck, deck] };
         const game = new Game(players, options);
         game.setup();
         for (let i = 0; i < 250 && game.phase !== 'end'; i++) runCpuStep(game);
