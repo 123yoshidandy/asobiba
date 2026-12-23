@@ -617,6 +617,7 @@ dialog .buttons { display: flex; justify-content: center; gap: 12px; flex: none;
 .r-pts { margin-left: auto; color: var(--muted); }
 .r-pts b { font-size: 20px; color: var(--gold); }
 .r-sub { font-size: 12px; color: var(--muted); }
+.result-list li.r-note { justify-content: center; padding: 0; background: none; font-size: 12px; color: var(--muted); }
 
 .noble-options { display: flex; justify-content: center; gap: 12px; }
 .noble-pick { padding: 4px; border: none; border-radius: 10px; background: none; cursor: pointer; outline: none; }
