@@ -1,7 +1,8 @@
 /**
  * お絵かきロジックの画面
- * マスを押すかなぞると、下の「塗る」「×」で選んだ印を付ける（なぞりは最初に動いた向きの行か列に沿う）
- * 最初のマスがすでに同じ印なら、なぞったマスの印を消す。指を離したときに1つの入力として送る
+ * マスを押すかなぞると、下の「塗る」「×」で選んだ印を付ける（なぞりは始めのマスから、大きく動いている向きの行か列に沿う）
+ * 付けるなぞりは空きのマスだけ（と始めのマス）、始めのマスがすでに同じ印なら、同じ印のマスだけを消す。指を離したときに1つの入力として送る
+ * なぞっている長さは、盤の左上に出す。2本目の指は使わず、ブラウザに取り消されたなぞりは捨てる
  */
 
 import { injectStyle, el, observeSize, cellAt } from '../common/dom.js';
@@ -39,6 +40,7 @@ const CSS = `
 .nono.solved .nono-cell.filled { background: var(--accent-strong); }
 .nono.solved .nono-cell.cross::before, .nono.solved .nono-cell.cross::after { display: none; }
 .nono.solved .nono-cells { border-color: var(--accent-strong); }
+.nono-count { align-self: center; justify-self: center; color: var(--accent-strong); font-weight: 700; font-size: 14px; white-space: nowrap; pointer-events: none; }
 .nono-tools { display: flex; gap: 8px; }
 .nono-tools button { min-width: 88px; min-height: 40px; }
 .nono-tools .tool-icon { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
@@ -53,7 +55,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let state = initial;
     let decoration = {};
     let mode = FILLED;
-    let stroke = null; // なぞっている途中 { start, cells, value }
+    let stroke = null; // なぞっている途中 { pointer, start, axis, cells, value }
     let wasSolved = false;
 
     const colClues = puzzle.cols.map(clue => el('div', { class: 'nono-clue' }, (clue.length ? clue : [0]).map(n => el('span', { text: String(n) }))));
@@ -69,8 +71,9 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         return el('div', { class: classes.join(' '), 'data-cell': i });
     });
     const cellsEl = el('div', { class: 'nono-cells', role: 'grid', 'aria-label': '盤面' }, cells);
+    const count = el('div', { class: 'nono-count', 'aria-live': 'polite' });
     const board = el('div', { class: 'nono-board' }, [
-        el('div'),
+        count,
         el('div', { class: 'nono-cols' }, colClues),
         el('div', { class: 'nono-rows' }, rowClues),
         cellsEl
@@ -111,9 +114,16 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         root.style.setProperty('--col-clue-h', `${Math.ceil(maxColCount * font * 1.15 + font * 0.4)}px`);
     });
 
+    // なぞりで実際に書くマス（別の印は書き換えない・消さない）
+    const targets = () => {
+        const from = state.cells[stroke.start];
+        return stroke.cells.filter(cell => cell === stroke.start || state.cells[cell] === (stroke.value === EMPTY ? from : EMPTY));
+    };
+
     const paint = () => {
         const shown = state.cells.slice();
-        if (stroke) stroke.cells.forEach(cell => { shown[cell] = stroke.value; });
+        if (stroke) targets().forEach(cell => { shown[cell] = stroke.value; });
+        count.textContent = stroke && stroke.cells.length > 1 ? `${stroke.cells.length}マス` : '';
         const highlight = new Set(decoration.highlight ?? []);
         // 根拠のマス（{ k: 'basis', i }）と、根拠の数字（{ k: 'row' | 'col', i, n }）
         const marks = (decoration.highlight ?? []).filter(x => typeof x === 'object');
@@ -151,13 +161,13 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         root.classList.toggle('solved', Boolean(decoration.solved));
     };
 
-    // なぞり：最初に動いた向き（行か列）に沿って、始めのマスから今のマスまで
+    // なぞり：大きく動いている向き（行か列。同じなら前の向きのまま）に沿って、始めのマスから今のマスまで
     const strokeCells = (start, current) => {
         const sr = Math.floor(start / w);
         const sc = start % w;
         const cr = Math.floor(current / w);
         const cc = current % w;
-        if (!stroke.axis && current !== start) stroke.axis = Math.abs(cr - sr) > Math.abs(cc - sc) ? 'col' : 'row';
+        if (Math.abs(cr - sr) !== Math.abs(cc - sc)) stroke.axis = Math.abs(cr - sr) > Math.abs(cc - sc) ? 'col' : 'row';
         if (stroke.axis === 'col') {
             const step = cr >= sr ? 1 : -1;
             return Array.from({ length: Math.abs(cr - sr) + 1 }, (_, k) => (sr + k * step) * w + sc);
@@ -167,16 +177,16 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     };
 
     const onDown = (event) => {
-        if (readOnly || decoration.solved || event.button > 0) return;
+        if (readOnly || decoration.solved || event.button > 0 || stroke) return;
         const cell = cellAt(cellsEl.getBoundingClientRect(), w, h, event.clientX, event.clientY);
         if (cell < 0) return;
         event.preventDefault();
         cellsEl.setPointerCapture?.(event.pointerId);
-        stroke = { start: cell, axis: null, cells: [cell], value: state.cells[cell] === mode ? EMPTY : mode };
+        stroke = { pointer: event.pointerId, start: cell, axis: null, cells: [cell], value: state.cells[cell] === mode ? EMPTY : mode };
         paint();
     };
     const onMove = (event) => {
-        if (!stroke) return;
+        if (!stroke || event.pointerId !== stroke.pointer) return;
         const rect = cellsEl.getBoundingClientRect();
         // 盤面の外に出ても、端のマスまでとみなす
         const x = Math.min(rect.right - 1, Math.max(rect.left + 1, event.clientX));
@@ -189,9 +199,10 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             paint();
         }
     };
-    const onUp = () => {
-        if (!stroke) return;
-        const { cells: strokeList, value } = stroke;
+    const onUp = (event) => {
+        if (!stroke || event.pointerId !== stroke.pointer) return;
+        const strokeList = targets();
+        const { value } = stroke;
         stroke = null;
         paint();
         onInput({ cells: strokeList, value });
@@ -199,7 +210,11 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     cellsEl.addEventListener('pointerdown', onDown);
     cellsEl.addEventListener('pointermove', onMove);
     cellsEl.addEventListener('pointerup', onUp);
-    cellsEl.addEventListener('pointercancel', onUp);
+    cellsEl.addEventListener('pointercancel', (event) => {
+        if (!stroke || event.pointerId !== stroke.pointer) return;
+        stroke = null;
+        paint();
+    });
     if (readOnly) tools.hidden = true;
 
     paint();
