@@ -96,6 +96,7 @@ export default class UI {
         $('cpu-count').innerHTML = [1, 2, 3, 4].map(n => `<button role="radio" data-cpus="${n}" aria-checked="${n === this.settings.cpus}">${n}</button>`).join('');
         $('level').innerHTML = Object.entries(LEVELS).map(([key, name]) => `<button role="radio" data-level="${key}" aria-checked="${key === this.settings.level}">${name}</button>`).join('');
         $('resume').hidden = !peekSavedGame();
+        $('start').className = $('resume').hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
         $('online-button').hidden = !this.online?.available;
         $('title-art').innerHTML = titleArt();
     }
