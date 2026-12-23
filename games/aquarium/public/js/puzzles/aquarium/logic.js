@@ -6,7 +6,7 @@
  *     rows[i]        上から i+1 行目で、水が入るマスの数（右に書く）
  *     cols[j]        左から j+1 列目で、水が入るマスの数（下に書く）。答えは入れない
  * 状態 state  = { levels }   levels[g] は水槽 g の水の量（0〜水槽の高さ）。水槽の底から数えて何段分まで水が入っているか
- * 入力 input  = { type: 'level', region, level }
+ * 入力 input  = { type: 'level', region, level }（水が減る入力には value: 0 も付ける。画面の共通の部品が「消す」音にする印で、ロジックは読まない）
  *
  * 決まり：水は重力で下から上へたまる。1つの水槽の中では、同じ行のマスは、すべて水が入るか、すべて入らない（水面は水槽全体で同じ高さ）
  * 水槽の高さ k ＝ その水槽がまたがる行の数。水の量 L のとき、水槽の下から L 段の行のマスすべてに水が入る
@@ -16,8 +16,8 @@
 import { createRandom, randomInt } from '../../random.js';
 
 export const SPECS = {
-    // pool：解が1つの問題を、いくつ作って、いちばん手ごたえのあるものを選ぶか
-    easy: { size: 5, perTank: 4.2, pool: 1 },
+    // pool：解が1つの問題を、いくつ作って、いちばん手ごたえのあるものを選ぶか　minWet：水を入れる水槽の、いちばん少ない数
+    easy: { size: 5, perTank: 4.2, pool: 1, minWet: 3 },
     normal: { size: 7, perTank: 4.6, pool: 10 },
     hard: { size: 9, perTank: 5, pool: 40 }
 };
@@ -207,10 +207,15 @@ function challengeOf(puzzle) {
     return p.rounds + (stuck ? 6 : 0);
 }
 
+// これ以上のシードは、minWet を足す前の作り方で作る（前からの「続きから」を、同じ問題で開くため。game.js がシードを直す）
+export const LEGACY_SEED = 2 ** 31;
+
 export function generate(seed, difficulty = 'normal') {
     const spec = SPECS[difficulty] ?? SPECS.normal;
     const size = spec.size;
-    const random = createRandom((seed >>> 0) * 2654435761 + size);
+    const legacy = seed >= LEGACY_SEED;
+    const minWet = legacy ? 0 : (spec.minWet ?? 0);
+    const random = createRandom(((legacy ? seed - LEGACY_SEED : seed) >>> 0) * 2654435761 + size);
     let best = null;
     let bestScore = -1;
     let found = 0;
@@ -222,6 +227,7 @@ export function generate(seed, difficulty = 'normal') {
         // 同じ水槽の分け方で、水の量を何通りか試す
         for (let attempt = 0; attempt < 30; attempt++) {
             const levels = tanks.map(t => randomInt(random, t.k + 1));
+            if (levels.filter(v => v > 0).length < minWet) continue;
             const { rows, cols } = countsOf(base, levels);
             if (rows.every(v => v === 0) || cols.every(v => v === 0)) continue;
             const puzzle = { size, regions, rows, cols };
@@ -317,6 +323,39 @@ export function propagate(puzzle, start) {
 }
 
 const single = (mask) => (mask !== 0 && (mask & (mask - 1)) === 0 ? Math.log2(mask) : -1);
+
+// 線1本だけで水の量が決まる水槽（pending が真のもの）。{ tank, level, why: { line, others: [最少, 最多], bounds: [最少, 最多], low, high } } か、なければ null
+// ほかの水槽は domains の候補の幅だけを使う。low・high は、下限・上限のどちらで候補が消えたか
+export function lineDeduction(puzzle, domains, pending = () => true) {
+    const { size } = puzzle;
+    const tanks = tanksOf(puzzle);
+    for (let line = 0; line < 2 * size; line++) {
+        const at = (t, v) => (line < size ? t.rowAt[v][line] : t.colAt[v][line - size]);
+        const ranges = tanks.map(t => {
+            const values = [];
+            for (let v = 0; v <= t.k; v++) if ((domains[t.id] >> v) & 1) values.push(at(t, v));
+            return [Math.min(...values), Math.max(...values)];
+        });
+        const sumLo = ranges.reduce((a, r) => a + r[0], 0);
+        const sumHi = ranges.reduce((a, r) => a + r[1], 0);
+        const target = targetOf(puzzle, line);
+        for (const t of tanks) {
+            if (!pending(t.id) || single(domains[t.id]) >= 0) continue;
+            const others = [sumLo - ranges[t.id][0], sumHi - ranges[t.id][1]];
+            const bounds = [target - others[1], target - others[0]];
+            let rest = domains[t.id];
+            let low = false;
+            let high = false;
+            for (let v = 0; v <= t.k; v++) {
+                if (!((rest >> v) & 1)) continue;
+                if (at(t, v) < bounds[0]) { rest &= ~(1 << v); low = true; }
+                else if (at(t, v) > bounds[1]) { rest &= ~(1 << v); high = true; }
+            }
+            if (single(rest) >= 0) return { tank: t.id, level: single(rest), why: { line, others, bounds, low, high } };
+        }
+    }
+    return null;
+}
 
 // 先読み：水槽の水の量を仮定して伝播し、矛盾すれば、その量は消える。決まった水槽があれば { tank, level }
 export function lookaheadDeduction(puzzle, domains, skip = () => false) {
