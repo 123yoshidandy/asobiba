@@ -84,6 +84,32 @@ describe('CPU', () => {
         expect(chooseCommand(game, seat).cards).toEqual({ wood: 4, brick: 0, sheep: 0, wheat: 0, ore: 0 });
     });
 
+    it('1枚だけ足りないときは1枚対1枚を持ちかけ、人の返事を待つ。同じ手番には持ちかけ直さない', () => {
+        const game = new Game([{ name: 'CPU', isCPU: true }, { name: '人', isCPU: true }], { seed: 2 });
+        while (game.phase === 'setup') runCpuStep(game);
+        const seat = game.currentPlayerIndex;
+        const other = 1 - seat;
+        game.players[other].isCPU = false;
+        game.applyCommand(seat, { type: 'roll' });
+        game.pending = null;
+        // 都市だけを目指せるようにして、鉄を1枚足りなくする
+        game.players[seat].pieces = { road: 0, settlement: 0, city: 1 };
+        game.players[seat].hand = { wood: 2, brick: 0, sheep: 0, wheat: 2, ore: 2 };
+        game.bank.ore = 16;
+        const command = chooseCpuCommand(game, seat, 'strong');
+        expect(command).toEqual({
+            type: 'offerTrade',
+            give: { wood: 1, brick: 0, sheep: 0, wheat: 0, ore: 0 },
+            get: { wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 1 }
+        });
+        expect(suggest(game, seat).command.type).not.toBe('offerTrade');
+        runCpuStep(game, seat, 'strong');
+        expect(cpuActor(game)).toBeNull();
+        game.applyCommand(other, { type: 'respondTrade', id: game.trade.id, accept: false });
+        expect(cpuActor(game)).toBe(seat);
+        expect(chooseCpuCommand(game, seat, 'strong').type).not.toBe('offerTrade');
+    });
+
     it('交渉には人間が先に答え、CPU は人間がみな答えてから答える', () => {
         const game = new Game([{ name: '人A', isCPU: false }, { name: '人B', isCPU: false }, { name: 'CPU', isCPU: true }], { seed: 2 });
         game.players.forEach(p => { p.isCPU = true; });
@@ -156,7 +182,9 @@ describe('CPU の強さ', () => {
         const game = new Game(cpus(3), { seed: 7 });
         for (let i = 0; i < 3000 && game.phase !== 'end'; i++) {
             const seat = cpuActor(game);
-            expect(chooseCpuCommand(game, seat, 'strong')).toEqual(chooseCommand(game, seat));
+            const command = chooseCpuCommand(game, seat, 'strong');
+            // 交渉の持ちかけだけは、アシストのおすすめにはない
+            if (command.type !== 'offerTrade') expect(command).toEqual(chooseCommand(game, seat));
             runCpuStep(game, seat, 'strong');
         }
         expect(game.phase).toBe('end');
