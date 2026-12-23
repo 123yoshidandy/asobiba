@@ -34,6 +34,9 @@ jobs:
       # 画面が読む view の項目が、そのゲームのビューにあるか（自分の席の項目の取り違えは失敗）
       - name: Check view keys
         run: node scripts/view-keys.mjs
+      # オンラインの再戦で窓が残る書き方と、ローカルの進行役にしかない関数の呼び出し（失敗にする）
+      - name: Check online pitfalls
+        run: node scripts/online-check.mjs
       # 直下のスクリプトのテスト（一覧のページの検索・決まりの表・画面の検査の判定・テストを流すゲームの選び方）
       - name: Test scripts
         run: node --test "scripts/**/*.test.mjs"
