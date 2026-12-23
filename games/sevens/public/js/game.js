@@ -10,28 +10,32 @@
  * - 3〜4人。52枚（ジョーカーありなら53枚）を、席0から1枚ずつ配りきる
  * - 配られた7は、全員がすぐ場に並べる。ダイヤの7を持っていた人から始め、時計回りに進む
  * - 手番では、場の札と数字がつながる札（7から外へ、6・5・…・A と 8・9・…・K）を1枚出すか、パスする
- * - パスは3回まで。出せる札があってもパスしてよい
- * - パスを3回使った人が、出せる札のない番を迎えたら脱落。手札をすべて場に並べる（ジョーカーは場から除く）
+ * - パスは回数の上限まで（既定は3回）。出せる札があってもパスしてよい
+ * - パスを使い切った人が、出せる札のない番を迎えたら脱落。手札をすべて場に並べる（ジョーカーは場から除く）
  * - 手札がなくなった人から上がり。上がった順が順位。脱落した人は、あとに脱落した人ほど上の順位
  * - 残りが1人になったら終わり（その人は残った順位）
  *
- * 設定（どちらも既定はなし）
- * - トンネル：A と K がつながる。A まで並んだスートは K・Q・…と、K まで並んだスートは A・2・…と続けられる
- * - ジョーカー：出せる場所の札の代わりに出す。その札を持っている人は、すぐにその札を場に出し、ジョーカーを引き取る
+ * 設定
+ * - パスの回数：1〜5回（既定は3回）
+ * - トンネル（既定はなし）：A と K がつながる。A まで並んだスートは K・Q・…と、K まで並んだスートは A・2・…と続けられる
+ * - ジョーカー（既定はなし）：出せる場所の札の代わりに出す。その札を持っている人は、すぐにその札を場に出し、ジョーカーを引き取る
  *   - 自分が持っている札の代わりには出せない
  *   - 最後の1枚としては出せない（ジョーカーでは上がれない）
  *
  * 公式のルールがないので、次のように決めた
  * - 脱落した人の札は、離れた場所でもそのまま場に置く。出せる場所は、7からつながっている列の、次の空きだけ
  *   （離れて置かれた札まで列が届いたら、その先へ続けられる）
- * - 4回目のパスにあたる脱落は、操作を待たずに進める（ほかにできることがないため）
+ * - 上限を超えるパスにあたる脱落は、操作を待たずに進める（ほかにできることがないため）
  */
 
 import { createRandom, shuffle } from './random.js';
 
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 4;
-export const MAX_PASSES = 3;
+export const MAX_PASSES = 3; // パスの回数の既定
+export const PASS_CHOICES = [1, 2, 3, 4, 5];
+// 選んだ回数に直す（知らない値と、項目のない古い保存は既定）
+export const normalizePasses = (value) => (PASS_CHOICES.includes(Number(value)) ? Number(value) : MAX_PASSES);
 export const SUITS = ['S', 'H', 'D', 'C'];
 export const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q', 'K'];
 export const JOKER = 'JO';
@@ -108,11 +112,11 @@ export function legalMoves(hand, table, { tunnel = false } = {}) {
 }
 
 export default class Game {
-    // players: [{ name, isCPU }]、options: { seed, joker, tunnel, level }
+    // players: [{ name, isCPU }]、options: { seed, joker, tunnel, passes, level }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
-        this.options = { seed, joker: !!options.joker, tunnel: !!options.tunnel };
+        this.options = { seed, joker: !!options.joker, tunnel: !!options.tunnel, passes: normalizePasses(options.passes) };
         if (options.level !== undefined) this.options.level = String(options.level); // CPU の強さ（オンライン対戦で、部屋の設定を残す）
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
@@ -153,7 +157,7 @@ export default class Game {
         const none = { cards: [], joker: [], pass: false };
         if (this.phase !== 'play' || seat !== this.turn) return none;
         const player = this.players[seat];
-        return { ...legalMoves(player.hand, this.table, this.options), pass: player.passes < MAX_PASSES };
+        return { ...legalMoves(player.hand, this.table, this.options), pass: player.passes < this.options.passes };
     }
 
     // playerId のプレイヤーの操作を受け付ける。受け付けたら true、できなければ lastError に理由を入れて false
@@ -203,13 +207,13 @@ export default class Game {
         return true;
     }
 
-    // { type: 'pass' }：パスする（3回まで）
+    // { type: 'pass' }：パスする（回数の上限まで）
     pass(seat) {
         const player = this.players[seat];
-        if (player.passes >= MAX_PASSES) return this.fail(`パスは${MAX_PASSES}回までです`);
+        if (player.passes >= this.options.passes) return this.fail(`パスは${this.options.passes}回までです`);
         player.passes++;
-        this.emit({ type: 'pass', seat, left: MAX_PASSES - player.passes });
-        this.log(`${player.name}：パス（残り${MAX_PASSES - player.passes}回）`);
+        this.emit({ type: 'pass', seat, left: this.options.passes - player.passes });
+        this.log(`${player.name}：パス（残り${this.options.passes - player.passes}回）`);
         this.advance(seat);
         return true;
     }
@@ -257,7 +261,7 @@ export default class Game {
         this.turn = seat;
         const player = this.players[seat];
         const { cards, joker } = legalMoves(player.hand, this.table, this.options);
-        if (cards.length > 0 || joker.length > 0 || player.passes < MAX_PASSES) return;
+        if (cards.length > 0 || joker.length > 0 || player.passes < this.options.passes) return;
         const placed = player.hand.filter(c => !isJoker(c));
         if (placed.length < player.hand.length) this.jokerAt = -1;
         this.table.push(...placed);
@@ -297,7 +301,7 @@ export default class Game {
             turn: this.turn,
             table: [...this.table],
             jokerAt: this.jokerAt,
-            rules: { joker: this.options.joker, tunnel: this.options.tunnel, maxPasses: MAX_PASSES },
+            rules: { joker: this.options.joker, tunnel: this.options.tunnel, maxPasses: this.options.passes },
             players: this.players.map(p => ({
                 id: p.id, name: p.name, isCPU: p.isCPU, count: p.hand.length,
                 passes: p.passes, status: p.status, rank: p.rank

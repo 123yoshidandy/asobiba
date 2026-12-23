@@ -13,10 +13,12 @@ describe('ゲームの定義', () => {
     });
 
     it('部屋の設定：既定はふつう・ジョーカーなし・トンネルなし。古い強さの名前や知らない値は読み替える', () => {
-        expect(definition.settings.defaults()).toEqual({ level: 'normal', joker: 'off', tunnel: 'off' });
+        expect(definition.settings.defaults()).toEqual({ level: 'normal', joker: 'off', tunnel: 'off', passes: '3' });
         const current = definition.settings.defaults();
-        expect(definition.settings.validate({ level: 'hard', joker: 'on' }, current)).toEqual({ level: 'strong', joker: 'on', tunnel: 'off' });
-        expect(definition.settings.validate({ level: 'x', tunnel: 'yes' }, current)).toEqual({ level: 'normal', joker: 'off', tunnel: 'off' });
+        expect(definition.settings.validate({ level: 'hard', joker: 'on' }, current)).toEqual({ level: 'strong', joker: 'on', tunnel: 'off', passes: '3' });
+        expect(definition.settings.validate({ passes: 5 }, current).passes).toBe('5');
+        expect(definition.settings.validate({ passes: '99' }, current).passes).toBe('3');
+        expect(definition.settings.validate({ level: 'x', tunnel: 'yes' }, current)).toEqual({ level: 'normal', joker: 'off', tunnel: 'off', passes: '3' });
     });
 
     it('設定どおりにゲームを作る', () => {

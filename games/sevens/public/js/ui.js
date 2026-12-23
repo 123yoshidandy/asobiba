@@ -6,7 +6,7 @@
  * 場は、スートごとの4段に A〜K の13列。ほかの人の席は上に横に並べ、自分の手札は下に置く
  */
 
-import { SUITS, JOKER, MAX_PASSES, cardOf, isJoker, openSlots, cardText } from './game.js';
+import { SUITS, JOKER, PASS_CHOICES, normalizePasses, cardOf, isJoker, openSlots, cardText } from './game.js';
 import { LEVELS, normalizeLevel, suggestFromView } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -35,9 +35,9 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 function loadSettings() {
     try {
         const saved = loadJson(SETTINGS_KEY, {});
-        return { count: saved.count === 3 ? 3 : 4, level: normalizeLevel(saved.level), joker: !!saved.joker, tunnel: !!saved.tunnel };
+        return { count: saved.count === 3 ? 3 : 4, level: normalizeLevel(saved.level), joker: !!saved.joker, tunnel: !!saved.tunnel, passes: normalizePasses(saved.passes) };
     } catch {
-        return { count: 4, level: 'normal', joker: false, tunnel: false };
+        return { count: 4, level: 'normal', joker: false, tunnel: false, passes: normalizePasses() };
     }
 }
 
@@ -45,6 +45,7 @@ function saveSettings(settings) {
     saveJson(SETTINGS_KEY, settings);
 }
 
+const PASSES = Object.fromEntries(PASS_CHOICES.map(n => [n, `${n}回`]));
 const onOff = (options) => Object.entries(options).map(([value, label]) => ({ value, label }));
 
 export default class UI {
@@ -69,7 +70,8 @@ export default class UI {
             settings: [
                 { key: 'level', label: 'CPU の強さ', options: onOff(LEVELS) },
                 { key: 'joker', label: 'ジョーカー', options: onOff(ON_OFF) },
-                { key: 'tunnel', label: 'トンネル', options: onOff(ON_OFF) }
+                { key: 'tunnel', label: 'トンネル', options: onOff(ON_OFF) },
+                { key: 'passes', label: 'パスの回数', options: onOff(PASSES) }
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onUpdate(),
@@ -146,9 +148,9 @@ export default class UI {
     }
 
     newGame() {
-        const { count, level, joker, tunnel } = this.settings;
+        const { count, level, joker, tunnel, passes } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: { joker, tunnel }, level });
+        this.startGame({ players, options: { joker, tunnel, passes }, level });
     }
 
     stopGame() {
@@ -173,6 +175,7 @@ export default class UI {
         choose('#level', 'level', normalizeLevel);
         choose('#joker', 'joker', value => value === 'on');
         choose('#tunnel', 'tunnel', value => value === 'on');
+        choose('#passes', 'passes', normalizePasses);
         $('#start').addEventListener('click', () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
@@ -231,6 +234,7 @@ export default class UI {
         segment('#level', LEVELS, this.settings.level);
         segment('#joker', ON_OFF, this.settings.joker ? 'on' : 'off');
         segment('#tunnel', ON_OFF, this.settings.tunnel ? 'on' : 'off');
+        segment('#passes', PASSES, this.settings.passes);
     }
 
     renderTitleArt() {
@@ -517,10 +521,11 @@ export default class UI {
         $('#turn-info').textContent = d.phase === 'end' ? '結果' : d.turn === you ? 'あなたの番' : `${d.players[d.turn].name}の番`;
     }
 
-    // パスの残り（丸3つ。使った分は薄くする）
+    // パスの残り（上限の数の丸。使った分は薄くする）
     passHtml(p) {
-        const left = MAX_PASSES - p.passes;
-        return `<span class="passes" role="img" aria-label="パス 残り${left}回" title="パス 残り${left}回">パス${Array.from({ length: MAX_PASSES }, (_, i) => `<i class="${i < left ? 'on' : ''}"></i>`).join('')}</span>`;
+        const { maxPasses } = this.display.rules;
+        const left = maxPasses - p.passes;
+        return `<span class="passes" role="img" aria-label="パス 残り${left}回" title="パス 残り${left}回">パス${Array.from({ length: maxPasses }, (_, i) => `<i class="${i < left ? 'on' : ''}"></i>`).join('')}</span>`;
     }
 
     statusHtml(p) {
@@ -605,7 +610,7 @@ export default class UI {
         let html = '';
         if (this.canAct()) {
             const { legal } = view;
-            const left = MAX_PASSES - view.players[view.you].passes;
+            const left = view.rules.maxPasses - view.players[view.you].passes;
             const stuck = legal.cards.length === 0 && legal.joker.length === 0;
             const passButton = `<button class="btn secondary" data-act="pass" ${legal.pass ? '' : 'disabled'}>パス<small>残り${left}</small></button>`;
             if (stuck) html = `<span class="act-label muted">出せる札がありません</span>${passButton}`;
