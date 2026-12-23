@@ -26,7 +26,7 @@ web-games（あそびば）の開発の文書。ゲームを足す・直すと�
 | [server-merge.md](server-merge.md) | オンライン対戦のサーバーを1つにまとめた経緯と、AWS の手順・コマンド、部屋をゲームに縛らない設計 |
 | [user-stats.md](user-stats.md) | 利用者ごとの記録（名前だけのログイン）、遊んだ履歴、お気に入り、記録の API |
 | [feedback.md](feedback.md) | GitHub のアカウントなしで要望・不具合を送る仕組みと、準備の手順 |
-| [shared-dex.md](shared-dex.md) | ポケモンいえるかな の共有図鑑の API と、配備の手順 |
+| [shared-dex.md](shared-dex.md) | ポケモンいえるかな の共有図鑑（1つだけ）の API と、配備の手順 |
 | [help-tabs.md](help-tabs.md) | 遊び方をタブに分ける部品（`packages/help-tabs`）の、ゲームへの当て方 |
 | [help-pictures.md](help-pictures.md) | 遊び方の図の入れ方（決まり・場面の選び方・大きさ・色覚への配慮・確かめ方） |
 

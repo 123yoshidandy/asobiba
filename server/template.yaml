@@ -346,7 +346,6 @@ Resources:
       - FeedbackPostRoute
       - DexCreateRoute
       - DexAnswerRoute
-      - DexImportRoute
     Properties:
       ApiId: !Ref StatsApi
       StageName: $default
@@ -360,14 +359,11 @@ Resources:
           ThrottlingBurstLimit: !Ref FeedbackThrottlingBurstLimit
           ThrottlingRateLimit: !Ref FeedbackThrottlingRateLimit
         # 共有図鑑の書き込み。読むほう（GET /dex。開いている間の5〜10秒ごとの読み込み）は既定の上限のまま
-        # 1人あたりの上限は dex.js が IP ごとに数える（1時間に1200回・図鑑を作るのは1日10個）
+        # 1人あたりの上限は dex.js が IP ごとに数える（1時間に1200回）
         POST /dex:
           ThrottlingBurstLimit: !Ref DexWriteThrottlingBurstLimit
           ThrottlingRateLimit: !Ref DexWriteThrottlingRateLimit
         POST /dex/answer:
-          ThrottlingBurstLimit: !Ref DexWriteThrottlingBurstLimit
-          ThrottlingRateLimit: !Ref DexWriteThrottlingRateLimit
-        POST /dex/import:
           ThrottlingBurstLimit: !Ref DexWriteThrottlingBurstLimit
           ThrottlingRateLimit: !Ref DexWriteThrottlingRateLimit
 
@@ -448,9 +444,9 @@ Resources:
       Principal: apigateway.amazonaws.com
       SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${StatsApi}/*
 
-  # ===== ポケモンいえるかな の共有図鑑（合言葉で開く、みんなの全世代の図鑑。docs/shared-dex.md） =====
+  # ===== ポケモンいえるかな の共有図鑑（みんなで埋める、1つだけの全世代の図鑑。docs/shared-dex.md） =====
 
-  # 図鑑（DEX#合言葉。最後の書き込みから1年で消える）と、書き込みの上限の数（DEXRATE#…。2日で消える）
+  # 図鑑（DEX#shared の1つだけ。以前の DEX#合言葉 は使わず TTL で消える。最後の書き込みから1年で消える）と、書き込みの上限の数（DEXRATE#…。2日で消える）
   # 1つの図鑑は1つの項目（全1025匹と回答者名で最大約115KB。上限 400KB）。図鑑は人が日をかけて埋めたものなので、スタックから外しても残す
   DexTable:
     Type: AWS::DynamoDB::Table
@@ -468,7 +464,7 @@ Resources:
         AttributeName: expiresAt
         Enabled: true
 
-  # GET /dex・POST /dex・POST /dex/answer・POST /dex/import を受け持つ（server/src/dex-handler.js を束ねた dex-handler.mjs）
+  # GET /dex・POST /dex（前の版の画面のための互換）・POST /dex/answer を受け持つ（server/src/dex-handler.js を束ねた dex-handler.mjs）
   DexFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -524,13 +520,6 @@ Resources:
     Properties:
       ApiId: !Ref StatsApi
       RouteKey: POST /dex/answer
-      Target: !Sub integrations/${DexIntegration}
-
-  DexImportRoute:
-    Type: AWS::ApiGatewayV2::Route
-    Properties:
-      ApiId: !Ref StatsApi
-      RouteKey: POST /dex/import
       Target: !Sub integrations/${DexIntegration}
 
   DexInvokePermission:

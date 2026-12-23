@@ -1,10 +1,9 @@
 /**
  * 共有図鑑（dex.js）の DynamoDB の保存先。テーブル DexTable（pk だけ。expiresAt で消える）
- *   DEX#<合言葉（3桁）>         図鑑。{ code, createdAt, updatedAt, expiresAt, rev, plays, importKey, e: { 番号: [回答者名, 時刻, 置いた時刻?] } }
- *                               rev は書き込みのたびに1つ増える版、plays はふつうの答えの数（0 の間だけ取り込める）
- *   DEXRATE#w#<時>#<IPの印>     その時間の書き込みの数（答え・取り込みの塊）
- *   DEXRATE#wc#<時>#<合言葉>   その時間のその合言葉への書き込みの数（IP を替えても数える）
- *   DEXRATE#c#<日>#<IPの印>     その日に作った図鑑の数（全体は DEXRATE#c#<日>#all）
+ *   DEX#shared                  図鑑（1つだけ）。{ code, createdAt, updatedAt, expiresAt, rev, plays, e: { 番号: [回答者名, 時刻, 置いた時刻?] } }
+ *                               rev は書き込みのたびに1つ増える版、plays は答えの数。以前の DEX#<合言葉（3桁）> は使わず、TTL で消えるのを待つ
+ *   DEXRATE#w#<時>#<IPの印>     その時間の書き込みの数（答え）
+ *   DEXRATE#wc#<時>#shared      その時間の図鑑への新しい答えの数（IP を替えても数える）
  * 先着勝ちは、答えの番号がまだないことを条件にした1回の更新で決まる（同時に答えても、後の更新は条件で落ちる）
  */
 
@@ -24,26 +23,6 @@ export function answerUpdate(tableName, code, no, value, { at, expiresAt }) {
         ConditionExpression: 'attribute_exists(pk) AND attribute_not_exists(#e.#no)',
         ExpressionAttributeNames: { '#e': 'e', '#no': String(no), '#u': 'updatedAt', '#x': 'expiresAt', '#r': 'rev', '#p': 'plays' },
         ExpressionAttributeValues: { ':v': value, ':at': at, ':exp': expiresAt, ':one': 1 }
-    };
-}
-
-// 取り込んだ答えをまとめて置く更新。読んだ版のままで、鍵が合い、ふつうの答えがないときだけ
-// 式の長さは 4KB まで（1件「#e.#n199 = :v199, 」で約18文字。200件で約3.6KB）
-export function importUpdate(tableName, code, entries, { rev, keyHash, at, expiresAt }) {
-    const names = { '#e': 'e', '#u': 'updatedAt', '#x': 'expiresAt', '#r': 'rev', '#p': 'plays', '#k': 'importKey' };
-    const values = { ':at': at, ':exp': expiresAt, ':one': 1, ':rev': rev, ':k': keyHash, ':zero': 0 };
-    const sets = entries.map(([no, value], i) => {
-        names[`#n${i}`] = String(no);
-        values[`:v${i}`] = value;
-        return `#e.#n${i} = :v${i}`;
-    });
-    return {
-        TableName: tableName,
-        Key: { pk: dexPk(code) },
-        UpdateExpression: `SET ${sets.join(', ')}, #u = :at, #x = :exp ADD #r :one`,
-        ConditionExpression: '#r = :rev AND #k = :k AND #p = :zero',
-        ExpressionAttributeNames: names,
-        ExpressionAttributeValues: values
     };
 }
 
@@ -80,16 +59,6 @@ export class DynamoDexStore {
             return 'ok';
         } catch (error) {
             if (isConditionFailed(error)) return 'conflict';
-            throw error;
-        }
-    }
-
-    async putImported(code, entries, options) {
-        try {
-            await this.client.send(new UpdateCommand(importUpdate(this.tableName, code, entries, options)));
-            return true;
-        } catch (error) {
-            if (isConditionFailed(error)) return false;
             throw error;
         }
     }

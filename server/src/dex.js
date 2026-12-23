@@ -1,39 +1,33 @@
 /**
- * ポケモンいえるかな の共有図鑑（合言葉で開く、みんなの全世代の図鑑。docs/shared-dex.md）の HTTP API
- *   GET  /dex?code=<合言葉>[&since=<ミリ秒>]   図鑑を読む（since があれば、その少し前から後に置かれた答えだけ）
- *   POST /dex                                  新しい図鑑を作る → { code, key }（合言葉は空いている3桁の番号から無作為に。key は旧データの取り込みの鍵）
- *   POST /dex/answer  { code, no, name }       答えを1つ置く。先着勝ち（すでに答えがあれば { ok: false, entry }）
- *   POST /dex/import  { code, key, names, items }  旧データの塊を置く。鍵が合い、ふつうの答えがまだ1つもない図鑑だけ
- * 1つの図鑑は1つの項目（DEX#<合言葉>）。答えは map の e に「番号 → [回答者名, 時刻, 置いた時刻?]」で持つ
- * 書き込み（作る・答える・取り込む）は、IP ごとに数えて上限を超えたら 429。答え・取り込みは合言葉ごとにも数える
- * 図鑑は、作った時点では7日で消える（答えが1つもない図鑑に合言葉を長く押さえさせない）。最初の答えか取り込みで、最後の書き込みから1年に延びる（expiresAt）
- * 保存先（store）は { get, create, putAnswer, putImported, claimRate } を持つ（dex-store.js の DynamoDexStore・下の MemoryDexStore）
+ * ポケモンいえるかな の共有図鑑（みんなで埋める、1つだけの全世代の図鑑。docs/shared-dex.md）の HTTP API
+ *   GET  /dex[?since=<ミリ秒>]     図鑑を読む（since があれば、その少し前から後に置かれた答えだけ）。まだ答えがなければ空の図鑑を返す
+ *   POST /dex/answer  { no, name }  答えを1つ置く。先着勝ち（すでに答えがあれば { ok: false, entry }）。図鑑がなければ（期限切れ・初回）ここで作る
+ *   POST /dex                       前の版の画面（キャッシュされた PWA）のための互換。図鑑がなければ作り、LEGACY_CODE を返すだけ
+ * 図鑑は1つだけで、保存先の項目は固定（DEX#<SHARED_CODE>）。以前の合言葉ごとの図鑑（DEX#001〜DEX#999）は、読みも書きも消しもせず、TTL で消えるまで放っておく
+ * 前の版の画面が送る code は無視する（どの合言葉を開いても、この1つの図鑑が返る）。取り込み（POST /dex/import）はなくした（404）
+ * 項目は map の e に「番号 → [回答者名, 時刻, 置いた時刻?]」で持つ。置いた時刻は前の版の取り込みの答えにだけある
+ * 書き込み（答える・互換の作成）は、IP ごとに数えて上限を超えたら 429。答えは図鑑全体でも数える
+ * 図鑑は、作った時点では7日で消える。最初の答えで、最後の書き込みから1年に延びる（expiresAt）
+ * 保存先（store）は { get, create, putAnswer, claimRate } を持つ（dex-store.js の DynamoDexStore・下の MemoryDexStore）
  */
 
-import { randomBytes, randomInt } from 'node:crypto';
-import { corsHeaders, makeReply, readBody as readJsonBody, ipKeyOf, sha256 } from 'netplay-kit/server/http-utils.js';
+import { corsHeaders, makeReply, readBody as readJsonBody, ipKeyOf } from 'netplay-kit/server/http-utils.js';
 import { claimRateInMemory } from 'netplay-kit/server/rate-limit.js';
-import {
-    cleanName, codeFromNumber, isDexNo, normalizeCode, CODE_MAX, CODE_MIN, IMPORT_FALLBACK_NAME, MAX_NO, NAME_MAX
-} from '../../games/pokemon-ierukana/public/js/shared-dex.js';
-import { IMPORT_MAX_ITEMS, IMPORT_MAX_NAMES } from '../../games/pokemon-ierukana/public/js/old-data.js';
+import { cleanName, isDexNo, MAX_NO, NAME_MAX } from '../../games/pokemon-ierukana/public/js/shared-dex.js';
 
 export const DEX_TTL_SECONDS = 365 * 24 * 60 * 60;        // 最後の書き込みから1年
 export const DEX_EMPTY_TTL_SECONDS = 7 * 24 * 60 * 60;    // 答えが1つもない図鑑は、作ってから7日
 export const LIMITS = {
-    createsPerIpPerDay: 10,     // 1つの IP が1日に作れる図鑑
-    createAttempts: 30,         // 空きの合言葉を探す試行の上限（空きが少なくても書き込みを数十回で打ち切り、409 を返す）
-    createsPerDay: 500,         // 全体で1日に作れる図鑑（荒らされてもテーブルが膨らまない）
-    writesPerIpPerHour: 1200,   // 1つの IP の1時間の答え・取り込みの塊（速く答えても1分に20匹ほど）
-    writesPerCodePerHour: 600,  // 1つの合言葉の1時間の「新しく置けた」答え・取り込みの塊（先着負けや鍵違いは数えない。IP を替えても、1つの図鑑を一度に埋められない）
+    writesPerIpPerHour: 1200,   // 1つの IP の1時間の答えの数（速く答えても1分に20匹ほど）
+    writesPerDexPerHour: 600,   // 図鑑全体の1時間の「新しく置けた」答え（先着負けは数えない。IP を替えても、一度に埋め尽くせない）
     requestChars: 16_000,       // 本文の上限
     sinceOverlapMs: 15_000      // since の少し前から返す（同じ時刻に置かれた答えを取りこぼさない。画面は重ねて足しても同じ）
 };
-const IMPORT_LATEST_TS = Date.UTC(2100, 0, 1);
-const IMPORT_RETRIES = 3;
-const DAY_SECONDS = 24 * 60 * 60;
+// 保存先の項目の名前（DEX#shared）。数字3桁の合言葉（前の版の DEX#001〜DEX#999）とは重ならない。手元で別の図鑑を使うときだけ createDexHandler の code で替える
+export const SHARED_CODE = 'shared';
+// 前の版の画面が、合言葉（3桁の数字）として受け取れる値。前の画面は、どの合言葉で読んでも同じ図鑑を返される
+export const LEGACY_CODE = '001';
 const reply = makeReply(corsHeaders('GET, POST, OPTIONS'));
-export const hashKey = key => sha256(`dex-import:${key}`);
 export const dexPk = code => `DEX#${code}`;
 
 // 項目の答え（[回答者名, 時刻, 置いた時刻?]）を、返す形 [番号, 回答者名, 時刻] にする
@@ -48,11 +42,11 @@ export function dexView(item, since = 0) {
         .map(([no, value]) => toEntry(no, value))
         .sort((a, b) => a[0] - b[0]);
     return {
-        code: item.code,
+        code: LEGACY_CODE,
         createdAt: item.createdAt,
         updatedAt: item.updatedAt,
         count: Object.keys(item.e ?? {}).length,
-        importOpen: Boolean(item.importKey) && !(item.plays > 0),
+        importOpen: false, // 前の版の画面のための値（取り込みはなくなった）
         full: !(since > 0),
         entries
     };
@@ -72,155 +66,73 @@ export const topItemSize = item => Object.entries(item).reduce((sum, [key, value
 // 本文を読む（API Gateway は base64 で渡すことがある）。読めなければ null
 const readBody = (event) => readJsonBody(event, LIMITS.requestChars);
 
-// 旧データの塊を確かめ、置く答えの候補 [番号, [回答者名, 時刻, 置いた時刻]] にする。形が違えば理由の文字
-// 1件ずつの不正（番号・名前の位置・時刻）は invalid に数え、塊の中の同じ番号は先のものを残して already に数える
-export function parseImportChunk({ names, items }, at) {
-    if (!Array.isArray(names) || names.length < 1 || names.length > IMPORT_MAX_NAMES || !names.every(name => typeof name === 'string')) {
-        return '回答者名の一覧の形が違います';
-    }
-    if (!Array.isArray(items) || items.length < 1 || items.length > IMPORT_MAX_ITEMS) return `回答は1〜${IMPORT_MAX_ITEMS}件ずつ送ってください`;
-    const players = names.map(name => cleanName(name) || IMPORT_FALLBACK_NAME);
-    const seen = new Set();
-    const candidates = [];
-    let invalid = 0;
-    let already = 0;
-    for (const item of items) {
-        const [no, index, when] = Array.isArray(item) ? item : [];
-        if (!isDexNo(no) || !Number.isInteger(index) || index < 0 || index >= players.length
-            || !Number.isFinite(when) || when <= 0 || when > IMPORT_LATEST_TS) {
-            invalid += 1;
-            continue;
-        }
-        if (seen.has(no)) {
-            already += 1;
-            continue;
-        }
-        seen.add(no);
-        candidates.push([no, [players[index], Math.floor(when), at]]);
-    }
-    return { candidates, invalid, already };
-}
-
-export function createDexHandler({
-    store, now = () => Date.now(), randomBytes: random = size => randomBytes(size), randomInt: pick = n => randomInt(n),
-    log = entry => console.log(JSON.stringify(entry))
-}) {
+export function createDexHandler({ store, code = SHARED_CODE, now = () => Date.now(), log = entry => console.log(JSON.stringify(entry)) }) {
     const claimWrite = async (event, at) => {
         const hour = new Date(at).toISOString().slice(0, 13);
         return store.claimRate(`DEXRATE#w#${hour}#${ipKeyOf(event, hour)}`, LIMITS.writesPerIpPerHour, Math.floor(at / 1000) + 2 * 3600);
     };
-    // 合言葉ごとの上限は、「新しく置ける」書き込みだけを数える（答え済みの番号を送り続けても、持ち主の答えを止められない）。
-    // 先着負け・鍵違いなど置けない要求は、IP ごとの上限（claimWrite）だけが数える
-    const claimNewWrite = (at, code) => {
+    // 図鑑全体の上限は、「新しく置ける」書き込みだけを数える（答え済みの番号を送り続けても、持ち主の答えを止められない）。
+    // 先着負けなど置けない要求は、IP ごとの上限（claimWrite）だけが数える
+    const claimNewWrite = at => {
         const hour = new Date(at).toISOString().slice(0, 13);
-        return store.claimRate(`DEXRATE#wc#${hour}#${code}`, LIMITS.writesPerCodePerHour, Math.floor(at / 1000) + 2 * 3600);
+        return store.claimRate(`DEXRATE#wc#${hour}#${code}`, LIMITS.writesPerDexPerHour, Math.floor(at / 1000) + 2 * 3600);
     };
     // 次の正時までの分数（上限が戻るまで）
     const minutesToNextHour = at => Math.max(1, Math.ceil((3600_000 - (at % 3600_000)) / 60_000));
     const tooMany = () => reply(429, { error: '書き込みが多すぎます。しばらくしてからお試しください' });
-    const tooManyForCode = at => reply(429, { error: `この図鑑は、いま書き込みが多すぎます。あと${minutesToNextHour(at)}分ほどしてからお試しください` });
+    const tooManyForDex = at => reply(429, { error: `この図鑑は、いま書き込みが多すぎます。あと${minutesToNextHour(at)}分ほどしてからお試しください` });
     const expiresOf = at => Math.floor(at / 1000) + DEX_TTL_SECONDS;
     const emptyExpiresOf = at => Math.floor(at / 1000) + DEX_EMPTY_TTL_SECONDS;
+    const isLive = (item, at) => Boolean(item) && item.expiresAt >= Math.floor(at / 1000);
+    const emptyItem = at => ({ pk: dexPk(code), code, createdAt: at, updatedAt: at, expiresAt: emptyExpiresOf(at), rev: 0, plays: 0, e: {} });
+    // 図鑑がなければ（初回・期限切れ）空の図鑑を置く。同時に作られても、先に置かれたほうが残る
+    const ensureDex = async (item, at) => {
+        if (isLive(item, at)) return;
+        if (await store.create(emptyItem(at), { nowSeconds: Math.floor(at / 1000) })) log({ event: 'dex_created' });
+    };
 
     async function getDex(event) {
         const query = event.queryStringParameters ?? {};
-        const code = normalizeCode(query.code);
-        if (!code) return reply(400, { error: '合言葉の形が違います' });
         const since = Number(query.since);
+        const at = now();
         const item = await store.get(code);
-        // 期限を過ぎた図鑑は、TTL で消えるまでの間も見つからないことにする（その番号は新しい図鑑に使い回す）
-        if (!item || item.expiresAt < Math.floor(now() / 1000)) return reply(404, { error: 'その合言葉の図鑑は見つかりません' });
-        return reply(200, dexView(item, Number.isFinite(since) && since > 0 ? since : 0));
+        // 期限を過ぎた図鑑は、TTL で消えるまでの間も、ないことにする。まだ答えがないだけなので、404 にせず空の図鑑を返す
+        const live = isLive(item, at) ? item : { createdAt: at, updatedAt: at, e: {} };
+        return reply(200, dexView(live, Number.isFinite(since) && since > 0 ? since : 0));
     }
 
+    // 前の版の画面のための互換：図鑑を用意して、前の画面が開ける合言葉を返す（鍵は取り込みがなくなったので、形だけ）
     async function createDex(event) {
         if (readBody(event) === null && (event.body ?? '') !== '') return reply(400, { error: '本文が読めません' });
         const at = now();
-        const day = new Date(at).toISOString().slice(0, 10);
-        const dayEnd = Math.floor(at / 1000) + 2 * DAY_SECONDS;
-        if (!(await store.claimRate(`DEXRATE#c#${day}#${ipKeyOf(event, day)}`, LIMITS.createsPerIpPerDay, dayEnd))
-            || !(await store.claimRate(`DEXRATE#c#${day}#all`, LIMITS.createsPerDay, dayEnd))) {
-            return reply(429, { error: '今日はこれ以上図鑑を作れません。あしたまたお試しください' });
-        }
-        const key = Buffer.from(random(16)).toString('hex');
-        // 001〜999 から無作為に選び（重ならないよう、並べ替えの先頭から取る）、使われていない番号（期限を過ぎてまだ消えていないものも空きとみなす）に、条件付きで置く
-        // 空きが多いうちは1回で決まる。試行は createAttempts 回で打ち切り、見つからなければ 409（埋まりかけでも書き込みを使い切らない）
-        const order = Array.from({ length: CODE_MAX - CODE_MIN + 1 }, (_, i) => CODE_MIN + i);
-        const tries = Math.min(LIMITS.createAttempts, order.length);
-        for (let i = 0; i < tries; i += 1) {
-            const j = i + pick(order.length - i);
-            [order[i], order[j]] = [order[j], order[i]];
-            const n = order[i];
-            const code = codeFromNumber(n);
-            const item = {
-                pk: dexPk(code), code, createdAt: at, updatedAt: at, expiresAt: emptyExpiresOf(at),
-                rev: 0, plays: 0, importKey: hashKey(key), e: {}
-            };
-            if (await store.create(item, { nowSeconds: Math.floor(at / 1000) })) {
-                log({ event: 'dex_created', code });
-                return reply(200, { code, key, createdAt: at });
-            }
-        }
-        log({ event: 'dex_full' });
-        return reply(409, { error: '共有図鑑の番号（001〜999）がすべて使われています。しばらくしてから（使われなくなった図鑑が消えてから）お試しください' });
+        if (!(await claimWrite(event, at))) return tooMany();
+        const item = await store.get(code);
+        await ensureDex(item, at);
+        return reply(200, { code: LEGACY_CODE, key: '0'.repeat(32), createdAt: isLive(item, at) ? item.createdAt : at });
     }
 
     async function answerDex(event) {
         const body = readBody(event);
         if (!body) return reply(400, { error: '本文が読めません' });
-        const code = normalizeCode(body.code);
-        if (!code) return reply(400, { error: '合言葉の形が違います' });
         if (!isDexNo(body.no)) return reply(400, { error: `図鑑番号は1〜${MAX_NO}です` });
         const name = cleanName(body.name);
         if (!name) return reply(400, { error: `名前を1〜${NAME_MAX}文字で入れてください` });
         const at = now();
         if (!(await claimWrite(event, at))) return tooMany();
-        // 答え済みの番号は、置けないので、合言葉ごとの上限を数えずに答える
+        // 答え済みの番号は、置けないので、図鑑全体の上限を数えずに答える
         const current = await store.get(code);
-        const taken = current && current.expiresAt >= Math.floor(at / 1000) ? current.e?.[String(body.no)] : null;
+        const taken = isLive(current, at) ? current.e?.[String(body.no)] : null;
         if (taken) return reply(200, { ok: false, entry: toEntry(body.no, taken) });
-        if (!(await claimNewWrite(at, code))) return tooManyForCode(at);
+        if (!(await claimNewWrite(at))) return tooManyForDex(at);
+        await ensureDex(current, at);
         const value = [name, at];
         const result = await store.putAnswer(code, body.no, value, { at, expiresAt: expiresOf(at) });
         if (result === 'ok') return reply(200, { ok: true, entry: toEntry(body.no, value) });
-        // 置けなかった：図鑑がないか、先に答えた人がいる
+        // 置けなかった：先に答えた人がいる
         const item = await store.get(code, { consistent: true });
-        if (!item) return reply(404, { error: 'その合言葉の図鑑は見つかりません' });
-        const existing = item.e?.[String(body.no)];
+        const existing = item?.e?.[String(body.no)];
         if (!existing) throw new Error('答えを置けませんでした');
         return reply(200, { ok: false, entry: toEntry(body.no, existing) });
-    }
-
-    async function importDex(event) {
-        const body = readBody(event);
-        if (!body) return reply(400, { error: '本文が読めません' });
-        const code = normalizeCode(body.code);
-        if (!code) return reply(400, { error: '合言葉の形が違います' });
-        if (typeof body.key !== 'string' || !/^[0-9a-f]{32}$/.test(body.key)) return reply(403, { error: '取り込みの鍵が違います' });
-        const at = now();
-        const parsed = parseImportChunk(body, at);
-        if (typeof parsed === 'string') return reply(400, { error: parsed });
-        if (!(await claimWrite(event, at))) return tooMany();
-        let claimedCode = false;
-        const keyHash = hashKey(body.key);
-        // 読んでから、読んだ版（rev）のままなら置く。ほかの書き込みと重なったら、読み直してやり直す
-        for (let attempt = 0; attempt < IMPORT_RETRIES; attempt += 1) {
-            const item = await store.get(code, { consistent: true });
-            if (!item) return reply(404, { error: 'その合言葉の図鑑は見つかりません' });
-            if (item.importKey !== keyHash) return reply(403, { error: '取り込みの鍵が違います（取り込めるのは、図鑑を作った端末だけです）' });
-            if (item.plays > 0) return reply(409, { error: 'この図鑑はもう答えが入っているので、取り込めません（新しい図鑑を作って取り込んでください）' });
-            const fresh = parsed.candidates.filter(([no]) => !item.e?.[String(no)]);
-            const counts = { added: fresh.length, already: parsed.already + parsed.candidates.length - fresh.length, invalid: parsed.invalid };
-            if (fresh.length === 0) return reply(200, { ok: true, ...counts });
-            if (!claimedCode) {
-                if (!(await claimNewWrite(at, code))) return tooManyForCode(at);
-                claimedCode = true;
-            }
-            if (await store.putImported(code, fresh, { rev: item.rev ?? 0, keyHash, at, expiresAt: expiresOf(at) })) {
-                return reply(200, { ok: true, ...counts });
-            }
-        }
-        return reply(409, { error: 'ほかの書き込みと重なりました。もう一度お試しください' });
     }
 
     return async event => {
@@ -231,7 +143,6 @@ export function createDexHandler({
             if (method === 'GET' && path.endsWith('/dex')) return await getDex(event);
             if (method === 'POST' && path.endsWith('/dex')) return await createDex(event);
             if (method === 'POST' && path.endsWith('/dex/answer')) return await answerDex(event);
-            if (method === 'POST' && path.endsWith('/dex/import')) return await importDex(event);
             return reply(404, { error: 'ありません' });
         } catch (error) {
             log({ event: 'dex_api_failed', method, path, error: error.name, message: error.message });
@@ -264,15 +175,6 @@ export class MemoryDexStore {
         item.e[String(no)] = structuredClone(value);
         Object.assign(item, { updatedAt: at, expiresAt, rev: item.rev + 1, plays: item.plays + 1 });
         return 'ok';
-    }
-
-    // 読んだ版（rev）のままで、鍵が合い、ふつうの答えがなければ置く。置いたら true
-    async putImported(code, entries, { rev, keyHash, at, expiresAt }) {
-        const item = this.items.get(dexPk(code));
-        if (!item || item.rev !== rev || item.importKey !== keyHash || item.plays !== 0) return false;
-        for (const [no, value] of entries) item.e[String(no)] = structuredClone(value);
-        Object.assign(item, { updatedAt: at, expiresAt, rev: item.rev + 1 });
-        return true;
     }
 
     async claimRate(pk, limit, expiresAt) {
