@@ -14,7 +14,7 @@ import { createRandom } from './random.js';
 
 // 強さごとの反応の時間（ミリ秒。mean を中心に ±spread でばらつく）・見落とす割合・まちがえて鳴らす割合
 export const CPU_LEVELS = {
-    easy: { mean: 2000, spread: 1100, min: 900, miss: 0.4, falseRate: 0.2 },
+    easy: { mean: 1300, spread: 600, min: 700, miss: 0.3, falseRate: 0.1 },
     normal: { mean: 820, spread: 550, min: 340, miss: 0.07, falseRate: 0.045 },
     strong: { mean: 680, spread: 450, min: 280, miss: 0.04, falseRate: 0.025 }
 };
