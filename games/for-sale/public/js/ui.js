@@ -26,6 +26,7 @@ const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 // 再生の間（ミリ秒）
 const STEP_MS = { auction: 650, bid: 480, pass: 720, win: 820, checks: 650, sale: 1500, award: 950 };
 const AUTO_PASS_MS = 1200;      // コインが足りず降りるしかないときに、自動で降りるまでの間
+const PICK_GUARD_MS = 450;      // 物件を選んだ直後の二度押しでは出さない
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -58,6 +59,7 @@ export default class UI {
         this.timer = null;
         this.lastSeq = 0;
         this.picked = null;     // 売りで選んだ物件
+        this.pickGuardUntil = 0; // これより前の指やマウスの押しでは、選んだ物件を出さない
         this.amount = 1;        // 競りで出す額
         this.autoTimer = null;
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
@@ -156,6 +158,7 @@ export default class UI {
         clearTimeout(this.autoTimer);
         this.timer = null;
         if ($('#result').open) $('#result').close();
+        if ($('#log').open) $('#log').close();
     }
 
     // ---- 固定の部品 ----
@@ -211,9 +214,10 @@ export default class UI {
         });
 
         $('#hint').addEventListener('click', () => this.showHint());
+        $('#open-log').addEventListener('click', () => this.showLog());
         $('#me').addEventListener('click', (event) => {
             const card = event.target.closest('.card[data-card]');
-            if (card) this.pickCard(Number(card.dataset.card));
+            if (card) this.pickCard(Number(card.dataset.card), event);
         });
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
@@ -283,10 +287,14 @@ export default class UI {
         this.renderActions();
     }
 
-    pickCard(card) {
+    pickCard(card, event) {
         if (!this.canSell()) return;
-        // 選んだ物件をもう一度押したら出す
-        if (this.picked === card) return this.sellPicked();
+        // 選んだ物件をもう一度押したら出す（キーボード（detail が 0）は待たせない）
+        if (this.picked === card) {
+            if (event?.detail > 0 && performance.now() < this.pickGuardUntil) return;
+            return this.sellPicked();
+        }
+        this.pickGuardUntil = performance.now() + PICK_GUARD_MS;
         music.play('select');
         this.picked = card;
         this.renderMe();
@@ -439,6 +447,20 @@ export default class UI {
         }
     }
 
+    // ---- 記録 ----
+
+    showLog() {
+        if (!this.view) return;
+        this.renderLog();
+        $('#log').showModal();
+        const list = $('#log-list');
+        list.scrollTop = list.scrollHeight;
+    }
+
+    renderLog() {
+        $('#log-list').innerHTML = (this.view?.logs ?? []).map(text => `<li>${escapeHtml(text)}</li>`).join('');
+    }
+
     // ---- ヒント ----
 
     showHint() {
@@ -495,6 +517,7 @@ export default class UI {
         const range = view.options?.range;
         if (range) this.amount = range.min;
         this.renderActions();
+        if ($('#log').open) this.renderLog();
         // 自分が操作できるようになったら知らせる
         const canAct = this.canBid() || this.canSell();
         if (canAct && !this.couldAct && view.phase !== 'end') music.play('turn', { delay: 0.15 });
@@ -632,7 +655,10 @@ export default class UI {
         let html = '';
         if (this.canBid()) {
             const range = view.options.range;
-            const pass = `<button class="btn pass" data-act="pass">降りる<span class="sub">${view.options.lowest}を取る</span></button>`;
+            // 降りると、出したコインの半分（端数は切り上げ）を払う
+            const bid = view.players[view.you].bid ?? 0;
+            const paid = bid - Math.floor(bid / 2);
+            const pass = `<button class="btn pass" data-act="pass">降りる<span class="sub">${view.options.lowest}を取る${paid > 0 ? `・${paid}払う` : ''}</span></button>`;
             html = range
                 ? `${pass}<div class="stepper amount">
                         <button class="step-btn" data-act="down" aria-label="減らす" ${this.amount <= range.min ? 'disabled' : ''}>−</button>

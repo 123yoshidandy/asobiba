@@ -231,6 +231,8 @@ export default class Game {
             play.check = this.checkMarket[i];
             player.checks.push(play.check);
         });
+        // 記録は、全員の物件が公開されたあとに書く
+        plays.forEach(play => this.log(`${this.players[play.seat].name}が物件${play.card}で小切手${play.check}を取りました`));
         this.checkMarket = [];
         this.selected = this.players.map(() => null);
         this.emit({ type: 'sale', round: this.round, plays: plays.map(p => ({ ...p })) });

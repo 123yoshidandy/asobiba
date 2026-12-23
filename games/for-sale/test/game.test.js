@@ -197,3 +197,18 @@ describe('ビュー', () => {
         expect(createGameView(game, (me + 1) % 4).options).toBe(null);
     });
 });
+
+describe('売りの記録', () => {
+    it('全員がそろうまで、出した物件は記録に書かない', () => {
+        const game = makeGame(3, 1);
+        while (game.phase === 'bid') auction(game, ['p']);
+        const cards = game.players.map(p => p.hand[0]);
+        const before = game.logs.length;
+        expect(game.applyCommand(0, { type: 'sell', card: cards[0] })).toBe(true);
+        expect(game.logs).toHaveLength(before);
+        [1, 2].forEach(seat => expect(game.applyCommand(seat, { type: 'sell', card: cards[seat] })).toBe(true));
+        const lines = createGameView(game, 1).logs.slice(before);
+        expect(lines).toHaveLength(3);
+        cards.forEach((card, seat) => expect(lines).toContain(`P${seat + 1}が物件${card}で小切手${game.players[seat].checks[0]}を取りました`));
+    });
+});
