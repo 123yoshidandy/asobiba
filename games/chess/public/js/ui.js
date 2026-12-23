@@ -239,6 +239,7 @@ export default class UI {
     }
 
     stopGame() {
+        this.recordFinished();
         this.controller?.stop();
         this.controller = null;
         clearInterval(this.clockTimer);
@@ -249,6 +250,7 @@ export default class UI {
     }
 
     bindStatic() {
+        window.addEventListener('pagehide', () => this.recordFinished());
         const pick = (selector, key) => $(selector).addEventListener('click', (event) => {
             const button = event.target.closest('button[data-value]');
             if (!button) return;
@@ -692,6 +694,11 @@ export default class UI {
     }
 
     // ---- ダイアログ ----
+
+    // 勝敗は結果の窓で記録する（終局の直後は待ったで取り消せる）。窓が出る前に離れるときは、ここで記録する
+    recordFinished() {
+        if (this.view?.over) this.recordLocalResult(this.view);
+    }
 
     // ローカル対戦（人1人と CPU）の結果を、ログインしている人の記録に送る。オンライン対戦はサーバーが記録する
     // id は始めた時刻から作る（同じ対戦を2回数えない。始めた時刻は保存に持たせる）
