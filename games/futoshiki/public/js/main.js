@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.9.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.9.1 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * パズルのゲームの画面（タイトル・遊ぶ画面・結果・遊び方・記録・オンライン）。種類と名前はゲームの js/game.js から読む
  * 1人用の遊びは session.js の applyCommand に操作を通し、時間は止めていた間を数えない時計（clock）で付ける
@@ -9,7 +9,7 @@
 import game from './game.js';
 import { PUZZLE_TYPE, getType, DIFFICULTIES, difficultyLabel } from './puzzles/registry.js';
 import { planSet, dailyPlan, dailyKey, SET_SIZES, isDifficulty } from './puzzle-set.js';
-import { createSession, applyCommand, pushState, editBoard, replay, totalTime, puzzleTimes, solvedCount, isTimed, currentPuzzle, HINT_PENALTY_MS, hintProgress } from './session.js';
+import { createSession, applyCommand, pushState, editBoard, replay, totalTime, puzzleTimes, solvedCount, isTimed, currentPuzzle, HINT_PENALTY_MS, hintProgress, setKeys } from './session.js';
 import { LEVEL_OPTIONS, cpuDurations, cumulative, suggest, normalizeLevel } from './cpu-player.js';
 import { solvedBy, nextIndex, totalOf, RACE_COUNTS, stateFits } from './race.js';
 import { createRandom, createSeed, hashSeed } from './random.js';
@@ -703,7 +703,7 @@ function playInputSound(input) {
 
 // 手を入れたあと：示した手がまだ残っていれば、光は残して紙だけ閉じる。入りきったか、食い違えば、光も消す
 function keepOrClearHint(stateNow) {
-    if (shownHint && hintProgress(shownHint.before, shownHint.target, stateNow()) === 'open') return hideTip();
+    if (shownHint && hintProgress(shownHint.before, shownHint.target, stateNow(), shownHint.sets) === 'open') return hideTip();
     if (shownHint || !tip.card.hidden) clearHint();
 }
 
@@ -783,8 +783,10 @@ function onHint() {
     decoration = { highlight: hint.cells };
     const penalty = play.kind === 'online' || isTimed(play.session) ? `（+${HINT_PENALTY_MS / 1000}秒）` : '';
     const answerOnly = hint.answerOnly ? '（理由は示せないので、答えを示します）' : '';
-    const target = getType(now.entry.type).applyInput(now.entry.puzzle, now.state, hint.input);
-    shownHint = { before: now.state, target, text: `${hint.message}${answerOnly}${penalty}` };
+    const type = getType(now.entry.type);
+    const target = type.applyInput(now.entry.puzzle, now.state, hint.input);
+    const sets = setKeys(type.initialState(now.entry.puzzle));
+    shownHint = { before: now.state, target, sets, text: `${hint.message}${answerOnly}${penalty}` };
     refreshBoard(); // 光らせてから、カードの位置を決める
     showTip(shownHint.text, 'hint');
     renderHeader();
