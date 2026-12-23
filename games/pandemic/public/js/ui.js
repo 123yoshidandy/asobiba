@@ -30,6 +30,8 @@ function onlineAdapter(net) {
         getView: () => net.getView(),
         canControl: (seat) => seat === mySeat(),
         send: (seat, command) => seat === mySeat() && net.send(command),
+        canUndo: () => false,
+        undo: () => false,
         get awaitingResponse() { return net.awaitingResponse; },
         suggest: () => null,
         assist: () => false,
@@ -248,6 +250,11 @@ export default class UI {
         this.resultShown = false;
         this.newsFrom = 0;
         this.focus = null;
+        this.alerts = [];
+        this.peeking = false;
+        this.hint = null;
+        clearTimeout(this.newsTimer);
+        $('news').classList.remove('show');
         this.mover = null;
         this.closeSheet();
         this.setPick(null);
@@ -269,6 +276,9 @@ export default class UI {
         $('player-deck').addEventListener('click', () => this.openPlayerDeck());
         $('infection-deck').addEventListener('click', () => this.openInfection());
         $('assist').addEventListener('click', () => this.controller?.assist());
+        $('undo').addEventListener('click', () => this.undo());
+        // 伝染・アウトブレイクの知らせは、次に何か押すまで残す
+        $('screen-game').addEventListener('pointerdown', () => this.dismissAlerts(), true);
         $('hint').addEventListener('click', () => this.showHint());
         $('pick-cancel').addEventListener('click', () => {
             this.setPick(null);
@@ -294,10 +304,22 @@ export default class UI {
         });
         $('actions').addEventListener('click', event => {
             const button = event.target.closest('[data-act]');
-            if (button && !button.disabled) this.doAct(button.dataset.act);
+            if (!button || button.disabled) return;
+            if (button.classList.contains('off')) this.toast(this.actionReason(this.view, button.dataset.act));
+            else this.doAct(button.dataset.act);
         });
         $('step-btn').addEventListener('click', () => {
             const v = this.view;
+            if (v.result) {
+                this.openResult();
+                return;
+            }
+            if (v.phase === 'discard') {
+                this.peeking = false;
+                this.askInterrupt();
+                this.render();
+                return;
+            }
             const type = { draw: 'draw', infect: 'infect', epidemic: 'intensify', between: 'continue' }[v.phase];
             if (type) this.send(v.current, { type });
         });
@@ -375,6 +397,7 @@ export default class UI {
         const v = this.controller.getView();
         const prev = this.view;
         this.view = v;
+        if (v.phase !== 'discard') this.peeking = false;
         if (!prev || prev.current !== v.current || prev.turnNo !== v.turnNo) {
             this.focus = null;
             this.mover = null;
@@ -448,6 +471,20 @@ export default class UI {
         recordResult({ game: GAME, id: `${GAME}-${controller.game.options.seed}`, outcome: v.result.won ? 'win' : 'loss' });
     }
 
+    undo() {
+        if (!this.controller?.canUndo()) return;
+        this.hint = null;
+        this.setPick(null);
+        this.closeSheet();
+        this.sending = true;
+        const ok = this.controller.undo();
+        this.sending = false;
+        if (!ok) return;
+        $('news').classList.remove('show');
+        music.play('cancel');
+        this.toast('1手戻しました');
+    }
+
     // 1回の更新に1つの音。自分の操作の音は send で鳴らす。CPU の手は知らせ、自分のアクションの番になったらチャイム
     playUpdateSound(prev) {
         const v = this.view;
@@ -476,7 +513,7 @@ export default class UI {
             NEIGHBORS[from].forEach(c => reach.add(c));
             if (v.stations.includes(from)) v.stations.forEach(s => s !== from && reach.add(s));
         }
-        $('map').innerHTML = mapSvg(v, { reach, picks: this.pick?.cities ?? null, mover: mover !== v.current ? mover : null });
+        $('map').innerHTML = mapSvg(v, { reach, picks: this.pick?.cities ?? null, mover: mover !== v.current ? mover : null, recent: this.recentInfections(v) });
         applyMapZoom($('map'));
         // 上の欄
         $('outbreaks').innerHTML = `<span class="mk ob">!</span><b>${v.outbreaks}</b><small>/${MAX_OUTBREAKS}</small>`;
@@ -516,16 +553,43 @@ export default class UI {
         this.markHint(v);
     }
 
-    // 新しい出来事を、上の中央に数秒だけ出す（最後の3行）
+    // 自分の前の手番が始まってから感染した都市（出来事のない版のサーバーでは、印を付けない）
+    recentInfections(v) {
+        const events = v.events ?? [];
+        const turns = events.filter(e => e.type === 'turn' && this.can(e.seat));
+        const since = (this.can(v.current) ? turns.at(-2) : turns.at(-1))?.seq ?? 0;
+        const marks = new Map();
+        const rank = { infect: 1, outbreak: 2, epidemic: 3 };
+        for (const e of events) {
+            if (e.seq <= since || !rank[e.type]) continue;
+            if (rank[e.type] > (rank[marks.get(e.city)] ?? 0)) marks.set(e.city, e.type);
+        }
+        return marks;
+    }
+
+    dismissAlerts() {
+        if (!this.alerts?.length) return;
+        this.alerts = [];
+        $('news').classList.remove('show');
+    }
+
+    // 新しい出来事を、上の中央に出す（最後の3行は数秒だけ。伝染とアウトブレイクは、次に何か押すまで）
     showNews(v) {
+        // 1手戻すと記録の番号も戻る
+        if (v.logTotal < this.newsFrom) this.newsFrom = v.logTotal;
         const fresh = v.logs.filter(l => l.n > this.newsFrom);
         if (!fresh.length) return;
         this.newsFrom = v.logTotal;
         const el = $('news');
-        el.innerHTML = fresh.slice(-3).map(l => `<div class="${l.head ? 'head' : ''}">${escapeHtml(l.text)}</div>`).join('');
+        this.alerts = [...this.alerts, ...fresh.filter(l => /^(伝染！|アウトブレイク！)/.test(l.text))].slice(-4);
+        const lines = [...this.alerts.filter(a => !fresh.slice(-3).some(l => l.n === a.n)), ...fresh.slice(-3)];
+        el.innerHTML = lines.map(l => `<div class="${l.head ? 'head' : ''}">${escapeHtml(l.text)}</div>`).join('');
         el.classList.add('show');
         clearTimeout(this.newsTimer);
-        this.newsTimer = setTimeout(() => el.classList.remove('show'), 3200);
+        this.newsTimer = setTimeout(() => {
+            if (!this.alerts.length) el.classList.remove('show');
+            else el.innerHTML = this.alerts.map(l => `<div class="head">${escapeHtml(l.text)}</div>`).join('');
+        }, 3200);
     }
 
     phaseText(v, seat) {
@@ -546,21 +610,27 @@ export default class UI {
     renderActions(v) {
         const mine = this.isMyActions();
         const me = v.players[v.current];
-        const step = ['draw', 'infect', 'epidemic', 'between'].includes(v.phase) && this.can(v.current) && !v.result;
+        const peeking = this.peeking && v.phase === 'discard';
+        const step = !!v.result || peeking || (['draw', 'infect', 'epidemic', 'between'].includes(v.phase) && this.can(v.current));
         $('actions').hidden = step;
         $('step').hidden = !step;
         if (step) {
-            $('step-btn').textContent = { draw: 'カードを2枚引く', infect: v.quiet ? '感染をとばす' : `感染（${v.rate}都市）`, epidemic: '強化へ', between: '2枚目の伝染へ' }[v.phase];
+            $('step-btn').textContent = v.result ? '結果' : peeking ? '捨てるカードを選ぶ' : { draw: 'カードを2枚引く', infect: v.quiet ? '感染をとばす' : `感染（${v.rate}都市）`, epidemic: '強化へ', between: '2枚目の伝染へ' }[v.phase];
         }
         const opts = mine ? this.actionOptions(v) : {};
         $('actions').querySelectorAll('[data-act]').forEach(b => {
             const act = b.dataset.act;
-            b.disabled = !mine || (act !== 'pass' && !opts[act]);
+            // 自分の番で押せないものは、薄くして、押したら理由を出す
+            const off = mine && act !== 'pass' && !opts[act];
+            b.disabled = !mine;
+            b.classList.toggle('off', off);
+            b.setAttribute('aria-disabled', String(off || !mine));
             b.classList.toggle('ready', mine && act === 'cure' && !!opts.cure);
         });
         $('assist').hidden = !this.controller || v.result || Boolean(this.controller.isOnline) || !v.actors.some(s => this.can(s)) || (this.controller.mode === 'team' && v.actors.some(s => v.players[s].isCPU));
         $('assist').disabled = false;
         $('hint').hidden = !this.controller || !!v.result || Boolean(this.controller.isOnline); // ヒントはローカル対戦だけ
+        $('undo').hidden = !this.controller?.canUndo?.();
         void me;
     }
 
@@ -583,6 +653,22 @@ export default class UI {
             cure: v.stations.includes(city) && cureColors.length > 0,
             special
         };
+    }
+
+    // 行動のボタンが押せない理由
+    actionReason(v, act) {
+        const me = v.players[v.current];
+        const city = me.city;
+        const atStation = v.stations.includes(city);
+        switch (act) {
+            case 'treat': return 'この都市に病原体はありません';
+            case 'build': return atStation ? 'この都市には研究所があります' : 'この都市のカードがありません';
+            case 'share': return v.players.some(p => p.id !== me.id && p.city === city) ? '渡せる・もらえるカードがありません（今いる都市のカードが要ります）' : '同じ都市に仲間がいません';
+            case 'cure': return atStation ? `治療薬には、同じ色の都市カードが${me.role === 'scientist' ? 4 : 5}枚要ります` : '治療薬は、研究所のある都市で作ります';
+        }
+        if (me.role === 'ops') return v.opsMoveUsed ? 'この手番は、もう使いました' : atStation ? '捨てる都市カードがありません' : '研究所のある都市で使います';
+        if (me.role === 'planner') return me.stored !== null ? '取っておけるイベントは1枚です' : '捨て札にイベントがありません';
+        return `${ROLE[me.role].name}の能力は、自動で働きます`;
     }
 
     cureColors(v) {
@@ -845,7 +931,7 @@ export default class UI {
     // 割り込み（捨てる・予測）はシートで聞く。返り値：聞いたか
     askInterrupt() {
         const v = this.view;
-        const discarder = v?.phase === 'discard' ? v.actors.find(s => this.can(s)) : undefined;
+        const discarder = v?.phase === 'discard' && !this.peeking ? v.actors.find(s => this.can(s)) : undefined;
         if (discarder !== undefined) this.openDiscard(discarder);
         else if (v?.phase === 'forecast' && this.can(v.forecastBy)) this.openForecast();
         else return false;
@@ -865,6 +951,7 @@ export default class UI {
             label: isEventCard(card) ? `${cardHtml(card)} 使う` : `${cardHtml(card)} 捨てる`, html: true,
             run: () => (isEventCard(card) ? this.openEvent(seat, card, false) : this.send(seat, { type: 'discard', card }))
         }));
+        items.push({ label: '地図と仲間の手札を見る', center: true, run: () => { this.peeking = true; this.render(); } });
         this.openSheet({ kind: 'discard', title: `${ROLE[p.role].name}：手札が${p.hand.length}枚`, html: `<p class="sheet-text">${HAND_LIMIT}枚になるまで捨てる（イベントは使ってもよい）</p>`, items, grid: true });
     }
 
@@ -938,15 +1025,22 @@ export default class UI {
         const v = this.view;
         if (!v?.result) return;
         const reasons = { won: '4色の治療薬がそろいました', outbreaks: 'アウトブレイクが8回に達しました', cubes: '病原体の駒が足りなくなりました', deck: 'プレイヤーカードが尽きました' };
+        const cured = v.cures.map((c, color) => (c ? COLOR_NAMES[color] : null)).filter(Boolean);
+        const detail = [];
+        if (v.result.reason === 'cubes') detail.push(`尽きた色：${COLOR_NAMES.filter((_, color) => v.supply[color] === 0).join('・')}`);
+        const last = (v.events ?? []).filter(e => e.type === 'outbreak').at(-1);
+        if (v.result.reason === 'outbreaks' && last) detail.push(`最後のアウトブレイク：${CITIES[last.city].name}`);
+        if (!v.result.won) detail.push(`治療薬ができた色：${cured.join('・') || 'なし'}`);
         this.openSheet({
             kind: 'result',
             title: v.result.won ? '勝利' : '敗北',
-            html: `<p class="sheet-text">${reasons[v.result.reason]}</p><p class="sheet-sub">${LEVELS[v.level].name}（伝染${v.epidemicsTotal}枚）${v.randomEvents ? '・ランダムイベント' : ''}・${v.players.length}人・${v.turnNo}手番目・治療薬 ${v.cures.filter(Boolean).length}色</p>`,
+            html: `<p class="sheet-text">${reasons[v.result.reason]}</p>${detail.map(d => `<p class="sheet-text">${d}</p>`).join('')}<p class="sheet-sub">${LEVELS[v.level].name}（伝染${v.epidemicsTotal}枚）${v.randomEvents ? '・ランダムイベント' : ''}・${v.players.length}人・${v.turnNo}手番目・治療薬 ${v.cures.filter(Boolean).length}色</p>`,
             items: [
                 // オンラインは、ロビーを出し、ホストの「もう一度」で再戦する
                 { label: 'もう一度', primary: true, run: () => (this.controller?.isOnline ? this.online.rematch() : this.start()) },
                 { label: 'ホーム', center: true, run: () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()) }
-            ]
+            ],
+            close: '地図を見る'
         });
     }
 

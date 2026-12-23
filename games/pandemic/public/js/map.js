@@ -111,6 +111,7 @@ export function mapSvg(view, opts = {}) {
     STATIC ??= staticLayer();
     const reach = opts.reach ?? new Set();
     const picks = opts.picks ?? null;
+    const recent = opts.recent ?? new Map();   // 直前に感染した都市（都市 → 'infect'・'outbreak'・'epidemic'）
     const infected = new Set(view.infected);
     const pos = pawnPositions(view);
     const cities = CITIES.map(c => {
@@ -125,6 +126,7 @@ export function mapSvg(view, opts = {}) {
         return `<g class="${cls.join(' ')}" data-city="${c.id}">`
             + `<circle class="m-ring" cx="${c.x}" cy="${c.y}" r="14" />`
             + `<circle class="m-dot c${c.color}" cx="${c.x}" cy="${c.y}" r="8" />`
+            + (recent.has(c.id) ? `<circle class="m-recent ${recent.get(c.id)}" cx="${c.x}" cy="${c.y}" r="18" />` : '')
             + (view.stations.includes(c.id) ? stationIcon(c.x - 15, c.y - 3) : '')
             + labelOf(c)
             + (total ? cubesOf(c, view.cubes[c.id]) : '')
