@@ -19,6 +19,7 @@
  */
 
 import { RED, WHITE, SIZE, SIZES, colorOf, legalMoves, applyMove, countPieces, initialBoard, randomOpeningBoard, pathName, samePath, isKing } from './rules.js';
+import { withClock } from './clock-kit.js';
 import { createRandom } from './random.js';
 
 export const PLAYERS = 2;
@@ -40,7 +41,7 @@ function checkOptions(options) {
     if (options.opening === 'random' && !(Number.isInteger(options.seed) && options.seed >= 0 && options.seed < 2 ** 32)) throw new Error('シードが正しくありません');
 }
 
-export default class Game {
+class Game {
     // players: [{ name, isCPU, cpuLevel }]（赤が先手。赤の席は options.redSeat、既定は席0）
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
@@ -176,3 +177,6 @@ export default class Game {
 }
 
 export { RED, WHITE };
+
+// 持ち時間（options.clock。clock-kit.js）。時間切れは、手番の側の負け
+export default withClock(Game);

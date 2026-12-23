@@ -26,6 +26,7 @@
  */
 
 import { BLACK, WHITE, SIZES, SIZE, colorOf, legalMoves, applyMove, countStones, initialBoard, randomInitialBoard, withHoles, sqName } from './rules.js';
+import { withClock } from './clock-kit.js';
 import { createRandom } from './random.js';
 
 export const PLAYERS = 2;
@@ -55,7 +56,7 @@ export function normalizeOptions(options = {}) {
     return { ...rest, ...(size !== undefined && size !== SIZE ? { size } : {}), ...(misere ? { misere: true } : {}), ...(holes ? { holes: true } : {}), ...(opening === 'random' ? { opening } : {}), ...(seeded ? { seed: seed ?? 0 } : {}), ...(coop ? { coop: true } : {}) };
 }
 
-export default class Game {
+class Game {
     // players: [{ name, isCPU, cpuLevel }]（黒が先手。黒の席は options.blackSeat、既定は席0）
     constructor(players, options = {}) {
         this.options = normalizeOptions(options);
@@ -201,3 +202,13 @@ export default class Game {
 }
 
 export { BLACK, WHITE };
+
+// 持ち時間（options.clock。clock-kit.js）。時間切れは、手番の側の負け
+// 協力は席が3つ（時計は2人分）なので、持ち時間を使わない
+const TimedGame = withClock(Game);
+
+export default class ClockedGame extends TimedGame {
+    setClock(value) {
+        if (!this.coop) super.setClock(value);
+    }
+}
