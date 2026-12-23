@@ -60,7 +60,7 @@ export default class Game {
         this.goodsPiles = Array.from({ length: 5 }, () => goods.splice(0, 5));
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null,
-            vp: 0, silver: 1, workers: 0, storage: [], goods: {}, sold: {}, bonuses: [],
+            vp: 0, vpFrom: { region: 0, color: 0, animal: 0, sell: 0, building: 0 }, silver: 1, workers: 0, storage: [], goods: {}, sold: {}, bonuses: [],
             estate: CELLS.map(() => null), dice: [0, 0], used: [true, true], track: 0, stamp: 0
         }));
         this.players.forEach(p => {
@@ -310,7 +310,7 @@ export default class Game {
         const region = REGIONS[CELLS[cell].region];
         if (regionFull(p, region.id)) {
             const points = REGION_POINTS[region.cells.length] + PHASE_BONUS[this.phase];
-            this.gainVp(p, points, `地域（${region.cells.length}マス）を埋めて`);
+            this.gainVp(p, points, `地域（${region.cells.length}マス）を埋めて`, 'region');
         }
         const kind = TILES[tile].kind;
         if (kindFull(p, kind)) {
@@ -319,7 +319,7 @@ export default class Game {
                 const points = COLOR_BONUS[this.players.length][claims.length];
                 claims.push(p.id);
                 p.bonuses.push(kind);
-                this.gainVp(p, points, `${claims.length === 1 ? '最初に' : '2番目に'}色を埋めて`);
+                this.gainVp(p, points, `${claims.length === 1 ? '最初に' : '2番目に'}色を埋めて`, 'color');
             }
         }
     }
@@ -328,7 +328,7 @@ export default class Game {
         const t = TILES[tile];
         switch (t.kind) {
             case 'castle': this.pending.push({ kind: 'castle' }); break;
-            case 'animal': this.gainVp(p, animalPoints(p, tile, cell), `${ANIMALS[t.animal]}で`); break;
+            case 'animal': this.gainVp(p, animalPoints(p, tile, cell), `${ANIMALS[t.animal]}で`, 'animal'); break;
             case 'ship': {
                 p.track += 1;
                 p.stamp = ++this.stampSeq;
@@ -350,7 +350,7 @@ export default class Game {
             case 'boardingHouse': this.gainWorkers(p, 4); break;
             case 'bank': this.gainSilver(p, 2); break;
             case 'cityHall': this.pending.push({ kind: 'cityHall' }); break;
-            case 'watchtower': this.gainVp(p, 4, '見張り塔で'); break;
+            case 'watchtower': this.gainVp(p, 4, '見張り塔で', 'building'); break;
         }
     }
 
@@ -366,6 +366,8 @@ export default class Game {
             if (top.kind === 'cityHall') possible = p.storage.some(t => CELLS.some(c => !placeProblem(p, t, c.id)));
             if (possible) return;
             this.pending.pop();
+            this.log(`${p.name}：${fizzleText(top)}`);
+            this.emit({ type: 'fizzle', seat, text: fizzleText(top) });
         }
     }
 
@@ -389,7 +391,7 @@ export default class Game {
         delete p.goods[goods];
         p.sold[goods] = (p.sold[goods] ?? 0) + count;
         this.emit({ type: 'sell', seat: p.id, goods, count });
-        this.gainVp(p, count * SELL_POINTS[this.players.length], `商品を${count}枚売って`);
+        this.gainVp(p, count * SELL_POINTS[this.players.length], `商品を${count}枚売って`, 'sell');
         this.gainSilver(p, hasKnowledge(p, 3) ? 2 : 1);
         if (hasKnowledge(p, 4)) this.gainWorkers(p, 1);
     }
@@ -473,9 +475,11 @@ export default class Game {
 
     // ---- 点・資源 ----
 
-    gainVp(p, points, why) {
+    // from：内訳の種類（region・color・animal・sell・building）
+    gainVp(p, points, why, from) {
         if (!points) return;
         p.vp += points;
+        p.vpFrom[from] += points;
         this.emit({ type: 'vp', seat: p.id, amount: points });
         this.log(`${p.name}は${why}${points}点`);
     }
@@ -509,7 +513,7 @@ export default class Game {
             if (id === 26) knowledge += p.bonuses.length * 2;
         });
         const extra = { goods, silver: p.silver, workers: Math.floor(p.workers / 2), knowledge };
-        return { seat, before: p.vp, ...extra, total: p.vp + goods + p.silver + extra.workers + knowledge, empty: p.estate.filter(t => t === null).length };
+        return { seat, before: p.vp, from: { ...p.vpFrom }, ...extra, total: p.vp + goods + p.silver + extra.workers + knowledge, empty: p.estate.filter(t => t === null).length };
     }
 
     finish() {
@@ -560,6 +564,15 @@ export default class Game {
         });
         return game;
     }
+}
+
+// 使えずに飛ばした効果の説明
+function fizzleText(effect) {
+    if (effect.kind === 'ship') return '船：取れる商品がないので使いません';
+    if (effect.kind === 'warehouse') return '倉庫：売る商品がないので使いません';
+    if (effect.kind === 'cityHall') return '市庁舎：置けるタイルがないので使いません';
+    const name = { building: '大工作業場', mine: '教会', ship: '市場' }[effect.kinds[0]];
+    return `${name}：取れるタイルがないので使いません`;
 }
 
 // タイルの名前
