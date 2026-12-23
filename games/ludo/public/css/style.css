@@ -112,6 +112,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .pc.movable .pc-pulse { stroke: #fff; stroke-width: .09; animation: pulse calc(.9s * var(--motion-scale, 1)) ease-in-out infinite alternate; }
 .pc.recommended .pc-pulse { stroke: #f5c542; stroke-width: .16; }
 @keyframes pulse { from { transform: scale(.9); opacity: .6; } to { transform: scale(1.15); opacity: 1; } }
+.pc.selected .pc-pulse { stroke: #fff; stroke-width: .22; animation: none; }
 .ghosts, .ghost { pointer-events: none; }
 .ghost { fill: rgba(255, 179, 71, .65); stroke: #8a4b00; stroke-width: .08; stroke-dasharray: .22 .16; }
 .ghost.capture { fill: rgba(255, 90, 70, .45); stroke: #ff5a46; }
