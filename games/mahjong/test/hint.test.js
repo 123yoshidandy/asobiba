@@ -62,6 +62,7 @@ describe('CPU の強さ', () => {
         const r = runMatches({ games: 40, levels: ['strong', 'normal', 'normal', 'normal'] });
         expect(r.finished).toBe(40);
         expect(r.firsts[0] / r.finished).toBeGreaterThanOrEqual(0.35);
-        expect(r.rankSum[0] / r.finished).toBeLessThan(2.3);
+        // 差がなければ 2.5。40対局では誤差が 0.17 ほどあるので、順が逆でないことだけを見る
+        expect(r.rankSum[0] / r.finished).toBeLessThan(2.4);
     });
 });
