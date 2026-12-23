@@ -699,7 +699,9 @@ export default class UI {
         $('#pass').classList.toggle('recommended', this.currentHint()?.type === 'pass');
         $('#hint').disabled = !this.canPlay();
         const humanSeats = view.players.filter(p => !p.isCPU).map(p => p.id);
-        $('#confirm').disabled = view.phase !== 'scoring' || humanSeats.every(s => view.agreed[s]);
+        // オンラインは、自分が確定したら、相手を待つ間は押せない
+        const agreed = this.controller?.isOnline ? view.agreed[view.you] : humanSeats.every(s => view.agreed[s]);
+        $('#confirm').disabled = view.phase !== 'scoring' || Boolean(agreed);
     }
 
     // ---- 出来事の演出 ----
