@@ -6,7 +6,7 @@
  * となりのマスを押すか回転のボタンで向きを変え、「置く」で決める。盤のマスが小さいときは、最初のタップでその辺りを大きく出す
  */
 
-import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -17,7 +17,7 @@ import { CELLS, CELL_COUNT, NEIGHBORS, START_SYMBOLS } from './board.js';
 import { symbolsSvg, hexPoints, symbolUse, symbolIcon, tileSvg, icon } from './art.js';
 import * as Motion from './motion/motion.js';
 import { renderHelpPictures } from './help-pictures.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 
 const SETTINGS_KEY = 'ingenious.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
@@ -112,7 +112,7 @@ export default class UI {
         this.stopGame();
         $('#screen-game').hidden = true;
         $('#screen-title').hidden = false;
-        $('#resume').hidden = !loadSavedGame();
+        $('#resume').hidden = !peekSavedGame();
         $('#online-button').hidden = !this.online.available;
         this.renderSetup();
     }
@@ -193,6 +193,10 @@ export default class UI {
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
+            else {
+                notifyBrokenSave();
+                this.showTitle();
+            }
         });
         $('#again').addEventListener('click', () => {
             if (!this.controller?.isOnline) return this.newGame();

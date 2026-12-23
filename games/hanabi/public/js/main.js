@@ -14,6 +14,7 @@ import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
+import { notifyBrokenSave } from './safe-storage.js';
 
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const FLY_MS = 450;
@@ -96,7 +97,7 @@ function renderTitle() {
     for (const b of document.querySelectorAll('#count-select button')) b.classList.toggle('on', Number(b.dataset.value) === app.settings.count);
     for (const b of document.querySelectorAll('#variant-select button')) b.classList.toggle('on', b.dataset.value === app.settings.variant);
     $('#variant-note').textContent = VARIANT_NOTES[app.settings.variant];
-    $('#resume-button').hidden = !LocalGameController.loadSaved();
+    $('#resume-button').hidden = !LocalGameController.peekSaved();
     $('#online-button').hidden = !online.available;
 }
 
@@ -542,6 +543,10 @@ function init() {
     $('#resume-button').addEventListener('click', () => {
         const saved = LocalGameController.loadSaved();
         if (saved) startGame(saved);
+        else {
+            notifyBrokenSave();
+            renderTitle();
+        }
     });
     $('#play').addEventListener('click', onPlayClick);
     $('#hint').addEventListener('click', showHint);

@@ -3,7 +3,8 @@
  * ゲームはコントローラー（ローカル対戦 / オンライン対戦）から getView() で受け取ったビューだけを見て描画する
  */
 
-import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
+import { notifyBrokenSave } from './safe-storage.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { hydrateGameView } from './game-view.js';
@@ -168,7 +169,7 @@ export default class UI {
         const setup = loadSetup() ?? { count: 3, seats: [] };
         this.setPlayerCount(setup.count, setup.seats);
         this.setGameMode(setup.mode ?? 'classic');
-        $('resume').classList.toggle('hidden', !loadSavedGame());
+        $('resume').classList.toggle('hidden', !peekSavedGame());
         this.showScreen('setup');
     }
 
@@ -202,7 +203,11 @@ export default class UI {
         $('start-local').addEventListener('click', () => this.startLocal());
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
-            if (!saved) return;
+            if (!saved) {
+                notifyBrokenSave();
+                this.showSetup();
+                return;
+            }
             try {
                 this.startLocal(saved.players, saved);
             } catch (error) {
