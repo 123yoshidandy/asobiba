@@ -19,7 +19,7 @@ const DEFAULTS = new Map(DECKS.map(deck => [deck.id, { name: deck.name, cards: {
 
 const readCards = cards => Object.fromEntries(Object.entries(cards).map(([id, count]) => [resolveCardId(id), count]));
 
-// 届いた内容（decks：{ デッキのID: { name, cards, edited, createdAt? } }、deleted：消した構築済みデッキのID）で DECKS を並べ直す
+// 届いた内容（decks：{ デッキのID: { name, cards, format?, edited, createdAt? } }、deleted：消した構築済みデッキのID）で DECKS を並べ直す
 //   構築済みデッキは、同じものを書き換えて使う（タイプ・難しさ・説明を残すため）
 export function applySharedDecks(decks = {}, deleted = []) {
     const gone = new Set(deleted);
@@ -28,17 +28,22 @@ export function applySharedDecks(decks = {}, deleted = []) {
         const base = DEFAULTS.get(deck.id);
         deck.name = shared?.name ?? base.name;
         deck.cards = shared ? readCards(shared.cards) : { ...base.cards };
+        if (shared?.format === 'extra') deck.format = 'extra';
+        else delete deck.format;
         deck.edited = Boolean(shared); // 「初期に戻す」を出すか
         return deck;
     });
     const created = Object.entries(decks)
         .filter(([id]) => !DEFAULTS.has(id))
         .sort(([, a], [, b]) => (a.createdAt ?? 0) - (b.createdAt ?? 0))
-        .map(([id, shared]) => ({ id, name: shared.name, cards: readCards(shared.cards), edited: Boolean(shared.edited) }));
+        .map(([id, shared]) => ({ id, name: shared.name, cards: readCards(shared.cards), ...formatOf(shared), edited: Boolean(shared.edited) }));
     // 全部消えることはない（サーバーが最後の1つを残す）が、念のため構築済みの最初のデッキを残す
     const next = [...builtIns, ...created];
     DECKS.splice(0, DECKS.length, ...(next.length ? next : BUILT_INS.slice(0, 1)));
 }
+
+// エクストラのデッキだけ、format: 'extra' を持つ
+const formatOf = deck => (deck.format === 'extra' ? { format: 'extra' } : {});
 
 function remember(state) {
     try {
@@ -100,7 +105,7 @@ function request(message) {
 
 export const fetchSharedDecks = () => request({ action: 'getSharedDecks' });
 // 返事の created に、作った共有デッキのID が入る
-export const createSharedDeck = deck => request({ action: 'createSharedDeck', name: deck.name, cards: deck.cards });
-export const saveSharedDeck = deck => request({ action: 'saveSharedDeck', id: deck.id, name: deck.name, cards: deck.cards });
+export const createSharedDeck = deck => request({ action: 'createSharedDeck', name: deck.name, cards: deck.cards, ...formatOf(deck) });
+export const saveSharedDeck = deck => request({ action: 'saveSharedDeck', id: deck.id, name: deck.name, cards: deck.cards, ...formatOf(deck) });
 export const resetSharedDeck = id => request({ action: 'resetSharedDeck', id });
 export const deleteSharedDeck = id => request({ action: 'deleteSharedDeck', id });

@@ -234,7 +234,8 @@ function resumeCpuGame() {
 function startCpuGame() {
     // CPU は、選んだデッキ。おまかせなら、自分のデッキとタイプの違う共有デッキから、ランダムに選ぶ
     const mine = selectedDeck();
-    const others = DECKS.filter(deck => (deck.type ?? mainEnergyType(deck)) !== mainEnergyType(mine));
+    // スタンダードのデッキで遊ぶときは、エクストラの共有デッキは選ばない
+    const others = DECKS.filter(deck => (deck.type ?? mainEnergyType(deck)) !== mainEnergyType(mine) && (mine.format === 'extra' || deck.format !== 'extra'));
     const cpu = selectedCpuDeck() ?? (others.length ? others[Math.floor(Math.random() * others.length)] : DECKS[0]);
     screen.stop();
     const controller = new LocalGameController(
