@@ -54,6 +54,20 @@ describe('手の選び方', () => {
         }
     });
 
+    it('ふつうは、ときどき読まずに指す（見落とし）。1手の詰みは必ず指す', () => {
+        const free = viewOf(boardOf([[KING, RED, 9, 3], [KING, BLACK, 0, 5], [ROOK, RED, 6, 0], [CANNON, BLACK, 6, 6]]));
+        let missed = 0;
+        for (let ply = 0; ply < 60; ply++) {
+            const move = chooseMove({ ...free, ply }, 'normal');
+            if (move.from !== sq(6, 0) || move.to !== sq(6, 6)) missed++;
+            const mate = gameWith(mateBoard);
+            expect(mate.applyCommand(0, { type: 'move', ...chooseMove({ ...viewOf(mateBoard), ply }, 'normal') })).toBe(true);
+            expect(mate.winner, `${ply}`).toBe(0);
+        }
+        expect(missed).toBeGreaterThan(5);
+        expect(missed).toBeLessThan(40);
+    });
+
     it('どの強さも、必ず指せる手を返す', () => {
         const game = gameWith(startBoard());
         for (const level of CPU_LEVELS) {
@@ -67,7 +81,7 @@ describe('手の選び方', () => {
         // 赤の車が黒の砲を取れる（取り返されない）
         const board = boardOf([[KING, RED, 9, 3], [KING, BLACK, 0, 5], [ROOK, RED, 6, 0], [CANNON, BLACK, 6, 6]]);
         for (const level of ['normal', 'strong']) {
-            expect(chooseMove(viewOf(board), level), level).toEqual({ from: sq(6, 0), to: sq(6, 6) });
+            expect(chooseMove(viewOf(board), level, null, { slip: false }), level).toEqual({ from: sq(6, 0), to: sq(6, 6) });
         }
     });
 
@@ -91,10 +105,10 @@ describe('手の選び方', () => {
     it('3回目になる手（千日手）は避けて、別の手を選ぶ。引き分けにしかならなければ引き分けを選ぶ', () => {
         const board = boardOf([[KING, RED, 9, 3], [KING, BLACK, 0, 5], [ROOK, RED, 5, 0], [PAWN, BLACK, 3, 8]]);
         const view = viewOf(board);
-        const free = chooseMove(view, 'normal');
+        const free = chooseMove(view, 'normal', null, { slip: false });
         // 自由な局面で選んだ手が「3回目」だと言われたら、別の手になる
         const seen = (after) => (after[free.to] && after[free.from] === 0 && after[free.to] === board[free.from] ? 2 : 0);
-        const other = chooseMove(view, 'normal', seen);
+        const other = chooseMove(view, 'normal', seen, { slip: false });
         expect(other).not.toEqual(free);
     });
 });

@@ -4,7 +4,8 @@
  *
  * 強さ（読みは engine.js。駒の価値と位置で評価し、深さか局面の数で打ち切る。時間は使わない）
  * - やさしい：ほとんど指せる手からの無作為（読まない）。1割強だけ、1手読みで指す
- * - ふつう：2手読み（自分・相手）。評価に小さな迷いを足す
+ * - ふつう：2手読み（自分・相手）。評価に小さな迷いを足す。ただし見落としがある（ときどき点を使わず、詰まされない手から
+ *   無作為に指す。勝ちが読めたときは読みに任せる）
  * - つよい：探索する局面の数を決めて、深さを増やしながら読む（通常 4〜5 手）。迷いなし
  * 同じ局面が3回目になる手（千日手）は、点を 0（引き分け）に置き換える。同じ局面の2回目は、少し避ける
  */
@@ -17,8 +18,9 @@ import { positionKey } from './rules.js';
 
 export { CPU_LEVELS };
 export const LEVELS = {
+    // slip：読みの良し悪しを使わず、詰まされない手から無作為に選ぶ割合
     easy: { depth: 1, noise: 40, sensible: 0.12 },
-    normal: { depth: 2, noise: 10 },
+    normal: { depth: 2, noise: 10, slip: 0.33 },
     strong: { nodes: 400000, maxDepth: 8, noise: 0 }
 };
 // 旧い強さの id を今の3段階に読み替える。知らない id は ふつう
@@ -41,7 +43,8 @@ export function think(view, level = 'normal') {
 }
 
 // 指す手 { from, to }（なければ null）。seen(board, side)：その局面が、ここまでに何回出たか（千日手を避けるため。なくてもよい）
-export function chooseMove(view, level = 'normal', seen = null) {
+// slip: false で見落としをしない（読みを確かめるテスト用）
+export function chooseMove(view, level = 'normal', seen = null, { slip = true } = {}) {
     level = normalizeLevel(level);
     const opt = LEVELS[level];
     const random = cpuRandom(view);
@@ -54,6 +57,14 @@ export function chooseMove(view, level = 'normal', seen = null) {
     const { scored } = think(view, level);
     if (!scored.length) return { from: view.moves[0].from, to: view.moves[0].to };
     const side = view.current === view.redSeat ? 0 : 1;
+    // 見落とし。勝ちが読めたときは、読みに任せる
+    if (slip && opt.slip && !scored.some(s => s.score > WIN / 2) && random() < opt.slip) {
+        const safe = scored.filter(s => s.score > -WIN / 2);
+        if (safe.length) {
+            const m = safe[Math.floor(random() * safe.length)];
+            return { from: m.from, to: m.to };
+        }
+    }
     let best = null;
     let bestScore = -Infinity;
     scored.forEach(({ from, to, score }) => {
