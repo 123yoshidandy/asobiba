@@ -4,13 +4,14 @@
  * 席の並びは自分から見た位置（rel）で描く。0：自分（下）・1：下家（右）・2：対面（上）・3：上家（左）
  */
 
+import { previewDiscard } from './game-view.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { music } from './music.js';
 import { DRAW_REASONS, roundName, PLAYER_COUNT, normalizeLevel } from './game.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
-import { windName } from './tiles.js';
+import { windName, kindOf, doraFromIndicator } from './tiles.js';
 import { handPoints } from './scoring.js';
 import { symbolsSvg, tileHtml, kindTileHtml, titleArtHtml } from './art.js';
 import { pic } from './help-pictures.js';
@@ -215,6 +216,7 @@ export default class UI {
         this.chiOpen = false;
         this.revealedResult = null;
         this.lastSeq = this.controller.getView().events.at(-1)?.seq ?? 0;
+        this.noYakuTold = null;
         $('screen-title').hidden = true;
         $('screen-game').hidden = false;
         this.render();
@@ -242,12 +244,12 @@ export default class UI {
         $('overlay-help').hidden = true;
     }
 
-    toast(message) {
+    toast(message, ms = 1800) {
         const el = $('toast');
         el.textContent = message;
         el.classList.add('show');
         clearTimeout(this.timers.toast);
-        this.timers.toast = setTimeout(() => el.classList.remove('show'), 1800);
+        this.timers.toast = setTimeout(() => el.classList.remove('show'), ms);
     }
 
     // ---- ヒント ----
@@ -381,11 +383,30 @@ export default class UI {
         this.renderMine(view);
         this.renderHand(view);
         this.renderActions(view);
+        this.tellNoYaku(view, fresh);
         this.renderBubbles(view);
         animate(before, view, fresh);
         this.renderResult(view);
         if (view.phase === 'end' && view.final) this.recordLocalResult(view.final.filter(f => f.rank === 1).map(f => f.seat)); // 東風・半荘の終了時、1位の席が勝ち
         this.autoActions(view);
+    }
+
+    // 当たり牌が出たのに役がなくて和了れないときは、局に1回だけ理由を知らせる
+    tellNoYaku(view, fresh) {
+        const key = view.handNo;
+        if (this.noYakuTold === key || !view.me) return;
+        const me = view.players[view.you];
+        const o = view.options;
+        // noYaku は、古いサーバーのビューにはない
+        const noYaku = view.me.noYaku ?? [];
+        const ron = noYaku.length && !(o?.type === 'call' && o.ron)
+            && !me.discards.some(d => view.me.waits.includes(kindOf(d.tile)))
+            && fresh.some(e => e.type === 'discard' && e.seat !== view.you && noYaku.includes(kindOf(e.tile)));
+        const tsumo = o?.type === 'turn' && !o.tsumo && me.drawn !== null && view.drew && fresh.some(e => e.type === 'draw' && e.seat === view.you)
+            && previewDiscard(view, me.drawn).waits.some(w => w.kind === kindOf(me.drawn));
+        if (!ron && !tsumo) return;
+        this.noYakuTold = key;
+        this.toast(ron ? '役がないのでロンできません（ツモかリーチなら和了れます）' : '役がないので和了れません', 3600);
     }
 
     rel(view, seat) {
@@ -453,10 +474,17 @@ export default class UI {
         const me = view.players[view.you];
         const el = $('mine');
         el.classList.toggle('active', view.turn === me.id);
+        const wait = (kind, note, cls = '') => `<span class="wait">${kindTileHtml(kind, { size: 'xs' })}<small class="${cls}">${note}</small></span>`;
+        const line = (label, items, furiten) => `<div class="waits"><span class="label">${label}</span>${items.join('')}`
+            + `${furiten ? '<span class="furiten">フリテン</span>' : ''}</div>`;
         let waits = '';
-        if (view.me?.waits.length) {
-            waits = `<div class="waits"><span class="label">待ち</span>${view.me.waits.map(k => kindTileHtml(k, { size: 'xs' })).join('')}`
-                + `${view.me.furiten ? '<span class="furiten">フリテン</span>' : ''}</div>`;
+        if (view.options?.type === 'turn' && this.selected !== null) {
+            // 切る牌（リーチの宣言牌）を選んでいる間は、切ったあとの待ちと、見えていない枚数を出す
+            const next = previewDiscard(view, this.selected);
+            if (next.waits.length) waits = line('切ると待ち', next.waits.map(w => wait(w.kind, `${w.left}枚`)), next.furiten);
+        } else if (view.me?.waits.length) {
+            const noYaku = new Set(view.me.noYaku ?? []);
+            waits = line('待ち', view.me.waits.map(k => wait(k, noYaku.has(k) ? '役なし' : '', 'no-yaku')), view.me.furiten);
         }
         el.innerHTML = this.whoHtml(view, me) + waits;
     }
@@ -472,8 +500,10 @@ export default class UI {
             tiles.splice(tiles.indexOf(me.drawn), 1);
             drawn = me.drawn;
         }
+        const dora = new Set(view.doraIndicators.map(id => doraFromIndicator(kindOf(id))));
         const tile = (id, extra = '') => {
             const cls = ['hand-tile', extra];
+            if (dora.has(kindOf(id))) cls.push('dora');
             if (myTurn && !allowed.includes(id)) cls.push('disabled');
             if (this.selected === id) cls.push('selected');
             return tileHtml(id, { size: 'lg', cls: cls.filter(Boolean).join(' '), attrs: `data-id="${id}"` });
@@ -568,7 +598,9 @@ export default class UI {
             $('result-buttons').innerHTML = '<button class="btn primary" data-act="again">もう一度</button><button class="btn secondary" data-act="home">ホーム</button>';
             return;
         }
-        if (view.phase !== 'result' || view.options?.type !== 'next') {
+        // オンラインは、「次へ」を押したあとも、全員が押すまで結果を出しておく
+        const waiting = this.controller.isOnline && view.options?.type !== 'next';
+        if (view.phase !== 'result' || (view.options?.type !== 'next' && !waiting)) {
             overlay.hidden = true;
             return;
         }
@@ -594,7 +626,10 @@ export default class UI {
             body.dataset.key = key;
             body.scrollTop = 0;
         }
-        $('result-buttons').innerHTML = '<button class="btn primary" data-act="next">次へ</button>';
+        const names = view.waiting.map(seat => escapeHtml(view.players[seat].name)).join('・');
+        $('result-buttons').innerHTML = waiting
+            ? `<button class="btn primary" disabled>${names ? `${names}を待っています` : '次の局へ進みます'}</button>`
+            : '<button class="btn primary" data-act="next">次へ</button>';
     }
 
     resultHtml(view) {
@@ -705,6 +740,9 @@ function helpHtml() {
         ${pic('tanyao')}
         ${pic('yakuhai')}
         <p>流し満貫・人和・責任払い（包）・ダブル役満はありません。</p>
+        <h3>ドラ</h3>
+        <p>卓の中央に表で見えている牌が<strong>ドラ表示牌</strong>で、その<strong>次の牌がドラ</strong>です。手牌のドラには、右上に小さな印が付きます。</p>
+        ${pic('dora')}
         <h3>点数</h3>
         <p>点数は翻と符で決まります。和了の画面に、符と翻、点数を出します。</p>
         <table class="help-table"><tr><th></th><th>子のロン</th><th>親のロン</th></tr>${points}</table>
