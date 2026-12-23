@@ -32,7 +32,6 @@
     "weight": 2
   },
   "standards": {
-    "orientation": "any",
     "skip": {
       "cpu": "1人で遊ぶ数字のパズルで、ローカルに CPU の相手はいない（オンラインの CPU は solo-race-kit が始めに得点の進みを決める。race-adapter.js の cpu）。代わりに、期待値の探索によるヒントを持つ"
     }

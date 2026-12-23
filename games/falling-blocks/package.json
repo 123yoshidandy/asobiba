@@ -32,7 +32,6 @@
     "weight": 2
   },
   "standards": {
-    "orientation": "any",
     "skip": {
       "cpu": "1人で点やタイムを競うアーケードで、ローカルに CPU の相手はいない（オンラインの CPU は solo-race-kit が始めに得点の進みを決める。race-adapter.js の cpu）",
       "resume": "リアルタイムの落ち物パズルで、1回は数分。画面を離れたり手を止めたりすると自動で一時停止するので、途中で閉じて続きから遊ぶ作りにしない",

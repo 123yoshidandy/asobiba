@@ -25,8 +25,7 @@
   "standards": {
     "skip": {
       "undo": "対戦中に操作がない（戦術を出したら、あとは決まった対戦を見るだけ）。戦術の編集は、行ごとの ON/OFF・複製・削除で直す"
-    },
-    "orientation": "any"
+    }
   },
   "devDependencies": {
     "test-kit": "*"

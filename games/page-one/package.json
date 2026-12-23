@@ -19,9 +19,6 @@
     ],
     "weight": 1
   },
-  "standards": {
-    "orientation": "any"
-  },
   "dependencies": {
     "netplay-kit": "*"
   }

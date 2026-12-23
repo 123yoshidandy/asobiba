@@ -31,7 +31,6 @@
     "weight": 1
   },
   "standards": {
-    "orientation": "any",
     "skip": {
       "cpu": "1人で点を競うパズルで、ローカルに CPU の相手はいない（オンラインの CPU は solo-race-kit が始めに結果の進みを決める。race-adapter.js の cpu）",
       "undo": "入れ替えた手は、消える・落ちる・つながるで盤が大きく変わり、1手戻す場面を作らない（消えない手は自動で元に戻る）"

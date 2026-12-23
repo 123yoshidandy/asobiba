@@ -31,7 +31,6 @@
     "weight": 2
   },
   "standards": {
-    "orientation": "any",
     "skip": {
       "cpu": "1人で解く論理パズルで、ローカルに CPU の相手はいない（オンラインの CPU は solo-race-kit が始めに開けたマスの進みを決める。race-adapter.js の cpu）。代わりに、ソルバーによるヒントと「運に頼らず解ける盤だけ」の設定を持つ"
     }
