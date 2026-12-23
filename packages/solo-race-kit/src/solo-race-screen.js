@@ -47,6 +47,7 @@ export class SoloRaceSession {
         this.finishing = false;
         this.finishSentAt = 0;
         this.ended = false;
+        this.interrupted = false; // 接続が切れていた（戻ったら送り直す）
     }
 
     // ---- ロビーからの知らせ ----
@@ -113,6 +114,11 @@ export class SoloRaceSession {
         return this.view?.players?.[this.view.seat] ?? null;
     }
 
+    // 送ってよいか（切れている間と、つなぎ直して部屋に戻るまでは送らない。切断の知らせはロビーが出す）
+    online() {
+        return this.controller?.net?.isReady?.() ?? true;
+    }
+
     serverNow() {
         return this.controller?.net?.serverNow?.() ?? Date.now();
     }
@@ -142,7 +148,7 @@ export class SoloRaceSession {
     }
 
     sendLog(type) {
-        if (!this.controller) return false;
+        if (!this.controller || !this.online()) return false;
         const log = this.adapter.logOf(this.game);
         if (!(this.adapter.diffLog ? this.sendDiff(type, log) : this.controller.send({ type, log }))) return false;
         this.lastSentAt = Date.now();
@@ -167,6 +173,16 @@ export class SoloRaceSession {
     // 送れていない分を送る（記録は間を置いて、確定は届くまで）
     flush() {
         if (!this.game || !this.view || this.view.phase !== 'playing') return;
+        if (!this.online()) {
+            this.interrupted = true;
+            return;
+        }
+        if (this.interrupted) {
+            // 切れる前に送った分が届いていないかもしれないので、送り直す
+            this.interrupted = false;
+            this.dirty = true;
+            this.finishSentAt = 0;
+        }
         const confirmed = this.me()?.finishedAt !== null && this.me()?.finishedAt !== undefined;
         if (this.finishing) {
             if (!confirmed && (!this.finishSentAt || Date.now() - this.finishSentAt > RESEND_MS)) this.sendLog('finish');
