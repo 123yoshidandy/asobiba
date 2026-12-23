@@ -13,8 +13,7 @@ import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 const CPU_PLAY_DELAY_MS = [550, 900];  // CPU が出すまでの間（毎回少しずつ違う）
 const CPU_PASS_DELAY_MS = [400, 900];  // CPU が渡す札を選ぶまでの間（全員が同時に選ぶ）
-const AFTER_TRICK_MS = 200;            // 札が集まるのは動き（Motion.hold）で待つので、そのあとの一息だけ
-const AFTER_TRICK_STILL_MS = 1100;     // 動きがないときは、取った人が分かるようにここで待つ
+const AFTER_TRICK_MS = 200;            // 札が集まる間は画面の側の待ち（Motion.read・動き）が数えるので、そのあとの一息だけ
 const AFTER_DEAL_MS = 700;             // 配り直しや渡しのあと、手札を見せる分だけ待つ
 const SAVE_KEY = 'hearts.save';
 
@@ -79,7 +78,7 @@ export default class LocalGameController {
         const [min, max] = this.game.phase === 'pass' ? CPU_PASS_DELAY_MS : CPU_PLAY_DELAY_MS;
         const last = this.game.events.at(-1)?.type;
         const delay = min + Math.random() * (max - min)
-            + (last === 'trick' ? (Motion.enabled() ? AFTER_TRICK_MS : AFTER_TRICK_STILL_MS) : 0) + (['deal', 'exchange', 'lead'].includes(last) ? AFTER_DEAL_MS : 0);
+            + (last === 'trick' ? AFTER_TRICK_MS : 0) + (['deal', 'exchange', 'lead'].includes(last) ? AFTER_DEAL_MS : 0);
         if (this.stallGuard.stopped(this.game)) return;
         this.cancelCpu = Motion.afterIdle(() => {
             const before = this.game.commands.length;
