@@ -51,6 +51,7 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         })),
         planted: game.planted,
         winners: [...game.winners],
+        finalSales: game.finalSales ? [...game.finalSales] : null,
         logs: game.logs.slice(Math.max(0, since - (game.logDropped || 0))),
         logCount: (game.logDropped || 0) + game.logs.length,
         commandCount: game.commands.length,
