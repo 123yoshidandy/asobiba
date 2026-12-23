@@ -98,7 +98,7 @@ export async function analyze() {
     }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
     const mode = process.argv[2] ?? '--report';
     const { inputs, missed, extra } = await analyze();
     if (mode === '--list') console.log(inputs.filter((file) => file.startsWith('games/')).join('\n'));

@@ -8,7 +8,7 @@
 //   （esbuild が import() の形をまとめられないと、実行時に読み込みで失敗し、そのゲームの接続が 400 になるため）
 // 使い方: npm run build:server   （node scripts/build-server.mjs [出力先のフォルダ]）
 import { build } from 'esbuild';
-import { readdirSync, existsSync, rmSync } from 'node:fs';
+import { readdirSync, existsSync, rmSync, statSync } from 'node:fs';
 import { join, dirname, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -19,7 +19,17 @@ export const onlineGames = () => readdirSync(join(root, 'games'))
     .filter((name) => existsSync(join(root, 'games', name, 'server', 'src', 'game-definition.js')))
     .sort();
 
-export async function buildServer({ outdir = join(root, 'server', 'dist') } = {}) {
+const DEFAULT_OUTDIR = join(root, 'server', 'dist');
+
+// 出力先は丸ごと消してから作るので、消してよいフォルダ（ない・空・前の出力がある・既定の出力先）かを先に確かめる
+export function assertRemovable(outdir) {
+    if (resolve(outdir) === DEFAULT_OUTDIR || !existsSync(outdir)) return;
+    if (statSync(outdir).isDirectory() && (readdirSync(outdir).length === 0 || existsSync(join(outdir, 'handler.mjs')))) return;
+    throw new Error(`出力先 ${outdir} は空でも前の出力（handler.mjs）でもないので、消さずに止めます。別のフォルダを指定してください`);
+}
+
+export async function buildServer({ outdir = DEFAULT_OUTDIR } = {}) {
+    assertRemovable(outdir);
     rmSync(outdir, { recursive: true, force: true });
     const result = await build({
         absWorkingDir: root,
@@ -48,7 +58,7 @@ export async function buildServer({ outdir = join(root, 'server', 'dist') } = {}
     return { outdir, games, chunkOf, missing, metafile: result.metafile };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
     const outdir = process.argv[2] ? resolve(process.argv[2]) : undefined;
     const { outdir: dir, games, chunkOf, missing } = await buildServer({ outdir });
     console.log(`${relative(root, dir) || dir}/handler.mjs・stats-handler.mjs・feedback-handler.mjs・dex-handler.mjs と、ゲームごとの chunk ${chunkOf.size} 個（オンライン対戦のあるゲーム ${games.length} 本）`);
