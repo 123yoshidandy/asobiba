@@ -222,8 +222,10 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 }
 .spacer { flex: 1; }
 @media (max-width: 380px) {
-    #topbar .icon-btn { width: 34px; }
+    #topbar .icon-btn { width: 32px; }
     .deck-info { font-size: 12px; gap: 3px; }
+    #topbar .deck-info .sep { display: none; }
+    .deck-info b:first-of-type { margin-right: 3px; }
 }
 .deck-info { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--ink-soft); font-weight: 800; white-space: nowrap; }
 .deck-info b { color: var(--ink); font-size: 15px; }
