@@ -550,7 +550,7 @@ Outputs:
     Description: URL of the per-user stats API (write it to DEPLOYED_STATS_URL in netplay-kit/client/user-stats.js)
     Value: !Sub https://${StatsApi}.execute-api.${AWS::Region}.amazonaws.com
   HistoryTableName:
-    Description: Per-play history table (scripts/history-backfill.mjs writes the backfilled plays here)
+    Description: Per-play history table (kept even if the stack is deleted)
     Value: !Ref HistoryTable
   FeedbackTableName:
     Description: Table that scripts/feedback-to-issues.mjs reads (GitHub variable FEEDBACK_TABLE_NAME)
