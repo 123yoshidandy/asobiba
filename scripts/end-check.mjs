@@ -27,6 +27,7 @@ const STALL_MS = 8000;        // 画面で記録がこれだけ変わらなけ�
 const ROUNDS = 5;             // 切り直して開き直す回数の上限
 const RESULT_MS = 20000;   // 終局してから結果の窓が出るまで待つ上限
 const NEXT_CLICKS = 6;        // 区切りの画面で「次へ」を押す回数の上限
+const RESULT_GUARD_MS = 450;
 const LEVELS = ['easy', 'normal']; // やさしいで終局しないゲームは、ふつうで打たせ直す
 
 const RESUME = ['#resume', '#resume-button', '#resume-game', '#resume-play', '#resume-cpu'];
@@ -210,7 +211,9 @@ async function checkGame(chrome, baseUrl, game, { out }) {
         let clicks = 0;
         // .banner-next：タップで先へ進む区切りの表示
         const clickNext = async () => {
-            if (clicks >= NEXT_CLICKS || !await evaluate(clickExpr(['.banner-next'], NEXT_TEXT))) return false;
+            if (clicks >= NEXT_CLICKS) return false;
+            await sleep(RESULT_GUARD_MS); // 結果の窓は、開いた直後の押しを受け付けない（packages/pwa・#308）
+            if (!await evaluate(clickExpr(['.banner-next'], NEXT_TEXT))) return false;
             clicks++;
             return true;
         };
