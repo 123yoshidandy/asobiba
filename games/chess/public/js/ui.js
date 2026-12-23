@@ -11,7 +11,7 @@
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel, decide, suggest } from './cpu-player.js';
 import { REASONS, CLOCK_PRESETS, VARIANTS } from './game.js';
-import { CHESS960_COUNT, chess960Rank } from './rules.js';
+import { CHESS960_COUNT, HANDICAPS, chess960Rank } from './rules.js';
 import { createSeed } from './random.js';
 import { reading, isLow, formatClock } from './clock.js';
 import { symbolsSvg, pieceSvg, PIECE_NAME, COLOR_NAME } from './art.js';
@@ -32,6 +32,11 @@ const FILES = 'abcdefgh';
 const CLOCK_TICK_MS = 100;
 const FLAG_PING_MS = 1000;   // オンラインで時計が0になったあと、サーバーに時間切れを確かめてもらう間隔
 const CLOCK_OPTIONS = Object.entries(CLOCK_PRESETS).map(([value, preset]) => ({ value, label: preset.label }));
+const HANDICAP_IDS = ['none', ...Object.keys(HANDICAPS)];
+const handicapLabel = (id) => HANDICAPS[id]?.label ?? '平手';
+// 駒を落とす側：CPU 戦は CPU か自分、2人で遊ぶときは白か黒
+const GIVERS = ['cpu', 'you'];
+const TWO_GIVERS = ['w', 'b'];
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -42,7 +47,7 @@ const nameOf = (index) => FILES[index % 8] + (8 - Math.floor(index / 8));
 const colorOfCode = (code) => (code === code.toUpperCase() ? 0 : 1);
 
 function loadSettings() {
-    const defaults = { mode: 'cpu', level: 'normal', color: 'w', clock: 'none', variant: 'standard' };
+    const defaults = { mode: 'cpu', level: 'normal', color: 'w', clock: 'none', variant: 'standard', handicap: 'none', giver: 'cpu', twoGiver: 'w' };
     try {
         const saved = loadJson(SETTINGS_KEY, {});
         return {
@@ -50,7 +55,10 @@ function loadSettings() {
             level: normalizeLevel(saved.level ?? defaults.level),
             color: ['w', 'b'].includes(saved.color) ? saved.color : defaults.color,
             clock: Object.hasOwn(CLOCK_PRESETS, saved.clock) ? saved.clock : defaults.clock,
-            variant: Object.hasOwn(VARIANTS, saved.variant) ? saved.variant : defaults.variant
+            variant: Object.hasOwn(VARIANTS, saved.variant) ? saved.variant : defaults.variant,
+            handicap: HANDICAP_IDS.includes(saved.handicap) ? saved.handicap : defaults.handicap,
+            giver: GIVERS.includes(saved.giver) ? saved.giver : defaults.giver,
+            twoGiver: TWO_GIVERS.includes(saved.twoGiver) ? saved.twoGiver : defaults.twoGiver
         };
     } catch {
         return defaults;
@@ -140,7 +148,9 @@ export default class UI {
             maxPlayers: 2,
             settings: [
                 { key: 'clock', label: '持ち時間', options: CLOCK_OPTIONS },
-                { key: 'variant', label: '遊び方', options: Object.entries(VARIANTS).map(([value, v]) => ({ value, label: v.label })) }
+                { key: 'variant', label: '遊び方', options: Object.entries(VARIANTS).map(([value, v]) => ({ value, label: v.label })) },
+                { key: 'handicap', label: '駒落ち', options: HANDICAP_IDS.map(value => ({ value, label: handicapLabel(value) })) },
+                { key: 'giver', label: '駒を落とす側', options: [{ value: 'host', label: 'ホスト（白）' }, { value: 'guest', label: '相手（黒）' }] }
             ],
             onStart: (controller) => this.begin(controller),
             onUpdate: () => this.render(),
@@ -211,7 +221,7 @@ export default class UI {
     }
 
     newGame() {
-        const { mode, level, color } = this.settings;
+        const { mode, level, color, handicap, giver, twoGiver } = this.settings;
         const clock = CLOCK_PRESETS[this.settings.clock]?.clock ?? null;
         const players = mode === 'two'
             ? [{ name: '白', isCPU: false }, { name: '黒', isCPU: false }]
@@ -219,7 +229,12 @@ export default class UI {
         if (mode === 'cpu' && color === 'b') players.reverse();
         // チェス960 は、並びの番号（0〜959）をくじで決めて記録に入れる
         const variant = this.settings.variant === 'chess960' ? { variant: 'chess960', startPos: createSeed() % CHESS960_COUNT } : {};
-        this.startGame({ players, options: { ...(clock ? { clock } : {}), ...variant, startedAt: Date.now() } });
+        // 駒を落とす席（0：白）。CPU 戦は、選んだ側の色の席
+        const handicapSeat = mode === 'two'
+            ? TWO_GIVERS.indexOf(twoGiver)
+            : players.findIndex(p => p.isCPU === (giver === 'cpu'));
+        const odds = handicap === 'none' ? {} : { handicap, handicapSeat };
+        this.startGame({ players, options: { ...(clock ? { clock } : {}), ...variant, ...odds, startedAt: Date.now() } });
     }
 
     stopGame() {
@@ -245,6 +260,16 @@ export default class UI {
         pick('#color', 'color');
         pick('#clock', 'clock');
         pick('#variant', 'variant');
+        pick('#giver', 'giver');
+        pick('#two-giver', 'twoGiver');
+        $('#handicap').addEventListener('click', (event) => {
+            const step = Number(event.target.closest('button[data-step]')?.dataset.step ?? 0);
+            if (!step) return;
+            const i = Math.max(0, Math.min(HANDICAP_IDS.length - 1, HANDICAP_IDS.indexOf(this.settings.handicap) + step));
+            this.settings.handicap = HANDICAP_IDS[i];
+            saveSettings(this.settings);
+            this.renderSetup();
+        });
         $('#start').addEventListener('click', () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
@@ -389,7 +414,7 @@ export default class UI {
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
-        const { mode, level, color, clock, variant } = this.settings;
+        const { mode, level, color, clock, variant, handicap, giver, twoGiver } = this.settings;
         if (!$('#clock').children.length) {
             $('#clock').innerHTML = CLOCK_OPTIONS.map(o => `<button type="button" role="radio" data-value="${o.value}">${o.label}</button>`).join('');
         }
@@ -399,6 +424,14 @@ export default class UI {
         mark('#color', color);
         mark('#clock', clock);
         mark('#variant', variant);
+        mark('#giver', giver);
+        mark('#two-giver', twoGiver);
+        const index = HANDICAP_IDS.indexOf(handicap);
+        $('#handicap .value').textContent = handicapLabel(handicap);
+        $('#handicap [data-step="-1"]').disabled = index === 0;
+        $('#handicap [data-step="1"]').disabled = index === HANDICAP_IDS.length - 1;
+        $('#giver').hidden = handicap === 'none' || mode !== 'cpu';
+        $('#two-giver').hidden = handicap === 'none' || mode !== 'two';
         $('#variant-desc').textContent = VARIANTS[variant].desc;
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
     }
@@ -440,6 +473,9 @@ export default class UI {
             <h3 data-tab="特別ルール">遊び方：チェス960</h3>
             <p>タイトル画面（オンラインはロビー）で選べます。1段目の駒の並びが、<strong>960通り</strong>の中からくじで決まります（黒は白と鏡写し）。2つのビショップは別の色の升に、キングは2つのルークの間に置かれます。ポーンの並びと、駒の動き・勝ち負けはふつうのチェスと同じです。定跡を覚えていても役に立たないので、最初の1手から自分で考える勝負です。</p>
             <p><strong>キャスリング</strong>：決まりはふつうと同じで、終わるとキングは g 列（短い側）か c 列（長い側）、ルークはその内側（f 列か d 列）に来ます。キングを選んで、<strong>キャスリングするルークの升</strong>を押すと指せます（キングの行き先の升が、ほかの手と紛れなければ、その升でも指せます）。キングかルークが動かないこともあります。棋譜の欄の最初に、並びの番号が出ます。CPU とも遊べます。</p>
+            <h3 data-tab="特別ルール">駒落ち</h3>
+            <p>強さに差があるときは、片方の駒を1つ外して始められます。CPU の強さとは別に選べます。<strong>ナイト落ち</strong>（b 列のナイト）・<strong>ルーク落ち</strong>（a 列のルーク。その側へのキャスリングはできません）・<strong>クイーン落ち</strong>の順に、外される側が不利になります。</p>
+            <p>CPU 戦では CPU とあなたのどちらが落とすか、2人で遊ぶときは白と黒のどちらが落とすかを選びます。先に指すのは、いつもどおり白です。オンラインでは、ホストがロビーで選びます。</p>
             <h3 data-tab="特別ルール">チェックと引き分け</h3>
             <p>キングが攻撃されている状態をチェックといい、すぐに外さなければなりません。指せる手がなく、チェックもされていないときは<strong>ステイルメイト</strong>で引き分けです。</p>
             <p>ほかに、同じ局面が3回現れたとき、50手ずつポーンを動かさず駒も取らなかったとき、どちらもメイトできない駒しか残っていないとき（キング同士など）、引き分けの提案を受けたときも引き分けです。投了するとその場で負けです。</p>
@@ -501,6 +537,8 @@ export default class UI {
 
     renderSides(view) {
         const material = [0, 1].map(seat => view.captured[seat].reduce((s, c) => s + PIECE_VALUE[c], 0));
+        // 駒落ちで最初からない駒の分は、相手の駒得に入れる
+        if (view.handicap) material[1 - view.handicapSeat] += PIECE_VALUE[HANDICAPS[view.handicap].piece.toLowerCase()];
         const side = (seat) => {
             const active = !view.over && view.actor === seat;
             const thinking = active && view.players[seat].isCPU;
@@ -707,7 +745,8 @@ export default class UI {
         $('#result-title').textContent = title;
         const moves = Math.ceil(v.sans.length / 2);
         const variant = v.variant === 'chess960' ? `・チェス960（No.${v.startPos}）` : '';
-        $('#result-text').textContent = `${REASONS[reason]}${reason === 'resign' && winner !== null ? `（${this.seatLabel(v, 1 - winner)}）` : ''}・${moves}手${variant}`;
+        const odds = v.handicap ? `・${COLOR_NAME[v.handicapSeat]}の${handicapLabel(v.handicap)}` : '';
+        $('#result-text').textContent = `${REASONS[reason]}${reason === 'resign' && winner !== null ? `（${this.seatLabel(v, 1 - winner)}）` : ''}・${moves}手${variant}${odds}`;
         $('#result').showModal();
     }
 

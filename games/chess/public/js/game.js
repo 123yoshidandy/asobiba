@@ -19,6 +19,9 @@
  *   キャスリングのあと、キングとルークはふつうのチェスと同じマス（g・f 列か c・d 列）に来る。操作は「キングで自分のルークのマスへ」（to がルークのマス）
  *   キングの行き先が、ほかの手と紛れないときは、行き先のマスでも受ける（記録にはルークのマスで残す）
  *
+ * 駒落ち（options.handicap と options.handicapSeat。平手は記録に入れない）
+ * - handicapSeat の席（0：白、1：黒）の駒を1つ外して始める（rules.js の handicapFen）。先手は白のまま。チェス960 とも組み合わせられる
+ *
  * 持ち時間（options.clock。clock.js）
  * - 時計が進むのは、操作を待っている席（引き分けの提案中は答える側）。操作のたびに、その席にかかった時間（ミリ秒）を記録に残す
  *   フィッシャーの加算は指し手だけ（提案・答えには足さない）
@@ -28,7 +31,7 @@
 
 import {
     Position, START_FEN, WHITE, chess960Fen, CHESS960_COUNT, findMove, toSan, moveToUci, moveFrom, moveTo, movePromo, moveFlag,
-    FLAG_CASTLE, FLAG_EP, typeOf, colorOf, onBoard, LETTER, sqName, isSquareName, KNIGHT, BISHOP, KING
+    FLAG_CASTLE, FLAG_EP, HANDICAPS, handicapFen, typeOf, colorOf, onBoard, LETTER, sqName, isSquareName, KNIGHT, BISHOP, KING
 } from './rules.js';
 import { normalizeClock, createClockSides, limitOf, spend } from './clock.js';
 
@@ -108,15 +111,21 @@ export default class Game {
     // options.clock：持ち時間の設定（clock.js。なければ時計なし）
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
-        const { clock, variant, startPos, ...rest } = options;
+        const { clock, variant, startPos, handicap, handicapSeat, ...rest } = options;
         const play = normalizeVariant({ variant, startPos });
+        // 駒落ち（なければ平手。古い保存にはこの項目がない）
+        this.handicap = handicap && handicap !== 'none' ? handicap : null;
+        if (this.handicap && (!Object.hasOwn(HANDICAPS, this.handicap) || (handicapSeat !== 0 && handicapSeat !== 1))) throw new Error('駒落ちの指定が正しくありません');
+        this.handicapSeat = this.handicap ? handicapSeat : null;
+        if (this.handicap) Object.assign(rest, { handicap: this.handicap, handicapSeat });
         this.clockConfig = normalizeClock(clock);
         this.options = { ...rest, ...play, ...(this.clockConfig ? { clock: { ...this.clockConfig } } : {}) };
         this.variant = play.variant ?? 'standard';
         this.clock = this.clockConfig ? createClockSides(this.clockConfig) : null;
         this.turnStartedAt = null;  // 手番が始まった時刻（コントローラーとサーバーが入れる。記録には入れない）
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
-        this.startFen = options.fen ?? (this.variant === 'chess960' ? chess960Fen(play.startPos) : START_FEN);
+        const initial = this.variant === 'chess960' ? chess960Fen(play.startPos) : START_FEN;
+        this.startFen = options.fen ?? (this.handicap ? handicapFen(initial, this.handicap, this.handicapSeat) : initial);
         this.pos = new Position(this.startFen);
         this.legal = this.pos.legalMoves();
         this.history = [];        // 指した手 { seat, san, uci, from, to, captured, promo }

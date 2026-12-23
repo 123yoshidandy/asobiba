@@ -86,9 +86,9 @@ describe('チェス960：ゲーム', () => {
     });
 
     it('オンライン：ロビーで遊び方を選べ、並びの番号はサーバーの乱数で決まって記録に残る', () => {
-        expect(definition.settings.defaults()).toEqual({ clock: 'none', variant: 'standard' });
-        expect(definition.settings.validate({ variant: 'chess960' }, {})).toEqual({ clock: 'none', variant: 'chess960' });
-        expect(definition.settings.validate({ variant: 'x' }, { clock: '3m', variant: 'chess960' })).toEqual({ clock: '3m', variant: 'chess960' });
+        expect(definition.settings.defaults()).toMatchObject({ clock: 'none', variant: 'standard' });
+        expect(definition.settings.validate({ variant: 'chess960' }, {})).toMatchObject({ clock: 'none', variant: 'chess960' });
+        expect(definition.settings.validate({ variant: 'x' }, { clock: '3m', variant: 'chess960' })).toMatchObject({ clock: '3m', variant: 'chess960' });
         const ps = [{ id: 'a', name: 'A', isCPU: false }, { id: 'b', name: 'B', isCPU: false }];
         const game = definition.create({ players: ps, settings: { clock: 'none', variant: 'chess960' }, random: () => 0.5, now: 0 });
         expect(game.options).toMatchObject({ variant: 'chess960', startPos: 480 });
