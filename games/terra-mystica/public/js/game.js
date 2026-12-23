@@ -779,6 +779,11 @@ export default class Game {
                 s.queue.shift();
                 continue;
             }
+            // 町が2つ同時にできても、残りの町タイルが1枚なら、2つ目は選びようがない
+            if (q.kind === 'town' && !Object.values(s.townPool).some(n => n > 0)) {
+                s.queue.shift();
+                continue;
+            }
             if (q.kind === 'darklings' && this.players[q.seat].res.W === 0) {
                 s.queue.shift();
                 continue;

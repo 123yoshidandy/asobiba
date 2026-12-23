@@ -182,6 +182,15 @@ describe('変換と建設', () => {
         expect(game.players[0].res.VP - vp).toBeGreaterThanOrEqual(14);
         expect(game.state.hexes[a].town).toBeGreaterThan(0);
     });
+
+    it('町の待ちが2つでも、町タイルが残り1枚なら、選んだあと2つ目の待ちは消える', () => {
+        const game = ready(['witches', 'giants']);
+        turnTo(game, 0);
+        Object.keys(game.state.townPool).forEach(id => { game.state.townPool[id] = id === 'TW3' ? 1 : 0; });
+        game.state.queue = [{ kind: 'town', seat: 0 }, { kind: 'town', seat: 0 }];
+        act(game, 0, { type: 'town', id: 'TW3' });
+        expect(game.state.queue.filter(q => q.kind === 'town')).toEqual([]);
+    });
 });
 
 describe('魔力・宗教・司祭', () => {
