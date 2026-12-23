@@ -251,3 +251,9 @@ dialog h2:focus-visible { outline: none; }
 #screen-title :is(.buttons, .title-buttons, .title-actions, .start-buttons):has(> :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn)) { flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 32px); }
 #screen-title .title-bar .title-tools > * { min-width: 44px; min-height: 44px; }
 @media (max-height: 500px) { #screen-title :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn) { width: 200px; } }
+
+/* 終局のあとの帯の「もう一度」「結果」。帯の高さは変えず、アイコンを少し詰めて横に収める */
+.btn.end-btn { min-width: 0; height: 34px; padding: 0 8px; border-radius: 9px; font-size: 13px; white-space: nowrap; }
+.btn.end-btn[hidden] { display: none; }
+:is(.bar, .topbar):has(> .end-btn:not([hidden])) { gap: 4px; }
+:is(.bar, .topbar):has(> .end-btn:not([hidden])) .icon-btn { width: 34px; }
