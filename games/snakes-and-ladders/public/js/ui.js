@@ -307,7 +307,7 @@ export default class UI {
         const view = this.view;
         if (events.length === 0) return;
         // 一度にたくさん届いたとき（裏のタブから戻ったときなど）は、動かさずに今の状態だけを見せる
-        if (events.length > MAX_ANIMATED_EVENTS || reducedMotion()) {
+        if (events.length > MAX_ANIMATED_EVENTS) {
             this.renderDie();
             return;
         }
@@ -371,10 +371,11 @@ export default class UI {
             }
         }
         // 駒を動かす（最終の位置は描いてあるので、始めの位置から、通る道をたどらせる）
-        const total = Motion.ms(t);
+        // 「動きを減らす」でも、見出し・音・待ちは同じ間で出す。省くのは駒の動きだけ
+        const total = t;
         for (const [seat, frames] of timeline) {
             const el = this.tokens[seat];
-            if (!el || frames.length < 2) continue;
+            if (!el || frames.length < 2 || reducedMotion()) continue;
             const duration = Math.max(1, frames.at(-1).time);
             const keyframes = frames.map(f => {
                 const p = tokenPosition(board, seat, f.pos);
@@ -397,7 +398,7 @@ export default class UI {
             body?.animate(lifts.sort((a, b) => a.offset - b.offset), { duration: Motion.ms(duration), easing: 'ease-out', fill: 'backwards' });
         }
         // 見せている間は、CPU の手と、操作を待たせる
-        Motion.hold(t);
+        Motion.read(t);
         this.setBusy(total);
     }
 
@@ -407,16 +408,16 @@ export default class UI {
             this.busy = false;
             this.renderActions();
             this.markHint();
-        }, true);
+        });
         this.renderActions();
     }
 
     // 時間（ミリ秒）のあとに実行する。ゲームを離れるときに、まとめて取り消す
-    later(ms, fn, raw = false) {
+    later(ms, fn) {
         const id = setTimeout(() => {
             this.timers = this.timers.filter(x => x !== id);
             fn();
-        }, raw ? ms : Motion.ms(ms));
+        }, ms);
         this.timers.push(id);
     }
 
