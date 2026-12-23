@@ -33,7 +33,7 @@ export default {
     maxPlayers: 2,
     allowCpu: true,
     rematch: 'host',
-    maxCpuSteps: 3000, // CPU だけが残った部屋でも、決着まで進められるように
+    maxCpuSteps: 3000, // 人の番が来るまで CPU を続けて進める手数の上限（安全装置）。CPU の番は手数が多いので、大きめにする
 
     create({ players, random }) {
         const options = { seed: Math.floor(random() * 2 ** 32), rules: RULES_VERSION };

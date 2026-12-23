@@ -33,7 +33,7 @@ export default {
     minPlayers: 2,
     maxPlayers: 4,
     allowCpu: true,
-    maxCpuSteps: 5000, // CPUだけが残った部屋でも、ゲームの終わりまで進められるように
+    maxCpuSteps: 5000, // 人の番が来るまで CPU を続けて進める手数の上限（安全装置）。CPU の番は手数が多いので、大きめにする
 
     // cardSets：使うカードのセット、realtime：全員が同時に自分の番を進めるか
     settings: {
