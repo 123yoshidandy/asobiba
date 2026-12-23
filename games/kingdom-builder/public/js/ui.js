@@ -189,6 +189,8 @@ export default class UI {
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });
         $('#result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
+        // 結果を閉じて盤を見たあとの戻り口
+        $('#result-open').addEventListener('click', () => this.showResult());
         $('#result-board').addEventListener('click', () => $('#result').close());
         $('#home').addEventListener('click', () => this.goHome());
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
@@ -216,7 +218,12 @@ export default class UI {
                 dialog.addEventListener('cancel', event => event.preventDefault());
                 return;
             }
-            dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+            // 窓の中の余白では閉じない。外側（背景）を押したときだけ閉じる
+            dialog.addEventListener('click', event => {
+                if (event.target !== dialog) return;
+                const box = dialog.getBoundingClientRect();
+                if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
+            });
         });
     }
 
@@ -326,6 +333,8 @@ export default class UI {
         this.trackRecent(view);
         if (this.mode && (!this.myTurn(view) || !usableTiles(view, view.you).includes(this.mode.tile))) this.mode = null;
         const { pick, kind } = this.picking(view);
+        // 終局のあとは、結果を閉じて盤を見ても開き直せる
+        $('#result-open').hidden = view.phase !== 'end';
         // 描き直す前に家・点の位置を測り、描いたあとで前との差を動かす
         const before = this.animateNext ? PieceMotion.measure($('#screen-game')) : null;
         this.animateNext = true;
