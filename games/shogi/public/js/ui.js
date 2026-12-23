@@ -17,7 +17,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import Game, { PLAYERS, CLOCK_PRESETS } from './game.js';
-import { createGameView } from './game-view.js';
+import { createGameView, attacksFrom, blockedReason } from './game-view.js';
 import { createReview, replayViews, reviewButtonHtml, reviewStepOf, reviewLabel } from './review-kit.js';
 import { paintClocks } from './clock-ui.js';
 import { normalizeLevel } from './cpu-player.js';
@@ -155,6 +155,7 @@ export default class UI {
         else document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
         this.hintCommand = null;
+        this.peek = null;
         this.view = null;
         this.review.reset();
         this.selected = null;
@@ -303,8 +304,20 @@ export default class UI {
         return this.view.moves.filter(m => (selected.drop ? m.drop === selected.drop : m.from === selected.from));
     }
 
+    // 駒の利きを見るだけの表示（もう一度押すか、駒のない升で消える）
+    togglePeek(sq) {
+        const board = this.shown.board;
+        const had = this.peek !== null;
+        this.peek = !board[sq] || this.peek?.sq === sq ? null : { sq, key: board.join() };
+        if (this.peek) music.play('select');
+        else if (had) music.play('cancel');
+        this.renderBoard(this.shown);
+    }
+
     onCell(sq) {
-        if (!this.myTurn()) return;
+        if (!this.view) return;
+        // 自分の番でないとき（相手の手番・終局のあとの見返し）は、利きを見るだけ
+        if (!this.myTurn()) return this.togglePeek(sq);
         const v = this.view;
         const p = v.board[sq];
         if (this.selected) {
@@ -314,20 +327,42 @@ export default class UI {
                 else this.play(targets[0]);
                 return;
             }
-            const same = this.selected.from === sq;
-            this.selected = !same && p && sideOf(p) === v.current ? { from: sq } : null;
-            music.play(this.selected ? 'select' : 'cancel');
-        } else if (p && sideOf(p) === v.current) {
-            this.selected = { from: sq };
-            music.play('select');
+            const why = p && sideOf(p) === v.current ? null : blockedReason(v, this.selected, sq);
+            if (why) {
+                this.selected = null;
+                this.peek = null;
+                music.play('error');
+                this.toast(why, 2400);
+                return this.render();
+            }
         }
+        if (p && sideOf(p) !== v.current) {
+            this.selected = null;
+            this.render();
+            return this.togglePeek(sq);
+        }
+        this.peek = null;
+        const same = this.selected?.from === sq;
+        const had = !!this.selected;
+        this.selected = !same && p ? { from: sq } : null;
+        if (this.selected) this.selectSound();
+        else if (had) music.play('cancel');
         this.render();
+    }
+
+    // 駒を選んだ音。指せる手が1つもなければ、理由を出す
+    selectSound() {
+        const why = blockedReason(this.view, this.selected);
+        music.play(why ? 'error' : 'select');
+        if (why) this.toast(why, 2400);
     }
 
     onHand(type) {
         if (!this.myTurn()) return;
         this.selected = this.selected?.drop === type ? null : { drop: type };
-        music.play(this.selected ? 'select' : 'cancel');
+        this.peek = null;
+        if (this.selected) this.selectSound();
+        else music.play('cancel');
         this.render();
     }
 
@@ -449,7 +484,7 @@ export default class UI {
             <p>タイトル画面の「詰将棋」から遊びます。王手をかけ続けて、玉を詰ませる問題です。<strong>1手・3手・5手詰</strong>があり、解けた問題には印が付きます。玉方の持ち駒は、盤と攻め方の持ち駒にない駒の全部です。</p>
             <p>最初の手の正解は1つだけです。玉方は、詰むまでがいちばん長くなる手で応じます。取られてそのまま詰むだけの合駒（無駄合い）は打ちません。王手でない手や詰まなくなる手を指したら「1手戻す」でやり直せます。「ヒント」は次に動かす駒を示し、「答え」は詰みまで指して見せます（答えを見た回は、解けた印が付きません）。</p>
             <h3 data-tab="操作">操作</h3>
-            <p>自分の駒を押すと、動ける升に点が付きます。点の升を押すと指します。持ち駒は、押してから打つ升を押します。成れるときは「成る／成らない」を選びます。上のボタンで、棋譜を見る・待った（CPU 戦ではあなたの手と CPU の手をまとめて戻す）・投了ができます。</p>
+            <p>自分の駒を押すと、動ける升に点が付きます。点の升を押すと指します。持ち駒は、押してから打つ升を押します。相手の駒を押すと（相手の番はどの駒でも）、その駒の利きが紫で出ます。指せない升を押すと、理由を出します。成れるときは「成る／成らない」を選びます。上のボタンで、棋譜を見る・待った（CPU 戦ではあなたの手と CPU の手をまとめて戻す）・投了ができます。</p>
             <p>終局のあとは、下の持ち駒の帯の両端の ‹ › で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
             <h3 data-tab="設定">持ち時間</h3>
             <p>タイトル画面（オンラインはロビー）で選べます。<strong>切れ負け</strong>（3分・5分・10分）は、持ち時間を使い切ると負けです。<strong>3分+10秒</strong>・<strong>10分+30秒</strong>は、持ち時間を使い切ったあと、1手10秒・30秒の<strong>秒読み</strong>になります。秒読みの間に指せば、次の手もまた10秒・30秒から数えます。秒読みを超えると負けです。</p>
@@ -575,6 +610,9 @@ export default class UI {
     }
 
     renderBoard(view) {
+        this.shown = view;
+        const peek = this.peek?.key === view.board.join() ? this.peek.sq : null;
+        const threats = new Set(peek === null ? [] : attacksFrom(view.board, peek));
         const flip = this.bottomSide() === GOTE;
         const targets = new Map();
         const hinted = this.hintTarget();
@@ -597,6 +635,8 @@ export default class UI {
                 const target = targets.get(sq);
                 if (target) cls.push(p ? 'target capture' : 'target');
                 if (hinted === sq) cls.push('recommended');
+                if (threats.has(sq)) cls.push('threat');
+                if (sq === peek) cls.push('peek');
                 const piece = p ? pieceHtml(sideOf(p), typeOf(p), { flipped: sideOf(p) !== this.bottomSide(), cls: this.placed === sq ? 'placed' : '' }) : '';
                 parts.push(`<button class="${cls.join(' ')}" data-sq="${sq}" aria-label="${this.squareLabel(sq, p)}">${piece}</button>`);
             }
@@ -709,11 +749,11 @@ export default class UI {
         return same ? c.to : null;
     }
 
-    toast(message) {
+    toast(message, ms = 1400) {
         const el = $('#toast');
         el.textContent = message;
         el.classList.add('show');
         clearTimeout(this.toastTimer);
-        this.toastTimer = setTimeout(() => el.classList.remove('show'), 1400);
+        this.toastTimer = setTimeout(() => el.classList.remove('show'), ms);
     }
 }

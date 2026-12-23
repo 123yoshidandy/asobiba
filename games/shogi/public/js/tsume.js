@@ -6,7 +6,7 @@
  * 無駄合い：玉方が持ち駒を打って王手を遮っても、その駒を取ってそのまま詰む合駒は、応手に数えない
  */
 
-import { OU, FU, SENTE, SIZE, rowOf, colOf, moveTo, isDrop, typeOf, pieceOf, deadEnd, makeDrop, STEPS, RAYS } from './rules.js';
+import { OU, FU, SENTE, SIZE, rowOf, colOf, moveFrom, moveTo, isDrop, typeOf, pieceOf, deadEnd, makeDrop, STEPS, RAYS } from './rules.js';
 
 // 前に玉の逃げ道になった手を、次も最初に試す（残りの手数ごと）。答えは変わらず、読む量だけが減る
 const killers = [];
@@ -134,6 +134,18 @@ export function wins(pos, m, n) {
 export function canMate(pos, n) {
     for (const m of attackCandidates(pos)) if (wins(pos, m, n)) return true;
     return false;
+}
+
+// 玉方の逃れる手：このあと攻め方が n 回指しても詰まない応手。動かした駒（升 to）を取る手、玉の手、盤の手、打ちの順に選ぶ。なければ null
+export function escapeMove(pos, n, to) {
+    const rank = m => (!isDrop(m) && moveTo(m) === to ? 0 : !isDrop(m) && moveFrom(m) === pos.kings[pos.side] ? 1 : isDrop(m) ? 3 : 2);
+    const moves = defences(pos).sort((a, b) => rank(a) - rank(b) || a - b);
+    return moves.find(m => {
+        pos.make(m);
+        const escaped = n === 0 || !canMate(pos, n);
+        pos.unmake(m);
+        return escaped;
+    }) ?? null;
 }
 
 export const winningMoves = (pos, n) => attackCandidates(pos).filter(m => wins(pos, m, n));
