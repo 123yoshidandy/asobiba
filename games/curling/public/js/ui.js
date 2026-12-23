@@ -282,6 +282,8 @@ export default class UI {
         const fresh = view.events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = Math.max(this.lastSeq, view.eventSeq);
         this.collectLog(fresh);
+        // 最後の投げを見せ終わる前にホームに戻っても残るように、終わった時点で記録する
+        if (view.over && !this.resultShown) this.recordLocalResult(view);
         this.queue.push(...fresh);
         this.pump();
     }
@@ -695,16 +697,17 @@ export default class UI {
     recordLocalResult(v) {
         const controller = this.controller;
         if (!controller || controller.isOnline || controller.game.players.filter(p => !p.isCPU).length !== 1) return;
+        if (this.recordedSeed === controller.game.options.seed) return;
+        this.recordedSeed = controller.game.options.seed;
         recordResult({ game: GAME, id: `${GAME}-${controller.game.options.seed}`, outcome: outcomeFromWinners(v.winners, v.seat, v.players.length) });
     }
 
-    // 終局：音と記録のあと、少し置いて結果を出す
+    // 終局：音のあと、少し置いて結果を出す
     finishGame() {
         if (this.resultShown) return;
         this.resultShown = true;
         const v = this.view;
         music.play(v.winner === null ? 'notify' : v.winner === v.seat ? 'win' : 'lose');
-        this.recordLocalResult(v);
         this.after(RESULT_DELAY_MS, () => this.showResult());
     }
 
