@@ -18,7 +18,7 @@ import { CARD_SETS_SETTING } from './card-set-info.js';
 import { loadSavedGame } from './game-controller.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
-import { STALL_MESSAGE } from './cpu-levels.js';
+import { STALL_MESSAGE, cpuLevelSetting } from './cpu-levels.js';
 
 // 表示設定はブラウザに保存し、次回以降も引き継ぐ
 const SETTINGS_KEY = 'dominion.settings';
@@ -27,7 +27,8 @@ const DEFAULT_SETTINGS = {
     cardSets: Object.values(CARD_SETS).join('+'), // 王国カードを選ぶセットを + でつないだもの（'base+seaside' など）
     playerCount: 2,           // ローカル対戦の人数
     localPlayers: [],         // ローカル対戦の各席の { name, isCPU }
-    realtime: false           // ローカル対戦をリアルタイムモードで遊ぶ（CPUが同時に番を進める。人間が1人のときだけ）
+    realtime: false,          // ローカル対戦をリアルタイムモードで遊ぶ（CPUが同時に番を進める。人間が1人のときだけ）
+    cpuLevel: 'normal'        // ローカル対戦の CPU の強さ
 };
 
 class UIController {
@@ -216,6 +217,7 @@ class UIController {
             maxPlayers: 4,
             settings: [
                 CARD_SETS_SETTING,
+                cpuLevelSetting(),
                 { key: 'realtime', label: '進め方', options: [{ value: false, label: '順番' }, { value: true, label: 'リアルタイム' }] }
             ],
             onStart: (controller) => {

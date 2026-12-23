@@ -17,7 +17,7 @@ describe('操作の記録と再現', () => {
             game.setup();
             let steps = 0;
             while (game.phase !== 'end' && steps < 30000) {
-                runCpuStep(game);
+                runCpuStep(game, 'strong');
                 steps++;
             }
             expect(game.phase).toBe('end');
@@ -36,7 +36,7 @@ describe('操作の記録と再現', () => {
 
         let checked = 0;
         while (game.phase !== 'end') {
-            runCpuStep(game);
+            runCpuStep(game, 'strong');
             if (!game.pendingPrompt) continue;
             const replayed = Game.replay(players, options, game.commands);
             expect(replayed.pendingPrompt.id).toBe(game.pendingPrompt.id);
@@ -117,7 +117,7 @@ describe('プレイヤーごとのビュー', () => {
 
     it('ゲームが終わったら結果が入る', () => {
         const game = createGame([{ name: 'CPU1', isCPU: true }, { name: 'CPU2', isCPU: true }], ALL_KINGDOM.slice(0, 10), { seed: 9 });
-        while (game.phase !== 'end') runCpuStep(game);
+        while (game.phase !== 'end') runCpuStep(game, 'strong');
         const view = createGameView(game, null);
         expect(view.result).toHaveLength(2);
         expect(view.result[0].points).toBeGreaterThanOrEqual(view.result[1].points);

@@ -411,7 +411,7 @@ describe('同盟', () => {
                 g.setup();
                 let steps = 0;
                 while (g.phase !== 'end' && steps < 20000) {
-                    runCpuStep(g);
+                    runCpuStep(g, 'strong');
                     steps++;
                 }
                 expect(g.phase).toBe('end');

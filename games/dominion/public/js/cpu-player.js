@@ -1,10 +1,29 @@
 /**
  * ドミニオンのCPUプレイヤー
  * ビッグマネー戦略をベースに、相性の良いアクションカードを少し混ぜて戦う
+ * 強さは3段階：つよい＝上の戦い方そのまま（ヒントもこれ）／ふつう＝ときどき、考えずに別のカードを買う／
+ * やさしい＝ほとんど、買うカードもアクションをプレイするかもでたらめ。選択の答え（廃棄・捨て札など）はどれも同じ
+ * CPU の迷いはゲームの乱数を使わない（記録の再現がずれる）。シード・操作の数・席から作った別の乱数で決める
  * DOMには依存せず、Gameのメソッドを呼び出すだけで操作する
  */
 
 import { CARD_TYPES } from './card-data.js';
+import { createRandom } from './random.js';
+import { createNormalizeLevel } from './cpu-levels.js';
+
+// 旧い強さの名前や知らない値を easy・normal・strong にそろえる（指定がなければ normal）
+export const normalizeLevel = createNormalizeLevel();
+
+// slip：考えずに買う割合（属州・植民地に届くときは、ふつうは迷わない）、skip：アクションをプレイせずに買いに進む割合
+export const CPU_STYLES = {
+    easy: { slip: 0.85, skip: 0.5, missProvince: true },
+    normal: { slip: 0.45, skip: 0 },
+    strong: { slip: 0, skip: 0 }
+};
+
+// 考えずに買う候補に入れないカード。鼠は増え続け、研究（と、それをまねられる支配者・はみだし者・船長）は手札を廃棄し続けるので、
+// でたらめに買うとデッキがなくなって対局が終わらないことがある
+const NEVER_SLIP = ['curse', 'copper', 'estate', 'rats', 'research', 'overlord', 'band_of_misfits', 'captain'];
 
 // 何度もプレイさせるカード（他のアクションカードがあるときに最優先でプレイする）
 const MULTIPLIER_PRIORITY = ['kings_court', 'throne_room', 'coronet', 'disciple', 'crown'];
@@ -184,6 +203,7 @@ function isWorthPlaying(card, player, game) {
         case 'stables':
         case 'spice_merchant':
             return others.some(c => c.isType(CARD_TYPES.TREASURE));
+        case 'research':
         case 'salvager':
         case 'apprentice':
         case 'junk_dealer':
@@ -1228,13 +1248,25 @@ function cpuContextToMove(game) {
 // CPUの手番を1手だけ進める（CPUへの選択待ちがあれば、手番に関係なくそれに答える）
 // 操作は人間と同じく game.applyCommand で行い、記録に残す
 // 選んだ操作が受け付けられなくても、次の段階へ進めることで必ずゲームを前進させる
-export function runCpuStep(game) {
+export function runCpuStep(game, level) {
+    const style = CPU_STYLES[normalizeLevel(level)];
     if (game.isRealtime?.() && game.contexts) {
         const ctx = cpuContextToMove(game);
-        if (ctx) game.withContext(ctx, () => runCpuStepInContext(game));
+        if (ctx) game.withContext(ctx, () => runCpuStepInContext(game, style));
         return;
     }
-    runCpuStepInContext(game);
+    runCpuStepInContext(game, style);
+}
+
+// 考えずに買う：買えるカードから、でたらめに1枚選んで買う。買ったら true
+function buyOnWhim(game, player, apply, random) {
+    const ids = Object.keys(game.supply).filter(id =>
+        game.supply[id] > 0 && !NEVER_SLIP.includes(id) && game.getCost(id) <= player.coins);
+    while (ids.length > 0) {
+        const [cardId] = ids.splice(Math.floor(random() * ids.length), 1);
+        if (apply({ type: 'buy', cardId })) return true;
+    }
+    return false;
 }
 
 // 山札にある影のカード（同じ名前は1枚だけ）
@@ -1288,7 +1320,7 @@ export function suggest(game, seat) {
     return null;
 }
 
-function runCpuStepInContext(game) {
+function runCpuStepInContext(game, style) {
     if (game.phase === 'end') return;
 
     const prompt = game.pendingPrompt;
@@ -1314,8 +1346,10 @@ function runCpuStepInContext(game) {
     const controller = game.getController(player);
     if (!controller.isCPU) return;
     const apply = (command) => game.applyCommand(controller.id, command);
+    const random = createRandom((game.seed ^ Math.imul(game.commands.length + 1, 0x9E3779B1) ^ Math.imul(controller.id + 1, 0x85EBCA6B)) >>> 0);
 
     if (game.phase === 'action') {
+        if (style.skip && random() < style.skip && apply({ type: 'buyPhase' })) return;
         // アクションが尽きても、手札にプレイしたいアクションがあれば村人を使う
         if (player.actions <= 0 && player.villagers > 0 && chooseActionCard({ ...player, actions: 1, hand: player.hand }, game) >= 0 &&
             apply({ type: 'villager', amount: 1 })) {
@@ -1338,7 +1372,10 @@ function runCpuStepInContext(game) {
     if (game.phase === 'buy') {
         const coffers = chooseCoffersToUse(player, game);
         if (coffers > 0 && apply({ type: 'coffers', amount: coffers })) return;
-        const cardId = game.hasBuyLeft(player) && !game.missionTurn ? chooseCardToBuy(player, game) : null;
+        const canBuy = game.hasBuyLeft(player) && !game.missionTurn;
+        const cardId = canBuy ? chooseCardToBuy(player, game) : null;
+        const sure = !style.missProvince && (cardId === 'province' || cardId === 'colony');
+        if (canBuy && !sure && style.slip && random() < style.slip && buyOnWhim(game, player, apply, random)) return;
         if (cardId && apply({ type: 'buy', cardId })) return;
         // 買うカードがなければ、使えるイベントを買う
         const landscapeId = chooseLandscapeToBuy(player, game);

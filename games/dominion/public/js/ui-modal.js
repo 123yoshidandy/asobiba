@@ -3,6 +3,7 @@
  * ゲーム内のモーダルダイアログ表示を担当
  */
 
+import { CPU_LEVEL_LABELS } from './cpu-levels.js';
 import { peekSavedGame } from './game-controller.js';
 import { CARD_SETS, CARD_SET_LABELS, LANDSCAPE_KIND_LABELS } from './card-types.js';
 import { CARD_SET_INFO, cardSetSummary } from './card-set-info.js';
@@ -56,6 +57,12 @@ class UIModal {
                                 ${[2, 3, 4].map(count => `<option value="${count}" ${this.uiController.settings.playerCount === count ? 'selected' : ''}>${count}人</option>`).join('')}
                             </select>
                         </label>
+                        <label class="field">
+                            <span>CPU の強さ</span>
+                            <select id="cpu-level">
+                                ${Object.entries(CPU_LEVEL_LABELS).map(([value, label]) => `<option value="${value}" ${this.uiController.settings.cpuLevel === value ? 'selected' : ''}>${label}</option>`).join('')}
+                            </select>
+                        </label>
                         ${this.createCardSetButtonHtml('card-sets-btn', cardSets)}
                     </div>
 
@@ -84,6 +91,10 @@ class UIModal {
             const count = parseInt(playerCountSelect.value);
             this.updatePlayerNameInputs(count);
             this.uiController.updateSettings({ playerCount: count });
+        });
+
+        document.getElementById('cpu-level').addEventListener('change', (event) => {
+            this.uiController.updateSettings({ cpuLevel: event.target.value });
         });
 
         this.setupStackHandToggle('setup-stack-hand');
@@ -264,13 +275,13 @@ class UIModal {
                         <dt>影</dt><dd>山札にある影のカードは、手札の後ろに「山札」の印を付けて並び、手札と同じようにプレイできます。シャッフルすると山札の一番下に入ります。</dd>
                         <dt>予言</dt><dd>前兆のカードをプレイするたびに予言の☀が1つ減り、すべてなくなると予言が実現して、ゲームの終わりまで効きます。</dd>
                     </dl>
-                    <p>使う拡張は、タイトル画面の「拡張」で選べます。</p>
+                    <p>使う拡張は、タイトル画面の「拡張」で選べます。CPU の強さ（やさしい・ふつう・つよい）は、タイトル画面かオンラインの部屋で選べます。</p>
                 `)}
                 ${section('オンライン対戦', `
                     <ol>
                         <li>タイトル画面の「オンラインで遊ぶ」で名前を入れ、「部屋を作る」を押します。</li>
                         <li>作った部屋は、オンライン対戦の画面の「参加できる部屋」に出ます。友人はそこから入るか、「招待URLを共有」で送ったURLから参加します。</li>
-                        <li>部屋を作った人が、CPUの追加や拡張を選んで「ゲーム開始」を押します。</li>
+                        <li>部屋を作った人が、CPUの追加や強さ、拡張を選んで「ゲーム開始」を押します。</li>
                     </ol>
                     <p>接続が切れても、同じ席に戻れます。途中で抜けた人の席は、CPUが代わりに続けます。</p>
                 `)}

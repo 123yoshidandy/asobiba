@@ -4,7 +4,8 @@ import {
     chooseActionCard,
     chooseCardToBuy,
     choosePromptAnswer,
-    runCpuStep
+    runCpuStep,
+    normalizeLevel
 } from '../public/js/cpu-player.js';
 import { createGame, makeCards } from './helpers.js';
 
@@ -91,7 +92,7 @@ describe('CPUプレイヤー', () => {
     it('人間の手番では何もしない', () => {
         cpu.isCPU = false;
         const phase = game.phase;
-        runCpuStep(game);
+        runCpuStep(game, 'strong');
         expect(game.phase).toBe(phase);
     });
 
@@ -102,7 +103,7 @@ describe('CPUプレイヤー', () => {
 
             let steps = 0;
             while (cpuGame.phase !== 'end' && steps < 10000) {
-                runCpuStep(cpuGame);
+                runCpuStep(cpuGame, 'strong');
                 steps++;
             }
 
@@ -110,4 +111,35 @@ describe('CPUプレイヤー', () => {
             expect(cpuGame.winner).toBeDefined();
         }
     });
+});
+
+describe('CPU の強さ', () => {
+    // 2人戦を、席を入れ替えながら重ねて、1人目の強さの勝ち数を数える（同点は半分）
+    const winsOf = (level, rival, games) => {
+        let wins = 0;
+        for (let i = 0; i < games; i++) {
+            const game = new Game([{ name: 'CPU1', isCPU: true }, { name: 'CPU2', isCPU: true }], { seed: 900 + i });
+            game.setup();
+            const seat = i % 2;
+            for (let step = 0; step < 20000 && game.phase !== 'end'; step++) {
+                const actor = game.pendingPrompt ? game.pendingPrompt.player : game.getCurrentPlayer();
+                runCpuStep(game, game.getController(actor).id === seat ? level : rival);
+            }
+            expect(game.phase).toBe('end');
+            const points = game.players.map(player => game.calculateScore(player));
+            if (points[seat] > points[1 - seat]) wins += 1;
+            else if (points[seat] === points[1 - seat]) wins += 0.5;
+        }
+        return wins;
+    };
+
+    it('旧い名前や指定のない値は読み替える', () => {
+        expect(normalizeLevel(undefined)).toBe('normal');
+        expect(normalizeLevel('hard')).toBe('strong');
+    });
+
+    it('つよいはふつうに、ふつうはやさしいに勝ち越す', () => {
+        expect(winsOf('strong', 'normal', 60)).toBeGreaterThan(36);
+        expect(winsOf('normal', 'easy', 30)).toBeGreaterThan(24);
+    }, 120000);
 });

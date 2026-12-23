@@ -8,7 +8,7 @@
 import { GameError } from 'netplay-kit/server/room-service.js';
 import Game, { RULES_VERSION } from '../../public/js/game.js';
 import { createGameView, resultRank } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuToMove } from '../../public/js/cpu-player.js';
+import { runCpuStep, isCpuToMove, normalizeLevel } from '../../public/js/cpu-player.js';
 import { CARD_SETS } from '../../public/js/card-types.js';
 
 const RECENT_LOGS = 200; // 参加・再接続したときに送るログの数
@@ -35,9 +35,9 @@ export default {
     allowCpu: true,
     maxCpuSteps: 5000, // 人の番が来るまで CPU を続けて進める手数の上限（安全装置）。CPU の番は手数が多いので、大きめにする
 
-    // cardSets：使うカードのセット、realtime：全員が同時に自分の番を進めるか
+    // cardSets：使うカードのセット、realtime：全員が同時に自分の番を進めるか、level：CPU の強さ
     settings: {
-        defaults: () => ({ cardSets: Object.values(CARD_SETS), realtime: false }),
+        defaults: () => ({ cardSets: Object.values(CARD_SETS), realtime: false, level: 'normal' }),
         validate(patch, current) {
             let next = current;
             if (patch.cardSets !== undefined) {
@@ -52,12 +52,13 @@ export default {
                 if (typeof patch.realtime !== 'boolean') throw new GameError('リアルタイムモードの指定が正しくありません');
                 next = { ...next, realtime: patch.realtime };
             }
+            if (patch.level !== undefined) next = { ...next, level: normalizeLevel(patch.level) };
             return next;
         }
     },
 
     create({ players, settings, random }) {
-        const options = { cardSets: settings.cardSets, realtime: Boolean(settings.realtime), seed: Math.floor(random() * 2 ** 32), rules: RULES_VERSION };
+        const options = { cardSets: settings.cardSets, realtime: Boolean(settings.realtime), seed: Math.floor(random() * 2 ** 32), rules: RULES_VERSION, cpuLevel: normalizeLevel(settings.level) };
         return startGame(players.map(({ name, isCPU }) => ({ name, isCPU })), options, []);
     },
 
@@ -93,7 +94,7 @@ export default {
     // CPUの手番・CPUへの選択待ち（支配のターン中は、支配したプレイヤーで判断する）
     cpu: {
         needsStep: (game) => isCpuToMove(game),
-        step: (game) => { runCpuStep(game); },
+        step: (game) => { runCpuStep(game, game.startingOptions.cpuLevel); },
         progress: (game) => game.commands.length
     },
 

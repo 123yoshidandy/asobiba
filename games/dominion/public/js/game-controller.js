@@ -149,7 +149,7 @@ class GameController {
         if (!this.game) return false;
         const before = this.game.commands.length;
         try {
-            runCpuStep(this.game);
+            runCpuStep(this.game, this.setup?.options.cpuLevel);
         } catch (error) {
             console.error(error);
         }

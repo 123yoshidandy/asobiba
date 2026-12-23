@@ -228,7 +228,7 @@ describe('リアルタイムモード', () => {
             setup(['A', { name: 'C', isCPU: true }]);
             expect(isCpuToMove(game)).toBe(true);
             let steps = 0;
-            while (isCpuToMove(game) && steps < 200) { runCpuStep(game); steps++; }
+            while (isCpuToMove(game) && steps < 200) { runCpuStep(game, 'strong'); steps++; }
             expect(game.contextOf(b).done).toBe(true);
             expect(game.contextOf(a).done).toBe(false);
             expect(game.roundNumber).toBe(1);
@@ -243,7 +243,7 @@ describe('リアルタイムモード', () => {
                 const g = new Game(players, options);
                 g.setup();
                 let steps = 0;
-                while (g.phase !== 'end' && isCpuToMove(g) && steps < 60000) { runCpuStep(g); steps++; }
+                while (g.phase !== 'end' && isCpuToMove(g) && steps < 60000) { runCpuStep(g, 'strong'); steps++; }
                 expect(g.result).toBeTruthy();
                 expect(Game.replay(players, options, g.commands).result).toEqual(g.result);
             }
@@ -254,7 +254,7 @@ describe('リアルタイムモード', () => {
             a.hand = makeCards(['ADVISOR']);
             send(a, { type: 'play', cardIndex: 0 });
             expect(promptFor(b)).not.toBeNull();
-            runCpuStep(game);
+            runCpuStep(game, 'strong');
             expect(promptFor(b)).toBeNull();
             expect(a.hand.length).toBeGreaterThan(0);
         });

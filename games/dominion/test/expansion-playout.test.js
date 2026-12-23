@@ -24,7 +24,7 @@ const SETS = [
 const playOut = (game, maxSteps = 40000) => {
     let steps = 0;
     while (game.phase !== 'end' && steps < maxSteps) {
-        runCpuStep(game);
+        runCpuStep(game, 'strong');
         steps++;
     }
     return game;

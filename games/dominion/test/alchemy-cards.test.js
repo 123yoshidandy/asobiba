@@ -214,7 +214,7 @@ describe('錬金術', () => {
             let possessed = false;
             for (let step = 0; step < 20000 && cpuGame.phase !== 'end'; step++) {
                 if (cpuGame.possessor) possessed = true;
-                runCpuStep(cpuGame);
+                runCpuStep(cpuGame, 'strong');
             }
             expect(cpuGame.phase).toBe('end');
             expect(possessed).toBe(true);
