@@ -4,6 +4,7 @@
  */
 
 import { legalMoves, colorOf, countPieces } from './rules.js';
+import { QUIET_LIMIT } from './game.js';
 
 export function createGameView(game, seat, { since = 0 } = {}) {
     const over = game.isOver();
@@ -24,6 +25,9 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         moves: over ? [] : legalMoves(game.board, colorOf(game.current, game.redSeat ?? 0)).map(m => ({ path: [...m.path], caps: [...m.caps], promote: m.promote })),
         myTurn,
         lastMove: game.lastMove ? { ...game.lastMove, path: [...game.lastMove.path], caps: [...game.lastMove.caps] } : null,
+        // 引き分けの予告に使う：取る手もふつうの駒の手もないまま、あと何手（両者の合計）で引き分けか。今の局面が出た回数
+        quietLeft: QUIET_LIMIT - game.quiet,
+        repeats: game.repeats(),
         winner: game.winner,
         endReason: game.endReason ?? null,
         over,
