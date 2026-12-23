@@ -359,3 +359,12 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { order: -1; box-sizing: border-box; flex: 0 0 auto; align-self: center; justify-self: center; grid-column: 1 / -1; width: 328px; max-width: 100%; min-height: 44px; }
 #screen-title :has(> :is(#resume, #resume-button, #continue):is(.primary, .btn-primary):not([hidden], .hidden)) > :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn, #start-round) { flex: 1 1 auto; align-self: auto; justify-self: stretch; grid-column: auto; width: auto; }
 @media (max-height: 500px) { #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { width: 200px; } }
+
+/* 相手の番の攻撃 */
+.rival { margin: 2px 0 0; padding: 0; list-style: none; max-height: 54px; overflow-y: auto; touch-action: pan-y; font-size: 12px; line-height: 1.45; }
+.unit.rival-hit .ball { outline: 2px dashed var(--foe); outline-offset: 2px; }
+.acted { margin-left: 6px; font-size: 11px; color: var(--muted); }
+.status.aim { font-size: 12px; color: var(--accent); }
+/* 長い名前は省略して、上の帯を崩さない */
+.topbar .turn { min-width: 0; overflow: hidden; }
+.topbar .turn > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
