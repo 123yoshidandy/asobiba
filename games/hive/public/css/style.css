@@ -296,7 +296,10 @@ dialog h2:focus-visible { outline: none; }
 
 /* 狭い画面：上の帯にボタンが並ぶので、手番の表示は2行まで折り返す */
 @media (max-width: 420px) {
-    .topbar .turn-info { white-space: normal; line-height: 1.2; font-size: 13px; }
+    .topbar { gap: 4px; }
+    .topbar .icon-btn { width: 32px; }
+    .topbar .turn-info { line-height: 1.2; font-size: 13px; }
+    .topbar .turn-info small { display: block; font-size: 11px; }
 }
 
 /* title-size（タイトル画面の見出し・開始ボタン・上部バーの寸法。全ゲーム共通の書き方） */
