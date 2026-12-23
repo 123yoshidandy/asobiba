@@ -13,6 +13,7 @@ import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, discSvg, COLOR_NAME } from './art.js';
 import { pic } from './help-pictures.js';
 import { music } from './music.js';
+import { BLIND_LABELS, normalizeBlind, blindChoices, nextBlind, activeBlind, stoneVisible } from './blind.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
@@ -30,11 +31,12 @@ const reduceMotion = () => !Motion.enabled(); // 動きを減らす設定のと�
 const fallMs = (row) => (FALL_BASE_MS + FALL_STEP_MS * row) * Motion.speedScale();
 
 function loadSettings() {
-    const defaults = { mode: 'cpu', level: 'normal', color: 1, size: DEFAULT_SIZE, rule: 'normal' };
+    const defaults = { mode: 'cpu', level: 'normal', color: 1, size: DEFAULT_SIZE, rule: 'normal', blind: 'off' };
     try {
         const saved = loadJson(SETTINGS_KEY, {});
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
+            blind: normalizeBlind(saved.blind),
             level: normalizeLevel(saved.level ?? defaults.level),
             color: [1, 2].includes(saved.color) ? saved.color : defaults.color,
             size: Object.hasOwn(BOARD_SIZES, saved.size) ? saved.size : defaults.size,
@@ -189,6 +191,8 @@ export default class UI {
             this.renderSetup();
         });
         pick('#mode', 'mode');
+        pick('#blind', 'blind');
+        $('#blind-toggle').addEventListener('click', () => this.cycleBlind());
         pick('#cpu-level', 'level');
         pick('#color', 'color', Number);
         pick('#size', 'size');
@@ -250,12 +254,33 @@ export default class UI {
         $('#result').close();
     }
 
+    // ---- 目隠し ----
+
+    // いまの場面で使う目隠し（終わったら全部見せる。オンラインでは使わない）
+    blindNow(view) {
+        return activeBlind(this.settings.blind, { over: view.over, online: Boolean(this.controller?.isOnline), twoPlayers: this.hotseat(view) });
+    }
+
+    cycleBlind() {
+        if (!this.view || this.controller?.isOnline) return;
+        const two = this.hotseat(this.view);
+        this.settings.blind = nextBlind(activeBlind(this.settings.blind, { twoPlayers: two }), two);
+        saveSettings(this.settings);
+        music.play('select');
+        this.render();
+        this.toast(BLIND_LABELS[this.settings.blind]);
+    }
+
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
         const { mode, level, color, size, rule } = this.settings;
         const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
         mark('#mode', mode);
+        // 2人で1台では「相手を隠す」は選べない
+        if (mode === 'two' && this.settings.blind === 'rival') this.settings.blind = 'latest';
+        mark('#blind', this.settings.blind);
+        document.querySelectorAll('#blind button').forEach(b => { b.disabled = !blindChoices(mode === 'two').includes(b.dataset.value); });
         mark('#cpu-level', level);
         mark('#color', color);
         mark('#size', size);
@@ -296,6 +321,8 @@ export default class UI {
             <p>自分の3つ並びは、4つ目を落とさされる原因になります。相手に3つ並びを作らせ、4つ目の穴に落とすしかない形に追い込みましょう。落とせる列がすべて4つ並びになるときは、どれかに落として負けます。CPU も、このルールに合わせて指します。</p>
             <h3>操作</h3>
             <p>列を押すと、そこにコマを落とします。押せる列の上に▼が光ります。右上の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
+            <h3 data-tab="目隠し">目隠し</h3>
+            <p>タイトル画面か、対局中の目のボタンで選びます。<b>直前だけ見える</b>は、直前の手のコマだけが見えます。<b>相手を隠す</b>（CPU 戦だけ）は、自分のコマは見えたまま、相手は直前の手だけが見えます。落とせる高さの目印も出ません。終わると全部見えます。見え方だけの設定で、CPU は盤面を見て打ちます。オンライン対戦では使えません。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい・ふつう・つよい の3つ。強いほど先の手まで読みます。つよいは、終盤を最後まで読み切ります。</p>`;
     }
@@ -313,6 +340,8 @@ export default class UI {
         $('#undo').disabled = !view.canUndo;
         // ヒントと「一手戻す」はローカル対戦だけ
         $('#undo').hidden = Boolean(this.controller.isOnline);
+        $('#blind-toggle').hidden = Boolean(this.controller.isOnline);
+        $('#blind-toggle').setAttribute('aria-pressed', String(this.settings.blind !== 'off'));
         $('#hint').hidden = Boolean(this.controller.isOnline);
         if (!view.over) this.resultShown = false;
         if (view.over && !$('#result').open && !this.resultTimer && !this.resultShown) {
@@ -341,6 +370,8 @@ export default class UI {
 
     renderBoard(view) {
         const open = new Set(this.myTurn() ? view.moves : []);
+        const blind = this.blindNow(view);
+        const mine = colorOf(view.you ?? 0, view.redSeat ?? 0);
         const anim = this.anim;
         const last = view.lastMove?.sq ?? null;
         const win = new Set(view.winLine ?? []);
@@ -357,13 +388,13 @@ export default class UI {
                 const sq = cellOf(row, col, cols);
                 const s = view.board[sq];
                 let disc = '';
-                if (s) {
+                if (s && stoneVisible(blind, { mine: s === mine, latest: last === sq })) {
                     const falling = anim?.sq === sq;
                     const style = falling ? `style="--fall:${row + 1};--fall-ms:${fallMs(row)}ms"` : '';
                     const winDelay = falling ? `--win-delay:${fallMs(row)}ms` : '';
                     disc = `<span class="disc${falling ? ' drop' : ''}${win.has(sq) ? ' win' : ''}" ${style || (winDelay ? `style="${winDelay}"` : '')}>${discSvg(s)}${last === sq && !view.over ? '<span class="last"></span>' : ''}</span>`;
                 }
-                slots.push(`<span class="slot${open.has(col) && dropRow(view.board, col) === row ? ' land' : ''}">${disc}</span>`);
+                slots.push(`<span class="slot${blind === 'off' && open.has(col) && dropRow(view.board, col) === row ? ' land' : ''}">${disc}</span>`);
             }
             const full = !view.moves.includes(col) && !view.over;
             const best = open.has(col) && this.hintCol === col ? ' recommended' : '';
