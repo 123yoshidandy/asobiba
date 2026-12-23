@@ -9,7 +9,7 @@
 
 import {
     ROUND_CHOICES, MIN_PLAYERS, MAX_PLAYERS, SEVEN_BONUS, isJoker, isSeven, cardText, handPoints, sortCards,
-    analyzeMeld, attachCards, swapJoker, cardUsable, whyNotMeld, jokerStandsFor, normalizeRounds
+    analyzeMeld, attachCards, swapJoker, cardUsable, whyNotMeld, jokerStandsFor, normalizeRounds, MAX_RESHUFFLES
 } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
@@ -673,6 +673,8 @@ export default class UI {
             note = d.phase === 'draw' ? '山札か捨て札から取ります'
                 : d.mustUse && d.hand.includes(d.mustUse) ? `取った<b>${cardText(d.mustUse)}</b>を使ってから、1枚捨てます` : '組を出す・付ける・入れ替える。最後に1枚捨てます';
         } else note = `<b>${escapeHtml(turnName)}</b>の番`;
+        // 混ぜ直したあとは、次に山札がなくなるとこの回が流れる
+        if (d.phase !== 'end' && d.reshuffles >= MAX_RESHUFFLES) note += '<br>山札がなくなると、この回は流れます';
         $('#field-note').innerHTML = note;
     }
 
@@ -733,7 +735,9 @@ export default class UI {
         let html = '';
         const label = (text, cls = '') => `<span class="act-label ${cls}">${text}</span>`;
         if (this.canDraw()) {
-            html = `${label('山札か捨て札から、1枚取ります', 'muted')}<div class="act-buttons">
+            // 捨て札を取れないときは、理由を案内にする
+            const blocked = view.discard.length > 0 && !this.canTakeDiscard();
+            html = `${label(blocked ? '捨て札は今は使えないので、山札から引きます' : '山札か捨て札から、1枚取ります', 'muted')}<div class="act-buttons">
                 <button class="btn secondary" data-act="draw-stock">山札から引く</button>
                 <button class="btn primary" data-act="draw-discard" ${this.canTakeDiscard() ? '' : 'disabled'}>捨て札を取る</button></div>`;
         } else if (this.canAct()) {
