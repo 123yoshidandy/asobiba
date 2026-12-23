@@ -407,7 +407,7 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
             #filters, #filter-groups { gap: 8px; }
             .group { flex-wrap: nowrap; align-items: flex-start; gap: 8px; }
             .label { min-width: 0; flex: 0 0 5.4em; padding-top: 7px; line-height: 1.3; white-space: nowrap; }
-            .label small { display: block; font-size: 0.65rem; }
+            .label small { display: block; font-size: 0.65rem; white-space: normal; }
             .chips { flex: 1 1 auto; gap: 5px; }
             #filters button { font-size: 0.8rem; padding: 5px 10px; min-height: 32px; }
             #filters .actions button { min-height: 44px; }
@@ -416,6 +416,11 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
             #pick-list a { padding: 10px 3px 8px; font-size: 0.8rem; word-break: auto-phrase; }
             #games { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; } #games img { width: 60px; height: 60px; }
             .shelf-list { gap: 10px; } .shelf-list li { flex-basis: 104px; } .shelf-list img { width: 60px; height: 60px; }
+        }
+        /* スマホ（狭い画面・指で触る画面）では、絞り込みのチップを指で押せる 44px にする。左の見出しは1段目のチップの中央にそろえる */
+        @media (max-width: 480px), (pointer: coarse) {
+            #filters button, #filters .reset, #empty button, #stats-dialog .hist-filter button { min-height: 44px; }
+            .label { align-self: flex-start; min-height: 44px; padding-top: 0; display: flex; flex-direction: column; justify-content: center; }
         }
     </style>
 </head>
