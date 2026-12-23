@@ -166,6 +166,7 @@ export default class UI {
     renderTitle() {
         $('level').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.level === this.settings.level));
         $('resume').hidden = !peekSavedGame();
+        $('start').className = $('resume').hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
         $('online-button').hidden = !this.online.available;
         $('team-preview').innerHTML = this.team.map(t => avatar(t.id)).join('');
     }
