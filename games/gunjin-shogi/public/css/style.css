@@ -271,3 +271,14 @@ dialog h2:focus-visible { outline: none; }
 #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { order: -1; box-sizing: border-box; flex: 0 0 auto; align-self: center; justify-self: center; grid-column: 1 / -1; width: 328px; max-width: 100%; min-height: 44px; }
 #screen-title :has(> :is(#resume, #resume-button, #continue):is(.primary, .btn-primary):not([hidden], .hidden)) > :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn, #start-round) { flex: 1 1 auto; align-self: auto; justify-self: stretch; grid-column: auto; width: auto; }
 @media (max-height: 500px) { #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { width: 200px; } }
+
+/* 盤の段と列の数字 */
+.coord { position: absolute; font-size: 9px; font-weight: 700; line-height: 1; color: rgba(26, 22, 18, .65); pointer-events: none; }
+.coord.row { left: 1px; top: 1px; }
+.coord.col { right: 2px; bottom: 1px; }
+/* 失った駒の札は横に送って全部見られるようにし、長い名前は省略する */
+.info-row { flex-wrap: nowrap; }
+.info-row .who { flex: 0 1 auto; min-width: 0; max-width: 8em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.info-row .count { flex: none; white-space: nowrap; }
+.info-row .lost { flex: 1 1 0; min-width: 0; display: flex; gap: 4px; overflow-x: auto; white-space: nowrap; touch-action: pan-x; scrollbar-width: none; }
+.info-row .lost .chip { flex: none; }

@@ -7,7 +7,7 @@
  * seat が null なら観戦者（終局まで、どちらの種類も見えない）
  */
 
-import { legalMoves } from './rules.js';
+import { legalMoves, TYPES, COLS, ROWS } from './rules.js';
 
 export function createGameView(game, seat, { since = 0 } = {}) {
     const over = game.isOver();
@@ -43,3 +43,41 @@ export function createGameView(game, seat, { since = 0 } = {}) {
 
 // 元のマスから滑らせる手か。ぶつかって攻め手が残らなかったときは、行き先にいるのは守り手なので滑らせない
 export const slidesIn = (move) => move.type !== 'clash' || move.outcome === 'win';
+
+// ぶつかりに出した自分の駒の種類の名前（相手の駒の種類は、ここでは読まない）
+const ownName = (view, clash) => {
+    const id = clash.seat === view.you ? clash.attackerId : clash.defenderId;
+    return TYPES[view.pieces[id]?.type]?.name ?? '';
+};
+
+// 審判の知らせ：最後のぶつかりを、自分から見た結果で返す。自分が次の手を指したら消える
+export function refereeFrom(view) {
+    for (let i = view.events.length - 1; i >= 0; i--) {
+        const event = view.events[i];
+        if (event.type === 'clash') {
+            const outcome = event.seat === view.you ? event.outcome : { win: 'lose', lose: 'win', tie: 'tie' }[event.outcome];
+            return { outcome, name: ownName(view, event) };
+        }
+        if (event.type === 'move' && event.seat === view.you) return null;
+    }
+    return null;
+}
+
+// 記録の行。マスは自分の向き（上の席は180度回す）にして、ぶつかった行には自分の駒の種類を添える
+export function logLines(view) {
+    const flip = (text) => (view.you === 1
+        ? text.replace(/(\d+)列(\d+)段/g, (_, c, r) => `${COLS + 1 - c}列${ROWS + 1 - r}段`)
+        : text);
+    let left = view.clashes.length;
+    const lines = [];
+    for (let i = view.logs.length - 1; i >= 0; i--) {
+        let text = flip(view.logs[i]);
+        if (view.logs[i].includes('にぶつかる。審判：')) {
+            const clash = view.clashes[--left];
+            const name = clash && view.you !== null ? ownName(view, clash) : '';
+            if (name) text += `（あなたの${name}）`;
+        }
+        lines.push(text);
+    }
+    return lines.reverse();
+}
