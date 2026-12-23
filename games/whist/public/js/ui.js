@@ -23,6 +23,21 @@ const GAME = 'whist';
 const SETTINGS_KEY = 'whist.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const POSITIONS = ['bottom', 'left', 'top', 'right'];
+// 手札の見せ方：切り札を左に、そのあとはできるだけ赤と黒が交互になる順（画面だけの並び。強い順はそのまま）
+function alternateColors(hand) {
+    const red = (suit) => suit === 'H' || suit === 'D';
+    const suits = [...new Set(hand.map(suitOf))];
+    const order = suits.splice(0, 1);
+    while (suits.length > 0) {
+        const last = red(order.at(-1));
+        const count = (isRed) => suits.filter(s => red(s) === isRed).length;
+        // 前と違う色を選ぶ。同じ色しか残っていなければ、そのまま続ける
+        const color = count(!last) > 0 ? !last : last;
+        order.push(...suits.splice(suits.findIndex(s => red(s) === color), 1));
+    }
+    return order.flatMap(suit => hand.filter(c => suitOf(c) === suit));
+}
+
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 900, play: 400, trick: 750, sweep: 520 };
 
@@ -152,7 +167,7 @@ export default class UI {
         this.lastRound = null;
         clearTimeout(this.timer);
         this.timer = null;
-        ['#round-result', '#result'].forEach(id => { if ($(id).open) $(id).close(); });
+        ['#round-result', '#result', '#log-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
     // ---- 固定の部品 ----
@@ -186,6 +201,7 @@ export default class UI {
         $('#home').addEventListener('click', () => this.goHome());
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
+        $('#open-log').addEventListener('click', () => this.showLog());
         $('#next-round').addEventListener('click', () => {
             $('#round-result').close();
             this.paused = false;
@@ -503,7 +519,8 @@ export default class UI {
             const status = active ? '<span class="thinking" aria-label="考えています"><i></i><i></i><i></i></span>' : '';
             el.className = `seat seat-${this.posOf(p.id)} ${active ? 'active' : ''} ${teamOf(p.id) === teamOf(this.view.you) ? 'ally' : ''}`;
             el.dataset.seat = p.id;
-            el.innerHTML = `<div class="s-head">${this.seatHead(p, status)}</div><div class="s-sub">${this.seatSub(p)}</div>`;
+            const ally = teamOf(p.id) === teamOf(this.view.you) ? '<span class="ally-tag">味方</span>' : '';
+            el.innerHTML = `<div class="s-head">${this.seatHead(p, status)}</div><div class="s-sub">${ally}${this.seatSub(p)}</div>`;
         });
     }
 
@@ -540,7 +557,7 @@ export default class UI {
         $('#hand').className = `hand ${playing ? 'playable' : ''}`;
         // 親の手札では、表向きにした札に印を付ける
         const marked = d.dealer === this.view.you && d.trumpHeld ? d.trumpCard : null;
-        $('#hand').innerHTML = `<div class="hand-row">${d.hand.map(card => {
+        $('#hand').innerHTML = `<div class="hand-row">${alternateColors(d.hand).map(card => {
             const cls = [
                 legal && !legal.includes(card) ? 'disabled' : '',
                 card === this.picked ? 'picked' : '',
@@ -577,14 +594,26 @@ export default class UI {
         return `${team === teamOf(you) ? '味方' : '相手'}（${names.join('・')}）`;
     }
 
-    showRoundResult(event) {
-        const you = this.view.you;
-        const mine = teamOf(you);
-        $('#round-title').textContent = `第${event.round}回の結果`;
+    showLog() {
+        const logs = this.view?.logs ?? [];
+        $('#log').innerHTML = logs.map(text => `<li class="${/^第\d+回/.test(text) ? 'head' : ''}">${escapeHtml(text)}</li>`).join('');
+        $('#log-dialog').showModal();
+        $('#log').scrollTop = $('#log').scrollHeight;
+    }
+
+    // 1回の結果の要約（回の窓と、最後の結果の窓で使う）
+    handSummaryHtml(event) {
+        const mine = teamOf(this.view.you);
         const kind = event.points === 0 ? '6トリックまでは点になりません' : `${event.team === mine ? '味方' : '相手'}に <b>${event.points}</b> 点`;
-        $('#round-summary').innerHTML = `<div>切り札：${suitIcon(event.trump)}<b>${SUIT_NAMES[event.trump]}</b></div>
+        return `<div>切り札：${suitIcon(event.trump)}<b>${SUIT_NAMES[event.trump]}</b></div>
             <div>トリック：味方 <b>${event.teamTricks[mine]}</b>－相手 <b>${event.teamTricks[1 - mine]}</b>（7以上で点）</div>
             <div class="kind ${event.team === mine ? 'good' : 'bad'}">${kind}</div>`;
+    }
+
+    showRoundResult(event) {
+        const mine = teamOf(this.view.you);
+        $('#round-title').textContent = `第${event.round}回の結果`;
+        $('#round-summary').innerHTML = this.handSummaryHtml(event);
         const order = [mine, 1 - mine];
         $('#round-list').innerHTML = order.map(team => `<li class="${team === mine ? 'mine' : ''}">
             <span class="r-name">${escapeHtml(this.teamName(team))}</span>
@@ -616,6 +645,9 @@ export default class UI {
         $('#result-list').innerHTML = order.map(team => `<li class="${team === winTeam ? 'winner' : ''} ${team === teamOf(you) ? 'mine' : ''}">
             <span class="r-name">${escapeHtml(this.teamName(team))}</span>
             ${this.lastRound?.points !== undefined ? `<span class="r-plus">最後 +${this.lastRound.team === team ? this.lastRound.points : 0}</span>` : ''}<b class="r-score">${scores[team]}</b></li>`).join('');
+        const last = this.lastRound?.teamTricks ? this.lastRound : null;
+        $('#result-summary').hidden = !last;
+        $('#result-summary').innerHTML = last ? this.handSummaryHtml(last) : '';
         $('#result').showModal();
     }
 

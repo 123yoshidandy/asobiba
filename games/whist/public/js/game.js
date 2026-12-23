@@ -42,6 +42,8 @@ export const partnerOf = (seat) => (seat + 2) % 4;
 export const suitOf = (card) => card[1];
 export const rankIndex = (card) => RANKS.indexOf(card[0]);
 export const rankName = (card) => (card[0] === 'T' ? '10' : card[0]);
+const SUIT_MARKS = { C: '♣', D: '♦', S: '♠', H: '♥' };
+export const cardText = (card) => `${SUIT_MARKS[card[1]]}${rankName(card)}`;
 
 // 札の強さ。trump：切り札、led：最初のスート（切り札でも最初のスートでもない札は 0 = 勝てない）
 export function cardPower(card, trump, led) {
@@ -197,6 +199,8 @@ export default class Game {
         this.tricksDone.push({ plays: cards, winner });
         this.trick = [];
         this.emit({ type: 'trick', winner, cards, trickNo: this.trickNo });
+        const shown = cards.map(t => `${this.players[t.seat].name} ${cardText(t.card)}`).join('、');
+        this.log(`${this.trickNo}トリック目：${shown} → ${this.players[winner].name}が取る`);
         if (this.trickNo < HAND_SIZE) {
             this.trickNo++;
             this.turn = winner;
