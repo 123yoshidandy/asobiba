@@ -398,6 +398,11 @@ export default class UI {
         this.busy = true;
         this.later(ms, () => {
             this.busy = false;
+            // 自分の番になったら、自分の駒の所へ戻す（CPU の駒を追ったままにしない）
+            if (this.myTurn()) {
+                cancelAnimationFrame(this.followFrame);
+                this.scrollToSeat(this.view.you);
+            }
             this.renderActions();
             this.markHint();
         }, true);
