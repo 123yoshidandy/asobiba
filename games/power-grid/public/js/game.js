@@ -72,6 +72,7 @@ export default class Game {
         this.winners = [];
         this.commands = [];
         this.logs = [];
+        this.logDropped = 0;     // 上限で前から捨てた行の数
         this.events = [];
         this.eventSeq = 0;
         this.lastError = null;
@@ -146,7 +147,7 @@ export default class Game {
         const clean = Object.fromEntries(COMMAND_FIELDS[command.type].filter(k => command[k] !== undefined).map(k => [k, command[k]]));
         this.commands.push({ playerId, command: { type: command.type, ...clean } });
         this.execute(playerId, command);
-        if (this.logs.length > MAX_LOGS) this.logs.splice(0, this.logs.length - MAX_LOGS);
+        if (this.logs.length > MAX_LOGS) this.logDropped += this.logs.splice(0, this.logs.length - MAX_LOGS).length;
         if (this.events.length > MAX_EVENTS) this.events.splice(0, this.events.length - MAX_EVENTS);
         return true;
     }
@@ -507,6 +508,11 @@ export default class Game {
 
     emit(event) {
         this.events.push({ ...event, seq: ++this.eventSeq });
+    }
+
+    // これまでに記録した行の数（前を捨てても減らない。オンラインで新しい行だけを送る番号）
+    get logTotal() {
+        return this.logDropped + this.logs.length;
     }
 
     log(text) {

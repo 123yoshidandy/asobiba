@@ -41,7 +41,7 @@ function cpuRandom(seed, moves, seat) {
 }
 
 export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
-    const view = createGameView(game, seat, { since: game.logs.length, events: false });
+    const view = createGameView(game, seat, { since: game.logTotal, events: false });
     return decide(view, cpuRandom(game.options.seed, game.commands.length, seat), profile);
 }
 
@@ -294,5 +294,5 @@ export const suggestFromView = (view) => adviceFromView(view)?.command ?? null;
 
 export function suggest(game, seat) {
     if (game.isOver() || !game.actors().includes(seat)) return null;
-    return suggestFromView(createGameView(game, seat, { since: game.logs.length, events: false }));
+    return suggestFromView(createGameView(game, seat, { since: game.logTotal, events: false }));
 }

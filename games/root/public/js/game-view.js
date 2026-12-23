@@ -86,8 +86,8 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         waitingFor: prompt ? prompt.seat : null,
         legal: me !== null && actors.includes(me) ? game.legalActions(me) : [],
         peek: game.peek && game.peek.seat === me ? { ...game.peek, cards: [...game.peek.cards] } : null,
-        logs: game.logs.slice(Math.max(0, since)),
-        logCount: game.logs.length,
+        logs: game.logs.slice(Math.max(0, since - (game.logDropped || 0))),
+        logCount: (game.logDropped || 0) + game.logs.length,
         events: events ? game.events.map(event => structuredClone(event)) : []
     };
 }

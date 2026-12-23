@@ -133,7 +133,7 @@ export function suggest(game, seat) {
 }
 
 export function chooseCpuCommand(game, seat = game.current, profile = PROFILES.normal) {
-    const view = createGameView(game, seat, { since: game.logs.length });
+    const view = createGameView(game, seat, { since: game.logTotal });
     const random = cpuRandom(game, seat);
     const candidates = candidateActions(view, random, profile);
     if (profile.random || (profile.randomRate && random() < profile.randomRate)) {

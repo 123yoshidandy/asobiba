@@ -348,7 +348,7 @@ export default class UI {
     }
 
     hintKey(view = this.view) {
-        return `${view.phase}:${view.logs.length}`;
+        return `${view.phase}:${view.logCount}`;
     }
 
     // おすすめの手：押すボタン・出す太陽駒を光らせる。神で取る手は、取るタイルを選んだ状態にする（押すのは自分）
