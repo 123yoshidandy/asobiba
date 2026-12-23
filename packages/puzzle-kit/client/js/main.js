@@ -9,7 +9,7 @@ import game from './game.js';
 import { PUZZLE_TYPE, getType, DIFFICULTIES, difficultyLabel } from './puzzles/registry.js';
 import { planSet, dailyPlan, dailyKey, SET_SIZES, isDifficulty } from './puzzle-set.js';
 import { createSession, applyCommand, replay, totalTime, puzzleTimes, solvedCount, isTimed, currentPuzzle, HINT_PENALTY_MS } from './session.js';
-import { CPU_LEVELS, cpuDurations, cumulative, suggest, normalizeLevel } from './cpu-player.js';
+import { LEVEL_OPTIONS, cpuDurations, cumulative, suggest, normalizeLevel } from './cpu-player.js';
 import { solvedBy, nextIndex, totalOf, RACE_COUNTS, stateFits } from './race.js';
 import { createRandom, createSeed, hashSeed } from './random.js';
 import { normalizeStats, recordFree, recordAttack, recordDaily, recordOnline, dailyStreak } from './stats.js';
@@ -54,19 +54,19 @@ const settings = {
     difficulty: 'normal',
     count: SET_SIZES[0],
     rival: 'none',
-    ...store.load(KEYS.settings, {})
+    ...store.loadJson(KEYS.settings, {})
 };
 if (!MODE_IDS.includes(settings.mode)) settings.mode = STAGES ? 'stage' : 'free';
 if (!isDifficulty(settings.difficulty)) settings.difficulty = 'normal';
 if (!SET_SIZES.includes(settings.count)) settings.count = SET_SIZES[0];
 if (settings.rival !== 'none') settings.rival = normalizeLevel(settings.rival);
-const saveSettings = () => store.save(KEYS.settings, settings);
+const saveSettings = () => store.saveJson(KEYS.settings, settings);
 
-const loadCleared = () => normalizeCleared(store.load(KEYS.stages, null));
-const saveCleared = (cleared) => store.save(KEYS.stages, { cleared });
+const loadCleared = () => normalizeCleared(store.loadJson(KEYS.stages, null));
+const saveCleared = (cleared) => store.saveJson(KEYS.stages, { cleared });
 
-const loadStats = () => normalizeStats(store.load(KEYS.stats, null));
-const saveStats = (stats) => store.save(KEYS.stats, stats);
+const loadStats = () => normalizeStats(store.loadJson(KEYS.stats, null));
+const saveStats = (stats) => store.saveJson(KEYS.stats, stats);
 
 // ---------- 状態 ----------
 
@@ -110,14 +110,14 @@ const online = new NetplayLobby({
     settings: [
         { key: 'difficulty', label: '難しさ', options: DIFFICULTIES.map(d => ({ value: d.id, label: d.label })) },
         { key: 'count', label: '問題の数', options: RACE_COUNTS.map(n => ({ value: n, label: `${n}問` })) },
-        { key: 'cpuLevel', label: 'CPU の強さ', options: CPU_LEVELS.map(level => ({ value: level.id, label: level.label })) }
+        { key: 'cpuLevel', label: 'CPU の強さ', options: LEVEL_OPTIONS.map(level => ({ value: level.id, label: level.label })) }
     ],
     onStart: (controller) => beginOnline(controller),
     onUpdate: () => onOnlineUpdate(),
     onError: (message) => setStatus(message, 'error'),
     onExit: () => {
         // 部屋を出たら、解きかけの盤面は捨てる（次の対戦に持ち込まない）
-        if (play?.kind === 'online') store.remove(KEYS.online);
+        if (play?.kind === 'online') store.removeItem(KEYS.online);
         play = null;
         closeDialogs();
         showScene('title');
@@ -178,7 +178,7 @@ function renderTitle() {
         saveSettings();
         renderTitle();
     });
-    segmented($('rival'), [{ value: 'none', label: 'なし' }, ...CPU_LEVELS.map(l => ({ value: l.id, label: l.label }))], settings.rival, 'level', (value) => {
+    segmented($('rival'), [{ value: 'none', label: 'なし' }, ...LEVEL_OPTIONS.map(l => ({ value: l.id, label: l.label }))], settings.rival, 'level', (value) => {
         settings.rival = value;
         saveSettings();
         renderTitle();
@@ -200,7 +200,7 @@ function renderTitle() {
     $('start').textContent = status === 'done' ? '結果を見る' : status === 'playing' ? '続きを解く' : mode === 'stage' ? stageStartLabel() : 'はじめる';
 
     // ほかの遊びの続き。今日のパズルの欄では、そのボタン自体が続きになるので出さない（前の版で保存した今日のパズルの続きだけは出す）
-    const resumable = store.load(KEYS.save);
+    const resumable = store.loadJson(KEYS.save);
     $('resume').hidden = !resumable || (mode === 'daily' && resumable.setup?.mode !== 'daily');
     $('online-row').hidden = !online.available;
 }
@@ -248,7 +248,7 @@ function renderStages() {
         button.innerHTML = `<span class="stage-no">${escape(stage.label)}</span><span class="stage-mark" aria-hidden="true">${isCleared ? '✓' : isNext ? '次' : ''}</span>`;
         button.addEventListener('click', () => {
             music.play('select');
-            store.remove(KEYS.save);
+            store.removeItem(KEYS.save);
             startStage(stage);
         });
         return button;
@@ -271,7 +271,7 @@ function startStage(stage) {
 function renderDaily(stats) {
     const key = dailyKey();
     const plan = dailyPlan(key);
-    const saved = store.load(KEYS.daily, null);
+    const saved = store.loadJson(KEYS.daily, null);
     const status = dailyStatus(saved, key);
     const streak = dailyStreak(stats, key);
     let state = 'まだ解いていません';
@@ -284,18 +284,17 @@ function renderDaily(stats) {
     return status;
 }
 
+// 保存した続きから始める（再生できなければ例外）
+const restart = (saved) => startLocal(saved.setup, { commands: saved.commands, t: saved.t });
+
 // 今日のパズルのボタン：解いていれば結果、解きかけなら続き、まだなら新しく始める
 function startDaily() {
     const key = dailyKey();
-    const saved = store.load(KEYS.daily, null);
+    const saved = store.loadJson(KEYS.daily, null);
     const status = dailyStatus(saved, key);
     if (status === 'done') return showDailyRecord(saved);
     if (status === 'playing') {
-        try {
-            return startLocal(saved.setup, { commands: saved.commands, t: saved.t });
-        } catch {
-            store.remove(KEYS.daily);
-        }
+        if (store.resumeFrom(KEYS.daily, restart)) return;
     }
     startLocal(newSetup());
 }
@@ -420,7 +419,7 @@ function saveProgress(now = false) {
         const data = { setup, commands: play.session.commands, t: clock.now() };
         // 今日のパズルは日付つきで別に持つ（その日の結果を上書きしない）
         if (setup.mode === 'daily' && setup.dailyKey) {
-            if (dailyStatus(store.load(KEYS.daily, null), setup.dailyKey) !== 'done') store.saveResume(KEYS.daily, { key: setup.dailyKey, ...data });
+            if (dailyStatus(store.loadJson(KEYS.daily, null), setup.dailyKey) !== 'done') store.saveResume(KEYS.daily, { key: setup.dailyKey, ...data });
             return;
         }
         store.saveResume(KEYS.save, data);
@@ -441,8 +440,8 @@ function finishLocal() {
     const total = totalTime(session);
     const setup = session.setup;
     // 今日のパズルの途中は別に持っているので、ほかの遊びの続き（save）は消さない（前の版の保存で始めた今日のパズルは save にある）
-    const fromSave = store.load(KEYS.save)?.setup;
-    if (setup.mode !== 'daily' || JSON.stringify(fromSave) === JSON.stringify(setup)) store.remove(KEYS.save);
+    const fromSave = store.loadJson(KEYS.save)?.setup;
+    if (setup.mode !== 'daily' || JSON.stringify(fromSave) === JSON.stringify(setup)) store.removeItem(KEYS.save);
     let record = '';
     let daily = null;
     const stats = loadStats();
@@ -452,7 +451,7 @@ function finishLocal() {
     } else if (setup.mode === 'daily') {
         // その日の最初の1回だけを記録する（結果を見せ直すために、1問ずつの時間も残す）
         const key = setup.dailyKey ?? dailyKey();
-        const saved = store.load(KEYS.daily, null);
+        const saved = store.loadJson(KEYS.daily, null);
         if (dailyStatus(saved, key) === 'done') daily = saved;
         else {
             recordDaily(stats, key, total);
@@ -497,7 +496,7 @@ function showLocalResult({ total, record, rivalTotal, lost, daily = null }) {
     let summary = `合計 <strong>${formatTime(total)}</strong>`;
     if (timed && session.penaltyMs) summary += `<br>ヒント ${hints}回（+${formatTime(session.penaltyMs)}）`;
     else if (hints) summary += `<br>ヒント ${hints}回`;
-    if (rivalTotal !== null) summary += `<br>ライバル（${CPU_LEVELS.find(l => l.id === play.rival.level).label}） ${formatTime(rivalTotal)}`;
+    if (rivalTotal !== null) summary += `<br>ライバル（${LEVEL_OPTIONS.find(l => l.id === play.rival.level).label}） ${formatTime(rivalTotal)}`;
     if (session.puzzles.length === 1) summary += metricsSummary(0);
     if (record) summary += `<br><span class="best">${record}</span>`;
     $('result-summary').innerHTML = summary;
@@ -713,7 +712,7 @@ function renderHeader() {
         $('timer').innerHTML = `${formatTime(session.phase === 'done' ? totalTime(session) - session.penaltyMs : clock.now())}${penalty}`;
         renderRacers(play.rival ? [
             { name: currentUser() || 'あなた', me: true, solved: done, total: session.phase === 'done' ? totalTime(session) : null, count: session.puzzles.length },
-            { name: `CPU（${CPU_LEVELS.find(l => l.id === play.rival.level).label}）`, cpu: true, solved: play.rival.times.filter(t => t <= clock.now()).length, total: play.rival.times[play.rival.times.length - 1], count: session.puzzles.length }
+            { name: `CPU（${LEVEL_OPTIONS.find(l => l.id === play.rival.level).label}）`, cpu: true, solved: play.rival.times.filter(t => t <= clock.now()).length, total: play.rival.times[play.rival.times.length - 1], count: session.puzzles.length }
         ] : null);
         return;
     }
@@ -785,20 +784,25 @@ function beginOnline(controller) {
     };
     // 前回の分（同じ対戦で再読み込みしたとき）。matchId は部屋ごとの連番で、別の部屋の対戦と重なる。
     // 対戦ごとにサーバーが決める startAt と問題の組の目印も合うときだけ使い、盤面の形が合わない状態も使わない（古い保存は startAt がなく、捨てる）
-    const saved = store.load(KEYS.online, null);
+    const saved = store.loadJson(KEYS.online, null);
     const signature = puzzleSignature(view);
-    if (saved?.matchId === matchId && saved.startAt === view.startAt && saved.signature === signature && Array.isArray(saved.states) && saved.states.length === play.states.length
-        && saved.states.every((state, i) => stateFits(play.states[i], state))) {
-        play.states = saved.states;
-        // サーバーがまだ解いたと認めていない問題の「解けた形」は、送られていないので戻す（解けた形のままだと、答えが送られない）
-        const first = nextIndex(me);
-        if (first >= 0) {
-            for (let i = first; i < play.states.length; i++) {
-                const entry = view.puzzles[i];
-                if (getType(entry.type).check(entry.puzzle, play.states[i]).solved) play.states[i] = getType(entry.type).initialState(entry.puzzle);
+    // 同じ対戦なのに盤面の形が合わない保存は、壊れた保存として残す。ほかの対戦の保存は捨てる
+    if (saved?.matchId === matchId && saved.startAt === view.startAt && saved.signature === signature) {
+        store.resumeFrom(KEYS.online, ({ states }) => {
+            if (!Array.isArray(states) || states.length !== play.states.length || !states.every((state, i) => stateFits(play.states[i], state))) {
+                throw new Error('盤面の形が合いません');
             }
-        }
-    } else if (saved) store.remove(KEYS.online);
+            play.states = states;
+            // サーバーがまだ解いたと認めていない問題の「解けた形」は、送られていないので戻す（解けた形のままだと、答えが送られない）
+            const first = nextIndex(me);
+            if (first >= 0) {
+                for (let i = first; i < play.states.length; i++) {
+                    const entry = view.puzzles[i];
+                    if (getType(entry.type).check(entry.puzzle, play.states[i]).solved) play.states[i] = getType(entry.type).initialState(entry.puzzle);
+                }
+            }
+        });
+    } else if (saved) store.removeItem(KEYS.online);
     showScene('game');
     mountBoard();
     startTicker();
@@ -968,7 +972,7 @@ function showOnlineResult() {
     play.resultShown = true;
     cancelTransition();
     hideOverlay();
-    store.remove(KEYS.online);
+    store.removeItem(KEYS.online);
     const view = play.view;
     const mine = view.ranking.find(row => row.seat === view.seat);
     const stats = loadStats();
@@ -1147,19 +1151,12 @@ function setup() {
 
     $('start').addEventListener('click', () => {
         if (settings.mode === 'daily') return startDaily();
-        store.remove(KEYS.save);
+        store.removeItem(KEYS.save);
         if (settings.mode === 'stage') return startStage(firstOpen(STAGES, loadCleared(), settings.difficulty));
         startLocal(newSetup());
     });
     $('resume').addEventListener('click', () => {
-        const saved = store.load(KEYS.save);
-        if (!saved) return renderTitle();
-        try {
-            startLocal(saved.setup, { commands: saved.commands, t: saved.t });
-        } catch {
-            store.remove(KEYS.save);
-            showScene('title');
-        }
+        if (!store.resumeFrom(KEYS.save, restart)) showScene('title');
     });
     $('online').addEventListener('click', () => online.open());
     $('open-help-title').addEventListener('click', openHelp);

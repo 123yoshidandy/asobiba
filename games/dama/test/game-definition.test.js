@@ -44,8 +44,8 @@ describe('オンライン対戦のゲームの定義', () => {
         expect(snapshot(game)).toBe(before);
     });
 
-    it('ロビーの設定はない', () => {
-        expect(definition.settings).toBeUndefined();
+    it('ロビーの設定は CPU の強さと持ち時間', () => {
+        expect(definition.settings.defaults()).toEqual({ level: 'normal', clock: 'none' });
     });
 
     it('先手（黒）の席は create の firstSeat で決まる', () => {

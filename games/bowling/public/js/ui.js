@@ -7,7 +7,7 @@
  * - 投げる：「投げる」を押し続けるとゲージが伸び縮みし、はなした強さで投げる。レーンを下から上へ指ではじいても投げられる
  */
 
-import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import * as Motion from './motion/motion.js';
 import { eventText } from './game.js';
 import { normalizeLevel } from './cpu-player.js';
@@ -23,7 +23,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 
 const GAME = 'bowling';
 const SETTINGS_KEY = 'bowling.settings';
@@ -141,7 +141,11 @@ export default class UI {
         $('start').addEventListener('click', () => this.startNew());
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
-            if (!saved) return;
+            if (!saved) {
+                notifyBrokenSave();
+                this.showTitle();
+                return;
+            }
             try {
                 this.start(saved);
             } catch (error) {
@@ -227,17 +231,6 @@ export default class UI {
         });
         button.addEventListener('pointerup', () => release(true));
         button.addEventListener('pointercancel', () => release(false));
-        button.addEventListener('keydown', e => {
-            if ((e.key === ' ' || e.key === 'Enter') && !e.repeat && this.canThrow) {
-                e.preventDefault();
-                this.holding = { start: performance.now() };
-                button.classList.add('holding');
-                this.invalidate();
-            }
-        });
-        button.addEventListener('keyup', e => {
-            if (e.key === ' ' || e.key === 'Enter') release(true);
-        });
         // レーンを下から上へはじいて投げる（速さが強さ、向きが角度）。投げ終わりの再生の間にさわると、早送り
         const lane = this.canvas;
         let swipe = null;
@@ -327,7 +320,7 @@ export default class UI {
         this.stopLoop();
         this.resetPlayback();
         this.renderSettings();
-        $('resume').hidden = !loadSavedGame();
+        $('resume').hidden = !peekSavedGame();
         $('online-button').hidden = !this.online.available;
         const best = loadBest();
         $('best').hidden = !best;

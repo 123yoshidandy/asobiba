@@ -96,3 +96,5 @@ netplay-kit の「サーバーがゲームを進める型」。4人（2人ずつ
 - サーバーの入口は `server/src/handler.js`（`createHandler(定義, { keyPrefix: 'tichu' })`。web-games の1つのスタックから `?game=tichu` で呼ばれる）
 - ゲームの定義は `server/src/game-definition.js`（記録だけを保存して再現する。各席には、その席から見えるビューだけを送る）
 - テストは `test/online.test.js`（test-kit の `testOnline` で、部屋の作成・開始・終局まで・再接続・退出を確かめる）
+
+CPU の強さ（やさしい・ふつう・つよい。はじめは「ふつう」）は、ロビーで選ぶ。抜けた席を引き継いだ CPU にも効く。

@@ -49,11 +49,13 @@ node scripts/cpu-match.mjs 200 easy,normal,normal
 
 ## オンライン対戦
 
-- netplay-kit の共通のロビー（`netplay-lobby.js`）を使う。2〜4人、足りない席は CPU（ふつう）
+- netplay-kit の共通のロビー（`netplay-lobby.js`）を使う。2〜4人、足りない席は CPU
 - サーバーは参加者・シード・操作の記録だけを保存し、操作のたびに再現する。手札・陰謀カード・山札の並び・シードは各端末に送らない
 - 対戦中に部屋を出た人の席は CPU が引き継ぐ。切断は戻るのを待つ
 - 手元で遊ぶ：web-games の直下で `npm run dev:online`（ws://localhost:8787）を起動し、`public/` を localhost で開いて「オンラインで遊ぶ」
 - `public/js/online-config.js` の `DEPLOYED_SERVER_URL` はまだ空（公開したページでは「オンラインで遊ぶ」を出さない）
+
+CPU の強さ（やさしい・ふつう・つよい。はじめは「ふつう」）は、ロビーで選ぶ。抜けた席を引き継いだ CPU にも効く。
 
 ## 開発
 

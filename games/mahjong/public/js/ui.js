@@ -4,7 +4,7 @@
  * 席の並びは自分から見た位置（rel）で描く。0：自分（下）・1：下家（右）・2：対面（上）・3：上家（左）
  */
 
-import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { music } from './music.js';
 import { DRAW_REASONS, roundName, PLAYER_COUNT, normalizeLevel } from './game.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -16,7 +16,8 @@ import { symbolsSvg, tileHtml, kindTileHtml, titleArtHtml } from './art.js';
 import { pic } from './help-pictures.js';
 import * as Motion from './motion/motion.js';
 import { measure, animate, dealHand } from './animator.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'mahjong.settings';
 const NAMES = ['あなた', '下家', '対面', '上家'];
@@ -63,7 +64,7 @@ export default class UI {
             cpuStepDelayMs: 600,
             minPlayers: PLAYER_COUNT,
             maxPlayers: PLAYER_COUNT,
-            settings: [{ key: 'length', label: '長さ', options: [{ value: 'east', label: '東風戦' }, { value: 'south', label: '半荘戦' }] }],
+            settings: [{ key: 'length', label: '長さ', options: [{ value: 'east', label: '東風戦' }, { value: 'south', label: '半荘戦' }] }, cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
             onError: (message) => {
@@ -100,8 +101,9 @@ export default class UI {
         $('online-button').addEventListener('click', () => this.online.open());
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
-            if (saved) this.startGame(saved);
-            else this.renderSetup();
+            if (saved) return this.startGame(saved);
+            notifyBrokenSave();
+            this.renderSetup();
         });
         $('home').addEventListener('click', () => this.goHome());
         $('open-help-title').addEventListener('click', () => this.openHelp());
@@ -156,7 +158,7 @@ export default class UI {
         document.querySelectorAll('#level button').forEach(button => {
             button.setAttribute('aria-checked', String(button.dataset.level === this.settings.level));
         });
-        $('resume').hidden = !loadSavedGame();
+        $('resume').hidden = !peekSavedGame();
         $('online-button').hidden = !this.online.available;
     }
 

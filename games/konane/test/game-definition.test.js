@@ -48,11 +48,11 @@ describe('オンライン対戦のゲームの定義', () => {
 
     it('ロビーの設定 size：既定は 6。8 にすると 8×8。知らない値は直前の値のまま', () => {
         const { settings } = definition;
-        expect(settings.defaults()).toEqual({ size: '6' });
-        expect(settings.validate({ size: '8' }, settings.defaults())).toEqual({ size: '8' });
-        expect(settings.validate({ size: 8 }, settings.defaults())).toEqual({ size: '8' });
-        expect(settings.validate({ size: '7' }, { size: '8' })).toEqual({ size: '8' });
-        expect(settings.validate({}, { size: '8' })).toEqual({ size: '8' });
+        expect(settings.defaults()).toEqual({ size: '6', level: 'normal', clock: 'none' });
+        expect(settings.validate({ size: '8' }, settings.defaults())).toEqual({ size: '8', level: 'normal', clock: 'none' });
+        expect(settings.validate({ size: 8 }, settings.defaults())).toEqual({ size: '8', level: 'normal', clock: 'none' });
+        expect(settings.validate({ size: '7' }, { size: '8' })).toEqual({ size: '8', level: 'normal', clock: 'none' });
+        expect(settings.validate({}, { size: '8' })).toEqual({ size: '8', level: 'normal', clock: 'none' });
         expect(create({ size: '8' }).n).toBe(8);
         expect(create({ size: 'x' }).n).toBe(6);
     });

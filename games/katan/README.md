@@ -10,10 +10,10 @@
 
 このゲームは、ゲームの作品集 web-games の `games/katan/` にあります（もとは単独のリポジトリ）。
 
-- コマンドは web-games の直下で実行する：`npm install`（直下で1回）、`npm test -w games/katan`、`npm run dev:server -w games/katan`、`npm run build:server -w games/katan`、`npm run deploy:server -w games/katan`
+- コマンドは web-games の直下で実行する：`npm install`（直下で1回）、`npm test -w games/katan`、`npm run dev:server -w games/katan`、`npm run build:server -w games/katan`
 - 部屋の仕組みのサーバー側は、web-games の `packages/netplay-kit/server/` を `netplay-kit/server/*.js` として import する（写しは持たない。esbuild で Lambda 用に1つにまとめる）
 - 画面側の `public/js/netplay/` は netplay-kit の写し（ビルドの仕組みがないため）。直すときは netplay-kit で直し、直下で `node packages/netplay-kit/scripts/sync.mjs games/katan` を実行する（`check` を付けると、手で直されていないかを確かめる）。版は `netplay-kit.lock.json`
-- 公開先は https://123yoshidandy.github.io/asobiba/katan/ になる予定。サーバーの自動デプロイ（GitHub Actions）は、web-games の直下にまとめる予定で、今はない。サーバーを1つにまとめる計画は `docs/server-merge.md`
+- 公開先は https://123yoshidandy.github.io/asobiba/katan/。サーバーは全ゲームで1つにまとめたもので、main への push で自動デプロイする（`.github/workflows/deploy-server.yml`。[docs/server-merge.md](../../docs/server-merge.md)）
 - 下の説明のうち、リポジトリ単体のときの手順（`.github/workflows/`・GitHub Pages への公開など）は、もとのリポジトリでの話
 
 ## ルール
@@ -63,6 +63,8 @@
 
 接続が切れても、同じ端末で開き直せば同じ席に戻れます。対戦中に「部屋を出る」（ホームに戻る）と、その人の番（手札を捨てる・交渉に答えるも含む）は CPU が代わりに打ちます。盤面の隅のボタンでスタンプを送れます。
 
+CPU の強さ（やさしい・ふつう・つよい。はじめは「ふつう」）は、ロビーで選ぶ。抜けた席を引き継いだ CPU にも効く。
+
 ### アシスト
 ルールに慣れていない人向けの手助けです（初めは ON）。タイトル画面とゲーム中の盤面の隅にある電球のボタンで切り替えられ、設定はブラウザに保存されます。
 
@@ -84,7 +86,7 @@
 
 ## CPU
 
-- 強さは3段階（設定で選ぶ。初めは「ふつう」）。古い保存の hard などは normalizeLevel で今の id に直す。ローカル対戦だけに効き、ゲームの途中で変えると次の手から効く。オンライン対戦の CPU は「ふつう」
+- 強さは3段階（設定で選ぶ。初めは「ふつう」）。古い保存の hard などは normalizeLevel で今の id に直す。この設定はローカル対戦だけに効き、ゲームの途中で変えると次の手から効く。オンライン対戦の CPU の強さは、ロビーで選ぶ
   - **やさしい**：ほとんど合法手からの無作為（建てる・手番終了・盗賊・捨て札などを無作為に選ぶ。ふつうと同じ手を打つのは15%）。60試合で、やさしい1人がふつう3人に挑むと勝率0%、ふつう1人がやさしい3人に挑むと約97%
   - **ふつう**：人間のように見落とす。場所の良さを少し見誤り、銀行との交換・ついでに建てられる物・発展カードに、手番ごとに一定の割合で気づかない。盗賊は点の高い人を狙わない
   - **つよい**：見落とさない（アシストの★と同じ手）
@@ -166,22 +168,7 @@ scripts/cpu-match.mjs  CPU 同士の対戦で、強さを勝率で測る
 
 ## サーバー（AWS）
 
-API Gateway（WebSocket）・Lambda・DynamoDB を AWS SAM で作ります（東京リージョン、スタック名 `katan-online`）。
+本番のサーバーは、全ゲームで1つのスタック `web-games-online`（東京リージョン）です。main への push で `deploy-server.yml` が配備します（手元からは、直下の `npm run deploy:server`）。詳しくは [docs/server-merge.md](../../docs/server-merge.md)。
 
-- 部屋は最後の操作から2日、ログは7日で自動的に消える
-- 想定外のアクセスに備えて、受け付けるリクエストの数に上限を設けている（毎秒10・瞬間20）
-- 料金の通知（AWS Budgets）は入れていない（アカウント全体の通知に任せる）
+このゲームの `server/template.yaml`・`samconfig.toml`・`src/handler.js` と `deploy:server` は、前に使っていたゲーム単独のスタック（`katan-online`。削除済み）の設定です。流すと古い構成のスタックが作られるので、使いません。
 
-### デプロイ
-
-main ブランチに push すると、GitHub Actions（`.github/workflows/deploy-server.yml`）がテストを走らせ、通ったときだけサーバーを自動でデプロイします。
-
-手元からデプロイするときは、AWS SAM CLI と AWS CLI が必要です。プロフィールは環境変数で渡します。変更内容を表示し、確認してから反映します。
-
-```bash
-AWS_PROFILE=<プロフィール名> npm run deploy:server
-```
-
-デプロイ後に出力される `WebSocketUrl` を、`public/js/online-config.js` の `DEPLOYED_SERVER_URL` に書きます（書くまでは、GitHub Pages の画面に「オンラインで遊ぶ」は出ません）。
-
-画面（`public/`）は main ブランチに push すると GitHub Pages に反映されます。

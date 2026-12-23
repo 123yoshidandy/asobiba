@@ -1,6 +1,6 @@
 /**
  * カックロの画面
- * 白いマスを押して選び、下の数字のボタン（キーボードの数字でもよい）で入れる。「メモ」にすると、候補の数字を小さく書く
+ * 白いマスを押して選び、下の数字のボタンで入れる。「メモ」にすると、候補の数字を小さく書く
  * 黒いマスには斜線を引き、右上によこの和、左下にたての和を書く。選んだマスのよこ・たての続きを薄く色付けし、和が合った続きの数字は薄くする
  * ヒントで光ったマスは、そのまま選ぶ
  */
@@ -173,37 +173,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     eraseButton.addEventListener('click', () => enter(0));
     memoButton.addEventListener('click', () => setMemo(!memo));
 
-    // 矢印の向きに、黒いマスを飛ばして次の白いマスへ
-    const move = (dx, dy) => {
-        if (selected < 0) {
-            const first = clues.findIndex(clue => !clue);
-            if (first >= 0) select(first);
-            return;
-        }
-        let x = selected % w;
-        let y = Math.floor(selected / w);
-        for (;;) {
-            x += dx;
-            y += dy;
-            if (x < 0 || y < 0 || x >= w || y >= h) return;
-            if (!clues[y * w + x]) return select(y * w + x);
-        }
-    };
-
-    // キーボード：数字で入れる・0 や Backspace で消す・矢印で動く・M でメモの切り替え
-    const onKey = (event) => {
-        if (event.ctrlKey || event.metaKey || event.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName ?? '')) return;
-        if (!root.isConnected || decoration.solved) return;
-        const moves = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
-        if (/^[1-9]$/.test(event.key)) enter(Number(event.key));
-        else if (['0', 'Backspace', 'Delete'].includes(event.key)) enter(0);
-        else if (event.key === 'm' || event.key === 'M') setMemo(!memo);
-        else if (moves[event.key]) move(...moves[event.key]);
-        else return;
-        event.preventDefault();
-    };
-    if (!readOnly) document.addEventListener('keydown', onKey);
-
     paint();
     return {
         update(next, options = {}) {
@@ -217,7 +186,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         },
         destroy() {
             stopObserving();
-            document.removeEventListener('keydown', onKey);
             root.remove();
         }
     };

@@ -19,7 +19,7 @@ import { planSet, buildPuzzle } from './puzzle-set.js';
 import { cpuDurations, cumulative, normalizeLevel } from './cpu-player.js';
 import { HINT_PENALTY_MS } from './session.js';
 
-export { CPU_LEVELS, normalizeLevel } from './cpu-player.js';
+export { LEVEL_OPTIONS, normalizeLevel } from './cpu-player.js';
 export const COUNTDOWN_MS = 3500;
 export const TIME_LIMIT_MS = 30 * 60 * 1000;
 export const WRONG_PENALTY_MS = 30000;

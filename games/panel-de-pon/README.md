@@ -10,10 +10,10 @@
 
 このゲームは、ゲームの作品集 web-games の `games/panel-de-pon/` にあります（もとは単独のリポジトリ）。
 
-- コマンドは web-games の直下で実行する：`npm install`（直下で1回）、`npm test -w games/panel-de-pon`、`npm run dev:server -w games/panel-de-pon`、`npm run build:server -w games/panel-de-pon`、`npm run deploy:server -w games/panel-de-pon`
+- コマンドは web-games の直下で実行する：`npm install`（直下で1回）、`npm test -w games/panel-de-pon`、`npm run dev:server -w games/panel-de-pon`、`npm run build:server -w games/panel-de-pon`
 - 部屋の仕組みのサーバー側は、web-games の `packages/netplay-kit/server/` を `netplay-kit/server/*.js` として import する（写しは持たない。esbuild で Lambda 用に1つにまとめる）
 - 画面側の `public/js/netplay/` は netplay-kit の写し（ビルドの仕組みがないため）。直すときは netplay-kit で直し、直下で `node packages/netplay-kit/scripts/sync.mjs games/panel-de-pon` を実行する（`check` を付けると、手で直されていないかを確かめる）。版は `netplay-kit.lock.json`
-- 公開先は https://123yoshidandy.github.io/asobiba/panel-de-pon/ になる予定。サーバーの自動デプロイ（GitHub Actions）は、web-games の直下にまとめる予定で、今はない。サーバーを1つにまとめる計画は `docs/server-merge.md`
+- 公開先は https://123yoshidandy.github.io/asobiba/panel-de-pon/。サーバーは全ゲームで1つにまとめたもので、main への push で自動デプロイする（`.github/workflows/deploy-server.yml`。[docs/server-merge.md](../../docs/server-merge.md)）
 - 下の説明のうち、リポジトリ単体のときの手順（`.github/workflows/`・GitHub Pages への公開など）は、もとのリポジトリでの話
 
 ## できること
@@ -122,17 +122,7 @@ scripts/cpu-match.mjs  CPU 同士の試合の集計
 
 ## サーバー（AWS）
 
-API Gateway（WebSocket）・Lambda・DynamoDB を AWS SAM で作ります（東京リージョン、スタック名 `panel-de-pon-online`）。
+本番のサーバーは、全ゲームで1つのスタック `web-games-online`（東京リージョン）です。main への push で `deploy-server.yml` が配備します（手元からは、直下の `npm run deploy:server`）。詳しくは [docs/server-merge.md](../../docs/server-merge.md)。
 
-- 部屋は最後の操作から2日で自動的に消える。ログは7日で消える
-- 想定外のアクセスに備えて、受け付けるリクエストの数に上限を設けている
+このゲームの `server/template.yaml`・`samconfig.toml`・`src/handler.js` と `deploy:server` は、前に使っていたゲーム単独のスタック（`panel-de-pon-online`。削除済み）の設定です。流すと古い構成のスタックが作られるので、使いません。
 
-### デプロイ
-
-AWS SAM CLI と AWS CLI が必要です。プロフィールは環境変数で渡します。変更内容を表示し、確認してから反映します。
-
-```bash
-AWS_PROFILE=<プロフィール名> npm run deploy:server
-```
-
-デプロイ後に出力される `WebSocketUrl` を、`public/js/online-config.js` の `DEPLOYED_SERVER_URL` に書きます（?game= は付けない）。画面は main ブランチに push すると GitHub Pages に反映されます。

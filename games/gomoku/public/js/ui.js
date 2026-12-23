@@ -12,8 +12,8 @@
  * - CPU 戦が終わったら、ログインしている人の記録に結果を送る（オンラインはサーバーが記録する）
  */
 
-import { SIZES, COLOR_NAME, sqName } from './rules.js';
-import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import { SIZES, COLOR_NAME, sqName, HOLE, FIELDS, landingPoint } from './rules.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -21,11 +21,11 @@ import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-st
 import { getServerUrl, GAME } from './online-config.js';
 import { resultText, PLAYERS, CLOCK_PRESETS, VARIANTS, VANISH_LIMIT, VANISH_MAX_MOVES } from './game.js';
 import { createSeed } from './random.js';
-import { reading, isLow, formatClock } from './clock.js';
+import { paintClocks } from './clock-ui.js';
 import * as Motion from './motion/motion.js';
 import { symbolsSvg, stoneSvg, boardBaseSvg, boardExtent, pointXY, stoneAt, MARGIN } from './art.js';
 import { pic } from './help-pictures.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 
 const SETTINGS_KEY = 'gomoku.settings';
 const RESULT_DELAY_MS = 900;
@@ -33,29 +33,44 @@ const DROP_MS = 180;      // 石を打つ動き（CSS の drop と合わせる�
 const CONFIRM_CELL_PX = 30;      // 交点の間がこれより狭いと、仮置きしてから打つ（指で押すとき）
 const CONFIRM_CELL_PX_MOUSE = 18;
 const CLOCK_TICK_MS = 100;
-const FLAG_PING_MS = 1000;   // オンラインで時計が0になったあと、サーバーに時間切れを確かめてもらう間隔
 const CLOCK_OPTIONS = Object.entries(CLOCK_PRESETS).map(([value, preset]) => ({ value, label: preset.label }));
 const SWAP_OPTIONS = [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }];
 const VARIANT_OPTIONS = Object.entries(VARIANTS).map(([value, v]) => ({ value, label: v.label }));
 // 結果などに添える遊び方の名前（ふつうは添えない）
 const variantSuffix = (variant) => (variant && variant !== 'standard' ? `・${VARIANTS[variant].name}` : '');
 
+// 盤の形の名前（ふつうは添えない）
+const fieldSuffix = (field) => (field && field !== 'plain' ? `・${FIELDS[field].name}` : '');
+
+// 端がつながる盤の印：盤の外へ続く点線
+function wrapMarks(size) {
+    const ext = boardExtent(size);
+    const end = MARGIN + size - 1;
+    let d = '';
+    for (let i = 0; i < size; i++) {
+        const v = MARGIN + i;
+        d += `M0 ${v}H${MARGIN}M${end} ${v}H${ext}M${v} 0V${MARGIN}M${v} ${end}V${ext}`;
+    }
+    return `<path class="wrap-lines" d="${d}" stroke-width="0.07" stroke-dasharray="0.16 0.12"/>`;
+}
+
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const coarsePointer = () => window.matchMedia?.('(pointer: coarse)').matches;
 
 function loadSettings() {
-    const defaults = { mode: 'cpu', size: 15, level: 'normal', color: 1, blind: false, clock: 'none', variant: 'standard', swap: false };
+    const defaults = { mode: 'cpu', size: 15, level: 'normal', color: 1, blind: false, clock: 'none', variant: 'standard', swap: false, field: 'plain' };
     try {
         const saved = loadJson(SETTINGS_KEY, {});
         return {
-            mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
+            mode: ['cpu', 'two', 'coop'].includes(saved.mode) ? saved.mode : defaults.mode,
             size: SIZES.includes(saved.size) ? saved.size : defaults.size,
             level: normalizeLevel(saved.level ?? defaults.level),
             color: [0, 1, 2].includes(saved.color) ? saved.color : defaults.color,
             blind: typeof saved.blind === 'boolean' ? saved.blind : defaults.blind,
             clock: Object.hasOwn(CLOCK_PRESETS, saved.clock) ? saved.clock : defaults.clock,
             variant: Object.hasOwn(VARIANTS, saved.variant) ? saved.variant : defaults.variant,
+            field: Object.hasOwn(FIELDS, saved.field) && !(saved.field === 'gravity' && saved.variant === 'vanish') ? saved.field : defaults.field,
             swap: typeof saved.swap === 'boolean' ? saved.swap : defaults.swap
         };
     } catch {
@@ -92,9 +107,12 @@ export default class UI {
             minPlayers: PLAYERS,
             maxPlayers: PLAYERS,
             settings: [
+                { key: 'team', label: '対戦の形', options: [{ value: 'versus', label: 'ふたりで対戦' }, { value: 'coop', label: '協力して CPU と' }] },
+                { key: 'first', label: '協力の先手', options: [{ value: 'random', label: 'おまかせ' }, { value: 'team', label: 'ふたり' }, { value: 'cpu', label: 'CPU' }] },
                 { key: 'size', label: '盤の大きさ', options: [{ value: '15', label: '15路' }, { value: '10', label: '10路' }] },
                 { key: 'clock', label: '持ち時間', options: CLOCK_OPTIONS },
                 { key: 'variant', label: '遊び方', options: VARIANT_OPTIONS },
+                { key: 'field', label: '盤の形', options: Object.entries(FIELDS).map(([value, f]) => ({ value, label: f.label })) },
                 { key: 'swap', label: 'スワップ', options: SWAP_OPTIONS }
             ],
             onStart: (controller) => this.beginGame(controller),
@@ -127,7 +145,7 @@ export default class UI {
         this.stopGame();
         $('#screen-game').hidden = true;
         $('#screen-title').hidden = false;
-        $('#resume').hidden = !loadSavedGame();
+        $('#resume').hidden = !peekSavedGame();
         $('#online-button').hidden = !this.online.available;
         this.renderSetup();
     }
@@ -183,11 +201,15 @@ export default class UI {
         const { mode, level, color, size } = this.settings;
         const clock = CLOCK_PRESETS[this.settings.clock]?.clock ?? null;
         const seed = createSeed();
+        const cpu = { name: 'CPU', isCPU: true, cpuLevel: level };
         const players = mode === 'two'
             ? [{ name: '黒', isCPU: false }, { name: '白', isCPU: false }]
-            : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
+            : mode === 'coop'
+                ? [{ name: currentUser() || 'ひとりめ', isCPU: false }, { name: 'ふたりめ', isCPU: false }, cpu]
+                : [{ name: currentUser() || 'あなた', isCPU: false }, cpu];
         const variant = this.settings.variant;
-        const options = { size, seed, ...(clock ? { clock } : {}), ...(variant !== 'standard' ? { variant } : {}), ...(this.settings.swap ? { swap: true } : {}) };
+        const options = { size, seed, ...(clock ? { clock } : {}), ...(variant !== 'standard' ? { variant } : {}), ...(this.settings.field !== 'plain' ? { field: this.settings.field } : {}), ...(this.settings.swap ? { swap: true } : {}) };
+        if (mode === 'coop') options.coop = true;
         if (mode === 'two') options.black = 0;
         else if (color === 1) options.black = 0;
         else if (color === 2) options.black = 1;
@@ -227,6 +249,7 @@ export default class UI {
         toggle('#blind', 'blind');
         pick('#clock', 'clock');
         pick('#variant', 'variant');
+        pick('#field', 'field');
         toggle('#swap', 'swap');
         $('#swap-now').addEventListener('click', () => this.swapNow());
         $('#start').addEventListener('click', () => this.newGame());
@@ -234,6 +257,10 @@ export default class UI {
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
+            else {
+                notifyBrokenSave();
+                this.showTitle();
+            }
         });
         $('#again').addEventListener('click', () => {
             if (!this.controller?.isOnline) return this.newGame();
@@ -285,6 +312,8 @@ export default class UI {
         const c = Math.round(x);
         const r = Math.round(y);
         if (c < 0 || r < 0 || c >= v.size || r >= v.size || Math.abs(x - c) > 0.62 || Math.abs(y - r) > 0.62) return null;
+        // 重力：列のどこを押しても、落ちる点を指す
+        if (v.field === 'gravity') return landingPoint(v.board, v.size, c) ?? r * v.size + c;
         return r * v.size + c;
     }
 
@@ -298,6 +327,12 @@ export default class UI {
         return this.settings.blind && !this.view?.over;
     }
 
+    // 仮置き・影を出せる点（穴はいつも見えるので出さない。目隠しでは、石のある点にも出す）
+    canAim(sq) {
+        const c = this.view.board[sq];
+        return c === 0 || (this.hidden() && c !== HOLE);
+    }
+
     bindBoard() {
         const board = $('#board');
         board.addEventListener('pointerdown', (event) => {
@@ -307,7 +342,7 @@ export default class UI {
             this.press = { sq, pointerId: event.pointerId, hadPending: this.pending, moved: false };
             try { board.setPointerCapture(event.pointerId); } catch { /* 取れなくても動く */ }
             // 目隠しでは、石のある点にも仮置きできる（どこに石があるかは見えないので、打つときに知らせる）
-            if (this.confirmMode && sq !== null && (this.hidden() || v.board[sq] === 0) && sq !== this.pending) {
+            if (this.confirmMode && sq !== null && this.canAim(sq) && sq !== this.pending) {
                 music.play('select');
                 this.pending = sq;
                 this.renderBoard();
@@ -320,14 +355,14 @@ export default class UI {
             const press = this.press;
             if (press && press.pointerId === event.pointerId) {
                 if (sq !== press.sq) press.moved = true;
-                if (this.confirmMode && sq !== null && (this.hidden() || v.board[sq] === 0) && sq !== this.pending) {
+                if (this.confirmMode && sq !== null && this.canAim(sq) && sq !== this.pending) {
                     this.pending = sq;
                     this.renderBoard();
                 }
                 return;
             }
             if (event.pointerType === 'mouse') {
-                const hover = this.canPlay() && sq !== null && (this.hidden() || v.board[sq] === 0) ? sq : null;
+                const hover = this.canPlay() && sq !== null && this.canAim(sq) ? sq : null;
                 if (hover !== this.hover) {
                     this.hover = hover;
                     this.renderBoard();
@@ -362,7 +397,7 @@ export default class UI {
         if (!this.canPlay() || sq === null) return;
         if (v.board[sq] !== 0) {
             music.play('error');
-            this.toast('そこには石があります');
+            this.toast(v.board[sq] === HOLE ? 'そこは穴です' : 'そこには石があります');
             this.pending = null;
             this.renderBoard();
             return;
@@ -405,8 +440,13 @@ export default class UI {
         mark('#clock', clock);
         mark('#variant', variant);
         $('#swap button').setAttribute('aria-checked', String(swap));
-        $('#variant-desc').textContent = VARIANTS[variant].desc;
-        document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
+        const { field } = this.settings;
+        mark('#field', field);
+        // 重力と消える石は組み合わせない
+        document.querySelector('#variant button[data-value="vanish"]').disabled = field === 'gravity';
+        document.querySelector('#field button[data-value="gravity"]').disabled = variant === 'vanish';
+        $('#variant-desc').textContent = [VARIANTS[variant].desc, FIELDS[field].desc].filter(Boolean).join('。');
+        document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode === 'two'));
     }
 
     // 9路ほどの盤の一角に、黒が斜めに4つ並べ、白が止めにかかる絵
@@ -436,6 +476,8 @@ export default class UI {
             <h3>操作</h3>
             <p>点を押すと置きます。盤が小さく表示されるとき（スマホの15路）は、押すと仮に置かれ、指を動かすと位置を直せます。もう一度押すか「ここに打つ」で置きます。直前の手には金の輪が付きます。</p>
             <p>上のボタン：待った（1手戻す。CPU 戦では CPU の手もいっしょに戻します）・棋譜・目隠し・投了・ヒント（おすすめの手を黄色の輪で示す）・サウンド・遊び方。</p>
+            <h3>盤の形</h3>
+            <p>タイトル画面（オンラインはロビー）で、盤の形を選べます。<b>端がつながる</b>は、上と下、左と右の端がつながり、並びは端をまたいで数えます（盤のまわりの点線が目印）。<b>重力</b>は、列のどこを押しても、石がいちばん下の空きに落ちます（消える石とは組み合わせません）。<b>穴あき</b>は、黒い四角の穴に石を置けず、並びもそこで切れます。穴は対局ごとに点対称に開きます。</p>
             <h3>目隠し</h3>
             <p>石を見せずに、どこに置いたかを覚えて打ちます。直前の手の点だけが金の四角で示されます。石のある点に置こうとすると知らせます。終わると石が見えます。タイトル画面と、対局中の目のボタンで切り替えられます。</p>
             <h3 data-tab="消える石">遊び方：消える石</h3>
@@ -452,6 +494,10 @@ export default class UI {
             <h3>持ち時間</h3>
             <p>タイトル画面（オンラインはロビー）で選べます。<strong>3分・5分・10分</strong>は切れ負けで、使い切ると負けです。<strong>3分+2秒・5分+5秒</strong>は、1手置くたびに2秒・5秒が足されます。</p>
             <p>時計は手番の人の分が減ります。残り10秒で時計が赤くなり、音で知らせます。CPU 戦では、アプリを閉じている間は時計が止まります（オンラインでは止まりません）。</p>
+            <h3 data-tab="協力">協力（ふたりで CPU と）</h3>
+            <p>タイトル画面で「2人で協力」（オンラインはロビーの「協力して CPU と」）を選ぶと、ふたりが同じ色の石を<strong>交互に</strong>打ち、CPU と戦います（ひとりめ → CPU → ふたりめ → CPU …）。勝ち負けはふたりいっしょです。</p>
+            <p>どちらの番かは、盤の上の名前の下と、盤の下に出ます。相談は声でどうぞ。先手・後手と CPU の強さは、CPU との対局と同じように選べます（オンラインの CPU は「ふつう」、先手は「協力の先手」で選びます）。</p>
+            <p>オンラインで片方が部屋を出ると、その人の代わりを CPU が続けます。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい：ときどき相手の四を見落とします。ふつう：四の連続で勝てる筋と、3手先まで読みます。つよい：長い四の連続と6手先まで読み、相手の勝ち筋を残しません。「おまかせ」では、先手（黒）をくじで決めます。</p>`;
     }
@@ -503,6 +549,13 @@ export default class UI {
         return this.view.players[seat].name;
     }
 
+    // 協力で、次に打つ人の呼び方（相手の番・対戦では null）。オンラインの自分は「あなた」
+    turnName(view) {
+        const coop = view.coop;
+        if (!coop || coop.turn === null) return null;
+        return this.controller?.isOnline && coop.turn === coop.you ? 'あなた' : coop.names[coop.turn];
+    }
+
     renderPlayers(view) {
         const named = view.players.some(p => p.isCPU);
         $('#players').classList.toggle('timed', Boolean(view.clock));
@@ -514,53 +567,21 @@ export default class UI {
             const thinking = active && view.players[seat].isCPU;
             const won = view.over && view.winner === seat;
             const name = named ? this.nameOf(seat) : COLOR_NAME[color];
-            const sub = color === 1 ? '先手' : '後手';
+            const turnName = active ? this.turnName(view) : null;
+            const sub = turnName ? `${turnName}の番` : color === 1 ? '先手' : '後手';
             const clock = view.clock ? `<span class="clock" data-clock-seat="${seat}"></span>` : '';
             return `<div class="player ${active ? 'active' : ''} ${thinking ? 'thinking' : ''} ${won ? 'won' : ''}" data-seat="${seat}">
-                ${stoneSvg(color)}<span class="who"><span class="name">${escapeHtml(name)}</span><span class="sub">${sub}</span></span>${clock}</div>`;
+                ${stoneSvg(color)}<span class="who"><span class="name">${escapeHtml(name)}</span><span class="sub">${escapeHtml(sub)}</span></span>${clock}</div>`;
         }).join('');
         this.updateClocks();
     }
 
     // ---- 持ち時間 ----
 
-    // 時計の今の時刻（オンラインはサーバーの時刻に合わせる）
-    clockNow() {
-        const c = this.controller;
-        if (!c) return Date.now();
-        return c.isOnline ? c.net.serverNow() : c.clockNow();
-    }
-
     // 時計の数字だけを描き直す。手番の時計は、手番が始まった時刻からの経過を引いて出す
     updateClocks() {
         const v = this.view;
-        if (!v?.clock || !this.controller) return;
-        const { config, sides, running, startedAt } = v.clock;
-        const elapsed = running !== null && startedAt !== null ? Math.max(0, this.clockNow() - startedAt) : 0;
-        let runningRead = null;
-        document.querySelectorAll('[data-clock-seat]').forEach(el => {
-            const seat = Number(el.dataset.clockSeat);
-            const read = reading(config, sides[seat], seat === running ? elapsed : 0);
-            if (seat === running) runningRead = read;
-            const text = read.byoyomi && read.periods > 0 ? `${formatClock(read.shown)}×${read.periods}` : formatClock(read.shown);
-            if (el.textContent !== text) el.textContent = text;
-            el.classList.toggle('running', seat === running && !v.over);
-            el.classList.toggle('low', !v.over && isLow(read) && (seat === running || read.total === 0));
-            el.classList.toggle('paused', seat === running && Boolean(v.clockPaused));
-        });
-        if (running === null || v.over || !runningRead) return;
-        // 自分の時計（2人で遊ぶときは手番の人の時計）が残り10秒になったら、手番ごとに1回知らせる
-        const mine = v.twoPlayers || running === v.you;
-        const key = `${v.moveNumber}:${running}:${startedAt}`;
-        if (mine && isLow(runningRead) && runningRead.total > 0 && this.lowWarned !== key) {
-            this.lowWarned = key;
-            music.play('notify');
-        }
-        // オンラインで時計が0になったら、サーバーに時間切れを確かめてもらう（相手が操作しないときも終わるように）
-        if (this.controller.isOnline && runningRead.total === 0 && Date.now() - this.lastFlagPing >= FLAG_PING_MS) {
-            this.lastFlagPing = Date.now();
-            this.controller.net.ping();
-        }
+        paintClocks(v, this.controller, this, () => music.play('notify'), v?.moveNumber);
     }
 
     renderBoard() {
@@ -578,10 +599,16 @@ export default class UI {
         $('#blind-toggle').setAttribute('aria-pressed', String(this.settings.blind));
         const parts = [this.baseCache?.size === size ? this.baseCache.svg : this.cacheBase(size)];
         const last = v.lastMove?.sq ?? -1;
+        if (v.field === 'torus') parts.push(wrapMarks(size));
+        v.board.forEach((c, sq) => {
+            if (c !== HOLE) return;
+            const [x, y] = pointXY(sq, size);
+            parts.push(`<rect class="hole" x="${x - 0.4}" y="${y - 0.4}" width="0.8" height="0.8" rx="0.16"/>`);
+        });
         const fading = blind || v.over ? [] : (v.vanishNext ?? []).filter(sq => sq !== null);
         if (!blind) {
             v.board.forEach((c, sq) => {
-                if (c) parts.push(stoneAt(sq, size, c, [anim?.sq === sq ? 'drop' : '', fading.includes(sq) ? 'fading' : ''].join(' ').trim()));
+                if (c && c !== HOLE) parts.push(stoneAt(sq, size, c, [anim?.sq === sq ? 'drop' : '', fading.includes(sq) ? 'fading' : ''].join(' ').trim()));
             });
             fading.forEach(sq => {
                 const [x, y] = pointXY(sq, size);
@@ -601,13 +628,16 @@ export default class UI {
         // 五連
         const line = v.result?.line;
         if (line?.length) {
-            const [x1, y1] = pointXY(line[0], size);
-            const [x2, y2] = pointXY(line.at(-1), size);
             line.forEach(sq => {
                 const [x, y] = pointXY(sq, size);
                 parts.push(`<circle class="win-stone" cx="${x}" cy="${y}" r="0.44" stroke-width="0.07"/>`);
             });
-            parts.push(`<line class="win-line" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="0.14"/>`);
+            // 隣り合う点だけを線で結ぶ（端をまたぐところは切る）
+            for (let i = 1; i < line.length; i++) {
+                const [x1, y1] = pointXY(line[i - 1], size);
+                const [x2, y2] = pointXY(line[i], size);
+                if (Math.abs(x1 - x2) <= 1 && Math.abs(y1 - y2) <= 1) parts.push(`<line class="win-line" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="0.14"/>`);
+            }
         }
         // 仮に置いた石と十字の線／マウスの下の薄い石
         if (this.pending !== null) {
@@ -641,7 +671,7 @@ export default class UI {
         const v = this.view;
         const el = $('#status');
         if (v.over) {
-            el.textContent = `${resultText({ result: v.result })}・${v.moveNumber}手${variantSuffix(v.variant)}`;
+            el.textContent = `${resultText({ result: v.result })}・${v.moveNumber}手${variantSuffix(v.variant)}${fieldSuffix(v.field)}`;
             return;
         }
         if (this.pending !== null) {
@@ -649,15 +679,16 @@ export default class UI {
             return;
         }
         const last = v.lastMove;
+        const turnName = this.turnName(v);
         if (!last) {
-            el.textContent = v.myTurn ? '黒から置きます' : '';
+            el.textContent = turnName ? `${turnName}の番です（黒から置きます）` : v.myTurn ? '黒から置きます' : '';
             return;
         }
         if (v.canSwap && v.myTurn) {
-            el.textContent = '打つか、「色を入れ替える」を選べます';
+            el.textContent = turnName ? `${turnName}の番：打つか、色を入れ替えます` : '打つか、「色を入れ替える」を選べます';
             return;
         }
-        el.innerHTML = `${v.variant && v.variant !== 'standard' ? `<span>${VARIANTS[v.variant].name}</span>` : ''}${v.swapped ? '<span>入れ替え済み</span>' : ''}<span>${v.moveNumber}手</span><span class="side">${stoneSvg(v.colors[last.seat])}<b>${sqName(last.sq, v.size)}</b></span>${this.hidden() ? '<span>目隠し</span>' : ''}`;
+        el.innerHTML = `${turnName ? `<span class="turn-name">${escapeHtml(turnName)}の番</span>` : ''}${v.variant && v.variant !== 'standard' ? `<span>${VARIANTS[v.variant].name}</span>` : ''}${v.field && v.field !== 'plain' ? `<span>${FIELDS[v.field].name}</span>` : ''}${v.swapped ? '<span>入れ替え済み</span>' : ''}<span>${v.moveNumber}手</span><span class="side">${stoneSvg(v.colors[last.seat])}<b>${sqName(last.sq, v.size)}</b></span>${this.hidden() ? '<span>目隠し</span>' : ''}`;
     }
 
     renderActions(view) {
@@ -724,7 +755,7 @@ export default class UI {
 
     showHint() {
         if (!this.canPlay() || this.controller?.isOnline) return;
-        const command = suggest(this.controller.game, this.view.you);
+        const command = suggest(this.controller.game, this.view.coop?.you ?? this.view.you);
         if (!command) return;
         music.play('select');
         if (command.type === 'swap') this.toast('色を入れ替えるのがおすすめです');
@@ -749,10 +780,11 @@ export default class UI {
         const r = v.result;
         const twoPlayers = v.players.every(p => !p.isCPU) && !this.controller?.isOnline;
         const title = r.winner === null ? '引き分け'
+            : v.coop ? (r.winner === 0 ? 'ふたりの勝ち' : 'ふたりの負け')
             : twoPlayers ? `${COLOR_NAME[r.color]}の勝ち`
                 : r.winner === v.you ? 'あなたの勝ち' : `${this.nameOf(r.winner)}の勝ち`;
         $('#result-title').textContent = title;
-        $('#result-sub').textContent = `${resultText({ result: r })}・${v.moveNumber}手${variantSuffix(v.variant)}`;
+        $('#result-sub').textContent = `${resultText({ result: r })}・${v.moveNumber}手${variantSuffix(v.variant)}${fieldSuffix(v.field)}`;
         $('#result').showModal();
     }
 

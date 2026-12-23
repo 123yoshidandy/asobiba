@@ -257,11 +257,11 @@ export default class UI {
         const raw = this.savedGame();
         if (!raw) return;
         save('save', null);
-        if (!raw.commands.length) return;
+        if (raw.recorded || (!raw.commands.length && !raw.moved)) return;
         // 壊れた保存でも、止まらずに新しいゲームへ進む
         let piles;
         try { piles = replay({ seed: raw.seed, commands: raw.commands }).piles.length; } catch { return; }
-        recordGame(this.stats, { won: false, piles, hints: Number(raw.hints) || 0 });
+        recordGame(this.stats, { won: false, piles: Math.min(piles, raw.fewest ?? piles), hints: Number(raw.hints) || 0 });
         save('stats', this.stats);
         recordResult({ game: GAME, id: `${GAME}-${raw.id ?? raw.seed}`, outcome: 'loss' });
     }
@@ -301,7 +301,7 @@ export default class UI {
         const raw = this.savedGame();
         if (!raw) return this.refreshTitle();
         this.showGame();
-        this.begin({ seed: raw.seed, id: raw.id ?? `${raw.seed}`, elapsed: Number(raw.elapsed) || 0, hints: Number(raw.hints) || 0 }, raw.commands, false);
+        this.begin({ seed: raw.seed, id: raw.id ?? `${raw.seed}`, elapsed: Number(raw.elapsed) || 0, hints: Number(raw.hints) || 0, recorded: raw.recorded === true, moved: raw.moved === true, fewest: raw.fewest }, raw.commands, false);
     }
 
     begin(session, commands, deal) {
@@ -399,7 +399,7 @@ export default class UI {
             s.elapsed = this.elapsedNow();
             this.timerSince = performance.now();
         }
-        save('save', { seed: s.seed, id: s.id, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints });
+        save('save', { seed: s.seed, id: s.id, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints, ...(s.fewest && { fewest: s.fewest }), ...(s.recorded && { recorded: true }), ...(s.moved && { moved: true }) });
     }
 
     updateInfo() {
@@ -470,8 +470,17 @@ export default class UI {
         if (!s || this.locked || s.online) return;
         this.cancelResult?.();
         this.closeDialogs();
-        this.abandonSave();
-        this.begin({ seed: s.seed, id: `${s.seed}-${Date.now().toString(36)}`, elapsed: 0, hints: 0 }, [], true);
+        if (s.done) {
+            // 上がったあとのやり直しは、記録に入れない新しい回として始める
+            this.begin({ seed: s.seed, id: `${s.seed}-${Date.now().toString(36)}`, elapsed: 0, hints: 0, recorded: true }, [], true);
+            return;
+        }
+        // 結果が付く前のやり直しは、同じ1回の続き（手を動かしていれば、やめたときに負けに数える。残した山の最少も持ち越す）
+        if (this.game.commands.length) {
+            s.moved = true;
+            s.fewest = Math.min(s.fewest ?? Infinity, this.game.piles.length);
+        }
+        this.begin(s, [], true);
     }
 
     shake(card) {
@@ -562,9 +571,10 @@ export default class UI {
         this.stopTimer();
         s.done = true;
         const ms = Math.round(s.elapsed);
-        const best = recordGame(this.stats, { won: true, piles: 1, ms, hints: s.hints });
+        // 上がったあとのやり直しは、記録に入れない
+        const best = s.recorded ? {} : recordGame(this.stats, { won: true, piles: 1, ms, hints: s.hints });
         save('save', null);
-        recordResult({ game: GAME, id: `${GAME}-${s.id}`, outcome: 'win' });
+        if (!s.recorded) recordResult({ game: GAME, id: `${GAME}-${s.id}`, outcome: 'win' });
         save('stats', this.stats);
         music.play('win');
         this.updateActions();

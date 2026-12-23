@@ -14,6 +14,7 @@
  */
 
 import { RED, WHITE, SIZES, DEFAULT_SIZE, colorOf, initialBoard, moveError, played, hasMove, coordName, normalizeSize } from './rules.js';
+import { withClock } from './clock-kit.js';
 
 export const PLAYERS = 2;
 const MAX_LOGS = 500;
@@ -21,7 +22,7 @@ const MAX_EVENTS = 150;
 
 export const COMMAND_FIELDS = { move: ['from', 'to', 'arrow'] };
 
-export default class Game {
+class Game {
     // players: [{ name, isCPU, cpuLevel }]（朱が先手。朱の席は options.firstSeat、既定は席0。盤の大きさは options.size（8 か 10。既定 10））
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
@@ -132,3 +133,6 @@ export default class Game {
 }
 
 export { RED, WHITE, SIZES };
+
+// 持ち時間（options.clock。clock-kit.js）。時間切れは、手番の側の負け
+export default withClock(Game);

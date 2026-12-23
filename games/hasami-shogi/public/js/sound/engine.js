@@ -1,4 +1,4 @@
-// packages/sound 0.5.1 からコピーしたファイル。ここでは直さず、packages/sound で直してから同期する
+// packages/sound 0.6.0 からコピーしたファイル。ここでは直さず、packages/sound で直してから同期する
 /**
  * ゲームの BGM と効果音の再生エンジン（packages/sound）
  * 音は Web Audio API でその場で合成する（音声ファイルも鳴らせる）。曲と効果音は、各ゲームのデータ（sound/bgm.js）で書く
@@ -6,6 +6,8 @@
  * 普通の <script> で読み込むと window.Sound になる。ES モジュールからは engine.mjs を import する
  *
  * 使い方:
+ *   ゲームの music.js は Sound.setupGameMusic({ library, storageKey, bgm }) の1回で済む（下の createPlayer・setup・playBgm と、ボタンの組み込みをまとめたもの）
+ *
  *   import Sound from './sound/engine.mjs';
  *   import './sound/effects.js'; // 共通の効果音（Sound.register('common', { effects })）
  *   import './sound/bgm.js';     // Sound.register('<ゲーム>', { songs, effects })
@@ -24,7 +26,7 @@
 (function () {
     'use strict';
 
-    const VERSION = '0.5.1';
+    const VERSION = '0.6.0';
     const LOOKAHEAD_SEC = 0.35;   // BGM は、この先の分まで前もって予約する
     const SCHEDULE_MS = 60;       // 予約を確かめる間隔
     const UNLOCK_EVENTS = ['pointerdown', 'touchend', 'click', 'keydown'];
@@ -2016,12 +2018,41 @@
         return Array.from({ length: count }, () => text).join(separator);
     }
 
+    // ゲームの「サウンド」のボタン（.sound-toggle）を、プレイヤーの ON/OFF につなぐ。
+    // 表示（aria-pressed。チェックボックスなら checked）を合わせ、あとから描かれたボタンにも合わせる
+    function bindToggle(player) {
+        const sync = (settings = player.getSettings()) => {
+            const on = settings.bgm || settings.effects;
+            document.querySelectorAll('.sound-toggle').forEach(button => {
+                if (button.type === 'checkbox') button.checked = on;
+                else if (button.getAttribute('aria-pressed') !== String(on)) button.setAttribute('aria-pressed', String(on));
+            });
+        };
+        document.addEventListener('click', event => {
+            if (event.target.closest('.sound-toggle')) player.toggleAll();
+        });
+        player.onChange(sync);
+        sync();
+        new MutationObserver(() => sync()).observe(document.body, { childList: true, subtree: true });
+    }
+
+    // ゲームの音を始める：プレイヤーを作り、BGM を流し、ボタンをつなぐ。options は createPlayer に渡す。作ったプレイヤーを返す
+    function setupGameMusic({ bgm = null, ...options }) {
+        const player = Sound.createPlayer(options); // 差し替えられるように、Sound の上のものを呼ぶ（画面の検査が使う）
+        player.setup();
+        if (bgm) player.playBgm(bgm);
+        bindToggle(player);
+        return player;
+    }
+
     const Sound = {
         version: VERSION,
         register,
         library,
         commonLibrary: COMMON_LIBRARY,
         createPlayer,
+        bindToggle,
+        setupGameMusic,
         compileSong,
         renderSong,
         renderEffect,

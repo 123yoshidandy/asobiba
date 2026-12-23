@@ -47,7 +47,7 @@ describe('オンライン対戦（ネフタフル）', () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['せめて', 'まもりて']);
         await a.send('setSettings', { settings: { size: '9' } });
-        expect(b.last('lobby').settings).toEqual({ size: '9' });
+        expect(b.last('lobby').settings).toEqual({ size: '9', level: 'normal', clock: 'none' });
         await a.send('start');
         const first = a.last('state').view.attackerSeat === 0 ? a : b;
         const second = first === a ? b : a;

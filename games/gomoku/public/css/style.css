@@ -314,6 +314,11 @@ dialog .link { align-self: center; padding: 2px 8px; }
 .title-bar .icon-btn:focus-visible, .title-bar .portal-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 @media (max-height: 700px) { #screen-title:not([hidden]) { overflow-y: auto; justify-content: safe center; touch-action: pan-y; } }
 
+/* 盤の形：穴と、端がつながる盤の点線 */
+.board .hole { fill: #2b1d0c; stroke: rgba(255, 240, 200, .35); stroke-width: .05; }
+.board .wrap-lines { stroke: #3a2a14; fill: none; }
+.segmented button:disabled { opacity: .35; }
+
 /* title-size（タイトル画面の見出し・開始ボタン・上部バーの寸法。全ゲーム共通の書き方） */
 #screen-title h1[data-title-size="l"] { font-size: clamp(28px, min(11.3vw, 7dvh), 44px); }
 #screen-title h1[data-title-size="m"] { font-size: clamp(24px, min(8.7vw, 6dvh), 34px); }

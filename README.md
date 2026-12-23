@@ -76,7 +76,7 @@ node scripts/build-site.mjs   # _site/ に集める（_site/<名前>/ と、ゲ�
 
 オンライン対戦のあるゲームは、`games/<名前>/server/src/` に、ゲームの定義（`game-definition.js`）を持ちます。前から単独で公開していた7本は、1ゲームだけを受け持つ入口（`handler.js`）も持ちます。サーバーは全ゲームで1つ（スタック `web-games-online`、東京リージョン）で、直下の `server/`（AWS SAM。API Gateway の WebSocket・Lambda・DynamoDB）が、つながったゲームの定義を読み込みます。
 
-- 作りと決まりは [docs/online.md](docs/online.md)、サーバーを1つにまとめた経緯と AWS の手順は [docs/server-merge.md](docs/server-merge.md)、部品の仕様は [packages/netplay-kit/README.md](packages/netplay-kit/README.md)
+- 作りと決まりは [docs/online.md](docs/online.md)、サーバーの仕組みと AWS の手順は [docs/server-merge.md](docs/server-merge.md)、部品の仕様は [packages/netplay-kit/README.md](packages/netplay-kit/README.md)
 - 前から単独のリポジトリで公開していた7本（dominion・katan・lucky-numbers・mine-blocks・panel-de-pon・pokemon-card-game・wordle）も、ここに入っています。保存の名前（localStorage）は、もとの公開先と同じです（新しい公開先には、もとのデータは引き継がれません）。この7本の `games/<名前>/server/` には、まとめる前のスタック用の `template.yaml`・`samconfig.toml` と、1ゲームだけの `dev-server.js` が残っています。今の配備は、下の1つのスタックです
 
 ### サーバーのスクリプト

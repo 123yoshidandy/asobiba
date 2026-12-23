@@ -40,6 +40,21 @@ export const normalizeLevel = createNormalizeLevel();
 
 読み替えの順は、今の id → 読み替え表 → `normal`。読み替え先が知らない id なら、作るときに例外にする。
 
+## オンラインのロビーの欄
+
+部屋の設定で強さを選べるようにするには、画面とサーバーを組で書く。
+
+```js
+// public/js の NetplayLobby を作る所
+import { cpuLevelSetting } from './cpu-levels.js';
+settings: [cpuLevelSetting()],
+
+// server/src/game-definition.js（netplay-kit の README の「CPU の強さの設定」）
+const level = levelSettings(normalizeLevel);
+```
+
+`cpuLevelSetting({ key, label, labels, extraIds })` は、どれも省略できる。ゲーム固有の強さの名前は `labels` で、3つ以外の id は `extraIds` で渡す。画面の名前は `CPU_LEVEL_LABELS`。
+
 ## 写しを持たないゲーム
 
 - puzzle-kit を使う14本：`cpu-player.js` が puzzle-kit の写し（`packages/puzzle-kit/client/js/cpu-player.js`）なので、そちらに同じ定義がある

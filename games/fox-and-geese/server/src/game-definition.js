@@ -10,29 +10,35 @@
 
 import Game, { PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
+import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
 import { normalizeVariant, normalizeGeese, VARIANTS, GEESE_COUNTS } from '../../public/js/rules.js';
-import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
+import { levelSettings } from 'netplay-kit/server/level-settings.js';
+import { withClockDefinition, FISCHER_PRESETS } from '../../public/js/clock-kit.js';
 
 const GEESE_VALUES = GEESE_COUNTS.map(String);
 
-export default {
-    minPlayers: PLAYERS,
-    maxPlayers: PLAYERS,
-    allowCpu: true,
-
-    settings: {
+// ロビーの設定（CPU の強さは levelSettings が足す）
+const level = levelSettings(normalizeLevel, {
+    base: {
         defaults: () => ({ variant: 'ortho', geese: '15' }),
         validate: (patch, current) => ({
             variant: VARIANTS.includes(patch?.variant) ? patch.variant : current?.variant ?? 'ortho',
             geese: GEESE_VALUES.includes(String(patch?.geese)) ? String(patch.geese) : current?.geese ?? '15'
         })
-    },
+    }
+});
 
-    // 部屋の CPU は「ふつう」で打つ。乱数は使わない
+const definition = {
+    minPlayers: PLAYERS,
+    maxPlayers: PLAYERS,
+    allowCpu: true,
+
+    settings: level,
+
+    // 部屋の CPU の強さは、ロビーで選ぶ。乱数は使わない
     // 先手（きつね）の席は beginMatch が決めた firstSeat（毎回ランダム）。席順は変えない
     create: ({ players, settings, firstSeat }) => new Game(
-        players.map(p => ({ ...p, cpuLevel: p.isCPU ? 'normal' : null })),
+        level.players(players, settings),
         { firstSeat: firstSeat ?? 0, variant: normalizeVariant(settings?.variant), geese: normalizeGeese(settings?.geese) }
     ),
 
@@ -70,7 +76,10 @@ export default {
         progress: (game) => game.commands.length
     },
 
-    // 対戦中に部屋を出た人の席は、CPU（ふつう）が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
+    // 対戦中に部屋を出た人の席は、CPU（ロビーで選んだ強さ）が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
     // 切断は戻ってくるかもしれないので待つ
-    onPlayerGone: cpuTakesOver({ cpuLevel: 'normal' })
+    onPlayerGone: level.takeover()
 };
+
+// ロビーの設定に持ち時間を足し、サーバーの時計で判定する（clock-kit.js）
+export default withClockDefinition(definition, FISCHER_PRESETS);

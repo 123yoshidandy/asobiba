@@ -511,6 +511,12 @@ dialog h2:focus-visible { outline: none; }
 .title-bar .icon-btn:focus-visible, .title-bar .portal-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 @media (max-height: 700px) { #screen-title:not([hidden]) { overflow-y: auto; justify-content: safe center; touch-action: pan-y; } }
 
+/* 狭い画面：上の帯にボタンが並ぶので、ボタンを詰めて、ラウンドの表示を広げる */
+@media (max-width: 420px) {
+    .topbar { gap: 3px; }
+    .topbar .icon-btn { width: 31px; }
+}
+
 /* title-size（タイトル画面の見出し・開始ボタン・上部バーの寸法。全ゲーム共通の書き方） */
 #screen-title h1[data-title-size="l"] { font-size: clamp(28px, min(11.3vw, 7dvh), 44px); }
 #screen-title h1[data-title-size="m"] { font-size: clamp(24px, min(8.7vw, 6dvh), 34px); }

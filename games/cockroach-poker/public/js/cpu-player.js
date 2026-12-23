@@ -14,7 +14,7 @@
  * やさしい：1割ほどだけふつうの手を打ち、あとは出せる手からでたらめに選ぶ（見える範囲の手は必ず合法）
  */
 
-import { createRandom } from './random.js';
+import { createRandom, hashSeed } from './random.js';
 import { createGameView } from './game-view.js';
 import { KIND_ORDER, COPIES } from './kinds.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
@@ -80,9 +80,7 @@ export const cpuRandom = (game, seat) => createRandom((game.cpuSalt ^ Math.imul(
 // rand を渡さないときの迷い。見えている局面から作るので、同じ局面なら同じ手を選ぶ
 function viewRandom(view) {
     const s = JSON.stringify(view);
-    let h = 2166136261;
-    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-    return createRandom(h >>> 0);
+    return createRandom(hashSeed(s));
 }
 
 // ヒント：自分が操作する番に、CPU（ふつう）が選ぶ操作。ビュー（自分に見えるもの）だけで決める

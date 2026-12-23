@@ -44,6 +44,12 @@ describe('launchChrome の片付け', () => {
         expect(fs.readdirSync(tmp)).toEqual([]);
     });
 
+    it('port: 0 なら、Chrome が選んだポートにつなぐ', async () => {
+        const chrome = await launchChrome({ port: 0, chromePath: fakeChrome });
+        await chrome.close();
+        expect(fs.readdirSync(tmp)).toEqual([]);
+    });
+
     it('SIGTERM で止まらない Chrome は、killTimeout のあとに SIGKILL で止める', async () => {
         process.env.FAKE_CHROME_IGNORE_TERM = '1';
         const chrome = await launchChrome({ port: 9365, chromePath: fakeChrome, killTimeout: 300 });

@@ -14,7 +14,6 @@
 //   node scripts/layout-check.mjs --report <フォルダ>      分けて流した results.json を集めて、表を出す
 // 結果は --out のフォルダ（省くと一時フォルダ）の results.json・results.md と、失敗した画面の PNG。失敗があれば終了コード1
 import { readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync, mkdtempSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { join, dirname, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -93,53 +92,6 @@ function resolveFile(pathname, site) {
 
 // ポートは OS に選ばせる（ほかのセッションの配信や、8080 とぶつからない）
 const startServer = (site) => startStaticServer((pathname) => resolveFile(pathname, site));
-
-// 空いているポートを OS に選ばせる（Chrome のデバッグ用。launchChrome は使われているポートを断る）
-const freePort = () => new Promise((resolve, reject) => {
-    const probe = createServer();
-    probe.once('error', reject);
-    probe.listen(0, '127.0.0.1', () => {
-        const { port } = probe.address();
-        probe.close(() => resolve(port));
-    });
-});
-
-// ---- DevTools Protocol（launchChrome の接続はコンソールしか受け取らないので、例外と通信のイベントを受ける接続を別に持つ）
-
-async function connect(port) {
-    const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
-    const ws = new WebSocket(webSocketDebuggerUrl);
-    await new Promise((resolve, reject) => {
-        ws.addEventListener('open', resolve);
-        ws.addEventListener('error', () => reject(new Error('Chrome につなげませんでした')));
-    });
-    let nextId = 0;
-    const pending = new Map();
-    const listeners = new Map(); // sessionId → (method, params) を受け取る関数
-    ws.addEventListener('message', (event) => {
-        const message = JSON.parse(event.data);
-        if (message.id && pending.has(message.id)) {
-            const { resolve, reject } = pending.get(message.id);
-            pending.delete(message.id);
-            if (message.error) reject(new Error(`${message.error.message}`));
-            else resolve(message.result);
-        } else if (message.method && message.sessionId) {
-            listeners.get(message.sessionId)?.(message.method, message.params);
-        }
-    });
-    const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
-        const id = ++nextId;
-        pending.set(id, { resolve, reject });
-        ws.send(JSON.stringify({ id, method, params, sessionId }));
-    });
-    // 閉じ終わるのを待つ（先に Chrome を止めると、閉じる手続きの返事が来ず、node が 30 秒ほど終わらない）
-    const close = () => new Promise((resolve) => {
-        ws.addEventListener('close', resolve);
-        setTimeout(resolve, 2000);
-        ws.close();
-    });
-    return { send, listeners, close };
-}
 
 // ---- ページの中で動かす関数（toString して送る。外の変数は使えない）
 
@@ -363,7 +315,7 @@ const call = (fn, ...args) => `(${fn.toString()})(${args.map((arg) => JSON.strin
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function checkOne(cdp, baseUrl, config, sizeName, { out, timeout, infoOnly }) {
+async function checkOne(chrome, baseUrl, config, sizeName, { out, timeout, infoOnly }) {
     const size = SIZES[sizeName];
     const started = Date.now();
     const issues = [];
@@ -371,7 +323,7 @@ async function checkOne(cdp, baseUrl, config, sizeName, { out, timeout, infoOnly
     const found = {}; // 見つけた主要な要素（どの要素で判定したかを、あとで確かめるため）
     let audio = null;
     const problems = { console: [], requests: [] };
-    const { browserContextId } = await cdp.send('Target.createBrowserContext', { disposeOnDetach: true });
+    const { browserContextId } = await chrome.cdp('Target.createBrowserContext', { disposeOnDetach: true });
     let sessionId = null;
     let phase = 'title';
     const deadline = started + timeout;
@@ -379,7 +331,7 @@ async function checkOne(cdp, baseUrl, config, sizeName, { out, timeout, infoOnly
 
     const evaluate = async (expression, label = '') => {
         const result = await Promise.race([
-            cdp.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, sessionId),
+            chrome.cdp('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, sessionId),
             sleep(remaining()).then(() => { throw new Error(`時間切れ（${timeout / 1000} 秒）${label}`); })
         ]);
         if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
@@ -397,14 +349,14 @@ async function checkOne(cdp, baseUrl, config, sizeName, { out, timeout, infoOnly
         const point = await evaluate(call(markedCenter, role, index));
         if (!point) return false;
         for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
-            await cdp.send('Input.dispatchMouseEvent', { type, x: point.x, y: point.y, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 }, sessionId);
+            await chrome.cdp('Input.dispatchMouseEvent', { type, x: point.x, y: point.y, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 }, sessionId);
         }
         return true;
     };
     const shoot = async (name) => {
         if (infoOnly || !out) return;
         const file = `${config.game}-${sizeName}-${name}.png`;
-        const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' }, sessionId);
+        const { data } = await chrome.cdp('Page.captureScreenshot', { format: 'png' }, sessionId);
         writeFileSync(join(out, file), Buffer.from(data, 'base64'));
         shots.push(file);
     };
@@ -420,11 +372,11 @@ async function checkOne(cdp, baseUrl, config, sizeName, { out, timeout, infoOnly
 
     try {
         for (const message of config.errors) issues.push(issue('title', 'load', message));
-        const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank', browserContextId });
-        ({ sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true }));
+        const { targetId } = await chrome.cdp('Target.createTarget', { url: 'about:blank', browserContextId });
+        ({ sessionId } = await chrome.cdp('Target.attachToTarget', { targetId, flatten: true }));
         const requests = new Map();
         let loaded = false;
-        cdp.listeners.set(sessionId, (method, params) => {
+        chrome.listeners.set(sessionId, (method, params) => {
             if (method === 'Runtime.exceptionThrown') {
                 const d = params.exceptionDetails;
                 problems.console.push(`例外：${(d.exception?.description ?? d.text ?? '').split('\n')[0]}`);
@@ -442,19 +394,19 @@ async function checkOne(cdp, baseUrl, config, sizeName, { out, timeout, infoOnly
                 loaded = true;
             }
         });
-        await cdp.send('Page.enable', {}, sessionId);
-        await cdp.send('Runtime.enable', {}, sessionId);
-        await cdp.send('Network.enable', {}, sessionId);
-        await cdp.send('Network.setCacheDisabled', { cacheDisabled: true }, sessionId);
+        await chrome.cdp('Page.enable', {}, sessionId);
+        await chrome.cdp('Runtime.enable', {}, sessionId);
+        await chrome.cdp('Network.enable', {}, sessionId);
+        await chrome.cdp('Network.setCacheDisabled', { cacheDisabled: true }, sessionId);
         // 外への要求は止める（CI とオフラインで結果を同じにする。字体は代わりのもので描く）
-        await cdp.send('Network.setBlockedURLs', { urls: ['https://*', 'wss://*'] }, sessionId);
-        await cdp.send('Emulation.setDeviceMetricsOverride', { width: size.width, height: size.height, deviceScaleFactor: size.mobile ? 2 : 1, mobile: size.mobile }, sessionId);
-        if (size.mobile) await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }, sessionId);
-        await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }, sessionId);
-        await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true }, sessionId);
-        await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${installProbe.toString()})()` }, sessionId);
+        await chrome.cdp('Network.setBlockedURLs', { urls: ['https://*', 'wss://*'] }, sessionId);
+        await chrome.cdp('Emulation.setDeviceMetricsOverride', { width: size.width, height: size.height, deviceScaleFactor: size.mobile ? 2 : 1, mobile: size.mobile }, sessionId);
+        if (size.mobile) await chrome.cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }, sessionId);
+        await chrome.cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }, sessionId);
+        await chrome.cdp('Emulation.setFocusEmulationEnabled', { enabled: true }, sessionId);
+        await chrome.cdp('Page.addScriptToEvaluateOnNewDocument', { source: `(${installProbe.toString()})()` }, sessionId);
 
-        await cdp.send('Page.navigate', { url: `${baseUrl}/${config.game}/` }, sessionId);
+        await chrome.cdp('Page.navigate', { url: `${baseUrl}/${config.game}/` }, sessionId);
         const loadEnd = Date.now() + Math.min(15000, remaining());
         while (!loaded && Date.now() < loadEnd) await sleep(100);
         if (!loaded) throw new Error('読み込みが終わらない（15 秒）');
@@ -466,7 +418,7 @@ async function checkOne(cdp, baseUrl, config, sizeName, { out, timeout, infoOnly
             await evaluate(call(settle, 2000));
             const portalSnapshot = await evaluate(call(collectSnapshot, { ...size, selectors: config.selectors, roles: ['portal'] }));
             issues.push(...evaluateTitle(portalSnapshot, { roles: ['portal'] }).filter((item) => !['h-overflow', 'v-overflow'].includes(item.kind)));
-            await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }, sessionId);
+            await chrome.cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }, sessionId);
             await evaluate(`(() => { document.querySelectorAll('dialog[open]').forEach((d) => d.close()); return true; })()`);
             await evaluate(call(settle, 2000));
         }
@@ -523,8 +475,8 @@ async function checkOne(cdp, baseUrl, config, sizeName, { out, timeout, infoOnly
         issues.push(...takeErrors());
         try { await shoot(phase); } catch { /* 撮れなくても続ける */ }
     } finally {
-        if (sessionId) cdp.listeners.delete(sessionId);
-        await cdp.send('Target.disposeBrowserContext', { browserContextId }).catch(() => {});
+        if (sessionId) chrome.listeners.delete(sessionId);
+        await chrome.cdp('Target.disposeBrowserContext', { browserContextId }).catch(() => {});
     }
     return {
         game: config.game,
@@ -545,11 +497,11 @@ async function checkOne(cdp, baseUrl, config, sizeName, { out, timeout, infoOnly
 
 export const PORTAL_GAME = '一覧ページ';
 
-async function checkPortal(cdp, baseUrl, { timeout }) {
+async function checkPortal(chrome, baseUrl, { timeout }) {
     const started = Date.now();
     const issues = [];
     const problems = { console: [], requests: [] };
-    const { browserContextId } = await cdp.send('Target.createBrowserContext', { disposeOnDetach: true });
+    const { browserContextId } = await chrome.cdp('Target.createBrowserContext', { disposeOnDetach: true });
     let sessionId = null;
     let loaded = false;
     const requests = new Map();
@@ -560,7 +512,7 @@ async function checkPortal(cdp, baseUrl, { timeout }) {
     };
     const evaluate = async (expression) => {
         const result = await Promise.race([
-            cdp.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, sessionId),
+            chrome.cdp('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, sessionId),
             sleep(timeout).then(() => { throw new Error(`時間切れ（${timeout / 1000} 秒）`); })
         ]);
         if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
@@ -568,7 +520,7 @@ async function checkPortal(cdp, baseUrl, { timeout }) {
     };
     const open = async (path) => {
         loaded = false;
-        await cdp.send('Page.navigate', { url: `${baseUrl}${path}` }, sessionId);
+        await chrome.cdp('Page.navigate', { url: `${baseUrl}${path}` }, sessionId);
         const end = Date.now() + Math.min(15000, timeout);
         while (!loaded && Date.now() < end) await sleep(100);
         if (!loaded) throw new Error(`${path} の読み込みが終わらない（15 秒）`);
@@ -576,9 +528,9 @@ async function checkPortal(cdp, baseUrl, { timeout }) {
     };
     let phase = 'portal';
     try {
-        const target = await cdp.send('Target.createTarget', { url: 'about:blank', browserContextId });
-        ({ sessionId } = await cdp.send('Target.attachToTarget', { targetId: target.targetId, flatten: true }));
-        cdp.listeners.set(sessionId, (method, params) => {
+        const target = await chrome.cdp('Target.createTarget', { url: 'about:blank', browserContextId });
+        ({ sessionId } = await chrome.cdp('Target.attachToTarget', { targetId: target.targetId, flatten: true }));
+        chrome.listeners.set(sessionId, (method, params) => {
             if (method === 'Runtime.exceptionThrown') {
                 const d = params.exceptionDetails;
                 problems.console.push(`例外：${(d.exception?.description ?? d.text ?? '').split('\n')[0]}`);
@@ -599,7 +551,7 @@ async function checkPortal(cdp, baseUrl, { timeout }) {
             ['Page.enable', {}], ['Runtime.enable', {}], ['Network.enable', {}], ['Network.setCacheDisabled', { cacheDisabled: true }],
             ['Network.setBlockedURLs', { urls: ['https://*', 'wss://*'] }],
             ['Emulation.setDeviceMetricsOverride', { width: SIZES.portrait.width, height: SIZES.portrait.height, deviceScaleFactor: 2, mobile: true }]
-        ]) await cdp.send(method, params, sessionId);
+        ]) await chrome.cdp(method, params, sessionId);
 
         await open('/');
         take(phase);
@@ -619,24 +571,21 @@ async function checkPortal(cdp, baseUrl, { timeout }) {
         issues.push(issue(phase, 'load', error.message.split('\n')[0]));
         take(phase);
     } finally {
-        if (sessionId) cdp.listeners.delete(sessionId);
-        await cdp.send('Target.disposeBrowserContext', { browserContextId }).catch(() => {});
+        if (sessionId) chrome.listeners.delete(sessionId);
+        await chrome.cdp('Target.disposeBrowserContext', { browserContextId }).catch(() => {});
     }
     return { game: PORTAL_GAME, size: 'portrait', orientation: 'portrait', infoOnly: false, status: resultStatus(issues), issues, audio: null, found: {}, shots: [], ms: Date.now() - started };
 }
 
 // Chrome を起動してつなぐ。起動待ち（launchChrome の 10 秒）に間に合わないことが、CI で時々ある（#99）ので、
-// 「起動しませんでした」と「つなげませんでした」のときだけ、ポートを取り直して数回やり直す
+// 「起動しませんでした」と「つなげませんでした」のときだけ、数回やり直す
 const LAUNCH_ATTEMPTS = 3;
 async function startChrome() {
     for (let attempt = 1; ; attempt++) {
-        const port = await freePort();
-        let chrome = null;
         try {
-            chrome = await launchChrome({ port });
-            return { chrome, cdp: await connect(port) };
+            // ポートは Chrome に選ばせる。要求の時間の上限は、ゲームごとの持ち時間で見るので、接続の側では付けない
+            return await launchChrome({ port: 0, timeoutMs: 0 });
         } catch (error) {
-            await chrome?.close().catch(() => {});
             const retryable = /起動しませんでした|つなげませんでした/.test(error.message);
             if (!retryable || attempt >= LAUNCH_ATTEMPTS) throw error;
             console.warn(`Chrome の起動に失敗しました（${attempt}/${LAUNCH_ATTEMPTS} 回目）：${error.message}。やり直します`);
@@ -683,16 +632,15 @@ async function main() {
     const server = await startServer(site);
     const baseUrl = `http://127.0.0.1:${server.address().port}`;
     let chrome = null;
-    let cdp = null;
     const results = [];
     const started = Date.now();
     try {
-        ({ chrome, cdp } = await startChrome());
+        chrome = await startChrome();
         let next = 0;
         const worker = async () => {
             while (next < tasks.length) {
                 const task = tasks[next++];
-                const result = await checkOne(cdp, baseUrl, task.config, task.size, { out, timeout: options.timeout, infoOnly: task.infoOnly });
+                const result = await checkOne(chrome, baseUrl, task.config, task.size, { out, timeout: options.timeout, infoOnly: task.infoOnly });
                 results.push(result);
                 const reasons = result.issues.filter((item) => item.level === 'fail').map((item) => KINDS[item.kind]?.label ?? item.kind);
                 console.log(`${{ ok: 'OK  ', warn: '注意', fail: 'NG  ', info: '参考' }[result.status]} ${result.game} ${result.size}${reasons.length > 0 ? `：${[...new Set(reasons)].join('・')}` : ''}`);
@@ -701,13 +649,12 @@ async function main() {
         await Promise.all(Array.from({ length: Math.min(options.jobs, tasks.length) }, worker));
         // 一覧ページは1回だけ（分けて流すときは1つ目で）。ゲームを指定したときは、手元の確認なので省く
         if (site && (options.portalOnly || (options.games.length === 0 && (!options.shard || options.shard.index === 1)))) {
-            const result = await checkPortal(cdp, baseUrl, { timeout: options.timeout });
+            const result = await checkPortal(chrome, baseUrl, { timeout: options.timeout });
             results.push(result);
             const reasons = result.issues.filter((item) => item.level === 'fail').map((item) => item.message);
             console.log(`${{ ok: 'OK  ', fail: 'NG  ' }[result.status] ?? result.status} ${result.game}${reasons.length > 0 ? `：${reasons.join('・')}` : ''}`);
         }
     } finally {
-        await cdp?.close();
         await chrome?.close();
         // Chrome の keep-alive の接続が残っていると、close が待ち続ける
         server.closeAllConnections();

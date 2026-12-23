@@ -4,7 +4,7 @@
  * 押せる手の判定は、ビューから作った判定用のゲーム（Game.fromView）の commandError を使う（ルールの写しを持たない）
  */
 
-import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import Game, { MIN_PLAYERS, MAX_PLAYERS, END_REASONS } from './game.js';
 import {
     NEIGHBORS, OUTSIDE_CELLS, isInside, edgeKey, rowOf, colOf, roomOf, ROOM_NAMES, ROLES, ROLE, roleOf, LEVELS, MODES,
@@ -17,7 +17,7 @@ import * as Motion from './motion/motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 
 // オンラインのコントローラーを、画面が使うローカルの形（send(seat, command)・canControl(seat) など）に合わせる
 // オンラインでは自分の席だけを動かす。ヒント・待った・任せる・自動で終える処理はない
@@ -161,6 +161,10 @@ export default class UI {
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startWith(saved);
+            else {
+                notifyBrokenSave();
+                this.renderTitle();
+            }
         });
         $('open-help-title').addEventListener('click', () => this.openHelp());
         $('online-button').addEventListener('click', () => this.online.open());
@@ -175,7 +179,7 @@ export default class UI {
         $('blaze').querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.blaze === 'on') === this.settings.blaze));
         $('blaze-note').textContent = this.settings.blaze ? '手番の終わりの延焼が2回になる。難しい' : '延焼は1回（基本ルール）';
         $('level-row').classList.toggle('off', this.settings.mode !== 'experienced');
-        $('resume').hidden = !loadSavedGame();
+        $('resume').hidden = !peekSavedGame();
         $('online-button').hidden = !this.online.available;
     }
 

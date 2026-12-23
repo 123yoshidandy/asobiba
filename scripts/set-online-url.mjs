@@ -1,4 +1,4 @@
-// まとめたサーバー（web-games-online）の接続先を、リポジトリ直下の online-url.js の1か所に書く（docs/server-merge.md の「切り替えの順番」の7）
+// まとめたサーバー（web-games-online）の接続先を、リポジトリ直下の online-url.js の1か所に書く（docs/server-merge.md の「手で流すコマンド」）
 // 各ゲームの online-config.js は GAME だけで、配備先は js/netplay/netplay-lobby.js が、サイトの直下の online-url.js（build-site が写す）から読む。
 // ?game=<名前> は resolveOnlineServerUrl が付けるので、ここでは付けない
 // 記録の HTTP API の URL（DEPLOYED_STATS_URL）も、同じファイルに --stats で書く（js/netplay/user-stats.js が読む）

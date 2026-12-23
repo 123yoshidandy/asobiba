@@ -1,5 +1,5 @@
 # まとめたオンライン対戦のサーバー（スタック web-games-online）を、main への push で自動デプロイする（docs/server-merge.md）
-# netplay-kit の template/deploy-server.yml をもとに、次を変えた
+# しくみは次のとおり
 # - 動く条件：サーバーと、サーバーが読み込むゲームのロジックが変わったときだけ
 # - テスト：サーバーを守るものだけ（束ねたサーバーの読み込み・netplay-kit・変わったゲームの game-definition）
 #   画面を含むゲームの全部のテストは test.yml が流す。test.yml はデプロイを止めない（個人用のリポジトリなので、CI は知らせるだけ）

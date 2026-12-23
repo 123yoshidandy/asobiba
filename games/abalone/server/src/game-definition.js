@@ -12,9 +12,10 @@ import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn, PROFILES, normalizeLevel } from '../../public/js/cpu-player.js';
 import { LAYOUTS } from '../../public/js/rules.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
+import { withClockDefinition, FISCHER_PRESETS } from '../../public/js/clock-kit.js';
 
 
-export default {
+const definition = {
     minPlayers: PLAYERS,
     maxPlayers: PLAYERS,
     allowCpu: true,
@@ -69,3 +70,6 @@ export default {
     // 切断は戻ってくるかもしれないので待つ
     onPlayerGone: cpuTakesOver()
 };
+
+// ロビーの設定に持ち時間を足し、サーバーの時計で判定する（clock-kit.js）
+export default withClockDefinition(definition, FISCHER_PRESETS);

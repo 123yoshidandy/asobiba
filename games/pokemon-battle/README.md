@@ -52,6 +52,8 @@
 - 部屋を出た人の席は CPU が引き継ぐ（`onPlayerGone`）
 - `public/js/online-config.js` の `DEPLOYED_SERVER_URL` は空（サーバーにこのゲームを載せてデプロイしたら書く）
 
+CPU の強さ（やさしい・ふつう・つよい。はじめは「ふつう」）は、ロビーで選ぶ。抜けた席を引き継いだ CPU にも効く。
+
 ## 開発
 
 ```bash

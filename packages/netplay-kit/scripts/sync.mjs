@@ -27,7 +27,9 @@ const KIT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const GAMES_ROOT = path.resolve(KIT_ROOT, '../../games');
 export const LOCK_FILE = 'netplay-kit.lock.json';
 const SERVER_FILES = ['room-service.js', 'handler.js', 'dynamo-store.js', 'memory-store.js', 'dev-server.js', 'testing.js', 'router.js', 'game-name.js',
-    'stats.js', 'dynamo-stats-store.js', 'stats-handler.js', 'message-size.js'];
+    'stats.js', 'dynamo-stats-store.js', 'stats-handler.js', 'message-size.js', 'random.js'];
+// ほかの部品の本体をそのまま配るファイル（netplay-kit の側は、再輸出だけ）
+const SHARED = { 'server/random.js': '../random/src/random.js' };
 const CLIENT_FILES = ['netplay-client.js', 'netplay-client.mjs', 'netplay-lobby.js', 'user-stats.js'];
 
 // ===== 入口 =====
@@ -96,7 +98,7 @@ function sync(repo, args, dirty) {
     const header = `// netplay-kit ${version}（${commit}）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する\n`;
     const files = {};
     const copy = (sourceDir, names, targetDir) => names.forEach(name => {
-        const content = header + fs.readFileSync(path.join(KIT_ROOT, sourceDir, name), 'utf8');
+        const content = header + fs.readFileSync(path.join(KIT_ROOT, SHARED[`${sourceDir}/${name}`] ?? `${sourceDir}/${name}`), 'utf8');
         const target = path.posix.join(targetDir, name);
         fs.mkdirSync(path.join(repo, targetDir), { recursive: true });
         fs.writeFileSync(path.join(repo, target), content);

@@ -8,12 +8,17 @@ import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { runCpuStep, isCpuTurn, CPU_STYLES, normalizeLevel, suggest } from './cpu-player.js';
 import { createSeed } from './random.js';
-import * as storage from './storage.js';
+import { createSaveSlot } from './safe-storage.js';
 import * as Motion from './motion/motion.js';
 import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 export const CPU_STEP_DELAY_MS = 700; // CPU の手は1手ずつ間を置いて見せる
-const SAVE_KEY = 'save';
+// 「続きから」の保存（キーは storage.js の接頭辞を付けた名前）。再生できない保存は load() が <キー>.broken へよける
+const saveSlot = createSaveSlot('kingdomino.save', {
+    validate: (saved) => Array.isArray(saved?.players) && Array.isArray(saved.commands),
+    replay: (saved) => Game.replay(saved.players, { seed: saved.seed, ...saved.rules }, saved.commands),
+    persist: () => ({})
+});
 
 export default class LocalGameController {
     // CPU が進まないときに、次の予約をやめる
@@ -44,15 +49,12 @@ export default class LocalGameController {
 
     // 保存された途中経過（なければ null）
     static loadSaved() {
-        const saved = storage.load(SAVE_KEY);
-        if (!saved || !Array.isArray(saved.players) || !Array.isArray(saved.commands)) return null;
-        try {
-            Game.replay(saved.players, { seed: saved.seed, ...saved.rules }, saved.commands);
-            return saved;
-        } catch {
-            storage.remove(SAVE_KEY);
-            return null;
-        }
+        return saveSlot.load();
+    }
+
+    // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
+    static peekSaved() {
+        return saveSlot.peek();
     }
 
     getView() {
@@ -132,9 +134,9 @@ export default class LocalGameController {
 
     persist() {
         if (this.game.isOver) {
-            storage.remove(SAVE_KEY);
+            saveSlot.clear();
         } else {
-            storage.save(SAVE_KEY, { ...this.setup, commands: this.game.commands });
+            saveSlot.save(this.game, { ...this.setup, commands: this.game.commands });
         }
     }
 

@@ -6,6 +6,7 @@
  * ルール（日本将棋連盟の対局規定に合わせる）
  * - 席0が先手（▲、盤の下）、席1が後手（△）。先手から交互に1手ずつ指す
  * - 駒落ち（options.handicap と options.upper）：upper の席が上手で、駒を落として先に指す。呼び名は上手・下手、棋譜の印は上手が △
+ * - 初期配置のランダム（options.layout: 'random' と options.layoutSeed）：1段目の駒と角・飛の位置を seed で決め、両者を点対称に置く。駒落ちとは併用できない
  * - 成り（敵陣に入る・敵陣の中で動く・敵陣から出るとき。行き所のなくなる駒は必ず成る）、持ち駒を打つ
  * - 禁じ手：二歩、打ち歩詰め、行き所のない駒、王手の放置。指せない手は受け付けない（反則負けにはしない）
  * - 詰み：手番の側に指せる手がなければ負け
@@ -73,19 +74,24 @@ export default class Game {
     // options.clock：持ち時間の設定（clock.js。なければ時計なし）
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
-        const { clock, handicap, upper, ...rest } = options;
+        const { clock, handicap, upper, layout, layoutSeed, ...rest } = options;
         // 駒落ち（なければ平手。古い保存にはこの項目がない）
         this.handicap = handicap && handicap !== 'none' ? handicap : null;
         if (this.handicap && (!Object.hasOwn(HANDICAPS, this.handicap) || (upper !== 0 && upper !== 1))) throw new Error('駒落ちの指定が正しくありません');
         this.upper = this.handicap ? upper : null;
         if (this.handicap) Object.assign(rest, { handicap: this.handicap, upper });
+        // 初期配置のランダム（なければ通常の配置。古い保存にはこの項目がない）
+        this.layoutSeed = layout === 'random' ? layoutSeed : null;
+        if (layout === 'random' && (this.handicap || !Number.isInteger(layoutSeed) || layoutSeed < 0)) throw new Error('初期配置の指定が正しくありません');
+        if (this.layoutSeed !== null) Object.assign(rest, { layout, layoutSeed });
         const names = sideNames(this.upper);
         this.clockConfig = normalizeClock(clock);
         this.options = this.clockConfig ? { ...rest, clock: { ...this.clockConfig } } : rest;
         this.clock = this.clockConfig ? createClockSides(this.clockConfig) : null;
         this.turnStartedAt = null;  // 手番が始まった時刻（コントローラーとサーバーが入れる。記録には入れない）
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? names[id]), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
-        this.pos = this.handicap ? Position.handicap(this.handicap, this.upper) : Position.initial();
+        this.pos = this.handicap ? Position.handicap(this.handicap, this.upper)
+            : this.layoutSeed !== null ? Position.random(this.layoutSeed) : Position.initial();
         this.ply = 0;
         this.phase = 'play';
         this.winner = null;         // 勝った席（引き分けは null）

@@ -237,7 +237,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     will-change: transform;
 }
 .gem.selected .gem-svg { animation: pulse .7s ease-in-out infinite; }
-.gem.selected::after, .gem.cursor::after {
+.gem.selected::after {
     content: '';
     position: absolute;
     inset: 3%;
@@ -245,7 +245,6 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     border: 3px solid var(--accent);
     box-shadow: 0 0 10px rgba(255, 207, 106, .7);
 }
-.gem.cursor:not(.selected)::after { border-style: dashed; border-color: rgba(255, 255, 255, .8); box-shadow: none; }
 .gem.hint .gem-svg { animation: hint .55s ease-in-out infinite alternate; }
 .gem.hint::after { content: ''; position: absolute; inset: 3%; border-radius: 12px; border: 3px solid #fff; box-shadow: 0 0 12px rgba(255, 255, 255, .9); }
 .gem.pop .gem-svg { animation: pop .24s ease-in forwards; }

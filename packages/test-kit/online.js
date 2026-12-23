@@ -198,11 +198,29 @@ export function testOnline({ definition, suggest = null, pick = null, humans = 2
         it.runIf(Boolean(definition.spectatorView) && (definition.maxSpectators ?? 0) > 0)('観戦者には、観戦用のビューだけが届く', async () => {
             const server = createTestServer(definition, { seed });
             const clients = await startRoom(server);
+            const seats = clients.map((_, seat) => seat);
+            await playOut(server, clients, seats, 5);
             const watcher = server.connect();
             await watcher.send('join', { roomCode: clients.code, name: 'みる', spectate: true });
-            const view = watcher.last('state')?.view;
-            expect(view).toBeTruthy();
             expect(watcher.last('joined').seat).toBeNull();
-        });
+
+            // 届いた最後のビューが、今の局面の spectatorView と同じ（席のビューなど、ほかのものを送っていない）
+            const expectSpectatorView = async () => {
+                const room = await server.service.loadRoom(clients.code); // 部屋の定義も読み込む（lobbyState が使う）
+                const message = watcher.last('state');
+                expect(message?.view).toBeTruthy();
+                const stored = structuredClone(room.game);
+                const game = definition.restore ? definition.restore(stored, room) : stored;
+                const expected = definition.spectatorView(game, { since: message.since, room: server.service.lobbyState(room) });
+                expect(message.view).toEqual(JSON.parse(JSON.stringify(expected)));
+            };
+            await expectSpectatorView();
+            await playOut(server, clients, seats, 5);
+            await expectSpectatorView();
+
+            // 参加者のトークン（同じ席に戻るための鍵）は、観戦者に届かない
+            const received = JSON.stringify(watcher.messages);
+            for (const client of clients) expect(received).not.toContain(JSON.stringify(client.last('joined').token));
+        }, TIMEOUT_MS);
     });
 }

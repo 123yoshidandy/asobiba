@@ -5,21 +5,4 @@ import './sound/effects.js';
 import './sound/bgm.js';
 import game, { STORAGE_PREFIX } from './game.js';
 
-export const music = Sound.createPlayer({ library: game.id, storageKey: `${STORAGE_PREFIX}sound` });
-music.setup();
-music.playBgm(game.bgm);
-
-// ボタンの表示（aria-pressed）を ON/OFF に合わせる。あとから描かれたボタンにも合わせる
-function syncButtons(settings = music.getSettings()) {
-    const on = settings.bgm || settings.effects;
-    document.querySelectorAll('.sound-toggle').forEach(button => {
-        if (button.getAttribute('aria-pressed') !== String(on)) button.setAttribute('aria-pressed', String(on));
-    });
-}
-
-document.addEventListener('click', event => {
-    if (event.target.closest('.sound-toggle')) music.toggleAll();
-});
-music.onChange(syncButtons);
-syncButtons();
-new MutationObserver(() => syncButtons()).observe(document.body, { childList: true, subtree: true });
+export const music = Sound.setupGameMusic({ library: game.id, storageKey: `${STORAGE_PREFIX}sound`, bgm: game.bgm });

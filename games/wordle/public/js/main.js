@@ -3,7 +3,7 @@
  * 判定は logic.js、部屋と通信は online.js が行う
  */
 
-import { BLANK, MAX_ROWS, PLAY_VARIANTS, baseKana, boardCount, boardWidth, cycleVariant, dailySeed, evaluateGuess, jstDate, keyToLetter, maxRows, normalizeLetter, pickAnswers, shareText, strongerStatus, submitError, suggest, trimBlanks, usesBlank, variantResult } from './logic.js';
+import { BLANK, MAX_ROWS, PLAY_VARIANTS, baseKana, boardCount, boardWidth, cycleVariant, dailySeed, evaluateGuess, jstDate, maxRows, normalizeLetter, pickAnswers, shareText, strongerStatus, submitError, suggest, trimBlanks, usesBlank, variantResult } from './logic.js';
 import { resultMessage, setupOnline } from './online.js';
 import { music } from './music.js';
 import { recordResult } from './netplay/user-stats.js';
@@ -376,8 +376,6 @@ function setupKeyboard() {
             handleLetter(key);
         }
     });
-
-    document.addEventListener('keydown', handleKeyDown);
 }
 
 // キーボードの文字をモードに合わせる
@@ -408,22 +406,6 @@ function handleModifier() {
     });
     setTimeout(() => tiles.forEach(tile => tile.classList.remove('pop')), Motion.ms(100));
     music.play('select');
-}
-
-// キーボード入力の処理（入力欄に書いているときと、ダイアログを開いているときは受け付けない）
-function handleKeyDown(e) {
-    if (state.screen !== 'game' || e.target.closest?.('input') || document.querySelector('.modal:not(.hidden)')) return;
-
-    if (e.key === 'Enter') {
-        handleEnterKey();
-    } else if (e.key === 'Backspace' || e.key === 'Delete' || e.key === 'ArrowLeft') {
-        handleBackspace();
-    } else {
-        const letter = keyToLetter(state.mode, e.key);
-        if (!letter) return;
-        if (letter === BLANK) e.preventDefault(); // スペースで画面を送らない
-        handleLetter(letter);
-    }
 }
 
 // 文字入力の処理
@@ -952,9 +934,6 @@ function setupModal(modalId, closeId, ...openButtonIds) {
     document.getElementById(closeId).addEventListener('click', close);
     modal.addEventListener('click', (e) => {
         if (e.target === modal) close();
-    });
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') close();
     });
 }
 

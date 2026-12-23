@@ -2,6 +2,7 @@
 // 対戦はシードで決まるので、何度流しても同じ表になる
 // 使い方: npm run cpu-match -w games/third-force [-- 対戦数]
 import { runBattle, hashBattle } from '../public/js/battle.js';
+import { hashSeed } from '../public/js/random.js';
 import { BUILTIN, CPU_LEVELS } from '../public/js/cpu-tactics.js';
 import { MAX_TICKS } from '../public/js/arms.js';
 
@@ -40,8 +41,7 @@ console.log(`${''.padEnd(6, '　')}${ids.map((id) => label[id].padStart(8, '　'
 rows.forEach((row) => console.log(row));
 console.log('\n勝ち点（勝ち 1・引き分け 0.5、自分どうしを除く）');
 [...ids].sort((p, q) => points[q] - points[p]).forEach((id) => console.log(`  ${label[id]}: ${points[id]}`));
-let h = 0x811c9dc5;
-for (let i = 0; i < digest.length; i++) h = Math.imul(h ^ digest.charCodeAt(i), 0x01000193) >>> 0;
+const h = hashSeed(digest);
 console.log(`\n全対戦のハッシュ ${h.toString(16)}（同じなら結果は同じ）・${((performance.now() - started) / 1000).toFixed(1)} 秒`);
 if (stalls > 0) {
     console.error(`終わらなかった対戦 ${stalls}`);

@@ -16,6 +16,7 @@ import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-st
 import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
+import { notifyBrokenSave } from './safe-storage.js';
 
 const GAME = 'dobble';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
@@ -100,7 +101,7 @@ function renderTitle() {
     $('#best-row').hidden = mode !== 'solo';
     const best = loadBest()[0];
     $('#best-time').textContent = best ? formatTime(best.time) : '—';
-    $('#resume').hidden = !LocalGameController.loadSaved();
+    $('#resume').hidden = !LocalGameController.peekSaved();
     $('#online-row').hidden = !online.available;
 }
 
@@ -600,6 +601,10 @@ function init() {
     $('#resume').addEventListener('click', () => {
         const saved = LocalGameController.loadSaved();
         if (saved) startGame(saved);
+        else {
+            notifyBrokenSave();
+            renderTitle();
+        }
     });
     $('#online').addEventListener('click', () => online.open());
     $('#open-help-title').addEventListener('click', () => openDialog($('#help-dialog')));

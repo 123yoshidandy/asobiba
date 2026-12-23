@@ -7,7 +7,7 @@
  */
 
 import { TYPES, TYPE_IDS, COLS, CELLS, ZONE_SIZE, zoneCells, normalizeLevel } from './rules.js';
-import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { pieceSvg, MOVE_NOTE } from './art.js';
 import { makeLayout } from './cpu-player.js';
 import { pic } from './help-pictures.js';
@@ -16,7 +16,10 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
+import { withClockUI, clockSetting } from './clock-ui.js';
+import { BYOYOMI_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'gunjin-shogi.settings';
 const RESULT_DELAY_MS = 1100;
@@ -44,7 +47,7 @@ function saveSettings(settings) {
     saveJson(SETTINGS_KEY, settings);
 }
 
-export default class UI {
+class UI {
     constructor() {
         this.settings = loadSettings();
         this.controller = null;
@@ -66,7 +69,7 @@ export default class UI {
             cpuStepDelayMs: 900,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [],
+            settings: [clockSetting(BYOYOMI_PRESETS), cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
             onError: (message) => this.onControllerError(message),
@@ -86,7 +89,7 @@ export default class UI {
         this.stopGame();
         $('#screen-game').hidden = true;
         $('#screen-title').hidden = false;
-        $('#resume').hidden = !loadSavedGame();
+        $('#resume').hidden = !peekSavedGame();
         $('#online-button').hidden = !this.online.available;
         this.renderSetup();
     }
@@ -158,6 +161,10 @@ export default class UI {
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
+            else {
+                notifyBrokenSave();
+                this.showTitle();
+            }
         });
         $('#again').addEventListener('click', () => {
             if (this.controller?.isOnline) {
@@ -462,6 +469,8 @@ export default class UI {
         const chips = (list, cls) => TYPE_IDS.map(t => [t, list.filter(p => p.type === t).length]).filter(([, n]) => n)
             .map(([t, n]) => `<span class="chip ${cls}">${TYPES[t].name}${n > 1 ? `×${n}` : ''}</span>`).join('');
         const foeLost = foe.filter(p => !p.alive);
+        $('#row-top').dataset.seat = 1 - me;
+        $('#row-bottom').dataset.seat = me;
         $('#row-top').innerHTML = `<span class="who foe">${escapeHtml(foeName)}</span><span class="count">${view.phase === 'setup' ? (view.ready[1 - me] ? '配置済み' : '配置中') : `残り ${left(foe)}/${ZONE_SIZE}`}</span>`
             + (view.over ? chips(foeLost, 'foe') : '');
         const lostMine = chips(mine.filter(p => !p.alive), 'mine');
@@ -553,3 +562,6 @@ export default class UI {
         this.toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
     }
 }
+
+// 持ち時間の選択・対局の時計・時間切れの表示・遊び方は clock-ui.js
+export default withClockUI(UI, { game: 'gunjin-shogi', presets: BYOYOMI_PRESETS, seats: '#row-top, #row-bottom', notify: () => music.play('notify') });

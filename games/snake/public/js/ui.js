@@ -4,7 +4,6 @@
  * 時間は、60 分の 1 秒の「フレーム」で game を進める。描画の速さ（requestAnimationFrame）には依存せず、
  * 足りなかった分は、次のフレームで続けて進める（1 回に進めるフレームの数には上限がある）
  * 入力：
- *   キーボード  矢印・W A S D で向きを変える・P 一時停止
  *   スマホ      「スワイプ」（盤をなぞる。gesture.js）か「ボタン」（画面の下の 4 つ）をタイトルで選ぶ
  * オンライン（同じシードで制限時間のあいだの得点を競う）：配られたシードのゲームを beginOnline で出す。時間は、始まってから終わるまでの間だけ進める（race.canPlay()）
  *   一時停止・成績・最高記録は使わない。1 フレームごとに race.changed()（記録は race が差分で送る）。結果は対戦の終わりに順位の窓で出す
@@ -33,11 +32,6 @@ export const normalizeSettings = (raw) => ({
     speed: normalizeSpeed(raw?.speed),
     touch: raw?.touch === 'buttons' ? 'buttons' : 'swipe'
 });
-
-const KEY_DIRS = {
-    ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
-    KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right'
-};
 
 const REASONS = { wall: '壁にぶつかった', rock: '岩にぶつかった', self: '自分の体にぶつかった', full: '盤がヘビでいっぱいになった' };
 
@@ -461,18 +455,6 @@ export default class UI {
         this.swipe.up();
     }
 
-    onKeyDown(event) {
-        if (event.code === 'KeyP' && this.game && !event.repeat && !$('screen-game').hidden && !document.querySelector('dialog[open]')) {
-            this.pause();
-            return;
-        }
-        const dir = KEY_DIRS[event.code];
-        if (!dir || !this.gameActive()) return;
-        event.preventDefault();
-        if (event.repeat) return;
-        this.turn(dir);
-    }
-
     // ---------- 一時停止・ダイアログ ----------
 
     // 一時停止にする（ダイアログは出さない）
@@ -519,7 +501,6 @@ export default class UI {
         pad.addEventListener('pointerup', (e) => this.onPadUp(e));
         pad.addEventListener('pointercancel', (e) => this.onPadUp(e));
         pad.addEventListener('contextmenu', (e) => e.preventDefault());
-        document.addEventListener('keydown', (e) => this.onKeyDown(e));
         window.addEventListener('resize', () => this.resize());
         window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 200));
 

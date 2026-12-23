@@ -20,7 +20,7 @@
  * - 宮殿の「好きな品物」のマスは、指定がなければ多く持っている品物から払う
  */
 
-import { createSeed, shuffle } from './random.js';
+import { createSeed, nextRandom, shuffle } from './random.js';
 import {
     GOODS, GOOD_NAMES, PLACES, FOUNTAIN, POLICE, LAYOUTS, CENTER_CELLS, POST_OFFICE,
     SMALL_DEMANDS, LARGE_DEMANDS, SMALL_PAY, LARGE_PAY, SULTAN_TRACK, sultanStart, SULTAN_MAX,
@@ -168,11 +168,9 @@ export default class Game {
     // ---- 乱数（状態に数で持つので、写して先読みできる） ----
 
     rand() {
-        this.rngState = (this.rngState + 0x6D2B79F5) >>> 0;
-        let t = this.rngState;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        const next = nextRandom(this.rngState);
+        this.rngState = next.state;
+        return next.value;
     }
 
     rollDie() {

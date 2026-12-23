@@ -16,7 +16,8 @@
  */
 
 import { createNormalizeLevel } from './cpu-levels.js';
-import { EMPTY, BLACK, WHITE, DIRECTIONS, centerPoint } from './rules.js';
+import { EMPTY, BLACK, WHITE, HOLE, DIRECTIONS, centerPoint, playableSquares } from './rules.js';
+import { createRandom } from './random.js';
 
 // ---- 形 ----
 
@@ -102,8 +103,12 @@ function pointValue(counts) {
 
 // 盤の大きさごとの下ごしらえ：点ごと・方向ごとの前後8マスの番号（盤の外は -1）、5マスの枠、点が入る枠
 const PREP = new Map();
-function prepare(size) {
-    if (PREP.has(size)) return PREP.get(size);
+function prepare(size, wrap = false) {
+    const key = wrap ? -size : size;
+    if (PREP.has(key)) return PREP.get(key);
+    // 端がつながる盤では、盤の外は反対の端
+    const fix = (v) => (wrap ? (v + size) % size : v);
+    const inside = (r, c) => r >= 0 && r < size && c >= 0 && c < size;
     const n = size * size;
     const lines = new Int16Array(n * 4 * 8);
     for (let sq = 0; sq < n; sq++) {
@@ -113,9 +118,9 @@ function prepare(size) {
             let k = 0;
             for (let step = -R; step <= R; step++) {
                 if (step === 0) continue;
-                const rr = r + dr * step;
-                const cc = c + dc * step;
-                lines[(sq * 4 + d) * 8 + k] = rr >= 0 && rr < size && cc >= 0 && cc < size ? rr * size + cc : -1;
+                const rr = fix(r + dr * step);
+                const cc = fix(c + dc * step);
+                lines[(sq * 4 + d) * 8 + k] = inside(rr, cc) ? rr * size + cc : -1;
                 k++;
             }
         });
@@ -126,8 +131,8 @@ function prepare(size) {
             for (const [dr, dc] of DIRECTIONS) {
                 const er = r + dr * 4;
                 const ec = c + dc * 4;
-                if (er < 0 || er >= size || ec < 0 || ec >= size) continue;
-                windows.push(Array.from({ length: 5 }, (_, i) => (r + dr * i) * size + c + dc * i));
+                if (!wrap && !inside(er, ec)) continue;
+                windows.push(Array.from({ length: 5 }, (_, i) => fix(r + dr * i) * size + fix(c + dc * i)));
             }
         }
     }
@@ -140,14 +145,16 @@ function prepare(size) {
         const c = sq % size;
         for (let dr = -2; dr <= 2; dr++) {
             for (let dc = -2; dc <= 2; dc++) {
-                if ((!dr && !dc) || r + dr < 0 || r + dr >= size || c + dc < 0 || c + dc >= size) continue;
-                list.push((r + dr) * size + c + dc);
+                const rr = fix(r + dr);
+                const cc = fix(c + dc);
+                if ((!dr && !dc) || !inside(rr, cc)) continue;
+                list.push(rr * size + cc);
             }
         }
         return list;
     });
     const prep = { lines, windowCount: windows.length, cellWindows: cellWindows.map(list => Int32Array.from(list)), near };
-    PREP.set(size, prep);
+    PREP.set(key, prep);
     return prep;
 }
 
@@ -155,9 +162,10 @@ function prepare(size) {
 const WINDOW_VALUE = [0, 2, 14, 90, 650, 50000];
 
 export class Position {
-    constructor(board, size) {
+    constructor(board, size, { field = 'plain' } = {}) {
         this.size = size;
-        this.prep = prepare(size);
+        this.gravity = field === 'gravity';
+        this.prep = prepare(size, field === 'torus');
         this.board = Int8Array.from(board);
         this.counts = [null, new Int8Array(this.prep.windowCount), new Int8Array(this.prep.windowCount)];
         this.nearCount = new Int16Array(size * size);
@@ -165,7 +173,10 @@ export class Position {
         this.stones = 0;
         const original = this.board;
         this.board = new Int8Array(size * size);
-        original.forEach((color, sq) => { if (color) this.place(sq, color); });
+        original.forEach((color, sq) => {
+            if (color === HOLE) this.block(sq);
+            else if (color) this.place(sq, color);
+        });
     }
 
     windowValue(w) {
@@ -173,6 +184,16 @@ export class Position {
         const wh = this.counts[WHITE][w];
         if (b && wh) return 0;
         return b ? WINDOW_VALUE[b] : -WINDOW_VALUE[wh];
+    }
+
+    // 穴：その点を含む5マスの枠は、どちらの色にも数えない
+    block(sq) {
+        for (const w of this.prep.cellWindows[sq]) {
+            this.score -= this.windowValue(w);
+            this.counts[BLACK][w]++;
+            this.counts[WHITE][w]++;
+        }
+        this.board[sq] = HOLE;
     }
 
     place(sq, color) {
@@ -221,6 +242,11 @@ export class Position {
     // 候補の点（石から2マス以内の空き。石がなければ真ん中）
     candidates() {
         const list = [];
+        if (this.gravity) {
+            const open = playableSquares(this.board, this.size, 'gravity');
+            // 最初の一手は、いちばん下の段の真ん中
+            return this.stones === 0 ? [open.reduce((best, sq) => (Math.abs((sq % this.size) - (this.size - 1) / 2) < Math.abs((best % this.size) - (this.size - 1) / 2) ? sq : best))] : open;
+        }
         if (this.stones === 0) return [centerPoint(this.size)];
         for (let sq = 0; sq < this.board.length; sq++) {
             if (this.board[sq] === EMPTY && this.nearCount[sq] > 0) list.push(sq);
@@ -316,8 +342,8 @@ const MAX_PLY = 30;
 // 葉の見積もり（手番の color から見た値）
 function evaluate(pos, color, info) {
     const base = color === BLACK ? pos.score : -pos.score;
-    // 手番の側が止められない形を作れるなら、ほぼ勝ち
-    if (info.bestAttack >= VALUE.WIN && info.threats.length === 0) return WIN_SCORE / 2;
+    // 手番の側が止められない形を作れるなら、ほぼ勝ち（重力では、並びを伸ばす点にすぐ置けるとは限らないので、決めつけない）
+    if (!pos.gravity && info.bestAttack >= VALUE.WIN && info.threats.length === 0) return WIN_SCORE / 2;
     let value = base;
     // 手番の側の攻めの余地と、相手の脅威（相手の手番なら打てる形）
     value += Math.min(info.bestAttack, VALUE.FOUR_THREE) * 0.2;
@@ -342,7 +368,7 @@ function negamax(pos, color, depth, alpha, beta, ply, ctx) {
     }
     if (info.moves.length === 0) return 0;
     const forced = info.threats.length === 1 ? [info.threats[0]] : null;
-    if (!forced && info.bestAttack >= VALUE.WIN) return WIN_SCORE - ply - 2;
+    if (!forced && !pos.gravity && info.bestAttack >= VALUE.WIN) return WIN_SCORE - ply - 2;
     if ((depth <= 0 && !forced) || ply >= MAX_PLY || ctx.nodes >= ctx.maxNodes || ctx.timeUp()) return evaluate(pos, color, info);
     const width = ctx.widths[Math.min(ply, ctx.widths.length - 1)];
     let best = -Infinity;
@@ -375,34 +401,24 @@ const LEGACY_LEVELS = { expert: 'strong', hard: 'strong', master: 'strong' };
 export const normalizeLevel = createNormalizeLevel({ aliases: LEGACY_LEVELS });
 
 // 盤から作るシードの乱数（同じ局面なら同じ値）
-export function seeded(seed) {
-    let state = seed >>> 0;
-    return () => {
-        state = (state + 0x6D2B79F5) >>> 0;
-        let t = state;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-}
+export const seeded = (seed) => createRandom(seed);
 
 /**
  * 手を選ぶ。board（0 空き・1 黒・2 白）、color は手番の色
  * options：level（easy・normal・strong）、maxMs（読みを打ち切る時間）
  * 返す：{ sq, reason（'win'・'block'・'vcf'・'search'・'easy'・'random'）, line（VCF の手順） }
  */
-export function chooseMove(board, size, color, { level = 'normal', maxMs = 3000, now = () => Date.now() } = {}) {
+export function chooseMove(board, size, color, { level = 'normal', maxMs = 3000, now = () => Date.now(), field = 'plain' } = {}) {
     level = normalizeLevel(level);
     const conf = SEARCH[level];
-    const pos = new Position(board, size);
+    const pos = new Position(board, size, { field });
     const random = seeded(pos.hash() ^ (pos.stones * 2654435761));
     const info = pos.scan(color);
     if (info.moves.length === 0) return null;
-    if (pos.stones === 0) return { sq: centerPoint(size), reason: 'open' };
+    if (pos.stones === 0) return { sq: info.moves[0].sq, reason: 'open' };
     if (level === 'easy' && random() >= conf.sensible) {
         // やさしい：ほとんどは読まずに、空いている点から無作為に打つ
-        const empties = [];
-        for (let sq = 0; sq < size * size; sq++) if (board[sq] === EMPTY) empties.push(sq);
+        const empties = playableSquares(board, size, field);
         return { sq: empties[Math.floor(random() * empties.length)], reason: 'random' };
     }
     if (info.wins.length) return { sq: info.wins[0], reason: 'win' };
@@ -410,7 +426,8 @@ export function chooseMove(board, size, color, { level = 'normal', maxMs = 3000,
     if (level === 'easy') return chooseEasy(info, conf, random);
 
     if (info.threats.length) return { sq: info.threats[0], reason: 'block' };
-    if (conf.vcf) {
+    // 重力では、四の次の点にすぐ置けるとは限らないので、VCF は読まない
+    if (conf.vcf && !pos.gravity) {
         const line = findVcf(pos, color, conf.vcf, { left: conf.vcfNodes });
         if (line) return { sq: line[0], reason: 'vcf', line };
     }
@@ -425,7 +442,7 @@ export function chooseMove(board, size, color, { level = 'normal', maxMs = 3000,
     const roots = order(info, conf.widths[0] + 2, null);
     // 相手が四を続けて勝てる筋が残る手は避ける（つよいだけ）
     const opponentVcf = (sq) => {
-        if (!conf.oppVcf) return false;
+        if (!conf.oppVcf || pos.gravity) return false;
         pos.place(sq, color);
         const after = pos.scan(3 - color);
         // こちらに四があれば、相手はまず止めるので、相手の VCF は始まらない
