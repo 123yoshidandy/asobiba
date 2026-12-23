@@ -232,7 +232,7 @@ export function suggest(game, seat) {
 }
 
 export function chooseCpuCommand(game, seat = game.actor(), profile = PROFILES.normal) {
-    const view = createGameView(game, seat, { since: game.logs.length, events: false });
+    const view = createGameView(game, seat, { since: game.logTotal, events: false });
     const random = cpuRandom(game, seat);
     if (view.phase === 'claim') {
         if (view.claimable.length > 0) return { type: 'claim', stone: view.claimable[0] };

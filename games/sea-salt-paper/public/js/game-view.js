@@ -55,8 +55,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         history: game.history.map(row => [...row]),
         winners: [...game.winners],
         endReason: game.endReason,
-        logs: game.logs.slice(Math.max(0, since)),
-        logCount: game.logs.length,
+        logs: game.logs.slice(Math.max(0, since - (game.logDropped || 0))),
+        logCount: (game.logDropped || 0) + game.logs.length,
         events: game.events.map(event => sanitizeEvent(event, seat))
     };
 }

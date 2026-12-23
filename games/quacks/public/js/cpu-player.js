@@ -48,7 +48,7 @@ const DROPLET_WEIGHT = [0, 3, 2.7, 2.4, 2.1, 1.8, 1.5, 1.1, 0.7, 0];
 const at = (list, round) => list[Math.max(0, Math.min(ROUNDS, round))];
 
 export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
-    const view = createGameView(game, seat, { since: game.logs.length, events: false });
+    const view = createGameView(game, seat, { since: game.logTotal, events: false });
     return decide(view, cpuRandom(game, seat), profile);
 }
 

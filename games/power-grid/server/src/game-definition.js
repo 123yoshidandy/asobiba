@@ -56,8 +56,8 @@ export default {
 
     view: (game, seat, { since } = {}) => createGameView(game, seat, { since: since ?? 0 }),
     spectatorView: (game, { since } = {}) => createGameView(game, null, { since: since ?? 0 }),
-    mark: (game) => game.logs.length,
-    joinMark: (game) => Math.max(0, game.logs.length - 50),
+    mark: (game) => game.logTotal,
+    joinMark: (game) => Math.max(0, game.logTotal - 50),
 
     actions: {
         command({ game, seat, message, reject }) {

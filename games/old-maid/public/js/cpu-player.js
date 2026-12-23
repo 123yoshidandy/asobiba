@@ -54,7 +54,7 @@ function cpuRandom(game, seat, salt = 0) {
     return createRandom(h);
 }
 
-const viewOf = (game, seat) => createGameView(game, seat, { since: game.logs.length, events: false });
+const viewOf = (game, seat) => createGameView(game, seat, { since: game.logTotal, events: false });
 const pick = (list, random) => list[Math.floor(random() * list.length)];
 
 // 席ごとの癖（ふつうの CPU）：よく引く区分と、飛び出した札を引きたがるか避けるか。シードと席で決まり、ゲームの間は変わらない

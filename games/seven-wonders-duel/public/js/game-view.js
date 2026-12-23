@@ -61,8 +61,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         options: mine && game.phase === 'play' ? playOptions(game, seat) : null,
         winner: game.winner,
         victory: game.victory,
-        logs: game.logs.slice(Math.max(0, since)),
-        logCount: game.logs.length,
+        logs: game.logs.slice(Math.max(0, since - (game.logDropped || 0))),
+        logCount: (game.logDropped || 0) + game.logs.length,
         // 出来事には、取ったカード（表だったもの）と表になった番号しか入らない
         events: game.events.map(event => structuredClone(event))
     };
