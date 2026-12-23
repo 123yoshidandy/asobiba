@@ -2,6 +2,7 @@
  * ましゅの画面
  * マスからマスへなぞると、通った辺にまとめて印を付ける（下の「線」「×」で選んだ印。なぞりの最初の辺がすでに同じ印なら、消す）
  * 辺（となり合うマスの間）を押すと、その辺に印を付ける（同じ印なら消す）。指を離したときに1つの入力として送る
+ * 輪が閉じたのに解けていないときは、盤の下に理由を一言出す（まちがった輪は赤くする）
  * ヒントの光らせるもの（highlight）は辺の番号
  */
 
@@ -29,12 +30,15 @@ const CSS = `
 .masyu.solved .bg { stroke: var(--accent-strong); }
 .masyu.solved .edge { stroke: var(--accent-strong); }
 .masyu.solved .cross { display: none; }
+.masyu .edge.error { stroke: var(--error); }
+.masyu-note { margin: 0; min-height: 1.3em; max-width: 360px; font-size: 13px; line-height: 1.3; text-align: center; color: var(--error); font-weight: 700; }
 .masyu-tools { display: flex; gap: 8px; }
 .masyu-tools button { min-width: 88px; min-height: 40px; }
 .masyu-tools .tool-icon { display: inline-block; width: 16px; height: 3px; margin-right: 6px; vertical-align: 3px; background: currentColor; border-radius: 2px; }
 `;
 
 const TOOLS_HEIGHT = 50; // 「線」「×」の行と、その上の隙間
+const NOTE_HEIGHT = 28; // 理由の一言と、その上の隙間
 const MARGIN = 0.05; // 盤面のまわりの余白（マスの大きさを1として）
 const EDGE_REACH = 0.4; // 押した位置が、辺の真ん中からこれより近ければ、その辺を押したことにする（マスの大きさを1として）
 
@@ -81,7 +85,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const lineButton = el('button', { type: 'button', class: 'tool', 'aria-pressed': 'true', 'data-tool': 'line' }, [el('span', { class: 'tool-icon' }), '線']);
     const crossButton = el('button', { type: 'button', class: 'tool', 'aria-pressed': 'false', 'data-tool': 'cross' }, ['× を付ける']);
     const tools = el('div', { class: 'masyu-tools' }, [lineButton, crossButton]);
-    const root = el('div', { class: 'masyu' }, [board, tools]);
+    const note = el('p', { class: 'masyu-note', 'aria-live': 'polite' });
+    const root = el('div', { class: 'masyu' }, readOnly ? [board, tools] : [board, note, tools]);
     container.replaceChildren(root);
     if (readOnly) tools.hidden = true;
 
@@ -94,13 +99,15 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     crossButton.addEventListener('click', () => setMode(CROSS));
 
     const stopObserving = observeSize(container, ({ width, height }) => {
-        const available = readOnly ? height : height - TOOLS_HEIGHT;
+        const available = readOnly ? height : height - TOOLS_HEIGHT - NOTE_HEIGHT;
         const unit = Math.max(12, Math.floor(Math.min(width / vb[2], available / vb[3], 64)));
         board.setAttribute('width', Math.round(unit * vb[2]));
         board.setAttribute('height', Math.round(unit * vb[3]));
     });
 
     const paint = () => {
+        const loopEdges = new Set((decoration.errors ?? []).filter(x => x.kind === 'loop').map(x => x.index));
+        note.textContent = (decoration.errors ?? []).find(x => x.kind === 'reason')?.text ?? '';
         const shown = state.edges.slice();
         const preview = new Set();
         if (stroke?.edges.length) stroke.edges.forEach(edge => { shown[edge] = stroke.value; preview.add(edge); });
@@ -109,7 +116,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             const [x1, y1, x2, y2] = edgeXY(edge);
             const entered = prevShown && value !== EMPTY && value !== prevShown[edge] && !preview.has(edge);
             const extra = preview.has(edge) ? ' preview' : entered ? ' enter' : '';
-            if (value === LINE) marks.push(svg('line', { class: `edge${extra}`, x1, y1, x2, y2, 'stroke-width': 0.14 }));
+            if (value === LINE) marks.push(svg('line', { class: `edge${extra}${loopEdges.has(edge) && !preview.size ? ' error' : ''}`, x1, y1, x2, y2, 'stroke-width': 0.14 }));
             else if (value === CROSS) {
                 const cx = (x1 + x2) / 2;
                 const cy = (y1 + y2) / 2;

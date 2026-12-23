@@ -61,6 +61,32 @@ function hintOf(found) {
     return { input, cells: highlight, message: MESSAGES[found.rule](found) };
 }
 
+// 閉じた輪（どのマスも線が2本の、ひとつながりの線）の辺を返す
+function closedLoopEdges(geo, lines) {
+    const degree = geo.vertexEdges.map(edges => edges.filter(edge => lines[edge]).length);
+    const seen = new Uint8Array(geo.edgeCount);
+    const closed = [];
+    for (let start = 0; start < geo.edgeCount; start++) {
+        if (!lines[start] || seen[start]) continue;
+        const part = [start];
+        seen[start] = 1;
+        let loop = true;
+        for (let k = 0; k < part.length; k++) {
+            for (const v of geo.edgeEnds[part[k]]) {
+                if (degree[v] !== 2) loop = false;
+                for (const edge of geo.vertexEdges[v]) {
+                    if (lines[edge] && !seen[edge]) {
+                        seen[edge] = 1;
+                        part.push(edge);
+                    }
+                }
+            }
+        }
+        if (loop) closed.push(...part);
+    }
+    return closed;
+}
+
 const yajilin = {
     id: 'yajilin',
     name: 'ヤジリン',
@@ -140,6 +166,14 @@ const yajilin = {
         if (errors.length) return { solved: false, errors };
         const result = evaluate(puzzle, lines);
         const same = result.ok && state.cells.every((v, cell) => (v === BLACK) === Boolean(result.black[cell]));
+        const loop = same ? [] : closedLoopEdges(geo, lines);
+        if (loop.length) {
+            const others = lines.filter(Boolean).length > loop.length;
+            // 輪が正しければ、残りは黒マスを塗るだけなので、赤くしない
+            if (!result.ok) loop.forEach(index => errors.push({ kind: 'loop', index }));
+            const text = others ? '輪が閉じましたが、ほかにも線があります' : result.ok ? '輪はできました。通らないマスを黒く塗ってください' : '輪が閉じましたが、黒マスの決まりに合っていません';
+            errors.push({ kind: 'reason', text });
+        }
         return { solved: same, errors };
     },
 

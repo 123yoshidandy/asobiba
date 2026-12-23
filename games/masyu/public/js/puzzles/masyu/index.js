@@ -34,6 +34,32 @@ const MESSAGES = {
     white: () => '白丸は、まっすぐ通ります。ここに線が入ります'
 };
 
+// 閉じた輪（どのマスも線が2本の、ひとつながりの線）の辺を返す
+function closedLoopEdges(geo, lines) {
+    const degree = geo.vertexEdges.map(edges => edges.filter(edge => lines[edge]).length);
+    const seen = new Uint8Array(geo.edgeCount);
+    const closed = [];
+    for (let start = 0; start < geo.edgeCount; start++) {
+        if (!lines[start] || seen[start]) continue;
+        const part = [start];
+        seen[start] = 1;
+        let loop = true;
+        for (let k = 0; k < part.length; k++) {
+            for (const v of geo.edgeEnds[part[k]]) {
+                if (degree[v] !== 2) loop = false;
+                for (const edge of geo.vertexEdges[v]) {
+                    if (lines[edge] && !seen[edge]) {
+                        seen[edge] = 1;
+                        part.push(edge);
+                    }
+                }
+            }
+        }
+        if (loop) closed.push(...part);
+    }
+    return closed;
+}
+
 const masyu = {
     id: 'masyu',
     name: 'ましゅ',
@@ -79,7 +105,14 @@ const masyu = {
             if (edges.filter(edge => lines[edge]).length > 2) errors.push({ kind: 'vertex', index: cell });
         });
         pearlProblems(puzzle, lines).forEach(cell => errors.push({ kind: 'pearl', index: cell }));
-        return { solved: !errors.length && isSolution(puzzle, lines), errors };
+        const solved = !errors.length && isSolution(puzzle, lines);
+        const loop = solved ? [] : closedLoopEdges(geo, lines);
+        if (loop.length) {
+            loop.forEach(index => errors.push({ kind: 'loop', index }));
+            const others = lines.filter(Boolean).length > loop.length;
+            errors.push({ kind: 'reason', text: others ? '輪が閉じましたが、ほかにも線があります' : '輪が閉じましたが、丸の決まりに合っていません' });
+        }
+        return { solved, errors };
     },
 
     hint(puzzle, state) {

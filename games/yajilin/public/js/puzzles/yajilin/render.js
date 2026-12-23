@@ -4,6 +4,7 @@
  *   線・×：マスからマスへなぞると、通った辺にまとめて印を付ける（なぞりの最初の辺がすでに同じ印なら、消す）。辺（となり合うマスの間）を押しても付けられる（同じ印なら消す）
  *   黒：マスを押すと、黒 → 白の点 → なし の順に変わる
  * ヒントのマス（矢印と数字）には、印も線も付けられない。指を離したときに1つの入力として送る
+ * 輪が閉じたのに解けていないときは、盤の下に理由を一言出す（まちがった輪は赤くする）
  * ヒントの光らせるもの（highlight）は { k: 'c' | 'e', i } の配列（k が c ならマス、e なら辺の番号）
  */
 
@@ -35,6 +36,8 @@ const CSS = `
 .yajilin.solved .bg { stroke: var(--accent-strong); }
 .yajilin.solved .edge { stroke: var(--accent-strong); }
 .yajilin.solved .cross, .yajilin.solved .dot { display: none; }
+.yajilin .edge.error { stroke: var(--error); }
+.yajilin-note { margin: 0; min-height: 1.3em; max-width: 360px; font-size: 13px; line-height: 1.3; text-align: center; color: var(--error); font-weight: 700; }
 .yajilin-tools { display: flex; gap: 8px; }
 .yajilin-tools button { min-width: 76px; min-height: 40px; padding-left: 10px; padding-right: 10px; }
 .yajilin-tools .tool-icon { display: inline-block; width: 16px; height: 3px; margin-right: 6px; vertical-align: 3px; background: currentColor; border-radius: 2px; }
@@ -42,6 +45,7 @@ const CSS = `
 `;
 
 const TOOLS_HEIGHT = 50; // ツールの行と、その上の隙間
+const NOTE_HEIGHT = 28; // 理由の一言と、その上の隙間
 const MARGIN = 0.05; // 盤面のまわりの余白（マスの大きさを1として）
 const EDGE_REACH = 0.4; // 押した位置が、辺の真ん中からこれより近ければ、その辺を押したことにする（マスの大きさを1として）
 const DIRECTION = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // 上・右・下・左
@@ -103,7 +107,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         mark: toolButton('mark', [el('span', { class: 'tool-square' }), '黒'])
     };
     const tools = el('div', { class: 'yajilin-tools' }, Object.values(buttons));
-    const root = el('div', { class: 'yajilin' }, [board, tools]);
+    const note = el('p', { class: 'yajilin-note', 'aria-live': 'polite' });
+    const root = el('div', { class: 'yajilin' }, readOnly ? [board, tools] : [board, note, tools]);
     container.replaceChildren(root);
     if (readOnly) tools.hidden = true;
 
@@ -114,7 +119,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     for (const [id, button] of Object.entries(buttons)) button.addEventListener('click', () => setMode(id));
 
     const stopObserving = observeSize(container, ({ width, height }) => {
-        const available = readOnly ? height : height - TOOLS_HEIGHT;
+        const available = readOnly ? height : height - TOOLS_HEIGHT - NOTE_HEIGHT;
         const unit = Math.max(12, Math.floor(Math.min(width / vb[2], available / vb[3], 64)));
         board.setAttribute('width', Math.round(unit * vb[2]));
         board.setAttribute('height', Math.round(unit * vb[3]));
@@ -126,6 +131,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     };
 
     const paint = () => {
+        const loopEdges = new Set((decoration.errors ?? []).filter(x => x.kind === 'loop').map(x => x.index));
+        note.textContent = (decoration.errors ?? []).find(x => x.kind === 'reason')?.text ?? '';
         const shown = state.edges.slice();
         const preview = new Set();
         if (stroke?.edges.length) stroke.edges.forEach(edge => { shown[edge] = stroke.value; preview.add(edge); });
@@ -139,7 +146,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             const [x1, y1, x2, y2] = edgeXY(edge);
             const entered = prevShown && value !== EMPTY && value !== prevShown[edge] && !preview.has(edge);
             const extra = preview.has(edge) ? ' preview' : entered ? ' enter' : '';
-            if (value === LINE) marks.push(svg('line', { class: `edge${extra}`, x1, y1, x2, y2, 'stroke-width': 0.14 }));
+            if (value === LINE) marks.push(svg('line', { class: `edge${extra}${loopEdges.has(edge) && !preview.size ? ' error' : ''}`, x1, y1, x2, y2, 'stroke-width': 0.14 }));
             else if (value === CROSS) {
                 const cx = (x1 + x2) / 2;
                 const cy = (y1 + y2) / 2;
