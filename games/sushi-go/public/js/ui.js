@@ -191,6 +191,7 @@ export default class UI {
                 this.showTitle();
             }
         });
+        $('#result-look').addEventListener('click', () => $('#result').close());
         $('#again').addEventListener('click', () => {
             if (!this.controller?.isOnline) return this.newGame();
             document.querySelectorAll('dialog[open]').forEach(d => d.close());
@@ -221,6 +222,8 @@ export default class UI {
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
             if (!button || button.disabled) return;
+            if (button.dataset.act === 'result') return this.showResult();
+            if (button.dataset.act === 'again') return $('#again').click(); // 結果の窓の「もう一度」と同じ
             if (button.dataset.act === 'chopsticks') {
                 this.chopsticks = !this.chopsticks;
                 if (!this.chopsticks) this.selected = this.selected.slice(0, 1);
@@ -413,8 +416,9 @@ export default class UI {
 
     renderActions(view) {
         const can = this.canPick();
+        // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
         if (view.phase === 'end') {
-            $('#actions').innerHTML = '';
+            $('#actions').innerHTML = `<button class="btn secondary" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button class="btn primary" data-act="again">もう一度</button>'}`;
             return;
         }
         const need = this.chopsticks ? 2 : 1;

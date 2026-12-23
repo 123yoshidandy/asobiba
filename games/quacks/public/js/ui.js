@@ -156,6 +156,7 @@ export default class UI {
         const brewing = this.view.players[this.view.you].pot.length > 0 || this.view.phase !== 'fortune';
         if (resumed && brewing) this.fortuneSeen = this.view.round;
         this.summarySeen = 0;
+        this.boardView = false; // 結果を閉じて、盤を見ている
         this.potLengths = {};
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
@@ -237,6 +238,11 @@ export default class UI {
             const button = event.target.closest('button[data-act]');
             if (!button || button.disabled) return;
             if (button.dataset.act === 'hint') return this.showHint();
+            if (button.dataset.act === 'result') {
+                this.boardView = false;
+                return this.syncSheet();
+            }
+            if (button.dataset.act === 'again') return this.onSheetButton({ dataset: { sheet: 'again' } }); // 結果のシートの「もう一度」と同じ
             this.send({ type: button.dataset.act });
         });
 
@@ -442,7 +448,11 @@ export default class UI {
         const me = view.me;
         const p = view.players[view.you];
         let html = '';
-        if (view.phase === 'brew' && p.brew && !p.brew.done) {
+        if (view.phase !== 'end') this.boardView = false;
+        // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
+        if (view.phase === 'end') {
+            html = `<button class="btn secondary" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button class="btn primary" data-act="again">もう一度</button>'}`;
+        } else if (view.phase === 'brew' && p.brew && !p.brew.done) {
             const specials = [];
             if (me.canBubble) specials.push(`<button class="btn special" data-act="bubble">${icon('back')}白を戻す</button>`);
             else if (me.canFlask) specials.push(`<button class="btn special" data-act="flask">${flaskMark(true)}白を戻す</button>`);
@@ -520,7 +530,10 @@ export default class UI {
         const view = this.view;
         const me = view.me;
         const round = view.round;
-        if (view.phase === 'end') return this.summarySeen === round ? 'result' : `summary:${round}`;
+        if (view.phase === 'end') {
+            if (this.summarySeen !== round) return `summary:${round}`;
+            return this.boardView ? this.manualSheet : 'result';
+        }
         if (me.pending) return `pick:${me.pending.kind}:${me.pending.chips.join(',')}`;
         if (me.prompt) return `${view.phase === 'fortune' ? 'fortune' : 'prompt'}:${round}:${me.prompt.id}`;
         if (this.fortuneSeen !== round && (view.phase === 'fortune' || view.phase === 'brew')) return `fortune:${round}`;
@@ -647,6 +660,7 @@ export default class UI {
             else this.newGame();
             return;
         }
+        if (action === 'look') this.boardView = true;
         if (action === 'home') {
             if (this.controller?.isOnline) this.online.leave();
             else this.showTitle();
@@ -801,7 +815,7 @@ export default class UI {
                 <span class="r-name">${escapeHtml(p.name)}</span>
                 <span class="r-calc">お金で+${p.final?.fromCoins ?? 0}・ルビーで+${p.final?.fromRubies ?? 0}</span>
                 <b class="r-score">${p.score}<small>点</small></b></li>`).join('')}</ol>
-            <div class="options two"><button class="btn primary" data-sheet="again">もう一度</button><button class="btn secondary" data-sheet="home">ホーム</button></div>`;
+            <div class="options two"><button class="btn primary" data-sheet="again">もう一度</button><button class="btn secondary" data-sheet="look">盤を見る</button><button class="btn secondary" data-sheet="home">ホーム</button></div>`;
     }
 
     bagHtml() {

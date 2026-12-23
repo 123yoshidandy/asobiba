@@ -595,6 +595,8 @@ export default class UI {
     }
 
     doAct(act, data) {
+        if (act === 'result') return this.openResult();
+        if (act === 'again') return void (this.controller?.isOnline ? this.online.rematch() : this.start()); // 結果のシートの「もう一度」と同じ
         // 編成フェーズの「編成を決める」は、自分の手番でなくても開く
         if (act === 'team') {
             music.play('select');
@@ -760,6 +762,8 @@ export default class UI {
         const last = v.logs.at(-1);
         $('panel').classList.toggle('picking', !!(this.sel && this.isMyTurn()));
         $('info').innerHTML = info + (last && !this.sel && !this.inspect ? `<p class="last">${escapeHtml(last.text)}</p>` : '');
+        // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
+        if (v.result) actions = `<button type="button" class="act" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button type="button" class="act" data-act="again">もう一度</button>'}`;
         $('actions').innerHTML = actions;
         $('hint').disabled = !this.isMyTurn() || !!this.controller?.isOnline || this.settings.auto;
     }
@@ -867,7 +871,8 @@ export default class UI {
             items: [
                 // オンラインは、ロビーを出し、ホストの「もう一度」で再戦する
                 { label: 'もう一度', primary: true, run: () => (this.controller?.isOnline ? this.online.rematch() : this.start()) },
-                { label: 'ホーム', id: 'result-home', run: () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()) }
+                { label: 'ホーム', id: 'result-home', run: () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()) },
+                { label: '盤面を見る', run: () => this.closeSheet() }
             ]
         });
     }

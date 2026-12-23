@@ -412,6 +412,10 @@ function renderAction() {
     button.disabled = !ready();
     $('hint').hidden = Boolean(controller?.isOnline); // ヒントはローカル対戦だけ
     $('hint').disabled = !myTurn();
+    // 終局のあと：使えないヒントの代わりに「もう一度」を出す（「結果」は confirm のボタン）
+    const ended = view.phase === 'end';
+    $('end-again').hidden = !ended || Boolean(controller?.lobby?.spectator);
+    if (ended) $('hint').hidden = true;
     button.classList.toggle('suggested', myTurn() && ready() && hinted());
     if (view.phase === 'end') {
         prompt.textContent = `${nameOf(view.winner)}の勝ち`;
@@ -598,6 +602,8 @@ function setup() {
         pendingRound = null;
         $('round-dialog').close();
     });
+    $('result-look').addEventListener('click', () => $('round-dialog').close());
+    $('end-again').addEventListener('click', () => $('again').click()); // 結果の窓の「もう一度」と同じ
     $('again').addEventListener('click', () => {
         $('round-dialog').close();
         if (controller?.isOnline) online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する

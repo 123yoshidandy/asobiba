@@ -256,6 +256,8 @@ export default class UI {
             else if (el.dataset.tile !== undefined) this.tapTile(Number(el.dataset.tile));
             else this.openMonk(Number(el.dataset.monk));
         });
+        $('end-result').addEventListener('click', () => this.showResult({ quiet: true }));
+        $('end-again').addEventListener('click', () => (this.controller?.isOnline ? this.online.rematch() : this.start())); // 結果のシートの「もう一度」と同じ
         $('actions').addEventListener('click', event => {
             const button = event.target.closest('[data-act]');
             if (button && !button.disabled) this.action(button.dataset.act);
@@ -505,6 +507,10 @@ export default class UI {
         const hint = $('hint');
         hint.hidden = Boolean(this.controller?.isOnline) || Boolean(v.result);
         hint.disabled = mine === null;
+        // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
+        $('actions').hidden = !!v.result;
+        $('end-bar').hidden = !v.result;
+        $('end-again').hidden = Boolean(this.controller?.lobby?.spectator);
     }
 
     // 最後のダイスと記録（2行）
@@ -773,17 +779,19 @@ export default class UI {
         recordResult({ game: GAME, id, outcome: v.result.won ? 'win' : 'loss' });
     }
 
-    showResult() {
+    // quiet：閉じた結果を開き直すときは、音を鳴らさない
+    showResult({ quiet = false } = {}) {
         const v = this.view;
         if (!v?.result) return;
         const won = v.result.won;
-        music.play(won ? 'win' : 'lose');
+        if (!quiet) music.play(won ? 'win' : 'lose');
         this.recordLocalResult(v);
         const dead = v.players.filter(p => !p.alive).length;
         this.openSheet(won ? '勝利' : '敗北', `<p class="result-text">${RESULT_TEXT[v.result.reason]}</p>
             <p>${v.levelName}・${v.turnNo}手番・呪われたタイル ${v.hauntedCount}・倒れた僧 ${dead}</p>`, [
             { label: 'もう一度', primary: true, id: 'again', run: () => (this.controller?.isOnline ? this.online.rematch() : this.start()) },
-            { label: 'ホーム', id: 'result-home', run: () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()) }
+            { label: 'ホーム', id: 'result-home', run: () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()) },
+            { label: '盤面を見る', run: () => {} }
         ], 'result');
     }
 

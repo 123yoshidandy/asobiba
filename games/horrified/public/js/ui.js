@@ -268,6 +268,8 @@ export default class UI {
             music.play('select');
             this.render();
         });
+        $('end-result').addEventListener('click', () => this.openResult());
+        $('end-again').addEventListener('click', () => (this.controller?.isOnline ? this.online.rematch() : this.start())); // 結果のシートの「もう一度」と同じ
         $('actions').addEventListener('click', event => {
             const button = event.target.closest('[data-act]');
             if (button && !button.disabled) this.doAct(button.dataset.act);
@@ -446,6 +448,10 @@ export default class UI {
         $('hint').hidden = !this.controller || !!v.result || Boolean(this.controller.isOnline); // ヒントはローカル対戦だけ
         $('assist').hidden = !this.controller || !!v.result || Boolean(this.controller.isOnline) || this.controller.mode === 'team';
         $('hint').disabled = !v.actors.some(s => this.can(s));
+        // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
+        $('actions').hidden = !!v.result;
+        $('end-bar').hidden = !v.result;
+        $('end-again').hidden = Boolean(this.controller?.lobby?.spectator);
         $('assist').disabled = !v.actors.some(s => this.can(s));
     }
 
@@ -858,7 +864,8 @@ export default class UI {
             + `<p class="note">恐怖 ${v.terror}/${TERROR_MAX}・残りの山札 ${v.deckCount}枚</p>`;
         this.openSheet('result', v.result.won ? '勝利！' : '敗北……', body, [
             { label: 'もう一度', primary: true, id: 'again', run: () => (this.controller?.isOnline ? this.online.rematch() : this.start()) },
-            { label: 'ホーム', id: 'result-home', run: () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()) }
+            { label: 'ホーム', id: 'result-home', run: () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()) },
+            { label: '盤面を見る', run: () => {} }
         ]);
     }
 

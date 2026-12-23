@@ -192,6 +192,7 @@ export default class UI {
                 this.showTitle();
             }
         });
+        $('#result-look').addEventListener('click', () => $('#result').close());
         $('#again').addEventListener('click', () => {
             if (!this.controller?.isOnline) return this.newGame();
             $('#result').close();
@@ -264,6 +265,8 @@ export default class UI {
 
     act(action, data) {
         const view = this.view;
+        if (action === 'result') return this.showResult();
+        if (action === 'again') return $('#again').click(); // 結果の窓の「もう一度」と同じ
         switch (action) {
             case 'play': if (this.selected !== null) this.send({ type: 'play', card: this.selected }); break;
             case 'second': if (this.selected !== null) this.send({ type: 'second', card: this.selected }); break;
@@ -512,7 +515,10 @@ export default class UI {
             <button class="step" data-act="step" data-d="-10">−10</button><button class="step" data-act="step" data-d="-1">−1</button>
             <span class="amount">${this.amount}</span>
             <button class="step" data-act="step" data-d="1">+1</button><button class="step" data-act="step" data-d="10">+10</button></div>`;
-        if (this.myAct(view)) {
+        // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
+        if (view.phase === 'end') {
+            html = `<button class="btn small secondary" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button class="btn small primary" data-act="again">もう一度</button>'}`;
+        } else if (this.myAct(view)) {
             if (view.phase === 'play') {
                 html = `<span class="hint">${this.selected === null ? '出す絵を選ぶ' : `${ARTISTS[artistOf(this.selected)].name}・${TYPES[CARDS[this.selected].type].name}`}</span>
                     <button class="btn primary" data-act="play"${this.selected === null ? ' disabled' : ''}>出す</button>`;
