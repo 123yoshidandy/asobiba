@@ -105,3 +105,18 @@ describe('追加の記録欄', () => {
         expect(lightsOut.records.key(puzzle)).toBe('4');
     });
 });
+
+describe('ヒントの理由', () => {
+    it('2段目より下をすすめるときは、真上のライトが点いている', () => {
+        const puzzle = generate(77, 'hard');
+        let state = lightsOut.initialState(puzzle);
+        while (!lightsOut.check(puzzle, state).solved) {
+            const { input, message } = lightsOut.hint(puzzle, state);
+            if (input.cell >= puzzle.size) {
+                expect(lightsOf(puzzle, state.presses)[input.cell - puzzle.size]).toBe(1);
+                expect(message).toContain('真上のライト');
+            } else expect(message).toContain('最上段');
+            state = lightsOut.applyInput(puzzle, state, input);
+        }
+    });
+});
