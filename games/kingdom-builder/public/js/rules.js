@@ -11,7 +11,7 @@
  */
 
 import { CELLS, NEIGHBORS, NEIGHBORS_BY_DIR, isEdge, rowOf, sectorOf, step } from './hex.js';
-import { BUILDABLE, LOCATIONS, CASTLE_POINTS } from './boards.js';
+import { BUILDABLE, LOCATIONS, CASTLE_POINTS, TERRAINS } from './boards.js';
 
 const BUILDABLE_SET = new Set(BUILDABLE);
 
@@ -75,6 +75,17 @@ export function buildTargets(s, seat) {
     return terrainTargets(s, seat, card);
 }
 
+// 必須の行動でそのマスに建てられない理由（建てられるなら null）
+export function buildBlock(s, seat, cell) {
+    if (buildTargets(s, seat).includes(cell)) return null;
+    const card = s.players[seat].card;
+    if (s.owner[cell] !== -1) return 'もう家があります';
+    if (!BUILDABLE_SET.has(s.terrain[cell])) return `${TERRAINS[s.terrain[cell]]?.name ?? 'ここ'}には建てられません`;
+    if (!card || s.players[seat].supply <= 0) return 'もう建てる家がありません';
+    if (s.terrain[cell] !== card) return `今は${TERRAINS[card].name}にだけ建てられます`;
+    return '自分の家の隣に建てられる間は、そこだけです';
+}
+
 // 酒場：自分の家が3軒以上まっすぐ並んだ列の、どちらかの端の隣
 function tavernTargets(s, seat) {
     const out = new Set();
@@ -136,6 +147,24 @@ export function usableTiles(s, seat) {
     return types.filter(type => (LOCATIONS[type].kind === 'move'
         ? moveSources(s, seat, type).length > 0
         : tileTargets(s, seat, type).length > 0));
+}
+
+// その場所タイルを今使えない理由（使えるなら null）。持っているタイルの種類について聞く
+export function tileBlock(s, seat, type) {
+    if (usableTiles(s, seat).includes(type)) return null;
+    if (s.phase !== 'play' || s.active !== seat) return '自分の番に使えます';
+    const held = s.players[seat].tiles.filter(t => t.type === type);
+    if (held.every(t => t.fresh)) return '取った番には使えません';
+    if (held.every(t => t.fresh || t.used)) return 'この番はもう使いました';
+    if (inMandatory(s)) return '3軒建て終えてから使えます';
+    if (LOCATIONS[type].kind === 'move') return '動かせる家がありません';
+    return s.players[seat].supply > 0 ? '置ける場所がありません' : '家が残っていません';
+}
+
+// 家を from から to へ動かすと失う場所タイルの種類
+export function tilesLost(s, seat, from, to) {
+    const owned = (cell) => cell === to || (cell !== from && s.owner[cell] === seat);
+    return s.players[seat].tiles.filter(t => !NEIGHBORS[t.loc].some(owned)).map(t => t.type);
 }
 
 // ---- 得点 ----

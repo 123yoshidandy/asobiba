@@ -5,7 +5,7 @@
 
 import { TERRAINS, LOCATIONS, KING_CARDS, CASTLE_POINTS } from './boards.js';
 import { MANDATORY, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
-import { buildTargets, tileTargets, moveSources, usableTiles } from './rules.js';
+import { buildTargets, tileTargets, moveSources, usableTiles, buildBlock, tileBlock, tilesLost } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { music } from './music.js';
@@ -23,7 +23,7 @@ import { cpuLevelSetting } from './cpu-levels.js';
 const SETTINGS_KEY = 'kingdom-builder.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const RESULT_DELAY_MS = 1000;
-const AUTO_END_MS = 900;
+const AUTO_END_MS = 2500; // オンラインで番を自動で終えるまでの間（ローカルは待ったができるので、自分で終える）
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -248,10 +248,9 @@ export default class UI {
         const view = this.view;
         if (!view) return;
         const info = LOCATIONS[type];
-        if (!this.myTurn() || !usableTiles(view, view.you).includes(type)) {
-            const held = view.players[view.you].tiles.filter(t => t.type === type);
-            const note = held.length && held.every(t => t.fresh) ? '（取った番には使えません）' : '';
-            this.toast(`${info.name}：${info.text}${note}`);
+        const why = tileBlock(view, view.you, type);
+        if (why) {
+            this.toast(`${info.name}：${info.text}（${why}）`);
             return;
         }
         this.mode = this.mode?.tile === type ? null : { tile: type, from: -1 };
@@ -326,6 +325,13 @@ export default class UI {
             this.toast(`${LOCATIONS[loc.type].name}（残り${loc.tiles}枚）：${LOCATIONS[loc.type].text}`);
         } else if (t === 'K') {
             this.toast(`城：隣接して建てると${CASTLE_POINTS}点`);
+        } else if (this.myTurn()) {
+            // 建てられないマスを押した理由
+            if (this.mode) this.toast(`${LOCATIONS[this.mode.tile].name}：光るマスだけ選べます`);
+            else {
+                const why = view.mandatoryDone ? '3軒建て終えました' : buildBlock(view, view.you, cell);
+                if (why) this.toast(why);
+            }
         }
     }
 
@@ -350,6 +356,7 @@ export default class UI {
             locations: view.locations,
             pick,
             picking: kind === 'source' ? 'source' : null,
+            losing: kind === 'target' ? pick.filter(cell => tilesLost(view, view.you, this.mode.from, cell).length) : [],
             selected: this.mode?.from ?? -1,
             suggested: ['build', 'tile'].includes(this.hinted(view)?.type) ? this.hint.command.cell : -1,
             recent: [...this.recent],
@@ -407,6 +414,17 @@ export default class UI {
         if (fresh.some(e => e.seat !== undefined && e.seat !== view.you && e.type !== 'turn')) music.play('notify');
     }
 
+    // 引き直しと、失ったタイルを知らせる
+    noticeEvents(view) {
+        const who = (seat) => (seat === view.you ? '' : `${view.players[seat].name}は`);
+        const lines = view.events.flatMap(event => {
+            if (event.type === 'redraw') return [`${who(event.seat)}${TERRAINS[event.card].name}に建てる場所がないので引き直し`];
+            if (event.type === 'drop') return [`${who(event.seat)}${LOCATIONS[event.tile].name}のタイルを失った`];
+            return [];
+        });
+        if (lines.length) this.toast(lines.join('\n'));
+    }
+
     // 自分の前の番のあとに、ほかの人が建てた家と動かした家を覚えておく（盤に印を付ける）
     // 自分の番の間も見えるように、消すのは自分の番が終わった（次の人の番になった）とき
     trackRecent(view) {
@@ -415,6 +433,7 @@ export default class UI {
             return;
         }
         this.seenCommands = view.commandCount;
+        this.noticeEvents(view);
         view.events.forEach(event => {
             if (event.type === 'turn' && event.seat === (view.you + 1) % view.players.length) {
                 this.recent.clear();
@@ -445,15 +464,24 @@ export default class UI {
             if (kind === 'build') what = `${TERRAINS[card].name}に建てる<small>あと${MANDATORY - view.built}軒</small>`;
             else if (this.mode) {
                 const name = LOCATIONS[this.mode.tile].name;
-                what = kind === 'source' ? `${name}：動かす家` : `${name}：行き先`;
-            } else what = '場所タイルを使えます';
+                const losing = kind === 'target' && this.picking(view).pick.some(cell => tilesLost(view, view.you, this.mode.from, cell).length);
+                what = kind === 'source' ? `${name}：動かす家` : `${name}：行き先${losing ? '<small>赤はタイルを失う</small>' : ''}`;
+            } else what = usableTiles(view, view.you).length ? '場所タイルを使えます' : '番を終えてください';
             html = `<span class="who me">あなたの番</span><span class="what">${what}</span>`;
         } else {
             html = `<span class="dot" style="--c:${PLAYER_COLORS[view.active]}"></span><span class="who">${escapeHtml(active.name)}の番</span>`
                 + (active.card ? `<span class="what">${terrainHex(active.card, 18)}${TERRAINS[active.card].name}</span>` : '');
         }
-        if (view.finalRound && view.phase === 'play') html += '<span class="final">最後の巡</span>';
+        if (view.finalRound && view.phase === 'play') html += `<span class="final">${this.turnsLeft(view)}</span>`;
         $('#status').innerHTML = html;
+    }
+
+    // 最後の巡で、自分の番があと何回あるか（1巡は start の人から）
+    turnsLeft(view) {
+        if (this.myTurn(view)) return 'これが最後の番';
+        const n = view.players.length;
+        const at = (seat) => (seat - view.start + n) % n;
+        return at(view.you) > at(view.active) ? '最後の巡・あと1回' : '最後の巡・自分は終了';
     }
 
     renderPlayers(view) {
@@ -502,14 +530,16 @@ export default class UI {
             <div class="mine-top">${card}${progress}
                 ${hintBtn}${local ? `<button id="undo" class="icon-btn" aria-label="1手戻す" title="1手戻す"${canUndo ? '' : ' disabled'}>${icon('undo')}</button>` : ''}${endBtn}</div>
             <div class="tiles">${tiles}</div>`;
+        if (my && view.mandatoryDone && !usable.length) $('#end-turn')?.classList.add('ready');
         if (hint?.type === 'end') $('#end-turn')?.classList.add('suggested');
         if (hint?.type === 'tile') $(`#mine [data-tile="${hint.tile}"]`)?.classList.add('suggested');
     }
 
-    // 3軒建て終えて、使える場所タイルもなければ、少し待って番を終える
+    // オンラインは、3軒建て終えて使える場所タイルもなければ、少し待って番を終える（ほかの人を待たせない）
+    // ローカルは自動で終えない（終えるまでは、1手戻せる）
     scheduleAutoEnd(view) {
         this.cancelEnd?.();
-        if (!this.myTurn(view) || !view.mandatoryDone || this.mode || usableTiles(view, view.you).length) return;
+        if (!this.controller?.isOnline || !this.myTurn(view) || !view.mandatoryDone || this.mode || usableTiles(view, view.you).length) return;
         const count = view.commandCount;
         // 盤の動きが終わってから番を終える
         this.cancelEnd = Motion.afterIdle(() => {
