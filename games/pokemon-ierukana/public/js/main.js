@@ -98,6 +98,8 @@ function renderTitle() {
     }
     const saved = loadSaved();
     els.resume.classList.toggle('hidden', !saved);
+    els.start.classList.toggle('primary-button', !saved); // 途中の対局があるときは「続きから」が主
+    els.start.classList.toggle('secondary-button', Boolean(saved));
     // 進行中の記録があるときは、押すと最初からやり直すことが分かる文言にする（「続きから」と並ぶ）
     $('start').textContent = saved ? 'はじめから' : 'はじめる';
     if (saved) {

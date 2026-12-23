@@ -153,6 +153,7 @@ function renderTitle() {
     $('advanced').disabled = settings.count !== 2;
     $('advanced-row').classList.toggle('disabled', settings.count !== 2);
     $('resume').hidden = !saveSlot.peek();
+    $('start').className = $('resume').hidden ? 'primary' : 'secondary'; // 途中の対局があるときは「続きから」が主
     $('online-button').hidden = !online.available;
 }
 

@@ -67,6 +67,7 @@ function renderTitle() {
     mark('silver-select', s.silver);
     document.querySelectorAll('.race-only').forEach(el => { el.hidden = s.mode !== 'race'; });
     $('#resume-button').hidden = !LocalGameController.peekSaved();
+    $('#start-button').className = $('#resume-button').hidden ? 'btn btn-primary' : 'btn btn-secondary'; // 途中の対局があるときは「続きから」が主
     $('#online-button').hidden = !app.online?.available;
     $('#replay-title').hidden = !LocalGameController.loadRecord();
     const best = bestRecord();
