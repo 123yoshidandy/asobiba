@@ -29,10 +29,10 @@ function mixSeed(...values) {
 
 // miss：その目標はどうしても見えず、パスする割合（人も、ときどき詰まる）
 // 見つけるまでの時間 = (base + perMove × 最短の手数) × ひらめきのばらつき（対数正規。spread が広いほど目標ごとの当たり外れが大きい）
-// 人の速さに合わせる：6手の目標で、やさしい 約55秒・ふつう 約24秒・つよい 約15秒（手数が多いほど長くかかる）
+// 人の速さに合わせる：6手の目標で、やさしい 約55秒・ふつう 約50秒・つよい 約15秒（手数が多いほど長くかかる）
 export const CPU_LEVELS = {
     easy: { miss: 0.3, base: 22000, perMove: 5500, spread: 0.7, exact: 0.35, slack: 3, improve: 0.2, improveAfter: [10000, 25000], giveUp: 10, giveUpAfter: [80000, 140000] },
-    normal: { miss: 0.15, base: 11000, perMove: 2200, spread: 0.7, exact: 0.62, slack: 2, improve: 0.45, improveAfter: [8000, 18000], giveUp: 15, giveUpAfter: [100000, 160000] },
+    normal: { miss: 0.2, base: 21000, perMove: 4800, spread: 0.7, exact: 0.5, slack: 2, improve: 0.45, improveAfter: [8000, 18000], giveUp: 15, giveUpAfter: [100000, 160000] },
     strong: { miss: 0.12, base: 7500, perMove: 1300, spread: 0.7, exact: 0.7, slack: 1, improve: 0.55, improveAfter: [4000, 10000], giveUp: MAX_BID, giveUpAfter: [120000, 170000] }
 };
 export const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
