@@ -631,7 +631,10 @@ class UIView {
             actionButtonsHtml += '<button id="night-btn">夜へ</button>';
         }
 
+        if (view.result) actionButtonsHtml += '<button id="result-btn" class="highlight">結果</button>';
+
         this.elements.actionButtons.innerHTML = actionButtonsHtml;
+        document.getElementById('result-btn')?.addEventListener('click', () => this.uiController.reopenResult());
 
         document.getElementById('coffers-btn')?.addEventListener('click', () => {
             this.uiController.handleUseCoffers();

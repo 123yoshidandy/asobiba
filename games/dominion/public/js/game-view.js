@@ -70,6 +70,15 @@ export function createGameView(game, viewerId, options = {}) {
     });
 }
 
+// 勝利点と呪いのカードの枚数（カードID → 枚数）、勝利点トークン、デッキの枚数
+function breakdownOf(player) {
+    const all = player.getAllCards();
+    const victory = {};
+    all.filter(card => card.types.includes('victory') || card.types.includes('curse'))
+        .forEach(card => { victory[card.id] = (victory[card.id] ?? 0) + 1; });
+    return { victory, vpTokens: player.vpTokens, deckSize: all.length };
+}
+
 function buildGameView(game, viewerId, { logsFrom = 0 } = {}) {
     return {
         viewerId,
@@ -165,7 +174,8 @@ function buildGameView(game, viewerId, { logsFrom = 0 } = {}) {
         logsFrom,
         logCount: game.logs.length, // ログの総数（logs の最後の通し番号。共通部品が logs をためても、通し番号がわかる）
         logs: game.logs.slice(logsFrom).map(entry => entry.message),
-        result: game.result ?? null
+        // 終局では、勝利点になるカードの内訳も添える
+        result: game.result ? game.result.map(entry => ({ ...entry, ...breakdownOf(game.players.find(p => p.id === entry.playerId)) })) : null
     };
 }
 
