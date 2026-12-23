@@ -36,6 +36,12 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         })),
         claimable: seat === null ? [] : game.stones.map((_, i) => i).filter(i => game.claimCheck(seat, i) === true),
         canPlaceClan: seat === null ? false : game.canPlaceClan(seat),
+        // 自分の側がそろったのに主張できない石の理由（場に出ているカードだけの判定）
+        claimReasons: seat === null ? {} : Object.fromEntries(game.stones.flatMap((stone, i) => {
+            if (stone.owner !== null || stone.sides[seat].length < stoneSize(stone)) return [];
+            const check = game.claimCheck(seat, i);
+            return check === true ? [] : [[i, check]];
+        })),
         discards: [...game.discards],
         deckCount: game.deck.length,
         tacticDeckCount: game.tacticDeck.length,
@@ -57,4 +63,20 @@ function hideEvent(event, seat) {
     if (event.type === 'recruit') return { ...event, drawn: event.drawn.map(card => (isTactic(card) ? 'tactic' : null)) };
     if (event.type === 'return') return { ...event, cards: event.cards.map(card => (isTactic(card) ? 'tactic' : null)) };
     return structuredClone(event);
+}
+
+// 自分が最後に何かしたあとの、相手の手（出す・動かす・捨てさせる・取る。どれも全員に見える出来事だけ）
+const SHOWN_MOVES = ['play', 'mode', 'strategist', 'banshee', 'traitor', 'recruit', 'pass', 'claim'];
+
+export function rivalMoves(view) {
+    const events = view.events;
+    const mine = events.findLastIndex(e => e.seat === view.you);
+    return events.slice(mine + 1).filter(e => e.seat !== view.you && SHOWN_MOVES.includes(e.type));
+}
+
+// 隣り合う3つを取って勝ったときの、その石の番号（1始まり）。なければ空
+export function adjacentStones(view) {
+    const owned = view.stones.map(s => s.owner === view.winner);
+    const start = owned.findIndex((_, i) => i + 2 < owned.length && owned[i] && owned[i + 1] && owned[i + 2]);
+    return start < 0 ? [] : [start + 1, start + 2, start + 3];
 }
