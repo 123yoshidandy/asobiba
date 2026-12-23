@@ -3,7 +3,7 @@
  *
  * 問題 puzzle = { size, regions }   regions は size×size の領域の番号（0 から順に。同じ番号は縦横につながっている）。答えは入れない
  * 状態 state  = { marks }           marks は 0（空き）・1（塗る）・2（印＝塗らないと決めた目印）のマスごとの配列
- * 入力 input  = { type: 'mark', cell, value }   value は 0・1・2
+ * 入力 input  = { type: 'mark', cell, value } か { type: 'mark', cells, value }（なぞって、まとめて付けたもの）。value は 0・1・2
  *
  * 決まり（解の数え上げも、判定も、同じ）
  *   (1) 領域ごとに、ちょうど4マスつながった形（テトロミノ。L・I・T・S のどれか。回転・裏返しは同じ形）を1つ塗る
@@ -268,8 +268,18 @@ export function solutionShaded(puzzle) {
 
 // ---- 判定 ----
 
+// まちがいの理由。いくつも破っているときは、上のものから1つだけ言う
+const REASONS = {
+    square: '2×2 の4マスが、全部塗られています',
+    same: '同じ形が、辺で隣りあっています',
+    over: '1つの領域に、5マス以上塗っています',
+    shape: 'この領域の塗り方は、4マスの形になりません',
+    apart: '塗ったマスが、全部はつながっていません'
+};
+
 /**
- * 今の塗り方を判定する。{ solved, errors（まちがいのマスの番号）, regionShapes（領域ごとの形の番号。4マス塗ってテトロミノなら。なければ -1）}
+ * 今の塗り方を判定する。{ solved, errors（まちがいのマスの番号）, regionShapes（領域ごとの形の番号。4マス塗ってテトロミノなら。なければ -1）, reason }
+ * reason は、まちがいがあるときに、破っている決まりを1つだけ言う文（なければ null）
  * まちがい：塗りすぎ・どの置き方にも合わない塗り方の領域／2×2 に塗ったマス／同じ形が辺で隣りあうマス／全部の領域が決まったのにつながらない塗ったマス
  */
 export function judge(puzzle, state) {
@@ -278,6 +288,7 @@ export function judge(puzzle, state) {
     const { regions } = puzzle;
     const shaded = state.marks.map(m => m === SHADE);
     const errors = new Set();
+    const broken = new Set(); // 破っている決まりの名前（REASONS の鍵）
     const regionShapes = new Array(count).fill(-1);
     let done = 0;
     for (let r = 0; r < count; r++) {
@@ -286,15 +297,18 @@ export function judge(puzzle, state) {
             const code = shapeOfCells(mine, puzzle.size);
             if (code >= 0) { regionShapes[r] = code; done++; continue; }
         }
-        if (mine.length > 4 || (mine.length > 0 && !cand[r].some(p => mine.every(c => p.set.has(c))))) mine.forEach(c => errors.add(c));
+        if (mine.length > 4 || (mine.length > 0 && !cand[r].some(p => mine.every(c => p.set.has(c))))) {
+            broken.add(mine.length > 4 ? 'over' : 'shape');
+            mine.forEach(c => errors.add(c));
+        }
     }
     for (let c = 0; c < n; c++) {
         if (!shaded[c]) continue;
-        for (const b of g.blocks[c]) if (b.every(x => shaded[x])) b.forEach(x => errors.add(x));
+        for (const b of g.blocks[c]) if (b.every(x => shaded[x])) { broken.add('square'); b.forEach(x => errors.add(x)); }
         for (const nn of g.nb[c]) {
             const a = regions[c];
             const b = regions[nn];
-            if (a !== b && shaded[nn] && regionShapes[a] >= 0 && regionShapes[a] === regionShapes[b]) { errors.add(c); errors.add(nn); }
+            if (a !== b && shaded[nn] && regionShapes[a] >= 0 && regionShapes[a] === regionShapes[b]) { broken.add('same'); errors.add(c); errors.add(nn); }
         }
     }
     if (done === count) {
@@ -319,10 +333,12 @@ export function judge(puzzle, state) {
         if (sizes.length > 1) {
             const main = sizes.indexOf(Math.max(...sizes));
             cells.forEach(c => { if (comp[c] !== main) errors.add(c); });
+            broken.add('apart');
         }
     }
     const list = [...errors].sort((a, b) => a - b);
-    return { solved: done === count && list.length === 0, errors: list, regionShapes };
+    const rule = Object.keys(REASONS).find(key => broken.has(key));
+    return { solved: done === count && list.length === 0, errors: list, regionShapes, reason: rule ? REASONS[rule] : null };
 }
 
 // ---- 理屈で決まるマス（ヒント） ----
@@ -447,7 +463,7 @@ function forcedShade(ctx, doms, marks) {
  *   level 1  となりの領域との関係（同じ形が隣りあえない・2×2 にならない）で置き方がしぼられて決まる
  *   level 2  塗ったマスが全部つながることから、置き方がしぼられて決まる
  *   level 3  「この置き方だとすると、ほかが次々に決まって矛盾する」という先読みで決まる
- * options は、そのとき領域に残っていた置き方の数
+ * options は、そのとき領域に残っていた置き方の数。level 1 には、置き方を減らした隣の領域の番号 neighbors も付く
  */
 export function deduceShade(puzzle, marks) {
     const ctx = context(puzzle);
@@ -455,9 +471,15 @@ export function deduceShade(puzzle, marks) {
     if (doms.some(l => !l.length)) return null;
     let hit = forcedShade(ctx, doms, marks);
     if (hit) return { ...hit, level: 0 };
+    const before = doms.slice();
     if (!pairwise(ctx, doms)) return null;
     hit = forcedShade(ctx, doms, marks);
-    if (hit) return { ...hit, level: 1 };
+    if (hit) {
+        const r = hit.region;
+        const removed = before[r].filter(p => !doms[r].includes(p));
+        const neighbors = ctx.adjacent[r].filter(b => removed.some(p => !doms[b].some(q => compatible(ctx, p, q))));
+        return { ...hit, level: 1, neighbors };
+    }
     if (!propagate(ctx, doms)) return null;
     hit = forcedShade(ctx, doms, marks);
     if (hit) return { ...hit, level: 2 };
@@ -645,6 +667,12 @@ export function bankSize(difficulty) {
     return BANK[difficulty].length;
 }
 
+// これ以上のシードは、問題を足す前の出し方で作る（前からの「続きから」を、同じ問題で開くため。game.js がシードを直す）
+export const LEGACY_SEED = 2 ** 31;
+const LEGACY_COUNTS = { easy: 28, normal: 24, hard: 15 };
+// 理屈だけでは解けず、ヒントが答えを教えることになる元の番号。向きを変えて出す分には使わず、後ろの問題に差し替える
+const NEEDS_ANSWER = { easy: [], normal: [0], hard: [5, 7] };
+
 /**
  * 問題を取り出す。シードで、作ってある問題（難しさごと）のどれかを選び、向きを変える
  * シード 0〜（問題の数−1）は、向きを変えない元の問題
@@ -653,9 +681,15 @@ export function generate(seed, difficulty) {
     const spec = SPECS[difficulty];
     if (!spec) throw new Error(`難しさがわかりません: ${difficulty}`);
     const list = BANK[difficulty];
-    const s = Math.abs(Math.trunc(Number(seed))) || 0;
-    const base = decodeRegions(list[s % list.length]);
-    const kind = Math.floor(s / list.length) % 8;
+    let s = Math.abs(Math.trunc(Number(seed))) || 0;
+    const legacy = s >= LEGACY_SEED;
+    if (legacy) s -= LEGACY_SEED;
+    const count = legacy ? LEGACY_COUNTS[difficulty] : list.length;
+    let index = s % count;
+    const skip = NEEDS_ANSWER[difficulty].indexOf(index);
+    if (!legacy && s >= count && skip >= 0) index = count - 1 - skip;
+    const base = decodeRegions(list[index]);
+    const kind = Math.floor(s / count) % 8;
     const regions = Array.from({ length: base.length }, (_, i) => base[transformIndex(spec.size, kind, i)]);
     return { size: spec.size, regions };
 }

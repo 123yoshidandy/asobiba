@@ -8,8 +8,25 @@
  */
 
 import lits from './puzzles/lits/index.js';
+import { LEGACY_SEED } from './puzzles/lits/logic.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 export const STORAGE_PREFIX = 'lits.';
+
+// 問題の元を足す前に保存した「続きから」は、同じシードだと別の問題になる。一度だけ、前の出し方で作るシードに直す
+function keepSavedPuzzles() {
+    const flag = `${STORAGE_PREFIX}puzzles`;
+    if (loadJson(flag) === 2) return;
+    for (const name of ['save', 'daily']) {
+        const data = loadJson(STORAGE_PREFIX + name);
+        const plan = data?.setup?.plan;
+        if (!Array.isArray(plan)) continue;
+        for (const entry of plan) if (Number.isInteger(entry?.seed) && entry.seed < LEGACY_SEED) entry.seed += LEGACY_SEED;
+        if (!saveJson(STORAGE_PREFIX + name, data)) return;
+    }
+    saveJson(flag, 2);
+}
+keepSavedPuzzles();
 
 export default {
     id: 'lits',

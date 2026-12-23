@@ -1,13 +1,15 @@
 /**
  * LITS の画面
- * マスを押すたびに、塗る（黒）→印（塗らない目印。小さな円）→空き の順に切り替わる
+ * マスを押すかなぞると、下の「塗る」「印」で選んだもの（印は塗らない目印の小さな円）を付ける。同じもののマスから始めると、消す
+ * なぞりは、空きのマスと、始めのマスと同じ状態のマスだけを変える（塗りと印を、通りすがりに上書きしない）。指を離したときに1つの入力として送る
  * 領域は、色（うすい5色）と太い線で分ける。色だけで区別しない：塗るは黒の塗りつぶし、印は円、まちがいは赤い破線の枠と「！」、ヒントは太い枠
+ * ヒントは、塗るマスの枠のほかに、理由にする領域の外周を太く（隣の領域は、うすく）示す
  * 4マスの形がそろった領域には、その形の文字（L・I・T・S）を1つ出し、塗ったマスを形ごとの色にする（色覚の違いでも見分けやすい Okabe-Ito の橙・水色・緑・赤紫。形が未完成の塗りは灰色）
  * 塗ったマスの上にも、領域の境の太い線は残る（線は塗りより上に描く。灰色・形の色のどれの上でも読める濃さ）
  */
 
 import { injectStyle, el, svg, observeSize } from '../common/dom.js';
-import { judge, colorRegions, SHAPES } from './logic.js';
+import { judge, colorRegions, SHAPES, EMPTY, SHADE, MARK } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
 const CSS = `
@@ -34,6 +36,15 @@ const CSS = `
 .lits .cell.error { stroke: var(--error); stroke-width: 3; stroke-dasharray: 5 3; }
 .lits rect { transform-box: fill-box; transform-origin: center; }
 .lits .borders { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: square; pointer-events: none; }
+.lits .focus, .lits .near { fill: none; stroke: var(--hint); stroke-linecap: round; pointer-events: none; }
+.lits .focus { stroke-width: 5; }
+.lits .near { stroke-width: 4; stroke-dasharray: 2 6; opacity: .75; }
+.lits .cell.preview { stroke: var(--accent); stroke-width: 2.4; }
+.lits-tools { display: flex; gap: 8px; }
+.lits-tools button { min-width: 88px; min-height: 40px; }
+.lits-tools .tool-icon { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
+.lits-tools .tool-shade { background: currentColor; border-radius: 2px; }
+.lits-tools .tool-mark { border: 2.5px solid currentColor; border-radius: 50%; }
 .lits .ring { fill: none; stroke: var(--accent-strong); stroke-width: 2.4; pointer-events: none; }
 .lits .bang { fill: var(--error); font-weight: 800; text-anchor: middle; pointer-events: none; }
 .lits .letter { fill: var(--ink); font-weight: 800; text-anchor: middle; pointer-events: none; opacity: .9; }
@@ -41,7 +52,8 @@ const CSS = `
 `;
 
 const NOTE_HEIGHT = 36;
-const LEGEND = 'マスを押すたびに、塗る → 印（塗らない目印）→ 空き の順に変わります';
+const TOOLS_HEIGHT = 48; // 「塗る」「印」の行と、その上の隙間
+const LEGEND = 'マスを押すかなぞると、下で選んだほうを付けます。同じもののマスから始めると、消します';
 const PALETTE = 5;
 
 export function render(container, puzzle, initial, { onInput = () => {}, readOnly = false } = {}) {
@@ -52,12 +64,23 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let state = initial;
     let decoration = {};
     let selected = -1;
+    let mode = SHADE;
+    let stroke = null; // なぞっている途中 { cells, value, from（始めのマスの、なぞる前の状態） }
     let prevMarks = null;
     let wasSolved = false;
 
     const root = el('div', { class: 'lits' });
     const board = svg('svg', { viewBox: `-0.05 -0.05 ${size + 0.1} ${size + 0.1}`, role: 'img', 'aria-label': '盤面' });
     root.append(board);
+    const toolButton = (value, icon, label) => el('button', { type: 'button', class: 'tool', 'aria-pressed': String(value === mode), 'data-tool': icon }, [el('span', { class: `tool-icon tool-${icon}` }), label]);
+    const tools = [[SHADE, toolButton(SHADE, 'shade', '塗る')], [MARK, toolButton(MARK, 'mark', '印')]];
+    for (const [value, button] of tools) {
+        button.addEventListener('click', () => {
+            mode = value;
+            tools.forEach(([v, b]) => b.setAttribute('aria-pressed', String(v === mode)));
+        });
+    }
+    if (!readOnly) root.append(el('div', { class: 'lits-tools' }, tools.map(([, b]) => b)));
     const note = el('p', { class: 'lits-note', 'aria-live': 'polite' }, [LEGEND]);
     if (!readOnly) root.append(note);
 
@@ -83,6 +106,24 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         if (y === size - 1 || regions[i] !== regions[i + size]) d += `M${x} ${y + 1}H${x + 1}`;
     }
     board.append(svg('path', { class: 'borders', d, 'vector-effect': 'non-scaling-stroke' }));
+    // ヒントの枠：領域の外周の線
+    const count = Math.max(...regions) + 1;
+    const outlineOf = (r) => {
+        let path = '';
+        for (let i = 0; i < n; i++) {
+            if (regions[i] !== r) continue;
+            const x = i % size;
+            const y = Math.floor(i / size);
+            if (x === 0 || regions[i - 1] !== r) path += `M${x} ${y}V${y + 1}`;
+            if (x === size - 1 || regions[i + 1] !== r) path += `M${x + 1} ${y}V${y + 1}`;
+            if (y === 0 || regions[i - size] !== r) path += `M${x} ${y}H${x + 1}`;
+            if (y === size - 1 || regions[i + size] !== r) path += `M${x} ${y + 1}H${x + 1}`;
+        }
+        return path;
+    };
+    const near = svg('path', { class: 'near', 'vector-effect': 'non-scaling-stroke' });
+    const focus = svg('path', { class: 'focus', 'vector-effect': 'non-scaling-stroke' });
+    board.append(near, focus);
     for (let i = 0; i < n; i++) {
         const x = i % size;
         const y = Math.floor(i / size);
@@ -93,11 +134,9 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         rings.push(ring);
         bangs.push(bang);
     }
-    // 形の文字：領域のいちばん小さい番号のマスに出す
-    const firstCell = new Map();
-    for (let i = n - 1; i >= 0; i--) firstCell.set(regions[i], i);
-    for (const [r, i] of firstCell) {
-        const text = svg('text', { class: 'letter', x: (i % size) + 0.5, y: Math.floor(i / size) + 0.53, 'font-size': 0.5 });
+    // 形の文字：領域ごとに1つ。そろった4マスのうち、いちばん小さい番号のマスに出す（場所は paint で決める）
+    for (let r = 0; r < count; r++) {
+        const text = svg('text', { class: 'letter', 'font-size': 0.5 });
         text.style.display = 'none';
         board.append(text);
         letters.set(r, text);
@@ -106,7 +145,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     container.replaceChildren(root);
 
     const stopObserving = observeSize(container, ({ width, height }) => {
-        const extra = readOnly ? 0 : NOTE_HEIGHT + 8;
+        const extra = readOnly ? 0 : NOTE_HEIGHT + 8 + TOOLS_HEIGHT;
         const px = Math.max(16, Math.min((width - 4) / (size + 0.1), (height - extra - 4) / (size + 0.1), 62));
         board.setAttribute('width', Math.floor(px * (size + 0.1)));
         board.setAttribute('height', Math.floor(px * (size + 0.1)));
@@ -114,10 +153,12 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     });
 
     const paint = () => {
-        const marks = state.marks;
+        const marks = state.marks.slice();
+        if (stroke) stroke.cells.forEach(cell => { marks[cell] = stroke.value; });
+        const preview = new Set(stroke?.cells ?? []);
         const errors = new Set(decoration.errors ?? []);
         const lit = new Set(decoration.highlight ?? []);
-        const { regionShapes } = judge(puzzle, state);
+        const { regionShapes, reason } = judge(puzzle, { marks });
         for (let i = 0; i < n; i++) {
             const shaded = marks[i] === 1;
             rects[i].classList.toggle('shaded', shaded);
@@ -125,6 +166,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             for (let k = 0; k < SHAPES.length; k++) rects[i].classList.toggle(`sh${k}`, code === k);
             rects[i].classList.toggle('selected', i === selected && !lit.has(i));
             rects[i].classList.toggle('recommended', lit.has(i));
+            rects[i].classList.toggle('preview', preview.has(i));
             rects[i].classList.toggle('error', errors.has(i));
             rings[i].style.display = marks[i] === 2 ? '' : 'none';
             bangs[i].style.display = errors.has(i) ? '' : 'none';
@@ -133,31 +175,71 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         for (const [r, text] of letters) {
             const code = regionShapes[r];
             text.style.display = code >= 0 ? '' : 'none';
-            if (code >= 0) text.textContent = SHAPES[code];
+            if (code < 0) continue;
+            text.textContent = SHAPES[code];
+            const at = marks.findIndex((m, i) => m === SHADE && regions[i] === r);
+            text.setAttribute('x', (at % size) + 0.5);
+            text.setAttribute('y', Math.floor(at / size) + 0.53);
         }
+        let focusPath = '';
+        let nearPath = '';
+        for (let r = 0; r < count; r++) {
+            if (lit.has(n + r)) focusPath += outlineOf(r);
+            if (lit.has(n + count + r)) nearPath += outlineOf(r);
+        }
+        focus.setAttribute('d', focusPath);
+        near.setAttribute('d', nearPath);
+        note.textContent = errors.size && reason ? `！のマス：${reason}` : LEGEND;
         const solvedNow = Boolean(decoration.solved);
-        if (prevMarks) for (let i = 0; i < n; i++) if (prevMarks[i] !== marks[i] && marks[i] === 1) Motion.popIn(rects[i], { duration: 200 });
+        if (prevMarks) for (let i = 0; i < n; i++) if (prevMarks[i] !== marks[i] && marks[i] === SHADE) Motion.popIn(rects[i], { duration: 200 });
         if (solvedNow && !wasSolved) Motion.pulse(board, { duration: 380, scale: 1.02 });
         wasSolved = solvedNow;
         prevMarks = marks.slice();
         root.classList.toggle('solved', solvedNow);
     };
 
-    const next = (cell) => (state.marks[cell] + 1) % 3;
-    const set = (cell, value) => {
-        if (readOnly || decoration.solved || cell < 0) return;
-        onInput({ type: 'mark', cell, value });
+    // 指の下のマス。clamp なら、盤の外に出ても、いちばん近いマスにする
+    const cellFrom = (event, clamp) => {
+        const rect = board.getBoundingClientRect();
+        const unit = rect.width / (size + 0.1);
+        let x = Math.floor((event.clientX - rect.left) / unit - 0.05);
+        let y = Math.floor((event.clientY - rect.top) / unit - 0.05);
+        if (clamp) {
+            x = Math.min(size - 1, Math.max(0, x));
+            y = Math.min(size - 1, Math.max(0, y));
+        }
+        return x >= 0 && x < size && y >= 0 && y < size ? y * size + x : -1;
     };
-
     board.addEventListener('pointerdown', (event) => {
-        if (readOnly || event.button > 0) return;
-        const target = event.target;
-        if (target.dataset?.cell === undefined) return;
+        if (readOnly || decoration.solved || event.button > 0) return;
+        const cell = cellFrom(event, false);
+        if (cell < 0) return;
         event.preventDefault();
-        selected = Number(target.dataset.cell);
-        set(selected, next(selected));
+        board.setPointerCapture?.(event.pointerId);
+        const from = state.marks[cell];
+        selected = cell;
+        stroke = { cells: [cell], value: from === mode ? EMPTY : mode, from };
         paint();
     });
+    board.addEventListener('pointermove', (event) => {
+        if (!stroke) return;
+        const cell = cellFrom(event, true);
+        const now = state.marks[cell];
+        // 消すなぞりは、始めと同じものだけ。付けるなぞりは、空きと、始めと同じ状態のマスだけ
+        if (stroke.cells.includes(cell) || now === stroke.value || (now !== stroke.from && (stroke.value === EMPTY || now !== EMPTY))) return;
+        selected = cell;
+        stroke.cells.push(cell);
+        paint();
+    });
+    const onUp = () => {
+        if (!stroke) return;
+        const { cells, value } = stroke;
+        stroke = null;
+        onInput(cells.length === 1 ? { type: 'mark', cell: cells[0], value } : { type: 'mark', cells, value });
+        paint();
+    };
+    board.addEventListener('pointerup', onUp);
+    board.addEventListener('pointercancel', onUp);
 
     paint();
     return {
@@ -165,9 +247,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             state = nextState;
             decoration = options;
             if (options.highlight?.length) selected = options.highlight[0];
-            if (options.errors?.length) {
-                note.textContent = '！のマスは、いまの時点でまちがいです（領域の形に合わない・2×2 になる・同じ形が隣りあう・つながらない）';
-            } else note.textContent = LEGEND;
             paint();
         },
         destroy() {
