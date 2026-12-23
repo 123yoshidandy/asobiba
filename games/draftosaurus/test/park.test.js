@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { scorePark, legalZones, fitsZone, dieAllows, placementGain } from '../public/js/park.js';
 import { ZONES, ENCLOSURES } from '../public/js/dinos.js';
+import { boardHtml } from '../public/js/board.js';
 import { park } from './helpers.js';
 
 const score = (p, others = []) => scorePark([p, ...others], 0);
@@ -129,5 +130,14 @@ describe('得点', () => {
         expect(placementGain([p], 0, 'para', 'river')).toBe(1 - 7);
         expect(placementGain([p], 0, 'tri', 'river')).toBe(1);
         expect(placementGain([park({ forest: 'tri tri' })], 0, 'tri', 'forest')).toBe(4);
+    });
+});
+
+describe('公園の絵', () => {
+    it('最後に置いた 1 匹にだけ印が付く（川も）', () => {
+        const player = { park: park({ love: 'tri stego tri', river: 'para para' }), zoneScores: {} };
+        expect(boardHtml(player, { last: { zone: 'love' } }).match(/last-placed/g)).toHaveLength(1);
+        expect(boardHtml(player, { last: { zone: 'river' } }).match(/last-placed/g)).toHaveLength(1);
+        expect(boardHtml(player)).not.toContain('last-placed');
     });
 });

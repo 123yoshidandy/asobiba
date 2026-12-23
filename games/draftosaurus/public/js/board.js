@@ -30,9 +30,10 @@ function displayOrder(zone, dinos) {
  *   preview：{ zone, dino } 置こうとしている場所（薄く描く）
  *   dieZones：Set(zone) ダイスの決まりで置ける囲い（恐竜を選ぶ前の目安）
  *   just：{ zone } さっき置いた場所（落ちてくる動き）
+ *   last：{ zone } 最後に置いた場所（その 1 匹に枠を付ける）
  */
 export function boardHtml(player, options = {}) {
-    const { interactive = false, legal = null, preview = null, dieZones = null, just = null } = options;
+    const { interactive = false, legal = null, preview = null, dieZones = null, just = null, last = null } = options;
     const park = player.park;
     const cols = columns();
     const zoneHtml = (zone, row, col) => {
@@ -46,7 +47,8 @@ export function boardHtml(player, options = {}) {
         const slots = [];
         displayOrder(zone, dinos).forEach(({ d, i }) => {
             const isJust = just?.zone === zone && i === dinos.length - 1;
-            slots.push(`<span class="slot filled${isJust ? ' just' : ''}">${dinoSvg(d)}</span>`);
+            const isLast = last?.zone === zone && i === dinos.length - 1;
+            slots.push(`<span class="slot filled${isJust ? ' just' : ''}${isLast ? ' last-placed' : ''}">${dinoSvg(d)}</span>`);
         });
         if (preview?.zone === zone) slots.push(`<span class="slot ghost">${dinoSvg(preview.dino)}</span>`);
         // 上限のない恋人の草原は 6 枠を基本に、入りきらなければ 3 列のまま行を足す
@@ -62,7 +64,7 @@ export function boardHtml(player, options = {}) {
     };
     const riverLegal = legal?.has('river');
     const riverCls = ['zone', 'z-river', legal ? (riverLegal ? 'legal' : 'dim') : '', preview?.zone === 'river' ? 'previewing' : ''].filter(Boolean).join(' ');
-    const riverDinos = park.river.map((d, i) => `<span class="slot filled${just?.zone === 'river' && i === park.river.length - 1 ? ' just' : ''}">${dinoSvg(d)}</span>`).join('');
+    const riverDinos = park.river.map((d, i) => `<span class="slot filled${just?.zone === 'river' && i === park.river.length - 1 ? ' just' : ''}${last?.zone === 'river' && i === park.river.length - 1 ? ' last-placed' : ''}">${dinoSvg(d)}</span>`).join('');
     const riverGhost = preview?.zone === 'river' ? `<span class="slot ghost">${dinoSvg(preview.dino)}</span>` : '';
     const riverGain = riverLegal ? legal.get('river') : null;
     const tag = interactive ? 'button' : 'div';

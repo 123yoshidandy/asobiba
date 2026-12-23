@@ -107,8 +107,18 @@ button.link { border: none; background: none; color: var(--muted); text-decorati
 .rv-foot { display: flex; align-items: center; gap: 3px; min-width: 0; height: 17px; }
 .last { display: flex; align-items: center; gap: 2px; min-width: 0; font-size: 10px; white-space: nowrap; overflow: hidden; }
 .last span { overflow: hidden; text-overflow: ellipsis; }
-.last.flash { animation: flash calc(1.2s * var(--motion-scale, 1)) ease-out backwards; border-radius: 4px; }
-@keyframes flash { 0% { background: rgba(243, 198, 78, .9); color: #2b1d00; transform: scale(1.15); } 100% { background: transparent; } }
+.species-count { font-size: 12px; font-weight: 800; color: var(--gold); }
+/* 公開の直後：置いた恐竜を、各人の欄に大きく重ねる */
+.rv-show {
+    position: absolute; left: -1px; right: -1px; top: 16px; height: 42px; z-index: 5; pointer-events: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 10px; background: #10301f; border: 2px solid var(--gold);
+    animation: show-pop calc(.2s * var(--motion-scale, 1)) ease-out;
+}
+.rv-show .dino { width: 34px; height: 26px; flex: none; }
+.rv-show small { font-size: 10px; font-weight: 800; line-height: 1.2; white-space: nowrap; }
+@keyframes show-pop { from { transform: scale(.5); opacity: 0; } }
+/* 見せ場の間は、次のダイスと手札を出さない（場所は空けておく） */
+.die-badge.waiting-show > *, .hand.waiting-show > * { visibility: hidden; }
 .tag-die { margin-left: auto; flex: none; width: 16px; height: 16px; border-radius: 4px; background: #fbf6e6; color: #2a3a1c; display: grid; place-items: center; }
 .tag-icon { width: 12px; height: 12px; }
 .tag-pass { position: absolute; top: -7px; right: 3px; font-size: 10px; font-weight: 800; line-height: 1; padding: 2px 4px; border-radius: 6px; background: #3d95cf; color: #fff; }
@@ -145,6 +155,7 @@ button.link { border: none; background: none; color: var(--muted); text-decorati
 .slot { min-width: 0; min-height: 0; display: grid; place-items: center; border-radius: 8px; background: rgba(0, 0, 0, .12); }
 .area-grass .slot { background: rgba(255, 255, 255, .28); }
 .slot.filled { background: none; }
+.park .slot.last-placed { outline: 3px solid var(--gold); outline-offset: -2px; background: rgba(243, 198, 78, .35); }
 .slot .dino { max-width: 46px; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .3)); }
 .slot.ghost { background: none; opacity: .55; }
 .slot.just .dino { animation: drop calc(.5s * var(--motion-scale, 1)) cubic-bezier(.3, 1.4, .6, 1) backwards; }
