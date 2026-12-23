@@ -34,6 +34,8 @@ export function createGameView(game, viewer = null) {
             points: player.points,
             bells: player.bells,
             misses: player.misses,
+            reactionAverage: player.bells ? Math.round(player.reactionSum / player.bells) : null,
+            reactionBest: player.reactionBest,
             lockUntil: player.lockUntil
         })),
         events: game.events.map(event => (event.fruits ? { ...event, fruits: [...event.fruits] } : { ...event })),

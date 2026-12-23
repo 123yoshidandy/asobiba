@@ -76,6 +76,8 @@ export default class Game {
             points: 0,                    // ほかの人のお手つきで入ったボーナス点（1回につき +1）
             bells: 0,
             misses: 0,
+            reactionSum: 0,               // そろってから当てるまでの時間の合計（ミリ秒。回数は bells）
+            reactionBest: null,           // 一番速かった時間
             lockUntil: 0,
             rangVersion: -1               // 最後に鳴らしたときの場の版（CPU は同じ場で2回鳴らさない）
         }));
@@ -89,6 +91,7 @@ export default class Game {
         this.tableVersion = 0;            // 見えているカードが変わるたびに増える
         this.bellVersion = -1;            // 最後にベルが当たったときの場の版（押し負けたベルを罰なしで断るため）
         this.changedAt = 0;               // 見えているカードが最後に変わった時刻
+        this.fiveSince = FRUITS.map(() => null); // 果物ごとに、今の「5つ」が成り立ち始めた時刻
         this.lastT = 0;                   // 最後の操作の時刻（記録の時刻は減らない）
         this.brokeAt = -Infinity;         // 5つがカードがめくれて崩れた最後の時刻
         this.phase = 'play';
@@ -201,6 +204,9 @@ export default class Game {
         this.record(player.seat, Number.isInteger(version) ? { type: 'ring', version, t } : { type: 'ring', t });
         player.rangVersion = this.tableVersion;
         if (fives.length > 0) {
+            const reaction = t - Math.min(...fives.map(fruit => this.fiveSince[fruit] ?? this.changedAt));
+            player.reactionSum += reaction;
+            player.reactionBest = Math.min(reaction, player.reactionBest ?? reaction);
             let gained = 0;
             for (const pile of this.piles) {
                 gained += pile.length;
@@ -209,7 +215,7 @@ export default class Game {
             player.cards += gained;
             player.bells += 1;
             this.log(`${player.name}：ベル！ ${fives.map(fruit => FRUIT_NAMES[fruit]).join('と')}が5つ。${gained}枚をもらう`);
-            this.emit({ type: 'ring', seat: player.seat, ok: true, fruits: fives, gained, t });
+            this.emit({ type: 'ring', seat: player.seat, ok: true, fruits: fives, gained, reaction, t });
             this.tableChanged(t);
             this.bellVersion = this.tableVersion;
             this.lastFlipAt = t;
@@ -236,6 +242,8 @@ export default class Game {
     tableChanged(t) {
         this.tableVersion += 1;
         this.changedAt = t;
+        const totals = fruitTotals(this.tops());
+        this.fiveSince = this.fiveSince.map((since, fruit) => (totals[fruit] === TARGET ? since ?? t : null));
     }
 
     // 順位：合計（もらった枚数 + ボーナス点）の多い順（同じ合計は同じ順位）
