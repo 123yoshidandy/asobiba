@@ -84,7 +84,7 @@ games/azul/
 - 強さは3段階にそろえる。id は `easy`・`normal`・`strong`（画面の名前は「やさしい・ふつう・つよい」）。`CPU_STYLES` に段階ごとの設定、`CPU_LEVELS` に一覧、`normalizeLevel(id)` に読み替えを置く。保存された古い値や知らない値は `normal` にする
   - `CPU_LEVELS` と `normalizeLevel` は、`packages/cpu-level` の写し（`public/js/cpu-levels.js`）を使う。ゲームの `cpu-player.js` は `export const normalizeLevel = createNormalizeLevel();` と書く（旧い id の読み替え表がゲームで違うときだけ `{ aliases }`、3つ以外の id を持つときは `{ extraIds }` を渡す）。同じ関数を各ゲームに書かない
   - 例（azul）：`easy` は1割だけふつうの手を選び、あとは打てる手からでたらめに選ぶ。`normal` は見落としと見積もりのぶれを入れる。`strong` は見落としなし
-  - `easy` は、ほぼ打てる手からのでたらめにする。ふつうの手を選ぶのは1〜2割（azul 10%・cassino 15%・alquerque 20%）に抑える。選ぶ手は必ず打てる手で、止まらない。乱数は、上の「乱数と記録の再現」のとおり、ゲームの状態から作ったシード付きのもの（`Math.random` は使わない）
+  - `easy` は、ほぼ打てる手からのでたらめにする（自分の勝ちが1手で決まるときは取る、のような、外すと不自然な手は除いてよい。例：connect-four）。ふつうの手を選ぶのは1〜2割（azul 10%・cassino 15%・alquerque 20%）に抑える。選ぶ手は必ず打てる手で、止まらない。乱数は、上の「乱数と記録の再現」のとおり、ゲームの状態から作ったシード付きのもの（`Math.random` は使わない）
   - **ヒントは、選んだ CPU の強さに依存させない。** `suggest` は、強さを引数に取らず、固定の強さで出す（azul は `normal`、alquerque・cassino は `strong`）。「やさしい」の CPU と遊んでいても、ヒントが弱くならない
   - 協力ゲームの難易度（見習い・標準・熟練・伝説、入門・英雄など）は、ゲームのルールの設定（水位・伝染カードの枚数・嵐の目盛りなど）で、CPU の強さの3段階とは別。段階の名前を「やさしい・ふつう・つよい」にそろえない
   - `strong` は、`normal` に勝率で明確に勝ち越す（目安は 6 割以上。`cpu-match` で測る）。テストは、`normalizeLevel` が古い id を読み替えることと、小さな試合をシード固定で回して `easy` < `normal` < `strong` になることを、決定的・短時間で確かめる（時計は使わない）

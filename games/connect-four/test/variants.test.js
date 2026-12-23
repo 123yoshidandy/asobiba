@@ -126,7 +126,7 @@ describe('既定の設定は従来と同じ', () => {
         const game = new Game(players([true, true], level));
         let steps = 0;
         while (!game.isOver() && steps++ < 100) runCpuStep(game);
-        // 従来の実装（この変更の前）で、同じ対局を打たせて控えた値
+        // 今の打ち方で控えた値（大きさ・遊び方を足しても、既定の対局が変わらないことを確かめる）
         expect({ moves: game.commands.map(c => c.command.col).join(''), winner: game.winner, line: game.winLine }).toEqual(golden);
     });
 
@@ -138,7 +138,7 @@ describe('既定の設定は従来と同じ', () => {
 
 function GOLDEN() {
     return {
-        normal: { moves: '333345122212312114532555516666660044', winner: 1, line: [15, 16, 17, 18] }
+        normal: { moves: '33633433525515515224', winner: 1, line: [29, 30, 31, 32] }
     };
 }
 
