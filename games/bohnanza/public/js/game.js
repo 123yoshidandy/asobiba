@@ -267,8 +267,10 @@ export default class Game {
     }
 
     // 提案。give：出す側のカード（表の位置・手札の位置）、want：もらう側のカード（表の位置・手札から種類と枚数）
-    check_offer(seat, { to, give, want }) {
+    // face：選んだときの表の並び（端末が添える。違っていれば断り、記録には残さない）
+    check_offer(seat, { to, give, want, face }) {
         if (this.phase !== 'trade' || this.offer) return '今は提案できません';
+        if (face !== undefined && String(face) !== String(this.faceUp)) return '表の札が変わりました。選び直してください';
         if (!this.canOffer(seat)) return 'もう提案できません';
         if (!isIdx(to, this.players.length) || to === seat) return '相手が正しくありません';
         const active = seat === this.active;

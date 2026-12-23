@@ -355,6 +355,7 @@ export default class UI {
         this.renderFields(v);
         this.renderToPlant(v);
         this.renderHand(v);
+        this.syncPropose(v);
         this.syncAnswer(v);
         this.renderActions(v);
         this.playSounds(v);
@@ -553,10 +554,44 @@ export default class UI {
         this.form = {
             kind: 'propose',
             to: v.active === v.you ? others[0].id : v.active,
+            turn: v.turn, face: [...v.faceUp], hand: [...this.me().hand], notice: '',
             giveFace: new Set(), giveHand: new Set(), wantFace: new Set(), wantTypes: {}
         };
         this.renderDecide();
         $('#decide').showModal();
+    }
+
+    // 提案を作っている間に場が変わったら、番号で選んだものがほかの札を指さないように外す
+    syncPropose(v) {
+        const f = this.form;
+        if (f?.kind !== 'propose') return;
+        if (v.phase !== 'trade' || v.turn !== f.turn) {
+            this.form = null;
+            if ($('#decide').open) $('#decide').close();
+            this.toast('取引が終わったので、提案をやめました');
+            return;
+        }
+        if (this.dropStale(v)) this.renderDecide();
+    }
+
+    // 選んだときと並びが違う札の選択を外す。外したら true
+    dropStale(v) {
+        const f = this.form;
+        const mine = v.players[v.you].hand;
+        const face = f.face.join() !== v.faceUp.join();
+        const hand = f.hand.join() !== mine.join();
+        if (face) {
+            f.giveFace.clear();
+            f.wantFace.clear();
+            f.face = [...v.faceUp];
+        }
+        if (hand) {
+            f.giveHand.clear();
+            f.hand = [...mine];
+        }
+        if (face) f.notice = '表の札が変わりました。表の札を選び直してください';
+        else if (hand) f.notice = '手札が変わりました。選び直してください';
+        return face || hand;
     }
 
     renderDecide() {
@@ -589,6 +624,7 @@ export default class UI {
         const count = f.giveFace.size + f.giveHand.size + f.wantFace.size + Object.values(f.wantTypes).reduce((s, n) => s + n, 0);
         $('#decide-title').textContent = '提案';
         $('#decide-body').innerHTML = `${partners}
+            ${f.notice ? `<p class="note" role="status">${f.notice}</p>` : ''}
             <p class="tlabel">出す</p>
             ${giveFace ? `<div class="cards"><small>表</small>${giveFace}</div>` : ''}
             <div class="cards"><small>手札</small>${giveHand || '<span class="none">なし</span>'}</div>
@@ -625,7 +661,14 @@ export default class UI {
             return;
         }
         if (act === 'send') {
-            const command = { type: 'offer', to: f.to, give: { faceUp: [...f.giveFace], hand: [...f.giveHand] }, want: { faceUp: [...f.wantFace], types: { ...f.wantTypes } } };
+            // 描き直しと押すのがすれ違っても、選んだときと違う豆を送らない
+            const now = this.controller.getView();
+            if (now.phase !== 'trade' || now.turn !== f.turn || now.faceUp.join() !== f.face.join() || now.players[now.you].hand.join() !== f.hand.join()) {
+                this.view = now;
+                this.syncPropose(now);
+                return;
+            }
+            const command = { type: 'offer', to: f.to, give: { faceUp: [...f.giveFace], hand: [...f.giveHand] }, want: { faceUp: [...f.wantFace], types: { ...f.wantTypes } }, face: [...f.face] };
             this.form = null;
             $('#decide').close();
             this.send(command);

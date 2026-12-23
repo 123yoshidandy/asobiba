@@ -107,6 +107,16 @@ describe('取引', () => {
         return game;
     }
 
+    it('提案に添えた表の並びが今と違えば断り、合っていれば記録に残さず受け付ける', () => {
+        const game = newGame(3);
+        run(game, [[0, { type: 'plant', field: 0 }], [0, { type: 'next' }]]);
+        const offer = { type: 'offer', to: 0, give: {}, want: { faceUp: [0] } };
+        expect(game.applyCommand(1, { ...offer, face: game.faceUp.slice(1) })).toBe(false);
+        expect(game.offer).toBe(null);
+        expect(game.applyCommand(1, { ...offer, face: [...game.faceUp] })).toBe(true);
+        expect(game.commands.at(-1).command.face).toBeUndefined();
+    });
+
     it('手番の人は表と手札を出せる。受けた人は、もらった豆を取っておく', () => {
         const game = trading();
         expect(game.faceUp).toEqual(['blue', 'wax']);
