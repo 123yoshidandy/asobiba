@@ -9,6 +9,9 @@
 
 import { BLACK, WHITE, colorOf, rotated, inverseDir, movedTo, fiveLines, QUAD_NAMES, DIR_NAMES } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
+import Game from './game.js';
+import { createGameView } from './game-view.js';
+import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, stoneSvg, COLOR_NAME } from './art.js';
 import { boardSvg } from './board-svg.js';
@@ -61,6 +64,7 @@ class UI {
         this.hintCmd = null;
         this.view = null;
         this.lastSeq = 0;
+        this.review = createReview({ fields: ['board', 'current', 'lastMove', 'ply', 'counts', 'winLines'] });
         this.pending = null;     // 置くことにしたマス（まだ送っていない）
         this.awaiting = false;   // 回す向きを選んで、手を送ったところか（結果が来るまで、置いた石を見せ続ける）
         this.busy = false;       // 手の動き（石が現れる→小盤が回る）の最中か
@@ -171,6 +175,7 @@ class UI {
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
         this.view = null;
+        this.review.reset();
         this.resultShown = false;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
@@ -188,6 +193,7 @@ class UI {
     }
 
     stopGame() {
+        this.review.reset();
         this.controller?.stop();
         this.controller = null;
         this.hintCmd = null;
@@ -199,6 +205,10 @@ class UI {
     }
 
     bindStatic() {
+        $('#screen-game').addEventListener('click', (event) => {
+            const delta = reviewStepOf(event);
+            if (delta) this.stepReview(delta);
+        });
         const pick = (selector, key, parse = (v) => v) => $(selector).addEventListener('click', (event) => {
             const button = event.target.closest('button[data-value]');
             if (!button) return;
@@ -357,6 +367,7 @@ class UI {
             ${pic('both')}
             <h3>操作</h3>
             <p>最後に置いた石には白い点、最後に回した小盤には金の枠が付きます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。</p>
+            <p>終局のあとは、対局者の欄の両側の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい・ふつう・つよい の3つ。やさしいはほとんど思いつきで置きます。ふつうは、置いて回したあとの盤が一番よくなる手を選びますが、ときどき見落とします。つよいは、数手先まで読みます。</p>`;
     }
@@ -368,6 +379,7 @@ class UI {
         const view = this.controller.getView();
         const prev = this.view;
         this.view = view;
+        this.review.record(view);
         // 手の動きの最中は、描くのを動きの終わりまで待つ（終わったら描き直す）
         if (this.busy) return;
         this.playEvents(view, prev);
@@ -393,6 +405,23 @@ class UI {
                 this.showResult();
             }, RESULT_DELAY_MS);
         }
+        // 終局のあとの見返し
+        const review = this.review.status(view, !this.controller.isOnline);
+        paintReviewButtons($('#screen-game'), review);
+        if (review?.reviewing) $('#status').textContent = reviewLabel(review);
+    }
+
+    // delta 手進む（負なら戻る）。盤などの表示だけを変え、音や演出は出し直さない
+    stepReview(delta) {
+        const controller = this.controller;
+        if (!controller || !this.view?.over) return;
+        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null)));
+        // 見返し始めたら、結果の窓はあとから出さない
+        this.resultTimer?.();
+        this.resultTimer = null;
+        this.resultShown = true;
+        this.hintCmd = null;
+        this.render();
     }
 
     // 席の呼び名（CPU 戦は「あなた」「CPU」、2人で遊ぶときは「プレイヤー1」「プレイヤー2」）
@@ -401,6 +430,7 @@ class UI {
     }
 
     renderPlayers(view) {
+        view = this.review.apply(view);   // 見返しの間は、過去の局面
         const first = view.firstSeat ?? 0;
         $('#players').innerHTML = [0, 1].map(seat => {
             const active = !view.over && view.current === seat;
@@ -413,6 +443,7 @@ class UI {
     }
 
     renderStatus(view) {
+        view = this.review.apply(view);   // 見返しの間は、過去の局面
         let text = '';
         if (!view.over) {
             const mine = view.myTurn;
@@ -424,6 +455,7 @@ class UI {
     }
 
     renderBoard(view) {
+        view = this.review.apply(view);   // 見返しの間は、過去の局面
         const mine = this.myTurn();
         const showStone = this.awaiting || mine;
         const open = new Set(mine ? view.moves : []);
