@@ -424,7 +424,7 @@ class UI {
         $('#blind-toggle').hidden = Boolean(this.controller.isOnline) || view.over;
         $('#blind-toggle').setAttribute('aria-pressed', String(this.settings.blind !== 'off'));
         $('#hint').hidden = Boolean(this.controller.isOnline) || view.over;
-        $('#again-board').hidden = !view.over;
+        $('#again-board').hidden = !view.over || Boolean(this.controller.lobby?.spectator);
         $('#result-open').hidden = !view.over;
         if (!view.over) this.resultShown = false;
         if (view.over && !$('#result').open && !this.resultTimer && !this.resultShown) {
