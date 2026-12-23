@@ -4,7 +4,8 @@
  *
  * 強さ（読みは engine.js。取った数・動きやすさで評価し、深さと節の数で打ち切る。時間は使わない）
  * - やさしい：ほとんど動かせる手からの無作為（読まない）。1割強だけ、1手読みで指す。1手で勝てるなら勝つ
- * - ふつう：2手読み（自分・相手）に、駒を取る手の読みを足す。評価に迷いを足す
+ * - ふつう：2手読み（自分・相手）に、駒を取る手の読みを足す。評価に迷いを足す。ただし見落としがある（ときどき点を使わず、
+ *   負けが決まらない手から無作為に指す。勝ちが読めたときは読みに任せる）
  * - つよい：深さ6まで深めながら読む（節は 30万まで）。迷いなし
  * 同じ局面の繰り返し（3回で引き分け）は、勝っているときには避け、負けているときには狙う
  */
@@ -17,8 +18,9 @@ import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export { CPU_LEVELS };
 export const LEVELS = {
+    // slip：読みの良し悪しを使わず、負けが決まらない手から無作為に選ぶ割合
     easy: { depth: 1, noise: 60, sensible: 0.15 },
-    normal: { depth: 2, noise: 30 },
+    normal: { depth: 2, noise: 30, slip: 0.35 },
     strong: { depth: 6, noise: 0, exact: false, nodeLimit: 300000 }
 };
 // 旧い強さの id を今の3段階に読み替える。知らない id は ふつう
@@ -56,7 +58,8 @@ export function think(view, level = 'normal') {
 }
 
 // 動かす手 { from, to }（なければ null）
-export function chooseMove(view, level = 'normal') {
+// slip: false で見落としをしない（読みを確かめるテスト用）
+export function chooseMove(view, level = 'normal', { slip = true } = {}) {
     level = normalizeLevel(level);
     const opt = LEVELS[level];
     const random = cpuRandom(view);
@@ -71,6 +74,14 @@ export function chooseMove(view, level = 'normal') {
     }
     const { scored } = think(view, level);
     if (!scored.length) return { from: view.moves[0].from, to: view.moves[0].to };
+    // 見落とし。勝ちが読めたときは、読みに任せる
+    if (slip && opt.slip && !scored.some(s => s.score > WIN / 2) && random() < opt.slip) {
+        const safe = scored.filter(s => s.score > -WIN / 2);
+        if (safe.length) {
+            const m = safe[Math.floor(random() * safe.length)];
+            return { from: m.from, to: m.to };
+        }
+    }
     let best = null;
     let bestScore = -Infinity;
     scored.forEach(({ from, to, score }) => {

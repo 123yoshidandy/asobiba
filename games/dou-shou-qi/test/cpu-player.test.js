@@ -60,8 +60,21 @@ describe('手の選び方', () => {
     it('ふつう・つよいは、取り返されない形で駒を取れる手があれば取る', () => {
         const board = boardOf([[2, 0, 1, LION], [2, 1, 2, WOLF], [8, 6, 1, CAT], [0, 6, 2, CAT]]);
         for (const level of ['normal', 'strong']) {
-            expect(chooseMove(viewOf(board, 0), level), level).toEqual({ from: sq([2, 0]), to: sq([2, 1]) });
+            expect(chooseMove(viewOf(board, 0), level, { slip: false }), level).toEqual({ from: sq([2, 0]), to: sq([2, 1]) });
         }
+    });
+
+    it('ふつうは、ときどき読まずに指す（見落とし）。1手で勝てるなら必ず勝つ', () => {
+        const capture = viewOf(boardOf([[2, 0, 1, LION], [2, 1, 2, WOLF], [8, 6, 1, CAT], [0, 6, 2, CAT]]), 0);
+        const den = viewOf(boardOf([[1, 3, 1, CAT], [8, 0, 1, DOG], [2, 6, 2, LION]]), 0);
+        let missed = 0;
+        for (let ply = 0; ply < 60; ply++) {
+            const move = chooseMove({ ...capture, ply }, 'normal');
+            if (move.from !== sq([2, 0]) || move.to !== sq([2, 1])) missed++;
+            expect(chooseMove({ ...den, ply }, 'normal'), `${ply}`).toEqual({ from: sq([1, 3]), to: DEN[2] });
+        }
+        expect(missed).toBeGreaterThan(5);
+        expect(missed).toBeLessThan(40);
     });
 
     it('つよいは、自分の駒を相手に取られる場所へ動かさない', () => {
