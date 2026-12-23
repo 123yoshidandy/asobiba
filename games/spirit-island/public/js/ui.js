@@ -183,6 +183,7 @@ export default class UI {
     showTitle() {
         this.controller?.stop();
         this.controller = null;
+        this.cancelResult?.();
         this.closeSheet();
         this.pick = null;
         $('screen-game').hidden = true;
@@ -237,6 +238,7 @@ export default class UI {
         $('screen-game').hidden = false;
         this.view = null;
         this.animateNext = false; // 前の対局の盤との差も動かさない
+        this.cancelResult?.();
         this.update();
     }
 

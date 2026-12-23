@@ -47,6 +47,7 @@ let controller = null;
 let view = null;
 let ui = { key: null, keep: [], corp: null, sell: [] };
 let resultShown = false;
+let cancelResult = null; // 結果の窓を開く待ちの取り消し
 let sheet = null; // いま開いているシートの種類
 let sending = false; // 自分の操作を送っている間（効果音は送った操作で決める）
 let soundSeq = 0;    // 効果音を決めるのに見た出来事の番号
@@ -94,6 +95,7 @@ function startGame(setup) {
 function beginGame(next) {
     if (controller !== next) controller?.stop();
     document.querySelectorAll('dialog[open]').forEach(d => d.close());
+    cancelResult?.();
     resultShown = false;
     controller = next;
     view = controller.getView();
@@ -115,6 +117,7 @@ function goHome() {
     if (controller?.isOnline) return online.confirmLeave();
     controller?.stop();
     controller = null;
+    cancelResult?.();
     Motion.cancelAll();
     showScene('title');
 }
@@ -213,6 +216,7 @@ const online = new NetplayLobby({
     onError: (message) => onError(message),
     onExit: () => {
         controller = null;
+        cancelResult?.();
         Motion.cancelAll();
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         showScene('title');
@@ -340,7 +344,7 @@ function render() {
     if (view.phase === 'end') recordLocalResult(view);
     if (view.phase === 'end' && !resultShown) {
         resultShown = true;
-        Motion.afterIdle(showResult, 600);
+        cancelResult = Motion.afterIdle(showResult, 600);
     }
 }
 
