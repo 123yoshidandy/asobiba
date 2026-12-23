@@ -306,7 +306,7 @@ button {
     background: rgba(0, 0, 0, .22);
     text-align: center;
 }
-.st-main { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 0; }
+.st-main { max-width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 0; }
 .st-flow { font-size: 14px; font-weight: 800; color: var(--muted); white-space: nowrap; }
 .st-flow .arrow { margin: 0 6px; color: var(--accent); }
 .st-play { display: flex; align-items: center; gap: 14px; }
@@ -316,6 +316,8 @@ button {
 .st-result.hit { color: #8fd08a; }
 .st-result.miss { color: #ff8a80; }
 .st-result small { color: var(--text); font-size: 14px; }
+.st-line { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; font-weight: 800; color: var(--muted); }
+.st-prev { flex: none; font-size: 11px; font-weight: 400; }
 .st-note { flex: none; height: 22px; color: #f6d06a; font-size: 15px; font-weight: 800; }
 
 .me { flex: none; display: flex; flex-direction: column; gap: 5px; padding: 5px; border-radius: 12px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--panel-line); }
@@ -396,7 +398,7 @@ dialog h2:focus-visible { outline: none; }
 
 .log-list { margin: 0; padding: 0 4px 0 1.6em; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; font-size: 13px; line-height: 1.6; }
 
-.result-reason { margin: -6px 0 0; text-align: center; color: var(--muted); font-size: 14px; }
+.result-reason { white-space: pre-line; margin: -6px 0 0; text-align: center; color: var(--muted); font-size: 14px; }
 .result-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .result-list li { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 12px; border-radius: 10px; background: var(--panel); }
 .result-list li.loser { box-shadow: inset 0 0 0 2px var(--danger); }

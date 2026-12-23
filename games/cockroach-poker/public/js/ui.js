@@ -44,6 +44,15 @@ function saveSettings(settings) {
     saveJson(SETTINGS_KEY, settings);
 }
 
+// 操作の欄の中身が入れ替わった直後の二度押し（「見て回す」のあとに、そのまま宣言が決まる）を受けない時間
+const ACTION_GUARD_MS = 450;
+
+// 終わった回を1行で。name は席の呼び方
+function lastRoundText(h, name) {
+    const last = h.chain.at(-1);
+    return `${name(last.from)}「${KINDS[last.claim].name}」→${name(h.answerer)}は「${h.said ? '本当' : 'うそ'}」→${h.correct ? '当たり' : '外れ'}、${name(h.taker)}が引き取り（実物は${KINDS[h.card].name}）`;
+}
+
 export default class UI {
     constructor() {
         this.settings = loadSettings();
@@ -188,8 +197,14 @@ export default class UI {
         $('#result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
         $('#home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle())); // オンラインは確かめてから部屋を出る
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
-        $('#open-help-game').addEventListener('click', () => $('#help').showModal());
+        $('#open-help-game').addEventListener('click', () => {
+            this.controller?.pause?.();
+            $('#help').showModal();
+        });
         $('#open-log').addEventListener('click', () => this.showLog());
+        ['#help', '#log'].forEach(id => $(id).addEventListener('close', () => {
+            if (!$('#help').open && !$('#log').open) this.controller?.resume?.();
+        }));
         $('#hint').addEventListener('click', () => this.showHint());
 
         // ダイアログは外側のタップと「閉じる」で閉じる（終わりは、外側では閉じない）
@@ -222,6 +237,8 @@ export default class UI {
             const button = event.target.closest('button');
             if (!button || button.disabled) return;
             const { claim, answer } = button.dataset;
+            // キーボードからの操作（detail が 0）は、二度押しにならないので待たせない
+            if ((claim || answer) && event.detail > 0 && performance.now() < this.actionGuardUntil) return;
             if (claim) return this.declare(claim);
             if (answer === 'peek') return this.send({ type: 'peek' });
             if (answer) this.send({ type: 'answer', truth: answer === 'true' });
@@ -372,7 +389,12 @@ export default class UI {
         if (r) {
             const flow = `${name(r.from)}<span class="arrow">→</span>${name(r.to)}`;
             const card = r.card ? cardHtml(r.card, { cls: 'stage-card' }) : backHtml('stage-card');
-            main = `<div class="st-flow">${flow}</div>
+            // 回している途中は、それまでの宣言も出す（人と宣言だけ。札の中身は出さない）
+            const shown = r.chain.slice(-3);
+            const chain = r.chain.length > 1
+                ? `<div class="st-line">${r.chain.length > shown.length ? '…' : ''}${shown.map(c => `${name(c.from)}「${KINDS[c.claim].name}」→`).join('')}${name(r.to)}</div>`
+                : '';
+            main = `${chain || `<div class="st-flow">${flow}</div>`}
                 <div class="st-play">${card}<div class="st-claim"><span>これは</span>${kindTag(r.claim)}</div></div>`;
         } else if (this.myPrompt('give') && this.pick.card) {
             // 渡そうとしているカードと相手
@@ -387,6 +409,11 @@ export default class UI {
                 <div class="st-play">${cardHtml(h.card, { cls: 'stage-card' })}
                 <div class="st-result ${h.correct ? 'hit' : 'miss'}">${h.correct ? '当たり' : '外れ'}<small>${name(h.taker)}が引き取り</small></div></div>`;
         }
+        // 次の札が出たり、渡す札を選んだりしても、前の回の結果は残す
+        const before = view.history.at(-1);
+        const prevLine = before && (r || (this.myPrompt('give') && this.pick.card))
+            ? `<div class="st-line st-prev">前の回：${lastRoundText(before, name)}</div>`
+            : '';
         let note = '';
         const me = view.you;
         const actor = view.answering[0];
@@ -396,12 +423,16 @@ export default class UI {
             else if (!this.pick.card) note = '渡すカードを選ぶ';
             else if (this.pick.target === null) note = '渡す相手を選ぶ';
             else note = '何と言って渡す？';
-        } else if (view.phase === 'respond') note = actor === me ? '本当？ うそ？' : `${name(actor)}が考えています`;
+        } else if (view.phase === 'respond') {
+            if (actor !== me) note = `${name(actor)}が考えています`;
+            else if (view.passTargets.length) note = '本当？ うそ？';
+            else note = view.players.length === 2 ? '2人では回せません。本当？ うそ？' : '全員が見た札です。答えてください';
+        }
         else if (view.phase === 'pass') {
             if (actor !== me) note = `${name(actor)}がカードを見ました`;
             else note = this.pick.target === null ? '回す相手を選ぶ' : '何と言って回す？';
         }
-        $('#stage').innerHTML = `<div class="st-main">${main}</div><div class="st-note">${note}</div>`;
+        $('#stage').innerHTML = `<div class="st-main">${main}</div>${prevLine}<div class="st-note">${note}</div>`;
     }
 
     renderMe(view) {
@@ -447,6 +478,11 @@ export default class UI {
                 ${canPeek ? `<button class="btn secondary" data-answer="peek">${icon('eye')}見て回す</button>` : ''}
             </div>`;
         }
+        const mode = `${this.pickKey}:${html.includes('claim-grid') ? 'claim' : html ? 'answer' : ''}`;
+        if (mode !== this.actionMode) {
+            this.actionMode = mode;
+            this.actionGuardUntil = performance.now() + ACTION_GUARD_MS;
+        }
         $('#actions').innerHTML = html;
         if (this.hint && this.hint.key === this.pickKey) $(`#actions ${this.hint.mark}`)?.classList.add('recommended');
     }
@@ -456,6 +492,7 @@ export default class UI {
     showLog() {
         if (!this.view) return;
         this.renderLog();
+        this.controller?.pause?.();
         $('#log').showModal();
         const list = $('#log-list');
         list.scrollTop = list.scrollHeight;
@@ -488,6 +525,11 @@ export default class UI {
         $('#result-reason').textContent = v.reason === 'set' && set
             ? `${v.loser === v.you ? (currentUser() || 'あなた') : loser.name}の前に${KINDS[set].name}が${v.limit}枚`
             : `${v.loser === v.you ? (currentUser() || 'あなた') : loser.name}は手札がなく、渡せません`;
+        const final = v.history.at(-1);
+        if (final) {
+            const plain = (seat) => (seat === v.you ? (currentUser() || 'あなた') : v.players[seat].name);
+            $('#result-reason').textContent += `\n最後の回：${lastRoundText(final, plain)}`;
+        }
         const ranked = [...v.players].sort((a, b) => (a.id === v.loser) - (b.id === v.loser) || a.table.length - b.table.length);
         $('#result-list').innerHTML = ranked.map(p => `
             <li class="${p.id === v.loser ? 'loser' : ''}"><span class="name">${escapeHtml(p.name)}</span><span class="op-table">${this.tableHtml(v, p)}</span></li>`).join('');
