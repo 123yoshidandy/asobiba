@@ -312,3 +312,10 @@ dialog h2:focus-visible { outline: none; }
 /* 前の自分の番のあとに置かれたタイル（枠の色は、置いた人） */
 .recent { fill: none; stroke-width: 3.5; pointer-events: none; }
 .result-list .note { flex: 0 1 auto; min-width: 0; text-align: right; }
+
+/* 狭い縦画面では、上の帯のボタンを詰めて、番の表示を切らさない */
+@media (max-width: 440px) {
+    .bar { gap: 4px; }
+    .bar .icon-btn { width: 32px; }
+    .status { gap: 5px; padding-left: 2px; font-size: 13px; }
+}
