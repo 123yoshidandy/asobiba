@@ -273,6 +273,7 @@ export default class UI {
         });
         // 選択のシートを閉じたら、選んでいる途中の操作もやめる（割り込みの答えは、また出す）
         $('#choice').addEventListener('close', () => {
+            if ($('#choice').open) return; // 続けて次の選択を開いたとき。知らせは遅れて届くので、新しい選択肢を消さない
             const kind = this.choiceKind;
             this.choiceKind = null;
             this.choices = [];
