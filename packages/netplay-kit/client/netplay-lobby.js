@@ -447,12 +447,19 @@ export class NetplayLobby {
                 this.open({ resume: false }); // もう終わった部屋（参加情報は NetplayClient が消した）
                 return false;
             }
-            // 通信の失敗なら参加情報を残す。上書きしないように部屋は自動で作らず、ひとりでに戻りもしない
-            this.connect().net.autoRejoin = false;
-            this.open({ resume: false, autoCreate: false });
-            this.showMessage(refused ? errorText(error) : `前の部屋に戻れませんでした（${errorText(error)}）`);
+            // 通信の失敗なら参加情報を残す
+            this.reopen(refused ? errorText(error) : `前の部屋に戻れませんでした（${errorText(error)}）`);
             return false;
         }
+    }
+
+    // いまの接続を捨てて、入口を出し直す（返事が遅れて届いても、ひとりでに部屋に入らない）
+    // 保存してある参加情報を上書きしないように部屋は自動で作らず、前の部屋にひとりでに戻りもしない
+    reopen(message, options = {}) {
+        this.close();
+        this.connect().net.autoRejoin = false;
+        this.open({ ...options, resume: false, autoCreate: false });
+        this.showMessage(message);
     }
 
     // 入口（名前・部屋を作る・参加できる部屋の一覧）を出す。部屋はすべて公開で、部屋番号は画面に出さない
@@ -665,9 +672,14 @@ export class NetplayLobby {
         this.pending = 'create';
         const controller = this.connect();
         try {
-            await controller.net.createRoom(name);
+            await controller.net.createAndEnter(name);
         } catch (error) {
-            if (this.controller !== controller) return; // やめた（閉じた）あとに届いた失敗
+            if (this.controller !== controller) return; // やめた（閉じた）あとに届いた失敗・時間切れ
+            if (!error.fromServer) {
+                // 返事がないまま時間切れ・切断。あとから部屋ができても、誰もつながっていないので一覧に出ず、やがて消える
+                this.reopen(errorText(error));
+                return;
+            }
             this.show('menu');
             this.showMessage(errorText(error));
         }
@@ -690,9 +702,13 @@ export class NetplayLobby {
         } catch (error) {
             if (this.controller !== controller) return; // やめた（閉じた）あとに届いた失敗・時間切れ
             this.pending = null;
-            if (error.fromServer) controller.net.setRoomUrl(null);
             // 通信の失敗なら、招待の画面のまま（もう一度試せる）。断られたら、一覧を取り直した入口に戻す
-            this.open(invited && !error.fromServer ? { roomCode, invited: true } : { resume: false });
+            if (!error.fromServer) {
+                this.reopen(errorText(error), invited ? { roomCode, invited: true } : {});
+                return;
+            }
+            controller.net.setRoomUrl(null);
+            this.open({ resume: false });
             this.showMessage(errorText(error));
         }
     }

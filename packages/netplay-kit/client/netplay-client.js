@@ -373,6 +373,11 @@
             return this.request({ action: 'create', name, public: true });
         }
 
+        // createRoom と同じだが、部屋に入れたら（joined）resolve し、断られたら（返事がなければ）reject する（reject の形は enterRoom と同じ）
+        createAndEnter(name, { timeoutMs = JOIN_TIMEOUT_MS } = {}) {
+            return this.awaitJoined(() => this.createRoom(name), timeoutMs);
+        }
+
         // 入れる公開の部屋の一覧を取る。[{ roomCode, hostName, players, maxPlayers, settings, createdAt }] で resolve する
         // 入るときは、roomCode を enterRoom・joinRoom に渡す
         // spectate: true なら、観戦できる部屋（対戦中の公開の部屋）の一覧。項目に spectators・maxSpectators が足される。入るときは spectate に渡す
