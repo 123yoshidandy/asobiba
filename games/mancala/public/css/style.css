@@ -303,3 +303,9 @@ dialog h2:focus-visible { outline: none; }
 .btn.end-btn[hidden] { display: none; }
 :is(.bar, .topbar):has(> .end-btn:not([hidden])) { gap: 4px; }
 :is(.bar, .topbar):has(> .end-btn:not([hidden])) .icon-btn { width: 34px; }
+
+/* 終局のあとの見返しの ‹ ›。盤の大きさは変えず、縦向きは盤の左右の空き、横向きは下の隅に置く */
+.play-area .rv-btn { position: absolute; z-index: 6; bottom: 50%; }
+.play-area .rv-prev { left: 0; }
+.play-area .rv-next { right: 0; }
+@media (orientation: landscape) { .play-area .rv-btn { bottom: 0; } }
