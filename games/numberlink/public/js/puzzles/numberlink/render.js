@@ -18,7 +18,7 @@ const CSS = `
 .nlink .bg { fill: var(--cell-bg); stroke: var(--ink); stroke-width: 2; }
 .nlink .grid { stroke: var(--line); stroke-width: 1; }
 .nlink .cell-mark { fill: transparent; }
-.nlink .cell-mark.empty { fill: var(--ink); fill-opacity: .12; }
+.nlink .cell-mark.empty:not(.recommended) { fill: var(--ink); fill-opacity: .12; }
 .nlink .cell-mark.recommended { fill: var(--hint-fill); stroke: var(--hint); stroke-width: 2; }
 .nlink .path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .nlink .path.error { stroke-dasharray: 2 6; }
