@@ -8,19 +8,43 @@
  *   undo:    'dead' のとき、何手戻せば上がれるか（分からなければ null）
  * }
  * ソルバーは、山札の並びも見て手順を探す。おすすめの手を打っても、上がれる局面のまま進める
+ * 見つけた手順は覚えておき、そのとおりに打っている間は続きを返す（毎回探し直すと、途中で手順を見失うことがある）
  * ヒントはソルバーの結果だけで決まる（CPU の強さの設定はない）
  */
 
-import { replay, topCard, suitOf, rankOf } from './game.js';
+import { replay, applyCommand, cloneGame, topCard, suitOf, rankOf } from './game.js';
 import { solve, firstChoice } from './solver.js';
 
 export const HINT_MAX_NODES = 150000;
 const RESCUE_MAX_NODES = 40000;
 
+// 覚えた手順：局面そのもの → 次の操作。配置（シード）が変わったら忘れる
+const plan = new Map();
+let planSeed = null;
+
+const positionOf = (game) => JSON.stringify([game.stock, game.waste, game.foundations]);
+
+function remember(game, commands) {
+    const sim = cloneGame(game);
+    for (const command of commands) {
+        plan.set(positionOf(sim), command);
+        if (!applyCommand(sim, command).ok) return;
+    }
+}
+
 export function suggest(game, { maxNodes = HINT_MAX_NODES, stateAt } = {}) {
     if (game.won) return { kind: 'none', command: null, undo: null };
+    if (game.seed !== planSeed) {
+        plan.clear();
+        planSeed = game.seed;
+    }
+    const known = plan.get(positionOf(game));
+    if (known) return { kind: 'solver', command: { ...known }, undo: null };
     const result = solve(game, { maxNodes });
-    if (result.status === 'solved') return { kind: 'solver', command: result.commands[0], undo: null };
+    if (result.status === 'solved') {
+        remember(game, result.commands);
+        return { kind: 'solver', command: result.commands[0], undo: null };
+    }
     if (result.status === 'unsolvable') return { kind: 'dead', command: null, undo: undoCountToSolvable(game, { stateAt }) };
     const command = firstChoice(game);
     return command ? { kind: 'guess', command, undo: null } : { kind: 'none', command: null, undo: null };

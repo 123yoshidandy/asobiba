@@ -18,6 +18,17 @@ describe('ヒント', () => {
         expect(game.won).toBe(true);
     });
 
+    it('手順を見つけた配置では、途中で探し直して見失わずに上がる', () => {
+        // この配置は、毎回探し直すと、途中で手順が決まらなくなって上がれなかった
+        const game = createGame({ seed: 2822419537 });
+        for (let step = 0; step < 200 && !game.won; step++) {
+            const hint = suggest(game);
+            expect(hint.kind).toBe('solver');
+            applyCommand(game, hint.command);
+        }
+        expect(game.won).toBe(true);
+    }, 60_000);
+
     it('上がれなくなった局面では、上がれないと伝える', () => {
         const bad = makeGame({ waste: [[12, 13]], found: [11, 13, 13, 13] });
         expect(suggest(bad)).toMatchObject({ kind: 'dead', command: null });
