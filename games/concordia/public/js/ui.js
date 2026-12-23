@@ -6,7 +6,7 @@
 
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
-import Game from './game.js';
+import Game, { buildProblem, colonistProblem } from './game.js';
 import { CARD_TYPES, GOODS, GOOD_NAMES, PRICE, BUILD_VALUE, DISPLAY_SURCHARGE, STORE_SIZE, BONUS_COINS, ROMAN, GOD_NAMES, GODS, COLONIST_MONEY_BASE } from './cards.js';
 import { CITY, ROAD, ROADS, PROVINCES, ROME } from './map.js';
 import { renderMap } from './map-view.js';
@@ -214,7 +214,9 @@ export default class UI {
         $('open-help-game').addEventListener('click', () => this.openDialog('help'));
         $('hint').addEventListener('click', () => this.showHint());
         $('open-log').addEventListener('click', () => {
-            $('log-list').innerHTML = this.logHistory.slice().reverse().map(l => `<li>${esc(l)}</li>`).join('');
+            // 新しい順。自分の前の手との境目に線を入れる
+            const mine = this.view?.you === null ? -1 : this.myLastLog();
+            $('log-list').innerHTML = this.logHistory.map((l, i) => `<li${i === mine + 1 && mine >= 0 ? ' class="since"' : ''}>${esc(l)}</li>`).reverse().join('');
             this.openDialog('log');
         });
         $('map').addEventListener('click', e => this.onMapClick(e));
@@ -414,7 +416,13 @@ export default class UI {
         } else if (this.mode?.kind === 'colonist') {
             if (this.colonistsLeft() > 0) ui.glowCities = this.colonistCities();
         }
-        $('map').innerHTML = renderMap(v, ui) + this.statusHtml();
+        let shown = v;
+        if (this.myTurn && this.mode?.kind === 'colonist') {
+            const pending = this.mode.place.map((p, i) => ({ id: `new${i}`, owner: v.you, kind: p.kind, city: p.city, road: null }));
+            ui.pending = pending.map(c => c.id);
+            shown = { ...v, colonists: [...v.colonists, ...pending] };
+        }
+        $('map').innerHTML = renderMap(shown, ui) + this.statusHtml();
         applyMapZoom($('map'));
         this.markHint();
     }
@@ -455,11 +463,29 @@ export default class UI {
         else if (!this.myTurn) text = `${esc(v.players[v.current].name)}の番`;
         else if (v.phase === 'architect') text = v.architect.built ? '家を建てる' : `建築家：あと ${v.architect.steps} 歩`;
         else if (this.mode?.kind === 'prefect') text = '生産させる州を選ぶ';
-        else if (this.mode?.kind === 'colonist') text = `植民者を置く都市を選ぶ（${this.mode.place.length}人）`;
+        else if (this.mode?.kind === 'colonist') text = this.mode.place.length ? `植民者を置く（${this.mode.place.length}人・点線を押すと外す）` : '植民者を置く都市を選ぶ';
         else text = 'カードを1枚使う';
-        const last = v.logs.at(-1);
+        const recent = this.recentMoves();
+        const lines = recent.length ? recent : v.logs.slice(-1);
         const final = v.finalTurns ? `<div class="final">最後の手番</div>` : '';
-        return `<div class="map-status">${final}<span>${text}</span></div>${last ? `<div class="ticker">${esc(last)}</div>` : ''}`;
+        return `<div class="map-status">${final}<span>${text}</span></div>${lines.length ? `<div class="tickers">${lines.map(l => `<div class="ticker">${esc(l)}</div>`).join('')}</div>` : ''}`;
+    }
+
+    // 自分の前の手より後の記録の始まり（記録に自分の手がなければ -1）
+    myLastLog() {
+        return this.logHistory.findLastIndex(l => l.startsWith(`${this.me?.name}が`));
+    }
+
+    // 自分の前の手より後の、ほかの人の手（人ごとに1行、手番の順）
+    recentMoves() {
+        const v = this.view;
+        if (v.you === null || v.phase === 'end') return [];
+        const lines = this.logHistory.slice(this.myLastLog() + 1);
+        const others = v.players.map((_, i) => v.players[(v.you + 1 + i) % v.players.length]).filter(p => p.id !== v.you);
+        return others.flatMap(p => {
+            const acts = lines.filter(l => l.startsWith(`${p.name}が`)).map(l => l.slice(p.name.length + 1));
+            return acts.length ? [`${p.name}：${acts.join(' → ')}`] : [];
+        });
     }
 
     renderMarket() {
@@ -507,7 +533,11 @@ export default class UI {
         let s = '';
         // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
         if (v.phase === 'end') s = `<button class="btn secondary small" data-action="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button class="btn primary small" data-action="again">もう一度</button>'}`;
-        else if (this.myTurn && v.phase === 'architect') s = '<button class="btn primary small" data-action="finish">終える</button>';
+        else if (this.myTurn && v.phase === 'architect') {
+            s = this.buildableCities().some(city => this.canBuild(city))
+                ? '<button class="btn secondary small finish-early" data-action="finish">終える<small>まだ建てられます</small></button>'
+                : '<button class="btn primary small" data-action="finish">終える</button>';
+        }
         else if (this.mode?.kind === 'prefect') s = '<button class="btn secondary small" data-action="cancel">やめる</button>';
         else if (this.mode?.kind === 'colonist') {
             s = `<button class="btn primary small" data-action="place"${this.mode.place.length ? '' : ' disabled'}>置く</button><button class="btn secondary small" data-action="cancel">やめる</button>`;
@@ -573,13 +603,37 @@ export default class UI {
                 return;
             }
             if (city) this.confirmBuild(city.dataset.city);
+            else this.explainCity(e.target.closest('[data-city-id]')?.dataset.cityId);
             return;
         }
         if (this.mode?.kind === 'prefect' && province) {
             this.playMode({ province: province.dataset.province });
             return;
         }
-        if (this.mode?.kind === 'colonist' && city) this.chooseColonistKind(city.dataset.city);
+        if (this.mode?.kind === 'colonist') {
+            const pending = e.target.closest('[data-pending]');
+            if (pending) {
+                this.mode.place.splice(Number(pending.dataset.pending), 1);
+                this.refresh();
+                return;
+            }
+            if (city) this.chooseColonistKind(city.dataset.city);
+        }
+    }
+
+    // 建てられない都市を押したら、理由を出す
+    explainCity(city) {
+        if (!city) return;
+        if (city === ROME) return this.toast('ローマには建てられません');
+        const cost = this.buildCost(city);
+        const problem = buildProblem({
+            city, houses: this.view.houses, seat: this.view.you, buildable: this.buildableCities(),
+            housesLeft: this.me.housesLeft, affordable: this.canBuild(city)
+        });
+        if (!problem) return;
+        const money = Math.max(0, cost.money - this.me.money);
+        const lack = [...(money ? [`お金があと${money}`] : []), ...Object.entries(cost.goods).filter(([g, n]) => this.me.goods[g] < n).map(([g, n]) => `${GOOD_NAMES[g]}があと${n - this.me.goods[g]}`)];
+        this.toast(problem === '品かお金が足りません' && lack.length ? `${CITY[city].ja}：${lack.join('・')}足りません` : problem);
     }
 
     confirmBuild(city) {
@@ -642,7 +696,7 @@ export default class UI {
         const canPlay = this.myTurn && this.view.phase === 'turn' && !this.mode;
         const buttons = canPlay ? this.actionButtons(card.type, card.id) : [];
         this.prompt(`${this.cardInfoHtml(card.type)}
-            <div class="buttons wrap">${buttons.map((b, i) => `<button class="btn ${b.cls ?? 'primary'}" data-do="b${i}"${b.disabled ? ' disabled' : ''}>${b.label}</button>`).join('')}<button class="btn secondary" data-close>閉じる</button></div>`,
+            <div class="buttons wrap">${buttons.map((b, i) => `<button class="btn ${b.cls ?? 'primary'}" data-do="b${i}"${b.disabled ? ' disabled' : ''}>${b.label}</button>`).join('')}<button class="btn secondary" data-close>閉じる</button></div>${whyHtml(buttons)}`,
         Object.fromEntries(buttons.map((b, i) => [`b${i}`, () => {
             this.closeDialog('prompt');
             b.run();
@@ -672,7 +726,7 @@ export default class UI {
             case 'prefect': {
                 const coins = PROVINCES.filter(pr => !v.bonus[pr.id].active).reduce((s, pr) => s + BONUS_COINS[v.bonus[pr.id].good], 0);
                 return [
-                    { label: '州を選んで生産', run: () => { this.mode = { kind: 'prefect', card, copy }; this.refresh(); }, disabled: !PROVINCES.some(pr => v.bonus[pr.id].active) },
+                    { label: '州を選んで生産', run: () => { this.mode = { kind: 'prefect', card, copy }; this.refresh(); }, disabled: !PROVINCES.some(pr => v.bonus[pr.id].active), why: PROVINCES.some(pr => v.bonus[pr.id].active) ? '' : '生産できる州がありません（お金を受け取ると戻ります）' },
                     { label: `お金を受け取る（${coins}）`, cls: 'sea', run: () => send({ cash: true }) }
                 ];
             }
@@ -683,9 +737,9 @@ export default class UI {
                 return [{ label: '使う', run: () => this.openBuy(base, t.kind === 'senator') }];
             case 'colonist': {
                 const onBoard = v.colonists.filter(c => c.owner === v.you && (c.city !== null || c.road !== null)).length;
-                const canPlace = p.goods.food >= 1 && p.goods.tool >= 1 && p.store.land + p.store.sea > 0;
+                const problem = colonistProblem(p);
                 return [
-                    { label: '植民者を置く', run: () => { this.mode = { kind: 'colonist', card, copy, place: [] }; this.refresh(); }, disabled: !canPlace },
+                    { label: '植民者を置く', run: () => { this.mode = { kind: 'colonist', card, copy, place: [] }; this.refresh(); }, disabled: Boolean(problem), why: problem },
                     { label: `お金を受け取る（${COLONIST_MONEY_BASE + onBoard}）`, cls: 'sea', run: () => send({ cash: true }) }
                 ];
             }
@@ -709,7 +763,7 @@ export default class UI {
     openCopied(typeId, card, copy) {
         const buttons = this.actionButtons(typeId, card, copy);
         this.prompt(`${this.cardInfoHtml(typeId)}
-            <div class="buttons wrap">${buttons.map((b, i) => `<button class="btn ${b.cls ?? 'primary'}" data-do="b${i}"${b.disabled ? ' disabled' : ''}>${b.label}</button>`).join('')}<button class="btn secondary" data-close>やめる</button></div>`,
+            <div class="buttons wrap">${buttons.map((b, i) => `<button class="btn ${b.cls ?? 'primary'}" data-do="b${i}"${b.disabled ? ' disabled' : ''}>${b.label}</button>`).join('')}<button class="btn secondary" data-close>やめる</button></div>${whyHtml(buttons)}`,
         Object.fromEntries(buttons.map((b, i) => [`b${i}`, () => {
             this.closeDialog('prompt');
             b.run();
@@ -862,11 +916,17 @@ export default class UI {
                 const on = chosen.some(c => c.slot === slot);
                 const ok = on || (chosen.length < max && affordable(slot));
                 const { goods, wild } = costOf(slot);
+                // 買えない札は、足りない品を出す
+                const rest = left();
+                const lack = ok || chosen.length >= max ? [] : Object.entries(goods).filter(([g, n]) => rest[g] < n).map(([g, n]) => `${GOOD_NAMES[g]}${n - rest[g]}`);
+                if (!ok && chosen.length < max && !lack.length && wild) lack.push('好きな品');
                 return `<button class="brow${on ? ' on' : ''}" data-slot="${slot}"${ok ? '' : ' disabled'} style="--god:${GOD_COLORS[type.god]}">
-                    <span class="bname">${type.name}<small>${GOD_NAMES[type.god]}</small></span><span class="bcost">${costHtml(goods, wild)}</span></button>`;
+                    <span class="bname">${type.name}<small>${GOD_NAMES[type.god]}</small>${lack.length ? `<small class="lack">不足：${lack.join('・')}</small>` : ''}</span><span class="bcost">${costHtml(goods, wild)}</span></button>`;
             }).join('');
             body.querySelector('#buy-wild').innerHTML = chosen.filter(c => c.wild.length).map(c => `<div class="wild-row">${CARD_TYPES[v.display[c.slot].type].name}の${goodIcon('any')}：${c.wild.map((g, i) => `<span class="wild-pick" data-slot="${c.slot}" data-i="${i}">${GOODS.map(x => `<button class="wg${x === g ? ' on' : ''}" data-g="${x}">${goodIcon(x)}</button>`).join('')}</span>`).join('')}</div>`).join('');
-            body.querySelector('#buy-ok').textContent = chosen.length ? `買う（${chosen.length}枚）` : '買わずに使う';
+            const ok = body.querySelector('#buy-ok');
+            ok.textContent = chosen.length ? `買う（${chosen.length}枚）` : '買わずに使う';
+            ok.className = chosen.length ? 'btn primary' : 'btn secondary';
         };
         body.addEventListener('click', e => {
             const row = e.target.closest('.brow');
@@ -932,10 +992,19 @@ export default class UI {
         const winner = v.players[v.winners[0]];
         $('result-title').textContent = winner.id === v.you ? 'あなたの勝ち' : `${winner.name}の勝ち`;
         const rows = v.results.map(r => ({ player: v.players[r.id], score: r })).sort((a, b) => b.score.total - a.score.total);
-        $('result-body').innerHTML = scoreTable(rows);
+        const notes = [];
+        if (v.concordiaBy !== null && v.concordiaBy !== undefined) {
+            const by = v.players[v.concordiaBy];
+            notes.push(by.housesLeft === 0 ? `${by.name}が15軒目の家を建てて終了` : `${by.name}が市場の最後のカードを買って終了`);
+        }
+        if (rows.filter(r => r.score.total === rows[0].score.total).length > 1) notes.push(`同点。王冠（マグヌス）の順で${winner.name}の勝ち`);
+        $('result-body').innerHTML = scoreTable(rows) + notes.map(n => `<p class="note">${esc(n)}</p>`).join('');
         this.openDialog('result');
     }
 }
+
+// 押せないボタンの理由
+const whyHtml = (buttons) => buttons.filter(b => b.disabled && b.why).map(b => `<p class="note">${b.why}</p>`).join('');
 
 // 得点の表（行：神、列：プレイヤー）
 function scoreTable(rows) {
