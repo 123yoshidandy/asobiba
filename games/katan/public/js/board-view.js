@@ -266,7 +266,8 @@ export const vertexPips = (board, vertexId) => GEOMETRY.vertices[vertexId].hexes
 const TOKEN_FONT_SIZES = [0, 13, 15, 18, 21, 24]; // 出やすさ（36回に出る回数）ごとの文字の大きさ
 
 export function numberToken(x, y, number, rolled = false) {
-    const group = svg('g', { class: `token${rolled ? ' rolled' : ''}` });
+    // いちばん出やすい 6 と 8 は、大きさに加えて赤い字にする
+    const group = svg('g', { class: `token${pips(number) === 5 ? ' hot' : ''}${rolled ? ' rolled' : ''}` });
     group.append(svg('circle', { cx: x, cy: y, r: 19 }));
     const text = svg('text', { x, y, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': TOKEN_FONT_SIZES[pips(number)] });
     text.textContent = String(number);

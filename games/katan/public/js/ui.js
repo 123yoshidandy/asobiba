@@ -1178,8 +1178,8 @@ export default class UI {
     }
 
     // 資源ごとの枚数を選ぶ欄（max: 資源ごとの上限、total: 全体の上限）
-    // owned: 資源ごとの手持ちの枚数（渡すと、各資源の下に「手持ち n」を出す）
-    renderPicker(container, choice, { max, total = Infinity, owned = null, onChange }) {
+    // owned: 資源ごとの手持ちの枚数（渡すと、各資源の下に「手持ち n」を出す）/ left: 銀行の残り（同じく「残り n」）
+    renderPicker(container, choice, { max, total = Infinity, owned = null, left = null, onChange }) {
         container.replaceChildren();
         const sum = countCards({ ...Object.fromEntries(RESOURCES.map(r => [r, 0])), ...choice });
         RESOURCES.forEach(r => {
@@ -1203,6 +1203,7 @@ export default class UI {
             });
             cell.append(plus);
             if (owned) cell.append(element('span', { className: 'owned', text: `手持ち ${owned(r)}` }));
+            if (left) cell.append(element('span', { className: 'owned', text: `残り ${left(r)}` }));
             cell.append(minus);
             container.append(cell);
         });
@@ -1264,6 +1265,7 @@ export default class UI {
             cell.append(button, element('span', { className: 'owned', text: `手持ち ${me.hand[r]}` }));
             return cell;
         }));
+        // もらう側の下には、銀行の残りの枚数を出す（0 の資源は押せない）
         const getRow = $('bank-get');
         getRow.replaceChildren(...RESOURCES.map(r => {
             const button = element('button', {
@@ -1275,7 +1277,7 @@ export default class UI {
                 }
             });
             button.append(resourceIcon(r));
-            return button;
+            return element('div', { className: 'pick' }, [button, element('span', { className: 'owned', text: `残り ${view.bank[r]}` })]);
         }));
         $('bank-confirm').disabled = !(this.bankChoice.give && this.bankChoice.get && me.hand[this.bankChoice.give] >= ratios[this.bankChoice.give]);
 
@@ -1336,6 +1338,7 @@ export default class UI {
             $('dev-choose-note').textContent = card === 'yearOfPlenty' ? 'もらう資源を2枚選んでください' : '独占する資源を選んでください';
             this.renderPicker($('dev-choose-row'), picks, {
                 max: (r) => (card === 'yearOfPlenty' ? Math.min(2, view.bank[r]) : 1), total,
+                left: card === 'yearOfPlenty' ? (r) => view.bank[r] : null,
                 onChange: () => this.renderDevDialog(this.view())
             });
             $('dev-choose-confirm').disabled = chosen !== total;
