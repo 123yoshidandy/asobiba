@@ -18,6 +18,7 @@ import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'xiangqi.settings';
 const RESULT_DELAY_MS = 1300;
@@ -58,6 +59,7 @@ export default class UI {
         $('#symbols').innerHTML = symbolsSvg();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。2人で、足りない席は CPU
         this.online = new NetplayLobby({
+            settings: [cpuLevelSetting()],
             title: 'シャンチー',
             game: GAME,
             serverUrl: getServerUrl(),

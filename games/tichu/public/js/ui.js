@@ -21,6 +21,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'tichu.settings';
 const NAMES = ['あなた', 'ロン', '味方のメイ', 'ハク'];
@@ -64,7 +65,7 @@ export default class UI {
             cpuStepDelayMs: 800,
             minPlayers: PLAYERS,
             maxPlayers: PLAYERS,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.begin(controller),
             onUpdate: () => this.render(),
             onError: (message) => {

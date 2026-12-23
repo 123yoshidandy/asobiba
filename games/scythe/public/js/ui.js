@@ -24,6 +24,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 // 自分の操作の音（書いていない行動は place）
 const COMMAND_SOUND = {
@@ -99,7 +100,7 @@ export default class UI {
             cpuStepDelayMs: 500,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.update(),
             onError: (message) => this.onControllerError(message),

@@ -21,6 +21,7 @@ import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 import { notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const HUMAN_NAME = () => currentUser() || 'あなた';
@@ -51,7 +52,7 @@ const online = new NetplayLobby({
     cpuStepDelayMs: CPU_STEP_DELAY_MS,
     minPlayers: 2,
     maxPlayers: 4,
-    settings: [],
+    settings: [cpuLevelSetting()],
     onStart: (controller) => beginGame(controller),
     onUpdate: () => update(),
     onError: () => {

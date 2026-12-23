@@ -8,9 +8,10 @@
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, cpuActors, PROFILES } from '../../public/js/cpu-player.js';
+import { runCpuStep, cpuActors, PROFILES, normalizeLevel } from '../../public/js/cpu-player.js';
 import { FACTION_KEYS, MATS, MAT_KEYS, BANNED } from '../../public/js/data.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
+import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
 const shuffled = (list, random) => {
     const a = [...list];
@@ -33,10 +34,15 @@ function withSeats(players, random) {
     return players.map((p, i) => ({ ...p, faction: factions[i], mat: mats[i] }));
 }
 
-export default {
+const level = levelSettings(normalizeLevel);
+
+export default level.remember({
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     allowCpu: true,
+
+    // ロビーで CPU の強さを選ぶ
+    settings: level,
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
     create: ({ players, random }) => {
@@ -75,11 +81,11 @@ export default {
     // 戦闘では2人が同時に選ぶので、操作が必要な CPU を1人ずつ進める
     cpu: {
         needsStep: (game) => cpuActors(game).length > 0,
-        step: (game) => runCpuStep(game, cpuActors(game)[0], PROFILES.normal),
+        step: (game) => runCpuStep(game, cpuActors(game)[0], PROFILES[game.cpuLevel]),
         progress: (game) => game.commands.length
     },
 
     // 対戦中に部屋を出た人の席は、CPU が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
     // 切断は戻ってくるかもしれないので待つ
     onPlayerGone: cpuTakesOver()
-};
+});

@@ -19,6 +19,7 @@ import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-st
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 // 自分の操作の音：窓を選ぶ・ダイスを取って置く・置く・道具（払う）・値を決める・番を終える
 const COMMAND_SOUND = { choose: 'place', draft: 'place', place: 'place', tool: 'pay', fluxValue: 'select', end: 'select' };
@@ -94,7 +95,7 @@ export default class UI {
             cpuStepDelayMs: 650,
             minPlayers: Math.max(2, MIN_PLAYERS),
             maxPlayers: MAX_PLAYERS,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),

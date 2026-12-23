@@ -19,6 +19,7 @@ import { captureAnchors, playEvents } from './animator.js';
 import { renderHelpPictures as renderHelpScenes } from './help-pictures.js';
 import { music } from './music.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'splendor-duel.settings';
 const CPU_NAME = 'CPU1';
@@ -76,7 +77,7 @@ export default class UI {
             cpuStepDelayMs: CPU_STEP_DELAY_MS,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
             onError: (message) => {

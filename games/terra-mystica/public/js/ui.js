@@ -22,6 +22,7 @@ import { renderHelpPictures } from './help-pictures.js';
 import * as Motion from './motion/motion.js';
 import * as PieceMotion from './piece-motion.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'terra-mystica.settings';
 const RESULT_DELAY_MS = 900;
@@ -102,7 +103,7 @@ export default class UI {
             cpuStepDelayMs: CPU_DELAY_MS[0],
             minPlayers: ONLINE_MIN,
             maxPlayers: ONLINE_MAX,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onUpdate(),
             onError: (message) => {

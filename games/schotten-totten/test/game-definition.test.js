@@ -16,9 +16,9 @@ describe('オンライン対戦のゲームの定義', () => {
     const create = (settings = definition.settings.defaults()) => definition.create({ players: [{ name: 'A' }, { name: 'B', isCPU: true }], settings, random: createRandom(5) });
 
     it('設定の既定は戦術カードなし。変えられるのは真偽値だけ', () => {
-        expect(definition.settings.defaults()).toEqual({ tactics: false });
-        expect(definition.settings.validate({ tactics: true }, { tactics: false })).toEqual({ tactics: true });
-        expect(definition.settings.validate({ tactics: 'yes', other: 1 }, { tactics: false })).toEqual({ tactics: false });
+        expect(definition.settings.defaults()).toEqual({ tactics: false, level: 'normal' });
+        expect(definition.settings.validate({ tactics: true }, { tactics: false })).toEqual({ tactics: true, level: 'normal' });
+        expect(definition.settings.validate({ tactics: 'yes', other: 1 }, { tactics: false })).toEqual({ tactics: false, level: 'normal' });
         expect(create({ tactics: true }).options.tactics).toBe(true);
         expect(create().options.tactics).toBe(false);
     });

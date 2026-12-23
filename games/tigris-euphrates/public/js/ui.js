@@ -26,6 +26,7 @@ import {
     tileSvg, leaderSvg, dynastySvg, treasureSvg, monumentSvg, SEAT_COLORS
 } from './art.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'tigris-euphrates.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
@@ -75,7 +76,7 @@ export default class UI {
             cpuStepDelayMs: 700,
             minPlayers: 2,
             maxPlayers: 4,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.begin(controller),
             onUpdate: () => this.render(),
             onError: (message) => {

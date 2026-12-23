@@ -9,8 +9,8 @@
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
-import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
+import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
+import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
 const int = (v) => (Number.isInteger(v) ? v : -1);
 const count = (v) => (v === undefined ? 0 : int(v));
@@ -29,20 +29,25 @@ export function sanitize(command) {
     }
 }
 
+// ロビーの設定（CPU の強さは levelSettings が足す）
+const level = levelSettings(normalizeLevel, {
+    base: {
+        defaults: () => ({ map: 'germany' }),
+        validate: (patch, current) => ({ map: ['germany', 'usa'].includes(patch?.map) ? patch.map : current.map })
+    }
+});
+
 export default {
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     allowCpu: true,
 
     // ロビーの設定：地図（ドイツ・アメリカ）
-    settings: {
-        defaults: () => ({ map: 'germany' }),
-        validate: (patch, current) => ({ map: ['germany', 'usa'].includes(patch?.map) ? patch.map : current.map })
-    },
+    settings: level,
 
-    // シードは、共通部品の乱数から作る（テストでは乱数を固定できる）。部屋の CPU は「ふつう」で打つ
+    // シードは、共通部品の乱数から作る（テストでは乱数を固定できる）。部屋の CPU の強さは、ロビーで選ぶ
     create: ({ players, random, settings }) => new Game(
-        players.map(p => ({ ...p, cpuLevel: p.isCPU ? 'normal' : null })),
+        level.players(players, settings),
         { seed: Math.floor(random() * 2 ** 32), map: settings?.map === 'usa' ? 'usa' : 'germany' }
     ),
 
@@ -71,6 +76,6 @@ export default {
         progress: (game) => game.commands.length
     },
 
-    // 対戦中に部屋を出た人の席は、CPU（ふつう）が代わりに続ける。切断は戻ってくるかもしれないので待つ
-    onPlayerGone: cpuTakesOver({ cpuLevel: 'normal' })
+    // 対戦中に部屋を出た人の席は、CPU（ロビーで選んだ強さ）が代わりに続ける。切断は戻ってくるかもしれないので待つ
+    onPlayerGone: level.takeover()
 };
