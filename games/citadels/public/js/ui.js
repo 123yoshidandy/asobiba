@@ -303,6 +303,8 @@ export default class UI {
         const before = prev && Motion.enabled() ? this.measure() : null;
         const view = this.controller.getView();
         this.view = view;
+        // 結果の窓が出る前に戻っても残るように、終局を受け取った時点で記録する
+        this.recordLocalResult(this.view);
         $('#hint').hidden = Boolean(this.controller.isOnline); // ヒントはローカル対戦だけ
         const me = view.players[view.you];
         // 手放した札や、選べなくなった役割の選択は外す

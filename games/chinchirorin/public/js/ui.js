@@ -264,6 +264,8 @@ export default class UI {
         if (!this.controller) return;
         this.flushDeferred(); // 前の振りの動きの途中なら、先に仕上げる
         this.view = this.controller.getView();
+        // 結果の窓が出る前に戻っても残るように、終局を受け取った時点で記録する
+        if (this.view.phase === 'end') this.recordLocalResult(this.view);
         const fresh = this.view.events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = this.view.events.at(-1)?.seq ?? this.lastSeq;
         this.hintCommand = null;

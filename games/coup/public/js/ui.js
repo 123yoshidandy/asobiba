@@ -306,6 +306,8 @@ export default class UI {
         const before = measure(prev);
         const view = this.controller.getView();
         this.view = view;
+        // 結果の窓が出る前に戻っても残るように、終局を受け取った時点で記録する
+        this.recordLocalResult(this.view);
         // オンライン対戦のビューは新しい記録だけを運ぶので、記録の一覧のためにためておく（logCount は全体の数）
         this.logHistory = this.logHistory.slice(0, view.logCount - view.logs.length).concat(view.logs);
         $('#hint').hidden = Boolean(this.controller.isOnline); // ヒントはローカル対戦だけ

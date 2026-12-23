@@ -285,6 +285,8 @@ export default class UI {
         if (!this.controller) return;
         const prev = this.view;
         this.view = this.controller.getView();
+        // 結果の窓が出る前に戻っても残るように、終局を受け取った時点で記録する
+        this.recordLocalResult(this.view);
         // 手が進んだときだけ、描き直す前の画面を測って、描いたあとに差を動かす
         const moved = Boolean(prev) && this.view.logCount !== prev.logCount;
         const before = moved ? this.captureMotion() : null;
