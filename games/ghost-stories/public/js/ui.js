@@ -180,6 +180,7 @@ export default class UI {
     }
 
     showTitle() {
+        this.cancelResult?.();
         this.controller?.stop();
         this.controller = null;
         this.closeSheet();
@@ -312,6 +313,8 @@ export default class UI {
         const before = Motion.captureRects($('board'), '.pawn', 'key');
         this.render();
         if (prev && prev.logTotal !== v.logTotal) this.animateChanges(prev, v, before);
+        // 結果の窓が出る前に戻っても残るように、終局を受け取った時点で記録する
+        if (v.result) this.recordLocalResult(v);
         if (v.result && !this.resultShown) {
             this.resultShown = true;
             this.cancelResult = Motion.afterIdle(() => this.showResult(), 700);
@@ -759,14 +762,22 @@ export default class UI {
             <p>${p.isCPU ? 'CPU が動かします。' : ''}${MONKS}人の僧のボードは、盤の${['下', '左', '上', '右'][i]}です。</p>`);
     }
 
+    // ローカル対戦の結果を、ログインしている人の記録に送る。オンライン対戦はサーバーが記録する
+    // id はシードから作る（同じ対戦を2回数えない）
+    recordLocalResult(v) {
+        if (this.controller?.isOnline || !this.controller?.setup) return;
+        const id = `${GAME}-${this.controller.setup.seed}`;
+        if (this.recordedId === id) return;
+        this.recordedId = id;
+        recordResult({ game: GAME, id, outcome: v.result.won ? 'win' : 'loss' });
+    }
+
     showResult() {
         const v = this.view;
         if (!v?.result) return;
         const won = v.result.won;
         music.play(won ? 'win' : 'lose');
-        if (!this.controller?.isOnline && this.controller?.setup) {
-            recordResult({ game: GAME, id: `${GAME}-${this.controller.setup.seed}`, outcome: won ? 'win' : 'loss' });
-        }
+        this.recordLocalResult(v);
         const dead = v.players.filter(p => !p.alive).length;
         this.openSheet(won ? '勝利' : '敗北', `<p class="result-text">${RESULT_TEXT[v.result.reason]}</p>
             <p>${v.levelName}・${v.turnNo}手番・呪われたタイル ${v.hauntedCount}・倒れた僧 ${dead}</p>`, [
