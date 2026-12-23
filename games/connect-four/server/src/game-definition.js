@@ -5,6 +5,10 @@
  * 部屋には参加者・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
  * 四目並べに隠す情報も乱数もない。赤が先手で、赤の席は create に渡される firstSeat（毎回ランダム）で決まる。待った（1手戻す）は、ローカルの対戦だけにする
  *
+ * 協力（ロビーの設定 team が coop）：部屋は人2人のままで、相手の CPU は部屋の席にせず、ゲームの3つ目の席に足す。
+ * ゲームの席 0・1 は部屋の席と同じ。部屋を出た人の席は CPU（ふつう）が引き継ぐ。記録は、ふたりに同じ結果が付く。
+ * 協力の先手は first（random・team・cpu。対戦では使わない）
+ *
  * ロビーの設定：盤の大きさ（size。'5x4'・'7x6'・'8x7'。既定 '7x6'）と遊び方（rule。'normal'・'misere'。既定 normal）
  * どちらも options に入れて記録し、記録から同じゲームを再現する（既定のままなら options に入れない）
  */
@@ -22,22 +26,27 @@ export default {
 
     // ロビーで決める盤の大きさ（BOARD_SIZES の名前）と遊び方（RULES の名前）
     settings: {
-        defaults: () => ({ size: DEFAULT_SIZE, rule: 'normal' }),
+        defaults: () => ({ size: DEFAULT_SIZE, rule: 'normal', team: 'versus', first: 'random' }),
         validate: (patch, current) => ({
             size: Object.hasOwn(BOARD_SIZES, patch?.size) ? patch.size : current?.size ?? DEFAULT_SIZE,
-            rule: Object.hasOwn(RULES, patch?.rule) ? patch.rule : current?.rule ?? 'normal'
+            rule: Object.hasOwn(RULES, patch?.rule) ? patch.rule : current?.rule ?? 'normal',
+            team: ['versus', 'coop'].includes(patch?.team) ? patch.team : current?.team ?? 'versus',
+            first: ['random', 'team', 'cpu'].includes(patch?.first) ? patch.first : current?.first ?? 'random'
         })
     },
 
     // 部屋の CPU は「ふつう」で打つ。乱数は使わない
     // 先手（赤）の席は beginMatch が決めた firstSeat（毎回ランダム）。席順は変えない
     create: ({ players, firstSeat, settings }) => {
+        const coop = settings?.team === 'coop';
         const options = {
-            firstSeat: firstSeat ?? 0,
+            firstSeat: (coop ? { team: 0, cpu: 1 }[settings.first] : undefined) ?? firstSeat ?? 0,
+            ...(coop ? { coop } : {}),
             ...(Object.hasOwn(BOARD_SIZES, settings?.size) ? { size: settings.size } : {}),
             ...(settings?.rule === 'misere' ? { misere: true } : {})
         };
-        return new Game(players.map(p => ({ ...p, cpuLevel: p.isCPU ? 'normal' : null })), normalizeOptions(options));
+        const roster = coop ? [...players, { name: 'CPU', isCPU: true }] : players;
+        return new Game(roster.map(p => ({ ...p, cpuLevel: p.isCPU ? 'normal' : null })), normalizeOptions(options));
     },
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
@@ -62,10 +71,11 @@ export default {
 
     isOver: (game) => game.isOver(),
 
-    // 利用者ごとの記録に使う結果：勝った席か、引き分け（winner が席でなければ引き分け）
+    // 利用者ごとの記録に使う結果：勝った席か、引き分け（winner が席でなければ引き分け）。協力は、ふたりとも勝ちか、ふたりとも負け
     result: (game) => {
         if (!game.isOver()) return null;
-        return Number.isInteger(game.winner) ? { winners: [game.winner] } : { draw: true };
+        if (!Number.isInteger(game.winner)) return { draw: true };
+        return game.coop ? { coop: true, won: game.winner === 0 } : { winners: [game.winner] };
     },
 
     cpu: {

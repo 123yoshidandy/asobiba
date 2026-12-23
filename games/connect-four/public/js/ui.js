@@ -35,7 +35,7 @@ function loadSettings() {
     try {
         const saved = loadJson(SETTINGS_KEY, {});
         return {
-            mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
+            mode: ['cpu', 'two', 'coop'].includes(saved.mode) ? saved.mode : defaults.mode,
             blind: normalizeBlind(saved.blind),
             level: normalizeLevel(saved.level ?? defaults.level),
             color: [1, 2].includes(saved.color) ? saved.color : defaults.color,
@@ -74,6 +74,8 @@ export default class UI {
             minPlayers: 2,
             maxPlayers: 2,
             settings: [
+                { key: 'team', label: '対戦の形', options: [{ value: 'versus', label: 'ふたりで対戦' }, { value: 'coop', label: '協力して CPU と' }] },
+                { key: 'first', label: '協力の先手', options: [{ value: 'random', label: 'おまかせ' }, { value: 'team', label: 'ふたり' }, { value: 'cpu', label: 'CPU' }] },
                 { key: 'size', label: '盤の大きさ（列×段）', options: Object.entries(BOARD_SIZES).map(([value, s]) => ({ value, label: s.label })) },
                 { key: 'rule', label: '遊び方', options: Object.entries(RULES).map(([value, r]) => ({ value, label: r.label })) }
             ],
@@ -166,11 +168,16 @@ export default class UI {
 
     newGame() {
         const { mode, level, color, size, rule } = this.settings;
+        const cpu = { name: 'CPU', isCPU: true, cpuLevel: level };
         const players = mode === 'two'
             ? [{ name: '赤', isCPU: false }, { name: '黄', isCPU: false }]
-            : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
+            : mode === 'coop'
+                ? [{ name: currentUser() || 'ひとりめ', isCPU: false }, { name: 'ふたりめ', isCPU: false }, cpu]
+                : [{ name: currentUser() || 'あなた', isCPU: false }, cpu];
         if (mode === 'cpu' && color === 2) players.reverse();
-        this.startGame({ players, options: { startedAt: Date.now(), ...(size !== DEFAULT_SIZE ? { size } : {}), ...(rule === 'misere' ? { misere: true } : {}) } });
+        // 協力は席の順を変えず、後手なら相手の側を先手にする
+        const team = mode === 'coop' ? { coop: true, ...(color === 2 ? { firstSeat: 1 } : {}) } : {};
+        this.startGame({ players, options: { startedAt: Date.now(), ...team, ...(size !== DEFAULT_SIZE ? { size } : {}), ...(rule === 'misere' ? { misere: true } : {}) } });
     }
 
     stopGame() {
@@ -285,7 +292,7 @@ export default class UI {
         mark('#color', color);
         mark('#size', size);
         mark('#rule', rule);
-        document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
+        document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode === 'two'));
     }
 
     // 盤の下4段を切り取った絵。赤が斜めに4つ並んだ場面（並んだコマを金の輪で囲む）
@@ -323,6 +330,10 @@ export default class UI {
             <p>列を押すと、そこにコマを落とします。押せる列の上に▼が光ります。右上の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
             <h3 data-tab="目隠し">目隠し</h3>
             <p>タイトル画面か、対局中の目のボタンで選びます。<b>直前だけ見える</b>は、直前の手のコマだけが見えます。<b>相手を隠す</b>（CPU 戦だけ）は、自分のコマは見えたまま、相手は直前の手だけが見えます。落とせる高さの目印も出ません。終わると全部見えます。見え方だけの設定で、CPU は盤面を見て打ちます。オンライン対戦では使えません。</p>
+            <h3 data-tab="協力">協力（ふたりで CPU と）</h3>
+            <p>タイトル画面で「2人で協力」（オンラインはロビーの「協力して CPU と」）を選ぶと、ふたりが同じ色のコマを<strong>交互に</strong>落とし、CPU と戦います（ひとりめ → CPU → ふたりめ → CPU …）。勝ち負けはふたりいっしょです。</p>
+            <p>どちらの番かは、盤の上の名前の欄に出ます。相談は声でどうぞ。先手・後手と CPU の強さは、CPU との対局と同じように選べます（オンラインの CPU は「ふつう」、先手は「協力の先手」で選びます）。</p>
+            <p>オンラインで片方が部屋を出ると、その人の代わりを CPU が続けます。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい・ふつう・つよい の3つ。強いほど先の手まで読みます。つよいは、終盤を最後まで読み切ります。</p>`;
     }
@@ -357,6 +368,13 @@ export default class UI {
         return this.view.players[seat].name;
     }
 
+    // 協力で、次に打つ人の呼び方（相手の番・対戦では null）。オンラインの自分は「あなた」
+    turnName(view) {
+        const coop = view.coop;
+        if (!coop || coop.turn === null) return null;
+        return this.controller?.isOnline && coop.turn === coop.you ? 'あなた' : coop.names[coop.turn];
+    }
+
     renderPlayers(view) {
         const redSeat = view.redSeat ?? 0;
         $('#players').innerHTML = [0, 1].map(seat => {
@@ -364,7 +382,7 @@ export default class UI {
             const thinking = active && view.players[seat].isCPU;
             const won = view.over && view.winner === seat;
             return `<div class="player ${active ? 'active' : ''} ${thinking ? 'thinking' : ''} ${won ? 'won' : ''}" data-seat="${seat}">
-                ${discSvg(colorOf(seat, redSeat))}<span class="name">${escapeHtml(this.nameOf(seat))}</span></div>`;
+                ${discSvg(colorOf(seat, redSeat))}<span class="name">${escapeHtml(active && this.turnName(view) ? `${this.turnName(view)}の番` : this.nameOf(seat))}</span></div>`;
         }).join('');
     }
 
@@ -449,6 +467,7 @@ export default class UI {
         const lineColor = v.winner === null ? null : colorOf(v.misere ? 1 - v.winner : v.winner, v.redSeat ?? 0);
         const title = v.winner === null ? '引き分け'
             : twoPlayers ? `${COLOR_NAME[winnerColor]}の勝ち`
+                : v.coop ? (v.winner === 0 ? 'ふたりの勝ち' : 'ふたりの負け')
                 : v.winner === v.you ? 'あなたの勝ち' : this.controller?.isOnline ? `${this.nameOf(v.winner)}の勝ち` : 'CPU の勝ち';
         $('#result-title').textContent = title;
         $('#result-text').innerHTML = winnerColor
