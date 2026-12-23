@@ -785,12 +785,14 @@ describe('NetplayClient：返事のない接続（#255 N-3）', () => {
 
 describe('NetplayClient：つなぎ直しの join の返事（#255 N-4）', () => {
     // 部屋に入っていた接続が切れて、2本目の接続が join への返事 answer を受け取る
-    const rejoin = async (answer) => {
+    // types の知らせは、切れる前から記録する（つなぎ直しと返事は、2本目の接続を待つ間に済むことがある）
+    const rejoin = async (types, answer) => {
         const fake = fakeSockets();
         const { sockets, restore } = fake;
         const net = new NetplayClient({ serverUrl: 'ws://fake', storageKey: 'test.rejoin', reconnectDelayMs: 5, rejoinTimeoutMs: 20, pongTimeoutMs: 0 });
         await net.connect();
         sockets[0].reply({ type: 'joined', roomCode: '1234', token: 't', seat: 0 });
+        const log = record(net, types);
         fake.onSend = (socket, message) => {
             const count = socket.sent.filter(sent => sent.action === 'join').length;
             if (message.action === 'join') setTimeout(() => answer(socket, count), 0);
@@ -798,16 +800,15 @@ describe('NetplayClient：つなぎ直しの join の返事（#255 N-4）', () =
         sockets[0].closed();
         await waitFor(() => sockets.length === 2);
         const joins = () => sockets[1].sent.filter(message => message.action === 'join').length;
-        return { net, joins, restore: () => { net.dispose(); restore(); } };
+        return { net, joins, log, restore: () => { net.dispose(); restore(); } };
     };
 
     it('busy と、返事がないときは、送り直して戻る', async () => {
-        const { net, joins, restore } = await rejoin((socket, count) => {
+        const { net, joins, log: errors, restore } = await rejoin(['error'], (socket, count) => {
             if (count === 1) socket.reply({ type: 'error', code: 'busy', message: '混み合っています' });
             if (count === 3) socket.reply({ type: 'joined', roomCode: '1234', token: 't', seat: 0 });
         });
         try {
-            const errors = record(net, ['error']);
             await waitFor(() => net.isReady());
             await new Promise(resolve => setTimeout(resolve, 60));
             expect(joins()).toBe(3);
@@ -818,9 +819,8 @@ describe('NetplayClient：つなぎ直しの join の返事（#255 N-4）', () =
     });
 
     it('部屋がないと断られたら、繰り返さずに roomLost を知らせて、参加情報を消す', async () => {
-        const { net, joins, restore } = await rejoin(socket => socket.reply({ type: 'error', code: 'room_not_found', message: '部屋が見つかりません' }));
+        const { net, joins, log: lost, restore } = await rejoin(['roomLost'], socket => socket.reply({ type: 'error', code: 'room_not_found', message: '部屋が見つかりません' }));
         try {
-            const lost = record(net, ['roomLost']);
             await waitFor(() => lost.length === 1);
             await new Promise(resolve => setTimeout(resolve, 60));
             expect(joins()).toBe(1);
