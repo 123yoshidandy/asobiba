@@ -8,6 +8,9 @@
 
 import { RED, BLACK, KING, piece, sideOf, startBoard } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
+import Game from './game.js';
+import { createGameView } from './game-view.js';
+import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, pieceSvg, SIDE_LABEL } from './art.js';
 import { boardSvg } from './board-svg.js';
@@ -54,6 +57,7 @@ class UI {
         this.hintCmd = null;
         this.view = null;
         this.lastSeq = 0;
+        this.review = createReview({ fields: ['board', 'current', 'lastMove', 'ply', 'checkSq'] });
         this.anim = -1;          // 動かしたばかりの駒
         this.selected = -1;      // 選んでいる駒
         this.resultTimer = null;
@@ -148,6 +152,7 @@ class UI {
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
         this.view = null;
+        this.review.reset();
         this.anim = -1;
         this.resultShown = false;
         $('#screen-title').hidden = true;
@@ -166,6 +171,7 @@ class UI {
     }
 
     stopGame() {
+        this.review.reset();
         this.controller?.stop();
         this.controller = null;
         this.hintCmd = null;
@@ -176,6 +182,10 @@ class UI {
     }
 
     bindStatic() {
+        $('#screen-game').addEventListener('click', (event) => {
+            const delta = reviewStepOf(event);
+            if (delta) this.stepReview(delta);
+        });
         const pick = (selector, key, parse = (v) => v) => $(selector).addEventListener('click', (event) => {
             const button = event.target.closest('button[data-value]');
             if (!button) return;
@@ -344,7 +354,8 @@ class UI {
             <p><b>千日手</b>（同じ局面が3回出る）は引き分けです。ただし、片方だけが王手をかけ続けて繰り返したときは、王手をかけ続けた側の負けです（両方が王手をかけ続けたときは引き分け）。駒を取らないまま120手（双方60手）続いたときも、引き分けです。</p>
             <h3>操作・CPU</h3>
             <p>動かせる駒を押すと選ばれ、動かせる点に印（取れる駒は赤い輪）が出ます。そこを押すと動かします。もう一度同じ駒を押すと、選びなおせます。最後の手は、動かす前と後の場所が色づいて見えます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。盤は、自分の駒が下になる向きで表示します。</p>
-            <p><b>CPU の強さ</b>は、やさしい・ふつう・つよい の3つ。やさしいはほとんど思いつきで動かします。ふつうは、少し先を見て駒を取り合います。つよいは、駒の価値と位置を見ながら、数手先まで読みます。</p>`;
+            <p><b>CPU の強さ</b>は、やさしい・ふつう・つよい の3つ。やさしいはほとんど思いつきで動かします。ふつうは、少し先を見て駒を取り合います。つよいは、駒の価値と位置を見ながら、数手先まで読みます。</p>
+            <p>終局のあとは、対局者の欄の両側の ‹ › で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>`;
     }
 
     // ---- ゲーム画面 ----
@@ -354,6 +365,7 @@ class UI {
         const view = this.controller.getView();
         const prev = this.view;
         this.view = view;
+        this.review.record(view);
         // 選んだ駒が動かせなくなった（手番が替わった・待ったなど）ら、選びなおす
         if (this.selected >= 0 && (!this.myTurn() || !this.targetsOf(this.selected).size)) this.selected = -1;
         this.playEvents(view, prev);
@@ -374,6 +386,23 @@ class UI {
                 this.showResult();
             }, RESULT_DELAY_MS);
         }
+        // 終局のあとの見返し
+        const review = this.review.status(view, !this.controller.isOnline);
+        paintReviewButtons($('#screen-game'), review);
+        if (review?.reviewing) $('#status').textContent = reviewLabel(review);
+    }
+
+    // delta 手進む（負なら戻る）。盤などの表示だけを変え、音や演出は出し直さない
+    stepReview(delta) {
+        const controller = this.controller;
+        if (!controller || !this.view?.over) return;
+        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null)));
+        // 見返し始めたら、結果の窓はあとから出さない
+        this.resultTimer?.();
+        this.resultTimer = null;
+        this.resultShown = true;
+        this.hintCmd = null;
+        this.render();
     }
 
     // 席の呼び名（CPU 戦は「あなた」「CPU」、2人で遊ぶときは「プレイヤー1」「プレイヤー2」）
@@ -388,6 +417,7 @@ class UI {
     }
 
     renderPlayers(view) {
+        view = this.review.apply(view);   // 見返しの間は、過去の局面
         // 自分（盤の下側の駒）を先に出さず、席の順に並べる
         $('#players').innerHTML = [0, 1].map(seat => {
             const active = !view.over && view.current === seat;
@@ -401,6 +431,7 @@ class UI {
     }
 
     renderStatus(view) {
+        view = this.review.apply(view);   // 見返しの間は、過去の局面
         let text = '';
         if (!view.over) {
             const mine = view.myTurn;
@@ -413,6 +444,7 @@ class UI {
     }
 
     renderBoard(view) {
+        view = this.review.apply(view);   // 見返しの間は、過去の局面
         const mine = this.myTurn();
         const movable = mine ? new Set(view.moves.map(m => m.from)) : null;
         const targets = mine && this.selected >= 0 ? this.targetsOf(this.selected) : null;
