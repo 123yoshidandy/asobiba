@@ -290,6 +290,104 @@ export function edgesOfOwners(puzzle, owners) {
     return edges;
 }
 
+// ---------- ヒントだけで使う調べ方 ----------
+// 問題の作り方（countSolutions）には使わない。引いた線は、すべて正しいものとして使う
+// dom はマスごとの、入りうる白丸のビット
+
+// 調べる道具。level 0 は白丸に接するマスだけ、1 は点対称と引いた線、2 はさらに白丸とのつながりまで使う
+export function hintSolver(puzzle, drawnEdges) {
+    const { width: w, height: h, dots } = puzzle;
+    const n = w * h;
+    const mirror = dots.map(dot => Int16Array.from({ length: n }, (_, cell) => mirrorCell(puzzle, dot, cell)));
+    const cores = dots.map(dot => dotCells(puzzle, dot));
+    const drawn = new Set(drawnEdges);
+    const nh = horizontalCount(puzzle);
+    // 線で区切られていない、となりのマス
+    const open = Array.from({ length: n }, (_, cell) => {
+        const r = Math.floor(cell / w);
+        const c = cell % w;
+        const list = [];
+        if (r > 0 && !drawn.has((r - 1) * w + c)) list.push(cell - w);
+        if (r < h - 1 && !drawn.has(r * w + c)) list.push(cell + w);
+        if (c > 0 && !drawn.has(nh + r * (w - 1) + c - 1)) list.push(cell - 1);
+        if (c < w - 1 && !drawn.has(nh + r * (w - 1) + c)) list.push(cell + 1);
+        return list;
+    });
+    const start = () => {
+        const dom = new Int32Array(n);
+        for (let x = 0; x < n; x++) for (let d = 0; d < dots.length; d++) if (mirror[d][x] >= 0) dom[x] |= 1 << d;
+        cores.forEach((cells, d) => cells.forEach(cell => { dom[cell] = 1 << d; }));
+        return dom;
+    };
+    const single = (bits) => (bits & (bits - 1)) === 0;
+    // 絞り込めるだけ絞り込む。行き詰まるなら、そのわけ（文）を返す
+    const narrow = (dom, level) => {
+        const seen = new Uint8Array(n);
+        const queue = new Int16Array(n);
+        for (let changed = level > 0; changed;) {
+            changed = false;
+            for (let x = 0; x < n; x++) {
+                let bits = dom[x];
+                for (let rest = bits; rest; rest &= rest - 1) {
+                    const d = lowBit(rest);
+                    const m = mirror[d][x];
+                    if (m < 0 || !(dom[m] & (1 << d))) bits &= ~(1 << d);
+                }
+                if (!bits) return '点対称の相手がないマスができます';
+                if (bits !== dom[x]) { dom[x] = bits; changed = true; }
+                if (single(bits)) {
+                    const m = mirror[lowBit(bits)][x];
+                    if (dom[m] !== bits) { dom[m] = bits; changed = true; }
+                }
+            }
+            for (const edge of drawn) {
+                const [a, b] = edgeCells(puzzle, edge);
+                for (const [from, to] of [[a, b], [b, a]]) {
+                    if (!single(dom[from]) || !(dom[to] & dom[from])) continue;
+                    dom[to] &= ~dom[from];
+                    if (!dom[to]) return 'どの星にも入れないマスができます';
+                    changed = true;
+                }
+            }
+            if (level < 2) continue;
+            for (let d = 0; d < dots.length; d++) {
+                const bit = 1 << d;
+                seen.fill(0);
+                let tail = 0;
+                for (const cell of cores[d]) { seen[cell] = 1; queue[tail++] = cell; }
+                for (let head = 0; head < tail; head++) {
+                    for (const next of open[queue[head]]) if (!seen[next] && (dom[next] & bit)) { seen[next] = 1; queue[tail++] = next; }
+                }
+                for (let x = 0; x < n; x++) {
+                    if (!(dom[x] & bit) || seen[x]) continue;
+                    dom[x] &= ~bit;
+                    if (!dom[x]) return 'どの星ともつながれないマスができます';
+                    changed = true;
+                }
+            }
+        }
+        return null;
+    };
+    // 1マスを1つの星に仮に決めると行き詰まるものを探して、dom から消す。{ cell, dot, reason }。なければ null
+    const trial = (dom) => {
+        const cells = Array.from({ length: n }, (_, x) => x).filter(x => !single(dom[x]));
+        cells.sort((a, b) => popcount(dom[a]) - popcount(dom[b]));
+        for (const cell of cells) {
+            for (let rest = dom[cell]; rest; rest &= rest - 1) {
+                const d = lowBit(rest);
+                const copy = dom.slice();
+                copy[cell] = 1 << d;
+                const reason = narrow(copy, 2);
+                if (!reason) continue;
+                dom[cell] &= ~(1 << d);
+                return { cell, dot: d, reason };
+            }
+        }
+        return null;
+    };
+    return { start, narrow, trial };
+}
+
 // ---------- 作る ----------
 
 const neighborsOf = (width, height, cell) => {

@@ -78,3 +78,20 @@ describe('ギャラクシーのロジック', () => {
         expect(countSolutions({ width: 3, height: 3, dots: [[3, 3], [4, 3]] }).count).toBe(0);
     });
 });
+
+describe('ヒントの理由', () => {
+    it('最後まで、答えを見せずに理由を付けて正しい線で進む', () => {
+        for (const seed of [1, 2, 3]) {
+            const puzzle = generate(seed, 'normal');
+            const { solution } = galaxies.solve(puzzle);
+            let state = galaxies.initialState(puzzle);
+            for (let i = 0; i < 100 && !galaxies.check(puzzle, state).solved; i++) {
+                const { input, message } = galaxies.hint(puzzle, state);
+                expect(message).not.toContain('答えを示します');
+                for (const edge of input.edges) expect(solution.edges).toContain(edge);
+                state = galaxies.applyInput(puzzle, state, input);
+            }
+            expect(galaxies.check(puzzle, state).solved).toBe(true);
+        }
+    });
+});
