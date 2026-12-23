@@ -397,7 +397,7 @@ export default class UI {
 
     renderTop(state) {
         const per = roundsPerEra(state.numPlayers);
-        $('#era-info').innerHTML = `<b>${eraName(state.era)}の時代</b><span>${Math.min(state.round, per)}/${per}・山札${state.deckCount}</span>`;
+        $('#era-info').innerHTML = `<b>${eraName(state.era)}<i class="wide">の時代</i></b><span>${Math.min(state.round, per)}/${per}・山<i class="wide">札</i>${state.deckCount}</span>`;
         const coal = buyPrice(state.coalMarket, COAL_MARKET_SIZE);
         const iron = buyPrice(state.ironMarket, IRON_MARKET_SIZE);
         $('#market-info').innerHTML =

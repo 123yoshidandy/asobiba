@@ -671,3 +671,10 @@ body.landscape #right { display: flex; flex-direction: column; gap: 4px; min-hei
     .trick-label .word { display: none; }
     .mission-label { padding: 5px 6px; font-size: 12px; }
 }
+
+/* 狭い縦画面では、何回目かを2段目に置いて、ミッションの内容を切らさない */
+@media (max-width: 440px) {
+    .mission-label { padding: 3px 6px; line-height: 1.25; }
+    .mission-label .attempt { display: block; font-size: 11px; }
+    .mission-label .sep { display: none; }
+}

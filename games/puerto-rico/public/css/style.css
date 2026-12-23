@@ -329,3 +329,9 @@ dialog::backdrop { background: rgba(10, 25, 35, .6); }
     .status { font-size: 13px; }
     .supply { gap: 5px; font-size: 12px; }
 }
+
+/* 狭い縦画面では、だれの番かを2段目に置く */
+@media (max-width: 440px) {
+    .status { font-size: 12px; line-height: 1.25; }
+    .status small { display: block; margin-left: 0; font-size: 11px; }
+}
