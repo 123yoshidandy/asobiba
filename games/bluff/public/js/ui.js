@@ -354,6 +354,8 @@ export default class UI {
         // 描き直す前に、動きの出発点（席）を測る
         const before = prev && Motion.enabled() ? this.measure() : null;
         this.view = view;
+        // 結果の窓が出る前に戻っても残るように、終局を受け取った時点で記録する
+        this.recordLocalResult(this.view);
         $('#hint').hidden = Boolean(this.controller.isOnline); // ヒントはローカル対戦だけ
         const key = `${view.phase}:${view.round}:${view.turn}:${view.history.length}`;
         if (key !== this.selKey) {
