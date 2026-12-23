@@ -7,7 +7,7 @@
  */
 
 import { COLOR_INFO, PATTERNS, TOOLS, OBJECTIVES, ROUNDS } from './data.js';
-import { legalCells, canMove, applyMove, objectiveScore, privateScore } from './rules.js';
+import { legalCells, placeBlock, canMove, applyMove, objectiveScore, privateScore } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, icon, dieHtml, windowHtml, difficultyDots, colorChip, titleArtSvg } from './art.js';
@@ -27,6 +27,7 @@ const COMMAND_SOUND = { choose: 'place', draft: 'place', place: 'place', tool: '
 const SETTINGS_KEY = 'sagrada.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const RESULT_DELAY_MS = 900;   // 動きが終わってから数える
+const END_GUARD_MS = 450;      // 番が切り替わった直後の click では終えない（二度押し）
 // 動き（普通の速さでの長さ。部品が速さの設定を掛ける）
 const FLY_MS = 420;      // ダイスがプールから窓へ・窓の中で動く
 const DICE_MS = 380;     // ダイスが転がる
@@ -281,7 +282,9 @@ export default class UI {
         const v = b.dataset.value;
         switch (b.dataset.act) {
             case 'choose': return this.send({ type: 'choose', pattern: this.choice });
-            case 'end': return this.send({ type: 'end' });
+            case 'end':
+                if (event.detail > 0 && performance.now() < this.endGuardUntil) return null;
+                return this.send({ type: 'end' });
             case 'cards': return this.showCards();
             case 'cancel-tool': this.tool = null; music.play('cancel'); return this.render();
             case 'delta': this.tool.data.delta = Number(v); return this.nextStep();
@@ -354,22 +357,37 @@ export default class UI {
 
     // 道具を今使えるか（払えるか、手番の状況が合うか）
     toolUsable(tool) {
+        return this.toolBlock(tool) === null;
+    }
+
+    // 道具を使えない理由（使えるなら null）
+    toolBlock(tool) {
         const v = this.view;
-        if (!this.myTurn() || v.pending || v.turn.toolUsed) return false;
+        if (!this.myTurn()) return '自分の番に使う';
+        if (v.pending) return '先にダイスを置く';
+        if (v.turn.toolUsed) return 'この番は使用済み';
         const me = this.me();
         if (v.solo) {
-            if (tool.used || !v.pool.some(d => d.color === TOOLS[tool.id].color)) return false;
-        } else if (me.tokens < tool.cost) return false;
-        if (AFTER_DRAFT.includes(tool.id) && v.turn.drafted) return false;
-        if (tool.id === 'running') return !v.turn.second && v.turn.drafted && v.pool.length > 0;
-        if (tool.id === 'glazing') return v.turn.second && !v.turn.drafted;
-        if (tool.id === 'lens' && !v.roundTrack.flat().length) return false;
-        if (MOVE_TOOLS.includes(tool.id) && !me.window.some(Boolean)) return false;
+            if (tool.used) return '使用済み';
+            if (!v.pool.some(d => d.color === TOOLS[tool.id].color)) return '払うダイスがない';
+        } else if (me.tokens < tool.cost) return 'トークン不足';
+        if (AFTER_DRAFT.includes(tool.id) && v.turn.drafted) return '選ぶ前だけ';
+        if (tool.id === 'running') {
+            if (v.turn.second) return '1回目の番だけ';
+            if (!v.turn.drafted) return '置いたあと';
+            return v.pool.length ? null : 'プールが空';
+        }
+        if (tool.id === 'glazing') {
+            if (!v.turn.second) return '2回目の番だけ';
+            return v.turn.drafted ? '選ぶ前だけ' : null;
+        }
+        if (tool.id === 'lens' && !v.roundTrack.flat().length) return 'トラックが空';
+        if (MOVE_TOOLS.includes(tool.id) && !me.window.some(Boolean)) return '動かすダイスがない';
         if (tool.id === 'tapWheel') {
             const track = new Set(v.roundTrack.flat().map(d => d.color));
-            if (!me.window.some(d => d && track.has(d.color))) return false;
+            if (!me.window.some(d => d && track.has(d.color))) return '合う色がない';
         }
-        return true;
+        return null;
     }
 
     // ---- プールのダイス（押す・引っ張る） ----
@@ -436,6 +454,9 @@ export default class UI {
         else this.selDie = id;
         if (!drag) music.play(this.selDie === null ? 'cancel' : 'select');
         this.render();
+        const die = v.pool.find(d => d.id === this.selDie);
+        const me = this.me();
+        if (die && !legalCells(me.window, PATTERNS[me.pattern], die).length) this.toast('このダイスを置けるマスはありません');
         return true;
     }
 
@@ -446,12 +467,14 @@ export default class UI {
         const pattern = PATTERNS[me.pattern];
         if (v.pending?.kind === 'place') {
             const die = v.pool.find(d => d.id === v.pending.die);
-            if (legalCells(me.window, pattern, die).includes(i)) this.send({ type: 'place', cell: i });
+            const why = placeBlock(me.window, pattern, i, die);
+            if (why) this.toast(why);
+            else this.send({ type: 'place', cell: i });
             return;
         }
         const step = this.toolStep();
         if (step === 'cell' || step === 'from' || step === 'to') {
-            if (!this.cellTargets().has(i)) return;
+            if (!this.cellTargets().has(i)) return this.toast('光るマスを選びます');
             if (step === 'from') this.tool.data.from = i;
             else if (step === 'to') {
                 this.tool.data.moves.push([this.tool.data.from, i]);
@@ -462,7 +485,10 @@ export default class UI {
         }
         if (this.selDie !== null && this.canDraft()) {
             const die = v.pool.find(d => d.id === this.selDie);
-            if (die && legalCells(me.window, pattern, die).includes(i)) this.send({ type: 'draft', die: die.id, cell: i });
+            if (!die) return;
+            const why = placeBlock(me.window, pattern, i, die);
+            if (why) this.toast(why);
+            else this.send({ type: 'draft', die: die.id, cell: i });
         }
     }
 
@@ -637,6 +663,8 @@ export default class UI {
         // 描き直す前に、動きの出発点（プールのダイス・窓のマス）を測る
         const before = prev && Motion.enabled() ? this.measure() : null;
         this.view = view;
+        if (prev && (prev.round !== view.round || prev.turnIndex !== view.turnIndex || prev.phase !== view.phase)) this.endGuardUntil = performance.now() + END_GUARD_MS;
+        if (prev) this.noticeEvents(prev, view);
         // 場面が変わったら、選択と道具の手順を消す
         const key = `${view.phase}:${view.round}:${view.turnIndex}:${view.turn?.drafted}:${view.turn?.toolUsed}:${view.pending?.kind ?? ''}:${view.actors.join(',')}`;
         if (key !== this.selKey) {
@@ -667,6 +695,17 @@ export default class UI {
                 this.showResult();
             }, RESULT_DELAY_MS);
         }
+    }
+
+    // ほかの人が使った道具と、飛ばされた番を知らせる
+    noticeEvents(prev, v) {
+        const lastSeq = Math.max(0, ...(prev.events ?? []).map(e => e.seq));
+        const lines = (v.events ?? []).filter(e => e.seq > lastSeq).flatMap(e => {
+            if (e.type === 'tool' && e.seat !== v.you) return [`${v.players[e.seat].name}が「${TOOLS[e.tool].name}」を使った`];
+            if (e.type === 'skip') return [`${e.seat === v.you ? 'あなた' : v.players[e.seat].name}は置けるマスがないので番を飛ばした`];
+            return [];
+        });
+        if (lines.length) this.toast(lines.join('\n'));
     }
 
     // ---- 動き ----
@@ -842,7 +881,7 @@ export default class UI {
         const a = $('#actions');
         if (view.phase === 'choose') {
             const me = view.players[view.you];
-            a.innerHTML = me.chosen ? '' : `<button class="btn primary" data-act="choose" ${this.choice === null ? 'disabled' : ''}>この窓にする</button>`;
+            a.innerHTML = `<button class="btn secondary" data-act="cards">${icon('tool')}道具・目標</button>${me.chosen ? '' : `<button class="btn primary" data-act="choose" ${this.choice === null ? 'disabled' : ''}>この窓にする</button>`}`;
             return;
         }
         if (view.phase === 'end') {
@@ -852,7 +891,7 @@ export default class UI {
         const turn = this.myTurn() && !view.pending && !this.tool;
         const toolOk = view.tools.some(t => this.toolUsable(t));
         a.innerHTML = `<button class="btn secondary" data-act="cards">${icon('tool')}道具・目標${toolOk ? '<span class="dot-on"></span>' : ''}</button>
-            <button class="btn primary" data-act="end" ${turn ? '' : 'disabled'}>番を終える</button>`;
+            <button class="btn primary${turn && !view.turn.drafted ? ' weak' : ''}" data-act="end" ${turn ? '' : 'disabled'}>${turn && !view.turn.drafted ? '置かずに終える' : '番を終える'}</button>`;
     }
 
     // ---- ダイアログ ----
@@ -861,15 +900,18 @@ export default class UI {
         const v = this.view;
         if (!v) return;
         const me = this.me();
+        const choosing = v.phase === 'choose'; // 窓を選ぶ間は、窓がまだ空なので今の点を出さない
+        const now = (points) => (choosing ? '' : `<span class="now">今 ${points}点</span>`);
         const tools = v.tools.map(t => {
             const info = TOOLS[t.id];
             const cost = v.solo ? `${COLOR_INFO[info.color].name}のダイスで払う${t.used ? '（使った）' : ''}` : `好意トークン ${t.cost}`;
+            const why = this.myTurn() ? this.toolBlock(t) : null;
             return `<div class="card-row">
                 <div><strong>${info.name}</strong><span class="muted">　${cost}</span><br>${info.text}</div>
-                <button class="btn mini primary" data-tool="${t.id}" ${this.toolUsable(t) ? '' : 'disabled'}>使う</button></div>`;
+                ${choosing ? '' : `<span class="tool-side"><button class="btn mini primary" data-tool="${t.id}" ${this.toolUsable(t) ? '' : 'disabled'}>使う</button>${why ? `<small class="muted">${why}</small>` : ''}</span>`}</div>`;
         }).join('');
-        const objectives = v.objectives.map(id => `<div class="card-row"><div><strong>${OBJECTIVES[id].name}</strong>（${OBJECTIVES[id].points}点）<br>${OBJECTIVES[id].text}</div><span class="now">今 ${objectiveScore(me.window, id)}点</span></div>`).join('');
-        const privates = me.privates.map(c => `<div class="card-row"><div>${colorChip(c)}　${COLOR_INFO[c].name}のダイスの目の合計${v.solo ? '（2枚のうち点の多い方）' : ''}</div><span class="now">今 ${privateScore(me.window, c)}点</span></div>`).join('');
+        const objectives = v.objectives.map(id => `<div class="card-row"><div><strong>${OBJECTIVES[id].name}</strong>（${OBJECTIVES[id].points}点）<br>${OBJECTIVES[id].text}</div>${now(objectiveScore(me.window, id))}</div>`).join('');
+        const privates = me.privates.map(c => `<div class="card-row"><div>${colorChip(c)}　${COLOR_INFO[c].name}のダイスの目の合計${v.solo ? '（2枚のうち点の多い方）' : ''}</div>${now(privateScore(me.window, c))}</div>`).join('');
         $('#cards-body').innerHTML = `<h3>道具</h3>${tools}<h3>公共の目標</h3>${objectives}<h3>個人の目標</h3>${privates}`;
         $('#cards').showModal();
     }
@@ -907,7 +949,7 @@ export default class UI {
             const w = v.players[v.winners[0]];
             $('#result-title').textContent = v.winners.includes(v.you) ? 'あなたの勝ち' : `${w.name}の勝ち`;
         }
-        $('#result-table').innerHTML = `<table><thead><tr><th></th>${objCols.map(h => `<th>${h}</th>`).join('')}<th>個人</th>${v.solo ? '' : '<th>好意</th>'}<th>空き</th><th>計</th></tr></thead><tbody>
+        $('#result-table').innerHTML = `${this.tiebreakHtml(v)}<table><thead><tr><th></th>${objCols.map(h => `<th>${h}</th>`).join('')}<th>個人</th>${v.solo ? '' : '<th>好意</th>'}<th>空き</th><th>計</th></tr></thead><tbody>
             ${order.map(id => {
                 const p = v.players[id];
                 const r = p.result;
@@ -917,6 +959,16 @@ export default class UI {
         </tbody></table>${v.solo ? `<p class="target">目標の点 ${v.target}　あなた ${v.players[0].result.total}</p>` : ''}`;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         $('#result').showModal();
+    }
+
+    // 1位の合計が並んだときに、何で決まったか
+    tiebreakHtml(v) {
+        if (v.solo) return '';
+        const [a, b] = v.ranking.map(id => v.players[id]);
+        if (!b || a.result.total !== b.result.total) return '';
+        const by = a.result.private !== b.result.private ? '個人の目標の点'
+            : a.tokens !== b.tokens ? '残った好意トークン' : '最終ラウンドの手番があと';
+        return `<p class="target">同点。${by}で${escapeHtml(a.name)}の勝ち</p>`;
     }
 
     showLog() {

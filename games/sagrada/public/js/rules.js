@@ -43,18 +43,26 @@ export function matchesCell(pattern, i, die, { ignoreColor = false, ignoreValue 
 // die を i に置けるか
 // options：ignoreColor / ignoreValue（マスの制約を無視）、alone（ほかのダイスと接しないマスに置く。コルクの定規）
 export function canPlace(window, pattern, i, die, options = {}) {
-    if (!Number.isInteger(i) || i < 0 || i >= CELLS || window[i]) return false;
-    if (!matchesCell(pattern, i, die, options)) return false;
+    return placeBlock(window, pattern, i, die, options) === null;
+}
+
+// die を i に置けない理由（置けるなら null）
+export function placeBlock(window, pattern, i, die, options = {}) {
+    if (!Number.isInteger(i) || i < 0 || i >= CELLS) return 'そこには置けません';
+    if (window[i]) return 'もうダイスがあります';
+    if (!matchesCell(pattern, i, die, options)) return pattern.cells[i].color ? '色が違います' : '目が違います';
     // 縦横に同じ色・同じ目を並べない
-    if (orthogonal(i).some(j => window[j] && (window[j].color === die.color || window[j].value === die.value))) return false;
+    const near = orthogonal(i).map(j => window[j]).filter(Boolean);
+    if (near.some(d => d.color === die.color)) return '隣に同じ色があります';
+    if (near.some(d => d.value === die.value)) return '隣に同じ目があります';
     const empty = window.every(d => !d);
     if (options.alone) {
-        if (around(i).some(j => window[j])) return false;
-        return empty ? isEdge(i) : true;
+        if (around(i).some(j => window[j])) return 'ほかのダイスと接しないマスに置きます';
+        return !empty || isEdge(i) ? null : '最初は縁に置きます';
     }
     // 最初のダイスは縁に、ほかはすでにあるダイスに縦横斜めで接する
-    if (empty) return isEdge(i);
-    return around(i).some(j => window[j]);
+    if (empty) return isEdge(i) ? null : '最初は縁に置きます';
+    return around(i).some(j => window[j]) ? null : 'ほかのダイスに接していません';
 }
 
 export function legalCells(window, pattern, die, options = {}) {
