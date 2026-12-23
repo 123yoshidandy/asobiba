@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.5.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.5.1 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * オンラインの早解きのロジック（サーバーのゲームの定義と、画面の表示で使う。DOM に触れない）
  *
@@ -146,7 +146,7 @@ export function applyRaceCommand(game, seat, command, now) {
             player.wrong++;
             player.penaltyMs += WRONG_PENALTY_MS;
         }
-        game.commands.push({ seat, command: { type: 'submit', index, state: command.state }, at });
+        game.commands.push({ seat, command: { type: 'submit', index }, at }); // 盤面は boards にある（記録には残さない）
     } else if (command.type === 'progress') {
         // 解いている途中の盤面。観戦のためだけに覚える（操作の記録には残さず、時間や順位にも関わらない）
         if (!fitsPuzzle(entry, command.state)) return { ok: false, error: '盤面が正しくありません' };

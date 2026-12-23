@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.5.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.5.1 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * パズルのゲームの画面（タイトル・遊ぶ画面・結果・遊び方・記録・オンライン）。種類と名前はゲームの js/game.js から読む
  * 1人用の遊びは session.js の applyCommand に操作を通し、時間は止めていた間を数えない時計（clock）で付ける
@@ -421,10 +421,10 @@ function saveProgress(now = false) {
         const data = { setup, commands: play.session.commands, t: clock.now() };
         // 今日のパズルは日付つきで別に持つ（その日の結果を上書きしない）
         if (setup.mode === 'daily' && setup.dailyKey) {
-            if (dailyStatus(store.load(KEYS.daily, null), setup.dailyKey) !== 'done') store.save(KEYS.daily, { key: setup.dailyKey, ...data });
+            if (dailyStatus(store.load(KEYS.daily, null), setup.dailyKey) !== 'done') store.saveResume(KEYS.daily, { key: setup.dailyKey, ...data });
             return;
         }
-        store.save(KEYS.save, data);
+        store.saveResume(KEYS.save, data);
     };
     if (now) write();
     else saveTimer = setTimeout(write, 400);
@@ -464,7 +464,7 @@ function finishLocal() {
                 times: puzzleTimes(session),
                 difficulties: setup.plan.map(p => p.difficulty)
             });
-            store.save(KEYS.daily, daily);
+            store.saveResume(KEYS.daily, daily);
             const streak = dailyStreak(stats, key);
             record = streak > 1 ? `${streak}日連続でクリア` : '';
         }
@@ -876,7 +876,7 @@ function resyncOnline() {
         if (play.sent) delete play.sent[i];
     }
     play.index = server;
-    store.save(KEYS.online, onlineSave());
+    store.saveResume(KEYS.online, onlineSave());
     mountBoard();
     setStatus('答えがサーバーに認められませんでした。この問題からやり直してください', 'error');
 }
@@ -938,7 +938,7 @@ function onlineInput(input) {
     if (next === now.state) return;
     play.history[play.index].push(now.state);
     play.states[play.index] = next;
-    store.save(KEYS.online, onlineSave());
+    store.saveResume(KEYS.online, onlineSave());
     playInputSound(input);
     if (decoration.highlight) {
         decoration = {};
@@ -973,7 +973,7 @@ function showOnlineResult() {
     const view = play.view;
     const mine = view.ranking.find(row => row.seat === view.seat);
     const stats = loadStats();
-    recordOnline(stats, mine?.rank);
+    recordOnline(stats, mine?.rank, `${play.matchId}:${view.startAt}`);
     onGameResult({ mode: 'online', id: `${GAME}-online-${play.matchId}`, outcome: mine?.rank === 1 ? 'win' : 'loss', totalMs: mine?.total ?? null, rank: mine?.rank ?? null });
     saveStats(stats);
     music.play(mine?.rank === 1 ? 'win' : 'lose');

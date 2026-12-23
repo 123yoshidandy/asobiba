@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.5.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.5.1 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * オンライン対戦（早解きレース）の定義（netplay-kit）を作る。ゲームの server/src/game-definition.js から呼ぶ
  *   import { GameError } from 'netplay-kit/server/room-service.js';
@@ -78,6 +78,7 @@ export function createRaceDefinition({ GameError }) {
                 const { solution } = getType(entry.type).solve(entry.puzzle, 1);
                 player.solvedAt[index] = Math.max(0, now - game.startAt, index ? player.solvedAt[index - 1] : 0);
                 (player.boards ??= game.puzzles.map(() => null))[index] = solution;
+                // 盤面も記録する（試験の道具がこの操作を端末から送り直す。CPU は問題ごとに1回なので、大きくならない）
                 game.commands.push({ seat, command: { type: 'submit', index, state: solution }, at: player.solvedAt[index] });
                 finishIfDone(game);
                 return true;

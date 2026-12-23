@@ -22,6 +22,21 @@ export function save(key, value) {
     }
 }
 
+// 「続きから」の保存を書く。書けなければ（容量いっぱいなど）鍵を消してもう一度書き、だめなら消したままにする（古い局面から再開させない）
+export function saveResume(key, value) {
+    try {
+        const text = JSON.stringify(value);
+        try {
+            localStorage.setItem(STORAGE_PREFIX + key, text);
+        } catch {
+            localStorage.removeItem(STORAGE_PREFIX + key);
+            localStorage.setItem(STORAGE_PREFIX + key, text);
+        }
+    } catch {
+        // 保存できなくても遊べる
+    }
+}
+
 export function remove(key) {
     try {
         localStorage.removeItem(STORAGE_PREFIX + key);
