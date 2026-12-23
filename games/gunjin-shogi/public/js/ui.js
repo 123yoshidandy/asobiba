@@ -16,6 +16,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
+import { slidesIn } from './game-view.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 import { withClockUI, clockSetting } from './clock-ui.js';
@@ -523,7 +524,7 @@ class UI {
         else if (clash) music.play(this.referee.outcome === 'win' ? 'capture' : this.referee.outcome === 'lose' ? 'pay' : 'notify');
         else if (move) music.play(move.seat === me ? 'place' : (this.myTurn() ? 'turn' : 'notify'));
         else if (start) music.play('shuffle');
-        if (!move || reduceMotion()) return;
+        if (!move || !slidesIn(move) || reduceMotion()) return;
         // 駒が元のマスから滑ってくる（表示の向きでの差）。ぶつかって負けたときは、動いた駒がない
         const pos = (sq) => {
             const i = me === 1 ? CELLS - 1 - sq : sq;

@@ -40,3 +40,6 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         events: game.events.map(e => structuredClone(e))
     };
 }
+
+// 元のマスから滑らせる手か。ぶつかって攻め手が残らなかったときは、行き先にいるのは守り手なので滑らせない
+export const slidesIn = (move) => move.type !== 'clash' || move.outcome === 'win';
