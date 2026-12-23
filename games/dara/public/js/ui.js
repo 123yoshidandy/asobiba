@@ -391,7 +391,9 @@ class UI {
             const active = !view.over && view.current === seat;
             const thinking = active && view.players[seat].isCPU;
             const won = view.over && view.winner === seat;
-            const name = named ? `<span class="name">${escapeHtml(this.nameOf(seat))}</span>` : '';
+            // オンラインでは、自分の欄がどれか分かるようにする（観戦は you が null）
+            const mine = Boolean(this.controller?.isOnline) && view.you === seat;
+            const name = named ? `<span class="name">${mine ? 'あなた・' : ''}${escapeHtml(this.nameOf(seat))}</span>` : '';
             return `<div class="player ${active ? 'active' : ''} ${thinking ? 'thinking' : ''} ${won ? 'won' : ''}" data-seat="${seat}">
                 ${stoneSvg(colorOf(seat, view.firstSeat))}<span class="count">${view.totals[seat]}</span>
                 <span class="detail"><span class="stock">盤 ${view.on[seat]}・手持ち ${view.hands[seat]}</span>${name}</span></div>`;

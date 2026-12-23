@@ -403,10 +403,12 @@ class UI {
             const active = !view.over && view.current === seat;
             const thinking = active && view.players[seat].isCPU;
             const won = view.over && view.winner === seat;
+            // オンラインでは、自分の欄がどれか分かるようにする（観戦は you が null）
+            const mine = Boolean(this.controller?.isOnline) && view.you === seat;
             const side = sideOfSeat(seat, goatSeat);
             const info = side === GOAT_SIDE ? `手元${view.inHand} 取られ${view.captured}` : `取った${view.captured}／${CAPTURE_WIN}頭`;
             return `<div class="player ${active ? 'active' : ''} ${thinking ? 'thinking' : ''} ${won ? 'won' : ''}" data-seat="${seat}">
-                ${sidePieceSvg(side)}<span class="who"><span class="name">${escapeHtml(this.nameOf(seat))}</span><span class="goal">${SIDE_NAME[side]}・${info}</span></span></div>`;
+                ${sidePieceSvg(side)}<span class="who"><span class="name">${mine ? 'あなた・' : ''}${escapeHtml(this.nameOf(seat))}</span><span class="goal">${SIDE_NAME[side]}・${info}</span></span></div>`;
         }).join('');
     }
 

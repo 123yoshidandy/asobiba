@@ -461,8 +461,10 @@ class UI {
             const active = !view.over && view.current === seat;
             const thinking = active && view.players[seat].isCPU;
             const won = view.over && view.winner === seat;
+            // オンラインでは、自分の欄がどれか分かるようにする（観戦は you が null）
+            const mine = Boolean(this.controller?.isOnline) && !view.coop && view.you === seat;
             return `<div class="player ${active ? 'active' : ''} ${thinking ? 'thinking' : ''} ${won ? 'won' : ''}" data-seat="${seat}">
-                ${discSvg(colorOf(seat, redSeat))}<span class="name">${escapeHtml(active && this.turnName(view) ? `${this.turnName(view)}の番` : this.nameOf(seat))}</span></div>`;
+                ${discSvg(colorOf(seat, redSeat))}<span class="name">${mine ? 'あなた・' : ''}${escapeHtml(active && this.turnName(view) ? `${this.turnName(view)}の番` : this.nameOf(seat))}</span></div>`;
         }).join('');
         $('#players').innerHTML = step(-1, '前の手', 'M15 5l-7 7 7 7', at === 0) + names + step(1, '次の手', 'M9 5l7 7-7 7', at === moves?.length);
     }

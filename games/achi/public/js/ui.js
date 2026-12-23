@@ -382,8 +382,10 @@ export default class UI {
             const active = !view.over && view.current === seat;
             const thinking = active && view.players[seat].isCPU;
             const won = view.over && view.winner === seat;
+            // オンラインでは、自分の欄がどれか分かるようにする（観戦は you が null）
+            const mine = Boolean(this.controller?.isOnline) && view.you === seat;
             const color = colorOf(seat, view.firstSeat);
-            const name = named ? `<span class="name">${escapeHtml(this.nameOf(seat))}</span>` : '';
+            const name = named ? `<span class="name">${mine ? 'あなた・' : ''}${escapeHtml(this.nameOf(seat))}</span>` : '';
             const on = view.board.filter(s => s === color).length;
             const hand = view.step === 'place' ? `手持ち ${PIECES - on}` : `盤の上 ${on}`;
             return `<div class="player ${active ? 'active' : ''} ${thinking ? 'thinking' : ''} ${won ? 'won' : ''}" data-seat="${seat}">
