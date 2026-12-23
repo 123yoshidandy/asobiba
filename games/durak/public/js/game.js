@@ -77,6 +77,9 @@ export function transferBlock({ transfer, table, counts, attacker, defender }) {
     return null;
 }
 
+const SUIT_MARKS = { S: '♠', H: '♥', D: '♦', C: '♣' };
+export const cardText = (card) => `${SUIT_MARKS[suitOf(card)]}${rankName(card)}`;
+
 export default class Game {
     // players: [{ name, isCPU }]、options: { seed, transfer }
     constructor(players, options = {}) {
@@ -303,7 +306,7 @@ export default class Game {
         if (took) {
             this.players[defender].hand.push(...cards);
             this.known[defender].push(...cards);
-            this.log(`${names[defender]}が受けきれず、${cards.length}枚を引き取る`);
+            this.log(`${names[defender]}が受けきれず、${cards.map(cardText).join(' ')}（${cards.length}枚）を引き取る`);
         } else {
             this.discard.push(...cards);
             this.log(`${names[defender]}が守りきった。${cards.length}枚は捨て札`);
@@ -363,7 +366,7 @@ export default class Game {
     // ---- 道具 ----
 
     cardText(card) {
-        return `${{ S: '♠', H: '♥', D: '♦', C: '♣' }[suitOf(card)]}${rankName(card)}`;
+        return cardText(card);
     }
 
     // 全員に見せてよい状態（イベントに付けて、画面がその時点の様子を描けるようにする）
