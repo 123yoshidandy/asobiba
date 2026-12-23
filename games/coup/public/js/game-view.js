@@ -1,7 +1,7 @@
 /**
  * プレイヤーから見てよい情報だけを集めたビュー（JSON にできる形）
  * オンライン対戦では、このビューをそのまま各端末に送る（手札を隠す役目もここで持つ）
- * - ほかの人の手札は枚数だけ。失った札（表）は全員に見せる
+ * - ほかの人の手札は枚数だけ。失った札（表）は全員に見せる。終局したら（phase が end）、残った札も全員に見せる
  * - 山は枚数だけ。交換で引いた札と、チャレンジのあとに引き直した札は、本人にだけ見せる
  * - 答えを待っている人（waiting）は、ルールだけで決まる（手札で変わらない）ので、そのまま見せる
  * - CPU の迷いに使う値（cpuSalt）とシードは入れない（シードから山の並びが分かるため）
@@ -21,7 +21,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
             isCPU: p.isCPU,
             coins: p.coins,
             cardCount: p.hand.length,
-            hand: p.id === seat ? [...p.hand] : null,
+            hand: p.id === seat || game.phase === 'end' ? [...p.hand] : null,
             lost: [...p.lost],
             alive: p.hand.length > 0
         })),

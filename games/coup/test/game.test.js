@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game, { ROLE_ORDER } from '../public/js/game.js';
+import { createGameView } from '../public/js/game-view.js';
 import { newGame, players, setHand, totalCards, act, allowAll, snapshot } from './helpers.js';
 
 describe('準備', () => {
@@ -327,5 +328,24 @@ describe('影響力を失う・終わり', () => {
         expect(game.applyCommand(1, { type: 'action', action: 'income' })).toBe(false);
         [null, 'x', { type: 'challenge' }, { type: 'allow' }, { type: 'proxy' }].forEach(c => expect(game.applyCommand(0, c)).toBe(false));
         expect(snapshot(game)).toBe(before);
+    });
+});
+
+describe('終局のビュー', () => {
+    it('途中は他人の手札を出さず、終局したら残った札を全員に見せる', () => {
+        const game = newGame(3);
+        expect(createGameView(game, 0).players[1].hand).toBe(null);
+        game.phase = 'end';
+        expect(createGameView(game, 0).players[1].hand).toEqual(game.players[1].hand);
+        expect(createGameView(game, null).players[2].hand).toEqual(game.players[2].hand);
+    });
+
+    it('交換で引いた札は、本人のビューにだけ入る', () => {
+        const game = newGame(3);
+        setHand(game, 0, ['ambassador', 'duke']);
+        act(game, 'exchange');
+        allowAll(game);
+        expect(createGameView(game, 0).drawn).toHaveLength(2);
+        expect(createGameView(game, 1).drawn).toBe(null);
     });
 });

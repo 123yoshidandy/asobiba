@@ -13,6 +13,7 @@ import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 const CPU_ACTION_DELAY_MS = 1000; // CPU が行動を選ぶ前は、前の出来事が見えるように長めに待つ
 const CPU_ANSWER_DELAY_MS = 650;  // チャレンジ・ブロックの答え、失う札、交換
+const CPU_FAST_DELAY_MS = 60;    // 人が脱落したあとの早送り
 const SAVE_KEY = 'coup.save';
 const ANSWER_PHASES = ['challengeAction', 'block', 'challengeBlock'];
 
@@ -36,7 +37,15 @@ export default class LocalGameController {
             : new Game(setup.players, setup.options);
         this.humanSeat = this.game.players.findIndex(p => !p.isCPU);
         this.cancelCpu = null;
+        this.fast = false;
         this.save();
+    }
+
+    // 早送り：人が全員脱落したときだけ、CPU の間を詰める
+    fastForward() {
+        if (this.game.players.some(p => !p.isCPU && p.hand.length)) return;
+        this.fast = true;
+        this.scheduleCpu();
     }
 
     // ヒント：人が答える番に、CPU（ふつう）が選ぶ操作。手は打たず、記録にも入れない
@@ -81,7 +90,7 @@ export default class LocalGameController {
         if (!isCpuTurn(this.game)) return;
         // チャレンジとブロックの答えは、人の答えを待ってから CPU が答える（CPU が先にチャレンジして、人の答える機会がなくならないように）
         if (ANSWER_PHASES.includes(this.game.phase) && this.game.waiting.includes(this.humanSeat)) return;
-        const delay = this.game.phase === 'action' ? CPU_ACTION_DELAY_MS : CPU_ANSWER_DELAY_MS;
+        const delay = this.fast ? CPU_FAST_DELAY_MS : this.game.phase === 'action' ? CPU_ACTION_DELAY_MS : CPU_ANSWER_DELAY_MS;
         if (this.stallGuard.stopped(this.game)) return;
         // 画面の動きが終わってから間をおいて打つ（画面がなければすぐ数え始める）
         this.cancelCpu = Motion.afterIdle(() => {
