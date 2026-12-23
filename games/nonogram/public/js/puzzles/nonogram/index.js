@@ -1,6 +1,8 @@
 /**
  * お絵かきロジック（ノノグラム）
  * 問題・状態・入力の形は logic.js の先頭。行の解き方だけで全部決まる問題だけを作るので、解は1つで、ヒントは行か列1本ずつの理屈になる
+ * ヒントは、盤全体の行と列から、わかりやすい理由で決まるものを先に選ぶ（reasonsOf の並びの順）
+ * ヒントの cells（光らせるもの）は、決まるマスの番号と、根拠の { k: 'basis', i: マス }・{ k: 'row' | 'col', i: 行か列, n: 何番目の数字（省けば全部） }
  */
 
 import { generate, countSolutions, linesOf, solveLine, propagate, runsOf, FILLED, CROSS, EMPTY, SIZES } from './logic.js';
@@ -23,6 +25,123 @@ function solutionGrid(puzzle) {
     }
     return solutionCache.get(key);
 }
+
+// 行の中の、× で区切られた1区間（i を含む）の [始まり, 終わりの次]
+function segmentOf(known, i) {
+    let from = i;
+    let to = i + 1;
+    while (from > 0 && known[from - 1] !== 0) from--;
+    while (to < known.length && known[to] !== 0) to++;
+    return [from, to];
+}
+
+// 塗ったマスが続く所 [始まり, 終わりの次] の一覧
+function filledRuns(known) {
+    const runs = [];
+    for (let i = 0; i < known.length; i++) {
+        if (known[i] !== 1) continue;
+        const from = i;
+        while (known[i + 1] === 1) i++;
+        runs.push([from, i + 1]);
+    }
+    return runs;
+}
+
+const range = (from, to) => Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);
+const unique = (list) => [...new Set(list)].sort((a, b) => a - b);
+const quoted = (list) => list.map(x => `「${x}」`).join('');
+
+// 理由の種類（わかりやすい順）。どれも、1本の行か列について { value（1 塗る・0 ×）, at（行の中の位置）, basis, numbers, text } を返す。なければ null
+// info：{ clue, known, next（solveLine の結果）, starts, row（行なら true） }
+const REASONS = [
+    // 数字が 0
+    ({ clue, known }) => clue.length ? null : { value: 0, at: range(0, known.length).filter(i => known[i] === -1), text: 'の数字は0です。ぜんぶ×です' },
+    // 塗り終わっている
+    ({ clue, known }) => {
+        const filled = known.filter(v => v === 1).length;
+        if (filled !== clue.reduce((a, b) => a + b, 0)) return null;
+        return { value: 0, at: range(0, known.length).filter(i => known[i] === -1), basis: range(0, known.length).filter(i => known[i] === 1), text: `は「${clue.join(' ')}」を塗り終わりました。残りは×です` };
+    },
+    // 間を1マスずつあけると、ちょうど埋まる
+    ({ clue, known, next }) => {
+        if (clue.reduce((a, b) => a + b, clue.length - 1) !== known.length) return null;
+        const at = range(0, known.length).filter(i => known[i] === -1 && next[i] === 1);
+        return { value: 1, at, text: `の「${clue.join(' ')}」は、間を1マスずつあけるとちょうど${known.length}マスです。置き方は1通りです` };
+    },
+    // 左（上）に詰めても右（下）に詰めても重なるマス
+    ({ clue, known, starts, row }) => {
+        const at = [];
+        const numbers = [];
+        const basis = [];
+        clue.forEach((length, j) => {
+            const first = starts[j][0];
+            const last = starts[j][starts[j].length - 1];
+            const found = range(last, first + length).filter(i => known[i] === -1);
+            if (!found.length) return;
+            at.push(...found);
+            numbers.push(j);
+            basis.push(...range(Math.max(0, first - 1), Math.min(known.length, last + length + 1)).filter(i => known[i] !== -1));
+        });
+        const [head, tail] = row ? ['左', '右'] : ['上', '下'];
+        const which = numbers.length > 2 ? 'の光る数字は、それぞれ' : `の${quoted(numbers.map(j => clue[j]))}は${numbers.length > 1 ? '、それぞれ' : ''}`;
+        return { value: 1, at: unique(at), basis: unique(basis), numbers, text: `${which}、置ける範囲で${head}に詰めても${tail}に詰めても光るマスを通ります` };
+    },
+    // 塗ったマスに入る数字は、どれを置いてもここを通る
+    ({ clue, known, starts }) => {
+        for (const [from, to] of filledRuns(known)) {
+            let common = null;
+            const numbers = [];
+            clue.forEach((length, j) => {
+                for (const s of starts[j]) {
+                    if (s > from || s + length < to) continue;
+                    const cells = range(s, s + length);
+                    common = common ? common.filter(i => cells.includes(i)) : cells;
+                    if (!numbers.includes(j)) numbers.push(j);
+                }
+            });
+            const at = (common ?? []).filter(i => known[i] === -1);
+            if (!at.length) continue;
+            const lengths = unique(numbers.map(j => clue[j]));
+            const which = lengths.length === 1 ? `は${quoted(lengths)}の一部です。どう置いても` : `に入るのは${quoted(lengths)}のどれかです。どれを置いても`;
+            const [a, b] = segmentOf(known, from);
+            return { value: 1, at, basis: range(Math.max(0, a - 1), Math.min(known.length, b + 1)).filter(i => known[i] !== -1), numbers, text: `の塗った所${which}光るマスを通ります` };
+        }
+        return null;
+    },
+    // 塗った所がもう伸びない：両どなりは ×
+    ({ clue, known, starts }) => {
+        for (const [from, to] of filledRuns(known)) {
+            const covering = clue.map((length, j) => j).filter(j => starts[j].some(s => s <= from && s + clue[j] >= to));
+            if (!covering.length || covering.some(j => clue[j] !== to - from)) continue;
+            const at = [from - 1, to].filter(i => known[i] === -1);
+            if (at.length) return { value: 0, at, basis: range(from, to), numbers: covering, text: `の塗った${to - from}マスは「${to - from}」で、これ以上伸びません。となりは×です` };
+        }
+        return null;
+    },
+    // どの数字も届かない
+    ({ clue, known, next, starts }) => {
+        const covered = (i) => clue.some((length, j) => starts[j].some(s => s <= i && i < s + length));
+        const open = range(0, known.length).filter(i => known[i] === -1 && !covered(i));
+        if (!open.length) return null;
+        // × にはさまれたすき間が、どの数字より狭い所は、それを先に示す
+        for (const i of open) {
+            const [from, to] = segmentOf(known, i);
+            const size = to - from;
+            if (size < Math.min(...clue) && range(from, to).every(x => known[x] === -1)) {
+                return { value: 0, at: range(from, to), basis: [from - 1, to].filter(x => x >= 0 && x < known.length), text: `の「${clue.join(' ')}」は、${size}マスのすき間には入りません。ここは×です` };
+            }
+        }
+        return { value: 0, at: open.filter(i => next[i] === 0), basis: range(0, known.length).filter(i => known[i] !== -1), text: `の「${clue.join(' ')}」は、どこに置いても光るマスに届きません。×です` };
+    },
+    // 上のどれでもない：置き方をすべて比べる
+    ({ clue, known, next }) => {
+        for (const value of [1, 0]) {
+            const at = range(0, known.length).filter(i => known[i] === -1 && next[i] === value);
+            if (at.length) return { value, at, basis: range(0, known.length).filter(i => known[i] !== -1), text: `の「${clue.join(' ')}」を今の印に合わせて置くと、どの置き方でも光るマスは${value ? '塗ります' : '塗りません'}` };
+        }
+        return null;
+    }
+];
 
 const validState = (puzzle, state) => Array.isArray(state?.cells) && state.cells.length === puzzle.width * puzzle.height
     && state.cells.every(v => v === EMPTY || v === FILLED || v === CROSS);
@@ -86,18 +205,24 @@ const nonogram = {
         });
         if (wrong.length) return { input: { cells: wrong, value: EMPTY }, cells: wrong, message: 'まちがった印があります。消しましょう' };
 
-        let crossHint = null;
-        for (const line of linesOf(puzzle)) {
+        const lines = linesOf(puzzle).map(line => {
             const known = line.cells.map(cell => (state.cells[cell] === FILLED ? 1 : state.cells[cell] === CROSS ? 0 : -1));
-            const next = solveLine(line.clue, known);
-            const fills = line.cells.filter((cell, i) => known[i] === -1 && next[i] === 1);
-            if (fills.length) return { input: { cells: fills, value: FILLED }, cells: fills, message: `${lineName(line)}：数字から、塗るマスが決まります` };
-            const crosses = line.cells.filter((cell, i) => known[i] === -1 && next[i] === 0);
-            if (crosses.length && !crossHint) {
-                crossHint = { input: { cells: crosses, value: CROSS }, cells: crosses, message: `${lineName(line)}：数字から、塗らないマスが決まります` };
+            const starts = line.clue.map(() => []);
+            const next = solveLine(line.clue, known, starts);
+            return { line, known, next, starts, clue: line.clue, row: line.kind === 'row' };
+        }).filter(info => info.next.some((v, i) => v !== info.known[i]));
+        for (const reason of REASONS) {
+            for (const info of lines) {
+                const found = reason(info);
+                if (!found?.at.length) continue;
+                const { line } = info;
+                const cells = found.at.map(i => line.cells[i]);
+                const marks = found.numbers ? found.numbers.map(n => ({ k: line.kind, i: line.index, n })) : [{ k: line.kind, i: line.index }];
+                const basis = (found.basis ?? []).map(i => ({ k: 'basis', i: line.cells[i] }));
+                return { input: { cells, value: found.value ? FILLED : CROSS }, cells: [...cells, ...marks, ...basis], message: `${lineName(line)}${found.text}` };
             }
         }
-        return crossHint;
+        return null;
     },
 
     // 試験用：でたらめな1手
