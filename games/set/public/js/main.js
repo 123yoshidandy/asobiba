@@ -524,9 +524,10 @@ function showResult() {
     const solo = view.players.length === 1;
     let title;
     if (solo) title = `タイム ${formatTime(time)}`;
-    else if (winners.length > 1 && winners.includes(view.viewer)) title = '引き分け';
+    else if (winners.length > 1 && winners.length === view.players.length) title = '引き分け';
+        else if (winners.length > 1 && winners.includes(view.viewer)) title = '同点で1位';
     else if (winners.includes(view.viewer)) title = 'あなたの勝ち';
-    else title = `${view.players[winners[0]].name}の勝ち`;
+    else title = `${winners.map(seat => view.players[seat].name).join('・')}の勝ち`;
     if (app.controller?.isReplay) title = `リプレイ：${title}`;
     $('#result-title').textContent = title;
 

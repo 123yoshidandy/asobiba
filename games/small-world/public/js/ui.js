@@ -561,7 +561,7 @@ export default class UI {
         if (!v || v.phase !== 'end') return;
         const order = [...v.players].sort((a, b) => b.coins - a.coins || b.tokens - a.tokens);
         const youWin = v.winners.includes(v.you);
-        $('#result-title').textContent = youWin ? (v.winners.length > 1 ? '引き分け' : 'あなたの勝ち') : `${v.players[v.winners[0]].name}の勝ち`;
+        $('#result-title').textContent = youWin ? (v.winners.length > 1 ? (v.winners.length === v.players.length ? '引き分け' : '同点で1位') : 'あなたの勝ち') : v.winners.length > 1 && v.winners.length === v.players.length ? '引き分け' : `${v.winners.map(i => v.players[i].name).join('・')}の勝ち`;
         $('#result-table').innerHTML = `<table><thead><tr><th></th><th>コイン</th><th>部隊</th></tr></thead><tbody>${order.map(p => `
             <tr class="${v.winners.includes(p.id) ? 'win' : ''}${p.id === v.you ? ' you' : ''}"><th><span class="dot" style="--c:${PLAYER_COLORS[p.id]}"></span>${escapeHtml(p.name)}</th><td class="total">${p.coins}</td><td>${p.tokens}</td></tr>`).join('')}</tbody></table>`;
         $('#result').showModal();

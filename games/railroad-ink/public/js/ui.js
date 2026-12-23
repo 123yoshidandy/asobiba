@@ -602,7 +602,7 @@ export default class UI {
         if (!view || view.phase !== 'end') return;
         const won = view.winners.includes(view.you);
         const solo = view.players.length === 1;
-        $('result-title').textContent = solo ? `${view.players[0].score.total}点` : won ? 'あなたの勝ち！' : 'あなたの負け';
+        $('result-title').textContent = solo ? `${view.players[0].score.total}点` : view.winners.length > 1 && view.winners.length === view.players.length ? '引き分け' : won ? (view.winners.length > 1 ? '同点で1位' : 'あなたの勝ち！') : 'あなたの負け';
         $('result-board').innerHTML = boardSvg(this.me().cells, { small: true });
         const ranked = [...view.players].sort((a, b) => b.score.total - a.score.total || a.score.errors - b.score.errors);
         $('result-table').innerHTML = ranked.map(p => `<tr class="${view.winners.includes(p.id) && !solo ? 'win' : ''}${p.id === view.you ? ' self' : ''}">

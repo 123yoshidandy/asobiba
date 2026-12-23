@@ -808,7 +808,7 @@ export default class UI {
         if (!v || v.phase !== 'end') return;
         const names = v.winners.map(id => v.players[id].name);
         $('#result-title').textContent = v.winners.includes(v.you)
-            ? (v.winners.length > 1 ? '同点で勝ち' : 'あなたの勝ち')
+            ? (v.winners.length > 1 ? (v.winners.length === v.players.length ? '引き分け' : '同点で勝ち') : 'あなたの勝ち')
             : `${names.join('と')}の勝ち`;
         $('#result-reason').textContent = v.endReason ?? '';
         const ranked = [...v.players].sort((a, b) => b.score - a.score);
