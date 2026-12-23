@@ -300,3 +300,10 @@ dialog h2:focus-visible { outline: none; }
 #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { order: -1; box-sizing: border-box; flex: 0 0 auto; align-self: center; justify-self: center; grid-column: 1 / -1; width: 328px; max-width: 100%; min-height: 44px; }
 #screen-title :has(> :is(#resume, #resume-button, #continue):is(.primary, .btn-primary):not([hidden], .hidden)) > :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn, #start-round) { flex: 1 1 auto; align-self: auto; justify-self: stretch; grid-column: auto; width: auto; }
 @media (max-height: 500px) { #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { width: 200px; } }
+
+/* 相手の直前の手：元は枠だけ（先は .last の塗り） */
+.cell.last-from { box-shadow: inset 0 0 0 3px #c99a3a; }
+/* 相手のカードを押して見る、相手の駒が届くマス */
+.cell.threat { background-image: radial-gradient(circle, rgba(204, 66, 40, .55) 0 26%, transparent 28%); }
+button.card.peeking { box-shadow: 0 0 0 3px var(--shu); }
+.hand-row.top button.card { padding: 0; border: 0; font: inherit; color: inherit; }
