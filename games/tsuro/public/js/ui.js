@@ -221,6 +221,7 @@ export default class UI {
         this.selected = tile;
         music.play('select');
         this.render();
+        this.warnBad();
     }
 
     rotateSelected() {
@@ -233,6 +234,12 @@ export default class UI {
         }
         music.play('select');
         this.render();
+        this.warnBad();
+    }
+
+    // 脱落する向きにしたら、置けない理由を知らせる
+    warnBad() {
+        if (this.myTurn('play') && this.currentMove()?.allowed === false) this.toast('この向きは脱落するので置けません。回してください');
     }
 
     currentMove() {
@@ -395,7 +402,7 @@ export default class UI {
             const names = view.winners.map(s => view.players[s].name).join('・');
             text = view.winners.length === 1 ? (view.winners[0] === view.you ? 'あなたの勝ち' : `${names}の勝ち`) : view.winners.length === view.players.length ? `引き分け（${names}）` : `${names}が同点で1位`;
         } else if (this.myTurn('place')) text = '縁の印に駒を置く';
-        else if (this.myTurn('play')) text = view.moves.every(m => m.out) ? 'どう置いても脱落' : 'タイルを置く';
+        else if (this.myTurn('play')) text = view.moves.every(m => m.out) ? 'どう置いても脱落' : this.currentMove()?.allowed === false ? '回してください' : 'タイルを置く';
         else text = `${me.alive ? '' : '脱落　'}${current.name}の番`;
         $('#status').innerHTML = `${view.over ? '' : dotHtml(view.current)}<span>${escapeHtml(text)}</span>`;
         $('#pile').innerHTML = `<span class="pile-ico" aria-hidden="true"></span>${view.pileCount}`;
@@ -430,6 +437,10 @@ export default class UI {
         // 置いたタイル
         view.board.forEach((b, cell) => {
             if (b) parts.push(tileGroup(b.tile, b.rot, colOf(cell) * U, rowOf(cell) * U, { cls: cell === this.freshCell && animating.size ? 'fresh' : '' }));
+        });
+        // 前の自分の番のあとに置かれたタイル：置いた人の色の枠を残す
+        this.recentTiles(view).forEach((seat, cell) => {
+            parts.push(`<rect x="${colOf(cell) * U + 2}" y="${rowOf(cell) * U + 2}" width="${U - 4}" height="${U - 4}" rx="7" class="recent" stroke="${COLORS[seat]}"/>`);
         });
         // 自分の番：駒の前のマスと、選んだタイルの下見
         let preview = [];
@@ -485,6 +496,20 @@ export default class UI {
         svg.classList.toggle('placing', this.myTurn('place'));
     }
 
+    // 自分が最後に置いたあとに置かれたタイル（マス → 置いた人）。脱落したあとと観戦中は、直前の1枚だけ
+    recentTiles(view) {
+        const cells = new Map();
+        const onlyLast = !view.players[view.you]?.alive;
+        for (let i = view.events.length - 1; i >= 0; i--) {
+            const e = view.events[i];
+            if (e.type !== 'play') continue;
+            if (!onlyLast && e.seat === view.you) break;
+            cells.set(e.cell, e.seat);
+            if (onlyLast) break;
+        }
+        return cells;
+    }
+
     renderHand(view) {
         const me = view.players[view.you];
         const hand = me.hand ?? [];
@@ -538,7 +563,17 @@ export default class UI {
                 if (maxBase > 0) Motion.hold(maxBase);
             }
             if (e.type === 'dragon' && e.seat === view.you) this.toast('山が空です。竜のタイルを取りました');
+            if (e.type === 'play' && e.moves.some(m => m.seat === view.you && m.out)) this.toast(`脱落：${this.outReason(view, e, view.you)}`);
         });
+    }
+
+    // seat が脱落した手の説明（だれのタイルで、どうなったか。ぶつかった相手は、1人に決まるときだけ）
+    outReason(view, e, seat) {
+        const by = e.seat === seat ? '自分のタイル' : `${view.players[e.seat].name}のタイル`;
+        const mine = e.moves.find(m => m.seat === seat);
+        if (mine.out === 'edge') return `${by}で盤の外へ`;
+        const others = e.moves.filter(m => m.seat !== seat && m.out && m.out !== 'edge');
+        return others.length === 1 ? `${by}で${view.players[others[0].seat].name}と衝突` : `${by}で衝突`;
     }
 
     // 新しい出来事から効果音を1つ鳴らす。自分の手はその音、自分の番になったら turn、終わりは勝ち負け
@@ -575,7 +610,11 @@ export default class UI {
     }
 
     markHint() {
-        $('#confirm').classList.toggle('recommended', !!this.hintCommand);
+        // 選んでいる印・タイル・向きが、おすすめと同じときだけ光らせる
+        const c = this.hintCommand;
+        const same = c?.type === 'place' ? this.markPick === c.mark
+            : c?.type === 'play' && this.selected === c.tile && rotKey(c.tile, this.rots.get(c.tile) ?? 0) === rotKey(c.tile, c.rotation);
+        $('#confirm').classList.toggle('recommended', Boolean(same));
     }
 
     // 駒を道に沿って動かし、道を少しずつ色でなぞる
@@ -643,7 +682,9 @@ export default class UI {
         });
         $('#result-list').innerHTML = order.map(p => {
             const won = v.winners.includes(p.id);
-            const note = won ? (v.winners.length > 1 ? (v.winners.length === v.players.length ? '引き分け' : '同点で1位') : '勝ち') : `${p.outTurn}手目に${p.out === 'edge' ? '盤の外へ' : '衝突'}`;
+            const outEvent = v.events.find(e => e.type === 'play' && e.moves.some(m => m.seat === p.id && m.out));
+            const how = outEvent ? `手目：${this.outReason(v, outEvent, p.id)}` : `手目に${p.out === 'edge' ? '盤の外へ' : '衝突'}`;
+            const note = won ? (v.winners.length > 1 ? (v.winners.length === v.players.length ? '引き分け' : '同点で1位') : '勝ち') : `${p.outTurn}${how}`;
             return `<li class="${won ? 'win' : ''}">${dotHtml(p.id)}<span class="name">${escapeHtml(p.name)}</span><span class="note">${note}</span></li>`;
         }).join('');
         $('#result').showModal();

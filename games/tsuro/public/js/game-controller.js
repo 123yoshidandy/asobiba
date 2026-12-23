@@ -13,6 +13,7 @@ import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 const CPU_PLAY_MS = 1300;   // タイルを置く前は、前の人の駒の動きが見えるように待つ
 const CPU_PLACE_MS = 550;   // 最初に駒を縁に置くとき
+const CPU_WATCH_MS = 300;   // 人が全員脱落したあとは、早く進める
 const SAVE_KEY = 'tsuro.save';
 
 const saveSlot = createSaveSlot(SAVE_KEY, {
@@ -79,7 +80,8 @@ export default class LocalGameController {
     scheduleCpu() {
         this.cancelCpu();
         if (!isCpuTurn(this.game)) return;
-        const delay = this.game.phase === 'play' ? CPU_PLAY_MS : CPU_PLACE_MS;
+        const watching = this.game.players.every(p => p.isCPU || !p.alive);
+        const delay = watching ? CPU_WATCH_MS : this.game.phase === 'play' ? CPU_PLAY_MS : CPU_PLACE_MS;
         if (this.stallGuard.stopped(this.game)) return;
         // 駒の動きが終わってから打つ
         this.cpuWait = Motion.afterIdle(() => {
