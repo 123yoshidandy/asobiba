@@ -10,6 +10,7 @@ import { normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { createBoard, legalPlays, nextSteps, playSteps, applyStep, diceList, KIND_NAMES } from './rules.js';
 import { MATCH_LENGTHS } from './game.js';
+import { destinations, stuckReason, foldRivalTurn, describeTurn, originsOf } from './assist.js';
 import * as art from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
@@ -53,7 +54,7 @@ export default class UI {
         this.shown = null;     // 描いている盤とダイス（動きの再生中は、ビューより前の状態）
         this.turn = null;      // 自分の番の途中の状態 { key, start, dice, legal, steps }
         this.selected = null;
-        this.lastOpp = [];     // 相手の最後の手で駒が着いたポイント
+        this.rivalTurn = null; // 相手の直前の手 { dice, moves, fresh }（assist.js）
         this.resultShownFor = 0;
         this.buildBoard();
         this.buildTitleArt();
@@ -237,7 +238,8 @@ export default class UI {
         this.seenSeq = view.eventSeq;
         this.turn = null;
         this.selected = null;
-        this.lastOpp = [];
+        // 続きから・途中からの参加でも、届いた出来事から相手の直前の手を出す
+        this.rivalTurn = view.events.reduce((turn, e) => foldRivalTurn(turn, e, view.seat), null);
         this.resultShownFor = view.result ? view.gameNo : 0;
         this.shown = { board: view.board, dice: view.dice, diceSeat: view.turn };
         $('screen-title').hidden = true;
@@ -282,11 +284,12 @@ export default class UI {
         const me = this.seat;
         const shown = this.shown;
         this.playSound(e);
+        // 相手の手は、駒を動かして見せたあとに欄へ出す
+        if (e.type !== 'play' || e.seat === me) this.rivalTurn = foldRivalTurn(this.rivalTurn, e, me);
         switch (e.type) {
         case 'newGame':
             shown.board = createBoard();
             shown.dice = null;
-            this.lastOpp = [];
             this.draw();
             if (e.crawford) this.toast('このゲームはダブルできません（クロフォード）', 2400);
             await wait(250);
@@ -314,14 +317,14 @@ export default class UI {
         case 'play':
             if (e.seat === me) {
                 shown.board = this.afterMoves(e.before, me, e.moves);
-                this.lastOpp = [];
             } else {
                 shown.board = e.before;
                 shown.dice = e.dice;
                 shown.diceSeat = e.seat;
                 this.draw();
                 for (const m of e.moves) await this.animateStep(e.seat, m.from, m.die);
-                this.lastOpp = [...new Set(e.moves.map(m => m.to))];
+                this.rivalTurn = foldRivalTurn(this.rivalTurn, e, me);
+                this.renderPanels();
                 await wait(150);
             }
             break;
@@ -442,28 +445,6 @@ export default class UI {
         return nextSteps(t.start, this.seat, t.dice, t.steps, t.legal);
     }
 
-    // 選んだ駒の行き先：1歩と、同じ駒で目を続けて使う行き先。行き先 → 歩の並び
-    destinations(from) {
-        const t = this.turn;
-        const result = new Map();
-        let frontier = [{ at: from, steps: [] }];
-        while (frontier.length) {
-            const next = [];
-            for (const node of frontier) {
-                const list = nextSteps(t.start, this.seat, t.dice, [...t.steps, ...node.steps], t.legal).filter(x => x.from === node.at);
-                for (const x of list) {
-                    const steps = [...node.steps, [x.from, x.die]];
-                    const prev = result.get(x.to);
-                    const sum = (s) => s.reduce((a, [, d]) => a + d, 0);
-                    if (!prev || prev.length > steps.length || (prev.length === steps.length && sum(steps) < sum(prev))) result.set(x.to, steps);
-                    if (x.to !== 0 && !prev) next.push({ at: x.to, steps });
-                }
-            }
-            frontier = next;
-        }
-        return result;
-    }
-
     // ---- 描画 ----
 
     draw() {
@@ -500,8 +481,19 @@ export default class UI {
             const [x, y] = art.checkerXY(bottom, owner, i, n - 1, n);
             art.el('circle', { class: cls, cx: x, cy: y, r: art.R + 1 }, L.marks);
         };
-        // 相手の最後の手で着いた駒
-        if (!this.animating) this.lastOpp.forEach(p => { if (p > 0) ringAt(1 - bottom, p, 'last-from'); });
+        // 相手の直前の手：着いた駒の輪と、動き出した点の薄い印
+        if (!this.animating && this.rivalTurn?.fresh) {
+            const rival = 1 - bottom;
+            for (const p of new Set(this.rivalTurn.moves.map(m => m.to))) if (p > 0) ringAt(rival, p, 'last-from');
+            for (const p of originsOf(this.rivalTurn)) {
+                // その点に今ある駒（どちらの色でも）の、次の位置に置く
+                const owner = p < 25 && board[bottom][25 - p] ? bottom : rival; // バー（25）は相手の駒だけ
+                const i = owner === bottom ? 25 - p : p;
+                const n = board[owner][i];
+                const [x, y] = art.checkerXY(bottom, owner, i, n, n + 1);
+                art.el('circle', { class: 'last-origin', cx: x, cy: y, r: art.R - 4 }, L.marks);
+            }
+        }
         if (!this.interactive) return;
         const list = this.nextList();
         const sources = [...new Set(list.map(x => x.from))];
@@ -511,8 +503,8 @@ export default class UI {
         sources.forEach(p => { if (p !== this.selected) ringAt(bottom, p, 'movable'); });
         if (this.selected === null) return;
         ringAt(bottom, this.selected, 'selected');
-        this.dests = this.destinations(this.selected);
         const t = this.turn;
+        this.dests = destinations(t.start, bottom, t.dice, t.steps, this.selected, t.legal);
         for (const [to, steps] of this.dests) {
             const after = playSteps(t.start, bottom, t.dice, [...t.steps, ...steps]).board;
             const n = after[bottom][to];
@@ -530,7 +522,8 @@ export default class UI {
             <span class="name">${escapeHtml(this.nameOf(p.id))}</span>
             <span class="pips">ピップ <b>${p.pips}</b></span>
             <span class="points"><b>${p.score}</b>点</span>`;
-        $('rival').innerHTML = html(rival);
+        const last = this.rivalTurn ? `<span class="last-turn">${escapeHtml(describeTurn(this.rivalTurn))}</span>` : '';
+        $('rival').innerHTML = html(rival) + last;
         $('me').innerHTML = html(me);
         const turn = v.phase === 'between' || v.over ? null : v.current;
         $('rival').classList.toggle('active', turn === rival.id);
@@ -562,7 +555,7 @@ export default class UI {
         if (!this.animating) {
             if (v.over) html = button('again', 'もう一度', 'primary');
             else if (v.phase === 'between') html = button('next', '次のゲーム', 'primary');
-            else if (v.phase === 'double' && v.current === me) html = button('drop', '降りる', 'danger') + button('take', '受ける', 'primary');
+            else if (v.phase === 'double' && v.current === me) html = button('drop', `降りる（−${v.cube.value}）`, 'danger') + button('take', `受ける（${v.cube.value * 2}点）`, 'primary');
             else if (v.phase === 'roll' && v.current === me) html = button('double', `ダブル（${v.cube.value * 2}）`, 'secondary', !v.canDouble) + button('roll', 'ロール', 'primary');
             else if (this.turn) {
                 const t = this.turn;
@@ -603,6 +596,10 @@ export default class UI {
         const sources = new Set(this.nextList().map(x => x.from));
         const was = this.selected;
         this.selected = sources.has(p) && this.selected !== p ? p : null;
+        const t = this.turn;
+        // 自分の駒を押したのに動かせない（または、大きい目しか使えない）ときは、理由を出す
+        const reason = p === was ? null : stuckReason(t.start, this.seat, t.dice, t.steps, p, t.legal);
+        if (reason) this.toast(reason);
         if (this.selected !== null) music.play('select');
         else if (was !== null) music.play('cancel');
         this.afterLocalChange();
