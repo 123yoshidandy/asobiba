@@ -190,7 +190,7 @@ export default class UI {
         const raw = this.freeSave();
         if (!raw) return;
         save('save', null);
-        if (!raw.commands.length) return;
+        if (raw.recorded || (!raw.commands.length && !raw.moved)) return;
         recordGame(this.stats, { mode: raw.mode });
         save('stats', this.stats);
         recordResult({ game: GAME, id: `${GAME}-${raw.seed}-${raw.mode}-${raw.started ?? 0}`, outcome: raw.mode === 'moves' ? 'loss' : null });
@@ -223,7 +223,7 @@ export default class UI {
         const raw = this.freeSave();
         if (!raw) return this.refreshTitle();
         this.showGame();
-        this.begin({ kind: 'free', mode: raw.mode, seed: raw.seed, started: raw.started ?? 0, elapsed: Number(raw.elapsed) || 0, hints: Number(raw.hints) || 0 }, raw.commands, false);
+        this.begin({ kind: 'free', mode: raw.mode, seed: raw.seed, started: raw.started ?? 0, elapsed: Number(raw.elapsed) || 0, hints: Number(raw.hints) || 0, recorded: raw.recorded === true, moved: raw.moved === true }, raw.commands, false);
     }
 
     // オンライン：配られたシードの盤を出す（記録・続きからの保存には数えない。記録は race が送る）
@@ -332,7 +332,9 @@ export default class UI {
             this.timerSince = performance.now();
         }
         if (s.online) return;
-        const entry = { seed: s.seed, commands: this.game.commands, hints: s.hints };
+        // 終えた今日の問題のやり直しは、終えた記録を残すため保存しない
+        if (s.recorded && s.kind === 'daily') return;
+        const entry = { seed: s.seed, commands: this.game.commands, hints: s.hints, ...(s.recorded && { recorded: true }), ...(s.moved && { moved: true }) };
         if (s.kind === 'daily') save('daily', { key: s.dailyKey, ...entry });
         else save('save', { ...entry, mode: s.mode, elapsed: Math.round(s.elapsed), started: s.started });
     }
@@ -614,7 +616,10 @@ export default class UI {
         const cleared = isCleared(game);
         const result = { mode: game.mode, score: game.score, cleared, maxChain: game.maxChain, hints: s.hints };
         let best = {};
-        if (s.kind === 'daily') {
+        // 終えたあとのやり直しは、記録に入れない
+        if (s.recorded) {
+            if (s.kind === 'free') save('save', null);
+        } else if (s.kind === 'daily') {
             recordDaily(this.stats, s.dailyKey, { score: game.score, cleared });
             save('daily', { key: s.dailyKey, seed: s.seed, done: { score: game.score, cleared, maxChain: game.maxChain, hints: s.hints } });
             recordResult({ game: GAME, id: dailyResultId(s.dailyKey), outcome: cleared ? 'win' : 'loss' });
@@ -670,11 +675,14 @@ export default class UI {
         this.closeDialogs();
         this.stopTimer();
         if (s.done && s.kind === 'free') {
-            // 終わったあとのやり直しは、新しい回として始める
-            this.begin({ kind: 'free', mode: s.mode, seed: s.seed, started: Date.now(), elapsed: 0, hints: 0 }, [], true);
+            // 終わったあとのやり直しは、記録に入れない新しい回として始める
+            this.begin({ kind: 'free', mode: s.mode, seed: s.seed, started: Date.now(), elapsed: 0, hints: 0, recorded: true }, [], true);
             return;
         }
-        this.begin({ ...s, elapsed: 0, hints: 0 }, [], true);
+        if (s.done) s.recorded = true; // 終えた今日の問題のやり直し
+        // 結果が付く前のやり直しは、同じ1回の続き（手を動かしていれば、やめたときに数える。ヒントの回数も引き継ぐ）
+        else if (this.game.commands.length) s.moved = true;
+        this.begin({ ...s, elapsed: 0 }, [], true);
     }
 
     closeDialogs() {

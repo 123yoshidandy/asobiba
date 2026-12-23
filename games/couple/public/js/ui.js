@@ -289,7 +289,7 @@ export default class UI {
         const raw = this.freeSave();
         if (!raw) return;
         save('save', null);
-        if (!raw.commands.length) return;
+        if (raw.recorded || (!raw.commands.length && !raw.moved)) return;
         recordGame(this.stats, { won: false });
         save('stats', this.stats);
         recordResult({ game: GAME, id: `${GAME}-${raw.seed}`, outcome: 'loss' });
@@ -320,7 +320,7 @@ export default class UI {
         const raw = this.freeSave();
         if (!raw) return this.refreshTitle();
         this.showGame();
-        this.begin({ mode: 'free', seed: raw.seed, elapsed: Number(raw.elapsed) || 0, hints: Number(raw.hints) || 0 }, raw.commands, false);
+        this.begin({ mode: 'free', seed: raw.seed, elapsed: Number(raw.elapsed) || 0, hints: Number(raw.hints) || 0, recorded: raw.recorded === true, moved: raw.moved === true }, raw.commands, false);
     }
 
     begin(session, commands, deal) {
@@ -431,7 +431,7 @@ export default class UI {
             s.elapsed = this.elapsedNow();
             this.timerSince = performance.now();
         }
-        const entry = { seed: s.seed, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints };
+        const entry = { seed: s.seed, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints, ...(s.recorded && { recorded: true }), ...(s.moved && { moved: true }) };
         save('save', entry);
     }
 
@@ -503,9 +503,11 @@ export default class UI {
         this.closeDialogs();
         if (s.done) {
             // 上がったあとのやり直しは、記録に入れない新しい回として始める
-            this.begin({ ...s, mode: 'free', elapsed: 0, hints: 0 }, [], true);
+            this.begin({ ...s, mode: 'free', elapsed: 0, hints: 0, recorded: true }, [], true);
             return;
         }
+        // 結果が付く前のやり直しは、同じ1回の続き（手を動かしていれば、やめたときに負けに数える）
+        if (this.game.commands.length) s.moved = true;
         this.begin(s, [], true);
     }
 
@@ -632,9 +634,10 @@ export default class UI {
         s.done = true;
         const moves = this.game.commands.length;
         const ms = Math.round(s.elapsed);
-        const best = recordGame(this.stats, { won: true, moves, ms, hints: s.hints });
+        // 上がったあとのやり直しは、記録に入れない
+        const best = s.recorded ? {} : recordGame(this.stats, { won: true, moves, ms, hints: s.hints });
         save('save', null);
-        recordResult({ game: GAME, id: `${GAME}-${s.seed}`, outcome: 'win' });
+        if (!s.recorded) recordResult({ game: GAME, id: `${GAME}-${s.seed}`, outcome: 'win' });
         save('stats', this.stats);
         music.play('win');
         this.updateActions();

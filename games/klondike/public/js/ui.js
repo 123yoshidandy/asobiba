@@ -283,7 +283,7 @@ export default class UI {
         const raw = this.freeSave();
         if (!raw) return;
         save('save', null);
-        if (!raw.commands.length) return;
+        if (raw.recorded || (!raw.commands.length && !raw.moved)) return;
         recordGame(this.stats, raw.draw, { won: false });
         save('stats', this.stats);
         recordResult({ game: GAME, id: `${GAME}-${raw.seed}-${normalizeDraw(raw.draw)}`, outcome: 'loss' });
@@ -314,7 +314,7 @@ export default class UI {
         const raw = this.freeSave();
         if (!raw) return this.refreshTitle();
         this.showGame();
-        this.begin({ mode: 'free', seed: raw.seed, draw: normalizeDraw(raw.draw), solvable: raw.solvable !== false, elapsed: Number(raw.elapsed) || 0, hints: Number(raw.hints) || 0 }, raw.commands, false);
+        this.begin({ mode: 'free', seed: raw.seed, draw: normalizeDraw(raw.draw), solvable: raw.solvable !== false, elapsed: Number(raw.elapsed) || 0, hints: Number(raw.hints) || 0, recorded: raw.recorded === true, moved: raw.moved === true }, raw.commands, false);
     }
 
     async startDaily() {
@@ -440,7 +440,7 @@ export default class UI {
             s.elapsed = this.elapsedNow();
             this.timerSince = performance.now();
         }
-        const entry = { seed: s.seed, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints };
+        const entry = { seed: s.seed, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints, ...(s.recorded && { recorded: true }), ...(s.moved && { moved: true }) };
         if (s.mode === 'daily') save('daily', withDailyEntry(load('daily'), s.dailyKey, s.draw, entry));
         else save('save', { ...entry, draw: s.draw, solvable: s.solvable });
     }
@@ -512,9 +512,11 @@ export default class UI {
         this.closeDialogs();
         if (s.done) {
             // 上がったあとのやり直しは、記録に入れない新しい回として始める
-            this.begin({ ...s, mode: 'free', elapsed: 0, hints: 0 }, [], true);
+            this.begin({ ...s, mode: 'free', elapsed: 0, hints: 0, recorded: true }, [], true);
             return;
         }
+        // 結果が付く前のやり直しは、同じ1回の続き（手を動かしていれば、やめたときに負けに数える）
+        if (this.game.commands.length) s.moved = true;
         this.begin(s, [], true);
     }
 
@@ -699,7 +701,9 @@ export default class UI {
         const moves = this.game.commands.length;
         const ms = Math.round(s.elapsed);
         let best = {};
-        if (s.mode === 'daily') {
+        // 結果が付いたあとのやり直しは、記録に入れない
+        if (s.recorded) save('save', null);
+        else if (s.mode === 'daily') {
             recordDaily(this.stats, s.dailyKey, s.draw, { moves, ms });
             save('daily', withDailyEntry(load('daily'), s.dailyKey, s.draw, { seed: s.seed, done: { moves, ms, hints: s.hints } }));
             recordResult({ game: GAME, id: dailyResultId(s.dailyKey, s.draw), outcome: 'win' });
