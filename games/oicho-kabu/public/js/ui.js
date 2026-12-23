@@ -25,7 +25,7 @@ const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 const COUNTS = Object.fromEntries(Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => [MIN_PLAYERS + i, `${MIN_PLAYERS + i}人`]));
 const ROUNDS = Object.fromEntries(ROUND_COUNTS.map(n => [n, `${n}回`]));
 // 再生の間（ミリ秒）
-const STEP_MS = { shuffle: 600, round: 350, deal: 420, hit: 480, stand: 260, parentTurn: 500, reveal: 900, settle: 1400, timeup: 500 };
+const STEP_MS = { shuffle: 600, round: 350, deal: 420, hit: 480, stand: 260, parentTurn: 500, reveal: 900, settle: 1400, timeup: 500, final: 2800 };
 const ACTION_LABELS = { hit: 'もう1枚', stand: '勝負', next: '次のラウンド' };
 
 const $ = (selector) => document.querySelector(selector);
@@ -137,6 +137,7 @@ export default class UI {
         this.controller = controller;
         this.hint = null;
         this.queue = [];
+        this.lastSettle = null;
         this.couldAct = false;
         this.view = this.controller.getView();
         this.lastSeq = this.view.events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は再生しない
@@ -344,7 +345,10 @@ export default class UI {
             this.display = this.withState(event);
             this.render();
             if (this.view.you !== null) this.toast(this.settleText(event.state.players[this.view.you]));
-            return STEP_MS.settle;
+            // 最後の回は「次のラウンド」がないので、清算を読めるだけ待ってから結果を出す
+            if (this.queue[0]?.type !== 'end') return STEP_MS.settle;
+            this.lastSettle = event;
+            return STEP_MS.final;
         case 'timeup':
             this.display = this.withState(event);
             this.render();
@@ -603,10 +607,16 @@ export default class UI {
         const mine = view.ranking.find(r => r.seat === you);
         const tied = view.ranking.filter(r => r.rank === 1).length > 1;
         $('#result-title').textContent = !mine ? '結果' : mine.rank !== 1 ? 'あなたの負け' : tied ? '引き分け' : 'あなたの勝ち';
+        // 最後の回の増減（再開した直後などで分からないときは出さない）
+        const lastNet = (p) => p?.delta;
+        const lastHtml = (seat) => {
+            const net = lastNet(this.lastSettle?.state?.players?.[seat]);
+            return Number.isFinite(net) ? `<span class="r-last">最後 ${signed(net)}</span>` : '';
+        };
         $('#result-list').innerHTML = view.ranking.map(({ seat, rank, total }) => `<li class="${rank === 1 ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
             <b class="r-rank">${rank}位</b>
             <span class="r-name">${escapeHtml(view.players[seat].name)}</span>
-            <span class="r-how"><small class="${total >= 0 ? 'plus' : 'minus'}">${signed(total)}</small></span></li>`).join('');
+            ${lastHtml(seat)}<span class="r-how"><small class="${total >= 0 ? 'plus' : 'minus'}">${signed(total)}</small></span></li>`).join('');
         $('#result').showModal();
     }
 
