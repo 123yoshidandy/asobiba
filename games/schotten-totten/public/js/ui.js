@@ -20,6 +20,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult } from './netplay/user-stats.js';
 import { notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 // 自分の操作の音：カードを出す・石を主張する・パス・戻す・番を終えて引く
 const COMMAND_SOUND = { play: 'place', claim: 'capture', pass: 'select', return: 'pay', end: 'draw' };
@@ -75,7 +76,7 @@ export default class UI {
             cpuStepDelayMs: CPU_STEP_DELAY_MS,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [{ key: 'tactics', label: '戦術カード', options: [{ value: false, label: 'なし' }, { value: true, label: 'あり' }] }],
+            settings: [{ key: 'tactics', label: '戦術カード', options: [{ value: false, label: 'なし' }, { value: true, label: 'あり' }] }, cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),

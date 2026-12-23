@@ -18,6 +18,7 @@ import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import { measure, animate } from './animator.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'star-realms.settings';
 const CPU_NAMES = { easy: 'CPU1', normal: 'CPU1', strong: 'CPU1' };
@@ -75,7 +76,7 @@ export default class UI {
             cpuStepDelayMs: CPU_ACTION_DELAY_MS,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
             onError: (message) => {

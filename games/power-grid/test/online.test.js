@@ -10,7 +10,7 @@ describe('オンライン対戦（電力会社）', () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['あお', 'みどり', 'あか']);
         await a.send('setSettings', { settings: { map: 'usa' } });
-        expect(b.last('lobby').settings).toEqual({ map: 'usa' });
+        expect(b.last('lobby').settings).toEqual({ map: 'usa', level: 'normal' });
         await a.send('start');
         const view = b.last('state').view;
         expect(view.you).toBe(1);

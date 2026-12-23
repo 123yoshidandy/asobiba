@@ -8,8 +8,9 @@
 
 import Game from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
+import { runCpuStep, isCpuTurn, normalizeLevel, CPU_STYLES } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
+import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
 // 操作の種類ごとに、記録する項目（端末から余計な項目が届いても残さない）
 export const COMMAND_FIELDS = {
@@ -30,10 +31,15 @@ export const COMMAND_FIELDS = {
 
 const players = game => game.players.map(p => ({ name: p.name, isCPU: p.isCPU }));
 
-export default {
+const level = levelSettings(normalizeLevel);
+
+export default level.remember({
     minPlayers: 2,
     maxPlayers: 4,
     allowCpu: true,
+
+    // ロビーで CPU の強さを選ぶ
+    settings: level,
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
     create: ({ players, random }) => new Game(
@@ -69,11 +75,11 @@ export default {
 
     cpu: {
         needsStep: (game) => isCpuTurn(game),
-        step: (game) => runCpuStep(game),
+        step: (game) => runCpuStep(game, CPU_STYLES[game.cpuLevel]),
         progress: (game) => game.commands.length
     },
 
     // 対戦中に部屋を出た人の席は、CPU が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
     // 切断は戻ってくるかもしれないので待つ
     onPlayerGone: cpuTakesOver()
-};
+});
