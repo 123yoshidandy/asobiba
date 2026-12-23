@@ -280,7 +280,9 @@ class UI {
     onPit(index) {
         if (!this.myTurn()) return;
         if (!this.view.moves.includes(index)) {
+            if (index === storeOf(0) || index === storeOf(1)) return;
             music.play('error');
+            this.toast(Math.floor(index / 7) === this.view.current ? '空の穴です' : '自分の側の穴を選びます');
             return;
         }
         this.hintPit = null;
@@ -340,7 +342,7 @@ class UI {
             <p>どちらかの側の穴がすべて空になったら終わりです。残った種は、その側の持ち主のストアに入ります。ストアの種が多い方の勝ち。同じなら引き分けです。</p>
             ${pic('end')}
             <h3>操作</h3>
-            <p>選べる穴が金の輪で光ります。押すと種をまきます。右上の電球で、おすすめの穴を示します。矢印の待ったで、1手戻せます（CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
+            <p>選べる穴が金の輪で光ります。押すと種をまきます。赤い輪は直前に打った人が選んだ穴です（続けて打ったときは、順の番号も付きます）。右上の電球で、おすすめの穴を示します。矢印の待ったで、1手戻せます（CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
             <p>終局のあとは、盤の脇の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい・ふつう・つよい の3つ。強いほど先の手まで読み、続けて打てる手や取れる手を見つけます。ふつうは、ときどき見落とします。</p>`;
@@ -373,7 +375,7 @@ class UI {
         // 終局のあとの見返し
         const review = this.review.status(view, !this.controller.isOnline);
         paintReviewButtons($('#screen-game'), review);
-        $('#screen-game .spacer').textContent = review?.reviewing ? reviewLabel(review) : '';
+        if (review?.reviewing) $('#screen-game .spacer').textContent = reviewLabel(review);
     }
 
     // delta 手進む（負なら戻る）。盤などの表示だけを変え、音や演出は出し直さない
@@ -404,6 +406,9 @@ class UI {
         const can = new Set(mine ? view.moves : []);
         const last = this.shown ? null : view.lastMove?.pit ?? null;
         const cap = new Set(opts.cap ?? []);
+        // 直前に打った人が続けて打った穴に、すべて印を残す（2手以上なら順の番号）。見返しの間は、その局面の1手
+        const run = this.shown || view.board !== this.view.board ? [] : lastRun(view.events);
+        const orderOf = (i) => (run.length < 2 ? '' : run.flatMap((pit, n) => (pit === i ? [n + 1] : [])).join(','));
         let html = '';
         [0, 1].forEach(seat => {
             const rel = seat === bottom ? 'me' : 'opp';
@@ -411,9 +416,9 @@ class UI {
                 const i = seat * 7 + k;
                 const n = board[i];
                 const classes = ['pit', can.has(i) ? 'can' : '', can.has(i) && this.hintPit === i ? 'recommended' : '',
-                    last === i ? 'last' : '', opts.drop === i ? 'drop' : '', cap.has(i) ? 'cap' : ''].filter(Boolean).join(' ');
+                    last === i || run.includes(i) ? 'last' : '', opts.drop === i ? 'drop' : '', cap.has(i) ? 'cap' : ''].filter(Boolean).join(' ');
                 const label = `${k + 1}番の穴、${n}個`;
-                html += `<div class="slot" style="${placeStyle(placement(rel, k))}"><button type="button" class="${classes}" data-i="${i}" aria-label="${label}"${can.has(i) ? '' : ' tabindex="-1"'}>${seedsHtml(n, 'pit', i)}${n ? `<span class="num">${n}</span>` : ''}</button></div>`;
+                html += `<div class="slot" style="${placeStyle(placement(rel, k))}"><button type="button" class="${classes}" data-i="${i}" aria-label="${label}"${can.has(i) ? '' : ' tabindex="-1"'}>${seedsHtml(n, 'pit', i)}${n ? `<span class="num">${n}</span>` : ''}${orderOf(i) ? `<span class="order">${orderOf(i)}</span>` : ''}</button></div>`;
             }
             const s = storeOf(seat);
             const active = !view.over && view.current === seat && !this.shown;
@@ -425,6 +430,15 @@ class UI {
         const el = $('#board');
         el.innerHTML = html;
         el.classList.toggle('mine', can.size > 0);
+        $('#screen-game .spacer').textContent = this.turnLabel(view);
+    }
+
+    // 上の帯に出す、だれの番か（種まきの間は、まいている人）
+    turnLabel(view) {
+        if (view.over) return '';
+        const seat = this.shown ? this.sowSeat : view.current;
+        if (!this.hotseat(view) && seat === view.you) return 'あなたの番';
+        return `${this.nameOf(seat)}の番`;
     }
 
     // ---- 出来事の演出 ----
@@ -503,6 +517,7 @@ class UI {
         const step = this.stepMs(move);
         const mine = move.seat === this.bottomSeat(this.view);
         this.shown = [...move.before];
+        this.sowSeat = move.seat;
         let hand = this.shown[move.pit];
         this.shown[move.pit] = 0;
         this.renderBoard(this.view);
@@ -536,7 +551,7 @@ class UI {
         }
         if (move.swept) {
             if (!alive()) return;
-            this.toast('残りの種はストアへ');
+            this.toast(this.sweptText(move.swept), 2600);
             await sleep(500);
             if (!alive()) return;
             this.shown = applyMove(move.before, move.seat, move.pit).board;
@@ -551,11 +566,19 @@ class UI {
     afterSow(move, view, skip, mine = move.seat === this.bottomSeat(view)) {
         if (skip) music.play(move.captured ? 'capture' : 'place');
         const who = this.hotseat(view) || mine ? '' : `${this.nameOf(move.seat)}：`;
-        if (move.captured) this.toast(`${who}${move.captured.count}個を取る`);
+        const parts = [];
+        if (move.captured) parts.push(`${who}${move.captured.count}個を取る`);
         else if (move.extra && !view.over) {
             music.play('gain');
-            this.toast(`${who}もう一度`);
+            parts.push(`${who}もう一度`);
         }
+        if (move.swept) parts.push(this.sweptText(move.swept));
+        if (parts.length) this.toast(parts.join('・'), move.swept ? 2600 : 1500);
+    }
+
+    // 終わりに残った種が、だれのストアに何個入ったか
+    sweptText({ seat, count }) {
+        return `残りの${count}個は${this.nameOf(seat)}のストアへ`;
     }
 
     // すべての動きが終わったとき：自分の番になったら知らせる
@@ -581,6 +604,9 @@ class UI {
         const bottom = this.bottomSeat(v);
         const score = (seat) => `<span class="score"><small>${escapeHtml(this.nameOf(seat))}</small>${v.scores[seat]}</span>`;
         $('#result-text').innerHTML = `${score(bottom)}<span class="vs">対</span>${score(1 - bottom)}`;
+        const swept = [...v.events].reverse().find(e => e.type === 'move')?.swept;
+        $('#result-note').hidden = !swept;
+        $('#result-note').innerHTML = swept ? `残りの${swept.count}個は<span class="who">${escapeHtml(this.nameOf(swept.seat))}</span>のストアへ` : '';
         $('#result').showModal();
     }
 
@@ -604,15 +630,24 @@ class UI {
         this.toast(`おすすめ：${command.pit % 7 + 1}番の穴`);
     }
 
-    toast(message) {
+    toast(message, ms = 1500) {
         const el = $('#toast');
         el.textContent = message;
         el.classList.add('show');
         clearTimeout(this.toastTimer);
-        this.toastTimer = setTimeout(() => el.classList.remove('show'), 1500);
+        this.toastTimer = setTimeout(() => el.classList.remove('show'), ms);
     }
 }
 
+
+// 直前に打った人が、続けて打った穴の番号（打った順）
+function lastRun(events) {
+    const moves = events.filter(e => e.type === 'move');
+    const seat = moves.at(-1)?.seat;
+    let start = moves.length;
+    while (start > 0 && moves[start - 1].seat === seat) start--;
+    return moves.slice(start).map(e => e.pit);
+}
 
 // 持ち時間の選択・対局の時計・時間切れの表示・遊び方は clock-ui.js
 export default withClockUI(UI, { game: 'mancala', seats: '#board .label[data-seat]', notify: () => music.play('notify') });
