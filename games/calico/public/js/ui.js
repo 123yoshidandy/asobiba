@@ -116,6 +116,12 @@ export default class UI {
             },
             onExit: () => this.showTitle()
         });
+        // オンラインで部屋を出るのをやめたら（戻る）、描き直して目標の窓を出し直す
+        const back = this.online.backToGame.bind(this.online);
+        this.online.backToGame = () => {
+            back();
+            this.render();
+        };
         this.renderTitleArt();
         this.renderHelp();
     }
@@ -162,6 +168,7 @@ export default class UI {
         }
         this.controller = controller;
         this.view = null;
+        this.goalPicks = [];
         this.clearSelection();
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
@@ -233,6 +240,12 @@ export default class UI {
             });
         });
         $('#goals').addEventListener('cancel', (event) => event.preventDefault());
+        $('#goals-hint').addEventListener('click', () => this.showHint());
+        $('#goals-home').addEventListener('click', () => {
+            if (!this.controller?.isOnline) return this.showTitle();
+            $('#goals').close();
+            this.online.confirmLeave();
+        });
         $('#goals-body').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-goal]');
             if (!button) return;
@@ -255,6 +268,13 @@ export default class UI {
             this.render();
         });
         $('#board').addEventListener('click', (event) => this.onBoard(event));
+        // 相手の手の行を押すと、その人のキルトを開く（最後に置いたマスは印が付く）
+        $('#recent').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-seat]');
+            if (!button || !this.view) return;
+            this.viewSeat = Number(button.dataset.seat);
+            this.render();
+        });
         $('#hand').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-hand]');
             if (!button || !this.canPlace()) return;
@@ -335,6 +355,7 @@ export default class UI {
         this.renderBoard();
         this.renderTiles();
         this.renderNote();
+        this.renderRecent();
         this.maybeAskGoals();
         if (view.phase === 'end' && prev && prev.phase !== 'end') {
             this.resultTimer();
@@ -374,7 +395,11 @@ export default class UI {
     }
 
     renderCats() {
-        $('#cats').innerHTML = this.view.cats.map(c => `<span class="cat-chip">${catSvg(c.id, 26)}<b>${CATS[c.id].points}</b>${patternSwatch(c.patterns[0], 15)}${patternSwatch(c.patterns[1], 15)}${needSvg(c.id)}</span>`).join('');
+        $('#cats').innerHTML = this.catChips();
+    }
+
+    catChips() {
+        return this.view.cats.map(c => `<span class="cat-chip">${catSvg(c.id, 26)}<b>${CATS[c.id].points}</b>${patternSwatch(c.patterns[0], 15)}${patternSwatch(c.patterns[1], 15)}${needSvg(c.id)}</span>`).join('');
     }
 
     renderBoard() {
@@ -465,7 +490,7 @@ export default class UI {
     }
 
     confirmPlace() {
-        if (!this.canPlace() || this.sel === null || this.draft === null) return;
+        if (!this.canPlace() || this.viewSeat !== this.view.you || this.sel === null || this.draft === null) return;
         const command = { type: 'place', hand: this.sel, cell: this.draft };
         this.clearSelection();
         this.send(command);
@@ -487,7 +512,18 @@ export default class UI {
         } else {
             hand.innerHTML = Array.from({ length: shown.handCount }, () => '<button type="button" disabled aria-label="手札"><span class="back"></span></button>').join('');
         }
-        $('#confirm').disabled = !(this.canPlace() && this.sel !== null && this.draft !== null);
+        $('#confirm').disabled = !(this.canPlace() && this.viewSeat === v.you && this.sel !== null && this.draft !== null);
+    }
+
+    // 自分の前の番より後に、ほかの人が置いた手（人ごとに1行）。下書きの間と終局のあとは隠す
+    renderRecent() {
+        const v = this.view;
+        const box = $('#recent');
+        const mine = v.events.findLastIndex(e => e.type === 'place' && e.seat === v.you);
+        const rows = new Map();
+        v.events.slice(mine + 1).forEach(e => { if (e.type === 'place' && e.seat !== v.you) rows.set(e.seat, e); });
+        box.hidden = v.phase === 'end' || v.phase === 'goals' || this.sel !== null || rows.size === 0;
+        box.innerHTML = box.hidden ? '' : [...rows].map(([seat, e]) => `<button type="button" data-seat="${seat}">${escapeHtml(v.players[seat].name)}：${tileName(e.tile)}${e.gained.length ? `・${e.gained.map(escapeHtml).join('・')}` : ''}</button>`).join('');
     }
 
     // 下の1行：何をするか、置いたら何が来るか、相手が何をしたか
@@ -504,7 +540,8 @@ export default class UI {
         }
         if (this.canPlace()) {
             if (this.sel === null || this.draft === null) {
-                note.textContent = 'パッチを1枚縫い付ける';
+                const thrown = v.solo ? v.events.findLast(e => e.type === 'take')?.discarded : undefined;
+                note.textContent = thrown === undefined ? 'パッチを1枚縫い付ける' : `パッチを1枚縫い付ける（${tileName(thrown)}は捨てた）`;
                 return;
             }
             const me = v.players[v.you];
@@ -561,9 +598,10 @@ export default class UI {
         const v = this.view;
         const me = v.players[v.you];
         const dialog = $('#goals');
+        $('#goals-hint').hidden = Boolean(this.controller.isOnline);
         if (v.phase === 'goals' && !me.chosen && me.offered) {
-            if (!dialog.open) {
-                this.goalPicks = [];
+            // 部屋を出るか確かめている間は、上に重ねない
+            if (!dialog.open && this.online.mode !== 'leave') {
                 this.renderGoalDialog();
                 dialog.showModal();
             }
@@ -589,7 +627,8 @@ export default class UI {
                 mini.push(patch ? patchSvg(patch, x, y, S, { cls: 'edge' }) : `<polygon points="${hexPoints(x, y, S * 0.9)}" class="cell"/>`);
             }
         }
-        $('#goals-body').innerHTML = `<div class="goals-pick">${tiles}</div>
+        $('#goals-body').innerHTML = `<div class="goals-cats">${this.catChips()}</div>
+            <div class="goals-pick">${tiles}</div>
             <div class="goals-board"><svg viewBox="${BOARD_BOX}">${mini.join('')}</svg></div>
             <p class="goals-help">押した順に、置き場の1・2・3に入ります。まわりの6枚の色か模様が数の形に合えば青い数、両方で合えば金の数の点です。</p>`;
         $('#goals-ok').disabled = this.goalPicks.length !== 3;
@@ -668,7 +707,20 @@ export default class UI {
             }))),
             `<tr class="total"><td>合計</td>${res.players.map((s, i) => `<td class="${winners.has(i) ? 'win' : ''}">${s.total}</td>`).join('')}</tr>`
         ];
-        $('#result-table').innerHTML = `<table><thead><tr><th></th>${cols}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
+        // 合計が同じなら、猫の数、次にボタンの数で決まる
+        const top = Math.max(...res.players.map(s => s.total));
+        const tied = res.players.map((s, i) => i).filter(i => res.players[i].total === top);
+        let tieNote = '';
+        if (!v.solo && tied.length > 1) {
+            const cats = (i) => v.players[i].cats.length;
+            const names = res.winners.map(i => escapeHtml(v.players[i].name)).join('と');
+            const byCats = res.winners.length < tied.length && tied.some(i => cats(i) < cats(res.winners[0]));
+            const sameCats = tied.filter(i => cats(i) === cats(res.winners[0]));
+            const reason = res.winners.length === tied.length ? '猫もボタンも同じ数なので、勝ちを分けます'
+                : byCats && sameCats.length === res.winners.length ? `猫が多い${names}の勝ち` : `ボタンが多い${names}の勝ち`;
+            tieNote = `<p class="tie-note">同点（${top}点）。${reason}</p>`;
+        }
+        $('#result-table').innerHTML = `${tieNote}<table><thead><tr><th></th>${cols}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
         $('#result').showModal();
         this.showEndButtons(true);
     }
