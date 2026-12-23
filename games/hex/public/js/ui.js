@@ -1,13 +1,13 @@
 /**
  * 画面（タイトル・ゲーム・終わり・遊び方）
  * 画面はビューだけを見て描く。操作は controller.send() に送る
- * - 盤は六角形のマスの菱形（board-svg.js）。置けるマスを押すと石を置く。ヒントは金の輪と★
+ * - 盤は六角形のマスの菱形（board-svg.js）。置けるマスを押すと石を置く（オンラインと持ち時間なしでは、薄い石を置いてから、もう一度押して決める）。ヒントは金の輪と★
  * - 縦長の画面では、盤を回した向き（rotated）で大きく描く。赤の辺（上下）は左右に、青の辺（左右）は上下に見える
  * - スワップのルールがあるとき、後手は1手目のあとに「スワップ」のボタンが押せる
  * - 2つの辺がつながったら、つないだ石の道を金で光らせて知らせる
  */
 
-import { SIZE, RED, colorOf } from './rules.js';
+import { SIZE, RED, BLUE, colorOf } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import Game from './game.js';
 import { createGameView } from './game-view.js';
@@ -64,6 +64,7 @@ class UI {
         this.settings = loadSettings();
         this.controller = null;
         this.hintCmd = null;
+        this.draft = null;       // 1回目に押して、薄く置いている石 { sq, ply }
         this.view = null;
         this.lastSeq = 0;
         this.review = createReview({ fields: ['board', 'current', 'lastMove', 'ply', 'counts', 'winLine', 'redSeat', 'swapped', 'canSwap'] });
@@ -158,6 +159,7 @@ class UI {
     beginGame(controller) {
         if (this.controller !== controller) this.controller?.stop();
         this.hintCmd = null;
+        this.draft = null;
         this.resultTimer?.();
         this.resultTimer = null;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
@@ -186,6 +188,7 @@ class UI {
         this.controller?.stop();
         this.controller = null;
         this.hintCmd = null;
+        this.draft = null;
         this.resultTimer?.();
         this.resultTimer = null;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
@@ -222,7 +225,10 @@ class UI {
                 this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
                 return;
             }
-            this.newGame();
+            // 今のタイトルの設定ではなく、終わった対局と同じ相手・色・スワップ・持ち時間で始める
+            // （commands を渡すと、タイトルの持ち時間は足されない）
+            const { players, options } = this.controller.game.persist();
+            this.startGame({ players, options: { ...options, startedAt: Date.now() }, commands: [] });
         });
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#result-board').addEventListener('click', () => $('#result').close());
@@ -234,7 +240,11 @@ class UI {
         $('#undo').addEventListener('click', () => this.undo());
         $('#swap').addEventListener('click', () => this.onSwap());
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
-        $('#open-help-game').addEventListener('click', () => $('#help').showModal());
+        $('#open-help-game').addEventListener('click', () => {
+            this.controller?.pauseForHelp?.(); // 端末の中の対局は、読んでいる間は時計と CPU を止める
+            $('#help').showModal();
+        });
+        $('#help').addEventListener('close', () => this.controller?.resumeFromHelp?.());
         $('#hint').addEventListener('click', () => this.showHint());
         document.querySelectorAll('dialog').forEach(dialog => {
             dialog.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dialog.close()));
@@ -265,6 +275,15 @@ class UI {
             this.toast('そのマスには石があります');
             return;
         }
+        // 押し間違いを直せるように、1回目は薄く置くだけ（持ち時間がある端末の中の対局は、急ぐので1回）
+        const twoTaps = this.controller.isOnline || !this.view.clock;
+        if (twoTaps && this.draft?.sq !== sq) {
+            this.draft = { sq, ply: this.view.ply };
+            music.play('select');
+            this.render();
+            return;
+        }
+        this.draft = null;
         this.hintCmd = null;
         this.controller?.send({ type: 'place', sq });
     }
@@ -272,6 +291,7 @@ class UI {
     onSwap() {
         if (!this.myTurn() || !this.view.canSwap) return;
         this.hintCmd = null;
+        this.draft = null;
         this.controller?.send({ type: 'swap' });
     }
 
@@ -325,7 +345,7 @@ class UI {
             <p>ヘックスは先手が有利です。そこで、タイトルで「スワップ：あり」を選ぶと、先手の1手目のあとに、後手が「スワップ」を選べます。スワップすると、<b>2人の色が入れ替わり</b>、1手目の石は盤に残ったまま、後手がその色（赤）を引き継ぎます。次は元の先手（青になる）が打ちます。先手は、スワップされてもされなくても損をしないように、ほどほどの1手目を選ぶことになります。</p>
             ${pic('swap')}
             <h3>操作</h3>
-            <p>置けるマスを押すと、石を置きます。最後に置いた石には白い点が付きます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。盤は、画面が縦長のときは回して大きく表示します（そのとき、赤の辺は左右に、青の辺は上下に見えます。色のついた辺で確かめてください）。</p>
+            <p>置けるマスを押すと薄く置かれ、<b>同じマスをもう一度押す</b>と決まります（持ち時間がある CPU 戦・2人対戦は、1回で決まります）。最後に置いた石には白い点が付きます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。盤は、画面が縦長のときは回して大きく表示します（そのとき、赤の辺は左右に、青の辺は上下に見えます。色のついた辺で確かめてください）。</p>
             <p>終局のあとは、対局者の欄の両側の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい・ふつう・つよい の3つ。やさしいはほとんど思いつきで置きます。ふつうは、自分のつながりが進む手を選ぶこともありますが、たいていは道の近くに何となく置きます。つよいは、数手先まで読みます。</p>`;
@@ -338,6 +358,8 @@ class UI {
         const view = this.controller.getView();
         const prev = this.view;
         this.view = view;
+        // 相手の手が来た・手が戻ったら、薄い石は消す
+        if (this.draft && (!this.myTurn() || view.ply !== this.draft.ply || view.board[this.draft.sq])) this.draft = null;
         this.review.record(view);
         this.playEvents(view, prev);
         this.renderPlayers(view);
@@ -412,7 +434,11 @@ class UI {
         let text = '';
         if (!view.over) {
             const mine = view.myTurn;
-            if (view.canSwap && mine) text = 'スワップするか、このまま石を置くか選びます';
+            // スワップされた直後の手番は、色とつなぐ辺が入れ替わったことを知らせる
+            const swappedNow = mine && view.swapped && view.ply === 1;
+            if (this.draft && mine) text = 'もう一度押すと置きます';
+            else if (swappedNow) text = `スワップされて、${this.hotseat(view) ? this.nameOf(view.current) : 'あなた'}は青：${this.goalText(BLUE)}`;
+            else if (view.canSwap && mine) text = 'スワップするか、このまま石を置くか選びます';
             else if (view.canSwap && !mine && view.players[view.current].isCPU) text = 'CPU がスワップするか考えています';
             else if (mine) text = this.hotseat(view) ? `${this.nameOf(view.current)}の番です` : 'あなたの番です';
             else text = view.players[view.current].isCPU ? 'CPU が考えています' : `${this.nameOf(view.current)}の番です`;
@@ -445,8 +471,10 @@ class UI {
             rotated: this.rotated,
             open,
             win: view.winLine ?? [],
-            last: view.over ? -1 : (view.lastMove?.sq ?? -1),
+            last: view.lastMove?.sq ?? -1, // 終局後も出す（見返しで、その手に置いた石が分かる）
             hint,
+            draft: this.draft && this.myTurn() ? this.draft.sq : -1,
+            draftColor: colorOf(view.current, view.redSeat ?? 0),
             anim: this.anim,
             className: open.size ? 'mine' : '',
             label: '盤'

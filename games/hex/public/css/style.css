@@ -104,6 +104,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .hexboard .hint-ring { fill: rgba(255, 226, 138, .35); stroke: #e6a800; stroke-width: .14; pointer-events: none; }
 .hexboard .hint-star { fill: #8a5a00; stroke: #fff; stroke-width: .05; stroke-linejoin: round; pointer-events: none; }
 /* 押す前に、置く先の石の影を見せる（マウスなど、ホバーできる端末だけ） */
+.hexboard .draft-stone { opacity: .55; pointer-events: none; }
 .hexboard .ghost { fill: var(--ghost, var(--red)); opacity: 0; pointer-events: none; }
 .hexboard .cell.open .hex { cursor: pointer; }
 @media (hover: hover) {
