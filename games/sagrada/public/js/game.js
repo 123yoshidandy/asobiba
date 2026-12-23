@@ -258,7 +258,15 @@ export default class Game {
     afterAction() {
         if (this.phase !== 'play' || this.pending) return;
         let guard = 0;
-        while (this.phase === 'play' && !this.pending && !this.canDoMore(this.turn.seat) && guard++ < 200) this.advanceTurn();
+        while (this.phase === 'play' && !this.pending && !this.canDoMore(this.turn.seat) && guard++ < 200) {
+            // 何もしないまま飛ばす番は、知らせる（置いたあとに終わる番はそのまま進む）
+            if (!this.turn.drafted && !this.turn.toolUsed) {
+                const seat = this.turn.seat;
+                this.emit({ type: 'skip', seat });
+                this.log(`${this.players[seat].name}は置けるマスがないので番を飛ばした`);
+            }
+            this.advanceTurn();
+        }
     }
 
     advanceTurn() {
