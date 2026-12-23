@@ -67,6 +67,7 @@ class UI {
         this.pending = null;     // 手の途中：{ from }（女王を選んだ）か { from, to }（動かす先を選んだ）。まだ送っていない
         this.awaiting = false;   // 矢の先を選んで、手を送ったところか（結果が来るまで、選んだ盤を見せ続ける）
         this.sent = null;
+        this.played = null;      // 音と記録を出し終えた局面（動きの最中に届いた局面は、まだ入れない）
         this.busy = false;       // 手の動き（女王が滑る→矢が飛ぶ→刺さる）の最中か
         this.busyTimers = [];
         this.busyBoard = null;
@@ -183,6 +184,7 @@ class UI {
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
         this.view = null;
+        this.played = null;
         this.review.reset();
         this.resultShown = false;
         $('#screen-title').hidden = true;
@@ -422,11 +424,12 @@ class UI {
     render() {
         if (!this.controller) return;
         const view = this.controller.getView();
-        const prev = this.view;
+        const prev = this.played;
         this.view = view;
         this.review.record(view);
         // 手の動きの最中は、描くのを動きの終わりまで待つ（終わったら描き直す）
         if (this.busy) return;
+        this.played = view;
         this.playEvents(view, prev);
         if (this.busy) return;
         if (!view.myTurn || view.over) {
