@@ -15,6 +15,8 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         legal: mine ? game.legalFor(seat) : [],
         mustDraw: mine ? game.mustDraw(seat) : false,
         winners: [...game.winners],
+        // 途中のラウンドの残り札は配り直しで混ざるので、終わってから渡す
+        history: game.phase === 'end' ? structuredClone(game.history) : [],
         logs: game.logs.slice(Math.max(0, since - (game.logDropped || 0))),
         logCount: (game.logDropped || 0) + game.logs.length,
         events: events ? game.events.map(event => hideEvent(event, seat)) : []

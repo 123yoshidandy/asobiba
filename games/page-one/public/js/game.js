@@ -105,6 +105,7 @@ export default class Game {
         this.turn = null;
         this.roundWinner = null;
         this.winners = [];
+        this.history = [];       // 終わったラウンドの { winner, added, remains }（最後の結果に出す。記録の再現で作り直す）
         this.commands = [];
         this.logs = [];
         this.logDropped = 0;     // 上限で前から捨てた行の数
@@ -282,6 +283,7 @@ export default class Game {
         this.players.forEach((p, i) => { p.score += added[i]; });
         this.roundWinner = winner;
         this.turn = null;
+        this.history.push({ winner, added, remains });
         this.emit({ type: 'roundEnd', round: this.round, winner, added, remains, scores: this.players.map(p => p.score) });
         this.log(winner === null ? `第${this.round}ラウンドは、上がった人なしで終わりました` : `${this.players[winner].name}が上がりました`);
         if (this.round >= this.options.rounds) return this.endGame();
