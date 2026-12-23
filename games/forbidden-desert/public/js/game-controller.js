@@ -8,6 +8,7 @@
  */
 
 import Game from './game.js';
+import { GEAR_CARDS, ROLE_BY_KEY } from './data.js';
 import { createGameView } from './game-view.js';
 import { suggest, runCpuStep, isCpuTurn } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
@@ -40,6 +41,8 @@ export default class LocalGameController {
         this.humanSeat = Math.max(0, this.game.players.findIndex(p => !p.isCPU));
         this.cancelCpu = null;
         this.cancelStorm = null;
+        this.held = false;      // シートやマス選びを開いている間は、先へ進めない
+        this.stopped = false;
         this.save();
     }
 
@@ -106,7 +109,7 @@ export default class LocalGameController {
     // CPU の番（か、手番でない CPU の仲間が水を分けるとき）なら、間を置いて1手打たせる。例外が出ても必ず次を予約する
     scheduleCpu() {
         this.cancelCpu?.();
-        if (this.mode !== 'team' || !isCpuTurn(this.game)) return;
+        if (this.held || this.mode !== 'team' || !isCpuTurn(this.game)) return;
         if (this.stallGuard.stopped(this.game)) return;
         this.cancelCpu = Motion.afterIdle(() => {
             const before = this.game.commands.length;
@@ -132,9 +135,41 @@ export default class LocalGameController {
         this.cancelStorm?.();
         const g = this.game;
         if (g.isOver() || g.phase !== 'storm' || !this.canControl(g.current) || g.players[g.current].isCPU || g.launchReady()) return;
+        // 嵐の間に使える水や装備があるなら、使う暇を残して「嵐を引く」を押してもらう
+        if (this.held || this.stormHelp()) return;
         this.cancelStorm = Motion.afterIdle(() => {
             if (this.game.phase === 'storm' && !this.game.isOver()) this.send(this.game.current, { type: 'storm' });
         }, STORM_DELAY_MS);
+    }
+
+    // この画面から動かせる人に、嵐の間に役立つ水や装備があるか
+    stormHelp() {
+        const g = this.game;
+        if (g.isOver() || g.phase !== 'storm') return false;
+        const ok = (seat, command) => !g.commandError(seat, command);
+        return g.players.some(p => this.canControl(p.id) && !p.isCPU && (
+            g.players.some(q => ok(p.id, { type: 'water', to: q.id }))
+            || p.gear.some(card => {
+                const kind = GEAR_CARDS[card];
+                if (kind === 'shield' || kind === 'jetpack') return true;
+                if (kind === 'reserve') return g.players.some(q => q.tile === p.tile && q.water < ROLE_BY_KEY[q.role].water);
+                if (kind === 'blaster') return g.reach(p.id).some(at => ok(p.id, { type: 'gear', card, at }));
+                return false;
+            })
+        ));
+    }
+
+    // 画面がシートやマス選びを開いている間（true）は自動で進めず、閉じたら続ける
+    hold(held) {
+        if (this.stopped || held === this.held) return;
+        this.held = held;
+        if (held) {
+            this.cancelCpu?.();
+            this.cancelStorm?.();
+        } else {
+            this.scheduleCpu();
+            this.scheduleStorm();
+        }
     }
 
     save() {
@@ -142,6 +177,7 @@ export default class LocalGameController {
     }
 
     stop() {
+        this.stopped = true;
         this.cancelCpu?.();
         this.cancelStorm?.();
     }

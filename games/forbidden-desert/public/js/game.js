@@ -589,7 +589,11 @@ export default class Game {
         } else {
             this.emit({ type: 'storm', card: id });
             const hit = this.players.filter(p => !this.shielded(p.tile) && !(this.tiles[p.tile].kind === 'tunnel' && this.tiles[p.tile].revealed));
-            this.log(`日差しが照りつけました${hit.length < this.players.length ? `（${this.players.length - hit.length}人は日陰）` : ''}`);
+            const notes = [
+                hit.length ? `水が減った：${hit.map(p => p.name).join('・')}` : '',
+                hit.length < this.players.length ? `${this.players.length - hit.length}人は日陰` : ''
+            ].filter(Boolean).join('／');
+            this.log(`日差しが照りつけました${notes ? `（${notes}）` : ''}`);
             for (const p of hit) {
                 if (p.water <= 0) {
                     this.log(`${p.name}の水が尽きました`, { head: true });

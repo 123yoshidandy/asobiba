@@ -38,6 +38,8 @@ function onlineAdapter(net) {
     };
 }
 
+const INPUT_GUARD_MS = 450; // 盤面が切り替わった直後は、二度押しで次の操作が決まらないように待つ
+
 // 自分の操作の音（コマンドの種類ごと）
 const COMMAND_SOUND = {
     move: 'place', tunnel: 'place', navigate: 'place', dig: 'capture', excavate: 'draw', pickup: 'gain',
@@ -304,6 +306,8 @@ export default class UI {
         this.cancelResult?.();
         this.resultShown = false;
         this.hint = null;
+        this.seenLog = null;
+        this.guardUntil = 0;
         this.closeSheet();
         this.setPick(null);
         this.controller = controller;
@@ -328,6 +332,7 @@ export default class UI {
             this.setPick(null);
         });
         $('board').addEventListener('click', event => {
+            if (this.guarded(event)) return;
             const el = event.target.closest('.tile');
             if (el) this.tapCell(Number(el.dataset.pos));
         });
@@ -335,15 +340,24 @@ export default class UI {
             const el = event.target.closest('[data-seat]');
             if (el) this.openPlayer(Number(el.dataset.seat));
         });
+        $('news').addEventListener('click', () => this.openLog());
         $('end-result').addEventListener('click', () => this.openResult());
         $('end-again').addEventListener('click', () => (this.controller?.isOnline ? this.online.rematch() : this.start())); // 結果のシートの「もう一度」と同じ
         $('actions').addEventListener('click', event => {
             const button = event.target.closest('button[data-act]');
-            if (button && !button.disabled) this.doAct(button.dataset.act);
+            if (!button || button.disabled) return;
+            if (button.dataset.act === 'pass' && this.guarded(event)) return;
+            if (button.getAttribute('aria-disabled') === 'true') this.toast(button.dataset.reason);
+            else this.doAct(button.dataset.act);
         });
         $('overlay').addEventListener('click', event => {
             if (event.target === $('overlay') && !['result'].includes(this.sheetKind)) this.closeSheet();
         });
+    }
+
+    // 指やマウスの押下だけを待たせる（キーボードの操作は event.detail が 0）
+    guarded(event) {
+        return event.detail > 0 && performance.now() < (this.guardUntil ?? 0);
     }
 
     can(seat) {
@@ -373,6 +387,10 @@ export default class UI {
         if (!v) return;
         const prev = this.view;
         this.view = v;
+        const boardKey = (x) => [x.logTotal, x.phase, x.current, x.actionsLeft].join(':');
+        if (prev && boardKey(prev) !== boardKey(v)) this.guardUntil = performance.now() + INPUT_GUARD_MS;
+        // 自分が続けて動かしている間は「読んだ」ことにする。番が戻ったときに、その間の記録をまとめて出す
+        if (!prev || (this.myTurn(prev) && this.myTurn(v))) this.seenLog = v.logTotal;
         if (prev) this.playUpdateSound(prev, v);
         this.render();
         if (v.result && !this.resultShown) {
@@ -463,7 +481,7 @@ export default class UI {
         const options = this.cellOptions(v, pos);
         const c = cellAt(v, pos);
         if (!options.length) {
-            if (c) this.toast(this.cellInfo(v, pos));
+            if (c) this.toast([this.cellInfo(v, pos), this.blockedReason(v, pos)].filter(Boolean).join('。'));
             return;
         }
         if (options.length === 1) {
@@ -471,12 +489,26 @@ export default class UI {
             return;
         }
         music.play('select');
+        this.guardUntil = performance.now() + INPUT_GUARD_MS;
         this.openSheet({
             kind: 'cell',
             title: this.cellInfo(v, pos),
             items: options.map(o => ({ label: o.label, primary: o.kind === 'move', run: () => this.send(v.current, o.command) })),
             close: 'やめる'
         });
+    }
+
+    // となりや今のタイルを押しても何もできないときの理由
+    blockedReason(v, pos) {
+        if (!this.myTurn(v) || v.phase !== 'actions') return '';
+        const seat = v.current;
+        const myPos = v.players[seat].pos;
+        const near = adjacent(myPos, isDiag(v, seat)).includes(pos);
+        if (pos !== myPos && !near) return '';
+        if (v.actionsLeft <= 0) return '行動が残っていません';
+        if (near && !canLeave(v, seat)) return '砂に埋もれていて動けません';
+        if (near && !canEnter(v, seat, pos)) return 'ふさがったタイルには入れません';
+        return '';
     }
 
     cellInfo(v, pos) {
@@ -571,13 +603,20 @@ export default class UI {
         const mine = this.myTurn(v);
         const acting = mine && v.phase === 'actions';
         const me = v.players[v.current];
-        const set = (act, enabled) => {
+        // reason があるときは、押すと理由を出すために disabled にはしない
+        const set = (act, enabled, reason = '') => {
             const b = $('actions').querySelector(`[data-act="${act}"]`);
-            b.disabled = !enabled;
+            b.disabled = !enabled && !reason;
+            b.setAttribute('aria-disabled', String(!enabled));
+            b.dataset.reason = enabled ? '' : reason;
         };
         const here = cellAt(v, me.pos);
-        set('excavate', acting && v.actionsLeft > 0 && !here.revealed);
-        set('pickup', acting && v.actionsLeft > 0 && v.parts.some(pt => pt.state === 'placed' && pt.pos === me.pos));
+        const noAction = v.actionsLeft > 0 ? '' : '行動が残っていません';
+        const excavateNo = noAction || (here.revealed ? 'このタイルは掘り出し済みです' : here.sand > 0 ? '先にこのタイルの砂を取り除きます' : '');
+        set('excavate', acting && !excavateNo, acting ? excavateNo : '');
+        const partHere = v.parts.some(pt => pt.state === 'placed' && pt.pos === me.pos);
+        const pickupNo = noAction || (!partHere ? 'ここに部品はありません' : here.sand > 0 ? '先にこのタイルの砂を取り除きます' : '');
+        set('pickup', acting && !pickupNo, acting ? pickupNo : '');
         $('power-label').textContent = POWER_LABEL[me.role] ?? '役割';
         set('power', acting);
         const sharers = v.players.filter(p => this.can(p.id));
@@ -590,7 +629,8 @@ export default class UI {
         const launch = mine && (v.phase === 'actions' || v.phase === 'storm') && v.launchReady;
         pass.classList.toggle('launch', launch);
         const storm = mine && v.phase === 'storm' && !launch;
-        pass.lastChild.textContent = launch ? '離陸' : storm ? '嵐を引く' : '終える';
+        pass.lastChild.textContent = launch ? '離陸' : storm ? '嵐を引く' : acting && v.actionsLeft > 0 ? `終える(${v.actionsLeft})` : '終える';
+        pass.title = acting && !launch ? `残り${v.actionsLeft}回の行動を残して終える` : '';
         set('pass', acting || storm);
         $('hint').hidden = !this.controller || !!v.result || Boolean(this.controller.isOnline); // ヒントはローカル対戦だけ
         $('hint').disabled = !acting;
@@ -610,6 +650,17 @@ export default class UI {
         if (!text) {
             const recent = [...v.logs].reverse().find(l => !l.text.endsWith('の手番'));
             text = recent?.text ?? '';
+        }
+        const mine = this.myTurn(v);
+        if (!v.result && mine) {
+            // 前に自分が動かしたあとの出来事（新しい順）
+            const since = v.logs.filter(l => l.n > (this.seenLog ?? v.logTotal) && !l.text.endsWith('の手番'));
+            if (since.length) text = since.slice(-6).reverse().map(l => l.text).join(' / ');
+            const me = v.players[v.current];
+            if (v.phase === 'actions' && v.actionsLeft === 1 && me.gear.some(g => g.kind === 'throttle')) {
+                text = `時間の加速は、最後の行動を使う前に。${text}`;
+            }
+            if (v.phase === 'storm' && this.controller?.stormHelp?.()) text = `水や装備を使えます。「嵐を引く」で続きます。${text}`;
         }
         if (this.pick) text = '';
         $('news').textContent = text;
@@ -732,7 +783,9 @@ export default class UI {
             $('pick-text').textContent = pick.text;
             this.closeSheet();
             music.play('select');
+            this.guardUntil = performance.now() + INPUT_GUARD_MS;
         }
+        this.syncHold();
         if (this.view) {
             this.renderBoard(this.view);
             this.renderNews(this.view);
@@ -825,10 +878,12 @@ export default class UI {
         const v = this.view;
         if (!v?.result) return;
         const found = v.parts.filter(p => p.state === 'found').length;
+        const last = v.logs.filter(l => !l.text.endsWith('の手番') && !/^(勝利！|敗北……)/.test(l.text)).slice(-3)
+            .map(l => `<li>${escapeHtml(l.text)}</li>`).join('');
         this.openSheet({
             kind: 'result',
             title: v.result.won ? '脱出成功' : '遭難',
-            html: `<p class="sheet-text">${END_REASONS[v.result.reason]}</p><p class="sheet-sub">${v.levelName}${v.windUp ? `（風速アップ+${v.windUp}）` : ''}・${v.players.length}人・${v.turnNo}手番目・部品 ${found}/4・砂 ${v.sand}/${v.sandTotal}</p>`,
+            html: `<p class="sheet-text">${END_REASONS[v.result.reason]}</p><p class="sheet-sub">${v.levelName}${v.windUp ? `（風速アップ+${v.windUp}）` : ''}・${v.players.length}人・${v.turnNo}手番目・部品 ${found}/4・砂 ${v.sand}/${v.sandTotal}</p>${last ? `<ul class="last-logs">${last}</ul>` : ''}`,
             items: [
                 { label: 'もう一度', primary: true, run: () => (this.controller?.isOnline ? this.online.rematch() : this.start()) },
                 { label: 'タイトルへ', id: 'result-home', run: () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle()) },
@@ -870,11 +925,18 @@ export default class UI {
         }
         $('overlay').hidden = false;
         $('sheet-body').scrollTop = 0;
+        this.syncHold();
     }
 
     closeSheet() {
         $('overlay').hidden = true;
         this.sheetKind = null;
+        this.syncHold();
+    }
+
+    // シートやマス選びを開いている間は、ローカルの自動の進行を止める
+    syncHold() {
+        this.controller?.hold?.(!$('overlay').hidden || !!this.pick);
     }
 
     toast(message) {
