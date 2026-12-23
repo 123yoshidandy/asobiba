@@ -27,6 +27,7 @@ const CSS = `
 .lightup .dot { fill: var(--ink-soft); }
 .lightup .mark { fill: transparent; pointer-events: none; }
 .lightup .mark.recommended { fill: var(--hint-fill); stroke: var(--hint); stroke-width: 3; }
+.lightup .mark.why { stroke-dasharray: 4 3; }
 .lightup.solved .bg { stroke: var(--accent-strong); }
 .lightup.solved .bulb { stroke: var(--accent-strong); }
 `;
@@ -110,8 +111,13 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             return value === DOT ? dot(cell) : null;
         });
         pieceLayer.replaceChildren(...pieces.filter(Boolean));
+        // 理由になるマス（{ why }）は、破線で区別する
         const highlight = new Set(decoration.highlight ?? []);
-        marks.forEach((mark, i) => mark.classList.toggle('recommended', highlight.has(i)));
+        const why = new Set((decoration.highlight ?? []).flatMap(x => (typeof x === 'number' ? [] : [x.why])));
+        marks.forEach((mark, i) => {
+            mark.classList.toggle('recommended', highlight.has(i) || why.has(i));
+            mark.classList.toggle('why', why.has(i));
+        });
         root.classList.toggle('solved', Boolean(decoration.solved));
     };
 

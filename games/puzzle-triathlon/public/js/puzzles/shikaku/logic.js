@@ -114,6 +114,137 @@ export function countSolutions(puzzle, limit = 2, candidates = buildCandidates(p
     return { count, solutions };
 }
 
+// ---------- 理屈（ヒント） ----------
+
+// これより多くは仮置きをためさない（ヒントで固まらないように）
+const MAX_TRIALS = 600;
+
+// どの長方形も通れないマスか、置き方のない数字があれば、そのようす。taken は埋まっているマス
+function stuckOf(domains, taken) {
+    const reach = new Uint8Array(taken.length);
+    for (const [k, list] of domains) {
+        if (!list.length) return { clue: k };
+        for (const { cells } of list) for (const x of cells) reach[x] = 1;
+    }
+    for (let x = 0; x < taken.length; x++) if (!taken[x] && !reach[x]) return { cell: x };
+    return null;
+}
+
+// 置き方が決まった長方形 { k, candidate }。数字の置き方が1つか、そのマスに届く置き方が1つ
+function forcedOf(domains, taken) {
+    for (const [k, list] of domains) if (list.length === 1) return { k, candidate: list[0] };
+    const count = new Uint16Array(taken.length);
+    const by = new Array(taken.length);
+    for (const [k, list] of domains) {
+        for (const candidate of list) for (const x of candidate.cells) { count[x]++; by[x] = { k, candidate, cell: x }; }
+    }
+    const x = count.findIndex((n, i) => n === 1 && !taken[i]);
+    return x < 0 ? null : by[x];
+}
+
+// 置き方を減らす理屈を1つ使う。減らせたら { kind, why（根拠のマス）, from（減った数字の番号） }
+function narrow(domains, taken) {
+    // ある数字のどの置き方も通るマスは、ほかの数字は使えない
+    for (const [j, list] of domains) {
+        const common = list[0].cells.filter(x => list.every(o => o.cells.includes(x)));
+        const from = [];
+        for (const [k, other] of domains) {
+            if (k === j) continue;
+            const next = other.filter(o => !o.cells.some(x => common.includes(x)));
+            if (next.length < other.length) { domains.set(k, next); from.push(k); }
+        }
+        if (from.length) return { kind: 'common', why: common, clue: j, from };
+    }
+    // 1つの数字しか届かないマスは、その数字の長方形が通る
+    for (let x = 0; x < taken.length; x++) {
+        if (taken[x]) continue;
+        const owners = [...domains].filter(([, list]) => list.some(o => o.cells.includes(x)));
+        if (owners.length !== 1) continue;
+        const [k, list] = owners[0];
+        const next = list.filter(o => o.cells.includes(x));
+        if (next.length < list.length) { domains.set(k, next); return { kind: 'only', why: [x], clue: k, from: [k] }; }
+    }
+    return null;
+}
+
+// 1つ置くと、どこかが行き詰まる置き方を除く。除けたら { kind: 'dead', why, from }
+function dropDead(domains, taken) {
+    for (const [k, list] of domains) {
+        let why = null;
+        const next = list.filter((candidate) => {
+            const after = taken.slice();
+            candidate.cells.forEach(x => { after[x] = 1; });
+            const rest = new Map();
+            for (const [j, other] of domains) if (j !== k) rest.set(j, other.filter(o => o.cells.every(x => !after[x])));
+            const stuck = stuckOf(rest, after);
+            if (stuck) why = stuck;
+            return !stuck;
+        });
+        if (next.length < list.length) {
+            domains.set(k, next);
+            return { kind: 'dead', why: why.cell === undefined ? [] : [why.cell], empty: why.clue, from: [k] };
+        }
+    }
+    return null;
+}
+
+// 仮に置いて、上の理屈で先へ進めると行き詰まる置き方を1つ除く
+function dropByTrial(domains, taken, budget) {
+    const order = [...domains].sort((a, b) => a[1].length - b[1].length);
+    for (const [k, list] of order) {
+        for (const candidate of list) {
+            if (budget.left-- <= 0) return null;
+            const test = new Map(domains);
+            const filled = taken.slice();
+            let next = { k, candidate };
+            let stuck = null;
+            while (next && !stuck) {
+                next.candidate.cells.forEach(x => { filled[x] = 1; });
+                test.delete(next.k);
+                for (const [j, other] of test) test.set(j, other.filter(o => o.cells.every(x => !filled[x])));
+                stuck = stuckOf(test, filled);
+                next = null;
+                while (!stuck && !next && test.size) {
+                    next = forcedOf(test, filled);
+                    if (!next) {
+                        if (!narrow(test, filled)) break;
+                        stuck = stuckOf(test, filled);
+                    }
+                }
+            }
+            if (stuck) {
+                domains.set(k, list.filter(o => o !== candidate));
+                return { kind: 'trial', why: stuck.cell === undefined ? [] : [stuck.cell], empty: stuck.clue, assumed: candidate.cells, from: [k] };
+            }
+        }
+    }
+    return null;
+}
+
+// 次に置ける長方形を理屈で探す。rects は正しく置けている長方形
+// { k（数字の番号）, rect, cell（このマスに届くのがその置き方だけ）, reason（置き方を最後に減らした理屈。はじめから1つなら null） } か null
+export function deduceRect(puzzle, rects) {
+    const { width: w, height: h, clues } = puzzle;
+    const taken = new Uint8Array(w * h);
+    rects.forEach(rect => cellsOf(rect, w).forEach(x => { taken[x] = 1; }));
+    const domains = new Map();
+    candidatesOf(puzzle).forEach((list, k) => {
+        if (!taken[clues[k][0]]) domains.set(k, openCandidates(list, taken));
+    });
+    const reasons = new Map();
+    const budget = { left: MAX_TRIALS };
+    while (domains.size && !stuckOf(domains, taken)) {
+        const found = forcedOf(domains, taken);
+        if (found) {
+            return { k: found.k, rect: found.candidate.rect, cell: domains.get(found.k).length > 1 ? found.cell : undefined, reason: reasons.get(found.k) ?? null };
+        }
+        const step = narrow(domains, taken) ?? dropDead(domains, taken) ?? dropByTrial(domains, taken, budget);
+        if (!step) break;
+        step.from.forEach(k => reasons.set(k, step));
+    }
+    return null;
+}
+
 // ---------- 作る ----------
 
 // 盤面を長方形に切り分ける（左上から、まだのマスを角にして、入る大きさから選ぶ）

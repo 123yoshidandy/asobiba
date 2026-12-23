@@ -153,6 +153,83 @@ function trialStep(puzzle, values) {
     return false;
 }
 
+// ---------- 理屈（ヒント） ----------
+
+// 行き詰まっている所：{ wall（数字の明かりの数が合わない黒マス） } か { cell（照らせる場所のない白マス） }。なければ null
+function stuckOf(puzzle, values) {
+    const { whites, numbered, seen, around } = shapeOf(puzzle);
+    for (const wall of numbered) {
+        let lights = 0;
+        let open = 0;
+        for (const s of around[wall]) {
+            if (values[s] === 1) lights++;
+            else if (values[s] === UNKNOWN) open++;
+        }
+        if (lights > puzzle.grid[wall] || lights + open < puzzle.grid[wall]) return { wall };
+    }
+    const lit = litCells(puzzle, cell => values[cell] === 1);
+    const cell = whites.find(x => !lit[x] && values[x] !== UNKNOWN && seen[x].every(s => values[s] !== UNKNOWN));
+    return cell === undefined ? null : { cell };
+}
+
+// そのマスに明かりを置いた（value 1）・置かなかった（value 0）盤。明かりなら、見えるマスには置けない
+function assume(puzzle, values, cell, value) {
+    const copy = values.slice();
+    copy[cell] = value;
+    if (value === 1) shapeOf(puzzle).seen[cell].forEach(s => { if (copy[s] === UNKNOWN) copy[s] = 0; });
+    return copy;
+}
+
+// 決まりで先へ進めて、行き詰まる所
+function chainStuck(puzzle, values) {
+    return propagate(puzzle, values) ? null : stuckOf(puzzle, values) ?? {};
+}
+
+// これより多くは2段目をためさない（ヒントで固まらないように）
+const MAX_DEEP = 3000;
+
+// 仮に置く（置かない）と行き詰まる、という形を見つけて、先へ進むほうを返す
+function deepStuck(puzzle, values, budget) {
+    for (;;) {
+        const stuck = chainStuck(puzzle, values);
+        if (stuck) return stuck;
+        let changed = false;
+        for (const cell of shapeOf(puzzle).whites) {
+            if (values[cell] !== UNKNOWN) continue;
+            for (const value of [1, 0]) {
+                if (budget.left-- <= 0) return null;
+                if (!propagate(puzzle, assume(puzzle, values, cell, value))) {
+                    values[cell] = 1 - value;
+                    changed = true;
+                    break;
+                }
+            }
+            if (changed) break;
+        }
+        if (!changed) return null;
+    }
+}
+
+/**
+ * 仮に明かりを置く・置かないと行き詰まるマスを探す。やさしい順に、置いただけ → 決まりで数手 → さらに仮置き
+ * values は今の盤（-1 未定・0 明かりなし・1 明かり）
+ * 戻り値 { cell, value（決まる方。0・1）, stuck, level（0・1・2） } か null
+ */
+export function findTrial(puzzle, values) {
+    const budget = { left: MAX_DEEP };
+    const open = shapeOf(puzzle).whites.filter(cell => values[cell] === UNKNOWN);
+    // 1つめは、置いただけで数字か白マスが行き詰まるか
+    for (const [level, check] of [stuckOf, chainStuck, (p, v) => deepStuck(p, v, budget)].entries()) {
+        for (const cell of open) {
+            for (const assumed of [1, 0]) {
+                const stuck = check(puzzle, assume(puzzle, values, cell, assumed));
+                if (stuck) return { cell, value: 1 - assumed, stuck, level };
+            }
+        }
+    }
+    return null;
+}
+
 // 理屈だけで解けるか（rule が 'basic' なら propagate だけ、'trial' なら1段の試しも使う）
 export function solvesByLogic(puzzle, rule) {
     const values = new Int8Array(puzzle.width * puzzle.height).fill(UNKNOWN);

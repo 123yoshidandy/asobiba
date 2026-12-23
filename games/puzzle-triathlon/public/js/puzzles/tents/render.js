@@ -30,6 +30,7 @@ const CSS = `
 .tents .door { fill: var(--ink); opacity: .55; }
 .tents .tuft { stroke: var(--leaf); stroke-width: 1.5; stroke-linecap: round; fill: none; opacity: .7; }
 .tents .mark { fill: transparent; pointer-events: none; }
+.tents .mark.basis { stroke: var(--hint); stroke-width: 2; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
 .tents .mark.recommended { fill: var(--hint-fill); stroke: var(--hint); stroke-width: 3; }
 .tents.solved .bg { stroke: var(--accent-strong); }
 `;
@@ -138,7 +139,11 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         }
         prevShown = shown.slice();
         const highlight = new Set(decoration.highlight ?? []);
-        marks.forEach((mark, i) => mark.classList.toggle('recommended', highlight.has(i)));
+        const basis = new Set((decoration.highlight ?? []).filter(x => x?.k === 'basis').map(x => x.i));
+        marks.forEach((mark, i) => {
+            mark.classList.toggle('recommended', highlight.has(i));
+            mark.classList.toggle('basis', basis.has(i));
+        });
         root.classList.toggle('solved', Boolean(decoration.solved));
     };
 
