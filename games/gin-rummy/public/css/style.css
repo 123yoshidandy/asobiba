@@ -324,6 +324,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .hand .card.gap { margin-left: 6px; }
 .hand .card.melded::after { content: ''; position: absolute; left: 4cqw; right: 4cqw; bottom: 3cqw; height: 5cqw; border-radius: 3cqw; background: var(--accent); opacity: .85; }
 .hand .card.taken { opacity: .6; }
+.hand .card.unlayable { opacity: .45; }
+.hand .card.layable { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18), 0 0 0 2px #4fb3ff, 0 0 10px rgba(79, 179, 255, .7); }
 .hand .card.picked { transform: translateY(-7px); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18), 0 0 0 3px var(--gold), 0 6px 12px rgba(0, 0, 0, .5); }
 .hand .card.fresh::after { content: ''; position: absolute; right: 5cqw; top: 5cqw; width: 14cqw; height: 14cqw; border-radius: 50%; background: #4fb3ff; box-shadow: 0 0 0 2px #fff; }
 
@@ -369,6 +371,7 @@ dialog h2:focus-visible { outline: none; }
 .mini-group { display: inline-flex; gap: 2px; }
 .mini-group.dead { opacity: .65; }
 .mini-hand .card { --cw: 24px; --ch: 33px; border-radius: 3px; }
+.mini-hand .card.laid { box-shadow: 0 0 0 2px #4fb3ff; }
 .r-zero { margin-left: auto; }
 .r-minus { margin-left: auto; color: #ff9a8a; font-weight: 800; font-size: 14px; }
 .r-minus + .r-score, .r-plus + .r-score { margin-left: 0; }
