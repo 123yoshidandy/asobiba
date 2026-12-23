@@ -20,6 +20,7 @@ web-games のオンライン対戦のあるゲームに共通の、オンライ�
   - `cpu-takes-over.js`: `cpuTakesOver({ isOver, cpuLevel })`。抜けた席を CPU が引き継ぐ `onPlayerGone` を作る（「CPU の引き継ぎ」の節）
   - `stats.js` / `dynamo-stats-store.js` / `stats-handler.js` / `play-history.js`: 利用者ごとの記録・履歴・お気に入り（「利用者ごとの記録」の節）
   - `testing.js`: テストの道具（メモリの保存先、時刻・乱数の固定、N人分の接続）
+  - `random.js`: `testing.js` が使う乱数（中身は packages/random の本体）
 - `client/`: 画面側（各ゲームの `public/js/netplay/` に写す。`public/js` がなければ `js/netplay/`）
   - `netplay-client.js`: 本体（普通の `<script>` で読むと `window.NetplayClient` になる）
   - `netplay-client.mjs`: ES モジュールから使うための入口
