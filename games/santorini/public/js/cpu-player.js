@@ -8,6 +8,7 @@
  * - ふつう：相手（3人では次の人）の応手まで読む
  * - つよい：ふつうと同じ読みで、揺れをなくし、応手の枝を広く読む
  * - やさしい：通る操作からほぼ無作為に選ぶ（1手ごとに15%だけ、ふつうの手）
+ * - ふつうには見落としがある（ときどき応手を読まず、次の人がすぐ勝てない番から無作為に選ぶ。ヒントは見落とさない）
  * - ふつう・つよいは、すぐ勝てる手は見逃さない
  * - 置く番は、1人ずつ、中央に近く相手に近いマスを選ぶ
  * - 打ち切りは時間ではなく、調べる局面の数（NODE_LIMIT。自分の番と応手の読みの合計）で決める（端末の速さで手が変わらないように）。
@@ -20,7 +21,8 @@ import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
     easy: { random: true, sensible: 0.15 }, // 通る手からほぼ無作為に選ぶ。sensible の確率でだけ、ふつうの手
-    normal: { depth: 2, noise: 0.4, sloppy: 0 },
+    // slip：相手の応手を読まずに、通る番から無作為に選ぶ割合。次の人がすぐ勝てる番は避ける
+    normal: { depth: 2, noise: 0.4, sloppy: 0, slip: 0.65 },
     strong: { depth: 2, noise: 0, sloppy: 0, replyNodes: 300 },
     random: { random: true } // 通る手からでたらめに選ぶ（強さを測る比較用）
 };
@@ -155,6 +157,21 @@ function choosePlacement(game, random, profile) {
     return [scored[0].step];
 }
 
+// 見落とした番：無作為に選ぶ。次の人がすぐ勝てる番は避ける
+function oversight(turns, seat, random) {
+    const losing = ({ state }) => {
+        if (state.result) return state.result.winner !== seat;
+        if (state.phase !== 'turn') return false;
+        return enumerateTurns(state, { maxNodes: REPLY_NODES }).some(t => t.state.result?.winner === state.current);
+    };
+    const rest = [...turns];
+    while (rest.length) {
+        const [picked] = rest.splice(Math.floor(random() * rest.length), 1);
+        if (!losing(picked)) return picked;
+    }
+    return turns[0];
+}
+
 // 手番の操作の列を選ぶ
 export function chooseCpuTurn(game, seat = game.current, profile = PROFILES.normal, { nodeLimit = NODE_LIMIT, deadline = Date.now() + TIME_LIMIT_MS, stats = null } = {}) {
     const s = game.state;
@@ -165,7 +182,7 @@ export function chooseCpuTurn(game, seat = game.current, profile = PROFILES.norm
             const steps = game.legalSteps();
             return [steps[Math.floor(random() * steps.length)]];
         }
-        profile = PROFILES.normal;
+        profile = { ...PROFILES.normal, slip: 0 };
     }
     if (s.phase === 'place') return choosePlacement(game, random, profile);
     const ctx = { nodes: 0, nodeLimit, deadline };
@@ -188,6 +205,8 @@ function chooseWithin(game, seat, profile, random, ctx) {
     if (turns.length === 0) return [game.legalSteps()[0]];
     const winning = turns.find(t => t.state.result?.winner === seat);
     if (winning) return winning.steps;
+    // 見落とし。すぐ勝てる番は、上で必ず選んでいる
+    if (profile.slip && random() < profile.slip) return oversight(turns, seat, random).steps;
     let scored = turns.map(t => ({ ...t, score: evaluate(t.state, seat, !!profile.naive) }));
     if ((profile.depth ?? 2) >= 2) scored = readReplies(scored, seat, ctx, profile.replyNodes ?? REPLY_NODES);
     const noisy = scored
@@ -254,7 +273,7 @@ function readReplies(scored, seat, ctx, replyNodes = REPLY_NODES) {
 // CPU の手番を最後まで進める（オンライン対戦・CPU 同士の対戦用）。選んだ列が通らなければ、通る操作を順に試す
 // 人の席のおすすめの1歩（ヒント）。CPU（既定はふつう）が考えた番の最初の1歩。画面に出すだけで、記録には入れない
 // profile は、テストで読みを浅くして速く回すためのもの（画面では渡さない）
-export function suggest(game, seat, profile = PROFILES.normal) {
+export function suggest(game, seat, profile = { ...PROFILES.normal, slip: 0 }) {
     if (game.isOver() || seat !== game.current) return null;
     return chooseCpuTurn(game, seat, profile)[0] ?? game.legalSteps()[0] ?? null;
 }
