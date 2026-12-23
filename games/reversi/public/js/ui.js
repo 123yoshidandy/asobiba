@@ -13,6 +13,7 @@ import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, stoneSvg, COLOR_NAME } from './art.js';
 import { pic } from './help-pictures.js';
 import { reviewMoves, reviewView, rivalFlips, passedSeat } from './review.js';
+import { blockedReason } from './game-view.js';
 import { RULES } from './game.js';
 import { music } from './music.js';
 import { BLIND_LABELS, normalizeBlind, blindChoices, nextBlind, activeBlind, stoneVisible } from './blind.js';
@@ -295,6 +296,7 @@ class UI {
         if (!this.myTurn()) return;
         if (!this.view.moves.includes(sq)) {
             music.play('error');
+            this.toast(blockedReason(this.view, sq, { hidden: this.blindNow(this.view) !== 'off' }));
             return;
         }
         this.hintSq = null;
@@ -551,7 +553,7 @@ class UI {
                 : v.winner === v.you ? 'あなたの勝ち' : this.controller?.isOnline ? `${this.nameOf(v.winner)}の勝ち` : 'CPU の勝ち';
         $('#result-title').textContent = title;
         const { black, white, empty } = v.counts;
-        $('#result-text').innerHTML = `<span class="score">${stoneSvg(1)}${black}</span><span class="score">${stoneSvg(2)}${white}</span>${empty ? `<small>空き ${empty}</small>` : ''}${v.misere ? '<small>ミゼール：少ない方が勝ち</small>' : ''}`;
+        $('#result-text').innerHTML = `<span class="score">${stoneSvg(1)}${black}</span><span class="score">${stoneSvg(2)}${white}</span>${empty ? `<small>空き ${empty}（どちらも置けないので終わり）</small>` : ''}${v.misere ? '<small>ミゼール：少ない方が勝ち</small>' : ''}`;
         $('#result').showModal();
     }
 

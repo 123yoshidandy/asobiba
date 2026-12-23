@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { sqOf, sqName, legalMoves, colorOf, BLACK } from '../public/js/rules.js';
+import { sqOf, sqName, legalMoves, colorOf, BLACK, HOLE } from '../public/js/rules.js';
+import { blockedReason } from '../public/js/game-view.js';
 import { createRandom } from '../public/js/random.js';
 import { players, newGame, setPosition, snapshot } from './helpers.js';
 
@@ -188,5 +189,16 @@ describe('記録からの再現', () => {
 
     it('記録にない操作が混じると、再現できないことを知らせる', () => {
         expect(() => Game.replay(players([false, false]), {}, [{ playerId: 0, command: move('a1') }])).toThrow();
+    });
+});
+
+describe('置けないマスを押したときの知らせ', () => {
+    const view = { board: [0, BLACK, HOLE] };
+
+    it('穴・石・空きでわけが違い、目隠しでは石があるかを言わない', () => {
+        expect(blockedReason(view, 0)).toBe('相手の石をはさめるマスに置けます');
+        expect(blockedReason(view, 1)).toBe('そこには石があります');
+        expect(blockedReason(view, 1, { hidden: true })).toBe('相手の石をはさめるマスに置けます');
+        expect(blockedReason(view, 2)).toBe('そこは穴です');
     });
 });
