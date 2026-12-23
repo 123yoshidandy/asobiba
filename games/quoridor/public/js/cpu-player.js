@@ -4,7 +4,8 @@
  * - ゲームの乱数は使わない。判断の揺れには、シードと手数と席から作った別の乱数を使う（記録の再現がずれないように）
  * - 局面の値打ち＝相手（4人では一番ゴールに近い相手）の最短の歩数 − 自分の最短の歩数 ＋ 残りの壁の差 × 壁の値打ち
  * - 候補の手は、駒の動ける先と、相手の最短の道を切る壁だけ（ほかの壁は、その場では誰の歩数も変えない）
- * - ふつう：次の手番の人の応手まで2手を読む（応手は、その人にとって一番良い手とみなす）
+ * - ふつう：次の手番の人の応手まで2手を読む（応手は、その人にとって一番良い手とみなす）。ときどき見落とす
+ *   （壁を置かず、次の人がすぐ勝てない所へ駒を無作為に動かす。自分がすぐ勝てるときは勝つ。ヒントは見落とさない）
  *   やさしい：85% は通る手からでたらめに選び、残りの15% だけ自分の1手を読んで選ぶ
  *   つよい：ふつうと同じ2手読みで、揺れをなくし、残りの壁の値打ちを高めに見る
  * - どれも（でたらめに選ぶときを除いて）、すぐ勝てる手は見逃さない。前に出た局面へ戻る手は少し下げる
@@ -17,7 +18,8 @@ import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
     easy: { depth: 1, noise: 1.2, sloppy: 0.3, wallValue: 1.1, randomRate: 0.85 },
-    normal: { depth: 2, noise: 0.3, sloppy: 0, wallValue: 0.45 },
+    // slip：壁を置かず、次の人がすぐ勝てない所へ駒を無作為に動かす割合
+    normal: { depth: 2, noise: 0.3, sloppy: 0, wallValue: 0.45, slip: 0.12 },
     strong: { depth: 2, noise: 0, sloppy: 0, wallValue: 1.4 }, // 壁をよく使い、残りの壁を持つ値打ちを高く見る
     random: { random: true } // 通る手からでたらめに選ぶ（強さを測る比較用）
 };
@@ -161,6 +163,11 @@ export function chooseCpuCommand(game, seat = game.current, profile = PROFILES.n
     // すぐ勝てる手は必ず選ぶ
     const winning = scored.find(x => x.next.result?.winner === seat);
     if (winning) return winning.action;
+    // 見落とし
+    if (profile.slip && random() < profile.slip) {
+        const safe = scored.filter(x => x.action.type === 'move' && x.score > -WIN / 2);
+        if (safe.length) return strip(safe[Math.floor(random() * safe.length)].action);
+    }
     // 前に出た局面へ戻る手は少し下げる（堂々巡りしないように）
     for (const x of scored) {
         const seen = game.positions?.[positionKey(x.next)] ?? 0;
@@ -192,9 +199,9 @@ export function runCpuStep(game, seat = game.current, profile = PROFILES.normal)
     return game.legalActions().some(a => game.applyCommand(seat, a));
 }
 
-// ヒント：人の番に、CPU が選ぶ手を返す（ふつうの読みで、揺れを入れない）。コリドールに隠れた情報はない
+// ヒント：人の番に、CPU が選ぶ手を返す（ふつうの読みで、揺れも見落としも入れない）。コリドールに隠れた情報はない
 // 状態は変えず、ゲームの乱数も使わないので、記録の再現に影響しない
-const HINT_PROFILE = { ...PROFILES.normal, noise: 0 };
+const HINT_PROFILE = { ...PROFILES.normal, noise: 0, slip: 0 };
 export function suggest(game, seat) {
     if (game.isOver() || game.current !== seat) return null;
     return chooseCpuCommand(game, seat, HINT_PROFILE);
