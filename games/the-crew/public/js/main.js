@@ -4,8 +4,8 @@
  */
 
 import LocalGameController from './game-controller.js';
-import { MISSIONS, SPECIAL_TEXT, COMM_TEXT, ASSIGN_TEXT, TOKEN_NAMES, parseCard, handoverAllowed } from './missions.js';
-import { commPosition, answerText } from './game.js';
+import { MISSIONS, SPECIAL_TEXT, COMM_TEXT, ASSIGN_TEXT, TOKEN_NAMES, SUIT_NAMES, parseCard, handoverAllowed } from './missions.js';
+import { commPosition, answerText, cardText } from './game.js';
 import { CPU_HELP } from './cpu.js';
 import * as storage from './storage.js';
 import { music } from './music.js';
@@ -29,7 +29,8 @@ const app = {
     controller: null,
     view: null,
     selected: null,   // 選んでいるカード
-    mode: null,       // 'comm'（通信するカードを選んでいる）
+    mode: null,       // 'comm'（通信するカードを選んでいる。ローカルはその間 CPU を止める）
+    reserve: null,    // 通信の予約（画面だけが持つ）。ローカルは true、オンラインは { card, sent }
     prepSel: [],      // 準備で選んでいるもの（トークン・課題・人）
     hint: null,       // ヒントのおすすめの手（場面が変わったら消す）
     sending: false,   // 自分の操作を送っている間（効果音は送った操作で決める）
@@ -173,6 +174,8 @@ function beginGame(controller) {
     app.view = null;
     app.anim.key = null;
     app.anim.collected = null;
+    app.mode = null; // 前の対戦の通信の選びかけは捨てる（止めた対戦は動かさない）
+    app.reserve = null;
     resetSelection();
     if ($('#result-dialog').open) $('#result-dialog').close();
     app.controller = controller;
@@ -201,6 +204,8 @@ const online = new NetplayLobby({
     },
     onExit: () => {
         app.controller = null;
+        app.mode = null;
+        app.reserve = null;
         for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
         showScene('title');
     }
@@ -210,6 +215,9 @@ app.online = online;
 function goHome() {
     // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
     if (app.controller?.isOnline) return online.confirmLeave();
+    app.mode = null;
+    app.reserve = null;
+    app.controller?.resume();
     app.controller?.stop();
     app.controller = null;
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
@@ -217,9 +225,11 @@ function goHome() {
 }
 
 function resetSelection() {
+    const choosing = app.mode === 'comm';
     app.selected = null;
     app.mode = null;
     app.prepSel = [];
+    if (choosing) releaseComm();
 }
 
 // ローカル対戦（人1人と CPU）の結果を、ログインしている人の記録に送る。オンライン対戦はサーバーが記録する
@@ -253,7 +263,8 @@ function update() {
     const view = app.controller.getView();
     if (previous && view.commandCount !== previous.commandCount) {
         // 自分の操作で場面が変わったら、選んでいたものを捨てる
-        const keepComm = app.mode === 'comm' && view.options?.communicate;
+        const plan = app.controller.isOnline ? commPlan(view) : null; // オンラインは、トリックの途中も選び続けられる
+        const keepComm = app.mode === 'comm' && (view.options?.communicate || (plan && !plan.reason));
         if (!keepComm) resetSelection();
         app.hint = null;
         // ほかの人が動いて自分の番になったら知らせる（CPU の手ごとには鳴らさない）
@@ -265,11 +276,61 @@ function update() {
         music.play(view.result.success ? 'win' : 'lose');
         setTimeout(showResult, 1500);
     }
+    if (view.result) app.mode = null;
     // 描き直す前に位置を測り、描いたあとで動かす
     const before = measure(previous);
+    applyReserve(view);
     app.view = view;
     render(view);
     animate(before, previous, view, app.anim);
+}
+
+// ===== 通信の予約 =====
+
+// 通信のボタンの状態。出さないときは null。now: 今すぐ送れる / reason: 押せない理由
+function commPlan(view) {
+    if (view.result || view.passing || (view.phase !== 'play' && view.phase !== 'prep')) return null;
+    const me = view.viewer;
+    const player = view.players[me];
+    if (!player || player.jarvis || view.comms[me]) return null;
+    if (view.silenced === me) return { reason: '通信不可' };
+    const next = view.trickNumber + (view.trick.plays.length ? 1 : 0);
+    if (next > view.totalTricks) return null;
+    const from = MISSIONS[view.mission].comm?.from;
+    if (from && next < from) return { reason: `通信は${from}トリック目から` };
+    if (!view.hand.some(card => commPosition(view.hand, card))) return null;
+    return { now: !!view.options?.communicate };
+}
+
+const commCards = view => view.options?.communicate?.map(c => c.card) ?? view.hand.filter(card => commPosition(view.hand, card));
+
+// 予約があって送れるようになったら、ローカルは CPU を止めて選んでもらい、オンラインは選んでおいた札を送る
+function applyReserve(view) {
+    if (!app.reserve) return;
+    const online = app.controller.isOnline;
+    if (view.result || view.comms[view.viewer] || (online && !view.hand.includes(app.reserve.card))) {
+        app.reserve = null;
+        return;
+    }
+    if (!commPlan(view)?.now) return;
+    if (!online) {
+        app.reserve = null;
+        app.selected = null;
+        app.mode = 'comm';
+        app.controller.pause();
+        return;
+    }
+    const { card } = app.reserve;
+    if (!view.options.communicate.some(c => c.card === card)) app.reserve = null;
+    else if (app.reserve.sent !== view.commandCount) {
+        app.reserve.sent = view.commandCount;
+        send({ type: 'communicate', card });
+    }
+}
+
+// 通信を選び終えた（やめた）ら、CPU を動かす
+function releaseComm() {
+    if (!document.querySelector('dialog[open]')) app.controller?.resume();
 }
 
 const isLandscape = () => window.innerWidth > window.innerHeight && window.innerHeight < 600;
@@ -452,17 +513,18 @@ function renderTable(view) {
     const n = view.players.length;
     const showLast = view.trick.plays.length === 0 && view.lastTrick;
     const trick = showLast ? view.lastTrick : view.trick;
+    const ended = !!view.result && trick.plays.length === n; // 終局は最後のトリックが場に残る
     // 取った人へ集めたトリックは、薄く残す
     const collected = showLast && Motion.enabled() && app.anim.collected === trickKey(trick) ? 'collected' : '';
     const slots = [];
     for (let i = 0; i < n; i++) {
         const seat = (trick.leader + i) % n;
         const play = trick.plays.find(p => p.seat === seat);
-        const win = showLast && trick.winner === seat;
+        const win = (showLast && trick.winner === seat) || (ended && view.lastTrick?.winner === seat);
         slots.push(`<div class="trick-slot${win ? ' win' : ''}">${play ? cardHtml(play.card, collected) : '<span class="placeholder"></span>'}<span class="who">${escapeHtml(name(view, seat))}</span></div>`);
     }
     let note = '';
-    if (showLast) note = `${escapeHtml(name(view, trick.winner))}が取りました`;
+    if (showLast || (ended && view.lastTrick)) note = `${escapeHtml(name(view, view.lastTrick.winner))}が取りました`;
     else if (view.trick.plays.length === 0 && view.phase === 'play') note = `${escapeHtml(name(view, view.trick.leader))}から`;
     setTableHtml(`<div class="trick${showLast ? ' past' : ''}">${slots.join('')}</div><div class="table-note">${note}</div>`);
 }
@@ -534,7 +596,8 @@ function prepHtml(view) {
             const first = app.prepSel[0];
             const title = first === undefined ? '最初の4トリックを取る人を選んでください' : `最後のトリックを取る人を選んでください<small>最初の4トリック：${escapeHtml(name(view, first))}</small>`;
             const seats = all.filter(s => s !== first);
-            return `<div class="prep"><div class="prep-title">${title}</div>${answersHtml(view, view.lastAnswers?.answers)}${seatButtons(view, seats, 'role')}</div>`;
+            const redo = first === undefined ? '' : '<div class="prep-buttons"><button type="button" class="btn btn-plain small" data-prep="redo-role">選び直す</button></div>';
+            return `<div class="prep"><div class="prep-title">${title}</div>${answersHtml(view, view.lastAnswers?.answers)}${seatButtons(view, seats, 'role')}${redo}</div>`;
         }
         case 'handover': {
             if (!mine) return `<div class="prep"><div class="prep-title">課題を渡すか決めています</div><div class="table-note">${waitName}が決めています</div></div>`;
@@ -571,14 +634,14 @@ function renderStatus(view) {
     let mine = false;
     if (view.result) {
         text = view.result.success ? 'ミッション成功！' : `ミッション失敗：${view.result.reason}`;
+    } else if (app.mode === 'comm') {
+        text = '通信するカードを選んでください';
+        mine = true;
     } else if (view.passing) {
         mine = view.current === view.viewer;
         text = mine ? `${view.passing.direction === 1 ? '左' : '右'}の人へ渡すカードを選んでください（ロケット以外）` : '渡すカードを選んでいます';
     } else if (view.phase === 'play') {
-        if (app.mode === 'comm') {
-            text = '通信するカードを選んでください';
-            mine = true;
-        } else if (view.options?.play) {
+        if (view.options?.play) {
             mine = true;
             text = view.options.play.seat === view.viewer ? 'あなたの番：カードを出してください' : 'JARVIS のカードを選んでください';
         } else {
@@ -588,6 +651,8 @@ function renderStatus(view) {
         mine = view.current === view.viewer;
         text = mine ? 'あなたが決める番です' : '準備をしています';
     }
+    const swap = view.result ? null : view.exchanged;
+    if (swap) text += `（${cardText(swap.out)}を渡し、${cardText(swap.in)}を受け取った）`;
     status.textContent = text;
     status.classList.toggle('mine', mine);
 }
@@ -595,6 +660,7 @@ function renderStatus(view) {
 // 下に並べるカード（JARVIS の番で自分が指揮官なら JARVIS の表のカード）
 function handCards(view) {
     if (!view) return [];
+    if (app.mode === 'comm') return view.hand;
     if (view.options?.play && view.options.play.seat !== view.viewer) return view.jarvis.map(x => x.up).filter(Boolean);
     return view.hand;
 }
@@ -609,7 +675,7 @@ function renderMe(view) {
     const cards = handCards(view);
     // 出せないカードを暗くする
     let enabled;
-    if (app.mode === 'comm') enabled = new Set((view.options?.communicate ?? []).map(c => c.card));
+    if (app.mode === 'comm') enabled = new Set(commCards(view));
     else if (view.passing) enabled = new Set(view.passing && view.current === seat ? view.hand.filter(c => !c.startsWith('rocket')) : view.hand);
     else if (view.options?.play) enabled = new Set(view.options.play.cards);
     else if (view.phase === 'play' && view.trick.plays.length && !view.trick.plays.some(x => x.seat === seat)) {
@@ -638,24 +704,25 @@ function renderActions(view) {
     const buttons = [];
     if (view.result) {
         buttons.push('<button type="button" class="btn btn-primary" data-action="result">結果を見る</button>');
+    } else if (app.mode === 'comm') {
+        const now = !!view.options?.communicate;
+        const ok = commCards(view).includes(app.selected);
+        buttons.push(`<button type="button" class="btn btn-primary" data-act="send-comm"${ok ? '' : ' disabled'}>${now ? '通信する' : '次のトリックの前に通信する'}</button>`);
+        buttons.push('<button type="button" class="btn btn-plain" data-act="cancel-comm">やめる</button>');
     } else if (view.passing) {
         if (view.current === view.viewer) {
             const ok = app.selected && !app.selected.startsWith('rocket');
             buttons.push(`<button type="button" class="btn btn-primary" data-act="pass"${ok ? '' : ' disabled'}>渡す</button>`);
         }
-    } else if (view.phase === 'play') {
-        if (app.mode === 'comm') {
-            const ok = (view.options?.communicate ?? []).some(c => c.card === app.selected);
-            buttons.push(`<button type="button" class="btn btn-primary" data-act="send-comm"${ok ? '' : ' disabled'}>通信する</button>`);
-            buttons.push('<button type="button" class="btn btn-plain" data-act="cancel-comm">やめる</button>');
-        } else {
-            if (view.options?.play) {
-                const ok = view.options.play.cards.includes(app.selected);
-                buttons.push(`<button type="button" class="btn btn-primary" data-act="play"${ok ? '' : ' disabled'}>出す</button>`);
-            }
-            if (view.options?.communicate) buttons.push('<button type="button" class="btn btn-secondary" data-act="comm">通信</button>');
-            if (view.options?.distress) buttons.push('<button type="button" class="btn btn-warn" data-act="distress">遭難信号</button>');
+    } else {
+        if (view.phase === 'play' && view.options?.play) {
+            const ok = view.options.play.cards.includes(app.selected);
+            buttons.push(`<button type="button" class="btn btn-primary" data-act="play"${ok ? '' : ' disabled'}>出す</button>`);
         }
+        const comm = commPlan(view);
+        if (comm?.reason) buttons.push(`<button type="button" class="btn btn-secondary" disabled>${comm.reason}</button>`);
+        else if (comm) buttons.push(`<button type="button" class="btn btn-secondary" data-act="comm">${app.reserve ? '通信の予約を取り消す' : '通信'}</button>`);
+        if (view.phase === 'play' && view.options?.distress) buttons.push('<button type="button" class="btn btn-warn" data-act="distress">遭難信号</button>');
     }
     actions.innerHTML = buttons.join('');
 }
@@ -689,7 +756,11 @@ function onPlayClick(event) {
     const handCard = target.closest('.card[data-hand]');
     if (handCard) {
         const card = handCard.dataset.card;
-        if (handCard.classList.contains('dim')) return;
+        if (handCard.classList.contains('dim')) {
+            const reason = dimReason(view, card);
+            if (reason) $('#status').textContent = reason;
+            return;
+        }
         if (app.mode === 'comm' || view.passing) {
             app.selected = app.selected === card ? null : card;
             music.play(app.selected ? 'select' : 'cancel');
@@ -743,15 +814,31 @@ function onPlayClick(event) {
         const index = app.prepSel[0];
         return send({ type: 'handover', from: view.tasks[index].owner, to: Number(data.handover), task: index });
     }
+    if (data.prep === 'redo-role') {
+        app.prepSel = [];
+        music.play('cancel');
+        render(view);
+        return;
+    }
     if (data.prep === 'skip') return send({ type: 'skip' });
     if (data.prep === 'swapTokens') return send({ type: 'swapTokens', a: app.prepSel[0], b: app.prepSel[1] });
     if (data.prep === 'moveToken') return send({ type: 'moveToken', from: app.prepSel[0], to: app.prepSel[1] });
     if (data.act === 'play' && app.selected) return send({ type: 'play', card: app.selected });
     if (data.act === 'pass' && app.selected) return send({ type: 'passCard', card: app.selected });
     if (data.act === 'comm') {
-        music.play('select');
-        app.mode = 'comm';
-        app.selected = null;
+        const online = app.controller.isOnline;
+        if (app.reserve) {
+            music.play('cancel');
+            app.reserve = null;
+        } else if (!online && !commPlan(view)?.now) {
+            music.play('select');
+            app.reserve = true;
+        } else {
+            music.play('select');
+            app.mode = 'comm';
+            app.selected = null;
+            app.controller.pause();
+        }
         render(view);
         return;
     }
@@ -763,10 +850,22 @@ function onPlayClick(event) {
     }
     if (data.act === 'send-comm' && app.selected) {
         const card = app.selected;
+        const now = !!view.options?.communicate;
         resetSelection();
-        return send({ type: 'communicate', card });
+        if (now) return send({ type: 'communicate', card });
+        app.reserve = { card, sent: null };
+        render(view);
+        return;
     }
     if (data.act === 'distress') openDialog($('#distress-dialog'));
+}
+
+// 薄いカードを押したときの理由
+function dimReason(view, card) {
+    if (app.mode === 'comm') return 'その色で一番上・唯一・一番下のカードだけ通信できます';
+    if (view.passing) return card.startsWith('rocket') ? 'ロケットは渡せません' : '';
+    const led = view.trick.plays[0] && parseCard(view.trick.plays[0].card).suit;
+    return led ? `${SUIT_NAMES[led]}が出ているので、${SUIT_NAMES[led]}を出します` : '';
 }
 
 function openDialog(dialog) {
@@ -775,7 +874,7 @@ function openDialog(dialog) {
 }
 
 function onDialogClose() {
-    if (!document.querySelector('dialog[open]')) app.controller?.resume();
+    if (!document.querySelector('dialog[open]') && app.mode !== 'comm') app.controller?.resume();
 }
 
 function openLog() {
