@@ -17,7 +17,8 @@ import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 export { CPU_LEVELS };
 export const LEVELS = {
     easy: { sensible: 0.12, noise: 0 },
-    normal: { noise: 3 },
+    // slip：読みの点を使わず、相手にすぐ勝たれない所へ無作為に置く割合
+    normal: { noise: 3, slip: 0.5 },
     strong: { iterations: 40000 }
 };
 // 旧い強さの id を今の3段階に読み替える。知らない id は ふつう
@@ -58,6 +59,11 @@ export function chooseMove(view, level = 'normal') {
     }
     const { scored } = think(view, 'normal');
     if (!scored.length) return view.moves[0];
+    // 見落とし（やさしいの読む手には入れない）。大盤が取れるときは取り、相手にすぐ取られない所から無作為に
+    if (level === 'normal' && opt.slip && !scored.some(s => s.score > 50000) && random() < opt.slip) {
+        const safe = scored.filter(s => s.score > -50000);
+        if (safe.length) return safe[Math.floor(random() * safe.length)].sq;
+    }
     let best = null;
     let bestScore = -Infinity;
     const noise = level === 'easy' ? LEVELS.normal.noise : opt.noise;
