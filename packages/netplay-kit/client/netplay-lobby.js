@@ -419,18 +419,7 @@ export class NetplayLobby {
         if (!this.available) return false;
         const invited = NetplayClient.inviteRoomCode();
         const session = this.connect().net.session;
-        if (session && (!invited || invited === session.roomCode)) {
-            this.showWait('前回の部屋に戻っています…');
-            this.pending = 'resume';
-            const controller = this.controller;
-            try {
-                await controller.net.resume();
-                return this.controller === controller;
-            } catch {
-                if (this.controller === controller) this.close(); // やめたあとに失敗が届いても、何もしない
-                return false;
-            }
-        }
+        if (session && !session.leaving && (!invited || invited === session.roomCode)) return this.resumeSaved({ boot: true });
         if (invited) {
             this.open({ roomCode: invited, invited: true });
             if (this.savedName()) await this.join();
@@ -439,11 +428,46 @@ export class NetplayLobby {
         return false;
     }
 
+    // 保存した参加情報で、前の部屋に戻るのを試す。戻れたら true
+    // boot: 起動時（戻れなければ何も出さない。席を外されたときだけ、入口に理由を出す）。「オンラインで遊ぶ」からは、戻れなければ入口を出す
+    async resumeSaved({ boot = false } = {}) {
+        const controller = this.connect();
+        this.showWait('前回の部屋に戻っています…');
+        this.pending = 'resume';
+        try {
+            await controller.net.enterSavedRoom();
+            return this.controller === controller;
+        } catch (error) {
+            if (this.controller !== controller) return false; // やめた（閉じた）あとに届いた失敗
+            this.close();
+            const removed = ['seat_taken', 'removed'].includes(error.code);
+            if (boot && !removed) return false;
+            const refused = error.fromServer && !['busy', 'internal'].includes(error.code);
+            if (refused && !removed) {
+                this.open({ resume: false }); // もう終わった部屋（参加情報は NetplayClient が消した）
+                return false;
+            }
+            // 通信の失敗なら参加情報を残す。上書きしないように部屋は自動で作らず、ひとりでに戻りもしない
+            this.connect().net.autoRejoin = false;
+            this.open({ resume: false, autoCreate: false });
+            this.showMessage(refused ? errorText(error) : `前の部屋に戻れませんでした（${errorText(error)}）`);
+            return false;
+        }
+    }
+
     // 入口（名前・部屋を作る・参加できる部屋の一覧）を出す。部屋はすべて公開で、部屋番号は画面に出さない
     // 待っている部屋がなく、名前がわかれば、そのまま部屋を作る（名前がなければ入口のまま）
     // invited: 招待URLの部屋に入る画面（名前と「参加する」「戻る」だけ）
-    open({ roomCode = null, invited = false } = {}) {
+    // resume: 前の部屋の参加情報があれば、先にそこへ戻るのを試す
+    open({ roomCode = null, invited = false, resume = true, autoCreate = true } = {}) {
         if (!this.available) return;
+        if (resume && !invited) {
+            const session = this.connect().net.session;
+            if (session && !session.leaving) {
+                this.resumeSaved();
+                return;
+            }
+        }
         this.mount();
         this.invitedCode = invited ? roomCode : null;
         this.ref('name').value = this.savedName();
@@ -454,7 +478,7 @@ export class NetplayLobby {
         this.ref('join-row').hidden = !invited;
         this.show('menu');
         if (invited && !this.savedName()) this.ref('name').focus();
-        if (!invited) this.findRooms({ autoCreate: true });
+        if (!invited) this.findRooms({ autoCreate });
     }
 
     // 結果の「もう一度」：ロビーを出す（ホストが「ゲーム開始」で再戦する）
@@ -475,7 +499,8 @@ export class NetplayLobby {
     // 部屋を出て、オンライン対戦を終える
     leave() {
         const net = this.controller?.net;
-        if (net && (net.isInRoom() || net.session)) net.leave();
+        // 部屋を作る・入る返事を待つ間の「やめる」では、保存してある前の部屋からは退出しない
+        if (net && (net.isInRoom() || (net.session && !this.pending))) net.leave();
         else net?.close();
         this.close();
         this.callbacks.onExit();
@@ -515,7 +540,8 @@ export class NetplayLobby {
         controller.net.on('lobby', (lobby) => { if (current()) this.onLobby(lobby); });
         controller.net.on('gameChanged', ({ game }) => { if (current()) this.moveToGame(game); });
         // 切断している間に席が CPU に替わった：理由は error で出したので、ここでは出る（盤面を止めたまま残さない）
-        controller.net.on('seatTaken', () => { if (current()) { this.close(); this.callbacks.onExit(); } });
+        // （前の部屋に戻る途中なら、resumeSaved が入口に理由を出す）
+        controller.net.on('seatTaken', () => { if (current() && this.pending !== 'resume') { this.close(); this.callbacks.onExit(); } });
         // 切れている間に部屋がなくなった：同じく、理由を出したあと部屋の画面を閉じる
         controller.net.on('roomLost', () => { if (current()) { this.close(); this.callbacks.onExit(); } });
         controller.net.on('connection', (connected) => {
@@ -531,10 +557,10 @@ export class NetplayLobby {
             const message = error?.message ?? 'うまくいきませんでした';
             this.takeoverBusy = null;  // CPU に替える操作が断られたら、まだ替えられるなら通知を出し直す
             this.updateTakeover();
+            if (this.pending === 'resume') return; // 前の部屋に戻れなかった知らせは、resumeSaved で扱う
             const pending = this.pending;
             this.pending = null;
             if (this.mode === 'playing') this.callbacks.onError(message);
-            else if (pending === 'resume') this.close();          // 前回の部屋はもうない（参加情報は NetplayClient が消す）
             else if (pending === 'create') {
                 this.show('menu');
                 this.showMessage(message);
@@ -666,7 +692,7 @@ export class NetplayLobby {
             this.pending = null;
             if (error.fromServer) controller.net.setRoomUrl(null);
             // 通信の失敗なら、招待の画面のまま（もう一度試せる）。断られたら、一覧を取り直した入口に戻す
-            this.open(invited && !error.fromServer ? { roomCode, invited: true } : {});
+            this.open(invited && !error.fromServer ? { roomCode, invited: true } : { resume: false });
             this.showMessage(errorText(error));
         }
     }
@@ -740,9 +766,10 @@ export class NetplayLobby {
     }
 
     // 入口の「戻る」。部屋に入っていなければ、一覧を取るための接続を閉じて、入口を閉じるだけ
+    // （前の部屋の参加情報があっても退出せず、残す。次に「オンラインで遊ぶ」を押すと、戻るのを試す）
     closeMenu() {
         const net = this.controller?.net;
-        if (net && (net.isInRoom() || net.session)) {
+        if (net?.isInRoom()) {
             this.leave();
             return;
         }
@@ -804,8 +831,10 @@ export class NetplayLobby {
             if (action === 'back-to-game') this.backToGame();
             if (action === 'close') this.closeMenu();
             if (action === 'cancel') {
-                if (this.controller) this.leave();
-                else this.close();
+                // 前の部屋に戻るのをやめる。退出はせず、参加情報を残す
+                const resuming = this.controller;
+                this.close();
+                if (resuming) this.callbacks.onExit();
             }
         });
         this.root.addEventListener('input', (event) => {

@@ -471,6 +471,49 @@ describe('NetplayLobby：返事を待つ間に「やめる」（#255 N-1）', ()
     });
 });
 
+describe('NetplayLobby：前の部屋の参加情報があるとき（#255 N-2）', () => {
+    let dom;
+    afterEach(() => { dom?.restore(); dom = null; });
+    const session = { roomCode: '7777', token: 'tok', seat: 0, name: 'あお' };
+    const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+    const make = (saved = session) => {
+        dom = installFakeDom({ storage: { 'netplay.name': 'あお', 'test.lobby.saved': JSON.stringify(saved) } });
+        return new NetplayLobby({ title: 'はやとき', game: 'race', serverUrl: 'ws://localhost:1', storageKey: 'test.lobby.saved' });
+    };
+
+    it('開くと先に戻るのを試し、通信の失敗なら、部屋を作らずに入口を出す。「戻る」でも参加情報は消えない', async () => {
+        const lobby = make();
+        lobby.open();
+        expect(lobby.mode).toBe('wait');
+        await waitFor(() => lobby.mode === 'menu');
+        expect(lobby.ref('message').textContent).toContain('前の部屋に戻れませんでした');
+        expect(lobby.controller.net.autoRejoin).toBe(false);
+        lobby.root.querySelector('[data-act="close"]').click();
+        await tick();
+        expect(JSON.parse(localStorage.getItem('test.lobby.saved')).token).toBe('tok');
+    });
+
+    it('戻っている間の「やめる」は、退出せずに閉じる', async () => {
+        const lobby = make();
+        lobby.open();
+        const net = lobby.controller.net;
+        let left = 0;
+        net.leave = () => { left++; };
+        lobby.root.querySelector('[data-act="cancel"]').click();
+        await tick();
+        expect(left).toBe(0);
+        expect(lobby.mode).toBe('closed');
+        expect(localStorage.getItem('test.lobby.saved')).not.toBeNull();
+    });
+
+    it('退出の途中の参加情報では、戻らずに入口を出す', () => {
+        const lobby = make({ ...session, leaving: true });
+        lobby.open();
+        expect(lobby.mode).toBe('menu');
+        lobby.close();
+    });
+});
+
 describe('NetplayLobby のゲームの変更（setGame）', () => {
     // 2〜4人、CPU可、観戦可。設定は level
     const gameA = {
