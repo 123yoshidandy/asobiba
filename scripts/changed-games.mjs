@@ -3,7 +3,7 @@
 // - packages/<部品>/ が変わった → その部品と、それを package.json の依存に書いているか、テスト（test/・tests/）で import しているゲーム・部品
 //   （import は、部品の名前でも、相対パス（../../../packages/<部品>/…）でもよい。選ばれた部品を使うものも、増えなくなるまでたどる）
 //   （test-kit は、依存に書かずに import しているゲームが多いので、import も見る）
-//   （clock・cpu-level・motion・pwa・random・solo-race-kit・storage は、写しを持つゲーム（<部品>.lock.json がある）も流す。写しを通してゲームのテストが本体を使うため）
+//   （clock・cpu-level・motion・pwa・random・review-kit・solo-race-kit・storage は、写しを持つゲーム（<部品>.lock.json がある）も流す。写しを通してゲームのテストが本体を使うため）
 // - ゲームの BGM の曲（sound/bgm.js）が変わった → そのゲームと、曲を検査する packages/sound
 // - 直下の package.json・vitest.base.js が変わった → 全部
 // - server/ が変わった → テストが ../../../server/ を import しているゲーム
@@ -23,7 +23,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 // 写しを持つゲームも流す部品（<部品>.lock.json で見分ける）
 // sound は、ほぼすべてのゲームが写しを持ち、写しの確認（sync.mjs check --all）で足りるので入れない
-const COPIED_PACKAGES = ['clock', 'cpu-level', 'motion', 'pwa', 'random', 'solo-race-kit', 'storage'];
+const COPIED_PACKAGES = ['clock', 'cpu-level', 'motion', 'pwa', 'random', 'review-kit', 'solo-race-kit', 'storage'];
 
 // 変わったら全部流す、直下のファイル（package.json は依存の変更、vitest.base.js は全ゲームの vitest 設定の共通部分）
 const ROOT_ALL = ['package.json', 'vitest.base.js'];

@@ -96,6 +96,7 @@ main への push で、サーバーが読むファイルが変わったときに
         - '!games/*/public/js/sound/**'
         - '!games/*/public/js/help-pictures.js'
         - '!games/*/public/js/help-tabs/help-tabs.js'
+        - '!games/*/public/js/review-kit.js'
         - '!games/*/public/js/stats.js'
         - '!games/*/public/js/pwa.js'
         - '!games/*/public/js/pwa.mjs'

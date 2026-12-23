@@ -24,6 +24,7 @@ import * as random from '../packages/random/scripts/sync.mjs';
 import * as cpuLevel from '../packages/cpu-level/scripts/sync.mjs';
 import * as storage from '../packages/storage/scripts/sync.mjs';
 import * as pwa from '../packages/pwa/scripts/sync.mjs';
+import * as reviewKit from '../packages/review-kit/scripts/sync.mjs';
 import { problems as triathlonEventProblems } from '../games/puzzle-triathlon/scripts/sync-events.mjs';
 import { precacheProblems } from '../packages/pwa/tools/precache.mjs';
 import * as puzzleKit from '../packages/puzzle-kit/scripts/sync.mjs';
@@ -42,6 +43,7 @@ const COPIED_PARTS = [
     { pkg: 'clock', label: '対局時計の写し', sync: clock },
     { pkg: 'random', label: '乱数の写し', sync: random },
     { pkg: 'cpu-level', label: 'CPU の強さの読み替えの写し', sync: cpuLevel },
+    { pkg: 'review-kit', label: '手順の見返しの部品の写し', sync: reviewKit },
     { pkg: 'storage', label: '保存（localStorage）の部品の写し', sync: storage },
     { pkg: 'pwa', label: 'PWA の写し', sync: pwa },
     { pkg: 'puzzle-kit', label: 'パズルの部品の写し', sync: puzzleKit },
