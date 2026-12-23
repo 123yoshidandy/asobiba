@@ -522,6 +522,8 @@ export default class UI {
         this.view = view;
         if (this.hint && this.hint.seq !== view.eventSeq) this.clearHintMarks();
         this.collectLog(view);
+        // 最後の投球を見せ終わる前にホームに戻っても残るように、終わった時点で記録する
+        if (view.over && !this.resultShown) this.recordLocalResult(view);
         const fresh = view.events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = view.eventSeq;
         if (!still) {
@@ -691,7 +693,6 @@ export default class UI {
         // 勝ち（ひとりのときは、終えたこと）なら勝ちの音、引き分けは知らせ、負けなら負けの音
         const won = v.players.length === 1 || (v.winners.includes(v.seat) && v.winners.length === 1);
         music.play(won ? 'win' : v.winners.includes(v.seat) ? 'notify' : 'lose');
-        this.recordLocalResult(v);
         const timer = setTimeout(() => {
             this.resultTimer = null;
             this.showResult();
@@ -709,6 +710,8 @@ export default class UI {
             if (total > loadBest()) saveBest(total);
         }
         if (controller.game.players.filter(p => !p.isCPU).length !== 1) return;
+        if (this.recordedSeed === controller.game.options.seed) return;
+        this.recordedSeed = controller.game.options.seed;
         const outcome = v.players.length === 1 ? null : outcomeFromWinners(v.winners, v.seat, v.players.length);
         recordResult({ game: GAME, id: `${GAME}-${controller.game.options.seed}`, outcome });
     }
