@@ -4,7 +4,7 @@
  *
  * 強さ（読みは engine.js。最短経路の距離の差で評価し、深さと候補の数で打ち切る。時間は使わない）
  * - やさしい：ほとんど空きマスからの無作為（読まない）。1割強だけ、評価の高い手に点の大きな迷いを足して指す
- * - ふつう：1手読み。自分の2つの辺のつながりが一番進む手（相手の道を塞ぐ手も同じ評価で出る）を選び、小さな迷いを足す
+ * - ふつう：1手読み。自分の2つの辺のつながりが一番進む手（相手の道を塞ぐ手も同じ評価で出る）を選び、小さな迷いを足す。ただし、多くの手は読まずに、道の近くのすぐには負けないマスから無作為に選ぶ
  * - つよい：4手読み（自分・相手・自分・相手）。候補は双方の最短経路に近いマスの上位だけ
  *
  * スワップ（ルールがあるとき）
@@ -14,14 +14,15 @@
 
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
-import { analyze, evaluate, WIN } from './engine.js';
-import { RED, SIZE, cellOf, colorOf, legalMoves } from './rules.js';
+import { analyze, candidates, evaluate, WIN } from './engine.js';
+import { RED, SIZE, cellOf, colorOf, legalMoves, isConnected } from './rules.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export { CPU_LEVELS };
 export const LEVELS = {
     easy: { depth: 1, noise: 40, sensible: 0.12 },
-    normal: { depth: 1, noise: 2.5 },
+    // slip：読まずに、道の近くの、すぐには負けないマスから無作為に置く割合
+    normal: { depth: 1, noise: 2.5, slip: 0.85 },
     strong: { depth: 4, rootLimit: 12, breadth: { 4: 12, 3: 8, 2: 6 }, noise: 0 }
 };
 // スワップする1手目の有利さ（赤から見た評価の差）。これ以上なら、後手はスワップする
@@ -71,6 +72,27 @@ export function think(view, level = 'normal') {
     return analyze(view.board, colorOf(view.current, view.redSeat ?? 0), opt);
 }
 
+// color が1手でつなげられるか
+const canConnect = (board, color) => legalMoves(board).some(sq => {
+    const next = [...board];
+    next[sq] = color;
+    return isConnected(next, color);
+});
+
+// 見落とし：読まずに置くマス（読んで置くときは null）。1手で勝てるときは読み、置いた直後に相手がつなげられるマスは選ばない
+function slipMove(view, random) {
+    const color = colorOf(view.current, view.redSeat ?? 0);
+    if (canConnect(view.board, color)) return null;
+    const pool = candidates(Int8Array.from(view.board), color, 40).map(c => c.sq);
+    while (pool.length) {
+        const [sq] = pool.splice(Math.floor(random() * pool.length), 1);
+        const board = [...view.board];
+        board[sq] = color;
+        if (!canConnect(board, 3 - color)) return sq;
+    }
+    return null;
+}
+
 // 置くマス（なければ null）
 export function chooseMove(view, level = 'normal') {
     level = normalizeLevel(level);
@@ -81,6 +103,10 @@ export function chooseMove(view, level = 'normal') {
     if (level === 'easy' && random() >= opt.sensible) {
         // 読まずに、空きマスから無作為に選ぶ
         return view.moves[Math.floor(random() * view.moves.length)];
+    }
+    if (opt.slip && random() < opt.slip) {
+        const sq = slipMove(view, random);
+        if (sq !== null) return sq;
     }
     const { scored } = think(view, level);
     if (!scored.length) return view.moves[0];

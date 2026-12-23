@@ -153,3 +153,20 @@ describe('読み', () => {
         expect(r.scored.length).toBeGreaterThan(0);
     });
 });
+
+describe('ふつうの見落とし', () => {
+    // 手数（乱数のもと）だけを変えて、同じ盤で 100 回選ぶ
+    const picks = (board) => Array.from({ length: 100 }, (_, i) => chooseMove(viewOf(board, 0, { ply: i + 1 }), 'normal'));
+
+    it('静かな局面では、ときどき読まずに置くので、手が散らばる', () => {
+        expect(new Set(picks(boardOf([[5, 5], [3, 6]], [[5, 6], [4, 4]]))).size).toBeGreaterThan(10);
+    });
+
+    it('見落とすときでも、つなげられるならつなぎ、相手の最後の1手は塞ぐ', () => {
+        const win = picks(boardOf(Array.from({ length: SIZE - 1 }, (_, r) => [r, 3]), Array.from({ length: SIZE - 2 }, (_, r) => [r, 8])));
+        win.forEach(move => expect([sq([10, 3]), sq([10, 2])]).toContain(move));
+        const blues = [...Array.from({ length: 9 }, (_, c) => [5, c]), [5, 10]];
+        const block = picks(boardOf([[2, 2], [2, 3], [8, 4], [8, 5], [8, 6], [1, 7]], blues));
+        block.forEach(move => expect(move).toBe(sq([5, 9])));
+    });
+});
