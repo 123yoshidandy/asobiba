@@ -30,6 +30,8 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const artistOf = (card) => CARDS[card].artist;
 const sortHand = (hand) => [...hand].sort((a, b) => CARDS[a].artist - CARDS[b].artist || a - b);
 
+const SWITCH_GUARD_MS = 450; // 「出す」などの二度押しで、同じ所に出る次のボタンを押さないように待つ
+
 function loadSettings() {
     try {
         const saved = loadJson(SETTINGS_KEY, {});
@@ -54,6 +56,8 @@ export default class UI {
         this.seenCommands = 0;
         this.shownRounds = 0;
         this.resultShown = false;
+        this.actionKey = '';         // 操作の欄に並んでいるボタン（変わったら、少しの間は指で押せない）
+        this.actionGuardUntil = 0;
         this.animSeq = 0;            // ここまでのできごとは動かし済み
         this.cancelDialog = null;    // 動き終わってから出す結果のダイアログの予約を取り消す関数
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
@@ -209,7 +213,10 @@ export default class UI {
         });
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
-            if (button && !button.disabled) this.act(button.dataset.act, button.dataset);
+            if (!button || button.disabled) return;
+            // 値の上げ下げは続けて押せる。キーボード（detail が 0）は、二度押しにならないので待たせない
+            if (button.dataset.act !== 'step' && event.detail > 0 && performance.now() < this.actionGuardUntil) return;
+            this.act(button.dataset.act, button.dataset);
         });
         $('#hint').addEventListener('click', () => this.showHint());
         // 回の結果を見ている間は CPU を待たせ、閉じたら続ける。最後の回なら、続けて終わりの結果を出す
@@ -475,13 +482,18 @@ export default class UI {
                 lines.push(TYPES[a.type].text);
                 if (a.type === 'open' || a.type === 'once') {
                     lines.push(a.highBidder >= 0 ? `<b class="big">${a.high}</b>　${name(a.highBidder)}` : 'まだ値が付いていない');
+                    const money = view.players[view.you].money;
+                    if (this.myAct(view) && money <= a.high) lines.push(`所持金 ${money} では上げられません`);
                     if (a.passed.length) lines.push(`降りた：${a.passed.map(name).join('・')}`);
                 }
                 if (a.type === 'fixed' && a.price !== null) lines.push(`値 <b class="big">${a.price}</b>`);
                 if (a.type === 'sealed' && a.mySealed !== null) lines.push(`あなたは ${a.mySealed || '入れない'} を握った`);
             }
+            // 前の競りの結果は、次の絵が出たあとも1行残す
+            const l = view.last;
+            const prev = l ? `<p class="prev">前：${name(l.taker)}が${ARTISTS[artistOf(l.cards[0])].short}を${l.winner < 0 ? '無料でもらった' : ` ${l.price} で買った`}</p>` : '';
             html = `<div class="lot">${view.lot.cards.map(c => cardHtml(c, { cls: 'big' })).join('')}</div>
-                <div class="lot-info"><div class="seller">売る人：${name(view.lot.seller)}</div>${lines.map(l => `<p>${l}</p>`).join('')}</div>`;
+                <div class="lot-info"><div class="seller">売る人：${name(view.lot.seller)}</div>${lines.map(line => `<p>${line}</p>`).join('')}${prev}</div>`;
         } else if (view.last) {
             const l = view.last;
             let text;
@@ -520,10 +532,10 @@ export default class UI {
             html = `<button class="btn small secondary" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button class="btn small primary" data-act="again">もう一度</button>'}`;
         } else if (this.myAct(view)) {
             if (view.phase === 'play') {
-                html = `<span class="hint">${this.selected === null ? '出す絵を選ぶ' : `${ARTISTS[artistOf(this.selected)].name}・${TYPES[CARDS[this.selected].type].name}`}</span>
+                html = `<span class="hint">${this.selected === null ? '出す絵を選ぶ' : this.cardNote(view, this.selected)}</span>
                     <button class="btn primary" data-act="play"${this.selected === null ? ' disabled' : ''}>出す</button>`;
             } else if (view.phase === 'double') {
-                html = `<span class="hint">${this.selectable(view).length ? '足す絵を選ぶ' : '足せる絵がない'}</span>
+                html = `<span class="hint">${this.selected !== null ? this.cardNote(view, this.selected) : this.selectable(view).length ? '足す絵を選ぶ' : '足せる絵がない'}</span>
                     <button class="btn primary" data-act="second"${this.selected === null ? ' disabled' : ''}>足す</button>
                     <button class="btn secondary" data-act="no-second">足さない</button>`;
             } else if (a.type === 'fixed' && a.price === null) {
@@ -543,23 +555,41 @@ export default class UI {
             html = `<span class="hint muted">所持金 ${me.money}</span>`;
         }
         $('#actions').innerHTML = html;
+        const key = [...$('#actions').querySelectorAll('[data-act]')].map(b => b.dataset.act).join();
+        if (key !== this.actionKey) {
+            this.actionKey = key;
+            this.actionGuardUntil = performance.now() + SWITCH_GUARD_MS;
+        }
         this.markHint(view);
+    }
+
+    // 選んだ絵の説明。出すと競らずに回が終わる絵は、押す前に分かるようにする
+    cardNote(view, card) {
+        if (view.counts[artistOf(card)] + 1 >= END_COUNT) return '5枚目：競らずに回が終わる';
+        const others = view.players.filter(p => p.id !== view.you);
+        if (view.players[view.you].hand.length === 1 && others.every(p => p.handCount === 0)) return '最後の1枚：競らずに回が終わる';
+        return `${ARTISTS[artistOf(card)].name}・${TYPES[CARDS[card].type].name}`;
     }
 
     // ---- ダイアログ ----
 
-    showRound(view, h) {
-        this.roundPending = false;
+    // 回の結果の表（回の結果の窓と記録の窓）
+    roundHtml(view, h) {
         const name = (s) => (s === view.you ? escapeHtml(currentUser() || 'あなた') : escapeHtml(view.players[s].name));
-        $('#round-title').textContent = `第${h.round}回の結果`;
         const ranks = ARTISTS.map((artist, a) => {
             const place = h.rank.indexOf(a);
             return `<tr class="${place >= 0 ? 'ranked' : ''}"><th>${artistMark(a, 16)}${artist.name}</th><td>${h.counts[a]}枚</td><td>${place >= 0 ? `${place + 1}位` : '−'}</td><td class="val">${h.values[a]}</td></tr>`;
         }).join('');
         const paid = h.paid.map((v, s) => `<li><span class="dot" style="--c:${COLORS[s]}"></span>${name(s)}<b>${v ? `+${v}` : '0'}</b></li>`).join('');
-        $('#round-body').innerHTML = `<table class="rtable"><thead><tr><th>画家</th><th>出た</th><th>順位</th><th>1枚</th></tr></thead><tbody>${ranks}</tbody></table>
+        return `<table class="rtable"><thead><tr><th>画家</th><th>出た</th><th>順位</th><th>1枚</th></tr></thead><tbody>${ranks}</tbody></table>
             <p class="note">1枚の値は、3位までの画家だけ、これまでの回の合計。</p>
             <ul class="paid">${paid}</ul>`;
+    }
+
+    showRound(view, h) {
+        this.roundPending = false;
+        $('#round-title').textContent = `第${h.round}回の結果`;
+        $('#round-body').innerHTML = this.roundHtml(view, h);
         this.controller.setHold?.(true); // オンラインでは CPU はサーバーが進めるので、待たせない
         $('#round').showModal();
     }
@@ -573,6 +603,8 @@ export default class UI {
 
     renderLog() {
         if (!this.view) return;
+        const h = this.view.history?.at(-1);
+        $('#log-round').innerHTML = h ? `<h3>第${h.round}回の結果</h3>${this.roundHtml(this.view, h)}` : '';
         $('#log-list').innerHTML = this.view.logs.map(text => `<li>${escapeHtml(text)}</li>`).join('');
     }
 
