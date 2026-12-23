@@ -396,6 +396,7 @@ export default class UI {
             music.play('select');
             this.sel = null;
             this.render();
+            this.scheduleAuto(); // 自分の番の途中で入れたら、そのまま動かし始める
             this.toast(this.settings.auto ? 'AUTO：自分のフェイズを戦術ルールで戦います' : 'AUTO を切りました');
         });
         $('board').addEventListener('click', event => {
