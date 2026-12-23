@@ -75,12 +75,12 @@ function playOptions(game, seat) {
     game.accessibleSlots().forEach(i => {
         const key = game.structure[i].key;
         const price = game.cardPrice(seat, key);
-        cards[i] = { price: price.coins, chain: price.chain, canBuild: price.coins <= player.coins };
+        cards[i] = { price: price.coins, trade: price.trade, chain: price.chain, canBuild: price.coins <= player.coins };
     });
     const wonders = {};
     player.wonders.filter(w => !w.built).forEach(w => {
         const price = game.wonderPrice(seat, w.key);
-        wonders[w.key] = { price: price.coins, canBuild: game.canBuildWonder(seat, w.key) };
+        wonders[w.key] = { price: price.coins, trade: price.trade, canBuild: game.canBuildWonder(seat, w.key) };
     });
     return { cards, wonders, discard: game.discardValue(seat) };
 }
