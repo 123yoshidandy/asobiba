@@ -504,7 +504,7 @@ export default class Game {
                 break;
             case 'everyone':
                 this.gain(seat, card.self, false);
-                this.opponents(seat).forEach(o => this.queue.push({ type: 'pick', seat: o, n: 1, types: [...CUBES] }));
+                this.opponents(seat).forEach(o => this.queue.push({ type: 'pick', seat: o, n: 1, types: [...CUBES], from: seat }));
                 break;
             case 'favor':
                 this.queue.push({ type: 'option', seat });

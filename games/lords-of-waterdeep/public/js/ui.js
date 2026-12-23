@@ -28,6 +28,7 @@ const SETTINGS_KEY = 'lords-of-waterdeep.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 export const COLORS = ['#d9473b', '#4a86e8', '#3c9f4b', '#e2b72a', '#2bb3b3'];
 const RESULT_DELAY_MS = 900;
+const TAP_GUARD_MS = 450; // 窓が開いた（中身が変わった）直後の、指やマウスの二度押しは受けない
 
 // 動きの目印：場所は置いた人の席、クエストはカードの id、数は欄ごとの何番目か
 const SPACES = { key: el => el.dataset.space, value: el => el.querySelector('.who')?.dataset.seat ?? '' };
@@ -99,7 +100,7 @@ function rewardHtml(q) {
 }
 
 // クエストのカード（小：盤面と手元、big：ダイアログ）
-function questCard(id, { big = false, ready = false, lord = null, attrs = '' } = {}) {
+function questCard(id, { big = false, ready = false, lord = null, attrs = '', note = '' } = {}) {
     const q = QUEST_BY_ID[id];
     const isLord = lord && lord.types.includes(q.type);
     const cls = ['qc', q.type, big ? 'big' : '', ready ? 'ready' : '', isLord ? 'lord' : ''].filter(Boolean).join(' ');
@@ -108,7 +109,7 @@ function questCard(id, { big = false, ready = false, lord = null, attrs = '' } =
         ${big ? `<span class="qtype">${QUEST_TYPE_NAME[q.type]}</span>` : ''}
         <div class="qn">${escapeHtml(q.name)}</div>
         <div class="qreq gain">${resHtml(q.req)}</div>
-        ${plot}
+        ${plot}${note ? `<div class="qwait">${note}</div>` : ''}
     </button>`;
 }
 
@@ -142,6 +143,8 @@ export default class UI {
         this.decideKey = null;      // 開いている決めごとの印
         this.dismissedKey = null;   // 盤面を見るために閉じた決めごと
         this.resultTimer = null;
+        this.guardUntil = 0;        // これより前の click は受けない（performance.now の時刻）
+        this.seenLogs = 0;          // 自分が最後に置いたときの記録の数
         $('#title-art').innerHTML = titleArtHtml();
         $('#help-body').innerHTML = helpHtml();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
@@ -213,6 +216,8 @@ export default class UI {
         this.info = null;
         this.decideKey = null;
         this.dismissedKey = null;
+        this.guardUntil = 0;
+        this.seenLogs = controller.getView().logs.length;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         this.render();
@@ -246,11 +251,21 @@ export default class UI {
         this.sel = null;
         this.info = null;
         this.sending = command;
+        if (command.type === 'place' && this.view) this.seenLogs = this.view.logs.length;
         try {
             return this.controller.send(command);
         } finally {
             this.sending = null;
         }
+    }
+
+    guard() {
+        this.guardUntil = performance.now() + TAP_GUARD_MS;
+    }
+
+    // キーボードからの操作（detail が 0）は、二度押しにならないので待たせない
+    guarded(event) {
+        return event.detail > 0 && performance.now() < this.guardUntil;
     }
 
     renderSetup() {
@@ -328,7 +343,7 @@ export default class UI {
         $('#board').addEventListener('click', (event) => {
             const tile = event.target.closest('[data-space],[data-sale]');
             if (!tile) return;
-            if (tile.dataset.space) this.tapSpace(tile.dataset.space);
+            if (tile.dataset.space) this.tapSpace(tile.dataset.space, event);
             else this.tapInfo(`h:${tile.dataset.sale}`);
         });
         $('#inn').addEventListener('click', (event) => {
@@ -358,6 +373,8 @@ export default class UI {
             const button = event.target.closest('[data-act]');
             if (!button || button.disabled) return;
             if (button.dataset.act === 'hint') return this.showHint();
+            // 冒険者の数の増減は、続けて押せる
+            if (!['plus', 'minus'].includes(button.dataset.act) && this.guarded(event)) return;
             this.decideButton(button.dataset.act, button.dataset);
         });
     }
@@ -369,15 +386,16 @@ export default class UI {
         return !!v && !v.pending && v.legal.length > 0;
     }
 
-    tapSpace(space) {
+    tapSpace(space, event) {
         const v = this.view;
         if (!v) return;
         if (this.myPlacement() && v.legal.includes(space)) {
             if (this.sel === space) {
-                this.send({ type: 'place', space });
+                if (!this.guarded(event)) this.send({ type: 'place', space });
                 return;
             }
             music.play('select');
+            this.guard();
             this.sel = space;
             this.info = null;
         } else {
@@ -617,7 +635,11 @@ export default class UI {
         const me = v.players[v.you];
         const lord = me.lord ? LORD_BY_ID[me.lord] : null;
         const active = v.actors.includes(v.you);
-        const quests = me.quests.map(id => questCard(id, { lord, ready: meets(me.res, QUEST_BY_ID[id].req), attrs: `data-quest="${id}"` }));
+        const mandatory = me.quests.some(id => QUEST_BY_ID[id].type === 'mandatory');
+        const quests = me.quests.map(id => {
+            const waits = mandatory && QUEST_BY_ID[id].type !== 'mandatory';
+            return questCard(id, { lord, ready: !waits && meets(me.res, QUEST_BY_ID[id].req), note: waits ? '義務が先' : '', attrs: `data-quest="${id}"` });
+        });
         if (!quests.length) quests.push('<div class="qc empty">クエストなし</div>');
         $('#me').innerHTML = `
             <div class="me-row${active ? ' active' : ''}" style="--c:${COLORS[v.you]}">
@@ -648,28 +670,40 @@ export default class UI {
         let news = false;
         let button = '';
         const p = v.pending;
-        if (this.info) {
-            desc = this.infoText(v, this.info);
-        } else if (v.phase === 'over') {
+        if (v.phase === 'over') {
             desc = 'ゲーム終了';
         } else if (p?.seat === v.you && p.type in DECIDE_TITLE) {
-            desc = DECIDE_TITLE[p.type](p, v);
+            desc = DECIDE_TITLE[p.type](p, v) + this.sinceText(v);
             button = '<button class="btn primary" data-act="decide">選ぶ</button>';
         } else if (this.myPlacement()) {
             if (this.sel) {
                 desc = spaceText(this.sel);
                 button = '<button class="btn primary" data-act="place">置く</button>';
             } else {
-                desc = v.phase === 'reassign' ? '港のエージェントを置き直す場所を選ぶ' : v.phase === 'ambassador' ? '大使を置く場所を選ぶ' : 'エージェントを置く場所を選ぶ';
+                desc = (v.phase === 'reassign' ? '港のエージェントを置き直す場所を選ぶ' : v.phase === 'ambassador' ? '大使を置く場所を選ぶ' : 'エージェントを置く場所を選ぶ') + this.sinceText(v);
             }
         } else {
             news = true;
             desc = v.logs.slice(-2).map(l => escapeHtml(l.text)).join('<br>');
         }
+        if (this.info) {
+            news = false;
+            desc = this.infoText(v, this.info);
+            // 説明が別の場所でも、どこに置くかがボタンで分かるようにする
+            if (this.sel && this.myPlacement()) button = `<button class="btn primary" data-act="place">${spaceTitle(this.sel)}に置く</button>`;
+        }
         // ヒントはローカル対戦だけ
-        const hint = this.myPlacement() && !this.info && !this.controller?.isOnline ? HINT_BUTTON : '';
+        const hint = this.myPlacement() && !this.controller?.isOnline ? HINT_BUTTON : '';
         $('#actions').innerHTML = `<div class="desc${news ? ' news' : ''}">${desc}</div>${hint}${button}`;
         this.markHint();
+    }
+
+    // 前に自分が置いたあとの、ほかの人の手（最初にほかの人か全体の記録が出た所から全部。自分の冒険者が減った行も入る）
+    sinceText(v) {
+        const since = v.logs.slice(this.seenLogs);
+        const first = since.findIndex(l => l.seat !== v.you);
+        if (first < 0) return '';
+        return `<br><span class="muted since">前の番から：${since.slice(first).map(l => escapeHtml(l.text)).join('<br>')}</span>`;
     }
 
     infoText(v, key) {
@@ -677,7 +711,8 @@ export default class UI {
         if (kind === 'q') return questText(value);
         if (kind === 's') {
             const occ = v.occupied[value];
-            return spaceText(value) + (occ ? `（${occ.seat === v.you ? escapeHtml(currentUser() || 'あなた') : escapeHtml(v.players[occ.seat].name)}が置いている）` : '');
+            const reason = !occ && v.blocked?.[value];
+            return spaceText(value) + (occ ? `（${occ.seat === v.you ? escapeHtml(currentUser() || 'あなた') : escapeHtml(v.players[occ.seat].name)}が置いている）` : '') + (reason ? `<br><span class="muted">置けない：${reason}</span>` : '');
         }
         const h = v.hall[Number(value)];
         if (!h) return '';
@@ -692,6 +727,7 @@ export default class UI {
         const key = `${v.commandCount}:${p.type}`;
         if (this.decideKey === key || this.dismissedKey === key) return;
         this.decideKey = key;
+        this.guard();
         this.form = { cubes: { f: 0, r: 0, w: 0, c: 0 } };
         $('#decide-title').textContent = DECIDE_TITLE[p.type](p, v).replace(/<[^>]+>/g, '');
         $('#decide-note').textContent = DECIDE_NOTE[p.type]?.(p, v) ?? '';
@@ -810,14 +846,14 @@ export default class UI {
         if (!v || v.phase !== 'over') return;
         const won = v.winners.includes(v.you);
         $('#result-title').textContent = won ? (v.winners.length > 1 ? (v.winners.length === v.players.length ? '引き分け' : '同点で1位') : 'あなたの勝ち') : `${v.winners.map(s => v.players[s].name).join('と')}の勝ち`;
-        const rows = [...v.players].sort((a, b) => b.vp - a.vp).map(p => `
+        const rows = [...v.players].sort((a, b) => b.vp - a.vp || b.res.g - a.res.g).map(p => `
             <tr class="${p.id === v.you ? 'you' : ''}${v.winners.includes(p.id) ? ' win' : ''}">
                 <th><span class="dot" style="--c:${COLORS[p.id]}"></span>${escapeHtml(p.name)}</th>
-                <td>${p.final.base}</td><td>${p.final.cubes}</td><td>${p.final.gold}</td><td>${p.final.lord}</td><td class="total">${p.final.total}</td>
+                <td>${p.final.base}</td><td>${p.final.cubes}</td><td>${p.final.gold}<small>（${p.res.g}枚）</small></td><td>${p.final.lord}<small>（${p.final.lord / (LORD_BY_ID[p.lord].buildings ? 6 : 4)}${LORD_BY_ID[p.lord].buildings ? '軒' : '枚'}）</small></td><td class="total">${p.final.total}</td>
             </tr>`).join('');
         const lords = v.players.map(p => `${escapeHtml(p.name)}：${LORD_BY_ID[p.lord].name}（${lordText(LORD_BY_ID[p.lord]).replace('終わりに、', '')}）`).join('<br>');
         $('#result-table').innerHTML = `<table><thead><tr><th></th><th>ゲーム中</th><th>冒険者</th><th>金貨</th><th>ロード</th><th>合計</th></tr></thead><tbody>${rows}</tbody></table>
-            <div class="lords">${lords}</div>`;
+            ${tieReason(v) ? `<p class="muted">${tieReason(v)}</p>` : ''}<div class="lords">${lords}</div>`;
         $('#result').showModal();
     }
 
@@ -836,6 +872,12 @@ function agentsHtml(p, v) {
 
 const typesText = (types) => (types.length === 4 ? '好きな冒険者' : types.map(t => RESOURCE_NAME[t]).join('か'));
 
+// 点が並んだときの決め手
+export function tieReason(v) {
+    const top = v.players[v.winners[0]].vp;
+    return v.players.some(p => p.vp === top && !v.winners.includes(p.id)) ? '点が同じときは、持っている金貨の多い人の勝ちです' : '';
+}
+
 const DECIDE_TITLE = {
     pick: (p) => `${typesText(p.types)}を${p.n}体選ぶ`,
     quest: (p) => (p.garden ? 'クエストを取る（この番に達成すると4点）' : 'クエストを取る'),
@@ -848,5 +890,7 @@ const DECIDE_TITLE = {
 };
 
 const DECIDE_NOTE = {
-    complete: () => '番の終わりに1枚だけ達成できる'
+    complete: () => '番の終わりに1枚だけ達成できる',
+    // ほかの人の「冒険者の募集」で選ぶとき
+    pick: (p, v) => (Number.isInteger(p.from) ? `${v.players[p.from].name}の陰謀カードで、好きな冒険者を得る` : '')
 };

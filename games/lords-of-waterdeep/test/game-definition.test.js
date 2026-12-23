@@ -102,3 +102,14 @@ describe('ビューで隠す', () => {
         expect(createGameView(game, 1).players[0].completed).toEqual(['w01', 'w10']);
     });
 });
+
+describe('置けない理由', () => {
+    it('自分の番のビューに、置けない場所の理由が入る。ほかの席には入らない', () => {
+        const game = newGame(2);
+        game.players[0].intrigue = [];
+        const view = createGameView(game, 0);
+        expect(view.blocked.harbor0).toBe('陰謀カードがありません');
+        view.legal.forEach(s => expect(view.blocked[s]).toBeUndefined());
+        expect(createGameView(game, 1).blocked).toBe(null);
+    });
+});
