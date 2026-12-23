@@ -136,3 +136,24 @@ describe('手の選び方', () => {
         expect(Date.now() - started).toBeLessThan(1000);
     });
 });
+
+describe('ふつうの見落とし', () => {
+    // 離れた所の石を少しずつ変えた 100 局面（相手にも自分にも、すぐ決まる形はない）
+    const boards = Array.from({ length: 100 }, (_, i) => board15({ X: [[7, 7], [i % 5, i % 15]], O: [[6, 6], [13 + (i % 2), (i * 7) % 15]] }));
+    const slips = (options) => boards.filter(board => chooseMove(board, 15, BLACK, { level: 'normal', ...options }).reason === 'slip').length;
+
+    it('CPU の手（slip: true）は、ときどき読まずに打つ。指定しなければ見落とさない', () => {
+        expect(slips({ slip: true })).toBeGreaterThan(5);
+        expect(slips({ slip: true })).toBeLessThan(45);
+        expect(slips({})).toBe(0);
+    });
+
+    it('見落とすときでも、五は打ち、相手の四は止める', () => {
+        const four = [[7, 4], [7, 5], [7, 6], [7, 7]];
+        for (let i = 0; i < 50; i++) {
+            const other = [[0, i % 15], [2, (i * 7) % 15], [12, (i * 3) % 15]];
+            expect([sq(7, 3), sq(7, 8)]).toContain(chooseMove(board15({ X: four, O: other }), 15, BLACK, { level: 'normal', slip: true }).sq);
+            expect(chooseMove(board15({ X: other, O: [...four] }), 15, BLACK, { level: 'normal', slip: true }).reason).toBe('block');
+        }
+    });
+});

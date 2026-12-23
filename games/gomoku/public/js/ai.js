@@ -392,7 +392,8 @@ const SAFETY_MS = 5000;
 export const SEARCH = {
     // sensible：読んで指す割合。残りは、盤の空きから無作為に打つ（五も四も見ない）
     easy: { depth: 0, vcf: 0, widths: [6], maxNodes: 0, noise: 0.4, defense: 0.8, blockRate: 0.85, sensible: 0.12 },
-    normal: { depth: 3, vcf: 6, vcfNodes: 1500, widths: [10, 8, 6], maxNodes: 8000, oppVcf: 0, maxMs: SAFETY_MS },
+    // slip：読まずに、すぐには負けない点から無作為に打つ割合（CPU の手だけ。ヒントは見落とさない）
+    normal: { slip: 0.23, depth: 3, vcf: 6, vcfNodes: 1500, widths: [10, 8, 6], maxNodes: 8000, oppVcf: 0, maxMs: SAFETY_MS },
     strong: { depth: 6, vcf: 16, vcfNodes: 8000, widths: [14, 10, 8, 6, 5, 4], maxNodes: 150000, oppVcf: 10, maxMs: SAFETY_MS }
 };
 
@@ -405,10 +406,10 @@ export const seeded = (seed) => createRandom(seed);
 
 /**
  * 手を選ぶ。board（0 空き・1 黒・2 白）、color は手番の色
- * options：level（easy・normal・strong）、maxMs（読みを打ち切る時間）
- * 返す：{ sq, reason（'win'・'block'・'vcf'・'search'・'easy'・'random'）, line（VCF の手順） }
+ * options：level（easy・normal・strong）、maxMs（読みを打ち切る時間）、slip（見落としをするか。CPU の手だけ true）
+ * 返す：{ sq, reason（'win'・'block'・'vcf'・'search'・'easy'・'random'・'slip'）, line（VCF の手順） }
  */
-export function chooseMove(board, size, color, { level = 'normal', maxMs = 3000, now = () => Date.now(), field = 'plain' } = {}) {
+export function chooseMove(board, size, color, { level = 'normal', maxMs = 3000, now = () => Date.now(), field = 'plain', slip = false } = {}) {
     level = normalizeLevel(level);
     const conf = SEARCH[level];
     const pos = new Position(board, size, { field });
@@ -426,6 +427,10 @@ export function chooseMove(board, size, color, { level = 'normal', maxMs = 3000,
     if (level === 'easy') return chooseEasy(info, conf, random);
 
     if (info.threats.length) return { sq: info.threats[0], reason: 'block' };
+    if (slip && conf.slip && random() < conf.slip) {
+        const sq = slipPoint(pos, info, color, random);
+        if (sq !== null) return { sq, reason: 'slip' };
+    }
     // 重力では、四の次の点にすぐ置けるとは限らないので、VCF は読まない
     if (conf.vcf && !pos.gravity) {
         const line = findVcf(pos, color, conf.vcf, { left: conf.vcfNodes });
@@ -465,6 +470,19 @@ export function chooseMove(board, size, color, { level = 'normal', maxMs = 3000,
         if (!opponentVcf(entry.sq)) return { sq: entry.sq, reason: 'search', value: entry.value };
     }
     return { sq: scored[0].sq, reason: 'search', value: scored[0].value };
+}
+
+// 見落とし：読まずに、石の近くの点から無作為に選ぶ。打った直後に相手が五を作れる点は選ばない（なければ null）
+function slipPoint(pos, info, color, random) {
+    const pool = info.moves.map(m => m.sq);
+    while (pool.length) {
+        const [sq] = pool.splice(Math.floor(random() * pool.length), 1);
+        pos.place(sq, color);
+        const loses = pos.scan(3 - color).wins.length > 0;
+        pos.remove(sq);
+        if (!loses) return sq;
+    }
+    return null;
 }
 
 // やさしい：五は逃さないが、相手の四を見落とすことがあり、上位の手から乱数で選ぶ。守りを軽く見る
