@@ -134,4 +134,5 @@ onPlayerGone: cpuTakesOver(), // 切断は戻ってくるかもしれないの�
 - `samconfig.toml` の `s3_prefix` は `web-games-online`。デプロイ用のロールはこの下しか読めない
 - 配備したら、出力の `WebSocketUrl` を `online-url.js` に書く（`node scripts/set-online-url.mjs <wss://...>`）。ゲームのファイルは書き換えない。記録の API の URL（`StatsApiUrl`）は `--stats <https://...>` で同じファイルに書く
 - 受け付けの上限は、`samconfig.toml` の `ThrottlingRateLimit`・`ThrottlingBurstLimit`（全ゲームの合計）と、1接続あたりの定義の `messagesPerSecond`
+- HTTP API（記録・履歴・部屋の一覧・共有図鑑など）の上限は、全ルートの合計で毎秒10・瞬間20（`template.yaml` の `StatsThrottling*` の既定。`POST /feedback` と `POST /dex*` は `RouteSettings` で別の値）。超える（429 が出る）ようになったら、混むルート（`GET /rooms`・`GET /dex` など）を `RouteSettings` で分けるか、`StatsThrottling*` を上げる
 - 配備した直後の十数秒は、WebSocket が 403 になることがある
