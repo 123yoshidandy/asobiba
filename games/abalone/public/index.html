@@ -77,7 +77,11 @@
                 </button>
                 <a class="icon-btn feedback-link" href="../feedback/?game=abalone" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
             </div>
-            <div id="rival" class="panel"></div>
+            <div class="rv-row">
+                <button type="button" class="rv-btn" data-review="-1" aria-label="前の手を見る" hidden>‹</button>
+                <div id="rival" class="panel"></div>
+                <button type="button" class="rv-btn" data-review="1" aria-label="次の手を見る" hidden>›</button>
+            </div>
             <div id="board-wrap" class="board-wrap">
                 <svg id="board" class="board"></svg>
             </div>
@@ -128,6 +132,7 @@
             <p>標準のほかに、7個ずつの花の形のかたまりを2つ並べた<strong>ベルギーデイジー</strong>と<strong>ジャーマンデイジー</strong>を選べます。最初から相手と向き合うので、決着しやすくなります。</p>
             <h3>画面</h3>
             <p>自分の玉を押すと選べます。一列に並んでいれば3個まで足せ、両端を押すと真ん中も選びます。選ぶと動かせる向きに<strong>矢印</strong>が出るので、押して動かします。<strong>赤い矢印</strong>は相手を押す手です。各人の欄の6つの丸は、押し出した数です。電球のボタンを押すと、おすすめの手の玉を選び、その矢印を光らせます。一覧のボタンで、これまでの手の記録を見られます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
+            <p>終局のあとは、盤の上の欄の両側の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
         </div>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>
