@@ -5,6 +5,8 @@
  * 協力（options.coop）では、players・you・current・winner は側（0 がふたり）で、席の情報は coop に入れる
  */
 
+import { HOLE } from './rules.js';
+
 export function clockView(game) {
     if (!game.clock) return null;
     return {
@@ -13,6 +15,13 @@ export function clockView(game) {
         running: game.clockSeat(),
         startedAt: game.turnStartedAt ?? null
     };
+}
+
+// 石を置けない点（穴・石がある点）を押したときの知らせ。消える石で次に消える自分の石は、そのわけを言う
+export function blockedReason(view, sq) {
+    if (view.board[sq] === HOLE) return 'そこは穴です';
+    if (view.vanishNext?.[view.current] === sq) return '次に消える石の点には置けません';
+    return 'そこには石があります';
 }
 
 export function createGameView(game, seat, { since = 0 } = {}) {
