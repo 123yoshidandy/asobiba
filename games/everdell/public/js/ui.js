@@ -21,6 +21,7 @@ const GAME = 'everdell';
 const SETTINGS_KEY = 'everdell.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const RESULT_DELAY_MS = 900;
+const GUARD_MS = 450; // 選択の窓が次の選択に切り替わった直後の、二度押しを受け付けない間
 const FRESH_MS = 1600;
 // 動き（普通の速さでの長さ。部品が速さの設定を掛ける）
 const FLY_MS = 420;      // 出したカード・置いたワーカー
@@ -76,6 +77,8 @@ export default class UI {
         this.fresh = new Map();
         this.dismissedPrompt = null;
         this.selected = new Set();
+        this.promptGuard = 0;       // これより前の押下は受け付けない（performance.now の時刻）
+        this.armed = null;          // 「季節の準備」を1回押した場面（記録の番号）
         this.cancelResult = null;   // Motion.afterIdle の取り消す関数
         this.detailTarget = null;
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
@@ -235,6 +238,10 @@ export default class UI {
             const el = event.target.closest('[data-src],[data-loc],[data-seat]');
             if (!el || !this.view) return;
             music.play('select');
+            if (this.armed !== null) {
+                this.armed = null;
+                this.renderActions();
+            }
             if (el.dataset.src) this.openCard(el.dataset.src, Number(el.dataset.index), el.dataset.uid ? Number(el.dataset.uid) : null);
             else if (el.dataset.loc) this.openPlace(el.dataset.loc);
             else if (el.dataset.seat) this.openCity(Number(el.dataset.seat));
@@ -254,10 +261,16 @@ export default class UI {
             const button = event.target.closest('button[data-act]');
             if (!button || button.disabled) return;
             const act = button.dataset.act;
+            if (act !== 'prepare') this.armed = null;
             if (act === 'reopen') {
                 this.dismissedPrompt = null;
                 this.openPrompt();
             } else if (act === 'prepare') {
+                if (this.armed !== this.view.logCount) {
+                    this.armed = this.view.logCount;
+                    return this.renderActions();
+                }
+                this.armed = null;
                 this.send({ type: 'prepare' });
             } else if (act === 'pass') {
                 this.confirmPass();
@@ -265,7 +278,9 @@ export default class UI {
         });
 
         $('#prompt-options').addEventListener('click', (event) => this.onPromptOption(event));
-        $('#prompt-ok').addEventListener('click', () => this.sendPrompt([...this.selected]));
+        $('#prompt-ok').addEventListener('click', (event) => {
+            if (!this.tooSoon(event)) this.sendPrompt([...this.selected]);
+        });
         $('#prompt-look').addEventListener('click', () => this.dismissPrompt());
 
         // 長押しでメニューが出ないようにする
@@ -661,9 +676,16 @@ export default class UI {
         }).join('')}</div>`;
     }
 
+    // 自分の最後の操作より後の記録の始まり（自分の行がなければ 0）
+    newLogsFrom() {
+        const name = this.me().name;
+        return this.view.logs.findLastIndex(line => line.startsWith(`${name}が`)) + 1;
+    }
+
     renderTicker() {
-        const v = this.view;
-        $('#ticker').textContent = v.logs.at(-1) ?? '';
+        const logs = this.view.logs;
+        const since = logs.slice(this.newLogsFrom());
+        $('#ticker').innerHTML = (since.length ? since : logs).slice(-2).map(line => `<div>${escapeHtml(line)}</div>`).join('');
     }
 
     renderMybar() {
@@ -692,7 +714,7 @@ export default class UI {
             const me = this.me();
             const hint = me.available > 0 ? 'ワーカーを置くか、カードを出す' : me.season < 3 ? 'カードを出すか、季節の準備' : 'カードを出すか、終える';
             html = `<span class="act-label">${hint}</span>`;
-            if (v.canPrepare) html += `<button class="btn primary" data-act="prepare">${SEASON_NAMES[me.season + 1]}の準備</button>`;
+            if (v.canPrepare) html += `<button class="btn primary" data-act="prepare">${this.armed === v.logCount ? 'もう一度押して準備' : `${SEASON_NAMES[me.season + 1]}の準備`}</button>`;
             if (v.canPass) html += `<button class="btn ${me.available === 0 ? 'primary' : 'secondary'}" data-act="pass">終える</button>`;
         } else {
             html = `<span class="act-label muted">${escapeHtml(v.players[v.actor ?? v.turn].name)}が考えています</span>`;
@@ -777,6 +799,8 @@ export default class UI {
     }
 
     cantPlayReason(id) {
+        const reason = this.view.cantPlay?.[id];
+        if (reason) return reason;
         const me = this.me();
         const def = CARDS[id];
         if (def.unique && me.city.some(c => c.id === id)) return '同じユニークなカードが街にあります';
@@ -895,17 +919,28 @@ export default class UI {
             return `<button class="opt chip wide" data-value="${o.value}" type="button">${escapeHtml(o.label)}</button>`;
         }).join('');
         $('#prompt-options').classList.toggle('cards', prompt.options.some(o => o.card));
-        $('#prompt-ok').hidden = single;
+        $('#prompt-detail').innerHTML = '';
+        $('#prompt-ok').hidden = single && !prompt.options.some(o => o.card);
+        this.promptGuard = performance.now() + GUARD_MS;
         this.updatePromptOk();
         if (!$('#prompt').open) $('#prompt').showModal();
+    }
+
+    // キーボードからの操作（detail が 0）は、二度押しにならないので待たせない
+    tooSoon(event) {
+        return event.detail > 0 && performance.now() < this.promptGuard;
     }
 
     onPromptOption(event) {
         const el = event.target.closest('[data-value]');
         const prompt = this.view?.prompt;
-        if (!el || !prompt || prompt.waiting) return;
+        if (!el || !prompt || prompt.waiting || this.tooSoon(event)) return;
         const value = el.dataset.value;
-        if (prompt.min === 1 && prompt.max === 1) return this.sendPrompt([value]);
+        // カードを選ぶ窓は、押すと効果が下に出て、決定で決まる
+        const cards = prompt.options.some(o => o.card);
+        if (prompt.min === 1 && prompt.max === 1 && !cards) return this.sendPrompt([value]);
+        const picked = prompt.options.find(o => o.value === value);
+        $('#prompt-detail').innerHTML = picked?.card ? cardDetailHtml(picked.card) : '';
         if (this.selected.has(value)) this.selected.delete(value);
         else if (this.selected.size < prompt.max) this.selected.add(value);
         else if (prompt.max === 1) this.selected = new Set([value]);
@@ -939,7 +974,8 @@ export default class UI {
 
     showLog() {
         const logs = this.view?.logs ?? [];
-        $('#log-list').innerHTML = logs.map(t => `<li>${escapeHtml(t)}</li>`).join('');
+        const from = logs.length ? this.newLogsFrom() : 0;
+        $('#log-list').innerHTML = logs.map((t, i) => `<li class="${i >= from ? 'new' : ''}">${escapeHtml(t)}</li>`).join('');
         $('#log').showModal();
         const list = $('#log-list');
         list.scrollTop = list.scrollHeight;
@@ -969,6 +1005,12 @@ export default class UI {
         $('#result-list').innerHTML = ranked.map(r => `<tr class="${v.winners.includes(r.seat) ? 'winner' : ''} ${r.seat === v.you ? 'mine' : ''}">
             <th style="--pc:${PLAYER_COLORS[r.seat]}">${escapeHtml(v.players[r.seat].name)}</th><td>${r.cards}</td><td>${r.bonus}</td><td>${r.tokens}</td>
             <td>${r.events}</td><td>${r.journey}</td><td class="total">${r.total}</td></tr>`).join('');
+        const tied = ranked.filter(r => r.total === ranked[0].total);
+        const note = $('#result-note');
+        if (note) {
+            note.hidden = tied.length < 2 || tied.some(r => r.eventCount === undefined);
+            note.textContent = note.hidden ? '' : `同点は、行事の数→残った資源で決着（${tied.map(r => `${v.players[r.seat].name}：行事${r.eventCount}・資源${r.leftover}`).join('、')}）`;
+        }
         if (!$('#result').open) $('#result').showModal();
     }
 

@@ -398,6 +398,20 @@ export default class Game {
         return out;
     }
 
+    // 出せないカードの理由（出せるなら null）。判定は methodsFor と同じ
+    playBlockReason(p, id) {
+        if (this.methodsFor(p, id).length > 0) return null;
+        const def = card(id);
+        if (this.targetsFor(p, id).length === 0) {
+            if (id === 'fool') return '相手の街に置けません';
+            if (def.unique && this.has(p, id)) return '同じユニークなカードが街にあります';
+            if (id === 'ruins') return '捨てる建造物がありません';
+            return '街がいっぱいです';
+        }
+        const short = RESOURCES.filter(r => (def.cost[r] ?? 0) > p.res[r]).map(r => `${RESOURCE_NAMES[r]}${def.cost[r] - p.res[r]}`);
+        return short.length ? `資源が足りません（あと${short.join('・')}）` : '資源が足りません';
+    }
+
     // 出せるカードと出し方の一覧
     playOptions(seat) {
         const p = this.players[seat];
