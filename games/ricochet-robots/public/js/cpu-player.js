@@ -18,7 +18,7 @@ export { LEVEL_KEYS, normalizeLevel };
 
 // miss：その目標はどうしても見えず、パスする割合（人も、ときどき詰まる）
 // 見つけるまでの時間 = (base + perMove × 最短の手数) × ひらめきのばらつき（対数正規。spread が広いほど目標ごとの当たり外れが大きい）
-// 人の速さに合わせる：6手の目標で、やさしい 約45秒・ふつう 約24秒・つよい 約15秒（手数が多いほど長くかかる）
+// 人の速さに合わせる：6手の目標で、やさしい 約100秒・ふつう 約24秒・つよい 約15秒（手数が多いほど長くかかる）
 export const CPU_LEVELS = {
     easy: { miss: 0.55, base: 40000, perMove: 9000, spread: 0.7, exact: 0.15, slack: 4, improve: 0.1, improveAfter: [10000, 25000], giveUp: 7, giveUpAfter: [80000, 140000] },
     normal: { miss: 0.15, base: 11000, perMove: 2200, spread: 0.7, exact: 0.62, slack: 2, improve: 0.45, improveAfter: [8000, 18000], giveUp: 15, giveUpAfter: [100000, 160000] },
