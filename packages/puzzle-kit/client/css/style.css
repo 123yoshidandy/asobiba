@@ -135,14 +135,34 @@ a.link { display: inline-flex; align-items: center; }
 .racer-bar i { display: block; height: 100%; background: var(--accent); border-radius: 4px; transition: width calc(.3s * var(--motion-scale, 1)); }
 .racer.cpu .racer-bar i { background: var(--ink-soft); }
 .racer-time { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
-.status { display: flex; align-items: center; gap: 6px; padding: 4px 12px; min-height: 34px; }
-.status-text { flex: 1; margin: 0; font-size: 13px; line-height: 1.35; color: var(--ink-soft); }
-.status-text.hint { color: var(--ink); }
-.status-text.hint::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--hint); margin-right: 6px; vertical-align: 1px; }
+/* 盤の上の欄は、高さを固定した1行（盤を揺らさない）。長い文は盤に重ねるカードに出す */
+.status { flex: none; display: flex; align-items: center; justify-content: center; padding: 0 12px; height: 26px; }
+.status-text { min-width: 0; margin: 0; font-size: 13px; line-height: 1.35; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .status-text.error { color: var(--error); }
 .status-text.solved { color: var(--accent-strong); font-size: 15px; font-weight: 800; }
-.board { flex: 1; min-height: 0; padding: 4px 10px 12px; display: flex; }
+.stage-area { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
+.board { flex: 1; min-height: 0; padding: 4px 10px; display: flex; }
 .board > * { flex: 1; min-width: 0; min-height: 0; }
+/* ヒントの理由・エラーのカード。盤は押せるままにして、閉じるボタンだけを受ける */
+.tip { position: absolute; z-index: 4; left: 8px; right: 8px; bottom: 2px; display: flex; align-items: flex-start; gap: 4px; max-width: 420px; margin: 0 auto; padding: 6px 4px 6px 12px; border: 1.5px solid var(--hint); border-radius: 12px; background: var(--panel); box-shadow: 0 4px 16px rgba(39, 48, 66, .18); pointer-events: none; }
+.tip.top { bottom: auto; top: 2px; }
+.tip.error { border-color: var(--error); color: var(--error); }
+.tip p { flex: 1; margin: 0; align-self: center; font-size: 13px; line-height: 1.4; }
+.tip button { flex: none; width: 28px; height: 28px; padding: 3px; border: none; background: transparent; color: var(--ink-soft); pointer-events: auto; }
+/* 盤の下の1行（親指が届く所） */
+.actions { flex: none; display: flex; justify-content: center; gap: 2px; width: 100%; max-width: 460px; margin: 0 auto; padding: 0 4px 4px; }
+.action { flex: 1 1 auto; min-width: 0; min-height: 40px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0 2px; border: none; border-radius: 10px; background: transparent; color: var(--ink); font-size: 11px; line-height: 1.2; white-space: nowrap; }
+.action .line-icon { width: 18px; height: 18px; }
+.action:active { background: var(--accent-soft); }
+.action:disabled { opacity: .35; }
+/* 低い画面（小さいスマホの縦・横持ち）は、上下を詰めて盤の大きさを保つ */
+@media (max-height: 600px) {
+    .topbar { padding-top: 1px; padding-bottom: 1px; }
+    .status { height: 24px; }
+    .board { padding-top: 2px; padding-bottom: 2px; }
+    .actions { padding-bottom: 0; }
+    .action { min-height: 36px; }
+}
 
 .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(244, 239, 228, .72); z-index: 5; }
 .overlay-card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px 28px; text-align: center; box-shadow: 0 6px 24px rgba(39, 48, 66, .12); }

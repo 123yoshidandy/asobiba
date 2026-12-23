@@ -129,6 +129,43 @@ describe('解いた直後にホームへ戻る', () => {
     });
 });
 
+describe('盤の下の操作', () => {
+    it('待った・やり直し・目印で、盤面が戻る', async () => {
+        const app = await load();
+        app.startLocal({ mode: 'free', plan: [entry] });
+        const value = () => app.current().state.v;
+        app.actions.mark.click();
+        app.onInput({ value: 2 });
+        app.onInput({ value: 3 });
+        $('undo').click();
+        expect(value()).toBe(2);
+        app.actions.redo.click();
+        expect(value()).toBe(3);
+        app.actions.mark.click();
+        expect(value()).toBe(0);
+    });
+
+    it('解き終えた盤の「最初から」は、次の問題になる', async () => {
+        const app = await load();
+        app.startLocal({ mode: 'free', plan: [entry] });
+        app.onInput({ value: 1 });
+        spies.pending.shift()();
+        expect($('reset').textContent).toBe('もう1問');
+        $('reset').click();
+        expect(app.current().state.v).toBe(0);
+        expect(app.play.session.setup.plan[0].difficulty).toBe('easy');
+    });
+});
+
+describe('同じ問題の解き直し', () => {
+    it('最短には数えない', async () => {
+        const app = await load();
+        app.startLocal({ mode: 'free', plan: [entry], retry: true });
+        app.onInput({ value: 1 });
+        expect(read('t.stats').free.easy).toEqual({ solved: 1, best: null });
+    });
+});
+
 describe('壊れた「続きから」', () => {
     it('知らせて、タイトルに戻る', async () => {
         saved.set('t.save', JSON.stringify({ setup: { mode: 'free', plan: [entry] }, commands: [{ type: 'bogus', t: 0 }], t: 0 }));

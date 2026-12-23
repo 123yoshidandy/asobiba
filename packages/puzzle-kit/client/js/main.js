@@ -8,7 +8,7 @@
 import game from './game.js';
 import { PUZZLE_TYPE, getType, DIFFICULTIES, difficultyLabel } from './puzzles/registry.js';
 import { planSet, dailyPlan, dailyKey, SET_SIZES, isDifficulty } from './puzzle-set.js';
-import { createSession, applyCommand, replay, totalTime, puzzleTimes, solvedCount, isTimed, currentPuzzle, HINT_PENALTY_MS } from './session.js';
+import { createSession, applyCommand, pushState, editBoard, replay, totalTime, puzzleTimes, solvedCount, isTimed, currentPuzzle, HINT_PENALTY_MS } from './session.js';
 import { LEVEL_OPTIONS, cpuDurations, cumulative, suggest, normalizeLevel } from './cpu-player.js';
 import { solvedBy, nextIndex, totalOf, RACE_COUNTS, stateFits } from './race.js';
 import { createRandom, createSeed, hashSeed } from './random.js';
@@ -91,8 +91,9 @@ let shownHint = null;   // 今の盤面に出しているヒント（盤面が�
 function clearHint() {
     decoration = {};
     shownHint = null;
+    hideTip();
     const now = current();
-    if (now) setStatus(getType(now.entry.type).controls);
+    if (now) setStatus(controlsOf(getType(now.entry.type)));
 }
 
 // 止めていた間を数えない時計（1人用）
@@ -124,7 +125,7 @@ const online = new NetplayLobby({
     ],
     onStart: (controller) => beginOnline(controller),
     onUpdate: () => onOnlineUpdate(),
-    onError: (message) => setStatus(message, 'error'),
+    onError: (message) => (scene === 'game' ? showTip(message, 'error') : setStatus(message, 'error')),
     onExit: () => {
         // 部屋を出たら、解きかけの盤面は捨てる（次の対戦に持ち込まない）
         if (play?.kind === 'online') store.removeItem(KEYS.online);
@@ -602,7 +603,8 @@ function mountBoard() {
     board = type.render($('board'), now.entry.puzzle, now.state, { onInput });
     boardKey = now.key;
     $('game-title').textContent = type.name;
-    setStatus(type.controls);
+    hideTip();
+    setStatus(controlsOf(type));
     refreshBoard();
     renderHeader();
 }
@@ -613,20 +615,82 @@ function refreshBoard() {
     const type = getType(now.entry.type);
     const result = type.check(now.entry.puzzle, now.state);
     board.update(now.state, { ...decoration, errors: result.errors, solved: decoration.solved });
-    $('undo').disabled = !canUndo();
+    updateActions();
 }
 
-function canUndo() {
-    if (!play || decoration.solved) return false;
-    if (play.kind === 'local') return play.session.history[play.session.index].length > 0;
-    return (play.history[play.index] ?? []).length > 0;
+// 盤面の操作の持ち主（1人用は session、オンラインは play）と、今の問題の番号
+const boardBox = () => (play.kind === 'local' ? [play.session, play.session.index] : [play, play.index]);
+
+// 盤の下の1行（最初から・待った・やり直し・目印・ヒント）の、押せるかと文字
+function updateActions() {
+    const open = Boolean(play) && !decoration.solved;
+    const [box, index] = open ? boardBox() : [null, 0];
+    const mark = box?.marks[index] ?? null;
+    const atMark = mark !== null && JSON.stringify(mark) === JSON.stringify(box.states[index]);
+    $('undo').disabled = !box?.history[index]?.length;
+    actions.redo.disabled = !box?.future[index]?.length;
+    actions.markLabel.textContent = mark !== null && !atMark ? '目印まで戻す' : 'ここから試す';
+    actions.mark.disabled = !open || atMark;
+    actions.unmark.hidden = !open || mark === null;
+    $('hint').disabled = !open;
 }
+
+// 盤面を変える操作（undo・redo・reset・mark・unmark・rewind）。オンラインも端末の中だけで同じように動く
+function boardCommand(type) {
+    if (!play || decoration.solved || transition) return;
+    if (play.kind === 'local') {
+        if (!localCommand({ type }).ok) return;
+    } else {
+        const now = current();
+        const initial = type === 'reset' ? getType(now.entry.type).initialState(now.entry.puzzle) : null;
+        if (editBoard(play, play.index, type, initial)) return;
+        store.saveResume(KEYS.online, onlineSave());
+    }
+    if (type === 'mark' || type === 'unmark') {
+        music.play('select');
+        return updateActions(); // 盤面は変わらないので、ヒントは残す
+    }
+    music.play('cancel');
+    clearHint();
+    refreshBoard();
+}
+
+function onMark() {
+    if (!play || decoration.solved) return;
+    const [box, index] = boardBox();
+    boardCommand(box.marks[index] === null ? 'mark' : 'rewind');
+}
+
+const controlsOf = (type) => type.controlsShort ?? type.controls;
 
 function setStatus(text, kind = '') {
     const node = $('status');
     node.textContent = text;
     node.className = `status-text${kind ? ` ${kind}` : ''}`;
 }
+
+// 長い文（ヒントの理由・エラー）は、盤の大きさを変えないように、盤に重ねるカードに出す。光るマスを隠すときは上側に出す
+function showTip(text, kind) {
+    tip.text.textContent = text;
+    tip.card.className = `tip ${kind}`;
+    tip.card.hidden = false;
+    placeTip();
+}
+
+function placeTip() {
+    const marked = [...$('board').querySelectorAll('.recommended')];
+    // 光るマスが分からない描き方（canvas）は、下の道具を隠さないように上に出す
+    const top = !marked.length || (() => {
+        const card = tip.card.getBoundingClientRect();
+        return marked.some(node => {
+            const rect = node.getBoundingClientRect();
+            return rect.bottom > card.top && rect.top < card.bottom;
+        });
+    })();
+    tip.card.classList.toggle('top', top);
+}
+
+const hideTip = () => { tip.card.hidden = true; };
 
 function playInputSound(input) {
     const now = performance.now();
@@ -643,7 +707,7 @@ function onInput(input) {
     const result = localCommand({ type: 'input', input });
     if (!result.ok) return;
     playInputSound(input);
-    if (decoration.highlight) clearHint();
+    if (shownHint || !tip.card.hidden) clearHint();
     if (result.events.includes('solved')) return showSolved(before, result.events.includes('finished'));
     refreshBoard();
 }
@@ -658,8 +722,9 @@ function showSolved(index, finished) {
     const recorded = play.kind === 'local' && finished ? recordLocal() : null;
     decoration = { solved: true };
     shownHint = null;
+    hideTip();
     board.update(state, { solved: true });
-    $('undo').disabled = true;
+    updateActions();
     // 音は解けた瞬間に鳴らす。盤は隠さず、「正解」は盤の上の欄に出す
     if (recorded) playFinished(recorded);
     else music.play('gain');
@@ -694,7 +759,7 @@ function onHint() {
     if (!play || decoration.solved || transition) return;
     const now = current();
     // 盤面が変わっていなければ、数えずに同じヒントを見せる
-    if (shownHint?.state === now.state) return setStatus(shownHint.text, 'hint');
+    if (shownHint?.state === now.state) return showTip(shownHint.text, 'hint');
     let hint;
     if (play.kind === 'local') {
         const result = localCommand({ type: 'hint' });
@@ -710,38 +775,14 @@ function onHint() {
     decoration = { highlight: hint.cells };
     const penalty = play.kind === 'online' || isTimed(play.session) ? `（+${HINT_PENALTY_MS / 1000}秒）` : '';
     shownHint = { state: now.state, text: `${hint.message}${penalty}` };
-    setStatus(shownHint.text, 'hint');
-    refreshBoard();
+    refreshBoard(); // 光らせてから、カードの位置を決める
+    showTip(shownHint.text, 'hint');
     renderHeader();
-}
-
-function onUndo() {
-    if (!canUndo() || transition) return;
-    if (play.kind === 'local') {
-        if (!localCommand({ type: 'undo' }).ok) return;
-    } else {
-        play.states[play.index] = play.history[play.index].pop();
-    }
-    music.play('cancel');
-    clearHint();
-    refreshBoard();
 }
 
 function onReset() {
     if (play?.kind === 'local' && play.session.phase === 'done' && !transition) return playAgain();
-    if (!play || decoration.solved || transition) return;
-    if (play.kind === 'local') {
-        if (!localCommand({ type: 'reset' }).ok) return;
-    } else {
-        const now = current();
-        const initial = getType(now.entry.type).initialState(now.entry.puzzle);
-        if (JSON.stringify(initial) === JSON.stringify(now.state)) return;
-        play.history[play.index].push(now.state);
-        play.states[play.index] = initial;
-    }
-    music.play('cancel');
-    clearHint();
-    refreshBoard();
+    boardCommand('reset');
 }
 
 // ---------- 上の帯・進み具合 ----------
@@ -824,6 +865,8 @@ function beginOnline(controller) {
         index,
         states: view.puzzles.map(entry => getType(entry.type).initialState(entry.puzzle)),
         history: view.puzzles.map(() => []),
+        future: view.puzzles.map(() => []),
+        marks: view.puzzles.map(() => null),
         metrics: [],
         queue: [],
         countdown: serverElapsed() < 0,
@@ -878,7 +921,7 @@ function onOnlineUpdate() {
     const me = view.players[view.seat];
     if (me.wrong > (before?.players[view.seat].wrong ?? 0)) {
         music.play('error');
-        setStatus('答えがちがいました（+30秒）。盤面を見直しましょう', 'error');
+        showTip('答えがちがいました（+30秒）。盤面を見直しましょう', 'error');
         play.rejected = true;
     }
     flushQueue();
@@ -923,12 +966,14 @@ function resyncOnline() {
     for (let i = server; i < play.states.length; i++) {
         play.states[i] = getType(view.puzzles[i].type).initialState(view.puzzles[i].puzzle);
         play.history[i] = [];
+        play.future[i] = [];
+        play.marks[i] = null;
         if (play.sent) delete play.sent[i];
     }
     play.index = server;
     store.saveResume(KEYS.online, onlineSave());
     mountBoard();
-    setStatus('答えがサーバーに認められませんでした。この問題からやり直してください', 'error');
+    showTip('答えがサーバーに認められませんでした。この問題からやり直してください', 'error');
 }
 
 const onlineSave = () => ({ matchId: play.matchId, startAt: play.view.startAt, signature: puzzleSignature(play.view), states: play.states });
@@ -988,11 +1033,10 @@ function onlineInput(input) {
     const type = getType(now.entry.type);
     const next = type.applyInput(now.entry.puzzle, now.state, input);
     if (next === now.state) return;
-    play.history[play.index].push(now.state);
-    play.states[play.index] = next;
+    pushState(play, play.index, next);
     store.saveResume(KEYS.online, onlineSave());
     playInputSound(input);
-    if (decoration.highlight) clearHint();
+    if (shownHint || !tip.card.hidden) clearHint();
     if (type.check(now.entry.puzzle, next).solved) {
         sendOnline({ type: 'submit', index: play.index, state: next });
         (play.sent ??= {})[play.index] = { at: Date.now(), tries: 1 };
@@ -1203,6 +1247,60 @@ function mountRetryButton() {
     $('log').after(retryButton);
 }
 
+// 盤の下の1行と、ヒントのカード。index.html はゲームごとのファイルなので、ここで組み替える
+let actions = null;
+let tip = null;
+const icon = (d) => `<svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+
+function actionButton(label, path = '') {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'action';
+    button.innerHTML = path ? icon(path) : '';
+    const text = document.createElement('span');
+    text.textContent = label;
+    button.append(text);
+    return [button, text];
+}
+
+function mountGameUi() {
+    // 盤とカードを入れる枠（カードは盤に重ねる）
+    const stage = document.createElement('div');
+    stage.className = 'stage-area';
+    $('board').after(stage);
+    const card = document.createElement('div');
+    card.className = 'tip';
+    card.hidden = true;
+    card.setAttribute('role', 'status');
+    const text = document.createElement('p');
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.setAttribute('aria-label', '閉じる');
+    close.innerHTML = icon('M6 6l12 12M18 6 6 18');
+    close.addEventListener('click', () => { card.hidden = true; });
+    card.append(text, close);
+    stage.append($('board'), card);
+    tip = { card, text, close };
+
+    const [redo] = actionButton('やり直し', 'm15 14 5-5-5-5M20 9H9.500a5.5 5.5 0 0 0 0 11H13');
+    const [mark, markLabel] = actionButton('ここから試す', 'M6 21V4h11l-2 4 2 4H6');
+    const [unmark] = actionButton('目印を消す', 'M7 7l10 10M17 7 7 17');
+    unmark.hidden = true;
+    for (const [id, label] of [['undo', '待った'], ['hint', 'ヒント']]) {
+        const button = $(id);
+        button.className = 'action';
+        const span = document.createElement('span');
+        span.textContent = label;
+        button.append(span);
+    }
+    $('reset').className = 'action';
+    const bar = document.createElement('div');
+    bar.className = 'actions';
+    bar.append($('reset'), $('undo'), redo, mark, unmark, $('hint'));
+    stage.after(bar);
+    actions = { redo, mark, markLabel, unmark };
+}
+
 // ---------- 起動 ----------
 
 function goHome() {
@@ -1219,6 +1317,7 @@ function goHome() {
 function setup() {
     mountStageUi();
     mountRetryButton();
+    mountGameUi();
     // 古い index.html に残っているタブは外し、遊び方はフリーだけなので、タブの列ごと隠す
     document.querySelectorAll('#mode-tabs button').forEach(b => b.remove());
     $('mode-tabs').hidden = true;
@@ -1249,7 +1348,10 @@ function setup() {
     $('open-help-game').addEventListener('click', openHelp);
     $('home').addEventListener('click', goHome);
     $('hint').addEventListener('click', onHint);
-    $('undo').addEventListener('click', onUndo);
+    $('undo').addEventListener('click', () => boardCommand('undo'));
+    actions.redo.addEventListener('click', () => boardCommand('redo'));
+    actions.mark.addEventListener('click', onMark);
+    actions.unmark.addEventListener('click', () => boardCommand('unmark'));
     $('reset').addEventListener('click', onReset);
     $('again').addEventListener('click', () => {
         $('result-dialog').close();
@@ -1303,6 +1405,8 @@ function setup() {
         get board() { return board; },
         get boardKey() { return boardKey; },
         get retryButton() { return retryButton; },
+        get actions() { return actions; },
+        get tip() { return tip; },
         settings,
         clock,
         online,
