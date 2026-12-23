@@ -34,7 +34,7 @@ test('受け付けると、pending のまま保存し、30日で消える印を�
     const [item] = stored(store);
     assert.match(item.pk, /^FEEDBACK#\d{13}-00000001$/);
     const { pk, createdAt, expiresAt, ...rest } = item;
-    assert.deepEqual(rest, { status: 'pending', title: '花火の 色', body: '見分けにくい', game: 'hanabi', kind: 'bug', contact: 'a@example.com', name: 'かずき' });
+    assert.deepEqual(rest, { status: 'pending', title: '花火の 色', body: '見分けにくい', game: 'hanabi', kind: 'bug', name: 'かずき' });
     assert.equal(expiresAt - Math.floor(createdAt / 1000), 30 * 24 * 60 * 60);
 });
 

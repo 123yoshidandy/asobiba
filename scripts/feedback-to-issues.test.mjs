@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { issueFromFeedback, syncFeedback, gameNameOf, AwsCliFeedbackStore, githubCreateIssue, ensureLabel, FEEDBACK_LABEL, OWNER_NAME, MAX_PER_RUN } from './feedback-to-issues.mjs';
 
-const item = (n, extra = {}) => ({ pk: `FEEDBACK#${String(n).padStart(13, '0')}-aaaaaaaa`, status: 'pending', title: `題${n}`, body: `本文${n}`, game: '', kind: 'request', contact: '', createdAt: n, ...extra });
+const item = (n, extra = {}) => ({ pk: `FEEDBACK#${String(n).padStart(13, '0')}-aaaaaaaa`, status: 'pending', title: `題${n}`, body: `本文${n}`, game: '', kind: 'request', createdAt: n, ...extra });
 
 class FakeStore {
     constructor(items) { this.items = items; this.done = []; }
@@ -20,12 +20,12 @@ test('タイトルは「[ゲーム名] 題」（接頭辞なし）。ゲーム�
     assert.equal(issueFromFeedback(item(1, { game: 'hanabi' }), { gameName: '花火' }).title, '[花火] 題1');
 });
 
-test('本文に、種別・ゲーム・連絡先・受け付けの経路を付ける。AI のことは書かない', () => {
+test('本文に、種別・ゲーム・受け付けの経路を付ける（連絡先は書かない）。AI のことは書かない', () => {
     const { body } = issueFromFeedback(item(1, { game: 'hanabi', kind: 'bug', contact: 'me@example.com' }), { gameName: '花火' });
     assert.match(body, /^```\n本文1\n```\n\n---\n/);
     assert.match(body, /- 種別: 不具合/);
     assert.match(body, /- ゲーム: 花火（hanabi）/);
-    assert.match(body, /- 連絡先: me@example\.com/);
+    assert.doesNotMatch(body, /連絡先|me@example/);
     assert.match(body, /GitHub のアカウントなし/);
     assert.doesNotMatch(body + issueFromFeedback(item(1)).title, /claude|anthropic|\bAI\b|生成/i);
     assert.match(issueFromFeedback(item(1, { body: '' })).body, /^（本文なし）\n/);
@@ -87,7 +87,7 @@ test('ensureLabel：作れたら true、既にあれば（422）false で黙っ�
 });
 
 test('@名前 は通知が飛ばないように、見えない文字を挟む', () => {
-    const { title, body } = issueFromFeedback(item(1, { title: '@octocat へ', body: 'cc @someone', contact: '@me' }));
+    const { title, body } = issueFromFeedback(item(1, { title: '@octocat へ', body: 'cc @someone', name: '@me' }));
     for (const text of [title, body]) assert.doesNotMatch(text, /@[A-Za-z]/);
     assert.match(body, /@​someone/);
 });
