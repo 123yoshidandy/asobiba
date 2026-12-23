@@ -113,7 +113,7 @@ const lits = {
         const item = deduceShade(puzzle, state.marks);
         if (item) return { input: { type: 'mark', cell: item.cell, value: SHADE }, cells: focusOf(puzzle, item.cell, item.neighbors), message: deduceMessage(item) };
         const cell = answer.findIndex((b, i) => b && state.marks[i] !== SHADE);
-        return { input: { type: 'mark', cell, value: SHADE }, cells: [cell], message: `${cellName(puzzle, cell)}は、塗るマスです` };
+        return { answerOnly: true, input: { type: 'mark', cell, value: SHADE }, cells: [cell], message: `${cellName(puzzle, cell)}は、塗るマスです` };
     },
 
     // 試験用：でたらめな1手

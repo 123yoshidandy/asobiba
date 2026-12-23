@@ -124,7 +124,7 @@ const creek = {
         }
         const cell = answer.findIndex((b, i) => b && state.marks[i] !== BLACK);
         if (cell < 0) return null;
-        return { input: { type: 'mark', cell, value: BLACK }, cells: [cell], message: `${cellName(puzzle, cell)}は黒です` };
+        return { answerOnly: true, input: { type: 'mark', cell, value: BLACK }, cells: [cell], message: `${cellName(puzzle, cell)}は黒です` };
     },
 
     // 試験用：でたらめな1手

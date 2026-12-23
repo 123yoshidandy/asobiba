@@ -175,7 +175,7 @@ const futoshiki = {
         }
         // 理屈では決まらない（問題が理屈で解けない・ステージ外の問題など）：空きのマスの先頭を、答えで示す
         const best = grid.findIndex(d => !d);
-        return { input: { type: 'set', cell: best, value: answer[best] }, cells: [best], message: `${cellName(puzzle, best)}は ${answer[best]} です` };
+        return { answerOnly: true, input: { type: 'set', cell: best, value: answer[best] }, cells: [best], message: `${cellName(puzzle, best)}は ${answer[best]} です` };
     },
 
     // 試験用：でたらめな1手

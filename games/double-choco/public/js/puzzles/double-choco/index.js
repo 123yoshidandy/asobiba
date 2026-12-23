@@ -111,7 +111,7 @@ const doubleChoco = {
         open.sort((x, y) => Number(y.clued) - Number(x.clued) || x.missing.length - y.missing.length || x.cells[0] - y.cells[0]);
         const { cells, missing } = open[0];
         const n = cells.length / 2;
-        return { input: { edges: missing, value: 1 }, cells, message: `白と灰色が${n}マスずつの領域は、こうなります` };
+        return { answerOnly: true, input: { edges: missing, value: 1 }, cells, message: `白と灰色が${n}マスずつの領域は、こうなります` };
     },
 
     // 試験用：でたらめな1手（1〜3本の線を引くか、消す）

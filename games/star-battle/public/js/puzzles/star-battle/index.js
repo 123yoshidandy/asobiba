@@ -129,7 +129,7 @@ const starBattle = {
             return { input: { type: 'mark', cell: look.cell, value: look.value === 1 ? STAR : DOT }, cells: [look.cell], message: lookaheadMessage(look) };
         }
         const cell = answer.findIndex((s, i) => s && state.marks[i] !== STAR);
-        return { input: { type: 'mark', cell, value: STAR }, cells: [cell], message: `${cellName(puzzle, cell)}は星です` };
+        return { answerOnly: true, input: { type: 'mark', cell, value: STAR }, cells: [cell], message: `${cellName(puzzle, cell)}は星です` };
     },
 
     // 試験用：でたらめな1手

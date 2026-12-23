@@ -113,7 +113,7 @@ const slant = {
             return { input: { type: 'set', cell: look.cell, value: look.value }, cells: [look.cell], message: lookaheadMessage(look) };
         }
         const cell = answer.findIndex((v, i) => state.cells[i] === 0 && v);
-        return { input: { type: 'set', cell, value: answer[cell] }, cells: [cell], message: `${cellName(puzzle, cell)}は ${lineLabel(answer[cell])} です` };
+        return { answerOnly: true, input: { type: 'set', cell, value: answer[cell] }, cells: [cell], message: `${cellName(puzzle, cell)}は ${lineLabel(answer[cell])} です` };
     },
 
     // 試験用：でたらめな1手

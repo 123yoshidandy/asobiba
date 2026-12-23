@@ -106,7 +106,7 @@ const suguru = {
             const filled = [...geo.mates[i], ...geo.around[i]].filter(j => state.values[j] > 0).length;
             if (filled > best) { best = filled; cell = i; }
         });
-        return { input: { type: 'set', cell, value: answer[cell] }, cells: [cell], message: `${cellName(puzzle, cell)}は ${answer[cell]} です` };
+        return { answerOnly: true, input: { type: 'set', cell, value: answer[cell] }, cells: [cell], message: `${cellName(puzzle, cell)}は ${answer[cell]} です` };
     },
 
     // 試験用：でたらめな1手

@@ -108,7 +108,7 @@ const yinYang = {
         const look = lookaheadDeduction(puzzle, st);
         if (look) return { input: { type: 'mark', cell: look.cell, value: look.value }, cells: [look.cell], message: lookaheadMessage(look) };
         const cell = st.findIndex(v => v === UNK);
-        return { input: { type: 'mark', cell, value: answer[cell] }, cells: [cell], message: `${cellName(puzzle, cell)}は${colorName(answer[cell])}です` };
+        return { answerOnly: true, input: { type: 'mark', cell, value: answer[cell] }, cells: [cell], message: `${cellName(puzzle, cell)}は${colorName(answer[cell])}です` };
     },
 
     // 試験用：でたらめな1手

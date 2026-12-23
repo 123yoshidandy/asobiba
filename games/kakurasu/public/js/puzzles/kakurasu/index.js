@@ -123,7 +123,7 @@ const kakurasu = {
             return { input: { type: 'mark', cell: look.cell, value: look.value === 1 ? FILL : MARK }, cells: [look.cell], message: lookaheadMessage(look) };
         }
         const cell = answer.findIndex((b, i) => (b ? state.marks[i] !== FILL : state.marks[i] === 0));
-        return { input: { type: 'mark', cell, value: answer[cell] ? FILL : MARK }, cells: [cell], message: `${cellName(puzzle, cell)}は${answer[cell] ? '塗る' : '塗らない'}マスです` };
+        return { answerOnly: true, input: { type: 'mark', cell, value: answer[cell] ? FILL : MARK }, cells: [cell], message: `${cellName(puzzle, cell)}は${answer[cell] ? '塗る' : '塗らない'}マスです` };
     },
 
     // 試験用：でたらめな1手
