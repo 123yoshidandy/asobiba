@@ -596,7 +596,7 @@ export default class Game {
             const lose = hasAbility(this, seat, 'camaraderie') ? 0 : enemies.length;
             p.popularity = Math.max(0, p.popularity - lose);
             bySeat.forEach((n, s) => this.log(`${this.players[s].name}の労働者${n}人が本拠地へ退きました${lose ? `（${p.name}の人気−${n}）` : ''}`));
-            this.emit({ type: 'retreat', seat, hex: h, workers: enemies.length, popularity: lose });
+            this.emit({ type: 'retreat', seat, hex: h, workers: enemies.length, popularity: lose, owners: Object.fromEntries(bySeat) });
         });
         this.nextCombat();
     }

@@ -36,6 +36,10 @@ const SETTINGS_KEY = 'scythe.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const RESULT_DELAY_MS = 1200;
 const TOAST_MS = 2400;
+// 操作の欄が入れ替わった直後と、戦闘の窓が開いた直後は、指やマウスの二度押しを受けない
+const GUARD_MS = 450;
+// 自分の番の初めに出す、相手の手の行数
+const RECENT_LINES = 3;
 // 区画が5つになって狭いときの、下段の短い名前
 const SHORT_BOTTOM = { upgrade: 'アップ', deploy: '展開', build: '建設', enlist: '募集' };
 
@@ -89,6 +93,11 @@ export default class UI {
         this.cancelResult = null;
         this.toastTimer = null;
         this.dialogKey = null;
+        this.actionsGuardUntil = 0;
+        this.combatGuardUntil = 0;
+        this.panelKey = '';
+        this.myLogCount = null;    // 自分の番の間の記録の行数（番が移っても残る）
+        this.recentSince = null;   // 今の番が始まる前の、自分の番の終わりの行数
         this.board = new BoardView($('#board'));
         this.board.onTap = (hex) => this.onHexTap(hex);
         renderHelpPictures($('#help'));
@@ -144,6 +153,15 @@ export default class UI {
         $('#dial-down').addEventListener('click', () => this.changeDial(-1));
         $('#dial-up').addEventListener('click', () => this.changeDial(1));
         $('#combat-ok').addEventListener('click', () => this.sendCombat());
+        // キーボードからの操作（detail が 0）は、二度押しにならないので待たせない
+        const guard = (selector, until) => $(selector).addEventListener('click', (event) => {
+            if (event.detail > 0 && performance.now() < until()) {
+                event.stopPropagation();
+                event.preventDefault();
+            }
+        }, true);
+        guard('#actions', () => this.actionsGuardUntil);
+        guard('#combat', () => this.combatGuardUntil);
         $('#pick-ok').addEventListener('click', () => this.sendPick());
         // 戦闘・遭遇・工場のダイアログを Esc で閉じたら、パネルのボタンで開き直せる
         ['#combat', '#pick'].forEach(id => $(id).addEventListener('cancel', () => { this.dialogKey = null; }));
@@ -245,6 +263,9 @@ export default class UI {
         this.board.resize();
         this.board.resetZoom();
         this.view = null; // 前のゲームのビューと比べて音を鳴らさない
+        this.panelKey = '';
+        this.myLogCount = null;
+        this.recentSince = null;
         this.animateNext = false; // 前のゲームの盤との差も動かさない
         this.update();
     }
@@ -258,6 +279,10 @@ export default class UI {
         this.playUpdateSound(previous);
         this.recordLocalResult(previous);
         const v = this.view;
+        if (v.turn === v.you && v.phase === 'play') {
+            if (previous && previous.turn !== v.you) this.recentSince = this.myLogCount;
+            this.myLogCount = v.logCount;
+        }
         const key = `${v.turnCount}:${v.step}:${v.section}:${v.combat ? v.combat.hex : ''}`;
         if (key !== this.selKey) {
             this.selKey = key;
@@ -321,8 +346,10 @@ export default class UI {
                 this.toast(`${name(e.seat)}が星を置きました（${e.count}つ目）`);
             } else if (e.type === 'objective') {
                 this.toast(`${name(e.seat)}が目標を達成しました`);
-            } else if (e.type === 'retreat' && v.units.some(u => u.seat === v.you)) {
-                this.toast(`${name(e.seat)}が労働者を退かせました`);
+            } else if (e.type === 'retreat') {
+                const lost = e.popularity ? `（人気は${name(e.seat)}が−${e.popularity}）` : '';
+                if (e.owners?.[v.you]) this.toast(`あなたの労働者が退きました${lost}`);
+                else this.toast(`${name(e.seat)}が労働者を退かせました${lost}`);
             } else if (e.type === 'end') {
                 this.cancelResult?.();
                 // 盤の動きが終わってから出す
@@ -416,7 +443,7 @@ export default class UI {
             const built = p.built.includes(structure);
             const blocked = i === p.lastSection && p.faction !== 'rusviet';
             const current = v.turn === v.you && v.section === i;
-            return `<button class="sec${current ? ' current' : ''}${blocked ? ' blocked' : ''}" data-index="${i}" ${canChoose && !blocked ? '' : 'disabled'}>
+            return `<button class="sec${current ? ' current' : ''}${blocked ? ' blocked' : ''}" data-index="${i}" ${canChoose ? '' : 'disabled'}${blocked ? ' aria-disabled="true"' : ''}>
                 <span class="sec-top">${this.topLabel(p, mat.tops[i])}${built ? `<em class="sb">${STRUCTURES[structure].name}</em>` : ''}</span>
                 <span class="sec-bottom">${five ? SHORT_BOTTOM[b] : info.name}<br>${resChip(info.resource, cost)}${mat.bottom[i].coins ? ` 金${mat.bottom[i].coins}` : ''}${p.recruits[i] ? ' <em class="rc">兵</em>' : ''}</span>
             </button>`;
@@ -425,7 +452,7 @@ export default class UI {
             const card = FACTORY_CARDS[p.factoryCard];
             const blocked = p.lastSection === 4 && p.faction !== 'rusviet';
             const current = v.turn === v.you && v.section === 4;
-            sections.push(`<button class="sec factory${current ? ' current' : ''}${blocked ? ' blocked' : ''}" data-index="4" ${canChoose && !blocked ? '' : 'disabled'}>
+            sections.push(`<button class="sec factory${current ? ' current' : ''}${blocked ? ' blocked' : ''}" data-index="4" ${canChoose ? '' : 'disabled'}${blocked ? ' aria-disabled="true"' : ''}>
                 <span class="sec-top">工場 ${plural(card.cost)}→${plural(card.gain)}</span>
                 <span class="sec-bottom">1体を2マス</span>
             </button>`);
@@ -433,7 +460,10 @@ export default class UI {
         const row = $('#mat-row');
         row.innerHTML = sections.join('');
         row.classList.toggle('five', sections.length === 5);
-        row.querySelectorAll('.sec').forEach(b => b.addEventListener('click', () => this.send({ type: 'section', index: Number(b.dataset.index) })));
+        row.querySelectorAll('.sec').forEach(b => b.addEventListener('click', () => {
+            if (b.classList.contains('blocked')) return this.toast('前の手番と同じ区画は選べません');
+            this.send({ type: 'section', index: Number(b.dataset.index) });
+        }));
         if (this.hintCommand?.type === 'section') row.querySelector(`.sec[data-index="${this.hintCommand.index}"]`)?.classList.add('recommended');
     }
 
@@ -446,6 +476,10 @@ export default class UI {
         const actions = $('#actions');
         choices.innerHTML = '';
         actions.innerHTML = '';
+        $('#recent').hidden = true;
+        const panelKey = `${v.phase}:${v.turnCount}:${v.turn === v.you}:${v.step}:${v.section}`;
+        if (panelKey !== this.panelKey) this.actionsGuardUntil = performance.now() + GUARD_MS;
+        this.panelKey = panelKey;
         const name = (s) => v.players[s].name;
         if (v.phase === 'end') {
             prompt.textContent = 'ゲームが終わりました';
@@ -467,6 +501,7 @@ export default class UI {
         }
         if (v.step === 'choose') {
             prompt.textContent = 'マットの区画を選んでください';
+            this.renderRecent();
             return;
         }
         if (v.step === 'encounter' || v.step === 'factory') {
@@ -476,6 +511,15 @@ export default class UI {
         }
         if (v.step === 'top') this.renderTop(prompt, choices, actions);
         else if (v.step === 'bottom') this.renderBottom(prompt, choices, actions);
+    }
+
+    // 前の自分の番からの記録を、数行だけ出す
+    renderRecent() {
+        const v = this.view;
+        const count = this.recentSince === null ? 0 : v.logCount - this.recentSince;
+        if (count <= 0) return;
+        $('#recent').innerHTML = v.logs.slice(-Math.min(count, RECENT_LINES)).map(line => `<li>${escapeHtml(line)}</li>`).join('');
+        $('#recent').hidden = false;
     }
 
     button(target, label, onClick, kind = 'secondary', disabled = false) {
@@ -503,17 +547,19 @@ export default class UI {
         const v = this.view;
         const p = v.players[v.you];
         const key = this.topKey();
-        const skip = () => this.button(actions, '上段をとばす', () => this.send({ type: 'skip' }));
+        // 移動の下書きがある間は、消えてしまうボタンを押せなくする（「1つ戻す」で消してから）
+        const drafting = key === 'move' && this.sel.moves.length > 0;
+        const skip = () => this.button(actions, '上段をとばす', () => this.send({ type: 'skip' }), 'secondary', drafting);
         if (key === 'move') {
             const limit = p.upgrades.top.includes('moveUnits') ? 3 : 2;
             this.renderMoveDraft(prompt, choices, actions, limit, '移動');
-            this.button(actions, `代わりに金+${p.upgrades.top.includes('gainCoins') ? 2 : 1}`, () => this.send({ type: 'gain' }));
+            this.button(actions, `代わりに金+${p.upgrades.top.includes('gainCoins') ? 2 : 1}`, () => this.send({ type: 'gain' }), 'secondary', drafting);
             skip();
         } else if (key === 'produce') {
             const limit = p.upgrades.top.includes('produce') ? 3 : 2;
             const cost = v.produceCost;
             const costText = plural(cost);
-            prompt.textContent = `生産する領地をタップ（${this.sel.hexes.length}/${limit}）。費用：${costText}`;
+            prompt.textContent = `生産する領地をタップ（${this.sel.hexes.length}/${limit}）。費用：${costText}${this.shortage(cost)}`;
             this.button(actions, '生産する', () => this.send({ type: 'produce', hexes: this.sel.hexes }), 'primary', this.sel.hexes.length === 0 || !canAfford(v, v.you, cost));
             skip();
         } else if (key === 'trade') {
@@ -525,18 +571,20 @@ export default class UI {
                 this.render();
             }));
             const poor = p.coins < 1;
+            if (poor) prompt.textContent += '（金が足りません）';
             this.button(actions, '資源をもらう', () => this.send({ type: 'trade', mode: 'res', res: this.sel.res, hex: this.sel.hex }), 'primary', poor || total !== 2 || this.sel.hex === null);
             this.button(actions, `人気+${p.upgrades.top.includes('popularity') ? 2 : 1}`, () => this.send({ type: 'trade', mode: 'popularity' }), 'secondary', poor);
             skip();
         } else if (key === 'bolster') {
             prompt.textContent = '支持（金1）：力かカードを選んでください';
             const poor = p.coins < 1;
+            if (poor) prompt.textContent += '（金が足りません）';
             this.button(actions, `力+${p.upgrades.top.includes('power') ? 3 : 2}`, () => this.send({ type: 'bolster', choice: 'power' }), 'primary', poor);
             this.button(actions, `カード+${p.upgrades.top.includes('cards') ? 2 : 1}`, () => this.send({ type: 'bolster', choice: 'cards' }), 'primary', poor);
             skip();
         } else if (key === 'factoryTop') {
             const card = FACTORY_CARDS[p.factoryCard];
-            prompt.textContent = `工場カード：${plural(card.cost)}を払って${plural(card.gain)}`;
+            prompt.textContent = `工場カード：${plural(card.cost)}を払って${plural(card.gain)}${this.shortage(card.cost)}`;
             this.button(actions, '行う', () => this.send({ type: 'factoryTop' }), 'primary', !canAfford(v, v.you, card.cost));
             skip();
         }
@@ -547,7 +595,7 @@ export default class UI {
         const p = v.players[v.you];
         const mat = MATS[p.mat];
         const key = this.bottomKey();
-        const finish = () => this.button(actions, '下段をとばす', () => this.send({ type: 'skip' }));
+        const finish = () => this.button(actions, '下段をとばす', () => this.send({ type: 'skip' }), 'secondary', key === 'factoryMove' && this.sel.moves.length > 0);
         if (key === 'factoryMove') {
             this.renderMoveDraft(prompt, choices, actions, 1, '工場の移動（2マスまで）');
             finish();
@@ -596,6 +644,18 @@ export default class UI {
         }
         if (!affordable) prompt.textContent += `（${RESOURCE_NAMES[info.resource]}が足りません）`;
         finish();
+    }
+
+    // 払えないときに、足りないものを文に添える
+    shortage(cost) {
+        const v = this.view;
+        if (canAfford(v, v.you, cost)) return '';
+        const p = v.players[v.you];
+        const res = resourceTotals(v, v.you);
+        const have = { ...res, coins: p.coins, power: p.power, popularity: p.popularity, cards: p.cardCount };
+        const names = { ...RESOURCE_NAMES, coins: '金', power: '力', popularity: '人気', cards: '戦闘カード' };
+        const lack = Object.entries(cost).filter(([k, n]) => (have[k] ?? 0) < n).map(([k]) => names[k]);
+        return `（${lack.join('・') || '費用'}が足りません）`;
     }
 
     mechLabel(faction, ability) {
@@ -688,14 +748,16 @@ export default class UI {
         } else if (top === 'produce') {
             const limit = v.players[v.you].upgrades.top.includes('produce') ? 3 : 2;
             const mill = v.structures.some(st => st.seat === v.you && st.type === 'mill' && st.hex === hex);
-            if (!isBoard(hex) || (!mineWorker(hex) && !mill)) return;
+            if (!isBoard(hex)) return this.toast('本拠地では生産できません');
+            if (!mineWorker(hex) && !mill) return this.toast('自分の労働者か製粉所のある領地を選んでください');
             if (s.hexes.includes(hex)) s.hexes = s.hexes.filter(h => h !== hex);
             else if (s.hexes.length < limit) s.hexes.push(hex);
             else this.toast(`${limit}か所までです`);
         } else if (top === 'trade') {
-            if (isBoard(hex) && mineWorker(hex)) s.hex = hex;
+            if (!isBoard(hex) || !mineWorker(hex)) return this.toast('自分の労働者のいる領地を選んでください');
+            s.hex = hex;
         } else if (bottom === 'deploy' || bottom === 'build') {
-            if (!isBoard(hex) || !mineWorker(hex)) return;
+            if (!isBoard(hex) || !mineWorker(hex)) return this.toast('自分の労働者のいる領地を選んでください');
             if (bottom === 'build' && (hex === MAP.factory || structureAt(v, hex))) {
                 this.toast('その領地には建てられません');
                 return;
@@ -735,6 +797,8 @@ export default class UI {
         const kinds = [];
         here.forEach(u => { if (!kinds.some(k => k.kind === u.kind)) kinds.push(u); });
         if (kinds.length === 0) {
+            if (s.selected !== null) this.toast('そこへは移動できません');
+            else this.toast(S.units.some(u => u.seat === v.you && u.hex === hex) ? 'そのユニットはもう動かしました' : 'そこには自分のユニットがいません');
             s.selected = null;
             return;
         }
@@ -819,8 +883,8 @@ export default class UI {
             case 'move': return `移動（${c.moves.length}体。行き先に印）`;
             case 'factoryMove': return `工場カードで移動（${c.moves.length}体）`;
             case 'produce': return `生産（${c.hexes.length}か所。印の場所）`;
-            case 'trade': return c.mode === 'popularity' ? '取引で人気を上げる' : `取引で${res(c.res)}をもらう`;
-            case 'bolster': return c.choice === 'power' ? '増強で力を上げる' : '増強でカードをもらう';
+            case 'trade': return c.mode === 'popularity' ? '交易で人気を上げる' : `交易で${res(c.res)}をもらう`;
+            case 'bolster': return c.choice === 'power' ? '支持で力を上げる' : '支持でカードをもらう';
             case 'factoryTop': return '工場カードの上段を行う';
             case 'upgrade': case 'deploy': case 'build': case 'enlist': return `${BOTTOM_INFO[c.type].name}${c.hex !== undefined ? '（印の場所）' : ''}`;
             case 'combat': return `力${c.power}${c.cards.length ? `＋戦闘カード${c.cards.join('・')}` : ''}で戦う`;
@@ -854,7 +918,10 @@ export default class UI {
         $('#combat-info').innerHTML = `${terrainName(c.hex)}で${escapeHtml(F.name)}（${FACTIONS[F.faction].name}）と戦います。${c.attacker === v.you ? 'あなたが仕掛けました（同点なら勝ち）' : '同点なら相手の勝ちです'}<br>相手：力${F.power}・戦闘カード${F.cardCount}枚（最大${c.allowance[foe]}枚使える）`;
         $('#combat-cards-label').textContent = `戦闘カード（${c.allowance[v.you]}枚まで）`;
         this.renderCombat();
-        if (!$('#combat').open) $('#combat').showModal();
+        if (!$('#combat').open) {
+            this.combatGuardUntil = performance.now() + GUARD_MS;
+            $('#combat').showModal();
+        }
     }
 
     renderCombat() {
@@ -1007,9 +1074,10 @@ export default class UI {
         $('#result-reason').textContent = v.endReason ?? '';
         const rows = [...v.results].sort((a, b) => b.total - a.total).map(r => {
             const p = v.players[r.seat];
-            return `<tr class="${v.winners.includes(r.seat) ? 'win' : ''}"><th>${factionDot(p.faction)}${escapeHtml(p.name)}</th><td class="num">${r.coins}</td><td class="num">${r.stars}<small>★${r.counts.stars}</small></td><td class="num">${r.territories}<small>${r.counts.territories}</small></td><td class="num">${r.resources}<small>${r.counts.resources}</small></td><td class="num">${r.bonus}</td><td class="num total">${r.total}</td></tr>`;
+            const tier = tierOf(p.popularity);
+            return `<tr class="${v.winners.includes(r.seat) ? 'win' : ''}"><th>${factionDot(p.faction)}${escapeHtml(p.name)}</th><td class="num">${p.popularity}<small class="tier">×${tier.star}/${tier.territory}/${tier.resource}</small></td><td class="num">${r.coins}</td><td class="num">${r.stars}<small>★${r.counts.stars}</small></td><td class="num">${r.territories}<small>${r.counts.territories}</small></td><td class="num">${r.resources}<small>${r.counts.resources}</small></td><td class="num">${r.bonus}</td><td class="num total">${r.total}</td></tr>`;
         }).join('');
-        $('#result-table').innerHTML = `<table><thead><tr><th></th><th>金</th><th>星</th><th>領地</th><th>資源</th><th>建物</th><th>計</th></tr></thead><tbody>${rows}</tbody></table>`;
+        $('#result-table').innerHTML = `<table><thead><tr><th></th><th>人気<small class="tier">星/地/資</small></th><th>金</th><th>星</th><th>領地</th><th>資源</th><th>建物</th><th>計</th></tr></thead><tbody>${rows}</tbody></table>`;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         $('#result').showModal();
     }
