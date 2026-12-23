@@ -5,7 +5,7 @@
  *
  * 読み：アルファベータ法のミニマックス（ネガマックス）。読む深さは手の数で決め、時間では打ち切らない（端末の速さで手が変わらないように）
  * - やさしい：85% は合法手から無作為。残りの 15% だけ、2手（自分の手と相手の返し）読んで、点に大きな迷いを足して選ぶ
- * - ふつう：3手
+ * - ふつう：3手。ただし見落としが多い（たいていは点を使わず、負けが決まらない手から無作為に指す。勝ちが読めたときは読みに任せる）
  * - つよい：必ず5手まで読み、そのあとは読んだ局面の数が上限（NODE_LIMIT）に届くまで、1手ずつ深くする（8手まで）
  *   1手ずつ深くするとき、前の読みで良かった手から試す。上限に届いた読みは捨て、その前の深さの答えを使う
  * 勝ちは早いほど、負けは遅いほど良いとする。千日手の引き分けは読まない（局面の点で選ぶ）
@@ -27,7 +27,8 @@ const ABORT = Symbol('abort');
 export const WIN = 100000;
 
 // 点の重み（scripts/cpu-match.mjs で勝率を比べて決めた）
-export const TUNING = { student: 100, templeNear: 6, mobility: 2, advance: 3, threat: 8, noise: 60 };
+// slip：ふつうが読みの良し悪しを使わず、負けが決まらない手から無作為に選ぶ割合
+export const TUNING = { student: 100, templeNear: 6, mobility: 2, advance: 3, threat: 8, noise: 60, slip: 0.8 };
 
 const cpuRandom = (view) => {
     let seed = Math.imul(view.ply + 1, 0x9E3779B1) ^ Math.imul(view.you + 1, 0x85EBCA6B);
@@ -127,7 +128,7 @@ function search(state, seat, depth, alpha, beta, ply, budget) {
 }
 
 // 根の手それぞれの点（読みの深さ depth）
-export function scoreMoves(view, level = 'normal') {
+export function scoreMoves(view, level = 'normal', { exact = false } = {}) {
     level = normalizeLevel(level);
     const seat = view.you;
     const state = { board: view.board, hands: view.hands, side: view.side };
@@ -136,7 +137,7 @@ export function scoreMoves(view, level = 'normal') {
     const budget = { nodes: 0, limit: Infinity };
     let reached = 0;
     // ふつう・つよいは、一番良い手より 1 以上悪い手の点は上限だけ分かればよい（枝刈り）。やさしいは迷いを足すので、全部の点を正しく出す
-    const margin = level === 'easy' ? Infinity : 1;
+    const margin = exact || level === 'easy' ? Infinity : 1;
     let scored = moves.map(m => ({ move: m, score: 0 }));
     // 1手ずつ深くして、前の読みで良かった手から試す（枝刈りが効く）
     for (let d = min > 2 ? 1 : min; d <= max; d++) {
@@ -162,7 +163,8 @@ export function scoreMoves(view, level = 'normal') {
     return { scored, nodes: budget.nodes, depth: reached };
 }
 
-export function chooseMove(view, level = 'normal') {
+// slip: false で見落としをしない（読みを確かめるテスト用）
+export function chooseMove(view, level = 'normal', { slip = true } = {}) {
     level = normalizeLevel(level);
     const random = cpuRandom(view);
     if (level === 'easy' && random() >= EASY_SENSIBLE) {
@@ -170,7 +172,13 @@ export function chooseMove(view, level = 'normal') {
         const moves = view.moves.length ? view.moves : view.hands[view.you].map(card => ({ card, pass: true }));
         return moves[Math.floor(random() * moves.length)];
     }
-    const { scored } = scoreMoves(view, level);
+    // 見落とし。負けが決まる手を外すには、全部の手の正しい点が要る。勝ちが読めたときは、読みに任せる
+    const missing = slip && level === 'normal' && random() < TUNING.slip;
+    const { scored } = scoreMoves(view, level, { exact: missing });
+    if (missing && !scored.some(s => s.score > WIN / 2)) {
+        const safe = scored.filter(s => s.score > -WIN / 2);
+        if (safe.length) return safe[Math.floor(random() * safe.length)].move;
+    }
     const noise = level === 'easy' ? TUNING.noise : 0.5;
     let best = null;
     let bestScore = -Infinity;
