@@ -12,6 +12,7 @@ import { createSeed } from './random.js';
 import { normalizeLevel } from './cpu-player.js';
 import { TILE_TYPES, UNIQUE_ROTATIONS, KIND_NAMES, rotatedTile } from './tiles.js';
 import { helpMarkup } from './help.js';
+import { boardFrom, featureAt, regionOverlay, regionSummary } from './region-view.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
@@ -56,6 +57,7 @@ let resultTimer = null;
 let toastTimer = null;
 let dropKey = null;
 let boardView = null;
+let inspect = null; // 調べている要素 { x, y, feature }
 
 function freshUi(previewRot = 0) {
     return { turnKey: null, tentative: null, step: 'place', meeple: null, previewRot };
@@ -120,6 +122,7 @@ function beginGame(next) {
     view = controller.getView();
     seenSeq = view.eventSeq;
     ui = freshUi();
+    inspect = null;
     dropKey = null;
     showScene('game');
     render();
@@ -264,9 +267,8 @@ function nextRot(rots, from, includeSelf) {
 
 // ---------- 操作 ----------
 
-function onBoardTap({ x, y, spot }) {
-    if (!myTurn()) return;
-    if (ui.step === 'meeple') {
+function onBoardTap({ x, y, px, py, spot }) {
+    if (myTurn() && ui.step === 'meeple') {
         if (spot !== null) {
             ui.meeple = ui.meeple === spot ? null : spot;
             music.play(ui.meeple === null ? 'cancel' : 'select');
@@ -275,7 +277,8 @@ function onBoardTap({ x, y, spot }) {
         return;
     }
     const rots = rotsAt(x, y);
-    if (rots.length === 0) return;
+    if (rots.length === 0) return inspectAt(x, y, px, py);
+    inspect = null;
     music.play('select');
     if (ui.tentative && ui.tentative.x === x && ui.tentative.y === y) {
         ui.tentative.rot = nextRot(rots, ui.tentative.rot, false);
@@ -283,6 +286,16 @@ function onBoardTap({ x, y, spot }) {
         ui.tentative = { x, y, rot: nextRot(rots, ui.previewRot, true) };
     }
     ui.previewRot = ui.tentative.rot;
+    render();
+}
+
+// 置かれたタイルを押したら、そこの道・都市・草原・修道院のつながりと持ち主を出す（ほかを押すと消える）
+function inspectAt(x, y, px, py) {
+    const cell = view && boardFrom(view.board).get(x, y);
+    const next = cell ? { x, y, feature: featureAt(cell.shape, px, py) } : null;
+    if (!next && !inspect) return;
+    inspect = next && inspect && next.x === inspect.x && next.y === inspect.y && next.feature === inspect.feature ? null : next;
+    music.play(inspect ? 'select' : 'cancel');
     render();
 }
 
@@ -386,11 +399,27 @@ function candidateCells() {
 function renderBoard() {
     const tentative = myTurn() && ui.tentative ? { ...ui.tentative, type: view.tile } : null;
     const spots = tentative && ui.step === 'meeple' ? placementOf(ui.tentative)?.meeples ?? [] : [];
+    const choosing = !!tentative && ui.step === 'meeple';
+    const { overlay, summary } = highlighted(choosing ? tentative : null);
     boardView.render({
         board: view.board, candidates: candidateCells(), tentative, spots, selected: ui.meeple, seat: view.seat, dropKey,
-        last: view.board.length > 1 ? view.lastPlaced : null
+        last: view.board.length > 1 ? view.lastPlaced : null, overlay
     });
+    $('region-info').hidden = !summary;
+    $('region-info').textContent = summary;
+    if (choosing && !boardView.saved) boardView.focusCell(tentative.x, tentative.y);
+    else if (!choosing) boardView.restoreFocus();
     dropKey = null;
+}
+
+// 光らせる領域と、その説明。tentative：コマの場所を選んでいる仮のタイル
+function highlighted(tentative) {
+    const target = tentative ? (ui.meeple === null ? null : { ...tentative, feature: ui.meeple }) : inspect;
+    if (!target) return { overlay: '', summary: '' };
+    const board = boardFrom(view.board);
+    if (tentative) board.place(tentative.x, tentative.y, tentative.type, tentative.rot);
+    const region = board.region(target.x, target.y, target.feature);
+    return { overlay: regionOverlay(region), summary: regionSummary(board, region, view.players) };
 }
 
 // 自分の番の初めに、置ける場所が 1 つも見えていなければ、全体が見えるように合わせる
@@ -416,7 +445,7 @@ function renderPanel() {
 
     let status = '';
     if (!playing) status = 'ゲーム終了';
-    else if (mine) status = ui.step === 'meeple' ? 'コマを置く？' : 'あなたの番';
+    else if (mine) status = ui.step === 'meeple' ? 'コマは？' : 'あなたの番';
     else status = `${view.players[view.current].name}の番`;
     $('status-line').textContent = status;
     $('status-line').style.setProperty('--turn-color', playing ? PLAYER_COLORS[view.current] : 'transparent');
@@ -429,7 +458,7 @@ function renderPanel() {
     confirmButton.hidden = !playing;
     $('show-result').hidden = playing;
     if (mine && ui.step === 'meeple') {
-        confirmButton.textContent = ui.meeple === null ? 'コマなし' : '決定';
+        confirmButton.textContent = ui.meeple === null ? 'コマなし' : `${KIND_NAMES[rotatedTile(view.tile, ui.tentative.rot).features[ui.meeple].kind]}に置く`;
         confirmButton.disabled = false;
     } else {
         confirmButton.textContent = '置く';

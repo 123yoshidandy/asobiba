@@ -269,7 +269,29 @@ button.link {
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
+/* 調べている領域の説明（盤面の下端。出ているあいだは、知らせを上にずらす） */
+.region-info {
+    position: absolute;
+    left: 50%;
+    bottom: 8px;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100% - 16px);
+    padding: 5px 12px;
+    border-radius: 12px;
+    background: rgba(25, 18, 12, .9);
+    border: 1px solid var(--line);
+    font-size: 13px;
+    line-height: 1.4;
+    text-align: center;
+    pointer-events: none;
+    z-index: 2;
+}
+.region-info:not([hidden]) ~ .toast { bottom: 56px; }
+
 /* 盤面の中の SVG */
+.region-fill { fill: #fff2a8; fill-opacity: .5; pointer-events: none; }
+.region-road { stroke: #ffd83a; stroke-width: 16; stroke-linecap: round; stroke-opacity: .75; pointer-events: none; }
 .candidate {
     fill: rgba(255, 214, 110, .2);
     stroke: #f4cd63;
@@ -352,7 +374,9 @@ button.link {
 .bag-count { font-size: 13px; padding: 2px 0 2px 15px; }
 
 .actions { display: flex; align-items: center; gap: 8px; }
-.actions .primary { min-width: 92px; height: 46px; padding: 0 12px; }
+.actions .primary { min-width: 92px; height: 46px; padding: 0 8px; font-size: 15px; white-space: nowrap; }
+.status { min-width: 0; }
+.status-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* 横画面：盤面を左に広く、操作とプレイヤーを右の列に置く */
 @media (orientation: landscape) {
