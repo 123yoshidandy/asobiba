@@ -718,6 +718,70 @@ describe('NetplayClient：接続が切れているときの退出（leave）', (
     });
 });
 
+// 開くだけで何も返さない、にせの WebSocket（切れたのに close が来ない状態）
+function fakeSockets() {
+    const RealWebSocket = globalThis.WebSocket;
+    const sockets = [];
+    globalThis.WebSocket = class extends EventTarget {
+        static CONNECTING = 0; static OPEN = 1; static CLOSED = 3;
+        constructor() {
+            super();
+            this.readyState = 0;
+            this.sent = [];
+            sockets.push(this);
+            setTimeout(() => {
+                if (this.readyState !== 0) return;
+                this.readyState = 1;
+                this.dispatchEvent(new Event('open'));
+            }, 0);
+        }
+        send(text) { this.sent.push(JSON.parse(text)); this.onsend?.(this.sent.at(-1)); }
+        reply(message) { this.dispatchEvent(Object.assign(new Event('message'), { data: JSON.stringify(message) })); }
+        close() { this.readyState = 2; } // close の知らせは、あとから自分で起こす
+        closed() { this.readyState = 3; this.dispatchEvent(new Event('close')); }
+    };
+    return { sockets, restore: () => { globalThis.WebSocket = RealWebSocket; } };
+}
+
+describe('NetplayClient：返事のない接続（#255 N-3）', () => {
+    it('ping を送って何も届かなければ、接続を捨ててつなぎ直す。捨てた接続の知らせは使わない', async () => {
+        const { sockets, restore } = fakeSockets();
+        try {
+            const net = new NetplayClient({ serverUrl: 'ws://fake', storageKey: 'test.pong', pongTimeoutMs: 20 });
+            net.session = { roomCode: '1234', token: 'x', seat: 0, name: 'あお' };
+            const connection = record(net, ['connection', 'lobby']);
+            await net.connect();
+            await waitFor(() => sockets.length === 2 && net.isOpen());
+            net.pongTimeoutMs = 0;
+            net.clearPongTimer();
+            connection.length = 0;
+            sockets[0].reply({ type: 'lobby', roomCode: '9999', status: 'lobby', players: [], version: 1 });
+            sockets[0].closed();
+            expect(connection).toEqual([]);
+            expect(net.isOpen()).toBe(true);
+            net.dispose();
+        } finally {
+            restore();
+        }
+    });
+
+    it('返事があれば、接続はそのまま', async () => {
+        const { sockets, restore } = fakeSockets();
+        try {
+            const net = new NetplayClient({ serverUrl: 'ws://fake', storageKey: 'test.pong.ok', pongTimeoutMs: 20 });
+            const connecting = net.connect();
+            sockets[0].onsend = (message) => setTimeout(() => sockets[0].reply({ type: 'pong', clientTime: message.clientTime }), 0);
+            await connecting;
+            await new Promise(resolve => setTimeout(resolve, 60));
+            expect(sockets).toHaveLength(1);
+            expect(net.isOpen()).toBe(true);
+            net.dispose();
+        } finally {
+            restore();
+        }
+    });
+});
+
 describe('NetplayClient：保存した参加情報の期限（2日）', () => {
     const DAY = 24 * 60 * 60 * 1000;
     const saved = globalThis.localStorage;

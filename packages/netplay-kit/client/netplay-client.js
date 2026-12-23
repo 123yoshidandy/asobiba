@@ -17,6 +17,7 @@
 
 (function () {
     const DEFAULT_PING_INTERVAL_MS = 5 * 60 * 1000; // API Gateway は10分間何も送らないと切るので、その前に送る
+    const DEFAULT_PONG_TIMEOUT_MS = 10000;           // ping を送ってこの間何も受け取らなければ、切れたとみなす（Lambda の初回起動の遅れより長く）
     const DEFAULT_RECONNECT_DELAY_MS = 2000;
     const MAX_RECONNECT_DELAY_MS = 30000;
     const LEAVE_TIMEOUT_MS = 1500;                   // 退出の返事を待つ時間（届かなくても片付ける）
@@ -49,13 +50,17 @@
         // game: この画面のゲームの名前（省略すると、接続先の ?game= から取る。lobby の game と違う部屋になったら 'gameChanged' を出す）
         // cpuStepDelayMs: cpu: true の state を、この間隔で順に届ける（0 ならすぐ届ける）
         //   手ごとに変えるなら (next, previous) => ms を渡す（next はこれから見せる state、previous は直前に見せた state か null）
+        // pongTimeoutMs: ping を送ってこの間何も届かなければ、接続を捨ててつなぎ直す（0 なら確かめない）
         // syncIdleMs: 部屋にいて lobby・state がこの間届かなければ、取りこぼしがないかサーバーに確かめる（0 なら確かめない）
         constructor({ serverUrl, storageKey, game = '', pingIntervalMs = DEFAULT_PING_INTERVAL_MS, syncIdleMs = DEFAULT_SYNC_IDLE_MS,
-            reconnectDelayMs = DEFAULT_RECONNECT_DELAY_MS, cpuStepDelayMs = 0, roomParam = 'room', keepParams = ['server'] } = {}) {
+            reconnectDelayMs = DEFAULT_RECONNECT_DELAY_MS, cpuStepDelayMs = 0, roomParam = 'room', keepParams = ['server'],
+            pongTimeoutMs = DEFAULT_PONG_TIMEOUT_MS } = {}) {
             this.serverUrl = serverUrl;
             this.storageKey = storageKey;
             this.game = game || NetplayClient.gameOfUrl(serverUrl) || '';
             this.pingIntervalMs = pingIntervalMs;
+            this.pongTimeoutMs = pongTimeoutMs;
+            this.pongTimer = null;             // ping の返事（か、ほかの何か）を待っている間のタイマー
             this.syncIdleMs = syncIdleMs;
             this.reconnectDelayMs = reconnectDelayMs;
             this.cpuStepDelayMs = cpuStepDelayMs;
@@ -84,11 +89,17 @@
             this.joiningRoomCode = null;       // 最後に参加を頼んだ部屋番号
             this.lastVersion = -Infinity;      // 最後に受け取った lobby・state の部屋の版
 
-            // スマホのスリープから戻ったら、待たずにつなぎ直す
+            // スマホのスリープから戻ったら、待たずにつなぎ直す。つながったままに見える接続は、ping を送って確かめる
             this.disposed = false;
             this.reconnectFailures = 0;        // つなぎ直しが続けて失敗した回数（間隔を伸ばすのに使う）
             this.onVisibilityChange = () => {
-                if (document.visibilityState === 'visible' && this.session && !this.isOpen()) this.reconnect();
+                if (document.visibilityState !== 'visible') return;
+                if (this.isOpen()) {
+                    this.clearPongTimer(); // 裏にいた間の待ち時間は数えない
+                    this.ping();
+                } else if (this.session) {
+                    this.reconnect();
+                }
             };
             if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.onVisibilityChange);
         }
@@ -167,6 +178,8 @@
                 });
                 socket.addEventListener('error', () => reject(new Error('サーバーに接続できませんでした')));
                 socket.addEventListener('message', (event) => {
+                    if (this.socket !== socket) return; // 捨てた接続に遅れて届いたものは、使わない
+                    this.clearPongTimer();
                     let message;
                     try {
                         message = JSON.parse(event.data);
@@ -188,6 +201,22 @@
             const done = () => { if (this.connecting === attempt) this.connecting = null; };
             attempt.then(done, done);
             return attempt;
+        }
+
+        // 返事のない接続を捨てて、つなぎ直す（close の知らせを待たない。あとから届く close・message は無視する）
+        dropSocket() {
+            const socket = this.socket;
+            if (!socket || !this.isOpen()) return;
+            this.socket = null;
+            this.stopPing();
+            socket.close();
+            this.emit('connection', false);
+            if (!this.isLeaving && this.session) this.reconnect();
+        }
+
+        clearPongTimer() {
+            clearTimeout(this.pongTimer);
+            this.pongTimer = null;
         }
 
         // つなぎ直しの間隔は、続けて失敗するたびに倍にする（最大 MAX_RECONNECT_DELAY_MS。reconnectDelayMs がそれより長ければそちら）
@@ -259,13 +288,19 @@
             this.pingTimer = null;
             clearTimeout(this.syncTimer);
             this.syncTimer = null;
+            this.clearPongTimer();
         }
 
         // 部屋にいれば、最後に受け取った版を添える（サーバーの部屋のほうが新しければ、今の lobby と state が送り直される）
         ping() {
             const message = { action: 'ping', clientTime: Date.now() };
             if (this.isInRoom() && Number.isFinite(this.lastVersion)) message.version = this.lastVersion;
-            this.request(message);
+            if (this.request(message) && this.pongTimeoutMs && !this.pongTimer) {
+                this.pongTimer = setTimeout(() => {
+                    this.pongTimer = null;
+                    this.dropSocket();
+                }, this.pongTimeoutMs);
+            }
         }
 
         // lobby・state が届くたびに掛け直す。届かないまま syncIdleMs たったら、版を添えた ping を送る
