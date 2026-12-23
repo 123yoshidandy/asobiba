@@ -5,10 +5,13 @@
  */
 
 import { injectStyle, svg, observeSize, cellAt } from '../common/dom.js';
-import { edgesOf } from './logic.js';
+import { edgesOf, closedIslands, isCrossed } from './logic.js';
+
+const TAP_SLIP = 0.6; // 島の間を押したまま、これより滑らせて離したら何もしない（マスの大きさを1として）
+const NOTE_HEIGHT = 22; // 盤の下の、分かれた組の知らせ
 
 const CSS = `
-.hashi { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; }
+.hashi { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 100%; }
 .hashi svg { display: block; touch-action: none; cursor: pointer; }
 .hashi .bg { fill: var(--cell-bg); stroke: var(--line); stroke-width: 1; }
 .hashi .dot { fill: var(--ink-faint); opacity: .35; }
@@ -16,6 +19,10 @@ const CSS = `
 .hashi .cell-mark.recommended { fill: var(--hint-fill); }
 .hashi .bridge { stroke: var(--ink); stroke-linecap: round; }
 .hashi .bridge.preview { stroke: var(--accent); opacity: .7; }
+.hashi .bridge.gone { stroke: var(--error); stroke-dasharray: .14 .1; stroke-linecap: butt; }
+.hashi .bridge.block { stroke: var(--error); }
+.hashi .island.why circle { stroke: var(--hint); stroke-width: 3; stroke-dasharray: 4 3; }
+.hashi-note { margin: 0; height: 22px; font-size: 13px; line-height: 22px; font-weight: 700; color: var(--error); white-space: nowrap; }
 .hashi .bridge.enter { animation: bridge-in calc(.18s * var(--motion-scale, 1)) ease-out; }
 @keyframes bridge-in { from { opacity: 0; } }
 .hashi .island circle { fill: var(--paper); stroke: var(--ink); stroke-width: 2; }
@@ -43,6 +50,10 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     root.className = 'hashi';
     const board = svg('svg', { viewBox: `0 0 ${w} ${h}`, role: 'img', 'aria-label': '盤面' });
     root.append(board);
+    const note = document.createElement('p');
+    note.className = 'hashi-note';
+    note.setAttribute('aria-live', 'polite');
+    if (!readOnly) root.append(note);
     container.replaceChildren(root);
 
     const center = (cell) => [(cell % w) + 0.5, Math.floor(cell / w) + 0.5];
@@ -72,7 +83,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     });
 
     const stopObserving = observeSize(container, ({ width, height }) => {
-        const cell = Math.floor(Math.min(width / w, height / h, 56));
+        const cell = Math.floor(Math.min(width / w, (height - (readOnly ? 0 : NOTE_HEIGHT)) / h, 56));
         board.setAttribute('width', cell * w);
         board.setAttribute('height', cell * h);
     });
@@ -93,22 +104,30 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
 
     const paint = () => {
         const lines = [];
+        // なぞっている先の下書き。消える（0本になる）橋は赤の破線、交わる橋があってかけられないときは、その橋を赤くする
+        const target = drag ? drag.edge : -1;
+        const next = target >= 0 ? (state.bridges[target] + 1) % 3 : -1;
+        const blocked = next > 0 && isCrossed(puzzle, state.bridges, target);
         state.bridges.forEach((count, e) => {
             if (!count) return;
             const entered = prevBridges && prevBridges[e] !== count;
-            lines.push(...bridgeLines(e, count, entered ? ' enter' : ''));
+            const extra = e === target && next === 0 ? ' gone' : blocked && edges[target].crosses.includes(e) ? ' block' : entered ? ' enter' : '';
+            lines.push(...bridgeLines(e, count, extra));
         });
-        if (drag && drag.edge >= 0) lines.push(...bridgeLines(drag.edge, (state.bridges[drag.edge] + 1) % 3 || 0, ' preview'));
+        if (next > 0 && !blocked) lines.push(...bridgeLines(target, next, ' preview'));
         bridgeLayer.replaceChildren(...lines);
         const errors = new Set(decoration.errors ?? []);
-        const lit = new Set(decoration.highlight ?? []);
+        const lit = new Set((decoration.highlight ?? []).filter(x => typeof x === 'number'));
+        const why = new Set((decoration.highlight ?? []).flatMap(x => (typeof x === 'number' ? [] : [x.why])));
         marks.forEach((mark, i) => mark.classList.toggle('recommended', lit.has(i)));
         islandNodes.forEach((node, i) => {
             const degree = incident[i].reduce((sum, e) => sum + state.bridges[e], 0);
             node.classList.toggle('done', degree === islands[i][1]);
             node.classList.toggle('error', errors.has(i));
             node.classList.toggle('recommended', lit.has(islands[i][0]));
+            node.classList.toggle('why', why.has(islands[i][0]));
         });
+        note.textContent = closedIslands(puzzle, state.bridges).length ? '島の組が分かれています' : '';
         root.classList.toggle('solved', Boolean(decoration.solved));
         prevBridges = state.bridges.slice();
     };
@@ -173,6 +192,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         if (current.edge >= 0) send(current.edge);
         else if (current.island < 0) {
             const [x, y] = pointOf(event);
+            // 押した所から指を大きく滑らせて離したら、取りやめ
+            if (Math.hypot(x - current.x, y - current.y) >= TAP_SLIP) return paint();
             const edge = edgeAtCell(current.cell, x, y);
             if (edge >= 0) send(edge);
         }
