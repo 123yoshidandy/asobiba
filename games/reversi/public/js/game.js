@@ -19,7 +19,8 @@
  * - 盤に空きを残して終わったとき、空きはどちらにも数えない（公式のルールに決まりがなく、数えても勝ち負けは変わらない）
  */
 
-import { BLACK, WHITE, SIZES, SIZE, colorOf, legalMoves, applyMove, countStones, initialBoard, sqName } from './rules.js';
+import { BLACK, WHITE, SIZES, SIZE, colorOf, legalMoves, applyMove, countStones, initialBoard, randomInitialBoard, withHoles, sqName } from './rules.js';
+import { createRandom } from './random.js';
 
 export const PLAYERS = 2;
 const MAX_LOGS = 500;
@@ -35,10 +36,15 @@ export const RULES = {
 
 // オプションを確かめる（変な値は断る）。既定の値（size 8・misere なし）は入れない
 export function normalizeOptions(options = {}) {
-    const { size, misere, ...rest } = options;
+    const { size, misere, holes, opening, seed, ...rest } = options;
     if (size !== undefined && !SIZES.includes(size)) throw new Error('盤の大きさが正しくありません');
     if (misere !== undefined && typeof misere !== 'boolean') throw new Error('遊び方が正しくありません');
-    return { ...rest, ...(size !== undefined && size !== SIZE ? { size } : {}), ...(misere ? { misere: true } : {}) };
+    if (holes !== undefined && typeof holes !== 'boolean') throw new Error('穴の設定が正しくありません');
+    if (opening !== undefined && !['standard', 'random'].includes(opening)) throw new Error('最初の配置が正しくありません');
+    // シードは、穴と最初の配置を決めるのにだけ使う（どちらもなければ記録に入れない）
+    const seeded = Boolean(holes) || opening === 'random';
+    if (seeded && seed !== undefined && !(Number.isInteger(seed) && seed >= 0 && seed < 2 ** 32)) throw new Error('シードが正しくありません');
+    return { ...rest, ...(size !== undefined && size !== SIZE ? { size } : {}), ...(misere ? { misere: true } : {}), ...(holes ? { holes: true } : {}), ...(opening === 'random' ? { opening } : {}), ...(seeded ? { seed: seed ?? 0 } : {}) };
 }
 
 export default class Game {
@@ -49,7 +55,9 @@ export default class Game {
         this.size = this.options.size ?? SIZE;
         this.misere = this.options.misere === true;
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
-        this.board = initialBoard(this.size);
+        const random = createRandom(this.options.seed ?? 0);
+        this.board = this.options.opening === 'random' ? randomInitialBoard(this.size, random) : initialBoard(this.size);
+        if (this.options.holes) this.board = withHoles(this.board, random);
         this.blackSeat = options.blackSeat === 1 ? 1 : 0;
         this.current = this.blackSeat;
         this.ply = 0;

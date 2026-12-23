@@ -24,18 +24,24 @@ export default {
 
     // ロビーで決める盤の大きさ（文字で持つ）と遊び方（RULES の名前）
     settings: {
-        defaults: () => ({ size: DEFAULT_SIZE, rule: 'normal' }),
+        defaults: () => ({ size: DEFAULT_SIZE, rule: 'normal', holes: 'off', opening: 'standard' }),
         validate: (patch, current) => ({
             size: SIZES.map(String).includes(String(patch?.size)) ? String(patch.size) : current?.size ?? DEFAULT_SIZE,
-            rule: Object.hasOwn(RULES, patch?.rule) ? patch.rule : current?.rule ?? 'normal'
+            rule: Object.hasOwn(RULES, patch?.rule) ? patch.rule : current?.rule ?? 'normal',
+            holes: ['off', 'on'].includes(patch?.holes) ? patch.holes : current?.holes ?? 'off',
+            opening: ['standard', 'random'].includes(patch?.opening) ? patch.opening : current?.opening ?? 'standard'
         })
     },
 
     // 部屋の CPU は「ふつう」で打つ。乱数は使わない
     // 先手（黒）の席は beginMatch が決めた firstSeat（毎回ランダム）。席順は変えない
-    create: ({ players, firstSeat, settings }) => {
+    create: ({ players, firstSeat, settings, random }) => {
         const size = Number(settings?.size);
         const options = { blackSeat: firstSeat ?? 0, ...(SIZES.includes(size) ? { size } : {}), ...(settings?.rule === 'misere' ? { misere: true } : {}) };
+        // 穴と最初の配置は、サーバーの乱数のシードから決める（記録に残り、同じ盤を再現できる）
+        const holes = settings?.holes === 'on';
+        const opening = settings?.opening === 'random' ? 'random' : 'standard';
+        if (holes || opening === 'random') Object.assign(options, { holes, opening, seed: Math.floor((random ?? Math.random)() * 2 ** 32) });
         return new Game(players.map(p => ({ ...p, cpuLevel: p.isCPU ? 'normal' : null })), normalizeOptions(options));
     },
 

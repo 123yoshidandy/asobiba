@@ -6,7 +6,8 @@
  * - パスは自動。誰がパスしたかを短く知らせる
  */
 
-import { SIZES, colorOf, sqName } from './rules.js';
+import { SIZES, colorOf, sqName, HOLE } from './rules.js';
+import { createSeed } from './random.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, stoneSvg, COLOR_NAME } from './art.js';
@@ -32,7 +33,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 
 function loadSettings() {
-    const defaults = { mode: 'cpu', level: 'normal', color: 1, size: 8, rule: 'normal', blind: 'off' };
+    const defaults = { mode: 'cpu', level: 'normal', color: 1, size: 8, rule: 'normal', blind: 'off', holes: false, opening: 'standard' };
     try {
         const saved = loadJson(SETTINGS_KEY, {});
         return {
@@ -41,7 +42,9 @@ function loadSettings() {
             level: normalizeLevel(saved.level ?? defaults.level),
             color: [1, 2].includes(saved.color) ? saved.color : defaults.color,
             size: SIZES.includes(saved.size) ? saved.size : defaults.size,
-            rule: Object.hasOwn(RULES, saved.rule) ? saved.rule : defaults.rule
+            rule: Object.hasOwn(RULES, saved.rule) ? saved.rule : defaults.rule,
+            holes: saved.holes === true,
+            opening: saved.opening === 'random' ? 'random' : defaults.opening
         };
     } catch {
         return defaults;
@@ -73,7 +76,9 @@ export default class UI {
             maxPlayers: 2,
             settings: [
                 { key: 'size', label: '盤の大きさ', options: SIZES.map(n => ({ value: String(n), label: `${n}×${n}` })) },
-                { key: 'rule', label: '遊び方', options: Object.entries(RULES).map(([value, r]) => ({ value, label: r.label })) }
+                { key: 'rule', label: '遊び方', options: Object.entries(RULES).map(([value, r]) => ({ value, label: r.label })) },
+                { key: 'opening', label: '最初の配置', options: [{ value: 'standard', label: 'ふつう' }, { value: 'random', label: 'ランダム' }] },
+                { key: 'holes', label: '穴あき', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] }
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
@@ -163,12 +168,12 @@ export default class UI {
     }
 
     newGame() {
-        const { mode, level, color, size, rule } = this.settings;
+        const { mode, level, color, size, rule, holes, opening } = this.settings;
         const players = mode === 'two'
             ? [{ name: '黒', isCPU: false }, { name: '白', isCPU: false }]
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         if (mode === 'cpu' && color === 2) players.reverse();
-        this.startGame({ players, options: { startedAt: Date.now(), ...(size !== 8 ? { size } : {}), ...(rule === 'misere' ? { misere: true } : {}) } });
+        this.startGame({ players, options: { startedAt: Date.now(), ...(size !== 8 ? { size } : {}), ...(rule === 'misere' ? { misere: true } : {}), ...(holes ? { holes: true } : {}), ...(opening === 'random' ? { opening } : {}), ...(holes || opening === 'random' ? { seed: createSeed() } : {}) } });
     }
 
     stopGame() {
@@ -195,6 +200,8 @@ export default class UI {
         pick('#color', 'color', Number);
         pick('#size', 'size', Number);
         pick('#rule', 'rule');
+        $('#opening-random').addEventListener('click', () => this.toggle({ opening: this.settings.opening === 'random' ? 'standard' : 'random' }));
+        $('#holes').addEventListener('click', () => this.toggle({ holes: !this.settings.holes }));
         $('#start').addEventListener('click', () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
@@ -270,6 +277,13 @@ export default class UI {
 
     // ---- タイトル・遊び方 ----
 
+    // ON/OFF の設定を切り替える
+    toggle(patch) {
+        Object.assign(this.settings, patch);
+        saveSettings(this.settings);
+        this.renderSetup();
+    }
+
     renderSetup() {
         const { mode, level, color, size, rule } = this.settings;
         const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
@@ -282,6 +296,8 @@ export default class UI {
         mark('#color', color);
         mark('#size', size);
         mark('#rule', rule);
+        $('#opening-random').setAttribute('aria-checked', String(this.settings.opening === 'random'));
+        $('#holes').setAttribute('aria-checked', String(this.settings.holes));
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
     }
 
@@ -310,6 +326,8 @@ export default class UI {
             <p>石をたくさん返すと負けに近づくので、返す数を抑えたり、置ける場所を残しておくことが大事です。角は取られると返らない石になり、増えるばかりなので、ふつうとは逆に不利になりがちです。CPU も、このルールに合わせて指します。</p>
             <h3>操作</h3>
             <p>置けるマスが光ります。押すと置きます。右上の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
+            <h3 data-tab="ランダム">最初の配置・穴あき</h3>
+            <p>タイトル画面（オンラインはロビー）の<b>配置ランダム</b>で、最初の4つの石を、真ん中の 4×4 のどこかに置きます（ひとかたまりで、黒にも白にも置けるマスが4つ以上ある形）。<b>穴あき</b>では、黒い穴（6×6 は2、8×8 は4、10×10 は8）に石を置けず、はさむ並びもそこで切れます。穴の位置は対局ごとに点対称に決まります。</p>
             <h3 data-tab="目隠し">目隠し</h3>
             <p>タイトル画面か、対局中の目のボタンで選びます。<b>直前だけ見える</b>は、直前の手の石だけが見えます。<b>相手を隠す</b>（CPU 戦だけ）は、自分の石は見えたまま、相手は直前の手だけが見えます。直前だけ見えるでは、ほかの石は色の分からない灰色になります（裏返った石も灰色）。相手を隠すでは、自分の色の石と直前の手だけが見えます（裏返されて相手の色になった石は消えます）。石の数は伏せ、置けるマスは光ります。終わると全部見えます。見え方だけの設定で、CPU は盤面を見て打ちます。オンライン対戦では使えません。</p>
             <h3>CPU の強さ</h3>
@@ -373,7 +391,8 @@ export default class UI {
         const mine = colorOf(view.you ?? 0, view.blackSeat ?? 0);
         $('#rule-tag').hidden = !view.misere;
         for (let sq = 0; sq < size * size; sq++) {
-            const s = view.board[sq];
+            const hole = view.board[sq] === HOLE;
+            const s = hole ? 0 : view.board[sq];
             let disc = '';
             const visible = !!s && stoneVisible(blind, { mine: s === mine, latest: last === sq });
             if (s && !visible && blind === 'latest') disc = '<span class="disc shade"></span>';
@@ -391,7 +410,7 @@ export default class UI {
             }
             const hint = hints.has(sq) ? `<span class="hint c${hintColor}"></span>` : '';
             const best = hints.has(sq) && this.hintSq === sq ? ' recommended' : '';
-            cells.push(`<button class="cell${best}" data-sq="${sq}" aria-label="${sqName(sq, size)}${visible ? `（${COLOR_NAME[s]}）` : disc ? '（石）' : ''}">${disc}${hint}</button>`);
+            cells.push(`<button class="cell${hole ? ' hole' : ''}${best}" data-sq="${sq}" aria-label="${sqName(sq, size)}${hole ? '（穴）' : ''}${visible ? `（${COLOR_NAME[s]}）` : disc ? '（石）' : ''}">${disc}${hint}</button>`);
         }
         const lo = 200 / size;
         const hi = 100 - lo;
