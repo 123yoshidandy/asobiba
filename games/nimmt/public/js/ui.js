@@ -618,7 +618,7 @@ export default class UI {
         if (!view || view.phase !== 'end' || $('#result').open) return;
         const ranked = [...view.players].sort((a, b) => a.score - b.score);
         const youWon = view.winners.includes(view.you);
-        $('#result-title').textContent = youWon ? (view.winners.length > 1 ? '引き分け' : 'あなたの勝ち') : `${view.winners.map(id => view.players[id].name).join('と')}の勝ち`;
+        $('#result-title').textContent = youWon ? (view.winners.length > 1 ? (view.winners.length === view.players.length ? '引き分け' : '同点で1位') : 'あなたの勝ち') : `${view.winners.map(id => view.players[id].name).join('と')}の勝ち`;
         const over = view.players.filter(p => p.score >= END_SCORE).map(p => p.name);
         $('#result-note').textContent = `${over.length > 2 ? `${over[0]}など${over.length}人` : over.join('と')}が${END_SCORE}点に達して終了`;
         $('#result-list').innerHTML = ranked.map(p => `<li class="${view.winners.includes(p.id) ? 'winner' : ''} ${p.id === view.you ? 'me' : ''}">

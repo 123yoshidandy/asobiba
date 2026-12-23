@@ -653,7 +653,7 @@ export default class UI {
         if (!view || view.phase !== 'end' || $('#result').open) return;
         this.recordLocalResult(view);
         const youWon = view.winners.includes(view.you);
-        $('#result-title').textContent = youWon ? 'あなたの勝ち' : `${view.winners.map(id => view.players[id].name).join('と')}の勝ち`;
+        $('#result-title').textContent = view.winners.length > 1 && view.winners.length === view.players.length ? '引き分け' : youWon ? (view.winners.length > 1 ? '同点で1位' : 'あなたの勝ち') : `${view.winners.map(id => view.players[id].name).join('と')}の勝ち`;
         const records = this.lastRecord?.records;
         $('#result-record').innerHTML = !records ? `${VARIANTS[view.variant].label}・${view.round}巡で決着`
             : this.lastRecord.fastest ? `<b class="new-best">${VARIANTS[view.variant].label}の最短記録（${view.round}巡）</b>` : `${VARIANTS[view.variant].label}・${view.round}巡・通算 ${records.plays}回${records.wins}勝`;

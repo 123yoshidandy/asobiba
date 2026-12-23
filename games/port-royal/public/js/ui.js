@@ -501,7 +501,7 @@ export default class UI {
     showResult() {
         const v = this.view;
         const winners = v.winners;
-        $('#result-title').textContent = winners.includes(v.you) ? (winners.length > 1 ? '引き分け' : 'あなたの勝ち') : `${winners.map(i => v.players[i].name).join('と')}の勝ち`;
+        $('#result-title').textContent = winners.includes(v.you) ? (winners.length > 1 ? (winners.length === v.players.length ? '引き分け' : '同点で1位') : 'あなたの勝ち') : `${winners.map(i => v.players[i].name).join('と')}の勝ち`;
         const order = v.players.map((_, i) => i).sort((a, b) => v.players[b].points - v.players[a].points || v.players[b].coins - v.players[a].coins);
         $('#result-table').innerHTML = '<tr><th></th><th>点</th><th>コイン</th><th>人物</th><th>遠征</th></tr>' + order.map(seat => {
             const p = v.players[seat];

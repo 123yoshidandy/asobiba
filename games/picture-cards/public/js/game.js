@@ -194,7 +194,8 @@ export default class Game {
         this.phase = 'end';
         const best = Math.max(...this.players.map(p => p.score));
         this.winners = this.players.filter(p => p.score === best).map(p => p.id);
-        this.log(this.winners.length > 1 ? '引き分け' : `${this.players[this.winners[0]].name}の勝ち`);
+        const winnerNames = this.winners.map(i => this.players[i].name).join('と');
+        this.log(this.winners.length === 1 ? `${winnerNames}の勝ち` : this.winners.length === this.players.length ? '引き分け' : `${winnerNames}が同点で1位`);
         this.emit({ type: 'end', scores: this.players.map(p => p.score), winners: [...this.winners] });
     }
 
