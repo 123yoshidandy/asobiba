@@ -97,6 +97,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .mark.select .mark-ring { stroke: #fff; stroke-width: 4; }
 .mark.can .mark-ring { stroke: var(--accent); stroke-width: 3.5; stroke-dasharray: 6 5; }
 .mark.last .mark-face { stroke: rgba(150, 225, 255, .85); stroke-width: 2; }
+.mark.last.from .mark-face { stroke-dasharray: 3 5; }
+.mark-badge { fill: #96e1ff; stroke: rgba(0, 0, 0, .55); stroke-width: 1.5; }
+.mark-badge.hollow { fill: rgba(0, 0, 0, .35); stroke: #96e1ff; stroke-width: 2.5; }
 .hit { fill: transparent; cursor: pointer; }
 
 /* ---- ボタン ---- */

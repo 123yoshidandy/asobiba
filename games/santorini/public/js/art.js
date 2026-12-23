@@ -122,5 +122,9 @@ export function drawMark(parent, vx, vy, h, kind) {
     if (kind === 'can' || kind === 'select') el('ellipse', { class: 'mark-ring', cx, cy: cy + 6, rx: 24, ry: 10 }, g);
     if (kind === 'move') el('circle', { class: 'mark-dot', cx, cy, r: 9 }, g);
     if (kind === 'build') el('rect', { class: 'mark-block', x: cx - 10, y: cy - 8, width: 20, height: 16, rx: 3 }, g);
+    // 相手の手の印は、角の形で分ける（元：白抜きの丸、先：丸、建てた：四角）。ほかの印と重なっても読める
+    if (kind === 'last from') el('circle', { class: 'mark-badge hollow', cx: face.x + 9, cy: face.y + 9, r: 5 }, g);
+    if (kind === 'last to') el('circle', { class: 'mark-badge', cx: face.x + face.width - 9, cy: face.y + 9, r: 6 }, g);
+    if (kind === 'last built') el('rect', { class: 'mark-badge', x: face.x + face.width - 15, y: face.y + face.height - 15, width: 11, height: 11 }, g);
     return g;
 }

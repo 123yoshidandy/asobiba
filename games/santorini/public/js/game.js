@@ -5,7 +5,7 @@
  */
 
 import { createSeed, createRandom } from './random.js';
-import { createState, legalSteps, applyStep, stepKey, GODS, ownerAt } from './rules.js';
+import { createState, legalSteps, applyStep, stepKey, GODS, ownerAt, upBlocked } from './rules.js';
 import { withClock } from './clock-kit.js';
 
 export { GODS };
@@ -31,6 +31,24 @@ export const GOD_POWERS = {
     pan: '職人が2段以上下りても勝ち',
     prometheus: '上らないなら、動く前にも建てられる（動く前と後に建てる）'
 };
+
+// 受け付けられない操作の理由。s は state と同じ形（画面は、ビューから作って渡す）
+export function reasonFor(s, command) {
+    if (command.type === 'place') return 'そこには置けません';
+    if (command.type === 'end') return 'まだ番を終えられません';
+    if (command.type === 'move') {
+        if (s.turn.builds > 0) return 'もう建てたあとです';
+        if (s.dome[command.to]) return 'ドームのマスへは動けません';
+        if (s.height[command.to] - s.height[command.from] > 1) return '上れるのは1段までです';
+        if (s.height[command.to] > s.height[command.from]) {
+            if (upBlocked(s, s.current)) return 'アテナの力で、この番は上れません';
+            if (s.turn.prebuilt) return '動く前に建てた番は、上れません';
+        }
+        return 'そこへは動けません';
+    }
+    if (s.turn.moves === 0 && !s.turn.prebuilt && !['prometheus', 'hermes'].includes(s.gods[s.current])) return '先に職人を動かします';
+    return 'そこには建てられません';
+}
 
 class Game {
     // players: [{ name, isCPU }]（2人か3人）、options: { seed, gods: 席ごとに神の名前・'random'・null }
@@ -113,17 +131,7 @@ class Game {
     }
 
     reasonFor(command) {
-        const s = this.state;
-        if (command.type === 'place') return 'そこには置けません';
-        if (command.type === 'end') return 'まだ番を終えられません';
-        if (command.type === 'move') {
-            if (s.turn.builds > 0) return 'もう建てたあとです';
-            if (s.dome[command.to]) return 'ドームのマスへは動けません';
-            if (s.height[command.to] - s.height[command.from] > 1) return '上れるのは1段までです';
-            return 'そこへは動けません';
-        }
-        if (s.turn.moves === 0 && !s.turn.prebuilt && !['prometheus', 'hermes'].includes(s.gods[s.current])) return '先に職人を動かします';
-        return 'そこには建てられません';
+        return reasonFor(this.state, command);
     }
 
     // ---- 道具 ----

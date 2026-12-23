@@ -80,7 +80,7 @@ export function ownerAt(s, c) {
 }
 
 // 自分以外のアテナが、前の番に上っていれば、上れない
-const upBlocked = (s, seat) => s.gods.some((g, p) => p !== seat && g === 'athena' && s.alive[p] && s.athena[p]);
+export const upBlocked = (s, seat) => s.gods.some((g, p) => p !== seat && g === 'athena' && s.alive[p] && s.athena?.[p]);
 
 // 職人を動かす操作。opts: sameLevel（ヘルメス）・noUp（プロメテウス）・exclude（アルテミスの元のマス）
 function moveSteps(s, seat, from, opts = {}) {
