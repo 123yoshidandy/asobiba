@@ -403,13 +403,20 @@ function renderBoard() {
     const { overlay, summary } = highlighted(choosing ? tentative : null);
     boardView.render({
         board: view.board, candidates: candidateCells(), tentative, spots, selected: ui.meeple, seat: view.seat, dropKey,
-        last: view.board.length > 1 ? view.lastPlaced : null, overlay
+        last: view.board.length > 1 ? view.lastPlaced : null, recent: recentPlaces(), overlay
     });
     $('region-info').hidden = !summary;
     $('region-info').textContent = summary;
     if (choosing && !boardView.saved) boardView.focusCell(tentative.x, tentative.y);
     else if (!choosing) boardView.restoreFocus();
     dropKey = null;
+}
+
+// 自分が最後に置いたあとで、ほかの人が置いたタイル
+function recentPlaces() {
+    const places = view.events.filter(e => e.type === 'place');
+    const mine = places.findLastIndex(e => e.seat === view.seat);
+    return places.slice(mine + 1).slice(-(view.players.length - 1)).map(({ x, y, seat }) => ({ x, y, seat }));
 }
 
 // 光らせる領域と、その説明。tentative：コマの場所を選んでいる仮のタイル
