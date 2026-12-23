@@ -154,3 +154,21 @@ describe('強さの差', () => {
         expect(r.winsA).toBeGreaterThan(r.winsB);
     });
 });
+
+describe('ふつうの見落とし', () => {
+    it('ふつうは、ときどき読みが指さない手を指す（見落とし）', () => {
+        const view = createGameView(newGame([true, false]), 0);
+        const picks = () => Array.from({ length: 200 }, (_, n) => JSON.stringify(decide({ ...view, ply: n }, 'normal')));
+        const { slip } = LEVELS.normal;
+        let read;
+        try {
+            LEVELS.normal.slip = 0;
+            read = new Set(picks());
+        } finally {
+            LEVELS.normal.slip = slip;
+        }
+        const missed = picks().filter(c => !read.has(c)).length;
+        expect(missed).toBeGreaterThan(0);
+        expect(missed).toBeLessThan(150);
+    });
+});
