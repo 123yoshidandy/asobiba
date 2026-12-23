@@ -310,7 +310,8 @@ export default class UI {
         };
         $('#sheet-body').addEventListener('click', sheetClick);
         $('#sheet-buttons').addEventListener('click', sheetClick);
-        $('#sheet').addEventListener('close', () => { this.sheetRefresh = null; });
+        // 閉じた知らせは遅れて届くので、続けて開き直していたら何もしない
+        $('#sheet').addEventListener('close', () => { if (!$('#sheet').open) this.sheetRefresh = null; });
 
         // ダイアログは外側のタップと「閉じる」で閉じる（結果は、外側では閉じない）
         document.querySelectorAll('dialog').forEach(dialog => {

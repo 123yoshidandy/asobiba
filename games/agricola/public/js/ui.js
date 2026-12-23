@@ -229,6 +229,7 @@ export default class UI {
         });
         // 決めるダイアログを閉じたら、盤面を見る扱いにする（下の「選ぶ」で開き直す）
         $('#decide').addEventListener('close', () => {
+            if ($('#decide').open) return; // 閉じた知らせは遅れて届くので、続けて開き直していたら何もしない
             if (this.decideKey) this.dismissedKey = this.decideKey;
             this.decideKey = null;
             if (this.form?.kind === 'major') {

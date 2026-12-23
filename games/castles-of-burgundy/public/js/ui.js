@@ -263,7 +263,8 @@ export default class UI {
             }
             dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
         });
-        $('#choose').addEventListener('close', () => { this.choose = null; });
+        // 閉じた知らせは遅れて届くので、続けて開き直していたら何もしない
+        $('#choose').addEventListener('close', () => { if (!$('#choose').open) this.choose = null; });
         $('#tabs').addEventListener('click', (event) => {
             const button = event.target.closest('[data-tab]');
             if (!button) return;

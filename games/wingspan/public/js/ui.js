@@ -940,7 +940,8 @@ export default class UI {
                 }
             });
         });
-        $('sheet').addEventListener('close', () => { this.sheetKind = null; });
+        // 閉じた知らせは遅れて届くので、続けて開き直していたら何もしない
+        $('sheet').addEventListener('close', () => { if (!$('sheet').open) this.sheetKind = null; });
 
         $('opponents').addEventListener('click', (e) => {
             const b = e.target.closest('[data-peek]');
