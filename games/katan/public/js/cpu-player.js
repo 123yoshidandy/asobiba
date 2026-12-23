@@ -71,9 +71,9 @@ const SHARP = { casual: false, random: false, noise: () => 0, overlooks: () => f
 // 人間のように見落とす度合い（実際に打つ CPU）
 // noise：場所の良さの見誤り（点の数で ±この幅。良い場所は 12 前後）／ほかは、手番ごとに気づかない割合
 // random：盗賊・独占・収穫の選び方を無作為にする
-const CASUAL = {
-    normal: { noise: 5, bankTrade: 0.7, extraBuild: 0.6, devCard: 0.5, build: 0, offer: 0.5, random: false },
-    easy: { noise: 8, bankTrade: 0.9, extraBuild: 0.8, devCard: 0.7, build: 0.3, offer: 0.7, random: true }
+export const CASUAL = {
+    normal: { noise: 9, bankTrade: 0.85, extraBuild: 0.8, devCard: 0.5, build: 0.3, offer: 0.5, random: false },
+    easy: { noise: 12, bankTrade: 0.95, extraBuild: 0.9, devCard: 0.7, build: 0.6, offer: 0.7, random: true }
 };
 function casualMind(game, seat, habits) {
     const key = (kind, id = 0) => hash01(game.seed, game.turnNumber, seat, kind, id);
