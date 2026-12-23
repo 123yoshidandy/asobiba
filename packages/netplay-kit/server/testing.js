@@ -34,6 +34,7 @@ export function createTestServer(game, { now = 1_000_000, seed = 1, store = new 
         createToken: () => `token-${++tokenCount}`,
         now: () => clock.now,
         random: createSeededRandom(seed),
+        retryWait: () => Promise.resolve(), // 保存のぶつかりのやり直しは、テストでは待たない
         ...options
     });
 

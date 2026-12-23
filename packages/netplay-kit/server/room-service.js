@@ -29,7 +29,10 @@ const DEFAULTS = {
 };
 const CODE_ALPHABET = '0123456789'; // 部屋番号は数字だけ（スマホの数字キーボードで入れやすい）
 export const ROOM_CODE_LENGTH = 4; // 部屋番号の桁数（画面側の NetplayClient.ROOM_CODE_LENGTH と同じにする）
-const MAX_RETRIES = 3;              // 同時に操作されて保存がぶつかったときのやり直し回数
+const MAX_RETRIES = 8;              // 同時に操作されて保存がぶつかったときに試す回数（全員が同時に選ぶゲームでも足りるように）
+const RETRY_WAIT_MIN_MS = 10;       // ぶつかってやり直す前の待ち。同じ相手と何度もぶつからないように、この幅の乱数にする
+const RETRY_WAIT_MAX_MS = 50;
+const MAX_REAP_ROUNDS = 3;          // 送れなかった接続の片付けをくり返す回数
 const MAX_CODE_ATTEMPTS = 10;       // 部屋番号が使用中の部屋とぶつかったときに作り直す回数
 const CONNECTION_CACHE_SIZE = 1000;
 const ABANDONED_ROOM_TTL_SECONDS = 60;        // 誰も残っていない部屋（人間の席がすべて退出済み・つながっている観戦者もない）の期限。番号をすぐ使い回せる
@@ -72,6 +75,9 @@ export const RESERVED_ACTIONS = ['create', 'join', 'leave', 'ping', 'start', 're
 
 // 保存がぶつかったとき（他の操作が先に保存した）に store が投げるエラー
 export class ConflictError extends Error {}
+
+// やり直しの前の待ち。ゲームの乱数（random）は使わない（使うと、ぶつかり方でゲームの出目や配り方の順がずれる）
+const waitBeforeRetry = () => new Promise(resolve => setTimeout(resolve, RETRY_WAIT_MIN_MS + Math.random() * (RETRY_WAIT_MAX_MS - RETRY_WAIT_MIN_MS)));
 
 // 利用者に伝えるエラー（メッセージをそのまま画面に出す）。ゲームの定義からも投げてよい
 export class GameError extends Error {
@@ -122,7 +128,8 @@ export class RoomService {
     // send: (connectionId, message) => Promise（接続が切れていれば失敗してよい）
     // connectionCache / definitionCache / limiter / limiters: Lambda の呼び出しをまたいで使い回すもの（省略するとこのインスタンスだけで持つ）
     // onMatchEnd: ({ room, game }) => Promise。対戦が終わったことを保存できたときに、対戦ごとに1回だけ呼ぶ（利用者ごとの記録。stats.js）
-    constructor({ loadGame, defaultGame = null, store, send, createToken = () => crypto.randomUUID(), now = () => Date.now(), random = Math.random,
+    // retryWait: 保存がぶつかってやり直す前に待つ関数（テストは待たないものを渡す）
+    constructor({ loadGame, retryWait = waitBeforeRetry, defaultGame = null, store, send, createToken = () => crypto.randomUUID(), now = () => Date.now(), random = Math.random,
         connectionCache = new Map(), definitionCache = new Map(), limiter = null, limiters = new Map(), createLog = new Map(), onMatchEnd = null }) {
         this.loadGame = loadGame;
         this.defaultGame = defaultGame;
@@ -138,6 +145,7 @@ export class RoomService {
         this.random = random;
         this.connectionCache = connectionCache;
         this.onMatchEnd = onMatchEnd;
+        this.retryWait = retryWait;
         this.limiter = limiter;
         this.createLog = createLog;         // 接続 → 部屋を作った時刻の並び（create の回数の上限。まとめた入口は呼び出しをまたいで共有する）
     }
@@ -205,6 +213,7 @@ export class RoomService {
     async handle(connectionId, message, context = {}) {
         const gameName = context.game ?? this.defaultGame;
         for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+            if (attempt > 0) await this.retryWait();
             try {
                 const outbox = await this.route(connectionId, message ?? {}, gameName);
                 await this.flush(outbox);
@@ -238,6 +247,7 @@ export class RoomService {
         if (!connection) return;
 
         for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+            if (attempt > 0) await this.retryWait();
             const room = await this.loadRoom(connection.roomCode, gameName);
             const seat = room ? this.seatOf(room, connectionId) : -1;
             const spectator = room && seat < 0 ? this.spectatorOf(room, connectionId) : null;
@@ -273,7 +283,7 @@ export class RoomService {
     // 送信が「接続がもうない」（410）で失敗した接続を、切断と同じ片付けにかける
     // （$disconnect が届かなかった・保存のぶつかりで片付けきれなかった席が「接続中」のまま残らないように）
     async reapGone(context = {}) {
-        for (let round = 0; round < MAX_RETRIES && this.goneConnections.size > 0; round++) {
+        for (let round = 0; round < MAX_REAP_ROUNDS && this.goneConnections.size > 0; round++) {
             const ids = [...this.goneConnections];
             this.goneConnections.clear();
             for (const id of ids) {

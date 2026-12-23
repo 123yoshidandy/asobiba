@@ -1288,3 +1288,29 @@ describe('残っている人がいない部屋の CPU（#251）', () => {
         expect(room.players.filter((player) => !player.isCPU).every((player) => player.left)).toBe(true);
     });
 });
+
+describe('同時の操作でのやり直し（#251）', () => {
+    const def = { minPlayers: 2, maxPlayers: 8, create: () => ({ picks: {} }), view: (game) => game, actions: { pick: (ctx) => { ctx.game.picks[ctx.seat] = 1; } } };
+
+    it('7人が同時に操作しても、全員の分が届く', async () => {
+        const server = createTestServer(def);
+        const clients = await server.createRoom(['A', 'B', 'C', 'D', 'E', 'F', 'G']);
+        await clients[0].send('start');
+        await Promise.all(clients.map((client) => client.send('pick')));
+        const room = await server.store.getRoom(clients.code);
+        expect(Object.keys(room.game.picks)).toHaveLength(7);
+        for (const client of clients) expect(client.last('error')).toBeUndefined();
+    });
+
+    it('やり直す前にだけ待つ。回数を使い切ったら busy', async () => {
+        let waits = 0;
+        const server = createTestServer(def, { retryWait: async () => { waits++; } });
+        const [a] = await server.createRoom(['A', 'B']);
+        await a.send('start');
+        expect(waits).toBe(0);
+        server.store.putRoom = async () => { throw new ConflictError(); };
+        await a.send('pick');
+        expect(a.last('error')?.code).toBe('busy');
+        expect(waits).toBe(7);
+    });
+});
