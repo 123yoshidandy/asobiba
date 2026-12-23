@@ -9,7 +9,7 @@ web-games（GitHub では asobiba）は、ブラウザで遊ぶゲームを `gam
 | 場所 | 中身 |
 |---|---|
 | `games/<名前>/` | ゲーム1本。`public/`（公開するファイル）・`test/`・`server/`（オンライン対戦があれば）・`scripts/`・`package.json` |
-| `packages/` | 共通の部品。`netplay-kit`・`sound`・`motion`・`random`・`cpu-level`・`storage`・`pwa`・`help-tabs`・`clock`・`puzzle-kit`・`test-kit` |
+| `packages/` | 共通の部品。`netplay-kit`・`sound`・`motion`・`random`・`cpu-level`・`storage`・`pwa`・`help-tabs`・`clock`・`puzzle-kit`・`solo-race-kit`・`test-kit` |
 | `scripts/` | 公開・検査の道具（`build-site.mjs`・`check-games.mjs`・`standards.mjs`・`layout-check.mjs`・`online-e2e.mjs` など）と、入口のページの JS（`scripts/portal/`） |
 | `server/` | オンライン対戦と記録などのサーバー（AWS SAM）。全ゲームで1つ |
 | `_site/` | 公開するファイルの集め先。`scripts/build-site.mjs` が作る生成物で、Git の管理には入れない |
@@ -127,12 +127,13 @@ games/azul/
 | help-tabs | 遊び方のタブ | `public/js/help-tabs/help-tabs.js`（[help-tabs.md](help-tabs.md)） |
 | clock | 対局時計（chess・shogi・go・gomoku） | `public/js/clock.js` |
 | puzzle-kit | 論理パズルの画面・早解き・CPU。種類は `records`（手数などの追加の記録欄）・`stages`（ステージ選択）を足せる（使わないゲームは変わらない。[README](../packages/puzzle-kit/README.md)） | `client/` を `public/` に写す（`npm run sw` で先読みの一覧を作り直す） |
+| solo-race-kit | ひとり用ゲームのオンライン対戦（同じ盤で競う。[online-solo-race.md](online-solo-race.md)） | `public/js/solo-race/` |
 
-- 同期は `node packages/<部品>/scripts/sync.mjs <ゲーム>`。確かめは `sync.mjs check <ゲーム>`（手で直されていたら終了コード 1）。`check --all` は、lock を持つゲームをすべて確かめる（netplay-kit だけは、ゲームを `games/<ゲーム>` の形で渡す。画面側だけを写すので、初めての同期は `--client-only`。確かめるのは手で直されていないことで、版が古いのは知らせるだけ）。pwa・clock・puzzle-kit は、使うゲームだけが写しを持つ
+- 同期は `node packages/<部品>/scripts/sync.mjs <ゲーム>`。確かめは `sync.mjs check <ゲーム>`（手で直されていたら終了コード 1）。`check --all` は、lock を持つゲームをすべて確かめる（netplay-kit だけは、ゲームを `games/<ゲーム>` の形で渡す。画面側だけを写すので、初めての同期は `--client-only`。確かめるのは手で直されていないことで、版が古いのは知らせるだけ）。pwa・clock・puzzle-kit・solo-race-kit は、使うゲームだけが写しを持つ
 - **写しは直さない。** 直すときは `packages/<部品>/` で直してテストし、全ゲームに同期する。写しの先頭に、元と版を書いた1行が付く
 - **元の変更と、全ゲームへの写し直しは、同じ流れでコミットする。** 元だけを先に入れると、CI の写しの確認が落ちる。ゲームを編集している最中のゲームには、写し直さない（同じファイルがぶつかる）
 - 写しを足したら、`sw.js` の `PRECACHE` に写しのファイルを足す（標準の `sw`。`node packages/pwa/tools/precache.mjs games/<ゲーム>` で作り直せる。食い違いは check-games.mjs が見る）。`const CACHE` の名前は変えない
-- CI は、写しを持つ全部品（`sound`・`motion`・`help-tabs`・`clock`・`random`・`cpu-level`・`storage`・`pwa`・`puzzle-kit`・`netplay-kit`）の写しを、`check-games.mjs` の1つのループで確かめる（部品の一覧は `COPIED_PARTS` の1か所。部品を足したらそこに足す）。部品を変えて写し直すと `games/` が変わるので、写しを持つゲームのテストも流れる
+- CI は、写しを持つ全部品（`sound`・`motion`・`help-tabs`・`clock`・`random`・`cpu-level`・`storage`・`pwa`・`puzzle-kit`・`netplay-kit`・`solo-race-kit`）の写しを、`check-games.mjs` の1つのループで確かめる（部品の一覧は `COPIED_PARTS` の1か所。部品を足したらそこに足す）。部品を変えて写し直すと `games/` が変わるので、写しを持つゲームのテストも流れる
 - netplay-kit のサーバー側は写さない。ゲームの `package.json` の `dependencies` に `"netplay-kit": "*"` を書き、`netplay-kit/server/*.js` として import する（esbuild でまとめる）。`test-kit`（`describePwa`・`testOnline`）も workspace の import で使い、写さない
 
 ## 新しいゲームを足す手順
@@ -160,7 +161,7 @@ games/azul/
    - ジャンル「トランプ」を付けるゲーム（標準の52枚で遊ぶもの）は、`package.json` の `portal.playingCards` を `true` にする（`portal.genres` には書かない）
 
 8. **登録。** 一覧のページと公開に、ゲームの一覧への登録はいらない（トランプの印は上の `portal.playingCards`）。`scripts/build-site.mjs` が `games/*/package.json` のあるフォルダをすべて拾う。main にコミットすると、`pages.yml` が公開する（標準の達成状況の表は、その Job summary に出る）。オンライン対戦は、サーバーの配備のあと、リポジトリ直下の `online-url.js`（全ゲームで1か所）に接続先を書く（空のあいだは、公開したページに「オンラインで遊ぶ」が出ない）
-9. **追加日（「新着」の印）。** コミットしたあとに `node scripts/portal/update-added.mjs` を流し、`scripts/portal/added.json`（ゲーム名 → 追加日）に足してコミットする。追加日は、`games/<名前>/package.json` を最初にコミットした日（git の履歴から求める）。データにない新しいゲームは、一覧に出るが、「新着」の印は付かず、「新着順」の最後になる（`build-site.mjs` が、追加日のないゲームを警告する）。追加から14日以内のゲームに印が付く。ビルドは git を呼ばず、このファイルだけを読む（CI は浅い clone のため）。全部求め直すときは `--all`（浅い clone では流せない）
+9. **追加日（「新着順」の並び）。** コミットしたあとに `node scripts/portal/update-added.mjs` を流し、`scripts/portal/added.json`（ゲーム名 → 追加日）に足してコミットする。追加日は、`games/<名前>/package.json` を最初にコミットした日（git の履歴から求める）。データにない新しいゲームは、一覧に出るが、「新着順」の最後になる（`build-site.mjs` が、追加日のないゲームを警告する）。「新着」の印は付けない（#128 でやめた）。ビルドは git を呼ばず、このファイルだけを読む（CI は浅い clone のため）。全部求め直すときは `--all`（浅い clone では流せない）
 
 ## ゲーム固有の設計メモ
 
