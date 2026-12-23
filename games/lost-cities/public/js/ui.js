@@ -199,8 +199,9 @@ export default class UI {
         $('#hint').addEventListener('click', () => this.showHint());
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
-        $('#next-round').addEventListener('click', () => {
-            $('#round-result').close();
+        $('#next-round').addEventListener('click', () => $('#round-result').close());
+        // 戻る操作（Esc など）で閉じたときも、「次へ」と同じように進める（進めないと、止まったままになる）
+        $('#round-result').addEventListener('close', () => {
             this.render(); // 閉じたら、自分の番の操作を受け付ける
             this.controller?.resume();
         });
