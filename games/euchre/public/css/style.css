@@ -275,6 +275,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .act-label .suit { width: 16px; height: 16px; }
 .act-label .suit.black { fill: #e8eef0; }
 .act-label .muted { font-weight: 500; }
+.act-label .nm { display: inline-block; max-width: 5em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; vertical-align: bottom; }
 .act-buttons { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; }
 .act-buttons .btn { min-width: 0; padding: 0 14px; }
 .act-buttons .suit-btn { gap: 4px; padding: 0 10px; font-size: 14px; }
@@ -311,6 +312,9 @@ dialog h2:focus-visible { outline: none; }
 .summary .kind.good { color: #9be3c4; }
 .summary .kind.bad { color: #ffb3a0; }
 
+.log-list { margin: 0; padding: 0 4px 0 0; list-style: none; display: flex; flex-direction: column; gap: 3px; min-height: 120px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; font-size: 13.5px; line-height: 1.5; }
+.log-list li { padding: 3px 8px; border-radius: 6px; background: rgba(0, 0, 0, .16); }
+.log-list li.head { margin-top: 4px; background: none; color: var(--accent); font-weight: 800; }
 .result-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; }
 .result-list li { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 10px; background: var(--panel); }
 .result-list li.mine .r-name { color: var(--accent); }
