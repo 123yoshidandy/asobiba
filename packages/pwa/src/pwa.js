@@ -7,6 +7,8 @@
  *   Pwa.touchStyle;               // 読み込むと自動で <head> の先頭に入る、タッチの CSS（ダブルタップ拡大・長押しの選択とメニューを止める。#154・#155・#160）
  *   Pwa.openFeedback(url);        // 要望・不具合のページを、画面を移らずにダイアログ（iframe）で開く。読み込むと、a.feedback-link のクリックも自動でこれにつなぐ（#120）
  *   Pwa.markPlayStarted(game);    // 入口のページの「最近遊んだゲーム」に、遊び始めた印を付ける（端末の portal.recent）。読み込むと、タイトル画面を離れたときに自動で呼ぶ（#173）
+ *
+ * 読み込むと、結果の窓（dialog[id*="result"] と [data-result-guard]）が開いた直後の押しを、自動で捨てる（#308）
  */
 
 (() => {
@@ -185,6 +187,38 @@
         else start();
     }
     watchPlayStart();
+
+    // 結果の窓が開いた直後の押しを捨てる（#308）。直前まで連打していた指が「もう一度」に当たり、結果を読めずに次が始まるのを防ぐ
+    // 見た目は変えない。キーボード（Enter・Space・Escape）とプログラムからの click()（event.detail が 0）はそのまま通す
+    const GUARD_MS = 400;
+    const GUARD_SELECTOR = 'dialog[id*="result"], [data-result-guard]';
+
+    function guardResultWindows() {
+        if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+        const openedAt = new WeakMap(); // 見えている窓だけが入る。開いたままの描き直しでは、時刻を変えない
+        const shown = el => !(el.nodeName === 'DIALOG' && !el.open) && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+        new MutationObserver(records => {
+            const windows = [...document.querySelectorAll(GUARD_SELECTOR)];
+            for (const el of windows) {
+                // 窓かその外側の表示が変わったか、窓が足されたときだけ見る（盤の中の変化では、寸法を調べない）
+                const touched = records.some(record => (record.type === 'childList'
+                    ? [...record.addedNodes].some(node => node.contains(el))
+                    : record.target.contains(el)));
+                if (!touched) continue;
+                if (!shown(el)) openedAt.delete(el);
+                else if (!openedAt.has(el)) openedAt.set(el, performance.now());
+            }
+        }).observe(document.documentElement, { attributes: true, attributeFilter: ['open', 'hidden', 'class', 'style'], childList: true, subtree: true });
+        // ゲームの受け手より先に見るため、capture で拾う（背景を押して閉じるのも止まる）
+        document.addEventListener('click', event => {
+            if (event.detail === 0) return;
+            const at = openedAt.get(event.target?.closest?.(GUARD_SELECTOR));
+            if (at === undefined || performance.now() - at >= GUARD_MS) return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        }, true);
+    }
+    guardResultWindows();
 
     globalThis.Pwa = { preventZoom, registerServiceWorker, openFeedback, touchStyle, markPlayStarted, gameFromPath };
 })();

@@ -17,6 +17,7 @@ web-games の PWA（ホーム画面に置いて、オフラインでも開ける
   - 指で触る端末（`pointer: coarse`）では、長押しの `contextmenu` も止める（選べる要素の中は除く）。マウスの右クリックは止めない
   - viewport の `user-scalable=no` は、docs/standards.md の no-zoom（必須）のとおり残す。iOS は無視するが、Android の Chrome などでは効く。ピンチの拡大は、`html` の `touch-action: pan-x pan-y` と `preventZoom()` の `gesturestart` で止める（方針は前から変えていない）
 - 「最近遊んだゲーム」の印（1.4.0・#173）：`pwa.js` を読むと、タイトル画面（`#screen-title`・`#title-screen`・`#screen-setup`・`#topScreen`・`.title-screen` のどれか）が見えている状態から見えなくなったとき（始める・続きから）に、端末の `portal.recent` へ `{ game, at }` を書く（`Pwa.markPlayStarted(game)`。ゲーム名はページの場所 `…/<ゲーム>/` から）。入口のページは、一覧でゲームを開いただけでは印を付けず、この印を読む（scripts/portal/recent.js）。ゲームの側の呼び出しは要らない。タイトル画面の要素がない画面（上の ID・class を使わないもの）には付かない
+- 結果の窓の押し間違いを防ぐ（1.6.0・#308）：`pwa.js` を読むと、`dialog[id*="result"]` と `[data-result-guard]` の窓が開いて 400ms の間は、窓の中の click を捨てる（背景を押して閉じるのも止まる）。見た目は変えない（disabled にしない）。キーボード（Escape・Enter・Space）とプログラムからの `click()` はそのまま。開いたままの描き直しでは待ちは延びない。id に result を含まない窓・`<dialog>` でない窓は、窓の要素に `data-result-guard` を付ける
 - 「一覧に戻る」ボタンのロゴ（1.2.0）：`src/asobiba-logo.svg`（あそびばのアイコン。元は `scripts/portal/icons/favicon.svg` と同じ絵で、橙の角丸に白の「遊」）。各ゲームの `public/js/asobiba-logo.svg` に写り、`.portal-link` が `<img class="portal-logo" src="js/asobiba-logo.svg" alt="" width="32" height="32">` で読む。sw.js の PRECACHE にも入る（precache.mjs が js/ の下の SVG も拾う）。ロゴを変えるときは、ここの SVG を直して全ゲームに同期し、precache を作り直す
 - 配り方は packages/clock・packages/random と同じ「コピーして同期」です。元はここの `src/` だけで、ゲームごとの違いは sw.js の設定（キャッシュの名前と、先に読むファイルの一覧）だけです
 
