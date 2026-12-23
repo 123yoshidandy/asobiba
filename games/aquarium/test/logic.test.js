@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     generate, countSolutions, countsOf, judge, lineStatus, tanksOf, levelAfterTap, isWet, surfaceRow,
-    propagate, fullDomains, solutionLevels, makeRegions, SPECS
+    propagate, fullDomains, solutionLevels, makeRegions, lineDeduction, LEGACY_SEED, SPECS
 } from '../public/js/puzzles/aquarium/logic.js';
 import aquarium from '../public/js/puzzles/aquarium/index.js';
 import STAGES from '../public/js/puzzles/aquarium/stages.js';
@@ -166,6 +166,23 @@ describe('アクアリウムのロジック', () => {
         const hint = aquarium.hint(puzzle, aquarium.initialState(puzzle));
         expect(hint.message.length).toBeGreaterThan(10);
         expect(hint.cells.length).toBeGreaterThan(0);
+    });
+
+    it('線1本だけで決まる水槽は、答えと同じ量になり、ヒントはその数字も光らせる', () => {
+        // 2行目の数字は 3。ほかの水槽が入れられるのは多くても 2 マスなので、中央の水槽は 2 段
+        const found = lineDeduction(PUZZLE, fullDomains(PUZZLE));
+        expect(found.level).toBe([1, 2, 2, 1][found.tank]);
+        const hint = aquarium.hint(PUZZLE, aquarium.initialState(PUZZLE));
+        expect(hint.cells.some(c => c >= 16)).toBe(true);
+        expect(hint.message).not.toContain('あわせて考える');
+    });
+
+    it('やさしいは、水を入れる水槽が3つ以上。前の作り方のシードは、前と同じく作れる', () => {
+        for (let seed = 1; seed <= 40; seed++) {
+            expect(solutionLevels(generate(seed, 'easy')).filter(v => v > 0).length).toBeGreaterThanOrEqual(3);
+            expect(countSolutions(generate(seed + LEGACY_SEED, 'easy'), 2).count).toBe(1);
+        }
+        expect(generate(3 + LEGACY_SEED, 'normal')).toEqual(generate(3, 'normal'));
     });
 
     it('ステージは、難しさごとに10面で、どの面も解が1つ', () => {

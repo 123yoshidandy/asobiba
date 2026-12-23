@@ -9,7 +9,7 @@
 
 import {
     generate, countSolutions, solutionLevels, judge, tanksOf, fullDomains, propagate, lookaheadDeduction, single,
-    lineName, SPECS, surfaceRow
+    lineName, lineDeduction, SPECS, surfaceRow
 } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
@@ -53,7 +53,29 @@ function deductionMessage(puzzle, tank, level, why) {
     return `${reason}。ほかの行・列の数字もあわせて考えると、${result}`;
 }
 
+// 線1本だけで決まる水槽の理由。下限と上限の両方で決まるときは、両方を言う
+function lineMessage(puzzle, tank, level, { line, others, bounds, low, high }) {
+    const unit = line < puzzle.size ? '行' : '列';
+    const target = line < puzzle.size ? puzzle.rows[line] : puzzle.cols[line - puzzle.size];
+    const head = `${lineName(puzzle.size, line)}の数字は ${target} です。ほかの水槽がこの${unit}に`;
+    let reason;
+    if (low && high) {
+        const [min, max] = bounds;
+        const range = min === max ? `ちょうど ${min} マス` : `${min}〜${max} マス`;
+        const other = others[0] === others[1] ? `${others[0]} マス` : `${others[0]}〜${others[1]} マス`;
+        reason = `${head}入れる水は ${other}なので、この水槽がこの${unit}に入れる水は${range}です`;
+    } else if (low) {
+        reason = `${head}入れられる水は、多くても ${others[1]} マスなので、この水槽は、この${unit}に水を ${bounds[0]} マス以上入れる必要があります`;
+    } else {
+        reason = `${head}は水を少なくとも ${others[0]} マス入れるので、この水槽が入れられる水は、多くても ${bounds[1]} マスです`;
+    }
+    return `${reason}。だから、${resultText(tank, level)}`;
+}
+
 const lookaheadMessage = (tank, level) => `この水槽の水の量を、ほかの量にすると、ほかの水槽が次々に決まっていき、どこかの行か列の数字が作れなくなります。だから、${resultText(tank, level)}`;
+
+// 水の量を決める入力。減るときは value: 0（消す音）
+const levelInput = (state, region, level) => ({ type: 'level', region, level, ...(level < state.levels[region] ? { value: 0 } : {}) });
 
 const aquarium = {
     id: 'aquarium',
@@ -111,7 +133,7 @@ const aquarium = {
         const wrong = tanks.find(t => levels[t.id] > 0 && levels[t.id] !== answer[t.id]);
         if (wrong) {
             return {
-                input: { type: 'level', region: wrong.id, level: 0 },
+                input: levelInput(state, wrong.id, 0),
                 cells: focusCells(wrong, levels[wrong.id]),
                 message: answer[wrong.id] === 0
                     ? 'この水槽には水が入りません。入れた水を抜きましょう'
@@ -120,19 +142,29 @@ const aquarium = {
         }
         const pending = (g) => levels[g] !== answer[g];
         const start = fullDomains(puzzle).map((d, g) => (levels[g] > 0 ? 1 << answer[g] : d));
+        // 線1本だけで決まる水槽があれば、それを先に示す
+        const simple = lineDeduction(puzzle, start, pending);
+        if (simple) {
+            const { tank, level, why } = simple;
+            return {
+                input: levelInput(state, tank, level),
+                cells: [...focusCells(tanks[tank], level), puzzle.size * puzzle.size + why.line],
+                message: lineMessage(puzzle, tanks[tank], level, why)
+            };
+        }
         const p = propagate(puzzle, start);
         const direct = tanks.find(t => pending(t.id) && single(p.domains[t.id]) === answer[t.id]);
         if (direct) {
             return {
-                input: { type: 'level', region: direct.id, level: answer[direct.id] },
-                cells: focusCells(direct, answer[direct.id]),
+                input: levelInput(state, direct.id, answer[direct.id]),
+                cells: [...focusCells(direct, answer[direct.id]), ...(p.why[direct.id] ? [puzzle.size * puzzle.size + p.why[direct.id].line] : [])],
                 message: deductionMessage(puzzle, direct, answer[direct.id], p.why[direct.id])
             };
         }
         const look = lookaheadDeduction(puzzle, p.domains, g => !pending(g));
         const g = look ? look.tank : tanks.find(t => pending(t.id)).id;
         return {
-            input: { type: 'level', region: g, level: answer[g] },
+            input: levelInput(state, g, answer[g]),
             cells: focusCells(tanks[g], answer[g]),
             message: look ? lookaheadMessage(tanks[g], answer[g]) : resultText(tanks[g], answer[g])
         };
