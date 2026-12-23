@@ -470,6 +470,31 @@ export function canStart(s, seat, effect) {
     }
 }
 
+// canStart が false のときの理由（画面に出す。自分の手札と、盤の上の見えているものだけから分かること）
+export function startBlock(s, seat, effect) {
+    if (canStart(s, seat, effect)) return null;
+    const p = s.players[seat];
+    switch (effect.e) {
+        case 'discard':
+            if (effect.need === 'pair') return '同じ品種の牛が2枚ありません';
+            return `手札に${effect.need === 'any' ? '牛' : BREEDS[effect.need].name}がありません`;
+        case 'hire': return '雇える人がいません（お金か空き）';
+        case 'build': return '建てられません（職人・お金・場所）';
+        case 'certOrObjective': return '証明書は上限で、目標カードもありません';
+        case 'engine': return '機関車を進められません';
+        case 'tradeOrEngine': return '交易できず、機関車も進められません（$2）';
+        case 'aux': return '使える補助アクションがありません';
+        case 'buy': return p.workers.cowboy > 0 ? '市場に牛がいません' : 'カウボーイがいません';
+        case 'hazard': return '取り除ける災害がないか、お金が足りません';
+        case 'moveAgain': return '進める場所がありません';
+        case 'teepeePairs': return '緑と青のティーピーの組がありません';
+        case 'tradeOrAux': return '交易も補助アクションもできません';
+        case 'specialDelivery': return '機関車を戻せないか、置ける円盤がありません';
+        case 'certMax': return '証明書は上限です';
+        default: return '今は使えません';
+    }
+}
+
 const engineMax = (p, max) => (max === 'engineers' ? p.workers.engineer : max);
 const pairsOf = (p) => Math.min(p.teepees.filter(t => t === 'green').length, p.teepees.filter(t => t === 'blue').length);
 

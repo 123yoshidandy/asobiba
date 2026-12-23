@@ -8,6 +8,7 @@ import { MARKET_SIZE, HAZARD_SPOTS, TRADE_SPOTS, card, JOB_COSTS } from '../publ
 import { createGameView } from '../public/js/game-view.js';
 import { chooseCommand, PROFILES } from '../public/js/cpu-player.js';
 import { makeGame, setTurn, standAt, setHand, apply, snapshot } from './helpers.js';
+import { startBlock } from '../public/js/rules.js';
 
 // 道の災害とティーピーを全部どける（歩数を数えやすくする）
 function clearTrail(game) {
@@ -420,5 +421,15 @@ describe('記録と再現', () => {
         expect(view.state.marketStack.every(x => x === 0)).toBe(true);
         expect(view.state.objStack.every(x => x === 0)).toBe(true);
         expect(view.state.supply.flat().every(x => x === 0)).toBe(true);
+    });
+});
+
+describe('使えないアクションの理由', () => {
+    it('始められないときだけ理由を返す', () => {
+        const game = makeGame(2, 1);
+        standAt(game, 0, 'start');
+        setHand(game, 0, []);
+        expect(startBlock(game.state, 0, { e: 'discard', need: 'any' })).toBe('手札に牛がありません');
+        expect(startBlock(game.state, 0, { e: 'woods' })).toBe(null);
     });
 });
