@@ -6,7 +6,7 @@
  * 引く：引ける捨て場の一番上が光る。捨て場を押すか、下の「山札から引く」
  */
 
-import { CARDS, COLORS, COLOR_NAMES, ROUND_OPTIONS, DEFAULT_ROUNDS, expeditionScore, canPlace } from './game.js';
+import { CARDS, COLORS, COLOR_NAMES, ROUND_OPTIONS, DEFAULT_ROUNDS, expeditionScore, canPlace, cardName, EXPEDITION_COST, LONG_BONUS, LONG_COUNT } from './game.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { music } from './music.js';
@@ -22,6 +22,7 @@ import { cpuLevelSetting } from './cpu-levels.js';
 
 const CPU_NAME = 'CPU1';
 const SETTINGS_KEY = 'lost-cities.settings';
+const DRAW_LOCK_MS = 400;   // 出した直後は引かない（「出す」の2度押しで山札から引かないように）
 const ROUND_DIALOG_DELAY_MS = 700;
 
 const $ = (selector) => document.querySelector(selector);
@@ -42,6 +43,14 @@ function saveSettings(settings) {
     saveJson(SETTINGS_KEY, settings);
 }
 
+// 1つの探検の点の式。出した数字がそのまま並ぶ：（3+5+7−20）×2+20
+function formula(cards) {
+    const values = cards.map(id => CARDS[id].value);
+    const wagers = values.filter(v => v === 0).length;
+    const numbers = values.filter(v => v > 0).join('+') || '0';
+    return `(${numbers}−${EXPEDITION_COST})${wagers ? `×${wagers + 1}` : ''}${cards.length >= LONG_COUNT ? `+${LONG_BONUS}` : ''}`;
+}
+
 export default class UI {
     constructor() {
         this.settings = loadSettings();
@@ -51,6 +60,9 @@ export default class UI {
         this.lastSeq = 0;
         this.dialogTimer = null;
         this.roundPending = false;  // ラウンドが終わって、結果の窓が出るまで
+        this.finished = false;      // 最後の結果の窓を出した（閉じても開き直せる）
+        this.wasDrawing = false;
+        this.drawOpenAt = 0;
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
             title: 'ロストシティ',
@@ -122,6 +134,8 @@ export default class UI {
         this.picked = null;
         this.view = null;
         this.roundPending = false;
+        this.finished = false;
+        this.wasDrawing = false;
         this.lastSeq = this.controller.getView().events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は動かさない
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
@@ -145,6 +159,7 @@ export default class UI {
         this.dialogTimer?.();
         this.dialogTimer = null;
         this.roundPending = false;
+        this.finished = false;
         ['#round-result', '#result'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
@@ -175,11 +190,10 @@ export default class UI {
                 this.showTitle();
             }
         });
-        $('#again').addEventListener('click', () => {
-            if (!this.controller?.isOnline) return this.newGame();
-            $('#result').close();
-            this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
-        });
+        $('#again').addEventListener('click', () => this.playAgain());
+        $('#result-look').addEventListener('click', () => $('#result').close());
+        // 閉じたら（盤を見る）、操作の欄に「結果」と「もう一度」を出す
+        $('#result').addEventListener('close', () => this.render());
         $('#result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
         $('#home').addEventListener('click', () => this.goHome());
         $('#hint').addEventListener('click', () => this.showHint());
@@ -217,20 +231,51 @@ export default class UI {
             if (!pile) return;
             const color = pile.dataset.color;
             if (this.myTurn('play') && this.picked !== null && CARDS[this.picked].color === color) this.playPicked('discard');
-            else if (this.myTurn('draw') && this.canDrawFrom(color)) this.controller?.send({ type: 'draw', from: color });
+            else if (this.myTurn('draw') && performance.now() >= this.drawOpenAt) {
+                if (this.canDrawFrom(color)) this.controller?.send({ type: 'draw', from: color });
+                else if (this.view.discards[color].length > 0) this.toast('今捨てたカードは引けません');
+            }
         });
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
             if (!button || button.disabled) return;
             const act = button.dataset.act;
             if (act === 'expedition' || act === 'discard') this.playPicked(act);
-            else if (act === 'deck') this.controller?.send({ type: 'draw', from: 'deck' });
+            else if (act === 'deck' && performance.now() >= this.drawOpenAt) this.controller?.send({ type: 'draw', from: 'deck' });
+            else if (act === 'result') $('#result').showModal();
+            else if (act === 'again') this.playAgain();
         });
 
         // 長押しでメニューが出ないようにする
         document.addEventListener('contextmenu', event => {
             if (!event.target.closest('input, textarea')) event.preventDefault();
         });
+    }
+
+    playAgain() {
+        if (!this.controller?.isOnline) return this.newGame();
+        if ($('#result').open) $('#result').close();
+        this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
+    }
+
+    // 自分の手のあとの、相手の手（このラウンドの出来事から。自分が次の手を打つと消える）
+    rivalMove() {
+        const view = this.view;
+        const events = view.events;
+        let start = events.length;
+        while (start > 0) {
+            const e = events[start - 1];
+            if (e.type === 'deal' || (e.seat === view.you && (e.type === 'play' || e.type === 'draw'))) break;
+            start--;
+        }
+        const moves = events.slice(start).filter(e => e.seat !== view.you);
+        const play = moves.find(e => e.type === 'play');
+        if (!play) return null;
+        const draw = moves.find(e => e.type === 'draw');
+        const to = play.to === 'expedition' ? '探検に出し' : '捨て';
+        const drawn = !draw ? '' : draw.from === 'deck' ? '、山札から引いた' : `、${cardName(draw.card)}を引いた`;
+        const text = `${view.players[play.seat].name}：${cardName(play.card)}を${to}${drawn || 'た'}`;
+        return { play, text };
     }
 
     renderRoundsSelect() {
@@ -308,6 +353,9 @@ export default class UI {
         const fresh = view.events.filter(e => e.seq > this.lastSeq);
         const roundEnd = fresh.find(e => e.type === 'roundEnd');
         if (roundEnd) this.roundPending = true; // 描く前に立てる
+        const drawing = this.myTurn('draw');
+        if (drawing && !this.wasDrawing) this.drawOpenAt = performance.now() + DRAW_LOCK_MS;
+        this.wasDrawing = drawing;
         if (!this.myTurn('play') || (this.picked !== null && !this.me().hand.includes(this.picked))) this.picked = null;
 
         this.renderTop();
@@ -383,6 +431,9 @@ export default class UI {
         const me = this.me();
         const rival = view.players[1 - view.you];
         const picked = this.picked;
+        const move = this.rivalMove()?.play;
+        const marked = move?.to === 'expedition' ? move.card : null;
+        const chip = (id) => (id === marked ? chipHtml(id).replace('class="chip ', 'class="chip last ') : chipHtml(id));
         const column = (player, color, mine) => {
             const cards = player.expeditions[color];
             const score = player.scores[color];
@@ -394,7 +445,7 @@ export default class UI {
             }
             const scoreHtml = `<span class="exp-score ${cards.length ? scoreClass(score) : 'none'}">${cards.length ? signed(score) : '−'}${preview}</span>`;
             return `<div class="exp c-${color} ${target ? 'target' : ''}" data-color="${color}" ${target ? 'role="button"' : ''}>
-                ${mine ? '' : scoreHtml}<div class="chips">${cards.map(chipHtml).join('')}</div>${mine ? scoreHtml : ''}</div>`;
+                ${mine ? '' : scoreHtml}<div class="chips">${cards.map(chip).join('')}</div>${mine ? scoreHtml : ''}</div>`;
         };
         $('#rival-expeditions').innerHTML = COLORS.map(c => column(rival, c, false)).join('');
         $('#my-expeditions').innerHTML = COLORS.map(c => column(me, c, true)).join('');
@@ -408,13 +459,15 @@ export default class UI {
         const view = this.view;
         const picked = this.picked;
         const drawing = this.myTurn('draw');
+        const move = this.rivalMove()?.play;
         $('#discards').innerHTML = COLORS.map(color => {
             const pile = view.discards[color];
             const top = pile.at(-1);
             const target = (picked !== null && CARDS[picked].color === color) || (drawing && this.canDrawFrom(color));
             const body = top === undefined ? icon(color, 'pile-icon') : cardHtml(top, { cls: 'pile-card' });
             const count = pile.length > 1 ? `<span class="pile-count">${pile.length}</span>` : '';
-            return `<div class="pile c-${color} ${target ? 'target' : ''}" data-color="${color}" ${target ? 'role="button"' : ''} aria-label="${COLOR_NAMES[color]}の捨て場">${body}${count}</div>`;
+            const last = move?.to === 'discard' && top === move.card;
+            return `<div class="pile c-${color} ${target ? 'target' : ''} ${last ? 'last' : ''}" data-color="${color}" ${target ? 'role="button"' : ''} aria-label="${COLOR_NAMES[color]}の捨て場">${body}${count}</div>`;
         }).join('');
     }
 
@@ -428,7 +481,9 @@ export default class UI {
     renderActions() {
         const view = this.view;
         let html;
-        if (this.myTurn('play') && this.picked !== null) {
+        if (view.phase === 'end' && this.finished) {
+            html = '<button class="btn small secondary" data-act="result">結果</button><button class="btn small primary" data-act="again">もう一度</button>';
+        } else if (this.myTurn('play') && this.picked !== null) {
             const me = this.me();
             const { color } = CARDS[this.picked];
             const cards = me.expeditions[color];
@@ -440,7 +495,7 @@ export default class UI {
         } else if (this.myTurn('draw')) {
             html = `<button class="btn small primary" data-act="deck">山札から引く（残り${view.deckCount}）</button>`;
         } else {
-            html = `<span class="act-log">${escapeHtml(view.logs.at(-1) ?? '')}</span>`;
+            html = `<span class="act-log">${escapeHtml(this.rivalMove()?.text ?? view.logs.at(-1) ?? '')}</span>`;
         }
         $('#actions').innerHTML = html;
     }
@@ -454,11 +509,13 @@ export default class UI {
         const head = `<tr><th></th>${order.map(seat => `<th>${escapeHtml(view.players[seat].name)}</th>`).join('')}</tr>`;
         const rows = COLORS.map(color => `<tr><th>${icon(color, `th-icon c-${color}`)}</th>${results.map(r => {
             const started = r.expeditions[color].length > 0;
-            return `<td class="${started ? scoreClass(r.scores[color]) : 'none'}">${started ? signed(r.scores[color]) : '−'}</td>`;
+            return `<td class="${started ? scoreClass(r.scores[color]) : 'none'}">${started ? `${signed(r.scores[color])}<small class="formula">${formula(r.expeditions[color])}</small>` : '−'}</td>`;
         }).join('')}</tr>`).join('');
         const sum = `<tr class="sum"><th>ラウンド</th>${results.map(r => `<td>${signed(r.score)}</td>`).join('')}</tr>`;
         const total = `<tr class="total"><th>合計</th>${results.map(r => `<td>${r.total}</td>`).join('')}</tr>`;
-        return `<thead>${head}</thead><tbody>${rows}${sum}${total}</tbody>`;
+        const past = (view.history ?? []).filter(h => h.round < event.round).map(h => `<tr class="past"><th>第${h.round}ラウンド</th>${
+            order.map(seat => `<td>${signed(h.results.find(r => r.seat === seat).score)}</td>`).join('')}</tr>`).join('');
+        return `<thead>${head}</thead><tbody>${rows}${past}${sum}${total}</tbody>`;
     }
 
     showRoundResult(event, gameOver) {
@@ -475,6 +532,7 @@ export default class UI {
         const youWon = view.winners.length === 1 && view.winners[0] === view.you;
         $('#result-title').textContent = view.winners.length > 1 ? '引き分け' : youWon ? 'あなたの勝ち' : `${view.players[view.winners[0]].name}の勝ち`;
         $('#result-table').innerHTML = this.scoreTable(event);
+        this.finished = true;
         if (!$('#result').open) $('#result').showModal();
     }
 
