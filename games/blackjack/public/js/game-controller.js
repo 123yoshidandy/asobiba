@@ -11,8 +11,8 @@ import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
 import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
-// CPU が選ぶまでの間（毎回少しずつ違う）。人もCPU も同時に進めるので、ベットは短く、次へは結果を見せてから
-const CPU_DELAY_MS = { bet: [250, 600], play: [600, 1100], result: [1800, 2600] };
+// CPU が選ぶまでの間（毎回少しずつ違う）。人もCPU も同時に進めるので、ベットは短く
+const CPU_DELAY_MS = { bet: [250, 600], play: [600, 1100] };
 // 直前の出来事を見せる分だけ、余分に待つ
 const AFTER_MS = { deal: 900, settle: 600, reveal: 600, split: 300 };
 const SAVE_KEY = 'blackjack.save';
@@ -77,7 +77,9 @@ export default class LocalGameController {
         if (cpuActors(this.game).length === 0) return;
         const [min, max] = CPU_DELAY_MS[this.game.phase] ?? CPU_DELAY_MS.play;
         const last = this.game.events.at(-1)?.type;
-        const delay = min + Math.random() * (max - min) + (AFTER_MS[last] ?? 0);
+        // 清算のあとの「次のラウンド」は、人が押すまで始まらないので、CPU の分は間を置かずに済ませる
+        const atOnce = this.game.phase === 'result' && this.humanSeat >= 0;
+        const delay = atOnce ? 0 : min + Math.random() * (max - min) + (AFTER_MS[last] ?? 0);
         if (this.stallGuard.stopped(this.game)) return;
         this.cancelCpu = Motion.afterIdle(() => {
             const before = this.game.commands.length;

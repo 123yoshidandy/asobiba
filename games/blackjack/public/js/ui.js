@@ -6,7 +6,7 @@
  * 画面は上から、ディーラー・ほかの席・自分の席（札とベット）・ボタン。全員が同時に進める
  */
 
-import { handValue, OUTCOME_TEXT, BET_STEPS, MIN_BET, START_CHIPS, DECK_COUNTS, ROUND_COUNTS, betRange } from './game.js';
+import { handValue, cardValue, OUTCOME_TEXT, BET_STEPS, MIN_BET, START_CHIPS, DECK_COUNTS, ROUND_COUNTS, betRange } from './game.js';
 import { LEVELS, normalizeLevel, suggestFromView } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -27,7 +27,7 @@ const DECKS = Object.fromEntries(DECK_COUNTS.map(n => [n, `${n}`]));
 const ROUNDS = Object.fromEntries(ROUND_COUNTS.map(n => [n, `${n}回`]));
 const SOFT17 = { stand: 'スタンド', hit: 'ヒット' };
 // 再生の間（ミリ秒）
-const STEP_MS = { shuffle: 600, round: 350, bet: 220, deal: 380, hit: 460, dealerHit: 700, split: 600, stand: 240, bust: 420, reveal: 800, settle: 1300, timeup: 500 };
+const STEP_MS = { shuffle: 600, round: 350, bet: 220, deal: 380, hit: 460, dealerHit: 700, split: 600, stand: 240, bust: 420, reveal: 800, settle: 1300, timeup: 500, final: 2800 };
 const ACTION_LABELS = { hit: 'ヒット', stand: 'スタンド', double: 'ダブル', split: 'スプリット', next: '次のラウンド', bet: 'ベット' };
 
 const $ = (selector) => document.querySelector(selector);
@@ -153,6 +153,7 @@ export default class UI {
         this.controller = controller;
         this.hint = null;
         this.queue = [];
+        this.lastSettle = null;
         this.couldAct = false;
         this.lastBet = 0;
         this.view = this.controller.getView();
@@ -412,7 +413,10 @@ export default class UI {
             this.display = this.withState(event);
             this.render();
             if (you !== null) this.toast(this.settleText(event.state.players[you]));
-            return STEP_MS.settle;
+            // 最後の回は「次のラウンド」がないので、清算を読めるだけ待ってから結果を出す
+            if (this.queue[0]?.type !== 'end') return STEP_MS.settle;
+            this.lastSettle = event;
+            return STEP_MS.final;
         case 'timeup':
             this.display = this.withState(event);
             this.render();
@@ -650,10 +654,17 @@ export default class UI {
         if (this.canAct()) {
             const { legal } = view;
             if (legal.bet) {
-                html = `<button class="btn secondary" data-act="clear">クリア</button><button class="btn primary" data-act="bet">ベット<small>${Math.max(legal.bet.min, Math.min(legal.bet.max, this.betDraft))}</small></button>`;
+                html = `<button class="btn secondary" data-act="clear">最小に戻す</button><button class="btn primary" data-act="bet">ベット<small>${Math.max(legal.bet.min, Math.min(legal.bet.max, this.betDraft))}</small></button>`;
             } else if (legal.hit) {
+                // ダブル・スプリットの形なのにチップが足りないときは、理由を添える
+                const hand = me.hands.find(h => !h.done);
+                const short = hand?.cards.length === 2 && me.chips < hand.bet;
+                const lacking = {
+                    double: short,
+                    split: short && me.hands.length === 1 && cardValue(hand.cards[0]) === cardValue(hand.cards[1])
+                };
                 html = ['hit', 'stand', 'double', 'split'].map(type =>
-                    `<button class="btn ${type === 'hit' ? 'primary' : 'secondary'}" data-act="${type}" ${legal[type] ? '' : 'disabled'}>${ACTION_LABELS[type]}</button>`).join('');
+                    `<button class="btn ${type === 'hit' ? 'primary' : 'secondary'}" data-act="${type}" ${legal[type] ? '' : 'disabled'}>${ACTION_LABELS[type]}${lacking[type] ? '<small>チップ不足</small>' : ''}</button>`).join('');
             } else if (legal.next) {
                 html = `<button class="btn primary" data-act="next">次のラウンド</button>`;
             } else if (me?.status === 'broke') {
@@ -700,10 +711,16 @@ export default class UI {
         const you = view.you;
         const mine = view.ranking.find(r => r.seat === you);
         $('#result-title').textContent = !mine ? '結果' : mine.chips > START_CHIPS ? 'あなたの勝ち' : mine.chips === START_CHIPS ? '引き分け' : 'あなたの負け';
+        // 最後の回の増減（再開した直後などで分からないときは出さない）
+        const lastNet = (p) => (p?.hands.length ? p.hands.reduce((sum, h) => sum + h.net, 0) : null);
+        const lastHtml = (seat) => {
+            const net = lastNet(this.lastSettle?.state?.players?.[seat]);
+            return Number.isFinite(net) ? `<span class="r-last">最後 ${signed(net)}</span>` : '';
+        };
         $('#result-list').innerHTML = view.ranking.map(({ seat, rank, chips }) => `<li class="${chips > START_CHIPS ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
             <b class="r-rank">${rank}位</b>
             <span class="r-name">${escapeHtml(view.players[seat].name)}</span>
-            <span class="r-how">${chips}<small class="${chips >= START_CHIPS ? 'plus' : 'minus'}">${signed(chips - START_CHIPS)}</small></span></li>`).join('');
+            ${lastHtml(seat)}<span class="r-how">${chips}<small class="${chips >= START_CHIPS ? 'plus' : 'minus'}">${signed(chips - START_CHIPS)}</small></span></li>`).join('');
         $('#result').showModal();
     }
 
