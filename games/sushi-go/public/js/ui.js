@@ -378,7 +378,7 @@ export default class UI {
                 <div class="op-head">
                     <span class="op-name">${escapeHtml(p.name)}</span>
                     ${p.id === next ? '<span class="op-next">次に渡す</span>' : ''}
-                    <span class="op-check" aria-label="${p.picked ? '選んだ' : '選んでいる'}">${p.picked ? icon('check') : '…'}</span>
+                    ${view.phase === 'end' ? '' : `<span class="op-check" aria-label="${p.picked ? '選んだ' : '選んでいる'}">${p.picked ? icon('check') : '…'}</span>`}
                 </div>
                 <div class="op-stats">${this.stats(p, view)}</div>
                 <div class="tableau">${this.tableauHtml(p.tableau)}</div>
