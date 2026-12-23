@@ -23,6 +23,9 @@
     "minutes": [45, 60],
     "weight": 3
   },
+  "layoutCheck": {
+    "endSpectate": true
+  },
   "standards": {
     "skip": {
       "undo": "サイコロ・発展カードの山札・奪うカードの乱数と、相手の手札という隠れた情報があり、戻すと有利になる"
