@@ -139,6 +139,7 @@ export default class UI {
         this.sheetKind = null;
         this.hintCommand = null;
         this.controller = controller;
+        this.autoOpened = null; // 前の対局と同じ手数でも、準備の窓を自動で開く
         this.view = this.controller.getView();
         this.lastSeq = this.view.events.at(-1)?.seq ?? 0;
         $('screen-title').hidden = true;
