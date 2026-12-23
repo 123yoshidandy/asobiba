@@ -632,9 +632,9 @@ export default class UI {
             case 'pavilion': {
                 const alive = v.players.filter(p => p.alive);
                 this.openSheet('風の楼閣：動かす僧', '<p>どこへでも動かせます。</p>', alive.map(p => ({
-                    label: p.name,
+                    label: escapeHtml(p.name),
                     run: () => this.setPick({
-                        text: `${p.name}の行き先のタイルを選んでください`,
+                        text: `${escapeHtml(p.name)}の行き先のタイルを選んでください`,
                         tiles: [0, 1, 2, 3, 4, 5, 6, 7, 8].filter(t => t !== p.tile),
                         onPick: (to) => this.send({ type: 'help', monk: p.id, to })
                     })
@@ -644,7 +644,7 @@ export default class UI {
             case 'cemetery': {
                 const dead = v.players.filter(p => !p.alive);
                 if (dead.length === 1) this.send({ type: 'help', monk: dead[0].id });
-                else this.openSheet('墓所：呼び戻す僧', '', dead.map(p => ({ label: p.name, run: () => this.send({ type: 'help', monk: p.id }) })), 'help');
+                else this.openSheet('墓所：呼び戻す僧', '', dead.map(p => ({ label: escapeHtml(p.name), run: () => this.send({ type: 'help', monk: p.id }) })), 'help');
                 break;
             }
             case 'watch': {
