@@ -59,31 +59,33 @@ export function conquestCost(state, race, id) {
     return Math.max(1, cost);
 }
 
-// 守りに関係なく、その種族がその領域を攻められるか（隣り合い・海・攻められない領域・和平）
-export function canAttack(state, race, id) {
+// 守りに関係なく、その種族がその領域を攻められない理由（隣り合い・海・攻められない領域・和平）。攻められるなら null
+export function attackBlock(state, race, id) {
     const map = mapOf(state);
     const info = map.regions[id];
     const r = state.regions[id];
     const band = state.bands[race];
-    if (!band || r.race === race) return false;
+    if (!band) return 'まだ種族がない';
+    if (r.race === race) return '自分の領域';
     const power = powerOf(state, race);
-    if (isWater(info.terrain) && power !== 'seafaring') return false;
+    if (isWater(info.terrain) && power !== 'seafaring') return '海と湖は征服できない';
+    if (isImmune(state, id)) return '英雄・穴・竜に守られていて攻められない';
     if (r.race && r.race !== 'lost') {
         const other = state.bands[r.race];
-        if (isImmune(state, id)) return false;
         // 自分の衰退していない種族は攻めない
-        if (other.seat === band.seat && !other.declined) return false;
+        if (other.seat === band.seat && !other.declined) return '自分の領域';
         // 外交：和平を結ばれた相手の、衰退していない種族は攻められない
-        if (!other.declined && state.players[other.seat].peace === band.seat) return false;
-    } else if (isImmune(state, id)) {
-        return false;
+        if (!other.declined && state.players[other.seat].peace === band.seat) return '和平中で攻められない';
     }
     const own = regionsOf(state, race);
-    if (power === 'flying') return true;
-    if (own.length === 0) return info.border || (race === 'halflings' && !band.declined);
-    if (info.adj.some(a => state.regions[a].race === race)) return true;
-    return power === 'underworld' && info.special === 'cavern' && own.some(a => map.regions[a].special === 'cavern');
+    if (power === 'flying') return null;
+    if (own.length === 0) return info.border || (race === 'halflings' && !band.declined) ? null : '最初の征服は地図の端から';
+    if (info.adj.some(a => state.regions[a].race === race)) return null;
+    if (power === 'underworld' && info.special === 'cavern' && own.some(a => map.regions[a].special === 'cavern')) return null;
+    return '隣の領域ではない';
 }
+
+export const canAttack = (state, race, id) => attackBlock(state, race, id) === null;
 
 // 征服に使える部隊の数（まだ部隊を手に戻していなければ、戻したあとの数）
 export function readyHand(state, race = state.acting) {

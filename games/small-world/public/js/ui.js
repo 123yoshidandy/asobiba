@@ -7,7 +7,7 @@ import { RACES, POWERS, TERRAINS, SPECIALS, comboName } from './data.js';
 import { getMap } from './map.js';
 import {
     conquestTargets, dragonTargets, sorceryTargets, canAbandon, canDecline, canRoll, readyHand, redeployChecks,
-    canFinishRedeploy, peaceOptions, canStoutDecline, defenseOf, conquestCost, regionsOf
+    canFinishRedeploy, peaceOptions, canStoutDecline, defenseOf, conquestCost, regionsOf, attackBlock
 } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_DELAY_MS } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -28,6 +28,7 @@ const SETTINGS_KEY = 'small-world.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const RESULT_DELAY_MS = 1200;
 const AUTO_MS = 700;
+const TAP_GUARD_MS = 450; // 二度押しで、切り替わった欄の同じ所にあるボタンを押さないように待つ
 const STAGE_NAMES = { pick: '組を選ぶ', conquer: '征服', redeploy: '再配置' };
 
 const $ = (selector) => document.querySelector(selector);
@@ -58,6 +59,7 @@ export default class UI {
         this.cancelResult = null;
         this.cancelAuto = null;
         this.toastTimer = null;
+        this.tapGuardUntil = 0; // これより前の、指やマウスの click は操作のボタンで受け付けない（performance.now の時刻）
         $('#symbols').innerHTML = symbolsSvg();
         $('#title-art').innerHTML = titleArtHtml();
         $('#help-body').innerHTML = helpHtml();
@@ -217,7 +219,13 @@ export default class UI {
         $('#zoom-fit').addEventListener('click', () => this.board.resetZoom());
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
-            if (button && !button.disabled) this.act(button.dataset.act);
+            if (!button || button.disabled) return;
+            // キーボードからの操作（detail が 0）は、二度押しにならないので待たせない
+            if (event.detail > 0 && performance.now() < this.tapGuardUntil) return;
+            this.act(button.dataset.act);
+        });
+        $('#panel-head').addEventListener('click', (event) => {
+            if (event.target.closest('[data-income]') && this.view?.income) this.toast(this.incomeText(this.view.income));
         });
         $('#races-body').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-pick]');
@@ -327,12 +335,16 @@ export default class UI {
         this.view = v;
         if (prev && (prev.current !== v.current || prev.stage !== v.stage)) this.selected = -1;
         if (this.selected >= 0 && this.selected >= v.regions.length) this.selected = -1;
+        // 番や段階が切り替わって、自分の操作になった直後は、ボタンの二度押しを受けない
+        const turnKey = (view) => `${view.current}:${view.stage}:${view.step?.ghoul}`;
+        if (this.isMine() && (!prev || turnKey(prev) !== turnKey(v))) this.tapGuardUntil = performance.now() + TAP_GUARD_MS;
         this.board.setMap(getMap(v.players.length));
         // 描き直す前に駒・点の位置を測り、描いたあとで前との差を動かす
         const before = this.animateNext ? PieceMotion.measure($('#screen-game')) : null;
         this.animateNext = true;
         this.renderBoard();
         this.renderStatus();
+        this.renderFeed();
         // 終局のあとは、結果を閉じて盤を見ても開き直せる
         $('#result-open').hidden = v.phase !== 'end';
         $('#hint').hidden = Boolean(this.controller.isOnline) || v.phase === 'end';
@@ -348,7 +360,9 @@ export default class UI {
             this.openRaces();
         }
         // 征服でできることが残っていなければ、少し間を置いて再配置に移る
-        if (this.isMine() && v.stage === 'conquer' && !canDecline(v) && !canRoll(v)
+        // （まだ征服していなくて放棄できる間は、手持ちを増やせるので進めない）
+        const mayAbandon = v.regions.some((_, i) => canAbandon(v, i));
+        if (this.isMine() && v.stage === 'conquer' && !canDecline(v) && !canRoll(v) && !mayAbandon
             && conquestTargets(v).length === 0 && dragonTargets(v).length === 0 && sorceryTargets(v).length === 0) {
             // 盤の動きが終わってから移る
             this.cancelAuto = Motion.afterIdle(() => {
@@ -388,6 +402,16 @@ export default class UI {
         $('#status').innerHTML = html;
     }
 
+    // 地図の上に、直前の記録を 2 行
+    renderFeed() {
+        const el = $('#map-feed');
+        if (el) el.innerHTML = this.view.logs.slice(-2).map(text => `<div>${escapeHtml(text)}</div>`).join('');
+    }
+
+    incomeText(income) {
+        return `この番の収入 ${income.total}金\n${income.parts.map(p => `${p.label}${p.coins}`).join('・')}`;
+    }
+
     renderPlayers() {
         const v = this.view;
         const el = $('#players');
@@ -396,7 +420,7 @@ export default class UI {
             const active = p.active ? RACES[p.active].name : '';
             const declined = p.declined.map(r => RACES[r].name).join('・');
             return `<div class="pl${p.id === v.current && v.phase === 'play' ? ' active' : ''}${v.winners.includes(p.id) ? ' win' : ''}" style="--c:${PLAYER_COLORS[p.id]}">
-                <div class="pl-top"><span class="pl-name">${escapeHtml(p.name)}</span></div>
+                <div class="pl-top"><span class="pl-name">${escapeHtml(p.name)}</span>${p.lastIncome ? `<span class="pl-last" title="前の番の収入">+${p.lastIncome.total}</span>` : ''}</div>
                 <div class="pl-bottom"><span class="pl-coins" data-mk="coins-${p.id}" data-mv="${p.coins}">${coinIcon(12)}${p.coins}</span>${active ? `<span class="pl-race">${active}</span>` : ''}${declined ? `<span class="pl-dec">${declined}</span>` : ''}</div>
             </div>`;
         }).join('');
@@ -419,9 +443,19 @@ export default class UI {
         if (this.isMine() && v.stage === 'conquer' && v.acting && v.regions[id].race !== v.acting) {
             const t = conquestTargets(v).find(x => x.id === id);
             if (t) parts.push(t.final ? `あと${t.cost - readyHand(v)}をサイコロで` : `${t.need}体で征服`);
-            else if (!water) parts.push(`要 ${conquestCost(v, v.acting, id)}`);
+            else parts.push(this.whyNot(v, id));
         }
         return parts.join('　');
+    }
+
+    // 征服できない理由
+    whyNot(v, id) {
+        const block = attackBlock(v, v.acting, id);
+        if (block) return block;
+        const cost = conquestCost(v, v.acting, id);
+        if (canRoll(v)) return `要 ${cost}（先にサイコロを振る）`;
+        const short = cost - (v.step.roll ?? 0) - readyHand(v);
+        return short > 0 ? `要 ${cost}（あと${short}体足りない）` : `要 ${cost}`;
     }
 
     renderPanel() {
@@ -446,7 +480,8 @@ export default class UI {
         } else {
             headHtml = `<span class="race muted">まだ種族がない</span><span class="hand">${coinIcon(16)}<b>${me.coins}</b></span>`;
         }
-        head.innerHTML = headHtml;
+        const income = mine && v.income ? `<button type="button" class="income-chip" data-income aria-label="この番の収入の内訳">収入+${v.income.total}</button>` : '';
+        head.innerHTML = headHtml + income;
         infoEl.innerHTML = id >= 0 ? this.regionInfo(id) : mine ? this.hint() : '';
 
         if (mine && v.stage === 'pick') {
@@ -482,7 +517,8 @@ export default class UI {
         const v = this.view;
         if (v.stage === 'conquer') {
             if (canRoll(v)) return '征服の前にサイコロを振る';
-            return conquestTargets(v).length ? '光る領域を征服できる（数は置く部隊）' : '';
+            if (conquestTargets(v).length) return '光る領域を征服できる（数は置く部隊）';
+            return v.regions.some((_, i) => canAbandon(v, i)) ? '征服先がない。放棄するか、征服を終える' : '';
         }
         if (v.stage === 'redeploy') {
             const band = v.bands[v.acting];
@@ -501,7 +537,7 @@ export default class UI {
         const row = v.row.map((c, i) => {
             const tokens = RACES[c.race].tokens + POWERS[c.power].tokens;
             const best = this.hintCommand?.type === 'pick' && this.hintCommand.index === i ? ' recommended' : '';
-            const pick = canPick ? `<button class="btn primary small${best}" data-pick="${i}"${i > me.coins ? ' disabled' : ''}>選ぶ</button>` : '';
+            const pick = canPick ? `<button class="btn primary small${best}" data-pick="${i}"${i > me.coins ? ' disabled' : ''}>${i > me.coins ? 'コイン不足' : '選ぶ'}</button>` : '';
             return `<li class="combo">
                 <div class="c-top"><span class="c-cost">${coinIcon(13)}${i}</span><b class="c-name">${comboName(c.race, c.power)}</b><span class="c-tok">${tokenSvg(v.you, tokens, false, 20)}</span>${c.coins ? `<span class="c-bonus">+${c.coins}${coinIcon(12)}</span>` : ''}${pick}</div>
                 <div class="c-text"><span>${POWERS[c.power].name.replace(/の$/, '')}</span>${POWERS[c.power].text}</div>
@@ -534,6 +570,10 @@ export default class UI {
                 messages.push(e.berserk ? `${name}のサイコロ ${e.value}` : `${name}の援軍のサイコロ ${e.value}。${e.success ? '征服' : '届かず'}`);
             } else if (e.type === 'income' && e.seat === v.you) {
                 messages.push(`+${e.coins}金（${e.parts.filter(p => p.coins).map(p => `${p.label}${p.coins}`).join('・')}）`);
+            } else if (e.type === 'conquer' && e.seat !== v.you && e.from && e.from !== 'lost' && v.bands[e.from]?.seat === v.you) {
+                const terrain = TERRAINS[getMap(v.players.length).regions[e.region].terrain].name;
+                const spared = e.from === 'elves' && !v.bands[e.from].declined;
+                messages.push(`${name}に${terrain}を取られた${spared ? '' : '（部隊 -1）'}`);
             } else if (e.type === 'decline' && e.seat !== v.you) {
                 messages.push(`${name}の${RACES[e.race].name}が衰退`);
             }
@@ -562,9 +602,24 @@ export default class UI {
         const order = [...v.players].sort((a, b) => b.coins - a.coins || b.tokens - a.tokens);
         const youWin = v.winners.includes(v.you);
         $('#result-title').textContent = youWin ? (v.winners.length > 1 ? (v.winners.length === v.players.length ? '引き分け' : '同点で1位') : 'あなたの勝ち') : v.winners.length > 1 && v.winners.length === v.players.length ? '引き分け' : `${v.winners.map(i => v.players[i].name).join('・')}の勝ち`;
-        $('#result-table').innerHTML = `<table><thead><tr><th></th><th>コイン</th><th>部隊</th></tr></thead><tbody>${order.map(p => `
-            <tr class="${v.winners.includes(p.id) ? 'win' : ''}${p.id === v.you ? ' you' : ''}"><th><span class="dot" style="--c:${PLAYER_COLORS[p.id]}"></span>${escapeHtml(p.name)}</th><td class="total">${p.coins}</td><td>${p.tokens}</td></tr>`).join('')}</tbody></table>`;
+        const tied = v.players.filter(p => p.coins === order[0].coins).length > 1;
+        $('#result-table').innerHTML = `${tied ? '<p class="note">コインが同じため、部隊の数で決定</p>' : ''}<table><thead><tr><th></th><th>コイン</th><th>部隊</th></tr></thead><tbody>${order.map(p => `
+            <tr class="${v.winners.includes(p.id) ? 'win' : ''}${p.id === v.you ? ' you' : ''}"><th><span class="dot" style="--c:${PLAYER_COLORS[p.id]}"></span>${escapeHtml(p.name)}</th><td class="total">${p.coins}</td><td>${p.tokens}</td></tr>`).join('')}</tbody></table>${this.incomeHistory(v, order)}`;
         $('#result').showModal();
+    }
+
+    // 終局の内訳：何で稼いだかの合計と、番ごとの収入
+    incomeHistory(v, order) {
+        if (!order.some(p => p.history?.length)) return '';
+        const sums = order.map(p => {
+            const total = new Map();
+            p.history.forEach(turn => turn.parts.forEach(part => total.set(part.label, (total.get(part.label) ?? 0) + part.coins)));
+            return `<li><b>${escapeHtml(p.name)}</b>　${[...total].map(([label, coins]) => `${label}${coins}`).join('・')}</li>`;
+        }).join('');
+        const rounds = [...new Set(order.flatMap(p => p.history.map(t => t.round)))].sort((a, b) => a - b);
+        const rows = rounds.map(round => `<tr><th>${round}</th>${order.map(p => `<td>${p.history.find(t => t.round === round)?.total ?? '−'}</td>`).join('')}</tr>`).join('');
+        return `<ul class="income-sum">${sums}</ul>
+            <table class="rounds"><thead><tr><th>番</th>${order.map(p => `<th>${escapeHtml(p.name)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
     }
 
     // ---- ヒント ----
