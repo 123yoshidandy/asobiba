@@ -37,32 +37,32 @@ export function measureBefore(move) {
 export function playMove(move, before, viewerSeat) {
     if (!before) return;
     const flights = [];
-    const fallback = viewerSeat === move.seat
-        ? document.querySelector('#my-board .board')
-        : document.querySelector(`#opponents .opp[data-seat="${move.seat}"]`);
-    if (!fallback) return;
-
-    if (viewerSeat === move.seat) {
-        const lineSlots = move.line === 'floor' ? [] : [...document.querySelectorAll(`#my-board .line[data-line="${move.line}"] .slot.filled`)];
-        const floorSlots = [...document.querySelectorAll('#my-board .floor .slot.filled')];
-        // 先手マーカーは床の左端、あふれたタイルは床の後ろの方に入る
-        const placedTargets = lineSlots.slice(-move.placed);
-        const floorTargets = floorSlots.slice(-(move.overflow + (move.tookFirst ? 1 : 0)));
-        let tileIndex = 0;
-        let floorIndex = move.tookFirst ? 1 : 0;
-        for (const item of before.taken) {
-            let target;
-            if (item.color === 'first') {
-                target = floorTargets[0];
-            } else if (tileIndex < move.placed) {
-                target = placedTargets[tileIndex++];
-            } else {
-                target = floorTargets[floorIndex++];
-            }
-            flights.push({ ...item, to: target ?? fallback, hide: target });
+    // 自分は大きい盤面、ほかの人は上の小さな盤面の、置いた段か床へ飛ばす
+    const mine = viewerSeat === move.seat;
+    const root = document.querySelector(mine ? '#my-board .board' : `#opponents .opp[data-seat="${move.seat}"]`);
+    if (!root) return;
+    const line = move.line === 'floor' ? null : root.querySelector(mine ? `.line[data-line="${move.line}"]` : `.mini-line[data-line="${move.line}"]`);
+    const floor = root.querySelector(mine ? '.floor' : '.mini-floor');
+    const filled = mine ? '.slot.filled' : '.m.filled';
+    // 段は右から埋まるので、今置いた分は左の端。先手マーカーは床の左、あふれたタイルは床の後ろに入る
+    const placedTargets = line ? [...line.querySelectorAll(filled)].slice(0, move.placed) : [];
+    const floorAdded = move.overflow + (move.tookFirst ? 1 : 0);
+    const floorTargets = floorAdded && floor ? [...floor.querySelectorAll(filled)].slice(-floorAdded) : [];
+    let tileIndex = 0;
+    let floorIndex = move.tookFirst ? 1 : 0;
+    for (const item of before.taken) {
+        let target;
+        let area = floor;
+        if (item.color === 'first') {
+            target = floorTargets[0];
+        } else if (tileIndex < move.placed) {
+            target = placedTargets[tileIndex++];
+            area = line;
+        } else {
+            target = floorTargets[floorIndex++];
         }
-    } else {
-        for (const item of before.taken) flights.push({ ...item, to: fallback, shrink: true });
+        // ラウンドの終わりで段や床が空いたあとは、その段・床の辺りへ
+        flights.push({ ...item, to: target ?? area ?? root, hide: target, shrink: !mine && !target });
     }
     for (const item of before.rest) {
         const group = document.querySelector(`#center .center-group[data-color="${item.color}"]`);
@@ -73,7 +73,7 @@ export function playMove(move, before, viewerSeat) {
 
 function fly({ color, rect, to, hide, shrink }, delay) {
     const end = rectOf(to);
-    const size = shrink ? Math.min(rect.w, 18) : end.w > 0 && end.w < rect.w * 2.5 ? end.w : rect.w;
+    const size = shrink ? Math.min(rect.w, 14) : end.w > 0 && end.w < rect.w * 2.5 ? end.w : rect.w;
     const endX = end.x + end.w / 2 - size / 2;
     const endY = end.y + end.h / 2 - size / 2;
     const clone = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
