@@ -404,3 +404,7 @@ dialog h2:focus-visible { outline: none; }
 #screen-title :is(.buttons, .title-buttons, .title-actions, .start-buttons):has(> :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn)) { flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 32px); }
 #screen-title .title-bar .title-tools > * { min-width: 44px; min-height: 44px; }
 @media (max-height: 500px) { #screen-title :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn) { width: 200px; } }
+
+/* 終局のあと、下の操作の列に出す「もう一度」「結果」 */
+.btn.end-btn { min-width: 0; height: 40px; padding: 0 12px; font-size: 14px; white-space: nowrap; }
+.btn.end-btn[hidden] { display: none; }
