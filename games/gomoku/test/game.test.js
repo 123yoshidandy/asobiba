@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import Game, { normalizeOptions, blackSeatOf, resultText, VANISH_LIMIT, VANISH_MAX_MOVES } from '../public/js/game.js';
 import { decide } from '../public/js/cpu-player.js';
-import { BLACK, WHITE } from '../public/js/rules.js';
-import { createGameView } from '../public/js/game-view.js';
+import { BLACK, WHITE, HOLE } from '../public/js/rules.js';
+import { createGameView, blockedReason } from '../public/js/game-view.js';
 import { createRandom } from '../public/js/random.js';
 import { players, newGame, at, mv, playMoves, snapshot } from './helpers.js';
 
@@ -215,5 +215,15 @@ describe('遊び方：消える石', () => {
         expect(command.type).toBe('move');
         expect(command.sq).not.toBe(sqs[0]);
         expect(game.applyCommand(0, command)).toBe(true);
+    });
+});
+
+describe('置けない点を押したときの知らせ', () => {
+    const view = { board: [0, 1, 2, HOLE], current: 1, vanishNext: [1, 2] };
+
+    it('穴・手番の側の次に消える石・石がある点で、わけが違う', () => {
+        expect(blockedReason(view, 3)).toBe('そこは穴です');
+        expect(blockedReason(view, 2)).toBe('次に消える石の点には置けません');
+        expect(blockedReason(view, 1)).toBe('そこには石があります');
     });
 });

@@ -21,7 +21,7 @@ import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-st
 import { getServerUrl, GAME } from './online-config.js';
 import Game, { resultText, PLAYERS, CLOCK_PRESETS, VARIANTS, VANISH_LIMIT, VANISH_MAX_MOVES } from './game.js';
 import { createSeed } from './random.js';
-import { createGameView } from './game-view.js';
+import { createGameView, blockedReason } from './game-view.js';
 import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
 import { paintClocks } from './clock-ui.js';
 import * as Motion from './motion/motion.js';
@@ -291,7 +291,11 @@ export default class UI {
             music.play('select');
             this.renderBoard();
         });
-        $('#resign').addEventListener('click', () => $('#resign-confirm').showModal());
+        $('#resign').addEventListener('click', () => {
+            // 2人で1台のときは、手番の側の投了になるので、どちらかを出す
+            $('#resign-title').textContent = !this.controller?.isOnline && this.view?.twoPlayers ? `${COLOR_NAME[this.view.toPlay]}が投了しますか？` : '投了しますか？';
+            $('#resign-confirm').showModal();
+        });
         $('#resign-yes').addEventListener('click', () => {
             $('#resign-confirm').close();
             this.controller?.send({ type: 'resign' });
@@ -399,6 +403,11 @@ export default class UI {
             const sq = this.pointAt(event);
             if (cancelled || sq === null) return;
             if (this.confirmMode) {
+                // 仮に置けない点を押したら、わけを知らせる（仮に置いた石は残す）
+                if (!this.canAim(sq)) {
+                    if (sq === press.sq && this.canPlay()) this.refuse(sq);
+                    return;
+                }
                 // 仮に置いた点を、動かさずにもう一度押したら打つ
                 if (!press.moved && press.hadPending === sq && sq === press.sq) this.place(sq);
                 return;
@@ -409,12 +418,16 @@ export default class UI {
         board.addEventListener('pointercancel', (event) => end(event, true));
     }
 
+    refuse(sq) {
+        music.play('error');
+        this.toast(blockedReason(this.view, sq));
+    }
+
     place(sq) {
         const v = this.view;
         if (!this.canPlay() || sq === null) return;
         if (v.board[sq] !== 0) {
-            music.play('error');
-            this.toast(v.board[sq] === HOLE ? 'そこは穴です' : 'そこには石があります');
+            this.refuse(sq);
             this.pending = null;
             this.renderBoard();
             return;
@@ -582,7 +595,8 @@ export default class UI {
     }
 
     renderPlayers(view) {
-        const named = view.players.some(p => p.isCPU);
+        const online = Boolean(this.controller?.isOnline);
+        const named = online || view.players.some(p => p.isCPU);
         $('#players').classList.toggle('timed', Boolean(view.clock));
         // 黒を左に出す
         const seats = view.colors[0] === 1 ? [0, 1] : [1, 0];
@@ -593,7 +607,8 @@ export default class UI {
             const won = view.over && view.winner === seat;
             const name = named ? this.nameOf(seat) : COLOR_NAME[color];
             const turnName = active ? this.turnName(view) : null;
-            const sub = turnName ? `${turnName}の番` : color === 1 ? '先手' : '後手';
+            const mine = online && !view.coop && view.you === seat;
+            const sub = turnName ? `${turnName}の番` : `${mine ? 'あなた・' : ''}${color === 1 ? '先手' : '後手'}`;
             const clock = view.clock ? `<span class="clock" data-clock-seat="${seat}"></span>` : '';
             return `<div class="player ${active ? 'active' : ''} ${thinking ? 'thinking' : ''} ${won ? 'won' : ''}" data-seat="${seat}">
                 ${stoneSvg(color)}<span class="who"><span class="name">${escapeHtml(name)}</span><span class="sub">${escapeHtml(sub)}</span></span>${clock}</div>`;
