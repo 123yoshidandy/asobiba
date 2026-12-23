@@ -30,8 +30,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
             ? Object.fromEntries(game.movablePenguins(turnSeat).map(i => [i, game.movesOf(i)]))
             : {},
         winners: [...game.winners],
-        logs: game.logs.slice(Math.max(0, since)),
-        logCount: game.logs.length,
+        logs: game.logs.slice(Math.max(0, since - (game.logDropped || 0))),
+        logCount: (game.logDropped || 0) + game.logs.length,
         events: game.events.map(e => structuredClone(e))
     };
 }

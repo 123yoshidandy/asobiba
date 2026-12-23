@@ -409,7 +409,7 @@ export default class UI {
         const command = this.controller?.isOnline ? null : this.controller?.suggest();
         if (!command) return;
         music.play('select');
-        this.hint = { at: `${this.view.turn}:${this.view.phase}:${this.view.logs.length}`, command };
+        this.hint = { at: `${this.view.turn}:${this.view.phase}:${this.view.logCount}`, command };
         if (command.type === 'trade') {
             this.tradePick = { give: command.give, take: `${command.target}:${command.take}` };
             this.openTrade();
@@ -418,7 +418,7 @@ export default class UI {
     }
 
     renderHint(view) {
-        const c = this.hint?.at === `${view.turn}:${view.phase}:${view.logs.length}` && this.myTurn() ? this.hint.command : null;
+        const c = this.hint?.at === `${view.turn}:${view.phase}:${view.logCount}` && this.myTurn() ? this.hint.command : null;
         if (!c) {
             this.hint = null;
             return;

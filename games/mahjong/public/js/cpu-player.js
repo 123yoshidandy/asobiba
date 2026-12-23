@@ -35,7 +35,7 @@ export function cpuActors(game) {
 // 1手進める。進んだら true
 // level を渡すと、その席だけその強さにする（強さの比べ合いに使う。ふつうは、タイトルで選んだ game.options.level）
 export function runCpuStep(game, seat, level = game.options.level) {
-    const view = createGameView(game, seat, { since: game.logs.length, events: false });
+    const view = createGameView(game, seat, { since: game.logTotal, events: false });
     let command = null;
     try {
         command = decideCommand(view, level);
@@ -84,7 +84,7 @@ export function decideCommand(view, level = 'normal', careless = true) {
 // 状態は変えず、ゲームの乱数も使わないので、記録の再現に影響しない
 export function suggest(game, seat) {
     if (!game.actors().includes(seat)) return null;
-    return decideCommand(createGameView(game, seat, { since: game.logs.length, events: false }), 'normal', false);
+    return decideCommand(createGameView(game, seat, { since: game.logTotal, events: false }), 'normal', false);
 }
 
 // ---- 見立て ----

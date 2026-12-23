@@ -43,7 +43,7 @@ function cpuRandom(game, seat, salt = 0) {
     return createRandom(h);
 }
 
-const viewOf = (game, seat) => createGameView(game, seat, { since: game.logs.length });
+const viewOf = (game, seat) => createGameView(game, seat, { since: game.logTotal });
 const flip = (choice) => (choice === 'high' ? 'low' : 'high');
 
 // 残りの札を数えて、多いほうを選ぶ（同じなら、場の札の数字の真ん中より上か下かで決める）
