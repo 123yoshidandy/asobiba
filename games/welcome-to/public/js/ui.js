@@ -11,6 +11,7 @@ import {
 import {
     createSheet, writableHouses, bisSpots, fenceSpots, canRaiseEstate, planEstates, completedEstates, estateValue, writeHouse
 } from './sheet.js';
+import { hasEffectSpot, readyPlans, endWarning, publicLogs, lastMove, newNotices, tieText } from './notes.js';
 import { effectIcon, sheetSvg, planSizesHtml, LINE_ICONS } from './art.js';
 import { HELP_HTML } from './help.js';
 import { suggest } from './cpu-player.js';
@@ -28,6 +29,8 @@ const FLY_MS = 420;      // カードから家へ
 const FLIP_MS = 380;     // カードがめくれる
 const STAGGER_MS = 110;  // 何枚も動くときの間
 const RESULT_DELAY_MS = 600;   // 動きが終わってから数える
+const CONFIRM_GUARD_MS = 450;  // 「次へ」の二度押しで、確かめを飛ばさないように待つ
+const NOTICE_MS = 3200;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 const STREET_NAMES = ['上', '中', '下'];
 
@@ -200,6 +203,8 @@ export default class UI {
         this.controller = controller;
         this.view = null;
         this.hintCommand = null;
+        this.endArmed = null;
+        this.lastLog = controller.getView().logTotal ?? 0;
         this.lastSeq = controller.getView().events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は鳴らさない
         $('screen-title').hidden = true;
         $('screen-game').hidden = false;
@@ -240,7 +245,8 @@ export default class UI {
             this.send({ type: 'undo' });
         });
         $('refuse').addEventListener('click', () => this.send({ type: 'refuse' }));
-        $('end').addEventListener('click', () => {
+        $('end').addEventListener('click', (event) => {
+            if (!this.confirmEnd(event)) return;
             this.sel = { num: null, eff: null, value: null };
             this.send({ type: 'end' });
         });
@@ -270,6 +276,25 @@ export default class UI {
             this.start();
         });
         $('result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
+    }
+
+    // 達成できる都市計画や使っていない効果があるときは、1回目は知らせるだけにして、2回目で手を終える
+    // 切り替わった直後の指やマウスの click は数えない（キーボードの操作は detail が 0 なので通す）
+    confirmEnd(event) {
+        const warning = this.currentWarning();
+        if (!warning) return true;
+        const key = `${this.view.turnNo}:${warning}`;
+        if (this.endArmed?.key === key) return !(event.detail > 0 && performance.now() < this.endArmed.until);
+        this.endArmed = { key, until: performance.now() + CONFIRM_GUARD_MS };
+        music.play('select');
+        this.toast(`${warning} もう一度押すと手を終えます`);
+        this.render();
+        return false;
+    }
+
+    currentWarning() {
+        if (!this.mine() || !this.acted()) return '';
+        return endWarning(readyPlans(this.view.plans, this.me()), this.effectMode());
     }
 
     openDialog(id) {
@@ -452,7 +477,7 @@ export default class UI {
         if (!this.mine()) return null;
         const t = this.me().turn;
         if (!t.built || t.effectUsed || !CHOICE_EFFECTS.includes(t.built.effect)) return null;
-        return t.built.effect;
+        return hasEffectSpot(this.me().sheet, t.built.effect) ? t.built.effect : null;
     }
 
     // ---- 描画 ----
@@ -474,10 +499,9 @@ export default class UI {
         const me = this.me();
 
         $('turn').innerHTML = view.phase === 'end' ? '終了' : view.solo ? `山札 <b>${view.deckLeft}</b>` : `第<b>${view.turnNo}</b>手`;
-        $('total').innerHTML = `${view.phase === 'end' ? '' : '見込み'}<b>${me.score.total}</b>点`;
-        $('total').innerHTML = `${view.phase === 'end' ? '' : '見込み'}<b>${me.score.total}</b>点`;
+        $('total').innerHTML = `${view.phase === 'end' ? '' : '<span class="long">見込み</span>'}<b>${me.score.total}</b>点`;
         const others = view.players.filter(p => p.id !== view.you);
-        $('others').textContent = others.length === 0 || view.phase === 'end' ? '' : `建て終えた人 ${others.filter(p => p.done).length}/${others.length}`;
+        $('others').innerHTML = others.length === 0 || view.phase === 'end' ? '' : `<span class="long">建て終えた人 </span>${others.filter(p => p.done).length}/${others.length}`;
         $('open-others').hidden = others.length === 0;
 
         this.renderCards(view, me);
@@ -485,6 +509,7 @@ export default class UI {
         this.renderSheet(view, me);
         this.renderTracks(view, me);
         this.renderActions(view, me);
+        this.showNotices(view);
         this.markHint();
         if (before) this.animateUpdate(prev, view, before);
 
@@ -497,6 +522,12 @@ export default class UI {
                 if (this.controller === controller) this.showResult();
             }, RESULT_DELAY_MS);
         }
+    }
+
+    showNotices(view) {
+        const texts = newNotices(view.logs ?? [], this.lastLog);
+        this.lastLog = view.logTotal ?? this.lastLog;
+        if (texts.length) this.toast(texts.join('／'), NOTICE_MS);
     }
 
     // ---- 動き ----
@@ -669,9 +700,11 @@ export default class UI {
             prompt = mode === 'surveyor' ? 'フェンスを立てる場所を選べます'
                 : mode === 'estate' ? '値を上げる家並みを選べます'
                     : 'ビスを建てる家を選べます';
-            prompt += '（使わないなら「次へ」）';
-        } else if (view.plans.some((p, k) => !me.plans[k] && !t.plans.includes(k) && planEstates(me.sheet, p))) {
+            prompt += readyPlans(view.plans, me).length ? '・都市計画も達成できます' : '（使わないなら「次へ」）';
+        } else if (readyPlans(view.plans, me).length) {
             prompt = '都市計画を達成できます';
+        } else if (t.built && !t.effectUsed && CHOICE_EFFECTS.includes(t.built.effect)) {
+            prompt = { surveyor: 'フェンスを立てられる場所はありません', estate: '値を上げられる家並みはありません', bis: 'ビスを建てられる家はありません' }[t.built.effect];
         } else if (t.refused) {
             prompt = `断りが${me.sheet.refusals}つになりました`;
             bad = true;
@@ -693,14 +726,21 @@ export default class UI {
         $('undo').disabled = !mine || !me.canUndo;
         $('refuse').hidden = !(mine && !t.built && !t.refused && me.mustRefuse);
         $('end').disabled = !mine || !(t.built || t.refused);
+        const warning = this.currentWarning();
+        $('end').textContent = warning && this.endArmed?.key === `${view.turnNo}:${warning}` ? '次へ（確定）' : '次へ';
     }
 
     showOthers() {
         const view = this.controller.getView();
+        const logs = publicLogs(view.logs ?? [], view.phase === 'end');
+        const planText = p => p.plans.flatMap((c, k) => (c ? [`n°${k + 1}（${c.points}点）`] : [])).join('・');
         $('others-list').innerHTML = view.players.map(p => `<div class="other${p.id === view.you ? ' self' : ''}">
             <div class="other-head"><b>${escapeHtml(p.name)}</b>${view.phase !== 'end' && p.done && p.id !== view.you ? '<i class="done-mark">済</i>' : ''}<span>${p.score.total}点</span></div>
             ${sheetSvg(p.sheet, { small: true })}
-            <div class="other-score">${scoreParts(p.score)}</div></div>`).join('');
+            <div class="other-score">${scoreParts(p.score)}</div>
+            ${planText(p) ? `<div class="other-score">達成した都市計画：${planText(p)}</div>` : ''}
+            ${lastMove(logs, p.name) ? `<div class="other-score">前の手：${escapeHtml(lastMove(logs, p.name))}</div>` : ''}</div>`).join('')
+            + `<h3>記録</h3><ul class="others-log">${[...logs].reverse().slice(0, 40).map(l => `<li class="${l.head ? 'head' : ''}">${escapeHtml(l.text)}</li>`).join('')}</ul>`;
         this.openDialog('others-dialog');
     }
 
@@ -724,19 +764,20 @@ export default class UI {
         const won = view.winners.includes(view.you);
         const solo = view.players.length === 1;
         $('result-title').textContent = solo ? `${view.players[0].score.total}点` : view.winners.length > 1 && view.winners.length === view.players.length ? '引き分け' : won ? (view.winners.length > 1 ? '同点で1位' : 'あなたの勝ち！') : 'あなたの負け';
-        $('result-reason').textContent = view.endReason ?? '';
-        const ranked = [...view.players].sort((a, b) => b.score.total - a.score.total);
+        $('result-reason').textContent = [view.endReason, solo ? '' : tieText(view.players, view.winners)].filter(Boolean).join('。');
+        const won1 = p => (view.winners.includes(p.id) ? 1 : 0);
+        const ranked = [...view.players].sort((a, b) => b.score.total - a.score.total || won1(b) - won1(a));
         $('result-table').innerHTML = ranked.map(p => `<tr class="${view.winners.includes(p.id) && !solo ? 'win' : ''}${p.id === view.you ? ' self' : ''}">
-            <td class="name">${escapeHtml(p.name)}</td><td class="total">${p.score.total}</td><td class="parts">${scoreParts(p.score)}</td></tr>`).join('');
+            <td class="name">${escapeHtml(p.name)}</td><td class="total">${p.score.total}</td><td class="parts">${scoreParts(p.score)}<span class="sp">派遣した人数<b>${p.sheet.temps}</b></span></td></tr>`).join('');
         this.openDialog('result');
     }
 
-    toast(message) {
+    toast(message, ms = 1800) {
         const el = $('toast');
         el.textContent = message;
         el.classList.add('show');
         clearTimeout(this.toastTimer);
-        this.toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+        this.toastTimer = setTimeout(() => el.classList.remove('show'), ms);
     }
 }
 
