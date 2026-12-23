@@ -202,6 +202,7 @@ class UI {
         this.controller = null;
         this.resultTimer?.();
         this.resultTimer = null;
+        this.hideToast();
         this.renderSettings();
         $('resume').hidden = !peekSavedGame();
         $('start').className = $('resume').hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
@@ -272,6 +273,7 @@ class UI {
         this.log = [];
         this.trail = [];
         this.myDist = null;
+        this.hideToast();
         this.wallMode = false;
         this.preview = null;
         this.orientation = 'h';
@@ -750,6 +752,11 @@ class UI {
         const mine = v.players[v.seat];
         $('result-detail').textContent = won ? `壁を${(v.players.length === 2 ? 10 : 5) - mine.walls}枚使いました` : `あなたはゴールまで、あと${mine.dist}歩でした`;
         $('result').showModal();
+    }
+
+    hideToast() {
+        clearTimeout(this.toastTimer);
+        $('toast').classList.remove('show');
     }
 
     toast(message) {
