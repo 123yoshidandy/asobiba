@@ -49,21 +49,27 @@ function installClock() {
 
 function installStorage() {
     const map = new Map();
+    const state = { removed: false };   // 「続きから」の保存（commands を持つ値）が消されたら、進行役が終局とみなしたということ
     Object.defineProperty(globalThis, 'localStorage', {
         configurable: true,
         value: {
             getItem: (k) => (map.has(k) ? map.get(k) : null),
             setItem: (k, v) => { map.set(k, String(v)); },
-            removeItem: (k) => { map.delete(k); }
+            removeItem: (k) => {
+                if (map.get(k)?.includes('"commands"')) state.removed = true;
+                map.delete(k);
+            }
         }
     });
+    return state;
 }
 
+// isOver のないゲーム（phase で持つもの）は、保存が消えたことで分かる
 const isOver = (game) => Boolean(typeof game.isOver === 'function' ? game.isOver() : game.isOver);
 
 async function play(dir, saved, level) {
     const clock = installClock();
-    installStorage();
+    const storage = installStorage();
     const load = (file) => import(pathToFileURL(join(dir, file)).href);
     const Controller = (await load('game-controller.js')).default;
     if (typeof Controller !== 'function') throw new Error('進行役の作りが違う（クラスを公開していない）');
@@ -106,7 +112,7 @@ async function play(dir, saved, level) {
     let last = controller.game;
     const current = () => (last = controller.game ?? last);
     let count = current().commands.length;
-    while (!isOver(current())) {
+    while (!isOver(current()) && !storage.removed) {
         if (current().commands.length > MAX_COMMANDS || ticks > MAX_TICKS) throw new Error(`終局まで ${MAX_COMMANDS} 手で届かない`);
         if (realNow() - started > MAX_MS) throw new Error('終局まで打たせると時間がかかりすぎる');
         const ran = clock.tick();

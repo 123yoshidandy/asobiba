@@ -24,6 +24,10 @@ test('chooseCut：残りが長いときは、人の席を替える', () => {
     assert.deepEqual(chooseCut(commands, players), { cut: commands.length - 1, human: 2 });
 });
 
+test('chooseCut：shortest は、残りがいちばん短い席にする', () => {
+    assert.deepEqual(chooseCut(by(0, 1, 2, 0, 1, 2), players, { shortest: true }), { cut: 5, human: 1 });
+});
+
 test('chooseCut：作れないときは理由を返す', () => {
     assert.ok(chooseCut(by(0), [players[0]]).reason);
     assert.ok(chooseCut([], players).reason);
