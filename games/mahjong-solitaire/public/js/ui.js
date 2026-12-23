@@ -629,8 +629,19 @@ export default class UI {
         const updated = [best.bestMs && 'ヒントなしの最短の時間'].filter(Boolean);
         resultBest.hidden = !updated.length;
         resultBest.textContent = updated.length ? `${updated.join('・')}を更新しました` : '';
-        again.textContent = daily ? '新しいゲーム' : 'もう一度';
+        // 途中の対局があるときは、それに戻るのを主にする（新しく始めると、負けに数えて消える）
+        again.textContent = this.freeSave() ? '続きから' : daily ? '新しいゲーム' : 'もう一度';
         if (!result.open) result.showModal();
+    }
+
+    // 結果の窓の主のボタン
+    playAgain() {
+        if (!this.freeSave()) return this.startFree();
+        this.closeDialogs();
+        this.cancelResult?.();
+        this.stopTimer();
+        this.hideTiles();
+        this.resumeFree();
     }
 
     // ---- メニュー・知らせ ----
@@ -705,7 +716,7 @@ export default class UI {
             if (this.session?.mode === 'daily') this.persist();
             this.startFree();
         });
-        els.again.addEventListener('click', () => this.startFree());
+        els.again.addEventListener('click', () => this.playAgain());
         $('result-home').addEventListener('click', () => {
             this.closeDialogs();
             this.showTitle();
