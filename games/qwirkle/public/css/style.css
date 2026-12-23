@@ -192,6 +192,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 
 /* ヒント（おすすめの手）と履歴。操作の列の左に、アイコンのボタンを2つ置く */
 .actions { grid-template-columns: auto auto 1fr 1fr 1.6fr; }
+.actions.ended { grid-template-columns: auto 1fr 1fr; }
+#sheet-buttons .btn { flex: 1; max-width: 220px; min-width: 0; padding: 0 8px; white-space: nowrap; }
 .actions .icon-btn { width: 44px; height: 44px; }
 .icon-btn:disabled { opacity: .35; }
 .suggested { outline: 3px solid #f5c542 !important; outline-offset: 2px; box-shadow: 0 0 0 6px rgba(245, 197, 66, .35) !important; }
