@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.7.2 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.8.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * 1人用の遊び（フリープレイ・今日のパズル・タイムアタック）のロジック。DOM に触れない
  *
@@ -9,13 +9,64 @@
  *   { type: 'input', t, input }  今の問題に入力する（種類の applyInput に渡す）。解けたら次の問題へ進む
  *   { type: 'hint', t }          ヒントを見る（時間を計る遊びでは HINT_PENALTY_MS を足す）
  *   { type: 'undo', t }          今の問題の、1つ前の入力に戻す
+ *   { type: 'redo', t }          待ったで戻した手を、1つやり直す
  *   { type: 'reset', t }         今の問題を、何も書いていない状態に戻す
+ *   { type: 'mark', t }          今の盤面に目印を付ける（「ここから試す」）
+ *   { type: 'unmark', t }        目印を消す
+ *   { type: 'rewind', t }        目印の盤面まで戻して、目印を消す（戻したことも1手として、待ったで取り消せる）
  */
 
 import { getType } from './puzzles/registry.js';
 import { buildPuzzle } from './puzzle-set.js';
 
 export const HINT_PENALTY_MS = 15000;
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// 盤面を変える前に呼ぶ：今の盤面を待ったで戻れるようにして、やり直しの分を捨てて、次の盤面にする
+// box は { states, history, future, marks }（1人用の session と、オンラインの画面の play が同じ形で持つ）
+export function pushState(box, index, next) {
+    box.history[index].push(box.states[index]);
+    box.future[index] = [];
+    box.states[index] = next;
+}
+
+// 入力のほかの盤面の操作（undo・redo・reset・mark・unmark・rewind）。できたら null、できなければ理由
+export function editBoard(box, index, type, initial) {
+    const state = box.states[index];
+    const mark = box.marks[index];
+    switch (type) {
+        case 'undo':
+            if (!box.history[index].length) return '戻せる手がありません';
+            box.future[index].push(state);
+            box.states[index] = box.history[index].pop();
+            return null;
+        case 'redo':
+            if (!box.future[index].length) return 'やり直せる手がありません';
+            box.history[index].push(state);
+            box.states[index] = box.future[index].pop();
+            return null;
+        case 'reset':
+            if (same(initial, state)) return 'まだ何も書いていません';
+            pushState(box, index, initial);
+            return null;
+        case 'mark':
+            if (mark !== null && same(mark, state)) return 'ここには目印があります';
+            box.marks[index] = state;
+            return null;
+        case 'unmark':
+            if (mark === null) return '目印がありません';
+            box.marks[index] = null;
+            return null;
+        case 'rewind':
+            if (mark === null || same(mark, state)) return '戻す手がありません';
+            pushState(box, index, mark);
+            box.marks[index] = null;
+            return null;
+        default:
+            return '知らない操作です';
+    }
+}
 
 export const MODES = {
     free: { label: 'フリープレイ', timed: false },
@@ -33,6 +84,8 @@ export function createSession(setup) {
         index: 0,
         states: puzzles.map(entry => getType(entry.type).initialState(entry.puzzle)),
         history: puzzles.map(() => []), // 待ったで戻る前の状態（問題ごと）
+        future: puzzles.map(() => []),  // やり直しで進む状態
+        marks: puzzles.map(() => null), // 「ここから試す」の盤面
         solvedAt: puzzles.map(() => null),
         hints: puzzles.map(() => 0),
         penaltyMs: 0,
@@ -62,8 +115,7 @@ export function applyCommand(session, command) {
         case 'input': {
             const next = type.applyInput(entry.puzzle, state, command.input);
             if (next === state) return { ok: false, error: '変わらない入力です' };
-            session.history[index].push(state);
-            session.states[index] = next;
+            pushState(session, index, next);
             events.push('input');
             break;
         }
@@ -75,22 +127,11 @@ export function applyCommand(session, command) {
             events.push('hint');
             break;
         }
-        case 'undo': {
-            if (!session.history[index].length) return { ok: false, error: '戻せる手がありません' };
-            session.states[index] = session.history[index].pop();
-            events.push('undo');
-            break;
+        default: {
+            const error = editBoard(session, index, command.type, command.type === 'reset' ? type.initialState(entry.puzzle) : null);
+            if (error) return { ok: false, error };
+            events.push(command.type);
         }
-        case 'reset': {
-            const initial = type.initialState(entry.puzzle);
-            if (JSON.stringify(initial) === JSON.stringify(state)) return { ok: false, error: 'まだ何も書いていません' };
-            session.history[index].push(state);
-            session.states[index] = initial;
-            events.push('reset');
-            break;
-        }
-        default:
-            return { ok: false, error: '知らない操作です' };
     }
 
     session.t = t;

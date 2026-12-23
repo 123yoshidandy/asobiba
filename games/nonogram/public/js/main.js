@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.7.2 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.8.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * パズルのゲームの画面（タイトル・遊ぶ画面・結果・遊び方・記録・オンライン）。種類と名前はゲームの js/game.js から読む
  * 1人用の遊びは session.js の applyCommand に操作を通し、時間は止めていた間を数えない時計（clock）で付ける
@@ -9,7 +9,7 @@
 import game from './game.js';
 import { PUZZLE_TYPE, getType, DIFFICULTIES, difficultyLabel } from './puzzles/registry.js';
 import { planSet, dailyPlan, dailyKey, SET_SIZES, isDifficulty } from './puzzle-set.js';
-import { createSession, applyCommand, replay, totalTime, puzzleTimes, solvedCount, isTimed, currentPuzzle, HINT_PENALTY_MS } from './session.js';
+import { createSession, applyCommand, pushState, editBoard, replay, totalTime, puzzleTimes, solvedCount, isTimed, currentPuzzle, HINT_PENALTY_MS } from './session.js';
 import { LEVEL_OPTIONS, cpuDurations, cumulative, suggest, normalizeLevel } from './cpu-player.js';
 import { solvedBy, nextIndex, totalOf, RACE_COUNTS, stateFits } from './race.js';
 import { createRandom, createSeed, hashSeed } from './random.js';
@@ -86,6 +86,16 @@ const cancelTransition = () => {
 };
 let lastPlaceSound = 0;
 let ticker = null;
+let shownHint = null;   // 今の盤面に出しているヒント（盤面が変わるまで、押し直しても数えない）
+
+// ヒントの光と文は、必ず一緒に消す
+function clearHint() {
+    decoration = {};
+    shownHint = null;
+    hideTip();
+    const now = current();
+    if (now) setStatus(controlsOf(getType(now.entry.type)));
+}
 
 // 止めていた間を数えない時計（1人用）
 const clock = {
@@ -116,7 +126,7 @@ const online = new NetplayLobby({
     ],
     onStart: (controller) => beginOnline(controller),
     onUpdate: () => onOnlineUpdate(),
-    onError: (message) => setStatus(message, 'error'),
+    onError: (message) => (scene === 'game' ? showTip(message, 'error') : setStatus(message, 'error')),
     onExit: () => {
         // 部屋を出たら、解きかけの盤面は捨てる（次の対戦に持ち込まない）
         if (play?.kind === 'online') store.removeItem(KEYS.online);
@@ -205,6 +215,13 @@ function renderTitle() {
     // ほかの遊びの続き。今日のパズルの欄では、そのボタン自体が続きになるので出さない（前の版で保存した今日のパズルの続きだけは出す）
     const resumable = store.loadJson(KEYS.save);
     $('resume').hidden = !resumable || (mode === 'daily' && resumable.setup?.mode !== 'daily');
+    // 解きかけがあれば、続きを主役にして、何の続きかも出す。新しく始めるボタンは控えめにする（解きかけは消える）
+    const resumeFirst = !$('resume').hidden && mode === 'free';
+    const difficulty = resumable?.setup?.plan?.[0]?.difficulty;
+    $('resume').textContent = difficulty ? `続きから（${difficultyLabel(difficulty)}・${formatTime(resumable.t ?? 0)}）` : '続きから';
+    $('resume').className = resumeFirst ? 'primary' : 'secondary';
+    $('start').className = resumeFirst ? 'secondary' : 'primary';
+    if (resumeFirst) $('start').textContent = '新しい問題';
     $('online-row').hidden = !online.available;
 }
 
@@ -312,6 +329,7 @@ function showDailyRecord(saved) {
     $('log').innerHTML = done.times.map((ms, i) => `<li><span>${i + 1}. ${difficultyLabel(done.difficulties[i])}</span><span class="time">${ms === null || ms === undefined ? '—' : formatTime(ms)}</span></li>`).join('');
     renderShare(saved);
     $('again').hidden = true;
+    retryButton.hidden = true;
     $('result-dialog').showModal();
 }
 
@@ -404,6 +422,7 @@ function startLocal(setup, { commands = [], t = 0 } = {}) {
     play = { kind: 'local', session, rival, metrics: [] };
     clock.reset(t);
     decoration = {};
+    $('reset').textContent = '最初から';
     showScene('game');
     mountBoard();
     if (session.phase === 'done') finishLocal();
@@ -437,9 +456,17 @@ function localCommand(command) {
     return result;
 }
 
-// 1人用を解き終えた：記録を付けて、結果を出す。recorded は、先に付けた記録（解けた盤面を見せてから結果を出すとき）
-function finishLocal(recorded = recordLocal()) {
-    music.play(recorded.lost ? 'lose' : 'win');
+// 解き終えた音
+const playFinished = (recorded) => music.play(recorded.lost ? 'lose' : 'win');
+
+// 1人用を解き終えた：記録を付けて、結果を出す。recorded は、先に付けた記録（解けた盤面を見せてから結果を出すとき。音は解けた瞬間に鳴らしてある）
+function finishLocal(recorded) {
+    if (!recorded) {
+        recorded = recordLocal();
+        playFinished(recorded);
+    }
+    // 結果の窓を閉じたあとは、「最初から」が次の問題へのボタンになる
+    $('reset').textContent = 'もう1問';
     showLocalResult(recorded);
 }
 
@@ -485,7 +512,9 @@ function recordLocal() {
     } else {
         const difficulty = setup.plan[0].difficulty;
         const before = stats.free[difficulty]?.best ?? null;
-        if (recordFree(stats, difficulty, total, session.hints.reduce((a, b) => a + b, 0)) && before !== null) record = '最短を更新';
+        // ヒントを使ったときと、同じ問題の解き直しは、解いた数には入れて、最短は比べない
+        const uncounted = session.hints.reduce((a, b) => a + b, 0) + (setup.retry ? 1 : 0);
+        if (recordFree(stats, difficulty, total, uncounted) && before !== null) record = '最短を更新';
     }
     saveStats(stats);
     const rivalTotal = play.rival ? play.rival.times[play.rival.times.length - 1] : null;
@@ -507,6 +536,10 @@ function showLocalResult({ total, record, rivalTotal, lost, daily = null }) {
     else if (hints) summary += `<br>ヒント ${hints}回`;
     if (rivalTotal !== null) summary += `<br>ライバル（${LEVEL_OPTIONS.find(l => l.id === play.rival.level).label}） ${formatTime(rivalTotal)}`;
     if (session.puzzles.length === 1) summary += metricsSummary(0);
+    if (session.setup.mode === 'free') {
+        if (session.setup.retry) summary += '<br><span class="meta">同じ問題の解き直しは、記録に数えません</span>';
+        else if (hints) summary += '<br><span class="meta">ヒントを使ったので、最短には数えません</span>';
+    }
     if (record) summary += `<br><span class="best">${record}</span>`;
     $('result-summary').innerHTML = summary;
     $('log').innerHTML = session.puzzles.map((entry, i) => {
@@ -518,12 +551,15 @@ function showLocalResult({ total, record, rivalTotal, lost, daily = null }) {
     $('again').textContent = session.setup.mode === 'free' ? 'もう1問' : stage && nextStage(STAGES, stage.id) ? '次のステージ' : 'もう一度';
     $('again').hidden = session.setup.mode === 'daily';
     renderShare(daily);
+    // 手数を競う種類は、同じ問題に挑み直せる
+    retryButton.hidden = !(PUZZLE_TYPE.retry && session.setup.mode === 'free');
     $('result-dialog').showModal();
 }
 
 // 追加の記録欄（種類の records）。解いた直前に recordMetrics が play.metrics[問題の番号] に入れた記録を、結果に出す
 function recordMetrics(index, entry, state) {
-    if (!RECORDS) return;
+    // 同じ問題の解き直しは、覚えない（値だけを出す）
+    if (!RECORDS || play.session?.setup.retry) return;
     try {
         play.metrics[index] = recordSolved(RECORDS, entry.puzzle, state, store);
     } catch {
@@ -564,10 +600,12 @@ function mountBoard() {
     const type = getType(now.entry.type);
     board?.destroy();
     decoration = {};
+    shownHint = null;
     board = type.render($('board'), now.entry.puzzle, now.state, { onInput });
     boardKey = now.key;
     $('game-title').textContent = type.name;
-    setStatus(type.controls);
+    hideTip();
+    setStatus(controlsOf(type));
     refreshBoard();
     renderHeader();
 }
@@ -578,20 +616,82 @@ function refreshBoard() {
     const type = getType(now.entry.type);
     const result = type.check(now.entry.puzzle, now.state);
     board.update(now.state, { ...decoration, errors: result.errors, solved: decoration.solved });
-    $('undo').disabled = !canUndo();
+    updateActions();
 }
 
-function canUndo() {
-    if (!play || decoration.solved) return false;
-    if (play.kind === 'local') return play.session.history[play.session.index].length > 0;
-    return (play.history[play.index] ?? []).length > 0;
+// 盤面の操作の持ち主（1人用は session、オンラインは play）と、今の問題の番号
+const boardBox = () => (play.kind === 'local' ? [play.session, play.session.index] : [play, play.index]);
+
+// 盤の下の1行（最初から・待った・やり直し・目印・ヒント）の、押せるかと文字
+function updateActions() {
+    const open = Boolean(play) && !decoration.solved;
+    const [box, index] = open ? boardBox() : [null, 0];
+    const mark = box?.marks[index] ?? null;
+    const atMark = mark !== null && JSON.stringify(mark) === JSON.stringify(box.states[index]);
+    $('undo').disabled = !box?.history[index]?.length;
+    actions.redo.disabled = !box?.future[index]?.length;
+    actions.markLabel.textContent = mark !== null && !atMark ? '目印まで戻す' : 'ここから試す';
+    actions.mark.disabled = !open || atMark;
+    actions.unmark.hidden = !open || mark === null;
+    $('hint').disabled = !open;
 }
+
+// 盤面を変える操作（undo・redo・reset・mark・unmark・rewind）。オンラインも端末の中だけで同じように動く
+function boardCommand(type) {
+    if (!play || decoration.solved || transition) return;
+    if (play.kind === 'local') {
+        if (!localCommand({ type }).ok) return;
+    } else {
+        const now = current();
+        const initial = type === 'reset' ? getType(now.entry.type).initialState(now.entry.puzzle) : null;
+        if (editBoard(play, play.index, type, initial)) return;
+        store.saveResume(KEYS.online, onlineSave());
+    }
+    if (type === 'mark' || type === 'unmark') {
+        music.play('select');
+        return updateActions(); // 盤面は変わらないので、ヒントは残す
+    }
+    music.play('cancel');
+    clearHint();
+    refreshBoard();
+}
+
+function onMark() {
+    if (!play || decoration.solved) return;
+    const [box, index] = boardBox();
+    boardCommand(box.marks[index] === null ? 'mark' : 'rewind');
+}
+
+const controlsOf = (type) => type.controlsShort ?? type.controls;
 
 function setStatus(text, kind = '') {
     const node = $('status');
     node.textContent = text;
     node.className = `status-text${kind ? ` ${kind}` : ''}`;
 }
+
+// 長い文（ヒントの理由・エラー）は、盤の大きさを変えないように、盤に重ねるカードに出す。光るマスを隠すときは上側に出す
+function showTip(text, kind) {
+    tip.text.textContent = text;
+    tip.card.className = `tip ${kind}`;
+    tip.card.hidden = false;
+    placeTip();
+}
+
+function placeTip() {
+    const marked = [...$('board').querySelectorAll('.recommended')];
+    // 光るマスが分からない描き方（canvas）は、下の道具を隠さないように上に出す
+    const top = !marked.length || (() => {
+        const card = tip.card.getBoundingClientRect();
+        return marked.some(node => {
+            const rect = node.getBoundingClientRect();
+            return rect.bottom > card.top && rect.top < card.bottom;
+        });
+    })();
+    tip.card.classList.toggle('top', top);
+}
+
+const hideTip = () => { tip.card.hidden = true; };
 
 function playInputSound(input) {
     const now = performance.now();
@@ -608,10 +708,7 @@ function onInput(input) {
     const result = localCommand({ type: 'input', input });
     if (!result.ok) return;
     playInputSound(input);
-    if (decoration.highlight) {
-        decoration = {};
-        setStatus(getType(currentPuzzle(play.session).type).controls);
-    }
+    if (shownHint || !tip.card.hidden) clearHint();
     if (result.events.includes('solved')) return showSolved(before, result.events.includes('finished'));
     refreshBoard();
 }
@@ -625,14 +722,16 @@ function showSolved(index, finished) {
     // 記録は解けた時点で付ける（結果を出す前にホームへ戻っても残るように）
     const recorded = play.kind === 'local' && finished ? recordLocal() : null;
     decoration = { solved: true };
+    shownHint = null;
+    hideTip();
     board.update(state, { solved: true });
-    $('undo').disabled = true;
-    if (!finished) music.play('gain');
-    showOverlay('正解', '', { clear: true });
-    setStatus(`${getType(entry.type).name}：解けました`);
+    updateActions();
+    // 音は解けた瞬間に鳴らす。盤は隠さず、「正解」は盤の上の欄に出す
+    if (recorded) playFinished(recorded);
+    else music.play('gain');
+    setStatus(`正解！ ${getType(entry.type).name}が解けました`, 'solved');
     transition = Motion.afterIdle(() => {
         transition = null;
-        hideOverlay();
         if (!play) return;
         if (play.kind === 'local') {
             if (recorded) return finishLocal(recorded);
@@ -646,11 +745,10 @@ function showSolved(index, finished) {
     renderHeader();
 }
 
-function showOverlay(text, sub = '', { clear = false } = {}) {
+function showOverlay(text, sub = '') {
     $('overlay-text').textContent = text;
     $('overlay-sub').textContent = sub;
     const overlay = $('overlay');
-    overlay.classList.toggle('clear', clear);
     overlay.classList.remove('pop');
     void overlay.offsetWidth;
     overlay.classList.add('pop');
@@ -661,6 +759,8 @@ const hideOverlay = () => { $('overlay').hidden = true; };
 function onHint() {
     if (!play || decoration.solved || transition) return;
     const now = current();
+    // 盤面が変わっていなければ、数えずに同じヒントを見せる
+    if (shownHint?.state === now.state) return showTip(shownHint.text, 'hint');
     let hint;
     if (play.kind === 'local') {
         const result = localCommand({ type: 'hint' });
@@ -675,37 +775,15 @@ function onHint() {
     music.play('notify');
     decoration = { highlight: hint.cells };
     const penalty = play.kind === 'online' || isTimed(play.session) ? `（+${HINT_PENALTY_MS / 1000}秒）` : '';
-    setStatus(`${hint.message}${penalty}`, 'hint');
-    refreshBoard();
+    shownHint = { state: now.state, text: `${hint.message}${penalty}` };
+    refreshBoard(); // 光らせてから、カードの位置を決める
+    showTip(shownHint.text, 'hint');
     renderHeader();
 }
 
-function onUndo() {
-    if (!canUndo() || transition) return;
-    if (play.kind === 'local') {
-        if (!localCommand({ type: 'undo' }).ok) return;
-    } else {
-        play.states[play.index] = play.history[play.index].pop();
-    }
-    music.play('cancel');
-    decoration = {};
-    refreshBoard();
-}
-
 function onReset() {
-    if (!play || decoration.solved || transition) return;
-    if (play.kind === 'local') {
-        if (!localCommand({ type: 'reset' }).ok) return;
-    } else {
-        const now = current();
-        const initial = getType(now.entry.type).initialState(now.entry.puzzle);
-        if (JSON.stringify(initial) === JSON.stringify(now.state)) return;
-        play.history[play.index].push(now.state);
-        play.states[play.index] = initial;
-    }
-    music.play('cancel');
-    decoration = {};
-    refreshBoard();
+    if (play?.kind === 'local' && play.session.phase === 'done' && !transition) return playAgain();
+    boardCommand('reset');
 }
 
 // ---------- 上の帯・進み具合 ----------
@@ -788,6 +866,8 @@ function beginOnline(controller) {
         index,
         states: view.puzzles.map(entry => getType(entry.type).initialState(entry.puzzle)),
         history: view.puzzles.map(() => []),
+        future: view.puzzles.map(() => []),
+        marks: view.puzzles.map(() => null),
         metrics: [],
         queue: [],
         countdown: serverElapsed() < 0,
@@ -842,7 +922,7 @@ function onOnlineUpdate() {
     const me = view.players[view.seat];
     if (me.wrong > (before?.players[view.seat].wrong ?? 0)) {
         music.play('error');
-        setStatus('答えがちがいました（+30秒）。盤面を見直しましょう', 'error');
+        showTip('答えがちがいました（+30秒）。盤面を見直しましょう', 'error');
         play.rejected = true;
     }
     flushQueue();
@@ -887,12 +967,14 @@ function resyncOnline() {
     for (let i = server; i < play.states.length; i++) {
         play.states[i] = getType(view.puzzles[i].type).initialState(view.puzzles[i].puzzle);
         play.history[i] = [];
+        play.future[i] = [];
+        play.marks[i] = null;
         if (play.sent) delete play.sent[i];
     }
     play.index = server;
     store.saveResume(KEYS.online, onlineSave());
     mountBoard();
-    setStatus('答えがサーバーに認められませんでした。この問題からやり直してください', 'error');
+    showTip('答えがサーバーに認められませんでした。この問題からやり直してください', 'error');
 }
 
 const onlineSave = () => ({ matchId: play.matchId, startAt: play.view.startAt, signature: puzzleSignature(play.view), states: play.states });
@@ -952,14 +1034,10 @@ function onlineInput(input) {
     const type = getType(now.entry.type);
     const next = type.applyInput(now.entry.puzzle, now.state, input);
     if (next === now.state) return;
-    play.history[play.index].push(now.state);
-    play.states[play.index] = next;
+    pushState(play, play.index, next);
     store.saveResume(KEYS.online, onlineSave());
     playInputSound(input);
-    if (decoration.highlight) {
-        decoration = {};
-        setStatus(type.controls);
-    }
+    if (shownHint || !tip.card.hidden) clearHint();
     if (type.check(now.entry.puzzle, next).solved) {
         sendOnline({ type: 'submit', index: play.index, state: next });
         (play.sent ??= {})[play.index] = { at: Date.now(), tries: 1 };
@@ -1005,6 +1083,7 @@ function showOnlineResult() {
     $('again').textContent = 'もう一度';
     $('again').hidden = false;
     renderShare(null);
+    retryButton.hidden = true;
     updateRivalsButtons();
     $('result-dialog').showModal();
 }
@@ -1136,6 +1215,93 @@ function openHelp() {
     $('help-dialog').showModal();
 }
 
+// 1人用の次の遊び（結果の「もう1問」と、解けた盤の下の「もう1問」）
+function playAgain() {
+    const mode = play?.session.setup.mode ?? settings.mode;
+    if (mode === 'daily') return goHome();
+    if (mode === 'stage' && STAGES) {
+        const current = stageById(STAGES, play.session.setup.stageId);
+        return startStage(nextStage(STAGES, current?.id) ?? current ?? firstOpen(STAGES, loadCleared(), settings.difficulty));
+    }
+    if (mode === 'attack') {
+        const { plan, cpuLevel, bestKey: key } = play.session.setup;
+        startLocal({ mode, plan: planSet({ seed: createSeed(), difficulty: plan[0].difficulty, count: plan.length }), cpuLevel, bestKey: key });
+    } else {
+        const { difficulty } = play.session.setup.plan[0];
+        startLocal({ mode: 'free', plan: planSet({ seed: createSeed(), difficulty, count: 1 }) });
+    }
+}
+
+// 結果の「同じ問題をもう一度」。index.html はゲームごとのファイルなので、ここで作る
+let retryButton = null;
+function mountRetryButton() {
+    retryButton = document.createElement('button');
+    retryButton.type = 'button';
+    retryButton.className = 'secondary';
+    retryButton.textContent = '同じ問題をもう一度';
+    retryButton.hidden = true;
+    retryButton.addEventListener('click', () => {
+        if (play?.kind !== 'local') return;
+        $('result-dialog').close();
+        startLocal({ ...play.session.setup, retry: true });
+    });
+    $('log').after(retryButton);
+}
+
+// 盤の下の1行と、ヒントのカード。index.html はゲームごとのファイルなので、ここで組み替える
+let actions = null;
+let tip = null;
+const icon = (d) => `<svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+
+function actionButton(label, path = '') {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'action';
+    button.innerHTML = path ? icon(path) : '';
+    const text = document.createElement('span');
+    text.textContent = label;
+    button.append(text);
+    return [button, text];
+}
+
+function mountGameUi() {
+    // 盤とカードを入れる枠（カードは盤に重ねる）
+    const stage = document.createElement('div');
+    stage.className = 'stage-area';
+    $('board').after(stage);
+    const card = document.createElement('div');
+    card.className = 'tip';
+    card.hidden = true;
+    card.setAttribute('role', 'status');
+    const text = document.createElement('p');
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.setAttribute('aria-label', '閉じる');
+    close.innerHTML = icon('M6 6l12 12M18 6 6 18');
+    close.addEventListener('click', () => { card.hidden = true; });
+    card.append(text, close);
+    stage.append($('board'), card);
+    tip = { card, text, close };
+
+    const [redo] = actionButton('やり直し', 'm15 14 5-5-5-5M20 9H9.500a5.5 5.5 0 0 0 0 11H13');
+    const [mark, markLabel] = actionButton('ここから試す', 'M6 21V4h11l-2 4 2 4H6');
+    const [unmark] = actionButton('目印を消す', 'M7 7l10 10M17 7 7 17');
+    unmark.hidden = true;
+    for (const [id, label] of [['undo', '待った'], ['hint', 'ヒント']]) {
+        const button = $(id);
+        button.className = 'action';
+        const span = document.createElement('span');
+        span.textContent = label;
+        button.append(span);
+    }
+    $('reset').className = 'action';
+    const bar = document.createElement('div');
+    bar.className = 'actions';
+    bar.append($('reset'), $('undo'), redo, mark, unmark, $('hint'));
+    stage.after(bar);
+    actions = { redo, mark, markLabel, unmark };
+}
+
 // ---------- 起動 ----------
 
 function goHome() {
@@ -1151,6 +1317,8 @@ function goHome() {
 
 function setup() {
     mountStageUi();
+    mountRetryButton();
+    mountGameUi();
     // 古い index.html に残っているタブは外し、遊び方はフリーだけなので、タブの列ごと隠す
     document.querySelectorAll('#mode-tabs button').forEach(b => b.remove());
     $('mode-tabs').hidden = true;
@@ -1181,24 +1349,15 @@ function setup() {
     $('open-help-game').addEventListener('click', openHelp);
     $('home').addEventListener('click', goHome);
     $('hint').addEventListener('click', onHint);
-    $('undo').addEventListener('click', onUndo);
+    $('undo').addEventListener('click', () => boardCommand('undo'));
+    actions.redo.addEventListener('click', () => boardCommand('redo'));
+    actions.mark.addEventListener('click', onMark);
+    actions.unmark.addEventListener('click', () => boardCommand('unmark'));
     $('reset').addEventListener('click', onReset);
     $('again').addEventListener('click', () => {
         $('result-dialog').close();
         if (play?.kind === 'online') return online.rematch();
-        const mode = play?.session.setup.mode ?? settings.mode;
-        if (mode === 'daily') return goHome();
-        if (mode === 'stage' && STAGES) {
-            const current = stageById(STAGES, play.session.setup.stageId);
-            return startStage(nextStage(STAGES, current?.id) ?? current ?? firstOpen(STAGES, loadCleared(), settings.difficulty));
-        }
-        if (mode === 'attack') {
-            const { plan, cpuLevel, bestKey: key } = play.session.setup;
-            startLocal({ mode, plan: planSet({ seed: createSeed(), difficulty: plan[0].difficulty, count: plan.length }), cpuLevel, bestKey: key });
-        } else {
-            const { difficulty } = play.session.setup.plan[0];
-            startLocal({ mode: 'free', plan: planSet({ seed: createSeed(), difficulty, count: 1 }) });
-        }
+        playAgain();
     });
     $('result-home').addEventListener('click', () => {
         $('result-dialog').close();
@@ -1246,6 +1405,9 @@ function setup() {
         get scene() { return scene; },
         get board() { return board; },
         get boardKey() { return boardKey; },
+        get retryButton() { return retryButton; },
+        get actions() { return actions; },
+        get tip() { return tip; },
         settings,
         clock,
         online,
