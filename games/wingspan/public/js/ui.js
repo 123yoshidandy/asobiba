@@ -138,6 +138,7 @@ export default class UI {
         this.selStep = -1;
         this.sheetKind = null;
         this.hintCommand = null;
+        $('round-band').hidden = true;
         this.controller = controller;
         this.autoOpened = null; // 前の対局と同じ手数でも、準備の窓を自動で開く
         this.view = this.controller.getView();
@@ -356,11 +357,36 @@ export default class UI {
                 if (e.type === 'lay') e.targets.forEach(r => this.flash.add(refKey(r)));
                 if (['tuck', 'predator', 'hunt', 'power', 'take'].includes(e.type) && e.ref) this.flash.add(refKey(e.ref));
             }
-            if (e.type === 'roundEnd') {
-                const mine = e.points[this.view.you];
-                this.toast(`第${e.round}ラウンド終了　目標「${goalOf(e.goal).name}」${mine}点`, 2600);
-            }
+            if (e.type === 'roundEnd') this.showRound(e);
         }
+    }
+
+    // ラウンドの目標の結果（全員の順位）。押すまで残す
+    showRound(e) {
+        const rows = this.view.players
+            .map(p => ({ name: p.name, points: e.points[p.id], value: e.values?.[p.id] }))
+            .sort((a, b) => b.points - a.points || (b.value ?? 0) - (a.value ?? 0));
+        const el = $('round-band');
+        el.innerHTML = `<b>第${e.round}ラウンド終了　目標「${esc(goalOf(e.goal).name)}」</b>${rows.map((r, i) => `<span>${i + 1}. ${esc(r.name)}　${r.value == null ? '' : `（${r.value}）`}${r.points}点</span>`).join('')}<small>押すと閉じます</small>`;
+        el.hidden = false;
+    }
+
+    // その人の直前の手番でしたこと（出来事のない版のサーバーでは空）
+    lastMove(seat) {
+        const events = this.view.events ?? [];
+        let from = -1;
+        events.forEach((e, i) => {
+            if (e.seat === seat && (e.type === 'action' || e.type === 'play')) from = i;
+        });
+        if (from < 0) return '';
+        const head = events[from];
+        if (head.type === 'play') return `${birdOf(head.bird).name}を出した`;
+        const mine = events.slice(from).filter(e => e.seat === seat);
+        const food = mine.filter(e => e.type === 'take').length;
+        const eggs = mine.reduce((s, e) => s + (e.type === 'lay' ? e.targets.length : 0), 0);
+        const cards = mine.reduce((s, e) => s + (e.type === 'draw' ? e.tray.length + e.deck : 0), 0);
+        const got = [food ? `餌+${food}` : '', eggs ? `卵+${eggs}` : '', cards ? `札+${cards}` : ''].filter(Boolean).join(' ');
+        return `${HABITAT_NAMES[head.habitat]} ${got || 'で行動'}`;
     }
 
     renderTop() {
@@ -387,6 +413,7 @@ export default class UI {
                 <span class="opp-name">${v.firstPlayer === p.id && v.phase === 'play' ? '<i class="first" title="先手"></i>' : ''}${esc(p.name)}</span>
                 <span class="opp-score">${p.score}<small>点</small></span>
                 <span class="opp-sub">鳥${birds} 手${p.handCount} 餌${p.foodTotal}</span>
+                <span class="opp-sub opp-last">${esc(this.lastMove(p.id))}</span>
             </button>`;
         }).join('');
     }
@@ -511,6 +538,11 @@ export default class UI {
             switch (d.kind) {
                 case 'turn':
                     text = 'あなたの番　鳥を出すか、生息地で行動';
+                    if (this.sel.noEgg) {
+                        const brown = this.me.board.grassland.some(slot => birdOf(slot.bird).power?.color === 'brown');
+                        text = '卵を置ける鳥がいません';
+                        buttons.push(['no-egg-cancel', 'やめる', 'secondary'], ['no-egg-go', brown ? '能力だけ使う' : 'それでも行う', 'primary']);
+                    }
                     break;
                 case 'food':
                     text = `餌箱から餌を取る　<b>あと${d.left}</b>`;
@@ -641,7 +673,7 @@ export default class UI {
             }).join('')}</div>`;
         }
         const body = `${cardDetailHtml(birdId)}<div class="play-form">
-            <div class="segment" role="radiogroup" aria-label="出す生息地">${habs}</div>${pays}${eggs}</div>`;
+            <div class="segment" role="radiogroup" aria-label="出す生息地">${habs}</div>${options.filter(o => !o.info.ok).map(o => `<p class="why">${HABITAT_NAMES[o.h]}：${o.info.why}</p>`).join('')}${pays}${eggs}</div>`;
         this.openSheet('play', body, [['close', 'やめる', 'secondary'], ['play', '出す', 'primary', p.eggs.length !== info.eggCost]]);
     }
 
@@ -691,7 +723,7 @@ export default class UI {
             if (habitat === 'forest') {
                 choices = (me.hand ?? []).map((id, i) => `<button class="choice" data-bonus-card="${i}">${esc(birdOf(id).name)}</button>`).join('');
             } else if (habitat === 'grassland') {
-                const room = HABITATS.reduce((s, h) => s + me.board[h].reduce((t, slot) => t + birdOf(slot.bird).eggs - slot.eggs, 0), 0);
+                const room = this.eggRoom();
                 if (room > amount) choices = FOODS.filter(f => me.food[f] > 0).map(f => `<button class="choice" data-bonus-food="${f}">${foodIcon(f)}${FOOD_NAMES[f]}</button>`).join('');
             } else {
                 const sources = [];
@@ -700,6 +732,11 @@ export default class UI {
             }
         }
         if (!choices) {
+            if (habitat === 'grassland' && this.eggRoom() === 0) {
+                this.sel.noEgg = true;
+                this.render();
+                return;
+            }
             this.send({ type: 'action', habitat });
             return;
         }
@@ -708,6 +745,10 @@ export default class UI {
             <div class="pick-label">交換に使うもの</div><div class="choices">${choices}</div>`;
         this.sel.actionHabitat = habitat;
         this.openSheet('action', body, [['close', 'やめる', 'secondary'], ['act-plain', `交換しない（${amount}）`, 'primary']]);
+    }
+
+    eggRoom() {
+        return HABITATS.reduce((s, h) => s + this.me.board[h].reduce((t, slot) => t + birdOf(slot.bird).eggs - slot.eggs, 0), 0);
     }
 
     // 準備：残す鳥・餌・ボーナスカード
@@ -839,7 +880,7 @@ export default class UI {
         $('result-table').innerHTML = `<table class="result-table"><thead><tr><th></th>${order.map(r => `<th class="${v.winners.includes(r.seat) ? 'win' : ''}">${esc(v.players[r.seat].name)}</th>`).join('')}</tr></thead>
             <tbody>${rows.map(([name, key]) => `<tr><th>${name}</th>${order.map(r => `<td>${r[key]}</td>`).join('')}</tr>`).join('')}
             <tr class="total"><th>合計</th>${order.map(r => `<td>${r.total}</td>`).join('')}</tr>
-            <tr class="sub"><th>残った餌</th>${order.map(r => `<td>${r.food}</td>`).join('')}</tr></tbody></table>`;
+            <tr class="sub"><th>残った餌</th>${order.map(r => `<td>${r.food}</td>`).join('')}</tr></tbody></table>${order.length > 1 && order[0].total === order[1].total ? '<p class="muted">合計が同じときは、残った餌が多い人が勝ちです</p>' : ''}`;
         if (!$('result').open) $('result').showModal();
     }
 
@@ -877,6 +918,7 @@ export default class UI {
         $('open-help-game').addEventListener('click', () => $('help').showModal());
         $('hint').addEventListener('click', () => this.showHint());
         $('open-log').addEventListener('click', () => this.openLog());
+        $('round-band').addEventListener('click', () => { $('round-band').hidden = true; });
         $('goal-chip').addEventListener('click', () => this.openGoals());
         $('help').querySelector('.close').addEventListener('click', () => $('help').close());
         $('again').addEventListener('click', () => {
@@ -1017,6 +1059,14 @@ export default class UI {
         const d = this.myDecision();
         switch (b.dataset.prompt) {
             case 'show-result': this.showResult(); break;
+            case 'no-egg-cancel':
+                this.sel.noEgg = false;
+                this.render();
+                break;
+            case 'no-egg-go':
+                this.sel.noEgg = false;
+                this.send({ type: 'action', habitat: 'grassland' });
+                break;
             case 'again': $('again').click(); break;
             case 'open-setup': this.openSetup(); break;
             case 'open-bonus': this.openBonusPick(); break;
