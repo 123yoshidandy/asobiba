@@ -8,7 +8,7 @@
 import { createGame, applyCommand, viewFor, replay, nextEventTime } from './game.js';
 import { cpuCommand } from './cpu-player.js';
 import { createSeed } from './random.js';
-import * as storage from './storage.js';
+import { createSaveSlot } from './safe-storage.js';
 import * as Motion from './motion/motion.js';
 import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
@@ -16,6 +16,14 @@ export const COUNTDOWN_MS = 3000;  // ラウンドの前に数える時間
 const CPU_PICK_DELAY_MS = 900;     // CPU が宝石を取るまでの間（人に見える速さで。動きが終わってから数える）
 const LOOP_MS = 100;
 const SAVE_EVERY_MS = 1000;
+
+// 「続きから」の保存（キーは storage.js の接頭辞を付けた名前）。再生できない保存は load() が <キー>.broken へよける
+const saveSlot = createSaveSlot('ubongo.save', {
+    validate: (saved) => Boolean(saved?.options) && Array.isArray(saved.commands),
+    replay: (saved) => replay(saved.options, saved.commands),
+    persist: () => ({}),
+    isOver: (state) => state.phase === 'end'
+});
 
 export default class LocalGameController {
     // CPU が進まないときに、次の予約をやめる
@@ -155,21 +163,18 @@ export default class LocalGameController {
     save() {
         this.savedAt = performance.now();
         if (this.state.phase === 'end') {
-            storage.remove('save');
+            saveSlot.clear();
             return;
         }
-        storage.save('save', { ...this.record, elapsed: Math.max(0, this.elapsed()) });
+        saveSlot.save(this.state, { ...this.record, elapsed: Math.max(0, this.elapsed()) });
     }
 
     static loadSaved() {
-        const saved = storage.load('save');
-        if (!saved?.options || !Array.isArray(saved.commands)) return null;
-        try {
-            replay(saved.options, saved.commands);
-            return saved;
-        } catch {
-            storage.remove('save');
-            return null;
-        }
+        return saveSlot.load();
+    }
+
+    // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
+    static peekSaved() {
+        return saveSlot.peek();
     }
 }
