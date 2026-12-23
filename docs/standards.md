@@ -86,6 +86,7 @@
 | 38 | storage-prefix | 保存の名前 | 情報 | 必須 | localStorage のキーが「<頭>.<種類>」の形で、頭が1つ | `'<頭>.save'` などの文字列と `PREFIX = '<頭>.'` から頭を集め、1つか。localStorage を使わなければ n/a。ほかのゲームとの重なりは check-games.mjs が見る |
 | 39 | names-match | 名前と色の一致 | 情報 | 推奨 | index.html の title・apple-mobile-web-app-title・theme-color が、manifest の name・short_name・theme_color とそろう | index.html と manifest を比べる（title は name と同じか short_name を含む） |
 | 40 | effects | 効果音 | 音 | 推奨 | ゲームのできごとで、共通の効果音を鳴らす（`packages/sound/README.md` の「共通の効果音」の表と当て方の決まり） | JS に `.play('<共通の効果音の名前>')` がある。独自の音（`js/sound.js`）のゲームは、自前の効果音を認める |
+| 41 | title-size | タイトル画面の寸法 | 画面の流れ | 必須 | タイトル画面の見出し・開始ボタン・上部バーの寸法が、決めた値にそろっている（値の表は [mobile-and-layout.md](mobile-and-layout.md) の「タイトル画面の寸法」）。`h1` に `data-title-size="l|m|s"` を付け、`scripts/standards/title-size.mjs` の CSS を、そのままの文面で置く（置き場所は `css/style.css` の末尾。puzzle-kit の写しを使うパズルは `css/theme.css`） | `data-title-size` の付いた `h1` がタイトル画面にあり、共通の CSS がある |
 
 ## 要統一の決まり
 
