@@ -9,7 +9,7 @@
  *   一時停止・成績・最高記録は使わない。1 フレームごとに race.changed()（記録は race が差分で送る）。結果は対戦の終わりに順位の窓で出す
  */
 
-import { FPS, MODES, SPEEDS, MODE_IDS, SPEED_IDS, applyCommand, createGame, currentInterval, normalizeMode, normalizeSpeed, step, summary } from './game.js';
+import { FPS, MODES, SPEEDS, MODE_IDS, SPEED_IDS, DIRS, OPPOSITE, applyCommand, createGame, currentInterval, normalizeMode, normalizeSpeed, step, summary } from './game.js';
 import { createSwipe } from './gesture.js';
 import { CELL, GEO, COLORS, drawBoard, drawField, sceneOf } from './render.js';
 import { renderHelpPictures } from './help-pictures.js';
@@ -43,6 +43,7 @@ export default class UI {
         this.game = null;
         this.paused = false;
         this.resumeLeft = 0;            // 再開の数えの残り（秒）。この間はゲームを進めない
+        this.pendingDir = null;         // 数えている間に入れた向き（動き出すときに入れる）
         this.resultShown = false;
         this.outcome = null;            // 終わったゲームの結果（record が入れる）
         this.endedAt = 0;
@@ -171,6 +172,7 @@ export default class UI {
         this.started = Date.now();
         this.paused = false;
         this.resumeLeft = 0;
+        this.pendingDir = null;
         this.resultShown = false;
         this.outcome = null;
         this.endedAt = 0;
@@ -246,6 +248,7 @@ export default class UI {
     tick() {
         const game = this.game;
         if (this.inRace && !this.race?.canPlay()) return;   // オンライン：始まる前と、確定したあとは進めない
+        if (game.phase === 'play') this.applyPending();
         step(game);
         const count = Math.ceil(game.countdown / FPS);
         if (game.phase === 'countdown' && count !== this.lastCount) {
@@ -329,6 +332,29 @@ export default class UI {
             ctx.fillText(String(count), GEO.W / 2, GEO.H * 0.46);
             ctx.restore();
         }
+        if (this.pendingDir) this.drawPending();
+    }
+
+    // 覚えた向きを、ヘビの頭の先に矢印で見せる（壁の外になるときは、盤の端に寄せる）
+    drawPending() {
+        const { ctx, game } = this;
+        const [dx, dy] = DIRS[this.pendingDir];
+        const head = game.snake[0];
+        const inside = (value, max) => Math.min(max - CELL / 2, Math.max(CELL / 2, value));
+        ctx.save();
+        ctx.translate(inside((head.x + 0.5 + dx) * CELL, GEO.W), inside((head.y + 0.5 + dy) * CELL, GEO.H));
+        ctx.rotate(Math.atan2(dy, dx));
+        ctx.beginPath();
+        ctx.moveTo(CELL * 0.45, 0);
+        ctx.lineTo(-CELL * 0.3, -CELL * 0.4);
+        ctx.lineTo(-CELL * 0.3, CELL * 0.4);
+        ctx.closePath();
+        ctx.fillStyle = COLORS.gold;
+        ctx.strokeStyle = 'rgba(6, 16, 13, .9)';
+        ctx.lineWidth = 2;
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
     }
 
     setText(id, text) {
@@ -373,6 +399,7 @@ export default class UI {
         switch (event.type) {
             case 'start':
                 music.play('turn');
+                if (this.game) this.applyPending();
                 break;
             case 'turn':
                 music.play('place', { volume: 0.35 });
@@ -426,7 +453,17 @@ export default class UI {
 
     turn(dir) {
         const game = this.game;
-        if (!game || this.paused || game.phase !== 'play') return false;
+        if (!game || this.paused) return false;
+        if (this.waiting()) {
+            // 最後の向きを 1 つだけ覚える。引き返す向きは受け付けず、今の向きなら取り消し
+            const last = game.queue.at(-1) ?? game.dir;
+            if (dir === OPPOSITE[last]) return false;
+            const next = dir === last ? null : dir;
+            if (next && next !== this.pendingDir) music.play('place', { volume: 0.35 });
+            this.pendingDir = next;
+            return true;
+        }
+        if (game.phase !== 'play') return false;
         if (this.inRace && !this.race?.canPlay()) return false;
         return applyCommand(game, { type: 'turn', dir });
     }
@@ -505,6 +542,22 @@ export default class UI {
         this.resumeLeft = Math.max(0, this.resumeLeft - dt);
         const after = Math.ceil(this.resumeLeft);
         if (after > 0 && after !== before) music.play('select');
+        // 始まりの数えの途中で止めていたときは、始まるとき（start）に入れる
+        if (after === 0 && this.game.phase === 'play') this.applyPending();
+    }
+
+    applyPending() {
+        const dir = this.pendingDir;
+        if (!dir) return;
+        this.pendingDir = null;
+        applyCommand(this.game, { type: 'turn', dir });
+    }
+
+    // 動き出す前（始まりの数え・再開の数え・オンラインの開始待ち）か
+    waiting() {
+        const game = this.game;
+        if (this.resumeLeft > 0 || game.phase === 'countdown') return true;
+        return this.inRace && game.phase === 'play' && game.frame === 0 && !this.race?.canPlay();
     }
 
     openMenu(note = '') {
