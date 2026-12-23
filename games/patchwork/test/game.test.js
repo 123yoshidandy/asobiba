@@ -231,3 +231,16 @@ describe('ビュー', () => {
         expect(createGameView(game, 1 - seat).buyable).toEqual([]);
     });
 });
+
+describe('続けて打った手の控え', () => {
+    it('同じ人の手は続けて残り、ほかの人が打つと入れ替わる', () => {
+        const game = new Game([{ name: 'a' }, { name: 'b' }], { seed: 3 });
+        const first = game.current;
+        expect(game.applyCommand(first, { type: 'advance' })).toBe(true);
+        expect(game.recent).toEqual([game.lastMove]);
+        const second = game.current;
+        expect(second).not.toBe(first);
+        expect(game.applyCommand(second, { type: 'advance' })).toBe(true);
+        expect(game.recent.map(m => m.seat)).toEqual([second]);
+    });
+});

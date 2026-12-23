@@ -43,6 +43,7 @@ export function createGameView(game, viewer = null) {
         })) : [],
         commandCount: game.commands.length,
         lastMove: game.lastMove ? structuredClone(game.lastMove) : null,
+        recent: structuredClone(game.recent),
         result: game.result ? structuredClone(game.result) : null,
         logs: game.logs.slice(-40)
     };
