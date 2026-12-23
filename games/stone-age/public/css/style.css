@@ -462,7 +462,8 @@ dialog h2:focus-visible { outline: none; }
 @media (max-width: 440px) {
     .bar { gap: 4px; }
     .bar .icon-btn { width: 32px; }
-    .status { gap: 6px; }
+    .status { gap: 5px; font-size: 12px; }
+    .status .round { font-size: 11px; }
 }
 
 /* 横持ちなど高さの低い画面では、タイトルが画面より長くなり、一覧へのリンクが下にはみ出て見えない。
