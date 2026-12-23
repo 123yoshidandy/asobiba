@@ -4,7 +4,7 @@
  * 盤の光る部屋を押すと移動する。「のぞく」などを選ぶと押せる部屋が光り、押すとその操作になる
  */
 
-import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { MIN_PLAYERS, MAX_PLAYERS, END_REASONS } from './game.js';
 import { ROOMS, CHARACTERS, TOOLS, FLOOR_LEVELS, HACK_TYPES, HACK_NAMES, MAX_DICE, START_STEALTH, idOf, floorOf, cellOf, cellLabel, neighbors } from './data.js';
 import {
@@ -17,7 +17,7 @@ import * as Motion from './motion/motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 import { createSeed } from './random.js';
 
 // オンラインのコントローラーを、画面が使うローカルの形（send(seat, command)・canControl(seat) など）に合わせる
@@ -139,6 +139,10 @@ export default class UI {
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startWith(saved);
+            else {
+                notifyBrokenSave();
+                this.renderTitle();
+            }
         });
         $('open-help-title').addEventListener('click', () => this.openHelp());
         $('online-button').addEventListener('click', () => this.online.open());
@@ -149,7 +153,7 @@ export default class UI {
         mark('count', 'count');
         mark('level', 'level');
         mark('mode', 'mode');
-        $('resume').hidden = !loadSavedGame();
+        $('resume').hidden = !peekSavedGame();
         $('online-button').hidden = !this.online.available;
     }
 

@@ -4,7 +4,7 @@
  */
 
 import { BEANS, coinsFor, legalFieldsFor, canHarvestField, FIELD_PRICE, MIN_PLAYERS, MAX_PLAYERS } from './cards.js';
-import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel, pickHand, suggest } from './cpu-player.js';
 import { symbolsSvg, sym, amountHtml, beanCard, fieldHtml } from './art.js';
 import { helpHtml, titleArtHtml } from './help.js';
@@ -14,7 +14,7 @@ import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-st
 import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { measure, animate, dealHand } from './animator.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 
 const GAME = 'bohnanza';
 const SETTINGS_KEY = 'bohnanza.settings';
@@ -78,7 +78,7 @@ export default class UI {
         this.stopGame();
         $('#screen-game').hidden = true;
         $('#screen-title').hidden = false;
-        $('#resume').hidden = !loadSavedGame();
+        $('#resume').hidden = !peekSavedGame();
         $('#online-button').hidden = !this.online.available;
         this.renderSetup();
     }
@@ -159,6 +159,10 @@ export default class UI {
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
+            else {
+                notifyBrokenSave();
+                this.showTitle();
+            }
         });
         $('#again').addEventListener('click', () => {
             if (!this.controller?.isOnline) return this.newGame();

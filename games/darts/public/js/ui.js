@@ -6,7 +6,7 @@
  * - 投げた位置は、狙い・ばらつき・シードから、ゲーム（game.js）が決める。画面は、ビューの出来事（throw）を受けて描く
  */
 
-import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import * as Motion from './motion/motion.js';
 import { boardInner, aimMarkup, dartMarkup, SEAT_MARKS } from './art.js';
 import { breathSpread, WORLD, R_DOUBLE_OUT, SPREAD_MIN_HUMAN, SPREAD_MAX_HUMAN } from './board.js';
@@ -18,7 +18,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 
 const GAME = 'darts';
 const SETTINGS_KEY = 'darts.settings';
@@ -125,7 +125,11 @@ export default class UI {
         $('start').addEventListener('click', () => this.startNew());
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
-            if (!saved) return;
+            if (!saved) {
+                notifyBrokenSave();
+                this.showTitle();
+                return;
+            }
             try {
                 this.start(saved);
             } catch (error) {
@@ -191,7 +195,7 @@ export default class UI {
         this.resultTimer?.();
         this.resultTimer = null;
         this.renderSettings();
-        $('resume').hidden = !loadSavedGame();
+        $('resume').hidden = !peekSavedGame();
         $('online-button').hidden = !this.online.available;
         $('screen-game').hidden = true;
         $('screen-title').hidden = false;

@@ -4,7 +4,7 @@
  * カードを押すと説明と使い方が出る。使い方によって、地図の上の押せるもの（植民者・道・都市・州）を金色に光らせる
  */
 
-import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import Game from './game.js';
 import { CARD_TYPES, GOODS, GOOD_NAMES, PRICE, BUILD_VALUE, DISPLAY_SURCHARGE, STORE_SIZE, BONUS_COINS, ROMAN, GOD_NAMES, GODS, COLONIST_MONEY_BASE } from './cards.js';
@@ -20,7 +20,7 @@ import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { snapshot, animateDiff, flyIn } from './anim.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 
 const GAME = 'concordia';
 const SETTINGS_KEY = 'concordia.settings';
@@ -128,6 +128,10 @@ export default class UI {
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
+            else {
+                notifyBrokenSave();
+                this.showTitle();
+            }
         });
         $('open-help-title').addEventListener('click', () => this.openDialog('help'));
         document.querySelectorAll('dialog').forEach(d => {
@@ -148,7 +152,7 @@ export default class UI {
         this.controller = null;
         $('screen-game').hidden = true;
         $('screen-title').hidden = false;
-        $('resume').hidden = !loadSavedGame();
+        $('resume').hidden = !peekSavedGame();
         $('online-button').hidden = !this.online?.available;
         $('title-art').innerHTML = titleArt();
     }
