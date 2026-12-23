@@ -258,6 +258,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .kifu-list .no { min-width: 2.4em; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
 .kifu-list .end { margin-top: 4px; color: var(--gold-light); white-space: normal; }
 .kifu-list .empty { color: var(--muted); }
+.kifu-list li.now { border-radius: 4px; background: rgba(220, 170, 74, .3); }   /* 見返している手 */
 /* ダイアログでは、1行に先手・後手の1組を並べる */
 dialog.kifu .kifu-list { min-height: 60px; display: grid; grid-template-columns: 1fr 1fr; align-content: start; column-gap: 12px; }
 dialog.kifu .kifu-list .end, dialog.kifu .kifu-list .empty { grid-column: 1 / -1; }

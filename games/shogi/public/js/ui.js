@@ -16,7 +16,9 @@ import LocalGameController, { loadSavedGame, clearSavedGame, CPU_MOVE_MS, peekSa
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
-import { PLAYERS, CLOCK_PRESETS } from './game.js';
+import Game, { PLAYERS, CLOCK_PRESETS } from './game.js';
+import { createGameView } from './game-view.js';
+import { createReview, replayViews, reviewButtonHtml, reviewStepOf, reviewLabel } from './review-kit.js';
 import { paintClocks } from './clock-ui.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, pieceHtml } from './art.js';
@@ -69,6 +71,8 @@ export default class UI {
         this.controller = null;
         this.view = null;
         this.selected = null;   // { from: 升 } か { drop: 駒の種類 }
+        this.review = createReview({ fields: ['board', 'hands', 'lastMove', 'check', 'kings', 'current', 'ply'] });
+        this.kifuPly = null;    // 棋譜で印を付ける手（見返していなければ null）
         this.pending = null;    // 成るかどうかを聞いている手 { from, to }
         this.placed = null;     // 置いたばかりの升（動きを付ける）
         this.lastSeq = 0;
@@ -151,6 +155,7 @@ export default class UI {
         this.controller = controller;
         this.hintCommand = null;
         this.view = null;
+        this.review.reset();
         this.selected = null;
         this.pending = null;
         this.resultShown = false;
@@ -189,6 +194,7 @@ export default class UI {
     stopGame() {
         this.controller?.stop();
         this.controller = null;
+        this.review.reset();
         clearInterval(this.clockTimer);
         this.clockTimer = null;
         this.resultTimer?.();
@@ -247,6 +253,10 @@ export default class UI {
         $('#open-kifu').addEventListener('click', () => {
             $('#kifu').showModal();
             this.scrollKifu();
+        });
+        $('#screen-game').addEventListener('click', (event) => {
+            const delta = reviewStepOf(event);
+            if (delta) this.stepReview(delta);
         });
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
@@ -362,6 +372,21 @@ export default class UI {
         $('#result').close();
     }
 
+    // ---- 終局のあとの見返し ----
+
+    // delta 手進む（負なら戻る）。盤などの表示だけを変え、音や演出は出し直さない
+    stepReview(delta) {
+        const controller = this.controller;
+        if (!controller || !this.view?.over) return;
+        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null)));
+        // 見返し始めたら、結果の窓はあとから出さない
+        this.resultTimer?.();
+        this.resultTimer = null;
+        this.resultShown = true;
+        this.hintCommand = null;
+        this.render();
+    }
+
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
@@ -423,6 +448,7 @@ export default class UI {
             <p>最初の手の正解は1つだけです。玉方は、詰むまでがいちばん長くなる手で応じます。取られてそのまま詰むだけの合駒（無駄合い）は打ちません。王手でない手や詰まなくなる手を指したら「1手戻す」でやり直せます。「ヒント」は次に動かす駒を示し、「答え」は詰みまで指して見せます（答えを見た回は、解けた印が付きません）。</p>
             <h3 data-tab="操作">操作</h3>
             <p>自分の駒を押すと、動ける升に点が付きます。点の升を押すと指します。持ち駒は、押してから打つ升を押します。成れるときは「成る／成らない」を選びます。上のボタンで、棋譜を見る・待った（CPU 戦ではあなたの手と CPU の手をまとめて戻す）・投了ができます。</p>
+            <p>終局のあとは、下の持ち駒の帯の両端の ‹ › で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
             <h3 data-tab="設定">持ち時間</h3>
             <p>タイトル画面（オンラインはロビー）で選べます。<strong>切れ負け</strong>（3分・5分・10分）は、持ち時間を使い切ると負けです。<strong>3分+10秒</strong>・<strong>10分+30秒</strong>は、持ち時間を使い切ったあと、1手10秒・30秒の<strong>秒読み</strong>になります。秒読みの間に指せば、次の手もまた10秒・30秒から数えます。秒読みを超えると負けです。</p>
             <p>時計は手番の側の分が減ります。残り10秒で時計が赤くなり、音で知らせます。秒読みに入ると、時計に「秒読み」と出ます。CPU 戦では、アプリを閉じている間は時計が止まります（オンラインでは止まりません）。</p>
@@ -453,10 +479,13 @@ export default class UI {
         $('#undo').hidden = Boolean(this.controller.isOnline);
         if (!this.myTurn()) this.selected = null;
         this.playEvents(view, prev);
-        this.renderStatus(view);
-        this.renderHands(view);
-        this.renderBoard(view);
-        this.renderKifu(view);
+        this.review.record(view);
+        const shown = this.review.apply(view);   // 見返しの間は、過去の局面
+        const review = this.review.status(view, !this.controller.isOnline);
+        this.renderStatus(view, shown, review);
+        this.renderHands(shown, review);
+        this.renderBoard(shown);
+        this.renderKifu(view, review);
         $('#undo').disabled = !view.canUndo;
         $('#resign').disabled = view.over;
         $('#resign').hidden = view.over; // 終局のあとは、帯の場所を「結果」に譲る
@@ -493,10 +522,12 @@ export default class UI {
         return `${sideMarks(v.upper)[side]}${escapeHtml(v.players[side].name)}`;
     }
 
-    renderStatus(view) {
+    renderStatus(view, shown, review) {
         let turn;
         let cls = '';
-        if (view.over) {
+        if (review?.reviewing) {
+            turn = reviewLabel(review);
+        } else if (view.over) {
             turn = this.resultTitle(view);
         } else if (view.players[view.current].isCPU) {
             turn = 'CPU 考え中…';
@@ -504,12 +535,15 @@ export default class UI {
         } else {
             turn = view.twoPlayers ? `${this.sideText(view.current)}の番` : 'あなたの番';
         }
-        const check = view.check ? '<span class="check">王手</span>' : '';
-        const last = view.logCount ? `<span class="last">${view.logCount}手目 ${escapeHtml(view.logs.at(-1))}</span>` : '<span class="last">開始</span>';
+        const check = shown.check ? '<span class="check">王手</span>' : '';
+        // 見返しの間は、手数を上の行に出すので、手だけを出す
+        const count = review?.reviewing ? review.ply : view.logCount;
+        const text = count ? escapeHtml(view.logs[count - 1]) : '';
+        const last = count ? `<span class="last">${review?.reviewing ? '' : `${count}手目 `}${text}</span>` : '<span class="last">開始</span>';
         $('#status').innerHTML = `<span class="turn ${cls}">${turn}</span>${check}${last}`;
     }
 
-    renderHands(view) {
+    renderHands(view, review) {
         const bottom = this.bottomSide();
         const draw = (side, el) => {
             const mine = this.myTurn() && view.current === side;
@@ -519,8 +553,10 @@ export default class UI {
                 const sel = mine && this.selected?.drop === t ? ' sel' : '';
                 return `<button class="chip${sel}" data-drop="${t}" ${mine ? '' : 'disabled'} aria-label="${PIECE_NAME[t]}${n > 1 ? ` ${n}枚` : ''}">${pieceHtml(side, t, { flipped: side !== bottom })}${n > 1 ? `<span class="n">${n}</span>` : ''}</button>`;
             }).join('');
-            const clock = view.clock ? `<span class="clock" data-clock-seat="${side}"></span>` : '';
-            el.innerHTML = `<span class="who${active ? ' active' : ''}">${this.sideLabel(side)}</span><span class="chips">${chips || '<span class="none">持ち駒なし</span>'}</span>${clock}`;
+            const nav = review && side === bottom;   // 終局のあとは、下の帯の両端を ‹ › にする
+            const who = nav ? reviewButtonHtml(-1, review) : `<span class="who${active ? ' active' : ''}">${this.sideLabel(side)}</span>`;
+            const clock = nav ? reviewButtonHtml(1, review) : view.clock ? `<span class="clock" data-clock-seat="${side}"></span>` : '';
+            el.innerHTML = `${who}<span class="chips">${chips || '<span class="none">持ち駒なし</span>'}</span>${clock}`;
         };
         draw(1 - bottom, $('#hand-top'));
         draw(bottom, $('#hand-bottom'));
@@ -575,9 +611,10 @@ export default class UI {
         return p ? `${name} ${sideNames(this.view.upper)[sideOf(p)]}の${PIECE_NAME[typeOf(p)]}` : name;
     }
 
-    renderKifu(view) {
+    renderKifu(view, review) {
+        this.kifuPly = review?.reviewing ? review.ply : null;
         // ビューの logs は全部の手（since 0）
-        const items = view.logs.map((text, i) => `<li><span class="no">${i + 1}</span>${escapeHtml(text)}</li>`);
+        const items = view.logs.map((text, i) => `<li${i === this.kifuPly - 1 ? ' class="now"' : ''}><span class="no">${i + 1}</span>${escapeHtml(text)}</li>`);
         const end = view.events.findLast?.(e => e.type === 'end');
         if (view.over && end) items.push(`<li class="end">${escapeHtml(end.text)}</li>`);
         const setup = view.layoutSeed === null ? '' : `<li class="empty">ランダム配置（先手の1段目：${randomSetup(view.layoutSeed).back.map(t => PIECE_CHAR[t]).join('')}）</li>`;
@@ -589,7 +626,9 @@ export default class UI {
     scrollKifu() {
         for (const id of ['#kifu-side', '#kifu-dialog']) {
             const el = $(id);
-            el.scrollTop = el.scrollHeight;
+            const now = this.kifuPly === null ? null : el.querySelector('.now');
+            if (now) el.scrollTop += now.getBoundingClientRect().top - el.getBoundingClientRect().top - el.clientHeight / 2;
+            else el.scrollTop = this.kifuPly === 0 ? 0 : el.scrollHeight;
         }
     }
 
