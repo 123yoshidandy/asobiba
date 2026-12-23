@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import Game, { DECK, JOKER, MAX_PASSES, FIRST_CARD, openSlots, legalMoves, frontier, beyond, sortCards } from '../public/js/game.js';
+import Game, { DECK, JOKER, MAX_PASSES, PASS_CHOICES, FIRST_CARD, openSlots, legalMoves, frontier, beyond, sortCards } from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
 import { players, makeGame, setup, playToEnd, snapshot, SEVENS } from './helpers.js';
 
@@ -259,5 +259,41 @@ describe('記録からの再現', () => {
     it('再現できない記録は投げる', () => {
         const game = makeGame(23);
         expect(() => Game.replay(players(), game.options, [{ playerId: game.turn, command: { type: 'play', card: 'KS' } }])).toThrow();
+    });
+});
+
+describe('パスの回数の設定', () => {
+    it('項目のない古い保存と知らない値は、3回', () => {
+        for (const passes of [undefined, 0, 99, 'x']) expect(makeGame(1, { passes }).options.passes).toBe(MAX_PASSES);
+    });
+
+    it.each([1, 5])('%i回まで使えて、次は断る', (limit) => {
+        const game = makeGame(1, { passes: limit });
+        setup(game, { hands: [['6S', '5S'], ['KC', '2H'], ['6C', '5C'], ['6D', '5D']], turn: 0, passes: [limit - 1, 0, 0, 0] });
+        expect(game.legalFor(0).pass).toBe(true);
+        expect(game.applyCommand(0, { type: 'pass' })).toBe(true);
+        game.turn = 0;
+        expect(game.legalFor(0).pass).toBe(false);
+        expect(game.applyCommand(0, { type: 'pass' })).toBe(false);
+        expect(game.lastError).toBe(`パスは${limit}回までです`);
+        expect(game.publicState().rules.maxPasses).toBe(limit);
+    });
+});
+
+describe('ルールの組み合わせ', () => {
+    it('どの組み合わせでも、CPU だけで最後まで進み、記録から再現できる', () => {
+        let seed = 0;
+        for (const passes of PASS_CHOICES) {
+            for (const joker of [false, true]) {
+                for (const tunnel of [false, true]) {
+                    seed++;
+                    const level = ['easy', 'normal', 'strong'][seed % 3];
+                    const game = playToEnd(makeGame(seed, { passes, joker, tunnel }, 3 + seed % 2), Array(4).fill(level));
+                    expect(game.isOver()).toBe(true);
+                    const saved = game.persist();
+                    expect(snapshot(Game.replay(saved.players, saved.options, saved.commands))).toBe(snapshot(game));
+                }
+            }
+        }
     });
 });

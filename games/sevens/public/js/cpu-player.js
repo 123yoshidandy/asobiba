@@ -14,7 +14,7 @@
  *   パスで止めるかどうかも、この見込みで決まる
  */
 
-import Game, { DECK, JOKER, MAX_PASSES, frontier, beyond } from './game.js';
+import Game, { DECK, JOKER, frontier, beyond } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom, shuffle } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
@@ -130,7 +130,7 @@ function quickMove(table, hand, tunnel, legal, random, noise) {
 function imagine(view, hands) {
     const game = Object.create(Game.prototype);
     Object.assign(game, {
-        options: { joker: view.rules.joker, tunnel: view.rules.tunnel },
+        options: { joker: view.rules.joker, tunnel: view.rules.tunnel, passes: view.rules.maxPasses },
         players: view.players.map(p => ({ id: p.id, name: '', isCPU: true, hand: [...hands[p.id]], passes: p.passes, status: p.status, rank: p.rank })),
         phase: 'play',
         table: [...view.table],
@@ -226,6 +226,3 @@ export function suggest(game, seat) {
     if (game.isOver() || !game.actors().includes(seat)) return null;
     return suggestFromView(createGameView(game, seat, { since: game.logs.length, events: false }));
 }
-
-// 残りのパスの回数（画面の表示にも使う）
-export const passesLeft = (player) => MAX_PASSES - player.passes;

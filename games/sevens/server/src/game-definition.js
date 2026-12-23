@@ -6,7 +6,7 @@
  * 各プレイヤーには、そのプレイヤーから見える状態（ビュー）だけを送る。ほかの人の手札とシードは送らない
  */
 
-import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
+import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS, normalizePasses } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, cpuActors, normalizeLevel, PROFILES } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
@@ -19,20 +19,20 @@ export default {
     allowCpu: true,
     rematch: 'host',
 
-    // 部屋の設定：CPU の強さ・ジョーカー・トンネル（どれもロビーでホストが決める）
+    // 部屋の設定：CPU の強さ・ジョーカー・トンネル・パスの回数（どれもロビーでホストが決める）
     settings: {
-        defaults: () => ({ level: 'normal', joker: 'off', tunnel: 'off' }),
+        defaults: () => ({ level: 'normal', joker: 'off', tunnel: 'off', passes: String(normalizePasses()) }),
         validate: (patch, current) => {
             const next = { ...current, ...patch };
             // 古い強さの名前（hard など）は読み替える
-            return { level: normalizeLevel(next.level), joker: onOff(next.joker), tunnel: onOff(next.tunnel) };
+            return { level: normalizeLevel(next.level), joker: onOff(next.joker), tunnel: onOff(next.tunnel), passes: String(normalizePasses(next.passes)) };
         }
     },
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
     create: ({ players, settings, random }) => new Game(
         players.map(p => ({ name: p.name, isCPU: !!p.isCPU })),
-        { seed: Math.floor(random() * 2 ** 32), joker: settings?.joker === 'on', tunnel: settings?.tunnel === 'on', level: normalizeLevel(settings?.level) }
+        { seed: Math.floor(random() * 2 ** 32), joker: settings?.joker === 'on', tunnel: settings?.tunnel === 'on', passes: normalizePasses(settings?.passes), level: normalizeLevel(settings?.level) }
     ),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
