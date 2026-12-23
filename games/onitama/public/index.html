@@ -67,7 +67,13 @@
             </header>
             <div id="row-top" class="hand-row top"></div>
             <div class="board-wrap"><div id="board" class="board" aria-label="盤"></div></div>
-            <div id="row-bottom" class="hand-row bottom"></div>
+            <div class="rv-foot">
+                <div id="row-bottom" class="hand-row bottom"></div>
+                <div class="rv-pair">
+                    <button type="button" class="rv-btn" data-review="-1" aria-label="前の手を見る" hidden>‹</button>
+                    <button type="button" class="rv-btn" data-review="1" aria-label="次の手を見る" hidden>›</button>
+                </div>
+            </div>
         </section>
     </main>
 
