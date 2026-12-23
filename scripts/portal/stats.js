@@ -2,7 +2,7 @@
 // 右上：ログイン前は「ログイン」（押すと名前の入力のダイアログ）、ログイン後は「記録」（幅があれば名前も）
 // user-stats.js は netplay-kit の画面側の部品の写し（build-site.mjs が _site/portal/ に置く）。ログインの名前はロビーと同じ
 import { currentUser, login, logout, fetchStats, flushResults, pendingResults, resolveStatsUrl } from './user-stats.js';
-import { cardBadgeText, fetchOnline, onlineGameChoices, onlineHtml, onlineMineHtml, statsHtml } from './stats-view.js';
+import { cardBadgeText, fetchOnline, nextRecord, onlineGameChoices, onlineHtml, onlineMineHtml, statsHtml } from './stats-view.js';
 import { gameCards, gameIcons, gameNames } from './cards.js';
 
 const $ = (id) => document.getElementById(id);
@@ -24,6 +24,8 @@ const names = gameNames(cards);
 const icons = gameIcons(cards);
 
 let record = null;
+let recordUser = ''; // record の持ち主
+let loadFailed = false; // 直近の読み直しが失敗して、前の記録を出している
 let onlineToken = 0; // 古い読み込みの結果で、新しい表示を上書きしない
 
 const renderCards = () => {
@@ -45,6 +47,7 @@ const renderAccount = () => {
     const messages = [];
     if (user && !resolveStatsUrl()) messages.push('記録のサーバーがまだ用意されていません');
     if (user && pending > 0) messages.push(`送れていない結果が ${pending} 件あります（つながったら送ります）`);
+    if (user && loadFailed) messages.push('記録を読み込めませんでした（前に読んだ記録を表示しています）');
     note.textContent = messages.join('。');
     note.hidden = messages.length === 0;
     if (dialog.open) renderOffline();
@@ -97,12 +100,15 @@ const refresh = async () => {
     const user = currentUser();
     if (!user) {
         record = null;
+        recordUser = '';
+        loadFailed = false;
     } else {
         await flushResults();
         const fetched = await fetchStats(user);
         // 待っている間に、ログアウト・別の名前でのログイン・もっと新しい読み込みがあったら、この結果は捨てる
         if (token !== refreshToken || user !== currentUser()) return;
-        record = fetched;
+        ({ record, user: recordUser } = nextRecord({ record, user: recordUser }, fetched, user));
+        loadFailed = fetched === null && record !== null;
     }
     renderCards();
     const choiceReset = renderOnlineChoices();

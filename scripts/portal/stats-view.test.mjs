@@ -2,7 +2,7 @@
 // 使い方: node --test scripts/portal/stats-view.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { winLossText, cardBadgeText, sortedGames, statsHtml, onlineHtml, onlineUrl, onlineGameChoices, onlineMineHtml } from './stats-view.js';
+import { winLossText, cardBadgeText, sortedGames, statsHtml, onlineHtml, onlineUrl, onlineGameChoices, onlineMineHtml, nextRecord } from './stats-view.js';
 
 const part = (plays = 0, wins = 0, losses = 0, draws = 0) => ({ plays, wins, losses, draws });
 const game = (overrides) => ({ online: part(), offline: part(), legacy: null, plays: 0, wins: 0, losses: 0, draws: 0, vs: [], ...overrides });
@@ -94,4 +94,13 @@ test('ゲームのタイトルの横に、アイコンを小さく出す（記�
     assert.match(statsHtml(record, { nim: 'ニム' }, icons), /<img class="game-icon" src="nim\/icon-192\.png"[^>]*>ニム/);
     assert.match(onlineMineHtml(record, { nim: 'ニム' }, icons), /class="game-icon"/);
     assert.doesNotMatch(statsHtml(record, { nim: 'ニム' }), /game-icon/);
+});
+
+test('記録の読み直しに失敗しても、同じ人の読めていた記録は捨てない', () => {
+    const old = { games: { a: game({ plays: 1 }) } };
+    const fresh = { games: {} };
+    assert.deepEqual(nextRecord({ user: 'あお', record: old }, null, 'あお'), { user: 'あお', record: old });
+    assert.deepEqual(nextRecord({ user: 'あお', record: old }, fresh, 'あお'), { user: 'あお', record: fresh });
+    assert.deepEqual(nextRecord({ user: 'あお', record: old }, null, 'みどり'), { user: 'みどり', record: null }, '別の人の記録は持ち越さない');
+    assert.deepEqual(nextRecord({ user: '', record: null }, null, 'あお'), { user: 'あお', record: null }, '初めから読めないときは記録なし');
 });
