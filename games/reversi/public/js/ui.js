@@ -457,7 +457,9 @@ class UI {
             const active = !view.over && view.current === seat;
             const thinking = active && view.players[seat].isCPU;
             const won = view.over && view.winner === seat;
-            const name = named && !reviewing ? `<span class="name">${escapeHtml(active && this.turnName(view) ? `${this.turnName(view)}の番` : this.nameOf(seat))}</span>` : '';
+            // オンラインでは、自分の欄がどれか分かるようにする（観戦は you が null）
+            const mine = Boolean(this.controller?.isOnline) && !view.coop && view.you === seat;
+            const name = named && !reviewing ? `<span class="name">${mine ? (passed === seat ? 'あなた' : `あなた・${escapeHtml(this.nameOf(seat))}`) : escapeHtml(active && this.turnName(view) ? `${this.turnName(view)}の番` : this.nameOf(seat))}</span>` : '';
             return `<div class="player ${active ? 'active' : ''} ${thinking ? 'thinking' : ''} ${won ? 'won' : ''}" data-seat="${seat}">
                 ${stoneSvg(colorOf(seat, blackSeat))}<span class="count">${counts[seat]}</span>${name}${passed === seat ? '<span class="pass">パス</span>' : ''}</div>`;
         });

@@ -455,11 +455,13 @@ class UI {
             const active = !view.over && view.current === seat;
             const thinking = active && view.players[seat].isCPU;
             const won = view.over && view.winner === seat;
+            // オンラインでは、自分の欄がどれか分かるようにする（観戦は you が null）
+            const mine = Boolean(this.controller?.isOnline) && view.you === seat;
             const color = colorOf(seat, blackSeat);
             const n = view.pairs[seat];
             const pips = Array.from({ length: WIN_PAIRS }, (_, i) => `<i class="pip${i < n ? ' on' : ''}"></i>`).join('');
             return `<div class="player ${active ? 'active' : ''} ${thinking ? 'thinking' : ''} ${won ? 'won' : ''}" data-seat="${seat}">
-                ${stoneSvg(color)}<span class="who"><span class="name">${escapeHtml(this.nameOf(seat))}</span><span class="caps" aria-label="取った組 ${n}／${WIN_PAIRS}"><span class="pips" aria-hidden="true">${pips}</span><span class="cap-n">${n}/${WIN_PAIRS}</span></span></span></div>`;
+                ${stoneSvg(color)}<span class="who"><span class="name">${mine ? 'あなた・' : ''}${escapeHtml(this.nameOf(seat))}</span><span class="caps" aria-label="取った組 ${n}／${WIN_PAIRS}"><span class="pips" aria-hidden="true">${pips}</span><span class="cap-n">${n}/${WIN_PAIRS}</span></span></span></div>`;
         }).join('');
     }
 
