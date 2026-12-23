@@ -136,6 +136,9 @@ export default class UI {
         if (this.controller !== controller) this.stopGame();
         this.controller = controller;
         this.view = null;
+        // オンラインの再戦は進行役が同じなので、前の対局の結果の窓と、出す予約を片付ける
+        this.resultTimer();
+        if ($('#result').open) $('#result').close();
         this.clearSelection();
         this.userCam = false;
         $('#screen-title').hidden = true;
