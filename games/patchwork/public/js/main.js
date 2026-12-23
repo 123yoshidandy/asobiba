@@ -214,6 +214,13 @@ function beginGame(controller) {
     update();
 }
 
+// 待った（CPU 戦だけ）：直前の自分の手の前に戻して、画面を描き直す
+function undo() {
+    if (app.controller?.isOnline || !app.controller?.undo()) return;
+    beginGame(app.controller);
+    music.play('cancel');
+}
+
 // ===== オンライン対戦（入口とロビーは netplay-lobby.js の画面） =====
 
 const online = new NetplayLobby({
@@ -312,6 +319,8 @@ function render(view) {
     $('#result-button').hidden = view.phase !== 'end';
     $('#hint').disabled = !myTurn(view);
     $('#hint').hidden = Boolean(app.controller?.isOnline); // ヒントはローカル対戦だけ
+    $('#undo').disabled = !view.canUndo;
+    $('#undo').hidden = Boolean(app.controller?.isOnline); // 待ったはローカル対戦だけ
     if (app.hint && app.hint.count !== view.commandCount) app.hint = null;
     if ($('#log-dialog').open) renderLog(view);
     renderTimeBoard(view);
@@ -681,6 +690,7 @@ function init() {
         if (action === 'home') goHome();
         if (action === 'help') openDialog($('#help-dialog'));
         if (action === 'hint') showHint();
+        if (action === 'undo') undo();
         if (action === 'log' && app.view) {
             renderLog(app.view);
             openDialog($('#log-dialog'));

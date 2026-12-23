@@ -120,6 +120,15 @@ export default class UI {
         this.beginGame(controller);
     }
 
+    // 待った（CPU 戦だけ）：直前の自分の手の前に戻して、画面を描き直す
+    undo() {
+        if (this.controller?.isOnline || !this.controller?.undo()) return;
+        this.cancelResult?.();
+        this.cancelResult = null;
+        this.beginGame(this.controller);
+        music.play('cancel');
+    }
+
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     beginGame(controller) {
         if (this.controller !== controller) this.stopGame();
@@ -204,6 +213,7 @@ export default class UI {
         });
 
         // 盤のタップ：ペンギンを押したら、そのペンギンのいるマスとして扱う
+        $('#undo').addEventListener('click', () => this.undo());
         $('#hint').addEventListener('click', () => this.showHint());
         $('#board').addEventListener('click', (event) => {
             const el = event.target.closest('[data-cell]');
@@ -370,6 +380,8 @@ export default class UI {
         }
         const hinted = this.hintCell();
         if (hinted !== null) html += ring(hinted, 'recommended');
+        $('#undo').disabled = !view.canUndo;
+        $('#undo').hidden = Boolean(this.controller?.isOnline); // 待ったはローカル対戦だけ
         $('#hint').hidden = Boolean(this.controller?.isOnline); // ヒントはローカル対戦だけ
         $('#hint').disabled = !mine;
         $('#marks').innerHTML = html;
