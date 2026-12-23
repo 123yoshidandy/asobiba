@@ -4,17 +4,6 @@
 
 試作で当てたゲーム：root（長いボードゲーム・HTML に直書き・12節を5タブにまとめた）、love-letter（短いカードゲーム・help.js が JS で中身を入れる）、sudoku（puzzle-kit のパズル）。
 
-## 今の作り（2026-12 の調べ）
-
-| 種類 | 本数 | 中身の場所 | 当て方 |
-|---|--:|---|---|
-| HTML に直書き | 59 | 多くは `<dialog id="help" class="sheet help">` の `.help-body`（46本）、ほかに `#help-dialog`（8）・`div#help`（4）・`#rules`（1） | 入れ物に `data-help-tabs` |
-| JS で中身を入れる | 45 | `.help-body`・`#help-body`・`#help-content` などが空で、`help.js`・`ui.js` が `innerHTML` を入れる | 中身を入れる先の要素に `data-help-tabs` |
-| `id="help"` がない | 15 | burgle-bros・dominion・flash-point・forbidden-desert・forbidden-island・ghost-stories・horrified・mine-blocks・pandemic・panel-de-pon・pokemon-battle・pokemon-ierukana・qwirkle・spirit-island・wordle。`help.js` が自前の画面を作るものが多い | 1本ずつ中身の入れ物を探す。なければ飛ばして報告する |
-| puzzle-kit | 10 | `<div id="help" class="help">` に puzzle-kit の `helpHtml()` が入る（ルール・操作・遊び方の種類の3節） | 全部同じ。`data-help-tabs` を足し、`npm run sw` |
-
-節はほぼすべて `h3`（h2 は「遊び方」の題だけ）。直書きの59本で、見出しは中央値7個（最大16）、文字数は中央値約580字・最大約1600字。JS で入れる側は 450〜3000字。
-
 ## 1本あたりの手順
 
 1. **写す**：`node packages/help-tabs/scripts/sync.mjs <ゲーム>`（`public/js/help-tabs/help-tabs.js` と `help-tabs.lock.json` ができる）
@@ -44,18 +33,18 @@
 - `h3` を `h2` や `strong` で書いているゲームは、節の始まりとみなされない。見出しを `h3` に直してよい（見た目が変わるなら CSS もそのゲームの中で合わせる）
 - ダイアログの高さはタブごとに変わる（短いタブでは低くなる）。気になるゲームがあれば知らせる（部品側で直す）
 - 写し（`public/js/help-tabs/help-tabs.js`）は直さない。部品を直したいときは知らせる
-- `scripts/check-games.mjs` への写しの検査の登録は、まとめて別に行う（担当は触らない）
+- 写しが元と同じかは、`scripts/check-games.mjs`（`COPIED_PARTS`）が確かめる
 
 ## 確かめ方
 
 ```bash
-npm run test:game -- <ゲーム>                          # PRECACHE のずれもここで落ちる
+npm run test:game -- <ゲーム>                          # describePwa は、js/ の直下のファイルが PRECACHE にあるかを見る（js/help-tabs/ などの下は check-games.mjs が見る）
 node scripts/standards.mjs --check <ゲーム>
 node packages/help-tabs/scripts/sync.mjs check --all
 node scripts/layout-check.mjs <ゲーム>...              # タイトル画面のはみ出しなど（遊び方は開かない）
 ```
 
-`test:game`・`standards.mjs --check`・`sync.mjs <ゲーム>` は **1度に1本ずつ** 渡す（複数並べても最後の1本しか見ないものがある）。何本も確かめるときは、シェルの `for` で1本ずつ流し、終了コードを見る。
+`sync.mjs <ゲーム>` は **1度に1本ずつ** 渡す（複数並べるとエラーで止まる）。何本も流すときは、シェルの `for` で1本ずつ流し、終了コードを見る。
 
 画面は、ヘッドレス Chrome でスマホ縦（幅 375）にして遊び方を開き、次を見る（組の中で2〜3本だけ撮る）：
 
@@ -76,14 +65,3 @@ node scripts/layout-check.mjs <ゲーム>...              # タイトル画面�
 | dominion・spirit-island | 遊び方が `details` の開け閉めで分かれている |
 | mine-blocks | 遊び方がデモ付きのスライド |
 | panel-de-pon | 遊び方が短く、入れ物が実行時に作る重ね画面 |
-
-## 展開の組み分け（同じファイルを触らない単位）
-
-試作の3本（root・love-letter・sudoku）は済み。各ゲームの `index.html`・`sw.js`・`help-tabs.lock.json`・`help.js` だけを触るので、ゲームの組で分ければ互いにぶつからない。
-
-| 組 | ゲーム | 気をつけること |
-|---|---|---|
-| A | 直書きの29本：abalone・alhambra・azul・backgammon・blokus・brass-birmingham・cartographers・century・cockroach-poker・coloretto・coup・dobble・everdell・for-sale・gizmos・great-western-trail・halli-galli・hanabi・hanamikoji・hearts・hey-thats-my-fish・hive・ingenious・istanbul・jaipur・katan・kingdomino・lost-cities・lucky-numbers | タブが8つ以上：brass-birmingham・everdell・ingenious・katan（15節） |
-| B | 直書きの29本：machi-koro・nimmt・no-thanks・patchwork・pokemon-card-game・port-royal・quacks・quoridor・ricochet-robots・saboteur・santorini・schotten-totten・scythe・sea-salt-paper・set・seven-wonders-duel・skull・splendor・splendor-duel・star-realms・sushi-go・takenoko・terra-mystica・the-crew・the-game・tichu・ubongo・wingspan・yahtzee | タブが8つ以上：pokemon-card-game・scythe・seven-wonders-duel・terra-mystica・the-crew |
-| C | JS で入れる44本：agricola・bang-dice・bluff・bohnanza・calico・cant-stop・carcassonne・cascadia・castles-of-burgundy・chess・citadels・concordia・draftosaurus・dune-imperium・go・gomoku・king-of-tokyo・kingdom-builder・lords-of-waterdeep・mahjong・modern-art・mr-jack-pocket・omaroke・onitama・power-grid・puerto-rico・ra・race-for-the-galaxy・railroad-ink・reversi・sagrada・seven-wonders・shogi・sky-team・small-world・stone-age・terraforming-mars・third-force・ticket-to-ride・tigris-euphrates・tokaido・tsuro・viticulture・welcome-to（C は多いので、2人に分けるなら前後22本ずつ） | `help.js`・`ui.js` の文字列を読んで入れ物を決める。節が8つ以上なら `data-tab` |
-| D | puzzle-kit の残り9本＋ `id="help"` がない15本 | パズルは同じ3行。15本は1本ずつ入れ物を探し、無理なものは報告 |

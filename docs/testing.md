@@ -17,7 +17,7 @@
 | CPU の強さの測定 | 強さどうしの勝率、止まらず終わるか、速さ | `npm run cpu-match -w games/<名前>`（古い書き方は `sim`・`bench:cpu`） |
 | 公開物の組み立て | `_site/` ができ、先読みのファイルがそろう | `node scripts/build-site.mjs` |
 
-**コミットの前に、テストの終了コードを見る。** `npm test | grep ...` のようにパイプを挟むと、失敗が見えなくなる。`standards.mjs` は複数のゲームを並べて渡せるが、`sync.mjs` は複数を並べると最後の1本しか見ない。`sync.mjs` を何本も流すときは、`for` で1本ずつ流して終了コードを見る（`--all` があるものはそれを使う）。
+**コミットの前に、テストの終了コードを見る。** `npm test | grep ...` のようにパイプを挟むと、失敗が見えなくなる。`standards.mjs` は複数のゲームを並べて渡せるが、`sync.mjs` に渡せるゲームは1本だけ（複数を並べるとエラーで止まる）。何本も流すときは、`for` で1本ずつ流して終了コードを見る（`--all` があるものはそれを使う）。
 
 **プッシュの前に、まっさらな clone でも通ることを確かめる。** 手元には、コミットしていないファイルや、ほかで入れた `node_modules` があり、CI（まっさらな clone）でだけ落ちることがある（コミットし忘れ、lock に載っていない workspace など）。`git archive HEAD | tar -x -C <別の空きフォルダ>` でコミット済みの中身だけを出し、そこで `npm ci` → `node scripts/check-games.mjs` → 各部品の `sync.mjs check --all` → `node --test "scripts/**/*.test.mjs"` → `node scripts/build-site.mjs` を流す。確かめとプッシュは、別のコマンドにする（確かめが落ちたとき、続けてプッシュしない）。新しい `packages/*` やゲームを足したときは、先に `npm install --package-lock-only` で `package-lock.json` に載せる（載っていないと `npm ci` が落ちる）。
 
@@ -91,9 +91,9 @@
 | Pages（`pages.yml`） | `check-games.mjs --skip-standards` のあと `_site/` を集め、GitHub Pages に載せる。キャッシュや保存の名前が重なるなど、サイトが壊れる問題があれば止める | 約1分 |
 | Deploy Server（`deploy-server.yml`） | `server/`・netplay-kit のサーバー側・`games/*/server/`・ゲームのロジックが変わったときだけ、サーバーを `sam deploy`。デプロイ用のロールの Secret がないあいだは飛ばす。同時に2つは動かさない | 約4〜6分 |
 
-そのほか、`feedback-to-issues.yml`（7分・37分をねらって、要望・不具合を Issue にする。GitHub の都合で間引かれることがある。[feedback.md](feedback.md)）と、`deck-search.yml`（毎週、ポケモンカードゲームのデッキ探索）がある。
+そのほか、`feedback-to-issues.yml`（日本時間の 8時と20時に、要望・不具合を Issue にする。GitHub の都合で間引かれることがある。[feedback.md](feedback.md)）と、`deck-search.yml`（毎週、ポケモンカードゲームのデッキ探索）がある。
 
-- Test の `plan` は、同じブランチで最後に成功した実行のコミットと比べて（失敗した実行は比べる元にしない。失敗したゲームが、次の push で触れられないまま緑に戻らないように）、流すものを選ぶ（`scripts/changed-games.mjs`）。共通の部品を変えると、それを依存に書くか、テストで import しているゲームも流れる。直下の `package.json` が変わったら全部、`package-lock.json` はワークスペース以外の依存が変わったときだけ全部（新しいゲームの登録だけなら流さない）。直下の `scripts/` の変更は、ゲームのテストを流さない（`checks` の中のスクリプトのテストで見る）。比べる元がないときは全部流す
+- Test の `plan` は、同じブランチで最後に成功した実行のコミットと比べて（失敗した実行は比べる元にしない。失敗したゲームが、次の push で触れられないまま緑に戻らないように）、流すものを選ぶ（`scripts/changed-games.mjs`）。共通の部品を変えると、それを依存に書くか、テストで import しているゲームも流れる。直下の `package.json`・`vitest.base.js` が変わったら全部、直下の `server/` が変わったら、それをテストで import しているゲーム、`package-lock.json` はワークスペース以外の依存が変わったときだけ全部（新しいゲームの登録だけなら流さない）。直下の `scripts/` の変更は、ゲームのテストを流さない（`checks` の中のスクリプトのテストで見る）。比べる元がないときは全部流す
 - 流すものが多いときの仕事の分け方は `scripts/test-shards.mjs`（`scripts/test-weights.json` の実測の秒数で、重いものから順に一番軽い仕事へ入れる。重さのないもの（3秒未満）は5秒として数える。表は `node scripts/make-test-weights.mjs --write <ログのフォルダ>` で取り直す。全ゲームに近い Test の実行の、test ジョブのログ（`gh api repos/<owner>/<repo>/actions/jobs/<jobId>/logs`）を集めて渡すと、ゲームごとの時間（`##[group]` から `##[endgroup]` まで）の中央値で作り直す。新しい重いゲームが増えたら取り直す。古くても結果は変わらず、仕事の時間が少し偏るだけ）。Deploy Server の「ゲーム定義のテスト」は、ゲームごとに `npm test` を起こさず、直下の `scripts/vitest.games.config.js`（各ゲームの設定をプロジェクトとして読む）で、変わったゲームを `--project` に並べて、1回の vitest で流す。その実行は、`plan` のジョブが「比べる元」と範囲を1回だけ決め、build とは別の `test-games` のジョブ（最大4つ。ゲーム10本ごとに1つで、1〜10本なら1つ）が `vitest --shard=i/n` で分けて、build と並列に流す。deploy は `needs: [check, build, test-games]`。依存を入れる build・test-games には `id-token` を付けず、deploy は `npm ci` をしない
 - 失敗したら、Actions のログと、Layout Check の artifact（PNG）を見る。直したあと、手元で同じ道具を、そのゲームだけ流して確かめる
 - 公開の確認は、プッシュのあと Pages の完了を待ってから、`https://123yoshidandy.github.io/asobiba/<名前>/` を開く

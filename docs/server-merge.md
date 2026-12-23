@@ -150,7 +150,7 @@ netplay-kit の `template/deploy-server.yml` をもとに、次を変える。
 
   - 除外してよいのは、metafile のサーバー入力に、そのファイル名のものが1つもないものだけ。同じ名前でも、サーバーが読むゲームが1つでもあるもの（`motion/motion.js`・`daily.js` など）、ゲームごとに中身が違うもの（`game.js`・`rules.js`・`cpu-player.js` など）は除外しない。足したあとは `node scripts/server-inputs.mjs --report` で見落としが 0 のままか確かめる（余分は 1136 個から 455 個に減った）
 
-- テストは、直下のスクリプトのテスト（束ねたサーバーの読み込み `server-bundle.test.mjs`・図鑑 `dex.test.mjs`・要望 `feedback.test.mjs`・入力の突き合わせ `server-inputs.test.mjs`）と、変わったゲームと netplay-kit を流す（`scripts/changed-games.mjs` の選び方）。全ゲームのサーバーが1つの Lambda に入るので、netplay-kit のサーバー側が変わったとき・手で動かしたとき・比べる元がないときは、全ゲームと netplay-kit を流す
+- テストは、サーバーまわりの直下のスクリプトのテスト（束ねたサーバーの読み込み `server-bundle.test.mjs`・図鑑 `dex.test.mjs`・要望 `feedback.test.mjs`・入力の突き合わせ `server-inputs.test.mjs`）と、変わったゲームと netplay-kit を流す（`scripts/changed-games.mjs` の選び方）。全ゲームのサーバーが1つの Lambda に入るので、netplay-kit のサーバー側が変わったとき・手で動かしたとき・比べる元がないときは、全ゲームと netplay-kit を流す
 - ビルドとデプロイは、直下の `npm run build:server` と、`working-directory: server` の `sam deploy --role-arn ...web-games-cfn-deploy --s3-prefix web-games-online ...`（今と同じ形）
 
 ### 5. IAM

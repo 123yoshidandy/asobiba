@@ -1,6 +1,6 @@
 # ゲームの標準
 
-web-games のゲームは、作った時期と作りがまちまちで、同じ「完成」でも備えているものが違う。この文書は、どのゲームも備えるものを1か所で決める。項目の定義の元はこの文書で、判定は `scripts/standards/`（入口は `scripts/standards.mjs`。rules.mjs が項目と判定、scan.mjs・files.mjs が走査、evaluate.mjs が判定の実行、render.mjs が表の出力）、今の達成状況の表は `node scripts/standards.mjs` が作る（`_site/standards-status.md`。リポジトリには置かない。公開の Job summary にも出る）。
+あそびば（asobiba）のゲームは、作った時期と作りがまちまちで、同じ「完成」でも備えているものが違う。この文書は、どのゲームも備えるものを1か所で決める。項目の定義の元はこの文書で、判定は `scripts/standards/`（入口は `scripts/standards.mjs`。rules.mjs が項目と判定、scan.mjs・files.mjs が走査、evaluate.mjs が判定の実行、render.mjs が表の出力）、今の達成状況の表は `node scripts/standards.mjs` が作る（`_site/standards-status.md`。リポジトリには置かない。公開の Job summary にも出る）。
 
 ## 段階
 
@@ -56,7 +56,7 @@ web-games のゲームは、作った時期と作りがまちまちで、同じ�
 | 8 | portal-link | ゲーム一覧へのリンク | 画面の流れ | 必須 | タイトル画面に `<a class="… portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><img class="portal-logo" src="js/asobiba-logo.svg" alt="" width="32" height="32"></a>` がある（JS で作ってもよい）。見た目は、あそびばのロゴ（packages/pwa の `asobiba-logo.svg`。pwa の同期で `public/js/` に写る。ゲームごとに画像を持たない）で、文字は出さず、名前は aria-label・title で伝える。押せる大きさは 44px 以上（ロゴは 32px、周りの余白で 44px にする）。タイトル画面の上部バー（`<div class="title-bar">`。書き方は下の「要統一の決まり」の title-bar）の左に置く。バーは `position: fixed` で常に画面の上端に出るので、横持ちなど高さの低い画面でタイトルが画面より長くなっても、スクロールなしで見える（#75）。ホーム画面から開いたとき（`display-mode: standalone`・`fullscreen`）も隠さない。全画面のアプリには戻る手段がほかになく、隠すと一覧に戻れなくなる（#107・#112） | HTML と JS の `class="…portal-link…"` と `href="../"`。タイトル画面の中・上部バーの左にあるかと、見える位置かは見ない（見える位置は、下の手動の確認と、スマホ縦・横の確認で見る） |
 | 9 | title | タイトル画面 | 画面の流れ | 必須 | 設定（人数・強さなど）を選んで始める画面がある | `id="screen-title"`（HTML と JS）。前からの旧名（`title-screen`・`screen-setup`・`topScreen`・`showTitle`）は認めない。**要統一** |
 | 10 | help | 遊び方 | 画面の流れ | 必須 | 遊び方を、タイトル画面とプレイ中の両方から開ける。タイトルでは、上部バー右の `.title-tools` の先頭に置く | `id="open-help-title"` と `id="open-help-game"` の両方か、「遊び方」「ルール」を含む button・a が2つ以上（HTML と JS）。**要統一** |
-| 11 | feedback | 要望・不具合の報告 | 画面の流れ | 必須 | タイトル画面とプレイ中の両方に、要望・不具合のページ（`/feedback/`。GitHub のアカウントなしで送れる。docs/feedback.md）を新しいタブで開けるリンクがある。`?game=<フォルダ名>` でゲームを伝える。mine-blocks のように JS から開く形もよい。タイトルでは、上部バー右の `.title-tools` の末尾に置く | HTML・JS に `../feedback/?game=<フォルダ名>` があり、タイトルの `.portal-link` と同じ画面（HTML なら section・main の中、JS で作るなら前後の近く）にも feedback のリンク（`feedback-link`・`id="topFeedback"`）がある。`.portal-link` がないゲームは、リンクがあればよい |
+| 11 | feedback | 要望・不具合の報告 | 画面の流れ | 必須 | タイトル画面とプレイ中の両方に、要望・不具合のページ（`/feedback/`。GitHub のアカウントなしで送れる。docs/feedback.md）を開くリンクがある（押すと、ゲームの上のダイアログで開く。docs/feedback.md）。`?game=<フォルダ名>` でゲームを伝える。mine-blocks のように JS から開く形もよい。タイトルでは、上部バー右の `.title-tools` の末尾に置く | HTML・JS に `../feedback/?game=<フォルダ名>` があり、タイトルの `.portal-link` と同じ画面（HTML なら section・main の中、JS で作るなら前後の近く）にも feedback のリンク（`feedback-link`・`id="topFeedback"`）がある。`.portal-link` がないゲームは、リンクがあればよい |
 | 12 | home | タイトルへ戻る | 画面の流れ | 必須 | プレイ中からタイトル画面へ戻れる | `id="home…"`・aria-label の「ホーム」「タイトル」「メニュー」・「ホームに戻る」「タイトルへ」など。**要統一** |
 | 13 | result | 結果と「もう一度」 | 画面の流れ | 推奨 | 終局で結果を出し、同じ設定で再戦できる | 「もう一度」「再戦」「新しい対局」などの文言 |
 | 14 | resume | 続きから | 遊び | 必須 | 途中経過を保存し、タイトル画面から「続きから」で再開できる | 「続きから」の文言 |
@@ -94,11 +94,11 @@ web-games のゲームは、作った時期と作りがまちまちで、同じ�
 | 項目 | そろえる書き方 | 今認めている書き方 |
 |---|---|---|
 | title | タイトル画面の要素は `id="screen-title"` | なし（全ゲーム直した。判定だけ、直しが終わっていないゲームのために今は旧名を通す） |
-| title-bar | タイトル画面（`id="screen-title"`）の最初の子に `<div class="title-bar">`。左に「← ゲーム一覧」（`a.portal-link`）、右に `<div class="title-tools">`（遊び方 `id="open-help-title"` → 音 `.sound-toggle` → 要望 `.feedback-link` の順）。下の行のアイコン列は置かない。バーは `position: fixed`（上 6px、左右 8px に `env(safe-area-inset-*)` を足す、高さ 44px）、背景は `rgba(0,0,0,.25)`、幅は中身にそろえる（640px まで中央、それより狭い画面は全幅）。`@media (max-height:700px)` では、タイトル画面が縦にスクロールできる（`overflow-y:auto`、`justify-content:safe center`）。CSS は、各ゲームの `css/style.css` の末尾に、見出しコメント `/* title-bar（タイトル画面の上部バー。全ゲーム共通の書き方） */` 付きで、全ゲーム同じ文面で置く（手本は `games/air-hockey/public/css/style.css` の末尾）。プレイ中の画面の上の帯とは別のもの | なし（判定はまだ見ない。見える位置は layout-check が見る） |
+| title-bar | タイトル画面（`id="screen-title"`）の最初の子に `<div class="title-bar">`。左に一覧へのリンク（`a.portal-link`）、右に `<div class="title-tools">`（遊び方 `id="open-help-title"` → 音 `.sound-toggle` → 要望 `.feedback-link` の順）。下の行のアイコン列は置かない。バーは `position: fixed`（上 6px、左右 8px に `env(safe-area-inset-*)` を足す、高さ 44px）、背景は `rgba(0,0,0,.25)`、幅は中身にそろえる（640px まで中央、それより狭い画面は全幅）。`@media (max-height:700px)` では、タイトル画面が縦にスクロールできる（`overflow-y:auto`、`justify-content:safe center`）。CSS は、各ゲームの `css/style.css` の末尾に、見出しコメント `/* title-bar（タイトル画面の上部バー。全ゲーム共通の書き方） */` 付きで、全ゲーム同じ文面で置く（手本は `games/air-hockey/public/css/style.css` の末尾）。プレイ中の画面の上の帯とは別のもの | なし（判定はまだ見ない。見える位置は layout-check が見る） |
 | help | 遊び方を開くボタンは、タイトル画面に `id="open-help-title"`、プレイ中に `id="open-help-game"`。遊び方の中身は `id="help"`。節は `h3` で分け、節の入れ物に `data-help-tabs` を付けてタブにする（[help-tabs.md](help-tabs.md)）。タイトルのボタンは、上部バーの `.title-tools` の先頭に置く | 「遊び方」「ルール」の button・a が2つ以上 |
 | feedback | タイトルでは、右上のバー（`.title-tools`）の末尾（音の切り替えの次）に置く。プレイ中は、遊び方ボタンの直後に、`<a class="… feedback-link" href="../feedback/?game=<フォルダ名>" target="_blank" rel="noopener">` を置く | mine-blocks は2つのボタンから JS（`public/js/feedback.js`）で開く。panel-de-pon は `renderer.js` のメニューに書く |
 | home | プレイ中からタイトルへ戻るボタンは `id="home"`（結果の画面からは `id="result-home"`） | aria-label の「ホーム」など |
-| sound-toggle | 音の ON/OFF のボタンは `<button type="button" class="sound-toggle" aria-pressed="true">` で、押すと `toggleAll()`（タイトル画面は、上部バーの `.title-tools` の中（遊び方の次）に「サウンド」の文字、プレイ中はスピーカーのアイコンに `aria-label="サウンド"`。保存は `<頭>.sound`。`packages/sound/README.md` の「音の ON/OFF」） | 独自の音の3本の、自前の切り替え |
+| sound-toggle | 音の ON/OFF のボタンは `<button type="button" class="sound-toggle" aria-pressed="true">` で、押すと `toggleAll()`（タイトル画面は、上部バーの `.title-tools` の中（遊び方の次）に「サウンド」の文字、プレイ中はスピーカーのアイコンに `aria-label="サウンド"`。保存は `<頭>.sound`。`packages/sound/README.md` の「音の ON/OFF」） | なし（独自の音のゲームは、今はない） |
 | pwa-test | `test/pwa.test.js` で `describePwa(公開するフォルダ, { css })` を呼ぶ。CSS の場所が `css/style.css` でなければ `css` で渡す | 同じ（自前の PWA のテストは認めない。`pending` は直すまでの印で、残っている間は ✗） |
 | replay-test | 再現のテストは `describe('記録からの再現', …)` にまとめる | テストの中の `replay`・「再現」 |
 | hint | ヒントのボタンは `id="hint"`。おすすめの手は、CPU のファイル（`cpu*.js`）から export する `suggest(…)` で選び、画面ではおすすめの手の要素に `class="recommended"` を付ける。テストは `test/hint.test.js` | katan の `class="assist-toggle"`（アシストの ON/OFF。`suggest` は `cpu-player.js`、テストは `test/assist.test.js`） |
@@ -119,7 +119,7 @@ node --test scripts/standards.test.mjs      # 判定と宣言の読み方のテ�
 
 人か、ブラウザでの確認が要る。標準の項目にはしていないが、ゲームを仕上げるときに見る。
 
-- 一番小さいスマホ（縦持ちなら 390×664、横なら 844×390。`layout-check` の大きさ。[mobile-and-layout.md](mobile-and-layout.md) は、さらに小さい 375×667・667×375 でも見る）で、スクロールなしに収まり、文字が重ならない（`screens.mjs` で数値と画像は取れるが、通すかどうかの判断は人）
+- 一番小さいスマホ（縦持ちなら 390×664、横なら 844×390。`layout-check` の大きさ。[mobile-and-layout.md](mobile-and-layout.md) は、さらに小さい 375×667・667×375 でも見る）で、スクロールなしに収まり、文字が重ならない（`layout-check` で数値と画像は取れるが、通すかどうかの判断は人）
 - 横向きのゲームを縦持ちで、縦向きのゲームを横で開いたときの見え方
 - 遊び方の中身がルールとして正しく、足りていて、短く控えめな文体になっている
 - CPU の強さの段階が、実際に強さの差になっている。段階は3つ（やさしい・ふつう・つよい。id は `easy`・`normal`・`strong`）にそろえ、保存された古い値や知らない値は `normalizeLevel` で3つのどれかに直す（既定は `normal`）
@@ -127,8 +127,8 @@ node --test scripts/standards.test.mjs      # 判定と宣言の読み方のテ�
 - 音の音量・鳴るタイミング・最初の操作まで鳴らないこと・別のタブを見ている間は止まること
 - タッチの操作（ダブルタップのズームが起きない、ドラッグとスクロールがぶつからない、押す場所が 44px 前後）
 - 結果の画面と「もう一度」の流れ、終局で操作が止まること
-- 「← ゲーム一覧」のリンクがタイトル画面の上部バー（`.title-bar`）の左にあり、プレイ中の画面には出ない（プレイ中に誤って押されない）
-- 「← ゲーム一覧」のリンクが、スマホ縦（390×664・375×667）・スマホ横（844×390・667×375）のタイトル画面で、スクロールなしに見え、ほかのボタンと重ならない（上部バーは常に画面の上端に固定されている。高さの低い画面では、タイトル画面の中身がバーの下でスクロールできる）
+- 一覧へのリンクがタイトル画面の上部バー（`.title-bar`）の左にあり、プレイ中の画面には出ない（プレイ中に誤って押されない）
+- 一覧へのリンクが、スマホ縦（390×664・375×667）・スマホ横（844×390・667×375）のタイトル画面で、スクロールなしに見え、ほかのボタンと重ならない（上部バーは常に画面の上端に固定されている。高さの低い画面では、タイトル画面の中身がバーの下でスクロールできる）
 
 ## 任意：駒やカードの動き
 
@@ -163,9 +163,9 @@ NG があれば終了コード1。ゲームは本番と同じ `/<ゲーム>/` �
 |---|---|---|
 | タイトル画面 | 横のはみ出し | ページの幅が画面の幅より広い |
 | | 縦のスクロール | NG にしない（注意）。主要な要素がスクロールで届くかで判定する |
-| | 主要な要素：「← ゲーム一覧」（`.portal-link`。上部バーの左）・音の切り替え（`.sound-toggle`、前の `.bgm-toggle`）・開始（`#start`・`#start-button`・`#start-local`・`#start-cpu`、なければ「開始」「スタート」「はじめる」の文言）・遊び方（`#open-help-title`、なければ「遊び方」「ルール」の文言） | 見えない。画面の外にあり、スクロールでも届かない（`overflow: hidden` で切れている）。真ん中がほかの要素に覆われている。高さ 24px 未満（44px 未満は注意）。ほかの操作の要素（ボタン・リンク・入力）と 2px より大きく重なる |
+| | 主要な要素：一覧へのリンク（`.portal-link`。上部バーの左）・音の切り替え（`.sound-toggle`、前の `.bgm-toggle`）・開始（`#start`・`#start-button`・`#start-local`・`#start-cpu`、なければ「開始」「スタート」「はじめる」の文言）・遊び方（`#open-help-title`、なければ「遊び方」「ルール」の文言） | 見えない。画面の外にあり、スクロールでも届かない（`overflow: hidden` で切れている）。真ん中がほかの要素に覆われている。高さ 24px 未満（44px 未満は注意）。ほかの操作の要素（ボタン・リンク・入力）と 2px より大きく重なる |
 | 開始のボタンを押したあと | タイトルのまま | 押した開始のボタンがまだ見えている |
-| | 「← ゲーム一覧」 | 見えている |
+| | 一覧へのリンク | 見えている |
 | | BGM の切り替え | 見えず、閉じたダイアログ（katan の設定）の中にもない。開始の直後に出る、選ぶまで閉じないダイアログに覆われるのは注意 |
 | | 横のはみ出し | ページの幅が画面の幅より広い |
 | 通して | コンソールのエラー・読み込みの失敗 | 例外・`console.error`・同じサーバーへの 400 以上か失敗した要求 |
@@ -191,7 +191,7 @@ NG があれば終了コード1。ゲームは本番と同じ `/<ゲーム>/` �
 - `start`：開始のボタンの CSS セレクタ。タイトル画面がない（開いてすぐ遊ぶ）ゲームは `null` にし、開始のあとの検査と音を n/a にする
 - `help`：遊び方のボタンの CSS セレクタ
 - `bgmToggle`：BGM の切り替えの CSS セレクタ。独自の音（`bgm` を宣言で n/a にしたゲーム）は、これを書かないと BGM の切り替えを確かめない
-- `portalOpen`：「← ゲーム一覧」が遊び方などのダイアログの中にあるとき、開くボタンの CSS セレクタ
+- `portalOpen`：一覧へのリンクが遊び方などのダイアログの中にあるとき、開くボタンの CSS セレクタ
 - `orientation`：主に遊ぶ向き（`"portrait"` か `"landscape"`）。省くと、manifest が portrait・landscape ならその向き、any なら縦。既定の phone の大きさ（縦 390×664・横 844×390）が、これで決まる。横が主なゲームは `"landscape"` と書く
 
-今書いているのは3本：mine-blocks（開始）・panel-de-pon（開始と、タイトル画面のラジオボタンのサウンドの切り替え）・golf-solitaire。`start: null` と `portalOpen` を使うゲームは、今はない。
+`orientation` 以外の手がかりを今書いているのは3本：mine-blocks（開始）・panel-de-pon（開始と、タイトル画面のラジオボタンのサウンドの切り替え）・golf-solitaire。`start: null` と `portalOpen` を使うゲームは、今はない。

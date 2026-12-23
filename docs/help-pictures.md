@@ -166,7 +166,7 @@ node packages/help-tabs/scripts/sync.mjs check --all
 - canvas：panel-de-pon
 - `module` でないスクリプト：mine-blocks
 
-遊び方の入れ物が独自のゲームや、`details`・スライドの遊び方は、docs/help-tabs.md の「当てなかったゲーム」と「`id="help"` がない」の行を見て、入れ物を探してから当てる。
+遊び方の入れ物が独自のゲームや、`details`・スライドの遊び方は、docs/help-tabs.md の「当てなかったゲーム」を見て、入れ物を探してから当てる。
 
 ## 残っている小さな課題
 
