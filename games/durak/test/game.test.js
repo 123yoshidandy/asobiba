@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import Game, { DECK, beats, power, MIN_PLAYERS, MAX_PLAYERS } from '../public/js/game.js';
+import Game, { DECK, beats, power, transferBlock, MIN_PLAYERS, MAX_PLAYERS } from '../public/js/game.js';
 import { createGameView, placeText } from '../public/js/game-view.js';
 import { runCpuStep, cpuActors, PROFILES } from '../public/js/cpu-player.js';
 import { players, makeGame, setup, at, attack, defend, take, done, transfer, HANDS, snapshot } from './helpers.js';
@@ -431,5 +431,17 @@ describe('上がった順位', () => {
 
     it('順位の項目がないビューは、上がった順で数える', () => {
         expect(placeText({ out: [2, 0], phase: 'attack', loser: null }, 0)).toBe('2位');
+    });
+});
+
+describe('受け流せない理由', () => {
+    const base = { transfer: 'on', table: [{ attack: '7H', defense: null }], counts: [5, 6, 6], attacker: 0, defender: 1 };
+
+    it('受け流せるときは null、できないときは理由', () => {
+        expect(transferBlock(base)).toBe(null);
+        expect(transferBlock({ ...base, transfer: 'off' })).toContain('なし');
+        expect(transferBlock({ ...base, table: [{ attack: '7H', defense: '9H' }] })).toContain('受けたあと');
+        expect(transferBlock({ ...base, counts: [5, 6, 0] })).toContain('2人');
+        expect(transferBlock({ ...base, counts: [5, 6, 1] })).toContain('手札が足りない');
     });
 });

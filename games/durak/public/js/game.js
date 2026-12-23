@@ -61,6 +61,22 @@ export const beats = (defense, attack, trump) => (suitOf(defense) === suitOf(att
 export const cardOrder = (card, trump) => (suitOf(card) === trump ? 100 : 0) + SUITS.indexOf(suitOf(card)) * 10 + rankIndex(card);
 export const sortHand = (hand, trump) => hand.sort((a, b) => cardOrder(a, trump) - cardOrder(b, trump));
 
+// 受け流せない理由（受け流せるなら null）。全員に見えるもの（場と手札の枚数）だけで決まるので、画面も同じ判定を使う
+export function transferBlock({ transfer, table, counts, attacker, defender }) {
+    if (transfer !== 'on') return '受け流しはなしの設定です';
+    if (table.length === 0 || table.some(slot => slot.defense !== null)) return '受けたあとは受け流せません';
+    if (counts.filter(count => count > 0).length < 3) return '残り2人なので受け流せません';
+    let next = null;
+    for (let i = 1; i <= counts.length && next === null; i++) {
+        const seat = (defender + i) % counts.length;
+        if (counts[seat] > 0) next = seat;
+    }
+    if (next === null || next === attacker) return '今は受け流せません';
+    if (table.length + 1 > MAX_TABLE) return `場は最大${MAX_TABLE}組までなので受け流せません`;
+    if (table.length + 1 > counts[next]) return '次の人の手札が足りないので受け流せません';
+    return null;
+}
+
 export default class Game {
     // players: [{ name, isCPU }]、options: { seed, transfer }
     constructor(players, options = {}) {
@@ -144,12 +160,9 @@ export default class Game {
 
     // 守る人が、受け流しできる札（手札の場所）
     transferable() {
-        if (this.phase !== 'defend' || this.options.transfer !== 'on' || this.table.length === 0) return [];
-        if (this.table.some(slot => slot.defense !== null)) return [];
-        if (this.activeSeats().length < 3) return [];
-        const next = this.nextActive(this.defender);
-        if (next === null || next === this.attacker) return [];
-        if (this.table.length + 1 > this.players[next].hand.length || this.table.length + 1 > MAX_TABLE) return [];
+        if (this.phase !== 'defend') return [];
+        const counts = this.players.map(p => p.hand.length);
+        if (transferBlock({ transfer: this.options.transfer, table: this.table, counts, attacker: this.attacker, defender: this.defender })) return [];
         const rank = rankOf(this.table[0].attack);
         return this.players[this.defender].hand.map((card, i) => (rankOf(card) === rank ? i : -1)).filter(i => i >= 0);
     }
