@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkClean, dirtyLines, DEPLOY_PATHS } from './check-clean-for-deploy.mjs';
+import { checkClean, checkHead, dirtyLines, DEPLOY_PATHS } from './check-clean-for-deploy.mjs';
 
 test('汚れがなければ通る', () => {
     assert.deepEqual(checkClean(''), { ok: true, message: '' });
@@ -30,4 +30,13 @@ test('多いときは30件で切る', () => {
 
 test('見る範囲はサーバーの束ねに入るもの', () => {
     assert.deepEqual(DEPLOY_PATHS, ['server', 'packages/netplay-kit/server', 'games']);
+});
+
+test('HEAD が origin/main と違うか、取得できなければ止まる。allowDirty なら警告で通る', () => {
+    assert.deepEqual(checkHead('a'.repeat(40), 'a'.repeat(40)), { ok: true, message: '' });
+    assert.equal(checkHead('a'.repeat(40), 'b'.repeat(40)).ok, false);
+    assert.match(checkHead('a'.repeat(40), '').message, /取得できない/);
+    const r = checkHead('a'.repeat(40), 'b'.repeat(40), { allowDirty: true });
+    assert.equal(r.ok, true);
+    assert.match(r.message, /警告/);
 });
