@@ -2,6 +2,7 @@
 import '../../../packages/test-kit/solo-restart.js';
 import { describe, it, expect, beforeEach } from 'vitest';
 import UI from '../public/js/ui.js';
+import { createGame } from '../public/js/game.js';
 
 let store;
 beforeEach(() => {
@@ -34,5 +35,20 @@ describe('結果の窓の主のボタン', () => {
         const { ui, called } = open();
         ui.playAgain();
         expect(called).toEqual(['startFree']);
+    });
+});
+
+describe('ヒントの数え方', () => {
+    const ask = async (change) => {
+        const game = createGame({ seed: 1, layout: 'small' });
+        change(game);
+        const { ui } = open({ game, locked: false, session: { hints: 0 }, hinted: [], tileEls: [] });
+        await ui.showHint();
+        return ui.session.hints;
+    };
+
+    it('手も戻す数も出せないときは、数えない', async () => {
+        // 全部の牌を別の絵柄にすると、取れるペアがない
+        expect(await ask(game => { game.tiles = game.tiles.map((_, i) => i); })).toBe(0);
     });
 });

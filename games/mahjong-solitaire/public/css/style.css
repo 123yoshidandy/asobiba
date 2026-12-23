@@ -242,6 +242,7 @@ button, input { font: inherit; color: inherit; -webkit-tap-highlight-color: tran
 }
 .action .line-icon { width: 20px; height: 20px; }
 .action:disabled { opacity: .35; cursor: default; }
+.action.stuck { outline: 3px solid var(--gold); outline-offset: 1px; }
 .action:active:not(:disabled) { transform: translateY(1px); }
 
 /* ---- ダイアログ ---- */

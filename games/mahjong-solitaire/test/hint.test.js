@@ -34,6 +34,7 @@ describe('ヒント', () => {
     it('上限が小さくて手順が決まらないときは、取れるペアを添えて guess と答える', () => {
         const hint = suggest(createGame({ seed: 31, layout: 'turtle' }), { maxNodes: 1 });
         expect(hint.kind).toBe('guess');
+        expect(hint.undo).toBeNull();
         expect(applyCommand(createGame({ seed: 31, layout: 'turtle' }), hint.command).ok).toBe(true);
     });
 
