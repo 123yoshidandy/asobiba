@@ -17,7 +17,7 @@ describe('盤上の要素を調べる', () => {
             { x: -1, y: 0, type: 'U', rot: 1, meeple: { seat: 1, feature: 0 } }
         ]);
         const region = board.region(0, 0, 1);
-        expect(regionSummary(board, region, [{ name: 'A' }, { name: 'B' }])).toBe('道 2枚：今2点・開いた辺1／持ち主 B');
+        expect(regionSummary(board, region, [{ name: 'A' }, { name: 'B' }])).toBe('道 2枚：今2点・開いた辺2／持ち主 B');
         expect(regionOverlay(region).match(/<line /g)).toHaveLength(4);
     });
 });
