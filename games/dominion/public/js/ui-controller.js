@@ -338,6 +338,7 @@ class UIController {
         this.soundView = null;
         this.picked = null;
         this.elements.buyBar.hidden = true;
+        this.modal?.dropPeek();
     }
     
     // ゲーム画面を更新（ゲームの状態が変わるたびに呼ばれる）
@@ -357,6 +358,7 @@ class UIController {
         this.markHint(view);
         this.renderBuyBar(view);
         this.syncLogs(view);
+        if (!view.prompt || view.prompt.waiting) this.modal.dropPeek();
         this.syncPrompt(view);
         this.syncResult(view);
         this.eventHandler.endTurnIfNoBuysLeft(view);
