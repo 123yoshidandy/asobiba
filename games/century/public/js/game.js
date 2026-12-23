@@ -37,6 +37,9 @@ const MAX_EVENTS = 120;
 
 export const total = (spices) => spices.reduce((s, n) => s + n, 0);
 export const spiceText = (spices) => spices.map((n, i) => SPICE_NAMES[i].repeat(n)).join('') || 'なし';
+// 記録に書く商人カードの中身
+export const merchantText = (card) => (card.kind === 'produce' ? `${spiceText(card.out)}を得る`
+    : card.kind === 'trade' ? `${spiceText(card.in)}→${spiceText(card.out)}の交換` : `格上げ${card.upgrades}回`);
 const isInt = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 const canPay = (have, cost) => cost.every((n, i) => have[i] >= n);
 
@@ -174,7 +177,7 @@ export default class Game {
         player.hand.push(taken.card);
         if (this.deck.length > 0) this.market.push({ card: this.deck.shift(), spices: [0, 0, 0, 0] });
         this.emit({ type: 'acquire', seat, index, card: taken.card, pay: [...pay], gained: [...taken.spices] });
-        this.log(`${player.name}が商人カードを取りました${total(taken.spices) ? `（${spiceText(taken.spices)}も）` : ''}`);
+        this.log(`${player.name}が商人カード（${merchantText(MERCHANTS[taken.card])}）を取りました${total(taken.spices) ? `（${spiceText(taken.spices)}も）` : ''}`);
         return true;
     }
 

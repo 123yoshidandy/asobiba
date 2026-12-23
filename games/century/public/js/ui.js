@@ -28,6 +28,7 @@ import { cpuLevelSetting } from './cpu-levels.js';
 const GAME = 'century';
 const SETTINGS_KEY = 'century.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
+const REST_GUARD_MS = 450; // 「×」の二度押しで、同じ所に出る「休む」を押さないように待つ
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -73,6 +74,7 @@ export default class UI {
         this.lastSeq = 0;
         this.cancelResult = null; // 結果を出す待ちの取り消し（再戦などで古い対戦の結果が出ないようにする）
         this.resultShown = false;
+        this.restGuardUntil = 0; // これより前に指やマウスで押した「休む」は受け付けない（performance.now の時刻）
         this.clearSelection();
         this.bindStatic();
         // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
@@ -299,7 +301,13 @@ export default class UI {
         });
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
-            if (button && !button.disabled) this.act(button.dataset.act);
+            if (!button || button.disabled) return;
+            const act = button.dataset.act;
+            // キーボードからの操作（detail が 0）は、二度押しにならないので待たせない
+            if (act === 'rest' && event.detail > 0 && performance.now() < this.restGuardUntil) return;
+            if (act === 'cancel') this.restGuardUntil = performance.now() + REST_GUARD_MS;
+            if (act === 'log') return $('#open-log').click();
+            this.act(act);
         });
 
         // 長押しでメニューが出ないようにする
@@ -649,7 +657,11 @@ export default class UI {
             html = `<span class="act-label muted">カードを選ぶ</span>
                 <button class="btn small secondary" data-act="rest" ${me.played.length ? '' : 'disabled'}>休む${me.played.length ? `（${me.played.length}枚戻す）` : ''}</button>`;
         } else {
-            html = `<span class="act-log">${escapeHtml(view.logs.at(-1) ?? '')}</span>`;
+            // 自分の前の番より後の行（多くても3行）。押すと記録が開く
+            const mineAt = view.logs.findLastIndex(text => text.startsWith(`${me.name}が`));
+            const since = view.logs.slice(mineAt + 1).slice(-3);
+            const lines = since.length ? since : view.logs.slice(-1);
+            html = `<button type="button" class="act-log" data-act="log">${lines.map(text => `<span>${escapeHtml(text)}</span>`).join('')}</button>`;
         }
         $('#actions').innerHTML = html;
         if (this.hint && this.hint.key === this.lastSeq) $(`#actions [data-act="${this.hint.act}"]`)?.classList.add('recommended');
