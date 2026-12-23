@@ -129,7 +129,7 @@ export default class BoardView {
             const g = svgEl('g', { class: 'bust-mark' });
             g.innerHTML = `<path d="M${x - 9} ${y - 9}l18 18M${x + 9} ${y - 9}l-18 18"/>`;
             this.layers.fx.appendChild(g);
-            setTimeout(() => g.remove(), Motion.ms(1400));
+            setTimeout(() => g.remove(), 1400); // 「動きを減らす」でも、印は読めるだけ出す
         });
     }
 
@@ -140,6 +140,6 @@ export default class BoardView {
             width: COL_W - 2, height: COLUMN_LENGTH[col] * CELL_H, rx: 7
         });
         this.layers.fx.appendChild(g);
-        setTimeout(() => g.remove(), Motion.ms(1600));
+        setTimeout(() => g.remove(), 1600);
     }
 }
