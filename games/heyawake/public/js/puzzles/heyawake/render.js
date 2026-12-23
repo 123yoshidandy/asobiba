@@ -20,6 +20,7 @@ const CSS = `
 .hey .cell.selected { stroke: var(--accent); stroke-width: 3.4; }
 .hey .cell.recommended { stroke: var(--hint); stroke-width: 3.6; fill: var(--hint-fill); }
 .hey .cell.black.recommended { fill: var(--ink); }
+.hey .cell.why { stroke: var(--hint); stroke-width: 3; stroke-dasharray: 3 3; }
 .hey .cell.error { stroke: var(--error); stroke-width: 3; stroke-dasharray: 5 3; }
 .hey .walls { fill: none; stroke: var(--ink); stroke-width: 2.8; stroke-linecap: square; pointer-events: none; }
 .hey text { dominant-baseline: central; font-variant-numeric: tabular-nums; pointer-events: none; transform-box: fill-box; transform-origin: center; }
@@ -106,12 +107,14 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const paint = () => {
         const marks = state.marks;
         const errors = new Set(decoration.errors ?? []);
-        const lit = new Set(decoration.highlight ?? []);
+        const lit = new Set((decoration.highlight ?? []).filter(x => typeof x === 'number'));
+        const why = new Set((decoration.highlight ?? []).flatMap(x => (typeof x === 'number' ? [] : [x.why])));
         for (let i = 0; i < n; i++) {
             const black = marks[i] === 1;
             rects[i].classList.toggle('black', black);
             rects[i].classList.toggle('selected', i === selected && !lit.has(i));
             rects[i].classList.toggle('recommended', lit.has(i));
+            rects[i].classList.toggle('why', why.has(i));
             rects[i].classList.toggle('error', errors.has(i));
             dots[i].style.display = marks[i] === 2 ? '' : 'none';
             bangs[i].style.display = errors.has(i) ? '' : 'none';
@@ -119,7 +122,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         }
         for (const { room, first, text } of clues) {
             const count = rooms[room].cells.reduce((sum, c) => sum + (marks[c] === 1 ? 1 : 0), 0);
-            text.classList.toggle('met', rooms[room].n > 0 && count === rooms[room].n);
+            text.classList.toggle('met', count === rooms[room].n);
             text.classList.toggle('over', count > rooms[room].n);
             text.classList.toggle('on-black', marks[first] === 1);
         }
