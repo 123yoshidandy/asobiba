@@ -2,18 +2,16 @@
 // test/golden.json の組を、ブラウザの中で battle.js から流し、最後の状態のハッシュと勝者を比べる
 // 画面を配るサーバーと Chrome は、空いているポートで立てて、終わったら止める（8080 は使わない）
 // 使い方: npm run check:browser -w games/third-force
-import http from 'node:http';
 import net from 'node:net';
-import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
-import { join, extname, dirname } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launchChrome } from 'netplay-kit/tools/chrome.mjs';
+import { fileIn, startStaticServer } from '../../../scripts/lib/static-server.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const publicDir = join(root, 'public');
 const golden = JSON.parse(readFileSync(join(root, 'test', 'golden.json'), 'utf8'));
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
-
 const freePort = () => new Promise((resolve, reject) => {
     const server = net.createServer();
     server.once('error', reject);
@@ -25,14 +23,7 @@ const freePort = () => new Promise((resolve, reject) => {
 
 const webPort = await freePort();
 const chromePort = await freePort();
-const web = http.createServer((request, response) => {
-    let file = join(publicDir, decodeURIComponent(new URL(request.url, 'http://localhost').pathname));
-    if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
-    if (!file.startsWith(publicDir) || !existsSync(file)) return response.writeHead(404).end();
-    response.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' });
-    createReadStream(file).pipe(response);
-});
-await new Promise((resolve) => web.listen(webPort, '127.0.0.1', resolve));
+const web = await startStaticServer((pathname) => fileIn(publicDir, pathname), { port: webPort });
 
 let chrome;
 let failed = 0;

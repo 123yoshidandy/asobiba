@@ -10,11 +10,10 @@
 //   A・B の両方の結果と、互いの勝ち負けが入ったかを確かめる
 // - 結果は「OK／NG 項目」で出し、NG があれば終了コード1。画面の PNG は --shots のフォルダ（省くと一時フォルダ）に置く
 // - ページの大きさは、ゲームの向きに合わせて layout-check と同じスマホの大きさにする（横のゲームは 844×390）
-import http from 'node:http';
 import net from 'node:net';
 import { publicDirOf as gamePublicDir } from './lib/games.mjs';
-import { existsSync, statSync, createReadStream, readdirSync, readFileSync, mkdirSync, mkdtempSync } from 'node:fs';
-import { join, dirname, extname, sep } from 'node:path';
+import { existsSync, readdirSync, readFileSync, mkdirSync, mkdtempSync } from 'node:fs';
+import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { launchChrome, createChecklist } from 'netplay-kit/tools/chrome.mjs';
@@ -22,15 +21,10 @@ import { startMultiDevServer } from 'netplay-kit/server/dev-server.js';
 import { createMovePicker } from 'test-kit/picker.js';
 import { SIZES, phoneSize } from './layout-check-rules.mjs';
 import { loadDefinition } from './dev-online.mjs';
+import { fileIn, startStaticServer } from './lib/static-server.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const AVOID_PORTS = [8080]; // ユーザーが自分で使う
-const TYPES = {
-    '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
-    '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2',
-    '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav'
-};
-
 export function parseArgs(argv) {
     const args = { game: null, moves: 6, shots: null, finish: false };
     const rest = [...argv];
@@ -110,27 +104,6 @@ export async function createE2EPicker(definition, publicDir) {
     };
 }
 
-// 画面を配る（publicDir の中だけ。手元の試験用なので、ループバックだけで待ち受ける）
-function serveStatic(publicDir, port) {
-    const server = http.createServer((request, response) => {
-        let file;
-        try {
-            file = join(publicDir, decodeURIComponent(new URL(request.url, 'http://localhost').pathname));
-        } catch {
-            response.writeHead(400).end(); // 不正な % など
-            return;
-        }
-        if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
-        if ((file !== publicDir && !file.startsWith(publicDir + sep)) || !existsSync(file)) {
-            response.writeHead(404).end();
-            return;
-        }
-        response.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' });
-        createReadStream(file).pipe(response);
-    });
-    return new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve(server)));
-}
-
 // ページの中の、捕まえられなかった例外を集める（コンソールに出ない分）
 const COLLECT_ERRORS = 'window.__errs=[];addEventListener("error",e=>__errs.push(String(e.message)));'
     + 'addEventListener("unhandledrejection",e=>__errs.push(String(e.reason&&e.reason.message||e.reason)));';
@@ -159,7 +132,7 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
 
     const viewport = viewportOf(game);
     const [wsPort, webPort, chromePort] = await freePorts(3);
-    const web = await serveStatic(publicDir, webPort);
+    const web = await startStaticServer((pathname) => fileIn(publicDir, pathname), { port: webPort });
     const dev = startMultiDevServer({ load: loadDefinition, port: wsPort, log: () => {} });
     await new Promise((resolve) => dev.server.once('listening', resolve));
 

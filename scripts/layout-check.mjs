@@ -13,14 +13,14 @@
 //   node scripts/layout-check.mjs --site _site --portal-only  一覧ページだけ
 //   node scripts/layout-check.mjs --report <フォルダ>      分けて流した results.json を集めて、表を出す
 // 結果は --out のフォルダ（省くと一時フォルダ）の results.json・results.md と、失敗した画面の PNG。失敗があれば終了コード1
-import { readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync, mkdtempSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { createServer } from 'node:net';
-import http from 'node:http';
-import { join, dirname, extname, resolve, sep } from 'node:path';
+import { join, dirname, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { launchChrome } from '../packages/netplay-kit/tools/chrome.mjs';
 import { listGames, publicDirOf } from './lib/games.mjs';
+import { startStaticServer } from './lib/static-server.mjs';
 import {
     SIZES, parseArgs, sizeNames, primaryOrientation, isInfoOnly, shardGames, evaluateTitle, evaluatePlay, evaluateAudio,
     resultStatus, issue, formatMarkdown, summarize, KINDS
@@ -79,14 +79,6 @@ export function gameConfig(game) {
 
 // ---- 配信（本番の GitHub Pages と同じ形：/<ゲーム>/ に、公開するファイルを置く）
 
-const MIME = {
-    '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
-    '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
-    '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif',
-    '.ico': 'image/x-icon', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.wav': 'audio/wav',
-    '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.txt': 'text/plain; charset=utf-8'
-};
-
 // site を渡すと、そのフォルダ（_site/）をそのまま配る。省くと games/ から build-site.mjs と同じ選び方で配る
 function resolveFile(pathname, site) {
     const parts = decodeURIComponent(pathname).split('/').filter(Boolean);
@@ -99,32 +91,8 @@ function resolveFile(pathname, site) {
     return join(publicDir(game), ...rest);
 }
 
-function startServer(site) {
-    const server = http.createServer((request, response) => {
-        const { pathname } = new URL(request.url, 'http://localhost');
-        let file = resolveFile(pathname, site);
-        if (file && existsSync(file) && statSync(file).isDirectory()) {
-            if (!pathname.endsWith('/')) {
-                response.writeHead(301, { Location: `${pathname}/` });
-                response.end();
-                return;
-            }
-            file = join(file, 'index.html');
-        }
-        if (!file || !existsSync(file)) {
-            response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-            response.end('not found');
-            return;
-        }
-        response.writeHead(200, { 'Content-Type': MIME[extname(file).toLowerCase()] ?? 'application/octet-stream', 'Cache-Control': 'no-store' });
-        response.end(readFileSync(file));
-    });
-    // ポートは OS に選ばせる（ほかのセッションの配信や、8080 とぶつからない）
-    return new Promise((resolve, reject) => {
-        server.once('error', reject);
-        server.listen(0, '127.0.0.1', () => resolve(server));
-    });
-}
+// ポートは OS に選ばせる（ほかのセッションの配信や、8080 とぶつからない）
+const startServer = (site) => startStaticServer((pathname) => resolveFile(pathname, site));
 
 // 空いているポートを OS に選ばせる（Chrome のデバッグ用。launchChrome は使われているポートを断る）
 const freePort = () => new Promise((resolve, reject) => {
