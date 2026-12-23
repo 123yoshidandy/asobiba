@@ -29,6 +29,20 @@
     const SESSION_TOUCH_MS = 60 * 60 * 1000;         // 部屋にいる間は、これだけ経つたびに保存した時刻を更新する（遊び続けている部屋の参加情報を期限で捨てないため）
     const SHARED_SESSION_KEY_PREFIX = 'netplay.session.'; // 参加情報は全ゲームで共有する（部屋番号ごと。ゲームを変えたあと、別のゲームの画面でも同じ席に戻れるように）
 
+    // 退出せずに閉じた部屋の、期限の切れた共有の参加情報をまとめて消す（番号をもう一度読むまで残り続けないように）
+    function purgeSharedSessions() {
+        try {
+            const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
+                .filter(key => key?.startsWith(SHARED_SESSION_KEY_PREFIX));
+            keys.forEach(key => {
+                const savedAt = JSON.parse(localStorage.getItem(key) || 'null')?.savedAt;
+                if (typeof savedAt === 'number' && Date.now() - savedAt > SESSION_MAX_AGE_MS) localStorage.removeItem(key);
+            });
+        } catch {
+            // 読めない保存は、そのままにする
+        }
+    }
+
     class NetplayClient {
         // serverUrl: 接続先（NetplayClient.resolveServerUrl で決めるとよい）
         // storageKey: 参加情報を保存する localStorage のキー（ゲームごとに変える）
@@ -48,6 +62,7 @@
             this.roomParam = roomParam;
             this.keepParams = keepParams;    // 招待URLに残す項目（接続先の ?server= など）
 
+            purgeSharedSessions();
             this.listeners = new Map();
             this.socket = null;
             this.session = this.loadSession(); // { roomCode, token, seat, name, spectator }
@@ -85,13 +100,27 @@
 
         // 手元のページか（localhost・127.0.0.1・file:）。接続先を決める画面側の部品は、みなこの判定を使う
         static isLocalPage() {
-            return typeof location !== 'undefined' && ['localhost', '127.0.0.1'].includes(location.hostname) || location.protocol === 'file:';
+            return typeof location !== 'undefined' && (['localhost', '127.0.0.1'].includes(location.hostname) || location.protocol === 'file:');
         }
 
-        // ?server=wss://... で接続先を変えられる。手元（localhost）で開いたときはテスト用サーバーにつなぐ
+        // URL の ?server=・?stats= で指定した接続先。手元のページではどこでも、公開のページでは手元（localhost・127.0.0.1）のサーバーだけを受け付ける
+        // （公開のページのリンクで、よそのサーバーの部屋や記録を見せられないように）。なければ・受け付けなければ null
+        static overrideParam(name) {
+            if (typeof location === 'undefined') return null;
+            const value = new URLSearchParams(location.search).get(name);
+            if (!value) return null;
+            if (NetplayClient.isLocalPage()) return value;
+            try {
+                return ['localhost', '127.0.0.1'].includes(new URL(value).hostname) ? value : null;
+            } catch {
+                return null;
+            }
+        }
+
+        // ?server=ws://... で接続先を変えられる（公開のページでは手元のサーバーだけ）。手元（localhost）で開いたときはテスト用サーバーにつなぐ
         static resolveServerUrl({ deployed, local = 'ws://localhost:8787' }) {
             if (typeof location === 'undefined') return deployed;
-            const override = new URLSearchParams(location.search).get('server');
+            const override = NetplayClient.overrideParam('server');
             if (override) return override;
             if (NetplayClient.isLocalPage()) return local;
             return deployed;
@@ -483,7 +512,11 @@
                 return;
             }
             // 操作ごとに別の Lambda が送るので、届く順は入れ替わりうる。前に受け取ったものより古い版の lobby・state は捨てる
-            if (this.isStale(message)) return;
+            if (this.isStale(message)) {
+                // 盤面は捨てるが、その版で増えた logs・events（history に挙がった配列）は取り込めるように知らせる
+                if (message.type === 'state' && message.history?.length) this.emit('staleState', message);
+                return;
+            }
             if (['lobby', 'state'].includes(message.type)) this.scheduleSync();
             switch (message.type) {
                 case 'joined':

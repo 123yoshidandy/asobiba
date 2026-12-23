@@ -251,6 +251,53 @@ describe('NetplayClient の届く順番', () => {
         net.close();
     });
 
+    it('捨てる古い版の state に history があれば、staleState で知らせる（#194）', () => {
+        const net = new NetplayClient({ storageKey: 'test.stale' });
+        const stale = [];
+        net.on('staleState', message => stale.push(message.version));
+        net.receive({ type: 'state', matchId: 1, view: {}, version: 5 });
+        net.receive({ type: 'state', matchId: 1, view: {}, version: 3 });
+        net.receive({ type: 'state', matchId: 1, view: {}, history: ['logs'], since: 1, version: 4 });
+        expect(stale).toEqual([4]);
+        net.close();
+    });
+
+    it('公開したページの ?server= は、手元のサーバーしか使わない（#196）', () => {
+        const before = globalThis.location;
+        try {
+            globalThis.location = new URL('https://example.github.io/azul/?server=wss%3A%2F%2Fevil.example');
+            expect(NetplayClient.resolveServerUrl({ deployed: 'wss://real.example' })).toBe('wss://real.example');
+            globalThis.location = new URL('https://example.github.io/azul/?server=ws%3A%2F%2F127.0.0.1%3A9000');
+            expect(NetplayClient.resolveServerUrl({ deployed: 'wss://real.example' })).toBe('ws://127.0.0.1:9000');
+            globalThis.location = undefined;
+            expect(NetplayClient.isLocalPage()).toBe(false);
+        } finally {
+            globalThis.location = before;
+        }
+    });
+
+    it('期限の切れた共有の参加情報は、起動時にまとめて消す（#199）', () => {
+        const before = globalThis.localStorage;
+        const memory = new Map([
+            ['netplay.session.1111', JSON.stringify({ roomCode: '1111', token: 'a', savedAt: 1 })],
+            ['netplay.session.2222', JSON.stringify({ roomCode: '2222', token: 'b', savedAt: Date.now() })],
+            ['netplay.name', 'あお']
+        ]);
+        globalThis.localStorage = {
+            get length() { return memory.size; },
+            key: (index) => [...memory.keys()][index] ?? null,
+            getItem: (key) => memory.get(key) ?? null,
+            setItem: (key, value) => memory.set(key, String(value)),
+            removeItem: (key) => memory.delete(key)
+        };
+        try {
+            new NetplayClient({ storageKey: 'test.purge' }).close();
+            expect([...memory.keys()]).toEqual(['netplay.session.2222', 'netplay.name']);
+        } finally {
+            globalThis.localStorage = before;
+        }
+    });
+
     it('cpuStepDelayMs に関数を渡すと、CPU の手ごとに間を変えられる（1手に1回だけ呼ぶ）', async () => {
         const calls = [];
         const net = new NetplayClient({

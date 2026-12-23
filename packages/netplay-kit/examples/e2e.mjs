@@ -44,8 +44,8 @@ try {
     check.ok('A: 部屋を作り、URL に部屋番号が入る', (await a.eval('location.search')).includes(`room=${code}`), code);
 
     await b.eval(`document.getElementById('find').click(); true`);
-    await b.waitFor(`document.getElementById('rooms').textContent === '待っている部屋はありません'`);
-    check.ok('B: 公開にしていない部屋は、公開の部屋の一覧に出ない', true);
+    await b.waitFor(`document.querySelectorAll('#rooms button').length > 0`);
+    check.ok('B: A の部屋が一覧に出る', await b.eval(roomList) === 'あおの部屋（1/2人）', await b.eval(roomList));
 
     await b.goto(`http://127.0.0.1:${WEB_PORT}${page}&room=${code}`, { ready: 'window.net' });
     await b.eval(`document.getElementById('name').value = 'みどり'; document.getElementById('join').click(); true`);

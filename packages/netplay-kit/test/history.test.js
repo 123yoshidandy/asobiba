@@ -103,11 +103,24 @@ describe('createViewHistory（画面側で記録をためる）', () => {
         expect(view.events).toEqual([{ type: 'flip' }]);
     });
 
-    it('前の記録とつながらない範囲（再接続の送り直しなど）は、その範囲から始め直す', () => {
+    it('間の版が届いていなくても、ためた分は残して続ける（届いていない分は詰めて返す）', () => {
         const history = createViewHistory();
         history.apply(state({ since: null }, { logs: ['a'] }));
-        expect(history.apply(state({ since: 10, history: ['logs'] }, { logs: ['k', 'l'] })).logs).toEqual(['k', 'l']);
-        expect(history.apply(state({ since: 12, history: ['logs'] }, { logs: ['m'] })).logs).toEqual(['k', 'l', 'm']);
+        expect(history.apply(state({ since: 10, history: ['logs'] }, { logs: ['k', 'l'] })).logs).toEqual(['a', 'k', 'l']);
+        expect(history.apply(state({ since: 12, history: ['logs'] }, { logs: ['m'] })).logs).toEqual(['a', 'k', 'l', 'm']);
+    });
+
+    it('順が入れ替わって後から届いた古い版の分は、抜けた所を埋める（#194）', () => {
+        const history = createViewHistory();
+        history.apply(state({ since: null }, { logs: ['1', '2', '3'] }));
+        expect(history.apply(state({ since: 4, history: ['logs'] }, { logs: ['5'] })).logs).toEqual(['1', '2', '3', '5']);
+        history.backfill(state({ since: 3, history: ['logs'] }, { logs: ['4'] }));
+        expect(history.apply(state({ since: 5, history: ['logs'] }, { logs: ['6'] })).logs).toEqual(['1', '2', '3', '4', '5', '6']);
+        // 番号のある記録は、手元にない番号だけを足す。別の対戦の古い版は捨てる
+        history.apply(state({ since: 3, history: ['events'] }, { events: [{ seq: 1 }, { seq: 3, v: 'new' }] }));
+        history.backfill(state({ since: 1, history: ['events'] }, { events: [{ seq: 2 }, { seq: 3, v: 'old' }] }));
+        history.backfill({ ...state({ since: 0, history: ['events'] }, { events: [{ seq: 9 }] }), matchId: 'other' });
+        expect(history.apply(state({ since: 4, history: ['events'] }, { events: [] })).events).toEqual([{ seq: 1 }, { seq: 2 }, { seq: 3, v: 'new' }]);
     });
 
     it('届いたビューは書き換えない', () => {
