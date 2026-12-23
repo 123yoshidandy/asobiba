@@ -7,14 +7,14 @@
  * - 5つ並んだら、並んだ石を金の輪で光らせて知らせる
  */
 
-import { BLACK, WHITE, colorOf, rotated, inverseDir, movedTo, fiveLines, QUAD_NAMES, DIR_NAMES } from './rules.js';
+import { BLACK, WHITE, QUAD_CELLS, colorOf, rotated, inverseDir, movedTo, fiveLines, QUAD_NAMES, DIR_NAMES } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, stoneSvg, COLOR_NAME } from './art.js';
-import { boardSvg } from './board-svg.js';
+import { boardSvg, centerOf } from './board-svg.js';
 import { pic } from './help-pictures.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -262,6 +262,8 @@ class UI {
         const board = $('#board');
         board.addEventListener('click', (event) => {
             const turn = event.target.closest('.turn-btn');
+            // 押したまま指を外して離したときは、決めない（キーボードの click は detail が 0）
+            if (turn && event.detail > 0 && this.tapCancelled) return;
             if (turn) return this.onTurn(Number(turn.dataset.quad), turn.dataset.dir);
             const cell = event.target.closest('[data-sq]');
             if (cell) this.onCell(Number(cell.dataset.sq));
@@ -276,6 +278,22 @@ class UI {
         board.addEventListener('pointerout', (event) => preview(event, false));
         board.addEventListener('focusin', (event) => preview(event, true));
         board.addEventListener('focusout', (event) => preview(event, false));
+        // 押している間だけ、回した先の石の並びを薄く見せる
+        let pressed = null;
+        board.addEventListener('pointerdown', (event) => {
+            pressed = event.target.closest('.turn-btn');
+            this.tapCancelled = false;
+            if (pressed) this.showTurnPreview(Number(pressed.dataset.quad), pressed.dataset.dir);
+        });
+        const release = (event) => {
+            if (!pressed) return;
+            const at = event.type === 'pointerup' ? document.elementFromPoint(event.clientX, event.clientY)?.closest('.turn-btn') : null;
+            this.tapCancelled = at !== pressed;
+            pressed = null;
+            this.clearTurnPreview();
+        };
+        document.addEventListener('pointerup', release);
+        document.addEventListener('pointercancel', release);
     }
 
     // ---- 操作 ----
@@ -297,6 +315,27 @@ class UI {
         this.pending = this.pending === sq ? null : sq;
         music.play('select');
         this.render();
+    }
+
+    showTurnPreview(quad, dir) {
+        const svg = $('#board .pgboard');
+        if (!svg || !this.myTurn() || this.pending === null) return;
+        const view = this.view;
+        const board = [...view.board];
+        board[this.pending] = colorOf(view.current, view.firstSeat ?? 0);
+        const after = rotated(board, quad, dir);
+        const stones = QUAD_CELLS[quad].filter(sq => after[sq]).map(sq => {
+            const [x, y] = centerOf(sq);
+            return `<use href="#d-${after[sq] === BLACK ? 'black' : 'white'}" x="${x - 0.4}" y="${y - 0.4}" width=".8" height=".8"/>`;
+        }).join('');
+        this.clearTurnPreview();
+        svg.querySelector(`.quad[data-quad="${quad}"]`)?.classList.add('previewing');
+        svg.insertAdjacentHTML('beforeend', `<g class="turn-preview">${stones}</g>`);
+    }
+
+    clearTurnPreview() {
+        $('#board .turn-preview')?.remove();
+        $('#board .quad.previewing')?.classList.remove('previewing');
     }
 
     // (2) 回す小盤と向きを決めて、1手として送る
@@ -395,7 +434,8 @@ class UI {
         this.renderPlayers(view);
         this.renderStatus(view);
         this.renderBoard(view);
-        $('#undo').disabled = !view.canUndo || this.busy;
+        $('#undo').disabled = !view.canUndo;
+        $('#hint').disabled = false;
         // ヒントと「一手戻す」はローカル対戦だけ
         $('#undo').hidden = Boolean(this.controller.isOnline);
         $('#hint').hidden = Boolean(this.controller.isOnline) || view.over;
@@ -454,7 +494,10 @@ class UI {
         if (!view.over) {
             const mine = view.myTurn;
             const who = this.hotseat(view) ? `${this.nameOf(view.current)}：` : '';
-            if (mine) text = this.pending === null ? `${who}① 石を置くマスを選んでください` : `${who}② 回す小盤と向きを選んでください`;
+            // 相手の回し方は、動きを見逃しても分かるように添える
+            const last = view.lastMove;
+            const turned = last ? `（相手は${QUAD_NAMES[last.quad]}を${DIR_NAMES[last.dir]}）` : '';
+            if (mine) text = this.pending === null ? `${who}① 置くマスを選んでください${turned}` : `${who}② 回す小盤と向きを選んでください`;
             else text = view.players[view.current].isCPU ? 'CPU が考えています' : `${this.nameOf(view.current)}の番です`;
         }
         $('#status').textContent = text;
@@ -522,6 +565,9 @@ class UI {
     animateMove(move, view, skip) {
         this.clearBusy();
         this.busy = true;
+        // 動きが終わるまで、待ったとヒントは押せない
+        $('#undo').disabled = true;
+        $('#hint').disabled = true;
         // 回す前の盤（石を置いただけの盤）：今の盤の、回した小盤を逆に回して戻す
         const before = rotated(view.board, move.quad, inverseDir(move.dir));
         this.busyBoard = before;
@@ -573,7 +619,12 @@ class UI {
                 : v.winner === v.you ? 'あなたの勝ち' : this.controller?.isOnline ? `${this.nameOf(v.winner)}の勝ち` : 'CPU の勝ち';
             $('#result-title').textContent = title;
             const line = v.winLines.find(l => l.color === winnerColor);
-            $('#result-text').innerHTML = `<span class="score">${stoneSvg(winnerColor)}${line ? line.cells.length : 5}個の石が一列に並んだ</span>`;
+            let why = `${line ? line.cells.length : 5}個の石が一列に並んだ`;
+            if (v.byRotation) {
+                const mover = v.lastMove.seat;
+                why = !twoPlayers && mover === v.you ? '自分の回した小盤で、相手の5つ並びができた' : `${escapeHtml(this.nameOf(mover))}の回した小盤で、5つ並びができた`;
+            }
+            $('#result-text').innerHTML = `<span class="score">${stoneSvg(winnerColor)}${why}</span>`;
         }
         $('#result').showModal();
     }

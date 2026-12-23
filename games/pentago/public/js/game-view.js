@@ -24,6 +24,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         winner: game.winner,
         draw: !!game.draw,
         winLines: game.winLines.map(l => ({ color: l.color, cells: [...l.cells] })),
+        byRotation: game.wonByRotation(),
         over,
         logs: game.logs.slice(Math.max(0, since - (game.logDropped || 0))),
         logCount: (game.logDropped || 0) + game.logs.length,
