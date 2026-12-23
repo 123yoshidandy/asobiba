@@ -20,8 +20,8 @@
 const CACHE_PREFIX = CACHE.replace(/\d+$/, '');
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 const NAVIGATE_TIMEOUT_MS = 4000;
-// このゲームのトップのページの URL（どちらで開いても同じ中身）
-const HOME_URLS = ['./', 'index.html'].map(path => new URL(path, self.location).href);
+// このゲームのトップのページの URL（どちらで開いても同じ中身）。読み込みだけを確かめる道具には URL がないので、使うときに作る
+const homeUrls = () => ['./', 'index.html'].map(path => new URL(path, self.location).href);
 const isPage = url => url.origin === self.location.origin && (url.pathname.endsWith('/') || url.pathname.endsWith('.html'));
 // キャッシュに入れる名前。ページは ? 以降を外す
 const cacheKey = url => (isPage(url) ? url.origin + url.pathname : url.href);
@@ -101,6 +101,7 @@ function networkFirst(event, keys, tooLate = () => false) {
 
 function openPage(event, url) {
     const key = cacheKey(url);
+    const home = homeUrls();
     const cached = fromCache(key).then(hit => hit || caches.match('index.html'));
     const useCached = hit => {
         if (event.resultingClientId) savedClients.add(event.resultingClientId);
@@ -110,7 +111,7 @@ function openPage(event, url) {
     let arrived = false;
     let gaveUp = false;
     // 間に合わなかったページは、キャッシュに入れない（次につながらないとき、新しい HTML と古い JS が混ざるため）
-    const network = networkFirst(event, HOME_URLS.includes(key) ? HOME_URLS : [key], () => gaveUp);
+    const network = networkFirst(event, home.includes(key) ? home : [key], () => gaveUp);
     const settle = () => { arrived = true; if (timer !== null) clearTimeout(timer); };
     network.then(settle, settle);
     const offline = () => cached.then(hit => (hit ? useCached(hit) : Response.error()));
