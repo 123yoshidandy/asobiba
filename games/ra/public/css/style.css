@@ -343,3 +343,7 @@ dialog h2:focus-visible { outline: none; }
 /* 結果の窓の3つのボタンは、狭い画面でも1段に収める */
 #result .buttons { gap: 8px; }
 #result .buttons .btn { flex: 1 1 0; min-width: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+
+#result-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; }
+#result-body summary { margin: 8px 0 2px; font-size: 13px; font-weight: 800; color: var(--gold); cursor: pointer; }
+.score-note { margin: 4px 0 0; font-size: 11px; color: var(--muted); }
