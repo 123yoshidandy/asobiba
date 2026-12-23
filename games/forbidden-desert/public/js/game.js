@@ -269,9 +269,13 @@ export default class Game {
             return me.gear.includes(c.card) ? null : 'その装備は持っていません';
         }
         if (c.type === 'gear') return this.gearError(seat, c);
+        // 離陸は行動を使わないので、嵐の段階でも受ける（4回目の行動で条件がそろうと、すぐ嵐に移るため）
+        if (c.type === 'launch') {
+            if (this.phase !== 'actions' && this.phase !== 'storm') return '今は行動できません';
+            return this.launchReady() ? null : '全員が部品を持って発射台に集まる必要があります';
+        }
         if (this.phase !== 'actions') return '今は行動できません';
         if (c.type === 'pass') return null;
-        if (c.type === 'launch') return this.launchReady() ? null : '全員が部品を持って発射台に集まる必要があります';
         if (this.actionsLeft <= 0) return '行動が残っていません';
         switch (c.type) {
             case 'move': {

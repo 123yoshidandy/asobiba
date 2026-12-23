@@ -131,7 +131,7 @@ export default class LocalGameController {
     scheduleStorm() {
         this.cancelStorm?.();
         const g = this.game;
-        if (g.isOver() || g.phase !== 'storm' || !this.canControl(g.current) || g.players[g.current].isCPU) return;
+        if (g.isOver() || g.phase !== 'storm' || !this.canControl(g.current) || g.players[g.current].isCPU || g.launchReady()) return;
         this.cancelStorm = Motion.afterIdle(() => {
             if (this.game.phase === 'storm' && !this.game.isOver()) this.send(this.game.current, { type: 'storm' });
         }, STORM_DELAY_MS);

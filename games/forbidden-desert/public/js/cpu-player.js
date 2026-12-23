@@ -375,10 +375,11 @@ function freeCommand(game, seat, { offTurn = false } = {}) {
 // ---- 手を選ぶ ----
 
 function chooseCommand(game, seat) {
+    // 条件がそろっていたら、嵐の段階でも先へ進まずに離陸する
+    if (game.launchReady()) return { type: 'launch' };
     const free = freeCommand(game, seat);
     if (free) return free;
     if (game.phase === 'storm') return { type: 'storm' };
-    if (game.launchReady()) return { type: 'launch' };
     const me = game.players[seat];
     const route = distances(game, seat);
     const list = tasks(game, seat, route).filter(t => t.final || t.pos !== route.start);
