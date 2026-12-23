@@ -123,6 +123,9 @@ export default class UI {
         if (this.controller !== controller) this.stopGame();
         else document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
+        // オンラインの再戦は同じコントローラーで始まるので、前の対局の結果の予約をここで戻す（戻さないと、2局目の結果の窓が出ない）
+        this.cancelResult?.();
+        this.cancelResult = null;
         this.hintCommand = null;
         // ヒント（と待った）はローカル対戦だけ
         document.querySelectorAll('#hint, #undo').forEach(el => { el.hidden = Boolean(controller.isOnline); });
