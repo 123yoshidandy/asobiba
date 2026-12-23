@@ -344,3 +344,10 @@ dialog h2:focus-visible { outline: none; }
 
 /* 押し間違えないように、ドクロは花から離して置く */
 .hand-disc[data-disc="S"] { margin-left: 18px; }
+
+/* 狭い画面では、上の帯の文を2段にして切れないようにする */
+@media (max-width: 440px) {
+    .round-info { line-height: 1.2; }
+    .round-info small { display: block; }
+    .round-info .sep { display: none; }
+}

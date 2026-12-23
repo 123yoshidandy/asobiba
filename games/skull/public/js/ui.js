@@ -446,7 +446,7 @@ export default class UI {
 
     renderTop() {
         const view = this.view;
-        $('#round-info').innerHTML = `第${view.round}ラウンド<small>・伏せた札 ${view.total}枚</small>`;
+        $('#round-info').innerHTML = `第${view.round}ラウンド<small><span class="sep">・</span>伏せた札 ${view.total}枚</small>`;
     }
 
     // 伏せた札の並び（右がいちばん上）。mine なら中身を薄く見せる

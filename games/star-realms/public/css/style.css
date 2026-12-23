@@ -567,3 +567,14 @@ div.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; ma
 .card.armed { transform: translateY(-4px); outline: 3px solid var(--gold); }
 .again-label { display: flex; flex-direction: column; line-height: 1.15; }
 .again-label small { font-size: 11px; font-weight: 600; }
+
+/* 狭い縦画面では、相手の欄を2段にする（上：名前とこの番の合計、下：手札・山札・捨て札。左に権威） */
+@media (max-width: 440px) {
+    .bar .icon-btn { width: 32px; }
+    #opp-stats { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-content: center; align-items: center; gap: 0 5px; padding: 0 5px; }
+    #opp-stats .authority { grid-column: 1; grid-row: 1 / 3; }
+    #opp-stats .who { grid-column: 2; grid-row: 1; font-size: 12px; line-height: 1.3; }
+    #opp-stats .pool { grid-column: 3; grid-row: 1; font-size: 11px; }
+    #opp-stats .piles { grid-column: 2 / 4; grid-row: 2; gap: 4px; margin-left: 0; font-size: 11px; line-height: 1.3; }
+    #opp-stats .pile { gap: 1px; --ico: 12px; }
+}

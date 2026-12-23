@@ -534,3 +534,9 @@ dialog .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 
 .t-noact { position: absolute; right: 3px; bottom: 2px; padding: 0 3px; border-radius: 4px; background: rgba(60, 50, 40, .85); color: #fff; font-size: 9px; font-weight: 800; }
 #prompt-text .why { color: #b4432f; font-weight: 800; }
 #prompt-text .since { display: block; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 狭い画面では、上の帯の文を2段にして切れないようにする */
+@media (max-width: 440px) {
+    .status { flex-direction: column; align-items: center; gap: 0; font-size: 12px; line-height: 1.25; }
+    .status .sep { display: none; }
+}
