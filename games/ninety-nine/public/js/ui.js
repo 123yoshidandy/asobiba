@@ -29,6 +29,8 @@ const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const clampCount = (value) => Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, Math.round(Number(value)) || 4));
 const signed = (delta) => (delta < 0 ? `−${-delta}` : `+${delta}`);
+const SUIT_MARKS = { S: '♠', H: '♥', D: '♦', C: '♣' };
+const cardShort = (card) => `${SUIT_MARKS[card[1]]}${card[0] === 'T' ? '10' : card[0]}`;
 
 function loadSettings() {
     try {
@@ -135,8 +137,10 @@ export default class UI {
         this.couldAct = false;
         this.logLines = [];
         this.logSeen = 0;
+        this.outInfo = new Map(); // 脱落した席の、そのときの合計と手札
         this.view = this.controller.getView();
         this.collectLogs();
+        this.collectOuts();
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         const events = this.view.events;
@@ -312,6 +316,7 @@ export default class UI {
         this.view = this.controller.getView();
         this.recordLocalResult(this.view); // 勝敗は、結果の窓を待たずに記録する（窓が出る前に戻っても残る）
         this.collectLogs();
+        this.collectOuts();
         const fresh = this.view.events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = this.view.events.at(-1)?.seq ?? this.lastSeq;
         this.queue.push(...fresh);
@@ -326,10 +331,17 @@ export default class UI {
         this.logSeen = view.logCount;
     }
 
+    // 結果の窓に出すために、脱落の出来事を控える（出来事が残っていない席は、内訳を出さない）
+    collectOuts() {
+        this.view.events.filter(e => e.type === 'out' && e.reveal && e.state)
+            .forEach(e => this.outInfo.set(e.seat, { total: e.state.total, reveal: e.reveal }));
+    }
+
     // イベントを1つ再生し、間を置いて次へ。なくなったらビューにそろえる
     pump() {
         this.timer = null;
         if (!this.controller) return;
+        $('#banner').hidden = true; // 脱落の知らせは、次へ進むときに閉じる
         if (this.queue.length === 0) {
             this.display = this.fromView(this.view);
             this.render();
@@ -567,13 +579,26 @@ export default class UI {
         const count = d.players.length;
         const first = you === null ? 0 : you + 1;
         const others = Array.from({ length: you === null ? count : count - 1 }, (_, i) => d.players[(first + i) % count]);
+        const next = this.nextSeat();
         $('#seats').innerHTML = others.map(p => {
             const active = d.phase === 'play' && d.turn === p.id;
             return `<div class="seat ${active ? 'active' : ''} ${p.alive ? '' : 'out'}" data-seat="${p.id}">
-                <div class="s-head"><span class="s-name">${escapeHtml(p.name)}</span>${active ? '<span class="thinking" aria-label="考えています"><i></i><i></i><i></i></span>' : ''}</div>
+                <div class="s-head"><span class="s-name">${escapeHtml(p.name)}</span>${active ? '<span class="thinking" aria-label="考えています"><i></i><i></i><i></i></span>' : ''}${p.id === next ? '<span class="next-tag">次</span>' : ''}</div>
                 <div class="s-info">${this.infoHtml(p)}</div>
             </div>`;
         }).join('');
+    }
+
+    // 今の番の次の席（3人以上が残っているときだけ。脱落した席は飛ばす）
+    nextSeat() {
+        const d = this.display;
+        const count = d.players.length;
+        if (d.phase !== 'play' || d.turn === null || d.players.filter(p => p.alive).length < 3) return null;
+        for (let i = 1; i < count; i++) {
+            const seat = (d.turn + d.dir * i + count * i) % count;
+            if (d.players[seat].alive) return seat;
+        }
+        return null;
     }
 
     // 場：合計・山札・最後に出された札。今何をするかの案内
@@ -614,7 +639,7 @@ export default class UI {
         }
         const me = d.players[you];
         $('#me').className = `me ${d.phase === 'play' && d.turn === you ? 'active' : ''} ${me.alive ? '' : 'out'}`;
-        $('#me').innerHTML = `<span class="me-name">${escapeHtml(me.name)}</span><span class="s-info">${this.infoHtml(me)}</span>`;
+        $('#me').innerHTML = `<span class="me-name">${escapeHtml(me.name)}</span>${this.nextSeat() === you ? '<span class="next-tag">次</span>' : ''}<span class="s-info">${this.infoHtml(me)}</span>`;
     }
 
     renderHand() {
@@ -647,8 +672,10 @@ export default class UI {
                 if (options.length > 1) {
                     html = options.map(delta => `<button type="button" class="delta-btn" data-act="delta" data-delta="${delta}" aria-label="${signed(delta)}にする（合計${view.total + delta}）"><b>${signed(delta)}</b><span>合計 ${view.total + delta}</span></button>`).join('');
                 } else if (card !== null) {
-                    html = '<button class="btn primary" data-act="play">出す</button>';
+                    html = `<button class="btn primary" data-act="play">出す（合計 ${view.total + options[0]}）</button>`;
                 }
+            } else if (d.phase === 'play' && !d.players[you].alive) {
+                html = `<span class="act-label muted">脱落しました。${this.controller?.isOnline ? '残りの対戦を見ています' : '残りを早送りしています'}</span>`;
             } else if (d.phase === 'play' && d.turn !== null && d.turn !== you) {
                 html = `<span class="act-label muted">${escapeHtml(d.players[d.turn].name)}の番</span>`;
             }
@@ -682,10 +709,15 @@ export default class UI {
         $('#result-note').textContent = '最後まで脱落せずに残った人の勝ちです';
         // 順位：勝った人、あとに脱落した人の順
         const order = [winner, ...[...view.out].reverse()];
+        // 脱落した人は、そのときの合計と手札（全員に見せた札）を添える
+        const reason = (seat) => {
+            const info = this.outInfo.get(seat);
+            return info ? `<small>合計 ${info.total} で ${info.reveal.map(cardShort).join(' ')}</small>` : '';
+        };
         $('#result-list').innerHTML = order.map((seat, i) => `<li class="${i === 0 ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
                 <span class="r-place">${i + 1}位</span>
                 <span class="r-name">${seat === you ? 'あなた' : escapeHtml(players[seat].name)}</span>
-                <span class="r-score">${i === 0 ? '<b>勝ち</b>' : `<small>${view.out.indexOf(seat) + 1}番目に脱落</small>`}</span></li>`).join('');
+                <span class="r-score">${i === 0 ? '<b>勝ち</b>' : `<small>${view.out.indexOf(seat) + 1}番目に脱落</small>${reason(seat)}`}</span></li>`).join('');
         $('#result').showModal();
     }
 
