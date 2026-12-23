@@ -94,6 +94,12 @@ games/azul/
 - 先読みする CPU は、見えない情報（相手の手札・山札）を混ぜ直してから手を試し、のぞきをしない。打ち切りは時間ではなく試す数で決める（pokemon-card-game の `SIM_BUDGET`）。時間で切ると、端末の速さで手が変わり、テストで再現できない
 - オンラインで抜けた人の席は、CPU が引き継ぐ（[online.md](online.md)）
 
+### 協力（ふたりで CPU と。gomoku・connect-four・reversi）
+
+- 盤の上の色（側）は2つのまま、席を3つにする（0・1 が人、2 が相手の CPU）。options.coop が真のときだけで、対戦の記録・ビューの形は変わらない
+- current・winner・持ち時間は側で、操作と記録（commands）は席で数える。次に打つ席は turnSeat()（置くたびに 0 と 1 が交代）
+- オンラインは、部屋を人2人のままにして、相手の CPU は部屋の席にせず、定義の create でゲームに足す。記録は { coop: true, won } で、ふたりに同じ結果が付く。部品（netplay-kit）は変えていない
+
 ## ヒント（suggest）
 
 - おすすめの手は、CPU の判断と同じ関数から出す。`cpu-player.js` が `suggest(game, seat)` を export し、自分の番でなければ `null`。ヒントと CPU の判断がずれず、「ヒントの手だけを打っても最後まで進む」をテストで確かめられる
