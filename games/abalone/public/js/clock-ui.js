@@ -1,4 +1,4 @@
-// packages/clock 1.0.0 からコピーしたファイル。ここでは直さず、packages/clock で直してから同期する
+// packages/clock 1.0.1 からコピーしたファイル。ここでは直さず、packages/clock で直してから同期する
 /**
  * 持ち時間の画面（DOM を使う部分）。元は packages/clock。各ゲームの public/js/ へ写して使う（scripts/sync.mjs）
  * - paintClocks：時計の数字を描き直し、残り10秒の知らせと、オンラインの時間切れの確かめをする

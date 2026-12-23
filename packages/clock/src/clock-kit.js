@@ -201,6 +201,7 @@ export function withClockController(Base, { now = () => Date.now() } = {}) {
             this.pausedAt = null;
             this.flagTimer = null;
             this.clockStopped = false;
+            this.clockPausing = false;
             this.syncClock();
         }
 
@@ -250,8 +251,14 @@ export function withClockController(Base, { now = () => Date.now() } = {}) {
         }
 
         // アプリが隠れたら、CPU 戦の時計を止める（2人で遊ぶときと、時計なし・終わったあとは止めない）
+        // 自分の pause() の中で stop() を呼ぶコントローラーもあるので、その間の stop() では時計を終わらせない
         pause() {
-            super.pause?.();
+            this.clockPausing = true;
+            try {
+                super.pause?.();
+            } finally {
+                this.clockPausing = false;
+            }
             if (this.pausedAt !== null || !this.game.players.some(p => p.isCPU) || (this.game.clockSeat?.() ?? null) === null) return;
             this.pausedAt = this.wallNow();
             clearTimeout(this.flagTimer);
@@ -268,9 +275,11 @@ export function withClockController(Base, { now = () => Date.now() } = {}) {
         }
 
         stop() {
-            this.clockStopped = true;
-            clearTimeout(this.flagTimer);
-            this.flagTimer = null;
+            if (!this.clockPausing) {
+                this.clockStopped = true;
+                clearTimeout(this.flagTimer);
+                this.flagTimer = null;
+            }
             super.stop();
         }
     };
