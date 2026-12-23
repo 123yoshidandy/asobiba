@@ -739,7 +739,7 @@ export default class UI {
         const you = view.you;
         const mine = view.ranking.find(r => r.seat === you);
         const tie = view.ranking.filter(r => r.rank === 1).length > 1;
-        $('#result-title').textContent = !mine ? '結果' : mine.rank === 1 ? (tie ? 'あなたは同点で1位' : 'あなたの勝ち') : `あなたは${mine.rank}位`;
+        $('#result-title').textContent = !mine ? '結果' : mine.rank === 1 ? (tie ? (view.ranking.every(r => r.rank === 1) ? '引き分け' : 'あなたは同点で1位') : 'あなたの勝ち') : `あなたは${mine.rank}位`;
         $('#result-list').innerHTML = view.ranking.map(({ seat, rank, chips }) => `<li class="${rank === 1 ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
             <b class="r-rank">${rank}位</b>
             <span class="r-name">${escapeHtml(view.players[seat].name)}</span>

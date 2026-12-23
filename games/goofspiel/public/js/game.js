@@ -148,7 +148,7 @@ export default class Game {
         this.winners = this.players.filter(p => p.score === top).map(p => p.id);
         const names = this.winners.map(id => this.players[id].name).join('・');
         const lost = this.pot > 0 ? `持ち越しの ${this.pot}点は、だれにも入りません。` : '';
-        this.log(`${lost}${this.winners.length > 1 ? `引き分け（${names}）` : `${names}の勝ち`}`);
+        this.log(`${lost}${this.winners.length > 1 ? (this.winners.length === this.players.length ? `引き分け（${names}）` : `${names}が同点で1位`) : `${names}の勝ち`}`);
     }
 
     // ---- 道具 ----

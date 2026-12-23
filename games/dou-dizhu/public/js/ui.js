@@ -797,7 +797,7 @@ export default class UI {
         const players = this.view.players;
         const you = this.view.you;
         const youWon = winners.includes(you);
-        $('#result-title').textContent = youWon ? (winners.length > 1 ? 'あなたも勝ち' : 'あなたの勝ち') : `${winners.map(id => players[id].name).join('と')}の勝ち`;
+        $('#result-title').textContent = youWon ? (winners.length > 1 ? (winners.length === players.length ? '引き分け' : 'あなたも勝ち') : 'あなたの勝ち') : `${winners.map(id => players[id].name).join('と')}の勝ち`;
         const order = [...players.keys()].sort((a, b) => scores[b] - scores[a]);
         // 最後の局の内訳（再開などで、最後の局の出来事がないときは出さない）
         const last = this.lastRound;
