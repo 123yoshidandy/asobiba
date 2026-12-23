@@ -86,6 +86,8 @@ class UI {
         this.resultShown = false;
         this.review = null;     // 終局のあとの見直しで、見せている手の数（null は最後の盤）
         this.lockUntil = 0;     // 2人で1台のとき、この時刻まで次の手を受けない
+        this.aim = null;        // 指（ペン）を置いている間の { id: pointerId, col }。離した列に落とす
+        this.touchedAt = -Infinity;
         $('#symbols').innerHTML = symbolsSvg();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。2人で、足りない席は CPU
         this.online = new NetplayLobby({
@@ -187,6 +189,7 @@ class UI {
         this.resultShown = false;
         this.review = null;
         this.lockUntil = 0;
+        this.aim = null;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         this.lastSeq = this.controller.getView().events.at(-1)?.seq ?? 0;
@@ -211,6 +214,7 @@ class UI {
         this.controller?.stop();
         this.controller = null;
         this.hintCol = null;
+        this.aim = null;
         this.resultTimer?.();
         this.resultTimer = null;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
@@ -263,10 +267,50 @@ class UI {
             dialog.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dialog.close()));
             dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
         });
-        $('#board').addEventListener('click', (event) => {
+        this.bindBoard();
+    }
+
+    // マウスとキーボードは、押したら落とす。指とペンは、置いた列に影を出し、離した列に落とす（盤の外で離したら落とさない）
+    bindBoard() {
+        const board = $('#board');
+        const colAt = (event) => {
+            const column = document.elementFromPoint(event.clientX, event.clientY)?.closest('#board [data-col]');
+            return column ? Number(column.dataset.col) : null;
+        };
+        board.addEventListener('click', (event) => {
+            // 指を離したあとに続けて届く click は数えない（キーボードと合成の click は detail が 0）
+            if (event.detail !== 0 && performance.now() - this.touchedAt < 700) return;
             const column = event.target.closest('[data-col]');
             if (column) this.onColumn(Number(column.dataset.col));
         });
+        board.addEventListener('pointerdown', (event) => {
+            if (event.pointerType === 'mouse' || this.aim) return;
+            this.aim = { id: event.pointerId, col: colAt(event) };
+            // 押している間に盤を描き直しても、離したことが届くようにする
+            board.setPointerCapture?.(event.pointerId);
+            this.paintAim();
+        });
+        board.addEventListener('pointermove', (event) => {
+            if (this.aim?.id !== event.pointerId) return;
+            this.aim.col = colAt(event);
+            this.paintAim();
+        });
+        const release = (event, drop) => {
+            if (this.aim?.id !== event.pointerId) return;
+            this.aim = null;
+            this.touchedAt = performance.now();
+            this.paintAim();
+            const col = drop ? colAt(event) : null;
+            if (col !== null) this.onColumn(col);
+        };
+        board.addEventListener('pointerup', (event) => release(event, true));
+        board.addEventListener('pointercancel', (event) => release(event, false));
+        // 押したマスから盤へ押さえ直すときの知らせ（子から上がってくる）は数えない
+        board.addEventListener('lostpointercapture', (event) => { if (event.target === board) release(event, false); });
+    }
+
+    paintAim() {
+        document.querySelectorAll('#board [data-col]').forEach(el => el.classList.toggle('aim', this.aim?.col === Number(el.dataset.col)));
     }
 
     // ---- 操作 ----
@@ -304,7 +348,11 @@ class UI {
     }
 
     onColumn(col) {
-        if (!this.myTurn()) return;
+        if (!this.myTurn()) {
+            const view = this.view;
+            if (view && !view.over) this.toast(`${this.turnName(view) ?? this.nameOf(view.current)}の番です`);
+            return;
+        }
         // 2人で1台：二度押しで、相手の分まで落とさない
         if (this.hotseat(this.view) && performance.now() < this.lockUntil) return;
         if (!this.view.moves.includes(col)) {
@@ -394,7 +442,7 @@ class UI {
             <p>タイトル画面の「遊び方」でミゼール（逆）を選ぶと、勝ち負けが逆になります。落とし方は同じで、縦・横・斜めのどれかに、自分のコマを<b>4つ並べてしまった方が負け</b>です。盤がいっぱいになって、だれも4つ並べていなければ引き分けです。</p>
             <p>自分の3つ並びは、4つ目を落とさされる原因になります。相手に3つ並びを作らせ、4つ目の穴に落とすしかない形に追い込みましょう。落とせる列がすべて4つ並びになるときは、どれかに落として負けます。CPU も、このルールに合わせて指します。</p>
             <h3>操作</h3>
-            <p>列を押すと、そこにコマを落とします。押せる列の上に▼が光ります。右上の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
+            <p>列を押すと、そこにコマを落とします。指で遊ぶときは、置いた列に落ちる先の影が出て、離すと落ちます（指をずらすと選び直せます。盤の外で離すと落ちません）。押せる列の上に▼が光ります。右上の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
             <p>終わったあとは、右上の「もう一度」「結果」が使えます。名前の欄の左右の矢印で、手順を1手ずつ見返せます。CPU との1対1の勝敗は、強さごとにこの端末に残り、結果に出ます。</p>
             <h3 data-tab="目隠し">目隠し</h3>
             <p>タイトル画面か、対局中の目のボタンで選びます。<b>直前だけ見える</b>は、直前の手のコマだけが見えます。<b>相手を隠す</b>（CPU 戦だけ）は、自分のコマは見えたまま、相手は直前の手だけが見えます。落とせる高さの目印も出ません。終わると全部見えます。見え方だけの設定で、CPU は盤面を見て打ちます。オンライン対戦では使えません。</p>
@@ -495,13 +543,14 @@ class UI {
                     const falling = anim?.sq === sq;
                     const style = falling ? `style="--fall:${row + 1};--fall-ms:${fallMs(row)}ms"` : '';
                     const winDelay = falling ? `--win-delay:${fallMs(row)}ms` : '';
-                    disc = `<span class="disc${falling ? ' drop' : ''}${win.has(sq) ? ' win' : ''}" ${style || (winDelay ? `style="${winDelay}"` : '')}>${discSvg(s)}${last === sq && (!view.over || this.review !== null) ? '<span class="last"></span>' : ''}</span>`;
+                    disc = `<span class="disc${falling ? ' drop' : ''}${win.has(sq) ? ' win' : ''}" ${style || (winDelay ? `style="${winDelay}"` : '')}>${discSvg(s)}${last === sq ? '<span class="last"></span>' : ''}</span>`;
                 }
                 slots.push(`<span class="slot${blind === 'off' && open.has(col) && dropRow(view.board, col) === row ? ' land' : ''}">${disc}</span>`);
             }
             const full = !view.moves.includes(col) && !view.over;
             const best = open.has(col) && this.hintCol === col ? ' recommended' : '';
-            columns.push(`<button type="button" class="col${open.has(col) ? ' open' : ''}${best}" data-col="${col}" aria-label="${col + 1}列目${full ? '（いっぱい）' : ''}"><span class="head" aria-hidden="true">${open.has(col) ? '<svg viewBox="0 0 24 24"><path d="M6 9l6 7 6-7z"/></svg>' : ''}</span>${slots.join('')}</button>`);
+            const state = `${open.has(col) ? ' open' : ''}${full ? ' full' : ''}${this.aim?.col === col ? ' aim' : ''}`;
+            columns.push(`<button type="button" class="col${state}${best}" data-col="${col}" aria-label="${col + 1}列目${full ? '（いっぱい）' : ''}"><span class="head" aria-hidden="true">${open.has(col) ? '<svg viewBox="0 0 24 24"><path d="M6 9l6 7 6-7z"/></svg>' : ''}</span>${slots.join('')}</button>`);
         }
         // 見直しの間の、何手目か（落とす前の▼の行は、終わると空く）
         const count = moves ? `<span class="review-count" role="status">${this.review ?? moves.length} / ${moves.length}手</span>` : '';

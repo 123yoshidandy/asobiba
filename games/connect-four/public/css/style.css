@@ -174,7 +174,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 
 /* 盤：列ごとのボタン（上に▼、下に6つの穴）。青い板は▼の行の下から */
 .board {
-    position: relative; flex: none; touch-action: manipulation;
+    position: relative; flex: none; touch-action: none;
     width: calc(var(--cell) * var(--cols) + 2 * var(--pad)); height: calc(var(--cell) * var(--rows) + var(--head) + var(--pad));
     display: grid; grid-template-columns: repeat(var(--cols), var(--cell)); justify-content: center; padding: 0 var(--pad) var(--pad);
     --ghost: var(--red);
@@ -200,6 +200,14 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
         background: var(--ghost); opacity: .4;
     }
 }
+/* 指を置いている列：列を明るくして、落ちる先に影を出す */
+.col.open.aim { background: rgba(255, 255, 255, .14); }
+.col.open.aim .slot.land::after {
+    content: ''; position: absolute; z-index: 1; width: 70%; height: 70%; border-radius: 50%;
+    background: var(--ghost); opacity: .55;
+}
+/* いっぱいの列 */
+.col.full { opacity: .55; }
 /* ヒントのおすすめの列：金の枠と★ */
 .col.recommended { box-shadow: inset 0 0 0 3px var(--gold-light); }
 .col.recommended .head svg { display: none; }
