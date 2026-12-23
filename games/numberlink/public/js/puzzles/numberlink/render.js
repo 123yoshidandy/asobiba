@@ -189,18 +189,18 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     };
 
     board.addEventListener('pointerdown', (event) => {
-        if (readOnly || decoration.solved || event.button > 0) return;
+        if (readOnly || decoration.solved || event.button > 0 || drag) return;
         const cell = cellAt(board.getBoundingClientRect(), w, h, event.clientX, event.clientY);
         if (cell < 0) return;
         const start = startDrag(cell);
         if (!start) return;
         event.preventDefault();
         board.setPointerCapture?.(event.pointerId);
-        drag = { other: null, ...start, join: -1, moved: false, left: false, at: toBoard(event) };
+        drag = { pointer: event.pointerId, other: null, ...start, join: -1, moved: false, left: false, at: toBoard(event) };
         paint();
     });
     board.addEventListener('pointermove', (event) => {
-        if (!drag) return;
+        if (!drag || event.pointerId !== drag.pointer) return;
         // 速くなぞっても途切れないように、まとめて届く途中の位置も使い、前の位置からの間で通ったマスを順にたどる
         const points = event.getCoalescedEvents?.() ?? [];
         let changed = false;
@@ -221,21 +221,23 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         }
     });
     const finish = (event) => {
-        if (!drag) return;
+        if (!drag || event.pointerId !== drag.pointer) return;
         const { pair, fromEnd, moved, left } = drag;
         const cells = drawn();
         drag = null;
-        // 打ち切られた（pointercancel）ときは、下書きを捨てる
-        if (event.type === 'pointerup') {
-            // 数字を押して、指がそのマスから出ないまま離したら、その線を消す。出たのに1マスも伸びなかったときは、何もしない
-            if (fromEnd && !moved) {
-                if (!left) onInput({ type: 'clear', pair });
-            } else onInput({ type: 'path', pair, cells: cells.slice() });
-        }
+        // 数字を押して、指がそのマスから出ないまま離したら、その線を消す。出たのに1マスも伸びなかったときは、何もしない
+        if (fromEnd && !moved) {
+            if (!left) onInput({ type: 'clear', pair });
+        } else onInput({ type: 'path', pair, cells: cells.slice() });
         paint();
     };
     board.addEventListener('pointerup', finish);
-    board.addEventListener('pointercancel', finish);
+    // ブラウザに取り消されたなぞりは、何も入れずに捨てる
+    board.addEventListener('pointercancel', (event) => {
+        if (!drag || event.pointerId !== drag.pointer) return;
+        drag = null;
+        paint();
+    });
 
     paint();
     return {

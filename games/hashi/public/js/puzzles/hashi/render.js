@@ -147,16 +147,16 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     };
 
     board.addEventListener('pointerdown', (event) => {
-        if (readOnly || decoration.solved || event.button > 0) return;
+        if (readOnly || decoration.solved || event.button > 0 || drag) return;
         const cell = cellAt(board.getBoundingClientRect(), w, h, event.clientX, event.clientY);
         if (cell < 0) return;
         event.preventDefault();
         board.setPointerCapture?.(event.pointerId);
         const [x, y] = pointOf(event);
-        drag = { cell, x, y, island: islandAt.get(cell) ?? -1, edge: -1 };
+        drag = { pointer: event.pointerId, cell, x, y, island: islandAt.get(cell) ?? -1, edge: -1 };
     });
     board.addEventListener('pointermove', (event) => {
-        if (!drag || drag.island < 0) return;
+        if (!drag || event.pointerId !== drag.pointer || drag.island < 0) return;
         const [x, y] = pointOf(event);
         const dx = x - drag.x;
         const dy = y - drag.y;
@@ -167,21 +167,24 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         }
     });
     const finish = (event) => {
-        if (!drag) return;
+        if (!drag || event.pointerId !== drag.pointer) return;
         const current = drag;
         drag = null;
-        if (event.type === 'pointerup') {
-            if (current.edge >= 0) send(current.edge);
-            else if (current.island < 0) {
-                const [x, y] = pointOf(event);
-                const edge = edgeAtCell(current.cell, x, y);
-                if (edge >= 0) send(edge);
-            }
+        if (current.edge >= 0) send(current.edge);
+        else if (current.island < 0) {
+            const [x, y] = pointOf(event);
+            const edge = edgeAtCell(current.cell, x, y);
+            if (edge >= 0) send(edge);
         }
         paint();
     };
     board.addEventListener('pointerup', finish);
-    board.addEventListener('pointercancel', finish);
+    // ブラウザに取り消されたなぞりは、何も入れずに捨てる
+    board.addEventListener('pointercancel', (event) => {
+        if (!drag || event.pointerId !== drag.pointer) return;
+        drag = null;
+        paint();
+    });
 
     paint();
     return {
