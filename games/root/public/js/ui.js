@@ -160,6 +160,7 @@ export default class UI {
         this.cancelResult?.();
         document.querySelectorAll('dialog[open]').forEach(d => { if (d.id !== 'help') d.close(); });
         this.controller = controller;
+        this.lastPeekKey = ''; // 前の対局と記録の数が同じでも、手札をのぞく窓を出す
         $('#hint').hidden = Boolean(controller.isOnline); // ヒントはローカル対戦だけ
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
