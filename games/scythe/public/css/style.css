@@ -190,6 +190,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain;
 }
 .prompt { margin: 0; font-size: 13px; line-height: 1.4; }
+/* 前の自分の番からの記録 */
+.recent { margin: 0; padding: 0; list-style: none; font-size: 11.5px; line-height: 1.45; color: var(--muted); }
+.recent[hidden] { display: none; }
 .choices { display: flex; flex-direction: column; gap: 5px; }
 .choices:empty { display: none; }
 .opt-group { display: flex; flex-wrap: wrap; gap: 5px; }
@@ -239,6 +242,8 @@ dialog h2:focus-visible { outline: none; }
 .num { text-align: right !important; }
 .result-table small { color: var(--muted); font-size: 10px; margin-left: 2px; }
 .result-table .total { font-size: 15px; }
+.result-table { overflow-x: auto; }
+.result-table .tier { display: block; margin: 0; font-size: 9.5px; font-weight: 400; }
 .result-table tr.win th { color: var(--gold); }
 .result-table thead th { font-size: 11px; color: var(--muted); text-align: right; }
 .detail-body { display: flex; flex-direction: column; gap: 6px; }

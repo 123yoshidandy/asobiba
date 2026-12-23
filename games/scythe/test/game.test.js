@@ -196,6 +196,8 @@ describe('移動', () => {
         game.applyCommand(0, { type: 'move', moves: [{ unit: char.id, to: hexAt(6, 3) }] });
         expect(game.units.filter(u => u.seat === 1).every(u => u.hex === MAP.homes.rusviet)).toBe(true);
         expect(game.players[0].popularity).toBe(3);
+        // 知らせには、退いた労働者の持ち主も入る（画面で自分の分かを分ける）
+        expect(game.events.find(e => e.type === 'retreat')).toMatchObject({ seat: 0, popularity: 2, owners: { 1: 2 } });
         expect(controllerOf(game, hexAt(6, 3))).toBe(0);
     });
 });
