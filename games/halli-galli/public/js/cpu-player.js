@@ -20,6 +20,8 @@ export const CPU_LEVELS = {
 };
 // まちがえて鳴らすときは、5つのときより少し遅い（迷ってから押す）
 const FALSE_SLOWER = 1.25;
+// めくる速さ「はやい」では、やさしい・ふつうも少し急ぐ（次のカードで場が変わる前に鳴らせるように。つよいは間に合うので変えない）
+const FAST_HURRY = 0.92;
 
 // 2つの数を混ぜて 32 ビットにする
 function mix(a, b) {
@@ -49,7 +51,8 @@ export function cpuRingTime(game, seat, level = game.level) {
     const random = cpuRandom(game, seat);
     const roll = random();
     if (five ? roll < speed.miss : roll >= speed.falseRate) return Infinity;
-    const delay = Math.max(speed.min, Math.round((speed.mean + bell(random) * speed.spread) * (five ? 1 : FALSE_SLOWER)));
+    const hurry = game.speed === 'fast' && normalizeLevel(level) !== 'strong' ? FAST_HURRY : 1;
+    const delay = Math.round(Math.max(speed.min, (speed.mean + bell(random) * speed.spread) * (five ? 1 : FALSE_SLOWER)) * hurry);
     return Math.max(game.changedAt + delay, player.lockUntil, game.lastT);
 }
 
