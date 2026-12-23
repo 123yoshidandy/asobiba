@@ -1,7 +1,33 @@
 /**
  * プレイヤーから見たビュー（JSON にできる形）
  * チェスに隠す情報はない。オンライン対戦では、このビューをそのまま各端末に送る
+ * ビューの席の番号（you・players・current・winner・clock など）は色の順（0：白、1：黒）。画面は色だけを考えればよい
  */
+
+// 白が席1の対局は、席の順で作ったビューを色の順に直す（0と1を入れ替える）
+function inColorOrder(view) {
+    const other = (seat) => (seat === 0 || seat === 1 ? 1 - seat : seat);
+    const reverse = (list) => [list[1], list[0]];
+    return {
+        ...view,
+        you: other(view.you),
+        players: reverse(view.players).map((p, id) => ({ ...p, id })),
+        current: other(view.current),
+        actor: other(view.actor),
+        drawOffer: other(view.drawOffer),
+        winner: other(view.winner),
+        result: view.result && { ...view.result, winner: other(view.result.winner) },
+        lastMove: view.lastMove && { ...view.lastMove, seat: other(view.lastMove.seat) },
+        captured: reverse(view.captured),
+        clock: view.clock && { ...view.clock, sides: reverse(view.clock.sides), running: other(view.clock.running) },
+        events: view.events.map(e => ({
+            ...e,
+            ...('seat' in e ? { seat: other(e.seat) } : {}),
+            ...('by' in e ? { by: other(e.by) } : {}),
+            ...('winner' in e ? { winner: other(e.winner) } : {})
+        }))
+    };
+}
 
 export function clockView(game) {
     if (!game.clock) return null;
@@ -19,7 +45,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
     const actor = game.actors()[0] ?? null;
     const myTurn = !over && hasSeat && actor === seat;
     const moving = myTurn && game.drawOffer === null;
-    return {
+    const view = {
         you: hasSeat ? seat : null,
         players: game.players.map(p => ({ id: p.id, name: p.name, isCPU: p.isCPU, cpuLevel: p.cpuLevel })),
         board: game.pos.toArray(),
@@ -57,4 +83,5 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         logCount: game.logs.length,
         events: game.events.map(e => structuredClone(e))
     };
+    return game.whiteSeat ? inColorOrder(view) : view;
 }

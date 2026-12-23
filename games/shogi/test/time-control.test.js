@@ -267,7 +267,7 @@ describe('持ち時間（CPU の考える時間）', () => {
 
 describe('持ち時間（オンライン）', () => {
     const startRoom = async (clock = '3m') => {
-        const server = createTestServer(definition);
+        const server = createTestServer(definition, { random: () => 0 });   // ホストが先手
         const clients = await server.createRoom(['あお', 'みどり']);
         const [a, b] = clients;
         await a.send('setSettings', { settings: { clock } });

@@ -3,7 +3,7 @@
  * server/src/handler.js（AWS）と、web-games の npm run dev:online（手元のテスト用サーバー）が、この定義を使う
  *
  * 部屋には参加者・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
- * チェスに隠す情報も乱数もない。席0が白（先手）。待った（1手戻す）は、ローカルの対戦だけにする
+ * チェスに隠す情報も乱数もない。白（先手）の席は create に渡される firstSeat（毎回ランダム）で決まる。待った（1手戻す）は、ローカルの対戦だけにする
  * 引き分けの提案と投了は操作として受ける（投了は手番でなくてもできる）
  * 駒落ち（ロビーの設定 handicap と giver）：giver がホストなら白（席0）、相手なら黒（席1）の駒を外す
  *
@@ -45,7 +45,7 @@ export default {
     settings: level,
 
     // 部屋の CPU の強さは、ロビーで選ぶ（強さのない部屋は「ふつう」）。乱数は、チェス960 の並びの番号を決めるときだけ使う（番号はオプションに残し、記録から同じ並びを再現する）
-    create: ({ players, settings, random, now }) => {
+    create: ({ players, settings, firstSeat, random, now }) => {
         const clock = clockOption(settings?.clock);
         const variant = settings?.variant === 'chess960'
             ? { variant: 'chess960', startPos: Math.floor((random ?? Math.random)() * CHESS960_COUNT) % CHESS960_COUNT }
@@ -53,7 +53,8 @@ export default {
         const handicap = settings?.handicap && settings.handicap !== 'none'
             ? { handicap: settings.handicap, handicapSeat: settings.giver === 'guest' ? 1 : 0 }
             : {};
-        const game = new Game(level.players(players, settings), { ...(clock ? { clock } : {}), ...variant, ...handicap });
+        // 駒落ちは、落とす側の決め方（ホストなら白の席0）を優先する
+        const game = new Game(level.players(players, settings), { ...(clock ? { clock } : {}), ...variant, ...handicap, ...(firstSeat === 1 ? { whiteSeat: 1 } : {}) });
         game.turnStartedAt = now ?? 0;
         return game;
     },

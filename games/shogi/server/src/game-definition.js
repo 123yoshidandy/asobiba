@@ -3,7 +3,7 @@
  * server/src/handler.js（AWS）と、web-games の npm run dev:online（手元のテスト用サーバー）が、この定義を使う
  *
  * 部屋には参加者・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
- * 将棋に隠す情報も乱数もない。席0が先手。待った（1手戻す）は、ローカルの対局だけにする
+ * 将棋に隠す情報も乱数もない。先手の席は create に渡される firstSeat（毎回ランダム）で決まる（駒落ちは、上手の席の決め方を優先する）。待った（1手戻す）は、ローカルの対局だけにする
  * 駒落ち（ロビーの設定 handicap と giver）：giver がホストなら席0、相手なら席1が上手になる
  * 初期配置（ロビーの設定 layout）：ランダムなら、部屋を作るときに seed を決めて記録に入れる。駒落ちのときは使わない
  *
@@ -47,11 +47,12 @@ export default {
     settings: level,
 
     // 部屋の CPU の強さは、ロビーで選ぶ（強さのない部屋は「ふつう」）。乱数を使うのは、ランダムな初期配置の seed を決めるときだけ
-    create: ({ players, settings, now }) => {
+    create: ({ players, settings, firstSeat, now }) => {
         const clock = clockOption(settings?.clock);
         const handicap = settings?.handicap;
         const options = {
             ...(clock ? { clock } : {}),
+            ...(firstSeat === 1 ? { senteSeat: 1 } : {}),
             ...(handicap && handicap !== 'none' ? { handicap, upper: settings.giver === 'guest' ? 1 : 0 }
                 : settings?.layout === 'random' ? { layout: 'random', layoutSeed: createSeed() } : {})
         };

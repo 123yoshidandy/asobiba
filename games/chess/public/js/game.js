@@ -4,7 +4,9 @@
  * 受け付けた操作を commands に記録し、Game.replay で同じゲームを再現できる（乱数は使わない）
  *
  * ルール（FIDE Laws of Chess）
- * - 席0が白（先手）、席1が黒。指し手は rules.js が作る合法手だけを受け付ける（キャスリング・アンパッサン・昇格を含む）
+ * - 白（先手）の席は options.whiteSeat（0か1。既定は席0で、記録に入れない）。オンラインの部屋は対局ごとに引き直す。駒落ちのときは席0が白のまま
+ *   ゲームの中の席は参加者の順。色の順（0：白）に直すのはビュー（game-view.js）
+ * - 指し手は rules.js が作る合法手だけを受け付ける（キャスリング・アンパッサン・昇格を含む）
  * - 昇格は、クイーン・ルーク・ビショップ・ナイトから必ず選ぶ（操作に promo がなければ断る）
  * - 終わり：チェックメイト（勝ち）、ステイルメイト（引き分け）、駒不足（引き分け）、投了、引き分けの合意
  * - 同じ局面の3回目と、50手（両者が50手ずつ、ポーンを動かさず駒も取らない）も引き分けにする
@@ -111,13 +113,15 @@ export default class Game {
     // options.clock：持ち時間の設定（clock.js。なければ時計なし）
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
-        const { clock, variant, startPos, handicap, handicapSeat, ...rest } = options;
+        const { clock, variant, startPos, handicap, handicapSeat, whiteSeat, ...rest } = options;
         const play = normalizeVariant({ variant, startPos });
         // 駒落ち（なければ平手。古い保存にはこの項目がない）
         this.handicap = handicap && handicap !== 'none' ? handicap : null;
         if (this.handicap && (!Object.hasOwn(HANDICAPS, this.handicap) || (handicapSeat !== 0 && handicapSeat !== 1))) throw new Error('駒落ちの指定が正しくありません');
         this.handicapSeat = this.handicap ? handicapSeat : null;
         if (this.handicap) Object.assign(rest, { handicap: this.handicap, handicapSeat });
+        this.whiteSeat = !this.handicap && whiteSeat === 1 ? 1 : 0;
+        if (this.whiteSeat) rest.whiteSeat = 1;
         this.clockConfig = normalizeClock(clock);
         this.options = { ...rest, ...play, ...(this.clockConfig ? { clock: { ...this.clockConfig } } : {}) };
         this.variant = play.variant ?? 'standard';
@@ -144,8 +148,18 @@ export default class Game {
         this.checkEnd();
     }
 
+    // 席の色（0：白）と、色の席。入れ替えは2通りなので、同じ式になる
+    colorOfSeat(seat) {
+        return seat ^ this.whiteSeat;
+    }
+
+    seatOfColor(color) {
+        return color ^ this.whiteSeat;
+    }
+
+    // 手番の席
     get current() {
-        return this.pos.turn;
+        return this.seatOfColor(this.pos.turn);
     }
 
     get ply() {
@@ -229,7 +243,7 @@ export default class Game {
         this.drawOffer = null;
         this.commands.push({ playerId: seat, command: { type: 'timeout' }, ms });
         this.log(`${this.players[seat].name}の時間切れ`);
-        if (canMate(this.pos, 1 - seat)) this.finish(1 - seat, 'timeout');
+        if (canMate(this.pos, this.colorOfSeat(1 - seat))) this.finish(1 - seat, 'timeout');
         else this.finish(null, 'timeoutDraw');
         return true;
     }
@@ -317,7 +331,8 @@ export default class Game {
         const from = moveFrom(m);
         const to = moveTo(m);
         const flag = moveFlag(m);
-        const capSq = flag === FLAG_EP ? to + (seat === WHITE ? -16 : 16) : to;
+        const white = this.colorOfSeat(seat) === WHITE;
+        const capSq = flag === FLAG_EP ? to + (white ? -16 : 16) : to;
         const capturedPiece = flag === FLAG_CASTLE ? 0 : pos.board[capSq];
         const castle = flag === FLAG_CASTLE ? pos.castleSquares(m) : null;
         const captured = capturedPiece ? LETTER[typeOf(capturedPiece)] : null;
@@ -336,7 +351,7 @@ export default class Game {
         this.history.push(entry);
         this.countPosition();
         const number = Math.ceil(this.history.length / 2);
-        this.log(`${number}.${seat === WHITE ? '' : '..'} ${san}`);
+        this.log(`${number}.${white ? '' : '..'} ${san}`);
         this.pushEvent({ type: 'move', ...entry, check: pos.inCheck() });
         this.checkEnd();
     }
@@ -351,7 +366,7 @@ export default class Game {
     checkEnd() {
         const pos = this.pos;
         if (!this.legal.length) {
-            if (pos.inCheck()) this.finish(1 - pos.turn, 'checkmate');
+            if (pos.inCheck()) this.finish(this.seatOfColor(1 - pos.turn), 'checkmate');
             else this.finish(null, 'stalemate');
             return;
         }
