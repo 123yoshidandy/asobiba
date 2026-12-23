@@ -563,3 +563,13 @@ dialog .buttons { display: flex; justify-content: center; gap: 12px; flex: none;
 
 /* 結果の見出し：勝った人の名前が長いときは、省略記号で縮める */
 #scores-title { min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* 予備の建物が多いときは、横に送って全部見られるようにする */
+.rtiles { overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain; touch-action: pan-x pan-y; scrollbar-width: none; }
+.rtiles::-webkit-scrollbar { display: none; }
+
+/* 狭い縦画面では、上の帯のボタンを詰めて、持ち札の枚数を欄に収める */
+@media (max-width: 440px) {
+    .topbar { gap: 4px; }
+    .topbar .icon-btn { width: 34px; }
+}
