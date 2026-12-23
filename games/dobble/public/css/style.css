@@ -120,6 +120,9 @@ main { height: 100%; }
 .zone { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .zone-label { display: flex; gap: 10px; align-items: baseline; font-size: 13px; color: var(--muted); height: 18px; }
 .pile-count { font-variant-numeric: tabular-nums; }
+.last-take { max-width: 12em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--accent); font-weight: 800; }
+.last-take:empty { display: none; }
+.hint-button { height: 36px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
 /* 真ん中の山は、下にカードが重なって見える */
 .card.pile::before, .card.pile::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: #dfe9e6; z-index: -1; }
 .card.pile::before { transform: translate(3px, 4px); }
