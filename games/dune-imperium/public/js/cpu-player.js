@@ -8,7 +8,7 @@
  */
 
 import { CARD_BY_ID, SPACE_BY_ID, INTRIGUE_BY_ID, CONFLICT_BY_ID, LEADER_BY_ID, FACTIONS, SELL_RATES, RESERVE } from './cards.js';
-import { canPay } from './game.js';
+import { canPay, intrigueBlocked } from './game.js';
 import { createRandom } from './random.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
@@ -217,7 +217,7 @@ function chooseTurn(game, seat) {
     // 策略の陰謀カード：得になるものは番の初めに使う
     const plot = p.intrigue.findIndex(id => {
         const c = INTRIGUE_BY_ID[id];
-        return c.kind === 'plot' && valueOf(game, seat, c.effects) > 0.3;
+        return c.kind === 'plot' && !intrigueBlocked(p, id) && valueOf(game, seat, c.effects) > 0.3;
     });
     if (plot >= 0) return { type: 'plot', index: plot };
     const placements = game.legalPlacements(seat);
@@ -263,9 +263,9 @@ export function candidates(game, seat) {
     const p = game.players[seat];
     if (game.pending) return game.pending.options.map((_, index) => ({ type: 'choose', index }));
     if (game.phase === 'combat') {
-        return [{ type: 'pass' }, ...p.intrigue.map((id, index) => ({ id, index })).filter(x => INTRIGUE_BY_ID[x.id].kind === 'combat').map(x => ({ type: 'combat', index: x.index }))];
+        return [{ type: 'pass' }, ...p.intrigue.map((id, index) => ({ id, index })).filter(x => INTRIGUE_BY_ID[x.id].kind === 'combat' && !intrigueBlocked(p, x.id)).map(x => ({ type: 'combat', index: x.index }))];
     }
-    const plots = p.intrigue.map((id, index) => ({ id, index })).filter(x => INTRIGUE_BY_ID[x.id].kind === 'plot').map(x => ({ type: 'plot', index: x.index }));
+    const plots = p.intrigue.map((id, index) => ({ id, index })).filter(x => INTRIGUE_BY_ID[x.id].kind === 'plot' && !intrigueBlocked(p, x.id)).map(x => ({ type: 'plot', index: x.index }));
     if (game.stage === 'buy') {
         const slots = [...game.row.map((_, i) => i), ...RESERVE.map(c => c.id)];
         return [{ type: 'done' }, ...slots.filter(slot => {

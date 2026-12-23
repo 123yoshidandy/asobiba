@@ -7,7 +7,7 @@ import {
     FACTIONS, FACTION_NAME, FACTION_SHORT, ICON_NAME, ICON_SHORT, SPACES, SPACE_BY_ID, CARD_BY_ID, CONFLICT_BY_ID,
     INTRIGUE_BY_ID, INTRIGUE_KIND_NAME, LEADERS, LEADER_BY_ID, RESERVE, SELL_RATES, effectText, costText, intrigueText
 } from './cards.js';
-import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { MIN_PLAYERS, MAX_PLAYERS, intrigueBlocked } from './game.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { music } from './music.js';
@@ -888,9 +888,11 @@ export default class UI {
         $('#intrigue-note').textContent = me.intrigue.length ? '策略は自分の番に、戦闘は戦いのときに使う' : '陰謀カードはない';
         $('#intrigue-body').innerHTML = me.intrigue.map((id, i) => {
             const c = INTRIGUE_BY_ID[id];
-            const ok = (c.kind === 'plot' && plotOk) || (c.kind === 'combat' && combatOk);
+            const timing = (c.kind === 'plot' && plotOk) || (c.kind === 'combat' && combatOk);
+            const blocked = intrigueBlocked(me, id);
+            const ok = timing && !blocked;
             return `<div class="icard k-${c.kind}"><div class="mk-head"><span class="cname">${escapeHtml(c.name)}</span><span class="ftag">${INTRIGUE_KIND_NAME[c.kind]}</span></div>
-                <div class="ctext">${intrigueText(c)}</div>
+                <div class="ctext">${intrigueText(c)}${timing && blocked ? `<br><span class="muted">${blocked}</span>` : ''}</div>
                 ${c.kind === 'end' ? '' : `<button class="btn ${ok ? 'primary' : 'secondary'} buy" data-act="${c.kind}" data-index="${i}" ${ok ? '' : 'disabled'}>使う</button>`}</div>`;
         }).join('');
         this.markHint();
