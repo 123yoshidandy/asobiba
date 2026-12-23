@@ -26,7 +26,7 @@ export default class BoardView {
         this.svg = svgEl('svg', { class: 'board-svg' });
         this.world = svgEl('g');
         this.layers = {};
-        ['tiles', 'candidates', 'tentative', 'meeples', 'spots', 'fx'].forEach(name => {
+        ['tiles', 'candidates', 'tentative', 'region', 'meeples', 'spots', 'fx'].forEach(name => {
             this.layers[name] = svgEl('g', { class: `layer-${name}` });
             this.world.appendChild(this.layers[name]);
         });
@@ -160,7 +160,7 @@ export default class BoardView {
                 spot = s;
             }
         });
-        this.onTap?.({ x: cx, y: cy, spot: spot?.feature ?? null });
+        this.onTap?.({ x: cx, y: cy, px: wx - cx * 100, py: wy - cy * 100, spot: spot?.feature ?? null });
     }
 
     onResize() {
@@ -196,6 +196,22 @@ export default class BoardView {
         const ty = this.height / 2 - ((minY + maxY) / 2) * 100 * scale;
         this.moveTo(tx, ty, scale, animate);
         this.lastSize = [this.width, this.height];
+    }
+
+    // コマを置くあいだ、そのマスへ寄る（すでに大きければ、そのまま）。restoreFocus で元の見え方に戻す
+    focusCell(x, y) {
+        if (this.width === 0) return;
+        this.saved = { tx: this.tx, ty: this.ty, scale: this.scale };
+        const scale = this.clampScale(Math.max(this.scale, Math.min(1.5, this.width / 200, this.height / 160)));
+        if (scale === this.scale) return this.ensureVisible(x, y);
+        this.moveTo(this.width / 2 - (x + 0.5) * 100 * scale, this.height / 2 - (y + 0.5) * 100 * scale, scale, true);
+    }
+
+    restoreFocus() {
+        if (!this.saved) return;
+        const { tx, ty, scale } = this.saved;
+        this.saved = null;
+        this.moveTo(tx, ty, scale, true);
     }
 
     // マスが画面の中に見えるように、必要なだけ動かす
@@ -247,7 +263,8 @@ export default class BoardView {
      */
     render(state) {
         this.state = { ...this.state, ...state };
-        const { board, candidates, tentative, spots, selected, seat, dropKey, last } = this.state;
+        const { board, candidates, tentative, spots, selected, seat, dropKey, last, overlay } = this.state;
+        this.layers.region.innerHTML = overlay ?? '';
         this.renderTiles(board, dropKey);
         // 直前に置かれたタイルの枠（どこに置かれたかが分かるように）と、置ける場所
         const lastFrame = last && !tentative ? `<rect class="last-placed" x="${last.x * 100 + 2}" y="${last.y * 100 + 2}" width="96" height="96" rx="3"/>` : '';
@@ -319,6 +336,8 @@ export default class BoardView {
         this.tileEls.forEach(el => el.remove());
         this.tileEls.clear();
         this.layers.fx.innerHTML = '';
+        this.layers.region.innerHTML = '';
+        this.saved = null;
         this.sized = false;
     }
 }

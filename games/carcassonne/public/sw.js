@@ -8,8 +8,8 @@ const PRECACHE = [
     'js/cpu-levels.js', 'js/cpu-player.js', 'js/game-controller.js', 'js/game-view.js', 'js/game.js',
     'js/help-pictures.js', 'js/help-tabs/help-tabs.js', 'js/help.js', 'js/main.js', 'js/motion/motion.js',
     'js/music.js', 'js/netplay/netplay-client.js', 'js/netplay/netplay-client.mjs', 'js/netplay/netplay-lobby.js',
-    'js/netplay/user-stats.js', 'js/online-config.js', 'js/pwa.js', 'js/pwa.mjs', 'js/random.js', 'js/safe-storage.js', 'js/sound/bgm.js',
-    'js/sound/effects.js', 'js/sound/engine.js', 'js/sound/engine.mjs', 'js/sw-core.js', 'js/tile-art.js',
-    'js/tiles.js'
+    'js/netplay/user-stats.js', 'js/online-config.js', 'js/pwa.js', 'js/pwa.mjs', 'js/random.js', 'js/region-view.js',
+    'js/safe-storage.js', 'js/sound/bgm.js', 'js/sound/effects.js', 'js/sound/engine.js', 'js/sound/engine.mjs',
+    'js/sw-core.js', 'js/tile-art.js', 'js/tiles.js'
 ];
 importScripts('js/sw-core.js');
