@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.5.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.5.1 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * 遊んだ記録（端末に保存する。DOM に触れない）
  *
@@ -6,7 +6,7 @@
  *   free:   { <難しさ>: { solved（解いた数）, best（ヒントなしの最短のミリ秒 | null） } },
  *   attack: { '<難しさ>:<問題の数>': 自己ベストのミリ秒 },
  *   daily:  { 'YYYY-MM-DD': その日の最短のミリ秒 }（新しい日から DAILY_KEEP 日分）,
- *   online: { played（終わりまで遊んだ数）, wins（1位の数） }
+ *   online: { played（終わりまで遊んだ数）, wins（1位の数）, last?（最後に数えた対戦） }
  * }
  * 記録する関数は stats を書き換え、更新したかどうかを返す
  */
@@ -30,6 +30,7 @@ export function normalizeStats(raw) {
     for (const [key, ms] of Object.entries(raw.daily ?? {})) if (/^\d{4}-\d{2}-\d{2}$/.test(key) && isTime(ms)) stats.daily[key] = ms;
     if (Number.isInteger(raw.online?.played)) stats.online.played = raw.online.played;
     if (Number.isInteger(raw.online?.wins)) stats.online.wins = raw.online.wins;
+    if (typeof raw.online?.last === 'string') stats.online.last = raw.online.last;
     return stats;
 }
 
@@ -59,8 +60,13 @@ export function recordDaily(stats, key, ms) {
     return { first: before === undefined, best: before !== undefined };
 }
 
-// オンラインの対戦が終わった（rank は自分の順位）
-export function recordOnline(stats, rank) {
+// オンラインの対戦が終わった（rank は自分の順位。matchKey は対戦の目印で、直前に数えた対戦なら数えない）
+// 結果の画面で読み直すと同じ結果がもう一度届くため
+export function recordOnline(stats, rank, matchKey) {
+    if (matchKey !== undefined) {
+        if (stats.online.last === matchKey) return;
+        stats.online.last = matchKey;
+    }
     stats.online.played++;
     if (rank === 1) stats.online.wins++;
 }

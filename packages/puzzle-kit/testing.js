@@ -346,6 +346,14 @@ export function testRace({ definition, type, race, session }) {
             expect(after.players[1].solvedAt[0]).toBeNull();
         });
 
+        it('操作の記録には盤面を残さない（まちがいを続けて送っても、部屋の保存が盤面の分だけ大きくならない）', async () => {
+            const { server, clients } = await startRace();
+            const view = clients[0].last('state').view;
+            for (const state of [initialFor(view, 0), answerFor(view, 0)]) await clients[0].send('command', { command: { type: 'submit', index: 0, state } });
+            const { commands } = (await server.store.getRoom(clients[0].last('joined').roomCode)).game;
+            expect(commands.map(c => c.command)).toEqual([{ type: 'submit', index: 0 }, { type: 'submit', index: 0 }]);
+        });
+
         it('ほかの人の解けた盤面は、自分が解き終えるまで届かず、解き終えたら届く（自分の席と解いていない問題は null）', async () => {
             const { clients } = await startRace();
             const view = clients[0].last('state').view;
