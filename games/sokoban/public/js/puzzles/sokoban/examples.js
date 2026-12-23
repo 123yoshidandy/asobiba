@@ -12,7 +12,7 @@ export default [
     {
         // 自分(8)の右に、荷物(10)と置き場(12)
         puzzle: room(['#######', '#@ $ .#', '#######']), state: { moves: '' }, highlight: [8, 9], size: [168, 72], rule: 0,
-        caption: '盤をなぞるか、矢印ボタンやキーで、1マスずつ動きます。荷物に向かって動くと、荷物を押します。'
+        caption: '盤をなぞるか、矢印ボタンで、1マスずつ動きます。荷物に向かって動くと、荷物を押します。'
     },
     {
         puzzle: room(['#######', '#@ $ .#', '#######']), state: { moves: 'rrr' }, size: [168, 72], rule: 0, verdict: 'ok', solved: true,
