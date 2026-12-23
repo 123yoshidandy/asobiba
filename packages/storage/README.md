@@ -14,7 +14,7 @@ web-games の localStorage の安全な読み書きです。プライベート�
 | `loadText(key, fallback = null)` / `saveText(key, value)` | 文字列のまま読み書きする |
 | `removeItem(key)` | 消す。消せたら `true`、使えなければ `false` |
 
-| `createSaveSlot(key, { validate, replay, isOver, persist })` | 「続きから」の保存の置き場（1.1.0 から）。`load()`・`save(game, extra)`・`clear()` を返す。下の「続きから」を見る |
+| `createSaveSlot(key, { validate, replay, isOver, persist })` | 「続きから」の保存の置き場（1.1.0 から）。`load()`・`peek()`・`save(game, extra)`・`clear()` を返す。下の「続きから」を見る |
 | `hasReplayShape(saved)` | `createSaveSlot` の `validate` の既定。`players`・`options` があり、`commands` が配列 |
 
 入出力は `test/safe-storage.test.js` で固定している。
@@ -60,8 +60,10 @@ export const clearSavedGame = () => saveSlot.clear();
 saveSlot.save(this.game, { level: this.level });
 ```
 
-- `load()`：保存がない・使えない・形が合わないときは `null`（形だけが合わない保存は消さない）。`replay` を渡していれば保存を再生してみて、**再生できなければ保存を消して `null`**。壊れた保存でも「続きから」が落ちず、タイトルのボタンも出ない（ui.js の try/catch に頼らない）。終わっている保存を弾きたいときは、`replay` の中で投げる
-- `save(game, extra)`：`isOver(game)`（既定は `game.isOver()`。プロパティでも可）なら消し、途中なら `{ ...persist(game), ...extra }` を書く。保存が使えなくても例外は出ない
+- `load()`：保存がない・使えない・形が合わないときは `null`（形だけが合わない保存は消さない）。`replay` を渡していれば保存を再生してみて、**再生できなければ保存を `<key>.broken` へ移して `null`**（消さない。`.broken` は1世代だけで、次の壊れた保存で置き換わる。`.broken` に書けなければ元の鍵に残す）。壊れた保存でも「続きから」が落ちず、タイトルのボタンも出ない（ui.js の try/catch に頼らない）。終わっている保存を弾きたいときは、`replay` の中で投げる
+- `peek()`：`load()` と同じだが再生しない（形の確かめだけ）。タイトルを描くたびに全部の手を再生したくないときは、ボタンを出すかを `peek()` で決め、「続きから」を押したときに `load()` する。`load()` が `null` なら再生できない保存なので、タイトルを描き直す（ボタンが消え、新しく始められる）
+- `save(game, extra)`：`isOver(game)`（既定は `game.isOver()`。プロパティでも可）なら消し、途中なら `{ ...persist(game), ...extra }` を書く。保存が使えなくても例外は出ない。書けなければ（容量いっぱいなど）鍵を消してもう一度書き、それでもだめなら消したままにする（古い局面から再開させない）
+- 同じゲームを複数のタブで開いたときは、あとから書いたタブの保存が残る（後勝ち。タブどうしの調整はしない）
 - 保存の名前（キー）は、既存のゲームでは変えない
 
 ## 置き換えの方針（#91 の②）

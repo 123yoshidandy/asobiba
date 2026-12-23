@@ -158,10 +158,87 @@ describe('createSaveSlot', () => {
         expect(map.has('k')).toBe(true);
     });
 
-    it('replay できなければ、保存を消して null', () => {
+    const failing = () => createSaveSlot('k', { replay: () => { throw new Error('再生できない'); } });
+
+    it('replay できなければ null。保存は消さずに <key>.broken へ移す', () => {
+        const raw = JSON.stringify(good);
+        map.set('k', raw);
+        expect(failing().load()).toBeNull();
+        expect(map.has('k')).toBe(false);
+        expect(map.get('k.broken')).toBe(raw);
+    });
+
+    it('.broken は1世代だけ（あとの壊れた保存で置き換える）', () => {
+        map.set('k.broken', '前の分');
         map.set('k', JSON.stringify(good));
-        const slot = createSaveSlot('k', { replay: () => { throw new Error('再生できない'); } });
+        failing().load();
+        expect(map.get('k.broken')).toBe(JSON.stringify(good));
+        expect([...map.keys()]).toEqual(['k.broken']);
+    });
+
+    // 文字の合計が limit を超える書き込みは失敗する（容量いっぱいの代わり。前の値は残る）
+    const limitStorage = (limit) => {
+        const set = globalThis.localStorage.setItem;
+        globalThis.localStorage.setItem = (k, v) => {
+            const others = [...map].filter(([key]) => key !== k).reduce((sum, [, value]) => sum + value.length, 0);
+            if (others + String(v).length > limit) throw new DOMException('いっぱい', 'QuotaExceededError');
+            set(k, v);
+        };
+    };
+
+    it('容量いっぱいでも、元の鍵を空けてから .broken に移せる', () => {
+        const raw = JSON.stringify(good);
+        map.set('k', raw);
+        limitStorage(raw.length);
+        expect(failing().load()).toBeNull();
+        expect(map.get('k.broken')).toBe(raw);
+        expect(map.has('k')).toBe(false);
+    });
+
+    it('.broken に書けなければ、元の鍵に残す', () => {
+        const raw = JSON.stringify(good);
+        map.set('k', raw);
+        globalThis.localStorage.setItem = (k, v) => {
+            if (k === 'k.broken') throw new DOMException('いっぱい', 'QuotaExceededError');
+            map.set(k, v);
+        };
+        expect(failing().load()).toBeNull();
+        expect(map.get('k')).toBe(raw);
+    });
+
+    it('peek は形だけを確かめ、再生しない', () => {
+        let replays = 0;
+        const slot = createSaveSlot('k', { replay: () => { replays++; throw new Error('再生できない'); } });
+        expect(slot.peek()).toBeNull();
+        map.set('k', JSON.stringify(good));
+        expect(slot.peek()).toEqual(good);
+        expect(replays).toBe(0);
+        // 「続きから」を押して再生に失敗したら null。ボタンは次から出ず、新しいゲームは保存できる
         expect(slot.load()).toBeNull();
+        expect(slot.peek()).toBeNull();
+        slot.save(fakeGame());
+        expect(slot.peek()).toEqual(good);
+    });
+
+    it('save：書けなければ、鍵を空けてからもう一度書く', () => {
+        const next = { ...good, commands: [{ t: 2 }] };
+        map.set('k', JSON.stringify(good));
+        map.set('other', 'x'.repeat(10));
+        limitStorage(10 + JSON.stringify(next).length);
+        let calls = 0;
+        const set = globalThis.localStorage.setItem;
+        globalThis.localStorage.setItem = (k, v) => {
+            if (calls++ === 0) throw new DOMException('いっぱい', 'QuotaExceededError');
+            set(k, v);
+        };
+        createSaveSlot('k').save({ isOver: () => false, persist: () => next });
+        expect(JSON.parse(map.get('k'))).toEqual(next);
+    });
+
+    it('save：それでも書けなければ、古い保存を残さない', () => {
+        map.set('k', JSON.stringify(good));
+        globalThis.localStorage.setItem = () => { throw new DOMException('いっぱい', 'QuotaExceededError'); };
+        createSaveSlot('k').save(fakeGame());
         expect(map.has('k')).toBe(false);
     });
 
