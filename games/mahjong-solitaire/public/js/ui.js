@@ -312,6 +312,8 @@ export default class UI {
         }
         this.persist();
         if (commands.length && !game.won) this.startTimer();
+        // 並べ替えの前に閉じた盤などは、ここで並べ替えるか知らせる
+        if (!fresh && !game.won) this.checkStuck();
     }
 
     // オンライン：配られたシードの盤を出す（成績・保存には数えない。記録は race が送る）。再読み込みで続くときは、手が進んだ局面で来る
@@ -374,7 +376,13 @@ export default class UI {
     }
 
     startTimer() {
-        if (this.timerSince === null && this.session && !this.session.done && !document.hidden) this.timerSince = performance.now();
+        const reading = !this.isOnline && document.querySelector('#menu-dialog[open], #help[open]'); // 読んでいる間は数えない
+        if (this.timerSince === null && this.session && !this.session.done && !document.hidden && !reading) this.timerSince = performance.now();
+    }
+
+    // 止めていた時間を、遊びの画面に戻ったときに動かす
+    resumeTimer() {
+        if (!this.els.game.hidden && this.game?.commands.length && !this.game.won) this.startTimer();
     }
 
     stopTimer() {
@@ -401,7 +409,9 @@ export default class UI {
         this.els.pairs.textContent = String(this.game ? this.game.remaining / 2 : 0);
         if (this.game && this.modeText) {
             const open = this.game.won ? 0 : legalPairs(this.game).length;
-            this.els.modeLabel.textContent = `${this.modeText}・取れる${open}組`;
+            const stuck = !this.game.won && !open && shufflesLeft(this.game) <= 0;
+            this.els.modeLabel.textContent = !stuck ? `${this.modeText}・取れる${open}組` : this.isOnline ? '行き詰まり' : '行き詰まり：元に戻せます';
+            this.els.undo.classList.toggle('stuck', stuck && !this.isOnline);
         }
         this.els.time.textContent = formatTime(this.elapsedNow());
     }
@@ -569,12 +579,16 @@ export default class UI {
         if (!game || game.won || this.locked || this.isOnline) return;
         this.clearHint();
         this.setLocked(true);
+        this.toast('調べています…', 6000);
         await wait(20);
         const hint = suggest(game, { deadline: Date.now() + HINT_LIMIT_MS });
         this.setLocked(false);
         if (this.game !== game) return;
-        this.session.hints++;
-        this.persist();
+        // 何も教えられなかったときは、ヒントに数えない（次の2枚も、戻す手の数も出ない）
+        if ((hint.command && hint.kind !== 'lost') || hint.undo) {
+            this.session.hints++;
+            this.persist();
+        }
         music.play('select');
         const left = shufflesLeft(game);
         const back = hint.undo ? `${hint.undo}手 戻すと、消し切れる局面に戻ります` : '元に戻してください';
@@ -661,6 +675,7 @@ export default class UI {
         // オンラインでは、やり直す・新しいゲームを出さない
         this.els.restart.hidden = this.isOnline;
         this.els.newGame.hidden = this.isOnline;
+        if (!this.isOnline) this.stopTimer();
         this.els.menuDialog.showModal();
         this.els.log.scrollTop = this.els.log.scrollHeight;
     }
@@ -694,7 +709,11 @@ export default class UI {
         els.daily.addEventListener('click', () => this.startDaily());
         $('home').addEventListener('click', () => (this.isOnline && this.onlineLeave ? this.onlineLeave() : this.showTitle()));
         $('open-help-title').addEventListener('click', () => els.help.showModal());
-        $('open-help-game').addEventListener('click', () => els.help.showModal());
+        $('open-help-game').addEventListener('click', () => {
+            if (!this.isOnline) this.stopTimer();
+            els.help.showModal();
+        });
+        [els.menuDialog, els.help].forEach(dialog => dialog.addEventListener('close', () => this.resumeTimer()));
         document.querySelectorAll('dialog .close').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
         // 外側（背景）を押したら閉じる
         document.querySelectorAll('dialog').forEach(dialog => dialog.addEventListener('click', event => {
@@ -727,9 +746,7 @@ export default class UI {
             if (document.hidden) {
                 this.persist();
                 this.stopTimer();
-            } else if (!els.game.hidden && this.game?.commands.length && !this.game.won) {
-                this.startTimer();
-            }
+            } else this.resumeTimer();
         });
         window.addEventListener('pagehide', () => this.persist());
     }
