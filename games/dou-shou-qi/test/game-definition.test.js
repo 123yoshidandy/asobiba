@@ -40,7 +40,7 @@ describe('オンライン対戦のゲームの定義', () => {
         expect(snapshot(game)).toBe(before);
     });
 
-    it('ロビーの設定はない（どんな値を送っても空のまま）。記録から同じ状態を再現できる', () => {
+    it('ロビーの設定は CPU の強さだけ（ほかの値は捨てる）。記録から同じ状態を再現できる', () => {
         const { settings } = definition;
         expect(settings.defaults()).toEqual({ level: 'normal' });
         expect(settings.validate({ rule: 'all' }, {})).toEqual({ level: 'normal' });
