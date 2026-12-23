@@ -83,6 +83,13 @@ describe('オンライン対戦のゲームの定義', () => {
         expect(wins[0] + wins[1]).toBe(1);
     });
 
+    it('負けを送り直しても、勝ち数と結果は変わらない', async () => {
+        const { a, b, matchId } = await startMatch();
+        await b.send('lose', { matchId });
+        await b.send('lose', { matchId });
+        expect(a.last('state').view).toMatchObject({ loser: 1, wins: [1, 0] });
+    });
+
     it('対戦が終わったあとに届いた中継は捨てる', async () => {
         const { a, b, matchId } = await startMatch();
         await b.send('lose', { matchId });

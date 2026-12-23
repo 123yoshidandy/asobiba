@@ -22,6 +22,8 @@ let og;
 
 // プレイ中の画面の上に置くボタン（ホーム・遊び方）
 export let playMenuElement;
+// 対戦中の接続の知らせ（画面の下）
+let netNotice;
 let incomingKey = '';
 
 // 描画の初期化。onRematch・onBackToRoom は対戦の勝敗画面（CPU 対戦では「リトライ」「タイトルへ」）、
@@ -77,7 +79,21 @@ export function initRenderer({ onRematch, onBackToRoom, onHome, onSound, onHelp 
     }
     document.body.append(playMenuElement);
 
+    netNotice = document.createElement('div');
+    netNotice.className = 'net-notice';
+    netNotice.setAttribute('role', 'status');
+    netNotice.hidden = true;
+    netNotice.innerHTML = '<span class="net-notice-text"></span>';
+    document.body.append(netNotice);
+
     return canvas;
+}
+
+// 接続の知らせを出す（text が空なら消す）
+export function showNetNotice(text) {
+    if (!netNotice) return;
+    netNotice.hidden = !text;
+    netNotice.querySelector('.net-notice-text').textContent = text;
 }
 
 // プレイ中のサウンドのボタンの表示を、ON/OFF（BGM か効果音のどちらかが ON）に合わせる
