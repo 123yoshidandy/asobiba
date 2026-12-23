@@ -14,6 +14,7 @@
     "test-kit": "*"
   },
   "portal": {
+    "playingCards": true,
     "original": "Pişti",
     "aliases": [
       "ピシュティ",

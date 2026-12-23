@@ -8,6 +8,7 @@
     "cpu-match": "node scripts/cpu-match.mjs"
   },
   "portal": {
+    "playingCards": true,
     "original": "大富豪（大貧民）",
     "aliases": ["だいふごう"],
     "genres": [
