@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { solveLine, runsOf, generate, SIZES } from '../public/js/puzzles/nonogram/logic.js';
+import nonogram from '../public/js/puzzles/nonogram/index.js';
 
 describe('お絵かきロジックのロジック', () => {
     it('1行の解き方：数字から、どの並べ方でも同じになるマスが決まる', () => {
@@ -21,5 +22,22 @@ describe('お絵かきロジックのロジック', () => {
             expect(puzzle.rows).toHaveLength(size);
             expect(puzzle.cols).toHaveLength(size);
         }
+    });
+
+    it('ヒント：最後まで、根拠の数字を示す理由で進み、左右に詰めて重なる理由も使う', () => {
+        const puzzle = generate(3, 'normal');
+        const { solution } = nonogram.solve(puzzle);
+        let state = nonogram.initialState(puzzle);
+        let overlap = 0;
+        for (let i = 0; i < 200 && !nonogram.check(puzzle, state).solved; i++) {
+            const { input, cells, message } = nonogram.hint(puzzle, state);
+            for (const cell of input.cells) expect(input.value === 1).toBe(solution.cells[cell] === 1);
+            expect(message).toMatch(/^(上から|左から)\d+(行目|列目)/);
+            expect(cells.some(x => x.k === 'row' || x.k === 'col')).toBe(true);
+            if (message.includes('詰めても')) overlap++;
+            state = nonogram.applyInput(puzzle, state, input);
+        }
+        expect(nonogram.check(puzzle, state).solved).toBe(true);
+        expect(overlap).toBeGreaterThan(0);
     });
 });

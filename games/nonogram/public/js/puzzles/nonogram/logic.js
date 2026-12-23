@@ -21,7 +21,8 @@ export const SIZES = { easy: 5, normal: 10, hard: 15 };
 
 // 数字（clue）と、今わかっているマス（-1・0・1）から、どの並べ方でも同じになるマスを決める
 // 返り値：新しい行（矛盾すれば null）
-export function solveLine(clue, line) {
+// starts（数字と同じ数の配列）を渡すと、数字ごとに、置ける始まりの位置を小さい順に足す（ヒントの理由に使う）
+export function solveLine(clue, line, starts = null) {
     const n = line.length;
     const k = clue.length;
     // 白（0）・黒（1）の数の累積（区間に白・黒があるかを O(1) で調べる）
@@ -67,6 +68,7 @@ export function solveLine(clue, line) {
                 reach[(i + 1) * W + j] = 1;
             }
             if (canPlace(i, j) && fits[nextOf(i, j) * W + j + 1]) {
+                starts?.[j].push(i);
                 const end = i + clue[j];
                 for (let x = i; x < end; x++) canFill[x] = 1;
                 if (end < n) canEmpty[end] = 1;
