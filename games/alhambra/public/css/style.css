@@ -323,6 +323,7 @@ button {
     cursor: pointer;
 }
 .score-button b { font-size: 15px; color: var(--gold); }
+.log-button { left: 0; right: auto; min-height: 32px; font-size: 12px; }
 
 .mine { flex: none; display: flex; align-items: stretch; gap: 5px; height: 58px; }
 .hand { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
@@ -361,6 +362,7 @@ button {
 .act-label .coin { vertical-align: -3px; margin-right: 2px; }
 .act-log, .act-hint { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); }
 .act-log { flex: 1; text-align: center; font-size: 13px; }
+.act-last { font-size: 11px; }
 .act-error { color: #ffa08f; font-weight: 800; }
 .act-warn { color: #ffd38a; font-weight: 800; }
 .act-gain { color: var(--gold); font-weight: 800; }
@@ -385,6 +387,8 @@ dialog h2 { margin: 0; font-size: 19px; text-align: center; outline: none; }
 dialog h3 { margin: 6px 0 2px; font-size: 14px; color: var(--gold); }
 dialog .buttons { display: flex; justify-content: center; gap: 12px; flex: none; }
 .muted { color: var(--muted); font-size: 12px; text-align: center; }
+.round-tabs { display: flex; justify-content: center; gap: 6px; margin-top: 8px; }
+.log-list { margin: 0; padding: 0 0 0 4px; list-style: none; overflow-y: auto; max-height: 60vh; font-size: 13px; line-height: 1.6; }
 
 .scores-body { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; }
 .score-table { width: 100%; border-collapse: collapse; font-size: 12px; }

@@ -7,6 +7,7 @@ import { TILES, TYPES, TYPE_NAMES, CURRENCIES, CURRENCY_NAMES, SCORING, FOUNTAIN
 import { keyOf, parseKey, placeSpots, placeError, removeError, swapError, longestWall, countTypes } from './layout.js';
 import { bestPayment, normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
+import { placingKey, lastMove, totalThrough } from './choices.js';
 import { symbolsSvg, tileHtml, moneyHtml, coinHtml } from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
@@ -20,6 +21,7 @@ import { cpuLevelSetting } from './cpu-levels.js';
 const SETTINGS_KEY = 'alhambra.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 const RESULT_DELAY_MS = 700;
+const BUY_GUARD_MS = 450; // 置く段階に替わった直後は、二度押しで行き先を決めないように待つ
 const ROUND_NAMES = ['1回目', '2回目', '3回目'];
 
 const $ = (selector) => document.querySelector(selector);
@@ -68,6 +70,8 @@ export default class UI {
         this.fresh = new Set();
         this.seenRounds = 0;
         this.resultTimer = () => {}; // 結果を出す予約を取り消す関数
+        this.placingKey = '';
+        this.guardUntil = 0;
         $('#symbols').innerHTML = symbolsSvg();
         renderHelpPictures($('#help'));
         this.bindStatic();
@@ -142,6 +146,8 @@ export default class UI {
         this.lastSeq = view.events.at(-1)?.seq ?? 0;
         this.seenRounds = view.roundsScored;
         this.roundPending = false;
+        this.placingKey = '';
+        this.guardUntil = 0;
         this.render();
         if (!controller.isOnline) controller.scheduleCpu();
     }
@@ -156,7 +162,7 @@ export default class UI {
         this.controller?.stop();
         this.controller = null;
         this.resultTimer();
-        ['#scores', '#player-detail'].forEach(id => { if ($(id).open) $(id).close(); });
+        ['#scores', '#player-detail', '#log'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
     // ---- 固定の部品 ----
@@ -190,6 +196,11 @@ export default class UI {
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
         $('#score-button').addEventListener('click', () => this.showProjection());
+        $('#log-button').addEventListener('click', () => this.showLog());
+        $('#scores-body').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-round]');
+            if (button) this.showRound(Number(button.dataset.round), button.dataset.final === '1');
+        });
         $('#hint').addEventListener('click', () => this.showHint());
         $('#players').addEventListener('click', (event) => {
             const chip = event.target.closest('[data-player]');
@@ -233,6 +244,7 @@ export default class UI {
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
             if (!button || button.disabled) return;
+            if (event.detail > 0 && performance.now() < this.guardUntil) return;
             this.act(button.dataset.act, button.dataset);
         });
 
@@ -410,6 +422,7 @@ export default class UI {
         this.renderAlhambra();
         this.renderMine();
         this.renderActions();
+        if ($('#log').open) this.renderLog();
         this.afterRender();
     }
 
@@ -572,6 +585,9 @@ export default class UI {
 
     renderActions() {
         const view = this.view;
+        const key = placingKey(view);
+        if (key && key !== this.placingKey) this.guardUntil = performance.now() + BUY_GUARD_MS;
+        this.placingKey = key;
         const sel = this.sel;
         const cancel = '<button class="btn small ghost" data-act="cancel" aria-label="やめる">×</button>';
         let html;
@@ -581,7 +597,8 @@ export default class UI {
         } else if (this.myTurn('place') || this.myTurn('final')) {
             const tile = this.tileToPlace();
             const more = view.toPlace.length > 1 ? `<button class="btn small ghost" data-act="next-tile">次（${view.toPlace.length}）</button>` : '';
-            const gain = this.target ? this.gainText(tile, this.target) : '<span class="act-hint">置く場所を選ぶ</span>';
+            const gain = this.target ? this.gainText(tile, this.target)
+                : `<span class="act-hint">${view.phase === 'final' ? '最後の配置（このあと得点）' : '置く場所を選ぶ'}</span>`;
             html = `<span class="act-tile">${tileHtml(tile)}</span>${more}<span class="act-label">${gain}</span>
                 <button class="btn small primary" data-act="place" ${this.target ? '' : 'disabled'}>置く</button>
                 <button class="btn small secondary" data-act="reserve">予備へ</button>
@@ -620,7 +637,8 @@ export default class UI {
                 <button class="btn small secondary" data-act="remove" ${reason ? 'disabled' : ''}>予備へ戻す</button>${cancel}`;
         } else {
             const hint = view.actionsTaken > 0 ? 'もう一度行動できる' : 'お金を取るか、建物を買う';
-            html = `<span class="act-label"><span class="act-hint">${hint}</span></span>${view.canEnd ? '<button class="btn small secondary" data-act="end">手番を終える</button>' : ''}`;
+            const last = lastMove(view.logs, this.me.name);
+            html = `<span class="act-label"><span class="act-hint">${hint}</span>${last ? `<span class="act-hint act-last">直前：${escapeHtml(last)}</span>` : ''}</span>${view.canEnd ? '<button class="btn small secondary" data-act="end">手番を終える</button>' : ''}`;
         }
         $('#actions').innerHTML = html;
         if (this.hint && this.hint.key === this.lastSeq) $(`#actions [data-act="${this.hint.act}"]`)?.classList.add('recommended');
@@ -671,6 +689,11 @@ export default class UI {
 
     // ---- ダイアログ ----
 
+    // 終わった回の得点へ切り替えるボタン（shown：今出している回。final：結果の窓の中なら '1'）
+    roundTabs(shown, final) {
+        return `<div class="round-tabs">${ROUND_NAMES.slice(0, this.view.roundsScored).map((name, i) => `<button type="button" class="btn small ${i === shown ? 'primary' : 'secondary'}" data-round="${i}" data-final="${final ? 1 : 0}" aria-pressed="${i === shown}">${name}の内訳</button>`).join('')}</div>`;
+    }
+
     // 次の得点の見込み：種類ごとの枚数と、自分の点
     showProjection() {
         const view = this.view;
@@ -689,7 +712,7 @@ export default class UI {
         const projections = `<tr class="sum"><th>見込み</th>${view.players.map(p => `<td><b>${projectPoints({ ...view, you: p.id }, p.layout, round)}</b></td>`).join('')}${view.dirk ? '<td>-</td>' : ''}<td></td></tr>`;
         $('#scores-title').textContent = view.roundsScored > 2 ? '最後の得点' : `${ROUND_NAMES[round]}の得点の見込み`;
         $('#scores-body').innerHTML = `<table class="score-table">${head}${rows}${walls}${projections}</table>
-            <p class="muted">金色の数は、今点を得る順位にいる人。点は 1位/2位/3位</p>`;
+            <p class="muted">金色の数は、今点を得る順位にいる人。点は 1位/2位/3位</p>${view.roundsScored > 0 ? this.roundTabs(-1, false) : ''}`;
         $('#scores-buttons').innerHTML = '<button class="btn secondary" data-act="close">閉じる</button>';
         if (!$('#scores').open) $('#scores').showModal();
     }
@@ -706,18 +729,30 @@ export default class UI {
             if (!r) return '';
             const win = final && view.winners.includes(p.id);
             return `<tr class="${win ? 'winner' : ''}"><th>${escapeHtml(p.name)}</th>${TYPES.map(t => `<td>${r.types[t] ?? ''}</td>`).join('')}
-                <td>${p.id === 'dirk' ? '-' : r.wall}</td><td><b>${r.total}</b></td><td class="sum"><b>${p.score}</b></td></tr>`;
+                <td>${p.id === 'dirk' ? '-' : r.wall}</td><td><b>${r.total}</b></td><td class="sum"><b>${totalThrough(p.rounds, round)}</b></td></tr>`;
         }).join('');
         const title = final
             ? (view.winners.length > 1 && view.winners.length === view.players.length ? '引き分け'
                 : view.winners.includes(view.you) ? (view.winners.length > 1 ? '同点で1位' : 'あなたの勝ち') : `${view.winners.map(i => view.players[i].name).join('と')}の勝ち`)
             : `${ROUND_NAMES[round]}の得点`;
         $('#scores-title').textContent = title;
-        $('#scores-body').innerHTML = `<table class="score-table round">${head}${rows}</table>`;
+        $('#scores-body').innerHTML = `<table class="score-table round">${head}${rows}</table>${view.roundsScored > 1 ? this.roundTabs(round, final) : ''}`;
         $('#scores-buttons').innerHTML = final
             ? '<button class="btn primary" data-act="again">もう一度</button><button class="btn secondary" data-act="close">盤を見る</button><button class="btn secondary" data-act="home">ホーム</button>'
             : '<button class="btn secondary" data-act="close">閉じる</button>';
         if (!$('#scores').open) $('#scores').showModal();
+    }
+
+    showLog() {
+        if (!this.view) return;
+        this.renderLog();
+        if (!$('#log').open) $('#log').showModal();
+        const list = $('#log-list');
+        list.scrollTop = list.scrollHeight;
+    }
+
+    renderLog() {
+        $('#log-list').innerHTML = this.view.logs.map(line => `<li>${escapeHtml(line)}</li>`).join('');
     }
 
     showPlayer(id) {
