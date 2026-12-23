@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     SPECS, SHAPES, shapeOfCells, generate, bankSize, countSolutions, solutionShaded, judge, deduceShade,
-    createPuzzle, encodeRegions, decodeRegions, colorRegions
+    createPuzzle, encodeRegions, decodeRegions, colorRegions, LEGACY_SEED
 } from '../public/js/puzzles/lits/logic.js';
 import { BANK } from '../public/js/puzzles/lits/bank.js';
 import lits from '../public/js/puzzles/lits/index.js';
@@ -71,6 +71,24 @@ describe('判定', () => {
         expect(apart.errors).toEqual([30, 31, 32, 33]);
     });
 
+    it('まちがいの理由は、破っている決まりを1つだけ言う', () => {
+        const reason = (cells) => judge(HAND, stateOf(cells)).reason;
+        expect(reason([6, 7, 12, 13])).toContain('2×2');
+        expect(reason([6, 12, 13, 14, 7])).toContain('2×2'); // いくつも破っていても1つ
+        expect(reason([0, 1, 2, 3, 4])).toContain('5マス以上');
+        expect(reason([0, 1, 4, 5])).toContain('4マスの形になりません');
+        expect(reason([0, 1, 2, 3, 6, 12, 13, 14, 9, 10, 11, 16, 30, 31, 32, 33])).toContain('つながっていません');
+        expect(reason(FULL)).toBeNull();
+    });
+
+    it('なぞった入力は、まとめて1回で付ける', () => {
+        const empty = lits.initialState(HAND);
+        const next = lits.applyInput(HAND, empty, { type: 'mark', cells: [0, 1, 2], value: 2 });
+        expect(next.marks.slice(0, 4)).toEqual([2, 2, 2, 0]);
+        expect(lits.applyInput(HAND, next, { type: 'mark', cells: [0, 1], value: 2 })).toBe(next);
+        expect(lits.applyInput(HAND, next, { type: 'mark', cells: [99], value: 1 })).toBe(next);
+    });
+
     it('途中の塗りは、まだまちがいにしない（4マスに足せる形なら）', () => {
         expect(judge(HAND, stateOf([0, 1])).errors).toEqual([]);
         expect(judge(HAND, stateOf([0, 1, 2, 3])).solved).toBe(false);
@@ -104,6 +122,31 @@ describe('作り置きの問題', () => {
                 expect(countSolutions(puzzle, 2).count).toBe(1);
             }
             expect(seen.size).toBeGreaterThan(4);
+        }
+    }, 60000);
+
+    it('問題を足す前の出し方のシード（LEGACY_SEED を足したもの）は、前の元の数で引く', () => {
+        const counts = { easy: 28, normal: 24, hard: 15 };
+        for (const difficulty of DIFFICULTIES) {
+            const n = counts[difficulty];
+                        expect(encodeRegions(generate(LEGACY_SEED + 3, difficulty).regions)).toBe(BANK[difficulty][3]);
+            expect(generate(LEGACY_SEED + 3 + 8 * n, difficulty)).toEqual(generate(LEGACY_SEED + 3, difficulty));
+        }
+    });
+
+    it('足した問題は、何も塗らない盤から、理屈だけで最後まで塗れる', () => {
+        for (const difficulty of DIFFICULTIES) {
+            const counts = { easy: 28, normal: 24, hard: 15 };
+            for (const text of BANK[difficulty].slice(counts[difficulty], counts[difficulty] + 3)) {
+                const puzzle = { size: SPECS[difficulty].size, regions: decodeRegions(text) };
+                const marks = new Array(puzzle.size * puzzle.size).fill(0);
+                for (let i = 0; i < 100 && !judge(puzzle, { marks }).solved; i++) {
+                    const item = deduceShade(puzzle, marks);
+                    expect(item).not.toBeNull();
+                    marks[item.cell] = 1;
+                }
+                expect(judge(puzzle, { marks }).solved).toBe(true);
+            }
         }
     }, 60000);
 

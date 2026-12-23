@@ -28,19 +28,26 @@ const validState = (puzzle, state) => Array.isArray(state?.marks) && state.marks
 const describe = (difficulty) => `${SPECS[difficulty].size}×${SPECS[difficulty].size}・領域 ${SPECS[difficulty].regions}つ`;
 const cellName = (puzzle, cell) => `上から${Math.floor(cell / puzzle.size) + 1}行目・左から${(cell % puzzle.size) + 1}列目`;
 
+// ヒントで光らせるもの（cells）：マスの番号のほかに、n + 領域の番号（太い枠）、n + 領域の数 + 領域の番号（うすい枠）
+const focusOf = (puzzle, cell, neighbors = []) => {
+    const n = puzzle.size * puzzle.size;
+    const count = Math.max(...puzzle.regions) + 1;
+    return [cell, n + puzzle.regions[cell], ...neighbors.map(r => n + count + r)];
+};
+
 // ヒントの理由（理屈で決まる「塗るマス」）
 function deduceMessage(item) {
     switch (item.level) {
         case 0:
             return item.options === 1
-                ? 'この領域に入る4マスのつながりは、もう1通りしかありません。ここは塗るマスです'
-                : 'この領域に入る4マスのつながりは、どの置き方でも、ここを通ります。だから塗るマスです';
+                ? '太い枠の領域に入る4マスのつながりは、もう1通りしかありません。ここは塗るマスです'
+                : '太い枠の領域に入る4マスのつながりは、どの置き方でも、ここを通ります。だから塗るマスです';
         case 1:
-            return 'となりの領域の形と見くらべると、同じ形が辺で隣りあったり、2×2 になったりする置き方が消えて、この領域の置き方がしぼられます。残った置き方は、どれもここを通ります';
+            return 'うすい枠の領域の形と見くらべると、同じ形が辺で隣りあったり、2×2 になったりする置き方が消えて、太い枠の領域の置き方がしぼられます。残った置き方は、どれもここを通ります';
         case 2:
-            return '塗ったマスは全部つながります。ほかの領域とつながれない置き方が消えて、この領域の置き方がしぼられます。残った置き方は、どれもここを通ります';
+            return '塗ったマスは全部つながります。ほかの領域とつながれない置き方が消えて、太い枠の領域の置き方がしぼられます。残った置き方は、どれもここを通ります';
         default:
-            return 'この領域の置き方のうち、ここを通らないものは、「そうだとすると、ほかの領域が次々に決まって矛盾する」ので使えません。残った置き方は、どれもここを通ります';
+            return '太い枠の領域の置き方のうち、ここを通らないものは、「そうだとすると、ほかの領域が次々に決まって矛盾する」ので使えません。残った置き方は、どれもここを通ります';
     }
 }
 
@@ -77,19 +84,20 @@ const lits = {
 
     applyInput(puzzle, state, input) {
         if (!input || input.type !== 'mark') return state;
-        const { cell, value } = input;
-        if (!Number.isInteger(cell) || cell < 0 || cell >= state.marks.length) return state;
+        const { value } = input;
+        const cells = input.cells ?? [input.cell];
+        if (!Array.isArray(cells) || !cells.every(c => Number.isInteger(c) && c >= 0 && c < state.marks.length)) return state;
         if (value !== 0 && value !== 1 && value !== 2) return state;
-        if (state.marks[cell] === value) return state;
+        if (cells.every(c => state.marks[c] === value)) return state;
         const marks = state.marks.slice();
-        marks[cell] = value;
+        cells.forEach(c => { marks[c] = value; });
         return { marks };
     },
 
     check(puzzle, state) {
         if (!validPuzzle(puzzle) || !validState(puzzle, state)) return { solved: false, errors: [] };
-        const { solved, errors } = judge(puzzle, state);
-        return { solved, errors };
+        const { solved, errors, reason } = judge(puzzle, state);
+        return { solved, errors, reason };
     },
 
     // 次の一手：答えとちがう印があれば外す。なければ、理屈で決まる「塗るマス」を理由つきで示す（決まらなければ、答えを1つ示す）
@@ -103,7 +111,7 @@ const lits = {
             return { input: { type: 'mark', cell: wrong, value: 0 }, cells: [wrong], message };
         }
         const item = deduceShade(puzzle, state.marks);
-        if (item) return { input: { type: 'mark', cell: item.cell, value: SHADE }, cells: [item.cell], message: deduceMessage(item) };
+        if (item) return { input: { type: 'mark', cell: item.cell, value: SHADE }, cells: focusOf(puzzle, item.cell, item.neighbors), message: deduceMessage(item) };
         const cell = answer.findIndex((b, i) => b && state.marks[i] !== SHADE);
         return { input: { type: 'mark', cell, value: SHADE }, cells: [cell], message: `${cellName(puzzle, cell)}は、塗るマスです` };
     },
