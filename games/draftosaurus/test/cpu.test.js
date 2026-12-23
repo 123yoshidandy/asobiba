@@ -66,6 +66,11 @@ describe('CPU', () => {
         }
     });
 
+    it('つよいは、初手から王の座に置かない（あとから点を失う見込みを引く）', () => {
+        const game = setupGame({ parks: [park(), park(), park(), park()], hands: ['trex tri para', 'tri', 'tri', 'tri'], die: 'woods', roller: 0 });
+        expect(chooseCommand(createGameView(game, 0), LEVELS.strong).zone).not.toBe('king');
+    });
+
     it('ゆらぎのない CPU は、森の 3 匹目（+4 点）を川（+1 点）より高く見る', () => {
         // 王の座と島は埋まっている
         const game = setupGame({ parks: [park({ forest: 'tri tri', king: 'spino', island: 'brachio' }), park()], hands: ['tri', 'para'], die: 'woods', roller: 0, round: 2, turn: 6 });
