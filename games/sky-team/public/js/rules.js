@@ -105,6 +105,19 @@ export function canPlaceWithReserve(b, seat, slotId, value, diceLeft) {
     return SLOTS[slotId].mandatory || diceLeft > openMandatory(b, seat).length;
 }
 
+// 置き場にその目を置けない理由（置けるなら null）。盤と自分の目・残りの数だけで決まる
+export function slotBlock(b, seat, slotId, value, diceLeft) {
+    if (canPlaceWithReserve(b, seat, slotId, value, diceLeft)) return null;
+    const slot = SLOTS[slotId];
+    if (slot.seat !== null && slot.seat !== seat) return `${ROLE_NAMES[slot.seat]}の席です`;
+    if (b.slots[slotId]) return 'もうダイスがあります';
+    const out = slot.kind === 'gear' ? b.gear[slot.index] : slot.kind === 'brake' ? slot.index < b.brakes : slot.kind === 'flap' ? slot.index < b.flaps : false;
+    if (out) return 'もう出ています';
+    if (slot.kind === 'brake' && slot.index !== b.brakes || slot.kind === 'flap' && slot.index !== b.flaps) return '左から順に出します';
+    if (slot.values && !slot.values.includes(value)) return `${slot.values.join(' か ')}の目だけ置けます`;
+    return '残りのダイスは、軸とエンジンに置きます';
+}
+
 /**
  * 置く（目は、コーヒーで変えたあとの値）。盤を変え、起きたことの配列を返す
  * 軸とエンジンは、2つ目のダイスが置かれたときに決まる

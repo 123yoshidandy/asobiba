@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
 import { runCpuStep } from '../public/js/cpu-player.js';
-import { createBoard, place, endRound, blueOf, orangeOf, brakeValueOf, landingFailures, AIRPORTS } from '../public/js/rules.js';
+import { createBoard, place, endRound, blueOf, orangeOf, brakeValueOf, landingFailures, slotBlock, AIRPORTS } from '../public/js/rules.js';
 
 const players = (cpu = false) => [{ name: '機長', isCPU: cpu }, { name: '副操縦士', isCPU: cpu }];
 
@@ -251,5 +251,16 @@ describe('記録からの再現', () => {
 
     it('記録が合わなければ、再現は失敗を知らせる', () => {
         expect(() => Game.replay(players(), { seed: 1 }, [{ seat: 1, command: { type: 'place', die: 0, slot: 'axisC' } }])).toThrow();
+    });
+});
+
+describe('置けない理由', () => {
+    it('置ける所は null、置けない所は盤と自分の目で決まる理由を返す', () => {
+        const board = createBoard('YUL');
+        expect(slotBlock(board, 0, 'axisP', 3, 4)).toBe(null);
+        expect(slotBlock(board, 0, 'axisC', 3, 4)).toBe('副操縦士の席です');
+        expect(slotBlock(board, 0, 'gear1', 5, 4)).toBe('1 か 2の目だけ置けます');
+        expect(slotBlock(board, 0, 'brake2', 4, 4)).toBe('左から順に出します');
+        expect(slotBlock(board, 0, 'radioP', 3, 2)).toBe('残りのダイスは、軸とエンジンに置きます');
     });
 });
