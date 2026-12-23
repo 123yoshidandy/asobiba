@@ -5,7 +5,8 @@
 
 import LocalGameController from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
-import { DOMINOES, DIRS, KINGDOM_SIZE, TERRAIN_NAMES, BONUS, dominoCells, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { DOMINOES, DIRS, KINGDOM_SIZE, TERRAIN_NAMES, BONUS, dominoCells, placeBlockReason, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { gridFromCells } from './game-view.js';
 import { measureBefore, playAfter } from './motion.js';
 import * as Motion from './motion/motion.js';
 import { renderHelpPictures } from './help-pictures.js';
@@ -30,6 +31,10 @@ const app = {
     view: null,
     place: { dir: 0, anchor: null, key: null }, // 置く向きと、置く場所（1つ目のマスの座標）
     hint: null, // ヒントで示している手 { count, command }（その手番の間だけ）
+    picked: null,    // 選びかけのドミノ（並びの何番目か）。もう一度押すか「これにする」で決まる
+    blocked: '',     // 押した場所に置けない理由
+    marks: {},       // 席 → 直前に置いたマス（'x,y'）
+    boardSeat: null, // 拡大して見ている王国の席
     resultTimer: null, // 結果表示の待ち（Motion.afterIdle の取り消し）
     settings: { count: 2, level: 'normal', rules: { middleKingdom: false, harmony: false }, ...storage.load('settings', {}) }
 };
@@ -145,11 +150,19 @@ function beginGame(controller) {
     app.resultTimer = null;
     app.view = null;
     app.hint = null;
+    resetNotes();
     app.place = { dir: 0, anchor: null, key: null };
     if ($('#result-dialog').open) $('#result-dialog').close();
     app.controller = controller;
     showScene('game');
     update();
+}
+
+// 選びかけ・置けない理由・直前の手の印を消す
+function resetNotes() {
+    app.picked = null;
+    app.blocked = '';
+    app.marks = {};
 }
 
 // ===== オンライン対戦（入口とロビーは netplay-lobby.js の画面） =====
@@ -174,6 +187,7 @@ const online = new NetplayLobby({
     },
     onExit: () => {
         app.controller = null;
+        resetNotes();
         for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
         showScene('title');
     }
@@ -185,6 +199,7 @@ function goHome() {
     if (app.controller?.isOnline) return online.confirmLeave();
     app.controller?.stop();
     app.controller = null;
+    resetNotes();
     app.resultTimer?.();
     app.resultTimer = null;
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
@@ -199,6 +214,14 @@ function update() {
     const view = app.controller.getView();
     const moved = previous && view.commandCount === previous.commandCount + 1 ? view.lastMove : null;
     const before = measureBefore(moved);
+    if (previous && view.commandCount !== previous.commandCount) {
+        app.picked = null;
+        app.blocked = '';
+        // まとめて何手も進んだときは、どこに置いたか分からないので消す
+        if (!moved) app.marks = {};
+        else if (moved.type === 'place') app.marks[moved.seat] = dominoCells(moved.x, moved.y, moved.dir).map(([x, y]) => `${x},${y}`);
+        else if (moved.type === 'discard') delete app.marks[moved.seat];
+    }
     app.view = view;
     playSound(view, previous, moved);
     render(view);
@@ -258,12 +281,16 @@ function render(view) {
     renderOpponents(view);
     renderLines(view);
     renderMine(view);
+    if ($('#board-dialog').open) renderBoardDialog(app.boardSeat);
 }
+
+// 直前に置いたマスの印（kingdomHtml の extra）
+const lastCells = seat => Object.fromEntries((app.marks[seat] ?? []).map(key => [key, 'last']));
 
 function renderOpponents(view) {
     $('#opponents').innerHTML = view.players.filter(p => p.seat !== view.viewer).map(player => {
         const turn = view.phase !== 'end' && view.currentSeat === player.seat;
-        const { html } = kingdomHtml(player);
+        const { html } = kingdomHtml(player, { extra: lastCells(player.seat) });
         return `<button type="button" class="opp${turn ? ' turn' : ''}" data-seat="${player.seat}" style="--pc:${PLAYER_COLORS[player.seat]}" aria-label="${escapeHtml(player.name)}の王国">
             <span class="opp-head"><span class="pname"><span>${escapeHtml(player.name)}</span></span><span class="pscore">${player.score.total}</span></span>
             <span class="mini">${html}</span>
@@ -285,7 +312,8 @@ function renderLines(view) {
             const active = name === 'current' && view.activeIndex === i && view.phase === 'play';
             const live = pickable === name && slot.king === null;
             const suggested = live && hinted('pick')?.index === i;
-            cards.push(`<button type="button" class="card${active ? ' active' : ''}${live ? ' live' : ''}${suggested ? ' suggested' : ''}" data-line="${name}" data-index="${i}" data-domino="${slot.domino}">
+            const chosen = live && app.picked === i;
+            cards.push(`<button type="button" class="card${active ? ' active' : ''}${live ? ' live' : ''}${chosen ? ' chosen' : ''}${suggested ? ' suggested' : ''}" data-line="${name}" data-index="${i}" data-domino="${slot.domino}">
                 ${dominoHtml(slot.domino)}<span class="num">${slot.domino}</span>${slot.king !== null ? kingHtml(kings[slot.king]) : ''}
             </button>`);
         }
@@ -299,7 +327,8 @@ function renderMine(view) {
     const me = view.players[view.viewer];
     const placing = myTurn(view) && view.step === 'place';
     const myKings = view.kings.filter(k => k.seat === view.viewer).map(kingHtml).join('');
-    $('#my-head').innerHTML = `<span class="pname">${myKings}${escapeHtml(me.name)}</span><span class="pscore">${me.score.total}<small>点</small></span>`;
+    $('#my-head').innerHTML = `<span class="pname">${myKings}${escapeHtml(me.name)}</span>
+        <button type="button" class="my-score" data-action="breakdown" aria-label="点の内訳"><small>内訳</small><span class="pscore">${me.score.total}<small>点</small></span></button>`;
     $('#mine').classList.toggle('turn', myTurn(view));
 
     const extra = {};
@@ -331,12 +360,30 @@ function renderMine(view) {
     kingdom.innerHTML = html;
 
     let controls = '';
-    if (placing) {
+    const picking = myTurn(view) && view.step === 'pick';
+    if (view.phase === 'end') {
+        controls = '';
+    } else if (!myTurn(view)) {
+        controls = `<span class="note">${escapeHtml(view.players[view.currentSeat].name)}の番</span>`;
+    } else if (picking && app.picked !== null) {
+        const slot = view[view.pickFrom][app.picked];
+        controls = `<span class="preview">${dominoHtml(slot.domino)}</span>
+            <button type="button" class="btn btn-primary" data-action="pick">これにする</button>`;
+    } else if (picking) {
+        // 選んだあとに置くドミノ（最初の並びを選ぶときは、まだない）
+        const mine = view.phase === 'play' ? view.current[view.activeIndex] : null;
+        controls = mine
+            ? `<span class="note">次のドミノを選ぶ</span><span class="note sub">このあと置く</span><span class="preview">${dominoHtml(mine.domino)}</span>`
+            : '<span class="note">最初のドミノを選ぶ</span>';
+    } else if (placing) {
         if (view.placements.length === 0) {
             controls = `<span class="note">置ける場所がありません</span>
                 <button type="button" class="btn btn-danger${hinted('discard') ? ' suggested' : ''}" data-action="discard">捨てる</button>`;
         } else {
-            controls = `<span class="preview">${dominoHtml(view.activeDomino, app.place.dir)}</span>
+            const lead = app.blocked
+                ? `<span class="note why">${app.blocked}</span>`
+                : `<span class="preview">${dominoHtml(view.activeDomino, app.place.dir)}</span>`;
+            controls = `${lead}
                 <button type="button" class="icon-btn rotate" data-action="rotate" aria-label="回転" title="回転">
                     <svg class="line-icon" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></svg>
                 </button>
@@ -365,6 +412,8 @@ function showHint() {
     if (!command) return;
     music.play('select');
     app.hint = { count: view.commandCount, command };
+    app.blocked = '';
+    if (command.type === 'pick') app.picked = command.index;
     if (command.type === 'place') {
         app.place.anchor = { x: command.x, y: command.y };
         app.place.dir = command.dir;
@@ -416,6 +465,7 @@ function fitLayout(view) {
 // ===== 入力 =====
 
 function setPlace(anchor, dir) {
+    app.blocked = '';
     app.place.anchor = anchor;
     app.place.dir = dir;
     render(app.view);
@@ -459,7 +509,18 @@ function tapCell(x, y) {
     }
     // 3. 押したマスが2つ目になる置き方
     const second = list.find(p => p.x + DIRS[p.dir][0] === x && p.y + DIRS[p.dir][1] === y);
-    if (second) setPlace({ x: second.x, y: second.y }, second.dir);
+    if (second) return setPlace({ x: second.x, y: second.y }, second.dir);
+    // 4. 置けないときは、理由を出す
+    app.blocked = placeBlockReason(gridFromCells(view.players[view.viewer].cells), DOMINOES[view.activeDomino], x, y);
+    render(view);
+}
+
+// 同じドミノをもう一度押すか「これにする」で決まる
+function sendPick() {
+    if (app.picked === null) return;
+    const index = app.picked;
+    app.picked = null;
+    app.controller.send({ type: 'pick', index });
 }
 
 function onPlayClick(event) {
@@ -473,11 +534,16 @@ function onPlayClick(event) {
     if (!myTurn(view)) return;
     const card = event.target.closest('.card.live');
     if (card) {
-        app.controller.send({ type: 'pick', index: Number(card.dataset.index) });
+        const index = Number(card.dataset.index);
+        if (app.picked === index) return sendPick();
+        app.picked = index;
+        music.play('select');
+        render(view);
         return;
     }
-    if (view.step !== 'place') return;
     const action = event.target.closest('[data-action]')?.dataset.action;
+    if (view.step === 'pick' && action === 'pick') return sendPick();
+    if (view.step !== 'place') return;
     if (action === 'rotate') return rotate();
     if (action === 'place' && app.place.anchor) {
         const { anchor, dir } = app.place;
@@ -493,13 +559,19 @@ function onPlayClick(event) {
 }
 
 function openBoard(seat) {
+    app.boardSeat = seat;
+    renderBoardDialog(seat);
+    openDialog($('#board-dialog'));
+}
+
+// 拡大した王国の中身（開いている間に手が進んだら、描き直す）
+function renderBoardDialog(seat) {
     const player = app.view.players[seat];
-    const { html } = kingdomHtml(player);
+    const { html } = kingdomHtml(player, { extra: seat === app.view.viewer ? {} : lastCells(seat) });
     $('#board-dialog-body').innerHTML = `
         <div class="board-title" style="--pc:${PLAYER_COLORS[seat]}"><span class="pname">${escapeHtml(player.name)}</span><span class="pscore">${player.score.total}<small>点</small></span></div>
         <div class="big-kingdom">${html}</div>
-        ${scoreLines(player.score)}`;
-    openDialog($('#board-dialog'));
+        ${scoreLines(player.score) || '<p class="result-note">点になる領域は、まだありません</p>'}`;
 }
 
 // 領域ごとの得点（点になる領域だけ）
@@ -545,6 +617,7 @@ function showResult() {
             <span class="rank">${entry.rank}</span>
             <span class="who"><span class="pname">${escapeHtml(player.name)}</span><span class="detail">${detail}</span></span>
             <span class="total">${entry.total}</span>
+            <details class="breakdown"><summary>内訳</summary>${scoreLines(player.score)}</details>
         </li>`;
     }).join('')}</ol>`;
     openDialog($('#result-dialog'));
@@ -622,6 +695,7 @@ function init() {
         if (action === 'home') goHome();
         if (action === 'help') openDialog($('#help-dialog'));
         if (action === 'hint') showHint();
+        if (action === 'breakdown' && app.view) openBoard(app.view.viewer);
         if (action === 'log' && app.view) {
             renderLog(app.view);
             openDialog($('#log-dialog'));

@@ -412,6 +412,10 @@ button {
     50% { box-shadow: 0 3px 0 var(--parchment-edge), 0 0 0 3px rgba(242, 193, 78, 0.9); }
 }
 
+.card.live.chosen { animation: none; box-shadow: 0 3px 0 var(--parchment-edge), 0 0 0 4px var(--gold); transform: translateY(-3px); }
+/* 直前に置いた場所 */
+.mini .cell.last, .big-kingdom .cell.last { outline: 2px solid #fff; outline-offset: -1px; box-shadow: 0 0 0 2px var(--gold); z-index: 1; }
+
 /* 自分の王国 */
 .my-head {
     width: var(--box);
@@ -425,6 +429,8 @@ button {
 .my-head .king { width: 18px; height: 18px; }
 .my-head .king svg { width: 11px; height: 9px; }
 .my-head .pscore { font-size: 20px; color: var(--gold); }
+.my-score { display: flex; align-items: baseline; gap: 6px; height: 26px; padding: 0 2px; border: none; background: none; color: var(--ink-soft); font: inherit; cursor: pointer; }
+.my-score > small { text-decoration: underline; text-underline-offset: 3px; }
 .my-head small, .board-title small { font-size: 12px; margin-left: 2px; }
 #kingdom-box {
     width: var(--box);
@@ -493,6 +499,8 @@ button {
     height: 46px;
 }
 .note { font-size: 13px; font-weight: 800; color: var(--ink-soft); white-space: nowrap; }
+.note.sub { font-size: 11px; opacity: .8; }
+.note.why { flex: 0 1 auto; min-width: 0; white-space: normal; font-size: 12px; line-height: 1.3; }
 
 /* ===== ダイアログ ===== */
 
@@ -599,6 +607,9 @@ dialog.sheet::backdrop { background: rgba(8, 14, 30, 0.6); }
     background: #efe6cf;
 }
 .standings li.me { background: #f7e3a3; }
+.standings .breakdown { grid-column: 1 / -1; font-size: 12px; }
+.standings .breakdown summary { cursor: pointer; color: #6d5f40; }
+.standings .breakdown .score-lines { margin-top: 4px; font-size: 13px; }
 .standings .rank { font-weight: 800; font-size: 18px; color: #24365a; text-align: center; }
 .standings .who { display: flex; flex-direction: column; min-width: 0; }
 .standings .pname { font-weight: 800; font-size: 15px; }
