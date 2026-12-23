@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { emptyStats, normalizeStats, recordProgress, recordGame, formatScore } from '../public/js/stats.js';
+import { emptyStats, normalizeStats, recordProgress, recordGame, createRecorder, formatScore } from '../public/js/stats.js';
 
 describe('記録', () => {
     it('ベストの得点・最大のタイルは、ヒントも1手戻すも使わなかったときだけ更新する', () => {
@@ -31,5 +31,41 @@ describe('記録', () => {
     it('得点を3桁ごとに区切る', () => {
         expect(formatScore(0)).toBe('0');
         expect(formatScore(20480)).toBe('20,480');
+    });
+});
+
+describe('詰んだ負けの持ち越し', () => {
+    const setup = (store = new Map()) => {
+        const sent = [];
+        const stats = emptyStats();
+        const recorder = createRecorder({
+            stats,
+            load: name => store.get(name) ?? null,
+            save: (name, value) => (value === null ? store.delete(name) : store.set(name, structuredClone(value))),
+            report: result => sent.push(result.won)
+        });
+        return { stats, recorder, sent, store };
+    };
+    const game = { seed: 1, level: 'normal' };
+
+    it('詰んだあと「1手戻す」で目標を作ると、勝ち1回だけになる', () => {
+        const { stats, recorder, sent } = setup();
+        recorder.hold(game);
+        expect(stats.normal.played).toBe(0);
+        recorder.cancel();
+        recorder.win(game);
+        recorder.settle();
+        expect(stats.normal).toMatchObject({ played: 1, won: 1 });
+        expect(sent).toEqual([true]);
+    });
+
+    it('詰んだまま閉じても、開き直したときに負け1回になる（二重にしない）', () => {
+        const { recorder, store } = setup();
+        recorder.hold(game);
+        const reopened = setup(store);
+        reopened.recorder.settle();
+        reopened.recorder.settle();
+        expect(reopened.stats.normal).toMatchObject({ played: 1, won: 0 });
+        expect(reopened.sent).toEqual([false]);
     });
 });
