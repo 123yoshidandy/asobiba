@@ -46,7 +46,7 @@ function cpuRandom(game, seat, salt = 0) {
 }
 
 const SLACK = 2;   // 勝つのに使う札の数が、取れる点よりこれ以上大きいときは勝負しない
-const viewOf = (game, seat) => createGameView(game, seat, { since: game.logs.length });
+const viewOf = (game, seat) => createGameView(game, seat, { since: game.logTotal });
 const clamp13 = (v) => Math.max(1, Math.min(13, Math.round(v)));
 const pickOne = (list, random) => list[Math.floor(random() * list.length)];
 

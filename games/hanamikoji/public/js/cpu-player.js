@@ -185,7 +185,7 @@ export function candidateActions(view, seat) {
 }
 
 export function chooseCpuCommand(game, seat = game.actor(), profile = PROFILES.normal) {
-    const view = createGameView(game, seat, { since: game.logs.length, events: false });
+    const view = createGameView(game, seat, { since: game.logTotal, events: false });
     const random = cpuRandom(game, seat);
     const candidates = candidateActions(view, seat);
     if (candidates.length === 0) return null;
