@@ -16,6 +16,7 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         hand: mine ? [...game.players[seat].hand] : [],
         give: mine ? giveOf(game, seat) : null,
         winners: [...game.winners],
+        history: structuredClone(game.history ?? []),
         logs: game.logs.slice(Math.max(0, since - (game.logDropped || 0))),
         logCount: (game.logDropped || 0) + game.logs.length,
         events: events ? game.events.map(event => hideEvent(event, seat)) : []
