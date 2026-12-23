@@ -33,7 +33,7 @@ const RESUME = ['#resume', '#resume-button', '#resume-game', '#resume-play', '#r
 const FINAL = ['#result[open]', '#result-dialog[open]', '#overlay-result', '#again', '[data-act="again"]'];
 const RESULT = [...FINAL, 'dialog[open][id*="result"]', '#result', '#result-dialog', '#result-overlay', '#overlay', '#again-board', '#result-open', '#result-button'];
 // 局の区切りなど、押すと先へ進むボタンの文言
-const NEXT_TEXT = '次へ|つぎへ|次の.+へ|結果';
+const NEXT_TEXT = '次へ|つぎへ|次の.+へ|結果|^断る$';   // 断る：CPU から交換を持ちかけられて止まるゲーム
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
