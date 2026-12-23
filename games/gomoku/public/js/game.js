@@ -16,6 +16,12 @@
  *
  * - misere（逆）：5つ以上並べた人の負け（相手の勝ち）。盤が埋まったら引き分け。禁じ手はない
  *
+ * 協力（options.coop。ふつうは記録に入れない）
+ * - 席は3つ：0・1 が同じ色を持つ人（ふたり）、2 が相手の CPU。盤の上の色（側）は2つのまま
+ * - ふたりの番は、石を置くたびに 0 → 1 → 0 と交代する。色の入れ替え（swap）は数えない
+ * - 側（side）：0 がふたり、1 が相手。current・result.winner・持ち時間・消える石は側で数え、操作（applyCommand・commands）は席で数える
+ *   （協力でなければ、側と席は同じ）
+ *
  * スワップ（options.swap。ふつうは記録に入れない。どの遊び方とも組み合わせられる）
  * - 黒の最初の1手のあと、白の席の人は、そのまま打つか、swap（色を入れ替える）かを選べる
  * - 入れ替えると、盤の石はそのまま、2人の色が入れ替わる。黒になった人は最初の石を持ち、白になった（最初に打った）人が次に打つ
@@ -37,6 +43,8 @@ import { createRandom } from './random.js';
 import { normalizeClock, createClockSides, limitOf, spend } from './clock.js';
 
 export const PLAYERS = 2;
+export const COOP_PLAYERS = 3;      // 協力の席の数（人2人と相手の CPU）
+const COOP_CPU_SEAT = 2;
 const MAX_LOGS = 400;
 const MAX_EVENTS = 150;
 
@@ -84,14 +92,16 @@ export function normalizeOptions(options = {}) {
     const field = options.field ?? 'plain';
     if (!Object.hasOwn(FIELDS, field)) throw new Error('盤の形が正しくありません');
     if (field === 'gravity' && variant === 'vanish') throw new Error('重力と消える石は組み合わせられません');
-    return { size, seed, black, ...(field !== 'plain' ? { field } : {}), ...(clock ? { clock } : {}), ...(variant !== 'standard' ? { variant } : {}), ...(options.swap ? { swap: true } : {}) };
+    return { size, seed, black, ...(field !== 'plain' ? { field } : {}), ...(clock ? { clock } : {}), ...(variant !== 'standard' ? { variant } : {}), ...(options.swap ? { swap: true } : {}), ...(options.coop ? { coop: true } : {}) };
 }
 
 export default class Game {
-    // players: [{ name, isCPU, cpuLevel }]。options: { size, seed, black（黒の席。なければシードで決める）, clock（なければ時計なし） }
+    // players: [{ name, isCPU, cpuLevel }]。options: { size, seed, black（黒の側。なければシードで決める）, clock（なければ時計なし）, coop }
     constructor(players, options = {}) {
-        if (players.length !== PLAYERS) throw new Error('2人で遊びます');
         this.options = normalizeOptions(options);
+        this.coop = Boolean(this.options.coop);
+        if (players.length !== (this.coop ? COOP_PLAYERS : PLAYERS)) throw new Error(this.coop ? '協力は人2人と CPU で遊びます' : '2人で遊びます');
+        this.teamMoves = 0;         // 協力で、ふたりが石を置いた数（次に置く人を決める）
         this.clockConfig = this.options.clock ? { ...this.options.clock } : null;
         this.clock = this.clockConfig ? createClockSides(this.clockConfig) : null;
         this.turnStartedAt = null;  // 手番が始まった時刻（コントローラーとサーバーが入れる。記録には入れない）
@@ -117,6 +127,24 @@ export default class Game {
         this.lastError = null;
     }
 
+    // 席の側（協力でなければ同じ）
+    sideOf(seat) {
+        if (!this.coop) return seat;
+        return seat === COOP_CPU_SEAT ? 1 : 0;
+    }
+
+    // 手番の側で、次に打つ席
+    turnSeat() {
+        if (!this.coop) return this.current;
+        return this.current === 0 ? this.teamMoves % 2 : COOP_CPU_SEAT;
+    }
+
+    // 側の名前（記録の文に使う）
+    sideName(side) {
+        if (!this.coop) return this.players[side].name;
+        return side === 0 ? 'ふたり' : this.players[COOP_CPU_SEAT].name;
+    }
+
     colorOf(seat) {
         return seat === this.blackSeat ? BLACK : WHITE;
     }
@@ -139,7 +167,7 @@ export default class Game {
     }
 
     actors() {
-        return this.phase === 'play' ? [this.current] : [];
+        return this.phase === 'play' ? [this.turnSeat()] : [];
     }
 
     moves() {
@@ -167,7 +195,7 @@ export default class Game {
         return limit !== null && elapsed >= limit;
     }
 
-    // 時間切れで終える（相手の勝ち）。seat は時計が進んでいる席
+    // 時間切れで終える（相手の勝ち）。seat は時計が進んでいる側（協力でなければ席と同じ）
     timeout(seat, elapsed) {
         this.lastError = null;
         if (seat !== this.clockSeat()) return this.fail('時間切れにできません');
@@ -177,7 +205,7 @@ export default class Game {
         this.clock[seat] = { main: 0, periods: 0 };
         this.commands.push({ playerId: seat, command: { type: 'timeout' }, ms });
         this.end({ winner, reason: 'timeout', line: null });
-        this.log(`${this.players[seat].name}：時間切れ。${resultText(this)}`);
+        this.log(`${this.sideName(seat)}：時間切れ。${resultText(this)}`);
         return true;
     }
 
@@ -200,27 +228,29 @@ export default class Game {
     applyAction(playerId, command) {
         this.lastError = null;
         if (this.isOver()) return this.fail('対局は終わっています');
-        if (playerId !== 0 && playerId !== 1) return this.fail('席が正しくありません');
+        if (!Number.isInteger(playerId) || !this.players[playerId]) return this.fail('席が正しくありません');
+        const side = this.sideOf(playerId);
         if (!command || typeof command !== 'object' || !Object.hasOwn(COMMAND_FIELDS, command.type)) return this.fail('操作が正しくありません');
         if (command.type === 'resign') {
             this.commands.push({ playerId, command: { type: 'resign' } });
-            this.end({ winner: 1 - playerId, reason: 'resign', line: null });
+            this.end({ winner: 1 - side, reason: 'resign', line: null });
             this.log(`${this.players[playerId].name}：投了。${resultText(this)}`);
             return true;
         }
-        if (playerId !== this.current) return this.fail('今はあなたの番ではありません');
+        if (playerId !== this.turnSeat()) return this.fail('今はあなたの番ではありません');
         if (command.type === 'swap') {
             if (!this.canSwap()) return this.fail('色の入れ替えはできません');
-            this.swap(playerId);
+            this.swap(side);
             this.commands.push({ playerId, command: { type: 'swap' } });
             return true;
         }
         const { sq } = command;
         if (!Number.isInteger(sq) || sq < 0 || sq >= this.size * this.size) return this.fail('点が正しくありません');
         if (this.board[sq] === HOLE) return this.fail('そこは穴です');
-        if (this.board[sq] !== EMPTY) return this.fail(sq === this.vanishNext(playerId) ? '次に消える石の点には置けません' : 'そこには石があります');
+        if (this.board[sq] !== EMPTY) return this.fail(sq === this.vanishNext(side) ? '次に消える石の点には置けません' : 'そこには石があります');
         if (this.field === 'gravity' && !this.moves().includes(sq)) return this.fail('石は下から積みます');
-        this.play(playerId, sq);
+        this.play(side, sq);
+        if (this.coop && side === 0) this.teamMoves++;
         this.commands.push({ playerId, command: { type: 'move', sq } });
         return true;
     }
@@ -236,7 +266,7 @@ export default class Game {
         this.pushEvent({ type: 'swap', seat });
     }
 
-    // 消える石で、次にその席が置くと消える石（なければ null）
+    // 消える石で、次にその側が置くと消える石（なければ null）
     vanishNext(seat) {
         if (this.variant !== 'vanish' || this.stones[seat].length < VANISH_LIMIT) return null;
         return this.stones[seat][0];

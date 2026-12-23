@@ -64,7 +64,7 @@ function loadSettings() {
     try {
         const saved = loadJson(SETTINGS_KEY, {});
         return {
-            mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
+            mode: ['cpu', 'two', 'coop'].includes(saved.mode) ? saved.mode : defaults.mode,
             size: SIZES.includes(saved.size) ? saved.size : defaults.size,
             level: normalizeLevel(saved.level ?? defaults.level),
             color: [0, 1, 2].includes(saved.color) ? saved.color : defaults.color,
@@ -108,6 +108,8 @@ export default class UI {
             minPlayers: PLAYERS,
             maxPlayers: PLAYERS,
             settings: [
+                { key: 'team', label: '対戦の形', options: [{ value: 'versus', label: 'ふたりで対戦' }, { value: 'coop', label: '協力して CPU と' }] },
+                { key: 'first', label: '協力の先手', options: [{ value: 'random', label: 'おまかせ' }, { value: 'team', label: 'ふたり' }, { value: 'cpu', label: 'CPU' }] },
                 { key: 'size', label: '盤の大きさ', options: [{ value: '15', label: '15路' }, { value: '10', label: '10路' }] },
                 { key: 'clock', label: '持ち時間', options: CLOCK_OPTIONS },
                 { key: 'variant', label: '遊び方', options: VARIANT_OPTIONS },
@@ -200,11 +202,15 @@ export default class UI {
         const { mode, level, color, size } = this.settings;
         const clock = CLOCK_PRESETS[this.settings.clock]?.clock ?? null;
         const seed = createSeed();
+        const cpu = { name: 'CPU', isCPU: true, cpuLevel: level };
         const players = mode === 'two'
             ? [{ name: '黒', isCPU: false }, { name: '白', isCPU: false }]
-            : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
+            : mode === 'coop'
+                ? [{ name: currentUser() || 'ひとりめ', isCPU: false }, { name: 'ふたりめ', isCPU: false }, cpu]
+                : [{ name: currentUser() || 'あなた', isCPU: false }, cpu];
         const variant = this.settings.variant;
         const options = { size, seed, ...(clock ? { clock } : {}), ...(variant !== 'standard' ? { variant } : {}), ...(this.settings.field !== 'plain' ? { field: this.settings.field } : {}), ...(this.settings.swap ? { swap: true } : {}) };
+        if (mode === 'coop') options.coop = true;
         if (mode === 'two') options.black = 0;
         else if (color === 1) options.black = 0;
         else if (color === 2) options.black = 1;
@@ -437,7 +443,7 @@ export default class UI {
         document.querySelector('#variant button[data-value="vanish"]').disabled = field === 'gravity';
         document.querySelector('#field button[data-value="gravity"]').disabled = variant === 'vanish';
         $('#variant-desc').textContent = [VARIANTS[variant].desc, FIELDS[field].desc].filter(Boolean).join('。');
-        document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
+        document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode === 'two'));
     }
 
     // 9路ほどの盤の一角に、黒が斜めに4つ並べ、白が止めにかかる絵
@@ -485,6 +491,10 @@ export default class UI {
             <h3>持ち時間</h3>
             <p>タイトル画面（オンラインはロビー）で選べます。<strong>3分・5分・10分</strong>は切れ負けで、使い切ると負けです。<strong>3分+2秒・5分+5秒</strong>は、1手置くたびに2秒・5秒が足されます。</p>
             <p>時計は手番の人の分が減ります。残り10秒で時計が赤くなり、音で知らせます。CPU 戦では、アプリを閉じている間は時計が止まります（オンラインでは止まりません）。</p>
+            <h3 data-tab="協力">協力（ふたりで CPU と）</h3>
+            <p>タイトル画面で「2人で協力」（オンラインはロビーの「協力して CPU と」）を選ぶと、ふたりが同じ色の石を<strong>交互に</strong>打ち、CPU と戦います（ひとりめ → CPU → ふたりめ → CPU …）。勝ち負けはふたりいっしょです。</p>
+            <p>どちらの番かは、盤の上の名前の下と、盤の下に出ます。相談は声でどうぞ。先手・後手と CPU の強さは、CPU との対局と同じように選べます（オンラインの CPU は「ふつう」、先手は「協力の先手」で選びます）。</p>
+            <p>オンラインで片方が部屋を出ると、その人の代わりを CPU が続けます。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい：ときどき相手の四を見落とします。ふつう：四の連続で勝てる筋と、3手先まで読みます。つよい：長い四の連続と6手先まで読み、相手の勝ち筋を残しません。「おまかせ」では、先手（黒）をくじで決めます。</p>`;
     }
@@ -536,6 +546,13 @@ export default class UI {
         return this.view.players[seat].name;
     }
 
+    // 協力で、次に打つ人の呼び方（相手の番・対戦では null）。オンラインの自分は「あなた」
+    turnName(view) {
+        const coop = view.coop;
+        if (!coop || coop.turn === null) return null;
+        return this.controller?.isOnline && coop.turn === coop.you ? 'あなた' : coop.names[coop.turn];
+    }
+
     renderPlayers(view) {
         const named = view.players.some(p => p.isCPU);
         $('#players').classList.toggle('timed', Boolean(view.clock));
@@ -547,10 +564,11 @@ export default class UI {
             const thinking = active && view.players[seat].isCPU;
             const won = view.over && view.winner === seat;
             const name = named ? this.nameOf(seat) : COLOR_NAME[color];
-            const sub = color === 1 ? '先手' : '後手';
+            const turnName = active ? this.turnName(view) : null;
+            const sub = turnName ? `${turnName}の番` : color === 1 ? '先手' : '後手';
             const clock = view.clock ? `<span class="clock" data-clock-seat="${seat}"></span>` : '';
             return `<div class="player ${active ? 'active' : ''} ${thinking ? 'thinking' : ''} ${won ? 'won' : ''}" data-seat="${seat}">
-                ${stoneSvg(color)}<span class="who"><span class="name">${escapeHtml(name)}</span><span class="sub">${sub}</span></span>${clock}</div>`;
+                ${stoneSvg(color)}<span class="who"><span class="name">${escapeHtml(name)}</span><span class="sub">${escapeHtml(sub)}</span></span>${clock}</div>`;
         }).join('');
         this.updateClocks();
     }
@@ -691,15 +709,16 @@ export default class UI {
             return;
         }
         const last = v.lastMove;
+        const turnName = this.turnName(v);
         if (!last) {
-            el.textContent = v.myTurn ? '黒から置きます' : '';
+            el.textContent = turnName ? `${turnName}の番です（黒から置きます）` : v.myTurn ? '黒から置きます' : '';
             return;
         }
         if (v.canSwap && v.myTurn) {
-            el.textContent = '打つか、「色を入れ替える」を選べます';
+            el.textContent = turnName ? `${turnName}の番：打つか、色を入れ替えます` : '打つか、「色を入れ替える」を選べます';
             return;
         }
-        el.innerHTML = `${v.variant && v.variant !== 'standard' ? `<span>${VARIANTS[v.variant].name}</span>` : ''}${v.field && v.field !== 'plain' ? `<span>${FIELDS[v.field].name}</span>` : ''}${v.swapped ? '<span>入れ替え済み</span>' : ''}<span>${v.moveNumber}手</span><span class="side">${stoneSvg(v.colors[last.seat])}<b>${sqName(last.sq, v.size)}</b></span>${this.hidden() ? '<span>目隠し</span>' : ''}`;
+        el.innerHTML = `${turnName ? `<span class="turn-name">${escapeHtml(turnName)}の番</span>` : ''}${v.variant && v.variant !== 'standard' ? `<span>${VARIANTS[v.variant].name}</span>` : ''}${v.field && v.field !== 'plain' ? `<span>${FIELDS[v.field].name}</span>` : ''}${v.swapped ? '<span>入れ替え済み</span>' : ''}<span>${v.moveNumber}手</span><span class="side">${stoneSvg(v.colors[last.seat])}<b>${sqName(last.sq, v.size)}</b></span>${this.hidden() ? '<span>目隠し</span>' : ''}`;
     }
 
     renderActions(view) {
@@ -766,7 +785,7 @@ export default class UI {
 
     showHint() {
         if (!this.canPlay() || this.controller?.isOnline) return;
-        const command = suggest(this.controller.game, this.view.you);
+        const command = suggest(this.controller.game, this.view.coop?.you ?? this.view.you);
         if (!command) return;
         music.play('select');
         if (command.type === 'swap') this.toast('色を入れ替えるのがおすすめです');
@@ -791,6 +810,7 @@ export default class UI {
         const r = v.result;
         const twoPlayers = v.players.every(p => !p.isCPU) && !this.controller?.isOnline;
         const title = r.winner === null ? '引き分け'
+            : v.coop ? (r.winner === 0 ? 'ふたりの勝ち' : 'ふたりの負け')
             : twoPlayers ? `${COLOR_NAME[r.color]}の勝ち`
                 : r.winner === v.you ? 'あなたの勝ち' : `${this.nameOf(r.winner)}の勝ち`;
         $('#result-title').textContent = title;

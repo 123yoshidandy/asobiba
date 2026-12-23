@@ -6,6 +6,9 @@
  * 五目並べに隠す情報はない。乱数は、始めるときにどちらの席が黒かを決めるシードだけ（ビューには入れない）
  * 待った（1手戻す）は、ローカルの対戦だけにする
  *
+ * 協力（ロビーの設定 team が coop）：部屋は人2人のままで、相手の CPU は部屋の席にせず、ゲームの3つ目の席に足す。
+ * ゲームの席 0・1 は部屋の席と同じ。部屋を出た人の席は CPU（ふつう）が引き継ぐ。記録は、ふたりに同じ結果が付く
+ *
  * 持ち時間（ロビーの設定 clock）：時刻はサーバーが決める
  * - 手番が始まった時刻（turnStartedAt。サーバーの時刻）を記録と一緒に保存し、操作が届いた時刻との差を、その手にかかった時間にする
  * - 時間切れは、次の操作が届いたときと、期限（deadline）で確かめる。Lambda はタイマーを持てないので、期限は届いたメッセージのたびに見る
@@ -43,12 +46,15 @@ export default {
     // ロビーで決める盤の大きさ（文字で持つ。'15'・'10'）と持ち時間（CLOCK_PRESETS の名前。既定はなし）と遊び方（VARIANTS の名前。既定はふつう）
     // とスワップ（'off'・'on'。既定は off。黒の最初の1手のあと、白が色を入れ替えられる。入れ替えは操作 swap として記録に残る）
     settings: {
-        defaults: () => ({ size: DEFAULT_SIZE, clock: 'none', variant: 'standard', swap: 'off', field: 'plain' }),
+        // team（versus・coop）と、協力の先手 first（random・team・cpu。対戦では使わない）
+        defaults: () => ({ size: DEFAULT_SIZE, clock: 'none', variant: 'standard', swap: 'off', field: 'plain', team: 'versus', first: 'random' }),
         validate: (patch, current) => withField(patch, current, {
             size: SIZES.map(String).includes(String(patch?.size)) ? String(patch.size) : current?.size ?? DEFAULT_SIZE,
             clock: Object.hasOwn(CLOCK_PRESETS, patch?.clock) ? patch.clock : current?.clock ?? 'none',
             variant: Object.hasOwn(VARIANTS, patch?.variant) ? patch.variant : current?.variant ?? 'standard',
-            swap: ['off', 'on'].includes(patch?.swap) ? patch.swap : current?.swap ?? 'off'
+            swap: ['off', 'on'].includes(patch?.swap) ? patch.swap : current?.swap ?? 'off',
+            team: ['versus', 'coop'].includes(patch?.team) ? patch.team : current?.team ?? 'versus',
+            first: ['random', 'team', 'cpu'].includes(patch?.first) ? patch.first : current?.first ?? 'random'
         })
     },
 
@@ -59,14 +65,18 @@ export default {
         const variant = Object.hasOwn(VARIANTS, settings?.variant) ? settings.variant : 'standard';
         const swap = settings?.swap === 'on';
         const field = Object.hasOwn(FIELDS, settings?.field) && !(settings.field === 'gravity' && variant === 'vanish') ? settings.field : 'plain';
-        const merged = { seed, field, ...(settings?.size ? { size: Number(settings.size) } : {}), ...(clock ? { clock } : {}), variant, ...(swap ? { swap } : {}) };
+        const coop = settings?.team === 'coop';
+        const black = coop ? { team: 0, cpu: 1 }[settings.first] : undefined; // 決めていなければシードで決める
+        const teamOptions = coop ? { coop, ...(black === undefined ? {} : { black }) } : {};
+        const merged = { seed, field, ...(settings?.size ? { size: Number(settings.size) } : {}), ...(clock ? { clock } : {}), variant, ...(swap ? { swap } : {}), ...teamOptions };
         let checked;
         try {
             checked = normalizeOptions(merged);
         } catch {
-            checked = normalizeOptions({ seed, field, ...(clock ? { clock } : {}), variant, ...(swap ? { swap } : {}) });
+            checked = normalizeOptions({ seed, field, ...(clock ? { clock } : {}), variant, ...(swap ? { swap } : {}), ...teamOptions });
         }
-        const game = new Game(players.map(p => ({ ...p, cpuLevel: p.isCPU ? ROOM_CPU_LEVEL : null })), checked);
+        const roster = coop ? [...players, { name: 'CPU', isCPU: true }] : players;
+        const game = new Game(roster.map(p => ({ ...p, cpuLevel: p.isCPU ? ROOM_CPU_LEVEL : null })), checked);
         game.turnStartedAt = now ?? 0;
         return game;
     },
@@ -122,10 +132,11 @@ export default {
 
     isOver: (game) => game.isOver(),
 
-    // 利用者ごとの記録に使う結果：勝った席か、引き分け
+    // 利用者ごとの記録に使う結果：勝った席か、引き分け。協力は、ふたりとも勝ちか、ふたりとも負け
     result: (game) => {
         if (!game.isOver()) return null;
-        return game.winner === null ? { draw: true } : { winners: [game.winner] };
+        if (game.winner === null) return { draw: true };
+        return game.coop ? { coop: true, won: game.winner === 0 } : { winners: [game.winner] };
     },
 
     cpu: {
