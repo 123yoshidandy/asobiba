@@ -55,15 +55,20 @@ export function moveOptions(dice, { position, runners, claimed }) {
     return options;
 }
 
+// その列を 1 マス進められない理由（進められるなら null）。simulate と同じ条件
+export function blockReason(col, position, runners, claimed) {
+    if (claimed[col] !== null) return 'claimed';
+    if ((col in runners ? runners[col] : position(col)) >= COLUMN_LENGTH[col]) return 'top';
+    if (!(col in runners) && Object.keys(runners).length >= MAX_RUNNERS) return 'runners';
+    return null;
+}
+
 // sums の順に進めたときの、新しいランナーの位置（進めなければ null）
 export function simulate(sums, position, runners, claimed) {
     const next = { ...runners };
     for (const col of sums) {
-        if (claimed[col] !== null) return null;
-        const pos = col in next ? next[col] : position(col);
-        if (pos >= COLUMN_LENGTH[col]) return null;
-        if (!(col in next) && Object.keys(next).length >= MAX_RUNNERS) return null;
-        next[col] = pos + 1;
+        if (blockReason(col, position, next, claimed)) return null;
+        next[col] = (col in next ? next[col] : position(col)) + 1;
     }
     return next;
 }
