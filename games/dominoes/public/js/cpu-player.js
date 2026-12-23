@@ -45,7 +45,7 @@ function cpuRandom(seed, moves, seat) {
 }
 
 export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
-    const view = createGameView(game, seat, { since: game.logs.length, events: false });
+    const view = createGameView(game, seat, { since: game.logTotal, events: false });
     return decide(view, cpuRandom(game.options.seed, game.commands.length, seat), profile);
 }
 
@@ -119,7 +119,7 @@ function imagine(view, hands) {
         turn: view.turn,
         passStreak: view.passStreak,
         reason: null,
-        winners: [], result: null, commands: [], logs: [], events: [], eventSeq: 0, lastError: null,
+        winners: [], result: null, commands: [], logs: [], logDropped: 0, events: [], eventSeq: 0, lastError: null,
         emit() {}, log() {}
     });
     return game;
@@ -201,5 +201,5 @@ export function suggestFromView(view) {
 
 export function suggest(game, seat) {
     if (game.isOver() || !game.actors().includes(seat)) return null;
-    return suggestFromView(createGameView(game, seat, { since: game.logs.length, events: false }));
+    return suggestFromView(createGameView(game, seat, { since: game.logTotal, events: false }));
 }

@@ -53,7 +53,7 @@ function cpuRandom(game, seat) {
     return createRandom(h);
 }
 
-const viewOf = (game, seat) => createGameView(game, seat, { since: game.logs.length, events: false });
+const viewOf = (game, seat) => createGameView(game, seat, { since: game.logTotal, events: false });
 const pick = (list, random) => list[Math.floor(random() * list.length)];
 const without = (hand, card) => { const i = hand.indexOf(card); return hand.filter((_, j) => j !== i); };
 const countSuit = (hand, suit) => hand.filter(c => !isWild(c) && suitOf(c) === suit).length;

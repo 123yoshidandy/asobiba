@@ -43,7 +43,7 @@ function cpuRandom(game, seat) {
 }
 
 export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
-    const view = createGameView(game, seat, { since: game.logs.length, events: false });
+    const view = createGameView(game, seat, { since: game.logTotal, events: false });
     const random = cpuRandom(game, seat);
     if (view.phase === 'bid1' || view.phase === 'bid2') return decideBid(view, random, profile);
     if (view.phase === 'discard') return { type: 'discard', card: decideDiscard(view, random, profile) };
