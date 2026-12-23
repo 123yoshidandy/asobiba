@@ -178,6 +178,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .actions { flex: none; height: 50px; }
 .action-row { display: flex; justify-content: center; gap: 12px; height: 100%; align-items: flex-start; }
 .action-row .btn { min-width: 140px; }
+/* 終局のあとは両端に ‹ ›（見返し）。ボタンを縮めて1行に収める */
+#actions-end { gap: 8px; }
+#actions-end .btn { flex: 1 1 0; min-width: 0; max-width: 140px; padding: 0 6px; }
 
 /* ---- ダイアログ ---- */
 
@@ -203,6 +206,7 @@ dialog .link { align-self: center; padding: 2px 8px; }
 .log-list li { display: flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 700; }
 .log-list .n { min-width: 1.8em; color: var(--muted); font-size: 12px; text-align: right; }
 .log-list .stone { width: 14px; height: 14px; }
+.log-list li.now { border-radius: 4px; background: rgba(217, 180, 90, .3); }   /* 見返している手 */
 .log-empty { margin: 4px 0; text-align: center; color: var(--muted); font-size: 14px; }
 .log-result { margin: 0; text-align: center; color: var(--gold-light); font-size: 14px; font-weight: 800; }
 

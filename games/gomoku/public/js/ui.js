@@ -19,8 +19,10 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
-import { resultText, PLAYERS, CLOCK_PRESETS, VARIANTS, VANISH_LIMIT, VANISH_MAX_MOVES } from './game.js';
+import Game, { resultText, PLAYERS, CLOCK_PRESETS, VARIANTS, VANISH_LIMIT, VANISH_MAX_MOVES } from './game.js';
 import { createSeed } from './random.js';
+import { createGameView } from './game-view.js';
+import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
 import { paintClocks } from './clock-ui.js';
 import * as Motion from './motion/motion.js';
 import { symbolsSvg, stoneSvg, boardBaseSvg, boardExtent, pointXY, stoneAt, MARGIN } from './art.js';
@@ -89,6 +91,7 @@ export default class UI {
         this.controller = null;
         this.view = null;
         this.lastSeq = 0;
+        this.review = createReview({ fields: ['board', 'lastMove', 'moveNumber', 'colors', 'vanishNext', 'result', 'swapped'], plyOf: view => view.moveNumber });
         this.anim = null;          // 置いた石の演出 { sq }
         this.pending = null;       // 仮に置いた点
         this.hover = null;         // マウスの下の点
@@ -178,6 +181,7 @@ export default class UI {
         this.controller = controller;
         this.hint = null;
         this.view = null;
+        this.review.reset();
         this.anim = null;
         this.pending = null;
         this.hover = null;
@@ -221,6 +225,7 @@ export default class UI {
     stopGame() {
         this.controller?.stop();
         this.controller = null;
+        this.review.reset();
         clearInterval(this.clockTimer);
         this.clockTimer = null;
         this.cancelResult?.();
@@ -292,6 +297,10 @@ export default class UI {
         });
         $('#place').addEventListener('click', () => {
             if (this.pending !== null) this.place(this.pending);
+        });
+        $('#screen-game').addEventListener('click', (event) => {
+            const delta = reviewStepOf(event);
+            if (delta) this.stepReview(delta);
         });
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
@@ -483,6 +492,7 @@ export default class UI {
             <h3>操作</h3>
             <p>点を押すと置きます。盤が小さく表示されるとき（スマホの15路）は、押すと仮に置かれ、指を動かすと位置を直せます。もう一度押すか「ここに打つ」で置きます。直前の手には金の輪が付きます。</p>
             <p>上のボタン：待った（1手戻す。CPU 戦では CPU の手もいっしょに戻します）・棋譜・目隠し・投了・ヒント（おすすめの手を黄色の輪で示す）・サウンド・遊び方。</p>
+            <p>終局のあとは、下のボタンの両側の ‹ › で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
             <h3>盤の形</h3>
             <p>タイトル画面（オンラインはロビー）で、盤の形を選べます。<b>端がつながる</b>は、上と下、左と右の端がつながり、並びは端をまたいで数えます（盤のまわりの点線が目印）。<b>重力</b>は、列のどこを押しても、石がいちばん下の空きに落ちます（消える石とは組み合わせません）。<b>穴あき</b>は、黒い四角の穴に石を置けず、並びもそこで切れます。穴は対局ごとに点対称に開きます。</p>
             <h3>目隠し</h3>
@@ -522,8 +532,10 @@ export default class UI {
         }
         if (this.pending !== null && view.board[this.pending] !== 0 && !this.hidden()) this.pending = null;
         this.playEvents(view, prev);
-        this.renderPlayers(view);
+        this.review.record(view);
+        this.renderPlayers(this.review.apply(view));
         this.renderBoard();
+        paintReviewButtons($('#screen-game'), this.reviewStatus());
         this.renderActions(view);
         const online = Boolean(this.controller?.isOnline);
         // 待った・ヒントはローカル対戦だけ（オンラインのコントローラーはゲームの中身を持たない）
@@ -550,6 +562,11 @@ export default class UI {
         if (humans.length !== 1) return;
         const winners = view.winner === null ? [0, 1] : [view.winner];
         recordResult({ game: GAME, id: `${GAME}-${controller.game.options.seed}`, outcome: outcomeFromWinners(winners, view.you, PLAYERS) });
+    }
+
+    // 終局のあとの見返しの状態（対局中・見返すものがないときは null）
+    reviewStatus() {
+        return this.view && this.review.status(this.view, !this.controller?.isOnline);
     }
 
     nameOf(seat) {
@@ -592,7 +609,7 @@ export default class UI {
     }
 
     renderBoard() {
-        const v = this.view;
+        const v = this.view && this.review.apply(this.view);   // 見返しの間は、過去の局面
         if (!v) return;
         const size = v.size;
         const svg = $('#board');
@@ -675,8 +692,14 @@ export default class UI {
     }
 
     renderStatus() {
-        const v = this.view;
+        const v = this.review.apply(this.view);
         const el = $('#status');
+        const review = this.reviewStatus();
+        if (review?.reviewing) {
+            const last = v.lastMove;
+            el.innerHTML = `<span>${reviewLabel(review)}</span>${last ? `<span class="side">${stoneSvg(v.colors[last.seat])}<b>${sqName(last.sq, v.size)}</b></span>` : ''}`;
+            return;
+        }
         if (v.over) {
             el.textContent = `${resultText({ result: v.result })}・${v.moveNumber}手${variantSuffix(v.variant)}${fieldSuffix(v.field)}`;
             return;
@@ -710,10 +733,12 @@ export default class UI {
         if (!v) return;
         const blackSeat = v.colors[0] === 1 ? 0 : 1;
         const firstColor = v.colors[blackSeat];
+        const review = this.reviewStatus();
+        const now = review?.reviewing ? review.ply : null;   // 見返している手に印を付ける
         const items = [];
         v.history.forEach((sq, i) => {
             const color = i % 2 === 0 ? firstColor : 3 - firstColor;
-            items.push(`<li><span class="n">${i + 1}</span>${stoneSvg(color)}${sqName(sq, v.size)}</li>`);
+            items.push(`<li${now === i + 1 ? ' class="now"' : ''}><span class="n">${i + 1}</span>${stoneSvg(color)}${sqName(sq, v.size)}</li>`);
             if (v.swapAt === i + 1) items.push('<li class="swap"><span class="n">⇄</span>色を入れ替え</li>');
         });
         $('#log').innerHTML = items.join('') || '';
@@ -777,6 +802,20 @@ export default class UI {
     currentHint() {
         if (this.hint && (this.controller?.isOnline || this.hint.at !== this.controller?.game.commands.length || !this.canPlay())) this.hint = null;
         return this.hint?.command ?? null;
+    }
+
+    // ---- 終局のあとの見返し ----
+
+    // delta 手進む（負なら戻る）。盤などの表示だけを変え、音や演出は出し直さない
+    stepReview(delta) {
+        const controller = this.controller;
+        if (!controller || !this.view?.over) return;
+        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null)));
+        // 見返し始めたら、結果の窓はあとから出さない
+        this.cancelResult?.();
+        this.cancelResult = null;
+        this.resultShown = true;
+        this.render();
     }
 
     // ---- ダイアログ ----
