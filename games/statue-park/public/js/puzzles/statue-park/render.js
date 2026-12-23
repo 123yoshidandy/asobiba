@@ -34,6 +34,7 @@ const CSS = `
 .stp-cell.preview { box-shadow: inset 0 0 0 2px var(--accent); }
 .stp-cell.recommended { box-shadow: inset 0 0 0 3px var(--hint); }
 .stp-cell.black.recommended { box-shadow: inset 0 0 0 3px var(--hint), inset 0 0 0 5px var(--cell-bg); }
+.stp-cell.why { outline: 2px dashed var(--hint); outline-offset: -4px; }
 .stp.solved .stp-cells { border-color: var(--accent-strong); }
 .stp.solved .stp-cell { border-color: transparent; }
 .stp.solved .stp-cell.black { background: var(--accent-strong); }
@@ -109,7 +110,9 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const paint = () => {
         const shown = state.cells.slice();
         if (stroke) stroke.cells.forEach(cell => { shown[cell] = stroke.value; });
+        // 理由になるマス（{ why }）は、破線で区別する
         const highlight = new Set(decoration.highlight ?? []);
+        const why = new Set((decoration.highlight ?? []).flatMap(x => (typeof x === 'number' ? [] : [x.why])));
         const errors = new Set(decoration.errors ?? []);
         const preview = new Set(stroke?.cells ?? []);
         cells.forEach((node, i) => {
@@ -118,7 +121,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             node.classList.toggle('dot', free && shown[i] === DOT);
             node.classList.toggle('error', errors.has(i));
             node.classList.toggle('preview', preview.has(i));
-            node.classList.toggle('recommended', highlight.has(i));
+            node.classList.toggle('recommended', highlight.has(i) || why.has(i));
+            node.classList.toggle('why', why.has(i));
         });
         const formed = formedPieces(puzzle, shown);
         pieceNodes.forEach((node, id) => node.classList.toggle('done', formed.has(id)));

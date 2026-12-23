@@ -1,10 +1,11 @@
 /**
  * スタチューパーク
- * 問題・状態・入力の形は logic.js の先頭。解は必ず1つ。ヒントは、まちがった印を消し、理屈（置き方の候補を減らす決まり）で決まるマスを示す
+ * 問題・状態・入力の形は logic.js の先頭。解は必ず1つ。ヒントは、まちがった印を消し、理屈（置き方の候補を減らす決まり）で決まるマスを、理由と一緒に示す
+ * ヒントの cells は、印を付ける（消す）マスの番号と、理由になるマス { why: 番号 }
  * やさしいは 5×5・3種類、ふつうは 6×6・4種類、むずかしいは 7×7・5種類（I・L・O・T・S）のテトロミノ
  */
 
-import { generate, countSolutions, deduce, isSolution, validPuzzle, blackGridOf, blackGroups, groupsOf, neighborsOf, EMPTY, PAINT, DOT, CLUE_NONE, CLUE_WHITE, SPECS } from './logic.js';
+import { generate, countSolutions, deduce, deducePruned, deduceTrial, isSolution, validPuzzle, blackGridOf, blackGroups, groupsOf, neighborsOf, EMPTY, PAINT, DOT, CLUE_NONE, CLUE_WHITE, SPECS } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
 import { randomInt } from '../../random.js';
@@ -23,24 +24,25 @@ function solutionGrid(puzzle) {
 const validState = (puzzle, state) => Array.isArray(state?.cells) && state.cells.length === puzzle.clues.length
     && state.cells.every(v => v === EMPTY || v === PAINT || v === DOT);
 
-const MESSAGES = {
-    none: {
-        [DOT]: 'どのテトロミノも、このマスには置けません（白い丸・白い印、すでに置いた形とのとなりあいをさけると、入れる置き方がありません）。塗らないマスです'
-    },
-    must: {
-        [PAINT]: 'この形は、どの置き方でも、このマスを通ります。塗るマスです'
-    },
-    cover: {
-        [PAINT]: '塗るマスをふくむ形の置き方は、どれもこのマスを通ります。塗るマスです'
-    },
-    link: {
-        [DOT]: 'ここを塗ると、塗らないマスがつながらなくなります。塗らないマス（・）です'
-    },
-    trial: {
-        [PAINT]: 'このマスを塗らないと、どこかで行き詰まります。塗るマスです',
-        [DOT]: 'このマスを塗ると、どこかで行き詰まります。塗らないマス（・）です'
+// 決まりごとの文
+function ruleText(step) {
+    const name = step.type;
+    switch (step.rule) {
+        case 'none': return '白丸や置いた形をよけると、どの形もここには置けません。塗りません';
+        case 'must': return `${name} は、どこに置いてもこのマスを通ります。塗ります`;
+        case 'cover': return '色の塗りマスを含む置き方は、どれもこのマスを通ります。塗ります';
+        case 'beside': return '色の塗りマスを含む置き方は、どれもここに接します。塗りません';
+        case 'near': return `${name} は、どこに置いてもこのマスに接します。塗りません`;
+        default: return 'ここを塗ると、塗らないマスがつながらなくなります。塗りません';
     }
-};
+}
+
+// 仮に決めると行き詰まるときの文
+function trialText(found) {
+    const { stuck, value } = found;
+    const lost = stuck.type ? `${stuck.type} の置き場がなくなります` : stuck.split ? '塗らないマスが分かれます' : '色のマスを含む形が置けません';
+    return value === PAINT ? `このマスを塗らないと、数手先で${lost}。塗ります` : `このマスを塗ると、数手先で${lost}。塗りません`;
+}
 
 const sizeLabel = (difficulty) => `${SPECS[difficulty].size}×${SPECS[difficulty].size}・${SPECS[difficulty].count}種類`;
 
@@ -56,7 +58,7 @@ const statuePark = {
     controlsShort: '下で「塗る」「・」を選び、なぞる',
     difficulties: { easy: sizeLabel('easy'), normal: sizeLabel('normal'), hard: sizeLabel('hard') },
     // CPU が1手（ヒント1つ分：1つの理屈で決まるマス）にかける秒数の目安（ふつうの強さ）
-    cpuSecondsPerStep: 8,
+    cpuSecondsPerStep: 6.5,
     // 遊び方の図（examples.js）
     examples,
 
@@ -116,18 +118,28 @@ const statuePark = {
             if (puzzle.clues[cell] !== CLUE_NONE ? v !== EMPTY : (v === PAINT && !answer[cell]) || (v === DOT && answer[cell])) wrong.push(cell);
         });
         if (wrong.length) return { input: { cells: wrong, value: EMPTY }, cells: wrong, message: 'まちがった印があります。消しましょう' };
-        const step = deduce(puzzle, state.cells);
+        const show = (cells, value, message, why = []) => ({
+            input: { cells, value }, cells: [...cells, ...why.filter(x => !cells.includes(x)).map(x => ({ why: x }))], message
+        });
+        const step = deduce(puzzle, state.cells) ?? deducePruned(puzzle, state.cells);
         if (step) {
             // 答えと食い違う決まりは出さない（理屈は正しい推論なので、起きないはずの安全網）
             const cells = step.cells.filter(c => Boolean(answer[c]) === (step.value === PAINT));
-            if (cells.length) return { input: { cells, value: step.value }, cells, message: MESSAGES[step.rule][step.value] };
+            if (cells.length) {
+                const message = step.pruned ? `行き詰まる置き方を除くと、${ruleText(step)}` : ruleText(step);
+                return show(cells, step.value, message, step.from === undefined ? [] : [step.from]);
+            }
+        }
+        const found = deduceTrial(puzzle, state.cells);
+        if (found && Boolean(answer[found.cell]) === (found.value === PAINT)) {
+            return show([found.cell], found.value, trialText(found), found.stuck.cell === undefined ? [] : [found.stuck.cell]);
         }
         const open = (i) => puzzle.clues[i] === CLUE_NONE && state.cells[i] === EMPTY;
         const cell = state.cells.findIndex((v, i) => open(i) && answer[i]);
         const target = cell >= 0 ? cell : state.cells.findIndex((v, i) => open(i));
         if (target < 0) return null;
         const value = answer[target] ? PAINT : DOT;
-        return { input: { cells: [target], value }, cells: [target], message: MESSAGES.trial[value] };
+        return show([target], value, value === PAINT ? 'ここは塗るマスです' : 'ここは塗らないマス（・）です');
     },
 
     // 試験用：でたらめな1手

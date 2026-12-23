@@ -338,24 +338,45 @@ export function generate(seed, difficulty = 'normal', random = null) {
 
 // ---- 理屈（ヒント） ----
 
-/**
- * 理屈で決まるマスを1つ探す。marks は印の配列（0・1・2）
- * 戻り値 { rule, value（PAINT か DOT）, cells } か null
- *   none  どのテトロミノの置き方にも入らないマス → 白
- *   must  ある形のどの置き方でも通るマス → 塗る
- *   cover 塗るマスを通る置き方がどれも通るマス → 塗る
- *   link  塗ると、白い丸（や白い印）がつながらなくなるマス → 白
- */
-export function deduce(puzzle, marks) {
+const isKnownWhite = (puzzle, marks, i) => puzzle.clues[i] === CLUE_WHITE || (puzzle.clues[i] === CLUE_NONE && marks[i] === DOT);
+
+// 今の盤と、まだ使える置き方。candidates は puzzle.pieces の並び
+function boardOf(puzzle, marks) {
     const { width, height, clues, pieces } = puzzle;
-    const n = width * height;
-    const nb = neighborsOf(width, height);
     const all = placementsFor(width, height);
     const black = blackGridOf(puzzle, marks);
-    const known = (i) => clues[i] === CLUE_WHITE || (clues[i] === CLUE_NONE && marks[i] === DOT);
-    const open = (i) => !black[i] && !known(i);
+    const known = clues.map((clue, i) => isKnownWhite(puzzle, marks, i));
     // 置き方：白いマスを通らず、塗ったマスが接していて外に出ている置き方は使えない
-    const candidates = pieces.map(type => all[type].filter(p => p.cells.every(c => !known(c)) && p.halo.every(c => !black[c])));
+    let candidates = pieces.map(type => all[type].filter(p => p.cells.every(c => !known[c]) && p.halo.every(c => !black[c])));
+    // 4マスそろった形は、そこで決まり。その形は、ほかの所には置かない
+    for (const cells of groupsOf(width, height, c => black[c] === 1)) {
+        if (cells.length !== 4) continue;
+        const type = shapeOfCells(width, cells);
+        const i = pieces.indexOf(type);
+        if (i >= 0) candidates[i] = candidates[i].filter(p => p.cells.every(c => cells.includes(c)));
+    }
+    return { black, known, candidates };
+}
+
+// 盤の行き詰まり：置けない形 { type }、どの形も届かない黒いマス { cell }、分かれてしまう白いマス { split }。なければ null
+function stuckOf(puzzle, { black, known, candidates }) {
+    const { width, height, pieces } = puzzle;
+    const covered = new Uint8Array(width * height);
+    for (let i = 0; i < candidates.length; i++) {
+        if (!candidates[i].length) return { type: pieces[i] };
+        for (const p of candidates[i]) for (const c of p.cells) covered[c] = 1;
+    }
+    const lone = black.findIndex((v, i) => v && !covered[i]);
+    if (lone >= 0) return { cell: lone };
+    if (groupsOf(width, height, c => !black[c]).filter(g => g.some(c => known[c])).length > 1) return { split: true };
+    return null;
+}
+
+// 決まるマスを1つの理屈で探す。{ rule, value, cells, type（根拠の形）, from（根拠の黒いマス） } か null
+function ruleStep(puzzle, { black, known, candidates }) {
+    const { width, height, pieces } = puzzle;
+    const n = width * height;
+    const open = (i) => !black[i] && !known[i];
     const flat = candidates.flat();
 
     const covered = new Uint8Array(n);
@@ -364,33 +385,118 @@ export function deduce(puzzle, marks) {
     for (let i = 0; i < n; i++) if (open(i) && !covered[i]) none.push(i);
     if (none.length) return { rule: 'none', value: DOT, cells: none };
 
-    for (const list of candidates) {
+    for (let k = 0; k < candidates.length; k++) {
+        const list = candidates[k];
         if (!list.length) continue;
-        const common = list[0].cells.filter(c => list.every(p => p.cells.includes(c)) && !black[c]);
-        if (common.length) return { rule: 'must', value: PAINT, cells: common };
+        const common = list[0].cells.filter(c => !black[c] && list.every(p => p.cells.includes(c)));
+        if (common.length) return { rule: 'must', value: PAINT, cells: common, type: pieces[k] };
     }
-    for (let b = 0; b < n; b++) {
-        if (!black[b]) continue;
-        const through = flat.filter(p => p.cells.includes(b));
+    for (let i = 0; i < n; i++) {
+        if (!black[i]) continue;
+        const through = flat.filter(p => p.cells.includes(i));
         if (!through.length) continue;
-        const common = through[0].cells.filter(c => through.every(p => p.cells.includes(c)) && !black[c]);
-        if (common.length) return { rule: 'cover', value: PAINT, cells: common };
+        const common = through[0].cells.filter(c => !black[c] && through.every(p => p.cells.includes(c)));
+        if (common.length) return { rule: 'cover', value: PAINT, cells: common, from: i };
+        // 黒いマスを含む置き方が、どれもとなりあうマスは、塗れない
+        const near = through[0].halo.filter(c => open(c) && through.every(p => p.halo.includes(c)));
+        if (near.length) return { rule: 'beside', value: DOT, cells: near, from: i };
+    }
+    // ある形をどこに置いても、となりあうマスは、塗れない
+    for (let k = 0; k < candidates.length; k++) {
+        const list = candidates[k];
+        if (!list.length) continue;
+        const near = list[0].halo.filter(c => open(c) && list.every(p => p.halo.includes(c)));
+        if (near.length) return { rule: 'near', value: DOT, cells: near, type: pieces[k] };
     }
     // 白いマスがつながるための決まり：塗ると、白い丸・印が2つ以上のかたまりに分かれるマスは白
-    const knownCells = [];
-    for (let i = 0; i < n; i++) if (known(i)) knownCells.push(i);
-    if (knownCells.length >= 2) {
+    if (known.filter(Boolean).length >= 2) {
         const link = [];
         for (let i = 0; i < n; i++) {
             if (!open(i)) continue;
             const trial = black.slice();
             trial[i] = 1;
             const groups = groupsOf(width, height, c => !trial[c]);
-            if (groups.filter(g => g.some(known)).length > 1) link.push(i);
+            if (groups.filter(g => g.some(c => known[c])).length > 1) link.push(i);
         }
         if (link.length) return { rule: 'link', value: DOT, cells: link };
     }
     return null;
+}
+
+/**
+ * 理屈で決まるマスを1つ探す。marks は印の配列（0・1・2）
+ * 戻り値 { rule, value（PAINT か DOT）, cells, type, from } か null
+ *   none   どのテトロミノの置き方にも入らないマス → 白
+ *   must   ある形のどの置き方でも通るマス → 塗る
+ *   cover  塗るマスを通る置き方がどれも通るマス → 塗る
+ *   beside 塗るマスを通る置き方がどれもとなりあうマス → 白
+ *   near   ある形のどの置き方でもとなりあうマス → 白
+ *   link   塗ると、白い丸（や白い印）がつながらなくなるマス → 白
+ */
+export function deduce(puzzle, marks) {
+    return ruleStep(puzzle, boardOf(puzzle, marks));
+}
+
+// 置くと行き詰まる置き方を除きながら、決まるマスを探す（rule の決まりのほかに pruned: true）
+export function deducePruned(puzzle, marks, board = boardOf(puzzle, marks)) {
+    for (let round = 0; round < 8; round++) {
+        let removed = false;
+        for (let k = 0; k < board.candidates.length; k++) {
+            const next = board.candidates[k].filter((p) => {
+                const black = board.black.slice();
+                p.cells.forEach(c => { black[c] = 1; });
+                const touches = new Set([...p.cells, ...p.halo]);
+                const candidates = board.candidates.map((list, j) => (j === k ? [p] : list.filter(o => o.cells.every(c => !touches.has(c)))));
+                return !stuckOf(puzzle, { black, known: board.known, candidates });
+            });
+            if (next.length < board.candidates[k].length) {
+                board.candidates[k] = next;
+                removed = true;
+            }
+        }
+        if (!removed) return null;
+        const step = ruleStep(puzzle, board);
+        if (step) return { ...step, pruned: true };
+    }
+    return null;
+}
+
+/**
+ * 1マスを塗る・塗らないと仮に決めて、決まりで進めると行き詰まるマスを探す。いちばん短い手数で行き詰まるものを選ぶ
+ * 決まりだけで見つからなければ、行き詰まる置き方を除きながら進めて、もう一度探す
+ * 戻り値 { cell, value（決まる方。PAINT か DOT）, stuck（stuckOf の形） } か null
+ */
+export const deduceTrial = (puzzle, marks) => trial(puzzle, marks, false) ?? trial(puzzle, marks, true);
+
+// これより多くは盤を調べない（ヒントで固まらないように。prune は置き方を除く分だけ重い）
+const MAX_BOARDS = { false: 6000, true: 400 };
+
+function trial(puzzle, marks, prune) {
+    let left = MAX_BOARDS[prune];
+    const n = puzzle.width * puzzle.height;
+    let best = null;
+    for (let cell = 0; cell < n; cell++) {
+        if (puzzle.clues[cell] !== CLUE_NONE || marks[cell] !== EMPTY) continue;
+        for (const assumed of [PAINT, DOT]) {
+            const test = marks.slice();
+            test[cell] = assumed;
+            for (let depth = 0; depth < (best ? best.depth : 40) && left > 0; depth++) {
+                left--;
+                const board = boardOf(puzzle, test);
+                const stuck = stuckOf(puzzle, board);
+                if (stuck) {
+                    best = { cell, value: assumed === PAINT ? DOT : PAINT, stuck, depth };
+                    break;
+                }
+                const step = ruleStep(puzzle, board) ?? (prune ? deducePruned(puzzle, test, board) : null);
+                if (!step) break;
+                step.cells.forEach(c => { test[c] = step.value; });
+            }
+        }
+        // 重いほうは、最初に見つかったもので決める
+        if (best && (prune || best.depth === 0)) break;
+    }
+    return best;
 }
 
 /** 今できているテトロミノの形の ID の集まり（4マスのかたまりで、一覧にある形のうち、1つだけのもの） */
