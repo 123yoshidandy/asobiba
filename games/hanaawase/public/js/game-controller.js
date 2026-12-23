@@ -33,6 +33,7 @@ export default class LocalGameController {
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
         this.level = normalizeLevel(setup.level);
+        this.resumed = Boolean(setup.commands);   // 続きから
         this.game = setup.commands
             ? Game.replay(setup.players, setup.options, setup.commands)
             : new Game(setup.players, setup.options);

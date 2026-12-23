@@ -9,8 +9,9 @@
 
 import { PLAYERS, SPECIAL_NAMES, ROUND_CHOICES, DEFAULT_ROUNDS, matchesOn } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
-import { calcYaku, reachYaku } from './yaku.js';
+import { calcYaku, reachYaku, finalPoints } from './yaku.js';
 import { KINDS, KIND_NAMES, byKind, monthOf } from './cards.js';
+import { openingEvents } from './game-view.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
@@ -24,6 +25,7 @@ import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 
 const GAME = 'hanaawase';
 const SETTINGS_KEY = 'hanaawase.settings';
+const SEEN_KEY = 'hanaawase.seen-opening';   // オンライン：見終わった、配り直後の結果（つなぎ直しで出し直さない）
 const CPU_NAMES = ['CPU1', 'CPU2'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 650, play: 600, reveal: 500, draw: 600, yaku: 1000, koi: 800 };
@@ -131,15 +133,47 @@ export default class UI {
         this.picked = null;
         this.queue = [];
         this.paused = false;
+        clearTimeout(this.timer);
+        this.timer = null;
         this.view = this.controller.getView();
         this.lastSeq = this.view.events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は再生しない
-        this.display = this.fromView(this.view);
+        const opening = this.openingOf(controller);
+        this.openingLast = opening.at(-1)?.seq ?? 0;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
-        this.render();
-        this.dealIn();
-        this.afterIdle();
+        if (opening.length) {
+            // 配った直後に決まった回は、始めから見せる
+            this.queue = opening.slice(1);
+            this.display = this.fromView(this.view);
+            this.recordLocalResult(this.view);
+            this.stepping = true;
+            try {
+                this.step(opening[0]);
+            } finally {
+                this.stepping = false;
+            }
+            this.timer = setTimeout(() => this.pump(), STEP_MS.deal);
+            Motion.read(STEP_MS.deal);
+        } else {
+            this.display = this.fromView(this.view);
+            this.render();
+            this.dealIn();
+            this.afterIdle();
+        }
         if (!this.controller.isOnline) this.controller.scheduleCpu();
+    }
+
+    // 新しく始めた対局の、配り直後の結果（続きから・見終わった分は出さない）
+    openingOf(controller) {
+        this.openingKey = null;
+        if (controller.resumed) return [];
+        let seen = 0;
+        if (controller.isOnline) {
+            this.openingKey = `${controller.lobby?.roomCode}:${controller.lobby?.matchId}`;
+            const saved = loadJson(SEEN_KEY, {});
+            if (saved?.key === this.openingKey) seen = saved.seq;
+        }
+        return openingEvents(this.view.events, seen);
     }
 
     // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
@@ -199,6 +233,7 @@ export default class UI {
         });
         $('#next-round').addEventListener('click', () => {
             $('#round-result').close();
+            if (this.openingKey && this.shownRoundSeq <= this.openingLast) saveJson(SEEN_KEY, { key: this.openingKey, seq: this.shownRoundSeq });
             this.paused = false;
             this.pump();
         });
@@ -293,8 +328,8 @@ export default class UI {
             music.play('select');
             return void this.controller?.send({ type: 'pick', target: card });
         }
-        if (this.canPlay() && this.picked !== null && this.matchCount(this.picked) === 2 && this.display.field.filter(id => monthOf(id) === monthOf(this.picked)).includes(card)) {
-            return this.playPicked(card);
+        if (this.canPlay() && this.picked !== null && this.display.field.includes(card) && monthOf(card) === monthOf(this.picked)) {
+            return this.playPicked(this.matchCount(this.picked) === 2 ? card : null);
         }
         if (this.canPlay() && this.picked === null) this.toast('先に、出す手札を選んでください');
     }
@@ -443,6 +478,7 @@ export default class UI {
             this.banner(`${event.seat === you ? '' : `${this.display.players[event.seat].name}が`}続ける！`);
             return STEP_MS.koi;
         case 'roundEnd':
+            this.shownRoundSeq = event.seq;
             this.display = this.withState(event);
             this.render();
             this.showRoundResult(event);
@@ -640,12 +676,14 @@ export default class UI {
         if (this.canPlay()) {
             if (this.picked === null) html = '<span class="act-label muted">出す手札を選ぶ</span>';
             else if (this.matchCount(this.picked) === 2) html = `${cardHtml(this.picked, { cls: 'tiny' })}<span class="act-label">取る札を、光る場の札から選ぶ</span>`;
+            else if (this.matchCount(this.picked) === 0) html = `${cardHtml(this.picked, { cls: 'tiny' })}<span class="act-label muted">同じ月がない</span><button class="btn primary" data-act="play">場に置く</button>`;
             else html = `${cardHtml(this.picked, { cls: 'tiny' })}<button class="btn primary" data-act="play">出す</button>`;
         } else if (this.canPick()) {
             html = `${cardHtml(view.pending.card, { cls: 'tiny' })}<span class="act-label">取る札を、光る場の札から選ぶ</span>`;
         } else if (this.canKoi()) {
-            const base = this.yakuInfo(view.you).base;
-            html = `<button class="btn secondary" data-act="koi" data-call="true">続ける</button><button class="btn primary" data-act="koi" data-call="false">上がる（${base}点）</button>`;
+            // 押したら実際にもらう点（2倍を含む）
+            const { points } = finalPoints(this.yakuInfo(view.you).base, view.players.some(p => p.id !== view.you && p.koi > 0));
+            html = `<button class="btn secondary" data-act="koi" data-call="true">続ける</button><button class="btn primary" data-act="koi" data-call="false">上がる（${points}点）</button>`;
         } else if (this.idle() && view.phase !== 'end') {
             html = `<span class="act-label muted">${escapeHtml(view.players[view.turn].name)}の番</span>`;
         }
@@ -681,6 +719,11 @@ export default class UI {
         $('#yaku-dialog').showModal();
     }
 
+    // 回の結果に、役を作った札を小さく並べる
+    cardsRow(cards) {
+        return cards?.length ? `<span class="r-cards">${cards.map(id => cardHtml(id, { cls: 'xs' })).join('')}</span>` : '';
+    }
+
     showRoundResult(event) {
         const players = this.display.players;
         const you = this.view.you;
@@ -690,12 +733,12 @@ export default class UI {
         if (event.winner === null) {
             body = `<p class="r-line">${event.specials ? '手四が2人以上いるので、流れ' : '流れ（だれも上がりませんでした）'}</p>`;
         } else if (event.reason === 'agari') {
-            const lines = event.yaku.map(y => `<li><span>${y.name}</span><b>${y.points}点</b></li>`).join('');
+            const lines = event.yaku.map(y => `<li><span>${y.name}</span><b>${y.points}点</b>${this.cardsRow(y.cards)}</li>`).join('');
             const parts = [event.seven ? '7点以上で2倍' : '', event.koiBack ? '続けた人がいて2倍' : ''].filter(Boolean);
             body = `<p class="r-line"><b>${escapeHtml(nameOf(event.winner))}</b>の上がり</p><ul class="r-yaku">${lines}</ul>
                 <p class="r-total">合計 ${event.base}点${parts.length ? `（${parts.join('・')}）` : ''} ＝ <b>${event.points}点</b></p>`;
         } else {
-            body = `<p class="r-line"><b>${escapeHtml(nameOf(event.winner))}</b>の${SPECIAL_NAMES[event.reason]}：<b>${event.points}点</b></p>`;
+            body = `<p class="r-line"><b>${escapeHtml(nameOf(event.winner))}</b>の${SPECIAL_NAMES[event.reason]}：<b>${event.points}点</b></p>${this.cardsRow(event.shown)}`;
         }
         const board = players.map((p, seat) => `<li class="${seat === you ? 'mine' : ''}"><span class="r-name">${escapeHtml(nameOf(seat))}</span><span class="r-plus">${event.added[seat] > 0 ? `+${event.added[seat]}` : ''}</span><b class="r-score">${event.scores[seat]}</b></li>`).join('');
         $('#round-body').innerHTML = `${body}<ol class="result-list">${board}</ol>`;

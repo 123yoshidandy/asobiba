@@ -25,3 +25,9 @@ function hideEvent(event, seat) {
     const { hands, ...rest } = event;
     return { ...structuredClone(rest), hand: seat === null ? [] : [...hands[seat]] };
 }
+
+// 新しく始めた対局で、人が操作する前に終わった回（手四など）があるときの、見せるできごと（seenSeq：見終わった回の番号）
+export function openingEvents(events, seenSeq = 0) {
+    if (events.some(e => e.type === 'play') || !events.some(e => e.type === 'roundEnd' && e.seq > seenSeq)) return [];
+    return events.filter(e => e.seq > seenSeq);
+}

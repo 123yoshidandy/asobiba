@@ -263,7 +263,10 @@ export default class Game {
         else if (winner !== null) this.log(`${names[winner]}の${SPECIAL_NAMES[reason]}：${detail.points}点`);
         else this.log(specials ? '手札に手四の人が2人以上いて、流れ' : '流れ（だれも上がらなかった）');
         this.phase = 'roundEnd';
-        this.emit({ type: 'roundEnd', round: this.round, winner, reason, specials, ...detail, added, scores: this.players.map(p => p.score) });
+        // 配られた手札の役で決まった回は、その札も知らせる
+        const hand = specials && winner !== null ? this.players[winner].hand : [];
+        const shown = reason === 'teshi' ? hand.filter(c => hand.filter(o => monthOf(o) === monthOf(c)).length === 4) : [...hand];
+        this.emit({ type: 'roundEnd', round: this.round, winner, reason, specials, shown, ...detail, added, scores: this.players.map(p => p.score) });
         if (this.round >= this.options.rounds) return this.endGame();
         this.startRound();
     }
