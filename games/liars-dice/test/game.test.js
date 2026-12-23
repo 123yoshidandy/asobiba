@@ -227,3 +227,14 @@ describe('記録・見え方', () => {
         expect(view.events.some(e => e.type === 'reveal')).toBe(false);
     });
 });
+
+describe('脱落したラウンド', () => {
+    it('脱落した人だけに、脱落した回が入る（ビューにも出る）', () => {
+        const g = new Game(players(3), { seed: 1 });
+        g.players[1].count = 1;
+        const round = g.round;
+        g.loseDie(1);
+        expect(g.players.map(p => p.outRound)).toEqual([null, round, null]);
+        expect(createGameView(g, 0).players[1].outRound).toBe(round);
+    });
+});
