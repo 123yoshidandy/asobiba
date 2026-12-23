@@ -83,12 +83,14 @@ describe('ミルを作る・取る', () => {
         ['normal', 'strong'].forEach(level => expect(decide(view, level)).toEqual({ type: 'place', pt: ptOf('g7') }));
     });
 
-    it('相手のミルを、あと1手のところで止める（ふつう・つよい）', () => {
-        // 黒が g7 に置くと a7 の白がいない上の辺…ではなく、黒の下の辺 a1・d1 に g1 を置くとミルになる
+    it('相手のミルを、あと1手のところで止める（つよいは必ず、ふつうはたいてい）', () => {
+        // 黒の下の辺 a1・d1 は、g1 に置くとミルになる
         const game = setPosition(newGame([true, false]), { a7: 1, g4: 1, d6: 1, a1: 2, d1: 2, f2: 2 }, { hand: [6, 4] });
-        ['normal', 'strong'].forEach(level => {
-            expect(decide(createGameView(game, 0), level)).toEqual({ type: 'place', pt: ptOf('g1') });
-        });
+        const view = createGameView(game, 0);
+        expect(decide(view, 'strong')).toEqual({ type: 'place', pt: ptOf('g1') });
+        const blocked = Array.from({ length: 200 }, (_, ply) => decide({ ...view, ply }, 'normal')).filter(c => c.pt === ptOf('g1')).length;
+        expect(blocked).toBeGreaterThan(110);
+        expect(blocked).toBeLessThan(200);
     });
 });
 
@@ -138,10 +140,10 @@ describe('どの局面でも合法手を返す', () => {
 
 describe('強さの差', () => {
     it('ふつうは、やさしいに勝ち越す（小さな試合数・シード固定）', () => {
-        const r = runMatches({ games: 6, a: 'normal', b: 'easy' });
+        const r = runMatches({ games: 20, a: 'normal', b: 'easy' });
         expect(r.stuck).toBe(0);
         expect(r.winsA).toBeGreaterThan(r.winsB);
-        expect(r.winsA).toBeGreaterThanOrEqual(5);
+        expect(r.winsA).toBeGreaterThanOrEqual(14);
     });
 
     it('つよいは、ふつうに勝ち越す（小さな試合数・シード固定）', () => {
