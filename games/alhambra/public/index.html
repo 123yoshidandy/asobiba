@@ -81,6 +81,7 @@
             <div class="alhambra-area" id="alhambra-area">
                 <div id="alhambra" class="alhambra" aria-label="あなたのアルハンブラ"></div>
                 <button id="score-button" class="score-button" aria-label="得点の見込み"></button>
+                <button id="log-button" type="button" class="score-button log-button">記録</button>
             </div>
             <div class="mine">
                 <div id="hand" class="hand" aria-label="手持ちのお金"></div>
@@ -95,6 +96,13 @@
         <h2 id="scores-title" tabindex="-1" autofocus></h2>
         <div id="scores-body" class="scores-body"></div>
         <div class="buttons" id="scores-buttons"></div>
+    </dialog>
+
+    <!-- 記録 -->
+    <dialog id="log" class="sheet">
+        <h2 tabindex="-1" autofocus>記録</h2>
+        <ol id="log-list" class="log-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>
 
     <!-- 相手のアルハンブラ -->
