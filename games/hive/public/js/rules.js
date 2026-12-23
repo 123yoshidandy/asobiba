@@ -135,7 +135,7 @@ function canPass(board, from, d, hFrom, hTo) {
 }
 
 // 地面を1マス滑る先（board からは動く駒を取り除いてある）
-function slides(board, from) {
+export function slides(board, from) {
     const out = [];
     for (let d = 0; d < 6; d++) {
         const to = step(from, d);
