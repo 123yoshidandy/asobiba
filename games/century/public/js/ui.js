@@ -710,7 +710,7 @@ export default class UI {
         const id = `${GAME}-${controller.game.options.seed}`;
         if (this.recordedId === id) return;
         this.recordedId = id;
-        recordResult({ game: GAME, id, outcome: view.winner === view.you ? 'win' : 'loss' });
+        recordResult({ game: GAME, id, outcome: view.winner === view.seat ? 'win' : 'loss' });
     }
 
     showResult() {
