@@ -54,7 +54,9 @@ for (const game of games) {
     });
 
     const sw = existsSync(join(target, 'sw.js')) ? readFileSync(join(target, 'sw.js'), 'utf8') : '';
-    for (const file of readPrecache(sw) ?? []) {
+    const precache = readPrecache(sw);
+    if (sw && !precache) errors.push(`${game}: sw.js の PRECACHE が読めない`);
+    for (const file of precache ?? []) {
         if (file !== './' && !existsSync(join(target, file))) errors.push(`${game}: sw.js が先に読む ${file} がない`);
     }
 
