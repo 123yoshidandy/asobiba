@@ -669,9 +669,10 @@ function deliverTo(s, seat, cityId, disc, out) {
     const city = CITY_BY_ID[cityId];
     if (!city) fail('その都市はありません');
     if (cityId !== 'kc' && cityId !== 'sf' && p.cities[cityId] > 0) fail('その都市には配達ずみです');
+    // カンザスシティの $6 は、手札の上限の円盤の $5 に充てられる（候補もそう数える）
+    if (cityId === 'kc') p.money += 6;
     takeDisc(s, p, disc, city.dark, out);
     p.cities[cityId]++;
-    if (cityId === 'kc') p.money += 6;
     const objectives = CITY_LINKS.filter(l => l.objective && (l.a === cityId || l.b === cityId) && p.cities[l.a] > 0 && p.cities[l.b] > 0 && p.cities[cityId] === 1);
     objectives.forEach(() => {
         if (s.objDisplay.length + s.objStack.length > 0) push(s, { p: 'objectivePick', optional: false });

@@ -273,6 +273,18 @@ describe('カンザスシティ', () => {
         expect(scoreOf(game.state, 0).cities).toBe(-6);
     });
 
+    it('残りの円盤が手札の上限だけで $0 でも、カンザスシティには配達できる（$6 を $5 に充てる）', () => {
+        const game = makeGame(2, 8);
+        setHand(game, 0, ['jersey']);
+        setTurn(game, 0, 'kc');
+        game.state.turn.queue = [{ p: 'deliver', optional: false }];
+        const p = game.state.players[0];
+        p.money = 0;
+        Object.keys(p.discs).forEach(key => { p.discs[key] = key === 'hand' ? 1 : 0; });
+        apply(game, 0, { type: 'choose', certs: 0, city: 'kc', disc: 'hand' });
+        expect(game.state.players[0].cities.kc).toBe(1);
+    });
+
     it('暗い角の円盤は暗い都市にだけ。歩数の円盤は$3、手札の円盤は$5', () => {
         const game = makeGame(2, 8);
         setHand(game, 0, ['holstein', 'swiss', 'ayrshire', 'highland']);
