@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, describeProblems, formatShots } from './play-shots-rules.mjs';
+import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, cutTexts, describeProblems, formatShots } from './play-shots-rules.mjs';
 
 const players = [{ isCPU: false }, { isCPU: true }];
 const turns = (n) => Array.from({ length: n }, (_, i) => ({ playerId: i % 2 }));
@@ -61,4 +61,28 @@ test('重なる文字の知らせは3件まで', () => {
     const texts = [['a', 'b'], ['c', 'd'], ['e', 'f'], ['g', 'h']];
     const [problem] = describeProblems({ scrollWidth: 0, buttons: [], texts }, { width: 375 });
     assert.equal(problem, '文字が重なる：「a」と「b」、「c」と「d」、「e」と「f」 ほか1件');
+});
+
+test('帯の文字は、画面の上か親の枠から上下に出たものだけを拾う', () => {
+    const rect = (text, top, bottom) => ({ label: '#topbar', text, top, bottom, frameTop: 0, frameBottom: 44 });
+    const found = barOutside([rect('中', 12, 30), rect('少し', -2, 16), rect('上', -12, 6), rect('下', 36, 58)]);
+    assert.deepEqual(found.map((f) => f.text), ['上', '下']);
+});
+
+test('切り取る要素の切れだけを、内側の1件にする', () => {
+    const item = (el, extra) => ({ el, path: [el], label: `.e${el}`, text: `t${el}`, clips: true, scrollWidth: 100, clientWidth: 100, centered: false, left: 0, textLeft: 0, ...extra });
+    const found = cutTexts([
+        item(1, { scrollWidth: 140 }),
+        item(2, { path: [2, 1], scrollWidth: 120 }),
+        item(3, { scrollWidth: 140, clips: false }),
+        item(4, { centered: true, textLeft: -20 }),
+        item(5, { scrollWidth: 101 })
+    ]);
+    assert.deepEqual(found, [{ label: '.e2', text: 't2' }, { label: '.e4', text: 't4' }]);
+});
+
+test('帯の問題の文', () => {
+    const [outside, cut] = describeProblems({ scrollWidth: 0, buttons: [], texts: [], outside: [{ label: 'header', text: '点' }], cut: [{ label: '#status', text: 'あなたの番' }] }, { width: 375 });
+    assert.equal(outside, '帯の文字が上下にはみ出す：header「点」');
+    assert.equal(cut, '帯の文字が切れる：#status「あなたの番」');
 });

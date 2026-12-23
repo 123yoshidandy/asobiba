@@ -79,8 +79,33 @@ export function overlapTexts(rects, pairs) {
     return [...new Map(pairs.map(({ a, b }) => [`${rects[a].text}\n${rects[b].text}`, [rects[a].text, rects[b].text]])).values()];
 }
 
+const SCREEN_SLACK = 2;  // 画面の上端から、これより上に出れば拾う（px）
+const FRAME_SLACK = 3;   // 帯の親の枠から、これより上下に出れば拾う（px）
+
+// 帯の文字の矩形（{ label, text, top, bottom, frameTop, frameBottom }）から、画面の上か帯の親の枠から上下にはみ出すものを選ぶ
+export function barOutside(rects) {
+    const found = rects.filter((r) => {
+        const cut = (r.bottom - r.top) * TRIM;
+        const top = r.top + cut;
+        const bottom = r.bottom - cut;
+        return top < -SCREEN_SLACK || top < r.frameTop - FRAME_SLACK || bottom > r.frameBottom + FRAME_SLACK;
+    });
+    return uniqueItems(found);
+}
+
+// 帯と番の表示の要素（{ el, path, label, text, clips, scrollWidth, clientWidth, centered, left, textLeft }）から、
+// 文字が左右で切れているものを選ぶ。親子がどちらも当てはまるときは、内側だけを残す
+export function cutTexts(boxes) {
+    const found = boxes.filter((b) => b.clips && (b.scrollWidth - b.clientWidth >= 2 || (b.centered && b.textLeft < b.left - 2)));
+    return uniqueItems(found.filter((b) => !found.some((other) => other !== b && other.path.includes(b.el))));
+}
+
+function uniqueItems(items) {
+    return [...new Map(items.map(({ label, text }) => [`${label}\n${text}`, { label, text }])).values()];
+}
+
 // ページで測った値（play-shots.mjs の measureScreen）を、問題の文の並びにする
-export function describeProblems({ scrollWidth, buttons, texts }, viewport) {
+export function describeProblems({ scrollWidth, buttons, texts, outside = [], cut = [] }, viewport) {
     const problems = [];
     if (scrollWidth > viewport.width + 1) problems.push(`横にはみ出す（幅 ${scrollWidth}px）`);
     const list = (items) => `${items.slice(0, 5).join('、')}${items.length > 5 ? ` ほか${items.length - 5}件` : ''}`;
@@ -89,6 +114,9 @@ export function describeProblems({ scrollWidth, buttons, texts }, viewport) {
     if (side.length > 0) problems.push(`ボタンが左右の外：${list(side)}`);
     if (below.length > 0) problems.push(`ボタンが上下の外：${list(below)}`);
     if (texts.length > 0) problems.push(`文字が重なる：${texts.slice(0, 3).map(([a, b]) => `「${a}」と「${b}」`).join('、')}${texts.length > 3 ? ` ほか${texts.length - 3}件` : ''}`);
+    const parts = (items) => `${items.slice(0, 3).map((i) => `${i.label}「${i.text}」`).join('、')}${items.length > 3 ? ` ほか${items.length - 3}件` : ''}`;
+    if (outside.length > 0) problems.push(`帯の文字が上下にはみ出す：${parts(outside)}`);
+    if (cut.length > 0) problems.push(`帯の文字が切れる：${parts(cut)}`);
     return problems;
 }
 
