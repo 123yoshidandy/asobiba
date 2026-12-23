@@ -7,7 +7,7 @@
  * ヒントは、今の盤からの手順の、最初の1手（3×3 は最短。4×4 は最短かそれに近い手順。5×5 は段階解法で、最短ではない）
  */
 
-import { generate, validPuzzle, tilesAfter, chainMoves, cellForDirection, neighbors, isGoal, pathFrom, solveTiles } from './logic.js';
+import { generate, validPuzzle, tilesAfter, chainMoves, neighbors, isGoal, pathFrom, solveTiles } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
 import { randomInt } from '../../random.js';
@@ -32,7 +32,7 @@ const slidingPuzzle = {
         '空きマスと同じ行か列にあるタイルを押すと、間のタイルもまとめて動かせます（手数は動いたタイルの枚数で数えます）。',
         '盤は、やさしい 3×3（8パズル）、ふつう 4×4（15パズル）、むずかしい 5×5（24パズル）の3種類です。どの問題も、かならず並べ終えられます。'
     ],
-    controls: 'タイルを押す・スワイプする、または矢印キー（タイルが動く向き）で動かします。',
+    controls: 'タイルを押すか、スワイプして動かします。',
     difficulties: {
         easy: '3×3（8パズル）',
         normal: '4×4（15パズル）',
@@ -67,10 +67,6 @@ const slidingPuzzle = {
         if (!tiles || !input || typeof input !== 'object') return state;
         let moves = [];
         if (Number.isInteger(input.cell)) moves = chainMoves(puzzle.size, tiles, input.cell);
-        else if (typeof input.dir === 'string') {
-            const cell = cellForDirection(puzzle.size, tiles, input.dir);
-            if (cell >= 0) moves = [cell];
-        }
         return moves.length ? { moves: [...state.moves, ...moves] } : state;
     },
 

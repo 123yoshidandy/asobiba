@@ -650,11 +650,6 @@ function setupModal(modalId, closeId, ...openIds) {
     }));
 }
 
-document.addEventListener('keydown', event => {
-    if (event.key !== 'Escape') return;
-    document.querySelectorAll('#info-modal, #history-modal, #dex-modal').forEach(modal => modal.classList.add('hidden'));
-});
-
 // 画面を拡大させない（ふつうは css/style.css の touch-action で止まる。iOS は viewport の user-scalable を無視するので、2本指の操作を止める）
 preventZoom();
 

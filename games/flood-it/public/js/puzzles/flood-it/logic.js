@@ -216,8 +216,3 @@ export function starsFor(puzzle, moves) {
     return 1;
 }
 
-// 数字キー（1〜）で塗る色
-export const colorForKey = (key, colors) => {
-    const n = Number(key);
-    return Number.isInteger(n) && n >= 1 && n <= colors ? n - 1 : -1;
-};

@@ -7,7 +7,6 @@
  * 状態：{ moves: [cell …] }（これまでの手。cell は、動かしたタイルがあったマス。その手でタイルは空きマスに入る）
  *       タイルの位置は、問題に手を順に当てて求める＝状態と盤が食い違わない
  * 入力：{ cell }  そのマスのタイルを押す。空きマスと同じ行か列にあれば、間のタイルもまとめて1枚ずつ空きマスのほうへ動かす
- *       { dir }   'up' | 'down' | 'left' | 'right'。その向きに、空きマスのとなりのタイル1枚を動かす（矢印キー用）
  *
  * 解ける判定：転倒数（数字の並びで、大きい数が小さい数より前にある組の数）の偶奇で決まる
  *   盤の幅が奇数：転倒数が偶数なら解ける
@@ -27,13 +26,6 @@ export const MIN_DISTANCE = { easy: 8, normal: 24, hard: 56 };
 const NODE_LIMIT = { 3: [3000000], 4: [60000, 400000] };
 const NEAR_WEIGHT = 1.5;
 const CACHE_LIMIT = 20000;
-
-export const DIRECTIONS = {
-    up: [-1, 0],
-    down: [1, 0],
-    left: [0, -1],
-    right: [0, 1]
-};
 
 export const goalTiles = (size) => Array.from({ length: size * size }, (_, i) => (i === size * size - 1 ? 0 : i + 1));
 
@@ -137,16 +129,6 @@ export function chainMoves(size, tiles, cell) {
         if (at === cell) break;
     }
     return moves;
-}
-
-// 矢印の向きに動かすタイルのマス（空きマスの、向きと逆側のとなり。盤の外なら -1）
-export function cellForDirection(size, tiles, dir) {
-    const vector = DIRECTIONS[dir];
-    if (!vector) return -1;
-    const blank = tiles.indexOf(0);
-    const r = Math.floor(blank / size) - vector[0];
-    const c = (blank % size) - vector[1];
-    return r < 0 || c < 0 || r >= size || c >= size ? -1 : r * size + c;
 }
 
 // ---------- 手順の探索 ----------

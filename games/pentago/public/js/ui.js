@@ -245,13 +245,6 @@ class UI {
             const cell = event.target.closest('[data-sq]');
             if (cell) this.onCell(Number(cell.dataset.sq));
         });
-        board.addEventListener('keydown', (event) => {
-            const turn = event.target.closest?.('.turn-btn');
-            if (turn && (event.key === 'Enter' || event.key === ' ')) {
-                event.preventDefault();
-                this.onTurn(Number(turn.dataset.quad), turn.dataset.dir);
-            }
-        });
         // 回すボタンに触れている間は、回す小盤に印を付ける
         const preview = (event, on) => {
             const turn = event.target.closest?.('.turn-btn');

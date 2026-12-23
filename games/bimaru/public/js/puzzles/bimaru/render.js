@@ -2,7 +2,6 @@
  * ビマルの画面
  * マスを押すたびに、空き → 水（波）→ 船 → 空き の順に切り替わる。最初から開いているマス（濃いめの水色）は、押しても動かない
  * 船の形（単独は丸・端は半円・途中は四角）は、つながり方から自動で描き分ける。最初から開いている船は、その形のとおりに描く
- * キーボードは、矢印で動き、スペース・Enter で切り替え、W で水・S で船・0 で空き
  * 色だけで区別しない：船は墨色の形、水は波、まちがいは赤い破線の枠と「！」、ヒントは太い枠
  * 行・列の数は、いまの船の数が合えば下線、超えていれば赤い破線の丸
  */
@@ -178,27 +177,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         paint();
     });
 
-    const onKey = (event) => {
-        if (event.ctrlKey || event.metaKey || event.altKey || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(event.target?.tagName ?? '')) return;
-        if (!root.isConnected || decoration.solved) return;
-        const moves = { ArrowUp: -size, ArrowDown: size, ArrowLeft: -1, ArrowRight: 1 };
-        if (moves[event.key]) {
-            if (selected < 0) selected = 0;
-            else {
-                const to = selected + moves[event.key];
-                const sameRow = Math.abs(moves[event.key]) === 1 ? Math.floor(to / size) === Math.floor(selected / size) : true;
-                if (to >= 0 && to < n && sameRow) selected = to;
-            }
-            paint();
-        } else if (selected >= 0 && (event.key === ' ' || event.key === 'Enter')) set(selected, next(selected));
-        else if (selected >= 0 && (event.key === 'w' || event.key === 'W')) set(selected, 1);
-        else if (selected >= 0 && (event.key === 's' || event.key === 'S')) set(selected, 2);
-        else if (selected >= 0 && ['0', 'Backspace', 'Delete'].includes(event.key)) set(selected, 0);
-        else return;
-        event.preventDefault();
-    };
-    if (!readOnly) document.addEventListener('keydown', onKey);
-
     paint();
     return {
         update(nextState, options = {}) {
@@ -212,7 +190,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         },
         destroy() {
             stopObserving();
-            document.removeEventListener('keydown', onKey);
             root.remove();
         }
     };

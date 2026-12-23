@@ -209,12 +209,6 @@ export default class UI {
                 if (this.controller?.undo()) music.play('cancel');
             }
         });
-        document.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape' && this.mode && !document.querySelector('dialog[open]')) {
-                this.mode = null;
-                this.render();
-            }
-        });
 
         document.querySelectorAll('dialog').forEach(dialog => {
             dialog.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dialog.close()));

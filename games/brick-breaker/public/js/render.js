@@ -348,7 +348,7 @@ export function drawGame(ctx, scene) {
         const level = LEVELS[game.stage - 1];
         label(ctx, `ステージ ${game.stage}`, FW / 2, 330, COLORS.gold, 22);
         if (level) label(ctx, level.name, FW / 2, 358, COLORS.text, 15);
-        if (fx.serveHint !== false) label(ctx, 'タップ・スペースで発射', FW / 2, 392, COLORS.muted, 13);
+        if (fx.serveHint !== false) label(ctx, 'タップで発射', FW / 2, 392, COLORS.muted, 13);
     } else if (game.phase === 'clear') {
         label(ctx, 'ステージクリア！', FW / 2, 340, COLORS.gold, 24);
     }

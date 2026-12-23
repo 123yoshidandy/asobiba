@@ -1,6 +1,6 @@
 /**
  * 倉庫番の画面
- * 盤をなぞる（スワイプ）・盤をタップ（その向きに1マス）・下の矢印ボタン・キーボード（矢印キー、WASD）で動く
+ * 盤をなぞる（スワイプ）・盤をタップ（その向きに1マス）・下の矢印ボタンで動く
  * 盤の大きさは、入れ物に合わせて拡大・縮小する。盤の下に、ステージ・手数・押した数を出す
  * 最少の記録は、puzzle-kit が覚えて結果の窓に出す（index.js の records）。ここでは覚えない
  */
@@ -44,10 +44,6 @@ const CSS = `
 }
 `;
 
-const KEYS = {
-    ArrowUp: 'u', ArrowDown: 'd', ArrowLeft: 'l', ArrowRight: 'r',
-    w: 'u', s: 'd', a: 'l', d: 'r', W: 'u', S: 'd', A: 'l', D: 'r'
-};
 const ARROWS = { u: '↑', d: '↓', l: '←', r: '→' };
 const ARROW_LABELS = { u: '上へ', d: '下へ', l: '左へ', r: '右へ' };
 const PAD_ORDER = ['l', 'u', 'd', 'r'];
@@ -175,7 +171,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         onInput({ dir: key });
     }
 
-    let cleanup = () => {};
     if (!readOnly) {
         // なぞる：一定の距離を動くたびに、1マス動く。ほとんど動かさずに離したら、押した場所の向きに1マス動く
         let anchor = null;
@@ -213,18 +208,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             move(Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'd' : 'u'));
         });
         board.addEventListener('pointercancel', () => { anchor = null; });
-
-        // キーボード（遊び方などの窓が開いているあいだは受けない）
-        const onKey = (event) => {
-            const key = KEYS[event.key];
-            if (!key || event.ctrlKey || event.metaKey || event.altKey) return;
-            if (document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName ?? '')) return;
-            if (!root.isConnected || root.offsetParent === null) return;
-            event.preventDefault();
-            move(key);
-        };
-        document.addEventListener('keydown', onKey);
-        cleanup = () => document.removeEventListener('keydown', onKey);
     }
 
     paint();
@@ -235,7 +218,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             paint();
         },
         destroy() {
-            cleanup();
             stopObserving();
             root.remove();
         }

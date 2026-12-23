@@ -1,7 +1,6 @@
 /**
  * フィルオミノの画面
  * 下の数字ボタンで書き込む数字（筆）を選び、マスを押すとその数字が入る。同じ数字のマスをもう一度押すと消える。なぞると続けて書ける
- * キーボードは、矢印でマスを選び、1〜9 で数字、0・Backspace・Delete で消す
  * 色だけで区別しない：ヒントの数字は太い黒、自分で入れた数字は細い色つき、大きさがそろったかたまりは薄く色づけ、まちがいは赤い破線の枠と「！」、ヒントは太い枠
  * 数字の変わる境目には太い線を引く
  */
@@ -179,25 +178,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     board.addEventListener('pointerup', endPaint);
     board.addEventListener('pointercancel', endPaint);
 
-    const onKey = (event) => {
-        if (event.ctrlKey || event.metaKey || event.altKey || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(event.target?.tagName ?? '')) return;
-        if (!root.isConnected || decoration.solved) return;
-        const moves = { ArrowUp: -size, ArrowDown: size, ArrowLeft: -1, ArrowRight: 1 };
-        if (moves[event.key]) {
-            if (selected < 0) selected = 0;
-            else {
-                const to = selected + moves[event.key];
-                const sameRow = Math.abs(moves[event.key]) === 1 ? Math.floor(to / size) === Math.floor(selected / size) : true;
-                if (to >= 0 && to < n && sameRow) selected = to;
-            }
-            paint();
-        } else if (selected >= 0 && /^[1-9]$/.test(event.key) && Number(event.key) <= max) put(selected, Number(event.key));
-        else if (selected >= 0 && ['0', 'Backspace', 'Delete'].includes(event.key)) put(selected, 0);
-        else return;
-        event.preventDefault();
-    };
-    if (!readOnly) document.addEventListener('keydown', onKey);
-
     paint();
     return {
         update(nextState, options = {}) {
@@ -210,7 +190,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         },
         destroy() {
             stopObserving();
-            document.removeEventListener('keydown', onKey);
             root.remove();
         }
     };
