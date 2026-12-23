@@ -1,5 +1,5 @@
 import {
-    initRenderer, render, setVersusVisible, setFieldVisible, renderOpponent, showVersusResult, hideVersusResult, setSoundToggle
+    initRenderer, render, setVersusVisible, setFieldVisible, renderOpponent, showVersusResult, hideVersusResult, setSoundToggle, showNetNotice
 } from './renderer.js';
 import { saveSettings } from './settings.js';
 import { initInput, pollInput } from './input.js';
@@ -13,6 +13,7 @@ import { showOnlineEntry, showRoomList, isRoomListShown, getInvitedRoomCode, cle
 import NetplayClient from './netplay/netplay-client.mjs';
 import { recordResult } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
+import { shouldResendLose } from './online-rules.js';
 import { playEventSounds, playResult, setSoundSettings, startBgm, stopBgm } from './music.js';
 import { FRAME_MS, SNAPSHOT_INTERVAL } from './constants.js';
 import * as Motion from './motion/motion.js';
@@ -51,6 +52,8 @@ let resuming = false; // 参加した直後で、まだ部屋の状態が届い�
 let lastState = null; // 最後に届いた自分のビュー { matchId, view }
 let winsById = {}; // 参加者の id ごとの通算の勝ち数
 let lastError = ''; // 勝敗の画面に出すエラー
+let connectionLost = false; // サーバーとの接続が切れている
+let pendingLose = null; // ゲームオーバーを伝えて、結果がまだ届いていない対戦の番号
 let countdown = 0; // 対戦開始までの残りフレーム数
 let opponentSnapshot = null; // 相手から届いたフィールドの様子
 let resultTitle = null; // 表示中の勝敗（'WIN' など）
@@ -246,7 +249,9 @@ function createNet(serverUrl) {
         if (scene === 'versus-end') updateResult();
     });
     net.on('connection', (connected) => {
+        connectionLost = !connected;
         if (!connected && scene === 'online') setOnlineMessage('接続が切れました。つなぎ直しています…');
+        updateNetNotice();
     });
 }
 
@@ -311,6 +316,9 @@ function leaveOnline() {
     net = null;
     lobby = null;
     matchId = null;
+    pendingLose = null;
+    connectionLost = false;
+    showNetNotice('');
     lastState = null;
     winsById = {};
     hideOnline();
@@ -338,6 +346,11 @@ function receiveLobby(received) {
         resuming = false;
         resumedMatchId = lobby.status === 'lobby' || lobby.matchId === matchId ? null : lobby.matchId;
     }
+    // 切れていて届かなかった負けは、つながって部屋の状態が届いたら送り直す
+    connectionLost = false;
+    if (shouldResendLose(pendingLose, lobby)) sendLose();
+    else if (lobby.status !== 'playing') pendingLose = null;
+    updateNetNotice();
     if (scene === 'online') showRoom();
     if (scene === 'versus-end' || scene === 'versus') {
         // 相手が「部屋に戻る」を押した
@@ -388,6 +401,7 @@ function scoreText() {
 
 function startVersus(id, seed) {
     matchId = id;
+    pendingLose = null;
     lastError = '';
     hideOnline();
     hideVersusResult();
@@ -426,8 +440,24 @@ function stepVersus() {
         scene = 'versus-end';
         stopBgm();
         playResult('LOSE');
-        net?.send('lose');
+        pendingLose = matchId;
+        sendLose();
+        updateNetNotice();
     }
+}
+
+// 負けを伝える。対戦の番号を添えるので、終わった対戦や次の対戦には数えられない
+function sendLose() {
+    net?.send('lose', { matchId: pendingLose });
+}
+
+// 対戦の画面に出す接続の知らせ
+function updateNetNotice() {
+    const playing = scene === 'versus' || scene === 'versus-end';
+    const text = !playing ? ''
+        : connectionLost ? '接続が切れました。つなぎ直しています…'
+            : scene === 'versus-end' && !resultTitle ? '結果を待っています…' : '';
+    showNetNotice(text);
 }
 
 function receiveRelay({ kind, data }) {
@@ -445,7 +475,9 @@ function receiveResult(loser) {
     }
     resultTitle = loser === null ? '中止' : loser === mySeat() ? 'LOSE' : 'WIN';
     if (resultTitle === 'WIN') playResult('WIN');
+    pendingLose = null;
     updateResult();
+    updateNetNotice();
 }
 
 // 勝敗の画面を、相手の「もう1回」の状況にあわせて表示し直す
@@ -499,6 +531,7 @@ function enterRoom() {
     stopBgm();
     scene = 'online';
     resultTitle = null;
+    showNetNotice('');
     if (lobby) showRoom();
 }
 

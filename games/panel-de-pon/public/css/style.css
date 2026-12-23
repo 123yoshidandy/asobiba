@@ -803,3 +803,7 @@ button {
 
 /* このゲームはタイトル画面を JS で作るので、見出しの段階（l）はここで指定する */
 #screen-title h1 { font-size: clamp(28px, min(11.3vw, 7dvh), 44px); }
+
+/* 対戦中の接続の知らせ */
+.net-notice { position: fixed; left: 50%; bottom: calc(8px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 15; display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 16px); padding: 8px 14px; border-radius: 12px; background: rgba(16, 10, 60, .92); color: #fff; font-size: 13px; font-weight: 700; }
+.net-notice[hidden] { display: none; }

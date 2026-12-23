@@ -8,7 +8,7 @@ const PRECACHE = [
     'js/cpu-levels.js', 'js/cpu-match.js', 'js/cpu.js', 'js/game.js', 'js/help-pictures.js', 'js/help.js',
     'js/input.js', 'js/layout.js', 'js/lobby.js', 'js/main.js', 'js/motion/motion.js', 'js/music.js',
     'js/netplay/netplay-client.js', 'js/netplay/netplay-client.mjs', 'js/netplay/netplay-lobby.js',
-    'js/netplay/user-stats.js', 'js/online-config.js', 'js/panel-art.js', 'js/pwa.js', 'js/pwa.mjs', 'js/random.js',
+    'js/netplay/user-stats.js', 'js/online-config.js', 'js/online-rules.js', 'js/panel-art.js', 'js/pwa.js', 'js/pwa.mjs', 'js/random.js',
     'js/renderer.js', 'js/settings.js', 'js/sound/bgm.js', 'js/sound/effects.js', 'js/sound/engine.js',
     'js/sound/engine.mjs', 'js/sw-core.js', 'js/title.js'
 ];
