@@ -17,7 +17,7 @@ import { createNormalizeLevel } from './cpu-levels.js';
 // sensible：やさしい。判断ごとに、この確率でふつう、それ以外はでたらめな合法手（random）
 export const CPU_STYLES = {
     easy: { sensible: 0.15 },
-    normal: { overlook: 0.12, noise: 0.8 },
+    normal: { overlook: 0.2, noise: 2 },
     strong: { overlook: 0, noise: 0 }, // つよい（ヒントにも使う）
     random: { random: true } // 比べる相手。画面では使わない
 };
