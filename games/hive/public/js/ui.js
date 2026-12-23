@@ -171,6 +171,7 @@ class UI {
     }
 
     stopGame() {
+        this.cancelResult?.(); // 結果の窓を開く待ちが残ると、タイトルの上に開く
         this.controller?.stop();
         this.controller = null;
         if ($('#result').open) $('#result').close();
@@ -551,7 +552,7 @@ class UI {
         }
         if (view.over && fresh.some(e => e.type === 'end')) {
             this.recordLocalResult(view);
-            Motion.afterIdle(() => this.showResult(), Motion.ms(900));
+            this.cancelResult = Motion.afterIdle(() => this.showResult(), Motion.ms(900));
         }
     }
 
