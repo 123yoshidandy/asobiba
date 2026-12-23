@@ -178,20 +178,26 @@ export default class Game {
     }
 
     canPlay(seat, key) {
+        return !this.playBlock(seat, key);
+    }
+
+    // 手札を出せない理由（出せるなら null）
+    playBlock(seat, key) {
         const c = cardOf(key);
         const e = c.effect;
-        if (!this.players[seat].hand.includes(key)) return false;
-        if (!this.meets(seat, c)) return false;
-        if (this.buyingPower(seat, key) < this.cardCost(seat, key)) return false;
-        if (!this.productionOk(seat, e.production)) return false;
+        if (!this.players[seat].hand.includes(key)) return 'そのカードは手札にありません';
+        if (!this.meets(seat, c)) return '条件を満たしていません';
+        const short = this.cardCost(seat, key) - this.buyingPower(seat, key);
+        if (short > 0) return `支払いがあと${short} M€ 足りません`;
+        if (!this.productionOk(seat, e.production)) return '減らす生産が足りません';
         // タイルのあとに減らす生産（移民都市は、自分の都市で M€ の生産 +1 が先に入る）
-        if (e.productionAfter && !this.productionOk(seat, { ...e.productionAfter, ...(e.productionAfter.mc ? { mc: e.productionAfter.mc + (key === 'immigrantCity' ? 1 : 0) } : {}) })) return false;
-        if (!this.stockOk(seat, e.stock)) return false;
-        if (e.insulation && this.players[seat].prod.heat < 1) return false;
+        if (e.productionAfter && !this.productionOk(seat, { ...e.productionAfter, ...(e.productionAfter.mc ? { mc: e.productionAfter.mc + (key === 'immigrantCity' ? 1 : 0) } : {}) })) return '減らす生産が足りません';
+        if (!this.stockOk(seat, e.stock)) return '支払う資源が足りません';
+        if (e.insulation && this.players[seat].prod.heat < 1) return '熱の生産がありません';
         // 都市・特別なタイルは、置けるマスがなければ出せない（海洋が最大のときの人工湖は、効果なしで出せる）
-        if (e.city && !this.legalSpaces(seat, 'city').length) return false;
-        if (e.tile && !(e.tile.type === 'ocean' && this.oceans >= OCEANS.max) && !this.legalSpaces(seat, e.tile.type, { on: e.tile.on }).length) return false;
-        return true;
+        if (e.city && !this.legalSpaces(seat, 'city').length) return '都市を置けるマスがありません';
+        if (e.tile && !(e.tile.type === 'ocean' && this.oceans >= OCEANS.max) && !this.legalSpaces(seat, e.tile.type, { on: e.tile.on }).length) return 'タイルを置けるマスがありません';
+        return null;
     }
 
     // タイルを置けるマス。on は特別な置き場所（カードで決まる）
@@ -289,10 +295,18 @@ export default class Game {
     }
 
     canClaim(seat, key) {
-        if (!MILESTONES[key] || this.milestones.length >= 3 || this.milestones.some(m => m.key === key)) return false;
-        const p = this.players[seat];
-        if (p.res.mc < MILESTONE_COST) return false;
-        return this.milestoneProgress(seat, key) >= { terraformer: 35, mayor: 3, gardener: 3, builder: 8, planner: 16 }[key];
+        return !this.claimBlock(seat, key);
+    }
+
+    // マイルストーンを取れない理由（取れるなら null）
+    claimBlock(seat, key) {
+        if (!MILESTONES[key]) return 'そのマイルストーンはありません';
+        if (this.milestones.some(m => m.key === key)) return 'もう取られています';
+        if (this.milestones.length >= 3) return '3つとも取られました';
+        const need = { terraformer: 35, mayor: 3, gardener: 3, builder: 8, planner: 16 }[key];
+        const now = this.milestoneProgress(seat, key);
+        if (now < need) return `いま ${now}/${need}`;
+        return this.players[seat].res.mc < MILESTONE_COST ? 'M€ が足りません' : null;
     }
 
     milestoneProgress(seat, key) {
@@ -304,8 +318,15 @@ export default class Game {
     }
 
     canFund(seat, key) {
-        if (!AWARDS[key] || this.awards.length >= 3 || this.awards.some(a => a.key === key)) return false;
-        return this.players[seat].res.mc >= AWARD_COSTS[this.awards.length];
+        return !this.fundBlock(seat, key);
+    }
+
+    // 褒賞に出資できない理由（できるなら null）
+    fundBlock(seat, key) {
+        if (!AWARDS[key]) return 'その褒賞はありません';
+        if (this.awards.some(a => a.key === key)) return '出資済みです';
+        if (this.awards.length >= 3) return '3つとも出資されました';
+        return this.players[seat].res.mc < AWARD_COSTS[this.awards.length] ? 'M€ が足りません' : null;
     }
 
     awardValue(seat, key) {
@@ -887,6 +908,7 @@ export default class Game {
 
     production() {
         this.phase = 'production';
+        const before = this.players.map(p => ({ ...p.res }));
         for (const p of this.players) {
             p.res.heat += p.res.energy;
             p.res.energy = 0;
@@ -896,7 +918,9 @@ export default class Game {
             p.used = [];
             delete p.specialDesign;
         }
-        this.emit({ type: 'production' });
+        // 増えた分（電力は熱に移るので、減ることがある）。画面が研究の前に出す
+        const gains = this.players.map((p, i) => Object.fromEntries(Object.keys(p.res).map(r => [r, p.res[r] - before[i][r]]).filter(([, n]) => n !== 0)));
+        this.emit({ type: 'production', gains });
         if (this.allMaxed()) return this.startFinal();
         this.generation++;
         this.firstPlayer = (this.firstPlayer + 1) % this.n;

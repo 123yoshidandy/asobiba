@@ -29,8 +29,22 @@ export function createGameView(game, seat, { since = null } = {}) {
         decision: d ? (mine ? structuredClone(d) : { seat: d.seat, kind: d.kind }) : null,
         options: mine && d.kind === 'action' ? actionOptions(game, seat) : null,
         winners: game.winners ? [...game.winners] : null,
+        // 褒賞の今の値（公開されている数だけで決まる）
+        awardValues: Object.fromEntries(Object.keys(AWARDS).map(k => [k, game.players.map((_, i) => game.awardValue(i, k))])),
         eventSeq: game.eventSeq,
         events: game.events.filter(e => since === null || e.seq > since).map(e => structuredClone(e))
+    };
+}
+
+function actionBlocks(game, seat) {
+    const reasons = (keys, why) => Object.fromEntries(keys.map(k => [k, why(k)]).filter(([, w]) => w));
+    return {
+        cards: reasons(game.players[seat].hand, k => game.playBlock(seat, k)),
+        standard: reasons(Object.keys(STANDARD_PROJECTS), k => (k === 'sellPatents' ? null : game.check(seat, { type: 'standard', project: k }))),
+        milestones: reasons(Object.keys(MILESTONES), k => game.claimBlock(seat, k)),
+        awards: reasons(Object.keys(AWARDS), k => game.fundBlock(seat, k)),
+        convertPlants: game.check(seat, { type: 'convertPlants' }),
+        convertHeat: game.check(seat, { type: 'convertHeat' })
     };
 }
 
@@ -51,6 +65,8 @@ function actionOptions(game, seat) {
         // 使えるカードの行動（カードごとに、使える選び方の番号）
         cardActions: p.played.map(k => ({ card: k, variants: game.actionVariants(k).map((_, i) => i).filter(i => game.canCardAction(seat, k, i)) })).filter(a => a.variants.length),
         greeneryCost: game.greeneryCost(seat),
+        // できない理由（自分の手札と自分の選択肢の分だけ）
+        blocked: actionBlocks(game, seat),
         // 温度・酸素・海洋の条件をゆるめる段階
         reqSlack: game.reqSlack(seat)
     };
