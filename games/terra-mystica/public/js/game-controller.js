@@ -40,7 +40,9 @@ export default class LocalGameController {
     }
 
     getView() {
-        return createGameView(this.game, this.humanSeat);
+        const view = createGameView(this.game, this.humanSeat);
+        view.canUndo = this.undoLength() !== null;
+        return view;
     }
 
     // ヒント：人のおすすめの手（人が答える番でなければ null）
@@ -64,6 +66,28 @@ export default class LocalGameController {
             this.listeners.onError?.(this.game.lastError ?? 'その操作はできません');
             return false;
         }
+        this.afterChange();
+        return true;
+    }
+
+    // 待ったで残す記録の長さ。自分の直前の行動と、その行動のための交換の手前まで（そのあとの CPU の手もまとめて戻す）。戻せないなら null
+    undoLength() {
+        const commands = this.game.commands;
+        const mine = (i) => commands[i].playerId === this.humanSeat;
+        for (let i = commands.length - 1; i >= 0; i--) {
+            if (!mine(i)) continue;
+            while (i > 0 && mine(i - 1) && commands[i - 1].command.type === 'convert') i--;
+            return i;
+        }
+        return null;
+    }
+
+    undo() {
+        const keep = this.undoLength();
+        if (keep === null) return false;
+        this.cancelCpu?.();
+        const { players, options, commands } = this.game.persist();
+        this.game = Game.replay(players, options, commands.slice(0, keep));
         this.afterChange();
         return true;
     }

@@ -151,6 +151,15 @@ export default class UI {
         this.beginGame(controller);
     }
 
+    // 待った（CPU 戦だけ）：直前の自分の行動の前に戻して、画面を描き直す
+    undo() {
+        if (this.controller?.isOnline || !this.controller?.undo()) return;
+        this.cancelResult?.();
+        this.closeSheet();
+        this.beginGame(this.controller);
+        music.play('cancel');
+    }
+
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     beginGame(controller) {
         if (this.controller !== controller) this.stopGame();
@@ -272,6 +281,7 @@ export default class UI {
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
         $('#open-log').addEventListener('click', () => this.openLog());
         $('#round-info').addEventListener('click', () => this.openInfo());
+        $('#undo').addEventListener('click', () => this.undo());
         $('#hint').addEventListener('click', () => this.showHint());
         $('#zoom-in').addEventListener('click', () => this.board.zoomBy(1.4));
         $('#zoom-out').addEventListener('click', () => this.board.zoomBy(1 / 1.4));
@@ -387,6 +397,7 @@ export default class UI {
         this.view = this.controller.getView();
         if (this.hint && this.hint.key !== this.view.commandCount) this.hint = null;
         if (!this.sending) this.playUpdate(wasMine);
+        $('#undo').disabled = !this.view.canUndo;
         this.sim = Game.fromState(this.view.state, this.view.options);
         // 自分の番が来たら、それまでのほかの人の動きを印で見せる。自分が動いたら印を消す
         if (this.mode && !this.myAction()) this.mode = null;
