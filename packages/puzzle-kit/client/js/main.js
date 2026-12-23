@@ -18,6 +18,7 @@ import { recordSolved, measureOf, metricNote } from './records.js';
 import { stageList, inGroup, stageById, stagePlan, normalizeCleared, markCleared, firstOpen, nextStage } from './stages.js';
 import { helpHtml, renderHelpPictures } from './help.js';
 import * as store from './storage.js';
+import { notifyBrokenSave } from './safe-storage.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser } from './netplay/user-stats.js';
@@ -133,6 +134,7 @@ function showScene(name) {
     if (name === 'title') {
         stopTicker();
         cancelTransition();
+        hideOverlay(); // 「正解」の表示中に戻ったとき、次の盤面に残さない
         board?.destroy();
         board = null;
         boardKey = null;
@@ -434,7 +436,14 @@ function localCommand(command) {
     return result;
 }
 
-function finishLocal() {
+// 1人用を解き終えた：記録を付けて、結果を出す。recorded は、先に付けた記録（解けた盤面を見せてから結果を出すとき）
+function finishLocal(recorded = recordLocal()) {
+    music.play(recorded.lost ? 'lose' : 'win');
+    showLocalResult(recorded);
+}
+
+// 解き終えた記録を付ける（結果の窓は出さない）
+function recordLocal() {
     clock.stop();
     const session = play.session;
     const total = totalTime(session);
@@ -481,8 +490,7 @@ function finishLocal() {
     const rivalTotal = play.rival ? play.rival.times[play.rival.times.length - 1] : null;
     const lost = rivalTotal !== null && rivalTotal < total;
     onGameResult({ mode: setup.mode, id: `${GAME}-${setup.mode}-${setup.plan.map(p => p.seed).join('.')}`, outcome: rivalTotal === null ? null : (lost ? 'loss' : 'win'), totalMs: total, rank: null });
-    music.play(lost ? 'lose' : 'win');
-    showLocalResult({ total, record, rivalTotal, lost, daily });
+    return { total, record, rivalTotal, lost, daily };
 }
 
 function showLocalResult({ total, record, rivalTotal, lost, daily = null }) {
@@ -613,6 +621,8 @@ function showSolved(index, finished) {
     const state = play.kind === 'local' ? play.session.states[index] : play.states[index];
     if (play.kind === 'local') clock.stop();
     recordMetrics(index, entry, state);
+    // 記録は解けた時点で付ける（結果を出す前にホームへ戻っても残るように）
+    const recorded = play.kind === 'local' && finished ? recordLocal() : null;
     decoration = { solved: true };
     board.update(state, { solved: true });
     $('undo').disabled = true;
@@ -624,7 +634,7 @@ function showSolved(index, finished) {
         hideOverlay();
         if (!play) return;
         if (play.kind === 'local') {
-            if (finished) return finishLocal();
+            if (recorded) return finishLocal(recorded);
             mountBoard();
             clock.start();
         } else {
@@ -1156,7 +1166,11 @@ function setup() {
         startLocal(newSetup());
     });
     $('resume').addEventListener('click', () => {
-        if (!store.resumeFrom(KEYS.save, restart)) showScene('title');
+        const had = store.loadJson(KEYS.save) !== null;
+        if (store.resumeFrom(KEYS.save, restart)) return;
+        play = null;
+        showScene('title');
+        if (had) notifyBrokenSave();
     });
     $('online').addEventListener('click', () => online.open());
     $('open-help-title').addEventListener('click', openHelp);
