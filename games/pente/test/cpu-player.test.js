@@ -174,3 +174,19 @@ describe('評価', () => {
         scored.forEach(({ sq: s }) => expect(board[s]).toBe(0));
     });
 });
+
+describe('ふつうの見落とし', () => {
+    // 手数（乱数のもと）だけを変えて、同じ盤で 100 回選ぶ
+    const picks = (board) => Array.from({ length: 100 }, (_, ply) => chooseMove(viewOf(board, 0, { ply: ply + 4 }), 'normal'));
+
+    it('静かな局面では、ときどき読まずに打つので、手が散らばる', () => {
+        expect(new Set(picks(boardOf([[9, 9], [10, 10]], [[9, 10], [11, 11]]))).size).toBeGreaterThan(10);
+    });
+
+    it('見落とすときでも、5つ目は置き、相手の5つ目は塞ぐ', () => {
+        const win = picks(boardOf([[9, 5], [9, 6], [9, 7], [9, 8]], [[8, 5], [8, 6], [3, 3], [14, 14]]));
+        win.forEach(move => expect([sq([9, 4]), sq([9, 9])]).toContain(move));
+        const block = picks(boardOf([[9, 4], [3, 3]], [[9, 5], [9, 6], [9, 7], [9, 8]]));
+        block.forEach(move => expect(move).toBe(sq([9, 9])));
+    });
+});
