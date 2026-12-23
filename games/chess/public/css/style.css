@@ -166,6 +166,11 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .cell.last::before, .cell.selected::before { content: ''; position: absolute; inset: 0; pointer-events: none; }
 .cell.last::before { background: rgba(214, 190, 60, .42); }
 .cell.selected::before { background: rgba(110, 170, 80, .55); }
+/* 駒の利き（見るだけ）。指せる升の点・輪と違う、紫の面で出す */
+.cell.threat::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: rgba(124, 77, 255, .38); box-shadow: inset 0 0 0 2px rgba(90, 50, 190, .85); }
+.cell.peek { box-shadow: inset 0 0 0 3px #5a32be; }
+.result-why { margin: 0; font-size: 13px; line-height: 1.5; text-align: center; }
+.result-why:empty { display: none; }
 .cell.check { background-image: radial-gradient(circle, rgba(235, 40, 30, .95) 0%, rgba(220, 40, 30, .7) 35%, rgba(200, 30, 20, 0) 72%); }
 .board.mine .cell.movable, .board.mine .cell.selected { cursor: pointer; }
 

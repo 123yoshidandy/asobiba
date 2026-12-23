@@ -43,6 +43,18 @@ export function wins(pos, m, n) {
     return ok;
 }
 
+// 黒の逃れる手：このあと白が n 回指しても詰まない手。動かした駒（to の升）を取る手を先にする。なければ null
+export function escapeMove(pos, n, to) {
+    const rank = m => (moveToUci(m).slice(2, 4) === to ? 0 : 1);
+    const moves = pos.legalMoves().sort((a, b) => rank(a) - rank(b) || moveToUci(a).localeCompare(moveToUci(b)));
+    return moves.find(m => {
+        pos.make(m);
+        const escaped = n === 0 || !canMate(pos, n);
+        pos.unmake();
+        return escaped;
+    }) ?? null;
+}
+
 export const winningMoves = (pos, n) => pos.legalMoves().filter(m => wins(pos, m, n));
 
 // 何手で詰むか（max 手までで詰まなければ max + 1）

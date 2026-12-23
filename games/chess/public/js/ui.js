@@ -11,7 +11,7 @@
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel, decide, suggest } from './cpu-player.js';
 import Game, { REASONS, CLOCK_PRESETS, VARIANTS } from './game.js';
-import { createGameView } from './game-view.js';
+import { createGameView, attacksFrom } from './game-view.js';
 import { createReview, replayViews, paintReviewButtons, reviewStepOf } from './review-kit.js';
 import { CHESS960_COUNT, HANDICAPS, chess960Rank } from './rules.js';
 import { createSeed } from './random.js';
@@ -32,6 +32,13 @@ const RESULT_DELAY_MS = 900;
 const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 const PIECE_VALUE = { q: 9, r: 5, b: 3, n: 3, p: 1 };
 const FILES = 'abcdefgh';
+// 引き分けの理由の説明（current は、引き分けになったときの手番）
+const DRAW_WHY = {
+    stalemate: current => `${COLOR_NAME[current]}は指せる手がなく、チェックもされていないので引き分けです`,
+    repetition: () => '同じ局面が3回現れたので、引き分けです',
+    fifty: () => '50手の間、ポーンが動かず駒も取られなかったので引き分けです',
+    material: () => 'どちらもチェックメイトできる駒がないので引き分けです'
+};
 const CLOCK_TICK_MS = 100;
 const CLOCK_OPTIONS = Object.entries(CLOCK_PRESETS).map(([value, preset]) => ({ value, label: preset.label }));
 const HANDICAP_IDS = ['none', ...Object.keys(HANDICAPS)];
@@ -212,6 +219,8 @@ export default class UI {
         this.review.reset();
         this.anim = null;
         this.selected = null;
+        this.peek = null;
+        this.repetitionTold = false;
         this.resultShown = false;
         // CPU 戦で黒を持つときは、黒を下にする（オンライン対戦は、自分の席の色を下にする）
         const humans = controller.isOnline ? [controller.getView().you] : controller.humanSeats;
@@ -370,8 +379,20 @@ export default class UI {
         return this.view.moves.filter(m => m.from === sq);
     }
 
+    // 駒の利きを見るだけの表示（もう一度押すか、駒のない升で消える）
+    togglePeek(sq) {
+        const board = this.shown.board;
+        const had = !!this.peek;
+        this.peek = !board[indexOf(sq)] || this.peek?.sq === sq ? null : { sq, key: board.join() };
+        if (this.peek) music.play('select');
+        else if (had) music.play('cancel');
+        this.renderBoard(this.shown);
+    }
+
     onCell(sq) {
-        if (!this.canMove()) return;
+        if (!this.view) return;
+        // 自分の番でないとき（相手の手番・終局のあとの見返し）は、利きを見るだけ
+        if (!this.canMove()) return this.togglePeek(sq);
         const code = this.view.board[indexOf(sq)];
         const own = code && colorOfCode(code) === this.view.current;
         if (this.selected) {
@@ -382,6 +403,11 @@ export default class UI {
                 return;
             }
         }
+        if (code && !own) {
+            this.selected = null;
+            return this.togglePeek(sq);
+        }
+        this.peek = null;
         if (own && sq !== this.selected) {
             this.selected = sq;
             if (!this.movesFrom(sq).length) {
@@ -508,7 +534,7 @@ export default class UI {
             <p>タイトル画面の「詰めチェス」から遊びます。白を指して、決められた手数以内に黒のキングをチェックメイトする問題です。<strong>1手・2手・3手詰め</strong>があり、解けた問題には印が付きます。</p>
             <p>最初の手の正解は1つだけです。黒は、詰むまでがいちばん長くなる手で応じます。詰まなくなる手を指したら「1手戻す」でやり直せます。「ヒント」は次に動かす駒を光らせ、「答え」は詰みまで指して見せます（答えを見た回は、解けた印が付きません）。</p>
             <h3 data-tab="操作">操作</h3>
-            <p>自分の駒を押すと動ける升が光ります。光る升を押すと動かします。上のボタンは左から、ホーム・盤の向きを変える・待った（CPU 戦では自分の手と CPU の手をまとめて戻す）・引き分けの提案・投了・遊び方です。電球のボタンを押すと、おすすめの手の駒を選び、動かす先の升を光らせます。</p>
+            <p>自分の駒を押すと動ける升が光ります。光る升を押すと動かします。相手の駒を押すと（相手の番はどの駒でも）、その駒の利きが紫で出ます。上のボタンは左から、ホーム・盤の向きを変える・待った（CPU 戦では自分の手と CPU の手をまとめて戻す）・引き分けの提案・投了・遊び方です。電球のボタンを押すと、おすすめの手の駒を選び、動かす先の升を光らせます。</p>
             <p>終局のあとは、棋譜の欄の両端の ‹ › で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
             <h3 data-tab="操作">持ち時間</h3>
             <p>タイトル画面（オンラインはロビー）で選べます。<strong>切れ負け</strong>（3分・5分・10分）は、持ち時間を使い切ると負けです。<strong>3分+2秒</strong>・<strong>5分+5秒</strong>は、1手指すたびに2秒・5秒が足されます（フィッシャー方式）。</p>
@@ -567,6 +593,11 @@ export default class UI {
             $('#draw-offer').showModal();
         } else if (!answering && $('#draw-offer').open) {
             $('#draw-offer').close();
+        }
+        // 次に同じ局面になると引き分け、を対局に1回だけ知らせる（古いサーバーのビューには repetition がない）
+        if (!view.over && view.repetition === 2 && !this.repetitionTold) {
+            this.repetitionTold = true;
+            this.toast('同じ局面が2回目です。もう1回で引き分けになります', 3200);
         }
         if (!view.over) this.resultShown = false;
         if (view.over && !$('#result').open && !this.resultTimer && !this.resultShown) {
@@ -646,6 +677,9 @@ export default class UI {
             slides.set(anim.to, anim.from);
             if (anim.rookTo) slides.set(anim.rookTo, anim.rookFrom);
         }
+        this.shown = view;
+        const peek = this.peek?.key === view.board.join() ? this.peek.sq : null;
+        const threats = new Set(peek === null ? [] : attacksFrom(view.board, indexOf(peek)).map(nameOf));
         const cells = [];
         for (let row = 0; row < 8; row++) {
             for (let col = 0; col < 8; col++) {
@@ -658,6 +692,8 @@ export default class UI {
                 if (this.hint?.ply === view.ply && this.hint.to === sq) cls.push('recommended');
                 if (view.check === sq) cls.push('check');
                 if (movable.has(sq)) cls.push('movable');
+                if (threats.has(sq)) cls.push('threat');
+                if (sq === peek) cls.push('peek');
                 let piece = '';
                 if (code) {
                     const from = slides.get(sq);
@@ -780,15 +816,16 @@ export default class UI {
         const variant = v.variant === 'chess960' ? `・チェス960（No.${v.startPos}）` : '';
         const odds = v.handicap ? `・${COLOR_NAME[v.handicapSeat]}の${handicapLabel(v.handicap)}` : '';
         $('#result-text').textContent = `${REASONS[reason]}${reason === 'resign' && winner !== null ? `（${this.seatLabel(v, 1 - winner)}）` : ''}・${moves}手${variant}${odds}`;
+        $('#result-why').textContent = DRAW_WHY[reason]?.(v.current) ?? '';
         $('#result').showModal();
     }
 
-    toast(message) {
+    toast(message, ms = 1400) {
         const el = $('#toast');
         el.textContent = message;
         el.classList.add('show');
         clearTimeout(this.toastTimer);
-        this.toastTimer = setTimeout(() => el.classList.remove('show'), 1400);
+        this.toastTimer = setTimeout(() => el.classList.remove('show'), ms);
     }
 }
 

@@ -29,6 +29,38 @@ function inColorOrder(view) {
     };
 }
 
+const KNIGHT = [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]];
+const STRAIGHT = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const DIAGONAL = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+
+// board[index] の駒の利き（index の一覧。board は 0 が a8 の 64 升）。味方のいる升も、守っているので入る
+export function attacksFrom(board, index) {
+    const code = board[index];
+    if (!code) return [];
+    const type = code.toLowerCase();
+    const row = Math.floor(index / 8);
+    const col = index % 8;
+    const forward = code === type ? 1 : -1;
+    const [steps, slides] = {
+        p: [[[forward, -1], [forward, 1]], []],
+        n: [KNIGHT, []],
+        k: [[...STRAIGHT, ...DIAGONAL], []],
+        r: [[], STRAIGHT],
+        b: [[], DIAGONAL],
+        q: [[], [...STRAIGHT, ...DIAGONAL]]
+    }[type];
+    const squares = [];
+    const inside = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
+    for (const [dr, dc] of steps) if (inside(row + dr, col + dc)) squares.push((row + dr) * 8 + col + dc);
+    for (const [dr, dc] of slides) {
+        for (let r = row + dr, c = col + dc; inside(r, c); r += dr, c += dc) {
+            squares.push(r * 8 + c);
+            if (board[r * 8 + c]) break;
+        }
+    }
+    return squares;
+}
+
 export function clockView(game) {
     if (!game.clock) return null;
     return {
@@ -76,6 +108,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         clock: clockView(game),
         canOfferDraw: hasSeat && game.canOfferDraw(seat),
         halfmove: game.pos.halfmove,
+        // 今の局面が現れた回数（2 なら、もう1回で引き分け）
+        repetition: game.repetitions.get(game.pos.repetitionKey(game.legal)) ?? 1,
         result: game.result ? { ...game.result } : null,
         winner: game.winner,
         over,
