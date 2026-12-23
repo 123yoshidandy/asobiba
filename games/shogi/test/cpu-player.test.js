@@ -14,9 +14,9 @@ describe('CPU', () => {
         }
     });
 
-    it('ふつう以上は、ただで取られる大駒をそのままにしない', () => {
+    it('つよいは、ただで取られる大駒をそのままにしない', () => {
         // 先手の飛 2五 が、後手の銀 3四 に取られる位置にいる
-        for (const level of ['normal', 'strong']) {
+        for (const level of ['strong']) {
             const game = setPosition(newGame([true, true]), '4k4/9/9/6s2/7R1/9/9/9/4K4 b -');
             const command = decide(game, level);
             game.applyCommand(0, command);
@@ -24,6 +24,19 @@ describe('CPU', () => {
             const after = analyze(game.pos, { depth: 1 });
             expect(after.scored[0].score, level).toBeLessThan(500);
         }
+    });
+
+    it('ふつうは、ときどき読まずに指す（見落とし）。1手の詰みは必ず指す', () => {
+        const picks = new Set();
+        for (let ply = 0; ply < 40; ply++) {
+            const game = newGame([true, true]);
+            game.ply = ply;
+            picks.add(JSON.stringify(decide(game, 'normal')));
+            const mate = setPosition(newGame([true, true]), '4k4/9/4P4/9/9/9/9/9/4K4 b G');
+            mate.ply = ply;
+            expect(decide(mate, 'normal'), `${ply}`).toEqual({ type: 'drop', piece: KI, to: sqOf(5, 2) });
+        }
+        expect(picks.size).toBeGreaterThan(8);
     });
 
     it('同じ局面なら同じ手を選ぶ', () => {
