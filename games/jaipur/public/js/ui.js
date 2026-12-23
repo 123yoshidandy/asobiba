@@ -118,6 +118,8 @@ export default class UI {
         this.hint = null;
         this.sel = emptySelection();
         this.view = null;
+        this.dialogTimer?.();
+        this.dialogTimer = null;
         this.roundPending = false;
         this.finished = false;
         this.lastSeq = this.controller.getView().events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は動かさない
@@ -426,6 +428,8 @@ export default class UI {
             }, ROUND_DIALOG_DELAY_MS);
         } else {
             playEvents(fresh, before, { you: view.you });
+            // 終局のあとで読み込み直したときは、終わりの出来事が届かないので、ビューから結果を出す
+            if (view.phase === 'end' && !this.finished && !this.dialogTimer) this.showEndedResult();
         }
     }
 
@@ -601,11 +605,23 @@ export default class UI {
         this.render();
     }
 
+    showEndedResult() {
+        const view = this.view;
+        const last = view.history?.at(-1);
+        if (last) this.showRoundResult({ ...last, seals: view.players.map(p => p.seals) }, true);
+        else {
+            // 内訳のない古いビューでも、結果の窓と「もう一度」は出す
+            ['#round-reason', '#round-table', '#round-seals'].forEach(id => { $(id).textContent = ''; });
+            this.showResult(null);
+        }
+        this.renderActions();
+    }
+
     showResult(event) {
         const view = this.view;
         const youWon = view.winner === view.you;
-        $('#result-title').textContent = youWon ? 'あなたの勝ち' : `${view.players[view.winner].name}の勝ち`;
-        $('#result-round').textContent = event.winner === null ? `第${event.round}ラウンドは引き分け` : `第${event.round}ラウンドは${view.players[event.winner].name}の勝ち`;
+        $('#result-title').textContent = youWon ? 'あなたの勝ち' : view.players[view.winner] ? `${view.players[view.winner].name}の勝ち` : '終局';
+        $('#result-round').textContent = !event ? '' : event.winner === null ? `第${event.round}ラウンドは引き分け` : `第${event.round}ラウンドは${view.players[event.winner].name}の勝ち`;
         $('#result-reason').textContent = $('#round-reason').textContent;
         $('#result-table').innerHTML = $('#round-table').innerHTML;
         this.finished = true;
