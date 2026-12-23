@@ -33,6 +33,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         lastMove: game.lastMove ? { ...game.lastMove } : null,
         // 遊び方と、消える石で次に消える石（席ごと。なければ null）
         variant: game.variant,
+        field: game.field,
         vanishNext: [game.vanishNext(0), game.vanishNext(1)],
         // スワップ：有効か、いま入れ替えを選べるか、入れ替えたか（入れ替えたときの手数も）
         swap: Boolean(game.options.swap),
