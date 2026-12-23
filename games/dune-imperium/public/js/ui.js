@@ -933,7 +933,7 @@ export default class UI {
         const v = this.view;
         if (!v || v.phase !== 'over') return;
         const won = v.winners.includes(v.you);
-        $('#result-title').textContent = won ? (v.winners.length > 1 ? '引き分け' : 'あなたの勝ち') : `${v.winners.map(s => v.players[s].name).join('と')}の勝ち`;
+        $('#result-title').textContent = won ? (v.winners.length > 1 ? (v.winners.length === v.players.length ? '引き分け' : '同点で1位') : 'あなたの勝ち') : `${v.winners.map(s => v.players[s].name).join('と')}の勝ち`;
         const rows = [...v.players].sort((a, b) => b.vp - a.vp || b.spice - a.spice || b.solari - a.solari).map(p => `
             <tr class="${p.id === v.you ? 'you' : ''}${v.winners.includes(p.id) ? ' win' : ''}">
                 <th><span class="dot" style="--c:${COLORS[p.id]}"></span>${escapeHtml(p.name)}</th>

@@ -1006,7 +1006,7 @@ export default class UI {
         const results = this.view.results;
         const me = this.view.seat;
         const win = this.view.winners.includes(me);
-        $('#result-title').textContent = win ? (this.view.winners.length > 1 ? '引き分け（勝ち）' : 'あなたの勝ち') : `${results[0].name}の勝ち`;
+        $('#result-title').textContent = win ? (this.view.winners.length > 1 ? '引き分け（勝ち）' : 'あなたの勝ち') : `${results.filter(r => this.view.winners.includes(r.seat)).map(r => r.name).join('と')}の勝ち`;
         const rows = [['money', 'お金'], ['buildings', '建物'], ['cities', '都市'], ['stations', '駅'], ['hazards', '災害'], ['cattle', '牛'], ['objectives', '目標'], ['masters', '駅長'], ['workers', '労働者'], ['step', '歩数'], ['token', '求人']];
         const head = results.map(r => `<th style="color:${PLAYER_COLORS[r.seat]}">${escapeHtml(r.name)}</th>`).join('');
         const body = rows.map(([k, label]) => `<tr><td>${label}</td>${results.map(r => `<td>${r[k]}</td>`).join('')}</tr>`).join('');

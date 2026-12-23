@@ -496,7 +496,7 @@ export default class UI {
         music.play(you === null || draw ? 'notify' : won ? 'win' : 'lose');
         const names = view.winners.map(id => escapeHtml(view.players[id].name)).join('・');
         let title = draw ? `引き分け（${names}）` : `${names}の勝ち`;
-        if (you !== null) title = draw && won ? '引き分け' : won ? '勝ちました！' : '負けました';
+        if (you !== null) title = draw && won ? (view.winners.length === view.players.length ? '引き分け' : '同点で1位') : won ? '勝ちました！' : '負けました';
         $('#result-title').innerHTML = title;
         const lost = view.pot > 0 ? `持ち越しの ${view.pot}点は、だれにも入りませんでした` : '合計の91点を取り合いました';
         $('#result-note').textContent = lost;

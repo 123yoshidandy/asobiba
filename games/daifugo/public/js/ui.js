@@ -798,7 +798,7 @@ export default class UI {
         const n = players.length;
         const you = this.view.you;
         const youWon = winners.includes(you);
-        $('#result-title').textContent = youWon ? (winners.length > 1 ? '同点で勝ち' : 'あなたの勝ち') : `${winners.map(id => players[id].name).join('と')}の勝ち`;
+        $('#result-title').textContent = youWon ? (winners.length > 1 ? (winners.length === players.length ? '引き分け' : '同点で勝ち') : 'あなたの勝ち') : `${winners.map(id => players[id].name).join('と')}の勝ち`;
         const order = [...players.keys()].sort((a, b) => scores[b] - scores[a]);
         // 階級は最後のラウンドのもの。名前の下に、ラウンドごとの階級を並べる
         const ranking = this.view.ranking ?? [];

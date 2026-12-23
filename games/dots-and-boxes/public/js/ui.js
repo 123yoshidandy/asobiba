@@ -559,7 +559,8 @@ export default class UI {
         const mine = v.winners.includes(v.seat);
         let title;
         if (v.winners.length === 1) title = mine ? 'あなたの勝ち' : `${this.nameOf(v.winners[0])}の勝ち`;
-        else title = `${v.winners.map(w => this.nameOf(w)).join('・')}が同点`;
+        else if (v.winners.length === v.players.length) title = '引き分け';
+        else title = mine ? '同点で1位' : `${v.winners.map(w => this.nameOf(w)).join('・')}の勝ち`;
         $('result-title').textContent = title;
         // 逆ルールは、四角が少ない順
         const ranked = [...v.players].sort((a, b) => (v.misere ? a.score - b.score : b.score - a.score) || a.id - b.id);

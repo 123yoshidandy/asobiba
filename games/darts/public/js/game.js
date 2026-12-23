@@ -255,6 +255,9 @@ export function resultText(game) {
     const r = game.state.result;
     if (!r) return '';
     if (r.winners.length === 0) return '上がれませんでした';
-    if (r.winners.length > 1) return `引き分け（${r.winners.map(i => game.players[i].name).join('・')}）`;
+    if (r.winners.length > 1) {
+        const names = r.winners.map(i => game.players[i].name).join('・');
+        return r.winners.length === game.players.length ? `引き分け（${names}）` : `${names}が同点で1位`;
+    }
     return `${game.players[r.winners[0]].name}の勝ち`;
 }

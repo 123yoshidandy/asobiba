@@ -568,7 +568,7 @@ function showResult() {
     if (!view?.scores || scene !== 'game') return;
     recordLocalResult();
     const winners = view.ranking.filter(r => r.rank === 1).map(r => r.seat);
-    $('result-title').textContent = winners.length === 1 && winners[0] === view.seat ? 'あなたの勝ち' : `${winners.map(nameOf).join('と')}の勝ち`;
+    $('result-title').textContent = winners.length > 1 && winners.length === view.players.length ? '引き分け' : winners.includes(view.seat) ? (winners.length > 1 ? '同点で1位' : 'あなたの勝ち') : `${winners.map(nameOf).join('と')}の勝ち`;
     // 合計は名前のすぐ右に（狭い画面で、右へはみ出して隠れないように）
     $('result-head').innerHTML = `<th></th><th>合計</th>${BREAKDOWN.map(([, l]) => `<th>${l}</th>`).join('')}`;
     $('result-body').innerHTML = view.ranking.map(r => {

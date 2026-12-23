@@ -350,7 +350,10 @@ export default class UI {
     resultLine() {
         const v = this.view;
         if (v.winners.length === 0) return '上がれませんでした';
-        if (v.winners.length > 1) return '引き分け';
+        if (v.winners.length > 1) {
+            if (v.winners.length === v.players.length) return '引き分け';
+            return v.winners.includes(v.seat) ? '同点で1位' : `${v.winners.map(s => this.nameOf(s)).join('・')}の勝ち`;
+        }
         return v.winners[0] === v.seat ? 'あなたの勝ち' : `${this.nameOf(v.winners[0])}の勝ち`;
     }
 
@@ -583,7 +586,7 @@ export default class UI {
                 const extra = view.mode === '01' && !e.bust ? `（残り ${e.remaining}）` : '';
                 text = `${this.nameOf(e.seat)}　${e.dart + 1}投目　${detail}${extra}`;
             } else if (e.type === 'turn') text = `${this.nameOf(e.seat)}の番（ラウンド${e.round}）`;
-            else if (e.type === 'end') text = e.winners.length === 0 ? '上がれずに終了' : e.winners.length > 1 ? '引き分け' : `${this.nameOf(e.winners[0])}の勝ち`;
+            else if (e.type === 'end') text = e.winners.length === 0 ? '上がれずに終了' : e.winners.length > 1 ? (e.winners.length === view.players.length ? '引き分け' : `${e.winners.map(s => this.nameOf(s)).join('・')}が同点で1位`) : `${this.nameOf(e.winners[0])}の勝ち`;
             if (text) this.log.push({ seq: e.seq, text });
         }
     }

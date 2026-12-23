@@ -695,7 +695,7 @@ export default class UI {
         const you = view.you;
         const players = view.players;
         const won = you !== null && view.winners.includes(you);
-        $('#result-title').textContent = you === null ? '結果' : won ? '勝ち！' : '負け';
+        $('#result-title').textContent = you === null ? '結果' : view.winners.length > 1 && view.winners.length === view.players.length ? '引き分け' : won ? (view.winners.length > 1 ? '同点で1位' : '勝ち！') : '負け';
         $('#result-note').textContent = '13個のブックが出そろいました。ブックがいちばん多い人の勝ちです';
         const order = [...players].sort((a, b) => b.books.length - a.books.length || a.id - b.id);
         let place = 0;
