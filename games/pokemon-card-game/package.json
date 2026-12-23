@@ -5,10 +5,8 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "build:server": "esbuild server/src/handler.js --bundle --platform=node --format=esm --target=node22 --external:@aws-sdk/* --outfile=server/dist/handler.mjs",
     "dev:server": "node server/dev-server.js",
     "fetch:cards": "node tools/fetch-cards.mjs",
-    "deploy:server": "npm run build:server && cd server && sam deploy",
     "cpu-match": "node scripts/cpu-match.mjs",
     "deck-search": "node scripts/deck-search.mjs"
   },

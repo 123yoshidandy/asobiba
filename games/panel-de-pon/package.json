@@ -6,9 +6,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "cpu-match": "node scripts/cpu-match.mjs",
-    "build:server": "esbuild server/src/handler.js --bundle --platform=node --format=esm --target=node22 --external:@aws-sdk/* --outfile=server/dist/handler.mjs",
-    "dev:server": "node server/dev-server.js",
-    "deploy:server": "npm run build:server && cd server && sam deploy"
+    "dev:server": "node server/dev-server.js"
   },
   "dependencies": {
     "netplay-kit": "*"

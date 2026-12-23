@@ -21,7 +21,7 @@
 
 ### 各ゲーム（`games/<g>/server/src/`）
 
-オンライン対戦のあるゲームは `game-definition.js` を置く。前からの7本には、個別デプロイ用の `handler.js`（`createHandler(game, { keyPrefix: '<g>' })`）・`server/template.yaml`・`samconfig.toml`・`package.json` の `deploy:server` も残っている（下の「元のスタックの片付け」）。
+オンライン対戦のあるゲームは `game-definition.js` を置く。前からの7本の個別デプロイ用のファイル（`handler.js`・`server/template.yaml`・`samconfig.toml`・`deploy:server`）は消した（下の「元のスタックの片付け」）。
 
 ### 直下の `server/`
 
@@ -145,12 +145,13 @@ gh workflow run deploy-server.yml --repo 123yoshidandy/asobiba
 - `netplay-github-oidc`（OIDC のプロバイダ。**消さない**）
 - `aws-sam-cli-managed-default`（SAM の共有のバケット）
 
+このリポジトリの7本の `server/template.yaml`・`samconfig.toml`・`handler.js`・`deploy:server` も消した。
+
 残っていること（このリポジトリからは確かめていない）:
 
 - 元のリポジトリの GitHub Pages を、新しい URL への転送にする（元のサーバーはもうないので、元のページではオンライン対戦につながらない。直下の `index.html` を `https://123yoshidandy.github.io/asobiba/<g>/` への転送にし、招待の `?room=` も引き継ぐ。`public/` を直接開いている PWA は `public/index.html` も直す）
 - 元のリポジトリの `deploy-server.yml` と Secret `AWS_DEPLOY_ROLE_ARN` を消す（今のリポジトリの Secret は使用中なので消さない）
 - SAM の共有のバケットの `<g>-online/` の下の成果物を消す（任意）
-- このリポジトリの7本の `server/template.yaml`・`samconfig.toml`・`handler.js`・`deploy:server` を消す（削除したスタックの設定。流すと古い構成のスタックが作られる）
 
 ## 気をつけること
 

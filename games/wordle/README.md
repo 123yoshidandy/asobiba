@@ -4,7 +4,7 @@
 
 このゲームは、ゲームの作品集 web-games の `games/wordle/` にあります（もとは単独のリポジトリ）。
 
-- コマンドは web-games の直下で実行する：`npm install`（直下で1回）、`npm test -w games/wordle`、`npm run dev:server -w games/wordle`、`npm run build:server -w games/wordle`
+- コマンドは web-games の直下で実行する：`npm install`（直下で1回）、`npm test -w games/wordle`、`npm run dev:server -w games/wordle`
 - 部屋の仕組みのサーバー側は、web-games の `packages/netplay-kit/server/` を `netplay-kit/server/*.js` として import する（写しは持たない。esbuild で Lambda 用に1つにまとめる）
 - 画面側の `public/js/netplay/` は netplay-kit の写し（ビルドの仕組みがないため）。直すときは netplay-kit で直し、直下で `node packages/netplay-kit/scripts/sync.mjs games/wordle` を実行する（`check` を付けると、手で直されていないかを確かめる）。版は `netplay-kit.lock.json`
 - 公開先は https://123yoshidandy.github.io/asobiba/wordle/。サーバーは全ゲームで1つにまとめたもので、main への push で自動デプロイする（`.github/workflows/deploy-server.yml`。[docs/server-merge.md](../../docs/server-merge.md)）
@@ -71,7 +71,6 @@
 - `public/js/words.js` / `public/js/pokemon-names.js`：答えの一覧
 - `public/sw.js` / `public/manifest.webmanifest`：ホーム画面に追加したときの設定と、オフラインで開くためのキャッシュ（自分のファイルはネットワークを先に使う）
 - `server/src/game-definition.js`：オンライン対戦の中身（netplay-kit のゲームの定義）
-- `server/template.yaml` / `server/samconfig.toml`：AWS SAM の設定（削除済みの単独のスタック `wordle-online` のもの）
 - `test/`：テスト
 
 ## 開発
@@ -93,7 +92,5 @@ npm test
 ## オンライン対戦のサーバー（AWS）
 
 本番のサーバーは、全ゲームで1つのスタック `web-games-online`（東京リージョン）です。main への push で `deploy-server.yml` が配備します（手元からは、直下の `npm run deploy:server`）。詳しくは [docs/server-merge.md](../../docs/server-merge.md)。
-
-このゲームの `server/template.yaml`・`samconfig.toml`・`src/handler.js` と `deploy:server` は、前に使っていたゲーム単独のスタック（`wordle-online`。削除済み）の設定です。流すと古い構成のスタックが作られるので、使いません。
 
 netplay-kit を新しい版にするときは、web-games の直下で `node packages/netplay-kit/scripts/sync.mjs games/wordle` を実行します（画面側の写しが更新されます。サーバー側は import しているので、そのまま新しい版になります）。コピーしたファイルは直接直しません。
