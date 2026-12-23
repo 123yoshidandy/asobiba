@@ -24,7 +24,8 @@ const SETTINGS_KEY = 'backgammon.settings';
 const STEP_MS = 340;
 const $ = (id) => document.getElementById(id);
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const wait = (ms) => new Promise(resolve => setTimeout(resolve, Motion.ms(ms))); // 動きの速さに合わせる（なし：間をおかない）
+// 出来事を読むための間。「動きを減らす」でも縮めない（省くのは駒の動きだけ）
+const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
 function loadSettings() {
     const fallback = { level: 'normal', matchLength: 3, cube: true };
@@ -392,7 +393,8 @@ export default class UI {
             const [x, y] = art.checkerXY(bottom, f.owner, f.to, f.toIndex, f.toCount);
             g.style.transform = `translate(${x}px, ${y}px)`;
         });
-        await wait(STEP_MS);
+        // 相手の手は、駒が動かなくても1歩ずつ読めるように待つ。自分の手は待たせない
+        await wait(owner === this.seat ? Motion.ms(STEP_MS) : STEP_MS);
         layer.replaceChildren();
         this.shown.board = after;
         art.drawCheckers(this.layers.checkers, after, bottom);
