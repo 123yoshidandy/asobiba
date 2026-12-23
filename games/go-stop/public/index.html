@@ -98,6 +98,7 @@
     <dialog id="result" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <ol id="result-list" class="result-list"></ol>
+        <p id="result-note" class="note" hidden></p>
         <div class="buttons">
             <button id="again" class="btn primary">もう一度</button>
             <button id="result-home" class="btn secondary">ホーム</button>
@@ -134,7 +135,7 @@
             <h3>ゴーとストップ</h3>
             <p>取った札の役の合計が上がり点（3・5・7点から選べます。本式は7点）に届いたら、選びます。ゴーのあとは、役の点が増えたときだけ、また選びます。手札がなくなったときは、そのまま上がります。</p>
             <div data-pic="go"></div>
-            <p>どちらも上がらないまま手札がなくなったときは、ゴーをした人がいれば、その人の上がりです（2人ともゴーなら、点の高いほう）。だれもゴーしていなければ、その局は流れで、数えずにやり直します。</p>
+            <p>どちらも上がらないまま手札がなくなったときは、ゴーをした人がいれば、その人の上がりです（2人ともゴーなら、点の高いほう）。だれもゴーしていなければ、その局は流れで、数えずにやり直します。ただし、流れが通算4回になったら、そこまでの勝ち数（同じなら点）で決めます。</p>
             <h3 data-tab="役">役の一覧</h3>
             <p>光の役は、一番高いもの1つだけを数えます。ほかの役は、すべて足します。</p>
             <div data-pic="yaku"></div>
