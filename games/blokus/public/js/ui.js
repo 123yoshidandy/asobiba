@@ -9,7 +9,7 @@
  * - 回す・裏返すで向きを変える（影の中心は動かさない）。置ける位置なら「✓」で置く
  */
 
-import { SIZE, COLORS, COLOR_NAMES, PIECES, PIECE_ORDER, SHARED, canPlaceCells, placedCells, anchors, legalMoves, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { SIZE, COLORS, COLOR_NAMES, PIECES, PIECE_ORDER, SHARED, canPlaceCells, placeProblem, placedCells, anchors, legalMoves, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { music } from './music.js';
@@ -208,6 +208,7 @@ export default class UI {
             });
         });
         $('#tray').addEventListener('click', (event) => {
+            if (event.target.closest('#skip')) return this.controller?.fastForward?.();
             const button = event.target.closest('[data-piece]');
             if (button) this.select(button.dataset.piece);
         });
@@ -337,11 +338,12 @@ export default class UI {
         music.play('select');
         const orient = this.orients[piece] ?? 0;
         const color = v.current;
-        // 置ける位置があれば、そこに影を出す（同じ向きを優先）
+        // 置ける位置があれば、そこに影を出す（同じ向きを優先し、なければ置ける向きに変える）
         const moves = legalMoves(v.board, color, [piece], v.colors[color].placed === 0, { only: [piece] });
-        const move = moves.find(m => PIECES[piece].orientations[m.orient].join() === PIECES[piece].orientations[orient].join()) ?? null;
+        const move = moves.find(m => PIECES[piece].orientations[m.orient].join() === PIECES[piece].orientations[orient].join()) ?? moves[0];
         if (move) {
-            this.selected = { piece, orient, x: move.x, y: move.y };
+            if (PIECES[piece].orientations[move.orient].join() !== PIECES[piece].orientations[orient].join()) this.orients[piece] = move.orient;
+            this.selected = { piece, orient: this.orients[piece] ?? orient, x: move.x, y: move.y };
         } else {
             this.selected = { piece, orient, x: 0, y: 0 };
             const { w, h } = this.shapeSize();
@@ -374,6 +376,12 @@ export default class UI {
         const v = this.view;
         if (!this.selected || !this.isMyTurn()) return false;
         return canPlaceCells(v.board, v.current, this.ghostCells(), v.colors[v.current].placed === 0);
+    }
+
+    // 影の位置に置けない理由（置けるなら null）
+    problem() {
+        const v = this.view;
+        return placeProblem(v.board, v.current, this.ghostCells(), v.colors[v.current].placed === 0);
     }
 
     // ヒント：CPU（ふつう）が選ぶピースを、その向きと位置で選んだ状態にする
@@ -412,10 +420,19 @@ export default class UI {
         this.renderBoard();
         this.renderTray();
         this.renderControls();
+        this.noticeOut(v);
         this.playSounds(v);
         // 待ったで最初まで戻すと events が空になるので 0 に戻す（オンラインは待ったがないので、前の番号を残す）
         this.lastSeq = v.events.at(-1)?.seq ?? (this.controller?.isOnline ? this.lastSeq : 0);
         this.maybeResult();
+    }
+
+    // 自分の色が置けなくなったら、1行で知らせる
+    noticeOut(v) {
+        if (v.phase === 'end') return;
+        const lines = v.events.filter(e => e.seq > this.lastSeq && e.type === 'out' && v.owners[e.color] === v.you)
+            .map(e => `${COLOR_NAMES[COLORS[e.color]]}は${v.colors[e.color].pieces.length ? 'もう置けません' : '全部置きました'}`);
+        if (lines.length) this.toast(lines.join('、'));
     }
 
     // 効果音：前の描画からのできごとを見て、1回の更新に1つだけ鳴らす
@@ -498,18 +515,31 @@ export default class UI {
         const tray = $('#tray');
         if (color === null) {
             const done = COLORS.some((_, c) => v.owners[c] === v.you && v.colors[c].pieces.length === 0);
-            tray.innerHTML = `<p class="note">${done ? '全部置きました' : '置けるピースはありません'}</p>`;
+            // 自分の手がもうないときは、残りの CPU の手をまとめて進められる（端末内の対局だけ）
+            const skip = !this.controller.isOnline && this.controller.canFastForward()
+                ? '<button id="skip" type="button" class="btn secondary end-btn">結果まで進む</button>' : '';
+            this.setTray(`<p class="note">${done ? '全部置きました' : '置けるピースはありません'}</p>${skip}`);
             return;
         }
         const name = COLORS[color];
         const active = this.isMyTurn();
         const pieces = v.colors[color].pieces;
         tray.classList.toggle('waiting', !active);
-        tray.innerHTML = PIECE_ORDER.map(p => {
+        const first = v.colors[color].placed === 0;
+        this.setTray(PIECE_ORDER.map(p => {
             if (!pieces.includes(p)) return `<span class="tray-piece used">${pieceSvg(p, 0, name)}</span>`;
             const sel = this.selected?.piece === p;
-            return `<button class="tray-piece ${sel ? 'selected' : ''}" data-piece="${p}" aria-label="${PIECES[p].size}マスのピース" ${active ? '' : 'disabled'}>${pieceSvg(p, sel ? this.selected.orient : (this.orients[p] ?? 0), name)}</button>`;
-        }).join('');
+            // 自分の番に、どこにも置けないピースは薄くする
+            const stuck = active && !legalMoves(v.board, color, [p], first, { limit: 1 }).length;
+            return `<button class="tray-piece ${sel ? 'selected' : ''} ${stuck ? 'stuck' : ''}" data-piece="${p}" aria-label="${PIECES[p].size}マスのピース${stuck ? '（置けません）' : ''}" ${active ? '' : 'disabled'}>${pieceSvg(p, sel ? this.selected.orient : (this.orients[p] ?? 0), name)}</button>`;
+        }).join(''));
+    }
+
+    // 中身が同じなら作り直さない（CPU の手のたびに描き直すと、押している途中のボタンが入れ替わる）
+    setTray(html) {
+        if (html === this.trayHtml) return;
+        this.trayHtml = html;
+        $('#tray').innerHTML = html;
     }
 
     renderControls() {
@@ -527,7 +557,7 @@ export default class UI {
         const actor = v.actors[0];
         let text;
         if (v.phase === 'end') text = '終わり';
-        else if (actor === v.you) text = has ? (this.ghostValid() ? '置けます' : 'ここには置けません') : `あなたの番（${COLOR_NAMES[COLORS[v.current]]}）`;
+        else if (actor === v.you) text = has ? (this.problem() ?? '置けます') : `あなたの番（${COLOR_NAMES[COLORS[v.current]]}）`;
         else text = `${v.players[actor].name}の番（${COLOR_NAMES[COLORS[v.current]]}）`;
         $('#status').className = `status ${actor === v.you && v.phase !== 'end' ? 'mine' : ''}`;
         $('#status').innerHTML = `<span class="dot c-${COLORS[v.current]}"></span>${escapeHtml(text)}`;

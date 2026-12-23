@@ -221,6 +221,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     cursor: pointer;
 }
 .tray-piece.used { opacity: .12; }
+.tray-piece.stuck { opacity: .35; }
 .tray-piece.selected { background: rgba(255, 255, 255, .22); box-shadow: inset 0 0 0 2px var(--gold); }
 .tray-piece:disabled { cursor: default; }
 .piece-svg rect { fill: var(--pc); stroke: rgba(0, 0, 0, .3); stroke-width: .06; }

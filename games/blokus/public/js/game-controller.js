@@ -4,7 +4,7 @@
  * 操作のたびに { players, options, commands } を保存し、「続きから」で記録から再現する
  */
 
-import Game from './game.js';
+import Game, { SHARED } from './game.js';
 import { createGameView } from './game-view.js';
 import { runCpuStep, isCpuTurn, suggest } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
@@ -66,6 +66,32 @@ export default class LocalGameController {
             this.listeners.onError?.(this.game.lastError ?? 'その操作はできません');
             return false;
         }
+        this.afterChange();
+        return true;
+    }
+
+    // 自分の置く番がもう来ないか（自分の色も、交代で置く色も、すべて置けなくなった）
+    canFastForward() {
+        const { game } = this;
+        return !game.isOver() && game.colors.every((c, i) => c.out || (game.owners[i] !== this.humanSeat && game.owners[i] !== SHARED));
+    }
+
+    // 残りの CPU の手を、待たずに終局まで進める
+    fastForward() {
+        if (!this.canFastForward()) return false;
+        this.cancelCpu?.();
+        this.cancelCpu = null;
+        const before = this.game.commands.length;
+        try {
+            while (!this.game.isOver()) {
+                const count = this.game.commands.length;
+                runCpuStep(this.game);
+                if (this.game.commands.length === count) break;
+            }
+        } catch (error) {
+            console.error(error);
+        }
+        if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
         this.afterChange();
         return true;
     }

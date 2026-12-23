@@ -59,6 +59,14 @@ export function canPlaceCells(board, color, cells, first) {
     return corner;
 }
 
+// 置けない理由（置けるなら null）。canPlaceCells と同じ決まりで、画面に出す短い言葉を返す
+export function placeProblem(board, color, cells, first) {
+    if (canPlaceCells(board, color, cells, first)) return null;
+    if (cells.some(([x, y]) => !inBoard(x, y) || board[y * SIZE + x] !== -1)) return '重なっています';
+    if (cells.some(([x, y]) => EDGES.some(([dx, dy]) => inBoard(x + dx, y + dy) && board[(y + dy) * SIZE + x + dx] === color))) return '辺が接しています';
+    return first ? '角のマスを覆います' : '角で接していません';
+}
+
 // その色が次に置ける起点のマス（最初は角、そのあとは同じ色と角で接し、辺では接しない空きマス）
 export function anchors(board, color, first) {
     if (first) {
