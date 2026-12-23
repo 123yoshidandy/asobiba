@@ -7,6 +7,7 @@
  *              ＋動ける駒の数（駒の種類で重みを付ける。アリ・カブトムシは重い）＋手持ちの駒の余裕
  * - 打ち切りは時間ではなく、読む局面の数（NODE_LIMIT）で決める（端末の速さで手が変わらないように）。上限に達したら、それまでで一番良い手にする
  *   時間（TIME_LIMIT_MS）は長めの安全弁だけで、ふつうの端末では先に効かない
+ * - ふつうには見落としがある（たいていは応手を読まず、1手先の値打ちが良いほうから無作為に選ぶ。ヒントは見落とさない）
  * - ふつう・つよいは、すぐ勝てる手は見逃さない。やさしいは、85% はでたらめな合法手で、15% だけふつうの手
  */
 
@@ -17,7 +18,9 @@ import { createNormalizeLevel } from './cpu-levels.js';
 export const PROFILES = {
     // やさしい：ほとんど通る手からでたらめに選び、sensible の割合だけふつうの手を選ぶ
     easy: { random: true, sensible: 0.15 },
-    normal: { depth: 2, noise: 1, sloppy: 0 },
+    // slip：相手の応手を読まずに選ぶ割合。そのときは1手先の値打ちの上位（share）から無作為に選び、
+    // block の割合で、相手がすぐ勝てるようになる手を避ける（残りは見落とす）
+    normal: { depth: 2, noise: 1, sloppy: 0, slip: 0.7, share: 0.4, block: 0.3 },
     // つよい：3手読み（局面の数の上限に届いたら2手読み）。揺れなし
     strong: { depth: 3, noise: 0, sloppy: 0 },
     random: { random: true } // 通る手からでたらめに選ぶ（強さを測る比較用。選べる強さではない）
@@ -175,14 +178,35 @@ function scoreWithin(state, depth, ctx) {
     return scored.map(({ action, score }) => ({ action, score }));
 }
 
+// 見落とした手：すぐ勝てる手があれば打ち、なければ1手先の値打ちが良いほうから無作為に選ぶ
+function oversight(state, actions, random, { share, block }) {
+    const color = state.current;
+    const after = (s, a) => applyAction(s, a, { trackHistory: false });
+    const moves = actions.map(action => ({ action, next: after(state, action) }));
+    const winNow = moves.find(m => m.next.result?.winner === color);
+    if (winNow) return winNow.action;
+    const careful = random() < block;
+    const losing = (next) => (next.result ? next.result.winner === 1 - color
+        : careful && legalActions(next).some(a => after(next, a).result?.winner === 1 - color));
+    const ranked = moves.map(m => ({ ...m, value: evaluate(m.next, color) + random() })).sort((a, b) => b.value - a.value);
+    const rest = ranked.slice(0, Math.ceil(ranked.length * share));
+    while (rest.length) {
+        const [picked] = rest.splice(Math.floor(random() * rest.length), 1);
+        if (!losing(picked.next)) return picked.action;
+    }
+    return ranked[0].action;
+}
+
 export function chooseCpuCommand(game, seat = game.current, profile = PROFILES.normal) {
     const state = game.state;
     const actions = legalActions(state);
     if (actions.length === 0) return null;
     if (actions.length === 1) return actions[0];
     const random = cpuRandom(game, seat);
-    if (profile.sensible !== undefined) profile = random() < profile.sensible ? PROFILES.normal : PROFILES.random;
+    if (profile.sensible !== undefined) profile = random() < profile.sensible ? { ...PROFILES.normal, slip: 0 } : PROFILES.random;
     if (profile.random) return actions[Math.floor(random() * actions.length)];
+    // 見落とし。すぐ勝てる手は必ず選ぶ
+    if (profile.slip && random() < profile.slip) return oversight(state, actions, random, profile);
     const scored = scoreActions(state, profile.depth ?? 2);
     // すぐ勝てる手は必ず選ぶ
     const winning = scored.find(x => x.score >= WIN);
@@ -220,5 +244,5 @@ export function runCpuStep(game, seat = game.current, profile) {
 // 状態は変えず、ゲームの乱数も使わないので、記録の再現に影響しない
 export function suggest(game, seat) {
     if (!(!game.isOver() && game.current === seat)) return null;
-    return chooseCpuCommand(game, seat, { ...PROFILES.normal, noise: 0 });
+    return chooseCpuCommand(game, seat, { ...PROFILES.normal, noise: 0, slip: 0 });
 }
