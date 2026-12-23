@@ -2,35 +2,77 @@
  * ヒント（おすすめの手）。DOM に触れない
  *
  * suggest(game) → {
- *   kind:    'solver'（上がりまでの手順の最初の手）| 'guess'（手順は決まらないが、よさそうな手）| 'none'（動かせる手がない）,
+ *   kind:    'solver'（上がりまでの手順の最初の手）| 'guess'（手順は決まらないが、よさそうな手）| 'none'（進める手がない）,
  *   command: おすすめの操作（game.js の操作）か null
  * }
  * ソルバーは、山札の並びも見て手順を探す。見つかれば、おすすめの手を打っても、上がれる局面のまま進める
- * 見つからなければ、ソルバーが最初に調べる手をすすめる
+ * 見つけた手順は覚えておき、そのとおりに打っている間は続きを返す（毎回探し直すと、同じ札が行き来することがある）
+ * 手順を外れたときは、対局で通った局面へ戻らない手順を選ぶ
  */
 
-import { topCard, suitOf, rankOf } from './game.js';
-import { solve, firstChoice } from './solver.js';
+import { createGame, applyCommand, cloneGame, topCard, suitOf, rankOf } from './game.js';
+import { solve, firstChoice, stateKey, isDeadEnd } from './solver.js';
 
 export const HINT_MAX_NODES = 30000;
 
-// 前に見つけた手順（最初からの操作の列）。手順どおりに進んでいる間は、探し直さずに続きを返す
-// （探し直すと、別の手順になって、ヒントどおりに打っても同じところを回ってしまうことがある）
-let plan = null;
+// 覚えた手順：局面そのもの → 次の操作。配置（シード）が変わったら忘れる
+const plan = new Map();
+let planSeed = null;
 
-const sameCommand = (a, b) => a.type === b.type && a.from === b.from && a.to === b.to;
-const followsPlan = (game) => plan && plan.seed === game.seed && game.commands.length < plan.commands.length
-    && game.commands.every((command, i) => sameCommand(command, plan.commands[i]));
+const positionOf = (game) => JSON.stringify([game.stock.length, game.waste, game.tableau, game.found]);
+
+function remember(game, commands) {
+    const sim = cloneGame(game);
+    for (const command of commands) {
+        plan.set(positionOf(sim), command);
+        if (!applyCommand(sim, command).ok) return;
+    }
+}
+
+// 今の局面と、それより前に通った局面の鍵（今の局面を含むのは、札を動かしても同じ局面になる手を除くため）
+function pastKeys(game) {
+    const keys = new Set([stateKey(game)]);
+    try {
+        const sim = createGame({ seed: game.seed });
+        for (const command of game.commands) {
+            keys.add(stateKey(sim));
+            if (!applyCommand(sim, command).ok) break;
+        }
+    } catch {
+        // 再現できない局面（組み立てた局面）は、通った局面なしとして扱う
+    }
+    return keys;
+}
+
+// 手順が、通った局面へ戻るか
+function revisits(game, commands, past) {
+    const sim = cloneGame(game);
+    return commands.some(command => applyCommand(sim, command).ok && past.has(stateKey(sim)));
+}
 
 export function suggest(game, { maxNodes = HINT_MAX_NODES } = {}) {
     if (game.won) return { kind: 'none', command: null };
-    if (followsPlan(game)) return { kind: 'solver', command: plan.commands[game.commands.length] };
-    const result = solve(game, { maxNodes });
-    if (result.status === 'solved') {
-        plan = { seed: game.seed, commands: [...game.commands, ...result.commands] };
-        return { kind: 'solver', command: result.commands[0] };
+    if (game.seed !== planSeed) {
+        plan.clear();
+        planSeed = game.seed;
     }
-    const command = firstChoice(game);
+    const known = plan.get(positionOf(game));
+    if (known) return { kind: 'solver', command: { ...known } };
+    if (isDeadEnd(game)) return { kind: 'none', command: null };
+
+    const result = solve(game, { maxNodes });
+    const past = pastKeys(game);
+    if (result.status === 'solved') {
+        let { commands } = result;
+        // 通った局面へ戻る手順なら、残りの調べる数で、戻らない手順を探し直す（全体の上限は変えない）
+        if (revisits(game, commands, past)) {
+            const forward = solve(game, { maxNodes: maxNodes - result.nodes, avoid: past });
+            if (forward.status === 'solved') commands = forward.commands;
+        }
+        remember(game, commands);
+        return { kind: 'solver', command: commands[0] };
+    }
+    const command = firstChoice(game, { avoid: past });
     return command ? { kind: 'guess', command } : { kind: 'none', command: null };
 }
 
