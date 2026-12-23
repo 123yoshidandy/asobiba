@@ -9,7 +9,7 @@
 
 import {
     TARGET_CHOICES, MIN_PLAYERS, MAX_PLAYERS, OUT_BONUS, cardText, sortCards, normalizeTarget, isWild, isCanasta, isNaturalCanasta,
-    handPoints, autoGroups, evaluateMeld, pileProblem, pileTakeProblem, rankText
+    handPoints, autoGroups, evaluateMeld, pileProblem, pileTakeProblem, rankText, isBlack3, isFrozen, meldCounts
 } from './game.js';
 import { LEVELS, normalizeLevel, suggest, findTake } from './cpu-player.js';
 import { music } from './music.js';
@@ -333,8 +333,50 @@ export default class UI {
         return { groups: grouped.groups, result };
     }
 
-    // 山を取れるか。札を選んでいなければ、取れる組を自動で探す。返す値：{ groups, result, auto } か { error }
+    // 山を取る手。ビューと選んだ札が同じあいだは1回だけ作り、文・手札の印・送る手で同じものを使う
     planTake() {
+        const key = this.selection().join();
+        if (this.takePlan?.view !== this.view || this.takePlan.key !== key) {
+            this.takePlan = { view: this.view, key, plan: this.buildTake() };
+        }
+        return this.takePlan.plan;
+    }
+
+    // 札を選んでいないときに取れない理由
+    noTakeReason() {
+        const view = this.view;
+        const me = this.me();
+        const top = view.discard.at(-1);
+        const rank = rankText(top[0]);
+        const frozen = isFrozen(view.discard, me.melds);
+        const existing = me.melds.some(m => m.rank === top[0]);
+        const same = view.hand.filter(c => !isWild(c) && c[0] === top[0]).length;
+        const wild = view.hand.some(isWild);
+        if (frozen && existing) return '凍結中は、すでに組のある数字の札では山を取れません';
+        if (frozen && same < 2) return `凍結中：手札に${rank}が2枚必要です`;
+        if (!existing && same === 0) return `手札に${rank}がないので、山は取れません`;
+        if (!existing && same === 1 && !wild) return `${rank}がもう1枚か、ワイルドが必要です`;
+        if (me.melds.length === 0) return `はじめの組の${me.minMeld}点に届く出し方が見つかりません`;
+        if (!me.melds.some(isCanasta) && view.hand.length + view.discard.length <= 4) return 'カナスタがないと、手札を0枚・1枚にはできません';
+        return '今の手札では取れません';
+    }
+
+    // 取るときに手札から出るものを、文にする（plan の groups と result だけから作る）
+    takeText(plan) {
+        const top = this.view.discard.at(-1);
+        const count = plan.result.used.length;
+        const wilds = plan.result.used.filter(isWild).length;
+        const head = `山（${this.view.discard.length}枚）を取って`;
+        if (plan.groups.length > 3) return `${head}、${plan.auto ? '印の' : '選んだ'}${count}枚を出します（${wilds > 0 ? `ワイルド${wilds}・` : ''}${plan.result.points}点）`;
+        const parts = plan.groups.map(g => {
+            const w = g.cards.filter(isWild).length;
+            return `${rankText(g.rank)}×${g.cards.length + (g.rank === top[0] ? 1 : 0)}${w > 0 ? `（W${w}）` : ''}`;
+        });
+        return `${head}、${parts.join('・')}を出します（${plan.result.points}点）`;
+    }
+
+    // 山を取れるか。札を選んでいなければ、取れる組を自動で探す。返す値：{ groups, result, auto } か { error }
+    buildTake() {
         const view = this.view;
         const me = this.me();
         const pile = view.discard;
@@ -347,7 +389,7 @@ export default class UI {
         if (cards.length === 0) {
             groups = findTake(view);
             auto = true;
-            if (!groups) return { error: '今の手札では取れません。上の札と同じ数字の札を選びます' };
+            if (!groups) return { error: this.noTakeReason() };
         } else {
             const grouped = autoGroups(cards, me.melds, { top });
             if (grouped.error) return { error: grouped.error };
@@ -703,7 +745,7 @@ export default class UI {
         stock.className = `pile ${draw && d.stockCount > 0 ? 'tap' : draw ? 'no' : ''}`;
         stock.innerHTML = d.stockCount > 0 ? `${backHtml()}<span class="pile-count">${d.stockCount}</span>` : '';
         discard.className = `pile ${draw && !problem ? 'tap' : draw ? 'no' : ''}`;
-        const mark = top && problem && d.phase !== 'end' ? '<span class="pile-tag">止め</span>' : d.pileWild ? '<span class="pile-tag frozen">凍結</span>' : '';
+        const mark = top && problem && d.phase !== 'end' ? '<span class="pile-tag">止め</span>' : top && d.phase !== 'end' && (d.pileWild || me.melds.length === 0) ? '<span class="pile-tag frozen">凍結</span>' : '';
         discard.innerHTML = top ? `${cardHtml(top)}<span class="pile-count">${d.pileCount}</span>${mark}` : '';
         let note = '';
         const turnName = d.turn === null ? '' : this.nameOf(d.turn);
@@ -713,14 +755,16 @@ export default class UI {
             else note = '組を出すか、1枚捨てて番を終えます';
         } else note = `<b>${escapeHtml(turnName)}</b>の番`;
         const need = me.melds.length === 0 && d.phase !== 'end' ? `<br>はじめの組：<b>${me.minMeld}点</b>以上` : '';
-        $('#field-note').innerHTML = note + need;
+        const out = d.phase !== 'end' && d.hand.length <= 5 && !me.melds.some(isCanasta) ? '<br>上がるにはカナスタが必要' : '';
+        $('#field-note').innerHTML = note + need + out;
     }
 
     // 組の表示。自分の組は、足す札を選んでいるとき押せる
     meldHtml(meld, { target, mine, picked }) {
         const canasta = isCanasta(meld);
         const cls = ['meld', canasta ? (isNaturalCanasta(meld) ? 'canasta natural' : 'canasta mixed') : '', target ? 'target' : '', mine && picked ? 'can' : ''].join(' ');
-        const label = `${rankText(meld.rank)}・${meld.cards.length}枚${canasta ? (isNaturalCanasta(meld) ? '・ナチュラル' : '・カナスタ') : ''}`;
+        const { wilds } = meldCounts(meld);
+        const label = `${rankText(meld.rank)}・${meld.cards.length}枚${canasta ? (isNaturalCanasta(meld) ? '・ナチュラル' : '・カナスタ') : ''}${wilds > 0 ? `（W${wilds}）` : ''}`;
         const cards = meldCards(meld).map(c => cardHtml(c)).join('');
         const attrs = mine ? `type="button" data-meld="${meld.rank}"` : '';
         const tag = mine ? 'button' : 'div';
@@ -771,10 +815,13 @@ export default class UI {
         if (!d) return;
         const acting = this.canAct();
         const { rows, gaps, rowCount } = this.layoutHand(d.hand);
+        // 札を選ばずに山を取るときに出る札には、印を付ける
+        const take = this.canDraw() && this.selection().length === 0 ? this.planTake() : null;
+        const going = new Set(take && !take.error ? take.result.used : []);
         const width = $('#hand').clientWidth || 340;
         const cw = rowCount >= 3 ? 34 : 40;
         const cardOf = (card) => {
-            const cls = [this.selected.has(card) && acting ? 'picked' : '', this.fresh.includes(card) ? 'fresh' : '', gaps.has(card) ? 'gap' : ''].join(' ');
+            const cls = [this.selected.has(card) && acting ? 'picked' : '', this.fresh.includes(card) ? 'fresh' : '', gaps.has(card) ? 'gap' : '', going.has(card) ? 'going' : ''].join(' ');
             return cardHtml(card, { cls, attrs: acting ? 'role="button"' : '' });
         };
         $('#hand').className = `hand ${acting ? 'playable' : ''}`;
@@ -798,10 +845,10 @@ export default class UI {
             let text;
             let cls = 'muted';
             if (plan.error) text = plan.error;
-            else if (sel.length > 0) {
-                text = `山を取って、${plan.result.points}点を出します`;
+            else {
+                text = this.takeText(plan);
                 cls = '';
-            } else text = `山（${view.discard.length}枚）を取れます。札を選ばなければ、出せる組を自動で探します`;
+            }
             if (plan.error && sel.length > 0) cls = 'warn';
             html = `${label(text, cls)}<div class="act-buttons">
                 <button class="btn secondary" data-act="draw" ${view.stockCount > 0 ? '' : 'disabled'}>山札から引く</button>
@@ -814,7 +861,10 @@ export default class UI {
             if (sel.length > 0) {
                 const plan = this.planMeld();
                 if (plan.error) {
-                    text = sel.length === 1 ? `${cardText(sel[0])}を捨てます（組に足すなら、自分の組を押します）` : plan.error;
+                    const effect = isWild(sel[0]) ? '山が凍結します。' : isBlack3(sel[0]) ? '次の相手は山を取れません' : '';
+                    text = sel.length === 1
+                        ? `${cardText(sel[0])}を捨てます（${isBlack3(sel[0]) ? effect : `${effect}組に足すなら、自分の組を押します`}）`
+                        : plan.error;
                     cls = sel.length === 1 ? 'muted' : 'warn';
                 } else {
                     canMeld = true;
@@ -849,11 +899,17 @@ export default class UI {
         $('#round-list').innerHTML = players.map((p, seat) => {
             const d = event.detail[seat];
             const won = seat === event.out;
+            // カナスタの内訳と残った札は、終わったあとの出来事に入っているものから出す
+            const canastas = (event.state?.players[seat].melds ?? []).filter(isCanasta);
+            const natural = canastas.filter(isNaturalCanasta).length;
+            const kinds = [natural > 0 ? `ナチュラル${natural}` : '', canastas.length > natural ? `ワイルド入り${canastas.length - natural}` : ''].filter(Boolean).join('・');
+            const left = event.hands?.[seat] ?? [];
             return `<li class="wrap ${seat === you ? 'mine' : ''} ${won ? 'winner' : ''}">
                 <span class="r-name">${escapeHtml(seat === you ? 'あなた' : p.name)}</span>${won ? '<span class="r-tag">上がり</span>' : ''}
                 <span class="${d.total >= 0 ? 'r-plus' : 'r-minus'}">${d.total >= 0 ? '+' : ''}${d.total}</span>
                 <b class="r-score">${d.score}</b>
-                <span class="r-lines">${line('組の点', d.meld)}${line('カナスタ', d.canasta)}${line('赤の3', d.red3)}${line('上がり', d.out)}${line('手札', -d.hand)}</span></li>`;
+                <span class="r-lines">${line('組の点', d.meld)}${line(kinds ? `カナスタ（${kinds}）` : 'カナスタ', d.canasta)}${line('赤の3', d.red3)}${line('上がり', d.out)}${line('手札', -d.hand)}</span>
+                ${left.length > 0 ? `<span class="mini-hand left" aria-label="残った札 ${left.length}枚"><span class="mini-group">${sortCards(left).map(c => cardHtml(c)).join('')}</span></span>` : ''}</li>`;
         }).join('');
         $('#round-note').textContent = event.out === null ? '山札がなくなったので、上がりのボーナスはありません' : `上がった人には、上がりのボーナス${OUT_BONUS}点がつきます`;
         $('#next-round').textContent = last ? '結果へ' : '次のラウンドへ';
