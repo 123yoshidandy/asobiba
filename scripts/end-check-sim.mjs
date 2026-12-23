@@ -78,10 +78,23 @@ async function play(dir, saved, level) {
     console.error = (...args) => { lastError = args.map((a) => a?.stack ?? String(a)).join(' ').split('\n')[0]; };
     console.warn = () => {};
     // 人の席はそのままで作ってから、全部の席を CPU にする（画面を作る所は人の席を見るため、席がないと落ちる進行役がある）
-    const controller = new Controller(withLevel(saved, level), { onUpdate() {}, onError(message) { lastError = message; }, onEnd() {} });
-    if (!controller.game) controller.start?.();   // start() で対局を作る進行役
-    if (!controller.game) throw new Error('進行役の作りが違う（作っただけでは対局が始まらない）');
-    for (const player of controller.game.players) {
+    const listeners = { onUpdate() {}, onError(message) { lastError = message; }, onEnd() {} };
+    let controller;
+    try {
+        controller = new Controller(withLevel(saved, level), listeners);
+    } catch (error) {
+        // (席の一覧, listeners, { saved }) の形で受ける進行役
+        if (!Array.isArray(saved.players)) throw error;
+        controller = new Controller(saved.players, listeners, { saved, level });
+    }
+    // 盤面を state に持つ進行役は、game と同じ形にして扱う
+    const gameOf = () => controller.game ?? (controller.state && controller.commands
+        ? { players: controller.state.players, commands: controller.commands, isOver: controller.state.phase === 'end' }
+        : null);
+    if (!gameOf()) controller.start?.();   // start() で対局を作る進行役
+    if (!gameOf()) controller.resumeGame?.(withLevel(saved, level));   // 作ったあとに、保存を渡して始める進行役
+    if (!gameOf()) throw new Error('進行役の作りが違う（作っただけでは対局が始まらない）');
+    for (const player of gameOf().players) {
         player.isCPU = true;
         player.cpuLevel ??= level;
     }
@@ -92,9 +105,15 @@ async function play(dir, saved, level) {
     const nudge = () => {
         const { game } = controller;
         if (!game) return false;
+        // CPU の1手を、画面の側から呼ぶ進行役
+        if (controller.runCpuStep && controller.hasCpuWork?.()) {
+            const before = game.commands.length;
+            controller.runCpuStep();
+            if (game.commands.length !== before) return true;
+        }
         for (let seat = 0; seat < game.players.length; seat++) {
             const id = game.players[seat].id ?? seat;
-            const candidates = [() => cpu.suggest?.(game, id), () => ({ type: 'next' }), () => ({ type: 'nextRound' })];
+            const candidates = [() => cpu.suggest?.(game, id), () => ({ type: 'next' }), () => ({ type: 'nextRound' }), () => ({ type: 'play' })];   // play は、札をめくるだけのゲーム
             for (const make of candidates) {
                 try {
                     const command = make();
@@ -109,8 +128,8 @@ async function play(dir, saved, level) {
     let ticks = 0;
     let idle = 0;
     // 終局で進行役がゲームを手放すことがあるので、最後に見えたものを持っておく
-    let last = controller.game;
-    const current = () => (last = controller.game ?? last);
+    let last = gameOf();
+    const current = () => (last = gameOf() ?? last);
     let count = current().commands.length;
     while (!isOver(current()) && !storage.removed) {
         if (current().commands.length > MAX_COMMANDS || ticks > MAX_TICKS) throw new Error(`終局まで ${MAX_COMMANDS} 手で届かない`);
@@ -121,9 +140,12 @@ async function play(dir, saved, level) {
         const moved = current().commands.length !== count;
         count = current().commands.length;
         idle = moved ? 0 : idle + 1;
-        if (!ran || idle > 200) {
-            if (!nudge()) throw new Error(`途中で止まる${lastError ? `（${lastError}）` : ''}`);
-            idle = 0;
+        if (!ran || (idle > 0 && idle % 200 === 0)) {
+            if (!nudge()) {
+                if (ran && idle < 5000) continue;   // 時間切れで進むゲームは、もう少し時計を回して待つ
+                const why = lastError ?? (existsSync(join(dir, 'cpu-player.js')) ? null : 'CPU がないので、人の操作を代わりに打てない');
+                throw new Error(`途中で止まる${why ? `（${why}）` : ''}`);
+            }
             wake();
         }
     }
