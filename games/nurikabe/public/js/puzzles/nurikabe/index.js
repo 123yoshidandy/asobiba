@@ -2,9 +2,10 @@
  * ぬりかべ
  * 問題・状態・入力の形は logic.js の先頭。理屈だけで解ける問題だけを使うので、解は1つで、ヒントも理屈で決まるマスを示せる
  * やさしいは 5×5、ふつうは 7×7、むずかしいは 9×9（仮に置いて矛盾を探す理屈が要る）
+ * ヒントの cells は、印を付ける（消す）マスの番号と、理由になるマス { why: 番号 }
  */
 
-import { generate, countSolutions, deduce, isSolution, neighborsOf, validPuzzle, EMPTY, WALL, DOT, SPECS } from './logic.js';
+import { generate, countSolutions, deduce, explainTrial, isSolution, neighborsOf, validPuzzle, EMPTY, WALL, DOT, SPECS } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
 import { randomInt } from '../../random.js';
@@ -72,7 +73,6 @@ function hintMessage(puzzle, step) {
     if (step.rule === 'island-exit') {
         return step.number !== undefined ? `この島（${puzzle.numbers[step.number]}）が大きくなれるのは、このマスだけです` : '「・」のマスが数字の島につながるには、このマスを通るしかありません';
     }
-    if (step.rule === 'trial') return step.value === BLACK ? 'このマスを島にすると、どこかで行き詰まります。壁です' : 'このマスを壁にすると、どこかで行き詰まります。島（・）です';
     if (step.rule === 'count') return RULE_MESSAGES[step.value === ISLAND ? 'count-island' : 'count-wall'];
     return RULE_MESSAGES[step.rule];
 }
@@ -147,6 +147,15 @@ const nurikabe = {
         if (wrong.length) return { input: { cells: wrong, value: EMPTY }, cells: wrong, message: 'まちがった印があります。消しましょう' };
         const grid = gridOf(puzzle, state);
         const step = deduce(puzzle, grid, { trial: true });
+        // 仮置きが要るときは、いちばん短い手数で行き詰まるマスを選び、何を仮定してどうなるかを示す
+        const found = step?.rule === 'trial' ? explainTrial(puzzle, grid) : null;
+        if (found) {
+            const value = found.value === BLACK ? WALL : DOT;
+            const [assumed, result] = found.value === BLACK ? ['島', '壁です'] : ['壁', '島です'];
+            const why = found.why === undefined || found.why === found.cell ? [] : [{ why: found.why }];
+            const when = found.depth ? '数手先で' : '';
+            return { input: { cells: [found.cell], value }, cells: [found.cell, ...why], message: `このマスを${assumed}にすると、${when}${found.text}。${result}` };
+        }
         if (step) {
             const cells = step.cells;
             return { input: { cells, value: step.value === BLACK ? WALL : DOT }, cells, message: hintMessage(puzzle, step) };
