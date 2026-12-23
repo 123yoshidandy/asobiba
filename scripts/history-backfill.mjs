@@ -374,7 +374,7 @@ async function write(args) {
     console.log(`最後に遊んだ時刻（なければ）: ${plan.lastPlayed.length} 件。終わりました`);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
     const args = parseArgs(process.argv.slice(2));
     await (args.mode === 'write' ? write(args) : dryRun(args));
 }

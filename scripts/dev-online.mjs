@@ -46,7 +46,7 @@ export function addDexRoutes(web, { store = new MemoryDexStore(), log = () => {}
     return store;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
     const { web } = startMultiDevServer({ load: loadDefinition });
     addDexRoutes(web, { log: (entry) => console.log(JSON.stringify(entry)) });
     console.log('共有図鑑の API（ポケモンいえるかな）: http://localhost:<PORT>/dex（保存先はメモリ）');

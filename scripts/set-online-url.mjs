@@ -36,7 +36,7 @@ export function setOnlineUrl({ root = repoRoot, url, dryRun = false }) {
     return { file: URL_FILE, from, url: value, changed: from !== value };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
     const args = process.argv.slice(2);
     const dryRun = args.includes('--dry-run');
     const [url] = args.filter((arg) => !arg.startsWith('--'));
