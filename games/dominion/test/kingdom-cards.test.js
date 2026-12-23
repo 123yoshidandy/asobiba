@@ -115,6 +115,16 @@ describe('基本セット第2版の王国カード', () => {
             expect(opponent.hand).toHaveLength(4);
         });
 
+        it('勝利点カードが2種類以上あれば、受けた人が戻すカードを選ぶ', () => {
+            opponent.hand = makeCards(['ESTATE', 'DUCHY', 'COPPER']);
+            play(['BUREAUCRAT']);
+            expect(game.pendingPrompt.player).toBe(opponent);
+            expect(game.pendingPrompt.cards.map(card => card.id)).toEqual(['estate', 'duchy']);
+            game.resolvePrompt([1]);
+            expect(opponent.deck[0].id).toBe('duchy');
+            expect(opponent.hand.map(card => card.id)).toEqual(['estate', 'copper']);
+        });
+
         it('勝利点カードがない相手の手札は変わらない', () => {
             opponent.hand = makeCards(['COPPER', 'COPPER']);
             play(['BUREAUCRAT']);

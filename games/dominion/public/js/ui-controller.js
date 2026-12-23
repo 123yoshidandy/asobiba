@@ -13,7 +13,7 @@ const hintKey = (view) => [view.logsFrom + view.logs.length, view.phase, view.me
 import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
-import { hydrateGameView } from './game-view.js';
+import { hydrateGameView, resultRank } from './game-view.js';
 import { CARD_SETS_SETTING } from './card-set-info.js';
 import { loadSavedGame } from './game-controller.js';
 import { music } from './music.js';
@@ -344,8 +344,9 @@ class UIController {
         if (!prev || prev.viewerId !== view.viewerId) return;
         if (view.result && !prev.result) {
             const [first, second] = view.result;
-            if (first.playerId !== view.viewerId) return music.play('lose');
-            return music.play(second && second.points === first.points ? 'notify' : 'win');
+            const mine = view.result.find(entry => entry.playerId === view.viewerId);
+            if (!mine || resultRank(view.result, mine) !== 1) return music.play('lose');
+            return music.play(second && resultRank(view.result, second) === 1 ? 'notify' : 'win');
         }
         if (view.isMyTurn && !prev.isMyTurn) return music.play('turn');
         const before = prev.players.find(p => p.id === view.viewerId);
@@ -390,8 +391,7 @@ class UIController {
         const id = `${GAME}-${controller.setup.options.seed}`;
         if (this.recordedId === id) return;
         this.recordedId = id;
-        const top = Math.max(...view.result.map(entry => entry.points));
-        const winners = view.result.filter(entry => entry.points === top).map(entry => entry.playerId);
+        const winners = view.result.filter(entry => resultRank(view.result, entry) === 1).map(entry => entry.playerId);
         const human = view.players.find(player => !player.isCPU);
         recordResult({ game: GAME, id, outcome: outcomeFromWinners(winners, human.id, view.players.length) });
     }

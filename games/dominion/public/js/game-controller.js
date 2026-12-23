@@ -6,7 +6,7 @@
  * （オンライン対戦は online-controller.js を使うので、ここには保存されない）
  */
 
-import Game from './game.js';
+import Game, { RULES_VERSION } from './game.js';
 import { createGameView, hydrateGameView } from './game-view.js';
 import { runCpuStep, isCpuToMove, suggest } from './cpu-player.js';
 import { createSeed } from './random.js';
@@ -39,7 +39,7 @@ class GameController {
 
     // ゲームを初期化（シードを決めておき、記録と一緒に保存する）
     initGame(playerNames, options = {}) {
-        this.setup = { players: playerNames, options: { ...options, seed: options.seed ?? createSeed() } };
+        this.setup = { players: playerNames, options: { ...options, seed: options.seed ?? createSeed(), rules: options.rules ?? RULES_VERSION } };
         this.game = new Game(this.setup.players, this.setup.options);
         this.game.setup();
         this.attach();

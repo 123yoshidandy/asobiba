@@ -6,8 +6,8 @@
  */
 
 import { GameError } from 'netplay-kit/server/room-service.js';
-import Game from '../../public/js/game.js';
-import { createGameView } from '../../public/js/game-view.js';
+import Game, { RULES_VERSION } from '../../public/js/game.js';
+import { createGameView, resultRank } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuToMove } from '../../public/js/cpu-player.js';
 import { CARD_SETS } from '../../public/js/card-types.js';
 
@@ -57,7 +57,7 @@ export default {
     },
 
     create({ players, settings, random }) {
-        const options = { cardSets: settings.cardSets, realtime: Boolean(settings.realtime), seed: Math.floor(random() * 2 ** 32) };
+        const options = { cardSets: settings.cardSets, realtime: Boolean(settings.realtime), seed: Math.floor(random() * 2 ** 32), rules: RULES_VERSION };
         return startGame(players.map(({ name, isCPU }) => ({ name, isCPU })), options, []);
     },
 
@@ -83,11 +83,11 @@ export default {
 
     isOver: (game) => game.phase === 'end',
 
-    // 勝ち負けの記録：勝利点の多い順（game.result は点の高い順の { playerId, points }。同点は同じ順位）
+    // 勝ち負けの記録：勝利点の多い順、同点は手番の少ない順（game.result は { playerId, points, turns }。どちらも同じなら同じ順位）
     result: (game) => {
         if (!Array.isArray(game.result)) return null;
-        const points = new Map(game.result.map(entry => [entry.playerId, entry.points]));
-        return { ranks: game.players.map(player => 1 + game.result.filter(entry => entry.points > points.get(player.id)).length) };
+        const entries = new Map(game.result.map(entry => [entry.playerId, entry]));
+        return { ranks: game.players.map(player => resultRank(game.result, entries.get(player.id))) };
     },
 
     // CPUの手番・CPUへの選択待ち（支配のターン中は、支配したプレイヤーで判断する）

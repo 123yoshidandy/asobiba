@@ -239,7 +239,7 @@ describe('リアルタイムモード', () => {
         it('CPU同士で、全セットを混ぜた試合を最後まで進められ、操作の記録から再現できる', () => {
             for (let seed = 1; seed <= 6; seed++) {
                 const players = Array.from({ length: 2 + (seed % 3) }, (_, i) => ({ name: `CPU${i + 1}`, isCPU: true }));
-                const options = { seed: 7000 + seed, realtime: true };
+                const options = { seed: 7000 + seed, realtime: true, rules: 2 };
                 const g = new Game(players, options);
                 g.setup();
                 let steps = 0;

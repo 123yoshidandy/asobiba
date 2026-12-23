@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { resultRank } from '../public/js/game-view.js';
 import { createGame, makeCards, DEFAULT_KINGDOM } from './helpers.js';
 
 // 拡張のカードで、簡単にしていたところをルールどおりに直したもの（Issue #5）
@@ -175,5 +176,14 @@ describe('ルールどおりに直したカード', () => {
         const player = current(game);
         expect(player.coins).toBe(4);
         expect(player.hand).toHaveLength(3);
+    });
+});
+
+describe('同点の順位', () => {
+    it('勝利点が同じなら、手番の少ない人の勝ち。手番も同じなら同じ順位', () => {
+        const result = [{ playerId: 1, points: 6, turns: 10 }, { playerId: 0, points: 6, turns: 11 }, { playerId: 2, points: 3, turns: 10 }];
+        expect(result.map(entry => resultRank(result, entry))).toEqual([1, 2, 3]);
+        const shared = [{ points: 6, turns: 10 }, { points: 6, turns: 10 }];
+        expect(shared.map(entry => resultRank(shared, entry))).toEqual([1, 1]);
     });
 });

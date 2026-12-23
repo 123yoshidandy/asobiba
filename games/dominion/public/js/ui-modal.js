@@ -10,6 +10,7 @@ import { ALL_CARDS } from './card-data.js';
 import { getCardArt, CARD_BACK } from './card-art.js';
 import * as Motion from './motion/motion.js';
 import { pic } from './help-pictures.js';
+import { resultRank } from './game-view.js';
 
 // 利用者が入力した文字をそのまま HTML に入れないようにする
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (char) => ({
@@ -209,7 +210,7 @@ class UIModal {
         this.elements.modalBody.innerHTML = `
             <div class="help-content">
                 ${section('ゲームの目的', `
-                    <p>自分のデッキ（山札・手札・捨て札）を、カードを買って強くしていきます。ゲームが終わったとき、デッキの勝利点がいちばん多い人の勝ちです。</p>
+                    <p>自分のデッキ（山札・手札・捨て札）を、カードを買って強くしていきます。ゲームが終わったとき、デッキの勝利点がいちばん多い人の勝ちです。同点なら、手番の少ない人の勝ちです（追加のターンは数えません）。</p>
                     <p>最初は銅貨7枚と屋敷3枚の10枚から始め、毎ターン5枚を手札に引きます。</p>
                     ${pic('start')}
                 `, true)}
@@ -585,11 +586,14 @@ class UIModal {
 
         let html = '<div class="game-results">';
 
-        result.forEach((score, index) => {
-            html += `<div class="result-row ${index === 0 ? 'winner' : ''}">
-                <span class="rank">${index + 1}位</span>
+        result.forEach((score) => {
+            const rank = resultRank(result, score);
+            // 同点の人がいれば、順位を分けた手番の数も出す
+            const tied = result.some(other => other !== score && other.points === score.points);
+            html += `<div class="result-row ${rank === 1 ? 'winner' : ''}">
+                <span class="rank">${rank}位</span>
                 <span class="player-name">${escapeHtml(score.name)}</span>
-                <span class="points">${score.points}点</span>
+                <span class="points">${score.points}点${tied && score.turns !== undefined ? `（${score.turns}手番）` : ''}</span>
             </div>`;
         });
 

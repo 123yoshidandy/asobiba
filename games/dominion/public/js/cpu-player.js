@@ -429,6 +429,11 @@ function chooseSelection(prompt, game) {
     };
 
     switch (prompt.purpose) {
+        case 'bureaucrat-topdeck': {
+            // 次に引いても使えるカード（アクション・財宝を兼ねる勝利点）があればそれを戻す
+            const useful = indicesWhere(cards, card => !isJunk(card));
+            return [useful[0] ?? 0];
+        }
         case 'cellar-discard':
         case 'vault-discard':
             // 勝利点と呪いをすべて捨てて引き直す

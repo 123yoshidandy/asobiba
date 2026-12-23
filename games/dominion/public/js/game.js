@@ -88,17 +88,21 @@ const TREASURE_PLAY_FIRST = ['kings_cache', 'tiara', 'coronet', 'crown', 'anvil'
 const TREASURE_PLAY_LAST = ['horn_of_plenty', 'bank', 'crucible', 'pendant'];
 
 // ゲームクラス
+// 記録の再現の結果が変わる直しは、版を上げて、新しい対局だけに効かせる（版のない保存・部屋は 1）
+// 2：役人を受けた人が、戻す勝利点カードを選ぶ
+export const RULES_VERSION = 2;
+
 class Game {
     // cardSets は王国カードを選ぶセット。kingdom を渡すとその王国カードで遊ぶ
     // bane（魔女娘の災いカード）・ferryman（渡し守の山）・colonies（白金貨と植民地を使うか）も指定できる（テスト用）
     // seed が同じなら、同じ操作をすれば必ず同じ結果になる
-    constructor(playerNames, { cardSets = Object.values(CARD_SETS), kingdom = null, landscapes = null, ally = undefined, bane = null, ferryman = null, colonies = null, shelters = null, traitPiles = null, prophecy = undefined, riverboat = null, realtime = false, seed = createSeed() } = {}) {
+    constructor(playerNames, { cardSets = Object.values(CARD_SETS), kingdom = null, landscapes = null, ally = undefined, bane = null, ferryman = null, colonies = null, shelters = null, traitPiles = null, prophecy = undefined, riverboat = null, realtime = false, seed = createSeed(), rules = RULES_VERSION } = {}) {
         this.cardSets = cardSets;
         this.kingdom = kingdom;
         // traitPiles は特性を置く山（特性のID → 山のID。テスト用）
         // realtime なら、各プレイヤーが同時に自分の番を進める（game-realtime.js）
         // prophecy は使う予言（旭日。null なら使わない）、riverboat は川船で脇に置くカード（どちらもテスト用）
-        this.options = { landscapes, ally, bane, ferryman, colonies, shelters, traitPiles, prophecy, riverboat, realtime };
+        this.options = { landscapes, ally, bane, ferryman, colonies, shelters, traitPiles, prophecy, riverboat, realtime, rules };
         this.seed = seed;
         this.random = createRandom(seed);
         this.commands = []; // 受け付けた操作の記録（Game.replay で再現できる）
@@ -588,7 +592,7 @@ class Game {
 
     // 操作の記録からゲームを再現する（サーバーでは操作のたびにこれで今の状態に戻す）
     static replay(players, options, commands) {
-        const game = new Game(players, options);
+        const game = new Game(players, { ...options, rules: options.rules ?? 1 });
         game.setup();
         commands.forEach(({ playerId, ...command }, index) => {
             if (!game.applyCommand(playerId, command)) {
@@ -1702,7 +1706,10 @@ class Game {
     // regular はふつうの手番（追加のターンでない）か
     // skipLingering なら、前のターンから続く効果を終わらせない（リアルタイムモードは、番の始めに全員分を先に終わらせる）
     startTurn(player, { regular = false, handPlayLimit = null, skipLingering = false } = {}) {
-        if (regular) this.regularTurnPlayer = player;
+        if (regular) {
+            this.regularTurnPlayer = player;
+            player.turnsTaken++; // 同点のときに比べる手番の数（追加のターンは数えない）
+        }
         this.turnCount++;
         this.previousTurnPlayer = this.currentTurnPlayer;
         this.currentTurnPlayer = player;
@@ -1854,8 +1861,8 @@ class Game {
             return { player, points };
         });
 
-        // 勝利点が高い順にソート
-        scores.sort((a, b) => b.points - a.points);
+        // 勝利点が高い順にソート（同点は、手番の少ない人が上）
+        scores.sort((a, b) => b.points - a.points || a.player.turnsTaken - b.player.turnsTaken);
 
         this.log('ゲームが終了しました');
 
@@ -1866,7 +1873,7 @@ class Game {
 
         // 勝者と結果を記録
         this.winner = scores[0].player;
-        this.result = scores.map(({ player, points }) => ({ playerId: player.id, name: player.name, points }));
+        this.result = scores.map(({ player, points }) => ({ playerId: player.id, name: player.name, points, turns: player.turnsTaken }));
 
         // UIに通知するためのコールバックがあれば呼び出す
         if (this.callbacks.onGameEnd) {
