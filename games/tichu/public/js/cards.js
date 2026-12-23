@@ -159,7 +159,9 @@ export function enumerateCombos(hand, table = null) {
         const combo = classify(cards, table);
         if (!combo) return;
         if (table && !beats(combo, table)) return;
-        const key = `${combo.type}:${combo.length}:${combo.rank}:${cards.includes(PHOENIX) ? 'P' : ''}`;
+        // フルハウスは、ペアの数が違えば別の組にする（願いの数を含むほうを落とさない）
+        const pair = combo.type === 'fullhouse' ? [...new Set(cards.filter(c => c < 52).map(rankOf))].sort((x, y) => x - y).join(',') : '';
+        const key = `${combo.type}:${combo.length}:${combo.rank}:${pair}:${cards.includes(PHOENIX) ? 'P' : ''}`;
         if (seen.has(key)) return;
         seen.add(key);
         out.push(combo);
