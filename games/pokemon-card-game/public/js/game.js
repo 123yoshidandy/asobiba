@@ -561,6 +561,7 @@ export default class Game {
     checkEvolve(player, uid, targetId) {
         const inst = this.findInHand(player, uid);
         const card = inst && this.cardOf(inst);
+        if (card?.rule === 'vunion') return 'V-UNION は、トラッシュに4枚そろうと組み合わせて出せます';
         if (!card || card.kind !== 'pokemon' || card.stage === 0) return '進化ポケモンを選んでください';
         const target = this.ownPokemon(player, targetId);
         if (!target) return '進化させるポケモンを選んでください';
@@ -1112,6 +1113,7 @@ export default class Game {
 
     // 進化カードを上から count 枚はがして退化させる（to：'hand'・'deck'・'discard'。持ち主の場所へ）。はがしたカードを返す
     devolve(pokemon, count = 1, to = 'hand') {
+        if (this.topCard(pokemon).rule === 'vunion') return []; // 4枚で1匹なので、はがせない
         if (this.isEffectBlocked(pokemon, 'devolve') || (to === 'hand' && this.hookAny('blockReturnToHand', pokemon))) return [];
         const owner = this.ownerOf(pokemon);
         const removed = [];
@@ -2049,6 +2051,7 @@ export default class Game {
                 const first = targets[0];
                 actions.reasons.hand[inst.uid] = card.kind === 'energy' ? this.checkAttachEnergy(player, inst.uid, first)
                     : card.kind === 'pokemon' && card.stage === 0 ? this.checkPlayBasic(player, inst.uid)
+                        : card.rule === 'vunion' ? this.checkEvolve(player, inst.uid, first)
                         : card.kind === 'pokemon' ? (this.inPlay(player).some(pokemon => this.topCard(pokemon).name === card.evolvesFrom)
                             ? targets.map(target => this.checkEvolve(player, inst.uid, target)).find(Boolean) ?? null
                             : `場に${card.evolvesFrom}がいない`)

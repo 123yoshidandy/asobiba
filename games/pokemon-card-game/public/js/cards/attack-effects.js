@@ -29,7 +29,7 @@ const noop = () => ({ phase: 'after', run: () => {} });
 
 const isEx = card => card.rule === 'ex' || card.rule === 'mega';
 // 「ポケモンV」はV・VMAX・VSTAR（V-UNION もふくむが、データにはない）。「ポケモンex・V」は、ex と V の両方
-const isV = card => card.rule === 'v' || card.rule === 'vmax' || card.rule === 'vstar';
+const isV = card => ['v', 'vmax', 'vstar', 'vunion'].includes(card.rule);
 const isExV = card => isEx(card) || isV(card);
 const V_FILTERS = { ポケモンV: isV, ポケモンVMAX: card => card.rule === 'vmax', ポケモンVSTAR: card => card.rule === 'vstar' };
 const counters = pokemon => Math.floor(pokemon.damage / 10);

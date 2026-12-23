@@ -4,7 +4,7 @@
  * データは cards/catalog.js（tools/build-cards.mjs が TCGdex のデータから作る）。id は一番古い版の番号（ほかの版の番号は prints に持ち、resolveCardId で読み替える）
  *
  * ポケモン：{ kind: 'pokemon', stage(0=たね,1,2), evolvesFrom(進化元の名前), hp, type, weakness, resistance, retreat,
- *            rule('ex'・'v'・'vstar' ならきぜつでサイド2枚、'mega'・'vmax' は3枚、'radiant'（かがやく）は1枚でデッキに1枚まで。'vunion' は、まだ動かない：UNIMPLEMENTED_RULES), tera(ベンチでワザのダメージを受けない), ability, attacks }
+ *            rule('ex'・'v'・'vstar' ならきぜつでサイド2枚、'mega'・'vmax' は3枚、'radiant'（かがやく）は1枚でデッキに1枚まで。'vunion'（V-UNION）は3枚で、トラッシュの4枚を組み合わせてベンチに出す), tera(ベンチでワザのダメージを受けない), ability, attacks }
  *   ワザ：{ name, cost: [タイプ...], damage, damageText, text, before(ctx), after(ctx), expected(ctx) }
  *     before はダメージの前（ダメージの増減）、after はダメージの後（特殊状態・入れ替えなど）に呼ぶ
  *     expected は CPU がダメージを見積もるときに使う（乱数を使わない。コインはオモテ・ウラの平均で見る）
@@ -57,12 +57,12 @@ const TRAINER_EFFECTS = { ...TRAINERS_BASE, ...SUPPORTERS, ...ITEMS, ...TOOLS, .
 // 特性は「カード名/特性名」か「特性名」で引く（同じ名前・同じ文の特性を持つカードは、特性名だけで書ける）
 const ABILITY_EFFECTS = { ...ABILITIES_BASE, ...ABILITIES_A, ...ABILITIES_B, ...ABILITIES_C, ...ABILITIES_TAGS, ...ABILITIES_MORE, ...ABILITIES_V };
 
-// カタログにはあるが、ルールをまだエンジンに入れていないポケモンの rule（今は V-UNION だけ。データに1枚もない）
+// カタログにはあるが、ルールをまだエンジンに入れていないポケモンの rule（今はない）
 // これらは supported: false になり、デッキ構築・デッキの判定から外れる。ルールを実装したら、その rule をここから外す
-export const UNIMPLEMENTED_RULES = new Set(['vunion']);
+export const UNIMPLEMENTED_RULES = new Set();
 
-// ポケモンV の仲間（V・VMAX・VSTAR）。「ポケモンV」と書いてある効果の対象になる
-export const V_RULES = ['v', 'vmax', 'vstar'];
+// ポケモンV の仲間（V・VMAX・VSTAR・V-UNION）。「ポケモンV」と書いてある効果の対象になる
+export const V_RULES = ['v', 'vmax', 'vstar', 'vunion'];
 
 export const TYPE_NAMES = {
     grass: '草',
@@ -90,6 +90,7 @@ export const RULE_TEXTS = {
     v: 'ポケモンVがきぜつしたとき、相手はサイドを2枚とる。',
     vmax: 'ポケモンVMAXがきぜつしたとき、相手はサイドを3枚とる。',
     vstar: 'ポケモンVSTARがきぜつしたとき、相手はサイドを2枚とる。',
+    vunion: '対戦中に1回、自分の番に、自分のトラッシュにある4種類を組み合わせて、ベンチに出す。ポケモンV-UNIONがきぜつしたとき、相手はサイドを3枚とる。',
     radiant: 'かがやくポケモンは、デッキに1枚しか入れられない。'
 };
 
@@ -113,6 +114,33 @@ function buildAttack(card, attack) {
 }
 
 // 「いちげき」「れんげき」「フュージョン」のポケモンの印（card.strike：'single'・'rapid'・'fusion'）。TCGdex のデータにないので、Limitless TCG の検索から取った版の番号で補う
+// V-UNION は、対戦中に1回、自分の番に、トラッシュにある同じ名前の4種類を組み合わせて、ベンチに出す（カードの「特別なルール」）
+const UNION_PIECES = 4;
+const unionPieces = (game, player, name) => [...new Map(player.discard
+    .filter(inst => game.cardName(inst) === name && game.cardOf(inst).rule === 'vunion' && !game.isDiscardLocked(inst))
+    .map(inst => [inst.id, inst])).values()];
+const UNION_FROM_DISCARD = {
+    label: card => `${card.name}を組み合わせてベンチに出す`,
+    canUse: (game, player, inst) => {
+        const name = game.cardName(inst);
+        return !player.unionsUsed.includes(name) && player.bench.length < game.benchLimit(player) && unionPieces(game, player, name).length === UNION_PIECES;
+    },
+    use: (game, player, inst) => {
+        const name = game.cardName(inst);
+        const pieces = unionPieces(game, player, name).sort((a, b) => a.id.localeCompare(b.id));
+        pieces.forEach(piece => game.removeCard(player.discard, piece));
+        pieces.at(-1).form = 'union';
+        const pokemon = game.createPokemon(pieces.at(-1));
+        pokemon.cards = pieces;
+        player.bench.push(pokemon);
+        player.unionsUsed.push(name);
+        game.log(`${player.name}はトラッシュの4枚を組み合わせて、${name}をベンチに出した`);
+        game.event('bench', { player: player.id, pokemon: pokemon.id });
+        game.hookAll('onPokemonBenched', player, pokemon);
+    },
+    cpuWants: () => true
+};
+
 const STRIKE_SETS = Object.entries(STRIKE_PRINTS).map(([strike, prints]) => [strike, new Set(prints)]);
 const strikeOf = data => STRIKE_SETS.find(([, prints]) => (data.prints ?? []).some(print => prints.has(print)))?.[0] ?? null;
 
@@ -128,7 +156,9 @@ function buildPokemon(data) {
         && (!abilityData || Boolean(abilityEffect))
         && attacks.every(attack => attack.supported && !attack.cost.includes('unknown'));
     const { abilities, ...rest } = data;
-    return { ...rest, tera: Boolean(data.tera), strike: strikeOf(data), ability, attacks, supported };
+    const card = { ...rest, tera: Boolean(data.tera), strike: strikeOf(data), ability, attacks, supported };
+    // V-UNION は、たねポケモンでも進化ポケモンでもない（手札から出せない）
+    return data.rule === 'vunion' ? { ...card, stage: null, fromDiscard: UNION_FROM_DISCARD } : card;
 }
 
 function buildTrainer(data) {
@@ -190,6 +220,13 @@ const FORMS = Object.fromEntries(Object.values(CARDS).filter(card => card.asPoke
         supported: true
     }];
 }));
+
+// V-UNION の、場で組み合わせた形（「<どれかのID>#union」）。HP などは4枚に共通で、ワザは4枚ぶんすべて使える
+for (const piece of Object.values(CARDS).filter(card => card.rule === 'vunion' && card.supported)) {
+    const pieces = Object.values(CARDS).filter(card => card.rule === 'vunion' && card.name === piece.name).sort((a, b) => a.id.localeCompare(b.id));
+    const { fromDiscard, ...base } = piece;
+    FORMS[`${piece.id}#union`] = { ...base, id: `${piece.id}#union`, formOf: piece.id, attacks: pieces.flatMap(card => card.attacks) };
+}
 
 export function getCard(id) {
     const card = CARDS[id] ?? FORMS[id];

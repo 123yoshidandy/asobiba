@@ -57,12 +57,13 @@ describe('フォーマット（スタンダード・エクストラ）', () => {
         expect(createDeckStore(storage).find(deck.id).format).toBeUndefined();
     });
 
-    it('V-UNION は、ルールが入るまでデッキに入れられない（V・VMAX・VSTAR・かがやくは test/v-rules.test.js）', () => {
-        expect([...UNIMPLEMENTED_RULES].sort()).toEqual(['vunion']);
-        Object.values(CARDS).filter(card => UNIMPLEMENTED_RULES.has(card.rule)).forEach(card => {
-            expect(card.supported, card.name).toBe(false);
+    it('V-UNION の4枚は、エクストラのデッキに入れられる', () => {
+        const pieces = Object.values(CARDS).filter(card => card.rule === 'vunion');
+        expect(pieces).toHaveLength(4);
+        pieces.forEach(card => {
+            expect(card.supported, card.name).toBe(true);
+            expect(cardPool('extra')).toContain(card.id);
             expect(CARD_POOL).not.toContain(card.id);
-            expect(cardPool('extra')).not.toContain(card.id);
         });
     });
 });

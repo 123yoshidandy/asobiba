@@ -208,3 +208,52 @@ describe('すべての V の効果', () => {
         expect(all.filter(card => ['v', 'vmax', 'vstar'].includes(card.rule) && !card.supported).map(card => card.name)).toEqual([]);
     });
 });
+
+describe('V-UNION', () => {
+    const pieces = all.filter(card => card.rule === 'vunion').map(card => card.id);
+
+    it('トラッシュに4枚そろうと、対戦中に1回だけベンチに出せる。ワザは4枚ぶん使え、きぜつするとサイド3枚', () => {
+        const game = midGame();
+        const player = game.players[0];
+        player.discard = pieces.slice(0, 3).map(card => makeCard(game, card));
+        expect(game.getLegalActions(0).discardActions).toEqual([]);
+        player.discard.push(makeCard(game, pieces[3]));
+        const [action] = game.getLegalActions(0).discardActions;
+        expect(game.applyCommand(0, { type: 'useDiscardAction', uid: action.uid })).toBe(true);
+        const union = player.bench[0];
+        expect(union.cards).toHaveLength(4);
+        expect(game.topCard(union)).toMatchObject({ hp: 310, stage: null, rule: 'vunion' });
+        expect(game.attacksOf(union).map(item => item.name)).toEqual(['ユニオンゲイン', 'たべほうだい', 'バーストホイール', 'ライトニングボール']);
+        expect(game.devolve(union)).toEqual([]);
+        player.discard = pieces.map(card => makeCard(game, card));
+        expect(game.getLegalActions(0).discardActions).toEqual([]);
+        union.damage = 310;
+        const before = game.players[1].prizes.length;
+        game.current = 1;
+        game.checkKnockouts();
+        expect(before - game.players[1].prizes.length).toBe(3);
+        expect(player.discard).toHaveLength(8);
+    });
+
+    it('バーストホイールは、トラッシュしたエネルギーの数×100ダメージ', () => {
+        const game = midGame();
+        const player = game.players[0];
+        player.discard = pieces.map(card => makeCard(game, card));
+        game.applyCommand(0, { type: 'useDiscardAction', uid: player.discard[0].uid });
+        const union = player.bench.shift();
+        union.energies = ['lightning', 'fire', 'fire'].map(type => makeCard(game, energy(type)));
+        player.active = union;
+        const defender = game.players[1].active;
+        const hp = game.maxHp(defender);
+        expect(game.applyCommand(0, { type: 'attack', index: 2 })).toBe(true);
+        expect(union.energies).toHaveLength(0);
+        expect(Math.min(defender.damage, hp)).toBe(Math.min(300, hp));
+    });
+
+    it('手札からは出せない（たねポケモンではない）', () => {
+        const game = midGame();
+        const player = arrange(game, 0, { hand: [pieces[0]] });
+        expect(game.applyCommand(0, { type: 'playBasic', uid: player.hand[0].uid })).toBe(false);
+        expect(game.getLegalActions(0).hand).toEqual({});
+    });
+});
