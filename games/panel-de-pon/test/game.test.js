@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
-    gameState, resetGame, updateGame, loadRows, getSnapshot, receiveGarbage, comboAttack, chainAttack
-} from '../public/js/game.js';
+    gameState, resetGame, updateGame, loadRows, getSnapshot, receiveGarbage, comboAttack, chainAttack, dangerColumns } from '../public/js/game.js';
 import { WIDTH, HEIGHT, BLOCK_SIZE, VERSUS_GARBAGE_DELAY } from '../public/js/constants.js';
 
 const NO_INPUT = { raise: false, flatten: false, actions: [] };
@@ -235,5 +234,14 @@ describe('ゲームの進行', () => {
         };
         expect(colors('normal')).toBe('01234');
         expect(colors('strong')).toBe('012345');
+    });
+});
+
+describe('積み上がりの危険', () => {
+    it('上の2段に止まっているものがある列を返す', () => {
+        const grid = Array.from({ length: 12 }, () => Array(6).fill(null));
+        grid[1][2] = { kind: 'panel', phase: 'idle' };
+        grid[0][4] = { kind: 'garbage', falling: true };
+        expect(dangerColumns({ grid })).toEqual([2]);
     });
 });

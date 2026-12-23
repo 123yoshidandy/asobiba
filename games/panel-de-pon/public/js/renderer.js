@@ -2,7 +2,7 @@ import {
     WIDTH, HEIGHT, VIEW_ROWS, BLOCK_SIZE, LAND_BOUNCE_FRAMES, PANEL_STYLES, CHAIN_COLOR, COMBO_COLOR, SHAKE_FRAMES
 } from './constants.js';
 import {
-    getRaiseOffset, flattenMovePosition, panelOffset, garbageOffset, clearProgress, CLEAR
+    getRaiseOffset, flattenMovePosition, panelOffset, garbageOffset, clearProgress, dangerColumns, CLEAR
 } from './game.js';
 import { panelSprite, panelLayers, drawGarbage, pixelRatio } from './panel-art.js';
 
@@ -28,7 +28,7 @@ let incomingKey = '';
 
 // 描画の初期化。onRematch・onBackToRoom は対戦の勝敗画面（CPU 対戦では「リトライ」「タイトルへ」）、
 // onHome・onSound・onHelp はプレイ中の画面の上のボタンで呼ばれる
-export function initRenderer({ onRematch, onBackToRoom, onHome, onSound, onHelp }) {
+export function initRenderer({ onRematch, onBackToRoom, onHome, onSound, onHelp, onAbort }) {
     canvas = document.createElement('canvas');
     canvas.classList.add('field');
     g = canvas.getContext('2d');
@@ -83,17 +83,21 @@ export function initRenderer({ onRematch, onBackToRoom, onHome, onSound, onHelp 
     netNotice.className = 'net-notice';
     netNotice.setAttribute('role', 'status');
     netNotice.hidden = true;
-    netNotice.innerHTML = '<span class="net-notice-text"></span>';
+    netNotice.innerHTML = '<span class="net-notice-text"></span><button type="button" class="net-notice-button" hidden></button>';
+    netNotice.querySelector('button').addEventListener('click', (event) => onAbort(event));
     document.body.append(netNotice);
 
     return canvas;
 }
 
 // 接続の知らせを出す（text が空なら消す）
-export function showNetNotice(text) {
+export function showNetNotice(text, buttonLabel = '') {
     if (!netNotice) return;
     netNotice.hidden = !text;
     netNotice.querySelector('.net-notice-text').textContent = text;
+    const button = netNotice.querySelector('button');
+    button.hidden = !buttonLabel;
+    button.textContent = buttonLabel;
 }
 
 // プレイ中のサウンドのボタンの表示を、ON/OFF（BGM か効果音のどちらかが ON）に合わせる
@@ -253,6 +257,7 @@ export function render(state, { countdown = 0 } = {}) {
     canvas.style.transform = shake ? `translateX(${shake}px)` : '';
 
     for (const popup of state.popups) drawPopup(popup, raiseY);
+    drawDanger(state);
 
     if (countdown > 0) {
         g.fillStyle = 'rgba(255, 255, 255, 0.45)';
@@ -268,6 +273,19 @@ export function render(state, { countdown = 0 } = {}) {
     }
 
     if (state.mode === 'versus') renderIncoming(state.incoming);
+}
+
+// 積み上がった列を点滅させ、次のせり上がりまでの残りを上の帯の長さで示す
+function drawDanger(state) {
+    const columns = dangerColumns(state);
+    if (!columns.length) return;
+    const size = BLOCK_SIZE;
+    g.save();
+    g.fillStyle = `rgba(255, 60, 80, ${(state.counter >> 4) & 1 ? 0.28 : 0.12})`;
+    for (const x of columns) g.fillRect(x * size, 0, size, HEIGHT * size);
+    g.fillStyle = '#ff3c50';
+    g.fillRect(0, 0, WIDTH * size * Math.max(0, 1 - state.raiseCount / state.raiseTime), Math.max(3, size / 7));
+    g.restore();
 }
 
 // 盤面の下の、次にせり上がる段を見せる帯（盤面より暗くし、境目に線を引く）

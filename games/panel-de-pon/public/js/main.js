@@ -8,12 +8,12 @@ import { resetGame, updateGame, gameState, receiveGarbage, getSnapshot } from '.
 import { createCpuMatch } from './cpu-match.js';
 import { createSeed } from './random.js';
 import { showTitle } from './title.js';
-import { showHelp, showConfirm } from './help.js';
+import { showHelp, showConfirm, isHelpOpen } from './help.js';
 import { showOnlineEntry, showRoomList, isRoomListShown, getInvitedRoomCode, clearInvite, showLobby, setOnlineMessage, hideOnline } from './lobby.js';
 import NetplayClient from './netplay/netplay-client.mjs';
 import { recordResult } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
-import { shouldResendLose } from './online-rules.js';
+import { shouldResendLose, canAbort } from './online-rules.js';
 import { playEventSounds, playResult, setSoundSettings, startBgm, stopBgm } from './music.js';
 import { FRAME_MS, SNAPSHOT_INTERVAL } from './constants.js';
 import * as Motion from './motion/motion.js';
@@ -27,6 +27,7 @@ Motion.onSpeedChange(applyMotionScale);
 // タブ復帰時などに1回の描画で進めるフレーム数の上限
 const MAX_FRAMES_PER_TICK = 5;
 const COUNTDOWN_FRAMES = 180; // 対戦開始前のカウントダウン（3秒）
+const GUARD_MS = 450; // 「もう一度押すと中止」に替わった直後の、指やマウスの押し直しは無視する
 
 // 'title' | 'playing' | 'gameover'（CPU 対戦）
 // | 'online'（オンライン対戦の入口・部屋の画面） | 'versus'（対戦中） | 'versus-end'（結果待ち・勝敗の表示）
@@ -36,7 +37,7 @@ let looping = false;
 let lastTime = 0;
 let pendingTime = 0;
 let settings = null; // タイトル画面で選んだ設定
-let paused = false; // CPU 対戦で、遊び方や確認の画面を開いていて止めている
+let paused = false; // CPU 対戦で、遊び方や確認の画面を開いているか、画面が裏にあって止めている
 
 // CPU 対戦
 let cpuMatch = null; // 自分と CPU の盤面（cpu-match.js）
@@ -54,6 +55,9 @@ let winsById = {}; // 参加者の id ごとの通算の勝ち数
 let lastError = ''; // 勝敗の画面に出すエラー
 let connectionLost = false; // サーバーとの接続が切れている
 let pendingLose = null; // ゲームオーバーを伝えて、結果がまだ届いていない対戦の番号
+let abortArmed = false; // 「対戦をやめる」を1回押した
+let guardUntil = 0;
+let shownAbortable = false; // 部屋の画面に「対戦をやめる」を出しているか
 let countdown = 0; // 対戦開始までの残りフレーム数
 let opponentSnapshot = null; // 相手から届いたフィールドの様子
 let resultTitle = null; // 表示中の勝敗（'WIN' など）
@@ -64,9 +68,14 @@ let resultTitle = null; // 表示中の勝敗（'WIN' など）
 function ensureSetup() {
     if (initialized) return;
     initialized = true;
-    const canvas = initRenderer({ onRematch: rematch, onBackToRoom: backToRoom, onHome: goHome, onSound: toggleSound, onHelp: openHelp });
+    const canvas = initRenderer({ onRematch: rematch, onBackToRoom: backToRoom, onHome: goHome, onSound: toggleSound, onHelp: openHelp, onAbort: pressAbort });
     doLayout('solo');
-    window.addEventListener('resize', () => doLayout());
+    window.addEventListener('resize', () => {
+        doLayout();
+        if (!looping) drawFrame(); // 大きさを変えると盤が消えるので、止まっていれば描き直す
+    });
+    // 切れてからの時間がたつと「対戦をやめる」を出すので、ときどき見直す
+    setInterval(refreshAbort, 1000);
     initInput(canvas);
 }
 
@@ -133,6 +142,8 @@ function pause() {
 }
 
 function resume() {
+    // すぐに動き出さないように、カウントダウンを挟む
+    if (paused && scene === 'playing') countdown = COUNTDOWN_FRAMES;
     paused = false;
     pollInput(); // 止めている間の入力は捨てる
 }
@@ -155,13 +166,7 @@ function tick(now) {
         else if (scene === 'versus') stepVersus();
     }
 
-    if (scene === 'playing' || scene === 'gameover') {
-        render(cpuMatch.player, { countdown: Math.ceil(countdown / 60) });
-        renderOpponent(cpuMatch.cpuSnapshot(), { name: 'CPU', connected: true });
-    } else if (scene === 'versus' || scene === 'versus-end') {
-        render(gameState, { countdown: Math.ceil(countdown / 60) });
-        renderOpponent(opponentSnapshot, opponentInfo());
-    }
+    drawFrame();
 
     if (scene === 'playing' || scene === 'versus' || scene === 'versus-end') {
         requestAnimationFrame(tick);
@@ -169,6 +174,22 @@ function tick(now) {
         looping = false;
     }
 }
+
+function drawFrame() {
+    if ((scene === 'playing' || scene === 'gameover') && cpuMatch) {
+        render(cpuMatch.player, { countdown: Math.ceil(countdown / 60) });
+        renderOpponent(cpuMatch.cpuSnapshot(), { name: 'CPU', connected: true });
+    } else if (scene === 'versus' || scene === 'versus-end') {
+        render(gameState, { countdown: Math.ceil(countdown / 60) });
+        renderOpponent(opponentSnapshot, opponentInfo());
+    }
+}
+
+// CPU 対戦は、画面が裏にある間は止める（戻ったら、カウントダウンしてから再開）
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pause();
+    else if (paused && !isHelpOpen()) resume();
+});
 
 // ===== CPU 対戦 =====
 
@@ -327,14 +348,42 @@ function leaveOnline() {
     openTitle();
 }
 
+// 相手の接続がしばらく切れたままか（切れた時刻はサーバーの時計）
+const abortable = () => lobby?.status === 'playing' && canAbort(lobby.players, mySeat(), net?.serverNow() ?? 0);
+
+function refreshAbort() {
+    if (!net || !lobby) return;
+    if (scene === 'versus') updateNetNotice();
+    else if (scene === 'online' && lobby.status === 'playing' && abortable() !== shownAbortable) showRoom();
+}
+
+// 戻せないので2回押しにする（detail が 0 のキーボードは、直後でも通す）
+function pressAbort(event) {
+    if (event.detail > 0 && performance.now() < guardUntil) return;
+    if (!abortable()) return;
+    if (!abortArmed) {
+        abortArmed = true;
+        guardUntil = performance.now() + GUARD_MS;
+        if (scene === 'online') showRoom();
+        updateNetNotice();
+        return;
+    }
+    abortArmed = false;
+    net.send('abort', { matchId: lobby.matchId });
+}
+
 function showRoom() {
+    shownAbortable = abortable();
+    if (!shownAbortable) abortArmed = false;
     showLobby({
+        abortable: shownAbortable,
+        abortArmed,
         lobby,
         isHost: net.isHost(),
         winsOf: (id) => winsById[id] ?? 0,
         onStart: () => net.start(),
         onLeave: leaveOnline,
-        onAbort: () => net.send('abort'),
+        onAbort: pressAbort,
         onBackToLobby: () => net.backToLobby()
     });
 }
@@ -454,10 +503,14 @@ function sendLose() {
 // 対戦の画面に出す接続の知らせ
 function updateNetNotice() {
     const playing = scene === 'versus' || scene === 'versus-end';
+    const gone = scene === 'versus' && lobby?.status === 'playing' && opponent()?.connected === false;
+    const offer = gone && !connectionLost && abortable();
+    if (!offer && scene !== 'online') abortArmed = false;
     const text = !playing ? ''
         : connectionLost ? '接続が切れました。つなぎ直しています…'
-            : scene === 'versus-end' && !resultTitle ? '結果を待っています…' : '';
-    showNetNotice(text);
+            : gone ? '相手の接続が切れています'
+                : scene === 'versus-end' && !resultTitle ? '結果を待っています…' : '';
+    showNetNotice(text, offer ? (abortArmed ? 'もう一度押すと中止' : '対戦をやめる（勝ち負けなし）') : '');
 }
 
 function receiveRelay({ kind, data }) {

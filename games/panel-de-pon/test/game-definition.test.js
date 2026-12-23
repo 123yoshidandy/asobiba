@@ -122,9 +122,22 @@ describe('オンライン対戦のゲームの定義', () => {
         expect(b.last('state').view.wins).toEqual([1, 0]);
     });
 
-    it('対戦をやめると勝ち負けなしで終わる', async () => {
-        const { a, b, matchId } = await startMatch();
-        await b.send('abort', { matchId });
+    it('相手がつながっている間と、切れてすぐは、対戦をやめられない', async () => {
+        const { server, a, b, matchId } = await startMatch();
+        await a.send('abort', { matchId });
+        expect(a.last('lobby').status).toBe('playing');
+        expect(a.last('error')).toBeTruthy();
+        await b.disconnect();
+        server.clock.now += 5000;
+        await a.send('abort', { matchId });
+        expect(a.last('lobby').status).toBe('playing');
+    });
+
+    it('相手がしばらく切れたままなら、勝ち負けなしでやめられる', async () => {
+        const { server, a, b, matchId } = await startMatch();
+        await b.disconnect();
+        server.clock.now += 15000;
+        await a.send('abort', { matchId });
         expect(a.last('lobby').status).toBe('ended');
         expect(a.last('state').view).toMatchObject({ loser: null, wins: [0, 0] });
     });

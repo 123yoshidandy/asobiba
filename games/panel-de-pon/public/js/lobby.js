@@ -138,7 +138,7 @@ export function isRoomListShown() {
 
 // 部屋の画面。lobby はサーバーから届いた部屋の状態（seat は自分の席）、isHost は部屋を作った人（の役）か、
 // winsOf(playerId) は通算の勝ち数。onStart() / onLeave() / onAbort() / onBackToLobby()
-export function showLobby({ lobby, isHost, winsOf, onStart, onLeave, onAbort, onBackToLobby }) {
+export function showLobby({ lobby, isHost, winsOf, onStart, onLeave, onAbort, onBackToLobby, abortable = false, abortArmed = false }) {
     const element = ensureScreen();
     const seat = lobby.seat;
     const players = [0, 1].map(i => lobby.players[i]);
@@ -147,8 +147,8 @@ export function showLobby({ lobby, isHost, winsOf, onStart, onLeave, onAbort, on
     let guide;
     let action = '';
     if (lobby.status === 'playing') {
-        guide = '対戦中です';
-        action = '<button type="button" class="online-button" data-action="abort">対戦をやめる</button>';
+        guide = abortable ? '相手の接続が切れています' : '対戦中です';
+        action = abortable ? `<button type="button" class="online-button" data-action="abort">${abortArmed ? 'もう一度押すと中止' : '対戦をやめる（勝ち負けなし）'}</button>` : '';
     } else if (lobby.status === 'ended') {
         guide = '対戦が終わりました';
         action = '<button type="button" class="online-button" data-action="lobby">部屋に戻る</button>';
@@ -190,9 +190,10 @@ export function showLobby({ lobby, isHost, winsOf, onStart, onLeave, onAbort, on
         invite: () => shareInvite(lobby.roomCode),
         start: onStart,
         leave: onLeave,
-        abort: onAbort,
+        abort: () => {}, // 押した向き（指かキーボードか）を見るので、下で割り当てる
         lobby: onBackToLobby
     });
+    element.querySelector('[data-action="abort"]')?.addEventListener('click', onAbort);
 }
 
 // 招待URLを共有する（共有メニューがなければクリップボードにコピー）。部屋番号は URL の中にだけ入れ、文字では出さない

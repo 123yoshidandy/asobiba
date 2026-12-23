@@ -5,3 +5,13 @@
 export function shouldResendLose(pending, lobby) {
     return pending !== null && lobby?.status === 'playing' && lobby.matchId === pending;
 }
+
+// 相手の接続がこの時間切れたままなら、勝ち負けなしで対戦をやめられる
+export const ABORT_WAIT_MS = 15 * 1000;
+
+// players は部屋の参加者（connected か connectionId と、切れた時刻 disconnectedAt）。now はサーバーの時計
+export function canAbort(players, mySeat, now) {
+    const others = players.filter((player, seat) => seat !== mySeat && !player.left);
+    return others.length > 0 && others.every(player => !(player.connected ?? Boolean(player.connectionId))
+        && Number.isFinite(player.disconnectedAt) && now - player.disconnectedAt >= ABORT_WAIT_MS);
+}
