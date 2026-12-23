@@ -13,7 +13,7 @@ import { getServerUrl, GAME } from './online-config.js';
 import { MIN_PLAYERS as ONLINE_MIN, MAX_PLAYERS as ONLINE_MAX } from './game.js';
 import BoardView, { buildingSvg } from './board-view.js';
 import {
-    TERRAINS, TERRAIN_INFO, FACTIONS, FACTION_ORDER, CULTS, CULT_INFO, BUILDING_INFO, POWER_ACTIONS, BONUS_CARDS,
+    TERRAINS, TERRAIN_INFO, FACTIONS, FACTION_ORDER, CULTS, CULT_INFO, BUILDING_INFO, UPGRADE_FROM, POWER_ACTIONS, BONUS_CARDS,
     FAVOR_TILES, TOWN_TILES, SCORE_TILES, ROUNDS, SHIP_COST, DIG_VP
 } from './data.js';
 import { HEXES, LAND, BRIDGE_PAIRS } from './map.js';
@@ -27,6 +27,17 @@ import { cpuLevelSetting } from './cpu-levels.js';
 const SETTINGS_KEY = 'terra-mystica.settings';
 const RESULT_DELAY_MS = 900;
 const PROMPTS = ['bonus', 'favor', 'town', 'leech', 'cultist', 'darklings'];
+// 窓が開いた・中身が替わった直後と、待ったの直後は、指やマウスの二度押しを受けない
+const SHEET_GUARD_MS = 450;
+const UNDO_GUARD_MS = 600;
+// これを送ったら、それまでのほかの人の動きの印を消す（魔力をもらうかの返事や交換では消さない）
+const TURN_ACTIONS = new Set(['place', 'bonus', 'build', 'transform', 'upgrade', 'ship', 'dig', 'priest', 'power', 'special', 'pass']);
+const UNDONE_TEXT = {
+    place: '住居を置く', bonus: 'ボーナスカード選び', build: '住居を建てる', transform: '地形を変える', upgrade: '建物の改良', ship: '航海の改良', dig: '鋤の改良',
+    priest: '司祭を送る', power: '魔力のアクション', special: '特別な行動', pass: 'パス', favor: '恩恵タイル選び', town: '町タイル選び', leech: '魔力の返事',
+    cultist: '宗教の段選び', darklings: '職人と司祭の替え', done: '鋤の残りを使わない', convert: '交換'
+};
+const SHORT_NAMES = { C: 'コイン', W: '職人', P: '司祭', PW: '魔力' };
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -93,6 +104,8 @@ export default class UI {
         this.sheetActs = [];
         this.pendingActs = [];
         this.sheetRefresh = null;
+        this.sheetGuardUntil = 0;
+        this.undoGuardUntil = 0;
         this.board = new BoardView($('#board'));
         this.board.onTap = (hex) => this.onHexTap(hex);
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
@@ -155,11 +168,21 @@ export default class UI {
 
     // 待った（CPU 戦だけ）：直前の自分の行動の前に戻して、画面を描き直す
     undo() {
-        if (this.controller?.isOnline || !this.controller?.undo()) return;
+        if (this.controller?.isOnline) return;
+        const commands = this.controller?.game?.commands ?? [];
+        const last = [...commands].reverse().find(entry => entry.playerId === this.you && entry.command.type !== 'convert')
+            ?? [...commands].reverse().find(entry => entry.playerId === this.you);
+        if (!this.controller?.undo()) return;
+        this.undoGuardUntil = performance.now() + UNDO_GUARD_MS;
         this.cancelResult?.();
         this.closeSheet();
         this.beginGame(this.controller);
         music.play('cancel');
+        if (last) {
+            const { command } = last;
+            const where = command.hex === undefined ? '' : `（${HEXES[command.hex].label}）`;
+            this.toast(`「${UNDONE_TEXT[command.type] ?? '行動'}${where}」の前まで戻しました`);
+        }
     }
 
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
@@ -283,7 +306,11 @@ export default class UI {
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
         $('#open-log').addEventListener('click', () => this.openLog());
         $('#round-info').addEventListener('click', () => this.openInfo());
-        $('#undo').addEventListener('click', () => this.undo());
+        $('#undo').addEventListener('click', (event) => {
+            // キーボードからの操作（detail が 0）は、二度押しにならないので待たせない
+            if (event.detail > 0 && performance.now() < this.undoGuardUntil) return;
+            this.undo();
+        });
         $('#hint').addEventListener('click', () => this.showHint());
         $('#zoom-in').addEventListener('click', () => this.board.zoomBy(1.4));
         $('#zoom-out').addEventListener('click', () => this.board.zoomBy(1 / 1.4));
@@ -306,6 +333,7 @@ export default class UI {
         const sheetClick = (event) => {
             const target = event.target.closest('[data-a]');
             if (!target || target.disabled) return;
+            if (event.detail > 0 && performance.now() < this.sheetGuardUntil) return;
             this.sheetActs[Number(target.dataset.a)]?.();
         };
         $('#sheet-body').addEventListener('click', sheetClick);
@@ -379,8 +407,8 @@ export default class UI {
             this.sending = false;
         }
         this.playSent(commands.at(-1));
-        // 自分が動いたら、それまでのほかの人の動きの印を消す
-        this.seenSeq = this.view?.events.at(-1)?.seq ?? this.seenSeq;
+        // 自分の手番の行動をしたら、それまでのほかの人の動きの印を消す
+        if (commands.some(c => TURN_ACTIONS.has(c.type))) this.seenSeq = this.view?.events.at(-1)?.seq ?? this.seenSeq;
         this.render();
         return true;
     }
@@ -521,7 +549,7 @@ export default class UI {
             $('#round-info').innerHTML = '<b>準備</b><span class="tile-text">最初の住居とボーナスカード</span>';
         } else {
             const tile = SCORE_TILES[s.scoreTiles[s.round - 1]];
-            $('#round-info').innerHTML = `<b>R${s.round}</b><span class="tile-text">${tile.text}${s.round < ROUNDS ? `／${tile.bonusText}` : ''}</span>`;
+            $('#round-info').innerHTML = `<b>R${s.round}</b><span class="tile-text two"><span>${tile.text}</span>${s.round < ROUNDS ? `<span>${tile.bonusText}</span>` : ''}</span>`;
         }
         // プレイヤー
         const order = s.order.length ? s.order : s.players.map(p => p.id);
@@ -625,6 +653,9 @@ export default class UI {
         } else if (w) {
             const kind = { action: '考えています', leech: '魔力を受け取るか考えています', place: '住居を置いています', bonus: 'ボーナスカードを選んでいます', favor: '恩恵タイルを選んでいます', town: '町タイルを選んでいます', spades: '鋤を使っています' }[w.kind] ?? '考えています';
             text = `${this.pname(w.seat)}が${kind}<span class="thinking"><i></i><i></i><i></i></span>`;
+            // 直前に何があったかを、記録を開かずに読めるようにする
+            const last = [...(this.view.logs ?? [])].reverse().find(line => !line.startsWith('――'));
+            if (last) text += `<span class="last-log">${escapeHtml(last)}</span>`;
         }
         $('#status').classList.toggle('mine', !!mine);
         $('#status-text').innerHTML = text;
@@ -669,15 +700,34 @@ export default class UI {
         if (h.building) body += `<p>${buildingSvg(h.building, factionColor(s.players[h.owner].faction), { size: 18 })} ${this.pname(h.owner)}の${BUILDING_INFO[h.building].name}${h.town ? '（町）' : ''}</p>`;
         options.forEach(opt => {
             const pay = opt.ok === false ? this.affordable(opt.cost) : { ok: true, plan: [] };
-            const sub = pay.plan?.length ? `交換して払う：${planText(pay.plan)}` : '';
+            const sub = !pay.ok ? this.shortage(opt.cost) : pay.plan?.length ? `交換して払う：${planText(pay.plan)}` : '';
             body += `<button class="opt" ${pay.ok ? this.act(() => this.sendPaid(opt.command, opt.cost)) : 'disabled'}><span class="opt-main"><span class="opt-title">${opt.label}</span>${sub ? `<span class="opt-sub">${sub}</span>` : ''}</span><span class="opt-side">${costHtml(opt.cost)}</span></button>`;
         });
-        if (!options.length && this.myAction() && info.land && !h.building) {
+        // 駒が足りなくて、選べる行動が出ないとき
+        const pieces = [];
+        if (this.myAction() && info.land) {
+            const owned = this.me().buildings;
+            const out = (b) => owned[b] >= BUILDING_INFO[b].max;
+            if (!h.building && this.sim.reach(this.you, hex).ok && out('D')) pieces.push(`${BUILDING_INFO.D.name}の駒がすべて盤に出ています（改良すると戻ります）`);
+            if (h.owner === this.you) {
+                ['TP', 'TE', 'SH', 'SA'].filter(to => UPGRADE_FROM[to] === h.building && out(to)).forEach(to => pieces.push(`${BUILDING_INFO[to].name}の駒がもうありません`));
+            }
+        }
+        pieces.forEach(text => { body += `<p class="note">${text}</p>`; });
+        if (!options.length && !pieces.length && this.myAction() && info.land && !h.building) {
             const reach = this.sim.reach(this.you, hex);
             body += `<p class="note">${reach.ok ? 'ここではできることがありません' : '自分の建物から届きません（隣か、航海で届く土地に建てられます）'}</p>`;
         }
         if (!body) body = `<p class="note">${info.land ? '建物はありません' : '川には建てられません。航海で渡れます'}</p>`;
         this.openSheet(title, body, [{ label: '閉じる', fn: () => this.closeSheet() }]);
+    }
+
+    // 払えないときの理由（足りない資源の名前）
+    shortage(cost) {
+        const p = this.me();
+        const have = { C: p.res.C, W: p.res.W, P: p.res.P, PW: p.power[2] };
+        const lack = Object.entries(cost ?? {}).filter(([k, v]) => k in have && have[k] < v).map(([k]) => SHORT_NAMES[k]);
+        return `${lack.join('・') || '資源'}が足りません`;
     }
 
     validBridges() {
@@ -717,6 +767,8 @@ export default class UI {
 
     // buttons: [{ label, fn, cls }]、refresh：状態が変わったときに描き直す関数（false を返すと閉じる）
     openSheet(title, body, buttons = [], refresh = null) {
+        // 同じ窓の描き直し（refresh が同じ）でなければ、開いた・中身が替わった直後として扱う
+        if (!$('#sheet').open || !refresh || refresh !== this.sheetRefresh) this.sheetGuardUntil = performance.now() + SHEET_GUARD_MS;
         $('#sheet-title').innerHTML = title;
         $('#sheet-body').innerHTML = typeof body === 'function' ? body() : body;
         $('#sheet-buttons').innerHTML = buttons.map(b => `<button class="btn ${b.cls ?? 'secondary'}" ${this.act(b.fn)}>${b.label}</button>`).join('');
@@ -763,7 +815,11 @@ export default class UI {
                 let ok = used === undefined && pay.ok;
                 if (ok && id !== 'ACT1') ok = this.sim.checkPower(this.you, id).ok || this.sim.checkPower(this.you, id).reason?.startsWith('3つ目');
                 if (ok && id === 'ACT1') ok = this.validBridgesFor('ACT1').length > 0;
-                const sub = used !== undefined ? `使用：${this.pname(used)}` : pay.plan?.length ? planText(pay.plan) : '';
+                let why = '';
+                if (!ok && used === undefined) {
+                    why = !pay.ok ? `3つ目の器に魔力${a.cost}が要ります` : id === 'ACT1' ? '橋を架けられる場所がありません' : this.sim.checkPower(this.you, id).reason ?? '';
+                }
+                const sub = used !== undefined ? `使用：${this.pname(used)}` : why || (pay.plan?.length ? planText(pay.plan) : '');
                 body += `<button class="opt" ${ok ? this.act(() => this.usePower(id, pay.plan)) : 'disabled'}><span class="opt-main"><span class="opt-title">${a.name}</span><span class="opt-sub">${sub || '&nbsp;'}</span></span><span class="opt-side">${ICONS.PW}<b>${a.cost}</b></span></button>`;
             });
             body += '</div>';
@@ -772,7 +828,7 @@ export default class UI {
             if (!specials.length) body += '<p class="note">使える特別な行動はありません（ボーナスカード・恩恵タイル・要塞で増えます）</p>';
             specials.forEach(id => {
                 const ok = id === 'ACTE' ? this.validBridgesFor('ACTE').length > 0 : this.specialUsable(id);
-                body += `<button class="opt" ${ok ? this.act(() => this.useSpecial(id)) : 'disabled'}><span class="opt-main"><span class="opt-title">${SPECIALS[id].name}</span></span>${id === 'ACTE' ? `<span class="opt-side">${costHtml({ W: 2 })}</span>` : ''}</button>`;
+                body += `<button class="opt" ${ok ? this.act(() => this.useSpecial(id)) : 'disabled'}><span class="opt-main"><span class="opt-title">${SPECIALS[id].name}</span>${ok ? '' : `<span class="opt-sub">${this.specialReason(id)}</span>`}</span>${id === 'ACTE' ? `<span class="opt-side">${costHtml({ W: 2 })}</span>` : ''}</button>`;
             });
             return body;
         };
@@ -791,6 +847,14 @@ export default class UI {
         if (['BON2', 'FAV6', 'ACTA'].includes(id)) return CULTS.some(track => this.sim.checkSpecial(this.you, { id, track }).ok);
         if (['ACTN', 'ACTW', 'ACTS'].includes(id)) return LAND.some(hex => this.sim.checkSpecial(this.you, { id, hex }).ok);
         return this.sim.checkSpecial(this.you, { id }).ok;
+    }
+
+    // 特別な行動が押せないときの理由
+    specialReason(id) {
+        if (id === 'ACTE') return this.sim.canPay(this.you, { W: 2 }) ? '橋を架けられる場所がありません' : '職人が足りません';
+        if (['BON2', 'FAV6', 'ACTA'].includes(id)) return '進められる宗教の段がありません';
+        if (['ACTN', 'ACTW', 'ACTS'].includes(id)) return '使える土地がありません';
+        return this.sim.checkSpecial(this.you, { id }).reason ?? '今は使えません';
     }
 
     usePower(id, plan) {
@@ -862,14 +926,14 @@ export default class UI {
             const check = this.sim.checkShip(this.you);
             const pay = this.affordable(SHIP_COST);
             const can = p.ship < f.ship.max && pay.ok;
-            body += `<button class="opt" ${can ? this.act(() => this.sendPaid({ type: 'ship' }, SHIP_COST)) : 'disabled'}><span class="opt-main"><span class="opt-title">航海 ${p.ship} → ${Math.min(p.ship + 1, f.ship.max)}</span><span class="opt-sub">${p.ship >= f.ship.max ? 'これ以上は伸ばせません' : `川を${p.ship + 1}マスまで渡って建てられる。${check.vp ?? f.ship.vp[p.ship]}点`}${pay.plan?.length ? `／${planText(pay.plan)}` : ''}</span></span><span class="opt-side">${costHtml(SHIP_COST)}</span></button>`;
+            body += `<button class="opt" ${can ? this.act(() => this.sendPaid({ type: 'ship' }, SHIP_COST)) : 'disabled'}><span class="opt-main"><span class="opt-title">航海 ${p.ship} → ${Math.min(p.ship + 1, f.ship.max)}</span><span class="opt-sub">${p.ship >= f.ship.max ? 'これ以上は伸ばせません' : !pay.ok ? this.shortage(SHIP_COST) : `川を${p.ship + 1}マスまで渡って建てられる。${check.vp ?? f.ship.vp[p.ship]}点`}${pay.plan?.length ? `／${planText(pay.plan)}` : ''}</span></span><span class="opt-side">${costHtml(SHIP_COST)}</span></button>`;
         } else {
             body += `<p class="note">${f.name}は航海を伸ばせません（${f.teleport.type === 'tunnel' ? 'トンネル' : 'じゅうたん'}で離れた土地に建てます）</p>`;
         }
         if (f.dig.cost) {
             const pay = this.affordable(f.dig.cost);
             const can = p.dig < f.dig.max && pay.ok;
-            body += `<button class="opt" ${can ? this.act(() => this.sendPaid({ type: 'dig' }, f.dig.cost)) : 'disabled'}><span class="opt-main"><span class="opt-title">鋤の改良（鋤1つ 職人${[3, 2, 1][p.dig]} → ${[3, 2, 1][Math.min(p.dig + 1, 2)]}）</span><span class="opt-sub">${p.dig >= f.dig.max ? 'これ以上は改良できません' : `${DIG_VP}点`}${pay.plan?.length ? `／${planText(pay.plan)}` : ''}</span></span><span class="opt-side">${costHtml(f.dig.cost)}</span></button>`;
+            body += `<button class="opt" ${can ? this.act(() => this.sendPaid({ type: 'dig' }, f.dig.cost)) : 'disabled'}><span class="opt-main"><span class="opt-title">鋤の改良（鋤1つ 職人${[3, 2, 1][p.dig]} → ${[3, 2, 1][Math.min(p.dig + 1, 2)]}）</span><span class="opt-sub">${p.dig >= f.dig.max ? 'これ以上は改良できません' : !pay.ok ? this.shortage(f.dig.cost) : `${DIG_VP}点`}${pay.plan?.length ? `／${planText(pay.plan)}` : ''}</span></span><span class="opt-side">${costHtml(f.dig.cost)}</span></button>`;
         } else {
             body += `<p class="note">${f.name}は鋤を司祭で払うので、鋤の改良はありません</p>`;
         }
@@ -884,8 +948,8 @@ export default class UI {
             let body = `<p class="note">${ICONS.C}${p.res.C}　${ICONS.W}${p.res.W}　${ICONS.P}${p.res.P}　${ICONS.PW}${p.power.join('/')}　${ICONS.VP}${p.res.VP}</p>`;
             Object.entries(CONVERSIONS).forEach(([kind, c]) => {
                 if (c.only && c.only !== p.faction) return;
-                const ok = this.sim.checkConvert(this.you, kind, 1).ok;
-                body += `<button class="opt" ${ok ? this.act(() => this.send({ type: 'convert', kind, n: 1 })) : 'disabled'}><span class="opt-main"><span class="opt-title">${c.text}</span></span></button>`;
+                const { ok, reason } = this.sim.checkConvert(this.you, kind, 1);
+                body += `<button class="opt" ${ok ? this.act(() => this.send({ type: 'convert', kind, n: 1 })) : 'disabled'}><span class="opt-main"><span class="opt-title">${c.text}</span>${ok ? '' : `<span class="opt-sub">${reason ?? ''}</span>`}</span></button>`;
             });
             body += '<p class="note">交換は手番を使いません。建てるときに足りない分は、自動で交換することもできます</p>';
             return body;
