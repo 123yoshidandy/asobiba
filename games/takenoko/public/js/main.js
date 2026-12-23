@@ -297,12 +297,12 @@ function render(view) {
 
 function renderTurnInfo(view) {
     const w = view.turn.weather;
-    const weather = w ? `<span class="weather" title="${WEATHER_NAMES[w]}"><svg><use href="#w-${w}"/></svg>${WEATHER_NAMES[w]}</span>` : '';
+    const weather = w ? `<span class="weather" title="${WEATHER_NAMES[w]}"><svg><use href="#w-${w}"/></svg><span class="wide">${WEATHER_NAMES[w]}</span></span>` : '';
     let text;
     if (view.phase === 'end') text = '終了';
-    else if (myTurn(view)) text = `あなたの番・行動 ${view.turn.actions.length}/${view.turn.max}`;
+    else if (myTurn(view)) text = `<span class="wide">あなたの番・</span>行動 ${view.turn.actions.length}/${view.turn.max}`;
     else text = `${escapeHtml(view.players[view.current].name)}の番`;
-    const last = view.finalRound && view.phase === 'play' ? '<span class="last">最後の1巡</span>' : '';
+    const last = view.finalRound && view.phase === 'play' ? '<span class="last" title="最後の1巡">最後<span class="wide">の1巡</span></span>' : '';
     $('#turn-info').innerHTML = `${weather}<span>${text}</span>${last}`;
 }
 
