@@ -158,7 +158,7 @@
         // ===== イベント =====
 
         // type: 'joined' / 'lobby' / 'state' / 'error' / 'left' / 'stamp' / 'pong' / 'connection'（true/false）
-        //       / 'seatTaken'（席が CPU に替わった・外された）/ 'roomLost'（切れている間に部屋がなくなった）
+        //       / 'seatTaken'（席が CPU に替わった）/ 'roomLost'（切れている間に部屋がなくなった・席を外された）
         //       / 'gameChanged'（部屋のゲームが変わった）/ 'message'（すべてのメッセージ）/ ゲーム独自のメッセージの type
         on(type, listener) {
             if (!this.listeners.has(type)) this.listeners.set(type, new Set());
@@ -661,7 +661,7 @@
                         }
                         this.stopRejoin();
                         // 切れている間に部屋がなくなった：戻れないので、参加情報を消して 'roomLost' を知らせる
-                        if (['room_not_found', 'not_member'].includes(message.code)) {
+                        if (['room_not_found', 'not_member', 'removed'].includes(message.code)) {
                             this.abandonRoom(message, 'roomLost', { keepShared: message.code === 'room_not_found' });
                             return;
                         }
@@ -673,7 +673,7 @@
                     }
                     // 保存した部屋に戻れなかったら（部屋が消えた・退出済み）、参加情報を消して再接続しない
                     if (!this.lobby && this.session?.roomCode === this.joiningRoomCode
-                        && ['room_not_found', 'not_member', 'already_started'].includes(message.code)) {
+                        && ['room_not_found', 'not_member', 'already_started', 'removed'].includes(message.code)) {
                         // 部屋が別のゲームに変わったときもこの断りになるので、共有の参加情報は残す（そのゲームのページから戻れる）
                         this.clearSession({ keepShared: message.code === 'room_not_found' });
                     }

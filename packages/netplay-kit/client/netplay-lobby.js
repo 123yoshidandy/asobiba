@@ -549,8 +549,13 @@ export class NetplayLobby {
         // 切断している間に席が CPU に替わった：理由は error で出したので、ここでは出る（盤面を止めたまま残さない）
         // （前の部屋に戻る途中なら、resumeSaved が入口に理由を出す）
         controller.net.on('seatTaken', () => { if (current() && this.pending !== 'resume') { this.close(); this.callbacks.onExit(); } });
-        // 切れている間に部屋がなくなった：同じく、理由を出したあと部屋の画面を閉じる
-        controller.net.on('roomLost', () => { if (current()) { this.close(); this.callbacks.onExit(); } });
+        // 切れている間に部屋がなくなった・席を外された：同じく部屋の画面を閉じる（外されたときは、入口に理由を出す）
+        controller.net.on('roomLost', (error) => {
+            if (!current() || this.pending === 'resume') return;
+            this.close();
+            this.callbacks.onExit();
+            if (error.code === 'removed') this.reopen(error.message);
+        });
         controller.net.on('connection', (connected) => {
             if (!current()) return;
             this.showOffline(!connected && this.active);
@@ -582,6 +587,7 @@ export class NetplayLobby {
     }
 
     close() {
+        clearTimeout(this.removableTimer);
         const controller = this.controller;
         this.controller = null;
         controller?.settle();
@@ -972,6 +978,17 @@ export class NetplayLobby {
         // 対戦が終わったあとの待合室では、ホストは設定と CPU を変えられる（次の対戦から使う）。対戦中だけは変えられない
         const playing = lobby.status === 'playing';
         this.ref('count').textContent = `${players.length}/${this.maxPlayers}人（${this.minPlayers === this.maxPlayers ? this.minPlayers : `${this.minPlayers}〜${this.maxPlayers}`}人で遊べます）`;
+        // 切断して猶予（disconnectGraceMs）がたった人は、ホストが外せる。猶予の終わりには何も届かないので、時刻が来たら描き直す
+        clearTimeout(this.removableTimer);
+        const now = this.controller?.net.serverNow() ?? Date.now();
+        const removableAt = (player) => (!player.isCPU && !player.connected && Number.isFinite(lobby.disconnectGraceMs)
+            && Number.isFinite(player.disconnectedAt) ? player.disconnectedAt + lobby.disconnectGraceMs : Infinity);
+        const next = Math.min(...players.map(removableAt).filter(at => at > now));
+        if (isHost && !playing && Number.isFinite(next)) {
+            this.removableTimer = setTimeout(() => {
+                if (this.controller?.lobby) this.renderLobby(this.controller.lobby);
+            }, next - now + 50);
+        }
         this.ref('players').replaceChildren(...players.map(player => {
             const li = document.createElement('li');
             const name = document.createElement('span');
@@ -989,7 +1006,7 @@ export class NetplayLobby {
                 tag.textContent = text;
                 li.append(tag);
             });
-            if (isHost && player.isCPU && !playing) {
+            if (isHost && !playing && (player.isCPU || removableAt(player) <= now)) {
                 const remove = document.createElement('button');
                 remove.type = 'button';
                 remove.textContent = '外す';
