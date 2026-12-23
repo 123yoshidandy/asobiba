@@ -64,9 +64,19 @@ export function buildSave(saved, commands, { cut, human }, level) {
     return data;
 }
 
+/**
+ * 1人用のパズル（packages/puzzle-kit）の、終わりの1手前の保存。setup は開始の直後の保存のもの、inputs は解き終わるまでの入力の並び。
+ * 返り値は { data（画面の「続きから」で開く保存）, input（画面で最後に入れる入力） }。入力がなければ { reason }
+ */
+export function buildSoloSave(setup, inputs) {
+    if (inputs.length === 0) return { reason: '解き終わるまでの入力がない' };
+    const commands = inputs.slice(0, -1).map((input, t) => ({ type: 'input', t, input }));
+    return { data: { setup, commands, t: commands.length }, input: inputs.at(-1) };
+}
+
 // 対局の進行役を持たないゲーム（1人用のパズルなど）の理由
-export const staticSkipReason = ({ hasController, hasStart }) => {
-    if (!hasController) return '1人用（対局の進行役と CPU がなく、終局まで自動で進められない）';
+export const staticSkipReason = ({ hasController, hasSolo = false, hasStart }) => {
+    if (!hasController && !hasSolo) return '1人用（対局の進行役と CPU がなく、終局まで自動で進められない）';
     if (!hasStart) return '開始のボタンがない（layoutCheck.start が null）';
     return null;
 };

@@ -2,6 +2,8 @@
 // 1. 画面で開始を押し、「続きから」の保存（席と設定）を読む
 // 2. node で全部の席を CPU にして終局まで打たせる（scripts/end-check-sim.mjs）
 // 3. 人の席の最後の操作の直後で切った保存を画面に入れて「続きから」で開く。残りは CPU が打ち、対局の途中から終局する
+// 1人用のパズル（対局の進行役がなく、js/session.js と js/puzzles/ を持つ。packages/puzzle-kit の作り）は、
+// node でヒントを当て続けて解き、最後の入力の手前で切った保存を「続きから」で開いて、最後の入力だけを画面に入れる
 // 使い方:
 //   node scripts/end-check.mjs chess go                指定したゲームだけ
 //   node scripts/end-check.mjs --site _site --shard 1/4 build-site.mjs で集めた _site/ を配り、4つに分けた1つ目（CI）
@@ -14,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { gameConfig, resolveFile, startChrome, settle, collectSnapshot, call } from './layout-check.mjs';
 import { SIZES, parseArgs, phoneSize, shardGames } from './layout-check-rules.mjs';
-import { findSave, chooseCut, buildSave, withLevel, staticSkipReason, judge, judgeTitle, titleSizes, titleSheet, summarize, formatMarkdown } from './end-check-rules.mjs';
+import { findSave, chooseCut, buildSave, buildSoloSave, withLevel, staticSkipReason, judge, judgeTitle, titleSizes, titleSheet, summarize, formatMarkdown } from './end-check-rules.mjs';
 import { listGames, publicDirOf } from './lib/games.mjs';
 import { startStaticServer } from './lib/static-server.mjs';
 
@@ -39,10 +41,10 @@ const NEXT_TEXT = '次へ|つぎへ|次の.+へ|結果|^断る$';   // 断る：
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function simulate(game, saved, level) {
+function simulate(game, saved, level, task = 'end-check') {
     return new Promise((done) => {
         const worker = new Worker(new URL('./end-check-sim.mjs', import.meta.url), {
-            workerData: { task: 'end-check', dir: join(publicDirOf(gamesDir, game), 'js'), saved, level },
+            workerData: { task, dir: join(publicDirOf(gamesDir, game), 'js'), saved, level },
             stdout: true,
             stderr: true
         });
@@ -114,7 +116,10 @@ async function checkGame(chrome, baseUrl, game, { out }) {
     const config = gameConfig(game);
     let title = null;   // 保存ありのタイトル画面の結果。保存を作れなければ、対象外にする
     const done = (status, reason = '') => ({ game, status, reason, title: title ?? { status: 'skip', reason: reason || '保存を作れない' }, ms: Date.now() - started });
-    const skip = staticSkipReason({ hasController: existsSync(join(publicDirOf(gamesDir, game), 'js', 'game-controller.js')), hasStart: !config.noStart });
+    const has = (file) => existsSync(join(publicDirOf(gamesDir, game), 'js', file));
+    const hasController = has('game-controller.js');
+    const solo = !hasController && has('session.js') && has(join('puzzles', 'registry.js'));
+    const skip = staticSkipReason({ hasController, hasSolo: solo, hasStart: !config.noStart });
     if (skip) return done('skip', skip);
 
     const size = SIZES[phoneSize(config.primary)];
@@ -220,7 +225,24 @@ async function checkGame(chrome, baseUrl, game, { out }) {
 
         let current = save.data;
         let over = false;
-        for (let round = 0; round < ROUNDS && !over && errors.length === 0; round++) {
+        if (solo) {
+            const { inputs, error } = await simulate(game, save.data, null, 'end-check-solo');
+            const { data, input, reason } = error ? { reason: `node で解き終えられない：${error}` } : buildSoloSave(save.data.setup, inputs);
+            if (!data) return done('skip', reason);
+            await open('__blank__');
+            await evaluate(`localStorage.setItem(${key}, ${JSON.stringify(JSON.stringify(data))})`);
+            await open('');
+            if (!await waitFor(() => evaluate(clickExpr(RESUME, '続きから')), 5000)) {
+                return errors.length > 0 ? done('fail', errors.join(' / ')) : done('skip', '「続きから」のボタンが出ない');
+            }
+            // 画面が保存の局面になってから、最後の入力を入れる（window.__app は puzzle-kit の main.js が出す、確かめるための口）
+            if (!await waitFor(() => evaluate(`window.__app?.play?.session?.commands?.length === ${data.commands.length}`), 5000)) {
+                return errors.length > 0 ? done('fail', errors.join(' / ')) : done('skip', '保存の局面から始まらない');
+            }
+            await evaluate(`window.__app.onInput(${JSON.stringify(input)})`);
+            over = Boolean(await waitFor(async () => await read() === null || await finalShown(), 5000));
+        }
+        for (let round = 0; !solo && round < ROUNDS && !over && errors.length === 0; round++) {
             const { data, reason } = await prepare(game, current, { shortest: round > 0, spectate: Boolean(config.hints.endSpectate) });
             if (!data) return done('skip', reason);
             // ゲームの画面を離れてから書く（開いたままだと、ゲームが上書きする）
