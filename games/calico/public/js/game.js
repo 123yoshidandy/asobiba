@@ -175,17 +175,20 @@ export default class Game {
         const tileId = this.market[market];
         p.hand.push(tileId);
         this.market[market] = null;
-        this.emit({ type: 'take', seat, market, tile: tileId });
+        let discarded = null;
         if (this.solo) {
             // 山からいちばん遠い（番号の大きい）残りを捨て、残りを遠い側へ寄せて、山の側から補う
             const far = this.market.findLastIndex(t => t != null);
             if (far >= 0) {
-                this.discarded.push(this.market[far]);
+                discarded = this.market[far];
+                this.discarded.push(discarded);
                 this.market[far] = null;
             }
             const kept = this.market.filter(t => t != null);
             this.market = [...Array(MARKET_SIZE - kept.length).fill(null), ...kept];
         }
+        this.emit({ type: 'take', seat, market, tile: tileId, ...(discarded === null ? {} : { discarded }) });
+        if (discarded !== null) this.log(`${tileName(discarded)}を捨てました`);
         for (let i = MARKET_SIZE - 1; i >= 0; i--) {
             if (this.market[i] == null && this.bag.length) this.market[i] = this.bag.shift();
         }

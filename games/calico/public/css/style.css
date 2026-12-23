@@ -422,3 +422,10 @@ dialog h2:focus-visible { outline: none; }
 .btn.end-btn { flex: none; min-width: 0; height: 34px; padding: 0 8px; border-radius: 9px; font-size: 13px; white-space: nowrap; }
 .bar:has(> .end-btn:not([hidden])) { gap: 4px; }
 .bar:has(> .end-btn:not([hidden])) > #hint { display: none; }
+
+/* ほかの人の手（自分の盤の左下。押すと、その人のキルトを開く） */
+.recent { position: absolute; left: 4px; bottom: 2px; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; max-width: 60%; }
+.recent[hidden] { display: none; }
+.recent button { max-width: 100%; min-height: 24px; padding: 1px 8px; border: none; border-radius: 7px; background: rgba(255, 255, 255, .88); color: var(--plum-deep); font: inherit; font-size: 11px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.goals-cats { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 8px; }
+.tie-note { margin: 0 0 6px; font-size: 13px; font-weight: 800; }

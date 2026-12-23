@@ -83,6 +83,7 @@
             <div id="board-wrap" class="board-wrap">
                 <svg id="board" class="board" aria-label="キルト"></svg>
                 <div id="board-label" class="board-label" hidden></div>
+                <div id="recent" class="recent" aria-label="ほかの人の手" hidden></div>
             </div>
             <div id="note" class="note"></div>
             <div class="tiles-row">
@@ -103,7 +104,11 @@
     <dialog id="goals" class="sheet">
         <h2 tabindex="-1" autofocus>目標タイルを3枚</h2>
         <div id="goals-body" class="goals-body"></div>
-        <div class="buttons"><button id="goals-ok" class="btn primary" disabled>決定</button></div>
+        <div class="buttons">
+            <button id="goals-home" type="button" class="btn secondary">ホーム</button>
+            <button id="goals-hint" type="button" class="btn secondary">ヒント</button>
+            <button id="goals-ok" class="btn primary" disabled>決定</button>
+        </div>
     </dialog>
 
     <!-- 猫 -->
