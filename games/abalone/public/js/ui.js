@@ -9,9 +9,9 @@
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { createGameView } from './game-view.js';
 import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
-import { createState, lineAxis, STEP, SIZE, BLACK, WHITE, LAYOUTS } from './rules.js';
+import { createState, examineMove, lineAxis, STEP, SIZE, BLACK, WHITE, LAYOUTS } from './rules.js';
 import { normalizeLevel } from './cpu-player.js';
-import Game, { COLOR_NAMES, PLAYERS } from './game.js';
+import Game, { COLOR_NAMES, PLAYERS, errorMessage } from './game.js';
 import * as art from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
 import * as Motion from './motion/motion.js';
@@ -256,6 +256,7 @@ class UI {
         this.resultShown = view.over;
         this.selection = [];
         this.hintMove = null;
+        this.nudge = null;
         this.marbles.forEach(g => g.remove());
         this.marbles.clear();
         this.seenSeq = view.eventSeq;
@@ -339,9 +340,17 @@ class UI {
         const v = this.view;
         $('turn-info').textContent = v.over ? `${this.nameOf(v.winner)}の勝ち`
             : !this.myTurn ? `${this.nameOf(v.current)}の番`
-            : this.selection.length ? '矢印で動かす' : '玉を選ぶ（3個まで）';
+            : this.selection.length ? '矢印で動かす' : this.pushedOffNote() ?? '玉を選ぶ（3個まで）';
         $('clear').hidden = !this.selection.length;
         $('hint').disabled = !this.myTurn;
+    }
+
+    // 相手の直前の手で落とされた玉の知らせ（なければ null）
+    pushedOffNote() {
+        const last = [...this.view.events].reverse().find(e => e.type === 'move');
+        if (!last || last.seat === this.view.seat) return null;
+        const out = last.pushed.filter(([, to]) => to === -1).length;
+        return out ? `${out}個押し出されました。玉を選ぶ` : null;
     }
 
     panelHtml(p, still) {
@@ -432,6 +441,10 @@ class UI {
                 const [x, y] = art.cellXY(this.toView(to));
                 art.el('circle', { class: 'last', cx: x, cy: y, r: art.R_MARBLE + 3 }, L.marks);
             });
+            last.pushed.filter(([, to]) => to !== -1).forEach(([, to]) => {
+                const [x, y] = art.cellXY(this.toView(to));
+                art.el('circle', { class: 'last-pushed', cx: x, cy: y, r: art.R_MARBLE + 3 }, L.marks);
+            });
         }
         if (!this.myTurn) return;
         const sel = this.selection;
@@ -452,7 +465,7 @@ class UI {
             const inline = axis === -1 || axis === m.dir % 3;
             const dist = inline ? ((sel.length - 1) / 2 + 1) * art.S : art.S * 0.95;
             const arrow = art.drawArrow(L.arrows, cx + dx * dist, cy + dy * dist, m.dir, m.push, vd);
-            if (this.hintMove?.dir === m.dir) arrow.classList.add('recommended');
+            if (this.hintMove?.dir === m.dir || this.nudge?.includes(m.dir)) arrow.classList.add('recommended');
         });
     }
 
@@ -463,6 +476,9 @@ class UI {
         const v = this.view;
         const sel = this.selection;
         const mine = v.board[c] === this.myColor;
+        this.nudge = null;
+        // 選んだ玉の隣を押したら、その向きに動かせるかを知らせる（選択はそのまま）
+        if (!mine && sel.length && this.explainMove(c)) return;
         if (mine) music.play(sel.includes(c) && sel.length === 1 ? 'cancel' : 'select');
         else if (sel.length) music.play('cancel');
         if (!mine) {
@@ -476,9 +492,35 @@ class UI {
             const joined = [...sel, c];
             if (joined.length <= 3 && lineAxis(joined) !== null) this.selection = joined;
             else if (sel.length === 1 && this.middle(sel[0], c) !== -1) this.selection = [sel[0], this.middle(sel[0], c), c];
-            else this.selection = [c];
+            else {
+                if (sel.length >= 2) this.toast('選べるのは、一列に並んだ3個までです');
+                this.selection = [c];
+            }
         }
         this.render();
+    }
+
+    // 押したマス c が選んだ玉の隣なら true。動かせる向きは矢印を光らせ、どの向きもだめなら理由を出す
+    explainMove(c) {
+        const sel = this.selection;
+        const axis = lineAxis(sel);
+        const dirs = [0, 1, 2, 3, 4, 5].filter(d => sel.some(s => STEP[s][d] === c));
+        if (!dirs.length) return false;
+        // 列の向きを先に見る（押し出しの理由を出すため）
+        dirs.sort((a, b) => Number(b % 3 === axis) - Number(a % 3 === axis));
+        const state = { board: this.view.board, current: this.myColor };
+        const tried = dirs.map(d => ({ d, error: examineMove(state, sel, d).error }));
+        const ok = tried.filter(t => !t.error).map(t => t.d);
+        if (ok.length) {
+            this.nudge = ok;
+            music.play('select');
+            this.toast('光る矢印を押すと動きます');
+        } else {
+            music.play('error');
+            this.toast(errorMessage(tried[0].error));
+        }
+        this.render();
+        return true;
     }
 
     // 効果音：前の更新からのできごとを見て、1回の更新に1つだけ鳴らす
@@ -510,6 +552,7 @@ class UI {
         if (!this.myTurn || !this.selection.length) return;
         const cells = this.selection.slice().sort((a, b) => a - b);
         this.selection = [];
+        this.nudge = null;
         this.controller.send({ type: 'move', cells, dir });
     }
 
