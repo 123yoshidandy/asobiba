@@ -184,6 +184,7 @@ export default class UI {
         this.setPlayerCount(setup.count, setup.seats);
         this.setGameMode(setup.mode ?? 'classic');
         $('resume').classList.toggle('hidden', !peekSavedGame());
+        $('start-local').classList.toggle('primary', $('resume').classList.contains('hidden')); // 途中の対局があるときは「続きから」が主
         this.showScreen('setup');
     }
 

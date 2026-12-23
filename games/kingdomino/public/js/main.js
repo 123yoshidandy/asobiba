@@ -118,6 +118,7 @@ function renderTitle() {
     for (const b of document.querySelectorAll('#level-select button')) b.classList.toggle('on', b.dataset.value === app.settings.level);
     for (const b of document.querySelectorAll('#rule-select button')) b.classList.toggle('on', !!app.settings.rules[b.dataset.rule]);
     $('#resume-button').hidden = !LocalGameController.peekSaved();
+    $('#start-button').className = $('#resume-button').hidden ? 'btn btn-primary' : 'btn btn-secondary'; // 途中の対局があるときは「続きから」が主
     $('#online-button').hidden = !online.available;
 }
 

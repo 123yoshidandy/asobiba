@@ -65,6 +65,7 @@ function renderTitle() {
     }
     $('#level-desc').textContent = describe(configOf(app.settings.level));
     $('#resume-button').hidden = !LocalGameController.peekSaved();
+    $('#start-button').className = $('#resume-button').hidden ? 'btn btn-primary' : 'btn btn-secondary'; // 途中の対局があるときは「続きから」が主
     $('#online-button').hidden = !online.available;
     renderTitleArt();
 }
