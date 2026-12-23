@@ -344,6 +344,12 @@ dialog h2:focus-visible { outline: none; }
 .score-table td small { color: var(--muted); font-size: 11px; }
 .score-table .cards-row td { padding: 0 3px 6px; border-bottom: 1px solid var(--panel-line); }
 .score-table .cards-row .tableau { height: auto; justify-content: flex-start; }
+.score-table h3 { margin: 10px 0 2px; font-size: 14px; text-align: center; }
+.tie-note { margin: 6px 0 0; font-size: 13px; text-align: center; }
+#log-round { flex: 0 1 auto; min-height: 0; max-height: 45dvh; }
+#log-round:empty { display: none; }
+#log-round h3 { margin-top: 0; }
+.op-next { flex: none; padding: 0 4px; border: 1px solid var(--gold); border-radius: 6px; color: var(--gold); font-size: 10px; line-height: 14px; white-space: nowrap; }
 
 .log-list { margin: 0; padding: 0 4px 0 1.6em; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; font-size: 13px; line-height: 1.6; }
 
