@@ -285,7 +285,7 @@ describe('リアルタイムモード', () => {
             for (let i = 0; i < 20000 && isCpuTurn(game); i++) runCpuStep(game);
             expect(game.phase).toBe('end');
             expect(game.points(game.result.winnerId)).toBeGreaterThanOrEqual(10);
-            const copy = Game.replay(list, { seed, mode: 'realtime' }, game.commands);
+            const copy = Game.replay(list, { seed, mode: 'realtime', rules: 2 }, game.commands);
             expect(copy.result).toEqual(game.result);
             expect(copy.events).toEqual(game.events);
         }

@@ -659,7 +659,7 @@ describe('CPU', () => {
         { cards: cardsOf({ [C.charmander]: 4, [C.charmeleon]: 2, [C['mega-charizard-y-ex']]: 3, [C.growlithe]: 4, [C.arcanine]: 2, [C.guy]: 2, [FIRE]: 10 }) }
     ];
     const players = PLAYERS.map(player => ({ ...player, isCPU: true }));
-    const options = seed => ({ seed, decks: decks.map(deck => expandDeck(deck)) });
+    const options = seed => ({ seed, rules: 2, decks: decks.map(deck => expandDeck(deck)) });
 
     function playOut(seed) {
         const game = new Game(players, options(seed));

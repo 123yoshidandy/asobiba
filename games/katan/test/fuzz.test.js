@@ -49,7 +49,7 @@ describe('断られた操作', () => {
                 }
                 runCpuStep(game);
             }
-            const copy = Game.replay(players, { seed, mode }, game.commands);
+            const copy = Game.replay(players, { seed, mode, rules: 2 }, game.commands);
             expect(snapshot(copy)).toBe(snapshot(game));
         }
     });
