@@ -226,6 +226,7 @@ button {
 .card.big { --w: 72px; }
 .card.tiny .emblem { display: none; }
 .card.pick { cursor: pointer; box-shadow: 0 0 0 3px var(--danger), 0 0 14px 2px rgba(200, 67, 58, .7); animation: pulse 1.2s ease-in-out infinite; }
+.card.pick.armed { box-shadow: 0 0 0 4px #fff, 0 0 14px 4px var(--danger); animation: none; transform: translateY(-4px); }
 .card.picked { box-shadow: 0 0 0 3px var(--gold), 0 0 12px 2px rgba(233, 185, 73, .7); transform: translateY(-4px); }
 @keyframes pulse { 50% { box-shadow: 0 0 0 3px rgba(200, 67, 58, .5), 0 0 4px 0 rgba(200, 67, 58, .3); } }
 
