@@ -956,6 +956,72 @@ button.primary {
     z-index: 20;
 }
 
+/* サプライで選んだ札の帯。場札の帯の上に重ねる */
+#play-area {
+    position: relative;
+}
+
+.buy-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 100%;
+    padding: 4px var(--safe-right, 12px) 4px var(--safe-left, 12px);
+    background: #16382a;
+    border-top: 1px solid var(--panel-border);
+}
+
+.buy-bar-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.buy-bar-name {
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.buy-bar-note {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    font-size: 11px;
+    line-height: 1.35;
+}
+
+.buy-bar-note.blocked {
+    color: #ffd36b;
+    font-weight: 700;
+}
+
+.buy-bar button {
+    flex: none;
+    height: 40px;
+    margin: 0;
+}
+
+.buy-bar-buy {
+    min-width: 72px;
+}
+
+.buy-bar-close {
+    width: 36px;
+    padding: 0;
+}
+
+#supply-piles .selected {
+    outline: 3px solid #fff;
+    outline-offset: -1px;
+}
+
 #play-area h2 {
     flex: none;
     margin: 0;

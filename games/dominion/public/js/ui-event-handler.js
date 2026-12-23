@@ -22,8 +22,29 @@ export function unplayableReason(view, card) {
         if (card.isType(CARD_TYPES.NIGHT)) return '夜のカードは、購入の後の夜フェーズにプレイします';
         return 'このカードはプレイしません（長押しで説明）';
     }
-    if (view.phase === 'buy') return 'サプライのカードをタップして購入します';
+    if (view.phase === 'buy') return 'サプライのカードを2回タップして購入します';
     if (view.phase === 'night') return '夜フェーズには、夜のカードだけプレイできます';
+    return null;
+}
+
+// サプライの札（kind: 'card'）やイベントなど（'landscape'）を、今は買えない理由。買えるときは null
+export function purchaseBlockReason(view, { kind, id }) {
+    if (view.prompt && !view.prompt.waiting) return '先に選択に答えてください';
+    if (!view.isMyTurn) return '自分の番に買えます';
+    if (view.phase === 'action') return '「購入へ」を押すと買えます';
+    if (view.phase !== 'buy') return '今は買えません';
+    const landscape = kind === 'landscape' ? view.landscapes?.find(item => item.id === id) : null;
+    if (kind === 'card') {
+        if ((view.supply[id] ?? 0) <= 0) return '売り切れです';
+        if (view.missionTurn) return '伝道のターンは、カードを買えません';
+    } else if (view.me.projects?.includes(id)) {
+        return 'もう置いてあります';
+    }
+    if (view.me.buys <= 0) return '購入回数がありません';
+    const cost = landscape ? landscape.cost : view.costs?.[id] ?? ALL_CARDS[id.toUpperCase()].cost;
+    const short = cost - (view.me.coins - (view.me.debt ?? 0));
+    if (short > 0) return view.me.debt > 0 ? `コインがあと${short}足りません（負債の返済分を含む）` : `コインがあと${short}足りません`;
+    if (kind === 'card' && (view.me.potions ?? 0) < (view.potionCosts?.[id] ?? 0)) return 'ポーションが足りません';
     return null;
 }
 
