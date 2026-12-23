@@ -1312,5 +1312,25 @@ describe('同時の操作でのやり直し（#251）', () => {
         await a.send('pick');
         expect(a.last('error')?.code).toBe('busy');
         expect(waits).toBe(7);
+
+describe('ロビーで切断したままの人の席を外す（#255 S-6）', () => {
+    it('猶予がたった人だけを外せて、その人が token で戻ろうとすると理由が返る。名前を付ければ入り直せる', async () => {
+        const server = createTestServer(turnGame);
+        const [a, b] = await server.createRoom(['A', 'B']);
+        const { roomCode } = a.last('joined');
+        const { token } = b.last('joined');
+        await b.disconnect();
+        server.clock.now += 29_999;
+        await a.send('removeCpu', { seat: 1 });
+        expect(a.last('error').message).toBe('外せるのは CPU だけです');
+        server.clock.now += 1;
+        await a.send('removeCpu', { seat: 1 });
+        expect(a.last('lobby').players.map(player => player.name)).toEqual(['A']);
+
+        const back = server.connect();
+        await back.send('join', { roomCode, token });
+        expect(back.last('error').code).toBe('removed');
+        await back.send('join', { roomCode, token, name: 'B' });
+        expect(back.last('joined').seat).toBe(1);
     });
 });

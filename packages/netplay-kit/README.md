@@ -226,7 +226,7 @@ export default {
 | `leave` | 部屋を出る |
 | `ping` `{ clientTime, version? }` | 接続の生存確認（期限のあるゲームでは、期限も確かめる）。`version`（端末が最後に受け取った部屋の版）より部屋が新しければ、今の `lobby` と `state` を送り直す |
 | `start` / `ready` `{ ready }` / `backToLobby` | 開始・再戦の準備・ロビーに戻る |
-| `setSettings` `{ settings }` / `addCpu` / `removeCpu` `{ seat }` | ロビーの操作（ホストだけ） |
+| `setSettings` `{ settings }` / `addCpu` / `removeCpu` `{ seat }` | ロビーの操作（ホストだけ）。`removeCpu` は、切断から `disconnectGraceMs` がたった人の席も外せる（1.30.0。外された人が token だけで `join` すると `removed`。名前を付ければ、新しい参加として入れる） |
 | `setGame` `{ game }` | 部屋のゲームを変える（ホストだけ。ロビー・対戦後） |
 | `stamp` `{ stamp }` | スタンプを全員（観戦者も）に送る（保存しない） |
 | `takeoverSeat` `{ seat }` | 切断したまま戻らない席を CPU に替える（1.23.0。部屋にいる参加者なら誰でも。「切断した席」の節） |
