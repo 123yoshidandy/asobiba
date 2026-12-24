@@ -160,3 +160,26 @@ describe('ヒントの理由', () => {
         }
     });
 });
+
+describe('なぞりの入力', () => {
+    const puzzle = generate(2, 'easy');
+    const free = puzzle.grid.map((g, i) => (g === 0 ? i : -1)).filter(i => i >= 0);
+    const hinted = puzzle.grid.findIndex(g => g !== 0);
+
+    it('何マスかを1つの入力で書く・消す（1マスずつの形も通る）', () => {
+        const start = fillomino.initialState(puzzle);
+        const cells = free.slice(0, 3);
+        const drawn = fillomino.applyInput(puzzle, start, { type: 'set', cells, value: 2 });
+        expect(cells.map(c => drawn.cells[c])).toEqual([2, 2, 2]);
+        const one = cells.reduce((s, cell) => fillomino.applyInput(puzzle, s, { type: 'set', cell, value: 2 }), start);
+        expect(one).toEqual(drawn);
+        expect(fillomino.applyInput(puzzle, drawn, { type: 'set', cells, value: 0 })).toEqual(start);
+    });
+
+    it('ヒントのマス・範囲の外が混じる入力と、何も変わらない入力は無視する', () => {
+        const start = fillomino.initialState(puzzle);
+        for (const cells of [[free[0], hinted], [free[0], -1], []]) {
+            expect(fillomino.applyInput(puzzle, start, { type: 'set', cells, value: 2 })).toBe(start);
+        }
+    });
+});

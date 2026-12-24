@@ -1,6 +1,7 @@
 /**
  * フィルオミノの画面
  * 下の数字ボタンで書き込む数字（筆）を選び、マスを押すとその数字が入る。同じ数字のマスをもう一度押すと消える。なぞると続けて書ける
+ * なぞりで書くのは空きのマスだけ、消すのは始めのマスと同じ数字だけ。指を離したときに1つの入力として送る（なぞる間は盤に仮に出す）
  * 色だけで区別しない：ヒントの数字は太い黒、自分で入れた数字は細い色つき、大きさがそろったかたまりは薄く色づけ、まちがいは赤い破線の枠と「！」、ヒントは太い枠
  * 数字の変わる境目には太い線を引く
  */
@@ -41,8 +42,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let decoration = {};
     let selected = -1;
     let brush = 1;
-    let paintValue = null;
-    let at = null; // なぞっている指の位置
+    let stroke = null; // 押している途中 { pointer, value, target（なぞりで書き換える、いまの数字）, cells, at（指の位置） }
     let prevCells = null;
     let wasSolved = false;
 
@@ -117,7 +117,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     });
 
     const paint = () => {
-        const cells = state.cells;
+        const cells = state.cells.slice();
+        stroke?.cells.forEach(cell => { cells[cell] = stroke.value; });
         const errors = new Set(decoration.errors ?? []);
         const lit = new Set(decoration.highlight ?? []);
         const { comp, sizes, values } = components(size, cells);
@@ -141,11 +142,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         root.classList.toggle('solved', solvedNow);
     };
 
-    const put = (cell, value) => {
-        if (readOnly || decoration.solved || cell < 0 || grid[cell] !== 0) return;
-        if (state.cells[cell] !== value) onInput({ type: 'set', cell, value });
-    };
-
     // 画面の座標から、マスの番号を求める（範囲の外は -1）
     const cellFromPoint = (clientX, clientY) => {
         const rect = board.getBoundingClientRect();
@@ -162,44 +158,59 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     };
 
     board.addEventListener('pointerdown', (event) => {
-        if (readOnly || event.button > 0) return;
+        // 2本目の指は受け付けない
+        if (readOnly || decoration.solved || event.button > 0 || (stroke && !event.isPrimary)) return;
         const cell = cellFromPoint(event.clientX, event.clientY);
         if (cell < 0) return;
         event.preventDefault();
         selected = cell;
-        at = positionOf(event);
         // 筆と同じ数字のマスを押したときは消す。ヒントのマスから始めたときは、筆の数字で続ける
-        paintValue = brush === 0 || (grid[cell] === 0 && state.cells[cell] === brush) ? 0 : brush;
+        const value = brush === 0 || (grid[cell] === 0 && state.cells[cell] === brush) ? 0 : brush;
+        // 押したマスは置き換える。なぞった先は、書くなら空きだけ、消すなら始めと同じ数字だけ
+        const cells = grid[cell] === 0 && state.cells[cell] !== value ? [cell] : [];
+        stroke = { pointer: event.pointerId, value, target: value === 0 ? state.cells[cell] : 0, cells, at: positionOf(event) };
         try { board.setPointerCapture(event.pointerId); } catch { /* なくてもよい */ }
-        put(cell, paintValue);
         paint();
     });
     board.addEventListener('pointermove', (event) => {
-        if (readOnly || paintValue === null) return;
+        if (!stroke || event.pointerId !== stroke.pointer) return;
         // 速くなぞっても抜けないように、前の位置からの間で通ったマスを順にたどる（まとめて届く途中の位置も使う）
         const points = event.getCoalescedEvents?.() ?? [];
         let changed = false;
         for (const point of points.length ? points : [event]) {
             const to = positionOf(point);
-            for (const [x, y] of cellsBetween(...at, ...to)) {
+            for (const [x, y] of cellsBetween(...stroke.at, ...to)) {
                 if (x < 0 || y < 0 || x >= size || y >= size) continue;
                 selected = y * size + x;
-                put(selected, paintValue);
                 changed = true;
+                if (grid[selected] !== 0 || state.cells[selected] !== stroke.target || stroke.target === stroke.value) continue;
+                if (!stroke.cells.includes(selected)) stroke.cells.push(selected);
             }
-            at = to;
+            stroke.at = to;
         }
         if (changed) paint();
     });
-    const endPaint = () => { paintValue = null; };
-    board.addEventListener('pointerup', endPaint);
-    board.addEventListener('pointercancel', endPaint);
+    board.addEventListener('pointerup', (event) => {
+        if (!stroke || event.pointerId !== stroke.pointer) return;
+        const { value } = stroke;
+        const cells = stroke.cells.filter(cell => state.cells[cell] !== value);
+        stroke = null;
+        if (cells.length === 1) onInput({ type: 'set', cell: cells[0], value });
+        else if (cells.length) onInput({ type: 'set', cells, value });
+        paint();
+    });
+    board.addEventListener('pointercancel', (event) => {
+        if (!stroke || event.pointerId !== stroke.pointer) return;
+        stroke = null;
+        paint();
+    });
 
     paint();
     return {
         update(nextState, options = {}) {
             state = nextState;
             decoration = options;
+            if (options.solved) stroke = null;
             if (options.highlight?.length) selected = options.highlight[0];
             if (options.errors?.length) note.textContent = `！のマスのかたまりは、いまの時点でまちがいです（${errorReason(puzzle, state)}）`;
             else note.textContent = LEGEND;
