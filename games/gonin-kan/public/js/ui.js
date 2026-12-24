@@ -61,6 +61,8 @@ export default class UI {
         this.queue = [];        // まだ再生していないイベント
         this.timer = null;
         this.paused = false;    // ラウンドの結果を見ている間は、再生を止める
+        this.held = false;      // 遊び方・履歴を開いている間は、再生と CPU を止める（端末内の対戦だけ）
+        this.lastTrick = null;  // 画面で流し終えた、直前のトリック（出した札と取った人）
         this.lastSeq = 0;
         this.picked = null;     // 出すために選んだ札
         this.jokerSuit = null;  // ジョーカーで始めるときに選んだマーク
@@ -136,11 +138,14 @@ export default class UI {
         this.resetPicks();
         this.queue = [];
         this.paused = false;
+        this.held = false;
         this.couldAct = false;
         this.display = null;
         this.view = this.controller.getView();
         this.lastSeq = this.view.events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は再生しない
         this.display = this.fromView(this.view);
+        const done = this.view.history.at(-1);
+        this.lastTrick = done ? { plays: done.plays, winner: done.winner } : null;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         this.render();
@@ -170,9 +175,11 @@ export default class UI {
         this.controller?.stop();
         this.controller = null;
         this.lastRound = null;
+        this.lastTrick = null;
+        this.held = false;
         clearTimeout(this.timer);
         this.timer = null;
-        ['#round-result', '#result', '#log-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
+        ['#help', '#round-result', '#result', '#log-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
     // ---- 固定の部品 ----
@@ -219,8 +226,15 @@ export default class UI {
         $('#result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
         $('#home').addEventListener('click', () => this.goHome());
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
-        $('#open-help-game').addEventListener('click', () => $('#help').showModal());
-        $('#open-log').addEventListener('click', () => this.showLog());
+        $('#open-help-game').addEventListener('click', () => {
+            $('#help').showModal();
+            this.updatePause();
+        });
+        $('#open-log').addEventListener('click', () => {
+            this.showLog();
+            this.updatePause();
+        });
+        ['#help', '#log-dialog'].forEach(id => $(id).addEventListener('close', () => this.updatePause()));
         // 「次へ」でも、Esc や「戻る」でも、窓が閉じたら1回だけ先へ進める
         $('#next-round').addEventListener('click', () => $('#round-result').close());
         $('#round-result').addEventListener('close', () => {
@@ -335,6 +349,23 @@ export default class UI {
 
     // ---- 再生 ----
 
+    // 端末内の対戦：遊び方・履歴を開いている間は、再生と CPU を止め、閉じたら続きから進める（オンラインは止めない）
+    updatePause() {
+        const controller = this.controller;
+        const held = Boolean(controller) && !controller.isOnline && ($('#help').open || $('#log-dialog').open);
+        if (held === this.held) return;
+        this.held = held;
+        if (held) {
+            clearTimeout(this.timer);
+            this.timer = null;
+            controller.pause();
+            return;
+        }
+        if (!controller) return;
+        controller.resume();
+        if (!this.paused && this.timer === null) this.pump();
+    }
+
     onUpdate() {
         if (!this.controller) return;
         this.view = this.controller.getView();
@@ -343,13 +374,13 @@ export default class UI {
         const fresh = this.view.events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = this.view.events.at(-1)?.seq ?? this.lastSeq;
         this.queue.push(...fresh);
-        if (this.timer === null && !this.paused) this.pump();
+        if (this.timer === null && !this.paused && !this.held) this.pump();
     }
 
     // イベントを1つ再生し、間を置いて次へ。なくなったらビューにそろえる
     pump() {
         this.timer = null;
-        if (!this.controller || this.paused) return;
+        if (!this.controller || this.paused || this.held) return;
         if (this.queue.length === 0) {
             this.display = this.fromView(this.view);
             this.render();
@@ -393,6 +424,7 @@ export default class UI {
         case 'deal':
             this.display = this.withState(event, { hand: event.hand, youKankei: event.youKankei, partner: event.partner });
             this.resetPicks();
+            this.lastTrick = null;
             this.render();
             this.dealIn();
             this.banner(`第${event.state.round}ラウンド　切り札 ${suitWord(event.state.trump)}`);
@@ -419,6 +451,7 @@ export default class UI {
             // 5枚を見せたまま、取る札を光らせる。続けて取った人へ集める
             this.display.winner = event.cards.find(t => t.seat === event.winner).card;
             this.renderCenter();
+            this.lastTrick = { plays: event.cards, winner: event.winner };
             this.queue.unshift({ type: 'sweep', winner: event.winner, state: event.state });
             return STEP_MS.trick;
         case 'sweep': {
@@ -692,7 +725,21 @@ export default class UI {
 
     // ---- ダイアログ ----
 
+    // 直前のトリック：だれが何を出して、だれが取ったか（出された札だけ。関係は出さない）
+    lastTrickHtml() {
+        const trick = this.lastTrick;
+        if (!trick) return '';
+        const slots = trick.plays.map((t, i) => `<div class="slot">
+            ${cardHtml(t.card, { cls: t.seat === trick.winner ? 'winning' : '' })}
+            <span class="slot-name">${escapeHtml(this.nameOf(t.seat))}</span>
+            ${i === 0 && t.card === JOKER ? `<span class="slot-suit">${suitIcon(t.suit)}</span>` : ''}
+        </div>`).join('');
+        return `<h3>前のトリック</h3><div class="trick">${slots}</div>
+            <p class="note"><b>${escapeHtml(this.nameOf(trick.winner))}</b>が取りました</p>`;
+    }
+
     showLog() {
+        $('#last-trick').innerHTML = this.lastTrickHtml();
         const logs = this.view?.logs ?? [];
         $('#log').innerHTML = logs.map(text => `<li class="${/^第\d+ラウンド/.test(text) ? 'head' : ''}">${escapeHtml(text)}</li>`).join('');
         $('#log-dialog').showModal();
@@ -712,9 +759,13 @@ export default class UI {
                 <span class="r-plus ${event.added[seat] < 0 ? 'minus' : ''}">${event.added[seat] > 0 ? '+' : ''}${event.added[seat]}</span>
                 <b class="r-score">${event.scores[seat]}</b></li>`;
         }).join('');
-        const bonus = event.skunk ? '（スコンク）' : event.reverse ? '（逆スコンク）' : '';
-        $('#round-note').innerHTML = `関係は点札 ${event.side}/${FACES_TOTAL}枚（${WIN_FACES}枚で勝ち）。<b>関係の${event.win ? '勝ち' : '負け'}${bonus}</b>`;
+        $('#round-note').innerHTML = this.roundNoteHtml(event);
         $('#round-result').showModal();
+    }
+
+    roundNoteHtml(event, who = '') {
+        const bonus = event.skunk ? '（スコンク）' : event.reverse ? '（逆スコンク）' : '';
+        return `関係${who}は点札 ${event.side}/${FACES_TOTAL}枚（${WIN_FACES}枚で勝ち）。<b>関係の${event.win ? '勝ち' : '負け'}${bonus}</b>`;
     }
 
     // ローカル対戦（人1人と CPU）の結果を、ログインしている人の記録に送る。オンライン対戦はサーバーが記録する
@@ -736,10 +787,14 @@ export default class UI {
         const you = this.view.you;
         const youWon = winners.includes(you);
         $('#result-title').textContent = youWon ? (winners.length > 1 ? (winners.length === players.length ? '引き分け' : '同点で勝ち') : 'あなたの勝ち') : `${winners.map(id => players[id].name).join('と')}の勝ち`;
+        // 最後の回は、ラウンドの結果の窓を出さないので、ここに同じ文を添える
+        const last = this.lastRound ?? this.view.events.filter(e => e.type === 'roundEnd').at(-1);
+        $('#result-note').innerHTML = last
+            ? this.roundNoteHtml(last, `（${last.kankei.map(seat => escapeHtml(players[seat].name)).join('・')}）`) : '';
         const order = [...players.keys()].sort((a, b) => scores[b] - scores[a]);
         $('#result-list').innerHTML = order.map(seat => `<li class="${winners.includes(seat) ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
             <span class="r-name">${escapeHtml(players[seat].name)}</span>
-            ${this.lastRound?.added !== undefined ? `<span class="r-plus${this.lastRound?.added?.[seat] < 0 ? ' minus' : ''}">最後 ${this.lastRound.added[seat] > 0 ? '+' : ''}${this.lastRound.added[seat]}</span>` : ''}<b class="r-score">${scores[seat]}</b></li>`).join('');
+            ${last ? `<span class="r-plus${last.added[seat] < 0 ? ' minus' : ''}">最後 ${last.added[seat] > 0 ? '+' : ''}${last.added[seat]}</span>` : ''}<b class="r-score">${scores[seat]}</b></li>`).join('');
         $('#result').showModal();
     }
 
