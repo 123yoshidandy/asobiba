@@ -448,3 +448,14 @@ dialog h2:focus-visible { outline: none; }
 .s-total { font-size: 12px; font-weight: 800; color: var(--muted); white-space: nowrap; }
 .s-total b { color: var(--text); font-size: 14px; }
 .s-total .took b { color: var(--gold); }
+
+/* 上・左・右の席の「ビッド」と「取」を枠の中に収める（ペア戦・個人戦共通） */
+.seat { padding-left: 4px; padding-right: 4px; }
+.seat .s-score { gap: 3px; }
+.seat .bidtag { min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 0 3px; font-size: 11px; }
+.seat .took { flex: none; font-size: 11px; }
+@media (orientation: landscape) and (max-height: 500px) {
+    .seat { width: 100px; }
+    .seat-top { left: calc(50% - 50px); }
+    .team { width: min(110px, calc((100cqw - 100px) / 2 - 4px)); }
+}
