@@ -4,13 +4,22 @@
  * 協力（options.coop）では、players・you・current・winner は側（0 がふたり）で、席の情報は coop に入れる
  */
 
-import { legalMoves, colorOf, countStones, HOLE } from './rules.js';
+import { colorOf, countStones, HOLE } from './rules.js';
+import { anywhereSquares, cornersOf, colorValue, shieldsOf } from './special.js';
 
 // 置けないマスを押したときの知らせ。hidden（目隠し）では、石があるかどうかを言わない
 export function blockedReason(view, sq, { hidden = false } = {}) {
     if (view.board[sq] === HOLE) return 'そこは穴です';
     if (view.board[sq] && !hidden) return 'そこには石があります';
     return '相手の石をはさめるマスに置けます';
+}
+
+function cardSquares(game) {
+    if (!game.canUseCard()) return [];
+    const card = game.cards[game.current];
+    if (card === 'anywhere') return anywhereSquares(game.board, game.size);
+    const moves = game.moves(game.current);
+    return card === 'skip' ? moves.filter(sq => !cornersOf(game.size).includes(sq)) : moves;
 }
 
 export function createGameView(game, seat, { since = 0 } = {}) {
@@ -33,14 +42,25 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         } : {}),
         size: game.size ?? 8,
         misere: Boolean(game.misere),
-        board: [...game.board],
+        board: game.board.map(colorValue),
+        // 特別な手（使わない対局は入れない）：札・使ったか・いま使えるか・好きな所で置けるマス、返されない石の場所
+        ...(game.cards ? {
+            shields: shieldsOf(game.board),
+            special: {
+                cards: [...game.cards],
+                used: [...game.cardUsed],
+                usable: myTurn && game.canUseCard(game.sideOf(seat)),
+                // 札を使うときに置けるマス（返されない石は、ふつうに置けるマスと同じ）
+                squares: cardSquares(game)
+            }
+        } : {}),
         current: game.current,
         blackSeat: game.blackSeat ?? 0,
         phase: game.phase,
         ply: game.ply,
         counts: countStones(game.board),
         // 手番の人の置けるマス（画面で光らせる）。2人で1台を使うときは、どちらの席のビューでも手番の人の分を入れる
-        moves: over ? [] : legalMoves(game.board, colorOf(game.current, game.blackSeat ?? 0)),
+        moves: over ? [] : game.moves(game.current),
         myTurn,
         lastMove: game.lastMove ? { ...game.lastMove, flips: [...game.lastMove.flips] } : null,
         winner: game.winner,

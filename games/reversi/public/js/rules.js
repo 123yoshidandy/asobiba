@@ -53,7 +53,8 @@ export function flipsFor(board, sq, color) {
             r += dr;
             c += dc;
         }
-        if (line.length && r >= 0 && r < size && c >= 0 && c < size && board[r * size + c] === color) flips.push(...line);
+        // 返されない石（色+4。special.js）は、下の2ビットが色。穴（3）はどちらの色でもない
+        if (line.length && r >= 0 && r < size && c >= 0 && c < size && (board[r * size + c] & 3) === color) flips.push(...line);
     }
     return flips;
 }
@@ -77,8 +78,8 @@ export function countStones(board) {
     let black = 0;
     let white = 0;
     board.forEach(s => {
-        if (s === BLACK) black++;
-        else if (s === WHITE) white++;
+        if ((s & 3) === BLACK && s !== HOLE) black++;
+        else if ((s & 3) === WHITE && s !== HOLE) white++;
     });
     return { black, white, empty: board.filter(s => s === EMPTY).length };
 }

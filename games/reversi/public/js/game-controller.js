@@ -139,7 +139,7 @@ class LocalGameController {
                     this.scheduleCpu();
                 }
             }
-        }, CPU_MOVE_MS + (this.game.events.at(-1)?.type === 'pass' ? CPU_PASS_MS : 0));
+        }, CPU_MOVE_MS + (['pass', 'skip'].includes(this.game.events.at(-1)?.type) ? CPU_PASS_MS : 0));
     }
 
     save() {
