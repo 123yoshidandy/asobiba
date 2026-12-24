@@ -38,9 +38,9 @@ const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動き�
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = loadJson(key, {});
-        return { level: normalizeLevel(saved.level) };
+        return { level: normalizeLevel(saved.level), cards: saved.cards === 'hidden' ? 'hidden' : 'open' };
     } catch {
-        return { level: 'normal' };
+        return { level: 'normal', cards: 'open' };
     }
 }
 
@@ -69,7 +69,10 @@ class UI {
             cpuStepDelayMs: 900,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [clockSetting(FISCHER_PRESETS), cpuLevelSetting()],
+            settings: [
+                { key: 'cards', label: '相手の札', options: [{ value: 'open', label: '見える' }, { value: 'hidden', label: '隠す' }] },
+                clockSetting(FISCHER_PRESETS), cpuLevelSetting()
+            ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
             onError: (message) => this.onControllerError(message),
@@ -149,7 +152,8 @@ class UI {
     newGame() {
         saveStartSettings(START_KEY, this.settings);
         const level = this.settings.level;
-        this.startGame({ players: [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU1', isCPU: true, cpuLevel: level }], options: {} });
+        const options = this.settings.cards === 'hidden' ? { hidden: true } : {};
+        this.startGame({ players: [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU1', isCPU: true, cpuLevel: level }], options });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -182,6 +186,13 @@ class UI {
             const button = event.target.closest('button[data-level]');
             if (!button) return;
             this.settings.level = button.dataset.level;
+            saveSettings(this.settings);
+            this.renderSetup();
+        });
+        $('#cards').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-cards]');
+            if (!button) return;
+            this.settings.cards = button.dataset.cards;
             saveSettings(this.settings);
             this.renderSetup();
         });
@@ -341,6 +352,7 @@ class UI {
 
     renderSetup() {
         document.querySelectorAll('#cpu-level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === this.settings.level)));
+        document.querySelectorAll('#cards button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.cards === this.settings.cards)));
     }
 
     renderTitleArt() {
@@ -365,6 +377,8 @@ class UI {
             ${pic('move')}
             ${pic('swap')}
             <p>動ける手があれば必ず動きます。どのカードでも動けないときだけ、駒を動かさずにカード1枚を脇と入れ替えます。</p>
+            <h3>札を隠す遊び方</h3>
+            <p>「相手の札：隠す」を選ぶと、相手の手札は裏向きになります。一度脇に出たカードは、相手の手に渡ったあとも見えます。CPU にも、あなたの伏せた札は分かりません。終局のあとは、すべて見えます。</p>
             <h3>引き分け</h3>
             <p>同じ局面（盤・手札・脇・手番）が3回目に現れたら千日手で引き分け。300手で決着がつかないときも引き分けです。</p>
             <h3>操作</h3>
@@ -425,7 +439,7 @@ class UI {
     stepReview(delta) {
         const controller = this.controller;
         if (!controller || !this.view?.over) return;
-        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null)));
+        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null, { reveal: true })));
         // 見返し始めたら、結果の窓はあとから出さない
         this.resultTimer?.();
         this.resultTimer = null;
@@ -496,6 +510,7 @@ class UI {
         const sideRow = view.over ? null : view.current;
         const row = (seat, bottom) => {
             const hand = view.hands[seat].map(card => {
+                if (!card) return '<div class="card back" role="img" aria-label="伏せたカード"></div>';
                 const cls = [];
                 if (bottom && this.myTurn()) {
                     if (view.mustPass) cls.push('choose');

@@ -1,6 +1,7 @@
 /**
  * CPU の判断（DOM に依存しない）
- * CPU は自分の席のビュー（盤・両者の手札・脇のカード。どれも公開）だけを見て決める
+ * CPU は自分の席のビューだけを見て決める（札を隠す遊び方では、相手の伏せた札を知らない）
+ * 伏せた札があるときは、見えていないカードから相手の手札を何通りか当てはめて読み、手ごとの点を平均する
  * ゲームの乱数は使わない（使うと記録の再現がずれる）。同じ点の手の選び分けは、ビューから作った別の乱数で決める
  *
  * 読み：アルファベータ法のミニマックス（ネガマックス）。読む深さは手の数で決め、時間では打ち切らない（端末の速さで手が変わらないように）
@@ -16,7 +17,7 @@
 
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
-import { CARDS, CELLS, TEMPLE, legalMoves, applyMove, isMaster, rowOf, colOf, target, CPU_LEVELS, normalizeLevel } from './rules.js';
+import { CARDS, CARD_IDS, CELLS, TEMPLE, legalMoves, applyMove, isMaster, rowOf, colOf, target, CPU_LEVELS, normalizeLevel } from './rules.js';
 
 export { CPU_LEVELS, normalizeLevel };
 // やさしいは、ほとんど合法手から無作為に選ぶ。この割合だけ、2手読みで選ぶ
@@ -25,6 +26,9 @@ export const DEPTH = { easy: { min: 2, max: 2 }, normal: { min: 3, max: 3 }, str
 export const NODE_LIMIT = 150000;
 const ABORT = Symbol('abort');
 export const WIN = 100000;
+// 伏せた札があるとき：当てはめる回数・読む深さ・平均するときの点の上限（1通りの負けに引きずられすぎないように）
+export const HIDDEN = { easy: { samples: 2, depth: 2 }, normal: { samples: 4, depth: 3 }, strong: { samples: 10, depth: 4 } };
+const HIDDEN_CAP = 3000;
 
 // 点の重み（scripts/cpu-match.mjs で勝率を比べて決めた）
 // slip：ふつうが読みの良し悪しを使わず、負けが決まらない手から無作為に選ぶ割合
@@ -127,20 +131,50 @@ function search(state, seat, depth, alpha, beta, ply, budget) {
     return best;
 }
 
-// 根の手それぞれの点（読みの深さ depth）
-export function scoreMoves(view, level = 'normal', { exact = false } = {}) {
+// 伏せた札を当てはめて、手ごとの点を平均する。どの当てはめでも勝ち（負け）の手は、勝ち（負け）の点のまま
+function scoreHidden(view, level) {
+    const seen = new Set([view.side, ...view.hands.flat().filter(Boolean)]);
+    const pool = CARD_IDS.filter(c => !seen.has(c));
+    const random = cpuRandom({ ...view, ply: view.ply + 1000 });
+    const { samples, depth } = HIDDEN[level] ?? HIDDEN.normal;
+    const totals = new Map();
+    let nodes = 0;
+    for (let k = 0; k < samples; k++) {
+        const rest = [...pool];
+        const hands = view.hands.map(h => h.map(c => c ?? rest.splice(Math.floor(random() * rest.length), 1)[0]));
+        const result = scoreMoves({ ...view, hands }, level, { exact: true, depth });
+        nodes += result.nodes;
+        result.scored.forEach(({ move, score }) => {
+            const key = `${move.card},${move.from},${move.to}`;
+            const t = totals.get(key) ?? { move, sum: 0, wins: 0, losses: 0 };
+            t.sum += Math.max(-HIDDEN_CAP, Math.min(HIDDEN_CAP, score));
+            if (score > WIN / 2) t.wins++;
+            if (score < -WIN / 2) t.losses++;
+            totals.set(key, t);
+        });
+    }
+    const scored = [...totals.values()].map(t => ({
+        move: t.move,
+        score: t.wins === samples ? WIN : t.losses === samples ? -WIN : t.sum / samples
+    }));
+    return { scored, nodes, depth };
+}
+
+// 根の手それぞれの点（読みの深さ depth）。depth を渡すと、その深さだけを読む
+export function scoreMoves(view, level = 'normal', { exact = false, depth = null } = {}) {
     level = normalizeLevel(level);
+    if (view.hands.some(h => h.includes(null))) return scoreHidden(view, level);
     const seat = view.you;
     const state = { board: view.board, hands: view.hands, side: view.side };
     let moves = view.moves.length ? view.moves : view.hands[seat].map(card => ({ card, pass: true }));
-    const { min, max } = DEPTH[level] ?? DEPTH.normal;
+    const { min, max } = depth ? { min: depth, max: depth } : DEPTH[level] ?? DEPTH.normal;
     const budget = { nodes: 0, limit: Infinity };
     let reached = 0;
     // ふつう・つよいは、一番良い手より 1 以上悪い手の点は上限だけ分かればよい（枝刈り）。やさしいは迷いを足すので、全部の点を正しく出す
     const margin = exact || level === 'easy' ? Infinity : 1;
     let scored = moves.map(m => ({ move: m, score: 0 }));
     // 1手ずつ深くして、前の読みで良かった手から試す（枝刈りが効く）
-    for (let d = min > 2 ? 1 : min; d <= max; d++) {
+    for (let d = depth ?? (min > 2 ? 1 : min); d <= max; d++) {
         // 決めた深さまでは必ず読み切る。それより深い読みは、上限に届いたら捨てる
         budget.limit = d > min ? NODE_LIMIT : Infinity;
         const order = [...scored].sort((a, b) => b.score - a.score).map(s => s.move);

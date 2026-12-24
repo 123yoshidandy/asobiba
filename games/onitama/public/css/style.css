@@ -107,6 +107,8 @@ button.card { cursor: pointer; }
 .g-on.blue { fill: var(--indigo); }
 .g-on.red { fill: var(--shu); }
 
+/* 伏せたカード（札を隠す遊び方） */
+.card.back { background: repeating-linear-gradient(45deg, #3a2a1c 0 6px, #2c2016 6px 12px); box-shadow: 0 2px 4px rgba(0, 0, 0, .5), inset 0 0 0 2px rgba(212, 173, 85, .5); }
 .card.picked { box-shadow: 0 0 0 3px var(--gold-light), 0 0 12px 2px rgba(217, 180, 90, .6); transform: translateY(-3px); }
 .card.dim { opacity: .55; }
 .card.choose { box-shadow: 0 0 0 3px var(--gold-light); animation: glow 1.2s ease-in-out infinite; }

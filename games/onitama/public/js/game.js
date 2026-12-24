@@ -12,6 +12,9 @@
  * - 動ける手があれば、必ず動く。どのカードでも動けないときだけ、駒を動かさずにカード1枚を脇と入れ替える
  * - 勝ち：相手の師匠を取る（石の道）か、自分の師匠を相手の神殿の門へ動かす（川の道）
  *
+ * 札を隠す遊び方（options.hidden）：相手の手札は伏せる。一度でも脇に出た（表になった）カードだけが見える
+ * 進行は同じで、伏せるのはビュー（game-view.js）
+ *
  * ルールブックに書かれていない点は、次のように決めた（README にも書く）
  * - 千日手：同じ局面（盤・手札・脇・手番）が3回目に現れたら引き分け
  * - 手数の上限：300手（両者150手ずつ）で決着がつかなければ引き分け（CPU どうしの試合が終わらないのを防ぐ）
@@ -32,12 +35,12 @@ export const COMMAND_FIELDS = { move: ['card', 'from', 'to'], pass: ['card'] };
 const isInt = (v) => Number.isInteger(v);
 
 class Game {
-    // players: [{ name, isCPU, cpuLevel }]（席0：藍、席1：朱）、options: { seed }
+    // players: [{ name, isCPU, cpuLevel }]（席0：藍、席1：朱）、options: { seed, hidden }
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
         const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
-        this.options = { seed };
+        this.options = { seed, ...(options.hidden ? { hidden: true } : {}) };
         const deck = shuffle([...CARD_IDS], this.random);
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ? normalizeLevel(p.cpuLevel) : null, color: SEAT_COLORS[id]
@@ -45,6 +48,7 @@ class Game {
         this.board = initialBoard();
         this.hands = [[deck[0], deck[1]], [deck[2], deck[3]]];
         this.side = deck[4];
+        this.shown = new Set([this.side]);     // 一度でも脇に表で置かれたカード
         this.first = SEAT_COLORS.indexOf(CARDS[this.side].stamp);
         this.current = this.first;
         this.ply = 0;
@@ -121,6 +125,7 @@ class Game {
         this.board = result.state.board;
         this.hands = result.state.hands;
         this.side = result.state.side;
+        this.shown.add(this.side);
         this.ply++;
         this.lastMove = { seat, ...move, captured: result.captured || null, master: piece ? isMaster(piece) : false };
         const cardName = CARDS[move.card].name;
