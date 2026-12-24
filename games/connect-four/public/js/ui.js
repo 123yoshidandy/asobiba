@@ -15,6 +15,8 @@ import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, discSvg, COLOR_NAME } from './art.js';
 import { pic } from './help-pictures.js';
 import { reviewMoves, reviewView } from './review.js';
+import { createTurningPoints } from './turning-points.js';
+import { judge, describe, turningNote, turningSteps, THRESHOLD } from './turning-judge.js';
 import { music } from './music.js';
 import { BLIND_LABELS, normalizeBlind, blindChoices, nextBlind, activeBlind, stoneVisible } from './blind.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -94,6 +96,15 @@ class UI {
         this.lockUntil = 0;     // 2人で1台のとき、この時刻まで次の手を受けない
         this.aim = null;        // 指（ペン）を置いている間の { id: pointerId, col }。離した列に落とす
         this.touchedAt = -Infinity;
+        // 分かれ目（終局のあとの見返し）
+        this.turning = createTurningPoints({
+            root: () => $('#screen-game'),
+            judge,
+            threshold: THRESHOLD,
+            describe,
+            jump: (index) => this.jumpReview(index),
+            onDone: () => this.render()
+        });
         $('#symbols').innerHTML = symbolsSvg();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。2人で、足りない席は CPU
         this.online = new NetplayLobby({
@@ -202,6 +213,7 @@ class UI {
         this.anim = null;
         this.resultShown = false;
         this.review = null;
+        this.turning.reset();
         this.lockUntil = 0;
         this.aim = null;
         $('#screen-title').hidden = true;
@@ -226,6 +238,7 @@ class UI {
     }
 
     stopGame() {
+        this.turning.reset();
         this.controller?.stop();
         this.controller = null;
         this.hintCol = null;
@@ -389,6 +402,19 @@ class UI {
         this.render();
     }
 
+    // 分かれ目の局面へ移る（index 手目まで打ったところ）
+    jumpReview(index) {
+        const moves = this.view && reviewMoves(this.view);
+        if (moves) this.stepReview(index - (this.review ?? moves.length));
+    }
+
+    // 見返している間だけ、分かれ目の欄を出して調べる
+    updateTurning(view) {
+        if (!view.over) return this.turning.reset();
+        if (this.review === null) return this.turning.hide();
+        return this.turning.show({ load: () => turningSteps(view), at: this.review, note: turningNote(view) });
+    }
+
     myTurn() {
         const v = this.view;
         return !!v && !v.over && v.myTurn;
@@ -506,7 +532,7 @@ class UI {
             <p>抜いて両方の色が同時に4つ並んだら、<b>抜いた人の勝ち</b>です。相手の色だけが並んだら、相手の勝ちです。同じ盤面で同じ人の番が3回出たら引き分けです。盤がいっぱいで、抜けるコマもないときも引き分けです。</p>
             <h3>操作</h3>
             <p>列を押すと、そこにコマを落とします。指で遊ぶときは、置いた列に落ちる先の影が出て、離すと落ちます（指をずらすと選び直せます。盤の外で離すと落ちません）。押せる列の上に▼が光ります。右上の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
-            <p>終わったあとは、右上の「もう一度」「結果」が使えます。名前の欄の左右の矢印で、手順を1手ずつ見返せます。CPU との1対1の勝敗は、強さごとにこの端末に残り、結果に出ます。</p>
+            <p>終わったあとは、右上の「もう一度」「結果」が使えます。名前の欄の左右の矢印で、手順を1手ずつ見返せます。CPU との1対1の勝敗は、強さごとにこの端末に残り、結果に出ます。見返している間は、下の欄の ◆ が、形勢が大きく動いた「分かれ目」です。「次の分かれ目へ」で飛ぶと、ほかによさそうだった手を盤に示します（読みは CPU と同じで、正しいとはかぎりません）。</p>
             <h3 data-tab="目隠し">目隠し</h3>
             <p>タイトル画面か、対局中の目のボタンで選びます。<b>直前だけ見える</b>は、直前の手のコマだけが見えます。<b>相手を隠す</b>（CPU 戦だけ）は、自分のコマは見えたまま、相手は直前の手だけが見えます。落とせる高さの目印も出ません。終わると全部見えます。見え方だけの設定で、CPU は盤面を見て打ちます。オンライン対戦では使えません。</p>
             <h3 data-tab="協力">協力（ふたりで CPU と）</h3>
@@ -527,6 +553,7 @@ class UI {
         this.view = view;
         this.playEvents(view, prev);
         if (!view.over) this.review = null;
+        this.updateTurning(view);
         this.renderPlayers(view);
         this.renderBoard(view);
         $('#undo').disabled = !view.canUndo;
@@ -619,9 +646,10 @@ class UI {
                 slots.push(`<span class="slot${blind === 'off' && open.has(col) && dropRow(view.board, col) === row ? ' land' : ''}">${disc}</span>`);
             }
             const full = !view.moves.includes(col) && !view.over;
-            const best = open.has(col) && this.hintCol === col && !this.hintPop ? ' recommended' : '';
+            const turn = this.review === null ? null : this.turning.markAt(this.review);
+            const best = (open.has(col) && this.hintCol === col && !this.hintPop) || turn?.best === col ? ' recommended' : '';
             const state = `${open.has(col) ? ' open' : ''}${full ? ' full' : ''}${this.aim?.col === col ? ' aim' : ''}`;
-            columns.push(`<button type="button" class="col${state}${best}" data-col="${col}" aria-label="${col + 1}列目${full ? '（いっぱい）' : ''}"><span class="head" aria-hidden="true">${open.has(col) ? '<svg viewBox="0 0 24 24"><path d="M6 9l6 7 6-7z"/></svg>' : ''}</span>${slots.join('')}</button>`);
+            columns.push(`<button type="button" class="col${state}${best}" data-col="${col}" aria-label="${col + 1}列目${full ? '（いっぱい）' : ''}${turn?.best === col ? '（こちらがよかったかもしれない手）' : ''}"><span class="head" aria-hidden="true">${open.has(col) ? '<svg viewBox="0 0 24 24"><path d="M6 9l6 7 6-7z"/></svg>' : ''}</span>${slots.join('')}</button>`);
         }
         // 見直しの間の、何手目か（落とす前の▼の行は、終わると空く）
         const count = moves ? `<span class="review-count" role="status">${this.review ?? moves.length} / ${moves.length}手</span>` : '';
