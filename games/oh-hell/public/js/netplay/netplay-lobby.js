@@ -1,4 +1,4 @@
-// netplay-kit 1.35.0（73046fc5b）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
+// netplay-kit 1.36.0（455735cbc）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
 /**
  * オンライン対戦の入口とロビーの画面（どのゲームでも同じ見た目と流れ）と、ローカル対戦と同じ形のコントローラー
  * 画面は自分で作る（body の下に重ねて出す）。ゲームの側は、始まった・更新された・抜けた、の知らせを受けて盤面を描くだけ
@@ -668,6 +668,10 @@ export class NetplayLobby {
         const loser = forfeitLoser(lobby);
         const winners = lobby.players.filter(player => player !== loser);
         const winner = lobby.spectator ? winners.map(nameOf).join('と') : 'あなた';
+        // ゲームが開いている窓（showModal）は、決着の窓より手前に出て、決着の窓を押せなくするので閉じる。書いている途中の要望の窓は残す
+        document.body.querySelectorAll('dialog[open]').forEach(dialog => {
+            if (!dialog.matches('.pwa-feedback')) dialog.close();
+        });
         this.show('forfeit');
         this.ref('forfeit-text').textContent = `${loser ? nameOf(loser) : '相手'}が部屋を出たので、${winner}の勝ちです`;
         this.ref('forfeit-rematch').hidden = Boolean(lobby.spectator);
