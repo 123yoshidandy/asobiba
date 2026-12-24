@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import Game from '../public/js/game.js';
 import { runCpuStep, suggest, PROFILES } from '../public/js/cpu-player.js';
