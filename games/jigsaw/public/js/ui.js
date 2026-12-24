@@ -8,7 +8,7 @@
  */
 
 import {
-    createGame, applyCommand, replay, undo, cutOf, nearSlot, slotCenter, rowColOf, trayPieces,
+    createGame, applyCommand, replay, undo, turnPiece, cutOf, nearSlot, slotCenter, rowColOf, trayPieces,
     COUNTS, SIZES, PICTURE_COUNT, normalizeCount, normalizePicture, normalizeSeed, mixSeed
 } from './game.js';
 import { suggest, commandText } from './hint.js';
@@ -39,14 +39,14 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 function startSame(ui) {
     const used = load('start');
     if (!used) return ui.startFree();
-    return ui.startFree({ count: used.count, picture: used.picture });
+    return ui.startFree({ count: used.count, picture: used.picture, rotate: used.rotate === true });
 }
 
 export default class UI {
     constructor() {
         this.els = {
             title: $('screen-title'), game: $('screen-game'), board: $('board'), tray: $('tray'), drag: $('drag'),
-            countSeg: $('count-seg'), countNote: $('count-note'), picker: $('picture-picker'), start: $('start'), resume: $('resume'),
+            countSeg: $('count-seg'), rotateSeg: $('rotate-seg'), countNote: $('count-note'), picker: $('picture-picker'), start: $('start'), resume: $('resume'),
             daily: $('daily'), dailyNote: $('daily-note'), record: $('record'), titleArt: $('title-art'),
             modeLabel: $('mode-label'), left: $('left'), time: $('time'),
             undo: $('undo'), hint: $('hint'), frame: $('frame'), ghost: $('ghost'), menu: $('menu'),
@@ -59,7 +59,7 @@ export default class UI {
         const saved = load('settings');
         this.settings = {
             count: normalizeCount(saved?.count), picture: normalizePicture(saved?.picture),
-            frame: saved?.frame !== false, ghost: saved?.ghost === true
+            frame: saved?.frame !== false, ghost: saved?.ghost === true, rotate: saved?.rotate === true
         };
         this.stats = normalizeStats(load('stats'));
         this.game = null;
@@ -208,8 +208,10 @@ export default class UI {
         this.trayEls = [];
         const frag = document.createDocumentFragment();
         const box = pieceBox(cut, 0, 0);
-        const rw = box.w / cut.cell;
-        const rh = box.h / cut.cell;
+        // 回転ありは、横向きでもはみ出さないように、正方形の場所に置く
+        const rw = (game.rotate ? Math.max(box.w, box.h) : box.w) / cut.cell;
+        const rh = (game.rotate ? Math.max(box.w, box.h) : box.h) / cut.cell;
+        this.els.tray.classList.toggle('turning', game.rotate);
         for (const piece of game.order) {
             const item = document.createElement('button');
             item.type = 'button';
@@ -220,6 +222,8 @@ export default class UI {
             item.innerHTML = pieceSvg(cut, piece);
             item.style.setProperty('--rw', String(rw));
             item.style.setProperty('--rh', String(rh));
+            item.dataset.turn = String(game.rot[piece]);
+            item.style.setProperty('--turn', item.dataset.turn);
             this.trayEls[piece] = item;
             frag.append(item);
         }
@@ -248,6 +252,12 @@ export default class UI {
         this.trayEls.forEach((item, piece) => {
             item.hidden = game.placed[piece];
             item.classList.toggle('selected', piece === this.selected);
+            // 向きは、いつも時計回りに動いて見えるように、回した回数を足していく
+            const turn = Number(item.dataset.turn);
+            const next = turn + (((game.rot[piece] - turn) % 4) + 4) % 4;
+            if (next === turn) return;
+            item.dataset.turn = String(next);
+            item.style.setProperty('--turn', String(next));
         });
         this.applyToggles();
         this.updateInfo();
@@ -288,20 +298,21 @@ export default class UI {
 
     refreshTitle() {
         this.disarm();
-        const { count, picture } = this.settings;
+        const { count, picture, rotate } = this.settings;
+        this.els.rotateSeg.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === (rotate ? '1' : '0'))));
         this.els.countSeg.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(count))));
         this.els.picker.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === (picture === null ? 'random' : String(picture)))));
         const { cols, rows } = SIZES[count];
-        this.els.countNote.textContent = `${cols}×${rows}・${picture === null ? '絵はおまかせ' : pictureName(picture)}`;
+        this.els.countNote.textContent = `${cols}×${rows}・${picture === null ? '絵はおまかせ' : pictureName(picture)}${rotate ? '・回転あり' : ''}`;
         this.els.resume.hidden = !this.freeSave();
         this.els.start.className = this.els.resume.hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
         const key = jstDateKey();
         const { status, entry } = dailyStatus(load('daily'), key);
         const note = { new: '', playing: '・途中', done: entry?.done ? `・済 ${formatTime(entry.done.ms)}` : '' }[status];
         this.els.dailyNote.textContent = `${dateLabel(key)}${note}`;
-        const row = this.stats.free[count];
+        const row = this.stats[rotate ? 'turn' : 'free'][count];
         const parts = [];
-        if (row.played) parts.push(`${count}ピース：${row.won}回完成（${row.played}回）`);
+        if (row.played) parts.push(`${count}ピース${rotate ? '（回転）' : ''}：${row.won}回完成（${row.played}回）`);
         if (row.bestMs !== null) parts.push(`最短 ${formatTime(row.bestMs)}`);
         const streak = dailyStreak(this.stats, key);
         if (streak > 1) parts.push(`今日の問題 ${streak}日連続`);
@@ -343,14 +354,14 @@ export default class UI {
         if (!raw) return;
         save('save', null);
         if (raw.recorded || (!raw.commands.length && !raw.moved)) return;
-        recordGame(this.stats, { count: raw.count, won: false });
+        recordGame(this.stats, { count: raw.count, won: false, rotate: raw.rotate === true });
         save('stats', this.stats);
         recordResult({ game: GAME, id: `${GAME}-${raw.seed}-${raw.count}-${raw.started ?? 0}`, outcome: 'loss' });
     }
 
-    // 新しいゲーム。options：{ seed, count, picture }（省くと、設定とおまかせのシード）
-    startFree({ seed = randomSeed(), count = this.settings.count, picture = this.settings.picture } = {}) {
-        save('start', { count, picture });
+    // 新しいゲーム。options：{ seed, count, picture, rotate }（省くと、設定とおまかせのシード）
+    startFree({ seed = randomSeed(), count = this.settings.count, picture = this.settings.picture, rotate = this.settings.rotate } = {}) {
+        save('start', { count, picture, rotate });
         this.closeDialogs();
         this.cancelResult?.();
         this.persist(); // 今日の問題を遊んでいれば、そこまでを残す
@@ -358,14 +369,14 @@ export default class UI {
         // 途中の対局は、次のゲームが始まる直前に消す（負けに数える）
         this.abandonFreeSave();
         this.showGame();
-        this.begin({ mode: 'free', seed, count: normalizeCount(count), picture: normalizePicture(picture), started: Date.now(), elapsed: 0, hints: 0 }, [], true);
+        this.begin({ mode: 'free', seed, count: normalizeCount(count), picture: normalizePicture(picture), rotate, started: Date.now(), elapsed: 0, hints: 0 }, [], true);
     }
 
     resumeFree() {
         const raw = this.freeSave();
         if (!raw) return this.refreshTitle();
         this.showGame();
-        this.begin({ mode: 'free', seed: raw.seed, count: raw.count, picture: normalizePicture(raw.picture), started: raw.started ?? 0, elapsed: Number(raw.elapsed) || 0, hints: Number(raw.hints) || 0, recorded: raw.recorded === true, moved: raw.moved === true }, raw.commands, false);
+        this.begin({ mode: 'free', seed: raw.seed, count: raw.count, picture: normalizePicture(raw.picture), started: raw.started ?? 0, elapsed: Number(raw.elapsed) || 0, hints: Number(raw.hints) || 0, recorded: raw.recorded === true, moved: raw.moved === true, rotate: raw.rotate === true, rot: raw.rot }, raw.commands, false);
     }
 
     // オンライン：配られたシードの絵と切り口を出す（記録・続きからの保存には数えない。記録は race が送る）
@@ -375,7 +386,7 @@ export default class UI {
         this.stopTimer();
         this.race = race;
         this.showGame();
-        this.begin({ mode: 'online', online: true, seed: game.seed, count: game.count, picture: game.picture, started: 0, elapsed: 0, hints: 0 }, game.commands, false, game);
+        this.begin({ mode: 'online', online: true, seed: game.seed, count: game.count, picture: game.picture, rotate: game.rotate, started: 0, elapsed: 0, hints: 0 }, game.commands, false, game);
     }
 
     // オンラインの部屋を出た
@@ -414,12 +425,12 @@ export default class UI {
     }
 
     // preset：オンラインで、race が持つゲーム（同じものを遊ぶ。記録の送り元になる）
-    begin(session, commands, fresh, preset = null) {
-        const setup = { seed: session.seed, count: session.count, picture: session.picture };
+    begin({ rot, ...session }, commands, fresh, preset = null) {
+        const setup = { seed: session.seed, count: session.count, picture: session.picture, rotate: session.rotate };
         let game = preset;
         if (!game) {
             try {
-                game = replay({ ...setup, commands });
+                game = replay({ ...setup, rot, commands });
             } catch {
                 // 保存が壊れていたら、同じ問題の最初から
                 game = createGame(setup);
@@ -440,7 +451,7 @@ export default class UI {
         this.fit();
         if (fresh) music.play('shuffle');
         this.persist();
-        if (commands.length && !game.won) this.startTimer();
+        if ((commands.length || session.moved) && !game.won) this.startTimer();
     }
 
     // ---- 時間と保存 ----
@@ -484,7 +495,7 @@ export default class UI {
         }
         // 終えた今日の問題のやり直しは、ふつうのゲームの保存と終えた記録を残すため保存しない
         if (s.recorded && s.mode === 'daily') return;
-        const entry = { seed: s.seed, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints, ...(s.recorded && { recorded: true }), ...(s.moved && { moved: true }) };
+        const entry = { seed: s.seed, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints, ...(s.recorded && { recorded: true }), ...(s.moved && { moved: true }), ...(s.rotate && { rotate: true, rot: this.game.rot }) };
         if (s.mode === 'daily') save('daily', { key: s.dailyKey, ...entry });
         else save('save', { ...entry, count: s.count, picture: s.picture, started: s.started });
     }
@@ -575,7 +586,7 @@ export default class UI {
     tryPlace(piece, x, y) {
         const game = this.game;
         if (!game || game.won || game.placed[piece] || this.raceLocked) return false;
-        if (nearSlot(game, piece, x, y)) return this.play({ type: 'place', piece });
+        if (nearSlot(game, piece, x, y) && game.rot[piece] === 0) return this.play({ type: 'place', piece });
         this.reject(piece);
         return false;
     }
@@ -587,7 +598,8 @@ export default class UI {
             item.classList.add('shake');
             setTimeout(() => item.classList.remove('shake'), 300);
         }
-        this.toast('そこではないようです');
+        // 回転ありは、場所と向きのどちらが違うかは言わない（場所の当てずっぽうに使えないように）
+        this.toast(this.game.rotate ? '場所か向きが違うようです' : 'そこではないようです');
     }
 
     // ---- ヒント ----
@@ -610,6 +622,12 @@ export default class UI {
         path.setAttribute('class', 'hint-glow');
         this.fxEl.append(path);
         this.hinted = piece;
+        // 回転ありは、向きも直す
+        const turned = game.rot[piece] !== 0;
+        if (turned) {
+            game.rot[piece] = 0;
+            this.render();
+        }
         const item = this.trayEls[piece];
         item.classList.add('recommended');
         const { x, y } = slotCenter(game, piece);
@@ -620,7 +638,7 @@ export default class UI {
         this.persist();
         music.play('select');
         const { r, c } = rowColOf(game, piece);
-        this.toast(`${chosen === null ? 'このピースの' : '選んだピースの'}場所を光らせました（${r + 1}行${c + 1}列）`);
+        this.toast(`${chosen === null ? 'このピースの' : '選んだピースの'}場所を光らせました（${r + 1}行${c + 1}列）${turned ? '。向きも直しました' : ''}`);
     }
 
     // ---- 上がり ----
@@ -647,7 +665,7 @@ export default class UI {
             save('daily', { key: s.dailyKey, seed: s.seed, done: { ms, hints: s.hints } });
             recordResult({ game: GAME, id: dailyResultId(s.dailyKey), outcome: 'win' });
         } else {
-            best = recordGame(this.stats, { count: s.count, won: true, ms, hints: s.hints });
+            best = recordGame(this.stats, { count: s.count, won: true, ms, hints: s.hints, rotate: s.rotate });
             save('save', null);
             recordResult({ game: GAME, id: `${GAME}-${s.seed}-${s.count}-${s.started ?? 0}`, outcome: 'win' });
         }
@@ -655,19 +673,20 @@ export default class UI {
         music.play('win');
         this.updateActions();
         this.fit();
-        this.cancelResult = Motion.afterIdle(() => this.showResult({ daily: s.mode === 'daily' ? s.dailyKey : null, seed: s.seed, count: s.count, picture: s.picture, ms, hints: s.hints, best }), 900);
+        this.cancelResult = Motion.afterIdle(() => this.showResult({ daily: s.mode === 'daily' ? s.dailyKey : null, seed: s.seed, count: s.count, picture: s.picture, rotate: s.rotate, ms, hints: s.hints, best }), 900);
     }
 
-    showResult({ daily, seed, count, picture, ms, hints, best }) {
+    showResult({ daily, seed, count, picture, rotate, ms, hints, best }) {
         const { resultTitle, resultSub, resultPic, resultList, resultBest, again, result } = this.els;
         resultTitle.textContent = '完成！';
         const streak = daily ? dailyStreak(this.stats, daily) : 0;
         resultSub.textContent = daily ? `今日の問題 ${dateLabel(daily)}${streak > 1 ? `・${streak}日連続` : ''}` : `${pictureName(picture)}・#${seed}`;
         resultPic.innerHTML = pictureThumb(picture, { prefix: 'rs-' });
-        const rows = [['ピース', `${count}ピース`], ['時間', formatTime(ms)], ['ヒント', hints ? `${hints}回` : 'なし']];
+        const kind = rotate ? '（回転）' : '';
+        const rows = [['ピース', `${count}ピース${kind}`], ['時間', formatTime(ms)], ['ヒント', hints ? `${hints}回` : 'なし']];
         resultList.innerHTML = rows.map(([name, value]) => `<dt>${name}</dt><dd>${value}</dd>`).join('');
         resultBest.hidden = !best.bestMs;
-        resultBest.textContent = best.bestMs ? `${count}ピースの最短の時間を更新しました` : '';
+        resultBest.textContent = best.bestMs ? `${count}ピース${kind}の最短の時間を更新しました` : '';
         this.resultDaily = Boolean(daily);
         again.textContent = !daily ? 'もう一度' : this.hasUnfinished() ? '続きから' : '新しいゲーム';
         if (!result.open) result.showModal();
@@ -720,6 +739,7 @@ export default class UI {
         const item = event.target.closest('.tray-piece');
         if (!item || this.drag || !this.game || this.game.won || this.raceLocked) return;
         if (event.pointerType === 'mouse' && event.button !== 0) return;
+        this.pressed = { x: event.clientX, y: event.clientY };
         this.drag = { piece: Number(item.dataset.piece), id: event.pointerId, sx: event.clientX, sy: event.clientY, started: false, type: event.pointerType, item };
     }
 
@@ -751,11 +771,12 @@ export default class UI {
         const box = pieceBox(cut, 0, 0);
         const floating = this.els.drag;
         floating.innerHTML = d.item.innerHTML;
-        floating.style.width = `${box.w * k}px`;
-        floating.style.height = `${box.h * k}px`;
+        d.w = (this.game.rotate ? Math.max(box.w, box.h) : box.w) * k;
+        d.h = (this.game.rotate ? Math.max(box.w, box.h) : box.h) * k;
+        floating.style.width = `${d.w}px`;
+        floating.style.height = `${d.h}px`;
+        floating.style.setProperty('--turn', String(this.game.rot[d.piece]));
         floating.hidden = false;
-        d.w = box.w * k;
-        d.h = box.h * k;
         d.item.classList.add('lifted');
         music.play('select');
     }
@@ -801,6 +822,7 @@ export default class UI {
         const item = event.target.closest('.tray-piece');
         if (!item || this.suppressClick || !this.game || this.game.won || this.raceLocked) return;
         const piece = Number(item.dataset.piece);
+        if (this.game.rotate) return this.turnTap(event, piece);
         this.clearHint();
         if (this.selected === piece) {
             this.setSelected(null);
@@ -809,6 +831,20 @@ export default class UI {
             this.setSelected(piece);
             music.play('select');
         }
+    }
+
+    // 回転ありの「押す」：選んで 90 度回す。指が動いたときは、引きずりや横送りのつもりなので回さない
+    turnTap(event, piece) {
+        const from = this.pressed;
+        if (event.detail > 0 && from && Math.hypot(event.clientX - from.x, event.clientY - from.y) > 8) return;
+        this.clearHint();
+        if (!turnPiece(this.game, piece)) return;
+        this.setSelected(piece);
+        this.session.moved = true; // 回しただけでも、手を動かした回に数える
+        this.startTimer();
+        this.render();
+        this.persist();
+        music.play('select');
     }
 
     // 盤の上の操作：1本の指（マウス）で動かす、2本の指でつまんで拡大・縮小する、動かさずに離したらタップ
@@ -888,6 +924,7 @@ export default class UI {
             this.refreshTitle();
         });
         choose(els.countSeg, value => { this.settings.count = normalizeCount(value); });
+        choose(els.rotateSeg, value => { this.settings.rotate = value === '1'; });
         choose(els.picker, value => { this.settings.picture = normalizePicture(value); });
         els.start.addEventListener('click', event => this.confirmTwice(els.start, event, this.hasUnfinished(), 'やめて新しく？', () => this.startFree()));
         els.resume.addEventListener('click', () => this.resumeFree());
@@ -951,7 +988,7 @@ export default class UI {
             if (document.hidden) {
                 this.persist();
                 this.stopTimer();
-            } else if (!els.game.hidden && this.game?.commands.length && !this.game.won) {
+            } else if (!els.game.hidden && (this.game?.commands.length || this.session?.moved) && !this.game?.won) {
                 this.startTimer();
             }
         });

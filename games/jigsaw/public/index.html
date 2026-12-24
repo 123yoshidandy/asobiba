@@ -40,6 +40,12 @@
                         <button type="button" role="radio" aria-checked="false" data-value="96">96</button>
                     </div>
                 </div>
+                <div class="row"><span class="row-label" id="rotate-label">向き</span>
+                    <div class="seg" id="rotate-seg" role="radiogroup" aria-labelledby="rotate-label">
+                        <button type="button" role="radio" aria-checked="true" data-value="0">そのまま</button>
+                        <button type="button" role="radio" aria-checked="false" data-value="1">回転</button>
+                    </div>
+                </div>
                 <div class="row row-picture"><span class="row-label" id="picture-label">絵</span>
                     <div class="picker" id="picture-picker" role="radiogroup" aria-labelledby="picture-label"></div>
                 </div>
@@ -127,6 +133,8 @@
             <div data-pic="drag"></div>
             <p>ドラッグのかわりに、トレイのピースを<strong>タップして選び</strong>、盤の置きたい場所を<strong>タップ</strong>してもはめられます。トレイは、横になぞると動きます。</p>
             <div data-pic="tap"></div>
+            <h3>回転</h3>
+            <p>タイトルの向きで<strong>回転</strong>を選ぶと、ピースは90度ずつ回った状態で並びます。トレイのピースを<strong>押すと時計回りに90度回って</strong>、そのまま選ばれます（引きずったときは回りません）。<strong>正しい場所と正しい向き</strong>のときだけはまります。ヒントは向きも直します。今日の問題には回転はありません。記録は、回転なしと別に残します。</p>
             <h3>つながる</h3>
             <p>隣のピースがすでにはまっていると、境目の線が消えて<strong>つながります</strong>。つながったところは、1枚の絵に見えてきます。角や縁のピースから始めるのがおすすめです。</p>
             <div data-pic="join"></div>
@@ -138,7 +146,7 @@
             <h3>ヒント・元に戻す</h3>
             <p><strong>ヒント</strong>は、次にはめるとよいピースを選び、その<strong>正しい場所を光らせます</strong>（トレイで選んだピースがあれば、そのピースの場所）。<strong>元に戻す</strong>は、はめたピースを新しい方から1枚ずつトレイへ戻します（何枚でも戻せます）。</p>
             <h3>オンライン</h3>
-            <p>「オンラインで遊ぶ」では、2〜4人（CPU も入れられます）が<strong>同じ絵・同じ切り口・同じトレイの並び</strong>で同時に遊び、<strong>早く完成させた順</strong>に並びます。完成しなかった人は、時間切れのときに<strong>はめたピースの多い順</strong>です。ピース数（12・24・48）と時間（3・5・10分）は、ロビーで選びます。絵は選べません。画面の上に、残り時間と全員のはめた数が出ます。ヒント・元に戻す・メニュー（やり直し）は使えません。</p>
+            <p>「オンラインで遊ぶ」では、2〜4人（CPU も入れられます）が<strong>同じ絵・同じ切り口・同じトレイの並び</strong>で同時に遊び、<strong>早く完成させた順</strong>に並びます。完成しなかった人は、時間切れのときに<strong>はめたピースの多い順</strong>です。ピース数（12・24・48）・時間（3・5・10分）・向き（回転するか）は、ロビーで選びます。絵は選べません。画面の上に、残り時間と全員のはめた数が出ます。ヒント・元に戻す・メニュー（やり直し）は使えません。</p>
             <h3>設定</h3>
             <p><strong>ピース数</strong>は、12・24・48・96 から選べます。<strong>絵</strong>は10枚から選ぶか、おまかせです。ピースの切り口は、ゲームごとに変わります。</p>
             <div data-pic="counts"></div>

@@ -21,7 +21,10 @@ ui.online = setupOnline(ui);
 window.__app = ui;
 ui.debugFill = (leave = 0) => {
     const pieces = trayPieces(ui.game);
-    pieces.slice(0, Math.max(0, pieces.length - leave)).forEach(piece => ui.play({ type: 'place', piece }, { quiet: true }));
+    pieces.slice(0, Math.max(0, pieces.length - leave)).forEach(piece => {
+        ui.game.rot[piece] = 0; // 回転ありでも、正しい向きにしてからはめる
+        ui.play({ type: 'place', piece }, { quiet: true });
+    });
     return ui.game.remaining;
 };
 
