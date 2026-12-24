@@ -24,8 +24,8 @@ import { createSeed } from '../../public/js/random.js';
 const GIVERS = ['host', 'guest'];   // 駒を落とす側
 const LAYOUTS = ['standard', 'random'];   // 初期配置
 // 遊び方（ロビーの設定 kind）と、対局の options。ない部屋は本将棋
-const KINDS = { standard: {}, check: { goal: 'check' }, mini: { variant: 'mini' }, fog: { fog: true }, five: { variant: 'five' }, nohand: { noHand: true }, annan: { annan: true } };
-const FIXED_KINDS = new Set(['mini', 'five', 'annan']);   // 駒落ちと初期配置のランダムがない遊び方
+const KINDS = { standard: {}, check: { goal: 'check' }, mini: { variant: 'mini' }, fog: { fog: true }, five: { variant: 'five' }, kyoto: { variant: 'kyoto' }, nohand: { noHand: true }, annan: { annan: true } };
+const FIXED_KINDS = new Set(['mini', 'five', 'kyoto', 'annan']);   // 駒落ちと初期配置のランダムがない遊び方
 const isHandicap = (value) => value === 'none' || Object.hasOwn(HANDICAPS, value);
 
 // ロビーで決める持ち時間（CLOCK_PRESETS の名前。既定はなし）と、駒落ち（HANDICAPS の名前。既定は平手）・駒を落とす側
@@ -54,7 +54,7 @@ export default {
     create: ({ players, settings, firstSeat, now }) => {
         const clock = clockOption(settings?.clock);
         const kind = Object.hasOwn(KINDS, settings?.kind) ? settings.kind : 'standard';
-        // 3×4・5×5・安南将棋には、駒落ちと初期配置のランダムがない
+        // 3×4・5×5・京都・安南将棋には、駒落ちと初期配置のランダムがない
         const small = FIXED_KINDS.has(kind);
         const handicap = small ? 'none' : settings?.handicap;
         const options = {

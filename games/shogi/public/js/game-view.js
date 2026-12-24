@@ -7,7 +7,7 @@
 import { miniAttacks, CELLS } from './mini.js';
 import { sideMarks } from './notation.js';
 import { FOUL_LIMIT } from './game.js';
-import { effectiveType, moveFrom, moveTo, isDrop, dropType, isPromote, sideOf, typeOf, rowOf, colOf, deadEnd, STEPS, RAYS, FU, FIVE, FIVE_INSIDE, SIZE } from './rules.js';
+import { effectiveType, moveFrom, moveTo, isDrop, dropType, isPromote, sideOf, typeOf, rowOf, colOf, deadEnd, STEPS, RAYS, FU, FIVE, FIVE_INSIDE, SIZE, KYOTO_BASE } from './rules.js';
 
 // board[sq] の駒の利き（升の一覧）。味方のいる升も、守っているので入る
 // annan：安南将棋（真後ろの味方の動き）
@@ -37,14 +37,17 @@ export function blockedReason(view, selected, to = null) {
         return file ? '二歩：同じ筋に歩があります' : null;
     }
     const side = view.current;
-    const size = view.variant === 'five' ? FIVE : SIZE;
+    const kyoto = view.variant === 'kyoto';
+    const size = view.variant === 'five' || kyoto ? FIVE : SIZE;
     const open = sq => (size === SIZE || FIVE_INSIDE[sq]) && (!view.board[sq] || sideOf(view.board[sq]) !== side);
-    const moves = view.moves.filter(m => (selected.drop ? m.drop === selected.drop : m.from === selected.from));
+    const same = (drop) => drop !== null && (kyoto ? KYOTO_BASE[drop] === KYOTO_BASE[selected.drop] : drop === selected.drop);
+    const moves = view.moves.filter(m => (selected.drop ? same(m.drop) : m.from === selected.from));
     if (to === null ? moves.length > 0 : moves.some(m => m.to === to)) return null;
     const guard = '王手を防いでください';
     if (selected.drop) {
         if (to === null) return view.check ? guard : null;
         if (view.board[to]) return null;
+        if (kyoto) return view.check ? guard : null;   // 二歩などの決まりはない
         if (selected.drop === FU && view.board.some((p, sq) => p && sideOf(p) === side && typeOf(p) === FU && colOf(sq) === colOf(to))) {
             return '二歩：同じ筋に歩があります';
         }
@@ -141,7 +144,7 @@ export function createGameView(game, seat, { since = 0, reveal = false } = {}) {
         fouls: [...game.fouls], // 反則の回数（両方に知らせる）
         fouled: [],
         foulLimit: FOUL_LIMIT,
-        variant: game.variant,  // 'mini' は 3×4、'five' は 5×5 の盤
+        variant: game.variant,  // 'mini' は 3×4、'five' と 'kyoto'（京都将棋）は 5×5 の盤
         noHand: game.noHand,    // 持ち駒なし
         goal: game.goal,        // 'check' は王手で勝ち
         ...(game.annan ? { annan: true } : {}),   // 安南将棋

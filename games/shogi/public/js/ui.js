@@ -9,7 +9,7 @@
  *   CPU 戦では、アプリが隠れている間は時計を止める。オンラインでは止めず、相手の時計が0になったらサーバーに確かめてもらう（ping）
  */
 
-import { SIZE, FIVE, SENTE, GOTE, HAND_TYPES, PROMOTE, HANDICAPS, sideOf, typeOf, randomSetup, effectiveType } from './rules.js';
+import { SIZE, FIVE, SENTE, GOTE, HAND_TYPES, PROMOTE, HANDICAPS, sideOf, typeOf, randomSetup, effectiveType, KYOTO_FLIP, KYOTO_BASE, OU } from './rules.js';
 import { createSeed } from './random.js';
 import { KAN, PIECE_NAME, PIECE_CHAR, squareName, sideNames, sideMarks } from './notation.js';
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_MOVE_MS, peekSavedGame } from './game-controller.js';
@@ -40,6 +40,7 @@ const KINDS = {
     check: { label: '王手で勝ち', game: { goal: 'check' }, desc: '先に王手をかけたら勝ち' },
     mini: { label: '3×4', game: { variant: 'mini' }, small: true, desc: '王を取るか、王が一番奥に着いて取られなければ勝ち' },
     five: { label: '5×5', game: { variant: 'five' }, small: true, desc: '駒は6枚ずつ。成れるのは一番奥の段' },
+    kyoto: { label: '京都', game: { variant: 'kyoto' }, small: true, desc: '王のほかは、指すたびに裏返る。持ち駒はどちらの面でも打てる' },
     nohand: { label: '持ち駒なし', game: { noHand: true }, desc: '取った駒は使えない。玉だけ・100手進展なしは引き分け' },
     fog: { label: '衝立', game: { fog: true }, desc: '相手の駒は見えない。反則9回で負け' },
     annan: { label: '安南', game: { annan: true }, fixed: true, desc: '真後ろに味方がいる駒は、その駒の動きになる' }
@@ -107,7 +108,7 @@ export default class UI {
             minPlayers: PLAYERS,
             maxPlayers: PLAYERS,
             settings: [
-                { key: 'kind', label: '遊び方（3×4・5×5・安南は駒落ち・配置なし）', options: KIND_OPTIONS },
+                { key: 'kind', label: '遊び方（3×4・5×5・京都・安南は駒落ち・配置なし）', options: KIND_OPTIONS },
                 { key: 'clock', label: '持ち時間', options: CLOCK_OPTIONS },
                 { key: 'handicap', label: '駒落ち', options: HANDICAP_IDS.map(value => ({ value, label: handicapLabel(value) })) },
                 { key: 'giver', label: '駒を落とす側', options: [{ value: 'host', label: 'ホスト' }, { value: 'guest', label: '相手' }] },
@@ -344,7 +345,9 @@ export default class UI {
 
     movesFor(selected) {
         if (!selected || !this.view) return [];
-        return this.view.moves.filter(m => (selected.drop ? m.drop === selected.drop : m.from === selected.from));
+        // 京都将棋の持ち駒は、どちらの面でも打てる
+        const same = (drop) => drop !== null && (this.view.variant === 'kyoto' ? KYOTO_BASE[drop] === KYOTO_BASE[selected.drop] : drop === selected.drop);
+        return this.view.moves.filter(m => (selected.drop ? same(m.drop) : m.from === selected.from));
     }
 
     // 駒の利きを見るだけの表示（もう一度押すか、駒のない升で消える）
@@ -369,7 +372,10 @@ export default class UI {
         if (this.selected) {
             const targets = this.movesFor(this.selected).filter(m => m.to === sq);
             if (targets.length) {
-                if (targets.length === 2) this.askPromote(targets[0]);
+                if (targets.length === 2) {
+                    if (this.selected.drop) this.askFace(targets[0]);
+                    else this.askPromote(targets[0]);
+                }
                 else this.play(targets[0]);
                 return;
             }
@@ -438,8 +444,21 @@ export default class UI {
         const side = this.view.current;
         const flipped = side !== this.bottomSide();
         this.pending = { from: m.from, to: m.to };
+        $('#promote-title').textContent = '成りますか？';
         $('#promote-yes').innerHTML = `${pieceHtml(side, type + PROMOTE, { flipped })}成る`;
         $('#promote-no').innerHTML = `${pieceHtml(side, type, { flipped })}成らない`;
+        $('#promote').showModal();
+    }
+
+    // 京都将棋：持ち駒を、どちらの面で打つかを聞く（成りの窓を使う）
+    askFace(m) {
+        const side = this.view.current;
+        const flipped = side !== this.bottomSide();
+        const base = KYOTO_BASE[m.drop];
+        this.pending = { to: m.to, faces: [base, KYOTO_FLIP[base]] };
+        $('#promote-title').textContent = 'どちらの面で打ちますか？';
+        $('#promote-yes').innerHTML = `${pieceHtml(side, base, { flipped })}${PIECE_NAME[base]}`;
+        $('#promote-no').innerHTML = `${pieceHtml(side, KYOTO_FLIP[base], { flipped })}${PIECE_NAME[KYOTO_FLIP[base]]}`;
         $('#promote').showModal();
     }
 
@@ -447,7 +466,8 @@ export default class UI {
         const pending = this.pending;
         this.pending = null;
         $('#promote').close();
-        if (pending) this.play({ from: pending.from, to: pending.to, drop: null, promote });
+        if (pending?.faces) this.play({ drop: pending.faces[promote ? 0 : 1], to: pending.to });
+        else if (pending) this.play({ from: pending.from, to: pending.to, drop: null, promote });
     }
 
     askResign() {
@@ -539,6 +559,7 @@ export default class UI {
             <p>ほかの決まりは本将棋と同じで、<strong>先に王手をかけた側の勝ち</strong>です。王手が勝ちなので、打ち歩詰めの禁じ手はありません。</p>
             <h3 data-tab="遊び方">5×5の将棋</h3>
             <p>5×5 の盤に、玉・金・銀・角・飛と歩が1枚ずつ。<strong>敵陣は一番奥の1段</strong>で、歩はそこで必ず成ります。持ち駒・二歩・打ち歩詰め・千日手の決まりは本将棋と同じです。駒落ちとランダム配置はありません。</p>
+            <p><strong>京都将棋</strong>も 5×5 です。玉のほかの駒は、<strong>指すたびに裏返ります</strong>（歩⇔飛、香⇔と、桂⇔金、銀⇔角）。升の隅の小さな字が、指すと出る裏の駒です。最初は、左から と・銀・玉・金・歩。持ち駒は、<strong>どちらの面でも</strong>打てます。成り・二歩・打ち歩詰め・行き所のない駒の決まりはありません（打ち歩で詰ませても、動けない所へ打ってもかまいません）。千日手と王手放置は本将棋と同じです。</p>
             <h3 data-tab="遊び方">持ち駒なし</h3>
             <p>取った駒は盤から消え、打てません。詰みにくいので、千日手のほかに、<strong>盤に玉だけ</strong>になったときと、<strong>100手の間、駒を取らず、歩も進まず、成る手もない</strong>ときは引き分けです。駒落ち・ランダム配置と一緒に遊べます。</p>
             <h3 data-tab="遊び方">3×4の将棋</h3>
@@ -720,7 +741,8 @@ export default class UI {
         const threats = new Set(peek === null ? [] : attacksFrom(view.board, peek, view.annan));
         const flip = this.bottomSide() === GOTE;
         const mini = view.board.length === MINI_CELLS;
-        const five = view.variant === 'five';
+        const five = view.variant === 'five' || view.variant === 'kyoto';
+        const kyoto = view.variant === 'kyoto';
         const cols = mini ? MINI_COLS : five ? FIVE : SIZE;
         const rows = mini ? view.board.length / cols : cols;
         const targets = new Map();
@@ -752,7 +774,10 @@ export default class UI {
                 const piece = p ? pieceHtml(sideOf(p), typeOf(p), { flipped: sideOf(p) !== this.bottomSide(), cls: this.placed === sq ? 'placed' : '' }) : '';
                 // 安南将棋：今の動きが駒の字と違うときは、隅に動きの駒の字を出す
                 const as = this.borrowed(view.board, sq);
-                const badge = as === null ? '' : `<span class="as-move" aria-hidden="true">${PIECE_CHAR[as]}</span>`;
+                // 京都将棋は、指すと出る裏の字を隅に出す
+                const back = kyoto && p && typeOf(p) !== OU ? KYOTO_FLIP[typeOf(p)] : null;
+                const badge = back !== null ? `<span class="as-move" aria-hidden="true">${PIECE_CHAR[back]}</span>`
+                    : as === null ? '' : `<span class="as-move" aria-hidden="true">${PIECE_CHAR[as]}</span>`;
                 parts.push(`<button class="${cls.join(' ')}" data-sq="${sq}" aria-label="${this.squareLabel(sq, p)}">${piece}${badge}</button>`);
             }
             parts.push(`<span class="coord rank">${KAN[flip ? rows - r : r + 1]}</span>`);
@@ -770,7 +795,7 @@ export default class UI {
     squareLabel(sq, p) {
         const name = squareText(this.shown.board, sq);
         const as = this.borrowed(this.shown.board, sq);
-        return p ? `${name} ${sideNames(this.view.upper)[sideOf(p)]}の${PIECE_NAME[typeOf(p)]}${as === null ? '' : `（${PIECE_NAME[as]}の動き）`}` : name;
+        return p ? `${name} ${sideNames(this.view.upper)[sideOf(p)]}の${PIECE_NAME[typeOf(p)]}${as === null ? '' : `（${PIECE_NAME[as]}の動き）`}${this.view.variant === 'kyoto' && typeOf(p) !== OU ? `（裏は${PIECE_NAME[KYOTO_FLIP[typeOf(p)]]}）` : ''}` : name;
     }
 
     renderKifu(view, review) {
@@ -865,7 +890,7 @@ export default class UI {
         const command = this.myTurn() ? this.controller?.hint() : null;
         if (!command) return this.toast('いまはあなたの番ではありません');
         this.hintCommand = command;
-        this.selected = command.type === 'drop' ? { drop: command.piece } : { from: command.from };
+        this.selected = command.type === 'drop' ? { drop: this.view.variant === 'kyoto' ? KYOTO_BASE[command.piece] : command.piece } : { from: command.from };
         this.render();
         const name = command.type === 'drop' ? `${PIECE_NAME[command.piece]}打` : `${PIECE_NAME[typeOf(this.view.board[command.from])]}${command.promote ? '成' : ''}`;
         this.toast(`おすすめ：${squareText(this.view.board, command.to)}${name}`);
@@ -875,7 +900,8 @@ export default class UI {
     hintTarget() {
         const c = this.hintCommand;
         if (!c || !this.myTurn() || !this.selected) return null;
-        const same = c.type === 'drop' ? this.selected.drop === c.piece : this.selected.from === c.from;
+        const piece = this.view.variant === 'kyoto' ? KYOTO_BASE[c.piece] : c.piece;
+        const same = c.type === 'drop' ? this.selected.drop === piece : this.selected.from === c.from;
         return same ? c.to : null;
     }
 

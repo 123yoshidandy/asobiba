@@ -9,7 +9,7 @@
  * - 千日手：対局で現れた局面と、読みの途中の局面に戻る手は 0 点（引き分け）とする
  */
 
-import { SENTE, OU, PROMOTE_FLAG, DROP_BASE, SIZE, typeOf, sideOf } from './rules.js';
+import { SENTE, OU, PROMOTE_FLAG, DROP_BASE, SIZE, typeOf, sideOf, KYOTO_FLIP } from './rules.js';
 
 export const MATE = 100000;
 const INF = 1000000;
@@ -25,8 +25,14 @@ const DEFEND = [0, 0, 0, 0, 14, 16, 0, 0, 0, 8, 8, 8, 10, 0, 6, 4];
 const DIST = Array.from({ length: 81 }, (_, a) => Array.from({ length: 81 }, (_, b) =>
     Math.max(Math.abs(Math.floor(a / SIZE) - Math.floor(b / SIZE)), Math.abs((a % SIZE) - (b % SIZE)))));
 
+// 京都将棋は指すたびに裏返るので、駒の価値は表と裏の平均。持ち駒は面を選んで打てるので、少し高くする
+const KYOTO_VALUE = VALUE.slice(0, 10).map((v, t) => (t && t !== OU ? (v + VALUE[KYOTO_FLIP[t]]) / 2 : v));
+const KYOTO_HAND = KYOTO_VALUE.map(v => Math.round(v * 1.15));
+
 // 手番の側から見た点
 export function evaluate(pos) {
+    const values = pos.kyoto ? KYOTO_VALUE : VALUE;
+    const handValues = pos.kyoto ? KYOTO_HAND : HAND_VALUE;
     const b = pos.board;
     const [k0, k1] = pos.kings;
     let score = 0;
@@ -43,14 +49,14 @@ export function evaluate(pos) {
         } else {
             const enemy = side === SENTE ? k1 : k0;
             const own = side === SENTE ? k0 : k1;
-            v = VALUE[type];
+            v = values[type];
             if (enemy >= 0) v += ATTACK[type] * Math.max(0, 5 - DIST[sq][enemy]);
             if (own >= 0) v += DEFEND[type] * Math.max(0, 3 - DIST[sq][own]);
         }
         score += side === SENTE ? v : -v;
     }
     const [h0, h1] = pos.hands;
-    for (let t = 1; t < 8; t++) score += (h0[t] - h1[t]) * HAND_VALUE[t];
+    for (let t = 1; t < 8; t++) score += (h0[t] - h1[t]) * handValues[t];
     return pos.side === SENTE ? score : -score;
 }
 
@@ -279,7 +285,7 @@ class Searcher {
 // pos を読んで、根の手ごとの点を返す（点の高い順）。pos は書き換えない
 export function analyze(pos, opt = {}) {
     // 同じ局面でも遊び方で点が違うので、切り替わったら置換表を空にする
-    const rules = `${pos.checkWins} ${pos.noHand} ${pos.size} ${pos.annan}`;
+    const rules = `${pos.checkWins} ${pos.noHand} ${pos.size} ${pos.annan} ${pos.kyoto}`;
     if (rules !== ttRules) {
         ttRules = rules;
         tt.key.fill(0);
