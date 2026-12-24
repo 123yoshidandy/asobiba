@@ -230,15 +230,17 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     --rows: 2;
     --gap: 5px;
     --fw: min(58px, calc((100cqw - (var(--cols) - 1) * var(--gap) - 8px) / (var(--cols) + 1)), calc((100cqh - (var(--rows) - 1) * var(--gap)) / var(--rows) / 1.6));
+    --sw: min(var(--fw), calc((100cqh - var(--gap)) / 2 / 1.6)); /* 左の列は、場の段数によらず縦に2枚 */
     border-radius: 10px;
     background: radial-gradient(ellipse at 50% 50%, #2a6a47, var(--felt));
     box-shadow: inset 0 0 0 1px var(--felt-line), inset 0 4px 14px rgba(0, 0, 0, .3);
 }
 .field .card { --cw: var(--fw); }
+.stock-col .card { --cw: var(--sw); }
 .stock-col { display: flex; flex-direction: column; align-items: center; gap: var(--gap); flex: none; }
 .stock-card { position: relative; }
-.stock-count { position: absolute; left: 0; right: 0; bottom: 3px; text-align: center; color: #fff; font-size: calc(var(--fw) * .3); text-shadow: 0 1px 2px #000; }
-.drawn-slot { min-height: calc(var(--fw) * 1.6); }
+.stock-count { position: absolute; left: 0; right: 0; bottom: 3px; text-align: center; color: #fff; font-size: calc(var(--sw) * .3); text-shadow: 0 1px 2px #000; }
+.drawn-slot { min-height: calc(var(--sw) * 1.6); }
 .field-grid { display: grid; grid-template-columns: repeat(var(--cols), var(--fw)); gap: var(--gap); justify-content: center; align-content: center; }
 .field-grid .card.match, .hand .card.picked { transform: translateY(-4px); box-shadow: 0 0 0 3px var(--accent), 0 6px 10px rgba(0, 0, 0, .5); }
 .field-grid .card.choose { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--red), 0 6px 10px rgba(0, 0, 0, .5); }
