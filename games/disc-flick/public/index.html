@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#241308">
+    <title>はじき盤</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="はじき盤">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div class="title-bar">
+                <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><img class="portal-logo" src="js/asobiba-logo.svg" alt="" width="32" height="32"></a>
+                <div class="title-tools">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn feedback-link" href="../feedback/?game=disc-flick" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+                </div>
+            </div>
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 data-title-size="l" class="logo">はじき盤</h1>
+            <p class="subtitle">指で弾く円盤の的当て</p>
+            <div class="setup">
+                <div id="mode" class="segmented" role="radiogroup" aria-label="対戦">
+                    <button type="button" role="radio" data-value="cpu">CPU と対戦</button>
+                    <button type="button" role="radio" data-value="two">2人で対戦</button>
+                </div>
+                <div id="level" class="segmented" role="radiogroup" aria-label="CPU の強さ">
+                    <button type="button" role="radio" data-value="easy">やさしい</button>
+                    <button type="button" role="radio" data-value="normal">ふつう</button>
+                    <button type="button" role="radio" data-value="strong">つよい</button>
+                </div>
+                <div id="target" class="segmented" role="radiogroup" aria-label="目標の点">
+                    <button type="button" role="radio" data-value="50">50点まで</button>
+                    <button type="button" role="radio" data-value="100">100点まで</button>
+                </div>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn primary" hidden>続きから</button>
+                    <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+                </button>
+                <span class="turn-info"></span>
+                <button id="result-open" type="button" class="btn secondary end-btn" hidden>結果</button>
+                <button type="button" id="hint" class="icon-btn" aria-label="ヒント" title="おすすめの打ち方">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>
+                </button>
+                <button type="button" id="open-log" class="icon-btn" aria-label="履歴" title="履歴">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r=".6" fill="currentColor"/><circle cx="4" cy="12" r=".6" fill="currentColor"/><circle cx="4" cy="18" r=".6" fill="currentColor"/></svg>
+                </button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg>
+                </button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=disc-flick" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="scoreboard" class="scoreboard"></div>
+            <div id="status" class="status" role="status" aria-live="polite"></div>
+            <div id="stage" class="stage">
+                <canvas id="sheet" aria-label="はじき盤"></canvas>
+                <div id="callout" class="callout" role="status" aria-live="polite"></div>
+            </div>
+            <div id="controls" class="controls">
+                <label class="control-row"><span class="meter-label">位置</span><input id="position" type="range" min="-100" max="100" step="1" value="0" aria-label="弾く位置"></label>
+                <div class="control-row"><span class="meter-label">強さ</span><div class="bar"><i id="power-fill"></i></div><span id="power-text" class="meter-val">0</span></div>
+                <button type="button" id="skip" class="btn ghost">早送り</button>
+            </div>
+        </section>
+    </main>
+
+    <!-- 履歴（新しい順） -->
+    <dialog id="log-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>履歴</h2>
+        <ol id="log" class="log-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <div id="result-board" class="result-board"></div>
+        <p id="result-detail" class="result-detail"></p>
+        <div class="buttons">
+            <button id="look" class="btn ghost">盤を見る</button>
+            <button id="again" class="btn primary">もう一度</button>
+        </div>
+        <div class="buttons"><button id="result-home" class="link">ホーム</button></div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>円い盤の上で、指で円盤を弾いて<strong>中心の穴や内側の輪</strong>に残し、点を競う2人の対戦です。合計が<strong>目標の点（50点か100点）</strong>に先に届いた方の勝ちです。</p>
+            <div data-pic="board"></div>
+            <h3 data-tab="弾き方">弾き方</h3>
+            <p>盤を指で<strong>引っ張って離す</strong>と、引いた向きの<strong>反対</strong>へ飛びます。長く引くほど強くなります。引き始めの所まで戻して離すと、やめられます。</p>
+            <p>弾く位置は、自分の側の外の線の上で選びます。下の<strong>「位置」のつまみ</strong>を動かすか、外の線を押してなぞります。</p>
+            <div data-pic="flick"></div>
+            <h3 data-tab="当てる">当てる決まり</h3>
+            <div data-pic="hit"></div>
+            <h3 data-tab="反則">反則</h3>
+            <div data-pic="foul"></div>
+            <p>反則の1打で穴に入った円盤も、点になりません。外の線にかかった円盤は、溝に落ちて取り除きます。</p>
+            <h3 data-tab="点">点の数え方</h3>
+            <p>穴に入った円盤は、すぐに取り出して<strong>20点</strong>。1人8個を交互に弾き終わったら、盤の上の円盤の点と足します。点の多い側が、<strong>差の分だけ</strong>を得点します。先手は、回ごとに入れ替わります。</p>
+            <div data-pic="count"></div>
+            <h3 data-tab="画面">画面の操作</h3>
+            <ul class="help-list">
+                <li><strong>早送り</strong>：円盤の動きを待たずに、止まるところまで進めます</li>
+                <li><strong>電球</strong>：おすすめの位置と向きと強さを点線で出します（端末の中の対戦だけ）</li>
+                <li>黒い円盤は白い輪、白い円盤は黒い点の模様でも見分けられます</li>
+                <li>30回で決まらないときは、合計の多い方の勝ちです</li>
+            </ul>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>

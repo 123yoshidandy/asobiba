@@ -1,0 +1,28 @@
+{
+  "name": "disc-flick",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "Crokinole",
+    "aliases": ["クロキノール", "円盤はじき", "おはじき", "指はじき"],
+    "genres": ["スポーツ"],
+    "minutes": [5, 12],
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "undo": "指で弾く加減（向き・強さ）を競う対戦で、1打を戻して弾き直せると、うまく行くまで何度も試せてしまい、勝負にならない"
+    }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  }
+}
