@@ -65,7 +65,32 @@ export function nearestRoute(x, y, filter = () => true, limit = 45) {
     return best?.id ?? null;
 }
 
-function routeCars(route, cls, fill) {
+// 色だけに頼らない印（赤は丸、橙は三角、黄は四角、緑はひし形、青は十字、桃は輪、白は横棒、黒は×）。中心 (x, y)、半径 r
+function colorMark(color, x, y, r) {
+    const n = (v) => v.toFixed(1);
+    const dot = (rr, sweep = 0) => `M${n(x - rr)} ${n(y)}a${rr} ${rr} 0 1 ${sweep} ${n(rr * 2)} 0a${rr} ${rr} 0 1 ${sweep} ${n(-rr * 2)} 0z`;
+    const d = {
+        red: () => dot(r * 0.8),
+        orange: () => `M${n(x)} ${n(y - r)}L${n(x + r)} ${n(y + r * 0.75)}H${n(x - r)}Z`,
+        yellow: () => `M${n(x - r * 0.75)} ${n(y - r * 0.75)}h${n(r * 1.5)}v${n(r * 1.5)}h${n(-r * 1.5)}z`,
+        green: () => `M${n(x)} ${n(y - r)}L${n(x + r)} ${n(y)}L${n(x)} ${n(y + r)}L${n(x - r)} ${n(y)}Z`,
+        blue: () => `M${n(x - r / 3)} ${n(y - r)}h${n(r / 1.5)}v${n(r / 1.5)}h${n(r / 1.5)}v${n(r / 1.5)}h${n(-r / 1.5)}v${n(r / 1.5)}h${n(-r / 1.5)}v${n(-r / 1.5)}h${n(-r / 1.5)}v${n(-r / 1.5)}h${n(r / 1.5)}z`,
+        pink: () => dot(r) + dot(r * 0.5, 1),
+        white: () => `M${n(x - r)} ${n(y - r * 0.35)}h${n(r * 2)}v${n(r * 0.7)}h${n(-r * 2)}z`,
+        black: () => `M${n(x - r)} ${n(y - r * 0.6)}l${n(r * 0.4)} ${n(-r * 0.4)}L${n(x)} ${n(y - r * 0.4)}l${n(r * 0.6)} ${n(-r * 0.6)}l${n(r * 0.4)} ${n(r * 0.4)}L${n(x + r * 0.4)} ${n(y)}l${n(r * 0.6)} ${n(r * 0.6)}l${n(-r * 0.4)} ${n(r * 0.4)}L${n(x)} ${n(y + r * 0.4)}l${n(-r * 0.6)} ${n(r * 0.6)}l${n(-r * 0.4)} ${n(-r * 0.4)}L${n(x - r * 0.4)} ${n(y)}z`
+    }[color];
+    const fill = color === 'white' || color === 'yellow' ? 'rgba(60,40,20,.65)' : 'rgba(255,255,255,.8)';
+    return d ? `<path class="color-mark" d="${d()}" style="fill:${fill};stroke:none" pointer-events="none"/>` : '';
+}
+
+// 持ち主の印（席 1 は点、2 は線、3 は二点、4 は三点。席 0 は無地）
+function seatMark(seat, x, y) {
+    const dots = { 1: [0], 3: [-3.5, 3.5], 4: [-5, 0, 5] }[seat];
+    if (dots) return dots.map(dx => `<circle cx="${(x + dx).toFixed(1)}" cy="${y}" r="1.8" style="fill:#fff;stroke:none" pointer-events="none"/>`).join('');
+    return seat === 2 ? `<rect x="${(x - 5).toFixed(1)}" y="${y - 1.2}" width="10" height="2.4" style="fill:#fff;stroke:none" pointer-events="none"/>` : '';
+}
+
+function routeCars(route, cls, fill, mark = () => '') {
     const { x1, y1, x2, y2 } = routeLine(route);
     const d = Math.hypot(x2 - x1, y2 - y1);
     const angle = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
@@ -74,7 +99,7 @@ function routeCars(route, cls, fill) {
     const parts = [];
     for (let i = 0; i < route.len; i++) {
         const along = CITY_R + 2 + i * (car + GAP);
-        parts.push(`<rect x="${along.toFixed(1)}" y="${-CAR_H / 2}" width="${car.toFixed(1)}" height="${CAR_H}" rx="2" fill="${fill}"/>`);
+        parts.push(`<rect x="${along.toFixed(1)}" y="${-CAR_H / 2}" width="${car.toFixed(1)}" height="${CAR_H}" rx="2" fill="${fill}"/>${mark(along + car / 2, 0)}`);
     }
     return `<g class="${cls}" data-route="${route.id}" transform="translate(${x1.toFixed(1)} ${y1.toFixed(1)}) rotate(${angle.toFixed(2)})">${parts.join('')}</g>`;
 }
@@ -86,11 +111,11 @@ export function mapSvg(opts = {}) {
     const { claimed = [], blocked = new Set(), selected = null, ticketCities = new Map(), highlight = new Set(), pairs = [] } = opts;
     const routes = ROUTES.map(r => {
         const owner = claimed[r.id];
-        if (owner !== null && owner !== undefined) return routeCars(r, `m-route claimed p${owner}`, PLAYER_COLORS[owner]);
+        if (owner !== null && owner !== undefined) return routeCars(r, `m-route claimed p${owner}`, PLAYER_COLORS[owner], (x, y) => seatMark(owner, x, y));
         const classes = ['m-route', `c-${r.color}`];
         if (blocked.has(r.id)) classes.push('blocked');
         if (highlight.has(r.id)) classes.push('hint');
-        return routeCars(r, classes.join(' '), CARD_COLORS[r.color]);
+        return routeCars(r, classes.join(' '), CARD_COLORS[r.color], (x, y) => colorMark(r.color, x, y, 3.8));
     }).join('');
     const sel = selected !== null ? routeCars(ROUTES[selected], 'm-route selected', 'none') : '';
     const cities = Object.entries(CITIES).map(([id, c]) => {
@@ -118,7 +143,7 @@ export function cardSvg(color) {
     const defs = color === 'loco'
         ? '<defs><linearGradient id="rainbow" x1="0" x2="1"><stop offset="0" stop-color="#d8433b"/><stop offset=".25" stop-color="#f0c63a"/><stop offset=".5" stop-color="#47a64f"/><stop offset=".75" stop-color="#3a7bd5"/><stop offset="1" stop-color="#e57fb2"/></linearGradient></defs>'
         : '';
-    return `<svg class="card-svg" viewBox="0 0 40 28" aria-hidden="true">${defs}${fill}<path d="M10 19h20M12 19v-6h10v-4h6v10M14 22.5a1.6 1.6 0 1 0 0 .1M26 22.5a1.6 1.6 0 1 0 0 .1" class="card-glyph${color === 'white' || color === 'yellow' ? ' dark' : ''}"/></svg>`;
+    return `<svg class="card-svg" viewBox="0 0 40 28" aria-hidden="true">${defs}${fill}<path d="M10 19h20M12 19v-6h10v-4h6v10M14 22.5a1.6 1.6 0 1 0 0 .1M26 22.5a1.6 1.6 0 1 0 0 .1" class="card-glyph${color === 'white' || color === 'yellow' ? ' dark' : ''}"/>${colorMark(color, 32, 8, 3.6)}</svg>`;
 }
 
 export const LINE_ICONS = {

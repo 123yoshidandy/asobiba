@@ -504,7 +504,7 @@ export default class UI {
         const many = view.players.length >= 4;
         $('players').innerHTML = view.players.map(p => {
             const turn = view.phase === 'play' && view.current === p.id;
-            return `<span class="pl${turn ? ' turn' : ''}${p.id === view.you ? ' self' : ''}" style="--pc:${PLAYER_COLORS[p.id]}">
+            return `<span class="pl seat${p.id}${turn ? ' turn' : ''}${p.id === view.you ? ' self' : ''}" style="--pc:${PLAYER_COLORS[p.id]}">
                 ${many
         ? `<span class="pl-top"><i class="pl-dot"></i><span class="pl-num">${p.points}<small>点</small></span></span><span class="pl-num">${p.trains}<small>両</small></span>`
         : `<span class="pl-top"><i class="pl-dot"></i><b class="pl-name">${escapeHtml(p.name)}</b></span><span class="pl-num">${p.trains}<small>両</small> ${p.points}<small>点</small></span>`}</span>`;
@@ -631,7 +631,7 @@ export default class UI {
     }
 
     dotHtml(seat) {
-        return seat === null ? '' : `<i class="pl-dot who" style="--pc:${PLAYER_COLORS[seat]}"></i>`;
+        return seat === null ? '' : `<i class="pl-dot who seat${seat}" style="--pc:${PLAYER_COLORS[seat]}"></i>`;
     }
 
     renderChoose() {
@@ -683,7 +683,7 @@ export default class UI {
         $('result-table').innerHTML = ranked.map(p => {
             const s = p.score;
             return `<tr class="${view.winners.includes(p.id) ? 'win' : ''}${p.id === view.you ? ' self' : ''}">
-                <td class="name"><i class="pl-dot" style="--pc:${PLAYER_COLORS[p.id]}"></i>${escapeHtml(p.name)}</td><td class="total">${s.total}</td>
+                <td class="name"><i class="pl-dot seat${p.id}" style="--pc:${PLAYER_COLORS[p.id]}"></i>${escapeHtml(p.name)}</td><td class="total">${s.total}</td>
                 <td class="parts"><span class="sp">路線<b>${s.routes}</b></span><span class="sp">目的地<b>+${s.ticketPlus}</b></span><span class="sp minus">未達<b>${s.ticketMinus ? '−' : ''}${s.ticketMinus}</b></span><span class="sp">最長<b>${s.bonus}</b></span></td></tr>
                 <tr class="detail"><td colspan="3"><span class="sp">最長の路線<b>${s.longest}両</b></span>${(p.tickets ?? []).map(id => {
         const t = TICKETS[id];
