@@ -39,7 +39,7 @@ function hideEvent(event, seat) {
         const { hands, ...rest } = event;
         return { ...structuredClone(rest), hand: seat === null ? [] : [...hands[seat]] };
     }
-    if (event.type === 'tribute' || event.type === 'exchange') {
+    if (event.type === 'tribute' || event.type === 'exchange' || event.type === 'hand7') {
         const { hands, moves, ...rest } = event;
         return {
             ...structuredClone(rest),

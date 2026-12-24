@@ -27,6 +27,12 @@
  * - spade3 スペ3返し：1枚のジョーカーには、スペードの3だけが勝てる（出すと場が流れる）
  * - jback 11バック：J を含む札を出すと、場が流れるまで強さが逆になる
  *
+ * - give7 7渡し：7を出した枚数だけ、次の人へ好きな札を渡す（渡した札は、渡した人と受けた人だけに見える）
+ * - throw10 10捨て：10を出した枚数だけ、好きな札を表にして捨てる
+ * - skip5 5飛び：5を出した枚数だけ、次の人から順に飛ばす（自分に回ったら場を流す）
+ * - rev9 9リバース：9を含む札を出すと、順番が逆回りになる（もう一度で戻る。ラウンドが終わると戻る）
+ * - ban 禁止上がり：ジョーカー・8（8切りのとき）・いちばん強い数字（2。強さが逆なら3）を含む札で上がると、反則で最下位
+ *
  * 細かい所で決めたこと
  * - 階段では革命は起きない。8切りと11バックは、階段に入っていても起きる（ジョーカーを8やJの代わりにしたときは起きない）
  * - あがりの札に制限はない（ジョーカーや8で上がってもよい）
@@ -66,7 +72,12 @@ export const RULES = {
     stairs: { label: '階段', default: true },
     bind: { label: '縛り', default: false },
     spade3: { label: 'スペ3返し', default: false },
-    jback: { label: '11バック', default: false }
+    jback: { label: '11バック', default: false },
+    give7: { label: '7渡し', default: false, added: true },
+    throw10: { label: '10捨て', default: false, added: true },
+    skip5: { label: '5飛び', default: false, added: true },
+    rev9: { label: '9リバース', default: false, added: true },
+    ban: { label: '禁止上がり', default: false, added: true }
 };
 // 名前つきの組（ルールをまとめて切り替える。個々のルールは、そのあとも変えられる）
 const presetRules = (on) => Object.fromEntries(Object.keys(RULES).map(key => [key, on(key)]));
@@ -80,7 +91,17 @@ export const presetOf = (rules) => Object.keys(PRESETS).find(name => Object.keys
 const MAX_LOGS = 300;
 const MAX_EVENTS = 120;
 // 操作の種類ごとに、記録する項目
-export const COMMAND_FIELDS = { give: ['cards'], play: ['cards'], pass: [] };
+// pick：7渡し・10捨てで選ぶ札
+export const COMMAND_FIELDS = { give: ['cards'], play: ['cards'], pass: [], pick: ['cards'] };
+
+// 札を出して選ぶことになる特殊札（実際の札だけを数える。ジョーカーが代わりをした分は数えない）
+const PICKS = [{ type: 'give7', rank: '7' }, { type: 'throw10', rank: 'T' }];
+const countRank = (cards, rank) => cards.filter(c => c !== JOKER && c[0] === rank).length;
+export const picksOf = (cards, rules) => PICKS.filter(p => rules[p.type]).map(p => ({ type: p.type, count: countRank(cards, p.rank) })).filter(p => p.count > 0);
+
+// 禁止上がりの札を含むか。reversed：出すときの強さが逆か
+export const isBannedFinish = (cards, rules, reversed) => Boolean(rules.ban) && cards.some(c => c === JOKER
+    || (rules.eight && c[0] === '8') || c[0] === (reversed ? '3' : '2'));
 
 const SUIT_MARKS = { S: '♠', H: '♥', D: '♦', C: '♣' };
 
@@ -102,6 +123,9 @@ export function normalizeRules(rules = {}) {
     }
     return result;
 }
+
+// 対局の記録には、あとから足したルールは使うときだけ入れる（前の記録と同じ形にする）
+const recordedRules = (rules) => Object.fromEntries(Object.entries(rules).filter(([key, on]) => on || !RULES[key].added));
 
 export const normalizeRounds = (rounds) => (ROUND_CHOICES.includes(Number(rounds)) ? Number(rounds) : DEFAULT_ROUNDS);
 
@@ -247,7 +271,7 @@ export default class Game {
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? createSeed()) >>> 0;
-        this.options = { seed, rules: normalizeRules(options.rules), rounds: normalizeRounds(options.rounds) };
+        this.options = { seed, rules: recordedRules(normalizeRules(options.rules)), rounds: normalizeRounds(options.rounds) };
         // オンライン対戦の CPU の強さ（ルールには関わらない。保存して、読み込んだあとも同じ強さで続ける）
         if (typeof options.cpuLevel === "string") this.options.cpuLevel = options.cpuLevel;
         // チーム戦は4人のときだけ（個人戦の保存は、今までと同じ形にする）
@@ -269,6 +293,10 @@ export default class Game {
         this.played = [];            // このラウンドで表になった札
         this.finished = [];          // あがった席（順）
         this.fallen = null;          // 都落ちした席
+        this.dropped = [];           // 最下位に落ちた席（都落ち・反則上がり。落ちた順に下から並ぶ）
+        this.fouled = [];            // 禁止上がりで反則になった席
+        this.reverse = false;        // 9リバース（ラウンドの終わりまで）
+        this.pending = null;         // 7渡し・10捨てで札を選んでいる間 { seat, queue, after, banned }
         this.ranking = null;         // 前のラウンドの順位（席の配列）
         this.tribute = [];           // 交換の組 [{ rich, poor, count, fromPoor, fromRich }]
         this.winners = [];
@@ -303,7 +331,7 @@ export default class Game {
 
     nextActive(seat) {
         for (let i = 1; i <= this.count; i++) {
-            const next = (seat + i) % this.count;
+            const next = (seat + (this.reverse ? this.count - i : i)) % this.count;
             if (!this.players[next].out) return next;
         }
         return null;
@@ -315,7 +343,7 @@ export default class Game {
     }
 
     legalFor(seat) {
-        if (this.phase !== 'play' || seat !== this.turn) return [];
+        if (this.phase !== 'play' || this.pending || seat !== this.turn) return [];
         return legalPlays(this.players[seat].hand, this.context());
     }
 
@@ -326,7 +354,7 @@ export default class Game {
         if (this.phase === 'end') return this.fail('ゲームは終わっています');
         if (!this.players[playerId]) return this.fail('参加していません');
         if (!command || typeof command !== 'object') return this.fail('操作が正しくありません');
-        const handler = { exchange: { give: this.give }, play: { play: this.play, pass: this.pass } }[this.phase]?.[command.type];
+        const handler = { exchange: { give: this.give }, play: { play: this.play, pass: this.pass, pick: this.pick } }[this.phase]?.[command.type];
         if (!handler || !Object.hasOwn(COMMAND_FIELDS, command.type)) return this.fail('今はその操作はできません');
         if (!handler.call(this, playerId, command)) return false;
         const recorded = { type: command.type };
@@ -352,6 +380,7 @@ export default class Game {
     // { type: 'play', cards }：手番の人が札を出す
     play(seat, { cards }) {
         if (seat !== this.turn) return this.fail('あなたの番ではありません');
+        if (this.pending) return this.fail('渡す札か捨てる札を選んでください');
         const player = this.players[seat];
         if (!Array.isArray(cards) || cards.length === 0 || new Set(cards).size !== cards.length) return this.fail('出す札を選んでください');
         if (!cards.every(c => player.hand.includes(c))) return this.fail('持っていない札です');
@@ -385,12 +414,67 @@ export default class Game {
             }
         }
         if (rules.eight && real.some(c => c[0] === '8')) fx.eight = true;
+        const skip = rules.skip5 ? countRank(play.cards, '5') : 0;
+        if (skip) fx.skip5 = true;
+        if (rules.rev9 && countRank(play.cards, '9')) {
+            this.reverse = !this.reverse;
+            fx.rev9 = true;
+        }
+        const banned = isBannedFinish(play.cards, rules, ctx.reversed);
         const out = player.hand.length === 0;
         this.emit({ type: 'play', seat, cards: [...play.cards], shape: play.type, fx, out });
         this.log(`${player.name}：${play.cards.map(cardText).join(' ')}${this.fxText(fx)}`);
-        if (out && this.finish(seat)) return true;
-        if (fx.eight || fx.spade3) this.flush(fx.eight ? 'eight' : 'spade3');
-        else this.turn = this.nextActive(seat);
+        const after = { flush: fx.eight ? 'eight' : fx.spade3 ? 'spade3' : null, skip };
+        if (out) {
+            if (banned ? this.foul(seat) : this.finish(seat)) return true;
+        } else {
+            const queue = picksOf(play.cards, rules);
+            if (queue.length) {
+                this.pending = { seat, queue, after, banned };
+                return true;
+            }
+        }
+        this.advance(seat, after);
+        return true;
+    }
+
+    // 札を出し終えたあとの番。after：{ flush: 場を流す理由, skip: 飛ばす人数 }
+    advance(seat, { flush, skip }) {
+        if (flush) return this.flush(flush);
+        let next = this.nextActive(seat);
+        for (let i = 0; i < skip; i++) next = this.nextActive(next);
+        this.turn = next;
+        if (skip && next === seat && !this.players[seat].out) this.flush('skip');
+    }
+
+    // { type: 'pick', cards }：7渡し・10捨ての札を選ぶ。枚数は、出した7（10）の数（手札が少なければ全部）
+    pick(seat, { cards }) {
+        const { pending } = this;
+        if (!pending || pending.seat !== seat) return this.fail('札を選ぶ番ではありません');
+        const player = this.players[seat];
+        const { type, count } = pending.queue[0];
+        const need = Math.min(count, player.hand.length);
+        if (!Array.isArray(cards) || cards.length !== need || new Set(cards).size !== need) return this.fail(`${need}枚を選んでください`);
+        if (!cards.every(c => player.hand.includes(c))) return this.fail('持っていない札です');
+        const chosen = sortCards(cards);
+        pending.queue.shift();
+        if (type === 'give7') {
+            const to = this.nextActive(seat);
+            this.move(seat, to, chosen);
+            // 中身はイベントにだけ入れ、ビューで渡した人と受けた人のほかには伏せる。記録の行には枚数だけ
+            this.emit({ type: 'hand7', seat, moves: [{ from: seat, to, cards: chosen }], hands: this.hands() });
+            this.log(`${player.name}：7渡しで${this.players[to].name}へ${need}枚`);
+        } else {
+            player.hand = player.hand.filter(c => !chosen.includes(c));
+            this.played.push(...chosen);
+            this.emit({ type: 'discard', seat, cards: chosen });
+            this.log(`${player.name}：10捨てで${chosen.map(cardText).join(' ')}`);
+        }
+        const out = player.hand.length === 0;
+        if (!out && pending.queue.length) return true;
+        this.pending = null;
+        if (out && (pending.banned ? this.foul(seat) : this.finish(seat))) return true;
+        this.advance(seat, pending.after);
         return true;
     }
 
@@ -400,6 +484,8 @@ export default class Game {
         if (fx.eight) words.push('8切り');
         if (fx.spade3) words.push('スペ3返し');
         if (fx.jback) words.push('11バック');
+        if (fx.skip5) words.push('5飛び');
+        if (fx.rev9) words.push('9リバース');
         if (fx.bind) words.push('縛り');
         return words.length > 0 ? `（${words.join('・')}）` : '';
     }
@@ -407,6 +493,7 @@ export default class Game {
     // { type: 'pass' }：出さずに次の人へ。ほかの全員がパスしたら場を流す
     pass(seat) {
         if (seat !== this.turn) return this.fail('あなたの番ではありません');
+        if (this.pending) return this.fail('渡す札か捨てる札を選んでください');
         if (!this.field) return this.fail('場に札がないときは、パスできません');
         if (!this.passes.includes(seat)) this.passes.push(seat);
         this.emit({ type: 'pass', seat });
@@ -437,6 +524,10 @@ export default class Game {
         this.played = [];
         this.finished = [];
         this.fallen = null;
+        this.dropped = [];
+        this.fouled = [];
+        this.reverse = false;
+        this.pending = null;
         this.tribute = [];
         this.turn = null;
         this.log(`第${this.round}ラウンド`);
@@ -502,14 +593,35 @@ export default class Game {
             const king = this.players[this.ranking[0]];
             if (king.id !== seat && !king.out) {
                 this.fallen = king.id;
-                king.out = true;
-                king.place = this.count - 1;
-                this.played.push(...king.hand);
-                king.hand = [];
+                this.drop(king.id);
                 this.emit({ type: 'fall', seat: king.id });
                 this.log(`${king.name}は都落ちです`);
             }
         }
+        return this.closeRound();
+    }
+
+    // 最下位に落とす（残りの手札は表にして捨てる）
+    drop(seat) {
+        const player = this.players[seat];
+        player.out = true;
+        player.place = this.count - 1 - this.dropped.length;
+        this.dropped.push(seat);
+        this.played.push(...player.hand);
+        player.hand = [];
+    }
+
+    // 禁止上がりの反則。ラウンドが終わったら true
+    foul(seat) {
+        this.fouled.push(seat);
+        this.drop(seat);
+        this.emit({ type: 'foul', seat });
+        this.log(`${this.players[seat].name}は禁止上がりの反則で、最下位です`);
+        return this.closeRound();
+    }
+
+    // 手札を持つ人が1人になったら、ラウンドを終える（終えたら true）
+    closeRound() {
         const active = this.activeSeats();
         if (active.length > 1) return false;
         // 残った1人が、残りの順位に入る
@@ -526,17 +638,18 @@ export default class Game {
     }
 
     finishRound() {
-        const ranking = [...this.finished, ...(this.fallen === null ? [] : [this.fallen])];
+        const ranking = [...this.finished, ...[...this.dropped].reverse()];
         const added = this.players.map(p => pointsFor(ranking.indexOf(p.id), this.count));
         this.players.forEach(p => { p.score += added[p.id]; });
         this.field = null;
         this.jback = false;
         this.lock = null;
         this.passes = [];
+        this.pending = null;
         this.turn = null;
         this.ranking = ranking;
         this.history.push({ ranking: [...ranking], added: [...added] });
-        this.emit({ type: 'roundEnd', round: this.round, ranking: [...ranking], added, fallen: this.fallen, scores: this.players.map(p => p.score) });
+        this.emit({ type: 'roundEnd', round: this.round, ranking: [...ranking], added, fallen: this.fallen, ...(this.fouled.length ? { fouled: [...this.fouled] } : {}), scores: this.players.map(p => p.score) });
         const titles = titlesFor(this.count);
         this.log(`第${this.round}ラウンドの結果：${ranking.map((id, i) => `${titles[i]} ${this.players[id].name}`).join('、')}`);
         if (this.round >= this.options.rounds) return this.endGame();
@@ -572,11 +685,13 @@ export default class Game {
             jback: this.jback,
             lock: this.lock ? [...this.lock] : null,
             passes: [...this.passes],
+            ...(this.reverse ? { reverse: true } : {}),
+            ...(this.pending?.queue.length ? { pending: { seat: this.pending.seat, type: this.pending.queue[0].type, count: this.pending.queue[0].count, to: this.nextActive(this.pending.seat) } } : {}),
             ranking: this.ranking ? [...this.ranking] : null,
             waiting: this.phase === 'exchange' ? this.tribute.filter(t => t.fromRich === null).map(t => t.rich) : [],
             players: this.players.map(p => ({
                 id: p.id, name: p.name, isCPU: p.isCPU, count: p.hand.length, out: p.out, place: p.place,
-                fallen: this.fallen === p.id, title: this.ranking ? this.ranking.indexOf(p.id) : null, score: p.score
+                fallen: this.fallen === p.id, ...(this.fouled.includes(p.id) ? { foul: true } : {}), title: this.ranking ? this.ranking.indexOf(p.id) : null, score: p.score
             }))
         };
     }

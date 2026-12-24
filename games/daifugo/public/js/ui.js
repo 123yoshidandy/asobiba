@@ -8,7 +8,7 @@
  */
 
 import {
-    RULES, ROUND_CHOICES, MIN_PLAYERS, MAX_PLAYERS, TEAM_PLAYERS, partnerOf, teamTotals, titlesFor, PRESETS, presetOf, analyzePlay, whyNot, legalPlays, shapeText, normalizeRules, normalizeRounds
+    RULES, ROUND_CHOICES, MIN_PLAYERS, MAX_PLAYERS, TEAM_PLAYERS, partnerOf, teamTotals, titlesFor, PRESETS, presetOf, analyzePlay, whyNot, legalPlays, shapeText, normalizeRules, normalizeRounds, isBannedFinish
 } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
@@ -33,7 +33,7 @@ const STEP_MS = { deal: 600, exchange: 1000, play: 460, fx: 520, pass: 380, flus
 const BANNER_MS = 1000;
 // 出せる札がないことを見せてから、自動でパスするまで
 const AUTO_PASS_MS = 900;
-const FX_WORDS = { eight: '8切り', spade3: 'スペ3返し', jback: '11バック', bind: '縛り' };
+const FX_WORDS = { eight: '8切り', spade3: 'スペ3返し', jback: '11バック', skip5: '5飛び', rev9: '9リバース', bind: '縛り' };
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -272,6 +272,9 @@ export default class UI {
             if (act === 'give' && this.canGive()) {
                 this.picked = [];
                 this.controller?.send({ type: 'give', cards });
+            } else if (act === 'pick' && this.canPick()) {
+                this.picked = [];
+                this.controller?.send({ type: 'pick', cards });
             } else if (act === 'play' && this.canPlay()) {
                 this.picked = [];
                 this.controller?.send({ type: 'play', cards });
@@ -367,7 +370,18 @@ export default class UI {
 
     canPlay() {
         const view = this.view;
-        return !!view && this.idle() && view.phase === 'play' && view.turn === view.you;
+        return !!view && this.idle() && view.phase === 'play' && !view.pending && view.turn === view.you;
+    }
+
+    // 7渡し・10捨てで、札を選ぶ番か
+    canPick() {
+        const view = this.view;
+        return !!view && this.idle() && view.phase === 'play' && view.pending?.seat === view.you;
+    }
+
+    // 選ぶ枚数（渡す・捨てる・交換）
+    pickMax() {
+        return this.canPick() ? Math.min(this.view.pending.count, this.view.hand.length) : this.view.give.count;
     }
 
     context() {
@@ -420,8 +434,8 @@ export default class UI {
     }
 
     pickCard(card) {
-        if (this.canGive()) {
-            const max = this.view.give.count;
+        if (this.canGive() || this.canPick()) {
+            const max = this.pickMax();
             const i = this.picked.indexOf(card);
             music.play(i >= 0 ? 'cancel' : 'select');
             if (i >= 0) this.picked.splice(i, 1);
@@ -542,6 +556,27 @@ export default class UI {
             }
             return STEP_MS.exchange;
         }
+        case 'hand7': {
+            const move = event.moves[0];
+            const mine = move.from === you || move.to === you;
+            const received = move.to === you ? move.cards : this.display.received;
+            this.display = this.withState(event, { hand: event.hand, received });
+            this.render();
+            if (move.from === you) this.toast(`${this.nameOf(move.to)}へ${move.count}枚渡しました`);
+            else if (mine) this.toast(`${this.nameOf(move.from)}から${move.count}枚もらいました`);
+            else this.banner(`${this.nameOf(move.from)}が${this.nameOf(move.to)}へ${move.count}枚渡しました`);
+            return STEP_MS.exchange;
+        }
+        case 'discard':
+            this.display = this.withState(event, { hand: event.seat === you ? this.display.hand.filter(c => !event.cards.includes(c)) : this.display.hand });
+            this.render();
+            this.banner(`${this.nameOf(event.seat)}が${event.cards.map(cardName).join('、')}を捨てました`);
+            return STEP_MS.fall;
+        case 'foul':
+            this.display = this.withState(event, { hand: event.seat === you ? [] : this.display.hand });
+            this.render();
+            this.banner(`${this.nameOf(event.seat)}は禁止上がりで最下位`, 'rev');
+            return STEP_MS.fall;
         case 'giveReady':
         case 'lead':
             this.display = this.withState(event);
@@ -636,7 +671,7 @@ export default class UI {
     }
 
     showHint() {
-        if ((!this.canGive() && !this.canPlay()) || this.controller?.isOnline) return;
+        if ((!this.canGive() && !this.canPlay() && !this.canPick()) || this.controller?.isOnline) return;
         const command = suggest(this.controller.game, this.view.you);
         if (!command) return;
         music.play('select');
@@ -649,7 +684,7 @@ export default class UI {
 
     // おすすめの札と操作のボタンに .recommended を付ける。盤面が進んだら消す
     markHint() {
-        const can = this.canGive() || this.canPlay();
+        const can = this.canGive() || this.canPlay() || this.canPick();
         $('#hint').hidden = Boolean(this.controller?.isOnline); // ヒントはローカル対戦だけ
         $('#hint').disabled = !can;
         document.querySelectorAll('.recommended').forEach(el => el.classList.remove('recommended'));
@@ -694,7 +729,7 @@ export default class UI {
 
     // 再生が終わったあと：選んでいた札を、今できることに合わせる。終わっていれば結果を出す
     afterIdle() {
-        const canAct = this.canGive() || this.canPlay();
+        const canAct = this.canGive() || this.canPlay() || this.canPick();
         this.picked = canAct ? this.picked.filter(c => this.view.hand.includes(c)) : [];
         this.renderHand();
         this.renderActions();
@@ -734,6 +769,7 @@ export default class UI {
     statusHtml(p) {
         const d = this.display;
         if (p.fallen) return '<span class="s-status fall">都落ち</span>';
+        if (p.foul) return '<span class="s-status fall">反則</span>';
         if (p.out) return `<span class="s-status place">${p.place + 1}位</span>`;
         const acting = d.phase === 'exchange' ? d.waiting.includes(p.id) : d.phase === 'play' && d.turn === p.id;
         if (acting && p.id !== this.view.you) return '<span class="thinking" aria-label="考えています"><i></i><i></i><i></i></span>';
@@ -788,6 +824,7 @@ export default class UI {
         if (d.revolution) flags.push('<span class="flag rev">革命中</span>');
         if (d.jback) flags.push('<span class="flag jb">11バック</span>');
         if (d.revolution !== d.jback) flags.push('<span class="flag dir">3 が強い</span>');
+        if (d.reverse) flags.push('<span class="flag dir">逆回り</span>');
         if (d.lock) flags.push(`<span class="flag bind">縛り${[...new Set(d.lock)].map(s => suitIcon(s)).join('')}</span>`);
         $('#flags').innerHTML = flags.join('');
         const field = $('#field');
@@ -803,7 +840,7 @@ export default class UI {
     renderMe() {
         const d = this.display;
         const me = d.players[this.view.you];
-        const active = (d.phase === 'play' && d.turn === me.id) || this.canGive();
+        const active = (d.phase === 'play' && d.turn === me.id) || this.canGive() || this.canPick();
         $('#me').className = `me ${active ? 'active' : ''}`;
         $('#me').innerHTML = `<span class="me-name">${escapeHtml(me.name)}</span>${this.badgeHtml(me.title, d.players.length)}${this.statusHtml(me)}
             <span class="s-score">${me.score}点</span>`;
@@ -813,7 +850,7 @@ export default class UI {
         const d = this.display;
         if (!d) return;
         const playing = this.canPlay();
-        const giving = this.canGive();
+        const giving = this.canGive() || this.canPick();
         const usable = playing ? this.usableWith(this.picked) : null;
         const hand = d.hand;
         // 7枚までの段に、同じくらいの枚数ずつ並べる
@@ -857,6 +894,12 @@ export default class UI {
             const { count, other } = view.give;
             html = `${label(`${escapeHtml(this.nameOf(other))}へ渡す札を選ぶ<b class="count">${this.picked.length}/${count}</b>`)}
                 <div class="act-buttons"><button class="btn primary" data-act="give" ${this.picked.length === count ? '' : 'disabled'}>渡す</button></div>`;
+        } else if (this.canPick()) {
+            const { type, to } = view.pending;
+            const count = this.pickMax();
+            const text = type === 'give7' ? `7渡し：${escapeHtml(this.nameOf(to))}へ渡す札を選ぶ` : '10捨て：捨てる札を選ぶ';
+            html = `${label(`${text}<b class="count">${this.picked.length}/${count}</b>`)}
+                <div class="act-buttons"><button class="btn primary" data-act="pick" ${this.picked.length === count ? '' : 'disabled'}>${type === 'give7' ? '渡す' : '捨てる'}</button></div>`;
         } else if (this.mustPass()) {
             html = `${label('出せる札がないので、パスします', 'muted')}<div class="act-buttons">
                 <button class="btn secondary" data-act="pass">パス</button></div>`;
@@ -877,6 +920,10 @@ export default class UI {
                 ok = !why;
                 text = ok ? shapeText(play) : why;
                 cls = ok ? '' : 'warn';
+                if (ok && this.picked.length === view.hand.length && isBannedFinish(this.picked, view.rules, ctx.reversed)) {
+                    text = '出すと禁止上がりの反則で最下位';
+                    cls = 'warn';
+                }
             }
             html = `${label(text, cls)}<div class="act-buttons">
                 <button class="btn secondary" data-act="pass" ${view.field ? '' : 'disabled'}>パス</button>
@@ -910,7 +957,7 @@ export default class UI {
         const you = this.view.you;
         $('#round-title').textContent = `第${event.round}ラウンドの結果`;
         $('#round-list').innerHTML = event.ranking.map((seat, place) => `<li class="${seat === you ? 'mine' : ''}">
-            ${this.badgeHtml(place, n)}<span class="r-name">${escapeHtml(players[seat].name)}</span>${this.mateTag(seat)}${event.fallen === seat ? '<span class="r-tag">都落ち</span>' : ''}
+            ${this.badgeHtml(place, n)}<span class="r-name">${escapeHtml(players[seat].name)}</span>${this.mateTag(seat)}${event.fallen === seat ? '<span class="r-tag">都落ち</span>' : ''}${event.fouled?.includes(seat) ? '<span class="r-tag">反則</span>' : ''}
             <span class="r-plus">+${event.added[seat]}</span>
             <b class="r-score">${event.scores[seat]}</b></li>`).join('');
         this.showTeams($('#round-teams'), event.scores);
