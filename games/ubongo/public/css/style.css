@@ -217,7 +217,13 @@ button.primary { background: var(--accent); border-color: #ffd58a; color: var(--
 .p-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; min-width: 2.4em; }
 .p-gems { display: inline-flex; align-items: center; gap: 1px; font-variant-numeric: tabular-nums; }
 .p-gems small { opacity: 0.7; }
-.p-status { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+.p-status { flex: 0 0 auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 縦持ちでは2段：上に名前、下に点と解答の状況（4人でも切れない） */
+@media (orientation: portrait) {
+    .player { flex-wrap: wrap; align-content: center; row-gap: 0; }
+    .player .p-name { flex: 1 1 calc(100% - 14px); min-width: 0; }
+    .player .p-status { margin-left: auto; }
+}
 
 .gem { width: 14px; height: 14px; display: inline-block; vertical-align: middle; }
 .gem.small { width: 13px; height: 13px; }
