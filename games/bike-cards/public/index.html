@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#16404f">
+    <title>追い風ペダル</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="追い風ペダル">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <main id="app">
+        <section id="screen-title" class="screen">
+            <div class="title-bar">
+                <a class="portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><img class="portal-logo" src="js/asobiba-logo.svg" alt="" width="32" height="32"></a>
+                <div class="title-tools">
+                    <button type="button" id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn feedback-link" href="../feedback/?game=bike-cards" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+                </div>
+            </div>
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 data-title-size="m" class="logo">追い風ペダル</h1>
+            <p class="subtitle">手札の数字で、坂と風をやりくりする自転車レース</p>
+            <div class="setup">
+                <div id="setup-rows"></div>
+                <div class="buttons">
+                    <button type="button" id="start" class="btn primary">ゲーム開始</button>
+                    <button type="button" id="resume" class="btn primary" hidden>続きから</button>
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+            </div>
+        </section>
+
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button type="button" id="home" class="icon-btn" aria-label="ホーム" title="ホーム"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></button>
+                <span id="mode-info" class="mode-info"></span>
+                <button type="button" id="open-log" class="icon-btn" aria-label="履歴" title="履歴"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
+                <button type="button" id="hint" class="icon-btn" aria-label="ヒント" title="おすすめの手"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button type="button" id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=bike-cards" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="board" class="board"></div>
+        </section>
+    </main>
+
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <p id="result-note" class="note"></p>
+        <ol id="result-list" class="result-list"></ol>
+        <div class="buttons">
+            <button type="button" id="again" class="btn primary">もう一度</button>
+            <button type="button" id="result-look" class="btn secondary">盤を見る</button>
+            <button type="button" id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+    <dialog id="log-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>履歴</h2>
+        <ol id="log" class="log-list"></ol>
+        <div class="buttons"><button type="button" class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>1人で2台（<strong>ねばり屋</strong>と<strong>瞬発屋</strong>）を走らせます。どちらか1台でもゴールの線を越えた回が終わったら、いちばん先まで進んだ自転車の持ち主の勝ちです。</p>
+            <h3>1回の流れ</h3>
+            <p>2台それぞれ、自分の山から4枚引いて1枚を選びます。全員が選んだら一斉に公開して、前の自転車から順に数字の分だけ進みます。使った札はもう戻らず、残りの3枚は山に戻ります。1マスに入れるのは2台までです。</p>
+            <h3>札</h3>
+            <p>ねばり屋は3〜7、瞬発屋は2〜5と9の札を、各3枚持っています。大きい札は、終盤のために残しておくと有利です。</p>
+            <h3>追い風（後ろにつく）</h3>
+            <p>全員が動いたあと、前の集団との間が<strong>ちょうど1マス</strong>空いていれば、後ろの集団はまとめて1マス進みます。後ろから順に、くり返します。</p>
+            <h3>疲れ</h3>
+            <p>追い風のあと、すぐ前のマスが空いている自転車（集団の先頭）は、<strong>2の「疲れ」札</strong>が山に1枚増えます。先頭を引くほど、手札が弱くなります。</p>
+            <h3>上り坂（茶）</h3>
+            <p>上り坂から走り出すか、上り坂に入るときは、5より大きい数は使えません（坂の手前で止まるか、5だけ進みます）。上り坂では追い風を使えず、ほかの人にも渡せません。</p>
+            <h3>下り坂（水色）</h3>
+            <p>下り坂から走り出すときは、札が5より小さくても5進みます。</p>
+            <h3>操作</h3>
+            <p>2台の札を1枚ずつ押して「決定」を押します。ほかの人の札は、全員が決めるまで見えません。</p>
+        </div>
+        <div class="buttons"><button type="button" class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>

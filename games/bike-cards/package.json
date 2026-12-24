@@ -1,0 +1,44 @@
+{
+  "name": "bike-cards",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "フラム・ルージュ系の自転車レース",
+    "aliases": [
+      "おいかぜぺだる",
+      "フラムルージュ",
+      "自転車レース",
+      "ロードレース"
+    ],
+    "genres": [
+      "ボードゲーム",
+      "カードゲーム"
+    ],
+    "players": [
+      2,
+      3,
+      4
+    ],
+    "minutes": [
+      10,
+      20
+    ],
+    "weight": 2
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "standards": {
+    "skip": {
+      "undo": "同時に出す札が隠れたゲームで、戻すと有利になる"
+    }
+  }
+}
