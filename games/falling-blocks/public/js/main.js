@@ -22,7 +22,7 @@ ui.online = setupOnline(ui);
 window.__app = ui;
 ui.debugStep = (n = 1) => { for (let i = 0; i < n; i++) step(ui.game); };
 ui.debugCommand = (command) => applyCommand(ui.game, command);
-ui.debugReplay = () => replay(ui.game.seed, ui.game.mode, ui.game.log, { maxFrames: ui.game.frame });
+ui.debugReplay = () => replay(ui.game.seed, ui.game.mode, ui.game.log, { maxFrames: ui.game.frame, penta: ui.game.penta, invisible: ui.game.invisible });
 
 // ホーム画面に置いて、オフラインでも開けるようにする（PWA）
 registerServiceWorker();

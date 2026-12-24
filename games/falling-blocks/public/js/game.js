@@ -7,16 +7,20 @@
  *   mode：'marathon'（レベルを上げて、どこまで続けられるか）・'sprint'（40 列を消すまでのタイム）・'ultra'（2 分間の最高得点）
  *   phase：'countdown'（はじめの 3 秒）→ 'play' → 'over'（出口がふさがれた）か 'done'（40 列を消した・2 分が経った）
  *   操作：{ type: 'move', dir: -1|1 }・{ type: 'rotate', dir: 1|-1 }・{ type: 'soft', down }・{ type: 'hard' }・{ type: 'hold' }
+ *   遊び方（options。どのモードにも重ねられる）：penta（5 マスのブロック。盤は 12 列）・invisible（固まって少したつと見えなくなる。終わると全部見える）
  *   できごと（game.emit が設定されていれば呼ぶ。音・光り用）：start・move・rotate・soft・hard・lock・clear・level・hold・over・done
  */
 
 import { createRandom, shuffle } from './random.js';
-import { CELLS, KICKS, PIECES, SIZE, SPAWN_X, cellValue } from './pieces.js';
+import { CELLS, KICKS, PENTAS, PIECES, SIZE, SPAWN_X, cellValue } from './pieces.js';
 
 export const COLS = 10;
 export const ROWS = 20;
 export const HIDDEN = 2;              // 盤の上の見えない行（出口）
 export const TOTAL = ROWS + HIDDEN;
+export const PENTA_COLS = 12;          // 5 マスのブロックの盤の幅（置き場がなくなりにくいよう広くする）
+export const SHOW_FRAMES = 120;        // 見えないブロック：固まってから、そのまま見える時間（2 秒）
+export const FADE_FRAMES = 30;         // そのあと、薄れて消えるまで
 export const FPS = 60;
 
 export const COUNTDOWN_FRAMES = 180;   // はじめの 3 秒
@@ -38,7 +42,7 @@ export const MODE_IDS = Object.keys(MODES);
 export const normalizeMode = (id) => (MODE_IDS.includes(id) ? id : 'marathon');
 
 // 列を消した数（0〜4）ごとの点（レベルをかける）と、続けて消したときの上乗せ（1 回ごとに COMBO_BONUS × 続けた回数 × レベル）
-export const CLEAR_POINTS = [0, 100, 300, 600, 1000];
+export const CLEAR_POINTS = [0, 100, 300, 600, 1000, 1500]; // 5 列は、5 マスのブロックだけ
 export const COMBO_BONUS = 50;
 export const SOFT_POINT = 1;           // ソフトドロップ 1 行
 export const HARD_POINT = 2;           // ハードドロップ 1 行
@@ -47,7 +51,13 @@ export const HARD_POINT = 2;           // ハードドロップ 1 行
 export const gravityFrames = (level) => Math.max(1, Math.round(48 * 0.83 ** (level - 1)));
 export const levelOf = (lines) => Math.min(MAX_LEVEL, 1 + Math.floor(lines / LINES_PER_LEVEL));
 
-export const emptyBoard = () => Array.from({ length: TOTAL }, () => new Array(COLS).fill(0));
+export const emptyBoard = (cols = COLS) => Array.from({ length: TOTAL }, () => new Array(cols).fill(0));
+
+export const colsOf = (options) => (options?.penta ? PENTA_COLS : COLS);
+// 遊び方の組み合わせの名前（記録を分ける鍵。ふつうは ''）
+export const variantKey = (flags) => [flags?.penta && 'penta', flags?.invisible && 'invisible'].filter(Boolean).join('-');
+// 遊び方の呼び名（ふつうは ''）
+export const variantLabel = (flags) => [flags?.penta && '5マス', flags?.invisible && '見えないブロック'].filter(Boolean).join('・');
 
 /**
  * ゲームを作る
@@ -64,7 +74,11 @@ export function createGame(seed, mode = 'marathon', options = {}) {
         phase: 'countdown',
         reason: null,        // 終わった理由：'blockout'（出てくる所がふさがれた）・'lockout'（出口の中で固まった）・'goal'・'time'
         countdown: options.countdown ?? COUNTDOWN_FRAMES,
-        board: options.board ? options.board.map(row => row.slice()) : emptyBoard(),
+        penta: Boolean(options.penta),
+        invisible: Boolean(options.invisible),
+        cols: colsOf(options),
+        board: options.board ? options.board.map(row => row.slice()) : emptyBoard(colsOf(options)),
+        lockedAt: null,      // 見えないブロックのときだけ：マスごとの、固まった時刻（t）
         piece: null,         // { type, rot, x, y }
         hold: null,
         holdUsed: false,
@@ -75,7 +89,7 @@ export function createGame(seed, mode = 'marathon', options = {}) {
         combo: -1,           // 続けて消している回数（消さずに固まると -1）
         maxCombo: 0,
         pieces: 0,           // 出てきたブロックの数
-        clears: [0, 0, 0, 0, 0], // 1 列・2 列・3 列・4 列を一度に消した回数（[0] は使わない）
+        clears: options.penta ? [0, 0, 0, 0, 0, 0] : [0, 0, 0, 0, 0], // 1 列・2 列…を一度に消した回数（[0] は使わない）
         softDown: false,
         gravAcc: 0,
         lockTimer: 0,
@@ -84,16 +98,25 @@ export function createGame(seed, mode = 'marathon', options = {}) {
         log: [],
         emit: null
     };
+    if (game.invisible) game.lockedAt = emptyBoard(game.cols);
     refillQueue(game);
     if (game.countdown <= 0) begin(game);
     return game;
 }
 
+// そのマスの濃さ（1 ならそのまま、0 なら見えない）。見えないブロックでなければ、いつも 1。終わったら全部見せる
+export function cellAlpha(game, x, y) {
+    if (!game.lockedAt || game.phase === 'over' || game.phase === 'done') return 1;
+    const age = game.t - game.lockedAt[y][x];
+    return Math.max(0, Math.min(1, 1 - (age - SHOW_FRAMES) / FADE_FRAMES));
+}
+
 const emit = (game, event) => { if (typeof game.emit === 'function') game.emit(event); };
 
-// 7 種を 1 つの袋に入れてシャッフルし、袋ごとに出す（同じ種類が続きすぎない）
+// 全部の種類（4 マスは 7 種、5 マスは 18 種）を 1 つの袋に入れてシャッフルし、袋ごとに出す（同じ種類が続きすぎない）
 function refillQueue(game) {
-    while (game.queue.length < NEXT_COUNT + 7) game.queue.push(...shuffle([...PIECES], game.rand));
+    const kinds = game.penta ? PENTAS : PIECES;
+    while (game.queue.length < NEXT_COUNT + kinds.length) game.queue.push(...shuffle([...kinds], game.rand));
 }
 
 function begin(game) {
@@ -110,7 +133,7 @@ function fits(game, piece, dx = 0, dy = 0, rot = piece.rot) {
     for (const [x, y] of CELLS[piece.type][rot]) {
         const px = piece.x + dx + x;
         const py = piece.y + dy + y;
-        if (px < 0 || px >= COLS || py < 0 || py >= TOTAL || game.board[py][px]) return false;
+        if (px < 0 || px >= game.cols || py < 0 || py >= TOTAL || game.board[py][px]) return false;
     }
     return true;
 }
@@ -122,7 +145,8 @@ function spawn(game, type = null) {
         game.pieces++;     // 袋から出てきたブロックを数える（ホールドから戻したものは数えない）
     }
     refillQueue(game);
-    const piece = { type, rot: 0, x: SPAWN_X[type], y: 0 };
+    const x = game.penta ? Math.floor((game.cols - SIZE[type]) / 2) : SPAWN_X[type];
+    const piece = { type, rot: 0, x, y: 0 };
     game.piece = piece;
     game.gravAcc = 0;
     game.lockTimer = 0;
@@ -162,7 +186,10 @@ function lockPiece(game) {
     const { piece } = game;
     const value = cellValue(piece.type);
     const cells = cellsOf(piece);
-    for (const [x, y] of cells) game.board[y][x] = value;
+    for (const [x, y] of cells) {
+        game.board[y][x] = value;
+        if (game.lockedAt) game.lockedAt[y][x] = game.t;
+    }
     game.piece = null;
     emit(game, { type: 'lock', cells });
     if (cells.every(([, y]) => y < HIDDEN)) return finish(game, 'over', 'lockout'); // 出口の中で固まった
@@ -171,7 +198,8 @@ function lockPiece(game) {
     for (let y = 0; y < TOTAL; y++) if (game.board[y].every(Boolean)) full.push(y);
     if (full.length) {
         const kept = game.board.filter((_, y) => !full.includes(y));
-        game.board = [...full.map(() => new Array(COLS).fill(0)), ...kept];
+        game.board = [...full.map(() => new Array(game.cols).fill(0)), ...kept];
+        if (game.lockedAt) game.lockedAt = [...full.map(() => new Array(game.cols).fill(0)), ...game.lockedAt.filter((_, y) => !full.includes(y))];
         game.combo++;
         game.maxCombo = Math.max(game.maxCombo, game.combo);
         const before = game.level;
@@ -327,7 +355,9 @@ export function summary(game) {
         clears: [...game.clears],
         maxCombo: game.maxCombo,
         reason: game.reason,
-        cleared: game.phase === 'done' && game.mode === 'sprint'
+        cleared: game.phase === 'done' && game.mode === 'sprint',
+        ...(game.penta ? { penta: true } : {}),
+        ...(game.invisible ? { invisible: true } : {})
     };
 }
 

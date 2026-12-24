@@ -18,10 +18,14 @@ function cpuGame(seed, steps, level = 'normal') {
 }
 
 describe('オンライン（同じシードで 2 分間の得点を競う）の定義', () => {
-    it('ロビーの設定は CPU の強さだけ（ゲームの設定はない）', () => {
-        expect(definition.settings.defaults()).toEqual({ cpuLevel: 'normal' });
-        expect(definition.settings.validate({ cpuLevel: 'strong' }, definition.settings.defaults())).toEqual({ cpuLevel: 'strong' });
-        expect(definition.settings.validate({ cpuLevel: 'x' }, definition.settings.defaults())).toEqual({ cpuLevel: 'normal' });
+    it('ロビーの設定は、CPU の強さと、変わった遊び方の 2 つ', () => {
+        const off = { invisible: false, penta: false };
+        expect(definition.settings.defaults()).toEqual({ cpuLevel: 'normal', ...off });
+        expect(definition.settings.validate({ cpuLevel: 'strong' }, definition.settings.defaults())).toEqual({ cpuLevel: 'strong', ...off });
+        expect(definition.settings.validate({ cpuLevel: 'x' }, definition.settings.defaults())).toEqual({ cpuLevel: 'normal', ...off });
+        expect(definition.settings.validate({ penta: true }, definition.settings.defaults())).toEqual({ cpuLevel: 'normal', invisible: false, penta: true });
+        // 設定の欄がない古い部屋は、今までの決まり
+        expect(definition.settings.validate({ cpuLevel: 'strong' }, { cpuLevel: 'normal' })).toEqual({ cpuLevel: 'strong', ...off });
         expect(() => definition.settings.validate({ cpuLevel: 'strong' }, { cpuLevel: 1 }) && null).not.toThrow(GameError);
     });
 

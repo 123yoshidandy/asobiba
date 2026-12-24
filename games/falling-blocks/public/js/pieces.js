@@ -3,6 +3,8 @@
  *
  * 7種はどれも、4つの正方形でできている。回転は、形の正方形の枠を時計回りに回して作る（I は 4×4、O は 2×2、ほかは 3×3）
  * 種類は 'I' 'O' 'T' 'S' 'Z' 'J' 'L'。盤の中は 1〜7（PIECES の順）の数で表し、空きは 0
+ *
+ * 「5マスのブロック」の遊び方は、5 つの正方形の 18 種（裏返しはできないので、鏡の形は別の種類。PENTAS）。盤の中は 8 から
  */
 
 export const PIECES = ['I', 'O', 'T', 'S', 'Z', 'J', 'L'];
@@ -29,6 +31,34 @@ export const INFO = {
     L: { name: 'みぎかぎ', color: '#b690ff', dark: '#6f45c4' }
 };
 
+// 5 マスの 18 種。文字の並びが回転 0 の形（枠は、いちばん長い辺の正方形）。出てくるときは、できるだけ横に寝かせる
+const PENTA_SHAPES = {
+    I5: ['.....', '.....', '#####', '.....', '.....'],
+    F: ['.##', '##.', '.#.'],
+    Fm: ['##.', '.##', '.#.'],
+    L5: ['...#', '####', '....', '....'],
+    J5: ['#...', '####', '....', '....'],
+    N: ['##..', '.###', '....', '....'],
+    Nm: ['..##', '###.', '....', '....'],
+    P: ['##.', '###', '...'],
+    Q: ['.##', '###', '...'],
+    T5: ['###', '.#.', '.#.'],
+    U: ['#.#', '###', '...'],
+    V: ['#..', '#..', '###'],
+    W: ['#..', '##.', '.##'],
+    X: ['.#.', '###', '.#.'],
+    Y: ['..#.', '####', '....', '....'],
+    Ym: ['.#..', '####', '....', '....'],
+    Z5: ['##.', '.#.', '.##'],
+    S5: ['.##', '.#.', '##.']
+};
+export const PENTAS = Object.keys(PENTA_SHAPES);
+
+// 5 マスは、色と印を 4 マスの 7 つから借りる（鏡の形どうしは違う色にする）。形そのものは盤の外の欄で分かる
+const PENTA_STYLE = { I5: 'I', F: 'T', Fm: 'S', L5: 'L', J5: 'J', N: 'Z', Nm: 'S', P: 'O', Q: 'J', T5: 'T', U: 'O', V: 'Z', W: 'L', X: 'I', Y: 'T', Ym: 'S', Z5: 'Z', S5: 'J' };
+for (const type of PENTAS) INFO[type] = { ...INFO[PENTA_STYLE[type]], name: `5マスの ${type.replace(/[5m]/g, '')}`, mark: PENTA_STYLE[type] };
+for (const type of PENTAS) SHAPES[type] = PENTA_SHAPES[type].map(row => [...row].map(ch => (ch === '#' ? 1 : 0)));
+
 // 時計回りに 90 度（n×n の枠）
 function rotateMatrix(matrix) {
     const n = matrix.length;
@@ -37,7 +67,7 @@ function rotateMatrix(matrix) {
 
 // CELLS[種類][回転 0〜3] = [[x, y], …]（枠の左上からの位置）
 export const CELLS = {};
-for (const type of PIECES) {
+for (const type of [...PIECES, ...PENTAS]) {
     CELLS[type] = [];
     let matrix = SHAPES[type];
     for (let rot = 0; rot < 4; rot++) {
@@ -48,7 +78,8 @@ for (const type of PIECES) {
     }
 }
 
-export const SIZE = Object.fromEntries(PIECES.map(type => [type, SHAPES[type].length]));
+const ALL = [...PIECES, ...PENTAS];
+export const SIZE = Object.fromEntries(ALL.map(type => [type, SHAPES[type].length]));
 
 // 出てくるときの、枠の左端の列（盤の幅 10 の真ん中あたり）
 export const SPAWN_X = { I: 3, O: 4, T: 3, S: 3, Z: 3, J: 3, L: 3 };
@@ -57,5 +88,5 @@ export const SPAWN_X = { I: 3, O: 4, T: 3, S: 3, Z: 3, J: 3, L: 3 };
 export const KICKS = [[0, 0], [-1, 0], [1, 0], [-2, 0], [2, 0], [0, -1]];
 
 // 種類の数（盤の中の値）
-export const cellValue = (type) => PIECES.indexOf(type) + 1;
-export const typeOf = (value) => PIECES[value - 1] ?? null;
+export const cellValue = (type) => ALL.indexOf(type) + 1;
+export const typeOf = (value) => ALL[value - 1] ?? null;
