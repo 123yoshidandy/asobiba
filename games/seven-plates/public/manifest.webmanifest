@@ -1,0 +1,19 @@
+{
+    "name": "七枚板",
+    "short_name": "七枚板",
+    "description": "正方形を切った7枚の板で、影の形を作る一人用のパズル。40の形と3段階の難しさ。ヒント・オンラインの早解きつき",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "orientation": "any",
+    "display_override": ["fullscreen", "standalone"],
+    "background_color": "#f2ede3",
+    "theme_color": "#f2ede3",
+    "icons": [
+        { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+        { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    ]
+}
