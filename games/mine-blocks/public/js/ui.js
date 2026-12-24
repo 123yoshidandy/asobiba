@@ -129,6 +129,8 @@ function showBlockPreview(startRow, startCol, block) {
 
 // ホバープレビューをクリア
 function clearHoverPreview() {
+    clearTimeout(showPlaceProblem.timer); // 置けなかったときの赤い下見を消すタイマー
+    showPlaceProblem.timer = null;
     dragState.hoverCells.forEach(cell => {
         cell.classList.remove('hover-preview', 'invalid', 'mine');
         cell.style.removeProperty('--preview-color');

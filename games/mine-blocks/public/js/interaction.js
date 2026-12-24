@@ -71,8 +71,8 @@ function handleDragEnd(e) {
     // ドラッグ終了時の状態をリセット
     dragState.isDragging = false;
     
-    // ホバープレビューをクリア
-    clearHoverPreview();
+    // ホバープレビューをクリア（置けなかったときの赤い下見は、少しの間残す）
+    if (!showPlaceProblem.timer) clearHoverPreview();
 }
 
 // ドラッグオーバーのハンドラ
@@ -134,7 +134,7 @@ function handleDrop(e) {
             selectBlock(-1);
             checkBoardCompletion();
         } else {
-            music.play('error');
+            showPlaceProblem(origin.row, origin.col, block);
         }
     }
 }
@@ -282,8 +282,8 @@ function handleBodyTouchEnd(e) {
             placeBlock(origin.row, origin.col, block);
             selectBlock(-1);
             checkBoardCompletion();
-        } else {
-            music.play('error');
+        } else if (!isNaN(row) && !isNaN(col)) {
+            showPlaceProblem(origin.row, origin.col, block);
         }
     }
     

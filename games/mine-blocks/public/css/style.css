@@ -1489,7 +1489,9 @@ button:focus-visible {
     left: 50%;
     bottom: calc(24px + env(safe-area-inset-bottom));
     z-index: 1200;
+    pointer-events: none; /* お知らせの下のピースも押せるようにする */
     transform: translateX(-50%);
+    width: max-content;
     max-width: calc(100% - 32px);
     padding: 10px 16px;
     border-radius: var(--radius-md);
@@ -2229,6 +2231,48 @@ body.is-top {
 .cell.recommended {
     position: relative;
     z-index: 1;
+}
+
+/* アシスト：盤に置いてあるピースのうち、動かすもの（黄色の光）と、置き先をふさいでいるもの（赤の光）に印を付ける */
+.piece-overlay.assist-move {
+    filter: drop-shadow(0 3px 0 color-mix(in srgb, var(--piece-color) 60%, black)) drop-shadow(0 0 2px #fff) drop-shadow(0 0 6px #ffb300);
+}
+
+.piece-overlay.assist-block {
+    filter: drop-shadow(0 3px 0 color-mix(in srgb, var(--piece-color) 60%, black)) drop-shadow(0 0 2px #fff) drop-shadow(0 0 6px var(--mine));
+}
+
+.piece-overlay.assist-move::after,
+.piece-overlay.assist-block::after {
+    position: absolute;
+    left: var(--mark-x);
+    top: var(--mark-y);
+    transform: translate(-50%, -50%);
+    padding: 1px 3px;
+    border-radius: 4px;
+    font-size: 0.6rem;
+    font-weight: 800;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+.piece-overlay.assist-move::after {
+    content: '動かす';
+    background-color: #ffd257;
+    color: #1f2a37;
+}
+
+.piece-overlay.assist-block::after {
+    content: 'どかす';
+    background-color: var(--mine);
+    color: #fff;
+}
+
+/* 降参の1回目を押した状態 */
+.icon-button.armed,
+.icon-button.armed:hover:not(:disabled) {
+    background-color: var(--mine);
+    color: #fff;
 }
 
 /* チャレンジとタイムアタックを1行に並べる（絵は外し、文字を中央にそろえる） */

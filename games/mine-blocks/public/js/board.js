@@ -48,6 +48,14 @@ function isNotPlaceableCell(row, col) {
 
 // セルクリックのハンドラ
 function handleCellClick(row, col) {
+    clearHoverPreview();
+
+    // おすすめの手が出ている間は、光っているマスのどれを押してもおすすめの位置に置く
+    if (isHintPress(assistHint, gameState.board, row, col)) {
+        placeAssist();
+        return;
+    }
+
     // 配置済みのピースをクリックした場合は、そのピースを外して置き場に戻す
     const placed = gameState.board[row][col];
     if (placed !== null) {
@@ -71,8 +79,25 @@ function handleCellClick(row, col) {
         // ボードが完成したかチェック
         checkBoardCompletion();
     } else {
-        music.play('error');
+        showPlaceProblem(origin.row, origin.col, block);
     }
+}
+
+// 置けない理由の文
+const PLACE_PROBLEMS = {
+    out: 'はみ出るので置けません',
+    overlap: 'ほかのピースと重なるので置けません',
+    number: '数字が合わないので置けません'
+};
+const REJECT_PREVIEW_MS = 1200;
+
+// 置けなかった位置に赤い下見を短く出し、理由を1行で知らせる
+function showPlaceProblem(row, col, block, problem = getPlaceProblem(row, col, block)) {
+    music.play('error');
+    clearHoverPreview();
+    showBlockPreview(row, col, block);
+    showPlaceProblem.timer = setTimeout(clearHoverPreview, REJECT_PREVIEW_MS);
+    showToast(PLACE_PROBLEMS[problem], REJECT_PREVIEW_MS);
 }
 
 // カーソル位置のセルにピースの中心が来るときの、ピース左上の位置を返す
@@ -82,15 +107,21 @@ function getBlockOrigin(row, col, block) {
 
 // ブロックを配置できるかチェック
 function canPlaceBlock(startRow, startCol, block) {
+    return getPlaceProblem(startRow, startCol, block) === null;
+}
+
+// 置けない理由を返す（置けるなら null）。'out'：はみ出る（置けないマスを含む）、'overlap'：ほかのピースと重なる、'number'：数字が合わない
+function getPlaceProblem(startRow, startCol, block) {
     // ボードの範囲外にはみ出ないかチェック
     if (startRow < 0 || startCol < 0 ||
         startRow + block.rows > gameState.boardRows || startCol + block.cols > gameState.boardCols) {
-        return false;
+        return 'out';
     }
 
     // 盤面のヒントとの一致を調べるため、ピースが覆うマイン（赤いマス）の数と数字を集める
     // マインは盤面にあるもので、ピース内部のマイン情報は問題生成のためだけに使う
     let coveredMines = 0;
+    let overlaps = false;
     const coveredNumbers = [];
 
     // 既に配置されているブロックと重ならないか、配置不可能なセルと重ならないかチェック
@@ -100,9 +131,10 @@ function canPlaceBlock(startRow, startCol, block) {
                 const boardRow = startRow + row;
                 const boardCol = startCol + col;
 
-                if (gameState.board[boardRow][boardCol] !== null ||
-                    isNotPlaceableCell(boardRow, boardCol)) {
-                    return false;
+                if (isNotPlaceableCell(boardRow, boardCol)) return 'out';
+                if (gameState.board[boardRow][boardCol] !== null) {
+                    overlaps = true;
+                    continue;
                 }
 
                 const clue = getMineInfoFromSolution(boardRow, boardCol);
@@ -115,8 +147,9 @@ function canPlaceBlock(startRow, startCol, block) {
         }
     }
 
+    if (overlaps) return 'overlap';
     // ピースが覆う数字はすべて、ピースが含むマインの数と一致する必要がある
-    return coveredNumbers.every(number => number === coveredMines);
+    return coveredNumbers.every(number => number === coveredMines) ? null : 'number';
 }
 
 // ブロックをボードに配置
@@ -177,7 +210,11 @@ function placeBlock(startRow, startCol, block) {
 }
 
 // 配置済みのブロックを盤面から外し、置き場に戻す
-function removeBlock(blockIndex) {
+function removeBlock(blockIndex, { quiet = false } = {}) {
+    // 動かすピースやふさいでいるピースを外したときは、おすすめを出し直す（それ以外を外したら消す）
+    const hint = assistHint;
+    const keepHint = hint !== null && (hint.blockIndex === blockIndex || hint.blocking.includes(blockIndex));
+    clearHoverPreview();
     clearAssist();
     for (let row = 0; row < gameState.boardRows; row++) {
         for (let col = 0; col < gameState.boardCols; col++) {
@@ -202,8 +239,9 @@ function removeBlock(blockIndex) {
     blockElement.style.visibility = '';
     blockElement.style.pointerEvents = '';
 
-    music.play('cancel');
+    if (!quiet) music.play('cancel');
     saveProgress();
+    if (keepHint) renderAssist(hint);
 }
 
 // 盤面に置いたピースの絵（ピース1つを1つの SVG にして、マスの上に重ねる）
@@ -231,6 +269,10 @@ function layoutPieceOverlay({ element, row, col, block }) {
     const gap = parseFloat(getComputedStyle(elements.gameBoard).columnGap) || 0;
     element.style.left = `${origin.offsetLeft}px`;
     element.style.top = `${origin.offsetTop}px`;
+    // おすすめの印（動かす・どかす）は、ピースの最初のマスに出す
+    const first = block.grid[0].indexOf(1);
+    element.style.setProperty('--mark-x', `${first * (origin.offsetWidth + gap) + origin.offsetWidth / 2}px`);
+    element.style.setProperty('--mark-y', `${origin.offsetHeight / 2}px`);
     // 覆っている数字と地雷も描く（置いたあとに考え直すときの手がかり）
     const getMark = (r, c) => getClueMark(row + r, col + c);
     element.replaceChildren(createPieceSvg(block.grid, origin.offsetWidth, gap, block.color, getMark));
