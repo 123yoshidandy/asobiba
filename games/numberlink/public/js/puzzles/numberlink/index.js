@@ -5,7 +5,7 @@
  * ヒントの input は、どの場合も答えの線を1本引く（CPU の手数は、線の数で決まる）
  */
 
-import { generate, countSolutions, endGrid, forcedMove, isAdjacent, layPath, SIZES } from './logic.js';
+import { generate, countSolutions, endGrid, forcedMove, isAdjacent, layPath, graphOf, toNodes, turnsOnBridge, variantSeed, variantOfSeed, SIZES } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
 import { randomInt } from '../../random.js';
@@ -31,7 +31,7 @@ function trimPath(puzzle, pair, cells, owners) {
     for (let i = 1; i < cells.length; i++) {
         const cell = cells[i];
         if (!Number.isInteger(cell) || cell < 0 || cell >= size || seen.has(cell)) break;
-        if (!isAdjacent(puzzle.width, path[path.length - 1], cell)) break;
+        if (!isAdjacent(puzzle.width, path[path.length - 1], cell) || turnsOnBridge(puzzle, path, cell)) break;
         if (owners[cell] >= 0 && owners[cell] !== pair) break;
         if (owners[cell] === pair && cell !== goal) break;
         path.push(cell);
@@ -59,13 +59,20 @@ const numberlink = {
     rules: [
         '同じ数字どうしを、たて・よこの線でつなぎましょう。',
         '線は交わったり、枝分かれしたりできません。数字のマスは線の端で、通り抜けられません。',
-        'すべてのマスに線を通すと完成です。'
+        'すべてのマスに線を通すと完成です。',
+        '「盤」で「橋」を選ぶと、橋のマス（両わきに欄干があるマス）ができます。橋では、たての線とよこの線が1本ずつ、まっすぐ通って交差します。橋の上では曲がれず、1本の線が同じ橋を2回通ることもできません。'
     ],
     controls: '数字から指でなぞって線を引きます。線の途中からなぞると、そこから引き直せます。反対の数字から引いて、途中の線に届くと1本につながります。数字を押すと、その線を消します。',
     controlsShort: '数字から指でなぞって線を引く',
     difficulties: { easy: `${SIZES.easy}×${SIZES.easy}`, normal: `${SIZES.normal}×${SIZES.normal}`, hard: `${SIZES.hard}×${SIZES.hard}` },
     // CPU が1手（ヒント1つ分：線1本）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 13,
+    variants: {
+        label: '盤',
+        options: [{ id: 'standard', label: 'ふつう' }, { id: 'bridge', label: '橋' }],
+        seed: variantSeed,
+        of: variantOfSeed
+    },
     // 遊び方の図（examples.js）
     examples,
 
@@ -86,7 +93,7 @@ const numberlink = {
         else if (input.type !== 'clear') return state;
         const before = state.paths[input.pair];
         if (before.length === path.length && before.every((cell, i) => cell === path[i])) return state;
-        return { paths: layPath(state.paths, input.pair, path) };
+        return { paths: layPath(state.paths, input.pair, path, puzzle) };
     },
 
     // 解けたか（すべての数字がつながり、すべてのマスを通っている）と、ルールに合わない線の番号
@@ -94,7 +101,7 @@ const numberlink = {
         if (!validState(puzzle, state)) return { solved: false, errors: [] };
         const size = puzzle.width * puzzle.height;
         const owners = endGrid(puzzle);
-        const used = new Int8Array(size).fill(-1);
+        const used = new Int8Array(graphOf(puzzle).nodes).fill(-1); // 橋は、たてとよこの2回ぶん
         const errors = [];
         let solved = true;
         state.paths.forEach((path, pair) => {
@@ -103,9 +110,10 @@ const numberlink = {
                 return;
             }
             const trimmed = trimPath(puzzle, pair, path, owners);
-            const overlaps = path.some(cell => used[cell] >= 0);
+            const nodes = toNodes(puzzle, path);
+            const overlaps = nodes.some(node => used[node] >= 0);
             if (trimmed.length !== path.length || overlaps) errors.push(pair);
-            path.forEach(cell => { if (cell >= 0 && cell < size) used[cell] = pair; });
+            nodes.forEach(node => { if (node >= 0 && node < used.length && (node < size || puzzle.bridges)) used[node] = pair; });
             if (!connected(puzzle, pair, path)) solved = false;
         });
         if (errors.length || used.includes(-1)) solved = false;
@@ -129,7 +137,9 @@ const numberlink = {
         const move = forcedMove(puzzle, state.paths);
         if (move) {
             const { cell, others, kind } = move;
-            const pair = answer.findIndex(path => path.includes(cell));
+            // 橋のマスは2本が通るので、となりのマスから線を決める
+            const probe = puzzle.bridges?.includes(cell) ? others[0] : cell;
+            const pair = answer.findIndex(path => path.includes(probe));
             const message = {
                 number: `${pair + 1} から線が出られる先は、1つだけです`,
                 tip: `${pair + 1} の線の先は、行ける所が1つだけです`,
