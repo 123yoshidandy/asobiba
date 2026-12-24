@@ -28,6 +28,9 @@ const GAP_X = 5;
 const GAP_Y = 7;
 const PEEK = 2; // 下の札を、上の札の左上へのぞかせる幅（2枚分まで）
 
+const CONFIRM_GUARD_MS = 450; // 二度押しの確かめで、続けざまの2回目を受け付けない間
+const CONFIRM_MS = 4000; // 確かめの表示を戻すまで
+
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 // 新しいディール番号（1〜DEAL_MAX）
@@ -59,6 +62,8 @@ export default class UI {
         this.timerSince = null;
         this.hinted = [];
         this.marked = [];
+        this.armed = null; // 2回押しの確かめを待っているボタン
+        this.paused = false; // 窓を開いている間、時間を止めている
 
         $('symbols').innerHTML = symbolsSvg();
         $('title-art').innerHTML = [cardOf(0, 7), cardOf(1, 7), cardOf(1, 2), cardOf(3, 2)].map((card, i) => cardHtml(card, { cls: `fan-${i}` })).join('');
@@ -188,6 +193,7 @@ export default class UI {
     // ---- 画面の切り替え ----
 
     showTitle() {
+        this.paused = false;
         this.dealToken++;
         this.setBusy(null);
         this.locked = false;
@@ -201,6 +207,7 @@ export default class UI {
     }
 
     showGame() {
+        this.disarm();
         this.els.title.hidden = true;
         this.els.game.hidden = false;
         this.measure();
@@ -213,6 +220,7 @@ export default class UI {
     }
 
     refreshTitle() {
+        this.disarm();
         const { solvable, glow } = this.settings;
         this.els.solvable.setAttribute('aria-checked', String(solvable));
         this.els.glow.setAttribute('aria-checked', String(glow));
@@ -232,6 +240,33 @@ export default class UI {
     }
 
     // ---- 始める ----
+
+    // 消すと失われる、途中の対局があるか（手を動かしていない対局は数えない）
+    hasUnfinished() {
+        const raw = this.savedGame();
+        return Boolean(raw && (raw.commands.length || raw.moved));
+    }
+
+    // needed のときは、2回押して run する（二度押しの勢いの2回目は無視する。キーボードは detail が 0 なので待たせない）
+    confirmTwice(button, event, needed, label, run) {
+        if (needed && this.armed?.button !== button) {
+            this.disarm();
+            this.armed = { button, html: button.innerHTML, guardUntil: performance.now() + CONFIRM_GUARD_MS, timer: setTimeout(() => this.disarm(), CONFIRM_MS) };
+            button.textContent = label;
+            return;
+        }
+        if (needed && event.detail > 0 && performance.now() < this.armed.guardUntil) return;
+        this.disarm();
+        run();
+    }
+
+    disarm() {
+        const armed = this.armed;
+        if (!armed) return;
+        clearTimeout(armed.timer);
+        armed.button.innerHTML = armed.html;
+        this.armed = null;
+    }
 
     // 解ける配置を探す（1つ調べるたびに描画へ戻る）。途中でやめたら null
     async pickDeal(base, mustSolve) {
@@ -288,14 +323,27 @@ export default class UI {
             }
         }
         this.closeDialogs();
+        this.paused = false;
+        this.persist();
         this.stopTimer();
-        this.abandonSave();
         this.els.deal.value = '';
         this.hideCards();
         this.showGame();
         if (seed === null) seed = await this.pickDeal(randomDeal(), this.settings.solvable);
         if (seed === null) return;
+        // 途中の対局は、次の配置が決まって始まる直前に消す（選んでいる間にやめれば残る）
+        this.abandonSave();
         this.begin({ seed, id: `${seed}-${Date.now().toString(36)}`, elapsed: 0, hints: 0 }, [], true);
+    }
+
+    // タイトルの「ゲーム開始」：番号の誤りは先に知らせ、途中の対局があれば2回押しで始める（番号の欄は始めるときに空にする）
+    startFromTitle(event) {
+        const typed = this.els.deal.value.trim();
+        if (typed && normalizeDeal(typed) === null) {
+            this.disarm();
+            return this.startNew(); // 番号の誤りを知らせるだけで、始まらない
+        }
+        this.confirmTwice(this.els.start, event, this.hasUnfinished(), 'やめて新しく？', () => this.startNew());
     }
 
     resume() {
@@ -391,6 +439,20 @@ export default class UI {
         if (this.timerSince === null) return;
         if (this.session) this.session.elapsed = this.elapsedNow();
         this.timerSince = null;
+    }
+
+    // 1人用は、窓（メニュー・遊び方・要望など）を開いている間は時間を止め、閉じたら続きから進める（オンラインは止めない）
+    syncPause() {
+        if (this.isOnline) return;
+        if (document.querySelector('dialog[open]')) {
+            if (this.timerSince === null) return;
+            this.stopTimer();
+            this.persist();
+            this.paused = true;
+        } else if (this.paused) {
+            this.paused = false;
+            if (!this.els.game.hidden && this.game && !this.game.won && !isStuck(this.game)) this.startTimer();
+        }
     }
 
     persist() {
@@ -605,6 +667,7 @@ export default class UI {
     // ---- メニュー・知らせ ----
 
     openMenu() {
+        this.disarm();
         const s = this.session;
         const lines = [];
         if (this.game && s) {
@@ -646,9 +709,10 @@ export default class UI {
         });
         toggle('solvable', els.solvable);
         toggle('glow', els.glow);
-        els.start.addEventListener('click', () => this.startNew());
+        els.start.addEventListener('click', event => this.startFromTitle(event));
+        els.deal.addEventListener('input', () => this.disarm());
         els.deal.addEventListener('keydown', event => {
-            if (event.key === 'Enter') this.startNew();
+            if (event.key === 'Enter' && !event.repeat) this.startFromTitle(event);
         });
         els.resume.addEventListener('click', () => this.resume());
         $('home').addEventListener('click', () => (this.isOnline && this.onlineLeave ? this.onlineLeave() : this.showTitle()));
@@ -659,6 +723,11 @@ export default class UI {
         document.querySelectorAll('dialog').forEach(dialog => dialog.addEventListener('click', event => {
             if (event.target === dialog && dialog !== els.result) dialog.close();
         }));
+
+        // 窓を閉じたら、2回押しの確かめを解く
+        document.querySelectorAll('dialog').forEach(dialog => dialog.addEventListener('close', () => this.disarm()));
+        // 窓の開け閉めで、時間を止める・進める（要望の窓は後から足されるので、body を見張る）
+        new MutationObserver(() => this.syncPause()).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
 
         els.board.addEventListener('click', event => this.onBoardClick(event));
         // 空いた場所を押したら、選びを解く
@@ -672,15 +741,20 @@ export default class UI {
         els.undo.addEventListener('click', () => this.undoMove());
         els.hint.addEventListener('click', () => this.showHint());
         els.menu.addEventListener('click', () => this.openMenu());
-        els.restart.addEventListener('click', () => this.restart());
-        els.newGame.addEventListener('click', () => this.startNew());
+        const confirmRestart = button => button.addEventListener('click', event => {
+            const losing = Boolean(this.session && !this.session.done && this.game?.commands.length);
+            this.confirmTwice(button, event, losing, '最初からやり直す？', () => this.restart());
+        });
+        const confirmNew = button => button.addEventListener('click', event => this.confirmTwice(button, event, this.hasUnfinished(), 'やめて新しく？', () => this.startNew()));
+        confirmRestart(els.restart);
+        confirmNew(els.newGame);
         els.again.addEventListener('click', () => this.startNew());
         els.stuckUndo.addEventListener('click', () => {
             els.stuck.close();
             this.undoMove();
         });
-        els.stuckRetry.addEventListener('click', () => this.restart());
-        els.stuckNew.addEventListener('click', () => this.startNew());
+        confirmRestart(els.stuckRetry);
+        confirmNew(els.stuckNew);
         $('result-home').addEventListener('click', () => {
             this.closeDialogs();
             this.showTitle();
@@ -692,7 +766,7 @@ export default class UI {
             if (document.hidden) {
                 this.persist();
                 this.stopTimer();
-            } else if (!els.game.hidden && this.game?.commands.length && !this.game.won && !isStuck(this.game)) {
+            } else if (!els.game.hidden && this.game?.commands.length && !this.game.won && !isStuck(this.game) && !document.querySelector('dialog[open]')) {
                 this.startTimer();
             }
         });
