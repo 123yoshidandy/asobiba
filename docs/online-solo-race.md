@@ -1,6 +1,6 @@
 # ひとり用のゲームのオンライン（同じ配牌で競う）
 
-ひとり用のゲーム（ソリティア・タイル・得点・アクション）を、同じ配牌・盤面で競うオンライン対戦にする仕組み。対応しているのは23本（pokemon-ierukana は共有図鑑の独自のサーバーを持ち、答えの扱いが違うので対象外）。共通部品は `packages/solo-race-kit`（仕様は [その README](../packages/solo-race-kit/README.md)）。部屋の仕組みの全体は [online.md](online.md)。
+ひとり用のゲーム（ソリティア・タイル・得点・アクション）を、同じ配牌・盤面で競うオンライン対戦にする仕組み。対応しているのは29本（pokemon-ierukana は共有図鑑の独自のサーバーを持ち、答えの扱いが違うので対象外）。共通部品は `packages/solo-race-kit`（仕様は [その README](../packages/solo-race-kit/README.md)）。部屋の仕組みの全体は [online.md](online.md)。
 
 全員に**同じシード**を配り、各人が自分の端末で遊び、**記録（操作の列）をサーバーが game.js で再生して**結果を決め、順位を付ける。部屋は netplay-kit の「早解き」の型で、部屋・ロビー・CPU を足す・再接続・再戦・記録は netplay-kit のまま使う。
 
@@ -8,8 +8,8 @@
 
 | 型 | 競うもの | 順位（`adapter.order`） | ゲーム（本数） |
 |---|---|---|---|
-| A 上がりの早さ | 同じ配牌を、制限時間（10分ほど）の中で上がる | `'clear'`：上がった人を早い順、上がれなかった人は進み（組札の枚数・取った枚数・開けたマス）の多い順 | klondike・freecell・spider・forty-thieves・calculation・accordion・pyramid・monte-carlo・couple・mahjong-solitaire・shisen-sho・minesweeper・jigsaw（13） |
-| B 同じ盤の点数 | 制限時間か、決まった手数・ハンド数での点 | `'score'`：点の高い順（ゴルフは残り枚数が少ない順） | game-2048・tripeaks・golf-solitaire・video-poker・match-three・wagashi-match（6） |
+| A 上がりの早さ | 同じ配牌を、制限時間（10分ほど）の中で上がる | `'clear'`：上がった人を早い順、上がれなかった人は進み（組札の枚数・取った枚数・開けたマス）の多い順 | klondike・freecell・spider・forty-thieves・calculation・accordion・pyramid・monte-carlo・couple・mahjong-solitaire・shisen-sho・minesweeper・jigsaw・number-pairs・spot-the-difference・word-cross（16） |
+| B 同じ盤の点数 | 制限時間か、決まった手数・ハンド数での点 | `'score'`：点の高い順（ゴルフは残り枚数が少ない順） | game-2048・tripeaks・golf-solitaire・video-poker・match-three・wagashi-match・block-fill・bubble-shot・shadow-match（9） |
 | C アクションの点数 | 同じシード（同じ配置・同じ出現）で、1回のプレイの点 | `'score'` | brick-breaker・falling-blocks・snake・pinball（4） |
 
 A と B はどれも同じ部品で、違いは adapter の `order`・`measure`・制限時間だけ。C は記録が長くなる（フレームつきの操作）ので、差分送りを使う（下の「作りで気をつけること」）。

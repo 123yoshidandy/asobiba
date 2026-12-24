@@ -17,6 +17,7 @@ import { sendResult } from './send-result.js';
 
 const MISS_MS = 800;
 const RESULT_DELAY_MS = 900;
+const ONLINE_MISS_WAIT_MS = 2000; // オンラインは、当てずっぽうに押し続けないように、はずれのあと少し待つ
 const $ = (id) => document.getElementById(id);
 
 export default class UI {
@@ -27,12 +28,32 @@ export default class UI {
         this.hint = null;      // ヒントで示している違いの番号
         this.miss = null;      // はずれの×の位置 { board, x, y }
         this.log = [];
+        this.race = null;        // オンラインの対戦の進め方（solo-race-kit の SoloRaceSession。online.js が渡す）
+        this.onlineLeave = null; // オンラインの対戦中の「ホーム」（online.js が決める。確認してから部屋を出る）
+        this.lockedUntil = 0;
         this.bind();
     }
 
     showScreen(name) {
         $('screen-title').hidden = name !== 'title';
         $('screen-game').hidden = name !== 'game';
+    }
+
+    // ---------- オンライン（同じ絵で競う）。記録・続きからの保存には数えない。記録は race が送る ----------
+
+    beginOnline(game, race) {
+        this.race = race;
+        this.lockedUntil = 0;
+        this.enter(game);
+    }
+
+    endOnline() {
+        this.race = null;
+        this.showTitle();
+    }
+
+    toast(text) {
+        say(text);
     }
 
     savedGame() {
@@ -84,6 +105,7 @@ export default class UI {
         this.log = [];
         this.closeDialogs();
         this.showScreen('game');
+        $('hint').hidden = this.race !== null;
         this.render();
     }
 
@@ -118,6 +140,7 @@ export default class UI {
     tap(board, event) {
         const game = this.game;
         if (!game || game.phase !== 'play') return;
+        if (this.race && (!this.race.canPlay() || Date.now() < this.lockedUntil)) return;
         const point = this.pointOn($(`board-${board}`), event);
         if (!point) return;
         const result = applyCommand(game, { type: 'tap', ...point });
@@ -128,6 +151,7 @@ export default class UI {
             clearTimeout(this.missTimer);
             this.missTimer = setTimeout(() => { this.miss = null; this.render(); }, MISS_MS);
             this.addLog('はずれ');
+            if (this.race) this.lockedUntil = Date.now() + ONLINE_MISS_WAIT_MS;
         } else {
             music.play('place');
             this.miss = null;
@@ -135,12 +159,13 @@ export default class UI {
         }
         this.persist();
         this.render();
-        if (game.phase === 'clear') this.clear();
+        this.race?.changed();
+        if (game.phase === 'clear' && !this.race) this.clear();
     }
 
     showHint() {
         const game = this.game;
-        if (!game) return;
+        if (!game || this.race) return;
         const result = applyCommand(game, { type: 'hint' });
         if (!result) return;
         music.play('select');
@@ -152,7 +177,7 @@ export default class UI {
 
     persist() {
         const game = this.game;
-        if (!game) return;
+        if (!game || this.race) return;
         saveResume('save', game.phase === 'play' && game.log.length ? persist(game) : null);
     }
 
@@ -208,7 +233,7 @@ export default class UI {
         });
         $('result-board').addEventListener('click', () => $('result').close());
         $('result-home').addEventListener('click', () => this.showTitle());
-        $('home').addEventListener('click', () => this.showTitle());
+        $('home').addEventListener('click', () => (this.race && this.onlineLeave ? this.onlineLeave() : this.showTitle()));
         $('hint').addEventListener('click', () => this.showHint());
         $('open-log').addEventListener('click', () => {
             $('log').innerHTML = [...this.log].reverse().map(line => `<li>${line}</li>`).join('');
