@@ -23,6 +23,7 @@ const GAME_TIMEOUT = 180000;  // 1本の上限
 const STILL_MS = 3000;        // 記録がこれだけ変わらなければ、止まったとみなす
 const ROUNDS = 5;             // 終局まで進まないときに、切り直す回数の上限
 const NEXT_CLICKS = 6;
+const LATER_MS = 6000;        // 途中の局面を作れないゲームで、始めてから2枚目を撮るまでの間
 const GUARD_MS = 450;         // 結果の窓は、開いた直後の押しを受け付けない
 
 // はじめの設定が1人用のゲーム：CPU と遊ぶように、開始の前に順に押すボタン（1人用では、記録の続きを CPU に打たせられない）
@@ -374,6 +375,14 @@ async function shootGame(chrome, baseUrl, game, out) {
         writeFileSync(join(out, image), Buffer.from(data, 'base64'));
         add(scene, shown ? shown.text : '知らせが出ない', { image, problems: [...(shown ? toastProblems(shown, size) : []), ...takeErrors()] });
     };
+    // 途中の局面を作れないゲームは、始めたまま開いている画面を撮る
+    const shootOpening = async () => {
+        await sleep(1500);
+        await shoot('始めた画面', 'start', '');
+        await sleep(LATER_MS);
+        await shoot('始めて少したった画面', 'later', '');
+        await shootHint();
+    };
     try {
         const { targetId } = await chrome.cdp('Target.createTarget', { url: 'about:blank', browserContextId });
         ({ sessionId } = await chrome.cdp('Target.attachToTarget', { targetId, flatten: true }));
@@ -421,6 +430,7 @@ async function shootGame(chrome, baseUrl, game, out) {
         const save = await waitFor(async () => findSave(await evaluate(STORAGE_EXPR)), 6000);
         if (!save) {
             add('-', '撮れない：開始の直後に「続きから」の保存がない', { problems: takeErrors() });
+            await shootOpening();
             return rows;
         }
         const key = JSON.stringify(save.key);
@@ -451,6 +461,7 @@ async function shootGame(chrome, baseUrl, game, out) {
         // ---- 途中の画面
         if (config.hints.endSpectate) {
             add('途中', '撮れない：人の席を作ると記録を再現できない（layoutCheck.endSpectate）');
+            await shootOpening();
         } else {
             let record = null;
             let reason = '';
@@ -462,13 +473,17 @@ async function shootGame(chrome, baseUrl, game, out) {
                 }
                 reason = error;
             }
-            if (!record) add('途中', `撮れない：node で終局まで進められない：${reason}`);
+            if (!record) {
+                add('途中', `撮れない：node で終局まで進められない：${reason}`);
+                await shootOpening();
+            }
             for (const ratio of record ? RATIOS : []) {
                 const scene = `${ratio * 100}%`;
                 try {
                     const plan = chooseStop(record.commands, save.data.players, ratio);
                     if (plan.reason) {
                         add(scene, `撮れない：${plan.reason}`);
+                        if (ratio === RATIOS[0]) await shootOpening();
                         continue;
                     }
                     if (!await resume(buildSave(save.data, record.commands, plan, record.level))) {
