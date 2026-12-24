@@ -1,0 +1,37 @@
+{
+  "name": "spot-the-difference",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "portal": {
+    "original": "Spot the Difference",
+    "aliases": [
+      "まちがいさがし",
+      "間違いさがし",
+      "まちがい探し",
+      "絵さがし"
+    ],
+    "genres": [
+      "パズル"
+    ],
+    "players": [
+      1
+    ],
+    "minutes": [
+      1,
+      5
+    ],
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "cpu": "1人で絵を見比べる遊びで、競う相手がいない",
+      "undo": "丸が付くか、はずれを数えるだけで、戻す操作がない",
+      "online": "1人用の遊び（順位や早解きは作らない）",
+      "game-definition": "オンライン対戦を持たない"
+    }
+  }
+}
