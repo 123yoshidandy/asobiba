@@ -357,6 +357,7 @@ button:disabled { cursor: default; }
 .slot.selectable { outline: 2px dashed #9fd7ff; outline-offset: -2px; }
 .slot.selected { outline: 3px solid #9fd7ff; outline-offset: -3px; }
 .slot.selected .ghost { filter: brightness(1.2); }
+.cell.tile.chosen { outline: 3px solid #fff; outline-offset: -3px; animation: none; }
 .recommended { box-shadow: 0 0 0 3px #6fe3ff, 0 0 14px #6fe3ff !important; animation: pulse 1s ease-in-out infinite; }
 @keyframes glow { 50% { outline-color: #fff3c4; } }
 @keyframes pulse { 50% { box-shadow: 0 0 0 3px #6fe3ff, 0 0 4px #6fe3ff; } }
@@ -380,15 +381,15 @@ button:disabled { cursor: default; }
     -webkit-box-orient: vertical;
 }
 .tray { height: 52px; display: flex; align-items: center; gap: 6px; overflow: hidden; }
-.news { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 11px; line-height: 15px; color: var(--muted); }
-.news span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.news { flex: 1; min-width: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; font-size: 11px; line-height: 15px; color: var(--muted); }
+.news span { display: block; }
 .news .k-bad { color: #f2a2a8; }
 .news .k-good { color: var(--good); }
 .dice { display: flex; gap: 4px; flex: none; }
 .die { width: 34px; height: 34px; display: block; }
 .dice.small .die { width: 24px; height: 24px; }
 .die-svg { width: 100%; height: 100%; display: block; }
-.pending { flex: none; }
+.pending { flex: none; border: 0; padding: 0; background: none; }
 .pending-text { font-size: 11px; line-height: 13px; color: var(--muted); min-width: 0; max-height: 52px; overflow: hidden; }
 .tray .btn.small { flex: none; }
 .actions { height: 54px; display: flex; gap: 4px; }
@@ -408,7 +409,7 @@ button:disabled { cursor: default; }
     padding: 0;
 }
 .act .ai { display: grid; place-items: center; height: 22px; }
-.act:disabled { opacity: .35; }
+.act:disabled, .act[aria-disabled="true"] { opacity: .35; }
 .act.assist { background: #23394a; color: #bfe9ff; flex: .9; }
 .actions.waiting .act:not(.assist) { opacity: .2; }
 

@@ -60,6 +60,17 @@ export function planExorcism(need, dice, tao) {
     return use;
 }
 
+// 除霊で足りない札の数（色ごと）。出目と札を引いた残りに、白の目を色の順で当てる
+export function exorcismShortage(need, dice, tao) {
+    let white = dice.filter(face => face === WHITE).length;
+    return need.map((n, c) => {
+        const lack = Math.max(0, n - dice.filter(face => face === c).length - tao[c]);
+        const covered = Math.min(white, lack);
+        white -= covered;
+        return lack - covered;
+    });
+}
+
 export default class Game {
     // players：1〜4人の { name, isCPU }。4人に足りない分は CPU の僧で埋める
     // options：{ seed, level }
