@@ -8,6 +8,7 @@
 
 import { injectStyle, el, observeSize, cellAt } from '../common/dom.js';
 import { runsOf, matchesClue, colorRunsOf, colorOfValue, valueOfColor, FILLED, CROSS, EMPTY } from './logic.js';
+import { aroundCells } from './mosaic.js';
 import * as Motion from '../../motion/motion.js';
 
 const CSS = `
@@ -49,6 +50,14 @@ const CSS = `
 .nono-tools button { min-width: 88px; min-height: 40px; }
 .nono-tools .tool-icon { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
 .nono-tools .tool-fill { background: currentColor; border-radius: 2px; }
+.nono.mosaic .nono-count { grid-column: 2; grid-row: 1; }
+.nono.mosaic .nono-cell { display: flex; align-items: center; justify-content: center; }
+.nono.mosaic .nono-cell b { position: relative; z-index: 1; font-size: calc(var(--cell) * .58); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); pointer-events: none; }
+.nono.mosaic .nono-cell.filled b { color: var(--cell-bg); }
+.nono.mosaic .nono-cell.done b { opacity: .4; }
+.nono.mosaic .nono-cell.error b { color: var(--error); opacity: 1; text-decoration: underline; }
+.nono.mosaic .nono-cell.cross::before, .nono.mosaic .nono-cell.cross::after { opacity: .45; }
+.nono.mosaic.solved .nono-cell b { opacity: .35; }
 .nono .c1 { --paint: #31406b; --mark: circle(50%); --chip: circle(50%); }
 .nono .c2 { --paint: #c0432f; --mark: inset(0); --chip: inset(0); }
 .nono .c3 { --paint: #237a57; --mark: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); --chip: polygon(50% 0, 100% 28%, 100% 72%, 50% 100%, 0 72%, 0 28%); }
@@ -72,7 +81,7 @@ const TOOLS_HEIGHT = 50; // 「塗る」「×」の行と、その上の隙間
 
 export function render(container, puzzle, initial, { onInput = () => {}, readOnly = false } = {}) {
     injectStyle('nonogram', CSS);
-    const { width: w, height: h, colors = 0 } = puzzle; // colors は色つきの絵の色の数（白黒は 0）
+    const { width: w, height: h, colors = 0, around = null } = puzzle; // colors は色つきの絵の色の数（白黒は 0）。around はモザイク絵の盤の中の数字
     let state = initial;
     let decoration = {};
     let mode = FILLED;
@@ -80,8 +89,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let wasSolved = false;
 
     const clueNode = (clue, hues) => el('div', { class: 'nono-clue' }, (clue.length ? clue.map(n => n || '？') : [0]).map((n, k) => el('span', { text: String(n), class: hues ? (hues[k] ? `c${hues[k]}` : 'zero') : null })));
-    const colClues = puzzle.cols.map((clue, c) => clueNode(clue, puzzle.colColors?.[c]));
-    const rowClues = puzzle.rows.map((clue, r) => clueNode(clue, puzzle.rowColors?.[r]));
+    const colClues = (puzzle.cols ?? []).map((clue, c) => clueNode(clue, puzzle.colColors?.[c]));
+    const rowClues = (puzzle.rows ?? []).map((clue, r) => clueNode(clue, puzzle.rowColors?.[r]));
     const cells = Array.from({ length: w * h }, (_, i) => {
         const r = Math.floor(i / w);
         const c = i % w;
@@ -90,7 +99,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         if ((r + 1) % 5 === 0 && r < h - 1) classes.push('edge-b');
         if (c === w - 1) classes.push('last-c');
         if (r === h - 1) classes.push('last-r');
-        return el('div', { class: classes.join(' '), 'data-cell': i });
+        const number = around && around[i] !== null ? [el('b', { text: String(around[i]) })] : [];
+        return el('div', { class: classes.join(' '), 'data-cell': i }, number);
     });
     const cellsEl = el('div', { class: 'nono-cells', role: 'grid', 'aria-label': '盤面' }, cells);
     const count = el('div', { class: 'nono-count', 'aria-live': 'polite' });
@@ -107,7 +117,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         ? Array.from({ length: colors }, (_, i) => el('button', { type: 'button', class: `tool c${i + 1}`, 'data-tool': `color${i + 1}`, 'aria-label': COLOR_LABELS[i] }, [el('span', { class: 'tool-icon' })]))
         : [fillButton];
     const tools = el('div', { class: 'nono-tools' }, [...fillButtons, crossButton]);
-    const root = el('div', { class: colors ? 'nono color' : 'nono' }, [board, tools]);
+    const root = el('div', { class: colors ? 'nono color' : around ? 'nono mosaic' : 'nono' }, [board, tools]);
     root.style.setProperty('--w', w);
     root.style.setProperty('--h', h);
     container.replaceChildren(root);
@@ -122,11 +132,12 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     crossButton.addEventListener('click', () => setMode(CROSS));
 
     // 入れ物に収まる大きさ（数字の欄の幅は、いちばん長い数字の並びに合わせる）
-    const maxRowChars = Math.max(1, ...puzzle.rows.map(clue => (clue.length ? clue : [0]).reduce((sum, n) => sum + (puzzle.hidden && !n ? 1.6 : String(n).length) + 0.6, 0.4)));
-    const maxColCount = Math.max(1, ...puzzle.cols.map(clue => Math.max(1, clue.length)));
-    const maxRowCount = Math.max(1, ...puzzle.rows.map(clue => clue.length));
-    const rowWidth = (font) => (colors ? maxRowCount * (font * 1.35 + 1) + font * 0.5 : maxRowChars * font * 0.62);
-    const colHeight = (font) => (colors ? maxColCount * (font * 1.35 + 1) + font * 0.4 : maxColCount * font * 1.15 + font * 0.4);
+    const maxRowChars = Math.max(1, ...(puzzle.rows ?? []).map(clue => (clue.length ? clue : [0]).reduce((sum, n) => sum + (puzzle.hidden && !n ? 1.6 : String(n).length) + 0.6, 0.4)));
+    const maxColCount = Math.max(1, ...(puzzle.cols ?? []).map(clue => Math.max(1, clue.length)));
+    const maxRowCount = Math.max(1, ...(puzzle.rows ?? []).map(clue => clue.length));
+    // モザイク絵は外に数字がない（上は、なぞった長さを出すぶんだけ空ける）
+    const rowWidth = (font) => (around ? 0 : colors ? maxRowCount * (font * 1.35 + 1) + font * 0.5 : maxRowChars * font * 0.62);
+    const colHeight = (font) => (around ? 20 : colors ? maxColCount * (font * 1.35 + 1) + font * 0.4 : maxColCount * font * 1.15 + font * 0.4);
     const stopObserving = observeSize(container, ({ width, height }) => {
         const availableH = readOnly ? height : height - TOOLS_HEIGHT;
         let cell = 40;
@@ -158,10 +169,10 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         if (who) {
             node.dataset.who = who;
             node.classList.add(`seat-${who}`);
-            if (!node.firstChild) node.append(el('i'));
+            if (!node.querySelector('i')) node.append(el('i'));
         } else {
             delete node.dataset.who;
-            node.replaceChildren();
+            node.querySelector('i')?.remove();
         }
     };
 
@@ -212,6 +223,15 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             node.classList.toggle('error', errors.has(`col:${c}`));
             markClue(node, 'col', c);
         });
+        if (around) {
+            const bad = new Set((decoration.errors ?? []).filter(e => e.kind === 'clue').map(e => e.index));
+            aroundCells(w, h).forEach((list, i) => {
+                if (around[i] === null) return;
+                const done = list.every(c => state.cells[c] !== EMPTY) && list.filter(c => state.cells[c] === FILLED).length === around[i];
+                cells[i].classList.toggle('done', done);
+                cells[i].classList.toggle('error', bad.has(i));
+            });
+        }
         root.classList.toggle('solved', Boolean(decoration.solved));
     };
 

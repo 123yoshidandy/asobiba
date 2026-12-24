@@ -10,6 +10,8 @@
  * 状態と入力の値は、色1が 1、色2〜4が 3〜5（0 未定と 2 × は白黒と同じ）
  *
  * 数字がかくれた絵（シードが HIDDEN_SEED 以上）は、数字の一部が 0（画面では ？。長さは1以上の何か）で、puzzle.hidden が true。状態と入力は白黒と同じ
+ *
+ * モザイク絵（シードが MOSAIC_SEED 以上）は、数字が盤の中にある（問題の形と作り方は mosaic.js）。状態と入力は白黒と同じ
  */
 
 import { createRandom, randomInt } from '../../random.js';
@@ -25,6 +27,7 @@ export const SIZES = { easy: 5, normal: 10, hard: 15 };
 
 export const COLOR_SEED = 2 ** 32; // これ以上のシードは色つきの絵
 export const HIDDEN_SEED = 2 ** 33; // これ以上のシードは数字がかくれた絵
+export const MOSAIC_SEED = 2 ** 34; // これ以上のシードはモザイク絵（mosaic.js）
 export const COLOR_COUNTS = { easy: 2, normal: 3, hard: 4 };
 export const valueOfColor = (color) => (color === 1 ? FILLED : color + 1);
 export const colorOfValue = (value) => (value === FILLED ? 1 : value >= 3 ? value - 1 : 0);
@@ -198,7 +201,7 @@ export function cluesOf(grid, width, height) {
 // ---------- 生成 ----------
 
 // まとまりのある絵（ただの砂嵐にしない）：乱数で塗ってから、まわりの多数決で2回ならす
-function randomPicture(size, random, density) {
+export function randomPicture(size, random, density) {
     let grid = Array.from({ length: size * size }, () => (random() < density ? 1 : 0));
     for (let pass = 0; pass < 2; pass++) {
         grid = grid.map((value, i) => {
