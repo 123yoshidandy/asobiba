@@ -1,0 +1,37 @@
+{
+  "name": "hotel-merge",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "ホテルの合併",
+    "aliases": [
+      "ほてるのがっぺい",
+      "ホテル合併",
+      "株のゲーム"
+    ],
+    "genres": [
+      "ボードゲーム"
+    ],
+    "minutes": [
+      15,
+      30
+    ],
+    "weight": 3
+  },
+  "standards": {
+    "skip": {
+      "undo": "置いたあとに札を引くので、戻すと先を知って選び直せてしまう"
+    }
+  }
+}
