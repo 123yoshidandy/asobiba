@@ -1,0 +1,41 @@
+{
+  "name": "face-guess",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "顔当てゲーム",
+    "aliases": [
+      "かおあて",
+      "人あて",
+      "はい・いいえ"
+    ],
+    "genres": [
+      "ボードゲーム"
+    ],
+    "players": [
+      1,
+      2
+    ],
+    "minutes": [
+      2,
+      5
+    ],
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "undo": "質問の答えを聞いてから戻すと、相手の顔の手がかりがただで増える"
+    }
+  }
+}
