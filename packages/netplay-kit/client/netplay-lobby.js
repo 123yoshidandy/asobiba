@@ -667,6 +667,10 @@ export class NetplayLobby {
         const loser = forfeitLoser(lobby);
         const winners = lobby.players.filter(player => player !== loser);
         const winner = lobby.spectator ? winners.map(nameOf).join('と') : 'あなた';
+        // ゲームが開いている窓（showModal）は、決着の窓より手前に出て、決着の窓を押せなくするので閉じる。書いている途中の要望の窓は残す
+        document.body.querySelectorAll('dialog[open]').forEach(dialog => {
+            if (!dialog.matches('.pwa-feedback')) dialog.close();
+        });
         this.show('forfeit');
         this.ref('forfeit-text').textContent = `${loser ? nameOf(loser) : '相手'}が部屋を出たので、${winner}の勝ちです`;
         this.ref('forfeit-rematch').hidden = Boolean(lobby.spectator);

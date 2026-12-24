@@ -1094,6 +1094,27 @@ describe('NetplayLobby：相手が部屋を出て決着した窓（leaveEffect: 
         lobby.close();
     });
 
+    it('ゲームが開いている窓は、決着の窓を隠すので閉じる（要望の窓と、「盤を見る」のあとに開いた窓は残す）', () => {
+        const { lobby, room, click } = setup();
+        const open = (className) => {
+            const dialog = document.createElement('dialog');
+            dialog.className = className;
+            dialog.setAttribute('open', '');
+            dialog.close = vi.fn();
+            document.body.append(dialog);
+            return dialog;
+        };
+        const sheet = open('sheet');
+        const feedback = open('pwa-feedback');
+        lobby.onLobby(room);
+        expect(sheet.close).toHaveBeenCalledTimes(1);
+        expect(feedback.close).not.toHaveBeenCalled();
+        click('back-to-game');
+        lobby.onLobby(room);
+        expect(sheet.close).toHaveBeenCalledTimes(1);
+        lobby.close();
+    });
+
     it('観戦者には勝った人の名前を出し、「もう一度」は出さない', () => {
         const { lobby, room } = setup({ seat: null, spectator: true });
         lobby.onLobby(room);
