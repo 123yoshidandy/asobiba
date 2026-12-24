@@ -78,7 +78,7 @@ export const GAMES = {
         playing: `getOnlineStage() === 'playing' && onlineState.currentRound !== null && document.querySelector('#onlineCountdown').hidden`,
         // 盤を解く代わりに、解けたときに盤面が呼ぶ関数を呼ぶ
         finish: (a) => a.eval('onOnlinePuzzleSolved(); true'),
-        result: (win) => `${visible('#onlineResultTitle')} && document.querySelector('#onlineResultTitle').textContent.includes(${JSON.stringify(win ? 'あなた' : 'あお')})`,
+        result: (win) => `${visible('#onlineResultTitle')} && document.querySelector('#onlineResultTitle').textContent.includes(${JSON.stringify(win ? 'あなたの優勝' : 'あおさんの優勝')})`,
         rematch: (page) => click(page, '#onlineNext'),
         back: async (page) => page.waitFor(`getOnlineStage() === 'playing' && !document.querySelector('#onlineModal').classList.contains('active')`),
         async leave(page) {
