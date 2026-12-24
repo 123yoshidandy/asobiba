@@ -17,7 +17,7 @@ import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 const CPU_DELAY_MS = [750, 1000];   // CPU が振る・選ぶまでの間（毎回少しずつ違う）
 const CPU_BET_MS = [300, 500];      // CPU の賭けは、短く
-const CPU_SETTLE_MS = 3200;         // 精算は、読む時間を長めに待つ
+const CPU_SETTLE_MS = 3200;         // 人がいない対戦の精算は、読む時間を長めに待つ
 const SAVE_KEY = 'chinchirorin.save';
 const MAX_FAST_STEPS = 20000;
 
@@ -118,6 +118,8 @@ export default class LocalGameController {
         if (cpuActors(this.game).length === 0) return;
         if (this.humanOut()) return this.fastForward();
         const phase = this.game.phase;
+        // 人がいる対戦の精算は、自動で進めない（画面の「次の回へ」が advance を呼ぶ）
+        if (phase === 'settled' && this.humanSeat >= 0) return;
         const [min, max] = phase === 'bet' ? CPU_BET_MS : CPU_DELAY_MS;
         const jitter = createRandom(this.game.options.seed ^ this.game.commands.length)();
         const delay = phase === 'settled' ? CPU_SETTLE_MS : min + jitter * (max - min);

@@ -30,6 +30,7 @@ const ROLL_MS = 1150;           // サイコロが転がる時間
 const RESULT_DELAY_MS = 1100;   // 最後の手から、結果を出すまでの間
 const MAX_ANIMATED_EVENTS = 8;  // 1回の更新で、動きを見せる出来事の数の上限
 
+const BET_GUARD_MS = 450; // 回が変わった直後は、続けて押した指で賭けないようにする
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const reducedMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
@@ -132,6 +133,8 @@ export default class UI {
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
         this.view = this.controller.getView();
+        this.shownRound = this.view.round;
+        this.roundChangedAt = -Infinity;
         this.lastSeq = this.view.events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は動かさない
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
@@ -221,7 +224,11 @@ export default class UI {
             const act = button.dataset.act;
             if (act === 'skip') return this.controller?.advance?.();
             if (!this.myTurn()) return;
-            if (act === 'bet') this.controller?.send({ type: 'bet', amount: Number(button.dataset.amount) });
+            if (act === 'bet') {
+                // キーボードの操作（detail が 0）は、そのまま受ける
+                if (event.detail > 0 && performance.now() - this.roundChangedAt < BET_GUARD_MS) return;
+                this.controller?.send({ type: 'bet', amount: Number(button.dataset.amount) });
+            }
             else if (act === 'double') this.controller?.send({ type: 'double', yes: button.dataset.yes === 'true' });
             else if (act === 'roll') this.controller?.send({ type: 'roll' });
             else if (act === 'stay') this.controller?.send({ type: 'stay' });
@@ -605,6 +612,10 @@ export default class UI {
     renderActions() {
         if (this.renderEndActions()) return;
         const view = this.view;
+        if (view.round !== this.shownRound) {
+            this.shownRound = view.round;
+            this.roundChangedAt = performance.now();
+        }
         const head = $('#bet-head');
         head.hidden = true;
         let html = '';
@@ -637,7 +648,7 @@ export default class UI {
         } else if (view.phase === 'settled') {
             const last = view.round >= view.rounds || view.players.filter(p => !p.out).length <= 1;
             if (mine) html = `<button class="btn primary" data-act="next"><span>${last ? '結果を見る' : '次の回へ'}</span></button>`;
-            else if (this.controller && !this.controller.isOnline) html = `<button class="btn secondary" data-act="skip"><span>${last ? '結果を見る' : '次の回へ'}</span></button>`;
+            else if (this.controller && !this.controller.isOnline) html = `<button class="btn primary" data-act="skip"><span>${last ? '結果を見る' : '次の回へ'}</span></button>`;
             else html = waiting('親が次へ進めます');
         }
         $('#actions').innerHTML = html;
