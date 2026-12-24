@@ -23,7 +23,7 @@
  */
 
 import { createSeed, createRandom, shuffle } from './random.js';
-import { TILES, TILE_ORDER, CIVS, MONUMENTS, DISASTERS, DISASTER_TARGETS, SUN_SETS, RA_TRACK, AUCTION_MAX, EPOCHS, START_SCORE, POINTS } from './data.js';
+import { TILES, TILE_ORDER, CIVS, MONUMENTS, DISASTERS, DISASTER_TARGETS, SUN_SETS, RA_TRACK, AUCTION_MAX, EPOCHS, SHORT_EPOCHS, START_SCORE, POINTS } from './data.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 5;
@@ -42,7 +42,9 @@ export default class Game {
         const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         this.cpuSalt = Math.floor(this.random() * 2 ** 32) >>> 0;
-        this.options = { seed };
+        // short は短いときだけ持つ（ない古い保存は、ふつう）
+        this.options = { seed, ...(options.short === true ? { short: true } : {}) };
+        this.epochs = options.short === true ? SHORT_EPOCHS : EPOCHS;
         const n = players.length;
         this.bag = shuffle(TILE_ORDER.flatMap(t => Array(TILES[t].count).fill(t)), this.random);
         const sets = shuffle(SUN_SETS[n].map(s => [...s]), this.random);
@@ -347,7 +349,7 @@ export default class Game {
 
     endEpoch() {
         this.auction = null;
-        const final = this.epoch === EPOCHS;
+        const final = this.epoch === this.epochs;
         const rows = this.players.map(p => this.scoreEpoch(p.id, final));
         // ファラオの最多・最少、（最後のみ）太陽駒の合計の最多・最少
         const versus = (key, most, fewest, value) => {

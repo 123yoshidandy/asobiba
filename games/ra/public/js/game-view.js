@@ -21,6 +21,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         bagCount: game.bag.length,
         center: game.center,
         epoch: game.epoch,
+        epochs: game.epochs,
         raTrack: game.raTrack,
         raLimit: game.raLimit,
         auctionTrack: [...game.auctionTrack],

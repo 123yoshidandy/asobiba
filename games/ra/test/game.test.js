@@ -257,3 +257,18 @@ describe('断る操作', () => {
         expect(snapshot(game)).toBe(before);
     });
 });
+
+describe('短い設定', () => {
+    it('2時代で終わる設定を、保存と再現で引き継ぐ', () => {
+        const game = new Game(players(3), { seed: 3, short: true });
+        expect(game.epochs).toBe(2);
+        const saved = game.persist();
+        expect(Game.replay(saved.players, saved.options, saved.commands).epochs).toBe(2);
+    });
+
+    it('指定がない（古い保存）ときは3時代で、記録に short を足さない', () => {
+        const game = new Game(players(3), { seed: 3 });
+        expect(game.epochs).toBe(3);
+        expect('short' in game.persist().options).toBe(false);
+    });
+});
