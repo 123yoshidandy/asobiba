@@ -215,7 +215,7 @@ describe('めくり直しが無制限の行き詰まり', () => {
     });
 
     it('組になる札か K が、山札かめくった札にあれば、行き詰まりにしない', () => {
-        expect(isStuck(makeGame({ redeals: 0, pyramid: 'S2 H3 D4', stock: 'CJ C2' }))).toBe(false);
+        expect(isStuck(makeGame({ redeals: 0, pyramid: 'S2 H3 D4', stock: 'CT C2' }))).toBe(false);
         expect(isStuck(makeGame({ redeals: 0, pyramid: 'S2 H3 D4', waste: 'CK C2' }))).toBe(false);
     });
 });
