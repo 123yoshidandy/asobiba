@@ -44,6 +44,7 @@
                 </div>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="versus-open" class="btn secondary">2人で打ち合う</button>
                     <button id="online" class="btn secondary" hidden>オンラインで遊ぶ</button>
                 </div>
                 <p id="record" class="record"></p>
@@ -69,7 +70,50 @@
                 <canvas id="board" class="board" aria-hidden="true"></canvas>
             </div>
         </section>
+
+        <!-- 2人で打ち合う画面 -->
+        <section id="screen-versus" class="screen" hidden>
+            <div class="topbar">
+                <button id="versus-home" class="icon-btn" aria-label="ホーム" title="ホーム"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></button>
+                <div class="info"><span id="versus-mode" class="counts"></span></div>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+            </div>
+            <div id="versus-area" class="versus-area" aria-label="盤。下半分の指は下のパドル、上半分の指は上のパドル">
+                <div class="versus-zone" aria-hidden="true"></div>
+                <div id="versus-field" class="field"><canvas id="versus-board" class="board" aria-hidden="true"></canvas></div>
+                <div class="versus-zone" aria-hidden="true"></div>
+            </div>
+        </section>
     </main>
+
+    <dialog id="versus-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>2人で打ち合う</h2>
+        <p class="muted note">上下に分かれて打ち返します。3回逃した方の負け。速さとパドルは、タイトルの難しさです。</p>
+        <div class="buttons column">
+            <button class="btn primary versus-choice" data-cpu="">ふたりで（1台）</button>
+            <button class="btn secondary versus-choice" data-cpu="easy">CPU やさしい</button>
+            <button class="btn secondary versus-choice" data-cpu="normal">CPU ふつう</button>
+            <button class="btn secondary versus-choice" data-cpu="strong">CPU つよい</button>
+            <button id="versus-cancel" class="btn secondary">閉じる</button>
+        </div>
+    </dialog>
+
+    <dialog id="versus-leave" class="sheet">
+        <h2 tabindex="-1" autofocus>タイトルへ戻りますか？</h2>
+        <div class="buttons wrap">
+            <button id="versus-leave-yes" class="btn secondary">戻る</button>
+            <button id="versus-leave-no" class="btn primary">続ける</button>
+        </div>
+    </dialog>
+
+    <dialog id="versus-result" class="sheet">
+        <h2 id="versus-result-title" tabindex="-1" autofocus></h2>
+        <p id="versus-result-sub" class="muted note"></p>
+        <div class="buttons wrap">
+            <button id="versus-again" class="btn primary">もう一度</button>
+            <button id="versus-quit" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
 
     <!-- 一時停止（履歴つき） -->
     <dialog id="menu-dialog" class="sheet">
@@ -130,6 +174,9 @@
             <div data-pic="lives"></div>
             <p>ブロックを壊すと点が入ります（硬いほど高い）。壊れなかった当たりにも、少しだけ点が入ります。アイテムを取ると 50 点、ステージをクリアすると、残りのライフに応じたボーナスが入ります。</p>
             <div data-pic="combo"></div>
+            <h3 data-tab="2人">2人で打ち合う</h3>
+            <p>タイトルの「2人で打ち合う」で、上下に分かれて打ち返します。相手は、同じ端末の人か CPU（3段階）です。下半分に触れた指は下のパドル、上半分は上のパドルです。</p>
+            <p>ボールを自分の側へ逃すとライフが 1 つ減り、3 回逃した方の負けです。中央のブロックは、壊すと最後に打った人の点になります（勝ち負けはライフで決まります）。ラリーが続くと、ボールは速く、パドルは短くなります。</p>
             <h3 data-tab="ステージ">ステージと難しさ</h3>
             <p>ステージは、<strong>やさしい・ふつう・むずかしい</strong>のどれでも同じ形で、全部で <span data-num="stages"></span> 面です。難しさで、<strong>ボールの速さ</strong>・<strong>パドルの幅</strong>・<strong>はじめのライフ</strong>・<strong>アイテムの出やすさ</strong>が変わります。</p>
             <div data-pic="stages"></div>

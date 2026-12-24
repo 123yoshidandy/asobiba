@@ -30,7 +30,10 @@
       5,
       15
     ],
-    "weight": 1
+    "weight": 1,
+    "variants": [
+      "2人で対戦"
+    ]
   },
   "standards": {
     "skip": {
