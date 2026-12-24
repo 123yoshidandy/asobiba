@@ -14,4 +14,4 @@
 
 - `public/js/game.js`：ルール（DOM に触れない。60分の1秒の固定の刻み。乱数は seed 付き）
 - テスト：`npm test -w games/busy-diner`
-- オンライン対戦はない
+- オンライン（2〜4人・CPU あり）：同じシードと難しさを全員に配り、結果を競う。3分の営業で得点を競う。記録はサーバーが game.js で再生して確かめる（`public/js/race-adapter.js`・solo-race-kit）。ひとりの記録・途中の保存には数えない
