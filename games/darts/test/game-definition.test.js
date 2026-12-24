@@ -79,7 +79,8 @@ describe('オンライン対戦のゲームの定義', () => {
         expect(text).not.toMatch(/"seed"|"commands"/);
         expect(view.players[0].marks).toBeTruthy();
         expect(view.mode).toBe('cricket');
-        expect(definition.spectatorView).toBeUndefined();
+        expect(definition.spectatorView(game).seat).toBeNull();
+        expect(JSON.stringify(definition.spectatorView(game))).not.toMatch(/"seed"|"commands"/);
     });
 
     it('抜けた席は CPU が引き継ぐ（切断は待つ・終わったあとは何もしない）', () => {

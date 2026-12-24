@@ -19,6 +19,8 @@ export default {
     minPlayers: Math.max(2, MIN_PLAYERS),
     maxPlayers: MAX_PLAYERS,
     allowCpu: true,
+    // 観戦：隠す情報はないので、席のないビュー（seat: null）を送る
+    maxSpectators: 8,
 
     settings: {
         defaults: () => ({ level: 'normal', mode: 'standard' }),
@@ -40,6 +42,7 @@ export default {
     restore: (saved) => Object.assign(Game.replay(saved.players, saved.options, saved.commands), { level: normalizeLevel(saved.level) }),
 
     view: (game, seat, { since } = {}) => createGameView(game, seat, { since: since ?? 0 }),
+    spectatorView: (game, { since } = {}) => createGameView(game, null, { since: since ?? 0 }),
     mark: (game) => game.eventSeq,
     joinMark: (game) => Math.max(0, game.eventSeq - 20),
 
