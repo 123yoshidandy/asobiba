@@ -12,6 +12,14 @@ on:
         description: 終わりまで打って、両方の成績も確かめる
         type: boolean
         default: false
+      profile:
+        description: 画面で時間のかかった関数を出す
+        type: boolean
+        default: false
+      moves:
+        description: 打つ手の数（終わりまで打つときは使わない）
+        type: number
+        default: 6
 
 permissions:
   contents: read
@@ -35,6 +43,8 @@ jobs:
         env:
           GAMES: ${{ inputs.games }}
           FINISH: ${{ inputs.finish }}
+          PROFILE: ${{ inputs.profile }}
+          MOVES: ${{ inputs.moves }}
         run: |
           read -r -a games <<< "$(printf '%s' "$GAMES" | tr '\r\n\t' '   ')"
           if [ "${#games[@]}" -eq 0 ]; then
@@ -47,7 +57,8 @@ jobs:
               exit 1
             fi
           done
-          options=(--shots online-e2e)
+          options=(--shots online-e2e --moves "$MOVES")
+          if [ "$PROFILE" = true ]; then options+=(--profile); fi
           if [ "$FINISH" = true ]; then options+=(--finish); fi
           failed=""
           for game in "${games[@]}"; do

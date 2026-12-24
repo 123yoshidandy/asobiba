@@ -1,5 +1,5 @@
 // オンライン対戦の通し試験：ヘッドレス Chrome で2人分のページを開き、共通のロビーから部屋を作って数手打つ（AWS は使わない）
-// 使い方: node scripts/online-e2e.mjs <ゲーム> [--moves 6] [--finish] [--shots <フォルダ>]
+// 使い方: node scripts/online-e2e.mjs <ゲーム> [--moves 6] [--finish] [--profile] [--shots <フォルダ>]
 // - 全ゲーム用のテスト用サーバー（dev-online.mjs と同じ）と画面の配信を、このプロセスの中で空いているポートに立て、終わったら止める（8080 は使わない）
 // - A は localhost、B は 127.0.0.1 で開く（参加情報の保存が混ざらない）。A が部屋を作り、B が参加できる部屋の一覧から入り、A が始める
 //   部屋はすべて公開で、部屋番号は画面に出ない（入口・一覧・待合室の文字に部屋番号がないことも確かめる）
@@ -9,6 +9,7 @@
 // - 自分で出たら負けになるゲーム（leaveEffect が 'lose'）では、残った B に決着の窓と帯が、画面の中に見えることも確かめる
 // - --finish を付けると、決まった手数で止めずに対戦の終わりまで打ち、利用者ごとの記録（docs/user-stats.md）に
 //   A・B の両方の結果と、互いの勝ち負けが入ったかを確かめる
+// - --profile を付けると、手を打つ間の B のページで時間のかかった関数を出す（画面が重い原因を探すとき）
 // - 結果は「OK／NG 項目」で出し、NG があれば終了コード1。画面の PNG は --shots のフォルダ（省くと一時フォルダ）に置く
 // - ページの大きさは、ゲームの向きに合わせて layout-check と同じスマホの大きさにする（横のゲームは 844×390）
 import net from 'node:net';
@@ -27,12 +28,13 @@ import { fileIn, startStaticServer } from './lib/static-server.mjs';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const AVOID_PORTS = [8080]; // ユーザーが自分で使う
 export function parseArgs(argv) {
-    const args = { game: null, moves: 6, shots: null, finish: false };
+    const args = { game: null, moves: 6, shots: null, finish: false, profile: false };
     const rest = [...argv];
     while (rest.length > 0) {
         const arg = rest.shift();
         if (arg === '--moves') args.moves = Number(rest.shift());
         else if (arg === '--finish') args.finish = true;
+        else if (arg === '--profile') args.profile = true;
         else if (arg === '--shots') args.shots = rest.shift();
         else if (!arg.startsWith('--')) args.game = arg;
     }
@@ -98,7 +100,14 @@ export async function createE2EPicker(definition, publicDir) {
             // CPU で選べない形なら suggest を試す
         }
         try {
-            return moveOfSuggestion(viaSuggest?.moveFor(room, seat));
+            const move = moveOfSuggestion(viaSuggest?.moveFor(room, seat));
+            if (move) return move;
+        } catch {
+            // 「次へ」を試す
+        }
+        try {
+            // 局と局の間の「次へ」は、CPU もヒントも選ばない
+            return [{ type: 'next' }, { type: 'nextRound' }].find((command) => cpu.restore(room).applyCommand?.(seat, command) === true) ?? null;
         } catch {
             return null;
         }
@@ -125,7 +134,21 @@ export const CUSTOM_LOBBY = ['mine-blocks', 'panel-de-pon', 'wordle'];
 
 const FINISH_MAX_MOVES = 2000; // --finish で打つ手の上限（止まらないゲームの安全装置）
 
-export async function runE2E({ game, moves: requestedMoves = 6, shots = null, finish = false }) {
+const NO_MOVE_MS = 30000; // 打てる席がないまま、これだけたったら止まったとみなす
+
+// CPU プロファイル（DevTools の Profiler.stop の結果）から、自分の処理に時間を使った関数を、多い順に n 個
+export function topFunctions({ nodes, samples = [], timeDeltas = [] }, n = 12) {
+    const byId = new Map(nodes.map((node) => [node.id, node]));
+    const total = new Map();
+    samples.forEach((id, i) => {
+        const { functionName, url, lineNumber } = byId.get(id).callFrame;
+        const key = `${functionName || '(無名)'} ${url.split('/').slice(-2).join('/')}${url ? `:${lineNumber + 1}` : ''}`.trim();
+        total.set(key, (total.get(key) ?? 0) + timeDeltas[i] / 1000);
+    });
+    return [...total].sort((a, b) => b[1] - a[1]).slice(0, n).map(([name, ms]) => ({ name, ms: Math.round(ms) }));
+}
+
+export async function runE2E({ game, moves: requestedMoves = 6, shots = null, finish = false, profile = false }) {
     if (CUSTOM_LOBBY.includes(game)) throw new Error(`${game} は入口とロビーが独自の画面なので、この試験では扱えません（npm test で確かめる）`);
     const moves = finish ? FINISH_MAX_MOVES : requestedMoves;
     const definition = await loadDefinition(game);
@@ -215,14 +238,27 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
         // 部屋のキーは今は部屋番号だけ（移行前は ゲーム#部屋番号）。どちらでも探せるようにする
         const roomKey = dev.store.rooms.has(code) ? code : `${game}#${code}`;
         let played = 0;
+        let idleSince = null;
+        const spent = []; // 1手ごとの、送ってから両方の画面に届くまでのミリ秒
+        if (profile) {
+            await b.cdp('Profiler.enable');
+            await b.cdp('Profiler.start');
+        }
         for (let tries = 0; tries < moves * 4 && played < moves; tries++) {
             const room = dev.store.rooms.get(roomKey);
             if (room.status !== 'playing') break;
             const seat = [0, 1].find((s) => moveFor(room, s));
             if (seat === undefined) {
+                idleSince ??= Date.now();
+                if (Date.now() - idleSince > NO_MOVE_MS) {
+                    check.ok('打てる席がある', false, `${played} 手のあと、${NO_MOVE_MS / 1000} 秒たっても手を選べない`);
+                    break;
+                }
                 await wait(300); // CPU の番など
                 continue;
             }
+            idleSince = null;
+            const sentAt = Date.now();
             const page = seat === 0 ? a : b;
             const command = moveFor(room, seat);
             await page.waitFor('!window.__app.online.controller.awaitingResponse');
@@ -239,6 +275,17 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
             await a.waitFor(`window.__app.online.controller.net.lastVersion >= ${version}`);
             await b.waitFor(`window.__app.online.controller.net.lastVersion >= ${version}`);
             played++;
+            spent.push(Date.now() - sentAt);
+        }
+        if (profile) {
+            const { profile: result } = await b.cdp('Profiler.stop');
+            console.log('B のページで時間のかかった関数（自分の処理だけ、ミリ秒）');
+            topFunctions(result).forEach(({ name, ms }) => console.log(`  ${String(ms).padStart(7)}  ${name}`));
+        }
+        if (spent.length > 0) {
+            const mean = (list) => Math.round(list.reduce((sum, ms) => sum + ms, 0) / list.length);
+            const tenth = Math.ceil(spent.length / 10);
+            console.log(`1手の時間：平均 ${mean(spent)}ms・最長 ${Math.max(...spent)}ms・初めの1割 ${mean(spent.slice(0, tenth))}ms・終わりの1割 ${mean(spent.slice(-tenth))}ms`);
         }
         check.ok(`${finish ? '終わりまで' : `${moves} 手を`}打ち、両方の画面に届く`, finish
             ? dev.store.rooms.get(roomKey).status === 'ended'
@@ -318,7 +365,7 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const args = parseArgs(process.argv.slice(2));
     if (!args.game || !Number.isFinite(args.moves)) {
-        console.error('使い方: node scripts/online-e2e.mjs <ゲーム> [--moves 6] [--finish] [--shots <フォルダ>]');
+        console.error('使い方: node scripts/online-e2e.mjs <ゲーム> [--moves 6] [--finish] [--profile] [--shots <フォルダ>]');
         process.exit(2);
     }
     runE2E(args).catch((error) => {
