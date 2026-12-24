@@ -6,6 +6,12 @@
         "test": "vitest run",
         "test:watch": "vitest"
     },
+    "dependencies": {
+        "netplay-kit": "*"
+    },
+    "devDependencies": {
+        "test-kit": "*"
+    },
     "portal": {
         "original": "Archery",
         "aliases": [
@@ -19,7 +25,10 @@
             "スポーツ"
         ],
         "players": [
-            1
+            1,
+            2,
+            3,
+            4
         ],
         "minutes": [
             2,
@@ -29,8 +38,6 @@
     },
     "standards": {
         "skip": {
-            "online": "CPU との対戦だけを用意する（オンライン対戦は作らない）",
-            "game-definition": "オンライン対戦を持たない",
             "undo": "射ち直せると、点を競う勝負にならない",
             "hint": "やさしい・ふつうは着く所の印を出すので、別のおすすめは出さない"
         }

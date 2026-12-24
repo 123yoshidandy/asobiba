@@ -40,14 +40,18 @@ function random(state) {
     return r.value;
 }
 
-// 次の矢の風と、照準のゆれの出だし
-function prepare(state) {
-    const max = RULES[state.level].wind;
-    state.wind = {
-        x: Math.round((random(state) * 2 - 1) * max * 10) / 10,
-        y: Math.round((random(state) * 2 - 1) * max * 3) / 10
+// 1本分の風と、照準のゆれの出だし。next は [0, 1) の乱数
+export function conditions(level, next) {
+    const max = RULES[level].wind;
+    const wind = {
+        x: Math.round((next() * 2 - 1) * max * 10) / 10,
+        y: Math.round((next() * 2 - 1) * max * 3) / 10
     };
-    state.phases = [random(state) * Math.PI * 2, random(state) * Math.PI * 2];
+    return { wind, phases: [next() * Math.PI * 2, next() * Math.PI * 2] };
+}
+
+function prepare(state) {
+    Object.assign(state, conditions(state.level, () => random(state)));
 }
 
 export function createGame({ level = 'normal', seed = 1 } = {}) {
@@ -87,24 +91,34 @@ export function judge(state) {
     return state.shots.length >= TOTAL + MAX_EXTRA ? 'draw' : null;
 }
 
-function arrow(x, y, radius) {
+export function arrowAt(x, y, radius) {
     return { x, y, d: Math.round(Math.hypot(x, y) * 10) / 10, score: scoreOf(x, y, radius) };
+}
+
+export const validShot = ({ x, y, t }) => [x, y, t].every(Number.isInteger)
+    && x >= 0 && x <= W && y >= 0 && y <= H && t >= MIN_DRAW && t <= 100000;
+
+// 照準と引いた長さから、当たる所を決める（state は level・wind・phases・shots を使う）
+export function landing(state, { x, y, t }) {
+    const distance = distanceOf(state.shots.length);
+    const drift = driftOf(state);
+    const sway = swayAt(state, t);
+    return arrowAt(
+        Math.round(x + sway.x + drift.x - CENTER.x),
+        Math.round(y + sway.y + drift.y + distance.drop - CENTER.y),
+        distance.radius
+    );
 }
 
 export function applyCommand(state, command) {
     if (command?.type !== 'shoot' || state.phase !== 'play') return false;
     const { x, y, t } = command;
-    if (![x, y, t].every(Number.isInteger) || x < 0 || x > W || y < 0 || y > H || t < MIN_DRAW || t > 100000) return false;
+    if (!validShot(command)) return false;
     const distance = distanceOf(state.shots.length);
     const drift = driftOf(state);
-    const sway = swayAt(state, t);
-    const you = arrow(
-        Math.round(x + sway.x + drift.x - CENTER.x),
-        Math.round(y + sway.y + drift.y + distance.drop - CENTER.y),
-        distance.radius
-    );
+    const you = landing(state, command);
     const other = cpuShot(state.level, { drift, drop: distance.drop, radius: distance.radius }, () => random(state));
-    state.shots.push({ you, cpu: arrow(other.x, other.y, distance.radius), wind: { ...state.wind } });
+    state.shots.push({ you, cpu: arrowAt(other.x, other.y, distance.radius), wind: { ...state.wind } });
     state.log.push([x, y, t]);
     if (judge(state)) state.phase = 'over';
     else prepare(state);
