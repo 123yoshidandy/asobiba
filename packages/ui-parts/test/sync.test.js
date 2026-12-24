@@ -45,6 +45,29 @@ describe('同期', () => {
         expect(copyProblems(repo)).toEqual(['見つかりません: public/js/round-recap.js']);
     });
 
+    it('ゲーム独自の animator.js は、配らず、上書きもしない', () => {
+        const own = 'export function playEvents() {}\n';
+        fs.writeFileSync(js('animator.js'), own);
+        expect(main([repo, '--force'])).toBe(2);
+        fs.writeFileSync(js('cpu-thread.js'), '');
+        expect(main([repo, '--force'])).toBe(0);
+        expect(lockFiles()).toEqual(['public/js/cpu-thread.js']);
+        expect(fs.readFileSync(js('animator.js'), 'utf8')).toBe(own);
+        expect(copyProblems(repo)).toEqual([]);
+    });
+
+    it('本体と同じ中身の animator.js と、空の animator.js は配り、直したら見つける', () => {
+        fs.copyFileSync(new URL('../src/animator.js', import.meta.url), js('animator.js'));
+        expect(main([repo, '--force'])).toBe(0);
+        expect(lockFiles()).toEqual(['public/js/animator.js']);
+        fs.writeFileSync(js('animator.js'), 'export function playEvents() {}\n');
+        expect(copyProblems(repo)).toEqual(['直されています: public/js/animator.js']);
+        fs.rmSync(path.join(repo, 'ui-parts.lock.json'));
+        fs.writeFileSync(js('animator.js'), '');
+        expect(main([repo, '--force'])).toBe(0);
+        expect(lockFiles()).toEqual(['public/js/animator.js']);
+    });
+
     it('部品を1つも持たないゲームには、何も置かない', () => {
         expect(main([repo])).toBe(2);
         expect(fs.existsSync(path.join(repo, 'ui-parts.lock.json'))).toBe(false);

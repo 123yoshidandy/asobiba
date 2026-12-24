@@ -129,7 +129,7 @@ games/azul/
 | storage | localStorage の安全な読み書き（`loadJson`・`saveJson`・`loadText`・`saveText`・`removeItem`。使えない・壊れているときも落ちない） | `public/js/safe-storage.js`（`storage.lock.json`） |
 | pwa | service worker の本体と手伝い | `public/js/`（`sw-core.js`・`pwa.js`・`pwa.mjs`） |
 | help-tabs | 遊び方のタブ | `public/js/help-tabs/help-tabs.js`（[help-tabs.md](help-tabs.md)） |
-| ui-parts | くわしい設定の見出し（`more-settings.js`）・前の番のまとめ（`round-recap.js`）・分かれ目の手（`turning-points.js`）。持っているゲームだけに配る（[README](../packages/ui-parts/README.md)） | `public/js/`（`ui-parts.lock.json`） |
+| ui-parts | くわしい設定の見出し（`more-settings.js`）・前の番のまとめ（`round-recap.js`）・分かれ目の手（`turning-points.js`）・札が飛ぶ動き（`animator.js`）・CPU を裏で読む（`cpu-thread.js`）・はじめての1局の案内（`first-steps.js`）。持っているゲームだけに配る（[README](../packages/ui-parts/README.md)） | `public/js/`（`ui-parts.lock.json`） |
 | clock | 対局時計（chess・shogi・go・gomoku） | `public/js/clock.js` |
 | puzzle-kit | 論理パズルの画面・早解き・CPU。種類は `records`（手数などの追加の記録欄）・`stages`（ステージ選択）を足せる（使わないゲームは変わらない。[README](../packages/puzzle-kit/README.md)） | `client/` を `public/` に写す（`npm run sw` で先読みの一覧を作り直す） |
 | review-kit | 終局のあとに手順を見返す（[README](../packages/review-kit/README.md)） | `public/js/review-kit.js` |
