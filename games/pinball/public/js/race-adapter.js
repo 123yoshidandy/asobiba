@@ -96,11 +96,12 @@ export function decodeLog(text) {
 
 // ---- CPU（ボットの 1 手＝ 6 刻み）----
 
-// 強さ：late はボールがフリッパーに近づくまで待つ刻み数のずれ、miss は見逃す確率、charge はスプリングを引く刻み数の幅
+// 強さ：reach はボールが何刻み先にフリッパーへ届くと見て上げ始めるか（小さいほど引きつけて打つ）、hold は上げたままの刻み数（長いと球が乗って点が伸びない）、
+// miss は短く触るだけになる確率、charge はスプリングを引く刻み数の幅。実測で やさしい < ふつう < つよい になる値
 const BOT = {
-    easy: { reach: 26, miss: 0.35, hold: 8, charge: [20, 60] },
-    normal: { reach: 20, miss: 0.12, hold: 12, charge: [45, 90] },
-    strong: { reach: 16, miss: 0.02, hold: 14, charge: [80, 90] }
+    easy: { reach: 24, miss: 0.05, hold: 24, charge: [45, 90] },
+    normal: { reach: 18, miss: 0.2, hold: 8, charge: [60, 90] },
+    strong: { reach: 8, miss: 0.02, hold: 5, charge: [80, 90] }
 };
 const bots = new WeakMap();
 const [LEFT, RIGHT] = FLIPPERS;
