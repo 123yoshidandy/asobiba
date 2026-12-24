@@ -135,6 +135,7 @@ function main(argv) {
     const files = args.files.length && !args.games ? args.files : [...findSongFiles({ games: args.games }).map(s => s.file), ...args.files];
     const Sound = loadEngine([EFFECTS_FILE, ...files]);
     const seen = new Set();
+    let warned = false;
     for (const file of files) {
         const name = registeredName(file);
         if (!name || seen.has(name)) continue;
@@ -149,11 +150,13 @@ function main(argv) {
             console.log(`\n# ${name}/${id}（${song.title}、${seconds.toFixed(1)} 秒）`);
             parts.forEach(p => console.log(`  ${p.name.padEnd(8)} ${p.range.padEnd(10)} ${p.perSecond} 音/秒`));
             warnings.forEach(w => console.log(`  ! ${w}`));
-            if (warnings.length === 0) console.log('  （気になる音はありません）');
+            if (warnings.length) warned = true;
+            else console.log('  （気になる音はありません）');
         }
     }
     if (seen.size === 0) console.log('曲のファイルが見つかりません');
-    return args.list || args.games || args.files.length ? 0 : lintCommonEffects(Sound);
+    const common = args.list || args.games || args.files.length ? 0 : lintCommonEffects(Sound);
+    return warned ? 1 : common; // 気になる音が1つでもあれば1（テストも落ちる）
 }
 
 function lintCommonEffects(Sound) {
