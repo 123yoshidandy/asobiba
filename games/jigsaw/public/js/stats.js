@@ -3,6 +3,7 @@
  *
  * stats：{
  *   free:  { 12|24|48|96: { played, won, bestMs } }（ピース数ごと。最短の時間は、ヒントを使わずに上がったときだけ）,
+ *   turn:  free と同じ形（ピースが回転している遊び方の分）,
  *   daily: { 'YYYY-MM-DD': { ms } }（今日の問題。新しい日から DAILY_KEEP 日分）
  * }
  */
@@ -13,7 +14,8 @@ import { COUNTS } from './game.js';
 export const DAILY_KEEP = 60;
 
 const emptyRow = () => ({ played: 0, won: 0, bestMs: null });
-export const emptyStats = () => ({ free: Object.fromEntries(COUNTS.map(n => [n, emptyRow()])), daily: {} });
+const emptyRows = () => Object.fromEntries(COUNTS.map(n => [n, emptyRow()]));
+export const emptyStats = () => ({ free: emptyRows(), turn: emptyRows(), daily: {} });
 
 const count = (value) => (Number.isInteger(value) && value >= 0 ? value : 0);
 const best = (value) => (Number.isFinite(value) && value > 0 ? value : null);
@@ -22,9 +24,11 @@ const best = (value) => (Number.isFinite(value) && value > 0 ? value : null);
 export function normalizeStats(raw) {
     const stats = emptyStats();
     if (!raw || typeof raw !== 'object') return stats;
-    for (const n of COUNTS) {
-        const row = raw.free?.[n];
-        if (row && typeof row === 'object') stats.free[n] = { played: count(row.played), won: count(row.won), bestMs: best(row.bestMs) };
+    for (const kind of ['free', 'turn']) {
+        for (const n of COUNTS) {
+            const row = raw[kind]?.[n];
+            if (row && typeof row === 'object') stats[kind][n] = { played: count(row.played), won: count(row.won), bestMs: best(row.bestMs) };
+        }
     }
     for (const [key, day] of Object.entries(raw.daily ?? {})) {
         if (isDateKey(key) && day && best(day.ms)) stats.daily[key] = { ms: day.ms };
@@ -36,8 +40,8 @@ export function normalizeStats(raw) {
  * 1ゲームが終わった（won：上がったか。上がらずにやめたら false）
  * 返り値：{ bestMs }（最短の時間を更新したか）
  */
-export function recordGame(stats, { count: n, won, ms = 0, hints = 0 }) {
-    const row = stats.free[n];
+export function recordGame(stats, { count: n, won, ms = 0, hints = 0, rotate = false }) {
+    const row = stats[rotate ? 'turn' : 'free'][n];
     row.played++;
     const updated = { bestMs: false };
     if (!won) return updated;

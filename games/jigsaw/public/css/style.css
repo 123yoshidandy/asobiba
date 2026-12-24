@@ -108,6 +108,9 @@ button, input { font: inherit; color: inherit; -webkit-tap-highlight-color: tran
 .tray-piece { position: relative; flex: none; width: calc(var(--cell) * var(--rw, 1.68)); height: calc(var(--cell) * var(--rh, 1.68)); padding: 0; border: none; background: none; cursor: grab; touch-action: pan-x; }
 .tray-piece[hidden] { display: none; }
 .piece-svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .55)); }
+/* 回転あり：向きは rotate で回す。影が下に落ちると向きが分かるので、まわりに均等に付ける */
+.piece-svg { rotate: calc(var(--turn, 0) * 90deg); transition: rotate calc(.14s * var(--motion-scale, 1)); }
+.tray.turning .piece-svg { filter: drop-shadow(0 0 3px rgba(0, 0, 0, .6)); }
 .tray-piece.selected .piece-svg { filter: drop-shadow(0 0 4px var(--gold)) drop-shadow(0 0 2px var(--gold)); transform: translateY(-3px); }
 .tray-piece.recommended .piece-svg { filter: drop-shadow(0 0 5px var(--hint)) drop-shadow(0 0 2px var(--hint)); }
 .tray-piece.lifted { opacity: .25; }

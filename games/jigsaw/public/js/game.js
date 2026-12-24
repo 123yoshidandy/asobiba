@@ -4,9 +4,11 @@
  * 絵（art.js の PICTURE_COUNT 枚のうちの1枚）を、cols × rows のピースに切り分ける。切り口はシードから作る（shape.js）
  * ピースを、正しい場所の近くに置くとはまる。全部はまったら上がり
  *
- * 局面：{ seed, count, picture, cols, rows, order（トレイに並ぶ順のピース番号）, placed（ピースごとのはまったか）, commands, remaining, won }
+ * 局面：{ seed, count, picture, cols, rows, order（トレイに並ぶ順のピース番号）, placed（ピースごとのはまったか）, commands, remaining, won,
+ *        rotate（回転ありか）, rot（ピースごとの向き。時計回りに 90 度の何回分か。0 が正しい向き） }
  * ピースの番号 = row * cols + col
  * 操作：{ type: 'place', piece }（はめる。置く場所の近さは画面が確かめる：nearSlot）
+ * 回転ありでは、向きが 0 のピースだけはまる。向きは turnPiece で変え、操作の列には入れない（保存には rot を別に持つ）
  * 操作の列からは `replay` で同じ局面になる
  */
 
@@ -49,12 +51,14 @@ export const normalizeSeed = (value) => {
 // シードから決まる絵の番号（おまかせのとき）
 export const pictureOfSeed = (seed) => mixSeed(seed, 7) % PICTURE_COUNT;
 
-export function createGame({ seed, count = DEFAULT_COUNT, picture }) {
+export function createGame({ seed, count = DEFAULT_COUNT, picture, rotate = false }) {
     const n = normalizeCount(count);
     const { cols, rows } = SIZES[n];
     const order = shuffleArray(Array.from({ length: n }, (_, i) => i), createRandom(mixSeed(seed, 3)));
+    const turn = createRandom(mixSeed(seed, 5));
+    const rot = Array.from({ length: n }, () => (rotate === true ? Math.floor(turn() * 4) : 0));
     return {
-        seed, count: n, picture: normalizePicture(picture) ?? pictureOfSeed(seed), cols, rows, order,
+        seed, count: n, picture: normalizePicture(picture) ?? pictureOfSeed(seed), cols, rows, order, rotate: rotate === true, rot,
         placed: Array(n).fill(false), commands: [], remaining: n, won: false
     };
 }
@@ -115,6 +119,7 @@ export function applyCommand(game, command) {
     const { piece } = command;
     if (!Number.isInteger(piece) || piece < 0 || piece >= game.count) return { ok: false, error: 'そのピースはありません', events: [] };
     if (game.placed[piece]) return { ok: false, error: 'すでにはまっています', events: [] };
+    if (game.rot[piece] !== 0) return { ok: false, error: '向きが違います', events: [] };
     game.placed[piece] = true;
     game.remaining--;
     game.commands.push({ type: 'place', piece });
@@ -126,10 +131,20 @@ export function applyCommand(game, command) {
     return { ok: true, events };
 }
 
-// 問題（seed・count・picture）と操作の列から、局面を作り直す。正しくない操作があれば投げる
-export function replay({ seed, count, picture, commands = [] }) {
-    const game = createGame({ seed, count, picture });
+// トレイのピースを、時計回りに 90 度回す（回せなければ false）
+export function turnPiece(game, piece) {
+    if (!game.rotate || game.won || game.placed[piece] !== false) return false;
+    game.rot[piece] = (game.rot[piece] + 1) % 4;
+    return true;
+}
+
+// 問題（seed・count・picture・rotate）と操作の列から、局面を作り直す。正しくない操作があれば投げる
+// rot：保存しておいた向き（回転ありのときだけ。はめたピースは正しい向きになる）
+export function replay({ seed, count, picture, rotate, rot, commands = [] }) {
+    const game = createGame({ seed, count, picture, rotate });
+    if (game.rotate && Array.isArray(rot) && rot.length === game.count) game.rot = rot.map(v => ([1, 2, 3].includes(v) ? v : 0));
     for (const command of commands) {
+        if (game.placed[command?.piece] === false) game.rot[command.piece] = 0;
         if (!applyCommand(game, command).ok) throw new Error('記録に正しくない操作があります');
     }
     return game;
@@ -138,7 +153,7 @@ export function replay({ seed, count, picture, commands = [] }) {
 // 1手戻した局面（戻せなければ null）
 export function undo(game) {
     if (!game.commands.length) return null;
-    return replay({ seed: game.seed, count: game.count, picture: game.picture, commands: game.commands.slice(0, -1) });
+    return replay({ seed: game.seed, count: game.count, picture: game.picture, rotate: game.rotate, rot: game.rot, commands: game.commands.slice(0, -1) });
 }
 
 export const PICTURE_SIZE = { w: PIC_W, h: PIC_H };

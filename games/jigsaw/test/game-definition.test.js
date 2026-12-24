@@ -15,8 +15,8 @@ function play(seed, n, opts = settings) {
 
 describe('オンライン（同じ絵・同じ切り口で競う）の定義', () => {
     it('ロビーの設定はピース数・時間・CPU の強さ。知らない値（96 ピースを含む）は断る。人間は2人以上', () => {
-        expect(definition.settings.defaults()).toEqual({ count: 24, minutes: 5, cpuLevel: 'normal' });
-        expect(definition.settings.validate({ count: 48, minutes: 10 }, definition.settings.defaults())).toEqual({ count: 48, minutes: 10, cpuLevel: 'normal' });
+        expect(definition.settings.defaults()).toEqual({ count: 24, minutes: 5, rotate: 'off', cpuLevel: 'normal' });
+        expect(definition.settings.validate({ count: 48, minutes: 10 }, definition.settings.defaults())).toEqual({ count: 48, minutes: 10, rotate: 'off', cpuLevel: 'normal' });
         expect(() => definition.settings.validate({ count: 96 }, definition.settings.defaults())).toThrow(GameError);
         expect(() => definition.settings.validate({ minutes: 4 }, definition.settings.defaults())).toThrow(GameError);
         expect(definition.minHumans).toBeUndefined();
