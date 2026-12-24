@@ -475,3 +475,18 @@ describe('攻められない理由と、収入の控え', () => {
         expect(createGameView(game, 1).players[0].history.length).toBe(1);
     });
 });
+
+describe('短い設定', () => {
+    it('ラウンド数が減り、保存と再現で引き継ぐ', () => {
+        const list = [{ name: 'A' }, { name: 'B' }, { name: 'C' }];
+        const game = new Game(list, { seed: 3, short: true });
+        expect(game.rounds).toBe(6);
+        expect(Game.replay(list, game.options, []).rounds).toBe(6);
+    });
+
+    it('指定がない（古い保存）ときは今までのラウンド数で、記録に short を足さない', () => {
+        const game = new Game([{ name: 'A' }, { name: 'B' }, { name: 'C' }], { seed: 3 });
+        expect(game.rounds).toBe(ROUNDS[3]);
+        expect('short' in game.options).toBe(false);
+    });
+});

@@ -2,7 +2,7 @@
  * 遊び方と、タイトルの絵
  */
 
-import { RACES, POWERS, TERRAINS, ROUNDS } from './data.js';
+import { RACES, POWERS, TERRAINS, ROUNDS, SHORT_ROUNDS } from './data.js';
 import { getMap, cellNeighbor } from './map.js';
 import { HEX_R, HEX_W, PLAYER_COLORS, PLAYER_LINES, PLAYER_TEXT, markSvg, terrainHex, tokenSvg, coinIcon } from './art.js';
 import { pic } from './help-pictures.js';
@@ -13,7 +13,7 @@ export function helpHtml() {
     const terrains = ['farm', 'forest', 'hill', 'swamp', 'mountain', 'sea', 'lake'].map(t => `<span class="chip">${terrainHex(t, 20)}${TERRAINS[t].name}</span>`).join('');
     return `
         <h3 data-tab="目的">目的</h3>
-        <p>小さすぎる世界を、種族と特殊能力の組で奪い合う。決まったラウンド（2・3人 ${ROUNDS[2]}、4人 ${ROUNDS[4]}、5人 ${ROUNDS[5]}）が終わったとき、コイン ${coinIcon()} が一番多い人の勝ち。</p>
+        <p>小さすぎる世界を、種族と特殊能力の組で奪い合う。決まったラウンド（2・3人 ${ROUNDS[2]}、4人 ${ROUNDS[4]}、5人 ${ROUNDS[5]}）が終わったとき、コイン ${coinIcon()} が一番多い人の勝ち。長さ「短い」（このゲームの短縮ルール）は、2〜4人 ${SHORT_ROUNDS[2]}、5人 ${SHORT_ROUNDS[5]}ラウンド。</p>
         <h3 data-tab="手番">組を選ぶ</h3>
         <p>並んだ6組から1つ選ぶ。上から順に0金・1金・2金…で、飛ばした組には1金ずつ置いていく。選んだ組に乗っていたコインはもらえる。部隊の数は、種族と特殊能力の数の合計。</p>
         ${pic('pick')}

@@ -68,6 +68,8 @@ export const isWater = (terrain) => terrain === 'sea' || terrain === 'lake';
 
 // 人数ごとのラウンド数
 export const ROUNDS = { 2: 10, 3: 10, 4: 9, 5: 8 };
+// 短縮（設定の「短い」）のラウンド数
+export const SHORT_ROUNDS = { 2: 6, 3: 6, 4: 6, 5: 5 };
 export const START_COINS = 5;
 export const ROW_SIZE = 6;
 // 援軍のサイコロ（6面のうち3面は何もない）
