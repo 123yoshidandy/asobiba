@@ -27,6 +27,13 @@ const DEFAULTS = {
     messagesPerSecond: 10,       // 1接続あたりの送信回数の上限（Lambda のメモリで数えるので目安）
     messagesBurst: 20
 };
+// netplay-kit の通信の形の番号。前の版の画面では続けられない変更のときだけ上げる（画面側の NetplayClient.PROTOCOL と同じにする）
+export const PROTOCOL = 1;
+// lobby と state に添える番号（1 のうちは何も足さない）。gameProtocol は定義の protocol（ゲームの通信の形が変わったときに上げる）
+const protocolFields = (definition) => ({
+    ...(PROTOCOL > 1 ? { protocol: PROTOCOL } : {}),
+    ...(definition.protocol > 1 ? { gameProtocol: definition.protocol } : {})
+});
 const CODE_ALPHABET = '0123456789'; // 部屋番号は数字だけ（スマホの数字キーボードで入れやすい）
 export const ROOM_CODE_LENGTH = 4; // 部屋番号の桁数（画面側の NetplayClient.ROOM_CODE_LENGTH と同じにする）
 const MAX_RETRIES = 8;              // 同時に操作されて保存がぶつかったときに試す回数（全員が同時に選ぶゲームでも足りるように）
@@ -458,7 +465,7 @@ export class RoomService {
         if (room.status !== 'lobby' && room.game) {
             const game = this.restoreGame(room);
             const since = definition.joinMark ? definition.joinMark(game) : null;
-            messages.push(this.stateMessage(room, game, seat, since));
+            messages.push(this.stateMessage(room, game, seat, since, { catchup: true }));
         }
         const others = this.withLobby(room, lobbyBefore, outbox)
             .filter(entry => entry.connectionId !== connectionId);
@@ -513,7 +520,7 @@ export class RoomService {
         const messages = [this.spectatorJoinedMessage(room, spectator), this.spectatorLobbyMessage(room, spectator)];
         if (room.status !== 'lobby' && room.game && definition.spectatorView) {
             const game = this.restoreGame(room);
-            messages.push(this.spectatorStateMessage(room, game, spectator, definition.joinMark ? definition.joinMark(game) : null));
+            messages.push(this.spectatorStateMessage(room, game, spectator, definition.joinMark ? definition.joinMark(game) : null, { catchup: true }));
         }
         const others = this.lobbyMessagesIfChanged(room, lobbyBefore).filter(entry => entry.connectionId !== connectionId);
         return this.withVersion(room, [...messages, ...others]);
@@ -771,6 +778,7 @@ export class RoomService {
         room.status = 'playing';
         delete room.forfeit;
         room.matchId += 1;
+        room.step = 0; // この対戦が進んだ回数（state に載せる。画面が、離れている間に進んだかを知る）
         // 先手の席は毎回ランダムに決める（席順は変えない。席順を変えるとホスト役まで入れ替わるため）
         // 再戦でも先手が固定されないように、初戦・再戦の区別なく毎回引き直す
         const firstSeat = Math.floor(this.random() * players.length);
@@ -839,6 +847,7 @@ export class RoomService {
         if (readOnly || ctx.ignored) return withoutSave(ctx.outbox);
         // ロビーでも受け付ける操作（when: 'any'）で、まだゲームがないときは、ビューを作らずに保存だけする
         if (!room.game && !ctx.liveGame) return withSave(ctx.outbox);
+        room.step = (room.step ?? 0) + 1;
         return withSave(this.afterGameChange(ctx, since));
     }
 
@@ -859,6 +868,7 @@ export class RoomService {
         if (!definition.deadline || room.status !== 'playing' || !room.game) return { outbox: [], save: false };
         const deadline = definition.deadline(this.restoreGame(room), room);
         if (deadline === null || deadline === undefined || this.now() < deadline) return { outbox: [], save: false };
+        room.step = (room.step ?? 0) + 1; // 時間切れでも対戦は進む
         const outbox = this.runHook(room, null, {}, ctx => { ctx.touched = true; definition.onDeadline(ctx); });
         return { outbox, save: true };
     }
@@ -895,6 +905,7 @@ export class RoomService {
             const moved = cpu.step(game, { random: this.random, now: this.now(), room });
             if (moved === false) break;
             if (cpu.progress && cpu.progress(game) === progressBefore) break; // 記録が増えなければ止める
+            room.step = (room.step ?? 0) + 1;
             states.push(...this.snapshot(room, game, since, { cpu: true }));
         }
         return states;
@@ -1028,6 +1039,7 @@ export class RoomService {
             type: 'lobby',
             roomCode: room.code,
             game: room.gameName,
+            ...protocolFields(this.defOf(room)),
             status: room.status,
             public: Boolean(room.isPublic),
             matchId: room.matchId,
@@ -1087,8 +1099,13 @@ export class RoomService {
         const history = this.historyOf(room, 'player', view, since, () => definition.view(game, seat, { since: null, room: lobby }));
         return {
             connectionId: room.players[seat].connectionId,
-            message: { type: 'state', matchId: room.matchId, since: since ?? null, ...(history.length ? { history } : {}), view, ...extra }
+            message: { type: 'state', matchId: room.matchId, since: since ?? null, ...(history.length ? { history } : {}), view, ...this.stateFields(room), ...extra }
         };
+    }
+
+    // state に添える、進んだ回数と通信の形の番号
+    stateFields(room) {
+        return { ...(Number.isFinite(room.step) ? { step: room.step } : {}), ...protocolFields(this.defOf(room)) };
     }
 
     // ビューの logs・events のうち、since で切っているもの（since なしのビューと中身が違うもの）の名前
@@ -1113,7 +1130,7 @@ export class RoomService {
         const history = this.historyOf(room, 'spectator', shown, since, () => definition.spectatorView(game, { since: null, room: lobby }));
         return {
             connectionId: spectator.connectionId,
-            message: { type: 'state', matchId: room.matchId, since: since ?? null, ...(history.length ? { history } : {}), view: shown, ...extra }
+            message: { type: 'state', matchId: room.matchId, since: since ?? null, ...(history.length ? { history } : {}), view: shown, ...this.stateFields(room), ...extra }
         };
     }
 
@@ -1151,7 +1168,7 @@ export class RoomService {
         const messages = [{ connectionId: room.players[seat].connectionId, message: { ...this.lobbyState(room), seat } }];
         if (room.status !== 'lobby' && room.game) {
             const game = this.restoreGame(room);
-            messages.push(this.stateMessage(room, game, seat, this.defOf(room).joinMark ? this.defOf(room).joinMark(game) : null));
+            messages.push(this.stateMessage(room, game, seat, this.defOf(room).joinMark ? this.defOf(room).joinMark(game) : null, { catchup: true }));
         }
         return messages;
     }
@@ -1162,7 +1179,7 @@ export class RoomService {
         const messages = [this.spectatorLobbyMessage(room, spectator)];
         if (room.status !== 'lobby' && room.game && this.defOf(room).spectatorView) {
             const game = this.restoreGame(room);
-            messages.push(this.spectatorStateMessage(room, game, spectator, this.defOf(room).joinMark ? this.defOf(room).joinMark(game) : null));
+            messages.push(this.spectatorStateMessage(room, game, spectator, this.defOf(room).joinMark ? this.defOf(room).joinMark(game) : null, { catchup: true }));
         }
         return messages;
     }

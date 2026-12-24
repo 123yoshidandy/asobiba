@@ -14,7 +14,9 @@
  *       onUpdate: () => update(),                 // 対戦中にビューが届いた
  *       onPending: () => update(),                // 操作を送った（返事が届くまで controller.awaitingResponse が true。「送信中…」を出したいとき）
  *       onError: (message) => showNote(message),  // 対戦中に操作を断られた・接続が切れた
- *       onExit: () => showScene('title')          // 部屋を出た
+ *       onExit: () => showScene('title'),         // 部屋を出た
+ *       protocol: 1,                              // 省略可。ゲームの通信の形が前の画面では続けられないほど変わったら、定義の protocol と一緒に上げる
+ *       onShowHistory: () => openHistory()        // 省略可。「離れている間に進みました」の知らせに「記録を見る」を付ける
  *   });
  *   online.open();           // 「オンラインで遊ぶ」のボタンで
  *   await online.boot();     // 起動時に1回。招待URL（?room=）か、前回の部屋があれば入る（入ったら true）
@@ -188,7 +190,7 @@ export function createViewHistory() {
 // ===== コントローラー（ローカル対戦の LocalGameController と同じ形） =====
 
 export class OnlineGameController {
-    constructor({ serverUrl, storageKey, game = '', cpuStepDelayMs = 0, hydrate = (view) => view }) {
+    constructor({ serverUrl, storageKey, game = '', cpuStepDelayMs = 0, hydrate = (view) => view, protocol = 1 }) {
         this.isOnline = true;
         this.view = null;
         this.viewMatchId = undefined; // view がどの対戦のものか（matchId）
@@ -197,7 +199,7 @@ export class OnlineGameController {
         this.listeners = new Map();
         this.replyTimer = null;
         this.history = createViewHistory(); // logs・events を対戦の初めからためる（getView() をローカル対戦と同じにする）
-        this.net = new NetplayClient({ serverUrl, storageKey, game, cpuStepDelayMs });
+        this.net = new NetplayClient({ serverUrl, storageKey, game, cpuStepDelayMs, protocol });
         this.net.on('state', (message) => {
             this.settle();
             this.view = this.hydrate(this.history.apply(message));
@@ -259,6 +261,206 @@ export class OnlineGameController {
     stop() {}
 }
 
+// ===== QR コード（招待の URL を、端末の中で描く。バイトモード・誤り訂正 M・版 1〜10） =====
+
+// 版ごとの [1ブロックの誤り訂正の語数, 短いブロックの数, そのデータの語数, 長いブロックの数, そのデータの語数]
+const QR_BLOCKS = [[10, 1, 16], [16, 1, 28], [26, 1, 44], [18, 2, 32], [24, 2, 43], [16, 4, 27], [18, 4, 31],
+    [22, 2, 38, 2, 39], [22, 3, 36, 2, 37], [26, 4, 43, 1, 44]];
+const QR_ALIGN = [[], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]];
+const QR_MASKS = [
+    (x, y) => (x + y) % 2 === 0,
+    (x, y) => y % 2 === 0,
+    (x) => x % 3 === 0,
+    (x, y) => (x + y) % 3 === 0,
+    (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0,
+    (x, y) => (x * y) % 2 + (x * y) % 3 === 0,
+    (x, y) => ((x * y) % 2 + (x * y) % 3) % 2 === 0,
+    (x, y) => ((x + y) % 2 + (x * y) % 3) % 2 === 0
+];
+
+// GF(256)（x^8+x^4+x^3+x^2+1）の掛け算
+function gfMultiply(a, b) {
+    let result = 0;
+    for (let i = 7; i >= 0; i--) {
+        result = (result << 1) ^ ((result >>> 7) * 0x11d);
+        result ^= ((b >>> i) & 1) * a;
+    }
+    return result;
+}
+
+// リード・ソロモンの誤り訂正の語
+export function qrErrorCorrection(data, length) {
+    let divisor = [1];
+    for (let i = 0, root = 1; i < length; i++, root = gfMultiply(root, 2)) {
+        const next = new Array(divisor.length + 1).fill(0);
+        divisor.forEach((value, at) => {
+            next[at] ^= value;
+            next[at + 1] ^= gfMultiply(value, root);
+        });
+        divisor = next;
+    }
+    const remainder = new Array(length).fill(0);
+    data.forEach(byte => {
+        const factor = byte ^ remainder.shift();
+        remainder.push(0);
+        divisor.slice(1).forEach((value, at) => { remainder[at] ^= gfMultiply(value, factor); });
+    });
+    return remainder;
+}
+
+// BCH の剰余を付けた値（形式情報・型番情報）
+function bch(data, bits, poly) {
+    let remainder = data;
+    for (let i = 0; i < bits; i++) remainder = (remainder << 1) ^ ((remainder >>> (bits - 1)) * poly);
+    return (data << bits) | remainder;
+}
+export const qrFormatBits = (mask) => bch(mask, 10, 0x537) ^ 0x5412; // 誤り訂正 M の2ビットは 00
+export const qrVersionBits = (version) => bch(version, 12, 0x1f25);
+
+// 長さに足りる版を選び、データと誤り訂正の語を並べる（長すぎれば null）
+function qrCodewords(text) {
+    const bytes = [...new TextEncoder().encode(text)];
+    const countBits = (version) => (version < 10 ? 8 : 16);
+    const capacity = ([, short, size, long = 0, longSize = 0]) => short * size + long * longSize;
+    const index = QR_BLOCKS.findIndex((blocks, at) => 4 + countBits(at + 1) + bytes.length * 8 <= capacity(blocks) * 8);
+    if (index < 0) return null;
+    const version = index + 1;
+    const [ecLength, short, size, long = 0, longSize = 0] = QR_BLOCKS[index];
+    const total = capacity(QR_BLOCKS[index]);
+    const bits = [];
+    const push = (value, length) => { for (let i = length - 1; i >= 0; i--) bits.push((value >>> i) & 1); };
+    push(4, 4);
+    push(bytes.length, countBits(version));
+    bytes.forEach(byte => push(byte, 8));
+    push(0, Math.min(4, total * 8 - bits.length));
+    push(0, (8 - bits.length % 8) % 8);
+    const data = [];
+    for (let i = 0; i < bits.length; i += 8) data.push(Number.parseInt(bits.slice(i, i + 8).join(''), 2));
+    for (let pad = 236; data.length < total; pad ^= 236 ^ 17) data.push(pad);
+    const blocks = [];
+    for (let i = 0, offset = 0; i < short + long; i++) {
+        const length = i < short ? size : longSize;
+        blocks.push(data.slice(offset, offset + length));
+        offset += length;
+    }
+    const corrections = blocks.map(block => qrErrorCorrection(block, ecLength));
+    const interleave = (lists, length) => Array.from({ length }, (_, at) => lists.filter(list => at < list.length).map(list => list[at])).flat();
+    return { version, codewords: [...interleave(blocks, Math.max(size, longSize)), ...interleave(corrections, ecLength)] };
+}
+
+// マスクの良し悪し（小さいほど読みやすい）
+function qrPenalty(modules) {
+    const size = modules.length;
+    const lines = [...modules, ...modules[0].map((_, x) => modules.map(row => row[x]))].map(line => line.map(Number).join(''));
+    let penalty = 0;
+    lines.forEach(line => {
+        line.match(/0{5,}|1{5,}/g)?.forEach(run => { penalty += run.length - 2; });
+        const padded = `0000${line}0000`;
+        for (let at = 0; at + 11 <= padded.length; at++) {
+            const part = padded.slice(at, at + 11);
+            if (part === '10111010000' || part === '00001011101') penalty += 40;
+        }
+    });
+    let dark = 0;
+    for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+            const value = modules[y][x];
+            if (value) dark++;
+            if (x + 1 < size && y + 1 < size && modules[y][x + 1] === value && modules[y + 1][x] === value && modules[y + 1][x + 1] === value) penalty += 3;
+        }
+    }
+    return penalty + Math.floor(Math.abs(dark * 100 / (size * size) - 50) / 5) * 10;
+}
+
+// 文字列の QR コード（{ version, size, mask, modules[y][x]（true が黒） }）。長すぎれば null
+export function encodeQr(text) {
+    const encoded = qrCodewords(text);
+    if (!encoded) return null;
+    const { version, codewords } = encoded;
+    const size = 17 + version * 4;
+    const modules = Array.from({ length: size }, () => new Array(size).fill(false));
+    const fixed = Array.from({ length: size }, () => new Array(size).fill(false)); // 模様と情報の場所（データを置かず、マスクもしない）
+    const set = (x, y, dark) => {
+        if (x < 0 || y < 0 || x >= size || y >= size) return;
+        modules[y][x] = Boolean(dark);
+        fixed[y][x] = true;
+    };
+    for (let i = 0; i < size; i++) {
+        set(6, i, i % 2 === 0);
+        set(i, 6, i % 2 === 0);
+    }
+    const square = (cx, cy, radius, dark) => {
+        for (let dy = -radius; dy <= radius; dy++) {
+            for (let dx = -radius; dx <= radius; dx++) set(cx + dx, cy + dy, dark(Math.max(Math.abs(dx), Math.abs(dy))));
+        }
+    };
+    [[3, 3], [size - 4, 3], [3, size - 4]].forEach(([x, y]) => square(x, y, 4, d => d !== 2 && d !== 4)); // 位置検出（周りの白も）
+    const centers = QR_ALIGN[version - 1];
+    const last = centers.length - 1;
+    centers.forEach((x, i) => centers.forEach((y, j) => {
+        if ((i === 0 && j === 0) || (i === 0 && j === last) || (i === last && j === 0)) return; // 位置検出と重なる
+        square(x, y, 2, d => d !== 1);
+    }));
+    const drawFormat = (mask) => {
+        const bits = qrFormatBits(mask);
+        const bit = (i) => (bits >>> i) & 1;
+        for (let i = 0; i <= 5; i++) set(8, i, bit(i));
+        set(8, 7, bit(6));
+        set(8, 8, bit(7));
+        set(7, 8, bit(8));
+        for (let i = 9; i < 15; i++) set(14 - i, 8, bit(i));
+        for (let i = 0; i < 8; i++) set(size - 1 - i, 8, bit(i));
+        for (let i = 8; i < 15; i++) set(8, size - 15 + i, bit(i));
+        set(8, size - 8, true);
+    };
+    drawFormat(0); // 場所を先に取る
+    if (version >= 7) {
+        const bits = qrVersionBits(version);
+        for (let i = 0; i < 18; i++) {
+            const a = size - 11 + i % 3;
+            const b = Math.floor(i / 3);
+            set(a, b, (bits >>> i) & 1);
+            set(b, a, (bits >>> i) & 1);
+        }
+    }
+    // 右下から2列ずつ、上下に折り返しながらデータを置く
+    let at = 0;
+    for (let right = size - 1; right >= 1; right -= 2) {
+        if (right === 6) right = 5;
+        for (let step = 0; step < size; step++) {
+            const y = ((right + 1) & 2) === 0 ? size - 1 - step : step;
+            for (const x of [right, right - 1]) {
+                if (fixed[y][x] || at >= codewords.length * 8) continue;
+                modules[y][x] = Boolean((codewords[at >>> 3] >>> (7 - (at & 7))) & 1);
+                at++;
+            }
+        }
+    }
+    const flip = (mask) => modules.forEach((row, y) => row.forEach((value, x) => {
+        if (!fixed[y][x] && QR_MASKS[mask](x, y)) row[x] = !row[x];
+    }));
+    let best = null;
+    QR_MASKS.forEach((_, mask) => {
+        flip(mask);
+        drawFormat(mask);
+        const penalty = qrPenalty(modules);
+        if (!best || penalty < best.penalty) best = { mask, penalty };
+        flip(mask); // 同じマスクをもう一度かけると戻る
+    });
+    flip(best.mask);
+    drawFormat(best.mask);
+    return { version, size, mask: best.mask, modules };
+}
+
+// QR コードの SVG（白地に黒・余白は4マス）。長すぎれば null
+export function qrSvg(text) {
+    const qr = encodeQr(text);
+    if (!qr) return null;
+    const side = qr.size + 8;
+    const path = qr.modules.flatMap((row, y) => row.map((dark, x) => (dark ? `M${x + 4} ${y + 4}h1v1h-1z` : ''))).join('');
+    return `<svg viewBox="0 0 ${side} ${side}" shape-rendering="crispEdges" role="img" aria-label="招待のQRコード"><rect width="${side}" height="${side}" fill="#fff"></rect><path d="${path}" fill="#000"></path></svg>`;
+}
+
 // ===== 入口とロビーの画面 =====
 
 const STYLE = `
@@ -279,6 +481,7 @@ const STYLE = `
   border:1px solid var(--np-line,#c9ced6);border-radius:10px}
 .np-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0}
 .np-row>button{flex:1 1 0}
+.np-row>button[data-act=qr]{flex:0 0 auto}
 .netplay-lobby button{min-height:44px;padding:8px 14px;font:inherit;font-size:15px;font-weight:600;color:var(--np-fg,#1f2328);background:var(--np-button,#eef1f4);
   border:1px solid var(--np-line,#c9ced6);border-radius:10px;cursor:pointer}
 .netplay-lobby button.np-primary{color:var(--np-accent-fg,#fff);background:var(--np-accent,#2f6fde);border-color:transparent}
@@ -318,6 +521,13 @@ const STYLE = `
 .netplay-takeover[hidden]{display:none}
 .netplay-takeover.netplay-ended{top:auto;bottom:max(8px,env(safe-area-inset-bottom))}
 .netplay-offline[popover],.netplay-takeover[popover]{right:auto;bottom:auto;height:auto;margin:0;border:0;overflow:visible}
+.netplay-takeover.netplay-update{z-index:2147483003}
+.np-qr{position:absolute;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;padding:inherit;background:rgba(10,14,20,.6)}
+.np-qr[hidden]{display:none}
+.np-qr-box{width:min(340px,100%);max-height:100%;overflow:auto;padding:12px;border-radius:16px;background:#fff;color:#1f2328;line-height:1.5}
+.np-qr-box svg{display:block;width:min(100%,56vh);height:auto;margin:0 auto}
+.np-qr-box .np-note{color:#57606a}
+.np-qr-box .np-row{margin:8px 0 0}
 .netplay-takeover p{margin:0 0 8px}
 .netplay-takeover .np-row{display:flex;gap:10px;margin:0}
 .netplay-takeover button{flex:1 1 0;min-height:44px;padding:8px 14px;font:inherit;font-size:15px;font-weight:600;color:var(--np-fg,#1f2328);background:var(--np-button,#eef1f4);
@@ -346,7 +556,7 @@ const HTML = `
   </section>
   <section class="np-panel" data-panel="lobby" hidden>
     <p class="np-note" data-ref="count"></p>
-    <div class="np-row"><button type="button" data-act="invite">招待URLを共有</button></div>
+    <div class="np-row"><button type="button" data-act="invite">招待URLを共有</button><button type="button" data-act="qr">QRコード</button></div>
     <ul class="np-players" data-ref="players"></ul>
     <div class="np-row" data-ref="cpu-row"><button type="button" data-act="add-cpu">CPUを追加</button></div>
     <div data-ref="settings"></div>
@@ -382,6 +592,13 @@ const HTML = `
       <button type="button" data-act="leave">部屋を出る</button>
     </div>
   </section>
+</div>
+<div class="np-qr" data-ref="qr" hidden>
+  <div class="np-qr-box" role="dialog" aria-modal="true" aria-label="招待のQRコード">
+    <div data-ref="qr-code"></div>
+    <p class="np-note">カメラで読み取ると、この部屋に参加できます</p>
+    <div class="np-row"><button type="button" data-act="qr-close">閉じる</button></div>
+  </div>
 </div>`;
 
 // 複数を選ぶ設定の、選んでいる項目の要約（全部なら「すべて（N件）」。summary(values) で差し替えられる）
@@ -398,6 +615,10 @@ const ERROR_TEXT = {
     timeout: 'サーバーから返事がありません',
     room_not_found: 'その部屋は見つかりません'
 };
+// 画面を離れて戻ったとき、対戦がこの回数以上進んでいたら知らせる（1回なら、盤の最後の手の印で分かる）
+const AWAY_NOTICE_STEPS = 2;
+const AWAY_NOTICE_MS = 8000;
+
 const errorText = (error) => (error?.fromServer ? error.message : ERROR_TEXT[error?.code] ?? error?.message ?? 'うまくいきませんでした');
 
 export class NetplayLobby {
@@ -405,9 +626,14 @@ export class NetplayLobby {
         title = 'オンライン対戦', game = '', serverUrl, storageKey = `${game || 'game'}.online`, cpuStepDelayMs = 0, hydrate,
         allowCpu = true, minPlayers = 2, maxPlayers = 4, settings = [],
         navigate = (url) => { location.href = url; }, // ゲームが変わったときのページ移動（試すときは差し替えられる）
-        onStart = () => {}, onUpdate = () => {}, onPending = () => {}, onError = () => {}, onExit = () => {}, onLobby = () => {}
+        onStart = () => {}, onUpdate = () => {}, onPending = () => {}, onError = () => {}, onExit = () => {}, onLobby = () => {},
+        protocol = 1, onShowHistory = null, reload = () => location.reload()
     } = {}) {
-        Object.assign(this, { title, game, serverUrl, storageKey, cpuStepDelayMs, hydrate, allowCpu, minPlayers, maxPlayers, settings, navigate });
+        Object.assign(this, { title, game, serverUrl, storageKey, cpuStepDelayMs, hydrate, allowCpu, minPlayers, maxPlayers, settings, navigate, protocol, onShowHistory, reload });
+        this.lastState = null;   // 最後に届いた state（画面を離れたときの、進んだ回数を覚えるため）
+        this.away = null;        // 対戦中に画面を離れたときの { matchId, step, returnedAt }
+        this.awayTimer = null;
+        this.visibilityListener = () => this.onVisibility();
         this.callbacks = { onStart, onUpdate, onPending, onError, onExit, onLobby };
         this.controller = null;
         this.mode = 'closed';   // closed（使っていない）/ menu / wait / lobby（ロビーの画面を出している）/ playing（盤面）
@@ -561,12 +787,20 @@ export class NetplayLobby {
     connect() {
         if (this.controller) return this.controller;
         const controller = new OnlineGameController({
-            serverUrl: this.serverUrl, storageKey: this.storageKey, game: this.game, cpuStepDelayMs: this.cpuStepDelayMs, hydrate: this.hydrate
+            serverUrl: this.serverUrl, storageKey: this.storageKey, game: this.game, cpuStepDelayMs: this.cpuStepDelayMs, hydrate: this.hydrate,
+            protocol: this.protocol
         });
         // 閉じたあとの古い接続（退出の手続きを裏で続けているもの）の知らせは、使わない
         const current = () => this.controller === controller;
         controller.net.on('lobby', (lobby) => { if (current()) this.onLobby(lobby); });
         controller.net.on('gameChanged', ({ game }) => { if (current()) this.moveToGame(game); });
+        controller.net.on('outdated', () => { if (current()) this.showUpdate(); });
+        controller.net.on('message', (message) => {
+            if (!current() || message.type !== 'state') return;
+            this.lastState = message;
+            this.checkReturn(message);
+        });
+        if (typeof document !== 'undefined') document.addEventListener?.('visibilitychange', this.visibilityListener);
         // 切断している間に席が CPU に替わった：理由は error で出したので、ここでは出る（盤面を止めたまま残さない）
         // （前の部屋に戻る途中なら、resumeSaved が入口に理由を出す）
         controller.net.on('seatTaken', () => { if (current() && this.pending !== 'resume') { this.close(); this.callbacks.onExit(); } });
@@ -615,6 +849,12 @@ export class NetplayLobby {
         controller?.net?.dispose?.(); // 捨てる接続が、裏でつなぎ直し続けないように（部屋を出る手続きの最中なら、その終わりまで閉じない）
         this.matchId = null;
         this.forfeitShown = null;
+        this.lastState = null;
+        this.away = null;
+        this.hideBack();
+        if (this.updateNotice) this.updateNotice.hidden = true;
+        if (this.root) this.ref('qr').hidden = true;
+        if (typeof document !== 'undefined') document.removeEventListener?.('visibilitychange', this.visibilityListener);
         this.pending = null;  // 返事を待っている入口の操作（resume・create・join）
         this.mode = 'closed';
         if (this.root) this.root.hidden = true;
@@ -627,6 +867,7 @@ export class NetplayLobby {
         this.pending = null;
         this.callbacks.onLobby(lobby);
         if (this.mode === 'closed') return;
+        if (lobby.status !== 'playing') this.hideBack();
         this.updateTakeover(lobby);
         if (lobby.status === 'lobby') {
             if (this.mode === 'playing') this.matchId = null;
@@ -652,6 +893,7 @@ export class NetplayLobby {
             this.matchId = lobby.matchId;
             this.mode = 'playing';
             this.root.hidden = true;
+            this.ref('qr').hidden = true;
             this.callbacks.onStart(controller);
             this.updateForfeit(); // 戻ってきたら、もう退出で決着していた（lobby が先に届く）
             return;
@@ -863,6 +1105,59 @@ export class NetplayLobby {
         this.close();
     }
 
+    // 招待URLを QR コードで出す（端末の中で描く。外には送らない）
+    showQr() {
+        const url = this.controller?.net.inviteUrl();
+        if (!url) return;
+        const svg = qrSvg(url);
+        if (!svg) {
+            this.showMessage('URLが長すぎて、QRコードにできません。招待URLを共有してください');
+            return;
+        }
+        this.ref('qr-code').innerHTML = svg;
+        this.ref('qr').hidden = false;
+    }
+
+    // ===== 版の違いと、画面を離れている間の知らせ =====
+
+    // サーバーの通信の形が新しい：読み込み直しを勧める（追い出さない。読み込み直しても、保存した参加情報で対戦に戻る）
+    showUpdate() {
+        this.mount();
+        this.updateNotice.hidden = false;
+        this.raiseNotices();
+    }
+
+    onVisibility() {
+        const controller = this.controller;
+        if (document.visibilityState === 'hidden') {
+            const state = this.lastState;
+            this.away = controller?.lobby?.status === 'playing' && Number.isFinite(state?.step) && state.matchId === controller.lobby.matchId
+                ? { matchId: state.matchId, step: state.step } : null;
+            this.hideBack();
+        } else if (this.away && controller) {
+            this.away.returnedAt = controller.net.serverNow();
+            this.checkReturn(this.lastState); // 離れている間も接続が続いていて、もう届いていたとき
+        }
+    }
+
+    // 戻ったあとに目の前で進んだ分は数えない（戻る前に送られた state か、つなぎ直しで送り直された state だけを見る）
+    checkReturn(message) {
+        const away = this.away;
+        if (!away || away.returnedAt === undefined || !message) return;
+        if (!message.catchup && !(message.serverNow <= away.returnedAt)) return;
+        if (message.matchId !== away.matchId || !(message.step - away.step >= AWAY_NOTICE_STEPS)) return;
+        this.away = null;
+        this.mount();
+        this.back.hidden = false;
+        clearTimeout(this.awayTimer);
+        this.awayTimer = setTimeout(() => this.hideBack(), AWAY_NOTICE_MS);
+    }
+
+    hideBack() {
+        clearTimeout(this.awayTimer);
+        if (this.back) this.back.hidden = true;
+    }
+
     // ===== 描画 =====
 
     mount() {
@@ -890,7 +1185,33 @@ export class NetplayLobby {
         this.ended.className = 'netplay-takeover netplay-ended';
         this.ended.hidden = true;
         this.ended.innerHTML = '<p data-ref="ended-text"></p><div class="np-row"><button type="button" class="np-primary" data-act="rematch">もう一度</button><button type="button" data-act="leave">部屋を出る</button></div>';
-        document.body.append(this.root, this.offline, this.takeover, this.ended);
+        this.updateNotice = document.createElement('div');
+        this.updateNotice.className = 'netplay-takeover netplay-update';
+        this.updateNotice.setAttribute('role', 'alert');
+        this.updateNotice.hidden = true;
+        this.updateNotice.innerHTML = '<p>新しい版があります。読み込み直してください（対戦には戻れます）</p><div class="np-row"><button type="button" class="np-primary" data-act="reload">読み込み直す</button><button type="button" data-act="dismiss">閉じる</button></div>';
+        this.back = document.createElement('div');
+        this.back.className = 'netplay-takeover netplay-ended netplay-back';
+        this.back.setAttribute('role', 'status');
+        this.back.hidden = true;
+        this.back.innerHTML = '<p>離れている間に、対戦が進みました</p><div class="np-row"><button type="button" class="np-primary" data-act="history" data-ref="history">記録を見る</button><button type="button" data-act="dismiss">閉じる</button></div>';
+        this.back.querySelector('[data-ref="history"]').hidden = !this.onShowHistory;
+        document.body.append(this.root, this.offline, this.takeover, this.ended, this.updateNotice, this.back);
+        this.updateNotice.addEventListener('click', (event) => {
+            event.stopPropagation?.();
+            const action = event.target.closest('[data-act]')?.dataset.act;
+            if (action === 'reload') this.reload();
+            if (action === 'dismiss') {
+                this.updateNotice.hidden = true;
+                this.raiseNotices();
+            }
+        });
+        this.back.addEventListener('click', (event) => {
+            const action = event.target.closest('[data-act]')?.dataset.act;
+            if (!action) return;
+            this.hideBack();
+            if (action === 'history') this.onShowHistory?.();
+        });
         this.ended.addEventListener('click', (event) => {
             const action = event.target.closest('[data-act]')?.dataset.act;
             if (action === 'rematch') this.rematch();
@@ -912,6 +1233,7 @@ export class NetplayLobby {
         });
 
         this.root.addEventListener('click', (event) => {
+            if (event.target === this.ref('qr')) this.ref('qr').hidden = true; // 外側を押したら閉じる
             const action = event.target.closest('[data-act]')?.dataset.act;
             if (!action) return;
             this.showMessage(null);
@@ -920,6 +1242,8 @@ export class NetplayLobby {
             if (action === 'join') this.join();
             if (action === 'find') this.findRooms();
             if (action === 'invite') this.invite();
+            if (action === 'qr') this.showQr();
+            if (action === 'qr-close') this.ref('qr').hidden = true;
             if (action === 'add-cpu') net?.addCpu();
             if (action === 'change-game') this.changeGame();
             if (action === 'start') net?.start();
@@ -958,6 +1282,7 @@ export class NetplayLobby {
         this.mount();
         this.mode = panel;
         this.root.hidden = false;
+        if (panel !== 'lobby') this.ref('qr').hidden = true;
         this.root.querySelectorAll('[data-panel]').forEach(section => { section.hidden = section.dataset.panel !== panel; });
         if (panel !== 'menu') this.root.querySelector('#np-title').textContent = this.title;
         this.updateEnded();
@@ -985,6 +1310,7 @@ export class NetplayLobby {
         this.ref('settings').replaceChildren();
         ['change-game', 'host-row', 'cpu-row', 'guest-note', 'need-humans'].forEach(ref => { this.ref(ref).hidden = true; });
         this.root.querySelector('[data-act="invite"]').disabled = true;
+        this.root.querySelector('[data-act="qr"]').disabled = true;
         this.root.querySelectorAll('[data-panel="lobby"] [data-act="back-to-game"]').forEach(button => { button.hidden = true; });
         this.root.querySelector('[data-panel="lobby"] [data-act="leave"]').textContent = 'やめる';
     }
@@ -1005,7 +1331,7 @@ export class NetplayLobby {
     raiseNotices() {
         clearTimeout(this.raiseTimer);
         if (typeof document === 'undefined') return;
-        const notices = [this.offline, this.takeover].filter(Boolean);
+        const notices = [this.offline, this.takeover, this.updateNotice].filter(Boolean);
         const shown = notices.filter(notice => !notice.hidden);
         const dialog = shown.length > 0 ? [...document.body.querySelectorAll('dialog[open]')].pop() : null;
         notices.forEach(notice => {
@@ -1080,6 +1406,7 @@ export class NetplayLobby {
         const players = lobby.players.filter(player => !player.left);
         const inGame = lobby.status !== 'lobby';
         this.root.querySelector('[data-act="invite"]').disabled = false;
+        this.root.querySelector('[data-act="qr"]').disabled = false;
         this.root.querySelector('[data-panel="lobby"] [data-act="leave"]').textContent = '部屋を出る';
         // 対戦が終わったあとの待合室では、ホストは設定と CPU を変えられる（次の対戦から使う）。対戦中だけは変えられない
         const playing = lobby.status === 'playing';
