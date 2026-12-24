@@ -1,26 +1,31 @@
 /**
  * 席ごとのビュー（画面とオンライン対戦のサーバーが、同じ関数で作る）
- * 答え（隠した並び）は、出題した人と、その回が終わったあとの全員にだけ見せる。シードは入れない
+ * 答え（隠した並び）と、嘘の回・本当の数は、出題した人と、その回が終わったあとの全員にだけ見せる。シードは入れない
  */
 
 import { configOf } from './game.js';
 
-const legView = (leg, game, seat, ended) => ({
-    maker: leg.maker,
-    guesser: leg.guesser,
-    guesses: leg.guesses.map(g => ({ code: g.code.slice(), hit: g.hit, blow: g.blow })),
-    solved: leg.solved,
-    done: leg.done,
-    secretSet: leg.secret !== null,
-    // 出題した人本人か、その回が終わっていれば答えを見せる
-    secret: leg.secret && (leg.done || ended || seat === leg.maker) ? leg.secret.slice() : null
-});
+const legView = (leg, game, seat, ended) => {
+    // 出題した人本人か、その回が終わっていれば、答えと嘘を見せる
+    const open = leg.done || ended || seat === leg.maker;
+    return {
+        maker: leg.maker,
+        guesser: leg.guesser,
+        guesses: leg.guesses.map(g => ({ code: g.code.slice(), hit: g.hit, blow: g.blow, ...(open && g.truth && { truth: { ...g.truth } }) })),
+        solved: leg.solved,
+        done: leg.done,
+        secretSet: leg.secret !== null,
+        secret: leg.secret && open ? leg.secret.slice() : null,
+        lieAt: open && game.lie ? leg.lieAt : null
+    };
+};
 
 export function createGameView(game, seat) {
     const ended = game.isOver;
     return {
         mode: game.mode,
         level: game.level,
+        lie: game.lie,
         config: { ...configOf(game.level) },
         viewer: seat,
         players: game.players.map(player => ({ name: player.name })),

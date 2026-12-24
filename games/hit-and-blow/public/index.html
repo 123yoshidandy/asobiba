@@ -67,6 +67,13 @@
                         <button type="button" data-value="hard">むずかしい</button>
                     </div>
                 </div>
+                <div class="setting">
+                    <span class="setting-label">嘘</span>
+                    <div class="segment" id="lie-select">
+                        <button type="button" data-value="off">なし</button>
+                        <button type="button" data-value="on">1回だけ嘘</button>
+                    </div>
+                </div>
                 <p id="level-desc" class="level-desc" aria-live="polite"></p>
             </div>
             <div class="title-buttons">
@@ -101,6 +108,7 @@
             <div id="dock">
                 <p id="message" class="message" role="status" aria-live="polite"></p>
                 <div id="secret-row" class="secret-row" hidden></div>
+                <div id="lie-row" class="lie-row" hidden><label for="lie-turn">嘘をつく回</label><select id="lie-turn"></select></div>
                 <div id="input-line" class="input-line">
                     <div id="guess-row" class="guess-row"></div>
                     <button type="button" id="erase" class="act-btn" aria-label="1つ消す" title="1つ消す"><svg class="line-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 5H9l-6 7 6 7h12z"/><path d="M13 9l4 6M17 9l-4 6"/></svg></button>
@@ -149,6 +157,9 @@
                 <h3>ふたり</h3>
                 <p>1人が並びを決めて出題し、もう1人が当てます。出題と回答を交代して2回行い、当てるまでの回数が少ない人の勝ちです。1台で交代するときは、出題の前に画面を隠します。オンラインでも同じように遊べます。「もう一度」は、今の対局と同じ人数・難しさで始めます。</p>
                 <div data-pic="duel"></div>
+                <h3 data-tab="嘘">1回だけ嘘</h3>
+                <p>設定で「1回だけ嘘」を選ぶと、ヒットとブローの答えが、<b>1回の出題につき1度だけ</b>本当と違うことがあります。当たりを隠したり、外れを当たりと言ったりはしません。嘘の数は、ありえる組から選ばれます。</p>
+                <p>ひとりでは、最初の4回のどれかで嘘が出ます（その前に当てれば出ません）。ふたりでは、出題する人が、並びと一緒に嘘をつく回（またはつかない）を選びます。回が終わると、どこが嘘だったかが分かります。</p>
             </div>
             <div class="sheet-buttons">
                 <button type="button" class="btn btn-primary" data-action="close-help">閉じる</button>

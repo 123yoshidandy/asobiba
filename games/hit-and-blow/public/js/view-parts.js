@@ -18,7 +18,7 @@ export const holeHtml = (mark = '') => `<span class="peg hole" aria-hidden="true
 export const feedbackHtml = (hit, blow) => `<span class="fb" role="img" aria-label="ヒット${hit} ブロー${blow}">` +
     `<span class="fb-n"><i class="dot hit"></i>${hit}</span><span class="fb-n"><i class="dot blow"></i>${blow}</span></span>`;
 
-// 1回分の予想の行（履歴・図で共通）。list なら一覧の項目として読ませる
+// 1回分の予想の行（履歴・図で共通）。list なら一覧の項目として読ませる。嘘の答えと分かっている行は、番号の代わりに「嘘」
 export const guessRowHtml = (guess, { solved = false, fresh = false, index = null, list = false } = {}) =>
-    `<div class="hrow${solved ? ' solved' : ''}${fresh ? ' fresh' : ''}"${list ? ' role="listitem"' : ''}>${index === null ? '' : `<span class="hnum">${index}</span>`}` +
+    `<div class="hrow${solved ? ' solved' : ''}${fresh ? ' fresh' : ''}${guess.truth ? ' lied' : ''}"${list ? ' role="listitem"' : ''}>${index === null ? '' : `<span class="hnum">${guess.truth ? '嘘' : index}</span>`}` +
     `<span class="hpegs">${guess.code.map(color => pegHtml(color)).join('')}</span>${feedbackHtml(guess.hit, guess.blow)}</div>`;

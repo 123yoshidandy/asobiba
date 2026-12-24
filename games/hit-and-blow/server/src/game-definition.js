@@ -18,18 +18,23 @@ export default {
     rematch: 'ready', // 対戦のあとは、2人が「もう1回」を押したら、同じ顔ぶれで次の対戦を始める
 
     settings: {
-        defaults: () => ({ level: 'normal' }),
-        validate: (patch, current) => ({ level: patch?.level != null ? normalizeLevel(patch.level) : current.level })
+        // lie がない古い部屋は、嘘なし
+        defaults: () => ({ level: 'normal', lie: false }),
+        validate: (patch, current) => ({
+            level: patch?.level != null ? normalizeLevel(patch.level) : current.level,
+            lie: typeof patch?.lie === 'boolean' ? patch.lie : Boolean(current.lie)
+        })
     },
 
     create: ({ players, random, settings }) => new Game(players.map(player => ({ name: player.name })), {
         level: normalizeLevel(settings?.level),
-        seed: Math.floor(random() * 2 ** 32)
+        seed: Math.floor(random() * 2 ** 32),
+        lie: Boolean(settings?.lie)
     }),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
-    persist: (game) => ({ players: playersOf(game), seed: game.seed, level: game.level, commands: game.commands }),
-    restore: (saved) => Game.replay(saved.players, { seed: saved.seed, level: saved.level }, saved.commands),
+    persist: (game) => ({ players: playersOf(game), seed: game.seed, level: game.level, lie: game.lie, commands: game.commands }),
+    restore: (saved) => Game.replay(saved.players, { seed: saved.seed, level: saved.level, lie: saved.lie }, saved.commands),
 
     view: (game, seat) => createGameView(game, seat),
 
@@ -39,7 +44,7 @@ export default {
             const command = message?.command;
             if (!command || typeof command !== 'object') return reject('今はその操作はできません');
             if (command.type === 'abandon') return reject('今はその操作はできません');
-            if (!game.applyCommand(seat, { type: command.type, code: command.code })) return reject(game.lastError ?? '今はその操作はできません');
+            if (!game.applyCommand(seat, { type: command.type, code: command.code, lie: command.lie })) return reject(game.lastError ?? '今はその操作はできません');
         }
     },
 
