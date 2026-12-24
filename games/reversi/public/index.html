@@ -53,6 +53,12 @@
                     <summary>くわしい設定<span class="more-note"></span></summary>
                     <div class="more-body">
                         <!-- 持ち時間の選択（clock-ui.js が作る）は、more-settings.js がここの末尾に移す -->
+                        <div id="shape" class="segmented" role="radiogroup" aria-label="盤の形" data-default="ふつうの盤">
+                            <button type="button" role="radio" data-value="normal">ふつうの盤</button>
+                            <button type="button" role="radio" data-value="gravity">重力</button>
+                            <button type="button" role="radio" data-value="hex">六角の盤</button>
+                        </div>
+                        <p id="shape-note" class="cards-note" hidden></p>
                         <div id="size" class="segmented" role="radiogroup" aria-label="盤の大きさ" data-default="8×8">
                             <button type="button" role="radio" data-value="6">6×6</button>
                             <button type="button" role="radio" data-value="8">8×8</button>

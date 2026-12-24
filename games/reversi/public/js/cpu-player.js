@@ -19,7 +19,7 @@ import { chooseCard } from './ai-special.js';
 import { chooseNumbers } from './numbers.js';
 import { withShields } from './special.js';
 import { chooseThree } from './three.js';
-import { colorOf, applyMove, legalMoves, sizeOf, other } from './rules.js';
+import { colorOf, applyMove, legalMoves, cornersOfBoard, other } from './rules.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export { CPU_LEVELS };
@@ -44,7 +44,7 @@ export const isCpuTurn = (game) => !game.isOver() && game.players[game.turnSeat(
 
 export function think(view, level = 'normal') {
     const opt = LEVELS[normalizeLevel(level)];
-    return analyze(withShields(view.board, view.shields), colorOf(view.current, view.blackSeat ?? 0), view.misere ? { ...opt, misere: true } : opt);
+    return analyze(withShields(view.board, view.shields), colorOf(view.current, view.blackSeat ?? 0), { ...opt, ...(view.misere ? { misere: true } : {}), ...(view.gravity ? { gravity: true } : {}) });
 }
 
 // 見落とし：読まずに指すマス（読んで指すときは null）
@@ -52,8 +52,7 @@ function slipMove(view, opt, random) {
     const moves = view.moves ?? [];
     if (!moves.length) return null;
     const color = colorOf(view.current, view.blackSeat ?? 0);
-    const n = sizeOf(view.board);
-    const corners = [0, n - 1, n * (n - 1), n * n - 1];
+    const corners = cornersOfBoard(view.board);
     // 角が取れるときは、読んで指す
     if (!view.misere && moves.some(sq => corners.includes(sq))) return null;
     const current = withShields(view.board, view.shields);
@@ -62,7 +61,7 @@ function slipMove(view, opt, random) {
     if (boards.some(([, b]) => !b.includes(other(color)))) return null;
     if (random() >= opt.slip) return null;
     // 角を渡す手と、次に自分の石がすべて返される手は、選ばない
-    const safe = boards.filter(([, b]) => legalMoves(b, other(color)).every(reply =>
+    const safe = boards.filter(([, b]) => legalMoves(b, other(color), view.gravity).every(reply =>
         (view.misere || !corners.includes(reply)) && applyMove(b, reply, other(color)).board.includes(color)));
     return safe.length ? safe[Math.floor(random() * safe.length)][0] : null;
 }

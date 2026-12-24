@@ -6,7 +6,7 @@
  * - パスは自動。誰がパスしたかを短く知らせる
  */
 
-import { SIZES, colorOf, sqName, HOLE } from './rules.js';
+import { SIZES, colorOf, sqName, HOLE, HEX_SIZE, inHex } from './rules.js';
 import { createSeed } from './random.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
@@ -17,7 +17,7 @@ import { reviewMoves, reviewView, rivalFlips, passedSeat } from './review.js';
 import { createTurningPoints } from './turning-points.js';
 import { judge, describe, turningNote, turningSteps, THRESHOLD } from './turning-judge.js';
 import { blockedReason } from './game-view.js';
-import { RULES } from './game.js';
+import { RULES, SHAPES } from './game.js';
 import { music } from './music.js';
 import { BLIND_LABELS, normalizeBlind, blindChoices, nextBlind, activeBlind, stoneVisible } from './blind.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -45,11 +45,11 @@ const colorFor = (view, seat) => (view.three ? view.colors[seat] : colorOf(seat,
 const chevron = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 
 function loadSettings(key = SETTINGS_KEY) {
-    const defaults = { mode: 'cpu', level: 'normal', color: 1, size: 8, rule: 'normal', blind: 'off', holes: false, opening: 'standard', cards: false, noCorners: false, three: false, numbers: false };
+    const defaults = { mode: 'cpu', level: 'normal', color: 1, size: 8, rule: 'normal', blind: 'off', holes: false, opening: 'standard', cards: false, noCorners: false, three: false, numbers: false, shape: 'normal' };
     try {
         const saved = loadJson(key, {});
         const three = saved.three === true && saved.mode !== 'coop' && saved.rule !== 'misere';
-        return {
+        const result = {
             mode: ['cpu', 'two', 'coop'].includes(saved.mode) ? saved.mode : defaults.mode,
             blind: normalizeBlind(saved.blind),
             level: normalizeLevel(saved.level ?? defaults.level),
@@ -61,8 +61,11 @@ function loadSettings(key = SETTINGS_KEY) {
             numbers: saved.numbers === true && saved.rule !== 'misere' && !three,
             opening: saved.opening === 'random' && !three ? 'random' : defaults.opening,
             noCorners: saved.noCorners === true,
-            three
+            three,
+            shape: Object.hasOwn(SHAPES, saved.shape) ? saved.shape : defaults.shape
         };
+        // 重力・六角の盤と一緒に使えない設定は外す
+        return result.shape === 'normal' ? result : { ...result, holes: false, cards: false, numbers: false, opening: 'standard', noCorners: false, three: false };
     } catch {
         return defaults;
     }
@@ -105,7 +108,8 @@ class UI {
             settings: [
                 { key: 'team', label: '対戦の形', options: [{ value: 'versus', label: 'ふたりで対戦' }, { value: 'coop', label: '協力して CPU と' }] },
                 { key: 'first', label: '協力の先手', options: [{ value: 'random', label: 'おまかせ' }, { value: 'team', label: 'ふたり' }, { value: 'cpu', label: 'CPU' }] },
-                { key: 'size', label: '盤の大きさ', options: SIZES.map(n => ({ value: String(n), label: `${n}×${n}` })) },
+                { key: 'shape', label: '盤の形（重力・六角は、配置・穴・四隅・3人・札・番号と選べない）', options: Object.entries(SHAPES).map(([value, label]) => ({ value, label })) },
+                { key: 'size', label: '盤の大きさ（六角は決まった大きさ）', options: SIZES.map(n => ({ value: String(n), label: `${n}×${n}` })) },
                 { key: 'rule', label: '遊び方', options: Object.entries(RULES).map(([value, r]) => ({ value, label: r.label })) },
                 { key: 'opening', label: '最初の配置', options: [{ value: 'standard', label: 'ふつう' }, { value: 'random', label: 'ランダム' }] },
                 { key: 'holes', label: '穴あき', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] },
@@ -209,7 +213,7 @@ class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { mode, level, color, size, rule, holes, opening, noCorners } = this.settings;
+        const { mode, level, color, size, rule, holes, opening, noCorners, shape } = this.settings;
         const three = this.settings.three && mode !== 'coop' && rule !== 'misere';
         const numbers = this.settings.numbers && !three && rule !== 'misere';
         const cards = this.settings.cards && !numbers && !three && mode !== 'coop' && rule !== 'misere';
@@ -229,7 +233,7 @@ class UI {
         // 3人の CPU 戦で白（2番目）を選んだら、最後の席を黒にする
         const team = mode === 'coop' ? { coop: true, ...(color === 2 ? { blackSeat: 1 } : {}) }
             : three ? { three: true, ...(mode === 'cpu' && color === 2 ? { blackSeat: 2 } : {}) } : {};
-        this.startGame({ players, options: { startedAt: Date.now(), ...team, ...(size !== 8 ? { size } : {}), ...(rule === 'misere' ? { misere: true } : {}), ...(holes ? { holes: true } : {}), ...(random ? { opening } : {}), ...(cards ? { cards } : {}), ...(noCorners ? { noCorners } : {}), ...(numbers ? { numbers } : {}), ...(holes || random || cards || numbers ? { seed: createSeed() } : {}) } });
+        this.startGame({ players, options: { startedAt: Date.now(), ...team, ...(size !== 8 && shape !== 'hex' ? { size } : {}), ...(shape !== 'normal' ? { [shape]: true } : {}), ...(rule === 'misere' ? { misere: true } : {}), ...(holes ? { holes: true } : {}), ...(random ? { opening } : {}), ...(cards ? { cards } : {}), ...(noCorners ? { noCorners } : {}), ...(numbers ? { numbers } : {}), ...(holes || random || cards || numbers ? { seed: createSeed() } : {}) } });
     }
 
     stopGame() {
@@ -257,6 +261,7 @@ class UI {
         pick('#color', 'color', Number);
         pick('#size', 'size', Number);
         pick('#rule', 'rule');
+        pick('#shape', 'shape');
         $('#opening-random').addEventListener('click', () => this.toggle({ opening: this.settings.opening === 'random' ? 'standard' : 'random' }));
         $('#holes').addEventListener('click', () => this.toggle({ holes: !this.settings.holes }));
         $('#cards').addEventListener('click', () => this.toggle({ cards: !this.settings.cards }));
@@ -364,6 +369,14 @@ class UI {
 
     onCell(sq) {
         if (!this.myTurn()) return;
+        // 重力では、列のどこを押しても、その列のいちばん下の空きに落ちる
+        if (this.view.gravity) {
+            const size = this.view.size;
+            for (let r = size - 1; r >= 0; r--) {
+                const low = r * size + (sq % size);
+                if (!this.view.board[low]) { sq = low; break; }
+            }
+        }
         const card = this.cardOn && this.view.special?.usable ? this.view.special.cards[this.view.current] : null;
         if (card) {
             if (!this.view.special.squares.includes(sq)) {
@@ -482,6 +495,7 @@ class UI {
         document.querySelector('#rule button[data-value="misere"]').disabled = cards || three || numbers;
         const note = $('#cards-note');
         note.hidden = !cards && !blockers.length;
+        this.renderShape();
         note.textContent = cards
             ? '特別な手では、協力とミゼールは使えません（札は1人1枚で、ミゼールでは札の得と損が入れ替わるため）'
             : `「特別な手」は、${blockers.join('・')}を外すと選べます`;
@@ -489,6 +503,31 @@ class UI {
         // 協力（席が3つ）では持ち時間を使わない
         const clock = document.querySelector('.clock-setting');
         if (clock) clock.style.display = mode === 'coop' || three ? 'none' : '';
+    }
+
+    // 盤の形（重力・六角）と、一緒に使えない設定を押せなくして、わけを出す
+    renderShape() {
+        const { shape, opening, holes, noCorners, three, cards, numbers } = this.settings;
+        const shaped = shape !== 'normal';
+        const used = [opening === 'random' && '配置ランダム', holes && '穴あき', noCorners && '四隅なし', three && '3人で打つ', cards && '特別な手', numbers && '番号の石'].filter(Boolean);
+        document.querySelectorAll('#shape button').forEach(b => {
+            b.setAttribute('aria-checked', String(b.dataset.value === shape));
+            b.disabled = b.dataset.value !== 'normal' && used.length > 0;
+        });
+        document.querySelectorAll('#size button').forEach(b => { b.disabled = shape === 'hex'; });
+        if (shaped) {
+            ['#opening-random', '#holes', '#no-corners', '#three', '#cards', '#numbers'].forEach(sel => { $(sel).disabled = true; });
+            $('#cards-note').hidden = true;
+            $('#numbers-note').hidden = true;
+        } else {
+            $('#holes').disabled = false;
+            $('#no-corners').disabled = false;
+        }
+        const note = $('#shape-note');
+        note.hidden = !shaped && !used.length;
+        note.textContent = shaped
+            ? `${shape === 'hex' ? '六角の盤は一辺5の決まった大きさです。' : ''}${SHAPES[shape]}では、配置ランダム・穴あき・四隅なし・3人で打つ・特別な手・番号の石は使えません`
+            : `「盤の形」は、${used.join('・')}を外すと選べます`;
     }
 
     // 盤の真ん中（c3〜f6）を切り取った絵。最初の配置に、黒の置けるマスを光らせる
@@ -527,8 +566,11 @@ class UI {
             <p>タイトル画面（オンラインはロビー）の<b>特別な手</b>をオンにすると、始まるときに<b>札が1人1枚</b>配られます。札は盤の下に出て、相手にも見えます。<b>1局に1度だけ</b>、${CARD_FROM + 1}手目から、自分の番に「使う」を押してからマスを押します。使わなければ、ふつうのリバーシです。</p>
             <ul>${Object.values(CARDS).map(c => `<li><b>${c.name}</b>：${c.desc}</li>`).join('')}</ul>
             <p>返されない石には金の四角の印が付き、その石を含む並びは返せません（持ち主がはさむときの端にはなります）。置けるマスがないときは、札があってもパスになります。協力・ミゼールとは一緒に選べません。</p>
-            <h3 data-tab="ランダム">最初の配置・穴あき</h3>
+            <h3 data-tab="盤">盤の配置と形</h3>
             <p>タイトル画面（オンラインはロビー）の<b>配置ランダム</b>で、最初の4つの石を、真ん中の 4×4 のどこかに置きます（ひとかたまりで、黒にも白にも置けるマスが4つ以上ある形）。<b>穴あき</b>では、黒い穴（6×6 は2、8×8 は4、10×10 は8）に石を置けず、はさむ並びもそこで切れます。穴の位置は対局ごとに点対称に決まります。<b>四隅なし</b>では、四隅が穴になります。</p>
+            <p><b>重力</b>は、盤を立てて遊びます。石は列のいちばん下の空きに落ちるので、選ぶのは列だけです（列のどこを押しても同じです）。落ちた所で相手の石をはさめる列にだけ打てます。はさめる列がなければパスです。最初は、いちばん下の段が黒と白で交互に埋まり、その上の真ん中に黒と白が1つずつ乗っています。</p>
+            <p><b>六角の盤</b>は、一辺5（61マス）の六角形で、真ん中を空けたまわりの6マスから始めます。はさむ向きは6方向です。返されないのは6つの角です。</p>
+            <p>どちらも、盤の形はタイトル画面（オンラインはロビー）で選びます。ミゼール・協力・目隠しとは組み合わせられます。配置ランダム・穴あき・四隅なし・3人・特別な手・番号の石とは組み合わせられません。</p>
             <h3 data-tab="目隠し">目隠し</h3>
             <p>タイトル画面か、対局中の目のボタンで選びます。<b>直前だけ見える</b>は、直前の手の石だけが見えます。<b>相手を隠す</b>（CPU 戦だけ）は、自分の石は見えたまま、相手は直前の手だけが見えます。直前だけ見えるでは、ほかの石は色の分からない灰色になります（裏返った石も灰色）。相手を隠すでは、自分の色の石と直前の手だけが見えます（裏返されて相手の色になった石は消えます）。石の数は伏せ、置けるマスは光ります。終わると全部見えます。見え方だけの設定で、CPU は盤面を見て打ちます。オンライン対戦では使えません。</p>
             <h3 data-tab="協力">協力（ふたりで CPU と）</h3>
@@ -637,7 +679,15 @@ class UI {
         $('#rule-tag').hidden = !view.misere && !view.numbers;
         $('#rule-tag').textContent = view.numbers ? '番号の石：返した番号の合計で勝負' : '少ない方が勝ち（ミゼール）';
         $('#board').classList.toggle('numbered', Boolean(view.numbers));
+        const hex = Boolean(view.hex);
+        $('#board').classList.toggle('hex', hex);
+        $('#board').classList.toggle('gravity', Boolean(view.gravity));
         for (let sq = 0; sq < size * size; sq++) {
+            const row = Math.floor(sq / size);
+            const col = sq % size;
+            if (hex && !inHex(row, col)) continue;     // 六角の外は描かない
+            // 六角は、段ごとに半マスずらして置く（横に9マス分の正方形の中）
+            const place = hex ? ` style="left:${((col - row / 2 + 2) / HEX_SIZE * 100).toFixed(3)}%;top:${((0.458 + row * 0.866) / HEX_SIZE * 100).toFixed(3)}%"` : '';
             const hole = view.board[sq] === HOLE;
             const s = hole ? 0 : view.board[sq];
             let disc = '';
@@ -647,7 +697,10 @@ class UI {
                 let cls = '';
                 let style = '';
                 let old = '';
-                if (anim?.sq === sq) cls = 'drop';
+                if (anim?.sq === sq) {
+                    cls = 'drop';
+                    if (view.gravity) style = `style="--fall:${row + 1}"`;
+                }
                 else if (anim?.flips.has(sq)) {
                     cls = 'flip';
                     style = `style="--delay:${(anim.flips.get(sq) * FLIP_STEP_MS + 120) * Motion.speedScale()}ms"`;
@@ -658,12 +711,14 @@ class UI {
             }
             const hint = hints.has(sq) ? `<span class="hint c${hintColor}"></span>` : '';
             const best = (hints.has(sq) && this.hintSq === sq) || turn?.best === sq ? ' recommended' : '';
-            cells.push(`<button class="cell${hole ? ' hole' : ''}${best}" data-sq="${sq}" aria-label="${sqName(sq, size)}${hole ? '（穴）' : ''}${turn?.best === sq ? '（こちらがよかったかもしれない手）' : ''}${visible ? `（${COLOR_NAME[s]}${view.numbers ? `・番号${view.nums[sq]}` : ''}）` : disc ? '（石）' : ''}">${disc}${hint}</button>`);
+            cells.push(`<button class="cell${hole ? ' hole' : ''}${best}"${place} data-sq="${sq}" aria-label="${sqName(sq, size)}${hole ? '（穴）' : ''}${turn?.best === sq ? '（こちらがよかったかもしれない手）' : ''}${visible ? `（${COLOR_NAME[s]}${view.numbers ? `・番号${view.nums[sq]}` : ''}）` : disc ? '（石）' : ''}">${disc}${hint}</button>`);
         }
         const lo = 200 / size;
         const hi = 100 - lo;
         const dots = [[lo, lo], [hi, lo], [lo, hi], [hi, hi]].map(([x, y]) => `<span style="left:${x}%;top:${y}%"></span>`).join('');
-        $('#board').innerHTML = `${cells.join('')}<span class="dots" aria-hidden="true">${dots}</span>`;
+        $('#board').innerHTML = hex
+            ? `<span class="hexgrid">${cells.join('')}</span>`
+            : `${cells.join('')}<span class="dots" aria-hidden="true">${dots}</span>`;
         $('#board').classList.toggle('mine', hints.size > 0);
         this.anim = null;
     }

@@ -330,3 +330,16 @@ dialog h2:focus-visible { outline: none; }
 #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { order: -1; box-sizing: border-box; flex: 0 0 auto; align-self: center; justify-self: center; grid-column: 1 / -1; width: 328px; max-width: 100%; min-height: 44px; }
 #screen-title :has(> :is(#resume, #resume-button, #continue):is(.primary, .btn-primary):not([hidden], .hidden)) > :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn, #start-round) { flex: 1 1 auto; align-self: auto; justify-self: stretch; grid-column: auto; width: auto; }
 @media (max-height: 500px) { #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { width: 200px; } }
+
+/* 六角の盤：正方形の中に、六角のマスを段ごとにずらして置く */
+.board.hex { display: block; }
+.hexgrid { position: absolute; inset: 8px; display: block; }
+.hexgrid .cell { position: absolute; width: 10.8%; height: 12.5%; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.hexgrid .disc { width: 82%; height: 72%; }
+.hexgrid .hint { width: 38%; height: auto; aspect-ratio: 1; }
+.hexgrid .cell.recommended { box-shadow: none; background: linear-gradient(160deg, #a8893a, #7a6122); }
+/* 重力：置いた石は上から落ちる。下の辺を床にする */
+.board.gravity { border-bottom: 6px solid var(--frame); }
+.board.gravity .disc.drop { z-index: 1; animation: fall calc(.3s * var(--motion-scale, 1)) cubic-bezier(.5, 0, .9, .6) backwards; }
+@keyframes fall { from { transform: translateY(calc(var(--fall, 1) * -116%)); } }
+.segmented button:disabled { opacity: .35; cursor: default; }

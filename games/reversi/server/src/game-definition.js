@@ -13,7 +13,7 @@
  * どちらも options に入れて記録し、記録から同じゲームを再現する（既定のままなら options に入れない）
  */
 
-import Game, { PLAYERS, COMMAND_FIELDS, RULES, normalizeOptions, specialConflict, threeConflict, numbersConflict } from '../../public/js/game.js';
+import Game, { PLAYERS, COMMAND_FIELDS, RULES, normalizeOptions, specialConflict, threeConflict, numbersConflict, shapeConflict, SHAPES } from '../../public/js/game.js';
 import { SIZES } from '../../public/js/rules.js';
 import { GameError } from 'netplay-kit/server/room-service.js';
 import { createGameView } from '../../public/js/game-view.js';
@@ -25,6 +25,8 @@ const DEFAULT_SIZE = '8';
 
 // 特別な手と一緒に使えない決まり（協力・ミゼール）は、理由を出して断る
 function withCards(settings) {
+    const shaped = shapeConflict({ gravity: settings.shape === 'gravity', hex: settings.shape === 'hex', holes: settings.holes === 'on', noCorners: settings.noCorners === 'on', opening: settings.opening, three: settings.count === '3', cards: settings.cards === 'on', numbers: settings.numbers === 'on' });
+    if (shaped) throw new GameError(shaped);
     const reason = settings.cards === 'on' ? specialConflict({ coop: settings.team === 'coop', misere: settings.rule === 'misere', numbers: settings.numbers === 'on' }) : null;
     if (reason) throw new GameError(reason);
     const three = settings.count === '3'
@@ -39,7 +41,7 @@ function withCards(settings) {
 // ロビーで決める盤の大きさ（文字で持つ）と遊び方（RULES の名前）
 const level = levelSettings(normalizeLevel, {
     base: {
-        defaults: () => ({ size: DEFAULT_SIZE, rule: 'normal', holes: 'off', opening: 'standard', cards: 'off', team: 'versus', first: 'random', noCorners: 'off', count: '2', numbers: 'off' }),
+        defaults: () => ({ size: DEFAULT_SIZE, rule: 'normal', holes: 'off', opening: 'standard', cards: 'off', team: 'versus', first: 'random', noCorners: 'off', count: '2', numbers: 'off', shape: 'normal' }),
         validate: (patch, current) => withCards({
             size: SIZES.map(String).includes(String(patch?.size)) ? String(patch.size) : current?.size ?? DEFAULT_SIZE,
             rule: Object.hasOwn(RULES, patch?.rule) ? patch.rule : current?.rule ?? 'normal',
@@ -50,7 +52,8 @@ const level = levelSettings(normalizeLevel, {
             first: ['random', 'team', 'cpu'].includes(patch?.first) ? patch.first : current?.first ?? 'random',
             noCorners: ['off', 'on'].includes(patch?.noCorners) ? patch.noCorners : current?.noCorners ?? 'off',
             count: ['2', '3'].includes(patch?.count) ? patch.count : current?.count ?? '2',
-            numbers: ['off', 'on'].includes(patch?.numbers) ? patch.numbers : current?.numbers ?? 'off'
+            numbers: ['off', 'on'].includes(patch?.numbers) ? patch.numbers : current?.numbers ?? 'off',
+            shape: Object.hasOwn(SHAPES, patch?.shape) ? patch.shape : current?.shape ?? 'normal'
         })
     }
 });
@@ -69,15 +72,17 @@ const definition = {
         const size = Number(settings?.size);
         const coop = settings?.team === 'coop';
         // 3人は、部屋のふたりと CPU（3つ目の席）。黒の席は3つから引く
-        const three = !coop && settings?.count === '3';
+        // 盤の形（重力・六角）では、3人・穴・配置・札・番号は使わない（設定の検証が断る）
+        const shape = settings?.shape === 'gravity' || settings?.shape === 'hex' ? settings.shape : null;
+        const three = !shape && !coop && settings?.count === '3';
         const blackSeat = (coop ? { team: 0, cpu: 1 }[settings.first] : three ? Math.floor((random ?? Math.random)() * 3) : undefined) ?? firstSeat ?? 0;
-        const options = { blackSeat, ...(coop ? { coop } : {}), ...(three ? { three } : {}), ...(settings?.noCorners === 'on' ? { noCorners: true } : {}), ...(SIZES.includes(size) ? { size } : {}), ...(settings?.rule === 'misere' ? { misere: true } : {}) };
+        const options = { blackSeat, ...(coop ? { coop } : {}), ...(three ? { three } : {}), ...(!shape && settings?.noCorners === 'on' ? { noCorners: true } : {}), ...(shape !== 'hex' && SIZES.includes(size) ? { size } : {}), ...(shape ? { [shape]: true } : {}), ...(settings?.rule === 'misere' ? { misere: true } : {}) };
         // 穴と最初の配置は、サーバーの乱数のシードから決める（記録に残り、同じ盤を再現できる）
-        const holes = settings?.holes === 'on';
-        const opening = settings?.opening === 'random' && !three ? 'random' : 'standard';
+        const holes = !shape && settings?.holes === 'on';
+        const opening = !shape && settings?.opening === 'random' && !three ? 'random' : 'standard';
         // 札も同じシードから配る
-        const cards = !three && settings?.cards === 'on' && !specialConflict({ coop, misere: settings?.rule === 'misere' });
-        const numbers = !three && settings?.numbers === 'on' && settings?.rule !== 'misere';
+        const cards = !shape && !three && settings?.cards === 'on' && !specialConflict({ coop, misere: settings?.rule === 'misere' });
+        const numbers = !shape && !three && settings?.numbers === 'on' && settings?.rule !== 'misere';
         if (holes || opening === 'random' || cards || numbers) Object.assign(options, { holes, opening, cards, numbers, seed: Math.floor((random ?? Math.random)() * 2 ** 32) });
         const roster = coop || three ? [...players, { name: 'CPU', isCPU: true }] : players;
         return new Game(level.players(roster, settings), normalizeOptions(options));

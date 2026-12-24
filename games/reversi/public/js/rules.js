@@ -22,6 +22,21 @@ export const HOLE_COUNT = { 6: 2, 8: 4, 10: 8 };
 
 const DIRS = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
 
+// 六角の盤（options.hex。一辺5・61マス）は、9×9 の外側20マスを穴にして持つ。9×9 の盤は六角だけなので、盤の長さで見分ける
+// マスの隣は、左右と、(-1,-1)・(-1,0)・(1,0)・(1,1) の6方向
+export const HEX_SIZE = 9;
+const HEX_DIRS = [[-1, -1], [-1, 0], [0, -1], [0, 1], [1, 0], [1, 1]];
+export const inHex = (r, c) => Math.abs(r - c) <= 4;
+export const HEX_CORNERS = [[0, 0], [0, 4], [4, 0], [4, 8], [8, 4], [8, 8]].map(([r, c]) => r * HEX_SIZE + c);
+// 盤の角（返されないマス）
+export const cornersOfBoard = (board) => {
+    const n = sizeOf(board);
+    return n === HEX_SIZE ? HEX_CORNERS : [0, n - 1, n * (n - 1), n * n - 1];
+};
+
+// 重力（options.gravity）：石は列の一番下の空きにだけ置ける（下が盤の外か、石があるマス）
+export const lands = (board, sq) => board[sq] === EMPTY && (sq + sizeOf(board) >= board.length || board[sq + sizeOf(board)] !== EMPTY);
+
 export const sizeOf = (board) => Math.round(Math.sqrt(board.length));
 export const sqName = (sq, size = SIZE) => `${'abcdefghij'[sq % size]}${Math.floor(sq / size) + 1}`;
 export const sqOf = (name, size = SIZE) => (Number(name.slice(1)) - 1) * size + (name.charCodeAt(0) - 97);
@@ -44,7 +59,7 @@ export function flipsFor(board, sq, color) {
     const c0 = sq % size;
     const opp = other(color);
     const flips = [];
-    for (const [dr, dc] of DIRS) {
+    for (const [dr, dc] of size === HEX_SIZE ? HEX_DIRS : DIRS) {
         const line = [];
         let r = r0 + dr;
         let c = c0 + dc;
@@ -59,9 +74,27 @@ export function flipsFor(board, sq, color) {
     return flips;
 }
 
-export function legalMoves(board, color) {
+// 六角の最初の盤：真ん中は空けて、まわりの6マスに黒と白を交互に置く
+export function hexBoard() {
+    const board = Array.from({ length: HEX_SIZE * HEX_SIZE }, (_, sq) => (inHex(Math.floor(sq / HEX_SIZE), sq % HEX_SIZE) ? EMPTY : HOLE));
+    [[-1, -1], [-1, 0], [0, 1], [1, 1], [1, 0], [0, -1]].forEach(([dr, dc], i) => { board[(4 + dr) * HEX_SIZE + 4 + dc] = i % 2 ? WHITE : BLACK; });
+    return board;
+}
+
+// 重力の最初の盤：いちばん下の段を黒と白の交互で埋め、その上の真ん中に黒と白を1つずつ置く
+// （真ん中の4つだけから始めると、置ける列がすぐなくなって、盤の3分の1が空いたまま終わる）
+export function gravityBoard(size = SIZE) {
+    const board = Array(size * size).fill(EMPTY);
+    for (let c = 0; c < size; c++) board[(size - 1) * size + c] = c % 2 ? WHITE : BLACK;
+    const h = size / 2;
+    board[(size - 2) * size + h - 1] = BLACK;
+    board[(size - 2) * size + h] = WHITE;
+    return board;
+}
+
+export function legalMoves(board, color, gravity = false) {
     const list = [];
-    for (let sq = 0; sq < board.length; sq++) if (flipsFor(board, sq, color).length) list.push(sq);
+    for (let sq = 0; sq < board.length; sq++) if ((!gravity || lands(board, sq)) && flipsFor(board, sq, color).length) list.push(sq);
     return list;
 }
 
