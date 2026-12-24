@@ -9,6 +9,8 @@
  * - キャスリングは、権利・間の空き・キングがチェックされていない・通るマスと行き先が攻撃されていない、のすべてを見る
  * - アンパッサンのマス（ep）は、取れる相手のポーンが隣にいるときだけ立てる（同じ局面の判定と読みの表をそろえるため）
  * - 局面の指紋（Zobrist の 64 ビットを 32 ビット 2つで持つ）を、指すたびに差分で更新する
+ * - アトミック（goal 'atomic'）：取ると、取った駒・取られた駒と、まわり8マスのポーン以外が消える。相手の王を消せば勝ち。
+ *   自分の王が消える手は指せない（王は駒を取れない）。王どうしが隣り合っている間は、王手にならない
  * - 取った駒を打てる遊び方では、持ち駒（pocket）と、成った駒の印（promoted。取るとポーンに戻る）を持つ。打つ手は to と打つ駒の種類だけの整数（DROP の印）
  */
 
@@ -193,11 +195,16 @@ export class Position {
         this.hashHi = 0;
         this.undo = new Int32Array(STACK * 1024);
         this.sp = 0;
+        this.blasts = [];       // アトミック：爆発で消えた [マス, 駒, …]（戻すための記録。添え字は sp / STACK）
         this.setFen(fen);
     }
 
     get anti() {
         return this.goal === 'anti';
+    }
+
+    get atomic() {
+        return this.goal === 'atomic';
     }
 
     // ---- FEN ----
@@ -375,6 +382,11 @@ export class Position {
     // sq が by の側の駒に攻撃されているか
     attacked(sq, by) {
         const b = this.board;
+        // アトミック：by の王の隣は、そこで取ると by の王も吹き飛ぶので、攻撃されていないのと同じ
+        if (this.goal === 'atomic') {
+            const k = this.kings[by];
+            if (k >= 0 && Math.abs((sq & 7) - (k & 7)) <= 1 && Math.abs((sq >> 4) - (k >> 4)) <= 1) return false;
+        }
         if (by === WHITE) {
             const wp = pieceOf(WHITE, PAWN);
             if ((onBoard(sq - 15) && b[sq - 15] === wp) || (onBoard(sq - 17) && b[sq - 17] === wp)) return true;
@@ -418,6 +430,7 @@ export class Position {
 
     inCheck(color = this.turn) {
         if (this.anti) return false;
+        if (this.atomic && (this.kings[color] < 0 || this.kings[color ^ 1] < 0)) return false;
         return this.attacked(this.kings[color], color ^ 1);
     }
 
@@ -578,6 +591,15 @@ export class Position {
     // 指す。自分のキングが取られる形になったら戻して false を返す（そのときは何も変わらない）
     make(m) {
         this.makeUnchecked(m);
+        if (this.atomic) {
+            // 自分の王が消える手は指せない。相手の王が消えれば、王手のままでもよい
+            const us = this.turn ^ 1;
+            if (this.kings[us] < 0 || this.inCheck(us)) {
+                this.unmake();
+                return false;
+            }
+            return true;
+        }
         if (!this.anti && this.attacked(this.kings[this.turn ^ 1], this.turn)) {
             this.unmake();
             return false;
@@ -670,6 +692,22 @@ export class Position {
             hi ^= Z.hi[placed * 128 + to];
             if ((p & 7) === KING) this.kings[us] = to;
         }
+        if (captured && this.atomic) {
+            const gone = [];
+            for (const d of [0, ...KING_D]) {
+                const sq = to + d;
+                if (!onBoard(sq) || !b[sq] || (d && typeOf(b[sq]) === PAWN)) continue;
+                const piece = b[sq];
+                gone.push(sq, piece);
+                lo ^= Z.lo[piece * 128 + sq];
+                hi ^= Z.hi[piece * 128 + sq];
+                b[sq] = 0;
+                if (typeOf(piece) === KING) this.kings[colorOf(piece)] = -1;
+                this.castling &= this.castleMask[sq];
+            }
+            this.blasts[s / STACK] = gone;
+            u[s + 9] = 1;
+        }
         this.castling &= this.castleMask[from] & this.castleMask[to];
         lo ^= Z.lo[Z_CASTLE + this.castling];
         hi ^= Z.hi[Z_CASTLE + this.castling];
@@ -741,6 +779,14 @@ export class Position {
         const flag = (m >> 17) & 3;
         const us = this.turn ^ 1;
         this.turn = us;
+        // 爆発で消えた駒を先に戻してから、ふつうに戻す
+        if (this.atomic && u[s + 1] && !(m & DROP)) {
+            const gone = this.blasts[s / STACK];
+            for (let i = 0; i < gone.length; i += 2) {
+                b[gone[i]] = gone[i + 1];
+                if (typeOf(gone[i + 1]) === KING) this.kings[colorOf(gone[i + 1])] = gone[i];
+            }
+        }
         if (m & DROP) {
             b[to] = 0;
             this.pocket[us][(m >> 14) & 7]++;
@@ -812,11 +858,20 @@ export class Position {
         this.hashHi = u[s + 6];
     }
 
+    // 直前に指した手の爆発で消えた駒（取られた駒は除く）：[{ sq, color, type }]
+    lastBlast() {
+        const s = this.sp - STACK;
+        if (!this.atomic || s < 0 || !this.undo[s + 1]) return [];
+        const gone = this.blasts[s / STACK];
+        return Array.from({ length: gone.length / 2 }, (_, i) => ({ sq: gone[i * 2], color: colorOf(gone[i * 2 + 1]), type: typeOf(gone[i * 2 + 1]) }));
+    }
+
     // ---- 局面の性質 ----
 
     // 勝ち方の条件を満たした色（なければ null）
     goalWinner() {
         for (let color = 0; color < 2; color++) {
+            if (this.goal === 'atomic' && this.kings[color ^ 1] < 0) return color;
             if (this.goal === 'hill' && isHillSquare(this.kings[color])) return color;
             if (this.goal === 'threecheck' && this.checks[color] >= 3) return color;
         }
@@ -978,7 +1033,8 @@ export function toSan(pos, m, legal = pos.legalMoves()) {
     }
     if (pos.fog || pos.anti) return san;   // 霧では王手も詰みも知らせず、負けたほうが勝ちには王手がない
     pos.makeUnchecked(m);
-    if (pos.inCheck()) san += pos.legalMoves().length ? '+' : '#';
+    if (pos.atomic && pos.kings[pos.turn] < 0) san += '#';
+    else if (pos.inCheck()) san += pos.legalMoves().length ? '+' : '#';
     pos.unmake();
     return san;
 }

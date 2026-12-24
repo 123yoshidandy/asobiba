@@ -192,6 +192,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .result-why { margin: 0; font-size: 13px; line-height: 1.5; text-align: center; }
 .result-why:empty { display: none; }
 .cell.check { background-image: radial-gradient(circle, rgba(235, 40, 30, .95) 0%, rgba(220, 40, 30, .7) 35%, rgba(200, 30, 20, 0) 72%); }
+/* 爆発：直前に駒が消えた升 */
+.cell.blast { background-image: radial-gradient(circle, rgba(255, 150, 30, .85) 0%, rgba(230, 80, 20, .55) 40%, rgba(200, 40, 10, 0) 72%); }
 .board.mine .cell.movable, .board.mine .cell.selected { cursor: pointer; }
 
 /* 王を中央へ：中央の4マスに金の枠 */

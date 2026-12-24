@@ -121,6 +121,20 @@ const CHECK_BONUS = [0, 120, 320, 0];
 const HILL_SQUARES = [3 * 16 + 3, 3 * 16 + 4, 4 * 16 + 3, 4 * 16 + 4];
 const hillDistance = (sq) => Math.max(3 - (sq & 7), (sq & 7) - 4, 3 - (sq >> 4), (sq >> 4) - 4, 0);
 
+// アトミック：王のまわりの危なさ。隣の自分の駒は爆発の足場になり、相手に狙われていれば特に危ない
+function kingDanger(pos, color) {
+    const king = pos.kings[color];
+    if (king < 0) return 0;
+    let danger = 0;
+    for (const d of [1, -1, 16, -16, 17, 15, -17, -15]) {
+        const sq = king + d;
+        const p = sq & 0x88 || sq < 0 ? 0 : pos.board[sq];
+        if (!p || (p >> 3) !== color) continue;
+        danger += pos.attacked(sq, color ^ 1) ? 70 : 8;
+    }
+    return danger;
+}
+
 // どちらかの王から2マス以内か
 const nearKing = (pos, sq) => pos.kings.some(k => Math.abs((sq & 7) - (k & 7)) <= 2 && Math.abs((sq >> 4) - (k >> 4)) <= 2);
 
@@ -273,6 +287,8 @@ export function evaluate(pos) {
         if (score < 0 && pawnsB === 0 && matB - matW <= 330) score /= 8;
     } else if (pos.goal === 'hill') {
         score += HILL_BONUS[hillDistance(pos.kings[WHITE])] - HILL_BONUS[hillDistance(pos.kings[BLACK])];
+    } else if (pos.goal === 'atomic') {
+        score += kingDanger(pos, BLACK) - kingDanger(pos, WHITE);
     } else if (pos.goal === 'threecheck') {
         score += CHECK_BONUS[pos.checks[WHITE]] - CHECK_BONUS[pos.checks[BLACK]];
     }
@@ -315,7 +331,7 @@ class Searcher {
         this.deadline = Date.now() + (opt.maxMs ?? 8000);
         this.abort = false;
         // 小さい盤は手が詰まりやすいので、手番を渡す読み（ヌルムーブ）はしない
-        this.nullMove = opt.nullMove !== false && pos.size === 8;
+        this.nullMove = opt.nullMove !== false && pos.size === 8 && !pos.atomic;   // 爆発は、手番を渡すと読み違える
         // ここまでの局面の指紋（最後が今の局面）
         this.keyCount = 0;
         const start = Math.max(0, gameKeys.length - 512);
@@ -355,7 +371,7 @@ class Searcher {
     dead() {
         const pos = this.pos;
         if (pos.goal === 'hill' || pos.drops) return false;
-        return pos.goal === 'threecheck' ? pos.bareKing() : pos.insufficientMaterial();
+        return pos.goal === 'threecheck' || pos.atomic ? pos.bareKing() : pos.insufficientMaterial();
     }
 
     orderMoves(moves, scores, ply, ttMove) {
@@ -432,7 +448,8 @@ class Searcher {
         for (let i = 0; i < moves.length; i++) {
             const m = this.pick(moves, scores, i);
             // 取っても届かない手は読まない（デルタの枝刈り）
-            if (!movePromo(m)) {
+            // 爆発は、取る駒1つより大きく得することがあるので、枝刈りしない
+            if (!movePromo(m) && !pos.atomic) {
                 const victim = moveFlag(m) === FLAG_EP ? PAWN : (b[moveTo(m)] & 7);
                 if (stand + VALUE[victim] + 200 < alpha) continue;
             }
