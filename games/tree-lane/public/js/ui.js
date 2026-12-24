@@ -295,7 +295,8 @@ export default class UI {
         if (!view) return;
         const ctx = this.context();
         const turnName = view.players[view.turn]?.name ?? '';
-        $('#mode-info').textContent = view.phase === 'end' ? '終了' : `${Board.info(view)}${ctx.can ? 'あなたの番' : `${turnName}の番`}`;
+        $('#mode-info').textContent = view.phase === 'end' ? '終了'
+            : Board.info(view).replace(/・$/, '') || (ctx.can ? 'あなたの番' : `${turnName}の番`); // 幅が狭いので、番は下の案内に任せる
         $('#table').innerHTML = Board.renderTable(ctx);
         const last = this.logLines.at(-1) ?? '';
         const text = ctx.hint ? `<div class="advice">おすすめ：<b>${escapeHtml(Board.hintText(ctx.hint, view))}</b></div>` : `<div>${Board.message(ctx)}</div>`;
