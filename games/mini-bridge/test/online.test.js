@@ -15,7 +15,9 @@ describe('オンライン対戦（ミニブリッジ）', () => {
         await a.send('start');
         const view = b.last('state').view;
         expect(view.hand.length).toBe(13);
-        expect(view.dummyHand.length).toBe(13);
+        // 始めた直後に、CPU の宣言者がダミーの札を出していることがある
+        const played = view.trick.filter(play => (play.seat ?? play.player) === view.dummy).length;
+        expect(view.dummyHand.length + played).toBe(13);
         expect(JSON.stringify(view)).not.toContain('"hands"');
     });
 });
