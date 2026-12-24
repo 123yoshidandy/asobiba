@@ -27,6 +27,7 @@ const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const STEP_MS = { deal: 550, place: 480, take: 900, draw: 480, sweep: 700 };
 const MAX_ROW = 7; // 手札の1段に並べる最大の枚数（それより多いときは2段にする）
 
+const PICK_GUARD_MS = 450; // 選んだ直後の続けざまの2回目は、出さない
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
@@ -246,7 +247,7 @@ export default class UI {
         $('#hint').addEventListener('click', () => this.showHint());
         $('#hand').addEventListener('click', (event) => {
             const card = event.target.closest('.card[data-card]');
-            if (card) this.pickCard(card.dataset.card);
+            if (card) this.pickCard(card.dataset.card, event);
         });
         $('#field').addEventListener('click', (event) => {
             const card = event.target.closest('.card[data-card]');
@@ -299,12 +300,16 @@ export default class UI {
         return card ? matchesOn(this.view.field, card) : [];
     }
 
-    pickCard(card) {
+    pickCard(card, event) {
         if (!this.canPlay() || !this.view.hand.includes(card)) return;
         // 選んだ札をもう一度押したら出す（取る札が決まっているとき）
-        if (this.picked === card && this.target !== null || this.picked === card && this.targetsOf(card).length === 0) return this.playPicked();
+        if (this.picked === card && this.target !== null || this.picked === card && this.targetsOf(card).length === 0) {
+            if (event?.detail > 0 && performance.now() < this.pickGuardUntil) return; // 二度押しで、そのまま出さない
+            return this.playPicked();
+        }
         music.play('select');
         this.setPicked(card);
+        this.pickGuardUntil = performance.now() + PICK_GUARD_MS;
         this.renderAll();
     }
 
