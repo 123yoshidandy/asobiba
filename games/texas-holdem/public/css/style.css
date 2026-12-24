@@ -305,6 +305,8 @@ b { font-weight: 800; }
 .hole-cards { display: flex; gap: 6px; }
 .hole-cards .card { --cw: 56px; --ch: 78px; }
 .hole-cards.folded { opacity: .45; filter: grayscale(.5); }
+.hole-cards .card.choosable { cursor: pointer; }
+.hole-cards .card.picked { transform: translateY(-8px); outline: 3px solid var(--accent, #ffd54a); outline-offset: 1px; }
 .hole-cards.four { gap: 4px; }
 .hole-cards.four .card { --cw: 42px; --ch: 59px; }
 .hand-info { display: flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 0; flex: 1 1 0; max-width: 190px; }

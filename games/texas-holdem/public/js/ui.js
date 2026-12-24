@@ -41,9 +41,9 @@ const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
-        return { level: normalizeLevel(saved.level), count: clampCount(saved.count ?? 4), hands: normalizeHands(saved.hands), odds: saved.odds !== 'off', four: saved.four === true, short: saved.short === true, knockout: normalizeKnockout(saved.knockout) };
+        return { level: normalizeLevel(saved.level), count: clampCount(saved.count ?? 4), hands: normalizeHands(saved.hands), odds: saved.odds !== 'off', four: saved.four === true, pine: saved.pine === true && saved.four !== true, short: saved.short === true, knockout: normalizeKnockout(saved.knockout) };
     } catch {
-        return { level: 'normal', count: 4, hands: DEFAULT_HANDS, odds: true, four: false, short: false, knockout: 0 };
+        return { level: 'normal', count: 4, hands: DEFAULT_HANDS, odds: true, four: false, pine: false, short: false, knockout: 0 };
     }
 }
 
@@ -96,7 +96,7 @@ export default class UI {
             settings: [
                 { key: 'hands', label: 'ハンド数', options: HANDS_CHOICES.map(n => ({ value: String(n), label: `${n}回` })) },
                 { key: 'knockout', label: '勝ち残り戦（上がる間隔）', options: [{ value: 'off', label: 'しない' }, ...KNOCKOUT_CHOICES.map(n => ({ value: String(n), label: `${n}回` }))] },
-                { key: 'holeCards', label: '手札', options: [{ value: '2', label: '2枚' }, { value: '4', label: '4枚' }] },
+                { key: 'holeCards', label: '手札', options: [{ value: '2', label: '2枚' }, { value: '3', label: '3枚(1枚捨て)' }, { value: '4', label: '4枚' }] },
                 { key: 'deck', label: '山札', options: [{ value: 'full', label: '52枚' }, { value: 'short', label: '短い36枚' }] },
                 { key: 'cpuLevel', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) }
             ],
@@ -196,8 +196,8 @@ export default class UI {
         saveStartSettings(START_KEY, this.settings);
         const cpus = CPU_NAMES.slice(0, this.settings.count - 1).map(name => ({ name, isCPU: true }));
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...cpus];
-        const { hands, level, four, short, knockout } = this.settings;
-        this.startGame({ players, options: { hands, ...(four ? { holeCards: 4 } : {}), ...(short ? { shortDeck: true } : {}), ...(knockout ? { knockout } : {}) }, level });
+        const { hands, level, four, pine, short, knockout } = this.settings;
+        this.startGame({ players, options: { hands, ...(four ? { holeCards: 4 } : pine ? { holeCards: 3 } : {}), ...(short ? { shortDeck: true } : {}), ...(knockout ? { knockout } : {}) }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -239,7 +239,7 @@ export default class UI {
         choose('#knockout', 'knockout', normalizeKnockout);
         choose('#odds', 'odds', (v) => v === 'on');
         $('#variants').addEventListener('click', (event) => {
-            const key = event.target.closest('button[data-variant]')?.dataset.variant;
+            const key = event.target.closest('button[data-variant]:not(:disabled)')?.dataset.variant;
             if (!key) return;
             this.settings[key] = !this.settings[key];
             saveSettings(this.settings);
@@ -293,6 +293,15 @@ export default class UI {
         });
 
         $('#hint').addEventListener('click', () => this.showHint());
+        $('#hole-cards').addEventListener('click', (event) => {
+            const card = event.target.closest('.card[data-card]')?.dataset.card;
+            if (!card || !this.canDiscard()) return;
+            music.play('select');
+            this.pick = card;
+            this.hint = null;
+            this.renderHole();
+            this.renderActions();
+        });
         $('#hand-info').addEventListener('click', (event) => {
             if (!event.target.closest('[data-act="odds"]')) return;
             this.settings.odds = !this.settings.odds;
@@ -343,8 +352,12 @@ export default class UI {
         $('#hands-row').hidden = Boolean(this.settings.knockout); // 勝ち残り戦は、ハンド数を決めない
         segment('#level', Object.entries(LEVELS), this.settings.level);
         segment('#odds', [['on', 'あり'], ['off', 'なし']], this.settings.odds ? 'on' : 'off');
-        $('#variants').innerHTML = [['four', '手札4枚'], ['short', '短い山札']].map(([key, label]) =>
-            `<button type="button" data-variant="${key}" aria-pressed="${this.settings[key]}" class="${this.settings[key] ? 'on' : ''}">${label}</button>`).join('');
+        // 手札4枚とパイナップル（3枚）は、手札の枚数が違うので一緒に選べない
+        const blocked = { four: this.settings.pine, pine: this.settings.four };
+        $('#variants').innerHTML = [['four', '手札4枚'], ['pine', 'パイナップル'], ['short', '短い山札']].map(([key, label]) =>
+            `<button type="button" data-variant="${key}" aria-pressed="${this.settings[key]}" class="${this.settings[key] ? 'on' : ''}"${blocked[key] ? ' disabled' : ''}>${label}</button>`).join('');
+        $('#variant-note').hidden = !this.settings.four && !this.settings.pine;
+        $('#variant-note').textContent = `${this.settings.four ? 'パイナップル' : '手札4枚'}は、${this.settings.four ? '手札4枚' : 'パイナップル'}と一緒には選べません`;
     }
 
     // ---- 操作 ----
@@ -361,6 +374,12 @@ export default class UI {
         const view = this.view;
         const me = this.me();
         return !!me && this.idle() && view.phase === 'bet' && view.turn === view.you && !me.folded && !me.out;
+    }
+
+    // パイナップル：自分の捨てる札を選べるか
+    canDiscard() {
+        const me = this.me();
+        return !!me && this.idle() && this.view.phase === 'discard' && !me.folded && this.view.hand.length === 3;
     }
 
     canReady() {
@@ -404,6 +423,15 @@ export default class UI {
             this.hint = null;
             music.play('select');
             this.controller?.send({ type: 'ready' });
+            return;
+        }
+        if (type === 'discard') {
+            if (!this.canDiscard() || !this.pick) return;
+            const card = this.pick;
+            this.pick = null;
+            this.hint = null;
+            music.play('place');
+            this.controller?.send({ type: 'discard', card });
             return;
         }
         if (!this.canAct()) return;
@@ -489,6 +517,8 @@ export default class UI {
         case 'street':
             this.flipIn(event.cards.length);
             return STEP_MS.street;
+        case 'discard':
+            return event.seat === this.view.you ? STEP_MS.mine : STEP_MS.action / 2;
         case 'showdown': {
             const pot = rectOf($('#pot'));
             event.state.result?.payouts.forEach((amount, seat) => {
@@ -511,6 +541,7 @@ export default class UI {
         case 'deal': return music.play('shuffle');
         case 'action': return event.seat !== you && music.play('notify');
         case 'street': return music.play('place');
+        case 'discard': return event.seat !== you && music.play('notify');
         case 'showdown': {
             if (you === null) return music.play('notify');
             const split = event.state.result && splitResult(event.state.result, event.state.players);
@@ -538,12 +569,16 @@ export default class UI {
     }
 
     showHint() {
-        if (this.controller?.isOnline || (!this.canAct() && !this.canReady())) return;
+        if (this.controller?.isOnline || (!this.canAct() && !this.canReady() && !this.canDiscard())) return;
         const advice = advise(this.controller.game, this.view.you);
         if (!advice?.command) return;
         music.play('select');
         this.hint = { at: this.controller.game.commands.length, advice };
         if (advice.command.type === 'raise') this.setRaise(advice.command.amount);
+        if (advice.command.type === 'discard') {
+            this.pick = advice.command.card;
+            this.renderHole();
+        }
         this.sayHint(`${this.commandText(advice.command)}。${advice.note ?? ''}`);
         this.hint = { at: this.controller.game.commands.length, advice };
         this.renderActions();
@@ -559,13 +594,14 @@ export default class UI {
         case 'raise': return `${lim?.currentBet ? 'レイズ' : 'ベット'}（${command.amount}）`;
         case 'allin': return 'オールイン';
         case 'ready': return '次のハンドへ';
+        case 'discard': return `${{ S: '♠', H: '♥', D: '♦', C: '♣' }[command.card[1]]}${command.card[0] === 'T' ? '10' : command.card[0]} を捨てる`;
         default: return '';
         }
     }
 
     // おすすめの動きのボタンに .recommended を付け、理由を出す。操作したら消す
     markHint() {
-        const can = this.canAct() || this.canReady();
+        const can = this.canAct() || this.canReady() || this.canDiscard();
         $('#hint').hidden = Boolean(this.controller?.isOnline); // ヒントはローカル対戦だけ
         $('#hint').disabled = !can;
         document.querySelectorAll('.recommended').forEach(el => el.classList.remove('recommended'));
@@ -638,11 +674,12 @@ export default class UI {
         if (!this.canAct()) this.raiseTo = null;
         this.render();
         // 自分の番になったら知らせる
-        const can = this.canAct();
+        const can = this.canAct() || this.canDiscard();
         if (can && !this.couldAct) music.play('turn', { delay: 0.15 });
         this.couldAct = can;
         // 持ち時間の棒（オンライン対戦：期限があるときだけ）。同じ場面では1回だけ始める
-        const key = view.deadline === null || view.deadline === undefined ? null : `${view.handNo}:${view.phase}:${view.logCount}`;
+        // 捨てる間は、だれかが捨てても期限は変わらない
+        const key = view.deadline === null || view.deadline === undefined ? null : `${view.handNo}:${view.phase}:${view.phase === 'discard' ? '' : view.logCount}`;
         if (key !== null && view.phase !== 'end') {
             if (this.barKey !== key) this.startBar(view.phase === 'showdown' ? READY_MS : view.turnMs);
             this.barKey = key;
@@ -694,7 +731,7 @@ export default class UI {
         const hands = d.result?.hands ?? [];
         let cards = '';
         if (p.shown) cards = p.shown.map(c => cardHtml(c, { cls: `tiny ${used ? (used.has(c) ? 'use' : 'dim') : ''}` })).join('');
-        else if (p.inHand) cards = backHtml({ cls: 'tiny' }).repeat(d.holeCards ?? 2);
+        else if (p.inHand) cards = backHtml({ cls: 'tiny' }).repeat(p.cards ?? d.holeCards ?? 2);
         let status = '';
         if (d.phase !== 'bet' && d.result && hands[p.id]) status = hands[p.id].category;
         else if (p.out) status = '脱落';
@@ -705,7 +742,7 @@ export default class UI {
         const thinking = active ? '<span class="thinking" aria-label="考えています"><i></i><i></i><i></i></span>' : '';
         return `<div class="seat ${active ? 'active' : ''} ${p.folded && !p.out ? 'folded' : ''} ${p.out ? 'out' : ''} ${gain ? 'winner' : ''}" data-seat="${p.id}">
             <div class="s-head"><span class="s-name">${escapeHtml(p.name)}</span>${this.tagsHtml(d, p)}${thinking}</div>
-            <div class="s-row"><span class="s-cards ${d.holeCards === 4 ? 'four' : ''}">${cards}</span><span class="s-chips"><b>${p.chips}</b></span></div>
+            <div class="s-row"><span class="s-cards ${(p.cards ?? d.holeCards ?? 2) > 2 ? 'four' : ''}">${cards}</span><span class="s-chips"><b>${p.chips}</b></span></div>
             <div class="s-foot"><span class="s-status">${escapeHtml(status)}</span>${gain || back || bet}</div>
         </div>`;
     }
@@ -738,6 +775,7 @@ export default class UI {
     messageHtml(d) {
         const you = this.view.you;
         const name = (seat) => (seat === you ? '<b class="you">あなた</b>' : `<b>${escapeHtml(d.players[seat].name)}</b>`);
+        if (d.phase === 'discard') return `<div class="msg-title">${you !== null && d.hand.length === 3 && !d.players[you].folded ? '<b class="you">捨てる札を1枚選ぶ</b>' : 'ほかの人が捨てる札を選んでいます'}</div>`;
         if (d.phase === 'end') return `<div class="msg-title">${d.winners.map(name).join('・')}の勝ち</div>`;
         if (d.phase === 'showdown' && d.result) {
             const r = d.result;
@@ -784,13 +822,23 @@ export default class UI {
         const me = this.me() ? d.players[this.view.you] : null;
         const out = !me || me.out || hand.length < 2;
         $('#hole-cards').className = `hole-cards ${hand.length > 2 ? 'four' : ''} ${me?.folded ? 'folded' : ''}`;
+        const choosing = !out && d.phase === 'discard' && hand.length === 3 && !me.folded;
+        if (!choosing || !hand.includes(this.pick)) this.pick = null;
         $('#hole-cards').innerHTML = out ? '' : hand.map(card => cardHtml(card, { cls: used ? (used.has(card) ? 'use' : 'dim') : '' })).join('');
+        if (choosing) {
+            [...$('#hole-cards').children].forEach((el, i) => {
+                el.dataset.card = hand[i];
+                el.classList.add('choosable');
+                el.classList.toggle('picked', hand[i] === this.pick);
+            });
+        }
         if (out) {
             $('#hand-info').innerHTML = me?.out ? '<div class="hand-name muted">チップがなくなりました（観戦）</div>' : '';
             return;
         }
         const rules = handRules(d);
-        const nameText = d.board.length === 0 ? holeText(hand) : describeHand(evaluateHand(hand, d.board, rules));
+        // 3枚のまま場が開いたら（捨てる前）は、役を出さない
+        const nameText = d.board.length === 0 || (rules.pineapple && hand.length === 3) ? holeText(hand) : describeHand(evaluateHand(hand, d.board, rules));
         let equityHtml = '';
         if (this.settings.odds) {
             const opponents = d.players.filter(p => p.inHand && p.id !== this.view.you).length;
@@ -802,7 +850,7 @@ export default class UI {
             const percent = this.equity === null ? null : Math.round(this.equity * 100);
             equityHtml = percent === null ? '' : `<div class="equity" aria-label="勝つ確率の目安 ${percent}%"><span>勝つ確率の目安</span><b>${percent}%</b><span class="equity-bar"><i style="width:${percent}%"></i></span></div>`;
         }
-        $('#hand-info').innerHTML = `<div class="hand-name"><span>${d.board.length === 0 ? '手札' : 'いまの役'}</span><b>${escapeHtml(nameText)}</b></div>${equityHtml}
+        $('#hand-info').innerHTML = `<div class="hand-name"><span>${d.board.length === 0 || (rules.pineapple && hand.length === 3) ? '手札' : 'いまの役'}</span><b>${escapeHtml(nameText)}</b></div>${equityHtml}
             <button type="button" class="odds-toggle" data-act="odds" aria-pressed="${this.settings.odds}">勝つ確率の目安 ${this.settings.odds ? 'ON' : 'OFF'}</button>`;
     }
 
@@ -849,6 +897,10 @@ export default class UI {
                 $('#presets').innerHTML = presets.map(([id, text]) => `<button type="button" data-preset="${id}">${text}</button>`).join('');
                 raisePanel.hidden = false;
             }
+        } else if (view.phase === 'discard') {
+            html = this.canDiscard()
+                ? `<button class="btn primary wide" data-act="discard"${this.pick ? '' : ' disabled'}>${this.pick ? 'この札を捨てる' : '捨てる札を選んでください'}</button>`
+                : label('ほかの人を待っています');
         } else if (view.phase === 'bet') {
             html = label(d.turn === you ? 'あなたの番' : d.turn === null ? '' : `${escapeHtml(d.players[d.turn].name)}の番`);
         }
