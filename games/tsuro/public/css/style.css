@@ -319,5 +319,5 @@ dialog h2:focus-visible { outline: none; }
     .bar .icon-btn { width: 32px; }
     .status { gap: 5px; padding-left: 2px; font-size: 13px; }
     /* 1行に入らない案内は、2行まで折り返す */
-    .status span:last-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; line-height: 1.2; }
+    .status span:last-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; text-wrap: balance; word-break: auto-phrase; line-height: 1.2; }
 }
