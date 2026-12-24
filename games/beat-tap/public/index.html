@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#241f4a">
+    <title>タップビート</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="タップビート">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div class="title-bar">
+                <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><img class="portal-logo" src="js/asobiba-logo.svg" alt="" width="32" height="32"></a>
+                <div class="title-tools">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn feedback-link" href="../feedback/?game=beat-tap" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+                </div>
+            </div>
+            <h1 data-title-size="l" class="logo">タップビート</h1>
+            <p class="subtitle">曲に合わせて押すリズムゲーム</p>
+            <div class="setup">
+                <div id="song-list" class="song-list" role="radiogroup" aria-label="曲"></div>
+                <div class="field-group level-select" role="radiogroup" aria-label="難しさ">
+                    <button type="button" class="seg level-btn" role="radio" data-level="easy" aria-checked="false">やさしい</button>
+                    <button type="button" class="seg level-btn" role="radio" data-level="normal" aria-checked="true">ふつう</button>
+                    <button type="button" class="seg level-btn" role="radio" data-level="strong" aria-checked="false">むずかしい</button>
+                </div>
+                <button type="button" id="open-adjust" class="adjust-btn">音と指のずれを調整</button>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                </div>
+                <p id="record" class="record"></p>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></button>
+                <div class="info" id="info">
+                    <span id="score" class="score" aria-label="得点">0</span>
+                    <span id="song-title" class="song-title"></span>
+                </div>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="pause" class="icon-btn" aria-label="一時停止" title="一時停止"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg></button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=beat-tap" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="field" class="field" aria-label="4 つのレーン。音が線に重なったら、そのレーンを押す">
+                <canvas id="stage" class="stage" aria-hidden="true"></canvas>
+            </div>
+        </section>
+    </main>
+
+    <!-- 一時停止 -->
+    <dialog id="menu-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>一時停止</h2>
+        <p id="pause-note" class="muted note"></p>
+        <div class="buttons column">
+            <button id="resume-game" class="btn primary">再開（3 つ数えてから）</button>
+            <button id="new-game" class="btn secondary">曲の最初から</button>
+        </div>
+    </dialog>
+    <!-- 結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus>ゲーム終了</h2>
+        <p id="result-mode" class="muted note"></p>
+        <p id="result-main" class="result-score"></p>
+        <dl id="result-list" class="result-list"></dl>
+        <p id="result-best" class="best"></p>
+        <div class="buttons wrap">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- ずれの調整 -->
+    <dialog id="adjust" class="sheet">
+        <h2 tabindex="-1" autofocus>ずれの調整</h2>
+        <p id="adjust-note" class="adjust-note" role="status"></p>
+        <button type="button" id="adjust-start" class="btn secondary">拍を鳴らす</button>
+        <button type="button" id="adjust-tap" class="adjust-tap">ここを押す</button>
+        <div class="offset-row">
+            <button type="button" id="offset-down" class="btn secondary" aria-label="10 ミリ秒早める">−10</button>
+            <span id="offset-value" class="offset-value">0 ms</span>
+            <button type="button" id="offset-up" class="btn secondary" aria-label="10 ミリ秒遅らせる">+10</button>
+        </div>
+        <p class="muted note">＋にするほど、音が遅れて聞こえる端末に合います</p>
+        <div class="buttons"><button type="button" id="offset-reset" class="btn secondary">0 に戻す</button><button type="button" class="btn primary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>曲に合わせて落ちてくる音を、<strong><span data-num="lanes"></span> つのレーン</strong>でタイミングよく押します。曲の終わりに、得点とランク（S・A・B・C）が出ます。</p>
+            <div data-pic="lanes"></div>
+            <h3>判定</h3>
+            <div data-pic="judge"></div>
+            <p>ずれが小さいほど点が高くなります。はずれなければコンボがつながります。音のないところを押しても、減りません。</p>
+            <div data-pic="chord"></div>
+            <h3>ずれ</h3>
+            <div data-pic="adjust"></div>
+            <p>イヤホンやスピーカーによって、音の聞こえる時刻は少し違います。調整した値はこの端末に残ります。</p>
+            <h3>音</h3>
+            <p>iPhone は<strong>消音モード</strong>だと音が出ないことがあります。「サウンド」を切ると、曲を消して遊べます。端末が音を出せないときは、自動で<strong>音なし</strong>になります（画面の時計で進み、ずれの調整は使いません）。</p>
+            <h3>そのほか</h3>
+            <p>ほかの画面に移ると<strong>自動で一時停止</strong>します。再開は 3 つ数えてから、止めたところからです。曲の途中は保存しません。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
