@@ -1,0 +1,21 @@
+{
+  "name": "ruins-treasure",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "遺跡の宝さがし",
+    "genres": [
+      "カードゲーム"
+    ],
+    "minutes": [5, 15],
+    "weight": 1
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}
