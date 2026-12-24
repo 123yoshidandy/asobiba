@@ -1,0 +1,51 @@
+name: Auto Play
+
+# 全ゲームの自動対局を、日ごとに違う種で流し、まれに止まる・例外が出る・保存からずれる対局を見つける（scripts/auto-play.mjs）
+# 失敗の行に、同じ対局をやり直すコマンドが出る。知らせるだけで、公開は止めない
+on:
+  schedule:
+    - cron: '0 17 * * *' # 毎日 2:00（日本時間）
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: 種（空なら今日の日付）
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          install: 'true'
+      - name: Play
+        env:
+          SEED: ${{ inputs.seed }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          options=(--games 2 --seconds 20 --shard "$SHARD/6" --out auto-play)
+          if [ -n "$SEED" ]; then
+            if ! [[ "$SEED" =~ ^[0-9]{1,9}$ ]]; then echo "::error::種は数字だけ"; exit 1; fi
+            options+=(--seed "$SEED")
+          fi
+          set -o pipefail
+          node scripts/auto-play.mjs "${options[@]}" | tee result.txt || status=$?
+          cat result.txt >> "$GITHUB_STEP_SUMMARY"
+          exit "${status:-0}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: auto-play-${{ matrix.shard }}
+          path: auto-play/
+          retention-days: 14
+          if-no-files-found: ignore
