@@ -6,6 +6,12 @@
         "test": "vitest run",
         "test:watch": "vitest"
     },
+    "dependencies": {
+        "netplay-kit": "*"
+    },
+    "devDependencies": {
+        "test-kit": "*"
+    },
     "portal": {
         "original": "Penalty Shootout",
         "aliases": [
@@ -18,7 +24,8 @@
             "スポーツ"
         ],
         "players": [
-            1
+            1,
+            2
         ],
         "minutes": [
             2,
@@ -28,8 +35,6 @@
     },
     "standards": {
         "skip": {
-            "online": "CPU との対戦だけを用意する（オンライン対戦は作らない）",
-            "game-definition": "オンライン対戦を持たない",
             "undo": "読み合いの勝負で、戻すと相手の手が分かってしまう",
             "hint": "読み合いが遊びの中心で、おすすめを出すと勝負にならない"
         }
