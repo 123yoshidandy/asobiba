@@ -14,5 +14,6 @@
 #screen-title .title-bar .title-tools > * { min-width: 44px; min-height: 44px; }
 @media (max-height: 500px) { #screen-title :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn) { width: 200px; } }
 
-/* 盤の種類は5つあるので、360px の幅でも欠けないように詰める */
-#variant button { padding: 0 2px; font-size: 13px; }
+/* 盤の種類は7つあるので、360px の幅では2段に折る */
+#variant { flex-wrap: wrap; border-radius: 16px; }
+#variant button { flex: 1 0 25%; padding: 0 2px; font-size: 13px; }
