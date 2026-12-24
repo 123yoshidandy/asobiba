@@ -304,6 +304,6 @@ dialog h2:focus-visible { outline: none; }
 
 /* 狭い縦画面では、上の帯のボタンを詰めて、番の表示を切らさない */
 @media (max-width: 440px) {
-    .bar { gap: 4px; }
-    .bar .icon-btn { width: 32px; }
+    .bar { gap: 3px; }
+    .bar .icon-btn { width: 30px; }
 }
