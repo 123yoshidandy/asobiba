@@ -25,6 +25,7 @@ test('配りは解けて、同じシードから同じ配り', () => {
 });
 
 test('動かせる手がないことが分かる', () => {
-    expect(hasMove({ ranks: 8 }, startBoard({ ranks: 8, columns: [[3], [5]], down: [0, 0] }))).toBe(false);
+    // A と 2 が伏せ札の下にあり、表の2枚は同じ色（問題にない札は、組札に積んだ扱いになる）
+    expect(hasMove({ ranks: 8 }, startBoard({ ranks: 8, columns: [[0, 3], [1, 5]], down: [1, 1] }))).toBe(false);
     expect(hasMove({ ranks: 8 }, startBoard({ ranks: 8, columns: [[0], [5]], down: [0, 0] }))).toBe(true);
 });
