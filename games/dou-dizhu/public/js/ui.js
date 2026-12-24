@@ -22,7 +22,7 @@ import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } fro
 import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, backHtml } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
-import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
 import * as Motion from './motion/motion.js';
 
 const GAME = 'dou-dizhu';
@@ -175,7 +175,7 @@ export default class UI {
         });
         choose('#level', 'data-level', (b) => { this.settings.level = normalizeLevel(b.dataset.level); });
         choose('#rounds', 'data-rounds', (b) => { this.settings.rounds = normalizeRounds(b.dataset.rounds); });
-        $('#start').addEventListener('click', () => this.newGame());
+        guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();

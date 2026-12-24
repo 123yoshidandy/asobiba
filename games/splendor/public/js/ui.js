@@ -16,7 +16,7 @@ import { captureAnchors, playEvents } from './animator.js';
 import { renderHelpPictures as renderHelpScenes } from './help-pictures.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
 
 const SETTINGS_KEY = 'splendor.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
@@ -193,7 +193,7 @@ export default class UI {
             saveSettings(this.settings);
             this.renderCountSelect();
         });
-        $('#start').addEventListener('click', () => this.newGame());
+        guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();

@@ -28,7 +28,7 @@ import {
 import {
     pickSquare, chosenSquare, tapCell, treasureShare, decidingPlace, stakes, warSides, announceLines
 } from './choices.js';
-import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'tigris-euphrates.settings';
@@ -171,7 +171,7 @@ export default class UI {
         });
         segment('#player-count', 'data-count', (v) => { this.settings.count = Number(v); });
         segment('#cpu-level', 'data-level', (v) => { this.settings.level = v; });
-        $('#start').addEventListener('click', () => this.newGame());
+        guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();

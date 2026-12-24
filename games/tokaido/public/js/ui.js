@@ -24,7 +24,7 @@ import {
     symbolsSvg, icon, SPACE_COLORS, spaceBadge, souvenirCard, mealCard, encounterCard, panoramaCard, springCard, travelerCard, titleArtSvg
 } from './art.js';
 import { ownEffectText, recentLogs, stopReason, mealReason, donationText, tieText } from './notes.js';
-import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'tokaido.settings';
@@ -180,7 +180,7 @@ export default class UI {
             saveSettings(this.settings);
             this.renderSetup();
         });
-        $('#start').addEventListener('click', () => this.newGame());
+        guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();

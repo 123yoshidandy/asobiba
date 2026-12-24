@@ -16,7 +16,7 @@ import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, cardBackHtml, icon, CARD_TEXT, cardName } from './art.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'sea-salt-paper.settings';
@@ -203,7 +203,7 @@ export default class UI {
             saveSettings(this.settings);
             this.renderSetup();
         });
-        $('#start').addEventListener('click', () => this.newGame());
+        guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);

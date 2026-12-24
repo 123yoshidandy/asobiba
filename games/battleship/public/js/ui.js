@@ -18,7 +18,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
-import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
 
 const GAME = 'battleship';
 const SETTINGS_KEY = 'battleship.settings';
@@ -102,7 +102,7 @@ export default class UI {
             this.settings.chain = e.target.checked;
             saveSettings(this.settings);
         });
-        $('start').addEventListener('click', () => this.startNew());
+        guardStart($('start'), peekSavedGame, () => this.startNew());
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (!saved) {

@@ -20,7 +20,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { currentUser, recordResult } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
 import { createSeed } from './random.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
@@ -148,7 +148,7 @@ export default class UI {
             saveSettings(this.settings);
             this.renderTitle();
         });
-        $('start').addEventListener('click', () => this.start());
+        guardStart($('start'), peekSavedGame, () => this.start());
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startWith(saved);

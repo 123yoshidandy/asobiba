@@ -59,7 +59,7 @@
 | 11 | feedback | 要望・不具合の報告 | 画面の流れ | 必須 | タイトル画面とプレイ中の両方に、要望・不具合のページ（`/feedback/`。GitHub のアカウントなしで送れる。docs/feedback.md）を開くリンクがある（押すと、ゲームの上のダイアログで開く。docs/feedback.md）。`?game=<フォルダ名>` でゲームを伝える。mine-blocks のように JS から開く形もよい。タイトルでは、上部バー右の `.title-tools` の末尾に置く | HTML・JS に `../feedback/?game=<フォルダ名>` があり、タイトルの `.portal-link` と同じ画面（HTML なら section・main の中、JS で作るなら前後の近く）にも feedback のリンク（`feedback-link`・`id="topFeedback"`）がある。`.portal-link` がないゲームは、リンクがあればよい |
 | 12 | home | タイトルへ戻る | 画面の流れ | 必須 | プレイ中からタイトル画面へ戻れる | `id="home…"`・aria-label の「ホーム」「タイトル」「メニュー」・「ホームに戻る」「タイトルへ」など。**要統一** |
 | 13 | result | 結果と「もう一度」 | 画面の流れ | 推奨 | 終局で結果を出し、同じ設定で再戦できる | 「もう一度」「再戦」「新しい対局」などの文言 |
-| 14 | resume | 続きから | 遊び | 必須 | 途中経過を保存し、タイトル画面から「続きから」で再開できる。保存があるときは「続きから」を主ボタンにして大きく先に置き、始めるボタンは控えめにする（CSS の resume-first。見た目だけで、id と押したときの動きは変えない） | 「続きから」の文言 |
+| 14 | resume | 続きから | 遊び | 必須 | 途中経過を保存し、タイトル画面から「続きから」で再開できる。保存があるときは「続きから」を主ボタンにして大きく先に置き、始めるボタンは控えめにする（CSS の resume-first。見た目だけで、id と押したときの動きは変えない）。人が動かした遊びかけがあるときの開始は、2回押しにする（packages/storage の guardStart） | 「続きから」の文言 |
 | 15 | bgm | BGM と効果音 | 音 | 必須 | 共通の音のエンジンの写し（`js/sound/engine.js`・`engine.mjs`）と、ゲームの曲（`js/sound/bgm.js`）があり、`Sound.createPlayer` で鳴らす | `<公開>/js/sound/` の `engine.(m)js` と `bgm.js`、ゲームのコード（`js/sound/` の外）の `createPlayer(`。写しが元と同じかは check-games.mjs が見る |
 | 16 | sound-toggle | 音の ON/OFF | 音 | 必須 | 画面に、BGM と効果音をまとめて ON/OFF する「サウンド」のボタンがあり、設定を保存する。タイトルでは、上部バー右の `.title-tools` の中（遊び方の次）に置く | `class="sound-toggle"`（HTML と JS。移す途中は前の `bgm-toggle` も認める）。独自の音（`js/sound.js`）のゲームは、「BGM」「効果音」の切り替え（`aria-pressed` など）。**要統一** |
 | 17 | cpu | CPU 対戦 | 遊び | ゲームによる | 人が足りなくても CPU と遊べる | `js/` の下の `cpu*.js` の有無 |

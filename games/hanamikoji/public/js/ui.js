@@ -19,7 +19,7 @@ import { symbolsSvg, cardHtml, cardBackHtml, geishaHtml, chipHtml, actionTokenHt
 import * as Motion from './motion/motion.js';
 import { captureAnchors, playEvents } from './animator.js';
 import { lastPick, favorNote } from './game-view.js';
-import { notifyBrokenSave } from './safe-storage.js';
+import { notifyBrokenSave, guardStart } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const CPU_NAME = 'CPU1';
@@ -152,7 +152,7 @@ export default class UI {
     // ---- 固定の部品 ----
 
     bindStatic() {
-        $('#start').addEventListener('click', () => this.newGame());
+        guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();

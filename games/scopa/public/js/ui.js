@@ -20,7 +20,7 @@ import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, suitIcon, cardHtml } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
-import { notifyBrokenSave } from './safe-storage.js';
+import { notifyBrokenSave, guardStart } from './safe-storage.js';
 
 const GAME = 'scopa';
 const SETTINGS_KEY = 'scopa.settings';
@@ -178,7 +178,7 @@ export default class UI {
         choose('#count', 'data-count', (b) => { this.settings.count = clampCount(b.dataset.count); });
         choose('#level', 'data-level', (b) => { this.settings.level = normalizeLevel(b.dataset.level); });
         choose('#target', 'data-target', (b) => { this.settings.target = normalizeTarget(b.dataset.target); });
-        $('#start').addEventListener('click', () => this.newGame());
+        guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();

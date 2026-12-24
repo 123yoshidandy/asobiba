@@ -19,7 +19,7 @@ import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } fro
 import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, backHtml } from './art.js';
 import * as Motion from './motion/motion.js';
-import { notifyBrokenSave } from './safe-storage.js';
+import { notifyBrokenSave, guardStart } from './safe-storage.js';
 
 const GAME = 'beggar-my-neighbour';
 const SETTINGS_KEY = 'beggar-my-neighbour.settings';
@@ -197,7 +197,7 @@ export default class UI {
         });
         choose('#count', 'count', normalizeCount);
         choose('#pace', 'pace', normalizePace);
-        $('#start').addEventListener('click', () => this.newGame());
+        guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();

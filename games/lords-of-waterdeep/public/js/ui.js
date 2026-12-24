@@ -20,7 +20,7 @@ import { snapshot, animateDiff, flyIn } from './anim.js';
 // 自分の操作の効果音（依頼を果たしたら gain）
 const COMMAND_SOUNDS = { place: 'place', pick: 'gain', quest: 'draw', buy: 'pay', intrigue: 'place', opponent: 'select', option: 'select', target: 'select' };
 import { helpHtml, titleArtHtml } from './help.js';
-import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
 import { createSeed } from './random.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
@@ -288,7 +288,7 @@ export default class UI {
             saveSettings(this.settings);
             this.renderSetup();
         });
-        $('#start').addEventListener('click', () => this.newGame());
+        guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();

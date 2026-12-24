@@ -17,7 +17,7 @@ import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import * as Motion from './motion/motion.js';
 import { symbolsSvg, dieHtml, hiddenDie, faceSvg, cupSvg, titleArtSvg } from './art.js';
 import { pic } from './help-pictures.js';
-import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const GAME = 'bluff';
@@ -159,7 +159,7 @@ export default class UI {
         segment('#cpu-level', 'data-level', v => { this.settings.level = v; });
         segment('#opt-reroll', 'data-reroll', v => { this.settings.reroll = v === 'on'; });
         segment('#opt-loss', 'data-loss', v => { this.settings.lossOne = v === 'one'; });
-        $('#start').addEventListener('click', () => this.newGame());
+        guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();

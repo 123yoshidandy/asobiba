@@ -20,7 +20,7 @@ import { symbolsSvg, cardHtml, backHtml } from './art.js';
 import { boardHtml, renderPegs, renderBoardNames } from './board.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
-import { notifyBrokenSave } from './safe-storage.js';
+import { notifyBrokenSave, guardStart } from './safe-storage.js';
 
 const GAME = 'cribbage';
 const SETTINGS_KEY = 'cribbage.settings';
@@ -189,7 +189,7 @@ export default class UI {
         choose('#opponent', 'data-opponent', (b) => { this.settings.opponent = normalizeOpponent(b.dataset.opponent); });
         choose('#level', 'data-level', (b) => { this.settings.level = normalizeLevel(b.dataset.level); });
         choose('#target', 'data-target', (b) => { this.settings.target = normalizeTarget(b.dataset.target); });
-        $('#start').addEventListener('click', () => this.newGame());
+        guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();

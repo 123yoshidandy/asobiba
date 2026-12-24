@@ -18,7 +18,7 @@ import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } fro
 import { renderHelpPictures } from './help-pictures.js';
 import { tileHtml, backHtml } from './art.js';
 import { createWork, cloneWork, isChanged, moveTiles, valuesOf, freshPoints, setProblem } from './work.js';
-import { notifyBrokenSave } from './safe-storage.js';
+import { notifyBrokenSave, guardStart } from './safe-storage.js';
 
 const GAME = 'tile-rummy';
 const SETTINGS_KEY = 'tile-rummy.settings';
@@ -176,7 +176,7 @@ export default class UI {
         });
         choose('#count', 'data-count', (b) => { this.settings.count = normalizeCount(b.dataset.count); });
         choose('#level', 'data-level', (b) => { this.settings.level = normalizeLevel(b.dataset.level); });
-        $('#start').addEventListener('click', () => this.newGame());
+        guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();

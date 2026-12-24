@@ -20,7 +20,7 @@ import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { snapshot, animateDiff, flyIn } from './anim.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
-import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const GAME = 'concordia';
@@ -124,7 +124,7 @@ export default class UI {
             setSeg(level, 'level', this.settings.level);
             saveSettings(this.settings);
         });
-        $('start').addEventListener('click', () => this.startGame());
+        guardStart($('start'), peekSavedGame, () => this.startGame());
         $('online-button').addEventListener('click', () => this.online.open());
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();

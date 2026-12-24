@@ -21,7 +21,7 @@ import { renderHelpPictures as renderScenes } from './help-pictures.js';
 import { symbolsSvg, cardHtml, backHtml } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
 
 const GAME = 'koi-koi';
 const SETTINGS_KEY = 'koi-koi.settings';
@@ -210,7 +210,7 @@ export default class UI {
         choose('#level', 'level');
         choose('#rounds', 'rounds', Number);
         choose('#sake', 'sake');
-        $('#start').addEventListener('click', () => this.newGame());
+        guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();

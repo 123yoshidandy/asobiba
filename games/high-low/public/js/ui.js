@@ -17,7 +17,7 @@ import { loadStats, saveStats, recordSolo } from './stats.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, backHtml, rankStripHtml, heartsHtml } from './art.js';
 import * as Motion from './motion/motion.js';
-import { notifyBrokenSave } from './safe-storage.js';
+import { notifyBrokenSave, guardStart } from './safe-storage.js';
 
 const GAME = 'high-low';
 const SETTINGS_KEY = 'high-low.settings';
@@ -191,7 +191,7 @@ export default class UI {
         choose('#count', 'count', normalizeCount);
         choose('#rival', 'rival', normalizeRival);
         choose('#level', 'level', normalizeLevel);
-        $('#start').addEventListener('click', () => this.newGame());
+        guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();

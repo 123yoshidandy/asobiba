@@ -18,7 +18,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
 
 const SETTINGS_KEY = 'backgammon.settings';
 const STEP_MS = 340;
@@ -127,7 +127,7 @@ export default class UI {
         seg('level', b => { this.settings.level = b.dataset.level; });
         seg('match', b => { this.settings.matchLength = Number(b.dataset.match); });
         seg('cube', b => { this.settings.cube = b.dataset.cube === 'on'; });
-        $('start').addEventListener('click', () => this.startNew());
+        guardStart($('start'), peekSavedGame, () => this.startNew());
         $('online-button').addEventListener('click', () => this.online.open());
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();

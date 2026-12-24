@@ -23,7 +23,7 @@ import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, backHtml, suitIcon, SUIT_NAMES } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
-import { notifyBrokenSave } from './safe-storage.js';
+import { notifyBrokenSave, guardStart } from './safe-storage.js';
 
 const GAME = 'durak';
 const SETTINGS_KEY = 'durak.settings';
@@ -196,7 +196,7 @@ export default class UI {
         choose('#level', 'level', normalizeLevel);
         choose('#count', 'count', clampCount);
         choose('#transfer', 'transfer', normalizeTransfer);
-        $('#start').addEventListener('click', () => this.newGame());
+        guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();

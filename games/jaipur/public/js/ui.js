@@ -19,7 +19,7 @@ import { symbolsSvg, icon, cardHtml, cardBackHtml, tokenHtml, sealHtml } from '.
 import { renderHelpPictures as renderHelpScenes } from './help-pictures.js';
 import { captureAnchors, playEvents } from './animator.js';
 import * as Motion from './motion/motion.js';
-import { notifyBrokenSave } from './safe-storage.js';
+import { notifyBrokenSave, guardStart } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const CPU_NAME = 'CPU1';
@@ -170,7 +170,7 @@ export default class UI {
             this.renderLevel();
         });
         this.renderLevel();
-        $('#start').addEventListener('click', () => this.newGame());
+        guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();

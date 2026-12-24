@@ -20,7 +20,7 @@ import { tableHtml } from './table-view.js';
 import { statsHtml, numberFacts } from './stats-view.js';
 import Wheel, { SPIN_MS } from './wheel-view.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
 
 const GAME = 'roulette';
 const SETTINGS_KEY = 'roulette.settings';
@@ -193,7 +193,7 @@ export default class UI {
         choose('#cpus', 'cpus', Number);
         choose('#level', 'level', normalizeLevel);
         choose('#rounds', 'rounds', Number);
-        $('#start').addEventListener('click', () => this.newGame());
+        guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
