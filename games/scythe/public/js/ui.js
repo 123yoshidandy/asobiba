@@ -23,7 +23,7 @@ import * as PieceMotion from './piece-motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
-import { loadJson, saveJson, notifyBrokenSave, saveStartSettings, loadStartSettings } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 // 自分の操作の音（書いていない行動は place）
@@ -124,7 +124,7 @@ export default class UI {
     bindStatic() {
         $('#count-down').addEventListener('click', () => this.changeCount(-1));
         $('#count-up').addEventListener('click', () => this.changeCount(1));
-        $('#start').addEventListener('click', () => this.start(false));
+        guardStart($('#start'), peekSavedGame, () => this.start(false));
         $('#resume').addEventListener('click', () => this.start(true));
         // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
         $('#home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle()));

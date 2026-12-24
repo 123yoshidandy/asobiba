@@ -7,7 +7,7 @@ import LocalGameController, { CPU_STEP_DELAY_MS } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import Game, { MIN_PLAYERS, MAX_PLAYERS, storeRemaining } from './game.js';
-import { createSaveSlot, notifyBrokenSave, saveStartSettings, loadStartSettings } from './safe-storage.js';
+import { createSaveSlot, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { GOODS, GOOD_NAMES, ROLE_NAMES, ROLE_TEXT, BUILDINGS, buildingOf, CITY_SPACES } from './data.js';
 import { barrel, coin, vpIcon, colonistIcon, roleIcon, titleArt, describeEvent, GOOD_COLORS, TILE_NAMES, TILE_SHORT, END_REASONS, END_SHORT } from './art.js';
 import { arrangeColonists, normalizeLevel } from './cpu-player.js';
@@ -657,7 +657,7 @@ function setup() {
     });
     segment('player-count', d => { settings.count = Number(d.count); });
     segment('cpu-level', d => { settings.level = d.level; });
-    $('start').addEventListener('click', () => startGame(newSetup()));
+    guardStart($('start'), () => saveSlot.peek(), () => startGame(newSetup()));
     $('resume').addEventListener('click', () => {
         const saved = saveSlot.load();
         if (saved) return startGame(saved);

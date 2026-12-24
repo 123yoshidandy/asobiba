@@ -238,6 +238,10 @@ dialog::backdrop { background: rgba(10, 25, 35, .6); }
 .score-table tr.me td { background: #f8d8cf; }
 
 /* ---------- 低い縦画面 ---------- */
+/* 途中の対局があるときだけ、何が残るかを出す */
+.save-note { display: none; max-width: 330px; margin: 0 auto; color: var(--muted); font-size: 12px; line-height: 1.5; text-align: center; }
+.buttons:has(#resume:not([hidden])) + .save-note { display: block; }
+
 @media (max-height: 600px) and (orientation: portrait) {
     .tile { height: 25px; }
     .bld { min-height: 33px; }

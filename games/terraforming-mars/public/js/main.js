@@ -5,7 +5,7 @@
 
 import LocalGameController, { CPU_STEP_DELAY_MS } from './game-controller.js';
 import Game, { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
-import { createSaveSlot, notifyBrokenSave, saveStartSettings, loadStartSettings } from './safe-storage.js';
+import { createSaveSlot, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cardOf } from './cards.js';
 import { STANDARD_PROJECTS, MILESTONES, AWARDS, MILESTONE_COST, AWARD_COSTS, RESOURCES, TEMPERATURE, OXYGEN, OCEANS, TAG_NAMES } from './data.js';
 import { boardSvg, tileName, effectLines, actionLines, reqText, vpText, tagsText, TYPE_NAMES, RES_SHORT, RES_COLORS, PLAYER_COLORS, RESOURCE_KIND, ONGOING_TEXT, describeEvent } from './art.js';
@@ -717,7 +717,7 @@ function setup() {
     });
     segment('player-count', d => { settings.count = Number(d.count); });
     segment('cpu-level', d => { settings.level = d.level; });
-    $('start').addEventListener('click', () => startGame(newSetup()));
+    guardStart($('start'), () => saveSlot.peek(), () => startGame(newSetup()));
     $('online-button').addEventListener('click', () => online.open());
     $('resume').addEventListener('click', () => {
         const saved = saveSlot.load();

@@ -159,6 +159,10 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .mine .none { color: var(--muted); font-size: 12px; }
 
 /* 横持ち・PC：地図を左、欄を右 */
+/* 途中の対局があるときだけ、何が残るかを出す */
+.save-note { display: none; max-width: 330px; margin: 0 auto; color: var(--muted); font-size: 12px; line-height: 1.5; text-align: center; }
+.buttons:has(#resume:not([hidden])) + .save-note { display: block; }
+
 @media (orientation: landscape) and (min-width: 600px) {
     #screen-game { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: 34px auto minmax(0, 1fr); grid-template-areas: "bar bar" "map players" "map panel"; gap: 5px 8px; }
     .bar { grid-area: bar; }
