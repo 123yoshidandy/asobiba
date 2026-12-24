@@ -38,3 +38,20 @@ describe('結果の窓が出る前に離れたときの、勝敗の記録', () =
         expect(queued()).toEqual([]);
     });
 });
+
+describe('待った', () => {
+    it('取り消した結果の記録を、次の結果の窓に持ち越さない', () => {
+        vi.stubGlobal('document', { querySelector: () => ({ close() {} }) });
+        const ui = Object.create(UI.prototype);
+        Object.assign(ui, {
+            controller: { isOnline: false, undo: () => true },
+            lastRecord: { bestStreak: true },
+            resultTimer: null,
+            clearTimers: () => {},
+            begin: () => {}
+        });
+        ui.undo();
+        expect(ui.lastRecord).toBeNull();
+        vi.unstubAllGlobals();
+    });
+});

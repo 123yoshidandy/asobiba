@@ -145,6 +145,7 @@ export default class UI {
         if (this.controller?.isOnline || !this.controller?.undo()) return;
         this.resultTimer?.();
         this.resultTimer = null;
+        this.lastRecord = null;   // 取り消した結果の記録（連勝など）を、次の結果の窓に出さない
         this.clearTimers();
         $('#result').close();
         this.begin(this.controller);
