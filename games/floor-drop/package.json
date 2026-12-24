@@ -1,5 +1,6 @@
 {
   "name": "floor-drop",
+  "lineKit": ["game.js", "cpu-player.js"],
   "private": true,
   "type": "module",
   "scripts": {

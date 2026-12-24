@@ -1,5 +1,6 @@
 {
   "name": "tower-link",
+  "lineKit": ["engine.js", "cpu-player.js"],
   "private": true,
   "type": "module",
   "scripts": {
