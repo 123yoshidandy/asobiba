@@ -12,6 +12,7 @@ import { evaluateWin } from './scoring.js';
 
 // seat：見る人の席（null なら観戦者）。since：このログの数より後だけを送る
 export function createGameView(game, seat, { since = 0, events = true } = {}) {
+    if (game.seventeen) return game.viewFor(seat ?? null, { since, events });
     const h = game.h;
     const me = seat ?? null;
     const view = {

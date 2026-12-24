@@ -13,6 +13,8 @@
  * 透ける牌（options.clear。指定がなければ、ふつうの牌）
  * - 同じ牌の4枚のうち3枚が透けていて、ほかの人の手牌と山の並びが見える（何が見えるかは game-view.js）。役と点は変わらない
  *
+ * 17歩（options.seventeen。2人）は seventeen.js。このクラスを new すると、そちらを返す
+ *
  * 3人打ち（options.sanma。4人打ちは記録に入れない）
  * - 萬子の2〜8を使わない108枚。王牌は18枚（嶺上牌8・ドラ表示5・裏5）。チーはない
  * - 北は抜きドラ：自分の番に「抜き」（操作 nuki）で脇に置き、嶺上牌を1枚ツモる。抜いた北は1枚1翻（嶺上開花は付かない）。鳴きと同じく一発などが消える
@@ -25,6 +27,7 @@ import { createSeed, createRandom, shuffle } from './random.js';
 import { kindOf, toCounts, isWind, suitOf, TILE_COUNT, YAOCHU_KINDS, isRed, SANMA_ABSENT, NORTH } from './tiles.js';
 import { shanten, waitsOf } from './shanten.js';
 import { evaluateWin, payments } from './scoring.js';
+import Seventeen from './seventeen.js';
 
 export const PLAYER_COUNT = 4;
 export const START_SCORE = 25000;
@@ -44,7 +47,8 @@ const ROUND_NAMES = ['東', '南', '西', '北'];
 // 操作の種類ごとに、記録する項目
 export const COMMAND_FIELDS = {
     discard: ['tile', 'riichi'], tsumo: [], kan: ['kind'], kyuushu: [],
-    ron: [], pon: ['tiles'], chi: ['tiles'], minkan: [], pass: [], next: [], nuki: []
+    ron: [], pon: ['tiles'], chi: ['tiles'], minkan: [], pass: [], next: [], nuki: [],
+    select: ['tiles']   // 17歩（seventeen.js）
 };
 const TURN_COMMANDS = ['discard', 'tsumo', 'kan', 'kyuushu', 'nuki'];
 const CALL_COMMANDS = ['ron', 'pon', 'chi', 'minkan', 'pass'];
@@ -58,6 +62,8 @@ export const roundName = (round) => `${ROUND_NAMES[round.wind]}${round.kyoku + 1
 export default class Game {
     // players: [{ name, isCPU }] を4人（sanma なら3人）。options: { seed, length: 'east' | 'south', sanma, level: CPU の強さ 'easy' | 'normal' | 'strong'（ルールには関わらない） }
     constructor(players, options = {}) {
+        // 17歩（2人）は別の進行。保存の形と操作の呼び方は同じ
+        if (options.seventeen) return new Seventeen(players, options);
         this.sanma = options.sanma === true;
         this.clear = options.clear === true;
         this.seats = this.sanma ? SANMA_PLAYERS : PLAYER_COUNT;

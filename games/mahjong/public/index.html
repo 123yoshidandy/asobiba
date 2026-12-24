@@ -40,6 +40,7 @@
                     <div class="segment" id="count" role="radiogroup" aria-label="人数">
                         <button data-count="4" role="radio">4人</button>
                         <button data-count="3" role="radio">3人</button>
+                        <button data-count="2" role="radio">17歩（2人）</button>
                     </div>
                     <div class="segment" id="length" role="radiogroup" aria-label="対局の長さ">
                         <button data-length="east" role="radio">東風戦</button>
@@ -49,6 +50,7 @@
                         <button data-tiles="normal" role="radio">ふつうの牌</button>
                         <button data-tiles="clear" role="radio">透ける牌</button>
                     </div>
+                    <p id="tiles-note" class="tile-note" hidden>17歩は透ける牌なし（相手の手を隠す勝負です）</p>
                     <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ">
                         <button data-level="easy" role="radio">やさしい</button>
                         <button data-level="normal" role="radio">ふつう</button>
@@ -107,6 +109,7 @@
             <div id="mine" class="mine"></div>
             <div id="actions" class="actions"></div>
             <div id="hand" class="hand"></div>
+            <div id="seventeen" class="seventeen" hidden></div>
         </section>
 
         <!-- 局の結果・終局 -->
