@@ -26,6 +26,7 @@ export default class LocalGameController {
             ? Game.replay(this.setup.players, { level: this.setup.level, seed: this.setup.seed }, setup.commands)
             : new Game(this.setup.players, { level: this.setup.level, seed: this.setup.seed });
         this.setup.level = this.game.level;
+        this.savedLevel = setup.level;   // 前の版の保存には無いことがある
         this.memo = Array.isArray(setup.memo) ? setup.memo : [];
         this.persist();
     }
@@ -41,6 +42,11 @@ export default class LocalGameController {
     }
 
     get isOnline() { return false; }
+
+    // 「もう一度」の設定：今の対局と同じ人と難しさ（保存に難しさが無かったときは fallbackLevel）
+    rematchSetup(fallbackLevel) {
+        return { players: this.setup.players.map(p => ({ name: p.name })), level: this.savedLevel ? this.setup.level : fallbackLevel };
+    }
 
     // 今操作する席の見え方（1台で2人が交代で遊ぶので、見る人は操作する席）
     getView() {
