@@ -5,7 +5,7 @@
 
 import LocalGameController from './game-controller.js';
 import Game, { normalizeLevel } from './game.js';
-import { createSaveSlot, notifyBrokenSave, saveStartSettings, loadStartSettings } from './safe-storage.js';
+import { createSaveSlot, notifyBrokenSave, saveStartSettings, loadStartSettings, guardStart } from './safe-storage.js';
 import { createSeed } from './random.js';
 import { helpMarkup } from './help.js';
 import { music } from './music.js';
@@ -765,7 +765,7 @@ function setup() {
     segment('role-select', d => { settings.role = Number(d.role); });
     segment('airport-select', d => { settings.airport = d.airport; });
     segment('level-select', d => { settings.level = d.level; });
-    $('start').addEventListener('click', () => startGame(newSetup()));
+    guardStart($('start'), saveSlot.peek, () => startGame(newSetup()));
     $('resume').addEventListener('click', () => {
         const saved = saveSlot.load();
         if (saved) return startGame(saved);

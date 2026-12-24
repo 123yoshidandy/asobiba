@@ -15,7 +15,7 @@ import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-st
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
-import { notifyBrokenSave } from './safe-storage.js';
+import { notifyBrokenSave, guardStart } from './safe-storage.js';
 
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 const humanName = () => currentUser() || 'あなた';
@@ -622,7 +622,7 @@ function init() {
     bindSegmented('#cpu-count', data => { app.settings.cpus = Number(data.count); });
     bindSegmented('#level-select', data => { app.settings.level = data.level; });
     bindSegmented('#speed-select', data => { app.settings.speed = data.speed; });
-    $('#start').addEventListener('click', () => startGame(newSetup()));
+    guardStart($('#start'), () => LocalGameController.peekSaved(), () => startGame(newSetup()));
     $('#resume').addEventListener('click', () => {
         const saved = LocalGameController.loadSaved();
         if (saved) startGame(saved);
