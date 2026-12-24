@@ -170,7 +170,7 @@ describe.skipIf(!chrome)('書き出して測る', () => {
     it('measure --common が、すべての効果音で決まりに合う（終了コード 0）', () => {
         const result = spawnSync(process.execPath, ['tools/measure.mjs', '--common'], { cwd: ROOT, encoding: 'utf8' });
         expect(result.stdout + result.stderr).not.toMatch(/決まりに合いません/);
-        expect(result.status).toBe(0);
+        expect(result.status, result.stdout + result.stderr).toBe(0); // 落ちたときに、道具の出力で理由が分かるようにする
         NAMES.forEach(id => expect(result.stdout).toContain(`common/${id} `));
     }, 120000);
 });

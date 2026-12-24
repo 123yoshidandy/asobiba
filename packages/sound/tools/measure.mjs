@@ -281,8 +281,8 @@ function analysisCode() {
 
 async function main(argv) {
     const args = parseArgs(argv);
-    // ポートは Chrome に選ばせる。曲の書き出しは長くかかるので、要求の時間の上限は付けない
-    const chrome = await launchChrome({ port: 0, launchTimeout: 15000, timeoutMs: 0, args: ['--autoplay-policy=no-user-gesture-required'] });
+    // ポートは Chrome に選ばせる。曲の書き出しは長くかかるので、要求の時間の上限は付けない。混んだマシンでは起動に15秒を超えることがあるので、長めに待つ
+    const chrome = await launchChrome({ port: 0, launchTimeout: 60000, timeoutMs: 0, args: ['--autoplay-policy=no-user-gesture-required'] });
     const errors = [];
     try {
         const page = await chrome.openPage('about:blank', {
