@@ -1,0 +1,18 @@
+/**
+ * 端末への保存（localStorage）。使えない・壊れているときは、何も保存されていないものとして動く
+ *   tower-road.stats     記録（stats.js）
+ *   tower-road.settings  設定（面・難しさ・速さ）
+ *   tower-road.save      途中のゲーム（game.js の状態をそのまま）
+ *   tower-road.sound     音の ON/OFF（music.js）
+ */
+
+import { loadJson, saveJson, removeItem } from './safe-storage.js';
+
+const PREFIX = 'tower-road.';
+
+export const load = (name) => loadJson(PREFIX + name, null);
+
+export function save(name, value) {
+    if (value === null || value === undefined) removeItem(PREFIX + name);
+    else saveJson(PREFIX + name, value);
+}
