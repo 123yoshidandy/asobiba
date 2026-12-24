@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { createGameView } from '../public/js/game-view.js';
+import { createGameView, movesSince } from '../public/js/game-view.js';
 import { CORNERS, CELLS, SEAT_CORNERS, holeAt } from '../public/js/rules.js';
 import { runCpuStep } from '../public/js/cpu-player.js';
 import { createRandom } from '../public/js/random.js';
@@ -134,6 +134,23 @@ describe('勝ち', () => {
         expect(game.current).toBe(2);
         expect(game.logs.some(l => l.includes('番を飛ばす'))).toBe(true);
         expect(game.events.some(e => e.type === 'pass' && e.seat === 1)).toBe(true);
+    });
+});
+
+describe('居座りの勝ちの設定', () => {
+    it('blockedWin は保存と再現に残る。設定のない対局には入らない', () => {
+        const game = newGame([false, false], { blockedWin: true });
+        expect(Game.replay(game.persist().players, game.persist().options, []).options.blockedWin).toBe(true);
+        expect(newGame([false, false]).options.blockedWin).toBeUndefined();
+    });
+});
+
+describe('ほかの席の手の印', () => {
+    it('自分の直前の手より後の手だけを返す。まだ動いていなければすべて', () => {
+        const trail = [{ seat: 0 }, { seat: 1 }, { seat: 0 }, { seat: 1 }, { seat: 2 }];
+        expect(movesSince(trail, 0)).toEqual([{ seat: 1 }, { seat: 2 }]);
+        expect(movesSince(trail, 2)).toEqual([]);
+        expect(movesSince(trail, 3)).toEqual(trail);
     });
 });
 

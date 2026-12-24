@@ -31,7 +31,7 @@ export default {
     // 最初に動く席は beginMatch が決めた firstSeat（毎回ランダム）。席順は変えない
     create: ({ players, settings, firstSeat }) => new Game(
         level.players(players, settings),
-        { firstSeat: firstSeat ?? 0 }
+        { firstSeat: firstSeat ?? 0, blockedWin: true }
     ),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する

@@ -10,6 +10,7 @@
  *   ・飛ぶ：隣の駒（だれの駒でもよい）を飛び越して、すぐ向こうの空き穴へ。着いた先から、続けて何度でも飛べる（途中で止まってもよい）。飛び越した駒は取らない
  *   歩いたあとに飛ぶことはできない
  * - 自分の10個の駒を、むかいの陣（ゴール）にすべて移したら勝ち。ゴールの穴がすべてふさがり、自分の駒がそのうち9個以上のときも勝ち（相手の駒が1つ居座っても、入れなくならないように）
+ *   新しい対局（options.blockedWin）では、ゴールの穴がすべてふさがり、ほかの駒がどれも元の持ち主の陣に残っている駒で、自分の陣から駒を出し切っていれば、自分の駒が1個以上で勝ち
  * - 3人のときは、むかいの陣が空いている。パスはなく、動かせる駒がなければ、その番は飛ばす
  *
  * 画面の都合で決めた点（README にも書く）
@@ -98,7 +99,7 @@ export default class Game {
         const hops = path.length - 1;
         this.log(`${this.players[seat].name}：${holeName(from)} → ${holeName(to)}${jump ? `（${hops}回飛んだ）` : ''}`);
         this.pushEvent({ type: 'move', seat, path: [...path], jump });
-        if (hasWon(this.board, seat, this.count)) return this.finish(seat);
+        if (hasWon(this.board, seat, this.count, this.options.blockedWin === true)) return this.finish(seat);
         this.advance(seat);
     }
 
@@ -119,7 +120,7 @@ export default class Game {
     finish(winner) {
         this.phase = 'end';
         this.winner = winner;
-        this.log(winner === null ? '終わり：だれも動かせません' : `終わり：${this.players[winner].name}の勝ち（${PIECES}個の駒がゴールに入った）`);
+        this.log(winner === null ? '終わり：だれも動かせません' : `終わり：${this.players[winner].name}の勝ち（ゴールに入った駒は${this.inGoal(winner)}個）`);
         this.pushEvent({ type: 'end', winner });
     }
 

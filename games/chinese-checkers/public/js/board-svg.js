@@ -43,9 +43,10 @@ function platePoints(orient) {
 //   open：移れる穴（Set。リングで光る）。sel：選んでいる駒の穴。routes：飛ぶ道すじの線（[[穴, 穴], …]）
 //   last：最後の手の道すじ（穴の並び）。hint：{ path }（おすすめの道すじ）。win：勝った陣の穴
 //   anim：動いたばかりの駒の穴（動きを付ける）。goal：目印の輪を付ける穴（遊び方の図）。put：置いた穴の輪
+//   trail：ほかの席の手の薄い印 [{ from, to, color }]。ghost：確定前の着き先 { path, color }（仮の駒と道すじ）
 //   only：描く穴（Set）。なければ全部。tint：陣の色を穴に付けるか（既定 true）。goalCorner：ゴールとして縁取る陣（なければなし）
 //   width／scale：図の大きさ（px）。className・label
-export function boardSvg({ board = null, colorOf = (n) => n - 1, orient = 0, open = null, sel = -1, routes = [], last = [], hint = null, win = [], anim = -1, goal = [], put = [], only = null, tint = true, goalCorner = null, width = null, scale = 0, className = '', label = '盤', numbers = null, plate = true } = {}) {
+export function boardSvg({ board = null, colorOf = (n) => n - 1, orient = 0, open = null, sel = -1, routes = [], last = [], hint = null, win = [], anim = -1, goal = [], put = [], only = null, tint = true, goalCorner = null, width = null, scale = 0, className = '', label = '盤', numbers = null, plate = true, trail = [], ghost = null } = {}) {
     const winSet = new Set(win);
     const goalSet = new Set(goal);
     const putSet = new Set(put);
@@ -100,6 +101,16 @@ export function boardSvg({ board = null, colorOf = (n) => n - 1, orient = 0, ope
         return `<circle class="last-mark${k ? ' to' : ''}" cx="${num(x)}" cy="${num(y)}" r="${k ? 0.5 : 0.28}"/>`;
     }).join('') : '';
     const hintLine = line(hint?.path, 'hint-line');
+    const trailMarks = trail.map(({ from, to, color }) => {
+        const [fx, fy] = positionOf(from, orient);
+        const [tx, ty] = positionOf(to, orient);
+        return `<circle class="trail-from" cx="${num(fx)}" cy="${num(fy)}" r="0.2" fill="${color}"/><circle class="trail-to" cx="${num(tx)}" cy="${num(ty)}" r="0.53" stroke="${color}"/>`;
+    }).join('');
+    let ghostMarks = '';
+    if (ghost?.path?.length >= 2) {
+        const [x, y] = positionOf(ghost.path.at(-1), orient);
+        ghostMarks = `${line(ghost.path, 'pend-line')}<use class="ghost-peg" href="#d-${ghost.color}" x="${num(x - PEG_SIZE / 2)}" y="${num(y - PEG_SIZE / 2)}" width="${PEG_SIZE}" height="${PEG_SIZE}"/><circle class="ghost-ring" cx="${num(x)}" cy="${num(y)}" r="0.6"/>`;
+    }
     let vb;
     if (only) {
         const pad = 0.15;
@@ -110,5 +121,5 @@ export function boardSvg({ board = null, colorOf = (n) => n - 1, orient = 0, ope
     const px = width || (scale ? vb[2] * scale : 0);
     const size = px ? ` style="width:${num(px)}px;height:${num(px * vb[3] / vb[2])}px"` : '';
     const base = !only && plate ? `<polygon class="plate" points="${platePoints(orient)}"/>` : '';
-    return `<svg class="starboard${className ? ` ${className}` : ''}" viewBox="${vb.map(num).join(' ')}" role="group" aria-label="${label}"${size}>${base}<g class="holes">${holes.join('')}</g>${routeLines}${lastLine}${hintLine}${lastMarks}<g class="pegs">${pegs.join('')}</g>${rings.join('')}<g class="hits">${hits.join('')}</g></svg>`;
+    return `<svg class="starboard${className ? ` ${className}` : ''}" viewBox="${vb.map(num).join(' ')}" role="group" aria-label="${label}"${size}>${base}<g class="holes">${holes.join('')}</g>${routeLines}${lastLine}${hintLine}${lastMarks}<g class="pegs">${pegs.join('')}</g>${trailMarks}${rings.join('')}${ghostMarks}<g class="hits">${hits.join('')}</g></svg>`;
 }

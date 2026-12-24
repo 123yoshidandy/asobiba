@@ -176,15 +176,25 @@ export function checkPath(board, seat, path) {
 
 // 席 seat の勝ち：自分の駒10個がすべてゴールの陣に入った。または、ゴールの穴がすべてふさがり、自分の駒がそのうち9個以上
 // （相手の駒が1つ居座って、入れなくなるのを防ぐ）
-export function hasWon(board, seat, playerCount) {
-    const goal = CORNERS[goalOf(playerCount, seat)];
+// blockedWin（新しい対局の設定）：ゴールの穴がすべてふさがり、自分でない駒がどれも、元の持ち主の陣に残っている駒で、
+// 自分の駒が1個以上あり、自分の陣に自分の駒が残っていなければ勝ち（相手が自分の陣の駒を2個以上動かさないと、決着しないのを防ぐ）
+// 自分の陣から出し切ることを条件にするのは、序盤に空いた穴へ1個入れただけで勝ちにしないため
+export function hasWon(board, seat, playerCount, blockedWin = false) {
+    const corner = goalOf(playerCount, seat);
     let mine = 0;
     let filled = 0;
-    for (const i of goal) {
-        if (board[i] === seat + 1) mine++;
-        if (board[i]) filled++;
+    let movedOthers = 0;   // ゴールにいる、元の陣でない所の他人の駒
+    for (const i of CORNERS[corner]) {
+        const owner = board[i];
+        if (!owner) continue;
+        filled++;
+        if (owner === seat + 1) mine++;
+        else if (homeOf(playerCount, owner - 1) !== corner) movedOthers++;
     }
-    return mine === PIECES || (filled === PIECES && mine >= PIECES - 1);
+    if (mine === PIECES) return true;
+    if (filled !== PIECES) return false;
+    if (mine >= PIECES - 1) return true;
+    return blockedWin && mine >= 1 && movedOthers === 0 && CORNERS[homeOf(playerCount, seat)].every(i => board[i] !== seat + 1);
 }
 
 // ゴールの陣に入っている自分の駒の数
