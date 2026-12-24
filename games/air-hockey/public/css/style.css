@@ -92,6 +92,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .status { margin: 0; min-height: 1.3em; text-align: center; font-size: 13px; color: var(--muted); }
 .paused { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(4, 12, 28, .62); border-radius: 16px; font-size: 22px; font-weight: 800; }
 .paused p { margin: 0; }
+.end-result { position: absolute; left: 0; right: 0; bottom: 12px; width: fit-content; min-width: 140px; margin: 0 auto; }
+.end-result[hidden] { display: none; }
 
 /* ---- ダイアログ ---- */
 dialog.sheet { width: min(420px, calc(100% - 24px)); max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); padding: 16px; border: 1px solid var(--panel-line); border-radius: 16px; color: var(--text); background: linear-gradient(170deg, var(--dialog-a), var(--dialog-b)); box-shadow: 0 12px 40px rgba(0, 0, 0, .6); }
