@@ -127,7 +127,12 @@ async function pickerOptions(root, game, definition) {
     }
     const player = join(root, 'games', game, 'public/js/cpu-player.js');
     const module = existsSync(player) ? await import(pathToFileURL(player).href) : {};
-    return { suggest: module.suggest ?? null, pick: null };
+    return { suggest: module.suggest ? (game, seat) => commandOf(module.suggest(game, seat)) : null, pick: null };
+}
+
+// 画面の手引き用の suggest は、操作を { command, … } に包んで返すことがある（katan の goal など）。送るのは中の操作だけ
+export function commandOf(found) {
+    return found && !found.type && found.command?.type ? found.command : found ?? null;
 }
 
 function sourcesOf(root, game) {
@@ -137,6 +142,40 @@ function sourcesOf(root, game) {
         return readdirSync(path).filter((file) => file.endsWith('.js') && !/(-kit|cpu-levels|safe-storage|random|sw-core|pwa)\.js$/.test(file))
             .map((file) => readFileSync(join(path, file), 'utf8'));
     });
+}
+
+// ===== command 以外の操作で進むゲーム =====
+
+// 端末で解いて結果だけを送る早解き・全員が同時に進むゲームは、ヒントや CPU から操作を作れないので、ここで作る
+// 返すのは、その席が今送る { action, payload }（送るものがなければ null）。game は保存された部屋の中身
+const OWN_MOVES = {
+    // 早解き：解けた（ときどき降参）を知らせる
+    'mine-blocks': () => (game, seat, random) => (game.phase !== 'playing' || game.round.results[seat] ? null
+        : { action: random() < 0.8 ? 'solved' : 'surrender', payload: { round: game.round.number } }),
+    // 同時に答える：ときどき正解を混ぜる
+    wordle: async (load) => {
+        const { pickAnswer } = await load('logic.js');
+        return (game, seat, random) => (game.phase !== 'playing' || game.pending[seat] !== null ? null
+            : { action: 'guess', payload: { round: game.round, word: random() < 0.2 ? game.secret : pickAnswer(game.mode, random) } });
+    },
+    // 盤は端末で進み、サーバーは中継と負けの申告だけを扱う
+    'panel-de-pon': () => (game, seat, random) => (game.loser !== null ? null
+        : random() < 0.8 ? { action: 'relay', payload: { kind: 'attack', data: { rows: 1 } } } : { action: 'lose', payload: {} }),
+    // 協力の盤（早解きは online.test.js の pick が打つ）：ヒントの入力を送る
+    nonogram: async (load) => {
+        const { getType } = await load('puzzles/registry.js');
+        return (game, seat) => {
+            if (game.mode !== 'coop' || game.phase !== 'playing') return null;
+            const entry = game.puzzles[game.index];
+            const hint = getType(entry.type).hint(entry.puzzle, game.board);
+            return hint && { action: 'command', payload: { command: { type: 'coop', items: [{ id: game.players[seat].ack + 1, index: game.index, input: hint.input }] } } };
+        };
+    }
+};
+
+async function ownMoves(root, game) {
+    const load = (file) => import(pathToFileURL(join(root, 'games', game, 'public/js', file)).href);
+    return Object.hasOwn(OWN_MOVES, game) ? OWN_MOVES[game](load) : null;
 }
 
 // ===== 1局 =====
@@ -153,16 +192,26 @@ export function comparable(view, inEvents = false) {
 }
 
 // 届いたビューと、保存から作り直したビューで違う項目の名前（大きすぎて縮めた events は、新しい側だけを比べる）
-export function viewDiff(received, restored) {
+// ignore：保存に持たないと決めた項目（定義の notRestoredViewKeys。理由は定義に書く）
+export function viewDiff(received, restored, ignore = []) {
     const a = comparable(received) ?? {};
     let b = comparable(restored) ?? {};
     if (Array.isArray(a.events) && Array.isArray(b.events) && b.events.length > a.events.length) b = { ...b, events: b.events.slice(b.events.length - a.events.length) };
-    return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((key) => !isDeepStrictEqual(a[key], b[key]));
+    return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((key) => !ignore.includes(key) && !isDeepStrictEqual(a[key], b[key]));
+}
+
+// 最初に違う場所（原因を探すための手がかり）
+function firstDiff(a, b, path) {
+    if (a && b && typeof a === 'object' && typeof b === 'object') {
+        const key = [...new Set([...Object.keys(a), ...Object.keys(b)])].find((k) => !isDeepStrictEqual(a[k], b[k]));
+        if (key !== undefined) return firstDiff(a[key], b[key], `${path}.${key}`);
+    }
+    return `${path}：届いた ${shorten(a)} → 戻した ${shorten(b)}`;
 }
 
 const shorten = (value) => JSON.stringify(value)?.slice(0, 200);
 
-export async function playRoom(definition, { suggest = null, pick = null } = {}, roomCase, { seed, seconds, maxMoves = MAX_MOVES }) {
+export async function playRoom(definition, { suggest = null, pick = null, own = null } = {}, roomCase, { seed, seconds, maxMoves = MAX_MOVES }) {
     const info = { moves: 0, rejected: 0, fallback: 0 };
     const fail = (reason) => ({ ...info, status: 'fail', reason });
     const skip = (reason) => ({ ...info, status: 'skip', reason });
@@ -195,8 +244,11 @@ export async function playRoom(definition, { suggest = null, pick = null } = {},
             for (const seat of humans) {
                 const message = clients[seat].last('state');
                 if (!message || message.matchId !== room.matchId || message.version !== room.version) continue;
-                const keys = viewDiff(message.view, json(definition.view(game, seat, { since: message.since, room: lobby })));
-                if (keys.length) return `保存から戻すとビューが違う（席 ${seat}：${keys.join('・')}）`;
+                // 本番は JSON で送るので、両側を JSON にして比べる（テスト用サーバーは、そのまま渡してくる）
+                const received = json(message.view);
+                const restored = json(definition.view(game, seat, { since: message.since, room: lobby }));
+                const keys = viewDiff(received, restored, definition.notRestoredViewKeys);
+                if (keys.length) return `保存から戻すとビューが違う（席 ${seat}：${keys.join('・')}。${firstDiff(comparable(received)[keys[0]], comparable(restored)[keys[0]], keys[0])}）`;
             }
             return null;
         };
@@ -235,7 +287,14 @@ export async function playRoom(definition, { suggest = null, pick = null } = {},
                     if (command) { seat = s; info.fallback++; break; }
                 }
             }
-            if (!command) {
+            let send = command && { action: 'command', payload: { command } };
+            if (!send && own) {
+                for (const s of order) {
+                    send = own(structuredClone(room.game), s, random);
+                    if (send) { seat = s; break; }
+                }
+            }
+            if (!send) {
                 // 時計で進むゲームは期限まで、ほかは1分進めて、届いたメッセージで進むかを見る
                 const deadline = definition.deadline?.(restore(room), room);
                 server.clock.now = Number.isFinite(deadline) ? Math.max(deadline, server.clock.now + 1) : server.clock.now + 60_000;
@@ -254,9 +313,9 @@ export async function playRoom(definition, { suggest = null, pick = null } = {},
 
             const client = clients[seat];
             const errors = client.all('error').length;
-            last = { seat, command };
+            last = { seat, ...send };
             server.clock.now += 1000;
-            await client.send('command', { command });
+            await client.send(send.action, send.payload);
             info.moves++;
             if (client.all('error').length > errors) {
                 info.rejected++;
@@ -316,7 +375,7 @@ export async function runRooms({ root, games, args, loadDefinition, seedOf }) {
         const started = performance.now();
         const definition = await loadDefinition(game);
         if (!definition) throw new Error(`${game} にゲームの定義がありません`);
-        const options = await pickerOptions(root, game, definition);
+        const options = { ...await pickerOptions(root, game, definition), own: await ownMoves(root, game) };
         const cases = roomCases(definition, settingVariants(definition.settings, wordsIn(sourcesOf(root, game))))
             .filter((c) => !args.case || c.label === args.case);
         for (let round = 1; round <= args.rounds; round++) {
