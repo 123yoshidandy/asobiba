@@ -78,8 +78,8 @@ const IN_GAME = `window.__app.online.mode === 'playing' && !!window.__app.online
 const OPEN_DIALOGS = `JSON.stringify([...document.querySelectorAll('dialog[open]')].map(d => d.id || d.className || '(名前なし)'))`;
 const NO_OVERFLOW = 'document.documentElement.scrollWidth <= innerWidth';
 const VIEW = 'JSON.stringify(window.__app.online.controller?.view ?? null)';
-// 終局の結果：見えている窓か結果の欄に、勝ち負けの言葉がある
-const RESULT_SHOWN = `[...document.querySelectorAll('dialog[open], [id*=result], [class*=result]')].some(el => el.getBoundingClientRect().height > 0 && /勝ち|勝利|敗北|引き分け/.test(el.innerText))`;
+// 終局の結果：見えている窓か結果の欄に、勝ち負け（協力のゲームは成功・失敗）の言葉がある
+const RESULT_SHOWN = `[...document.querySelectorAll('dialog[open], [id*=result], [class*=result]')].some(el => el.getBoundingClientRect().height > 0 && /勝ち|勝利|敗北|引き分け|成功|失敗/.test(el.innerText))`;
 
 export async function runScenes({ game, players = NAMES.length, rematch = true, shots = null }) {
     if (CUSTOM_LOBBY.includes(game)) throw new Error(`${game} は入口とロビーが独自の画面なので、この試験では扱えません（node scripts/online-e2e-custom.mjs で確かめる）`);
