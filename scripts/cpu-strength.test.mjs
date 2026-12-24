@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { paramsOf, modeOf, lineupOf, readResult, wilson, judge, parseArgs, formatMarkdown } from './cpu-strength.mjs';
+import { paramsOf, modeOf, factionPlayer, lineupOf, readResult, wilson, judge, parseArgs, formatMarkdown } from './cpu-strength.mjs';
 
 test('runMatches の引数の名前を読む', () => {
     const params = paramsOf('function runMatches({ games, profiles, options = { a: 1, b: [2, 3] }, seedBase = 1 }) { return {}; }');
@@ -35,4 +35,17 @@ test('引数と表', () => {
     const text = formatMarkdown([row('aa', 'ok', 0.7), row('bb', 'reversed', 0.3), { game: 'cc', status: 'skip', reason: 'cpu-match がない' }]);
     assert.ok(text.indexOf('| bb |') < text.indexOf('| aa |'));
     assert.match(text, /cpu-match がない（1本）：cc/);
+});
+
+test('陣営で対戦するゲームは、強い方の陣営を入れ替えて打ち、勝ち数を陣営から読む', async () => {
+    assert.equal(modeOf(['games', 'factions', 'seedBase', 'levels']), 'factions');
+    const seen = [];
+    const runMatches = ({ factions, levels, seedBase }) => {
+        seen.push(`${seedBase}:${factions.map((f) => levels[f]).join(',')}`);
+        return { finished: 1, wins: Object.fromEntries(factions.map((f) => [f, levels[f] === 'strong' ? 1 : 0])) };
+    };
+    const player = factionPlayer(runMatches, 'strong', 'normal');
+    assert.equal(player.expected, 0.5);
+    assert.deepEqual(await player.play(2), { win: 2, total: 2, games: 2 });
+    assert.deepEqual(seen, ['2:strong,normal', '2:normal,strong']);
 });

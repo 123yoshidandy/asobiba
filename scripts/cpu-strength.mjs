@@ -43,6 +43,7 @@ export function paramsOf(source) {
 }
 
 export function modeOf(params) {
+    if (params.includes('factions')) return 'factions';
     if (params.includes('a') && params.includes('b')) return 'ab';
     if (params.includes('profiles') || params.includes('levels')) return 'seats';
     return null;
@@ -95,6 +96,7 @@ async function seatsPlayer(game, a, b) {
     const params = paramsOf(runMatches.toString());
     const mode = modeOf(params);
     if (!mode) return { skip: `runMatches で強さを席ごとに指定できない（${params.join('・')}）` };
+    if (mode === 'factions') return factionPlayer(runMatches, a, b);
     let count = 2;
     if (mode === 'seats') {
         const { loadDefinition } = await import('./dev-online.mjs');
@@ -108,6 +110,26 @@ async function seatsPlayer(game, a, b) {
         async play(done) {
             const result = await runMatches({ games: count, a, b, profiles: lineup, levels: lineup, count, seedBase: 1 + done });
             return readResult(result, { mode, lineup, a, played: count });
+        }
+    };
+}
+
+// 陣営で対戦するゲーム（root）：強さは陣営の名前ごとに渡し、勝ち数も陣営ごとに返る。
+// 陣営の有利・不利がならされるように、同じシードで強い方の陣営を入れ替えて2局ずつ打つ
+export function factionPlayer(runMatches, a, b, factions = ['marquise', 'eyrie']) {
+    return {
+        batch: factions.length,
+        expected: 1 / factions.length,
+        async play(done) {
+            const sum = { win: 0, total: 0, games: 0 };
+            for (const strong of factions) {
+                const levels = Object.fromEntries(factions.map((f) => [f, f === strong ? a : b]));
+                const result = await runMatches({ games: 1, factions, levels, seedBase: 1 + done / factions.length });
+                sum.win += result.wins[strong];
+                sum.total += factions.reduce((total, f) => total + result.wins[f], 0);
+                sum.games += result.finished;
+            }
+            return sum;
         }
     };
 }
