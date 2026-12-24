@@ -282,3 +282,9 @@ dialog h2:focus-visible { outline: none; }
 .info-row .count { flex: none; white-space: nowrap; }
 .info-row .lost { flex: 1 1 0; min-width: 0; display: flex; gap: 4px; overflow-x: auto; white-space: nowrap; touch-action: pan-x; scrollbar-width: none; }
 .info-row .lost .chip { flex: none; }
+
+/* 狭い縦画面では、上の帯のボタンを詰めて、番の表示を切らさない */
+@media (max-width: 440px) {
+    .bar { gap: 4px; }
+    .bar .icon-btn { width: 34px; }
+}
