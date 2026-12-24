@@ -75,7 +75,7 @@ export function renderTable(ctx) {
         return `${people(ctx)}<div class="cover"><p><b>${esc(view.players[view.you].name)}</b>さんに渡してください</p>
             <p class="muted">ほかの人に画面を見せないでください</p><button type="button" class="btn primary" data-tap="seen">渡した・見る</button></div>`;
     }
-    return `${people(ctx)}${map(ctx)}${hand(ctx)}<ol class="talk" aria-label="これまでの出来事">${history(view, covered)}</ol>`;
+    return `${people(ctx)}${map(ctx)}${hand(ctx)}<ol class="talk" aria-label="履歴">${history(view, covered)}</ol>`;
 }
 
 export function renderActions({ view, sel, hint }) {
