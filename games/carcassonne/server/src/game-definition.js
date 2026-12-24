@@ -26,18 +26,20 @@ export default {
     rematch: 'host',
 
     settings: {
-        defaults: () => ({ cpuLevel: 'normal' }),
+        defaults: () => ({ cpuLevel: 'normal', length: 'normal' }),
         validate: (patch, current) => {
             const next = { ...current, ...patch };
             // 旧 id（hard など）の部屋の設定も受け付けて読み替える。それ以外の値は断る
             if (!CPU_LEVELS.includes(next.cpuLevel) && !LEGACY_LEVELS.includes(next.cpuLevel)) throw new Error('CPU の強さが正しくありません');
-            return { cpuLevel: normalizeLevel(next.cpuLevel) };
+            // 長さ（ふつう・短い）。この設定ができる前の部屋は持たない（ふつう）
+            const length = ['normal', 'short'].includes(next.length) ? next.length : current?.length;
+            return { cpuLevel: normalizeLevel(next.cpuLevel), ...(length ? { length } : {}) };
         }
     },
 
     create: ({ players, settings, random }) => new Game(
         players.map(p => ({ name: p.name, isCPU: !!p.isCPU })),
-        { seed: Math.floor(random() * 2 ** 32), cpuLevel: settings.cpuLevel }
+        { seed: Math.floor(random() * 2 ** 32), cpuLevel: settings.cpuLevel, ...(settings.length === 'short' ? { short: true } : {}) }
     ),
     persist: game => ({
         players: game.players.map(p => ({ name: p.name, isCPU: p.isCPU })),

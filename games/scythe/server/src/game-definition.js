@@ -35,20 +35,26 @@ function withSeats(players, random, first) {
     return players.map((p, i) => ({ ...p, faction: factions[at(i)], mat: mats[at(i)] }));
 }
 
-const level = levelSettings(normalizeLevel);
+// ロビーの設定：長さ（ふつう・短い）と CPU の強さ
+const level = levelSettings(normalizeLevel, {
+    base: {
+        defaults: () => ({ length: 'normal' }),
+        validate: (patch, current) => ({ length: ['normal', 'short'].includes(patch?.length) ? patch.length : current?.length ?? 'normal' })
+    }
+});
 
 export default level.remember({
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     allowCpu: true,
 
-    // ロビーで CPU の強さを選ぶ
+    // ロビーで長さと CPU の強さを選ぶ
     settings: level,
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
-    create: ({ players, random, firstSeat = 0 }) => {
+    create: ({ players, random, firstSeat = 0, settings }) => {
         const seed = Math.floor(random() * 2 ** 32);
-        return new Game(withSeats(players, random, firstSeat), { seed, firstSeat });
+        return new Game(withSeats(players, random, firstSeat), { seed, firstSeat, short: settings?.length === 'short' });
     },
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する

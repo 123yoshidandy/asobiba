@@ -51,6 +51,8 @@ export const TAG_NAMES = {
 export const TEMPERATURE = { min: -30, max: 8, step: 2 };
 export const OXYGEN = { max: 14 };
 export const OCEANS = { max: 9 };
+// 短縮（設定の「短い」）で、最初から進めておく値（上げる段階は 42 から 28 に減る）
+export const SHORT_START = { temperature: -18, oxygen: 5, oceans: 3 };
 // ボーナス：温度 -24 と -20 で熱の生産 +1、0 で海洋を置く。酸素 8% で温度 +1
 export const TEMPERATURE_BONUS = { '-24': 'heatProduction', '-20': 'heatProduction', 0: 'ocean' };
 export const OXYGEN_BONUS = { 8: 'temperature' };

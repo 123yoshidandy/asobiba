@@ -59,10 +59,10 @@ describe('オンライン対戦用のゲームの定義', () => {
 
     it('設定は決まった値だけを受け付ける', () => {
         expect(() => definition.settings.validate({ cpuLevel: 'bogus' }, definition.settings.defaults())).toThrow();
-        expect(definition.settings.validate({ cpuLevel: 'strong' }, definition.settings.defaults())).toEqual({ cpuLevel: 'strong' });
+        expect(definition.settings.validate({ cpuLevel: 'strong' }, definition.settings.defaults())).toEqual({ cpuLevel: 'strong', length: 'normal' });
         // 旧い名前は、今の3つに読み替えて受け付ける
-        expect(definition.settings.validate({ cpuLevel: 'hard' }, definition.settings.defaults())).toEqual({ cpuLevel: 'strong' });
-        expect(definition.settings.validate({ cpuLevel: 'expert' }, definition.settings.defaults())).toEqual({ cpuLevel: 'strong' });
-        expect(definition.settings.validate({ cpuLevel: 'practice' }, definition.settings.defaults())).toEqual({ cpuLevel: 'easy' });
+        expect(definition.settings.validate({ cpuLevel: 'hard' }, definition.settings.defaults())).toEqual({ cpuLevel: 'strong', length: 'normal' });
+        expect(definition.settings.validate({ cpuLevel: 'expert' }, definition.settings.defaults())).toEqual({ cpuLevel: 'strong', length: 'normal' });
+        expect(definition.settings.validate({ cpuLevel: 'practice' }, definition.settings.defaults())).toEqual({ cpuLevel: 'easy', length: 'normal' });
     });
 });

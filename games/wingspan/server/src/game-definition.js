@@ -12,20 +12,26 @@ import { runCpuStep, cpuActors, normalizeLevel, PROFILES } from '../../public/js
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
-const level = levelSettings(normalizeLevel);
+// ロビーの設定：長さ（ふつう・短い）と CPU の強さ
+const level = levelSettings(normalizeLevel, {
+    base: {
+        defaults: () => ({ length: 'normal' }),
+        validate: (patch, current) => ({ length: ['normal', 'short'].includes(patch?.length) ? patch.length : current?.length ?? 'normal' })
+    }
+});
 
 export default level.remember({
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     allowCpu: true,
 
-    // ロビーで CPU の強さを選ぶ
+    // ロビーで長さと CPU の強さを選ぶ
     settings: level,
     // 食べ物の「種子」（food.seed）は数で、乱数のシードではない（ビューのシードの検査から外す）
     notRandomKeys: ['food.seed'],
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
-    create: ({ players, random }) => new Game(players, { seed: Math.floor(random() * 2 ** 32) }),
+    create: ({ players, random, settings }) => new Game(players, { seed: Math.floor(random() * 2 ** 32), short: settings?.length === 'short' }),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
     persist: (game) => game.persist(),

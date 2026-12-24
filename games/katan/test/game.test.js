@@ -406,3 +406,16 @@ describe('記録からの再現', () => {
         expect(copy.robber).toBe(game.robber);
     });
 });
+
+describe('短い設定', () => {
+    it('8点で勝ちになり、保存と再現で引き継ぐ', () => {
+        const game = new Game(players(3), { seed: 3, short: true });
+        expect(game.winPoints).toBe(8);
+        expect(createGameView(game, 0).winPoints).toBe(8);
+        expect(Game.replay(players(3), { seed: 3, mode: game.mode, rules: game.rules, short: true }, []).winPoints).toBe(8);
+    });
+
+    it('指定がない（古い保存）ときは10点', () => {
+        expect(new Game(players(3), { seed: 3 }).winPoints).toBe(10);
+    });
+});

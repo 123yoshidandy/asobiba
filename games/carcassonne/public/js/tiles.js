@@ -131,6 +131,9 @@ export const UNIQUE_ROTATIONS = Object.fromEntries(TILE_TYPES.map(type => {
 }));
 
 // 袋に入れるタイル（開始タイルを 1 枚除く 71 枚）
+// 短縮（設定の「短い」）で袋に入れる枚数（開始タイルを足して48枚）
+export const SHORT_BAG = 47;
+
 export function bagTiles() {
     const tiles = [];
     TILE_TYPES.forEach(type => {

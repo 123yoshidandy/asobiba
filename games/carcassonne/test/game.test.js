@@ -161,3 +161,20 @@ describe('CPU', () => {
         expect(total.normal).toBeLessThan(total.strong);
     });
 });
+
+describe('短い設定', () => {
+    it('袋は47枚で、保存と再現で引き継ぎ、残りの枚数だけがビューに入る', () => {
+        const short = new Game(players(2), { seed: 3, short: true });
+        expect(short.bag.length + 1).toBe(47);
+        expect(Game.replay(players(2), short.options, []).bag).toEqual(short.bag);
+        const view = createGameView(short, 0);
+        expect(view.short).toBe(true);
+        expect(view).not.toHaveProperty('bag');
+    });
+
+    it('指定がない（古い保存）ときは71枚', () => {
+        const game = new Game(players(2), { seed: 3 });
+        expect(game.bag.length + 1).toBe(71);
+        expect(createGameView(game, 0).short).toBe(false);
+    });
+});

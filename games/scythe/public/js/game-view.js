@@ -11,6 +11,7 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
     const over = game.isOver();
     return {
         you: seat,
+        starsToEnd: game.starsToEnd,
         players: game.players.map(p => ({
             id: p.id, name: p.name, isCPU: p.isCPU, faction: p.faction, mat: p.mat,
             power: p.power, popularity: p.popularity, coins: p.coins,

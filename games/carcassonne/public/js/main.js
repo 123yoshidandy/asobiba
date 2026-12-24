@@ -47,8 +47,9 @@ const saveSlot = createSaveSlot(KEYS.save, {
 
 const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-let settings = { count: 3, level: 'normal', ...store.load(KEYS.settings) };
+let settings = { count: 3, level: 'normal', length: 'normal', ...store.load(KEYS.settings) };
 settings.level = normalizeLevel(settings.level);
+if (settings.length !== 'short') settings.length = 'normal';
 let scene = 'title';
 let controller = null;
 let view = null;
@@ -75,6 +76,7 @@ function showScene(name) {
 
 function renderTitle() {
     document.querySelectorAll('#player-count button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.count) === settings.count)));
+    document.querySelectorAll('#length-choice button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.length === settings.length)));
     document.querySelectorAll('#cpu-level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === settings.level)));
     $('resume').hidden = !saveSlot.peek();
     $('start').className = $('resume').hidden ? 'primary' : 'secondary'; // 途中の対局があるときは「続きから」が主
@@ -96,7 +98,7 @@ function playAgain() {
     const used = loadStartSettings(START_KEY);
     const chosen = settings;
     if (used) {
-        settings = { ...chosen, ...used };
+        settings = { ...chosen, length: 'normal', ...used }; // 長さがない前の記録は、ふつう
         settings.level = normalizeLevel(settings.level);
     }
     try {
@@ -110,7 +112,7 @@ function newSetup() {
     saveStartSettings(START_KEY, settings);
     const players = [{ name: currentUser() || 'あなた', isCPU: false }];
     for (let i = 1; i < settings.count; i++) players.push({ name: CPU_NAMES[i - 1], isCPU: true });
-    return { players, options: { seed: createSeed() }, level: settings.level };
+    return { players, options: { seed: createSeed(), ...(settings.length === 'short' ? { short: true } : {}) }, level: settings.level };
 }
 
 // 確かめるときだけ、URL の ?cpuDelay=ミリ秒 で CPU の間隔を縮められる
@@ -176,7 +178,7 @@ const online = new NetplayLobby({
     cpuStepDelayMs: CPU_STEP_DELAY_MS,
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
-    settings: [{ key: 'cpuLevel', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }],
+    settings: [{ key: 'length', label: '長さ', options: [{ value: 'normal', label: 'ふつう' }, { value: 'short', label: '短い' }] }, { key: 'cpuLevel', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }],
     onStart: (next) => beginGame(next),
     onUpdate: () => onUpdate(),
     onError: (message) => onError(message),
@@ -514,7 +516,8 @@ function setupDialogs() {
 
 function openRemaining() {
     if (!view) return;
-    $('remaining-title').textContent = `残りのタイル ${view.bagCount}枚`;
+    // 短いときは、下の枚数（まだ見えていないタイル）のうち、袋の分だけが出る
+    $('remaining-title').textContent = view.short ? `見えていないタイル（出るのはあと${view.bagCount}枚）` : `残りのタイル ${view.bagCount}枚`;
     $('remaining-list').innerHTML = TILE_TYPES.map(t => `
         <div class="remaining-item${view.remaining[t] === 0 ? ' none' : ''}">
             <svg viewBox="0 0 100 100" aria-hidden="true"><use href="#tile-${t}-0" width="100" height="100"/></svg>
@@ -572,6 +575,13 @@ function setup() {
         const b = e.target.closest('button');
         if (!b) return;
         settings.count = Number(b.dataset.count);
+        store.save(KEYS.settings, settings);
+        renderTitle();
+    });
+    $('length-choice').addEventListener('click', e => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        settings.length = b.dataset.length;
         store.save(KEYS.settings, settings);
         renderTitle();
     });

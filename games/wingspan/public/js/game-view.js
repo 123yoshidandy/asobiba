@@ -17,6 +17,7 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         step: game.commands.length,
         phase: game.phase,
         round: game.round,
+        rounds: game.rounds,
         turn: game.phase === 'play' ? game.turn : null,
         firstPlayer: game.firstPlayer,
         turnsThisRound: game.turnsThisRound(),

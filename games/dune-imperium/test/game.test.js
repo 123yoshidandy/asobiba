@@ -322,3 +322,18 @@ describe('記録からの再現', () => {
         }
     });
 });
+
+describe('短い設定', () => {
+    it('8点で終わる設定を、保存と再現で引き継ぐ', () => {
+        const game = new Game(players(3, true), { seed: 3, short: true });
+        expect(game.winVp).toBe(8);
+        const saved = game.persist();
+        expect(Game.replay(saved.players, saved.options, saved.commands).winVp).toBe(8);
+    });
+
+    it('指定がない（古い保存）ときは10点で、記録に short を足さない', () => {
+        const game = new Game(players(3, true), { seed: 3 });
+        expect(game.winVp).toBe(10);
+        expect('short' in game.persist().options).toBe(false);
+    });
+});

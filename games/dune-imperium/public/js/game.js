@@ -23,7 +23,7 @@
 import {
     FACTIONS, FACTION_SHORT, FACTION_BONUS, SPACES, SPACE_BY_ID, DESERTS, CONTROLLED, SELL_RATES, STARTER, IMPERIUM, RESERVE,
     CARD_BY_ID, CONFLICTS, CONFLICT_BY_ID, CONFLICT_COUNTS, INTRIGUES, INTRIGUE_BY_ID, LEADERS, LEADER_BY_ID,
-    WIN_VP, HAND_SIZE, ROW_SIZE, TROOP_SUPPLY, MAX_INFLUENCE, RES_NAME, effectText, costText
+    WIN_VP, SHORT_WIN_VP, HAND_SIZE, ROW_SIZE, TROOP_SUPPLY, MAX_INFLUENCE, RES_NAME, effectText, costText
 } from './cards.js';
 import { nextRandom } from './random.js';
 
@@ -64,7 +64,9 @@ export default class Game {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数が合いません');
         this.setup = players.map(p => ({ name: p.name, isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
         const leaders = Array.isArray(options.leaders) ? options.leaders.slice(0, players.length).map(l => (LEADER_BY_ID[l] ? l : null)) : null;
-        this.options = { seed: (options.seed ?? 1) >>> 0, ...(leaders ? { leaders } : {}) };
+        // short は短いときだけ持つ（ない古い保存は、ふつう）
+        this.options = { seed: (options.seed ?? 1) >>> 0, ...(leaders ? { leaders } : {}), ...(options.short === true ? { short: true } : {}) };
+        this.winVp = this.options.short ? SHORT_WIN_VP : WIN_VP;
         this.rngState = this.options.seed;
         this.commands = [];
         this.logs = [];
@@ -749,7 +751,7 @@ export default class Game {
         DESERTS.forEach(d => {
             if (!(this.occupied[d] ?? []).length) this.bonusSpice[d]++;
         });
-        const reached = this.players.some(p => p.vp >= WIN_VP);
+        const reached = this.players.some(p => p.vp >= this.winVp);
         if (reached || !this.conflictDeck.length) return this.endGame();
         // 片付け：エージェントを戻し、出したカードと公開したカードを捨て札へ
         this.occupied = {};

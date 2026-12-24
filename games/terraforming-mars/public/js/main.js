@@ -42,8 +42,9 @@ const saveSlot = createSaveSlot(KEYS.save, {
 });
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-let settings = { count: 2, level: 'normal', ...store.load(KEYS.settings) };
+let settings = { count: 2, level: 'normal', length: 'normal', ...store.load(KEYS.settings) };
 settings.level = normalizeLevel(settings.level);
+if (settings.length !== 'short') settings.length = 'normal';
 let controller = null;
 let view = null;
 let ui = { key: null, keep: [], corp: null, sell: [] };
@@ -69,6 +70,7 @@ function showScene(name) {
 
 function renderTitle() {
     document.querySelectorAll('#player-count button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.count) === settings.count)));
+    document.querySelectorAll('#length-choice button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.length === settings.length)));
     document.querySelectorAll('#cpu-level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === settings.level)));
     $('resume').hidden = !saveSlot.peek();
     $('start').className = $('resume').hidden ? 'primary' : 'secondary'; // 途中の対局があるときは「続きから」が主
@@ -80,7 +82,7 @@ function playAgain() {
     const used = loadStartSettings(START_KEY);
     const chosen = settings;
     if (used) {
-        settings = { ...chosen, ...used };
+        settings = { ...chosen, length: 'normal', ...used }; // 長さがない前の記録は、ふつう
         settings.level = normalizeLevel(settings.level);
     }
     try {
@@ -94,7 +96,7 @@ function newSetup() {
     saveStartSettings(START_KEY, settings);
     const players = [{ name: currentUser() || 'あなた', isCPU: false }];
     for (let i = 1; i < settings.count; i++) players.push({ name: CPU_NAMES[i - 1], isCPU: true });
-    return { players, options: { seed: createSeed() }, level: settings.level };
+    return { players, options: { seed: createSeed(), ...(settings.length === 'short' ? { short: true } : {}) }, level: settings.level };
 }
 
 function startGame(setup) {
@@ -229,7 +231,7 @@ const online = new NetplayLobby({
     cpuStepDelayMs: CPU_STEP_DELAY_MS,
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
-    settings: [{ key: 'cpuLevel', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }],
+    settings: [{ key: 'length', label: '長さ', options: [{ value: 'normal', label: 'ふつう' }, { value: 'short', label: '短い' }] }, { key: 'cpuLevel', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }],
     onStart: (next) => beginGame(next),
     onUpdate: () => onUpdate(),
     onError: (message) => onError(message),
@@ -716,6 +718,7 @@ function setup() {
         renderTitle();
     });
     segment('player-count', d => { settings.count = Number(d.count); });
+    segment('length-choice', d => { settings.length = d.length; });
     segment('cpu-level', d => { settings.level = d.level; });
     guardStart($('start'), () => saveSlot.peek(), () => startGame(newSetup()));
     $('online-button').addEventListener('click', () => online.open());

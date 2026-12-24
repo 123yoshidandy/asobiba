@@ -12,7 +12,7 @@ import {
     hexOf, isBoard, isFighter, unitsAt, structureAt, workersOnBoard, hasAbility, resourceTotals, reachable, tierOf,
     OBJECTIVES, STRUCTURE_BONUSES, structureBonusOf, terrainName, WORKERS_MAX
 } from './rules.js';
-import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { MIN_PLAYERS, MAX_PLAYERS, STARS_TO_END } from './game.js';
 import { LEVELS, normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import BoardView, { RES_COLORS, RES_GLYPH } from './board-view.js';
@@ -49,12 +49,13 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const plural = (obj) => amountText(obj);
 
 function loadSettings(key = SETTINGS_KEY) {
-    const fallback = { cpus: 2, level: 'normal', faction: 'random', mat: 'random' };
+    const fallback = { cpus: 2, level: 'normal', length: 'normal', faction: 'random', mat: 'random' };
     try {
         const saved = loadJson(key, {});
         return {
             cpus: Number.isInteger(saved.cpus) && saved.cpus >= MIN_PLAYERS - 1 && saved.cpus <= MAX_PLAYERS - 1 ? saved.cpus : fallback.cpus,
             level: normalizeLevel(saved.level),
+            length: saved.length === 'short' ? 'short' : 'normal',
             faction: saved.faction === 'random' || FACTION_KEYS.includes(saved.faction) ? saved.faction : fallback.faction,
             mat: saved.mat === 'random' || MAT_KEYS.includes(saved.mat) ? saved.mat : fallback.mat
         };
@@ -110,7 +111,7 @@ export default class UI {
             cpuStepDelayMs: 500,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [cpuLevelSetting()],
+            settings: [{ key: 'length', label: '長さ', options: [{ value: 'normal', label: 'ふつう' }, { value: 'short', label: '短い' }] }, cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.update(),
             onError: (message) => this.onControllerError(message),
@@ -201,6 +202,7 @@ export default class UI {
             }));
         };
         segment($('#level'), Object.entries(LEVELS), 'level');
+        segment($('#length'), [['normal', 'ふつう'], ['short', '短い']], 'length');
         segment($('#faction'), [['random', 'おまかせ'], ...FACTION_KEYS.map(k => [k, `${factionDot(k)}${FACTIONS[k].name}`])], 'faction');
         segment($('#mat'), [['random', 'おまかせ'], ...MAT_KEYS.map(k => [k, `${MATS[k].no} ${MATS[k].name}`])], 'mat');
         $('#resume').hidden = !peekSavedGame();
@@ -225,7 +227,7 @@ export default class UI {
             if (s.faction !== 'random') me.faction = s.faction;
             if (s.mat !== 'random') me.mat = s.mat;
             const players = [me, ...CPU_NAMES.slice(0, s.cpus).map(name => ({ name, isCPU: true }))];
-            setup = { players, options: {}, level: s.level };
+            setup = { players, options: s.length === 'short' ? { short: true } : {}, level: s.level };
         }
         let controller;
         try {
@@ -411,7 +413,7 @@ export default class UI {
         const p = v.players[v.you];
         const res = resourceTotals(v, v.you);
         const cards = p.cards.length ? [...p.cards].sort((a, b) => b - a).join(' ') : 'なし';
-        $('#me').innerHTML = `<span class="me-stats"><b class="star">★${p.starCount}</b> 力${p.power} 人気${p.popularity} 金${p.coins}</span>
+        $('#me').innerHTML = `<span class="me-stats"><b class="star">★${p.starCount}${v.starsToEnd < STARS_TO_END ? `/${v.starsToEnd}` : ''}</b> 力${p.power} 人気${p.popularity} 金${p.coins}</span>
             <span class="me-cards" title="戦闘カード">札 ${cards}</span>
             <span class="me-res">${RESOURCES.map(r => resChip(r, res[r])).join('')}</span>`;
     }

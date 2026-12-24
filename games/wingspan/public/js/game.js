@@ -17,7 +17,7 @@
  */
 
 import {
-    FOODS, HABITATS, DIE_FACES, ACTION_AMOUNTS, BONUS_COLUMNS, EGG_COST, ROW_SIZE, TURNS_PER_ROUND, ROUNDS, GOAL_POINTS,
+    FOODS, HABITATS, DIE_FACES, ACTION_AMOUNTS, BONUS_COLUMNS, EGG_COST, ROW_SIZE, TURNS_PER_ROUND, ROUNDS, SHORT_ROUNDS, GOAL_POINTS,
     BIRDS, birdOf, BONUS_CARDS, bonusOf, bonusPoints, GOALS, goalOf, boardBirds, HABITAT_NAMES, FOOD_NAMES
 } from './birds.js';
 import { createSeed, nextRandom } from './random.js';
@@ -160,7 +160,9 @@ export default class Game {
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? createSeed()) >>> 0;
-        this.options = { seed };
+        // short は短いときだけ持つ（ない古い保存は、ふつう）
+        this.options = { seed, ...(options.short === true ? { short: true } : {}) };
+        this.rounds = this.options.short ? SHORT_ROUNDS : ROUNDS;
         this.rng = seed;
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU,
@@ -173,7 +175,7 @@ export default class Game {
         this.discard = [];
         this.bonusDeck = this.shuffle(BONUS_CARDS.map(c => c.id));
         this.bonusDiscard = [];
-        this.goals = this.shuffle(GOALS.map(g => g.id)).slice(0, ROUNDS);
+        this.goals = this.shuffle(GOALS.map(g => g.id)).slice(0, this.rounds);
         this.goalResults = []; // ラウンドごとの [{ seat, value, points }]
         this.tray = [];
         this.feeder = [];
@@ -807,7 +809,7 @@ export default class Game {
         this.goalResults[round - 1] = this.players.map((p, i) => ({ seat: i, value: values[i], points: points[i] }));
         this.log(`第${round}ラウンド終了。目標「${goal.name}」：${this.players.map((p, i) => `${p.name} ${points[i]}点`).join('・')}`);
         this.emit({ type: 'roundEnd', round, goal: goal.id, values, points });
-        if (round >= ROUNDS) {
+        if (round >= this.rounds) {
             this.endGame();
             return;
         }

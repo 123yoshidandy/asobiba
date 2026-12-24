@@ -51,5 +51,7 @@ export const SETUP = {
     5: { regions: 5, remove: 0, maxPlants: 3, step2: 7, end: 15 },
     6: { regions: 5, remove: 0, maxPlants: 3, step2: 6, end: 14 }
 };
+// 短縮（設定の「短い」）：段階2を2都市、終わりを4都市早める
+export const setupFor = (n, short = false) => (short ? { ...SETUP[n], step2: SETUP[n].step2 - 2, end: SETUP[n].end - 4 } : SETUP[n]);
 // 都市に建てる費用（1軒目・2軒目・3軒目）
 export const BUILD_COST = [10, 15, 20];

@@ -36,10 +36,10 @@ export default class LocalGameController {
 
     // players: [{ name, isCPU }] / listeners: onUpdate() / onError(message) / options: { mode, saved, level }
     // saved（loadSavedGame の中身）を渡すと、記録から再現して続きから遊ぶ
-    constructor(players, listeners = {}, { mode = 'classic', saved = null, level = 'normal' } = {}) {
+    constructor(players, listeners = {}, { mode = 'classic', short = false, saved = null, level = 'normal' } = {}) {
         this.listeners = listeners;
         this.level = level;     // CPU の強さ（easy / normal / strong）。CPU は乱数を使わないので、記録の再現には関わらない
-        this.game = saved ? Game.replay(saved.players, saved.options, saved.commands) : new Game(players, { mode });
+        this.game = saved ? Game.replay(saved.players, saved.options, saved.commands) : new Game(players, { mode, short });
         this.cpuTimer = null;
         this.setupDueAt = {};   // リアルタイムモードの初期配置で、CPU ごとに次に置く時刻
         this.lastHumanId = null;
@@ -50,7 +50,7 @@ export default class LocalGameController {
     // 終わったゲームは消し、途中なら保存する
     save() {
         const players = this.game.players.map(({ name, isCPU }) => ({ name, isCPU }));
-        const options = { seed: this.game.seed, mode: this.game.mode, rules: this.game.rules };
+        const options = { seed: this.game.seed, mode: this.game.mode, rules: this.game.rules, ...(this.game.short ? { short: true } : {}) };
         saveSlot.save(this.game, { players, options, commands: this.game.commands });
     }
 

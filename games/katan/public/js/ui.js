@@ -64,7 +64,7 @@ function element(tag, { className, text, onClick, disabled, title, label } = {},
 // 切り替えボタン（.segmented）の選択を描く
 function selectSegment(group, value) {
     group.querySelectorAll('button').forEach(button => {
-        const selected = (button.dataset.mode ?? button.dataset.count ?? button.dataset.level) === value;
+        const selected = (button.dataset.mode ?? button.dataset.count ?? button.dataset.level ?? button.dataset.length) === value;
         button.classList.toggle('selected', selected);
         button.setAttribute('aria-checked', String(selected));
     });
@@ -185,6 +185,7 @@ export default class UI {
         const setup = loadSetup() ?? { count: 3, seats: [] };
         this.setPlayerCount(setup.count, setup.seats);
         this.setGameMode(setup.mode ?? 'classic');
+        this.setLength(setup.length);
         $('resume').classList.toggle('hidden', !peekSavedGame());
         $('start-local').classList.toggle('primary', $('resume').classList.contains('hidden')); // 途中の対局があるときは「続きから」が主
         this.showScreen('setup');
@@ -217,6 +218,10 @@ export default class UI {
         $('mode-select').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-mode]');
             if (button) this.setGameMode(button.dataset.mode);
+        });
+        $('length-select').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-length]');
+            if (button) this.setLength(button.dataset.length);
         });
         guardStart($('start-local'), peekSavedGame, () => this.startLocal());
         $('resume').addEventListener('click', () => {
@@ -491,19 +496,29 @@ export default class UI {
         selectSegment($('mode-select'), this.gameMode);
     }
 
+    // 開始画面の長さ（normal / short）
+    setLength(length) {
+        this.gameLength = length === 'short' ? 'short' : 'normal';
+        selectSegment($('length-select'), this.gameLength);
+    }
+
     // saved（途中のローカル対戦）を渡すと、記録から再現して続きから遊ぶ
     startLocal(players = null, saved = null) {
         if (!players) {
             players = this.readSeats();
-            saveSetup({ count: players.length, seats: players, mode: this.gameMode });
+            saveSetup({ count: players.length, seats: players, mode: this.gameMode, length: this.gameLength });
             // リアルタイムは全員が同時に動くので、同じ端末では人間1人まで
             if (this.gameMode === 'realtime' && players.filter(p => !p.isCPU).length > 1) {
                 this.toast('リアルタイムは、人間1人とCPUで遊ぶモードです（人間どうしはオンライン対戦で）');
                 return;
             }
             this.localMode = this.gameMode;
+            this.localShort = this.gameLength === 'short';
         }
-        if (saved) this.localMode = saved.options.mode ?? 'classic';
+        if (saved) {
+            this.localMode = saved.options.mode ?? 'classic';
+            this.localShort = saved.options.short === true;
+        }
         this.controller?.stop?.();
         this.localPlayers = players;
         this.lastView = null;
@@ -514,7 +529,7 @@ export default class UI {
         this.controller = new LocalGameController(players, {
             onUpdate: () => this.renderGame(),
             onError: (message) => this.toast(message)
-        }, { mode: this.localMode, saved, level: this.cpuLevel });
+        }, { mode: this.localMode, short: this.localShort, saved, level: this.cpuLevel });
         $('stamp-button').classList.add('hidden');
         this.showScreen('game');
         this.renderGame();
@@ -532,7 +547,7 @@ export default class UI {
             hydrate: hydrateGameView,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [{ key: 'mode', label: 'モード', options: [{ value: 'classic', label: '通常' }, { value: 'realtime', label: 'リアルタイム' }] }, cpuLevelSetting()],
+            settings: [{ key: 'mode', label: 'モード', options: [{ value: 'classic', label: '通常' }, { value: 'realtime', label: 'リアルタイム' }] }, { key: 'length', label: '長さ', options: [{ value: 'normal', label: 'ふつう' }, { value: 'short', label: '短い' }] }, cpuLevelSetting()],
             onStart: (controller) => {
                 // 新しい対戦：前の盤面の記憶を捨てて、盤面を出す（スタンプと、リアルタイムの初期配置の ping は対戦中のコントローラーに足す）
                 if (this.controller !== controller) this.controller?.stop?.();
@@ -968,7 +983,7 @@ export default class UI {
         stat('devs', '発展', player.devCardCount, '発展カードの枚数');
         stat('knights', '騎士', player.knights, view.largestArmy === player.id ? '使った騎士の数（最大騎士力 2点）' : '使った騎士の数', view.largestArmy === player.id);
         stat('roads', '道', player.roadLength, view.longestRoad === player.id ? '一番長い道の長さ（最長交易路 2点）' : '一番長い道の長さ', view.longestRoad === player.id);
-        const points = element('span', { className: 'points', text: String(player.points), title: '勝利点' });
+        const points = element('span', { className: 'points', text: view.winPoints < 10 ? `${player.points}/${view.winPoints}` : String(player.points), title: '勝利点' });
         if (tile) {
             // 札では色の印の代わりに、上の縁をその人の色にする（狭い札でも名前の幅を取れるように）
             row.style.setProperty('--player-color', PLAYER_COLORS[player.id]);

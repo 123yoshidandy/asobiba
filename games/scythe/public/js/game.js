@@ -23,6 +23,8 @@ import { createSeed, nextRandom } from './random.js';
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 5;
 export const STARS_TO_END = 6;
+// 短縮（設定の「短い」）で終わる星の数
+export const SHORT_STARS_TO_END = 4;
 export const MAX_TURNS = 400;       // 万一終わらないときの安全弁（全員の手番の合計）
 const MAX_LOGS = 300;
 const MAX_EVENTS = 200;
@@ -86,7 +88,9 @@ export default class Game {
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? createSeed()) >>> 0;
-        this.options = { seed };
+        // short は短いときだけ持つ（ない古い保存は、ふつう）
+        this.options = { seed, ...(options.short === true ? { short: true } : {}) };
+        this.starsToEnd = this.options.short ? SHORT_STARS_TO_END : STARS_TO_END;
         this.rng = seed;
         this.setupPlayers = players.map(p => ({ name: String(p.name ?? ''), isCPU: !!p.isCPU, ...(p.faction ? { faction: p.faction } : {}), ...(p.mat ? { mat: p.mat } : {}) }));
         const assigned = this.assign(this.setupPlayers);
@@ -354,8 +358,8 @@ export default class Game {
         if (this.phase === 'end') return;
         this.checkObjectives(this.turn);
         this.checkStars();
-        const winner = this.players.find(p => p.starCount >= STARS_TO_END);
-        if (winner) this.endGame(`${winner.name}が6つ目の星を置きました`);
+        const winner = this.players.find(p => p.starCount >= this.starsToEnd);
+        if (winner) this.endGame(`${winner.name}が${this.starsToEnd}つ目の星を置きました`);
         else if (this.turnCount >= MAX_TURNS) this.endGame('手番の上限に達しました');
     }
 

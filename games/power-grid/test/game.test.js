@@ -332,3 +332,17 @@ describe('建てられない理由', () => {
         expect(buildBlock(game, 1, cities[0])).toBe('もう建てた');
     });
 });
+
+describe('短い設定', () => {
+    it('段階2と終わりの都市の数が早まり、保存と再現で引き継ぐ', () => {
+        const game = new Game(players(4, true), { seed: 3, short: true });
+        expect(game.setup).toMatchObject({ step2: 5, end: 13, regions: 4 });
+        expect(Game.replay(players(4, true), game.options, []).setup.end).toBe(13);
+    });
+
+    it('指定がない（古い保存）ときは、ふつうで、記録に short を足さない', () => {
+        const game = new Game(players(4), { seed: 3 });
+        expect(game.setup).toEqual(SETUP[4]);
+        expect('short' in game.options).toBe(false);
+    });
+});

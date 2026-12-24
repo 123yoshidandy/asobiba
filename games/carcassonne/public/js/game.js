@@ -8,7 +8,7 @@
  */
 
 import { Board, majority, regionPoints, cellKey } from './board.js';
-import { bagTiles, rotatedTile, START_TILE, MEEPLES_PER_PLAYER } from './tiles.js';
+import { bagTiles, rotatedTile, SHORT_BAG, START_TILE, MEEPLES_PER_PLAYER } from './tiles.js';
 import { createRandom, createSeed, shuffle } from './random.js';
 
 export const MIN_PLAYERS = 2;
@@ -27,7 +27,9 @@ export default class Game {
             id, name: p.name, isCPU: !!p.isCPU, score: 0, meeples: MEEPLES_PER_PLAYER, breakdown: emptyBreakdown()
         }));
         const random = createRandom(seed);
-        this.bag = shuffle(bagTiles(), random);
+        // 短いときは、混ぜた袋の一部だけを使う（どれが抜けたかは、だれにも分からない）
+        const bag = shuffle(bagTiles(), random);
+        this.bag = this.options.short === true ? bag.slice(0, SHORT_BAG) : bag;
         this.current = Math.floor(random() * players.length);
         this.board = new Board();
         this.board.place(0, 0, START_TILE, 0);

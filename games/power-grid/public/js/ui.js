@@ -52,10 +52,11 @@ function loadSettings(key = SETTINGS_KEY) {
         return {
             count: [2, 3, 4, 5, 6].includes(saved.count) ? saved.count : 4,
             map: MAPS[saved.map] ? saved.map : 'germany',
+            length: saved.length === 'short' ? 'short' : 'normal',
             level: saved.level === undefined ? 'normal' : normalizeLevel(saved.level)
         };
     } catch {
-        return { count: 4, map: 'germany', level: 'normal' };
+        return { count: 4, map: 'germany', length: 'normal', level: 'normal' };
     }
 }
 
@@ -90,7 +91,7 @@ export default class UI {
             cpuStepDelayMs: 450,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [{ key: 'map', label: '地図', options: [{ value: 'germany', label: 'ドイツ' }, { value: 'usa', label: 'アメリカ' }] }, cpuLevelSetting()],
+            settings: [{ key: 'map', label: '地図', options: [{ value: 'germany', label: 'ドイツ' }, { value: 'usa', label: 'アメリカ' }] }, { key: 'length', label: '長さ', options: [{ value: 'normal', label: 'ふつう' }, { value: 'short', label: '短い' }] }, cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -166,10 +167,10 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { count, level, map } = this.settings;
+        const { count, level, map, length } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false },
             ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true, cpuLevel: level }))];
-        this.startGame({ players, options: { map } });
+        this.startGame({ players, options: { map, ...(length === 'short' ? { short: true } : {}) } });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -260,6 +261,7 @@ export default class UI {
         });
         segment('#player-count', 'count', d => Number(d.count));
         segment('#map-choice', 'map', d => d.map);
+        segment('#length-choice', 'length', d => d.length);
         segment('#cpu-level', 'level', d => d.level);
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#resume').addEventListener('click', () => {
@@ -326,6 +328,7 @@ export default class UI {
         const check = (id, attr, value) => document.querySelectorAll(`${id} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset[attr] === String(value))));
         check('#player-count', 'count', this.settings.count);
         check('#map-choice', 'map', this.settings.map);
+        check('#length-choice', 'length', this.settings.length);
         check('#cpu-level', 'level', this.settings.level);
     }
 
