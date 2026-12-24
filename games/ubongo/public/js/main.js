@@ -53,6 +53,11 @@ const app = {
     pingAt: null,
     bannerTimer: null,
     giveUpArmed: null,
+    hintArmed: null,   // ヒントの1回目を押したあと（もう一度押すと使う）
+    armedRow: null,    // 宝石の列の1回目を押したあと { key, row }
+    unsent: null,      // 送った（送れなかった）解答の問題。結果が届くまで送り直す
+    submitting: false,
+    resultExtra: null, // 結果の窓を開き直すときの、最高記録の表示
     cancelFinish: null
 };
 app.settings.level = normalizeLevel(app.settings.level); // 保存に昔の名前（hard）があっても読める
@@ -112,6 +117,10 @@ function beginGame(controller) {
     app.view = null;
     app.puzzleKey = null;
     app.resultShown = false;
+    app.resultExtra = null;
+    app.unsent = null;
+    app.armedRow = null;
+    disarmHint();
     app.selected = null;
     app.drag = null;
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
@@ -150,7 +159,12 @@ const online = new NetplayLobby({
     onUpdate: () => update(),
     onError: (message) => {
         music.play('error');
-        showBanner(typeof message === 'string' ? message : message?.message ?? 'エラー', 'bad');
+        const text = typeof message === 'string' ? message : message?.message ?? 'エラー';
+        // 送り直しが先の解答と重なったときの返事は、知らせない
+        if (text === 'もう終えています' && myResult(app.view)?.solved) return update();
+        // 断られた解答は送り直さない（送る最中に出るのは、つながらない知らせなので残す）
+        if (!app.submitting) app.unsent = null;
+        showBanner(text, 'bad');
         update();
     },
     onExit: () => {
@@ -198,6 +212,7 @@ function update() {
     }
     render(view);
     if (before) animateUpdate(previous, view, before, newPuzzle);
+    resendSubmit(view);
     if (view.phase === 'end' && !app.resultShown && !app.replay) {
         app.resultShown = true;
         // 最後の宝石が席へ着いてから、結果を出す
@@ -253,6 +268,12 @@ function animateUpdate(previous, view, before, newPuzzle) {
 
 // ビューの前後を比べて、音と知らせを出す
 function playEvents(previous, view) {
+    // 自分の時間切れ（次のラウンドや宝石の番に進んでいても知らせる）
+    if (previous && view.mode === 'race' && view.history.length > previous.history.length
+        && view.history.at(-1).results[mySeat(view)]?.reason === 'timeUp') {
+        music.play('cancel');
+        showBanner('時間切れ', 'bad');
+    }
     if (!previous || previous.round !== view.round && view.phase === 'play') {
         if (view.phase === 'play') music.play('dice');
         return;
@@ -288,6 +309,7 @@ function resetPieces(view) {
     app.puzzleKey = `${view.round}:${view.puzzle.id}:${view.phase === 'end' ? 'end' : ''}`;
     app.pieces = {};
     view.puzzle.pieces.forEach(id => { app.pieces[id] = { rot: 0, flip: 0, x: 0, y: 0, on: false }; });
+    disarmHint();
     const trace = !app.controller?.isOnline && app.controller?.traces?.[view.round];
     if (trace && view.phase === 'play' && myResult(view) === null) applyTrace(app.pieces, trace, Infinity);
     app.selected = null;
@@ -439,8 +461,14 @@ function renderPlay(view) {
 function renderControls(view) {
     const playing = canPlay(view);
     const online = Boolean(app.controller?.isOnline);
+    // 終局のあとは、操作の欄を「結果」に替える（結果の窓を開き直せる）
+    const ended = view.phase === 'end' && !app.replay && app.resultExtra !== null;
+    $('#result-button').hidden = !ended;
+    $('#flip').hidden = ended;
+    $('#give-up').hidden = ended;
     $('#flip').disabled = !playing || !app.selected;
-    $('#hint').hidden = online;
+    $('#hint').hidden = online || ended;
+    if (app.hintArmed === null) $('#hint').textContent = 'ヒント';
     $('#hint').disabled = !(playing || (view.phase === 'collect' && view.collect.picker === mySeat(view)));
     $('#give-up').disabled = !playing;
     if (app.giveUpArmed === null) $('#give-up').textContent = view.mode === 'solo' ? '飛ばす' : 'あきらめる';
@@ -464,28 +492,53 @@ function renderCollect(view) {
         return `<li class="${i === index ? 'now' : ''}${i < index ? ' done' : ''}">
             <span class="p-dot" style="background:${SEAT_COLORS[seat]}"></span>${i + 1}位 ${escapeHtml(nameOf(view, seat))}
             <small>${formatTime(result.time)}・${reach ? `${reach}列まで` : '動けない'}</small>${got}</li>`;
-    }).join('');
+    }).join('')
+        + (last.results[me]?.reason === 'timeUp' ? `<li class="done"><span class="p-dot" style="background:${SEAT_COLORS[me]}"></span>${escapeHtml(nameOf(view, me))}：時間切れ</li>` : '');
     const mine = picker === me;
     const remaining = view.pickAt && view.pickMs ? Math.max(0, Math.ceil((view.pickMs - clockOf(view).elapsed) / 1000)) : null;
-    $('#collect-note').textContent = mine
-        ? `光っている列を選んでください${remaining !== null ? `（あと${remaining}秒）` : ''}`
-        : `${nameOf(view, picker)} が選んでいます…`;
+    if (app.armedRow && (!mine || app.armedRow.key !== collectKey(view))) app.armedRow = null;
+    const armed = app.armedRow?.row ?? null;
+    $('#collect-note').textContent = mine ? collectNote(view, remaining) : `${nameOf(view, picker)} が選んでいます…`;
+    const focused = document.activeElement?.closest?.('#gem-board .gem-row')?.dataset.row;
     const recommended = mine && app.hintRow !== undefined && app.hintRow !== null ? app.hintRow : null;
     $('#gem-board').innerHTML = view.gemRows.map((gems, row) => {
         const pawns = view.players.map((p, seat) => (p.pawn === row ? `<span class="pawn" data-seat="${seat}" style="background:${SEAT_COLORS[seat]}" title="${escapeHtml(nameOf(view, seat))}"></span>` : '')).join('');
         const can = mine && rows.includes(row);
         const shown = gems.slice(0, 8).map((c, i) => gemIcon(c, i < 2 ? 'front' : '')).join('');
         const more = gems.length > 8 ? `<small>+${gems.length - 8}</small>` : '';
-        return `<button type="button" class="gem-row${can ? ' can' : ''}${recommended === row ? ' recommended' : ''}" data-row="${row}" ${can ? '' : 'disabled'}>
+        return `<button type="button" class="gem-row${can ? ' can' : ''}${recommended === row ? ' recommended' : ''}${armed === row ? ' armed' : ''}" aria-pressed="${armed === row}" data-row="${row}" ${can ? '' : 'disabled'}>
             <span class="row-no">${row + 1}</span><span class="row-pawns">${pawns}</span><span class="row-gems">${shown}${more}</span></button>`;
     }).join('');
     const myGems = view.players[me].gems;
     $('#my-gems').innerHTML = view.mode === 'race'
         ? `<span>あなたの宝石</span>${GEM_COLORS.map(c => `<span class="gem-count">${gemIcon(c, 'small')}${myGems[c]}</span>`).join('')}`
         : '';
+    if (focused !== undefined) $(`#gem-board .gem-row[data-row="${focused}"]`)?.focus({ preventScroll: true });
+}
+
+const collectKey = (view) => `${view.round}:${view.collect.index}`;
+
+// 宝石を選ぶ人への案内。列を1回押したあとは、取る2個を示してもう一度押すのを待つ
+function collectNote(view, remaining) {
+    const row = app.armedRow?.row;
+    const text = row === undefined ? '光っている列を選んでください'
+        : `もう一度押すと、${view.gemRows[row].slice(0, 2).map(c => COLOR_NAMES[c]).join('・') || '宝石なし'}を取ります`;
+    return `${text}${remaining !== null ? `（あと${remaining}秒）` : ''}`;
 }
 
 const nameOf = (view, seat) => (seat === mySeat(view) && !app.controller?.isOnline ? HUMAN_NAME() : view.players[seat].name);
+
+// 前のラウンドの順位と、取った宝石（時間切れの自分も出す）
+function previousRoundText(view, prev) {
+    const lines = prev.order.map((seat, i) => {
+        const pick = prev.picks.find(p => p.seat === seat);
+        const got = pick ? ` ${pick.row + 1}列目で${pick.gems.map(c => COLOR_NAMES[c]).join('・') || '宝石なし'}` : '';
+        return `${i + 1}位 ${nameOf(view, seat)}${got}`;
+    });
+    const me = mySeat(view);
+    if (prev.results[me]?.reason === 'timeUp') lines.push(`${nameOf(view, me)}：時間切れ`);
+    return ['前のラウンド：', ...lines].join('\n');
+}
 
 // 時計・カウント・砂時計（一定の間隔で描き直す）
 function renderClock() {
@@ -501,7 +554,7 @@ function renderClock() {
         $('#countdown-count').textContent = String(Math.max(1, Math.ceil(-clock.elapsed / 1000)));
         const prev = view.history.at(-1);
         $('#countdown-note').textContent = prev && prev.round === view.round - 1 && view.mode === 'race'
-            ? (prev.order.length === 0 ? '前のラウンドは、誰も解けませんでした' : `前のラウンド：${prev.order.map((seat, i) => `${i + 1}位 ${nameOf(view, seat)}`).join('・')}`)
+            ? (prev.order.length === 0 ? '前のラウンドは、誰も解けませんでした' : previousRoundText(view, prev))
             : view.mode === 'solo' ? 'タイムアタック' : `${view.pieceCount}つのピースで埋めよう`;
     }
     const bar = $('#timer-bar');
@@ -529,7 +582,7 @@ function renderClock() {
 function renderCollectTimer(view) {
     if (!app.controller?.isOnline || view.collect?.picker !== mySeat(view)) return;
     const remaining = Math.max(0, Math.ceil((view.pickMs - clockOf(view).elapsed) / 1000));
-    $('#collect-note').textContent = `光っている列を選んでください（あと${remaining}秒）`;
+    $('#collect-note').textContent = collectNote(view, remaining);
 }
 
 // オンライン：次の期限（CPU が解く・時間切れ・宝石の期限）を過ぎたら ping を送り、サーバーに締切を確かめてもらう
@@ -632,7 +685,25 @@ function checkSolved() {
         const { rot, flip, x, y } = app.pieces[id];
         return { id, rot, flip, x, y };
     });
-    app.controller.send({ type: 'submit', placements });
+    const controller = app.controller;
+    if (!controller.isOnline) return controller.send({ type: 'submit', placements });
+    if (app.submitting) return; // 送れない知らせの中から、続けて送り直さない
+    app.unsent = puzzleId(view);
+    app.submitting = true;
+    try {
+        controller.send({ type: 'submit', round: view.round, placements });
+    } finally {
+        app.submitting = false;
+    }
+}
+
+const puzzleId = (view) => `${view.round}:${view.puzzle.id}`;
+
+// オンライン：解答が届いていなければ（切断・返事待ちで送れなかったときも）、盤が埋まっている間は送り直す
+// サーバーは終えた席の解答を断るので、二重には数えない
+function resendSubmit(view) {
+    if (!app.controller?.isOnline || app.drag || !view.puzzle || app.unsent !== puzzleId(view)) return;
+    checkSolved();
 }
 
 function onPointerDown(event) {
@@ -735,6 +806,17 @@ function showHint() {
         return;
     }
     if (!canPlay(view)) return;
+    // タイムに足されるので、2回押してから使う
+    if (!app.hintArmed) {
+        $('#hint').textContent = `+${HINT_PENALTY_MS / 1000}秒？`;
+        app.hintArmed = setTimeout(() => {
+            disarmHint();
+            renderControls(app.view);
+        }, 2500);
+        return;
+    }
+    disarmHint();
+    renderControls(view);
     const placed = view.puzzle.pieces.filter(id => app.pieces[id].on).map(id => ({ id, ...app.pieces[id] }));
     const move = hintMove(view.puzzle, placed);
     if (!move) return;
@@ -750,6 +832,11 @@ function showHint() {
     el?.classList.add('recommended');
     setTimeout(() => el?.classList.remove('recommended'), 1600);
     checkSolved();
+}
+
+function disarmHint() {
+    clearTimeout(app.hintArmed);
+    app.hintArmed = null;
 }
 
 function giveUp() {
@@ -774,6 +861,15 @@ function giveUp() {
 function pickRow(row) {
     const view = app.view;
     if (view?.phase !== 'collect' || view.collect.picker !== mySeat(view) || !view.collect.rows.includes(row)) return;
+    // 1回目は列を選んで取る宝石を示し、同じ列をもう一度押したら取る
+    const key = collectKey(view);
+    if (app.armedRow?.key !== key || app.armedRow.row !== row) {
+        app.armedRow = { key, row };
+        music.play('select');
+        renderCollect(view);
+        return;
+    }
+    app.armedRow = null;
     app.hintRow = null;
     app.controller.send({ type: 'pick', row });
 }
@@ -835,13 +931,17 @@ function finishGame(view) {
             storage.save('best', app.best);
         }
         music.play(record ? 'win' : 'notify');
-        showResult(view, { record, best });
+        app.resultExtra = { record, best };
+        renderControls(view);
+        showResult(view, app.resultExtra);
         return;
     }
     const mine = view.ranking.find(r => r.seat === me);
     const winners = view.ranking.filter(r => r.rank === 1);
     music.play(mine.rank === 1 ? (winners.length > 1 ? 'notify' : 'win') : 'lose');
-    showResult(view, {});
+    app.resultExtra = {};
+    renderControls(view);
+    showResult(view, app.resultExtra);
 }
 
 function showResult(view, { record, best }) {
@@ -944,6 +1044,7 @@ function init() {
         if (action === 'hint') showHint();
         if (action === 'give-up') giveUp();
         if (action === 'log') showLog();
+        if (action === 'result' && app.resultExtra) showResult(app.view, app.resultExtra);
         if (action === 'replay') startReplay();
         if (action === 'replay-speed' && app.replay) $('#replay-speed').textContent = `×${app.replay.toggleSpeed()}`;
         if (action === 'replay-next') app.replay?.nextRound();
@@ -966,7 +1067,8 @@ function init() {
     for (const dialog of document.querySelectorAll('dialog')) {
         dialog.addEventListener('close', onDialogClose);
         dialog.addEventListener('click', event => {
-            if (event.target === dialog) dialog.close();
+            // 結果の窓は、外側を押しても閉じない
+            if (event.target === dialog && dialog.id !== 'result-dialog') dialog.close();
         });
     }
 

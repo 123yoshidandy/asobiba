@@ -333,7 +333,7 @@ button.primary { background: var(--accent); border-color: #ffd58a; color: var(--
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 }
 .countdown-round { margin: 0; font-weight: 700; font-size: 18px; }
-.countdown-note { margin: 4px 0; font-size: 13px; color: #7a4a22; }
+.countdown-note { margin: 4px 0; font-size: 13px; color: #7a4a22; white-space: pre-line; }
 .countdown-count { margin: 0; font-size: 44px; font-weight: 800; color: #b5541b; font-variant-numeric: tabular-nums; }
 
 .collect-title { margin: 0 0 6px; font-size: 18px; }
@@ -360,6 +360,9 @@ button.primary { background: var(--accent); border-color: #ffd58a; color: var(--
 .gem-row:disabled { opacity: 1; }
 .gem-row.can { border-color: var(--accent); background: #ffe9b8; box-shadow: 0 0 0 2px rgba(242, 169, 59, 0.35); }
 .gem-row.recommended { border-color: var(--good); box-shadow: 0 0 0 3px rgba(63, 174, 107, 0.5); }
+/* 1回押した列：取る2個（左端）を囲む */
+.gem-row.armed { background: #ffd27a; border-color: #7a3b12; }
+.gem-row.armed .gem.front { outline: 2px solid #7a3b12; border-radius: 50%; }
 .row-no { flex: 0 0 1.2em; font-weight: 700; font-size: 13px; color: #7a4a22; }
 .row-pawns { flex: 0 0 46px; display: flex; gap: 2px; }
 .pawn { width: 12px; height: 16px; border-radius: 6px 6px 3px 3px; border: 1px solid rgba(0, 0, 0, 0.45); }

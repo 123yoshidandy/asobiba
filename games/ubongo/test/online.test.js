@@ -89,3 +89,28 @@ describe('オンライン対戦（ウボンゴ）', () => {
         if (next < game.timeLimit) expect(solved.length).toBe(1);
     });
 });
+
+describe('解答の送り直し', () => {
+    it('同じ解答が2回届いても1回だけ数える', async () => {
+        const { server, clients, room } = await startRace();
+        let game = (await room()).game;
+        server.clock.now = game.startAt + 5000;
+        const command = { ...suggest(game, 0), round: game.round };
+        await clients[0].send('command', { command });
+        server.clock.now += 3000;
+        await clients[0].send('command', { command });
+        game = (await room()).game;
+        expect(game.results[0]).toEqual({ solved: true, t: 5000, time: 5000 });
+        expect(clients[0].last('error')).toBeTruthy();
+    });
+
+    it('前のラウンドの番号が付いた解答は受け付けない', async () => {
+        const { server, clients, room } = await startRace();
+        let game = (await room()).game;
+        server.clock.now = game.startAt + 5000;
+        await clients[0].send('command', { command: { ...suggest(game, 0), round: game.round - 1 } });
+        game = (await room()).game;
+        expect(game.results[0]).toBeNull();
+        expect(clients[0].last('error')).toBeTruthy();
+    });
+});
