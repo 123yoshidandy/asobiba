@@ -34,10 +34,11 @@ function loadSettings(key = SETTINGS_KEY) {
             count: s?.count === 3 ? 3 : 2,
             level: normalizeLevel(s?.level),
             gods: !!s?.gods,
+            draft: !!s?.draft,
             myGod: GODS.includes(s?.myGod) ? s.myGod : 'random'
         };
     } catch {
-        return { count: 2, level: 'normal', gods: false, myGod: 'random' };
+        return { count: 2, level: 'normal', gods: false, draft: false, myGod: 'random' };
     }
 }
 
@@ -68,7 +69,7 @@ class UI {
             maxPlayers: 3,
             settings: [clockSetting(FISCHER_PRESETS),
                 { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] },
-                { key: 'gods', label: '神の力（2人のとき）', options: [{ value: false, label: 'なし' }, { value: true, label: 'あり' }] }
+                { key: 'gods', label: '神の力（2人のとき）', options: [{ value: false, label: 'なし' }, { value: true, label: 'あり' }, { value: 'draft', label: 'ドラフト' }] }
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
@@ -120,7 +121,20 @@ class UI {
         });
         seg('count', 'count', b => Number(b.dataset.count));
         seg('level', 'level', b => b.dataset.level);
-        seg('gods', 'gods', b => b.dataset.gods === 'on');
+        $('gods').addEventListener('click', e => {
+            const b = e.target.closest('button[data-gods]');
+            if (!b) return;
+            this.settings.gods = b.dataset.gods !== 'off';
+            this.settings.draft = b.dataset.gods === 'draft';
+            saveSettings(this.settings);
+            this.renderSettings();
+        });
+        $('draft-list').addEventListener('click', e => {
+            const b = e.target.closest('[data-god]');
+            if (!b || !this.myTurn) return;
+            $('draft').close();
+            this.send({ type: 'god', god: b.dataset.god });
+        });
         $('my-god').addEventListener('click', () => $('god-picker').showModal());
         $('god-list').addEventListener('click', e => {
             const b = e.target.closest('[data-god]');
@@ -208,22 +222,23 @@ class UI {
         const s = this.settings;
         document.querySelectorAll('#count button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.count) === s.count)));
         document.querySelectorAll('#level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === s.level)));
-        document.querySelectorAll('#gods button').forEach(b => b.setAttribute('aria-checked', String((b.dataset.gods === 'on') === s.gods)));
+        document.querySelectorAll('#gods button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.gods === (!s.gods ? 'off' : s.draft ? 'draft' : 'on'))));
         document.querySelectorAll('#god-list [data-god]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.god === s.myGod)));
         // 神の力は2人のときだけ
         $('gods-row').hidden = s.count !== 2;
-        $('my-god-row').hidden = s.count !== 2 || !s.gods;
+        $('my-god-row').hidden = s.count !== 2 || !s.gods || s.draft;
         $('my-god-name').textContent = s.myGod === 'random' ? 'おまかせ' : GOD_NAMES[s.myGod];
     }
 
     startNew() {
         saveStartSettings(START_KEY, this.settings);
-        const { count, level, gods, myGod } = this.settings;
+        const { count, level, gods, draft, myGod } = this.settings;
         const players = count === 2
             ? [{ name: currentUser() || 'あなた' }, { name: 'CPU', isCPU: true }]
             : [{ name: currentUser() || 'あなた' }, { name: 'CPU 1', isCPU: true }, { name: 'CPU 2', isCPU: true }];
         clearSavedGame();
-        this.start({ players, options: { gods: count === 2 && gods ? [myGod, 'random'] : null }, level });
+        const options = count === 2 && gods && draft ? { gods: null, draft: true } : { gods: count === 2 && gods ? [myGod, 'random'] : null };
+        this.start({ players, options, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -283,6 +298,7 @@ class UI {
         this.resultShown = view.over;
         this.hintCommand = null;
         this.turnKey = null;
+        this.draftShown = false;
         this.seenSeq = view.eventSeq;
         this.layers.workers.replaceChildren();
         this.workerEls.clear();
@@ -328,7 +344,9 @@ class UI {
         const v = this.view;
         if (!previous || v.over) return;
         const out = v.events.find(e => e.type === 'out' && e.seq > previous.eventSeq);
-        if (out) this.toast(out.seat === v.seat ? 'あなたは動けなくなりました' : `${this.nameOf(out.seat)}は動けず、負けました`);
+        const picked = v.events.find(e => e.type === 'god' && e.seq > previous.eventSeq && e.seat !== v.seat);
+        if (picked) this.toast(`${this.nameOf(picked.seat)}は${GOD_NAMES[picked.god]}を選びました`);
+        else if (out) this.toast(out.seat === v.seat ? 'あなたは動けなくなりました' : `${this.nameOf(out.seat)}は動けず、負けました`);
         else if (this.myTurn && previous.current !== v.seat && v.phase === 'turn' && upBlocked(this.ruleState(), v.seat)) this.toast('アテナの力で、この番は上れません');
     }
 
@@ -358,6 +376,7 @@ class UI {
         this.renderBoard(still);
         this.renderActions();
         this.view = view;
+        this.updateDraft();
         const review = this.review.status(view, !this.controller.isOnline);
         paintReviewButtons($('screen-game'), review);
         if (review?.reviewing) $('turn-info').textContent = reviewLabel(review);
@@ -369,6 +388,29 @@ class UI {
                 this.showResult();
             }, 800);
         }
+    }
+
+    // ドラフトの自分の番が来たら、選ぶ窓を1回開く（閉じたあとは下のボタンから開き直せる）
+    updateDraft() {
+        if (this.myTurn && this.view.phase === 'draft') {
+            if (!this.draftShown) this.showDraft();
+            return;
+        }
+        this.draftShown = false;
+        if ($('draft').open) $('draft').close();
+    }
+
+    showDraft() {
+        const v = this.view;
+        if (!this.myTurn || v.phase !== 'draft') return;
+        this.draftShown = true;
+        const other = v.players.find(p => p.id !== v.seat);
+        $('draft-note').textContent = other.god
+            ? `${this.nameOf(other.id)}は${GOD_NAMES[other.god]}を選びました：${GOD_POWERS[other.god]}`
+            : '3枚から先に1枚選びます。相手は残りの2枚から選びます';
+        $('draft-list').innerHTML = (v.offer ?? []).map(g => `<button type="button" class="god-item" data-god="${g}">
+            <b>${GOD_NAMES[g]}</b><span>${GOD_POWERS[g]}</span></button>`).join('');
+        if (!$('draft').open) $('draft').showModal();
     }
 
     // delta 手進む（負なら戻る）。盤などの表示だけを変え、音や演出は出し直さない
@@ -443,6 +485,7 @@ class UI {
         let text;
         if (v.over) text = `${this.nameOf(v.winner)}の勝ち`;
         else if (!this.myTurn) text = `${this.nameOf(v.current)}の番`;
+        else if (v.phase === 'draft') text = '神を選ぶ';
         else if (v.phase === 'place') text = `職人を置く（あと${2 - v.players[v.seat].workers.length}人）`;
         else {
             const god = v.players[v.seat].god;
@@ -583,6 +626,10 @@ class UI {
             actions.innerHTML = `<button type="button" class="btn secondary small" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button type="button" class="btn primary small" data-act="again">もう一度</button>'}`;
             return;
         }
+        if (this.myTurn && this.view.phase === 'draft') {
+            actions.innerHTML = '<button type="button" class="btn primary small" data-act="draft">神を選ぶ</button>';
+            return;
+        }
         if (!this.myTurn || this.view.phase !== 'turn') {
             actions.innerHTML = '';
             return;
@@ -607,6 +654,7 @@ class UI {
         if (act === 'result') return this.showResult();
         if (act === 'again') return $('again').click(); // 結果の窓の「もう一度」と同じ
         if (!this.myTurn) return;
+        if (act === 'draft') return this.showDraft();
         if (act === 'mode-move' || act === 'mode-build') {
             this.mode = act === 'mode-move' ? 'move' : 'build';
             this.selected = null;
@@ -689,7 +737,7 @@ class UI {
         this.applyHint(command);
         music.play('select');
         this.render();
-        const text = { place: '白い枠のマスに職人を置く', move: '白い枠のマスへ動く', build: command.dome ? '白い枠のマスにドームを建てる' : '白い枠のマスに建てる', end: '番を終える' }[command.type] ?? '';
+        const text = command.type === 'god' ? GOD_NAMES[command.god] : { place: '白い枠のマスに職人を置く', move: '白い枠のマスへ動く', build: command.dome ? '白い枠のマスにドームを建てる' : '白い枠のマスに建てる', end: '番を終える' }[command.type] ?? '';
         this.toast(`おすすめ：${text}`);
     }
 

@@ -10,6 +10,7 @@
  *   end                     任意の追加の操作をせずに番を終える（デメテル・ヘファイストス）
  * 神の力の任意の操作は、次に必要な操作と一緒に選べるようにする（アルテミスの2回目の移動は、建てる操作と並べる、など）
  * 置く職人がなくなったら、最初の手番の人から番を始める
+ * 神のドラフト（2人）は、置く前に phase 'draft' で { type: 'god', god } を1人ずつ選ぶ。出した3枚（offer）から、後の手番の人が先に選ぶ
  */
 
 export const N = 5;
@@ -38,19 +39,33 @@ export const NEIGHBORS = Array.from({ length: CELLS }, (_, c) => {
 
 const newTurn = () => ({ worker: null, start: null, moves: 0, movedUp: false, builds: 0, buildAt: null, builder: null, prebuilt: false, hermes: false });
 
-// players: 2 か 3、first: 最初の手番の席、gods: 席ごとの神（なしは null）
-export function createState({ players = 2, first = 0, gods = null } = {}) {
+// ドラフトで同時に出さない組（片方に大きく偏る組）
+export const BANNED_PAIRS = [['apollo', 'hermes'], ['artemis', 'hermes'], ['apollo', 'atlas'], ['atlas', 'pan'], ['artemis', 'prometheus']];
+export const OFFER_SIZE = 3;
+
+// ドラフトで出す3枚を、シードの乱数で選ぶ（どの2枚にも、偏る組がないもの）
+export function drawOffer(random) {
+    for (;;) {
+        const pool = GODS.slice();
+        const offer = Array.from({ length: OFFER_SIZE }, () => pool.splice(Math.floor(random() * pool.length), 1)[0]);
+        if (!BANNED_PAIRS.some(pair => pair.every(g => offer.includes(g)))) return offer;
+    }
+}
+
+// players: 2 か 3、first: 最初の手番の席、gods: 席ごとの神（なしは null）、offer: ドラフトで出した神（2人のとき）
+export function createState({ players = 2, first = 0, gods = null, offer = null } = {}) {
     if (players !== 2 && players !== 3) throw new Error('2人か3人で遊びます');
     return {
         players,
         first,
+        ...(offer ? { offer: offer.slice() } : {}),
         gods: gods ? gods.slice() : Array(players).fill(null),
         height: Array(CELLS).fill(0),
         dome: Array(CELLS).fill(false),
         workers: Array.from({ length: players }, () => []),
         alive: Array(players).fill(true),
-        current: first,
-        phase: 'place',
+        current: offer ? (first + 1) % players : first,
+        phase: offer ? 'draft' : 'place',
         turn: newTurn(),
         supply: SUPPLY.slice(),
         athena: Array(players).fill(false),   // アテナの職人が前の番に上ったか
@@ -61,7 +76,8 @@ export function createState({ players = 2, first = 0, gods = null } = {}) {
 export function cloneState(s) {
     return {
         ...s,
-        gods: s.gods,
+        gods: s.gods.slice(),
+        ...(s.offer ? { offer: s.offer.slice() } : {}),
         height: s.height.slice(),
         dome: s.dome.slice(),
         workers: s.workers.map(w => w.slice()),
@@ -138,6 +154,7 @@ export function legalSteps(s) {
     if (s.result) return [];
     const seat = s.current;
     const mine = s.workers[seat];
+    if (s.phase === 'draft') return s.offer.map(god => ({ type: 'god', god }));
     if (s.phase === 'place') {
         const list = [];
         for (let c = 0; c < CELLS; c++) if (ownerAt(s, c) < 0) list.push({ type: 'place', to: c });
@@ -167,7 +184,8 @@ export function legalSteps(s) {
     return [];
 }
 
-export const stepKey = (a) => a.type === 'place' ? `place:${a.to}`
+export const stepKey = (a) => a.type === 'god' ? `god:${a.god}`
+    : a.type === 'place' ? `place:${a.to}`
     : a.type === 'move' ? `move:${a.from}>${a.to}`
     : a.type === 'build' ? `build:${a.by}>${a.at}${a.dome ? ':dome' : ''}`
     : a.type;
@@ -216,6 +234,17 @@ export function applyStep(state, step) {
     const seat = s.current;
     const god = s.gods[seat];
     const t = s.turn;
+    if (step.type === 'god') {
+        s.gods[seat] = step.god;
+        s.offer = s.offer.filter(x => x !== step.god);
+        if (s.gods.every(Boolean)) {
+            s.phase = 'place';
+            s.current = s.first;
+        } else {
+            s.current = nextAlive(s, seat);
+        }
+        return s;
+    }
     if (step.type === 'place') {
         s.workers[seat].push(step.to);
         if (s.workers[seat].length === WORKERS) {

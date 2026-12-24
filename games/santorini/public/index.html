@@ -51,6 +51,7 @@
                     <div id="gods" class="segmented" role="radiogroup" aria-label="神の力">
                         <button type="button" role="radio" data-gods="off">なし</button>
                         <button type="button" role="radio" data-gods="on">あり</button>
+                        <button type="button" role="radio" data-gods="draft">ドラフト</button>
                     </div>
                 </div>
                 <div class="setup-row" id="my-god-row"><span class="setup-label"></span>
@@ -113,6 +114,14 @@
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>
 
+    <!-- 神のドラフト -->
+    <dialog id="draft" class="sheet">
+        <h2 tabindex="-1" autofocus>神を選ぶ</h2>
+        <p id="draft-note" class="god-info-text"></p>
+        <div id="draft-list" class="god-list"></div>
+        <div class="buttons"><button type="button" class="btn secondary close">盤を見る</button></div>
+    </dialog>
+
     <!-- 神の力 -->
     <dialog id="god-info" class="sheet">
         <h2 id="god-info-name" tabindex="-1" autofocus></h2>
@@ -143,6 +152,7 @@
             <h3 data-tab="神の力">神の力（2人のとき）</h3>
             <p>設定で「あり」にすると、それぞれが神の力を1つ持ちます。決まりを変えるのは、書かれたところだけです。押し出された（入れ替わった）職人は「動いた」とはみなさず、3段目に移っても勝ちになりません。</p>
             <div id="help-gods" class="help-gods"></div>
+            <p>「ドラフト」を選ぶと、10柱からくじで3枚を出し、後の手番の人が先に1枚、先の手番の人が残りから1枚を選んで始めます。片方に大きく偏る組（アポロンとヘルメス・アルテミスとヘルメス・アポロンとアトラス・アトラスとパン・アルテミスとプロメテウス）は、同じ3枚に入りません。</p>
             <p>神の力は2人戦だけです。4人のチーム戦はありません。</p>
             <h3>画面</h3>
             <p>職人を押して選ぶと、動ける先に<strong>点</strong>が出ます。動いたあとは、建てられる先に<strong>四角</strong>が出ます。神の力で「動く」と「建てる」のどちらもできるときは、下のボタンで切り替えます。名前を押すと、その人の神の力が見られます。上の帯の矢印で1つ前の操作に戻せます（待った。CPU 戦では、あなたの操作とそのあとの CPU の番を戻します）。自分の欄の「残り」は、1段・2段・3段・ドームのブロックの残りです。</p>

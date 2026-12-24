@@ -13,6 +13,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         first: game.first,
         ply: game.commands.filter(c => c.command.type !== 'timeout').length,   // 何手目の局面か（終局のあとの見返し）
         phase: s.phase,
+        ...(s.offer ? { offer: s.offer.slice() } : {}),
         players: game.players.map(p => ({
             id: p.id, name: p.name, isCPU: p.isCPU,
             god: s.gods[p.id],

@@ -10,6 +10,7 @@
  * - やさしい：通る操作からほぼ無作為に選ぶ（1手ごとに15%だけ、ふつうの手）
  * - ふつうには見落としがある（ときどき応手を読まず、次の人がすぐ勝てない番から無作為に選ぶ。ヒントは見落とさない）
  * - ふつう・つよいは、すぐ勝てる手は見逃さない
+ * - 神のドラフトは、強さの目安（GOD_STRENGTH）が高い神を選ぶ（やさしいは無作為）
  * - 置く番は、1人ずつ、中央に近く相手に近いマスを選ぶ
  * - 打ち切りは時間ではなく、調べる局面の数（NODE_LIMIT。自分の番と応手の読みの合計）で決める（端末の速さで手が変わらないように）。
  *   時間（TIME_LIMIT_MS）は長めの安全弁だけ
@@ -34,6 +35,8 @@ export const normalizeLevel = createNormalizeLevel();
 
 // 1手番で調べる局面（操作を数え上げる途中の局面）の合計の上限。手元の PC で、以前の 0.8 秒の打ち切りが読めていた数にそろえた
 export const NODE_LIMIT = 20000;
+// ドラフトで選ぶときの目安（大きいほど強い）
+const GOD_STRENGTH = { artemis: 10, apollo: 9, minotaur: 8, pan: 7, athena: 6, hephaestus: 5, demeter: 4, atlas: 3, prometheus: 2, hermes: 1 };
 // 安全弁（数秒）。端末が極端に遅いときだけ効く
 export const TIME_LIMIT_MS = 5000;
 const WIN = 100000;
@@ -183,6 +186,11 @@ export function chooseCpuTurn(game, seat = game.current, profile = PROFILES.norm
             return [steps[Math.floor(random() * steps.length)]];
         }
         profile = { ...PROFILES.normal, slip: 0 };
+    }
+    if (s.phase === 'draft') {
+        // ゆれは、ふつうだけ（隣の順位と入れ替わる程度）
+        const scored = legalSteps(s).map(step => ({ step, v: GOD_STRENGTH[step.god] + random() * 3 * (profile.noise ?? 0) }));
+        return [scored.sort((a, b) => b.v - a.v)[0].step];
     }
     if (s.phase === 'place') return choosePlacement(game, random, profile);
     const ctx = { nodes: 0, nodeLimit, deadline };

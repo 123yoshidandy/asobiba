@@ -4,7 +4,7 @@
  *
  * 部屋には参加者・シード・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
  * 各プレイヤーには、そのプレイヤーから見える状態（ビュー）を送る。サントリーニには隠す情報がないが、選べる操作は手番の人にだけ付ける
- * 人数は2人か3人。神の力は2人のときだけ（部屋の設定で「なし」か「おまかせ」）
+ * 人数は2人か3人。神の力は2人のときだけ（部屋の設定で「なし」「おまかせ（true）」「ドラフト（'draft'）」）
  */
 
 import Game, { PLAYER_COUNTS, COMMAND_FIELDS } from '../../public/js/game.js';
@@ -21,12 +21,12 @@ const definition = {
     perfectInformation: true,
     allowCpu: true,
 
-    // CPU の強さと、神の力（なし・おまかせ）
+    // CPU の強さと、神の力（なし・おまかせ・ドラフト）
     settings: {
         defaults: () => ({ level: 'normal', gods: false }),
         validate: (patch, current) => ({
             level: typeof patch?.level === 'string' ? normalizeLevel(patch.level) : current.level,
-            gods: typeof patch?.gods === 'boolean' ? patch.gods : current.gods
+            gods: typeof patch?.gods === 'boolean' || patch?.gods === 'draft' ? patch.gods : current.gods
         })
     },
 
@@ -34,8 +34,9 @@ const definition = {
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）。CPU の強さは記録とは別に持つ
     create: ({ players, random, settings }) => {
-        const gods = settings?.gods && players.length === 2 ? players.map(() => 'random') : null;
-        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), gods });
+        const gods = settings?.gods === true && players.length === 2 ? players.map(() => 'random') : null;
+        const draft = settings?.gods === 'draft' && players.length === 2;
+        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), gods, ...(draft ? { draft } : {}) });
         game.level = normalizeLevel(settings?.level);
         return game;
     },

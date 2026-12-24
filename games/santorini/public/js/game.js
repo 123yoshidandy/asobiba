@@ -5,13 +5,13 @@
  */
 
 import { createSeed, createRandom } from './random.js';
-import { createState, legalSteps, applyStep, stepKey, GODS, ownerAt, upBlocked } from './rules.js';
+import { createState, legalSteps, applyStep, stepKey, drawOffer, GODS, ownerAt, upBlocked } from './rules.js';
 import { withClock } from './clock-kit.js';
 
 export { GODS };
 export const PLAYER_COUNTS = [2, 3];
 // 操作の種類ごとに、記録する項目
-export const COMMAND_FIELDS = { place: ['to'], move: ['from', 'to'], build: ['by', 'at', 'dome'], end: [] };
+export const COMMAND_FIELDS = { god: ['god'], place: ['to'], move: ['from', 'to'], build: ['by', 'at', 'dome'], end: [] };
 const MAX_EVENTS = 60;
 
 export const GOD_NAMES = {
@@ -34,6 +34,8 @@ export const GOD_POWERS = {
 
 // 受け付けられない操作の理由。s は state と同じ形（画面は、ビューから作って渡す）
 export function reasonFor(s, command) {
+    if (command.type === 'god') return 'その神は選べません';
+    if (s.phase === 'draft') return 'まず神を選びます';
     if (command.type === 'place') return 'そこには置けません';
     if (command.type === 'end') return 'まだ番を終えられません';
     if (command.type === 'move') {
@@ -51,19 +53,20 @@ export function reasonFor(s, command) {
 }
 
 class Game {
-    // players: [{ name, isCPU }]（2人か3人）、options: { seed, gods: 席ごとに神の名前・'random'・null }
+    // players: [{ name, isCPU }]（2人か3人）、options: { seed, gods: 席ごとに神の名前・'random'・null, draft: 3枚から選ぶ（2人） }
     constructor(players, options = {}) {
         if (!PLAYER_COUNTS.includes(players.length)) throw new Error('2人か3人で遊びます');
         const seed = (options.seed ?? createSeed()) >>> 0;
-        const godOptions = players.length === 2 && Array.isArray(options.gods) && options.gods.some(Boolean)
+        const draft = players.length === 2 && !!options.draft;
+        const godOptions = !draft && players.length === 2 && Array.isArray(options.gods) && options.gods.some(Boolean)
             ? players.map((_, i) => options.gods[i] ?? null)
             : null;
-        this.options = { seed, gods: godOptions };
+        this.options = { seed, gods: godOptions, ...(draft ? { draft } : {}) };
         const random = createRandom(seed);
         this.first = Math.floor(random() * players.length);
         this.gods = godOptions ? resolveGods(godOptions, random) : Array(players.length).fill(null);
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU }));
-        this.state = createState({ players: players.length, first: this.first, gods: this.gods });
+        this.state = createState({ players: players.length, first: this.first, gods: this.gods, offer: draft ? drawOffer(random) : null });
         this.commands = [];
         this.events = [];
         this.eventSeq = 0;
@@ -113,7 +116,8 @@ class Game {
 
     recordEvents(seat, step, before) {
         const after = this.state;
-        if (step.type === 'place') this.emit({ type: 'place', seat, to: step.to });
+        if (step.type === 'god') this.emit({ type: 'god', seat, god: step.god });
+        else if (step.type === 'place') this.emit({ type: 'place', seat, to: step.to });
         else if (step.type === 'move') {
             const pushed = ownerAt(before, step.to);
             const event = { type: 'move', seat, from: step.from, to: step.to };
