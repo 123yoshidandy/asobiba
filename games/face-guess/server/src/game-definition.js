@@ -57,5 +57,7 @@ export default {
         progress: (game) => game.commands.length
     },
 
+    // 対戦中に自分で部屋を出たら負け（部屋の側で終える）。切断したまま替えられた席は、CPU が続ける
+    leaveEffect: 'lose',
     onPlayerGone: cpuTakesOver()
 };
