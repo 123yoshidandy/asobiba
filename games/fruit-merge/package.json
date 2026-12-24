@@ -1,0 +1,40 @@
+{
+  "name": "fruit-merge",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "portal": {
+    "original": "Fruit Merge",
+    "aliases": [
+      "くだものばこ",
+      "果物",
+      "落としもの",
+      "落ちもの",
+      "くっつける",
+      "フルーツ"
+    ],
+    "genres": [
+      "パズル"
+    ],
+    "players": [
+      1
+    ],
+    "minutes": [
+      3,
+      15
+    ],
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "cpu": "1人で点を伸ばす落としもので、競う相手がいない",
+      "undo": "物の動きで積み上がる遊びで、落とし直せると別の遊びになる",
+      "hint": "落とした後の転がり方を読むのが遊びで、おすすめの位置は示さない（落ちる先の影は出す）",
+      "online": "1人用の遊び",
+      "game-definition": "オンライン対戦を持たない"
+    }
+  }
+}
