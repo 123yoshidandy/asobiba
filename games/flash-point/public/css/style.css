@@ -142,6 +142,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .options { display: flex; gap: 5px; align-items: center; height: 44px; flex: none; overflow-x: auto; overscroll-behavior: contain; touch-action: pan-x; scrollbar-width: none; }
 .options::-webkit-scrollbar { display: none; }
 .options[hidden] { display: flex !important; visibility: hidden; }
+.options .opt[aria-disabled="true"] { opacity: .45; }
+.options.recap { overflow-y: auto; touch-action: pan-y; align-items: flex-start; }
+.recap-lines { margin: auto 0; width: 100%; font-size: 11px; line-height: 14px; text-align: center; color: #ffd2a6; }
 .opt-where { flex: none; font-size: 11px; color: var(--muted); max-width: 76px; line-height: 1.2; }
 .options .opt { flex: none; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; height: 40px; padding: 0 12px; border: none; border-radius: 10px; background: linear-gradient(#7a4c3a, #5a3729); box-shadow: 0 3px 0 #2a1812; font-size: 13px; font-weight: 800; line-height: 1.15; cursor: pointer; }
 .options .opt small { font-size: 10px; color: #f3d2b8; font-weight: 500; }

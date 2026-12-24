@@ -7,10 +7,11 @@
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import Game, { MIN_PLAYERS, MAX_PLAYERS, END_REASONS } from './game.js';
 import {
-    NEIGHBORS, OUTSIDE_CELLS, isInside, edgeKey, rowOf, colOf, roomOf, ROOM_NAMES, ROLES, ROLE, roleOf, LEVELS, MODES,
+    NEIGHBORS, OUTSIDE_CELLS, isInside, rowOf, colOf, roomOf, ROOM_NAMES, ROLES, ROLE, roleOf, LEVELS, MODES,
     SIDE_NAMES, WIN_RESCUED, LOSE_LOST, DAMAGE_LIMIT, sideDistance, ENGINE_QUADRANT, QUADRANTS
 } from './board.js';
 import { boardSvg, titleArt, ffPositions, PLAYER_COLORS } from './render.js';
+import { cellCommands, isBigNews, lastSpreadLogs } from './game-view.js';
 import { HELP_HTML } from './help.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
@@ -86,6 +87,7 @@ function saveSettings(settings) {
 const pawn = (seat) => `<span class="pawn" style="--pc:${PLAYER_COLORS[seat % PLAYER_COLORS.length]}">${seat + 1}</span>`;
 
 const SLIDE_MS = 380; // 消防士が1マス進む長さ（普通の速さ）
+const INPUT_GUARD_MS = 450; // 画面が切り替わった直後は、二度押しで次の操作が決まらないように待つ
 
 export default class UI {
     constructor() {
@@ -99,6 +101,9 @@ export default class UI {
         this.newsFrom = 0;
         this.lastEventSeq = 0;
         this.flash = new Set();
+        this.guardUntil = 0;       // これより前の指やマウスの click は受けない
+        this.seenLog = null;       // 前に自分が操作したときまでの記録の番号
+        this.roleClosed = null;    // 「盤を見る」で専門職のシートを閉じている席
         ['home', 'open-help-game', 'open-log', 'hint', 'undo', 'assist'].forEach(id => {
             $(id).innerHTML = ICONS[{ home: 'home', 'open-help-game': 'help', 'open-log': 'log', hint: 'hint', undo: 'undo', assist: 'assist' }[id]];
         });
@@ -235,6 +240,9 @@ export default class UI {
         this.selected = null;
         this.pick = null;
         this.hint = null;
+        this.guardUntil = 0;
+        this.seenLog = null;
+        this.roleClosed = null;
         this.closeSheet();
         this.controller = controller;
         $('screen-title').hidden = true;
@@ -259,11 +267,17 @@ export default class UI {
         $('assist').addEventListener('click', () => this.controller?.assist());
         $('end-result').addEventListener('click', () => this.openResult());
         $('end-again').addEventListener('click', () => (this.controller?.isOnline ? this.online.rematch() : this.start())); // 結果のシートの「もう一度」と同じ
-        $('end-turn').addEventListener('click', () => {
+        $('end-turn').addEventListener('click', (event) => {
+            if (this.guarded(event)) return;
             const v = this.view;
             if (v) this.send(v.current, { type: 'end' });
         });
+        $('pick-role').addEventListener('click', () => {
+            this.roleClosed = null;
+            this.openRoles('role');
+        });
         $('board').addEventListener('click', event => {
+            if (this.guarded(event)) return;
             const hit = event.target.closest('[data-cell]');
             if (hit) this.tapCell(Number(hit.dataset.cell));
         });
@@ -276,17 +290,27 @@ export default class UI {
             if (row) this.openPlayer(Number(row.dataset.seat));
         });
         $('overlay').addEventListener('click', event => {
-            if (event.target === $('overlay') && this.sheetKind !== 'role') this.closeSheet();
+            if (event.target === $('overlay') && this.sheetKind !== 'role' && !this.guarded(event)) this.closeSheet();
         });
         $('sheet').addEventListener('click', event => {
             const item = event.target.closest('[data-i]');
-            if (item && !item.disabled && this.sheetHandlers) this.sheetHandlers[Number(item.dataset.i)]?.();
+            if (item && !item.disabled && this.sheetHandlers && !this.guarded(event)) this.sheetHandlers[Number(item.dataset.i)]?.();
         });
+    }
+
+    // 指やマウスの押下だけを待たせる（キーボードの操作は event.detail が 0）
+    guarded(event) {
+        return event.detail > 0 && performance.now() < (this.guardUntil ?? 0);
+    }
+
+    guard() {
+        this.guardUntil = performance.now() + INPUT_GUARD_MS;
     }
 
     send(seat, command) {
         this.sending = true;
         const before = this.view;
+        this.seenLog = before?.logTotal ?? null;
         const ok = this.controller?.send(seat, command) ?? false;
         this.sending = false;
         if (ok) {
@@ -315,14 +339,18 @@ export default class UI {
         if (!prev || prev.current !== v.current || prev.turnNo !== v.turnNo) {
             this.selected = null;
             this.pick = null;
+            this.roleClosed = null;
         }
+        if (prev && (prev.current !== v.current || prev.turnNo !== v.turnNo || prev.phase !== v.phase)) this.guard();
+        this.seenLog ??= v.logTotal;
         this.collectFlash(v);
         this.render();
         if (prev) this.animateChanges(prev, v);
         this.playUpdateSound(prev);
         // 専門職を選ぶ番はシートで聞く
-        if (v.phase === 'role' && this.can(v.current) && !v.result) this.openRoles('role');
-        else if (this.sheetKind === 'role') this.closeSheet();
+        if (v.phase === 'role' && this.can(v.current) && !v.result) {
+            if (this.roleClosed !== v.current && this.sheetKind !== 'role') this.openRoles('role');
+        } else if (this.sheetKind === 'role') this.closeSheet();
         if (v.result && !this.resultShown) {
             this.resultShown = true;
             this.recordLocalResult(v);
@@ -417,7 +445,8 @@ export default class UI {
         $('stat-lost').classList.toggle('warn', v.lost >= LOSE_LOST - 1);
         $('stat-damage').classList.toggle('warn', v.damage >= DAMAGE_LIMIT - 6);
         // 仲間
-        $('team').innerHTML = v.players.map(q => {
+        const team = $('team');
+        team.innerHTML = v.players.map(q => {
             const role = roleOf(q.role);
             const extra = [q.ext ? `+消${q.ext}` : '', q.mv ? `+移${q.mv}` : '', q.cp ? `+指${q.cp}` : ''].join('');
             const cls = ['tm', q.id === v.current ? 'cur' : '', q.isCPU ? 'cpu' : ''].join(' ');
@@ -426,9 +455,19 @@ export default class UI {
                 + (v.mode === 'experienced' && q.role ? `<span class="tm-role">${role.name}</span>` : '')
                 + '</button>';
         }).join('');
+        this.showCurrent(team);
         this.showNews(v);
         this.renderBar(v);
         this.renderOptions(v, g);
+    }
+
+    // 横に送る隊員の列で、手番の人が外に出ていたら見える位置へ寄せる
+    showCurrent(team) {
+        const cur = team.querySelector('.tm.cur');
+        if (!cur) return;
+        const outer = team.getBoundingClientRect();
+        const inner = cur.getBoundingClientRect();
+        if (inner.left < outer.left || inner.right > outer.right) team.scrollLeft += inner.left - outer.left - (outer.width - inner.width) / 2;
     }
 
     // 下の帯：誰の番か・終えるボタン・ヒントなど
@@ -444,12 +483,16 @@ export default class UI {
         else text = `${pawn(p.id)}${escapeHtml(p.name)}の番…`;
         $('turn-text').innerHTML = text;
         const local = this.controller && !this.controller.isOnline;
-        $('end-turn').hidden = !(my && v.phase === 'turn');
+        // 指揮の行き先を選ぶ間は、ほかのボタンを隠して文を読めるようにする
+        const picking = Boolean(this.pick);
+        $('end-turn').hidden = !(my && v.phase === 'turn') || picking;
+        $('end-turn').textContent = my && v.phase === 'turn' && p.ap > 0 ? `終える（残り${p.ap}）` : '手番を終える';
+        $('pick-role').hidden = !(my && v.phase === 'role' && !v.result);
         $('end-turn').classList.toggle('ready', my && v.phase === 'turn' && p.ap + p.ext + p.mv + p.cp === 0);
-        $('hint').hidden = !local || !my || !!v.result;
-        $('undo').hidden = !local || !my || !!v.result;
+        $('hint').hidden = !local || !my || !!v.result || picking;
+        $('undo').hidden = !local || !my || !!v.result || picking;
         $('undo').disabled = !this.controller?.canUndo();
-        $('assist').hidden = !local || !my || !!v.result;
+        $('assist').hidden = !local || !my || !!v.result || picking;
         // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
         $('end-result').hidden = !v.result;
         $('end-again').hidden = !v.result || Boolean(this.controller?.lobby?.spectator);
@@ -460,14 +503,25 @@ export default class UI {
     renderOptions(v, g) {
         const list = this.selected !== null && this.isMyTurn() && v.phase === 'turn' ? this.optionsFor(v, g, this.selected) : [];
         this.optionHandlers = list.map(o => () => {
+            if (o.reason) {
+                this.toast(o.reason);
+                return;
+            }
             this.selected = null;
             if (o.run) o.run();
             else this.send(v.current, o.command);
             this.render();
         });
         const hint = this.hint?.at === hintKey(v) ? JSON.stringify(this.hint.command) : null;
+        const recap = list.length || !v.logs ? [] : v.logs.filter(l => l.n > (this.seenLog ?? v.logTotal) && isBigNews(l.text)).slice(-6);
+        $('options').classList.toggle('recap', recap.length > 0);
+        if (recap.length) {
+            $('options').innerHTML = `<div class="recap-lines">${recap.map(l => `<div>${escapeHtml(l.text)}</div>`).join('')}</div>`;
+            $('options').hidden = false;
+            return;
+        }
         $('options').innerHTML = list.length
-            ? `<span class="opt-where">${cellName(this.selected)}</span>` + list.map((o, i) => `<button type="button" class="opt${o.command && JSON.stringify(o.command) === hint ? ' recommended' : ''}" data-i="${i}">${escapeHtml(o.label)}${o.cost ? `<small>${o.cost}</small>` : ''}</button>`).join('')
+            ? `<span class="opt-where">${cellName(this.selected)}</span>` + list.map((o, i) => `<button type="button" class="opt${o.command && JSON.stringify(o.command) === hint ? ' recommended' : ''}" data-i="${i}"${o.reason ? ' aria-disabled="true"' : ''}>${escapeHtml(o.label)}${o.cost ? `<small>${o.cost}</small>` : ''}</button>`).join('')
             : '';
         $('options').hidden = !list.length;
     }
@@ -476,33 +530,12 @@ export default class UI {
     optionsFor(v, g, cell) {
         const seat = v.current;
         const p = v.players[seat];
-        const list = [];
-        const ok = (command) => !g.commandError(seat, command);
-        const add = (label, command, cost = '') => {
-            if (ok(command)) list.push({ label, command, cost });
-        };
-        if (cell === p.cell) {
-            if (isInside(cell) && v.fire[cell]) add(v.fire[cell] === 2 ? '火を煙に' : '煙を消す', { type: 'extinguish', cell }, `${g.extCost(seat)}AP`);
-            v.pois.filter(x => x.cell === cell && x.revealed).forEach(x => add(x.treated ? '連れて歩く' : '運ぶ', { type: 'carry', item: `p${x.id}` }));
-            v.hazmats.filter(h => h.cell === cell).forEach(h => add('危険物を運ぶ', { type: 'carry', item: `h${h.id}` }));
-            add('降ろす', { type: 'drop' });
-            add('手当て', { type: 'treat' }, '1AP');
-            add('危険物を処理', { type: 'dispose' }, '2AP');
-            if (v.vehicles) {
-                add('放水', { type: 'gun' }, `${p.role === 'driver' ? 2 : 4}AP`);
-                if (g.onVehicle(seat, 'engine')) list.push({ label: '消防車を動かす', run: () => this.openDrive('engine') });
-                if (g.onVehicle(seat, 'engine') && v.unusedRoles.length && p.ap >= 2) list.push({ label: '専門職を替える', cost: '2AP', run: () => this.openRoles('crew') });
-                list.push({ label: '救急車を呼ぶ', run: () => this.openDrive('ambulance') });
-            }
-        } else if (p.cell !== null && NEIGHBORS[p.cell].includes(cell)) {
-            const cost = g.moveCost(seat, cell);
-            if (cost !== null) add('動く', { type: 'move', to: cell }, `${cost}AP`);
-            if (isInside(cell) && v.fire[cell]) add(v.fire[cell] === 2 ? '火を煙に' : '煙を消す', { type: 'extinguish', cell }, `${g.extCost(seat)}AP`);
-            const e = v.edges[edgeKey(p.cell, cell)];
-            if (e?.t === 'door') add(e.s === 'open' ? '扉を閉める' : '扉を開ける', { type: 'door', to: cell }, '1AP');
-            if (e?.t === 'wall') add(e.d ? '壁を壊す' : '壁を傷める', { type: 'chop', to: cell }, `${p.role === 'rescue' ? 1 : 2}AP`);
+        const list = cellCommands(v, g, cell);
+        if (cell === p.cell && v.vehicles) {
+            if (g.onVehicle(seat, 'engine')) list.push({ label: '消防車を動かす', run: () => this.openDrive('engine') });
+            if (g.onVehicle(seat, 'engine') && v.unusedRoles.length && p.ap >= 2) list.push({ label: '専門職を替える', cost: '2AP', run: () => this.openRoles('crew') });
+            list.push({ label: '救急車を呼ぶ', run: () => this.openDrive('ambulance') });
         }
-        if (cell !== p.cell) add('正体を調べる', { type: 'identify', cell }, '1AP');
         // 隊長：そのマスの隊員を指揮で動かす
         if (p.role === 'captain' && p.cp > 0) {
             v.players.filter(q => q.cell === cell && q.id !== seat).forEach(q => {
@@ -530,8 +563,8 @@ export default class UI {
         }
         const g = Game.fromView(v);
         const list = this.optionsFor(v, g, cell);
-        // できることが「動く」だけなら、すぐに動く
-        if (list.length === 1 && list[0].command?.type === 'move') {
+        // できることが「動く」だけなら、同じマスをもう一度押すと動く（1回目は選んでボタンを出す）
+        if (list.length === 1 && list[0].command?.type === 'move' && !list[0].reason && this.selected === cell) {
             this.selected = null;
             this.send(v.current, list[0].command);
             return;
@@ -544,6 +577,7 @@ export default class UI {
         }
         music.play('select');
         this.selected = this.selected === cell ? null : cell;
+        this.guard();
         this.render();
     }
 
@@ -624,7 +658,13 @@ export default class UI {
             recommended: this.hint?.command.type === 'role' && this.hint.command.role === r.key,
             run: () => this.send(seat, kind === 'crew' ? { type: 'crew', role: r.key } : { type: 'role', role: r.key })
         }));
-        this.openSheet({ kind: kind === 'crew' ? 'info' : 'role', title: kind === 'crew' ? '替える専門職（2AP）' : `${v.players[seat].name}の専門職`, items, close: kind === 'crew' ? 'やめる' : null });
+        this.openSheet({
+            kind: kind === 'crew' ? 'info' : 'role',
+            title: kind === 'crew' ? '替える専門職（2AP）' : `${v.players[seat].name}の専門職`,
+            items,
+            close: kind === 'crew' ? 'やめる' : '盤を見る',
+            onClose: kind === 'crew' ? null : () => { this.roleClosed = seat; }
+        });
     }
 
     openDrive(vehicle) {
@@ -669,10 +709,11 @@ export default class UI {
         const v = this.view;
         if (!v?.result) return;
         const mode = (v.mode === 'experienced' ? `上級・${LEVELS[v.level].name}` : '家族向け') + (v.blaze ? '・炎が拡大' : '');
+        const last = lastSpreadLogs(v.logs ?? []).map(l => `<li>${escapeHtml(l.text)}</li>`).join('');
         this.openSheet({
             kind: 'result',
             title: v.result.won ? '勝利' : '敗北',
-            html: `<p class="sheet-text">${END_REASONS[v.result.reason]}</p><p class="sheet-sub">${mode}・${v.players.length}人・救出 ${v.rescued}人・犠牲 ${v.lost}人・ダメージ ${v.damage}</p>`,
+            html: `<p class="sheet-text">${END_REASONS[v.result.reason]}</p><p class="sheet-sub">${mode}・${v.players.length}人・救出 ${v.rescued}人・犠牲 ${v.lost}人・ダメージ ${v.damage}</p>${last ? `<ul>${last}</ul>` : ''}`,
             items: [
                 // オンラインは、ロビーを出し、ホストの「もう一度」で再戦する
                 { label: 'もう一度', primary: true, run: () => (this.controller?.isOnline ? this.online.rematch() : this.start()) },
@@ -683,8 +724,9 @@ export default class UI {
     }
 
     // items: [{ label, sub, html, run, primary, recommended, id }]
-    openSheet({ kind = 'info', title, html = '', items = [], close = null, wide = false }) {
+    openSheet({ kind = 'info', title, html = '', items = [], close = null, onClose = null, wide = false }) {
         this.sheetKind = kind;
+        this.guard();
         $('sheet-title').textContent = title;
         const list = items.map((it, i) => `<button type="button" class="opt${it.primary ? ' primary' : ''}${it.center ? ' center' : ''}${it.recommended ? ' recommended' : ''}" data-i="${i}"${it.id ? ` id="${it.id}"` : ''}>`
             + `<span class="opt-label">${it.html ? it.label : escapeHtml(it.label)}</span>${it.sub ? `<small>${escapeHtml(it.sub)}</small>` : ''}</button>`).join('');
@@ -697,6 +739,7 @@ export default class UI {
         if (close) this.sheetHandlers.push(() => {
             music.play('cancel');
             this.closeSheet();
+            onClose?.();
         });
         $('sheet').classList.toggle('wide', wide);
         $('overlay').hidden = false;
