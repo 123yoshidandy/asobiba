@@ -5,33 +5,38 @@
  *   席0：穴 0〜5、ストア 6　　席1：穴 7〜12、ストア 13
  *   画面では、自分の穴を下の段に左から右へ（0〜5）、ストアを右端に置く。相手の穴は上の段に右から左へ（7〜12）、ストアは左端
  *   穴 i の向かいの穴は 12 - i
+ *
+ * 穴の数（4・6・8）と最初の石の数（3・4・5）は選べる。盤の長さは 穴の数×2＋2 なので、穴の数は盤から分かる
  */
 
 export const PITS = 6;
 export const SEEDS = 4;
 export const TOTAL = PITS * 2 * SEEDS;
 export const SIZE = 14;
+export const PIT_CHOICES = [4, 6, 8];
+export const SEED_CHOICES = [3, 4, 5];
+export const pitsIn = (board) => (board.length - 2) / 2;
 
-export const storeOf = (seat) => seat * 7 + PITS;
-export const pitsOf = (seat) => Array.from({ length: PITS }, (_, k) => seat * 7 + k);
-export const sideOf = (index) => (index < 7 ? 0 : 1);
-export const isStore = (index) => index === 6 || index === 13;
-export const oppositeOf = (index) => 12 - index;
+export const storeOf = (seat, pits = PITS) => seat * (pits + 1) + pits;
+export const pitsOf = (seat, pits = PITS) => Array.from({ length: pits }, (_, k) => seat * (pits + 1) + k);
+export const sideOf = (index, pits = PITS) => (index < pits + 1 ? 0 : 1);
+export const isStore = (index, pits = PITS) => index === pits || index === pits * 2 + 1;
+export const oppositeOf = (index, pits = PITS) => pits * 2 - index;
 
-export const initialBoard = () => {
-    const board = new Array(SIZE).fill(SEEDS);
-    board[6] = 0;
-    board[13] = 0;
+export const initialBoard = (pits = PITS, seeds = SEEDS) => {
+    const board = new Array(pits * 2 + 2).fill(seeds);
+    board[pits] = 0;
+    board[pits * 2 + 1] = 0;
     return board;
 };
 
 // 席が選べる穴（種が入っているもの）
-export const legalMoves = (board, seat) => pitsOf(seat).filter(i => board[i] > 0);
+export const legalMoves = (board, seat) => pitsOf(seat, pitsIn(board)).filter(i => board[i] > 0);
 
-export const sideSeeds = (board, seat) => pitsOf(seat).reduce((sum, i) => sum + board[i], 0);
+export const sideSeeds = (board, seat) => pitsOf(seat, pitsIn(board)).reduce((sum, i) => sum + board[i], 0);
 
 // 穴の名前（持ち主から見て左から 1〜6）
-export const pitName = (index) => `${index % 7 + 1}番`;
+export const pitName = (index, pits = PITS) => `${index % (pits + 1) + 1}番`;
 
 /**
  * 席 seat が穴 pit から種を取って1つずつ蒔く
@@ -43,22 +48,23 @@ export const pitName = (index) => `${index % 7 + 1}番`;
  */
 export function applyMove(board, seat, pit) {
     const next = [...board];
-    const mine = storeOf(seat);
-    const theirs = storeOf(1 - seat);
+    const pits = pitsIn(board);
+    const mine = storeOf(seat, pits);
+    const theirs = storeOf(1 - seat, pits);
     let hand = next[pit];
     next[pit] = 0;
     const path = [];
     let at = pit;
     while (hand > 0) {
-        at = (at + 1) % SIZE;
+        at = (at + 1) % board.length;
         if (at === theirs) continue;
         next[at]++;
         path.push(at);
         hand--;
     }
     let captured = null;
-    if (sideOf(at) === seat && !isStore(at) && next[at] === 1 && next[oppositeOf(at)] > 0) {
-        const from = oppositeOf(at);
+    if (sideOf(at, pits) === seat && !isStore(at, pits) && next[at] === 1 && next[oppositeOf(at, pits)] > 0) {
+        const from = oppositeOf(at, pits);
         const count = next[from];
         next[mine] += count + 1;
         next[from] = 0;
@@ -73,8 +79,8 @@ export function applyMove(board, seat, pit) {
         const rest = [0, 1].map(s => sideSeeds(next, s));
         [0, 1].forEach(s => {
             if (rest[s] > 0) {
-                next[storeOf(s)] += rest[s];
-                pitsOf(s).forEach(i => { next[i] = 0; });
+                next[storeOf(s, pits)] += rest[s];
+                pitsOf(s, pits).forEach(i => { next[i] = 0; });
                 swept = { seat: s, count: rest[s] };
             }
         });
@@ -82,4 +88,4 @@ export function applyMove(board, seat, pit) {
     return { board: next, path, captured, extra: lastIsStore && !over, over, swept };
 }
 
-export const scoresOf = (board) => [board[6], board[13]];
+export const scoresOf = (board) => [board[pitsIn(board)], board[board.length - 1]];

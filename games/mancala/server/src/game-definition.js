@@ -6,25 +6,36 @@
  * マンカラに隠す情報も乱数もない。先手の席は create に渡される firstSeat（毎回ランダム）で決まる。待った（1手戻す）は、ローカルの対戦だけにする
  */
 
-import Game, { PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
+import Game, { PLAYERS, COMMAND_FIELDS, normalizeOptions } from '../../public/js/game.js';
+import { PITS, SEEDS, PIT_CHOICES, SEED_CHOICES } from '../../public/js/rules.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
 import { withClockDefinition, FISCHER_PRESETS } from '../../public/js/clock-kit.js';
 
-const level = levelSettings(normalizeLevel);
+// ロビーで決める穴の数と石の数（文字で持つ）
+const pick = (choices, value, current) => (choices.map(String).includes(String(value)) ? String(value) : current);
+const level = levelSettings(normalizeLevel, {
+    base: {
+        defaults: () => ({ pits: String(PITS), seeds: String(SEEDS) }),
+        validate: (patch, current) => ({
+            pits: pick(PIT_CHOICES, patch?.pits, current?.pits ?? String(PITS)),
+            seeds: pick(SEED_CHOICES, patch?.seeds, current?.seeds ?? String(SEEDS))
+        })
+    }
+});
 
 const definition = {
     minPlayers: PLAYERS,
     maxPlayers: PLAYERS,
     allowCpu: true,
 
-    // ロビーで CPU の強さを選ぶ
+    // ロビーで穴の数・石の数・CPU の強さを選ぶ
     settings: level,
 
     // 部屋の CPU の強さは、ロビーで選ぶ。乱数は使わない
     // 先手の席は beginMatch が決めた firstSeat（毎回ランダム）。席順は変えない
-    create: ({ players, settings, firstSeat }) => new Game(level.players(players, settings), { firstSeat: firstSeat ?? 0 }),
+    create: ({ players, settings, firstSeat }) => new Game(level.players(players, settings), normalizeOptions({ firstSeat: firstSeat ?? 0, pits: Number(settings?.pits) || PITS, seeds: Number(settings?.seeds) || SEEDS })),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
     persist: (game) => game.persist(),

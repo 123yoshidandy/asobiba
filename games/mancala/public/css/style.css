@@ -131,6 +131,11 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .subtitle { margin: -6px 0 10px; color: var(--muted); font-size: 15px; letter-spacing: .3em; text-indent: .3em; }
 .setup { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .setup .off { visibility: hidden; }
+/* くわしい設定（よく使わない設定をたたむ） */
+.more-settings { display: flex; flex-direction: column; align-items: center; gap: inherit; max-width: 100%; }
+.more-settings summary { display: block; max-width: 330px; margin: 0 auto; padding: 6px 12px; border-radius: 8px; color: var(--muted); font-size: 14px; font-weight: 800; line-height: 20px; text-align: center; cursor: pointer; }
+.more-settings summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.more-body { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 8px; }
 .setup .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 4px; }
 
 /* ---- ゲーム画面 ---- */
@@ -143,8 +148,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 /* 盤：横向きは 8列×2段。縦向きは 2列×8段（下の自分の穴を上から下へ、右の相手の穴を下から上へ。反時計回り） */
 .board {
     position: relative; display: grid; gap: 6px; padding: 10px; border-radius: 18px;
-    width: min(100cqw, 100cqh * 3.9); aspect-ratio: 3.9 / 1;
-    grid-template-columns: 1.2fr repeat(6, 1fr) 1.2fr; grid-template-rows: 1fr 1fr;
+    width: min(100cqw, 100cqh * (var(--pits, 6) + 2.4) / 2.15); aspect-ratio: calc((var(--pits, 6) + 2.4) / 2.15);
+    grid-template-columns: 1.2fr repeat(var(--pits, 6), 1fr) 1.2fr; grid-template-rows: 1fr 1fr;
     background:
         repeating-linear-gradient(90deg, rgba(0, 0, 0, .05) 0 2px, transparent 2px 9px),
         linear-gradient(160deg, var(--wood), var(--wood2));
@@ -154,8 +159,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .board > * { grid-column: var(--lc); grid-row: var(--lr); }
 @media (orientation: portrait) {
     .board {
-        width: min(100cqw, 100cqh * .4); aspect-ratio: .4 / 1;
-        grid-template-columns: 1fr 1fr; grid-template-rows: 1.2fr repeat(6, 1fr) 1.2fr;
+        width: min(100cqw, 100cqh * 3.36 / (var(--pits, 6) + 2.4)); aspect-ratio: calc(3.36 / (var(--pits, 6) + 2.4));
+        grid-template-columns: 1fr 1fr; grid-template-rows: 1.2fr repeat(var(--pits, 6), 1fr) 1.2fr;
     }
     .board > * { grid-column: var(--pc); grid-row: var(--pr); }
 }

@@ -7,7 +7,7 @@
  * - 盤の座標は CSS（style.css）の変数 --lc・--lr（横向き）と --pc・--pr（縦向き）で決める
  */
 
-import { PITS, storeOf, applyMove } from './rules.js';
+import { PITS, SEEDS, PIT_CHOICES, SEED_CHOICES, storeOf, applyMove } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import Game from './game.js';
 import { createGameView } from './game-view.js';
@@ -37,13 +37,15 @@ const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 const reduceMotion = () => !Motion.enabled(); // OS の「視差効果を減らす」のとき動かさない
 
 function loadSettings(key = SETTINGS_KEY) {
-    const defaults = { mode: 'cpu', level: 'normal', first: 0 };
+    const defaults = { mode: 'cpu', level: 'normal', first: 0, pits: PITS, seeds: SEEDS };
     try {
         const saved = loadJson(key, {});
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
             level: normalizeLevel(saved.level ?? defaults.level),
-            first: [0, 1].includes(saved.first) ? saved.first : defaults.first
+            first: [0, 1].includes(saved.first) ? saved.first : defaults.first,
+            pits: PIT_CHOICES.includes(saved.pits) ? saved.pits : defaults.pits,
+            seeds: SEED_CHOICES.includes(saved.seeds) ? saved.seeds : defaults.seeds
         };
     } catch {
         return defaults;
@@ -54,18 +56,18 @@ function saveSettings(settings) {
     saveJson(SETTINGS_KEY, settings);
 }
 
-// 盤の升の座標。自分の側（me）と相手の側（opp）、k は穴の順（0〜5）、k = 6 はストア
+// 盤の升の座標。自分の側（me）と相手の側（opp）、k は穴の順（0 から）、k = 穴の数 はストア
 // 横向き：自分は下の段を左から右へ、ストアは右端。相手は上の段を右から左へ、ストアは左端
 // 縦向き：自分は左の列を上から下へ、ストアは下端。相手は右の列を下から上へ、ストアは上端
-function placement(rel, k) {
-    if (k === 6) {
+function placement(rel, k, pits) {
+    if (k === pits) {
         return rel === 'me'
-            ? { lc: 8, lr: '1 / span 2', pc: '1 / span 2', pr: 8 }
+            ? { lc: pits + 2, lr: '1 / span 2', pc: '1 / span 2', pr: pits + 2 }
             : { lc: 1, lr: '1 / span 2', pc: '1 / span 2', pr: 1 };
     }
     return rel === 'me'
         ? { lc: 2 + k, lr: 2, pc: 1, pr: 2 + k }
-        : { lc: 7 - k, lr: 1, pc: 2, pr: 7 - k };
+        : { lc: pits + 1 - k, lr: 1, pc: 2, pr: pits + 1 - k };
 }
 const placeStyle = (p) => `--lc:${p.lc};--lr:${p.lr};--pc:${p.pc};--pr:${p.pr}`;
 
@@ -96,7 +98,12 @@ class UI {
             cpuStepDelayMs: 700,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [clockSetting(FISCHER_PRESETS), cpuLevelSetting()],
+            settings: [
+                { key: 'pits', label: '穴の数（片側）', options: PIT_CHOICES.map(n => ({ value: String(n), label: `${n}穴` })) },
+                { key: 'seeds', label: '石の数（1つの穴）', options: SEED_CHOICES.map(n => ({ value: String(n), label: `${n}個` })) },
+                clockSetting(FISCHER_PRESETS),
+                cpuLevelSetting()
+            ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -195,12 +202,12 @@ class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { mode, level, first } = this.settings;
+        const { mode, level, first, pits, seeds } = this.settings;
         const players = mode === 'two'
             ? [{ name: '下', isCPU: false }, { name: '上', isCPU: false }]
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         if (mode === 'cpu' && first === 1) players.reverse();
-        this.startGame({ players, options: { startedAt: Date.now() } });
+        this.startGame({ players, options: { startedAt: Date.now(), ...(pits !== PITS ? { pits } : {}), ...(seeds !== SEEDS ? { seeds } : {}) } });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -242,6 +249,8 @@ class UI {
         pick('#mode', 'mode');
         pick('#cpu-level', 'level');
         pick('#first', 'first', Number);
+        pick('#pits', 'pits', Number);
+        pick('#seeds', 'seeds', Number);
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
@@ -296,9 +305,10 @@ class UI {
     onPit(index) {
         if (!this.myTurn()) return;
         if (!this.view.moves.includes(index)) {
-            if (index === storeOf(0) || index === storeOf(1)) return;
+            const pits = this.view.pits ?? PITS;
+            if (index === storeOf(0, pits) || index === storeOf(1, pits)) return;
             music.play('error');
-            this.toast(Math.floor(index / 7) === this.view.current ? '空の穴です' : '自分の側の穴を選びます');
+            this.toast(Math.floor(index / (pits + 1)) === this.view.current ? '空の穴です' : '自分の側の穴を選びます');
             return;
         }
         this.hintPit = null;
@@ -318,11 +328,13 @@ class UI {
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
-        const { mode, level, first } = this.settings;
+        const { mode, level, first, pits, seeds } = this.settings;
         const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
         mark('#mode', mode);
         mark('#cpu-level', level);
         mark('#first', first);
+        mark('#pits', pits);
+        mark('#seeds', seeds);
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
     }
 
@@ -339,7 +351,7 @@ class UI {
     renderHelp() {
         $('#help-body').innerHTML = `
             <h3>目的</h3>
-            <p>種をたくさんストアに集めた方が勝ちです。盤は向かい合う2段の6つの穴と、両端のストアで、はじめは各穴に4個ずつ入っています。自分の穴は手前の段、ストアは右端（縦向きでは自分は左の列、ストアは下）です。</p>
+            <p>種をたくさんストアに集めた方が勝ちです。盤は向かい合う2段の6つの穴と、両端のストアで、はじめは各穴に4個ずつ入っています。タイトル画面の「くわしい設定」（オンラインはロビー）で、片側の穴の数（4・6・8）と、最初の石の数（3・4・5）を選べます。ほかの決まりは同じです。自分の穴は手前の段、ストアは右端（縦向きでは自分は左の列、ストアは下）です。</p>
             ${pic('setup')}
             <h3>種をまく</h3>
             <p>自分の穴を1つ選び、種を全部取って、反時計回りに隣の穴から1つずつ入れていきます。自分のストアにも入れますが、相手のストアは飛ばします。</p>
@@ -422,28 +434,30 @@ class UI {
         const can = new Set(mine ? view.moves : []);
         const last = this.shown ? null : view.lastMove?.pit ?? null;
         const cap = new Set(opts.cap ?? []);
+        const pits = view.pits ?? PITS;
         // 直前に打った人が続けて打った穴に、すべて印を残す（2手以上なら順の番号）。見返しの間は、その局面の1手
         const run = this.shown || view.board !== this.view.board ? [] : lastRun(view.events);
         const orderOf = (i) => (run.length < 2 ? '' : run.flatMap((pit, n) => (pit === i ? [n + 1] : [])).join(','));
         let html = '';
         [0, 1].forEach(seat => {
             const rel = seat === bottom ? 'me' : 'opp';
-            for (let k = 0; k < PITS; k++) {
-                const i = seat * 7 + k;
+            for (let k = 0; k < pits; k++) {
+                const i = seat * (pits + 1) + k;
                 const n = board[i];
                 const classes = ['pit', can.has(i) ? 'can' : '', can.has(i) && this.hintPit === i ? 'recommended' : '',
                     last === i || run.includes(i) ? 'last' : '', opts.drop === i ? 'drop' : '', cap.has(i) ? 'cap' : ''].filter(Boolean).join(' ');
                 const label = `${k + 1}番の穴、${n}個`;
-                html += `<div class="slot" style="${placeStyle(placement(rel, k))}"><button type="button" class="${classes}" data-i="${i}" aria-label="${label}"${can.has(i) ? '' : ' tabindex="-1"'}>${seedsHtml(n, 'pit', i)}${n ? `<span class="num">${n}</span>` : ''}${orderOf(i) ? `<span class="order">${orderOf(i)}</span>` : ''}</button></div>`;
+                html += `<div class="slot" style="${placeStyle(placement(rel, k, pits))}"><button type="button" class="${classes}" data-i="${i}" aria-label="${label}"${can.has(i) ? '' : ' tabindex="-1"'}>${seedsHtml(n, 'pit', i)}${n ? `<span class="num">${n}</span>` : ''}${orderOf(i) ? `<span class="order">${orderOf(i)}</span>` : ''}</button></div>`;
             }
-            const s = storeOf(seat);
+            const s = storeOf(seat, pits);
             const active = !view.over && view.current === seat && !this.shown;
             const thinking = active && view.players[seat].isCPU;
             const won = view.over && view.winner === seat && !this.shown;
             const sc = ['store', active ? 'active' : '', thinking ? 'thinking' : '', won ? 'won' : '', cap.has(s) ? 'cap' : ''].filter(Boolean).join(' ');
-            html += `<div class="${sc}" data-i="${s}" style="${placeStyle(placement(rel, 6))}">${seedsHtml(board[s], 'store', s)}<div class="label" data-seat="${seat}"><span class="name">${escapeHtml(this.nameOf(seat))}</span><span class="total">${board[s]}</span></div></div>`;
+            html += `<div class="${sc}" data-i="${s}" style="${placeStyle(placement(rel, pits, pits))}">${seedsHtml(board[s], 'store', s)}<div class="label" data-seat="${seat}"><span class="name">${escapeHtml(this.nameOf(seat))}</span><span class="total">${board[s]}</span></div></div>`;
         });
         const el = $('#board');
+        el.style.setProperty('--pits', pits);
         el.innerHTML = html;
         el.classList.toggle('mine', can.size > 0);
         $('#screen-game .spacer').textContent = this.turnLabel(view);
@@ -554,7 +568,7 @@ class UI {
         this.hand.hidden = true;
         if (!alive()) return;
         if (move.captured) {
-            const mineStore = storeOf(move.seat);
+            const mineStore = storeOf(move.seat, this.view.pits);
             this.renderBoard(this.view, { cap: [move.captured.pit, move.captured.from] });
             music.play('capture');
             await sleep(400);
@@ -571,7 +585,7 @@ class UI {
             await sleep(500);
             if (!alive()) return;
             this.shown = applyMove(move.before, move.seat, move.pit).board;
-            this.renderBoard(this.view, { cap: [storeOf(move.swept.seat)] });
+            this.renderBoard(this.view, { cap: [storeOf(move.swept.seat, this.view.pits)] });
             await sleep(300);
         }
         this.afterSow(move, this.view, false, mine);
@@ -643,7 +657,7 @@ class UI {
         this.hintPit = command.pit;
         music.play('select');
         this.render();
-        this.toast(`おすすめ：${command.pit % 7 + 1}番の穴`);
+        this.toast(`おすすめ：${command.pit % ((this.view.pits ?? PITS) + 1) + 1}番の穴`);
     }
 
     hideToast() {
