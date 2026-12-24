@@ -34,6 +34,7 @@ const MAX_STEPS_PER_FRAME = 24;   // 1回の描画で進めるステップの上
 const PAUSE_AFTER_MS = 650;       // 石が止まってから、次へ進むまでの間
 const BANNER_MS = 2400;           // エンドの得点を出している時間
 const RESULT_DELAY_MS = 1000;     // 終局から、結果を出すまでの間
+const SPECTATE_LAG = 2;           // 観戦で、見せていない投げがこれだけたまったら、今の盤まで飛ばす
 const DRAG_START_PX = 10;         // 指の動きがこれを超えるまで、向きと強さを変えない（軽く触れただけで変えない）
 const DRAG_AIM_M = 1.5;           // ドラッグの横のずれがこの長さ（m）で、向きが最大
 const DRAG_POWER_M = 4;           // ドラッグの長さがこの長さ（m）で、強さが最大
@@ -303,7 +304,25 @@ export default class UI {
         // 最後の投げを見せ終わる前にホームに戻っても残るように、終わった時点で記録する
         if (view.over && !this.resultShown) this.recordLocalResult(view);
         this.queue.push(...fresh);
-        this.pump();
+        if (this.lagging(view)) this.catchUp();
+        else this.pump();
+    }
+
+    // 観戦の人は投げる番がなく、再生が追いつかないことがある（終局のあとは、1投も待たせない）
+    lagging(view) {
+        if (view.seat !== null || !this.busy()) return false;
+        const waiting = this.queue.filter(e => e.type === 'throw').length;
+        return waiting >= (view.over ? 1 : SPECTATE_LAG);
+    }
+
+    // 途中の再生をやめて、今の盤（終局なら結果）まで進む
+    catchUp() {
+        this.clearTimers();
+        this.queue = [];
+        this.sim = null;
+        this.phase = 'idle';
+        $('callout').classList.remove('show');
+        this.settled();
     }
 
     onControllerError(message) {

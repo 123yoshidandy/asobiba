@@ -32,4 +32,23 @@ describe('観戦（カーリング）', () => {
         expect(byId('result-title').textContent).toBe('あかの勝ち');
         expect(byId('again').hidden).toBe(true);
     });
+
+    // 観戦の画面で再生中のところへ、投げが届いた
+    const watching = (seat, over, throws) => {
+        const calls = [];
+        const events = Array.from({ length: throws }, (_, i) => ({ seq: i + 1, type: 'throw' }));
+        const ui = Object.assign(Object.create(UI.prototype), {
+            controller: { getView: () => ({ seat, over, events, eventSeq: throws }) }, phase: 'replay', lastSeq: 0, queue: [], resultShown: true,
+            collectLog() {}, clearTimers() {}, settled: () => calls.push('settled'), pump: () => calls.push('pump')
+        });
+        ui.onControllerUpdate();
+        return [calls, ui.phase, ui.queue.length];
+    };
+
+    it('再生が大きく遅れたら、観戦だけ今の盤まで飛ばす', () => {
+        expect(watching(null, false, 2)).toEqual([['settled'], 'idle', 0]);
+        expect(watching(null, true, 1)).toEqual([['settled'], 'idle', 0]);
+        expect(watching(null, false, 1)).toEqual([['pump'], 'replay', 1]);
+        expect(watching(0, true, 3)).toEqual([['pump'], 'replay', 3]);
+    });
 });
