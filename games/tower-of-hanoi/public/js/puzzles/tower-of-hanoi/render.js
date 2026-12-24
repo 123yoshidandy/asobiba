@@ -122,7 +122,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         }));
     };
 
-    const targetsOf = () => (selected < 0 ? [] : zones.map((_, peg) => peg).filter(peg => canMove(stacks, selected, peg)));
+    const targetsOf = () => (selected < 0 ? [] : zones.map((_, peg) => peg).filter(peg => canMove(stacks, selected, peg, puzzle)));
 
     const paintZones = () => {
         const targets = new Set(readOnly ? [] : targetsOf());
@@ -175,9 +175,13 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     };
 
     const tryMove = (from, to) => {
-        if (canMove(stacks, from, to)) {
+        if (canMove(stacks, from, to, puzzle)) {
             onInput({ from, to });
             return true;
+        }
+        if (puzzle.adjacent && Math.abs(from - to) !== 1) {
+            flash('となりの杭にしか移せません');
+            return false;
         }
         flash(`${pegName(puzzle, to)}の杭には置けません（小さい円盤の上に、大きい円盤は置けません）`);
         return false;
@@ -208,7 +212,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             const { x, y } = toBoard(event);
             setTransform(disc, x - discWidth(disc) / 2, y - discH / 2);
             const hover = pegAt(event);
-            zones.forEach((zone, peg) => zone.classList.toggle('target', peg === hover && canMove(stacks, selected, peg)));
+            zones.forEach((zone, peg) => zone.classList.toggle('target', peg === hover && canMove(stacks, selected, peg, puzzle)));
         });
         board.addEventListener('pointerup', (event) => {
             const start = down;
