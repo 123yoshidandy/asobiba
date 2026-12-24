@@ -1,0 +1,74 @@
+name: Auto Play Matrix
+
+# CPU だけの自動対局を、部屋の設定を1つずつ替えて強さごとに流し、終わらない組を一覧にする（scripts/auto-play.mjs --matrix）
+# 時間がかかるので、手で流すときだけ動く
+on:
+  workflow_dispatch:
+    inputs:
+      games:
+        description: ゲームの名前（空白区切り。空なら全部）
+        required: false
+        default: ''
+      seed:
+        description: 種（空なら今日の日付）
+        required: false
+        default: ''
+      seconds:
+        description: 1局の上限（秒）
+        required: false
+        default: '20'
+      budget:
+        description: ゲーム1本の上限（秒）
+        required: false
+        default: '300'
+      max_steps:
+        description: この手数で終わらなければ「終わらない」
+        required: false
+        default: '20000'
+
+permissions:
+  contents: read
+
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          install: 'true'
+      - name: Play
+        env:
+          GAMES: ${{ inputs.games }}
+          SEED: ${{ inputs.seed }}
+          SECONDS_LIMIT: ${{ inputs.seconds }}
+          BUDGET: ${{ inputs.budget }}
+          MAX_STEPS: ${{ inputs.max_steps }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          for value in "$SEED" "$SECONDS_LIMIT" "$BUDGET" "$MAX_STEPS"; do
+            if ! [[ "$value" =~ ^[0-9]{0,9}$ ]]; then echo "::error::種・秒・手数は数字だけ"; exit 1; fi
+          done
+          if ! [[ "$GAMES" =~ ^([a-z0-9][a-z0-9-]*|\ )*$ ]]; then echo "::error::ゲームの名前は空白区切り"; exit 1; fi
+          read -ra games <<< "$GAMES"
+          options=(--matrix "${games[@]}" --shard "$SHARD/20" --out auto-play)
+          if [ -n "$SEED" ]; then options+=(--seed "$SEED"); fi
+          if [ -n "$SECONDS_LIMIT" ]; then options+=(--seconds "$SECONDS_LIMIT"); fi
+          if [ -n "$BUDGET" ]; then options+=(--budget "$BUDGET"); fi
+          if [ -n "$MAX_STEPS" ]; then options+=(--max-steps "$MAX_STEPS"); fi
+          set -o pipefail
+          node scripts/auto-play.mjs "${options[@]}" | tee result.txt || status=$?
+          cat result.txt >> "$GITHUB_STEP_SUMMARY"
+          exit "${status:-0}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: auto-play-matrix-${{ matrix.shard }}
+          path: auto-play/
+          retention-days: 14
+          if-no-files-found: ignore

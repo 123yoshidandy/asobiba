@@ -5,6 +5,8 @@
 // - 種（--seed）を変えると、人数・先手・CPU の強さ・オンとオフの設定・乱数が変わる。同じ種なら同じ対局になる。省くと今日の日付（UTC）
 // - 1手ごとに全員と観戦者のビューも作る。対局の途中の数か所と終わりで、保存した形から戻したビューが同じかを見る
 // - 1本の1局は --seconds まで。時間切れは失敗にせず「途中まで」と数える。1手にかかった最長の時間も出す（考えている間に画面が固まるゲームを探す手がかり）
+//         node scripts/auto-play.mjs --matrix [ゲーム…] [--seed …] [--games 1] [--seconds 20] [--budget 300] [--max-steps 20000] [--case '<組み合わせ>'] [--shard …] [--out …]
+// - --matrix は、CPU だけで設定を1つずつ替えて強さごとに打ち、終わらない組を一覧にする（scripts/auto-play-matrix.mjs）
 // - 失敗があれば終了コード1。失敗の行に、同じ対局をやり直すコマンドを出す。CI（auto-play.yml）が毎日流す
 import { readdirSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -19,7 +21,8 @@ const LEVELS = ['easy', 'normal', 'strong'];
 const CHECK_RATE = 0.02; // 1手ごとに、保存から戻す確かめをする割合
 
 export function parseArgs(argv, today = new Date()) {
-    const args = { games: [], seed: Number(today.toISOString().slice(0, 10).replaceAll('-', '')), rounds: 1, seconds: 20, shard: null, out: null, room: false, case: null, budget: 60 };
+    const args = { games: [], seed: Number(today.toISOString().slice(0, 10).replaceAll('-', '')), rounds: 1, seconds: 20, shard: null, out: null, room: false, case: null, budget: 60, matrix: false, maxSteps: 20000 };
+    let budgetGiven = false;
 
     const rest = [...argv];
     while (rest.length > 0) {
@@ -28,7 +31,11 @@ export function parseArgs(argv, today = new Date()) {
         else if (arg === '--games') args.rounds = Number(rest.shift());
         else if (arg === '--room') args.room = true;
         else if (arg === '--case') args.case = rest.shift();
-        else if (arg === '--budget') args.budget = Number(rest.shift());
+        else if (arg === '--budget') {
+            args.budget = Number(rest.shift());
+            budgetGiven = true;
+        } else if (arg === '--matrix') args.matrix = true;
+        else if (arg === '--max-steps') args.maxSteps = Number(rest.shift());
         else if (arg === '--seconds') args.seconds = Number(rest.shift());
         else if (arg === '--out') args.out = rest.shift();
         else if (arg === '--shard') {
@@ -38,7 +45,8 @@ export function parseArgs(argv, today = new Date()) {
         } else if (arg.startsWith('--')) throw new Error(`知らない引数です: ${arg}`);
         else args.games.push(arg);
     }
-    if (![args.seed, args.rounds, args.seconds, args.budget].every((n) => Number.isFinite(n) && n > 0)) throw new Error('--seed・--games・--seconds・--budget は正の数');
+    if (args.matrix && !budgetGiven) args.budget = 300;
+    if (![args.seed, args.rounds, args.seconds, args.budget, args.maxSteps].every((n) => Number.isFinite(n) && n > 0)) throw new Error('--seed・--games・--seconds・--budget・--max-steps は正の数');
     return args;
 }
 
@@ -68,12 +76,13 @@ export function randomSettings(definition, random) {
 }
 
 // 1局打つ。{ status: 'ok'・'partial'・'skip'・'fail', … }
-export function playOnce(definition, { seed, seconds }) {
+// count・settings を省くと、種から決める
+export function playOnce(definition, { seed, seconds, count: fixedCount, settings: fixedSettings, maxSteps = MAX_STEPS }) {
     const random = createSeededRandom(seed);
     const pick = createSeededRandom(seed ^ 0x9e3779b9); // 確かめの場所を選ぶ乱数（対局の乱数と混ぜない）
     const min = definition.minPlayers ?? 2;
-    const count = min + Math.floor(random() * (Math.min(definition.maxPlayers ?? min, 6) - min + 1));
-    const settings = randomSettings(definition, random);
+    const count = fixedCount ?? min + Math.floor(random() * (Math.min(definition.maxPlayers ?? min, 6) - min + 1));
+    const settings = fixedSettings ?? randomSettings(definition, random);
     const players = Array.from({ length: count }, (_, id) => ({ id, name: `CPU${id + 1}`, isCPU: true }));
     const info = { count, settings, steps: 0, slowest: 0 };
     if (!definition.cpu?.step) return { ...info, status: 'skip', reason: 'CPU の定義がない' };
@@ -96,7 +105,7 @@ export function playOnce(definition, { seed, seconds }) {
     try {
         game = definition.create({ players: players.map((p) => ({ ...p })), settings, carry: undefined, matchId: 1, firstSeat: Math.floor(random() * count), random, now });
         while (!definition.isOver?.(game)) {
-            if (info.steps >= MAX_STEPS || performance.now() - start > seconds * 1000) return { ...info, status: 'partial', reason: `${info.steps} 手で打ち切り` };
+            if (info.steps >= maxSteps || performance.now() - start > seconds * 1000) return { ...info, status: 'partial', reason: `${info.steps} 手で打ち切り` };
             if (definition.cpu.needsStep && !definition.cpu.needsStep(game, room)) {
                 // 時計で進むゲームは、期限まで時刻を進めて、サーバーと同じように期限の処理を呼ぶ
                 const deadline = definition.deadline?.(game, room);
@@ -141,6 +150,15 @@ async function main() {
     const args = parseArgs(process.argv.slice(2));
     const all = readdirSync(join(root, 'games')).filter((game) => existsSync(join(root, 'games', game, 'server/src/game-definition.js'))).sort();
     const games = args.games.length ? args.games : all.filter((_, i) => !args.shard || i % args.shard.total === args.shard.index - 1);
+    if (args.matrix) {
+        // 総当たりのモード。ゲームを名指ししたときも、--shard で分ける
+        const { runMatrix } = await import('./auto-play-matrix.mjs');
+        const list = (args.games.length ? args.games : all).filter((_, i) => !args.shard || i % args.shard.total === args.shard.index - 1);
+        const results = await runMatrix({ root, games: list, args, playOnce, seedOf, onGame: (done) => save(args, done) });
+        save(args, results);
+        if (results.some((r) => r.status === 'fail')) process.exitCode = 1;
+        return;
+    }
     if (args.room) {
         // 部屋の処理を使うモード
         const { runRooms } = await import('./auto-play-room.mjs');
