@@ -1,8 +1,8 @@
 // 入口のページの設定のダイアログ（右上の歯車）。マークアップとスタイルは build-site.mjs が HTML に書き出す
-// 設定：ログイン（今の状態と、ログイン・記録・ログアウト。ログアウト以外の実際の処理は stats.js のボタンを押す）、名前を変える（記録の引き継ぎ）、横並びの欄の表示、サウンドの初期値
+// 設定：ログイン（今の状態と、ログイン・記録・ログアウト。ログアウト以外の実際の処理は stats.js のボタンを押す）、名前を変える（記録の引き継ぎ）、横並びの欄の表示、サウンドの初期値、BGM と効果音の大きさ
 // 値は settings-model.js が localStorage に保存する（変えたらすぐ効く。page.js が欄を、各ゲームの音のエンジンが初期値を読む）
 import { currentUser, flushResults, login, normalizeName, pendingResults, resolveStatsUrl } from './user-stats.js';
-import { renameAccount, sharedSettings, SHELVES } from './settings-model.js';
+import { renameAccount, sharedSettings, SHELVES, SOUND_VOLUMES } from './settings-model.js';
 
 const $ = (id) => document.getElementById(id);
 const open = $('settings-open');
@@ -12,6 +12,24 @@ const settings = sharedSettings();
 const shelfInputs = SHELVES.map(({ id }) => ({ id, input: document.querySelector(`input[data-shelf="${id}"]`) }));
 const rememberInput = document.querySelector('input[data-remember-filters]');
 const soundInputs = [...document.querySelectorAll('input[name="sound-default"]')];
+
+// BGM と効果音の大きさ：サウンドの初期値のすぐ下に足す（小・中・大を1行に並べる）
+const volumeSection = (name, legend, note = '') => {
+    const section = document.createElement('fieldset');
+    section.className = 'settings-section';
+    section.innerHTML = `
+    <legend>${legend}</legend>
+    <div style="display: flex; gap: 12px">${SOUND_VOLUMES.map(({ id, label }) => `
+        <label class="settings-row" style="flex: 1; border-bottom: 0"><input type="radio" name="${name}" value="${id}">${label}</label>`).join('')}
+    </div>${note ? `
+    <p class="settings-note">${note}</p>` : ''}`;
+    return section;
+};
+soundInputs[0].closest('fieldset').after(
+    volumeSection('bgmVolume', 'BGM の大きさ'),
+    volumeSection('effectsVolume', '効果音の大きさ', 'どのゲームにも効きます。開いているゲームには、次に開いたときから効きます')
+);
+const volumeInputs = [...document.querySelectorAll('input[name="bgmVolume"], input[name="effectsVolume"]')];
 
 // 「名前を変える」：ログインのすぐ下に、入力欄とボタンを足す（ログインしているときだけ表示。マークアップは settings.js が作る）
 const renameSection = document.createElement('section');
@@ -69,6 +87,7 @@ const renderSettings = () => {
     const value = settings.get();
     for (const { id, input } of shelfInputs) input.checked = value.shelves[id];
     for (const input of soundInputs) input.checked = input.value === value.soundDefault;
+    for (const input of volumeInputs) input.checked = input.value === value[input.name];
     if (rememberInput) rememberInput.checked = value.rememberFilters;
 };
 
@@ -78,6 +97,9 @@ for (const { id, input } of shelfInputs) {
 rememberInput?.addEventListener('change', () => settings.set({ rememberFilters: rememberInput.checked }));
 for (const input of soundInputs) {
     input.addEventListener('change', () => { if (input.checked) settings.set({ soundDefault: input.value }); });
+}
+for (const input of volumeInputs) {
+    input.addEventListener('change', () => { if (input.checked) settings.set({ [input.name]: input.value }); });
 }
 // 変わったら、一覧の欄（page.js）に知らせる（同じタブの localStorage の変更は storage では届かない）
 settings.subscribe(() => document.dispatchEvent(new CustomEvent('portal-settings')));
@@ -94,7 +116,7 @@ $('settings-stats').addEventListener('click', through('stats-open'));
 document.addEventListener('portal-account', renderAccount);
 window.addEventListener('storage', (event) => {
     if (event.key?.startsWith('netplay.')) renderAccount();
-    else if (event.key === 'asobiba.settings' || event.key === 'asobiba.default-sound') renderSettings();
+    else if (['asobiba.settings', 'asobiba.default-sound', 'asobiba.volume-bgm', 'asobiba.volume-effects'].includes(event.key)) renderSettings();
 });
 
 open.addEventListener('click', () => {

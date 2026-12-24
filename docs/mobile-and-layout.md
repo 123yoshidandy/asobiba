@@ -17,7 +17,7 @@
   - `-webkit-touch-callout: none`・`-webkit-tap-highlight-color: transparent`。`contextmenu` は入力欄以外で `preventDefault`
 - 入力欄の `font-size` は 16px 以上（iOS が触ると拡大するのを防ぐ）
 - `prefers-reduced-motion` のときは、動きを止めるか静止画にする
-- AudioContext は、ユーザー操作のあとで初期化する（音は共通の `packages/sound` が、最初のタップ・クリック・キー入力のあとに鳴らし始める）。音を出す・消すボタンは、`class="sound-toggle"` の「サウンド」1つ
+- AudioContext は、ユーザー操作のあとで初期化する（音は共通の `packages/sound` が、最初のタップ・クリック・キー入力のあとに鳴らし始める）。音を出す・消すボタンは、`class="sound-toggle"` の「サウンド」1つ。BGM と効果音の大きさ（小・中・大）は一覧の設定で選び、エンジンが読む。`player.context` に自分で音をつなぐゲームは `Sound.savedVolume()` の倍率を掛ける
 
 ## ズームとスクロール
 
