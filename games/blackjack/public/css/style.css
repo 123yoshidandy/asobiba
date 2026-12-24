@@ -483,3 +483,22 @@ dialog h2:focus-visible { outline: none; }
 #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { order: -1; box-sizing: border-box; flex: 0 0 auto; align-self: center; justify-self: center; grid-column: 1 / -1; width: 328px; max-width: 100%; min-height: 44px; }
 #screen-title :has(> :is(#resume, #resume-button, #continue):is(.primary, .btn-primary):not([hidden], .hidden)) > :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn, #start-round) { flex: 1 1 auto; align-self: auto; justify-self: stretch; grid-column: auto; width: auto; }
 @media (max-height: 500px) { #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { width: 200px; } }
+
+/* 親が2人：左右に分けて、札を少し小さくする */
+.d-two { position: relative; display: flex; justify-content: center; gap: 8px; width: 100%; }
+.d-box { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.two-dealers .d-cards { min-height: 66px; }
+.two-dealers .d-cards .card { --cw: 46px; --ch: 64px; }
+.two-dealers .d-cards .card + .card { margin-left: -24px; }
+.two-dealers .d-empty { font-size: 11px; text-align: center; }
+.two-dealers .hand { --mw: 40px; height: 128px; }
+.outcomes { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 4px; }
+.outcomes .outcome { align-self: center; }
+.seat .outcomes { justify-content: flex-start; }
+.seat .outcomes .outcome { font-size: 10px; padding: 0 4px; white-space: normal; }
+.bet-two { align-items: center; }
+.bet-two button { flex: 0 1 150px; height: 34px; padding: 0 8px; border: 1px solid var(--panel-line); border-radius: 10px; background: rgba(0, 0, 0, .25); color: var(--muted); font-size: 13px; font-weight: 800; white-space: nowrap; cursor: pointer; }
+.bet-two button b { min-width: 0; margin-left: 4px; font-size: 20px; }
+.bet-two button.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); color: #fff; }
+.bet-two button.on::before { content: '▶ '; font-size: 10px; }
+@media (min-height: 700px) { .two-dealers .hand { height: 140px; } .two-dealers .d-cards .card { --cw: 50px; --ch: 70px; } }
