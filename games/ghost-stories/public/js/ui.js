@@ -852,6 +852,12 @@ export default class UI {
     toast(text) {
         const el = $('toast');
         el.textContent = text;
+        // 盤とおすすめの印を隠さないように、盤のすぐ下に出す。入らない画面（横向きなど）では、CSS の場所のまま
+        const board = $('board').getBoundingClientRect();
+        const top = board.bottom + 8;
+        const fits = board.height > 0 && top + el.offsetHeight <= window.innerHeight - 8;
+        el.style.top = fits ? `${top}px` : '';
+        el.style.bottom = fits ? 'auto' : '';
         el.classList.add('show');
         clearTimeout(this.toastTimer);
         this.toastTimer = setTimeout(() => el.classList.remove('show'), 2200);

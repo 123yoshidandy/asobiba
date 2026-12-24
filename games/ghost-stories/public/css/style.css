@@ -152,6 +152,12 @@ button:disabled { cursor: default; }
 .boss-stat.out { background: #3b1730; color: #ffb7d7; }
 .stat.lvl { color: var(--accent); background: transparent; padding: 3px 2px; }
 .tools { display: flex; flex: none; }
+/* 狭い画面では、「呪」の札が切れないように、ボタンと札の余白を詰める */
+@media (max-width: 440px) {
+    .topbar .icon-btn { width: 34px; }
+    .stats { gap: 4px; }
+    .stat { padding: 3px 5px; }
+}
 
 .board-wrap {
     flex: 1;
