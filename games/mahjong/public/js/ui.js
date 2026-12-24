@@ -11,7 +11,7 @@ import { DRAW_REASONS, roundName, PLAYER_COUNT, SANMA_PLAYERS, normalizeLevel } 
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
-import { windName, kindOf, doraFromIndicator } from './tiles.js';
+import { windName, kindOf, doraFromIndicator, isClear } from './tiles.js';
 import { handPoints } from './scoring.js';
 import { symbolsSvg, tileHtml, kindTileHtml, titleArtHtml } from './art.js';
 import { pic } from './help-pictures.js';
@@ -25,7 +25,8 @@ const START_KEY = `${SETTINGS_KEY}.start`;
 const NAMES = ['あなた', '下家', '対面', '上家'];
 const SANMA_NAMES = ['あなた', '下家', '上家'];   // 3人打ちに対面はない
 const playersFor = (sanma) => (sanma ? SANMA_NAMES : NAMES).map((name, i) => ({ name, isCPU: i !== 0 }));
-const optionsFor = ({ length, level, sanma }) => ({ length, level, ...(sanma ? { sanma: true } : {}) });
+const optionsFor = ({ length, level, sanma, clear }) => ({ length, level, ...(sanma ? { sanma: true } : {}), ...(clear ? { clear: true } : {}) });
+const WALL_SHOWN = 10;          // 透ける牌：次にツモる牌を何枚並べるか
 const CALL_LABELS = { pon: 'ポン', chi: 'チー', kan: 'カン', riichi: 'リーチ', ron: 'ロン', tsumo: 'ツモ', kyuushu: '九種九牌', nuki: '北' };
 const RESULT_DELAY_MS = 1100;   // 和了の声を見せてから結果を出す
 const AUTO_DISCARD_MS = 550;    // 立直のあとのツモ切り
@@ -37,9 +38,9 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = loadJson(key, {});
-        return { length: saved.length === 'south' ? 'south' : 'east', level: normalizeLevel(saved.level), calls: saved.calls !== false, sanma: saved.sanma === true };
+        return { length: saved.length === 'south' ? 'south' : 'east', level: normalizeLevel(saved.level), calls: saved.calls !== false, sanma: saved.sanma === true, clear: saved.clear === true };
     } catch {
-        return { length: 'east', level: 'normal', calls: true, sanma: false };
+        return { length: 'east', level: 'normal', calls: true, sanma: false, clear: false };
     }
 }
 
@@ -72,6 +73,7 @@ export default class UI {
             settings: [
                 { key: 'length', label: '長さ', options: [{ value: 'east', label: '東風戦' }, { value: 'south', label: '半荘戦' }] },
                 { key: 'count', label: '人数', options: [{ value: 'auto', label: '部屋の人数で決める' }, { value: '4', label: '4人打ち' }, { value: '3', label: '3人打ち' }] },
+                { key: 'tiles', label: '牌', options: [{ value: 'normal', label: 'ふつうの牌' }, { value: 'clear', label: '透ける牌' }] },
                 cpuLevelSetting()
             ],
             onStart: (controller) => this.beginGame(controller),
@@ -103,6 +105,13 @@ export default class UI {
             const button = event.target.closest('button[data-count]');
             if (!button) return;
             this.settings.sanma = button.dataset.count === '3';
+            saveSettings(this.settings);
+            this.renderSetup();
+        });
+        $('tiles').addEventListener('click', event => {
+            const button = event.target.closest('button[data-tiles]');
+            if (!button) return;
+            this.settings.clear = button.dataset.tiles === 'clear';
             saveSettings(this.settings);
             this.renderSetup();
         });
@@ -184,7 +193,10 @@ export default class UI {
         document.querySelectorAll('#count button').forEach(button => {
             button.setAttribute('aria-checked', String((button.dataset.count === '3') === this.settings.sanma));
         });
-        $('subtitle').textContent = `リーチ麻雀・${this.settings.sanma ? 3 : 4}人打ち`;
+        document.querySelectorAll('#tiles button').forEach(button => {
+            button.setAttribute('aria-checked', String((button.dataset.tiles === 'clear') === this.settings.clear));
+        });
+        $('subtitle').textContent = `リーチ麻雀・${this.settings.sanma ? 3 : 4}人打ち${this.settings.clear ? '・透ける牌' : ''}`;
         document.querySelectorAll('#level button').forEach(button => {
             button.setAttribute('aria-checked', String(button.dataset.level === this.settings.level));
         });
@@ -518,8 +530,23 @@ export default class UI {
             const el = document.querySelector(`.panel[data-rel="${this.rel(view, p.id)}"]`);
             el.classList.toggle('active', view.turn === p.id);
             el.innerHTML = this.whoHtml(view, p)
+                + this.clearHandHtml(p)
                 + `<div class="melds">${p.melds.map(m => this.meldsHtml(m, p.id, 'xs')).join('')}${this.nukiHtml(p, 'xs')}</div>`;
         });
+    }
+
+    // 透ける牌：ほかの人の手。透けない牌は伏せて、右にまとめる
+    clearHandHtml(player) {
+        if (!player.clearHand) return '';
+        const hidden = Math.max(0, player.handCount - player.clearHand.length);
+        const tiles = [...player.clearHand, ...Array(hidden).fill(null)];
+        return `<div class="clear-hand" aria-label="手牌（伏せた牌 ${hidden}枚）">${tiles.map(id => tileHtml(id, { size: 'xs' })).join('')}</div>`;
+    }
+
+    // 透ける牌：次にツモる順の山
+    clearWallHtml(view) {
+        if (!view.clearWall?.length) return '';
+        return `<div class="clear-wall"><span class="label">山（左から）</span>${view.clearWall.slice(0, WALL_SHOWN).map(id => tileHtml(id, { size: 'xs' })).join('')}</div>`;
     }
 
     renderMine(view) {
@@ -538,7 +565,7 @@ export default class UI {
             const noYaku = new Set(view.me.noYaku ?? []);
             waits = line('待ち', view.me.waits.map(k => wait(k, noYaku.has(k) ? '役なし' : '', 'no-yaku')), view.me.furiten);
         }
-        el.innerHTML = this.whoHtml(view, me) + waits;
+        el.innerHTML = this.whoHtml(view, me) + waits + this.clearWallHtml(view);
     }
 
     renderHand(view) {
@@ -558,6 +585,7 @@ export default class UI {
             if (dora.has(kindOf(id))) cls.push('dora');
             if (myTurn && !allowed.includes(id)) cls.push('disabled');
             if (this.selected === id) cls.push('selected');
+            if (view.clear && !isClear(id)) cls.push('opaque');
             return tileHtml(id, { size: 'lg', cls: cls.filter(Boolean).join(' '), attrs: `data-id="${id}"` });
         };
         const hand = tiles.map(id => tile(id)).join('') + (drawn !== null ? tile(drawn, 'drawn') : '');
@@ -822,6 +850,14 @@ function helpHtml() {
             <li>山がなくなったら流局。テンパイの人が、ノーテンの人から合わせて3,000点を受け取ります</li>
             <li>東風戦は東4局、半荘戦は南4局まで。そのとき30,000点以上の人がいなければ、次の風に延長します</li>
             <li>だれかの点数が0点未満になったら、その局で終わりです</li>
+        </ul>
+        <h3 data-tab="透ける牌">透ける牌</h3>
+        <p>タイトルかオンラインの部屋で<strong>透ける牌</strong>を選ぶと、同じ牌の4枚のうち3枚が透けて見える麻雀になります。役と点の計算は、ふつうの麻雀と同じです。</p>
+        <ul>
+            <li>ほかの人の手牌は、透ける牌の中身が欄に出ます。透けない牌は伏せた形で、何枚あるかだけが分かります</li>
+            <li>山は、次にツモる順に10枚が出ます。カンや北抜きで、山の反対の端は1枚ずつ減ります。王牌は見えません</li>
+            <li>自分の手のうち、相手に見えない牌は、色を変えて示します</li>
+            <li>透けない牌は各種類に1枚です。表に出た種類の牌は、もう伏せた牌の中にはありません</li>
         </ul>
     `;
 }

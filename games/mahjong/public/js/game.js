@@ -10,6 +10,9 @@
  * - result：局の結果。全員が「次へ」を送ったら、次の局か終局へ進む
  * - end：終局
  *
+ * 透ける牌（options.clear。指定がなければ、ふつうの牌）
+ * - 同じ牌の4枚のうち3枚が透けていて、ほかの人の手牌と山の並びが見える（何が見えるかは game-view.js）。役と点は変わらない
+ *
  * 3人打ち（options.sanma。4人打ちは記録に入れない）
  * - 萬子の2〜8を使わない108枚。王牌は18枚（嶺上牌8・ドラ表示5・裏5）。チーはない
  * - 北は抜きドラ：自分の番に「抜き」（操作 nuki）で脇に置き、嶺上牌を1枚ツモる。抜いた北は1枚1翻（嶺上開花は付かない）。鳴きと同じく一発などが消える
@@ -56,12 +59,13 @@ export default class Game {
     // players: [{ name, isCPU }] を4人（sanma なら3人）。options: { seed, length: 'east' | 'south', sanma, level: CPU の強さ 'easy' | 'normal' | 'strong'（ルールには関わらない） }
     constructor(players, options = {}) {
         this.sanma = options.sanma === true;
+        this.clear = options.clear === true;
         this.seats = this.sanma ? SANMA_PLAYERS : PLAYER_COUNT;
         this.returnScore = this.sanma ? SANMA_RETURN_SCORE : RETURN_SCORE;
         if (players.length !== this.seats) throw new Error(`${this.seats}人で遊びます`);
         const seed = (options.seed ?? createSeed()) >>> 0;
         const length = LENGTHS[options.length] ? options.length : 'east';
-        this.options = { seed, length, level: normalizeLevel(options.level), ...(this.sanma ? { sanma: true } : {}) };
+        this.options = { seed, length, level: normalizeLevel(options.level), ...(this.sanma ? { sanma: true } : {}), ...(this.clear ? { clear: true } : {}) };
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, score: this.sanma ? SANMA_START_SCORE : START_SCORE

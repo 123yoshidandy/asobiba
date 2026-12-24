@@ -330,6 +330,14 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .panel { height: 64px; }
 .panel[hidden], .seat-wind[hidden] { display: none; }
 .meld.nuki { margin-left: 4px; opacity: .92; }
+
+/* 透ける牌：ほかの人の手と、次の山 */
+.panel:has(.clear-hand) { height: auto; min-height: 64px; }
+.clear-hand { display: flex; flex-wrap: wrap; row-gap: 3px; margin: 2px 0; }
+.clear-hand .tile, .clear-wall .tile { --tw: 11px; --th: 15px; }
+.clear-wall { display: flex; flex-wrap: wrap; align-items: center; gap: 1px; }
+.clear-wall .label { margin-right: 4px; font-size: 10px; color: var(--muted); }
+.hand .tile.hand-tile.opaque { background: linear-gradient(180deg, #d9efe9, #b4d6cd); }
 .panel[data-rel="1"] { right: 8px; top: 122px; }
 .panel[data-rel="2"] { right: 8px; top: 8px; }
 .panel[data-rel="3"] { left: 8px; top: 122px; }

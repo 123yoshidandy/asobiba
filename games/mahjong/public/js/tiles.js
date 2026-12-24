@@ -11,6 +11,8 @@ export const TILE_COUNT = 136;
 const RED_KINDS = [4, 13, 22];
 
 export const kindOf = (id) => id >> 2;
+// 透ける牌の遊び方で、中身が見える牌。同じ種類の4枚のうち、番号の下2ビットが 3 の1枚だけは見えない
+export const isClear = (id) => (id & 3) !== 3;
 export const isRed = (id) => (id & 3) === 0 && RED_KINDS.includes(id >> 2);
 export const suitOf = (kind) => (kind < 27 ? Math.floor(kind / 9) : 3); // 0 萬子・1 筒子・2 索子・3 字牌
 export const numberOf = (kind) => (kind < 27 ? (kind % 9) + 1 : 0);
