@@ -199,6 +199,10 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .rival-shot { font-size: 12px; font-weight: 800; text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .actions:has(.rival-shot) { gap: 4px; }
 .actions .btn { width: 100%; height: 52px; font-size: 18px; }
+/* 艦が動ける遊び方 */
+.actions .btn.move-btn { height: 34px; font-size: 14px; }
+.move-pad { display: flex; gap: 4px; }
+.move-pad .btn { min-width: 0; padding: 0; }
 
 /* 配置 */
 .place-tools { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 8px; }

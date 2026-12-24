@@ -5,9 +5,10 @@
  *   - 相手の海：自分が撃った結果と、沈めた艦（位置つき）。ゲームが終わったら、相手の艦の位置もすべて
  * 相手の艦の位置は、撃沈まで（か終了まで）送らない。シード・操作の記録も入れない
  * seat が null なら観戦者（どちらの海も見えない）
+ * 艦が動ける遊び方では、自分の番に動かせる手（mine.moves）を付ける。相手には、動いたという出来事だけが届く
  */
 
-import { FLEET, isSunk, shipsLeft, shotsFired, knowledge, other } from './rules.js';
+import { FLEET, isSunk, shipsLeft, shotsFired, knowledge, shipMoves, other } from './rules.js';
 
 export function createGameView(game, seat, { since = 0 } = {}) {
     const s = game.state;
@@ -25,7 +26,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
             ships: s.fleets[seat]
                 ? s.fleets[seat].map((ship, i) => ({ ...ship, hits: s.hits[seat][i], sunk: isSunk(s, seat, i) }))
                 : null,
-            incoming: s.incoming[seat].slice()
+            incoming: s.incoming[seat].slice(),
+            ...(s.mobile ? { moves: shipMoves(s, seat) } : {})
         };
         theirs = {
             ...knowledge(s, seat),
@@ -42,7 +44,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         players,
         mine,
         theirs,
-        options: { chain: game.options.chain, ...(game.options.salvo && { salvo: true }) },
+        options: { chain: game.options.chain, ...(game.options.salvo && { salvo: true }), ...(game.options.mobile && { mobile: true }) },
         over,
         winner: game.winner,
         events: game.events.filter(e => e.seq > since).map(e => ({ ...e })),

@@ -14,7 +14,7 @@ describe('オンライン対戦（海戦ゲーム）', () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['あお', 'あか']);
         await a.send('setSettings', { settings: { level: 'easy', chain: true } });
-        expect(b.last('lobby').settings).toEqual({ level: 'easy', chain: true, salvo: false });
+        expect(b.last('lobby').settings).toEqual({ level: 'easy', chain: true, salvo: false, mobile: false });
         await a.send('start');
         const room = await server.store.getRoom(a.last('joined').roomCode);
         expect(room.game.level).toBe('easy');
