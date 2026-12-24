@@ -2,7 +2,7 @@
 // 使い方: node --test scripts/portal/recent.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRecent, mergeRecent, recentShelf, frequentShelf, RECENT_KEY, KEEP } from './recent.js';
+import { createRecent, mergeRecent, recentShelf, frequentShelf, RECENT_KEY, KEEP, resumeShelf } from './recent.js';
 
 const memoryStorage = (initial = {}) => {
     const data = new Map(Object.entries(initial));
@@ -77,4 +77,21 @@ test('「よく遊んでいるゲーム」は記録のあるゲームを回数�
     assert.deepEqual(frequentShelf({ plays: { b: 1, a: 1, c: 1 }, order: ['c'] }), ['c', 'a', 'b'], 'order にないものは後ろに名前の順');
     assert.deepEqual(frequentShelf(), [], '名前・記録がなければ空（欄は隠れる）');
     assert.deepEqual(frequentShelf({ plays: null }), []);
+});
+
+test('続きから：途中の対局が残っているゲームだけを、最近遊んだ順に出す', () => {
+    const entries = Object.entries({
+        'azul.save': '{"players":[]}',
+        'kingoftokyo.save.v1': '{"a":1}',
+        'burgundy.save': '{"a":1}',
+        'hex.save': 'null',
+        'go.save': '壊れている',
+        'azul.speed': '{"a":1}',
+        'unknown.save': '{"a":1}'
+    });
+    const storage = { length: entries.length, key: (i) => entries[i][0], getItem: (key) => Object.fromEntries(entries)[key] ?? null };
+    const order = ['azul', 'castles-of-burgundy', 'go', 'hex', 'king-of-tokyo'];
+    assert.deepEqual(resumeShelf({ storage, order }), ['azul', 'castles-of-burgundy', 'king-of-tokyo']);
+    assert.deepEqual(resumeShelf({ storage, order, timed: [{ game: 'king-of-tokyo', at: 5 }, { game: 'hex', at: 9 }] }), ['king-of-tokyo', 'azul', 'castles-of-burgundy']);
+    assert.deepEqual(resumeShelf({ storage: null, order }), []);
 });

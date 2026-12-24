@@ -62,3 +62,35 @@ export const frequentShelf = ({ plays = {}, order = [] } = {}) => {
         .sort(([a, x], [b, y]) => y - x || position(a) - position(b) || (a < b ? -1 : a > b ? 1 : 0))
         .map(([game]) => game);
 };
+
+// 「続きから遊べるゲーム」の並び（ゲームの名前の一覧）。途中の対局の保存が端末に残っているゲームを、最近遊んだ順（時刻の分からないものは後ろに、order の順）
+//   保存の名前は「<ゲーム>.save」の形（記号や大文字の違いは無視する）。中身は、空でない JSON の値かどうかだけを見る
+const SAVE_NAME = /^(.+)[.:](?:save(?:\.v\d+)?|resume|cpu-game)$/;
+const SAVE_ALIASES = { burgundy: 'castles-of-burgundy' }; // 保存の名前がゲームの名前と違うもの
+const plain = (name) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+const isSaved = (text) => {
+    try {
+        const value = JSON.parse(text ?? 'null');
+        return typeof value === 'object' && value !== null;
+    } catch {
+        return false;
+    }
+};
+
+export const resumeShelf = ({ storage, timed = [], order = [] } = {}) => {
+    const byName = new Map(order.map((game) => [plain(game), game]));
+    const saved = new Set();
+    try {
+        for (let i = 0; i < storage.length; i++) {
+            const key = storage.key(i);
+            const name = key?.match(SAVE_NAME)?.[1];
+            const game = name && (SAVE_ALIASES[name] ?? byName.get(plain(name)));
+            if (game && isSaved(storage.getItem(key))) saved.add(game);
+        }
+    } catch {
+        return []; // 端末の保存が使えない
+    }
+    const recent = recentShelf({ timed }).filter((game) => saved.has(game));
+    return [...recent, ...order.filter((game) => saved.has(game) && !recent.includes(game))];
+};
