@@ -161,7 +161,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     touch-action: none;
 }
 
-.topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; height: 36px; }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 4px; flex: none; height: 36px; }
 .round-info { display: inline-flex; white-space: nowrap; align-items: baseline; gap: 8px; padding: 4px 14px; border-radius: 10px; background: var(--panel); font-size: 14px; font-weight: 800; }
 .round-info .dir { color: var(--muted); font-size: 13px; font-weight: 500; }
 
@@ -186,7 +186,10 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     background: var(--panel);
     transition: border-color .2s, box-shadow .2s;
 }
-.seat-top { left: calc(50% - 62px); top: 0; width: 124px; }
+.seat-top { left: calc(50% - 84px); top: 0; width: 168px; }
+.seat-top .s-sub { gap: 4px; font-size: 12px; white-space: nowrap; }
+.meld-pts { color: var(--gold); }
+.meld-pts b { font-size: 13px; }
 .seat.active, .me.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 14px rgba(240, 165, 58, .35); }
 .s-head { display: flex; align-items: center; gap: 4px; height: 17px; }
 .s-name { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; font-weight: 800; }
@@ -448,7 +451,23 @@ dialog h2:focus-visible { outline: none; }
 .detail .n { text-align: right; font-weight: 800; }
 .pic-chip.ok { width: auto; min-width: 40px; padding: 0 8px; color: #3a2500; background: var(--gold); font-size: 15px; font-weight: 800; }
 .hand .card.melded::after { content: ""; position: absolute; left: 14%; right: 14%; bottom: 3px; height: 3px; border-radius: 2px; background: var(--gold); }
-.meld-sheet .buttons .btn { flex: 1 1 0; min-width: 0; padding: 0 8px; }
+/* 役の窓のボタンは2段。ヒントを出さない対戦では「盤を見る」を1段に広げる */
+.meld-sheet .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.meld-sheet .buttons .btn { min-width: 0; padding: 0 8px; }
+#meld-hint[hidden] + #meld-look { grid-column: 1 / -1; }
+
+/* 相手が見せた札（相手の席の右に、小さく並べる） */
+.opp-known { position: absolute; right: 0; top: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; align-content: flex-start; gap: 1px; width: calc(50% - 86px); }
+.opp-known .card { --cw: 14px; --ch: 20px; border-radius: 2px; }
+.opp-known .card .corner { left: 8cqw; }
+.opp-known .card .corner b { font-size: 58cqw; }
+.opp-known .card .corner .suit { width: 50cqw; height: 50cqw; }
+.opp-known .card .pip, .opp-known .card .face { display: none; }
+.known-label { width: 100%; text-align: right; color: var(--muted); font-size: 10px; line-height: 13px; }
+
+/* 記録 */
+.log-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.6; }
+.log-list li { padding: 2px 6px; border-bottom: 1px solid rgba(255, 255, 255, .07); }
 
 /* title-bar（タイトル画面の上部バー。全ゲーム共通の書き方） */
 #screen-title:not([hidden]) { padding-top: 54px; }

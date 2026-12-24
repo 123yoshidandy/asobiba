@@ -25,6 +25,7 @@ const CPU_NAMES = ['CPU1'];
 const TRICKS = HAND_SIZE * 2;
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 900, play: 400, trick: 750, sweep: 520, meld: 1100, draw: 450 };
+const MELD_GUARD_MS = 450; // 役の窓が開いた直後は、手札を押すつもりの指が「宣言しない」に当たらないように待つ
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -54,6 +55,8 @@ export default class UI {
         this.lastSeq = 0;
         this.picked = null;     // 出すために選んだ札
         this.pickedMeld = null; // 宣言するために選んだ役
+        this.meldHidden = null; // 「盤を見る」で役の窓を閉じた場面
+        this.meldGuardUntil = 0; // これより前の指・マウスの click は、役の窓で受け付けない
         this.hint = null;
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
@@ -123,6 +126,9 @@ export default class UI {
         this.controller = controller;
         this.hint = null;
         this.picked = null;
+        this.pickedMeld = null;
+        this.meldHidden = null;
+        this.lastRound = null;
         this.queue = [];
         this.paused = false;
         this.view = this.controller.getView();
@@ -132,6 +138,8 @@ export default class UI {
         $('#screen-game').hidden = false;
         this.render();
         this.dealIn();
+        // 始めた時点の配りは再生しないので、めくった9の点はここで知らせる
+        if (this.view.trickNo === 1 && this.view.trick.length === 0 && this.view.upDix) this.toastUpDix(this.view.dealer);
         this.afterIdle();
         if (!this.controller.isOnline) this.controller.scheduleCpu();
     }
@@ -154,7 +162,7 @@ export default class UI {
         this.lastRound = null;
         clearTimeout(this.timer);
         this.timer = null;
-        ['#round-result', '#result'].forEach(id => { if ($(id).open) $(id).close(); });
+        ['#round-result', '#result', '#meld-dialog', '#log'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
     // ---- 固定の部品 ----
@@ -225,6 +233,23 @@ export default class UI {
             music.play('select');
             this.pickedMeld = row.dataset.kind;
             this.renderMeldDialog();
+        });
+        // 指・マウスの click は、窓が開いた直後だけ受けない（キーボードの click は detail が 0）
+        $('#meld-dialog').addEventListener('click', (event) => {
+            if (event.detail > 0 && performance.now() < this.meldGuardUntil) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+        }, true);
+        $('#meld-look').addEventListener('click', () => {
+            this.meldHidden = this.meldKey();
+            $('#meld-dialog').close();
+            this.renderActions();
+        });
+        $('#open-log').addEventListener('click', () => {
+            this.renderLog();
+            $('#log').showModal();
+            $('#log-list').scrollTop = $('#log-list').scrollHeight;
         });
         $('#meld-go').addEventListener('click', () => this.declare());
         $('#meld-pass').addEventListener('click', () => this.declare(true));
@@ -332,6 +357,7 @@ export default class UI {
         if (!this.controller) return;
         this.view = this.controller.getView();
         this.recordLocalResult(this.view); // 勝敗は、結果の窓を待たずに記録する（窓が出る前に戻っても残る）
+        if ($('#log').open) this.renderLog();
         const fresh = this.view.events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = this.view.events.at(-1)?.seq ?? this.lastSeq;
         this.queue.push(...fresh);
@@ -390,6 +416,7 @@ export default class UI {
             this.picked = null;
             this.render();
             this.dealIn();
+            if (this.display.upDix) this.toastUpDix(this.display.dealer);
             return STEP_MS.deal;
         case 'play': {
             const from = event.seat === you ? rectOf($(`#hand .card[data-card="${event.card}"]`)) : rectOf(this.seatEl(event.seat));
@@ -427,10 +454,7 @@ export default class UI {
         case 'handEnd':
             this.display = this.withState(event, { hand: [] });
             this.render();
-            if (this.queue[0]?.type === 'end') {
-                this.lastRound = event; // 最後の回の点は、終わりの画面に添える
-                return 0;
-            }
+            if (this.queue[0]?.type === 'end') this.lastRound = event; // 最後の回の点は、終わりの画面にも添える
             this.showRoundResult(event);
             this.paused = true;
             return null;
@@ -544,7 +568,7 @@ export default class UI {
         const canAct = this.canPlay();
         if (canAct && !this.couldAct) music.play('turn', { delay: 0.15 });
         this.couldAct = canAct;
-        if (this.canMeld() && !$('#meld-dialog').open) this.openMeldDialog();
+        if (this.canMeld() && !$('#meld-dialog').open && this.meldHidden !== this.meldKey()) this.openMeldDialog();
         if (this.view.phase === 'end' && !$('#result').open) this.showResult({ scores: this.view.scores, winners: this.view.winners });
     }
 
@@ -580,7 +604,9 @@ export default class UI {
 
     // 席の2行目：手札の枚数と、取った札の点
     seatSub(p) {
-        return `<span class="cnt">手札 ${p.count}</span><span class="tricks" title="取った札の点札">取 <b>${p.takenPoints}</b>点</span>`;
+        // この局の役の点（めくった9のディクスを含む。最後のトリックの10点は含めない）
+        const meld = p.melds.reduce((s, m) => s + m.points, 0) + (p.id === this.display.dealer && this.display.upDix ? 10 : 0);
+        return `<span class="cnt">手札 ${p.count}</span>${meld > 0 ? `<span class="meld-pts" title="この局の役の点">役 <b>${meld}</b>点</span>` : ''}<span class="tricks" title="取った札の点札">取 <b>${p.takenPoints}</b>点</span>`;
     }
 
     seatHead(p, status = '') {
@@ -597,6 +623,9 @@ export default class UI {
             el.className = `seat seat-top ${active ? 'active' : ''}`;
             el.dataset.seat = p.id;
             el.innerHTML = `<div class="s-head">${this.seatHead(p, status)}</div><div class="s-sub">${this.seatSub(p)}</div>`;
+            // 役で見せて、まだ手に残っている札（公開の札だけ）
+            const known = p.known ?? [];
+            $('#opp-known').innerHTML = known.length > 0 ? `<span class="known-label">見せた札</span>${known.map(c => cardHtml(c)).join('')}` : '';
         });
     }
 
@@ -628,7 +657,7 @@ export default class UI {
 
     // いま操作する席
     actorSeat(d) {
-        return d.phase === 'play' ? d.turn : null;
+        return d.phase === 'play' || d.phase === 'meld' ? d.turn : null;
     }
 
     // 場のトリック：相手が左、自分が右
@@ -698,7 +727,14 @@ export default class UI {
 
     // ---- 役の宣言 ----
 
+    // 役を選ぶ場面の目印（局とトリックごとに1回）
+    meldKey() {
+        return `${this.view.round}-${this.view.trickNo}`;
+    }
+
     openMeldDialog() {
+        this.meldHidden = null;
+        this.meldGuardUntil = performance.now() + MELD_GUARD_MS;
         if (!this.view.options.some(m => m.kind === this.pickedMeld)) this.pickedMeld = null;
         this.renderMeldDialog();
         $('#meld-dialog').showModal();
@@ -756,6 +792,14 @@ export default class UI {
             <span class="r-name">${escapeHtml(seat === you ? 'あなた' : this.view.players[seat].name)}</span>
             ${this.lastRound?.detail !== undefined ? `<span class="r-plus">最後 +${this.lastRound.detail[seat].total}</span>` : ''}<b class="r-score">${scores[seat]}</b></li>`).join('');
         $('#result').showModal();
+    }
+
+    renderLog() {
+        $('#log-list').innerHTML = (this.view?.logs ?? []).map(text => `<li>${escapeHtml(text)}</li>`).join('');
+    }
+
+    toastUpDix(dealer) {
+        this.toast(`${dealer === this.view.you ? 'あなた' : this.nameOf(dealer)}：ディクス（めくった9）10点`);
     }
 
     toast(message) {

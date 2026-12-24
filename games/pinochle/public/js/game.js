@@ -327,6 +327,7 @@ export default class Game {
         const last = this.trickNo === HAND_SIZE * 2;
         if (last) this.players[winner].bonus += LAST_TRICK_POINTS;
         this.emit({ type: 'trick', winner, cards, trickNo: this.trickNo, last });
+        this.log(`${cards.map(t => `${this.players[t.seat].name} ${cardLabel(t.card)}`).join('、')} → ${this.players[winner].name}が取った`);
         if (last) return this.finishHand(winner);
         if (!this.stockEmpty()) {
             // 山札があるあいだ：役を宣言できるなら選ばせる。なければそのまま引く
@@ -411,6 +412,7 @@ export default class Game {
             scores: [...this.scores],
             trump: this.trump,
             trumpCard: this.stock.length > 0 ? this.trumpCard : null,
+            upDix: this.upDix,   // めくった札が9（親にディクスの点が入っている）
             stockCount: this.stock.length,
             turn: this.turn,
             trickNo: this.trickNo,
