@@ -6,7 +6,7 @@
  * - 連続して取る途中は、続けて取る先の点を押すか、「ここで止める」を押す
  */
 
-import { sideOfSeat, startBoard, coordName, MAX_TURNS, QUIET_LIMIT } from './rules.js';
+import { sideOfSeat, startBoard, MAX_TURNS, QUIET_LIMIT } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, sidePieceSvg, SIDE_NAME } from './art.js';
@@ -24,6 +24,7 @@ import { FISCHER_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'fanorona.settings';
 const RESULT_DELAY_MS = 1300;
+const QUIET_WARN = 10;   // 取る手のない番の引き分けまで、残りこれだけになったら案内に出す
 const KIND_LABEL = { approach: '接近', withdraw: '後退' };
 const END_TEXT = {
     wiped: '相手の駒を全部取った',
@@ -304,6 +305,9 @@ class UI {
             }
         }
         if (this.choice) {
+            // 輪の付いた（取られる）駒を押したら、その取り方を選ぶ
+            const hits = this.choice.moves.filter(m => m.caps.includes(sq));
+            if (hits.length === 1) return this.sendMove(hits[0]);
             this.choice = null;
             this.render();
         }
@@ -382,9 +386,9 @@ class UI {
             <p>・その番に通った点（始めの点を含む）へは戻れない<br>・直前と同じ向きには続けて動けない<br>・続ける動きは、必ず取る動き</p>
             ${pic('chain')}
             <h3>勝ち負け</h3>
-            <p>相手の駒を全部取れば勝ちです。取る手のないまま${QUIET_LIMIT}番（両者の合計）続くか、${MAX_TURNS}番に達すると<b>引き分け</b>です。</p>
+            <p>相手の駒を全部取れば勝ちです。取る手のないまま${QUIET_LIMIT}番（両者の合計）続くか、${MAX_TURNS}番に達すると<b>引き分け</b>です。取る手のない番の残りが${QUIET_WARN}番以下になると、盤の上の案内に出ます。</p>
             <h3>操作</h3>
-            <p>動かせる駒を押すと選ばれ、動かせる点に黒い点（取れる点は赤い輪）が出ます。その点を押すと動かします。接近と後退の両方で取れるときは、取り方のボタンが出ます（取られる駒は、接近が赤い輪・後退が青い輪）。続けて取れるときは、次の点を押すか「ここで止める」を押します。上の帯の矢印で、自分の直前の番を戻せます（待った。CPU 戦では、あなたの番とそのあとの CPU の番を戻します）。電球は、おすすめの手を教えます。</p>
+            <p>動かせる駒を押すと選ばれ、動かせる点に黒い点（取れる点は赤い輪）が出ます。その点を押すと動かします。接近と後退の両方で取れるときは、取り方のボタンが出ます（取られる駒は、接近が赤い輪・後退が青い輪）。ボタンのかわりに、輪の付いた駒を押しても選べます。続けて取れるときは、次の点を押すか「ここで止める」を押します。上の帯の矢印で、自分の直前の番を戻せます（待った。CPU 戦では、あなたの番とそのあとの CPU の番を戻します）。電球は、おすすめの手を教えます。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい・ふつう・つよい の3つ。やさしいはほとんど思いつきで動かします。ふつうは、少し先を見て動かします。つよいは、連続して取る手の止めどころまで含めて、数番先まで読みます。ふつうは、ときどき見落とします。</p>`;
     }
@@ -450,6 +454,9 @@ class UI {
             else if (mine && view.chain) text = '続けて取れます。取る先の点か、「ここで止める」を押します';
             else if (mine && this.selected >= 0) text += '（動かす先を選びます）';
             else if (mine && view.moves.some(m => m.kind !== 'paika')) text += '（取る動きをします）';
+            // 引き分けまでの残りは、下の行に出す。連続して取る途中の番は、取らない番に数えない
+            const left = QUIET_LIMIT - view.quiet;
+            if (!view.chain && left <= QUIET_WARN) text += `\n取らない番はあと${left}番で引き分け`;
         }
         $('#status').textContent = text;
     }
@@ -547,15 +554,8 @@ class UI {
     // 対局の記録（履歴）
     showLog() {
         const v = this.view;
-        const logs = (v?.events ?? []).map(e => {
-            if (e.type === 'move') {
-                const how = e.kind === 'paika' ? '' : `（${KIND_LABEL[e.kind]}で${e.captured.length}個取る）`;
-                return `${this.nameOf(e.seat)}：${coordName(e.from)}→${coordName(e.to)}${how}`;
-            }
-            if (e.type === 'stop') return `${this.nameOf(e.seat)}：ここで止める`;
-            if (e.type === 'end') return e.winner === null ? '終わり：引き分け' : `終わり：${this.nameOf(e.winner)}の勝ち`;
-            return null;
-        }).filter(Boolean);
+        // logs は出来事（events。新しい分だけを残す）と違って、長い対局でも古い手が残る。オンラインで届かなかった行は飛ばす
+        const logs = (v?.logs ?? []).filter(Boolean);
         $('#log-list').innerHTML = logs.length ? logs.map(t => `<li>${escapeHtml(t)}</li>`).join('') : '<li>まだ動いていません</li>';
         $('#log').showModal();
         const list = $('#log-list');
