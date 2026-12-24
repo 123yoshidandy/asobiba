@@ -447,3 +447,11 @@ dialog h2:focus-visible { outline: none; }
 /* 結果の窓の3つのボタンは、狭い画面でも1段に収める */
 #result .buttons { gap: 8px; }
 #result .buttons .btn { flex: 1 1 0; min-width: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+
+/* 席を押すと取り札を見る・記録 */
+.seat[role="button"], .me[role="button"] { cursor: pointer; }
+.cap-n { text-decoration: underline dotted; text-underline-offset: 3px; }
+.captured { display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: 5px; min-height: 45px; padding: 3px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.log-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; min-height: 120px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; }
+.log-list li { padding: 4px 8px; border-radius: 6px; font-size: 13px; background: rgba(0, 0, 0, .16); }
+#result .note { margin: 0; font-size: 13px; text-align: center; }

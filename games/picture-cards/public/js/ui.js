@@ -6,7 +6,7 @@
  * 盤面は、上に相手の席、真ん中に山札と場札、下に自分の手札
  */
 
-import { MIN_PLAYERS, MAX_PLAYERS, matchesOn, isFace } from './game.js';
+import { MIN_PLAYERS, MAX_PLAYERS, matchesOn, isFace, sortCards, cardName } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -56,6 +56,8 @@ export default class UI {
         this.timer = null;
         this.lastSeq = 0;
         this.picked = null;     // 出すために選んだ手札
+        this.logLines = [];
+        this.logSeen = 0;
         this.target = null;     // 取る場札（取れる場札が1枚に決まるときは、それ）
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
@@ -126,7 +128,10 @@ export default class UI {
         this.picked = null;
         this.target = null;
         this.queue = [];
+        this.logLines = [];
+        this.logSeen = 0;
         this.view = this.controller.getView();
+        this.collectLogs();
         this.lastSeq = this.view.events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は再生しない
         this.display = this.fromView(this.view);
         $('#screen-title').hidden = true;
@@ -155,7 +160,7 @@ export default class UI {
         this.controller = null;
         clearTimeout(this.timer);
         this.timer = null;
-        if ($('#result').open) $('#result').close();
+        ['#result', '#log-dialog', '#captured-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
     // ---- 固定の部品 ----
@@ -200,6 +205,19 @@ export default class UI {
         $('#home').addEventListener('click', () => this.goHome());
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
+        $('#open-log').addEventListener('click', () => this.showLog());
+        ['#opps', '#me'].forEach(id => {
+            const open = (event) => {
+                const el = event.target.closest('[data-seat]');
+                if (el) this.showCaptured(Number(el.dataset.seat));
+            };
+            $(id).addEventListener('click', open);
+            $(id).addEventListener('keydown', (event) => {
+                if (event.key !== 'Enter' && event.key !== ' ') return;
+                event.preventDefault();
+                open(event);
+            });
+        });
 
         // ダイアログは外側のタップと「閉じる」で閉じる（結果は、外側では閉じない）
         document.querySelectorAll('dialog').forEach(dialog => {
@@ -309,11 +327,20 @@ export default class UI {
     onUpdate() {
         if (!this.controller) return;
         this.view = this.controller.getView();
+        this.collectLogs();
         this.recordLocalResult(this.view); // 勝敗は、結果の窓を待たずに記録する（窓が出る前に戻っても残る）
         const fresh = this.view.events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = this.view.events.at(-1)?.seq ?? this.lastSeq;
         this.queue.push(...fresh);
         if (this.timer === null) this.pump();
+    }
+
+    // 記録は、届いた分を足していく（オンラインでは、前に届いた分は送られてこない）
+    collectLogs() {
+        const view = this.view;
+        const added = Math.min(view.logCount - this.logSeen, view.logs.length);
+        if (added > 0) this.logLines.push(...view.logs.slice(-added));
+        this.logSeen = view.logCount;
     }
 
     // イベントを1つ再生し、間を置いて次へ。なくなったらビューにそろえる
@@ -534,7 +561,7 @@ export default class UI {
             const p = d.players[id];
             const active = d.phase === 'play' && d.turn === p.id;
             const status = active ? '<span class="thinking" aria-label="考えています"><i></i><i></i><i></i></span>' : '';
-            return `<div class="seat ${active ? 'active' : ''}" data-seat="${p.id}">
+            return `<div class="seat ${active ? 'active' : ''}" data-seat="${p.id}" role="button" tabindex="0" aria-label="${escapeHtml(p.name)}の取り札を見る">
                 <div class="s-head"><span class="s-name">${escapeHtml(p.name)}</span>${status}</div>
                 <div class="s-score"><span class="total" title="取り札の点">${p.score}</span>${this.countHtml(p)}</div></div>`;
         }).join('');
@@ -564,6 +591,7 @@ export default class UI {
         const me = d.players[this.view.you];
         const active = d.phase === 'play' && d.turn === me.id;
         $('#me').className = `me ${active ? 'active' : ''}`;
+        Object.entries({ 'data-seat': me.id, role: 'button', tabindex: 0, 'aria-label': '自分の取り札を見る' }).forEach(([k, v]) => $('#me').setAttribute(k, v));
         $('#me').innerHTML = `<span class="me-name">${escapeHtml(me.name)}</span>
             <span class="s-score"><span class="total" title="取り札の点">${me.score}</span>${this.countHtml(me)}</span>`;
     }
@@ -617,6 +645,22 @@ export default class UI {
 
     // ---- ダイアログ ----
 
+    showLog() {
+        $('#log').innerHTML = this.logLines.map(line => `<li>${escapeHtml(line)}</li>`).join('');
+        $('#log-dialog').showModal();
+        $('#log').scrollTop = $('#log').scrollHeight;
+    }
+
+    // 取り札は全員に見せてよい（画面に描いている状態のものを使う）
+    showCaptured(seat) {
+        const p = this.display?.players[seat];
+        if (!p) return;
+        $('#captured-title').textContent = `${p.name}の取り札（${p.captured.length}枚・${p.score}点）`;
+        $('#captured').innerHTML = sortCards(p.captured).map(card => cardHtml(card, { cls: 'tiny', attrs: `aria-label="${cardName(card)}"` })).join('')
+            || '<span class="muted">まだありません</span>';
+        $('#captured-dialog').showModal();
+    }
+
     // ローカル対戦（人1人と CPU）の結果を、ログインしている人の記録に送る。オンライン対戦はサーバーが記録する
     // id はシードから作る（同じ対戦を2回数えない）
     recordLocalResult(view) {
@@ -640,6 +684,10 @@ export default class UI {
             <span class="r-name">${escapeHtml(players[seat].name)}</span>
             <span class="r-hand">${players[seat].captured.length}枚（絵札${players[seat].captured.filter(isFace).length}枚）</span>
             <b class="r-score">${scores[seat]}</b></li>`).join('');
+        // 終わりに場に残っていた札が、だれに渡ったか
+        const sweep = this.view.events.findLast(event => event.type === 'sweep');
+        $('#result-note').hidden = !sweep;
+        $('#result-note').textContent = sweep ? `場の残り${sweep.cards.length}枚は${players[sweep.seat].name}へ` : '';
         $('#result').showModal();
     }
 
