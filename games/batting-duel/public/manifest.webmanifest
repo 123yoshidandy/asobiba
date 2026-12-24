@@ -1,0 +1,42 @@
+{
+    "name": "打席の勝負",
+    "short_name": "打席の勝負",
+    "description": "投手の球を見て、打つ場所とタイミングを合わせて打つ野球の打席勝負。守りでは球種とコースを選ぶ。3回か5回の攻防で CPU と点を競う",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "display_override": [
+        "fullscreen",
+        "standalone"
+    ],
+    "orientation": "any",
+    "background_color": "#0b1f16",
+    "theme_color": "#1f4d33",
+    "icons": [
+        {
+            "src": "icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "favicon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any"
+        }
+    ]
+}
