@@ -103,6 +103,7 @@ node scripts/online-e2e.mjs teeko
 | `public/js/game-view.js` | その席のビュー（盤・手持ち・合法手・勝ちの並び） |
 | `public/js/engine.js` | CPU の読み |
 | `public/js/cpu-player.js` | CPU の判断・強さ・ヒント（`suggest`） |
+| `public/js/cpu-worker.js`・`cpu-thread.js` | CPU の手とヒントを Web Worker で決める（読んでいる間も画面を止めない。使えないときは画面の側で読む） |
 | `public/js/game-controller.js` | ローカル対戦のコントローラー（CPU の間・待った・続きから） |
 | `public/js/ui.js`・`art.js`・`help-pictures.js` | 画面・絵・遊び方の図 |
 | `public/js/sound/bgm.js` | 曲（夕方のカフェ） |

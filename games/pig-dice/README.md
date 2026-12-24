@@ -70,6 +70,7 @@ npm test -w games/pig-dice
 | `public/js/game.js` | ルール。操作は `applyCommand` に通して記録し、`Game.replay` で再現できる（出目はシードから決まる） |
 | `public/js/game-view.js` | 画面に渡すビュー（伏せる情報はない） |
 | `public/js/cpu-player.js` | CPU（勝つ確率の表の計算を含む） |
+| `public/js/cpu-worker.js`・`cpu-thread.js` | CPU の手とヒントを Web Worker で決める（読んでいる間も画面を止めない。使えないときは画面の側で読む） |
 | `public/js/game-controller.js` | ローカルのゲームの進行と、途中経過の保存 |
 | `public/js/records.js` | 記録 |
 | `public/js/ui.js` | 画面。届いたイベント（振る・1が出た・止めた）を動きで見せる |

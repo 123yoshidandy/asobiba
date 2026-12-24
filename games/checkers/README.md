@@ -153,6 +153,7 @@ GitHub Pages では、リポジトリのルートの `index.html` が `public/` 
 | `public/js/game-view.js` | 席ごとのビュー（盤・駒の数・手番の人の指せる手） |
 | `public/js/engine.js` | CPU の読み（Int8Array の盤、アルファベータ法、取り合いの延長、手の列の数 perft） |
 | `public/js/cpu-player.js` | CPU の強さと、ビューから手を決める処理 |
+| `public/js/cpu-worker.js`・`cpu-thread.js` | CPU の手とヒントを Web Worker で決める（読んでいる間も画面を止めない。使えないときは画面の側で読む） |
 | `public/js/game-controller.js` | ローカルの対戦（CPU 戦・2人で1台）。待った、保存と続きから、CPU を間を置いて打たせる |
 | `public/js/ui.js`・`art.js`・`help-pictures.js` | 画面・絵（駒）・遊び方の図 |
 | `public/sw.js`・`manifest.webmanifest` | PWA（自分のファイルはネットワークを先に、字体はキャッシュを先に使う。向きは any） |
