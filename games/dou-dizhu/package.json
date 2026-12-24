@@ -11,6 +11,9 @@
     "playingCards": true,
     "original": "闘地主（ドウディズー）",
     "aliases": ["どうでぃずー"],
+    "variants": [
+      "ワイルドあり"
+    ],
     "genres": [
       "カードゲーム"
     ],

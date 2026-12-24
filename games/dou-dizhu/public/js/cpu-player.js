@@ -10,9 +10,10 @@
  *   - 出すときは、出したあとの手札の手数がいちばん少なくなる手を選ぶ。手数を増やす手は出さずにパスする
  *   - 爆弾・ロケットは、あがりが近いときや、相手があがりそうなときに使い、普段は温存する
  *   - 農民は、味方が場を取っているときは譲る。相手があがりそうなときは、強い札でも惜しまずに止める
+ * ワイルドがあるとき：ワイルドは強い札として叫びに数え、手数は1枚ずつ得な数字に当てはめて数える。出すときは、なるべく温存する
  */
 
-import { legalPlays, isBombLike, rankOf, MAX_BID } from './game.js';
+import { legalPlays, isBombLike, isWild, rankOf, MAX_BID } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
@@ -156,16 +157,30 @@ function minMoves(c) {
 }
 
 // あがるまでの最少の手数（ジョーカーは、2枚そろえばロケット1手、そうでなければ1枚ごとに1手）
-export function minTurns(hand) {
-    const counts = countsOf(hand);
+// ワイルドは、1枚ずつ、手数がいちばん少なくなる数字に当てはめる（すべての当てはめ方は調べない）
+export function minTurns(hand, laizi = null) {
+    const wilds = hand.filter(card => isWild(card, laizi)).length;
+    const counts = countsOf(hand.filter(card => !isWild(card, laizi)));
     const jokers = counts[13] + counts[14];
-    return minMoves(counts.slice(0, 13)) + (jokers === 2 ? 1 : jokers);
+    const ranks = counts.slice(0, 13);
+    for (let i = 0; i < wilds; i++) {
+        let best = null;
+        for (let r = 0; r < 13; r++) {
+            if (ranks[r] >= 4) continue;
+            ranks[r]++;
+            const moves = minMoves(ranks);
+            ranks[r]--;
+            if (!best || moves < best.moves) best = { r, moves };
+        }
+        ranks[best.r]++;
+    }
+    return minMoves(ranks) + (jokers === 2 ? 1 : jokers);
 }
 
 // 叫びの目安になる、強い札の点
-export function powerOf(hand) {
-    const counts = countsOf(hand);
-    let power = 0;
+export function powerOf(hand, laizi = null) {
+    const counts = countsOf(hand.filter(card => !isWild(card, laizi)));
+    let power = hand.filter(card => isWild(card, laizi)).length * 2;
     if (counts[13] && counts[14]) power += 6;
     else if (counts[14]) power += 3;
     else if (counts[13]) power += 2;
@@ -179,9 +194,9 @@ export function powerOf(hand) {
 }
 
 // 4枚そろった数字は、爆弾が1つ。そのときの 2 の点は二重に数えない（powerOf は 4枚なら +4 だけ）
-export function handValue(hand, smart) {
-    const power = powerOf(hand);
-    return smart ? power + (10 - minTurns(hand)) * 1.0 : power;
+export function handValue(hand, smart, laizi = null) {
+    const power = powerOf(hand, laizi);
+    return smart ? power + (10 - minTurns(hand, laizi)) * 1.0 : power;
 }
 
 // ---- 叫び ----
@@ -191,7 +206,7 @@ export function decideBid(view, random, profile = PROFILES.normal) {
     const high = view.highBid?.points ?? 0;
     const choices = [0, ...[1, 2, 3].filter(p => p > high)];
     if (profile.random) return choices[Math.floor(random() * choices.length)];
-    const value = handValue(view.hand, profile.smart);
+    const value = handValue(view.hand, profile.smart, view.laizi ?? null);
     const thresholds = profile.smart ? BID_STRONG : BID_NORMAL;
     let target = 0;
     thresholds.forEach((t, i) => { if (value >= t) target = i + 1; });
@@ -204,7 +219,7 @@ export function decideBid(view, random, profile = PROFILES.normal) {
 const enemiesOf = (view) => view.players.filter(p => p.id !== view.you && (view.landlord === view.you || p.id === view.landlord));
 
 export function decidePlay(view, random, profile = PROFILES.normal) {
-    const legal = legalPlays(view.hand, view.field);
+    const legal = legalPlays(view.hand, view.field, view.laizi ?? null);
     const canPass = !!view.field;
     if (legal.length === 0) return { type: 'pass' };
     profile = resolve(profile, random);
@@ -226,13 +241,14 @@ function simplePlay(view, legal) {
     if (view.field && farmer && view.field.seat !== view.landlord) return null;
     const enemyMin = Math.min(99, ...enemiesOf(view).map(p => p.count));
     const plain = legal.filter(p => !isBombLike(p));
+    const wilds = (p) => p.cards.filter(card => isWild(card, view.laizi)).length;
     if (!view.field) {
         const pool = plain.length > 0 ? plain : legal;
         const low = pool.filter(p => p.key < 12);
-        return (low.length > 0 ? low : pool).sort((a, b) => a.key - b.key || b.count - a.count)[0].cards;
+        return (low.length > 0 ? low : pool).sort((a, b) => wilds(a) - wilds(b) || a.key - b.key || b.count - a.count)[0].cards;
     }
     if (plain.length > 0) {
-        const pick = [...plain].sort((a, b) => a.key - b.key || a.count - b.count)[0];
+        const pick = [...plain].sort((a, b) => wilds(a) - wilds(b) || a.key - b.key || a.count - b.count)[0];
         // 2・ジョーカーで取るのは、手札が減ってから（相手があがりそうなときは別）
         if (pick.key >= 12 && hand.length > 5 && enemyMin > DANGER_COUNT + 1) return null;
         return pick.cards;
@@ -252,7 +268,8 @@ function smartPlay(view, legal) {
     const danger = enemyMin <= DANGER_COUNT;
     const leading = !view.field;
     const holder = view.field?.seat;
-    const turnsNow = minTurns(hand);
+    const laizi = view.laizi ?? null;
+    const turnsNow = minTurns(hand, laizi);
     // あがれるなら、あがる
     const all = legal.find(p => p.count === hand.length);
     if (all) return all.cards;
@@ -263,8 +280,9 @@ function smartPlay(view, legal) {
     const maxSingle = Math.max(...hand.map(rankOf));
     for (const play of legal) {
         const rest = hand.filter(c => !play.cards.includes(c));
-        const after = minTurns(rest);
+        const after = minTurns(rest, laizi);
         let cost = after + 1 + play.key * 0.02 - play.count * 0.01;
+        if (after > 0) cost += 0.3 * play.cards.filter(card => isWild(card, laizi)).length;
         if (isBombLike(play) && after >= 2 && !danger) cost += BOMB_HOLD;
         // 相手があがりそうなときに、弱い単騎・ペアで始めると、そのまま取られてあがられる
         if (leading && danger && (play.kind === 'single' || play.kind === 'pair') && play.key < maxSingle) cost += 1.5;

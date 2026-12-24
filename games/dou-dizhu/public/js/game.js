@@ -31,6 +31,10 @@
  * - 順子・連続ペア・飛行機の列に 2 とジョーカーは入れられない（A まで）
  * - 飛行機の分け方が2通りあるとき（例：333444555666）は、組の多いほう（この例では4組のそのままの飛行機）として数える
  * - 局が終わるたびに、叫び始める席が1つずつ回る
+ *
+ * 設定（options.laizi）：ワイルド（癩子）。配るたびに数字を1つ（3〜2）選び、その4枚はジョーカー以外のどの数字にもなる
+ * - ワイルドだけで出すときは、もとの数字として数える。爆弾はワイルド入りでも数字で比べる
+ * - 読み方が複数ある札の組は、場に勝てる読み方のうち、形の一覧（ALL_KINDS）の後ろのもの・長いもの・強いものを取る
  */
 
 import { createSeed, createRandom, shuffle } from './random.js';
@@ -90,12 +94,18 @@ export const isBombLike = (play) => play.kind === 'bomb' || play.kind === 'rocke
 export function analyzePlay(cards) {
     if (!Array.isArray(cards) || cards.length === 0 || !cards.every(isCard) || new Set(cards).size !== cards.length) return null;
     const sorted = sortCards(cards);
-    const n = sorted.length;
+    const shape = shapeOf(sorted.map(rankOf));
+    return shape && { ...shape, count: sorted.length, cards: sorted };
+}
+
+// 数字の並びから形を調べる（札そのものは見ない）。{ kind, key, len } か null
+function shapeOf(list) {
+    const n = list.length;
     const counts = new Map();
-    sorted.forEach(card => counts.set(rankOf(card), (counts.get(rankOf(card)) ?? 0) + 1));
+    list.forEach(rank => counts.set(rank, (counts.get(rank) ?? 0) + 1));
     const ranks = [...counts.keys()].sort((a, b) => a - b);
     const countList = ranks.map(r => counts.get(r));
-    const make = (kind, key, len = 1) => ({ kind, key, len, count: n, cards: sorted });
+    const make = (kind, key, len = 1) => ({ kind, key, len });
     const consecutive = (list) => list.every((r, i) => i === 0 || r === list[i - 1] + 1);
     const lowEnough = ranks.at(-1) <= TOP_RUN_RANK;
 
@@ -154,6 +164,9 @@ export function shapeText(play) {
     }
 }
 
+// ワイルドが何の数字になったかの添え書き（ワイルドを使っていなければ空）
+export const wildText = (play) => (play?.as?.length ? `、ワイルドは${play.as.map(rankText).join('・')}` : '');
+
 // 出せない理由を返す（出せるなら null）。play は analyzePlay の結果（形でなければ null）、field は場の札（なければ null）
 export function whyNot(play, field) {
     if (!play) return 'その組み合わせは出せません';
@@ -164,6 +177,156 @@ export function whyNot(play, field) {
     if (field.kind === 'bomb') return '爆弾には、より強い爆弾かロケットだけが勝てます';
     if (play.kind !== field.kind || play.len !== field.len) return `場と同じ形（${shapeText(field)}）で出します`;
     return play.key > field.key ? null : '場より強い札を出します';
+}
+
+// ---- ワイルド（癩子） ----
+
+export const isWild = (card, laizi) => laizi !== null && laizi !== undefined && rankOf(card) === laizi;
+
+// 読み方を選ぶ順（大きいほど先）
+const preference = (p) => ALL_KINDS.indexOf(p.kind) * 10000 + p.len * 100 + p.key;
+
+// 本物の数字の並びと、ワイルドの枚数から、読み方をすべて挙げる
+const readings = new Map();
+function readingsOf(naturals, wilds) {
+    const key = `${naturals.join(',')}/${wilds}`;
+    let list = readings.get(key);
+    if (list) return list;
+    list = [];
+    const counts = Array(15).fill(0);
+    naturals.forEach(r => counts[r]++);
+    const as = [];
+    const fill = (from) => {
+        if (as.length === wilds) {
+            const shape = shapeOf([...naturals, ...as].sort((a, b) => a - b));
+            if (shape) list.push({ ...shape, as: [...as] });
+            return;
+        }
+        for (let r = from; r <= 12; r++) {
+            if (counts[r] >= 4) continue;
+            counts[r]++;
+            as.push(r);
+            fill(r);
+            as.pop();
+            counts[r]--;
+        }
+    };
+    fill(0);
+    if (readings.size > 5000) readings.clear();
+    readings.set(key, list);
+    return list;
+}
+
+/**
+ * 選んだ札を、場に出すときの形に読む。{ play（形。出せないときも、読めればその形）, why（出せない理由。出せるなら null） }
+ * laizi がなければ analyzePlay と whyNot のまま
+ */
+export function readPlay(cards, field, laizi = null) {
+    const base = analyzePlay(cards);
+    const wilds = base ? base.cards.filter(card => isWild(card, laizi)) : null;
+    const plain = () => ({ play: base, why: whyNot(base, field) });
+    if (!Array.isArray(cards) || cards.length === 0 || laizi === null || laizi === undefined) return plain();
+    if (!cards.every(isCard) || new Set(cards).size !== cards.length) return plain();
+    const sorted = sortCards(cards);
+    const count = wilds ? wilds.length : sorted.filter(card => isWild(card, laizi)).length;
+    if (count === 0 || count === sorted.length) return plain();
+    const naturals = sorted.filter(card => !isWild(card, laizi)).map(rankOf);
+    const all = readingsOf(naturals, count).map(r => ({ ...r, count: sorted.length, cards: sorted }))
+        .sort((a, b) => preference(b) - preference(a));
+    const play = all.find(p => beats(p, field)) ?? all[0] ?? null;
+    return { play, why: whyNot(play, field) };
+}
+
+// ワイルドがあるときの、出せる形の一覧（形ごとに、足りない札をワイルドで埋める）
+function wildPlays(hand, field, laizi) {
+    const wild = sortCards(hand.filter(card => isWild(card, laizi)));
+    const by = bucketOf(hand.filter(card => !isWild(card, laizi)));
+    const found = new Map(); // 札の組 → いちばん先に取る読み方
+    const add = (cards, ranks) => {
+        const shape = shapeOf([...ranks].sort((a, b) => a - b));
+        if (!shape || !beats(shape, field)) return;
+        const sorted = sortCards(cards);
+        const key = sorted.join(' ');
+        const old = found.get(key);
+        if (!old || preference(shape) > preference(old)) found.set(key, { ...shape, count: sorted.length, cards: sorted, wings: null });
+    };
+    // ranks の数字を need 枚ずつそろえる。{ cards, ranks, spare（残りのワイルド） } か null
+    const body = (ranks, need) => {
+        const cards = [];
+        let used = 0;
+        for (const r of ranks) {
+            const own = by[r].slice(0, need);
+            cards.push(...own);
+            used += need - own.length;
+        }
+        if (used > wild.length) return null;
+        cards.push(...wild.slice(0, used));
+        return { cards, ranks: ranks.flatMap(r => Array(need).fill(r)), spare: wild.slice(used) };
+    };
+    // 翼を count 組（size 枚ずつ）。弱い数字から選び、足りない分をワイルドで埋める
+    const addWings = (made, exclude, count, size) => {
+        const groups = [];
+        by.forEach((cards, r) => {
+            if (exclude.includes(r) || (size === 2 && r > 12)) return;
+            for (let i = 0; i + size <= cards.length; i += size) groups.push({ cards: cards.slice(i, i + size), rank: r, own: cards.length });
+        });
+        groups.sort((a, b) => a.own - b.own || a.rank - b.rank);
+        const spare = [...made.spare];
+        const picked = [];
+        for (const group of groups) {
+            if (picked.length === count) break;
+            if (group.rank === 14 && picked.some(p => p.rank === 13)) continue;
+            picked.push(group);
+        }
+        const free = () => Array.from({ length: 13 }, (_, r) => r).find(r => !exclude.includes(r) && !picked.some(p => p.rank === r));
+        if (size === 2) {
+            by.forEach((cards, r) => {
+                if (picked.length < count && spare.length > 0 && r <= 12 && !exclude.includes(r) && cards.length % 2 === 1) picked.push({ cards: [cards.at(-1), spare.shift()], rank: r });
+            });
+        }
+        while (picked.length < count && spare.length >= size) picked.push({ cards: spare.splice(0, size), rank: free() });
+        if (picked.length < count) return;
+        add([...made.cards, ...picked.flatMap(p => p.cards)], [...made.ranks, ...picked.flatMap(p => Array(size).fill(p.rank))]);
+    };
+
+    by.forEach((cards, r) => { if (cards.length) add([cards[0]], [r]); });
+    if (wild.length) add([wild[0]], [laizi]);
+    if (by[13].length && by[14].length) add([by[13][0], by[14][0]], [13, 14]);
+    for (let r = 0; r <= 12; r++) {
+        for (let need = 2; need <= 4; need++) {
+            const made = body([r], need);
+            // 本物が1枚もない組は、ワイルドのもとの数字としてだけ読む
+            if (made && (by[r].length > 0 || r === laizi)) add(made.cards, made.ranks);
+            if (need !== 3 || !made || (by[r].length === 0 && r !== laizi)) continue;
+            by.forEach((c, w) => {
+                if (w === r) return;
+                if (c.length >= 1) add([...made.cards, c[0]], [...made.ranks, w]);
+                if (w <= 12 && c.length >= 1 && c.length + made.spare.length >= 2) {
+                    const pair = [...c.slice(0, 2), ...made.spare].slice(0, 2);
+                    add([...made.cards, ...pair], [...made.ranks, w, w]);
+                }
+            });
+            if (made.spare.length >= 1) add([...made.cards, made.spare[0]], [...made.ranks, r === 0 ? 1 : 0]);
+        }
+    }
+    const runs = (need, min) => {
+        for (let len = min; len * need <= hand.length; len++) {
+            for (let start = 0; start + len - 1 <= TOP_RUN_RANK; start++) {
+                const ranks = Array.from({ length: len }, (_, i) => start + i);
+                const made = body(ranks, need);
+                if (!made) continue;
+                add(made.cards, made.ranks);
+                if (need === 3) {
+                    addWings(made, ranks, len, 1);
+                    addWings(made, ranks, len, 2);
+                }
+            }
+        }
+    };
+    runs(1, STRAIGHT_MIN);
+    runs(2, PAIRS_MIN);
+    runs(3, PLANE_MIN);
+    return [...found.values()];
 }
 
 // ---- 手札から出せる形を挙げる ----
@@ -275,7 +438,8 @@ const ALL_KINDS = ['single', 'pair', 'triple', 'triple1', 'triple2', 'straight',
 
 // 今出せる形をすべて挙げる（analyzePlay の形に、翼にできる札の全部 wings を足したものの配列）
 // 翼などの選び方は、代表的なものだけ。画面は、選んだ札を analyzePlay・whyNot で確かめる
-export function legalPlays(hand, field) {
+export function legalPlays(hand, field, laizi = null) {
+    if (laizi !== null && field?.kind !== 'rocket') return wildPlays(hand, field, laizi);
     const by = bucketOf(hand);
     let kinds = ALL_KINDS;
     if (field) {
@@ -293,9 +457,11 @@ export function legalPlays(hand, field) {
 }
 
 // 今出せる形のどれかに入りうる札（翼にできる札も含む）
-export function usableCards(hand, field) {
+export function usableCards(hand, field, laizi = null) {
     const usable = new Set();
-    legalPlays(hand, field).forEach(play => {
+    legalPlays(hand, field, laizi).forEach(play => {
+        // ワイルドがあるときは、翼の選び方が多いので、翼の付く形が出せるなら全部の札を選べるようにする
+        if (laizi !== null && ['triple1', 'triple2', 'plane1', 'plane2'].includes(play.kind)) hand.forEach(card => usable.add(card));
         play.cards.forEach(card => usable.add(card));
         play.wings?.forEach(card => usable.add(card));
     });
@@ -321,6 +487,8 @@ export default class Game {
         this.options = { seed, rounds: normalizeRounds(options.rounds) };
         // オンライン対戦の CPU の強さ（ルールには関わらない。保存して、読み込んだあとも同じ強さで続ける）
         if (typeof options.cpuLevel === 'string') this.options.cpuLevel = options.cpuLevel;
+        if (options.laizi === true) this.options.laizi = true;
+        this.laizi = null;           // ワイルドの数字（使わないときは null）
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, hand: [], score: 0
@@ -373,7 +541,7 @@ export default class Game {
 
     legalFor(seat) {
         if (this.phase !== 'play' || seat !== this.turn) return [];
-        return legalPlays(this.players[seat].hand, this.field);
+        return legalPlays(this.players[seat].hand, this.field, this.laizi);
     }
 
     // 叫べる点（パスの 0 を含む）
@@ -422,8 +590,7 @@ export default class Game {
         const player = this.players[seat];
         if (!Array.isArray(cards) || cards.length === 0 || new Set(cards).size !== cards.length) return this.fail('出す札を選んでください');
         if (!cards.every(c => player.hand.includes(c))) return this.fail('持っていない札です');
-        const play = analyzePlay(cards);
-        const why = whyNot(play, this.field);
+        const { play, why } = readPlay(cards, this.field, this.laizi);
         if (why) return this.fail(why);
 
         player.hand = player.hand.filter(c => !cards.includes(c));
@@ -435,7 +602,7 @@ export default class Game {
         if (bomb) this.bombs++;
         const out = player.hand.length === 0;
         this.emit({ type: 'play', seat, cards: [...play.cards], shape: play.kind, bomb, out });
-        this.log(`${player.name}：${play.cards.map(cardText).join(' ')}（${shapeText(play)}）`);
+        this.log(`${player.name}：${play.cards.map(cardText).join(' ')}（${shapeText(play)}${wildText(play)}）`);
         if (out) this.finishRound(seat);
         else this.turn = (seat + 1) % this.count;
         return true;
@@ -464,6 +631,8 @@ export default class Game {
         const deck = shuffle([...DECK], this.random);
         this.players.forEach((p, i) => { p.hand = sortCards(deck.slice(i * HAND_SIZE, (i + 1) * HAND_SIZE)); });
         this.bottom = sortCards(deck.slice(this.count * HAND_SIZE));
+        // ワイルドの数字は、配るたびに選ぶ（使わないときは乱数を進めない）
+        if (this.options.laizi) this.laizi = Math.floor(this.random() * RANKS.length);
         this.starter = (this.firstStarter + this.round - 1 + this.redeals) % this.count;
         this.phase = 'bid';
         this.bidTurn = this.starter;
@@ -478,6 +647,7 @@ export default class Game {
         this.plays = [0, 0, 0];
         this.bombs = 0;
         if (!redeal) this.log(`第${this.round}局`);
+        if (this.options.laizi) this.log(`ワイルドは${rankText(this.laizi)}`);
         this.emit({ type: 'deal', round: this.round, redeal, hands: this.hands() });
     }
 
@@ -566,6 +736,7 @@ export default class Game {
             phase: this.phase === 'between' ? 'play' : this.phase,
             round: this.round,
             rounds: this.options.rounds,
+            ...(this.options.laizi ? { laizi: this.laizi } : {}),
             starter: this.starter,
             bidTurn: this.phase === 'bid' ? this.bidTurn : null,
             bids: this.bids.map(b => ({ ...b })),

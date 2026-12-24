@@ -41,6 +41,14 @@
                 <div class="row"><span class="row-label">局数</span>
                     <div class="segment" id="rounds" role="radiogroup" aria-label="局の数"></div>
                 </div>
+                <details class="more-settings">
+                    <summary>くわしい設定<span class="more-note"></span></summary>
+                    <div class="more-body">
+                        <div class="row"><span class="row-label">ワイルド</span>
+                            <div class="segment" id="laizi" role="radiogroup" aria-label="ワイルド（癩子）"></div>
+                        </div>
+                    </div>
+                </details>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -129,6 +137,7 @@
             <p>場に札があるときは、<strong>同じ形・同じ枚数</strong>で、より強い札を出します（順子・連続ペア・飛行機は、いちばん弱い所で比べます）。出せないとき・出したくないときはパスします。続けて2人がパスしたら場が流れ、最後に出した人が好きな形から始めます。</p>
             <div data-pic="follow"></div>
             <p><strong>爆弾</strong>は、どの形にも勝てます。爆弾どうしは数字で比べます。<strong>ロケット</strong>は、すべてに勝ちます。</p>
+            <p><strong>ワイルド</strong>（タイトルの「くわしい設定」で「あり」）：配るたびに数字を1つ選びます。その4枚は、ジョーカー以外のどの数字の代わりにもなります。ワイルドだけで出すと、もとの数字です。爆弾はワイルド入りでも数字で比べます。読み方が複数あるときは、強い形として数えます。</p>
             <div data-pic="bomb"></div>
             <p>4枚組に札を2枚付けて出すことはできません（爆弾は4枚だけで出します）。</p>
             <h3 data-tab="得点">得点</h3>
