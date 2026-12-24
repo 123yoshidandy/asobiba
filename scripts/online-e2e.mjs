@@ -333,6 +333,16 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
         // A がホームから部屋を出る → B に A が抜けたと届く
         const before = await lobbyOf(b);
         const loses = before.status === 'playing' && ['lose', 'resign'].includes(before.leaveEffect); // 自分で出たら負けになるゲーム
+        // B がゲームの窓（選ぶ窓・遊び方など）を開いている間に A が抜けても、決着の窓が隠れないことを見る。開いていなければ、空の窓を開いておく
+        if (loses) {
+            await b.eval(`(() => {
+                if (document.querySelector('dialog[open]')) return true;
+                const dialog = document.createElement('dialog');
+                document.body.append(dialog);
+                dialog.showModal();
+                return true;
+            })()`);
+        }
         await a.eval('window.__app.online.confirmLeave(); true');
         if (loses) check.ok('A: 出る前の確認に、負けになると出る', await a.eval(`document.querySelector('.netplay-lobby [data-ref=leave-note]').textContent.includes('あなたの負け')`));
         await click(a, '.netplay-lobby [data-panel=leave] [data-act=leave]');
