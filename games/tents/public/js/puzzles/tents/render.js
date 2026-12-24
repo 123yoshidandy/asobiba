@@ -6,11 +6,16 @@
  */
 
 import { injectStyle, el, svg, observeSize, cellAt, cellsBetween } from '../common/dom.js';
-import { shapeOf, EMPTY, TENT, GRASS } from './logic.js';
+import { shapeOf, unpaired, EMPTY, TENT, GRASS } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
+const UNPAIRED_TEXT = '点線の所で、木とテントを1つずつ組にできません';
+const NOTE_HEIGHT = 22; // 理由の1行。盤の大きさが変わらないように、いつも空けておく
+
 const CSS = `
-.tents { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; --grass: color-mix(in srgb, #7cb35a 28%, var(--cell-bg)); --leaf: #3f8a4a; --trunk: #8a5a32; --canvas: #d9822b; }
+.tents { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 100%; --grass: color-mix(in srgb, #7cb35a 28%, var(--cell-bg)); --leaf: #3f8a4a; --trunk: #8a5a32; --canvas: #d9822b; }
+.tents .note { flex: none; margin: 0; height: 22px; line-height: 22px; font-size: 13px; color: var(--error); white-space: nowrap; }
+.tents .mark.unpaired { stroke: var(--error); stroke-width: 2.5; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
 .tents svg { display: block; touch-action: none; cursor: pointer; }
 .tents .bg { fill: var(--cell-bg); stroke: var(--ink); stroke-width: 2; }
 .tents .grid { stroke: var(--line); stroke-width: 1; }
@@ -39,7 +44,7 @@ const NEXT = { [EMPTY]: TENT, [TENT]: GRASS, [GRASS]: EMPTY };
 export function render(container, puzzle, initial, { onInput = () => {}, readOnly = false } = {}) {
     injectStyle('tents', CSS);
     const { width: w, height: h } = puzzle;
-    const { isTree, lines } = shapeOf(puzzle);
+    const { isTree, ring, lines } = shapeOf(puzzle);
     let state = initial;
     let decoration = {};
     let stroke = null; // 押している途中 { start, cells, value, moved }
@@ -47,7 +52,9 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     // 座標は、左と上に数字の欄（1マス分）をとる
     const root = el('div', { class: 'tents' });
     const board = svg('svg', { viewBox: `0 0 ${w + 1} ${h + 1}`, role: 'img', 'aria-label': '盤面' });
+    const note = el('p', { class: 'note', 'aria-live': 'polite' });
     root.append(board);
+    if (!readOnly) root.append(note);
     container.replaceChildren(root);
 
     const xOf = (cell) => (cell % w) + 1;
@@ -88,7 +95,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     board.append(pieceLayer, markLayer);
 
     const stopObserving = observeSize(container, ({ width, height }) => {
-        const unit = Math.floor(Math.min(width / (w + 1), height / (h + 1), 52));
+        const room = height - (readOnly ? 0 : NOTE_HEIGHT);
+        const unit = Math.floor(Math.min(width / (w + 1), room / (h + 1), 52));
         board.setAttribute('width', unit * (w + 1));
         board.setAttribute('height', unit * (h + 1));
     });
@@ -137,9 +145,17 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             });
         }
         prevShown = shown.slice();
+        // 数はそろって、となり合ってもいないのに組にできないときは、原因の所に印を付ける（付けないと、理由がわからない）
+        const isTent = cell => shown[cell] === TENT;
+        const counted = lines.every(line => line.cells.filter(isTent).length === line.need)
+            && !shown.some((value, cell) => value === TENT && ring[cell].some(isTent));
+        const stuck = counted ? unpaired(puzzle, isTent) : { trees: [], tents: [] };
+        const stuckCells = new Set([...stuck.trees, ...stuck.tents]);
+        note.textContent = stuckCells.size ? UNPAIRED_TEXT : '';
         const highlight = new Set(decoration.highlight ?? []);
         const basis = new Set((decoration.highlight ?? []).filter(x => x?.k === 'basis').map(x => x.i));
         marks.forEach((mark, i) => {
+            mark.classList.toggle('unpaired', stuckCells.has(i));
             mark.classList.toggle('recommended', highlight.has(i));
             mark.classList.toggle('basis', basis.has(i));
         });
