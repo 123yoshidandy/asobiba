@@ -454,6 +454,14 @@ export function progress(game) {
     return { now: game.iceBroken, target: game.iceTotal };
 }
 
+// ミッションの目標に、どこまで届いたか（画面の上の欄と、結果の窓で使う）
+export function progressText(game) {
+    const { now, target } = progress(game);
+    const n = (value) => value.toLocaleString('en-US');
+    if (game.goal.type === 'score') return `${n(now)} / ${n(target)}`;
+    return `${game.goal.type === 'red' ? '赤' : '氷'} ${now} / ${target}`;
+}
+
 /**
  * 入れ替えを 1 手指す。返り値：{ ok, events, reason }
  *   ok が false：入れ替えられない（終わっている・隣でない）か、何も消えないので元に戻る（events に swap と revert が入る）

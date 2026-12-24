@@ -10,7 +10,7 @@
 
 import {
     MODES, SIZE, SPECIAL, STAGE_COUNT, TIME_LIMIT_MS,
-    applyCommand, createGame, goalText, progress, replay, suggest
+    applyCommand, createGame, goalText, progressText, replay, suggest
 } from './game.js';
 import { gemLabel, gemSvg, gradientDefs } from './render.js';
 import { renderHelpPictures } from './help-pictures.js';
@@ -30,6 +30,8 @@ const MODE_NOTES = {
 };
 const SWIPE_RATIO = 0.4;       // 宝石の大きさのこれだけなぞると、入れ替える
 const HINT_MS = 3200;
+const CONFIRM_MS = 4000;        // 「やめて新しく？」が元に戻るまで
+const CONFIRM_GUARD_MS = 450;   // 続けざまの2回目の click を無視する間
 
 export default class UI {
     constructor() {
@@ -103,6 +105,7 @@ export default class UI {
     // ---------- 画面 ----------
 
     showScreen(name) {
+        this.disarm();
         $('screen-title').hidden = name !== 'title';
         $('screen-game').hidden = name !== 'game';
     }
@@ -242,7 +245,9 @@ export default class UI {
         const common = [['最大の連鎖', `${game.maxChain} 連鎖`], ['消した宝石', `${game.gemsCleared} 個`], ['特別な宝石', `${game.specialsMade} 個`]];
         if (game.mode === 'mission') {
             title = game.outcome === 'cleared' ? `${game.stage} 面 クリア！` : `${game.stage} 面 失敗`;
-            rows.push(['目標', goalText(game.goal)], ['残り手数', `${Math.max(0, game.movesLeft)} 手`], ...common);
+            rows.push(['目標', goalText(game.goal)], ['達成', progressText(game)]);
+            if (game.outcome === 'cleared') rows.push(['残り手数', `${Math.max(0, game.movesLeft)} 手`]);
+            rows.push(...common);
         } else if (game.mode === 'time') {
             title = best ? '新記録！' : 'タイムアップ';
             rows.push(['手数', `${game.moves} 手`], ...common);
@@ -335,9 +340,7 @@ export default class UI {
             $('hud').classList.toggle('urgent', left <= 10000 && this.clockRunning);
         } else if (game.mode === 'mission') {
             this.setText('hud-moves', `${game.movesLeft}`);
-            const p = progress(game);
-            const label = game.goal.type === 'score' ? `${formatScore(p.now)} / ${formatScore(p.target)}` : game.goal.type === 'red' ? `赤 ${p.now} / ${p.target}` : `氷 ${p.now} / ${p.target}`;
-            this.setText('hud-goal', label);
+            this.setText('hud-goal', progressText(game));
         } else {
             this.setText('hud-moves', `${game.movesLeft}`);
             this.setText('hud-goal', this.isOnline ? 'オンライン' : this.stats.score.best ? formatScore(this.stats.score.best) : '―');
@@ -722,6 +725,27 @@ export default class UI {
         this.showTitle();
     }
 
+    // needed のときは、2回押して初めて run する。1回目はボタンの文を label に変える
+    confirmTwice(button, event, needed, label, run) {
+        if (needed && this.armed?.button !== button) {
+            this.disarm();
+            this.armed = { button, text: button.textContent, guardUntil: performance.now() + CONFIRM_GUARD_MS, timer: setTimeout(() => this.disarm(), CONFIRM_MS) };
+            button.textContent = label;
+            return;
+        }
+        if (needed && event.detail > 0 && performance.now() < this.armed.guardUntil) return;
+        this.disarm();
+        run();
+    }
+
+    disarm() {
+        const armed = this.armed;
+        if (!armed) return;
+        clearTimeout(armed.timer);
+        armed.button.textContent = armed.text;
+        this.armed = null;
+    }
+
     bind() {
         const board = $('board');
         board.addEventListener('pointerdown', (e) => this.onBoardDown(e));
@@ -739,7 +763,11 @@ export default class UI {
         window.addEventListener('pagehide', () => this.pause());
 
         document.querySelectorAll('.mode-btn').forEach(b => b.addEventListener('click', () => this.setSetting('mode', b.dataset.mode)));
-        $('start').addEventListener('click', () => { save('resume', null); this.startGame(); });
+        // 途中の対局（1手でも指している）があるときは、2回押して新しく始める（保存は全モードで1つ）
+        $('start').addEventListener('click', (e) => this.confirmTwice($('start'), e, Boolean(normalizeResume(load('resume'))?.log.length), 'やめて新しく？', () => {
+            save('resume', null);
+            this.startGame();
+        }));
         $('continue').addEventListener('click', () => this.resumeSaved());
         $('again').addEventListener('click', () => { $('result').close(); this.startGame({ mode: this.game.mode, stage: this.game.stage }); });
         $('next-stage').addEventListener('click', () => {
@@ -753,8 +781,12 @@ export default class UI {
         $('hint').addEventListener('click', () => this.showHint());
         $('pause').addEventListener('click', () => this.pause());
         $('resume-game').addEventListener('click', () => $('menu-dialog').close());
-        $('new-game').addEventListener('click', () => { this.menuAction = 'new'; $('menu-dialog').close(); });
+        $('new-game').addEventListener('click', (e) => this.confirmTwice($('new-game'), e, Boolean(this.game && !this.game.over && this.game.log.length), 'やめて新しく？', () => {
+            this.menuAction = 'new';
+            $('menu-dialog').close();
+        }));
         $('menu-dialog').addEventListener('close', () => {
+            this.disarm();
             const action = this.menuAction;
             this.menuAction = null;
             if (action === 'new' && this.game) this.startGame({ mode: this.game.mode, stage: this.game.stage });
@@ -762,7 +794,10 @@ export default class UI {
         });
         $('home').addEventListener('click', () => this.goHome());
 
-        const openHelp = () => this.openDialog($('help'));
+        const openHelp = () => {
+            this.disarm();
+            this.openDialog($('help'));
+        };
         $('open-help-title').addEventListener('click', openHelp);
         $('open-help-game').addEventListener('click', () => { this.holdGame(); openHelp(); });
         $('help').addEventListener('click', (e) => { if (e.target.closest('.close')) $('help').close(); });

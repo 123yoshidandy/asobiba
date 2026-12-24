@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, it, expect } from 'vitest';
 import {
     SCORE_MOVES, SIZE, SPECIAL, STAGES, TIME_LIMIT_MS,
-    applyMove, applyCommand, boardFromRows, cloneBoard, collapse, createGame, findMoves, findRuns, hasMove, planClear, progress, shuffleBoard, suggest, swapPlan
+    applyMove, applyCommand, boardFromRows, cloneBoard, collapse, createGame, findMoves, findRuns, hasMove, planClear, progress, progressText, shuffleBoard, suggest, swapPlan
 } from '../public/js/game.js';
 import { bottomRows, colorsOf, filler, gameWith } from './helpers.js';
 
@@ -458,5 +458,13 @@ describe('ミッションは、全 10 面とも遊びきれる', () => {
             if (game.outcome === 'cleared') cleared++;
         }
         expect(cleared).toBe(1);
+    });
+});
+
+describe('目標に届いた所の表示', () => {
+    it('目標の種類ごとに、いまの数と目標を出す', () => {
+        expect(progressText({ mode: 'mission', goal: { type: 'score', target: 8000 }, score: 6500 })).toBe('6,500 / 8,000');
+        expect(progressText({ mode: 'mission', goal: { type: 'red', target: 30 }, redCleared: 21 })).toBe('赤 21 / 30');
+        expect(progressText({ mode: 'mission', goal: { type: 'ice' }, iceBroken: 5, iceTotal: 12 })).toBe('氷 5 / 12');
     });
 });
