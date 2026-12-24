@@ -71,6 +71,15 @@ export function checks(state) {
     ];
 }
 
+// 降りた瞬間の速さと傾き（超えた値は切り上げて、許される値と同じに見えないようにする）
+export function touchdownRows(state) {
+    return checks(state).map((c) => {
+        const unit = c.name === '傾き' ? '°' : '';
+        const value = c.ok ? Math.round(c.value) : Math.ceil(c.value);
+        return [c.name === '傾き' ? '傾き' : `${c.name}の速さ`, `${value}${unit}（${c.limit}${unit}まで）`];
+    });
+}
+
 export function applyCommand(state, command, emit) {
     if (state.phase !== 'play' || command?.type !== 'input') return false;
     const { bits } = command;

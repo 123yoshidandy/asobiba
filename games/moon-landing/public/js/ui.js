@@ -45,7 +45,11 @@ export default class UI extends Shell {
     options() { return { stage: this.stage }; }
     modeLabel(state) { return `${rules.LEVEL_LABELS[state.level]}・面${state.stage + 1} ${rules.STAGES[state.stage].name}`; }
     animating() { return this.state?.phase === 'play' && this.state.started; }
-    entered() { this.stage = this.state.stage; }
+    // 「この面をもう一度」「次の面」は、遊んでいる回の難しさで（続きからは、タイトルの選択と違うことがある）
+    entered() {
+        this.level = this.state.level;
+        this.stage = this.state.stage;
+    }
     recordResult(state) { return recordGame(this.stats, state.level, { stage: state.stage, ...rules.outcomeOf(state) }); }
     bestLine(state) { return bestText(this.stats, state.level, state.stage); }
 
@@ -132,7 +136,7 @@ export default class UI extends Shell {
         return {
             title: state.landed ? (state.stage >= rules.STAGES.length - 1 ? '全面の最後に着陸！' : '着陸成功！') : '墜落',
             main: state.landed ? `燃料 ${rules.fuelPercent(state)}%` : state.why,
-            rows: [['かかった時間', `${Math.round(state.frame / rules.FPS)} 秒`]]
+            rows: [...rules.touchdownRows(state), ['かかった時間', `${Math.round(state.frame / rules.FPS)} 秒`]]
         };
     }
 

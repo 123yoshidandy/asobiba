@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { LEVELS, STAGES, createGame, step, applyCommand, replay, restore, padY, groundAt } from '../public/js/game.js';
+import { LEVELS, STAGES, touchdownRows, createGame, step, applyCommand, replay, restore, padY, groundAt } from '../public/js/game.js';
 import { unlocked, normalizeStats, recordGame } from '../public/js/stats.js';
 import { fly } from '../scripts/autopilot.mjs';
 
@@ -42,4 +42,10 @@ describe('記録からの再現', () => {
         expect(restore(JSON.parse(JSON.stringify(state)))).toEqual(state);
         expect(restore({ version: 1, phase: 'play', level: 'easy', stage: 0 })).toBeNull();
     });
+});
+
+test('結果に、降りた瞬間の速さと傾きを出す。超えた値は許される値と同じに見せない', () => {
+    expect(touchdownRows({ level: 'normal', vy: 24.3, vx: -5, a: 0 })).toEqual([
+        ['下の速さ', '25（24まで）'], ['横の速さ', '5（13まで）'], ['傾き', '0°（12°まで）']
+    ]);
 });
