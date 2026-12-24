@@ -1,6 +1,6 @@
 # ひとり用のゲームのオンライン（同じ配牌で競う）
 
-ひとり用のゲーム（ソリティア・タイル・得点・アクション）を、同じ配牌・盤面で競うオンライン対戦にする仕組み。対応しているのは29本（pokemon-ierukana は共有図鑑の独自のサーバーを持ち、答えの扱いが違うので対象外）。共通部品は `packages/solo-race-kit`（仕様は [その README](../packages/solo-race-kit/README.md)）。部屋の仕組みの全体は [online.md](online.md)。
+ひとり用のゲーム（ソリティア・タイル・得点・アクション）を、同じ配牌・盤面で競うオンライン対戦にする仕組み。対応しているのは35本（pokemon-ierukana は共有図鑑の独自のサーバーを持ち、答えの扱いが違うので対象外）。共通部品は `packages/solo-race-kit`（仕様は [その README](../packages/solo-race-kit/README.md)）。部屋の仕組みの全体は [online.md](online.md)。
 
 全員に**同じシード**を配り、各人が自分の端末で遊び、**記録（操作の列）をサーバーが game.js で再生して**結果を決め、順位を付ける。部屋は netplay-kit の「早解き」の型で、部屋・ロビー・CPU を足す・再接続・再戦・記録は netplay-kit のまま使う。
 
@@ -9,8 +9,8 @@
 | 型 | 競うもの | 順位（`adapter.order`） | ゲーム（本数） |
 |---|---|---|---|
 | A 上がりの早さ | 同じ配牌を、制限時間（10分ほど）の中で上がる | `'clear'`：上がった人を早い順、上がれなかった人は進み（組札の枚数・取った枚数・開けたマス）の多い順 | klondike・freecell・spider・forty-thieves・calculation・accordion・pyramid・monte-carlo・couple・mahjong-solitaire・shisen-sho・minesweeper・jigsaw・number-pairs・spot-the-difference・word-cross（16） |
-| B 同じ盤の点数 | 制限時間か、決まった手数・ハンド数での点 | `'score'`：点の高い順（ゴルフは残り枚数が少ない順） | game-2048・tripeaks・golf-solitaire・video-poker・match-three・wagashi-match・block-fill・bubble-shot・shadow-match（9） |
-| C アクションの点数 | 同じシード（同じ配置・同じ出現）で、1回のプレイの点 | `'score'` | brick-breaker・falling-blocks・snake・pinball（4） |
+| B 同じ盤の点数 | 制限時間か、決まった手数・ハンド数での点 | `'score'`：点の高い順（ゴルフは残り枚数が少ない順） | game-2048・tripeaks・golf-solitaire・video-poker・match-three・wagashi-match・block-fill・bubble-shot・shadow-match・deep-stairs（10） |
+| C アクションの点数 | 同じシード（同じ配置・同じ出現）で、1回のプレイの点 | `'score'` | brick-breaker・falling-blocks・snake・pinball・chain-drop・fruit-merge・star-lane・tower-road・rock-blaster（9） |
 
 A と B はどれも同じ部品で、違いは adapter の `order`・`measure`・制限時間だけ。C は記録が長くなる（フレームつきの操作）ので、差分送りを使う（下の「作りで気をつけること」）。
 
@@ -83,6 +83,15 @@ CPU    ─┘   （CPU は始めに予定を決めるので送らない）      
 
 - 最初に開けるマスをシードから決めて開けた状態で始め（今日の問題と同じ。最初に開けるマスで地雷の置き方が変わると、全員が同じ盤にならない）、記録は文字列（`o<マス>;`・`m<マス>.<印>;`・`c<マス>;`）。地雷の置き方を選ぶ `layout`・ヒント・元に戻すは使わない。オンラインは人間同士（`minHumans` は既定の2。CPU は人数合わせ）
 
+### chain-drop・fruit-merge・star-lane・tower-road・rock-blaster（型 C）・deep-stairs（型 B）
+
+- 時間で進む5本は、記録を「前の操作からの刻み数（36進）＋操作の文字」の文字列にする（各ゲームの `race-log.js`。先頭は `0S`）。差分送り
+- chain-drop は「ひとりで」の形だけ（対戦と連鎖の問題は使わない）。始まりの3秒の数えは飛ばす
+- star-lane のオンラインは、指の動きを整数の px にして記録する（1刻み 25 まで。端数は次の刻みへ回す）。長さの上限は 48000 字（rock-blaster も同じ）
+- tower-road の得点は、守りきった波の数×1000＋残り体力×10。刻みは波の間だけ進み、準備の長さは順位の同点（早いほうが上）にだけ効く
+- deep-stairs は手番制で、操作の文字列をまるごと送る。得点は、下りた階×100＋経験値の合計（宝を取ると 1000＋（1000−手数）を足す）
+- rock-blaster は画面の土台（shell.js。shell-kit の写し）を直さず、ui.js の上書きでオンラインに対応する
+
 ## トランプのソリティアを足す手順（klondike を手本に）
 
 freecell・spider・forty-thieves・golf-solitaire・tripeaks・pyramid・monte-carlo・accordion・calculation など。手本は `games/klondike`（そこから写して書き換える）。型 A（上がりの早さ）は klondike のまま、型 B（tripeaks・golf-solitaire など、点・残り枚数で競う）は `order` と `measure` を変える。
@@ -150,9 +159,9 @@ klondike の ui.js の差分（`beginOnline`・`endOnline`・`isOnline`）を写
 
 ## 作りで気をつけること
 
-- **差分送り**：adapter に `diffLog: true` を書いたゲームは、サーバーが受け付けた長さ以降の分だけを `{from, add}` で送る（長いときは12000字ずつ）。サーバーは先を飛ばした差分と書き直しを断り、重なった分は受け流す。記録の区切りは `logBoundary` で操作の境目に合わせる。アクション系4本が使う
+- **差分送り**：adapter に `diffLog: true` を書いたゲームは、サーバーが受け付けた長さ以降の分だけを `{from, add}` で送る（長いときは12000字ずつ）。サーバーは先を飛ばした差分と書き直しを断り、重なった分は受け流す。記録の区切りは `logBoundary` で操作の境目に合わせる。アクション系9本が使う
 - **部屋は DynamoDB の1項目（250KB 上限）**：人数×記録の上限を、これ以下に収める。アクション系の記録は「フレームまたは刻み数＋操作の1文字」の文字列で、3分の記録が 16000〜48000 字（brick-breaker が最大）
-- **再生は決定的でなければならない**：pinball の物理は `Math.sin/cos/hypot` を使うと、エンジンによる末尾1ビットの違いで得点が大きくずれた（7470 と 3010）。足し引き・掛け算・割り算・平方根だけの `exact-math.js` に置き換え、Node（V8）と JavaScriptCore で同じ値になることをテストで固定した。三角関数・`hypot`・`pow` を使うゲームを足すときは同じ注意が要る
+- **再生は決定的でなければならない**：pinball の物理は `Math.sin/cos/hypot` を使うと、エンジンによる末尾1ビットの違いで得点が大きくずれた（7470 と 3010）。足し引き・掛け算・割り算・平方根だけの `exact-math.js` に置き換え、Node（V8）と JavaScriptCore で同じ値になることをテストで固定した。三角関数・`hypot`・`pow` を使うゲームを足すときは同じ注意が要る（star-lane・rock-blaster も `exact-math.js` を持ち、逆正接もそこで作る）
 - pinball は、3分の記録の再生に約110ms かかる（受け取るたびに最初から）ので、選べる時間は3分まで
 - golf-solitaire は1ホールだけ（9ホールのラウンドは使わない）。tripeaks の CPU は、上がりを目指す手を打つだけで、得点を伸ばす読みはしない
 - 共通テスト（`testSoloRace`）は、`diffLog` のゲームには差分の検査も自動で試す。CPU の20手のうちに確定するゲームでも落ちない
