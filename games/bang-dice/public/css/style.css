@@ -183,6 +183,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     transform: translate(-50%, -50%);
     cursor: pointer;
 }
+.seat { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .seat.self { background: #4a2718; }
 .seat.current { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 .seat.target { border-color: var(--good); box-shadow: 0 0 0 3px var(--good); animation: glow calc(1.4s * var(--motion-scale, 1)) ease-in-out infinite; }

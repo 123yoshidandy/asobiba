@@ -18,6 +18,8 @@ import { cpuLevelSetting } from './cpu-levels.js';
 
 const GAME = 'bang-dice';
 const SETTINGS_KEY = 'bang-dice.settings';
+const REPEAT_GUARD_MS = 450;    // 席を使った直後は、同じ席の押し直しを受けない
+const LONG_PRESS_MS = 450;      // 席を長く押すと、説明を開く
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5', 'CPU6', 'CPU7'];
 const SIDE_NAMES = { law: '保安官と副保安官', outlaw: '無法者', renegade: '裏切り者', deputy: '副保安官' };
 
@@ -191,6 +193,7 @@ export default class UI {
         this.selectedDie = null;
         this.double = false;
         this.resultShown = false;
+        this.used = null;
         this.controller = controller;
         this.lastSeq = controller.getView().events.at(-1)?.seq ?? 0;
         $('screen-title').hidden = true;
@@ -206,9 +209,14 @@ export default class UI {
         $('home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle()));
         $('open-log').addEventListener('click', () => this.openLog());
         $('open-help-game').addEventListener('click', () => this.openDialog('help'));
+        this.bindLongPress();
         $('seats').addEventListener('click', event => {
-            const seat = event.target.closest('.seat');
-            if (seat) this.tapSeat(Number(seat.dataset.seat));
+            const el = event.target.closest('.seat');
+            if (!el) return;
+            const seat = Number(el.dataset.seat);
+            // 二度押しで、次のダイスまで使わないようにする（キーボードは通す）
+            if (event.detail > 0 && this.used?.seat === seat && performance.now() < this.used.until) return;
+            this.tapSeat(seat);
         });
         $('hint').addEventListener('click', () => this.showHint());
         $('dice').addEventListener('click', event => {
@@ -252,6 +260,37 @@ export default class UI {
         $('result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
     }
 
+    // 席の長押しで説明を開く（相手を選んでいる間は、押すと効き目が出るため）
+    bindLongPress() {
+        let timer = null;
+        let from = null;
+        const cancel = () => clearTimeout(timer);
+        document.addEventListener('pointerdown', () => { this.longPressed = false; }, true);
+        $('seats').addEventListener('pointerdown', event => {
+            cancel();
+            const el = event.target.closest('.seat');
+            if (!el || event.button > 0) return;
+            const seat = Number(el.dataset.seat);
+            from = { x: event.clientX, y: event.clientY };
+            timer = setTimeout(() => {
+                if (!this.controller) return;
+                this.longPressed = true;
+                this.showPlayer(seat);
+            }, LONG_PRESS_MS);
+        });
+        document.addEventListener('pointermove', event => {
+            if (from && Math.hypot(event.clientX - from.x, event.clientY - from.y) > 10) cancel();
+        });
+        ['pointerup', 'pointercancel'].forEach(type => document.addEventListener(type, cancel));
+        // 長押しのあとに指を離したときの click は、席にも窓にも届けない
+        document.addEventListener('click', event => {
+            if (!this.longPressed || event.detail === 0) return;
+            this.longPressed = false;
+            event.stopPropagation();
+            event.preventDefault();
+        }, true);
+    }
+
     openDialog(id) {
         this.controller?.pause();
         const dialog = $(id);
@@ -290,6 +329,7 @@ export default class UI {
         const view = this.view;
         const choice = this.choice(view);
         if (choice && choice.targets.includes(seat)) {
+            this.used = { seat, until: performance.now() + REPEAT_GUARD_MS };
             if (choice.kind === 'sid') return this.send({ type: 'sid', target: seat });
             if (choice.kind === 'shoot') {
                 const beers = view.options.beers;
@@ -325,6 +365,10 @@ export default class UI {
     }
 
     act(action, value) {
+        if (action === 'fast') {
+            this.controller?.fastForward?.();
+            return this.render();
+        }
         if (action === 'roll') {
             const t = this.view.turn;
             const command = t.rolls === 0 ? { type: 'roll' } : { type: 'roll', dice: [...this.reroll].sort() };
@@ -378,7 +422,7 @@ export default class UI {
             text = '使わない';
         } else {
             mark(`#seats [data-seat="${command.target}"]`);
-            const verb = { beer: 'にビール', kit: 'に救急箱', sid: 'を回復' }[command.type] ?? 'を選ぶ';
+            const verb = { beer: 'にビール', kit: 'の矢を1本捨てる', sid: 'を回復' }[command.type] ?? 'を選ぶ';
             text = `${nameOf(command.target)}${verb}`;
         }
         this.toast(`おすすめ：${text}`);
@@ -514,6 +558,12 @@ export default class UI {
             prompt = 'ガトリング：矢を1本捨てさせる人を選ぶ';
             actions = '<button class="btn secondary small" data-act="kit-skip">使わない</button>';
         }
+        // 脱落したあとは、CPU の手番を早送りできる（端末内の対戦だけ）
+        if (view.phase !== 'end' && view.players[me]?.alive === false && !this.controller.isOnline) {
+            actions = this.controller.fast
+                ? '<button class="btn secondary small" data-act="fast" disabled>早送り中</button>'
+                : '<button class="btn primary small" data-act="fast">早送り</button>';
+        }
         $('prompt').textContent = prompt;
         $('prompt').classList.toggle('mine', mine);
         $('actions').innerHTML = actions;
@@ -552,7 +602,7 @@ export default class UI {
             if (e.type === 'eliminate') this.toast(`${view.players[e.seat].name}が脱落（${ROLE_NAMES[e.role]}）`);
             if (e.type === 'roll' && !reduce && e.seq === fresh.filter(x => x.type === 'roll').at(-1)?.seq) {
                 e.rolled.forEach(i => $('dice').querySelector(`[data-die="${i}"]`)?.classList.add('rolling'));
-                Motion.hold(450); // さいころの転がる動き（CSS）が終わるまで CPU を待たせる
+                if (!this.controller?.fast) Motion.hold(450); // さいころの転がる動き（CSS）が終わるまで CPU を待たせる
             }
         });
     }
@@ -580,7 +630,7 @@ export default class UI {
         el.appendChild(f);
         if (kind === 'hurt') el.classList.add('hit');
         setTimeout(() => f.remove(), 1200); // 「動きを減らす」でも、数字は読めるだけ出す
-        Motion.hold(500);
+        if (!this.controller?.fast) Motion.hold(500);
     }
 
     showPlayer(seat) {

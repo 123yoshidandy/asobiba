@@ -12,6 +12,7 @@ import { createSaveSlot } from './safe-storage.js';
 import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 export const CPU_STEP_DELAY_MS = 750;   // CPU の手は、何をしたか見えるように間を置く
+export const CPU_FAST_DELAY_MS = 80;    // 脱落したあとの早送り
 const SAVE_KEY = 'bang-dice.save';
 
 const saveSlot = createSaveSlot(SAVE_KEY, {
@@ -35,6 +36,7 @@ export default class LocalGameController {
         this.humanSeat = this.game.players.findIndex(p => !p.isCPU);
         this.cancelCpu = null;
         this.paused = false;
+        this.fast = false;
         this.save();
     }
 
@@ -90,7 +92,13 @@ export default class LocalGameController {
                     this.scheduleCpu();
                 }
             }
-        }, CPU_STEP_DELAY_MS);
+        }, this.fast ? CPU_FAST_DELAY_MS : CPU_STEP_DELAY_MS);
+    }
+
+    // 脱落したあと：CPU の待ちを短くして、決着まで進める
+    fastForward() {
+        this.fast = true;
+        this.scheduleCpu();
     }
 
     save() {
