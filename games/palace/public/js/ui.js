@@ -798,7 +798,7 @@ export default class UI {
         const draw = $('#draw-pile');
         draw.innerHTML = `${d.drawCount > 0 ? backHtml() : '<span class="pile-empty"></span>'}<span class="pile-count">山札 <b>${d.drawCount}</b></span>`;
         const pile = $('#discard');
-        const status = d.phase === 'swap' ? '' : d.pileCount === 0 ? '空：何でも出せる' : rankOf(d.top) === '2' ? 'リセット：何でも出せる' : '';
+        const status = d.phase !== 'swap' && d.pileCount > 0 && rankOf(d.top) === '2' ? 'リセット' : '';
         // 同じ数字が続いている枚数（4枚で焼却）
         const run = d.run ?? runLength(d.pile ?? []);
         const same = run >= 2 ? `${rankOf(d.top) === 'T' ? '10' : rankOf(d.top)}が${run}枚` : '';
