@@ -173,6 +173,12 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 
 .topbar { display: flex; align-items: center; gap: 6px; flex: none; height: 36px; }
 .mode-info { margin: 0 auto; padding: 4px 12px; border-radius: 10px; background: var(--panel); font-size: 14px; font-weight: 800; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 狭い画面では、「山札をめくった〜回」が切れないように、上の帯を詰める */
+@media (max-width: 440px) {
+    .topbar { gap: 3px; }
+    .topbar .icon-btn { width: 32px; }
+    .mode-info { padding: 4px 6px; }
+}
 
 /* 席の欄：名前・山札・残りの枚数と、5つの列 */
 .zone {
