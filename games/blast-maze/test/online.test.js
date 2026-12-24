@@ -1,0 +1,25 @@
+import { describe, it, expect } from 'vitest';
+import { testOnline } from 'test-kit/online.js';
+import definition from '../server/src/game-definition.js';
+
+// 時計を進めずに終局まで打つための手（advance で刻みを早送りする）
+const suggest = (game, seat) => (game.players[seat].alive ? { type: 'move', dir: 0, advance: 600 } : null);
+
+testOnline({ definition, suggest });
+
+describe('定義（爆破迷路）', () => {
+    const make = () => definition.create({
+        players: [{ name: 'a', isCPU: false }, { name: 'b', isCPU: false }], random: () => 0.5, settings: { level: 'normal' }, now: 1000
+    });
+
+    it('ビューにシード・壁の下の道具・操作の記録を入れない', () => {
+        const view = definition.view(make(), 1);
+        expect(view.you).toBe(1);
+        for (const key of ['seed', 'hidden', 'log']) expect(view.snap).not.toHaveProperty(key);
+    });
+
+    it('保存して読み直しても、同じ状態', () => {
+        const game = make();
+        expect(definition.restore(JSON.parse(JSON.stringify(definition.persist(game))))).toEqual(game);
+    });
+});
