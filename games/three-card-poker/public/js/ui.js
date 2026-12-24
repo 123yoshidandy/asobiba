@@ -32,6 +32,19 @@ const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '±0');
 
+// 勝ち負けの内訳 [{ label, value }]。value の合計は hand.net と同じ
+export function breakdownOf(hand) {
+    const parts = [{ label: hand.decision === 'fold' ? 'アンティ' : 'アンティ・プレイ', value: hand.mainNet }];
+    if (hand.bonus > 0) parts.push({ label: 'ボーナス', value: hand.bonus });
+    if (hand.pairPlus > 0) parts.push({ label: 'ペアプラス', value: hand.pairPlusNet });
+    return parts;
+}
+
+// 対戦が終わった理由（回数の終わりか、チップ切れ）
+export function endReason({ round, rules }) {
+    return round >= rules.rounds ? `${rules.rounds}回戦が終了` : `チップが足りなくなったので、${round}回戦で終了`;
+}
+
 function loadSettings() {
     const fallback = { count: 3, level: 'normal', rounds: 20 };
     try {
@@ -199,6 +212,19 @@ export default class UI {
             if (!this.controller?.isOnline) return this.newGame();
             $('#result').close();
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
+        });
+        // 結果の窓は、閉じても（盤を見る・戻る操作）、操作の欄から開き直せる
+        $('#result-look').addEventListener('click', () => $('#result').close());
+        $('#result').addEventListener('close', () => {
+            const view = this.view;
+            if ($('#result').open || !view || view.phase !== 'end') return;
+            this.lookedAt = this.controller;
+            this.renderEndActions();
+        });
+        $('#actions').addEventListener('click', (event) => {
+            const act = event.target.closest('[data-end]')?.dataset.end;
+            if (act === 'result') $('#result').showModal();
+            if (act === 'again') $('#again').click();
         });
         $('#result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
         $('#home').addEventListener('click', () => this.goHome());
@@ -487,7 +513,7 @@ export default class UI {
         if (command.type === 'bet') this.betDraft = { ante: command.ante, pairPlus: command.pairPlus };
         this.clampDraft();
         this.toast(command.type === 'bet'
-            ? `基本戦略では、アンティは手持ちの5%ほど（${command.ante}）。ペアプラスは見送り`
+            ? `アンティの目安は手持ちの5%ほど（${command.ante}）。額で有利不利は変わりません。ペアプラスは見送り`
             : `基本戦略ではこの手：${ACTION_LABELS[command.type]}`);
         this.renderHand();
         this.renderActions();
@@ -658,15 +684,34 @@ export default class UI {
         if (hand.play > 0) bets.push(`<span class="tag">プレイ ${hand.play}</span>`);
         if (hand.pairPlus > 0) bets.push(`<span class="tag">ペアプラス ${hand.pairPlus}</span>`);
         if (hand.decision === 'fold' && !hand.outcome) bets.push('<span class="tag fold">フォールド</span>');
+        // 勝ち負けが決まったら、ベットの札の代わりに、内訳を1行で出す
+        const info = hand.outcome
+            ? `<div class="h-info">${this.rankPill(hand.cards)}${this.outcomeHtml(hand)}</div>
+            <div class="breakdown">${breakdownOf(hand).map(p => `${p.label} ${signed(p.value)}`).join('・')}</div>`
+            : `<div class="h-info">${this.rankPill(hand.cards)}${bets.join('')}</div>`;
         box.className = 'hand';
         box.innerHTML = `<div class="hand-box ${d.phase === 'decide' && hand.decision === null ? 'current' : ''}">
             <div class="mini-cards">${this.cardsHtml(hand.cards, `p${you}`)}</div>
-            <div class="h-info">${this.rankPill(hand.cards)}${bets.join('')}</div>
-            ${this.outcomeHtml(hand)}
+            ${info}
         </div>`;
     }
 
+    // 終局して結果の窓を閉じたあと（盤を見る）は、操作の欄に「結果」と「もう一度」を出す。出したら true
+    renderEndActions() {
+        const view = this.view;
+        if (!view || view.phase !== 'end') {
+            this.lookedAt = null;
+            return false;
+        }
+        if (!this.lookedAt || this.lookedAt !== this.controller) return false;
+        const again = view.you === null ? '' : '<button type="button" class="btn primary" data-end="again">もう一度</button>';
+        $('#actions').innerHTML = `<span class="end-actions"><button type="button" class="btn secondary" data-end="result">結果</button>${again}</span>`;
+        this.markHint();
+        return true;
+    }
+
     renderActions() {
+        if (this.renderEndActions()) return;
         const view = this.view;
         const d = this.display;
         if (!view || !d) return;
@@ -714,6 +759,7 @@ export default class UI {
     }
 
     showResult() {
+        if (this.lookedAt && this.lookedAt === this.controller) return; // 盤を見ている間は、出し直さない
         const view = this.view;
         if (view.phase !== 'end') return;
         this.recordLocalResult(view);
@@ -721,6 +767,7 @@ export default class UI {
         const you = view.you;
         const outcome = this.outcomeOf(view);
         $('#result-title').textContent = !outcome ? '結果' : outcome === 'win' ? 'あなたの勝ち' : outcome === 'draw' ? '引き分け' : 'あなたの負け';
+        $('#result-note').textContent = endReason(view);
         $('#result-list').innerHTML = view.ranking.map(({ seat, rank, chips }) => `<li class="${view.winners.includes(seat) ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
             <b class="r-rank">${rank}位</b>
             <span class="r-name">${escapeHtml(view.players[seat].name)}</span>
