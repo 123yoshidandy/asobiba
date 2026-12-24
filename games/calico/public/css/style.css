@@ -323,6 +323,8 @@ dialog h2:focus-visible { outline: none; }
     transition: opacity calc(.2s * var(--motion-scale, 1));
 }
 .toast.show { opacity: 1; }
+/* 最前面に出すときは、popover の既定の見た目を打ち消す */
+.toast[popover] { right: auto; bottom: auto; margin: 0; border: 0; overflow: visible; }
 
 @media (max-height: 600px) {
     .title-art svg { width: 170px; }

@@ -773,6 +773,12 @@ export default class UI {
     toast(message) {
         const el = $('#toast');
         el.textContent = message;
+        // 開いている窓（showModal）の後ろに隠れないように、最前面に出し直す（showPopover がない古いブラウザは今までどおり）
+        el.removeAttribute('popover');
+        if (el.showPopover && document.querySelector('dialog[open]')) {
+            el.setAttribute('popover', 'manual');
+            el.showPopover();
+        }
         el.classList.add('show');
         clearTimeout(this.toastTimer);
         this.toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
