@@ -220,6 +220,8 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
     padding: 2px 4px;
     flex: none;
 }
+/* 幅が足りないときは、ボタンを 32px まで縮めて、右端がはみ出さないようにする */
+#topbar .icon-btn { flex: 0 1 40px; min-width: 32px; }
 .spacer { flex: 1; }
 @media (max-width: 380px) {
     #topbar .icon-btn { width: 32px; }
