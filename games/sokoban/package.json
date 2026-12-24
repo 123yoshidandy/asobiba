@@ -10,7 +10,8 @@
   },
   "portal": {
     "variants": [
-      "霧の中"
+      "霧の中",
+      "面づくり"
     ],
     "original": "Sokoban",
     "aliases": [
