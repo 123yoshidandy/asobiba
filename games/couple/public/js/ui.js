@@ -371,6 +371,7 @@ export default class UI {
 
     async startFree() {
         save('start', { difficulty: this.difficulty });
+        this.cancelResult?.(); // 上がった直後に始めても、前の結果の窓を出さない
         this.closeDialogs();
         this.paused = false;
         this.persist();
@@ -426,7 +427,9 @@ export default class UI {
             this.render(true);
         }
         this.persist();
-        if (commands.length && !game.won) this.startTimer();
+        if ((commands.length || session.moved) && !game.won) this.startTimer();
+        // 行き詰まったまま保存した対局の続きは、開いたときにも知らせる
+        if (commands.length && !game.won && !legalCommands(game).length) this.showDead('動かせる手がありません', undoCountToSolvable(game));
     }
 
     // オンライン：配られたシードの配牌を出す（成績・保存には数えない。記録は race が送る）。再読み込みで続くときは、手が進んだ局面で来る
@@ -582,6 +585,7 @@ export default class UI {
         const before = undo(this.game);
         if (!before) return;
         this.game = before;
+        this.session.moved = true; // 全部戻してからやめても、手を動かした回に数える
         this.selected = null;
         this.rescue = 0;
         this.clearHint();
@@ -597,7 +601,7 @@ export default class UI {
         this.closeDialogs();
         if (s.done) {
             // 上がったあとのやり直しは、記録に入れない新しい回として始める
-            this.begin({ ...s, mode: 'free', elapsed: 0, hints: 0, recorded: true }, [], true);
+            this.begin({ ...s, mode: 'free', elapsed: 0, hints: 0, recorded: true, moved: false }, [], true);
             return;
         }
         // 結果が付く前のやり直しは、同じ1回の続き（手を動かしていれば、やめたときに負けに数える）
@@ -620,7 +624,7 @@ export default class UI {
             const card = Number(cardEl.dataset.card);
             const p = this.where?.[card];
             if (!p) return;
-            if (p.place === 's') return p.top ? this.tapCurrent() : undefined;
+            if (p.place === 's') return p.top ? this.tapCurrent() : this.toast('使えるのは、左端の今の札だけです', 1800);
             return this.tapField(p.cell);
         }
         const place = event.target.closest('.slot')?.dataset.place;
@@ -668,6 +672,10 @@ export default class UI {
             return this.renderSelection();
         }
         if (performance.now() - (this.emptiedAt.get(cell) ?? -Infinity) < EMPTY_GUARD_MS) return;
+        if (!game.stock.length) {
+            music.play('error');
+            return this.toast('山札がなくなったので、置く札はありません', 1800);
+        }
         const command = { type: 'place', cell };
         if (commandError(game, command) || !this.play(command)) music.play('error');
     }
@@ -720,6 +728,7 @@ export default class UI {
         // ヒントを二度押ししただけでは、戻さない
         if (!count || !this.game || this.game.won || this.locked || performance.now() - this.rescueAt < EMPTY_GUARD_MS) return;
         this.game = replay({ seed: this.game.seed, commands: this.game.commands.slice(0, -count) });
+        this.session.moved = true;
         this.selected = null;
         this.rescue = 0;
         this.clearHint();
@@ -853,7 +862,7 @@ export default class UI {
             if (document.hidden) {
                 this.persist();
                 this.stopTimer();
-            } else if (!els.game.hidden && this.game?.commands.length && !this.game.won && !document.querySelector('dialog[open]')) {
+            } else if (!els.game.hidden && this.game && (this.game.commands.length || this.session?.moved) && !this.game.won && !document.querySelector('dialog[open]')) {
                 this.startTimer();
             }
         });
