@@ -145,7 +145,6 @@ describe('カントリーロードのロジック', () => {
         const cycles = allCycles(4, 4);
         expect(cycles.length).toBe(213);
         const random = createRandom(77);
-        let uniqueCount = 0;
         for (let trial = 0; trial < 200; trial++) {
             // でたらめな国の分け方（種のマスから、となりへ広げる）と数字
             const roomTotal = 3 + randomInt(random, 4);
@@ -170,9 +169,47 @@ describe('カントリーロードのロジック', () => {
             const expected = cycles.filter(lines => referenceOk(puzzle, lines)).length;
             const result = countSolutions(puzzle, 1000);
             expect(result.count, JSON.stringify(puzzle)).toBe(expected);
-            if (expected === 1) uniqueCount++;
         }
-        expect(uniqueCount).toBeGreaterThan(0);
+    });
+
+    it('総当たりと合う：輪に沿って国を分けた盤（解が1つ・2つ以上のものを含む）でも、解の数が一致する', () => {
+        const cycles = allCycles(4, 4);
+        const geo = geometry(4, 4);
+        const random = createRandom(77);
+        // 輪のマスを、通る順に並べる
+        const ringOf = (lines) => {
+            const ring = [];
+            let at = geo.vertexEdges.findIndex(edges => edges.some(edge => lines[edge]));
+            let from = -1;
+            do {
+                ring.push(at);
+                const edge = geo.vertexEdges[at].find(x => lines[x] && x !== from);
+                at = geo.edgeEnds[edge].find(cell => cell !== at);
+                from = edge;
+            } while (at !== ring[0]);
+            return ring;
+        };
+        const found = { none: 0, one: 0, many: 0 };
+        for (let trial = 0; trial < 200; trial++) {
+            const ring = ringOf(cycles[randomInt(random, cycles.length)]);
+            const total = Math.min(2 + randomInt(random, 4), ring.length);
+            const rooms = new Array(16).fill(-1);
+            ring.forEach((cell, i) => { rooms[cell] = Math.floor(i * total / ring.length); });
+            const clues = Array.from({ length: total }, (_, r) => (random() < 0.6 ? rooms.filter(x => x === r).length : 0));
+            // 輪の通らないマスは、となりの国に入れる
+            while (rooms.includes(-1)) {
+                const cell = randomInt(random, 16);
+                const near = geo.neighbors[cell].filter(n => rooms[n] >= 0);
+                if (rooms[cell] < 0 && near.length) rooms[cell] = rooms[near[randomInt(random, near.length)]];
+            }
+            const puzzle = { width: 4, height: 4, rooms, clues };
+            const expected = cycles.filter(lines => referenceOk(puzzle, lines)).length;
+            expect(countSolutions(puzzle, 1000).count, JSON.stringify(puzzle)).toBe(expected);
+            found[expected === 0 ? 'none' : expected === 1 ? 'one' : 'many']++;
+        }
+        expect(found.none).toBeGreaterThan(0);
+        expect(found.one).toBeGreaterThan(0);
+        expect(found.many).toBeGreaterThan(0);
     });
 
     it('総当たりと合う：やさしいの問題は、5×5 のすべての輪のうち、ちょうど1つだけが解', () => {
