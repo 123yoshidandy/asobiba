@@ -7,7 +7,7 @@
  * 戦略モードは、上から見える札（top）を選んで出す
  */
 
-import { PLAYERS, MODES, MAX_ROUNDS, PEEK, normalizeMode } from './game.js';
+import { PLAYERS, MODES, MAX_ROUNDS, PEEK, normalizeMode, rankText } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -220,6 +220,9 @@ export default class UI {
             $('#log').scrollTop = $('#log').scrollHeight;
         });
 
+        // 窓を閉じたら、止めていた自動を続ける（close は伝わらないので、途中で捕まえる）
+        document.addEventListener('close', () => this.scheduleAuto(), true);
+
         // ダイアログは外側のタップと「閉じる」で閉じる（結果は、外側では閉じない）
         document.querySelectorAll('dialog').forEach(dialog => {
             dialog.querySelector('.close')?.addEventListener('click', () => dialog.close());
@@ -358,15 +361,20 @@ export default class UI {
     scheduleAuto() {
         const view = this.view;
         const wait = PACE_MS[this.settings.pace];
-        if (!view || view.mode !== 'basic' || !wait || !this.canPlay()) return;
+        if (!view || !this.controller || view.mode !== 'basic' || !wait || !this.canPlay() || this.paused()) return;
         const key = `${view.rounds}:${view.pot.up.length}`;
         if (this.autoKey === key && this.autoTimer) return;
         clearTimeout(this.autoTimer);
         this.autoKey = key;
         this.autoTimer = setTimeout(() => {
             this.autoTimer = null;
-            if (this.canPlay() && this.view.mode === 'basic') this.play(0);
+            if (!this.paused() && this.canPlay() && this.view.mode === 'basic') this.play(0);
         }, wait);
+    }
+
+    // 自分の端末で進めるときは、窓（遊び方・履歴など）を開いている間、自動で進めない（オンラインは止めない）
+    paused() {
+        return !this.controller?.isOnline && Boolean(document.querySelector('dialog[open]'));
     }
 
     // ---- ヒント ----
@@ -479,8 +487,10 @@ export default class UI {
         const pot = this.view.pot;
         if (pot.up.length === 0) return '';
         const down = pot.down[0] + pot.down[1];
+        // 戦争で伏せた札は、自分の分だけ中身を見せる
+        const mine = this.view.myDown.length > 0 ? `<span class="my-down">あなたの伏せ札 ${this.view.myDown.map(rankText).join(' ')}</span>` : '';
         return `<span class="pot-cards" aria-hidden="true">${pot.up.flat().slice(-4).map(c => cardHtml(c, { cls: 'tiny' })).join('')}${down > 0 ? backHtml({ cls: 'tiny' }) : ''}</span>
-            <span class="pot-label">場の札 <b>${pot.up.length * 2 + down}</b>枚（伏せ札 ${down}枚）</span>`;
+            <span class="pot-label">場の札 <b>${pot.up.length * 2 + down}</b>枚（伏せ札 ${down}枚）${mine}</span>`;
     }
 
     renderMe() {
