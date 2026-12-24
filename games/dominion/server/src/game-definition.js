@@ -98,7 +98,8 @@ export default {
     // CPUの手番・CPUへの選択待ち（支配のターン中は、支配したプレイヤーで判断する）
     cpu: {
         needsStep: (game) => isCpuToMove(game),
-        step: (game) => { runCpuStep(game, game.startingOptions.cpuLevel); },
+        // true は「打った」（部屋の側が止めるのは false のときだけ。試験の道具は、この値で手を選べたかを見る）
+        step: (game) => { runCpuStep(game, game.startingOptions.cpuLevel); return true; },
         progress: (game) => game.commands.length
     },
 
