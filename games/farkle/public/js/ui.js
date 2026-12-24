@@ -129,6 +129,8 @@ export default class UI {
         this.view = this.controller.getView();
         this.lastSeq = this.view.events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は動かさない
         this.picked = [];
+        this.hintCommand = null; // 前の対局のおすすめの印を残さない
+        this.rollingUntil = 0;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         this.render();
@@ -247,11 +249,7 @@ export default class UI {
 
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
-            if (!button || button.disabled || !this.myTurn()) return;
-            const act = button.dataset.act;
-            if (act === 'roll') this.controller?.send({ type: 'roll' });
-            else if (act === 'next') this.controller?.send({ type: 'next' });
-            else if (act === 'go' || act === 'bank') this.take(act === 'bank');
+            if (button && !button.disabled) this.press(button.dataset.act);
         });
 
         // 長押しでメニューが出ないようにする
@@ -306,6 +304,22 @@ export default class UI {
 
     // ---- 操作 ----
 
+    // 操作の欄のボタン。転がる間は受けない（「振る」の二度押しで「次へ」まで進み、出た目を見逃さないように）
+    press(act) {
+        if (!this.myTurn() || this.isRolling()) return;
+        if (act === 'roll') this.controller?.send({ type: 'roll' });
+        else if (act === 'next') this.controller?.send({ type: 'next' });
+        else if (act === 'go' || act === 'bank') this.take(act === 'bank');
+    }
+
+    isRolling() {
+        return performance.now() < this.rollingUntil;
+    }
+
+    lockWhileRolling() {
+        this.rollingUntil = performance.now() + ROLL_MS;
+    }
+
     myTurn() {
         const view = this.view;
         return !!view && view.phase !== 'end' && view.turn === view.you;
@@ -339,6 +353,7 @@ export default class UI {
         this.lastSeq = this.view.events.at(-1)?.seq ?? this.lastSeq;
         if (fresh.length > 0) this.picked = [];
         this.hintCommand = null;
+        if (fresh.some(e => e.type === 'roll')) this.lockWhileRolling();
         this.playSound(fresh);
         this.render();
         this.animate(fresh);
