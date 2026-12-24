@@ -19,11 +19,10 @@ describe('始めの並び', () => {
         for (let c = 0; c < 6; c++) expect([b[sq([2, c])], b[sq([3, c])]]).toEqual([0, 0]);
     });
 
-    it('始めから、前列の駒は縦のループで相手の前列の駒を取れる（左右対称）', () => {
+    it('始めの並びでは、どちらも取れる手がない（円弧を回る道が自分の駒でふさがっている）', () => {
         const b = startBoard();
-        expect(legalMoves(b, FIRST).filter(m => m.capture).map(m => `${m.from}-${m.to}`).sort()).toEqual(
-            [[4, 1, 1, 1], [4, 2, 1, 2], [4, 3, 1, 3], [4, 4, 1, 4]].map(([r, c, r2, c2]) => `${sq([r, c])}-${sq([r2, c2])}`).sort());
-        expect(legalMoves(b, SECOND).filter(m => m.capture)).toHaveLength(4);
+        expect(legalMoves(b, FIRST).filter(m => m.capture)).toEqual([]);
+        expect(legalMoves(b, SECOND).filter(m => m.capture)).toEqual([]);
     });
 
     it('陣営と席の対応・マスの呼び名', () => {
@@ -68,14 +67,10 @@ describe('ふつうの動き（隣の空きマスへ1マス）', () => {
 });
 
 describe('取る動き（ループに沿って滑る）', () => {
-    it('同じ縦の線の上で、間が空いていれば取れる。通った空きマスが分かる', () => {
-        const b = boardOf([[4, 1]], [[1, 1]]);
-        expect(caps(b, [4, 1])).toContain(sq([1, 1]));
-        expect(captureRoute(b, sq([4, 1]), sq([1, 1]))).toEqual([sq([3, 1]), sq([2, 1])]);
-        const { board, taken } = boardAfter(b, sq([4, 1]), sq([1, 1]));
-        expect(taken).toEqual([sq([1, 1])]);
-        expect(board[sq([1, 1])]).toBe(FIRST);
-        expect(board[sq([4, 1])]).toBe(0);
+    it('円弧を通らずに当たる相手の駒は取れない（隣でも同じ）。回り道がふさがると取れる手がない', () => {
+        expect(caps(boardOf([[4, 1], [4, 0], [4, 2]], [[1, 1]]), [4, 1])).toEqual([]);
+        expect(caps(boardOf([[2, 1], [2, 0], [2, 2]], [[1, 1]]), [2, 1])).not.toContain(sq([1, 1]));
+        expect(captureRoute(boardOf([[4, 1], [4, 0], [4, 2]], [[1, 1]]), sq([4, 1]), sq([1, 1]))).toBeNull();
     });
 
     it('ループの角（円弧）を曲がって、別の線から取れる', () => {
@@ -85,25 +80,20 @@ describe('取る動き（ループに沿って滑る）', () => {
         expect(captureRoute(b, sq([1, 2]), sq([3, 4]))).toEqual([[1, 3], [1, 4], [1, 5], [0, 4], [1, 4], [2, 4]].map(sq));
     });
 
-    it('最初にぶつかった相手の駒だけが取れる（その先の駒は飛び越せない）', () => {
-        const b = boardOf([[4, 1]], [[2, 1], [1, 1]]);
-        const t = caps(b, [4, 1]);
-        expect(t).toContain(sq([2, 1]));
-        // 上へは（2,1）で止まる。（1,1）には、反対回りのループで届くかもしれないが、上からは届かない
-        expect(captureRoute(b, sq([4, 1]), sq([1, 1]))?.includes(sq([2, 1])) ?? false).toBe(false);
+    it('最初にぶつかった駒で止まる（円弧を通る前の相手の駒の先へは進めない）', () => {
+        const b = boardOf([[4, 1], [4, 0], [4, 2]], [[2, 1], [1, 1]]);
+        expect(caps(b, [4, 1])).toEqual([]);
     });
 
     it('自分の駒にぶつかると、その向きには進めない', () => {
-        const b = boardOf([[3, 1], [2, 1], [4, 1]], [[0, 1]]);
-        expect(caps(b, [3, 1])).toEqual([]);
-        expect(caps(b, [2, 1])).toEqual([sq([0, 1])]);
+        const own = [[1, 2], [1, 1], [0, 2], [2, 2]];
+        expect(caps(boardOf([...own, [1, 3]], [[3, 4]]), [1, 2])).toEqual([]);
+        expect(caps(boardOf(own, [[3, 4]]), [1, 2])).toEqual([sq([3, 4])]);
     });
 
     it('自分の駒の元の位置は、空きとして通れる（輪を回って戻ってきて、その先の駒を取る）', () => {
-        // （1,1）の駒が左へ：（1,0）、円弧、（0,1）、そして元の（1,1）を通って（2,1）の相手の駒へ。
-        // 直接下へ進む道を（2,1）の相手の駒より手前でふさぐことはできないので、独立の計算（下の oracle）と合わせて確かめる
-        const b = boardOf([[1, 1]], [[2, 1]]);
-        expect(caps(b, [1, 1])).toContain(sq([2, 1]));
+        const b = boardOf([[4, 1], [4, 0]], [[1, 1]]);
+        expect(captureRoute(b, sq([4, 1]), sq([1, 1]))).toEqual([[4, 2], [4, 3], [4, 4], [4, 5], [5, 4], [4, 4], [3, 4], [2, 4], [1, 4], [0, 4], [1, 5], [1, 4], [1, 3], [1, 2]].map(sq));
     });
 
     it('四隅の駒は、取る動きができない（ループに載っていない）', () => {
@@ -117,7 +107,7 @@ describe('取る動き（ループに沿って滑る）', () => {
         destinationsFrom(b, sq([4, 1])).forEach(to => {
             if (b[to]) expect(b[to]).toBe(SECOND);
         });
-        const m = legalMoves(b, FIRST).find(x => x.from === sq([4, 1]) && x.to === sq([1, 1]));
+        const m = legalMoves(boardOf([[1, 2]], [[3, 4]]), FIRST).find(x => x.from === sq([1, 2]) && x.to === sq([3, 4]));
         expect(m.capture).toBe(1);
         expect(legalMoves(b, FIRST).find(x => x.from === sq([4, 1]) && x.to === sq([4, 2]))).toBeUndefined();
     });
@@ -136,11 +126,13 @@ function oracleTargets(board, from) {
         let c = c0;
         let ddr = dr;
         let ddc = dc;
+        let arc = false;
         for (let step = 0; step < 4 * LOOP_LEN; step++) {
             let nr = r + ddr;
             let nc = c + ddc;
             if (nr < 0 || nr >= N || nc < 0 || nc >= N) {
                 // 盤の端から円弧へ。つなぎ先の線へ入る
+                arc = true;
                 if (ddc === 1) { // 右へ出る
                     if (r < 3) { nr = 0; nc = 5 - r; ddr = 1; ddc = 0; } else { nr = 5; nc = r === 4 ? 4 : 3; ddr = -1; ddc = 0; }
                 } else if (ddc === -1) { // 左へ出る
@@ -155,7 +147,7 @@ function oracleTargets(board, from) {
             if (sqn === from) continue;
             const v = board[sqn];
             if (!v) continue;
-            if (v !== side) found.add(sqn);
+            if (v !== side && arc) found.add(sqn);
             break;
         }
     }

@@ -6,7 +6,7 @@
  * ルールは rules.js の冒頭に書いた。先手（黒）が先に動かす。相手の駒をすべて取った側の勝ち
  */
 
-import { FIRST, MAX_PLY, CELLS, sideOfSeat, otherSide, startBoard, legalMoves, destinationsFrom, countPieces, coordName, positionHash } from './rules.js';
+import { FIRST, MAX_PLY, CELLS, sideOfSeat, otherSide, startBoard, legalMoves, destinationsFrom, captureRoute, countPieces, coordName, positionHash } from './rules.js';
 import { withClock } from './clock-kit.js';
 
 export const PLAYERS = 2;
@@ -86,11 +86,12 @@ class Game {
         const side = this.seatSide(seat);
         const other = 1 - seat;
         const taken = this.board[to] ? [to] : [];
+        const route = taken.length ? captureRoute(this.board, from, to) : null;   // 取りで通った道（動かす前の盤で求める）
         this.board[to] = this.board[from];
         this.board[from] = 0;
         this.captured[seat] += taken.length;
         this.ply++;
-        this.lastMove = { seat, from, to, captured: [...taken], side };
+        this.lastMove = { seat, from, to, captured: [...taken], side, route };
         this.log(`${this.players[seat].name}：${coordName(from)}→${coordName(to)}${taken.length ? '（取る）' : ''}`);
         this.pushEvent({ type: 'move', seat, from, to, captured: [...taken], side });
         this.sinceCapture = taken.length ? 0 : this.sinceCapture + 1;

@@ -77,15 +77,17 @@ function createSearcher(board) {
             const base = SLOT_IDX[from * 4 + i];
             for (let dir = 1; dir >= -1; dir -= 2) {
                 let idx = base;
+                let arc = false;             // 隅の円弧を通ったか（通る前に当たった駒は取れない）
                 for (let step = 1; step < LOOP_LEN; step++) {
                     idx += dir;
                     if (idx >= LOOP_LEN) idx = 0;
                     else if (idx < 0) idx = LOOP_LEN - 1;
+                    if (idx % N === (dir > 0 ? 0 : N - 1)) arc = true;
                     const sq = cells[idx];
                     if (sq === from) continue;
                     const v = board[sq];
                     if (!v) continue;
-                    if (v !== side) {
+                    if (v !== side && arc) {
                         const mv = (from << 6) | sq;
                         let dup = false;
                         for (let k = n - 1; k >= 0 && k >= n - 6; k--) if (out[k] === mv) { dup = true; break; }

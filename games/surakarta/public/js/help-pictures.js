@@ -61,53 +61,53 @@ const SCENES = {
         ])}</div>`;
     },
 
-    // 取る：ループに沿って滑り、最初にぶつかった相手の駒を取る
+    // 取る：ループに沿って滑り、隅の円弧を回って、最初にぶつかった相手の駒を取る
     capture: () => {
-        const before = boardOf([[4, 1]], [[1, 1]]);
-        const from = sq([4, 1]);
-        const to = sq([1, 1]);
-        const route = captureRoute(before, from, to);
-        const { after, taken } = played(before, from, to);
-        const options = { scale: PAIR };
-        return `<div class="pic">${panel(`${view(before, { ...options, targets: captureMap(before, from), selected: from, route, label: '取る前' })}${arrow}${view(after, { ...options, last: { from, to, captured: taken }, label: '取った後' })}`)}${caption([
-            `駒は、いるマスを通るループに沿って、どちらの向きにも<b>空きマスをいくつでも滑って</b>、最初にぶつかった${who(2, '相手の駒')}を<b>取る</b>`,
-            '金の点が通ったマス。取った駒は盤から外れる',
-            'ループの上を滑るのは、取るときだけ'
-        ])}</div>`;
-    },
-
-    // 角を曲がる：円弧で別の線へ乗り換える
-    corner: () => {
         const before = boardOf([[1, 2]], [[3, 4]]);
         const from = sq([1, 2]);
         const to = sq([3, 4]);
         const route = captureRoute(before, from, to);
         const { after, taken } = played(before, from, to);
         const options = { scale: PAIR };
-        return `<div class="pic">${panel(`${view(before, { ...options, targets: captureMap(before, from), selected: from, route, label: '角を曲がる前' })}${arrow}${view(after, { ...options, last: { from, to, captured: taken }, label: '角を曲がって取った後' })}`)}${caption([
-            '<b>ループの角（円弧）を曲がって</b>、別の線に乗り換えて滑れる',
-            '上の線を右へ進み、右上の円弧を曲がって、縦の線を下りて取る'
+        return `<div class="pic">${panel(`${view(before, { ...options, targets: captureMap(before, from), selected: from, route, label: '取る前' })}${arrow}${view(after, { ...options, last: { from, to, captured: taken }, label: '取った後' })}`)}${caption([
+            `駒は、いるマスを通るループに沿って<b>空きマスを滑り</b>、<b>隅の円弧を回って</b>、最初にぶつかった${who(2, '相手の駒')}を<b>取る</b>`,
+            '金の点が通ったマス。上の線を右へ進み、右上の円弧を曲がって、縦の線を下りて取る',
+            'ループの上を滑るのは、取るときだけ'
+        ])}</div>`;
+    },
+
+    // 円弧：通らずに当たる駒は取れない。円弧を回れば、同じ駒が取れる
+    corner: () => {
+        const blocked = boardOf([[4, 1], [4, 0], [4, 2]], [[1, 1]]);
+        const open = boardOf([[4, 1], [4, 0]], [[1, 1]]);
+        const from = sq([4, 1]);
+        const route = captureRoute(open, from, sq([1, 1]));
+        const options = { scale: PAIR };
+        return `<div class="pic">${panel(`${view(blocked, { ...options, selected: from, targets: captureMap(blocked, from), label: 'まっすぐの駒は取れない' })}${arrow}${view(open, { ...options, selected: from, targets: captureMap(open, from), route, label: '円弧を回れば取れる' })}`)}${caption([
+            '<b>円弧を通らずに当たる駒は取れない</b>（左：まっすぐ上の相手は取れない）',
+            '右：横の駒がどくと、右へ進んで円弧をいくつも回り、同じ相手を取れる'
         ])}</div>`;
     },
 
     // 自分の駒：ぶつかると、その向きには進めない
     own: () => {
-        const board = boardOf([[3, 1], [2, 1], [4, 1]], [[0, 1]]);
-        const blocked = sq([3, 1]);
-        const free = sq([2, 1]);
+        const own = [[1, 2], [1, 1], [0, 2], [2, 2]];
+        const closed = boardOf([...own, [1, 3]], [[3, 4]]);
+        const open = boardOf(own, [[3, 4]]);
+        const from = sq([1, 2]);
         const options = { scale: PAIR };
-        return `<div class="pic">${panel(`${view(board, { ...options, selected: blocked, targets: captureMap(board, blocked), label: '自分の駒でふさがる' })}${arrow}${view(board, { ...options, selected: free, targets: captureMap(board, free), label: '先頭の駒は取れる' })}`)}${caption([
+        return `<div class="pic">${panel(`${view(closed, { ...options, selected: from, targets: captureMap(closed, from), label: '自分の駒でふさがる' })}${arrow}${view(open, { ...options, selected: from, targets: captureMap(open, from), route: captureRoute(open, from, sq([3, 4])), label: 'ふさいでいた駒がどくと取れる' })}`)}${caption([
             `${who(1, '自分の駒')}にぶつかると、その向きには進めない`,
-            '左：真ん中の駒は、上も下も自分の駒にふさがれて取れない',
-            '右：上の駒は、上へ滑って相手の駒を取れる'
+            '左：上下左右を自分の駒にふさがれて、取れない',
+            '右：右の駒がどくと、右へ滑って円弧を回り、相手の駒を取れる'
         ])}</div>`;
     },
 
     // 勝ち：相手の駒をすべて取る
     win: () => {
-        const before = boardOf([[4, 2]], [[1, 2]]);
-        const from = sq([4, 2]);
-        const to = sq([1, 2]);
+        const before = boardOf([[1, 2]], [[3, 4]]);
+        const from = sq([1, 2]);
+        const to = sq([3, 4]);
         const route = captureRoute(before, from, to);
         const { after, taken } = played(before, from, to);
         const options = { scale: PAIR };

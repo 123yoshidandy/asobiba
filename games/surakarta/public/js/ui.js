@@ -5,7 +5,7 @@
  * - 目標は相手の駒をすべて取ること。席ごとに盤の上の駒の数を出す。盤には2本のループ（赤い実線と青い破線）を描く
  */
 
-import { SIDE_NAME, sideOfSeat } from './rules.js';
+import { SIDE_NAME, MAX_PLY, sideOfSeat } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, pieceSvg } from './art.js';
@@ -23,6 +23,7 @@ import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'surakarta.settings';
 const RESULT_DELAY_MS = 1300;
+const LIMIT_WARN_PLY = 20;   // 手数の上限まで残りこれだけになったら、案内に出す
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -329,9 +330,10 @@ class UI {
             <p>駒は、縦・横・斜めに隣り合う<b>空きマスへ1マス</b>動かせます。</p>
             ${pic('step')}
             <h3>取る動き</h3>
-            <p>駒がいるマスを通るループに沿って、どちらの向きにも、<b>空きマスをいくつでも滑って</b>、最初にぶつかった相手の駒を<b>取り</b>ます。取った駒は盤から外れ、その場所に止まります。取る動きは、相手の駒に当たるときだけできます。</p>
+            <p>駒がいるマスを通るループに沿って、どちらの向きにも、<b>空きマスをいくつでも滑って</b>、最初にぶつかった相手の駒を<b>取り</b>ます。取った駒は盤から外れ、その場所に止まります。</p>
+            <p><b>取れるのは、途中で隅の円弧を1回以上通ったときだけ</b>です。円弧を通らずに当たる駒は、隣にあっても取れず、その向きはそこで止まります。</p>
             ${pic('capture')}
-            <p>ループの<b>角（円弧）を曲がって</b>、別の線に乗り換えて進めます。</p>
+            <p>円弧を曲がると、別の線に乗り換えて進めます。円弧を通ったあとなら、直線の途中の駒も取れます。</p>
             ${pic('corner')}
             <p>自分の駒にぶつかると、その向きには進めません。ただし、<b>自分の駒の元の位置は空きとして通れます</b>（輪を回って、動かす駒がいたマスを通り抜けられます）。また、最初にぶつかった駒より先へは進めません（相手の駒を飛び越して取ることはできません）。</p>
             ${pic('own')}
@@ -339,7 +341,7 @@ class UI {
             <p>相手の駒をすべて取った側の勝ちです。動かせる駒がない側は負け。同じ局面が3回出たとき、300手に達したときは引き分けです。</p>
             ${pic('win')}
             <h3>操作</h3>
-            <p>動かせる駒を押すと選ばれ、動かせるマスに点（取れるマスは赤い枠）が出ます。そのマスを押すと動かします。もう一度同じ駒を押すと選びなおせます。直前の手は、動かす前と後のマスが色づきます。名前の帯に、盤の上の駒の数が出ます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。CPU 戦では、先手（黒）と後手（白）のどちらを持つかを選べます。</p>
+            <p>動かせる駒を押すと選ばれ、動かせるマスに点（取れるマスは赤い枠）が出ます。そのマスを押すと動かします。もう一度同じ駒を押すと選びなおせます。直前の手は、動かす前と後のマスが色づき、取った手は通った道に金の点が出ます。名前の帯に、盤の上の駒の数が出ます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。CPU 戦では、先手（黒）と後手（白）のどちらを持つかを選べます。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい・ふつう・つよい の3つ。やさしいはほとんど思いつきで動かします。ふつうは、少し先を見て、駒を取り合います。つよいは、数手先まで読んで、取られない動きで相手の駒を狙います。ふつうは、ときどき見落とします。</p>`;
     }
@@ -401,6 +403,10 @@ class UI {
             if (mine) text = this.hotseat(view) ? `${this.nameOf(view.current)}の番です` : 'あなたの番です';
             else text = view.players[view.current].isCPU ? 'CPU が考えています' : `${this.nameOf(view.current)}の番です`;
             if (mine && this.selected >= 0) text += '（動かす先を選びます）';
+            // 引き分けが近いときは、下の行で知らせる（repeat のないビューでは出さない）
+            if (view.repeat >= 2) text += '\n同じ局面が2回目（もう1回で引き分け）';
+            const left = MAX_PLY - view.ply;
+            if (left <= LIMIT_WARN_PLY) text += `\nあと${left}手で引き分け`;
         }
         $('#status').textContent = text;
     }
@@ -417,6 +423,7 @@ class UI {
             movable,
             last: view.lastMove ? { from: view.lastMove.from, to: view.lastMove.to, captured: view.lastMove.captured } : null,
             hint,
+            route: view.lastMove?.route ?? [],
             anim: this.anim,
             className: mine ? 'mine' : '',
             label: '盤'

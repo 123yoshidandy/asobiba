@@ -145,7 +145,7 @@ describe('記録からの再現', () => {
         const game = newGame([false, false]);
         move(game, sq([4, 0]), sq([3, 0]));
         move(game, sq([1, 0]), sq([2, 0]));
-        move(game, sq([4, 1]), sq([1, 1]));
+        move(game, sq([3, 0]), sq([2, 1]));
         const again = Game.replay(game.players, game.options, game.commands);
         expect(snapshot(again)).toBe(snapshot(game));
         expect(again.logs).toEqual(game.logs);
@@ -161,6 +161,14 @@ describe('記録からの再現', () => {
 });
 
 describe('ビュー', () => {
+    it('直前の手が取りなら通った道が入り、次の取らない手で消える。記録から再現しても同じ', () => {
+        const game = gameWith(boardOf([[1, 2], [5, 5]], [[3, 4], [0, 0]]), { current: 0 });
+        move(game, sq([1, 2]), sq([3, 4]));
+        expect(createGameView(game, 1).lastMove.route).toEqual([[1, 3], [1, 4], [1, 5], [0, 4], [1, 4], [2, 4]].map(sq));
+        move(game, sq([0, 0]), sq([1, 0]));
+        expect(createGameView(game, 0).lastMove.route).toBeNull();
+    });
+
     it('手番の席にだけ myTurn が付き、動かせる手には取れるかが入る。終わると手は空', () => {
         const game = newGame([false, false]);
         const v0 = createGameView(game, 0);
@@ -168,7 +176,8 @@ describe('ビュー', () => {
         expect(v0.myTurn).toBe(true);
         expect(v1.myTurn).toBe(false);
         expect(v0.moves).toHaveLength(legalMoves(game.board, FIRST).length);
-        expect(v0.moves.filter(m => m.capture)).toHaveLength(4);
+        expect(v0.moves.filter(m => m.capture)).toHaveLength(0);
+        expect(v0.repeat).toBe(1);
         expect(v0.firstSeat).toBe(0);
         expect(v0.pieces).toEqual([12, 12]);
         expect(v0.captured).toEqual([0, 0]);
