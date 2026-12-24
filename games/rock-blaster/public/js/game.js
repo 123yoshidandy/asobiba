@@ -29,6 +29,7 @@ const FIRE_GAP = 14;
 const BULLET_SPEED = 6;
 const BULLET_LIFE = 48;
 const WAVE_WAIT = 75;
+export const LIFE_BONUS = 500;    // 全波を抜けたときの、残りの命1つの点
 
 export const normalizeLevel = (level) => (LEVELS.includes(level) ? level : 'normal');
 const wrap = (v, size) => ((v % size) + size) % size;
@@ -179,7 +180,7 @@ export function step(state, emit) {
     if (!state.rocks.length && state.wait <= 0) {
         if (state.wave >= WAVES) {
             state.cleared = true;
-            state.score += state.lives * 500;
+            state.score += state.lives * LIFE_BONUS;
             state.phase = 'over';
             emit?.({ type: 'clear' });
         } else state.wait = WAVE_WAIT;

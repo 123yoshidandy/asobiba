@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest';
-import { LEVELS, W, H, createGame, step, applyCommand, replay, restore, delta, distance, DIRS } from '../public/js/game.js';
+import { LEVELS, W, H, LIFE_BONUS, createGame, step, applyCommand, replay, restore, delta, distance, DIRS } from '../public/js/game.js';
 
 // いちばん近い岩を向いて撃ちつづける打ち手
 function play(level, seed, frames = 60 * 60 * 10) {
@@ -39,4 +39,16 @@ test('おかしな操作は断り、途中の保存を読み直せる', () => {
     for (let i = 0; i < 100; i++) step(state);
     expect(restore(JSON.parse(JSON.stringify(state)))).toEqual(state);
     expect(restore({ version: 1, phase: 'play', level: 'easy' })).toBeNull();
+});
+
+test('全波を抜けると、残りの命が点になる', () => {
+    const state = createGame({ level: 'normal', seed: 1 });
+    Object.assign(state, {
+        wave: 6, wait: 0, score: 100,
+        rocks: [{ size: 1, x: 60, y: 60, vx: 0, vy: 0, shape: Array(9).fill(1) }],
+        bullets: [{ x: 60, y: 60, vx: 0, vy: 0, life: 10 }]
+    });
+    step(state);
+    expect(state.cleared).toBe(true);
+    expect(state.score).toBe(100 + 100 + state.lives * LIFE_BONUS);
 });
