@@ -4,17 +4,21 @@
  * 山札の並び・伏せて除外したカード・ほかの人の手札は入れない。CPU もこのビューだけを見て判断する
  */
 
-import { TARGETS_OTHER, PRINCE, GUARD } from './cards.js';
+import { choosesPlayer, needsNumber, targetCount, COUNTESS } from './cards.js';
 
 export function createGameView(game, seat, { since = null } = {}) {
     const me = seat ?? -1;
     const playing = game.phase !== 'end';
-    const myTurn = playing && seat === game.current;
+    const actor = game.actor();
+    const myTurn = playing && seat === actor;
     return {
         seat,
         phase: game.phase,
         round: game.round,
-        current: playing ? game.current : null,
+        current: playing ? actor : null,
+        premium: game.premium,
+        jester: game.jester ? { ...game.jester } : null,
+        forced: game.forced,
         tokensToWin: game.tokensToWin,
         deckCount: game.deck.length,
         faceUp: [...game.faceUp],
@@ -40,12 +44,14 @@ export function createGameView(game, seat, { since = null } = {}) {
 // 出せるカードごとに、選べる人（大臣を出さなければならないときは大臣だけ）
 export function legalPlays(game, seat) {
     const hand = game.hands[seat];
-    const cards = [...new Set(hand)].filter(card => !game.mustPlayCountess(seat) || card === 8);
+    const cards = [...new Set(hand)].filter(card => !game.mustPlayCountess(seat) || card === COUNTESS);
     return cards.map(card => ({
         card,
         targets: game.targetsFor(seat, card),
-        needsTarget: TARGETS_OTHER.includes(card) || card === PRINCE,
-        needsGuess: card === GUARD
+        needsTarget: choosesPlayer(card),
+        needsGuess: needsNumber(card),
+        // 2人まで選ぶカードだけ [少なくとも, 多くとも]
+        ...(targetCount(card)[1] > 1 ? { pick: targetCount(card) } : {})
     }));
 }
 

@@ -56,7 +56,7 @@ function flyPlay(before, view, e, index) {
     } else {
         const from = before.opp.get(e.seat);
         if (!from) return;
-        Motion.fly(from, to, { content: cardFace(e.card, { size: 'mid' }), hide: to, size: { width: 74, height: 104 }, duration: PLAY_MS, delay });
+        Motion.fly(from, to, { content: cardFace(e.card, { size: 'mid', premium: view.premium }), hide: to, size: { width: 74, height: 104 }, duration: PLAY_MS, delay });
     }
 }
 
