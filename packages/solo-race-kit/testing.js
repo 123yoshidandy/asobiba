@@ -30,6 +30,13 @@ export function testSoloRace({ definition, adapter }) {
         return game;
     }
 
+    // steps 手までで、まだ終わっていないゲーム（数手で終わるゲームは、終わる前まで戻す）
+    function playUnfinished(seed, steps) {
+        let game = playLocal(seed, steps);
+        for (let n = steps - 1; n > 0 && adapter.measure(game).done; n--) game = playLocal(seed, n);
+        return game;
+    }
+
     async function startRace(names = ['あお', 'みどり']) {
         const server = createTestServer(definition);
         const clients = await server.createRoom(names);
@@ -191,7 +198,7 @@ export function testSoloRace({ definition, adapter }) {
 
         it('制限時間と猶予を過ぎたら、確定していない人はその時点の結果で終わる', async () => {
             const { server, clients, view } = await startRace();
-            const game = playLocal(view.deal.seed, 10);
+            const game = playUnfinished(view.deal.seed, 10);
             await send(clients[0], 'progress', adapter.logOf(game));
             server.clock.now = view.endsAt + GRACE_MS + 1;
             await clients[1].send('ping', { clientTime: 0 });
@@ -239,7 +246,7 @@ export function testSoloRace({ definition, adapter }) {
 
         it('対戦中に抜けた人は、その時点の結果で確定し、残った人で終わる', async () => {
             const { server, clients, view } = await startRace(['あお', 'みどり', 'き']);
-            const game = playLocal(view.deal.seed, 8);
+            const game = playUnfinished(view.deal.seed, 8);
             await send(clients[2], 'progress', adapter.logOf(game));
             server.clock.now = view.startAt + 10000;
             await clients[2].send('leave');
