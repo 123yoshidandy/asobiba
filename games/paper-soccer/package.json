@@ -1,0 +1,37 @@
+{
+  "name": "paper-soccer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "Paper Soccer",
+    "aliases": [
+      "かみさっかー",
+      "ペーパーサッカー",
+      "方眼サッカー",
+      "鉛筆サッカー"
+    ],
+    "genres": [
+      "アブストラクト",
+      "ボードゲーム"
+    ],
+    "players": [
+      2
+    ],
+    "minutes": [
+      2,
+      8
+    ],
+    "weight": 2
+  }
+}
