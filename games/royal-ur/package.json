@@ -1,0 +1,25 @@
+{
+  "name": "royal-ur",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "Royal Game of Ur",
+    "aliases": ["ろいやるげーむおぶうる", "ウル王のゲーム", "ウルの王族のゲーム"],
+    "genres": [
+      "ダイス",
+      "ボードゲーム"
+    ],
+    "players": [2],
+    "variants": ["短い対局"],
+    "minutes": 10,
+    "weight": 1
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}
