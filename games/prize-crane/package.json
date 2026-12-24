@@ -1,0 +1,37 @@
+{
+    "name": "prize-crane",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "test": "vitest run",
+        "test:watch": "vitest"
+    },
+    "portal": {
+        "original": "Claw Crane",
+        "aliases": [
+            "クレーンゲーム",
+            "アームで景品",
+            "キャッチャー"
+        ],
+        "genres": [
+            "リアルタイム"
+        ],
+        "players": [
+            1
+        ],
+        "minutes": [
+            2,
+            4
+        ],
+        "weight": 1
+    },
+    "standards": {
+        "skip": {
+            "cpu": "1人で遊ぶゲームで、対戦相手の CPU はいない",
+            "online": "1人で遊ぶゲームで、オンライン対戦は作らない",
+            "game-definition": "オンライン対戦を持たない",
+            "undo": "下ろした腕は戻せない",
+            "hint": "位置合わせを自分で見て覚える遊びで、おすすめは出さない"
+        }
+    }
+}
