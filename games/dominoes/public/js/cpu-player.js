@@ -7,7 +7,7 @@
  *   - 目の大きい牌・ダブルは、早く手放す（詰まったとき、残りの点が増えるため）
  *   - 出したあとの両端の目を、自分の手札がたくさん持っていると、あとで出しやすいので高く
  *   - 両端の目を持っていないと分かっている相手（パスした人）が多いほど、その人を足止めできるので高く
- * - easy（やさしい）は、ほとんどでたらめに選び、15% だけふつうの決め方で選ぶ
+ * - easy（やさしい）は、値打ちのいちばん低い手（へたな手）を多めに選び、残りはほとんどでたらめ（5% だけふつうの決め方）
  * - normal（ふつう）は、手早い決め方に揺れと、ときどきの誤りを混ぜる
  * - strong（つよい）は、先を読む（ヒントにも使う）：見えていない牌を、パスで分かった情報に合わせて
  *   ほかの人に仮に配り直し、できる手ごとに、手早い決め方で最後まで打ってみて、順位の見込みがいちばんよい手を選ぶ
@@ -19,7 +19,7 @@ import { createRandom, shuffle } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
-    easy: { sensible: 0.15 }, // 85% はでたらめ（random）、15% はふつう（normal）で選ぶ
+    easy: { sensible: 0.05, poor: 0.65 }, // 5% はふつう、65% は値打ちのいちばん低い手、残りはでたらめ
     normal: { noise: 2.2, blunder: 0.1 },
     strong: { deals: 150 },    // 仮に配り直す回数（手ごとに、この回数だけ最後まで打つ）
     random: { random: true }  // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
@@ -31,8 +31,13 @@ export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つ�
 // 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）
 export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy' } });
 
-// やさしいは、1手ごとに「でたらめ」か「ふつう」かを引く
-const resolve = (profile, random) => (profile.sensible === undefined ? profile : random() < profile.sensible ? PROFILES.normal : PROFILES.random);
+// やさしいは、1手ごとに「ふつう」「へたな手」「でたらめ」のどれかを引く
+function resolve(profile, random) {
+    if (profile.sensible === undefined) return profile;
+    const r = random();
+    if (r < profile.sensible) return PROFILES.normal;
+    return r < profile.sensible + profile.poor ? { poor: true } : PROFILES.random;
+}
 
 // 今操作が必要な CPU の席
 export const cpuActors = (game) => game.actors().filter(seat => game.players[seat].isCPU);
@@ -187,6 +192,10 @@ export function decide(view, random, profile = PROFILES.normal) {
     if (moves.length === 0) return null;
     profile = resolve(profile, random);
     if (profile.random) return toCommand(moves[Math.floor(random() * moves.length)]);
+    if (profile.poor) {
+        const values = moves.map(move => moveValue(view.table, view.hand, move, view.players, view.you));
+        return toCommand(moves[values.indexOf(Math.min(...values))]);
+    }
     if (profile.deals) return lookAhead(view, random, profile.deals);
     if (random() < profile.blunder) return toCommand(moves[Math.floor(random() * moves.length)]);
     return quickMove(view.table, view.hand, moves, view.players, view.you, random, profile.noise);
