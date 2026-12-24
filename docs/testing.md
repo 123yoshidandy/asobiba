@@ -14,7 +14,7 @@
 | 共通部品の写しの確認 | 手で直されていないか、元と同じか（netplay-kit は手直しだけを見て、版が古いだけなら通す。上の `check-games.mjs` が全部品を見る。部品ごとに見るなら） | `node packages/<部品>/scripts/sync.mjs check --all`（[architecture.md](architecture.md)） |
 | 画面の検査 | はみ出し・主要なボタン・開始・BGM・エラー | `node scripts/layout-check.mjs <名前>`（[mobile-and-layout.md](mobile-and-layout.md)） |
 | オンラインの通し試験 | 2人分の画面で、部屋・開始・数手・再読み込み・退出 | `node scripts/online-e2e.mjs <名前> --moves 6 --shots <フォルダ>` |
-| CPU の強さの測定 | 強さどうしの勝率、止まらず終わるか、速さ | `npm run cpu-match -w games/<名前>`（古い書き方は `sim`・`bench:cpu`） |
+| CPU の強さの測定 | 強さどうしの勝率、止まらず終わるか、速さ | `npm run cpu-match -w games/<名前>`（古い書き方は `sim`・`bench:cpu`）。Actions で流すなら `gh workflow run cpu-match.yml -f game=dama -f runs="60 strong normal 4; 60 normal easy 4"`（`runs` は引数で、`;` で区切ると並べて流す。結果は実行のサマリー） |
 | 公開物の組み立て | `_site/` ができ、先読みのファイルがそろう | `node scripts/build-site.mjs` |
 
 **コミットの前に、テストの終了コードを見る。** `npm test | grep ...` のようにパイプを挟むと、失敗が見えなくなる。`standards.mjs` は複数のゲームを並べて渡せるが、`sync.mjs` に渡せるゲームは1本だけ（複数を並べるとエラーで止まる）。何本も流すときは、`for` で1本ずつ流して終了コードを見る（`--all` があるものはそれを使う）。
