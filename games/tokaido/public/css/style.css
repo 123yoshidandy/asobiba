@@ -454,6 +454,6 @@ dialog .buttons { flex: none; display: flex; justify-content: center; gap: 12px;
 .stage { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 440px) {
     .bar { gap: 4px; }
-    .bar .icon-btn { width: 32px; }
+    .bar .icon-btn { width: 32px; padding: 0; }
     .stage { font-size: 15px; letter-spacing: 0; }
 }

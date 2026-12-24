@@ -802,7 +802,7 @@ dialog h2:focus-visible { outline: none; }
 /* 狭い縦画面では、上の帯のボタンを詰めて、相手の札の幅を作る */
 @media (max-width: 440px) {
     .topbar { gap: 4px; }
-    .topbar .icon-btn { width: 32px; }
+    .topbar .icon-btn { width: 32px; padding: 0; }
     /* 相手が3人のときは、札の中を「名前」と「点・数」の2段にする */
     .opponents:has(> .opp:nth-child(3)) .opp { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; column-gap: 2px; padding: 1px 2px; }
     .opponents:has(> .opp:nth-child(3)) .opp-name { flex: 0 0 100%; font-size: 11px; line-height: 15px; text-align: center; }

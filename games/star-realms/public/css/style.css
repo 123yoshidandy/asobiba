@@ -571,7 +571,7 @@ div.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; ma
 
 /* 狭い縦画面では、相手の欄を2段にする（上：名前とこの番の合計、下：手札・山札・捨て札。左に権威） */
 @media (max-width: 440px) {
-    .bar .icon-btn { width: 32px; }
+    .bar .icon-btn { width: 32px; padding: 0; }
     #opp-stats { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-content: center; align-items: center; gap: 0 5px; padding: 0 5px; }
     #opp-stats .authority { grid-column: 1; grid-row: 1 / 3; }
     #opp-stats .who { grid-column: 2; grid-row: 1; font-size: 12px; line-height: 1.3; }

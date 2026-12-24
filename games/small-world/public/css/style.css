@@ -279,7 +279,7 @@ dialog h2:focus-visible { outline: none; }
 /* 狭い縦画面では、上の帯のボタンを詰めて、番の表示を切らさない */
 @media (max-width: 440px) {
     .bar { gap: 3px; }
-    .bar .icon-btn { width: 32px; }
+    .bar .icon-btn { width: 32px; padding: 0; }
     .status { gap: 4px; padding-left: 2px; font-size: 13px; }
     .status .round { padding: 1px 5px; font-size: 11px; }
     .status .round small { display: none; }

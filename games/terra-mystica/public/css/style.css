@@ -520,7 +520,7 @@ dialog h2:focus-visible { outline: none; }
 /* 狭い画面：上の帯にボタンが並ぶので、ボタンを詰めて、ラウンドの表示を広げる */
 @media (max-width: 420px) {
     .topbar { gap: 3px; }
-    .topbar .icon-btn { width: 31px; }
+    .topbar .icon-btn { width: 31px; padding: 0; }
 }
 
 /* title-size（タイトル画面の見出し・開始ボタン・上部バーの寸法。全ゲーム共通の書き方） */
