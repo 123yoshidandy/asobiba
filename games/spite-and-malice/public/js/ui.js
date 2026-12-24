@@ -245,7 +245,7 @@ export default class UI {
         $('#hint').addEventListener('click', () => this.showHint());
         $('#hand').addEventListener('click', (event) => {
             const card = event.target.closest('.card[data-card]');
-            if (card) this.tapHand(card.dataset.card);
+            if (card) this.tapHand(card.dataset.card, event);
         });
         $('#me').addEventListener('click', (event) => {
             if (event.target.closest('.pile-peek')) return this.showPiles();
@@ -324,6 +324,7 @@ export default class UI {
     select(sel) {
         music.play('select');
         this.sel = sel;
+        this.selGuardUntil = performance.now() + CONFIRM_GUARD_MS; // 二度押しで、そのまま出さない
         this.hint = null;
         this.renderAll();
     }
@@ -343,17 +344,18 @@ export default class UI {
     }
 
     // 選んだ札をもう一度押したとき：出せる山が1つだけなら、そこへ出す。そうでなければ選びを外す
-    tapSelected() {
+    tapSelected(event) {
+        if (event?.detail > 0 && performance.now() < this.selGuardUntil) return;
         const targets = this.targets();
         if (targets.length === 1 && this.playTo(targets[0])) return;
         this.sel = null;
         this.renderAll();
     }
 
-    tapHand(card) {
+    tapHand(card, event) {
         if (!this.canAct()) return;
         const sel = { from: 'hand', card, slot: null };
-        if (this.sameSel(this.sel, sel)) return this.tapSelected();
+        if (this.sameSel(this.sel, sel)) return this.tapSelected(event);
         this.select(sel);
     }
 
@@ -365,7 +367,7 @@ export default class UI {
         if (zone === 'mine-stock') {
             if (!me.stockTop) return;
             const sel = { from: 'stock', card: me.stockTop, slot: null };
-            if (this.sameSel(this.sel, sel)) return this.tapSelected();
+            if (this.sameSel(this.sel, sel)) return this.tapSelected(event);
             return this.select(sel);
         }
         const slot = Number(pile.dataset.slot);
@@ -389,7 +391,7 @@ export default class UI {
         const top = me.discards[slot].at(-1);
         if (!top) return;
         const sel = { from: 'discard', card: top, slot };
-        if (this.sameSel(this.sel, sel)) return this.tapSelected();
+        if (this.sameSel(this.sel, sel)) return this.tapSelected(event);
         this.select(sel);
     }
 

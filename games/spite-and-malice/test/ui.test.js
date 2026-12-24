@@ -43,3 +43,16 @@ describe('捨てる前の確かめ', () => {
         expect(send).not.toHaveBeenCalled();
     });
 });
+
+describe('選んだ札をもう一度押して出す', () => {
+    it('続けざまの2回目では出さず、間を置いて押すと出す', () => {
+        const { ui, send } = setup();
+        Object.assign(ui, { sel: null, targets: () => [0], allTargets: () => [0] });
+        ui.tapHand('AS', { detail: 1 });
+        ui.tapHand('AS', { detail: 2 });
+        expect(send).not.toHaveBeenCalled();
+        ui.selGuardUntil = 0;
+        ui.tapHand('AS', { detail: 1 });
+        expect(send).toHaveBeenCalledWith({ type: 'play', from: 'hand', card: 'AS', slot: null, to: 0 });
+    });
+});
