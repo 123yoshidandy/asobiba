@@ -23,12 +23,16 @@
  * - 時間切れ（timeout）は、そのとき操作していなかった人の席を記録する（CPU かどうかで再現がずれないように）。ベットなら、チェックできればチェック、なければフォールド
  * - 操作の時刻（at）はオンライン対戦のサーバーが付ける。ローカル対戦では null（時間切れなし）
  *
+ * 変わった遊び方（options。別々に選べる。指定のない保存と部屋は、今までの決まり）
+ * - holeCards: 4：手札を4枚配り、手札からちょうど2枚と場の3枚で役を作る（上限なしのまま）
+ * - shortDeck: true：2〜5を除いた36枚。フラッシュがフルハウスより強く、A-6-7-8-9 もストレート
+ *
  * 「何がわかるか」（CPU とヒントの手がかり。全員に見えるものだけ）
  * - stats：席ごとのこれまでの動き（参加率・上げる率・フォールドの率など）。強い CPU が、相手の癖を読むのに使う
  */
 
 import { createSeed, createRandom, shuffle } from './random.js';
-import { DECK, evaluate, bestFive, describeHand, categoryName } from './hand.js';
+import { deckFor, evaluateHand, bestHandCards, describeHand, categoryName } from './hand.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
@@ -51,6 +55,10 @@ export const COMMAND_FIELDS = {
 // 参加者が送れる操作（timeout は、時間が来たときに進行の側が足す）
 export const PLAYER_COMMANDS = ['fold', 'check', 'call', 'raise', 'allin', 'ready'];
 
+// 遊び方の名前（ふつうは空）。画面と記録で使う
+export const variantText = ({ holeCards, shortDeck }) => [holeCards === 4 ? '手札4枚' : '', shortDeck ? '短い山札' : ''].filter(Boolean).join('・');
+// options や view から、役の決まりを作る
+export const handRules = ({ holeCards, shortDeck }) => ({ omaha: holeCards === 4, short: !!shortDeck });
 export const normalizeHands = (value) => (HANDS_CHOICES.includes(Number(value)) ? Number(value) : DEFAULT_HANDS);
 export const blindsFor = (handNo) => BLIND_LEVELS[Math.min(BLIND_LEVELS.length - 1, Math.floor((Math.max(1, handNo) - 1) / HANDS_PER_LEVEL))];
 export const STREET_NAMES = { preflop: 'プリフロップ', flop: 'フロップ', turn: 'ターン', river: 'リバー' };
@@ -83,7 +91,7 @@ export function endNote({ handNo, maxHands, players, you }) {
 }
 
 export default class Game {
-    // players: [{ name, isCPU, human? }]、options: { seed, hands, chips, turnMs, readyMs, startAt, cpuLevel }
+    // players: [{ name, isCPU, human? }]、options: { seed, hands, chips, turnMs, readyMs, startAt, cpuLevel, holeCards, shortDeck }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? createSeed()) >>> 0;
@@ -97,6 +105,10 @@ export default class Game {
             startAt: Number.isFinite(options.startAt) ? options.startAt : null
         };
         if (options.cpuLevel !== undefined) this.options.cpuLevel = options.cpuLevel;
+        // ふつうの遊び方の保存は、今までと同じ形にする
+        if (options.holeCards === 4) this.options.holeCards = 4;
+        if (options.shortDeck === true) this.options.shortDeck = true;
+        this.rules = handRules(this.options);
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, human: p.human ?? !p.isCPU,
@@ -127,6 +139,7 @@ export default class Game {
         this.events = [];
         this.eventSeq = 0;
         this.lastError = null;
+        if (variantText(this.options)) this.log(`遊び方：${variantText(this.options)}`);
         this.startHand();
     }
 
@@ -458,14 +471,14 @@ export default class Game {
             return at;
         };
         this.dealer = this.dealer < 0 ? alive[Math.floor(this.random() * alive.length)] : after(this.dealer);
-        this.deck = shuffle([...DECK], this.random);
+        this.deck = shuffle([...deckFor(this.rules)], this.random);
         this.board = [];
         this.street = 'preflop';
         this.result = null;
         this.phase = 'bet';
         let seat = this.dealer;
         const order = alive.map(() => (seat = after(seat)));
-        for (let round = 0; round < 2; round++) order.forEach(id => this.players[id].hole.push(this.deck.pop()));
+        for (let round = 0; round < (this.options.holeCards ?? 2); round++) order.forEach(id => this.players[id].hole.push(this.deck.pop()));
         const headsUp = alive.length === 2;
         const sbSeat = headsUp ? this.dealer : after(this.dealer);
         const bbSeat = after(sbSeat);
@@ -510,11 +523,10 @@ export default class Game {
         const scores = {};
         const hands = this.players.map(() => null);
         contenders.forEach(p => {
-            const seven = [...p.hole, ...this.board];
-            const score = evaluate(seven);
+            const score = evaluateHand(p.hole, this.board, this.rules);
             scores[p.id] = score;
             p.shown = [...p.hole];
-            hands[p.id] = { score, name: describeHand(score), category: categoryName(score), cards: bestFive(seven) };
+            hands[p.id] = { score, name: describeHand(score), category: categoryName(score), cards: bestHandCards(p.hole, this.board, this.rules) };
         });
         const pots = this.buildPots();
         const payouts = this.players.map(() => 0);
@@ -598,6 +610,8 @@ export default class Game {
     publicState() {
         const showdown = this.phase === 'showdown' || this.phase === 'end';
         return {
+            ...(this.options.holeCards ? { holeCards: this.options.holeCards } : {}),
+            ...(this.options.shortDeck ? { shortDeck: true } : {}),
             phase: this.phase,
             handNo: this.handNo,
             maxHands: this.options.hands,
