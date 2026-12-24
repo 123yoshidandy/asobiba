@@ -38,7 +38,7 @@ function enemy(ctx, e, open) {
     ctx.restore();
 }
 
-export function drawField(ctx, state, { effects = [], blink = true } = {}) {
+export function drawField(ctx, state, { effects = [], blink = true, hint = false } = {}) {
     ctx.fillStyle = '#0b1024';
     ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = 'rgba(255, 120, 120, .5)';
@@ -91,5 +91,12 @@ export function drawField(ctx, state, { effects = [], blink = true } = {}) {
         ctx.font = 'bold 22px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('次の隊列が来る', W / 2, H / 2);
+    }
+    // 始めのうちは、操作の案内を出す
+    if (hint) {
+        ctx.fillStyle = '#f6f8fb';
+        ctx.font = 'bold 14px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('左右になぞって動かす。下の「撃つ」で射撃', W / 2, 330);
     }
 }

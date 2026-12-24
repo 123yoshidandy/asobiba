@@ -30,6 +30,7 @@ const STEP_X = 8;
 const EDGE = 8;
 const WAVE_WAIT = 90;
 const SAFE = 100;
+export const LIFE_BONUS = 200;    // 全部の隊列を倒したときの、残りの命1つの点
 
 export const normalizeLevel = (level) => (LEVELS.includes(level) ? level : 'normal');
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -197,7 +198,7 @@ export function step(state, emit) {
     }
     if (!state.enemies.length) {
         if (state.wave >= rule.waves) {
-            state.score += state.lives * 200;
+            state.score += state.lives * LIFE_BONUS;
             return end(state, true, emit);
         }
         state.wait = WAVE_WAIT;
