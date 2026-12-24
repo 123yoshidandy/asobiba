@@ -1,0 +1,39 @@
+{
+  "name": "star-lane",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "portal": {
+    "original": "Star Lane",
+    "aliases": [
+      "ほしみち",
+      "シューティング",
+      "弾よけ",
+      "宇宙",
+      "縦スクロール"
+    ],
+    "genres": [
+      "リアルタイム"
+    ],
+    "players": [
+      1
+    ],
+    "minutes": [
+      3,
+      5
+    ],
+    "weight": 2
+  },
+  "standards": {
+    "skip": {
+      "cpu": "1人で敵の並びに挑む撃ち合いで、対戦相手の CPU はいない（敵の動きはルールの一部）",
+      "undo": "リアルタイムで進むので、手を戻すことがない",
+      "hint": "手番がなく、自分で弾をよけるのが遊びの中身",
+      "online": "1人で遊ぶ撃ち合いで、盤を送り合うリアルタイムの対戦は作らない",
+      "game-definition": "オンライン対戦を持たない"
+    }
+  }
+}
