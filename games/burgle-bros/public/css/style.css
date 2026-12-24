@@ -167,7 +167,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     display: inline-grid; place-items: center; flex: none; width: 18px; height: 18px; border-radius: 50%;
     background: var(--pc); color: #10142a; font-size: 10px; font-weight: 800; box-shadow: 0 0 0 1.5px #0b0e1d;
 }
-.people .pawn { width: max(16px, calc(var(--cell) * .24)); height: max(16px, calc(var(--cell) * .24)); font-size: max(9px, calc(var(--cell) * .13)); }
+.people .pawn { width: max(16px, calc(var(--cell) * .24)); height: max(16px, calc(var(--cell) * .24)); font-size: max(10px, calc(var(--cell) * .13)); }
 .pawn.cur { box-shadow: 0 0 0 2px #fff, 0 0 6px #fff; }
 .guard { display: inline-grid; place-items: center; width: max(18px, calc(var(--cell) * .28)); height: max(18px, calc(var(--cell) * .28)); border-radius: 50%; background: var(--danger); box-shadow: 0 0 0 1.5px #0b0e1d; }
 .guard-icon { width: 78%; height: 78%; fill: none; stroke: #1a0505; stroke-width: 2; stroke-linecap: round; }

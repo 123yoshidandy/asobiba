@@ -332,7 +332,7 @@ h2[tabindex]:focus { outline: none; }
 .pic .act { width: 40px; }
 .pic .act-name { font-size: 10px; }
 .pic .slot { height: 100%; }
-.pic .slot-name { font-size: 9px; padding-right: 4px; }
+.pic .slot-name { font-size: 10px; padding-right: 4px; }
 .pic .card.pic-hand { width: 54px; height: 72px; }
 .pic-slot { position: relative; min-width: 0; }
 .pic-order { position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); min-width: 16px; height: 16px; border-radius: 8px; background: var(--brown); color: #fff; font-size: 11px; font-weight: 800; display: grid; place-items: center; }

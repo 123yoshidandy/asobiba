@@ -254,7 +254,7 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 .pic .board.pic-field { --cell: 24px; flex: none; align-self: center; display: grid; grid-template-columns: repeat(8, var(--cell)); overflow: hidden; touch-action: auto; }
 .pic-field .cell { cursor: default; }
 .pic-field .unit { position: relative; width: 100%; height: 100%; padding: 1px; gap: 0; cursor: default; }
-.pic-field .unit .ball { border-width: 2px; font-size: 8.5px; }
+.pic-field .unit .ball { border-width: 2px; font-size: 10px; }
 .pic-field .unit .hp { height: 2px; }
 .pic-field .unit.pic-target .ball { box-shadow: 0 0 0 3px rgba(255, 90, 80, .9); }
 .pic .avatar.own { border-color: var(--own); }

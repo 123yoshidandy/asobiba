@@ -542,7 +542,7 @@ button.primary {
     left: 3px;
     width: 15px;
     height: 15px;
-    font-size: 9.5px;
+    font-size: 10px;
 }
 
 .supply-tile .card-title {
@@ -562,7 +562,7 @@ button.primary {
     position: absolute;
     top: 3px;
     right: 4px;
-    font-size: 9.5px;
+    font-size: 10px;
     font-weight: 700;
     color: var(--ink-muted);
 }
@@ -615,7 +615,7 @@ button.primary {
     left: 3px;
     width: 15px;
     height: 15px;
-    font-size: 9px;
+    font-size: 10px;
 }
 
 .supply-tile .card-debt.with-coin {
@@ -631,7 +631,7 @@ button.primary {
     height: 15px;
     padding: 0 3px;
     border-radius: 8px;
-    font-size: 9px;
+    font-size: 10px;
     font-weight: 800;
     color: #fff;
     background: var(--type-victory);
@@ -670,7 +670,7 @@ button.primary {
     height: 15px;
     padding: 0 4px;
     border-radius: 8px;
-    font-size: 9px;
+    font-size: 10px;
     font-weight: 800;
     color: #5a3200;
     background: #f6c344;
@@ -694,7 +694,7 @@ button.primary {
     right: 3px;
     padding: 0 4px;
     border-radius: 6px;
-    font-size: 9px;
+    font-size: 10px;
     font-weight: 700;
     color: #fff;
     background: rgba(30, 30, 40, 0.75);
@@ -709,7 +709,7 @@ button.primary {
     height: 15px;
     padding: 0 3px;
     border-radius: 8px;
-    font-size: 9px;
+    font-size: 10px;
     font-weight: 800;
     color: #fff;
     background: #c98a1a;
@@ -721,7 +721,7 @@ button.primary {
 
 /* プロジェクトにキューブを置いたプレイヤー */
 .landscape-cubes {
-    font-size: 9.5px;
+    font-size: 10px;
     font-weight: 700;
     color: #c0392b;
 }
@@ -773,7 +773,7 @@ button.primary {
 
 .landscape-tile .landscape-kind {
     margin-left: auto;
-    font-size: 9.5px;
+    font-size: 10px;
     color: var(--ink-muted);
 }
 
@@ -796,7 +796,7 @@ button.primary {
     line-height: 15px;
     padding: 0 3px;
     border-radius: 4px;
-    font-size: 8.5px;
+    font-size: 10px;
     font-weight: 700;
     color: #fff;
     background: var(--type-curse);
@@ -1899,13 +1899,13 @@ button.primary.secondary {
         left: 3px;
         width: 15px;
         height: 15px;
-        font-size: 9.5px;
+        font-size: 10px;
     }
 
     .supply-tile .card-count {
         top: 3px;
         right: 4px;
-        font-size: 9.5px;
+        font-size: 10px;
     }
 
     .supply-tile .card-title {
@@ -2561,7 +2561,7 @@ button.primary.online {
     }
 
     .title-card-name {
-        font-size: 9px;
+        font-size: 10px;
     }
 
     .title-card-art svg {

@@ -601,7 +601,7 @@ dialog [tabindex="-1"]:focus { outline: none; }
 .log-list li.since { border-bottom: 1px dashed var(--gold); }
 .colonist.pending { cursor: pointer; }
 .colonist.pending .col-bg { stroke: var(--gold); stroke-width: 2; stroke-dasharray: 3 2; fill-opacity: .7; }
-.finish-early small { display: block; font-size: 9px; font-weight: 500; }
+.finish-early small { display: block; font-size: 10px; font-weight: 500; }
 .brow small.lack { color: #f0a58a; }
 
 /* 5文字の札の名前（元老院議員など）が、4人でも欠けないようにする */

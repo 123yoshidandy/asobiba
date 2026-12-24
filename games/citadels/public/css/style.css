@@ -209,7 +209,7 @@ button {
     color: #fff;
     background: var(--rc);
     box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .7);
-    font-size: max(9px, 17cqw);
+    font-size: max(10px, 17cqw);
     font-weight: 800;
     line-height: 1;
 }
@@ -400,7 +400,7 @@ button {
     height: 15px;
     border-radius: 50%;
     color: #fff;
-    font-size: 9px;
+    font-size: 10px;
     font-weight: 800;
 }
 .tr.killed::after { content: '殺'; background: var(--danger); }

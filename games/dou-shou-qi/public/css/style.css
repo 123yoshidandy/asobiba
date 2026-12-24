@@ -232,7 +232,7 @@ dialog h2:focus-visible { outline: none; }
 /* 陣営の印（先手の青・後手の赤の円盤）と、遊び方の図の強さの並び */
 .side-dot { width: 22px; height: 22px; }
 .pic-ranks { flex-wrap: wrap; gap: 2px 3px; justify-content: center; }
-.pic-rank { display: inline-flex; flex-direction: column; align-items: center; width: 34px; font-size: 9.5px; color: var(--muted); }
+.pic-rank { display: inline-flex; flex-direction: column; align-items: center; width: 34px; font-size: 10px; color: var(--muted); }
 .pic-rank .piece-art { width: 30px; height: 30px; }
 .pic-gt { font-size: 14px; font-weight: 800; color: var(--gold); }
 .pic-who .piece-art { width: 18px; height: 18px; }

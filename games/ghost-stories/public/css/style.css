@@ -243,7 +243,7 @@ button:disabled { cursor: default; }
 }
 .tile.here { box-shadow: inset 0 0 0 3px var(--accent); }
 .prayer-dot { position: absolute; left: 4px; bottom: 4px; width: 12px; height: 12px; border-radius: 50%; background: var(--pc); box-shadow: 0 0 0 2px #fff8; }
-.temple-count { position: absolute; left: 3px; bottom: 2px; font-size: 9px; color: #9a6c12; letter-spacing: -1px; }
+.temple-count { position: absolute; left: 3px; bottom: 2px; font-size: 10px; color: #9a6c12; letter-spacing: -1px; }
 
 /* 幽霊の置き場（四辺のボード） */
 .slot {
@@ -284,7 +284,7 @@ button:disabled { cursor: default; }
     left: 2px;
     right: 2px;
     top: 46%;
-    font-size: clamp(9px, calc(var(--cell) * .145), 12px);
+    font-size: clamp(10px, calc(var(--cell) * .145), 12px);
     font-weight: 700;
     line-height: 1.1;
     text-align: center;
@@ -472,7 +472,7 @@ button:disabled { cursor: default; }
 .pic-board { --cell: 48px; display: grid; gap: 3px; flex: none; }
 .pic-board .cell { display: block; }
 .pic-board.pic-small { --cell: 40px; }
-.pic-small .tile .t-name { font-size: 9px; }
+.pic-small .tile .t-name { font-size: 10px; }
 .pic-wide .pic-cap { flex-basis: 100px; }
 .pic .tile .t-name { white-space: normal; font-size: 10px; line-height: 1.05; padding: 0 1px; }
 .pic .cell.target { animation: none; }

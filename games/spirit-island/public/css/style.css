@@ -339,7 +339,7 @@ button {
     border-radius: 6px;
     background: #111;
     color: #fff;
-    font-size: 9px;
+    font-size: 10px;
     line-height: 12px;
     text-align: center;
 }
@@ -409,7 +409,7 @@ button {
     text-align: center;
 }
 .pcard .els { grid-area: els; display: flex; gap: 2px; }
-.pcard .els .el { width: 15px; height: 15px; font-size: 9px; }
+.pcard .els .el { width: 15px; height: 15px; font-size: 10px; }
 .pcard .ctext {
     grid-area: text;
     font-size: 10.5px;

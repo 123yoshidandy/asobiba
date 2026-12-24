@@ -206,7 +206,7 @@ button {
     gap: 0;
     min-height: 20%;
     padding: 2px 3px 0;
-    font-size: max(9px, 17cqw);
+    font-size: max(10px, 17cqw);
     --ico: max(11px, 21cqw);
 }
 .card-face .cost .free { display: inline-grid; place-items: center; margin-left: auto; color: var(--ink); opacity: .75; }

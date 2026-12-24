@@ -257,7 +257,7 @@ button {
     border-radius: 50% 50% 3px 3px;
     background: var(--c);
     color: #fff;
-    font-size: 9px;
+    font-size: 10px;
     font-weight: 800;
     box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .55);
 }

@@ -360,7 +360,7 @@ dialog h2:focus-visible { outline: none; }
 .pic-faces { display: flex; gap: 3px; width: 100%; max-width: 280px; }
 .face-demo { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 1px 3px; border-radius: 8px; color: var(--accent-ink); background: linear-gradient(color-mix(in srgb, var(--accent) 70%, #fff), var(--accent)); box-shadow: 0 2px 0 var(--accent-deep); line-height: 1; }
 .face-demo b { font-size: 15px; }
-.face-demo small { font-size: 9.5px; font-weight: 800; white-space: nowrap; }
+.face-demo small { font-size: 10px; font-weight: 800; white-space: nowrap; }
 .face-demo.k-ladder { color: #05301a; background: linear-gradient(#a8f0c5, #5bd08a); box-shadow: 0 2px 0 #2a8a52; }
 .face-demo.k-snake { color: #3b0904; background: linear-gradient(#ffc2b8, #ff8a78); box-shadow: 0 2px 0 #b24a3a; }
 .face-demo.on { outline: 2px solid #fff; outline-offset: 1px; }

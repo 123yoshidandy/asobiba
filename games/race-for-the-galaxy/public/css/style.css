@@ -149,7 +149,7 @@ button:disabled { cursor: default; opacity: .4; }
 .card.military .c-cost { border-color: #e04848; color: #ffb0b0; }
 .card.dev .c-cost { border-radius: 3px; }
 .c-vp { color: #ffd77a; }
-.c-vp::before { content: '★'; font-size: 9px; margin-right: 1px; }
+.c-vp::before { content: '★'; font-size: 10px; margin-right: 1px; }
 .c-name { font-weight: 800; font-size: 11px; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .c-pw { display: flex; flex-wrap: wrap; gap: 1px 3px; font-size: 10px; line-height: 1.2; color: #d9defa; overflow: hidden; }
 .good-cube { position: absolute; right: 3px; bottom: 3px; width: 13px; height: 13px; border-radius: 3px; background: var(--g); border: 1.5px solid #000; box-shadow: 0 0 6px var(--g); }
