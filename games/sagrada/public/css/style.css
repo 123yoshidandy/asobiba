@@ -433,3 +433,13 @@ dialog .buttons { flex: none; display: flex; justify-content: center; gap: 12px;
 
 /* 狭い画面で、上の帯の「ラウンド 10/10」が2行に折り返さないようにする */
 @media (max-width: 440px) { .round { font-size: 14px; letter-spacing: 0; white-space: nowrap; } }
+
+/* 色だけに頼らない印：赤▲・黄●・緑■・青◆・紫✚。ダイスは目の下に、色のマスは中央に薄く敷く */
+.c-red, .r-red { --mk: polygon(50% 6%, 96% 90%, 4% 90%); }
+.c-yellow, .r-yellow { --mk: circle(46%); }
+.c-green, .r-green { --mk: inset(10%); }
+.c-blue, .r-blue { --mk: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.c-purple, .r-purple { --mk: polygon(34% 0, 66% 0, 66% 34%, 100% 34%, 100% 66%, 66% 66%, 66% 100%, 34% 100%, 34% 66%, 0 66%, 0 34%, 34% 34%); }
+.die::before { content: ''; position: absolute; inset: 16%; clip-path: var(--mk); background: rgba(255, 255, 255, .36); pointer-events: none; }
+.die.c-yellow::before { background: rgba(58, 44, 6, .24); }
+.cell:is(.r-red, .r-yellow, .r-green, .r-blue, .r-purple)::before { content: ''; position: absolute; inset: 24%; clip-path: var(--mk); background: rgba(30, 22, 16, .36); pointer-events: none; }
