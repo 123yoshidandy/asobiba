@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { resultOf } from 'netplay-kit/server/stats.js';
 import definition from '../server/src/game-definition.js';
 import { createGameView } from '../public/js/game-view.js';
 import { createRandom } from '../public/js/random.js';
@@ -99,7 +100,7 @@ describe('自分で部屋を出た人', () => {
         const game = definition.create({ players: [{ name: 'A' }, { name: 'B' }], settings: definition.settings.defaults(), firstSeat: 0, random: () => 0.5, now: 0 });
         definition.onPlayerGone({ game, settings: {}, ignore: () => {} }, { seat: 1, reason: 'left' });
         expect(definition.isOver(game)).toBe(true);
-        expect(definition.result(game)).toEqual({ winners: [0] });
+        expect(resultOf(definition, game, { players: game.players })).toEqual({ ranks: [1, 2] }); // 成績に付く勝ち負け
         expect(game.players[1].isCPU).toBeFalsy();
         // 保存して読み直しても、終わったまま
         expect(definition.isOver(definition.restore(JSON.parse(JSON.stringify(definition.persist(game)))))).toBe(true);
