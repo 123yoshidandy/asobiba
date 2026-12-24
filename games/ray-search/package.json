@@ -1,0 +1,36 @@
+{
+  "name": "ray-search",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs",
+    "sw": "node ../../packages/puzzle-kit/tools/precache.mjs ."
+  },
+  "portal": {
+    "original": "Black Box",
+    "aliases": [
+      "こうせんさがし",
+      "ブラックボックス",
+      "光線",
+      "こうせん",
+      "推理"
+    ],
+    "genres": [
+      "パズル"
+    ],
+    "players": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "minutes": 6,
+    "weight": 3
+  },
+  "dependencies": {
+    "netplay-kit": "*",
+    "puzzle-kit": "*"
+  }
+}
