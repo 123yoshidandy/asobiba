@@ -193,6 +193,9 @@ main { height: 100%; }
 .pic-mark.ok { color: #8be3c4; }
 .pic-mark.ng { color: #ff9c86; }
 
+.log-last { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; font-weight: 800; }
+.log-last .log-cards .mini-card { width: 60px; height: 40px; border-radius: 5px; }
+.log-cards { display: inline-flex; gap: 3px; margin-left: 6px; vertical-align: middle; }
 .log-list { margin: 0; padding-left: 1.6em; font-size: 14px; line-height: 1.7; max-height: 60dvh; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
 
 .result-sub { margin: 0 0 8px; color: var(--accent); font-weight: 800; }

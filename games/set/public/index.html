@@ -151,7 +151,7 @@
                 </ul>
                 <div data-pic="take"></div>
                 <ul>
-                    <li>セットでなければ1点減り、3秒は取れません</li>
+                    <li>セットでなければ1点減り、3秒は取れません。どの特徴が「2枚だけ同じ」だったかも出ます</li>
                 </ul>
                 <div data-pic="wrong"></div>
                 <ul>
@@ -160,8 +160,8 @@
                 </ul>
                 <h3>モード</h3>
                 <ul>
-                    <li><b>タイムアタック</b>：1人で、全部のセットを取り切るまでのタイムを競います。ヒントを使うとベストに残りません</li>
-                    <li><b>CPU 対戦</b>：CPU と早い者勝ち。点の多い人の勝ち。ヒントを使うと1点減ります</li>
+                    <li><b>タイムアタック</b>：1人で、全部のセットを取り切るまでのタイムを競います。ヒントを使うとベストに残りません（最初の1回は、ボタンを2回押して出します）</li>
+                    <li><b>CPU 対戦</b>：CPU と早い者勝ち。点の多い人の勝ち。ヒントを使うと1点減ります（点が減る最初の1回は、ボタンを2回押して出します）</li>
                     <li><b>オンライン</b>：同じ場を見て早い者勝ち。サーバーに先に届いた組が取ります</li>
                 </ul>
                 <h3 data-tab="変わる遊び">遊び方（ルールの変わる遊び）</h3>
@@ -183,6 +183,7 @@
         <div class="dialog-body" tabindex="-1" autofocus>
             <div class="dialog-head"><h2>ログ</h2><button type="button" class="icon-button close" aria-label="閉じる" data-close>
                 <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+            <div id="log-last" class="log-last" hidden></div>
             <ol id="log-list" class="log-list"></ol>
         </div>
     </dialog>
