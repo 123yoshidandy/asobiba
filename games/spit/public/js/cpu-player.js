@@ -9,7 +9,7 @@
  *   相手が次の番に続けて出せる枚数（相手の列の一番上は見えている）が少ないほどよい。自分が次の番に出せる見込みが高いほどよい
  *   （列の次の札は見えないので、読めない）。列を出し切れる手は必ず選ぶ
  * - ふつう：出せる手からでたらめに選び、出せる限り出す（途中で止めない）
- * - やさしい：ほとんどでたらめ（出せる手から選び、1枚以上出したあとは、よく（35%）途中で止める）
+ * - やさしい：札の少ない列から出し、1枚出したら止めることが多い（残りはほとんどでたらめ。ふつうの決め方は 5%）
  *
  * ヒントは、つよいの決め方で選ぶ（選んだ強さに左右されない）
  */
@@ -20,7 +20,7 @@ import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
-    easy: { sensible: 0.15 }, // 85% はでたらめ（random）、15% はふつう（normal）で選ぶ
+    easy: { sensible: 0.05, poor: 0.65 }, // 5% はふつう、65% は札の少ない列から出してすぐ止める、残りはでたらめ
     normal: { kind: 'normal' },
     strong: { kind: 'strong' },
     random: { kind: 'random' } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
@@ -32,8 +32,13 @@ export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つ�
 // 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）
 export const normalizeLevel = createNormalizeLevel();
 
-// やさしいは、1手ごとに「でたらめ」か「ふつう」かを引く
-const resolve = (profile, random) => (profile.sensible === undefined ? profile : random() < profile.sensible ? PROFILES.normal : PROFILES.random);
+// やさしいは、1手ごとに「ふつう」「へたな手」「でたらめ」のどれかを引く
+function resolve(profile, random) {
+    if (profile.sensible === undefined) return profile;
+    const r = random();
+    if (r < profile.sensible) return PROFILES.normal;
+    return r < profile.sensible + profile.poor ? { kind: 'poor', poor: true } : PROFILES.random;
+}
 
 // 今動かす CPU の席
 export function cpuActors(game) {
@@ -140,12 +145,21 @@ function decideRandom(view, legal, random) {
     return { type: 'play', col: move.col, pile: move.pile };
 }
 
+// やさしいのへたな手：1枚出したら止める。出す列は、札のいちばん少ない列（次の札が表にならない）
+function decidePoor(view, legal) {
+    if (view.played > 0) return { type: 'endTurn' };
+    const count = (move) => view.players[view.you].cols[move.col].count;
+    const move = legal.reduce((best, m) => (count(m) < count(best) ? m : best));
+    return { type: 'play', col: move.col, pile: move.pile };
+}
+
 // ビューだけから、手番の席の次の1手を決める
 export function decide(view, random, profile = PROFILES.normal) {
     const legal = view.playable;
     if (legal.length === 0) return { type: view.played > 0 ? 'endTurn' : 'pass' };
     const chosen = resolve(profile, random);
     if (chosen.kind === 'strong') return decideStrong(view, legal, random);
+    if (chosen.kind === 'poor') return decidePoor(view, legal);
     if (chosen.kind === 'normal') return decideNormal(view, legal, random);
     return decideRandom(view, legal, random);
 }
