@@ -3,8 +3,6 @@
  * 答え（隠した並び）と、嘘の回・本当の数は、出題した人と、その回が終わったあとの全員にだけ見せる。シードは入れない
  */
 
-import { configOf } from './game.js';
-
 const legView = (leg, game, seat, ended) => {
     // 出題した人本人か、その回が終わっていれば、答えと嘘を見せる
     const open = leg.done || ended || seat === leg.maker;
@@ -26,7 +24,8 @@ export function createGameView(game, seat) {
         mode: game.mode,
         level: game.level,
         lie: game.lie,
-        config: { ...configOf(game.level) },
+        config: { ...game.config },
+        custom: { ...game.custom },
         viewer: seat,
         players: game.players.map(player => ({ name: player.name })),
         phase: game.phase,

@@ -51,7 +51,7 @@
                 <p class="logo-sub">隠された並びを推理して当てる</p>
             </div>
             <div class="title-right">
-            <div class="settings">
+            <div class="settings setup">
                 <div class="setting">
                     <span class="setting-label">人数</span>
                     <div class="segment" id="mode-select">
@@ -74,6 +74,28 @@
                         <button type="button" data-value="on">1回だけ嘘</button>
                     </div>
                 </div>
+                <details class="more-settings">
+                    <summary>くわしい設定<span class="more-note"></span></summary>
+                    <div class="more-body">
+                        <div class="setting">
+                            <span class="setting-label">個数</span>
+                            <div class="segment" id="length-select" data-default="標準" data-name="個数">
+                                <button type="button" data-value="0">標準</button>
+                                <button type="button" data-value="3">3</button>
+                                <button type="button" data-value="4">4</button>
+                                <button type="button" data-value="5">5</button>
+                            </div>
+                        </div>
+                        <div class="setting">
+                            <span class="setting-label">同じ色</span>
+                            <div class="segment" id="repeat-select" data-default="標準" data-name="同じ色">
+                                <button type="button" data-value="auto">標準</button>
+                                <button type="button" data-value="on">あり</button>
+                                <button type="button" data-value="off">なし</button>
+                            </div>
+                        </div>
+                    </div>
+                </details>
                 <p id="level-desc" class="level-desc" aria-live="polite"></p>
             </div>
             <div class="title-buttons">
@@ -144,7 +166,7 @@
                 <div data-pic="hit"></div>
                 <p><b>ブロー</b>は、色は答えにあるものの、位置が違う駒の数です。</p>
                 <div data-pic="blow"></div>
-                <p>同じ色を重ねられるときも、数えるのは答えにある数までです。</p>
+                <p>同じ色を重ねられるときも、数えるのは答えにある数までです。たとえば答えが「赤・赤・青・緑」で「赤・青・赤・赤」を出すと、<b>ヒット1</b>（1番目の赤）・<b>ブロー2</b>（青と、赤1つ）です。3・4番目の赤のうち数えるのは、答えに残っている赤1つだけです。</p>
                 <div data-pic="repeat"></div>
                 <h3>操作</h3>
                 <p>下の色を押すと、枠に入ります。枠を押すと、その色を外せます。枠がそろったら「決定」を押します。</p>
@@ -152,7 +174,7 @@
                 <p>メモを入れると、色ごとに「使わない（✕）」「使う（○）」の印を付けられます。ヒントを押すと、これまでのヒントと矛盾しない並びを、1つ示します。</p>
                 <div data-pic="memo"></div>
                 <h3>難しさ</h3>
-                <p>色の数・並びの長さ・同じ色を重ねられるか・回数が変わります。</p>
+                <p>色の数・並びの長さ・同じ色を重ねられるか・回数が変わります。「くわしい設定」で、個数（3・4・5）と同じ色（あり・なし）を変えられます（色の数と回数は難しさのままです）。</p>
                 <div data-pic="levels"></div>
                 <h3>ふたり</h3>
                 <p>1人が並びを決めて出題し、もう1人が当てます。出題と回答を交代して2回行い、当てるまでの回数が少ない人の勝ちです。1台で交代するときは、出題の前に画面を隠します。オンラインでも同じように遊べます。「もう一度」は、今の対局と同じ人数・難しさで始めます。</p>
@@ -193,5 +215,6 @@
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
     <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+    <script type="module" src="./js/more-settings.js"></script>
 </body>
 </html>
