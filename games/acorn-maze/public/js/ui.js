@@ -1,0 +1,113 @@
+/**
+ * どんぐりの小道の画面：指でなぞる・十字ボタンの操作と、盤の描画
+ */
+
+import { STAGES, createGame, applyCommand, restore } from './game.js';
+import { createSeed } from './random.js';
+import Shell, { $ } from './shell.js';
+import { drawField, WIDTH, HEIGHT } from './render.js';
+import { load } from './storage.js';
+import { formatScore } from './stats.js';
+import { music } from './music.js';
+
+const SWIPE = 14;
+
+export default class UI extends Shell {
+    constructor() {
+        super(WIDTH, HEIGHT);
+        this.counts = true;
+        document.querySelectorAll('.pad-btn').forEach(button => button.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            this.turn(['up', 'right', 'down', 'left'].indexOf(button.dataset.dir));
+        }));
+    }
+
+    savedGame() { return restore(load('save')); }
+    resumeLabel(saved) { return `続きから（${saved.stage} 面）`; }
+    newGame() { return createGame(createSeed(), this.level); }
+
+    turn(dir) {
+        if (this.playing()) applyCommand(this.state, { type: 'turn', dir });
+    }
+
+    onMove(event) {
+        const dx = event.clientX - this.drag.x;
+        const dy = event.clientY - this.drag.y;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE) return;
+        this.turn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0));
+        this.drag.x = event.clientX;
+        this.drag.y = event.clientY;
+    }
+
+    afterStep() {
+        if (this.state.frame % 300 === 0) this.persist();
+    }
+
+    draw(ctx, state) {
+        let banner = '';
+        if (this.countLeft > 0) banner = String(Math.ceil(this.countLeft));
+        else if (state.phase === 'play' && state.ready > 0) banner = `${state.stage} 面`;
+        drawField(ctx, state, { banner });
+    }
+
+    updateHud() {
+        const state = this.state;
+        if (!state) return;
+        this.setText('score', formatScore(state.score));
+        this.setText('stage', `${state.stage} 面`);
+        this.setText('left', `残り ${state.left}`);
+        this.setText('lives', `りす ${state.lives}`);
+    }
+
+    result(state) {
+        return {
+            title: state.phase === 'clear' ? '全部の面をクリア！' : 'つかまってしまった',
+            rows: [['着いた面', `${state.stage} / ${STAGES}`], ['残りのりす', `${state.lives}`]]
+        };
+    }
+
+    onEvent(event) {
+        switch (event.type) {
+            case 'acorn':
+                music.play('select', { volume: 0.35 });
+                break;
+            case 'mushroom':
+                music.play('gain');
+                this.toast('追っ手がねむった');
+                this.addLog('きのこで追っ手がねむった');
+                break;
+            case 'send':
+                music.play('capture');
+                this.addLog('ねむった追っ手を巣へ帰した');
+                break;
+            case 'caught':
+                music.play('pay');
+                this.addLog('つかまった');
+                break;
+            case 'stage':
+                music.play('turn');
+                this.addLog(`${event.stage} 面に入った`);
+                this.persist();
+                break;
+            default:
+        }
+    }
+
+    drawTitleArt() {
+        const canvas = $('title-art');
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        const [width, height] = [240, 150];
+        canvas.width = width * ratio;
+        canvas.height = height * ratio;
+        canvas.style.width = `${width}px`;
+        canvas.style.height = `${height}px`;
+        const k = ratio * width / WIDTH;
+        ctx.setTransform(k, 0, 0, k, 0, -40 * k);
+        const state = createGame(5);
+        state.chasers.forEach((c, i) => Object.assign(c, { x: [3, 9, 7][i], y: [5, 3, 7][i], wait: 0 }));
+        Object.assign(state.player, { x: 5, y: 5, face: 1 });
+        drawField(ctx, state);
+    }
+}
