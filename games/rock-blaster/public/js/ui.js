@@ -1,0 +1,161 @@
+/**
+ * 岩くだき宇宙船の画面：指を置いてずらす操作と、撃つボタン（別々の指で同時に押せる）
+ */
+
+import * as rules from './game.js';
+import Shell, { $, fitCanvas, boardContext, artContext } from './shell.js';
+import { drawField } from './render.js';
+import { music } from './music.js';
+
+const AIM = 12;         // ここから向きが変わる（画面の px）
+const THRUST = 36;      // ここから進む
+
+export default class UI extends Shell {
+    constructor() {
+        super(rules);
+        this.counts = true;
+        this.canvas = $('board');
+        this.effects = [];
+        this.stick = null;
+        this.firing = null;
+        this.bind();
+        this.bindControls();
+    }
+
+    bindControls() {
+        const field = $('field');
+        const fire = $('fire');
+        field.addEventListener('pointerdown', (e) => {
+            if (e.button > 0 || this.stick || !this.playing()) return;
+            e.preventDefault();
+            try { field.setPointerCapture(e.pointerId); } catch { /* 取れなくても遊べる */ }
+            this.stick = { id: e.pointerId, cx: e.clientX, cy: e.clientY, dx: 0, dy: 0 };
+        });
+        field.addEventListener('pointermove', (e) => {
+            if (this.stick?.id !== e.pointerId) return;
+            const dx = e.clientX - this.stick.cx;
+            const dy = e.clientY - this.stick.cy;
+            const length = Math.hypot(dx, dy);
+            const k = length > 48 ? 48 / length : 1;
+            Object.assign(this.stick, { dx: dx * k, dy: dy * k });
+            this.send();
+        });
+        const lift = (e) => {
+            if (this.stick?.id !== e.pointerId) return;
+            this.stick = null;
+            this.send();
+        };
+        field.addEventListener('pointerup', lift);
+        field.addEventListener('pointercancel', lift);
+
+        fire.addEventListener('pointerdown', (e) => {
+            if (e.button > 0 || !this.playing()) return;
+            e.preventDefault();
+            try { fire.setPointerCapture(e.pointerId); } catch { /* 取れなくても遊べる */ }
+            this.firing = e.pointerId;
+            this.send();
+        });
+        const stop = (e) => {
+            if (this.firing !== e.pointerId) return;
+            this.firing = null;
+            this.send();
+        };
+        fire.addEventListener('pointerup', stop);
+        fire.addEventListener('pointercancel', stop);
+    }
+
+    send() {
+        if (!this.state) return;
+        const stick = this.stick;
+        const length = stick ? Math.hypot(stick.dx, stick.dy) : 0;
+        const dir = length < AIM ? -1 : (Math.round(Math.atan2(stick.dy, stick.dx) / (Math.PI * 2) * rules.DIRS) + rules.DIRS) % rules.DIRS;
+        const power = dir < 0 ? 0 : length < THRUST ? 1 : 2;
+        rules.applyCommand(this.state, { type: 'input', dir, power, fire: this.firing !== null });
+        $('fire').classList.toggle('on', this.firing !== null);
+    }
+
+    release() {
+        this.stick = null;
+        this.firing = null;
+        this.send();
+    }
+
+    entered() {
+        this.effects = [];
+    }
+
+    tick() {
+        rules.step(this.state, (e) => this.onEvent(e));
+        for (const e of this.effects) e.age++;
+        this.effects = this.effects.filter(e => e.age < 20);
+        if (this.state.frame % (rules.FPS * 2) === 0) this.persist();
+    }
+
+    onEvent(event) {
+        switch (event.type) {
+            case 'shot': music.play('select', { volume: 0.35 }); break;
+            case 'break':
+                if (!this.reduceMotion.matches) this.effects.push({ x: event.x, y: event.y, age: 0, size: event.size * 0.9 });
+                music.play('capture', { volume: 0.6 });
+                break;
+            case 'hurt':
+                music.play('error');
+                this.toast(`ぶつかった！ 残り ${this.state.lives}`);
+                this.addLog('岩にぶつかった');
+                break;
+            case 'wave':
+                this.toast(`第 ${event.wave} 波`);
+                this.addLog(`第 ${event.wave} 波が来た`);
+                break;
+            default:
+        }
+    }
+
+    resize() {
+        if ($('screen-game').hidden) return;
+        this.scale = fitCanvas(this.canvas, $('field'), rules.W, rules.H);
+        this.render();
+    }
+
+    render() {
+        const ctx = this.state && boardContext(this.canvas, rules.W);
+        if (!ctx) return;
+        let stick = null;
+        if (this.stick && this.scale) {
+            const rect = this.canvas.getBoundingClientRect();
+            const s = this.scale;
+            stick = { x: (this.stick.cx - rect.left) / s, y: (this.stick.cy - rect.top) / s, dx: this.stick.dx / s, dy: this.stick.dy / s };
+        }
+        drawField(ctx, this.state, { effects: this.effects, stick, blink: !this.reduceMotion.matches });
+    }
+
+    updateHud() {
+        const state = this.state;
+        if (!state) return;
+        this.setText('score', `${state.score} 点`);
+        this.setText('status', `第 ${Math.max(1, state.wave)} 波／${rules.WAVES}・残り ${state.lives}`);
+    }
+
+    result(state) {
+        return {
+            title: state.cleared ? '全部の波を突破！' : '船がこわれました',
+            main: `${state.score} 点`,
+            rows: [['届いた波', `${state.wave} / ${rules.WAVES}`], ['残りの命', `${state.lives}`]]
+        };
+    }
+
+    drawTitleArt() {
+        const ctx = artContext($('title-art'), rules.W, 220);
+        if (!ctx) return;
+        const state = rules.createGame({ seed: 5 });
+        rules.step(state);
+        state.ship = { x: 180, y: 110, angle: -0.6, safe: 0 };
+        state.rocks = state.rocks.slice(0, 3).map((r, i) => ({ ...r, size: 3 - i, x: [70, 290, 230][i], y: [70, 70, 180][i] }));
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, rules.W, 220);
+        ctx.clip();
+        drawField(ctx, state);
+        ctx.restore();
+    }
+}

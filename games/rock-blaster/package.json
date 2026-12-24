@@ -1,0 +1,38 @@
+{
+    "name": "rock-blaster",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "test": "vitest run",
+        "test:watch": "vitest"
+    },
+    "portal": {
+        "original": "Rock Blaster",
+        "aliases": [
+            "いわくだき",
+            "隕石",
+            "シューティング",
+            "宇宙"
+        ],
+        "genres": [
+            "リアルタイム"
+        ],
+        "players": [
+            1
+        ],
+        "minutes": [
+            2,
+            6
+        ],
+        "weight": 2
+    },
+    "standards": {
+        "skip": {
+            "online": "1人で遊ぶゲームで、オンライン対戦は作らない",
+            "game-definition": "オンライン対戦を持たない",
+            "undo": "時間とともに進む遊びで、戻すと勝負にならない",
+            "hint": "動き続ける遊びで、おすすめの手を出す場面がない",
+            "cpu": "1人で遊ぶゲームで、対戦相手の CPU はいない"
+        }
+    }
+}
