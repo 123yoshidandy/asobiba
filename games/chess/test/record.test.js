@@ -24,7 +24,9 @@ describe('結果の窓が出る前に離れたときの、勝敗の記録', () =
             controller: { isOnline, humanSeats: [0], game: { options: { startedAt: 7 } }, stop: () => {} },
             view: { over, result: over ? { winner: 0, reason: 'checkmate' } : null },
             resultTimer: null,
-            review: { reset: () => {} }
+            review: { reset: () => {} },
+            turning: { reset: () => {} },
+            feed: { reset: () => {} }
         });
         return ui;
     };
