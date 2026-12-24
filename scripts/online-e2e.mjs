@@ -121,7 +121,7 @@ const COLLECT_ERRORS = 'window.__errs=[];addEventListener("error",e=>__errs.push
     + 'addEventListener("unhandledrejection",e=>__errs.push(String(e.reason&&e.reason.message||e.reason)));';
 const READY = 'window.__app && window.__app.online';
 // 盤面が描かれているか：文字が20字より多いか、見えている SVG の図形・canvas があるか（盤面を SVG だけで描くゲームもある）
-const BOARD_DRAWN = `(() => {
+export const BOARD_DRAWN = `(() => {
     if (document.body.innerText.length > 20) return true;
     const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
     return [...document.querySelectorAll('svg *, canvas')].some((el) => el.tagName !== 'defs' && !el.closest('defs, symbol') && visible(el));
