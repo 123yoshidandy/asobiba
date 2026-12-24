@@ -593,7 +593,7 @@ export default class UI {
     // おすすめの線を光らせる（取れる四角があれば、その線。ふつうは、安全な線か、渡すなら小さいほう）
     showHint() {
         if (!this.myTurn) return;
-        this.controller.requestHint((command) => this.applyHint(command));
+        this.controller.requestHint?.((command) => this.applyHint(command));
     }
 
     // 裏で読んだおすすめの手を出す
