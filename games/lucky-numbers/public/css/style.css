@@ -1375,3 +1375,7 @@ button.link {
 
 /* 要望・不具合のリンクも、隣のボタンと同じ色にする（指定がないと、リンクの既定の青になる） */
 .feedback-link { color: var(--green-dark); }
+
+/* 押す範囲を、見た目を変えずに広げる */
+.level-row .segmented button { position: relative; }
+.level-row .segmented button::after { content: ''; position: absolute; inset: -6px 0; }

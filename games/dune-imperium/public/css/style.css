@@ -550,3 +550,6 @@ ul.plain { margin: 0; padding-left: 4px; list-style: none; font-size: 13px; line
 #result .buttons .btn { flex: 1 1 0; min-width: 0; padding-left: 4px; padding-right: 4px; white-space: nowrap; }
 .end-actions { display: flex; flex: none; grid-column: 1 / -1; justify-content: center; align-items: center; gap: 10px; margin: 0 auto; }
 .end-actions .btn { flex: none; width: auto; margin: 0; white-space: nowrap; }
+
+/* 薄い文字を読めるようにする */
+.ic-spice, .ic-guild { color: #241400; }

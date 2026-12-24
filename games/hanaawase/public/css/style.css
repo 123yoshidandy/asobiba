@@ -472,3 +472,6 @@ dialog h2:focus-visible { outline: none; }
 #result .buttons .btn { flex: 1 1 0; min-width: 0; padding-left: 4px; padding-right: 4px; white-space: nowrap; }
 .end-actions { display: flex; flex: none; grid-column: 1 / -1; justify-content: center; align-items: center; gap: 10px; margin: 0 auto; }
 .end-actions .btn { flex: none; width: auto; margin: 0; white-space: nowrap; }
+
+/* 役の行は、上の取った札の帯（同じ操作）と枠の下の余白まで当たる範囲にする。行の高さは変えない */
+.side .y-line { height: 36px; padding-top: 13px; padding-bottom: 5px; margin: -13px 0 -5px; }

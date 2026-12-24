@@ -2807,3 +2807,12 @@ button.primary.online {
 #screen-title .title-buttons { grid-template-columns: 1fr 1fr; }
 #screen-title .title-buttons #start-game-btn { grid-column: 1 / -1; grid-row: 1; justify-self: center; }
 #screen-title .title-buttons:not(.has-resume) #online-btn { grid-column: 1 / -1; }
+
+/* 押す範囲を、見た目を変えずに広げる */
+#topbar .icon-btn { position: relative; }
+#topbar .icon-btn::after { content: ''; position: absolute; inset: -4px -1.5px; }
+#game-log summary { position: relative; }
+#game-log summary::before { content: ''; position: absolute; inset: -9px 0; }
+
+/* 薄い文字を読めるようにする */
+.treasure-card .card-head .card-title { color: #2a1c00; }

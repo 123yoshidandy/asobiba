@@ -307,3 +307,10 @@ dialog h2:focus-visible { outline: none; }
     .bar { gap: 3px; }
     .bar .icon-btn { width: 30px; padding: 0; }
 }
+
+/* 押す範囲を、見た目を変えずに広げる */
+.bar .icon-btn { position: relative; }
+.bar .icon-btn::after { content: ''; position: absolute; inset: -2px -1.5px; }
+
+/* 薄い文字を読めるようにする */
+.card .cname { text-shadow: 0 0 2px rgba(0, 0, 0, .9), 0 0 2px rgba(0, 0, 0, .9), 0 0 1px #000; }

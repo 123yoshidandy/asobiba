@@ -397,3 +397,6 @@ dialog h2:focus-visible { outline: none; }
 
 /* 要望・不具合のリンクも、隣のボタンと同じ色にする（指定がないと、リンクの既定の青になる） */
 .feedback-link { color: inherit; }
+
+/* 薄い文字を読めるようにする */
+.res-chip i[style*="color:#fff"] { text-shadow: 0 0 2px rgba(0, 0, 0, .9), 0 0 2px rgba(0, 0, 0, .9), 0 0 1px #000; }

@@ -389,3 +389,7 @@ dialog h2:focus-visible { outline: none; }
 
 /* 最後の結果は3つのボタン。375 幅でも1行に収める */
 #result .btn { min-width: 0; padding-left: 14px; padding-right: 14px; white-space: nowrap; }
+
+/* 押す範囲を、見た目を変えずに広げる */
+.herd { position: relative; }
+.herd::after { content: ''; position: absolute; inset: -3px 0; }

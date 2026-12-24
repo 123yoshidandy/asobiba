@@ -439,3 +439,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 
 /* 要望・不具合のリンクも、隣のボタンと同じ色にする（指定がないと、リンクの既定の青になる） */
 .feedback-link { color: inherit; }
+
+/* 押す範囲を、見た目を変えずに広げる */
+.hud-tr .icon-btn { position: relative; }
+.hud-tr .icon-btn::after { content: ''; position: absolute; inset: -4px -2.5px; }
+.deck-btn { position: relative; }
+.deck-btn::after { content: ''; position: absolute; inset: -5px 0; }

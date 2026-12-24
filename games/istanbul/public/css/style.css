@@ -541,3 +541,12 @@ dialog .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 
     .status { flex-direction: column; align-items: center; gap: 0; font-size: 12px; line-height: 1.25; }
     .status .sep { display: none; }
 }
+
+/* 押す範囲を、見た目を変えずに広げる */
+.hand-card { position: relative; }
+.hand-card::after { content: ''; position: absolute; inset: -6px 0; }
+/* 横に流す手札は上下が切れるので、余白を足して打ち消す */
+.hand { padding-block: 6px; margin-block: -6px; }
+
+/* 薄い文字を読めるようにする */
+.g-num { text-shadow: 0 0 2px rgba(0, 0, 0, .9), 0 0 2px rgba(0, 0, 0, .9), 0 0 1px #000; }

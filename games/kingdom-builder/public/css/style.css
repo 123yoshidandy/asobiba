@@ -284,3 +284,7 @@ dialog h2:focus-visible { outline: none; }
     .status .what small { margin-left: 2px; font-size: 11px; }
     .status .final { margin-left: 0; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; font-size: 10px; }
 }
+
+/* 押す範囲を、見た目を変えずに広げる */
+#cards { position: relative; }
+#cards::after { content: ''; position: absolute; inset: -3px 0; }

@@ -551,3 +551,7 @@ dialog h2:focus-visible { outline: none; }
     .topbar .icon-btn { width: 32px; }
     .status { gap: 5px; font-size: 13px; }
 }
+
+/* 押す範囲を、見た目を変えずに広げる */
+.tab { position: relative; }
+.tab::after { content: ''; position: absolute; inset: -4px -1px; }

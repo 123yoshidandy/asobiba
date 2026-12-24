@@ -522,3 +522,9 @@ dialog h2:focus-visible { outline: none; }
     .topbar .icon-btn { width: 31px; padding: 0; }
     .round-info { padding: 4px; }
 }
+
+/* 押す範囲を、見た目を変えずに広げる */
+.topbar .icon-btn { position: relative; }
+.topbar .icon-btn::after { content: ''; position: absolute; inset: 0 -1.5px; }
+.sort-btn { position: relative; }
+.sort-btn::after { content: ''; position: absolute; inset: -6px -4px; }
