@@ -93,7 +93,7 @@ export function decide(view, level = 'normal', { slip = true } = {}) {
         const choice = chooseMove(board, view.size, view.toPlay, { level, maxMs, field: view.field, slip });
         if (choice && choice.sq !== gone) return { type: 'move', sq: choice.sq };
     }
-    const choice = chooseMove(view.board, view.size, view.toPlay, { level, maxMs, field: view.field, slip });
+    const choice = chooseMove(view.board, view.size, view.toPlay, { level, maxMs, field: view.field, slip, renju: view.variant === 'renju' });
     return choice ? { type: 'move', sq: choice.sq } : null;
 }
 

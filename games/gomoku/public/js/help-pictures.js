@@ -18,6 +18,7 @@ function mini(rows, size = 22) {
         const cx = x + 0.5, cy = y + 0.5;
         const stone = (color, extra = '') => `<use href="#s-${color}" x="${x + 0.06}" y="${y + 0.06}" width="0.88" height="0.88"${extra}/>`;
         const ring = `<circle cx="${cx}" cy="${cy}" r="0.2" fill="none" stroke="var(--gold-light)" stroke-width="0.08"/>`;
+        if (ch === 'N') return `<path d="M${cx - 0.24} ${cy - 0.24}l.48 .48M${cx + 0.24} ${cy - 0.24}l-.48 .48" stroke="#7a1f14" stroke-width="0.13" fill="none"/>`;
         if (ch === 'X') return stone('black');
         if (ch === 'O') return stone('white');
         if (ch === 'A') return stone('black') + ring;
@@ -33,6 +34,12 @@ const panel = (body) => `<div class="pic-panel">${body}</div>`;
 const caption = (rows) => `<div class="pic-cap">${rows.map(row => `<div>${row}</div>`).join('')}</div>`;
 
 const SCENES = {
+    // 連珠：黒がここに打つと三々
+    renju: () => `<div class="pic">${panel(mini(['.....', '..X..', '.XNX.', '..X..', '.....']))}${caption([
+        '✕の点に黒が打つと、<b>活三が2つ</b>同時にできる',
+        '三々は黒の禁じ手（打てない）'
+    ])}</div>`,
+
     // 5つ並べたら勝ち（横・斜め）
     win: () => `<div class="pic">${panel(`${mini(['X....', '.X...', '..X..', '...X.', '....X'])}${mini(['......', 'XXXXX.', '.OOOO.'])}`)}${caption([
         '縦・横・斜めに<b>5つ以上</b>で勝ち'
