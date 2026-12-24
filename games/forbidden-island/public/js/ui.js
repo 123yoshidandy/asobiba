@@ -236,12 +236,16 @@ export default class UI {
         this.guardKey = '';
         this.discardKey = '';
         this.hint = null;
+        // 先に消す。残っていると、下の setPick が前の対局を描き直し、知らせの番号や知らせが戻る
+        this.view = null;
+        clearTimeout(this.newsTimer);
+        $('news').classList.remove('show');
+        $('island').innerHTML = ''; // 前の対局の駒の位置から滑って動かないように
         this.closeSheet();
         this.setPick(null);
         this.controller = controller;
         $('screen-title').hidden = true;
         $('screen-game').hidden = false;
-        this.view = null;
         this.update();
     }
 
