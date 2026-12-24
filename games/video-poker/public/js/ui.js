@@ -303,7 +303,7 @@ export default class UI {
             // 保存が壊れていたら、同じ配札の最初から
             game = createGame(session.opts);
         }
-        this.session = { ...session, done: game.phase === 'over' };
+        this.session = { ...session, done: false };
         this.game = game;
         this.locked = false;
         this.reveal = null;
@@ -313,7 +313,8 @@ export default class UI {
         this.message = '';
         this.renderPayView();
         this.render({ instant: true });
-        if (game.phase === 'over') this.showResultFromGame();
+        // 終わった局面のまま保存が残っていたら、ここで結果を付ける
+        if (game.phase === 'over') this.finish();
         else this.persist();
     }
 
@@ -530,12 +531,15 @@ export default class UI {
         const event = result.events.find(e => e.type === 'double');
         this.reveal = { cards: event.cards, pick, result: event.result, pending: event.result === 'win' ? before * 2 : event.result === 'lose' ? 0 : before, shown: false };
         this.locked = true;
+        if (game.phase === 'over' && !this.isOnline) this.record(); // めくる間にホームに戻る・読み込み直すと finish まで来ないので、先に記録する
         music.play(event.result === 'win' ? 'gain' : event.result === 'lose' ? 'pay' : 'notify');
         this.render({ instant: true });
         await wait(Motion.enabled() ? REVEAL_MS : 700);
+        if (this.game !== game) return; // 待つ間に、別のゲームを始めた
         this.reveal = null;
         this.locked = false;
         this.render({ instant: true });
+        if (this.els.game.hidden) return; // 待つ間に、ホームに戻った
         if (game.phase === 'ready' || game.phase === 'over') this.afterHand();
     }
 
@@ -582,14 +586,26 @@ export default class UI {
     finish() {
         const s = this.session;
         const game = this.game;
-        if (s.done) return;
-        s.done = true;
         // オンライン：結果は対戦の終わりに順位の窓で出す（記録・成績には数えない）
         if (s.online) {
+            if (s.done) return;
+            s.done = true;
             music.play(game.won ? 'win' : 'lose');
             this.render({ instant: true });
             return;
         }
+        const best = this.record();
+        music.play(game.won ? 'win' : 'lose');
+        this.render({ instant: true });
+        this.cancelResult = Motion.afterIdle(() => this.showResultFromGame(best), 800);
+    }
+
+    // 終わったゲームの結果を、記録と保存に付ける（1回だけ。2回目は同じ結果を返す）
+    record() {
+        const s = this.session;
+        const game = this.game;
+        if (s.best) return s.best;
+        s.done = true;
         const last = game.credits;
         let best = {};
         if (s.mode === 'daily') {
@@ -602,9 +618,8 @@ export default class UI {
             recordResult({ game: GAME, id: `${GAME}-${s.opts.seed}-${game.rounds}`, outcome: game.won ? 'win' : last < START_CREDITS ? 'loss' : 'draw' });
         }
         save('stats', this.stats);
-        music.play(game.won ? 'win' : 'lose');
-        this.render({ instant: true });
-        this.cancelResult = Motion.afterIdle(() => this.showResultFromGame(best), 800);
+        s.best = best;
+        return best;
     }
 
     showResultFromGame(best = {}) {
