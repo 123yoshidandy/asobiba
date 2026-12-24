@@ -421,6 +421,8 @@ dialog h2:focus-visible { outline: none; }
 .hp-row { display: flex; justify-content: center; gap: 8px; margin: 4px 0; }
 .hp-card { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; font-weight: 800; }
 .hp-card .card { --cw: 48px; --ch: 67px; }
+/* 遊び方の図は札が小さいので、点の字は大きさを固定して読めるようにする */
+.hp-card .val { right: 2px; bottom: 2px; padding: 0 2px; font-size: 11px; }
 .hp-note { text-align: center; font-size: 12.5px; }
 @media (orientation: landscape) and (max-height: 520px) {
     #app { max-width: 900px; }
