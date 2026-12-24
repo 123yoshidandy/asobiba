@@ -118,6 +118,7 @@ export default class LocalGameController {
             const me = this.game.results()[this.humanSeat];
             const record = addRecord({
                 score: me.total,
+                rounds: this.game.options.rounds,
                 opponents: this.game.players.length - 1,
                 level: this.level,
                 won: this.game.winners.includes(this.humanSeat)
