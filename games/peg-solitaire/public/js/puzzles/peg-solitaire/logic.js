@@ -10,6 +10,7 @@
  *   形：'tri5'・'tri6'（三角の盤。1辺 5・6 穴。行 r の列は 0〜r で、横・左の列にそって・右の辺にそっての6方向に飛ぶ）・'square'（6×6 の四角）
  *
  * 問題：{ board: 上のどれか, pegs: [穴の番号 …] }（はじめに駒が入っている穴。小さい順。答えは入れない）
+ *   盤の種類「印」（goal）だけは goal（穴の番号）が付き、最後の1個をその穴に残さないとクリアにならない
  * 状態：{ moves: [[from, to] …] }（これまでの手。駒の位置は問題に手を順に当てて求める＝状態と盤が食い違わない）
  * 入力：{ from, to }（from の駒が、間の駒を飛び越して to に入る）か、{ back: true }（直前の手を取り消す。ヒントが、行き止まりから戻すのに使う）
  *
@@ -84,6 +85,7 @@ export const isHole = (board, cell) => Number.isInteger(cell) && cell >= 0 && ce
 export function validPuzzle(puzzle) {
     if (!puzzle || !BOARD_IDS.includes(puzzle.board) || !Array.isArray(puzzle.pegs)) return false;
     const info = boardInfo(puzzle.board);
+    if (puzzle.goal !== undefined && !(Number.isInteger(puzzle.goal) && info.has(puzzle.goal))) return false;
     return new Set(puzzle.pegs).size === puzzle.pegs.length && puzzle.pegs.every(cell => Number.isInteger(cell) && info.has(cell));
 }
 
@@ -157,41 +159,54 @@ export const NODE_BUDGET = 500000;
 // 手を並べる順：駒を盤の中央に寄せる手を先に試す（駒が散らばると行き止まりになりやすい）。距離の2乗で決める
 const weight = (cell, [r, c]) => (Math.floor(cell / COLS) - r) ** 2 + (cell % COLS - c) ** 2;
 const ORDERED = {};
-const orderedMoves = (board) => {
-    if (!ORDERED[board]) {
-        const { moves, middle } = boardInfo(board);
-        ORDERED[board] = moves
+const orderedMoves = (board, goal) => {
+    const key = goal === undefined ? board : `${board}@${goal}`;
+    if (!ORDERED[key]) {
+        const info = boardInfo(board);
+        const { moves } = info;
+        // 残す穴が決まっているときは、その穴に寄せる
+        const middle = goal === undefined ? info.middle : [Math.floor(goal / COLS), goal % COLS];
+        ORDERED[key] = moves
             .map((m, i) => ({ m, i, gain: weight(m.from, middle) + weight(m.over, middle) - weight(m.to, middle) }))
             .sort((a, b) => b.gain - a.gain || a.i - b.i)
             .map(entry => entry.m);
     }
-    return ORDERED[board];
+    return ORDERED[key];
 };
 
 // 見つけた手順を、途中の局面ごとに覚えておく（ヒントを当て続けても、探すのは最初の1回だけ。CPU が同じ問題を何度も解くときも速い）。
 // 途中の局面から探し直しても、先頭から探したときと同じ手順になる（深さ優先の順は同じで、行き止まりの記憶は解に関係しないため）
 const SOLVED_CACHE = new Map();
 const CACHE_LIMIT = 4000;
-const cacheKey = (board, lo, hi) => `${board}:${hi * 2 ** BIT_SPLIT + lo}`;
+const cacheKey = (board, lo, hi, goal) => `${board}${goal === undefined ? '' : `@${goal}`}:${hi * 2 ** BIT_SPLIT + lo}`;
 
-// 今の駒の位置から、1個にする手の列を探す（深さ優先。行き止まりの盤は覚えて、2度は調べない）。
+// 今の駒の位置から、1個にする手の列を探す（goal を渡すと、その穴に残る手順だけ）（深さ優先。行き止まりの盤は覚えて、2度は調べない）。
 //   { status: 'solved', path: [[from, to] …], nodes }   見つかった（すでに1個なら path は空）
 //   { status: 'dead', nodes }                           調べ尽くして、1個にできない
 //   { status: 'unknown', nodes }                        調べる数の上限（budget。既定は NODE_BUDGET）に届いた。1個にできるかは分からない
-export function solveFrom(board, pegs, { budget = NODE_BUDGET } = {}) {
+// goal があるときは、まず盤の中央に寄せる順で探し、分からなければ goal に寄せる順でも探す
+export function solveFrom(board, pegs, { budget = NODE_BUDGET, goal } = {}) {
+    const first = searchFrom(board, pegs, budget, goal, orderedMoves(board));
+    if (goal === undefined || first.status !== 'unknown') return first;
+    return searchFrom(board, pegs, budget, goal, orderedMoves(board, goal));
+}
+
+function searchFrom(board, pegs, budget, goal, moves) {
     const info = boardInfo(board);
-    const moves = orderedMoves(board);
     const [startLo, startHi] = toBits(info, pegs);
     const start = countPegs(pegs);
-    if (start === 1) return { status: 'solved', path: [], nodes: 0 };
-    const cached = SOLVED_CACHE.get(cacheKey(board, startLo, startHi));
+    if (start === 1) return goal === undefined || pegs[goal] ? { status: 'solved', path: [], nodes: 0 } : { status: 'dead', nodes: 0 };
+    const k = goal === undefined ? -1 : info.index.get(goal);
+    const goalLo = k >= 0 && k < BIT_SPLIT ? 1 << k : 0;
+    const goalHi = k >= BIT_SPLIT ? 1 << (k - BIT_SPLIT) : 0;
+    const cached = SOLVED_CACHE.get(cacheKey(board, startLo, startHi, goal));
     if (cached) return { status: 'solved', path: cached.map(move => move.slice()), nodes: 0 };
     const dead = new Set();
     const path = [];
     let nodes = 0;
     let exceeded = false;
     const search = (lo, hi, left) => {
-        if (left === 1) return true;
+        if (left === 1) return goal === undefined || (lo === goalLo && hi === goalHi);
         if (++nodes > budget) { exceeded = true; return false; }
         const key = hi * 2 ** BIT_SPLIT + lo;
         if (dead.has(key)) return false;
@@ -212,7 +227,7 @@ export function solveFrom(board, pegs, { budget = NODE_BUDGET } = {}) {
     let lo = startLo;
     let hi = startHi;
     path.forEach((m, i) => {
-        SOLVED_CACHE.set(cacheKey(board, lo, hi), found.slice(i));
+        SOLVED_CACHE.set(cacheKey(board, lo, hi, goal), found.slice(i));
         lo = (lo & ~m.needL) | m.toL;
         hi = (hi & ~m.needH) | m.toH;
     });
@@ -232,9 +247,9 @@ export const PLAN = {
 };
 
 // 盤の種類はシードの置き場で分ける。ふだんの乱数のシード（2^32 未満）はふつうの盤
-const VARIANT_BASE = { diagonal: 2 ** 40, shape: 2 ** 41 };
+const VARIANT_BASE = { diagonal: 2 ** 40, shape: 2 ** 41, goal: 2 ** 42 };
 export const variantSeed = (variant, seed) => (VARIANT_BASE[variant] ?? 0) + (seed >>> 0);
-export const variantOfSeed = (seed) => (Number(seed) >= VARIANT_BASE.shape ? 'shape' : Number(seed) >= VARIANT_BASE.diagonal ? 'diagonal' : 'standard');
+export const variantOfSeed = (seed) => (Number(seed) >= VARIANT_BASE.goal ? 'goal' : Number(seed) >= VARIANT_BASE.shape ? 'shape' : Number(seed) >= VARIANT_BASE.diagonal ? 'diagonal' : 'standard');
 
 // 空き穴は、1個にできて、ヒントが速く解けると確かめた穴だけ（test/variants.test.js で全部を解く）
 export const VARIANT_PLAN = {
@@ -250,17 +265,26 @@ export const VARIANT_PLAN = {
     }
 };
 
+// 盤の種類「印」の、ふつう・むずかしい。[はじめの空き穴, 残す穴] の組で、ヒントが速く解けると確かめたものだけ（test/variants.test.js で全部を解く）。
+// やさしいは、残す穴の1個から逆に飛んで作る
+export const GOAL_PLAN = {
+    easy: { board: 'english', reverse: 7 },
+    normal: { board: 'english', pairs: [[24, 24], [24, 27], [17, 14], [17, 20], [16, 16], [2, 23], [2, 44], [22, 4], [22, 25], [22, 46], [31, 28], [9, 30], [3, 27], [23, 44]] },
+    hard: { board: 'french', pairs: [[2, 22], [4, 2], [28, 14], [28, 38]] }
+};
+
 // 逆向きの手：to に駒があり、over と from が空いているとき、to の駒を from に戻し、over にも駒を戻す（飛ぶ手の逆）
 function reverseMoves(board, pegs) {
     return boardInfo(board).moves.filter(m => pegs[m.to] === 1 && pegs[m.over] === 0 && pegs[m.from] === 0);
 }
 
-function generateReverse(seed, boardId, count) {
+function generateReverse(seed, boardId, count, withGoal = false) {
     const info = boardInfo(boardId);
     const random = createRandom(seed);
     for (let attempt = 0; attempt < 200; attempt++) {
         const pegs = new Uint8Array(COLS * COLS);
-        pegs[info.cells[randomInt(random, info.cells.length)]] = 1;
+        const last = info.cells[randomInt(random, info.cells.length)];
+        pegs[last] = 1;
         let ok = true;
         for (let step = 0; step < count; step++) {
             const options = reverseMoves(boardId, pegs);
@@ -270,7 +294,7 @@ function generateReverse(seed, boardId, count) {
             pegs[m.over] = 1;
             pegs[m.from] = 1;
         }
-        if (ok) return { board: boardId, pegs: info.cells.filter(cell => pegs[cell]) };
+        if (ok) return { board: boardId, pegs: info.cells.filter(cell => pegs[cell]), ...(withGoal ? { goal: last } : {}) };
     }
     throw new Error('問題を作れませんでした');
 }
@@ -286,6 +310,12 @@ export function holeOf(puzzle) {
 }
 
 export function generate(seed, difficulty) {
+    if (variantOfSeed(seed) === 'goal') {
+        const plan = GOAL_PLAN[difficulty] ?? GOAL_PLAN.normal;
+        if (plan.reverse) return generateReverse(seed, plan.board, plan.reverse, true);
+        const [hole, goal] = plan.pairs[randomInt(createRandom(seed), plan.pairs.length)];
+        return { ...fullBoard(plan.board, hole), goal };
+    }
     const plans = VARIANT_PLAN[variantOfSeed(seed)] ?? PLAN;
     const plan = plans[difficulty] ?? plans.normal;
     if (plan.reverse) return generateReverse(seed, plan.board, plan.reverse);
