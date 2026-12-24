@@ -11,7 +11,7 @@ describe('進行', () => {
     it('交互に8個ずつ弾くと回が終わり、差だけが入り、先手が入れ替わる', () => {
         const game = newGame();
         const first = game.current;
-        for (let i = 0; i < DISCS_PER_PLAYER * 2; i++) expect(game.applyCommand(game.current, flick)).toBe(true);
+        for (let i = 0; i < DISCS_PER_PLAYER * 2; i++) expect(game.applyCommand(game.current, { ...flick, power: 0.36 })).toBe(true);   // 目標点に届かない強さ
         expect(game.state.history).toHaveLength(1);
         const { points, gain } = game.state.history[0];
         expect(gain).toEqual([Math.max(0, points[0] - points[1]), Math.max(0, points[1] - points[0])]);
