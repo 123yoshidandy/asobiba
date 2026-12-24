@@ -17,8 +17,8 @@ function playOut(seed, level, { max = 400 } = {}) {
 
 describe('オンライン（同じ盤を、先に開け切るのを競う）の定義', () => {
     it('ロビーの設定は難しさ・時間・CPU の強さ。知らない値は断る', () => {
-        expect(definition.settings.defaults()).toEqual({ level: 'beginner', minutes: 3, cpuLevel: 'normal' });
-        expect(definition.settings.validate({ level: 'expert', minutes: 10 }, definition.settings.defaults())).toEqual({ level: 'expert', minutes: 10, cpuLevel: 'normal' });
+        expect(definition.settings.defaults()).toEqual({ level: 'beginner', minutes: 3, torus: 'off', multi: 'off', cpuLevel: 'normal' });
+        expect(definition.settings.validate({ level: 'expert', minutes: 10 }, definition.settings.defaults())).toEqual({ level: 'expert', minutes: 10, torus: 'off', multi: 'off', cpuLevel: 'normal' });
         expect(() => definition.settings.validate({ level: 'hard' }, definition.settings.defaults())).toThrow(GameError);
         expect(() => definition.settings.validate({ minutes: 4 }, definition.settings.defaults())).toThrow(GameError);
     });

@@ -3,7 +3,8 @@
  *
  * stats：{
  *   free:  { beginner: { played, won, bestMs }, intermediate: { … }, expert: { … } }（難しさごと。ベストは最短のタイム）,
- *   daily: { 'YYYY-MM-DD:beginner': { ms } }（今日の問題。新しい日から DAILY_KEEP 日分）
+ *   daily: { 'YYYY-MM-DD:beginner': { ms } }（今日の問題。新しい日から DAILY_KEEP 日分）,
+ *   variant: { 'torus:beginner': { played, won, bestMs }, … }（変わった盤の記録。今までの盤の free とは分ける。遊んだものだけ）
  * }
  * 最短のタイムは、ヒントも「元に戻す」も使わずに解いたときだけ比べる
  */
@@ -14,7 +15,12 @@ import { LEVEL_IDS, normalizeLevel } from './game.js';
 export const DAILY_KEEP = 60;
 
 const emptyRow = () => ({ played: 0, won: 0, bestMs: null });
-export const emptyStats = () => ({ free: Object.fromEntries(LEVEL_IDS.map(level => [level, emptyRow()])), daily: {} });
+export const emptyStats = () => ({ free: Object.fromEntries(LEVEL_IDS.map(level => [level, emptyRow()])), daily: {}, variant: {} });
+
+// 難しさと盤の変え方（game.js の variantKey。今までの盤は ''）の記録
+export const statsRow = (stats, level, variant = '') => (variant
+    ? stats.variant[`${variant}:${normalizeLevel(level)}`] ?? emptyRow()
+    : stats.free[normalizeLevel(level)]);
 
 const count = (value) => (Number.isInteger(value) && value >= 0 ? value : 0);
 const best = (value) => (Number.isFinite(value) && value > 0 ? value : null);
@@ -28,6 +34,9 @@ export function normalizeStats(raw) {
         if (!row || typeof row !== 'object') continue;
         stats.free[level] = { played: count(row.played), won: count(row.won), bestMs: best(row.bestMs) };
     }
+    for (const [key, row] of Object.entries(raw.variant ?? {})) {
+        if (/^(torus|multi|torus\+multi):(beginner|intermediate|expert)$/.test(key) && row) stats.variant[key] = { played: count(row.played), won: count(row.won), bestMs: best(row.bestMs) };
+    }
     for (const [key, row] of Object.entries(raw.daily ?? {})) {
         if (/^\d{4}-\d{2}-\d{2}:(beginner|intermediate|expert)$/.test(key) && row && best(row.ms)) stats.daily[key] = { ms: row.ms };
     }
@@ -38,8 +47,9 @@ export function normalizeStats(raw) {
  * 1ゲームが終わった（won：解いたか。地雷を踏んだら false）
  * assisted：ヒントか「元に戻す」を使った。返り値：{ bestMs }（最短のタイムを更新したか）
  */
-export function recordGame(stats, level, { won, ms = 0, assisted = false }) {
-    const row = stats.free[normalizeLevel(level)];
+export function recordGame(stats, level, { won, ms = 0, assisted = false, variant = '' }) {
+    const row = statsRow(stats, level, variant);
+    if (variant) stats.variant[`${variant}:${normalizeLevel(level)}`] = row;
     row.played++;
     const updated = { bestMs: false };
     if (!won) return updated;

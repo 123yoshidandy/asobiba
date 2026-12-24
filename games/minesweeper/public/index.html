@@ -39,6 +39,13 @@
                     </div>
                 </div>
                 <p id="level-note" class="level-note"></p>
+                <div class="row"><span class="row-label">変わった盤</span>
+                    <div class="chips">
+                        <button type="button" id="torus" class="chip" aria-pressed="false">端がつながる</button>
+                        <button type="button" id="multi" class="chip" aria-pressed="false">地雷が複数</button>
+                    </div>
+                </div>
+                <p id="variant-note" class="level-note" hidden></p>
                 <div class="row"><span class="row-label">運に頼らず解ける盤だけ</span>
                     <button type="button" id="noguess" class="switch" role="switch" aria-checked="true" aria-label="運に頼らず解ける盤だけ"><span class="knob"></span></button>
                 </div>
@@ -152,6 +159,11 @@
             <p><strong>今日の問題</strong>は、日本時間の日付で決まる1日1つの盤（難しさごと）で、だれが開いても同じです。最初のマスは開いた状態で始まり、必ず運に頼らず解けます。</p>
             <h3>オンライン</h3>
             <p>「オンラインで遊ぶ」では、2〜4人が<strong>同じ盤</strong>で同時に遊び、<strong>先に地雷でないマスをすべて開けた人</strong>が勝ちです（開け切れなかったときは、開けたマスの多い順）。最初に開くマスは、全員同じです。地雷を踏むと、そこで終わりです。画面の上に、残り時間と全員の進みが出ます。ヒント・元に戻す・運に頼らず解ける盤の選択は使えません。</p>
+            <h3>変わった盤</h3>
+            <p>タイトル（オンラインは部屋の設定）で、次の2つを別々に選べます。初めはどちらも切です。</p>
+            <p><strong>端がつながる</strong>：左右の端どうし、上下の端どうしもとなりになります。どのマスも、まわりは8マスです。盤は点線の枠で囲みます。</p>
+            <p><strong>地雷が複数</strong>：1マスに地雷が<strong>最大3個</strong>入ります。数字は<strong>まわりの地雷の合計</strong>です。旗は押すたびに 1 → 2 → 3 → なし（はてなを入れていれば、3 の次は？）と変わります。まわりを一度に開くのは、旗の数の合計が数字と同じときです。地雷は1個でも開けると負けです。地雷の総数は、初級16・中級64・上級158です。</p>
+            <p>ヒントと「運に頼らず解ける盤だけ」は、どちらの盤でも使えます。記録は、盤の種類ごとに分けます。今日の問題は、いつもふつうの盤です。</p>
             <h3>ヒント・記録</h3>
             <p><strong>ヒント</strong>は、数字だけから確実に決まるマスを探して光らせ、根拠の数字を点線の枠で示して理由を伝えます。安全なマスを先に、なければ地雷のマスを伝えます。旗がまちがっていれば、そのことも伝えます。確実に決まるマスがなければ「運に頼る場面です」と伝えます。</p>
             <p>記録は、解くまでの<strong>タイム</strong>と、難しさごとの<strong>最短</strong>です。ヒントか元に戻すを使った回は、最短の記録の対象外です。</p>

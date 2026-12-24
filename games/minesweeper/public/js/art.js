@@ -1,8 +1,13 @@
 /**
  * 盤のマスの絵（SVG と HTML）
+ * 1マスに地雷が複数の盤は、旗と地雷に個数（2・3）の札を付ける
  * 旗・地雷・はてなは SVG。数字は文字（色だけに頼らないよう、数字そのものを出す）
  * 画面の盤（ui.js）と、遊び方の図（help-pictures.js）が、同じ部品を使う
  */
+
+import { flagValue, isFlag } from './game.js';
+
+const badge = (n) => (n > 1 ? `<b class="qty">${n}</b>` : '');
 
 export const FLAG_SVG = '<svg class="ico flag" viewBox="0 0 24 24" aria-hidden="true"><path class="pole" d="M7 3.5v17" /><path class="cloth" d="M7.6 4.2 18.6 8.4 7.6 12.8z"/><path class="base" d="M3.8 20.6h6.4"/></svg>';
 export const MINE_SVG = '<svg class="ico mine" viewBox="0 0 24 24" aria-hidden="true"><g class="spikes"><path d="M12 2.5v19M2.5 12h19M5.3 5.3l13.4 13.4M18.7 5.3 5.3 18.7"/></g><circle class="body" cx="12" cy="12" r="6.2"/><circle class="shine" cx="9.8" cy="9.8" r="1.7"/></svg>';
@@ -10,15 +15,16 @@ export const WRONG_SVG = '<svg class="ico wrong" viewBox="0 0 24 24" aria-hidden
 
 /**
  * マス1つの状態を表す1つの文字列（ui.js が、前と同じなら描き直さないために使う）と、中身の HTML
- * cell：{ open, n（となりの地雷の数）, mark（0・1・2）, mine（地雷か）, lost（負けた後の見え方か）, won, boom（踏んだマスか） }
+ * cell：{ open, n（となりの地雷の数）, mark（0〜4）, mine（地雷か）, count（そのマスの地雷の数。省くと地雷なら 1）, lost（負けた後の見え方か）, won, boom（踏んだマスか） }
  */
-export function cellView({ open, n, mark, mine, lost, won, boom }) {
-    if (boom) return { key: 'boom', cls: 'boom', html: MINE_SVG };
-    if (open) return n ? { key: `n${n}`, cls: `open n${n}`, html: String(n) } : { key: 'o', cls: 'open', html: '' };
-    if (lost && mine && mark !== 1) return { key: 'mine', cls: 'revealed', html: MINE_SVG };
-    if (lost && !mine && mark === 1) return { key: 'wrong', cls: 'wrongflag', html: FLAG_SVG + WRONG_SVG };
-    if (won && mine) return { key: 'f', cls: 'flagged', html: FLAG_SVG };
-    if (mark === 1) return { key: 'f', cls: 'flagged', html: FLAG_SVG };
+export function cellView({ open, n, mark, mine, count = mine ? 1 : 0, lost, won, boom }) {
+    const flag = (value) => ({ key: `f${value}`, cls: 'flagged', html: FLAG_SVG + badge(value) });
+    if (boom) return { key: `boom${count}`, cls: 'boom', html: MINE_SVG + badge(count) };
+    if (open) return n ? { key: `n${n}`, cls: `open n${Math.min(n, 8)}`, html: String(n) } : { key: 'o', cls: 'open', html: '' };
+    if (lost && mine && !isFlag(mark)) return { key: `mine${count}`, cls: 'revealed', html: MINE_SVG + badge(count) };
+    if (lost && isFlag(mark) && flagValue(mark) !== count) return { key: `wrong${mark}`, cls: 'wrongflag', html: FLAG_SVG + WRONG_SVG + badge(flagValue(mark)) };
+    if (won && mine) return flag(count);
+    if (isFlag(mark)) return flag(flagValue(mark));
     if (mark === 2) return { key: 'q', cls: 'question', html: '?' };
     return { key: 'c', cls: 'closed', html: '' };
 }
@@ -33,7 +39,7 @@ export function cellLabel({ open, n, mark, mine, boom }) {
     if (boom) return '踏んだ地雷';
     if (open) return n ? `数字の ${n}` : '何もないマス';
     if (mine) return '地雷';
-    return ['閉じたマス', '旗', 'はてな'][mark] ?? '閉じたマス';
+    return ['閉じたマス', '旗', 'はてな', '旗（2個）', '旗（3個）'][mark] ?? '閉じたマス';
 }
 
 /**

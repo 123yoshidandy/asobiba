@@ -12,17 +12,22 @@
  *   「元に戻す」・ヒントはオンラインでは使わない（記録に残らない）
  */
 
-import { createGame, applyCommand, replay as replayGame, randomCell, LEVELS, LEVEL_IDS, MARK_FLAG } from './game.js';
+import { createGame, applyCommand, replay as replayGame, randomCell, LEVELS, LEVEL_IDS, isFlag } from './game.js';
 import { deduce, viewOf } from './solver.js';
 
 export const RACE_MINUTES = [3, 5, 10];
-const RACE_LOG = /^(?:o\d{1,4};|c\d{1,4};|m\d{1,4}\.[012];)*$/;
+const RACE_LOG = /^(?:o\d{1,4};|c\d{1,4};|m\d{1,4}\.[0-4];)*$/;
 const START_SALT = 0x5BD1E995;
 
 export const raceSettingsOptions = [
     { key: 'level', label: '難しさ', options: LEVEL_IDS.map(id => ({ value: id, label: LEVELS[id].label })) },
-    { key: 'minutes', label: '時間', options: RACE_MINUTES.map(n => ({ value: n, label: `${n}分` })) }
+    { key: 'minutes', label: '時間', options: RACE_MINUTES.map(n => ({ value: n, label: `${n}分` })) },
+    { key: 'torus', label: '端がつながる盤', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] },
+    { key: 'multi', label: '1マスに地雷が複数', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり（最大3）' }] }
 ];
+
+// 部屋の設定から、盤の変え方（設定がない部屋は、今までの盤）
+const rulesOf = (settings) => ({ torus: settings.torus === 'on', multi: settings.multi === 'on' });
 
 // 結果の短い文（帯と結果の窓）。boom：地雷を踏んだ
 export const formatMeasure = (measure) => {
@@ -68,7 +73,7 @@ function nextSafe(game) {
 // 当てずっぽうに開けるマス（旗のないマスから、でたらめに。確実な手がないときだけ使う）
 function guess(game, random) {
     const closed = [];
-    for (let i = 0; i < game.cols * game.rows; i++) if (!game.opened[i] && game.marks[i] !== MARK_FLAG) closed.push(i);
+    for (let i = 0; i < game.cols * game.rows; i++) if (!game.opened[i] && !isFlag(game.marks[i])) closed.push(i);
     return closed.length ? closed[Math.floor(random() * closed.length)] : null;
 }
 
@@ -77,23 +82,26 @@ const adapter = {
     maxLogChars: 12000,
 
     settings: {
-        defaults: () => ({ level: 'beginner', minutes: 3 }),
+        defaults: () => ({ level: 'beginner', minutes: 3, torus: 'off', multi: 'off' }),
         validate(next) {
             if (!LEVEL_IDS.includes(next.level)) throw new Error('難しさを選んでください');
             const minutes = Number(next.minutes);
             if (!RACE_MINUTES.includes(minutes)) throw new Error(`時間は ${RACE_MINUTES.join('・')} 分から選んでください`);
-            return { level: next.level, minutes };
+            const torus = next.torus ?? 'off';
+            const multi = next.multi ?? 'off';
+            if (![torus, multi].every(value => value === 'on' || value === 'off')) throw new Error('盤の設定を選んでください');
+            return { level: next.level, minutes, torus, multi };
         }
     },
 
     timeLimitMs: (settings) => settings.minutes * 60000,
 
-    create: ({ seed, settings }) => createGame({ seed, level: settings.level, start: startCell(seed, settings.level) }),
+    create: ({ seed, settings }) => createGame({ seed, level: settings.level, start: startCell(seed, settings.level), ...rulesOf(settings) }),
 
     // 通らない操作・layout つきの操作・形が違う記録は、正しくない記録として断る
     replay({ seed, settings, log }) {
         if (typeof log !== 'string' || !RACE_LOG.test(log)) throw new Error('記録の形が違います');
-        const game = replayGame({ seed, level: settings.level, start: startCell(seed, settings.level), commands: decodeLog(log) });
+        const game = replayGame({ seed, level: settings.level, start: startCell(seed, settings.level), ...rulesOf(settings), commands: decodeLog(log) });
         if (game.commands.map(encodeCommand).join('') !== log) throw new Error('記録が再現と合いません');
         return game;
     },
@@ -105,7 +113,7 @@ const adapter = {
         done: game.status === 'won' || game.status === 'lost',
         cleared: game.status === 'won',
         boom: game.status === 'lost',
-        total: game.cols * game.rows - game.mineCount
+        total: game.safeTotal
     }),
 
     cpu: {
