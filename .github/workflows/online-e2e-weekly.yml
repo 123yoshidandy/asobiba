@@ -1,0 +1,63 @@
+name: Online E2E Weekly
+
+# オンライン対戦のある全ゲームの通し試験を、週に1回、組に分けて流す（1本ずつ確かめるときは online-e2e.yml）
+on:
+  schedule:
+    - cron: '0 19 * * 6' # 毎週日曜の 4:00（日本時間）
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: online-e2e-weekly
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          install: 'true'
+      - name: Install Japanese fonts
+        uses: ./.github/actions/fonts
+      - name: Warm up Chrome
+        run: |
+          google-chrome --no-sandbox --disable-dev-shm-usage --disable-gpu --headless=new --user-data-dir="$RUNNER_TEMP/chrome-warmup" --dump-dom about:blank > /dev/null || true
+      - name: Run online e2e
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: 8
+        run: |
+          failed=""
+          i=0
+          for definition in games/*/server/src/game-definition.js; do
+            game=$(echo "$definition" | cut -d/ -f2)
+            n=$i
+            i=$((i + 1))
+            if [ $((n % SHARDS)) -ne "$SHARD" ]; then continue; fi
+            echo "### $game"
+            case "$game" in
+              mine-blocks|panel-de-pon|wordle) node scripts/online-e2e-custom.mjs "$game" --shots online-e2e || failed="$failed $game" ;;
+              *) node scripts/online-e2e.mjs "$game" --moves 10 --shots online-e2e || failed="$failed $game" ;;
+            esac
+          done
+          if [ -n "$failed" ]; then
+            echo "失敗:$failed" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::失敗:$failed"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: online-e2e-${{ matrix.shard }}
+          path: online-e2e/
+          retention-days: 7
+          if-no-files-found: ignore
