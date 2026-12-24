@@ -192,3 +192,30 @@ describe('アクアリウムのロジック', () => {
         }
     });
 });
+
+describe('途中の低い水', () => {
+    it('答えより低い水は、抜かせずに、ヒントで最後まで解ける', () => {
+        for (const difficulty of ['easy', 'normal', 'hard']) {
+            for (const seed of [1, 2, 3]) {
+                const puzzle = aquarium.generate(seed, difficulty);
+                const answer = aquarium.solve(puzzle).solution.levels;
+                let state = { levels: answer.map((L, g) => (g % 2 ? L : Math.max(0, L - 1))) };
+                for (let i = 0; i < 200 && !aquarium.check(puzzle, state).solved; i++) {
+                    const hint = aquarium.hint(puzzle, state);
+                    expect(hint.input.level).toBeGreaterThan(state.levels[hint.input.region]);
+                    state = aquarium.applyInput(puzzle, state, hint.input);
+                }
+                expect(aquarium.check(puzzle, state).solved).toBe(true);
+            }
+        }
+    });
+
+    it('答えより高い水は、抜くように言う', () => {
+        const puzzle = aquarium.generate(1, 'easy');
+        const answer = aquarium.solve(puzzle).solution.levels;
+        const tank = answer.findIndex((L, g) => L < tanksOf(puzzle)[g].k);
+        const levels = answer.map(() => 0);
+        levels[tank] = answer[tank] + 1;
+        expect(aquarium.hint(puzzle, { levels }).input).toMatchObject({ region: tank, level: 0 });
+    });
+});

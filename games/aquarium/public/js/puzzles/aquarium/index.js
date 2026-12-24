@@ -123,25 +123,29 @@ const aquarium = {
         return { solved, errors };
     },
 
-    // 次の一手：答えとちがう水があれば、空にするように言う。なければ、理屈で決まる水槽を理由つきで示す（先読みでも決まらなければ、答えを1つ示す）
+    // 次の一手：答えより高い水があれば、空にするように言う（低い水は、途中として、そこから先を考える）。なければ、理屈で決まる水槽を理由つきで示す（先読みでも決まらなければ、答えを1つ示す）
     hint(puzzle, state) {
         if (!validPuzzle(puzzle) || !validState(puzzle, state) || aquarium.check(puzzle, state).solved) return null;
         const answer = solutionLevels(puzzle);
         if (!answer) return null;
         const tanks = tanksOf(puzzle);
         const levels = state.levels;
-        const wrong = tanks.find(t => levels[t.id] > 0 && levels[t.id] !== answer[t.id]);
+        const wrong = tanks.find(t => levels[t.id] > answer[t.id]);
         if (wrong) {
             return {
                 input: levelInput(state, wrong.id, 0),
                 cells: focusCells(wrong, levels[wrong.id]),
                 message: answer[wrong.id] === 0
                     ? 'この水槽には水が入りません。入れた水を抜きましょう'
-                    : 'この水槽の水の高さは、ちがいます。いったん水を抜きましょう'
+                    : 'この水槽の水は、高すぎます。いったん水を抜きましょう'
             };
         }
         const pending = (g) => levels[g] !== answer[g];
-        const start = fullDomains(puzzle).map((d, g) => (levels[g] > 0 ? 1 << answer[g] : d));
+        // 答えと同じ水は決まったものとし、低い水は「いまの高さ以上」を候補にする
+        const start = fullDomains(puzzle).map((d, g) => {
+            if (levels[g] === 0) return d;
+            return levels[g] === answer[g] ? 1 << answer[g] : d & ~((1 << levels[g]) - 1);
+        });
         // 線1本だけで決まる水槽があれば、それを先に示す
         const simple = lineDeduction(puzzle, start, pending);
         if (simple) {
