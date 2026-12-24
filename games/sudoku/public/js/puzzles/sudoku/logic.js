@@ -11,16 +11,18 @@
  *   variant: 'jigsaw'（ジグソー）：ブロックの代わりに、形の違う組。regions はマスごとの組の番号（0〜size-1）
  *   variant: 'greater'（大小）：ブロックの中のとなり合う2マスに、大小の印。signs は [大きいマス, 小さいマス] の一覧
  *   variant: 'arrow'（矢印の合計）：丸のマスの数字は、矢印が通るマスの数字の合計。arrows は [丸のマス, 通るマス…] の一覧
+ *   variant: 'twin'・'ring'（つながった盤）：9×9 の盤が2つ・4つ、角のブロックを共有する。boards は盤の左上の [行, 列]。
+ *            マスは使う所だけに番号を振る（givens・values は、行ごと・左から並べた、使うマスの数の長さ）
  * どの種類を作るかはシードで決まる（variantSeed）。2^40 より小さいシードは、ふつうの問題
  */
 
 import { createRandom, shuffle, randomInt } from '../../random.js';
 
-export const VARIANTS = ['standard', 'diagonal', 'jigsaw', 'greater', 'arrow'];
+export const VARIANTS = ['standard', 'diagonal', 'jigsaw', 'greater', 'arrow', 'twin', 'ring'];
 // シードの置き場：ふだんの乱数のシード（2^32 未満）とは重ならない所。乱数に使うのは下の32ビットだけ
-const VARIANT_BASE = { diagonal: 2 ** 40, jigsaw: 2 ** 41, greater: 2 ** 42, arrow: 2 ** 43 };
+const VARIANT_BASE = { diagonal: 2 ** 40, jigsaw: 2 ** 41, greater: 2 ** 42, arrow: 2 ** 43, twin: 2 ** 44, ring: 2 ** 45 };
 export const variantSeed = (variant, seed) => (VARIANT_BASE[variant] ?? 0) + (seed >>> 0);
-export const variantOfSeed = (seed) => (seed >= VARIANT_BASE.arrow ? 'arrow' : seed >= VARIANT_BASE.greater ? 'greater' : seed >= VARIANT_BASE.jigsaw ? 'jigsaw' : seed >= VARIANT_BASE.diagonal ? 'diagonal' : 'standard');
+export const variantOfSeed = (seed) => (seed >= VARIANT_BASE.ring ? 'ring' : seed >= VARIANT_BASE.twin ? 'twin' : seed >= VARIANT_BASE.arrow ? 'arrow' : seed >= VARIANT_BASE.greater ? 'greater' : seed >= VARIANT_BASE.jigsaw ? 'jigsaw' : seed >= VARIANT_BASE.diagonal ? 'diagonal' : 'standard');
 
 // 難しさごとの大きさと作り方（level 1：一つに決まるマスを探すだけで解ける。level 2：候補をしぼる理屈も使う）
 export const SPECS = {
@@ -42,13 +44,68 @@ export const digitsOf = (mask) => {
 };
 const lowestDigit = (mask) => 31 - Math.clz32(mask & -mask);
 
+// ---------- つながった盤の形 ----------
+
+// 盤の左上の [行, 列]（どれも点対称。抜く数字を点対称の組にできる）
+export const LINKED = {
+    twin: { boards: [[0, 0], [6, 6]], names: ['左上の盤', '右下の盤'] },
+    ring: { boards: [[0, 6], [6, 0], [6, 12], [12, 6]], names: ['上の盤', '左の盤', '右の盤', '下の盤'] }
+};
+
+const layoutCache = new Map();
+// { width, height, cells: [[行, 列]…], boards: [盤ごとの、81マスの番号（左上から行ごと）] }
+export function layoutOf(boards) {
+    const key = JSON.stringify(boards);
+    if (!layoutCache.has(key)) {
+        const height = Math.max(...boards.map(b => b[0])) + 9;
+        const width = Math.max(...boards.map(b => b[1])) + 9;
+        const inside = (r, c) => boards.some(([top, left]) => r >= top && r < top + 9 && c >= left && c < left + 9);
+        const cells = [];
+        const ids = new Map();
+        for (let r = 0; r < height; r++) {
+            for (let c = 0; c < width; c++) {
+                if (!inside(r, c)) continue;
+                ids.set(r * width + c, cells.length);
+                cells.push([r, c]);
+            }
+        }
+        const views = boards.map(([top, left]) => Array.from({ length: 81 }, (_, i) => ids.get((top + Math.floor(i / 9)) * width + left + (i % 9))));
+        layoutCache.set(key, { width, height, cells, boards: views });
+    }
+    return layoutCache.get(key);
+}
+
+// つながった盤の行・列・ブロック。共有するブロックは1つのまとまりにする。row・col の index は盤の中の番号、board は盤の番号
+function linkedGeometry(puzzle) {
+    const { boards, cells } = layoutOf(puzzle.boards);
+    const units = [];
+    const boxIds = new Map();
+    const boxCells = [];
+    boards.forEach((view, board) => {
+        for (let r = 0; r < 9; r++) units.push({ kind: 'row', index: r, board, cells: view.slice(r * 9, r * 9 + 9) });
+        for (let c = 0; c < 9; c++) units.push({ kind: 'col', index: c, board, cells: Array.from({ length: 9 }, (_, r) => view[r * 9 + c]) });
+        for (let b = 0; b < 9; b++) {
+            const list = Array.from({ length: 9 }, (_, i) => view[(Math.floor(b / 3) * 3 + Math.floor(i / 3)) * 9 + (b % 3) * 3 + (i % 3)]);
+            if (!boxIds.has(list[0])) {
+                boxIds.set(list[0], boxCells.length);
+                boxCells.push({ kind: 'box', index: boxCells.length, board, local: b, cells: list });
+            }
+        }
+    });
+    units.push(...boxCells);
+    const owner = new Array(cells.length);
+    boxCells.forEach(unit => unit.cells.forEach(cell => { owner[cell] = unit.index; }));
+    return { n: cells.length, units, boxOf: (cell) => owner[cell] };
+}
+
 // ---------- 盤の形（行・列・ブロック・対角線） ----------
 
 const geometryCache = new Map();
 export function geometry(puzzle) {
-    const { size, boxWidth, boxHeight, variant, regions } = puzzle;
-    const key = `${size}:${boxWidth}:${boxHeight}:${variant ?? ''}:${regions ? regions.join('') : ''}`;
+    const { size, boxWidth, boxHeight, variant, regions, boards } = puzzle;
+    const key = `${size}:${boxWidth}:${boxHeight}:${variant ?? ''}:${regions ? regions.join('') : ''}:${boards ? boards.join('|') : ''}`;
     if (geometryCache.has(key)) return geometryCache.get(key);
+    if (boards) return remember(key, finishGeometry(size, linkedGeometry(puzzle)));
     const n = size * size;
     const units = []; // { kind: 'row'|'col'|'box'|'diag', index, cells }（ジグソーの組も 'box'）
     for (let r = 0; r < size; r++) units.push({ kind: 'row', index: r, cells: Array.from({ length: size }, (_, c) => r * size + c) });
@@ -65,17 +122,21 @@ export function geometry(puzzle) {
         units.push({ kind: 'diag', index: 0, cells: Array.from({ length: size }, (_, i) => i * size + i) });
         units.push({ kind: 'diag', index: 1, cells: Array.from({ length: size }, (_, i) => i * size + size - 1 - i) });
     }
-    const unitsOf = Array.from({ length: n }, (_, i) => {
-        const list = [Math.floor(i / size), size + (i % size), 2 * size + boxOf(i)];
-        for (let u = 3 * size; u < units.length; u++) if (units[u].cells.includes(i)) list.push(u);
-        return list;
-    });
+    return remember(key, finishGeometry(size, { n, units, boxOf }));
+}
+
+function finishGeometry(size, { n, units, boxOf }) {
+    const unitsOf = Array.from({ length: n }, () => []);
+    units.forEach((unit, u) => unit.cells.forEach(cell => unitsOf[cell].push(u)));
     const peers = Array.from({ length: n }, (_, i) => {
         const set = new Set();
         unitsOf[i].forEach(u => units[u].cells.forEach(cell => { if (cell !== i) set.add(cell); }));
         return [...set];
     });
-    const geo = { size, n, full: ((1 << (size + 1)) - 2), units, unitsOf, peers, boxOf };
+    return { size, n, full: ((1 << (size + 1)) - 2), units, unitsOf, peers, boxOf };
+}
+
+function remember(key, geo) {
     if (geometryCache.size > 40) geometryCache.delete(geometryCache.keys().next().value);
     geometryCache.set(key, geo);
     return geo;
@@ -606,10 +667,31 @@ function generateVariant(variant, spec, random) {
     return puzzle;
 }
 
+// ---------- つながった盤 ----------
+
+// 最初に出す数字の割合の下限（むずかしいは、抜けるだけ抜く）
+const LINKED_SPECS = { easy: { level: 1, givens: 0.46 }, normal: { level: 1, givens: 0.38 }, hard: { level: 2, givens: 0 } };
+
+function generateLinked(variant, difficulty, random) {
+    const base = { size: 9, boxWidth: 3, boxHeight: 3, variant, boards: LINKED[variant].boards.map(b => b.slice()) };
+    const spec = LINKED_SPECS[difficulty] ?? LINKED_SPECS.normal;
+    let puzzle = null;
+    for (let digs = 0, attempt = 0; digs < 6 && attempt < 200; attempt++) {
+        const full = limitedGrid(base, random, 2000);
+        if (!full) continue;
+        digs++;
+        puzzle = dig(base, { level: spec.level, minGivens: Math.round(full.length * spec.givens) }, full, random);
+        // むずかしいは、できるだけ、一つに決まるマスを探すだけでは解けない問題にする
+        if (spec.level < 2 || !solvableByLogic(puzzle, 1)) break;
+    }
+    return puzzle;
+}
+
 export function generate(seed, difficulty = 'normal') {
     const spec = SPECS[difficulty] ?? SPECS.normal;
     const random = createRandom(seed);
     const variant = variantOfSeed(seed);
+    if (LINKED[variant]) return generateLinked(variant, difficulty, random);
     if (variant === 'greater' || variant === 'arrow') return generateExtra(variant, SPECS[difficulty] ? difficulty : 'normal', spec, random);
     if (variant !== 'standard') return generateVariant(variant, spec, random);
     const base = { size: spec.size, boxWidth: spec.boxWidth, boxHeight: spec.boxHeight };
