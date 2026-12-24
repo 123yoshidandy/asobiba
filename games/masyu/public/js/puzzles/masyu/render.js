@@ -4,6 +4,7 @@
  * 辺（となり合うマスの間）を押すと、その辺に印を付ける（同じ印なら消す）。指を離したときに1つの入力として送る
  * 輪が閉じたのに解けていないときは、盤の下に理由を一言出す（まちがった輪は赤くする）
  * ヒントの光らせるもの（highlight）は辺の番号
+ * つながった盤（wrap）は、盤のまわりに反対側の丸を薄く写し、端をまたぐ辺は両側に半分ずつ外へ伸ばして描く。外側へなぞると、反対側のマスへ続く
  */
 
 import { injectStyle, el, svg, observeSize, cellsBetween } from '../common/dom.js';
@@ -14,6 +15,8 @@ const CSS = `
 .masyu svg { display: block; touch-action: none; cursor: pointer; }
 .masyu .bg { fill: var(--cell-bg); stroke: var(--ink); stroke-width: 2; }
 .masyu .grid { stroke: var(--line); stroke-width: 1; }
+.masyu .bg.wrap { stroke-dasharray: 5 4; }
+.masyu .ghost { opacity: .3; pointer-events: none; }
 .masyu .spot { fill: var(--ink-faint); opacity: .55; }
 .masyu .edge { stroke: var(--ink); stroke-linecap: round; }
 .masyu .edge.preview { stroke: var(--accent); }
@@ -42,6 +45,7 @@ const CSS = `
 const TOOLS_HEIGHT = 50; // 「線」「×」の行と、その上の隙間
 const NOTE_HEIGHT = 28; // 理由の一言と、その上の隙間
 const MARGIN = 0.05; // 盤面のまわりの余白（マスの大きさを1として）
+const WRAP_MARGIN = 0.6; // つながった盤の余白（反対側の丸と、端をまたぐ線を描く）
 const TAP_SLIP = 0.6; // 辺が1本も通らないなぞりは、動きがこれより小さければ、押したことにする
 const EDGE_REACH = 0.4; // 押した位置が、辺の真ん中からこれより近ければ、その辺を押したことにする（マスの大きさを1として）
 
@@ -55,15 +59,22 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let mode = LINE;
     let stroke = null; // なぞっている途中 { x, y, cells, edges, value, dragging }
 
-    const vb = [-MARGIN, -MARGIN, w + MARGIN * 2, h + MARGIN * 2];
+    const wrap = Boolean(puzzle.wrap);
+    const margin = wrap ? WRAP_MARGIN : MARGIN;
+    const vb = [-margin, -margin, w + margin * 2, h + margin * 2];
     const board = svg('svg', { viewBox: vb.join(' '), role: 'img', 'aria-label': '盤面' });
-    board.append(svg('rect', { class: 'bg', x: 0, y: 0, width: w, height: h, 'vector-effect': 'non-scaling-stroke' }));
+    board.append(svg('rect', { class: wrap ? 'bg wrap' : 'bg', x: 0, y: 0, width: w, height: h, 'vector-effect': 'non-scaling-stroke' }));
     for (let c = 1; c < w; c++) board.append(svg('line', { class: 'grid', x1: c, y1: 0, x2: c, y2: h, 'vector-effect': 'non-scaling-stroke' }));
     for (let r = 1; r < h; r++) board.append(svg('line', { class: 'grid', x1: 0, y1: r, x2: w, y2: r, 'vector-effect': 'non-scaling-stroke' }));
     const center = (cell) => [(cell % w) + 0.5, Math.floor(cell / w) + 0.5];
-    const edgeXY = (edge) => {
+    // 辺を描く線分。端をまたぐ辺は、両側のマスから外へ向かう2本
+    const segments = (edge) => {
         const [a, b] = geo.edgeEnds[edge];
-        return [...center(a), ...center(b)];
+        const [ax, ay] = center(a);
+        const [bx, by] = center(b);
+        if (Math.abs(ax - bx) + Math.abs(ay - by) <= 1) return [[ax, ay, bx, by]];
+        const [dx, dy] = ay === by ? [1, 0] : [0, 1];
+        return [[ax, ay, ax + dx * 0.5, ay + dy * 0.5], [bx - dx * 0.5, by - dy * 0.5, bx, by]];
     };
 
     const hintLayer = svg('g');
@@ -84,6 +95,20 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         pearlLayer.append(group);
         return group;
     });
+
+    // 反対側の丸の写し（盤の外側の1列）
+    if (wrap) {
+        pearls.forEach((kind, cell) => {
+            if (!kind) return;
+            const [x, y] = center(cell);
+            const copies = [x < 1 && [x + w, y], x > w - 1 && [x - w, y], y < 1 && [x, y + h], y > h - 1 && [x, y - h]].filter(Boolean);
+            for (const [cx, cy] of copies) {
+                const group = svg('g', { class: 'pearl ghost' });
+                group.append(svg('circle', { class: kind === BLACK ? 'pearl-black' : 'pearl-white', cx, cy, r: 0.3 }));
+                pearlLayer.append(group);
+            }
+        });
+    }
 
     const lineButton = el('button', { type: 'button', class: 'tool', 'aria-pressed': 'true', 'data-tool': 'line' }, [el('span', { class: 'tool-icon' }), '線']);
     const crossButton = el('button', { type: 'button', class: 'tool', 'aria-pressed': 'false', 'data-tool': 'cross' }, ['× を付ける']);
@@ -122,27 +147,29 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         if (stroke?.edges.length) targets().forEach(edge => { shown[edge] = stroke.value; preview.add(edge); });
         const marks = [];
         shown.forEach((value, edge) => {
-            const [x1, y1, x2, y2] = edgeXY(edge);
             const entered = prevShown && value !== EMPTY && value !== prevShown[edge] && !preview.has(edge);
             const extra = preview.has(edge) ? ' preview' : entered ? ' enter' : '';
-            if (value === LINE) marks.push(svg('line', { class: `edge${extra}${loopEdges.has(edge) && !preview.size ? ' error' : ''}`, x1, y1, x2, y2, 'stroke-width': 0.14 }));
-            else if (value === CROSS) {
-                const cx = (x1 + x2) / 2;
-                const cy = (y1 + y2) / 2;
-                const d = 0.12;
-                marks.push(svg('path', { class: `cross${extra}`, d: `M${cx - d} ${cy - d}L${cx + d} ${cy + d}M${cx + d} ${cy - d}L${cx - d} ${cy + d}`, 'stroke-width': 0.055 }));
+            if (value === EMPTY) return;
+            const parts = segments(edge);
+            for (const [x1, y1, x2, y2] of parts) {
+                if (value === LINE) marks.push(svg('line', { class: `edge${extra}${loopEdges.has(edge) && !preview.size ? ' error' : ''}`, x1, y1, x2, y2, 'stroke-width': 0.14 }));
+                else {
+                    // 端をまたぐ辺の × は、盤の端の上に付ける
+                    const cx = parts.length > 1 ? (x1 % 1 === 0 ? x1 : x2 % 1 === 0 ? x2 : (x1 + x2) / 2) : (x1 + x2) / 2;
+                    const cy = parts.length > 1 ? (y1 % 1 === 0 ? y1 : y2 % 1 === 0 ? y2 : (y1 + y2) / 2) : (y1 + y2) / 2;
+                    const d = 0.12;
+                    marks.push(svg('path', { class: `cross${extra}`, d: `M${cx - d} ${cy - d}L${cx + d} ${cy + d}M${cx + d} ${cy - d}L${cx - d} ${cy + d}`, 'stroke-width': 0.055 }));
+                }
             }
         });
         markLayer.replaceChildren(...marks);
-        hintLayer.replaceChildren(...(decoration.highlight ?? []).map(item => {
+        hintLayer.replaceChildren(...(decoration.highlight ?? []).flatMap(item => {
             // 根拠のマス（丸）は輪で囲み、辺は太い線で光らせる
             if (typeof item === 'object') {
                 const [cx, cy] = center(item.cell);
                 return svg('circle', { class: 'hint-cell recommended', cx, cy, r: 0.42, 'stroke-width': 0.09 });
             }
-            const edge = item;
-            const [x1, y1, x2, y2] = edgeXY(edge);
-            return svg('line', { class: 'hint-edge recommended', x1, y1, x2, y2, 'stroke-width': 0.34 });
+            return segments(item).map(([x1, y1, x2, y2]) => svg('line', { class: 'hint-edge recommended', x1, y1, x2, y2, 'stroke-width': 0.34 }));
         }));
         const errors = decoration.errors ?? [];
         const errorPearls = new Set(errors.filter(x => x.kind === 'pearl').map(x => x.index));
@@ -165,26 +192,29 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const rect = board.getBoundingClientRect();
         return [(event.clientX - rect.left) / rect.width * vb[2] + vb[0], (event.clientY - rect.top) / rect.height * vb[3] + vb[1]];
     };
-    // 盤の外の位置は、いちばん近いマスの中にする
-    const onBoard = ([x, y]) => [Math.min(w - 1e-6, Math.max(0, x)), Math.min(h - 1e-6, Math.max(0, y))];
-    const cellAt = (x, y) => {
-        const c = Math.min(w - 1, Math.max(0, Math.floor(x)));
-        const r = Math.min(h - 1, Math.max(0, Math.floor(y)));
-        return r * w + c;
-    };
+    // 盤の外の位置は、いちばん近いマスの中にする（つながった盤は、外側の1マスまで反対側のマスとして使う）
+    const out = wrap ? 1 : 0;
+    const onBoard = ([x, y]) => [Math.min(w + out - 1e-6, Math.max(-out, x)), Math.min(h + out - 1e-6, Math.max(-out, y))];
+    const cellOf = (c, r) => (wrap
+        ? ((r + h) % h) * w + (c + w) % w
+        : Math.min(h - 1, Math.max(0, r)) * w + Math.min(w - 1, Math.max(0, c)));
+    const cellAt = (x, y) => cellOf(Math.floor(x), Math.floor(y));
     // 押した所のマスの4辺のうち、真ん中がいちばん近い辺。どれも遠ければ（マスの真ん中など）どの辺にもしない
     const edgeAt = (x, y) => {
+        const [px, py] = onBoard([x, y]);
+        const cell = cellAt(px, py);
+        const [cx, cy] = wrap ? [Math.floor(px) + 0.5, Math.floor(py) + 0.5] : center(cell);
+        const offsets = [[0, -0.5], [0.5, 0], [0, 0.5], [-0.5, 0]];
         let best = -1;
         let bestDistance = EDGE_REACH;
-        for (const edge of geo.cellEdges[cellAt(x, y)]) {
-            if (edge < 0) continue;
-            const [x1, y1, x2, y2] = edgeXY(edge);
-            const d = Math.hypot(x - (x1 + x2) / 2, y - (y1 + y2) / 2);
+        geo.cellEdges[cell].forEach((edge, k) => {
+            if (edge < 0) return;
+            const d = Math.hypot(px - cx - offsets[k][0], py - cy - offsets[k][1]);
             if (d < bestDistance) {
                 best = edge;
                 bestDistance = d;
             }
-        }
+        });
         return best;
     };
     const edgeBetween = (a, b) => geo.vertexEdges[a].find(edge => geo.edgeEnds[edge].includes(b)) ?? -1;
@@ -203,9 +233,11 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const [x, y] = [cell % w, Math.floor(cell / w)];
         if (lx !== x && ly !== y) return false;
         const step = lx === x ? Math.sign(y - ly) * w : Math.sign(x - lx);
+        // つながった盤で端をまたいで隣り合うマスは、そのまま1歩
+        const jump = wrap && edgeBetween(last, cell) >= 0;
         let changed = false;
         for (let at = last; at !== cell;) {
-            const next = at + step;
+            const next = jump ? cell : at + step;
             const edge = edgeBetween(at, next);
             if (edge < 0 || stroke.edges.includes(edge)) break;
             if (!stroke.edges.length) stroke.value = state.edges[edge] === mode ? EMPTY : mode;
@@ -235,7 +267,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             if (!stroke.dragging && Math.hypot(x - stroke.x, y - stroke.y) < 0.4) continue;
             stroke.dragging = true;
             for (const [c, r] of cellsBetween(...onBoard(stroke.at), ...onBoard([x, y]))) {
-                if (extend(r * w + c)) changed = true;
+                if (extend(cellOf(c, r))) changed = true;
             }
             stroke.at = [x, y];
         }
