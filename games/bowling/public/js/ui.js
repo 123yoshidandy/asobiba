@@ -676,6 +676,8 @@ export default class UI {
         this.renderScore();
         this.refreshTurn();
         const can = this.canThrow;
+        // 観戦している人には、操作の欄を見せない（レーンの大きさが変わらないように、場所は空けておく）
+        $('controls').style.visibility = v.seat === null ? 'hidden' : '';
         $('controls').classList.toggle('waiting', !can);
         $('throw').disabled = !can;
         for (const id of ['ctl-x', 'ctl-angle', 'ctl-hook']) $(id).disabled = !can;
@@ -757,7 +759,7 @@ export default class UI {
         this.resultShown = true;
         this.refresh();
         // 勝ち（ひとりのときは、終えたこと）なら勝ちの音、引き分けは知らせ、負けなら負けの音
-        const won = v.players.length === 1 || (v.winners.includes(v.seat) && v.winners.length === 1);
+        const won = v.seat === null || v.players.length === 1 || (v.winners.includes(v.seat) && v.winners.length === 1);
         music.play(won ? 'win' : v.winners.includes(v.seat) ? 'notify' : 'lose');
         const timer = setTimeout(() => {
             this.resultTimer = null;
@@ -837,11 +839,12 @@ export default class UI {
         const solo = v.players.length === 1;
         const won = v.winners.includes(v.seat);
         const draw = v.winners.length > 1;
-        const mine = v.players[v.seat].total;
+        const mine = v.players[v.seat ?? 0].total; // ひとりのときだけ使う
         $('result-title').textContent = solo ? `${mine}点` : draw && v.winners.length === v.players.length ? '引き分け' : won ? (draw ? '同点で1位' : 'あなたの勝ち') : `${v.winners.map(s => this.nameOf(s)).join('・')}の勝ち`;
         $('result-score').innerHTML = `<div class="score" role="table" aria-label="結果の得点表">${scoreTableHtml(v.players, { seat: v.seat, winners: v.winners, nameOf: (p, id) => this.nameOf(id) })}</div>`;
         const ranking = v.players.map((p, id) => `${this.nameOf(id)} ${p.total}点`).join('・');
         $('result-detail').textContent = solo ? (this.newBest ? 'ベスト更新！' : `ベスト ${loadBest(v.mode)}点`) : `${ranking}${draw ? '（同点）' : ''}`;
+        $('again').hidden = v.seat === null;
         $('result').showModal();
         this.showEndButtons(true);
     }

@@ -346,7 +346,7 @@ export default class UI {
         if (!previous) return;
         if (v.over) {
             if (!previous.over) {
-                music.play({ win: 'win', draw: 'notify', loss: 'lose' }[outcomeOf(v)]);
+                music.play(v.seat === null ? 'win' : { win: 'win', draw: 'notify', loss: 'lose' }[outcomeOf(v)]);
                 this.recordLocalResult(v);
             }
             return;
@@ -657,6 +657,7 @@ export default class UI {
         const rows = v.players.map((p, i) => ({ p, i })).sort((a, b) => (v.mode === '01' ? a.p.score - b.p.score : b.p.score - a.p.score));
         const unit = v.mode === '01' ? '残り' : '';
         $('result-detail').innerHTML = `<ol class="rank">${rows.map(({ p, i }) => `<li class="${v.winners.includes(i) ? 'won' : ''}"><span>${SEAT_MARKS[i]} ${escapeHtml(this.nameOf(i))}</span><b>${unit}${p.score}</b><i>3投平均 ${p.average.toFixed(1)}</i></li>`).join('')}</ol>`;
+        $('again').hidden = v.seat === null; // 観戦している人は、再戦できない
         $('result').showModal();
     }
 
