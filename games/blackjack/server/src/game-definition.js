@@ -25,9 +25,9 @@ export default {
     allowCpu: true,
     rematch: 'host',
 
-    // 部屋の設定：CPU の強さ・デッキ数・ラウンド数・ソフト17（どれもロビーでホストが決める）
+    // 部屋の設定：CPU の強さ・デッキ数・ラウンド数・ソフト17・親の札を表向き（どれもロビーでホストが決める）
     settings: {
-        defaults: () => ({ level: 'normal', decks: '6', rounds: '20', soft17: 'stand' }),
+        defaults: () => ({ level: 'normal', decks: '6', rounds: '20', soft17: 'stand', exposed: 'off' }),
         validate: (patch, current) => {
             const next = { ...current, ...patch };
             // 古い強さの名前（hard など）は読み替える
@@ -35,7 +35,8 @@ export default {
                 level: normalizeLevel(next.level),
                 decks: String(pickNumber(next.decks, DECK_COUNTS, 6)),
                 rounds: String(pickNumber(next.rounds, ROUND_COUNTS, 20)),
-                soft17: SOFT17.includes(next.soft17) ? next.soft17 : 'stand'
+                soft17: SOFT17.includes(next.soft17) ? next.soft17 : 'stand',
+                exposed: next.exposed === 'on' ? 'on' : 'off'
             };
         }
     },
@@ -49,6 +50,7 @@ export default {
                 decks: pickNumber(settings?.decks, DECK_COUNTS, 6),
                 rounds: pickNumber(settings?.rounds, ROUND_COUNTS, 20),
                 soft17: SOFT17.includes(settings?.soft17) ? settings.soft17 : 'stand',
+                exposed: settings?.exposed === 'on',
                 startChips: START_CHIPS,
                 level: normalizeLevel(settings?.level)
             }

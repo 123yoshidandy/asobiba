@@ -1,6 +1,6 @@
 /**
  * CPU 同士を多数回対戦させて、強さごとのチップの増え方を数える
- * 使い方: node scripts/cpu-match.mjs [卓の数] [席ごとの強さ（easy,normal,strong を1〜5個）] [ラウンド数] [soft17=hit] [decks=1|2|6]
+ * 使い方: node scripts/cpu-match.mjs [卓の数] [席ごとの強さ（easy,normal,strong を1〜5個）] [ラウンド数] [soft17=hit] [decks=1|2|6] [exposed=on]
  *   例: node scripts/cpu-match.mjs 2000 easy,normal,strong,strong,normal 200
  * 席どうしは競わない（それぞれがディーラーと勝負する）ので、強さごとに「賭けた額に対する戻り（還元率）」を比べる
  *   還元率 = 1 + 増えたチップ ÷ 賭けた合計（100% を超えれば増える。基本戦略でも、ふつうは 99.5% ほど）
@@ -15,8 +15,8 @@ import { runCpuStep, cpuActors, PROFILES } from '../public/js/cpu-player.js';
 const MAX_STEPS = 100000;
 
 // 1卓：profiles の席が、rounds ラウンドを続ける。進まなくなったら stuck
-export function playTable({ profiles, seed, rounds, decks = 6, soft17 = 'stand', startChips = 1e9 }) {
-    const game = new Game(profiles.map((p, i) => ({ name: `${p}${i}`, isCPU: true })), { seed, rounds, decks, soft17, startChips });
+export function playTable({ profiles, seed, rounds, decks = 6, soft17 = 'stand', exposed = false, startChips = 1e9 }) {
+    const game = new Game(profiles.map((p, i) => ({ name: `${p}${i}`, isCPU: true })), { seed, rounds, decks, soft17, exposed, startChips });
     game.quiet = true;
     let steps = 0;
     while (!game.isOver() && steps < MAX_STEPS) {
@@ -28,7 +28,7 @@ export function playTable({ profiles, seed, rounds, decks = 6, soft17 = 'stand',
 }
 
 // 結果は、強さの並び（profiles の位置）ごとに数える
-export function runTables({ tables, profiles, rounds, seedBase = 1, decks = 6, soft17 = 'stand' }) {
+export function runTables({ tables, profiles, rounds, seedBase = 1, decks = 6, soft17 = 'stand', exposed = false }) {
     const count = profiles.length;
     const startChips = 1e9;
     const result = {
@@ -38,7 +38,7 @@ export function runTables({ tables, profiles, rounds, seedBase = 1, decks = 6, s
     for (let i = 0; i < tables; i++) {
         const shift = i % count;
         const seated = profiles.map((_, seat) => profiles[(seat + shift) % count]);
-        const game = playTable({ profiles: seated, seed: seedBase + i, rounds, decks, soft17, startChips });
+        const game = playTable({ profiles: seated, seed: seedBase + i, rounds, decks, soft17, exposed, startChips });
         if (!game.isOver()) {
             result.stuck++;
             continue;
@@ -62,10 +62,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const flags = Object.fromEntries(process.argv.slice(5).map(arg => arg.split('=')));
     const soft17 = flags.soft17 === 'hit' ? 'hit' : 'stand';
     const decks = Number(flags.decks ?? 6);
+    const exposed = flags.exposed === 'on';
     if (profiles.length < 1 || profiles.length > 5) throw new Error('強さは1〜5個指定します');
     if (profiles.some(p => !PROFILES[p])) throw new Error(`強さは ${Object.keys(PROFILES).join('・')} のどれかです`);
     const started = Date.now();
-    const r = runTables({ tables, profiles, rounds, decks, soft17 });
+    const r = runTables({ tables, profiles, rounds, decks, soft17, exposed });
     console.log(`${tables}卓×${rounds}ラウンド（${profiles.join(' / ')}・${decks}デッキ・ソフト17は${soft17 === 'hit' ? 'ヒット' : 'スタンド'}）${Date.now() - started}ms`);
     console.log(`終わった ${r.finished}・進まなくなった ${r.stuck}`);
     profiles.forEach((p, i) => {

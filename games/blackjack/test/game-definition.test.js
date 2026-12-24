@@ -14,9 +14,9 @@ describe('ゲームの定義', () => {
     });
 
     it('部屋の設定：既定はふつう・6デッキ・20回・ソフト17はスタンド。古い強さの名前や知らない値は読み替える', () => {
-        expect(definition.settings.defaults()).toEqual({ level: 'normal', decks: '6', rounds: '20', soft17: 'stand' });
+        expect(definition.settings.defaults()).toEqual({ level: 'normal', decks: '6', rounds: '20', soft17: 'stand', exposed: 'off' });
         const current = definition.settings.defaults();
-        expect(definition.settings.validate({ level: 'hard', decks: '2', rounds: '30', soft17: 'hit' }, current)).toEqual({ level: 'strong', decks: '2', rounds: '30', soft17: 'hit' });
+        expect(definition.settings.validate({ level: 'hard', decks: '2', rounds: '30', soft17: 'hit' }, current)).toEqual({ level: 'strong', decks: '2', rounds: '30', soft17: 'hit', exposed: 'off' });
         expect(definition.settings.validate({ level: 'x', decks: '3', rounds: '15', soft17: 'maybe' }, current)).toEqual(current);
     });
 

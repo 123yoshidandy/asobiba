@@ -22,6 +22,11 @@
  * - インシュランス（ディーラーがブラックジャックのときの保険）は入れない。基本戦略では損な賭けのため
  * - ラウンド数（10・20・30）を終えるか、全員のチップがなくなるか、人間の席がすべてなくなったら終わる。最後のチップが初期より多ければ勝ち
  *
+ * 「親の札を表向き」（options.exposed）
+ * - ディーラーの2枚を、配ったときから表にする。そのかわり、同じ合計はディーラーの勝ち、ブラックジャックの払いは等倍
+ * - ダブルダウンは、A を 11 と数えない 9〜11 のときだけ（払い戻しの釣り合いのため）
+ * - ブラックジャックだけは、ディーラーのブラックジャックと重なったら引き分け（ほかのディーラーの 21 には勝つ）
+ *
  * 時間（オンライン対戦）：ベット・手の選択・次へ、には時間があり、切れたら自動で進む
  *   ベットは前回と同じ額、手はスタンド。端末から時刻は送らせず、サーバーが付けた t（始まりからの経過ミリ秒）を記録して再現する
  *
@@ -93,6 +98,7 @@ export default class Game {
             soft17: options.soft17 === 'hit' ? 'hit' : 'stand',
             startChips: clampInt(options.startChips, START_CHIPS, MIN_BET, 1e12)
         };
+        if (options.exposed) this.options.exposed = true; // ないもの（古い保存）は、伏せ札のある遊び方
         if (options.level !== undefined) this.options.level = String(options.level); // CPU の強さ（オンライン対戦で、部屋の設定を残す）
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
@@ -147,9 +153,16 @@ export default class Game {
         const first = hand.cards.length === 2;
         return {
             ...none, hit: true, stand: true,
-            double: first && player.chips >= hand.bet,
+            double: first && player.chips >= hand.bet && this.canDoubleTotal(hand.cards),
             split: first && player.hands.length === 1 && cardValue(hand.cards[0]) === cardValue(hand.cards[1]) && player.chips >= hand.bet
         };
+    }
+
+    // 親の札が見えるときは、A を含まない 9〜11 だけ倍にできる（払い戻しの釣り合いのため）
+    canDoubleTotal(cards) {
+        if (!this.options.exposed) return true;
+        const { total, soft } = handValue(cards);
+        return !soft && total >= 9 && total <= 11;
     }
 
     // 今、その席の操作が必要か（ベット前・手の途中・次へを押す前）
@@ -239,6 +252,7 @@ export default class Game {
         if (!hand) return false;
         const player = this.players[seat];
         if (hand.cards.length !== 2) return this.fail('ダブルダウンは、最初の2枚のときだけです');
+        if (!this.canDoubleTotal(hand.cards)) return this.fail('親の札が見えるときのダブルダウンは、合計が 9〜11 のときだけです');
         if (player.chips < hand.bet) return this.fail('チップが足りません');
         player.chips -= hand.bet;
         this.wagered[seat] += hand.bet;
@@ -355,7 +369,7 @@ export default class Game {
         if (this.round > 0 && this.shoe.length < this.cutAt()) this.newShoe();
         this.round++;
         this.dealer = [];
-        this.dealerHidden = true;
+        this.dealerHidden = !this.options.exposed;
         this.players.forEach(p => {
             p.hands = [];
             p.ready = false;
@@ -391,12 +405,14 @@ export default class Game {
             });
             const card = this.draw();
             this.dealer.push(card);
-            order.push({ to: 'dealer', card: pass === 0 ? card : null }); // 伏せ札は、開くまで送らない
+            order.push({ to: 'dealer', card: pass === 0 || this.options.exposed ? card : null }); // 伏せ札は、開くまで送らない
         }
         this.phase = 'play';
         this.phaseSince = this.clock;
         this.emit({ type: 'deal', order });
-        this.log(`配りました。ディーラーの見せ札は ${cardText(this.dealer[0])}`);
+        this.log(this.options.exposed
+            ? `配りました。ディーラーの札は ${this.dealer.map(cardText).join(' ')}`
+            : `配りました。ディーラーの見せ札は ${cardText(this.dealer[0])}`);
         seats.forEach(p => {
             if (isNatural(p.hands[0])) {
                 p.hands[0].done = true;
@@ -435,8 +451,10 @@ export default class Game {
 
     dealerTurn() {
         this.dealerHidden = false;
-        this.emit({ type: 'reveal', card: this.dealer[1], blackjack: false });
-        this.log(`ディーラーの伏せ札は ${cardText(this.dealer[1])}（${this.totalText(this.dealer)}）`);
+        if (!this.options.exposed) {
+            this.emit({ type: 'reveal', card: this.dealer[1], blackjack: false });
+            this.log(`ディーラーの伏せ札は ${cardText(this.dealer[1])}（${this.totalText(this.dealer)}）`);
+        }
         // 全員がバストかブラックジャックなら、引かない
         const live = this.players.some(p => p.hands.some(h => handValue(h.cards).total <= 21 && !isNatural(h)));
         if (live) {
@@ -456,6 +474,7 @@ export default class Game {
         const dealer = handValue(this.dealer);
         const dealerNatural = isNatural({ cards: this.dealer });
         const dealerBust = dealer.total > 21;
+        const exposed = this.options.exposed === true;
         this.players.forEach(p => p.hands.forEach(hand => {
             const { total } = handValue(hand.cards);
             let outcome;
@@ -465,14 +484,14 @@ export default class Game {
                 back = 0;
             } else if (isNatural(hand)) {
                 outcome = dealerNatural ? 'push' : 'blackjack';
-                back = dealerNatural ? hand.bet : hand.bet * 2.5;
+                back = dealerNatural ? hand.bet : hand.bet * (exposed ? 2 : 2.5);
             } else if (dealerNatural) {
                 outcome = 'lose';
                 back = 0;
             } else if (dealerBust || total > dealer.total) {
                 outcome = 'win';
                 back = hand.bet * 2;
-            } else if (total === dealer.total) {
+            } else if (total === dealer.total && !exposed) {
                 outcome = 'push';
                 back = hand.bet;
             } else {
@@ -534,7 +553,7 @@ export default class Game {
         return {
             phase: this.phase,
             round: this.round,
-            rules: { decks: this.options.decks, rounds: this.options.rounds, soft17: this.options.soft17, startChips: this.options.startChips },
+            rules: { decks: this.options.decks, rounds: this.options.rounds, soft17: this.options.soft17, startChips: this.options.startChips, ...(this.options.exposed && { exposed: true }) },
             shoeLeft: this.shoe.length,
             dealer: { cards: dealerCards, hidden: this.dealerHidden && this.dealer.length > 0 },
             players: this.players.map(p => ({

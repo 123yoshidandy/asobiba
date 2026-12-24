@@ -14,7 +14,10 @@
       "カードゲーム"
     ],
     "minutes": 10,
-    "weight": 1
+    "weight": 1,
+    "variants": [
+      "親の札が見える"
+    ]
   },
   "dependencies": {
     "netplay-kit": "*"
