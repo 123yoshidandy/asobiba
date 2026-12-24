@@ -13,7 +13,7 @@
 
 import {
     Position, WHITE, BLACK, PAWN, BISHOP, ROOK, QUEEN, KING,
-    moveTo, moveFrom, movePromo, moveFlag, FLAG_EP, findMove
+    moveTo, moveFrom, movePromo, moveFlag, FLAG_EP, findMove, encodeMove
 } from './rules.js';
 
 export const MATE = 30000;
@@ -114,6 +114,28 @@ const PASSED = [0, 10, 15, 25, 45, 75, 110, 0]; // 自分から見た段ごと�
 const pawnMax = new Int8Array(8);  // 黒のポーンの、列ごとの一番上の段（なければ -1）
 const pawnMin = new Int8Array(8);  // 白のポーンの、列ごとの一番下の段（なければ 8）
 const pawnCount = [new Int8Array(8), new Int8Array(8)];
+
+// 勝ち方ごとの点：中央までの歩数（王を中央へ）と、王手をかけた回数（王手3回）
+const HILL_BONUS = [0, 180, 70, 20, 0, 0, 0, 0];
+const CHECK_BONUS = [0, 120, 320, 0];
+const HILL_SQUARES = [3 * 16 + 3, 3 * 16 + 4, 4 * 16 + 3, 4 * 16 + 4];
+const hillDistance = (sq) => Math.max(3 - (sq & 7), (sq & 7) - 4, 3 - (sq >> 4), (sq >> 4) - 4, 0);
+
+// 手番の側の王が、次の1手で中央に着けるか
+function canStepToHill(pos) {
+    const king = pos.kings[pos.turn];
+    if (hillDistance(king) !== 1) return false;
+    for (const sq of HILL_SQUARES) {
+        if (Math.max(Math.abs((sq & 7) - (king & 7)), Math.abs((sq >> 4) - (king >> 4))) !== 1) continue;
+        const p = pos.board[sq];
+        if (p && (p >> 3) === pos.turn) continue;
+        if (pos.make(encodeMove(king, sq))) {
+            pos.unmake();
+            return true;
+        }
+    }
+    return false;
+}
 
 // 手番の側から見た点（センチポーン）
 export function evaluate(pos) {
@@ -224,8 +246,14 @@ export function evaluate(pos) {
         score += strong === WHITE ? mop : -mop;
     }
     // ポーンがなく、残りが小駒1つ分しか多くない側は勝てない
-    if (score > 0 && pawnsW === 0 && matW - matB <= 330) score /= 8;
-    if (score < 0 && pawnsB === 0 && matB - matW <= 330) score /= 8;
+    if (!pos.goal) {
+        if (score > 0 && pawnsW === 0 && matW - matB <= 330) score /= 8;
+        if (score < 0 && pawnsB === 0 && matB - matW <= 330) score /= 8;
+    } else if (pos.goal === 'hill') {
+        score += HILL_BONUS[hillDistance(pos.kings[WHITE])] - HILL_BONUS[hillDistance(pos.kings[BLACK])];
+    } else {
+        score += CHECK_BONUS[pos.checks[WHITE]] - CHECK_BONUS[pos.checks[BLACK]];
+    }
 
     score = Math.round(score);
     return (pos.turn === WHITE ? score : -score) + 10;
@@ -300,6 +328,13 @@ class Searcher {
         return false;
     }
 
+    // 駒が足りない引き分け（勝ち方で変わる。game.js の deadMaterial と同じ）
+    dead() {
+        const pos = this.pos;
+        if (pos.goal === 'hill') return false;
+        return pos.goal === 'threecheck' ? pos.bareKing() : pos.insufficientMaterial();
+    }
+
     orderMoves(moves, scores, ply, ttMove) {
         const b = this.pos.board;
         const k1 = this.killers[ply * 2];
@@ -352,6 +387,11 @@ class Searcher {
     quiesce(alpha, beta, ply) {
         if (this.tick()) return 0;
         const pos = this.pos;
+        if (pos.goal) {
+            // 相手が勝ち方の条件を満たした・次の1手で中央に着ける
+            if (pos.goalWinner() !== null) return -MATE + ply;
+            if (pos.goal === 'hill' && canStepToHill(pos)) return MATE - ply - 1;
+        }
         const stand = evaluate(pos);
         if (stand >= beta) return stand;
         if (stand > alpha) alpha = stand;
@@ -382,7 +422,8 @@ class Searcher {
     negamax(depth, alpha, beta, ply, allowNull) {
         const pos = this.pos;
         if (ply > 0) {
-            if (pos.halfmove >= 100 || this.repeated() || pos.insufficientMaterial()) return 0;
+            if (pos.goal && pos.goalWinner() !== null) return -MATE + ply;
+            if (pos.halfmove >= 100 || this.repeated() || this.dead()) return 0;
             // これより良い・悪いメイトはない
             const mateAlpha = Math.max(alpha, -MATE + ply);
             const mateBeta = Math.min(beta, MATE - ply - 1);
@@ -536,8 +577,8 @@ export function search(pos, opt = {}, gameKeys = [[pos.hashLo, pos.hashHi]]) {
 }
 
 // 開始の局面と指した手（UCI）から、今の局面と、ここまでの局面の指紋を作る
-export function positionFrom(startFen, uciMoves) {
-    const pos = new Position(startFen);
+export function positionFrom(startFen, uciMoves, goal = null) {
+    const pos = new Position(startFen, { goal: goal === 'standard' ? null : goal });
     const keys = [[pos.hashLo, pos.hashHi]];
     for (const uci of uciMoves) {
         const m = findMove(pos.legalMoves(), uci.slice(0, 2), uci.slice(2, 4), uci.slice(4));

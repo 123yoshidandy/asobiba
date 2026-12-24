@@ -125,15 +125,24 @@ function zobristTable(count) {
     return { lo, hi };
 }
 // 駒（16）× マス（128）、手番、キャスリングの権利（16）、アンパッサンの列（8）
-const Z = zobristTable(16 * 128 + 1 + 16 + 8);
+const Z = zobristTable(16 * 128 + 1 + 16 + 8 + 8);
 const Z_SIDE = 16 * 128;
 const Z_CASTLE = Z_SIDE + 1;
 const Z_EP = Z_CASTLE + 16;
+const Z_CHECKS = Z_EP + 8;    // 王手の回数（色 × 回数 0〜3）
 
-const STACK = 8; // 1手ごとに戻すための値の数
+const STACK = 9; // 1手ごとに戻すための値の数
+
+// 中央の4マス（d4・e4・d5・e5）。王が着いたら勝ちの遊び方で使う
+export const isHillSquare = (sq) => ((sq & 7) === 3 || (sq & 7) === 4) && ((sq >> 4) === 3 || (sq >> 4) === 4);
 
 export class Position {
-    constructor(fen = START_FEN) {
+    // goal：'threecheck'（王手を3回かけたら勝ち）・'hill'（王が中央に着いたら勝ち）。ふつうは null
+    // fog：霧の遊び方。王手を考えず、駒の動きとして正しい手がすべて指せる
+    constructor(fen = START_FEN, { goal = null, fog = false } = {}) {
+        this.goal = goal;
+        this.fog = fog;
+        this.checks = [0, 0];       // 色ごとの、王手をかけた回数
         this.board = new Int8Array(128);
         this.turn = WHITE;
         this.castling = 0;
@@ -191,6 +200,7 @@ export class Position {
         this.halfmove = Number(half) || 0;
         this.fullmove = Number(full) || 1;
         this.sp = 0;
+        this.checks = [0, 0];
         this.computeHash();
         return this;
     }
@@ -285,6 +295,12 @@ export class Position {
         if (this.ep >= 0) {
             lo ^= Z.lo[Z_EP + (this.ep & 7)];
             hi ^= Z.hi[Z_EP + (this.ep & 7)];
+        }
+        if (this.goal === 'threecheck') {
+            for (let color = 0; color < 2; color++) {
+                lo ^= Z.lo[Z_CHECKS + color * 4 + this.checks[color]];
+                hi ^= Z.hi[Z_CHECKS + color * 4 + this.checks[color]];
+            }
         }
         this.hashLo = lo;
         this.hashHi = hi;
@@ -431,7 +447,8 @@ export class Position {
         const k = this.castleKings[us];
         const rights = this.castling & (3 << (us * 2));
         if (!rights || k < 0 || b[k] !== pieceOf(us, KING)) return;
-        if (this.attacked(k, them)) return;
+        const safe = (sq) => this.fog || !this.attacked(sq, them);
+        if (!safe(k)) return;
         const rook = pieceOf(us, ROOK);
         const base = k & 0x70;
         for (const short of [true, false]) {
@@ -446,7 +463,7 @@ export class Position {
             let ok = true;
             for (let sq = lo; sq <= hi && ok; sq++) if (sq !== k && sq !== rookFrom && b[sq]) ok = false;
             const step = kingTo > k ? 1 : -1;
-            for (let sq = k + step; ok && sq !== kingTo + step && kingTo !== k; sq += step) if (this.attacked(sq, them)) ok = false;
+            for (let sq = k + step; ok && sq !== kingTo + step && kingTo !== k; sq += step) if (!safe(sq)) ok = false;
             if (!ok) continue;
             out.push(this.chess960 ? encodeMove(k, rookFrom, 0, FLAG_CASTLE) : encodeMove(k, kingTo, 0, FLAG_CASTLE));
         }
@@ -455,6 +472,7 @@ export class Position {
     // 合法手（指したあとに自分のキングが攻撃されない手）
     legalMoves() {
         const moves = this.generate([]);
+        if (this.fog) return moves;
         const legal = [];
         for (const m of moves) {
             if (this.make(m)) {
@@ -499,6 +517,7 @@ export class Position {
         u[s + 5] = this.hashLo;
         u[s + 6] = this.hashHi;
         u[s + 7] = this.fullmove;
+        u[s + 8] = this.checks[0] | (this.checks[1] << 8);
         this.sp = s + STACK;
 
         let lo = this.hashLo;
@@ -549,6 +568,12 @@ export class Position {
         this.turn = us ^ 1;
         lo ^= Z.lo[Z_SIDE];
         hi ^= Z.hi[Z_SIDE];
+        if (this.goal === 'threecheck' && this.checks[us] < 3 && this.attacked(this.kings[us ^ 1], us)) {
+            const i = Z_CHECKS + us * 4 + this.checks[us];
+            lo ^= Z.lo[i] ^ Z.lo[i + 1];
+            hi ^= Z.hi[i] ^ Z.hi[i + 1];
+            this.checks[us]++;
+        }
         this.hashLo = lo;
         this.hashHi = hi;
     }
@@ -587,6 +612,8 @@ export class Position {
         this.hashLo = u[s + 5];
         this.hashHi = u[s + 6];
         this.fullmove = u[s + 7];
+        this.checks[0] = u[s + 8] & 255;
+        this.checks[1] = u[s + 8] >> 8;
     }
 
     // 手番だけを渡す（CPU の読みのヌルムーブ）
@@ -623,6 +650,46 @@ export class Position {
 
     // ---- 局面の性質 ----
 
+    // 勝ち方の条件を満たした色（なければ null）
+    goalWinner() {
+        for (let color = 0; color < 2; color++) {
+            if (this.goal === 'hill' && isHillSquare(this.kings[color])) return color;
+            if (this.goal === 'threecheck' && this.checks[color] >= 3) return color;
+        }
+        return null;
+    }
+
+    // キングしか残っていないか（color を省くと両方）
+    bareKing(color = null) {
+        for (let sq = 0; sq < 128; sq++) {
+            if (!onBoard(sq)) continue;
+            const p = this.board[sq];
+            if (p && typeOf(p) !== KING && (color === null || colorOf(p) === color)) return false;
+        }
+        return true;
+    }
+
+    // 霧で color の側に見えるマス（toArray の添え字の集まり）：自分の駒のマスと、動ける・取れるマス（アンパッサンで取れるポーンも）
+    visibleSquares(color) {
+        const turn = this.turn;
+        const ep = this.ep;
+        this.turn = color;
+        if (color !== turn) this.ep = -1;
+        const moves = this.generate([]);
+        const epSq = this.ep;
+        this.turn = turn;
+        this.ep = ep;
+        const index = (sq) => (7 - (sq >> 4)) * 8 + (sq & 7);
+        const out = new Set();
+        for (let sq = 0; sq < 128; sq++) if (onBoard(sq) && this.board[sq] && colorOf(this.board[sq]) === color) out.add(index(sq));
+        for (const m of moves) {
+            out.add(index(moveTo(m)));
+            if (moveFlag(m) === FLAG_EP) out.add(index(epSq + (color === WHITE ? -16 : 16)));
+            if (moveFlag(m) === FLAG_CASTLE) out.add(index(this.castleSquares(m).kingTo));
+        }
+        return out;
+    }
+
     // 駒が足りず、どちらもチェックメイトできない（キングだけ、キングとビショップかナイト1つ、ビショップが全部同じ色のマス）
     insufficientMaterial() {
         let minors = 0;
@@ -657,7 +724,8 @@ export class Position {
             const moves = legal ?? this.legalMoves();
             if (moves.some(m => moveFlag(m) === FLAG_EP)) ep = sqName(this.ep);
         }
-        return this.fen().split(' ').slice(0, 3).join(' ') + ' ' + ep;
+        const checks = this.goal === 'threecheck' ? ` ${this.checks.join('+')}` : '';
+        return this.fen().split(' ').slice(0, 3).join(' ') + ' ' + ep + checks;
     }
 
     // 64 マスの配列（0 が a8、63 が h1。画面の上から下へ）。白は大文字、黒は小文字、空きは ''
@@ -714,6 +782,7 @@ export function toSan(pos, m, legal = pos.legalMoves()) {
             san = LETTER[type].toUpperCase() + dis + (capture ? 'x' : '') + sqName(to);
         }
     }
+    if (pos.fog) return san;   // 霧では、王手も詰みも知らせない
     pos.makeUnchecked(m);
     if (pos.inCheck()) san += pos.legalMoves().length ? '+' : '#';
     pos.unmake();

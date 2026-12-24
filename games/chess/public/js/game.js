@@ -24,6 +24,14 @@
  * 駒落ち（options.handicap と options.handicapSeat。平手は記録に入れない）
  * - handicapSeat の席（0：白、1：黒）の駒を1つ外して始める（rules.js の handicapFen）。先手は白のまま。チェス960 とも組み合わせられる
  *
+ * 勝ち方（options.goal。ふつうは記録に入れない）
+ * - threecheck：王手を3回かけたら勝ち。駒不足の引き分けは、キング同士だけ
+ * - hill：王が中央の4マス（d4・e4・d5・e5）に着いたら勝ち。駒不足の引き分けはない
+ *
+ * 霧（options.fog: true。ふつうは記録に入れない）
+ * - 王手・詰みはなく、王を取ったら勝ち（王を取られる手も指せる）。threecheck とは一緒にできない
+ * - 席ごとに「最後に見えた相手の駒」を覚える（memory。CPU が使う。指し手から作るので、保存しない）
+ *
  * 持ち時間（options.clock。clock.js）
  * - 時計が進むのは、操作を待っている席（引き分けの提案中は答える側）。操作のたびに、その席にかかった時間（ミリ秒）を記録に残す
  *   フィッシャーの加算は指し手だけ（提案・答えには足さない）
@@ -58,8 +66,19 @@ export const REASONS = {
     resign: '投了',
     agreement: '合意',
     timeout: '時間切れ',
-    timeoutDraw: '時間切れ（相手にメイトできる駒がない）'
+    timeoutDraw: '時間切れ（相手にメイトできる駒がない）',
+    threecheck: '王手3回',
+    hill: '王が中央に到着',
+    kingCapture: '王を取った'
 };
+
+// 勝ち方（タイトル画面とロビー）
+export const GOALS = {
+    standard: { label: 'ふつう', name: 'ふつう', desc: '' },
+    threecheck: { label: '王手3回', name: '王手3回', desc: '王手を3回かけても勝ち' },
+    hill: { label: '王を中央へ', name: '王を中央へ', desc: '王が中央の4マスに着いても勝ち' }
+};
+export const CHECKS_TO_WIN = 3;
 
 // 持ち時間の選び方（タイトル画面とロビー。この順に並べる）。切れ負けと、フィッシャー（1手ごとに加算）
 // 名前は数字だけにしない（数字だけの名前は、オブジェクトの中で先に並んでしまう）
@@ -113,7 +132,13 @@ export default class Game {
     // options.clock：持ち時間の設定（clock.js。なければ時計なし）
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
-        const { clock, variant, startPos, handicap, handicapSeat, whiteSeat, ...rest } = options;
+        const { clock, variant, startPos, handicap, handicapSeat, whiteSeat, goal, fog, ...rest } = options;
+        if (goal !== undefined && !Object.hasOwn(GOALS, goal)) throw new Error('勝ち方が正しくありません');
+        this.goal = goal ?? 'standard';
+        this.fog = fog === true;
+        if (this.fog && this.goal === 'threecheck') throw new Error('霧では、王手3回は選べません');
+        if (this.goal !== 'standard') rest.goal = this.goal;
+        if (this.fog) rest.fog = true;
         const play = normalizeVariant({ variant, startPos });
         // 駒落ち（なければ平手。古い保存にはこの項目がない）
         this.handicap = handicap && handicap !== 'none' ? handicap : null;
@@ -130,7 +155,7 @@ export default class Game {
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
         const initial = this.variant === 'chess960' ? chess960Fen(play.startPos) : START_FEN;
         this.startFen = options.fen ?? (this.handicap ? handicapFen(initial, this.handicap, this.handicapSeat) : initial);
-        this.pos = new Position(this.startFen);
+        this.pos = new Position(this.startFen, { goal: this.goal === 'standard' ? null : this.goal, fog: this.fog });
         this.legal = this.pos.legalMoves();
         this.history = [];        // 指した手 { seat, san, uci, from, to, captured, promo }
         this.repetitions = new Map();
@@ -145,6 +170,9 @@ export default class Game {
         this.events = [];
         this.eventSeq = 0;
         this.lastError = null;
+        // 霧：色ごとの、相手の駒を最後に見たマス（始めの並びは、どちらも知っている）
+        this.memory = this.fog ? [0, 1].map(color => this.pos.toArray().map(code => (code && (code === code.toUpperCase() ? 0 : 1) !== color ? { code, ply: 0 } : null))) : null;
+        this.updateMemory();
         // 途中の局面から始めて、もう終わっている場合
         this.checkEnd();
     }
@@ -182,7 +210,33 @@ export default class Game {
     }
 
     inCheck() {
-        return this.pos.inCheck();
+        return !this.fog && this.pos.inCheck();
+    }
+
+    // 霧：今見えているマスの分だけ、覚えている相手の駒を直す
+    updateMemory() {
+        if (!this.fog) return;
+        const board = this.pos.toArray();
+        const start = new Position(this.startFen).toArray();
+        for (const color of [0, 1]) {
+            const memory = this.memory[color];
+            const enemy = (code) => !!code && (code === code.toUpperCase() ? 0 : 1) !== color;
+            const visible = this.pos.visibleSquares(color);
+            visible.forEach(i => { memory[i] = enemy(board[i]) ? { code: board[i], ply: this.ply } : null; });
+            // 同じ駒を2か所に覚えないように、取っていない数を超えた分は、古いものから忘れる
+            const taken = this.history.filter(h => this.colorOfSeat(h.seat) === color && h.captured).map(h => h.captured);
+            const left = {};
+            start.forEach(code => { if (enemy(code)) left[code] = (left[code] ?? 0) + 1; });
+            taken.forEach(letter => {
+                const code = color === WHITE ? letter : letter.toUpperCase();
+                left[code] = (left[code] ?? 0) - 1;
+            });
+            const remembered = memory.map((m, i) => ({ m, i })).filter(x => x.m).sort((a, b) => (visible.has(b.i) - visible.has(a.i)) || (b.m.ply - a.m.ply));
+            for (const { m, i } of remembered) {
+                left[m.code] = (left[m.code] ?? 0) - 1;
+                if (left[m.code] < 0 && !visible.has(i)) memory[i] = null;
+            }
+        }
     }
 
     // 手番の人の合法手（UCI の形 { from, to, promo }）
@@ -244,9 +298,23 @@ export default class Game {
         this.drawOffer = null;
         this.commands.push({ playerId: seat, command: { type: 'timeout' }, ms });
         this.log(`${this.players[seat].name}の時間切れ`);
-        if (canMate(this.pos, this.colorOfSeat(1 - seat))) this.finish(1 - seat, 'timeout');
+        if (this.canWin(this.colorOfSeat(1 - seat))) this.finish(1 - seat, 'timeout');
         else this.finish(null, 'timeoutDraw');
         return true;
+    }
+
+    // 時間切れのとき、相手（color）に勝つ手段が残っているか
+    canWin(color) {
+        if (this.goal === 'hill') return true;
+        if (this.fog || this.goal === 'threecheck') return !this.pos.bareKing(color);
+        return canMate(this.pos, color);
+    }
+
+    // 駒が足りず、どちらも勝てないか
+    deadMaterial() {
+        if (this.goal === 'hill') return false;
+        if (this.fog || this.goal === 'threecheck') return this.pos.bareKing();
+        return this.pos.insufficientMaterial();
     }
 
     // 操作を受け付ける。elapsed：時計が進んでいる席が、この手番にかけた時間（ミリ秒。時計なしなら見ない）
@@ -351,9 +419,10 @@ export default class Game {
         }
         this.history.push(entry);
         this.countPosition();
+        this.updateMemory();
         const number = Math.ceil(this.history.length / 2);
         this.log(`${number}.${white ? '' : '..'} ${san}`);
-        this.pushEvent({ type: 'move', ...entry, check: pos.inCheck() });
+        this.pushEvent({ type: 'move', ...entry, check: this.inCheck() });
         this.checkEnd();
     }
 
@@ -366,12 +435,16 @@ export default class Game {
     // チェックメイトとステイルメイトを先に見る（50手目や3回目の局面でも、メイトならメイトが優先）
     checkEnd() {
         const pos = this.pos;
+        const last = this.history.at(-1);
+        if (this.fog && last?.captured === 'k') return this.finish(last.seat, 'kingCapture');
+        const goal = pos.goalWinner();
+        if (goal !== null) return this.finish(this.seatOfColor(goal), this.goal);
         if (!this.legal.length) {
-            if (pos.inCheck()) this.finish(this.seatOfColor(1 - pos.turn), 'checkmate');
+            if (this.inCheck()) this.finish(this.seatOfColor(1 - pos.turn), 'checkmate');
             else this.finish(null, 'stalemate');
             return;
         }
-        if (pos.insufficientMaterial()) return this.finish(null, 'material');
+        if (this.deadMaterial()) return this.finish(null, 'material');
         if (pos.halfmove >= 100) return this.finish(null, 'fifty');
         const key = pos.repetitionKey(this.legal);
         if ((this.repetitions.get(key) ?? 0) >= 3) this.finish(null, 'repetition');
@@ -394,7 +467,7 @@ export default class Game {
     }
 
     kingSquareInCheck() {
-        if (!this.pos.inCheck()) return null;
+        if (!this.inCheck()) return null;
         return sqName(this.pos.kings[this.pos.turn]);
     }
 
