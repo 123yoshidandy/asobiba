@@ -141,3 +141,9 @@ dialog h2:focus-visible { outline: none; }
 .switch { position: absolute; padding: 0; border: 3px dashed rgba(58, 42, 0, .55); border-radius: 50%; background: transparent; touch-action: none; cursor: pointer; }
 .switch:active { background: rgba(255, 211, 92, .35); }
 .switch:focus-visible { outline: 3px solid #fff; }
+
+/* 上の帯の数が長くなったら2行に折り返す。帯の高さは変えない（盤の大きさは窓の変化でしか測り直さない） */
+.topbar { padding-top: 3px; padding-bottom: 3px; }
+.info { justify-content: center; height: 44px; line-height: 1.15; }
+.score { font-size: 17px; }
+.counts { flex: none; font-size: 11px; text-align: center; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
