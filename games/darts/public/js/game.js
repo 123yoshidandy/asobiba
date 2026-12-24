@@ -1,9 +1,10 @@
 /**
  * ダーツの進行（1〜4人）
- * ゲームは3種類：
+ * ゲームは4種類：
  *   01（301・501・701）：持ち点から引いて、ちょうど 0 にする。ダブルアウトは設定。ちょうどにならなければバースト（その番は無効）
  *   カウントアップ：8 ラウンドの合計点
  *   クリケット：15〜20 とブルを 3 回ずつ叩いて開き、開いたあとは、相手が閉じていない分だけ得点
+ *   陣取り：15〜20 とブルを、先に 3 回叩いた人が自分のものにする（ほかの人はもう取れない）。取った数を競う
  * 1 回の番は 3 投。投げた位置は、狙い（x, y）・ばらつきの半径（spread）・乱数のシード（seed）から、ここで決める
  * 受け付けた操作は commands に記録し、Game.replay で同じゲームを再現できる
  */
@@ -13,18 +14,26 @@ import { scoreAt, landing, isDouble, SPREAD_FLOOR, SPREAD_CEIL, WORLD } from './
 
 export const MIN_PLAYERS = 1;
 export const MAX_PLAYERS = 4;
-export const MODES = ['01', 'countup', 'cricket'];
+export const MODES = ['01', 'countup', 'cricket', 'territory'];
+// 数字ごとの印を使う遊び
+export const usesMarks = (mode) => mode === 'cricket' || mode === 'territory';
 export const STARTS = [301, 501, 701];
 export const DARTS_PER_TURN = 3;
 export const CRICKET_TARGETS = [20, 19, 18, 17, 16, 15, 25]; // 25 はブル
 export const COUNTUP_ROUNDS = 8;
 // 終わらない試合を止める上限（ラウンド）
-export const ROUND_LIMITS = { '01': 50, countup: COUNTUP_ROUNDS, cricket: 25 };
+export const ROUND_LIMITS = { '01': 50, countup: COUNTUP_ROUNDS, cricket: 25, territory: 25 };
 // 操作の種類ごとに、記録する項目
 export const COMMAND_FIELDS = { throw: ['x', 'y', 'spread', 'seed'] };
 const MAX_EVENTS = 60;
 
-export const MODE_NAMES = { '01': '01', countup: 'カウントアップ', cricket: 'クリケット' };
+export const MODE_NAMES = { '01': '01', countup: 'カウントアップ', cricket: 'クリケット', territory: '陣取り' };
+
+// その数字を取った席（まだなら null）
+export const ownerOf = (marks, target) => {
+    const seat = marks.findIndex(m => m[target] >= 3);
+    return seat < 0 ? null : seat;
+};
 
 // 設定を読み替える（知らない値は既定にする）
 export function normalizeOptions(options = {}) {
@@ -47,7 +56,7 @@ export default class Game {
         this.state = {
             current: this.first,
             turnCount: 0,                 // 終わった番の数
-            scores: this.players.map(() => (mode === '01' ? start : 0)), // 01：残り、カウントアップ：合計、クリケット：得点
+            scores: this.players.map(() => (mode === '01' ? start : 0)), // 01：残り、カウントアップ：合計、クリケット：得点、陣取り：取った数
             marks: this.players.map(() => Object.fromEntries(CRICKET_TARGETS.map(t => [t, 0]))),
             thrown: this.players.map(() => 0),   // 投げた数
             gained: this.players.map(() => 0),   // 得点した合計（バーストした投は数えない）
@@ -130,6 +139,19 @@ export default class Game {
         } else if (mode === 'countup') {
             s.scores[seat] += info.points;
             record.scored = info.points;
+        } else if (mode === 'territory') {
+            record.marks = this.territoryHit(seat, info);
+            record.claimed = record.marks > 0 && this.state.marks[seat][info.number] >= 3 ? info.number : null;
+            if (record.claimed !== null) s.scores[seat]++;
+            const leader = this.territoryWinner();
+            if (leader !== null) {
+                s.thrown[seat]++;
+                s.turn.throws.push(record);
+                this.emit({ type: 'throw', seat, ...record });
+                this.finish(leader, 'closed');
+                this.endTurn(false);
+                return;
+            }
         } else {
             const r = this.cricketHit(seat, info);
             record.scored = r.points;
@@ -168,6 +190,27 @@ export default class Game {
         return { points, marks: added };
     }
 
+    // 陣取り：だれも取っていない数字にだけ、3 つまで印が付く
+    territoryHit(seat, info) {
+        const target = info.number;
+        if (!CRICKET_TARGETS.includes(target) || info.mult === 0 || ownerOf(this.state.marks, target) !== null) return 0;
+        const marks = this.state.marks[seat];
+        const added = Math.min(info.mult, 3 - marks[target]);
+        marks[target] += added;
+        return added;
+    }
+
+    // 残りを全部取られても追いつかれない人が出るか、全部取り終えたら、勝った席の一覧（まだなら null）
+    territoryWinner() {
+        const { scores, marks } = this.state;
+        const free = CRICKET_TARGETS.filter(t => ownerOf(marks, t) === null).length;
+        const best = Math.max(...scores);
+        const leaders = this.players.map((_, i) => i).filter(i => scores[i] === best);
+        if (free === 0) return leaders;
+        if (this.players.length === 1 || leaders.length !== 1) return null;
+        return scores.every((n, i) => i === leaders[0] || n + free < best) ? leaders : null;
+    }
+
     // 全部閉じて、得点が（ほかの全員と）同じかそれ以上なら勝ち
     cricketWinner(seat) {
         const s = this.state;
@@ -191,7 +234,7 @@ export default class Game {
         this.emit({ type: 'turn', seat: s.current, round: this.round });
     }
 
-    // ラウンドの上限で終わる：01 は残りが少ない人、カウントアップとクリケットは得点が多い人（同じなら引き分け）
+    // ラウンドの上限で終わる：01 は残りが少ない人、ほかは得点（陣取りは取った数）が多い人（同じなら引き分け）
     finishByLimit() {
         const s = this.state;
         const { mode } = this.options;

@@ -122,6 +122,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .segmented { display: inline-flex; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, .28); }
 .segmented button { min-width: 62px; height: 36px; padding: 0 8px; border: none; border-radius: 8px; background: none; color: var(--muted); font-size: 14px; font-weight: 800; cursor: pointer; }
 .segmented button[aria-checked="true"] { color: #3d2900; background: var(--accent); }
+/* ゲームは4つ。狭い画面でも1列に収める */
+#mode button { min-width: 0; padding: 0 8px; font-size: 13px; }
 
 /* ---- タイトル ---- */
 

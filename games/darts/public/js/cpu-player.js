@@ -11,7 +11,7 @@
 
 import { aimPoint } from './board.js';
 import { nextAim } from './checkout.js';
-import { CRICKET_TARGETS } from './game.js';
+import { CRICKET_TARGETS, ownerOf } from './game.js';
 import { createRandom } from './random.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
@@ -61,7 +61,21 @@ export function chooseAim(game, seat, profile, random) {
         return { kind: a.kind, number: a.number, x: a.aim.x, y: a.aim.y, label: a.label };
     }
     if (mode === 'countup') return named('T', 20);
+    if (mode === 'territory') return chooseTerritoryAim(game, seat, profile);
     return chooseCricketAim(game, seat, profile);
+}
+
+// 陣取り：まだだれも取っていない数字を狙う。つよいは相手が取りかけの数字も邪魔し、ふつうは自分の取りかけを続け、やさしいは順番どおり
+function chooseTerritoryAim(game, seat, profile) {
+    const { marks } = game.state;
+    const free = CRICKET_TARGETS.filter(t => ownerOf(marks, t) === null);
+    const other = (t) => Math.max(0, ...game.players.map((_, i) => (i === seat ? 0 : marks[i][t])));
+    let value = () => 0;
+    // 取りかけを優先し、相手の取りかけも邪魔する。ブルは小さいので後回し
+    if (profile.smart) value = (t) => marks[seat][t] * 3 + other(t) * 2 - (t === 25 ? 4 : 0);
+    else if (profile.finishAt > 40) value = (t) => marks[seat][t] * 3 - (t === 25 ? 4 : 0);
+    const target = free.slice().sort((a, b) => value(b) - value(a))[0] ?? 20;
+    return named(target === 25 ? 'BULL' : 'T', target);
 }
 
 function chooseCricketAim(game, seat, profile) {

@@ -4,7 +4,7 @@
  * seat が null なら観戦者
  */
 
-import { CRICKET_TARGETS, DARTS_PER_TURN } from './game.js';
+import { CRICKET_TARGETS, DARTS_PER_TURN, usesMarks } from './game.js';
 
 const copyThrow = (t) => ({ ...t, aim: { ...t.aim } });
 
@@ -16,7 +16,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         score: s.scores[i],
         thrown: s.thrown[i],
         average: Math.round(game.average(i) * 10) / 10,
-        marks: mode === 'cricket' ? { ...s.marks[i] } : null
+        marks: usesMarks(mode) ? { ...s.marks[i] } : null
     }));
     return {
         seat,
@@ -26,7 +26,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         round: Math.min(game.round, game.roundLimit),
         roundLimit: game.roundLimit,
         dartsPerTurn: DARTS_PER_TURN,
-        targets: mode === 'cricket' ? CRICKET_TARGETS.slice() : null,
+        targets: usesMarks(mode) ? CRICKET_TARGETS.slice() : null,
         players,
         turn: { seat: s.turn.seat, throws: s.turn.throws.map(copyThrow), startScore: s.turn.startScore, bust: s.turn.bust },
         previousTurn: s.previousTurn ? { seat: s.previousTurn.seat, throws: s.previousTurn.throws.map(copyThrow), bust: s.previousTurn.bust } : null,
