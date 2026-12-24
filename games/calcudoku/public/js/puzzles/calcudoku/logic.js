@@ -388,3 +388,40 @@ export function nextDeduction(puzzle, grid) {
     }
     return null;
 }
+
+// 赤くなった理由を1つ、盤の下に出す短い文にする（理由がなければ空の文字列）。grid は、盤の数字
+export function errorReason(puzzle, grid) {
+    const { size } = puzzle;
+    const twice = (cells) => {
+        const seen = new Set();
+        for (const cell of cells) {
+            const d = grid[cell];
+            if (!d) continue;
+            if (seen.has(d)) return d;
+            seen.add(d);
+        }
+        return 0;
+    };
+    for (let k = 0; k < size; k++) {
+        const row = twice(Array.from({ length: size }, (_, j) => k * size + j));
+        if (row) return `同じ行に ${row} が2つあります`;
+        const col = twice(Array.from({ length: size }, (_, j) => j * size + k));
+        if (col) return `同じ列に ${col} が2つあります`;
+    }
+    const prepared = prepare(puzzle).cages; // 入る数字の組。目標と計算は puzzle の側にある
+    for (const [k, cage] of puzzle.cages.entries()) {
+        if (prepared[k].tuples.some(tuple => cage.cells.every((c, i) => !grid[c] || grid[c] === tuple[i]))) continue;
+        const full = cage.cells.every(c => grid[c]);
+        if (cage.op === '=') return `1マスの枠には ${cage.target} が入ります`;
+        const name = `「${cageLabel(cage)}」の枠`;
+        return full ? `${name}の計算が合いません` : `${name}は、この数字があると作れません`;
+    }
+    return '';
+}
+
+// 埋まりきっていない足し算の枠の、合計の続きの文。のこりのマスには、少なくとも 1 ずつ入る
+export function restText(target, sum, rest) {
+    if (sum > target) return `いま ${sum} で、${target} を超えています`;
+    if (target - sum < rest) return `いま ${sum}、のこり ${rest} マスに入れると ${target} を超えます`;
+    return `いま ${sum}、のこり ${rest} マスで ${target - sum} です`;
+}

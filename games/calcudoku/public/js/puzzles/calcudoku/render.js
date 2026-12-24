@@ -6,7 +6,7 @@
  */
 
 import { injectStyle, el, svg, observeSize, cellAt } from '../common/dom.js';
-import { cageIndex, cageLabel, evaluate, OP_NAMES } from './logic.js';
+import { cageIndex, cageLabel, evaluate, errorReason, restText, OP_NAMES } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
 const CSS = `
@@ -35,6 +35,8 @@ const CSS = `
 .cdk.solved .value { fill: var(--ink); }
 .cdk-note { margin: 0; min-height: 2.5em; padding: 0 4px; font-size: 13px; line-height: 1.3; text-align: center; color: var(--ink-soft); }
 .cdk-note.focus { color: var(--ink); font-weight: 600; }
+.cdk-note.bad { color: var(--error); font-weight: 600; }
+.cdk .errmark { fill: var(--error); pointer-events: none; }
 .cdk-pad { display: flex; flex-direction: column; gap: 6px; }
 .cdk-pad .row { display: flex; gap: 5px; }
 .cdk-pad button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0; border-radius: 10px; border: 1.5px solid var(--line); background: var(--panel, var(--cell-bg)); color: var(--ink); }
@@ -49,6 +51,7 @@ const CSS = `
 const PAD_GAP = 6;
 const PAD_ROW = 44;
 const NOTE_HEIGHT = 36;
+const MEMO_WARN = '数字が入っています。消すとメモできます';
 const INSET = 0.07;      // 目標の文字を、マスの端から内側にずらす幅
 const LEGEND = '太い線で囲んだ枠の数字を、角の計算（12× など）で目標の数にします';
 
@@ -63,6 +66,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let decoration = {};
     let selected = -1;
     let memo = false;
+    let warn = false;      // メモのつもりで、数字の入ったマスを押した
     let lastHighlight = '';
     let prevGrid = null;
     let wasSolved = false;
@@ -146,7 +150,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         }
         if (cage.op === '+') {
             const sum = values.reduce((s, v) => s + v, 0);
-            return `${head}。いま ${sum}、のこり ${rest} マスで ${cage.target - sum} です`;
+            return `${head}。${restText(cage.target, sum, rest)}`;
         }
         return cage.op === '=' ? head : `${head}。のこり ${rest} マスです`;
     };
@@ -169,8 +173,10 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         });
         walls.forEach((lines, k) => lines.forEach(line => line.classList.toggle('on', k === activeCage)));
         labelTexts.forEach((text, k) => text.classList.toggle('on', k === activeCage));
-        note.textContent = selected >= 0 ? cageText(selected) : LEGEND;
-        note.classList.toggle('focus', selected >= 0);
+        const why = errors.size ? errorReason(puzzle, grid) : '';
+        note.textContent = warn ? MEMO_WARN : why || (selected >= 0 ? cageText(selected) : LEGEND);
+        note.classList.toggle('focus', selected >= 0 || warn);
+        note.classList.toggle('bad', !warn && Boolean(why));
 
         const texts = [];
         const fresh = [];
@@ -181,6 +187,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
                 const text = svg('text', { class: `d value${errors.has(i) ? ' error' : ''}`, x: x + 0.04, y: y + 0.12, 'font-size': 0.56 });
                 text.textContent = String(grid[i]);
                 texts.push(text);
+                // まちがいは、色だけでなく、マスの右上の三角でも示す
+                if (errors.has(i)) texts.push(svg('path', { class: 'errmark', d: `M${(i % size) + 0.68} ${Math.floor(i / size) + 0.11}h0.21v0.21Z` }));
                 if (prevGrid && prevGrid[i] !== grid[i]) fresh.push(text);
                 continue;
             }
@@ -218,16 +226,23 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
 
     const enter = (digit) => {
         if (readOnly || decoration.solved || selected < 0) return;
-        if (digit && memo && !state.values[selected]) onInput({ type: 'note', cell: selected, value: digit });
+        // メモ中は、数字の入ったマスを書き換えない
+        if (digit && memo && state.values[selected]) {
+            warn = true;
+            return paint();
+        }
+        if (digit && memo) onInput({ type: 'note', cell: selected, value: digit });
         else if (digit && state.values[selected] === digit) onInput({ type: 'set', cell: selected, value: 0 });
         else onInput({ type: 'set', cell: selected, value: digit });
     };
     const select = (cell) => {
         selected = cell;
+        warn = false;
         paint();
     };
     const setMemo = (on) => {
         memo = on;
+        warn = false;
         memoButton.setAttribute('aria-pressed', String(memo));
         paint();
     };
@@ -248,6 +263,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         update(next, options = {}) {
             state = next;
             decoration = options;
+            warn = false;
             const highlight = (options.highlight ?? []).join(',');
             if (highlight !== lastHighlight && options.highlight?.length === 1) selected = options.highlight[0];
             lastHighlight = highlight;

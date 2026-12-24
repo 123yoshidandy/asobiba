@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { generate, countSolutions, evaluate, cageLabel, domains, nextDeduction, SPECS } from '../public/js/puzzles/calcudoku/logic.js';
+import { generate, countSolutions, evaluate, cageLabel, domains, nextDeduction, SPECS, errorReason, restText } from '../public/js/puzzles/calcudoku/logic.js';
 import calcudoku from '../public/js/puzzles/calcudoku/index.js';
 
 const unique = (puzzle) => countSolutions(puzzle, 2).count === 1;
@@ -119,5 +119,24 @@ describe('判定とヒント', () => {
         state = calcudoku.applyInput(puzzle, state, { type: 'set', cell: 0, value: 3 });
         expect(state.notes[1]).toBe(0);
         expect(state.notes[4]).toBe(0);
+    });
+});
+
+describe('赤くなった理由', () => {
+    const puzzle = { size: 4, cages: [{ op: '×', target: 12, cells: [0, 1] }, { op: '=', target: 2, cells: [2] }] };
+    const gridOf = (pairs) => { const grid = new Array(16).fill(0); for (const [i, d] of pairs) grid[i] = d; return grid; };
+
+    it('行の重なりと、枠の計算の理由を出す', () => {
+        expect(errorReason(puzzle, gridOf([]))).toBe('');
+        expect(errorReason(puzzle, gridOf([[4, 1], [6, 1]]))).toBe('同じ行に 1 が2つあります');
+        expect(errorReason(puzzle, gridOf([[0, 1]]))).toBe('「12×」の枠は、この数字があると作れません');
+        expect(errorReason(puzzle, gridOf([[0, 3], [1, 2]]))).toBe('「12×」の枠の計算が合いません');
+        expect(errorReason(puzzle, gridOf([[2, 1]]))).toBe('1マスの枠には 2 が入ります');
+    });
+
+    it('合計を超えるときは、のこりをマイナスで出さない', () => {
+        expect(restText(7, 8, 1)).toBe('いま 8 で、7 を超えています');
+        expect(restText(7, 7, 1)).toBe('いま 7、のこり 1 マスに入れると 7 を超えます');
+        expect(restText(7, 4, 1)).toBe('いま 4、のこり 1 マスで 3 です');
     });
 });
