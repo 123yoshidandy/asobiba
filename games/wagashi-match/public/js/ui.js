@@ -48,6 +48,18 @@ function startSame(ui) {
     return ui.startFree({ mode: used.mode });
 }
 
+/**
+ * 知らせを出す上端の位置。いつもの場所（box）が、光らせた和菓子（marks）に重なるときだけ、重ならない場所のうちいちばん下を返す
+ * 動かさなくてよいとき・空いた場所がないときは null
+ */
+export function toastTop(box, marks, gap = 8) {
+    const height = box.bottom - box.top;
+    const hits = top => marks.some(m => m.left < box.right && m.right > box.left && m.top < top + height + gap && m.bottom > top - gap);
+    if (!hits(box.top)) return null;
+    const tops = marks.map(m => m.top - gap - height).filter(top => top >= gap && top < box.top && !hits(top));
+    return tops.length ? Math.max(...tops) : null;
+}
+
 export default class UI {
     constructor() {
         this.els = {
@@ -404,7 +416,7 @@ export default class UI {
             return;
         }
         const target = s.online ? null : game.target; // オンラインは目標の点を使わない（得点の多さで競う）
-        const label = s.online ? 'オンライン' : s.kind === 'daily' ? `今日の問題 ${dateLabel(s.dailyKey)}` : MODES[game.mode].label;
+        const label = s.online ? 'オンライン' : s.kind === 'daily' ? '今日の問題' : MODES[game.mode].label;
         this.els.modeLabel.textContent = target !== null ? `${label}・目標 ${formatScore(target)}点` : label;
         const shown = this.shownScore ?? game.score;
         let ratio = null;
@@ -774,8 +786,20 @@ export default class UI {
         const { toast } = this.els;
         toast.textContent = text;
         toast.classList.add('show');
+        this.placeToast();
         clearTimeout(this.toastTimer);
         this.toastTimer = setTimeout(() => toast.classList.remove('show'), ms);
+    }
+
+    // 知らせで、ヒントの光らせた所を隠さない
+    placeToast() {
+        const { style } = this.els.toast;
+        style.top = style.bottom = '';
+        if (!this.hinted.length) return;
+        const top = toastTop(this.els.toast.getBoundingClientRect(), this.hinted.map(el => el.getBoundingClientRect()));
+        if (top === null) return;
+        style.top = `${top}px`;
+        style.bottom = 'auto';
     }
 
     bind() {
