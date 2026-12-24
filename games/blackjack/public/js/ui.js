@@ -27,6 +27,7 @@ const COUNTS = { 1: '1人', 2: '2人', 3: '3人', 4: '4人', 5: '5人' };
 const DECKS = Object.fromEntries(DECK_COUNTS.map(n => [n, `${n}`]));
 const ROUNDS = Object.fromEntries(ROUND_COUNTS.map(n => [n, `${n}回`]));
 const SOFT17 = { stand: 'スタンド', hit: 'ヒット' };
+const EXPOSED = { off: '1枚伏せる', on: '2枚見せる' };
 // 再生の間（ミリ秒）
 const STEP_MS = { shuffle: 600, round: 350, bet: 220, deal: 380, hit: 460, dealerHit: 700, split: 600, stand: 240, bust: 420, reveal: 800, settle: 1300, timeup: 500, final: 2800 };
 const ACTION_LABELS = { hit: 'ヒット', stand: 'スタンド', double: 'ダブル', split: 'スプリット', next: '次のラウンド', bet: 'ベット' };
@@ -36,7 +37,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '±0');
 
 function loadSettings(key = SETTINGS_KEY) {
-    const fallback = { count: 3, level: 'normal', decks: 6, rounds: 20, soft17: 'stand' };
+    const fallback = { count: 3, level: 'normal', decks: 6, rounds: 20, soft17: 'stand', exposed: 'off' };
     try {
         const saved = loadJson(key, {});
         return {
@@ -44,7 +45,8 @@ function loadSettings(key = SETTINGS_KEY) {
             level: normalizeLevel(saved.level),
             decks: DECK_COUNTS.includes(saved.decks) ? saved.decks : fallback.decks,
             rounds: ROUND_COUNTS.includes(saved.rounds) ? saved.rounds : fallback.rounds,
-            soft17: saved.soft17 === 'hit' ? 'hit' : 'stand'
+            soft17: saved.soft17 === 'hit' ? 'hit' : 'stand',
+            exposed: saved.exposed === 'on' ? 'on' : 'off'
         };
     } catch {
         return fallback;
@@ -96,7 +98,8 @@ export default class UI {
                 { key: 'level', label: 'CPU の強さ', options: options(LEVELS) },
                 { key: 'decks', label: 'デッキ数', options: options(DECKS) },
                 { key: 'rounds', label: '回数', options: options(ROUNDS) },
-                { key: 'soft17', label: 'ソフト17', options: options(SOFT17) }
+                { key: 'soft17', label: 'ソフト17', options: options(SOFT17) },
+                { key: 'exposed', label: '親の札', options: options(EXPOSED) }
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onUpdate(),
@@ -176,9 +179,9 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { count, level, decks, rounds, soft17 } = this.settings;
+        const { count, level, decks, rounds, soft17, exposed } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: { decks, rounds, soft17 }, level });
+        this.startGame({ players, options: { decks, rounds, soft17, ...(exposed === 'on' && { exposed: true }) }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -216,6 +219,7 @@ export default class UI {
         choose('#decks', 'decks', Number);
         choose('#rounds', 'rounds', Number);
         choose('#soft17', 'soft17', value => (value === 'hit' ? 'hit' : 'stand'));
+        choose('#exposed', 'exposed', value => (value === 'on' ? 'on' : 'off'));
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
@@ -274,6 +278,7 @@ export default class UI {
         segment('#decks', DECKS, this.settings.decks);
         segment('#rounds', ROUNDS, this.settings.rounds);
         segment('#soft17', SOFT17, this.settings.soft17);
+        segment('#exposed', EXPOSED, this.settings.exposed);
         // 自分だけの卓には CPU がいない
         $('#row-level').hidden = this.settings.count === 1;
     }

@@ -5,6 +5,7 @@
  * - やさしい（easy）：17 になるまでヒットするだけ（ディーラーと同じ）。ダブル・スプリットはしない。ベットは、額をでたらめに選ぶ
  * - ふつう（normal）：基本戦略の簡易版。ダブルは 11 だけ、スプリットは A と 8 だけ。ソフトは 18 からスタンド。ベットは 50 で一定
  * - つよい（strong）：基本戦略表（ハード・ソフト・ペア。ダブルもスプリットも）どおりに選ぶ（ヒントにも使う）。ベットは 50 で一定
+ * - 親の札が表向きのときは、ディーラーの2枚の合計から決める（つよい・ヒントは期待値を計算、ふつうは簡単な決まり）
  *   基本戦略は、見せ札と自分の手から、長い目で見て損の少ない手を決めた表。ベットの額を変えても有利にはならないので、額は一定
  */
 
@@ -103,6 +104,90 @@ export function dealerStrategy({ cards }) {
 
 const STRATEGIES = { basic: basicStrategy, simple: simpleStrategy, dealer: dealerStrategy };
 
+// ---- 親の札を表向き（同じ合計はディーラーの勝ち・ブラックジャックは等倍） ----
+
+// 1枚の数え方ごとの出やすさ（山は無限にあるものとして考える）。A は 11
+const DRAWS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(v => [v, (v === 10 ? 4 : 1) / 13]);
+const addValue = (total, soft, v) => {
+    let t = total + v;
+    let aces = (soft ? 1 : 0) + (v === 11 ? 1 : 0);
+    while (t > 21 && aces > 0) { t -= 10; aces--; }
+    return [t, aces > 0];
+};
+const memo = new Map();
+const cached = (key, make) => {
+    if (!memo.has(key)) memo.set(key, make());
+    return memo.get(key);
+};
+
+// ディーラーが最後に持つ合計の出やすさ（Map。バストは 22）
+function dealerEnd(total, soft, soft17) {
+    return cached(`d${total},${soft},${soft17}`, () => {
+        if (total > 21) return new Map([[22, 1]]);
+        if (!(total < 17 || (total === 17 && soft && soft17 === 'hit'))) return new Map([[total, 1]]);
+        const result = new Map();
+        for (const [v, p] of DRAWS) {
+            for (const [end, q] of dealerEnd(...addValue(total, soft, v), soft17)) result.set(end, (result.get(end) ?? 0) + p * q);
+        }
+        return result;
+    });
+}
+
+// 期待値（賭け金を1として）。d：ディーラーの今の [合計, ソフトか]
+function standValue(total, d, soft17) {
+    let value = 0;
+    for (const [end, p] of dealerEnd(d[0], d[1], soft17)) value += end > 21 || total > end ? p : -p;
+    return value;
+}
+function hitValue(total, soft, d, soft17) {
+    return cached(`h${total},${soft},${d},${soft17}`, () => DRAWS.reduce((sum, [v, p]) => {
+        const [t, s] = addValue(total, soft, v);
+        if (t > 21) return sum - p;
+        if (t === 21) return sum + p * standValue(t, d, soft17);
+        return sum + p * Math.max(standValue(t, d, soft17), hitValue(t, s, d, soft17));
+    }, 0));
+}
+function doubleValue(total, soft, d, soft17) {
+    return 2 * DRAWS.reduce((sum, [v, p]) => {
+        const [t] = addValue(total, soft, v);
+        return sum + p * (t > 21 ? -1 : standValue(t, d, soft17));
+    }, 0);
+}
+// 分けた2つの手の期待値（分け直しはできない。分けたエースは1枚だけ）
+function splitValue(v, d, soft17) {
+    return 2 * DRAWS.reduce((sum, [w, p]) => {
+        const [t, s] = addValue(v, v === 11, w);
+        const stand = standValue(t, d, soft17);
+        if (v === 11 || t === 21) return sum + p * stand;
+        const double = !s && t >= 9 && t <= 11 ? doubleValue(t, s, d, soft17) : -Infinity;
+        return sum + p * Math.max(stand, hitValue(t, s, d, soft17), double);
+    }, 0);
+}
+
+// 親の札が2枚とも見えるときの、期待値がいちばん高い手
+export function exposedStrategy({ cards, dealer, canDouble = false, canSplit = false, soft17 = 'stand' }) {
+    const { total: dt, soft: ds } = handValue(dealer);
+    const d = [dt, ds];
+    const { total, soft } = handValue(cards);
+    const values = [['stand', standValue(total, d, soft17)], ['hit', hitValue(total, soft, d, soft17)]];
+    if (canDouble) values.push(['double', doubleValue(total, soft, d, soft17)]);
+    if (canSplit) values.push(['split', splitValue(cardValue(cards[0]), d, soft17)]);
+    return values.reduce((best, item) => (item[1] > best[1] ? item : best))[0];
+}
+
+// 簡易版：ディーラーがもう引かないなら、超えるまで引く。引きそうな低い合計（12〜16）なら、12 で止めて待つ
+export function simpleExposedStrategy({ cards, dealer, canDouble = false, canSplit = false }) {
+    const d = handValue(dealer);
+    const { total, soft } = handValue(cards);
+    if (canSplit && cards.length === 2 && cards[0][0] === cards[1][0] && (cards[0][0] === 'A' || cards[0][0] === '8')) return 'split';
+    if (!soft && total === 11 && canDouble) return 'double';
+    if (d.total >= 17) return total > d.total ? 'stand' : 'hit';
+    if (soft) return total >= 18 ? 'stand' : 'hit';
+    return total >= (!d.soft && d.total >= 12 ? 12 : 17) ? 'stand' : 'hit';
+}
+
+const EXPOSED_STRATEGIES = { basic: exposedStrategy, simple: simpleExposedStrategy, dealer: dealerStrategy };
+
 // ---- ビューから決める ----
 
 // ベットの額（legal.bet の範囲に収める）
@@ -127,7 +212,7 @@ function playCommand(view, strategy, random) {
     if (!hand) return null;
     const action = random
         ? randomAction(legal, random)
-        : STRATEGIES[strategy]({ cards: hand.cards, up: view.dealer.cards[0], canDouble: legal.double, canSplit: legal.split, soft17: view.rules.soft17 });
+        : (view.rules.exposed ? EXPOSED_STRATEGIES : STRATEGIES)[strategy]({ cards: hand.cards, up: view.dealer.cards[0], dealer: view.dealer.cards, canDouble: legal.double, canSplit: legal.split, soft17: view.rules.soft17 });
     return { type: action };
 }
 
