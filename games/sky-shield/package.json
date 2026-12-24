@@ -1,0 +1,37 @@
+{
+    "name": "sky-shield",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "test": "vitest run",
+        "test:watch": "vitest"
+    },
+    "portal": {
+        "original": "Sky Shield",
+        "aliases": [
+            "迎撃",
+            "町を守る",
+            "撃ち落とす"
+        ],
+        "genres": [
+            "リアルタイム"
+        ],
+        "players": [
+            1
+        ],
+        "minutes": [
+            2,
+            5
+        ],
+        "weight": 2
+    },
+    "standards": {
+        "skip": {
+            "cpu": "1人で遊ぶゲームで、対戦相手の CPU はいない",
+            "online": "1人で遊ぶゲームで、オンライン対戦は作らない",
+            "game-definition": "オンライン対戦を持たない",
+            "undo": "リアルタイムの遊びで、撃った弾は戻せない",
+            "hint": "狙う場所を自分で読む遊びで、おすすめは出さない"
+        }
+    }
+}
