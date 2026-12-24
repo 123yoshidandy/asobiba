@@ -352,8 +352,8 @@ describe('ミッションの達成判定', () => {
     };
     const move = (game) => applyMove(game, { x1: 2, y1: 5, x2: 2, y2: 6 });
 
-    it('ミッションは 10 面あり、目標は 3 種類（点・赤・氷）', () => {
-        expect(STAGES).toHaveLength(10);
+    it('ミッションは 30 面あり、目標は 3 種類（点・赤・氷）', () => {
+        expect(STAGES).toHaveLength(30);
         expect(new Set(STAGES.map(s => s.goal.type))).toEqual(new Set(['score', 'red', 'ice']));
         STAGES.forEach(s => { expect(s.moves).toBeGreaterThan(0); expect(s.colors).toBeGreaterThanOrEqual(5); });
         STAGES.filter(s => s.goal.type === 'ice').forEach(s => expect(s.ice).not.toBeNull());
@@ -445,7 +445,7 @@ describe('作り', () => {
     });
 });
 
-describe('ミッションは、全 10 面とも遊びきれる', () => {
+describe('ミッションは、全 30 面とも遊びきれる', () => {
     // 先を読まない簡単なボット（suggest の手を打つ）でも、どの面も、いくつかのシードのうち 1 回はクリアできる
     it.each(STAGES.map((_, i) => i + 1))('%i 面：ボットが、40 のシードのうちどれかでクリアできる', (stage) => {
         let cleared = 0;
