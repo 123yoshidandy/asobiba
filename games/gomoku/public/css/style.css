@@ -119,6 +119,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 @media (max-width: 420px) {
     .bar { gap: 3px; }
     .bar .icon-btn { width: 34px; }
+    #variant button { padding: 0 7px; font-size: 14px; } /* 5つ並ぶので、360px で左右にはみ出さない幅にする */
 }
 
 .players { flex: none; height: 46px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
