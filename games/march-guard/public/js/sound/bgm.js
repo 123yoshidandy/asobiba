@@ -19,7 +19,7 @@
                 title: '紙の行進', tags: ['緊張感', '行進'], genre: 'マーチ', melody: ['lead'], bpm: 108, gain: 0.11,
                 reverb: { seconds: 1.4, tone: 0.5 }, humanize: { time: 0.003, velocity: 0.05 },
                 parts: {
-                    lead: { instrument: 'square', volume: 0.5, pan: -0.1, reverb: 0.25 },
+                    lead: { instrument: 'chip', volume: 0.5, pan: -0.1, reverb: 0.25 },
                     comp: { instrument: 'pluck', mode: 'arp', from: 'A3', volume: 0.22, pan: 0.22, reverb: 0.2 },
                     pad: { instrument: 'pad', mode: 'chords', center: 'D4', voices: 3, volume: 0.2, reverb: 0.3 },
                     bass: { instrument: 'pluck', mode: 'bass', octave: 2, volume: 0.55, gate: 0.6 },

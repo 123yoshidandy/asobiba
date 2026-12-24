@@ -22,7 +22,7 @@
         humanize: { time: 0.008, velocity: 0.1 },
         parts: {
             lead: { instrument: 'bell', volume: 0.5, pan: -0.1, reverb: 0.45 },
-            harp: { instrument: 'harp', mode: 'chords', center: 'D4', voices: 3, volume: 0.3, pan: 0.25, reverb: 0.3 },
+            harp: { instrument: 'pluck', mode: 'chords', center: 'D4', voices: 3, volume: 0.3, pan: 0.25, reverb: 0.3 },
             pad: { instrument: 'pad', mode: 'chords', center: 'C4', voices: 3, volume: 0.2, pan: -0.2, reverb: 0.45 },
             bass: { instrument: 'pluck', mode: 'bass', octave: 2, volume: 0.7, gate: 0.9 },
             drums: { instrument: 'drums', kit: 'soft', mode: 'drums', volume: 0.7, levels: { kick: 0.35, hat: 0.25 } }

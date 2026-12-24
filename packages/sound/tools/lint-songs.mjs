@@ -74,6 +74,10 @@ export function lintSong(Sound, song) {
     const compiled = Sound.compileSong(song);
     const tracks = chordTracks(Sound, song);
     const warnings = [];
+    // ない楽器は、鳴らしたときに例外になる
+    for (const [name, part] of Object.entries(song.parts)) {
+        if (!Sound.instruments.includes(part.instrument)) warnings.push(`ない楽器: ${name} の ${part.instrument}`);
+    }
     const melodic = Object.entries(song.parts).filter(([, part]) => (part.mode ?? 'notes') === 'notes').map(([name]) => name);
 
     for (const event of compiled.events) {
