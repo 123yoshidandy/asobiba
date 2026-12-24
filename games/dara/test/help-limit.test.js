@@ -6,7 +6,7 @@ vi.mock('../public/js/music.js', () => ({ music: { play: () => {} } }));
 
 describe('遊び方の「終わり」', () => {
     it('引き分けになる手数を出す', () => {
-        const body = { innerHTML: '' };
+        const body = { innerHTML: '', insertAdjacentHTML: () => {} }; // 後者は時計の部品が足す説明で使う
         vi.stubGlobal('document', { querySelector: () => body });
         UI.prototype.renderHelp.call({});
         vi.unstubAllGlobals();
