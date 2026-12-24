@@ -34,7 +34,7 @@
             <div class="title-side">
                 <h1 data-title-size="l" class="logo">Love Letter</h1>
                 <p class="logo-sub">ラブレター</p>
-                <div class="panel">
+                <div class="panel setup">
                     <div class="row"><span class="row-label">人数</span>
                         <div id="player-count" class="segmented" role="radiogroup" aria-label="人数">
                             <button type="button" role="radio" data-count="2">2</button>
@@ -42,6 +42,8 @@
                             <button type="button" role="radio" data-count="4">4</button>
                             <button type="button" role="radio" data-count="5">5</button>
                             <button type="button" role="radio" data-count="6">6</button>
+                            <button type="button" role="radio" data-count="7">7</button>
+                            <button type="button" role="radio" data-count="8">8</button>
                         </div>
                     </div>
                     <div class="row"><span class="row-label">CPU</span>
@@ -51,6 +53,18 @@
                             <button type="button" role="radio" data-level="strong">つよい</button>
                         </div>
                     </div>
+                    <p id="premium-note" class="premium-note" hidden>7人からは、追加の役を使います</p>
+                    <details class="more-settings">
+                        <summary>くわしい設定<span class="more-note"></span></summary>
+                        <div class="more-body">
+                            <div id="premium-row" class="row"><span class="row-label">追加の役</span>
+                                <div id="premium-choice" class="segmented" role="radiogroup" aria-label="追加の役" data-default="なし" data-name="追加の役">
+                                    <button type="button" role="radio" data-premium="off">なし</button>
+                                    <button type="button" role="radio" data-premium="on">あり</button>
+                                </div>
+                            </div>
+                        </div>
+                    </details>
                     <div class="buttons">
                         <button id="start" class="primary">ゲーム開始</button>
                         <button id="resume" class="primary" hidden>続きから</button>
@@ -157,5 +171,6 @@
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
     <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+    <script type="module" src="./js/more-settings.js"></script>
 </body>
 </html>

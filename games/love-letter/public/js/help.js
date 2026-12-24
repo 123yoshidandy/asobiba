@@ -2,13 +2,14 @@
  * 遊び方の中身（文字列を返すだけ）
  */
 
-import { CARDS, TOKENS_TO_WIN } from './cards.js';
+import { CARDS, TOKENS_TO_WIN, PREMIUM_TOKENS, deckCards } from './cards.js';
 import { cardFace } from './card-art.js';
 import { pic } from './help-pictures.js';
 
 export function helpMarkup() {
     const cards = CARDS.map(c => `<tr><td>${cardFace(c.value, { size: 'mini' })}</td><th>${c.name}<small>×${c.count}</small></th><td>${c.text}</td></tr>`).join('');
     const tokens = Object.entries(TOKENS_TO_WIN).map(([n, t]) => `${n}人で${t}つ`).join('、');
+    const premium = deckCards(true).map(c => `<tr><td>${cardFace(c.value, { size: 'mini', premium: true })}</td><th>${c.name}<small>×${c.count}</small></th><td>${c.text}</td></tr>`).join('');
     return `
     <section>
         <h3>目的</h3>
@@ -48,6 +49,11 @@ export function helpMarkup() {
         </ul>
         ${pic('spy')}
         <p>次のラウンドは、前のラウンドの勝者から始めます。</p>
+    </section>
+    <section>
+        <h3>追加の役</h3>
+        <p>5人からは、32枚の追加の役の組で遊べます（7人と8人は必ずこの組）。好意の印は ${PREMIUM_TOKENS}つで勝ち。数の小さい役が入れ替わり、将軍は6、大臣は7、姫は8です。スパイと宰相は使いません。言い当てるのは札の名前ではなく数で、同じ数の札はどれも当たりです。</p>
+        <table class="help-cards">${premium}</table>
     </section>
     <section>
         <h3>操作</h3>

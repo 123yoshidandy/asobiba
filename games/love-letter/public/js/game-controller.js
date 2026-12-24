@@ -6,7 +6,7 @@
 import * as Motion from './motion/motion.js';
 import Game from './game.js';
 import { createGameView } from './game-view.js';
-import { runCpuStep, isCpuTurn, suggest, normalizeLevel } from './cpu-player.js';
+import { runCpuStep, isCpuTurn, suggest, simpleCommands, normalizeLevel } from './cpu-player.js';
 import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 export const CPU_STEP_DELAY_MS = 1400; // CPU の手は、前に出されたカードと結果が読める間を置いてから打つ
@@ -113,15 +113,9 @@ export default class LocalGameController {
         this.stalls = this.game.commands.length === before ? this.stalls + 1 : 0;
         if (this.stalls < STALL_LIMIT) return;
         this.stalls = 0;
-        // 一番単純な手：宰相なら先頭を残す。出すなら、出せる最初のカードを最初に選べる人へ
-        const seat = this.game.current;
-        const view = createGameView(this.game, seat);
-        if (this.game.phase === 'chancellor') {
-            const [card, ...bottom] = view.hand;
-            this.game.applyCommand(seat, { type: 'keep', card, bottom });
-            return;
-        }
-        (view.legal ?? []).some(l => this.game.applyCommand(seat, { type: 'play', card: l.card, target: l.targets[0] ?? null, guess: l.needsGuess ? 2 : null }));
+        // 一番単純な手を順に試す
+        const seat = this.game.actor();
+        simpleCommands(createGameView(this.game, seat)).some(c => this.game.applyCommand(seat, c));
     }
 
     stop() {

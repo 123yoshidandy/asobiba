@@ -4,7 +4,10 @@
  */
 
 import LocalGameController from './game-controller.js';
-import { CARDS, cardName, GUARD, PRINCE, PRINCESS } from './cards.js';
+import {
+    cardName, cardText, deckCards, numberOf, guessNumbers, usesPremium, PREMIUM_MIN_PLAYERS, PREMIUM_REQUIRED_PLAYERS,
+    PRINCE, PRINCESS, HANDMAID, SYCOPHANT, JESTER
+} from './cards.js';
 import { cardFace, cardBack, emblemSvg, cardColor } from './card-art.js';
 import { describeEvent, summarizeRound } from './log.js';
 import { unseenCounts, normalizeLevel } from './cpu-player.js';
@@ -23,7 +26,7 @@ import { preventZoom, registerServiceWorker } from './pwa.mjs';
 const $ = id => document.getElementById(id);
 const KEYS = { settings: 'loveletter.settings.v1', save: 'loveletter.save.v1' };
 const START_KEY = `${KEYS.settings}.start`;
-const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5', 'CPU6', 'CPU7'];
 const SPOTLIGHT_MS = 1500;
 const SPOTLIGHT_INVOLVED_MS = 3400; // 自分が当事者のとき
 const LOG_LINE_CHARS = 19;          // 直前の記録の欄で、1行に入るおよその字数
@@ -73,8 +76,12 @@ function cancelRound() {
 }
 
 function freshUi() {
-    return { key: null, card: null, target: null, guess: null };
+    return { key: null, card: null, target: null, target2: null, guess: null, redraw: null };
 }
+
+const face = (value, options = {}) => cardFace(value, { ...options, premium: view?.premium });
+// 言った数の表し方：今の10種類だけなら札の名前、追加の役があれば数
+const guessLabel = number => (view.premium ? `「${number}」` : `「${cardName(number)}」`);
 
 const nameOf = seat => (seat === view.seat ? (currentUser() || 'あなた') : view.players[seat].name);
 const hearts = (n, max) => `<span class="hearts" aria-label="好意の印 ${n}">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
@@ -91,6 +98,11 @@ function showScene(name) {
 function renderTitle() {
     document.querySelectorAll('#player-count button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.count) === settings.count)));
     document.querySelectorAll('#cpu-level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === settings.level)));
+    // 追加の役：5・6人は選べる。7人からは必ず使う
+    const premium = usesPremium(settings.count, settings.premium);
+    $('premium-row').hidden = settings.count < PREMIUM_MIN_PLAYERS || settings.count >= PREMIUM_REQUIRED_PLAYERS;
+    document.querySelectorAll('#premium-choice button').forEach(b => b.setAttribute('aria-checked', String((b.dataset.premium === 'on') === premium)));
+    $('premium-note').hidden = settings.count < PREMIUM_REQUIRED_PLAYERS;
     $('resume').hidden = !saveSlot.peek();
     $('start').className = $('resume').hidden ? 'primary' : 'secondary'; // 途中の対局があるときは「続きから」が主
     $('online-button').hidden = !online.available;
@@ -121,7 +133,8 @@ function newSetup() {
     saveStartSettings(START_KEY, settings);
     const players = [{ name: currentUser() || 'あなた', isCPU: false }];
     for (let i = 1; i < settings.count; i++) players.push({ name: CPU_NAMES[i - 1], isCPU: true });
-    return { players, options: { seed: createSeed() }, level: settings.level };
+    const premium = usesPremium(settings.count, settings.premium);
+    return { players, options: { seed: createSeed(), ...(premium ? { premium: true } : {}) }, level: settings.level };
 }
 
 function startGame(setup) {
@@ -179,7 +192,10 @@ const online = new NetplayLobby({
     cpuStepDelayMs: 1400,
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
-    settings: [{ key: 'cpuLevel', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }],
+    settings: [
+        { key: 'cpuLevel', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] },
+        { key: 'premium', label: '追加の役（5人から）', options: [{ value: false, label: 'なし' }, { value: true, label: 'あり' }] }
+    ],
     onStart: (next) => beginGame(next),
     onUpdate: () => onUpdate(),
     onError: (message) => onError(message),
@@ -249,14 +265,16 @@ function clearSpotlight() {
 function showSpotlight(play, fresh) {
     const lines = fresh.filter(e => e.seq > play.seq && e.type !== 'draw' && e.type !== 'round' && e.type !== 'roundEnd' && e.type !== 'end')
         .map(e => describeEvent(e, view)).filter(Boolean).slice(0, 2);
-    const who = play.target === null ? nameOf(play.seat) : play.target === play.seat ? `${nameOf(play.seat)}（自分）` : `${nameOf(play.seat)} → ${nameOf(play.target)}`;
-    const guess = play.guess !== null && play.guess !== undefined ? `<div class="spot-guess">「${cardName(play.guess)}」</div>` : '';
+    const two = play.target2 !== undefined;
+    const to = two ? `${nameOf(play.target)}・${nameOf(play.target2)}` : play.target === null ? '' : nameOf(play.target);
+    const who = play.target === null ? nameOf(play.seat) : play.target === play.seat && !two ? `${nameOf(play.seat)}（自分）` : `${nameOf(play.seat)} → ${to}`;
+    const guess = play.guess !== null && play.guess !== undefined ? `<div class="spot-guess">${guessLabel(play.guess)}</div>` : '';
     const el = $('spotlight');
-    el.innerHTML = `<div class="spot-card">${cardFace(play.card, { size: 'mid' })}</div><div class="spot-text"><b>${escapeHtml(who)}</b>${guess}${lines.map(l => `<div>${escapeHtml(l)}</div>`).join('')}</div>`;
+    el.innerHTML = `<div class="spot-card">${face(play.card, { size: 'mid' })}</div><div class="spot-text"><b>${escapeHtml(who)}</b>${guess}${lines.map(l => `<div>${escapeHtml(l)}</div>`).join('')}</div>`;
     el.classList.add('show');
     clearTimeout(spotlightTimer);
     const involved = play.seat === view.seat ? play.target !== null
-        : play.target === view.seat || fresh.some(e => e.type === 'out' && e.seat === view.seat);
+        : play.target === view.seat || play.target2 === view.seat || fresh.some(e => e.type === 'out' && e.seat === view.seat);
     spotlightTimer = setTimeout(() => el.classList.remove('show'), involved ? SPOTLIGHT_INVOLVED_MS : SPOTLIGHT_MS);
 }
 
@@ -269,7 +287,7 @@ function legalOf(card) {
 }
 
 function selectCard(card) {
-    if (!myTurn()) return;
+    if (!myTurn() || view.phase === 'redraw') return;
     if (view.phase === 'chancellor') {
         music.play(ui.card === card ? 'cancel' : 'select');
         ui.card = ui.card === card ? null : card;
@@ -289,6 +307,9 @@ function selectCard(card) {
         ui = { ...freshUi(), key: ui.key, card };
         // 選べる人が 1 人だけなら、その人を選んでおく
         if (legal.targets.length === 1) ui.target = legal.targets[0];
+        // 2人を選ぶカード：取り巻きに指された人と、ちょうど2人のときは選んでおく
+        if (legal.pick && legal.targets.includes(view.forced)) ui.target = view.forced;
+        if (legal.pick?.[0] === 2 && legal.targets.length === 2) [ui.target, ui.target2] = legal.targets;
     }
     render();
     if (legal.needsGuess && ui.target !== null && ui.guess === null) openGuess();
@@ -299,7 +320,13 @@ function selectTarget(seat) {
     const legal = legalOf(ui.card);
     if (!legal?.targets.includes(seat)) return;
     music.play('select');
-    ui.target = seat;
+    if (!legal.pick) ui.target = seat;
+    else if (ui.target === seat) [ui.target, ui.target2] = [ui.target2, null];
+    else if (ui.target2 === seat) ui.target2 = null;
+    else if (ui.target === null) ui.target = seat;
+    // 3人目を押したら、2人目（取り巻きに指された人なら1人目）を入れ替える
+    else if (ui.target2 !== null && ui.target2 === view.forced) ui.target = seat;
+    else ui.target2 = seat;
     render();
     if (legal.needsGuess && ui.guess === null) openGuess();
 }
@@ -307,10 +334,15 @@ function selectTarget(seat) {
 function openGuess() {
     $('guess-title').textContent = `${nameOf(ui.target)}の手札は？`;
     const target = view.players[ui.target];
-    $('guess-list').innerHTML = CARDS.filter(c => c.value !== GUARD).map(c => `
-        <button class="guess-item${target.known === c.value ? ' known' : ''}" data-guess="${c.value}">
-            ${cardFace(c.value, { size: 'mini' })}<span>${c.name}</span>
-        </button>`).join('');
+    const deck = deckCards(view.premium);
+    const known = target.known === null ? null : numberOf(target.known, view.premium);
+    $('guess-list').innerHTML = guessNumbers(ui.card, view.premium).map(n => {
+        const cards = deck.filter(c => c.number === n);
+        return `
+        <button class="guess-item${known === n ? ' known' : ''}" data-guess="${n}">
+            ${view.premium ? `<b>${n}</b>` : face(n, { size: 'mini' })}<span>${cards.map(c => c.name).join('・')}</span>
+        </button>`;
+    }).join('');
     openDialog('guess-dialog');
 }
 
@@ -320,8 +352,9 @@ function showHint() {
     const command = controller.suggest();
     if (!command) return;
     music.play('select');
-    if (command.type === 'keep') ui = { ...freshUi(), key: ui.key, card: command.card };
-    else ui = { ...freshUi(), key: ui.key, card: command.card, target: command.target, guess: command.guess };
+    if (command.type === 'redraw') ui = { ...freshUi(), key: ui.key, redraw: command.redraw };
+    else if (command.type === 'keep') ui = { ...freshUi(), key: ui.key, card: command.card };
+    else ui = { ...freshUi(), key: ui.key, card: command.card, target: command.target, target2: command.target2 ?? null, guess: command.guess };
     hint = { key: ui.key, command };
     render();
 }
@@ -329,16 +362,25 @@ function showHint() {
 // 選んでいる手が、ヒントの手と同じか
 function hinted() {
     const c = hint?.key === ui.key ? hint.command : null;
+    if (c?.type === 'redraw') return ui.redraw === c.redraw;
     if (!c || ui.card !== c.card) return false;
-    return c.type === 'keep' || ((c.target ?? null) === (legalOf(ui.card)?.targets.length ? ui.target : null) && (c.guess ?? null) === (legalOf(ui.card)?.needsGuess && ui.target !== null ? ui.guess : null));
+    if (c.type === 'keep') return true;
+    const legal = legalOf(ui.card);
+    const chosen = legal?.targets.length ? [ui.target, ui.target2] : [null, null];
+    const same = [c.target ?? null, c.target2 ?? null].sort().join() === chosen.sort().join();
+    return same && (c.guess ?? null) === (legal?.needsGuess && ui.target !== null ? ui.guess : null);
 }
 
 function ready() {
-    if (!myTurn() || ui.card === null) return false;
+    if (!myTurn()) return false;
+    if (view.phase === 'redraw') return ui.redraw !== null;
+    if (ui.card === null) return false;
     if (view.phase === 'chancellor') return true;
     const legal = legalOf(ui.card);
     if (!legal) return false;
     if (legal.targets.length > 0 && ui.target === null) return false;
+    if (legal.targets.length > 0 && legal.pick?.[0] === 2 && ui.target2 === null) return false;
+    if (legal.pick && view.forced !== null && legal.targets.includes(view.forced) && ui.target !== view.forced && ui.target2 !== view.forced) return false;
     if (legal.needsGuess && legal.targets.length > 0 && ui.guess === null) return false;
     return true;
 }
@@ -346,14 +388,16 @@ function ready() {
 function confirm() {
     if (roundPending || !ready()) return;
     let command;
-    if (view.phase === 'chancellor') {
+    if (view.phase === 'redraw') {
+        command = { type: 'redraw', redraw: ui.redraw };
+    } else if (view.phase === 'chancellor') {
         const bottom = [...view.hand];
         bottom.splice(bottom.indexOf(ui.card), 1);
         command = { type: 'keep', card: ui.card, bottom };
     } else {
         const legal = legalOf(ui.card);
         const target = legal.targets.length ? ui.target : null;
-        command = { type: 'play', card: ui.card, target, guess: legal.needsGuess && target !== null ? ui.guess : null };
+        command = { type: 'play', card: ui.card, target, guess: legal.needsGuess && target !== null ? ui.guess : null, ...(legal.pick && ui.target2 !== null ? { target2: ui.target2 } : {}) };
     }
     ui = freshUi();
     controller.send(command);
@@ -372,6 +416,12 @@ function render() {
     renderAction();
 }
 
+// 取り巻き・吟遊詩人に指されている人の印
+function marks(seat) {
+    const list = [view.forced === seat ? SYCOPHANT : null, view.jester?.target === seat ? JESTER : null].filter(v => v !== null);
+    return list.map(v => `<span class="mark" title="${cardName(v)}に指された" style="--card-color:${cardColor(v)}">${emblemSvg(v, 'shield-icon')}</span>`).join('');
+}
+
 function renderOpponents() {
     const legal = myTurn() && ui.card !== null ? legalOf(ui.card) : null;
     const order = [];
@@ -379,20 +429,20 @@ function renderOpponents() {
     $('opponents').dataset.count = order.length;
     $('opponents').innerHTML = order.map(p => {
         const targetable = legal?.targets.includes(p.id);
-        const cls = ['opp', p.id === view.current ? 'current' : '', p.out ? 'out' : '', targetable ? 'targetable' : '', ui.target === p.id && legal ? 'chosen' : ''].join(' ');
+        const cls = ['opp', p.id === view.current ? 'current' : '', p.out ? 'out' : '', targetable ? 'targetable' : '', (ui.target === p.id || ui.target2 === p.id) && legal ? 'chosen' : ''].join(' ');
         const handHtml = p.out ? '<span class="out-label">脱落</span>'
-            : p.known !== null ? `<div class="known" title="あなたが知っている手札"><span class="mini-card known-card" style="--card-color:${cardColor(p.known)}" data-value="${p.known}">${p.known}<small>${cardName(p.known)}</small></span></div>`
+            : p.known !== null ? `<div class="known" title="あなたが知っている手札"><span class="mini-card known-card" style="--card-color:${cardColor(p.known)}" data-value="${p.known}">${numberOf(p.known, view.premium)}<small>${cardName(p.known)}</small></span></div>`
                 : cardBack('back-small');
         return `<button class="${cls}" data-seat="${p.id}" ${targetable ? '' : 'tabindex="-1"'}>
-            <div class="opp-head"><span class="opp-name">${escapeHtml(p.name)}</span>${p.protected ? '<span class="shield" title="守られている">' + emblemSvg(4, 'shield-icon') + '</span>' : ''}</div>
+            <div class="opp-head"><span class="opp-name">${escapeHtml(p.name)}</span>${p.protected ? '<span class="shield" title="守られている">' + emblemSvg(HANDMAID, 'shield-icon') + '</span>' : ''}${marks(p.id)}</div>
             ${hearts(p.tokens, view.tokensToWin)}
-            <div class="opp-body"><div class="opp-hand">${handHtml}</div><div class="discards">${p.discards.map(v => cardFace(v, { size: 'mini' })).join('')}</div></div>
+            <div class="opp-body"><div class="opp-hand">${handHtml}</div><div class="discards">${p.discards.map(v => face(v, { size: 'mini' })).join('')}</div></div>
         </button>`;
     }).join('');
 }
 
 function renderTable() {
-    const faceUp = view.faceUp.length ? `<span class="face-up">除外 ${view.faceUp.map(v => cardFace(v, { size: 'mini' })).join('')}</span>` : '';
+    const faceUp = view.faceUp.length ? `<span class="face-up">除外 ${view.faceUp.map(v => face(v, { size: 'mini' })).join('')}</span>` : '';
     $('deck-info').innerHTML = `<span class="deck">${cardBack('back-tiny')}<b>${view.deckCount}</b></span>${faceUp}`;
     const lines = view.events.filter(e => e.round === view.round).map(e => describeEvent(e, view)).filter(Boolean);
     $('last-log').innerHTML = recentLines(lines).map(l => `<div${l.includes(ONLY_YOU) ? ' class="secret"' : ''}>${escapeHtml(l.replace(ONLY_YOU, ''))}</div>`).join('');
@@ -409,14 +459,14 @@ function renderMe() {
     const me = view.players[view.seat];
     const exposed = view.exposedTo.length ? `<span class="exposed">${view.exposedTo.map(s => escapeHtml(view.players[s].name)).join('・')}に見られている</span>` : '';
     $('me-info').innerHTML = `<span class="me-name${view.current === view.seat ? ' current' : ''}">あなた</span>${hearts(me.tokens, view.tokensToWin)}
-        ${me.protected ? '<span class="shield">' + emblemSvg(4, 'shield-icon') + '</span>' : ''}${exposed}
-        <span class="discards">${me.discards.map(v => cardFace(v, { size: 'mini' })).join('')}</span>`;
-    const playable = myTurn();
+        ${me.protected ? '<span class="shield">' + emblemSvg(HANDMAID, 'shield-icon') + '</span>' : ''}${marks(view.seat)}${exposed}
+        <span class="discards">${me.discards.map(v => face(v, { size: 'mini' })).join('')}</span>`;
+    const playable = myTurn() && view.phase !== 'redraw';
     $('hand').dataset.count = view.hand.length;
     $('hand').innerHTML = me.out ? '<div class="out-big">脱落</div>' : view.hand.map((v, i) => {
         const disabled = playable && view.phase === 'play' && !legalOf(v);
         const cls = ['hand-card', ui.card === v && view.hand.indexOf(v) === i ? 'selected' : '', disabled ? 'disabled' : '', playable ? 'playable' : ''].join(' ');
-        return `<button class="${cls}" data-card="${v}" ${playable ? '' : 'tabindex="-1"'}>${cardFace(v)}</button>`;
+        return `<button class="${cls}" data-card="${v}" ${playable ? '' : 'tabindex="-1"'}>${face(v)}</button>`;
     }).join('');
 }
 
@@ -425,7 +475,8 @@ function renderAction() {
     const choices = $('choices');
     const button = $('confirm');
     choices.innerHTML = '';
-    button.textContent = view.phase === 'chancellor' ? '残す' : '出す';
+    button.textContent = view.phase === 'chancellor' ? '残す' : view.phase === 'redraw' ? '決める' : '出す';
+    delete choices.dataset.many;
     button.disabled = !ready();
     $('hint').hidden = Boolean(controller?.isOnline); // ヒントはローカル対戦だけ
     $('hint').disabled = !myTurn();
@@ -448,20 +499,25 @@ function renderAction() {
         prompt.textContent = ui.card === null ? '残す1枚を選ぶ（ほかは山札の下へ）' : `${cardName(ui.card)}を残す`;
         return;
     }
+    if (view.phase === 'redraw') {
+        prompt.textContent = '大司教に当てられた。手札を引き直しますか？';
+        choices.innerHTML = [[true, '引き直す'], [false, 'そのまま']].map(([v, label]) => `<button class="chip${ui.redraw === v ? ' on' : ''}" data-redraw="${v}">${label}</button>`).join('');
+        return;
+    }
     if (ui.card === null) {
         prompt.textContent = view.legal.length === 1 && view.hand.length === 2 && view.hand[0] !== view.hand[1] ? '大臣を出さなければならない' : '出すカードを選ぶ';
         return;
     }
     const legal = legalOf(ui.card);
-    const card = CARDS[ui.card];
-    prompt.textContent = ui.card === PRINCESS ? '姫を出すと脱落します' : `${card.name}：${card.text}`;
+    prompt.textContent = ui.card === PRINCESS ? '姫を出すと脱落します' : `${cardName(ui.card)}：${cardText(ui.card, view.premium)}`;
     if (legal.targets.length === 0) {
         if (legal.needsTarget) choices.innerHTML = '<span class="note">選べる人がいないので、効果なし</span>';
         return;
     }
-    // 選ぶ人（魔術師は自分も）
-    choices.innerHTML = legal.targets.map(s => `<button class="chip${ui.target === s ? ' on' : ''}" data-target="${s}">${s === view.seat ? '自分' : escapeHtml(view.players[s].name)}</button>`).join('')
-        + (legal.needsGuess && ui.target !== null ? `<button class="chip guess-chip${ui.guess !== null ? ' on' : ''}" data-open-guess>${ui.guess === null ? '言い当てる' : `「${cardName(ui.guess)}」`}</button>` : '');
+    // 選ぶ人（魔術師などは自分も）。人が多いときは小さく並べる
+    if (legal.targets.length >= 4) choices.dataset.many = '';
+    choices.innerHTML = legal.targets.map(s => `<button class="chip${ui.target === s || ui.target2 === s ? ' on' : ''}" data-target="${s}">${s === view.seat ? '自分' : escapeHtml(view.players[s].name)}</button>`).join('')
+        + (legal.needsGuess && ui.target !== null ? `<button class="chip guess-chip${ui.guess !== null ? ' on' : ''}" data-open-guess>${ui.guess === null ? '言い当てる' : guessLabel(ui.guess)}</button>` : '');
     if (ui.card === PRINCE && ui.target === view.seat && view.hand.includes(PRINCESS)) prompt.textContent = '姫を捨てることになり、脱落します';
 }
 
@@ -508,8 +564,8 @@ function openLog() {
 function openCards(focus = null) {
     if (!view) return;
     const unseen = unseenCounts(view);
-    $('cards-table').innerHTML = `<tr><th></th><th></th><th>枚数</th><th>残り</th></tr>` + CARDS.map(c => `
-        <tr class="${c.value === focus ? 'focus' : ''}"><td>${cardFace(c.value, { size: 'mini' })}</td><th>${c.name}<div class="cards-text">${c.text}</div></th><td>${c.count}</td><td class="${unseen[c.value] === 0 ? 'zero' : ''}"><b>${unseen[c.value]}</b></td></tr>`).join('');
+    $('cards-table').innerHTML = `<tr><th></th><th></th><th>枚数</th><th>残り</th></tr>` + deckCards(view.premium).map(c => `
+        <tr class="${c.value === focus ? 'focus' : ''}"><td>${face(c.value, { size: 'mini' })}</td><th>${c.name}<div class="cards-text">${c.text}</div></th><td>${c.count}</td><td class="${unseen[c.value] === 0 ? 'zero' : ''}"><b>${unseen[c.value]}</b></td></tr>`).join('');
     openDialog('cards-dialog');
     $('cards-table').querySelector('tr.focus')?.scrollIntoView({ block: 'center' });
 }
@@ -541,9 +597,10 @@ function showRound() {
     const rows = view.players.map(p => {
         const revealed = e.reveal[p.id];
         const sum = summary.sums?.[p.id];
-        const card = revealed !== undefined ? cardFace(revealed, { size: 'mini' }) + `<span>${cardName(revealed)}${sum === undefined ? '' : `<small class="muted">（合計${sum}）</small>`}</span>`
+        const card = revealed !== undefined ? face(revealed, { size: 'mini' }) + `<span>${cardName(revealed)}${sum === undefined ? '' : `<small class="muted">（合計${sum}）</small>`}</span>`
             : `<span class="muted">脱落${summary.outs[p.id] ? `：${escapeHtml(summary.outs[p.id])}` : ''}</span>`;
-        const badges = (e.winners.includes(p.id) ? '<b class="badge">勝ち</b>' : '') + (e.spy === p.id ? '<b class="badge spy">スパイ +1</b>' : '');
+        const badges = (e.winners.includes(p.id) ? '<b class="badge">勝ち</b>' : '') + (e.spy === p.id ? '<b class="badge spy">スパイ +1</b>' : '')
+            + (e.jester === p.id ? '<b class="badge spy">吟遊詩人 +1</b>' : '');
         return `<div class="round-row${e.winners.includes(p.id) ? ' win' : ''}"><span class="rr-name">${escapeHtml(nameOf(p.id))}</span><span class="rr-card">${card}</span>${badges}${hearts(e.tokens[p.id], view.tokensToWin)}</div>`;
     }).join('');
     const setAside = e.setAside !== null && e.setAside !== undefined ? `<p class="dialog-note">伏せて除外していたカード：${cardName(e.setAside)}</p>` : '';
@@ -563,6 +620,13 @@ function setup() {
         const b = e.target.closest('button');
         if (!b) return;
         settings.count = Number(b.dataset.count);
+        store.save(KEYS.settings, settings);
+        renderTitle();
+    });
+    $('premium-choice').addEventListener('click', e => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        settings.premium = b.dataset.premium === 'on';
         store.save(KEYS.settings, settings);
         renderTitle();
     });
@@ -604,6 +668,12 @@ function setup() {
         const t = e.target.closest('[data-target]');
         if (t) selectTarget(Number(t.dataset.target));
         if (e.target.closest('[data-open-guess]')) openGuess();
+        const r = e.target.closest('[data-redraw]');
+        if (r && myTurn()) {
+            music.play('select');
+            ui.redraw = r.dataset.redraw === 'true';
+            render();
+        }
     });
     $('guess-list').addEventListener('click', e => {
         const b = e.target.closest('[data-guess]');

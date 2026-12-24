@@ -7,6 +7,7 @@
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
+import { usesPremium } from '../../public/js/cards.js';
 import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
@@ -14,7 +15,8 @@ import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 function sanitize(command) {
     if (!command || typeof command !== 'object') return null;
     if (command.type === 'keep') return { type: 'keep', card: command.card, bottom: command.bottom };
-    return { type: command.type, card: command.card, target: command.target ?? null, guess: command.guess ?? null };
+    if (command.type === 'redraw') return { type: 'redraw', redraw: command.redraw };
+    return { type: command.type, card: command.card, target: command.target ?? null, guess: command.guess ?? null, ...(command.target2 === undefined ? {} : { target2: command.target2 }) };
 }
 
 export default {
@@ -24,18 +26,20 @@ export default {
     rematch: 'host',
 
     settings: {
-        defaults: () => ({ cpuLevel: 'normal' }),
+        defaults: () => ({ cpuLevel: 'normal', premium: false }),
         validate: (patch, current) => {
             const next = { ...current, ...patch };
             if (typeof next.cpuLevel !== 'string') throw new Error('CPU の強さが正しくありません');
             // 旧い id（hard など）は読み替える
-            return { cpuLevel: normalizeLevel(next.cpuLevel) };
+            // 追加の役（5・6人で選ぶ。7人からは必ず使う）。この設定がない部屋は持たない
+            const premium = typeof next.premium === 'boolean' ? next.premium : current?.premium;
+            return { cpuLevel: normalizeLevel(next.cpuLevel), ...(premium === undefined ? {} : { premium }) };
         }
     },
 
     create: ({ players, settings, random }) => new Game(
         players.map(p => ({ name: p.name, isCPU: !!p.isCPU })),
-        { seed: Math.floor(random() * 2 ** 32), cpuLevel: settings.cpuLevel }
+        { seed: Math.floor(random() * 2 ** 32), cpuLevel: settings.cpuLevel, ...(usesPremium(players.length, settings.premium) ? { premium: true } : {}) }
     ),
     persist: game => ({
         players: game.players.map(p => ({ name: p.name, isCPU: p.isCPU })),
