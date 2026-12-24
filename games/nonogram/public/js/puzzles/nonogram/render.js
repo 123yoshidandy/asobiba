@@ -31,6 +31,9 @@ const CSS = `
 .nono-cell.cross::before, .nono-cell.cross::after { content: ''; position: absolute; left: 22%; right: 22%; top: 50%; height: 1.5px; background: var(--ink-soft); }
 .nono-cell.cross::before { transform: rotate(45deg); }
 .nono-cell.cross::after { transform: rotate(-45deg); }
+.nono-cell[data-who]::after, .nono-cell.cross[data-who]::after { content: attr(data-who); position: absolute; right: 0; bottom: 0; left: auto; top: auto; width: .8em; height: 1em; transform: none; border-radius: 2px; background: var(--seat); color: #fff; font-size: calc(var(--cell) * .38); font-weight: 700; line-height: 1; text-align: center; pointer-events: none; }
+.nono-cell.cross[data-who] > i { position: absolute; left: 22%; right: 22%; top: 50%; height: 1.5px; background: var(--ink-soft); transform: rotate(-45deg); }
+.nono.solved .nono-cell[data-who]::after, .nono.solved .nono-cell > i { display: none; }
 .nono-cell.preview { box-shadow: inset 0 0 0 2px var(--accent); }
 .nono-cell.recommended { box-shadow: inset 0 0 0 3px var(--hint); }
 .nono-cell.basis { outline: 2px dashed var(--hint); outline-offset: -3px; }
@@ -120,6 +123,21 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         return stroke.cells.filter(cell => cell === stroke.start || state.cells[cell] === (stroke.value === EMPTY ? from : EMPTY));
     };
 
+    // 協力：だれが付けた印かを、右下の番号（色と数字）で出す。× の2本目の線は ::after を使うので、印が付く間は i 要素で描く
+    const markOwner = (node, seat) => {
+        const who = seat < 0 ? '' : String(seat + 1);
+        if ((node.dataset.who ?? '') === who) return;
+        node.classList.remove('seat-1', 'seat-2', 'seat-3', 'seat-4');
+        if (who) {
+            node.dataset.who = who;
+            node.classList.add(`seat-${who}`);
+            if (!node.firstChild) node.append(el('i'));
+        } else {
+            delete node.dataset.who;
+            node.replaceChildren();
+        }
+    };
+
     const paint = () => {
         const shown = state.cells.slice();
         if (stroke) targets().forEach(cell => { shown[cell] = stroke.value; });
@@ -140,6 +158,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             node.classList.toggle('preview', preview.has(i));
             node.classList.toggle('recommended', highlight.has(i));
             node.classList.toggle('basis', basis.has(i) && !highlight.has(i));
+            markOwner(node, shown[i] === EMPTY ? -1 : decoration.owners?.[i] ?? -1);
         });
         const errors = new Set((decoration.errors ?? []).map(e => `${e.kind}:${e.index}`));
         const lineDone = (indexes, clue) => {
