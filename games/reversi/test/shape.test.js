@@ -65,7 +65,8 @@ describe('盤の形の読みと設定', () => {
             const color = game.seatColor(game.current);
             const best = Math.max(...analyze(game.board, color, { depth: 3, exact: 9, gravity: options.gravity }).scored.map(x => x.score));
             const margin = best > WIN / 2 ? best - WIN : best < -WIN / 2 ? best + WIN : best;
-            expect(margin).toBe(bruteForce(game.board, color, { gravity: options.gravity }));
+            // + 0：引き分けの -0 と 0 を同じと見なす
+            expect(margin + 0).toBe(bruteForce(game.board, color, { gravity: options.gravity }) + 0);
         }
     });
 
