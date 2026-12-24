@@ -29,6 +29,8 @@ export function createRaceDefinition({ GameError }) {
 
         // 協力のある種類は観戦できる（協力は同じ盤、早解きは途中の盤面を含まないビュー）
         ...(COOP ? { maxSpectators: 4, spectatorView: (game) => (isCoop(game) ? coopView(game, null) : raceView(game, -1)) } : {}),
+        // 早解きは盤を見せられないので、観戦の一覧に出すのは協力の部屋だけ
+        ...(COOP ? { canSpectate: (settings) => settings?.play === 'coop' } : {}),
         // 協力では、抜けた席は CPU に替わらない
         ...(COOP ? { leaveEffect: (settings) => (settings?.play === 'coop' ? 'stop' : 'cpu') } : {}),
         // CPU は協力では使わない
