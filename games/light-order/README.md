@@ -18,4 +18,4 @@
 
 - `public/js/game.js`：ルール（DOM に触れない。固定の刻み。乱数は seed 付き）
 - テスト：`npm test -w games/light-order`
-- オンライン対戦はない
+- オンライン（2〜4人・CPU あり）：同じ光る順・難しさ・枚数・順番の向きを全員に配り、結果を競う。覚えた長さで並び、同じなら先にできた人が上。CPU と勝負の遊び方は使わない。記録はサーバーが game.js で再生して確かめる（`public/js/race-adapter.js`・solo-race-kit）。ひとりの記録・途中の保存には数えない
