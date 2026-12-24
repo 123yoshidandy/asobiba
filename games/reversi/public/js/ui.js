@@ -14,6 +14,8 @@ import { symbolsSvg, stoneSvg, COLOR_NAME } from './art.js';
 import { pic } from './help-pictures.js';
 import { CARDS, CARD_FROM } from './special.js';
 import { reviewMoves, reviewView, rivalFlips, passedSeat } from './review.js';
+import { createTurningPoints } from './turning-points.js';
+import { judge, describe, turningNote, turningSteps, THRESHOLD } from './turning-judge.js';
 import { blockedReason } from './game-view.js';
 import { RULES } from './game.js';
 import { music } from './music.js';
@@ -82,6 +84,15 @@ class UI {
         this.resultTimer = null;
         this.resultShown = false;
         this.review = null;     // 終局のあとの見直しで、見せている手の数（null は最後の盤）
+        // 分かれ目（終局のあとの見返し）
+        this.turning = createTurningPoints({
+            root: () => $('#screen-game'),
+            judge,
+            threshold: THRESHOLD,
+            describe,
+            jump: (index) => this.jumpReview(index),
+            onDone: () => this.render()
+        });
         $('#symbols').innerHTML = symbolsSvg();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。2人で、足りない席は CPU
         this.online = new NetplayLobby({
@@ -189,6 +200,7 @@ class UI {
         this.anim = null;
         this.resultShown = false;
         this.review = null;
+        this.turning.reset();
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         this.lastSeq = this.controller.getView().events.at(-1)?.seq ?? 0;
@@ -221,6 +233,7 @@ class UI {
     }
 
     stopGame() {
+        this.turning.reset();
         this.controller?.stop();
         this.controller = null;
         this.hintSq = null;
@@ -329,6 +342,19 @@ class UI {
         this.cancelResult();
         music.play('select');
         this.render();
+    }
+
+    // 分かれ目の局面へ移る（index 手目まで打ったところ）
+    jumpReview(index) {
+        const moves = this.view && reviewMoves(this.view);
+        if (moves) this.stepReview(index - (this.review ?? moves.length));
+    }
+
+    // 見返している間だけ、分かれ目の欄を出して調べる
+    updateTurning(view) {
+        if (!view.over) return this.turning.reset();
+        if (this.review === null) return this.turning.hide();
+        return this.turning.show({ load: () => turningSteps(view), at: this.review, note: turningNote(view) });
     }
 
     myTurn() {
@@ -496,7 +522,7 @@ class UI {
             <h3>操作</h3>
             <p>置けるマスが光ります。押すと置きます。右上の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
             <p>相手が返した石には、次に自分が打つまで細い輪が付きます（目隠しのときは出ません）。パスした側の欄には、次の手まで「パス」と出ます。</p>
-            <p>終わったあとは、右上の「もう一度」「結果」が使えます。石の数の欄の左右の矢印で、手順を1手ずつ見返せます。</p>
+            <p>終わったあとは、右上の「もう一度」「結果」が使えます。石の数の欄の左右の矢印で、手順を1手ずつ見返せます。見返している間は、下の欄の ◆ が、形勢が大きく動いた「分かれ目」です。「次の分かれ目へ」で飛ぶと、ほかによさそうだった手を盤に示します（読みは CPU と同じで、正しいとはかぎりません）。</p>
             <h3 data-tab="特別な手">特別な手</h3>
             <p>タイトル画面（オンラインはロビー）の<b>特別な手</b>をオンにすると、始まるときに<b>札が1人1枚</b>配られます。札は盤の下に出て、相手にも見えます。<b>1局に1度だけ</b>、${CARD_FROM + 1}手目から、自分の番に「使う」を押してからマスを押します。使わなければ、ふつうのリバーシです。</p>
             <ul>${Object.values(CARDS).map(c => `<li><b>${c.name}</b>：${c.desc}</li>`).join('')}</ul>
@@ -523,6 +549,7 @@ class UI {
         this.view = view;
         this.playEvents(view, prev);
         if (!view.over) this.review = null;
+        this.updateTurning(view);
         const shown = reviewView(view, this.review);
         if (!view.special?.usable || !this.myTurn()) this.cardOn = false;
         this.renderPlayers(shown);
@@ -605,6 +632,8 @@ class UI {
         // 印を付ける石：相手が返した石（見直しでは、その手で返った石）。目隠しのときは出さない
         const marked = this.review !== null ? new Set(view.lastMove?.flips) : blind === 'off' ? rivalFlips(view) : new Set();
         const mine = colorFor(view, view.you ?? 0);
+        // 分かれ目の手の前の局面では、一番の手を盤に示す
+        const turn = this.review === null ? null : this.turning.markAt(this.review);
         $('#rule-tag').hidden = !view.misere && !view.numbers;
         $('#rule-tag').textContent = view.numbers ? '番号の石：返した番号の合計で勝負' : '少ない方が勝ち（ミゼール）';
         $('#board').classList.toggle('numbered', Boolean(view.numbers));
@@ -628,8 +657,8 @@ class UI {
                 disc = `<span class="disc ${cls}" ${style}>${stoneSvg(s, 'new')}${old}${num}${last === sq ? '<span class="last"></span>' : ''}${marked.has(sq) ? '<span class="flipped"></span>' : ''}${view.shields?.includes(sq) ? '<span class="shield"></span>' : ''}</span>`;
             }
             const hint = hints.has(sq) ? `<span class="hint c${hintColor}"></span>` : '';
-            const best = hints.has(sq) && this.hintSq === sq ? ' recommended' : '';
-            cells.push(`<button class="cell${hole ? ' hole' : ''}${best}" data-sq="${sq}" aria-label="${sqName(sq, size)}${hole ? '（穴）' : ''}${visible ? `（${COLOR_NAME[s]}${view.numbers ? `・番号${view.nums[sq]}` : ''}）` : disc ? '（石）' : ''}">${disc}${hint}</button>`);
+            const best = (hints.has(sq) && this.hintSq === sq) || turn?.best === sq ? ' recommended' : '';
+            cells.push(`<button class="cell${hole ? ' hole' : ''}${best}" data-sq="${sq}" aria-label="${sqName(sq, size)}${hole ? '（穴）' : ''}${turn?.best === sq ? '（こちらがよかったかもしれない手）' : ''}${visible ? `（${COLOR_NAME[s]}${view.numbers ? `・番号${view.nums[sq]}` : ''}）` : disc ? '（石）' : ''}">${disc}${hint}</button>`);
         }
         const lo = 200 / size;
         const hi = 100 - lo;
