@@ -418,3 +418,12 @@ button.recommended, .card.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px 
 /* 薄い文字を読めるようにする */
 .card.dim { opacity: .7; }
 .choice.dim { opacity: .62; }
+
+/* 相手の欄：名前の行は字の高さを取り、上が欠けないようにする */
+.opp { grid-template-rows: 14px repeat(2, minmax(0, 1fr)); }
+.opp-name, .opp-score { line-height: 14px; }
+/* 目標の欄が狭いときは、名前を省いて点だけを出す（名前は押すと分かる） */
+.goal-chip { container-type: inline-size; }
+@container (max-width: 80px) {
+    .goal-chip .goal-name { display: none; }
+}
