@@ -10,6 +10,7 @@ export default {
     count: 4,
     hint: (controller) => controller.hint(),
     targets(c) {
+        if (!NAMES[c.type]) return [];
         const list = [['#work [data-act="confirm"]', '支払いを確かめて、「決める」を押してください。']];
         if (c.type === 'build') {
             list.push([`#hand .can[data-card="${c.card}"]`, '捨てるカードを、下の手札から選んでください。']);
