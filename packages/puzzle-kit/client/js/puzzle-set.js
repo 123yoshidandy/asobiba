@@ -9,6 +9,9 @@ import { jstDateKey } from './daily.js';
 
 export const SET_SIZES = [3, 5];
 
+// 協力（オンラインで同じ盤を全員で解く）の欄を出す種類か（registry.js の coop）
+export const COOP = Boolean(PUZZLE_TYPE.coop);
+
 // 盤の種類（registry.js の variants）。先頭が既定。なければ null
 export const VARIANTS = PUZZLE_TYPE.variants ?? null;
 const isVariant = (id) => Boolean(VARIANTS?.options.some(option => option.id === id));
