@@ -191,3 +191,23 @@ describe('記録からの再現', () => {
         expect(snapshot(Game.replay(saved.players, saved.options, saved.commands))).toBe(snapshot(game));
     });
 });
+
+describe('画面に見せる項目と記録', () => {
+    it('めくった札が9かどうかを upDix で全員に見せる', () => {
+        for (let seed = 1; seed < 200; seed++) {
+            const game = makeGame(seed);
+            expect(createGameView(game, 0).upDix).toBe(game.trumpCard[0] === '9');
+            expect(createGameView(game, null).upDix).toBe(game.upDix);
+            if (game.upDix) return;
+        }
+        throw new Error('9の配りが見つからない');
+    });
+
+    it('取ったトリックの札と席を記録に残す。引いた札は残さない', () => {
+        const game = makeGame(1);
+        setup(game, { trump: 'H', hands: [['AS', '9C'], ['KS', '9D']], turn: 0, stock: ['AD', 'TD'] });
+        const before = game.logs.length;
+        playCards(game, ['AS', 'KS']);
+        expect(game.logs.slice(before)).toEqual(['P1 スペードのA、P2 スペードのK → P1が取った']);
+    });
+});
