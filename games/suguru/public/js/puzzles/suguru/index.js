@@ -34,7 +34,7 @@ function deductionMessage(puzzle, item) {
     if (item.rule === 'naked') {
         return `このマスは、同じブロックの数字と、まわり8マスの数字をのぞくと、入れられる数字が ${item.value} だけです`;
     }
-    return `このブロックの ${item.value} は、ほかのマスには入れられません（同じブロックにあるか、まわり8マスに ${item.value} があります）。だから、ここが ${item.value} です`;
+    return `このブロックの ${item.value} は、ほかのマスには入れられません（ほかのマスは、もう数字が入っているか、まわりに ${item.value} があります）。だから、ここが ${item.value} です`;
 }
 
 const suguru = {
