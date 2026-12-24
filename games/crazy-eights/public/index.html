@@ -41,6 +41,12 @@
                 <div class="row"><span class="row-label">局数</span>
                     <div class="segment" id="rounds" role="radiogroup" aria-label="局数"></div>
                 </div>
+                <div class="row"><span class="row-label">重ねる</span>
+                    <div class="segment" id="stack" role="radiogroup" aria-label="同じ数字を重ねて出す"></div>
+                </div>
+                <div class="row"><span class="row-label">交換</span>
+                    <div class="segment" id="swap" role="radiogroup" aria-label="手札の交換"></div>
+                </div>
                 <div class="row"><span class="row-label">CPU</span>
                     <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
                 </div>
@@ -123,6 +129,10 @@
             <h3>得点</h3>
             <p>手札に残った札が点です。8は50点なので、持ったまま負けると大きく減点されます。山札がなくなったら、場の札を切り直します。だれも出せなくなったら、その局は終わりで、手札の点が最も少ない人がその局の勝ちです。</p>
             <div data-pic="points"></div>
+            <h3 data-tab="変化">重ねて出す</h3>
+            <p>「重ねる」をありにすると、<strong>同じ数字の札はまとめて出せます</strong>。出せる札を選んでから、同じ数字の札を押して足します。最後に選んだ札が一番上（新しい場の札）になります。</p>
+            <h3 data-tab="変化">手札の交換</h3>
+            <p>「交換」を「7と10」にすると、<strong>7を出したら、選んだ相手と手札を交換</strong>します。<strong>10を出したら、全員が手札を次の人へ回します</strong>。何枚重ねても1回です。出して手札がなくなったときは、交換せずに勝ちです。</p>
             <h3>操作</h3>
             <p>出す：光っている札を押して選び、もう一度押すか「出す」で出します。8は、選ぶとスートのボタンが出るので、次のスートを押します。</p>
             <p>引く：出せる札がないときは、自動で山札から引きます。出せる札があるときは、山札を押すと引けます（札は自動では出ません）。引いたあと札を出さないときは「パス」を押します。</p>

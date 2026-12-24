@@ -17,11 +17,11 @@ describe('オンライン対戦のゲームの定義', () => {
     });
 
     it('設定：局数と CPU の強さ。知らない値は読み替える', () => {
-        expect(definition.settings.defaults()).toEqual({ rounds: '3', cpuLevel: 'normal' });
-        expect(definition.settings.validate({ rounds: '1', cpuLevel: 'hard' }, definition.settings.defaults())).toEqual({ rounds: '1', cpuLevel: 'strong' });
-        expect(definition.settings.validate({ rounds: 'x' }, definition.settings.defaults())).toEqual({ rounds: '3', cpuLevel: 'normal' });
+        expect(definition.settings.defaults()).toEqual({ rounds: '3', cpuLevel: 'normal', stack: 'off', swap: 'off' });
+        expect(definition.settings.validate({ rounds: '1', cpuLevel: 'hard' }, definition.settings.defaults())).toEqual({ rounds: '1', cpuLevel: 'strong', stack: 'off', swap: 'off' });
+        expect(definition.settings.validate({ rounds: 'x' }, definition.settings.defaults())).toEqual({ rounds: '3', cpuLevel: 'normal', stack: 'off', swap: 'off' });
         expect(() => definition.settings.validate({ rounds: {} }, definition.settings.defaults())).toThrow();
-        expect(create({ rounds: '1', cpuLevel: 'strong' }).rounds).toBe(1);
+        expect(create({ rounds: '1', cpuLevel: 'strong', stack: 'off', swap: 'off' }).rounds).toBe(1);
     });
 
     it('操作を受け付け、記録から同じ状態を再現できる。余計な項目は記録しない', () => {

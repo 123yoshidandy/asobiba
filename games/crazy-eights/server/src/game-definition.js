@@ -18,20 +18,24 @@ export default {
     rematch: 'host',
 
     settings: {
-        defaults: () => ({ rounds: '3', cpuLevel: 'normal' }),
+        // stack：重ねて出す、swap：手札の交換（'off'・'on'。設定のない前からの部屋は 'off'）
+        defaults: () => ({ rounds: '3', cpuLevel: 'normal', stack: 'off', swap: 'off' }),
         validate: (patch, current) => {
             const next = { ...current, ...patch };
             if (!['string', 'number'].includes(typeof next.rounds)) throw new Error('局数が正しくありません');
             if (typeof next.cpuLevel !== 'string') throw new Error('CPU の強さが正しくありません');
             // 知らない値や旧い id（hard など）は読み替える
-            return { rounds: String(normalizeRounds(next.rounds)), cpuLevel: normalizeLevel(next.cpuLevel) };
+            return {
+                rounds: String(normalizeRounds(next.rounds)), cpuLevel: normalizeLevel(next.cpuLevel),
+                stack: next.stack === 'on' ? 'on' : 'off', swap: next.swap === 'on' ? 'on' : 'off'
+            };
         }
     },
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
     create: ({ players, settings, random }) => new Game(
         players.map(p => ({ name: p.name, isCPU: !!p.isCPU })),
-        { seed: Math.floor(random() * 2 ** 32), rounds: normalizeRounds(settings?.rounds), cpuLevel: normalizeLevel(settings?.cpuLevel) }
+        { seed: Math.floor(random() * 2 ** 32), rounds: normalizeRounds(settings?.rounds), cpuLevel: normalizeLevel(settings?.cpuLevel), stack: settings?.stack === 'on', swap: settings?.swap === 'on' }
     ),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する

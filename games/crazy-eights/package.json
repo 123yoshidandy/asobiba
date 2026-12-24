@@ -10,12 +10,18 @@
   "portal": {
     "playingCards": true,
     "original": "8切り（クレイジーエイト）",
-    "aliases": ["はちきり"],
+    "aliases": [
+      "はちきり"
+    ],
     "genres": [
       "カードゲーム"
     ],
     "minutes": 10,
-    "weight": 1
+    "weight": 1,
+    "variants": [
+      "重ねて出す",
+      "手札の交換"
+    ]
   },
   "standards": {
     "skip": {
