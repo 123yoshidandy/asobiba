@@ -427,3 +427,9 @@ dialog h2:focus-visible { outline: none; }
 
 /* 薄い文字を読めるようにする */
 .segment button.on { color: #2a070c; }
+
+/* 狭い画面では、ラウンドと渡す向きを2段にする */
+.round-info { white-space: nowrap; }
+@media (max-width: 440px) {
+    .round-info { flex-direction: column; align-items: center; gap: 0; padding: 1px 8px; line-height: 1.2; }
+}
