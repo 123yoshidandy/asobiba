@@ -38,7 +38,7 @@ const sideOf = (view) => sideOfSeat(view.current, view.attackerSeat ?? 0);
 export function think(view, level = 'normal') {
     level = normalizeLevel(level);
     const opt = LEVELS[level];
-    const nodeLimit = opt.nodeLimit ? (view.size === 9 ? Math.round(opt.nodeLimit * 1.5) : opt.nodeLimit) : Infinity;
+    const nodeLimit = opt.nodeLimit ? (view.size < 11 ? Math.round(opt.nodeLimit * 1.5) : opt.nodeLimit) : Infinity;
     const side = sideOf(view);
     const result = analyze(view.board, view.size, side, { depth: opt.depth, exact: opt.exact ?? true, nodeLimit });
     // 同じ局面の繰り返し：すでに1回出た局面へ戻る手は少し減点。3回目になる手（引き分け）は 0 点（勝っていれば損、負けていれば得）

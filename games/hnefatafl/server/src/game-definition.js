@@ -5,7 +5,7 @@
  * 部屋には参加者・オプション・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
  * ネフタフルに隠す情報も乱数もない。攻め手が先手で、攻め手の席は create に渡される firstSeat（毎回ランダム）で決まる。待った（1手戻す）は、ローカルの対戦だけにする
  *
- * ロビーの設定 size：'11'（11×11。既定）・'9'（9×9）
+ * ロビーの設定 size：'11'（11×11。既定）・'9'（9×9）・'7'（7×7。ブランドゥブ）
  */
 
 import Game, { PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
@@ -15,7 +15,7 @@ import { normalizeSize } from '../../public/js/rules.js';
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
 import { withClockDefinition, FISCHER_PRESETS } from '../../public/js/clock-kit.js';
 
-const SIZE_VALUES = ['11', '9'];
+const SIZE_VALUES = ['11', '9', '7'];
 
 // ロビーの設定（CPU の強さは levelSettings が足す）
 const level = levelSettings(normalizeLevel, {

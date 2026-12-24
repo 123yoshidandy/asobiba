@@ -45,7 +45,7 @@ describe('オンライン対戦のゲームの定義', () => {
         expect(settings.defaults()).toEqual({ size: '11', level: 'normal', clock: 'none' });
         expect(settings.validate({ size: '9' }, settings.defaults())).toEqual({ size: '9', level: 'normal', clock: 'none' });
         expect(settings.validate({ size: 9 }, settings.defaults())).toEqual({ size: '9', level: 'normal', clock: 'none' });
-        expect(settings.validate({ size: '7' }, { size: '9' })).toEqual({ size: '9', level: 'normal', clock: 'none' });
+        expect(settings.validate({ size: '5' }, { size: '9' })).toEqual({ size: '9', level: 'normal', clock: 'none' });
         expect(settings.validate({}, { size: '11' })).toEqual({ size: '11', level: 'normal', clock: 'none' });
         expect(create({ size: '11' }).size).toBe(11);
         const game = create({ size: '9' });

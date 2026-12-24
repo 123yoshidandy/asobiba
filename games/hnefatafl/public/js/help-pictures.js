@@ -102,10 +102,10 @@ const SCENES = {
         ])}</div>`;
     },
 
-    // 盤の大きさ：9×9 と 11×11
-    size: () => `<div class="pic">${panel(`${boardSvg({ n: 9, board: startBoard(9), width: 120, className: 'pic-board', label: '9×9の盤' })}${boardSvg({ n: 11, board: startBoard(11), width: 140, className: 'pic-board', label: '11×11の盤' })}`)}${caption([
-        '盤は<b>11×11</b>（標準）と<b>9×9</b>（短め）から選べる',
-        '9×9は攻め手16・守り手8、11×11は攻め手24・守り手12（どちらも王が1）'
+    // 盤の大きさ：7×7・9×9・11×11
+    size: () => `<div class="pic">${panel(`${boardSvg({ n: 7, board: startBoard(7), width: 80, className: 'pic-board', label: '7×7の盤' })}${boardSvg({ n: 9, board: startBoard(9), width: 100, className: 'pic-board', label: '9×9の盤' })}${boardSvg({ n: 11, board: startBoard(11), width: 120, className: 'pic-board', label: '11×11の盤' })}`)}${caption([
+        '盤は<b>11×11</b>（標準）・<b>9×9</b>（短め）・<b>7×7</b>（ブランドゥブ）から選べる',
+        '攻め手と守り手は、7×7が8と4、9×9が16と8、11×11が24と12（王は別に1）'
     ])}</div>`
 };
 

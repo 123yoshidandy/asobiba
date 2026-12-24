@@ -5,10 +5,10 @@ import { boardOf, sq } from './helpers.js';
 const dests = (board, from, n = 11) => destinationsFrom(board, n, from).sort((a, b) => a - b);
 
 describe('盤の大きさ', () => {
-    it('9 と 11 だけ。知らない値は 11', () => {
-        expect(SIZES).toEqual([9, 11]);
+    it('7・9・11 だけ。知らない値は 11', () => {
+        expect(SIZES).toEqual([7, 9, 11]);
         expect([9, '9', 11, '11'].map(normalizeSize)).toEqual([9, 9, 11, 11]);
-        expect([7, null, undefined, 'x'].map(normalizeSize)).toEqual([11, 11, 11, 11]);
+        expect([5, null, undefined, 'x'].map(normalizeSize)).toEqual([11, 11, 11, 11]);
     });
 
     it('始めの並び：王は中央、守り手は十字、攻め手は各辺（11×11 は 24＋12＋王、9×9 は 16＋8＋王）', () => {
@@ -172,5 +172,26 @@ describe('手の一覧と局面の印', () => {
         expect(positionHash(a, ATK)).not.toBe(positionHash(a, DEF));
         b[0] = ATTACKER;
         expect(positionHash(a, ATK)).not.toBe(positionHash(b, ATK));
+    });
+});
+
+describe('7×7（ブランドゥブ）', () => {
+    it('王と守り手4つは中央の十字、攻め手8つは各辺の中ほどに2つずつ', () => {
+        const board = startBoard(7);
+        expect(countPieces(board)).toEqual({ attackers: 8, defenders: 4 });
+        expect(board[throneOf(7)]).toBe(KING);
+        expect([3, 10, 21, 22, 26, 27, 38, 45].every(i => board[i] === ATTACKER)).toBe(true);
+        expect([17, 23, 25, 31].every(i => board[i] === DEFENDER)).toBe(true);
+    });
+
+    it('玉座の外の王は2方向で取れ、玉座の王は4方向いる', () => {
+        const board = Array(49).fill(0);
+        board[8] = KING; board[7] = ATTACKER; board[9] = ATTACKER;
+        expect(kingCaptured(board, 7, 8, 9)).toBe(true);
+        board[9] = 0; board[1] = ATTACKER;
+        expect(kingCaptured(board, 7, 8, 1)).toBe(false);
+        const home = Array(49).fill(0);
+        home[24] = KING; home[23] = ATTACKER; home[25] = ATTACKER;
+        expect(kingCaptured(home, 7, 24, 25)).toBe(false);
     });
 });

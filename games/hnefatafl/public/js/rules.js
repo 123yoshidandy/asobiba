@@ -1,7 +1,7 @@
 /**
  * 盤と、駒の動き・取り・勝ちの判定（DOM に依存しない。ゲーム・画面・テストで共通に使う。CPU は速さのために engine.js を使う）
  *
- * 盤は n×n（n は 9 か 11）。マスの番号は r*n+c（r は上から、c は左から）。中央が「玉座」、4つの隅が「角」
+ * 盤は n×n（n は 7・9・11。7×7 はブランドゥブの並び）。マスの番号は r*n+c（r は上から、c は左から）。中央が「玉座」、4つの隅が「角」
  * 駒：0 空き／1 攻め手／2 守り手／3 王（王は守り手の側）。陣営（side）：1 攻め手／2 守り手
  * 攻め手の席は attackerSeat（既定は席0。オンラインでは create に渡される firstSeat で毎回ランダム）。攻め手が先手
  *
@@ -11,11 +11,12 @@
  *       空の玉座と角は、どちらの陣営にとっても敵のマスとして挟みに使える（王が玉座にいるときは、王が味方の駒として数えられる）
  * 王の取り：攻め手が動かした駒が王の隣に着き、王の上下左右の4つがすべて「攻め手の駒・空の玉座・角・盤の外」になったときだけ取れる。
  *       盤の端は壁として数える（端の王は3方向、角の隣は残りの方向を囲まれたとき）。王が自分から囲まれた場所に入っても取られない
+ *       7×7（ブランドゥブ）だけは、玉座の外の王は、ほかの駒と同じく2方向の挟み（角・空の玉座も相手になる）で取れる。玉座の王は4方向
  * 勝ち：王が4つの角のどれかに着いたら守り手の勝ち。王を取ったら攻め手の勝ち。動かせる駒が1つもない側は負け
  * 引き分け：同じ局面（手番も同じ）が3回出たとき、または MAX_PLY 手に達したとき
  */
 
-export const SIZES = [9, 11];
+export const SIZES = [7, 9, 11];
 export const DEFAULT_SIZE = 11;
 export const MAX_PLY = 300;
 
@@ -49,7 +50,7 @@ export function startBoard(n) {
     const m = (n - 1) / 2;
     const put = (r, c, v) => { b[cellOf(r, c, n)] = v; };
     put(m, m, KING);
-    const arm = 2;     // 守り手の十字の腕の長さ（王の外側へ）
+    const arm = n === 7 ? 1 : 2;     // 守り手の十字の腕の長さ（王の外側へ）
     for (let k = 1; k <= arm; k++) {
         put(m - k, m, DEFENDER);
         put(m + k, m, DEFENDER);
@@ -63,8 +64,8 @@ export function startBoard(n) {
         put(m + 1, m - 1, DEFENDER);
         put(m + 1, m + 1, DEFENDER);
     }
-    // 攻め手：各辺の中ほどに並べ、辺の内側に1つ
-    const half = n === 11 ? 2 : 1;      // 辺の中央から左右へ並べる数
+    // 攻め手：各辺の中ほどに並べ、辺の内側に1つ（7×7 は、辺の中央と内側の2つずつ）
+    const half = n === 11 ? 2 : n === 9 ? 1 : 0;      // 辺の中央から左右へ並べる数
     for (let k = -half; k <= half; k++) {
         put(0, m + k, ATTACKER);
         put(n - 1, m + k, ATTACKER);
@@ -155,6 +156,14 @@ export function kingCaptured(board, n, kingSq, lastTo) {
     const kc = colOf(kingSq, n);
     if (Math.abs(rowOf(lastTo, n) - kr) + Math.abs(colOf(lastTo, n) - kc) !== 1) return false;
     const throne = throneOf(n);
+    // 7×7：玉座の外の王は、ほかの駒と同じく2方向の挟みで取れる
+    if (n === 7 && kingSq !== throne) {
+        const r = 2 * kr - rowOf(lastTo, n);
+        const c = 2 * kc - colOf(lastTo, n);
+        if (r < 0 || r >= n || c < 0 || c >= n) return false;
+        const sq = cellOf(r, c, n);
+        return board[sq] === ATTACKER || (board[sq] === EMPTY && (sq === throne || isCorner(sq, n)));
+    }
     for (const [dr, dc] of DIRS) {
         const r = kr + dr;
         const c = kc + dc;
