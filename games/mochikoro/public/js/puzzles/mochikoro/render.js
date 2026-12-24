@@ -2,11 +2,12 @@
  * もちころの画面
  * マスを押すかなぞると、下の「塗る」「・」で選んだ印を付ける（なぞったマスをまとめて。数字のマスは飛ばす）
  * 最初のマスがすでに同じ印なら、なぞったマスの印を消す。指を離したときに1つの入力として送る
- * 大きさどおりに閉じた島の数字は薄くする
+ * なぞりは、押した位置から DRAG_REACH より動くまで始めない（マスの境の近くを押しても、隣を塗らない）
+ * 大きさどおりに閉じたモチの数字は薄くする。ヒントは、決まるマスを実線、理由のマス（{ k: 'basis', i }）を点線で囲む
  */
 
 import { injectStyle, el, observeSize, cellAt, cellsBetween } from '../common/dom.js';
-import { neighborsOf, isRectangle, WALL, DOT, EMPTY } from './logic.js';
+import { neighborsOf, isRectangle, WALL, DOT, EMPTY, INPUT_VERSION } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
 const CSS = `
@@ -24,8 +25,10 @@ const CSS = `
 .mck-cell.error.wall { background: var(--error); }
 .mck-cell.error.dot::after { background: var(--error); }
 .mck-cell.preview { box-shadow: inset 0 0 0 2px var(--accent); }
-.mck-cell.recommended { box-shadow: inset 0 0 0 3px var(--hint); }
-.mck-cell.wall.recommended { box-shadow: inset 0 0 0 3px var(--hint), inset 0 0 0 5px var(--cell-bg); }
+.mck-cell.recommended { box-shadow: inset 0 0 0 3px var(--hint); background: var(--hint-fill); }
+.mck-cell.basis::before { content: ''; position: absolute; inset: 1px; border: 2px dashed var(--hint); pointer-events: none; }
+.mck-cell.wall.basis::before { border-color: #ffc46b; }
+.mck-cell.wall.recommended { background: var(--ink-soft); box-shadow: inset 0 0 0 3px var(--hint), inset 0 0 0 5px var(--cell-bg); }
 .mck.solved .mck-cells { border-color: var(--accent-strong); }
 .mck.solved .mck-cell { border-color: transparent; }
 .mck.solved .mck-cell.wall { background: var(--accent-strong); }
@@ -37,6 +40,7 @@ const CSS = `
 .mck-tools .tool-dot { width: 8px; height: 8px; margin: 0 9px 1px 3px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
 `;
 
+const DRAG_REACH = 0.4; // 押した位置からこれより動くまでは、なぞりにしない（マスの大きさを1として）
 const TOOLS_HEIGHT = 50; // 「塗る」「・」の行と、その上の隙間
 
 export function render(container, puzzle, initial, { onInput = () => {}, readOnly = false } = {}) {
@@ -46,7 +50,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let state = initial;
     let decoration = {};
     let mode = WALL;
-    let stroke = null; // なぞっている途中 { cells, value }
+    let stroke = null; // なぞっている途中 { start, cells, value, at, dragging }
     let wasSolved = false;
 
     const cells = numbers.map((n, i) => {
@@ -77,7 +81,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         root.style.setProperty('--cell', `${cell}px`);
     });
 
-    // 大きさどおりに閉じた島（数字1つ・「・」と数字だけで大きさがそろった長方形で、まわりがすべて壁か盤の外）の数字のマス
+    // 大きさどおりに閉じたモチ（数字1つ・「・」と数字だけで大きさがそろった長方形で、まわりがすべて黒か盤の外）の数字のマス
     const doneNumbers = (shown) => {
         const done = new Set();
         numbers.forEach((n, start) => {
@@ -112,6 +116,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const shown = state.cells.slice();
         if (stroke) targets().forEach(cell => { shown[cell] = stroke.value; });
         const highlight = new Set(decoration.highlight ?? []);
+        const basis = new Set((decoration.highlight ?? []).filter(x => x?.k === 'basis').map(x => x.i));
         const errors = new Set(decoration.errors ?? []);
         const preview = new Set(stroke ? targets() : []);
         const done = doneNumbers(shown);
@@ -122,6 +127,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             node.classList.toggle('error', errors.has(i));
             node.classList.toggle('preview', preview.has(i));
             node.classList.toggle('recommended', highlight.has(i));
+            node.classList.toggle('basis', basis.has(i));
         });
         root.classList.toggle('solved', Boolean(decoration.solved));
     };
@@ -154,6 +160,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         let changed = false;
         for (const point of points.length ? points : [event]) {
             const at = positionOf(point);
+            if (!stroke.dragging && Math.hypot(at[0] - stroke.at[0], at[1] - stroke.at[1]) < DRAG_REACH) continue;
+            stroke.dragging = true;
             for (const [x, y] of cellsBetween(...stroke.at, ...at)) {
                 const cell = y * w + x;
                 if (numbers[cell] || stroke.cells.includes(cell)) continue;
@@ -170,7 +178,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const { value } = stroke;
         stroke = null;
         paint();
-        if (strokeList.length) onInput({ cells: strokeList, value });
+        if (strokeList.length) onInput({ cells: strokeList, value, v: INPUT_VERSION });
     };
     cellsEl.addEventListener('pointerdown', onDown);
     cellsEl.addEventListener('pointermove', onMove);
