@@ -278,7 +278,7 @@ class Context {
             const ruled = suit === 'bird'
                 ? ([[0, 2], [1, 3]].some(([a, b]) => g.rules(this.f, a) && g.rules(this.f, b)) ? 3 : 0)
                 : g.map.filter((m, c) => CLEARINGS[c].suit === suit && g.rules(this.f, c)).length;
-            return { value: ruled >= 3 && this.p.score < 24 && this.f !== 'vagabond' ? 5 : -1, command: action };
+            return { value: ruled >= 3 && this.p.score < g.winScore - 6 && this.f !== 'vagabond' ? 5 : -1, command: action };
         }
         if (type === 'takeDominance' || type === 'peek') return { value: -1, command: action };
         if (type === 'royal') return { value: this.ruledCount() - 2.5, command: action };
@@ -491,7 +491,7 @@ class Context {
                 const target = g.players[g.seatOf[action.target]];
                 let v = 1.2 - this.keepValue(action.card) * 0.6 + (target.crafted.length > 0 ? 1.5 : 0) + (relation === 'allied' ? 1 : 0);
                 const lead = Math.max(...g.players.map(o => o.score));
-                if (target.score === lead && target.score >= 15) v -= 2;
+                if (target.score === lead && target.score >= g.winScore / 2) v -= 2;
                 return { value: v, command: action };
             }
             case 'strike': {

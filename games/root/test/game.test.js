@@ -408,3 +408,19 @@ describe('点の内訳と、できない理由', () => {
         expect(blockedReason(view, 'build')).toBe('木材が足りません');
     });
 });
+
+describe('短い設定', () => {
+    it('20点で勝ち、保存と再現で引き継ぐ', () => {
+        const game = new Game(players(['marquise', 'eyrie']), { seed: 3, short: true });
+        expect(game.winScore).toBe(20);
+        const saved = game.persist();
+        expect(Game.replay(saved.players, saved.options, saved.commands).winScore).toBe(20);
+        expect(createGameView(game, 0).winScore).toBe(20);
+    });
+
+    it('指定がない（古い保存）ときは30点で、記録に short を足さない', () => {
+        const game = new Game(players(['marquise', 'eyrie']), { seed: 3 });
+        expect(game.winScore).toBe(30);
+        expect('short' in game.persist().options).toBe(false);
+    });
+});

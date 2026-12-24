@@ -9,7 +9,7 @@
 
 import {
     FACTIONS, FACTION_INFO, CARDS, SUIT_NAMES, ITEM_NAMES, BUILDING_NAMES, DECREE, DECREE_NAMES, LEADERS, CHARACTERS,
-    RELATION_NAMES, QUESTS, CLEARINGS, MARQUISE_COST, MARQUISE_VP, ROOST_VP, SYMPATHY_COST, SYMPATHY_VP, WIN_SCORE
+    RELATION_NAMES, QUESTS, CLEARINGS, MARQUISE_COST, MARQUISE_VP, ROOST_VP, SYMPATHY_COST, SYMPATHY_VP, WIN_SCORE, SHORT_WIN_SCORE
 } from './data.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import BoardView from './board-view.js';
@@ -68,13 +68,14 @@ const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
 function loadSettings(key = SETTINGS_KEY) {
-    const fallback = { faction: 'marquise', cpus: 3, level: 'normal' };
+    const fallback = { faction: 'marquise', cpus: 3, level: 'normal', length: 'normal' };
     try {
         const saved = loadJson(key, {});
         return {
             faction: FACTIONS.includes(saved.faction) ? saved.faction : fallback.faction,
             cpus: Number.isInteger(saved.cpus) && saved.cpus >= 1 && saved.cpus <= 3 ? saved.cpus : fallback.cpus,
-            level: normalizeLevel(saved.level)
+            level: normalizeLevel(saved.level),
+            length: saved.length === 'short' ? 'short' : 'normal'
         };
     } catch {
         return fallback;
@@ -118,7 +119,7 @@ export default class UI {
             cpuStepDelayMs: 500,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [cpuLevelSetting()],
+            settings: [{ key: 'length', label: '長さ', options: [{ value: 'normal', label: `${WIN_SCORE}点` }, { value: 'short', label: `短い（${SHORT_WIN_SCORE}点）` }] }, cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -189,10 +190,10 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { faction, cpus, level } = this.settings;
+        const { faction, cpus, level, length } = this.settings;
         const players = [{ name: currentUser() || 'あなた', faction, isCPU: false },
             ...opponentsFor(faction, cpus).map(f => ({ name: FACTION_INFO[f].name, faction: f, isCPU: true }))];
-        this.startGame({ players, options: level === 'normal' ? {} : { level } });
+        this.startGame({ players, options: { ...(level === 'normal' ? {} : { level }), ...(length === 'short' ? { short: true } : {}) } });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -224,6 +225,10 @@ export default class UI {
         });
         $('#count-down').addEventListener('click', () => this.changeSetting({ cpus: this.settings.cpus - 1 }));
         $('#count-up').addEventListener('click', () => this.changeSetting({ cpus: this.settings.cpus + 1 }));
+        $('#length').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-length]');
+            if (button) this.changeSetting({ length: button.dataset.length });
+        });
         $('#level').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-level]');
             if (button) this.changeSetting({ level: button.dataset.level });
@@ -348,6 +353,7 @@ export default class UI {
         $('#count-down').disabled = cpus <= 1;
         $('#count-up').disabled = cpus >= 3;
         document.querySelectorAll('#level [data-level]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === this.settings.level)));
+        document.querySelectorAll('#length [data-length]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.length === this.settings.length)));
         $('#opponents').textContent = `相手：${opponentsFor(faction, cpus).map(f => FACTION_INFO[f].name).join('・')}`;
     }
 
@@ -1064,7 +1070,7 @@ export default class UI {
         if ($('#choice').open) $('#choice').close();
         const win = v.winners.includes(v.you);
         $('#result-title').textContent = win ? 'あなたの勝ち' : `${v.winners.map(id => v.players[id].name).join('と')}の勝ち`;
-        $('#result-reason').textContent = { score: `${WIN_SCORE}点に到達`, dominance: '支配による勝利', rounds: '巡の上限に到達（得点で判定）' }[v.endReason] ?? '';
+        $('#result-reason').textContent = { score: `${v.winScore}点に到達`, dominance: '支配による勝利', rounds: '巡の上限に到達（得点で判定）' }[v.endReason] ?? '';
         const order = [...v.players].sort((a, b) => b.score - a.score);
         $('#result-list').innerHTML = order.map(p => `<li class="${v.winners.includes(p.id) ? 'winner' : ''}${p.id === v.you ? ' mine' : ''}" style="--fc:${FACTION_COLORS[p.faction]}">
             ${emblemSvg(p.faction, 26)}<span class="r-name">${escapeHtml(p.name)}${this.scoreDetail(p.id)}</span><span class="r-score">${p.dominance !== null ? '支配' : p.score}</span></li>`).join('');

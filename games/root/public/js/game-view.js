@@ -74,6 +74,7 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
             questDeckCount: fs.vagabond.questDeck.length
         } : null,
         items: { ...game.items },
+        winScore: game.winScore,
         // 点の内訳は、終局してから出す
         scoreParts: game.isOver() ? structuredClone(game.scoreParts) : null,
         deckCount: game.deck.length,
