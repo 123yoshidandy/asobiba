@@ -308,3 +308,8 @@ dialog h2:focus-visible { outline: none; }
 .btn.end-btn { flex: none; min-width: 0; height: 34px; padding: 0 8px; border-radius: 9px; font-size: 13px; white-space: nowrap; }
 .topbar:has(> .end-btn:not([hidden])) { gap: 4px; }
 .topbar:has(> .end-btn:not([hidden])) > #hint { display: none; }
+
+/* 1行に入らない手番の案内は、2行まで折り返す */
+@media (max-width: 440px) {
+    .turn-info { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; text-wrap: balance; word-break: auto-phrase; line-height: 1.2; font-size: 13px; }
+}
