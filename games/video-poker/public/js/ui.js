@@ -25,7 +25,7 @@ const FLIP_MS = 260;
 const REVEAL_MS = 1100; // ダブルアップで、2枚を見せておく時間
 const CONFIRM_GUARD_MS = 450; // 二度押しの確かめで、続けざまの2回目を受け付けない間
 const CONFIRM_MS = 4000; // 確かめの表示を戻すまで
-const SETTLE_GUARD_MS = 450; // 引き換え・受け取りの直後に、指やマウスの押しを受け付けない間（同じ位置のボタンが「配る」などに変わる）
+const SETTLE_GUARD_MS = 450; // 配る・引き換え・受け取りの直後に、指やマウスの押しを受け付けない間（同じ位置のボタンの役目が変わる）
 
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
@@ -71,7 +71,7 @@ export default class UI {
         this.message = '';
         this.hintText = '';
         this.armed = null; // 2回押しの確かめを待っているボタン
-        this.settledUntil = 0; // この時刻まで、指やマウスで「配る」「受け取る」を押せない
+        this.settledUntil = 0; // この時刻まで、指やマウスで「配る」「引き換える」「受け取る」を押せない
 
         $('symbols').innerHTML = symbolsSvg();
         $('title-art').innerHTML = [cardOf(0, 12), cardOf(0, 11), cardOf(0, 10), cardOf(0, 9), cardOf(0, 8)].map((card, i) => cardHtml(card, { cls: `fan-${i}` })).join('');
@@ -489,6 +489,7 @@ export default class UI {
         const bet = normalizeBet(game, this.settings.bet);
         const result = this.play({ type: 'deal', bet });
         if (!result) return;
+        this.settledUntil = performance.now() + SETTLE_GUARD_MS; // 二度押しで、何も残さず引き換えないように
         this.holds = new Set();
         this.clearHint();
         this.message = '';
