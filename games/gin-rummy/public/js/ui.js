@@ -31,6 +31,9 @@ const SORT_MODES = { meld: '組順', rank: '数字順', suit: 'マーク順' };
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 700, pass: 600, draw: 420, discard: 400, knock: 1100, layoff: 520 };
 const BANNER_MS = 1000;
+// ノックの上限の決め方
+const LIMITS = { off: '10点まで', on: '最初の札' };
+const limitOf = (state) => state.knockMax ?? KNOCK_MAX;
 const KIND_TEXT = { knock: 'ノック', gin: 'ジン', undercut: 'アンダーカット', draw: '流れた' };
 
 const $ = (selector) => document.querySelector(selector);
@@ -41,9 +44,9 @@ const withoutCard = (hand, card) => hand.filter(c => c !== card);
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
-        return { level: normalizeLevel(saved.level), target: normalizeTarget(saved.target), sort: normalizeSort(saved.sort) };
+        return { level: normalizeLevel(saved.level), target: normalizeTarget(saved.target), sort: normalizeSort(saved.sort), oklahoma: saved.oklahoma === 'on' ? 'on' : 'off' };
     } catch {
-        return { level: 'normal', target: normalizeTarget(), sort: 'meld' };
+        return { level: 'normal', target: normalizeTarget(), sort: 'meld', oklahoma: 'off' };
     }
 }
 
@@ -75,6 +78,7 @@ export default class UI {
             maxPlayers: MAX_PLAYERS,
             settings: [
                 { key: 'target', label: '目標点', options: TARGET_CHOICES.map(n => ({ value: String(n), label: `${n}点` })) },
+                { key: 'oklahoma', label: 'ノックの上限', options: Object.entries(LIMITS).map(([value, label]) => ({ value, label })) },
                 { key: 'level', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) }
             ],
             onStart: (controller) => this.beginGame(controller),
@@ -159,10 +163,10 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { target, level } = this.settings;
+        const { target, level, oklahoma } = this.settings;
         const cpuName = CPU_NAMES[0];
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, { name: cpuName, isCPU: true }];
-        this.startGame({ players, options: { target }, level });
+        this.startGame({ players, options: { target, ...(oklahoma === 'on' ? { oklahoma: true } : {}) }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -197,6 +201,7 @@ export default class UI {
         });
         choose('#level', 'data-level', (b) => { this.settings.level = normalizeLevel(b.dataset.level); });
         choose('#target', 'data-target', (b) => { this.settings.target = normalizeTarget(b.dataset.target); });
+        choose('#limit', 'data-limit', (b) => { this.settings.oklahoma = b.dataset.limit === 'on' ? 'on' : 'off'; });
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
@@ -284,6 +289,8 @@ export default class UI {
         const segment = (attr, value, label, on) => `<button data-${attr}="${value}" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}">${label}</button>`;
         $('#level').innerHTML = Object.entries(LEVELS).map(([key, label]) => segment('level', key, label, key === s.level)).join('');
         $('#target').innerHTML = TARGET_CHOICES.map(n => segment('target', n, `${n}点`, n === s.target)).join('');
+        $('#limit').innerHTML = Object.entries(LIMITS).map(([key, label]) => segment('limit', key, label, key === s.oklahoma)).join('');
+        $('.more-note').textContent = s.oklahoma === 'on' ? '：上限は最初の札' : '';
     }
 
     renderTitleArt() {
@@ -628,7 +635,7 @@ export default class UI {
 
     renderTop() {
         const d = this.display;
-        $('#round-info').textContent = d.phase === 'end' ? '結果' : `ハンド${d.round}・目標${d.target}点`;
+        $('#round-info').textContent = d.phase === 'end' ? '結果' : `ハンド${d.round}・目標${d.target}点${d.knockMax === undefined ? '' : `・${d.knockMax === 0 ? 'ジンのみ' : `上限${d.knockMax}`}${d.multiplier === 2 ? '(2倍)' : ''}`}`;
     }
 
     // 席の様子（考え中）
@@ -673,7 +680,10 @@ export default class UI {
                 note = d.offer === 1 || d.offer === 2 ? 'はじめの上札を、取るか、パスします'
                     : d.offer === 3 ? '2人ともパスしたので、山札から引きます' : '山札か捨て札から取ります';
             } else if (d.phase === 'discard' && d.stockCount <= VOID_STOCK) note = '1枚捨てます。<b>ノックしないと、このハンドは流れます</b>';
-            else if (d.phase === 'discard') note = `1枚捨てます。デッドウッドが<b>${KNOCK_MAX}点以下</b>になる札なら、ノックできます`;
+            else if (d.phase === 'discard') {
+                note = limitOf(d) === 0 ? '1枚捨てます。このハンドは<b>ジンのときだけ</b>ノックできます'
+                    : `1枚捨てます。デッドウッドが<b>${limitOf(d)}点以下</b>になる札なら、ノックできます`;
+            }
             else note = 'ノックされました。相手の組に足せる札を足します';
         } else note = `<b>${escapeHtml(turnName)}</b>の番`;
         $('#field-note').innerHTML = note;
@@ -719,7 +729,7 @@ export default class UI {
         const me = d.players[this.view.you];
         const active = d.phase !== 'end' && d.turn === me.id;
         const info = this.deadwoodInfo();
-        const dead = info ? `<span class="s-dead ${info.points <= KNOCK_MAX ? 'ok' : ''}" title="デッドウッド">デッドウッド <b>${info.points}</b></span>` : '';
+        const dead = info ? `<span class="s-dead ${info.points <= limitOf(d) ? 'ok' : ''}" title="デッドウッド">デッドウッド <b>${info.points}</b></span>` : '';
         const dealer = d.dealer === me.id ? '<span class="s-tag" title="このハンドの配る人">親</span>' : '';
         $('#me').className = `me ${active ? 'active' : ''}`;
         $('#me').innerHTML = `<span class="me-name">${escapeHtml(me.name)}</span>${dealer}${dead}
@@ -809,7 +819,7 @@ export default class UI {
                 text = '取った捨て札は、その番には捨てられません';
                 cls = 'warn';
             } else {
-                canKnock = info.points <= KNOCK_MAX;
+                canKnock = info.points <= limitOf(view);
                 text = `${cardText(picked)}を捨てると、デッドウッド<span class="count">${info.points}点</span>${info.points === 0 ? '：ジンできます' : canKnock ? '：ノックできます' : ''}`;
                 cls = canKnock ? '' : 'muted';
             }
@@ -870,7 +880,7 @@ export default class UI {
             : event.kind === 'gin' ? `相手のデッドウッドの点に、ジンのボーナス${GIN_BONUS}点が加わります`
                 : event.kind === 'undercut' ? `相手のデッドウッドが同じか少ないので、差の点にアンダーカットのボーナス${UNDERCUT_BONUS}点が加わります`
                     : 'ノックした人のデッドウッドと、相手の（レイオフしたあとの）デッドウッドとの差が、ノックした人の得点です';
-        $('#round-note').textContent = note;
+        $('#round-note').textContent = event.doubled ? `${note}。上札がスペードなので、点は2倍です` : note;
         $('#next-round').textContent = last ? '結果へ' : '次のハンドへ';
         $('#round-result').showModal();
     }

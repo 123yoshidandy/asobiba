@@ -41,6 +41,14 @@
                 <div class="row"><span class="row-label">目標点</span>
                     <div class="segment" id="target" role="radiogroup" aria-label="目標の点"></div>
                 </div>
+                <details class="more-settings">
+                    <summary>くわしい設定<span class="more-note"></span></summary>
+                    <div class="more-body">
+                        <div class="row"><span class="row-label">上限</span>
+                            <div class="segment" id="limit" role="radiogroup" aria-label="ノックの上限"></div>
+                        </div>
+                    </div>
+                </details>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -126,6 +134,7 @@
             <div data-pic="deadwood"></div>
             <h3>ノックとジン</h3>
             <p>引いたあと、1枚を捨てて残った10枚のデッドウッドが<strong>10点以下</strong>なら、捨てるかわりに<strong>ノック</strong>して、そのハンドを終わらせられます。デッドウッドが<strong>0点</strong>のときは<strong>ジン</strong>です（ボーナスがつきます）。</p>
+            <p>始める前に「上限」で<strong>最初の札</strong>を選ぶと（オクラホマ）、ハンドごとに最初の表の札の点がノックの上限になります（絵札と10は10点、A ならジンのみ）。その札がスペードなら、そのハンドの点は2倍です。</p>
             <div data-pic="knock"></div>
             <p>山札が2枚になって、引いた人がノックせずに捨てたら、そのハンドは流れて、点は動きません。</p>
             <h3 data-tab="レイオフ">レイオフ</h3>
