@@ -443,3 +443,11 @@ dialog h2:focus-visible { outline: none; }
 /* 薄い文字を読めるようにする */
 /* 0 は薄めずに、色の枠だけにして持っている色と分ける */
 .chip.zero, .mine.tappable .chip.big.zero { opacity: 1; background: transparent; box-shadow: inset 0 0 0 2px var(--c); color: var(--muted); text-shadow: none; }
+
+/* 色だけに頼らない印：黄は無地、赤は点、緑は横棒、茶は×。粒は中央に、数の札は右上に小さく */
+.s1 { --mk: circle(30%); }
+.s2 { --mk: polygon(0 34%, 100% 34%, 100% 66%, 0 66%); }
+.s3 { --mk: polygon(0 18%, 18% 0, 50% 32%, 82% 0, 100% 18%, 68% 50%, 100% 82%, 82% 100%, 50% 68%, 18% 100%, 0 82%, 32% 50%); }
+.cube:is(.s1, .s2, .s3) { position: relative; }
+.cube:is(.s1, .s2, .s3)::after { content: ''; position: absolute; inset: 18%; clip-path: var(--mk); background: rgba(255, 255, 255, .85); pointer-events: none; }
+.chip:is(.s1, .s2, .s3)::after { content: ''; position: absolute; top: 1px; right: 1px; width: 6px; height: 6px; clip-path: var(--mk); background: rgba(255, 255, 255, .9); pointer-events: none; }
