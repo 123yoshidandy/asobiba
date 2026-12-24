@@ -12,6 +12,7 @@ import { symbolsSvg, pieceSvg } from './art.js';
 import { boardSvg } from './board-svg.js';
 import { pic } from './help-pictures.js';
 import { music } from './music.js';
+import { drawNotice } from './game-view.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
@@ -282,8 +283,8 @@ class UI {
                 this.renderStatus(view);
                 return;
             }
-            // 選んだ駒をもう一度押す（途中なら、選びなおし）
-            if (sq === this.path[0]) {
+            // 選んだ駒（今いる点か、出発した点）をもう一度押すと、選びなおし。次の着地の点と重なるときは、上の着地を優先する
+            if (sq === this.path[0] || sq === this.path.at(-1)) {
                 this.path = [];
                 this.renderBoard(view);
                 this.renderStatus(view);
@@ -317,7 +318,20 @@ class UI {
         }
     }
 
+    // 連続ジャンプの途中（着地の点を1つ以上押して、まだ手を送っていない）
+    midJump() {
+        return this.path.length > 1;
+    }
+
     undo() {
+        // 連続ジャンプの途中は、選びかけを取り消すだけ（前の手番は戻さない）
+        if (this.midJump()) {
+            this.path = [];
+            music.play('cancel');
+            this.renderBoard(this.view);
+            this.renderStatus(this.view);
+            return;
+        }
         this.path = [];
         if (!this.controller?.undo()) return;
         music.play('cancel');
@@ -365,10 +379,10 @@ class UI {
             <p>取れる手が1つでもあるときは、<b>必ず取る手を指します</b>（取らない動きはできません）。どの駒でどう取るかは自由で、いちばん多く取る必要もありません。これを使って、相手にわざと取らせて、そのあと大きく取り返すこともできます。</p>
             ${pic('must')}
             <h3>終わり</h3>
-            <p>相手の駒を全部取るか、相手の番に相手が動けなければ勝ちです。次の場合は<b>引き分け</b>です：同じ局面（駒の並びと手番）が3回現れたとき／取りのないまま、両者あわせて60手続いたとき。</p>
+            <p>相手の駒を全部取るか、相手の番に相手が動けなければ勝ちです。次の場合は<b>引き分け</b>です：同じ局面（駒の並びと手番）が3回現れたとき／取りのないまま、両者あわせて60手続いたとき。同じ局面が2回目になったときと、手数の上限が近いときは、案内で知らせます。</p>
             ${pic('stuck')}
             <h3>操作</h3>
-            <p>動かせる駒には金の点線の輪が付きます。駒を押すと選ばれ、進める点に印が出ます（赤い点は飛び越えて取る先）。その点を押すと動かします。<b>連続ジャンプは、着地の点を1つずつ押してたどります</b>（取った駒はその場で消えます）。最後の着地の点を押すと、1手が決まります。選んだ駒をもう一度押すと選びなおせます。直前の手は金の線で示し、取られた駒の点には×が出ます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。CPU 戦では、黒と白のどちらを持つかを選べます。</p>
+            <p>動かせる駒には金の点線の輪が付きます。駒を押すと選ばれ、進める点に印が出ます（赤い点は飛び越えて取る先）。その点を押すと動かします。<b>連続ジャンプは、着地の点を1つずつ押してたどります</b>（取った駒はその場で消えます）。最後の着地の点を押すと、1手が決まります。選んだ駒をもう一度押すと選びなおせます。直前の手は金の線で示し、取られた駒の点には×が出ます。上の帯の矢印で1手戻せます（待った。連続ジャンプの途中で押すと、選んだ駒の取り消しだけをします。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。CPU 戦では、黒と白のどちらを持つかを選べます。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい・ふつう・つよい の3つ。やさしいはほとんど思いつきで動かします。ふつうは、少し先を見て指します。つよいは、深く先を読んで、わなを仕掛けたり、見抜いたりします。ふつうは、ときどき見落とします。</p>`;
     }
@@ -386,7 +400,6 @@ class UI {
         this.renderPlayers(view);
         this.renderStatus(view);
         this.renderBoard(view);
-        $('#undo').disabled = !view.canUndo;
         // ヒントと「一手戻す」はローカル対戦だけ
         $('#undo').hidden = Boolean(this.controller.isOnline);
         $('#hint').hidden = Boolean(this.controller.isOnline) || view.over;
@@ -432,8 +445,13 @@ class UI {
             if (mine && view.moves.some(m => m.capture > 0)) text += '（取れるときは取ります）';
             if (mine && this.path.length > 1) text = '続けて飛ぶ点を選びます';
             else if (mine && this.path.length) text += '（進む点を選びます）';
+            // 引き分けが近いときは、下の行で知らせる
+            const notice = drawNotice(view);
+            if (notice) text += `\n${notice}`;
         }
         $('#status').textContent = text;
+        // 連続ジャンプの途中は、戻せる手がなくても、選びかけの取り消しに使える
+        $('#undo').disabled = !(view.canUndo || this.midJump());
     }
 
     renderBoard(view) {
