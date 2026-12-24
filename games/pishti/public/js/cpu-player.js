@@ -73,9 +73,9 @@ function normalValue(view, move) {
         return -simpleWorth(card);
     }
     const haul = [...view.pileKnown, card].reduce((s, c) => s + simpleWorth(c), 0) + (view.pileCount - view.pileKnown.length);
-    const pts = pishtiPoints(card, view.pileCount);
-    // J で取るのは、場の価値が大きいか、ピシュティになるときだけ
-    if (isJack(card) && rankOf(view.top) !== 'J' && pts === 0 && haul < 8) return -simpleWorth(card) - 0.5;
+    const pts = pishtiPoints(card, view.top, view.pileCount);
+    // 違うランクを J で取るのは、場の価値が大きいときだけ
+    if (isJack(card) && rankOf(view.top) !== 'J' && haul < 8) return -simpleWorth(card) - 0.5;
     return 20 + haul + pts;
 }
 
@@ -83,7 +83,7 @@ function normalValue(view, move) {
 
 export const WEIGHTS = {
     card: 0.13,    // 札1枚（札の枚数で3点を争う）
-    keepJack: 8,   // J を、取らずに手放す損（J は、あとで点の大きな場や、1枚の場を取るのに使える）
+    keepJack: 8,   // J を、取らずに手放す損（J は、あとで点の大きな場を取るのに使える）
     useJack: 8,    // ランクが違うのに J で取る損
     risk: 0.85,    // 置いた札で、相手に場を取られる損（取られる確率 × 場の価値 × この値）
     setup: 0.5,    // 次の自分の番に、同じランクの札で場を取れる形にする（相手に動かされなければ）
@@ -125,7 +125,7 @@ function strongValue(view, move, ctx) {
     }
 
     if (captures(card, view.top)) {
-        let v = pileWorth + worth(card) + pishtiPoints(card, view.pileCount);
+        let v = pileWorth + worth(card) + pishtiPoints(card, view.top, view.pileCount);
         if (isJack(card) && rankOf(view.top) !== 'J') v -= WEIGHTS.useJack;
         if (view.deckCount === 0) v += WEIGHTS.endgame;
         return v;
@@ -140,9 +140,8 @@ function strongValue(view, move, ctx) {
     const chance = chanceOf(k);
     let loss = chance * pileAfter;
     if (single) {
-        // 取られると、ピシュティ（J で取られれば20点）になる
-        const byJack = isJack(card) ? chance : chanceOf(ctx.jacks);
-        loss += byJack * POINTS.jackPishti + (chance - byJack) * POINTS.pishti;
+        // 同じランクで取られると、ピシュティ（J どうしなら20点）になる
+        loss += chanceOf(ctx.count(rankOf(card))) * (isJack(card) ? POINTS.jackPishti : POINTS.pishti);
     }
     let v = -loss * WEIGHTS.risk;
     if (isJack(card)) v -= WEIGHTS.keepJack; // J を、取らずに手放す損
