@@ -1,16 +1,18 @@
 /**
  * ダブルチョコのロジック。DOM に触れない（サーバーとテストでもそのまま動く）
  *
- * ルール：盤面は白と灰色のマスに塗り分けられている。マスの間の線をなぞって、盤面をいくつかの領域に分ける（長方形でなくてよい）。
- *         どの領域にも、白いマスと灰色のマスが同じ数だけ入る。マスの中の数字は、そのマスがある領域の白いマスの数（灰色と同じ）。
- *         数字のない領域もある
+ * ルール：盤面は白と灰色のマスに塗り分けられている。マスの間の線をなぞって、盤面をいくつかのブロックに分ける。
+ *         どのブロックも、白いマスのかたまり1つと、灰色のマスのかたまり1つでできている（それぞれ縦横にひとつながり）。
+ *         その2つは同じ形・同じ大きさ（回したり裏返したりして重なればよい）。
+ *         マスの中の数字は、そのマスがあるブロックの白いマスの数（灰色と同じ）。1つのブロックに数字が複数あることも、ないこともある
  * 問題：{ width, height, colors: [0（白）| 1（灰色）…], clues: [[マス, 数字]…] }（マスは左上から行ごとの番号。clues はマスの順）
  * 状態：{ edges: [辺の番号…] }（引いた境界線。小さい順）
  *       辺は、マスとマスの間の線。盤面の外のふちは含まない
  *         上下に並ぶマスの間（横線）：(行 r と r+1 の間, 列 c) → r * width + c            （r は 0〜height-2）
  *         左右に並ぶマスの間（縦線）：(行 r, 列 c と c+1 の間) → (height-1) * width + r * (width-1) + c （c は 0〜width-2）
- * 入力：{ edges: [辺の番号…], value: 1 | 0 }（1 でその辺に線を引き、0 で消す）
+ * 入力：{ edges: [辺の番号…], value: 1 | 0, rule: RULE }（1 でその辺に線を引き、0 で消す。rule は決まりの版）
  *
+ * 引いた線で区切られたつながりを「領域」、決まりを満たした領域を「ブロック」と呼ぶ
  * 盤面のマスの数は、白と灰色を同数にできるよう、偶数にする（5×6・7×8・9×10）
  */
 
@@ -18,10 +20,11 @@ import { createRandom, randomInt, shuffle } from '../../random.js';
 import POOL from './pool.js';
 
 export const SIZES = { easy: [5, 6], normal: [7, 8], hard: [9, 10] }; // [幅, 高さ]
-// 答えの分け方を作るときの、領域の大きさ（マスの数）の上限。遊ぶときの決まりではない（解は、大きさに上限をつけずに数える）
-const MAX_AREA = { easy: 6, normal: 8, hard: 8 };
-// 数字を付ける領域の割合の下限（答えを1つにするのに必要な数字は、足りなければ足す）
-const CLUE_RATIO = { easy: 0.8, normal: 0.5, hard: 0 };
+
+// 決まりの版。入力に付けて記録する。「続きから」はシードから問題を作り直して記録の入力を当てるので、
+// 問題の入れ替わった前の版（「白と灰色が同じ数」だけの決まり。rule がない）の記録は、別の問題に線を引くことになる。
+// 版の合わない入力は断るので、前の版の解きかけは再生できない保存としてよけられる
+export const RULE = 2;
 
 export const WHITE = 0;
 export const GRAY = 1;
@@ -92,6 +95,71 @@ export function validPuzzle(puzzle) {
             && clue[0] < puzzle.colors.length && Number.isInteger(clue[1]) && clue[1] >= 1);
 }
 
+// ---------- 形 ----------
+
+// マス（番号の並び）の形を、左上に寄せた [行, 列] の並びにして、目印の文字列と一緒に返す
+function normalForm(points) {
+    const top = Math.min(...points.map(p => p[0]));
+    const left = Math.min(...points.map(p => p[1]));
+    const moved = points.map(([r, c]) => [r - top, c - left]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    return { key: moved.map(p => p[0] * 100 + p[1]).join(','), points: moved };
+}
+
+const TURNS = [
+    ([r, c]) => [r, c], ([r, c]) => [c, r], ([r, c]) => [-r, c], ([r, c]) => [c, -r],
+    ([r, c]) => [r, -c], ([r, c]) => [-c, r], ([r, c]) => [-r, -c], ([r, c]) => [-c, -r]
+];
+
+// 形の、回転・裏返しで変わる向き（最大8通り）。同じ形を何度も調べるので覚えておく
+const turnCache = new Map();
+function turnsOf(cells, width) {
+    const { key, points } = normalForm(cells.map(cell => [Math.floor(cell / width), cell % width]));
+    let turns = turnCache.get(key);
+    if (!turns) {
+        turns = new Map();
+        for (const turn of TURNS) {
+            const form = normalForm(points.map(turn));
+            turns.set(form.key, form.points);
+        }
+        if (turnCache.size > 20000) turnCache.clear();
+        turnCache.set(key, turns);
+    }
+    return turns;
+}
+
+// 2つのかたまりが、回転・裏返しで重なるか
+export function sameShape(a, b, width) {
+    return a.length === b.length && turnsOf(a, width).has(normalForm(b.map(cell => [Math.floor(cell / width), cell % width])).key);
+}
+
+// マスごとの、上下左右のマス
+const neighborCache = new Map();
+function neighborsOf(width, height) {
+    const key = width * 1000 + height;
+    if (!neighborCache.has(key)) {
+        neighborCache.set(key, Array.from({ length: width * height }, (_, cell) => {
+            const r = Math.floor(cell / width);
+            const c = cell % width;
+            const list = [];
+            if (r > 0) list.push(cell - width);
+            if (c > 0) list.push(cell - 1);
+            if (c < width - 1) list.push(cell + 1);
+            if (r < height - 1) list.push(cell + width);
+            return list;
+        }));
+    }
+    return neighborCache.get(key);
+}
+
+// マスの並びが、縦横にひとつながりか
+function connected(cells, neighbors) {
+    const rest = new Set(cells);
+    const queue = [cells[0]];
+    rest.delete(cells[0]);
+    for (const cell of queue) for (const next of neighbors[cell]) if (rest.delete(next)) queue.push(next);
+    return cells.length > 0 && !rest.size;
+}
+
 // ---------- 領域 ----------
 
 // 引いた線で区切られた領域。{ cells, whites, grays, clues（入っている数字の番号）}
@@ -125,161 +193,265 @@ export function regionsOf(puzzle, edges) {
     return { regions, owner };
 }
 
-// 領域が、白と灰色が同数で、入っている数字がすべてその数になっているか
-export function regionOk(puzzle, region) {
-    return region.whites === region.grays && region.whites > 0 && region.clues.every(k => puzzle.clues[k][1] === region.whites);
+// 領域が、そのままでブロックになっていない理由。なっていれば null
+//   'count' 白と灰色の数がちがう・'small' 白が数字より少ない・'apart' 同じ色のマスが離れている・'shape' 2つの形がちがう・'big' 白が数字より多い
+export function regionProblem(puzzle, region) {
+    if (region.whites !== region.grays) return 'count';
+    if (region.clues.some(k => puzzle.clues[k][1] > region.whites)) return 'small';
+    const neighbors = neighborsOf(puzzle.width, puzzle.height);
+    const whites = region.cells.filter(cell => puzzle.colors[cell] === WHITE);
+    const grays = region.cells.filter(cell => puzzle.colors[cell] === GRAY);
+    if (!connected(whites, neighbors) || !connected(grays, neighbors)) return 'apart';
+    if (!sameShape(whites, grays, puzzle.width)) return 'shape';
+    return region.clues.some(k => puzzle.clues[k][1] !== region.whites) ? 'big' : null;
 }
 
+export const regionOk = (puzzle, region) => regionProblem(puzzle, region) === null;
+
+// 分け方をすべて試して「直らない」と言い切る領域の大きさの上限（マスの数）。大きい領域まで示すと、答え合わせになってしまう
+const SPLIT_CHECK = 16;
+
 // 線をいくら足しても直らない領域か：白と灰色の数がちがう（分けても、部分がどれも同数なら合計も同数になる）、
-// または白いマスの数より大きい数字がある（その数字のある部分には、白がその数だけ要る）
-export function regionHopeless(puzzle, region) {
-    return region.whites !== region.grays || region.clues.some(k => puzzle.clues[k][1] > region.whites);
+// 白いマスの数より大きい数字がある（その数字のあるブロックには、白がその数だけ要る）、
+// または、小さい領域で、どう分けても全部をブロックにできない
+export function regionHopeless(puzzle, region, problem = regionProblem(puzzle, region)) {
+    if (problem === null) return false;
+    if (problem === 'count' || problem === 'small') return true;
+    if (region.cells.length > SPLIT_CHECK) return false;
+    const { blocks, complete } = candidateBlocks(puzzle, { within: region.cells });
+    if (!complete) return false;
+    const { count } = cover(puzzle.width * puzzle.height, region.cells, blocks, 1);
+    return count === 0;
+}
+
+const REASONS = {
+    count: '白と灰色のマスの数がちがう所があります',
+    small: '白いマスが、数字より少ない所があります',
+    shape: '白と灰色の形がちがう所があります',
+    big: '白いマスが、数字より多い所があります',
+    split: '白と灰色を同じ形に分けられない所があります',
+    extra: 'ブロックの中に、余った線があります'
+};
+// まだ分ければ直るかもしれない所の一言（赤くはしない）
+const SOFT_REASONS = {
+    shape: '点線の所は、白と灰色の形がちがいます',
+    big: '点線の所は、白いマスが数字より多いです'
+};
+
+// 盤面を調べる。{ solved, errors, reason, regions, watch, soft }
+//   errors  赤くするもの：マスの番号と、余った線の { edge: 辺の番号 }
+//   reason  赤い所の理由の一言（赤がなければ ''）
+//   watch   白と灰色がかたまり1つずつで、分け終わったように見えるのに決まりに合わない領域のマス（まだ分けて直せるので赤くしない）
+//   soft    watch の理由の一言
+// 赤くするのは、線をいくら足しても直らない、盤面の半分以下の領域だけ（ある領域が合わないと、残りの大きな領域も合わなくなるが、そちらは原因ではない）
+// 余った線は、ほかがすべて正しいときだけ示す
+export function inspect(puzzle, edges) {
+    const { regions, owner } = regionsOf(puzzle, edges);
+    const half = puzzle.width * puzzle.height / 2;
+    const errors = [];
+    const watch = [];
+    let reason = '';
+    let soft = '';
+    let allOk = true;
+    for (const region of regions) {
+        const problem = regionProblem(puzzle, region);
+        region.ok = problem === null;
+        if (region.ok) continue;
+        allOk = false;
+        if (region.cells.length > half) continue;
+        if (regionHopeless(puzzle, region, problem)) {
+            errors.push(...region.cells);
+            reason ||= REASONS[problem] ?? REASONS.split;
+        } else if (SOFT_REASONS[problem]) {
+            watch.push(...region.cells);
+            soft ||= SOFT_REASONS[problem];
+        }
+    }
+    errors.sort((a, b) => a - b);
+    if (allOk) {
+        for (const edge of edges) {
+            const [a, b] = edgeCells(puzzle, edge);
+            if (owner[a] === owner[b]) { errors.push({ edge }); reason = REASONS.extra; }
+        }
+    }
+    return { solved: allOk && !errors.length, errors, reason, regions, watch, soft };
 }
 
 // ---------- 解く ----------
 
-const NODE_LIMIT = 400000;
-// 作るときの探索の上限（段階ごとの確かめ・数字を減らす確かめ。どちらも NODE_LIMIT 以内なので、遊ぶときの確かめと食い違わない）
-const STEP_NODES = 30000;
-const TRIM_NODES = 100000;
+// ブロックの候補を並べる手間の上限（白いかたまりの数）と、当てはめの手間の上限。超えたら、数えきれないものとして扱う
+const SHAPE_LIMIT = 60000;
+const NODE_LIMIT = 200000;
 
-// 解の数を、limit まで数える。{ count, solutions: [領域の番号の並び（マスごと）…] }
-// 領域は、残ったマスの塊のうち、いちばん小さい塊の（いちばん小さい数字のマス、なければ空きの隣がいちばん少ないマス）を含むつながりを、順に決めていく。
-// 数字のある領域は大きさが決まっているので先に決まる。残りの塊は、どれも白と灰色が同数でなければ打ち切る
-// 探しきれなかったら、解が1つとは言えないので limit 個とみなす
-export function countSolutions(puzzle, limit = 2, nodeLimit = NODE_LIMIT) {
+// 置けるブロックをすべて並べる。{ blocks: [マスの並び…], complete（並べきれたか）}
+// 白いかたまりを、同じ色のつながりの中で1マスずつ広げて作り、それと同じ形の灰色のかたまりを、となりに置けるだけ置く
+//   within  この中だけで考えるマスの並び（なければ盤面の全部）
+export function candidateBlocks(puzzle, { within = null } = {}) {
     const { width: w, height: h, colors, clues } = puzzle;
     const total = w * h;
+    const neighbors = neighborsOf(w, h);
+    const free = new Uint8Array(total).fill(within ? 0 : 1);
+    within?.forEach(cell => { free[cell] = 1; });
     const clueAt = new Int16Array(total);
     clues.forEach(([cell, n]) => { clueAt[cell] = n; });
-    const neighbors = Array.from({ length: total }, (_, cell) => {
-        const r = Math.floor(cell / w);
-        const c = cell % w;
-        const list = [];
-        if (r > 0) list.push(cell - w);
-        if (c > 0) list.push(cell - 1);
-        if (c < w - 1) list.push(cell + 1);
-        if (r < h - 1) list.push(cell + w);
-        return list;
-    });
-    const assigned = new Int16Array(total).fill(-1);
-    const mark = new Int32Array(total); // 塊の調べ用
-    let stamp = 0;
-    const solutions = [];
-    let nodes = 0;
-    let aborted = false;
-    let regionCount = 0;
 
-    // 残りのマスの塊を調べる。どれも白と灰色が同数で、数字が白の数以下なら、次に領域を決めるマス（なければ -1。まちがいなら -2）
-    const choose = () => {
-        stamp++;
-        const queue = [];
-        let best = -1;
-        let bestSize = Infinity;
-        for (let start = 0; start < total; start++) {
-            if (assigned[start] >= 0 || mark[start] === stamp) continue;
-            let whites = 0;
-            let grays = 0;
-            let biggest = 0;
-            let clueCell = -1;
-            let tight = -1; // 空きの隣がいちばん少ないマス（数字がないときの選び方）
-            let tightFree = 9;
-            queue.length = 0;
-            queue.push(start);
-            mark[start] = stamp;
-            for (let i = 0; i < queue.length; i++) {
-                const cell = queue[i];
-                if (colors[cell]) grays++; else whites++;
-                if (clueAt[cell]) {
-                    if (clueAt[cell] > biggest) biggest = clueAt[cell];
-                    if (clueCell < 0 || clueAt[cell] < clueAt[clueCell]) clueCell = cell;
-                }
-                let free = 0;
-                for (const next of neighbors[cell]) {
-                    if (assigned[next] >= 0) continue;
-                    free++;
-                    if (mark[next] !== stamp) { mark[next] = stamp; queue.push(next); }
-                }
-                if (free < tightFree) { tightFree = free; tight = cell; }
+    // 同じ色のつながりごとの大きさ
+    const lump = new Int16Array(total).fill(-1);
+    const lumps = [];
+    for (let start = 0; start < total; start++) {
+        if (!free[start] || lump[start] >= 0) continue;
+        const cells = [start];
+        lump[start] = lumps.length;
+        for (const cell of cells) {
+            for (const next of neighbors[cell]) {
+                if (free[next] && lump[next] < 0 && colors[next] === colors[start]) { lump[next] = lumps.length; cells.push(next); }
             }
-            if (whites !== grays || biggest > whites) return -2;
-            if (queue.length < bestSize) { bestSize = queue.length; best = clueCell >= 0 ? clueCell : tight; }
         }
-        return best;
-    };
+        lumps.push(cells);
+    }
 
-    const search = (anchor) => {
-        if (anchor === -1) {
-            solutions.push(Int16Array.from(assigned));
-            return;
-        }
-        const region = [anchor];
-        const seen = new Uint8Array(total); // この領域を広げるときに、すでに調べたマス（深さごとに別）
-        const id = regionCount;
-        let whites = colors[anchor] ? 0 : 1;
-        let grays = colors[anchor] ? 1 : 0;
-        let clueN = clueAt[anchor];
-        seen[anchor] = 1;
-        assigned[anchor] = id; // 広げている間は、領域のマスも割り当て済みとして扱う
-
-        const emit = () => {
-            regionCount++;
-            const next = choose();
-            if (next !== -2) search(next);
-            regionCount--;
-        };
-
-        const grow = (untried) => {
-            const list = untried.slice();
-            while (list.length && !aborted && solutions.length < limit) {
-                const u = list.pop();
-                if (++nodes > nodeLimit) { aborted = true; return; }
-                const gray = colors[u];
-                const n = clueAt[u];
-                if (n && clueN && n !== clueN) continue;
-                const newClue = clueN || n;
-                const newWhites = whites + (gray ? 0 : 1);
-                const newGrays = grays + (gray ? 1 : 0);
-                if (newClue && (newWhites > newClue || newGrays > newClue)) continue;
-                const prevClue = clueN;
-                region.push(u);
-                assigned[u] = id;
-                const savedWhites = whites;
-                const savedGrays = grays;
-                whites = newWhites;
-                grays = newGrays;
-                clueN = newClue;
-                if (whites === grays && (!clueN || whites === clueN)) emit();
-                if (!aborted && solutions.length < limit && !(clueN && region.length >= clueN * 2)) {
-                    const next = list.slice();
-                    const added = [];
-                    for (const v of neighbors[u]) {
-                        if (assigned[v] < 0 && !seen[v]) { seen[v] = 1; added.push(v); next.push(v); }
+    const blocks = [];
+    let work = 0;
+    const whites = [];
+    const emit = () => {
+        if (++work > SHAPE_LIMIT) return;
+        const n = whites.length;
+        const beside = new Set();
+        for (const cell of whites) for (const next of neighbors[cell]) if (free[next] && colors[next] === GRAY && lumps[lump[next]].length >= n) beside.add(next);
+        if (!beside.size) return;
+        const tried = new Set();
+        let turnIndex = 0;
+        for (const points of turnsOf(whites, w).values()) {
+            turnIndex++;
+            for (const target of beside) {
+                const tr = Math.floor(target / w);
+                const tc = target % w;
+                for (const [pr, pc] of points) {
+                    const top = tr - pr;
+                    const left = tc - pc;
+                    const id = ((top + 100) * 1000 + left + 100) * 10 + turnIndex;
+                    if (tried.has(id)) continue;
+                    tried.add(id);
+                    const grays = [];
+                    for (const [r, c] of points) {
+                        const y = top + r;
+                        const x = left + c;
+                        const cell = y * w + x;
+                        if (y < 0 || x < 0 || y >= h || x >= w || !free[cell] || colors[cell] !== GRAY || (clueAt[cell] && clueAt[cell] !== n)) break;
+                        grays.push(cell);
                     }
-                    grow(next);
-                    for (const v of added) seen[v] = 0;
+                    if (grays.length === n) blocks.push([...whites, ...grays]);
                 }
-                whites = savedWhites;
-                grays = savedGrays;
-                clueN = prevClue;
-                assigned[u] = -1;
-                region.pop();
             }
-        };
-
-        // 1マスだけの領域は、白と灰色が同数にならないので、必ず広げる
-        const first = [];
-        for (const v of neighbors[anchor]) if (assigned[v] < 0) { seen[v] = 1; first.push(v); }
-        grow(first);
-        assigned[anchor] = -1;
+        }
     };
-    const start = choose();
-    if (start !== -2) search(start);
-    const count = aborted && solutions.length < limit ? limit : solutions.length;
-    return { count, solutions };
+
+    for (const cells of lumps) {
+        if (colors[cells[0]] !== WHITE) continue;
+        let most = 0;
+        for (const cell of cells) for (const next of neighbors[cell]) if (free[next] && colors[next] === GRAY) most = Math.max(most, lumps[lump[next]].length);
+        most = Math.min(most, cells.length);
+        if (!most) continue;
+        for (const start of cells) {
+            const seen = new Set([start]);
+            const grow = (untried, clue) => {
+                if (work > SHAPE_LIMIT) return;
+                if (!clue || clue === whites.length) emit();
+                if (whites.length >= (clue || most)) return;
+                const list = untried.slice();
+                while (list.length) {
+                    const cell = list.pop();
+                    const n = clueAt[cell];
+                    if (n && ((clue && n !== clue) || n > most || n < whites.length + 1)) continue;
+                    const added = neighbors[cell].filter(next => next > start && free[next] && colors[next] === WHITE && !seen.has(next));
+                    added.forEach(next => seen.add(next));
+                    whites.push(cell);
+                    grow([...list, ...added], clue || n);
+                    whites.pop();
+                    added.forEach(next => seen.delete(next));
+                }
+            };
+            // どのかたまりも、いちばん番号の小さいマスから始めて1回だけ作る
+            if (clueAt[start] > most) continue;
+            const first = neighbors[start].filter(next => next > start && free[next] && colors[next] === WHITE);
+            first.forEach(next => seen.add(next));
+            whites.push(start);
+            grow(first, clueAt[start]);
+            whites.pop();
+        }
+    }
+    return { blocks, complete: work <= SHAPE_LIMIT };
 }
 
-// 領域の番号の並び（マスごと）から、領域ごとのマスの並び
+// 引いてある線をまたがないブロックだけを残す
+export function uncut(puzzle, blocks, edges) {
+    const cut = Array.from({ length: puzzle.width * puzzle.height }, () => []);
+    edges.forEach(edge => {
+        const [a, b] = edgeCells(puzzle, edge);
+        cut[a].push(b);
+    });
+    return blocks.filter(block => !block.some(cell => cut[cell].some(other => block.includes(other))));
+}
+
+// 候補のブロックで、マスを重なりなく埋めつくす分け方を、limit まで数える。{ count, solutions: [ブロックの並び…], complete }
+// いつも、入れられる候補がいちばん少ないマスから決める
+export function cover(total, cells, blocks, limit = 2, nodeLimit = NODE_LIMIT) {
+    const byCell = Array.from({ length: total }, () => []);
+    blocks.forEach((block, i) => block.forEach(cell => byCell[cell].push(i)));
+    const left = byCell.map(list => list.length); // マスごとの、まだ入れられる候補の数
+    const dead = new Uint8Array(blocks.length);
+    const filled = new Uint8Array(total);
+    const chosen = [];
+    const solutions = [];
+    let nodes = 0;
+    let complete = true;
+    const search = () => {
+        if (++nodes > nodeLimit) { complete = false; return; }
+        let best = -1;
+        for (const cell of cells) if (!filled[cell] && (best < 0 || left[cell] < left[best])) best = cell;
+        if (best < 0) { solutions.push(chosen.map(i => blocks[i])); return; }
+        if (!left[best]) return;
+        for (const pick of byCell[best]) {
+            if (dead[pick]) continue;
+            const killed = [];
+            for (const cell of blocks[pick]) {
+                filled[cell] = 1;
+                for (const other of byCell[cell]) {
+                    if (dead[other]) continue;
+                    dead[other] = 1;
+                    killed.push(other);
+                    for (const x of blocks[other]) left[x]--;
+                }
+            }
+            chosen.push(pick);
+            search();
+            chosen.pop();
+            for (const other of killed) { dead[other] = 0; for (const x of blocks[other]) left[x]++; }
+            for (const cell of blocks[pick]) filled[cell] = 0;
+            if (!complete || solutions.length >= limit) return;
+        }
+    };
+    search();
+    return { count: solutions.length, solutions, complete };
+}
+
+const allCells = (puzzle) => Array.from({ length: puzzle.width * puzzle.height }, (_, cell) => cell);
+
+// 解の数を、limit まで数える。{ count, solutions: [ブロックの番号の並び（マスごと）…] }。ブロックの大きさに上限はない
+// 数えきれなかったら、解が1つとは言えないので limit 個とみなす
+export function countSolutions(puzzle, limit = 2) {
+    const total = puzzle.width * puzzle.height;
+    const { blocks, complete } = candidateBlocks(puzzle);
+    const found = cover(total, allCells(puzzle), blocks, limit);
+    const solutions = found.solutions.map(list => {
+        const ids = new Int16Array(total);
+        list.slice().sort((a, b) => Math.min(...a) - Math.min(...b)).forEach((block, i) => block.forEach(cell => { ids[cell] = i; }));
+        return ids;
+    });
+    return { count: complete && found.complete ? found.count : limit, solutions };
+}
+
+// ブロックの番号の並び（マスごと）から、ブロックごとのマスの並び
 export const groupsOf = (ids) => {
     const groups = [];
     ids.forEach((id, cell) => { (groups[id] ??= []).push(cell); });
@@ -288,164 +460,216 @@ export const groupsOf = (ids) => {
 
 // ---------- 作る ----------
 
-// 白黒の釣り合いが取れるよう偶数のマスを、ドミノ（2マス）で敷き詰める（ランダム）。マスごとのドミノの番号
-function dominoTiling(width, height, random) {
+// 難しさごとの作り方
+//   sizes   ブロックの片方の色のマスの数の選び方（同じ数を並べるほど出やすい）
+//   ones    1マスずつのブロックの数の上限（多いと、見ただけで決まる）
+//   merge   白・灰色のつながりの数の、ブロックの数の2倍に対する割合の上限。小さいほど、同じ色のとなり合うブロックが多く、境目を考えさせる
+//   clued   数字を残すブロックの割合の下限（解が1つに決まるのに要る数字は、これより多くても残す）
+//   most    数字の数の、ブロックの数に対する割合の上限（超えたら作り直す）
+const PLANS = {
+    easy: { sizes: [2, 2, 3, 3, 4], ones: 2, merge: 0.85, clued: 0.5, most: 0.8 },
+    normal: { sizes: [2, 3, 3, 4, 4, 5], ones: 2, merge: 0.75, clued: 0.3, most: 0.6 },
+    hard: { sizes: [3, 3, 4, 4, 5, 5, 6], ones: 2, merge: 0.7, clued: 0, most: 0.4 }
+};
+const LUMP_LIMIT = 14; // 同じ色のつながりの大きさの上限（大きすぎると、作るのにも解くのにも手間がかかる）
+
+// 空いているマス start を含む、大きさ n のでたらめなつながり（作れなければ null）
+function randomLump(start, n, empty, neighbors, random) {
+    const cells = [start];
+    const edge = neighbors[start].filter(next => empty[next]);
+    while (cells.length < n) {
+        if (!edge.length) return null;
+        const cell = edge.splice(randomInt(random, edge.length), 1)[0];
+        cells.push(cell);
+        for (const next of neighbors[cell]) if (empty[next] && !cells.includes(next) && !edge.includes(next)) edge.push(next);
+    }
+    return cells;
+}
+
+// 同じ形の2つのかたまりを貼り合わせたブロックで、盤面を敷き詰める。[[片方のマス, もう片方のマス]…]（行き詰まったら null）
+export function tile(width, height, plan, random) {
     const total = width * height;
-    const owner = new Int16Array(total).fill(-1);
+    const neighbors = neighborsOf(width, height);
+    const empty = new Uint8Array(total).fill(1);
+    const pairs = [];
+    let ones = 0;
+    const freeAround = (cell) => neighbors[cell].filter(next => empty[next]).length;
+    // 残りの空きのつながりが、どれも偶数のマスか
+    const evenLeft = () => {
+        const seen = new Uint8Array(total);
+        for (let start = 0; start < total; start++) {
+            if (!empty[start] || seen[start]) continue;
+            const queue = [start];
+            seen[start] = 1;
+            for (const cell of queue) for (const next of neighbors[cell]) if (empty[next] && !seen[next]) { seen[next] = 1; queue.push(next); }
+            if (queue.length % 2) return false;
+        }
+        return true;
+    };
+    for (;;) {
+        let start = -1;
+        for (let cell = 0; cell < total; cell++) if (empty[cell] && (start < 0 || freeAround(cell) < freeAround(start))) start = cell;
+        if (start < 0) return pairs;
+        let placed = false;
+        for (let tries = 0; tries < 40 && !placed; tries++) {
+            const n = tries < 30 ? plan.sizes[randomInt(random, plan.sizes.length)] : tries < 36 ? 2 : 1;
+            if (n === 1 && ones >= plan.ones) break;
+            const a = randomLump(start, n, empty, neighbors, random);
+            if (!a) continue;
+            const inA = new Set(a);
+            const beside = [...new Set(a.flatMap(cell => neighbors[cell]))].filter(cell => empty[cell] && !inA.has(cell));
+            const spots = [];
+            for (const points of turnsOf(a, width).values()) {
+                for (const target of beside) {
+                    for (const [pr, pc] of points) {
+                        const top = Math.floor(target / width) - pr;
+                        const left = target % width - pc;
+                        const b = points.map(([r, c]) => [top + r, left + c]);
+                        if (b.every(([r, c]) => r >= 0 && c >= 0 && r < height && c < width && empty[r * width + c] && !inA.has(r * width + c))) {
+                            spots.push(b.map(([r, c]) => r * width + c));
+                        }
+                    }
+                }
+            }
+            for (let k = 0; k < 4 && spots.length && !placed; k++) {
+                const b = spots.splice(randomInt(random, spots.length), 1)[0];
+                [...a, ...b].forEach(cell => { empty[cell] = 0; });
+                if (evenLeft()) {
+                    pairs.push([a, b]);
+                    if (n === 1) ones++;
+                    placed = true;
+                } else [...a, ...b].forEach(cell => { empty[cell] = 1; });
+            }
+        }
+        if (!placed) return null;
+    }
+}
+
+// 同じ色のつながりの数と、いちばん大きいつながり
+function lumpStats(width, height, colors) {
+    const neighbors = neighborsOf(width, height);
+    const seen = new Uint8Array(colors.length);
     let count = 0;
-    const place = (cell) => {
-        while (cell < total && owner[cell] >= 0) cell++;
-        if (cell === total) return true;
-        const r = Math.floor(cell / width);
-        const c = cell % width;
-        const options = [];
-        if (c < width - 1 && owner[cell + 1] < 0) options.push(cell + 1);
-        if (r < height - 1) options.push(cell + width);
-        if (options.length === 2 && random() < 0.5) options.reverse();
-        for (const other of options) {
-            owner[cell] = count;
-            owner[other] = count;
-            count++;
-            if (place(cell + 1)) return true;
-            count--;
-            owner[cell] = -1;
-            owner[other] = -1;
-        }
-        return false;
-    };
-    return place(0) ? owner : null;
-}
-
-// ドミノを、となり合うものどうし合わせて、大きさが maxArea 以下の領域にする。領域ごとのマスの並び
-export function partition(width, height, maxArea, random) {
-    const tiling = dominoTiling(width, height, random);
-    if (!tiling) return null;
-    const total = width * height;
-    let groups = groupsOf(tiling);
-    const ownerOf = () => {
-        const owner = new Int16Array(total);
-        groups.forEach((cells, i) => cells.forEach(cell => { owner[cell] = i; }));
-        return owner;
-    };
-    const rounds = Math.ceil(groups.length * 1.2);
-    for (let round = 0; round < rounds; round++) {
-        const owner = ownerOf();
-        const a = randomInt(random, groups.length);
-        if (groups[a].length >= maxArea) continue;
-        const near = new Set();
-        for (const cell of groups[a]) {
-            const r = Math.floor(cell / width);
-            const c = cell % width;
-            if (r > 0) near.add(owner[cell - width]);
-            if (r < height - 1) near.add(owner[cell + width]);
-            if (c > 0) near.add(owner[cell - 1]);
-            if (c < width - 1) near.add(owner[cell + 1]);
-        }
-        near.delete(a);
-        const options = [...near].filter(b => groups[a].length + groups[b].length <= maxArea);
-        if (!options.length) continue;
-        const b = options[randomInt(random, options.length)];
-        groups = groups.filter((_, i) => i !== a && i !== b).concat([groups[a].concat(groups[b])]);
+    let biggest = 0;
+    for (let start = 0; start < colors.length; start++) {
+        if (seen[start]) continue;
+        const queue = [start];
+        seen[start] = 1;
+        for (const cell of queue) for (const next of neighbors[cell]) if (!seen[next] && colors[next] === colors[start]) { seen[next] = 1; queue.push(next); }
+        count++;
+        biggest = Math.max(biggest, queue.length);
     }
-    return groups;
-}
-
-// 領域ごとに、半分のマスを灰色にする。領域の中で、ある1マスから近い順に並べて、前半を白・後半を灰色にする
-// （白と灰色がそれぞれかたまりになり、小さく区切れる場所が減って、別解が少なくなる）。マスごとの色
-export function paint(width, height, groups, random) {
-    const colors = new Array(width * height).fill(WHITE);
-    for (const cells of groups) {
-        const inGroup = new Set(cells);
-        const start = cells[randomInt(random, cells.length)];
-        const order = [start];
-        const seen = new Set(order);
-        for (let i = 0; i < order.length; i++) {
-            const cell = order[i];
-            const r = Math.floor(cell / width);
-            const c = cell % width;
-            const around = shuffle([r > 0 ? cell - width : -1, r < height - 1 ? cell + width : -1, c > 0 ? cell - 1 : -1, c < width - 1 ? cell + 1 : -1], random);
-            for (const next of around) if (next >= 0 && inGroup.has(next) && !seen.has(next)) { seen.add(next); order.push(next); }
-        }
-        const polarity = random() < 0.5 ? GRAY : WHITE;
-        order.forEach((cell, i) => { colors[cell] = i < cells.length / 2 ? polarity : 1 - polarity; });
-    }
-    return colors;
+    return { count, biggest };
 }
 
 const keyOf = (cells) => cells.slice().sort((a, b) => a - b).join(',');
-const keysOf = (groups) => new Set(groups.map(keyOf));
 
-// 同じシードと難しさなら同じ問題。最初の数字から、別解があるたびに、別解を打ち消せるマスに数字を足して、解を1つにする
-// （数字は、そのマスがある領域の白いマスの数。別解で、そのマスのある領域の大きさがちがえば、別解は消える）
-export function buildPuzzle(seed, difficulty = 'normal') {
+// 同じシードと難しさなら同じ問題
+// 敷き詰めたブロックごとに、どちらのかたまりを白にするかを選ぶ。別解があれば、別解とちがう所のブロックの白と灰色を入れ替えて減らし、
+// 残った別解は、数字を足して消す（別解で、そのマスのブロックの大きさがちがえば、数字で別解が消える）。最後に、解が1つのまま数字を減らす
+export function buildPuzzle(seed, difficulty = 'normal', { attempts = 2000 } = {}) {
     const level = SIZES[difficulty] ? difficulty : 'normal';
+    const plan = PLANS[level];
     const [width, height] = SIZES[level];
-    const total = width * height;
     const random = createRandom(seed);
-    for (let attempt = 0; attempt < 200; attempt++) {
-        const groups = partition(width, height, MAX_AREA[level], random);
-        if (!groups) continue;
-        const colors = paint(width, height, groups, random);
-        const answerKeys = keysOf(groups);
-        const groupOf = new Int16Array(total);
-        groups.forEach((cells, i) => cells.forEach(cell => { groupOf[cell] = i; }));
-        const clueCells = new Set();
-        const regionClued = new Set();
-        const addClue = (cell) => { clueCells.add(cell); regionClued.add(groupOf[cell]); };
-        // 最初に付ける数字（やさしいほど多い）
-        shuffle(groups.map((_, i) => i), random).slice(0, Math.floor(groups.length * CLUE_RATIO[level])).forEach(i => addClue(groups[i][randomInt(random, groups[i].length)]));
-        const build = () => ({ width, height, colors, clues: [...clueCells].sort((a, b) => a - b).map(cell => [cell, groups[groupOf[cell]].length / 2]) });
-        for (let step = 0; step <= total; step++) {
-            const { count, solutions } = countSolutions(build(), 2, STEP_NODES);
-            if (count === 1) return trim(build(), groups, level, random);
-            const other = solutions.map(groupsOf).find(list => list.length !== groups.length || list.some(cells => !answerKeys.has(keyOf(cells))));
-            // まず、答えの領域の中で白と灰色のマスの色を入れ替えて、別解を打ち消せないか試す（答えは変わらず、数字も増えない）
-            if (other) {
-                const otherKeys = keysOf(other);
-                const differing = groups.filter(cells => !otherKeys.has(keyOf(cells)) && cells.length >= 2);
-                let fixed = false;
-                for (let tries = 0; tries < 12 && differing.length && !fixed; tries++) {
-                    const cells = differing[randomInt(random, differing.length)];
-                    const whites = cells.filter(cell => colors[cell] === WHITE);
-                    const grays = cells.filter(cell => colors[cell] === GRAY);
-                    const a = whites[randomInt(random, whites.length)];
-                    const b = grays[randomInt(random, grays.length)];
-                    colors[a] = GRAY; colors[b] = WHITE;
-                    const valid = other.every(list => {
-                        const g = list.filter(cell => colors[cell] === GRAY).length;
-                        return g * 2 === list.length && list.every(cell => !clueCells.has(cell) || groups[groupOf[cell]].length === list.length);
-                    });
-                    if (valid) { colors[a] = WHITE; colors[b] = GRAY; } else fixed = true;
-                }
-                if (fixed) continue;
-            }
-            let pool = [];
-            if (other) {
-                const otherSize = new Int16Array(total);
-                other.forEach(cells => cells.forEach(cell => { otherSize[cell] = cells.length; }));
-                const killing = [...Array(total).keys()].filter(cell => !clueCells.has(cell) && otherSize[cell] !== groups[groupOf[cell]].length);
-                // 数字のまだない領域のマスを先に（数字が各領域に行き渡る）
-                pool = killing.filter(cell => !regionClued.has(groupOf[cell]));
-                if (!pool.length) pool = killing;
-            }
-            if (!pool.length) pool = [...Array(total).keys()].filter(cell => !clueCells.has(cell));
-            if (!pool.length) break;
-            addClue(pool[randomInt(random, pool.length)]);
-        }
+    for (let attempt = 0; attempt < attempts; attempt++) {
+        const pairs = tile(width, height, plan, random);
+        const puzzle = pairs && paintAndClue(width, height, pairs, plan, random);
+        if (puzzle) return puzzle;
     }
     throw new Error('ダブルチョコの問題を作れませんでした');
 }
 
-// 解が1つのまま、数字を減らす（やさしいほど多く残す）。数字を1つずつ外してみて、解が1つのままなら外す
-function trim(puzzle, groups, level, random) {
-    const keep = Math.ceil(groups.length * CLUE_RATIO[level]);
-    let clues = puzzle.clues;
-    for (const clue of shuffle(clues.slice(), random)) {
-        if (clues.length <= keep) break;
-        const next = clues.filter(x => x !== clue);
-        if (countSolutions({ ...puzzle, clues: next }, 2, TRIM_NODES).count === 1) clues = next;
+function paintAndClue(width, height, pairs, plan, random) {
+    const total = width * height;
+    const cells = Array.from({ length: total }, (_, cell) => cell);
+    const colors = new Array(total).fill(WHITE);
+    const sizeAt = new Int16Array(total);
+    const blockAt = new Int16Array(total);
+    pairs.forEach(([a, b], i) => [...a, ...b].forEach(cell => { sizeAt[cell] = a.length; blockAt[cell] = i; }));
+    const paint = (i, flip) => {
+        pairs[i][0].forEach(cell => { colors[cell] = flip ? GRAY : WHITE; });
+        pairs[i][1].forEach(cell => { colors[cell] = flip ? WHITE : GRAY; });
+    };
+    const flips = pairs.map(() => random() < 0.5);
+    flips.forEach((flip, i) => paint(i, flip));
+    // 塗り方の悪さ：つながりの数の多すぎる分と、大きすぎるつながりのはみ出した分（0 ならよい）
+    const badness = () => {
+        const { count, biggest } = lumpStats(width, height, colors);
+        return Math.max(0, biggest - LUMP_LIMIT) + Math.max(0, count - Math.floor(pairs.length * 2 * plan.merge));
+    };
+    // 同じ色どうしがよくつながり、大きすぎない塗り方を探す（悪くならない入れ替えだけを受け入れる）
+    let bad = badness();
+    for (let tries = 0; bad > 0; tries++) {
+        if (tries >= 200) return null;
+        const i = randomInt(random, pairs.length);
+        paint(i, !flips[i]);
+        const next = badness();
+        if (next <= bad) { flips[i] = !flips[i]; bad = next; } else paint(i, flips[i]);
     }
-    return { ...puzzle, clues };
+    const answer = new Set(pairs.map(([a, b]) => keyOf([...a, ...b])));
+    const clues = new Map();
+    const fits = (block) => block.every(cell => !clues.has(cell) || clues.get(cell) * 2 === block.length);
+    // 解いてみて、答えとちがう分け方を返す（なければ null。数えきれなければ undefined）
+    const otherOf = (blocks) => {
+        const { solutions, complete } = cover(total, cells, blocks.filter(fits), 2, 20000);
+        const other = solutions.find(list => list.some(block => !answer.has(keyOf(block))));
+        return other ?? (complete ? null : undefined);
+    };
+    let list = candidateBlocks({ width, height, colors, clues: [] });
+    if (!list.complete) return null;
+    for (let step = 0; step < 60; step++) {
+        const other = otherOf(list.blocks);
+        if (other === null) break;
+        if (other === undefined) {
+            // 別解が多くて数えきれない：まだ数字のないブロックに数字を1つ足して、しぼる
+            const open = cells.filter(cell => !pairs[blockAt[cell]].flat().some(x => clues.has(x)));
+            if (!open.length) return null;
+            const cell = open[randomInt(random, open.length)];
+            clues.set(cell, sizeAt[cell]);
+            continue;
+        }
+        const wrong = other.filter(block => !answer.has(keyOf(block)));
+        const touched = [...new Set(wrong.flat().map(cell => blockAt[cell]))];
+        let fixed = false;
+        for (let tries = 0; tries < 6 && !fixed && step < 40; tries++) {
+            const i = touched[randomInt(random, touched.length)];
+            paint(i, !flips[i]);
+            if (!badness()) {
+                const next = candidateBlocks({ width, height, colors, clues: [] });
+                const keys = next.complete ? new Set(next.blocks.map(keyOf)) : null;
+                if (keys && !wrong.every(block => keys.has(keyOf(block)))) {
+                    list = next;
+                    flips[i] = !flips[i];
+                    fixed = true;
+                    continue;
+                }
+            }
+            paint(i, flips[i]);
+        }
+        if (fixed) continue;
+        const spots = wrong.flatMap(block => block.filter(cell => sizeAt[cell] * 2 !== block.length));
+        if (!spots.length) return null; // 大きさが同じで分け方だけちがう別解は、数字では消えない
+        const cell = spots[randomInt(random, spots.length)];
+        clues.set(cell, sizeAt[cell]);
+    }
+    if (otherOf(list.blocks) !== null) return null;
+    // 数字を減らす
+    for (const cell of shuffle([...clues.keys()], random)) {
+        clues.delete(cell);
+        if (otherOf(list.blocks) !== null) clues.set(cell, sizeAt[cell]);
+    }
+    if (clues.size > pairs.length * plan.most) return null;
+    // 難しさに合わせて、数字のないブロックに足す
+    const clued = new Set([...clues.keys()].map(cell => blockAt[cell]));
+    for (const i of shuffle(pairs.map((_, k) => k), random)) {
+        if (clued.size >= pairs.length * plan.clued) break;
+        if (clued.has(i)) continue;
+        const both = pairs[i].flat();
+        clues.set(both[randomInt(random, both.length)], pairs[i][0].length);
+        clued.add(i);
+    }
+    return { width, height, colors, clues: [...clues].sort((a, b) => a[0] - b[0]) };
 }
 
 // ---------- 問題のプール ----------
