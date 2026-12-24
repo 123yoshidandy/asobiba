@@ -671,7 +671,7 @@ export default class UI {
         // 押せないものは薄くして、押したら理由を出す
         const button = (act, label, why, cls) => `<button class="btn small ${cls} ${why ? 'off' : ''}" data-act="${act}" ${why ? `data-why="${escapeHtml(why)}" aria-disabled="true"` : ''}>${label}</button>`;
         if (view.phase === 'end') {
-            html = `<span class="act-label">終わり</span><button class="btn small primary" data-act="result">結果・もう一度</button>`;
+            html = `<button class="btn small primary" data-act="result">結果・もう一度</button>`;
         } else if (this.myTurn('discard')) {
             const total = Object.values(this.discardPick).reduce((s, n) => s + n, 0);
             const chips = Object.entries(this.discardPick).flatMap(([c, n]) => Array.from({ length: n }, () => `<button class="chip-btn" data-act="unpick" data-color="${c}">${tokenChip(c)}</button>`)).join('');
