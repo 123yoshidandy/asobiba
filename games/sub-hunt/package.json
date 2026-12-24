@@ -1,0 +1,35 @@
+{
+  "name": "sub-hunt",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "Submarine Hunt",
+    "aliases": [
+      "潜水艦さがし",
+      "せんすいかん",
+      "ソナー"
+    ],
+    "genres": [
+      "パズル"
+    ],
+    "players": [
+      1,
+      2
+    ],
+    "minutes": 5,
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "undo": "音の答えは潜水艦の場所を絞る情報になる。打ち直せるとただで情報を覗けてしまうので、待ったは設けない"
+    }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}
