@@ -88,6 +88,19 @@ export const serviceWorkerSyntaxProblem = (publicDir) => {
 // ゲームごとの gameMetadata（公開する JS を全部読むので、1回だけ読んで使い回す）
 export const readMetadata = (gamesDir, games) => new Map(games.map((game) => [game, gameMetadata(gamesDir, game)]));
 
+// テストの書き方が、package.json の test で流す道具（vitest か node --test）と合っているか（違うと、中身が通っていても「テストがない」で落ちる）
+export function testRunnerProblem(script, name, source) {
+    const [wanted, wrong] = /\bvitest\b/.test(script ?? '') ? ['vitest', 'node:test'] : ['node:test', 'vitest'];
+    return new RegExp(`from ['"]${wrong}['"]`).test(source) ? `test/${name} が ${wrong} を使っている（package.json の test に合わせて ${wanted} を使う）` : null;
+}
+function testRunnerProblems(gameDir) {
+    const testDir = join(gameDir, 'test');
+    if (!existsSync(testDir)) return [];
+    const script = JSON.parse(readFileSync(join(gameDir, 'package.json'), 'utf8')).scripts?.test;
+    return readdirSync(testDir).filter((name) => /\.test\.m?js$/.test(name))
+        .map((name) => testRunnerProblem(script, name, readFileSync(join(testDir, name), 'utf8'))).filter(Boolean);
+}
+
 export function checkGames(gamesDir, games = listGames(gamesDir), { standards = true, metas = readMetadata(gamesDir, games) } = {}) {
     const errors = [];
     const owners = { cache: new Map(), storage: new Map() };
@@ -106,6 +119,7 @@ export function checkGames(gamesDir, games = listGames(gamesDir), { standards = 
         if (existsSync(vitestConfig) && !/^import .+ from '\.\.\/\.\.\/vitest\.base\.js';/m.test(readFileSync(vitestConfig, 'utf8'))) {
             errors.push(`${game}: vitest.config.js が直下の vitest.base.js を import していない`);
         }
+        for (const problem of testRunnerProblems(join(gamesDir, game))) errors.push(`${game}: ${problem}`);
         // 共通の部品の写しは、同期したときのまま、元と同じであること
         for (const { pkg, label, sync } of COPIED_PARTS) {
             if (existsSync(join(gamesDir, game, sync.LOCK_FILE))) {

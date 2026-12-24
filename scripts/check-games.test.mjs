@@ -6,9 +6,18 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { checkGames, serviceWorkerSyntaxProblem, triathlonEventErrors, COPIED_HEADER } from './check-games.mjs';
+import { checkGames, serviceWorkerSyntaxProblem, testRunnerProblem, triathlonEventErrors, COPIED_HEADER } from './check-games.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+test('テストの書き方が、package.json の test で流す道具と違うものは誤り', () => {
+    const vitest = "import { test } from 'vitest';\n";
+    const node = "import { test } from 'node:test';\n";
+    assert.equal(testRunnerProblem('vitest run', 'a.test.js', vitest), null);
+    assert.match(testRunnerProblem('vitest run', 'a.test.js', node), /test\/a\.test\.js.*vitest を使う/);
+    assert.equal(testRunnerProblem('node --test', 'a.test.js', node), null);
+    assert.match(testRunnerProblem('node --test', 'a.test.js', vitest), /node:test を使う/);
+});
 
 test('標準の必須の項目が欠けたゲームを、エラーにする', () => {
     const gamesDir = mkdtempSync(join(tmpdir(), 'check-games-'));
