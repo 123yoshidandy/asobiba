@@ -347,7 +347,7 @@ export default class UI {
     // ---- ヒント ----
 
     showHint() {
-        this.controller?.requestHint((command) => this.applyHint(command));
+        this.controller?.requestHint?.((command) => this.applyHint(command));
     }
 
     // 裏で読んだおすすめの手を出す

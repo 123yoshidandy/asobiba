@@ -124,7 +124,7 @@ class UI {
         if (this.hintCmd) {
             this.hintCmd = null;
             let now = true;
-            this.controller.requestHint((command) => {
+            this.controller.requestHint?.((command) => {
                 this.hintCmd = command;
                 if (!now) this.render();
             });
@@ -557,7 +557,7 @@ class UI {
     // おすすめの手に印を付ける（画面だけ。記録には入れず、自分が打ったら消す）
     showHint() {
         if (!this.myTurn()) return this.toast('いまはあなたの番ではありません');
-        this.controller?.requestHint((command) => this.applyHint(command));
+        this.controller?.requestHint?.((command) => this.applyHint(command));
     }
 
     // 裏で読んだおすすめの手を出す

@@ -504,7 +504,7 @@ class UI {
     // おすすめの手を示す。動かす駒（手持ちか盤の上）を選んでおき、行き先を光らせる（押せば動く）
     showHint() {
         if (!this.myTurn() || this.controller?.isOnline) return;
-        this.controller.requestHint((command) => this.applyHint(command));
+        this.controller.requestHint?.((command) => this.applyHint(command));
     }
 
     // 裏で読んだおすすめの手を出す
