@@ -1,0 +1,58 @@
+name: Online E2E
+
+# 2人分の画面で、部屋を作る・入る・数手打つ・読み込み直す・部屋を出るを通して確かめる（scripts/online-e2e.mjs。AWS は使わない）。手で流すときだけ
+#   gh workflow run online-e2e.yml -f games="hex go"
+on:
+  workflow_dispatch:
+    inputs:
+      games:
+        description: 対象のゲーム（空白区切り）
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - name: Install Japanese fonts
+        uses: ./.github/actions/fonts
+      - name: Warm up Chrome
+        run: |
+          google-chrome --version
+          google-chrome --no-sandbox --disable-dev-shm-usage --disable-gpu --headless=new --user-data-dir="$RUNNER_TEMP/chrome-warmup" --dump-dom about:blank > /dev/null || true
+      - name: Run online e2e
+        env:
+          GAMES: ${{ inputs.games }}
+        run: |
+          read -r -a games <<< "$(printf '%s' "$GAMES" | tr '\r\n\t' '   ')"
+          if [ "${#games[@]}" -eq 0 ]; then
+            echo "::error::ゲーム名を指定してください"
+            exit 1
+          fi
+          for game in "${games[@]}"; do
+            if ! [[ "$game" =~ ^[a-z0-9][a-z0-9-]*$ && -f "games/$game/package.json" ]]; then
+              echo "::error::games/ にないゲーム名があります"
+              exit 1
+            fi
+          done
+          failed=""
+          for game in "${games[@]}"; do
+            echo "### $game"
+            node scripts/online-e2e.mjs "$game" --shots online-e2e || failed="$failed $game"
+          done
+          if [ -n "$failed" ]; then
+            echo "::error::失敗:$failed"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: online-e2e
+          path: online-e2e/
+          retention-days: 7
+          if-no-files-found: ignore
