@@ -24,7 +24,7 @@ const SETTINGS_KEY = 'pig-dice.settings';
 const MIN_CPUS = MIN_PLAYERS - 1;
 const MAX_CPUS = MAX_PLAYERS - 1;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
-const ROLL_MS = 560;            // サイコロが転がる時間
+const ROLL_MS = 560;            // サイコロが転がる時間（この間は、振る・止めるを受けない。動きがなくても同じ）
 const FX_MS = 900;              // 崩れる・飛び込む動きの時間
 const RESULT_DELAY_MS = 1100;   // 最後の手から、結果を出すまでの間
 const MAX_ANIMATED_EVENTS = 6;  // 1回の更新で、動きを見せる出来事の数の上限
@@ -71,6 +71,7 @@ export default class UI {
         this.shownPoints = 0;      // 画面に出しているターンの点（数字が増減するときの動きの出発点）
         this.shownChips = 0;       // 画面に出している積み上げの数（新しく積んだものだけ落とす）
         this.shownTurn = null;
+        this.rollingUntil = 0;     // この時刻まで、振る・止めるを受けない
         this.bindStatic();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
@@ -163,6 +164,7 @@ export default class UI {
         this.resultTimer?.();
         this.resultTimer = null;
         this.clearTimers();
+        this.rollingUntil = 0;
         this.pointsTimer?.();
         $('#tower-fx').innerHTML = '';
         if ($('#result').open) $('#result').close();
@@ -228,6 +230,10 @@ export default class UI {
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
             if (!button || button.disabled || !this.myTurn()) return;
+            // 転がる間の二度押し（目を見ないうちに次を振る）を防ぐ。キーボードも同じ
+            if (this.isRolling()) return;
+            // オンラインは、ビューが届くまでの間の二度押しも防ぐ
+            if (button.dataset.act === 'roll') this.lockWhileRolling();
             this.hintCommand = null;
             this.controller?.send({ type: button.dataset.act });
         });
@@ -273,6 +279,14 @@ export default class UI {
         return !!view && view.phase !== 'end' && view.turn === view.you;
     }
 
+    isRolling() {
+        return performance.now() < this.rollingUntil;
+    }
+
+    lockWhileRolling() {
+        this.rollingUntil = performance.now() + ROLL_MS;
+    }
+
     // ---- 更新 ----
 
     onUpdate() {
@@ -282,6 +296,7 @@ export default class UI {
         const fresh = this.view.events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = this.view.events.at(-1)?.seq ?? this.lastSeq;
         this.hintCommand = null;
+        if (fresh.some(e => e.type === 'roll')) this.lockWhileRolling();
         // 「動きを減らす」でも、見出しと CPU の待ちは残す（動きの長さは 0 になる）
         const animated = fresh.length > 0 && fresh.length <= MAX_ANIMATED_EVENTS;
         const rolled = animated && !reducedMotion() && fresh.some(e => e.type === 'roll');
