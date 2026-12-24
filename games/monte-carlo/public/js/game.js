@@ -149,6 +149,16 @@ export function legalCommands(game) {
 // 動かせる手がない（上がっていないのに、取れる組がない）
 export const isStuck = (game) => !game.won && legalCommands(game).length === 0;
 
+// 場の番号 index の札と組にして取れる、相手の場の番号の集合（選んだ札の相手を示すのに使う）
+export function partnerSlots(game, index) {
+    const set = new Set();
+    for (const { a, b } of legalCommands(game)) {
+        if (a === index) set.add(b);
+        else if (b === index) set.add(a);
+    }
+    return set;
+}
+
 // いま取れる組になっている場の番号の集合（画面で、取れる札を示すのに使う）
 export function pairedSlots(game) {
     const set = new Set();

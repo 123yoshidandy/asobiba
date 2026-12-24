@@ -101,6 +101,27 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .card.gone { opacity: 0; pointer-events: none; }
 .card.selected .card-face { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .22), 0 0 0 3px #5fd0ff, 0 0 12px 2px rgba(95, 208, 255, .7); }
 .card.no-anim { transition: none; }
+/* 消せる札の ◆ と、選んだ札と組になる札の「組」の印（色だけに頼らず、文字と点線の枠でも分かる） */
+.card.pairable .card-in::after, .card.partner .card-in::after {
+    position: absolute;
+    right: 3cqw;
+    top: 46cqw;
+    display: grid;
+    place-items: center;
+    width: 27cqw;
+    height: 27cqw;
+    border-radius: 50%;
+    background: #1d2638;
+    color: #ffd977;
+    font-size: 18cqw;
+    font-weight: 800;
+    line-height: 1;
+}
+.card.pairable .card-in::after { content: '◆'; }
+.card.partner .card-in::after { content: '組'; width: 34cqw; height: 34cqw; font-size: 22cqw; }
+.card.partner .card-in { outline: 3px dashed #fff; }
+.card.partner .card-face { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .22), 0 0 0 3px #1d6fa5, 0 0 10px 2px rgba(95, 208, 255, .7); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .card.recommended .card-face, .card.recommended .card-back { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .22), 0 0 0 3px var(--gold), 0 0 12px 2px rgba(242, 193, 78, .7); }
 .card.shake .card-in { animation: shake .26s; }
 @keyframes shake {
@@ -182,6 +203,13 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .daily-button small { font-size: 12px; font-weight: 500; opacity: .85; }
 .record { margin: 2px 0 0; min-height: 18px; font-size: 12.5px; color: var(--muted); text-align: center; line-height: 1.5; }
 
+/* 高さの低いスマホ：設定の行が増えた分、間を詰める */
+@media (max-height: 700px) {
+    .setup { gap: 6px; }
+    .setup .row { min-height: 36px; }
+    .setup .buttons { gap: 9px; }
+}
+
 /* ---- ゲーム画面 ---- */
 
 #screen-game:not([hidden]) { position: relative; display: flex; flex-direction: column; }
@@ -217,6 +245,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 
 /* 手詰まりの間の知らせ（場の下に置き、札は隠さない） */
 .stuck-bar { display: flex; flex: none; flex-direction: column; align-items: center; gap: 6px; padding: 6px 8px 4px; }
+.stuck-bar { margin: 4px 6px 0; border: 2px solid var(--gold); border-radius: 14px; background: rgba(0, 0, 0, .25); }
 .stuck-bar[hidden] { display: none; }
 .stuck-bar p { margin: 0; font-size: 14px; font-weight: 800; color: var(--gold); text-align: center; }
 .stuck-buttons { display: flex; justify-content: center; gap: 10px; width: 100%; }
@@ -262,6 +291,7 @@ dialog.sheet {
     background: var(--sheet);
     box-shadow: 0 12px 40px rgba(0, 0, 0, .5);
 }
+dialog .row { flex: none; }
 dialog.sheet[open] { display: flex; flex-direction: column; gap: 10px; }
 dialog::backdrop { background: rgba(5, 18, 12, .62); }
 dialog h2 { margin: 0; font-size: 19px; text-align: center; outline: none; }

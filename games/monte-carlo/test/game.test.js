@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    createGame, applyCommand, cardAt, removeError, legalCommands, isStuck, undo, replay, isAdjacent, pairedSlots,
+    createGame, applyCommand, cardAt, removeError, legalCommands, isStuck, undo, replay, isAdjacent, pairedSlots, partnerSlots,
     slotRow, slotCol, slotIndex, remaining, removedCount, gridCount, mixSeed, seedFromText, SLOTS, DECK
 } from '../public/js/game.js';
 import { makeGame, cards, c } from './helpers.js';
@@ -145,6 +145,13 @@ describe('上がり・行き詰まり', () => {
             { type: 'remove', a: 0, b: 1 }, { type: 'remove', a: 1, b: 2 }, { type: 'remove', a: 3, b: 4 }
         ]);
         expect([...pairedSlots(game)].sort()).toEqual([0, 1, 2, 3, 4]);
+    });
+
+    it('選んだ札と組になる札だけを返す', () => {
+        const game = makeGame({ grid: 'S7 H7 D7 C9 S9' });
+        expect([...partnerSlots(game, 1)].sort()).toEqual([0, 2]);
+        expect([...partnerSlots(game, 0)]).toEqual([1]);
+        expect([...partnerSlots(makeGame({ grid: 'S7 C9' }), 0)]).toEqual([]);
     });
 
     it('取った組の選び方で、そのあとが変わる（7が3枚の並び）', () => {
