@@ -304,7 +304,8 @@ function toast(message) {
 function finish(view, live) {
     const won = view.viewer !== null && view.result.winners.includes(view.viewer);
     if (live) music.play(won || view.players.length === 1 ? 'win' : 'lose');
-    if (live && view.mode !== 'practice' && view.viewer !== null) {
+    // オンラインの結果は、サーバーが記録する
+    if (live && !app.controller.isOnline && view.mode !== 'practice' && view.viewer !== null) {
         const seed = app.controller.setup?.seed ?? view.startedAt;
         recordResult({ game: GAME, id: `${GAME}-${seed}`, outcome: outcomeFromWinners(view.result.winners, view.viewer, view.players.length) });
     }
