@@ -15,8 +15,8 @@ describe('盤の大きさと形', () => {
     it('三角の盤は、3つの辺すべてをつないだら勝ち', () => {
         const geo = geometry(7, 'triangle');
         const board = emptyBoard(7, 'triangle');
-        for (let c = 0; c < 6; c++) board[geo.index(6, c)] = RED;
-        expect(winPath(board, RED)).not.toBeNull();   // 下の段は、角で左の辺に接する
+        for (let c = 0; c < 7; c++) board[geo.index(6, c)] = RED;
+        expect(winPath(board, RED)).not.toBeNull();   // 下の段を埋めると、両端の角で左右の辺にも接する
         board[geo.index(6, 0)] = 0;
         expect(winPath(board, RED)).toBeNull();
     });
