@@ -6,7 +6,7 @@
  *   - 自分の側が取る見込みは、あとから出す人が上回る確率（出ていない札と、手札の枚数から求める）と、味方である確率で決める
  *   - 味方の取るトリックには点札を足し、取れないトリックには弱い札を捨てる。強い札は、点札が多いトリックに取っておく
  *   - ジョーカーで始めるときは、点札が出やすいマークを選ぶ
- * - easy（やさしい）は、ほとんどでたらめに選び、15% だけふつうの決め方で選ぶ
+ * - easy（やさしい）は、強い札を先に使い、取れないトリックに点札を出すことが多い（残りはほとんどでたらめ。ふつうの決め方は 5%）
  * - normal（ふつう）は、基本の戦略だけで出す（出た札は覚えない。味方は、わかっている関係だけで決める）：
  *   始める：関係は、切り札を3枚以上持てば切り札、なければ切り札以外の A。無関係は、弱い札
  *   続ける：相手が取りそうなら、点札が乗っているときに一番安い札で取る。味方が取りそうなら、点札を足す。ほかは弱い札を捨てる。ときどき誤る
@@ -23,7 +23,7 @@ import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
-    easy: { sensible: 0.15 }, // 85% はでたらめ（random）、15% はふつう（normal）で選ぶ
+    easy: { sensible: 0.05, poor: 0.7 }, // 5% はふつう、70% はへたな手、残りはでたらめ
     normal: { basic: true, memory: false, blunder: 0.15 },
     strong: { memory: true, blunder: 0, pimc: 20 },
     random: { random: true } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
@@ -35,8 +35,13 @@ export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つ�
 // 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）
 export const normalizeLevel = createNormalizeLevel();
 
-// やさしいは、1手ごとに「でたらめ」か「ふつう」かを引く
-const resolve = (profile, random) => (profile.sensible === undefined ? profile : random() < profile.sensible ? PROFILES.normal : PROFILES.random);
+// やさしいは、1手ごとに「ふつう」「へたな手」「でたらめ」のどれかを引く
+function resolve(profile, random) {
+    if (profile.sensible === undefined) return profile;
+    const r = random();
+    if (r < profile.sensible) return PROFILES.normal;
+    return r < profile.sensible + profile.poor ? { poor: true, blunder: 0 } : PROFILES.random;
+}
 
 // 今操作が必要な CPU の席
 export const cpuActors = (game) => game.actors().filter(seat => game.players[seat].isCPU);
@@ -197,6 +202,21 @@ function decideBasic(view, random) {
         if (cost <= 0.9 ? table > 0 || last : table >= 2 || (last && table >= 1)) return cheapest;
     }
     return lowest(weak.length > 0 ? weak : legal);
+}
+
+// やさしいのへたな手：強い札を先に使い切る。味方が取りそうなら横取りし、相手が取りそうなら取らずに点札を渡す
+function decidePoor(view) {
+    const me = view.you;
+    const trump = view.trump;
+    const legal = view.legal;
+    const trick = view.trick;
+    const highest = (cards) => cards.reduce((a, b) => (holdCost(b, trump) > holdCost(a, trump) ? b : a));
+    if (trick.length === 0) return highest(legal);
+    const current = trickWinner(trick, { trump });
+    const isAlly = view.youKankei ? current === view.partner : !view.revealed.includes(current);
+    if (isAlly) return highest(legal);
+    const gifts = legal.filter(c => c !== JOKER && isFace(c) && trickWinner([...trick, { seat: me, card: c }], { trump }) !== me);
+    return highest(gifts.length > 0 ? gifts : legal);
 }
 
 // ---- 先読み（見えない手札を何通りか仮に配って、最後まで打ってみる）----
@@ -385,6 +405,7 @@ export function decidePlay(view, random, profile = PROFILES.normal) {
     profile = resolve(profile, random);
     if (profile.random || random() < profile.blunder) return asPlay(legal[Math.floor(random() * legal.length)]);
 
+    if (profile.poor) return asPlay(decidePoor(view), undefined);
     if (profile.basic) return asPlay(decideBasic(view, random), undefined);
 
     const me = view.you;
