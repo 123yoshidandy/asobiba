@@ -234,6 +234,83 @@ export function analyze(board42, color, opt) {
     return { scored, depth: reached, exact: false, nodes: s.nodes };
 }
 
+// ---- 下から抜ける ----
+
+// color の4つ並びがあるか（4マスの窓で調べる）
+function hasLine(b, color, { windows }) {
+    for (let w = 0; w < windows.length; w += 4) {
+        if (b[windows[w]] === color && b[windows[w + 1]] === color && b[windows[w + 2]] === color && b[windows[w + 3]] === color) return true;
+    }
+    return false;
+}
+
+// me の指せる手と、指したあとの盤。won：1 は me の勝ち、-1 は相手の勝ち（抜いて両方そろったら me の勝ち）
+function popChildren(b, me, geo) {
+    const { cols, rows, order } = geo;
+    const list = [];
+    for (const col of order) {
+        let row = rows - 1;
+        while (row >= 0 && b[row * cols + col] !== 0) row--;
+        if (row < 0) continue;
+        const next = b.slice();
+        next[row * cols + col] = me;
+        list.push({ col, pop: false, next, won: hasLine(next, me, geo) ? 1 : 0 });
+    }
+    for (const col of order) {
+        if (b[(rows - 1) * cols + col] !== me) continue;
+        const next = b.slice();
+        for (let row = rows - 1; row > 0; row--) next[row * cols + col] = next[(row - 1) * cols + col];
+        next[col] = 0;
+        list.push({ col, pop: true, next, won: hasLine(next, me, geo) ? 1 : hasLine(next, 3 - me, geo) ? -1 : 0 });
+    }
+    return list;
+}
+
+/**
+ * 下から抜ける盤の、根の手それぞれの点
+ * opt：{ depth（必ず読む深さ）, maxDepth, nodeLimit, seen（局面ごとの出た回数）, sides（色ごとの側の番号。seen の鍵に使う） }
+ * 戻り値：{ scored: [{ col, pop, score }], depth, nodes }
+ */
+export function analyzePop(board, color, { depth = 4, maxDepth = depth, nodeLimit = Infinity, seen = {}, sides = { 1: 0, 2: 1 } } = {}) {
+    const geo = geoOf(board.length);
+    let nodes = 0;
+    let limit = Infinity;
+    const search = (b, me, d, alpha, beta) => {
+        if (++nodes > limit) throw ABORT;
+        if (d === 0) return evaluate(b, me, 3 - me);
+        let best = -Infinity;
+        for (const child of popChildren(b, me, geo)) {
+            const v = child.won ? child.won * (WIN + d) : -search(child.next, 3 - me, d - 1, -beta, -alpha);
+            if (v > best) best = v;
+            if (v > alpha) alpha = v;
+            if (alpha >= beta) break;
+        }
+        return best === -Infinity ? 0 : best;
+    };
+    const roots = popChildren(Int8Array.from(board), color, geo);
+    // 次の局面が3回目になる手は、引き分け
+    const draws = (child) => (seen[`${child.next.join('')}:${sides[3 - color]}`] ?? 0) >= 2;
+    let scored = roots.map(child => ({ child, score: 0 }));
+    let reached = 0;
+    for (let d = 1; d <= maxDepth; d++) {
+        limit = d > depth ? nodeLimit : Infinity;
+        let alpha = -Infinity;
+        try {
+            scored = [...scored].sort((x, y) => y.score - x.score).map(({ child }) => {
+                const score = child.won ? child.won * (WIN + d) : draws(child) ? 0 : -search(child.next, 3 - color, d - 1, -Infinity, -(alpha - 1));
+                if (score > alpha) alpha = score;
+                return { child, score };
+            });
+            reached = d;
+        } catch (error) {
+            if (error !== ABORT) throw error;
+            break;
+        }
+        if (scored.some(x => x.score > WIN / 2) || scored.every(x => x.score < -WIN / 2)) break;
+    }
+    return { scored: scored.map(({ child, score }) => ({ col: child.col, pop: child.pop, score })), depth: reached, nodes };
+}
+
 // 確かめ用：枝刈りなしで最後まで読んだ結果（勝ち 1・引き分け 0・負け -1。テストで読み切りの正しさを比べる。ミゼールは4つ並べた方が負け）
 export function bruteForce(board42, color, { misere = false } = {}) {
     const s = new Searcher(board42, Infinity, misere);

@@ -57,6 +57,7 @@
                 <div id="rule" class="segmented" role="radiogroup" aria-label="遊び方">
                     <button type="button" role="radio" data-value="normal">ふつう</button>
                     <button type="button" role="radio" data-value="misere">ミゼール（逆）</button>
+                    <button type="button" role="radio" data-value="pop">下から抜ける</button>
                 </div>
                 <div id="blind" class="segmented" role="radiogroup" aria-label="目隠し">
                     <button type="button" role="radio" data-value="off">目隠しなし</button>
@@ -89,7 +90,10 @@
             <div id="rule-tag" class="rule-tag" hidden>4つ並べたら負け（ミゼール）</div>
             <div class="play-area">
                 <div id="players" class="players"></div>
-                <div id="board" class="board" aria-label="盤"></div>
+                <div class="board-wrap">
+                    <div id="board" class="board" aria-label="盤"></div>
+                    <div id="pop-row" class="pop-row" hidden></div>
+                </div>
             </div>
         </section>
     </main>

@@ -8,13 +8,14 @@
  *   ほかの場面でも、ときどき読まずに、すぐには負けない列から無作為に選ぶ）
  * - つよい：必ず6手、局面の上限まで深く（10手まで）。残り12マスから読み切る
  * ミゼール（4つ並べたら負け）は、同じ強さのまま、読みの勝ち負けと見立てを反転する（engine.js）
+ * 下から抜ける（pop）は、抜く手も含めて別に読む（analyzePop）。勝てる手は必ず指す。ふつうは、ときどき読まずに、すぐには負けない手を選ぶ
  * 局面の上限は、スマホで1手1秒ほどに収まるように決めた（README に測った値を書く）
  */
 
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
-import { analyze, WIN } from './engine.js';
-import { colorOf, applyDrop, winLineAt, legalColumns } from './rules.js';
+import { analyze, analyzePop, WIN } from './engine.js';
+import { colorOf, applyDrop, winLineAt, legalColumns, canPop, popColumn, lineOf } from './rules.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export { CPU_LEVELS };
@@ -108,7 +109,53 @@ export function chooseMove(view, level = 'normal') {
     return best;
 }
 
+// 下から抜けるときの読みの深さと、見落としの割合
+export const POP_LEVELS = {
+    easy: { depth: 2, noise: 60 },
+    normal: { depth: 3, noise: 0.5, slip: 0.35 },
+    strong: { depth: 5, maxDepth: 10, nodeLimit: 150000, noise: 0.5 }
+};
+
+// その手を指した直後の結果。勝てば 1、相手の勝ちになれば -1、ほかは 0
+function popOutcome(view, command, color) {
+    const next = command.type === 'pop' ? popColumn(view.board, command.col) : applyDrop(view.board, command.col, color).board;
+    if (lineOf(next, color)) return 1;
+    return lineOf(next, 3 - color) ? -1 : 0;
+}
+
+function decidePop(view, level) {
+    const opt = POP_LEVELS[level];
+    const random = cpuRandom(view);
+    const color = colorOf(view.current, view.redSeat ?? 0);
+    const commands = [
+        ...view.moves.map(col => ({ type: 'drop', col })),
+        ...view.pops.filter(col => canPop(view.board, col, color)).map(col => ({ type: 'pop', col }))
+    ];
+    if (!commands.length) return null;
+    const pick = (list) => list[Math.floor(random() * list.length)];
+    const win = commands.find(c => popOutcome(view, c, color) === 1);
+    if (win) return win;
+    if (level === 'easy' && random() >= EASY_SENSIBLE) return pick(commands);
+    if (opt.slip && random() < opt.slip) {
+        const safe = commands.filter(c => popOutcome(view, c, color) === 0);
+        if (safe.length) return pick(safe);
+    }
+    const sides = { [color]: view.current, [3 - color]: 1 - view.current };
+    const { scored } = analyzePop(view.board, color, { ...opt, seen: view.seen, sides });
+    let best = null;
+    let bestScore = -Infinity;
+    scored.forEach(({ col, pop, score }) => {
+        const value = score + (Math.abs(score) > WIN / 2 ? 0 : random() * opt.noise);
+        if (value > bestScore) {
+            bestScore = value;
+            best = { type: pop ? 'pop' : 'drop', col };
+        }
+    });
+    return best;
+}
+
 export function decide(view, level = 'normal') {
+    if (view.pop) return decidePop(view, normalizeLevel(level));
     const col = chooseMove(view, level);
     return col === null ? null : { type: 'drop', col };
 }
@@ -126,6 +173,6 @@ export function runCpuStep(game) {
     const view = createGameView(game, seat);
     const command = decide(view, game.players[seat].cpuLevel ?? 'normal');
     if (command && game.applyCommand(seat, command)) return true;
-    const fallback = view.moves[0];
-    return fallback !== undefined && game.applyCommand(seat, { type: 'drop', col: fallback });
+    const fallback = view.moves[0] !== undefined ? { type: 'drop', col: view.moves[0] } : view.pops?.length ? { type: 'pop', col: view.pops[0] } : null;
+    return fallback !== null && game.applyCommand(seat, fallback);
 }

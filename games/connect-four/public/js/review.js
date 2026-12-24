@@ -3,11 +3,11 @@
  * オンラインでも、届いたビューだけで作れる
  */
 
-import { colorOf } from './rules.js';
+import { colorOf, popColumn } from './rules.js';
 
 // 打った順の手。出来事がそろっていなければ null（見直しを出さない）
 export function reviewMoves(view) {
-    const moves = view.events.filter(e => e.type === 'drop');
+    const moves = view.events.filter(e => e.type === 'drop' || e.type === 'pop');
     return view.over && moves.length > 0 && moves.length === view.ply ? moves : null;
 }
 
@@ -15,8 +15,11 @@ export function reviewMoves(view) {
 export function reviewView(view, index) {
     const moves = reviewMoves(view);
     if (!moves || index === null || index >= moves.length) return view;
-    const board = view.board.map(() => 0);
-    moves.slice(0, index).forEach(({ seat, sq }) => { board[sq] = colorOf(seat, view.redSeat ?? 0); });
+    let board = view.board.map(() => 0);
+    moves.slice(0, index).forEach(({ type, seat, col, sq }) => {
+        if (type === 'pop') board = popColumn(board, col);
+        else board[sq] = colorOf(seat, view.redSeat ?? 0);
+    });
     const last = moves[index - 1];
-    return { ...view, board, lastMove: last ? { seat: last.seat, col: last.col, row: last.row, sq: last.sq } : null, winLine: null };
+    return { ...view, board, lastMove: last ? { seat: last.seat, col: last.col, row: last.row ?? null, sq: last.sq ?? null } : null, winLine: null };
 }

@@ -86,6 +86,30 @@ export function winLineAt(board, sq) {
     return best ? best.sort((a, b) => a - b) : null;
 }
 
+// 下から抜ける：col の一番下のコマが color か
+export function canPop(board, col, color) {
+    const { cols, rows } = dimsOf(board);
+    return board[cellOf(rows - 1, col, cols)] === color;
+}
+
+// col の一番下のコマを抜いて、上のコマを1段落とした盤（もとの盤は変えない）
+export function popColumn(board, col) {
+    const { cols, rows } = dimsOf(board);
+    const next = [...board];
+    for (let row = rows - 1; row > 0; row--) next[cellOf(row, col, cols)] = next[cellOf(row - 1, col, cols)];
+    next[cellOf(0, col, cols)] = EMPTY;
+    return next;
+}
+
+// color の4つ以上の並びがあれば、その線のマス（なければ null）。コマがまとめて動いたあとに使う
+export function lineOf(board, color) {
+    for (let sq = 0; sq < board.length; sq++) {
+        const line = board[sq] === color ? winLineAt(board, sq) : null;
+        if (line) return line;
+    }
+    return null;
+}
+
 export const isFull = (board) => board.every(s => s !== EMPTY);
 
 export function countDiscs(board) {

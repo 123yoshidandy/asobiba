@@ -12,7 +12,12 @@
  * - 落とし方は同じで、勝ち負けだけを反転する。縦・横・斜めのどれかに、自分のコマを4つ並べてしまった方が負け
  * - 盤が全部埋まって、だれも4つ並べていなければ引き分け。4つ並ぶ列しか落とせないときも、落とさなければならない（並べて負ける）
  *
- * オプション（options。既定のままなら記録に入れない）：size（'5x4'・'7x6'・'8x7'。既定 '7x6'）・misere（true で逆ルール）・firstSeat・startedAt
+ * 下から抜ける（options.pop。ミゼールとは同時に使わない）
+ * - 自分の番に、上からコマを落とす（drop）か、一番下の自分のコマを抜いてその列を1段落とす（pop）
+ * - 抜いたあと、両方の色が同時に4つ並んだら、抜いた人の勝ち
+ * - 同じ局面（盤と手番）が3回出たら引き分け。盤がいっぱいで、手番の人に抜けるコマもないときも引き分け
+ *
+ * オプション（options。既定のままなら記録に入れない）：size（'5x4'・'7x6'・'8x7'。既定 '7x6'）・misere（true で逆ルール）・pop（true で下から抜ける）・firstSeat・startedAt
  *
  * 協力（options.coop。ふつうは記録に入れない）
  * - 席は3つ：0・1 が同じ色を持つ人（ふたり）、2 が相手の CPU。盤の上の色（側）は2つのまま
@@ -24,7 +29,7 @@
  * - 5つ以上並んでも勝ち（4つ並べた時点で終わるので、5つ以上になるのは、1手で2つの線がつながるときだけ）
  */
 
-import { RED, YELLOW, BOARD_SIZES, DEFAULT_SIZE, colorOf, legalColumns, applyDrop, winLineAt, isFull, countDiscs, emptyBoard, CELLS } from './rules.js';
+import { RED, YELLOW, BOARD_SIZES, DEFAULT_SIZE, colorOf, legalColumns, applyDrop, winLineAt, isFull, countDiscs, emptyBoard, canPop, popColumn, lineOf, CELLS } from './rules.js';
 import { withClock } from './clock-kit.js';
 
 export const PLAYERS = 2;
@@ -33,20 +38,23 @@ const COOP_CPU_SEAT = 2;
 const MAX_LOGS = 500;
 const MAX_EVENTS = 150;
 
-export const COMMAND_FIELDS = { drop: ['col'] };
+export const COMMAND_FIELDS = { drop: ['col'], pop: ['col'] };
+const REPEAT_LIMIT = 3;     // 下から抜ける：同じ局面がこの回数出たら引き分け
 
 // 遊び方（タイトル画面とロビー）。desc はタイトルの1行の説明
 export const RULES = {
     normal: { label: 'ふつう', desc: '4つ並べたら勝ち' },
-    misere: { label: 'ミゼール（逆）', desc: '4つ並べたら負け' }
+    misere: { label: 'ミゼール（逆）', desc: '4つ並べたら負け' },
+    pop: { label: '下から抜ける', desc: '一番下の自分のコマを抜ける' }
 };
 
 // オプションを確かめる（変な値は断る）。既定の値（size '7x6'・misere なし）は入れない
 export function normalizeOptions(options = {}) {
-    const { size, misere, coop, ...rest } = options;
+    const { size, misere, coop, pop, ...rest } = options;
     if (size !== undefined && !Object.hasOwn(BOARD_SIZES, size)) throw new Error('盤の大きさが正しくありません');
     if (misere !== undefined && typeof misere !== 'boolean') throw new Error('遊び方が正しくありません');
-    return { ...rest, ...(size !== undefined && size !== DEFAULT_SIZE ? { size } : {}), ...(misere ? { misere: true } : {}), ...(coop ? { coop: true } : {}) };
+    if ((pop !== undefined && typeof pop !== 'boolean') || (pop && misere)) throw new Error('遊び方が正しくありません');
+    return { ...rest, ...(size !== undefined && size !== DEFAULT_SIZE ? { size } : {}), ...(misere ? { misere: true } : {}), ...(pop ? { pop: true } : {}), ...(coop ? { coop: true } : {}) };
 }
 
 class Game {
@@ -62,6 +70,9 @@ class Game {
         this.misere = this.options.misere === true;
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
         this.board = emptyBoard(this.size);
+        this.pop = this.options.pop === true;
+        this.seen = {};             // 下から抜ける：局面ごとの出た回数
+        this.drawReason = null;     // 引き分けのわけ（'full'・'repeat'）
         this.redSeat = options.firstSeat === 1 ? 1 : 0;
         this.current = this.redSeat;
         this.ply = 0;
@@ -75,6 +86,20 @@ class Game {
         this.events = [];
         this.eventSeq = 0;
         this.lastError = null;
+        if (this.pop) this.remember();
+    }
+
+    // 今の局面（盤と手番の側）を数えて、出た回数を返す
+    remember() {
+        const key = `${this.board.join('')}:${this.current}`;
+        this.seen[key] = (this.seen[key] ?? 0) + 1;
+        return this.seen[key];
+    }
+
+    // 下から抜けられる列（side の側の番として）
+    pops(side = this.current) {
+        if (!this.pop) return [];
+        return Array.from({ length: this.cols }, (_, col) => col).filter(col => canPop(this.board, col, this.seatColor(side)));
     }
 
     isOver() {
@@ -121,14 +146,17 @@ class Game {
         this.lastError = null;
         if (this.isOver()) return this.fail('ゲームは終わっています');
         if (!this.actors().includes(playerId)) return this.fail('今はあなたの番ではありません');
-        if (!command || typeof command !== 'object' || command.type !== 'drop') return this.fail('操作が正しくありません');
+        const type = command && typeof command === 'object' ? command.type : null;
+        if (type !== 'drop' && !(type === 'pop' && this.pop)) return this.fail('操作が正しくありません');
         const { col } = command;
         if (!Number.isInteger(col) || col < 0 || col >= this.cols) return this.fail('列が正しくありません');
-        if (!this.moves().includes(col)) return this.fail('その列はいっぱいです');
         const side = this.sideOf(playerId);
-        this.play(side, col, this.players[playerId].name);
+        if (type === 'drop' && !this.moves().includes(col)) return this.fail('その列はいっぱいです');
+        if (type === 'pop' && !this.pops(side).includes(col)) return this.fail('その列の一番下は、自分のコマではありません');
+        if (type === 'drop') this.play(side, col, this.players[playerId].name);
+        else this.takeOut(side, col, this.players[playerId].name);
         if (this.coop && side === 0) this.teamMoves++;
-        this.commands.push({ playerId, command: { type: 'drop', col } });
+        this.commands.push({ playerId, command: { type, col } });
         return true;
     }
 
@@ -143,15 +171,39 @@ class Game {
         const line = winLineAt(this.board, sq);
         // ミゼールは、4つ並べた方が負け
         if (line) this.finish(this.misere ? 1 - seat : seat, line);
+        else if (this.pop) this.passTurn(seat);
         else if (isFull(this.board)) this.finish(null, null);
         else this.current = 1 - seat;
+    }
+
+    // 一番下の自分のコマを抜く。両方がそろったら、抜いた側の勝ち
+    takeOut(seat, col, name) {
+        this.board = popColumn(this.board, col);
+        this.ply++;
+        this.lastMove = { seat, col, row: null, sq: null, pop: true };
+        this.log(`${name}：${col + 1}列目を下から抜く`);
+        this.pushEvent({ type: 'pop', seat, col });
+        for (const side of [seat, 1 - seat]) {
+            const line = lineOf(this.board, this.seatColor(side));
+            if (line) return this.finish(side, line);
+        }
+        this.passTurn(seat);
+    }
+
+    // 下から抜ける：番を渡して、引き分けになるかを調べる
+    passTurn(seat) {
+        this.current = 1 - seat;
+        const stuck = isFull(this.board) && !this.pops().length;
+        if (!stuck && this.remember() < REPEAT_LIMIT) return;
+        this.drawReason = stuck ? 'full' : 'repeat';
+        this.finish(null, null);
     }
 
     finish(winner, line) {
         this.phase = 'end';
         this.winner = winner;
         this.winLine = line;
-        this.log(winner === null ? '終わり：盤がいっぱいで引き分け'
+        this.log(winner === null ? (this.drawReason === 'repeat' ? '終わり：同じ局面が3回出て引き分け' : '終わり：盤がいっぱいで引き分け')
             : this.misere ? `終わり：${this.sideName(1 - winner)}が${line.length}つ並べてしまい、${this.sideName(winner)}の勝ち`
                 : `終わり：${this.sideName(winner)}の勝ち（${line.length}つ並び）`);
         this.pushEvent({ type: 'end', winner, line });
