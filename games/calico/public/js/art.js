@@ -31,12 +31,29 @@ export function hexPoints(cx, cy, size) {
     }).join(' ');
 }
 
+// 色だけに頼らない印（黄は丸、桃は二重丸、紫は三角、水色は四角、緑はひし形、紺は十字）。中心 (x, y)、半径 r
+function colorMarkPath(color, x, y, r) {
+    const n = (v) => v.toFixed(2);
+    const dot = (rr, sweep = 0) => `M${n(x - rr)} ${n(y)}a${n(rr)} ${n(rr)} 0 1 ${sweep} ${n(rr * 2)} 0a${n(rr)} ${n(rr)} 0 1 ${sweep} ${n(-rr * 2)} 0z`;
+    switch (color) {
+        case 'yellow': return dot(r * 0.8);
+        case 'pink': return dot(r) + dot(r * 0.7, 1) + dot(r * 0.3);
+        case 'purple': return `M${n(x)} ${n(y - r)}L${n(x + r)} ${n(y + r * 0.75)}H${n(x - r)}Z`;
+        case 'sky': return `M${n(x - r * 0.75)} ${n(y - r * 0.75)}h${n(r * 1.5)}v${n(r * 1.5)}h${n(-r * 1.5)}z`;
+        case 'green': return `M${n(x)} ${n(y - r)}L${n(x + r)} ${n(y)}L${n(x)} ${n(y + r)}L${n(x - r)} ${n(y)}Z`;
+        case 'navy': return `M${n(x - r / 3)} ${n(y - r)}h${n(r / 1.5)}v${n(r / 1.5)}h${n(r / 1.5)}v${n(r / 1.5)}h${n(-r / 1.5)}v${n(r / 1.5)}h${n(-r / 1.5)}v${n(-r / 1.5)}h${n(-r / 1.5)}v${n(-r / 1.5)}h${n(r / 1.5)}z`;
+        default: return '';
+    }
+}
+const colorBadge = (color, x, y, r) => `<circle cx="${x}" cy="${y}" r="${(r * 1.5).toFixed(2)}" fill="rgba(20,16,30,.55)"/><path d="${colorMarkPath(color, x, y, r)}" fill="#fff"/>`;
+
 // パッチ1枚（<g>）。patch：{ color, pattern }
 export function patchSvg(patch, cx, cy, size, { cls = '', attrs = '' } = {}) {
     const m = size * 0.86;
     return `<g class="patch ${cls}" ${attrs}>
         <polygon points="${hexPoints(cx, cy, size * 0.96)}" fill="${COLOR_INFO[patch.color].hex}" class="patch-hex"/>
         <use href="#pt-${patch.pattern}" x="${cx - m}" y="${cy - m}" width="${2 * m}" height="${2 * m}"/>
+        ${colorBadge(patch.color, cx, cy + size * 0.64, size * 0.17)}
     </g>`;
 }
 
@@ -53,7 +70,7 @@ export function patternSwatch(pattern, px = 18) {
 
 // 色だけ
 export function colorSwatch(color, px = 18) {
-    return `<svg class="swatch" viewBox="-10 -10 20 20" width="${px}" height="${px}" aria-label="${COLOR_INFO[color].name}"><polygon points="${hexPoints(0, 0, 9.6)}" fill="${COLOR_INFO[color].hex}"/></svg>`;
+    return `<svg class="swatch" viewBox="-10 -10 20 20" width="${px}" height="${px}" aria-label="${COLOR_INFO[color].name}"><polygon points="${hexPoints(0, 0, 9.6)}" fill="${COLOR_INFO[color].hex}"/>${colorBadge(color, 0, 0, 3.6)}</svg>`;
 }
 
 export const catSvg = (catId, px = 30) => `<svg class="cat-svg" viewBox="-10 -10 20 20" width="${px}" height="${px}" aria-label="${CATS[catId].name}"><use href="#cat-${catId}" x="-10" y="-10" width="20" height="20"/></svg>`;
@@ -117,7 +134,7 @@ function buttonSymbol(color) {
         return `<symbol id="btn-rainbow" viewBox="-10 -10 20 20"><circle r="8.8" fill="#fff"/>${slices}<circle r="8" fill="none" stroke="rgba(0,0,0,.25)" stroke-width=".8"/>${holes}</symbol>`;
     }
     const c = COLOR_INFO[color];
-    return `<symbol id="btn-${color}" viewBox="-10 -10 20 20"><circle r="8.6" fill="${c.hex}" stroke="${c.deep}" stroke-width="1.2"/><circle r="5.6" fill="none" stroke="rgba(255,255,255,.55)" stroke-width=".8"/>${holes}</symbol>`;
+    return `<symbol id="btn-${color}" viewBox="-10 -10 20 20"><circle r="8.6" fill="${c.hex}" stroke="${c.deep}" stroke-width="1.2"/><circle r="5.6" fill="none" stroke="rgba(255,255,255,.55)" stroke-width=".8"/>${holes}${colorBadge(color, 0, 4.6, 2.2)}</symbol>`;
 }
 
 // 一度だけページに入れる図柄
