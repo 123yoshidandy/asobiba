@@ -261,6 +261,20 @@ export default class UI {
         this.controller.send(command);
     }
 
+    hintText(command) {
+        if (command.type === 'stop') return '止める';
+        if (command.type === 'reveal') return `自分の左から${command.index + 1}番目を表にする`;
+        return `${this.view.players[command.target].name}の左から${command.index + 1}番目を「${command.value}」`;
+    }
+
+    // おすすめの印は読み上げに伝わらないので、文でも知らせる（画面には出さない）
+    sayHint(text) {
+        const el = $('#hint-say');
+        el.textContent = `おすすめ：${text}`;
+        clearTimeout(this.sayTimer);
+        this.sayTimer = setTimeout(() => { el.textContent = ''; }, 4000);
+    }
+
     showHint() {
         if (!this.canAct() || this.controller.isOnline) return;
         const command = suggest(this.controller.game, this.view.you);
@@ -268,6 +282,7 @@ export default class UI {
         music.play('select');
         this.hint = { at: this.controller.game.commands.length, command };
         if (command.type === 'guess') this.pick = { target: command.target, index: command.index };
+        this.sayHint(this.hintText(command));
         this.render();
     }
 

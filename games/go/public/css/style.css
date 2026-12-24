@@ -353,3 +353,6 @@ dialog .link { align-self: center; padding: 2px 8px; }
 .segmented.clocks button::after { content: ''; position: absolute; inset: 0; }
 .segmented.clocks button:nth-child(-n+3)::after { top: -3px; }
 .segmented.clocks button:nth-child(n+4)::after { bottom: -3px; }
+
+/* 読み上げだけに伝える文 */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

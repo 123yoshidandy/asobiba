@@ -243,12 +243,21 @@ export default class UI {
         this.controller.send(command);
     }
 
+    // おすすめの印は読み上げに伝わらないので、文でも知らせる（画面には出さない）
+    sayHint(text) {
+        const el = $('#hint-say');
+        el.textContent = `おすすめ：${text}`;
+        clearTimeout(this.sayTimer);
+        this.sayTimer = setTimeout(() => { el.textContent = ''; }, 4000);
+    }
+
     showHint() {
         if (!this.canAct() || this.controller.isOnline) return;
         const command = suggest(this.controller.game, this.view.you);
         if (!command) return;
         music.play('select');
         this.hint = { at: this.controller.game.commands.length, command };
+        this.sayHint(this.hintText(command));
         this.render();
     }
 

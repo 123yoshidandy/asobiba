@@ -794,6 +794,14 @@ export default class UI {
 
     // ---- ヒント ----
 
+    // おすすめの印は読み上げに伝わらないので、文でも知らせる（画面には出さない）
+    sayHint(text) {
+        const el = $('#hint-say');
+        el.textContent = `おすすめ：${text}`;
+        clearTimeout(this.sayTimer);
+        this.sayTimer = setTimeout(() => { el.textContent = ''; }, 4000);
+    }
+
     showHint() {
         if (!this.canPlay() || this.controller?.isOnline) return;
         const command = suggest(this.controller.game, this.view.you);
@@ -801,6 +809,7 @@ export default class UI {
         music.play('select');
         this.hint = { at: this.controller.game.commands.length, command };
         if (command.type === 'move' && this.confirmMode) this.pending = command.sq;
+        if (command.type === 'move') this.sayHint(sqName(command.sq, this.view.size));
         if (command.type === 'pass') this.toast('おすすめ：パス');
         this.renderBoard();
         this.renderActions(this.view);
