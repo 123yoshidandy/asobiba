@@ -846,9 +846,9 @@ export default class UI {
                 return `<div class="trow${locked ? ' locked' : ''}">
                     ${goodIcon(g)}<span class="tname">${GOOD_NAMES[g]}<small>${PRICE[g]}</small></span>
                     <span class="thave">${p.goods[g] + n}</span>
-                    <button class="step" data-g="${g}" data-d="-1"${locked || p.goods[g] + n <= 0 ? ' disabled' : ''}>−</button>
+                    <button class="step" data-g="${g}" data-d="-1" aria-label="${GOOD_NAMES[g]}を1つ減らす"${locked || p.goods[g] + n <= 0 ? ' disabled' : ''}>−</button>
                     <span class="tamt ${n > 0 ? 'buy' : n < 0 ? 'sell' : ''}">${n > 0 ? `買う ${n}` : n < 0 ? `売る ${-n}` : ''}</span>
-                    <button class="step" data-g="${g}" data-d="1"${locked || money < PRICE[g] || used >= STORE_SIZE ? ' disabled' : ''}>＋</button>
+                    <button class="step" data-g="${g}" data-d="1" aria-label="${GOOD_NAMES[g]}を1つ増やす"${locked || money < PRICE[g] || used >= STORE_SIZE ? ' disabled' : ''}>＋</button>
                 </div>`;
             }).join('');
             body.querySelector('#trade-sum').innerHTML = `お金 ${money}・倉庫 ${used}/${STORE_SIZE}`;

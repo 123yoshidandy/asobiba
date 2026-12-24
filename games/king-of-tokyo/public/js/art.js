@@ -40,7 +40,7 @@ const FACE_ICON = {
 };
 
 export function dieSvg(face, size = 44, cls = '') {
-    return `<svg class="die ${cls}" viewBox="0 0 48 48" width="${size}" height="${size}" aria-label="${face}">
+    return `<svg class="die ${cls}" viewBox="0 0 48 48" width="${size}" height="${size}" aria-label="${FACE_TEXT[face] ?? face}">
         <rect x="2" y="2" width="44" height="44" rx="9" class="die-face"/>${FACE_ICON[face] ?? ''}</svg>`;
 }
 

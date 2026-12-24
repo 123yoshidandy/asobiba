@@ -915,7 +915,7 @@ export default class UI {
             </div>
             <div class="me-row">
                 <span class="me-stat helpers" title="連れている助手・置いた助手">${merchantToken(this.colorOf(me.id), me.stack, 'tok merchant you')}<small>置いた${me.assistants.length}</small></span>
-                ${me.tiles.map(t => `<button class="tile-chip" data-tile="${t}" ${t === 'yellow' && free && !view.step.yellowUsed ? '' : ''}>${goodIcon(t, 'ic s')}</button>`).join('')}
+                ${me.tiles.map(t => `<button class="tile-chip" data-tile="${t}" aria-label="モスクのタイル：${TILE_NAMES[t]}" ${t === 'yellow' && free && !view.step.yellowUsed ? '' : ''}>${goodIcon(t, 'ic s')}</button>`).join('')}
                 <span class="hand">${me.cards.map((card, i) => `<button class="hand-card ${free ? 'usable' : ''}" data-index="${i}">${BONUS_CARDS[card].name}</button>`).join('') || '<span class="muted small">カードなし</span>'}</span>
             </div>`;
     }
@@ -989,9 +989,9 @@ export default class UI {
                 title: `${PLACES[13].name}に納める`,
                 body: `<div class="market">${GOODS.map(g => `
                     <div class="m-row"><span class="m-good">${goodIcon(g, 'ic')}${GOOD_NAMES[g]}<small>決まり${need[g]}・持ち${me.goods[g]}</small></span>
-                    <span class="stepper"><button class="step-btn" data-g="${g}" data-d="-1" ${state[g] <= 0 ? 'disabled' : ''}>−</button>
+                    <span class="stepper"><button class="step-btn" data-g="${g}" data-d="-1" aria-label="${GOOD_NAMES[g]}を1つ減らす" ${state[g] <= 0 ? 'disabled' : ''}>−</button>
                     <span class="count-value">${state[g]}</span>
-                    <button class="step-btn" data-g="${g}" data-d="1" ${state[g] >= me.goods[g] - need[g] || n >= need.any ? 'disabled' : ''}>＋</button></span></div>`).join('')}
+                    <button class="step-btn" data-g="${g}" data-d="1" aria-label="${GOOD_NAMES[g]}を1つ増やす" ${state[g] >= me.goods[g] - need[g] || n >= need.any ? 'disabled' : ''}>＋</button></span></div>`).join('')}
                     <p class="m-total">好きな品物 <b>${n}／${need.any}</b></p></div>`,
                 buttons: [
                     { label: '納める', cls: 'primary', disabled: n !== need.any, onClick: () => this.send({ type: 'act', any }) },
@@ -1023,9 +1023,9 @@ export default class UI {
                 title: `${PLACES[place].name}で売る`,
                 body: `<div class="market">${GOODS.map(g => `
                     <div class="m-row"><span class="m-good">${goodIcon(g, 'ic')}${GOOD_NAMES[g]}<small>需要${demand[g]}・持ち${me.goods[g]}</small></span>
-                    <span class="stepper"><button class="step-btn" data-g="${g}" data-d="-1" ${state.sell[g] <= 0 ? 'disabled' : ''}>−</button>
+                    <span class="stepper"><button class="step-btn" data-g="${g}" data-d="-1" aria-label="${GOOD_NAMES[g]}を1つ減らす" ${state.sell[g] <= 0 ? 'disabled' : ''}>−</button>
                     <span class="count-value">${state.sell[g]}</span>
-                    <button class="step-btn" data-g="${g}" data-d="1" ${state.sell[g] >= limit(g) || n >= 5 ? 'disabled' : ''}>＋</button></span></div>`).join('')}
+                    <button class="step-btn" data-g="${g}" data-d="1" aria-label="${GOOD_NAMES[g]}を1つ増やす" ${state.sell[g] >= limit(g) || n >= 5 ? 'disabled' : ''}>＋</button></span></div>`).join('')}
                     ${canAny ? `<label class="any-toggle"><input type="checkbox" id="any-goods" ${state.any ? 'checked' : ''}> 「何でも売る」のカードを使う</label>` : ''}
                     <p class="m-total">${n}個で <b>${marketPay(place, n)}リラ</b></p></div>`,
                 buttons: [

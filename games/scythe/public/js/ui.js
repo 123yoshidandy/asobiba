@@ -720,7 +720,7 @@ export default class UI {
                 if (riders.length > 0) {
                     const row = document.createElement('div');
                     row.className = 'stepper inline';
-                    row.innerHTML = `<span class="row-label">運ぶ労働者</span><button class="step-btn" data-d="-1">−</button><span class="count-value">${sel.riders}</span><button class="step-btn" data-d="1">＋</button>`;
+                    row.innerHTML = `<span class="row-label">運ぶ労働者</span><button class="step-btn" data-d="-1" aria-label="運ぶ労働者を1人減らす">−</button><span class="count-value">${sel.riders}</span><button class="step-btn" data-d="1" aria-label="運ぶ労働者を1人増やす">＋</button>`;
                     row.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
                         sel.riders = Math.max(0, Math.min(riders.length, sel.riders + Number(b.dataset.d)));
                         this.render();

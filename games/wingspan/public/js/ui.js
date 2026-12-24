@@ -681,7 +681,7 @@ export default class UI {
         this.sel.play = p;
         const habs = options.map(o => `<button role="radio" data-play-hab="${o.h}" aria-checked="${o.h === p.habitat}" ${o.info.ok ? '' : 'disabled'}>${habitatIcon(o.h)}${HABITAT_NAMES[o.h]}</button>`).join('');
         const pays = info.pays.length > 1
-            ? `<div class="pick-label">餌の払い方</div><div class="choices">${info.pays.map((pay, k) => `<button class="choice ${k === p.pay ? 'on' : ''}" data-play-pay="${k}">${pay.map(f => foodIcon(f)).join('')}</button>`).join('')}</div>`
+            ? `<div class="pick-label">餌の払い方</div><div class="choices">${info.pays.map((pay, k) => `<button class="choice ${k === p.pay ? 'on' : ''}" data-play-pay="${k}" aria-label="${pay.map(f => FOOD_NAMES[f]).join('、')}">${pay.map(f => foodIcon(f)).join('')}</button>`).join('')}</div>`
             : `<div class="pick-label">払う餌 ${info.pays[0].map(f => foodIcon(f)).join('')}</div>`;
         let eggs = '';
         if (info.eggCost) {
