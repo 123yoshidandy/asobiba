@@ -1,11 +1,11 @@
-// packages/solo-race-kit 0.3.0 からコピーしたファイル。ここでは直さず、packages/solo-race-kit で直してから同期する
+// packages/solo-race-kit 0.3.1 からコピーしたファイル。ここでは直さず、packages/solo-race-kit で直してから同期する
 /**
  * 「同じ配牌で競う」オンラインの画面側の部品（ゲームの public/js/solo-race/ に写して使う）
  *
  *   SoloRaceSession … 対戦の進め方（DOM に触れない）。配られたシードで端末のゲームを作り、記録をときどき送り、
  *                     終わった・時間切れなら確定を送る。再読み込みしても、同じ対戦なら端末に残した記録から続ける
  *   RaceHud         … 残り時間（始まる前はカウントダウン）と、全員の今の結果を出す小さな帯
- *   showRaceResult  … 順位の窓（もう一度・ホーム）
+ *   showRaceResult  … 順位の窓（もう一度・ホーム）。選ばずに閉じたら「結果」のボタンを出し、開き直せる
  *
  * 使い方（ゲームの online.js。入口とロビーは netplay-kit の NetplayLobby）:
  *   const session = new SoloRaceSession({ adapter, storageKey: '<ゲーム>.race',
@@ -275,6 +275,7 @@ const CSS = `
 .solo-race-hud .sr-rivals li.sr-me { outline: 2px solid var(--sr-accent, currentColor); outline-offset: -2px; }
 .solo-race-hud .sr-rivals li.sr-done::after { content: ' ✓'; }
 .solo-race-hud .sr-rivals li.sr-left { opacity: 0.55; }
+.solo-race-reopen { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 30; min-width: 140px; min-height: 44px; transform: translateX(-50%); }
 .solo-race-result ol { margin: 8px 0 12px; padding: 0; list-style: none; }
 .solo-race-result li { display: grid; grid-template-columns: 2.2em 1fr auto; gap: 8px; align-items: baseline; padding: 6px 4px; border-bottom: 1px solid rgba(127, 127, 127, 0.25); font-variant-numeric: tabular-nums; }
 .solo-race-result li.sr-me { font-weight: 700; }
@@ -329,6 +330,7 @@ export class RaceHud {
     show(visible) {
         this.root.hidden = !visible;
         if (!visible && this.dialog?.open) this.dialog.close();
+        if (!visible) clearRaceResult(this.doc);
     }
 
     // 取り消せないので、確かめてから確定する
@@ -357,6 +359,7 @@ export class RaceHud {
     render({ view, mine = null, countdownMs, remainingMs, finished, giveUp = null }) {
         if (!view) return;
         this.show(true);
+        if (view.phase !== 'end') clearRaceResult(this.doc); // 次の対戦が始まった
         const playing = view.phase === 'playing' && countdownMs === 0 && remainingMs > 0 && !finished && Boolean(giveUp);
         this.onGiveUp = giveUp;
         this.giveUpButton.hidden = !playing;
@@ -378,12 +381,32 @@ export class RaceHud {
     }
 }
 
+const reopenButton = (doc) => doc.querySelector('button.solo-race-reopen');
+
+// 順位の窓の片づけ（部屋を出た・次の対戦が始まった）。このあと窓が閉じても、「結果」のボタンは出さない
+function clearRaceResult(doc) {
+    const dialog = doc.querySelector('dialog.solo-race-result');
+    if (dialog) dialog.srWaiting = false;
+    reopenButton(doc)?.remove();
+}
+
 // 順位の窓。onAgain（もう一度）・onHome（ホーム）
+// どちらも選ばずに閉じたとき（戻る操作・Esc など）は、「結果」のボタンを出して開き直せるようにする
 export function showRaceResult({ view, format, title = '結果', onAgain, onHome, doc = document }) {
     injectStyle(doc);
     let dialog = doc.querySelector('dialog.solo-race-result');
     if (!dialog) {
         dialog = el(doc, 'dialog', 'solo-race-result sheet');
+        dialog.addEventListener('close', () => {
+            if (!dialog.srWaiting || dialog.open || reopenButton(doc)) return;
+            const reopen = el(doc, 'button', 'btn primary solo-race-reopen', '結果');
+            reopen.type = 'button';
+            reopen.addEventListener('click', () => {
+                reopen.remove();
+                if (!dialog.open) dialog.showModal();
+            });
+            doc.body.append(reopen);
+        });
         doc.body.append(dialog);
     }
     const heading = el(doc, 'h2', '', title);
@@ -400,10 +423,17 @@ export function showRaceResult({ view, format, title = '結果', onAgain, onHome
     const buttons = el(doc, 'div', 'buttons sr-buttons');
     const again = el(doc, 'button', 'btn primary', 'もう一度');
     const home = el(doc, 'button', 'btn secondary', 'ホーム');
-    again.addEventListener('click', () => { dialog.close(); onAgain?.(); });
-    home.addEventListener('click', () => { dialog.close(); onHome?.(); });
+    const choose = (run) => () => {
+        dialog.srWaiting = false;
+        dialog.close();
+        run?.();
+    };
+    again.addEventListener('click', choose(onAgain));
+    home.addEventListener('click', choose(onHome));
     buttons.append(again, home);
     dialog.replaceChildren(heading, lead, list, buttons);
+    reopenButton(doc)?.remove();
+    dialog.srWaiting = true;
     if (!dialog.open) dialog.showModal();
     heading.focus?.();
     return dialog;
