@@ -40,6 +40,17 @@ const corner = (i) => {
 };
 const HEX_POINTS = [0, 1, 2, 3, 4, 5].map(i => corner(i)).map(p => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ');
 
+// 色だけに頼らない地形の印（土地の上のほうに小さく描く線画。建物は自分の地形にだけ建つので、持ち主も分かる）
+const TERRAIN_MARKS = {
+    desert: 'M-1.8 0h.1M0 0h.1M1.8 0h.1',
+    plains: 'M-2 -.9h4M-2 .9h4',
+    swamp: 'M-1.7 0a1.7 1.5 0 1 0 3.4 0a1.7 1.5 0 1 0-3.4 0',
+    lakes: 'M-2.4 .4q1.2-1.8 2.4 0t2.4 0',
+    forest: 'M0-1.8L1.9 1.3H-1.9Z',
+    mountains: 'M-2.4 1.3L-.9-1.2L0 .3L.9-1.2L2.4 1.3',
+    wasteland: 'M-1.4-1.4L1.4 1.4M1.4-1.4L-1.4 1.4'
+};
+
 // 建物の絵（SVG の文字列）。地図・説明・凡例で同じ形を使う
 export function buildingSvg(type, color, { size = 22, ink = '#1b1208' } = {}) {
     return `<svg class="bld" viewBox="-6.5 -6.5 13 13" width="${size}" height="${size}" aria-hidden="true">`
@@ -82,7 +93,8 @@ export default class BoardView {
             hl: el('g', { class: 'hl-layer' })
         };
         this.svg.append(this.layers.terrain, this.layers.labels, this.layers.bridges, this.layers.marks, this.layers.hl, this.layers.items);
-        this.hexEls = HEXES.map(h => {
+        this.markEls = [];
+        this.hexEls = HEXES.map((h, id) => {
             const p = hexCenter(h.id);
             const poly = el('polygon', { points: HEX_POINTS, transform: `translate(${p.x.toFixed(2)},${p.y.toFixed(2)})`, class: h.land ? 'hex land' : 'hex river' });
             this.layers.terrain.append(poly);
@@ -90,6 +102,8 @@ export default class BoardView {
                 const t = el('text', { x: p.x.toFixed(2), y: (p.y + 7.6).toFixed(2), class: 'hex-label', 'text-anchor': 'middle' });
                 t.textContent = h.label;
                 this.layers.labels.append(t);
+                this.markEls[id] = el('path', { class: 'terrain-mark', transform: `translate(${p.x.toFixed(2)},${(p.y - 7).toFixed(2)})` });
+                this.layers.labels.append(this.markEls[id]);
             }
             return poly;
         });
@@ -114,6 +128,10 @@ export default class BoardView {
                 if (Motion.enabled()) Motion.track(this.hexEls[id].animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: length, easing: 'ease-out' }), length);
             }
             this.hexEls[id].setAttribute('fill', info.color);
+            if (this.markEls[id]) {
+                this.markEls[id].setAttribute('d', TERRAIN_MARKS[h.terrain] ?? '');
+                this.markEls[id].style.stroke = info.ink;
+            }
         });
         // 橋（架けられる場所の候補は点線）
         (marks.bridges ?? []).forEach(([a, b]) => bridges.append(this.bridgeLine(a, b, null)));
