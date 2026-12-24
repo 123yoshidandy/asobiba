@@ -11,6 +11,11 @@ on:
         description: 種（空なら今日の日付）
         required: false
         default: ''
+      room:
+        description: CPU を混ぜたオンラインの部屋を通す（--room）
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -18,7 +23,7 @@ permissions:
 jobs:
   play:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: ${{ inputs.room && 90 || 45 }}
     strategy:
       fail-fast: false
       matrix:
@@ -32,8 +37,10 @@ jobs:
         env:
           SEED: ${{ inputs.seed }}
           SHARD: ${{ matrix.shard }}
+          ROOM: ${{ inputs.room }}
         run: |
           options=(--games 2 --seconds 20 --shard "$SHARD/6" --out auto-play)
+          if [ "$ROOM" = 'true' ]; then options=(--room --seconds 20 --budget 120 --shard "$SHARD/6" --out auto-play); fi
           if [ -n "$SEED" ]; then
             if ! [[ "$SEED" =~ ^[0-9]{1,9}$ ]]; then echo "::error::種は数字だけ"; exit 1; fi
             options+=(--seed "$SEED")

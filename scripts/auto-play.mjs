@@ -1,5 +1,7 @@
 // 全ゲームの自動対局：サーバーの定義の CPU に全部の席を打たせ、止まる・例外が出る・保存から戻すとずれる対局を見つける
 // 使い方: node scripts/auto-play.mjs [ゲーム…] [--seed 20261225] [--games 2] [--seconds 20] [--shard 1/6] [--out <フォルダ>]
+//         node scripts/auto-play.mjs --room [ゲーム…] [--seed …] [--games 1] [--seconds 20] [--budget 60] [--case '<組み合わせ>'] [--shard …] [--out …]
+// - --room は、CPU を混ぜたオンラインの部屋を通す（scripts/auto-play-room.mjs）。--seconds は1局、--budget はゲーム1本の秒数
 // - 種（--seed）を変えると、人数・先手・CPU の強さ・オンとオフの設定・乱数が変わる。同じ種なら同じ対局になる。省くと今日の日付（UTC）
 // - 1手ごとに全員と観戦者のビューも作る。対局の途中の数か所と終わりで、保存した形から戻したビューが同じかを見る
 // - 1本の1局は --seconds まで。時間切れは失敗にせず「途中まで」と数える。1手にかかった最長の時間も出す（考えている間に画面が固まるゲームを探す手がかり）
@@ -17,12 +19,16 @@ const LEVELS = ['easy', 'normal', 'strong'];
 const CHECK_RATE = 0.02; // 1手ごとに、保存から戻す確かめをする割合
 
 export function parseArgs(argv, today = new Date()) {
-    const args = { games: [], seed: Number(today.toISOString().slice(0, 10).replaceAll('-', '')), rounds: 1, seconds: 20, shard: null, out: null };
+    const args = { games: [], seed: Number(today.toISOString().slice(0, 10).replaceAll('-', '')), rounds: 1, seconds: 20, shard: null, out: null, room: false, case: null, budget: 60 };
+
     const rest = [...argv];
     while (rest.length > 0) {
         const arg = rest.shift();
         if (arg === '--seed') args.seed = Number(rest.shift());
         else if (arg === '--games') args.rounds = Number(rest.shift());
+        else if (arg === '--room') args.room = true;
+        else if (arg === '--case') args.case = rest.shift();
+        else if (arg === '--budget') args.budget = Number(rest.shift());
         else if (arg === '--seconds') args.seconds = Number(rest.shift());
         else if (arg === '--out') args.out = rest.shift();
         else if (arg === '--shard') {
@@ -32,7 +38,7 @@ export function parseArgs(argv, today = new Date()) {
         } else if (arg.startsWith('--')) throw new Error(`知らない引数です: ${arg}`);
         else args.games.push(arg);
     }
-    if (![args.seed, args.rounds, args.seconds].every((n) => Number.isFinite(n) && n > 0)) throw new Error('--seed・--games・--seconds は正の数');
+    if (![args.seed, args.rounds, args.seconds, args.budget].every((n) => Number.isFinite(n) && n > 0)) throw new Error('--seed・--games・--seconds・--budget は正の数');
     return args;
 }
 
@@ -125,10 +131,24 @@ export function playOnce(definition, { seed, seconds }) {
     }
 }
 
+function save(args, results) {
+    if (!args.out) return;
+    mkdirSync(args.out, { recursive: true });
+    writeFileSync(join(args.out, 'results.json'), JSON.stringify({ seed: args.seed, results }, null, 1));
+}
+
 async function main() {
     const args = parseArgs(process.argv.slice(2));
     const all = readdirSync(join(root, 'games')).filter((game) => existsSync(join(root, 'games', game, 'server/src/game-definition.js'))).sort();
     const games = args.games.length ? args.games : all.filter((_, i) => !args.shard || i % args.shard.total === args.shard.index - 1);
+    if (args.room) {
+        // 部屋の処理を使うモード
+        const { runRooms } = await import('./auto-play-room.mjs');
+        const results = await runRooms({ root, games, args, loadDefinition, seedOf });
+        save(args, results);
+        if (results.some((r) => r.status === 'fail')) process.exitCode = 1;
+        return;
+    }
     const results = [];
     for (const game of games) {
         const definition = await loadDefinition(game);
@@ -145,10 +165,7 @@ async function main() {
     const slow = [...results].sort((a, b) => b.slowest - a.slowest).slice(0, 15).filter((r) => r.slowest >= 200);
     console.log(`種 ${args.seed}：成功 ${of('ok')}・途中まで ${of('partial')}・対象外 ${of('skip')}・失敗 ${of('fail')}`);
     if (slow.length) console.log(`1手の長いゲーム：${slow.map((r) => `${r.game} ${r.slowest}ms`).join('、')}`);
-    if (args.out) {
-        mkdirSync(args.out, { recursive: true });
-        writeFileSync(join(args.out, 'results.json'), JSON.stringify({ seed: args.seed, results }, null, 1));
-    }
+    save(args, results);
     if (of('fail') > 0) process.exitCode = 1;
 }
 
