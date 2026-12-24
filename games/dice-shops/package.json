@@ -2,6 +2,7 @@
   "name": "dice-shops",
   "private": true,
   "type": "module",
+  "controllerKit": ["table-game-controller.js"],
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
