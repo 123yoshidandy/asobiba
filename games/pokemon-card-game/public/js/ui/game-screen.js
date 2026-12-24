@@ -6,7 +6,7 @@
 import { getCard } from '../card-data.js';
 import { cardFace, cardBack, pokemonTile } from './card-view.js';
 import { bindPress } from './press.js';
-import { showPrompt, showDetail, showPile, showResult, showConfirm, showLog, closeOnBackdrop, escapeHtml } from './sheets.js';
+import { showPrompt, showDetail, showPile, showResult, showConfirm, showLog, closeOnBackdrop, escapeHtml, blockedNote } from './sheets.js';
 import { BENCH_SIZE } from '../game.js';
 import Animator from './animator.js';
 import { cardOrder } from '../deck-builder.js';
@@ -243,6 +243,20 @@ export default class GameScreen {
             this.openHandDetail(uid);
             return;
         }
+        // サポートは押しまちがいを戻せないので、説明を開いて「使う」で使う
+        if (getCard(this.handCard(uid).id).trainerType === 'supporter') {
+            this.mode = null;
+            this.render();
+            this.openHandDetail(uid);
+            return;
+        }
+        this.playHand(uid);
+    }
+
+    // 手札のカードを使う（つけ先が何匹もいるときは、選んでもらう）
+    playHand(uid) {
+        const targets = this.view?.legal?.hand[uid];
+        if (!targets || this.myPrompt()) return;
         const card = getCard(this.handCard(uid).id);
         const type = card.kind === 'energy' ? 'attachEnergy' : card.kind === 'pokemon' ? (card.stage === 0 ? 'playBasic' : 'evolve') : 'playTrainer';
         if (targets.length === 0) {
@@ -293,7 +307,8 @@ export default class GameScreen {
         const playable = Boolean(this.view.legal?.hand[uid]) && !this.myPrompt();
         // 自分の番に使えないなら、その理由を添える
         const note = !playable && !this.myPrompt() ? this.view.legal?.reasons?.hand[uid] ?? '' : '';
-        showDetail($('detail'), { cardId: inst.id, actions: { play: playable }, note, onPlay: () => this.tapHand(uid) });
+        const recommendPlay = this.hint?.key === this.hintKey(this.view) && this.hint.command.uid === uid;
+        showDetail($('detail'), { cardId: inst.id, actions: { play: playable }, note, recommendPlay, onPlay: () => this.playHand(uid) });
     }
 
     openCardDetail(cardId) {
@@ -308,8 +323,17 @@ export default class GameScreen {
         const mine = owner.id === view.viewerId;
         const legal = mine && !this.myPrompt() ? view.legal : null;
         const isActive = owner.active?.id === id;
-        // 自分のバトルポケモンで、使えないワザがあれば、その理由を添える（同じ理由はまとめる）
-        const note = isActive && legal ? [...new Set((legal.reasons?.attacks ?? []).filter(Boolean))].join('・') : '';
+        // 自分のポケモンで、使えないワザ・にげる・特性があれば、その理由を添える（判定は本体のものを使う）
+        const reasons = legal?.reasons;
+        const attacks = isActive ? [...getCard(pokemon.top).attacks ?? [], ...pokemon.extraAttacks ?? []] : [];
+        const note = reasons ? blockedNote({
+            attacks: attacks.map((attack, index) => ({ name: attack.name, reason: reasons.attacks[index] })),
+            retreat: isActive ? reasons.retreat : null,
+            abilities: [
+                { name: '特性', reason: reasons.abilities?.[id] },
+                { name: pokemon.toolAbility ?? '特性', reason: reasons.toolAbilities?.[id] }
+            ]
+        }) : '';
         showDetail($('detail'), {
             cardId: pokemon.top,
             pokemon,
