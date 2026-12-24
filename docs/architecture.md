@@ -9,7 +9,7 @@ web-games（GitHub では asobiba）は、ブラウザで遊ぶゲームを `gam
 | 場所 | 中身 |
 |---|---|
 | `games/<名前>/` | ゲーム1本。`public/`（公開するファイル）・`test/`・`server/`（オンライン対戦があれば）・`scripts/`・`package.json` |
-| `packages/` | 共通の部品。`netplay-kit`・`sound`・`motion`・`random`・`cpu-level`・`storage`・`pwa`・`help-tabs`・`clock`・`review-kit`・`ui-parts`・`puzzle-kit`・`solo-race-kit`・`test-kit` |
+| `packages/` | 共通の部品。`netplay-kit`・`sound`・`motion`・`random`・`cpu-level`・`storage`・`pwa`・`help-tabs`・`clock`・`review-kit`・`ui-parts`・`puzzle-kit`・`solo-race-kit`・`shell-kit`・`line-kit`・`test-kit` |
 | `scripts/` | 公開・検査の道具（`build-site.mjs`・`check-games.mjs`・`standards.mjs`・`layout-check.mjs`・`online-e2e.mjs` など）と、入口のページの JS（`scripts/portal/`） |
 | `server/` | オンライン対戦と記録などのサーバー（AWS SAM）。全ゲームで1つ |
 | `_site/` | 公開するファイルの集め先。`scripts/build-site.mjs` が作る生成物で、Git の管理には入れない |
@@ -133,13 +133,15 @@ games/azul/
 | clock | 対局時計（chess・shogi・go・gomoku） | `public/js/clock.js` |
 | puzzle-kit | 論理パズルの画面・早解き・CPU。種類は `records`（手数などの追加の記録欄）・`stages`（ステージ選択）を足せる（使わないゲームは変わらない。[README](../packages/puzzle-kit/README.md)） | `client/` を `public/` に写す（`npm run sw` で先読みの一覧を作り直す） |
 | review-kit | 終局のあとに手順を見返す（[README](../packages/review-kit/README.md)） | `public/js/review-kit.js` |
+| shell-kit | 時間で進む・1人で遊ぶゲームの、画面の流れの土台（タイトル・一時停止・結果。[README](../packages/shell-kit/README.md)） | `public/js/shell.js`（`shell-kit.lock.json`） |
+| line-kit | 並べる盤のゲームの、読み・進行・CPU（[README](../packages/line-kit/README.md)） | `public/js/`（`engine.js`・`game.js`・`cpu-player.js`。`line-kit.lock.json`） |
 | solo-race-kit | ひとり用ゲームのオンライン対戦（同じ盤で競う。[online-solo-race.md](online-solo-race.md)） | `public/js/solo-race/` |
 
 - 同期は `node packages/<部品>/scripts/sync.mjs <ゲーム>`。確かめは `sync.mjs check <ゲーム>`（手で直されていたら終了コード 1）。`check --all` は、lock を持つゲームをすべて確かめる（netplay-kit だけは、ゲームを `games/<ゲーム>` の形で渡す。画面側だけを写すので、初めての同期は `--client-only`。確かめるのは手で直されていないことで、版が古いのは知らせるだけ）。pwa・clock・puzzle-kit・solo-race-kit は、使うゲームだけが写しを持つ
 - **写しは直さない。** 直すときは `packages/<部品>/` で直してテストし、全ゲームに同期する。写しの先頭に、元と版を書いた1行が付く
 - **元の変更と、全ゲームへの写し直しは、同じ流れでコミットする。** 元だけを先に入れると、CI の写しの確認が落ちる。ゲームを編集している最中のゲームには、写し直さない（同じファイルがぶつかる）
 - 写しを足したら、`sw.js` の `PRECACHE` に写しのファイルを足す（標準の `sw`。`node packages/pwa/tools/precache.mjs games/<ゲーム>` で作り直せる。食い違いは check-games.mjs が見る）。`const CACHE` の名前は変えない
-- CI は、写しを持つ全部品（`sound`・`motion`・`help-tabs`・`clock`・`random`・`cpu-level`・`storage`・`pwa`・`review-kit`・`ui-parts`・`puzzle-kit`・`netplay-kit`・`solo-race-kit`）の写しを、`check-games.mjs` の1つのループで確かめる（部品の一覧は `COPIED_PARTS` の1か所。部品を足したらそこに足す）。部品を変えて写し直すと `games/` が変わるので、写しを持つゲームのテストも流れる
+- CI は、写しを持つ全部品（`sound`・`motion`・`help-tabs`・`clock`・`random`・`cpu-level`・`storage`・`pwa`・`review-kit`・`ui-parts`・`puzzle-kit`・`netplay-kit`・`solo-race-kit`・`shell-kit`・`line-kit`）の写しを、`check-games.mjs` の1つのループで確かめる（部品の一覧は `COPIED_PARTS` の1か所。部品を足したらそこに足す）。部品を変えて写し直すと `games/` が変わるので、写しを持つゲームのテストも流れる
 - netplay-kit のサーバー側は写さない。ゲームの `package.json` の `dependencies` に `"netplay-kit": "*"` を書き、`netplay-kit/server/*.js` として import する（esbuild でまとめる）。`test-kit`（`describePwa`・`testOnline`）も workspace の import で使い、写さない
 
 ## 新しいゲームを足す手順
