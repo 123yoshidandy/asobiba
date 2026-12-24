@@ -123,12 +123,12 @@ export function boardSvg({ view, active = false, pick = null, hint = null, fresh
             body += `<g class="${cls.join(' ')}" data-act="cell" data-ax="${c.ax}" data-ay="${c.ay}" role="button" aria-label="${notes}" aria-pressed="${same(c, pick)}"><circle class="hit" cx="${x}" cy="${y}" r="50"/><circle class="target" cx="${x}" cy="${y}" r="34"/>${mark}</g>`;
         }
     }
-    return `<svg class="grid" viewBox="-130 -130 ${track.w * S + 160} ${track.h * S + 160}" role="group" aria-label="コース">${body}</svg>`;
+    return `<svg class="grid" viewBox="-130 -90 ${track.w * S + 160} ${track.h * S + 80}" role="group" aria-label="コース">${body}</svg>`;
 }
 
 export const render = ({ board, ...options }) => {
     const { w, h } = options.view.track;
-    board.style.setProperty('--ratio', ((w + 1.6) / (h + 1.6)).toFixed(3));
+    board.style.setProperty('--ratio', ((w + 1.6) / (h + 0.8)).toFixed(3));
     board.innerHTML = boardSvg(options);
 };
 
@@ -156,7 +156,7 @@ export function helpHtml() {
         <h3 data-tab="ぶつかる">外に出る</h3>
         <p>線がコースの外を通る点や、ほかの車がいる点（×の印）を選ぶと、<b>いまの場所で止まり、速さが0になって、速さと同じ回数だけ休みます</b>。曲がり角の前で、速さを落としておきます。</p>
         <h3 data-tab="順位">順位</h3>
-        <p>だれかがゴールしたら、その周の残りの人も走って終わりです。同じ周にゴールした人は、手の中で早くゴール線を越えた人が勝ちです。80周で決まらなければ、ゴールに近い人の勝ちです。</p>`;
+        <p>だれかがゴールしたら、ほかの人も同じ手目まで走って終わりです。同じ手目にゴールした人は、手の中で早くゴール線を越えた人が勝ちです。80手で決まらなければ、ゴールに近い人の勝ちです。</p>`;
 }
 
 // 遊び方の図の中の丸は、押せる部品にしない

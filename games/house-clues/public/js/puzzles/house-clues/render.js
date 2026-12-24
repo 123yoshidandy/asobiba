@@ -26,6 +26,12 @@ const CSS = `
 .hc01-clues button.done span { text-decoration: line-through; color: var(--ink-faint); }
 .hc01-clues button.bad { color: var(--error); }
 .hc01-clues button.recommended { background: var(--hint-fill); outline: 3px solid var(--hint); outline-offset: -3px; }
+/* 横持ちは高さが足りないので、表と手がかりを左右に並べる */
+@media (orientation: landscape) and (max-height: 500px) {
+    .hc01 { flex-direction: row; max-width: 720px; }
+    .hc01-table { flex: 1 1 0; min-width: 0; align-self: flex-start; }
+    .hc01-clues { flex: 1 1 0; min-width: 0; }
+}
 .hc01-mini { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%; font-size: 11px; }
 .hc01-mini table { border-collapse: collapse; }
 .hc01-mini td { min-width: 40px; height: 18px; padding: 0 2px; border: 1px solid var(--ink-faint); text-align: center; font-weight: 800; }
@@ -78,7 +84,9 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
 
     const stopObserving = observeSize(container, ({ height }) => {
         const rows = cats * (houses === 3 ? 1 : 2);
-        const chip = Math.floor(Math.min(36, Math.max(26, (height * 0.62 - 20 - cats * 5) / rows)));
+        // 横持ち（左右に並べる）のときは、表が高さをすべて使える
+        const wide = window.matchMedia('(orientation: landscape) and (max-height: 500px)').matches;
+        const chip = Math.floor(Math.min(36, Math.max(wide ? 22 : 26, (height * (wide ? 1 : 0.62) - 20 - cats * 5) / rows)));
         root.style.setProperty('--chip', `${chip}px`);
     });
 

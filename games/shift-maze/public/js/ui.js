@@ -357,11 +357,11 @@ export default class UI {
 
     status() {
         const v = this.view;
-        if (v.phase === 'end') return '対局が終わりました';
+        if (v.phase === 'end') return '対局終了';
         const who = escapeHtml(this.nameOf(v.turn));
         if (!this.myTurn()) return `${who}の番`;
-        if (this.sel.slot === null) return '矢印で押す所を選ぶ';
-        return this.sel.to === null ? '行き先を押す' : '下のボタンで決める';
+        if (this.sel.slot === null) return '押す矢印を選ぶ';
+        return this.sel.to === null ? '行き先を押す' : 'ボタンで決める';
     }
 
     renderBoard(animate) {

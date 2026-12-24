@@ -194,7 +194,7 @@ dialog h2:focus-visible { outline: none; }
 .turf, .goal { fill: #f6f3e6; }
 .goal.g1 { fill: #cfe0fa; }
 .goal.g2 { fill: #f8d5d0; }
-.goal-text { fill: #2c3e66; font-size: 40px; font-weight: 800; text-anchor: middle; dominant-baseline: central; }
+.goal-text { fill: #2c3e66; font-size: 36px; font-weight: 800; text-anchor: middle; dominant-baseline: central; }
 .rule { stroke: #b9cbe0; stroke-width: 4; }
 .wall { fill: none; stroke: #2c3e66; stroke-width: 14; stroke-linejoin: round; }
 .path { stroke-linecap: round; stroke-width: 12; }

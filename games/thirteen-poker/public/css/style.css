@@ -154,9 +154,10 @@ b { font-weight: 800; }
 .who small { font-size: 10px; color: var(--muted); }
 
 /* 並べる場：3段と手札 */
-.table { --cw: min(52px, calc((100vw - 44px) / 7), calc((100dvh - 250px) / 7.4)); --ch: calc(var(--cw) * 1.34); }
+/* 高さは、札5段（3段と手札2段）のほかに約290px（帯・名前・段の見出し・案内・ボタン）。送らずに13枚が見える大きさにする */
+.table { --cw: min(52px, calc((100vw - 44px) / 7), calc((100dvh - 290px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) / 6.7)); --ch: calc(var(--cw) * 1.34); gap: 4px; }
 .arow { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; border-radius: 10px; }
-.r-head { display: flex; gap: 8px; align-items: center; justify-content: center; min-width: 200px; height: 20px; padding: 0 10px; border: none; border-radius: 6px; background: var(--panel); font-size: 12px; font-weight: 800; white-space: nowrap; cursor: pointer; }
+.r-head { display: flex; gap: 8px; align-items: center; justify-content: center; min-width: 200px; height: 18px; padding: 0 10px; border: none; border-radius: 6px; background: var(--panel); font-size: 12px; font-weight: 800; white-space: nowrap; cursor: pointer; }
 .r-head b { color: var(--gold); }
 .slots { display: flex; justify-content: center; gap: 4px; }
 .slot { width: var(--cw); height: var(--ch); padding: 0; border: 2px dashed var(--panel-line); border-radius: 6px; background: rgba(0, 0, 0, .2); cursor: pointer; }
@@ -197,6 +198,13 @@ b { font-weight: 800; }
     #app { max-width: 900px; }
     .title-art { display: none !important; }
     #screen-title:not([hidden]) { gap: 2px; padding-bottom: 8px; }
+    /* 横向き：左に3段（見出しは段の左）、右に手札 */
+    .table { --cw: min(40px, calc((100vw - 180px) / 12), calc((100dvh - 216px) / 4.02)); display: grid; grid-template-columns: auto minmax(0, 1fr); grid-auto-rows: min-content; align-content: start; column-gap: 8px; }
+    .table > * { grid-column: 1 / -1; }
+    .table:has(.hand-area) > .arow { grid-column: 1; }
+    .table > .hand-area { grid-column: 2; grid-row: 2 / span 3; min-height: 0; padding-top: 0; }
+    .arow { flex-direction: row; justify-content: center; gap: 4px; }
+    .r-head { flex-direction: column; justify-content: center; gap: 0; width: 104px; min-width: 0; height: var(--ch); padding: 0 2px; line-height: 1.3; white-space: normal; }
 }
 
 /* ---- ダイアログ ---- */

@@ -98,20 +98,20 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 
 /* ---- ゲーム画面 ---- */
 
-#screen-game { display: flex; flex-direction: column; gap: 8px; padding: 6px 8px 10px; }
+#screen-game { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; }
 .bar { display: flex; align-items: center; gap: 6px; flex: none; height: 40px; }
 .bar .spacer { flex: 1; }
 /* 手持ちの帯・案内文と盤をひとかたまりにして、残りの高さの真ん中に置く。盤は幅と高さの両方に収まる正方形 */
 .play-area {
-    --side: 94px; --gap: 6px;
+    --side: 76px; --gap: 4px;
     flex: 1 1 0; min-height: 0; container-type: size;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--gap);
 }
 .side {
-    flex: none; display: flex; flex-direction: column; gap: 6px;
+    flex: none; display: flex; flex-direction: column; gap: 4px;
     width: min(100cqw, max(320px, (100cqh - var(--side) - var(--gap))));
 }
-.players { height: 58px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.players { height: 48px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .player {
     min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 8px; border-radius: 10px;
     background: rgba(0, 0, 0, .3); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07);
@@ -128,10 +128,10 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 @keyframes think { 50% { background: rgba(227, 185, 90, .07); } }
 
 /* 案内文：高さを固定して、文が変わっても盤が揺れないようにする */
-.guide { height: 30px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 700; text-align: center; }
+.guide { height: 24px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 700; text-align: center; }
 .guide .msg { min-width: 0; }
 .guide .warn { flex-basis: 100%; font-size: 12px; line-height: 1.4; }
-.guide:has(.warn) { height: auto; min-height: 30px; flex-wrap: wrap; align-content: center; row-gap: 0; }
+.guide:has(.warn) { height: auto; min-height: 24px; flex-wrap: wrap; align-content: center; row-gap: 0; }
 .step-badge { flex: none; padding: 0 10px; border-radius: 999px; color: #2a1d05; font-size: 12px; font-weight: 800; line-height: 20px; background: var(--gold-light); }
 
 /* ---- ダイアログ ---- */
@@ -194,9 +194,9 @@ dialog h2:focus-visible { outline: none; }
 .player .stone { width: 26px; height: 26px; }
 .stone .car-no, .car-no { fill: #15211c; font-weight: 800; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 /* コースは縦長。幅と残りの高さの両方に収まる大きさ（--ratio は幅÷高さ） */
-.board { --ratio: .6; --b: min(100cqw, (100cqh - var(--side) - var(--gap) - 54px) * var(--ratio)); width: var(--b); flex: none; touch-action: manipulation; }
+.board { --ratio: .6; --b: min(100cqw, (100cqh - var(--side) - var(--gap) - 50px) * var(--ratio)); width: var(--b); flex: none; touch-action: manipulation; }
 .players.many ~ .guide { height: 24px; }
-.side:has(.players.many) ~ .stage .board { --b: min(100cqw, (100cqh - var(--side) - var(--gap) - 84px) * var(--ratio)); }
+.side:has(.players.many) ~ .stage .board { --b: min(100cqw, (100cqh - var(--side) - var(--gap) - 92px) * var(--ratio)); }
 .grid { display: block; width: 100%; height: auto; border-radius: 10px; }
 .grass { fill: #2f6b4a; }
 .road { fill: #d9d4c3; }
@@ -219,7 +219,7 @@ dialog h2:focus-visible { outline: none; }
 .star { fill: #15211c; font-size: 52px; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 .hop { animation: hop calc(.35s * var(--motion-scale, 1)) ease-out backwards; }
 @keyframes hop { from { transform: translate(var(--dx), var(--dy)); } }
-.supply { height: 48px; display: flex; align-items: center; justify-content: center; gap: 12px; }
+.supply { height: 44px; display: flex; align-items: center; justify-content: center; gap: 12px; }
 .speed { min-width: 9.5em; color: var(--muted); font-size: 13px; font-weight: 700; text-align: right; }
 .supply .go:disabled { opacity: .45; cursor: default; }
 
@@ -242,7 +242,11 @@ dialog h2:focus-visible { outline: none; }
     .players { height: auto; grid-template-columns: 1fr; }
     .player { height: 52px; justify-content: flex-start; padding: 0 12px; }
     .guide { height: auto; min-height: 50px; flex-wrap: wrap; align-content: center; gap: 4px 8px; }
-    .board { --b: min(100cqw - var(--side-w) - 20px, (100cqh - 54px) * var(--ratio)); }
+    /* ボタンは盤の右に置いて、盤を画面の高さいっぱいにする */
+    .stage { flex-direction: row; }
+    .supply { flex-direction: column; height: auto; width: 150px; }
+    .speed { min-width: 0; text-align: center; }
+    .board, .side:has(.players.many) ~ .stage .board { --b: min(100cqw - var(--side-w) - 180px, 100cqh * var(--ratio)); }
 }
 
 /* title-bar（タイトル画面の上部バー。全ゲーム共通の書き方） */

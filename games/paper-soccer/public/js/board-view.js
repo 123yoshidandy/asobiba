@@ -62,7 +62,7 @@ function ground(board, flip) {
         // 上のゴールに入れる側
         const color = top !== flip ? 1 : 2;
         const y = top ? -S : H;
-        return `<rect class="goal g${color}" x="${low * S}" y="${y}" width="${(high - low) * S}" height="${S}"/><text class="goal-text" x="${W / 2}" y="${y + S / 2}">${COLOR_NAMES[color]}のゴール先</text>`;
+        return `<rect class="goal g${color}" x="${low * S}" y="${y}" width="${(high - low) * S}" height="${S}"/><text class="goal-text" x="${W / 2}" y="${y + S / 2}">${COLOR_NAMES[color]}ゴール</text>`;
     };
     out += goalOf(true) + goalOf(false);
     out += `<path class="wall" d="M${low * S} 0H0V${H}H${low * S}V${H + S}H${high * S}V${H}H${W}V0H${high * S}V${-S}H${low * S}Z"/>`;
