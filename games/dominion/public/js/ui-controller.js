@@ -27,6 +27,7 @@ const DEFAULT_SETTINGS = {
     cardSets: Object.values(CARD_SETS).join('+'), // 王国カードを選ぶセットを + でつないだもの（'base+seaside' など）
     playerCount: 2,           // ローカル対戦の人数
     localPlayers: [],         // ローカル対戦の各席の { name, isCPU }
+    balanced: false,          // 王国の札の偏りを抑える（役割の組から選ぶ）
     realtime: false,          // ローカル対戦をリアルタイムモードで遊ぶ（CPUが同時に番を進める。人間が1人のときだけ）
     cpuLevel: 'normal'        // ローカル対戦の CPU の強さ
 };
@@ -217,6 +218,7 @@ class UIController {
             maxPlayers: 4,
             settings: [
                 CARD_SETS_SETTING,
+                { key: 'balanced', label: '王国の札', options: [{ value: false, label: 'ランダム' }, { value: true, label: '偏りなし' }] },
                 cpuLevelSetting(),
                 { key: 'realtime', label: '進め方', options: [{ value: false, label: '順番' }, { value: true, label: 'リアルタイム' }] }
             ],

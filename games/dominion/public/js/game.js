@@ -5,6 +5,7 @@
 import Card from './card.js';
 import Player from './player.js';
 import { ALL_CARDS, BASIC_CARDS, CARD_TYPES, CARD_SETS, KINGDOM_CARDS, REWARD_CARD_IDS, RUINS_CARD_IDS, getKingdomCardIds } from './card-data.js';
+import { selectBalanced } from './kingdom-balance.js';
 import { createRandom, createSeed } from './random.js';
 import { putBackInAnyOrder } from './card-helpers.js';
 import { installLandscapes } from './game-landscapes.js';
@@ -96,9 +97,11 @@ class Game {
     // cardSets は王国カードを選ぶセット。kingdom を渡すとその王国カードで遊ぶ
     // bane（魔女娘の災いカード）・ferryman（渡し守の山）・colonies（白金貨と植民地を使うか）も指定できる（テスト用）
     // seed が同じなら、同じ操作をすれば必ず同じ結果になる
-    constructor(playerNames, { cardSets = Object.values(CARD_SETS), kingdom = null, landscapes = null, ally = undefined, bane = null, ferryman = null, colonies = null, shelters = null, traitPiles = null, prophecy = undefined, riverboat = null, realtime = false, seed = createSeed(), rules = RULES_VERSION } = {}) {
+    constructor(playerNames, { cardSets = Object.values(CARD_SETS), kingdom = null, landscapes = null, ally = undefined, bane = null, ferryman = null, colonies = null, shelters = null, traitPiles = null, prophecy = undefined, riverboat = null, realtime = false, balanced = false, seed = createSeed(), rules = RULES_VERSION } = {}) {
         this.cardSets = cardSets;
         this.kingdom = kingdom;
+        // balanced なら、王国の札を役割の組から選ぶ（kingdom-balance.js）
+        this.balanced = balanced === true;
         // traitPiles は特性を置く山（特性のID → 山のID。テスト用）
         // realtime なら、各プレイヤーが同時に自分の番を進める（game-realtime.js）
         // prophecy は使う予言（旭日。null なら使わない）、riverboat は川船で脇に置くカード（どちらもテスト用）
@@ -376,6 +379,9 @@ class Game {
     selectRandomKingdomCards(count) {
         const kingdomCardIds = getKingdomCardIds(this.cardSets)
             .filter(id => !this.isRealtime() || !REALTIME_EXCLUDED_CARDS.includes(id.toLowerCase()));
+        if (this.balanced) {
+            return selectBalanced(kingdomCardIds, count, id => KINGDOM_CARDS[id], this.random).map(id => id.toLowerCase());
+        }
         const selectedCards = [];
 
         for (let i = 0; i < count; i++) {

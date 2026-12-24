@@ -360,7 +360,7 @@ class UIEventHandler {
         const humans = playerNames.filter(player => !player.isCPU).length;
         const realtime = this.uiController.settings.realtime && humans <= 1;
         this.uiController.resetForNewGame();
-        this.gameController.initGame(playerNames, { cardSets, realtime, cpuLevel: this.uiController.settings.cpuLevel });
+        this.gameController.initGame(playerNames, { cardSets, realtime, cpuLevel: this.uiController.settings.cpuLevel, ...(this.uiController.settings.balanced ? { balanced: true } : {}) });
         if (this.uiController.settings.realtime && !realtime) {
             this.uiController.showToast('人間が2人以上のときは、リアルタイムモードは使えないため、順番に進めます');
         }
