@@ -26,6 +26,29 @@ export function createGameView(game, seat, { since = 0 } = {}) {
     };
 }
 
+// 受け取った出来事を、番号順に積む（オンラインのビューには、新しい出来事だけが入る）
+export function mergeEvents(list, events, keep = 200) {
+    const last = list.at(-1)?.seq ?? 0;
+    return [...list, ...events.filter(e => e.seq > last)].slice(-keep);
+}
+
+// 同じ席が続けて引いた線をまとめる：[{ seat, edges, boxes }]。終局は { end: true, winners }
+export function turnRuns(events) {
+    const runs = [];
+    for (const e of events) {
+        if (e.type === 'end') runs.push({ end: true, winners: e.winners });
+        if (e.type !== 'line') continue;
+        let run = runs.at(-1);
+        if (!run || run.end || run.seat !== e.seat) {
+            run = { seat: e.seat, edges: [], boxes: [] };
+            runs.push(run);
+        }
+        run.edges.push(e.e);
+        run.boxes.push(...e.taken);
+    }
+    return runs;
+}
+
 // ビューから、rules.js の関数に渡せる状態を作る（画面で取れる四角を調べるため）
 export function stateFromView(view) {
     return {

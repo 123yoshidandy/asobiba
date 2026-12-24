@@ -97,6 +97,7 @@
                 <div id="players" class="players"></div>
                 <button type="button" class="rv-btn" data-review="1" aria-label="次の手を見る" hidden>›</button>
             </div>
+            <p id="rule-tag" class="rule-tag" hidden>逆ルール：四角が少ない人の勝ち</p>
             <div id="board-wrap" class="board-wrap">
                 <svg id="board" class="board"></svg>
             </div>
@@ -113,6 +114,7 @@
     <!-- 結果 -->
     <dialog id="result" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <p id="result-note" class="result-note" hidden>四角が少ない人の勝ち</p>
         <ul id="result-scores" class="result-scores"></ul>
         <div class="buttons">
             <button id="look" class="btn ghost">盤を見る</button>
