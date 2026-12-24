@@ -4,9 +4,13 @@
 //   asobiba.default-sound  'on' | 'off'。サウンドの初期値。各ゲームの音のエンジン（packages/sound の engine.js）が、
 //                          そのゲームの保存（storageKey）がまだないときだけ読む。同じ origin の localStorage なので、ゲーム側の変更は要らない
 //                          （キーの名前は engine.js の DEFAULT_KEY と同じにする）
+//   asobiba.volume-bgm・asobiba.volume-effects  'small' | 'medium' | 'large'。BGM と効果音の大きさ（medium が今までの大きさ）。
+//                          各ゲームの音のエンジンが開いたときに読む（キーの名前は engine.js の VOLUME_KEYS と同じにする）
 
 export const SETTINGS_KEY = 'asobiba.settings';
 export const SOUND_DEFAULT_KEY = 'asobiba.default-sound';
+export const BGM_VOLUME_KEY = 'asobiba.volume-bgm';
+export const EFFECTS_VOLUME_KEY = 'asobiba.volume-effects';
 export const SETTINGS_VERSION = 1;
 
 // 一覧の上の横並びの欄（build-site.mjs の section の id と同じ）
@@ -18,10 +22,18 @@ export const SHELVES = [
 ];
 
 export const SOUND_DEFAULTS = ['on', 'off'];
+export const SOUND_VOLUMES = [
+    { id: 'small', label: '小' },
+    { id: 'medium', label: '中' },
+    { id: 'large', label: '大' }
+];
+const volumeOr = (value) => (SOUND_VOLUMES.some(({ id }) => id === value) ? value : 'medium');
 
 export const DEFAULT_SETTINGS = Object.freeze({
     shelves: Object.freeze({ resume: true, recent: true, frequent: true, similar: true }),
     soundDefault: 'on',
+    bgmVolume: 'medium',
+    effectsVolume: 'medium',
     rememberFilters: true
 });
 
@@ -31,6 +43,8 @@ export const normalizeSettings = (value) => {
     return {
         shelves: Object.fromEntries(SHELVES.map(({ id }) => [id, typeof shelves?.[id] === 'boolean' ? shelves[id] : DEFAULT_SETTINGS.shelves[id]])),
         soundDefault: SOUND_DEFAULTS.includes(value?.soundDefault) ? value.soundDefault : DEFAULT_SETTINGS.soundDefault,
+        bgmVolume: volumeOr(value?.bgmVolume),
+        effectsVolume: volumeOr(value?.effectsVolume),
         rememberFilters: typeof value?.rememberFilters === 'boolean' ? value.rememberFilters : DEFAULT_SETTINGS.rememberFilters
     };
 };
@@ -42,6 +56,8 @@ export function createSettings({ storage } = {}) {
         let shelves = null;
         let soundDefault = null;
         let rememberFilters = null;
+        let bgmVolume = null;
+        let effectsVolume = null;
         try {
             const saved = JSON.parse(storage?.getItem(SETTINGS_KEY) ?? 'null');
             shelves = saved?.shelves ?? null;
@@ -51,23 +67,29 @@ export function createSettings({ storage } = {}) {
         }
         try {
             soundDefault = storage?.getItem(SOUND_DEFAULT_KEY) ?? null;
+            bgmVolume = storage?.getItem(BGM_VOLUME_KEY) ?? null;
+            effectsVolume = storage?.getItem(EFFECTS_VOLUME_KEY) ?? null;
         } catch {
             // 読めなければ既定
         }
-        return normalizeSettings({ shelves, soundDefault, rememberFilters });
+        return normalizeSettings({ shelves, soundDefault, bgmVolume, effectsVolume, rememberFilters });
     };
     return {
         get,
-        // 一部だけ変える（{ shelves: { recent: false } }・{ soundDefault: 'off' }・{ rememberFilters: false }）。変えたあとの全体を返す
+        // 一部だけ変える（{ shelves: { recent: false } }・{ soundDefault: 'off' }・{ bgmVolume: 'small' }・{ rememberFilters: false }）。変えたあとの全体を返す
         set(patch = {}) {
             const next = normalizeSettings({
                 shelves: { ...get().shelves, ...patch.shelves },
                 soundDefault: patch.soundDefault ?? get().soundDefault,
+                bgmVolume: patch.bgmVolume ?? get().bgmVolume,
+                effectsVolume: patch.effectsVolume ?? get().effectsVolume,
                 rememberFilters: patch.rememberFilters ?? get().rememberFilters
             });
             try {
                 storage?.setItem(SETTINGS_KEY, JSON.stringify({ version: SETTINGS_VERSION, shelves: next.shelves, rememberFilters: next.rememberFilters }));
                 storage?.setItem(SOUND_DEFAULT_KEY, next.soundDefault);
+                storage?.setItem(BGM_VOLUME_KEY, next.bgmVolume);
+                storage?.setItem(EFFECTS_VOLUME_KEY, next.effectsVolume);
             } catch {
                 // 保存できなくても、このページを開いている間は、呼ぶ側が表示を切り替えられる
             }

@@ -67,3 +67,39 @@ describe('音の再開（iPhone の割り込み）', () => {
         }, { rejectResume: true });
     });
 });
+
+describe('BGM と効果音の大きさ（入口のページの設定）', () => {
+    // 最初の操作のあとの、BGM と効果音の音量のつまみ（createGain の順：全体・BGM・効果音）
+    const gainsWith = (saved, run = () => {}) => withBrowser(({ tap }) => {
+        sandbox.localStorage = { getItem: (key) => saved[key] ?? null, setItem() {} };
+        const gains = [];
+        const Original = sandbox.window.AudioContext;
+        sandbox.window.AudioContext = function () {
+            const context = Original();
+            const create = context.createGain;
+            context.createGain = () => {
+                const node = create();
+                node.gain.setTargetAtTime = (value) => { node.gain.value = value; };
+                gains.push(node.gain);
+                return node;
+            };
+            return context;
+        };
+        const player = Sound.createPlayer({});
+        player.setup();
+        tap();
+        run(player);
+        return gains.slice(1, 3).map((gain) => gain.value);
+    });
+
+    it('保存がない・壊れているときは中（今までの大きさ）', () => {
+        expect(gainsWith({})).toEqual([1, 1]);
+        expect(gainsWith({ 'asobiba.volume-bgm': 'toString', 'asobiba.volume-effects': '3' })).toEqual([1, 1]);
+    });
+
+    it('小と大を掛ける。setVolume の値にも掛かる', () => {
+        const saved = { 'asobiba.volume-bgm': 'small', 'asobiba.volume-effects': 'large' };
+        expect(gainsWith(saved)).toEqual([0.5, 1.5]);
+        expect(gainsWith(saved, (player) => player.setVolume({ bgm: 0.8, effects: 0.6 }))).toEqual([0.4, 0.6 * 1.5]);
+    });
+});

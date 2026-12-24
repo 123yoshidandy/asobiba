@@ -2,7 +2,7 @@
 // 使い方: node --test scripts/portal/settings.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createSettings, memoryStorage, normalizeSettings, DEFAULT_SETTINGS, SETTINGS_KEY, SOUND_DEFAULT_KEY, SHELVES } from './settings-model.js';
+import { createSettings, memoryStorage, normalizeSettings, DEFAULT_SETTINGS, SETTINGS_KEY, SOUND_DEFAULT_KEY, BGM_VOLUME_KEY, EFFECTS_VOLUME_KEY, SHELVES } from './settings-model.js';
 
 const storageWith = (initial = {}) => {
     const storage = memoryStorage();
@@ -44,7 +44,7 @@ test('サウンドの初期値だけ変えても、欄の設定は消えない�
     const settings = createSettings({ storage: storageWith() });
     settings.set({ shelves: { recent: false } });
     settings.set({ soundDefault: 'off' });
-    assert.deepEqual(settings.get(), { shelves: { resume: true, recent: false, frequent: true, similar: true }, soundDefault: 'off', rememberFilters: true });
+    assert.deepEqual(settings.get(), { shelves: { resume: true, recent: false, frequent: true, similar: true }, soundDefault: 'off', bgmVolume: 'medium', effectsVolume: 'medium', rememberFilters: true });
     // 以前あった「遊んだことのないゲーム」の保存値は、無視される
     settings.set({ shelves: { unplayed: false } });
     assert.deepEqual(settings.get().shelves, { resume: true, recent: false, frequent: true, similar: true });
@@ -57,6 +57,8 @@ test('壊れた JSON・形の違う値・知らないキーは、既定に戻し
     assert.deepEqual(normalizeSettings({ shelves: { recent: 'no', frequent: false, other: true }, soundDefault: 5 }), {
         shelves: { resume: true, recent: true, frequent: false, similar: true },
         soundDefault: 'on',
+        bgmVolume: 'medium',
+        effectsVolume: 'medium',
         rememberFilters: true
     });
     assert.deepEqual(normalizeSettings(null), DEFAULT_SETTINGS);
@@ -93,6 +95,17 @@ test('変えたら、登録した画面に変えたあとの全体を知らせ�
 });
 
 // ===== 名前を変える（renameAccount） =====
+test('BGM と効果音の大きさは、エンジンが読む別のキーに書く。知らない値は中', () => {
+    const storage = storageWith({ [BGM_VOLUME_KEY]: 'huge' });
+    const settings = createSettings({ storage });
+    assert.equal(settings.get().bgmVolume, 'medium');
+    settings.set({ bgmVolume: 'small' });
+    settings.set({ effectsVolume: 'large' });
+    assert.equal(storage.getItem(BGM_VOLUME_KEY), 'small');
+    assert.equal(storage.getItem(EFFECTS_VOLUME_KEY), 'large');
+    assert.equal(settings.get().bgmVolume, 'small');
+});
+
 import { renameAccount, renameErrorMessage, RENAME_MAX_CALLS } from './settings-model.js';
 
 const reply = (status, json) => ({ ok: status >= 200 && status < 300, status, json: async () => json });
