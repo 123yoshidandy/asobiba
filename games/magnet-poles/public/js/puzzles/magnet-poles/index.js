@@ -40,6 +40,8 @@ function solutionOf(puzzle) {
     return solutions.get(key);
 }
 
+const nameOf = (value) => (value === NONE ? '磁石なし' : value === PLUS ? '＋' : '−');
+
 function hint(puzzle, state) {
     if (check(puzzle, state).solved) return null;
     const solution = solutionOf(puzzle);
@@ -54,11 +56,10 @@ function hint(puzzle, state) {
     }
     const found = nextDeduction(puzzle, values);
     if (found) {
-        const name = found.value === NONE ? '磁石なし' : found.value === PLUS ? '＋' : '−';
-        return move(found.cell, found.value, `${found.why}（このマスは${name}）`);
+        return move(found.cell, found.value, `${found.why}（このマスは${nameOf(found.value)}）`);
     }
     const cell = values.findIndex(v => !v);
-    return move(cell, solution[cell], '次のマスはこれです', { answerOnly: true });
+    return move(cell, solution[cell], `このマスは${nameOf(solution[cell])}です`, { answerOnly: true });
 }
 
 export default {

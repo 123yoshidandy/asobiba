@@ -39,6 +39,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let decoration = {};
     let selected = -1;
     let memo = false;
+    let warn = '';      // 入れられない理由（次の操作で消す）
     let lastHighlight = '';
     let prev = null;
     let wasSolved = false;
@@ -111,8 +112,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         fresh.forEach(node => Motion.popIn(node, { duration: 180 }));
         prev = state.values.slice();
         const why = errors.size ? violations(puzzle, state.values).reason : '';
-        note.textContent = why ? `まちがい：${why}` : LEGEND;
-        note.classList.toggle('bad', Boolean(why));
+        note.textContent = warn || (why ? `まちがい：${why}` : LEGEND);
+        note.classList.toggle('bad', !warn && Boolean(why));
         const solvedNow = Boolean(decoration.solved);
         if (solvedNow && !wasSolved) Motion.pulse(board, { duration: 380, scale: 1.02 });
         wasSolved = solvedNow;
@@ -125,13 +126,21 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const cell = cellAt({ left: box.left + 0.06 * unit, top: box.top + 0.06 * unit, width: unit * size, height: unit * size }, size, size, event.clientX, event.clientY);
         if (cell < 0) return;
         selected = cell;
+        warn = '';
         paint();
     });
-    const usable = () => !decoration.solved && selected >= 0 && !givens[selected];
+    // 数字を入れられないときは、理由を出す
+    const usable = () => {
+        if (decoration.solved) return false;
+        warn = selected < 0 ? '先にマスを押して選びます' : givens[selected] ? 'はじめの数字は変えられません' : '';
+        if (warn) paint();
+        return !warn;
+    };
     numbers.forEach((button, i) => button.addEventListener('click', () => {
         if (!usable()) return;
         const value = i + 1;
-        if (memo) onInput({ type: 'note', cell: selected, value });
+        if (memo && state.values[selected]) warn = '数字が入っています。消すとメモできます';
+        else if (memo) onInput({ type: 'note', cell: selected, value });
         else onInput({ type: 'set', cell: selected, value: state.values[selected] === value ? 0 : value });
         paint();
     }));
@@ -142,7 +151,9 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     });
     memoButton.addEventListener('click', () => {
         memo = !memo;
+        warn = '';
         memoButton.setAttribute('aria-pressed', String(memo));
+        paint();
     });
 
     paint();
@@ -150,6 +161,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         update(next, options = {}) {
             state = next;
             decoration = options;
+            warn = '';
             const highlight = (options.highlight ?? []).join(',');
             if (highlight !== lastHighlight && options.highlight?.length) selected = options.highlight[0];
             lastHighlight = highlight;

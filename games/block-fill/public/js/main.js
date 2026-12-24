@@ -228,7 +228,11 @@ function onSlotUp(event) {
 // 選んだ形を、押したマスが中ほどになる所へ置く。そこに置けなければ、押したマスに形のどこかが重なる置き方を探す
 function onBoardClick(event) {
     const cell = event.target.closest('[data-cell]');
-    if (!game || game.phase !== 'play' || !cell || selected === null || game.tray[selected] === null) return;
+    if (!game || game.phase !== 'play' || !cell) return;
+    if (selected === null || game.tray[selected] === null) {
+        toast('先に下の形を選びます');
+        return;
+    }
     const index = Number(cell.dataset.cell);
     const row = Math.floor(index / SIZE);
     const col = index % SIZE;

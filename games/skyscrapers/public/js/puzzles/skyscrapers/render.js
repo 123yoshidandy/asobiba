@@ -51,7 +51,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let selected = -1;
     let focus = null;
     let memo = false;
-    let warn = false;
+    let warn = '';      // 入れられない理由（次の操作で消す）
     let lastHighlight = '';
     let prev = null;
     let wasSolved = false;
@@ -156,7 +156,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             else if (spot.clue === 1) message += `。手前がいちばん高い ${size} です`;
             else if (spot.clue === size) message += `。手前から 1・2…${size} の順です`;
         }
-        if (warn) message = '数字が入っています。消すとメモできます';
+        if (warn) message = warn;
         note.textContent = message;
         note.classList.toggle('bad', !warn && focus === null && Boolean(why));
         pad.classList.toggle('memo', memo);
@@ -166,12 +166,12 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     };
 
     const enter = (digit) => {
-        if (readOnly || decoration.solved || selected < 0 || givens[selected]) return;
+        if (readOnly || decoration.solved) return;
         focus = null;
-        if (digit && memo && state.values[selected]) {
-            warn = true;
-            return paint();
-        }
+        warn = selected < 0 ? '先にマスを押して選びます'
+            : givens[selected] ? 'はじめの数字は変えられません'
+            : digit && memo && state.values[selected] ? '数字が入っています。消すとメモできます' : '';
+        if (warn) return paint();
         if (digit && memo) onInput({ type: 'note', cell: selected, value: digit });
         else if (digit && state.values[selected] === digit) onInput({ type: 'set', cell: selected, value: 0 });
         else onInput({ type: 'set', cell: selected, value: digit });
@@ -182,7 +182,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const { cell, clue } = event.target.dataset ?? {};
         if (cell === undefined && clue === undefined) return;
         event.preventDefault();
-        warn = false;
+        warn = '';
         if (cell !== undefined) {
             focus = null;
             selected = Number(cell);
@@ -193,7 +193,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     eraseButton.addEventListener('click', () => enter(0));
     memoButton.addEventListener('click', () => {
         memo = !memo;
-        warn = false;
+        warn = '';
         memoButton.setAttribute('aria-pressed', String(memo));
         paint();
     });
@@ -203,7 +203,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         update(next, options = {}) {
             state = next;
             decoration = options;
-            warn = false;
+            warn = '';
             const highlight = (options.highlight ?? []).join(',');
             if (highlight !== lastHighlight && options.highlight?.length === 1) {
                 selected = options.highlight[0];

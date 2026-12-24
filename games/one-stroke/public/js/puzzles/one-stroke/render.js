@@ -150,7 +150,10 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
                 path.pop();
                 moved = true;
             } else if (path.length === 1) path[0] = node;
-            else return;
+            else {
+                if (note) note.textContent = '線の先（丸い輪）から続けます';
+                return;
+            }
         }
         event.preventDefault();
         board.setPointerCapture?.(event.pointerId);
