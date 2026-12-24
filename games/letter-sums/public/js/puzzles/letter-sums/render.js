@@ -15,10 +15,10 @@ const CSS = `
 .ls01-ch.bad { outline: 2px dashed var(--error); outline-offset: -2px; }
 .ls01-op { font-size: calc(var(--sum) * .6); }
 .ls01-line { grid-column: 1 / -1; height: 3px; background: var(--ink); border-radius: 2px; }
-.ls01-table { display: grid; grid-template-columns: calc(var(--cell) * 1.2) repeat(10, var(--cell)); gap: 1px; }
+.ls01-table { display: grid; grid-template-columns: var(--cell) repeat(10, var(--cell)); gap: 1px; }
 .ls01-table .h { font-size: 12px; text-align: center; color: var(--ink-soft); line-height: 16px; }
 .ls01-table .name { display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: calc(var(--cell) * .62); white-space: nowrap; }
-.ls01-table .name.bad { outline: 2px dashed var(--error); outline-offset: -2px; color: var(--error); }
+.ls01-table .name.bad { outline: 2px dashed var(--error); outline-offset: -2px; color: var(--error); font-size: calc(var(--cell) * .5); }
 .ls01-table button { box-sizing: border-box; width: var(--cell); height: var(--cell); padding: 0; margin: 0; min-width: 0; min-height: 0; border: 1px solid var(--ink-faint); border-radius: 5px; background: var(--cell-bg); color: var(--ink-faint); font: 700 calc(var(--cell) * .46)/1 inherit; display: flex; align-items: center; justify-content: center; touch-action: manipulation; box-shadow: none; }
 .ls01-table button.out { color: var(--ink-soft); background: transparent; }
 .ls01-table button.on { color: var(--cell-bg); background: var(--accent); border-radius: 50%; border: 2px solid var(--ink); font-size: calc(var(--cell) * .6); }
@@ -86,7 +86,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const sumPx = Math.max(14, Math.floor(Math.min((w - 4) / (width + 1.4), readOnly ? (h - 8) / (rows + 0.3) : h * 0.3 / rows, 34)));
         root.style.setProperty('--sum', `${sumPx}px`);
         if (!tableRows) return;
-        const cell = Math.floor(Math.min((w - 16) / 11.2, (h - sumPx * rows - 40) / (tableRows + 0.2), 36));
+        // w は入れ物の余白を含むので、幅は中身の幅で測る。11列と、すき間の 10px が収まる大きさ
+        const cell = Math.floor(Math.min(((root.clientWidth || w - 20) - 10) / 11, (h - sumPx * rows - 40) / (tableRows + 0.2), 36));
         root.style.setProperty('--cell', `${Math.max(18, cell)}px`);
     });
 
