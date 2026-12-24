@@ -10,45 +10,53 @@
  *
  * 探索：アルファベータ法（ネガマックス）。候補は、双方の最短経路に近いマスだけに絞り、評価の高い順に上から数個まで
  * 読む量は深さと候補の数で決まり、時間は使わない（端末の速さで手が変わらないように）
+ *
+ * 三角の盤では、距離は「ある1マスから3つの辺までの道の合計（そのマスは1回だけ数える）」の一番小さいもの
  */
 
-import { SIZE, CELLS, NEIGHBORS, BRIDGES, RED, BLUE, rowOf, colOf } from './rules.js';
+import { RED, BLUE, geometry, geometryOf } from './rules.js';
 
 export const WIN = 100000;
 const STEP = 10;      // 空きを1つ石にする費用
 const BRIDGE = 3;     // ブリッジ・辺の2段目を渡る追加の費用
 const INF = 30000;
 
-const EDGE = { [RED]: [[], []], [BLUE]: [[], []] };
-for (let sq = 0; sq < CELLS; sq++) {
-    if (rowOf(sq) === 0) EDGE[RED][0].push(sq);
-    if (rowOf(sq) === SIZE - 1) EDGE[RED][1].push(sq);
-    if (colOf(sq) === 0) EDGE[BLUE][0].push(sq);
-    if (colOf(sq) === SIZE - 1) EDGE[BLUE][1].push(sq);
-}
 // 辺の2段目：辺のマスと隣り合うのがちょうど2つのマス。[マス, 辺のマス, 辺のマス]
-const SECOND = { [RED]: [[], []], [BLUE]: [[], []] };
-for (const color of [RED, BLUE]) {
-    for (const side of [0, 1]) {
-        const edge = new Set(EDGE[color][side]);
-        for (let sq = 0; sq < CELLS; sq++) {
-            if (edge.has(sq)) continue;
-            const near = NEIGHBORS[sq].filter(n => edge.has(n));
-            if (near.length === 2) SECOND[color][side].push([sq, near[0], near[1]]);
-        }
+const seconds = new Map();   // 盤の形 → 色ごと・辺ごとの一覧
+function secondOf(geo) {
+    let found = seconds.get(geo);
+    if (found) return found;
+    found = {};
+    for (const color of [RED, BLUE]) {
+        found[color] = geo.sides[color].map(side => {
+            const edge = new Set(side);
+            const list = [];
+            for (let sq = 0; sq < geo.cells; sq++) {
+                if (edge.has(sq)) continue;
+                const near = geo.neighbors[sq].filter(n => edge.has(n));
+                if (near.length === 2) list.push([sq, near[0], near[1]]);
+            }
+            return list;
+        });
     }
+    seconds.set(geo, found);
+    return found;
 }
 
 export const toBoard = (board) => Int8Array.from(board);
 
-// ---- 距離（ダイクストラ法。優先度つきの待ち行列は、距離*128+マスの整数の2分ヒープ） ----
+// ---- 距離（ダイクストラ法。優先度つきの待ち行列は、距離*256+マスの整数の2分ヒープ） ----
 
+const MAX_CELLS = geometry(13).cells;
 const heap = new Int32Array(8192);
-const distA = new Int16Array(CELLS);
-const distB = new Int16Array(CELLS);
+const distA = new Int16Array(MAX_CELLS);
+const distB = new Int16Array(MAX_CELLS);
+const distC = new Int16Array(MAX_CELLS);
+const DISTS = [distA, distB, distC];
 
 // p の石について、side（0 始めの辺・1 終わりの辺）から各マスまでの距離を dist に入れる
 function spread(b, p, side, dist) {
+    const geo = geometryOf(b);
     const q = 3 - p;
     let size = 0;
     dist.fill(INF);
@@ -80,20 +88,20 @@ function spread(b, p, side, dist) {
     const relax = (sq, d) => {
         if (d < dist[sq]) {
             dist[sq] = d;
-            push(d * 128 + sq);
+            push(d * 256 + sq);
         }
     };
-    for (const e of EDGE[p][side]) if (b[e] !== q) relax(e, b[e] === p ? 0 : STEP);
-    for (const [sq, x, y] of SECOND[p][side]) {
+    for (const e of geo.sides[p][side]) if (b[e] !== q) relax(e, b[e] === p ? 0 : STEP);
+    for (const [sq, x, y] of secondOf(geo)[p][side]) {
         if (b[sq] !== q && b[x] === 0 && b[y] === 0) relax(sq, (b[sq] === p ? 0 : STEP) + BRIDGE);
     }
     while (size > 0) {
         const key = pop();
-        const d = key >> 7;
-        const u = key & 127;
+        const d = key >> 8;
+        const u = key & 255;
         if (d > dist[u]) continue;
-        for (const n of NEIGHBORS[u]) if (b[n] !== q) relax(n, d + (b[n] === p ? 0 : STEP));
-        for (const [t, x, y] of BRIDGES[u]) {
+        for (const n of geo.neighbors[u]) if (b[n] !== q) relax(n, d + (b[n] === p ? 0 : STEP));
+        for (const [t, x, y] of geo.bridges[u]) {
             if (b[t] !== q && b[x] === 0 && b[y] === 0) relax(t, d + (b[t] === p ? 0 : STEP) + BRIDGE);
         }
     }
@@ -101,11 +109,21 @@ function spread(b, p, side, dist) {
 
 // p が2つの辺をつなぐまでの距離（0：つながっている）
 export function distance(b, p) {
+    const geo = geometryOf(b);
     const q = 3 - p;
-    spread(b, p, 0, distA);
     let best = INF;
-    for (const e of EDGE[p][1]) if (distA[e] < best) best = distA[e];
-    for (const [sq, x, y] of SECOND[p][1]) {
+    if (geo.shape === 'triangle') {
+        DISTS.forEach((dist, side) => spread(b, p, side, dist));
+        for (let sq = 0; sq < geo.cells; sq++) {
+            if (b[sq] === q || distA[sq] >= INF || distB[sq] >= INF || distC[sq] >= INF) continue;
+            const total = distA[sq] + distB[sq] + distC[sq] - 2 * (b[sq] === p ? 0 : STEP);
+            if (total < best) best = total;
+        }
+        return best;
+    }
+    spread(b, p, 0, distA);
+    for (const e of geo.sides[p][1]) if (distA[e] < best) best = distA[e];
+    for (const [sq, x, y] of secondOf(geo)[p][1]) {
         if (b[sq] !== q && b[x] === 0 && b[y] === 0 && distA[sq] + BRIDGE < best) best = distA[sq] + BRIDGE;
     }
     return best;
@@ -122,18 +140,21 @@ export function evaluate(b, color) {
 
 // p の最短経路に近い空きマス（slack 以内で、近い順に max 個まで）
 function nearPath(b, p, slack, max) {
+    const geo = geometryOf(b);
+    const triangle = geo.shape === 'triangle';
     spread(b, p, 0, distA);
     spread(b, p, 1, distB);
+    if (triangle) spread(b, p, 2, distC);
     let best = INF;
-    const value = new Int32Array(CELLS).fill(INF);
-    for (let sq = 0; sq < CELLS; sq++) {
+    const value = new Int32Array(geo.cells).fill(INF);
+    for (let sq = 0; sq < geo.cells; sq++) {
         if (b[sq] !== 0) continue;
-        value[sq] = distA[sq] + distB[sq] - STEP;
+        value[sq] = distA[sq] + distB[sq] - STEP + (triangle ? distC[sq] - STEP : 0);
         if (value[sq] < best) best = value[sq];
     }
     const list = [];
     if (best >= INF) return list;
-    for (let sq = 0; sq < CELLS; sq++) if (b[sq] === 0 && value[sq] <= best + slack) list.push(sq);
+    for (let sq = 0; sq < geo.cells; sq++) if (b[sq] === 0 && value[sq] <= best + slack) list.push(sq);
     list.sort((x, y) => value[x] - value[y] || x - y);
     return list.slice(0, max);
 }

@@ -3,6 +3,8 @@
  * DOM に依存しないので、ブラウザ・テスト・オンライン対戦のサーバーのどこでも動く
  * 受け付けた操作を commands に記録し、Game.replay で同じゲームを再現できる（乱数は使わない）
  *
+ * 盤の大きさと形（options.size・options.shape。rules.js。ないときは 11 のひし形）：三角の盤は、3つの辺すべてをつないだ色の勝ち
+ *
  * ルール
  * - 11×11 の菱形の盤（六角形のマス）。2人が交互に、空いているマスに自分の石を1つ置く。赤が先手
  * - 赤は上の辺と下の辺を、青は左の辺と右の辺を、自分の石の連なりでつなげたら勝ち。引き分けはない
@@ -17,7 +19,7 @@
  * - スワップできるのは1手目のあとの1回だけ
  */
 
-import { RED, BLUE, CELLS, colorOf, legalMoves, isEmptyAt, winPath, countStones, emptyBoard, coordName } from './rules.js';
+import { RED, BLUE, CELLS, colorOf, legalMoves, isEmptyAt, winPath, countStones, emptyBoard, coordName, geometryOf } from './rules.js';
 import { withClock } from './clock-kit.js';
 
 export const PLAYERS = 2;
@@ -32,7 +34,7 @@ class Game {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
         this.options = { ...options };
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
-        this.board = emptyBoard();
+        this.board = emptyBoard(options.size, options.shape);
         this.blind = !!options.blind;
         this.known = [[], []];  // 目隠し：席ごとに、ぶつかって分かった相手の石のマス
         this.redSeat = options.firstSeat === 1 ? 1 : 0;
@@ -89,7 +91,7 @@ class Game {
         if (!command || typeof command !== 'object') return this.fail('操作が正しくありません');
         if (command.type === 'place') {
             const { sq } = command;
-            if (!Number.isInteger(sq) || sq < 0 || sq >= CELLS) return this.fail('マスが正しくありません');
+            if (!Number.isInteger(sq) || sq < 0 || sq >= this.board.length) return this.fail('マスが正しくありません');
             if (isEmptyAt(this.board, sq)) this.place(playerId, sq);
             else if (this.isUnknown(playerId, sq)) this.bump(playerId, sq);
             else return this.fail('そのマスには石があります');
@@ -123,7 +125,7 @@ class Game {
         this.ply++;
         this.lastMove = { seat, sq, color };
         // 記録の行は2人とも読めるので、目隠しではマスの名前を書かない
-        this.log(`${this.players[seat].name}：${this.blind ? '石を置いた' : coordName(sq)}`);
+        this.log(`${this.players[seat].name}：${this.blind ? '石を置いた' : coordName(sq, geometryOf(this.board))}`);
         this.pushEvent({ type: 'place', seat, sq, color });
         const line = winPath(this.board, color);
         if (line) this.finish(seat, line);
@@ -143,7 +145,7 @@ class Game {
         this.phase = 'end';
         this.winner = winner;
         this.winLine = line;
-        this.log(`終わり：${this.players[winner].name}の勝ち（${line.length}個の石で、${this.seatColor(winner) === RED ? '上下' : '左右'}の辺をつないだ）`);
+        this.log(`終わり：${this.players[winner].name}の勝ち（${line.length}個の石で、${geometryOf(this.board).shape === 'triangle' ? '3つ' : this.seatColor(winner) === RED ? '上下' : '左右'}の辺をつないだ）`);
         this.pushEvent({ type: 'end', winner, line });
     }
 
