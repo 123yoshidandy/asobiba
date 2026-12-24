@@ -336,6 +336,15 @@
             <p class="countdown-number" id="onlineCountdownNumber">3</p>
         </div>
 
+        <!-- 対戦中にトップへ戻るときの確認 -->
+        <dialog id="leaveDialog" class="confirm-dialog" aria-labelledby="leaveTitle">
+            <h2 id="leaveTitle" tabindex="-1" autofocus>対戦から退出してトップに戻りますか？</h2>
+            <div class="confirm-actions">
+                <button id="leaveNo" type="button" class="secondary-button">やめる</button>
+                <button id="leaveYes" type="button" class="primary-button">退出する</button>
+            </div>
+        </dialog>
+
         <!-- 画面下に出す短いお知らせ -->
         <div class="toast" id="toast" role="status" hidden></div>
 

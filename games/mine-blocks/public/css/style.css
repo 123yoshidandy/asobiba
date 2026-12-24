@@ -504,6 +504,22 @@ button:focus-visible {
 }
 
 /* モーダル */
+.confirm-dialog {
+    margin: auto;
+    width: min(360px, calc(100% - 24px));
+    max-height: calc(100dvh - 24px);
+    padding: 18px;
+    border: none;
+    border-radius: 12px;
+    background: var(--surface, #fff);
+    color: var(--text);
+    box-shadow: 0 10px 40px rgba(15, 23, 42, 0.25);
+}
+
+.confirm-dialog::backdrop { background: rgba(15, 23, 42, 0.45); }
+.confirm-dialog h2 { margin: 0 0 14px; font-size: 1rem; line-height: 1.6; outline: none; }
+.confirm-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
 .modal {
     display: none;
     position: fixed;
