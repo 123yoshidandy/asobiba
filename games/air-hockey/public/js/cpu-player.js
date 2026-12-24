@@ -11,6 +11,8 @@ import { FP, W, H, R_PUCK, R_MALLET, GOAL_L, GOAL_R, malletRange } from './table
 export const normalizeLevel = createNormalizeLevel();
 export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 
+const CLEAR = R_PUCK + R_MALLET + 14;  // パックに触らずに横を抜けるための、中心どうしの間
+
 const PARAMS = {
     easy: { think: 22, noise: 110, attack: 0.35, aimOpp: false, defY: 140, lazy: 0.45 },
     normal: { think: 8, noise: 40, attack: 0.8, aimOpp: false, defY: 120, lazy: 0.1 },
@@ -33,6 +35,21 @@ function fold(x, lo, hi) {
     let t = (x - lo) % (2 * span);
     if (t < 0) t += 2 * span;
     return lo + (t > span ? 2 * span - t : t);
+}
+
+// パックが自分とゴールの間にあるとき、まっすぐ戻ると自分のゴールへ押し込むので、先に横へよける目標を返す（よけなくてよければ null）
+function detour(m, puck, tx, ty) {
+    if (m.y > puck.y + R_PUCK || ty < m.y) return null;
+    const dx = tx - m.x;
+    const dy = ty - m.y;
+    const len2 = dx * dx + dy * dy || 1;
+    const t = clampU(((puck.x - m.x) * dx + (puck.y - m.y) * dy) / len2, 0, 1);
+    if (Math.hypot(m.x + dx * t - puck.x, m.y + dy * t - puck.y) > CLEAR) return null;
+    let side = m.x >= puck.x ? 1 : -1;
+    if (puck.x + side * CLEAR > W - R_MALLET || puck.x + side * CLEAR < R_MALLET) side = -side;
+    const x = puck.x + side * CLEAR;
+    // 横にずれきるまでは、下がらない
+    return { x, y: Math.abs(m.x - puck.x) >= R_PUCK + R_MALLET && (m.x - puck.x) * side > 0 ? ty : Math.min(m.y, puck.y - CLEAR) };
 }
 
 // 毎フレーム呼ばれる。反応の間隔（think）ごとに目標を決め直す
@@ -108,6 +125,8 @@ export function planTarget(game, seat) {
         ty = H - 140;
         if (rnd(game, seat, 4) < P.lazy) { tx = m.x; ty = m.y; }
     }
+    const around = inMyHalf ? detour(m, puck, tx, ty) : null;
+    if (around) { tx = around.x; ty = around.y; }
     // 自分の側の範囲に収め、席ごとの座標へ戻す
     const r = malletRange(0);
     tx = clampU(tx, lo, hi);
