@@ -57,18 +57,18 @@ const SCENES = {
     pishti: () => {
         const top = '8S';
         const card = '8H';
-        const pts = pishtiPoints(card, 1);
+        const pts = pishtiPoints(card, top, 1);
         return pic(`${pile(top, 1, '場（1枚）', { win: true })}${plus}${group([card], '出す')}${arrow}${group([top, card], 'ピシュティ！')}
             ${caption([`場に1枚だけのとき、同じ数字で取ると <b>${pts}点</b>`])}`);
     },
 
     // J のピシュティ
     jackpishti: () => {
-        const top = '5D';
+        const top = 'JD';
         const card = 'JC';
-        const pts = pishtiPoints(card, 1);
+        const pts = pishtiPoints(card, top, 1);
         return pic(`${pile(top, 1, '場（1枚）', { win: true })}${plus}${group([card], 'J を出す')}${arrow}${group([top, card], 'J ピシュティ！')}
-            ${caption([`J で取ると <b>${pts}点</b>`, '場の1枚が J で、J で取っても20点'])}`);
+            ${caption([`場の1枚が J で、J で取ると <b>${pts}点</b>`, 'ほかの1枚を J で取っても、ピシュティにはならない'])}`);
     },
 
     // 札の点：A と J は1点、クラブの2は2点、ダイヤの10は3点

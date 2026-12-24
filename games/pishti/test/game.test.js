@@ -45,12 +45,14 @@ describe('札と点', () => {
         expect(captures('7S', null)).toBe(false);
     });
 
-    it('ピシュティの点：場が1枚のとき、取ると10点（J は20点）', () => {
-        expect(pishtiPoints('7S', 1)).toBe(10);
-        expect(pishtiPoints('JS', 1)).toBe(20);
-        expect(pishtiPoints('7S', 2)).toBe(0);
-        expect(pishtiPoints('7S', 4)).toBe(0);
-        expect(pishtiPoints('JS', 0)).toBe(0);
+    it('ピシュティの点：場が1枚のとき、同じランクで取ると10点（J どうしは20点）', () => {
+        expect(pishtiPoints('7S', '7H', 1)).toBe(10);
+        expect(pishtiPoints('JS', 'JH', 1)).toBe(20);
+        expect(pishtiPoints('JS', '7H', 1)).toBe(0);
+        expect(pishtiPoints('7S', '8H', 1)).toBe(0);
+        expect(pishtiPoints('7S', '7H', 2)).toBe(0);
+        expect(pishtiPoints('7S', '7H', 4)).toBe(0);
+        expect(pishtiPoints('JS', null, 0)).toBe(0);
         expect(POINTS.pishti).toBe(10);
         expect(POINTS.jackPishti).toBe(20);
     });
@@ -177,16 +179,16 @@ describe('ピシュティ', () => {
         expect(game.publicState().players[1].pishti).toBe(1);
     });
 
-    it('J で場の1枚を取ると20点', () => {
+    it('J 以外の1枚を J で取っても、ピシュティにはならない（場は取れる）', () => {
         const game = makeGame(1);
         setup(game, { hands: [['8S', 'AD'], ['JH', '3D']], pile: [], deck: 10 });
         play(game, 0, '8S');
         expect(play(game, 1, 'JH')).toBe(true);
-        expect(game.events.at(-1)).toMatchObject({ pishti: 20 });
-        expect(game.players[1].pishti).toEqual({ normal: 0, jack: 1 });
+        expect(game.events.at(-1)).toMatchObject({ capture: true, pishti: 0, count: 2 });
+        expect(game.players[1].pishti).toEqual({ normal: 0, jack: 0 });
     });
 
-    it('場の1枚が J で、J で取っても20点', () => {
+    it('場の1枚が J で、J で取ると20点', () => {
         const game = makeGame(1);
         setup(game, { hands: [['JS', 'AD'], ['JH', '3D']], pile: [], deck: 10 });
         play(game, 0, 'JS');

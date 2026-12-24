@@ -43,10 +43,12 @@ describe('CPU', () => {
         for (const profile of [PROFILES.normal, PROFILES.strong]) expect(decideMove(viewOf(game, 0), fixed, profile)).toEqual({ card: '8S' });
     });
 
-    it('つよい：場が1枚なら、J でピシュティ（20点）を取る', () => {
+    it('つよい：場の1枚が J なら J で取り（20点）、点の小さい1枚には J を使わない', () => {
         const game = makeGame(1);
-        setup(game, { hands: [['4S', 'JS', '9C', 'KD'], ['7C', '9D', 'KS', 'QS']], pile: ['8D'], deck: 20 });
+        setup(game, { hands: [['4S', 'JS', '9C', 'KD'], ['7C', '9D', 'KS', 'QS']], pile: ['JD'], deck: 20 });
         expect(decideMove(viewOf(game, 0), fixed, PROFILES.strong)).toEqual({ card: 'JS' });
+        setup(game, { hands: [['4S', 'JS', '9C', 'KD'], ['7C', '9D', 'KS', 'QS']], pile: ['8D'], deck: 20 });
+        expect(decideMove(viewOf(game, 0), fixed, PROFILES.strong).card).not.toBe('JS');
     });
 
     it('つよい：点の小さい場には J を使わず、取れる札で取る。取れる札がなければ、J 以外を置く', () => {

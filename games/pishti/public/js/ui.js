@@ -589,7 +589,7 @@ export default class UI {
             const cls = [
                 this.picked === card ? 'picked' : '',
                 takes ? 'can' : '',
-                takes && pishtiPoints(card, d.pileCount) > 0 ? 'pishti' : ''
+                takes && pishtiPoints(card, d.top, d.pileCount) > 0 ? 'pishti' : ''
             ].join(' ');
             return cardHtml(card, { cls, attrs: playing ? 'role="button"' : '' });
         };
@@ -620,7 +620,7 @@ export default class UI {
                 html = label(canTake ? '出す札を選んでください（印の札は、場を取れます）' : '場を取れる札がありません。出す札を選んでください', 'muted');
             } else {
                 const takes = captures(card, view.top);
-                const pts = pishtiPoints(card, view.pileCount);
+                const pts = pishtiPoints(card, view.top, view.pileCount);
                 let text;
                 let cls = '';
                 if (takes && pts > 0) text = `<b>ピシュティ！</b>${pts}点（場の1枚を取ります）`;

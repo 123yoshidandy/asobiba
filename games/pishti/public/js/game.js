@@ -10,7 +10,7 @@
  *   手札を使い切ったら、また4枚ずつ配る（山札がなくなるまで。1ラウンドで全部の札を使い切る）。表にした札が J のときは、配り直す
  * - 手番は、手札を1枚、場の上に出す。出した札が、場のいちばん上の札と同じランクか、J なら、場の札をぜんぶ取る
  *   （J は、どんな札の上でも取れる。場が空のときは、取るものがない）。取れないときは、そのまま場に重なる
- * - ピシュティ：場に1枚しかないときに取ると、10点（J で取ると20点。場の1枚が J で、J で取った場合も20点）
+ * - ピシュティ：場に1枚しかないときに取ると、同じランクなら10点。場の1枚が J で、J で取ると20点（J 以外の1枚を J で取っても、点は付かない）
  * - 最後の1手のあと、場に残った札は、最後に札を取った人のもの（ピシュティにはならない）
  * - ラウンドの終わりに、取った札で点を数える
  *   札の枚数が一番多い人 3点・クラブの2 2点・ダイヤの10 3点・A と J は 1枚ごとに1点・ピシュティの点
@@ -65,8 +65,8 @@ export const cardPoints = (card) => (isAce(card) ? POINTS.ace : isJack(card) ? P
 // card を、いちばん上が top の場（空なら null）に出して、場を取れるか
 export const captures = (card, top) => top !== null && top !== undefined && (isJack(card) || rankOf(card) === rankOf(top));
 
-// 場が pileCount 枚のときに card で取ると、ピシュティの点（なければ 0）
-export const pishtiPoints = (card, pileCount) => (pileCount === 1 ? (isJack(card) ? POINTS.jackPishti : POINTS.pishti) : 0);
+// いちばん上が top で pileCount 枚の場を card で取ると、ピシュティの点（なければ 0）。同じランクで取ったときだけ付く
+export const pishtiPoints = (card, top, pileCount) => (pileCount === 1 && captures(card, top) && rankOf(card) === rankOf(top) ? (isJack(card) ? POINTS.jackPishti : POINTS.pishti) : 0);
 
 // 打てる手の一覧 [{ card }]（手札のどの札でも出せる）
 export const legalMoves = (hand) => [...new Set(hand)].map(card => ({ card }));
@@ -174,7 +174,7 @@ export default class Game {
         player.hand.splice(player.hand.indexOf(card), 1);
         this.played.push(card);
         if (captures(card, before)) {
-            const pishtiPts = pishtiPoints(card, count);
+            const pishtiPts = pishtiPoints(card, before, count);
             const hiddenCards = this.pile.slice(0, this.hidden);
             const taken = [...this.pile, card];
             player.captured.push(...taken);
