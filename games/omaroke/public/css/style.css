@@ -159,6 +159,11 @@ button:disabled { opacity: .4; pointer-events: none; }
 .wx { display: inline-flex; align-items: center; gap: 1px; }
 .wx-kanji { font-size: 1em; font-weight: 800; line-height: 1; }
 .weather { color: var(--gold); font-size: 18px; display: inline-flex; }
+/* 狭い画面では、番の表示が切れないように、上の帯を詰める */
+@media (max-width: 440px) {
+    .topbar { gap: 4px; }
+    .topbar .icon-button { width: 34px; }
+}
 
 .rivals {
     flex: none;
@@ -462,6 +467,9 @@ button:disabled { opacity: .4; pointer-events: none; }
     .me-hp { font-size: 26px; }
     .hand { height: 84px; }
     .card { height: 78px; }
+    /* 3行になる長い札の名前が切れないように、絵を小さくする */
+    .card-art { width: 28px; height: 28px; }
+    .card-icon { width: 18px; height: 18px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
