@@ -1,0 +1,39 @@
+{
+  "name": "deep-stairs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "portal": {
+    "original": "Deep Stairs",
+    "aliases": [
+      "ならくのいしだん",
+      "ローグライク",
+      "不思議のダンジョン",
+      "地下迷宮",
+      "迷路"
+    ],
+    "genres": [
+      "パズル"
+    ],
+    "players": [
+      1
+    ],
+    "minutes": [
+      10,
+      20
+    ],
+    "weight": 3
+  },
+  "standards": {
+    "skip": {
+      "cpu": "1人で地下を探検するゲームで、対戦相手の CPU はいない（敵の動きはルールの一部）",
+      "undo": "倒れたら最初からという緊張感が要で、手を戻せない",
+      "hint": "どこを探すか、いつ道具を使うかを自分で決めるのが遊びの中身で、おすすめの手を出さない",
+      "online": "1人で遊ぶ探検で、人と対戦する遊び方がない",
+      "game-definition": "オンライン対戦を持たない"
+    }
+  }
+}
