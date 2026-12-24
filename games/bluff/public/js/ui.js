@@ -34,6 +34,15 @@ const REVEAL_GUARD_MS = 600; // 結果に切り替わった直後の「次のラ
 // 指やマウスの click（detail が1以上）だけを無視する。キーボードの操作（detail 0）は通す
 export const tooSoon = (detail, elapsed) => detail > 0 && elapsed < REVEAL_GUARD_MS;
 
+// 決着を付けた最後の「ブラフ！」（結果の窓が盤を隠すので、窓の中にも出す）
+export function decidingText(view) {
+    const r = view.reveal;
+    if (!r) return '';
+    const name = (s) => view.players[s].name;
+    const losses = Object.entries(r.losses).map(([s, n]) => `${name(s)} −${n}`).join('・');
+    return `最後のブラフ！：${name(r.challenger)}が${name(r.bid.seat)}の「${bidText(r.bid)}」を疑い、${r.count}個（${losses}）`;
+}
+
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const bidHtml = (bid) => `<span class="bid">${dieHtml(bid.face, { cls: 'tiny' })}<span class="x">×</span><b>${bid.qty}</b></span>`;
@@ -636,7 +645,7 @@ export default class UI {
         if (!v || v.phase !== 'end') return;
         const w = v.winners[0];
         $('#result-title').textContent = w === v.you ? 'あなたの勝ち' : `${v.players[w].name}の勝ち`;
-        $('#result-body').innerHTML = `<p class="center">ラウンド ${v.round} で決着　残りのダイス ${v.players[w].count}個</p>`;
+        $('#result-body').innerHTML = `<p class="center">ラウンド ${v.round} で決着　残りのダイス ${v.players[w].count}個</p><p class="center">${escapeHtml(decidingText(v))}</p>`;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         $('#result').showModal();
     }
