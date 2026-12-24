@@ -60,7 +60,10 @@ export function chooseCut(commands, players, { shortest = false } = {}) {
 export function buildSave(saved, commands, { cut, human }, level) {
     const data = withLevel(saved, level);
     data.commands = commands.slice(0, cut);
-    data.players = data.players.map((p, index) => ({ ...p, isCPU: index !== human }));
+    // 人の席を替えたら、名前も入れ替える（「あなた」の席に CPU の名前が残ると、画像を見る人が取り違える）
+    const original = data.players.findIndex((p) => !p.isCPU);
+    const nameFrom = (index) => (original < 0 ? index : index === human ? original : index === original ? human : index);
+    data.players = data.players.map((p, index, all) => ({ ...p, ...('name' in p ? { name: all[nameFrom(index)].name } : {}), isCPU: index !== human }));
     // 協力ゲームの「全員を操作」のままだと、CPU の席も人の操作を待ち、画面が進まない
     if (data.mode === 'all') data.mode = 'team';
     return data;
