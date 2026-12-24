@@ -1,0 +1,149 @@
+/* 百人一首かるた：畳の緑の上に、緑の縁の取り札。360×640 で場の16枚までスクロールなしで収める */
+
+:root {
+    --bg1: #5a7438;
+    --bg2: #27361a;
+    --ink: #f7f4e6;
+    --muted: #d3ddbd;
+    --line: rgba(255, 255, 255, .18);
+    --panel: rgba(0, 0, 0, .22);
+    --accent: #ffd469;
+    --accent-ink: #2b1d02;
+    --card: #fbf6e6;
+    --card-ink: #231a10;
+    --edge: #2c6b3c;
+    --cw: 76px;
+    --ch: 96px;
+    --cols: 4;
+    --font: 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', serif;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html { height: 100%; touch-action: pan-x pan-y; overscroll-behavior: none; }
+body {
+    height: 100dvh; margin: 0; overflow: hidden; overscroll-behavior: none; color: var(--ink);
+    font-family: 'Hiragino Sans', 'Noto Sans JP', system-ui, sans-serif; font-weight: 500;
+    background: linear-gradient(170deg, var(--bg1), var(--bg2));
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+button:disabled { cursor: default; opacity: .45; }
+main { height: 100%; max-width: 640px; margin: 0 auto; }
+.screen { height: 100%; padding: calc(env(safe-area-inset-top, 0px) + 6px) calc(env(safe-area-inset-right, 0px) + 8px) calc(env(safe-area-inset-bottom, 0px) + 6px) calc(env(safe-area-inset-left, 0px) + 8px); }
+
+.line-icon, .ico { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.feedback-link .ico { fill: currentColor; stroke: none; }
+.icon-button { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: rgba(255, 255, 255, .1); color: var(--ink); }
+.sound-toggle[aria-pressed="false"] { opacity: .5; }
+.sound-toggle[aria-pressed="true"] .sound-off { display: none; }
+#hint[aria-pressed="false"] { opacity: .5; }
+
+.primary, .secondary { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; font-weight: 800; box-shadow: 0 3px 0 rgba(0, 0, 0, .35); }
+.primary { background: var(--accent); color: var(--accent-ink); }
+.secondary { background: #3d5c6e; color: #fff; }
+
+/* ---- タイトル ---- */
+.title-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; overflow-y: auto; touch-action: pan-y; }
+.logo { margin: 0; font-family: var(--font); font-weight: 800; color: var(--accent); text-shadow: 0 2px 0 rgba(0, 0, 0, .4); white-space: nowrap; }
+.logo-sub { margin: 0 0 4px; font-size: 13px; color: var(--muted); }
+.panel { display: flex; flex-direction: column; gap: 6px; width: min(100%, 400px); padding: 10px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
+.row { display: flex; align-items: center; gap: 6px; }
+.row-label { flex: none; width: 46px; font-size: 12px; font-weight: 800; color: var(--muted); }
+.segmented { display: flex; flex: 1; gap: 3px; min-width: 0; padding: 3px; border-radius: 12px; background: rgba(255, 255, 255, .08); }
+.segmented button { flex: 1; min-width: 0; min-height: 36px; padding: 0 2px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 800; white-space: nowrap; }
+.segmented button.on { background: var(--accent); color: var(--accent-ink); }
+.panel .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 2px; }
+.panel .buttons.sub button { flex: 1; }
+
+/* ---- ゲーム画面 ---- */
+.game-screen { display: flex; flex-direction: column; gap: 5px; touch-action: none; }
+.topbar { display: flex; flex: none; align-items: center; gap: 4px; }
+.topbar .icon-button { width: 38px; height: 38px; }
+.status { flex: 1; min-width: 0; text-align: center; overflow: hidden; }
+.rest { display: block; font-size: 12px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.players { display: flex; flex: none; gap: 4px; justify-content: center; }
+.chip { display: flex; flex: 1 1 0; min-width: 0; max-width: 150px; gap: 4px; align-items: center; justify-content: center; padding: 3px 6px; border-radius: 9px; background: var(--panel); font-size: 12px; font-weight: 800; white-space: nowrap; }
+.chip b { font-size: 16px; color: var(--accent); }
+.chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chip.me { border: 1px solid var(--accent); }
+.chip.out { opacity: .5; }
+.reading { flex: none; height: 92px; padding: 6px 8px; border-radius: 12px; background: var(--card); color: var(--card-ink); text-align: center; overflow: hidden; display: flex; flex-direction: column; justify-content: center; }
+.reading-text { margin: 0; font-family: var(--font); font-size: clamp(17px, 5.4vw, 24px); font-weight: 800; line-height: 1.5; }
+.reading-note { margin: 0; font-size: 11.5px; line-height: 1.5; color: #6b5a3c; }
+.field { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(var(--cols), var(--cw)); grid-auto-rows: var(--ch); gap: 6px; justify-content: center; align-content: center; overflow: hidden; }
+.card { display: flex; flex-direction: row-reverse; justify-content: center; align-items: flex-start; gap: 2px; width: var(--cw); height: var(--ch); padding: 4px 0; border: 3px solid var(--edge); border-radius: 6px; background: var(--card); color: var(--card-ink); font-family: var(--font); font-size: min(calc((var(--ch) - 16px) / 6), calc((var(--cw) - 14px) / 3.3), 20px); font-weight: 600; line-height: 1.05; touch-action: none; overflow: hidden; }
+.card span { writing-mode: vertical-rl; white-space: nowrap; letter-spacing: 0; }
+.card.gone { flex-direction: column; align-items: center; justify-content: center; border-style: dashed; border-color: var(--line); background: transparent; color: var(--muted); font-family: inherit; font-size: 11px; }
+.card.hinted { outline: 4px solid var(--accent); outline-offset: -1px; background: #fff3c4; }
+.card.wrong { background: #ffd2cb; animation: shake .3s; }
+@keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+.controls { display: flex; flex: none; justify-content: center; gap: 10px; padding-bottom: 2px; }
+.controls button { min-width: 160px; }
+.toast { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 132px); z-index: 30; width: max-content; max-width: 92vw; transform: translateX(-50%); padding: 8px 14px; border-radius: 12px; background: rgba(10, 14, 6, .94); font-size: 14px; font-weight: 800; text-align: center; pointer-events: none; }
+
+/* ---- ダイアログ ---- */
+.dialog { width: min(94vw, 440px); max-height: calc(100dvh - 24px); padding: 0; border: 1px solid var(--line); border-radius: 16px; background: #31431f; color: var(--ink); touch-action: pan-y; }
+.dialog::backdrop { background: rgba(6, 10, 3, .66); }
+.dialog-body { max-height: calc(100dvh - 26px); padding: 12px 14px 16px; overflow-y: auto; overscroll-behavior: contain; outline: none; }
+.dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dialog h2 { margin: 0; font-size: 18px; }
+.dialog h3 { margin: 10px 0 2px; font-size: 14px; color: var(--accent); }
+.help p { margin: 2px 0 6px; font-size: 14px; line-height: 1.7; }
+.running-note { margin: 4px 0; font-size: 12px; color: var(--accent); }
+.log-list, .table-list { margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.7; }
+.log-list li { padding: 3px 0; border-bottom: 1px solid var(--line); }
+.table-list li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.table-list .head { padding-top: 10px; font-weight: 800; color: var(--accent); }
+.table-list b { color: var(--accent); }
+.table-list .kami, .table-list .shimo { display: block; font-family: var(--font); font-size: 15px; }
+.table-list small { color: var(--muted); }
+#table-filter { margin-top: 8px; }
+.result-table { width: 100%; margin: 10px 0; border-collapse: collapse; font-size: 14px; text-align: center; }
+.result-table th, .result-table td { padding: 5px 3px; border-bottom: 1px solid var(--line); }
+.result-table td:first-child { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.result-sub { margin: 4px 0; font-size: 13px; text-align: center; color: var(--muted); }
+#result-dialog .buttons { display: flex; justify-content: center; gap: 12px; margin-top: 10px; }
+
+/* ---- 遊び方の図 ---- */
+.pic { margin: 6px 0 10px; padding: 8px; border-radius: 12px; background: rgba(0, 0, 0, .22); }
+.pic-panel { display: flex; justify-content: center; align-items: center; gap: 8px; }
+.pic-read { padding: 6px 10px; border-radius: 8px; background: var(--card); color: var(--card-ink); font-family: var(--font); font-weight: 800; font-size: 15px; line-height: 1.6; }
+.pic-read b { color: #b3361f; }
+.pic .card { --cw: 62px; --ch: 90px; flex: none; }
+.pic-cap { display: block; margin-top: 4px; font-size: 12.5px; line-height: 1.7; text-align: center; }
+
+@media (orientation: landscape) and (max-height: 520px) {
+    main { max-width: none; }
+    .game-screen { display: grid; grid-template-columns: minmax(230px, 34%) 1fr; grid-template-rows: auto auto auto auto 1fr; column-gap: 8px; }
+    .game-screen > .topbar, .game-screen > .players, .game-screen > .reading, .game-screen > .controls { grid-column: 1; }
+    .game-screen > .field { grid-column: 2; grid-row: 1 / span 5; }
+    .topbar { flex-wrap: wrap; justify-content: center; }
+    .status { flex-basis: 100%; order: -1; }
+}
+
+@media (prefers-reduced-motion: reduce) { .card.wrong { animation: none; } }
+
+/* title-bar（タイトル画面の上部バー。全ゲーム共通の書き方） */
+#screen-title:not([hidden]) { padding-top: 54px; }
+.title-bar { position: fixed; z-index: 30; top: calc(6px + env(safe-area-inset-top, 0px)); left: max(calc(8px + env(safe-area-inset-left, 0px)), calc(50vw - 320px)); right: max(calc(8px + env(safe-area-inset-right, 0px)), calc(50vw - 320px)); height: 44px; box-sizing: border-box; padding: 0 2px; border-radius: 12px; background: rgba(0, 0, 0, .25); display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; }
+.title-bar > * { pointer-events: auto; }
+.title-tools { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.title-bar .icon-btn, .title-bar .portal-link { position: static; display: grid; place-items: center; box-sizing: border-box; flex: none; width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0; }
+.title-bar .icon-btn:focus-visible, .title-bar .portal-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (max-height: 700px) { #screen-title:not([hidden]) { overflow-y: auto; justify-content: safe center; touch-action: pan-y; } }
+
+/* title-size（タイトル画面の見出し・開始ボタン・上部バーの寸法。全ゲーム共通の書き方） */
+#screen-title h1[data-title-size="l"] { font-size: clamp(28px, min(11.3vw, 7dvh), 44px); }
+#screen-title h1[data-title-size="m"] { font-size: clamp(24px, min(8.7vw, 6dvh), 34px); }
+#screen-title h1[data-title-size="s"] { font-size: clamp(20px, min(6.7vw, 5dvh), 26px); }
+#screen-title :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn) { box-sizing: border-box; flex: 0 0 auto; align-self: center; justify-self: center; width: 328px; max-width: 100%; min-width: 0; min-height: 44px; }
+#screen-title :is(.buttons, .title-buttons, .title-actions, .start-buttons):has(> :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn)) { flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 32px); }
+#screen-title .title-bar .title-tools > * { min-width: 44px; min-height: 44px; }
+@media (max-height: 500px) { #screen-title :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn) { width: 200px; } }
+
+/* resume-first（途中の対局があるときは「続きから」を大きく先に置き、はじめるボタンは控えめにする） */
+#screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { order: -1; box-sizing: border-box; flex: 0 0 auto; align-self: center; justify-self: center; grid-column: 1 / -1; width: 328px; max-width: 100%; min-height: 44px; }
+#screen-title :has(> :is(#resume, #resume-button, #continue):is(.primary, .btn-primary):not([hidden], .hidden)) > :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn, #start-round) { flex: 1 1 auto; align-self: auto; justify-self: stretch; grid-column: auto; width: auto; }
+@media (max-height: 500px) { #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { width: 200px; } }
+
