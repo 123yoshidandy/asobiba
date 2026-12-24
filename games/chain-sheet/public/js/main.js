@@ -210,7 +210,8 @@ function finish(view, live) {
     const solo = view.players.length === 1;
     const won = view.viewer !== null && view.result.winners.includes(view.viewer);
     if (live) music.play(solo || won ? 'win' : 'lose');
-    if (live && view.viewer !== null) {
+    // オンラインの結果は、サーバーが記録する
+    if (live && !app.controller.isOnline && view.viewer !== null) {
         const seed = app.controller.game?.seed ?? `${view.commandCount}-${view.players.map((p) => p.score).join('-')}`;
         recordResult({ game: GAME, id: `${GAME}-${seed}`, outcome: solo ? null : outcomeFromWinners(view.result.winners, view.viewer, view.players.length) });
         if (solo && view.players[0].score > storage.load('best', 0)) storage.save('best', view.players[0].score);
