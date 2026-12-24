@@ -72,6 +72,7 @@ export function playOnce(definition, { seed, seconds }) {
     const info = { count, settings, steps: 0, slowest: 0 };
     if (!definition.cpu?.step) return { ...info, status: 'skip', reason: 'CPU の定義がない' };
     let now = 1_000_000;
+    let lastDeadline = -Infinity; // 期限の処理を呼んでも期限が進まなければ、止まったとみなす
     let game = null;
     const room = { players, settings, status: 'playing', matchId: 1, gameName: 'auto-play' };
     const views = (target) => JSON.parse(JSON.stringify([...players.map((_, seat) => definition.view(target, seat, { since: 0 })), definition.spectatorView?.(target, { since: 0 }) ?? null]));
@@ -90,7 +91,19 @@ export function playOnce(definition, { seed, seconds }) {
         game = definition.create({ players: players.map((p) => ({ ...p })), settings, carry: undefined, matchId: 1, firstSeat: Math.floor(random() * count), random, now });
         while (!definition.isOver?.(game)) {
             if (info.steps >= MAX_STEPS || performance.now() - start > seconds * 1000) return { ...info, status: 'partial', reason: `${info.steps} 手で打ち切り` };
-            if (definition.cpu.needsStep && !definition.cpu.needsStep(game, room)) return { ...info, status: 'fail', reason: '終わっていないのに、打てる CPU がいない' };
+            if (definition.cpu.needsStep && !definition.cpu.needsStep(game, room)) {
+                // 時計で進むゲームは、期限まで時刻を進めて、サーバーと同じように期限の処理を呼ぶ
+                const deadline = definition.deadline?.(game, room);
+                if (!Number.isFinite(deadline) || deadline <= lastDeadline) return { ...info, status: 'fail', reason: '終わっていないのに、打てる CPU がいない' };
+                lastDeadline = deadline;
+                now = Math.max(now, deadline);
+                definition.onDeadline({
+                    get game() { return game; }, set game(next) { game = next; }, setGame(next) { game = next; },
+                    room, players, settings, seat: null, message: {}, now: () => now, random, isConnected: () => true, ignore() {}
+                });
+                views(game);
+                continue;
+            }
             const before = definition.cpu.progress?.(game);
             const t = performance.now();
             const moved = definition.cpu.step(game, { random, now, room });
