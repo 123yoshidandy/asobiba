@@ -8,6 +8,7 @@
 
 import { injectStyle, el, observeSize, cellAt } from '../common/dom.js';
 import { tilesAfter, chainMoves } from './logic.js';
+import { ringAfter, codeOf } from './ring.js';
 import { artUrl, ART_NAMES } from './art.js';
 // storage.js は game.js を読むので輪になる。頭を付けて、直接読み書きする
 
@@ -66,7 +67,9 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const n = puzzle.size;
     let state = initial;
     let decoration = {};
-    let tiles = tilesAfter(puzzle, state?.moves) ?? puzzle.tiles;
+    const ring = Boolean(puzzle.ring);
+    const after = (moves) => (ring ? ringAfter(puzzle, moves) : tilesAfter(puzzle, moves)) ?? puzzle.tiles;
+    let tiles = after(state?.moves);
     let down = null;
 
     const art = Number.isInteger(puzzle.art) && ART_NAMES[puzzle.art] ? puzzle.art : null; // 絵で並べるときの絵の番号
@@ -109,14 +112,14 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     }
     const nodes = new Map();
     // 絵のときは、空きマスの分の1枚も作り、そろったら見せる
-    for (let value = 1; value < n * n + (art === null ? 0 : 1); value++) {
+    for (let value = 1; value < n * n + (art === null && !ring ? 0 : 1); value++) {
         const goal = value - 1;
         const hue = Math.round(((Math.floor(goal / n) + (goal % n)) / (2 * n - 2)) * 290 + 20);
         const face = art === null ? el('div', { class: 'face', text: String(value) }) : el('div', { class: 'face' }, [el('span', { text: String(value) })]);
         const tile = el('div', { class: 'tile', 'data-tile': value }, [face]);
         tile.style.setProperty('--col', goal % n);
         tile.style.setProperty('--row', Math.floor(goal / n));
-        if (value === n * n) {
+        if (value === n * n && !ring) {
             tile.classList.add('last');
             tile.style.setProperty('--x', n - 1);
             tile.style.setProperty('--y', n - 1);
@@ -139,12 +142,16 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     });
 
     const paint = () => {
-        tiles = tilesAfter(puzzle, state?.moves) ?? puzzle.tiles;
+        tiles = after(state?.moves);
         const highlight = new Set(decoration.highlight ?? []);
         let home = 0;
         tiles.forEach((value, cell) => {
             if (!value) return;
             const tile = nodes.get(value);
+            // 端から反対側へ出た札は、盤を横切らせず、すぐ置く
+            const jumped = ring && tile.style.getPropertyValue('--x') !== ''
+                && Math.max(Math.abs(cell % n - Number(tile.style.getPropertyValue('--x'))), Math.abs(Math.floor(cell / n) - Number(tile.style.getPropertyValue('--y')))) > n / 2;
+            tile.style.transition = jumped ? 'none' : '';
             tile.style.setProperty('--x', cell % n);
             tile.style.setProperty('--y', Math.floor(cell / n));
             const isHome = value === cell + 1;
@@ -158,6 +165,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const moves = Number(state?.moves?.length) || 0;
         if (decoration.solved) {
             count.textContent = `クリア！ ${moves} 手`;
+        } else if (ring) {
+            count.innerHTML = `<b>${moves}</b> 手　合っている ${home} / ${n * n} 枚`;
         } else {
             count.innerHTML = art === null ? `<b>${moves}</b> 手　合っている ${home} / ${n * n - 1} 枚` : `<b>${moves}</b> 手　そろい ${home}/${n * n - 1}`;
         }
@@ -192,6 +201,17 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         else nope(cell);
     };
 
+    // 輪ずらし：なぞった向きの行か列を、なぞった長さのマス数だけずらす
+    const slide = (cell, dx, dy) => {
+        const distance = Math.max(Math.abs(dx), Math.abs(dy));
+        if (distance < TAP_DISTANCE) { nope(cell); return; }
+        const column = Math.abs(dy) > Math.abs(dx);
+        const size = grid.getBoundingClientRect().width / n;
+        const times = Math.max(1, Math.min(n - 1, Math.round(distance / size) || 1));
+        const line = column ? cell % n : Math.floor(cell / n);
+        onInput({ shift: codeOf(n, column ? 1 : 0, line, (column ? dy : dx) > 0 ? 1 : -1), times });
+    };
+
     if (!readOnly) {
         field.addEventListener('pointerdown', (event) => {
             if (decoration.solved || event.button > 0) return;
@@ -205,7 +225,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             if (decoration.solved || !start || start.cell < 0) return;
             const dx = event.clientX - start.x;
             const dy = event.clientY - start.y;
-            if (Math.hypot(dx, dy) < TAP_DISTANCE) press(start.cell);
+            if (ring) slide(start.cell, dx, dy);
+            else if (Math.hypot(dx, dy) < TAP_DISTANCE) press(start.cell);
             else swipe(start.cell, dx, dy);
         });
         field.addEventListener('pointercancel', () => { down = null; });

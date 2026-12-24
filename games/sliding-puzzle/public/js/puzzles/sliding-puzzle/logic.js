@@ -19,6 +19,7 @@
  */
 
 import { createRandom, shuffle } from '../../random.js';
+import { scramble } from './ring.js';
 
 export const SIZES = { easy: 3, normal: 4, hard: 5 };
 // 作る問題が、ほぼ並んでいる（簡単すぎる）ことを避ける：タイルの目的地までの距離（マンハッタン距離）の合計の下限
@@ -27,6 +28,7 @@ export const MIN_DISTANCE = { easy: 8, normal: 24, hard: 56 };
 const NODE_LIMIT = { 3: [3000000], 4: [60000, 400000] };
 const NEAR_WEIGHT = 1.5;
 export const PICTURE_SEED = 2 ** 32;
+export const RING_SEED = 2 ** 33; // 輪ずらし（ring.js）
 export const ART_COUNT = 4; // art.js の絵の数
 const CACHE_LIMIT = 20000;
 
@@ -76,6 +78,7 @@ export function generate(seed, difficulty) {
     const size = SIZES[difficulty];
     if (!size) throw new Error(`知らない難しさです: ${difficulty}`);
     const random = createRandom(seed);
+    if (seed >= RING_SEED) return { size, tiles: scramble(size, random, shuffle), ring: true };
     for (;;) {
         const tiles = shuffle(goalTiles(size), random);
         if (!isSolvable(size, tiles)) {

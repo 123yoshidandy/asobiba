@@ -10,7 +10,8 @@
   },
   "portal": {
     "variants": [
-      "絵そろえ"
+      "絵そろえ",
+      "輪ずらし"
     ],
     "original": "Sliding Puzzle",
     "aliases": [
