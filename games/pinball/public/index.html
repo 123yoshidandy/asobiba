@@ -31,6 +31,7 @@
             <h1 data-title-size="l" class="logo">Pinball</h1>
             <p class="subtitle">ピンボール</p>
             <div class="setup">
+                <div id="tables" class="tables" role="radiogroup" aria-label="台"></div>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="online" class="btn secondary" hidden>オンラインで遊ぶ</button>
@@ -101,6 +102,7 @@
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>ボールを弾いて、できるだけ高い<strong>得点</strong>を取ります。ボールは<strong>3個</strong>で、フリッパーの間に落ちると1個を失います。3個とも失うと終わりで、ハイスコアが記録されます。</p>
+            <p>台は<strong>基本・両わき・山がた</strong>の3つから選べます。両わきは、ターゲットが左右の壁ぎわに並びます。山がたは、まん中に山形の屋根があり、ターゲットは4つです。ハイスコアは台ごとです。</p>
             <div data-pic="drain"></div>
             <h3>打ち出しとフリッパー</h3>
             <p>ボールは右下の<strong>スプリング</strong>で打ち出します。待っているときに、画面のどこかを長押しします。</p>
@@ -113,7 +115,7 @@
             <p>バンパーとスリングショットは、当てると弾かれて点が入ります。</p>
             <div data-pic="bumper"></div>
             <div data-pic="sling"></div>
-            <p>上に並んだ5つのターゲットは、当てると倒れて点が入り、全部倒すとボーナスです。</p>
+            <p>ターゲット（基本の台では上に並んだ5つ）は、当てると倒れて点が入り、全部倒すとボーナスです。</p>
             <div data-pic="targets"></div>
             <h3>倍率</h3>
             <p>上の3つのレーンをボールが通ると、1つずつ印が付きます。3つそろうと<strong>倍率</strong>が上がり、あとの点が何倍にもなります。倍率は、ボールを失うと戻ります。</p>

@@ -12,14 +12,15 @@
  */
 
 import { TICKS_PER_SECOND, applyCommand, createGame, tick } from './game.js';
-import { FLIPPERS } from './table.js';
+import { FLIPPERS, TABLES, TABLE_IDS } from './table.js';
 
 export const RACE_MINUTES = [1, 2, 3];
 const SLACK_TICKS = 2 * TICKS_PER_SECOND;   // 制限時間のぶんの上に、時間のずれを受け入れる余り
 const CPU_STEP_TICKS = 6;
 
 export const raceSettingsOptions = [
-    { key: 'minutes', label: '時間', options: RACE_MINUTES.map(n => ({ value: n, label: `${n}分` })) }
+    { key: 'minutes', label: '時間', options: RACE_MINUTES.map(n => ({ value: n, label: `${n}分` })) },
+    { key: 'table', label: '台', options: TABLE_IDS.map(id => ({ value: id, label: TABLES[id].name })) }
 ];
 
 // 結果の短い文（帯と結果の窓）
@@ -156,17 +157,19 @@ const adapter = {
     maxLogChars: 16000,
 
     settings: {
-        defaults: () => ({ minutes: 2 }),
+        defaults: () => ({ minutes: 2, table: 'classic' }),
         validate(next) {
             const minutes = Number(next.minutes);
             if (!RACE_MINUTES.includes(minutes)) throw new Error(`時間は ${RACE_MINUTES.join('・')} 分から選んでください`);
-            return { minutes };
+            const table = next.table ?? 'classic';
+            if (!TABLE_IDS.includes(table)) throw new Error('台を選び直してください');
+            return { minutes, table };
         }
     },
 
     timeLimitMs: (settings) => settings.minutes * 60000,
 
-    create: ({ seed }) => createGame(seed),
+    create: ({ seed, settings }) => createGame(seed, settings?.table),
 
     logOf,
 
@@ -182,7 +185,7 @@ const adapter = {
         const entries = decodeLog(log);
         const last = entries.length ? entries[entries.length - 1].t : 0;
         if (last > maxTicks(settings)) throw new Error('記録が制限時間より長いです');
-        const game = createGame(seed);
+        const game = createGame(seed, settings.table);
         let next = 0;
         for (;;) {
             while (next < entries.length && entries[next].t <= game.tick) {

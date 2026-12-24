@@ -10,7 +10,7 @@
  */
 
 import { cos, hypot, sin } from './exact-math.js';
-import { BALL_R, BALL_START, BUMPERS, DRAIN_Y, FLIPPERS, SLINGS, TARGETS, WALLS } from './table.js';
+import { BALL_R, BALL_START, DRAIN_Y, FLIPPERS, SLINGS, TABLES, normalizeTable } from './table.js';
 
 export const DT = 1 / 120;
 export const SUBSTEPS = 4;
@@ -35,11 +35,13 @@ const TARGET_E = 0.4;
 
 const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
 
-export function createWorld() {
+export function createWorld(tableId) {
+    const def = TABLES[normalizeTable(tableId)];
     return {
+        def,            // 台（TABLES の1つ）
         ball: { x: BALL_START.x, y: BALL_START.y, vx: 0, vy: 0, held: true },
         flippers: FLIPPERS.map(f => ({ angle: f.rest, omega: 0 })),
-        targetsDown: TARGETS.map(() => false),
+        targetsDown: def.targets.map(() => false),
         still: 0,       // 何も押さずに、ほとんど動かない時間（秒）
         kicks: true,    // false なら、バンパー・スリングショットが弾く力を足さない（エネルギーの確かめ用）
         events: []      // この 1 刻みで起きたこと：{ type: 'bumper'|'sling'|'target'|'flipper'|'rescue', i, speed }
@@ -107,7 +109,7 @@ function collideAll(world) {
     const { ball } = world;
     const events = world.events;
 
-    for (const wall of WALLS) {
+    for (const wall of world.def.walls) {
         const hit = contact(ball, wall.a[0], wall.a[1], wall.b[0], wall.b[1], 0);
         if (!hit) continue;
         // 一方通行の板は、ボールの中心が「ぶつかる側」にあるときだけ当たる
@@ -128,7 +130,7 @@ function collideAll(world) {
         if (impact > 120) events.push({ type: 'flipper', i, speed: impact });
     });
 
-    BUMPERS.forEach((bumper, i) => {
+    world.def.bumpers.forEach((bumper, i) => {
         const dx = ball.x - bumper.x;
         const dy = ball.y - bumper.y;
         const reach = BALL_R + bumper.r;
@@ -152,7 +154,7 @@ function collideAll(world) {
         });
     });
 
-    TARGETS.forEach((target, i) => {
+    world.def.targets.forEach((target, i) => {
         if (world.targetsDown[i]) return;
         const hit = contact(ball, target.a[0], target.a[1], target.b[0], target.b[1], TARGET_R);
         if (!hit) return;

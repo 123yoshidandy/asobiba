@@ -12,7 +12,7 @@
 import { createRandom } from './random.js';
 import { hypot } from './exact-math.js';
 import { createWorld, DT, step } from './physics.js';
-import { BALLS, BALL_START, BUMPERS, LANES, MULT_MAX, PLUNGER, POINTS, SLINGS, TARGETS } from './table.js';
+import { BALLS, BALL_START, LANES, MULT_MAX, PLUNGER, POINTS, SLINGS, TARGETS, normalizeTable } from './table.js';
 
 export const TICKS_PER_SECOND = Math.round(1 / DT);
 export const CHARGE_TICKS = 90;      // スプリングを引ききるまで（0.75 秒）
@@ -21,8 +21,9 @@ export const LAUNCH_MAX = 1400;      // 引ききったとき
 
 export const emptyLanes = () => LANES.map(() => false);
 
-export function createGame(seed) {
+export function createGame(seed, table = 'classic') {
     return {
+        tableId: normalizeTable(table),
         seed: seed >>> 0,
         rand: createRandom(seed),
         tick: 0,
@@ -36,7 +37,7 @@ export function createGame(seed) {
         charging: false,
         chargeTicks: 0,
         controls: { left: false, right: false },
-        world: createWorld(),
+        world: createWorld(table),
         log: [],                    // 操作の記録：{ t, type, ... }
         stats: { bumper: 0, sling: 0, target: 0, bonus: 0, lanes: 0, launches: 0, rescues: 0, maxMultiplier: 1 },
         emit: null                  // できごとを知らせる関数（画面の側がつける。記録・再現には関係しない）
@@ -112,7 +113,7 @@ function handlePhysicsEvents(game) {
     for (const ev of game.world.events) {
         if (ev.type === 'bumper') {
             game.stats.bumper++;
-            addScore(game, BUMPERS[ev.i].points, 'bumper');
+            addScore(game, game.world.def.bumpers[ev.i].points, 'bumper');
             say(game, { type: 'bumper', i: ev.i, speed: ev.speed });
         } else if (ev.type === 'sling') {
             game.stats.sling++;
@@ -236,8 +237,8 @@ export function summary(game) {
  * 記録（log）から、同じ結果を作り直す
  * log のあと、操作がなくなっても、終わるまで（待っているボールは待ったまま止める）刻みを進める。maxTicks が上限
  */
-export function replay(seed, log, { maxTicks = TICKS_PER_SECOND * 60 * 30, emit = null } = {}) {
-    const game = createGame(seed);
+export function replay(seed, log, { maxTicks = TICKS_PER_SECOND * 60 * 30, emit = null, table = 'classic' } = {}) {
+    const game = createGame(seed, table);
     game.emit = emit;
     let next = 0;
     while (game.phase !== 'over' && game.tick < maxTicks) {

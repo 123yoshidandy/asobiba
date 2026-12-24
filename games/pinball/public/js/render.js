@@ -3,12 +3,13 @@
  *
  * drawTable(ctx, scene)：台の全体を描く（座標は table.js の W×H）。ゲーム画面も、遊び方の図も、この部品で描く
  * scene：{ ball: {x, y} | null, flippers: [角度, 角度], targetsDown: [boolean], lanes: [boolean], charge: 0〜1,
+ *          table（TABLES の1つ。省くと基本の台）,
  *          flash: { bumpers: [0〜1], slings: [0〜1], targets: [0〜1], lanes: [0〜1] }（光っている強さ。省ける）, multiplier }
  * 色だけで区別しない：バンパーは同心円と「点」の数字、ターゲットは縞（倒れると点線と ×）、
  * レーンは番号（通ると ✓ と塗り）、スリングショットは山形の模様、フリッパーは軸の白い点
  */
 
-import { BALL_R, BUMPERS, FLIPPERS, H, LANES, MULT_MAX, PLUNGER, SLINGS, TARGETS, W, WALLS } from './table.js';
+import { BALL_R, FLIPPERS, H, LANES, MULT_MAX, PLUNGER, SLINGS, TABLES, W } from './table.js';
 import { flipperSegment } from './physics.js';
 
 export const COLORS = {
@@ -57,13 +58,13 @@ function drawBackground(ctx) {
     ctx.fill();
 }
 
-function drawWalls(ctx) {
+function drawWalls(ctx, walls) {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     for (const pass of [{ width: 7, color: COLORS.wallEdge }, { width: 3, color: COLORS.wall }]) {
         ctx.strokeStyle = pass.color;
         ctx.lineWidth = pass.width;
-        for (const wall of WALLS) {
+        for (const wall of walls) {
             if (wall.side) ctx.setLineDash([6, 5]); // 一方通行の板は点線
             line(ctx, wall.a[0], wall.a[1], wall.b[0], wall.b[1]);
             ctx.setLineDash([]);
@@ -96,49 +97,65 @@ function drawLanes(ctx, lanes, flash) {
     });
 }
 
-function drawTargets(ctx, down, flash) {
-    TARGETS.forEach((target, i) => {
-        const [ax, ay] = target.a;
-        const [bx] = target.b;
-        if (down?.[i]) {
-            // 倒れたターゲット：点線の枠と ×
-            ctx.strokeStyle = COLORS.wall;
-            ctx.lineWidth = 1.5;
-            ctx.setLineDash([3, 3]);
-            ctx.strokeRect(ax, ay - 4, bx - ax, 8);
-            ctx.setLineDash([]);
-            ctx.beginPath();
-            ctx.moveTo((ax + bx) / 2 - 4, ay - 3);
-            ctx.lineTo((ax + bx) / 2 + 4, ay + 3);
-            ctx.moveTo((ax + bx) / 2 + 4, ay - 3);
-            ctx.lineTo((ax + bx) / 2 - 4, ay + 3);
-            ctx.stroke();
-            return;
+function drawTargets(ctx, targets, down, flash) {
+    targets.forEach((target, i) => {
+        let [ax, ay] = target.a;
+        let [bx] = target.b;
+        // 斜め・縦のターゲットは、左端を軸に回して、横向きと同じ絵を描く
+        const tilted = target.a[1] !== target.b[1];
+        if (tilted) {
+            const dx = target.b[0] - ax;
+            const dy = target.b[1] - ay;
+            ctx.save();
+            ctx.translate(ax, ay);
+            ctx.rotate(Math.atan2(dy, dx));
+            ax = 0;
+            ay = 0;
+            bx = Math.hypot(dx, dy);
         }
-        ctx.fillStyle = COLORS.accent;
-        ctx.beginPath();
-        ctx.roundRect(ax - 1, ay - 5, bx - ax + 2, 10, 4);
-        ctx.fill();
-        // 縞
-        ctx.save();
-        ctx.beginPath();
-        ctx.roundRect(ax - 1, ay - 5, bx - ax + 2, 10, 4);
-        ctx.clip();
-        ctx.strokeStyle = 'rgba(12, 26, 45, .55)';
-        ctx.lineWidth = 2.5;
-        for (let x = ax - 8; x < bx + 8; x += 7) line(ctx, x, ay + 6, x + 8, ay - 6);
-        ctx.restore();
-        const glow = flash?.targets?.[i] ?? 0;
-        if (glow > 0) {
-            ctx.strokeStyle = `rgba(255, 255, 255, ${glow})`;
-            ctx.lineWidth = 2;
-            ctx.strokeRect(ax - 3, ay - 7, bx - ax + 6, 14);
-        }
+        drawTarget(ctx, ax, ay, bx, down?.[i], flash?.targets?.[i] ?? 0);
+        if (tilted) ctx.restore();
     });
 }
 
-function drawBumpers(ctx, flash, reduceMotion) {
-    BUMPERS.forEach((bumper, i) => {
+function drawTarget(ctx, ax, ay, bx, down, glow) {
+    if (down) {
+        // 倒れたターゲット：点線の枠と ×
+        ctx.strokeStyle = COLORS.wall;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([3, 3]);
+        ctx.strokeRect(ax, ay - 4, bx - ax, 8);
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.moveTo((ax + bx) / 2 - 4, ay - 3);
+        ctx.lineTo((ax + bx) / 2 + 4, ay + 3);
+        ctx.moveTo((ax + bx) / 2 + 4, ay - 3);
+        ctx.lineTo((ax + bx) / 2 - 4, ay + 3);
+        ctx.stroke();
+        return;
+    }
+    ctx.fillStyle = COLORS.accent;
+    ctx.beginPath();
+    ctx.roundRect(ax - 1, ay - 5, bx - ax + 2, 10, 4);
+    ctx.fill();
+    // 縞
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(ax - 1, ay - 5, bx - ax + 2, 10, 4);
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(12, 26, 45, .55)';
+    ctx.lineWidth = 2.5;
+    for (let x = ax - 8; x < bx + 8; x += 7) line(ctx, x, ay + 6, x + 8, ay - 6);
+    ctx.restore();
+    if (glow > 0) {
+        ctx.strokeStyle = `rgba(255, 255, 255, ${glow})`;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(ax - 3, ay - 7, bx - ax + 6, 14);
+    }
+}
+
+function drawBumpers(ctx, bumpers, flash, reduceMotion) {
+    bumpers.forEach((bumper, i) => {
         const glow = flash?.bumpers?.[i] ?? 0;
         const grow = reduceMotion ? 1 : 1 + glow * 0.12; // 動きを減らす設定のときは、大きくならない
         const r = bumper.r * grow;
@@ -273,13 +290,14 @@ function drawMultiplier(ctx, multiplier) {
 }
 
 export function drawTable(ctx, scene = {}) {
+    const table = scene.table ?? TABLES.classic;
     drawBackground(ctx);
     drawMultiplier(ctx, scene.multiplier);
-    drawWalls(ctx);
+    drawWalls(ctx, table.walls);
     drawLanes(ctx, scene.lanes, scene.flash);
-    drawTargets(ctx, scene.targetsDown, scene.flash);
+    drawTargets(ctx, table.targets, scene.targetsDown, scene.flash);
     drawSlings(ctx, scene.flash);
-    drawBumpers(ctx, scene.flash, scene.reduceMotion);
+    drawBumpers(ctx, table.bumpers, scene.flash, scene.reduceMotion);
     drawPlunger(ctx, scene.charge ?? 0, scene.ball);
     drawFlippers(ctx, scene.flippers);
     if (scene.ball) drawBall(ctx, scene.ball.x, scene.ball.y);
@@ -304,6 +322,7 @@ export function isStill({ paused, phase, shake, flash }) {
 // 画面の状態（game）から、描く内容を作る
 export function sceneOf(game, flash, reduceMotion = false) {
     return {
+        table: game.world.def,
         ball: game.world.ball,
         flippers: game.world.flippers.map(f => f.angle),
         targetsDown: game.world.targetsDown,

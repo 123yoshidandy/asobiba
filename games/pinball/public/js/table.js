@@ -4,6 +4,7 @@
  * 座標は、台の左上を (0,0)、右を x、下を y とする（W×H）。単位は画面の点（ボールの半径が 8）
  *   - 上は半円のアーチ、左は壁、右は「打ち出しの通路」（x 360〜392）と仕切りで分ける
  *   - 下は左右の斜面からフリッパーへ。フリッパーの間に落ちると、ボールを1個失う
+ * 台は3つ（TABLES）。外の壁・通路・レーン・スリングショット・フリッパーは共通で、バンパー・ターゲット・中の壁が違う
  */
 
 export const W = 400;
@@ -85,3 +86,38 @@ export const FLIPPERS = [
 
 // 打ち出し直後のボール
 export const BALL_START = { x: PLUNGER.x, y: PLUNGER.restY };
+
+// ---- 選べる台 ----
+// classic：基本。side：ターゲットが左右の壁ぎわに縦に並ぶ。roof：まん中に山形の屋根と両わきの棚があり、ターゲットは山形に並ぶ
+const classic = { id: 'classic', name: '基本', walls: WALLS, bumpers: BUMPERS, targets: TARGETS, lanes: LANES };
+
+const bumper = (x, y) => ({ x, y, r: 19, points: POINTS.bumper });
+const segment = (ax, ay, bx, by) => ({ a: [ax, ay], b: [bx, by] });
+
+const side = {
+    ...classic,
+    id: 'side',
+    name: '両わき',
+    bumpers: [bumper(184, 170), bumper(118, 262), bumper(250, 262), bumper(184, 354)],
+    targets: [
+        segment(13, 282, 13, 310), segment(13, 326, 13, 354), segment(13, 370, 13, 398),
+        segment(355, 304, 355, 332), segment(355, 348, 355, 376)
+    ]
+};
+
+const roof = {
+    ...classic,
+    id: 'roof',
+    name: '山がた',
+    // 中の壁は、どれも下り坂（ボールが乗っても転がり落ちる）
+    walls: [...WALLS, segment(144, 322, 184, 292), segment(184, 292, 224, 322), segment(8, 318, 52, 350), segment(360, 318, 316, 350)],
+    bumpers: [bumper(104, 262), bumper(264, 262), bumper(184, 408)],
+    targets: [
+        segment(78, 206, 104, 190), segment(114, 184, 140, 168),
+        segment(228, 168, 254, 184), segment(264, 190, 290, 206)
+    ]
+};
+
+export const TABLES = { classic, side, roof };
+export const TABLE_IDS = Object.keys(TABLES);
+export const normalizeTable = (id) => (TABLE_IDS.includes(id) ? id : 'classic');
