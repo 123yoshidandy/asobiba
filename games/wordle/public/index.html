@@ -212,10 +212,21 @@
                 </div>
                 <div class="online-actions">
                     <button id="online-start" type="button" class="primary-button">開始</button>
-                    <button id="online-ready" type="button" class="primary-button">もう1回</button>
+                    <button id="online-ready" type="button" class="primary-button">もう一度</button>
                     <button id="online-back" type="button" class="secondary-button">ロビーへ</button>
                     <button id="online-leave" type="button" class="secondary-button">部屋を出る</button>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="leave-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="部屋を出る確認">
+        <div class="modal-content">
+            <p class="leave-title">対戦の途中で部屋を出ますか？</p>
+            <p class="rule-note">出ると、対戦は残った人だけで続きます。</p>
+            <div class="online-actions">
+                <button id="online-leave-no" type="button" class="secondary-button">このまま遊ぶ</button>
+                <button id="online-leave-yes" type="button" class="primary-button">出る</button>
             </div>
         </div>
     </div>
