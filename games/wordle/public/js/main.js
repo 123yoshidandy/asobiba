@@ -3,7 +3,7 @@
  * 判定は logic.js、部屋と通信は online.js が行う
  */
 
-import { BLANK, MAX_ROWS, PLAY_VARIANTS, baseKana, boardCount, boardWidth, cycleVariant, dailySeed, evaluateGuess, jstDate, maxRows, normalizeLetter, pickAnswers, shareText, strongerStatus, submitError, suggest, trimBlanks, usesBlank, variantResult } from './logic.js';
+import { BLANK, MAX_ROWS, PLAY_VARIANTS, answerText, baseKana, boardCount, boardWidth, cycleVariant, dailySeed, evaluateGuess, jstDate, maxRows, normalizeLetter, pickAnswers, shareText, strongerStatus, submitError, suggest, trimBlanks, usesBlank, variantResult } from './logic.js';
 import { resultMessage, setupOnline } from './online.js';
 import { music } from './music.js';
 import { recordResult } from './netplay/user-stats.js';
@@ -17,6 +17,8 @@ const VARIANT_STORAGE_KEY = 'wordle-variant'; // 遊び方（ふつう・毎日�
 const GAME_STORAGE_KEY = 'wordle-game'; // 1人プレイの途中経過（モード・遊び方・シード・入れた単語）。毎日の1問は別に持つ
 const DAILY_STORAGE_KEY = 'wordle-daily'; // 毎日の1問：その日に入れた単語（モードごと）。1日1回なので、日付が変わるまで残す
 const RESULT_DELAY_MS = 1500; // 最後の行をめくり終えてから結果を出すまで
+const CONFIRM_MS = 4000;        // 「やめて新しく？」が元に戻るまで
+const CONFIRM_GUARD_MS = 450;   // 続けざまの2回目の click を無視する間
 const FLIP_MS = 450; // 1マスをめくる時間（css/style.css の .flip と同じ）
 const FLIP_STAGGER_MS = 200; // となりのマスをめくり始めるまで
 
@@ -143,6 +145,7 @@ function loadGame() {
 // ===== 画面の切り替え =====
 
 function showScreen(name) {
+    disarm();
     state.screen = name;
     document.getElementById('screen-title').classList.toggle('hidden', name !== 'title');
     document.getElementById('screen-game').classList.toggle('hidden', name !== 'game');
@@ -155,6 +158,51 @@ function showScreen(name) {
 function showTitle() {
     showScreen('title');
     updateStartLabel();
+}
+
+// ===== 2回押し（遊びかけが消える操作） =====
+
+let armed = null;
+
+// needed のときは、2回押して初めて run する。1回目は arm() で見た目を変え、返った関数で戻す
+function confirmTwice(button, event, needed, arm, run) {
+    if (needed && armed?.button !== button) {
+        disarm();
+        armed = { button, restore: arm(), guardUntil: performance.now() + CONFIRM_GUARD_MS, timer: setTimeout(disarm, CONFIRM_MS) };
+        return;
+    }
+    if (needed && event.detail > 0 && performance.now() < armed.guardUntil) return;
+    disarm();
+    run();
+}
+
+function disarm() {
+    if (!armed) return;
+    clearTimeout(armed.timer);
+    armed.restore();
+    armed = null;
+}
+
+// 文のあるボタン（はじめる）
+function armStart(button) {
+    const text = button.textContent;
+    button.textContent = 'やめて新しく？';
+    return () => { button.textContent = text; };
+}
+
+// 絵だけのボタン（回る矢印）：色と読み上げの名前を変えて、短い知らせを出す
+function armNewGame(button) {
+    const { title } = button;
+    const label = 'もう一度押すと、やめて新しく始めます';
+    button.classList.add('armed');
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    showMessage(label);
+    return () => {
+        button.classList.remove('armed');
+        button.title = title;
+        button.setAttribute('aria-label', title);
+    };
 }
 
 // ===== 盤面 =====
@@ -202,6 +250,7 @@ function resetBoard() {
     state.currentRow = 0;
     state.currentCol = 0;
     state.gameOver = false;
+    updateAnswer();
 
     initializeBoard();
     updateCurrentRowFocus();
@@ -527,6 +576,7 @@ function checkGameEnd() {
     resultTimer = Motion.afterIdle(() => {
         resultTimer = null;
         if (seed !== state.seed || state.online) return; // 待つ間に新しいゲームが始まった
+        updateAnswer();
 
         if (result === 'win') {
             music.play('win');
@@ -566,7 +616,16 @@ function replayWords(words) {
         state.words.push(word);
     });
     if (variantResult(state.variant, state.words, state.secrets)) state.gameOver = true;
+    updateAnswer();
     setTimeout(updateCurrentRowFocus, 800);
+}
+
+// 決着した1人プレイは、盤の上に正解を出し続ける（決着前は DOM にも入れない）
+function updateAnswer() {
+    const text = state.gameOver && !state.online ? answerText(state.variant, state.words, state.secrets) : '';
+    const element = document.getElementById('answer');
+    element.textContent = text;
+    element.classList.toggle('hidden', !text);
 }
 
 // 新しいゲームを開始（ページを開いたときは、開始の案内を出さない）
@@ -596,6 +655,7 @@ function startDaily(announce) {
     updateResultButton();
     if (state.gameOver) {
         showMessage('今日の1問は挑戦済みです');
+        openResult();
     } else if (announce) {
         showMessage(words.length > 0 ? '続きから再開します' : '今日の1問です');
     }
@@ -642,6 +702,7 @@ function currentShareText() {
 }
 
 function openResult() {
+    document.getElementById('result-answer').textContent = answerText(state.variant, state.words, state.secrets); // 共有の文には入れない
     document.getElementById('share-text').textContent = currentShareText();
     document.getElementById('result-modal').classList.remove('hidden');
 }
@@ -709,6 +770,7 @@ function updateStartLabel() {
 function setupModeToggle() {
     document.querySelectorAll('.mode-button[data-mode]').forEach(button => {
         button.addEventListener('click', () => {
+            disarm();
             state.mode = button.dataset.mode;
             saveMode(state.mode);
             applyMode();
@@ -716,6 +778,7 @@ function setupModeToggle() {
     });
     document.querySelectorAll('.mode-button[data-variant]').forEach(button => {
         button.addEventListener('click', () => {
+            disarm();
             state.variant = button.dataset.variant;
             saveVariant(state.variant);
             applyMode();
@@ -725,9 +788,14 @@ function setupModeToggle() {
 
 // タイトル画面のボタン
 function setupTitle() {
-    document.getElementById('start').addEventListener('click', () => {
-        startNewGame(false);
-        showScreen('game');
+    const start = document.getElementById('start');
+    start.addEventListener('click', event => {
+        // 途中の対局があるときは2回押し。毎日の1問は別に保存するので、途中の対局は消えない
+        const losing = state.variant !== 'daily' && Boolean(loadGame());
+        confirmTwice(start, event, losing, () => armStart(start), () => {
+            startNewGame(false);
+            showScreen('game');
+        });
     });
     document.getElementById('resume').addEventListener('click', () => {
         if (!resumeGame()) startNewGame(false);
@@ -931,7 +999,10 @@ function setupModal(modalId, closeId, ...openButtonIds) {
     const modal = document.getElementById(modalId);
     const close = () => modal.classList.add('hidden');
     openButtonIds.forEach(id => {
-        document.getElementById(id).addEventListener('click', () => modal.classList.remove('hidden'));
+        document.getElementById(id).addEventListener('click', () => {
+            disarm();
+            modal.classList.remove('hidden');
+        });
     });
     document.getElementById(closeId).addEventListener('click', close);
     modal.addEventListener('click', (e) => {
@@ -945,13 +1016,19 @@ function setupModal(modalId, closeId, ...openButtonIds) {
 // document 全体の touchmove は止めない（passive でない touchmove があると、スクロールの始まりが遅れるため）
 preventZoom();
 
-document.getElementById('new-game').addEventListener('click', startNewGame);
+const newGameButton = document.getElementById('new-game');
+newGameButton.addEventListener('click', event => {
+    // 1行以上決定していて決着していなければ2回押し（毎日の1問は、入れた行が残る）
+    const losing = state.variant !== 'daily' && !state.gameOver && state.words.length > 0;
+    confirmTwice(newGameButton, event, losing, () => armNewGame(newGameButton), () => startNewGame(true));
+});
 document.getElementById('hint').addEventListener('click', showHint);
 // ヘッドレス Chrome での確認に使う
 window.__app = { state, online };
 setupKeyboard();
 setupModeToggle();
 setupTitle();
+document.getElementById('online-button').addEventListener('click', disarm);
 setupModal('info-modal', 'close-info', 'open-help-title', 'open-help-game');
 renderHelpPictures(document.getElementById('info-modal'));
 setupModal('player-modal', 'player-close');
