@@ -219,6 +219,13 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .redeal-note b { color: var(--text); font-size: 16px; margin: 0 2px; }
 .slot.recommended { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold), 0 0 12px 2px rgba(242, 193, 78, .7); }
 
+/* 行き詰まりの間の知らせ（場の下に置き、札は隠さない） */
+.stuck-bar { display: flex; flex: none; flex-direction: column; align-items: center; gap: 6px; padding: 6px 8px 4px; }
+.stuck-bar[hidden] { display: none; }
+.stuck-bar p { margin: 0; font-size: 14px; font-weight: 800; color: var(--gold); text-align: center; }
+.stuck-buttons { display: flex; justify-content: center; gap: 10px; width: 100%; }
+.stuck-buttons .btn { flex: 1 1 0; min-width: 0; max-width: 170px; height: 40px; padding: 0 8px; font-size: 14px; }
+
 .actions { display: flex; justify-content: center; gap: 6px; flex: none; padding: 6px 8px 8px; }
 .action {
     display: flex;

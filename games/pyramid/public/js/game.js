@@ -193,8 +193,18 @@ export function legalCommands(game) {
     return commands;
 }
 
+// 山札とめくった札を何周めくっても、取れる組がない（K もない）。ピラミッドが変わらないので、この先も取れない
+function noRemovalLeft(game) {
+    const exposed = [];
+    for (let i = 0; i < SLOTS; i++) if (isExposed(game, i)) exposed.push(valueOf(game.pyramid[i]));
+    const values = new Set(exposed);
+    if (exposed.some(value => value === TARGET || values.has(TARGET - value))) return false;
+    return [...game.stock, ...game.waste].every(card => valueOf(card) !== TARGET && !values.has(TARGET - valueOf(card)));
+}
+
 // 動かせる手がない（上がっていないのに、取れる札も、めくれる札もない）
-export const isStuck = (game) => !game.won && legalCommands(game).length === 0;
+// めくり直しが無制限のときは、何周めくっても取れる組が出ないと分かれば行き詰まりにする
+export const isStuck = (game) => !game.won && (legalCommands(game).length === 0 || (redealLimit(game.redeals) === Infinity && noRemovalLeft(game)));
 
 // 取った数（ピラミッドの残りの札の数の逆）
 export const removedCount = (game) => game.pyramid.filter(card => card < 0).length;
