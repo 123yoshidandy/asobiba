@@ -312,3 +312,9 @@ dialog h2:focus-visible { outline: none; }
 #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { order: -1; box-sizing: border-box; flex: 0 0 auto; align-self: center; justify-self: center; grid-column: 1 / -1; width: 328px; max-width: 100%; min-height: 44px; }
 #screen-title :has(> :is(#resume, #resume-button, #continue):is(.primary, .btn-primary):not([hidden], .hidden)) > :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn, #start-round) { flex: 1 1 auto; align-self: auto; justify-self: stretch; grid-column: auto; width: auto; }
 @media (max-height: 500px) { #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { width: 200px; } }
+
+/* 引き分けが近いことの知らせ：案内と2行にして、案内の高さの中に収める（盤は動かない） */
+.guide .msg .main, .guide .msg .warn { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 15px; }
+.guide .msg .main { font-size: 13px; }
+.guide .msg .warn { font-size: 12px; color: var(--gold-light); }
+@media (orientation: landscape) and (max-height: 520px) { .guide .msg .main, .guide .msg .warn { white-space: normal; } }
