@@ -137,6 +137,12 @@ class LocalGameController {
         }, CPU_MOVE_MS);
     }
 
+    // 「もう一度」の設定：今の対局と同じ人・相手・強さ・席の順
+    rematchSetup() {
+        const { players, options } = this.game.persist();
+        return { players, options: { ...options, startedAt: Date.now() } };
+    }
+
     save() {
         saveSlot.save(this.game);
     }

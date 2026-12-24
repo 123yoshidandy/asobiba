@@ -184,6 +184,12 @@ class UI {
         this.startGame({ players, options: { startedAt: Date.now() } });
     }
 
+    // 「もう一度」は、終わった対局と同じ人数・相手・強さ・先後で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!this.controller) return this.newGame();
+        this.startGame(this.controller.rematchSetup());
+    }
+
     stopGame() {
         this.review.reset();
         this.controller?.stop();
@@ -226,7 +232,7 @@ class UI {
                 this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
                 return;
             }
-            this.newGame();
+            this.playAgain();
         });
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#result-board').addEventListener('click', () => $('#result').close());
