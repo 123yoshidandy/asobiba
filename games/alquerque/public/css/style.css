@@ -150,6 +150,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .player.active .name { color: var(--gold-light); }
 .player.thinking { animation: think 1.2s ease-in-out infinite; }
 .player.won { box-shadow: inset 0 0 0 2px var(--gold-light); background: rgba(240, 198, 74, .26); }
+/* 終局のあとは両側に ‹ › が出るので、欄の中を詰める */
+.rv-row:has(.rv-btn:not([hidden])) .player { gap: 4px; padding-left: 4px; padding-right: 4px; }
+.rv-row:has(.rv-btn:not([hidden])) .player .piece-art { width: 22px; height: 22px; }
 @keyframes think { 50% { background: rgba(240, 198, 74, .06); } }
 .status { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; min-height: 1.5em; text-align: center; font-size: 14px; font-weight: 700; color: var(--gold-light); line-height: 1.5; }
 /* 盤の置き場：SVG が置き場いっぱいに、縦横比を保って収まる */
