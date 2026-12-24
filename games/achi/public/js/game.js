@@ -127,6 +127,11 @@ export default class Game {
         this.endTurn(seat, color);
     }
 
+    // 同じ局面を数えるときの値（盤と手番の席）
+    positionKey(seat = this.current) {
+        return `${this.board.join('')}|${seat}`;
+    }
+
     // 番を終える：3つ並んだか・相手が動かせないか・同じ局面が3回目かを調べて、相手の番にする
     endTurn(seat, color) {
         const foe = 1 - seat;
@@ -139,7 +144,7 @@ export default class Game {
         this.phase = phaseOf(this.board);
         this.current = foe;
         if (this.phase === 'move' && !moveList(this.board, this.seatColor(foe)).length) return this.finish(seat, 'blocked');
-        const key = `${this.board.join('')}|${foe}`;
+        const key = this.positionKey(foe);
         const count = (this.seen.get(key) ?? 0) + 1;
         this.seen.set(key, count);
         if (count >= 3) return this.finish(null, 'repeat');
