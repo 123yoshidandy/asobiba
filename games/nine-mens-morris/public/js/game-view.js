@@ -5,6 +5,10 @@
 
 import { inMill } from './rules.js';
 
+import { MAX_QUIET } from './game.js';
+
+const DRAW_WARN_LEFT = 10; // 手数の上限まで残りこれだけになったら知らせる
+
 export function createGameView(game, seat, { since = 0 } = {}) {
     const over = game.isOver();
     const myTurn = !over && seat !== null && seat !== undefined && game.current === seat;
@@ -29,6 +33,9 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         mills: game.mills(),
         inMill: game.board.map((s, pt) => (s ? inMill(game.board, pt) : false)),
         myTurn,
+        // 引き分けの予告に使う。今の局面が出た回数と、引き分けまでの残りの手の数（取る駒を選ぶ途中は、番が終わっていないので数えない）
+        repeat: game.mustRemove ? 0 : game.seen.get(game.positionKey()) ?? 0,
+        drawLeft: game.phase === 'move' && !game.mustRemove ? MAX_QUIET - game.quiet : null,
         lastMove: game.lastMove ? { ...game.lastMove } : null,
         winner: game.winner,
         reason: game.reason,
@@ -37,4 +44,13 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         logCount: (game.logDropped || 0) + game.logs.length,
         events: game.events.map(e => structuredClone(e))
     };
+}
+
+// 引き分けが近いことの知らせ（なければ空。repeat などのないビューでは出さない）
+export function drawNotice(view) {
+    if (view.over) return '';
+    const again = view.repeat >= 2;
+    const left = view.drawLeft <= DRAW_WARN_LEFT ? view.drawLeft : null; // null・undefined は出さない
+    if (typeof left !== 'number') return again ? '同じ局面が2回目（もう1回で引き分け）' : '';
+    return again ? `同じ局面2回目・取らずあと${left}手で引き分け` : `取りがなければ、あと${left}手で引き分け`;
 }
