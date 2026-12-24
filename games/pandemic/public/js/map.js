@@ -71,6 +71,17 @@ function labelOf(c) {
     return `<text class="m-label" x="${c.x + dx}" y="${c.y + dy}" text-anchor="${anchor}">${c.name}</text>`;
 }
 
+// 色だけに頼らない印（青は四角、黄は丸、黒はひし形、赤は三角）。中心 (x, y)、半径 r
+function colorMark(color, x, y, r) {
+    const d = [
+        `M${x - r * 0.8} ${y - r * 0.8}h${r * 1.6}v${r * 1.6}h${-r * 1.6}z`,
+        `M${x - r} ${y}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0z`,
+        `M${x} ${y - r * 1.2}l${r * 1.2} ${r * 1.2}l${-r * 1.2} ${r * 1.2}l${-r * 1.2} ${-r * 1.2}z`,
+        `M${x} ${y - r * 1.1}l${r * 1.15} ${r * 2}h${-r * 2.3}z`
+    ][color];
+    return `<path class="m-mark c${color}" d="${d}" />`;
+}
+
 function stationIcon(x, y) {
     return `<path class="m-station" d="M${x - 7} ${y + 6}V${y - 1}L${x} ${y - 8}L${x + 7} ${y - 1}V${y + 6}Z" />`;
 }
@@ -84,7 +95,10 @@ function cubesOf(c, cubes) {
     const pos = LABEL_POS[c.en] === 'up' ? 'down' : 'up';
     const y = pos === 'up' ? c.y - 21 : c.y + 12;
     const w = list.length * size + (list.length - 1) * gap;
-    return '<g class="m-cubes">' + list.map((color, i) => `<rect class="m-cube c${color}" x="${c.x - w / 2 + i * (size + gap)}" y="${y}" width="${size}" height="${size}" rx="1.5" />`).join('') + '</g>';
+    return '<g class="m-cubes">' + list.map((color, i) => {
+        const x = c.x - w / 2 + i * (size + gap);
+        return `<rect class="m-cube c${color}" x="${x}" y="${y}" width="${size}" height="${size}" rx="1.5" />${colorMark(color, x + size / 2, y + size / 2, 2.4)}`;
+    }).join('') + '</g>';
 }
 
 function pawnShape(x, y, role, extra = '') {
@@ -125,7 +139,7 @@ export function mapSvg(view, opts = {}) {
             [p.id === view.current ? 'current' : '', p.id === opts.mover ? 'mover' : ''].join(' '))}</g>`);
         return `<g class="${cls.join(' ')}" data-city="${c.id}">`
             + `<circle class="m-ring" cx="${c.x}" cy="${c.y}" r="14" />`
-            + `<circle class="m-dot c${c.color}" cx="${c.x}" cy="${c.y}" r="8" />`
+            + `<circle class="m-dot c${c.color}" cx="${c.x}" cy="${c.y}" r="8" />${colorMark(c.color, c.x, c.y, 3.4)}`
             + (recent.has(c.id) ? `<circle class="m-recent ${recent.get(c.id)}" cx="${c.x}" cy="${c.y}" r="18" />` : '')
             + (view.stations.includes(c.id) ? stationIcon(c.x - 15, c.y - 3) : '')
             + labelOf(c)
@@ -141,7 +155,7 @@ export function mapSvg(view, opts = {}) {
 // タイトル用の小さな地図（都市とつながりだけ）
 export function miniMapSvg() {
     STATIC ??= staticLayer();
-    const dots = CITIES.map(c => `<circle class="m-dot c${c.color}" cx="${c.x}" cy="${c.y}" r="7" />`).join('');
+    const dots = CITIES.map(c => `<circle class="m-dot c${c.color}" cx="${c.x}" cy="${c.y}" r="7" />${colorMark(c.color, c.x, c.y, 3)}`).join('');
     const { x, y, w, h } = VIEW_BOX;
     return `<svg class="map-svg mini" viewBox="${x} ${y} ${w} ${h}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${STATIC}${dots}</svg>`;
 }

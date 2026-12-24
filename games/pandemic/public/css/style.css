@@ -445,3 +445,17 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .hud-tr .icon-btn::after { content: ''; position: absolute; inset: -4px -2.5px; }
 .deck-btn { position: relative; }
 .deck-btn::after { content: ''; position: absolute; inset: -5px 0; }
+
+/* 色だけに頼らない印：青は四角、黄は丸、黒はひし形、赤は三角 */
+.m-mark { fill: #fff; opacity: .75; pointer-events: none; }
+.m-mark.c1 { fill: #3a2c00; }
+.c0 { --mk: inset(12%); }
+.c1 { --mk: circle(42%); }
+.c2 { --mk: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.c3 { --mk: polygon(50% 4%, 100% 92%, 0 92%); }
+.cube, .dot { position: relative; }
+.cube::after, .dot::after { content: ''; position: absolute; inset: 2px; clip-path: var(--mk); background: rgba(255, 255, 255, .85); pointer-events: none; }
+.cube.c1::after, .dot.c1::after { background: rgba(58, 44, 0, .8); }
+.card:is(.c0, .c1, .c2, .c3)::before { content: ''; flex: none; width: 7px; height: 7px; margin-right: 3px; clip-path: var(--mk); background: currentColor; opacity: .7; }
+.vial { position: relative; }
+.vial::after { content: ''; position: absolute; left: 1px; top: 1px; width: 6px; height: 6px; clip-path: var(--mk); background: currentColor; opacity: .75; pointer-events: none; }
