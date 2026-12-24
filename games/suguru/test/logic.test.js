@@ -187,3 +187,27 @@ describe('まちがいの一言', () => {
         expect(errorReason({ size: 4, blocks: [0, 0, 0, 1, 0, 1, 1, 1, 2, 2, 2, 1, 3, 3, 3, 3], givens: Array(16).fill(0) }, { values: Array.from({ length: 16 }, (_, i) => ({"0":1,"2":1})[i] ?? 0) })).toBe('同じブロックに、同じ数字があります');
     });
 });
+
+describe('ヒントの理由のマス', () => {
+    it('ブロックで1マスだけのとき、ほかの空きマスをふさいでいる数字も光らせる', () => {
+        let checked = 0;
+        for (const difficulty of ['normal', 'hard']) {
+            for (let seed = 1; seed <= 4; seed++) {
+                const puzzle = suguru.generate(seed, difficulty);
+                const geo = geometry(puzzle);
+                let state = suguru.initialState(puzzle);
+                for (let i = 0; i < 100 && !suguru.check(puzzle, state).solved; i++) {
+                    for (const found of singleDeductions(puzzle, state.values).filter(f => f.rule === 'hidden')) {
+                        const others = geo.cells[puzzle.blocks[found.cell]].filter(c => c !== found.cell && !state.values[c]);
+                        for (const cell of others) {
+                            expect(geo.around[cell].some(j => state.values[j] === found.value && found.from.includes(j))).toBe(true);
+                            checked++;
+                        }
+                    }
+                    state = suguru.applyInput(puzzle, state, suguru.hint(puzzle, state).input);
+                }
+            }
+        }
+        expect(checked).toBeGreaterThan(0);
+    });
+});

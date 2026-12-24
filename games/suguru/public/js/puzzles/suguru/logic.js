@@ -202,7 +202,10 @@ export function singleDeductions(puzzle, values) {
             if (cells.some(i => values[i] === v)) continue;
             const spots = cells.filter(i => !values[i] && (cand[i] & (1 << (v - 1))));
             if (spots.length === 1 && !found.some(f => f.cell === spots[0])) {
-                found.push({ rule: 'hidden', cell: spots[0], value: v, from: cells.filter(i => i !== spots[0]), cap: cells.length });
+                const others = cells.filter(i => i !== spots[0]);
+                // 理由に使うマス：同じブロックのほかのマスと、そこをふさいでいる、まわりの v（ブロックの外）
+                const blockers = others.filter(i => !values[i]).flatMap(i => geo.around[i].filter(j => values[j] === v));
+                found.push({ rule: 'hidden', cell: spots[0], value: v, from: [...new Set([...others, ...blockers])], cap: cells.length });
             }
         }
     }
