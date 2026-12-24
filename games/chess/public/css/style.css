@@ -394,3 +394,6 @@ dialog h2:focus-visible { outline: none; }
 /* 薄い文字を読めるようにする */
 .cell.light .coord { color: #6b4a2a; }
 .cell.dark .coord { color: #2a1805; }
+
+/* 黒い駒は暗い帯に沈むので、明るい縁を付ける。取った黒い駒は白（席0）の帯に、黒の王の印は席1の帯に出る */
+.side[data-seat="0"] .cap, .side[data-seat="1"] .who { filter: drop-shadow(0 0 1px #ecdab9) drop-shadow(0 0 1px #ecdab9); }
