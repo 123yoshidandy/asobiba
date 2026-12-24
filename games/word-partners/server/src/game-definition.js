@@ -53,5 +53,7 @@ export default {
         progress: (game) => game.commands.length
     },
 
+    // 協力なので、抜けた席は CPU の相棒が続ける
+    leaveEffect: 'cpu',
     onPlayerGone: cpuTakesOver()
 };
