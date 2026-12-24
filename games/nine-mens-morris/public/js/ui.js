@@ -435,10 +435,12 @@ class UI {
             // オンラインでは、自分の欄がどれか分かるようにする（観戦は you が null）
             const mine = Boolean(this.controller?.isOnline) && view.you === seat;
             const name = named ? `<span class="name">${mine ? 'あなた・' : ''}${escapeHtml(this.nameOf(seat))}</span>` : '';
+            // 終局のあとは、見返しの ‹ › が並んで欄が狭い。左の数は盤と手持ちの合計なので、片方だけを出す
+            const stock = !this.view.over ? `盤 ${view.on[seat]}・手持ち ${view.hands[seat]}` : view.hands[seat] ? `手持ち ${view.hands[seat]}` : `盤 ${view.on[seat]}`;
             const fly = view.flying[seat] ? '<span class="fly-badge">飛べる</span>' : '';
             return `<div class="player ${active ? 'active' : ''} ${thinking ? 'thinking' : ''} ${won ? 'won' : ''}" data-seat="${seat}">
                 ${stoneSvg(colorOf(seat, view.firstSeat))}<span class="count">${view.totals[seat]}</span>
-                <span class="detail"><span class="stock">盤 ${view.on[seat]}・手持ち ${view.hands[seat]}</span>${name}${fly}</span></div>`;
+                <span class="detail"><span class="stock">${stock}</span>${name}${fly}</span></div>`;
         }).join('');
     }
 
