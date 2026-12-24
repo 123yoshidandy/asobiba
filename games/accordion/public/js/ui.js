@@ -634,11 +634,12 @@ export default class UI {
         this.session.hints++;
         this.persist();
         music.play('select');
+        const retry = game.commands.length ? '1手戻すか、新しいゲームを始めてください' : '新しいゲームを始めてください';
         if (hint.kind === 'dead') {
-            const back = hint.undo ? `${hint.undo}手 戻すと、上がれる局面に戻ります` : '1手戻すか、新しいゲームを始めてください';
+            const back = hint.undo ? `${hint.undo}手 戻すと、上がれる局面に戻ります` : retry;
             return this.toast(`ここからは上がれません。${back}`, 4200);
         }
-        if (!hint.command) return this.toast('動かせる手がありません。1手戻すか、新しいゲームを始めてください', 4200);
+        if (!hint.command) return this.toast(`動かせる手がありません。${retry}`, 4200);
         this.mark(this.cardEls[topOf(game.piles[hint.command.from])]);
         this.mark(this.cardEls[topOf(game.piles[hint.command.to])]);
         this.toast(`${commandText(game, hint.command)}${hint.kind === 'guess' ? '（上がれるかは分かりません）' : ''}`);
