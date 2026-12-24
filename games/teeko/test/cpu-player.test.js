@@ -53,10 +53,10 @@ describe('読みの部品', () => {
 });
 
 describe('勝てる手・負けない手', () => {
-    it('1手で勝てるなら、どの強さでも勝つ手を指す', () => {
+    it('1手で勝てるなら、ふつう・つよいは勝つ手を指す（やさしいは、ときどき見逃す）', () => {
         const game = setPosition(newGame([true, false]), { a5: 1, b5: 1, c5: 1, d4: 1, a1: 2, e1: 2, c1: 2, e3: 2 });
         const view = createGameView(game, 0);
-        CPU_LEVELS.forEach(level => {
+        ['normal', 'strong'].forEach(level => {
             for (let ply = 0; ply < 6; ply++) {
                 const v = { ...view, ply: ply * 5 };
                 expect(decide(v, level), `${level} ${ply}`).toEqual({ type: 'move', from: ptOf('d4'), to: ptOf('d5') });
@@ -67,7 +67,7 @@ describe('勝てる手・負けない手', () => {
     it('置く段階でも、勝てる手があれば置く', () => {
         const game = setPosition(newGame([true, false]), { c3: 1, d3: 1, c2: 1, a1: 2, e1: 2, e5: 2 }, { hand: [1, 1] });
         const view = createGameView(game, 0);
-        CPU_LEVELS.forEach(level => expect(decide(view, level)).toEqual({ type: 'place', pt: ptOf('d2') }));
+        ['normal', 'strong'].forEach(level => expect(decide(view, level)).toEqual({ type: 'place', pt: ptOf('d2') }));
     });
 
     it('相手の勝ちを止める手を指す（ふつう・つよい）', () => {
