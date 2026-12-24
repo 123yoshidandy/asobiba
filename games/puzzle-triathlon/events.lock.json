@@ -1,7 +1,7 @@
 {
   "sudoku": {
     "examples.js": "8d421eb4df046ddf1af283fa96c2c55398243e4c5c614e697bf79f27aee25d09",
-    "index.js": "5e6ec90b0de3ed0b2c027d908d133c3c50dd753fe8caf93c272d4c4965e9f33f",
+    "index.js": "910c64da9115221dcf2fe430cf6ac3a0f4513cb7f4f343aac61af63462c499fa",
     "logic.js": "dfa88849e6b5bd28a7a5522d43fce3cf20d37de745f6b02c73c1dbb1191e0664",
     "render.js": "4f55b7d4b24c88cd504a60c05d1c3c9abc18f15406ef56a6da6978f3f8367566"
   },
