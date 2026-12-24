@@ -38,7 +38,10 @@
                 <div class="row"><span class="row-label">人数</span>
                     <div class="segment" id="count" role="radiogroup" aria-label="人数"></div>
                 </div>
-                <div class="row"><span class="row-label">ハンド数</span>
+                <div class="row"><span class="row-label">勝ち残り</span>
+                    <div class="segment" id="knockout" role="radiogroup" aria-label="勝ち残り戦の参加料が上がる間隔"></div>
+                </div>
+                <div class="row" id="hands-row"><span class="row-label">ハンド数</span>
                     <div class="segment" id="hands" role="radiogroup" aria-label="ハンド数"></div>
                 </div>
                 <div class="row"><span class="row-label">CPU</span>
@@ -151,6 +154,8 @@
             <h3>終わり</h3>
             <p>決めたハンド数が終わるか、1人以外のチップがなくなったら終わりです。チップがなくなった人は脱落します。チップがいちばん多い人の勝ちです。</p>
             <div data-pic="end"></div>
+            <h3 data-tab="勝ち残り">勝ち残り戦</h3>
+            <p>ハンド数を決めず、<strong>1人だけがチップを持つまで</strong>続けます。参加料（ブラインド）は、選んだ間隔（3・5・10ハンドごと）で上がり、100/200 より先も上がり続けます。自分（オンラインでは人の全員）が脱落したら、そこで終わり、チップがいちばん多い人の勝ちです。</p>
             <h3 data-tab="変化">変わった遊び方</h3>
             <p>始める前に、2つを別々に選べます。</p>
             <p><strong>手札4枚</strong>：手札を4枚配ります。役は、<strong>手札からちょうど2枚</strong>と、<strong>場からちょうど3枚</strong>で作ります。手札にスペードが1枚だけでは、場にスペードが4枚あってもフラッシュになりません。</p>

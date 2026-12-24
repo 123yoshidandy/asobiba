@@ -7,7 +7,7 @@
  * ほかの人の席は、自分の次の席から順に、上に並べる
  */
 
-import { MIN_PLAYERS, MAX_PLAYERS, HANDS_CHOICES, DEFAULT_HANDS, READY_MS, STREET_NAMES, normalizeHands, splitResult, endNote, variantText, handRules } from './game.js';
+import { MIN_PLAYERS, MAX_PLAYERS, HANDS_CHOICES, DEFAULT_HANDS, READY_MS, STREET_NAMES, normalizeHands, KNOCKOUT_CHOICES, splitResult, endNote, variantText, handRules } from './game.js';
 import { LEVELS, normalizeLevel, advise } from './cpu-player.js';
 import { estimateEquity, evaluateHand, describeHand, holeText } from './hand.js';
 import { createRandom } from './random.js';
@@ -34,14 +34,16 @@ const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const clampCount = (value) => Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, Math.round(Number(value)) || 4));
 const round5 = (x) => Math.round(x / 5) * 5;
+// 勝ち残り戦の間隔（0 はしない）
+const normalizeKnockout = (value) => (KNOCKOUT_CHOICES.includes(Number(value)) ? Number(value) : 0);
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
-        return { level: normalizeLevel(saved.level), count: clampCount(saved.count ?? 4), hands: normalizeHands(saved.hands), odds: saved.odds !== 'off', four: saved.four === true, short: saved.short === true };
+        return { level: normalizeLevel(saved.level), count: clampCount(saved.count ?? 4), hands: normalizeHands(saved.hands), odds: saved.odds !== 'off', four: saved.four === true, short: saved.short === true, knockout: normalizeKnockout(saved.knockout) };
     } catch {
-        return { level: 'normal', count: 4, hands: DEFAULT_HANDS, odds: true, four: false, short: false };
+        return { level: 'normal', count: 4, hands: DEFAULT_HANDS, odds: true, four: false, short: false, knockout: 0 };
     }
 }
 
@@ -93,6 +95,7 @@ export default class UI {
             maxPlayers: MAX_PLAYERS,
             settings: [
                 { key: 'hands', label: 'ハンド数', options: HANDS_CHOICES.map(n => ({ value: String(n), label: `${n}回` })) },
+                { key: 'knockout', label: '勝ち残り戦（上がる間隔）', options: [{ value: 'off', label: 'しない' }, ...KNOCKOUT_CHOICES.map(n => ({ value: String(n), label: `${n}回` }))] },
                 { key: 'holeCards', label: '手札', options: [{ value: '2', label: '2枚' }, { value: '4', label: '4枚' }] },
                 { key: 'deck', label: '山札', options: [{ value: 'full', label: '52枚' }, { value: 'short', label: '短い36枚' }] },
                 { key: 'cpuLevel', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) }
@@ -193,8 +196,8 @@ export default class UI {
         saveStartSettings(START_KEY, this.settings);
         const cpus = CPU_NAMES.slice(0, this.settings.count - 1).map(name => ({ name, isCPU: true }));
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...cpus];
-        const { hands, level, four, short } = this.settings;
-        this.startGame({ players, options: { hands, ...(four ? { holeCards: 4 } : {}), ...(short ? { shortDeck: true } : {}) }, level });
+        const { hands, level, four, short, knockout } = this.settings;
+        this.startGame({ players, options: { hands, ...(four ? { holeCards: 4 } : {}), ...(short ? { shortDeck: true } : {}), ...(knockout ? { knockout } : {}) }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -233,6 +236,7 @@ export default class UI {
         choose('#level', 'level', normalizeLevel);
         choose('#count', 'count', clampCount);
         choose('#hands', 'hands', normalizeHands);
+        choose('#knockout', 'knockout', normalizeKnockout);
         choose('#odds', 'odds', (v) => v === 'on');
         $('#variants').addEventListener('click', (event) => {
             const key = event.target.closest('button[data-variant]')?.dataset.variant;
@@ -335,6 +339,8 @@ export default class UI {
         const counts = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => [MIN_PLAYERS + i, `${MIN_PLAYERS + i}人`]);
         segment('#count', counts, this.settings.count);
         segment('#hands', HANDS_CHOICES.map(n => [n, `${n}回`]), this.settings.hands);
+        segment('#knockout', [[0, 'しない'], ...KNOCKOUT_CHOICES.map(n => [n, `${n}回毎`])], this.settings.knockout);
+        $('#hands-row').hidden = Boolean(this.settings.knockout); // 勝ち残り戦は、ハンド数を決めない
         segment('#level', Object.entries(LEVELS), this.settings.level);
         segment('#odds', [['on', 'あり'], ['off', 'なし']], this.settings.odds ? 'on' : 'off');
         $('#variants').innerHTML = [['four', '手札4枚'], ['short', '短い山札']].map(([key, label]) =>
@@ -643,7 +649,7 @@ export default class UI {
     render() {
         if (!this.display) return;
         const d = this.display;
-        $('#mode-info').innerHTML = `<span>第${d.handNo}/${d.maxHands}ハンド</span><small>${variantText(d) || 'ブラインド'} ${d.blinds.sb}/${d.blinds.bb}</small>`;
+        $('#mode-info').innerHTML = `<span>第${d.handNo}${d.knockout ? '' : `/${d.maxHands}`}ハンド</span><small>${variantText(d) || (d.knockout ? '勝ち残り' : 'ブラインド')} ${d.blinds.sb}/${d.blinds.bb}</small>`;
         this.renderSeats();
         this.renderTable();
         this.renderMe();
