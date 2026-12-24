@@ -6,6 +6,7 @@
  * 隠す情報があるのは霧の遊び方だけ（game-view.js が席ごとに除く）。白（先手）の席は create に渡される firstSeat（毎回ランダム）で決まる。待った（1手戻す）は、ローカルの対戦だけにする
  * 引き分けの提案と投了は操作として受ける（投了は手番でなくてもできる）
  * 駒落ち（ロビーの設定 handicap と giver）：giver がホストなら白（席0）、相手なら黒（席1）の駒を外す
+ * ポーンの大軍（ロビーの設定 army）：大軍を持つ人が白。random は、ほかの対局と同じくくじで決まる
  *
  * 持ち時間（ロビーの設定 clock）：時刻はサーバーが決める
  * - 手番が始まった時刻（turnStartedAt。サーバーの時刻）を記録と一緒に保存し、操作が届いた時刻との差を、その手にかかった時間にする
@@ -22,6 +23,7 @@ import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
 const GIVERS = ['host', 'guest'];   // 駒を落とす側
 const SWITCHES = ['off', 'on'];
+const ARMIES = ['random', 'host', 'guest'];   // ポーンの大軍（白）を持つ側
 // 一緒にできない組み合わせは、あとから選んだほうを残して、ぶつかるものを外す
 function combinedRules(patch, current) {
     const next = {
@@ -46,10 +48,15 @@ const isHandicap = (value) => value === 'none' || Object.hasOwn(HANDICAPS, value
 // ロビーで決める持ち時間（CLOCK_PRESETS の名前。既定はなし）と遊び方（VARIANTS の名前。既定はふつう）、駒落ち（HANDICAPS の名前。既定は平手）・駒を落とす側
 const level = levelSettings(normalizeLevel, {
     base: {
-        defaults: () => ({ clock: 'none', variant: 'standard', goal: 'standard', fog: 'off', drops: 'off', handicap: 'none', giver: 'host' }),
+        defaults: () => ({ clock: 'none', variant: 'standard', goal: 'standard', fog: 'off', drops: 'off', handicap: 'none', giver: 'host', army: 'random' }),
         validate: (patch, current) => {
             let variant = Object.hasOwn(VARIANTS, patch?.variant) ? patch.variant : current?.variant ?? 'standard';
-            const rules = combinedRules(patch, current);
+            let rules = combinedRules(patch, current);
+            // ポーンの大軍と、一緒にできないものは、あとから選んだほうを残す
+            if (variant === 'horde' && ruleConflict({ variant, goal: rules.goal, fog: rules.fog === 'on', drops: rules.drops === 'on', handicap: rules.handicap })) {
+                if (patch?.variant === 'horde' && current?.variant !== 'horde') rules = { goal: 'standard', fog: 'off', drops: 'off', handicap: 'none' };
+                else variant = 'standard';
+            }
             // 小さい盤と「王を中央へ」は、あとから選んだほうを残す
             if (ruleConflict({ goal: rules.goal, variant })) {
                 if (patch?.goal === 'hill') variant = 'standard';
@@ -59,6 +66,7 @@ const level = levelSettings(normalizeLevel, {
                 clock: Object.hasOwn(CLOCK_PRESETS, patch?.clock) ? patch.clock : current?.clock ?? 'none',
                 variant,
                 giver: GIVERS.includes(patch?.giver) ? patch.giver : current?.giver ?? 'host',
+                army: ARMIES.includes(patch?.army) ? patch.army : current?.army ?? 'random',
                 ...rules
             };
         }
@@ -87,8 +95,9 @@ export default {
             ...(settings?.fog === 'on' ? { fog: true } : {}),
             ...(settings?.drops === 'on' ? { drops: true } : {})
         };
-        // 駒落ちは、落とす側の決め方（ホストなら白の席0）を優先する
-        const game = new Game(level.players(players, settings), { ...(clock ? { clock } : {}), ...variant, ...handicap, ...rules, ...(firstSeat === 1 ? { whiteSeat: 1 } : {}) });
+        // 駒落ちは、落とす側の決め方（ホストなら白の席0）を優先する。大軍（白）を持つ側を決めたら、その人が白
+        const army = settings?.variant === 'horde' && GIVERS.includes(settings.army) ? GIVERS.indexOf(settings.army) : firstSeat;
+        const game = new Game(level.players(players, settings), { ...(clock ? { clock } : {}), ...variant, ...handicap, ...rules, ...(army === 1 ? { whiteSeat: 1 } : {}) });
         game.turnStartedAt = now ?? 0;
         return game;
     },
