@@ -9,7 +9,7 @@
   },
   "portal": {
     "variants": [
-      "3枚そろえる",
+      "3枚そろえる", "4枚そろえる",
       "札の入れ替え"
     ],
     "playingCards": true,

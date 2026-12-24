@@ -17,6 +17,9 @@
  * - 同じ数字の3枚をめくると取れる。違う数字が出た時点で（2枚目でも）、伏せて次の人の番
  * - 各数字は3枚（♠♥♦）。枚数の設定 24・40・52・54 は、24（A〜8）・30（A〜10）・39（A〜K）・39 枚になる
  *
+ * 「4枚そろえ」（quad）
+ * - 同じ数字の4枚（4つのマーク）をめくると取れる。違う数字が出た時点で伏せる。ジョーカーは入らない（54枚は52枚になる）
+ *
  * 「入れ替え」（swap）
  * - 3手ごとに、伏せた札2枚の場所が入れ替わる。どこが入れ替わったかは全員に見せる（中身は見せない）
  *
@@ -51,7 +54,8 @@ export const normalizeCount = (count) => (COUNTS.includes(Number(count)) ? Numbe
 export const TRIPLE_COUNTS = { 24: 24, 40: 30, 52: 39, 54: 39 };
 
 // 枚数ごとの山。24枚は A〜6、40枚は A〜10、52枚は全部、54枚はジョーカー2枚を足す
-export function deckFor(count, triple = false) {
+export function deckFor(count, triple = false, quad = false) {
+    if (quad) return deckFor(count === 54 ? 52 : count);
     if (triple) {
         const ranks = RANKS.slice(0, TRIPLE_COUNTS[count] / 3);
         return ranks.flatMap(rank => SUITS.slice(0, 3).map(suit => rank + suit));
@@ -62,19 +66,20 @@ export function deckFor(count, triple = false) {
 }
 
 export default class Game {
-    // players: [{ name, isCPU }]、options: { seed, count, triple, swap }（triple・swap がない古い保存は、2枚ずつ・入れ替えなし）
+    // players: [{ name, isCPU }]、options: { seed, count, triple, quad, swap }（どれもない古い保存は、2枚ずつ・入れ替えなし）
     constructor(players, options = {}) {
         if (!Array.isArray(players) || players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) {
             throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         }
         const seed = (options.seed ?? createSeed()) >>> 0;
         const count = normalizeCount(options.count);
-        const triple = !!options.triple;
+        const quad = !!options.quad;
+        const triple = !quad && !!options.triple;
         const swap = !!options.swap;
-        this.options = { seed, count, ...(triple && { triple }), ...(swap && { swap }) };
-        this.size = triple ? 3 : 2;  // そろえる枚数
+        this.options = { seed, count, ...(triple && { triple }), ...(quad && { quad }), ...(swap && { swap }) };
+        this.size = quad ? 4 : triple ? 3 : 2;  // そろえる枚数
         const random = createRandom(seed);
-        this.cards = shuffle(deckFor(count, triple), random); // 伏せた札の中身（ビューには出さない）
+        this.cards = shuffle(deckFor(count, triple, quad), random); // 伏せた札の中身（ビューには出さない）
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU,
             pairs: 0, cards: []
