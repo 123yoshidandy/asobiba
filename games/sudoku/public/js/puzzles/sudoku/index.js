@@ -2,6 +2,7 @@
  * 数独
  * 問題・状態・入力の形は logic.js の先頭。理屈だけで解ける問題だけを作るので、解は1つで、ヒントも理屈で決まるマスを示せる
  * やさしいは 6×6（2×3 のブロック）、ふつうとむずかしいは 9×9
+ * 対角線・ジグソーの盤は、シードで決まる（logic.js。画面の選びは variant-picker.js）
  */
 
 import { generate, countSolutions, geometry, filledGrid, candidatesOf, findPlacement, findHidden, nextElimination, applyStep, digitsOf, bitCount, SPECS } from './logic.js';
@@ -20,7 +21,8 @@ function solutionGrid(puzzle) {
     return solutionCache.get(key);
 }
 
-const validPuzzle = (puzzle) => Number.isInteger(puzzle?.size) && Array.isArray(puzzle.givens) && puzzle.givens.length === puzzle.size * puzzle.size;
+const validPuzzle = (puzzle) => Number.isInteger(puzzle?.size) && Array.isArray(puzzle.givens) && puzzle.givens.length === puzzle.size * puzzle.size
+    && (puzzle.variant !== 'jigsaw' || (Array.isArray(puzzle.regions) && puzzle.regions.length === puzzle.givens.length));
 const validState = (puzzle, state) => {
     const n = puzzle.size * puzzle.size;
     return Array.isArray(state?.values) && state.values.length === n && Array.isArray(state.notes) && state.notes.length === n
@@ -29,7 +31,9 @@ const validState = (puzzle, state) => {
 };
 
 const cellName = (puzzle, cell) => `上から${Math.floor(cell / puzzle.size) + 1}行目・左から${(cell % puzzle.size) + 1}列目`;
-const unitName = (unit) => (unit.kind === 'row' ? `上から${unit.index + 1}行目` : unit.kind === 'col' ? `左から${unit.index + 1}列目` : 'このブロック');
+const unitName = (puzzle, unit) => (unit.kind === 'row' ? `上から${unit.index + 1}行目` : unit.kind === 'col' ? `左から${unit.index + 1}列目`
+    : unit.kind === 'diag' ? `${unit.index ? '右上から左下' : '左上から右下'}の対角線` : puzzle.variant === 'jigsaw' ? 'この組' : 'このブロック');
+const blockName = (puzzle) => (puzzle.variant === 'jigsaw' ? '組' : puzzle.variant === 'diagonal' ? 'ブロック・対角線' : 'ブロック');
 const sizeLabel = (difficulty) => `${SPECS[difficulty].size}×${SPECS[difficulty].size}`;
 
 // 人が見つけやすい順：ブロックの「ここだけ」→ 行・列の「ここだけ」→ マスに入る数字が1つだけ
@@ -37,7 +41,9 @@ const easiest = (geo, grid, cand) => findHidden(geo, grid, cand) ?? findPlacemen
 
 // しぼり方の根拠のブロックは、数字の入るマスのブロックとは限らないので、場所で呼ぶ
 const placeName = (puzzle, unit) => {
-    if (unit.kind !== 'box') return unitName(unit);
+    if (unit.kind !== 'box') return unitName(puzzle, unit);
+    // 形の違う組は、組の中の左上のマスで呼ぶ
+    if (puzzle.variant === 'jigsaw') return `${cellName(puzzle, unit.cells[0])}をふくむ組`;
     const perRow = puzzle.size / puzzle.boxWidth;
     const rows = puzzle.size / puzzle.boxHeight;
     const row = (rows === 2 ? ['上', '下'] : ['上', '中', '下'])[Math.floor(unit.index / perRow)];
@@ -57,7 +63,7 @@ function stepText(puzzle, step) {
 }
 
 // 候補をしぼって決まるマス：{ cell, value, how, steps（要るしぼり方だけ） }（なければ null）
-function narrowed(geo, grid) {
+function narrowed(puzzle, geo, grid) {
     const cand = candidatesOf(geo, grid);
     const steps = [];
     let found = null;
@@ -78,7 +84,7 @@ function narrowed(geo, grid) {
         if (!(left[found.cell] & (1 << found.value))) return null;
         if (bitCount(left[found.cell]) === 1) return { steps: applied, how: `入る数字が ${found.value} だけ` };
         const unit = geo.units.find(u => u.cells.includes(found.cell) && u.cells.filter(c => !grid[c] && (left[c] & (1 << found.value))).length === 1);
-        return unit ? { steps: applied, how: `${unitName(unit)}で ${found.value} が入るのはここだけ` } : null;
+        return unit ? { steps: applied, how: `${unitName(puzzle, unit)}で ${found.value} が入るのはここだけ` } : null;
     };
     let needed = steps;
     for (let i = needed.length - 1; i >= 0; i--) {
@@ -93,7 +99,8 @@ const sudoku = {
     name: '数独',
     rules: [
         'あいているマスに数字を入れましょう。9×9 なら 1〜9、6×6 なら 1〜6 を使います。',
-        'どの行（よこ）・列（たて）・太線で囲んだブロックにも、同じ数字が1つずつ入ります。'
+        'どの行（よこ）・列（たて）・太線で囲んだブロックにも、同じ数字が1つずつ入ります。',
+        'タイトル画面の「盤」で選べます。対角線：色の付いた2本の対角線にも、同じ数字が1つずつ入ります。ジグソー：ブロックの代わりに、太線で囲んだ形の違う組（9×9 は9マス、6×6 は6マス）に1つずつ入ります。'
     ],
     controls: 'マスを押して選び、下の数字のボタンで入れます。「メモ」にすると、候補の数字を小さく書いておけます。「候補を書く」で、メモのないマスに候補をまとめて書けます。「消す」で選んだマスを消します。',
     controlsShort: 'マスを選び、下の数字で入れる',
@@ -182,9 +189,9 @@ const sudoku = {
         // cells は、数字の入るマスが先で、続けて根拠のマス
         const show = (cell, value, message, basis = []) => ({ input: { type: 'set', cell, value }, cells: [cell, ...new Set(basis.filter(c => c !== cell))], message });
         const step = easiest(geo, grid, cand);
-        if (step?.kind === 'naked') return show(step.cell, step.value, `このマスに入るのは ${step.value} だけです（同じ行・列・ブロックにない数字）`);
-        if (step) return show(step.cell, step.value, `${unitName(step.unit)}で ${step.value} が入るのは、このマスだけです`, step.unit.cells);
-        const next = narrowed(geo, grid);
+        if (step?.kind === 'naked') return show(step.cell, step.value, `このマスに入るのは ${step.value} だけです（同じ行・列・${blockName(puzzle)}にない数字）`);
+        if (step) return show(step.cell, step.value, `${unitName(puzzle, step.unit)}で ${step.value} が入るのは、このマスだけです`, step.unit.cells);
+        const next = narrowed(puzzle, geo, grid);
         if (next) {
             const texts = next.steps.slice(0, 2).map(x => stepText(puzzle, x)).join('。');
             const more = next.steps.length > 2 ? '。ほかの所も同じようにしぼると' : '。すると';

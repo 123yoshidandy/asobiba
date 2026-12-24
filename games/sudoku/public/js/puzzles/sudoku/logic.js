@@ -5,9 +5,20 @@
  * 状態：{ values: [0|1..size …], notes: [ビット …] }（values は書いた数字で、最初からある数字のマスは 0 のまま。notes はメモの数字（1 << 数字））
  * 入力：{ type: 'set', cell, value }（数字を書く。value 0 で消す。どちらもそのマスのメモは消える）
  *       { type: 'note', cell, value }（メモの数字を付け外しする。数字を書いたマスには付けない）
+ *
+ * 盤の種類（ふつうの問題には項目を付けない）
+ *   variant: 'diagonal'（対角線）：2本の対角線にも、同じ数字が1つずつ
+ *   variant: 'jigsaw'（ジグソー）：ブロックの代わりに、形の違う組。regions はマスごとの組の番号（0〜size-1）
+ * どの種類を作るかはシードで決まる（variantSeed）。2^40 より小さいシードは、ふつうの問題
  */
 
-import { createRandom, shuffle } from '../../random.js';
+import { createRandom, shuffle, randomInt } from '../../random.js';
+
+export const VARIANTS = ['standard', 'diagonal', 'jigsaw'];
+// シードの置き場：ふだんの乱数のシード（2^32 未満）とは重ならない所。乱数に使うのは下の32ビットだけ
+const VARIANT_BASE = { diagonal: 2 ** 40, jigsaw: 2 ** 41 };
+export const variantSeed = (variant, seed) => (VARIANT_BASE[variant] ?? 0) + (seed >>> 0);
+export const variantOfSeed = (seed) => (seed >= VARIANT_BASE.jigsaw ? 'jigsaw' : seed >= VARIANT_BASE.diagonal ? 'diagonal' : 'standard');
 
 // 難しさごとの大きさと作り方（level 1：一つに決まるマスを探すだけで解ける。level 2：候補をしぼる理屈も使う）
 export const SPECS = {
@@ -29,33 +40,41 @@ export const digitsOf = (mask) => {
 };
 const lowestDigit = (mask) => 31 - Math.clz32(mask & -mask);
 
-// ---------- 盤の形（行・列・ブロック） ----------
+// ---------- 盤の形（行・列・ブロック・対角線） ----------
 
 const geometryCache = new Map();
 export function geometry(puzzle) {
-    const { size, boxWidth, boxHeight } = puzzle;
-    const key = `${size}:${boxWidth}:${boxHeight}`;
+    const { size, boxWidth, boxHeight, variant, regions } = puzzle;
+    const key = `${size}:${boxWidth}:${boxHeight}:${variant ?? ''}:${regions ? regions.join('') : ''}`;
     if (geometryCache.has(key)) return geometryCache.get(key);
     const n = size * size;
-    const units = []; // { kind: 'row'|'col'|'box', index, cells }
+    const units = []; // { kind: 'row'|'col'|'box'|'diag', index, cells }（ジグソーの組も 'box'）
     for (let r = 0; r < size; r++) units.push({ kind: 'row', index: r, cells: Array.from({ length: size }, (_, c) => r * size + c) });
     for (let c = 0; c < size; c++) units.push({ kind: 'col', index: c, cells: Array.from({ length: size }, (_, r) => r * size + c) });
-    const boxesPerRow = size / boxWidth;
+    const boxOf = regions
+        ? (cell) => regions[cell]
+        : (cell) => Math.floor(Math.floor(cell / size) / boxHeight) * (size / boxWidth) + Math.floor((cell % size) / boxWidth);
     for (let b = 0; b < size; b++) {
-        const top = Math.floor(b / boxesPerRow) * boxHeight;
-        const left = (b % boxesPerRow) * boxWidth;
         const cells = [];
-        for (let r = 0; r < boxHeight; r++) for (let c = 0; c < boxWidth; c++) cells.push((top + r) * size + left + c);
+        for (let i = 0; i < n; i++) if (boxOf(i) === b) cells.push(i);
         units.push({ kind: 'box', index: b, cells });
     }
-    const boxOf = (cell) => Math.floor(Math.floor(cell / size) / boxHeight) * boxesPerRow + Math.floor((cell % size) / boxWidth);
-    const unitsOf = Array.from({ length: n }, (_, i) => [Math.floor(i / size), size + (i % size), 2 * size + boxOf(i)]);
+    if (variant === 'diagonal') {
+        units.push({ kind: 'diag', index: 0, cells: Array.from({ length: size }, (_, i) => i * size + i) });
+        units.push({ kind: 'diag', index: 1, cells: Array.from({ length: size }, (_, i) => i * size + size - 1 - i) });
+    }
+    const unitsOf = Array.from({ length: n }, (_, i) => {
+        const list = [Math.floor(i / size), size + (i % size), 2 * size + boxOf(i)];
+        for (let u = 3 * size; u < units.length; u++) if (units[u].cells.includes(i)) list.push(u);
+        return list;
+    });
     const peers = Array.from({ length: n }, (_, i) => {
         const set = new Set();
         unitsOf[i].forEach(u => units[u].cells.forEach(cell => { if (cell !== i) set.add(cell); }));
         return [...set];
     });
     const geo = { size, n, full: ((1 << (size + 1)) - 2), units, unitsOf, peers, boxOf };
+    if (geometryCache.size > 40) geometryCache.delete(geometryCache.keys().next().value);
     geometryCache.set(key, geo);
     return geo;
 }
@@ -70,18 +89,18 @@ export function countSolutions(puzzle, limit = 2, grid = puzzle.givens) {
     const geo = geometry(puzzle);
     const { size, n, full } = geo;
     const cells = grid.slice();
-    const rowMask = new Int32Array(size);
-    const colMask = new Int32Array(size);
-    const boxMask = new Int32Array(size);
+    const used = new Int32Array(geo.units.length); // まとまりごとの、使った数字
+    const usedAt = (i) => {
+        let mask = 0;
+        for (const u of geo.unitsOf[i]) mask |= used[u];
+        return mask;
+    };
     for (let i = 0; i < n; i++) {
         const d = cells[i];
         if (!d) continue;
-        const [r, c, b] = geo.unitsOf[i];
         const bit = bitOf(d);
-        if ((rowMask[r] | colMask[c - size] | boxMask[b - 2 * size]) & bit) return { count: 0, grid: null };
-        rowMask[r] |= bit;
-        colMask[c - size] |= bit;
-        boxMask[b - 2 * size] |= bit;
+        if (usedAt(i) & bit) return { count: 0, grid: null };
+        for (const u of geo.unitsOf[i]) used[u] |= bit;
     }
     let count = 0;
     let first = null;
@@ -92,8 +111,7 @@ export function countSolutions(puzzle, limit = 2, grid = puzzle.givens) {
         let bestCount = size + 1;
         for (let i = 0; i < n; i++) {
             if (cells[i]) continue;
-            const [r, c, b] = geo.unitsOf[i];
-            const mask = full & ~(rowMask[r] | colMask[c - size] | boxMask[b - 2 * size]);
+            const mask = full & ~usedAt(i);
             const k = bitCount(mask);
             if (k < bestCount) {
                 best = i;
@@ -107,18 +125,13 @@ export function countSolutions(puzzle, limit = 2, grid = puzzle.givens) {
             if (!first) first = cells.slice();
             return count >= limit;
         }
-        const [r, c, b] = geo.unitsOf[best];
         for (let mask = bestMask; mask; mask &= mask - 1) {
             const d = lowestDigit(mask);
             const bit = bitOf(d);
             cells[best] = d;
-            rowMask[r] |= bit;
-            colMask[c - size] |= bit;
-            boxMask[b - 2 * size] |= bit;
+            for (const u of geo.unitsOf[best]) used[u] |= bit;
             const stop = search();
-            rowMask[r] &= ~bit;
-            colMask[c - size] &= ~bit;
-            boxMask[b - 2 * size] &= ~bit;
+            for (const u of geo.unitsOf[best]) used[u] &= ~bit;
             cells[best] = 0;
             if (stop) return true;
         }
@@ -281,7 +294,7 @@ export function nextElimination(geo, grid, cand) {
 }
 
 // まとまりの中で、その数字が入るマスが1つだけの所を、kinds の順に探す
-export function findHidden(geo, grid, cand, kinds = ['box', 'row', 'col']) {
+export function findHidden(geo, grid, cand, kinds = ['box', 'row', 'col', 'diag']) {
     for (const kind of kinds) {
         for (const unit of geo.units) {
             if (unit.kind !== kind) continue;
@@ -337,27 +350,112 @@ function fullGrid(puzzle, random) {
 }
 
 // 埋まった盤から、点対称の組で数字を抜いていく。抜いても理屈で解ける間だけ抜く（解は1つのまま）
+function dig(base, spec, givens, random) {
+    const n = givens.length;
+    let count = n;
+    const order = shuffle(Array.from({ length: Math.ceil(n / 2) }, (_, i) => i), random);
+    for (const cell of order) {
+        const mirror = n - 1 - cell;
+        const removing = cell === mirror ? 1 : 2;
+        if (count - removing < spec.minGivens) continue;
+        const saved = [givens[cell], givens[mirror]];
+        givens[cell] = 0;
+        givens[mirror] = 0;
+        if (solvableByLogic({ ...base, givens }, spec.level, givens)) count -= removing;
+        else [givens[cell], givens[mirror]] = saved;
+    }
+    return { ...base, givens };
+}
+
+// ---------- 対角線・ジグソー ----------
+
+// 組の形：四角いブロックから始めて、となり合う2つの組がマスを1つずつ交換する（どちらの組もつながったままのときだけ）
+function jigsawRegions({ size, boxWidth, boxHeight }, random) {
+    const n = size * size;
+    const regions = Array.from({ length: n }, (_, i) => Math.floor(Math.floor(i / size) / boxHeight) * (size / boxWidth) + Math.floor((i % size) / boxWidth));
+    const around = (i) => [i - size, i + size, i % size ? i - 1 : -1, i % size < size - 1 ? i + 1 : -1].filter(j => j >= 0 && j < n);
+    const connected = (region) => {
+        const seen = new Set([regions.indexOf(region)]);
+        for (const cell of seen) for (const next of around(cell)) if (regions[next] === region) seen.add(next);
+        return seen.size === size;
+    };
+    for (let step = 0, swaps = 0; step < 3000 && swaps < size * 8; step++) {
+        const a = randomInt(random, n);
+        const from = regions[a];
+        const others = around(a).filter(j => regions[j] !== from);
+        if (!others.length) continue;
+        const to = regions[others[randomInt(random, others.length)]];
+        const back = [];
+        for (let j = 0; j < n; j++) if (regions[j] === to && around(j).some(k => k !== a && regions[k] === from)) back.push(j);
+        if (!back.length) continue;
+        const b = back[randomInt(random, back.length)];
+        regions[a] = to;
+        regions[b] = from;
+        if (connected(from) && connected(to)) swaps++;
+        else {
+            regions[a] = from;
+            regions[b] = to;
+        }
+    }
+    return regions;
+}
+
+// 対角線・ジグソーの埋まった盤。候補の少ないマスから埋め、節の数が limit を超えたらあきらめる（null）
+function limitedGrid(puzzle, random, limit = 3000) {
+    const geo = geometry(puzzle);
+    const grid = new Array(geo.n).fill(0);
+    let nodes = 0;
+    const fill = () => {
+        if (++nodes > limit) return false;
+        let best = -1;
+        let bestMask = 0;
+        let bestCount = geo.size + 1;
+        for (let i = 0; i < geo.n && bestCount > 1; i++) {
+            if (grid[i]) continue;
+            let used = 0;
+            for (const p of geo.peers[i]) if (grid[p]) used |= bitOf(grid[p]);
+            const mask = geo.full & ~used;
+            const count = bitCount(mask);
+            if (count < bestCount) [best, bestMask, bestCount] = [i, mask, count];
+        }
+        if (best < 0) return true;
+        for (const d of shuffle(digitsOf(bestMask), random)) {
+            grid[best] = d;
+            if (fill()) return true;
+            grid[best] = 0;
+        }
+        return false;
+    };
+    return fill() ? grid : null;
+}
+
+const VARIANT_GRIDS = 500; // 盤を作り直す回数の上限（ふつうは数回で作れる）
+const VARIANT_DIGS = 8;    // むずかしい問題になるまで抜き直す回数の上限
+
+function generateVariant(variant, spec, random) {
+    const shape = { size: spec.size, boxWidth: spec.boxWidth, boxHeight: spec.boxHeight };
+    let puzzle = null;
+    let digs = 0;
+    for (let attempt = 0; attempt < VARIANT_GRIDS && digs < VARIANT_DIGS; attempt++) {
+        const base = { ...shape, variant, ...(variant === 'jigsaw' ? { regions: jigsawRegions(shape, random) } : {}) };
+        const full = limitedGrid(base, random);
+        if (!full) continue;
+        digs++;
+        puzzle = dig(base, spec, full, random);
+        if (!spec.needsLevel2 || !solvableByLogic(puzzle, 1)) break;
+    }
+    return puzzle;
+}
+
 export function generate(seed, difficulty = 'normal') {
     const spec = SPECS[difficulty] ?? SPECS.normal;
     const random = createRandom(seed);
+    const variant = variantOfSeed(seed);
+    if (variant !== 'standard') return generateVariant(variant, spec, random);
     const base = { size: spec.size, boxWidth: spec.boxWidth, boxHeight: spec.boxHeight };
-    const n = spec.size * spec.size;
     let puzzle = null;
     for (let attempt = 0; attempt < 60; attempt++) {
-        const givens = fullGrid(base, random);
-        let count = n;
-        const order = shuffle(Array.from({ length: Math.ceil(n / 2) }, (_, i) => i), random);
-        for (const cell of order) {
-            const mirror = n - 1 - cell;
-            const removing = cell === mirror ? 1 : 2;
-            if (count - removing < spec.minGivens) continue;
-            const saved = [givens[cell], givens[mirror]];
-            givens[cell] = 0;
-            givens[mirror] = 0;
-            if (solvableByLogic({ ...base, givens }, spec.level, givens)) count -= removing;
-            else [givens[cell], givens[mirror]] = saved;
-        }
-        puzzle = { ...base, givens };
+        puzzle = dig(base, spec, fullGrid(base, random), random);
         // むずかしいは、一つに決まるマスを探すだけでは解けない問題にする
         if (!spec.needsLevel2 || !solvableByLogic(puzzle, 1)) break;
     }

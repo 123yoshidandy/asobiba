@@ -13,6 +13,7 @@ const CSS = `
 .sdk svg { display: block; touch-action: none; cursor: pointer; }
 .sdk .bg { fill: var(--cell-bg); }
 .sdk .cell { fill: transparent; }
+.sdk .cell.diag { fill: color-mix(in srgb, var(--line) 40%, transparent); }
 .sdk .cell.peer { fill: var(--clue-band); }
 .sdk .cell.same { fill: var(--accent-soft); }
 .sdk .cell.selected { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 3; }
@@ -44,7 +45,7 @@ const PAD_ROW = 44;
 
 export function render(container, puzzle, initial, { onInput = () => {}, readOnly = false } = {}) {
     injectStyle('sudoku', CSS);
-    const { size, boxWidth, boxHeight, givens } = puzzle;
+    const { size, givens } = puzzle;
     const geo = geometry(puzzle);
     const n = size * size;
     const noteCols = Math.ceil(Math.sqrt(size));
@@ -64,14 +65,24 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     // 動かない部分：背景・マス（選択やヒントの色）・罫線
     board.append(svg('rect', { class: 'bg', x: 0, y: 0, width: size, height: size }));
     const cellRects = Array.from({ length: n }, (_, i) => {
-        const rect = svg('rect', { class: 'cell', x: i % size, y: Math.floor(i / size), width: 1, height: 1, 'vector-effect': 'non-scaling-stroke', 'data-cell': i });
+        const onDiagonal = geo.unitsOf[i].some(u => geo.units[u].kind === 'diag');
+        const rect = svg('rect', { class: onDiagonal ? 'cell diag' : 'cell', x: i % size, y: Math.floor(i / size), width: 1, height: 1, 'vector-effect': 'non-scaling-stroke', 'data-cell': i });
         board.append(rect);
         return rect;
     });
+    // 罫線はマスの境ごとに引く（違う組の境は太線。ジグソーの組は形がまちまち）
+    const thick = [];
     for (let k = 1; k < size; k++) {
-        board.append(svg('line', { class: k % boxWidth ? 'thin' : 'thick', x1: k, y1: 0, x2: k, y2: size, 'vector-effect': 'non-scaling-stroke' }));
-        board.append(svg('line', { class: k % boxHeight ? 'thin' : 'thick', x1: 0, y1: k, x2: size, y2: k, 'vector-effect': 'non-scaling-stroke' }));
+        for (let j = 0; j < size; j++) {
+            for (const [a, b, at] of [[j * size + k - 1, j * size + k, { x1: k, y1: j, x2: k, y2: j + 1 }], [(k - 1) * size + j, k * size + j, { x1: j, y1: k, x2: j + 1, y2: k }]]) {
+                const edge = geo.boxOf(a) !== geo.boxOf(b);
+                const line = svg('line', { class: edge ? 'thick' : 'thin', ...at, 'vector-effect': 'non-scaling-stroke' });
+                if (edge) thick.push(line);
+                else board.append(line);
+            }
+        }
     }
+    board.append(...thick);
     board.append(svg('rect', { class: 'frame', x: 0, y: 0, width: size, height: size, 'vector-effect': 'non-scaling-stroke' }));
     const textLayer = svg('g');
     board.append(textLayer);
