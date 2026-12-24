@@ -36,9 +36,9 @@ describe('3列', () => {
     });
 
     it('部屋の設定で3列になる。設定のない古い部屋は1列', () => {
-        expect(definition.settings.defaults()).toEqual({ level: 'normal', triple: false, inOrder: false });
-        expect(definition.settings.validate({ triple: true }, { level: 'easy' })).toEqual({ level: 'easy', triple: true, inOrder: false });
-        expect(definition.settings.validate({ level: 'strong' }, { level: 'easy' })).toEqual({ level: 'strong', triple: false, inOrder: false });
+        expect(definition.settings.defaults()).toEqual({ level: 'normal', triple: false, inOrder: false, handoff: false });
+        expect(definition.settings.validate({ triple: true }, { level: 'easy' })).toEqual({ level: 'easy', triple: true, inOrder: false, handoff: false });
+        expect(definition.settings.validate({ level: 'strong' }, { level: 'easy' })).toEqual({ level: 'strong', triple: false, inOrder: false, handoff: false });
         const game = definition.create({ players: players(2), random: () => 0.5, settings: { level: 'easy', triple: true } });
         expect(game.columns).toBe(3);
         expect(definition.restore(JSON.parse(JSON.stringify(definition.persist(game)))).columns).toBe(3);

@@ -43,7 +43,8 @@ function loadSettings(key = SETTINGS_KEY) {
             cpus: Number.isInteger(saved.cpus) && saved.cpus >= 0 && saved.cpus <= MAX_CPUS ? saved.cpus : fallback.cpus,
             level: normalizeLevel(saved.level),
             triple: saved.triple === true,
-            inOrder: saved.inOrder === true
+            inOrder: saved.inOrder === true,
+            handoff: saved.handoff === true
         };
     } catch {
         return fallback;
@@ -79,7 +80,7 @@ export default class UI {
             cpuStepDelayMs: 850,
             minPlayers: Math.max(2, MIN_PLAYERS),
             maxPlayers: MAX_PLAYERS,
-            settings: [cpuLevelSetting(), { key: 'triple', label: '得点表', options: [{ value: false, label: '1列' }, { value: true, label: '3列（1・2・3倍）' }] }, { key: 'inOrder', label: '順番', options: [{ value: false, label: '自由' }, { value: true, label: '上から順' }] }],
+            settings: [cpuLevelSetting(), { key: 'triple', label: '得点表', options: [{ value: false, label: '1列' }, { value: true, label: '3列（1・2・3倍）' }] }, { key: 'inOrder', label: '順番', options: [{ value: false, label: '自由' }, { value: true, label: '上から順' }] }, { key: 'handoff', label: 'もらい目', options: [{ value: false, label: 'なし' }, { value: true, label: 'あり' }] }],
             onStart: (controller) => this.begin(controller),
             onUpdate: () => this.render(),
             onError: (message) => {
@@ -149,9 +150,9 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { cpus, level, triple, inOrder } = this.settings;
+        const { cpus, level, triple, inOrder, handoff } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, cpus).map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: { triple, inOrder }, level });
+        this.startGame({ players, options: { triple, inOrder, handoff }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -201,6 +202,10 @@ export default class UI {
         $('#order').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-order]');
             if (button) this.changeSetting({ inOrder: button.dataset.order === '1' });
+        });
+        $('#handoff').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-handoff]');
+            if (button) this.changeSetting({ handoff: button.dataset.handoff === '1' });
         });
         $('#columns').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-triple]');
@@ -293,6 +298,7 @@ export default class UI {
             }
             if (!this.myTurn()) return;
             if (button.dataset.act === 'roll') this.roll();
+            else if (button.dataset.act === 'take') this.take();
             else if (button.dataset.act === 'score') this.scoreSelected();
         });
 
@@ -317,7 +323,12 @@ export default class UI {
     }
 
     renderSetup() {
-        const { cpus, level, triple, inOrder } = this.settings;
+        const { cpus, level, triple, inOrder, handoff } = this.settings;
+        // ひとりで遊ぶときは、前の人がいないので使えない
+        $('#handoff').innerHTML = [[false, 'なし'], [true, 'あり']].map(([value, label]) => {
+            const on = value === (handoff && cpus > 0);
+            return `<button data-handoff="${value ? 1 : 0}" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}" ${cpus === 0 ? 'disabled' : ''}>${label}</button>`;
+        }).join('');
         $('#order').innerHTML = [[false, '自由'], [true, '上から順']].map(([value, label]) =>
             `<button data-order="${value ? 1 : 0}" role="radio" aria-checked="${value === inOrder}" class="${value === inOrder ? 'on' : ''}">${label}</button>`).join('');
         $('#columns').innerHTML = [[false, '1列'], [true, '3列']].map(([value, label]) =>
@@ -328,7 +339,7 @@ export default class UI {
         $('#level-row').classList.toggle('off', cpus === 0);
         $('#level').innerHTML = Object.entries(LEVELS).map(([key, label]) =>
             `<button data-level="${key}" role="radio" aria-checked="${key === level}" class="${key === level ? 'on' : ''}" ${cpus === 0 ? 'disabled' : ''}>${label}</button>`).join('');
-        const best = bestOf(loadRecords(triple, inOrder));
+        const best = bestOf(loadRecords(triple, inOrder, handoff && cpus > 0));
         $('#best-line').textContent = best === null ? '' : `ハイスコア ${best}`;
     }
 
@@ -366,6 +377,14 @@ export default class UI {
         this.controller?.send({ type: 'roll', keep });
     }
 
+    take() {
+        if (!this.myTurn() || !this.view.take || this.locked()) return;
+        this.selected = null;
+        this.lock();
+        this.pending = this.controller?.isOnline ? { seq: this.lastSeq, until: Date.now() + SEND_WAIT_MS } : null;
+        this.controller?.send({ type: 'take' });
+    }
+
     scoreSelected() {
         if (!this.myTurn() || !this.selected || !columnView(this.view, this.column).options[this.selected] || this.locked()) return;
         this.controller?.send({ type: 'score', category: this.selected, ...(this.view.columns > 1 && { column: this.column }) });
@@ -395,7 +414,7 @@ export default class UI {
         if (end) return music.play(end.winners.includes(view.you) ? 'win' : 'lose');
         const score = fresh.find(e => e.type === 'score');
         if (score?.seat === view.you) return music.play(score.points > 0 ? 'gain' : 'pay');
-        if (fresh.some(e => e.type === 'roll' && e.seat === view.you)) return music.play('dice');
+        if (fresh.some(e => (e.type === 'roll' || e.type === 'take') && e.seat === view.you)) return music.play('dice');
         const turn = fresh.find(e => e.type === 'turn');
         if (turn?.seat === view.you) return music.play('turn');
         if (score) music.play('notify');
@@ -415,6 +434,7 @@ export default class UI {
             this.viewSeat = null;
         }
         this.render();
+        if (command.type === 'take') return this.toast(`おすすめ：前の出目（${this.view.take.join('・')}）をもらう`);
         const kept = command.keep?.filter(Boolean).length ?? 0;
         const where = this.view.columns > 1 && command.type === 'score' ? `${this.column + 1}倍の` : '';
         const text = command.type === 'score'
@@ -433,7 +453,7 @@ export default class UI {
     markHint() {
         const c = this.hintCommand;
         if (!c) return;
-        const selectors = c.type === 'score'
+        const selectors = c.type === 'take' ? ['[data-act="take"]'] : c.type === 'score'
             ? [this.view.columns > 1 ? `[data-cat="${c.category}"] [data-col="${c.column}"]` : `[data-cat="${c.category}"]`, '[data-act="score"]']
             : ['[data-act="roll"]', ...(this.view.rolled ? c.keep.map((k, i) => (k ? `[data-die="${i}"]` : null)).filter(Boolean) : [])];
         selectors.forEach(s => document.querySelectorAll(s).forEach(el => el.classList.add('recommended')));
@@ -443,7 +463,10 @@ export default class UI {
         // 一度にたくさん届いたとき（裏のタブから戻ったときなど）は、動かさずに今の状態だけを見せる
         if (events.length > MAX_ANIMATED_EVENTS) return;
         events.forEach(event => {
-            if (event.type === 'roll') {
+            if (event.type === 'take') {
+                if (event.seat === this.view.you) this.lock();
+                else this.banner(`${this.view.players[event.seat].name}：前の出目をもらう`);
+            } else if (event.type === 'roll') {
                 if (event.seat === this.view.you) this.lock();
                 this.rollDice(event.keep);
             } else if (event.type === 'score') {
@@ -659,7 +682,9 @@ export default class UI {
                 : `<span>${!view.rolled ? '記入' : view.joker ? 'ジョーカー：欄を選ぶ' : '欄を選んで記入'}</span>`;
             html = `<button class="btn roll ${view.rolled ? 'secondary' : 'primary'}" data-act="roll" ${canRoll ? '' : 'disabled'}>
                     <span>${rollLabel}</span><span class="roll-pips" aria-label="残り${view.rollsLeft}回">${pips}</span></button>
-                <button class="btn score ${option ? 'primary' : 'secondary'}" data-act="score" ${option ? '' : 'disabled'}>${scoreLabel}</button>`;
+                ${view.take
+        ? `<button class="btn secondary take" data-act="take" aria-label="前の出目 ${view.take.join('・')} をもらう"><span>もらう</span><span class="take-dice" aria-hidden="true">${view.take.map(miniDie).join('')}</span></button>`
+        : `<button class="btn score ${option ? 'primary' : 'secondary'}" data-act="score" ${option ? '' : 'disabled'}>${scoreLabel}</button>`}`;
         } else if (view.phase === 'end') {
             // 結果の窓を閉じて得点表を見ているとき用。最後に押す「記入」の側（右）は「結果」にして、二度押しで次の対局が始まらないようにする
             html = `<button class="btn secondary" data-act="again">もう一度</button>
@@ -712,9 +737,10 @@ export default class UI {
     }
 
     showRecords() {
-        const { triple, inOrder } = this.settings;
-        const records = loadRecords(triple, inOrder);
-        const kind = [triple && '3列', inOrder && '上から順'].filter(Boolean).join('・');
+        const { triple, inOrder, cpus } = this.settings;
+        const handoff = this.settings.handoff && cpus > 0;
+        const records = loadRecords(triple, inOrder, handoff);
+        const kind = [triple && '3列', inOrder && '上から順', handoff && 'もらい目'].filter(Boolean).join('・');
         const prefix = kind ? `${kind}：` : '';
         const average = records.plays > 0 ? Math.round(records.sum / records.plays) : null;
         $('#records-summary').textContent = records.plays === 0

@@ -26,6 +26,7 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
             scores: { ...p.scores },
             ...(p.sheets && { sheets: p.sheets.map(s => ({ ...s })) }),
             yahtzeeBonus: p.yahtzeeBonus,
+            ...(game.options.handoff && { handoffUsed: p.handoffUsed }),
             totals: totalsOf(p)
         })),
         turn: over ? null : game.turn,
@@ -33,6 +34,7 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         rounds: game.rounds,
         columns: game.columns,
         ...(game.options.inOrder && { inOrder: true }),
+        ...(game.options.handoff && { handoff: true, take: game.canTake() ? [...game.lastDice] : null }), // take：手番の人がもらえる出目
         dice: [...game.dice],
         kept: [...game.kept],
         rollsLeft: game.rollsLeft,

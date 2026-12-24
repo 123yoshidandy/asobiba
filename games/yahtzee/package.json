@@ -13,7 +13,8 @@
   "portal": {
     "variants": [
       "3列",
-      "上から順"
+      "上から順",
+      "もらい目"
     ],
     "original": "Yahtzee",
     "genres": [

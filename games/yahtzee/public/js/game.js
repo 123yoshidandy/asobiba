@@ -32,6 +32,9 @@
  * - 記入できるのは、得点表の上から見て最初の空いている欄だけ（3列は列ごと）。条件に合わなくても、その欄に0点で書く
  * - ジョーカーで書ける欄が広がることはない（ヤッツィーボーナスの100点は入る）
  *
+ * 「もらい目」（handoff。2人以上のときだけ）
+ * - 前の人が記入したときの5個の出目を、1局に1度だけ、自分の1投目の代わりにもらえる（もらうと、残りの振り直しは2回）
+ *
  * 公式ルールにないので、次のように決めた
  * - 手番は席の順（席0から）。人数が多くても、全員が同じ13回なので、順番による差はない
  */
@@ -59,7 +62,7 @@ export const CATEGORY_NAMES = {
     smallStraight: 'S・ストレート', largeStraight: 'L・ストレート', yahtzee: 'ヤッツィー', chance: 'チャンス'
 };
 // 操作の種類ごとに、記録する項目
-export const COMMAND_FIELDS = { roll: ['keep'], score: ['category'] }; // 3列のときは、score に column（0〜2）も記録する
+export const COMMAND_FIELDS = { roll: ['keep'], take: [], score: ['category'] }; // 3列のときは、score に column（0〜2）も記録する
 
 // 得点表の列の並び。1列のときは scores だけ、3列のときは sheets（倍率は列の番号＋1）
 export const sheetsOf = (player) => player.sheets ?? [player.scores];
@@ -152,13 +155,14 @@ export function totalsOf(player) {
 export const emptyScores = () => Object.fromEntries(CATEGORIES.map(c => [c, null]));
 
 export default class Game {
-    // players: [{ name, isCPU }]、options: { seed, triple, inOrder }（ない古い保存は、1列・自由な順）
+    // players: [{ name, isCPU }]、options: { seed, triple, inOrder, handoff }（ない古い保存は、1列・自由な順・もらい目なし）
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? createSeed()) >>> 0;
         const triple = !!options.triple;
         const inOrder = !!options.inOrder;
-        this.options = { seed, ...(triple && { triple }), ...(inOrder && { inOrder }) };
+        const handoff = !!options.handoff && players.length > 1;
+        this.options = { seed, ...(triple && { triple }), ...(inOrder && { inOrder }), ...(handoff && { handoff }) };
         this.columns = triple ? TRIPLE_COLUMNS : 1;
         this.rounds = ROUNDS * this.columns;
         this.random = createRandom(seed);
@@ -166,7 +170,7 @@ export default class Game {
             const sheets = Array.from({ length: this.columns }, emptyScores);
             return {
                 id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU,
-                scores: sheets[0], yahtzeeBonus: 0, ...(triple && { sheets }) // scores は1列目
+                scores: sheets[0], yahtzeeBonus: 0, ...(triple && { sheets }), ...(handoff && { handoffUsed: false }) // scores は1列目
             };
         });
         this.turn = 0;
@@ -174,6 +178,7 @@ export default class Game {
         this.dice = [0, 0, 0, 0, 0]; // 0 はまだ振っていない
         this.kept = [false, false, false, false, false]; // 直前に振ったときに残したサイコロ
         this.rollsLeft = ROLLS;
+        this.lastDice = null;        // もらい目：前の人が記入したときの出目
         this.phase = 'play';         // play：手番の人が振るか記入する / end：終わり
         this.winners = [];
         this.commands = [];
@@ -198,6 +203,11 @@ export default class Game {
         return this.rollsLeft < ROLLS;
     }
 
+    // 手番の人が、今、前の出目をもらえるか
+    canTake() {
+        return !!this.options.handoff && this.phase === 'play' && !this.hasRolled() && !!this.lastDice && !this.players[this.turn].handoffUsed;
+    }
+
     // 手番の人が column の列で今記入できる欄（振る前は空）
     legal(column = 0) {
         return this.hasRolled() ? legalCategories(sheetsOf(this.players[this.turn])[column], this.dice, this.options.inOrder) : [];
@@ -210,7 +220,7 @@ export default class Game {
         if (this.phase === 'end') return this.fail('ゲームは終わっています');
         if (!this.players[playerId]) return this.fail('参加していません');
         if (!command || typeof command !== 'object') return this.fail('操作が正しくありません');
-        const handler = { roll: this.roll, score: this.score }[command.type];
+        const handler = { roll: this.roll, take: this.take, score: this.score }[command.type];
         if (!handler || !Object.hasOwn(COMMAND_FIELDS, command.type)) return this.fail('今はその操作はできません');
         if (playerId !== this.turn) return this.fail('あなたの番ではありません');
         const recorded = handler.call(this, playerId, command);
@@ -237,6 +247,20 @@ export default class Game {
         return { type: 'roll', keep };
     }
 
+    // { type: 'take' }：1投目の代わりに、前の人の出目をもらう
+    take(seat) {
+        if (!this.options.handoff) return this.fail('今はその操作はできません');
+        if (this.hasRolled()) return this.fail('もらえるのは、1投目の代わりだけです');
+        if (this.players[seat].handoffUsed) return this.fail('もらい目は1局に1度だけです');
+        if (!this.lastDice) return this.fail('まだ、もらう出目がありません');
+        this.players[seat].handoffUsed = true;
+        this.dice = [...this.lastDice];
+        this.rollsLeft = ROLLS - 1;
+        this.emit({ type: 'take', seat, dice: [...this.dice] });
+        this.log(`${this.players[seat].name}：前の出目（${this.dice.join('・')}）をもらいました`);
+        return { type: 'take' };
+    }
+
     // { type: 'score', category }：空いている欄に記入し、次の人の番にする
     score(seat, command) {
         if (!this.hasRolled()) return this.fail('先にサイコロを振ってください');
@@ -260,6 +284,7 @@ export default class Game {
         this.emit({ type: 'score', seat, category, ...(multi && { column }), points, bonus, joker, dice: [...this.dice] });
         const where = multi ? `（${column + 1}倍）` : '';
         this.log(`${player.name}：${CATEGORY_NAMES[category]}${where}に${points}点${bonus > 0 ? `（ヤッツィーボーナス +${bonus}）` : ''}`);
+        if (this.options.handoff) this.lastDice = [...this.dice];
         this.nextTurn();
         return { type: 'score', category, ...(multi && { column }) };
     }
