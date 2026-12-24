@@ -149,6 +149,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .segment { display: inline-flex; align-items: center; gap: 4px; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, .25); }
 .segment button { width: 74px; height: 36px; border: none; border-radius: 8px; background: none; color: var(--muted); font-size: 15px; font-weight: 800; cursor: pointer; }
 .segment button.on { color: #fff; background: var(--accent); }
+.segment.narrow button { width: 56px; }
+.segment.wide button { width: 110px; }
 
 /* ---- ゲーム画面 ---- */
 

@@ -7,7 +7,7 @@
  * 席は、自分を下にして、時計回りに 左 → 上 → 右 と並べる
  */
 
-import { suitOf, QUEEN, END_SCORE, PLAYERS, partnerOf, teamTotals } from './game.js';
+import { suitOf, QUEEN, END_SCORE, PASS_COUNT, PASS_COUNTS, MOON_RULES, PLAYERS, partnerOf, teamTotals } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -36,9 +36,13 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = loadJson(key, {});
-        return { level: normalizeLevel(saved.level), team: saved.team === true };
+        return {
+            level: normalizeLevel(saved.level), team: saved.team === true,
+            passCount: PASS_COUNTS.includes(saved.passCount) ? saved.passCount : PASS_COUNT,
+            moon: MOON_RULES.includes(saved.moon) ? saved.moon : 'add'
+        };
     } catch {
-        return { level: 'normal', team: false };
+        return { level: 'normal', team: false, passCount: PASS_COUNT, moon: 'add' };
     }
 }
 
@@ -68,6 +72,8 @@ export default class UI {
             maxPlayers: PLAYERS,
             settings: [
                 { key: 'team', label: '対戦の形', options: [{ value: 'solo', label: '個人戦' }, { value: 'team', label: 'チーム戦（向かいが味方）' }] },
+                { key: 'pass', label: '渡す枚数', options: [...PASS_COUNTS].reverse().map(n => ({ value: String(n), label: n ? `${n}枚` : 'なし' })) },
+                { key: 'moon', label: '全部取ったら', options: [{ value: 'add', label: 'ほかの人に+26' }, { value: 'subtract', label: '自分が−26' }] },
                 cpuLevelSetting()
             ],
             onStart: (controller) => this.beginGame(controller),
@@ -149,7 +155,8 @@ export default class UI {
     newGame() {
         saveStartSettings(START_KEY, this.settings);
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: this.settings.team ? { team: true } : {}, level: this.settings.level });
+        const { team, passCount, moon, level } = this.settings;
+        this.startGame({ players, options: { ...(team ? { team } : {}), ...(passCount !== PASS_COUNT ? { passCount } : {}), ...(moon !== 'add' ? { moon } : {}) }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -180,6 +187,20 @@ export default class UI {
             const button = event.target.closest('button[data-team]');
             if (!button) return;
             this.settings.team = button.dataset.team === 'team';
+            saveSettings(this.settings);
+            this.renderSetup();
+        });
+        $('#pass-count').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-pass]');
+            if (!button) return;
+            this.settings.passCount = Number(button.dataset.pass);
+            saveSettings(this.settings);
+            this.renderSetup();
+        });
+        $('#moon').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-moon]');
+            if (!button) return;
+            this.settings.moon = button.dataset.moon;
             saveSettings(this.settings);
             this.renderSetup();
         });
@@ -248,7 +269,7 @@ export default class UI {
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
             if (!button || button.disabled) return;
-            if (button.dataset.act === 'pass' && this.canPass() && this.passPick.length === 3) {
+            if (button.dataset.act === 'pass' && this.canPass() && this.passPick.length === this.passSize()) {
                 const cards = this.passPick;
                 this.passPick = [];
                 this.controller?.send({ type: 'pass', cards });
@@ -263,6 +284,9 @@ export default class UI {
     }
 
     renderSetup() {
+        const choice = (name, value, key, label) => `<button data-${name}="${value}" role="radio" aria-checked="${value === key}" class="${value === key ? 'on' : ''}">${label}</button>`;
+        $('#pass-count').innerHTML = [3, 2, 1, 0].map(n => choice('pass', n, this.settings.passCount, n ? `${n}枚` : 'なし')).join('');
+        $('#moon').innerHTML = choice('moon', 'add', this.settings.moon, '相手+26') + choice('moon', 'subtract', this.settings.moon, '自分−26');
         $('#level').innerHTML = Object.entries(LEVELS).map(([key, label]) =>
             `<button data-level="${key}" role="radio" aria-checked="${key === this.settings.level}" class="${key === this.settings.level ? 'on' : ''}">${label}</button>`).join('');
         const team = this.settings.team ? 'team' : 'solo';
@@ -285,6 +309,11 @@ export default class UI {
         return this.queue.length === 0 && this.timer === null && !this.stepping && !this.paused;
     }
 
+    // この対局で渡す枚数
+    passSize() {
+        return this.view?.passCount ?? PASS_COUNT;
+    }
+
     canPass() {
         const view = this.view;
         return !!view && this.idle() && view.phase === 'pass' && view.myPass === null;
@@ -300,8 +329,8 @@ export default class UI {
             const i = this.passPick.indexOf(card);
             music.play(i >= 0 ? 'cancel' : 'select');
             if (i >= 0) this.passPick.splice(i, 1);
-            else if (this.passPick.length < 3) this.passPick.push(card);
-            else this.passPick = [...this.passPick.slice(1), card]; // 4枚目を押したら、一番前に選んだ札と入れ替える
+            else if (this.passPick.length < this.passSize()) this.passPick.push(card);
+            else this.passPick = [...this.passPick.slice(1), card]; // 枚数を超えて押したら、一番前に選んだ札と入れ替える
             this.renderHand();
             this.renderActions();
             return;
@@ -662,8 +691,8 @@ export default class UI {
         let html = '';
         if (this.canPass()) {
             const direction = DIRECTIONS[view.offset];
-            html = `<span class="act-label">${direction}へ渡す札<b class="count">${this.passPick.length}/3</b></span>
-                <button class="btn primary" data-act="pass" ${this.passPick.length === 3 ? '' : 'disabled'}>渡す</button>`;
+            html = `<span class="act-label">${direction}へ渡す札<b class="count">${this.passPick.length}/${this.passSize()}</b></span>
+                <button class="btn primary" data-act="pass" ${this.passPick.length === this.passSize() ? '' : 'disabled'}>渡す</button>`;
         } else if (this.canPlay()) {
             html = this.picked
                 ? `${cardHtml(this.picked, { cls: 'tiny' })}<button class="btn primary" data-act="play">出す</button>`
@@ -682,7 +711,7 @@ export default class UI {
     // シュート・ザ・ムーンの1文（なければ隠す）
     showMoon(el, seat) {
         el.hidden = seat === null;
-        const effect = this.view.team ? '相手のチームの2人に13点ずつ' : 'ほかの全員に26点';
+        const effect = this.view.moon === 'subtract' ? '取った人が26点引かれます' : this.view.team ? '相手のチームの2人に13点ずつ' : 'ほかの全員に26点';
         el.textContent = seat === null ? '' : `${seat === this.view.you ? 'あなた' : this.view.players[seat].name}がシュート・ザ・ムーン。${effect}`;
     }
 
@@ -695,7 +724,7 @@ export default class UI {
         const order = [...players.keys()].sort((a, b) => event.scores[a] - event.scores[b]);
         $('#round-list').innerHTML = order.map(seat => `<li class="${seat === this.view.you ? 'mine' : ''}">
             <span class="r-name">${escapeHtml(players[seat].name)}</span>${this.mateTag(seat)}${this.takenHtml(event.state.players[seat])}
-            <span class="r-plus">${event.added[seat] > 0 ? `+${event.added[seat]}` : ''}</span>
+            <span class="r-plus">${event.added[seat] > 0 ? `+${event.added[seat]}` : event.added[seat] < 0 ? `−${-event.added[seat]}` : ''}</span>
             <b class="r-score">${event.scores[seat]}</b></li>`).join('');
         $('#round-result').showModal();
     }
@@ -726,7 +755,7 @@ export default class UI {
         this.showMoon($('#result-moon'), this.lastRound?.moon ?? null);
         $('#result-list').innerHTML = order.map(seat => `<li class="${winners.includes(seat) ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
             <span class="r-name">${escapeHtml(players[seat].name)}</span>${this.mateTag(seat)}${this.lastRound ? this.takenHtml(this.lastRound.state.players[seat]) : ''}
-            ${this.lastRound?.added !== undefined ? `<span class="r-plus">最後 +${this.lastRound.added[seat]}</span>` : ''}<b class="r-score ${!this.view.team && scores[seat] >= END_SCORE ? 'over' : ''}">${scores[seat]}</b></li>`).join('');
+            ${this.lastRound?.added !== undefined ? `<span class="r-plus">最後 ${this.lastRound.added[seat] < 0 ? '−' : '+'}${Math.abs(this.lastRound.added[seat])}</span>` : ''}<b class="r-score ${!this.view.team && scores[seat] >= END_SCORE ? 'over' : ''}">${scores[seat]}</b></li>`).join('');
         $('#result').showModal();
     }
 
