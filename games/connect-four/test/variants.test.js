@@ -342,3 +342,24 @@ describe('オンライン対戦の設定', () => {
         expect(definition.result(game)).toEqual(game.winner === null ? { draw: true } : { winners: [game.winner] });
     });
 });
+
+describe('四方から', () => {
+    it('端から差し込んだコマは、次のコマの手前か向こうの端で止まる。記録から再現できる', () => {
+        const game = definition.create({ players: [{ name: 'A' }, { name: 'B' }], firstSeat: 0, settings: { rule: 'sides' } });
+        expect(game.applyCommand(0, { type: 'push', side: 'top', line: 0 })).toBe(true);
+        expect(game.board[35]).toBe(1);
+        expect(game.applyCommand(1, { type: 'push', side: 'left', line: 5 })).toBe(false);
+        expect(game.applyCommand(1, { type: 'push', side: 'right', line: 5 })).toBe(true);
+        expect(game.board[36]).toBe(2);
+        expect(game.applyCommand(0, { type: 'drop', col: 0 })).toBe(false);
+        const again = definition.restore(definition.persist(game));
+        expect(again.board).toEqual(game.board);
+    });
+
+    it('CPU どうしで最後まで進む', () => {
+        const game = definition.create({ players: [{ name: 'A', isCPU: true }, { name: 'B', isCPU: true }], firstSeat: 0, settings: { rule: 'sides', size: '5x4' } });
+        let guard = 0;
+        while (!game.isOver() && guard++ < 40) expect(definition.cpu.step(game)).toBe(true);
+        expect(game.isOver()).toBe(true);
+    });
+});
