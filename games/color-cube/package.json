@@ -1,0 +1,36 @@
+{
+  "name": "color-cube",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "portal": {
+    "original": "ポケットキューブ",
+    "aliases": [
+      "いろそろえきゅーぶ",
+      "立体パズル",
+      "6面そろえ",
+      "キューブパズル"
+    ],
+    "genres": [
+      "パズル"
+    ],
+    "players": [
+      1
+    ],
+    "minutes": [
+      2,
+      10
+    ],
+    "weight": 2
+  },
+  "standards": {
+    "skip": {
+      "cpu": "1人で遊ぶパズルで、対戦相手の CPU はいない",
+      "online": "1人で遊ぶパズルで、オンライン対戦は作らない",
+      "game-definition": "オンライン対戦を持たない"
+    }
+  }
+}

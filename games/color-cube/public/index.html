@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#26304f">
+    <title>色そろえキューブ</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="色そろえキューブ">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <main id="app">
+        <section id="screen-title" class="screen">
+            <div class="title-bar">
+                <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><img class="portal-logo" src="js/asobiba-logo.svg" alt="" width="32" height="32"></a>
+                <div class="title-tools">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn feedback-link" href="../feedback/?game=color-cube" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+                </div>
+            </div>
+            <h1 data-title-size="m" class="logo">色そろえキューブ</h1>
+            <p class="subtitle">面を回して、6面を1色に</p>
+            <div class="setup">
+                <div class="field-group" role="radiogroup" aria-label="大きさ">
+                    <span class="field-label">大きさ</span>
+                    <button type="button" class="seg" role="radio" data-size="2" aria-checked="true">2×2×2</button>
+                    <button type="button" class="seg" role="radio" data-size="3" aria-checked="false">3×3×3</button>
+                </div>
+                <div class="field-group level-select" role="radiogroup" aria-label="難しさ">
+                    <span class="field-label">難しさ</span>
+                    <button type="button" class="seg" role="radio" data-level="easy" aria-checked="false">やさしい</button>
+                    <button type="button" class="seg" role="radio" data-level="normal" aria-checked="true">ふつう</button>
+                    <button type="button" class="seg" role="radio" data-level="strong" aria-checked="false">むずかしい</button>
+                </div>
+                <div class="buttons">
+                    <button id="resume" class="btn primary" hidden>続きから</button>
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                </div>
+                <p id="record" class="record"></p>
+            </div>
+        </section>
+
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></button>
+                <div class="info">
+                    <span id="moves" class="score">0 手</span>
+                    <span id="mode" class="counts"></span>
+                </div>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="log-button" class="icon-btn" aria-label="ログ" title="ログ"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg></button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=color-cube" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <p id="hint-text" class="hint-text" role="status"></p>
+            <div id="stage" class="stage" aria-label="立体。ますをなぞって回し、外側をなぞって向きを変える"></div>
+            <div class="pad">
+                <div id="turns" class="turns"></div>
+                <div class="actions">
+                    <button type="button" id="undo" class="btn secondary">戻す</button>
+                    <button type="button" id="hint" class="btn secondary">ヒント</button>
+                    <button type="button" id="flip" class="btn secondary">裏を見る</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <dialog id="result" class="sheet">
+        <h2 tabindex="-1" autofocus>そろいました</h2>
+        <p id="result-mode" class="muted note"></p>
+        <p id="result-main" class="result-score"></p>
+        <p id="result-par" class="note"></p>
+        <p id="result-best" class="best"></p>
+        <div class="buttons wrap">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <dialog id="log-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>履歴</h2>
+        <ol id="log" class="log"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>混ぜられた立体の面を回して、<strong>6つの面をそれぞれ1色</strong>にそろえます。どの面が何色になるかは問いません。</p>
+            <h3>回し方</h3>
+            <p>下のボタンは、<strong>上・右・前・下・左・後</strong>の面を回します。↻はその面を外から見て時計回り、↺は反対です。ますを指でなぞっても回せます。</p>
+            <div data-pic="turn"></div>
+            <h3>向きと裏側</h3>
+            <p>立体の外側をなぞると、見る向きが変わります。「裏を見る」で後ろ・下・左の面を出せます。向きを変えても、面の名前（上・前など）は変わりません。</p>
+            <h3>色と印</h3>
+            <p>色が見分けにくくても分かるように、色ごとに印が付いています。</p>
+            <div data-pic="marks"></div>
+            <h3>ヒント</h3>
+            <p><strong>2×2×2</strong>では、いまの形からいちばん少ない手数で完成する手を教えます。<strong>3×3×3</strong>では、混ぜた手と回した手を逆にたどって戻す手順を教えます（最短とはかぎりません）。</p>
+            <h3>手数と記録</h3>
+            <p>90度の1回が1手です。大きさと難しさごとに、完成した回数と、ヒントを使わなかった回の最少の手数が残ります。</p>
+            <h3>難しさ</h3>
+            <p>2×2×2は、最短の手数がやさしい3〜4手、ふつう6〜7手、むずかしい10〜12手。3×3×3は、混ぜる手が4・8・25手です。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
