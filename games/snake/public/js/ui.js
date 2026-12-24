@@ -9,7 +9,7 @@
  *   一時停止・成績・最高記録は使わない。1 フレームごとに race.changed()（記録は race が差分で送る）。結果は対戦の終わりに順位の窓で出す
  */
 
-import { FPS, MODES, SPEEDS, MODE_IDS, SPEED_IDS, DIRS, OPPOSITE, applyCommand, createGame, currentInterval, restartLoses, normalizeMode, normalizeSpeed, step, summary } from './game.js';
+import { FPS, MODES, SPEEDS, MODE_IDS, SPEED_IDS, DIRS, OPPOSITE, applyCommand, createGame, currentInterval, restartLoses, normalizeMode, normalizeSpeed, normalizeStage, STAGE_COUNT, STAGE_GOAL, step, summary } from './game.js';
 import { createSwipe } from './gesture.js';
 import { CELL, GEO, COLORS, drawBoard, drawField, sceneOf, isStill } from './render.js';
 import { renderHelpPictures } from './help-pictures.js';
@@ -33,10 +33,11 @@ const $ = (id) => document.getElementById(id);
 export const normalizeSettings = (raw) => ({
     mode: normalizeMode(raw?.mode),
     speed: normalizeSpeed(raw?.speed),
-    touch: raw?.touch === 'buttons' ? 'buttons' : 'swipe'
+    touch: raw?.touch === 'buttons' ? 'buttons' : 'swipe',
+    ...(raw?.stage > 1 && { stage: normalizeStage(raw.stage) })
 });
 
-const REASONS = { wall: '壁にぶつかった', rock: '岩にぶつかった', self: '自分の体にぶつかった', full: '盤がヘビでいっぱいになった' };
+const REASONS = { wall: '壁にぶつかった', rock: '岩にぶつかった', self: '自分の体にぶつかった', mate: '相手にぶつかった', full: '盤がヘビでいっぱいになった', clear: '面をクリアした' };
 
 export default class UI {
     constructor() {
@@ -46,6 +47,9 @@ export default class UI {
         this.paused = false;
         this.resumeLeft = 0;            // 再開の数えの残り（秒）。この間はゲームを進めない
         this.pendingDir = null;         // 数えている間に入れた向き（動き出すときに入れる）
+        this.pendingMate = null;        // 同じく、2匹目の向き
+        this.swipe2 = createSwipe();    // 2匹のときの、盤の上半分のなぞり
+        this.swipePointer2 = null;
         this.resultShown = false;
         this.outcome = null;            // 終わったゲームの結果（record が入れる）
         this.endedAt = 0;
@@ -80,6 +84,10 @@ export default class UI {
         document.querySelectorAll('.touch-btn').forEach(b => b.setAttribute('aria-checked', String(b.dataset.touch === touch)));
         $('mode-note').textContent = MODES[mode].note;
         $('pad').dataset.touch = touch;
+        $('pad2').dataset.touch = touch;
+        const stage = this.settings.stage ?? 1;
+        $('stage-row').hidden = mode !== 'stage';
+        $('stage-name').textContent = `面 ${stage} / ${STAGE_COUNT}${this.stats.cleared?.[speed]?.includes(stage) ? ' ✓' : ''}`;
         this.renderRecord();
         if (this.game) this.resize();
     }
@@ -145,7 +153,7 @@ export default class UI {
     startGame() {
         const seed = createSeed();
         this.inRace = false;
-        this.enter(createGame(seed, this.settings.mode, this.settings.speed));
+        this.enter(createGame(seed, this.settings.mode, this.settings.speed, { stage: this.settings.stage }));
         this.addLog(`${MODES[this.settings.mode].label}（${SPEEDS[this.settings.speed].label}）を始めた`);
     }
 
@@ -176,6 +184,10 @@ export default class UI {
         this.paused = false;
         this.resumeLeft = 0;
         this.pendingDir = null;
+        this.pendingMate = null;
+        const duo = Boolean(game.mate);
+        $('screen-game').classList.toggle('duo', duo);
+        $('pad2').hidden = !duo;
         this.resultShown = false;
         this.outcome = null;
         this.endedAt = 0;
@@ -215,8 +227,9 @@ export default class UI {
         this.releaseInputs();
 
         music.play(result.full ? 'win' : best ? 'win' : 'lose');
-        $('result-title').textContent = result.full ? '盤がいっぱい！' : best ? '新記録！' : 'ゲームオーバー';
-        $('result-mode').textContent = `${MODES[result.mode].label}・${SPEEDS[result.speed].label}`;
+        $('result-title').textContent = result.cleared ? `面 ${result.stage} クリア！` : result.full ? '盤がいっぱい！' : best ? '新記録！' : 'ゲームオーバー';
+        $('result-mode').textContent = `${MODES[result.mode].label}${result.stage ? ` ${result.stage}` : ''}・${SPEEDS[result.speed].label}`;
+        $('again').textContent = result.cleared && result.stage < STAGE_COUNT ? '次の面' : 'もう一度';
         $('result-main').textContent = `${formatScore(result.score)} 点`;
         const rows = [
             ['長さ（いちばん長いとき）', `${result.maxLength}`],
@@ -318,6 +331,7 @@ export default class UI {
         this.canvas.width = Math.floor(GEO.W * scale * dpr);
         this.canvas.height = Math.floor(GEO.H * scale * dpr);
         this.swipe.setThreshold(CELL * scale * 0.9);
+        this.swipe2.setThreshold(CELL * scale * 0.9);
         this.drawnStill = false;   // 大きさを変えると消えるので、描き直す
     }
 
@@ -341,14 +355,14 @@ export default class UI {
             ctx.fillText(String(count), GEO.W / 2, GEO.H * 0.46);
             ctx.restore();
         }
-        if (this.pendingDir) this.drawPending();
+        if (this.pendingDir) this.drawPending(this.pendingDir, game.snake[0]);
+        if (this.pendingMate) this.drawPending(this.pendingMate, game.mate.snake[0]);
     }
 
     // 覚えた向きを、ヘビの頭の先に矢印で見せる（壁の外になるときは、盤の端に寄せる）
-    drawPending() {
-        const { ctx, game } = this;
-        const [dx, dy] = DIRS[this.pendingDir];
-        const head = game.snake[0];
+    drawPending(dir, head) {
+        const { ctx } = this;
+        const [dx, dy] = DIRS[dir];
         const inside = (value, max) => Math.min(max - CELL / 2, Math.max(CELL / 2, value));
         ctx.save();
         ctx.translate(inside((head.x + 0.5 + dx) * CELL, GEO.W), inside((head.y + 0.5 + dy) * CELL, GEO.H));
@@ -376,8 +390,8 @@ export default class UI {
         const game = this.game;
         if (!game) return;
         this.setText('score', formatScore(game.score));
-        this.setText('level', `Lv ${game.level}`);
-        this.setText('length', `長さ ${game.snake.length}`);
+        this.setText('level', game.mode === 'stage' ? `面${game.stage} ${game.apples}/${STAGE_GOAL}` : `Lv ${game.level}`);
+        this.setText('length', game.mate ? `長さ ${game.snake.length}+${game.mate.snake.length}` : `長さ ${game.snake.length}`);
         this.setText('clock', formatClock(game.t));
     }
 
@@ -476,25 +490,29 @@ export default class UI {
 
     // ---------- 入力 ----------
 
-    turn(dir) {
+    turn(dir, who = 0) {
         const game = this.game;
-        if (!game || this.paused) return false;
+        const actor = who === 1 ? game?.mate : game;
+        if (!actor || this.paused) return false;
+        const key = who === 1 ? 'pendingMate' : 'pendingDir';
         if (this.waiting()) {
             // 最後の向きを 1 つだけ覚える。引き返す向きは受け付けず、今の向きなら取り消し
-            const last = game.queue.at(-1) ?? game.dir;
+            const last = actor.queue.at(-1) ?? actor.dir;
             if (dir === OPPOSITE[last]) return false;
             const next = dir === last ? null : dir;
-            if (next && next !== this.pendingDir) music.play('place', { volume: 0.35 });
-            this.pendingDir = next;
+            if (next && next !== this[key]) music.play('place', { volume: 0.35 });
+            this[key] = next;
             return true;
         }
         if (game.phase !== 'play') return false;
         if (this.inRace && !this.race?.canPlay()) return false;
-        return applyCommand(game, { type: 'turn', dir });
+        return applyCommand(game, { type: 'turn', dir, ...(who === 1 && { who }) });
     }
 
     releaseInputs() {
         for (const command of this.swipe.cancel()) this.turn(command.dir);
+        this.swipe2.cancel();
+        this.swipePointer2 = null;
         this.swipePointer = null;
         document.querySelectorAll('.pad-btn.down').forEach(b => b.classList.remove('down'));
     }
@@ -507,7 +525,7 @@ export default class UI {
         const button = event.target.closest('.pad-btn');
         if (!button || !this.gameActive() || event.button > 0) return;
         button.classList.add('down');
-        this.turn(button.dataset.dir);
+        this.turn(button.dataset.dir, button.closest('#pad2') ? 1 : 0);
         event.preventDefault();
     }
 
@@ -516,7 +534,18 @@ export default class UI {
     }
 
     onFieldDown(event) {
-        if (this.settings.touch !== 'swipe' || !this.gameActive() || event.button > 0 || this.swipePointer !== null) return;
+        if (this.settings.touch !== 'swipe' || !this.gameActive() || event.button > 0) return;
+        // 2匹のときは、盤の上半分が2匹目
+        const rect = $('field').getBoundingClientRect();
+        const upper = Boolean(this.game.mate) && event.clientY < rect.top + rect.height / 2;
+        if ((upper ? this.swipePointer2 : this.swipePointer) !== null) return;
+        if (upper) {
+            this.swipePointer2 = event.pointerId;
+            try { $('field').setPointerCapture(event.pointerId); } catch { /* 取れなくても遊べる */ }
+            this.swipe2.down(event.clientX, event.clientY);
+            event.preventDefault();
+            return;
+        }
         this.swipePointer = event.pointerId;
         try { $('field').setPointerCapture(event.pointerId); } catch { /* 取れなくても遊べる */ }
         this.swipe.down(event.clientX, event.clientY);
@@ -524,11 +553,18 @@ export default class UI {
     }
 
     onFieldMove(event) {
+        if (event.pointerId === this.swipePointer2) {
+            for (const command of this.swipe2.move(event.clientX, event.clientY)) this.turn(command.dir, 1);
+        }
         if (event.pointerId !== this.swipePointer) return;
         for (const command of this.swipe.move(event.clientX, event.clientY)) this.turn(command.dir);
     }
 
     onFieldUp(event) {
+        if (event.pointerId === this.swipePointer2) {
+            this.swipePointer2 = null;
+            this.swipe2.up();
+        }
         if (event.pointerId !== this.swipePointer) return;
         this.swipePointer = null;
         this.swipe.up();
@@ -573,9 +609,11 @@ export default class UI {
 
     applyPending() {
         const dir = this.pendingDir;
-        if (!dir) return;
+        const mate = this.pendingMate;
         this.pendingDir = null;
-        applyCommand(this.game, { type: 'turn', dir });
+        this.pendingMate = null;
+        if (dir) applyCommand(this.game, { type: 'turn', dir });
+        if (mate) applyCommand(this.game, { type: 'turn', dir: mate, who: 1 });
     }
 
     // 動き出す前（始まりの数え・再開の数え・オンラインの開始待ち）か
@@ -625,11 +663,15 @@ export default class UI {
         field.addEventListener('pointerup', (e) => this.onFieldUp(e));
         field.addEventListener('pointercancel', (e) => this.onFieldUp(e));
         field.addEventListener('contextmenu', (e) => e.preventDefault());
-        const pad = $('pad');
-        pad.addEventListener('pointerdown', (e) => this.onPadDown(e));
-        pad.addEventListener('pointerup', (e) => this.onPadUp(e));
-        pad.addEventListener('pointercancel', (e) => this.onPadUp(e));
-        pad.addEventListener('contextmenu', (e) => e.preventDefault());
+        for (const pad of [$('pad'), $('pad2')]) {
+            pad.addEventListener('pointerdown', (e) => this.onPadDown(e));
+            pad.addEventListener('pointerup', (e) => this.onPadUp(e));
+            pad.addEventListener('pointercancel', (e) => this.onPadUp(e));
+            pad.addEventListener('contextmenu', (e) => e.preventDefault());
+        }
+        const moveStage = (step_) => this.setSetting('stage', ((this.settings.stage ?? 1) - 1 + step_ + STAGE_COUNT) % STAGE_COUNT + 1);
+        $('stage-prev').addEventListener('click', () => moveStage(-1));
+        $('stage-next').addEventListener('click', () => moveStage(1));
         window.addEventListener('resize', () => this.resize());
         window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 200));
 
@@ -642,7 +684,12 @@ export default class UI {
         document.querySelectorAll('.speed-btn').forEach(b => b.addEventListener('click', () => this.setSetting('speed', b.dataset.speed)));
         document.querySelectorAll('.touch-btn').forEach(b => b.addEventListener('click', () => this.setSetting('touch', b.dataset.touch)));
         $('start').addEventListener('click', () => this.startGame());
-        $('again').addEventListener('click', () => { $('result').close(); this.startGame(); });
+        $('again').addEventListener('click', () => {
+            $('result').close();
+            const result = this.outcome?.result;
+            if (result?.cleared && result.stage < STAGE_COUNT) this.setSetting('stage', result.stage + 1);
+            this.startGame();
+        });
         $('result-home').addEventListener('click', () => { $('result').close(); this.showTitle(); });
         $('pause').addEventListener('click', () => this.pause());
         $('resume-game').addEventListener('click', () => $('menu-dialog').close());

@@ -10,7 +10,9 @@
   "portal": {
     "variants": [
       "ワープ",
-      "障害物"
+      "障害物",
+      "壁の面",
+      "2匹で協力"
     ],
     "original": "Snake",
     "aliases": [

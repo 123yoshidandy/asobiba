@@ -35,6 +35,13 @@
                     <button type="button" class="seg mode-btn" role="radio" data-mode="classic" aria-checked="true">クラシック</button>
                     <button type="button" class="seg mode-btn" role="radio" data-mode="warp" aria-checked="false">ワープ</button>
                     <button type="button" class="seg mode-btn" role="radio" data-mode="rocks" aria-checked="false">障害物</button>
+                    <button type="button" class="seg mode-btn" role="radio" data-mode="stage" aria-checked="false">面</button>
+                    <button type="button" class="seg mode-btn" role="radio" data-mode="duo" aria-checked="false">2匹</button>
+                </div>
+                <div id="stage-row" class="field-group stage-row" hidden>
+                    <button type="button" id="stage-prev" class="seg" aria-label="前の面">‹</button>
+                    <span id="stage-name" class="stage-name" aria-live="polite"></span>
+                    <button type="button" id="stage-next" class="seg" aria-label="次の面">›</button>
                 </div>
                 <p id="mode-note" class="mode-note"></p>
                 <div class="field-group" role="radiogroup" aria-label="速さ">
@@ -72,6 +79,13 @@
             </div>
             <!-- オンラインの残り時間と、全員の得点（solo-race-kit の RaceHud が中に作る） -->
             <div id="race-hud" class="race-hud"></div>
+            <!-- 2匹のときの、2匹目のボタン -->
+            <div id="pad2" class="pad pad2" data-touch="swipe" hidden>
+                <button type="button" class="pad-btn" data-dir="up" aria-label="2匹目：上"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg></button>
+                <button type="button" class="pad-btn" data-dir="left" aria-label="2匹目：左"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+                <button type="button" class="pad-btn" data-dir="down" aria-label="2匹目：下"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button>
+                <button type="button" class="pad-btn" data-dir="right" aria-label="2匹目：右"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+            </div>
             <div id="field" class="field" aria-label="盤。スワイプの操作のときは、ここを指でなぞって向きを変える">
                 <canvas id="board" class="board" aria-hidden="true"></canvas>
             </div>
@@ -142,6 +156,9 @@
             <div data-pic="warp"></div>
             <p><strong>障害物</strong>：盤に<strong>岩</strong>があり、ぶつかると終わりです（壁もクラシックと同じ）。はじめに <span data-num="startRocks"></span> つあり、レベルが上がるごとに <span data-num="rocksPerLevel"></span> つ増えます（ヘビの近くや、進む先には出ません）。</p>
             <div data-pic="rocks"></div>
+            <p><strong>面</strong>：壁のある 10 の面です。タイトルで面を選びます。エサ（赤い実と金・短くなる実のうち、赤い実）を 8 個食べるとクリアで、次の面へ進めます。</p>
+            <p><strong>2匹</strong>：1台で2人の協力です。1匹目は緑で下のボタン、2匹目は青（白い輪の模様）で上のボタンです。スワイプのときは、盤の下半分が1匹目、上半分が2匹目です。得点は2人で1つで、どちらかが壁・自分・相手に当たったら終わりです。</p>
+            <p>面と2匹は、オンラインでは使いません。</p>
             <h3>速さ</h3>
             <p>ヘビの速さは、<strong>やさしい・ふつう・むずかしい</strong>から選びます。どれも、レベルが上がる（エサを 5 個食べる）ごとに一段ずつ速くなり、レベル 9 で上限に着きます。曲も、速くなるほど速いものに替わります。</p>
             <p>はじめに 2 秒の待ちがあります。手を止めたり、ほかの画面に切り替えたりすると、<strong>自動で一時停止</strong>します。再開すると、2 秒数えてから動き出します。途中のゲームをやめて「最初から」にするには、2回押します。数えている間に向きを入れると、矢印が出て、動き出すときに曲がります。</p>

@@ -38,6 +38,11 @@ export function normalizeStats(raw) {
         const item = objectOf(saved[key]);
         base.best[key] = { played: count(item.played), bestScore: count(item.bestScore), bestLength: count(item.bestLength) };
     }
+    // クリアした面（速さごと）
+    for (const speed of SPEED_IDS) {
+        const list = objectOf(raw.cleared)[speed];
+        if (Array.isArray(list) && list.length) (base.cleared ??= {})[speed] = list.filter(Number.isInteger);
+    }
     return base;
 }
 
@@ -50,6 +55,10 @@ export function recordGame(stats, result) {
     if (!item) return { best: false };
     stats.played++;
     item.played++;
+    if (result.cleared) {
+        const list = ((stats.cleared ??= {})[result.speed] ??= []);
+        if (!list.includes(result.stage)) list.push(result.stage);
+    }
     const score = count(result.score);
     item.bestLength = Math.max(item.bestLength, count(result.maxLength));
     if (score > item.bestScore) {

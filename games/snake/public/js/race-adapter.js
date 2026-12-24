@@ -11,14 +11,14 @@
  */
 
 import {
-    COLS, DIRS, FPS, MODE_IDS, MODES, OPPOSITE, ROWS, SPEED_IDS, SPEEDS, applyCommand, createGame, replay as replayGame, step, wrapX, wrapY
+    COLS, DIRS, FPS, MODES, RACE_MODE_IDS, OPPOSITE, ROWS, SPEED_IDS, SPEEDS, applyCommand, createGame, replay as replayGame, step, wrapX, wrapY
 } from './game.js';
 
 export const RACE_MINUTES = [1, 2, 3];
 const SLACK_FRAMES = 2 * FPS;   // 制限時間のぶんの上に、時間のずれを受け入れる余り
 
 export const raceSettingsOptions = [
-    { key: 'mode', label: 'モード', options: MODE_IDS.map(id => ({ value: id, label: MODES[id].label })) },
+    { key: 'mode', label: 'モード', options: RACE_MODE_IDS.map(id => ({ value: id, label: MODES[id].label })) },
     { key: 'speed', label: '速さ', options: SPEED_IDS.map(id => ({ value: id, label: SPEEDS[id].label })) },
     { key: 'minutes', label: '時間', options: RACE_MINUTES.map(n => ({ value: n, label: `${n}分` })) }
 ];
@@ -206,7 +206,7 @@ const adapter = {
     settings: {
         defaults: () => ({ mode: 'classic', speed: 'normal', minutes: 2 }),
         validate(next) {
-            if (!MODE_IDS.includes(next.mode)) throw new Error('モードが正しくありません');
+            if (!RACE_MODE_IDS.includes(next.mode)) throw new Error('モードが正しくありません');
             if (!SPEED_IDS.includes(next.speed)) throw new Error('速さが正しくありません');
             const minutes = Number(next.minutes);
             if (!RACE_MINUTES.includes(minutes)) throw new Error(`時間は ${RACE_MINUTES.join('・')} 分から選んでください`);
