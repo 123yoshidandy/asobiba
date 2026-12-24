@@ -12,6 +12,7 @@ import { normalizeStats, recordClear, recordText } from './stats.js';
 import { load, save, saveResume } from './storage.js';
 import { guardStart } from './safe-storage.js';
 import { music } from './music.js';
+import { sendResult } from './send-result.js';
 
 const MISS_MS = 800;
 const RESULT_DELAY_MS = 900;
@@ -158,6 +159,7 @@ export default class UI {
         const game = this.game;
         const { perfect } = recordClear(this.stats, game);
         save('stats', this.stats);
+        sendResult(game);
         saveResume('save', null);
         this.resultTimer = setTimeout(() => {
             music.play('win');

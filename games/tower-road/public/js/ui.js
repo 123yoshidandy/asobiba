@@ -17,6 +17,7 @@ import { bestText, normalizeStats, recordGame } from './stats.js';
 import { load, save, saveResume } from './storage.js';
 import { guardStart } from './safe-storage.js';
 import { music, playSong } from './music.js';
+import { sendResult } from './send-result.js';
 
 const DT = 1 / TPS;
 const MAX_STEPS = 12;
@@ -190,6 +191,7 @@ export default class UI {
         if (this.outcome) return;
         this.outcome = recordGame(this.stats, this.state);
         save('stats', this.stats);
+        sendResult(this.state);
         saveResume('save', null);
         this.select = null;
         this.updatePanel();

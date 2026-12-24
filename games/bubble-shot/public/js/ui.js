@@ -14,6 +14,7 @@ import { formatScore, normalizeStats, recordGame, unlockedLevels } from './stats
 import { load, save, slot } from './storage.js';
 import { guardStart, notifyBrokenSave } from './safe-storage.js';
 import { music } from './music.js';
+import { sendResult } from './send-result.js';
 
 const FLIGHT_SPEED = 1300;     // 玉の飛ぶ速さ（盤の単位／秒）
 const RESUME_SECONDS = 2;      // 再開の前の数え
@@ -173,6 +174,7 @@ export default class UI {
         const game = this.game;
         const { best } = recordGame(this.stats, game);
         save('stats', this.stats);
+        sendResult(game);
         slot.clear();
         const win = game.over === 'win';
         music.play(win || best ? 'win' : 'lose');

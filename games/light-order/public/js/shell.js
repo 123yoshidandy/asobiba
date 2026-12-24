@@ -8,6 +8,7 @@ import { load, save } from './storage.js';
 import { guardStart } from './safe-storage.js';
 import { createSeed } from './random.js';
 import { music } from './music.js';
+import { sendResult } from './send-result.js';
 
 const MAX_STEPS = 6;
 const MAX_LOG = 40;
@@ -135,6 +136,7 @@ export default class Shell {
     record() {
         if (this.outcome) return;
         this.outcome = this.saveRecord(this.state);
+        sendResult(this.state);
         save('save', null);
         this.release();
     }

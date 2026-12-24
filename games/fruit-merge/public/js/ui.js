@@ -14,6 +14,7 @@ import { bestText, formatScore, normalizeStats, recordGame } from './stats.js';
 import { load, save, saveResume } from './storage.js';
 import { guardStart } from './safe-storage.js';
 import { music } from './music.js';
+import { sendResult } from './send-result.js';
 
 const DT = 1 / FPS;
 const MAX_STEPS = 6;
@@ -138,6 +139,7 @@ export default class UI {
         const game = this.game;
         this.outcome = recordGame(this.stats, game);
         save('stats', this.stats);
+        sendResult(game);
         saveResume('save', null);
         this.releaseInputs();
         this.resultTimer = setTimeout(() => this.finish(), RESULT_DELAY_MS);

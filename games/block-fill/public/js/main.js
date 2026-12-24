@@ -13,6 +13,7 @@ import { createSeed } from './random.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 import { music } from './music.js';
 import { renderHelpPictures } from './help-pictures.js';
+import { sendResult } from './send-result.js';
 
 const $ = (id) => document.getElementById(id);
 const RESULT_DELAY_MS = 900;
@@ -109,6 +110,7 @@ function finish() {
     saveResume('save', null);
     const { best } = recordGame(stats, game);
     save('stats', stats);
+    sendResult(game);
     const over = game;
     resultTimer = setTimeout(() => {
         if (game !== over || $('screen-game').hidden) return;
