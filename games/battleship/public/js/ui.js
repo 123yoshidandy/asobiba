@@ -11,6 +11,7 @@ import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_
 import * as Motion from './motion/motion.js';
 import { FLEET, CELLS, NONE, cellOf, xOf, yOf, cellName, shipCells, shipProblem, randomFleet } from './rules.js';
 import { placeMessage, moveMessage, resultText } from './game.js';
+import { watchPerspective } from './game-view.js';
 import { normalizeLevel } from './cpu-player.js';
 import { createRandom, createSeed } from './random.js';
 import * as art from './art.js';
@@ -65,6 +66,7 @@ export default class UI {
             game: GAME,
             serverUrl: getServerUrl(),
             cpuStepDelayMs: CPU_STEP_DELAY_MS,
+            hydrate: watchPerspective,
             minPlayers: 2,
             maxPlayers: 2,
             settings: [
@@ -291,7 +293,7 @@ export default class UI {
 
     get myTurn() {
         const v = this.view;
-        return !!v && v.phase === 'battle' && v.current === v.seat;
+        return !!v && !v.watching && v.phase === 'battle' && v.current === v.seat;
     }
 
     // 一斉射撃で、この番に撃つマスの数（沈んでいない自分の艦の数。撃てるマスが足りなければ残りのぶん）
@@ -303,14 +305,14 @@ export default class UI {
     // 配置を決める前か
     get placing() {
         const v = this.view;
-        return !!v && v.phase === 'place' && !v.players[v.seat].placed;
+        return !!v && !v.watching && v.phase === 'place' && !v.players[v.seat].placed;
     }
 
     // 大きい海の使い道：place（配置を決める）・fire（相手の海を撃つ）・null（見るだけ）
     get mainMode() {
         if (this.placing) return 'place';
         if (this.moving) return 'move';
-        if (this.view?.phase === 'battle' && !this.swapped) return 'fire';
+        if (this.view?.phase === 'battle' && !this.swapped && !this.view.watching) return 'fire';
         return null;
     }
 
@@ -333,13 +335,13 @@ export default class UI {
         const fresh = { mine: new Set(), theirs: new Set() };
         const fired = view.events.filter(e => e.seq > this.lastSeq && e.type === 'fire');
         if (!still) fired.forEach(e => (e.seat === view.seat ? fresh.theirs : fresh.mine).add(`${e.x},${e.y}`));
-        const rivalMoved = !still && view.events.some(e => e.seq > this.lastSeq && e.type === 'move' && e.seat !== view.seat);
+        const rivalMoved = !still && view.events.findLast(e => e.seq > this.lastSeq && e.type === 'move' && (view.watching || e.seat !== view.seat));
         this.lastSeq = view.eventSeq;
         this.renderTurn();
         this.renderPanels();
         this.renderSeas(fresh);
         this.renderBottom();
-        if (rivalMoved) this.toast('相手の艦が1隻動いた');
+        if (rivalMoved) this.toast(`${view.watching ? this.nameOf(rivalMoved.seat) : '相手'}の艦が1隻動いた`);
         if (!still && fired.length) {
             if (view.options.salvo) this.announceSalvo(this.lastVolley(fired.at(-1).seat));
             else this.announce(fired.at(-1));
@@ -369,7 +371,7 @@ export default class UI {
         if (!previous) return;
         if (v.over) {
             if (!previous.over) {
-                music.play(v.winner === v.seat ? 'win' : 'lose');
+                music.play(v.watching || v.winner === v.seat ? 'win' : 'lose');
                 this.recordLocalResult(v);
             }
             return;
@@ -389,14 +391,15 @@ export default class UI {
     }
 
     nameOf(seat) {
-        return seat === this.view.seat ? (currentUser() || 'あなた') : this.view.players[seat].name;
+        return !this.view.watching && seat === this.view.seat ? (currentUser() || 'あなた') : this.view.players[seat].name;
     }
 
     renderTurn() {
         const v = this.view;
         const opp = 1 - v.seat;
         let text;
-        if (v.over) text = v.winner === v.seat ? 'あなたの勝ち' : `${this.nameOf(v.winner)}の勝ち`;
+        if (v.over) text = !v.watching && v.winner === v.seat ? 'あなたの勝ち' : `${this.nameOf(v.winner)}の勝ち`;
+        else if (v.watching) text = v.phase === 'place' ? '観戦中：艦隊の配置を待っています' : `観戦中：${this.nameOf(v.current)}の番`;
         else if (this.placing) text = '艦隊を配置しよう';
         else if (v.phase === 'place') text = `${this.nameOf(opp)}の配置を待っています`;
         else if (this.moving) text = '動かす艦を選ぼう';
@@ -415,7 +418,7 @@ export default class UI {
     panelHtml(seat, sunk) {
         const v = this.view;
         const p = v.players[seat];
-        const cls = ['panel', v.phase === 'battle' && v.current === seat ? 'active' : '', v.winner === seat ? 'won' : '', seat === v.seat ? 'me' : 'rival'].join(' ');
+        const cls = ['panel', v.phase === 'battle' && v.current === seat ? 'active' : '', v.winner === seat ? 'won' : '', !v.watching && seat === v.seat ? 'me' : 'rival'].join(' ');
         return `<div class="${cls}" data-seat="${seat}">
             <div class="who"><span class="name">${escapeHtml(this.nameOf(seat))}</span>
             <span class="stats"><b>${p.shipsLeft}</b>隻<span class="muted">・${p.shots}発</span></span></div>
@@ -511,8 +514,10 @@ export default class UI {
                 art.drawSea(mini, { ...theirs, labels: false });
             }
             miniBtn.hidden = false;
-            $('mini-cap').textContent = this.swapped ? '相手の海' : '自分の海';
-            miniBtn.setAttribute('aria-label', this.swapped ? '相手の海を大きく見る' : '自分の海を大きく見る');
+            // 観戦者には、どちらの海かを名前で出す
+            const [near, far] = v.watching ? [`${this.nameOf(0)}の海`, `${this.nameOf(1)}の海`] : ['自分の海', '相手の海'];
+            $('mini-cap').textContent = this.swapped ? far : near;
+            miniBtn.setAttribute('aria-label', `${this.swapped ? far : near}を大きく見る`);
         }
         wrap.dataset.sea = this.placing || v.phase === 'place' || this.swapped ? 'mine' : 'theirs';
     }
@@ -528,6 +533,12 @@ export default class UI {
             return;
         }
         if (v.phase === 'place') return;
+        if (v.watching) {
+            actions.innerHTML = v.over
+                ? '<button class="btn secondary" data-act="result">結果</button>'
+                : `<span class="aim">大きい海は${escapeHtml(this.nameOf(this.swapped ? 0 : 1))}の海です</span>`;
+            return;
+        }
         const moveButton = this.myTurn && v.mine.moves?.length ? '<button class="btn ghost small move-btn" data-act="move">艦を動かす</button>' : '';
         if (this.moving) {
             const can = (dir) => v.mine.moves.some(m => m.ship === this.moving.ship && m.dir === dir);
@@ -568,6 +579,7 @@ export default class UI {
             : (event.result === 'sunk' ? `あなたの${name}が沈んだ` : event.result === 'hit' ? '当てられた！' : 'はずれ');
         let text = mine ? word : `${cellName(event.x, event.y)} ${word}`;
         if (mine && event.result !== 'miss' && v.options.chain && !v.over) text += ' もう一度！';
+        if (v.watching) text = `${this.nameOf(event.seat)}　${resultText(event)}`;
         this.showCallout(text, event.result, mine);
     }
 
@@ -578,7 +590,9 @@ export default class UI {
         const result = shots.some(e => e.result === 'sunk') ? 'sunk' : shots.some(e => e.result === 'hit') ? 'hit' : 'miss';
         const names = shots.filter(e => e.result === 'sunk').map(e => FLEET[e.ship.index].name);
         const sunk = names.length ? (mine ? ` ${names.join('・')}を撃沈！` : ` ${names.join('・')}が沈んだ`) : '';
-        this.showCallout(`${mine ? '' : '相手の弾：'}${salvoSummary(shots)}${sunk}`, result, mine);
+        const who = this.view.watching ? `${this.nameOf(shots[0].seat)}：` : mine ? '' : '相手の弾：';
+        const fallen = this.view.watching && names.length ? ` ${names.join('・')}を撃沈！` : sunk;
+        this.showCallout(`${who}${salvoSummary(shots)}${fallen}`, result, mine);
     }
 
     showCallout(text, result, mine) {
@@ -961,12 +975,14 @@ export default class UI {
     showResult() {
         const v = this.view;
         if (!v?.over || $('screen-game').hidden) return;
-        const won = v.winner === v.seat;
+        const won = !v.watching && v.winner === v.seat;
+        $('again').hidden = Boolean(v.watching); // 観戦者は再戦を始められない
         const mine = v.players[v.seat];
         $('result-title').textContent = won ? 'あなたの勝ち' : `${this.nameOf(v.winner)}の勝ち`;
         $('result-detail').textContent = won
             ? `${mine.shots}発で、相手の全艦を沈めました`
             : `あなたの艦隊は全滅しました（相手の艦は、あと${v.players[1 - v.seat].shipsLeft}隻）`;
+        if (v.watching) $('result-detail').textContent = `${this.nameOf(v.winner)}が、${this.nameOf(1 - v.winner)}の全艦を沈めました（${v.players[v.winner].shots}発）`;
         $('result').showModal();
     }
 
