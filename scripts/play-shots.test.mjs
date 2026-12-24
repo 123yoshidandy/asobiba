@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, sheetPages } from './play-shots-rules.mjs';
+import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages } from './play-shots-rules.mjs';
 
 const players = [{ isCPU: false }, { isCPU: true }];
 const turns = (n) => Array.from({ length: n }, (_, i) => ({ playerId: i % 2 }));
@@ -149,4 +149,22 @@ test('一覧の画像は、高さの上限で分ける', () => {
     assert.equal(pages.length, 3);
     assert.equal(pages.at(-1).end, 800);
     assert.ok(pages.every((p) => p.height <= 15000));
+});
+
+test('ヒントの前後で増えた印と、2回押しの見分け', () => {
+    const mark = (key, name = '.recommended') => ({ key, name });
+    assert.deepEqual(newMarks([mark('a', '.hint')], [mark('a', '.hint'), mark('b'), mark('b')]), ['.recommended', '.recommended']);
+    assert.deepEqual(newMarks([mark('a')], [mark('a')]), []);
+    assert.equal(needsSecondPress('ヒント', '+10秒？', ''), true);
+    assert.equal(needsSecondPress('ヒント', 'ヒント', 'もう一度押すとヒント（1点減ります）'), true);
+    assert.equal(needsSecondPress('ヒント', 'ヒント（残り2）', '3を置く'), false);
+});
+
+test('ヒントの備考は、どれで見つけたかを書く', () => {
+    assert.equal(hintNote({ toast: '右上', spoken: '右上' }), '知らせ（#toast・.toast）：右上');
+    assert.equal(hintNote({ marks: ['.recommended', '.recommended'], twice: true }), '2回押した。盤・ボタンの印：.recommended 2個');
+    assert.equal(hintNote({ spoken: '3を置く' }), '読み上げの欄・#message：3を置く');
+    assert.match(hintNote({}), /見つからない/);
+    assert.match(simulationNote('操作の記録に席がない'), /同時に解く/);
+    assert.equal(simulationNote('途中で止まる'), '途中で止まる');
 });
