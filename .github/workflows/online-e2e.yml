@@ -20,6 +20,10 @@ on:
         description: 打つ手の数（終わりまで打つときは使わない）
         type: number
         default: 6
+      scenes:
+        description: 場面の試験も流す（3人まで・2局続けて・切断と CPU への引き継ぎ。scripts/online-e2e-scenes.mjs）
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -45,6 +49,7 @@ jobs:
           FINISH: ${{ inputs.finish }}
           PROFILE: ${{ inputs.profile }}
           MOVES: ${{ inputs.moves }}
+          SCENES: ${{ inputs.scenes }}
         run: |
           read -r -a games <<< "$(printf '%s' "$GAMES" | tr '\r\n\t' '   ')"
           if [ "${#games[@]}" -eq 0 ]; then
@@ -65,7 +70,10 @@ jobs:
             echo "### $game"
             case "$game" in
               mine-blocks|panel-de-pon|wordle) node scripts/online-e2e-custom.mjs "$game" --shots online-e2e || failed="$failed $game" ;;
-              *) node scripts/online-e2e.mjs "$game" "${options[@]}" || failed="$failed $game" ;;
+              *)
+                node scripts/online-e2e.mjs "$game" "${options[@]}" || failed="$failed $game"
+                if [ "$SCENES" = true ]; then node scripts/online-e2e-scenes.mjs "$game" --shots online-e2e || failed="$failed $game(場面)"; fi
+                ;;
             esac
           done
           if [ -n "$failed" ]; then
