@@ -79,7 +79,7 @@ server/
 main への push で、サーバーが読むファイルが変わったときに自動でデプロイする（ジョブの分け方とテストは [testing.md](testing.md)）。
 
 - Secret の `AWS_DEPLOY_ROLE_ARN` がないときは、デプロイを飛ばす（失敗にはならない）
-- `id-token: write` を持つのは `deploy` のジョブだけで、そのジョブは checkout も `npm ci` もせず、ビルドのジョブが作った `template.yaml`・`samconfig.toml`・`dist/` を受け取って `sam deploy` する（依存の導入スクリプトが動くジョブから、AWS に認証できるトークンを取れないようにするため）
+- `id-token: write` を持つのは `deploy` のジョブだけで、そのジョブは `npm ci` をせず、`template.yaml`・`samconfig.toml` の2つだけをコミットから取り出し、ビルドのジョブからは `dist/` だけを受け取って `sam deploy` する（依存が乗っ取られても、細工された設定が本番に流れないように。また、依存の導入スクリプトが動くジョブから、AWS に認証できるトークンを取れないようにするため）
 - 動く条件：ほぼ全ゲームがサーバーに入るので、ゲームは丸ごと見る（サーバーは画面側の `js/` のロジックも読み込むため）
 
   ```yaml
