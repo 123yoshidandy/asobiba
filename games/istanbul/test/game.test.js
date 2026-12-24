@@ -490,3 +490,19 @@ describe('記録とビュー', () => {
         expect(JSON.stringify(view)).not.toContain('"deck"');
     });
 });
+
+describe('短い設定', () => {
+    it('ルビーの目標が2個減り、保存と再現で引き継ぐ', () => {
+        const game = new Game(players(3), { seed: 3, short: true });
+        expect(game.rubyTarget()).toBe(3);
+        const saved = game.persist();
+        expect(Game.replay(saved.players, saved.options, saved.commands).rubyTarget()).toBe(3);
+        expect(new Game(players(2), { seed: 3, short: true }).rubyTarget()).toBe(4);
+    });
+
+    it('指定がない（古い保存）ときは今までの目標で、記録に short を足さない', () => {
+        const game = new Game(players(3), { seed: 3 });
+        expect(game.rubyTarget()).toBe(5);
+        expect('short' in game.persist().options).toBe(false);
+    });
+});

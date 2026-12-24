@@ -148,14 +148,15 @@ const isInt = (value, min, max) => Number.isInteger(value) && value >= min && va
 const isPlace = (value) => isInt(value, 1, 16);
 
 export default class Game {
-    // players: [{ name, isCPU }]、options: { seed, layout: 'short' | 'order' | 'random' }
+    // players: [{ name, isCPU }]、options: { seed, layout: 'short' | 'order' | 'random', short? }
     constructor(players, options = {}) {
         if (!Array.isArray(players) || players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) {
             throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         }
         const seed = (options.seed ?? createSeed()) >>> 0;
         const layoutKey = ['short', 'order', 'random'].includes(options.layout) ? options.layout : 'short';
-        this.options = { seed, layout: layoutKey };
+        // short は短いときだけ持つ（ない古い保存は、ふつう）
+        this.options = { seed, layout: layoutKey, ...(options.short === true ? { short: true } : {}) };
         this.rngState = seed;
         this.commands = [];
         this.logs = [];
@@ -235,7 +236,7 @@ export default class Game {
     }
 
     rubyTarget() {
-        return RUBY_TARGET(this.players.length);
+        return RUBY_TARGET(this.players.length, this.options.short);
     }
 
     cardsLeft() {
