@@ -10,7 +10,7 @@
  */
 
 import {
-    RING, START_STEP, YARD, GOAL, HOME_START, PIECES, onRing, ringOf, isSafeRing, legalMoves, afterMove
+    RING, START_STEP, YARD, GOAL, HOME_START, PIECES, onRing, ringOf, isSafeRing, legalMoves, afterMove, isAlly, partnerOf
 } from './rules.js';
 import { createRandom } from './random.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
@@ -67,7 +67,7 @@ export function dangerOf(state, seat) {
         // この駒に、1〜6 のどの目なら届くか（目ごとに 1/6。届く相手の駒が複数でも、同じ目は1回と数える）
         const dice = new Set();
         for (let s = 0; s < state.n; s++) {
-            if (s === seat) continue;
+            if (isAlly(state, seat, s)) continue;
             for (const q of state.pieces[s]) {
                 if (!onRing(q)) continue;
                 const d = (ring - ringOf(state.colors[s], q) + RING) % RING;
@@ -81,7 +81,8 @@ export function dangerOf(state, seat) {
 
 // つよい：動かしたあとの盤を点数にする
 function riskScore(state, seat, move) {
-    const after = afterMove(state, seat, move.piece, move.to);
+    const owner = move.owner ?? seat;
+    const after = afterMove(state, owner, move.piece, move.to);
     let score = 0;
     for (const c of move.captures) score += loss(state.pieces[c.seat][c.piece]) * 1.2;
     if (move.to === GOAL) score += 14;
@@ -89,7 +90,8 @@ function riskScore(state, seat, move) {
     if (move.to >= HOME_START && move.from < HOME_START) score += 4;       // ゴール前の道に入れば、取られない
     score += (move.to - Math.max(0, move.from)) * 0.35;                    // 進んだ分
     // 相手の駒が、自分の出口の前に居座っているのを嫌う分は見ない（シンプルに保つ）
-    score -= dangerOf(after, seat);
+    // チーム戦は、組の2人分の危険を見る
+    score -= dangerOf(after, owner) + (state.teams ? dangerOf(after, partnerOf(state, owner)) : 0);
     // 動かさなかった駒の危険は、動かしたあとの盤に含まれる（追われている駒を逃がす手が、自然に高くなる）
     return score;
 }

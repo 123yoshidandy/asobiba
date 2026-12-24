@@ -34,10 +34,11 @@ function loadSettings(key = SETTINGS_KEY) {
             count: [2, 3, 4].includes(s?.count) ? s.count : 4,
             level: normalizeLevel(s?.level),
             voidSixes: s?.voidSixes !== false,
-            looseGoal: s?.looseGoal === true
+            looseGoal: s?.looseGoal === true,
+            teams: s?.teams === true
         };
     } catch {
-        return { count: 4, level: 'normal', voidSixes: true, looseGoal: false };
+        return { count: 4, level: 'normal', voidSixes: true, looseGoal: false, teams: false };
     }
 }
 
@@ -68,7 +69,8 @@ export default class UI {
             settings: [
                 { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] },
                 { key: 'voidSixes', label: '6が3回続いたら無効', options: [{ value: true, label: 'する' }, { value: false, label: 'しない' }] },
-                { key: 'looseGoal', label: 'ぴったりでなくてもゴール', options: [{ value: false, label: 'しない' }, { value: true, label: 'する' }] }
+                { key: 'looseGoal', label: 'ぴったりでなくてもゴール', options: [{ value: false, label: 'しない' }, { value: true, label: 'する' }] },
+                { key: 'teams', label: '2対2のチーム戦（4人）', options: [{ value: false, label: 'しない' }, { value: true, label: 'する' }] }
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
@@ -109,6 +111,10 @@ export default class UI {
         });
         $('void-sixes').addEventListener('change', e => {
             this.settings.voidSixes = e.target.checked;
+            saveSettings(this.settings);
+        });
+        $('teams').addEventListener('change', e => {
+            this.settings.teams = e.target.checked;
             saveSettings(this.settings);
         });
         $('loose-goal').addEventListener('change', e => {
@@ -204,15 +210,20 @@ export default class UI {
         document.querySelectorAll('#level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === this.settings.level)));
         $('void-sixes').checked = this.settings.voidSixes;
         $('loose-goal').checked = this.settings.looseGoal;
+        const four = this.settings.count === 4;
+        $('teams').disabled = !four;
+        $('teams').checked = four && this.settings.teams;
+        $('teams-label').textContent = four ? '2対2のチーム戦' : 'チーム戦は4人のとき';
     }
 
     startNew() {
         saveStartSettings(START_KEY, this.settings);
         const { count, level, voidSixes, looseGoal } = this.settings;
+        const teams = count === 4 && this.settings.teams;
         clearSavedGame();
         const players = [{ name: currentUser() || 'あなた' }];
         for (let i = 1; i < count; i++) players.push({ name: `CPU${i}`, isCPU: true });
-        this.start({ players, options: { voidSixes, looseGoal }, level });
+        this.start({ players, options: { voidSixes, looseGoal, ...(teams ? { teams } : {}) }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -283,6 +294,20 @@ export default class UI {
         return !!v && v.phase === 'roll' && v.current === v.seat;
     }
 
+    // 自分が動かす駒の持ち主の席
+    get mover() {
+        return this.view.mover ?? this.view.seat;
+    }
+
+    // 自分（の組）が勝ったか
+    wonBy(v) {
+        return v.winners ? v.winners.includes(v.seat) : v.winner === v.seat;
+    }
+
+    winnerName(v) {
+        return v.winners ? `${v.winners.map(seat => this.nameOf(seat)).join('と')}の組` : this.nameOf(v.winner);
+    }
+
     nameOf(seat) {
         return seat === this.view.seat ? (currentUser() || 'あなた') : this.view.players[seat].name;
     }
@@ -319,7 +344,7 @@ export default class UI {
     renderTurn() {
         const v = this.view;
         let text;
-        if (v.over) text = v.winner === v.seat ? 'あなたの勝ち' : `${this.nameOf(v.winner)}の勝ち`;
+        if (v.over) text = this.wonBy(v) ? (v.winners ? 'あなたの組の勝ち' : 'あなたの勝ち') : `${this.winnerName(v)}の勝ち`;
         else if (this.myRoll) text = v.tries > 0 ? 'もう一度振ろう' : 'サイコロを振ろう'; // 幅375で切れない長さにする
         else if (v.phase === 'move' && v.current === v.seat) text = `${v.dice}が出た`;
         else text = `${this.nameOf(v.current)}の番`;
@@ -329,33 +354,37 @@ export default class UI {
     renderPanels() {
         const v = this.view;
         $('status').innerHTML = v.players.map((p, seat) => {
-            const cls = ['panel', v.current === seat && !v.over ? 'active' : '', v.winner === seat ? 'won' : '', seat === v.seat ? 'me' : 'rival'].join(' ');
+            const won = v.winners ? v.winners.includes(seat) : v.winner === seat;
+            const cls = ['panel', v.current === seat && !v.over ? 'active' : '', won ? 'won' : '', seat === v.seat ? 'me' : 'rival'].join(' ');
+            // チーム戦：味方か相手か（観戦者には組の名前）
+            const side = !v.options.teams || seat === v.seat ? '' : v.seat === null ? (seat % 2 ? '組B' : '組A') : seat % 2 === v.seat % 2 ? '味方' : '相手';
             const pips = Array.from({ length: PIECES }, (_, i) => `<i class="${i < p.goal ? 'on' : ''}"></i>`).join('');
             return `<div class="${cls}" data-seat="${seat}" title="${p.colorName}（${p.mark}）">
                 <span class="who">${art.markSvg(p.color, 20)}<span class="name">${escapeHtml(this.nameOf(seat))}</span></span>
-                <span class="goal-pips" aria-label="ゴール ${p.goal}/${PIECES}">${pips}</span>
+                <span class="goal-pips" aria-label="ゴール ${p.goal}/${PIECES}">${pips}${side ? `<span class="side${side === '味方' ? ' mate' : ''}">${side}</span>` : ''}</span>
             </div>`;
         }).join('');
     }
 
     renderBoard() {
         const v = this.view;
-        const movable = new Set(v.moves.map(m => `${v.seat},${m.piece}`));
+        const mover = this.mover;
+        const movable = new Set(v.moves.map(m => `${mover},${m.piece}`));
         const ghosts = [];
         const seen = new Set();
         // 選んだ駒があるときは、その行き先だけを出す
         const shown = this.picked ? v.moves.filter(m => m.piece === this.picked.piece) : v.moves;
         shown.forEach(m => {
-            const [x, y] = art.pointOf(v.players[v.seat].color, m.to, m.piece);
+            const [x, y] = art.pointOf(v.players[mover].color, m.to, m.piece);
             const key = `${x},${y}`;
             if (seen.has(key)) return;
             seen.add(key);
             ghosts.push({ x, y, capture: m.captures > 0 });
         });
-        const selected = this.picked ? `${v.seat},${this.picked.piece}` : null;
+        const selected = this.picked ? `${mover},${this.picked.piece}` : null;
         // 直前に動いた駒の、元のマスと行き先
         const last = lastMoveOf(v.events);
-        const trail = last ? [last.from, last.to].map(p => art.pointOf(v.players[last.seat].color, p, last.piece)) : [];
+        const trail = last ? [last.from, last.to].map(p => art.pointOf(v.players[last.owner ?? last.seat].color, p, last.piece)) : [];
         art.drawPieces($('board'), v.players, { movable, ghosts, trail, selected, recommended: this.hint?.key ?? null });
         $('board-wrap').dataset.mode = this.myMove ? 'pick' : 'view';
     }
@@ -373,7 +402,7 @@ export default class UI {
         } else if (v.over) {
             actions.innerHTML = '<button class="btn secondary big" data-act="result">結果</button>';
         } else if (v.phase === 'move' && v.current === v.seat) {
-            actions.innerHTML = `<span class="aim"><b>${v.dice}</b> が出た。${this.picked ? 'もう一度押すと動きます' : '光っている駒を押そう'}</span>`;
+            actions.innerHTML = `<span class="aim"><b>${v.dice}</b> が出た。${this.picked ? 'もう一度押すと動きます' : this.mover !== v.seat ? '味方の駒を押そう' : '光っている駒を押そう'}</span>`;
         } else {
             actions.innerHTML = `<span class="aim">${escapeHtml(this.nameOf(v.current))}が${v.phase === 'roll' ? '振っています…' : '駒を選んでいます…'}</span>`;
         }
@@ -421,7 +450,7 @@ export default class UI {
         if (!previous) return;
         if (v.over) {
             if (!previous.over) {
-                music.play(v.seat === null || v.winner === v.seat ? 'win' : 'lose');
+                music.play(v.seat === null || this.wonBy(v) ? 'win' : 'lose');
                 this.recordLocalResult(v);
             }
             return;
@@ -448,7 +477,7 @@ export default class UI {
     recordLocalResult(v) {
         const controller = this.controller;
         if (!controller || controller.isOnline || controller.game.players.filter(p => !p.isCPU).length !== 1) return;
-        recordResult({ game: GAME, id: `${GAME}-${controller.game.options.seed}`, outcome: outcomeFromWinners([v.winner], v.seat, v.players.length) });
+        recordResult({ game: GAME, id: `${GAME}-${controller.game.options.seed}`, outcome: outcomeFromWinners(v.winners ?? [v.winner], v.seat, v.players.length) });
     }
 
     // ---- 操作 ----
@@ -461,7 +490,7 @@ export default class UI {
 
     onPieceTap(seat, piece) {
         const v = this.view;
-        if (!v || seat !== v.seat) return;
+        if (!v || v.seat === null || seat !== this.mover) return;
         if (!this.myMove) {
             if (v.phase === 'move' || v.current !== v.seat) this.toast(v.current === v.seat ? 'その駒は動かせません' : 'あなたの番ではありません');
             return;
@@ -469,11 +498,11 @@ export default class UI {
         if (!v.moves.some(m => m.piece === piece)) {
             this.unpick();
             music.play('error');
-            this.toast(blockedReason(v.players[seat].pieces[piece], v.dice));
+            this.toast(blockedReason(v.players[seat].pieces[piece], v.dice)); // seat は動かせる駒の持ち主
             return;
         }
         // ほかの動かせる駒が近いときは、1回目は選ぶだけ。同じ駒をもう一度押すと動く
-        if (this.picked?.piece !== piece && art.needsConfirm(v.players, v.seat, v.moves, piece)) {
+        if (this.picked?.piece !== piece && art.needsConfirm(v.players, this.mover, v.moves, piece)) {
             music.play('select');
             this.picked = { seq: v.eventSeq, piece };
             this.renderPick();
@@ -521,7 +550,7 @@ export default class UI {
         if (!(this.myRoll || this.myMove)) return;
         const command = this.controller.suggest();
         if (!command) return;
-        this.hint = { seq: this.view.eventSeq, key: command.type === 'roll' ? 'roll' : `${this.view.seat},${command.piece}` };
+        this.hint = { seq: this.view.eventSeq, key: command.type === 'roll' ? 'roll' : `${this.mover},${command.piece}` };
         music.play('select');
         this.renderBoard();
         this.renderBottom(false);
@@ -549,9 +578,11 @@ export default class UI {
     showResult() {
         const v = this.view;
         if (!v?.over || $('screen-game').hidden) return;
-        const won = v.winner === v.seat;
-        $('result-title').textContent = won ? 'あなたの勝ち' : `${this.nameOf(v.winner)}の勝ち`;
-        $('result-detail').textContent = won
+        const won = this.wonBy(v);
+        $('result-title').textContent = won ? (v.winners ? 'あなたの組の勝ち' : 'あなたの勝ち') : `${this.winnerName(v)}の勝ち`;
+        $('result-detail').textContent = v.winners
+            ? `${this.winnerName(v)}が、8つの駒をすべてゴールに入れました`
+            : won
             ? '4つの駒を、すべてゴールに入れました'
             : `${this.nameOf(v.winner)}が、4つの駒をすべてゴールに入れました${v.seat === null ? '' : `（あなたは${v.players[v.seat].goal}つ）`}`;
         $('again').hidden = v.seat === null;
