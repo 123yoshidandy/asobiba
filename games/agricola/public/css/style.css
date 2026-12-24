@@ -304,7 +304,7 @@ dialog h2:focus-visible { outline: none; }
 .pic-score tbody tr:nth-child(odd) { background: rgba(255, 244, 210, .06); }
 
 .toast {
-    position: fixed; left: 50%; bottom: 60px; z-index: 80; max-width: calc(100% - 32px);
+    position: fixed; left: 50%; width: max-content; bottom: 60px; z-index: 80; max-width: calc(100% - 32px);
     padding: 8px 14px; border-radius: 10px; background: rgba(10, 8, 2, .92); color: #fff; font-size: 14px;
     transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity .2s;
 }

@@ -442,6 +442,7 @@ dialog .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 
 .toast {
     position: fixed;
     left: 50%;
+    width: max-content;
     bottom: calc(env(safe-area-inset-bottom) + 170px);
     z-index: 10;
     max-width: min(460px, calc(100vw - 24px));

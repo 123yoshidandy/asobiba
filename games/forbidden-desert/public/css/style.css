@@ -361,6 +361,7 @@ a.link { display: inline-flex; align-items: center; }
 .toast {
     position: fixed;
     left: 50%;
+    width: max-content;
     top: calc(var(--safe-t) + 52px);
     transform: translate(-50%, -8px);
     background: #000c;

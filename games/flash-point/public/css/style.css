@@ -197,7 +197,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .log div { font-size: 12px; line-height: 1.6; color: var(--muted); }
 .log .head { color: var(--text); font-weight: 800; }
 
-.toast { position: fixed; left: 50%; bottom: calc(110px + env(safe-area-inset-bottom)); z-index: 30; transform: translateX(-50%); max-width: 90%; padding: 8px 14px; border-radius: 10px; background: rgba(20, 12, 10, .92); font-size: 13px; opacity: 0; transition: opacity .25s; pointer-events: none; text-align: center; }
+.toast { position: fixed; left: 50%; width: max-content; bottom: calc(110px + env(safe-area-inset-bottom)); z-index: 30; transform: translateX(-50%); max-width: 90%; padding: 8px 14px; border-radius: 10px; background: rgba(20, 12, 10, .92); font-size: 13px; opacity: 0; transition: opacity .25s; pointer-events: none; text-align: center; }
 .toast.show { opacity: 1; }
 
 @media (max-height: 600px) {

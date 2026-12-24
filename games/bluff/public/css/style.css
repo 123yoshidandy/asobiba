@@ -231,7 +231,7 @@ dialog .buttons { flex: none; display: flex; justify-content: center; gap: 12px;
 .pic-result .pic-loss { color: #ff8a7a; }
 .log-list { margin: 0; padding: 0 0 0 1.6em; font-size: 13px; line-height: 1.55; }
 
-.toast { position: fixed; left: 50%; bottom: calc(130px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 8px 16px; border-radius: 999px; background: rgba(0, 0, 0, .8); color: #fff; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 60; }
+.toast { position: fixed; left: 50%; width: max-content; max-width: calc(100% - 32px); bottom: calc(130px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 8px 16px; border-radius: 999px; background: rgba(0, 0, 0, .8); color: #fff; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 60; }
 .toast.show { opacity: 1; }
 
 /* ---- 横持ち・PC ---- */

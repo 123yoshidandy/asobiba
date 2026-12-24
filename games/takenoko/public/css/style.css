@@ -483,6 +483,7 @@ dialog.sheet::backdrop { background: rgba(10, 20, 10, 0.6); }
 .toast {
     position: fixed;
     left: 50%;
+    width: max-content;
     bottom: calc(96px + env(safe-area-inset-bottom));
     z-index: 80;
     max-width: calc(100% - 32px);

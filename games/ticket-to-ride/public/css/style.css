@@ -287,6 +287,7 @@ button.ticket.on { opacity: 1; border-color: var(--accent); box-shadow: 0 0 0 2p
 .toast {
     position: fixed;
     left: 50%;
+    width: max-content;
     bottom: 120px;
     z-index: 80;
     max-width: calc(100% - 32px);

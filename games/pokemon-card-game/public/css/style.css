@@ -582,6 +582,7 @@ button { font: inherit; color: inherit; }
 .toast {
     position: fixed;
     left: 50%;
+    width: max-content;
     top: calc(8px + env(safe-area-inset-top, 0px));
     pointer-events: none; /* 下のボタンを押せなくしない */
     transform: translateX(-50%);

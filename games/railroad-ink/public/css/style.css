@@ -255,6 +255,7 @@ dialog h2:focus-visible { outline: none; }
 .toast {
     position: fixed;
     left: 50%;
+    width: max-content;
     bottom: 120px;
     z-index: 80;
     max-width: calc(100% - 32px);
@@ -314,7 +315,7 @@ dialog h2:focus-visible { outline: none; }
     #screen-game .actions { grid-column: 2; grid-row: 6; align-self: end; min-width: 0; gap: 5px; }
     #screen-game .actions .icon-btn.big { width: 40px; }
     #screen-game .actions .btn.small { flex: 1 1 0; min-width: 0; padding: 0 8px; white-space: nowrap; }
-    .toast { bottom: 12px; left: 36%; }
+    .toast { bottom: 12px; left: 36%; max-width: 68%; }
 }
 
 /* title-bar（タイトル画面の上部バー。全ゲーム共通の書き方） */

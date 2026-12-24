@@ -425,6 +425,7 @@ dialog h2 { margin: 0; font-size: 17px; outline: none; }
 .toast {
     position: fixed;
     left: 50%;
+    width: max-content;
     bottom: 80px;
     transform: translate(-50%, 20px);
     max-width: 90vw;

@@ -282,7 +282,7 @@ dialog h2:focus-visible { outline: none; }
 .pic-srow .pic-line { min-width: 118px; gap: 3px; }
 
 .toast {
-    position: fixed; left: 50%; top: 42%; z-index: 80; max-width: calc(100% - 32px); padding: 8px 14px; border-radius: 10px;
+    position: fixed; left: 50%; width: max-content; top: 42%; z-index: 80; max-width: calc(100% - 32px); padding: 8px 14px; border-radius: 10px;
     background: rgba(20, 12, 4, .92); box-shadow: inset 0 0 0 1px var(--gold-deep); color: #fff; font-size: 14px; line-height: 1.5;
     transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity .2s;
 }

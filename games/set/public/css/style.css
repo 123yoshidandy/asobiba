@@ -144,7 +144,7 @@ main { height: 100%; }
 .small-button { height: 34px; padding: 0 16px; background: var(--primary); color: var(--accent-ink); font-size: 14px; }
 
 .toast {
-    position: fixed; left: 50%; bottom: calc(var(--safe-bottom) + 56px); transform: translateX(-50%); z-index: 20;
+    position: fixed; left: 50%; width: max-content; bottom: calc(var(--safe-bottom) + 56px); transform: translateX(-50%); z-index: 20;
     max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 12px; background: rgba(14, 8, 30, .94);
     border: 1px solid var(--line); font-size: 15px; text-align: center; box-shadow: 0 6px 20px rgba(0, 0, 0, .4);
 }

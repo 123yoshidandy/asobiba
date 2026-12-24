@@ -557,6 +557,7 @@ button {
 .toast {
     position: fixed;
     left: 50%;
+    width: max-content;
     top: calc(84px + var(--safe-top));
     z-index: 30;
     max-width: 92vw;

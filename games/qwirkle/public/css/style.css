@@ -167,7 +167,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .help p, .help-tabs-panel p { margin: 4px 0; }
 
 .toast {
-    position: fixed; left: 50%; bottom: 140px; z-index: 30; transform: translate(-50%, 10px);
+    position: fixed; left: 50%; width: max-content; bottom: 140px; z-index: 30; transform: translate(-50%, 10px);
     max-width: calc(100vw - 40px); padding: 8px 14px; border-radius: 10px; background: rgba(16, 40, 36, .96); border: 1px solid var(--panel-line);
     font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
 }

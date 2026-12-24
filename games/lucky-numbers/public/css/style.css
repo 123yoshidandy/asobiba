@@ -724,6 +724,7 @@ button.clover:active:not(:disabled) {
 .toast {
     position: fixed;
     left: 50%;
+    width: max-content;
     bottom: max(24px, env(safe-area-inset-bottom));
     transform: translateX(-50%);
     max-width: calc(100% - 32px);

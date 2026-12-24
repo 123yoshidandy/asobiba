@@ -1741,6 +1741,7 @@ dialog::backdrop {
 .toast {
     position: fixed;
     left: 50%;
+    width: max-content;
     bottom: 16px;
     transform: translateX(-50%);
     background: rgba(30, 30, 30, 0.88);

@@ -388,6 +388,7 @@ dialog h2 { margin: 0; font-size: 18px; color: var(--accent); outline: none; }
 .toast {
     position: fixed;
     left: 50%;
+    width: max-content;
     bottom: calc(var(--panel-h) + 12px + env(safe-area-inset-bottom));
     transform: translateX(-50%) translateY(10px);
     max-width: calc(100vw - 24px);
@@ -476,7 +477,7 @@ dialog h2 { margin: 0; font-size: 18px; color: var(--accent); outline: none; }
     .tabs { grid-area: tabs; padding: 0 0 0 6px; height: 30px; }
     .view { grid-area: view; margin: 0 0 6px 6px; }
     .panel { grid-area: panel; height: auto; min-height: 0; padding: 0 6px 6px 0; }
-    .toast { bottom: 12px; left: calc((100vw - var(--side-w)) / 2); }
+    .toast { bottom: 12px; left: calc((100vw - var(--side-w)) / 2); max-width: calc(100vw - var(--side-w) - 24px); }
 }
 
 /* title-bar（タイトル画面の上部バー。全ゲーム共通の書き方） */

@@ -518,6 +518,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .toast {
     position: absolute;
     left: 50%;
+    width: max-content;
     top: 48%;
     transform: translate(-50%, -50%);
     z-index: 30;
