@@ -1,0 +1,32 @@
+{
+  "name": "tower-link",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "Linked Towers",
+    "aliases": [
+      "つながりのとう",
+      "塔積み",
+      "重ね塔"
+    ],
+    "genres": [
+      "アブストラクト"
+    ],
+    "players": [
+      2
+    ],
+    "minutes": 15,
+    "weight": 3
+  }
+}
