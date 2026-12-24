@@ -88,6 +88,7 @@ export function expectedTurns(boardId, rule) {
 const EVERY_CARD = 63;                         // 残りの札はビット（札 v が 1 << (v - 1)）
 const maskOf = (hand) => hand.reduce((mask, v) => mask | (1 << (v - 1)), 0);
 const CARD_EASY_RANDOM = 0.8;
+const CARD_NORMAL_RANDOM = 0.2; // 札には運がないので、ふつうがいつも最善と見た札を出すと、毎回同じ対局になる
 const cardTables = new Map();
 
 // pos で札 value を使うときの手番の数。after(マス, 残り) はその先の値。残り next は使ったあとの札
@@ -139,7 +140,7 @@ function decideCard(state, random, profile) {
     const { hand, pos, board: boardId, rule } = state;
     const any = () => ({ type: 'play', value: hand[Math.floor(random() * hand.length)] });
     if (profile.randomRate && random() < profile.randomRate) return any();
-    if (profile.worstRate && random() < CARD_EASY_RANDOM) return any();
+    if (!profile.expected && random() < (profile.worstRate ? CARD_EASY_RANDOM : CARD_NORMAL_RANDOM)) return any();
     const board = boardOf(boardId);
     const table = profile.expected ? cardTurns(boardId, rule) : null;
     const T = profile.expected ? null : expectedTurns(boardId, rule);
@@ -171,6 +172,12 @@ function cardOptionCost(state, opt) {
     return cardTurns(state.board, state.rule)[o.to][maskOf(state.hand)] + o.skip - (o.again ? 1 : 0);
 }
 
+// ふつう：札を選ぶときと同じ物差し（さいころでの残りの手番の数）で、項目も選ぶ。別の物差しだと、札には運がないので同じ所を回り続ける盤がある
+function cardOptionTurns(state, opt) {
+    const o = outcomeOf(boardOf(state.board), state.at, opt);
+    return expectedTurns(state.board, state.rule)[o.to] + o.skip - (o.again ? 1 : 0);
+}
+
 // ふつうが見る「進めるマスの数」：1回休みは skipSquares マス分の損、もう1回は againSquares マス分の得として数える
 // （先にある効果のマスや、ゴールの近さは見ない）
 function gain(boardId, at, opt, profile) {
@@ -199,7 +206,7 @@ export function decide(state, random, profile = PROFILES.normal) {
     let bestValue = Infinity;
     options.forEach((opt, index) => {
         // 小さいほどよい値にそろえる（ふつうは、進めるマスの数が多いほど小さく。同じなら先の項目）
-        const value = profile.expected ? (state.hand ? cardOptionCost(state, opt) : optionCost(state.board, state.rule, state.at, opt)) : -gain(state.board, state.at, opt, profile);
+        const value = profile.expected ? (state.hand ? cardOptionCost(state, opt) : optionCost(state.board, state.rule, state.at, opt)) : state.hand ? cardOptionTurns(state, opt) : -gain(state.board, state.at, opt, profile);
         if (sign * value < bestValue - 1e-9) {
             bestValue = sign * value;
             best = index;
