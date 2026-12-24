@@ -54,7 +54,7 @@ export function turnRuns(events) {
 export function stateFromView(view) {
     return {
         size: view.size,
-        ...(view.shape === 'triangle' ? { shape: view.shape } : {}),
+        ...(view.shape && view.shape !== 'square' ? { shape: view.shape } : {}),
         players: view.players.length,
         edges: view.edges.slice(),
         boxes: view.boxes.slice(),
