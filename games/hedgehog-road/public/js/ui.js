@@ -1,0 +1,122 @@
+/**
+ * はりねずみの帰り道の画面：押す・なぞる・十字ボタンの操作と、盤の描画
+ */
+
+import { FPS, STAGES, createGame, applyCommand, restore } from './game.js';
+import { createSeed } from './random.js';
+import Shell, { $ } from './shell.js';
+import { drawField, WIDTH, HEIGHT, CELL } from './render.js';
+import { load } from './storage.js';
+import { formatScore } from './stats.js';
+import { music } from './music.js';
+
+const SWIPE = 20;
+const SPLASH_AGE = 40;
+const DIR_NAMES = ['up', 'right', 'down', 'left'];
+
+export default class UI extends Shell {
+    constructor() {
+        super(WIDTH, HEIGHT);
+        this.counts = true;
+        this.splash = null;
+        document.querySelectorAll('.pad-btn').forEach(button => button.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            this.move(DIR_NAMES.indexOf(button.dataset.dir));
+        }));
+    }
+
+    savedGame() { return restore(load('save')); }
+    resumeLabel(saved) { return `続きから（${saved.stage} 本目）`; }
+    newGame() { return createGame(createSeed(), this.level); }
+
+    enter(state) {
+        this.splash = null;
+        super.enter(state);
+    }
+
+    move(dir) {
+        if (this.playing()) applyCommand(this.state, { type: 'move', dir });
+    }
+
+    // なぞった向きへ。動かさずに離したら前へ
+    onMove(event) {
+        if (this.drag.moved) return;
+        const dx = event.clientX - this.drag.x;
+        const dy = event.clientY - this.drag.y;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE) return;
+        this.drag.moved = true;
+        this.move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0));
+    }
+
+    onUp() {
+        if (!this.drag.moved) this.move(0);
+        this.drag = null;
+    }
+
+    afterStep() {
+        if (this.splash && ++this.splash.age >= SPLASH_AGE) this.splash = null;
+        if (this.state.frame % 300 === 0) this.persist();
+    }
+
+    draw(ctx, state) {
+        let banner = '';
+        if (this.countLeft > 0) banner = String(Math.ceil(this.countLeft));
+        else if (state.phase === 'play' && state.ready > 0 && !this.splash) banner = `${state.stage} 本目`;
+        drawField(ctx, state, { banner, splash: this.splash });
+    }
+
+    updateHud() {
+        const state = this.state;
+        if (!state) return;
+        this.setText('score', formatScore(state.score));
+        this.setText('stage', `${state.stage} 本目`);
+        this.setText('time', `${Math.ceil(state.time / FPS)} 秒`);
+        this.setText('lives', `残り ${state.lives}`);
+    }
+
+    result(state) {
+        return {
+            title: state.phase === 'clear' ? '全部の道を帰り着いた！' : 'ゲームオーバー',
+            rows: [['着いた道', `${state.phase === 'clear' ? STAGES : state.stage - 1} / ${STAGES}`], ['残り', `${state.lives}`]]
+        };
+    }
+
+    onEvent(event) {
+        switch (event.type) {
+            case 'hop':
+                music.play('select', { volume: 0.4 });
+                break;
+            case 'lose':
+                this.splash = { ...event, age: 0 };
+                music.play('pay');
+                this.addLog({ car: '車にぶつかった', water: '川に落ちた', away: '川で流された', time: '時間切れになった' }[event.cause]);
+                this.persist();
+                break;
+            case 'stage':
+                music.play('gain');
+                this.toast('巣に着いた');
+                this.addLog(`${event.stage - 1} 本目を渡りきった`);
+                this.persist();
+                break;
+            default:
+        }
+    }
+
+    drawTitleArt() {
+        const canvas = $('title-art');
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        const [width, height] = [240, 150];
+        canvas.width = width * ratio;
+        canvas.height = height * ratio;
+        canvas.style.width = `${width}px`;
+        canvas.style.height = `${height}px`;
+        const k = ratio * width / WIDTH;
+        ctx.setTransform(k, 0, 0, k, 0, -(CELL * 4 + 20) * k);
+        const state = createGame(3);
+        state.frame = 40;
+        state.player.row = 5;
+        drawField(ctx, state);
+    }
+}
