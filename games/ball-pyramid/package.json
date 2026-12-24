@@ -1,0 +1,35 @@
+{
+  "name": "ball-pyramid",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "Ball Pyramid",
+    "aliases": [
+      "たまつみ",
+      "玉積み",
+      "球のピラミッド"
+    ],
+    "genres": [
+      "アブストラクト"
+    ],
+    "players": [
+      2
+    ],
+    "minutes": 10,
+    "weight": 2,
+    "variants": [
+      "列でも戻せる"
+    ]
+  }
+}
