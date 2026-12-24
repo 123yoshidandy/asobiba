@@ -161,3 +161,40 @@ describe('まちがいの一言', () => {
         expect(errorReason({ size: 4, regions: [0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 1, 1, 2, 2, 2, 2] }, { marks: marks(16, [0, 2, 5], []) })).toBe('領域の黒が3つ以上あります');
     });
 });
+
+describe('ステージのヒント', () => {
+    it('どの面も、理由を示せないことなく解ける（正しい途中の盤に、まちがいの印は出ない）', () => {
+        for (const { difficulty, seed } of norinori.stages) {
+            const puzzle = norinori.generate(seed, difficulty);
+            let state = norinori.initialState(puzzle);
+            for (let i = 0; i < 400 && !norinori.check(puzzle, state).solved; i++) {
+                expect(norinori.check(puzzle, state).errors).toEqual([]);
+                const hint = norinori.hint(puzzle, state);
+                expect(hint.answerOnly, `${difficulty}:${seed}`).toBeUndefined();
+                state = norinori.applyInput(puzzle, state, hint.input);
+            }
+            expect(norinori.check(puzzle, state).solved).toBe(true);
+        }
+    }, 60000);
+});
+
+describe('相手のいない黒', () => {
+    const board = { size: 4, regions: [0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 1, 1, 2, 2, 2, 2] };
+    const state = (blacks, dots) => ({ marks: Array.from({ length: 16 }, (_, i) => (blacks.includes(i) ? BLACK : dots.includes(i) ? MARK : 0)) });
+
+    it('となりが空いている間は、まちがいにしない', () => {
+        expect(norinori.check(board, state([0], [])).errors).toEqual([]);
+        expect(norinori.check(board, state([0], [1])).errors).toEqual([]);
+    });
+
+    it('となりが全部、印か盤の外になったら知らせる', () => {
+        expect(norinori.check(board, state([0], [1, 4])).errors).toEqual([0]);
+        expect(errorReason(board, state([0], [1, 4]))).toBe('相手のいない黒があります');
+    });
+
+    it('どの領域も黒が2つそろったら、相手のいない黒を知らせる', () => {
+        const full = state([0, 2, 7, 10, 12, 14], []);
+        expect(norinori.check(board, full).errors).toContain(0);
+        expect(norinori.check(board, full).errors).toContain(2);
+    });
+});
