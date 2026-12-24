@@ -205,3 +205,10 @@ test('結果の表：数え上げと、NG・参考の行、理由、音の n/a',
     assert.match(md, /音を確かめられなかったゲーム（n\/a）：a/);
     assert.equal(formatMarkdown(results, { full: true }).split('\n').filter((line) => /^\| [abc] \|/.test(line)).length, 5);
 });
+
+test('extra は小さいスマホとタブレットだけ。all には入れず、横に決めたゲームでは参考にする', () => {
+    assert.deepEqual(sizeNames('extra', 'portrait'), ['small', 'tablet']);
+    assert.deepEqual(sizeNames('all', 'portrait'), ['portrait', 'landscape', 'desktop']);
+    assert.equal(isInfoOnly('small', 'landscape'), true);
+    assert.equal(isInfoOnly('tablet', undefined), false);
+});
