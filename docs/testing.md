@@ -91,6 +91,14 @@
 - 独自のロビーを持つ mine-blocks・panel-de-pon・wordle は、`node scripts/online-e2e-custom.mjs [ゲーム…]` で通す（作成・参加・決着・記録・再戦・読み込み直し・退出）。Actions の online-e2e は、ゲーム名で自動で使い分ける
 - 手で遊ぶときは `npm run dev:online`（全ゲームのテスト用サーバー）に、`?server=ws://localhost:<ポート>` でつなぐ。手元のサーバーではメッセージがほぼ同時に届くが、AWS では時間差があるので、届く順番に頼る画面は本番でも確かめる
 
+## 手で流す、全ゲームの品質の検査
+
+どれも手で流すだけで、公開は止めない。`-f games="hex go"` でゲームを指定できる。結果は実行のサマリーと成果物に出る。
+
+- **CPU の強さの段の差**（`gh workflow run cpu-strength.yml`。`scripts/cpu-strength.mjs`）：「つよい対ふつう」「ふつう対やさしい」の勝率（引き分けは半分）と、95% の幅、局数を1つの表にする。2人に直して 55%・60% に満たないものと、逆転を上に出す。40局に満たなければ「局数が足りない」（`-f seconds=90` で、1組の時間の上限を延ばす）。対局は各ゲームの `cpu-match.mjs` の `runMatches`（引数に `a`・`b` か `profiles`・`levels`）を使い、論理パズルは CPU の解く時間で比べる。`runMatches` のないもの・席ごとに強さを指定できないもの（協力など）は対象外
+- **古い保存が開けるか**（`gh workflow run save-samples.yml`。`scripts/save-samples.mjs`）：`scripts/fixtures/save-samples.json.gz` の見本を今のコードで開き、1手進める。見本のないゲームの分は、`-f make=true` で作って成果物をコミットする（手元なら `node scripts/save-samples.mjs --make`）。作り直すと古い形を確かめられなくなるので、見本は上書きしない。保存の形を変えたときは `--add <名前>` で足す。見るのはサーバーの定義の `persist`・`restore` で、端末だけの保存の形（論理パズルや早解きの1人遊び）は対象外
+- **続けて遊んで重くならないか**（`gh workflow run long-play.yml`。`scripts/long-play.mjs`）：画面を開いたまま、終局の手前からの対局を10回続け、ごみ集めのあとのメモリ・DOM の数・イベントの受け取り・待っているタイマーの増え方を出す。進行役（`game-controller.js`）のないゲームは対象外
+
 ## CI の流れ
 
 どれも main へのプッシュで動く。**テストと画面の検査が失敗しても、公開は止まらない**（個人用のリポジトリなので、CI は知らせるだけ）。
