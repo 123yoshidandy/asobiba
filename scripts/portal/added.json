@@ -58,6 +58,7 @@
   "chinchirorin": "2026-12-11",
   "chinese-checkers": "2026-12-11",
   "citadels": "2026-11-25",
+  "clock-solitaire": "2026-12-25",
   "cockroach-poker": "2026-11-25",
   "coloretto": "2026-11-25",
   "concentration": "2026-12-09",
@@ -103,6 +104,7 @@
   "forbidden-desert": "2026-11-27",
   "forbidden-island": "2026-11-28",
   "forty-thieves": "2026-12-10",
+  "four-rows": "2026-12-25",
   "four-traits": "2026-12-25",
   "fox-and-geese": "2026-12-11",
   "freecell": "2026-12-10",
@@ -233,6 +235,7 @@
   "ra": "2026-11-25",
   "race-for-the-galaxy": "2026-11-25",
   "railroad-ink": "2026-11-25",
+  "rainbow-lead": "2026-12-25",
   "reversi": "2026-11-25",
   "ricochet-robots": "2026-11-27",
   "ring-five": "2026-12-25",
@@ -313,7 +316,9 @@
   "tower-link": "2026-12-25",
   "tower-of-hanoi": "2026-12-11",
   "tower-road": "2026-12-25",
+  "tree-lane": "2026-12-25",
   "tripeaks": "2026-12-10",
+  "triple-tile": "2026-12-25",
   "tsuro": "2026-11-25",
   "twelve-cards": "2026-12-25",
   "ubongo": "2026-11-27",
@@ -334,5 +339,6 @@
   "yajilin": "2026-12-11",
   "yaniv": "2026-12-16",
   "yin-yang": "2026-12-16",
-  "yote": "2026-12-12"
+  "yote": "2026-12-12",
+  "yukon": "2026-12-25"
 }
