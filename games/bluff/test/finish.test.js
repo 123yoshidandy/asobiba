@@ -27,9 +27,10 @@ describe('結果のあと', () => {
         const game = controller.game;
         game.turn = 0;
         game.players.forEach((p, i) => setDice(game, i, [1, 1, 1, 1, 1]));
-        act(game, 0, { type: 'bid', qty: 14, face: 1 });
+        act(game, 0, { type: 'bid', qty: 16, face: 1 });
         act(game, game.turn, { type: 'challenge' });
         expect(game.phase).toBe('reveal');
+        expect(game.players[game.starter].isCPU).toBe(true);
         controller.scheduleCpu();
         vi.advanceTimersByTime(60_000);
         expect(game.phase).toBe('reveal');
