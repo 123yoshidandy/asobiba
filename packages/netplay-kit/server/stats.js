@@ -132,17 +132,19 @@ export function outcomeOf(ranks, seat) {
 
 // オンライン対戦の終わりに、記録する中身を作る（人の席だけ。名前のない席は数えない）
 // 対戦の途中で抜けた席（left）は、記録の対象外（回数・勝ち負け・順位も付けず、相手ごとの記録にも入れない）。CPU が引き継いだ席もこれ
+// leaverLoses（定義の leaveEffect が 'resign'）なら、自分で部屋を出て投了になった席は数える（切断中に CPU に替えられた席 takenOver は、対象外のまま）
 // 同じ部屋の同じ対戦は、id が同じになる（二重に数えない）
-export function matchRecord({ gameName, room, result, now = Date.now() }) {
+export function matchRecord({ gameName, room, result, leaverLoses = false, now = Date.now() }) {
     const players = room.players;
+    const isGone = (player) => player.left && !(leaverLoses && !player.takenOver);
     const entries = [];
     players.forEach((player, seat) => {
-        if (player.isCPU || player.left || !nameKey(player.name)) return;
+        if (player.isCPU || isGone(player) || !nameKey(player.name)) return;
         const outcome = result?.coop ? (result.won ? 'win' : 'loss') : result?.ranks ? outcomeOf(result.ranks, seat) : null;
         // 協力のゲームは、相手がいないので相手ごとの記録を残さない。CPU の相手も残さない（人の相手だけ）
         const vs = result?.coop ? [] : players
             .map((other, index) => ({ other, index }))
-            .filter(({ other, index }) => index !== seat && !other.isCPU && !other.left)
+            .filter(({ other, index }) => index !== seat && !other.isCPU && !isGone(other))
             .map(({ other, index }) => ({
                 name: normalizeName(other.name) || 'プレイヤー',
                 cpu: false,
@@ -163,7 +165,8 @@ export function matchRecord({ gameName, room, result, now = Date.now() }) {
 export function createMatchRecorder({ gameName, definition, store, now = () => Date.now(), log = (entry) => console.log(JSON.stringify(entry)) }) {
     return async ({ room, game }) => {
         try {
-            const record = matchRecord({ gameName, room, result: resultOf(definition, game, room), now: now() });
+            const effect = typeof definition?.leaveEffect === 'function' ? definition.leaveEffect(room.settings) : definition?.leaveEffect;
+            const record = matchRecord({ gameName, room, result: resultOf(definition, game, room), leaverLoses: effect === 'resign', now: now() });
             if (record.entries.length > 0) await store.record(record);
         } catch (error) {
             log({ event: 'stats_failed', game: gameName, room: room.code, matchId: room.matchId, error: error.name, message: error.message });

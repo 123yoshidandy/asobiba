@@ -423,7 +423,7 @@ export class RoomService {
         if (!watcher && seat < 0 && token && !String(name ?? '').trim()) {
             // 席が退出済み（切断中に残った人が CPU に替えた）なら、画面で理由を出せるよう別のコードで断る
             if (room.players.some(player => player.token === token && player.takenOver)) {
-                const how = { cpu: '席が CPU に替わった', forfeit: '負けになった', stop: '対戦から外れた' }[this.leaveEffectOf(definition)];
+                const how = { cpu: '席が CPU に替わった', forfeit: '負けになった', stop: '対戦から外れた', resign: '席が CPU に替わった' }[this.leaveEffectOf(definition, room)];
                 throw new GameError(`接続が切れていた間に、${how ?? '席が替わった'}ので、この部屋には戻れません`, 'seat_taken');
             }
             if (room.removedTokens?.includes(token)) {
@@ -1018,7 +1018,7 @@ export class RoomService {
             // 対戦中に切断した席を CPU に替えられるまでの猶予（ミリ秒。替えられないゲームは null）と、今替えられる席（1.23.0）
             disconnectGraceMs: Number.isFinite(this.defOf(room).disconnectGraceMs) ? this.defOf(room).disconnectGraceMs : null,
             takeoverable: this.takeoverableSeats(room),
-            leaveEffect: this.leaveEffectOf(this.defOf(room)), // 対戦中に抜けた席の扱い（'cpu'・'forfeit'・'stop'。1.28.0）
+            leaveEffect: this.leaveEffectOf(this.defOf(room), room), // 対戦中に抜けた席の扱い（'cpu'・'forfeit'・'stop'・'resign'。1.28.0）
             rematch: this.defOf(room).rematch,
             minHumans: this.minHumansOf(this.defOf(room)), // 開始に必要な人間の数（これ未満では始められない。1.24.0）
             settings: this.defOf(room).settings?.forLobby ? this.defOf(room).settings.forLobby(room.settings) : room.settings,
@@ -1237,9 +1237,11 @@ export class RoomService {
     }
 
     // 対戦中に抜けた（退出・CPU に替えた）席の扱い。定義の leaveEffect が正：'cpu'（CPU が引き継ぐ）/ 'forfeit'（抜けた人の負け）/ 'stop'（引き継がずに抜ける）
+    // / 'resign'（自分で出たら負け。切断した席を替えたときは CPU が引き継ぐ）。部屋の設定で変わるゲームは、(settings) => 扱い の関数で書く
     // 宣言がなければ、onPlayerGone のある定義は 'cpu'、ない定義は 'stop'
-    leaveEffectOf(definition) {
-        return definition.leaveEffect ?? (definition.onPlayerGone ? 'cpu' : 'stop');
+    leaveEffectOf(definition, room) {
+        const effect = typeof definition.leaveEffect === 'function' ? definition.leaveEffect(room.settings) : definition.leaveEffect;
+        return effect ?? (definition.onPlayerGone ? 'cpu' : 'stop');
     }
 
     // 開始に必要な人間の数（定義の minHumans。省略すると 2。1人しか入れないゲームは 1）

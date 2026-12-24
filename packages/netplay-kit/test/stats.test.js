@@ -108,6 +108,14 @@ describe('オンライン対戦の記録（matchRecord）', () => {
         expect(coop.entries.map(e => e.name)).toEqual(['A']);
     });
 
+    it('自分で出て投了になった席（leaverLoses）は、負けとして数える。切断中に替えられた席は数えない', () => {
+        const record = (extra) => matchRecord({ gameName: 'g', room: room([human('あお'), { ...human('みどり'), left: true, ...extra }]), result: { ranks: [1, 2] }, leaverLoses: true });
+        expect(record({}).entries.map(e => [e.name, e.outcome, e.vs.map(v => [v.name, v.outcome])])).toEqual([
+            ['あお', 'win', [['みどり', 'win']]], ['みどり', 'loss', [['あお', 'loss']]]
+        ]);
+        expect(record({ takenOver: true }).entries.map(e => [e.name, e.vs])).toEqual([['あお', []]]);
+    });
+
     it('誰も抜けていない（left が false）ときは、これまでどおり全員が記録される', () => {
         const record = matchRecord({ gameName: 'g', room: room([{ ...human('A'), left: false }, { ...human('B'), left: false }]), result: { ranks: [1, 2] } });
         expect(record.entries.map(e => [e.name, e.outcome, e.vs.length])).toEqual([['A', 'win', 1], ['B', 'loss', 1]]);

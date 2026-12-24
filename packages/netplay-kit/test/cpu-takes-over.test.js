@@ -71,6 +71,25 @@ describe('cpuTakesOver', () => {
         expect('cpuLevel' in c.players[0]).toBe(false);
     });
 
+    it('onLeave：自分で出たときだけ呼ばれ、true なら CPU は引き継がない', () => {
+        const calls = [];
+        const hook = (done) => cpuTakesOver({ onLeave: (g, seat) => { calls.push(seat); return done; } });
+        const resigned = { isOver: false, players: players() };
+        const { ctx } = call(hook(true), resigned, { seat: 1, reason: 'left' });
+        expect([calls, resigned.players[1].isCPU, ctx.ignored]).toEqual([[1], false, 0]);
+        const passed = { isOver: false, players: players() };
+        call(hook(false), passed, { seat: 0, reason: 'left' });
+        expect([calls, passed.players[0].isCPU]).toEqual([[1, 0], true]);
+        // 切断・切断した席の CPU 切替・終局後では呼ばれない
+        const waiting = { isOver: false, players: players() };
+        call(hook(true), waiting, { seat: 0, reason: 'disconnected' });
+        expect(waiting.players[0].isCPU).toBe(false);
+        call(hook(true), waiting, { seat: 0, reason: 'left', takeover: true });
+        expect(waiting.players[0].isCPU).toBe(true);
+        call(hook(true), { isOver: true, players: players() }, { seat: 0, reason: 'left' });
+        expect(calls).toEqual([1, 0]);
+    });
+
     it('部屋の処理から呼ばれる：切断では何もせず、takeoverSeat（reason: left・takeover: true）で席が CPU になる', async () => {
         const seen = [];
         const hook = cpuTakesOver();

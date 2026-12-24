@@ -753,6 +753,10 @@ describe('NetplayLobby の「CPUに替える」の通知（切断した席が猶
         expect(lobby.ref('leave-note').textContent).toContain('あなたの負け');
         update({ leaveEffect: 'stop' });
         expect(visibleText(lobby.takeover)).toContain('対戦から外す');
+        update({ leaveEffect: 'resign' });
+        expect(visibleText(lobby.takeover)).toContain('CPUに替える');
+        lobby.confirmLeave();
+        expect(lobby.ref('leave-note').textContent).toContain('あなたの負け');
         update({ leaveEffect: undefined });
         lobby.confirmLeave();
         expect(lobby.ref('leave-note').textContent).toContain('CPU が引き継ぎます');

@@ -1184,6 +1184,7 @@ describe('抜けた席の扱いと、切断の猶予（#193）', () => {
         expect(await effect({ ...turnGame, onPlayerGone: () => {} })).toBe('cpu');
         expect(await effect({ ...turnGame, onPlayerGone: undefined })).toBe('stop');
         expect(await effect({ ...turnGame, leaveEffect: 'forfeit' })).toBe('forfeit');
+        expect(await effect({ ...turnGame, leaveEffect: () => 'resign' })).toBe('resign');
     });
 
     it('ロビーで切断していた席の猶予は、対戦を始めた時刻から数える', async () => {
