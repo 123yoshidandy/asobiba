@@ -123,7 +123,8 @@ export default class LocalGameController {
                 score: me.total,
                 opponents: this.game.players.length - 1,
                 level: this.level,
-                won: this.game.players.length > 1 && this.game.winners.includes(this.humanSeat)
+                won: this.game.players.length > 1 && this.game.winners.includes(this.humanSeat),
+                triple: this.game.columns > 1
             });
             this.listeners.onRecord?.(record);
         }

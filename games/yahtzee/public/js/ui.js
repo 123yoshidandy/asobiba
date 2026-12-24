@@ -5,11 +5,11 @@
  * 残すサイコロと選んだ欄は、画面だけが持つ（振る・記入するときに、まとめて送る）
  */
 
-import { UPPER, LOWER, CATEGORY_NAMES, UPPER_BONUS_AT, UPPER_BONUS, faceOf, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { UPPER, LOWER, CATEGORY_NAMES, UPPER_BONUS_AT, UPPER_BONUS, faceOf, sheetsOf, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { LEVELS, normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { loadRecords, bestOf } from './records.js';
-import { blockedReason, hintReason } from './reasons.js';
+import { blockedReason, hintReason, columnView } from './reasons.js';
 import { dieSvg, miniDie, pipsSvg } from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
@@ -36,12 +36,13 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const reducedMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 
 function loadSettings(key = SETTINGS_KEY) {
-    const fallback = { cpus: 0, level: 'normal' };
+    const fallback = { cpus: 0, level: 'normal', triple: false };
     try {
         const saved = loadJson(key, {});
         return {
             cpus: Number.isInteger(saved.cpus) && saved.cpus >= 0 && saved.cpus <= MAX_CPUS ? saved.cpus : fallback.cpus,
-            level: normalizeLevel(saved.level)
+            level: normalizeLevel(saved.level),
+            triple: saved.triple === true
         };
     } catch {
         return fallback;
@@ -60,6 +61,8 @@ export default class UI {
         this.lastSeq = 0;
         this.held = [...NO_KEEP];
         this.selected = null;
+        this.column = 0;           // 選んでいる欄の列（3列のとき）
+        this.viewSeat = null;      // 3列で得点表を見ている席（null は手番の人）
         this.lastRecord = null;
         this.resultTimer = null;
         this.rollTimers = [];
@@ -75,7 +78,7 @@ export default class UI {
             cpuStepDelayMs: 850,
             minPlayers: Math.max(2, MIN_PLAYERS),
             maxPlayers: MAX_PLAYERS,
-            settings: [cpuLevelSetting()],
+            settings: [cpuLevelSetting(), { key: 'triple', label: '得点表', options: [{ value: false, label: '1列' }, { value: true, label: '3列（1・2・3倍）' }] }],
             onStart: (controller) => this.begin(controller),
             onUpdate: () => this.render(),
             onError: (message) => {
@@ -145,9 +148,9 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { cpus, level } = this.settings;
+        const { cpus, level, triple } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, cpus).map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: {}, level });
+        this.startGame({ players, options: { triple }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -175,6 +178,14 @@ export default class UI {
     resetTurn() {
         this.held = [...NO_KEEP];
         this.selected = null;
+        this.column = 0;
+        this.viewSeat = null;
+    }
+
+    // 3列で得点表を見せる席：選んでいなければ手番の人（終わったら自分）
+    shownSeat() {
+        const view = this.view;
+        return this.viewSeat ?? view.turn ?? view.you ?? 0;
     }
 
     // ---- 固定の部品 ----
@@ -185,6 +196,10 @@ export default class UI {
         $('#level').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-level]');
             if (button) this.changeSetting({ level: button.dataset.level });
+        });
+        $('#columns').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-triple]');
+            if (button) this.changeSetting({ triple: button.dataset.triple === '1' });
         });
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
@@ -228,18 +243,34 @@ export default class UI {
 
         // 欄をタップして選ぶ。選んである欄をもう一度タップしたら記入する
         $('#sheet').addEventListener('click', (event) => {
+            const tab = event.target.closest('[data-seat]');
+            if (tab) {
+                this.viewSeat = Number(tab.dataset.seat);
+                music.play('select');
+                this.renderSheet();
+                this.markHint();
+                return;
+            }
             const row = event.target.closest('[data-cat]');
             if (!row || !this.myTurn()) return;
             const category = row.dataset.cat;
-            if (!this.view.options[category]) {
-                if (!this.locked()) this.toast(blockedReason(this.view, category));
+            let column = 0;
+            if (this.view.columns > 1) {
+                const cell = event.target.closest('[data-col]');
+                if (!cell || this.shownSeat() !== this.view.you) return;
+                column = Number(cell.dataset.col);
+            }
+            const view = columnView(this.view, column);
+            if (!view.options[category]) {
+                if (!this.locked()) this.toast(blockedReason(view, category));
                 return;
             }
-            if (this.selected === category) {
+            if (this.selected === category && this.column === column) {
                 this.scoreSelected();
                 return;
             }
             this.selected = category;
+            this.column = column;
             music.play('select');
             this.renderSheet();
             this.renderActions();
@@ -281,14 +312,16 @@ export default class UI {
     }
 
     renderSetup() {
-        const { cpus, level } = this.settings;
+        const { cpus, level, triple } = this.settings;
+        $('#columns').innerHTML = [[false, '1列'], [true, '3列']].map(([value, label]) =>
+            `<button data-triple="${value ? 1 : 0}" role="radio" aria-checked="${value === triple}" class="${value === triple ? 'on' : ''}">${label}</button>`).join('');
         $('#cpus-value').textContent = cpus === 0 ? 'ひとりで' : `CPU ${cpus}人`;
         $('#cpus-down').disabled = cpus <= 0;
         $('#cpus-up').disabled = cpus >= MAX_CPUS;
         $('#level-row').classList.toggle('off', cpus === 0);
         $('#level').innerHTML = Object.entries(LEVELS).map(([key, label]) =>
             `<button data-level="${key}" role="radio" aria-checked="${key === level}" class="${key === level ? 'on' : ''}" ${cpus === 0 ? 'disabled' : ''}>${label}</button>`).join('');
-        const best = bestOf(loadRecords());
+        const best = bestOf(loadRecords(triple));
         $('#best-line').textContent = best === null ? '' : `ハイスコア ${best}`;
     }
 
@@ -327,8 +360,8 @@ export default class UI {
     }
 
     scoreSelected() {
-        if (!this.myTurn() || !this.selected || !this.view.options[this.selected] || this.locked()) return;
-        this.controller?.send({ type: 'score', category: this.selected });
+        if (!this.myTurn() || !this.selected || !columnView(this.view, this.column).options[this.selected] || this.locked()) return;
+        this.controller?.send({ type: 'score', category: this.selected, ...(this.view.columns > 1 && { column: this.column }) });
     }
 
     // ---- 更新 ----
@@ -369,13 +402,23 @@ export default class UI {
         this.hintCommand = command;
         // 残すサイコロ・書く欄を選んだ状態にする（下のボタンで決められる）
         if (command.type === 'roll' && this.view.rolled) this.held = [...command.keep];
-        if (command.type === 'score') this.selected = command.category;
+        if (command.type === 'score') {
+            this.selected = command.category;
+            this.column = command.column ?? 0;
+            this.viewSeat = null;
+        }
         this.render();
         const kept = command.keep?.filter(Boolean).length ?? 0;
+        const where = this.view.columns > 1 && command.type === 'score' ? `${this.column + 1}倍の` : '';
         const text = command.type === 'score'
-            ? `おすすめ：「${CATEGORY_NAMES[command.category]}」に書く`
+            ? `おすすめ：${where}「${CATEGORY_NAMES[command.category]}」に書く`
             : this.view.rolled ? `おすすめ：印の${kept}個を残して振る` : 'おすすめ：振る';
-        const reason = hintReason(this.view.players[this.view.you].scores, this.view.dice, command);
+        // 残す理由は、どれかの列で空いている欄を見る
+        const sheets = sheetsOf(this.view.players[this.view.you]);
+        const scores = command.type === 'score'
+            ? sheets[command.column ?? 0]
+            : Object.fromEntries(Object.keys(sheets[0]).map(c => [c, sheets.some(s => s[c] === null) ? null : sheets[0][c]]));
+        const reason = hintReason(scores, this.view.dice, command);
         this.toast(reason ? `${text}（${reason}）` : text, reason ? 3000 : undefined);
     }
 
@@ -383,7 +426,7 @@ export default class UI {
         const c = this.hintCommand;
         if (!c) return;
         const selectors = c.type === 'score'
-            ? [`[data-cat="${c.category}"]`, '[data-act="score"]']
+            ? [this.view.columns > 1 ? `[data-cat="${c.category}"] [data-col="${c.column}"]` : `[data-cat="${c.category}"]`, '[data-act="score"]']
             : ['[data-act="roll"]', ...(this.view.rolled ? c.keep.map((k, i) => (k ? `[data-die="${i}"]` : null)).filter(Boolean) : [])];
         selectors.forEach(s => document.querySelectorAll(s).forEach(el => el.classList.add('recommended')));
     }
@@ -396,15 +439,15 @@ export default class UI {
                 if (event.seat === this.view.you) this.lock();
                 this.rollDice(event.keep);
             } else if (event.type === 'score') {
-                this.flashCell(event.seat, event.category);
+                this.flashCell(event.seat, event.category, event.column);
                 const prevTotals = before?.players[event.seat]?.totals;
                 const nowTotals = this.view.players[event.seat].totals;
                 const who = event.seat === this.view.you ? '' : `${this.view.players[event.seat].name}：`;
                 if (event.bonus > 0) this.banner(`${who}ヤッツィーボーナス +${event.bonus}`);
                 else if (event.category === 'yahtzee' && event.points === 50) this.banner(`${who}ヤッツィー！`);
-                else if (prevTotals && prevTotals.upperBonus === 0 && nowTotals.upperBonus > 0) this.banner(`${who}上段ボーナス +${UPPER_BONUS}`);
+                else if (prevTotals && nowTotals.upperBonus > prevTotals.upperBonus) this.banner(`${who}上段ボーナス +${UPPER_BONUS}`);
                 // ほかの人が何を書いたかは、いつも帯に出す
-                else if (who) this.banner(`${who}${CATEGORY_NAMES[event.category]} ${event.points}`);
+                else if (who) this.banner(`${who}${CATEGORY_NAMES[event.category]}${this.view.columns > 1 ? `（${event.column + 1}倍）` : ''} ${event.points}`);
             }
         });
     }
@@ -442,8 +485,9 @@ export default class UI {
         $('#sheet')?.classList.remove('rolling');
     }
 
-    flashCell(seat, category) {
-        const cell = document.querySelector(`[data-cell="${seat}-${category}"]`);
+    flashCell(seat, category, column) {
+        const key = column === undefined ? `${seat}-${category}` : `${seat}-${category}-${column}`;
+        const cell = document.querySelector(`[data-cell="${key}"]`);
         if (!cell || reducedMotion()) return;
         cell.animate([
             { backgroundColor: 'rgba(255, 196, 92, .75)', transform: 'scale(1.18)' },
@@ -488,6 +532,8 @@ export default class UI {
 
     renderSheet() {
         const view = this.view;
+        $('#sheet').classList.toggle('triple', view.columns > 1);
+        if (view.columns > 1) return this.renderTripleSheet();
         const multi = view.players.length > 1;
         const sheet = $('#sheet');
         sheet.style.setProperty('--players', view.players.length);
@@ -516,16 +562,56 @@ export default class UI {
         sheet.innerHTML = head + UPPER.map(catRow).join('') + bonusRow + LOWER.map(catRow).join('') + totalRow;
     }
 
-    cellHtml(player, category) {
+    // 3列：1人分の3つの列を見せる。2人以上なら、上の名前（合計つき）で見る人を切り替える
+    renderTripleSheet() {
+        const view = this.view;
+        const sheet = $('#sheet');
+        const player = view.players[this.shownSeat()];
+        const columns = Array.from({ length: view.columns }, (_, i) => i);
+        sheet.style.setProperty('--players', view.columns);
+        sheet.classList.add('multi');
+        const tabs = view.players.length > 1
+            ? `<div class="sheet-tabs">${view.players.map(p =>
+                `<button type="button" class="sheet-tab ${p.id === player.id ? 'on' : ''} ${view.turn === p.id ? 'cur' : ''} ${view.winners.includes(p.id) ? 'win' : ''}" data-seat="${p.id}" aria-pressed="${p.id === player.id}">
+                    <span>${escapeHtml(p.name)}</span><b>${p.totals.total}</b></button>`).join('')}</div>`
+            : '';
+        const head = `<div class="srow head"><span class="label"></span>${columns.map(i => `<span class="cell name">${i + 1}倍</span>`).join('')}</div>`;
+        const catRow = (category) => {
+            const mine = this.myTurn() && player.id === view.you;
+            const legal = mine && view.columnOptions.some(o => o[category]);
+            const label = UPPER.includes(category)
+                ? `${miniDie(faceOf(category))}<span>${CATEGORY_NAMES[category]}</span>`
+                : `<span>${CATEGORY_NAMES[category]}</span>`;
+            const cells = columns.map(i => {
+                const selected = mine && this.selected === category && this.column === i;
+                return this.cellHtml(player, category, i).replace('class="cell', `data-col="${i}" class="cell${selected ? ' selected' : ''}`);
+            }).join('');
+            return `<div class="srow cat ${legal ? 'legal' : ''}" data-cat="${category}"><span class="label">${label}</span>${cells}</div>`;
+        };
+        const bonusRow = `<div class="srow sum bonus"><span class="label"><span>ボーナス</span></span>${columns.map(i => {
+            const t = player.totals.columns[i];
+            const done = UPPER.every(c => player.sheets[i][c] !== null);
+            const text = t.upperBonus > 0 ? `<b class="got">+${UPPER_BONUS}</b>`
+                : done ? '<span class="muted">0</span>'
+                    : `<span class="progress">${t.upper}<small>/${UPPER_BONUS_AT}</small></span>`;
+            return `<span class="cell">${text}</span>`;
+        }).join('')}</div>`;
+        // 列の点は倍にした値。左には全部の合計（ヤッツィーボーナスを含む）
+        const totalRow = `<div class="srow sum total"><span class="label"><span>合計 ${player.totals.total}</span></span>${player.totals.columns.map(t =>
+            `<span class="cell"><b>${t.total}</b></span>`).join('')}</div>`;
+        sheet.innerHTML = tabs + head + UPPER.map(catRow).join('') + bonusRow + LOWER.map(catRow).join('') + totalRow;
+    }
+
+    cellHtml(player, category, column) {
         const view = this.view;
         const cur = view.turn === player.id ? 'cur' : '';
-        const value = player.scores[category];
-        const attrs = `data-cell="${player.id}-${category}"`;
+        const value = sheetsOf(player)[column ?? 0][category];
+        const attrs = column === undefined ? `data-cell="${player.id}-${category}"` : `data-cell="${player.id}-${category}-${column}"`;
         if (value !== null) {
-            const extra = category === 'yahtzee' && player.yahtzeeBonus > 0 ? `<sup>+${player.yahtzeeBonus * 100}</sup>` : '';
+            const extra = column === undefined && category === 'yahtzee' && player.yahtzeeBonus > 0 ? `<sup>+${player.yahtzeeBonus * 100}</sup>` : '';
             return `<span class="cell filled ${cur} ${value === 0 ? 'zero' : ''}" ${attrs}>${value}${extra}</span>`;
         }
-        const option = player.id === view.you && view.turn === view.you ? view.options[category] : null;
+        const option = player.id === view.you && view.turn === view.you ? columnView(view, column ?? 0).options[category] : null;
         if (option) {
             const bonus = option.bonus > 0 ? `<sup>+${option.bonus}</sup>` : '';
             return `<span class="cell ${cur}" ${attrs}><span class="preview ${option.points === 0 ? 'zero' : ''}">${option.points}${bonus}</span></span>`;
@@ -554,10 +640,10 @@ export default class UI {
             const allHeld = view.rolled && this.held.every(Boolean);
             const canRoll = view.rollsLeft > 0 && !allHeld;
             const pips = Array.from({ length: view.rolls }, (_, i) => `<i class="${i < view.rollsLeft ? 'on' : ''}"></i>`).join('');
-            const option = this.selected ? view.options[this.selected] : null;
+            const option = this.selected ? columnView(view, this.column).options[this.selected] : null;
             const rollLabel = !view.rolled ? '振る' : view.rollsLeft === 0 ? '振り終わり' : allHeld ? '全部残しています' : '振り直す';
             const scoreLabel = option
-                ? `<span class="act-cat">${CATEGORY_NAMES[this.selected]}</span><b>${option.points}</b>${option.bonus ? `<small>+${option.bonus}</small>` : ''}`
+                ? `<span class="act-cat">${view.columns > 1 ? `${this.column + 1}倍 ` : ''}${CATEGORY_NAMES[this.selected]}</span><b>${option.points}</b>${option.bonus ? `<small>+${option.bonus}</small>` : ''}`
                 : `<span>${!view.rolled ? '記入' : view.joker ? 'ジョーカー：欄を選ぶ' : '欄を選んで記入'}</span>`;
             html = `<button class="btn roll ${view.rolled ? 'secondary' : 'primary'}" data-act="roll" ${canRoll ? '' : 'disabled'}>
                     <span>${rollLabel}</span><span class="roll-pips" aria-label="残り${view.rollsLeft}回">${pips}</span></button>
@@ -606,17 +692,20 @@ export default class UI {
         const ranked = [...view.results].sort((a, b) => b.total - a.total);
         $('#result-list').innerHTML = ranked.map(r => `<li class="${multi && view.winners.includes(r.seat) ? 'winner' : ''} ${r.seat === view.you ? 'mine' : ''}">
             <span class="r-name">${escapeHtml(view.players[r.seat].name)}</span>
-            <span class="r-calc">上段 ${r.upper}${r.upperBonus ? `+${r.upperBonus}` : ''}・下段 ${r.lower}${r.yahtzeeBonus ? `+${r.yahtzeeBonus}` : ''}</span>
+            <span class="r-calc">${r.columns
+        ? `${r.columns.map((c, i) => `${i + 1}倍 ${c.total}`).join('・')}${r.yahtzeeBonus ? `+${r.yahtzeeBonus}` : ''}`
+        : `上段 ${r.upper}${r.upperBonus ? `+${r.upperBonus}` : ''}・下段 ${r.lower}${r.yahtzeeBonus ? `+${r.yahtzeeBonus}` : ''}`}</span>
             <b class="r-score">${r.total}</b></li>`).join('');
         $('#result').showModal();
     }
 
     showRecords() {
-        const records = loadRecords();
+        const triple = this.settings.triple;
+        const records = loadRecords(triple);
         const average = records.plays > 0 ? Math.round(records.sum / records.plays) : null;
         $('#records-summary').textContent = records.plays === 0
-            ? 'まだ記録はありません'
-            : `${records.plays}回遊びました・平均 ${average}点`;
+            ? `${triple ? '3列：' : ''}まだ記録はありません`
+            : `${triple ? '3列：' : ''}${records.plays}回遊びました・平均 ${average}点`;
         $('#records-list').innerHTML = records.top.map((r, i) => {
             const mode = r.opponents > 0 ? `CPU ${r.opponents}人・${LEVELS[normalizeLevel(r.level)]}${r.won ? '・勝ち' : ''}` : 'ひとり';
             return `<li><span class="rank">${i + 1}</span><b>${r.score}</b><span class="muted">${escapeHtml(r.date ?? '')}</span><span class="muted mode">${mode}</span></li>`;

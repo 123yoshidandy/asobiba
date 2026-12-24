@@ -23,6 +23,11 @@
  *   - 下段も埋まっていれば、空いている上段に0点で書く
  * - 合計点が一番高い人の勝ち。同点なら、その全員で勝ちを分け合う
  *
+ * 「3列」（triple）
+ * - 得点表の列が3つ（1倍・2倍・3倍）。全員が39回ずつ手番を行い、記入する欄と列を選ぶ
+ * - 列の点は（上段＋上段ボーナス＋下段）×倍率。上段ボーナス・ジョーカー・ヤッツィーボーナスの条件は、列ごとに見る
+ * - ヤッツィーボーナス（100点）は、倍にしない
+ *
  * 公式ルールにないので、次のように決めた
  * - 手番は席の順（席0から）。人数が多くても、全員が同じ13回なので、順番による差はない
  */
@@ -43,13 +48,17 @@ export const UPPER = ['ones', 'twos', 'threes', 'fours', 'fives', 'sixes'];
 export const LOWER = ['threeKind', 'fourKind', 'fullHouse', 'smallStraight', 'largeStraight', 'yahtzee', 'chance'];
 export const CATEGORIES = [...UPPER, ...LOWER];
 export const ROUNDS = CATEGORIES.length; // 13
+export const TRIPLE_COLUMNS = 3;
 export const CATEGORY_NAMES = {
     ones: '1の目', twos: '2の目', threes: '3の目', fours: '4の目', fives: '5の目', sixes: '6の目',
     threeKind: 'スリーカード', fourKind: 'フォーカード', fullHouse: 'フルハウス',
     smallStraight: 'S・ストレート', largeStraight: 'L・ストレート', yahtzee: 'ヤッツィー', chance: 'チャンス'
 };
 // 操作の種類ごとに、記録する項目
-export const COMMAND_FIELDS = { roll: ['keep'], score: ['category'] };
+export const COMMAND_FIELDS = { roll: ['keep'], score: ['category'] }; // 3列のときは、score に column（0〜2）も記録する
+
+// 得点表の列の並び。1列のときは scores だけ、3列のときは sheets（倍率は列の番号＋1）
+export const sheetsOf = (player) => player.sheets ?? [player.scores];
 
 // 上段の欄の目（ones → 1）
 export const faceOf = (category) => UPPER.indexOf(category) + 1;
@@ -120,28 +129,39 @@ export function pointsFor(scores, dice, category) {
 
 // 得点表の集計
 export function totalsOf(player) {
-    const upper = UPPER.reduce((s, c) => s + (player.scores[c] ?? 0), 0);
-    const lower = LOWER.reduce((s, c) => s + (player.scores[c] ?? 0), 0);
-    const upperBonus = upper >= UPPER_BONUS_AT ? UPPER_BONUS : 0;
+    const columns = sheetsOf(player).map((scores, i) => {
+        const upper = UPPER.reduce((s, c) => s + (scores[c] ?? 0), 0);
+        const lower = LOWER.reduce((s, c) => s + (scores[c] ?? 0), 0);
+        const upperBonus = upper >= UPPER_BONUS_AT ? UPPER_BONUS : 0;
+        return { upper, upperBonus, lower, total: (upper + upperBonus + lower) * (i + 1) };
+    });
+    const add = (key) => columns.reduce((s, c) => s + c[key], 0);
     const yahtzeeBonus = player.yahtzeeBonus * YAHTZEE_BONUS;
-    return { upper, upperBonus, lower, yahtzeeBonus, total: upper + upperBonus + lower + yahtzeeBonus };
+    const totals = { upper: add('upper'), upperBonus: add('upperBonus'), lower: add('lower'), yahtzeeBonus, total: add('total') + yahtzeeBonus };
+    return columns.length > 1 ? { ...totals, columns } : totals;
 }
 
 export const emptyScores = () => Object.fromEntries(CATEGORIES.map(c => [c, null]));
 
 export default class Game {
-    // players: [{ name, isCPU }]、options: { seed }
+    // players: [{ name, isCPU }]、options: { seed, triple }（triple がない古い保存は、1列）
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? createSeed()) >>> 0;
-        this.options = { seed };
+        const triple = !!options.triple;
+        this.options = { seed, ...(triple && { triple }) };
+        this.columns = triple ? TRIPLE_COLUMNS : 1;
+        this.rounds = ROUNDS * this.columns;
         this.random = createRandom(seed);
-        this.players = players.map((p, id) => ({
-            id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU,
-            scores: emptyScores(), yahtzeeBonus: 0
-        }));
+        this.players = players.map((p, id) => {
+            const sheets = Array.from({ length: this.columns }, emptyScores);
+            return {
+                id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU,
+                scores: sheets[0], yahtzeeBonus: 0, ...(triple && { sheets }) // scores は1列目
+            };
+        });
         this.turn = 0;
-        this.round = 1;              // 何回目の手番か（1〜13）
+        this.round = 1;              // 何回目の手番か（1〜13。3列は1〜39）
         this.dice = [0, 0, 0, 0, 0]; // 0 はまだ振っていない
         this.kept = [false, false, false, false, false]; // 直前に振ったときに残したサイコロ
         this.rollsLeft = ROLLS;
@@ -169,9 +189,9 @@ export default class Game {
         return this.rollsLeft < ROLLS;
     }
 
-    // 手番の人が今記入できる欄（振る前は空）
-    legal() {
-        return this.hasRolled() ? legalCategories(this.players[this.turn].scores, this.dice) : [];
+    // 手番の人が column の列で今記入できる欄（振る前は空）
+    legal(column = 0) {
+        return this.hasRolled() ? legalCategories(sheetsOf(this.players[this.turn])[column], this.dice) : [];
     }
 
     // playerId のプレイヤーの操作を受け付ける。受け付けたら true、できなければ lastError に理由を入れて false
@@ -214,16 +234,21 @@ export default class Game {
         const category = command.category;
         if (typeof category !== 'string' || !CATEGORIES.includes(category)) return this.fail('知らない欄です');
         const player = this.players[seat];
-        if (player.scores[category] !== null) return this.fail('その欄はもう埋まっています');
-        if (!this.legal().includes(category)) return this.fail('ジョーカーのため、その欄には書けません');
-        const { points, bonus } = pointsFor(player.scores, this.dice, category);
-        const joker = isJoker(player.scores, this.dice);
-        player.scores[category] = points;
+        const multi = this.columns > 1;
+        const column = multi ? command.column : 0;
+        if (!Number.isInteger(column) || column < 0 || column >= this.columns) return this.fail('列を選んでください');
+        const scores = sheetsOf(player)[column];
+        if (scores[category] !== null) return this.fail('その欄はもう埋まっています');
+        if (!this.legal(column).includes(category)) return this.fail('ジョーカーのため、その欄には書けません');
+        const { points, bonus } = pointsFor(scores, this.dice, category);
+        const joker = isJoker(scores, this.dice);
+        scores[category] = points;
         if (bonus > 0) player.yahtzeeBonus++;
-        this.emit({ type: 'score', seat, category, points, bonus, joker, dice: [...this.dice] });
-        this.log(`${player.name}：${CATEGORY_NAMES[category]}に${points}点${bonus > 0 ? `（ヤッツィーボーナス +${bonus}）` : ''}`);
+        this.emit({ type: 'score', seat, category, ...(multi && { column }), points, bonus, joker, dice: [...this.dice] });
+        const where = multi ? `（${column + 1}倍）` : '';
+        this.log(`${player.name}：${CATEGORY_NAMES[category]}${where}に${points}点${bonus > 0 ? `（ヤッツィーボーナス +${bonus}）` : ''}`);
         this.nextTurn();
-        return { type: 'score', category };
+        return { type: 'score', category, ...(multi && { column }) };
     }
 
     // ---- 進行 ----
@@ -234,7 +259,7 @@ export default class Game {
         this.rollsLeft = ROLLS;
         const next = (this.turn + 1) % this.players.length;
         if (next === 0) this.round++;
-        if (this.round > ROUNDS) {
+        if (this.round > this.rounds) {
             this.endGame();
             return;
         }
@@ -248,7 +273,7 @@ export default class Game {
 
     endGame() {
         this.phase = 'end';
-        this.round = ROUNDS;
+        this.round = this.rounds;
         const results = this.results();
         const best = Math.max(...results.map(r => r.total));
         this.winners = results.filter(r => r.total === best).map(r => r.seat);

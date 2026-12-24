@@ -2,7 +2,18 @@
  * 画面に出す短い理由（書けない欄を押したとき・ヒント）。画面にはよらない
  */
 
-import { UPPER, UPPER_BONUS_AT, CATEGORY_NAMES, faceOf, pointsFor } from './game.js';
+import { UPPER, UPPER_BONUS_AT, CATEGORY_NAMES, faceOf, pointsFor, sheetsOf } from './game.js';
+
+// 3列の view から、column の列だけを見た view を作る（1列ならそのまま）
+export function columnView(view, column) {
+    if (!view?.columnOptions) return view;
+    return {
+        ...view,
+        options: view.columnOptions[column],
+        joker: view.jokers[column],
+        players: view.players.map(p => ({ ...p, scores: sheetsOf(p)[column] }))
+    };
+}
 
 // view の人が category の欄に書けない理由。書けるときと、自分の番でないときは null
 export function blockedReason(view, category) {
