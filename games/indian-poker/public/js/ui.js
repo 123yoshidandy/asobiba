@@ -62,6 +62,10 @@ function lastText(last) {
     }
 }
 
+// チェックできるときの「フォールド」の2回押し：2回目を待つ時間と、続けざまの押下を数えない時間（ミリ秒）
+const FOLD_ARM_MS = 4000;
+const FOLD_GUARD_MS = 450;
+
 export default class UI {
     constructor() {
         this.settings = loadSettings();
@@ -73,6 +77,7 @@ export default class UI {
         this.lastSeq = 0;
         this.raiseTo = null;    // 上げる額（この回の賭け金の合計）
         this.hint = null;
+        this.foldArm = null;    // 「フォールド」を1回押した状態
         this.bar = null;        // 持ち時間の、残りを見せる動き
         this.barKey = null;
         this.couldAct = false;
@@ -195,6 +200,7 @@ export default class UI {
         clearTimeout(this.timer);
         this.timer = null;
         this.queue = [];
+        this.disarmFold();
         this.stopBar();
         ['#result', '#log-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
     }
@@ -271,7 +277,7 @@ export default class UI {
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
             if (!button || button.disabled) return;
-            this.act(button.dataset.act);
+            this.act(button.dataset.act, event);
         });
         $('#presets').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-preset]');
@@ -363,7 +369,32 @@ export default class UI {
         this.paintRaiseButton();
     }
 
-    act(type) {
+    // 1回目を押したときの場面。回や手番が変わったら、押していない状態に戻す
+    foldKey() {
+        const view = this.view;
+        return `${view.round}/${view.turn}/${view.history.length}`;
+    }
+
+    foldArmed() {
+        if (this.foldArm && (!this.canAct() || this.foldArm.key !== this.foldKey())) this.disarmFold();
+        return !!this.foldArm;
+    }
+
+    armFold() {
+        const timer = setTimeout(() => {
+            this.foldArm = null;
+            this.renderActions();
+        }, FOLD_ARM_MS);
+        this.foldArm = { key: this.foldKey(), at: performance.now(), timer };
+        this.renderActions();
+    }
+
+    disarmFold() {
+        clearTimeout(this.foldArm?.timer);
+        this.foldArm = null;
+    }
+
+    act(type, event) {
         if (type === 'ready') {
             if (!this.canReady()) return;
             this.hint = null;
@@ -373,6 +404,17 @@ export default class UI {
         }
         if (!this.canAct()) return;
         const lim = this.limits();
+        // 払わずに残れるのに降りるのは取り消せないので、2回押して決める
+        if (type === 'fold' && lim.canCheck) {
+            if (!this.foldArmed()) {
+                this.armFold();
+                // キーボードで押したときは、描き直したボタンにフォーカスを戻す（detail はキーボードだと 0）
+                if (event?.detail === 0) $('#actions [data-act="fold"]')?.focus();
+                return;
+            }
+            if (event?.detail > 0 && performance.now() - this.foldArm.at < FOLD_GUARD_MS) return;
+        }
+        this.disarmFold();
         this.hint = null;
         if (type === 'fold') music.play('cancel');
         else if (type === 'check') music.play('select');
@@ -775,6 +817,7 @@ export default class UI {
         const raisePanel = $('#raise-panel');
         raisePanel.hidden = true;
         let html = '';
+        const armed = this.foldArmed(); // できなくなったら、ここで戻る
         const me = you === null ? null : d.players[you];
         if (you === null) html = label(view.phase === 'end' ? '終わりました' : '観戦しています');
         else if (view.phase === 'end') html = label('終わりました');
@@ -790,7 +833,8 @@ export default class UI {
                 ? `<button class="btn secondary" data-act="call">コール <b>${lim.toCall}</b>${lim.toCall >= me.chips ? '<small>全部</small>' : ''}</button>`
                 : '<button class="btn secondary" data-act="check">チェック</button>';
             const raise = lim.canRaise ? '<button class="btn primary" data-act="raise"></button>' : '';
-            html = `<button class="btn danger" data-act="fold">フォールド</button>${call}${raise}`;
+            const fold = armed && lim.canCheck;
+            html = `<button class="btn danger${fold ? ' armed' : ''}" data-act="fold">${fold ? 'もう一度で降りる' : 'フォールド'}</button>${call}${raise}`;
             if (lim.canRaise) {
                 const presets = [['min', '最小'], ['half', '½'], ['three', '¾'], ['pot', 'ポット'], ['allin', 'オールイン']];
                 $('#presets').innerHTML = presets.map(([id, text]) => `<button type="button" data-preset="${id}">${text}</button>`).join('');
@@ -830,6 +874,16 @@ export default class UI {
         recordResult({ game: GAME, id, outcome: outcomeFromWinners(view.winners, view.you, view.players.length) });
     }
 
+    // 終わった理由。決めた回の前に、自分のチップがなくなって終わったときは、そう書く
+    // （人が複数のオンライン対戦で、先に脱落して、あとで残り1人になったときは、ふつうの文）
+    resultNote(view) {
+        const me = view.you === null ? null : view.players[view.you];
+        const alone = view.players.filter(p => !p.isCPU).length === 1;
+        const busted = !!me?.out && view.round < view.maxRounds && (alone || view.players.filter(p => !p.out).length > 1);
+        return busted ? `あなたのチップがなくなったので、${view.round}ラウンドで終了です。チップがいちばん多い人の勝ちです`
+            : `${view.round}ラウンドを戦って、チップがいちばん多い人の勝ちです`;
+    }
+
     showResult() {
         if (this.lookedAt && this.lookedAt === this.controller) return; // 盤を見ている間は、出し直さない
         const view = this.view;
@@ -840,7 +894,7 @@ export default class UI {
         const first = view.winners[0];
         const tied = view.winners.length > 1;
         $('#result-title').textContent = you !== null && view.winners.includes(you) ? (tied ? (view.winners.length === players.length ? '引き分け' : '同点で1位') : '優勝！') : tied && view.winners.length === players.length ? '引き分け' : `${view.winners.map(id => players[id].name).join('・')}の勝ち`;
-        $('#result-note').textContent = `${view.round}ラウンドを戦って、チップがいちばん多い人の勝ちです`;
+        $('#result-note').textContent = this.resultNote(view);
         // チップの多い順（同じなら席の順）
         const order = [...players].sort((a, b) => b.chips - a.chips || a.id - b.id);
         let place = 0;
