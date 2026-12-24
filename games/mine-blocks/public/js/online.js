@@ -87,7 +87,7 @@ function setupOnline() {
     // 再戦する：全員が押したら、同じ顔ぶれ・同じ勝ち数で次の試合が始まる
     elements.onlineNext.addEventListener('click', () => {
         if (getOnlineStage() !== 'matchEnd') return;
-        net.ready(true).catch(error => showToast(error.message));
+        if (!net.ready(true)) showToast('接続が切れています。つながってから、もう一度押してください');
     });
 
     // 招待URL（?room=部屋番号）で開いたら、前に入った部屋なら同じ席に戻り、初めてなら参加画面を出す
@@ -210,8 +210,10 @@ function getOnlineStage() {
     if (lobby.status === 'lobby') return 'lobby';
     const game = getOnlineGame();
     if (!game) return 'waiting';
-    // 試合終了は、部屋の状態（lobby）が先に届き、最後の問題の結果（state）があとから届く。結果が届くまでは待つ
+    // 試合終了の知らせ（lobby）と最後の問題の結果（state）は、どちらが先に届くか決まっていない。両方がそろうまでは待つ
     if (lobby.status === 'ended') return game.phase === 'roundEnd' ? 'matchEnd' : 'waiting';
+    // 最後の問題の結果（次の問題がない）が、試合終了の知らせより先に届いたら、知らせが届くまで待つ
+    if (game.phase === 'roundEnd' && !game.next) return 'waiting';
     if (game.phase === 'roundEnd' && !isNextRoundDue(game)) return 'roundEnd';
     return 'playing';
 }
