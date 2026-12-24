@@ -27,7 +27,7 @@ export const MIN_SPEED = 40;
 export const MAX_SPEED = 600;
 export const SPIN_K = 0.22;                   // フォロー・ドローで足す速さ（当たる前の速さに対する割合）
 export const MAX_STEPS = 240 * 45;            // 1打の最長（45 秒）。超えたら、そこで止める
-export const BALL_COUNT = 10;                 // 0 = 手球、1〜9 = 的球
+export const BALL_COUNT = 10;                 // ナインボールの球の数（0 = 手球、1〜9 = 的球）。エイトボールは 16
 
 export const HEAD_STRING_Y = TABLE_H * 0.75;  // ブレイクの手球を置ける線（これより下側。手前）
 export const HEAD_SPOT = { x: TABLE_W / 2, y: HEAD_STRING_Y };
@@ -64,13 +64,13 @@ export const kineticEnergy = (vx, vy) => {
 
 /**
  * 1打を最後まで進める
- * balls: [{ x, y, out }]（10個。0 が手球。この配列は変えない）
+ * balls: [{ x, y, out }]（手球を含む全部の球。0 が手球。この配列は変えない）
  * shot: { dx, dy, power, spin }（dx, dy は長さ 1 の向き）
  * options: { record: 軌道を残す, onStep: (step, state) => void（テスト用） }
  * 返り値: { balls（止まったあとの位置）, firstContact, potted（落ちた順の番号）, steps, track }
  */
 export function simulate(balls, shot, { record = false, onStep = null } = {}) {
-    const n = BALL_COUNT;
+    const n = balls.length;
     const x = new Float64Array(n);
     const y = new Float64Array(n);
     const vx = new Float64Array(n);
@@ -261,7 +261,7 @@ export function simulate(balls, shot, { record = false, onStep = null } = {}) {
 function buildTrack(frames, outFrame, pocketOf, events) {
     const last = frames.length - 1;
     const tracks = [];
-    for (let i = 0; i < BALL_COUNT; i++) {
+    for (let i = 0; i < outFrame.length; i++) {
         let lastChange = 0;
         for (let f = 1; f <= last; f++) {
             if (frames[f][i * 2] !== frames[f - 1][i * 2] || frames[f][i * 2 + 1] !== frames[f - 1][i * 2 + 1]) lastChange = f;

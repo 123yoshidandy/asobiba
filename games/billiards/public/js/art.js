@@ -1,6 +1,6 @@
 /**
  * ビリヤードの絵の部品
- * - ボールの色と模様（番号の文字と、9番の縞で見分ける。色だけに頼らない）は、盤（canvas）と、遊び方の図（SVG）で同じ
+ * - ボールの色と模様（番号の文字と、9〜15番の縞で見分ける。色だけに頼らない）は、盤（canvas）と、遊び方の図（SVG）で同じ
  * - drawBall：canvas にボールを描く（render.js が使う）
  * - tableSvg：台を SVG で描く（遊び方の図とタイトルの絵が使う。大きさは physics.js の寸法と同じ）
  */
@@ -9,7 +9,7 @@ import { TABLE_W, TABLE_H, R, POCKETS, HEAD_STRING_Y, FOOT_SPOT } from './physic
 
 export const RAIL = 9; // 台の枠（cm）
 
-// ボールの色（1〜8 は単色、9 は縞）。0 は手球
+// ボールの色（1〜8 は単色、9〜15 は縞で、1〜7 と同じ色）。0 は手球
 export const BALL_COLORS = {
     0: '#f6f3ea',
     1: '#f1c232',
@@ -20,7 +20,13 @@ export const BALL_COLORS = {
     6: '#1f8f52',
     7: '#8c2d2d',
     8: '#1c1c1c',
-    9: '#f1c232'
+    9: '#f1c232',
+    10: '#2a5cc8',
+    11: '#d93a32',
+    12: '#6d3fa8',
+    13: '#f08a24',
+    14: '#1f8f52',
+    15: '#8c2d2d'
 };
 export const CLOTH = '#1b7a55';
 export const CLOTH_DARK = '#12603f';
@@ -47,7 +53,7 @@ export function drawBall(ctx, id, x, y, r, { angle = 0, alpha = 1, shadow = true
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.clip();
     ctx.rotate(angle);
-    if (id === 9) {
+    if (id > 8) {
         // 縞：白地に、まん中に色の帯
         ctx.fillStyle = '#f6f3ea';
         ctx.fillRect(-r, -r, 2 * r, 2 * r);
@@ -93,7 +99,7 @@ let svgSeq = 0;
 function ballSvg(id, x, y, r, uid, opacity = 1) {
     const color = BALL_COLORS[id];
     const clip = `bc${uid}-${id}`;
-    const body = id === 9
+    const body = id > 8
         ? `<rect x="${-r}" y="${-r}" width="${2 * r}" height="${2 * r}" fill="#f6f3ea"/><rect x="${-r}" y="${-r * 0.55}" width="${2 * r}" height="${r * 1.1}" fill="${color}"/>`
         : `<rect x="${-r}" y="${-r}" width="${2 * r}" height="${2 * r}" fill="${color}"/>`;
     const num = id > 0

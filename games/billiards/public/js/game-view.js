@@ -5,22 +5,27 @@
  * seat が null なら観戦者
  */
 
-import { lowestBall } from './game.js';
+import { lowestBall, groupOf } from './game.js';
 
 export function createGameView(game, seat, { since = 0 } = {}) {
     const s = game.state;
     const over = game.isOver();
+    const eight = game.variant === 'eight';
     return {
         seat,
+        variant: game.variant,
+        eightLoss: s.eightLoss === true,
+        targets: over ? [] : game.targets(),
         current: game.current,
         first: game.first,
         phase: over ? 'end' : (s.breakShot ? 'break' : 'play'),
         balls: s.balls.map(b => ({ id: b.id, x: b.x, y: b.y, out: b.out })),
-        lowest: lowestBall(s.balls),
+        lowest: eight ? null : lowestBall(s.balls),
         placement: game.placement,          // null・'kitchen'・'free'（手球を置ける条件）
         players: game.players.map(p => ({
             id: p.id, name: p.name, isCPU: p.isCPU,
-            shots: s.shots[p.id], fouls: s.fouls[p.id], potted: s.potted[p.id].slice()
+            shots: s.shots[p.id], fouls: s.fouls[p.id], potted: s.potted[p.id].slice(),
+            ...(eight ? { group: s.groups[p.id], left: s.groups[p.id] ? s.balls.filter(b => !b.out && groupOf(b.id) === s.groups[p.id]).map(b => b.id) : [] } : {})
         })),
         over,
         winner: game.winner,

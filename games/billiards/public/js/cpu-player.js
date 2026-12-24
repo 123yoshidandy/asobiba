@@ -15,7 +15,7 @@ import {
     POCKETS, R, TABLE_W, TABLE_H, HEAD_SPOT, MIN_SPEED, MAX_SPEED, FRICTION_C1, FRICTION_C2,
     simulate, unit, canPlaceCue
 } from './physics.js';
-import { lowestBall, defaultCueSpot } from './game.js';
+import { lowestBall, defaultCueSpot, judgeEight, eightTargets, groupOf } from './game.js';
 import { createRandom } from './random.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
@@ -219,17 +219,27 @@ export function positionEase(balls, cue, target) {
     return best === Infinity ? 0 : 1 / (1 + best / 6000);
 }
 
+// 打つ人が当ててよいボール（group は打つ人の組。ナインボールは最小の番号だけ）
+function targetsOf(game, balls, group) {
+    if (game.variant === 'eight') return eightTargets(balls, group);
+    const low = lowestBall(balls);
+    return low === null ? [] : [low];
+}
+
+// 当ててよいボールのうち、いちばん打ちやすいもの
+const bestEase = (balls, cue, ids) => ids.reduce((max, id) => Math.max(max, positionEase(balls, cue, id)), 0);
+
+const nearest = (balls, cue, ids) => [...ids].sort((a, b) => dist(cue.x, cue.y, balls[a].x, balls[a].y) - dist(cue.x, cue.y, balls[b].x, balls[b].y));
+
 // ---- 手球を置く場所 ----
 
 // 手球を置いて打てるとき、最も入れやすくなる場所（なければ既定の場所）
 function chooseCueSpot(game, kitchen) {
     const balls = game.state.balls;
-    const low = lowestBall(balls);
     if (kitchen) return { x: HEAD_SPOT.x, y: HEAD_SPOT.y };
-    if (low === null) return defaultCueSpot(balls);
     let best = null;
-    const t = balls[low];
-    for (let p = 0; p < POCKETS.length; p++) {
+    for (const low of targetsOf(game, balls, game.state.groups?.[game.state.current])) for (let p = 0; p < POCKETS.length; p++) {
+        const t = balls[low];
         const P = POCKETS[p];
         const d = dist(t.x, t.y, P.x, P.y);
         const ux = (P.x - t.x) / d;
@@ -274,7 +284,8 @@ function makeCommand(dx, dy, power, spin, cue, { noiseDeg = 0, powerNoise = 0, r
 
 // 最初の1打（ブレイク）：ラックの先頭（1番）へ、強く
 function breakCommand(game, profile, random, cue) {
-    const b1 = game.state.balls[1];
+    // ラックの先頭（いちばん手前のボール）。ナインボールは1番
+    const b1 = game.variant === 'eight' ? game.state.balls.slice(1).reduce((a, b) => (b.y > a.y ? b : a)) : game.state.balls[1];
     const power = profile.mode === 'search' ? 100 : profile.mode === 'direct' ? 88 : 55 + Math.floor(random() * 25);
     return makeCommand(b1.x - cue.x, b1.y - cue.y, power, 0, cue, { noiseDeg: profile.noise, powerNoise: 0, random });
 }
@@ -293,7 +304,8 @@ function decide(game, seat, profile, random) {
     const s = game.state;
     const place = game.placement;
     const balls0 = s.balls;
-    const low = lowestBall(balls0);
+    const group = s.groups?.[seat] ?? null;
+    const targets = targetsOf(game, balls0, group);
     const shaker = { noiseDeg: profile.noise, powerNoise: profile.powerNoise, random };
     // 手球の位置
     let cue = null;
@@ -313,23 +325,24 @@ function decide(game, seat, profile, random) {
         cue = { x: balls0[0].x, y: balls0[0].y };
     }
     const balls = withCue(balls0, cue);
-    if (place === 'kitchen') return { command: breakCommand(game, profile, random ?? (() => 0.5), cue), meta: { ball: 1, pocket: null } };
-    if (low === null) return { command: safeCommand(balls, cue, 1, 30, 0, cuePlace, shaker), meta: { ball: null, pocket: null } };
+    if (place === 'kitchen') return { command: breakCommand(game, profile, random ?? (() => 0.5), cue), meta: { ball: game.variant === 'eight' ? null : 1, pocket: null } };
+    if (!targets.length) return { command: safeCommand(balls, cue, 1, 30, 0, cuePlace, shaker), meta: { ball: null, pocket: null } };
 
-    const target = balls[low];
-    const lines = pocketLines(balls, cue, target);
+    // 当ててよいボールの、入れられる線をやさしい順に（線がなければ、いちばん近いボール）
+    const lines = targets.flatMap(id => pocketLines(balls, cue, balls[id]).map(line => ({ ...line, ball: id }))).sort((a, b) => a.difficulty - b.difficulty);
+    const low = lines[0]?.ball ?? nearest(balls, cue, targets)[0];
 
     if (profile.mode === 'sloppy') {
         // 2割はふつうと同じ。あとは、最小のボールの方へ、大きくぶれて打つ
-        if (random() < profile.normalRate && lines.length) return directFrom(lines[0], cuePlace, PROFILES.normal, random, low);
+        if (random() < profile.normalRate && lines.length) return directFrom(lines[0], cuePlace, PROFILES.normal, random, lines[0].ball);
         const power = 25 + Math.floor(random() * 56);
         return { command: safeCommand(balls, cue, low, power, 0, cuePlace, shaker), meta: { ball: low, pocket: null } };
     }
     if (profile.mode === 'direct') {
-        if (lines.length) return directFrom(lines[0], cuePlace, profile, random, low);
+        if (lines.length) return directFrom(lines[0], cuePlace, profile, random, lines[0].ball);
         return { command: safeCommand(balls, cue, low, 30, 0, cuePlace, shaker), meta: { ball: low, pocket: null } };
     }
-    return search(game, seat, balls, cue, cuePlace, low, lines, shaker);
+    return search(game, seat, balls, cue, cuePlace, low, lines, shaker, targets, group);
 }
 
 function directFrom(line, cuePlace, profile, random, ball) {
@@ -341,8 +354,9 @@ function directFrom(line, cuePlace, profile, random, ball) {
 }
 
 // 物理で試して選ぶ
-function search(game, seat, balls, cue, cuePlace, low, lines, shaker) {
+function search(game, seat, balls, cue, cuePlace, low, lines, shaker, targets, group) {
     const target = balls[low];
+    const eight = game.variant === 'eight';
     const candidates = [];
     const addLine = (line, spins, extra, ball) => {
         const base = powerFor(line.dCue, line.dTarget, line.cos);
@@ -350,14 +364,14 @@ function search(game, seat, balls, cue, cuePlace, low, lines, shaker) {
         for (const e of extra) powers.push(Math.min(100, base + e));
         for (const power of powers) for (const spin of spins) candidates.push({ dx: line.dx, dy: line.dy, power, spin, ball, pocket: line.pocket });
     };
-    lines.slice(0, 5).forEach(line => addLine(line, [0, 1, -1], [-10, 12, 28], low));
+    lines.slice(0, 5).forEach(line => addLine(line, [0, 1, -1], [-10, 12, 28], line.ball));
     // 9番を、最小のボールで押し込む組み合わせ
-    if (low !== 9 && !balls[9].out) {
+    if (!eight && low !== 9 && !balls[9].out) {
         comboLines(balls, cue, target, balls[9]).slice(0, 3).forEach(line => addLine(line, [0, 1, -1], [-10, 12, 28], 9));
     }
     // 入れられる線がなければ、最小のボールへ当てる（当て所を振る。クッションを経由する手も）。相手に打ちにくい所へ止める
-    if (!lines.length) {
-        const t = target;
+    if (!lines.length) for (const id of eight ? nearest(balls, cue, targets).slice(0, 3) : [low]) {
+        const t = balls[id];
         const aims = [];
         const base = unit(t.x - cue.x, t.y - cue.y);
         if (base) {
@@ -372,12 +386,12 @@ function search(game, seat, balls, cue, cuePlace, low, lines, shaker) {
             const d = unit(mx - cue.x, my - cue.y);
             if (d) aims.push(d);
         }
-        for (const d of aims) for (const power of [22, 40, 65]) for (const spin of [0, -1]) candidates.push({ dx: d.dx, dy: d.dy, power, spin, ball: low, pocket: null });
+        for (const d of aims) for (const power of [22, 40, 65]) for (const spin of [0, -1]) candidates.push({ dx: d.dx, dy: d.dy, power, spin, ball: id, pocket: null });
     }
     let best = null;
     for (const c of candidates) {
         const result = simulate(balls, { dx: c.dx, dy: c.dy, power: c.power, spin: c.spin });
-        const score = scoreResult(balls, result, low);
+        const score = eight ? scoreEight(balls, result, group) : scoreResult(balls, result, low);
         if (!best || score > best.score) best = { c, score };
     }
     if (!best) return { command: safeCommand(balls, cue, low, 30, 0, cuePlace, shaker), meta: { ball: low, pocket: null } };
@@ -400,6 +414,24 @@ function scoreResult(balls0, result, low) {
     // 落とせなかった：相手が最小のボールを入れにくいほどよい
     const next = lowestBall(result.balls);
     return -5 - 150 * positionEase(result.balls, cueAfter, next);
+}
+
+// エイトボールの、打った結果の良さ
+function scoreEight(balls0, result, group) {
+    const judged = judgeEight(balls0, group, false, result);
+    if (judged.outcome) return judged.outcome === 'win' ? 10000 : -10000;
+    if (judged.foul) return -500;
+    const mine = group ?? judged.assign;
+    const cueAfter = result.balls[0];
+    const after = result.balls.map((b, id) => ({ id, ...b }));
+    if (judged.keep) {
+        const own = result.potted.filter(id => groupOf(id) === mine).length;
+        return 200 + 40 * own + 120 * bestEase(after, cueAfter, eightTargets(after, mine));
+    }
+    // 交代：相手が入れにくいほどよい。相手の球を落とすのは損
+    const theirs = mine === 'solid' ? 'stripe' : mine === 'stripe' ? 'solid' : null;
+    const gave = result.potted.filter(id => groupOf(id) === theirs).length;
+    return -5 - 60 * gave - 150 * bestEase(after, cueAfter, eightTargets(after, theirs));
 }
 
 export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {

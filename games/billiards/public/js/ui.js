@@ -10,7 +10,7 @@
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import * as Motion from './motion/motion.js';
 import { R, TABLE_W, TABLE_H, HEAD_SPOT, POCKETS, canPlaceCue, unit } from './physics.js';
-import { foulText, shotText, defaultCueSpot } from './game.js';
+import { foulText, shotText, defaultCueSpot, normalizeVariant, GROUP_LABELS } from './game.js';
 import { normalizeLevel } from './cpu-player.js';
 import { createSeed } from './random.js';
 import { tableSvg, spinIconSvg, BALL_COLORS } from './art.js';
@@ -37,9 +37,9 @@ const POCKET_NAME = POCKETS.map(p => p.name);
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const s = loadJson(key, null);
-        return { level: normalizeLevel(s?.level), assist: s?.assist !== false };
+        return { level: normalizeLevel(s?.level), assist: s?.assist !== false, variant: normalizeVariant(s?.variant) };
     } catch {
-        return { level: 'normal', assist: true };
+        return { level: 'normal', assist: true, variant: 'nine' };
     }
 }
 
@@ -47,9 +47,9 @@ function saveSettings(settings) {
     saveJson(SETTINGS_KEY, settings);
 }
 
-// ボールの小さな札（番号の文字と、9番の縞で見分ける）
+// ボールの小さな札（番号の文字と、9〜15番の縞で見分ける）
 function chip(id) {
-    return `<span class="chip${id === 9 ? ' stripe' : ''}" style="--c:${BALL_COLORS[id]}" aria-label="${id}番">${id}</span>`;
+    return `<span class="chip${id > 8 ? ' stripe' : ''}" style="--c:${BALL_COLORS[id]}" aria-label="${id}番">${id}</span>`;
 }
 
 export default class UI {
@@ -85,6 +85,7 @@ export default class UI {
             minPlayers: 2,
             maxPlayers: 2,
             settings: [
+                { key: 'variant', label: 'ゲーム', options: [{ value: 'nine', label: 'ナインボール' }, { value: 'eight', label: 'エイトボール' }] },
                 { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }
             ],
             onStart: (controller) => this.beginGame(controller),
@@ -118,6 +119,13 @@ export default class UI {
             const b = e.target.closest('button[data-level]');
             if (!b) return;
             this.settings.level = b.dataset.level;
+            saveSettings(this.settings);
+            this.renderSettings();
+        });
+        $('variant').addEventListener('click', e => {
+            const b = e.target.closest('button[data-variant]');
+            if (!b) return;
+            this.settings.variant = normalizeVariant(b.dataset.variant);
             saveSettings(this.settings);
             this.renderSettings();
         });
@@ -250,6 +258,8 @@ export default class UI {
     renderSettings() {
         document.querySelectorAll('#level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === this.settings.level)));
         $('assist').checked = this.settings.assist;
+        document.querySelectorAll('#variant button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.variant === this.settings.variant)));
+        $('variant-name').textContent = this.settings.variant === 'eight' ? 'EIGHT-BALL' : 'NINE-BALL';
     }
 
     startNew() {
@@ -257,7 +267,7 @@ export default class UI {
         clearSavedGame();
         this.start({
             players: [{ name: currentUser() || 'あなた' }, { name: 'CPU', isCPU: true }],
-            options: { seed: createSeed() },
+            options: { seed: createSeed(), variant: this.settings.variant },
             level: this.settings.level
         });
     }
@@ -409,10 +419,23 @@ export default class UI {
         }
         this.spin = 0;
         const cue = this.cueSpot();
-        const target = v.lowest !== null ? v.balls[v.lowest] : null;
+        const target = this.aimTarget(cue);
         const d = target ? unit(target.x - cue.x, target.y - cue.y) : null;
         this.aim = d ?? { dx: 0, dy: -1 };
         if (!this.power) this.power = DEFAULT_POWER;
+    }
+
+    // 狙いの初期値にするボール：当ててよいもののうち、手球にいちばん近いもの（ナインボールは最小の番号）
+    aimTarget(cue) {
+        const v = this.view;
+        const near = (id) => Math.hypot(v.balls[id].x - cue.x, v.balls[id].y - cue.y);
+        const [id] = [...v.targets].sort((a, b) => near(a) - near(b));
+        return id === undefined ? null : v.balls[id];
+    }
+
+    // 自分の席の組（エイトボール。未定・ナインボールは null）
+    get group() {
+        return this.view?.players[this.view.seat]?.group ?? null;
     }
 
     scene() {
@@ -429,7 +452,9 @@ export default class UI {
             balls = balls.filter(b => b.id !== 0);
             balls.push({ id: 0, x: this.cuePos.x, y: this.cuePos.y, scale: 1, alpha: 1 });
         }
-        const scene = { balls, aim: null, placing: null, lowest: v.lowest, hint: null, time };
+        // 印を付けるボール（エイトボールは、組が決まってから）
+        const targets = v.variant === 'eight' && !this.group ? [] : v.targets;
+        const scene = { balls, aim: null, placing: null, targets, hint: null, time };
         if (acting) {
             scene.aim = { dx: this.aim.dx, dy: this.aim.dy, power: this.power, spin: this.spin, stick: true, assist: this.settings.assist };
             scene.placing = v.placement;
@@ -448,6 +473,7 @@ export default class UI {
 
     renderScores() {
         const v = this.view;
+        if (v.variant === 'eight') return this.renderEightScores();
         const cards = v.players.map(p => {
             const mine = p.id === v.seat;
             const turn = !v.over && v.current === p.id;
@@ -456,6 +482,20 @@ export default class UI {
         });
         const next = v.lowest !== null ? `<div class="next" aria-label="最初に当てるボール"><span class="next-label">次は</span>${chip(v.lowest)}</div>` : '';
         $('scores').innerHTML = cards[0] + next + cards[1];
+    }
+
+    // エイトボール：名前の横に組、下に残っている自分の組の球（全部落としたら8番）
+    renderEightScores() {
+        const v = this.view;
+        const cards = v.players.map(p => {
+            const mine = p.id === v.seat;
+            const turn = !v.over && v.current === p.id;
+            const name = mine ? (currentUser() || 'あなた') : p.name;
+            const group = p.group ? { solid: '無地', stripe: 'しま' }[p.group] : '組は未定';
+            const chips = !p.group ? '<span class="none">最初に落とした組</span>' : (p.left.length ? p.left : [8]).map(chip).join('');
+            return `<div class="score eight${turn ? ' turn' : ''}${mine ? ' mine' : ''}"><span class="name-row"><span class="name">${escapeHtml(name)}</span><b class="group">${group}</b></span><span class="chips">${chips}</span></div>`;
+        });
+        $('scores').innerHTML = cards.join('');
     }
 
     renderTurn() {
@@ -493,7 +533,13 @@ export default class UI {
         if (v.over) status = '対局が終わりました';
         else if (this.play) status = 'ボールが動いています…';
         else if (!this.myTurn) status = `${this.nameOf(v.current)}が打っています…`;
-        else if (v.placement === 'kitchen') status = '最初の1打：手球を、下の線より手前に置けます。三角形のボールに当てます';
+        else if (v.variant === 'eight' && v.placement !== 'kitchen') {
+            const group = this.group;
+            const head = v.placement === 'free' ? 'ファウルのあと：手球を置けます。' : '';
+            if (!group) status = `${head}組は未定：8番以外に当てて落とすと決まります`;
+            else if (v.targets.includes(8)) status = `${head}8番を落とせば勝ち`;
+            else status = `${head}あなたは ${GROUP_LABELS[group]}`;
+        } else if (v.placement === 'kitchen') status = '最初の1打：手球を、下の線より手前に置けます。三角形のボールに当てます';
         else if (v.placement === 'free') status = `ファウルのあと：手球を好きな所に置けます。最初に当てるのは ${v.lowest} 番`;
         else status = `最初に ${v.lowest} 番に当てて、ボールを落とそう`;
         $('status').textContent = status;
@@ -560,8 +606,8 @@ export default class UI {
     // 手球を動かしても、最初に当てるボールの向きを保つ（狙いを引き直す）
     keepAimOn(cue) {
         const v = this.view;
-        const target = v.lowest !== null ? v.balls[v.lowest] : null;
-        if (!target || !cue) return;
+        const target = cue ? this.aimTarget(cue) : null;
+        if (!target) return;
         const d = unit(target.x - cue.x, target.y - cue.y);
         if (d) this.aim = d;
     }
@@ -631,6 +677,8 @@ export default class UI {
         music.play('select');
         if (detail.pocket !== null && detail.pocket !== undefined) {
             this.toast(`おすすめ：${detail.ball} 番を、${POCKET_NAME[detail.pocket]}のポケットへ（強さの目安 ${detail.power}）`);
+        } else if (detail.ball === null) {
+            this.toast(`おすすめ：三角の先頭へ強く打ちます（強さ ${detail.power}）`);
         } else {
             this.toast(`入れにくいので、${detail.ball ?? this.view.lowest} 番にそっと当てて、相手に打ちにくい所へ止めます（強さ ${detail.power}）`);
         }
@@ -760,11 +808,13 @@ export default class UI {
         const mine = event.seat === v.seat;
         const who = mine ? 'あなた' : this.nameOf(event.seat);
         if (event.foul) {
-            this.callout(`ファウル：${foulText(event.foul)}${event.respot ? '。9番は台に戻しました' : ''}`, 'foul');
+            this.callout(`ファウル：${foulText(event.foul, event.variant, event.group)}${event.respot ? `。${event.variant === 'eight' ? 8 : 9}番は台に戻しました` : ''}`, 'foul');
             music.play(mine ? 'error' : 'notify');
             return;
         }
-        if (event.potted.length) {
+        if (event.assigned) {
+            this.callout(`組が決まりました。${who}は ${GROUP_LABELS[event.assigned]}`, 'pot');
+        } else if (event.potted.length) {
             this.callout(`${who}：${event.potted.join('・')}番を落とした`, 'pot');
         }
     }
@@ -790,7 +840,12 @@ export default class UI {
         const mine = v.players[v.seat];
         const opp = v.players[1 - v.seat];
         $('result-title').textContent = won ? 'あなたの勝ち' : `${this.nameOf(v.winner)}の勝ち`;
-        $('result-detail').textContent = won
+        const eightText = v.eightLoss
+            ? (won ? '相手が、8番を落とせないときに落としました' : '8番を落とせないときに落としました')
+            : (won ? '自分の組を全部落として、8番を落としました' : '相手が自分の組を全部落として、8番を落としました');
+        $('result-detail').textContent = v.variant === 'eight'
+            ? `${eightText}（打数 ${mine.shots}・ファウル ${mine.fouls}）`
+            : won
             ? `9番を落として勝ちました（打数 ${mine.shots}・ファウル ${mine.fouls}）`
             : `相手が9番を落としました（あなたの打数 ${mine.shots}・ファウル ${mine.fouls}、相手のファウル ${opp.fouls}）`;
         $('result').showModal();
