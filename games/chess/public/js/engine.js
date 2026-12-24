@@ -294,7 +294,8 @@ export function evaluate(pos) {
     }
 
     score = Math.round(score);
-    return (pos.turn === WHITE ? score : -score) + 10;
+    // 2手指しは、手番の初め（このあと2回指せる）のほうが大きく得
+    return (pos.turn === WHITE ? score : -score) + (pos.double && !pos.second ? 60 : 10);
 }
 
 // ---- 読み ----
@@ -331,7 +332,7 @@ class Searcher {
         this.deadline = Date.now() + (opt.maxMs ?? 8000);
         this.abort = false;
         // 小さい盤は手が詰まりやすいので、手番を渡す読み（ヌルムーブ）はしない
-        this.nullMove = opt.nullMove !== false && pos.size === 8 && !pos.atomic;   // 爆発は、手番を渡すと読み違える
+        this.nullMove = opt.nullMove !== false && pos.size === 8 && !pos.atomic && !pos.double;   // 爆発は、手番を渡すと読み違える（2手指しも使わない）
         // ここまでの局面の指紋（最後が今の局面）
         this.keyCount = 0;
         const start = Math.max(0, gameKeys.length - 512);
@@ -361,7 +362,9 @@ class Searcher {
         const pos = this.pos;
         const last = this.keyCount - 1;
         const stop = Math.max(0, last - pos.halfmove);
-        for (let i = last - 2; i >= stop; i -= 2) {
+        // 2手指しは、手番が交互にならないので、1つずつ比べる（手番の状態は指紋に入っている）
+        const step = pos.double ? 1 : 2;
+        for (let i = last - step; i >= stop; i -= step) {
             if (this.keysLo[i] === pos.hashLo && this.keysHi[i] === pos.hashHi) return true;
         }
         return false;
@@ -427,6 +430,11 @@ class Searcher {
         return false;
     }
 
+    // 指したあとの局面を、指した側（mover）から見た点。2手指しで手番が変わっていなければ、符号を返さない
+    child(mover, depth, alpha, beta, ply) {
+        return this.pos.turn === mover ? this.negamax(depth, alpha, beta, ply, true) : -this.negamax(depth, -beta, -alpha, ply, true);
+    }
+
     quiesce(alpha, beta, ply) {
         if (this.tick()) return 0;
         const pos = this.pos;
@@ -453,8 +461,9 @@ class Searcher {
                 const victim = moveFlag(m) === FLAG_EP ? PAWN : (b[moveTo(m)] & 7);
                 if (stand + VALUE[victim] + 200 < alpha) continue;
             }
+            const mover = pos.turn;
             if (!pos.make(m)) continue;
-            const score = -this.quiesce(-beta, -alpha, ply + 1);
+            const score = pos.turn === mover ? this.quiesce(alpha, beta, ply + 1) : -this.quiesce(-beta, -alpha, ply + 1);
             pos.unmake();
             if (this.abort) return 0;
             if (score >= beta) return score;
@@ -522,19 +531,20 @@ class Searcher {
             if (drop && ply > 0 && depth <= 1 && !inCheck && legal && !nearKing(pos, moveTo(m))) continue;
             const quiet = drop || (!b[moveTo(m)] && !movePromo(m) && moveFlag(m) !== FLAG_EP);
             const piece = drop ? pieceOf(pos.turn, dropType(m)) : b[moveFrom(m)];
+            const mover = pos.turn;
             if (!pos.make(m)) continue;
             legal++;
             this.pushKey();
             let score;
             if (legal === 1) {
-                score = -this.negamax(depth - 1, -beta, -alpha, ply + 1, true);
+                score = this.child(mover, depth - 1, alpha, beta, ply + 1);
             } else {
                 const givesCheck = pos.inCheck();
-                const reduce = depth >= 3 && legal > 3 && quiet && !inCheck && !givesCheck
+                const reduce = !pos.double && depth >= 3 && legal > 3 && quiet && !inCheck && !givesCheck
                     && m !== this.killers[ply * 2] && m !== this.killers[ply * 2 + 1] ? 1 + (legal > 10 && depth >= 5 ? 1 : 0) : 0;
-                score = -this.negamax(depth - 1 - reduce, -alpha - 1, -alpha, ply + 1, true);
-                if (score > alpha && reduce) score = -this.negamax(depth - 1, -alpha - 1, -alpha, ply + 1, true);
-                if (score > alpha && score < beta) score = -this.negamax(depth - 1, -beta, -alpha, ply + 1, true);
+                score = this.child(mover, depth - 1 - reduce, alpha, alpha + 1, ply + 1);
+                if (score > alpha && reduce) score = this.child(mover, depth - 1, alpha, alpha + 1, ply + 1);
+                if (score > alpha && score < beta) score = this.child(mover, depth - 1, alpha, beta, ply + 1);
             }
             this.keyCount--;
             pos.unmake();
@@ -575,9 +585,10 @@ class Searcher {
         const pos = this.pos;
         const out = [];
         for (const m of rootMoves) {
+            const mover = pos.turn;
             pos.make(m);
             this.pushKey();
-            const score = -this.negamax(depth - 1, -INF, INF, 1, true);
+            const score = this.child(mover, depth - 1, -INF, INF, 1);
             this.keyCount--;
             pos.unmake();
             if (this.abort) return null;
@@ -624,8 +635,8 @@ export function search(pos, opt = {}, gameKeys = [[pos.hashLo, pos.hashHi]]) {
 }
 
 // 開始の局面と指した手（UCI）から、今の局面と、ここまでの局面の指紋を作る
-export function positionFrom(startFen, uciMoves, goal = null, drops = false) {
-    const pos = new Position(startFen, { goal: goal === 'standard' ? null : goal, drops });
+export function positionFrom(startFen, uciMoves, goal = null, drops = false, double = false) {
+    const pos = new Position(startFen, { goal: goal === 'standard' ? null : goal, drops, double });
     const keys = [[pos.hashLo, pos.hashHi]];
     for (const uci of uciMoves) {
         const m = findMove(pos.legalMoves(), uci.slice(0, 2), uci.slice(2, 4), uci.slice(4));

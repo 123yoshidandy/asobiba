@@ -82,6 +82,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .segmented button[aria-checked="true"] { color: #2a1d05; background: var(--gold); }
 .segmented .piece { width: 24px; height: 24px; }
 .segmented button:disabled { opacity: .3; cursor: default; }
+/* 遊び方は6つあるので、3列に並べる */
+#variant { display: inline-grid; grid-template-columns: repeat(3, auto); }
+#variant button { height: 30px; font-size: 14px; }
 /* 勝ち方は4つあるので、2列に並べる */
 #goal { display: inline-grid; grid-template-columns: repeat(2, auto); }
 #goal button { height: 30px; font-size: 14px; }

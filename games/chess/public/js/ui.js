@@ -626,6 +626,7 @@ export default class UI {
             <h3 data-tab="特別ルール">遊び方：小さい盤</h3>
             <p>短い時間で遊べる盤です。どちらも、<strong>キャスリングと、ポーンの2マス進み（アンパッサン）はありません</strong>。<strong>5×5</strong>の1段目は a 列から、ルーク・ナイト・ビショップ・クイーン・キング。<strong>6×6</strong>はルーク・ナイト・クイーン・キング・ナイト・ルークで、ビショップがありません。</p>
             <p>ポーンは、いちばん奥の段に着いたら必ず成ります（6×6 はビショップにはなれません）。持ち駒のポーンは、いちばん下と奥の段に打てません。引き分けの決まりは、ふつうと同じです（ステイルメイト・同じ局面が3回・50手・駒不足・合意）。勝ち方の「王を中央へ」は、中央の4マスがないので選べません。</p>
+            <p><strong>2手指し（マルセイユ）</strong>：1回の手番で<strong>2回</strong>指します（同じ駒を2回動かしてもかまいません）。白の最初の手番だけは1回です。<strong>1回目で王手をかけたら</strong>、そこで相手の番になります。王手をされたら、1回目で逃れます。どちらの手でも、自分のキングを攻撃される形にはできません。アンパッサンは、相手が直前の手番で2マス進めたポーンを、自分の手番の<strong>1回目</strong>にだけ取れます。2回目に指せる手がなければ引き分け（ステイルメイト）です。勝ち方・霧・持ち駒は一緒に選べません。</p>
             <h3 data-tab="特別ルール">駒落ち</h3>
             <p>強さに差があるときは、片方の駒を1つ外して始められます。CPU の強さとは別に選べます。<strong>ナイト落ち</strong>（b 列のナイト）・<strong>ルーク落ち</strong>（a 列のルーク。その側へのキャスリングはできません）・<strong>クイーン落ち</strong>の順に、外される側が不利になります。</p>
             <p>CPU 戦では CPU とあなたのどちらが落とすか、2人で遊ぶときは白と黒のどちらが落とすかを選びます。先に指すのは、いつもどおり白です。オンラインでは、ホストがロビーで選びます。</p>
@@ -732,6 +733,11 @@ export default class UI {
             this.repetitionTold = true;
             this.toast('同じ局面が2回目です。もう1回で引き分けになります', 3200);
         }
+        // 2手指し：1回目を指したあと、もう1回指せることを知らせる
+        if (view.secondMove && view.moving && !view.over && this.secondTold !== view.ply) {
+            this.secondTold = view.ply;
+            this.toast('もう1回指せます');
+        }
         if (!view.over) this.resultShown = false;
         if (view.over && !$('#result').open && !this.resultTimer && !this.resultShown) {
             this.resultTimer = Motion.afterIdle(() => {
@@ -810,6 +816,7 @@ export default class UI {
         }
         const movable = new Set(this.canMove() ? view.moves.map(m => m.from) : []);
         const last = view.lastMove;
+        const prev = view.prevMove;   // 2手指し：同じ手番の1つ前の手
         const anim = this.anim;
         const slides = new Map();
         if (anim) {
@@ -833,7 +840,7 @@ export default class UI {
                 const code = view.board[indexOf(sq)];
                 const dark = (row + col) % 2 === 1;
                 const cls = ['cell', dark ? 'dark' : 'light'];
-                if (last && (last.from === sq || last.to === sq)) cls.push('last');
+                if ((last && (last.from === sq || last.to === sq)) || (prev && (prev.from === sq || prev.to === sq))) cls.push('last');
                 if (sq === this.selected) cls.push('selected');
                 if (this.hint?.ply === view.ply && this.hint.to === sq) cls.push('recommended');
                 if (view.check === sq) cls.push('check');
@@ -887,8 +894,9 @@ export default class UI {
         const blackFirst = view.startFen.split(' ')[1] === 'b';
         const parts = [];
         view.sans.forEach((san, i) => {
-            const ply = i + (blackFirst ? 1 : 0);
-            if (ply % 2 === 0 || i === 0) parts.push(`<span class="no">${Math.floor(ply / 2) + 1}.${ply % 2 ? '..' : ''}</span>`);
+            // 2手指しは、手番ごとに番号を付ける（1手目と2手目は続けて並べる）
+            const ply = view.turns ? view.turns[i] : i + (blackFirst ? 1 : 0);
+            if (i === 0 || (view.turns ? view.turns[i] !== view.turns[i - 1] : ply % 2 === 0)) parts.push(`<span class="no">${Math.floor(ply / 2) + 1}.${ply % 2 ? '..' : ''}</span>`);
             parts.push(`<span class="san ${i === (review?.reviewing ? review.ply : view.sans.length) - 1 ? 'now' : ''}">${escapeHtml(san)}</span>`);
         });
         el.innerHTML = parts.join('');
@@ -972,7 +980,7 @@ export default class UI {
             : v.twoPlayers ? `${COLOR_NAME[winner]}の勝ち`
                 : winner === v.you ? 'あなたの勝ち' : `${this.seatLabel(v, winner)}の勝ち`;
         $('#result-title').textContent = title;
-        const moves = Math.ceil(v.sans.length / 2);
+        const moves = v.turns ? Math.floor((v.turns.at(-1) ?? -2) / 2) + 1 : Math.ceil(v.sans.length / 2);
         const variant = (v.variant === 'chess960' ? `・チェス960（No.${v.startPos}）` : v.variant && v.variant !== 'standard' ? `・${VARIANTS[v.variant].name}` : '')
             + (v.goal && v.goal !== 'standard' ? `・${GOALS[v.goal].name}` : '') + (v.fog ? '・霧' : '') + (v.drops ? '・持ち駒' : '');
         const odds = v.handicap ? `・${COLOR_NAME[v.handicapSeat]}の${handicapLabel(v.handicap)}` : '';

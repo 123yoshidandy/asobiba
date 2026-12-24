@@ -65,7 +65,7 @@ const thinkMs = (view, base = DEFAULT_MAX_MS) => {
 
 export function think(view, level = 'normal') {
     const opt = LEVELS[normalizeLevel(level)];
-    const { pos, keys } = positionFrom(view.startFen, view.uci, view.goal, view.drops);
+    const { pos, keys } = positionFrom(view.startFen, view.uci, view.goal, view.drops, view.double);
     return searchFor(view)(pos, { ...opt, maxMs: thinkMs(view) }, keys);
 }
 
@@ -113,7 +113,7 @@ export function chooseMove(view, level = 'normal', { slip = true } = {}) {
 // 引き分けの提案を受けるか。CPU から見て形勢が悪いか、長い対局で互角なら受ける。やさしいは少し不利でなければ受ける
 export function wantsDraw(view, level = 'normal') {
     if (view.fog) return fogWantsDraw(view);
-    const { pos, keys } = positionFrom(view.startFen, view.uci, view.goal, view.drops);
+    const { pos, keys } = positionFrom(view.startFen, view.uci, view.goal, view.drops, view.double);
     // 手番は提案した側なので、点を裏返して CPU から見た点にする
     const score = -searchFor(view)(pos, { ...DRAW_THINK, maxMs: thinkMs(view) }, keys).score;
     if (normalizeLevel(level) === 'easy') return score < 50;
