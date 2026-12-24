@@ -25,6 +25,8 @@ export const PROFILES = {
 // ヒントが覚えている量（CPU の強さの設定とは別に決める）
 const HINT_PROFILE = { span: 8, keep: 0 };
 
+const QUAD_SPAN = 3;
+
 // 画面で選ぶ強さ
 export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 
@@ -57,7 +59,8 @@ export function memoryOf(game, seat, profile = PROFILES.normal) {
         for (const [index, order] of last) {
             if (game.taken[index] !== null) continue;
             const age = seen.length - 1 - order;
-            const kept = age < profile.span
+            // 4枚そろえは場所を4つ覚えないと取れないので、覚える枚数を増やす（少ないと終わらない）
+            const kept = age < profile.span * (game.size === 4 ? QUAD_SPAN : 1)
                 || mix(game.options.seed, seat + 1, (game.origin?.[index] ?? index) + 1, order + 1) / 2 ** 32 < (profile.keep ?? 0);
             if (kept) memory.set(index, game.cards[index]);
         }

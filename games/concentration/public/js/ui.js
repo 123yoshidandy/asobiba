@@ -45,10 +45,11 @@ function loadSettings(key = SETTINGS_KEY) {
             count: normalizeCount(saved.count),
             level: normalizeLevel(saved.level),
             triple: saved.triple === true,
+            quad: saved.quad === true && saved.triple !== true,
             swap: saved.swap === true
         };
     } catch {
-        return { players: 2, count: normalizeCount(), level: 'normal', triple: false, swap: false };
+        return { players: 2, count: normalizeCount(), level: 'normal', triple: false, quad: false, swap: false };
     }
 }
 
@@ -67,7 +68,10 @@ function loadBest() {
 }
 
 // ベストは、そろえる枚数と入れ替えのあるなしで分ける（2枚・入れ替えなしは、これまでどおり枚数だけ）
-const bestKey = (count, triple, swap) => (triple || swap ? `${swap ? 's' : ''}${triple ? 't' : ''}${count}` : count);
+const bestKey = (count, size, swap) => (size > 2 || swap ? `${swap ? 's' : ''}${size === 4 ? 'q' : size === 3 ? 't' : ''}${count}` : count);
+const sizeOf = (s) => (s.quad ? 4 : s.triple ? 3 : 2);
+// 設定の枚数で実際に並ぶ札の数
+const cardsFor = (count, size) => (size === 3 ? TRIPLE_COUNTS[count] : size === 4 && count === 54 ? 52 : count);
 
 // 手数が少ないほうがよい。同じ手数なら、タイムが短いほうがよい
 const better = (a, b) => !b || a.turns < b.turns || (a.turns === b.turns && a.ms < b.ms);
@@ -93,7 +97,7 @@ export default class UI {
             settings: [
                 { key: 'count', label: '枚数', options: COUNTS.map(count => ({ value: count, label: `${count}枚` })) },
                 { key: 'level', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) },
-                { key: 'triple', label: 'そろえる数', options: [{ value: false, label: '2枚' }, { value: true, label: '3枚（札は24・30・39）' }] },
+                { key: 'triple', label: 'そろえる数', options: [{ value: false, label: '2枚' }, { value: true, label: '3枚（札は24・30・39）' }, { value: 'quad', label: '4枚（札は24・40・52）' }] },
                 { key: 'swap', label: '入れ替え', options: [{ value: false, label: 'なし' }, { value: true, label: '3手ごと' }] }
             ],
             onStart: (controller) => this.beginGame(controller),
@@ -200,7 +204,7 @@ export default class UI {
         saveStartSettings(START_KEY, this.settings);
         const { players: count, level } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: { count: this.settings.count, triple: this.settings.triple, swap: this.settings.swap }, level });
+        this.startGame({ players, options: { count: this.settings.count, triple: this.settings.triple, quad: this.settings.quad, swap: this.settings.swap }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -239,7 +243,14 @@ export default class UI {
         pick('#players-select', 'players', Number);
         pick('#count-select', 'count', normalizeCount);
         pick('#level', 'level', normalizeLevel);
-        pick('#size-select', 'triple', value => value === '3');
+        $('#size-select').addEventListener('click', (event) => {
+            const value = event.target.closest('button[data-value]')?.dataset.value;
+            if (!value) return;
+            this.settings.triple = value === '3';
+            this.settings.quad = value === '4';
+            saveSettings(this.settings);
+            this.renderSetup();
+        });
         pick('#swap-select', 'swap', value => value === 'on');
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
@@ -303,18 +314,19 @@ export default class UI {
                 `<button type="button" data-value="${value}" role="radio" aria-checked="${value === current}" class="${value === current ? 'on' : ''}">${label}</button>`).join('');
         };
         segment('#players-select', Array.from({ length: MAX_PLAYERS }, (_, i) => [i + 1, `${i + 1}人`]), s.players);
-        segment('#size-select', [[2, '2枚'], [3, '3枚']], s.triple ? 3 : 2);
-        // 3枚そろえるときは、札の数が変わる（54枚は39枚と同じになるので出さない）
-        const counts = s.triple ? COUNTS.filter(count => count !== 54) : COUNTS;
-        segment('#count-select', counts.map(count => [count, `${s.triple ? TRIPLE_COUNTS[count] : count}枚`]), s.triple && s.count === 54 ? 52 : s.count);
+        const size = sizeOf(s);
+        segment('#size-select', [[2, '2枚'], [3, '3枚'], [4, '4枚']], size);
+        // 3枚・4枚そろえは、札の数が変わる（54枚はほかと同じになるので出さない）
+        const counts = size > 2 ? COUNTS.filter(count => count !== 54) : COUNTS;
+        segment('#count-select', counts.map(count => [count, `${cardsFor(count, size)}枚`]), size > 2 && s.count === 54 ? 52 : s.count);
         segment('#swap-select', [['off', 'なし'], ['on', '3手ごと']], s.swap ? 'on' : 'off');
         segment('#level', Object.entries(LEVELS), s.level);
         $('#level-row').hidden = s.players === 1;
-        const best = loadBest()[bestKey(s.triple ? TRIPLE_COUNTS[s.count] : s.count, s.triple, s.swap)];
+        const best = loadBest()[bestKey(cardsFor(s.count, size), size, s.swap)];
         const notes = [s.players === 1
             ? `手数とタイムを競います${best ? `（ベスト ${best.turns}手・${formatTime(best.ms)}）` : ''}`
             : `CPU ${s.players - 1}人と対戦します`];
-        if (s.triple) notes.push('同じ数字を3枚そろえます');
+        if (size > 2) notes.push(`同じ数字を${size}枚そろえます`);
         else if (s.count === 54) notes.push('ジョーカー2枚入り');
         $('#setup-note').textContent = notes.join('・');
     }
@@ -656,7 +668,7 @@ export default class UI {
             const mine = { turns: view.turns, ms: Math.round(this.controller.elapsedMs?.() ?? 0) };
             const best = loadBest();
             const hinted = this.controller.hinted === true;
-            const key = bestKey(view.count, view.size === 3, view.swap === true);
+            const key = bestKey(view.count, view.size, view.swap === true);
             const isBest = first && !hinted && better(mine, best[key]);
             if (isBest) {
                 best[key] = mine;
