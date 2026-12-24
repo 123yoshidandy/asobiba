@@ -42,7 +42,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         players,
         mine,
         theirs,
-        options: { chain: game.options.chain },
+        options: { chain: game.options.chain, ...(game.options.salvo && { salvo: true }) },
         over,
         winner: game.winner,
         events: game.events.filter(e => e.seq > since).map(e => ({ ...e })),

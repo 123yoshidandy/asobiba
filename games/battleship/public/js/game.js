@@ -8,24 +8,26 @@
 import { createSeed, createRandom } from './random.js';
 import {
     createState, fleetProblem, normalizeFleet, placeFleet, fireProblem, fire, knowledge, cellOf, cellName,
+    salvoSize, salvoProblem, fireSalvo,
     FLEET, SIZE, NONE
 } from './rules.js';
 
 export const PLAYER_COUNT = 2;
 // 操作の種類ごとに、記録する項目
-export const COMMAND_FIELDS = { place: ['ships'], fire: ['x', 'y'] };
+export const COMMAND_FIELDS = { place: ['ships'], fire: ['x', 'y'], salvo: ['cells'] };
 const MAX_EVENTS = 60;
 
 export default class Game {
-    // players: [{ name, isCPU }]（2人）、options: { seed, chain }
+    // players: [{ name, isCPU }]（2人）、options: { seed, chain, salvo }（salvo がない古い保存は、1発ずつ）
     constructor(players, options = {}) {
         if (players.length !== PLAYER_COUNT) throw new Error('2人で遊びます');
         const seed = (options.seed ?? createSeed()) >>> 0;
-        this.options = { seed, chain: !!options.chain };
+        const salvo = !!options.salvo;
+        this.options = { seed, chain: !!options.chain && !salvo, ...(salvo && { salvo }) };
         const random = createRandom(seed);
         this.first = Math.floor(random() * PLAYER_COUNT);
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU }));
-        this.state = createState({ first: this.first, chain: this.options.chain });
+        this.state = createState({ first: this.first, chain: this.options.chain, salvo });
         this.commands = [];
         this.events = [];
         this.eventSeq = 0;
@@ -61,8 +63,10 @@ export default class Game {
         if (this.state.phase !== 'battle') return [];
         const incoming = this.state.incoming[1 - this.state.current];
         const list = [];
-        for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) if (incoming[cellOf(x, y)] === NONE) list.push({ type: 'fire', x, y });
-        return list;
+        for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) if (incoming[cellOf(x, y)] === NONE) list.push({ x, y });
+        // 一斉射撃は組み合わせが多いので、先頭から必要な数を選んだ1つだけを返す
+        if (this.state.salvo) return [{ type: 'salvo', cells: list.slice(0, salvoSize(this.state, this.state.current)) }];
+        return list.map(c => ({ type: 'fire', ...c }));
     }
 
     // seat が相手の海について知っていること（rules.js の knowledge）
@@ -76,7 +80,8 @@ export default class Game {
         if (this.isOver()) return this.fail('ゲームは終わっています');
         if (playerId !== 0 && playerId !== 1) return this.fail('席が正しくありません');
         if (!command || typeof command !== 'object' || !Object.hasOwn(COMMAND_FIELDS, command.type)) return this.fail('操作が正しくありません');
-        return command.type === 'place' ? this.place(playerId, command) : this.fire(playerId, command);
+        if (command.type === 'place') return this.place(playerId, command);
+        return command.type === 'salvo' ? this.salvo(playerId, command) : this.fire(playerId, command);
     }
 
     place(seat, command) {
@@ -96,17 +101,35 @@ export default class Game {
 
     fire(seat, command) {
         const s = this.state;
+        if (s.salvo) return this.fail('一斉射撃では、まとめて撃ちます');
         const { x, y } = command;
         const problem = fireProblem(s, seat, x, y);
         if (problem) return this.fail(fireMessage(problem));
         const shot = fire(s, seat, x, y);
         this.commands.push({ playerId: seat, command: { type: 'fire', x, y } });
-        const event = { type: 'fire', seat, x, y, result: shot.result };
-        // 沈めた艦は、名前と位置が相手に知らされる
-        if (shot.result === 'sunk') event.ship = { ...s.fleets[1 - seat][shot.ship] };
-        this.emit(event);
+        this.emitShot(seat, { x, y, ...shot });
         if (s.result) this.emit({ type: 'end', winner: this.winner });
         return true;
+    }
+
+    salvo(seat, command) {
+        const s = this.state;
+        if (!s.salvo) return this.fail('1マスずつ撃ちます');
+        const problem = salvoProblem(s, seat, command.cells);
+        if (problem) return this.fail(fireMessage(problem));
+        const cells = command.cells.map(({ x, y }) => ({ x, y }));
+        const { shots } = fireSalvo(s, seat, cells);
+        this.commands.push({ playerId: seat, command: { type: 'salvo', cells } });
+        shots.forEach(shot => this.emitShot(seat, shot));
+        if (s.result) this.emit({ type: 'end', winner: this.winner });
+        return true;
+    }
+
+    // 撃った1発の出来事。沈めた艦は、名前と位置が相手に知らされる
+    emitShot(seat, { x, y, result, ship }) {
+        const event = { type: 'fire', seat, x, y, result };
+        if (result === 'sunk') event.ship = { ...this.state.fleets[1 - seat][ship] };
+        this.emit(event);
     }
 
     // ---- 道具 ----
@@ -156,6 +179,7 @@ export function fireMessage(problem) {
         case 'phase': return 'まだ配置の途中です';
         case 'turn': return 'あなたの番ではありません';
         case 'repeat': return 'そこはもう撃っています';
+        case 'count': return `${problem.need}マス選んで撃ってください`;
         case 'over': return 'ゲームは終わっています';
         default: return 'そこは撃てません';
     }

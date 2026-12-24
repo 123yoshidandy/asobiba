@@ -62,12 +62,14 @@ describe('オンライン対戦のゲームの定義', () => {
     });
 
     it('部屋の設定：CPU の強さと「命中したらもう一度撃つ」', () => {
-        expect(definition.settings.defaults()).toEqual({ level: 'normal', chain: false });
-        expect(definition.settings.validate({ level: 'easy' }, { level: 'normal', chain: false })).toEqual({ level: 'easy', chain: false });
-        expect(definition.settings.validate({ chain: true }, { level: 'strong', chain: false })).toEqual({ level: 'strong', chain: true });
+        expect(definition.settings.defaults()).toEqual({ level: 'normal', chain: false, salvo: false });
+        // salvo のない古い部屋の設定は、しない
+        expect(definition.settings.validate({ level: 'easy' }, { level: 'normal', chain: false })).toEqual({ level: 'easy', chain: false, salvo: false });
+        expect(definition.settings.validate({ chain: true }, { level: 'strong', chain: false })).toEqual({ level: 'strong', chain: true, salvo: false });
+        expect(definition.settings.validate({ salvo: true }, { level: 'strong', chain: false }).salvo).toBe(true);
         // 旧い id は読み替える。型の違う値は今の設定のまま
         expect(definition.settings.validate({ level: 'hard' }, { level: 'normal', chain: false }).level).toBe('strong');
-        expect(definition.settings.validate({ level: 5, chain: 'yes' }, { level: 'easy', chain: true })).toEqual({ level: 'easy', chain: true });
+        expect(definition.settings.validate({ level: 5, chain: 'yes' }, { level: 'easy', chain: true })).toEqual({ level: 'easy', chain: true, salvo: false });
         const game = create({ level: 'strong', chain: true });
         expect(game.level).toBe('strong');
         expect(game.options.chain).toBe(true);

@@ -69,14 +69,14 @@ function drawHit(parent, cx, cy, fresh) {
  *   ships        [{ x, y, o, len, state }] 艦（state は 'ship'・'wreck'・'reveal'）
  *   shots        [{ x, y, v }] 撃った結果（v は 1 = はずれ、2 = 命中）
  *   fresh        新しい弾の 'x,y' の集合（現れる動きを付ける）
- *   target       { x, y } 狙っているマス（照準）
- *   hint         { x, y } ヒントのマス
+ *   target       { x, y } 狙っているマス（照準）。配列なら、それぞれに付ける
+ *   hint         { x, y } ヒントのマス（配列も可）
  *   preview      { cells: [{ x, y }], ok } 艦を置く前の姿
  *   targets      [{ x, y }] 撃てるマスの印（遊び方の図で使う）
  *   last         [{ x, y }] 直前の番に撃たれたマスの枠
  */
 export function drawSea(svg, opts = {}) {
-    const { cols = 10, rows = 10, labels = true, ships = [], shots = [], fresh = null, target = null, hint = null, preview = null, targets = [], last = [] } = opts;
+    const { cols = 10, rows = 10, labels = true, ships = [], shots = [], fresh = null, hint = null, preview = null, targets = [], last = [] } = opts;
     const w = (labels ? MARGIN : 0) + cols * CELL;
     const h = (labels ? MARGIN : 0) + rows * CELL;
     svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
@@ -113,8 +113,10 @@ export function drawSea(svg, opts = {}) {
             el('rect', { class: `preview ${preview.ok ? 'ok' : 'ng'}`, x: origin(c.x, labels) + 1.5, y: origin(c.y, labels) + 1.5, width: CELL - 3, height: CELL - 3, rx: 5 }, svg);
         }
     }
-    if (hint) el('rect', { class: 'suggested-cell', x: origin(hint.x, labels) + 2, y: origin(hint.y, labels) + 2, width: CELL - 4, height: CELL - 4, rx: 5 }, svg);
-    if (target) {
+    for (const c of [hint ?? []].flat()) {
+        el('rect', { class: 'suggested-cell', x: origin(c.x, labels) + 2, y: origin(c.y, labels) + 2, width: CELL - 4, height: CELL - 4, rx: 5 }, svg);
+    }
+    for (const target of [opts.target ?? []].flat()) {
         const cx = center(target.x, labels);
         const cy = center(target.y, labels);
         const g = el('g', { class: 'crosshair' }, svg);

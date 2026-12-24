@@ -8,10 +8,11 @@
  *          （2つ並んだら延長線の先を優先する読みは、profile.extend で入れられるが、ふつうでは入れない）
  *   つよい：残りの艦の長さから、艦が置けるすべての並べ方を数え、重なりの多いマスを撃つ。探すときは市松（偶数マス）だけを撃ち、
  *          命中があれば、その命中を説明する並べ方だけを数える
+ * - 一斉射撃では、1マス選ぶたびに「そこははずれた」と仮に置いて、次のマスを同じ読みで選ぶ（狙いが散る）
  * - ヒントは強さによらず、つよいと同じ読み（揺れなし）で選ぶ
  */
 
-import { SIZE, CELLS, NONE, MISS, HIT, cellOf, xOf, yOf, inBoard, shipCells, randomFleet } from './rules.js';
+import { SIZE, CELLS, NONE, MISS, HIT, cellOf, xOf, yOf, inBoard, shipCells, randomFleet, salvoSize } from './rules.js';
 import { createRandom } from './random.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
@@ -131,16 +132,32 @@ function densityShot(k, random) {
 
 // 席の撃つマス（番号）を決める
 export function chooseShot(game, seat, profile = PROFILES.normal) {
-    const k = game.knowledge(seat);
-    const random = cpuRandom(game, seat);
+    return shotFor(game.knowledge(seat), cpuRandom(game, seat), profile);
+}
+
+function shotFor(k, random, profile) {
     if (profile.randomRate && random() < profile.randomRate) return pick(unshot(k), random);
     return profile.strategy === 'density' ? densityShot(k, random) : adjacentShot(k, random, profile.extend !== false);
+}
+
+// 一斉射撃で撃つマス（番号の配列）を決める。k は knowledge の写しなので、書き換えてよい
+export function chooseSalvo(game, seat, profile = PROFILES.normal) {
+    const k = game.knowledge(seat);
+    const random = cpuRandom(game, seat);
+    const cells = [];
+    for (let i = salvoSize(game.state, seat); i > 0; i--) {
+        const cell = shotFor(k, random, profile);
+        cells.push(cell);
+        k.shots[cell] = MISS;
+    }
+    return cells;
 }
 
 // 席の手を決める。配置の途中なら艦の配置、撃ち合いなら撃つマス
 export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
     if (!game.actors().includes(seat)) return null;
     if (game.phase === 'place') return { type: 'place', ships: randomFleet(cpuRandom(game, seat)) };
+    if (game.options.salvo) return { type: 'salvo', cells: chooseSalvo(game, seat, profile).map(c => ({ x: xOf(c), y: yOf(c) })) };
     const cell = chooseShot(game, seat, profile);
     return { type: 'fire', x: xOf(cell), y: yOf(cell) };
 }

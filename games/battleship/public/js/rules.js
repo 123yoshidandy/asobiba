@@ -3,6 +3,7 @@
  * - 10×10 の海に、艦隊5隻（空母5・戦艦4・巡洋艦3・潜水艦3・駆逐艦2マス）を、縦か横に、重ならないように置く（接していてよい）
  * - 交互に相手の海の1マスを撃つ。命中・はずれ・撃沈が相手に知らされ、先に全艦を沈めた方が勝つ
  * - 設定「命中したらもう一度撃つ」（chain）：命中（撃沈を含む）したら、続けて撃てる
+ * - 設定「一斉射撃」（salvo）：1回の番で、自分の沈んでいない艦の数だけマスを選び、まとめて撃つ（chain より優先する）
  * マスは y * SIZE + x の番号。艦は { x, y, o } で、(x, y) が左上の端。o が 'h' なら右へ、'v' なら下へ伸びる
  * state は、席（0・1）ごとに艦隊と、その海に撃ち込まれた結果を持つ。見る人に見せる範囲は game-view.js が決める
  */
@@ -92,9 +93,10 @@ export function randomFleet(random) {
 
 // ---- 状態 ----
 
-export function createState({ first = 0, chain = false } = {}) {
+export function createState({ first = 0, chain = false, salvo = false } = {}) {
     return {
-        chain: !!chain,
+        chain: !!chain && !salvo,
+        salvo: !!salvo,
         first,
         phase: 'place',     // place（配置の途中）→ battle → end
         current: null,      // battle のあいだ、撃つ席
@@ -131,29 +133,65 @@ export function fireProblem(state, seat, x, y) {
     return null;
 }
 
-// seat が相手の海の (x, y) を撃つ（fireProblem を通ったもの）。結果：{ result: 'miss'|'hit'|'sunk', ship: 艦の番号か null, win }
-export function fire(state, seat, x, y) {
+// seat が相手の海の1マスに弾を落とす（手番は変えない）。結果：{ result: 'miss'|'hit'|'sunk', ship: 艦の番号か null }
+function strike(state, seat, x, y) {
     const target = other(seat);
     const cell = cellOf(x, y);
     const index = state.owners[target][cell];
-    let result = 'miss';
-    let win = false;
     if (index < 0) {
         state.incoming[target][cell] = MISS;
-    } else {
-        state.incoming[target][cell] = HIT;
-        state.hits[target][index]++;
-        result = isSunk(state, target, index) ? 'sunk' : 'hit';
-        if (shipsLeft(state, target) === 0) win = true;
+        return { result: 'miss', ship: null };
     }
+    state.incoming[target][cell] = HIT;
+    state.hits[target][index]++;
+    return { result: isSunk(state, target, index) ? 'sunk' : 'hit', ship: index };
+}
+
+// 撃ち終えた後の手番と勝ち。again なら同じ席が続けて撃つ。勝ったら true
+function finishTurn(state, seat, again) {
+    const win = shipsLeft(state, other(seat)) === 0;
     if (win) {
         state.phase = 'end';
         state.current = null;
         state.result = { winner: seat };
-    } else if (!(result !== 'miss' && state.chain)) {
-        state.current = target;
+    } else if (!again) {
+        state.current = other(seat);
     }
-    return { result, ship: index < 0 ? null : index, win };
+    return win;
+}
+
+// seat が相手の海の (x, y) を撃つ（fireProblem を通ったもの）。結果：{ result, ship, win }
+export function fire(state, seat, x, y) {
+    const shot = strike(state, seat, x, y);
+    return { ...shot, win: finishTurn(state, seat, shot.result !== 'miss' && state.chain) };
+}
+
+// ---- 一斉射撃 ----
+
+// seat が1回の番で撃つマスの数：沈んでいない自分の艦の数（撃てるマスが足りなければ、残りのぶん）
+export const salvoSize = (state, seat) =>
+    Math.min(shipsLeft(state, seat), state.incoming[other(seat)].filter(v => v === NONE).length);
+
+// seat が cells（[{ x, y }]）をまとめて撃てない理由（撃てるなら null）
+export function salvoProblem(state, seat, cells) {
+    if (state.phase === 'place') return { code: 'phase' };
+    if (state.phase === 'end') return { code: 'over' };
+    if (seat !== state.current) return { code: 'turn' };
+    if (!Array.isArray(cells) || cells.length !== salvoSize(state, seat)) return { code: 'count', need: salvoSize(state, seat) };
+    const used = new Set();
+    for (const c of cells) {
+        const problem = fireProblem(state, seat, c?.x, c?.y);
+        if (problem) return problem;
+        if (used.has(cellOf(c.x, c.y))) return { code: 'repeat' };
+        used.add(cellOf(c.x, c.y));
+    }
+    return null;
+}
+
+// まとめて撃つ（salvoProblem を通ったもの）。結果：{ shots: [{ x, y, result, ship }], win }
+export function fireSalvo(state, seat, cells) {
+    const shots = cells.map(({ x, y }) => ({ x, y, ...strike(state, seat, x, y) }));
+    return { shots, win: finishTurn(state, seat, false) };
 }
 
 // ---- 見える範囲 ----

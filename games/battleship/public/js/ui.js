@@ -3,6 +3,7 @@
  * - 大きな海（#sea-main）と、小さな海（#sea-mini）。ふだんは、大きい方に相手の海、小さい方に自分の海。小さい方を押すと入れ替わる
  * - 配置：艦のボタンを選んで海を押すと置く（指でずらして位置を決められる）。置いた艦を押すと向きが変わり、ドラッグで動かせる。「おまかせ」で全部置く
  * - 撃ち合い：相手の海のマスを押すと照準が付く。「発射」か、同じマスをもう一度押すと撃つ
+ * - 一斉射撃：決まった数のマスに照準を付けて（押し直すと外れる）、「発射」でまとめて撃つ
  * - 命中・はずれ・撃沈は、海の上に大きく出し、水柱・炎を絵で出す
  */
 
@@ -29,9 +30,9 @@ const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const s = loadJson(key, null);
-        return { level: normalizeLevel(s?.level), chain: s?.chain === true };
+        return { level: normalizeLevel(s?.level), chain: s?.chain === true, salvo: s?.salvo === true };
     } catch {
-        return { level: 'normal', chain: false };
+        return { level: 'normal', chain: false, salvo: false };
     }
 }
 
@@ -49,7 +50,8 @@ export default class UI {
         this.view = null;
         this.swapped = false;     // true なら、大きい海が自分の海
         this.target = null;       // 狙っているマス { x, y }
-        this.hint = null;         // ヒントのマス { seq, x, y }
+        this.targets = [];        // 一斉射撃で狙っているマス [{ x, y }]
+        this.hint = null;         // ヒントのマス { seq, cells: [{ x, y }] }
         this.place = newPlacement();
         this.drag = null;
         this.resultShown = false;
@@ -66,7 +68,8 @@ export default class UI {
             maxPlayers: 2,
             settings: [
                 { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] },
-                { key: 'chain', label: '命中したらもう一度撃つ', options: [{ value: false, label: 'しない' }, { value: true, label: 'する' }] }
+                { key: 'chain', label: '命中したらもう一度撃つ', options: [{ value: false, label: 'しない' }, { value: true, label: 'する' }] },
+                { key: 'salvo', label: '一斉射撃', options: [{ value: false, label: 'しない' }, { value: true, label: 'する' }] }
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
@@ -102,6 +105,11 @@ export default class UI {
         $('chain').addEventListener('change', e => {
             this.settings.chain = e.target.checked;
             saveSettings(this.settings);
+        });
+        $('salvo').addEventListener('change', e => {
+            this.settings.salvo = e.target.checked;
+            saveSettings(this.settings);
+            this.renderSettings();
         });
         guardStart($('start'), peekSavedGame, () => this.startNew());
         $('resume').addEventListener('click', () => {
@@ -199,14 +207,17 @@ export default class UI {
 
     renderSettings() {
         document.querySelectorAll('#level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === this.settings.level)));
-        $('chain').checked = this.settings.chain;
+        // 一斉射撃は1回の番でまとめて撃つので、「もう一度撃つ」は選べない
+        $('chain').checked = this.settings.chain && !this.settings.salvo;
+        $('chain').disabled = this.settings.salvo;
+        $('salvo').checked = this.settings.salvo;
     }
 
     startNew() {
         saveStartSettings(START_KEY, this.settings);
-        const { level, chain } = this.settings;
+        const { level, chain, salvo } = this.settings;
         clearSavedGame();
-        this.start({ players: [{ name: currentUser() || 'あなた' }, { name: 'CPU', isCPU: true }], options: { chain }, level });
+        this.start({ players: [{ name: currentUser() || 'あなた' }, { name: 'CPU', isCPU: true }], options: { chain, salvo }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -254,6 +265,7 @@ export default class UI {
         this.lastSeq = view.eventSeq;
         this.hint = null;
         this.target = null;
+        this.targets = [];
         this.swapped = false;
         this.log = [];
         this.place = newPlacement();
@@ -268,6 +280,12 @@ export default class UI {
     get myTurn() {
         const v = this.view;
         return !!v && v.phase === 'battle' && v.current === v.seat;
+    }
+
+    // 一斉射撃で、この番に撃つマスの数（沈んでいない自分の艦の数。撃てるマスが足りなければ残りのぶん）
+    get salvoSize() {
+        const v = this.view;
+        return Math.min(v.players[v.seat].shipsLeft, v.theirs.shots.filter(s => s === NONE).length);
     }
 
     // 配置を決める前か
@@ -286,7 +304,10 @@ export default class UI {
     render({ still = false } = {}) {
         const view = this.controller.getView();
         this.view = view;
-        if (!this.myTurn) this.target = null;
+        if (!this.myTurn) {
+            this.target = null;
+            this.targets = [];
+        }
         if (this.hint && this.hint.seq !== view.eventSeq) this.hint = null;
         $('hint').disabled = !this.myTurn;
         $('hint').hidden = Boolean(this.controller?.isOnline); // ヒントはローカル対戦だけ
@@ -300,7 +321,10 @@ export default class UI {
         this.renderPanels();
         this.renderSeas(fresh);
         this.renderBottom();
-        if (!still && fired.length) this.announce(fired.at(-1));
+        if (!still && fired.length) {
+            if (view.options.salvo) this.announceSalvo(this.lastVolley(fired.at(-1).seat));
+            else this.announce(fired.at(-1));
+        }
         if (view.over && !this.resultShown) {
             this.resultShown = true;
             this.swapped = false;
@@ -331,7 +355,9 @@ export default class UI {
             }
             return;
         }
-        const last = v.events.filter(e => e.type === 'fire' && e.seq > previous.eventSeq).at(-1);
+        const news = v.events.filter(e => e.type === 'fire' && e.seq > previous.eventSeq);
+        // 一斉射撃は、当たった弾があれば、その音を出す
+        const last = v.options.salvo ? news.find(e => e.result !== 'miss') ?? news.at(-1) : news.at(-1);
         if (last) {
             const mine = last.seat === v.seat;
             if (last.result === 'miss') music.play(mine ? 'place' : 'notify');
@@ -354,7 +380,10 @@ export default class UI {
         if (v.over) text = v.winner === v.seat ? 'あなたの勝ち' : `${this.nameOf(v.winner)}の勝ち`;
         else if (this.placing) text = '艦隊を配置しよう';
         else if (v.phase === 'place') text = `${this.nameOf(opp)}の配置を待っています`;
-        else if (this.myTurn) text = this.swapped ? 'あなたの番（相手の海へ戻そう）' : 'あなたの番：撃つマスを選ぼう';
+        else if (this.myTurn) {
+            const pick = v.options.salvo ? `${this.salvoSize}マス選ぼう` : '撃つマスを選ぼう';
+            text = this.swapped ? 'あなたの番（相手の海へ戻そう）' : `あなたの番：${pick}`;
+        }
         else text = `${this.nameOf(opp)}の番`;
         $('turn-info').textContent = text;
     }
@@ -410,6 +439,7 @@ export default class UI {
     rivalShotsHtml() {
         const shots = this.lastVolley(1 - this.view.seat).reverse();
         if (!shots.length) return '';
+        if (this.view.options.salvo) return `<span class="rival-shot">相手：${shots.length}発（${salvoSummary(shots)}）</span>`;
         const words = { miss: 'はずれ', hit: '命中', sunk: '撃沈された' };
         return `<span class="rival-shot">相手：${shots.map(e => `${cellName(e.x, e.y)} ${words[e.result]}`).join('・')}</span>`;
     }
@@ -444,7 +474,8 @@ export default class UI {
             const theirs = this.theirOpts(fresh.theirs);
             const mine = this.mineOpts(fresh.mine);
             if (!this.swapped) {
-                art.drawSea(main, { ...theirs, labels: true, target: this.mainMode === 'fire' ? this.target : null, hint: this.hint });
+                const aim = v.options.salvo ? this.targets : this.target;
+                art.drawSea(main, { ...theirs, labels: true, target: this.mainMode === 'fire' ? aim : null, hint: this.hint?.cells });
                 art.drawSea(mini, { ...mine, labels: false });
             } else {
                 art.drawSea(main, { ...mine, labels: true });
@@ -468,7 +499,14 @@ export default class UI {
             return;
         }
         if (v.phase === 'place') return;
-        if (this.myTurn && !this.swapped) {
+        if (this.myTurn && !this.swapped && v.options.salvo) {
+            const need = this.salvoSize;
+            const n = this.targets.length;
+            actions.innerHTML = `
+                ${this.rivalShotsHtml()}
+                <span class="aim">狙い：<b>${n} / ${need}</b></span>
+                <button class="btn primary${this.hintedTarget() ? ' suggested' : ''}" data-act="fire" ${n === need ? '' : 'disabled'}>一斉に発射</button>`;
+        } else if (this.myTurn && !this.swapped) {
             const t = this.target;
             actions.innerHTML = `
                 ${this.rivalShotsHtml()}
@@ -493,9 +531,23 @@ export default class UI {
             : (event.result === 'sunk' ? `あなたの${name}が沈んだ` : event.result === 'hit' ? '当てられた！' : 'はずれ');
         let text = mine ? word : `${cellName(event.x, event.y)} ${word}`;
         if (mine && event.result !== 'miss' && v.options.chain && !v.over) text += ' もう一度！';
+        this.showCallout(text, event.result, mine);
+    }
+
+    // 一斉射撃の結果は、まとめて出す
+    announceSalvo(shots) {
+        if (!shots.length) return;
+        const mine = shots[0].seat === this.view.seat;
+        const result = shots.some(e => e.result === 'sunk') ? 'sunk' : shots.some(e => e.result === 'hit') ? 'hit' : 'miss';
+        const names = shots.filter(e => e.result === 'sunk').map(e => FLEET[e.ship.index].name);
+        const sunk = names.length ? (mine ? ` ${names.join('・')}を撃沈！` : ` ${names.join('・')}が沈んだ`) : '';
+        this.showCallout(`${mine ? '' : '相手の弾：'}${salvoSummary(shots)}${sunk}`, result, mine);
+    }
+
+    showCallout(text, result, mine) {
         const callout = $('callout');
         callout.textContent = text;
-        callout.className = `callout ${event.result} ${mine ? 'mine' : 'rival'}`;
+        callout.className = `callout ${result} ${mine ? 'mine' : 'rival'}`;
         void callout.offsetWidth; // 動きを最初からやり直す
         callout.classList.add('show');
         clearTimeout(this.calloutTimer);
@@ -710,6 +762,10 @@ export default class UI {
             this.toast('そこはもう撃っています');
             return;
         }
+        if (this.view.options.salvo) {
+            this.toggleTarget(c);
+            return;
+        }
         const again = this.target?.x === c.x && this.target?.y === c.y;
         this.drag = { id: e.pointerId, kind: 'fire', again, moved: false };
         if (!again) {
@@ -719,6 +775,20 @@ export default class UI {
         try {
             $('sea-main').setPointerCapture(e.pointerId);
         } catch { /* 取れなくても動く */ }
+    }
+
+    // 一斉射撃：照準を付ける・外す
+    toggleTarget(c) {
+        const i = this.targets.findIndex(t => t.x === c.x && t.y === c.y);
+        if (i >= 0) this.targets.splice(i, 1);
+        else if (this.targets.length < this.salvoSize) this.targets.push({ x: c.x, y: c.y });
+        else {
+            this.toast(`撃てるのは${this.salvoSize}マスです（選んだマスを押すと外れます）`);
+            return;
+        }
+        music.play('select');
+        this.renderSeas();
+        this.renderBottom();
     }
 
     setTarget(c) {
@@ -733,7 +803,16 @@ export default class UI {
             this.showResult();
             return;
         }
-        if (act !== 'fire' || !this.myTurn || !this.target) return;
+        if (act !== 'fire' || !this.myTurn) return;
+        if (this.view.options.salvo) {
+            if (this.targets.length !== this.salvoSize) return;
+            const cells = this.targets;
+            this.targets = [];
+            this.hint = null;
+            this.controller.send({ type: 'salvo', cells });
+            return;
+        }
+        if (!this.target) return;
         const { x, y } = this.target;
         this.target = null;
         this.hint = null;
@@ -746,18 +825,23 @@ export default class UI {
     showHint() {
         if (!this.myTurn) return;
         const command = this.controller.suggest();
-        if (!command || command.type !== 'fire') return;
+        if (!command || (command.type !== 'fire' && command.type !== 'salvo')) return;
         if (this.swapped) this.swapped = false;
-        this.hint = { seq: this.view.eventSeq, x: command.x, y: command.y };
-        this.target = { x: command.x, y: command.y };
+        const cells = command.cells ?? [{ x: command.x, y: command.y }];
+        this.hint = { seq: this.view.eventSeq, cells };
+        if (command.type === 'salvo') this.targets = cells.map(c => ({ ...c }));
+        else this.target = { x: command.x, y: command.y };
         music.play('select');
         this.renderSeas();
         this.renderBottom();
         this.renderTurn();
     }
 
+    // 照準が、ヒントのマスと同じか
     hintedTarget() {
-        return !!this.hint && !!this.target && this.hint.x === this.target.x && this.hint.y === this.target.y;
+        const aim = this.view.options.salvo ? this.targets : [this.target ?? []].flat();
+        return !!this.hint && aim.length === this.hint.cells.length &&
+            this.hint.cells.every(c => aim.some(t => t.x === c.x && t.y === c.y));
     }
 
     // ビューの出来事から、履歴の行を足していく（同じ出来事は1度だけ）
@@ -800,6 +884,12 @@ export default class UI {
         clearTimeout(this.toastTimer);
         this.toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
     }
+}
+
+// まとめて撃った結果の数（撃沈させた弾も命中に数える）
+function salvoSummary(shots) {
+    const hit = shots.filter(e => e.result !== 'miss').length;
+    return `命中${hit}・はずれ${shots.length - hit}`;
 }
 
 // 海のマスごとの結果の配列から、描く弾の一覧を作る
