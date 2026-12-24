@@ -2,7 +2,7 @@
 // 使い方: node --test scripts/portal/recent.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRecent, mergeRecent, recentShelf, frequentShelf, RECENT_KEY, KEEP, resumeShelf } from './recent.js';
+import { createRecent, mergeRecent, recentShelf, frequentShelf, RECENT_KEY, KEEP, resumeShelf, similarShelf } from './recent.js';
 
 const memoryStorage = (initial = {}) => {
     const data = new Map(Object.entries(initial));
@@ -94,4 +94,20 @@ test('続きから：途中の対局が残っているゲームだけを、最�
     assert.deepEqual(resumeShelf({ storage, order }), ['azul', 'castles-of-burgundy', 'king-of-tokyo']);
     assert.deepEqual(resumeShelf({ storage, order, timed: [{ game: 'king-of-tokyo', at: 5 }, { game: 'hex', at: 9 }] }), ['king-of-tokyo', 'azul', 'castles-of-burgundy']);
     assert.deepEqual(resumeShelf({ storage: null, order }), []);
+});
+
+test('〜が好きなら：ジャンルの近いゲームを、人数・難しさ・時間の近い順に出す。遊んだものと、ジャンルの重ならないものは出さない', () => {
+    const game = (name, genres, players, weight, minutes) => ({ game: name, genres, players, weight, minutes });
+    const games = [
+        game('chess', ['盤'], [1, 2], 4, [20, 40]),
+        game('shogi', ['盤'], [1, 2], 4, [20, 40]),
+        game('party', ['盤'], [4, 5, 6], 1, [5, 5]),
+        game('poker', ['カード'], [2, 3], 4, [20, 40]),
+        game('go', ['盤'], [1, 2], 5, [20, 40]),
+        game('unknown', ['盤'], [1, 2], null, null)
+    ];
+    assert.deepEqual(similarShelf({ base: 'chess', games }), ['shogi', 'go', 'unknown', 'party']);
+    assert.deepEqual(similarShelf({ base: 'chess', games, played: new Set(['shogi']) }), ['go', 'unknown', 'party']);
+    assert.deepEqual(similarShelf({ base: 'none', games }), []);
+    assert.deepEqual(similarShelf(), []);
 });

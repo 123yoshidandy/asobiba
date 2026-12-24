@@ -94,3 +94,34 @@ export const resumeShelf = ({ storage, timed = [], order = [] } = {}) => {
     const recent = recentShelf({ timed }).filter((game) => saved.has(game));
     return [...recent, ...order.filter((game) => saved.has(game) && !recent.includes(game))];
 };
+
+// 「〜が好きなら」の並び（ゲームの名前の一覧）。base（直近に遊んだゲーム）に似た、まだ遊んでいないゲームを、似ている順に
+//   games は { game, genres, players, weight, minutes: [短い, 長い] } の一覧。weight・minutes は、書いていなければ null
+//   似ている度合い：同じジャンル（本数の少ないジャンルほど重い）を主に、遊べる人数・難しさ・時間の近さを足す。同じ度合いなら games の順
+export const similarShelf = ({ base, games = [], played = new Set() } = {}) => {
+    const from = games.find(({ game }) => game === base);
+    if (!from) return [];
+    const count = new Map();
+    for (const { genres } of games) for (const genre of genres) count.set(genre, (count.get(genre) ?? 0) + 1);
+    const weigh = (genres) => genres.reduce((sum, genre) => sum + Math.log(1 + games.length / count.get(genre)), 0);
+    const share = (a, b) => { // 重なりの割合（0〜1）
+        const all = new Set([...a, ...b]);
+        return all.size === 0 ? 0 : a.filter((x) => b.includes(x)).length / all.size;
+    };
+    const middle = ({ minutes }) => (minutes ? (minutes[0] + minutes[1]) / 2 : null);
+    const score = (to) => {
+        const common = from.genres.filter((genre) => to.genres.includes(genre));
+        if (common.length === 0) return 0;
+        const genre = weigh(common) / weigh([...new Set([...from.genres, ...to.genres])]);
+        const weight = from.weight && to.weight ? 1 - Math.abs(from.weight - to.weight) / 4 : 0.5;
+        const [a, b] = [middle(from), middle(to)];
+        const time = a && b ? Math.min(a, b) / Math.max(a, b) : 0.5;
+        return genre * 3 + share(from.players, to.players) + weight + time;
+    };
+    return games
+        .filter(({ game }) => game !== base && !played.has(game))
+        .map((to, index) => ({ game: to.game, index, score: score(to) }))
+        .filter((entry) => entry.score > 0)
+        .sort((a, b) => b.score - a.score || a.index - b.index)
+        .map(({ game }) => game);
+};
