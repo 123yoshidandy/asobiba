@@ -42,6 +42,12 @@
             <h1 data-title-size="l" class="logo">BLOKUS</h1>
             <p class="subtitle">ブロックス</p>
             <div class="setup">
+                <div class="row"><span class="label">盤</span>
+                    <div id="board-kind" class="segmented" role="radiogroup" aria-label="盤の大きさ">
+                        <button type="button" role="radio" data-board="standard">20×20</button>
+                        <button type="button" role="radio" data-board="duo">14×14（2人）</button>
+                    </div>
+                </div>
                 <div class="row"><span class="label">人数</span>
                     <div id="player-count" class="segmented" role="radiogroup" aria-label="人数">
                         <button type="button" role="radio" data-count="2">2人</button>
@@ -140,6 +146,8 @@
                 <li>3人：1人1色。残りの緑は、3人が順番に置く（緑の点は数えない）</li>
                 <li>2人：先手が青と赤、後手が黄と緑。点は2色の合計</li>
             </ul>
+            <h3>2人用の小さな盤</h3>
+            <p>タイトル画面の「盤」で 14×14（オンラインはロビーの「盤」）を選ぶと、2人が1色ずつ（青・黄）で遊びます。最初のピースは、盤の中ほどにある2つの開始点のどちらかを覆います（先に置く青が選び、黄は残った方）。置き方と得点は同じです。</p>
             <h3>得点</h3>
             <ul>
                 <li>基本：残ったピースのマスの数が少ない人の勝ち</li>

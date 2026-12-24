@@ -10,11 +10,10 @@
  */
 
 import { createRandom } from './random.js';
-import { SIZE, COLORS, PIECES, SHARED, anchors, placedCells, legalMoves } from './game.js';
+import { PIECES, SHARED, anchors, placedCells, legalMoves, sizeOf } from './game.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export { CPU_LEVELS };
-const CENTER = (SIZE - 1) / 2;
 const EASY_SENSIBLE = 0.1;
 
 // 強さの名前を今の3つへ読み替える（保存・設定から読むとき）。知らない名前は normal
@@ -37,6 +36,7 @@ function anchorCount(board, color, first) {
 
 // 自分の手だけを大きいピースから順に置き続けたとき、置けるマスの数（終盤の見積もり）
 export function rolloutSquares(board, color, pieces) {
+    const size = sizeOf(board);
     const b = [...board];
     let rest = pieces.slice();
     let total = 0;
@@ -45,7 +45,7 @@ export function rolloutSquares(board, color, pieces) {
         if (!moves.length) return total;
         let best = moves[0];
         for (const m of moves) if (PIECES[m.piece].size > PIECES[best.piece].size) best = m;
-        placedCells(best.piece, best.orient, best.x, best.y).forEach(([x, y]) => { b[y * SIZE + x] = color; });
+        placedCells(best.piece, best.orient, best.x, best.y).forEach(([x, y]) => { b[y * size + x] = color; });
         rest = rest.filter(p => p !== best.piece);
         total += PIECES[best.piece].size;
     }
@@ -55,15 +55,16 @@ export function rolloutSquares(board, color, pieces) {
 function sides(game, color) {
     const owner = game.owners[color];
     const seat = game.seatOf(color);
-    const friends = owner === SHARED ? [] : COLORS.map((_, i) => i).filter(i => game.owners[i] === owner);
-    const enemies = COLORS.map((_, i) => i).filter(i => !friends.includes(i) && i !== color && game.owners[i] !== SHARED && game.owners[i] !== seat && !game.colors[i].out);
+    const friends = owner === SHARED ? [] : game.colors.map((_, i) => i).filter(i => game.owners[i] === owner);
+    const enemies = game.colors.map((_, i) => i).filter(i => !friends.includes(i) && i !== color && game.owners[i] !== SHARED && game.owners[i] !== seat && !game.colors[i].out);
     return { friends: owner === SHARED ? [] : friends, enemies };
 }
 
 function normalScore(game, color, move, before, enemyBefore, tune) {
     const board = [...game.board];
     const cells = placedCells(move.piece, move.orient, move.x, move.y);
-    cells.forEach(([x, y]) => { board[y * SIZE + x] = color; });
+    cells.forEach(([x, y]) => { board[y * game.size + x] = color; });
+    const center = (game.size - 1) / 2;
     const { friends, enemies } = sides(game, color);
     const shared = game.owners[color] === SHARED;
     const size = PIECES[move.piece].size;
@@ -75,7 +76,7 @@ function normalScore(game, color, move, before, enemyBefore, tune) {
         score += (mine - before) * tune.gain + mine * tune.mine;
         // 序盤は中央へ伸ばす
         if (left > 14) {
-            const reach = Math.min(...cells.map(([x, y]) => Math.abs(x - CENTER) + Math.abs(y - CENTER)));
+            const reach = Math.min(...cells.map(([x, y]) => Math.abs(x - center) + Math.abs(y - center)));
             score -= reach * 0.8;
         }
         // 味方の色の角も塞がない
@@ -105,7 +106,7 @@ export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ??
     // 大きいピースから、調べる数を絞る（同じ大きさの中では、並びを迷いでばらす）
     const ranked = moves.map(m => ({ m, k: PIECES[m.piece].size * 10 + random() })).sort((a, b) => b.k - a.k).slice(0, tune.sample).map(x => x.m);
     const before = anchorCount(game.board, color, game.isFirst(color));
-    const enemyBefore = COLORS.map((_, i) => (game.colors[i].out ? 0 : anchorCount(game.board, i, game.isFirst(i))));
+    const enemyBefore = game.colors.map((c, i) => (c.out ? 0 : anchorCount(game.board, i, game.isFirst(i))));
     let scored = ranked.map(m => ({ m, s: normalScore(game, color, m, before, enemyBefore, tune) + random() * (tune.noise || 0.01) }));
     // つよい：終盤は、上位の手のあとに自分のピースをどれだけ置けるかも見る
     const left = game.colors[color].pieces.length;
@@ -113,7 +114,7 @@ export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ??
         scored.sort((a, b) => b.s - a.s);
         scored = scored.slice(0, tune.rolloutTop).map(x => {
             const board = [...game.board];
-            placedCells(x.m.piece, x.m.orient, x.m.x, x.m.y).forEach(([cx, cy]) => { board[cy * SIZE + cx] = color; });
+            placedCells(x.m.piece, x.m.orient, x.m.x, x.m.y).forEach(([cx, cy]) => { board[cy * game.size + cx] = color; });
             const pieces = game.colors[color].pieces.filter(p => p !== x.m.piece);
             return { m: x.m, s: x.s + tune.rollout * (PIECES[x.m.piece].size + rolloutSquares(board, color, pieces)) };
         });

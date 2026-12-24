@@ -9,6 +9,13 @@ export const COLOR_NAMES = { blue: '青', yellow: '黄', red: '赤', green: '緑
 // 色ごとの最初の角（青から右回り）
 export const CORNERS = [[0, 0], [SIZE - 1, 0], [SIZE - 1, SIZE - 1], [0, SIZE - 1]];
 
+// 2人用の小さな盤（14×14）。最初のピースは、空いている開始点を覆う（先の人が選び、後の人は残りの方）
+export const DUO_SIZE = 14;
+export const DUO_STARTS = [[4, 4], [9, 9]];
+// 盤の配列の長さから、1辺と、その色の最初のピースが覆えるマス
+export const sizeOf = (board) => Math.round(Math.sqrt(board.length));
+export const startsOf = (size, color) => (size === DUO_SIZE ? DUO_STARTS : [CORNERS[color]]);
+
 const SHAPES = {
     I1: ['#'],
     I2: ['##'],

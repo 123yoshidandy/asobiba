@@ -9,7 +9,7 @@
  * - 回す・裏返すで向きを変える（影の中心は動かさない）。置ける位置なら「✓」で置く
  */
 
-import { SIZE, COLORS, COLOR_NAMES, PIECES, PIECE_ORDER, SHARED, canPlaceCells, placeProblem, placedCells, anchors, legalMoves, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { SIZE, COLORS, COLOR_NAMES, PIECES, PIECE_ORDER, SHARED, DUO_SIZE, DUO_STARTS, canPlaceCells, placeProblem, placedCells, anchors, legalMoves, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { music } from './music.js';
@@ -37,10 +37,11 @@ function loadSettings(key = SETTINGS_KEY) {
         return {
             count: [2, 3, 4].includes(saved.count) ? saved.count : 4,
             level: normalizeLevel(saved.level),
-            scoring: ['basic', 'advanced'].includes(saved.scoring) ? saved.scoring : 'advanced'
+            scoring: ['basic', 'advanced'].includes(saved.scoring) ? saved.scoring : 'advanced',
+            board: saved.board === 'duo' ? 'duo' : 'standard'
         };
     } catch {
-        return { count: 4, level: 'normal', scoring: 'advanced' };
+        return { count: 4, level: 'normal', scoring: 'advanced', board: 'standard' };
     }
 }
 
@@ -69,7 +70,7 @@ export default class UI {
         this.lastSeq = 0;
         this.resultTimer = () => {}; // 結果を出す予約を取り消す関数
         this.drag = null;
-        this.buildBoard();
+        this.buildBoard(SIZE);
         this.bindStatic();
         // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
@@ -83,7 +84,10 @@ export default class UI {
             cpuStepDelayMs: 650,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [cpuLevelSetting()],
+            settings: [
+                { key: 'board', label: '盤', options: [{ value: 'standard', label: '20×20' }, { value: 'duo', label: '14×14（2人）' }] },
+                cpuLevelSetting()
+            ],
             onStart: (controller) => this.begin(controller),
             onUpdate: () => this.render(),
             onError: (message) => {
@@ -154,10 +158,11 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { count, level, scoring } = this.settings;
+        const { level, scoring, board } = this.settings;
+        const count = board === 'duo' ? 2 : this.settings.count;
         const players = [{ name: currentUser() || 'あなた', isCPU: false },
             ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true, cpuLevel: level }))];
-        this.startGame({ players, options: { scoring } });
+        this.startGame({ players, options: { scoring, ...(board === 'duo' ? { board } : {}) } });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -190,6 +195,7 @@ export default class UI {
             this.renderSetup();
         });
         segment('#player-count', 'count', Number);
+        segment('#board-kind', 'board', String);
         segment('#cpu-level', 'level', String);
         segment('#scoring', 'scoring', String);
         guardStart($('#start'), peekSavedGame, () => this.newGame());
@@ -252,6 +258,13 @@ export default class UI {
     renderSetup() {
         const mark = (id, key) => document.querySelectorAll(`${id} button`).forEach(b => b.setAttribute('aria-checked', String(String(this.settings[key]) === b.dataset[key])));
         mark('#player-count', 'count');
+        mark('#board-kind', 'board');
+        // 小さな盤は2人だけ。人数の選びは残し、表示だけ2人にする
+        const duo = this.settings.board === 'duo';
+        document.querySelectorAll('#player-count button').forEach(b => {
+            b.disabled = duo;
+            if (duo) b.setAttribute('aria-checked', String(b.dataset.count === '2'));
+        });
         mark('#cpu-level', 'level');
         mark('#scoring', 'scoring');
     }
@@ -273,15 +286,17 @@ export default class UI {
 
     // ---- 盤 ----
 
-    buildBoard() {
+    buildBoard(size) {
+        this.size = size;
         const board = $('#board');
-        board.innerHTML = Array.from({ length: SIZE * SIZE }, (_, i) => `<div class="cell" data-i="${i}"></div>`).join('');
+        board.style.setProperty('--n', String(size));
+        board.innerHTML = Array.from({ length: size * size }, (_, i) => `<div class="cell" data-i="${i}"></div>`).join('');
         this.cells = [...board.children];
     }
 
     layoutBoard() {
         const wrap = $('#board-wrap');
-        const size = Math.floor(Math.min(wrap.clientWidth, wrap.clientHeight) / SIZE) * SIZE;
+        const size = Math.floor(Math.min(wrap.clientWidth, wrap.clientHeight) / this.size) * this.size;
         $('#board').style.width = `${size}px`;
         $('#board').style.height = `${size}px`;
     }
@@ -289,7 +304,7 @@ export default class UI {
     // 指の位置から、盤のマス
     cellAt(clientX, clientY) {
         const r = $('#board').getBoundingClientRect();
-        const unit = r.width / SIZE;
+        const unit = r.width / this.size;
         return [Math.floor((clientX - r.left) / unit), Math.floor((clientY - r.top) / unit)];
     }
 
@@ -303,7 +318,7 @@ export default class UI {
         board.addEventListener('pointermove', (event) => {
             const d = this.drag;
             if (!d || d.id !== event.pointerId || !this.selected) return;
-            const unit = board.getBoundingClientRect().width / SIZE;
+            const unit = board.getBoundingClientRect().width / this.size;
             const dx = event.clientX - d.sx;
             const dy = event.clientY - d.sy;
             if (Math.hypot(dx, dy) > TAP_PX) d.moved = true;
@@ -335,8 +350,8 @@ export default class UI {
     // 影を盤の内側に収めて動かす
     moveGhost(x, y) {
         const { w, h } = this.shapeSize();
-        this.selected.x = Math.max(0, Math.min(SIZE - w, x));
-        this.selected.y = Math.max(0, Math.min(SIZE - h, y));
+        this.selected.x = Math.max(0, Math.min(this.size - w, x));
+        this.selected.y = Math.max(0, Math.min(this.size - h, y));
         this.renderBoard();
         this.renderControls();
     }
@@ -363,8 +378,8 @@ export default class UI {
         } else {
             this.selected = { piece, orient, x: 0, y: 0 };
             const { w, h } = this.shapeSize();
-            this.selected.x = Math.floor((SIZE - w) / 2);
-            this.selected.y = Math.floor((SIZE - h) / 2);
+            this.selected.x = Math.floor((this.size - w) / 2);
+            this.selected.y = Math.floor((this.size - h) / 2);
         }
         this.renderBoard();
         this.renderTray();
@@ -429,6 +444,7 @@ export default class UI {
         $('#hint').hidden = Boolean(this.controller.isOnline) || this.view.phase === 'end'; // ヒントはローカル対戦だけ
         $('#place').classList.remove('recommended');
         const v = this.view;
+        if ((v.size ?? SIZE) !== this.size) this.buildBoard(v.size ?? SIZE);
         // 自分の番でなくなったら、選んでいたピースを外す
         if (this.selected && (!this.isMyTurn() || !v.colors[v.current].pieces.includes(this.selected.piece))) this.selected = null;
         this.layoutBoard();
@@ -474,8 +490,9 @@ export default class UI {
 
     renderPlayers() {
         const v = this.view;
-        $('#players').innerHTML = COLORS.map((name, color) => {
-            const c = v.colors[color];
+        $('#players').style.setProperty('--colors', String(v.colors.length));
+        $('#players').innerHTML = v.colors.map((c, color) => {
+            const name = COLORS[color];
             const active = v.phase !== 'end' && v.current === color;
             const mine = v.owners[color] === v.you;
             return `<div class="pchip c-${name} ${active ? 'active' : ''} ${c.out ? 'out' : ''} ${mine ? 'mine' : ''}">
@@ -487,15 +504,16 @@ export default class UI {
         const v = this.view;
         if (!v) return;
         const fresh = new Set();
-        v.events.filter(e => e.seq > this.lastSeq && e.type === 'place').forEach(e => e.cells.forEach(([x, y]) => fresh.add(y * SIZE + x)));
+        v.events.filter(e => e.seq > this.lastSeq && e.type === 'place').forEach(e => e.cells.forEach(([x, y]) => fresh.add(y * this.size + x)));
         if (fresh.size) Motion.hold(330); // 置いたピースの現れる動き（CSS）が終わるまで CPU を待たせる
-        const last = new Set((v.lastMove?.cells ?? []).map(([x, y]) => y * SIZE + x));
+        const last = new Set((v.lastMove?.cells ?? []).map(([x, y]) => y * this.size + x));
         const hints = new Set();
-        if (this.isMyTurn()) anchors(v.board, v.current, v.colors[v.current].placed === 0).forEach(([x, y]) => hints.add(y * SIZE + x));
-        const ghost = new Set(this.ghostCells().map(([x, y]) => y * SIZE + x));
+        if (this.isMyTurn()) anchors(v.board, v.current, v.colors[v.current].placed === 0).forEach(([x, y]) => hints.add(y * this.size + x));
+        const ghost = new Set(this.ghostCells().map(([x, y]) => y * this.size + x));
         const valid = this.ghostValid();
         const ghostColor = COLORS[v.current];
-        const corners = new Map([[0, 'blue'], [SIZE - 1, 'yellow'], [SIZE * SIZE - 1, 'red'], [SIZE * (SIZE - 1), 'green']]);
+        const corners = new Map(this.size === DUO_SIZE ? DUO_STARTS.map(([x, y]) => [y * DUO_SIZE + x, 'any'])
+            : [[0, 'blue'], [SIZE - 1, 'yellow'], [SIZE * SIZE - 1, 'red'], [SIZE * (SIZE - 1), 'green']]);
         v.board.forEach((color, i) => {
             const cls = ['cell'];
             if (color >= 0) {
@@ -516,9 +534,9 @@ export default class UI {
     trayColor() {
         const v = this.view;
         if (this.isMyTurn()) return v.current;
-        const mine = COLORS.map((_, i) => i).filter(i => v.owners[i] === v.you && !v.colors[i].out);
-        for (let k = 1; k <= 4; k++) {
-            const c = (v.current + k) % 4;
+        const mine = v.colors.map((_, i) => i).filter(i => v.owners[i] === v.you && !v.colors[i].out);
+        for (let k = 1; k <= v.colors.length; k++) {
+            const c = (v.current + k) % v.colors.length;
             if (mine.includes(c)) return c;
         }
         return mine[0] ?? null;
@@ -530,7 +548,7 @@ export default class UI {
         const color = this.trayColor();
         const tray = $('#tray');
         if (color === null) {
-            const done = COLORS.some((_, c) => v.owners[c] === v.you && v.colors[c].pieces.length === 0);
+            const done = v.colors.some((col, c) => v.owners[c] === v.you && col.pieces.length === 0);
             // 自分の手がもうないときは、残りの CPU の手をまとめて進められる（端末内の対局だけ）
             const skip = !this.controller.isOnline && this.controller.canFastForward()
                 ? '<button id="skip" type="button" class="btn secondary end-btn">結果まで進む</button>' : '';
@@ -628,7 +646,7 @@ export default class UI {
             : winners[0] === me ? 'あなたの勝ち' : `${v.players[winners[0]].name}の勝ち`;
         $('#result-sub').textContent = v.scoring === 'advanced' ? '上級の得点法（残り1マスで−1点、全部置けたら+15点、最後が1マスなら+5点）' : '基本の得点法（残りのマスが少ない人の勝ち）';
         const order = v.players.map((_, i) => i).sort((a, b) => v.players[b].score - v.players[a].score);
-        const colorsOf = (seat) => COLORS.map((_, c) => c).filter(c => v.owners[c] === seat);
+        const colorsOf = (seat) => v.colors.map((_, c) => c).filter(c => v.owners[c] === seat);
         $('#result-table').innerHTML = `<tr><th></th><th>色</th><th>残り</th><th>点</th></tr>` + order.map(seat => `<tr class="${winners.includes(seat) ? 'win' : ''}">
             <td>${escapeHtml(v.players[seat].name)}</td>
             <td>${colorsOf(seat).map(c => `<span class="dot c-${COLORS[c]}"></span>`).join('')}</td>
