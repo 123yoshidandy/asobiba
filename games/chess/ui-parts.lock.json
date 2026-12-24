@@ -2,6 +2,7 @@
   "version": "0.1.0",
   "dir": "public/js",
   "files": {
-    "public/js/more-settings.js": "a85c92b3a34192f5513d623ddd1f15cfb0c592df15f36fd4d592ba1efd48175d"
+    "public/js/more-settings.js": "a85c92b3a34192f5513d623ddd1f15cfb0c592df15f36fd4d592ba1efd48175d",
+    "public/js/turning-points.js": "17bc86e4dcb25e33913e5a161000f05e1d7c0e87cfeedd32d24bc7318d9f320e"
   }
 }

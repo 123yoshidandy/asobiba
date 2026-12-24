@@ -32,14 +32,15 @@ function inColorOrder(view) {
     };
 }
 
-import { DROP_TYPES, LETTER } from './rules.js';
+import { DROP_TYPES, LETTER, sqName } from './rules.js';
 
 const KNIGHT = [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]];
 const STRAIGHT = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const DIAGONAL = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
 
 // board[index] の駒の利き（index の一覧。board は 0 が a8 の 64 升）。味方のいる升も、守っているので入る
-export function attacksFrom(board, index) {
+// blocked はアヒルのいる添え字（利きはそこで止まる）
+export function attacksFrom(board, index, blocked = -1) {
     const code = board[index];
     if (!code) return [];
     const type = code.toLowerCase();
@@ -56,14 +57,51 @@ export function attacksFrom(board, index) {
     }[type];
     const squares = [];
     const inside = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
-    for (const [dr, dc] of steps) if (inside(row + dr, col + dc)) squares.push((row + dr) * 8 + col + dc);
+    for (const [dr, dc] of steps) if (inside(row + dr, col + dc) && (row + dr) * 8 + col + dc !== blocked) squares.push((row + dr) * 8 + col + dc);
     for (const [dr, dc] of slides) {
-        for (let r = row + dr, c = col + dc; inside(r, c); r += dr, c += dc) {
+        for (let r = row + dr, c = col + dc; inside(r, c) && r * 8 + c !== blocked; r += dr, c += dc) {
             squares.push(r * 8 + c);
             if (board[r * 8 + c]) break;
         }
     }
     return squares;
+}
+
+// 升の名前（e4）と、ビューの盤の添え字（0 が a8）
+const indexOfName = (name) => (8 - Number(name[1])) * 8 + 'abcdefgh'.indexOf(name[0]);
+
+// 手を指したあとの盤（アヒルを置く升を選ぶ間の表示と、置ける升を調べるのに使う）
+export function previewBoard(board, from, to, promo = null) {
+    const next = [...board];
+    const a = indexOfName(from);
+    const b = indexOfName(to);
+    const piece = next[a];
+    const row = Math.floor(a / 8) * 8;
+    const lower = piece.toLowerCase();
+    if (lower === 'k' && Math.abs((b % 8) - (a % 8)) === 2) {
+        const short = b > a;
+        const rookAt = row + (short ? 7 : 0);
+        next[row + (short ? 5 : 3)] = next[rookAt];
+        next[rookAt] = '';
+    }
+    if (lower === 'p' && a % 8 !== b % 8 && !next[b]) next[row + (b % 8)] = '';   // アンパッサン
+    next[a] = '';
+    next[b] = promo ? (piece === lower ? promo : promo.toUpperCase()) : piece;
+    return next;
+}
+
+// その手のあとにアヒルを置ける升の名前（今のアヒルの升は除く）
+export function duckSquares(view, from, to, promo = null) {
+    const board = previewBoard(view.board, from, to, promo);
+    const size = view.size ?? 8;
+    const out = [];
+    for (let rank = 1; rank <= size; rank++) {
+        for (let file = 0; file < size; file++) {
+            const name = 'abcdefgh'[file] + rank;
+            if (!board[indexOfName(name)] && name !== view.duck) out.push(name);
+        }
+    }
+    return out;
 }
 
 export function clockView(game) {
@@ -133,6 +171,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         startFen: game.startFen,
         // 遊び方（ふつう・チェス960）と、チェス960 の並びの番号
         variant: game.variant,
+        // ダックチェスのアヒルの升（まだ置いていなければ null。ほかの遊び方も null）
+        duck: game.ducks && game.pos.duck >= 0 ? sqName(game.pos.duck) : null,
         startPos: game.options.startPos ?? null,
         // 勝ち方と、霧の有無。checks は色ごとの王手をかけた回数（王手3回の遊び方）
         goal: game.goal,

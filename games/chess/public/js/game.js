@@ -27,6 +27,10 @@
  *
  * - horde（ポーンの大軍）：白はキングとポーン32個、黒はふつうの軍（rules.js の HORDE_FEN）。大軍を持つ人は白の席（options.whiteSeat）。ふつうの勝ち方の平手だけ
  *
+ * - duck（ダックチェス）：駒を指したら、同じ手番でアヒルを別の空いた升へ動かす（操作の duck。王を取る手では要らない）。アヒルの升には進めず、通り抜けられない（ナイトは飛び越える）
+ *   王手はなく王を取ったら勝ち。指せる手が1つもなくなった人は勝ち。キャスリングは攻撃されていてもできる（間にアヒルがあれば不可）。引き分けはキング同士・3回同一局面（アヒルの升も同じもの）・50手・合意
+ *   一緒に選べるのは、勝ち方の「ふつう」「王を中央へ」と駒落ち
+ *
  * 駒落ち（options.handicap と options.handicapSeat。平手は記録に入れない）
  * - handicapSeat の席（0：白、1：黒）の駒を1つ外して始める（rules.js の handicapFen）。先手は白のまま。チェス960 とも組み合わせられる
  *
@@ -56,7 +60,7 @@
 import {
     Position, START_FEN, WHITE, chess960Fen, CHESS960_COUNT, findMove, toSan, moveToUci, moveFrom, moveTo, movePromo, moveFlag,
     FLAG_CASTLE, FLAG_EP, HANDICAPS, handicapFen, typeOf, colorOf, onBoard, LETTER, sqName, isSquareName, KNIGHT, BISHOP, KING,
-    isDrop, dropType, DROP_TYPES, SMALL_BOARDS, HORDE_FEN
+    isDrop, dropType, DROP_TYPES, SMALL_BOARDS, HORDE_FEN, sqOf
 } from './rules.js';
 import { normalizeClock, createClockSides, limitOf, spend } from './clock.js';
 
@@ -65,7 +69,7 @@ const MAX_LOGS = 500;
 const MAX_EVENTS = 150;
 
 export const COMMAND_FIELDS = {
-    move: ['from', 'to', 'promo'],
+    move: ['from', 'to', 'promo', 'duck'],
     drop: ['piece', 'to'],
     resign: [],
     offerDraw: [],
@@ -86,6 +90,7 @@ export const REASONS = {
     threecheck: '王手3回',
     hill: '王が中央に到着',
     kingCapture: '王を取った',
+    fowled: '指せる手がなくなった',
     atomic: '王を爆発させた',
     antiNone: '駒がすべてなくなった',
     antiStuck: '動けなくなった'
@@ -107,6 +112,7 @@ export function ruleConflict({ goal = 'standard', fog = false, drops = false, ha
         return 'ポーンの大軍は、数の釣り合いを決めた「ふつうの勝ち方・霧なし・持ち駒なし・平手」だけで遊べます';
     }
     if (variant === 'marseillais' && (goal !== 'standard' || fog || drops)) return '2手指しは、「ふつうの勝ち方・霧なし・持ち駒なし」だけで遊べます';
+    if (variant === 'duck' && ((goal !== 'standard' && goal !== 'hill') || fog || drops)) return 'ダックチェスは王手がなく王を取って勝つので、勝ち方は「ふつう」か「王を中央へ」で、霧・持ち駒なしだけです';
     if (goal === 'hill' && Object.hasOwn(SMALL_BOARDS, variant)) return '小さい盤には中央の4マスがないので、「王を中央へ」は一緒に選べません';
     if (goal === 'anti') {
         if (fog) return '王を取る霧と、王がふつうの駒になる「負けが勝ち」は一緒に選べません';
@@ -139,7 +145,8 @@ export const VARIANTS = {
     gardner: { label: '5×5', name: '5×5', desc: '5×5の小さい盤。ポーンの2マス進みとキャスリングはない' },
     losalamos: { label: '6×6', name: '6×6', desc: '6×6の小さい盤。ビショップがなく、ポーンの2マス進みとキャスリングもない' },
     horde: { label: '大軍', name: 'ポーンの大軍', desc: '白はキングとポーン32個の大軍、黒はふつうの軍。持つ側は「手番」で選ぶ' },
-    marseillais: { label: '2手指し', name: '2手指し', desc: '1手番に2回指す。白の最初は1回だけで、1回目で王手をかけたら交代' }
+    marseillais: { label: '2手指し', name: '2手指し', desc: '1手番に2回指す。白の最初は1回だけで、1回目で王手をかけたら交代' },
+    duck: { label: 'ダック', name: 'ダックチェス', desc: '指すたびにアヒルを空いた升へ動かして塞ぐ。王手はなく、王を取ったら勝ち' }
 };
 
 // 遊び方を確かめてそろえる（ふつうは何も入れない）。チェス960 は並びの番号 startPos が要る
@@ -206,7 +213,8 @@ export default class Game {
         const initial = this.variant === 'chess960' ? chess960Fen(play.startPos) : SMALL_BOARDS[this.variant]?.fen ?? (this.variant === 'horde' ? HORDE_FEN : START_FEN);
         this.startFen = options.fen ?? (this.handicap ? handicapFen(initial, this.handicap, this.handicapSeat) : initial);
         this.double = this.variant === 'marseillais';
-        this.pos = new Position(this.startFen, { goal: this.goal === 'standard' ? null : this.goal, fog: this.fog, drops: this.drops, double: this.double });
+        this.ducks = this.variant === 'duck';
+        this.pos = new Position(this.startFen, { goal: this.goal === 'standard' ? null : this.goal, fog: this.fog, drops: this.drops, double: this.double, ducks: this.ducks });
         this.turnCount = 0;      // 終わった手番の数
         this.legal = this.pos.legalMoves();
         this.history = [];        // 指した手 { seat, san, uci, from, to, captured, promo }
@@ -262,7 +270,7 @@ export default class Game {
     }
 
     inCheck() {
-        return !this.fog && this.pos.inCheck();
+        return !this.fog && !this.ducks && this.pos.inCheck();
     }
 
     // 霧：今見えているマスの分だけ、覚えている相手の駒を直す
@@ -366,7 +374,7 @@ export default class Game {
     // 時間切れのとき、相手（color）に勝つ手段が残っているか
     canWin(color) {
         if (this.goal === 'hill' || this.goal === 'anti' || this.drops) return true;
-        if (this.fog || this.goal === 'threecheck' || this.goal === 'atomic') return !this.pos.bareKing(color);
+        if (this.fog || this.ducks || this.goal === 'threecheck' || this.goal === 'atomic') return !this.pos.bareKing(color);
         return canMate(this.pos, color);
     }
 
@@ -374,7 +382,7 @@ export default class Game {
     deadMaterial() {
         if (this.goal === 'hill' || this.drops) return false;
         if (this.goal === 'anti') return this.pos.deadBishops();
-        if (this.fog || this.goal === 'threecheck' || this.goal === 'atomic') return this.pos.bareKing();
+        if (this.fog || this.ducks || this.goal === 'threecheck' || this.goal === 'atomic') return this.pos.bareKing();
         return this.pos.insufficientMaterial();
     }
 
@@ -463,14 +471,34 @@ export default class Game {
             if (!promo && findMove(this.legal, from, to, 'q') !== null) return this.fail('成る駒を選んでください');
             return this.fail('そこへは動かせません');
         }
-        this.play(seat, m);
-        this.record(seat, promo ? { type: 'move', from, to, promo } : { type: 'move', ...recorded });
+        // ダックチェス：王を取る手でなければ、指したあとの空いた升（今と違う升）へアヒルを置く
+        let duck = null;
+        if (this.ducks && !this.capturesKing(m)) {
+            duck = command.duck;
+            if (!isSquareName(duck)) return this.fail('アヒルを置く升を選んでください');
+            if (!this.canPlaceDuck(m, sqOf(duck))) return this.fail('そこにアヒルは置けません');
+        }
+        this.play(seat, m, duck);
+        const extra = duck ? { duck } : {};
+        this.record(seat, promo ? { type: 'move', from, to, promo, ...extra } : { type: 'move', ...recorded, ...extra });
         return true;
     }
 
-    play(seat, m) {
+    capturesKing(m) {
+        return moveFlag(m) !== FLAG_CASTLE && typeOf(this.pos.board[moveTo(m)]) === KING;
+    }
+
+    canPlaceDuck(m, sq) {
         const pos = this.pos;
-        const san = toSan(pos, m, this.legal);
+        pos.makeUnchecked(m);
+        const ok = !!pos.inside[sq] && !pos.board[sq] && sq !== pos.duck;
+        pos.unmake();
+        return ok;
+    }
+
+    play(seat, m, duck = null) {
+        const pos = this.pos;
+        const san = toSan(pos, m, this.legal) + (duck ? `@${duck}` : '');
         const white = this.colorOfSeat(seat) === WHITE;
         if (isDrop(m)) {
             const entry = { seat, san, uci: moveToUci(m), from: null, to: sqName(moveTo(m)), piece: LETTER[dropType(m)], captured: null, capturedAt: null, promo: null, drop: true };
@@ -486,6 +514,7 @@ export default class Game {
         const captured = capturedPiece ? LETTER[typeOf(capturedPiece)] : null;
         const moved = LETTER[typeOf(pos.board[from])];
         pos.makeUnchecked(m);
+        if (duck) pos.duck = sqOf(duck);
         // 爆発で消えた駒（取られた駒も含む）
         const exploded = pos.atomic && captured
             ? [{ at: sqName(capSq), piece: captured, color: colorOf(capturedPiece) },
@@ -493,7 +522,8 @@ export default class Game {
             : null;
         const entry = {
             ...(exploded ? { exploded } : {}),
-            seat, san, uci: moveToUci(m), from: sqName(from), to: sqName(castle ? castle.kingTo : to), piece: moved,
+            ...(duck ? { duck } : {}),
+            seat, san, uci: moveToUci(m) + (duck ? `@${duck}` : ''), from: sqName(from), to: sqName(castle ? castle.kingTo : to), piece: moved,
             captured, capturedAt: captured ? sqName(capSq) : null,
             promo: movePromo(m) ? LETTER[movePromo(m)] : null
         };
@@ -530,10 +560,12 @@ export default class Game {
     checkEnd() {
         const pos = this.pos;
         const last = this.history.at(-1);
-        if (this.fog && last?.captured === 'k') return this.finish(last.seat, 'kingCapture');
+        if ((this.fog || this.ducks) && last?.captured === 'k') return this.finish(last.seat, 'kingCapture');
         const goal = pos.goalWinner();
         if (goal !== null) return this.finish(this.seatOfColor(goal), this.goal);
         if (!this.legal.length) {
+            // ダックチェスは、指せる手がなくなった人の勝ち
+            if (this.ducks) return this.finish(this.seatOfColor(pos.turn), 'fowled');
             if (this.goal === 'anti') return this.finish(this.seatOfColor(pos.turn), pos.hasPieces(pos.turn) ? 'antiStuck' : 'antiNone');
             if (this.inCheck()) this.finish(this.seatOfColor(1 - pos.turn), 'checkmate');
             else this.finish(null, 'stalemate');

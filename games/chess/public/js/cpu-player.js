@@ -14,7 +14,8 @@
  */
 
 import { createRandom } from './random.js';
-import { createGameView } from './game-view.js';
+import { createGameView, duckSquares } from './game-view.js';
+import { chooseDuckMove, duckWantsDraw } from './duck-cpu.js';
 import { search, positionFrom, MATE } from './engine.js';
 import { antiSearch } from './anti-cpu.js';
 import { moveToUci } from './rules.js';
@@ -78,6 +79,7 @@ export function chooseMove(view, level = 'normal', { slip = true } = {}) {
     const opt = LEVELS[level];
     const random = cpuRandom(view);
     if (view.fog) return chooseFogMove(view, level, random, { slip });
+    if (view.variant === 'duck') return chooseDuckMove(view, level, random, { slip });
     if (level === 'easy' && view.moves.length && random() >= EASY_SENSIBLE) {
         // 読まずに、合法手から無作為に選ぶ
         const m = view.moves[Math.floor(random() * view.moves.length)];
@@ -113,6 +115,7 @@ export function chooseMove(view, level = 'normal', { slip = true } = {}) {
 // 引き分けの提案を受けるか。CPU から見て形勢が悪いか、長い対局で互角なら受ける。やさしいは少し不利でなければ受ける
 export function wantsDraw(view, level = 'normal') {
     if (view.fog) return fogWantsDraw(view);
+    if (view.variant === 'duck') return duckWantsDraw(view, normalizeLevel(level));
     const { pos, keys } = positionFrom(view.startFen, view.uci, view.goal, view.drops, view.double);
     // 手番は提案した側なので、点を裏返して CPU から見た点にする
     const score = -searchFor(view)(pos, { ...DRAW_THINK, maxMs: thinkMs(view) }, keys).score;
@@ -129,9 +132,9 @@ export function decide(view, level = 'normal', options = {}) {
 }
 
 // ビューの指し手の形（打つ手は from が 'n@'）から、操作を作る
-export function commandOf({ from, to, promo }) {
+export function commandOf({ from, to, promo, duck }) {
     if (from.endsWith('@')) return { type: 'drop', piece: from[0], to };
-    return promo ? { type: 'move', from, to, promo } : { type: 'move', from, to };
+    return { type: 'move', from, to, ...(promo ? { promo } : {}), ...(duck ? { duck } : {}) };
 }
 
 // ヒント：自分の番に、CPU（ふつう。見落としなし）が選ぶ手（引き分けの提案への答えも含む）。手は打たない
@@ -158,5 +161,6 @@ export function applyDecision(game, seat, view, command, elapsed = 0) {
     if (game.drawOffer !== null) return game.applyCommand(seat, { type: 'declineDraw' }, elapsed);
     const first = view.moves[0];
     if (!first) return false;
-    return game.applyCommand(seat, commandOf(first), elapsed);
+    const duck = view.variant === 'duck' ? duckSquares(view, first.from, first.to, first.promo)[0] : null;
+    return game.applyCommand(seat, commandOf({ ...first, duck }), elapsed);
 }

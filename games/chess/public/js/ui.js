@@ -11,13 +11,16 @@
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel, decide, suggest, commandOf } from './cpu-player.js';
 import Game, { REASONS, CLOCK_PRESETS, VARIANTS, GOALS, CHECKS_TO_WIN, ruleConflict } from './game.js';
-import { createGameView, attacksFrom } from './game-view.js';
+import { createGameView, attacksFrom, previewBoard, duckSquares } from './game-view.js';
 import { createReview, replayViews, paintReviewButtons, reviewStepOf } from './review-kit.js';
 import { CHESS960_COUNT, HANDICAPS, chess960Rank, isHillSquare, sqOf } from './rules.js';
+import { createTurningPoints, framesOf } from './turning-points.js';
+import { createTurningFeed } from './turning-feed.js';
+import { judgeAt, turningInfo, describe, THRESHOLD } from './turning-judge.js';
 import { revealedFrames } from './reveal.js';
 import { createSeed } from './random.js';
 import { paintClocks } from './clock-ui.js';
-import { symbolsSvg, pieceSvg, PIECE_NAME, COLOR_NAME } from './art.js';
+import { symbolsSvg, pieceSvg, duckSvg, PIECE_NAME, COLOR_NAME } from './art.js';
 import { pic } from './help-pictures.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -41,6 +44,7 @@ const DRAW_WHY = {
     fifty: () => '50手の間、ポーンが動かず駒も取られなかったので引き分けです',
     material: () => 'どちらもチェックメイトできる駒がないので引き分けです'
 };
+const KINGS_ONLY_WHY = '残った駒がキングだけなので引き分けです';
 const ANTI_MATERIAL_WHY = '残ったビショップが別の色の升にいて、互いに取れないので引き分けです';
 const CLOCK_TICK_MS = 100;
 const DROP_ORDER = ['q', 'r', 'b', 'n', 'p'];
@@ -58,6 +62,50 @@ const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動き�
 const indexOf = (name) => (8 - Number(name[1])) * 8 + FILES.indexOf(name[0]);
 const nameOf = (index) => FILES[index % 8] + (8 - Math.floor(index / 8));
 const colorOfCode = (code) => (code === code.toUpperCase() ? 0 : 1);
+
+// 分かれ目の点数付けを Web Worker で行う（CPU と同じファイル。使えなければ、その場で計算する）
+function createWorkerJudge() {
+    let worker = null;
+    let seq = 0;
+    const pending = new Map();
+    const local = (job) => {
+        try {
+            job.resolve(judgeAt(job.turning, job.ply));
+        } catch (error) {
+            job.reject(error);
+        }
+    };
+    const start = () => {
+        try {
+            worker = new Worker(new URL('./cpu-worker.js', import.meta.url), { type: 'module' });
+        } catch {
+            return;
+        }
+        worker.addEventListener('message', (event) => {
+            const { id, result, error } = event.data ?? {};
+            const job = pending.get(id);
+            if (!job) return;
+            pending.delete(id);
+            if (error) local(job);
+            else job.resolve(result);
+        });
+        worker.addEventListener('error', (event) => {
+            event.preventDefault?.();
+            worker = null;
+            const jobs = [...pending.values()];
+            pending.clear();
+            jobs.forEach(local);
+        });
+    };
+    return (turning, ply) => new Promise((resolve, reject) => {
+        const job = { turning, ply, resolve, reject };
+        if (seq === 0) start();
+        const id = ++seq;
+        if (!worker) return void setTimeout(() => local(job), 30);
+        pending.set(id, job);
+        worker.postMessage({ id, turning, ply });
+    });
+}
 
 // 設定のうち、組み合わせを確かめる項目
 const rulesOf = ({ goal, fog, drops, handicap, variant }) => ({ goal, fog: fog === 'on', drops: drops === 'on', handicap, variant });
@@ -145,7 +193,20 @@ export default class UI {
         this.controller = null;
         this.view = null;
         this.lastSeq = 0;
-        this.review = createReview({ fields: ['board', 'lastMove', 'check', 'captured', 'ply', 'checks', 'visible', 'pockets'] });
+        // 分かれ目（終局のあとの見返し）
+        const judgeInWorker = createWorkerJudge();
+        this.feed = createTurningFeed((ply) => judgeInWorker(turningInfo(this.view), ply));
+        this.turning = createTurningPoints({
+            root: () => $('#screen-game'),
+            judge: this.feed.judge,
+            schedule: this.feed.schedule,
+            cancel: this.feed.cancel,
+            threshold: THRESHOLD,
+            describe: (mark, position) => describe(mark, position, COLOR_NAME),
+            jump: (index) => this.jumpReview(index),
+            onDone: () => this.render()
+        });
+        this.review = createReview({ fields: ['board', 'lastMove', 'check', 'captured', 'ply', 'checks', 'visible', 'pockets', 'duck'] });
         this.selected = null;     // 選んでいる駒の升（'e2'）
         this.flipped = false;     // 黒を下にして描く
         this.anim = null;         // 動いた駒の演出
@@ -237,6 +298,7 @@ export default class UI {
         this.controller = controller;
         this.view = null;
         this.review.reset();
+        this.resetTurning();
         this.anim = null;
         this.selected = null;
         this.peek = null;
@@ -295,6 +357,7 @@ export default class UI {
 
     stopGame() {
         this.review.reset();
+        this.resetTurning();
         this.recordFinished();
         this.controller?.stop();
         this.controller = null;
@@ -421,9 +484,10 @@ export default class UI {
         if (!command) return this.toast('自分の番になったら、おすすめを出せます');
         if (command.type !== 'move' && command.type !== 'drop') return this.toast(command.type === 'acceptDraw' ? 'おすすめ：引き分けを受ける' : 'おすすめ：引き分けを断る');
         this.selected = command.type === 'drop' ? `${command.piece}@` : command.from;
-        this.hint = { ply: v.ply, to: command.to };
+        this.hint = { ply: v.ply, to: command.to, duck: command.duck };
+        this.pendingDuck = null;
         this.renderBoard(v);
-        this.toast(command.type === 'drop' ? `おすすめ：${PIECE_NAME[command.piece]}を ${command.to} に打つ` : `おすすめ：${command.from} → ${command.to}`);
+        this.toast(command.type === 'drop' ? `おすすめ：${PIECE_NAME[command.piece]}を ${command.to} に打つ` : `おすすめ：${command.from} → ${command.to}${command.duck ? `、アヒルは ${command.duck}` : ''}`, command.duck ? 3000 : undefined);
     }
 
     canMove() {
@@ -449,6 +513,7 @@ export default class UI {
         if (!this.view) return;
         // 自分の番でないとき（相手の手番・終局のあとの見返し）は、利きを見るだけ
         if (!this.canMove()) return this.togglePeek(sq);
+        if (this.pendingDuck) return this.onDuckCell(sq);
         const code = this.view.board[indexOf(sq)];
         const own = code && colorOfCode(code) === this.view.current;
         if (this.selected) {
@@ -495,9 +560,31 @@ export default class UI {
         this.renderBoard(this.view);
     }
 
-    sendMove(from, to, promo = null) {
+    // ダックチェス：駒を置く升を決めたら、アヒルの升を選んでから送る（王を取る手はそのまま送る）
+    onDuckCell(sq) {
+        const { from, to, promo, squares } = this.pendingDuck;
+        if (squares.includes(sq)) return this.sendMove(from, to, promo, sq);
+        if (sq === to || sq === from) {
+            this.pendingDuck = null;
+            music.play('cancel');
+            this.render();
+            return;
+        }
+        music.play('error');
+        this.toast('アヒルは、今と違う空いた升へ置きます');
+    }
+
+    sendMove(from, to, promo = null, duck = null) {
         this.selected = null;
-        const command = commandOf({ from, to, promo });
+        const takesKing = (this.view.board[indexOf(to)] || '').toLowerCase() === 'k';
+        if (this.view.variant === 'duck' && !duck && !takesKing) {
+            this.pendingDuck = { from, to, promo, ply: this.view.ply, squares: duckSquares(this.view, from, to, promo) };
+            music.play('select');
+            this.render();
+            return;
+        }
+        this.pendingDuck = null;
+        const command = commandOf({ from, to, promo, duck });
         if (!this.controller?.send(command)) this.renderBoard(this.view);
     }
 
@@ -627,6 +714,7 @@ export default class UI {
             <p>短い時間で遊べる盤です。どちらも、<strong>キャスリングと、ポーンの2マス進み（アンパッサン）はありません</strong>。<strong>5×5</strong>の1段目は a 列から、ルーク・ナイト・ビショップ・クイーン・キング。<strong>6×6</strong>はルーク・ナイト・クイーン・キング・ナイト・ルークで、ビショップがありません。</p>
             <p>ポーンは、いちばん奥の段に着いたら必ず成ります（6×6 はビショップにはなれません）。持ち駒のポーンは、いちばん下と奥の段に打てません。引き分けの決まりは、ふつうと同じです（ステイルメイト・同じ局面が3回・50手・駒不足・合意）。勝ち方の「王を中央へ」は、中央の4マスがないので選べません。</p>
             <p><strong>2手指し（マルセイユ）</strong>：1回の手番で<strong>2回</strong>指します（同じ駒を2回動かしてもかまいません）。白の最初の手番だけは1回です。<strong>1回目で王手をかけたら</strong>、そこで相手の番になります。王手をされたら、1回目で逃れます。どちらの手でも、自分のキングを攻撃される形にはできません。アンパッサンは、相手が直前の手番で2マス進めたポーンを、自分の手番の<strong>1回目</strong>にだけ取れます。2回目に指せる手がなければ引き分け（ステイルメイト）です。勝ち方・霧・持ち駒は一緒に選べません。</p>
+            <p><strong>ダックチェス</strong>：駒を指したら、同じ手番で<strong>アヒル</strong>を別の空いた升へ動かします（駒の行き先を押したあと、アヒルの升を押します。動かした駒をもう一度押すと指し直せます）。アヒルの升には進めず、通り抜けることもできません（ナイトは飛び越えます）。王手はなく、<strong>相手のキングを取ったら勝ち</strong>です。指せる手が1つもなくなった人は勝ちです。引き分けは、キングだけが残る・同じ局面が3回・50手・合意。勝ち方は「ふつう」か「王を中央へ」で、駒落ちも選べます。</p>
             <h3 data-tab="特別ルール">駒落ち</h3>
             <p>強さに差があるときは、片方の駒を1つ外して始められます。CPU の強さとは別に選べます。<strong>ナイト落ち</strong>（b 列のナイト）・<strong>ルーク落ち</strong>（a 列のルーク。その側へのキャスリングはできません）・<strong>クイーン落ち</strong>の順に、外される側が不利になります。</p>
             <p>CPU 戦では CPU とあなたのどちらが落とすか、2人で遊ぶときは白と黒のどちらが落とすかを選びます。先に指すのは、いつもどおり白です。オンラインでは、ホストがロビーで選びます。</p>
@@ -654,7 +742,7 @@ export default class UI {
             <p>最初の手の正解は1つだけです。黒は、詰むまでがいちばん長くなる手で応じます。詰まなくなる手を指したら「1手戻す」でやり直せます。「ヒント」は次に動かす駒を光らせ、もう一度押すと行き先も光らせます。「答え」は詰みまで指して見せます（答えを見た回は、解けた印が付きません）。</p>
             <h3 data-tab="操作">操作</h3>
             <p>自分の駒を押すと動ける升が光ります。光る升を押すと動かします。相手の駒を押すと（相手の番はどの駒でも）、その駒の利きが紫で出ます。上のボタンは左から、ホーム・盤の向きを変える・待った（CPU 戦では自分の手と CPU の手をまとめて戻す）・引き分けの提案・投了・遊び方です。電球のボタンを押すと、おすすめの手の駒を選び、動かす先の升を光らせます。</p>
-            <p>終局のあとは、棋譜の欄の両端の ‹ › で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
+            <p>終局のあとは、棋譜の欄の両端の ‹ › で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。見返している間は、評価が大きく動いた手（分かれ目）を ◆ で示し、その局面では一番の手を盤に出します。霧の対局でも、終局のあとに調べます。</p>
             <h3 data-tab="操作">持ち時間</h3>
             <p>タイトル画面（オンラインはロビー）で選べます。<strong>切れ負け</strong>（3分・5分・10分）は、持ち時間を使い切ると負けです。<strong>3分+2秒</strong>・<strong>5分+5秒</strong>は、1手指すたびに2秒・5秒が足されます（フィッシャー方式）。</p>
             <p>時計は、手番の人（引き分けの提案中は答える人）の分が減ります。残り10秒で時計が赤くなり、音で知らせます。時間切れでも、相手の駒がキングだけ（かキングと小駒1つ）でメイトできないときは引き分けです。CPU 戦では、アプリを閉じている間は時計が止まります（オンラインでは止まりません）。</p>
@@ -668,7 +756,7 @@ export default class UI {
     stepReview(delta) {
         const controller = this.controller;
         if (!controller || !this.view?.over) return;
-        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null)));
+        this.review.step(delta, this.reviewFill());
         // 見返し始めたら、結果の窓はあとから出さない
         this.resultTimer?.();
         this.resultTimer = null;
@@ -676,6 +764,36 @@ export default class UI {
         this.hint = null;
         this.recordFinished();   // 結果の窓を出さないので、ここで記録する
         this.render();
+    }
+
+    // 見返している間だけ、分かれ目の欄を出して調べる（霧の対局も、終局のあとだけ）
+    updateTurning(view, review) {
+        if (!view.over) return this.resetTurning();
+        if (!review?.reviewing) return this.turning.hide();
+        this.turnFrames ??= framesOf(this.review, view, this.reviewFill());
+        const at = Math.max(0, this.turnFrames.findIndex(frame => frame.ply === review.ply));
+        return this.turning.show({ load: () => this.feed.use(this.turnFrames), at });
+    }
+
+    resetTurning() {
+        this.turnFrames = null;
+        this.turning.reset();
+        this.feed.reset();
+    }
+
+    // 分かれ目の局面（index 番目）へ移る
+    jumpReview(index) {
+        if (!this.turnFrames?.[index] || !this.view?.over) return;
+        const fill = this.reviewFill();
+        this.review.step(-1e9, fill);
+        for (let i = 0; i < index; i++) this.review.step(1);
+        this.stepReview(0);
+    }
+
+    // 「続きから」の対局の、はじめの方の局面を作り直す（端末の中の対局だけ）
+    reviewFill() {
+        const controller = this.controller;
+        return controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null));
     }
 
     // ---- ゲーム画面 ----
@@ -698,6 +816,8 @@ export default class UI {
         $('#result-open').hidden = !view.over;
         $('#undo').hidden = Boolean(this.controller.isOnline);
         if (!view.moving || (this.selected && !view.moves.some(m => m.from === this.selected))) this.selected = null;
+        // 待った・終局などで手番が変わったら、アヒルを置く途中の手は捨てる
+        if (this.pendingDuck && (this.pendingDuck.ply !== view.ply || !view.moving || view.over)) this.pendingDuck = null;
         this.playEvents(view, prev);
         this.review.record(view);
         const shown = this.review.apply(view);   // 見返しの間は、過去の局面
@@ -715,6 +835,7 @@ export default class UI {
         }
         this.renderMoves(view, review);
         paintReviewButtons($('#screen-game'), review);
+        this.updateTurning(view, review);
         $('#undo').disabled = !view.canUndo;
         $('#offer-draw').disabled = view.over || view.thinking || !view.canOfferDraw;
         $('#resign').disabled = view.over;
@@ -809,11 +930,15 @@ export default class UI {
         return this.flipped ? [rank - 1, size - 1 - file] : [size - rank, file];
     }
 
-    renderBoard(view) {
+    renderBoard(source) {
+        // アヒルを置く途中は、駒を動かしたあとの盤を見せる
+        const pending = this.pendingDuck?.ply === source.ply && !source.over ? this.pendingDuck : null;
+        const view = pending ? { ...source, board: previewBoard(source.board, pending.from, pending.to, pending.promo), moves: [], lastMove: { from: pending.from, to: pending.to } } : source;
         const targets = new Map();
         if (this.selected && this.canMove()) {
             this.movesFrom(this.selected).forEach(m => targets.set(m.to, true));
         }
+        if (pending) pending.squares.forEach(sq => targets.set(sq, true));
         const movable = new Set(this.canMove() ? view.moves.map(m => m.from) : []);
         const last = view.lastMove;
         const prev = view.prevMove;   // 2手指し：同じ手番の1つ前の手
@@ -823,9 +948,11 @@ export default class UI {
             slides.set(anim.to, anim.from);
             if (anim.rookTo) slides.set(anim.rookTo, anim.rookFrom);
         }
-        this.shown = view;
+        this.shown = source;
+        // 分かれ目の手の前の局面では、一番の手を盤に示す
+        const turn = this.view?.over ? this.turning.markAt(view.ply) : null;
         const peek = this.peek?.key === view.board.join() ? this.peek.sq : null;
-        const threats = new Set(peek === null ? [] : attacksFrom(view.board, indexOf(peek)).map(nameOf));
+        const threats = new Set(peek === null ? [] : attacksFrom(view.board, indexOf(peek), view.duck ? indexOf(view.duck) : -1).map(nameOf));
         const visible = view.visible ? new Set(view.visible) : null;
         // 負けたほうが勝ち：取らなければならないときは、取れる駒と取られる駒に印を付ける
         const forced = view.mustCapture && this.canMove() ? view.moves : [];
@@ -842,7 +969,8 @@ export default class UI {
                 const cls = ['cell', dark ? 'dark' : 'light'];
                 if ((last && (last.from === sq || last.to === sq)) || (prev && (prev.from === sq || prev.to === sq))) cls.push('last');
                 if (sq === this.selected) cls.push('selected');
-                if (this.hint?.ply === view.ply && this.hint.to === sq) cls.push('recommended');
+                if (this.hint?.ply === view.ply && (this.hint.to === sq && !pending || pending && this.hint.duck === sq)) cls.push('recommended');
+                if (turn && (turn.from === sq || turn.to === sq || turn.duck === sq)) cls.push('recommended');
                 if (view.check === sq) cls.push('check');
                 if (blasted.has(sq)) cls.push('blast');
                 if (movable.has(sq)) cls.push('movable');
@@ -866,12 +994,13 @@ export default class UI {
                     }
                     piece = `<span class="pc ${pcls}"${style}>${pieceSvg(code)}</span>`;
                 }
+                if (view.duck === sq && !pending) piece = `<span class="pc">${duckSvg()}</span>`;
                 // 取れる升は輪、空いた升は点（アンパッサンは空いた升でも取る手なので輪）
-                const takes = code || (this.selected && !this.selected.endsWith('@') && view.board[indexOf(this.selected)].toLowerCase() === 'p' && this.selected[0] !== sq[0]);
+                const takes = pending ? false : code || (this.selected && !this.selected.endsWith('@') && view.board[indexOf(this.selected)].toLowerCase() === 'p' && this.selected[0] !== sq[0]);
                 const hint = targets.has(sq) ? `<span class="${takes ? 'ring' : 'dot'}"></span>` : '';
                 const coordFile = row === size - 1 ? `<span class="coord file">${sq[0]}</span>` : '';
                 const coordRank = col === 0 ? `<span class="coord rank">${sq[1]}</span>` : '';
-                const label = code ? `${sq}（${COLOR_NAME[colorOfCode(code)]}の${PIECE_NAME[code.toLowerCase()]}）` : hidden ? `${sq}（霧）` : sq;
+                const label = view.duck === sq && !pending ? `${sq}（アヒル）` : code ? `${sq}（${COLOR_NAME[colorOfCode(code)]}の${PIECE_NAME[code.toLowerCase()]}）` : hidden ? `${sq}（霧）` : sq;
                 cells.push(`<button class="${cls.join(' ')}" data-sq="${sq}" aria-label="${label}">${coordFile}${coordRank}${piece}${hint}</button>`);
             }
         }
@@ -886,6 +1015,10 @@ export default class UI {
 
     renderMoves(view, review) {
         const el = $('#moves');
+        if (this.pendingDuck && !review?.reviewing) {
+            el.innerHTML = '<span class="moves-empty">アヒルの升を選ぶ（動かした駒で指し直し）</span>';
+            return;
+        }
         if (!view.sans.length) {
             el.innerHTML = view.variant === 'chess960' ? `<span class="moves-empty">チェス960・No.${view.startPos}（${chess960Rank(view.startPos)}）</span>` : '<span class="moves-empty">棋譜</span>';
             return;
@@ -985,7 +1118,7 @@ export default class UI {
             + (v.goal && v.goal !== 'standard' ? `・${GOALS[v.goal].name}` : '') + (v.fog ? '・霧' : '') + (v.drops ? '・持ち駒' : '');
         const odds = v.handicap ? `・${COLOR_NAME[v.handicapSeat]}の${handicapLabel(v.handicap)}` : '';
         $('#result-text').textContent = `${REASONS[reason]}${reason === 'resign' && winner !== null ? `（${this.seatLabel(v, 1 - winner)}）` : ''}・${moves}手${variant}${odds}`;
-        $('#result-why').textContent = v.fog && reason === 'stalemate' ? '指せる手がないので引き分けです' : (v.goal === 'anti' && reason === 'material' ? ANTI_MATERIAL_WHY : DRAW_WHY[reason]?.(v.current) ?? '');
+        $('#result-why').textContent = v.fog && reason === 'stalemate' ? '指せる手がないので引き分けです' : (v.variant === 'duck' && reason === 'material' ? KINGS_ONLY_WHY : v.goal === 'anti' && reason === 'material' ? ANTI_MATERIAL_WHY : DRAW_WHY[reason]?.(v.current) ?? '');
         $('#result').showModal();
     }
 
