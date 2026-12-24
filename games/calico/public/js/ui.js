@@ -384,7 +384,8 @@ export default class UI {
         else if (v.phase === 'goals') text = me.chosen ? 'ほかの人が選んでいます' : '目標を選んでください';
         else if (v.current === v.you) text = 'あなたの番';
         else text = `${escapeHtml(v.players[v.current].name)}の番`;
-        $('#status').innerHTML = `<span>${text}</span><span class="left">残り${v.turns - me.placed}手</span>`;
+        const left = v.phase === 'end' ? '' : `<span class="left">残り${v.turns - me.placed}手</span>`;
+        $('#status').innerHTML = `<span>${text}</span>${left}`;
     }
 
     renderPlayers() {
