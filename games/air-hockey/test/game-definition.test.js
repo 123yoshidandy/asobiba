@@ -9,8 +9,8 @@ const make = (settings = {}) => definition.create({
 
 describe('定義', () => {
     it('設定は決まった値に直る（古い・知らない値は ふつう・7点）', () => {
-        expect(definition.settings.validate({ points: 99, level: 'hard' }, definition.settings.defaults())).toEqual({ points: 7, level: 'strong' });
-        expect(definition.settings.validate({ points: 11 }, { points: 7, level: 'easy' })).toEqual({ points: 11, level: 'easy' });
+        expect(definition.settings.validate({ points: 99, level: 'hard' }, definition.settings.defaults())).toEqual({ points: 7, level: 'strong', pucks: 1, moving: false });
+        expect(definition.settings.validate({ points: 11 }, { points: 7, level: 'easy' })).toEqual({ points: 11, level: 'easy', pucks: 1, moving: false });
     });
     it('保存して読み直しても、同じように進む（CPU の席が続く）', () => {
         const a = make({ level: 'strong' });

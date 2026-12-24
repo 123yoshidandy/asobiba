@@ -35,6 +35,20 @@ export const POINTS = [5, 7, 11];
 export const DEFAULT_POINTS = 7;
 export const normalizePoints = (n) => (POINTS.includes(Number(n)) ? Number(n) : DEFAULT_POINTS);
 
+// 「ゴールが動く」：ゴールの口の x のずれ（ユニット）。end 0 は上の端、1 は下の端。点対称に動くので、どちらの席にも同じ条件
+export const GOAL_SWING = 100;          // 左右に動く幅
+export const GOAL_PERIOD = 480;         // 1往復のフレーム数
+export function goalShift(frame, end, moving) {
+    if (!moving) return 0;
+    const quarter = GOAL_PERIOD / 4;
+    const t = frame % GOAL_PERIOD;
+    const v = t < quarter ? t : t < quarter * 3 ? quarter * 2 - t : t - GOAL_PERIOD;
+    const shift = Math.round(v * GOAL_SWING / quarter);
+    return end === 0 ? shift : -shift;
+}
+
+export const normalizePucks = (n) => (Number(n) === 2 ? 2 : 1);
+
 // マレットの動ける範囲（席ごと。中心の座標・FP）
 export function malletRange(seat) {
     const minX = R_MALLET * FP;

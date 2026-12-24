@@ -7,7 +7,7 @@
 
 import { createGame } from './game.js';
 import { LEVELS, normalizeLevel } from './cpu-player.js';
-import { POINTS, DEFAULT_POINTS, normalizePoints, FP, FPS, STALL_FRAMES, SERVE_FRAMES } from './table.js';
+import { POINTS, DEFAULT_POINTS, normalizePoints, normalizePucks, FP, FPS, STALL_FRAMES, SERVE_FRAMES } from './table.js';
 import { LocalController, OnlinePredictor } from './game-controller.js';
 import { makeView, drawGame, stillKey, COLORS } from './render.js';
 import { renderHelpPictures } from './help-pictures.js';
@@ -35,7 +35,9 @@ function loadSettings(key = SETTINGS_KEY) {
     return {
         mode: saved.mode === 'two' ? 'two' : 'cpu',
         level: normalizeLevel(saved.level),
-        points: normalizePoints(saved.points ?? DEFAULT_POINTS)
+        points: normalizePoints(saved.points ?? DEFAULT_POINTS),
+        pucks: normalizePucks(saved.pucks),
+        moving: saved.moving === true
     };
 }
 
@@ -83,7 +85,9 @@ export default class UI {
             maxPlayers: 2,
             settings: [
                 { key: 'points', label: '勝ち点', options: POINTS.map(n => ({ value: n, label: `${n}点` })) },
-                { key: 'level', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) }
+                { key: 'level', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) },
+                { key: 'pucks', label: 'パック', options: [{ value: 1, label: '1個' }, { value: 2, label: '2個' }] },
+                { key: 'moving', label: 'ゴール', options: [{ value: false, label: '固定' }, { value: true, label: '動く' }] }
             ],
             onStart: (controller) => this.beginOnline(controller),
             onUpdate: () => this.onOnlineUpdate(),
@@ -105,12 +109,14 @@ export default class UI {
     }
 
     renderSetup() {
-        const { mode, level, points } = this.settings;
+        const { mode, level, points, pucks, moving } = this.settings;
         const radio = (items, current, attr) => items.map(([value, label]) =>
             `<button type="button" role="radio" aria-checked="${value === current}" class="${value === current ? 'on' : ''}" ${attr}="${value}">${label}</button>`).join('');
         $('#mode-pick').innerHTML = radio(MODES, mode, 'data-mode');
         $('#level').innerHTML = radio(Object.entries(LEVELS), level, 'data-level');
         $('#points-pick').innerHTML = radio(POINTS.map(n => [n, `${n}点`]), points, 'data-points');
+        $('#pucks-pick').innerHTML = radio([[1, '1個'], [2, '2個']], pucks, 'data-pucks');
+        $('#goal-pick').innerHTML = radio([['fixed', '固定'], ['moving', '動く']], moving ? 'moving' : 'fixed', 'data-goal');
         $('#level-row').style.visibility = mode === 'cpu' ? 'visible' : 'hidden';
     }
 
@@ -123,6 +129,8 @@ export default class UI {
             if (t.dataset.mode) { this.settings.mode = t.dataset.mode; this.saveSettings(); this.renderSetup(); }
             else if (t.dataset.level) { this.settings.level = normalizeLevel(t.dataset.level); this.saveSettings(); this.renderSetup(); }
             else if (t.dataset.points) { this.settings.points = normalizePoints(t.dataset.points); this.saveSettings(); this.renderSetup(); }
+            else if (t.dataset.pucks) { this.settings.pucks = normalizePucks(t.dataset.pucks); this.saveSettings(); this.renderSetup(); }
+            else if (t.dataset.goal) { this.settings.moving = t.dataset.goal === 'moving'; this.saveSettings(); this.renderSetup(); }
         });
         $('#start').addEventListener('click', () => this.startLocal());
         $('#online-button').addEventListener('click', () => this.online.open());
@@ -168,11 +176,11 @@ export default class UI {
     startLocal() {
         saveStartSettings(START_KEY, this.settings);
         this.stopGame();
-        const { mode, level, points } = this.settings;
+        const { mode, level, points, pucks, moving } = this.settings;
         const players = mode === 'cpu'
             ? [{ name: 'あなた', isCPU: false }, { name: 'CPU', isCPU: true }]
             : [{ name: '下', isCPU: false }, { name: '上', isCPU: false }];
-        this.controller = new LocalController({ players, options: { seed: createSeed(), points, level }, mode });
+        this.controller = new LocalController({ players, options: { seed: createSeed(), points, level, pucks, moving }, mode });
         this.showGame();
     }
 
@@ -352,7 +360,8 @@ export default class UI {
         if (game.scores[0] + game.scores[1] > this.lastScores[0] + this.lastScores[1]) {
             music.play('goal');
             const seat = game.scores[0] > this.lastScores[0] ? 0 : 1;
-            this.addRing(game.puck.x / FP, game.puck.y / FP, COLORS.seat[seat], 60);
+            const goal = game.events.findLast(e => e.type === 'goal');
+            this.addRing(goal?.x ?? game.puck.x / FP, goal?.y ?? game.puck.y / FP, COLORS.seat[seat], 60);
         }
         this.lastScores = [...game.scores];
     }

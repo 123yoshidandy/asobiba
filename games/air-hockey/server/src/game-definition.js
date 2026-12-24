@@ -12,7 +12,7 @@
  * ビューには、シード・CPU の乱数に使う値は入らない（CPU の動きは、画面側の予測ではシードなしの近似）
  */
 
-import { createGame, step, advanceTo, applyCommand, snapshot, fromSnapshot, normalizeLevel, normalizePoints, MIN_PLAYERS, MAX_PLAYERS } from '../../public/js/game.js';
+import { createGame, step, advanceTo, applyCommand, snapshot, fromSnapshot, normalizeLevel, normalizePoints, normalizePucks, MIN_PLAYERS, MAX_PLAYERS } from '../../public/js/game.js';
 import { FRAME_MS } from '../../public/js/table.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
@@ -30,10 +30,13 @@ export default {
     perfectInformation: true,
 
     settings: {
-        defaults: () => ({ points: 7, level: 'normal' }),
+        defaults: () => ({ points: 7, level: 'normal', pucks: 1, moving: false }),
         validate: (patch, current) => ({
             points: normalizePoints(patch?.points ?? current.points),
-            level: normalizeLevel(patch?.level ?? current.level)
+            level: normalizeLevel(patch?.level ?? current.level),
+            // 設定がない古い部屋は、パック1個・ゴール固定
+            pucks: normalizePucks(patch?.pucks ?? current.pucks),
+            moving: Boolean(patch?.moving ?? current.moving)
         })
     },
 
@@ -41,7 +44,9 @@ export default {
         const game = createGame(players, {
             seed: Math.floor(random() * 2 ** 32),
             points: settings?.points,
-            level: settings?.level
+            level: settings?.level,
+            pucks: settings?.pucks,
+            moving: settings?.moving
         });
         game.startedAt = now;
         game.skew = 0;

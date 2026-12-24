@@ -19,7 +19,11 @@
       "リアルタイム"
     ],
     "minutes": 3,
-    "weight": 1
+    "weight": 1,
+    "variants": [
+      "玉が2つ",
+      "動くゴール"
+    ]
   },
   "standards": {
     "skip": {

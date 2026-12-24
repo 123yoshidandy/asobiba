@@ -43,6 +43,12 @@
                 <div class="row"><span class="row-label">勝ち点</span>
                     <div class="segment" id="points-pick" role="radiogroup" aria-label="勝ちになる点数"></div>
                 </div>
+                <div class="row"><span class="row-label">パック</span>
+                    <div class="segment" id="pucks-pick" role="radiogroup" aria-label="パックの数"></div>
+                </div>
+                <div class="row"><span class="row-label">ゴール</span>
+                    <div class="segment" id="goal-pick" role="radiogroup" aria-label="ゴールの動き"></div>
+                </div>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
@@ -114,6 +120,8 @@
             <div data-pic="goal"></div>
             <p>パックが同じ側に10秒ほどとどまり続けると、その側の人の反則になり、相手の側にパックが置かれます（画面に知らせが出ます）。</p>
             <p>ひとりと2人で1台では、試合の途中でホームを押すと、試合を止めて確かめます。結果の窓を閉じたときは、「結果」のボタンでもう一度開けます。</p>
+            <h3 data-tab="得点">パック2個・動くゴール</h3>
+            <p>始める前に選べます。<strong>パック2個</strong>では、ゴールに入ったパックだけが、入れられた側に置き直されます（薄い間は当たりません）。もう1つは動き続けます。<strong>動くゴール</strong>では、上下のゴールの口が左右に行き来します。上と下は逆向きに動くので、条件は同じです。</p>
             <h3 data-tab="モード">1人・2人で1台・オンライン</h3>
             <p><strong>1人</strong>は CPU が相手です（やさしい・ふつう・つよい）。<strong>2人で1台</strong>は、端末を間に置いて、画面の上と下で向かい合い、それぞれの指で操作します。<strong>オンライン</strong>は、別々の端末で対戦します（通信の遅れがあっても動きがなめらかに見えるよう、各端末で予測して見せ、サーバーの状態に合わせます）。</p>
             <div data-pic="two"></div>
