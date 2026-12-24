@@ -23,6 +23,8 @@ const SLIDE_MS = 110; // 滑る長さ（style.css の --slide と同じ）
 const RESULT_DELAY_MS = 520; // 目標を作った・動かせなくなってから、結果を出すまで
 const SWIPE_MIN = 22; // スワイプとみなす距離（px）
 const MAX_BOARD = 560; // 盤の大きさの上限（px）
+const CONFIRM_GUARD_MS = 450; // 二度押しの確かめで、続けざまの2回目を受け付けない間
+const CONFIRM_MS = 4000; // 確かめの表示を戻すまで
 const HEX_SWIPE_MIN = 30; // 六角は向きが細かいので、長めに滑らせてから決める
 const HEX_DEAD_DEG = 6; // 向きの境目からこの角度以内は、決めずに指の続きを待つ
 const HEX_ROW = Math.sqrt(3) / 2; // 六角の行の間隔
@@ -67,6 +69,7 @@ export default class UI {
         this.hintDir = null;
         this.swipe = null;
         this.resultTimer = null;
+        this.armed = null; // 2回押しの確かめを待っているボタン
 
         $('title-art').innerHTML = titleArtHtml();
         renderHelpPictures(document);
@@ -110,6 +113,7 @@ export default class UI {
     }
 
     refreshTitle() {
+        this.disarm();
         const { level, variant } = this.settings;
         this.els.variant.querySelectorAll('button').forEach(button => button.setAttribute('aria-checked', String(button.dataset.variant === variant)));
         this.els.level.querySelectorAll('button').forEach(button => button.setAttribute('aria-checked', String(button.dataset.level === level)));
@@ -123,6 +127,27 @@ export default class UI {
         if (row.bestScore) parts.push(`ベスト ${formatScore(row.bestScore)}`);
         if (row.bestTile) parts.push(`最大 ${row.bestTile}`);
         this.els.record.textContent = parts.join('・');
+    }
+
+    // needed のときは、2回押して run する（二度押しの勢いの2回目は無視する。キーボードは detail が 0 なので待たせない）
+    confirmTwice(button, event, needed, label, run) {
+        if (needed && this.armed?.button !== button) {
+            this.disarm();
+            this.armed = { button, html: button.innerHTML, guardUntil: performance.now() + CONFIRM_GUARD_MS, timer: setTimeout(() => this.disarm(), CONFIRM_MS) };
+            button.textContent = label;
+            return;
+        }
+        if (needed && event.detail > 0 && performance.now() < this.armed.guardUntil) return;
+        this.disarm();
+        run();
+    }
+
+    disarm() {
+        const armed = this.armed;
+        if (!armed) return;
+        clearTimeout(armed.timer);
+        armed.button.innerHTML = armed.html;
+        this.armed = null;
     }
 
     // ---- 盤 ----
@@ -536,10 +561,14 @@ export default class UI {
             music.play('select');
             this.refreshTitle();
         });
-        els.start.addEventListener('click', () => {
+        // 途中のゲームは1つだけ保存しているので、始めると消える。あるときは2回押し
+        els.start.setAttribute('aria-live', 'polite');
+        els.newGame.setAttribute('aria-live', 'polite');
+        els.start.addEventListener('click', event => {
             music.play('select');
-            this.start();
+            this.confirmTwice(els.start, event, this.freeSave() !== null, '途中のゲームは消えます。もう一度押す', () => this.start());
         });
+        els.menuDialog.addEventListener('close', () => this.disarm());
         els.resume.addEventListener('click', () => {
             music.play('select');
             this.resume();
@@ -557,9 +586,11 @@ export default class UI {
         els.undo.addEventListener('click', () => this.undo());
         els.hint.addEventListener('click', () => this.showHint());
         els.menu.addEventListener('click', () => this.openMenu());
-        els.newGame.addEventListener('click', () => {
+        els.newGame.addEventListener('click', event => {
             music.play('select');
-            this.start(this.game?.level ?? this.settings.level, this.game?.variant ?? this.settings.variant);
+            const playing = Boolean(this.game && !this.game.over && this.game.commands.length && !this.session.debug);
+            this.confirmTwice(els.newGame, event, playing, '今のゲームは消えます。もう一度押す',
+                () => this.start(this.game?.level ?? this.settings.level, this.game?.variant ?? this.settings.variant));
         });
         els.again.addEventListener('click', () => this.start(this.game?.level ?? this.settings.level, this.game?.variant ?? this.settings.variant));
         els.resultContinue.addEventListener('click', () => els.result.close());
