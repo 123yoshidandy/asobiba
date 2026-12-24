@@ -49,11 +49,12 @@ const DEV_TEXTS = {
 
 const $ = (id) => document.getElementById(id);
 
-function element(tag, { className, text, onClick, disabled, title } = {}, children = []) {
+function element(tag, { className, text, onClick, disabled, title, label } = {}, children = []) {
     const node = document.createElement(tag);
     if (className) node.className = className;
     if (text !== undefined) node.textContent = text;
     if (title) node.title = title;
+    if (label) node.setAttribute('aria-label', label);
     if (disabled) node.disabled = true;
     if (onClick) node.addEventListener('click', onClick);
     children.forEach(child => node.append(child));
@@ -1216,7 +1217,7 @@ export default class UI {
             // 1枚だけ選ぶ欄は、「−」を押さなくても、押した資源に入れ替える
             const single = total === 1;
             const plus = element('button', {
-                className: `res-card res-${r}`, title: RESOURCE_NAMES[r],
+                className: `res-card res-${r}`, title: RESOURCE_NAMES[r], label: `${RESOURCE_NAMES[r]}を1枚足す（今${count}枚）`,
                 disabled: count >= max(r) || (!single && sum >= total),
                 onClick: () => {
                     if (single) RESOURCES.forEach(other => { choice[other] = 0; });
@@ -1226,7 +1227,7 @@ export default class UI {
             });
             plus.append(resourceIcon(r), element('span', { className: 'count', text: String(count) }));
             const minus = element('button', {
-                className: 'small minus', text: '−', disabled: count === 0,
+                className: 'small minus', text: '−', label: `${RESOURCE_NAMES[r]}を1枚減らす`, disabled: count === 0,
                 onClick: () => {
                     choice[r] = count - 1;
                     onChange();
@@ -1283,6 +1284,7 @@ export default class UI {
         giveRow.replaceChildren(...RESOURCES.map(r => {
             const button = element('button', {
                 className: `res-card res-${r}${this.bankChoice.give === r ? ' selected' : ''}`,
+                label: `${RESOURCE_NAMES[r]} ${ratios[r]}:1`,
                 disabled: me.hand[r] < ratios[r],
                 onClick: () => {
                     this.bankChoice.give = r;
@@ -1301,6 +1303,7 @@ export default class UI {
         getRow.replaceChildren(...RESOURCES.map(r => {
             const button = element('button', {
                 className: `res-card res-${r}${this.bankChoice.get === r ? ' selected' : ''}`,
+                label: RESOURCE_NAMES[r],
                 disabled: r === this.bankChoice.give || view.bank[r] === 0,
                 onClick: () => {
                     this.bankChoice.get = r;

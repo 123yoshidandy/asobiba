@@ -641,7 +641,7 @@ export default class UI {
                         && total + (nextPrice(t, view.resources[t] - this.buy[t]) ?? Infinity) <= me.money;
                     const price = nextPrice(t, view.resources[t] - this.buy[t]);
                     return `<div class="res-row">${resIcon(t, 16)}<span class="res-name">${RESOURCE_NAMES[t]}</span><span class="res-left">残${view.resources[t]} 次${price ?? '−'}</span>
-                        <button class="step" data-act="res" data-t="${t}" data-d="-1"${this.buy[t] ? '' : ' disabled'}>−</button><b class="res-n">${this.buy[t]}</b><button class="step" data-act="res" data-t="${t}" data-d="1"${canMore ? '' : ' disabled'}>＋</button></div>`;
+                        <button class="step" data-act="res" data-t="${t}" data-d="-1" aria-label="${RESOURCE_NAMES[t]}を1つ減らす"${this.buy[t] ? '' : ' disabled'}>−</button><b class="res-n">${this.buy[t]}</b><button class="step" data-act="res" data-t="${t}" data-d="1" aria-label="${RESOURCE_NAMES[t]}を1つ増やす"${canMore ? '' : ' disabled'}>＋</button></div>`;
                 }).join('');
                 html = `<div class="res-grid">${rows}</div><div class="row"><span class="hint buy-info">計 ${total}・所持 ${me.money}<br>${outlook}</span><button class="btn primary" data-act="buy"${!fits || total > me.money ? ' disabled' : ''}>${total ? '買う' : '買わない'}</button></div>`;
             } else html = `<p class="hint">${this.name(view, view.actors[0])}が資源を買っています</p>${this.resourceSummary(view)}`;

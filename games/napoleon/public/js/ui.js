@@ -831,7 +831,7 @@ export default class UI {
         const own = new Set([...d.hand, ...(d.discards ?? this.view.discards)]);
         const trump = trumpOfSuit(d.contract.suit);
         const special = new Set([mightyOf(trump), rightJackOf(trump), leftJackOf(trump)]);
-        const tabs = [...SUITS, JOKER].map(s => `<button type="button" data-adj-suit="${s}" aria-pressed="${s === this.adjSuit}" class="tab ${s === this.adjSuit ? 'on' : ''} ${TRUMP_COLOR[s] ?? ''}">${s === JOKER ? 'JOKER' : suitIcon(s)}</button>`).join('');
+        const tabs = [...SUITS, JOKER].map(s => `<button type="button" data-adj-suit="${s}" aria-label="${s === JOKER ? 'ジョーカー' : SUIT_NAMES[s]}" aria-pressed="${s === this.adjSuit}" class="tab ${s === this.adjSuit ? 'on' : ''} ${TRUMP_COLOR[s] ?? ''}">${s === JOKER ? 'JOKER' : suitIcon(s)}</button>`).join('');
         const first = d.rules.firstTrick ? `<button type="button" data-adj-first class="tab wide ${this.adjPick === 'first' ? 'on' : ''}" title="最初のトリックを取った人">先取り</button>` : '';
         let grid;
         if (this.adjSuit === JOKER) {
