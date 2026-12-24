@@ -162,6 +162,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 
 /* 盤 */
 .board { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 12px; background: rgba(0, 0, 0, .18); touch-action: none; cursor: grab; }
+/* 引き分けが近いことの知らせ：盤の上に重ねる（出ても盤は動かない） */
+.draw-notice { position: absolute; z-index: 2; left: 50%; top: 6px; transform: translateX(-50%); max-width: calc(100% - 80px); box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 10px; border-radius: 999px; background: rgba(0, 0, 0, .65); color: #ffe08a; font-size: 12px; font-weight: 700; pointer-events: none; }
 .world { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: visible; }
 .stack .ring { fill: none; stroke: none; pointer-events: none; }
 .stack.movable .ring { stroke: rgba(255, 212, 92, .55); stroke-width: 2; stroke-dasharray: 4 3; }

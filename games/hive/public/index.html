@@ -82,6 +82,7 @@
             <div id="opponent" class="tray opponent"></div>
             <div id="board" class="board">
                 <svg id="world" class="world" width="1" height="1" overflow="visible"></svg>
+                <div id="draw-notice" class="draw-notice" role="status" hidden></div>
                 <div class="zoom">
                     <button id="zoom-in" class="icon-btn" aria-label="拡大">＋</button>
                     <button id="zoom-out" class="icon-btn" aria-label="縮小">−</button>
@@ -126,7 +127,7 @@
                 <li><strong>動かす</strong>：盤の自分の駒を1つ動かす。<strong>女王蜂を置くまでは動かせません</strong></li>
             </ul>
             <div data-pic="place"></div>
-            <p>女王蜂は<strong>4手目までに</strong>置きます。トーナメントルールでは、最初の手に女王蜂を置けません。置くことも動かすこともできないときはパスします。同じ局面が3回目になったら引き分けです。</p>
+            <p>女王蜂は<strong>4手目までに</strong>置きます。トーナメントルールでは、最初の手に女王蜂を置けません。置くことも動かすこともできないときはパスします。同じ局面が3回目になったら引き分けです。同じ局面が2回目になると、盤の上に知らせが出ます。</p>
             <h3 data-tab="動かし方">動かすときの決まり</h3>
             <ul class="help-list">
                 <li><strong>ひとつながり</strong>：駒を取り除いたとき、巣が2つに分かれる駒は動かせません。動かす途中も、巣に接したまま進みます</li>
