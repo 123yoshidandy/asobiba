@@ -8,8 +8,8 @@
 
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import * as Motion from './motion/motion.js';
-import { GOAL, PIECES, YARD } from './rules.js';
-import { eventText } from './game.js';
+import { GOAL, PIECES, YARD, blockedReason } from './rules.js';
+import { eventText, lastMoveOf, stuckOf } from './game.js';
 import { normalizeLevel } from './cpu-player.js';
 import * as art from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
@@ -22,6 +22,7 @@ import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage
 const GAME = 'ludo';
 const SETTINGS_KEY = 'ludo.settings';
 const AUTO_MOVE_DELAY_MS = 600;   // 動かせる駒が1つだけのときの、自動で動かすまでの間
+const CALLOUT_MS = 1500;          // 盤の上の知らせを出しておく時間
 const $ = (id) => document.getElementById(id);
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -305,7 +306,7 @@ export default class UI {
         const v = this.view;
         let text;
         if (v.over) text = v.winner === v.seat ? 'あなたの勝ち' : `${this.nameOf(v.winner)}の勝ち`;
-        else if (this.myRoll) text = v.tries > 0 ? 'もう一度振ろう（駒が盤にない）' : 'あなたの番：サイコロを振ろう';
+        else if (this.myRoll) text = v.tries > 0 ? 'もう一度振ろう' : 'サイコロを振ろう'; // 幅375で切れない長さにする
         else if (v.phase === 'move' && v.current === v.seat) text = `${v.dice}が出た`;
         else text = `${this.nameOf(v.current)}の番`;
         $('turn-info').textContent = text;
@@ -338,7 +339,10 @@ export default class UI {
             ghosts.push({ x, y, capture: m.captures > 0 });
         });
         const selected = this.picked ? `${v.seat},${this.picked.piece}` : null;
-        art.drawPieces($('board'), v.players, { movable, ghosts, selected, recommended: this.hint?.key ?? null });
+        // 直前に動いた駒の、元のマスと行き先
+        const last = lastMoveOf(v.events);
+        const trail = last ? [last.from, last.to].map(p => art.pointOf(v.players[last.seat].color, p, last.piece)) : [];
+        art.drawPieces($('board'), v.players, { movable, ghosts, trail, selected, recommended: this.hint?.key ?? null });
         $('board-wrap').dataset.mode = this.myMove ? 'pick' : 'view';
     }
 
@@ -361,7 +365,7 @@ export default class UI {
         }
     }
 
-    // 取る・ゴール・6の無効を、盤の上に大きく出す
+    // 取る・ゴール・6の無効・動かせる駒がないことを、盤の上に大きく出す
     announce(events) {
         const v = this.view;
         let text = null;
@@ -369,6 +373,7 @@ export default class UI {
         const capture = events.find(e => e.type === 'move' && e.captures.length);
         const goal = events.find(e => e.type === 'move' && e.to === GOAL);
         const voided = events.find(e => e.type === 'void');
+        const stuck = stuckOf(events);
         if (capture) {
             const mine = capture.seat === v.seat;
             const lost = capture.captures.some(c => c.seat === v.seat);
@@ -380,6 +385,11 @@ export default class UI {
         } else if (voided) {
             text = '6が3回続いて無効';
             kind = 'bad';
+        } else if (stuck) {
+            const who = stuck.seat === v.seat ? '' : `${this.nameOf(stuck.seat)}：`;
+            text = `${who}${stuck.dice}が出たが\n動かせる駒がない`;
+            // 読み終わるまで、次の CPU の手を待たせる
+            Motion.read(CALLOUT_MS);
         }
         if (!text) return;
         const callout = $('callout');
@@ -388,7 +398,7 @@ export default class UI {
         void callout.offsetWidth; // 動きを最初からやり直す
         callout.classList.add('show');
         clearTimeout(this.calloutTimer);
-        this.calloutTimer = setTimeout(() => callout.classList.remove('show'), 1500);
+        this.calloutTimer = setTimeout(() => callout.classList.remove('show'), CALLOUT_MS);
     }
 
     // 1回の更新に1つの音。駒の動き（取る・ゴール）を優先し、なければサイコロ、自分の番のチャイム
@@ -445,7 +455,7 @@ export default class UI {
         if (!v.moves.some(m => m.piece === piece)) {
             this.unpick();
             music.play('error');
-            this.toast('その駒は動かせません');
+            this.toast(blockedReason(v.players[seat].pieces[piece], v.dice));
             return;
         }
         // ほかの動かせる駒が近いときは、1回目は選ぶだけ。同じ駒をもう一度押すと動く

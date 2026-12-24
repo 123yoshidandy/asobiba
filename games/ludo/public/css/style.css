@@ -113,7 +113,11 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .pc.recommended .pc-pulse { stroke: #f5c542; stroke-width: .16; }
 @keyframes pulse { from { transform: scale(.9); opacity: .6; } to { transform: scale(1.15); opacity: 1; } }
 .pc.selected .pc-pulse { stroke: #fff; stroke-width: .22; animation: none; }
-.ghosts, .ghost { pointer-events: none; }
+/* 結果の窓の「盤を見る」も class に ghost を持つので、盤の印（circle）だけに絞る */
+.ghosts, circle.ghost { pointer-events: none; }
+/* 直前に動いた駒の、元のマス（点線）と行き先（実線） */
+.trail { fill: rgba(30, 40, 70, .12); stroke: rgba(30, 40, 70, .55); stroke-width: .07; stroke-dasharray: .18 .14; pointer-events: none; }
+.trail.to { stroke-dasharray: none; }
 .ghost { fill: rgba(255, 179, 71, .65); stroke: #8a4b00; stroke-width: .08; stroke-dasharray: .22 .16; }
 .ghost.capture { fill: rgba(255, 90, 70, .45); stroke: #ff5a46; }
 
@@ -193,7 +197,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .board-main { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); touch-action: none; border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, .45); }
 
 /* 取った・ゴールなどの知らせ（盤の上に大きく） */
-.callout { position: absolute; left: 50%; top: 42%; z-index: 5; max-width: 94%; padding: 8px 18px; border-radius: 14px; border: 2px solid currentColor; background: rgba(12, 18, 30, .85); font-size: 28px; font-weight: 800; white-space: nowrap; text-align: center; opacity: 0; pointer-events: none; transform: translate(-50%, -50%); }
+.callout { position: absolute; left: 50%; top: 42%; z-index: 5; max-width: 94%; padding: 8px 18px; border-radius: 14px; border: 2px solid currentColor; background: rgba(12, 18, 30, .85); font-size: 28px; font-weight: 800; width: max-content; white-space: pre-line; text-align: center; opacity: 0; pointer-events: none; transform: translate(-50%, -50%); }
 .callout.info { color: #cfe0ff; font-size: 20px; }
 .callout.good { color: #ffd45c; }
 .callout.bad { color: #ff8b7b; }

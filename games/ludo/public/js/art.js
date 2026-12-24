@@ -166,7 +166,7 @@ export function drawBoard(svg, colors) {
 }
 
 // 駒の層の更新（駒ごとに同じ要素を使い回すので、位置が変わると滑るように動く）
-// opts: { movable: Set（動かせる駒 "seat,piece"）, recommended: "seat,piece" か null, selected: 1回押して選んだ駒 "seat,piece" か null, ghosts: [{x,y}]（行き先）, fresh: Set（動いた駒） }
+// opts: { movable: Set（動かせる駒 "seat,piece"）, recommended: "seat,piece" か null, selected: 1回押して選んだ駒 "seat,piece" か null, ghosts: [{x,y}]（行き先）, trail: [[x,y]…]（直前に動いた駒の元のマスと行き先）, fresh: Set（動いた駒） }
 export function drawPieces(svg, players, opts = {}) {
     const layer = svg.querySelector('.pieces');
     const ghosts = svg.querySelector('.ghosts');
@@ -186,7 +186,8 @@ export function drawPieces(svg, players, opts = {}) {
         el.style.transform = `translate(${item.x}px, ${item.y}px)`;
         el.firstElementChild.style.transform = `scale(${item.scale})`;
     });
-    ghosts.innerHTML = (opts.ghosts ?? []).map(g => `<circle class="ghost${g.capture ? ' capture' : ''}" cx="${g.x}" cy="${g.y}" r="0.3"/>`).join('');
+    const trail = (opts.trail ?? []).map(([x, y], i) => `<circle class="trail${i ? ' to' : ''}" cx="${x}" cy="${y}" r="0.44"/>`).join('');
+    ghosts.innerHTML = trail + (opts.ghosts ?? []).map(g => `<circle class="ghost${g.capture ? ' capture' : ''}" cx="${g.x}" cy="${g.y}" r="0.3"/>`).join('');
 }
 
 // 駒を静かに描いた盤の SVG の文字列（遊び方の図・タイトルの絵）
