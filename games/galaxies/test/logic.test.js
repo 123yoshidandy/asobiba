@@ -86,12 +86,23 @@ describe('ヒントの理由', () => {
             const { solution } = galaxies.solve(puzzle);
             let state = galaxies.initialState(puzzle);
             for (let i = 0; i < 100 && !galaxies.check(puzzle, state).solved; i++) {
-                const { input, message } = galaxies.hint(puzzle, state);
+                const { input, cells, message } = galaxies.hint(puzzle, state);
+                // 引く辺は、そのまま画面に渡す
+                expect(cells.filter(x => x?.k === 'edge').map(x => x.i)).toEqual(input.edges);
                 expect(message).not.toContain('答えを示します');
                 for (const edge of input.edges) expect(solution.edges).toContain(edge);
                 state = galaxies.applyInput(puzzle, state, input);
             }
             expect(galaxies.check(puzzle, state).solved).toBe(true);
         }
+    });
+
+    it('ちがう線のヒントは、その線を示す', () => {
+        const puzzle = generate(1, 'easy');
+        const { solution } = galaxies.solve(puzzle);
+        const wrong = Array.from({ length: edgeCount(puzzle) }, (_, e) => e).find(e => !solution.edges.includes(e));
+        const hint = galaxies.hint(puzzle, { edges: [wrong] });
+        expect(hint.input).toEqual({ edges: [wrong], value: 0 });
+        expect(hint.cells).toContainEqual({ k: 'edge', i: wrong, wrong: true });
     });
 });
