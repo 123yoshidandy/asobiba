@@ -2,6 +2,7 @@
   "name": "ring-five",
   "private": true,
   "type": "module",
+  "controllerKit": ["duel-game-controller.js"],
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",

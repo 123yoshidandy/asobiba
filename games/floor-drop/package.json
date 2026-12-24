@@ -3,6 +3,7 @@
   "lineKit": ["game.js", "cpu-player.js"],
   "private": true,
   "type": "module",
+  "controllerKit": ["duel-game-controller.js"],
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
