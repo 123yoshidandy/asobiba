@@ -33,6 +33,7 @@ import * as netplayKit from '../packages/netplay-kit/scripts/sync.mjs';
 import * as soloRaceKit from '../packages/solo-race-kit/scripts/sync.mjs';
 import * as shellKit from '../packages/shell-kit/scripts/sync.mjs';
 import * as lineKit from '../packages/line-kit/scripts/sync.mjs';
+import * as controllerKit from '../packages/controller-kit/scripts/sync.mjs';
 import { checkRequired, readServiceWorker, storagePrefixes } from './standards.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -54,7 +55,8 @@ const COPIED_PARTS = [
     { pkg: 'netplay-kit', label: 'オンライン対戦の部品の写し', sync: netplayKit },
     { pkg: 'solo-race-kit', label: 'ひとり用ゲームのオンライン対戦（同じ盤で競う）の部品の写し', sync: soloRaceKit },
     { pkg: 'shell-kit', label: '画面の流れの土台の写し', sync: shellKit },
-    { pkg: 'line-kit', label: '盤の並べ物の部品の写し', sync: lineKit }
+    { pkg: 'line-kit', label: '盤の並べ物の部品の写し', sync: lineKit },
+    { pkg: 'controller-kit', label: 'ローカル対戦の進行役の部品の写し', sync: controllerKit }
 ];
 
 // 部品の写しの先頭の1行（各部品の sync が付ける）：「// packages/<部品> <版> からコピーしたファイル。…」
