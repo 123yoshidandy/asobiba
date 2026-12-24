@@ -1,0 +1,48 @@
+name: Save Samples
+
+# 前の版の形の保存（scripts/fixtures/save-samples.json.gz）が、今のコードで開けるかを確かめる（scripts/save-samples.mjs）
+# 手で流すだけで、公開は止めない
+#   gh workflow run save-samples.yml                    全部の見本を開く
+#   gh workflow run save-samples.yml -f games="hex go"  ゲームを指定
+#   gh workflow run save-samples.yml -f make=true       見本のないゲームの分を作り、成果物にする（取り込むときは、ダウンロードしてコミットする）
+on:
+  workflow_dispatch:
+    inputs:
+      games:
+        description: 対象のゲーム（空白区切り。空なら全部）
+        required: false
+        default: ''
+      make:
+        description: 見本のないゲームの分を作る
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  open:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          install: 'true'
+      - name: Open samples
+        env:
+          GAMES: ${{ inputs.games }}
+          MAKE: ${{ inputs.make }}
+        run: |
+          read -r -a games <<< "$GAMES"
+          options=()
+          if [ "$MAKE" = "true" ]; then options+=(--make); fi
+          set -o pipefail
+          node scripts/save-samples.mjs "${options[@]}" "${games[@]}" | tee result.txt || status=$?
+          cat result.txt >> "$GITHUB_STEP_SUMMARY"
+          exit "${status:-0}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && inputs.make
+        with:
+          name: save-samples
+          path: scripts/fixtures/save-samples.json.gz

@@ -1,0 +1,74 @@
+name: Long Play
+
+# 画面を開いたまま10局続けて、メモリ・タイマー・イベントの受け取りが増え続けるゲームを表に出す（scripts/long-play.mjs）
+# 手で流すだけで、公開は止めない
+#   gh workflow run long-play.yml                      全ゲーム
+#   gh workflow run long-play.yml -f games="hex go"    ゲームを指定
+on:
+  workflow_dispatch:
+    inputs:
+      games:
+        description: 対象のゲーム（空白区切り。空なら全部）
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - name: Warm up Chrome
+        run: |
+          google-chrome --version
+          google-chrome --no-sandbox --disable-dev-shm-usage --disable-gpu --headless=new --user-data-dir="$RUNNER_TEMP/chrome-warmup" --dump-dom about:blank > /dev/null || true
+      - name: Build site
+        run: node scripts/build-site.mjs
+      - name: Play
+        env:
+          GAMES: ${{ inputs.games }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          read -r -a games <<< "$GAMES"
+          shard=(--shard "$SHARD/8")
+          if [ "${#games[@]}" -gt 0 ]; then
+            if [ "$SHARD" != "1" ]; then echo "ゲームを指定したときは、1つ目だけで流す"; exit 0; fi
+            shard=()
+          fi
+          node scripts/long-play.mjs "${games[@]}" "${shard[@]}" --site _site --jobs 3 --out "long-play/shard-$SHARD"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: long-play-${{ matrix.shard }}
+          path: long-play/
+          if-no-files-found: ignore
+
+  report:
+    needs: play
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: long-play-*
+          path: long-play
+      - name: Report
+        run: |
+          node scripts/long-play.mjs --report long-play > results.md
+          cat results.md >> "$GITHUB_STEP_SUMMARY"
+          cat results.md
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: long-play-results
+          path: results.md
