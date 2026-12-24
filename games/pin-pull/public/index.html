@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#4a2f6e">
+    <title>ピン抜き玉わけ</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="ピン抜き玉わけ">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <main id="app">
+        <section id="screen-title" class="screen">
+            <div class="title-bar">
+                <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><img class="portal-logo" src="js/asobiba-logo.svg" alt="" width="32" height="32"></a>
+                <div class="title-tools">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn feedback-link" href="../feedback/?game=pin-pull" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+                </div>
+            </div>
+            <canvas id="title-art" class="title-art" aria-hidden="true"></canvas>
+            <h1 data-title-size="s" class="logo">ピン抜き玉わけ</h1>
+            <p class="subtitle">抜く順で決まる、玉分けパズル</p>
+            <p class="howto">丸い<strong>ピン</strong>をタップして抜き、玉を同じ色の器へ。<br>色が混ざると失敗です</p>
+            <div class="setup">
+                <div class="field-group level-select" role="radiogroup" aria-label="難しさ">
+                    <span class="field-label">難しさ</span>
+                    <button type="button" class="seg level-btn" role="radio" data-level="easy" aria-checked="false">やさしい</button>
+                    <button type="button" class="seg level-btn" role="radio" data-level="normal" aria-checked="true">ふつう</button>
+                    <button type="button" class="seg level-btn" role="radio" data-level="strong" aria-checked="false">むずかしい</button>
+                </div>
+                <div class="field-group stage-select" role="group" aria-label="面">
+                    <span class="field-label">面</span>
+                    <button type="button" id="stage-prev" class="seg" aria-label="前の面">◀</button>
+                    <span id="stage-label" class="stage-label" aria-live="polite"></span>
+                    <button type="button" id="stage-next" class="seg" aria-label="次の面">▶</button>
+                </div>
+                <div class="buttons">
+                    <button id="resume" class="btn primary" hidden>続きから</button>
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                </div>
+                <p id="record" class="record"></p>
+            </div>
+        </section>
+
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></button>
+                <div class="info">
+                    <span id="score" class="score"></span>
+                    <span id="status" class="counts"></span>
+                </div>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="pause" class="icon-btn" aria-label="一時停止" title="一時停止"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=pin-pull" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <p id="message" class="message" role="status"></p>
+            <div id="field" class="field">
+                <canvas id="board" class="board" role="img" aria-label="玉の入った部屋と管と器。丸いピンをタップして抜く"></canvas>
+                <div id="count" class="count" hidden></div>
+            </div>
+            <div class="controls">
+                <button type="button" id="hint">ヒント</button>
+                <button type="button" id="retry">やり直し</button>
+            </div>
+            <p id="say" class="sr-only" aria-live="polite"></p>
+        </section>
+    </main>
+
+    <dialog id="menu-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>一時停止</h2>
+        <p id="pause-note" class="muted note"></p>
+        <div class="buttons column">
+            <button id="resume-game" class="btn primary">再開</button>
+            <button id="new-game" class="btn secondary">最初から</button>
+        </div>
+        <h3>履歴</h3>
+        <ol id="log" class="log"></ol>
+    </dialog>
+
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus>終了</h2>
+        <p id="result-mode" class="muted note"></p>
+        <p id="result-main" class="result-score"></p>
+        <dl id="result-list" class="result-list"></dl>
+        <p id="result-best" class="best"></p>
+        <div class="buttons wrap">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>すべての色の玉を、<strong>同じ色と印の器</strong>へ落とせばクリアです。</p>
+            <h3>底のピン</h3>
+            <p>部屋の下の<strong>横棒のピン</strong>を抜くと、中の玉が管を通って下へ落ちます。空の部屋のピンは、玉を止めています。</p>
+            <h3>切りかえピン</h3>
+            <p>部屋の横の<strong>矢印のピン</strong>を抜くと、出口が点線の管に切りかわります。一度抜くと戻りません。</p>
+            <h3>失敗</h3>
+            <p>1つの部屋や器で<strong>違う色が混ざる</strong>と失敗です。違う色の器や、ふたのない穴（×）に落ちても失敗です。</p>
+            <h3>ヒント</h3>
+            <p>ヒントは、次に抜くピンを光らせます。もう解けない形のときは、そう知らせます。</p>
+            <h3>面</h3>
+            <p>難しさごとに16面。どれも解ける面です。面はタイトルで選べて、クリアした面には印が付きます。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
