@@ -213,6 +213,13 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .stock-note { position: absolute; left: 0; top: 0; z-index: 1500; text-align: center; font-size: 11px; font-weight: 800; line-height: 14px; color: #fff; text-shadow: 0 0 3px #0a2430, 0 0 3px #0a2430; font-variant-numeric: tabular-nums; pointer-events: none; }
 .slot.recommended { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold), 0 0 12px 2px rgba(242, 193, 78, .7); }
 
+/* 手詰まりの間の知らせ（場の下に置き、札は隠さない） */
+.stuck-bar { display: flex; flex: none; flex-direction: column; align-items: center; gap: 6px; padding: 6px 8px 4px; }
+.stuck-bar[hidden] { display: none; }
+.stuck-bar p { margin: 0; font-size: 14px; font-weight: 800; color: var(--gold); text-align: center; }
+.stuck-buttons { display: flex; justify-content: center; gap: 10px; width: 100%; }
+.stuck-buttons .btn { flex: 1 1 0; min-width: 0; max-width: 170px; height: 40px; padding: 0 8px; font-size: 14px; }
+
 .actions { display: flex; justify-content: center; gap: 6px; flex: none; padding: 6px 8px 8px; }
 .action {
     display: flex;
