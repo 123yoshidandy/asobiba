@@ -9,7 +9,7 @@ web-games（GitHub では asobiba）は、ブラウザで遊ぶゲームを `gam
 | 場所 | 中身 |
 |---|---|
 | `games/<名前>/` | ゲーム1本。`public/`（公開するファイル）・`test/`・`server/`（オンライン対戦があれば）・`scripts/`・`package.json` |
-| `packages/` | 共通の部品。`netplay-kit`・`sound`・`motion`・`random`・`cpu-level`・`storage`・`pwa`・`help-tabs`・`clock`・`review-kit`・`ui-parts`・`puzzle-kit`・`solo-race-kit`・`shell-kit`・`line-kit`・`test-kit` |
+| `packages/` | 共通の部品。`netplay-kit`・`sound`・`motion`・`random`・`cpu-level`・`storage`・`pwa`・`help-tabs`・`clock`・`review-kit`・`ui-parts`・`puzzle-kit`・`solo-race-kit`・`shell-kit`・`line-kit`・`controller-kit`・`test-kit` |
 | `scripts/` | 公開・検査の道具（`build-site.mjs`・`check-games.mjs`・`standards.mjs`・`layout-check.mjs`・`online-e2e.mjs` など）と、入口のページの JS（`scripts/portal/`） |
 | `server/` | オンライン対戦と記録などのサーバー（AWS SAM）。全ゲームで1つ |
 | `_site/` | 公開するファイルの集め先。`scripts/build-site.mjs` が作る生成物で、Git の管理には入れない |
@@ -135,6 +135,7 @@ games/azul/
 | review-kit | 終局のあとに手順を見返す（[README](../packages/review-kit/README.md)） | `public/js/review-kit.js` |
 | shell-kit | 時間で進む・1人で遊ぶゲームの、画面の流れの土台（タイトル・一時停止・結果。[README](../packages/shell-kit/README.md)） | `public/js/shell.js`（`shell-kit.lock.json`） |
 | line-kit | 並べる盤のゲームの、読み・進行・CPU（[README](../packages/line-kit/README.md)） | `public/js/`（`engine.js`・`game.js`・`cpu-player.js`。`line-kit.lock.json`） |
+| controller-kit | ローカル対戦の進行役（[README](../packages/controller-kit/README.md)） | `public/js/`（`duel-game-controller.js` か `table-game-controller.js`。`controller-kit.lock.json`） |
 | solo-race-kit | ひとり用ゲームのオンライン対戦（同じ盤で競う。[online-solo-race.md](online-solo-race.md)） | `public/js/solo-race/` |
 
 - 同期は `node packages/<部品>/scripts/sync.mjs <ゲーム>`。確かめは `sync.mjs check <ゲーム>`（手で直されていたら終了コード 1）。`check --all` は、lock を持つゲームをすべて確かめる（netplay-kit だけは、ゲームを `games/<ゲーム>` の形で渡す。画面側だけを写すので、初めての同期は `--client-only`。確かめるのは手で直されていないことで、版が古いのは知らせるだけ）。pwa・clock・puzzle-kit・solo-race-kit は、使うゲームだけが写しを持つ
