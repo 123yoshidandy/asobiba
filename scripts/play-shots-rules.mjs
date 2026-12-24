@@ -110,12 +110,21 @@ export function cutTexts(boxes) {
     return uniqueItems(found.filter((b) => !found.some((other) => other !== b && other.path.includes(b.el))));
 }
 
+const SQUASHED = 0.8;  // 帯の絵だけのボタンの幅が、真ん中の値のこの割合より細ければ拾う
+
+// 上の帯の、絵だけのボタン（{ label, width }）から、ほかより細くつぶれているものの名前を選ぶ
+export function squashedButtons(icons) {
+    if (icons.length < 3) return [];
+    const middle = icons.map((b) => b.width).sort((a, b) => a - b)[Math.floor(icons.length / 2)];
+    return icons.filter((b) => b.width < middle * SQUASHED).map((b) => b.label);
+}
+
 function uniqueItems(items) {
     return [...new Map(items.map(({ label, text }) => [`${label}\n${text}`, { label, text }])).values()];
 }
 
 // ページで測った値（play-shots.mjs の measureScreen）を、問題の文の並びにする
-export function describeProblems({ scrollWidth, buttons, texts, outside = [], cut = [], covered = [] }, viewport) {
+export function describeProblems({ scrollWidth, buttons, texts, outside = [], cut = [], covered = [], squashed = [] }, viewport) {
     const problems = [];
     if (scrollWidth > viewport.width + 1) problems.push(`横にはみ出す（幅 ${scrollWidth}px）`);
     const list = (items) => `${items.slice(0, 5).join('、')}${items.length > 5 ? ` ほか${items.length - 5}件` : ''}`;
@@ -127,6 +136,7 @@ export function describeProblems({ scrollWidth, buttons, texts, outside = [], cu
     const parts = (items) => `${items.slice(0, 3).map((i) => `${i.label}「${i.text}」`).join('、')}${items.length > 3 ? ` ほか${items.length - 3}件` : ''}`;
     if (outside.length > 0) problems.push(`帯の文字が上下にはみ出す：${parts(outside)}`);
     if (cut.length > 0) problems.push(`帯の文字が切れる：${parts(cut)}`);
+    if (squashed.length > 0) problems.push(`帯のボタンがつぶれる：${list(squashed)}`);
     if (covered.length > 0) problems.push(`帯の文字がボタンに重なる：${parts(covered)}`);
     return problems;
 }
