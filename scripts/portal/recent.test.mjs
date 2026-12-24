@@ -126,3 +126,10 @@ test('途中のゲーム：人が1手も動かしていない保存・空の保�
     assert.equal(hasProgress([]), false);
     assert.equal(hasProgress(null), false);
 });
+
+test('途中のゲーム：保存の頭がゲームの名前と違う pokemon-ierukana（ierukana.）も出る', () => {
+    const storage = memoryStorage({ 'ierukana.save': '{"mode":"gen","commands":[{"name":"a"}]}' });
+    storage.key = (i) => [...storage.data.keys()][i];
+    Object.defineProperty(storage, 'length', { get: () => storage.data.size });
+    assert.deepEqual(resumeShelf({ storage, order: ['pokemon-ierukana'] }), ['pokemon-ierukana']);
+});

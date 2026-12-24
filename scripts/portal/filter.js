@@ -1,10 +1,11 @@
 // 入口のページの検索・絞り込みの判定（画面を持たない部分）。ブラウザと node のテストの両方で読む
-// 状態は { q, players, time, weight, genres, excludeGenres, sort, fav, open, played } の形。
+// 状態は { q, players, time, weight, genres, excludeGenres, subs, sort, fav, open, played } の形。
 // URL の ?q=...&players=2-4&time=0-35&weight=10-80&genre=協力&genre=パズル&nogenre=スポーツ&sort=time&fav=1&panel=open と行き来する
 // 人数・遊ぶ時間・難しさは、シークバーで選ぶ範囲 [最小, 最大]（null は全体＝絞らない）。人数は人数そのもの（1〜6。6は「6人以上」）、
 // 時間と難しさは、全ゲームを短い順・かんたんな順に並べたときの順位（0 始まり）。範囲の中の順位のゲームが残る
 // 種類の違う条件どうしは、すべてを満たすものだけ残す
 // ジャンルのボタンは、押すたびに 含める（どれか1つに当たれば残す）→ 除外（取り消し線。nogenre=。そのジャンルのゲームを出さない）→ 解除 と変わる（cycleGenre）
+// subs はジャンルの下の分類（sub=）。親のジャンルを含めているときだけ効く
 // fav はお気に入りだけを出すか（「絞り込み」の欄の外のボタン。欄の数と「解除」には数えない）。
 // 初心者向けは、状態を持たず、時間を「いちばん短い段階」、難しさを「いちばんかんたんな段階」の順位の範囲にするショートカット
 // 古い URL（players=3・time=1&time=2・weight=easy・easy=1）も、同じ意味の範囲として読む（parseState の scale が要る）
@@ -148,7 +149,7 @@ export const pickCandidates = (games, random = Math.random, count = CANDIDATES) 
 };
 
 export const EMPTY_STATE = Object.freeze({
-    q: '', players: null, time: null, weight: null, genres: Object.freeze([]), excludeGenres: Object.freeze([]), sort: null, fav: false, open: false, played: null
+    q: '', players: null, time: null, weight: null, genres: Object.freeze([]), excludeGenres: Object.freeze([]), subs: Object.freeze([]), sort: null, fav: false, open: false, played: null
 });
 
 // 検索のための文字の正規化：全角・半角をそろえ、大文字を小文字に、欧文のアクセントを外し（é → e）、
@@ -181,8 +182,9 @@ export const GENRE_KEYWORDS = Object.freeze({
     'スポーツ': ['スポーツ']
 });
 const PLAYER_WORDS = { 1: ['ひとり', 'ソロ', '1人用'], 2: ['ふたり', '二人', '2人用'], 3: ['3人用', 'さんにん'], 4: ['4人用', 'よにん'] };
-export const searchKeywords = ({ genres = [], players = [], minutes = null, weight = null, online = false }) => {
+export const searchKeywords = ({ genres = [], subs = [], players = [], minutes = null, weight = null, online = false }) => {
     const words = genres.flatMap((genre) => GENRE_KEYWORDS[genre] ?? [genre]);
+    words.push(...subs);
     for (const n of players) words.push(...(PLAYER_WORDS[n] ?? [`${n}人用`]), `${n}人`);
     if (online) words.push('オンライン', 'ネット対戦');
     if (minutes && minutes[1] <= 15) words.push('短時間', 'さくっと', 'サクッと');
@@ -190,6 +192,23 @@ export const searchKeywords = ({ genres = [], players = [], minutes = null, weig
     if (weight != null && weight >= 4) words.push('じっくり', 'むずかしい', '重量級');
     return [...new Set(words.map(normalize))].join('/');
 };
+
+// ジャンルの下の分類。親のジャンル（parents のどれか）を含めているときだけ、ボタンを出して効かせる。
+// どのゲームがどれに入るかは metadata.mjs の SUBGENRE_GAMES
+export const SUBGENRE_GROUPS = Object.freeze([
+    { parents: ['カードゲーム', 'トランプ'], subs: ['トリックを取る', '出し切る', 'ソリティア', '役を作る', '賭ける・はったり'] },
+    { parents: ['パズル'], subs: ['数字', '線と道', '塗る・分ける', '動かす', '言葉', '消す・落ちもの'] }
+]);
+export const SUBGENRES = Object.freeze(SUBGENRE_GROUPS.flatMap((group) => group.subs));
+// いま選べる分類（含めているジャンルが親のもの）
+export const availableSubgenres = (genres = []) => SUBGENRE_GROUPS.filter((group) => group.parents.some((parent) => genres.includes(parent))).flatMap((group) => group.subs);
+// 含めているジャンルのどれかに当たり、そのジャンルで分類を選んでいれば分類にも当たるか。
+// 「カードゲーム＋パズル」で「ソリティア」を選んだら、ソリティアと全部のパズルが残る
+const matchesGenres = (game, genres, subs) => genres.some((genre) => {
+    if (!game.genres.includes(genre)) return false;
+    const own = subs.filter((sub) => availableSubgenres([genre]).includes(sub));
+    return own.length === 0 || own.some((sub) => (game.subs ?? []).includes(sub));
+});
 
 // 古い「ボードゲーム以外」のボタンのジャンル名（metadata.mjs の NON_BOARD_GENRE と同じ。metadata.mjs は node 専用なので、ここに写す）
 const NON_BOARD_GENRE = 'ボードゲーム以外';
@@ -218,11 +237,13 @@ export const parseState = (search, genres, scale = {}) => {
     // 古い「ボードゲーム以外」のボタンは、なくなった。genre=ボードゲーム以外 は「ボードゲームを除外」と同じ意味に読む
     const legacyNonBoard = picked.includes(NON_BOARD_GENRE) ? ['ボードゲーム'] : [];
     const exclude = [...params.getAll('nogenre'), ...legacyNonBoard];
+    const included = genres.filter((genre) => picked.includes(genre));
     return {
         q: (params.get('q') ?? '').slice(0, 100),
         players: playersMatch ? normalizePlayers([Number(playersMatch[1]), Number(playersMatch[2] ?? playersMatch[1])]) : null,
         // 並びはジャンルの一覧の順にそろえ、重なりと知らない値は捨てる
-        genres: genres.filter((genre) => picked.includes(genre)),
+        genres: included,
+        subs: availableSubgenres(included).filter((sub) => params.getAll('sub').includes(sub)),
         // 除外するジャンル（含めるほうにも書いてあれば、含めるほうを優先する）
         excludeGenres: genres.filter((genre) => exclude.includes(genre) && !picked.includes(genre)),
         time: timeRange ?? beginner.time,
@@ -242,6 +263,7 @@ export const stateToSearch = (state, scale = {}) => {
     if (state.players) params.set('players', `${state.players[0]}-${state.players[1]}`);
     for (const genre of state.genres) params.append('genre', genre);
     for (const genre of state.excludeGenres ?? []) params.append('nogenre', genre);
+    for (const sub of state.subs ?? []) params.append('sub', sub);
     if (state.time) params.set('time', rangeText(state.time, scale.time?.total));
     if (state.weight) params.set('weight', rangeText(state.weight, scale.weight?.total));
     if (state.sort) params.set('sort', state.sort);
@@ -258,12 +280,12 @@ export const isEmptyState = (state) => !state.q.trim() && !state.fav && !state.p
 export const resultsHeading = (filtered, shown, total) => filtered ? `条件に合うゲーム（${shown}本）` : `すべてのゲーム（${total}本）`;
 
 // 「絞り込み」の欄の中で選んでいる条件の数（人数・時間・難しさは、範囲を狭めていれば1つずつ。ジャンルは選んだ数）。閉じていても「絞り込み（2）」と出す
-export const activeFilterCount = (state) => (state.players ? 1 : 0) + (state.time ? 1 : 0) + (state.weight ? 1 : 0) + state.genres.length + (state.excludeGenres?.length ?? 0);
+export const activeFilterCount = (state) => (state.players ? 1 : 0) + (state.time ? 1 : 0) + (state.weight ? 1 : 0) + state.genres.length + (state.excludeGenres?.length ?? 0) + (state.subs?.length ?? 0);
 
 // 「解除」：欄の中の条件だけを外す（検索の文字と、並べる順と、欄の開け閉めと、欄の外のボタン（お気に入り・遊んだこと）は残す）
 // 遊んだこと：null（絞らない）→ 'yes'（プレイ済）→ 'no'（未プレイ）→ null の順に、ボタンを押すたびに変わる
 export const nextPlayed = (played) => (played === 'yes' ? 'no' : played === 'no' ? null : 'yes');
-export const clearFilters = (state) => ({ ...state, players: null, time: null, weight: null, genres: [], excludeGenres: [] });
+export const clearFilters = (state) => ({ ...state, players: null, time: null, weight: null, genres: [], excludeGenres: [], subs: [] });
 
 // 複数選べるボタン（ジャンル）を押したとき：選んでいなければ足し、選んでいれば外す（並びは選択肢の順）
 export const toggleChoice = (selected, value, choices) => choices.filter((c) => (c === value) !== selected.includes(c));
@@ -274,9 +296,11 @@ export const cycleGenre = (state, value, choices) => {
     const excluded = (state.excludeGenres ?? []).includes(value);
     const without = (list) => list.filter((c) => c !== value);
     const order = (list) => choices.filter((c) => list.includes(c));
-    if (included) return { genres: without(state.genres), excludeGenres: order([...(state.excludeGenres ?? []), value]) };
-    if (excluded) return { genres: [...state.genres], excludeGenres: without(state.excludeGenres) };
-    return { genres: order([...state.genres, value]), excludeGenres: [...(state.excludeGenres ?? [])] };
+    // 親のジャンルを外した分類は、一緒に外す
+    const withSubs = (next) => ({ ...next, subs: (state.subs ?? []).filter((sub) => availableSubgenres(next.genres).includes(sub)) });
+    if (included) return withSubs({ genres: without(state.genres), excludeGenres: order([...(state.excludeGenres ?? []), value]) });
+    if (excluded) return withSubs({ genres: [...state.genres], excludeGenres: without(state.excludeGenres) });
+    return withSubs({ genres: order([...state.genres, value]), excludeGenres: [...(state.excludeGenres ?? [])] });
 };
 
 // 変わった遊び方（package.json の portal.variants）の検索。語が当たった遊び方の名前（元の表記）を返す。
@@ -291,19 +315,19 @@ const variantsFor = (game, word) => (game.variants ?? []).filter((variant) => {
 // ゲームの札に出す、当たった遊び方（名前・原題に当たった語は数えない。重なりなし）
 export const variantHits = (game, q) => [...new Set(queryWords(q).filter((word) => !includesWord(game.search, word)).flatMap((word) => variantsFor(game, word)))];
 
-// game は { search（正規化した名前・原題・フォルダ名）, variants（変わった遊び方の名前）, players（人数の一覧）, genres, minutes（[短い, 長い] か null）, weight（1〜5 か null）,
+// game は { description（正規化した説明。読み込むまでは空）, subs（下の分類）, search（正規化した名前・原題・フォルダ名）, variants（変わった遊び方の名前）, players（人数の一覧）, genres, minutes（[短い, 長い] か null）, weight（1〜5 か null）,
 //   timeRank・weightRank（全ゲームの中での順位。0 始まり。書いていなければ null）, fav（お気に入りか）, played（遊んだことがあるか）}
 // 時間や難しさを書いていないゲームは、その範囲を狭めたときには出さない
 export const queryWords = (q) => q.split(/[\s　]+/).map(normalize).filter(Boolean);
 export const matches = (game, state) => {
     const words = queryWords(state.q);
-    if (!words.every((word) => includesWord(game.search, word) || (word.length >= 2 && includesWord(game.keywords ?? '', word)) || variantsFor(game, word).length > 0)) return false;
+    if (!words.every((word) => includesWord(game.search, word) || (word.length >= 2 && (includesWord(game.keywords ?? '', word) || includesWord(game.description ?? '', word))) || variantsFor(game, word).length > 0)) return false;
     if (state.fav && !game.fav) return false;
     // 人数：範囲の中の人数で遊べるものを残す（7人以上は「6人以上」として数える。5〜5 なら5人ちょうどで遊べるもの）
     if (state.players && !game.players.some((n) => Math.min(n, MANY_PLAYERS) >= state.players[0] && Math.min(n, MANY_PLAYERS) <= state.players[1])) return false;
     if (state.played === 'yes' && !game.played) return false;
     if (state.played === 'no' && game.played) return false;
-    if (state.genres.length > 0 && !state.genres.some((genre) => game.genres.includes(genre))) return false;
+    if (state.genres.length > 0 && !matchesGenres(game, state.genres, state.subs ?? [])) return false;
     if ((state.excludeGenres ?? []).some((genre) => game.genres.includes(genre))) return false;
     if (state.time && !(Number.isInteger(game.timeRank) && game.timeRank >= state.time[0] && game.timeRank <= state.time[1])) return false;
     if (state.weight && !(Number.isInteger(game.weightRank) && game.weightRank >= state.weight[0] && game.weightRank <= state.weight[1])) return false;
@@ -315,13 +339,14 @@ const byTime = (a, b) => (a.timeRank ?? Infinity) - (b.timeRank ?? Infinity);
 const byWeight = (a, b) => (a.weightRank ?? Infinity) - (b.weightRank ?? Infinity);
 // 新着順：追加日の新しい順。追加日のないものは最後（同じなら一覧の順のまま）
 const byAdded = (a, b) => (a.added ? (b.added ? (a.added < b.added ? 1 : a.added > b.added ? -1 : 0) : -1) : b.added ? 1 : 0);
-// 検索の当たり具合（小さいほど先）：0 名前の頭、1 名前の中、2 原題・別名・フォルダ名、2.5 変わった遊び方、3 言い換え（ジャンル・人数など）。語が複数なら、いちばん遠いもの
+// 検索の当たり具合（小さいほど先）：0 名前の頭、1 名前の中、2 原題・別名・フォルダ名、2.5 変わった遊び方、3 言い換え（ジャンル・人数など）、4 説明の文だけ。語が複数なら、いちばん遠いもの
 export const searchRank = (game, words) => Math.max(0, ...words.map((word) => {
     const names = (game.name ?? '').split('/').filter(Boolean);
     if (names.some((name) => name.startsWith(word))) return 0;
     if (names.some((name) => includesWord(name, word))) return 1;
     if (includesWord(game.search, word)) return 2;
-    return variantsFor(game, word).length > 0 ? 2.5 : 3;
+    if (variantsFor(game, word).length > 0) return 2.5;
+    return !includesWord(game.keywords ?? '', word) && includesWord(game.description ?? '', word) ? 4 : 3;
 }));
 export const sortGames = (games, sort, q = '') => {
     const words = queryWords(q);
@@ -353,7 +378,7 @@ export const compareByReading = (a, b) => collator.compare(readingKey(a.name, a.
 // 絞り込み・並び替えの最終状態の保存（localStorage の asobiba.last-filters。設定の rememberFilters がオンのときだけ使う）
 // 保存するのは URL と同じ書き方（?genre=...）。検索の文字と「絞り込み」の欄の開け閉めは、保存しない
 export const LAST_FILTERS_KEY = 'asobiba.last-filters';
-const CONDITION_KEYS = ['q', 'players', 'genre', 'nogenre', 'time', 'weight', 'sort', 'fav', 'played', 'easy'];
+const CONDITION_KEYS = ['q', 'players', 'genre', 'nogenre', 'sub', 'time', 'weight', 'sort', 'fav', 'played', 'easy'];
 // URL に条件の指定があるか（あれば、保存した状態より URL を優先する。panel=open だけなら条件ではない）
 export const hasExplicitConditions = (search) => { const params = new URLSearchParams(search); return CONDITION_KEYS.some((key) => params.has(key)); };
 export const filtersToSave = (state, scale) => stateToSearch({ ...state, q: '', open: false }, scale);

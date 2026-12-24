@@ -68,7 +68,7 @@ export const frequentShelf = ({ plays = {}, order = [] } = {}) => {
 // 「途中のゲーム」の並び（ゲームの名前の一覧）。途中の対局の保存が端末に残っているゲームを、最近遊んだ順（時刻の分からないものは後ろに、order の順）
 //   保存の名前は「<ゲーム>.save」の形（記号や大文字の違いは無視する。packages/storage の createSaveSlot を使うゲームと、puzzle-kit の storage.js）。読むだけで、書き換えない
 const SAVE_NAME = /^(.+)[.:](?:save(?:\.v\d+)?|resume|cpu-game)$/;
-const SAVE_ALIASES = { burgundy: 'castles-of-burgundy', rftg: 'race-for-the-galaxy', tm: 'terraforming-mars' }; // 保存の名前がゲームの名前と違うもの
+const SAVE_ALIASES = { burgundy: 'castles-of-burgundy', rftg: 'race-for-the-galaxy', tm: 'terraforming-mars', ierukana: 'pokemon-ierukana' }; // 保存の名前がゲームの名前と違うもの
 const plain = (name) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 // 人が1手でも動かした保存か（safe-storage.js の hasProgress と同じ考え。一人用のゲームの保存の形も見る）

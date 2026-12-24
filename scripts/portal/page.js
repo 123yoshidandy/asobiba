@@ -4,7 +4,8 @@ import { createFavorites } from './favorites.js';
 import { sharedSettings } from './settings-model.js';
 import { createRecent, recentShelf, frequentShelf, resumeShelf, similarShelf, SHOWN, RESUME_SHOWN } from './recent.js';
 import { currentUser, resolveStatsUrl } from './user-stats.js';
-import { EMPTY_STATE, queryWords, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, cycleGenre, hasExplicitConditions, createFilterMemory, isBeginnerPreset, toggleBeginner, TIME_CHOICES, WEIGHT_CHOICES, WEIGHT_LABELS, PLAYER_MIN, MANY_PLAYERS, normalizeRank, normalizePlayers, nextPlayed, matches, sortGames, resultsHeading, variantHits, normalize, pickAgain, pickCandidates } from './filter.js';
+import { EMPTY_STATE, queryWords, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, cycleGenre, hasExplicitConditions, createFilterMemory, isBeginnerPreset, toggleBeginner, TIME_CHOICES, WEIGHT_CHOICES, WEIGHT_LABELS, PLAYER_MIN, MANY_PLAYERS, normalizeRank, normalizePlayers, nextPlayed, matches, sortGames, resultsHeading, variantHits, normalize, pickAgain, pickCandidates, toggleChoice, SUBGENRES, availableSubgenres } from './filter.js';
+import { createInfo } from './info.js';
 import { createNews, newsText } from './news.js';
 
 const panel = document.getElementById('filters');
@@ -33,6 +34,8 @@ const cards = [...list.querySelectorAll(':scope > li')].map((li) => ({
     keywords: li.dataset.keywords ?? '',
     players: li.dataset.players.split(' ').filter(Boolean).map(Number),
     genres: li.dataset.genres.split('|').filter(Boolean),
+    subs: (li.dataset.subs ?? '').split('|').filter(Boolean),
+    description: '',
     variants: (li.dataset.variants ?? '').split('|').filter(Boolean),
     hit: li.querySelector('.hit'),
     // 時間は「短い 長い」、難しさは 1〜5。書いていないゲームは空
@@ -264,7 +267,10 @@ pickOne.addEventListener('click', () => {
 });
 
 let sorted = null;
+const subGroup = document.getElementById('sub-group');
 const render = () => {
+    // 札の人数・時間（設定で消せる）
+    document.documentElement.classList.toggle('no-card-meta', !settings.get().cardInfo);
     // 並べる順（または、並べる順を決めていないときの検索の語）が変わったときだけ、カードを並べ直す。検索中は名前に当たったものが先
     const order = `${state.sort ?? ''}|${state.sort ? '' : queryWords(state.q).join(' ')}`;
     if (sorted !== order) {
@@ -289,7 +295,10 @@ const render = () => {
         const { key, value } = chip.dataset;
         // ジャンルは選んだものすべてを押した見た目にし、1つも選んでいなければ「すべて」を押した見た目にする
         const excluded = key === 'genre' && value !== '' && state.excludeGenres.includes(value);
-        const pressed = key === 'genre'
+        if (key === 'sub') chip.hidden = !availableSubgenres(state.genres).includes(value);
+        const pressed = key === 'sub'
+            ? state.subs.includes(value)
+            : key === 'genre'
             ? (value === '' ? state.genres.length === 0 && state.excludeGenres.length === 0 : state.genres.includes(value))
             : String(state[key] ?? '') === value;
         chip.setAttribute('aria-pressed', String(pressed));
@@ -297,6 +306,7 @@ const render = () => {
         if (excluded) { chip.dataset.excluded = 'true'; chip.setAttribute('aria-label', `${value}（除外）`); }
         else if (chip.dataset.excluded) { delete chip.dataset.excluded; chip.removeAttribute('aria-label'); }
     }
+    if (subGroup) subGroup.hidden = availableSubgenres(state.genres).length === 0;
     if (input.value !== state.q) input.value = state.q;
     favFilter.setAttribute('aria-pressed', String(state.fav));
     easyFilter.setAttribute('aria-pressed', String(isBeginnerPreset(state, scale)));
@@ -346,6 +356,19 @@ const saveNow = () => {
 const scheduleSave = () => { if (saveTimer === null) saveTimer = setTimeout(saveNow, 250); };
 addEventListener('pagehide', () => { if (saveTimer !== null) saveNow(); });
 
+// 詳しい表示（札の「?」。info.js）。説明の文は、初めて開くか検索するときに読む
+const info = createInfo({ cards });
+let descriptionsRequested = false;
+const loadDescriptions = () => {
+    if (descriptionsRequested) return;
+    descriptionsRequested = true;
+    info.load().then((all) => {
+        for (const card of cards) card.description = normalize(all[card.li.dataset.game] ?? '');
+        sorted = null;
+        render();
+    }).catch(() => { descriptionsRequested = false; }); // 読めなければ、次に検索欄を使うときに読み直す
+};
+
 // 検索の別の呼び名（search-aliases.js）は、最初の画面では読まず、検索欄を使うときに読む
 let aliasesRequested = false;
 const loadAliases = () => {
@@ -357,8 +380,9 @@ const loadAliases = () => {
         render();
     }).catch(() => { aliasesRequested = false; }); // 読めなければ、次に検索欄を使うときに読み直す
 };
-input.addEventListener('focus', loadAliases);
-input.addEventListener('input', () => { loadAliases(); update({ q: input.value }); });
+const loadSearchData = () => { loadAliases(); loadDescriptions(); };
+input.addEventListener('focus', loadSearchData);
+input.addEventListener('input', () => { loadSearchData(); update({ q: input.value }); });
 // 送信してもページを読み直さない（スマホのキーボードの「検索」で閉じるだけ）
 input.form.addEventListener('submit', (event) => { event.preventDefault(); input.blur(); });
 
@@ -366,7 +390,8 @@ for (const chip of chips) {
     chip.addEventListener('click', () => {
         const { key, value } = chip.dataset;
         if (key === 'genre' && value !== '') update(cycleGenre(state, value, genres));
-        else if (key === 'genre') update({ genres: [], excludeGenres: [] });
+        else if (key === 'genre') update({ genres: [], excludeGenres: [], subs: [] });
+        else if (key === 'sub') update({ subs: toggleChoice(state.subs, value, SUBGENRES) });
         else update({ [key]: value === '' ? null : value });
     });
 }
@@ -443,5 +468,5 @@ if (newsBar && fresh.length > 0) {
 
 panel.hidden = false;
 render();
-if (state.q) loadAliases();
+if (state.q) loadSearchData();
 favorites.sync();
