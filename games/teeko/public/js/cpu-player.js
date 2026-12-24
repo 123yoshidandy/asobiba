@@ -3,7 +3,7 @@
  * CPU は自分の席のビュー（盤・手持ち・合法手。隠す情報はない）だけを見て決める。乱数はゲームのものを使わず、ビューから作る
  *
  * 強さ（読みは engine.js。深さと局面の数で打ち切り、時間は使わない）
- * - やさしい：ほとんど合法手からの無作為（読まない）。ただし、自分が勝てる手があるときは必ず指す。1割強だけ、2手読みに大きな迷いを足して指す
+ * - やさしい：ほとんど合法手からの無作為（読まない）。自分が勝てる手には4割だけ気づく。ごく一部（4%）は、2手読みに大きな迷いを足して指す
  * - ふつう：2手読み（自分の手と相手の返し）に、小さな迷い
  * - つよい：必ず5手、局面の上限まで深く（8手まで）
  * 旧い保存の強さ（expert・hard）は normalizeLevel で つよい に読み替える
@@ -16,13 +16,12 @@ import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export { CPU_LEVELS };
 export const LEVELS = {
-    easy: { depth: 2, noise: 90 },
+    // sensible：無作為ではなく読んで指す割合。win：無作為のときに、1手の勝ちに気づく割合
+    easy: { depth: 2, noise: 90, sensible: 0.04, win: 0.4 },
     // slip：読みの点を使わず、相手にすぐ勝たれない手から無作為に指す割合
     normal: { depth: 2, noise: 12, slip: 0.62 },
     strong: { depth: 5, maxDepth: 8, nodeLimit: 100000, noise: 0.5 }
 };
-// やさしいが、無作為ではなく読んで指す割合
-const EASY_SENSIBLE = 0.04;
 // 旧い強さの id（保存した設定・遊びかけの対局・部屋の保存）を今の3段階に読み替える。知らない id は ふつう
 export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong', master: 'strong' } });
 
@@ -54,12 +53,12 @@ const commandOf = (code) => {
     return from === PLACE ? { type: 'place', pt: to } : { type: 'move', from, to };
 };
 
-// 合法手からの無作為（自分が勝てる手があれば、それを指す）
+// 合法手からの無作為（自分が勝てる手があれば、ときどき気づいて指す）
 function randomCommand(view, random) {
     const pick = (list) => list[Math.floor(random() * list.length)];
     const { place, moves } = view.legal;
     const winning = winningCommand(view);
-    if (winning) return winning;
+    if (winning && random() < LEVELS.easy.win) return winning;
     if (view.step === 'place') {
         const m = pick(place);
         return m ? { type: 'place', pt: m.pt } : null;
@@ -87,7 +86,7 @@ export function decide(view, level = 'normal') {
     if (!view.step) return null;
     const opt = LEVELS[level];
     const random = cpuRandom(view);
-    if (level === 'easy' && random() >= EASY_SENSIBLE) return randomCommand(view, random);
+    if (level === 'easy' && random() >= opt.sensible) return randomCommand(view, random);
     const { scored } = think(view, level);
     if (!scored.length) return null;
     const slipped = slipMove(scored, opt, random);
