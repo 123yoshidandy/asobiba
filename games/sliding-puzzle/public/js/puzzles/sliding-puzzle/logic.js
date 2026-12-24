@@ -4,6 +4,7 @@
  * 盤：size × size のマス（行ごとに 0 から数える）。1 〜 size²-1 の数字のタイルと、空きマス 1 つ（0）
  * 完成：左上から順に 1, 2, 3 … と並び、右下が空きマス
  * 問題：{ size, tiles: [size² 個。0 が空きマス] }（解ける配置だけ。答えは入れない）
+ *       絵で並べる問題（シードが PICTURE_SEED 以上）は、絵の番号 art が付く（並びの作り方は数字と同じ）
  * 状態：{ moves: [cell …] }（これまでの手。cell は、動かしたタイルがあったマス。その手でタイルは空きマスに入る）
  *       タイルの位置は、問題に手を順に当てて求める＝状態と盤が食い違わない
  * 入力：{ cell }  そのマスのタイルを押す。空きマスと同じ行か列にあれば、間のタイルもまとめて1枚ずつ空きマスのほうへ動かす
@@ -25,6 +26,8 @@ export const MIN_DISTANCE = { easy: 8, normal: 24, hard: 56 };
 // 探すノードの数の上限（最短を探す・重み 1.5 で探す）。上限を超えたら、次の方法にする
 const NODE_LIMIT = { 3: [3000000], 4: [60000, 400000] };
 const NEAR_WEIGHT = 1.5;
+export const PICTURE_SEED = 2 ** 32;
+export const ART_COUNT = 4; // art.js の絵の数
 const CACHE_LIMIT = 20000;
 
 export const goalTiles = (size) => Array.from({ length: size * size }, (_, i) => (i === size * size - 1 ? 0 : i + 1));
@@ -81,7 +84,9 @@ export function generate(seed, difficulty) {
             const b = tiles.findIndex((v, i) => v && i > a);
             [tiles[a], tiles[b]] = [tiles[b], tiles[a]];
         }
-        if (manhattan(size, tiles) >= MIN_DISTANCE[difficulty] && !isGoal(size, tiles)) return { size, tiles };
+        if (manhattan(size, tiles) >= MIN_DISTANCE[difficulty] && !isGoal(size, tiles)) {
+            return seed >= PICTURE_SEED ? { size, tiles, art: (seed - PICTURE_SEED) % ART_COUNT } : { size, tiles };
+        }
     }
 }
 

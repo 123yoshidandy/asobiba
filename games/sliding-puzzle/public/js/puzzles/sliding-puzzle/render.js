@@ -8,8 +8,12 @@
 
 import { injectStyle, el, observeSize, cellAt } from '../common/dom.js';
 import { tilesAfter, chainMoves } from './logic.js';
+import { artUrl, ART_NAMES } from './art.js';
+// storage.js は game.js を読むので輪になる。頭を付けて、直接読み書きする
+import { loadJson, saveJson } from '../../safe-storage.js';
 
 const TAP_DISTANCE = 10;
+const NUMBERS_KEY = 'sliding-puzzle.numbers'; // 絵のタイルに番号を出すか
 
 const CSS = `
 .sliding-puzzle { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 100%; }
@@ -33,6 +37,19 @@ const CSS = `
 @keyframes sliding-puzzle-glow { from { filter: brightness(1); } to { filter: brightness(1.14); } }
 @keyframes sliding-puzzle-nope { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4%); } 75% { transform: translateX(4%); } }
 @keyframes sliding-puzzle-wave { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-12%); } }
+.sliding-puzzle.picture .face { background: var(--art) calc(var(--cs) * (var(--col) * -1 - .04)) calc(var(--cs) * (var(--row) * -1 - .04)) / calc(var(--cs) * var(--n)) calc(var(--cs) * var(--n)) no-repeat; border-color: rgba(10, 18, 28, .55); box-shadow: 0 calc(var(--cs) * .035) 0 rgba(10, 18, 28, .5); text-shadow: none; }
+.sliding-puzzle.picture .face::before { display: none; }
+.sliding-puzzle.picture .face span { position: absolute; left: 6%; top: 6%; min-width: 1.5em; padding: 1px 2px; border-radius: 4px; background: rgba(255, 255, 255, .85); font-size: max(9px, calc(var(--cs) * .19)); text-align: center; }
+.sliding-puzzle.picture:not(.numbers) .face span { display: none; }
+.sliding-puzzle.picture .face::after { box-shadow: 0 0 0 1.5px #fff; }
+.sliding-puzzle.picture .tile.recommended .face { box-shadow: 0 0 0 calc(var(--cs) * .06) var(--hint), 0 0 calc(var(--cs) * .25) var(--hint); }
+.sliding-puzzle.picture .tile.last { visibility: hidden; }
+.sliding-puzzle.picture.solved .tile.last { visibility: visible; }
+.sliding-puzzle.picture.solved .face span, .sliding-puzzle.picture.solved .face::after { display: none; }
+.sliding-puzzle .foot { flex: none; display: flex; align-items: center; justify-content: center; gap: 10px; max-width: 100%; }
+.sliding-puzzle .sample { flex: none; width: 56px; height: 56px; border-radius: 6px; background: var(--art) center / cover; }
+.sliding-puzzle.picture .count { font-size: 13px; }
+.sliding-puzzle .numbering { flex: none; min-height: 36px; padding: 4px 10px; font-size: 13px; }
 @media (prefers-reduced-motion: reduce) {
     .sliding-puzzle .tile { transition: none; }
     .sliding-puzzle .face { transition: none; }
@@ -50,13 +67,33 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let tiles = tilesAfter(puzzle, state?.moves) ?? puzzle.tiles;
     let down = null;
 
-    const root = el('div', { class: 'sliding-puzzle' });
+    const art = Number.isInteger(puzzle.art) && ART_NAMES[puzzle.art] ? puzzle.art : null; // 絵で並べるときの絵の番号
+    const root = el('div', { class: art === null ? 'sliding-puzzle' : 'sliding-puzzle picture' });
+    if (art !== null) root.style.setProperty('--art', artUrl(art));
     const field = el('div', { class: 'field', role: 'group', 'aria-label': '盤面' });
     const grid = el('div', { class: 'grid' });
     const count = el('p', { class: 'count', 'aria-live': 'polite' });
     field.append(grid);
     root.append(field);
-    if (!readOnly) root.append(count);
+    // 絵のときは、見本と「番号」の切り替えを、手数の行に並べる
+    let numbers = art !== null && loadJson(NUMBERS_KEY, true) !== false;
+    let numberButton = null;
+    if (!readOnly && art !== null) {
+        numberButton = el('button', { type: 'button', class: 'numbering secondary' });
+        const showNumbers = () => {
+            root.classList.toggle('numbers', numbers);
+            numberButton.setAttribute('aria-pressed', String(numbers));
+            numberButton.textContent = numbers ? '番号 あり' : '番号 なし';
+        };
+        numberButton.addEventListener('click', () => {
+            numbers = !numbers;
+            saveJson(NUMBERS_KEY, numbers);
+            showNumbers();
+        });
+        showNumbers();
+        root.append(el('div', { class: 'foot' }, [el('div', { class: 'sample', role: 'img', 'aria-label': `見本：${ART_NAMES[art]}` }), count, numberButton]));
+    } else if (!readOnly) root.append(count);
+    if (readOnly) root.classList.toggle('numbers', numbers);
     container.replaceChildren(root);
     root.style.setProperty('--n', n);
     field.style.setProperty('--n', n);
@@ -69,10 +106,21 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         grid.append(slot);
     }
     const nodes = new Map();
-    for (let value = 1; value < n * n; value++) {
+    // 絵のときは、空きマスの分の1枚も作り、そろったら見せる
+    for (let value = 1; value < n * n + (art === null ? 0 : 1); value++) {
         const goal = value - 1;
         const hue = Math.round(((Math.floor(goal / n) + (goal % n)) / (2 * n - 2)) * 290 + 20);
-        const tile = el('div', { class: 'tile', 'data-tile': value }, [el('div', { class: 'face', text: String(value) })]);
+        const face = art === null ? el('div', { class: 'face', text: String(value) }) : el('div', { class: 'face' }, [el('span', { text: String(value) })]);
+        const tile = el('div', { class: 'tile', 'data-tile': value }, [face]);
+        tile.style.setProperty('--col', goal % n);
+        tile.style.setProperty('--row', Math.floor(goal / n));
+        if (value === n * n) {
+            tile.classList.add('last');
+            tile.style.setProperty('--x', n - 1);
+            tile.style.setProperty('--y', n - 1);
+            grid.append(tile);
+            continue;
+        }
         tile.style.setProperty('--hue', hue);
         tile.style.setProperty('--order', goal);
         nodes.set(value, tile);
@@ -81,7 +129,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
 
     const stopObserving = observeSize(container, ({ width, height }) => {
         // 盤の下の表示（24px）とすきま（10px）を引いた残りに収める。画面の端にぴったりつかないよう、左右に少しあける（遊び方の図は、入れ物いっぱいに描く）
-        const room = readOnly ? height : height - 34;
+        const room = readOnly ? height : height - (art === null ? 34 : 66);
         const side = Math.floor(Math.min(readOnly ? width : width - 16, room, 86 * n));
         const cs = side / (n + 0.16);
         root.style.setProperty('--cs', `${cs.toFixed(2)}px`);
@@ -109,7 +157,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         if (decoration.solved) {
             count.textContent = `クリア！ ${moves} 手`;
         } else {
-            count.innerHTML = `<b>${moves}</b> 手　合っている ${home} / ${n * n - 1} 枚`;
+            count.innerHTML = art === null ? `<b>${moves}</b> 手　合っている ${home} / ${n * n - 1} 枚` : `<b>${moves}</b> 手　そろい ${home}/${n * n - 1}`;
         }
     };
 
