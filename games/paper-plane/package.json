@@ -1,0 +1,37 @@
+{
+    "name": "paper-plane",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "test": "vitest run",
+        "test:watch": "vitest"
+    },
+    "portal": {
+        "original": "Paper Plane",
+        "aliases": [
+            "かみひこうき",
+            "飛行機",
+            "ひこうき"
+        ],
+        "genres": [
+            "リアルタイム"
+        ],
+        "players": [
+            1
+        ],
+        "minutes": [
+            1,
+            3
+        ],
+        "weight": 1
+    },
+    "standards": {
+        "skip": {
+            "online": "1人で遊ぶゲームで、オンライン対戦は作らない",
+            "game-definition": "オンライン対戦を持たない",
+            "undo": "時間とともに進む遊びで、戻すと勝負にならない",
+            "hint": "風に合わせて指で操る遊びで、おすすめの手を出す場面がない",
+            "cpu": "1人で遊ぶゲームで、対戦相手の CPU はいない"
+        }
+    }
+}
