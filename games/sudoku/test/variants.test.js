@@ -11,7 +11,7 @@ function solveByHints(puzzle) {
     return sudoku.check(puzzle, state);
 }
 
-describe.each(['diagonal', 'jigsaw'])('%s の盤', (variant) => {
+describe.each(['diagonal', 'jigsaw', 'greater', 'arrow'])('%s の盤', (variant) => {
     it.each(Object.keys(SPECS))('%s：同じシードから同じ問題。答えは1つで、ヒントで解ける', (difficulty) => {
         for (const n of [1, 2, 3]) {
             const seed = variantSeed(variant, n);
@@ -40,6 +40,20 @@ describe('盤の種類', () => {
             const seen = new Set([unit.cells[0]]);
             for (const c of seen) for (const next of [c - 9, c + 9, c % 9 ? c - 1 : -1, c % 9 < 8 ? c + 1 : -1]) if (cells.has(next)) seen.add(next);
             expect([cells.size, seen.size]).toEqual([9, 9]);
+        }
+    });
+
+    it('大小の印と矢印の合計に反する数字は、解けたことにならない', () => {
+        for (const variant of ['greater', 'arrow']) {
+            const puzzle = generate(variantSeed(variant, 7), 'normal');
+            const answer = countSolutions(puzzle, 1).grid;
+            const values = answer.map((d, i) => (puzzle.givens[i] ? 0 : d));
+            const notes = new Array(81).fill(0);
+            expect(sudoku.check(puzzle, { values, notes }).solved).toBe(true);
+            const cells = variant === 'greater' ? puzzle.signs.flat() : puzzle.arrows.flat();
+            const cell = cells.find(c => !puzzle.givens[c]);
+            values[cell] = (values[cell] % 9) + 1;
+            expect(sudoku.check(puzzle, { values, notes }).solved).toBe(false);
         }
     });
 

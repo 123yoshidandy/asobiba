@@ -11,7 +11,9 @@
   "portal": {
     "variants": [
       "対角線",
-      "ジグソー"
+      "ジグソー",
+      "大小の印",
+      "矢印の合計"
     ],
     "original": "Sudoku",
     "aliases": [
