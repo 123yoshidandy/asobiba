@@ -22,10 +22,12 @@ const CSS = `
 .peg-solitaire .mark { fill: transparent; pointer-events: none; }
 .peg-solitaire .mark.recommended { fill: var(--hint-fill); stroke: var(--hint); stroke-width: 3.5; }
 .peg-solitaire.solved .tray { stroke: var(--accent-strong); stroke-width: 4; }
-.peg-solitaire .count { flex: none; margin: 0; height: 24px; line-height: 24px; font-size: 15px; color: var(--ink-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.peg-solitaire .count { flex: none; margin: 0; height: 24px; line-height: 20px; align-content: center; text-align: center; font-size: 15px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .peg-solitaire .count b { color: var(--ink); font-size: 18px; }
 .peg-solitaire .count.solved { color: var(--accent-strong); font-weight: 700; }
 .peg-solitaire .count.stuck { color: var(--accent-strong); }
+/* 狭い画面では知らせが2行になるので、先に2行分の高さを取る（文が変わっても盤が動かないように） */
+@media (max-width: 359px) { .peg-solitaire .count { height: 40px; } }
 @keyframes peg-solitaire-land { 0% { transform: scale(1.35); opacity: .4; } 100% { transform: scale(1); opacity: 1; } }
 @keyframes peg-solitaire-gone { 0% { transform: scale(1); opacity: 1; } 100% { transform: scale(.3); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
@@ -89,8 +91,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     marks.forEach(mark => board.append(mark));
 
     const stopObserving = observeSize(container, ({ width, height }) => {
-        // 盤の下ののこりの数の表示（24px）とすきま（10px）を引いた残りに収める
-        const room = readOnly ? height : height - 34;
+        // 盤の下ののこりの数の表示（ふつうは24px、狭い画面は40px）とすきま（10px）を引いた残りに収める
+        const room = readOnly ? height : height - (count.offsetHeight || 24) - 10;
         // 画面の端にぴったりつかないよう、左右に少しあける（遊び方の図は、入れ物いっぱいに描く）
         const size = Math.floor(Math.min(readOnly ? width : width - 16, room, 64 * COLS));
         board.setAttribute('width', size);
@@ -146,7 +148,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             const last = info.cells.find(cell => now[cell] === 1);
             count.textContent = last === hole ? `ぴったり！ はじめの穴に1個、${state.moves.length} 手` : `クリア！ 最後の1個、${state.moves.length} 手`;
         } else if (stuck) {
-            count.innerHTML = `飛べる手がありません（のこり <b>${left}</b> 個）。待ったで戻れます`;
+            count.innerHTML = `手詰まり（のこり <b>${left}</b> 個）。待ったで戻れます`;
         } else {
             count.innerHTML = `のこり <b>${left}</b> 個　${Number(state.moves?.length) || 0} 手`;
         }
