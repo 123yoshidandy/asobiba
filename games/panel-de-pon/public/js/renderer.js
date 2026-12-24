@@ -8,7 +8,7 @@ import { panelSprite, panelLayers, drawGarbage, pixelRatio } from './panel-art.j
 
 const POP_EFFECT_FRAMES = 14; // 弾けたあとに輪と星が広がる時間
 const FONT = "'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', 'Hiragino Sans', sans-serif";
-const RESULT_LABELS = { rematch: '再戦', room: '部屋に戻る' }; // 勝敗の画面のボタン（オンライン対戦）
+const RESULT_LABELS = { rematch: 'もう一度', room: '部屋に戻る' }; // 勝敗の画面のボタン（オンライン対戦）
 
 export let canvas;
 let g;
@@ -26,7 +26,7 @@ export let playMenuElement;
 let netNotice;
 let incomingKey = '';
 
-// 描画の初期化。onRematch・onBackToRoom は対戦の勝敗画面（CPU 対戦では「リトライ」「タイトルへ」）、
+// 描画の初期化。onRematch・onBackToRoom は対戦の勝敗画面（CPU 対戦では「もう一度」「タイトルへ」）、
 // onHome・onSound・onHelp はプレイ中の画面の上のボタンで呼ばれる
 export function initRenderer({ onRematch, onBackToRoom, onHome, onSound, onHelp, onAbort }) {
     canvas = document.createElement('canvas');
@@ -49,7 +49,7 @@ export function initRenderer({ onRematch, onBackToRoom, onHome, onSound, onHelp,
             <div class="versus-result-title"></div>
             <div class="message-score versus-result-score"></div>
             <div class="message-buttons">
-                <button type="button" class="message-button primary" data-action="rematch">再戦</button>
+                <button type="button" class="message-button primary" data-action="rematch">もう一度</button>
                 <button type="button" class="message-button" data-action="room">部屋に戻る</button>
             </div>
             <div class="versus-result-note"></div>
@@ -386,8 +386,8 @@ function drawMiniPanel(color, px, py, size) {
 }
 
 // 対戦の勝敗を表示する。title は 'WIN' など、score は勝ち数の表示、note は「相手を待っています」などの一言。
-// canRematch が false なら「もう1回」を押せなくする（押したあと・相手が部屋を出たあと）。
-// labels でボタンの文字を変える（CPU 対戦では「リトライ」「タイトルへ」）
+// canRematch が false なら「もう一度」を押せなくする（押したあと・相手が部屋を出たあと）。
+// labels でボタンの文字を変える（CPU 対戦では「もう一度」「タイトルへ」）
 export function showVersusResult(title, score, { note = '', canRematch = true, labels = RESULT_LABELS } = {}) {
     versusResultElement.querySelector('[data-action="rematch"]').textContent = labels.rematch;
     versusResultElement.querySelector('[data-action="room"]').textContent = labels.room;

@@ -100,7 +100,7 @@ describe('オンライン対戦のゲームの定義', () => {
         expect(b.all('error')).toEqual([]);
     });
 
-    it('2人とも「もう1回」を押すと、勝ち数を引き継いで次の対戦が始まる', async () => {
+    it('2人とも「もう一度」を押すと、勝ち数を引き継いで次の対戦が始まる', async () => {
         const { a, b, matchId } = await startMatch();
         await a.send('lose', { matchId });
         await a.send('ready');
