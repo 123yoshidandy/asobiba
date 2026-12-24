@@ -2,7 +2,7 @@
  * 画面の手助け（行き先の選び方・動かせない理由・相手の直前の手）。画面にはよらない。ルールは rules.js
  */
 
-import { nextSteps, playSteps, applyStep, target, BAR, OFF } from './rules.js';
+import { nextSteps, playSteps, applyStep, target, NARDI, BAR, OFF } from './rules.js';
 
 // 選んだ駒の行き先：1歩と、同じ駒で目を続けて使う行き先。返り値は Map（行き先 → 歩の並び）
 // 同じ行き先への道が2つあるときは、歩が少ない・目の合計が小さい・途中で相手の駒を打たない順で選ぶ
@@ -15,13 +15,13 @@ export function destinations(start, p, dice, steps, from, legal) {
     while (frontier.length) {
         const next = [];
         for (const node of frontier) {
-            const before = playSteps(start, p, dice, [...steps, ...node.steps]).board;
+            const before = playSteps(start, p, dice, [...steps, ...node.steps], !!legal.rule).board;
             for (const x of nextSteps(start, p, dice, [...steps, ...node.steps], legal)) {
                 if (x.from !== node.at) continue;
                 const path = { steps: [...node.steps, [x.from, x.die]], hitsOnWay: node.hits };
                 const prev = found.get(x.to);
                 if (!prev || better(path, prev) < 0) found.set(x.to, path);
-                if (x.to !== OFF) next.push({ at: x.to, steps: path.steps, hits: node.hits + (applyStep(before, p, x.from, x.die).hit ? 1 : 0) });
+                if (x.to !== OFF) next.push({ at: x.to, steps: path.steps, hits: node.hits + (applyStep(before, p, x.from, x.die, legal.rule ? NARDI : null).hit ? 1 : 0) });
             }
         }
         frontier = next;
@@ -32,16 +32,17 @@ export function destinations(start, p, dice, steps, from, legal) {
 // 自分の駒 from を押したときに出す理由。from に駒がないときと、言うことがないときは null
 // 動かせる駒でも、小さい目で動けるのに大きい目しか使えないときは理由を返す
 export function stuckReason(start, p, dice, steps, from, legal) {
-    const played = playSteps(start, p, dice, steps);
+    const played = playSteps(start, p, dice, steps, !!legal.rule);
     if (!played || !(from >= 1 && from <= BAR) || !played.board[p][from]) return null;
     const mine = nextSteps(start, p, dice, steps, legal).filter(x => x.from === from);
-    const usable = played.remaining.filter(die => target(played.board, p, from, die) >= 0);
+    const usable = played.remaining.filter(die => target(played.board, p, from, die, legal.rule) >= 0);
     if (mine.length > 0) {
         // 片方しか使えない番：大きい目を使う決まり
         const bigOnly = legal.max === 1 && dice[0] !== dice[1] && usable.some(die => !mine.some(x => x.die === die));
         return bigOnly ? '大きい目を使います' : null;
     }
     if (legal.max > 0 && steps.length >= legal.max) return '目は使い切りました。「決定」で番を終えます';
+    if (usable.length === 0 && legal.rule && from === 24 && played.board[p][24] <= legal.rule.headFloor) return '頭（24）から出せる数を超えています';
     if (usable.length === 0) return played.board[p][BAR] > 0 && from !== BAR ? 'バーの駒を先に入れます' : 'この駒は動かせません';
     return dice[0] === dice[1] ? '目をできるだけ多く使う必要があります' : '両方の目を使う必要があります';
 }

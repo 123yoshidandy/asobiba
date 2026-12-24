@@ -18,19 +18,21 @@ export default {
     allowCpu: true,
 
     settings: {
-        defaults: () => ({ level: 'normal', matchLength: 3, cube: true, short: false }),
+        defaults: () => ({ level: 'normal', matchLength: 3, cube: true, short: false, nardi: false }),
         validate: (patch, current) => ({
             level: patch?.level != null ? normalizeLevel(patch.level) : current.level,
             matchLength: MATCH_LENGTHS.includes(patch?.matchLength) ? patch.matchLength : current.matchLength,
             cube: typeof patch?.cube === 'boolean' ? patch.cube : current.cube,
             // 前からある部屋には値がないので、ふつうの15個
-            short: typeof patch?.short === 'boolean' ? patch.short : current.short === true
+            short: typeof patch?.short === 'boolean' ? patch.short : current.short === true,
+            // ナルディではキューブを使わない（Game が外す。選んだキューブは残す）
+            nardi: typeof patch?.nardi === 'boolean' ? patch.nardi : current.nardi === true
         })
     },
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）。CPU の強さは記録とは別に持つ
     create: ({ players, random, settings }) => {
-        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), matchLength: settings?.matchLength, cube: settings?.cube, short: settings?.short });
+        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), matchLength: settings?.matchLength, cube: settings?.cube, short: settings?.short, nardi: settings?.nardi });
         game.level = normalizeLevel(settings?.level);
         return game;
     },

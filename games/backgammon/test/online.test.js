@@ -13,7 +13,7 @@ describe('オンライン対戦（バックギャモン）', () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['しろ', 'くろ']);
         await a.send('setSettings', { settings: { level: 'easy', matchLength: 1, cube: false } });
-        expect(b.last('lobby').settings).toEqual({ level: 'easy', matchLength: 1, cube: false, short: false });
+        expect(b.last('lobby').settings).toEqual({ level: 'easy', matchLength: 1, cube: false, short: false, nardi: false });
         await a.send('start');
         const room = await server.store.getRoom(a.last('joined').roomCode);
         expect(room.game.level).toBe('easy');

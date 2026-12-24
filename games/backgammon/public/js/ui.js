@@ -8,7 +8,7 @@
 
 import { normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
-import { createBoard, legalPlays, nextSteps, playSteps, applyStep, diceList, startOf, KIND_NAMES } from './rules.js';
+import { createBoard, legalPlays, nextSteps, playSteps, applyStep, diceList, startOf, mirror, NARDI, KIND_NAMES } from './rules.js';
 import { MATCH_LENGTHS } from './game.js';
 import { destinations, stuckReason, foldRivalTurn, describeTurn, originsOf } from './assist.js';
 import * as art from './art.js';
@@ -29,14 +29,15 @@ const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
 function loadSettings(key = SETTINGS_KEY) {
-    const fallback = { level: 'normal', matchLength: 3, cube: true, short: false };
+    const fallback = { level: 'normal', matchLength: 3, cube: true, short: false, nardi: false };
     try {
         const s = loadJson(key, null);
         return {
             level: normalizeLevel(s?.level),
             matchLength: MATCH_LENGTHS.includes(s?.matchLength) ? s.matchLength : fallback.matchLength,
             cube: s?.cube !== false,
-            short: s?.short === true
+            short: s?.short === true,
+            nardi: s?.nardi === true
         };
     } catch {
         return fallback;
@@ -78,7 +79,8 @@ export default class UI {
             settings: [
                 { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] },
                 { key: 'matchLength', label: 'マッチ（何点先取か）', options: [{ value: 1, label: '1点' }, { value: 3, label: '3点' }, { value: 5, label: '5点' }, { value: 7, label: '7点' }] },
-                { key: 'cube', label: 'キューブ', options: [{ value: true, label: 'あり' }, { value: false, label: 'なし' }] },
+                { key: 'nardi', label: 'ルール', options: [{ value: false, label: 'バックギャモン' }, { value: true, label: 'ナルディ' }] },
+                { key: 'cube', label: 'キューブ（ナルディはなし）', options: [{ value: true, label: 'あり' }, { value: false, label: 'なし' }] },
                 { key: 'short', label: '駒の数', options: [{ value: false, label: '15個' }, { value: true, label: '8個（短い対局）' }] }
             ],
             onStart: (controller) => this.begin(controller),
@@ -131,6 +133,7 @@ export default class UI {
         seg('match', b => { this.settings.matchLength = Number(b.dataset.match); });
         seg('cube', b => { this.settings.cube = b.dataset.cube === 'on'; });
         seg('checkers', b => { this.settings.short = b.dataset.short === 'on'; });
+        seg('rule', b => { this.settings.nardi = b.dataset.nardi === 'on'; });
         guardStart($('start'), peekSavedGame, () => this.startNew());
         $('online-button').addEventListener('click', () => this.online.open());
         $('resume').addEventListener('click', () => {
@@ -211,16 +214,20 @@ export default class UI {
         document.querySelectorAll('#checkers button').forEach(b => b.setAttribute('aria-checked', String((b.dataset.short === 'on') === s.short)));
         // 1点勝負ではキューブに意味がないので、選べなくする
         document.querySelectorAll('#cube button').forEach(b => {
-            b.disabled = s.matchLength === 1;
-            b.setAttribute('aria-checked', String(s.matchLength > 1 && (b.dataset.cube === 'on') === s.cube));
+            b.disabled = s.matchLength === 1 || s.nardi;
+            b.setAttribute('aria-checked', String(!b.disabled && (b.dataset.cube === 'on') === s.cube));
         });
+        document.querySelectorAll('#rule button').forEach(b => b.setAttribute('aria-checked', String((b.dataset.nardi === 'on') === s.nardi)));
+        $('nardi-note').hidden = !s.nardi;
+        const picked = [s.nardi ? 'ナルディ' : '', s.short ? '8個' : ''].filter(Boolean).join('・');
+        $('more-note').textContent = picked ? `：${picked}` : '';
     }
 
     startNew() {
         saveStartSettings(START_KEY, this.settings);
         clearSavedGame();
         const s = this.settings;
-        this.start({ players: [{ name: currentUser() || 'あなた' }, { name: 'CPU', isCPU: true }], options: { matchLength: s.matchLength, cube: s.cube, short: s.short }, level: s.level });
+        this.start({ players: [{ name: currentUser() || 'あなた' }, { name: 'CPU', isCPU: true }], options: { matchLength: s.matchLength, cube: s.cube, short: s.short, nardi: s.nardi }, level: s.level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -311,7 +318,7 @@ export default class UI {
         if (e.type !== 'play' || e.seat === me) this.rivalTurn = foldRivalTurn(this.rivalTurn, e, me);
         switch (e.type) {
         case 'newGame':
-            shown.board = createBoard(startOf(this.view.options.short));
+            shown.board = createBoard(startOf(this.view.options.short, this.view.options.nardi));
             shown.dice = null;
             this.draw();
             if (e.crawford) this.toast('このゲームはダブルできません（クロフォード）', 2400);
@@ -382,14 +389,14 @@ export default class UI {
 
     afterMoves(before, owner, moves) {
         let board = before;
-        for (const m of moves) board = applyStep(board, owner, m.from, m.die).board;
+        for (const m of moves) board = applyStep(board, owner, m.from, m.die, this.rule).board;
         return board;
     }
 
     // 1歩を動かして見せる。打たれた相手の駒も、同時にバーへ動かす
     async animateStep(owner, from, die) {
         const before = this.shown.board;
-        const { board: after, to, hit } = applyStep(before, owner, from, die);
+        const { board: after, to, hit } = applyStep(before, owner, from, die, this.rule);
         const bottom = this.seat;
         const fly = [{ owner, from, to, fromIndex: before[owner][from] - 1, fromCount: before[owner][from], toIndex: after[owner][to] - 1, toCount: after[owner][to] }];
         if (hit) {
@@ -450,13 +457,18 @@ export default class UI {
         }
         const key = `${v.gameNo}:${v.eventSeq}`;
         if (this.turn?.key === key) return;
-        this.turn = { key, start: v.board, dice: v.dice, legal: legalPlays(v.board, this.seat, v.dice), steps: [] };
+        this.turn = { key, start: v.board, dice: v.dice, legal: legalPlays(v.board, this.seat, v.dice, v.options.nardi), steps: [] };
         this.selected = null;
     }
 
     currentBoard() {
         const t = this.turn;
-        return playSteps(t.start, this.seat, t.dice, t.steps).board;
+        return playSteps(t.start, this.seat, t.dice, t.steps, !!this.rule).board;
+    }
+
+    // ナルディなら、歩をなぞるときの決まり
+    get rule() {
+        return this.view?.options.nardi ? NARDI : null;
     }
 
     get interactive() {
@@ -475,6 +487,7 @@ export default class UI {
         const L = this.layers;
         const s = this.shown;
         const bottom = this.seat;
+        art.setNardi(this.view.options.nardi);
         art.drawCheckers(L.checkers, s.board, bottom);
         L.dice.replaceChildren();
         if (s.dice) {
@@ -511,8 +524,9 @@ export default class UI {
             for (const p of new Set(this.rivalTurn.moves.map(m => m.to))) if (p > 0) ringAt(rival, p, 'last-from');
             for (const p of originsOf(this.rivalTurn)) {
                 // その点に今ある駒（どちらの色でも）の、次の位置に置く
-                const owner = p < 25 && board[bottom][25 - p] ? bottom : rival; // バー（25）は相手の駒だけ
-                const i = owner === bottom ? 25 - p : p;
+                const mine = p < 25 ? mirror(p, !!this.rule) : 0;   // 下の人の番号に直した点
+                const owner = mine && board[bottom][mine] ? bottom : rival; // バー（25）は相手の駒だけ
+                const i = owner === bottom ? mine : p;
                 const n = board[owner][i];
                 const [x, y] = art.checkerXY(bottom, owner, i, n, n + 1);
                 art.el('circle', { class: 'last-origin', cx: x, cy: y, r: art.R - 4 }, L.marks);
@@ -530,7 +544,7 @@ export default class UI {
         const t = this.turn;
         this.dests = destinations(t.start, bottom, t.dice, t.steps, this.selected, t.legal);
         for (const [to, steps] of this.dests) {
-            const after = playSteps(t.start, bottom, t.dice, [...t.steps, ...steps]).board;
+            const after = playSteps(t.start, bottom, t.dice, [...t.steps, ...steps], !!this.rule).board;
             const n = after[bottom][to];
             if (to > 0) art.el('polygon', { class: 'dest', points: art.pointShape(to) }, L.dests);
             const [x, y] = art.checkerXY(bottom, bottom, to, n - 1, n);
@@ -553,7 +567,7 @@ export default class UI {
         $('rival').classList.toggle('active', turn === rival.id);
         $('me').classList.toggle('active', turn === me.id);
         const o = v.options;
-        $('match-info').textContent = (o.matchLength === 1 ? '1点勝負' : `${o.matchLength}点先取`) + (o.short ? '・短い' : '') + (v.crawford ? '・クロフォード' : '');
+        $('match-info').textContent = (o.matchLength === 1 ? '1点勝負' : `${o.matchLength}点先取`) + (o.nardi ? '・ナルディ' : '') + (o.short ? '・短い' : '') + (v.crawford ? '・クロフォード' : '');
     }
 
     renderTurnInfo() {
@@ -600,7 +614,7 @@ export default class UI {
             let board = this.currentBoard();
             let hit = false;
             for (const [from, die] of steps) {
-                const step = applyStep(board, this.seat, from, die);
+                const step = applyStep(board, this.seat, from, die, this.rule);
                 hit ||= step.hit;
                 board = step.board;
             }
