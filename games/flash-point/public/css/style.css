@@ -245,3 +245,6 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 
 /* 要望・不具合のリンクも、隣のボタンと同じ色にする（指定がないと、リンクの既定の青になる） */
 .feedback-link { color: inherit; }
+
+/* 薄い文字を読めるようにする */
+.setup-row.off { opacity: .5; }

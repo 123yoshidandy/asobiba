@@ -564,3 +564,7 @@ dialog h2 { margin: 0; font-size: 18px; color: var(--brass); outline: none; disp
     .era-info span { font-size: 10.5px; }
     .act-btn { font-size: 13px; }
 }
+
+/* 押す範囲を、見た目を変えずに広げる */
+.topbar > .icon-btn { position: relative; }
+.topbar > .icon-btn::after { content: ''; position: absolute; inset: -3px -2px; }

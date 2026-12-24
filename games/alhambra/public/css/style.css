@@ -574,3 +574,8 @@ dialog .buttons { display: flex; justify-content: center; gap: 12px; flex: none;
     .topbar { gap: 4px; }
     .topbar .icon-btn { width: 34px; }
 }
+
+/* 押す範囲を、見た目を変えずに広げる */
+.hcard { position: relative; }
+.hcard::after { content: ''; position: absolute; inset: -3px 0; }
+.score-button::after { content: ''; position: absolute; inset: -3px 0; }

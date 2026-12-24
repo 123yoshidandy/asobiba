@@ -419,3 +419,7 @@ dialog h2:focus-visible { outline: none; }
 
 /* 結果の見出し：勝った人の名前が長いときは、省略記号で縮める */
 #result-title { min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* 押す範囲を、見た目を変えずに広げる */
+.bar > .icon-btn { position: relative; }
+.bar > .icon-btn::after { content: ''; position: absolute; inset: 0 -2px; }

@@ -388,3 +388,7 @@ dialog h2:focus-visible { outline: none; }
     .bar .icon-btn { width: 32px; padding: 0; }
     .status { gap: 6px; padding-left: 2px; font-size: 13px; }
 }
+
+/* 押す範囲を、見た目を変えずに広げる */
+.segmented.wide button { position: relative; }
+.segmented.wide button::after { content: ''; position: absolute; inset: -4px 0; }

@@ -525,3 +525,7 @@ dialog h2:focus-visible { outline: none; }
 #result .buttons .btn { flex: 1 1 0; min-width: 0; padding-left: 4px; padding-right: 4px; white-space: nowrap; }
 .end-actions { display: flex; flex: none; grid-column: 1 / -1; justify-content: center; align-items: center; gap: 10px; margin: 0 auto; }
 .end-actions .btn { flex: none; width: auto; margin: 0; white-space: nowrap; }
+
+/* 押す範囲を、見た目を変えずに広げる */
+.sort-btn { position: relative; }
+.sort-btn::after { content: ''; position: absolute; inset: -6px -4px; }

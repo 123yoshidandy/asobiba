@@ -379,3 +379,12 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 /* 終局のあと：操作の欄に「結果」と「もう一度」 */
 #end-bar, #hold-bar { gap: 4px; }
 #hold-bar[hidden] { display: none; }
+
+/* 押す範囲を、見た目を変えずに広げる */
+.topbar .icon-btn { position: relative; }
+.topbar .icon-btn::after { content: ''; position: absolute; inset: -3px -1px; }
+.topbar #decks { position: relative; }
+.topbar #decks::after { content: ''; position: absolute; inset: -3px 0; }
+
+/* 薄い文字を読めるようにする */
+.act:disabled, .act.off:not(:disabled) { opacity: .5; }

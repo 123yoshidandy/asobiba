@@ -809,3 +809,6 @@ dialog h2:focus-visible { outline: none; }
     .opponents:has(> .opp:nth-child(3)) .opp-pts { font-size: 13px; }
     .opponents:has(> .opp:nth-child(3)) .opp-sub { gap: 2px; font-size: 10px; --ico: 9px; --dot: 8px; }
 }
+
+/* 薄い文字を読めるようにする */
+.sph.empty { opacity: .45; }

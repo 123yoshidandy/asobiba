@@ -348,3 +348,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     .topbar .meter { padding: 0 5px; }
     .topbar .icon-btn { width: 31px; }
 }
+
+/* 押す範囲を、見た目を変えずに広げる */
+.topbar .icon-btn { position: relative; }
+.topbar .icon-btn::after { content: ''; position: absolute; inset: -3px -2px; }
+.hero-chip { position: relative; }
+.hero-chip::after { content: ''; position: absolute; inset: -3px 0; }

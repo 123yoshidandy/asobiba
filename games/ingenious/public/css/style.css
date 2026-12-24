@@ -380,3 +380,7 @@ dialog h2:focus-visible { outline: none; }
 .tile.last .tile-hex { stroke: var(--side, var(--gold)); stroke-width: 1.6; }
 .score-row .who { border-left: 4px solid var(--side, var(--gold)); padding-left: 5px; }
 .result-reason { margin: 0 0 8px; font-size: 13px; font-weight: 800; text-align: center; }
+
+/* 押す範囲を、見た目を変えずに広げる */
+.tile-btn { position: relative; }
+.tile-btn::after { content: ''; position: absolute; inset: 0 -1.5px; }

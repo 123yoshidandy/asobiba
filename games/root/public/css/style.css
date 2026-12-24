@@ -459,3 +459,13 @@ dialog h2:focus-visible { outline: none; }
     .score-chip:has(small) .emblem { display: none; }
     .score-chip:has(small) b { font-size: 11px; }
 }
+
+/* 押す範囲を、見た目を変えずに広げる */
+.zoom .icon-btn { position: relative; }
+.zoom .icon-btn::after { content: ''; position: absolute; inset: -3px; }
+#cancel { position: relative; }
+#cancel::after { content: ''; position: absolute; inset: -3px; }
+
+/* 薄い文字を読めるようにする */
+/* 明るい色（兎・鼠）の上は濃い文字にする */
+.card.s-rabbit .c-band, .card.s-mouse .c-band, .suit-dot.s-rabbit, .suit-dot.s-mouse { color: #2a1a00; }

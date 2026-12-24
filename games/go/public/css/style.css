@@ -337,3 +337,9 @@ dialog .link { align-self: center; padding: 2px 8px; }
     .bar { gap: 4px; }
     .bar .icon-btn { flex: 0 1 38px; min-width: 28px; }
 }
+
+/* 持ち時間の2段は、外側へだけ広げる */
+.segmented.clocks button { position: relative; }
+.segmented.clocks button::after { content: ''; position: absolute; inset: 0; }
+.segmented.clocks button:nth-child(-n+3)::after { top: -3px; }
+.segmented.clocks button:nth-child(n+4)::after { bottom: -3px; }

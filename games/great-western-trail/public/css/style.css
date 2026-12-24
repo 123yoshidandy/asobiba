@@ -524,3 +524,7 @@ dialog h2 { margin: 0; font-size: 18px; color: var(--accent); outline: none; }
     .topbar .icon-btn { width: 31px; }
     .round-info span { font-size: 11.5px; }
 }
+
+/* 押す範囲を、見た目を変えずに広げる */
+.topbar .icon-btn { position: relative; }
+.topbar .icon-btn::after { content: ''; position: absolute; inset: -3px -1.5px; }
