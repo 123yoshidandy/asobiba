@@ -694,7 +694,8 @@ dialog h2:focus-visible { outline: none; }
     position: fixed;
     left: 50%;
     width: max-content;
-    bottom: 70px;
+    /* カードやトークンのおすすめの印を隠さないように、画面の上端に出す */
+    top: calc(8px + env(safe-area-inset-top, 0px));
     z-index: 80;
     max-width: calc(100% - 32px);
     padding: 8px 14px;
