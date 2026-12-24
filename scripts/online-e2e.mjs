@@ -120,9 +120,13 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // タイトルの「オンラインで遊ぶ」ボタンの名前の候補（ゲームによって違う）
 const ONLINE_LABELS = ['オンラインで遊ぶ', 'オンライン対戦', 'オンライン', '対戦', '対戦する'];
 
+// 入口とロビーが独自の画面のゲーム（docs/online.md）。共通のロビーを操作するこの試験では扱えない
+export const CUSTOM_LOBBY = ['mine-blocks', 'panel-de-pon', 'wordle'];
+
 const FINISH_MAX_MOVES = 2000; // --finish で打つ手の上限（止まらないゲームの安全装置）
 
 export async function runE2E({ game, moves: requestedMoves = 6, shots = null, finish = false }) {
+    if (CUSTOM_LOBBY.includes(game)) throw new Error(`${game} は入口とロビーが独自の画面なので、この試験では扱えません（npm test で確かめる）`);
     const moves = finish ? FINISH_MAX_MOVES : requestedMoves;
     const definition = await loadDefinition(game);
     if (!definition) throw new Error(`${game} にゲームの定義（server/src/game-definition.js）がありません`);
