@@ -222,3 +222,31 @@ export function createSync({ kit, kitRoot: defaultKitRoot, lockFile, coreFiles =
 
     return { main, copyProblems, LOCK_FILE: lockFile, CORE_FILES: coreFiles };
 }
+
+// ゲームごとに写すものが違う部品（lock は部品に1つ）。何を写すかは、ゲームの package.json の packageKey（なければ fallback）で決める
+// filesOf(選んだ値, kitRoot, headerOf) は、createSync の files と同じ形を返す
+export function createVariantSync({ kit, kitRoot: defaultKitRoot, lockFile, defaultDir, packageKey, fallback, filesOf }) {
+    const choiceOf = (repo) => {
+        const file = repo && path.join(repo, 'package.json');
+        return (file && fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8'))[packageKey] : undefined) ?? fallback;
+    };
+    const syncFor = (repo) => createSync({
+        kit, kitRoot: defaultKitRoot, lockFile, defaultDir,
+        files: (kitRoot, headerOf) => filesOf(choiceOf(repo), kitRoot, headerOf)
+    });
+
+    function main(argv, { kitRoot = defaultKitRoot, gamesRoot = path.resolve(kitRoot, '../../games') } = {}) {
+        if (argv[0] === 'check' && argv.includes('--all')) {
+            return checkAllGames({
+                gamesRoot, lockFile, label: `packages/${kit}`, failedText: '本体と違います', okText: 'すべて本体と同じです',
+                checkOne: (repo) => syncFor(repo).main(['check', repo], { kitRoot, gamesRoot })
+            });
+        }
+        const name = argv.find((arg, i) => !arg.startsWith('--') && arg !== 'check' && arg !== 'sync' && argv[i - 1] !== '--dir');
+        return syncFor(name ? resolveGame(name, gamesRoot) : null).main(argv, { kitRoot, gamesRoot });
+    }
+
+    const copyProblems = (repo, kitRoot = defaultKitRoot) => syncFor(repo).copyProblems(repo, kitRoot);
+
+    return { main, copyProblems, LOCK_FILE: lockFile };
+}
