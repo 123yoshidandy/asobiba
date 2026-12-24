@@ -44,7 +44,7 @@ const amountKey = el => `${el.closest('[data-seat]')?.dataset.seat ?? el.parentE
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-const PHASE_NAMES = { auction: '発電所の競り', resources: '資源を買う', build: '都市を建てる', bureaucracy: '官僚', end: '終わり' };
+const PHASE_NAMES = { auction: '競り', resources: '資源を買う', build: '都市を建設', bureaucracy: '官僚', end: '終わり' };
 
 function loadSettings(key = SETTINGS_KEY) {
     try {
