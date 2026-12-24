@@ -32,4 +32,23 @@ describe('観戦（ミニゴルフ）', () => {
         expect(byId('result-title').textContent).toBe('あかの勝ち');
         expect(byId('again').hidden).toBe(true);
     });
+
+    // 観戦の画面で再生中のところへ、打球が届いた
+    const watching = (seat, over, shots) => {
+        const calls = [];
+        const events = Array.from({ length: shots }, (_, i) => ({ seq: i + 1, type: 'shot' }));
+        const ui = Object.assign(Object.create(UI.prototype), {
+            controller: { getView: () => ({ seat, over, events, eventSeq: shots }) }, playing: {}, lastSeq: 0, queue: [], resultShown: true,
+            collectLog() {}, playNext() {}, stopPlayback() { this.playing = null; this.queue = []; }, sync: () => calls.push('sync')
+        });
+        ui.render();
+        return [calls, ui.queue.length];
+    };
+
+    it('再生が大きく遅れたら、観戦だけ今の盤まで飛ばす', () => {
+        expect(watching(null, false, 2)).toEqual([['sync'], 0]);
+        expect(watching(null, true, 1)).toEqual([['sync'], 0]);
+        expect(watching(null, false, 1)).toEqual([[], 1]);
+        expect(watching(0, true, 3)).toEqual([[], 3]);
+    });
 });

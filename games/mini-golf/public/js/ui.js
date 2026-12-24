@@ -28,6 +28,7 @@ const PULL_FULL_PX = 140;         // これだけ引くと強さ 100%
 const PULL_MIN_PX = 16;           // これより短い引き方は、打たない
 const FRAME_MS = 1000 / 60;       // 軌道の記録の間隔（物理の2刻み）
 const SETTLE_MS = 350;            // 軌道の再生が終わってから、結果を見せるまでの間
+const SPECTATE_LAG = 2; // 観戦で、見せていない打球がこれだけたまったら、今の盤まで飛ばす
 const $ = (id) => document.getElementById(id);
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -365,6 +366,14 @@ export default class UI {
         // 最後の 1 打を見せ終わる前にホームに戻っても残るように、終わった時点で記録する
         if (view.over && !this.resultShown) this.recordLocalResult(view);
         const shots = fresh.filter(e => e.type === 'shot');
+        // 観戦の人は打つ番がなく、再生が追いつかないことがある（終局のあとは、1打も待たせない）
+        if (view.seat === null && this.busy && this.queue.length + shots.length >= (view.over ? 1 : SPECTATE_LAG)) {
+            this.stopPlayback();
+            this.hint = null;
+            $('callout').classList.remove('show');
+            this.sync();
+            return;
+        }
         // 多くたまっていたら（再接続など）、最後の1打だけを見せる
         if (shots.length > 3) this.queue.push(...shots.slice(-1));
         else this.queue.push(...shots);
