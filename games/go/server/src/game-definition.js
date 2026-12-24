@@ -16,7 +16,7 @@
  * - 死に石を決める段階では、どちらの時計も止まる
  */
 
-import Game, { PLAYERS, COMMAND_FIELDS, CLOCK_PRESETS, VARIANTS, normalizeOptions, clockOption, variantOptions } from '../../public/js/game.js';
+import Game, { PLAYERS, COMMAND_FIELDS, CLOCK_PRESETS, VARIANTS, normalizeOptions, clockOption, variantOptions, TORUS_SIZES } from '../../public/js/game.js';
 import { SIZES } from '../../public/js/rules.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
@@ -27,11 +27,16 @@ import { levelSettings } from 'netplay-kit/server/level-settings.js';
 const level = levelSettings(normalizeLevel, {
     base: {
         defaults: () => ({ size: '9', variant: 'normal', clock: 'none' }),
-        validate: (patch, current) => ({
-            size: SIZES.map(String).includes(String(patch?.size)) ? String(patch.size) : current?.size ?? '9',
-            variant: Object.hasOwn(VARIANTS, patch?.variant) ? patch.variant : current?.variant ?? 'normal',
-            clock: Object.hasOwn(CLOCK_PRESETS, patch?.clock) ? patch.clock : current?.clock ?? 'none'
-        })
+        validate: (patch, current) => {
+            const size = SIZES.map(String).includes(String(patch?.size)) ? String(patch.size) : current?.size ?? '9';
+            const variant = Object.hasOwn(VARIANTS, patch?.variant) ? patch.variant : current?.variant ?? 'normal';
+            return {
+                // 端つながりは 13路まで
+                size: variant === 'torus' && !TORUS_SIZES.includes(Number(size)) ? String(TORUS_SIZES.at(-1)) : size,
+                variant,
+                clock: Object.hasOwn(CLOCK_PRESETS, patch?.clock) ? patch.clock : current?.clock ?? 'none'
+            };
+        }
     }
 });
 
@@ -49,11 +54,12 @@ export default {
         const black = firstSeat === 1 ? { blackSeat: 1 } : {};
         const variant = variantOptions(settings?.variant);
         const merged = { ...(options ?? {}), ...black, ...(settings?.size ? { size: Number(settings.size) } : {}), ...variant, ...(clock ? { clock } : {}) };
+        if (variant.torus && !TORUS_SIZES.includes(merged.size)) merged.size = merged.size > 13 ? 13 : 9;
         let checked;
         try {
             checked = normalizeOptions(merged);
         } catch {
-            checked = normalizeOptions({ ...black, ...variant, ...(clock ? { clock } : {}) });
+            checked = normalizeOptions({ ...black, ...(variant.torus ? { size: 9 } : {}), ...variant, ...(clock ? { clock } : {}) });
         }
         const game = new Game(level.players(players, settings), checked);
         game.turnStartedAt = now ?? 0;

@@ -19,13 +19,13 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
-import Game, { resultText, marginText, PLAYERS, CLOCK_PRESETS, VARIANTS, CAPTURE_GOALS, CAPTURE_SIZE, variantOptions } from './game.js';
+import Game, { resultText, marginText, PLAYERS, CLOCK_PRESETS, VARIANTS, CAPTURE_GOALS, CAPTURE_SIZE, TORUS_SIZES, variantOptions } from './game.js';
 import { createGameView, scoringGuide, confirmCancelled } from './game-view.js';
 import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
 import { paintClocks } from './clock-ui.js';
 import { toSgf, sgfFileName } from './sgf.js';
 import * as Motion from './motion/motion.js';
-import { symbolsSvg, stoneSvg, boardBaseSvg, boardExtent, pointXY, stoneAt, MARGIN } from './art.js';
+import { symbolsSvg, stoneSvg, boardBaseSvg, boardExtent, pointXY, stoneAt, wrapStones, MARGIN, TORUS_PAD } from './art.js';
 import { pic } from './help-pictures.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
@@ -62,7 +62,7 @@ function loadSettings(key = SETTINGS_KEY) {
             handicap,
             komi: KOMI_OPTIONS.includes(saved.komi) ? saved.komi : defaults.komi,
             clock: Object.hasOwn(CLOCK_PRESETS, saved.clock) ? saved.clock : defaults.clock,
-            variant: ['normal', 'onecolor', 'capture', 'double'].includes(saved.variant) ? saved.variant : defaults.variant,
+            variant: ['normal', 'onecolor', 'capture', 'double', 'torus'].includes(saved.variant) ? saved.variant : defaults.variant,
             goal: CAPTURE_GOALS.includes(saved.goal) ? saved.goal : defaults.goal
         };
     } catch {
@@ -198,6 +198,7 @@ export default class UI {
         if (mode === 'cpu' && color === 2) players.reverse();
         const rule = variantOptions(variant === 'capture' ? `capture${goal}` : variant);
         const options = { size, handicap, komi, ...rule };
+        if (rule.torus && !TORUS_SIZES.includes(options.size)) options.size = TORUS_SIZES.at(-1);
         this.startGame({ players, options: clock ? { ...options, clock } : options });
     }
 
@@ -326,13 +327,16 @@ export default class UI {
         const v = this.view;
         if (!v) return null;
         const rect = $('#board').getBoundingClientRect();
-        const ext = boardExtent(v.size);
-        const x = (event.clientX - rect.left) / rect.width * ext - MARGIN;
-        const y = (event.clientY - rect.top) / rect.height * ext - MARGIN;
+        const pad = v.options.torus ? TORUS_PAD : 0;
+        const ext = boardExtent(v.size) + pad * 2;
+        const x = (event.clientX - rect.left) / rect.width * ext - MARGIN - pad;
+        const y = (event.clientY - rect.top) / rect.height * ext - MARGIN - pad;
         const c = Math.round(x);
         const r = Math.round(y);
-        if (c < 0 || r < 0 || c >= v.size || r >= v.size || Math.abs(x - c) > 0.62 || Math.abs(y - r) > 0.62) return null;
-        return r * v.size + c;
+        if (c < -pad || r < -pad || c >= v.size + pad || r >= v.size + pad || Math.abs(x - c) > 0.62 || Math.abs(y - r) > 0.62) return null;
+        // 端つながりの盤の外側を押したら、つながっている反対の点
+        const wrap = (i) => (i + v.size) % v.size;
+        return wrap(r) * v.size + wrap(c);
     }
 
     canPlay() {
@@ -410,7 +414,7 @@ export default class UI {
     place(sq) {
         const v = this.view;
         if (!this.canPlay() || sq === null) return;
-        const res = tryMove(v.board, v.size, sq, v.toPlay, v.ko);
+        const res = tryMove(v.board, v.size, sq, v.toPlay, v.ko, v.options.torus);
         if (!res.ok) {
             music.play('error');
             if (res.reason === 'ko') this.toast('コウなので、すぐには取り返せません');
@@ -459,12 +463,17 @@ export default class UI {
     renderSetup() {
         const { mode, size, level, color, handicap, komi, clock, variant, goal } = this.settings;
         const capture = variant === 'capture';
+        const torus = variant === 'torus';
+        const shownSize = torus && !TORUS_SIZES.includes(size) ? TORUS_SIZES.at(-1) : size;
         if (!$('#clock').children.length) {
             $('#clock').innerHTML = CLOCK_OPTIONS.map(o => `<button type="button" role="radio" data-value="${o.value}">${o.label}</button>`).join('');
         }
         const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
         mark('#mode', mode);
-        mark('#size', size);
+        mark('#size', shownSize);
+        // 端つながりは 13路まで・置き石なし。選べないわけを盤の大きさの下に出す
+        document.querySelector('#size [data-value="19"]').disabled = torus;
+        $('#torus-note').hidden = !torus;
         mark('#cpu-level', level);
         mark('#color', color);
         mark('#clock', clock);
@@ -475,9 +484,9 @@ export default class UI {
         $('#goal').hidden = !capture;
         document.querySelectorAll('.steppers').forEach(el => el.classList.toggle('off', capture));
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
-        $('#handicap .value').textContent = handicapText(handicap);
-        $('#handicap [data-step="-1"]').disabled = handicap === 0;
-        $('#handicap [data-step="1"]').disabled = handicap >= MAX_HANDICAP[size];
+        $('#handicap .value').textContent = handicapText(torus ? 0 : handicap);
+        $('#handicap [data-step="-1"]').disabled = torus || handicap === 0;
+        $('#handicap [data-step="1"]').disabled = torus || handicap >= MAX_HANDICAP[size];
         $('#komi .value').textContent = komiText(komi);
         $('#komi [data-step="-1"]').disabled = komi === KOMI_OPTIONS[0];
         $('#komi [data-step="1"]').disabled = komi === KOMI_OPTIONS.at(-1);
@@ -518,6 +527,7 @@ export default class UI {
             <h3 data-tab="変わった遊び方">2手ずつ</h3>
             <p>1手番に石を2つずつ打ちます。先に打つ側の最初の手番だけは1つです（置き碁では、白の最初の手番が1つ）。</p>
             <p>手番の途中で「パス」を押すと、残りを打たずに相手の番になります。2人が手番をまるごと続けてパスしたら終局です。コウは、相手の次の1子にだけ効きます。</p>
+            <p><b>端つながり</b>（9路・13路）は、盤の上の端と下の端、左の端と右の端がつながっています。隅も辺もないので、どの石のまわりも4点です。点線の内側が本当の盤で、外側の薄い部分は反対の端の続きです（薄いところを押しても打てます）。置き石はありません。</p>
             <h3 data-tab="詰碁">詰碁</h3>
             <p>タイトル画面の「詰碁」から遊びます。黒を打って、壁に囲まれた中の死活を解く問題です。「黒先で取る」は白の石を取れる形（白が生きられない形）に、「黒先で生きる」は黒の石が取られない形にします。外側の壁の石は生きていて、取れません。</p>
             <p>最初の手の正解は1つだけです。あとの手は、結果が変わらない手ならどれでも正解です。白は、黒が受けなければならない手で応じます。黒がもう打たなくても決まった形になれば正解です。</p>
@@ -632,8 +642,10 @@ export default class UI {
         if (!v) return;
         const size = v.size;
         const svg = $('#board');
+        const torus = Boolean(v.options.torus);
+        const pad = torus ? TORUS_PAD : 0;
         const ext = boardExtent(size);
-        const cellPx = svg.getBoundingClientRect().width / ext;
+        const cellPx = svg.getBoundingClientRect().width / (ext + pad * 2);
         this.confirmMode = cellPx > 0 && cellPx < (coarsePointer() ? CONFIRM_CELL_PX : CONFIRM_CELL_PX_MOUSE);
         if (!this.confirmMode) this.pending = null;
         const anim = this.anim;
@@ -641,7 +653,7 @@ export default class UI {
         const oneColor = this.oneColorNow();
         const shown = (c) => (oneColor ? 1 : c);
         const dead = new Set(v.dead);
-        const parts = [this.baseCache?.size === size ? this.baseCache.svg : this.cacheBase(size)];
+        const parts = [this.baseCache?.size === size && this.baseCache.torus === torus ? this.baseCache.svg : this.cacheBase(size, torus)];
         // 地（死に石を決める段階と、数えて終わったあと）
         if (v.owner) {
             const s = 0.34;
@@ -655,6 +667,7 @@ export default class UI {
             if (!c) return;
             const cls = [dead.has(sq) ? 'dead' : '', anim?.sq === sq ? 'drop' : ''].join(' ').trim();
             parts.push(stoneAt(sq, size, shown(c), cls));
+            if (torus) parts.push(wrapStones(sq, size, shown(c)));
         });
         if (v.owner) {
             v.dead.forEach(sq => {
@@ -693,7 +706,7 @@ export default class UI {
             const [x, y] = pointXY(hint.sq, size);
             parts.push(`<circle class="recommended" cx="${x}" cy="${y}" r="0.44" stroke-width="0.1"/>`);
         }
-        svg.setAttribute('viewBox', `0 0 ${ext} ${ext}`);
+        svg.setAttribute('viewBox', `${-pad} ${-pad} ${ext + pad * 2} ${ext + pad * 2}`);
         svg.innerHTML = parts.join('');
         svg.classList.toggle('mine', this.canPlay() || v.phase === 'scoring');
         this.renderStatus();
@@ -701,8 +714,8 @@ export default class UI {
         $('#place').disabled = this.pending === null || !this.canPlay();
     }
 
-    cacheBase(size) {
-        this.baseCache = { size, svg: boardBaseSvg(size) };
+    cacheBase(size, torus) {
+        this.baseCache = { size, torus, svg: boardBaseSvg(size, torus) };
         return this.baseCache.svg;
     }
 

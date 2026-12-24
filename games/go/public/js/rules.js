@@ -19,9 +19,10 @@ export const COLOR_NAME = { 1: '黒', 2: '白' };
 
 const neighborCache = new Map();
 
-// マスごとの縦横の隣
-export function neighbors(size) {
-    let list = neighborCache.get(size);
+// マスごとの縦横の隣。torus（端がつながる碁）は、上下・左右の端どうしが隣になる
+export function neighbors(size, torus = false) {
+    const key = torus ? -size : size;
+    let list = neighborCache.get(key);
     if (!list) {
         list = [];
         for (let sq = 0; sq < size * size; sq++) {
@@ -29,12 +30,16 @@ export function neighbors(size) {
             const c = sq % size;
             const n = [];
             if (r > 0) n.push(sq - size);
+            else if (torus) n.push(sq + size * (size - 1));
             if (r < size - 1) n.push(sq + size);
+            else if (torus) n.push(sq - size * (size - 1));
             if (c > 0) n.push(sq - 1);
+            else if (torus) n.push(sq + size - 1);
             if (c < size - 1) n.push(sq + 1);
+            else if (torus) n.push(sq - size + 1);
             list.push(n);
         }
-        neighborCache.set(size, list);
+        neighborCache.set(key, list);
     }
     return list;
 }
@@ -56,9 +61,9 @@ export function sqOf(name, size) {
 }
 
 // sq を含む連の石と、そのダメ
-export function groupAt(board, size, sq) {
+export function groupAt(board, size, sq, torus = false) {
     const color = board[sq];
-    const nbrs = neighbors(size);
+    const nbrs = neighbors(size, torus);
     const stones = [sq];
     const seen = new Set(stones);
     const liberties = new Set();
@@ -80,7 +85,7 @@ export function groupAt(board, size, sq) {
  * 返り値：{ ok: true, board, captured, ko }（ko は次の相手が打てない点）か { ok: false, reason }
  * reason：'occupied'（石がある）・'ko'（コウ）・'suicide'（自殺手）
  */
-export function tryMove(board, size, sq, color, ko = -1) {
+export function tryMove(board, size, sq, color, ko = -1, torus = false) {
     if (!Number.isInteger(sq) || sq < 0 || sq >= size * size) return { ok: false, reason: 'range' };
     if (board[sq] !== EMPTY) return { ok: false, reason: 'occupied' };
     if (sq === ko) return { ok: false, reason: 'ko' };
@@ -88,14 +93,14 @@ export function tryMove(board, size, sq, color, ko = -1) {
     next[sq] = color;
     const enemy = opponent(color);
     const captured = [];
-    for (const n of neighbors(size)[sq]) {
+    for (const n of neighbors(size, torus)[sq]) {
         if (next[n] !== enemy) continue;
-        const group = groupAt(next, size, n);
+        const group = groupAt(next, size, n, torus);
         if (group.liberties.size === 0) {
             group.stones.forEach(s => { next[s] = EMPTY; captured.push(s); });
         }
     }
-    const own = groupAt(next, size, sq);
+    const own = groupAt(next, size, sq, torus);
     if (own.liberties.size === 0) return { ok: false, reason: 'suicide' };
     // 1子を取り、打った石が1子でダメが1つ（取った点）なら、その点は次の相手には打てない
     const nextKo = captured.length === 1 && own.stones.length === 1 && own.liberties.size === 1 && own.liberties.has(captured[0])
@@ -103,24 +108,24 @@ export function tryMove(board, size, sq, color, ko = -1) {
     return { ok: true, board: next, captured, ko: nextKo };
 }
 
-export const isLegal = (board, size, sq, color, ko = -1) => tryMove(board, size, sq, color, ko).ok;
+export const isLegal = (board, size, sq, color, ko = -1, torus = false) => tryMove(board, size, sq, color, ko, torus).ok;
 
 // color の打てる点の一覧
-export function legalMoves(board, size, color, ko = -1) {
+export function legalMoves(board, size, color, ko = -1, torus = false) {
     const list = [];
     for (let sq = 0; sq < size * size; sq++) {
-        if (board[sq] === EMPTY && isLegal(board, size, sq, color, ko)) list.push(sq);
+        if (board[sq] === EMPTY && isLegal(board, size, sq, color, ko, torus)) list.push(sq);
     }
     return list;
 }
 
 // 盤の上の連の一覧（石の数の多い順ではなく、マスの順）
-export function groups(board, size) {
+export function groups(board, size, torus = false) {
     const seen = new Set();
     const list = [];
     for (let sq = 0; sq < size * size; sq++) {
         if (board[sq] === EMPTY || seen.has(sq)) continue;
-        const group = groupAt(board, size, sq);
+        const group = groupAt(board, size, sq, torus);
         group.stones.forEach(s => seen.add(s));
         list.push(group);
     }
@@ -133,10 +138,10 @@ export function groups(board, size) {
  * 返り値：{ owner（マスごとの地の持ち主。0 はどちらでもない）, black, white, diff（黒−白。コミ込み）, winner（1・2・0 は持碁） }
  * 死に石の点は、まわりを囲む色の地になる（死に石を取り除いてから、一方の色だけに囲まれた空きを数える）
  */
-export function scoreJapanese(board, size, { dead = [], prisoners = { 1: 0, 2: 0 }, komi = 0 } = {}) {
+export function scoreJapanese(board, size, { dead = [], prisoners = { 1: 0, 2: 0 }, komi = 0, torus = false } = {}) {
     const deadSet = new Set(dead.filter(sq => board[sq] !== EMPTY));
     const alive = board.map((s, sq) => (deadSet.has(sq) ? EMPTY : s));
-    const nbrs = neighbors(size);
+    const nbrs = neighbors(size, torus);
     const owner = new Array(size * size).fill(EMPTY);
     const seen = new Uint8Array(size * size);
     const territory = { 1: 0, 2: 0 };

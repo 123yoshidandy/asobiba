@@ -146,6 +146,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .board.mine { cursor: pointer; }
 .board .last { fill: none; stroke: var(--red); }
 .board .ko { fill: none; stroke: var(--red); }
+.board .wrap { opacity: .38; pointer-events: none; }
 .board .ghost { opacity: .55; pointer-events: none; }
 .board .ghost.hover { opacity: .4; }
 .board .cross { stroke: var(--red); opacity: .75; }
@@ -356,3 +357,8 @@ dialog .link { align-self: center; padding: 2px 8px; }
 
 /* 読み上げだけに伝える文 */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* 遊び方のボタンは、狭い画面で折り返す */
+#variant { flex-wrap: wrap; justify-content: center; }
+.segmented button:disabled { opacity: .35; }
+.variant-note { max-width: 330px; margin: 0 auto; color: var(--muted); font-size: 12px; line-height: 1.5; text-align: center; }

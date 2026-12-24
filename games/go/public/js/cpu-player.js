@@ -45,8 +45,9 @@ export const cpuSeat = (game) => game.actors().find(seat => game.players[seat]?.
 
 // 今2人ともパスで終わったときの、color から見た点差
 function passScore(view, color) {
-    const dead = estimateDead(view.board, view.size, view.options.komi);
-    const { diff } = scoreJapanese(view.board, view.size, { dead, prisoners: view.prisoners, komi: view.options.komi });
+    const { komi, torus } = view.options;
+    const dead = estimateDead(view.board, view.size, komi, torus);
+    const { diff } = scoreJapanese(view.board, view.size, { dead, prisoners: view.prisoners, komi, torus });
     return color === 1 ? diff : -diff;
 }
 
@@ -73,15 +74,15 @@ export function think(view, level = 'normal') {
         board: view.board, size, toPlay: view.toPlay, ko: view.ko, komi: view.options.komi, placed: view.placed,
         lastMove: view.lastMove ? view.lastMove.sq : -1, passes: view.passes, ply: view.moveNumber,
         goal: view.options.capture ?? 0, captured: [0, view.prisoners[1], view.prisoners[2]],
-        turn: view.turn ?? null
+        turn: view.turn ?? null, torus: Boolean(view.options.torus)
     }, { playouts, seed: boardSeed(view.board, view.moveNumber * 7 + view.toPlay), maxMs: thinkMs(view), allowPass: late || view.passes > 0 });
 }
 
 // 合法手から無作為に1つ（自分の目は埋めない）。打てる所がなければ null
 function randomMove(view) {
     const { board, size, toPlay: color } = view;
-    const around = neighbors(size);
-    const moves = legalMoves(board, size, color, view.ko).filter(sq => !around[sq].every(n => board[n] === color));
+    const around = neighbors(size, view.options.torus);
+    const moves = legalMoves(board, size, color, view.ko, view.options.torus).filter(sq => !around[sq].every(n => board[n] === color));
     if (!moves.length) return null;
     const random = createRandom(boardSeed(board, view.moveNumber * 11 + color) >>> 0);
     return moves[Math.floor(random() * moves.length)];
@@ -90,7 +91,8 @@ function randomMove(view) {
 // 石取りで、打てばその場で勝ちになる点。なければ null
 function winningCapture(view) {
     const { board, size, toPlay: color, ko, prisoners, options } = view;
-    const sq = legalMoves(board, size, color, ko).find(p => prisoners[color] + tryMove(board, size, p, color, ko).captured.length >= options.capture);
+    const { torus } = options;
+    const sq = legalMoves(board, size, color, ko, torus).find(p => prisoners[color] + tryMove(board, size, p, color, ko, torus).captured.length >= options.capture);
     return sq ?? null;
 }
 

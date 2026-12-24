@@ -2,6 +2,9 @@ import { describe, it, expect } from 'vitest';
 import Game, { resultText } from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
 import { decide, runCpuStep } from '../public/js/cpu-player.js';
+import { neighbors, createBoard, tryMove, legalMoves } from '../public/js/rules.js';
+import { FastBoard } from '../public/js/engine.js';
+import { createRandom } from '../public/js/random.js';
 import { resultCode } from '../public/js/sgf.js';
 import definition from '../server/src/game-definition.js';
 import { players, newGame, setPosition, at } from './helpers.js';
@@ -122,5 +125,56 @@ describe('2手ずつ', () => {
     it('石取りとは組み合わせない。設定のない保存は、1子ずつ', () => {
         expect(() => new Game(players(), { size: 9, capture: 1, double: true })).toThrow();
         expect(new Game(players(), { size: 9 }).options.double).toBeUndefined();
+    });
+});
+
+describe('端つながり', () => {
+    const create = (settings) => definition.create({ players: [{ name: 'A' }, { name: 'B' }], settings, firstSeat: 0, now: 0 });
+
+    it('隅の石は、反対の端も隣。4方向をふさぐと取れる', () => {
+        expect(neighbors(9, true)[0].sort((a, b) => a - b)).toEqual([1, 8, 9, 72]);
+        expect(neighbors(9)[0]).toEqual([9, 1]);
+        const board = createBoard(9);
+        board[0] = 2;
+        for (const sq of [1, 8, 9]) board[sq] = 1;
+        const res = tryMove(board, 9, 72, 1, -1, true);
+        expect(res.captured).toEqual([0]);
+        expect(tryMove(board, 9, 72, 1).captured).toEqual([]);
+    });
+
+    it('9路・13路だけで、置き石はなし。部屋で19路を選んでいたら13路にする', () => {
+        expect(() => new Game(players(), { size: 19, torus: true })).toThrow();
+        expect(() => new Game(players(), { size: 9, torus: true, handicap: 2 })).toThrow();
+        expect(create({ size: '19', variant: 'torus' }).options).toEqual({ size: 13, komi: 6.5, handicap: 0, torus: true });
+        expect(definition.settings.validate({ variant: 'torus' }, { size: '19', variant: 'normal', clock: 'none', level: 'normal' }).size).toBe('13');
+        expect(new Game(players(), { size: 9 }).options.torus).toBeUndefined();
+    });
+
+    it('速い盤の打てる点と取りは、ルールと同じ', () => {
+        const random = createRandom(5);
+        const fast = new FastBoard(9, true);
+        let board = createBoard(9);
+        let ko = -1;
+        for (let i = 0; i < 300; i++) {
+            const color = i % 2 + 1;
+            const legal = legalMoves(board, 9, color, ko, true);
+            expect(fast.points.map((p, sq) => sq).filter(sq => fast.isLegal(fast.points[sq], color))).toEqual(legal);
+            if (!legal.length) break;
+            const sq = legal[Math.floor(random() * legal.length)];
+            const res = tryMove(board, 9, sq, color, ko, true);
+            expect(fast.play(fast.points[sq], color)).toBe(res.captured.length);
+            board = res.board;
+            ko = res.ko;
+        }
+    });
+
+    it('CPU どうしの対局が最後まで進み、記録から同じ盤になる', () => {
+        const game = newGame([true, true], { size: 9, torus: true });
+        game.players.forEach(p => { p.cpuLevel = 'easy'; });
+        let steps = 0;
+        while (!game.isOver() && steps++ < 600) runCpuStep(game);
+        expect(game.isOver()).toBe(true);
+        const { players: list, options, commands } = game.persist();
+        expect(Game.replay(list, options, commands).board).toEqual(game.board);
     });
 });
