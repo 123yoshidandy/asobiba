@@ -415,3 +415,11 @@ dialog h2:focus-visible { outline: none; }
 
 /* 薄い文字を読めるようにする */
 .arrows.none { color: rgba(255, 255, 255, .45); }
+
+/* 役割の名前は折らない。狭い画面では、名前と重なる丸い印を省く */
+.my-role { white-space: nowrap; }
+@media (max-width: 440px) {
+    .topbar { gap: 4px; }
+    .my-role { font-size: 13px; }
+    .my-role .role-badge { display: none; }
+}
