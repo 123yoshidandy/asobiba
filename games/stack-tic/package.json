@@ -1,0 +1,35 @@
+{
+  "name": "stack-tic",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "Stacking Tic-Tac-Toe",
+    "aliases": [
+      "かぶせる三目並べ",
+      "重ね三目並べ",
+      "マトリョーシカ三目"
+    ],
+    "genres": [
+      "アブストラクト"
+    ],
+    "players": [
+      2
+    ],
+    "minutes": 5,
+    "weight": 1,
+    "variants": [
+      "4段の四目"
+    ]
+  }
+}
