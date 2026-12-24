@@ -3,7 +3,7 @@ import { MODE_IDS, SPEED_IDS, applyCommand, createGame, replay, step, summary } 
 import { playBot } from './helpers.js';
 
 const snapshot = (game) => JSON.stringify({
-    snake: game.snake, dir: game.dir, queue: game.queue, grow: game.grow, foods: game.foods, rocks: game.rocks,
+    snake: game.snake, mate: game.mate, dir: game.dir, queue: game.queue, grow: game.grow, foods: game.foods, rocks: game.rocks,
     score: game.score, eaten: game.eaten, level: game.level, phase: game.phase, t: game.t, frame: game.frame, acc: game.acc
 });
 
@@ -11,7 +11,8 @@ describe('記録からの再現', () => {
     for (const mode of MODE_IDS) {
         it.each(SPEED_IDS)(`${mode}・%s：ボットの 1 ゲームを、記録から同じ局面に作り直せる`, (speed) => {
             const game = playBot(77, mode, speed, { maxFrames: 60 * 90 });
-            expect(game.log.length).toBeGreaterThan(10);
+            // 2匹協力は、ボットが1匹しか動かさないので、もう1匹がすぐ当たって終わる（2匹の操作は stage-duo.test.js）
+            expect(game.log.length).toBeGreaterThan(mode === 'duo' ? 0 : 10);
             const again = replay(77, mode, speed, game.log, { maxFrames: game.frame });
             expect(snapshot(again)).toBe(snapshot(game));
             expect(summary(again)).toEqual(summary(game));
