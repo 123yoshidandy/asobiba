@@ -33,6 +33,7 @@ export default {
     minPlayers: 2,
     maxPlayers: 4,
     allowCpu: true,
+    maxSpectators: 8,
     maxCpuSteps: 5000, // 人の番が来るまで CPU を続けて進める手数の上限（安全装置）。CPU の番は手数が多いので、大きめにする
 
     // cardSets：使うカードのセット、realtime：全員が同時に自分の番を進めるか、level：CPU の強さ
@@ -74,6 +75,8 @@ export default {
     mark: (game) => game.logs.length,
     joinMark: (game) => Math.max(0, game.logs.length - RECENT_LOGS),
     view: (game, seat, { since }) => createGameView(game, seat, { logsFrom: since ?? 0 }),
+    // 観戦者のビュー。手札・山札の順・原住民の村・選択の中身は入らない
+    spectatorView: (game, { since }) => createGameView(game, null, { logsFrom: since ?? 0 }),
 
     actions: {
         command({ game, seat, message, reject }) {

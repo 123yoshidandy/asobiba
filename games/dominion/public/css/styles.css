@@ -2826,3 +2826,6 @@ button.primary.online {
     .title-card-art svg { width: 38px; height: 38px; }
     .title-logo { margin-top: 6px; }
 }
+
+/* 観戦者には出さない */
+#end-turn-btn[hidden] { display: none; }

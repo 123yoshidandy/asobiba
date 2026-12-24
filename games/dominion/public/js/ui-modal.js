@@ -641,7 +641,7 @@ class UIModal {
     
     // ゲーム結果表示
     // online なら、ロビーに戻って、部屋を作った人の「ゲーム開始」で同じ顔ぶれでもう一度遊べる
-    showGameResults(result, { online = false, isHost = false } = {}) {
+    showGameResults(result, { online = false, isHost = false, watching = false } = {}) {
         this.dropPeek();
         this.elements.modalTitle.textContent = 'ゲーム終了';
 
@@ -667,7 +667,7 @@ class UIModal {
         if (!online) {
             html += '<button id="again-btn" class="primary">同じ設定でもう一度</button>';
             html += '<button id="new-game-btn" class="link-button">設定を変えて始める</button>';
-        } else {
+        } else if (!watching) { // 観戦者には「もう一度」を出さない
             html += '<button id="rematch-btn" class="primary">もう一度</button>';
             if (!isHost) html += '<p class="lobby-note">部屋を作った人が「ゲーム開始」を押すと、同じ顔ぶれで再戦します</p>';
         }
