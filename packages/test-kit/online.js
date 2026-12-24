@@ -240,6 +240,12 @@ export function testOnline({ definition, suggest = null, pick = null, humans = 2
             await playOut(server, clients, seats, 5);
             const watcher = server.connect();
             await watcher.send('join', { roomCode: clients.code, name: 'みる', spectate: true });
+            // 設定によって観戦できないゲーム（canSpectate）が、はじめの設定で断るときは、断られることだけを確かめる
+            if (definition.canSpectate?.((await roomOf(server, clients)).settings) === false) {
+                expect(watcher.last('error')?.code).toBe('spectate_unavailable');
+                expect(watcher.last('joined')).toBeUndefined();
+                return;
+            }
             expect(watcher.last('joined').seat).toBeNull();
 
             // 届いた最後のビューが、今の局面の spectatorView と同じ（席のビューなど、ほかのものを送っていない）
