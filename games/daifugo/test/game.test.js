@@ -32,7 +32,7 @@ describe('配る', () => {
     });
 
     it('ルールとラウンドの数は、既定と範囲に直す', () => {
-        expect(normalizeRules()).toEqual({ revolution: true, eight: true, fall: true, stairs: true, bind: false, spade3: false, jback: false });
+        expect(normalizeRules()).toEqual({ revolution: true, eight: true, fall: true, stairs: true, bind: false, spade3: false, jback: false, give7: false, throw10: false, skip5: false, rev9: false, ban: false });
         expect(normalizeRules({ bind: 'on', eight: 'off', fall: false, stairs: true, jback: true })).toMatchObject({ bind: true, eight: false, fall: false, stairs: true, jback: true });
         expect([3, 5, '5', 4, undefined].map(normalizeRounds)).toEqual([3, 5, 5, 3, 3]);
     });
