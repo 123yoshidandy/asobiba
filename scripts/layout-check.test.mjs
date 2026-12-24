@@ -40,7 +40,8 @@ test('引数：ゲームの名前・大きさ・出力先・分け方を読む',
     assert.equal(parseArgs([]).portalOnly, false);
     assert.equal(parseArgs(['--site', '_site', '--portal-only']).portalOnly, true);
     assert.throws(() => parseArgs(['--shard', '5/4']));
-    assert.throws(() => parseArgs(['--sizes', 'tablet']));
+    assert.equal(parseArgs(['--sizes', 'tablet']).sizes, 'tablet');
+    assert.throws(() => parseArgs(['--sizes', 'watch']));
     assert.throws(() => parseArgs(['--verbose']));
 });
 
