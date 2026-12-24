@@ -361,3 +361,18 @@ describe('記録と再現', () => {
         }
     });
 });
+
+describe('短い設定', () => {
+    it('5ラウンドで、3ラウンド目から増える設定を、保存と再現で引き継ぐ', () => {
+        const game = new Game(players(2, true), { seed: 3, short: true });
+        expect([game.rounds, game.bonusRound]).toEqual([5, 3]);
+        const saved = game.persist();
+        expect(Game.replay(saved.players, saved.options, saved.commands).rounds).toBe(5);
+    });
+
+    it('指定がない（古い保存）ときは8ラウンドで、記録に short を足さない', () => {
+        const game = new Game(players(2, true), { seed: 3 });
+        expect([game.rounds, game.bonusRound]).toEqual([8, 5]);
+        expect('short' in game.persist().options).toBe(false);
+    });
+});

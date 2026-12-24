@@ -5,7 +5,7 @@
 
 import {
     BASIC_SPACES, SPACE_BY_ID, BUILDING_BY_ID, QUEST_BY_ID, INTRIGUE_BY_ID, LORD_BY_ID, CUBES, RESOURCES, RESOURCE_NAME,
-    QUEST_TYPE_NAME, FAVOR_OPTIONS, ROUNDS, gainText, buildingText, plotText, lordText
+    QUEST_TYPE_NAME, FAVOR_OPTIONS, gainText, buildingText, plotText, lordText
 } from './cards.js';
 import { meets, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
@@ -62,10 +62,11 @@ function loadSettings(key = SETTINGS_KEY) {
         const saved = loadJson(key, {});
         return {
             count: [2, 3, 4, 5].includes(saved.count) ? saved.count : 3,
-            level: normalizeLevel(saved.level)
+            level: normalizeLevel(saved.level),
+            length: saved.length === 'short' ? 'short' : 'normal'
         };
     } catch {
-        return { count: 3, level: 'normal' };
+        return { count: 3, level: 'normal', length: 'normal' };
     }
 }
 
@@ -156,7 +157,7 @@ export default class UI {
             cpuStepDelayMs: 650,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [cpuLevelSetting()],
+            settings: [{ key: 'length', label: '長さ', options: [{ value: 'normal', label: '8ラウンド' }, { value: 'short', label: '短い（5ラウンド）' }] }, cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
             onError: (message) => {
@@ -233,10 +234,10 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { count, level } = this.settings;
+        const { count, level, length } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false },
             ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true, cpuLevel: level }))];
-        this.startGame({ players, options: { seed: createSeed() } });
+        this.startGame({ players, options: { seed: createSeed(), ...(length === 'short' ? { short: true } : {}) } });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -284,6 +285,7 @@ export default class UI {
 
     renderSetup() {
         document.querySelectorAll('#player-count button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.count) === this.settings.count)));
+        document.querySelectorAll('#length-choice button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.length === this.settings.length)));
         document.querySelectorAll('#cpu-level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === this.settings.level)));
     }
 
@@ -292,6 +294,13 @@ export default class UI {
             const button = event.target.closest('button[data-count]');
             if (!button) return;
             this.settings.count = Number(button.dataset.count);
+            saveSettings(this.settings);
+            this.renderSetup();
+        });
+        $('#length-choice').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-length]');
+            if (!button) return;
+            this.settings.length = button.dataset.length;
             saveSettings(this.settings);
             this.renderSetup();
         });
@@ -593,7 +602,7 @@ export default class UI {
             const what = v.pending && v.pending.type !== 'complete' ? '' : v.phase === 'reassign' ? '・港から置き直す' : v.phase === 'ambassador' ? '・大使を置く' : '';
             text = `<span class="who${who === v.you ? ' me' : ''}">${name}の番${what}</span>`;
         }
-        $('#status').innerHTML = `<span class="round">${Math.min(v.round, ROUNDS)}/${ROUNDS}ラウンド</span>${text}`;
+        $('#status').innerHTML = `<span class="round">${Math.min(v.round, v.rounds)}/${v.rounds}ラウンド</span>${text}`;
     }
 
     renderPlayers(v) {

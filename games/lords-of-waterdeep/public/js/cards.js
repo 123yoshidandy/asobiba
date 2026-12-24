@@ -16,6 +16,10 @@ export const CUBES = ['f', 'r', 'w', 'c'];
 export const RESOURCES = ['f', 'r', 'w', 'c', 'g'];
 export const RESOURCE_NAME = { f: '戦士', r: '盗賊', w: '魔法使い', c: '僧侶', g: '金貨', vp: '点' };
 export const ROUNDS = 8;
+export const BONUS_ROUND = 5;          // このラウンドから、エージェントが1人ずつ増える
+// 短縮（設定の「短い」）：5ラウンドで、3ラウンド目から増える
+export const SHORT_ROUNDS = 5;
+export const SHORT_BONUS_ROUND = 3;
 
 // クエストの種類（ロードの目標と、プロットの効果で使う）
 export const QUEST_TYPES = ['arcana', 'piety', 'skull', 'war', 'commerce'];
