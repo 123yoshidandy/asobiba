@@ -21,10 +21,13 @@ export const BASELINE = {
     threeKind: 21.7, fourKind: 13.1, fullHouse: 22.6, smallStraight: 29.5, largeStraight: 32.7, yahtzee: 16.9, chance: 22.0
 };
 
+// つよいの目安：1人で遊んだ平均の点が高くなるように調整した値（1・2・3の目は、後に取っておく価値を高く見る）
+export const STRONG_BASELINE = { ...BASELINE, ones: 5.1, twos: 10.1, threes: 13.4, fours: 12.2, fives: 15.7, sixes: 17.4, threeKind: 21.7, fourKind: 13.1, fullHouse: 22.6, smallStraight: 29.5, largeStraight: 32.7, yahtzee: 16.9, chance: 22 };
+
 export const PROFILES = {
     easy: { greedy: true, noise: 6, randomRate: 0.85 },
     normal: { bonusWeight: 0.5, noise: 4 },
-    strong: { bonusWeight: 1.5, noise: 0 },
+    strong: { bonusWeight: 1.2, noise: 0, baseline: STRONG_BASELINE },
     random: { random: true } // でたらめに選ぶ（強さを測る比較用）
 };
 
@@ -169,7 +172,7 @@ function makeValuer(scores, profile, random, factor = 1) {
     const jitter = Object.fromEntries(CATEGORIES.map(c => [c, profile.noise ? (random() * 2 - 1) * profile.noise : 0]));
     return (dice, category) => {
         const { points, bonus } = pointsFor(scores, dice, category);
-        let value = points - BASELINE[category];
+        let value = points - (profile.baseline ?? BASELINE)[category];
         if (profile.bonusWeight && UPPER.includes(category)) {
             const after = bonusChance(upper + points, openUpper.filter(c => c !== category));
             value += profile.bonusWeight * 35 * (after - before);
