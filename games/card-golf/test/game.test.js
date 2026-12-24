@@ -390,3 +390,12 @@ describe('CPU 同士で最後まで遊べる', () => {
         expect(allCards(game).sort()).toEqual([...DECK].sort());
     });
 });
+
+describe('ホールの終わりの記録', () => {
+    it('全員の点を残す', () => {
+        const game = playOut(makeGame(7, 4));
+        const line = game.logs.filter(text => text.includes('ホールが終わり')).at(-1);
+        const { points } = game.history.at(-1);
+        game.players.forEach(p => expect(line).toContain(`${p.name} ${points[p.id]}点`));
+    });
+});

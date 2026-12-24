@@ -334,7 +334,7 @@ export default class Game {
         this.turn = null;
         this.held = null;
         this.heldFrom = null;
-        this.log(`第${this.round + 1}ホールが終わり。${roundWinners.map(id => this.players[id].name).join('・')}が最少（${best}点）`);
+        this.log(`第${this.round + 1}ホールが終わり。${roundWinners.map(id => this.players[id].name).join('・')}が最少（${best}点）。${this.players.map(p => `${p.name} ${points[p.id]}点`).join('・')}`);
         this.emit({ type: 'roundEnd', round: this.round, ender, capped, winners: roundWinners, points, grids });
         if (this.round + 1 >= this.rounds) return this.endGame();
         this.round++;
