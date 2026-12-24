@@ -7,7 +7,7 @@
  * ヒントは、今の盤からの手順の、最初の1手（3×3 は最短。4×4 は最短かそれに近い手順。5×5 は段階解法で、最短ではない）
  */
 
-import { generate, validPuzzle, tilesAfter, chainMoves, neighbors, isGoal, pathFrom, solveTiles } from './logic.js';
+import { generate, validPuzzle, tilesAfter, chainMoves, neighbors, isGoal, pathFrom, solveTiles, PICTURE_SEED } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
 import { randomInt } from '../../random.js';
@@ -18,19 +18,27 @@ const validMoves = (state) => Array.isArray(state?.moves) && state.moves.every(N
 const tilesNow = (puzzle, state) => (validPuzzle(puzzle) && validMoves(state) ? tilesAfter(puzzle, state.moves) : null);
 
 const HINT_MESSAGES = {
-    optimal: (left) => `この数字を動かします。最短であと ${left} 手で並べられます`,
-    near: (left) => `この数字を動かします。最短に近い手順で、あと ${left} 手で並べられます`,
-    staged: (left) => `この数字を動かします。この手順を続けると、あと ${left} 手で並べられます`
+    optimal: (name, left) => `この${name}を動かします。最短であと ${left} 手で並べられます`,
+    near: (name, left) => `この${name}を動かします。最短に近い手順で、あと ${left} 手で並べられます`,
+    staged: (name, left) => `この${name}を動かします。この手順を続けると、あと ${left} 手で並べられます`
 };
 
 const slidingPuzzle = {
     id: 'sliding-puzzle',
     name: 'スライドパズル',
+    // 盤の種類。「絵」は、シードを PICTURE_SEED 以上にする
+    variants: {
+        label: '絵柄',
+        options: [{ id: 'number', label: '数字' }, { id: 'picture', label: '絵' }],
+        seed: (id, seed) => (id === 'picture' ? PICTURE_SEED + seed : seed),
+        of: (seed) => (seed >= PICTURE_SEED ? 'picture' : 'number')
+    },
     rules: [
         'タイルをすべらせて、数字を順に並べるパズルです。盤には空きマスが1つあります。空きマスのとなりのタイルを押すと、そのタイルが空きマスにすべり込みます。',
         '数字が左上から 1、2、3 … の順に並び、いちばん右下が空きマスになればクリアです。1手は、タイル1枚を1マス動かすことです。',
         '空きマスと同じ行か列にあるタイルを押すと、間のタイルもまとめて動かせます（手数は動いたタイルの枚数で数えます）。',
-        '盤は、やさしい 3×3（8パズル）、ふつう 4×4（15パズル）、むずかしい 5×5（24パズル）の3種類です。どの問題も、かならず並べ終えられます。'
+        '盤は、やさしい 3×3（8パズル）、ふつう 4×4（15パズル）、むずかしい 5×5（24パズル）の3種類です。どの問題も、かならず並べ終えられます。',
+        '「絵柄」で「絵」を選ぶと、数字の代わりに、ばらばらになった絵をそろえます。盤の下に見本が出ます。「番号」のボタンで、タイルに小さく番号を出すかを選べます。'
     ],
     controls: 'タイルを押すか、スワイプして動かします。',
     controlsShort: 'タイルを押すか、スワイプで動かす',
@@ -49,7 +57,8 @@ const slidingPuzzle = {
     // 追加の記録欄：手数の自己ベスト（盤の大きさごと。保存は sliding-puzzle.bestMoves。{ 大きさ: 手数 } で、昔から同じ形）
     records: {
         storageKey: 'bestMoves',
-        key: (puzzle) => String(puzzle.size),
+        // 絵の手数は、数字の手数と分ける
+        key: (puzzle) => (puzzle.art === undefined ? String(puzzle.size) : `${puzzle.size}@picture`),
         metrics: [{ id: 'moves', label: '手数' }],
         measure: (puzzle, state) => [validMoves(state) ? state.moves.length : 0]
     },
@@ -90,7 +99,7 @@ const slidingPuzzle = {
         return {
             input: { cell },
             cells: [cell],
-            message: HINT_MESSAGES[found.quality](left)
+            message: HINT_MESSAGES[found.quality](puzzle.art === undefined ? '数字' : 'タイル', left)
         };
     },
 
