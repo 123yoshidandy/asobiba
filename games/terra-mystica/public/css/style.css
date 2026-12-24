@@ -465,7 +465,8 @@ dialog h2:focus-visible { outline: none; }
     position: fixed;
     left: 50%;
     width: max-content;
-    bottom: 120px;
+    /* 下の行動ボタンのすぐ上（持ち札と案内の欄に重ね、盤にはかぶせない） */
+    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
     z-index: 80;
     max-width: calc(100% - 32px);
     padding: 8px 14px;
