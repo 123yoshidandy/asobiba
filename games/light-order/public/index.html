@@ -55,6 +55,7 @@
                 <div class="buttons">
                     <button id="resume" class="btn primary" hidden>続きから</button>
                     <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="online" class="btn secondary" hidden>オンラインで遊ぶ</button>
                 </div>
                 <p id="record" class="record"></p>
             </div>
@@ -72,6 +73,8 @@
                 <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
                 <a class="icon-btn feedback-link" href="../feedback/?game=light-order" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
             </div>
+            <!-- オンラインの残り時間と、全員の結果（solo-race-kit の RaceHud が中に作る） -->
+            <div id="race-hud" class="race-hud"></div>
             <div id="field" class="field">
                 <p id="turn" class="turn" aria-live="polite"></p>
                 <div id="pads" class="pads" role="group" aria-label="パネル" data-count="4"></div>
@@ -121,6 +124,8 @@
             <p>順番を押せたら、好きなパネルを<strong>1つ足して</strong>相手に回します。CPU も同じことをします。2回まちがえたほうが負け、24個まで続いたら引き分けです。強いほど、覚え違いが少なくなります。</p>
             <h3>難しさ</h3>
             <p>やさしいは2個からで、ゆっくり光り、6個でクリア。ふつうは3個からで8個。むずかしいは4個からで速く光り、10個でクリアです。「逆の順」は、目標が2個短くなります。</p>
+            <h3>オンライン</h3>
+            <p>「オンラインで遊ぶ」で、2〜4人（CPU も入れられる。人間は2人以上）が同時に遊びます。全員が<strong>同じ光る順</strong>に挑んで競います。まちがえられる回数を使い切るか目標の長さまでできたら確定します。長さが同じなら、先にできた人が上です。「CPU と勝負」の遊び方はありません。オンラインの間は止められません。ひとりの記録・途中の保存には数えません。</p>
         </div>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>

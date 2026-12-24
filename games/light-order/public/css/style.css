@@ -149,3 +149,10 @@ dialog h2:focus-visible { outline: none; }
 @media (max-height: 700px) { #screen-title .title-art { display: none; } .setup { gap: 4px; } .setup .seg { min-height: 40px; } }
 @media (orientation: landscape) and (max-height: 520px) { .pads { max-height: none; } }
 @media (prefers-reduced-motion: reduce) { .pad svg { transition: none; } .pad.lit svg { transform: none; } }
+
+/* オンラインの残り時間と全員の結果 */
+.race-hud { flex: none; width: 100%; padding: 0 8px 4px; --sr-accent: var(--accent); --sr-chip: var(--panel, rgba(255, 255, 255, .09)); }
+.race-hud:not(:has(.solo-race-hud:not([hidden]))) { display: none; }
+@media (orientation: landscape) and (max-height: 520px) {
+    .race-hud { width: 130px; align-self: flex-start; padding-top: 8px; }
+}
