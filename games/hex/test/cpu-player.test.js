@@ -154,15 +154,20 @@ describe('読み', () => {
     });
 });
 
-describe('ふつうの見落とし', () => {
+describe('ふつうのぶれ', () => {
     // 手数（乱数のもと）だけを変えて、同じ盤で 100 回選ぶ
     const picks = (board) => Array.from({ length: 100 }, (_, i) => chooseMove(viewOf(board, 0, { ply: i + 1 }), 'normal'));
 
-    it('静かな局面では、ときどき読まずに置くので、手が散らばる', () => {
-        expect(new Set(picks(boardOf([[5, 5], [3, 6]], [[5, 6], [4, 4]]))).size).toBeGreaterThan(10);
+    it('静かな局面では手が散らばるが、良い手ほど多く選ぶ', () => {
+        const board = boardOf([[5, 5], [3, 6]], [[5, 6], [4, 4]]);
+        const list = picks(board);
+        expect(new Set(list).size).toBeGreaterThan(10);
+        const { scored } = think(viewOf(board, 0), 'normal');
+        const half = new Set(scored.slice(0, Math.floor(scored.length / 2)).map(x => x.sq)); // 評価の高い半分
+        expect(list.filter(move => half.has(move)).length).toBeGreaterThan(60);
     });
 
-    it('見落とすときでも、つなげられるならつなぎ、相手の最後の1手は塞ぐ', () => {
+    it('ぶれがあっても、つなげられるならつなぎ、相手の最後の1手は塞ぐ', () => {
         const win = picks(boardOf(Array.from({ length: SIZE - 1 }, (_, r) => [r, 3]), Array.from({ length: SIZE - 2 }, (_, r) => [r, 8])));
         win.forEach(move => expect([sq([10, 3]), sq([10, 2])]).toContain(move));
         const blues = [...Array.from({ length: 9 }, (_, c) => [5, c]), [5, 10]];
