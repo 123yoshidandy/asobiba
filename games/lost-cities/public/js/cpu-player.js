@@ -6,7 +6,7 @@
  *   - 出す：始めた色には、間を飛ばさない小さいカードを優先して置く。新しい色は、手札とこれから引く見込みで20点を十分超えるときだけ始める
  *   - 捨てる：自分に要らず、相手の探検に役立たないカード
  *   - 引く：捨て場の一番上が自分の探検にすぐ役立つなら取る。そうでなければ山札
- * - easy（やさしい）は、1手ごとに85% は通る手からでたらめに選び、残りの15% だけ normal と同じ判断をする
+ * - easy（やさしい）は、1手ごとに96% は通る手からでたらめに選び、残りの4% だけ normal と同じ判断をする
  * - normal（ふつう）は、評価に揺れがあり、ときどき2番目の手を選ぶ（強すぎないように）
  * - strong（つよい）は、揺れも2番目の手もほとんどない
  */
@@ -17,7 +17,7 @@ import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
-    easy: { noise: 0.35, secondBest: 0.2, randomRate: 0.85 },
+    easy: { noise: 0.35, secondBest: 0.2, randomRate: 0.96 },
     normal: { noise: 0.35, secondBest: 0.2 },
     strong: { noise: 0.03, secondBest: 0 },
     random: { random: true } // 通る手からでたらめに選ぶ（強さを測る比較用）
