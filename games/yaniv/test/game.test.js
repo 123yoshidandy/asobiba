@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game, {
     DECK, HAND_SIZE, YANIV_MAX, ASSAF_PENALTY, groupShape, discardOptions, groupEnds, scoreRound, halveScore, cardPoints, handPoints, canYaniv,
-    sortCards, normalizeTarget
+    sortCards, normalizeTarget, yanivBlock
 } from '../public/js/game.js';
 import { runCpuStep, PROFILES } from '../public/js/cpu-player.js';
 import { players, makeGame, setup, send, snapshot } from './helpers.js';
@@ -351,5 +351,14 @@ describe('記録からの再現', () => {
     it('通らない記録は、再現のときに例外にする', () => {
         const game = makeGame(5);
         expect(() => Game.replay(game.persist().players, game.persist().options, [{ playerId: 1, command: { type: 'yaniv' } }])).toThrow();
+    });
+});
+
+describe('画面の「ヤニブ」', () => {
+    it('捨てる札を選んでいる間は押せない', () => {
+        const hand = ['AS', '2S', '3C'];
+        expect(yanivBlock(hand, [])).toBeNull();
+        expect(yanivBlock(hand, ['AS'])).toBe('picked');
+        expect(yanivBlock(['KS'], [])).toBe('points');
     });
 });
