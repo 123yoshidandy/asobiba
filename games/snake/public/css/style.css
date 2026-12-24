@@ -171,6 +171,13 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     touch-action: none;
 }
 .pad[data-touch="swipe"] { display: none; }
+.pad[hidden] { display: none; }
+.field-group[aria-label="モード"] { flex-wrap: wrap; }
+.field-group[aria-label="モード"] .seg { flex: 1 1 30%; }
+.stage-row[hidden] { display: none; }
+.stage-row .stage-name { flex: 2; display: grid; place-items: center; font-weight: 800; }
+/* 2匹：上下に1列ずつのボタン */
+#screen-game.duo .pad:not([data-touch="swipe"]):not([hidden]) { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: "left up down right"; }
 .pad-btn {
     display: flex;
     align-items: center;
@@ -277,6 +284,8 @@ dialog h2:focus-visible { outline: none; }
 
 /* 横持ちのスマホ：左にボタン・真ん中に盤・右に得点と上の帯（盤を高く使う） */
 @media (orientation: landscape) and (max-height: 520px) {
+    #screen-game.duo .pad2 { grid-area: hud; }
+    #screen-game.duo .race-hud { display: none; }
     #screen-game:not([hidden]) {
         display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr);

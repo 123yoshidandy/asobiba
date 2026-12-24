@@ -7,6 +7,8 @@
  *
  *   mode：'classic'（壁にぶつかると終わり）・'warp'（壁の反対側に出る）・'rocks'（盤に岩がある。レベルごとに増える。壁は classic と同じ）
  *   speed：'easy'・'normal'・'hard'（進む間隔の始まりと、いちばん速いときの間隔。レベルが上がるごとに一段ずつ速くなる）
+ *   'stage'：壁のある 10 面（options.stage）。エサを STAGE_GOAL 個食べるとクリア（phase 'done'・reason 'clear'）
+ *   'duo'：1台で2人。2匹目は game.mate（snake・dir・queue・grow）で、操作に who: 1 を付ける。得点は2人で1つ。どちらかが当たったら終わり
  *   phase：'countdown'（はじめの 2 秒）→ 'play' → 'over'（壁・岩・自分の体にぶつかった）か 'done'（盤がヘビでうまった）
  *   操作：{ type: 'turn', dir: 'up'|'down'|'left'|'right' }。向きの変更は入力キューに順に入り、1 マス進むごとに 1 つずつ使う
  *         （今の向き・キューの最後の向きと同じ向きと、その逆向き＝すぐ引き返す自殺は受け付けない）
@@ -28,9 +30,36 @@ export const MIN_LENGTH = 3;           // 短くなる実で、これより短�
 export const MODES = {
     classic: { label: 'クラシック', note: '壁にぶつかると終わり' },
     warp: { label: 'ワープ', note: '壁の反対側に出る' },
-    rocks: { label: '障害物', note: '盤に岩がある。レベルごとに増える' }
+    rocks: { label: '障害物', note: '盤に岩がある。レベルごとに増える' },
+    stage: { label: '面', note: '壁のある10面。エサを8個食べるとクリア' },
+    duo: { label: '2匹', note: '1台で2人の協力。どちらかが当たったら終わり' }
 };
 export const MODE_IDS = Object.keys(MODES);
+export const RACE_MODE_IDS = ['classic', 'warp', 'rocks'];   // オンラインで選べるもの
+
+export const STAGE_GOAL = 8;
+// 面の壁（[x, y, 幅, 高さ] の四角の並び）。始まりの列（10 行目の右向き）は空けておく
+const STAGE_WALLS = [
+    [[4, 5, 8, 1], [4, 14, 8, 1]],
+    [[2, 4, 1, 12], [13, 4, 1, 12]],
+    [[3, 4, 4, 1], [3, 5, 1, 3], [9, 4, 4, 1], [12, 5, 1, 3], [3, 15, 4, 1], [3, 12, 1, 3], [9, 15, 4, 1], [12, 12, 1, 3]],
+    [[0, 5, 10, 1], [6, 14, 10, 1]],
+    [[3, 3, 2, 2], [11, 3, 2, 2], [3, 15, 2, 2], [11, 15, 2, 2], [7, 6, 2, 2], [7, 13, 2, 2]],
+    [[4, 0, 1, 7], [11, 0, 1, 7], [4, 13, 1, 7], [11, 13, 1, 7]],
+    [[2, 3, 5, 1], [9, 3, 5, 1], [2, 16, 5, 1], [9, 16, 5, 1], [2, 4, 1, 4], [13, 4, 1, 4], [2, 12, 1, 4], [13, 12, 1, 4]],
+    [[1, 3, 3, 1], [4, 5, 3, 1], [7, 7, 3, 1], [6, 12, 3, 1], [9, 14, 3, 1], [12, 16, 3, 1], [12, 3, 1, 4], [3, 13, 1, 4]],
+    [[0, 3, 11, 1], [5, 7, 11, 1], [0, 13, 11, 1], [5, 17, 11, 1]],
+    [[7, 0, 2, 7], [7, 13, 2, 7], [0, 6, 4, 1], [12, 6, 4, 1], [0, 13, 4, 1], [12, 13, 4, 1], [13, 9, 1, 2]]
+];
+export const STAGE_COUNT = STAGE_WALLS.length;
+export const normalizeStage = (n) => (Number.isInteger(n) && n >= 1 && n <= STAGE_COUNT ? n : 1);
+export function stageWalls(n) {
+    const out = [];
+    for (const [x, y, w, h] of STAGE_WALLS[normalizeStage(n) - 1]) {
+        for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) out.push({ x: x + dx, y: y + dy });
+    }
+    return out;
+}
 export const normalizeMode = (id) => (MODE_IDS.includes(id) ? id : 'classic');
 
 // 進む間隔（フレーム）：レベル 1 の start から、レベルが上がるごとに同じ幅ずつ縮み、レベル TOP_SPEED_LEVEL で min に着いて止まる
@@ -77,6 +106,7 @@ const emit = (game, event) => { if (typeof game.emit === 'function') game.emit(e
  *   options.snake：はじめのヘビ（頭から順の [{ x, y }]）・options.dir：はじめの向き
  *   options.rocks：はじめの岩（[{ x, y }]。障害物モードでも、これがあれば乱数で置かない）
  *   options.food：はじめのふつうのエサ { x, y }
+ *   options.stage：面の番号（'stage'）。options.mate：2匹目の { snake, dir }（'duo'）
  */
 export function createGame(seed, mode = 'classic', speed = 'normal', options = {}) {
     const game = {
@@ -107,6 +137,18 @@ export function createGame(seed, mode = 'classic', speed = 'normal', options = {
         log: [],
         emit: null
     };
+    if (game.mode === 'stage') {
+        game.stage = normalizeStage(options.stage);
+        if (!options.rocks) game.rocks = stageWalls(game.stage);
+    }
+    if (game.mode === 'duo') {
+        // 2匹は、上下に離れて、向かい合わない向きで始める
+        if (!options.snake) game.snake = startSnake(14);
+        game.mate = {
+            snake: options.mate?.snake?.map(c => ({ x: c.x, y: c.y })) ?? Array.from({ length: START_LENGTH }, (_, i) => ({ x: 9 + i, y: 5 })),
+            dir: options.mate?.dir ?? 'left', queue: [], grow: 0
+        };
+    }
     game.maxLength = game.snake.length;
     if (!options.rocks && game.mode === 'rocks') for (let i = 0; i < START_ROCKS; i++) placeRock(game);
     if (options.food) game.foods.push({ kind: 'apple', x: options.food.x, y: options.food.y, ttl: null });
@@ -115,8 +157,7 @@ export function createGame(seed, mode = 'classic', speed = 'normal', options = {
     return game;
 }
 
-function startSnake() {
-    const y = Math.floor(ROWS / 2);
+function startSnake(y = Math.floor(ROWS / 2)) {
     return Array.from({ length: START_LENGTH }, (_, i) => ({ x: 6 - i, y }));
 }
 
@@ -131,12 +172,13 @@ export const wrapX = (x) => (x + COLS) % COLS;
 export const wrapY = (y) => (y + ROWS) % ROWS;
 export const rockAt = (game, x, y) => game.rocks.some(r => r.x === x && r.y === y);
 export const foodAt = (game, x, y) => game.foods.find(f => f.x === x && f.y === y) ?? null;
-export const snakeAt = (game, x, y) => game.snake.some(c => c.x === x && c.y === y);
+export const actorsOf = (game) => (game.mate ? [game, game.mate] : [game]);
+export const snakeAt = (game, x, y) => actorsOf(game).some(a => a.snake.some(c => c.x === x && c.y === y));
 
 // ヘビ・岩・エサのどれもない場所の一覧（行の順）
 function freeCells(game) {
     const taken = new Set();
-    for (const c of game.snake) taken.add(c.y * COLS + c.x);
+    for (const actor of actorsOf(game)) for (const c of actor.snake) taken.add(c.y * COLS + c.x);
     for (const r of game.rocks) taken.add(r.y * COLS + r.x);
     for (const f of game.foods) taken.add(f.y * COLS + f.x);
     const out = [];
@@ -187,16 +229,16 @@ function finish(game, phase, reason, crash = null) {
     game.phase = phase;
     game.reason = reason;
     game.crash = crash;
-    game.queue.length = 0;
+    for (const actor of actorsOf(game)) actor.queue.length = 0;
     emit(game, { type: phase, reason, crash, summary: summary(game) });
 }
 
-function eat(game, food) {
+function eat(game, food, actor) {
     game.foods = game.foods.filter(f => f !== food);
     const gained = FOOD_POINTS[food.kind] * game.level;
     game.score += gained;
     game.eaten++;
-    game.grow += FOOD_GROW[food.kind];
+    actor.grow += FOOD_GROW[food.kind];
     if (food.kind === 'apple') game.apples++;
     else if (food.kind === 'gold') game.golds++;
     else game.shrinks++;
@@ -204,49 +246,65 @@ function eat(game, food) {
 }
 
 // 短くなる実：しっぽ側を SHRINK_AMOUNT 個、MIN_LENGTH を下回らない範囲で減らす
-function shrinkTail(game) {
+function shrinkTail(game, actor) {
     const removed = [];
-    while (removed.length < SHRINK_AMOUNT && game.snake.length > MIN_LENGTH) removed.push(game.snake.pop());
-    game.grow = 0;
+    while (removed.length < SHRINK_AMOUNT && actor.snake.length > MIN_LENGTH) removed.push(actor.snake.pop());
+    actor.grow = 0;
     emit(game, { type: 'shrink', removed });
 }
 
+// 2匹のときは、同時に進む（1匹ずつ調べてから、まとめて動かす）
 function advance(game) {
-    if (game.queue.length) game.dir = game.queue.shift();
-    const [dx, dy] = DIRS[game.dir];
-    const head = game.snake[0];
-    let x = head.x + dx;
-    let y = head.y + dy;
-    if (game.mode === 'warp') {
-        x = wrapX(x);
-        y = wrapY(y);
-    } else if (x < 0 || y < 0 || x >= COLS || y >= ROWS) {
-        return finish(game, 'over', 'wall', { x, y });
+    const moves = [];
+    for (const actor of actorsOf(game)) {
+        if (actor.queue.length) actor.dir = actor.queue.shift();
+        const [dx, dy] = DIRS[actor.dir];
+        const head = actor.snake[0];
+        let x = head.x + dx;
+        let y = head.y + dy;
+        if (game.mode === 'warp') {
+            x = wrapX(x);
+            y = wrapY(y);
+        } else if (x < 0 || y < 0 || x >= COLS || y >= ROWS) {
+            return finish(game, 'over', 'wall', { x, y });
+        }
+        if (rockAt(game, x, y)) return finish(game, 'over', 'rock', { x, y });
+        const food = foodAt(game, x, y);
+        const willGrow = actor.grow > 0 || (food !== null && FOOD_GROW[food.kind] > 0);
+        moves.push({ actor, x, y, food, willGrow });
     }
-    if (rockAt(game, x, y)) return finish(game, 'over', 'rock', { x, y });
-    const food = foodAt(game, x, y);
-    const willGrow = game.grow > 0 || (food !== null && FOOD_GROW[food.kind] > 0);
-    // しっぽは、伸びないときは先に空くので、ぶつからない
-    const length = willGrow ? game.snake.length : game.snake.length - 1;
-    for (let i = 0; i < length; i++) {
-        if (game.snake[i].x === x && game.snake[i].y === y) return finish(game, 'over', 'self', { x, y });
+    for (const { actor, x, y } of moves) {
+        for (const other of moves) {
+            // しっぽは、伸びないときは先に空くので、ぶつからない
+            const body = other.actor.snake;
+            const length = other.willGrow ? body.length : body.length - 1;
+            for (let i = 0; i < length; i++) {
+                if (body[i].x === x && body[i].y === y) return finish(game, 'over', other.actor === actor ? 'self' : 'mate', { x, y });
+            }
+            if (other.actor !== actor && other.x === x && other.y === y) return finish(game, 'over', 'mate', { x, y });
+        }
     }
 
-    game.snake.unshift({ x, y });
-    if (food) eat(game, food);
-    if (game.grow > 0) game.grow--;
-    else game.snake.pop();
-    if (food?.kind === 'shrink') shrinkTail(game);
-    game.maxLength = Math.max(game.maxLength, game.snake.length);
+    for (const { actor, x, y, food } of moves) {
+        actor.snake.unshift({ x, y });
+        if (food) eat(game, food, actor);
+        if (actor.grow > 0) actor.grow--;
+        else actor.snake.pop();
+        if (food?.kind === 'shrink') shrinkTail(game, actor);
+        game.maxLength = Math.max(game.maxLength, actor.snake.length);
+    }
     emit(game, { type: 'step' });
-    if (!food) return;
+    const eaten = moves.filter(m => m.food);
+    if (!eaten.length) return;
+    if (game.mode === 'stage' && game.apples >= STAGE_GOAL) return finish(game, 'done', 'clear');
 
-    if (food.kind === 'apple') {
+    if (eaten.some(m => m.food.kind === 'apple')) {
         if (!placeFood(game, 'apple')) return finish(game, 'done', 'full');
         // 金のエサ・短くなる実は、同時に 1 つだけ。乱数は、出す出さないにかかわらず同じだけ使う
         const roll = game.rand();
         if (!game.foods.some(f => f.kind !== 'apple')) {
-            const kind = roll < GOLD_CHANCE ? 'gold' : roll < GOLD_CHANCE + SHRINK_CHANCE && game.snake.length >= SHRINK_MIN_LENGTH ? 'shrink' : null;
+            const longest = Math.max(...actorsOf(game).map(a => a.snake.length));
+            const kind = roll < GOLD_CHANCE ? 'gold' : roll < GOLD_CHANCE + SHRINK_CHANCE && longest >= SHRINK_MIN_LENGTH ? 'shrink' : null;
             if (kind && placeFood(game, kind)) emit(game, { type: 'special', kind });
         }
     }
@@ -266,10 +324,12 @@ function advance(game) {
 
 function execute(game, command) {
     if (command.type !== 'turn' || !DIRS[command.dir]) return false;
-    const last = game.queue.length ? game.queue[game.queue.length - 1] : game.dir;
+    const actor = command.who === 1 ? game.mate : game;
+    if (!actor) return false;
+    const last = actor.queue.length ? actor.queue[actor.queue.length - 1] : actor.dir;
     if (command.dir === last || command.dir === OPPOSITE[last]) return false;   // 同じ向き・すぐ引き返す向きは受け付けない
-    if (game.queue.length >= MAX_QUEUE) return false;
-    game.queue.push(command.dir);
+    if (actor.queue.length >= MAX_QUEUE) return false;
+    actor.queue.push(command.dir);
     emit(game, { type: 'turn', dir: command.dir });
     return true;
 }
@@ -351,7 +411,9 @@ export function summary(game) {
         frames: game.t,
         seconds: game.t / FPS,
         reason: game.reason,
-        full: game.phase === 'done'
+        full: game.phase === 'done' && game.reason !== 'clear',
+        ...(game.mode === 'stage' && { stage: game.stage, cleared: game.reason === 'clear' }),
+        ...(game.mate && { mateLength: game.mate.snake.length })
     };
 }
 

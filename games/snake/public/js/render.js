@@ -250,12 +250,16 @@ export function drawFood(ctx, kind, cx, cy, size = CELL, { ratio = 1, frame = 0,
 
 const adjacent = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) === 1;
 
-function drawSnake(ctx, snake, dir, { frame = 0, dead = false, flash = 0 } = {}) {
+// 2匹目は、青い体に白いしま（色のほかに、模様でも見分ける）
+const MATE = { snakeHead: '#8fd0ff', snakeTail: '#3f6fb8', snakeEdge: '#122a4d' };
+
+function drawSnake(ctx, snake, dir, { frame = 0, dead = false, flash = 0, mate = false } = {}) {
+    const palette = mate ? MATE : COLORS;
     const U = CELL;
     const n = snake.length;
     const center = (c) => [(c.x + 0.5) * U, (c.y + 0.5) * U];
     const radius = (i) => (i === 0 ? U * 0.46 : U * (0.4 - Math.max(0, i - (n - 4)) * 0.03));
-    const colorOf = (i) => mix(COLORS.snakeHead, COLORS.snakeTail, n > 1 ? Math.min(1, i / Math.max(6, n - 1)) : 0);
+    const colorOf = (i) => mix(palette.snakeHead, palette.snakeTail, n > 1 ? Math.min(1, i / Math.max(6, n - 1)) : 0);
 
     ctx.save();
     ctx.lineCap = 'round';
@@ -265,7 +269,7 @@ function drawSnake(ctx, snake, dir, { frame = 0, dead = false, flash = 0 } = {})
         for (let i = n - 1; i >= 0; i--) {
             const [x, y] = center(snake[i]);
             const r = radius(i) + (pass === 0 ? 2 : 0);
-            const color = pass === 0 ? COLORS.snakeEdge : colorOf(i);
+            const color = pass === 0 ? palette.snakeEdge : colorOf(i);
             ctx.fillStyle = color;
             ctx.strokeStyle = color;
             if (i < n - 1 && adjacent(snake[i], snake[i + 1])) {
@@ -284,7 +288,13 @@ function drawSnake(ctx, snake, dir, { frame = 0, dead = false, flash = 0 } = {})
     // うろこ：1 つおきのマスに、ひし形と黄色い点
     for (let i = 1; i < n; i++) {
         const [x, y] = center(snake[i]);
-        if (i % 2) {
+        if (mate) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, .85)';
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.arc(x, y, U * 0.17, 0, Math.PI * 2);
+            ctx.stroke();
+        } else if (i % 2) {
             ctx.fillStyle = 'rgba(6, 40, 26, .32)';
             ctx.beginPath();
             ctx.moveTo(x, y - U * 0.2);
@@ -355,6 +365,17 @@ function drawSnake(ctx, snake, dir, { frame = 0, dead = false, flash = 0 } = {})
     ctx.restore();
 }
 
+// ---------- 面の壁 ----------
+
+function drawBlock(ctx, x, y) {
+    const U = CELL;
+    ctx.fillStyle = '#8a6a4a';
+    ctx.fillRect(x * U, y * U, U, U);
+    ctx.strokeStyle = '#d8b98e';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x * U + 2, y * U + 2, U - 4, U - 4);
+}
+
 // ---------- 盤 ----------
 
 /**
@@ -372,13 +393,14 @@ export function drawField(ctx, opts) {
     ctx.clip();
     ctx.translate(-view.x0 * CELL, -view.y0 * CELL);
     drawGround(ctx, cols, rows, warp);
-    for (const r of rocks) drawRock(ctx, r.x, r.y);
+    for (const r of rocks) (opts.blocks ? drawBlock : drawRock)(ctx, r.x, r.y);
     for (const f of foods) {
         const total = f.kind === 'gold' ? GOLD_FRAMES : SHRINK_FRAMES;
         const ratio = f.ttl === null || f.ttl === undefined || !total ? 1 : f.ttl / total;
         drawFood(ctx, f.kind, (f.x + 0.5) * CELL, (f.y + 0.5) * CELL, CELL, { ratio, frame, calm });
     }
     if (snake.length) drawSnake(ctx, snake, dir, { frame, dead, flash });
+    if (opts.mate) drawSnake(ctx, opts.mate.snake, opts.mate.dir, { frame, dead, mate: true });
     for (const e of fx) {
         ctx.strokeStyle = e.color ?? COLORS.gold;
         ctx.globalAlpha = Math.max(0, e.k);
@@ -416,6 +438,8 @@ export function sceneOf(game, extra = {}) {
         snake: game.snake,
         dir: game.dir,
         rocks: game.rocks,
+        blocks: game.mode === 'stage',
+        mate: game.mate,
         foods: game.foods,
         frame: game.frame,
         warp: game.mode === 'warp',
