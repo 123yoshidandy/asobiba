@@ -43,6 +43,8 @@ export default class UI {
         this.repeatTimer = 0;
         this.resultTimer = 0;
         this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        this.race = null;              // オンラインの対戦の進め方（solo-race-kit の SoloRaceSession。online.js が渡す）
+        this.onlineLeave = null;       // オンラインの対戦中の「ホーム」（online.js が決める。確認してから部屋を出る）
         this.canvas = $('board');
         this.ctx = this.canvas.getContext('2d');
         this.bind();
@@ -94,6 +96,26 @@ export default class UI {
         drawFruit(ctx, 0, 178, 46, 15, 0.2);
     }
 
+    // ---------- オンライン（同じシードで得点を競う） ----------
+
+    beginOnline(game, race) {
+        this.race = race;
+        // 帯が出ると盤の場所が変わるので、大きさを合わせ直す
+        if (!this.fieldObserver && globalThis.ResizeObserver) {
+            this.fieldObserver = new ResizeObserver(() => { if (this.race) this.resize(); });
+            this.fieldObserver.observe($('field'));
+        }
+        $('pause').hidden = true;
+        this.enter(game);
+        if (!game.still) this.wake();
+    }
+
+    endOnline() {
+        this.race = null;
+        $('pause').hidden = false;
+        this.showTitle();
+    }
+
     // ---------- ゲームの始まり・終わり ----------
 
     startGame() {
@@ -130,12 +152,20 @@ export default class UI {
 
     // 途中の保存（1回でも落とした、終わっていないゲームだけ）
     persist() {
+        // オンラインは、ひとりの途中の保存に残さない（対戦の記録は race が持つ）
+        if (this.race) { this.race.save(); return; }
         const game = this.game;
         if (!game || game.phase !== 'play' || game.n === 0) return;
         saveResume('save', game);
     }
 
     over() {
+        // オンラインは、ひとりの記録と結果の窓を使わない（順位は online.js が出す）
+        if (this.race) {
+            this.releaseInputs();
+            this.toast('ほかの人を待っています');
+            return;
+        }
         const game = this.game;
         this.outcome = recordGame(this.stats, game);
         save('stats', this.stats);
@@ -189,7 +219,7 @@ export default class UI {
             const before = Math.ceil(this.resumeLeft);
             this.resumeLeft = Math.max(0, this.resumeLeft - dt);
             if (this.resumeLeft > 0 && Math.ceil(this.resumeLeft) !== before) music.play('select');
-        } else {
+        } else if (!this.race || this.race.canPlay()) {
             this.acc += dt;
             let steps = 0;
             while (this.acc >= DT && steps < MAX_STEPS) {
@@ -198,6 +228,7 @@ export default class UI {
                 steps++;
             }
             if (steps >= MAX_STEPS) this.acc = 0;
+            if (steps) this.race?.changed();
         }
         for (const ring of this.rings) ring.k -= dt * 3;
         this.rings = this.rings.filter(ring => ring.k > 0);
@@ -285,7 +316,8 @@ export default class UI {
     // ---------- 入力 ----------
 
     playing() {
-        return Boolean(this.game) && this.game.phase === 'play' && !$('screen-game').hidden && !this.paused && this.resumeLeft === 0 && !document.querySelector('dialog[open]');
+        return Boolean(this.game) && this.game.phase === 'play' && !$('screen-game').hidden && !this.paused && this.resumeLeft === 0 && !document.querySelector('dialog[open]')
+            && (!this.race || this.race.canPlay());
     }
 
     setAim(x) {
@@ -299,6 +331,7 @@ export default class UI {
         const ok = applyCommand(this.game, { type: 'drop', x: this.aim }, (event) => this.onEvent(event));
         if (ok) {
             this.updateHud();
+            this.race?.changed();
             this.wake();
         }
         return ok;
@@ -361,6 +394,12 @@ export default class UI {
 
     // 止める（ダイアログは出さない）
     holdGame() {
+        // オンラインは止められない。指だけ離す
+        if (this.race) {
+            this.releaseInputs();
+            this.race.save();
+            return false;
+        }
         if (!this.game || this.paused || $('screen-game').hidden || this.game.phase !== 'play') return false;
         this.paused = true;
         this.releaseInputs();
@@ -432,7 +471,11 @@ export default class UI {
             if (action === 'new') this.startGame();
             else this.resume();
         });
-        $('home').addEventListener('click', () => { this.persist(); this.showTitle(); });
+        $('home').addEventListener('click', () => {
+            if (this.race && this.onlineLeave) { this.onlineLeave(); return; }
+            this.persist();
+            this.showTitle();
+        });
 
         const openHelp = () => this.openDialog($('help'));
         $('open-help-title').addEventListener('click', openHelp);
