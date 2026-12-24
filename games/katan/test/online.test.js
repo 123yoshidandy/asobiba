@@ -82,6 +82,35 @@ describe('オンライン対戦（ゲームの定義）', () => {
         expect(JSON.stringify(view)).not.toContain('devDeck"');
     });
 
+    it('観戦者には、手札と発展カードの中身が入らないビューが届き、操作は断られる', async () => {
+        const server = createTestServer(game);
+        const clients = await server.createRoom(['あき', 'はる']);
+        await clients[0].send('start');
+        await finishSetup(clients);
+        const watcher = server.connect();
+        await watcher.send('join', { roomCode: clients[0].last('joined').roomCode, name: '見る人', spectate: true });
+        const view = watcher.last('state').view;
+        expect(view.viewerId).toBeNull();
+        expect(view.players.every(p => p.hand === null && p.devCards === null)).toBe(true);
+        expect(view.options).toBeUndefined();
+        expect(JSON.stringify(view)).not.toContain('devDeck"');
+        await watcher.send('command', { command: { type: 'roll' } });
+        expect(watcher.last('error').code).toBe('spectator');
+    });
+
+    it('観戦者のビューは、終局するまで手札を伏せ、終局すると結果と全員の手札が出る', () => {
+        const local = new Game([{ name: 'A', isCPU: true }, { name: 'B', isCPU: true }, { name: 'C', isCPU: true }], { seed: 5, short: true });
+        for (let i = 0; i < 5000 && local.phase !== 'end'; i++) {
+            const view = game.spectatorView(local);
+            expect(view.players.some(p => p.hand || p.devCards)).toBe(false);
+            expect(view.events.some(e => (e.type === 'buyDev' && e.card) || (e.type === 'steal' && e.resource))).toBe(false);
+            runCpuStep(local);
+        }
+        const view = game.spectatorView(local);
+        expect(view.result.winnerId).toBe(local.result.winnerId);
+        expect(view.players.every(p => p.hand)).toBe(true);
+    });
+
     it('手番でない人の操作と代行の操作は断られ、手番の人の操作は全員に届く', async () => {
         const server = createTestServer(game);
         const clients = await server.createRoom(['あき', 'はる']);

@@ -54,6 +54,7 @@ export default level.remember({
     maxPlayers: MAX_PLAYERS,
     allowCpu: true,
     stamps: ['👍', '🙏', '😮', '😭', '🤝', '🎉'],
+    maxSpectators: 8,
 
     // ホストがロビーで選ぶ設定：モード（通常 / リアルタイム）・長さ（ふつう / 短い）
     settings: level,
@@ -79,6 +80,8 @@ export default level.remember({
     },
 
     view: (game, seat) => createGameView(game, seat),
+    // 観戦者は、誰の手札も発展カードの中身も見えないビュー（終局したら全員に公開される）
+    spectatorView: (game) => createGameView(game, null),
 
     // 利用者ごとの記録：勝者は game.result.winnerId（プレイヤーの番号＝席）。終わっていなければ null
     result: (game) => (game.result ? { winners: [game.result.winnerId] } : null),

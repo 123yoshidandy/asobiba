@@ -558,7 +558,8 @@ export default class UI {
                 this.news = new Map();
                 attachOnlineExtras(controller, { onStamp: ({ seat, stamp }) => this.showStamp(seat, stamp) });
                 this.renderStampButtons();
-                $('stamp-button').classList.remove('hidden');
+                $('stamp-button').classList.toggle('hidden', controller.isSpectator()); // 見ているだけの人には出さない
+                $('stamps').classList.add('hidden');
                 this.showScreen('game');
                 this.renderGame();
             },
@@ -1012,6 +1013,7 @@ export default class UI {
     guideText(view) {
         const me = view.me;
         if (view.phase === 'end') return view.logs.at(-1) ?? '';
+        if (!me && this.controller?.isOnline) return `観戦中。${view.logs.at(-1) ?? ''}`;
         if (view.discardCount > 0) return `手札を${view.discardCount}枚捨ててください`;
         if (view.pending?.type === 'discard') return '手札を捨てる人を待っています';
         if (view.tradeWaiting) return `${view.players[view.trade.from].name}からの交換の申し出です`;
@@ -1047,7 +1049,8 @@ export default class UI {
         // 見ている人から見て「出す・渡す」と「もらう」を書く（自分がもらう側は緑）
         const deal = (label, cards, mine) => element('span', { className: `deal ${mine ? 'receive' : 'pay'}` }, [element('span', { className: 'deal-label', text: label }), cardsLine(cards)]);
         const offer = element('div', { className: 'offer' });
-        if (from === view.me) offer.append(element('span', { className: 'who', text: from.name }), deal('出す', trade.give, false), deal('もらう', trade.get, true));
+        // 観戦者には、持ちかけた人から見た「出す・もらう」を書く
+        if (from === view.me || !view.me) offer.append(element('span', { className: 'who', text: from.name }), deal('出す', trade.give, false), deal('もらう', trade.get, true));
         else offer.append(element('span', { className: 'who', text: `${from.name}から` }), deal('もらう', trade.give, true), deal('渡す', trade.get, false));
         box.append(offer);
 
@@ -1455,7 +1458,7 @@ export default class UI {
         const buttons = element('div', { className: 'buttons' });
         if (this.controller instanceof LocalGameController) {
             buttons.append(element('button', { className: 'primary', text: 'もう一度', onClick: () => this.startLocal(this.localPlayers) }));
-        } else if (this.controller?.isOnline) {
+        } else if (this.controller?.isOnline && view.me) { // 観戦者には「もう一度」を出さない
             // 対戦後は、ロビーに戻って、ホストの「ゲーム開始」で同じ顔ぶれで再戦する
             buttons.append(element('button', { className: 'primary', text: 'もう一度', onClick: () => this.online.rematch() }));
             if (!this.controller.isHost()) panel.append(element('p', { className: 'hint', text: 'ホストが「ゲーム開始」を押すと、同じメンバーで再戦します' }));
