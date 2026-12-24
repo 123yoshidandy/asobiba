@@ -6,6 +6,7 @@
  * 各プレイヤーには、そのプレイヤーから見える状態（ビュー）だけを送る。ほかの人の手牌と牌山は送らない
  */
 
+import { SEVENTEEN_PLAYERS } from '../../public/js/seventeen.js';
 import Game, { PLAYER_COUNT, SANMA_PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, cpuActors, normalizeLevel } from '../../public/js/cpu-player.js';
@@ -15,27 +16,30 @@ import { levelSettings } from 'netplay-kit/server/level-settings.js';
 // ロビーの設定（CPU の強さは levelSettings が足す）
 const level = levelSettings(normalizeLevel, {
     base: {
-        // count：'auto'（部屋の人数で決める）・'4'・'3'。設定がない古い部屋は 'auto'
+        // count：'auto'（部屋の人数で決める）・'4'・'3'・'2'（17歩）。設定がない古い部屋は 'auto'
         // tiles：'normal'・'clear'（透ける牌）。設定がない古い部屋は 'normal'
         defaults: () => ({ length: 'east', count: 'auto', tiles: 'normal' }),
         validate: (patch, current) => ({
             length: ['east', 'south'].includes(patch?.length) ? patch.length : current.length,
-            count: ['auto', '4', '3'].includes(patch?.count) ? patch.count : current.count ?? 'auto',
+            count: ['auto', '4', '3', '2'].includes(patch?.count) ? patch.count : current.count ?? 'auto',
             tiles: ['normal', 'clear'].includes(patch?.tiles) ? patch.tiles : current.tiles ?? 'normal'
         })
     }
 });
 
 export default {
-    minPlayers: SANMA_PLAYERS,
+    minPlayers: SEVENTEEN_PLAYERS,
     maxPlayers: PLAYER_COUNT,
     allowCpu: true,
-    // 3人なら3人打ち、4人なら4人打ち。設定で人数を決めたときは、そろえて始める
+    // 2人なら17歩、3人なら3人打ち、4人なら4人打ち。設定で人数を決めたときは、そろえて始める
     canStart: (lobby) => {
         const want = lobby.settings?.count;
         const have = lobby.players.filter(p => !p.left).length;
+        if (want === '2' && have !== SEVENTEEN_PLAYERS) return '17歩の設定です。2人にしてください';
+        if (want === '2' && lobby.settings?.tiles === 'clear') return '17歩では透ける牌は使えません。「ふつうの牌」にしてください';
         if (want === '3' && have !== SANMA_PLAYERS) return '3人打ちの設定です。3人にしてください';
         if (want === '4' && have !== PLAYER_COUNT) return '4人打ちの設定です。4人そろえてください（CPU も足せます）';
+        if (want !== '2' && have === SEVENTEEN_PLAYERS) return '2人は17歩の勝負です。人数の設定で「17歩（2人）」を選んでください';
         return null;
     },
 
@@ -47,6 +51,7 @@ export default {
         seed: Math.floor(random() * 2 ** 32), level: level.of(settings),
         length: settings?.length === 'south' ? 'south' : 'east',
         sanma: players.length === SANMA_PLAYERS,
+        seventeen: players.length === SEVENTEEN_PLAYERS,
         clear: settings?.tiles === 'clear'
     }),
 

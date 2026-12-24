@@ -8,6 +8,7 @@ import { previewDiscard } from './game-view.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { music } from './music.js';
 import { DRAW_REASONS, roundName, PLAYER_COUNT, SANMA_PLAYERS, normalizeLevel } from './game.js';
+import { SEVENTEEN_PLAYERS } from './seventeen.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
@@ -15,6 +16,7 @@ import { windName, kindOf, doraFromIndicator, isClear } from './tiles.js';
 import { handPoints } from './scoring.js';
 import { symbolsSvg, tileHtml, kindTileHtml, titleArtHtml } from './art.js';
 import { pic } from './help-pictures.js';
+import SeventeenUI from './seventeen-ui.js';
 import * as Motion from './motion/motion.js';
 import { measure, animate, dealHand, relOf } from './animator.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
@@ -24,8 +26,13 @@ const SETTINGS_KEY = 'mahjong.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
 const NAMES = ['あなた', '下家', '対面', '上家'];
 const SANMA_NAMES = ['あなた', '下家', '上家'];   // 3人打ちに対面はない
-const playersFor = (sanma) => (sanma ? SANMA_NAMES : NAMES).map((name, i) => ({ name, isCPU: i !== 0 }));
-const optionsFor = ({ length, level, sanma, clear }) => ({ length, level, ...(sanma ? { sanma: true } : {}), ...(clear ? { clear: true } : {}) });
+const S17_NAMES = ['あなた', '相手'];
+const namesFor = ({ sanma, seventeen }) => (seventeen ? S17_NAMES : sanma ? SANMA_NAMES : NAMES);
+const playersFor = (settings) => namesFor(settings).map((name, i) => ({ name, isCPU: i !== 0 }));
+// 17歩（2人）は、3人打ちと透ける牌を使わない
+const optionsFor = ({ length, level, sanma, clear, seventeen }) => (seventeen
+    ? { length, level, seventeen: true }
+    : { length, level, ...(sanma ? { sanma: true } : {}), ...(clear ? { clear: true } : {}) });
 const WALL_SHOWN = 10;          // 透ける牌：次にツモる牌を何枚並べるか
 const CALL_LABELS = { pon: 'ポン', chi: 'チー', kan: 'カン', riichi: 'リーチ', ron: 'ロン', tsumo: 'ツモ', kyuushu: '九種九牌', nuki: '北' };
 const RESULT_DELAY_MS = 1100;   // 和了の声を見せてから結果を出す
@@ -38,9 +45,9 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = loadJson(key, {});
-        return { length: saved.length === 'south' ? 'south' : 'east', level: normalizeLevel(saved.level), calls: saved.calls !== false, sanma: saved.sanma === true, clear: saved.clear === true };
+        return { length: saved.length === 'south' ? 'south' : 'east', level: normalizeLevel(saved.level), calls: saved.calls !== false, sanma: saved.sanma === true, clear: saved.clear === true, seventeen: saved.seventeen === true };
     } catch {
-        return { length: 'east', level: 'normal', calls: true, sanma: false, clear: false };
+        return { length: 'east', level: 'normal', calls: true, sanma: false, clear: false, seventeen: false };
     }
 }
 
@@ -62,17 +69,18 @@ export default class UI {
         $('symbols').innerHTML = symbolsSvg();
         $('title-art').innerHTML = titleArtHtml();
         $('help-body').innerHTML = helpHtml();
+        this.seventeen = new SeventeenUI(this, $('seventeen'));
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
             title: '麻雀',
             game: 'mahjong',
             serverUrl: getServerUrl(),
             cpuStepDelayMs: 600,
-            minPlayers: SANMA_PLAYERS,
+            minPlayers: SEVENTEEN_PLAYERS,
             maxPlayers: PLAYER_COUNT,
             settings: [
                 { key: 'length', label: '長さ', options: [{ value: 'east', label: '東風戦' }, { value: 'south', label: '半荘戦' }] },
-                { key: 'count', label: '人数', options: [{ value: 'auto', label: '部屋の人数で決める' }, { value: '4', label: '4人打ち' }, { value: '3', label: '3人打ち' }] },
+                { key: 'count', label: '人数', options: [{ value: 'auto', label: '部屋の人数で決める' }, { value: '4', label: '4人打ち' }, { value: '3', label: '3人打ち' }, { value: '2', label: '17歩（2人）' }] },
                 { key: 'tiles', label: '牌', options: [{ value: 'normal', label: 'ふつうの牌' }, { value: 'clear', label: '透ける牌' }] },
                 cpuLevelSetting()
             ],
@@ -105,6 +113,7 @@ export default class UI {
             const button = event.target.closest('button[data-count]');
             if (!button) return;
             this.settings.sanma = button.dataset.count === '3';
+            this.settings.seventeen = button.dataset.count === '2';
             saveSettings(this.settings);
             this.renderSetup();
         });
@@ -191,12 +200,17 @@ export default class UI {
             button.setAttribute('aria-checked', String(button.dataset.length === this.settings.length));
         });
         document.querySelectorAll('#count button').forEach(button => {
-            button.setAttribute('aria-checked', String((button.dataset.count === '3') === this.settings.sanma));
+            const chosen = this.settings.seventeen ? '2' : this.settings.sanma ? '3' : '4';
+            button.setAttribute('aria-checked', String(button.dataset.count === chosen));
         });
         document.querySelectorAll('#tiles button').forEach(button => {
             button.setAttribute('aria-checked', String((button.dataset.tiles === 'clear') === this.settings.clear));
         });
-        $('subtitle').textContent = `リーチ麻雀・${this.settings.sanma ? 3 : 4}人打ち${this.settings.clear ? '・透ける牌' : ''}`;
+        const seventeen = this.settings.seventeen;
+        $('tiles').hidden = seventeen;
+        $('tiles-note').hidden = !seventeen;
+        $('subtitle').textContent = seventeen ? `17歩・2人（全${this.settings.length === 'south' ? 8 : 4}局）`
+            : `リーチ麻雀・${this.settings.sanma ? 3 : 4}人打ち${this.settings.clear ? '・透ける牌' : ''}`;
         document.querySelectorAll('#level button').forEach(button => {
             button.setAttribute('aria-checked', String(button.dataset.level === this.settings.level));
         });
@@ -221,7 +235,7 @@ export default class UI {
     startGame(saved) {
         if (!saved) saveStartSettings(START_KEY, this.settings);
         if (!saved) clearSavedGame();
-        const setup = saved ?? { players: playersFor(this.settings.sanma), options: optionsFor(this.settings) };
+        const setup = saved ?? { players: playersFor(this.settings), options: optionsFor(this.settings) };
         let controller;
         try {
             controller = new LocalGameController(setup, {
@@ -235,7 +249,7 @@ export default class UI {
             // 保存が壊れていたら、新しく始める
             console.error(error);
             clearSavedGame();
-            controller = new LocalGameController({ players: playersFor(this.settings.sanma), options: optionsFor(this.settings) }, { onUpdate: () => this.render(), onError: (message) => {
+            controller = new LocalGameController({ players: playersFor(this.settings), options: optionsFor(this.settings) }, { onUpdate: () => this.render(), onError: (message) => {
                     music.play('error');
                     this.toast(message);
                 } });
@@ -264,6 +278,7 @@ export default class UI {
         this.selected = null;
         this.riichiMode = false;
         this.chiOpen = false;
+        this.seventeen.reset();
         this.revealedResult = null;
         this.lastSeq = this.controller.getView().events.at(-1)?.seq ?? 0;
         this.noYakuTold = null;
@@ -422,6 +437,9 @@ export default class UI {
         const view = this.controller.getView();
         // 新しいできごとがあれば、描き直す前に位置を測り、描いたあとで動かす
         const fresh = view.events.filter(e => e.seq > this.lastSeq);
+        $('screen-game').classList.toggle('s17', !!view.seventeen);
+        $('seventeen').hidden = !view.seventeen;
+        if (view.seventeen) return this.renderSeventeen(view, fresh);
         const before = fresh.length ? measure() : null;
         this.view = view;
         const o = view.options;
@@ -440,6 +458,14 @@ export default class UI {
         this.renderResult(view);
         if (view.phase === 'end' && view.final) this.recordLocalResult(view.final.filter(f => f.rank === 1).map(f => f.seat)); // 東風・半荘の終了時、1位の席が勝ち
         this.autoActions(view);
+    }
+
+    renderSeventeen(view, fresh) {
+        this.view = view;
+        if (view.events.length) this.lastSeq = Math.max(this.lastSeq, view.events.at(-1).seq);
+        if (view.phase !== 'end') this.boardView = false;
+        this.seventeen.render(view, fresh);
+        if (view.phase === 'end' && view.final) this.recordLocalResult(view.final.filter(f => f.rank === 1).map(f => f.seat));
     }
 
     // 当たり牌が出たのに役がなくて和了れないときは、局に1回だけ理由を知らせる
@@ -834,7 +860,15 @@ function helpHtml() {
         <p>点数は翻と符で決まります。和了の画面に、符と翻、点数を出します。</p>
         <table class="help-table"><tr><th></th><th>子のロン</th><th>親のロン</th></tr>${points}</table>
         <p>跳満（6・7翻）12,000、倍満（8〜10翻）16,000、三倍満（11・12翻）24,000、役満 32,000（親は1.5倍）。13翻以上は数え役満。</p>
-        <h3 data-tab="3人打ち">3人打ち</h3>
+        <h3>局の進み方</h3>
+        <ul>
+            <li>親が和了するか、流局で親がテンパイなら連荘（本場が1つ増えます）</li>
+            <li>山がなくなったら流局。テンパイの人が、ノーテンの人から合わせて3,000点を受け取ります</li>
+            <li>東風戦は東4局、半荘戦は南4局まで。そのとき30,000点以上の人がいなければ、次の風に延長します</li>
+            <li>だれかの点数が0点未満になったら、その局で終わりです</li>
+        </ul>
+        <h3 data-tab="ほかの遊び方">ほかの遊び方</h3>
+        <h4>3人打ち</h4>
         <p>タイトルで「3人」を選ぶ（オンラインは部屋に3人そろえる）と、3人で打ちます。4人打ちと違うところは次のとおりです。</p>
         <ul>
             <li><strong>萬子の2〜8を使いません</strong>（108枚）。赤ドラは 5筒・5索の2枚です。表示牌が 1萬なら、ドラは 9萬です</li>
@@ -844,14 +878,16 @@ function helpHtml() {
             <li>ツモは、ほかの2人が4人打ちと同じ額を払います（1人分は減ったままです）。1本場はロン300点、ツモは1人100点です</li>
             <li>流局のテンパイ料は、合わせて2,000点です。四風連打と四家立直の流局はありません</li>
         </ul>
-        <h3>局の進み方</h3>
+        <h4>17歩（2人）</h4>
+        <p>タイトルで「17歩（2人）」を選ぶと、ツモのない2人の勝負になります。</p>
         <ul>
-            <li>親が和了するか、流局で親がテンパイなら連荘（本場が1つ増えます）</li>
-            <li>山がなくなったら流局。テンパイの人が、ノーテンの人から合わせて3,000点を受け取ります</li>
-            <li>東風戦は東4局、半荘戦は南4局まで。そのとき30,000点以上の人がいなければ、次の風に延長します</li>
-            <li>だれかの点数が0点未満になったら、その局で終わりです</li>
+            <li>34枚ずつ配られます。自分の34枚から13枚を選んで、テンパイを作ります。テンパイしていないと決められません</li>
+            <li>2人が決めたら、親から交互に、残り21枚から1枚ずつ捨てます（捨て牌は2回タップ）。1人17枚まで</li>
+            <li>相手の当たり牌が出て、<strong>満貫以上</strong>なら自動でロンします。2人ともリーチをした扱いで、一発・河底・ドラ・裏ドラも数えます</li>
+            <li>自分の捨て牌に待ちがあるとフリテンで、ロンできません。満貫に届かない当たり牌は流れます</li>
+            <li>どちらも17枚捨てたら流局です（点の移動はありません）。東風戦は全4局、半荘戦は全8局で、点が0未満になった局で終わりです</li>
         </ul>
-        <h3 data-tab="透ける牌">透ける牌</h3>
+        <h4>透ける牌</h4>
         <p>タイトルかオンラインの部屋で<strong>透ける牌</strong>を選ぶと、同じ牌の4枚のうち3枚が透けて見える麻雀になります。役と点の計算は、ふつうの麻雀と同じです。</p>
         <ul>
             <li>ほかの人の手牌は、透ける牌の中身が欄に出ます。透けない牌は伏せた形で、何枚あるかだけが分かります</li>

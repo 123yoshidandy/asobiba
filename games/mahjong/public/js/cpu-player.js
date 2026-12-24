@@ -19,6 +19,7 @@ import {
     kindOf, toCounts, isRed, isHonor, isDragon, isYaochu, doraFromIndicator, suitOf, numberOf, KIND_COUNT
 } from './tiles.js';
 import { shanten, kokushiShanten, waitsOf } from './shanten.js';
+import { decideSeventeen } from './seventeen-cpu.js';
 
 export { normalizeLevel };
 
@@ -55,6 +56,8 @@ export function simplestCommand(view) {
     if (!o) return null;
     if (o.type === 'next') return { type: 'next' };
     if (o.type === 'call') return { type: 'pass' };
+    if (o.type === 'select') return null;
+    if (view.seventeen) return { type: 'discard', tile: o.discards[0] };
     return { type: 'discard', tile: o.discards.includes(view.players[view.you].drawn) ? view.players[view.you].drawn : o.discards[0] };
 }
 
@@ -70,6 +73,7 @@ function viewRandom(view) {
 // careless：ふつうのうっかりを入れるか（ヒントは入れない）
 export function decideCommand(view, level = 'normal', careless = true) {
     level = normalizeLevel(level);
+    if (view.seventeen) return decideSeventeen(view, careless ? level : 'strong');
     const o = view.options;
     if (!o) return null;
     if (o.type === 'next') return { type: 'next' };
