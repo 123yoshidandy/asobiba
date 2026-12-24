@@ -31,3 +31,23 @@ describe('観戦者の再生', () => {
         expect(ui.afterIdle).not.toHaveBeenCalled();
     });
 });
+
+describe('観戦者の回の結果', () => {
+    const waiting = (you, events) => Object.assign(open(you, 'play'), { controller: { getView: () => ({ you, phase: 'play', events }) } });
+
+    it('次の回の札が出始めたら、窓を閉じて進める', () => {
+        const dialog = { open: true, close: vi.fn() };
+        vi.stubGlobal('document', { querySelector: () => dialog });
+        const ui = waiting(null, [{ seq: 2, type: 'deal' }, { seq: 3, type: 'play' }]);
+        ui.onUpdate();
+        expect(dialog.close).toHaveBeenCalled();
+        expect(ui.paused).toBe(false);
+        expect(ui.pump).toHaveBeenCalled();
+    });
+
+    it('次の回がまだ進んでいなければ、窓は開いたまま', () => {
+        const ui = waiting(null, [{ seq: 2, type: 'deal' }]);
+        ui.onUpdate();
+        expect(ui.paused).toBe(true);
+    });
+});

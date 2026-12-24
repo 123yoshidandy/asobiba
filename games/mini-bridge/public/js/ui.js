@@ -348,6 +348,11 @@ export default class UI {
         this.queue.push(...fresh);
         // 観戦者は「次へ」を押さないことがあるので、対局が終わったら、回の結果や残りの再生で止まらず結果まで進める
         if (this.view.you === null && this.view.phase === 'end') return this.skipToEnd();
+        // 観戦者は、次の回の札が出始めたら、回の結果の窓を閉じて進める
+        if (this.view.you === null && this.paused && this.queue.some(e => e.type === 'play')) {
+            this.paused = false;
+            if ($('#round-result').open) $('#round-result').close();
+        }
         if (this.timer === null && !this.paused) this.pump();
     }
 
