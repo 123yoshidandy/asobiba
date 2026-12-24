@@ -651,11 +651,12 @@ dialog h2:focus-visible { outline: none; }
 
 /* ヒントのおすすめ：金の枠 */
 .recommended { outline: 3px solid var(--gold); outline-offset: 2px; }
+.feedback-link .ico { fill: currentColor; }
 #hint svg { fill: none; stroke: currentColor; }
 /* 狭い縦画面では、上の帯のボタンを少し小さくして、場の情報（進歩トークン・捨て札）を収める */
 @media (max-width: 400px) {
     .bar { gap: 3px; }
-    .bar .icon-btn { width: 30px; }
+    .bar .icon-btn { width: 30px; padding: 0; }
     .board-info { gap: 2px; }
     .board-info .token { width: 22px; height: 22px; }
     /* 進歩トークンが5枚あるとボタンに重なるので、少しずつ重ねて並べる */
