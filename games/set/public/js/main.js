@@ -16,6 +16,7 @@ import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-st
 import * as Motion from './motion/motion.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 import { notifyBrokenSave } from './safe-storage.js';
+import { wrongMessage, hintLoses, hintPress, lastTake, logRows, HINT_ARM_MS } from './screen-text.js';
 
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const humanName = () => currentUser() || 'あなた';
@@ -25,6 +26,7 @@ const RESULT_DELAY_MS = 1000;
 const CLOCK_MS = 100;
 const PING_MS = 1000;       // オンラインで CPU がいる間、サーバーに CPU の時刻を確かめさせる間隔
 const TOAST_MS = 1800;
+const WRONG_TOAST_MS = 3000;
 const FLY_MS = 520;
 const SPEEDS = [1, 2, 4, 8];
 
@@ -41,6 +43,8 @@ const app = {
     resultShown: false,
     resultTimer: null,
     bestRank: null,         // 今のタイムがベストの何位か
+    hintArmedAt: null,      // ヒントの1回目を押した時刻
+    hintConfirmed: false,   // この対局で、確かめてヒントを使った
     settings: (s => ({ ...s, level: normalizeLevel(s.level), variant: normalizeVariant(s.variant) }))({ mode: 'solo', cpus: 1, level: 'normal', marks: false, variant: 'standard', ...storage.load('settings', {}) }),
     clockTimer: null,
     pingTimer: null,
@@ -120,6 +124,8 @@ function beginGame(controller) {
     app.resultTimer?.();
     app.resultTimer = null;
     app.bestRank = null;
+    app.hintArmedAt = null;
+    app.hintConfirmed = false;
     hideToast();
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
     showScene('game');
@@ -349,6 +355,8 @@ function animate(events, before, view) {
         } else if (event.type === 'wrong') {
             event.cards.forEach(card => $(`#board [data-card="${card}"]`)?.classList.add('shake'));
             $(`#players [data-seat="${event.seat}"]`)?.classList.add('missed');
+            // 自分が取りにいって間違えたときだけ、理由を出す
+            if (!app.controller?.isReplay && event.seat === view.viewer) showToast(wrongMessage(event.cards), WRONG_TOAST_MS);
             setTimeout(() => $(`#players [data-seat="${event.seat}"]`)?.classList.remove('missed'), 700);
         }
     }
@@ -396,12 +404,12 @@ function playSounds(events, view) {
     }
 }
 
-function showToast(text) {
+function showToast(text, duration = TOAST_MS) {
     const toast = $('#toast');
     toast.textContent = text;
     toast.hidden = false;
     clearTimeout(app.toastTimer);
-    app.toastTimer = setTimeout(hideToast, TOAST_MS);
+    app.toastTimer = setTimeout(hideToast, duration);
 }
 
 function hideToast() {
@@ -459,20 +467,39 @@ function onCardTap(event) {
 }
 
 // ヒント：場のセットの1枚を光らせる（タイムアタックではベストに残らなくなる。CPU 対戦では1点減る）
-function showHint() {
+function showHint(event) {
     const view = app.view;
     if (!view || app.controller?.isOnline || app.controller?.isReplay || view.phase !== 'play') return;
+    // ベストや点を失う最初の1回だけ、2回押して出す
+    if (hintLoses(view, app.hintConfirmed)) {
+        const now = performance.now();
+        const press = hintPress(app.hintArmedAt, now, event?.detail ?? 0);
+        if (press === 'ignore') return;
+        if (press === 'arm') {
+            app.hintArmedAt = now;
+            showToast(view.mode === 'solo' ? 'もう一度押すとヒント（ベストに残らなくなります）' : 'もう一度押すとヒント（1点減ります）', HINT_ARM_MS);
+            return;
+        }
+        app.hintConfirmed = true;
+    }
+    app.hintArmedAt = null;
     const first = view.players[view.viewer].hints === 0 && view.hintCard === null;
     const card = app.controller.hint();
     if (card === null) return;
     app.selection = [];
     update();
+    hideToast();
     if (first) showToast(view.mode === 'solo' ? 'ヒントを使ったので、ベストには残りません' : 'ヒントを使うと1点減ります');
 }
 
 function showLog() {
-    const logs = app.view?.logs ?? [];
-    $('#log-list').innerHTML = logs.length ? logs.map(text => `<li>${escapeHtml(text)}</li>`).join('') : '<li>まだ記録はありません</li>';
+    const rows = app.view ? logRows(app.view) : [];
+    const cards = (list) => `<span class="log-cards">${list.map(card => `<span class="mini-card" role="img" aria-label="${cardLabel(card)}">${cardSvg(card, { marks: app.settings.marks })}</span>`).join('')}</span>`;
+    // 直前に取られた3枚は、いちばん上に大きめに出す
+    const last = app.view ? lastTake(app.view) : null;
+    $('#log-last').hidden = !last;
+    $('#log-last').innerHTML = last ? `<span>直前のセット：${escapeHtml(last.name)}</span>${cards(last.cards)}` : '';
+    $('#log-list').innerHTML = rows.length ? rows.map(row => `<li>${escapeHtml(row.text)}${row.cards ? cards(row.cards) : ''}</li>`).join('') : '<li>まだ記録はありません</li>';
     openDialog($('#log'));
     $('#log-list').scrollTop = $('#log-list').scrollHeight;
 }
