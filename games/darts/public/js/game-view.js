@@ -27,6 +27,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         roundLimit: game.roundLimit,
         dartsPerTurn: DARTS_PER_TURN,
         targets: usesMarks(mode) ? CRICKET_TARGETS.slice() : null,
+        // シャンハイの今のラウンドの数字
+        ...(mode === 'shanghai' ? { target: Math.min(game.round, game.roundLimit) } : {}),
         players,
         turn: { seat: s.turn.seat, throws: s.turn.throws.map(copyThrow), startScore: s.turn.startScore, bust: s.turn.bust },
         previousTurn: s.previousTurn ? { seat: s.previousTurn.seat, throws: s.previousTurn.throws.map(copyThrow), bust: s.previousTurn.bust } : null,

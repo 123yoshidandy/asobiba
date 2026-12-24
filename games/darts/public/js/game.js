@@ -1,6 +1,7 @@
 /**
  * ダーツの進行（1〜4人）
- * ゲームは4種類：
+ * ゲームは5種類：
+ *   シャンハイ：R 回目は数字 R だけが点。7 ラウンドの合計点。1回の番でシングル・ダブル・トリプルを当てたら（シャンハイ）、その場で勝ち
  *   01（301・501・701）：持ち点から引いて、ちょうど 0 にする。ダブルアウトは設定。ちょうどにならなければバースト（その番は無効）
  *   カウントアップ：8 ラウンドの合計点
  *   クリケット：15〜20 とブルを 3 回ずつ叩いて開き、開いたあとは、相手が閉じていない分だけ得点
@@ -14,7 +15,11 @@ import { scoreAt, landing, isDouble, SPREAD_FLOOR, SPREAD_CEIL, WORLD } from './
 
 export const MIN_PLAYERS = 1;
 export const MAX_PLAYERS = 4;
-export const MODES = ['01', 'countup', 'cricket', 'territory'];
+export const MODES = ['01', 'countup', 'cricket', 'territory', 'shanghai'];
+export const SHANGHAI_ROUNDS = 7;
+export const SHANGHAI_RINGS = ['single', 'double', 'triple'];
+// 合計点を競うだけの遊び（上がりがない。ひとりは投げ切れば勝ち）
+export const isScoreRace = (mode) => mode === 'countup' || mode === 'shanghai';
 // 数字ごとの印を使う遊び
 export const usesMarks = (mode) => mode === 'cricket' || mode === 'territory';
 export const STARTS = [301, 501, 701];
@@ -22,12 +27,12 @@ export const DARTS_PER_TURN = 3;
 export const CRICKET_TARGETS = [20, 19, 18, 17, 16, 15, 25]; // 25 はブル
 export const COUNTUP_ROUNDS = 8;
 // 終わらない試合を止める上限（ラウンド）
-export const ROUND_LIMITS = { '01': 50, countup: COUNTUP_ROUNDS, cricket: 25, territory: 25 };
+export const ROUND_LIMITS = { '01': 50, countup: COUNTUP_ROUNDS, cricket: 25, territory: 25, shanghai: SHANGHAI_ROUNDS };
 // 操作の種類ごとに、記録する項目
 export const COMMAND_FIELDS = { throw: ['x', 'y', 'spread', 'seed'] };
 const MAX_EVENTS = 60;
 
-export const MODE_NAMES = { '01': '01', countup: 'カウントアップ', cricket: 'クリケット', territory: '陣取り' };
+export const MODE_NAMES = { '01': '01', countup: 'カウントアップ', cricket: 'クリケット', territory: '陣取り', shanghai: 'シャンハイ' };
 
 // その数字を取った席（まだなら null）
 export const ownerOf = (marks, target) => {
@@ -139,6 +144,12 @@ export default class Game {
         } else if (mode === 'countup') {
             s.scores[seat] += info.points;
             record.scored = info.points;
+        } else if (mode === 'shanghai') {
+            const target = this.round;
+            record.scored = info.number === target ? info.points : 0;
+            s.scores[seat] += record.scored;
+            const rings = new Set([...s.turn.throws, record].filter(t => t.number === target).map(t => t.ring));
+            finished = SHANGHAI_RINGS.every(ring => rings.has(ring));
         } else if (mode === 'territory') {
             record.marks = this.territoryHit(seat, info);
             record.claimed = record.marks > 0 && this.state.marks[seat][info.number] >= 3 ? info.number : null;
@@ -165,7 +176,7 @@ export default class Game {
         this.emit({ type: 'throw', seat, ...record, remaining: mode === '01' ? s.scores[seat] : undefined });
 
         if (finished) {
-            this.finish([seat], mode === 'cricket' ? 'closed' : 'zero');
+            this.finish([seat], mode === 'cricket' ? 'closed' : mode === 'shanghai' ? 'shanghai' : 'zero');
             this.endTurn(false);
             return;
         }
@@ -240,7 +251,7 @@ export default class Game {
         const { mode } = this.options;
         if (this.players.length === 1) {
             // 1人用：カウントアップは得点を競うだけなので、終わりまで投げたら勝ち。ほかは上がれなかったので勝者なし
-            this.finish(mode === 'countup' ? [0] : [], 'limit');
+            this.finish(isScoreRace(mode) ? [0] : [], 'limit');
             return;
         }
         let best;

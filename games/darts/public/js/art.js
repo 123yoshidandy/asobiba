@@ -84,6 +84,12 @@ export function dartMarkup(x, y, seat = 0, { old = false, fresh = false } = {}) 
         + `<path class="dart-shaft" d="M0 0L11 13"/><path class="dart-flight" d="${flight}"/><circle class="dart-tip" r="2.1"/></g></g>`;
 }
 
+// 狙う数字（シャンハイ）の扇形
+export function targetMarkup(number) {
+    const a0 = ORDER.indexOf(number) * SEGMENT_DEG - SEGMENT_DEG / 2;
+    return `<path class="target-sector" d="${sector(a0, a0 + SEGMENT_DEG, R_OUTER_BULL, R_DOUBLE_OUT)}"/>`;
+}
+
 // 照準（十字と、ばらつきの円）。spread が 0 以下なら円は描かない
 export function aimMarkup(x, y, spread) {
     const circle = spread > 0 ? `<circle class="aim-circle" cx="${f(x)}" cy="${f(y)}" r="${f(spread)}"/>` : '';

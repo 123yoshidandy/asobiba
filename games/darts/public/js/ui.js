@@ -9,9 +9,9 @@
 
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import * as Motion from './motion/motion.js';
-import { boardInner, aimMarkup, dartMarkup, SEAT_MARKS } from './art.js';
+import { boardInner, aimMarkup, dartMarkup, targetMarkup, SEAT_MARKS } from './art.js';
 import { breathSpread, WORLD, R_DOUBLE_OUT, SPREAD_MIN_HUMAN, SPREAD_MAX_HUMAN } from './board.js';
-import { MODE_NAMES, MAX_PLAYERS, STARTS, MODES, bustText, usesMarks, ownerOf } from './game.js';
+import { MODE_NAMES, MAX_PLAYERS, STARTS, MODES, bustText, usesMarks, ownerOf, isScoreRace } from './game.js';
 import { normalizeLevel } from './cpu-player.js';
 import { createSeed } from './random.js';
 import { renderHelpPictures } from './help-pictures.js';
@@ -61,7 +61,7 @@ export function outsidePad(x, y, rect, margin = CANCEL_MARGIN) {
 
 // 1人で遊んだときの題：カウントアップは点、01・クリケット・陣取りは上がったかどうかと投数（short は投数を省く：上の帯の幅に合わせる）
 export function soloTitle(mode, player, won, short = false) {
-    if (mode === 'countup') return `${player.score}点`;
+    if (isScoreRace(mode)) return `${player.score}点`;
     if (won) return `上がり（${player.thrown}投）`;
     return short ? '上がれませんでした' : `上がれませんでした（${player.thrown}投）`;
 }
@@ -399,7 +399,7 @@ export default class UI {
         }
         wrap.innerHTML = v.players.map((p, i) => {
             const cls = ['sc', !v.over && v.current === i ? 'cur' : '', v.winners.includes(i) ? 'won' : '', i === v.seat ? 'me' : 'rival'].join(' ');
-            const sub = v.mode === '01' ? `平均 ${p.average.toFixed(1)}` : `${p.thrown}投`;
+            const sub = v.mode === '01' ? `平均 ${p.average.toFixed(1)}` : v.mode === 'shanghai' && !v.over ? `狙い ${v.target}` : `${p.thrown}投`;
             const turnNote = v.mode === '01' && !v.over && v.current === i && v.turn.throws.length
                 ? `<span class="sc-turn${v.turn.bust ? ' bust' : ''}">${v.turn.bust ? 'バースト' : `−${v.turn.throws.reduce((a, t) => a + t.scored, 0)}`}</span>` : '';
             return `<div class="${cls}" data-seat="${i}"><span class="sc-name"><span class="seat-mark seat${i}" aria-hidden="true">${SEAT_MARKS[i]}</span>${escapeHtml(this.nameOf(i))}</span>`
@@ -430,9 +430,10 @@ export default class UI {
         const old = !v.turn.throws.length && !!v.previousTurn;
         $('layer-darts').innerHTML = turn.throws.map(t => dartMarkup(t.x, t.y, turn.seat, { old, fresh: fresh.has(throwKey({ seat: turn.seat, ...t })) })).join('');
         const h = this.hint;
-        $('layer-hint').innerHTML = h && this.myTurn
+        // シャンハイは、今の数字の扇形を示す
+        $('layer-hint').innerHTML = (v.mode === 'shanghai' && !v.over ? targetMarkup(v.target) : '') + (h && this.myTurn
             ? `<circle class="hint-ring recommended" cx="${h.x}" cy="${h.y}" r="16"/><circle class="hint-dot" cx="${h.x}" cy="${h.y}" r="2.4"/>`
-            : '';
+            : '');
         this.drawAim();
     }
 
@@ -456,13 +457,13 @@ export default class UI {
         const chips = [];
         for (let i = 0; i < v.dartsPerTurn; i++) {
             const t = throws[i];
-            if (t) chips.push(`<span class="dchip${t.bust ? ' bust' : ''}"><b>${escapeHtml(t.label)}</b><i>${t.bust ? 'バースト' : `${t.points}点`}</i></span>`);
+            if (t) chips.push(`<span class="dchip${t.bust ? ' bust' : ''}"><b>${escapeHtml(t.label)}</b><i>${t.bust ? 'バースト' : `${v.mode === 'shanghai' ? t.scored : t.points}点`}</i></span>`);
             else chips.push('<span class="dchip empty"><b>—</b><i>&nbsp;</i></span>');
         }
         $('dart-chips').innerHTML = chips.join('');
         let text;
         if (v.over) text = this.resultLine();
-        else if (mine) text = this.hint ? `おすすめ：${this.hint.label}（印のところ）` : 'ここをドラッグして狙い、指を離して投げる';
+        else if (mine) text = this.hint ? `おすすめ：${this.hint.label}（印のところ）` : v.mode === 'shanghai' ? `今の数字は ${v.target}。ドラッグして狙い、離して投げる` : 'ここをドラッグして狙い、指を離して投げる';
         else text = `${this.nameOf(v.current)}が投げています…`;
         $('pad-text').textContent = text;
         $('pad').dataset.state = v.over ? 'over' : mine ? 'mine' : 'wait';
@@ -478,7 +479,8 @@ export default class UI {
         let text;
         if (event.bust) text = bustText(event);
         else if (event.ring === 'miss') text = '外れ';
-        else text = `${event.name} ${event.points}点`;
+        else text = `${event.name} ${v.mode === 'shanghai' ? event.scored : event.points}点`;
+        if (v.over && v.result?.reason === 'shanghai' && event.seat === v.winners[0] && event.seq === v.events.filter(e => e.type === 'throw').at(-1)?.seq) text = 'シャンハイ！';
         if (!mine) text = `${this.nameOf(event.seat)}　${text}`;
         const callout = $('callout');
         callout.textContent = text;
@@ -634,7 +636,7 @@ export default class UI {
             if (e.seq <= last) continue;
             let text = null;
             if (e.type === 'throw') {
-                const detail = e.bust ? bustText(e) : e.ring === 'miss' ? '外れ' : `${e.name} ${e.points}点`;
+                const detail = e.bust ? bustText(e) : e.ring === 'miss' ? '外れ' : `${e.name} ${view.mode === 'shanghai' ? e.scored : e.points}点`;
                 const extra = view.mode === '01' && !e.bust ? `（残り ${e.remaining}）` : '';
                 const claim = e.claimed ? `（${e.claimed === 25 ? 'ブル' : e.claimed}を取った）` : '';
                 text = `${this.nameOf(e.seat)}　${e.dart + 1}投目　${detail}${extra}${claim}`;

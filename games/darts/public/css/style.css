@@ -119,6 +119,10 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .link { border: none; background: none; color: var(--muted); font-size: 15px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 8px; }
 .link.inline { font-size: inherit; padding: 4px 8px; color: var(--accent); }
 
+.target-sector { fill: rgba(255, 214, 10, .28); stroke: #ffd60a; stroke-width: 3; pointer-events: none; }
+/* ゲームは5つあるので、入りきらなければ折り返す */
+#mode { flex-wrap: wrap; justify-content: center; max-width: 100%; }
+#mode button { min-width: 0; padding: 0 10px; }
 .segmented { display: inline-flex; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, .28); }
 .segmented button { min-width: 62px; height: 36px; padding: 0 8px; border: none; border-radius: 8px; background: none; color: var(--muted); font-size: 14px; font-weight: 800; cursor: pointer; }
 .segmented button[aria-checked="true"] { color: #3d2900; background: var(--accent); }
