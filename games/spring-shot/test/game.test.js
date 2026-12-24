@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { STAGES, LEVELS, createGame, applyCommand, step, runShot, restore, replay, targetsLeft, canShoot, launchVelocity } from '../public/js/game.js';
+import { STAGES, LEVELS, BALL_BONUS, createGame, applyCommand, step, runShot, restore, replay, targetsLeft, canShoot, launchVelocity } from '../public/js/game.js';
 
 const shoot = (state, dx, dy) => {
     const ok = applyCommand(state, { type: 'shoot', dx, dy });
@@ -80,5 +80,15 @@ describe('途中の保存', () => {
         expect(restore(null)).toBeNull();
         expect(restore({ version: 1 })).toBeNull();
         expect(restore({ ...createGame(1), phase: 'over' })).toBeNull();
+    });
+});
+
+describe('クリアの点', () => {
+    it('残った玉1つにつきボーナスが加わる', () => {
+        const state = createGame(1, 'normal');
+        state.blocks = [];
+        step(state);
+        expect(state.phase).toBe('clear');
+        expect(state.score).toBe(state.balls * BALL_BONUS);
     });
 });

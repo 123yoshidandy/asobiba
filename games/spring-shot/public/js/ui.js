@@ -2,7 +2,7 @@
  * ばねだまの画面：面の選び・指で引いて放す操作・盤の描画
  */
 
-import { STAGES, createGame, applyCommand, restore, targetsLeft, canShoot, guidePoints, normalizeStage, PULL_MAX, PULL_MIN, W, H } from './game.js';
+import { STAGES, createGame, applyCommand, restore, targetsLeft, canShoot, guidePoints, normalizeStage, PULL_MAX, PULL_MIN, BALL_BONUS, W, H } from './game.js';
 import Shell, { $, LEVELS } from './shell.js';
 import { drawField } from './render.js';
 import { load, save } from './storage.js';
@@ -54,6 +54,8 @@ export default class UI extends Shell {
     newGame() { return { ...createGame(this.stage, this.level), startedAt: Date.now() }; }
 
     enter(state) {
+        // 「もう一度」「次の面」は、遊んでいる回の難しさで（続きからは、タイトルの選択と違うことがある）
+        this.level = state.level;
         this.stage = state.stage;
         this.effects = [];
         this.pull = null;
@@ -91,7 +93,8 @@ export default class UI extends Shell {
         $('again').className = `btn ${clear && state.stage < STAGES ? 'secondary' : 'primary'}`;
         return {
             title: clear ? (state.stage >= STAGES ? '全部の面をクリア！' : '面クリア！') : '玉がなくなりました',
-            rows: [['面', `${state.stage} / ${STAGES}`], ['使った玉', `${state.used}`], ['残った的', `${targetsLeft(state)}`]]
+            rows: [['面', `${state.stage} / ${STAGES}`], ['使った玉', `${state.used}`],
+                clear ? ['残った玉', `${state.balls}（+${formatScore(state.balls * BALL_BONUS)}点）`] : ['残った的', `${targetsLeft(state)}`]]
         };
     }
 

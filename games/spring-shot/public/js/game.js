@@ -30,6 +30,7 @@ export const RULES = {
     normal: { extra: 2, guide: 32 },
     strong: { extra: 0, guide: 14 }
 };
+export const BALL_BONUS = 1000;    // 面をクリアしたときの、残った玉1つの点
 const SUB = 4;
 const KINDS = { t: 'target', w: 'wood', s: 'stone', b: 'bomb', x: 'iron' };
 const HP = { target: 1, wood: 1, stone: 2, bomb: 1, iron: 1 };
@@ -234,7 +235,7 @@ export function step(state, emit) {
     if (state.ball || state.moving) return;
     if (!targetsLeft(state)) {
         state.phase = 'clear';
-        state.score += state.balls * 1000;
+        state.score += state.balls * BALL_BONUS;
         emit?.({ type: 'clear' });
     } else if (state.balls <= 0) {
         state.phase = 'over';
