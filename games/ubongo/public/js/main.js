@@ -22,7 +22,8 @@ import { notifyBrokenSave } from './safe-storage.js';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const HUMAN_NAME = () => currentUser() || 'あなた';
 const SEAT_COLORS = ['#e0613a', '#3a7fe0', '#2f9e62', '#a35ad6'];
-const DRAG_THRESHOLD = 6;
+// これより動いたらドラッグ。指はタップでも少しぶれるので、マウスより広くする
+const DRAG_THRESHOLD = { touch: 12, other: 6 };
 const DOUBLE_TAP_MS = 320;
 const UI_TICK_MS = 100;
 const BANNER_MS = 2200;
@@ -36,13 +37,18 @@ const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+const savedSettings = storage.load('settings', null);
+const savedBest = storage.load('best', null);
+// はじめて遊ぶ人は早解き。前に遊んだ人で遊び方の指定がなければ、今までの宝石
+const defaultScoring = savedSettings || savedBest ? 'gems' : 'speed';
+
 const app = {
     scene: 'title',
     controller: null,
     replay: null,
     view: null,
-    settings: { count: 2, difficulty: 3, time: 90000, level: 'normal', ...storage.load('settings', {}) },
-    best: storage.load('best', {}),
+    settings: { count: 2, difficulty: 3, time: 90000, level: 'normal', scoring: defaultScoring, ...savedSettings },
+    best: savedBest ?? {},
     pieces: {},        // 盤面とトレイのピース { id: { rot, flip, x, y, on } }
     puzzleKey: null,
     selected: null,
@@ -77,6 +83,7 @@ function renderTitle() {
         button.setAttribute('aria-pressed', String(button.dataset.value === String(value)));
     });
     mark('#count-select', app.settings.count);
+    mark('#scoring-select', app.settings.scoring);
     mark('#difficulty-select', app.settings.difficulty);
     mark('#time-select', app.settings.time);
     mark('#level-select', app.settings.level);
@@ -85,7 +92,8 @@ function renderTitle() {
     const best = app.best[app.settings.difficulty];
     $('#mode-note').textContent = solo
         ? `タイムアタック：9問の合計タイム${best ? `（最高 ${formatTime(best)}）` : ''}`
-        : `CPU ${app.settings.count - 1}人と、宝石を集める早解き`;
+        : app.settings.scoring === 'speed' ? `CPU ${app.settings.count - 1}人と早解き：解いた順に点`
+            : `CPU ${app.settings.count - 1}人と、宝石を集める早解き`;
     $('#resume-button').hidden = !LocalGameController.peekSaved();
     $('#start').className = $('#resume-button').hidden ? 'primary' : ''; // 途中の対局があるときは「続きから」が主
     $('#online-button').hidden = !online.available;
@@ -94,10 +102,11 @@ function renderTitle() {
 function newSetup() {
     const players = [{ name: HUMAN_NAME(), isCPU: false }];
     for (let i = 1; i < app.settings.count; i++) players.push({ name: CPU_NAMES[i - 1], isCPU: true });
-    return { options: { players, difficulty: app.settings.difficulty, timeLimit: app.settings.time, level: app.settings.level } };
+    return { options: { players, difficulty: app.settings.difficulty, timeLimit: app.settings.time, level: app.settings.level, scoring: app.settings.scoring } };
 }
 
 function startGame(setup) {
+    storage.save('settings', app.settings); // 次に開いたときも、同じ遊び方を選んでおく
     beginGame(new LocalGameController(setup, {
         onUpdate: () => update(),
         onError: () => {
@@ -152,6 +161,7 @@ const online = new NetplayLobby({
     minPlayers: 2,
     maxPlayers: MAX_PLAYERS,
     settings: [
+        { key: 'scoring', label: '遊び方', options: [{ value: 'speed', label: '早解き' }, { value: 'gems', label: '宝石' }] },
         { key: 'difficulty', label: 'ピース', options: [{ value: 3, label: '3つ' }, { value: 4, label: '4つ' }] },
         { key: 'time', label: '時間', options: [{ value: 60000, label: '60秒' }, { value: 90000, label: '90秒' }, { value: 120000, label: '120秒' }] },
         { key: 'level', label: 'CPU', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }
@@ -163,6 +173,8 @@ const online = new NetplayLobby({
         const text = typeof message === 'string' ? message : message?.message ?? 'エラー';
         // 送り直しが先の解答と重なったときの返事は、知らせない
         if (text === 'もう終えています' && myResult(app.view)?.solved) return update();
+        // 早解きは解くとすぐ次のラウンドに進むので、送り直しが遅れて届いた知らせは出さない
+        if (text === '前のラウンドの解答です') return update();
         // 断られた解答は送り直さない（送る最中に出るのは、つながらない知らせなので残す）
         if (!app.submitting) app.unsent = null;
         showBanner(text, 'bad');
@@ -276,7 +288,9 @@ function playEvents(previous, view) {
         showBanner('時間切れ', 'bad');
     }
     if (!previous || previous.round !== view.round && view.phase === 'play') {
-        if (view.phase === 'play') music.play('dice');
+        // 早解きは宝石の番がないので、解けたかはラウンドが替わったときに知らせる
+        if (previous && view.scoring === 'speed' && view.history.at(-1)?.results[mySeat(view)]?.solved) music.play('gain');
+        else if (view.phase === 'play') music.play('dice');
         return;
     }
     const me = mySeat(view);
@@ -311,6 +325,7 @@ function resetPieces(view) {
     app.pieces = {};
     view.puzzle.pieces.forEach(id => { app.pieces[id] = { rot: 0, flip: 0, x: 0, y: 0, on: false }; });
     disarmHint();
+    app.drag = null; // 前の問題のピースを持ったままにしない
     const trace = !app.controller?.isOnline && app.controller?.traces?.[view.round];
     if (trace && view.phase === 'play' && myResult(view) === null) applyTrace(app.pieces, trace, Infinity);
     app.selected = null;
@@ -358,7 +373,9 @@ function renderPlayers(view) {
             : result?.solved ? `✓ ${formatTime(result.time)}`
                 : result ? '×'
                     : view.phase === 'play' ? '…' : '';
-        const best = view.mode === 'race' ? `<span class="p-gems">${gemIcon(bestColor(player.gems))}${sortedCounts(player.gems)[0]}<small>/${player.gemTotal}</small></span>` : '';
+        const best = view.mode !== 'race' ? ''
+            : view.scoring === 'speed' ? `<span class="p-gems">${player.points}点</span>`
+                : `<span class="p-gems">${gemIcon(bestColor(player.gems))}${sortedCounts(player.gems)[0]}<small>/${player.gemTotal}</small></span>`;
         return `<div class="player${seat === me ? ' me' : ''}${result?.solved ? ' solved' : ''}" data-seat="${seat}">
             <span class="p-dot" style="background:${SEAT_COLORS[seat]}"></span>
             <span class="p-name">${escapeHtml(seat === me && !app.controller?.isOnline ? HUMAN_NAME() : player.name)}</span>
@@ -367,6 +384,17 @@ function renderPlayers(view) {
 }
 
 const bestColor = (gems) => GEM_COLORS.reduce((best, c) => (gems[c] > gems[best] ? c : best), GEM_COLORS[0]);
+
+// 中身が変わったときだけ書き換える。時計や知らせのたびに作り直すと、押している最中の要素が消えて、タップが効かないことがある
+const written = new WeakMap();
+function setHtml(el, html) {
+    if (written.get(el) === html) return;
+    written.set(el, html);
+    el.innerHTML = html;
+}
+function setText(el, text) {
+    if (el.textContent !== text) el.textContent = text;
+}
 
 // 盤面とトレイの大きさを決める
 function computeLayout(view) {
@@ -449,7 +477,7 @@ function renderPlay(view) {
         const dragging = app.drag?.id === id && app.drag.moved;
         if (!dragging) {
             const pos = piecePosition(id, st, app.layout);
-            el.innerHTML = pieceSvg(id, st, pos.cell);
+            setHtml(el, pieceSvg(id, st, pos.cell));
             el.style.transform = `translate(${Math.round(pos.left)}px, ${Math.round(pos.top)}px)`;
         }
         el.classList.toggle('on-board', st.on);
@@ -469,10 +497,10 @@ function renderControls(view) {
     $('#give-up').hidden = ended;
     $('#flip').disabled = !playing || !app.selected;
     $('#hint').hidden = online || ended;
-    if (app.hintArmed === null) $('#hint').textContent = 'ヒント';
+    if (app.hintArmed === null) setText($('#hint'), 'ヒント');
     $('#hint').disabled = !(playing || (view.phase === 'collect' && view.collect.picker === mySeat(view)));
     $('#give-up').disabled = !playing;
-    if (app.giveUpArmed === null) $('#give-up').textContent = view.mode === 'solo' ? '飛ばす' : 'あきらめる';
+    if (app.giveUpArmed === null) setText($('#give-up'), view.mode === 'solo' ? '飛ばす' : 'あきらめる');
     $('#screen-game').classList.toggle('replaying', Boolean(app.replay));
     $('#replay-bar').hidden = !app.replay;
 }
@@ -485,7 +513,7 @@ function renderCollect(view) {
     const me = mySeat(view);
     const { order, index, picker, rows } = view.collect;
     const last = view.history.at(-1);
-    $('#collect-order').innerHTML = order.map((seat, i) => {
+    setHtml($('#collect-order'), order.map((seat, i) => {
         const result = last.results[seat];
         const pick = last.picks.find(p => p.seat === seat);
         const reach = [3, 2, 1][i] ?? 0;
@@ -494,27 +522,36 @@ function renderCollect(view) {
             <span class="p-dot" style="background:${SEAT_COLORS[seat]}"></span>${i + 1}位 ${escapeHtml(nameOf(view, seat))}
             <small>${formatTime(result.time)}・${reach ? `${reach}列まで` : '動けない'}</small>${got}</li>`;
     }).join('')
-        + (last.results[me]?.reason === 'timeUp' ? `<li class="done"><span class="p-dot" style="background:${SEAT_COLORS[me]}"></span>${escapeHtml(nameOf(view, me))}：時間切れ</li>` : '');
+        + (last.results[me]?.reason === 'timeUp' ? `<li class="done"><span class="p-dot" style="background:${SEAT_COLORS[me]}"></span>${escapeHtml(nameOf(view, me))}：時間切れ</li>` : ''));
     const mine = picker === me;
     const remaining = view.pickAt && view.pickMs ? Math.max(0, Math.ceil((view.pickMs - clockOf(view).elapsed) / 1000)) : null;
     if (app.armedRow && (!mine || app.armedRow.key !== collectKey(view))) app.armedRow = null;
     const armed = app.armedRow?.row ?? null;
     $('#collect-note').textContent = mine ? collectNote(view, remaining) : `${nameOf(view, picker)} が選んでいます…`;
-    const focused = document.activeElement?.closest?.('#gem-board .gem-row')?.dataset.row;
     const recommended = mine && app.hintRow !== undefined && app.hintRow !== null ? app.hintRow : null;
-    $('#gem-board').innerHTML = view.gemRows.map((gems, row) => {
+    // 列のボタンは作り直さず、中身と状態だけを変える
+    const board = $('#gem-board');
+    while (board.children.length < view.gemRows.length) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.row = String(board.children.length);
+        board.append(button);
+    }
+    view.gemRows.forEach((gems, row) => {
         const pawns = view.players.map((p, seat) => (p.pawn === row ? `<span class="pawn" data-seat="${seat}" style="background:${SEAT_COLORS[seat]}" title="${escapeHtml(nameOf(view, seat))}"></span>` : '')).join('');
         const can = mine && rows.includes(row);
         const shown = gems.slice(0, 8).map((c, i) => gemIcon(c, i < 2 ? 'front' : '')).join('');
         const more = gems.length > 8 ? `<small>+${gems.length - 8}</small>` : '';
-        return `<button type="button" class="gem-row${can ? ' can' : ''}${recommended === row ? ' recommended' : ''}${armed === row ? ' armed' : ''}" aria-pressed="${armed === row}" data-row="${row}" ${can ? '' : 'disabled'}>
-            <span class="row-no">${row + 1}</span><span class="row-pawns">${pawns}</span><span class="row-gems">${shown}${more}</span></button>`;
-    }).join('');
+        const button = board.children[row];
+        button.className = `gem-row${can ? ' can' : ''}${recommended === row ? ' recommended' : ''}${armed === row ? ' armed' : ''}`;
+        button.setAttribute('aria-pressed', String(armed === row));
+        button.disabled = !can;
+        setHtml(button, `<span class="row-no">${row + 1}</span><span class="row-pawns">${pawns}</span><span class="row-gems">${shown}${more}</span>`);
+    });
     const myGems = view.players[me].gems;
-    $('#my-gems').innerHTML = view.mode === 'race'
+    setHtml($('#my-gems'), view.mode === 'race'
         ? `<span>あなたの宝石</span>${GEM_COLORS.map(c => `<span class="gem-count">${gemIcon(c, 'small')}${myGems[c]}</span>`).join('')}`
-        : '';
-    if (focused !== undefined) $(`#gem-board .gem-row[data-row="${focused}"]`)?.focus({ preventScroll: true });
+        : '');
 }
 
 const collectKey = (view) => `${view.round}:${view.collect.index}`;
@@ -531,6 +568,11 @@ const nameOf = (view, seat) => (seat === mySeat(view) && !app.controller?.isOnli
 
 // 前のラウンドの順位と、取った宝石（時間切れの自分も出す）
 function previousRoundText(view, prev) {
+    if (view.scoring === 'speed') {
+        const solved = prev.order.map((seat, i) => `${i + 1}位 ${nameOf(view, seat)} +${prev.points[seat]}点（${formatTime(prev.results[seat].time)}）`);
+        const rest = view.players.map((_, seat) => seat).filter(seat => !prev.order.includes(seat)).map(seat => `${nameOf(view, seat)}：解けず`);
+        return ['前のラウンド：', ...solved, ...rest].join('\n');
+    }
     const lines = prev.order.map((seat, i) => {
         const pick = prev.picks.find(p => p.seat === seat);
         const got = pick ? ` ${pick.row + 1}列目で${pick.gems.map(c => COLOR_NAMES[c]).join('・') || '宝石なし'}` : '';
@@ -709,6 +751,8 @@ function resendSubmit(view) {
 
 function onPointerDown(event) {
     const view = app.view;
+    // 離した知らせが届かずに持ったままになっていたら、新しい1本目の指で取り消す
+    if (app.drag && event.isPrimary) onPointerCancel({ pointerId: app.drag.pointerId });
     if (!canPlay(view) || app.drag) return;
     let id = event.target.closest('.piece')?.dataset.id;
     if (!id && event.target.closest('#tray')) {
@@ -734,7 +778,7 @@ function onPointerMove(event) {
     const { w, h } = sizeOf(orient(drag.id, st.rot, st.flip));
     const play = $('#play').getBoundingClientRect();
     if (!drag.moved) {
-        if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+        if (Math.hypot(dx, dy) < DRAG_THRESHOLD[drag.touch ? 'touch' : 'other']) return;
         drag.moved = true;
         music.play('select');
         // 持った所：盤面の上ならその点、トレイからならピースの真ん中。指で隠れないよう、指より少し上に出す
@@ -748,7 +792,7 @@ function onPointerMove(event) {
         }
         const el = $(`#pieces [data-id="${drag.id}"]`);
         el.classList.add('dragging');
-        el.innerHTML = pieceSvg(drag.id, st, layout.cs);
+        setHtml(el, pieceSvg(drag.id, st, layout.cs));
     }
     const left = event.clientX - play.left - drag.grabX;
     const top = event.clientY - play.top - drag.grabY;
@@ -793,6 +837,7 @@ function onPointerCancel(event) {
     const drag = app.drag;
     if (!drag || drag.pointerId !== event.pointerId) return;
     app.drag = null;
+    $(`#pieces [data-id="${drag.id}"]`)?.classList.remove('dragging');
     app.pieces[drag.id] = drag.from;
     render(app.view);
 }
@@ -955,14 +1000,20 @@ function showResult(view, { record, best }) {
             <ol class="round-times">${view.history.map(h => `<li>ラウンド ${h.round}<span>${h.results[0].solved ? '' : '飛ばし '}${formatTime(h.results[0].time)}</span></li>`).join('')}</ol>`;
     } else {
         const winners = view.ranking.filter(r => r.rank === 1).map(r => nameOf(view, r.seat));
+        const speed = view.scoring === 'speed';
         title = winners.length > 1 ? (winners.length === view.players.length ? `${winners.join('・')} の引き分け` : winners.includes(HUMAN_NAME()) ? '同点で1位' : `${winners.join('・')} の勝ち`) : winners[0] === HUMAN_NAME() ? 'あなたの勝ち！' : `${winners[0]} の勝ち`;
         body = `<ol class="ranking">${view.ranking.map(r => {
+            if (speed) {
+                return `<li class="${r.seat === me ? 'me' : ''}"><span class="rank">${r.rank}位</span>
+                <span class="p-dot" style="background:${SEAT_COLORS[r.seat]}"></span><span class="r-name">${escapeHtml(nameOf(view, r.seat))}</span>
+                <span class="r-gems">${r.points}点・${formatTime(r.time)}</span></li>`;
+            }
             const gems = view.players[r.seat].gems;
             const colors = GEM_COLORS.slice().sort((a, b) => gems[b] - gems[a]).filter(c => gems[c] > 0);
             return `<li class="${r.seat === me ? 'me' : ''}"><span class="rank">${r.rank}位</span>
                 <span class="p-dot" style="background:${SEAT_COLORS[r.seat]}"></span><span class="r-name">${escapeHtml(nameOf(view, r.seat))}</span>
                 <span class="r-gems">${colors.map(c => `<span class="gem-count">${gemIcon(c, 'small')}${gems[c]}</span>`).join('') || 'なし'}</span></li>`;
-        }).join('')}</ol><p class="result-note">多い色の数で比べ、同じなら次の色で比べます</p>`;
+        }).join('')}</ol><p class="result-note">${speed ? '点の合計で比べ、同じなら解く時間の合計（解けない回は制限時間）が短いほうが上です' : '多い色の数で比べ、同じなら次の色で比べます'}</p>`;
     }
     hideBanner();
     $('#result-title').textContent = title;
@@ -1011,6 +1062,7 @@ function init() {
         renderTitle();
     });
     bindSegment('#count-select', 'count', Number);
+    bindSegment('#scoring-select', 'scoring', String);
     bindSegment('#difficulty-select', 'difficulty', Number);
     bindSegment('#time-select', 'time', Number);
     bindSegment('#level-select', 'level', String);
@@ -1031,6 +1083,9 @@ function init() {
     play.addEventListener('pointermove', onPointerMove);
     play.addEventListener('pointerup', onPointerUp);
     play.addEventListener('pointercancel', onPointerCancel);
+    play.addEventListener('lostpointercapture', event => {
+        if (event.target === play) onPointerCancel(event);
+    });
     $('#gem-board').addEventListener('click', event => {
         const row = event.target.closest('.gem-row');
         if (row && !row.disabled) pickRow(Number(row.dataset.row));

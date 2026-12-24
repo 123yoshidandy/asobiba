@@ -4,6 +4,8 @@
  * 毎ラウンド、全員が自分のカード（盤面の形）を受け取り、共通のダイスの目で決まるピースで、盤面をちょうど埋める
  * 早く解いた順に、宝石のボードでコマを動かし（1位は3列まで、2位は2列、3位は1列）、止まった列の手前から宝石を2個取る
  * 9ラウンドで、1色をいちばん多く集めた人の勝ち（同じなら2番目に多い色、その次…で比べる）
+ * 早解き（scoring: 'speed'）：宝石を使わず、解いた順に点が入る。9ラウンドの点の合計で競う（同点は、解く時間の合計が短いほうが上）
+ * scoring がない保存・部屋は、宝石（'gems'）として読む
  * 1人で遊ぶときはタイムアタック：9問を解く時間の合計を競う（宝石はなし）
  *
  * 状態はただのオブジェクト（JSON にできる）。操作は applyCommand(state, seat, command) だけで変える
@@ -35,6 +37,7 @@ export const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 
 // 保存・部屋の設定から読んだ強さの名前を、今の3つに直す（昔の hard・expert は strong。知らない名前は normal）
 export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong' } });
 export const DIFFICULTIES = [3, 4];
+export const SCORINGS = ['speed', 'gems'];  // 早解き・宝石
 
 // CPU が解くまでの時間（制限時間に対する割合の平均とばらつき）。制限時間を過ぎる回は解けない
 const CPU_PACE = {
@@ -72,12 +75,13 @@ export function cpuFinishTime({ seed, round, seat, level = 'normal', timeLimit, 
 // ===== 始める =====
 
 // players: [{ name, isCPU }]。1人ならタイムアタック
-export function createGame({ players, seed, difficulty = 3, timeLimit = DEFAULT_TIME_LIMIT, level = 'normal', rounds = ROUNDS }) {
+export function createGame({ players, seed, difficulty = 3, timeLimit = DEFAULT_TIME_LIMIT, level = 'normal', rounds = ROUNDS, scoring = 'gems' }) {
     if (!Array.isArray(players) || players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は1〜4人です');
     if (!DIFFICULTIES.includes(difficulty)) throw new Error('ピースの数は3か4です');
     const mode = players.length === 1 ? 'solo' : 'race';
     const state = {
         mode,
+        scoring: mode === 'race' && scoring === 'speed' ? 'speed' : 'gems',
         difficulty,
         timeLimit: mode === 'race' ? timeLimit : null,
         level: normalizeLevel(level),
@@ -104,7 +108,7 @@ export function createGame({ players, seed, difficulty = 3, timeLimit = DEFAULT_
         pickAt: null
     };
     state.deck = shuffle(CARDS[difficulty].map(card => card.id), () => rollRandom(state));
-    if (mode === 'race') {
+    if (mode === 'race' && state.scoring === 'gems') {
         const gems = shuffle(GEM_COLORS.flatMap(color => Array(GEM_ROWS * GEMS_PER_ROW / GEM_COLORS.length).fill(color)), () => rollRandom(state));
         state.gemRows = Array.from({ length: GEM_ROWS }, (_, row) => gems.slice(row * GEMS_PER_ROW, (row + 1) * GEMS_PER_ROW));
         // コマは、なるべく離れた列から始める
@@ -187,8 +191,14 @@ function resolveRound(state, events = []) {
         .map(({ seat }) => seat);
     state.history.push({ round: state.round, die: state.die, results: state.results.map(r => ({ ...r })), order, picks: [] });
     events.push({ type: 'roundEnd', order });
-    if (order.length === 0) {
-        log(state, '誰も解けなかった');
+    if (order.length === 0) log(state, '誰も解けなかった');
+    if (state.scoring === 'speed') {
+        // 解いた順に、人数と同じ点から1点ずつ減らして入れる。解けなければ0点
+        const points = state.players.map((_, seat) => (order.includes(seat) ? state.players.length - order.indexOf(seat) : 0));
+        state.history[state.history.length - 1].points = points;
+        if (order.length > 0) log(state, order.map(seat => `${state.players[seat].name} +${points[seat]}点`).join('、'));
+    }
+    if (state.scoring === 'speed' || order.length === 0) {
         nextRound(state, events);
         return;
     }
@@ -342,6 +352,11 @@ export function takeOver(state, seat, t = 0) {
 
 // ===== 結果 =====
 
+// 早解きの点の合計
+export const pointsOf = (state, seat) => state.history.reduce((sum, h) => sum + (h.points?.[seat] ?? 0), 0);
+// 解く時間の合計（解けなかったラウンドは制限時間）。早解きの同点のときに比べる
+export const timeOf = (state, seat) => state.history.reduce((sum, h) => sum + (h.results[seat].solved ? h.results[seat].time : state.timeLimit), 0);
+
 // 宝石の数を多い色から並べたもの（同じなら次の色で比べる）
 export const sortedCounts = (gems) => GEM_COLORS.map(c => gems[c]).sort((a, b) => b - a);
 export const totalGems = (gems) => GEM_COLORS.reduce((sum, c) => sum + gems[c], 0);
@@ -356,11 +371,16 @@ function compareGems(a, b) {
 // 順位の一覧 [{ seat, rank }]（同じ順位がありうる）
 export function rankingOf(state) {
     if (state.mode === 'solo') return [{ seat: 0, rank: 1, total: state.soloTotal }];
-    const seats = state.players.map((_, seat) => seat).sort((a, b) => compareGems(state.gems[a], state.gems[b]) || a - b);
+    const speed = state.scoring === 'speed';
+    const compare = speed
+        ? (a, b) => pointsOf(state, b) - pointsOf(state, a) || timeOf(state, a) - timeOf(state, b)
+        : (a, b) => compareGems(state.gems[a], state.gems[b]);
+    const seats = state.players.map((_, seat) => seat).sort((a, b) => compare(a, b) || a - b);
     const ranking = [];
     seats.forEach((seat, i) => {
-        const same = i > 0 && compareGems(state.gems[seats[i - 1]], state.gems[seat]) === 0;
-        ranking.push({ seat, rank: same ? ranking[i - 1].rank : i + 1, best: sortedCounts(state.gems[seat])[0] });
+        const same = i > 0 && compare(seats[i - 1], seat) === 0;
+        const score = speed ? { points: pointsOf(state, seat), time: timeOf(state, seat) } : { best: sortedCounts(state.gems[seat])[0] };
+        ranking.push({ seat, rank: same ? ranking[i - 1].rank : i + 1, ...score });
     });
     return ranking;
 }
@@ -380,6 +400,7 @@ export function viewFor(state, seat = null) {
     const pending = nextEventTime(state);
     return {
         mode: state.mode,
+        scoring: state.scoring ?? 'gems',
         difficulty: state.difficulty,
         timeLimit: state.timeLimit,
         level: state.level,
@@ -395,13 +416,14 @@ export function viewFor(state, seat = null) {
             hints: state.hints[i],
             gems: state.gems[i],
             gemTotal: totalGems(state.gems[i]),
+            points: pointsOf(state, i),
             pawn: state.pawns[i] ?? null
         })),
         puzzle: seat === null ? null : puzzleOf(state, seat),
         pieceCount: state.difficulty,
         gemRows: state.gemRows.map(row => row.slice()),
         collect: state.collect ? { order: state.collect.order.slice(), index: state.collect.index, picker: pickerOf(state), reach: reachOf(state), rows: reachableRows(state) } : null,
-        history: state.history.map(h => ({ ...h, results: h.results.map(r => ({ ...r })), picks: h.picks.map(p => ({ ...p, gems: p.gems.slice() })) })),
+        history: state.history.map(h => ({ ...h, results: h.results.map(r => ({ ...r })), picks: h.picks.map(p => ({ ...p, gems: p.gems.slice() })), ...(h.points && { points: h.points.slice() }) })),
         logs: state.logs.slice(),
         soloTotal: state.soloTotal,
         ranking: state.phase === 'end' ? rankingOf(state) : null,

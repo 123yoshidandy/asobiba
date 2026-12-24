@@ -83,6 +83,12 @@ button:disabled { cursor: default; opacity: 0.45; }
 .option[hidden] { display: none; }
 .option-label { flex: 0 0 3.2em; font-size: 14px; color: var(--muted); }
 
+/* 高さの低いスマホ：設定の行が増えた分、絵と間を詰める */
+@media (max-height: 700px) {
+    .title-art { width: min(110px, 32vw); }
+    .options { gap: 6px; }
+}
+
 /* 飛んでいる宝石 */
 .motion-flyer { filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.5)); }
 .segmented {
@@ -244,11 +250,13 @@ button.primary { background: var(--accent); border-color: #ffd58a; color: var(--
 .play.complete .board .cell { fill: #cdeccf; }
 
 .pieces { position: absolute; inset: 0; pointer-events: none; }
+/* 押せるのはピースのマスだけ（外枠の空いた所が、下のピースのタップをふさがないように） */
+.piece rect { pointer-events: auto; }
 .piece {
     position: absolute;
     left: 0;
     top: 0;
-    pointer-events: auto;
+    pointer-events: none;
     filter: drop-shadow(0 2px 0 rgba(30, 15, 5, 0.55));
     transition: transform 0.12s ease-out;
     touch-action: none;
@@ -349,7 +357,7 @@ button.primary { background: var(--accent); border-color: #ffd58a; color: var(--
     display: flex;
     align-items: center;
     gap: 6px;
-    min-height: 34px;
+    min-height: 44px;
     padding: 2px 8px;
     border-radius: 10px;
     border: 2px solid transparent;
@@ -415,6 +423,7 @@ button.primary { background: var(--accent); border-color: #ffd58a; color: var(--
 .dialog form button { width: 100%; border-color: #c9a86a; background: #f1dfbb; color: var(--panel-ink); }
 .help-body { font-size: 14px; line-height: 1.6; }
 .help-body p { margin: 0 0 8px; }
+.help-body h3 { margin: 10px 0 4px; font-size: 15px; }
 .help-body ul { margin: 0 0 8px; padding-left: 1.2em; }
 
 /* ===== 遊び方の図（help-pictures.js）。画面と同じピース・盤面・宝石の列で、小さな場面を描く ===== */

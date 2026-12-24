@@ -204,6 +204,43 @@ describe('ビュー', () => {
     });
 });
 
+describe('早解き', () => {
+    const humans = [{ name: 'A', isCPU: false }, { name: 'B', isCPU: false }, { name: 'C', isCPU: false }];
+
+    it('解いた順に点が入り、宝石の番はなく次のラウンドに進む', () => {
+        const state = newRace({ players: humans, scoring: 'speed' });
+        expect(state.gemRows).toEqual([]);
+        applyCommand(state, 2, { type: 'submit', placements: solutionFor(state, 2), t: 5000 });
+        applyCommand(state, 0, { type: 'submit', placements: solutionFor(state, 0), t: 9000 });
+        applyCommand(state, 1, { type: 'giveUp', t: 10000 });
+        expect(state.history[0].points).toEqual([2, 0, 3]);
+        expect(state.round).toBe(2);
+        expect(state.phase).toBe('play');
+    });
+
+    it('9ラウンドの点の合計で順位を決め、同点は時間の合計で比べる。記録から再現できる', () => {
+        const options = { players: humans, seed: 4, scoring: 'speed' };
+        const { state, commands } = playThrough(options, (round, seat) => 10000 + seat * 1000);
+        expect(state.phase).toBe('end');
+        expect(state.history).toHaveLength(ROUNDS);
+        expect(rankingOf(state).map(r => [r.seat, r.points])).toEqual([[0, 27], [1, 18], [2, 9]]);
+        expect(replay(options, commands)).toEqual(state);
+        state.history.forEach(h => { h.points = [1, 1, 1]; });
+        expect(rankingOf(state).map(r => r.rank)).toEqual([1, 2, 3]);
+    });
+
+    it('CPU との対局が最後まで進み、ビューに隠した情報がない', () => {
+        const { state } = playThrough({ players: [{ name: 'A', isCPU: false }, { name: 'B', isCPU: true }], seed: 6, scoring: 'speed' });
+        expect(state.phase).toBe('end');
+        const text = JSON.stringify(viewFor(newRace({ scoring: 'speed' }), 0));
+        ['seed', 'rng', 'deck', 'cpuTimes'].forEach(key => expect(text).not.toContain(`"${key}"`));
+    });
+
+    it('遊び方の指定がない保存は、宝石として読む', () => {
+        expect(newRace().scoring).toBe('gems');
+    });
+});
+
 describe('抜けた席', () => {
     it('CPU が引き継ぎ、人が全員終えればラウンドが締まる', () => {
         const state = newRace({ players: [{ name: 'A', isCPU: false }, { name: 'B', isCPU: false }] });
