@@ -15,6 +15,9 @@ import { loadRecords } from './records.js';
 import { stoneSvg, titleArtSvg } from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { nimValue, nimSum, isWinning } from './nim-math.js';
+import Game from './game.js';
+import { createGameView } from './game-view.js';
+import { createReview, replayViews, reviewStepOf, reviewLabel, reviewButtonHtml } from './review-kit.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
@@ -71,6 +74,8 @@ export default class UI {
         this.settings = loadSettings();
         this.controller = null;
         this.view = null;
+        // 終局のあとの見返し（名前の欄と石の山を描くのに使う、手で変わる項目）
+        this.review = createReview({ fields: ['piles', 'lastMove', 'players', 'turn', 'winners'] });
         this.lastSeq = 0;
         this.lastRecord = null;
         this.resultTimer = null;
@@ -162,6 +167,7 @@ export default class UI {
         this.lastSeq = this.view.events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は動かさない
         this.selection = null;
         this.hintMove = null;
+        this.review.reset();
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         this.render();
@@ -248,6 +254,11 @@ export default class UI {
             if (!this.controller || $('#result').open || !(this.view?.phase === 'end')) return;
             this.resultClosed = true;
             this.renderActions(this.view);
+        });
+        // 終局のあとの見返しの ‹ ›
+        $('#screen-game').addEventListener('click', (event) => {
+            const delta = reviewStepOf(event);
+            if (delta) this.stepReview(delta);
         });
         $('#actions').addEventListener('click', (event) => {
             const act = event.target.closest('[data-end]')?.dataset.end;
@@ -540,6 +551,8 @@ export default class UI {
 
     render() {
         if (!this.view) return;
+        // ply を持たないビュー（古いサーバー）は、見返しに残さない
+        if (this.view.ply !== undefined) this.review.record(this.reviewable(this.view));
         $('#undo').disabled = !this.view.canUndo;
         $('#undo').hidden = Boolean(this.controller?.isOnline); // 待ったはローカル対戦だけ
         $('#hint').hidden = Boolean(this.controller?.isOnline); // ヒントはローカル対戦だけ
@@ -551,6 +564,29 @@ export default class UI {
         $('#status').textContent = this.statusText();
     }
 
+    // 見返しの部品は over で終局を見分ける
+    reviewable(view) {
+        return { ...view, over: view.phase === 'end' };
+    }
+
+    // 名前の欄と石の山を描くビュー（見返しの間は、過去の局面）
+    shownView() {
+        return this.review.apply(this.reviewable(this.view));
+    }
+
+    reviewStatus() {
+        return this.review.status(this.reviewable(this.view), !this.controller?.isOnline);
+    }
+
+    // delta 手進む（負なら戻る）。表示だけを変え、音や演出は出し直さない
+    stepReview(delta) {
+        const controller = this.controller;
+        if (!controller || this.view?.phase !== 'end') return;
+        this.review.step(delta, controller.isOnline ? null
+            : () => replayViews(Game, controller.game.persist(), game => this.reviewable(createGameView(game, null))));
+        this.render();
+    }
+
     renderTop() {
         const view = this.view;
         $('#round-info').innerHTML = view.phase === 'end' ? '<b>終了</b>'
@@ -559,7 +595,7 @@ export default class UI {
     }
 
     renderBoard() {
-        const view = this.view;
+        const view = this.shownView();
         $('#board').innerHTML = view.players.map(p => {
             const cls = [
                 view.turn === p.id ? 'cur' : '',
@@ -574,7 +610,7 @@ export default class UI {
     }
 
     renderPiles() {
-        const view = this.view;
+        const view = this.shownView();
         const widest = Math.max(...view.initial);
         const root = $('#piles');
         root.style.setProperty('--n', widest);
@@ -617,7 +653,10 @@ export default class UI {
 
     statusText() {
         const view = this.view;
-        if (view.phase === 'end') return '';
+        if (view.phase === 'end') {
+            const review = this.reviewStatus();
+            return review?.reviewing ? reviewLabel(review) : '';
+        }
         const player = view.players[view.turn];
         if (!this.myTurn()) return `${player.name}が考えています`;
         if (this.selection) return `山${this.selection.pile + 1}から${this.selection.count}個。「取る」で決める`;
@@ -628,7 +667,9 @@ export default class UI {
     renderEndActions() {
         const spectator = [this.view.you, this.view.seat].includes(null);
         const again = spectator ? '' : '<button type="button" class="btn primary" data-end="again">もう一度</button>';
-        $('#actions').innerHTML = `<button type="button" class="btn secondary" data-end="result">結果</button>${again}`;
+        const review = this.reviewStatus();
+        const arrow = (delta) => (review ? reviewButtonHtml(delta, review) : '');
+        $('#actions').innerHTML = `${arrow(-1)}<button type="button" class="btn secondary" data-end="result">結果</button>${again}${arrow(1)}`;
     }
 
     renderActions() {
