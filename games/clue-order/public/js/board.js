@@ -12,7 +12,8 @@ const json = (command) => `data-cmd='${JSON.stringify(command).replace(/'/g, '&#
 
 export const titleArt = () => [['あり', 6], ['ねこ', 37], ['ぞう', 88]].map(([word, n]) => `<span class="title-card"><b>${n}</b>${word}</span>`).join('');
 
-export const info = (view) => `第${view.round}/${view.rounds}題　ライフ♥${view.lives}/${view.maxLives}`;
+// 上の帯は幅が狭い（360px で文字は約80px）ので、短く書く
+export const info = (view) => `${view.round}/${view.rounds}題 ♥${view.lives}`;
 
 // 1台を回して遊ぶときの、渡す相手を示す覆い。見終わるまで数を出さない
 export const coverKey = (view) => `${view.round}:${view.phase}:${view.turn}:${view.you}`;

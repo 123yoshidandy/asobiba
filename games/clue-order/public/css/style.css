@@ -113,7 +113,9 @@ b { font-weight: 800; }
 
 
 .row-label { white-space: nowrap; }
-.setup .segment button { min-width: 40px; }
+/* 2人〜8人の7つが 360px の幅に収まる寸法 */
+.setup .row { gap: 8px; }
+.setup .segment button { min-width: 36px; padding: 0 3px; }
 .title-art { flex-direction: row !important; }
 .title-card { display: inline-flex; flex-direction: column; align-items: center; min-width: 56px; padding: 6px 8px; border-radius: 10px; color: #14263a; background: #fbf7ea; font-size: 13px; font-weight: 800; }
 .title-card b { font-size: 22px; }
