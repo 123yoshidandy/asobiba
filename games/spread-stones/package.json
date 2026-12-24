@@ -1,0 +1,37 @@
+{
+  "name": "spread-stones",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "Ataxx",
+    "aliases": [
+      "そめひろげ",
+      "アタックス",
+      "増える石",
+      "染める陣取り"
+    ],
+    "genres": [
+      "アブストラクト",
+      "ボードゲーム"
+    ],
+    "players": [
+      2
+    ],
+    "minutes": [
+      3,
+      10
+    ],
+    "weight": 2
+  }
+}
