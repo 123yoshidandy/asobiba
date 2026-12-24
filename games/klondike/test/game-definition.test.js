@@ -36,7 +36,7 @@ describe('オンライン（同じ配牌で上がりの早さを競う）の定�
         for (const command of [{ type: 'draw' }, { type: 'move', from: 'w', to: 't3', count: 1 }, { type: 'move', from: 't1', to: 't4', count: 3 }, { type: 'move', from: 'f2', to: 't0', count: 1 }, { type: 'move', from: 't2', to: 'f1', count: 1 }]) {
             expect(decodeCommand(encodeCommand(command))).toEqual(command);
         }
-        expect(['', 'x', 'wt7', 'w', 'dd', 'wt3x', 't9t1', 'wt3123'].filter(token => { try { decodeCommand(token); return false; } catch { return true; } })).toHaveLength(8);
+        expect(['', 'x', 'wt9', 'w', 'dd', 'wt3x', 't9t1', 'wt3123'].filter(token => { try { decodeCommand(token); return false; } catch { return true; } })).toHaveLength(8);
     });
 
     it('同じシードで同じ配牌。めくる枚数で記録の再生が変わる', () => {
