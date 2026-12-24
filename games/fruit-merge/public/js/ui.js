@@ -236,7 +236,7 @@ export default class UI {
         if (!game) return;
         const score = formatScore(game.score);
         if ($('score').textContent !== score) $('score').textContent = score;
-        const biggest = game.n ? `最大 ${FRUITS[game.best].name}` : '指でなぞって、離すと落ちます';
+        const biggest = game.n ? `最大 ${FRUITS[game.best].name}` : '離すと落ちます';
         if ($('biggest').textContent !== biggest) $('biggest').textContent = biggest;
     }
 
