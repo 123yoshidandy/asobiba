@@ -11,6 +11,7 @@ const ATTRIBUTE_NAMES = { number: '数', shape: '形', shading: '塗り', color:
 
 // セットでない3枚の理由（どの特徴が「2枚だけ同じ」か）
 export function wrongMessage(cards) {
+    if (cards.length === 4) return 'スーパーセットではありません：どう2枚ずつに分けても、3枚目が同じになりません';
     const names = describeTrio(cards)
         .filter(trait => !trait.same && !trait.different)
         .map(trait => ATTRIBUTE_NAMES[trait.key]);

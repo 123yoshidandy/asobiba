@@ -13,6 +13,7 @@
  * - race（先取）：先に RACE_TARGET 点を取った人が勝ち（ひとりなら、その点までのタイム）。山札が尽きたら、ふつうと同じく終わり
  * - puzzle（全部見つけろ）：場の 12 枚は最後まで変わらない（山札なし）。シードから、セットがちょうど PUZZLE_SETS 組ある 12 枚を選ぶ
  *   見つかったセットは、もう取れない（断る。点も減らない）。全部見つかったら終わり。見つけた人に1点（対戦では早い者勝ち）
+ * - super（スーパーセット）：場は SUPER_BOARD 枚。4枚を2枚ずつに分けたとき、どちらもセットになる3枚目が同じ1枚（場になくてよい）なら取れる
  */
 
 import { createRandom, shuffle } from './random.js';
@@ -28,11 +29,16 @@ export const HINT_COST = 1;         // CPU・オンラインの対戦で、ヒ�
 export const MODES = ['solo', 'cpu', 'online'];
 export const RACE_TARGET = 6;
 export const PUZZLE_SETS = 6;
+export const SUPER_BOARD = 9;
+// 取る枚数と、場に並べる枚数
+export const pickSize = (variant) => (variant === 'super' ? 4 : 3);
+export const boardSize = (variant) => (variant === 'super' ? SUPER_BOARD : BOARD_SIZE);
 // 遊び方（タイトル画面とロビー）。name は結果などに出す名前、desc はタイトルの1行の説明
 export const VARIANTS = {
     standard: { label: 'ふつう', name: 'ふつう', desc: '山札がなくなるまで。セットの多い人の勝ち' },
     race: { label: '先取', name: `${RACE_TARGET}点先取`, desc: `先に${RACE_TARGET}点取った人の勝ち。ひとりなら${RACE_TARGET}セットまでのタイム` },
-    puzzle: { label: '全部見つけろ', name: '全部見つけろ', desc: `場の12枚は変わりません。隠れた${PUZZLE_SETS}組のセットを全部見つけよう` }
+    puzzle: { label: '全部見つけろ', name: '全部見つけろ', desc: `場の12枚は変わりません。隠れた${PUZZLE_SETS}組のセットを全部見つけよう` },
+    super: { label: 'スーパー', name: 'スーパーセット', desc: '4枚を取る。2枚ずつの組が、同じ3枚目でセットになる形を探そう' }
 };
 export const normalizeVariant = (id) => (Object.hasOwn(VARIANTS, id) ? id : 'standard');
 export const LEVELS = ['easy', 'normal', 'strong'];
@@ -87,6 +93,33 @@ export function findSets(board) {
 }
 
 export const hasSet = board => findSets(board).length > 0;
+
+// 4枚がスーパーセットか（2枚ずつの分け方3通りのどれかで、3枚目が同じ）
+export function isSuperSet(a, b, c, d) {
+    if (new Set([a, b, c, d]).size !== 4) return false;
+    return thirdCard(a, b) === thirdCard(c, d) || thirdCard(a, c) === thirdCard(b, d) || thirdCard(a, d) === thirdCard(b, c);
+}
+
+// 場のスーパーセットをすべて（各組は場の並びの順。同じ4枚は1回だけ）
+export function findSuperSets(board) {
+    const pairs = new Map(); // 3枚目 → それまでに見た2枚の位置
+    const found = [];
+    for (let i = 0; i < board.length; i++) {
+        for (let j = i + 1; j < board.length; j++) {
+            const third = thirdCard(board[i], board[j]);
+            const list = pairs.get(third) ?? [];
+            // 同じ3枚目になる2組は、札が重ならない（重なると残りの札も同じになる）
+            for (const [k, l] of list) found.push([k, l, i, j].sort((x, y) => x - y));
+            list.push([i, j]);
+            pairs.set(third, list);
+        }
+    }
+    return found.sort((x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || x[3] - y[3]).map(at => at.map(n => board[n]));
+}
+
+// その遊び方で、場から取れる組
+export const findTakes = (board, variant) => (variant === 'super' ? findSuperSets(board) : findSets(board));
+export const isTake = (cards, variant) => (cards.length === pickSize(variant) && (variant === 'super' ? isSuperSet(...cards) : isSet(...cards)));
 
 // 特徴ごとに、3枚が同じか違うか（遊び方・ログの説明用）
 export function describeTrio(cards) {
@@ -149,13 +182,13 @@ export default class Game {
             this.deck = [];
             return;
         }
-        this.dealTo(BOARD_SIZE);
+        this.dealTo(boardSize(this.variant));
         this.ensureSet(0);
     }
 
     // 今取れるセット（全部見つけろでは、見つかったものを除く）
     availableSets() {
-        const sets = findSets(this.board);
+        const sets = findTakes(this.board, this.variant);
         if (this.variant !== 'puzzle') return sets;
         return sets.filter(set => !this.isFound(set));
     }
@@ -201,17 +234,18 @@ export default class Game {
     }
 
     claim(player, cards, t) {
-        if (!Array.isArray(cards) || cards.length !== 3 || !cards.every(card => Number.isInteger(card))) {
-            return this.fail('3枚を選んでください');
+        const size = pickSize(this.variant);
+        if (!Array.isArray(cards) || cards.length !== size || !cards.every(card => Number.isInteger(card))) {
+            return this.fail(`${size}枚を選んでください`);
         }
-        if (new Set(cards).size !== 3) return this.fail('3枚を選んでください');
+        if (new Set(cards).size !== size) return this.fail(`${size}枚を選んでください`);
         if (!cards.every(card => this.board.includes(card))) return this.fail('そのカードはもう場にありません');
         if (t < player.lockUntil) return this.fail('少し待ってから取れます');
         if (this.variant === 'puzzle' && isSet(...cards) && this.isFound(cards)) return this.fail('そのセットはもう見つかっています');
 
         const picked = [...cards];
         this.record(player.seat, { type: 'claim', cards: picked, t });
-        if (!isSet(...picked)) {
+        if (!isTake(picked, this.variant)) {
             player.wrong += 1;
             player.score = Math.max(0, player.score - WRONG_PENALTY);
             player.lockUntil = t + LOCK_MS;
@@ -257,14 +291,14 @@ export default class Game {
 
     // ===== 場 =====
 
-    // 取った3枚を外し、場が 12 枚より少なければ山札から足す（同じ位置に置く）
+    // 取った札を外し、場が決まった枚数より少なければ山札から足す（同じ位置に置く）
     removeAndRefill(cards, t) {
-        const refill = this.board.length <= BOARD_SIZE && this.deck.length >= 3;
+        const refill = this.board.length <= boardSize(this.variant) && this.deck.length >= cards.length;
         if (refill) {
             this.board = this.board.map(card => (cards.includes(card) ? this.deck.pop() : card));
         } else {
             this.board = this.board.filter(card => !cards.includes(card));
-            this.dealTo(BOARD_SIZE);
+            this.dealTo(boardSize(this.variant));
         }
         this.boardChanged(t);
         this.ensureSet(t);
@@ -276,7 +310,7 @@ export default class Game {
 
     // 場にセットがなければ3枚ずつ足す。山札もなければ終わり
     ensureSet(t) {
-        while (!hasSet(this.board)) {
+        while (findTakes(this.board, this.variant).length === 0) {
             if (this.deck.length === 0) {
                 this.finish(t);
                 return;

@@ -17,6 +17,8 @@ export const CPU_LEVELS = {
     strong: { base: 8500, min: 2000 }
 };
 
+const SUPER_SLOW = 2.5;
+
 // 2つの数を混ぜて 32 ビットにする
 function mix(a, b) {
     let h = Math.imul((a ^ 0x9E3779B9) >>> 0, 0x85EBCA6B) ^ b;
@@ -37,8 +39,10 @@ export function cpuDueTime(game, seat, level = game.level) {
     if (count === 0) return Infinity;
     const speed = CPU_LEVELS[normalizeLevel(level)];
     const random = cpuRandom(game, seat);
+    // スーパーセットは4枚の組で見つけにくいので、時間を延ばす
+    const slow = game.variant === 'super' ? SUPER_SLOW : 1;
     const spread = 0.6 + random() * 0.8;
-    const delay = Math.max(speed.min, Math.round(speed.base * spread / Math.sqrt(count)));
+    const delay = Math.round(slow * Math.max(speed.min, speed.base * spread / Math.sqrt(count)));
     return Math.max(game.changedAt + delay, player.lockUntil, game.lastT);
 }
 

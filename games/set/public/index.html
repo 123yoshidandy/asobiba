@@ -64,6 +64,7 @@
                         <button type="button" role="radio" data-variant="standard">ふつう</button>
                         <button type="button" role="radio" data-variant="race">先取</button>
                         <button type="button" role="radio" data-variant="puzzle">全部見つけろ</button>
+                        <button type="button" role="radio" data-variant="super">スーパー</button>
                     </div>
                 </div>
                 <p id="variant-desc" class="variant-desc" aria-live="polite"></p>
@@ -170,6 +171,7 @@
                     <li><b>ふつう</b>：上のルールのとおり、山札がなくなるまで</li>
                     <li><b>先取</b>：先に6点取った人の勝ち（まちがいの1点減りもそのまま）。タイムアタックでは、6セットを取るまでのタイムを競います</li>
                     <li><b>全部見つけろ</b>：場の12枚は最後まで変わらず、山札も足しません。この12枚には、ちょうど6組のセットが隠れています（1枚が何組にも入ることがあります）。全部見つけたら終わり。見つけた組は場の下に並び、同じ組はもう取れません。対戦では、先に見つけた人の1点です</li>
+                    <li><b>スーパー</b>（スーパーセット）：場は9枚で、<b>4枚</b>を取ります。4枚を2枚ずつの2組に分けたとき、どちらの組も<b>同じ1枚</b>を足すとセットになれば正解です。その1枚は場になくてかまいません。9枚に1組もなければ3枚足します。まちがいは、セットと同じく1点減って3秒取れません。CPU は、ふつうより考える時間が長くなります</li>
                 </ul>
                 <h3>コツ</h3>
                 <p>2枚を決めれば、セットになる3枚目は1通りに決まります。「この2枚なら3枚目は…」と探すと速くなります。</p>
