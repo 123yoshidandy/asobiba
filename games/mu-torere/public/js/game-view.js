@@ -21,6 +21,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         myTurn,
         // 出た局面（盤と手番）の回数。CPU が、同じ局面のくり返しを避けるのに使う
         seen: Object.fromEntries(game.seen),
+        // 今の局面が出た回数（引き分けの予告に使う）
+        repeat: game.seen.get(game.positionKey()) ?? 0,
         lastMove: game.lastMove ? { ...game.lastMove } : null,
         winner: game.winner,
         reason: game.reason,
@@ -29,4 +31,9 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         logCount: (game.logDropped || 0) + game.logs.length,
         events: game.events.map(e => structuredClone(e))
     };
+}
+
+// 引き分けが近いことの知らせ（なければ空。repeat のないビューでは出さない）
+export function drawNotice(view) {
+    return !view.over && view.repeat >= 2 ? '同じ局面が2回目（もう1回で引き分け）' : '';
 }

@@ -11,6 +11,7 @@ import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, stoneSvg, boardSvg, ptPos, miniBoard, COLOR_NAME } from './art.js';
 import { pic } from './help-pictures.js';
 import { music } from './music.js';
+import { drawNotice } from './game-view.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
@@ -318,7 +319,7 @@ export default class UI {
             <p>自分の番で、動かせる駒が1つもなくなったら負けです。つまり、相手の駒の動きを、すべてふさげば勝ちです。</p>
             ${pic('win')}
             <h3 data-tab="引き分け">引き分け</h3>
-            <p>同じ局面（手番も同じ）が3回出たときは、引き分けです。</p>
+            <p>同じ局面（手番も同じ）が3回出たときは、引き分けです。同じ局面が2回目になると、案内で知らせます。</p>
             ${pic('draw')}
             <h3 data-tab="操作">操作</h3>
             <p>光っている駒を押すと、行き先の点が光ります。行き先を押すと動きます。</p>
@@ -390,7 +391,10 @@ export default class UI {
             const who = view.players[view.current];
             text = who.isCPU ? 'CPU が考えています' : `${escapeHtml(who.name)}の番です`;
         }
-        el.innerHTML = `<span class="step-badge s-move">動かす</span><span class="msg">${text}</span>`;
+        // 引き分けが近いときは、下の行で知らせる
+        const notice = drawNotice(view);
+        const msg = notice ? `<span class="main">${text}</span><span class="warn">${notice}</span>` : text;
+        el.innerHTML = `<span class="step-badge s-move">動かす</span><span class="msg">${msg}</span>`;
     }
 
     renderBoard(view) {
