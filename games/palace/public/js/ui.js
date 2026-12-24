@@ -933,7 +933,7 @@ export default class UI {
             return `<li class="${view.winners.includes(seat) ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
                 <span class="r-place">${place}位</span>
                 <span class="r-name">${seat === you ? 'あなた' : escapeHtml(players[seat].name)}</span>
-                <span class="r-score"><b>${players[seat].left}</b>枚<small>残り</small></span></li>`;
+                <span class="r-score"><span><b>${players[seat].left}</b>枚</span><small>残り</small></span></li>`;
         }).join('');
         $('#result').showModal();
     }
