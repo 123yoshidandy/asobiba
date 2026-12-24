@@ -167,6 +167,7 @@ export default class UI {
     }
 
     stopGame() {
+        this.waitingTap = false;
         this.controller?.stop();
         this.controller = null;
         clearTimeout(this.timer);
@@ -226,7 +227,7 @@ export default class UI {
             $('#log-dialog').showModal();
             $('#log').scrollTop = $('#log').scrollHeight;
         });
-        $('#banner').addEventListener('click', () => this.skipWait());
+        $('#banner').addEventListener('click', (event) => this.skipWait(event));
 
         // ダイアログは外側のタップと「閉じる」で閉じる（結果は、外側では閉じない）
         document.querySelectorAll('dialog').forEach(dialog => {
@@ -271,7 +272,7 @@ export default class UI {
     // ---- 操作 ----
 
     idle() {
-        return this.queue.length === 0 && this.timer === null && !this.stepping;
+        return this.queue.length === 0 && this.timer === null && !this.stepping && !this.waitingTap;
     }
 
     // 今、自分が操作できるか（再生が終わっていて、自分の番）
@@ -387,7 +388,7 @@ export default class UI {
     // イベントを1つ再生し、間を置いて次へ。なくなったらビューにそろえる
     pump() {
         this.timer = null;
-        if (!this.controller) return;
+        if (!this.controller || this.waitingTap) return;
         if (this.queue.length === 0) {
             this.display = this.fromView(this.view);
             this.render();
@@ -405,8 +406,12 @@ export default class UI {
         this.pumpAfter(delay);
     }
 
-    // delay ミリ秒の間を置いて、次のイベントへ
+    // delay ミリ秒の間を置いて、次のイベントへ。null なら、押されるまで待つ
     pumpAfter(delay) {
+        if (delay === null) {
+            this.waitingTap = true;
+            return;
+        }
         const wait = delay;
         if (wait === 0) return this.pump();
         Motion.read(delay);
@@ -415,8 +420,16 @@ export default class UI {
     }
 
     // ホールの結果を読んでいる間に押されたら、次へ進む
-    skipWait() {
+    // 端末内の対戦は、ボタンを押すまで閉じない（オンラインは、どこを押しても閉じ、時間でも閉じる）
+    skipWait(event) {
         if ($('#banner').hidden) return;
+        if (this.waitingTap) {
+            if (!event.target.closest('.banner-go')) return;
+            this.waitingTap = false;
+            $('#banner').hidden = true;
+            this.pump();
+            return;
+        }
         $('#banner').hidden = true;
         if (this.timer === null) return;
         clearTimeout(this.timer);
@@ -779,7 +792,7 @@ export default class UI {
 
     // ---- ホールの結果・ダイアログ ----
 
-    // ホールが終わったときの表示（全員の6枚を表にして、点を見せる）。間（ミリ秒）を返す
+    // ホールが終わったときの表示（全員の6枚を表にして、点を見せる）。間（ミリ秒。押されるまで待つなら null）を返す
     showBanner(event) {
         const d = this.display;
         const you = this.view.you;
@@ -797,14 +810,17 @@ export default class UI {
             </li>`;
         }).join('');
         const last = d.round + 1 >= d.rounds;
+        const waits = !this.controller.isOnline;
         $('#banner').innerHTML = `<div class="banner-card" role="status">
             <h3>第${event.round + 1}ホールの結果</h3>
             <p class="banner-note">${winnerNames}が最少${note ? `（${note}）` : ''}</p>
             <ul class="banner-list">${rows}</ul>
-            <p class="banner-next">${last ? 'タップで最終結果へ' : 'タップで次のホールへ'}</p>
+            ${waits
+                ? `<button type="button" class="btn primary banner-go">${last ? '最終結果へ' : '次のホールへ'}</button>`
+                : `<p class="banner-next">${last ? 'タップで最終結果へ' : 'タップで次のホールへ'}</p>`}
         </div>`;
         $('#banner').hidden = false;
-        return STEP_MS.roundEnd;
+        return waits ? null : STEP_MS.roundEnd;
     }
 
     // ローカル対戦（人間1人と CPU）の結果を、ログインしている人の記録に送る。オンライン対戦はサーバーが記録する
