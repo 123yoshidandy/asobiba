@@ -77,14 +77,17 @@ function pickable({ view, can, sel }) {
 function person(ctx, p, choices) {
     const { view, sel, covered } = ctx;
     const claim = claimOf(view, p.id);
+    // 欄の幅は360pxで約100px（10.5pxの字で9字ほど）なので、短く書く
     const notes = [];
-    if (p.left) notes.push(p.left.by === 'night' ? '夜に去った' : '投票で去った');
-    else if (claim) notes.push(`${ROLE_NAMES[claim]}と名乗り`);
-    if (p.role && !covered) notes.push(`${view.phase === 'end' ? '' : '役：'}${ROLE_NAMES[p.role]}`);
-    const picked = sel.target === p.id && !covered;
+    const shown = p.role && !covered;
+    const own = p.id === view.you && view.phase !== 'end'; // 自分の役は、下の欄に出ている
     const speaking = view.phase === 'talk' && view.actors.includes(p.id);
+    if (p.left) notes.push(p.left.by === 'night' ? '夜に去った' : '投票で去った');
+    else if (claim && view.phase !== 'end' && !(speaking && shown && !own)) notes.push(`自称${ROLE_NAMES[claim]}`);
+    if (shown && !own) notes.push(ROLE_NAMES[p.role]);
+    const picked = sel.target === p.id && !covered;
     if (speaking) notes.unshift('話す番');
-    if (picked) notes.unshift('✓選択中');
+    if (picked) notes[0] = `✓${notes[0] ?? '選択中'}`;
     const cls = [p.alive ? '' : 'gone', p.id === view.you && !view.hotseat ? 'mine' : '', picked ? 'picked' : '', speaking ? 'speaking' : '', ctx.hint?.target === p.id ? 'recommended' : ''].join(' ');
     return `<li><button type="button" class="person ${cls}" data-tap="seat" data-seat="${p.id}" ${choices.includes(p.id) ? '' : 'disabled'}>
         <span class="p-name">${esc(nameOf(view, p.id))}</span><span class="p-note">${esc(notes.join('・') || '村にいる')}</span></button></li>`;
