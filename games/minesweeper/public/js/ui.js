@@ -25,6 +25,8 @@ import { recordResult } from './netplay/user-stats.js';
 const GAME = 'minesweeper';
 const LONG_PRESS_MS = 420; // これ以上押し続けたら、ロングタップ
 const MOVE_SLOP = 9; // これより動いたら、タップではなく、盤をなぞって動かしている
+const HEX_STEP = Math.sqrt(3) / 2; // 六角の行の間隔（マスの幅を 1 として）
+const HEX_EXTRA = 2 / Math.sqrt(3) - HEX_STEP; // 最後の行が、間隔より下に出る分
 const MAX_CELL = 56; // マス1つの大きさの上限（px）
 const ZOOM_FACTORS = [1, 1.8, 3]; // 全体表示を 1 とした、拡大の段階
 const FLIPPED_MIN_CELL = 22; // 縦横を入れ替えた盤の、マスの大きさの下限（px。高さが足りなければ、縦になぞって見る）
@@ -50,14 +52,14 @@ const nextMark = (mark, question, multi) => {
 function startSame(ui) {
     const used = load('start');
     if (!used) return ui.startFree();
-    return ui.startFree({ level: used.level, noGuess: used.noGuess, torus: used.torus === true, multi: used.multi === true });
+    return ui.startFree({ level: used.level, noGuess: used.noGuess, torus: used.torus === true, multi: used.multi === true, hex: used.hex === true });
 }
 
 export default class UI {
     constructor() {
         this.els = {
             title: $('screen-title'), game: $('screen-game'), field: $('field'), grid: $('grid'), busy: $('busy'), busyText: $('busy-text'),
-            level: $('level'), levelNote: $('level-note'), torus: $('torus'), multi: $('multi'), variantNote: $('variant-note'), noguess: $('noguess'), start: $('start'), resume: $('resume'), daily: $('daily'), dailyNote: $('daily-note'), record: $('record'),
+            level: $('level'), levelNote: $('level-note'), torus: $('torus'), hex: $('hex'), multi: $('multi'), variantNote: $('variant-note'), noguess: $('noguess'), start: $('start'), resume: $('resume'), daily: $('daily'), dailyNote: $('daily-note'), record: $('record'),
             modeLabel: $('mode-label'), minesLeft: $('mines-left'), time: $('time'),
             mode: $('mode'), modeText: $('mode-text'), undo: $('undo'), hint: $('hint'), zoom: $('zoom'), zoomText: $('zoom-text'), menu: $('menu'),
             menuDialog: $('menu-dialog'), log: $('log'), newGame: $('new-game'),
@@ -100,7 +102,8 @@ export default class UI {
         return {
             level: normalizeLevel(raw.level),
             noGuess: raw.noGuess !== false,
-            torus: raw.torus === true,
+            torus: raw.torus === true && raw.hex !== true,
+            hex: raw.hex === true,
             multi: raw.multi === true,
             question: raw.question === true,
             undo: raw.undo !== false,
@@ -122,13 +125,16 @@ export default class UI {
         return variant ? `${spec.label}・${variant}` : `${spec.label} ${spec.cols}×${spec.rows}`;
     }
 
-    // 難しさに合わせて、マスの要素を作り直す（同じ難しさなら使い回す）
-    buildGrid(level) {
+    // 難しさと盤の形に合わせて、マスの要素を作り直す（同じなら使い回す）
+    buildGrid(level, hex = false) {
         const { grid } = this.els;
-        if (this.gridLevel === level) return;
+        if (this.gridLevel === level && this.gridHex === hex) return;
         const { cols, rows } = LEVELS[level];
         grid.textContent = '';
-        this.flipped = false;
+        this.flipped = null; // 次の layout で、置き場所を必ず付け直す
+        this.cell = 0;
+        this.gridHex = hex;
+        grid.classList.toggle('hex', hex);
         grid.style.setProperty('--cols', String(cols));
         grid.style.setProperty('--rows', String(rows));
         this.cellEls = Array.from({ length: cols * rows }, (_, i) => {
@@ -154,8 +160,12 @@ export default class UI {
         // 縦長の画面で横長の盤（上級）は、縦横を入れ替えて描く（マスの番号・局面はそのまま。置き場所だけを変える）
         const flip = cols > rows && window.innerHeight > window.innerWidth;
         this.place(flip, cols, rows);
-        let base = flip ? sizeFor(rows, cols) : sizeFor(cols, rows);
-        if (flip) base = Math.max(base, Math.min(FLIPPED_MIN_CELL, Math.floor(room.w / rows)));
+        // 盤の横と縦が、マスの間隔の何個分か。六角は、ずれる向きに半マス多く、重なる向きは詰まる
+        let [across, down] = [cols, rows];
+        if (this.gridHex) [across, down] = [cols + 0.5, rows * HEX_STEP + HEX_EXTRA];
+        if (flip) [across, down] = [down, across];
+        let base = sizeFor(across, down);
+        if (flip) base = Math.max(base, Math.min(FLIPPED_MIN_CELL, Math.floor(room.w / across)));
         const fit = Math.max(8, Math.min(MAX_CELL, base));
         this.sizes = [...new Set(ZOOM_FACTORS.map(f => Math.min(MAX_CELL, Math.round(fit * f))))];
         const index = Math.min(this.settings.zoom[level], this.sizes.length - 1);
@@ -170,9 +180,18 @@ export default class UI {
         this.cell = 0; // 大きさを付け直す
         this.els.grid.style.setProperty('--cols', String(flip ? rows : cols));
         this.els.grid.style.setProperty('--rows', String(flip ? cols : rows));
+        this.els.grid.classList.toggle('flat', Boolean(this.gridHex && flip));
         this.cellEls.forEach((el, i) => {
-            el.style.gridColumn = flip ? String(Math.floor(i / cols) + 1) : '';
-            el.style.gridRow = flip ? String((i % cols) + 1) : '';
+            const [r, c] = [Math.floor(i / cols), i % cols];
+            if (this.gridHex) {
+                // 半マスを1本の線として置く（奇数の行は半マスずれる。入れ替えた盤は、奇数の列が下にずれる）
+                const shifted = `${c * 2 + (r % 2) + 1} / span 2`;
+                el.style.gridColumn = flip ? String(r + 1) : shifted;
+                el.style.gridRow = flip ? shifted : String(r + 1);
+            } else {
+                el.style.gridColumn = flip ? String(r + 1) : '';
+                el.style.gridRow = flip ? String(c + 1) : '';
+            }
         });
     }
 
@@ -183,6 +202,7 @@ export default class UI {
         const before = { x: (field.scrollLeft + field.clientWidth / 2) / Math.max(1, grid.offsetWidth), y: (field.scrollTop + field.clientHeight / 2) / Math.max(1, grid.offsetHeight) };
         const gap = outer >= 26 ? 2 : 1;
         this.cell = outer;
+        grid.style.setProperty('--pitch', `${outer}px`);
         grid.style.setProperty('--cell', `${outer - gap}px`);
         grid.style.setProperty('--gap', `${gap}px`);
         grid.style.setProperty('--digit', `${Math.max(7, Math.round((outer - gap) * 0.62))}px`);
@@ -274,10 +294,11 @@ export default class UI {
 
     refreshTitle() {
         this.disarm();
-        const { level, noGuess, torus, multi } = this.settings;
+        const { level, noGuess, torus, hex, multi } = this.settings;
+        this.els.hex.setAttribute('aria-pressed', String(hex));
         this.els.torus.setAttribute('aria-pressed', String(torus));
         this.els.multi.setAttribute('aria-pressed', String(multi));
-        const notes = [torus && '左右・上下の端どうしがとなりになる', multi && '1マスに最大3個。数字は地雷の合計'].filter(Boolean);
+        const notes = [torus && '左右・上下の端どうしがとなりになる', hex && '六角のマス。となりは6マス', multi && '1マスに最大3個。数字は地雷の合計'].filter(Boolean);
         this.els.variantNote.textContent = notes.join('。');
         this.els.variantNote.hidden = !notes.length;
         this.els.level.querySelectorAll('button').forEach(button => button.setAttribute('aria-checked', String(button.dataset.level === level)));
@@ -378,7 +399,7 @@ export default class UI {
         this.session = { mode: 'online', online: true, level: game.level, seed: game.seed, noGuess: false, elapsed: 0, hints: 0, undos: 0, booms: 0, done: game.status === 'won' || game.status === 'lost' };
         this.hint = null;
         this.showGame();
-        this.buildGrid(game.level);
+        this.buildGrid(game.level, game.hex);
         this.cellKeys.fill('');
         this.els.modeLabel.textContent = `オンライン・${this.boardLabel(game)}`;
         this.els.grid.classList.toggle('torus', game.torus);
@@ -423,14 +444,14 @@ export default class UI {
         this.updateActions();
     }
 
-    startFree({ level = this.settings.level, seed = createSeed(), noGuess = this.settings.noGuess, torus = this.settings.torus, multi = this.settings.multi } = {}) {
-        save('start', { level, noGuess, torus, multi });
+    startFree({ level = this.settings.level, seed = createSeed(), noGuess = this.settings.noGuess, torus = this.settings.torus, multi = this.settings.multi, hex = this.settings.hex } = {}) {
+        save('start', { level, noGuess, torus, multi, hex });
         this.closeDialogs();
         this.cancelResult?.();
         this.stopTimer();
         this.abandonFreeSave();
         this.showGame();
-        this.begin({ mode: 'free', level: normalizeLevel(level), seed, noGuess, torus, multi, fixedStart: null, layout: null, elapsed: 0, hints: 0, undos: 0, booms: 0 }, []);
+        this.begin({ mode: 'free', level: normalizeLevel(level), seed, noGuess, torus, multi, hex, fixedStart: null, layout: null, elapsed: 0, hints: 0, undos: 0, booms: 0 }, []);
     }
 
     resumeFree() {
@@ -438,7 +459,7 @@ export default class UI {
         if (!raw) return this.refreshTitle();
         this.showGame();
         this.begin({
-            mode: 'free', level: normalizeLevel(raw.level), seed: raw.seed, noGuess: raw.noGuess !== false, torus: raw.torus === true, multi: raw.multi === true, fixedStart: null, layout: null,
+            mode: 'free', level: normalizeLevel(raw.level), seed: raw.seed, noGuess: raw.noGuess !== false, torus: raw.torus === true, multi: raw.multi === true, hex: raw.hex === true, fixedStart: null, layout: null,
             elapsed: Number(raw.elapsed) || 0, hints: Number(raw.hints) || 0, undos: Number(raw.undos) || 0, booms: Number(raw.booms) || 0
         }, raw.commands);
     }
@@ -481,7 +502,7 @@ export default class UI {
     }
 
     begin(session, commands) {
-        const board = { seed: session.seed, level: session.level, start: session.fixedStart, layout: session.layout, torus: session.torus, multi: session.multi };
+        const board = { seed: session.seed, level: session.level, start: session.fixedStart, layout: session.layout, torus: session.torus, multi: session.multi, hex: session.hex };
         let game;
         try {
             game = replay({ ...board, commands });
@@ -492,7 +513,7 @@ export default class UI {
         this.session = { ...session, done: game.status === 'won' || game.status === 'lost' };
         this.game = game;
         this.hint = null;
-        this.buildGrid(game.level);
+        this.buildGrid(game.level, game.hex);
         this.cellKeys.fill('');
         this.els.modeLabel.textContent = session.mode === 'daily'
             ? `今日の問題 ${dateLabel(session.dailyKey)}・${LEVELS[game.level].label}`
@@ -564,7 +585,7 @@ export default class UI {
             this.timerSince = performance.now();
         }
         if (s.mode === 'daily') this.saveDaily(s);
-        else if (this.game.commands.length) save('save', { seed: s.seed, level: s.level, noGuess: s.noGuess, torus: s.torus, multi: s.multi, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints, undos: s.undos, booms: s.booms });
+        else if (this.game.commands.length) save('save', { seed: s.seed, level: s.level, noGuess: s.noGuess, torus: s.torus, multi: s.multi, hex: s.hex, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints, undos: s.undos, booms: s.booms });
         else save('save', null);
     }
 
@@ -632,7 +653,7 @@ export default class UI {
         if (!game || this.locked) return;
         const command = { type: 'open', i };
         if (game.status === 'ready' && this.session.noGuess) {
-            const picked = await this.pickLayout(game.seed, game.level, i, FREE_LIMIT, { torus: game.torus, multi: game.multi });
+            const picked = await this.pickLayout(game.seed, game.level, i, FREE_LIMIT, { torus: game.torus, multi: game.multi, hex: game.hex });
             if (!picked || this.game !== game) return;
             command.layout = picked.layout;
             if (!picked.solved) this.toast('この盤には、運に頼る場面があるかもしれません', 3600);
@@ -836,7 +857,7 @@ export default class UI {
         const s = this.session;
         const lines = [];
         if (this.game && s) {
-            const sim = createGame({ seed: s.seed, level: s.level, start: this.game.fixedStart, layout: this.game.layout, torus: this.game.torus, multi: this.game.multi });
+            const sim = createGame({ seed: s.seed, level: s.level, start: this.game.fixedStart, layout: this.game.layout, torus: this.game.torus, multi: this.game.multi, hex: this.game.hex });
             this.game.commands.forEach((command, n) => {
                 lines.push(`${n + 1}. ${commandText(sim, command, { flip: this.flipped })}`);
                 applyCommand(sim, command);
@@ -878,9 +899,11 @@ export default class UI {
             music.play('select');
             this.refreshTitle();
         });
-        for (const key of ['torus', 'multi']) {
+        for (const key of ['torus', 'hex', 'multi']) {
             els[key].addEventListener('click', () => {
                 this.settings[key] = !this.settings[key];
+                // 六角の盤と、端がつながる盤は、片方だけ
+                if (this.settings[key] && key !== 'multi') this.settings[key === 'hex' ? 'torus' : 'hex'] = false;
                 this.saveSettings();
                 music.play('select');
                 this.refreshTitle();

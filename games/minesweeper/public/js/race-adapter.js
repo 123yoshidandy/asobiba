@@ -23,11 +23,12 @@ export const raceSettingsOptions = [
     { key: 'level', label: '難しさ', options: LEVEL_IDS.map(id => ({ value: id, label: LEVELS[id].label })) },
     { key: 'minutes', label: '時間', options: RACE_MINUTES.map(n => ({ value: n, label: `${n}分` })) },
     { key: 'torus', label: '端がつながる盤', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] },
+    { key: 'hex', label: '六角の盤', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] },
     { key: 'multi', label: '1マスに地雷が複数', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり（最大3）' }] }
 ];
 
 // 部屋の設定から、盤の変え方（設定がない部屋は、今までの盤）
-const rulesOf = (settings) => ({ torus: settings.torus === 'on', multi: settings.multi === 'on' });
+const rulesOf = (settings) => ({ torus: settings.torus === 'on', multi: settings.multi === 'on', hex: settings.hex === 'on' });
 
 // 結果の短い文（帯と結果の窓）。boom：地雷を踏んだ
 export const formatMeasure = (measure) => {
@@ -82,15 +83,17 @@ const adapter = {
     maxLogChars: 12000,
 
     settings: {
-        defaults: () => ({ level: 'beginner', minutes: 3, torus: 'off', multi: 'off' }),
+        defaults: () => ({ level: 'beginner', minutes: 3, torus: 'off', multi: 'off', hex: 'off' }),
         validate(next) {
             if (!LEVEL_IDS.includes(next.level)) throw new Error('難しさを選んでください');
             const minutes = Number(next.minutes);
             if (!RACE_MINUTES.includes(minutes)) throw new Error(`時間は ${RACE_MINUTES.join('・')} 分から選んでください`);
             const torus = next.torus ?? 'off';
             const multi = next.multi ?? 'off';
-            if (![torus, multi].every(value => value === 'on' || value === 'off')) throw new Error('盤の設定を選んでください');
-            return { level: next.level, minutes, torus, multi };
+            const hex = next.hex ?? 'off';
+            if (![torus, multi, hex].every(value => value === 'on' || value === 'off')) throw new Error('盤の設定を選んでください');
+            if (torus === 'on' && hex === 'on') throw new Error('六角の盤と端がつながる盤は、一緒に選べません');
+            return { level: next.level, minutes, torus, multi, hex };
         }
     },
 

@@ -81,6 +81,17 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .cell.question { color: #1a2638; }
 .cell .qty { position: absolute; right: 1px; bottom: 0; font-size: max(8px, calc(var(--cell) * .42)); font-weight: 900; line-height: 1; color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000; pointer-events: none; }
 .grid.torus { outline: 2px dashed var(--accent); outline-offset: -3px; }
+/* 六角の盤：半マスを1本の線にして並べ（ui.js の place）、行を重ねて詰める。flat は、縦横を入れ替えた向き */
+.grid.hex { grid-template-columns: none; grid-auto-columns: calc(var(--pitch) / 2); grid-auto-rows: calc(var(--pitch) * .866); gap: 0; padding-bottom: calc(6px + var(--pitch) * .289); }
+.grid.hex.flat { grid-auto-columns: calc(var(--pitch) * .866); grid-auto-rows: calc(var(--pitch) / 2); padding-bottom: 6px; padding-right: calc(6px + var(--pitch) * .289); }
+.grid.hex .cell { justify-self: start; align-self: start; height: calc(var(--cell) * 1.1547); border-radius: 0; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.grid.hex.flat .cell { width: calc(var(--cell) * 1.1547); height: var(--cell); clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
+.grid.hex .cell .qty { right: 16%; bottom: 10%; }
+/* 六角は枠線が切り取られるので、ヒントは中に輪を描く（根拠の数字は点線の輪） */
+.grid.hex .cell.recommended { outline: none; box-shadow: none; }
+.grid.hex .cell.recommended::after { content: ''; position: absolute; inset: 0; background: var(--gold); pointer-events: none; clip-path: polygon(evenodd, 50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%, 50% 0, 50% 14%, 12% 33%, 12% 67%, 50% 86%, 88% 67%, 88% 33%, 50% 14%); }
+.grid.hex.flat .cell.recommended::after { clip-path: polygon(evenodd, 25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%, 25% 0, 31% 12%, 14% 50%, 31% 88%, 69% 88%, 86% 50%, 69% 12%, 31% 12%); }
+.grid.hex .cell.recommended.source::after { background: repeating-conic-gradient(var(--gold) 0 20deg, transparent 20deg 30deg); }
 .cell.open { background: var(--cell-open); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .05); cursor: pointer; }
 .cell.open:not([class*=" n"]) { cursor: default; }
 .cell.n1 { color: #6fb1ff; }
@@ -187,7 +198,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; }
 .row-label { font-size: 14px; color: var(--muted); font-weight: 800; }
 .level-note { margin: -4px 0 2px; font-size: 12.5px; color: var(--muted); text-align: right; }
-.chips { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(0, 0, 0, .25); }
+.chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(0, 0, 0, .25); }
 .chip { height: 36px; padding: 0 10px; border: none; border-radius: 9px; background: none; color: var(--muted); font-size: 13.5px; font-weight: 800; white-space: nowrap; cursor: pointer; }
 .chip[aria-pressed="true"] { color: #33250a; background: var(--accent); }
 .segment { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(0, 0, 0, .25); }

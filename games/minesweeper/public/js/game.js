@@ -4,8 +4,10 @@
  * マスは 0〜(cols*rows-1) の整数（行 * cols + 列）。盤は level（初級・中級・上級）で決まる
  * 変わった盤（どちらも別々に選べる。省くと今までの盤）：
  *   torus  端がつながる（左右・上下の端どうしもとなり）
+ *   hex    六角の盤。となりは最大6マス（奇数の行が半マス右にずれる並び）。torus とは一緒に選べない（hex を優先する）
  *   multi  1マスに地雷が最大3個。数字はまわりの地雷の合計。旗は 1・2・3 の個数を持つ
  * 地雷の置き方は layout（シード）と、最初に開けたマス（start）で決まる。start とそのまわり8マスには地雷を置かない
+ *   （六角の盤は、そのマスのとなり6マス）
  *   ふつうのゲーム：最初に開けたマスが start になる（それまで地雷はない。最初の1手で地雷を踏まない）
  *   今日の問題など：作るときに start を渡し、そのマスを開けた状態で始める
  * 操作（command）はすべて applyCommand に通す：
@@ -41,8 +43,8 @@ export const isFlag = (mark) => flagValue(mark) > 0;
 export const totalMines = (level, multi = false) => (multi ? MULTI_MINES[normalizeLevel(level)] : LEVELS[normalizeLevel(level)].mines);
 
 // 変わった盤の呼び名（記録の区別と、画面の表示に使う。今までの盤は ''）
-export const variantKey = ({ torus, multi } = {}) => [torus && 'torus', multi && 'multi'].filter(Boolean).join('+');
-export const variantLabel = ({ torus, multi } = {}) => [torus && '端つながり', multi && '複数地雷'].filter(Boolean).join('・');
+export const variantKey = ({ torus, hex, multi } = {}) => [hex ? 'hex' : torus && 'torus', multi && 'multi'].filter(Boolean).join('+');
+export const variantLabel = ({ torus, hex, multi } = {}) => [hex ? '六角' : torus && '端つながり', multi && '複数地雷'].filter(Boolean).join('・');
 
 // 同じ問題の候補を順に作るためのシード（base と番号から決まる。運に頼らず解ける盤を探すときに使う）
 export function mixSeed(base, index) {
@@ -55,22 +57,28 @@ export function mixSeed(base, index) {
 // 文字列（日付など）からシードを作る
 export const seedFromText = (text) => hashSeed(text);
 
-// 盤の大きさごとの、各マスのとなり（8方向）。同じ大きさの盤では使い回す
+// 盤の形ごとの、となりの向き（[横, 縦]）。六角は、行の偶数・奇数で斜めの向きが変わる
+const SQUARE_STEPS = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+const HEX_STEPS = [
+    [[-1, -1], [0, -1], [-1, 0], [1, 0], [-1, 1], [0, 1]], // 偶数の行
+    [[0, -1], [1, -1], [-1, 0], [1, 0], [0, 1], [1, 1]] // 奇数の行
+];
+const stepsOf = (y, hex) => (hex ? HEX_STEPS[y % 2] : SQUARE_STEPS);
+
+// 盤の大きさと形ごとの、各マスのとなり。同じ盤では使い回す
 const NEIGHBOR_CACHE = new Map();
-export function neighborsOf(cols, rows, torus = false) {
-    const key = `${cols}x${rows}${torus ? 't' : ''}`;
+export function neighborsOf(cols, rows, torus = false, hex = false) {
+    const key = `${cols}x${rows}${torus ? 't' : ''}${hex ? 'h' : ''}`;
     let table = NEIGHBOR_CACHE.get(key);
     if (!table) {
         table = [];
         for (let y = 0; y < rows; y++) {
             for (let x = 0; x < cols; x++) {
                 const list = [];
-                for (let dy = -1; dy <= 1; dy++) {
-                    for (let dx = -1; dx <= 1; dx++) {
-                        const nx = torus ? (x + dx + cols) % cols : x + dx;
-                        const ny = torus ? (y + dy + rows) % rows : y + dy;
-                        if ((dx || dy) && nx >= 0 && nx < cols && ny >= 0 && ny < rows) list.push(ny * cols + nx);
-                    }
+                for (const [dx, dy] of stepsOf(y, hex)) {
+                    const nx = torus ? (x + dx + cols) % cols : x + dx;
+                    const ny = torus ? (y + dy + rows) % rows : y + dy;
+                    if (nx >= 0 && nx < cols && ny >= 0 && ny < rows) list.push(ny * cols + nx);
                 }
                 table.push(list);
             }
@@ -87,10 +95,10 @@ export function randomCell(level, seed) {
 }
 
 // 地雷の置き方（マスごとの地雷の数）。start とそのまわりには置かない。layout が同じなら、同じ置き方
-export function makeMines(level, layout, start, { torus = false, multi = false } = {}) {
+export function makeMines(level, layout, start, { torus = false, multi = false, hex = false } = {}) {
     const { cols, rows } = LEVELS[normalizeLevel(level)];
     const mines = totalMines(level, multi);
-    const nb = neighborsOf(cols, rows, torus);
+    const nb = neighborsOf(cols, rows, torus, hex);
     const safe = new Set([start, ...nb[start]]);
     const pool = [];
     for (let i = 0; i < cols * rows; i++) if (!safe.has(i)) pool.push(i);
@@ -108,14 +116,14 @@ export function makeMines(level, layout, start, { torus = false, multi = false }
 }
 
 // 地雷の置き方から、各マスのとなりの地雷の数
-export function countNumbers(cols, rows, mines, torus = false) {
-    const nb = neighborsOf(cols, rows, torus);
+export function countNumbers(cols, rows, mines, torus = false, hex = false) {
+    const nb = neighborsOf(cols, rows, torus, hex);
     return mines.map((_, i) => nb[i].reduce((sum, j) => sum + mines[j], 0));
 }
 
 // 数字が 0 のマスをたどって開く。開いたマスの番号を返す（旗の付いたマスは開かない）
 function flood(game, from, out) {
-    const nb = neighborsOf(game.cols, game.rows, game.torus);
+    const nb = neighborsOf(game.cols, game.rows, game.torus, game.hex);
     const stack = [from];
     while (stack.length) {
         const i = stack.pop();
@@ -131,7 +139,7 @@ function flood(game, from, out) {
 function placeMines(game, layout, start) {
     game.start = start;
     game.mines = makeMines(game.level, layout, start, game);
-    game.numbers = countNumbers(game.cols, game.rows, game.mines, game.torus);
+    game.numbers = countNumbers(game.cols, game.rows, game.mines, game.torus, game.hex);
     game.safeTotal = game.mines.filter(m => !m).length;
     game.status = 'playing';
 }
@@ -140,7 +148,7 @@ function placeMines(game, layout, start) {
  * 新しい局面。start を渡すと、そのマスを開けた状態で始まる（layout は地雷の置き方のシード。省くと seed）
  * start を渡さなければ、最初の open で地雷を置く（status は 'ready'）
  */
-export function createGame({ seed, level = 'beginner', start = null, layout = null, torus = false, multi = false }) {
+export function createGame({ seed, level = 'beginner', start = null, layout = null, torus = false, multi = false, hex = false }) {
     const id = normalizeLevel(level);
     const { cols, rows } = LEVELS[id];
     const mines = totalMines(id, multi);
@@ -151,7 +159,8 @@ export function createGame({ seed, level = 'beginner', start = null, layout = nu
         cols,
         rows,
         mineCount: mines,
-        torus: Boolean(torus),
+        torus: Boolean(torus) && !hex,
+        hex: Boolean(hex),
         multi: Boolean(multi),
         safeTotal: cells - mines, // 地雷でないマスの数（multi は、地雷を置くときに決まる）
         fixedStart: start, // 作るときに渡した start（ふつうのゲームは null）
@@ -204,7 +213,7 @@ export function commandError(game, command) {
             return null;
         case 'chord': {
             if (!game.opened[i] || !game.numbers[i]) return '数字のマスではありません';
-            const around = neighborsOf(game.cols, game.rows, game.torus)[i];
+            const around = neighborsOf(game.cols, game.rows, game.torus, game.hex)[i];
             if (around.reduce((sum, j) => sum + flagValue(game.marks[j]), 0) !== game.numbers[i]) return '旗の数が数字と合いません';
             if (!around.some(j => !game.opened[j] && !isFlag(game.marks[j]))) return '開くマスがありません';
             return null;
@@ -238,7 +247,7 @@ export function applyCommand(game, command) {
         if (game.mines === null) placeMines(game, command.layout ?? game.seed, i);
         const targets = command.type === 'open'
             ? [i]
-            : neighborsOf(game.cols, game.rows, game.torus)[i].filter(j => !game.opened[j] && !isFlag(game.marks[j]));
+            : neighborsOf(game.cols, game.rows, game.torus, game.hex)[i].filter(j => !game.opened[j] && !isFlag(game.marks[j]));
         const cells = [];
         for (const target of targets) {
             if (game.opened[target]) continue;
@@ -262,8 +271,8 @@ export function applyCommand(game, command) {
 }
 
 // 記録（seed・level・start（作るときに渡したもの）・layout・commands）から局面を再現する。正しくない操作があれば投げる
-export function replay({ seed, level, start = null, layout = null, torus = false, multi = false, commands }) {
-    const game = createGame({ seed, level, start, layout, torus, multi });
+export function replay({ seed, level, start = null, layout = null, torus = false, multi = false, hex = false, commands }) {
+    const game = createGame({ seed, level, start, layout, torus, multi, hex });
     for (const command of commands) {
         const result = applyCommand(game, command);
         if (!result.ok) throw new Error(`記録の操作が通りません：${result.error}`);
@@ -274,7 +283,7 @@ export function replay({ seed, level, start = null, layout = null, torus = false
 // 最後の操作を戻した局面（戻す操作がなければ null）
 export function undo(game) {
     if (!game.commands.length) return null;
-    return replay({ seed: game.seed, level: game.level, start: game.fixedStart, layout: game.layout, torus: game.torus, multi: game.multi, commands: game.commands.slice(0, -1) });
+    return replay({ seed: game.seed, level: game.level, start: game.fixedStart, layout: game.layout, torus: game.torus, multi: game.multi, hex: game.hex, commands: game.commands.slice(0, -1) });
 }
 
 // 旗で数えた地雷の数と、残りの地雷の数（旗を立てすぎると負になる）
