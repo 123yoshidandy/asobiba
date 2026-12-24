@@ -1,4 +1,4 @@
-// packages/sound 0.7.0 からコピーしたファイル。ここでは直さず、packages/sound で直してから同期する
+// packages/sound 0.8.0 からコピーしたファイル。ここでは直さず、packages/sound で直してから同期する
 /**
  * ゲームの BGM と効果音の再生エンジン（packages/sound）
  * 音は Web Audio API でその場で合成する（音声ファイルも鳴らせる）。曲と効果音は、各ゲームのデータ（sound/bgm.js）で書く
@@ -29,6 +29,7 @@
     const VERSION = '0.7.0';
     const LOOKAHEAD_SEC = 0.35;   // BGM は、この先の分まで前もって予約する
     const SCHEDULE_MS = 60;       // 予約を確かめる間隔
+    const TURN_MARK = '● あなたの番｜';   // 別のタブを見ている間に番が来たとき、題名の先頭に付ける
     const UNLOCK_EVENTS = ['pointerdown', 'touchend', 'click', 'keydown'];
     // 入口のページ（あそびば）の設定の「サウンドの初期値」。'off' のとき、まだ自分で切り替えていないゲームを OFF で始める（それ以外は ON）
     const DEFAULT_KEY = 'asobiba.default-sound';
@@ -1831,6 +1832,7 @@
             UNLOCK_EVENTS.forEach(type => document.addEventListener(type, onInput, true));
             // 別のタブを見ている間は、音を止める（戻ったら、続きから鳴らす）
             document.addEventListener('visibilitychange', () => {
+                if (!document.hidden) clearTurnMark();
                 if (!state.context) return;
                 if (document.hidden) safeCall(() => state.context.suspend());
                 else safeCall(() => state.context.resume());
@@ -1934,9 +1936,22 @@
             return state.loading.get(url);
         }
 
+        // 別のタブを見ている間に自分の番が来たら、タブの題名の先頭に印を付ける（音は止めているので、題名で気づけるように）。戻ったら外す
+        function markTurn() {
+            if (typeof document === 'undefined' || !document.hidden) return;
+            const title = document.title ?? '';
+            if (!title.startsWith(TURN_MARK)) document.title = TURN_MARK + title;
+        }
+
+        function clearTurnMark() {
+            const title = document.title ?? '';
+            if (title.startsWith(TURN_MARK)) document.title = title.slice(TURN_MARK.length);
+        }
+
         // 効果音を鳴らす（効果音が OFF のとき・まだ最初の操作がないときは鳴らさない）
         // delay：遅らせる秒数、volume：音量の倍率
         function play(name, { delay = 0, volume = 1 } = {}) {
+            if (name === 'turn') markTurn();
             const context = state.context;
             if (!state.settings.effects || !context || context.state !== 'running') return;
             const definition = ownEffects[name] ?? libraries[COMMON_LIBRARY]?.effects[name];
