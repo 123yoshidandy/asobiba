@@ -2,15 +2,18 @@
  * もちころのロジック。DOM に触れない（サーバーとテストでもそのまま動く）
  *
  * 問題：{ width, height, numbers: [0|1.. …] }（数字のマス。0 は数字なし。左上から行ごと）
- * 状態：{ cells: [0|1|2 …] }（0 未定・1 壁（塗ったマス）・2 島の印（塗らないとわかったマス）。数字のマスは 0 のまま）
- * 入力：{ cells: [マスの番号…], value: 0|1|2 }（押した・なぞったマスをまとめて同じ値にする。数字のマスは受け付けない）
+ * 状態：{ cells: [0|1|2 …] }（0 未定・1 黒（塗ったマス）・2 白の印（塗らないとわかったマス）。数字のマスは 0 のまま）
+ * 入力：{ cells: [マスの番号…], value: 0|1|2, v: INPUT_VERSION }（押した・なぞったマスをまとめて同じ値にする。数字のマスは受け付けない）
  *
- * 決まり：塗らないマス（白）は、たて・よこにつながったかたまり（島）に分かれる。島はすべて長方形（正方形を含む）で、
- * 数字を1つだけ含み、数字はその島のマスの数に等しい。塗ったマス（壁）はすべてたて・よこにつながり、2×2 にかたまらない。
+ * 決まり（ニコリの公式と同じ）：
+ *   塗らないマス（白）の、たて・よこのつながり（モチ）は、すべて長方形（正方形を含む）。モチに入る数字は0個か1個で、数字はそのモチのマスの数。
+ *   すべてのモチは、角（頂点）を通じてひとつながり。黒は 2×2 にかたまらない。黒のつながりは問わない
  *
- * 解き方の考え方：島は長方形なので、数字ごとに「その数字を含む長方形の置き方」（候補）の一覧が決まる。
- * 答えは、数字ごとに候補を1つずつ選び、島どうしがぶつかったり（重なる・辺で接する）せず、残りの壁がつながって 2×2 にならない組。
- * 理屈は、候補を減らす決まりの積み重ね（shape → near → square → link。さらに仮に置いて矛盾を探す trial）
+ * 解き方の考え方：モチが長方形であることは、「どの 2×2 にも、白がちょうど3つにならない」ことと同じ。
+ * モチどうしは辺で接しないので、角でのつながりは、白を8方向にたどって全部に届くことと同じ。
+ * 理屈は、弱い順に
+ *   number（数字ごとの長方形の置き方に共通するマス）・box（白は長方形に閉じる）→ square（黒を 2×2 にしない）→ link（角でつながる）→ trial（仮に置いて行き詰まる）
+ * どれも正しい推論なので、理屈で最後まで解ければ解は1つ。数字のないモチがあっても使える
  */
 
 import { createRandom, randomInt } from '../../random.js';
@@ -20,20 +23,22 @@ export const EMPTY = 0;
 export const WALL = 1;
 export const DOT = 2;
 
-// 難しさごとの大きさ・島の大きさの上限（maxArea）・必要な理屈の強さの範囲（neededLevel の minLevel〜maxLevel）。
-// 理屈の強さ：1 shape・near（置き方を、数字ひとつずつと、となりあう島とのぶつかりで絞る）／2 square（2×2 の壁にならない）／3 link（壁がつながる）／4 trial（仮に置いて矛盾を探す）
-// pool：前もって作って確かめた組（pool.js）から選ぶ（その場で作ると 200ms を超えることがあるため。scripts/build-pool.mjs）
+// 入力の版。前の版（黒がつながる決まり）の遊びかけは、シードから作り直すと別の問題になり、操作の列が合わない。
+// 版のない入力を受け付けないことで、その記録の再生を失敗させ、「続きから」で開かせない（問題の作り方や組を変えたら上げる）
+export const INPUT_VERSION = 2;
+
+// 難しさごとの大きさ・モチの大きさの上限（maxArea）・数字のないモチの数（minBlank〜maxBlank）・必要な理屈の強さの範囲（neededLevel の minLevel〜maxLevel）。
+// 理屈の強さ：1 number・box／2 square／3 link／4 trial
+// pool：前もって作って確かめた組（pool.js）から選ぶ（その場で作ると時間がばらつくため。scripts/build-pool.mjs）
 export const SPECS = {
-    easy: { size: 5, maxArea: 6, minLevel: 0, maxLevel: 2 },
-    normal: { size: 7, maxArea: 9, minLevel: 2, maxLevel: 3 },
-    hard: { size: 9, maxArea: 12, minLevel: 3, maxLevel: 4, pool: true }
+    easy: { size: 5, maxArea: 6, minBlank: 0, maxBlank: 1, minLevel: 1, maxLevel: 2 },
+    normal: { size: 7, maxArea: 9, minBlank: 0, maxBlank: 2, minLevel: 3, maxLevel: 3 },
+    hard: { size: 9, maxArea: 12, minBlank: 1, maxBlank: 4, minLevel: 3, maxLevel: 4, pool: true }
 };
 
-// 解き方の盤の値：0 白・1 黒（isSolution と答えの盤）
+// 答えの盤の値（isSolution・countSolutions）：0 白・1 黒
 const WHITE_CELL = 0;
 const BLACK_CELL = 1;
-
-export const RULES = ['shape', 'near', 'square', 'link'];
 
 // ---------- 盤の形 ----------
 
@@ -77,6 +82,24 @@ export function validPuzzle(puzzle) {
         && puzzle.numbers.every(n => Number.isInteger(n) && n >= 0 && n <= puzzle.width * puzzle.height);
 }
 
+// 8方向のとなり（モチの角のつながりをたどる）
+const aroundCache = new Map();
+export function aroundOf(width, height) {
+    const key = `${width}x${height}`;
+    if (!aroundCache.has(key)) {
+        aroundCache.set(key, Array.from({ length: width * height }, (_, i) => {
+            const r = Math.floor(i / width);
+            const c = i % width;
+            const list = [];
+            for (let y = Math.max(0, r - 1); y <= Math.min(height - 1, r + 1); y++) {
+                for (let x = Math.max(0, c - 1); x <= Math.min(width - 1, c + 1); x++) if (y !== r || x !== c) list.push(y * width + x);
+            }
+            return list;
+        }));
+    }
+    return aroundCache.get(key);
+}
+
 // 値が同じマスのつながり（member で選んだマス）。{ cells, numbers（数字のマス）, open（となりの選ばれていないマスの数）}
 export function groupsOf(puzzle, member) {
     const { width, height, numbers } = puzzle;
@@ -104,22 +127,29 @@ export function groupsOf(puzzle, member) {
     return list;
 }
 
-// 長方形か（かたまりの外接する長方形の面積と、マスの数が同じ）
-export function isRectangle(width, cells) {
-    let r0 = Infinity; let r1 = -1; let c0 = Infinity; let c1 = -1;
-    for (const cell of cells) {
-        const r = Math.floor(cell / width);
-        const c = cell % width;
-        if (r < r0) r0 = r;
-        if (r > r1) r1 = r;
-        if (c < c0) c0 = c;
-        if (c > c1) c1 = c;
+// member のマスを8方向にたどったかたまりの一覧（マスの番号の配列）
+export function cornerGroups(width, height, member) {
+    const around = aroundOf(width, height);
+    const seen = new Uint8Array(width * height);
+    const list = [];
+    for (let start = 0; start < seen.length; start++) {
+        if (seen[start] || !member(start)) continue;
+        const cells = [start];
+        seen[start] = 1;
+        for (let k = 0; k < cells.length; k++) {
+            for (const next of around[cells[k]]) {
+                if (seen[next] || !member(next)) continue;
+                seen[next] = 1;
+                cells.push(next);
+            }
+        }
+        list.push(cells);
     }
-    return (r1 - r0 + 1) * (c1 - c0 + 1) === cells.length;
+    return list;
 }
 
-// 外接する長方形の面積
-export function boundingArea(width, cells) {
+// 外接する長方形
+export function boundsOf(width, cells) {
     let r0 = Infinity; let r1 = -1; let c0 = Infinity; let c1 = -1;
     for (const cell of cells) {
         const r = Math.floor(cell / width);
@@ -129,7 +159,18 @@ export function boundingArea(width, cells) {
         if (c < c0) c0 = c;
         if (c > c1) c1 = c;
     }
-    return (r1 - r0 + 1) * (c1 - c0 + 1);
+    return { r0, c0, r1, c1 };
+}
+
+export function cellsOfBounds(width, { r0, c0, r1, c1 }) {
+    const cells = [];
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) cells.push(r * width + c);
+    return cells;
+}
+
+export function isRectangle(width, cells) {
+    const { r0, c0, r1, c1 } = boundsOf(width, cells);
+    return (r1 - r0 + 1) * (c1 - c0 + 1) === cells.length;
 }
 
 // 答えの盤（0 白・1 黒）が決まりをすべて満たすか
@@ -139,405 +180,419 @@ export function isSolution(puzzle, grid) {
     if (numbers.some((n, i) => n && grid[i] !== WHITE_CELL)) return false;
     for (const square of squaresOf(width, height)) if (square.every(c => grid[c] === BLACK_CELL)) return false;
     for (const group of groupsOf(puzzle, c => grid[c] === WHITE_CELL)) {
-        if (group.numbers.length !== 1 || numbers[group.numbers[0]] !== group.cells.length || !isRectangle(width, group.cells)) return false;
+        if (!isRectangle(width, group.cells) || group.numbers.length > 1) return false;
+        if (group.numbers.length && numbers[group.numbers[0]] !== group.cells.length) return false;
     }
-    return groupsOf(puzzle, c => grid[c] === BLACK_CELL).length <= 1;
+    return cornerGroups(width, height, c => grid[c] === WHITE_CELL).length <= 1;
 }
 
-// ---------- 長方形の候補 ----------
+// ---------- 数字ごとの長方形の置き方 ----------
 
-export const cluesOf = (puzzle) => {
-    const list = [];
-    puzzle.numbers.forEach((n, cell) => { if (n) list.push({ cell, n }); });
-    return list;
-};
-
-// 2つの長方形が置けないか（重なる・辺で接する。角だけで接するのは置ける）
-export function conflicts(a, b) {
-    const gapR = Math.max(a.r0, b.r0) - Math.min(a.r1, b.r1) - 1;
-    const gapC = Math.max(a.c0, b.c0) - Math.min(a.c1, b.c1) - 1;
-    return gapR <= 0 && gapC <= 0 && !(gapR === 0 && gapC === 0);
+// 長方形と、その辺のとなりのマス（border。モチになるなら、ここは黒）
+function makeRect(width, height, r0, c0, r1, c1) {
+    const border = [];
+    for (let c = c0; c <= c1; c++) {
+        if (r0 > 0) border.push((r0 - 1) * width + c);
+        if (r1 < height - 1) border.push((r1 + 1) * width + c);
+    }
+    for (let r = r0; r <= r1; r++) {
+        if (c0 > 0) border.push(r * width + c0 - 1);
+        if (c1 < width - 1) border.push(r * width + c1 + 1);
+    }
+    return { cells: cellsOfBounds(width, { r0, c0, r1, c1 }), border };
 }
 
-function makeRect(width, r0, c0, r1, c1) {
-    const cells = [];
-    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) cells.push(r * width + c);
-    return { r0, c0, r1, c1, cells };
-}
-
-// 数字ごとの候補（数字のマスを含み、ほかの数字を含まず、ほかの数字のマスと辺で接しない長方形）
-export function candidatesOf(puzzle) {
+// 数字ごとの { cell, n, rects }（数字のマスを含み、ほかの数字を含まず、ほかの数字と辺で接しない長方形）
+export function cluesOf(puzzle) {
     const { width, height, numbers } = puzzle;
-    const clues = cluesOf(puzzle);
-    return clues.map(({ cell, n }, index) => {
+    const clues = [];
+    numbers.forEach((n, cell) => {
+        if (!n) return;
         const row = Math.floor(cell / width);
         const col = cell % width;
-        const list = [];
-        for (let h = 1; h <= n; h++) {
-            if (n % h) continue;
+        const rects = [];
+        for (let h = 1; h <= Math.min(n, height); h++) {
             const w = n / h;
-            if (w > width || h > height) continue;
+            if (n % h || w > width) continue;
             for (let r0 = Math.max(0, row - h + 1); r0 <= Math.min(row, height - h); r0++) {
                 for (let c0 = Math.max(0, col - w + 1); c0 <= Math.min(col, width - w); c0++) {
-                    const r1 = r0 + h - 1;
-                    const c1 = c0 + w - 1;
-                    let ok = true;
-                    for (let r = r0 - 1; r <= r1 + 1 && ok; r++) {
-                        for (let c = c0 - 1; c <= c1 + 1 && ok; c++) {
-                            if (r < 0 || c < 0 || r >= height || c >= width || (r === row && c === col)) continue;
-                            const corner = (r < r0 || r > r1) && (c < c0 || c > c1);
-                            if (!corner && numbers[r * width + c]) ok = false;
-                        }
-                    }
-                    if (ok) list.push({ ...makeRect(width, r0, c0, r1, c1), clue: index });
+                    const rect = makeRect(width, height, r0, c0, r0 + h - 1, c0 + w - 1);
+                    if (rect.cells.every(c => c === cell || !numbers[c]) && rect.border.every(c => !numbers[c])) rects.push(rect);
                 }
             }
         }
-        return list;
+        clues.push({ cell, n, rects });
     });
+    return clues;
+}
+
+const rectFits = (rect, board) => rect.cells.every(c => board[c] !== WALL) && rect.border.every(c => board[c] !== DOT);
+
+// 置き方すべてに共通する、中のマス（white）と、外のとなりのマス（black）
+function commonCells(rects) {
+    const inside = new Set(rects[0].cells);
+    const outside = new Set(rects[0].border);
+    for (let i = 1; i < rects.length && (inside.size || outside.size); i++) {
+        const cells = new Set(rects[i].cells);
+        const border = new Set(rects[i].border);
+        inside.forEach(c => { if (!cells.has(c)) inside.delete(c); });
+        outside.forEach(c => { if (!border.has(c)) outside.delete(c); });
+    }
+    return { white: [...inside], black: [...outside] };
+}
+
+// ---------- 理屈をまとめて当てる（問題作り・解の数え上げ・仮置き） ----------
+
+// 印（状態の cells。なければ空）から、盤（0 未定・1 黒・2 白。数字のマスは白）と、置き方の一覧を作る
+export function startBoard(puzzle, marks = null) {
+    const board = Uint8Array.from(puzzle.numbers, (n, i) => (n ? DOT : marks?.[i] ?? EMPTY));
+    return { width: puzzle.width, height: puzzle.height, board, clues: cluesOf(puzzle) };
+}
+const copyOf = (work) => ({ ...work, board: work.board.slice(), clues: work.clues.map(clue => ({ ...clue })) });
+
+// 角のつながり：白（数字と印）を全部つなぐのに外せない未定のマスと、白から届かない未定のマス。{ need, cut } か、つながらない白 { lost }
+function linkFacts({ width, height, board }) {
+    const around = aroundOf(width, height);
+    const root = board.indexOf(DOT);
+    if (root < 0) return { need: [], cut: [] };
+    let whites = 0;
+    for (const v of board) if (v === DOT) whites++;
+    const order = new Int16Array(board.length);
+    const low = new Int16Array(board.length);
+    const need = [];
+    let clock = 0;
+    // 深さ優先でたどり、そのマスを外すと向こう側の白が切り離される所を探す。向こう側の白の数を返す
+    const visit = (cell, parent) => {
+        order[cell] = low[cell] = ++clock;
+        let count = board[cell] === DOT ? 1 : 0;
+        let needed = false;
+        for (const next of around[cell]) {
+            if (next === parent || board[next] === WALL) continue;
+            if (order[next]) { low[cell] = Math.min(low[cell], order[next]); continue; }
+            const below = visit(next, cell);
+            count += below;
+            low[cell] = Math.min(low[cell], low[next]);
+            if (below && low[next] >= order[cell]) needed = true;
+        }
+        if (needed && board[cell] === EMPTY) need.push(cell);
+        return count;
+    };
+    const reached = visit(root, -1);
+    const missed = [];
+    board.forEach((v, cell) => { if (!order[cell] && v !== WALL) missed.push(cell); });
+    if (reached < whites) return { lost: missed.filter(cell => board[cell] === DOT) };
+    return { need, cut: missed };
+}
+
+// 変わらなくなるまで当てる。行き詰まったら { kind, cells }（kind は理屈の名前、cells は行き詰まった所）、そうでなければ null
+// work.board と work.clues の置き方を書き換える。level は使う理屈の強さ（1〜3）
+export function propagate(work, level = 3) {
+    const { width, height, board, clues } = work;
+    const squares = squaresOf(width, height);
+    let changed = true;
+    const set = (cell, value) => { if (board[cell] === EMPTY) { board[cell] = value; changed = true; } };
+    while (changed) {
+        changed = false;
+        for (const clue of clues) {
+            const rects = clue.rects.filter(rect => rectFits(rect, board));
+            if (!rects.length) return { kind: 'number', cells: [clue.cell] };
+            clue.rects = rects;
+            const { white, black } = commonCells(rects);
+            white.forEach(cell => set(cell, DOT));
+            black.forEach(cell => set(cell, WALL));
+        }
+        for (const square of squares) {
+            let white = 0; let black = 0; let open = -1;
+            for (const cell of square) {
+                if (board[cell] === DOT) white++;
+                else if (board[cell] === WALL) black++;
+                else open = cell;
+            }
+            if (black === 4) return { kind: 'square', cells: square };
+            if (white === 3 && black) return { kind: 'box', cells: square };
+            if (white === 3 && open >= 0) set(open, DOT);
+            else if (white === 2 && black === 1) set(open, WALL);
+            else if (level >= 2 && black === 3 && open >= 0) set(open, DOT);
+        }
+        if (changed || level < 3) continue;
+        const { need, cut, lost } = linkFacts(work);
+        if (lost) return { kind: 'link', cells: lost };
+        need.forEach(cell => set(cell, DOT));
+        cut.forEach(cell => set(cell, WALL));
+    }
+    return null;
+}
+
+const isFull = (work) => !work.board.includes(EMPTY);
+const gridOf = (work) => Array.from(work.board, v => (v === WALL ? BLACK_CELL : WHITE_CELL));
+
+// 未定のマスを1つずつ仮に置き、行き詰まれば逆に決める。決まったら true
+function trialPass(work) {
+    let found = false;
+    for (let cell = 0; cell < work.board.length; cell++) {
+        for (const value of [WALL, DOT]) {
+            if (work.board[cell] !== EMPTY) break;
+            const trial = copyOf(work);
+            trial.board[cell] = value;
+            if (!propagate(trial)) continue;
+            work.board[cell] = value === WALL ? DOT : WALL;
+            if (propagate(work)) return false;
+            found = true;
+        }
+    }
+    return found;
+}
+
+// 理屈だけで解く（level は 1〜4。4 は仮置きも使う）。解けたら答えの盤、解けなければ null
+export function logicSolve(puzzle, level = 4) {
+    const work = startBoard(puzzle);
+    if (propagate(work, Math.min(level, 3))) return null;
+    while (!isFull(work)) if (level < 4 || !trialPass(work)) return null;
+    const grid = gridOf(work);
+    return isSolution(puzzle, grid) ? grid : null;
+}
+
+// 必要な理屈の強さ（1〜4。解けなければ -1）
+export function neededLevel(puzzle) {
+    for (const level of [1, 2, 3, 4]) if (logicSolve(puzzle, level)) return level;
+    return -1;
 }
 
 // ---------- 数え上げ（解の数） ----------
 
 // 解を limit 個まで探す。{ count, grid（1つ目の解）, grids（見つけた解すべて）}
 export function countSolutions(puzzle, limit = 2) {
-    const result = { count: 0, grid: null, grids: [] };
-    if (!validPuzzle(puzzle)) return result;
-    const { width, height, numbers } = puzzle;
-    const total = numbers.length;
-    const squares = squaresOf(width, height);
-    const clueCount = numbers.reduce((s, n) => s + (n ? 1 : 0), 0);
-    if (!clueCount) {
-        // 数字がなければ、全部が黒（2×2 があれば解なし）
-        const grid = new Array(total).fill(BLACK_CELL);
-        if (isSolution(puzzle, grid)) { result.count = 1; result.grid = grid; result.grids.push(grid); }
-        return result;
-    }
-    const start = candidatesOf(puzzle);
-    if (start.some(list => !list.length)) return result;
-    const chosen = new Array(clueCount).fill(null);
-
-    const covered = new Uint16Array(total);
-    const blocked = (domains) => {
-        covered.fill(0);
-        for (const list of domains) for (const rect of list) for (const cell of rect.cells) covered[cell]++;
-        return squares.some(sq => !covered[sq[0]] && !covered[sq[1]] && !covered[sq[2]] && !covered[sq[3]]);
-    };
-
-    const finish = () => {
-        const grid = new Array(total).fill(BLACK_CELL);
-        for (const rect of chosen) for (const cell of rect.cells) grid[cell] = WHITE_CELL;
-        if (!isSolution(puzzle, grid)) return;
-        result.count++;
-        result.grids.push(grid);
-        if (!result.grid) result.grid = grid;
-    };
-
-    const dfs = (domains, assigned) => {
-        if (result.count >= limit) return;
-        if (blocked(domains)) return;
-        let pick = -1;
-        for (let i = 0; i < domains.length; i++) {
-            if (assigned[i]) continue;
-            if (pick < 0 || domains[i].length < domains[pick].length) pick = i;
+    const grids = [];
+    const search = (work) => {
+        if (propagate(work)) return;
+        if (isFull(work)) {
+            const grid = gridOf(work);
+            if (isSolution(puzzle, grid)) grids.push(grid);
+            return;
         }
-        if (pick < 0) { finish(); return; }
-        for (const rect of domains[pick]) {
-            const next = domains.map((list, i) => (i === pick ? [rect] : assigned[i] ? list : list.filter(other => !conflicts(rect, other))));
-            if (next.some(list => !list.length)) continue;
-            const nextAssigned = assigned.slice();
-            nextAssigned[pick] = true;
-            chosen[pick] = rect;
-            dfs(next, nextAssigned);
-            if (result.count >= limit) return;
-        }
-    };
-    dfs(start, new Array(clueCount).fill(false));
-    return result;
-}
-
-// ---------- 理屈（候補を減らす決まり） ----------
-
-// 候補の一覧（数字ごと）の組。marks（状態の cells）があれば、印と合わない候補を先に除く
-export function startDomains(puzzle, marks = null) {
-    let domains = candidatesOf(puzzle);
-    if (marks) {
-        const { width, height } = puzzle;
-        const nb = neighborsOf(width, height);
-        domains = domains.map(list => list.filter(rect => {
-            const inside = new Set(rect.cells);
-            for (const cell of rect.cells) {
-                if (marks[cell] === WALL) return false;
-                // 外の「島の印」のマスは、この島と辺で接してはいけない（接すると同じ島になる）
-                for (const next of nb[cell]) if (!inside.has(next) && marks[next] === DOT) return false;
+        // 置き方の少ない数字があれば、その置き方で分ける。なければ、まわりの決まっている未定のマスを、黒と白で分ける
+        const clue = work.clues.reduce((best, item) => (item.rects.length > 1 && (!best || item.rects.length < best.rects.length) ? item : best), null);
+        if (clue) {
+            for (const rect of clue.rects) {
+                const next = copyOf(work);
+                rect.cells.forEach(cell => { next.board[cell] = DOT; });
+                rect.border.forEach(cell => { next.board[cell] = WALL; });
+                search(next);
+                if (grids.length >= limit) return;
             }
-            return true;
-        }));
-    }
-    return domains;
-}
-
-// 決まるマス：{ white（どの置き方でも島のマス）, black（どの数字の島にも入れないマス） }
-export function factsOf(puzzle, domains) {
-    const total = puzzle.numbers.length;
-    const count = new Uint16Array(total);
-    const white = new Uint8Array(total);
-    for (const list of domains) {
-        if (!list.length) continue;
-        const inAll = new Uint16Array(total);
-        for (const rect of list) for (const cell of rect.cells) { count[cell]++; inAll[cell]++; }
-        for (let cell = 0; cell < total; cell++) if (inAll[cell] === list.length) white[cell] = 1;
-    }
-    const black = [];
-    const whites = [];
-    for (let cell = 0; cell < total; cell++) {
-        if (white[cell]) whites.push(cell);
-        else if (!count[cell]) black.push(cell);
-    }
-    return { white: whites, black };
-}
-
-// 決まりを、変わらなくなるまで当てる。矛盾したら false。domains は書き換える
-// level 1：となりあう島とぶつからない置き方だけを残す（near）／2：2×2 の壁にならない置き方だけを残す（square）／3：壁がつながる置き方だけを残す（link）
-export function propagate(puzzle, domains, level = 3) {
-    const { width, height } = puzzle;
-    const squares = squaresOf(width, height);
-    const total = puzzle.numbers.length;
-    const nb = neighborsOf(width, height);
-    let changed = true;
-    while (changed) {
-        changed = false;
-        if (domains.some(list => !list.length)) return false;
-        if (level >= 1) {
-            for (let i = 0; i < domains.length; i++) {
-                const kept = domains[i].filter(rect => domains.every((other, j) => j === i || other.some(o => !conflicts(rect, o))));
-                if (kept.length !== domains[i].length) { domains[i] = kept; changed = true; }
-                if (!kept.length) return false;
-            }
+            return;
         }
-        if (level >= 2) {
-            for (const sq of squares) {
-                const owners = [];
-                domains.forEach((list, i) => { if (list.some(rect => sq.some(c => rect.cells.includes(c)))) owners.push(i); });
-                if (!owners.length) return false;
-                if (owners.length === 1) {
-                    const i = owners[0];
-                    const kept = domains[i].filter(rect => sq.some(c => rect.cells.includes(c)));
-                    if (kept.length !== domains[i].length) { domains[i] = kept; changed = true; }
-                }
-            }
-        }
-        if (level >= 3) {
-            const facts = factsOf(puzzle, domains);
-            const sure = new Uint8Array(total);
-            facts.white.forEach(c => { sure[c] = 1; });
-            for (let i = 0; i < domains.length; i++) {
-                if (domains[i].length < 2) continue;
-                const kept = domains[i].filter(rect => {
-                    // この置き方にすると、どの数字の島にも入れないマスが、白と決まったマスにじゃまされず1つにつながるか
-                    const blocked = sure.slice();
-                    rect.cells.forEach(c => { blocked[c] = 1; });
-                    const need = facts.black;
-                    if (need.length < 2) return true;
-                    const seen = new Uint8Array(total);
-                    const stack = [need[0]];
-                    seen[need[0]] = 1;
-                    let reached = 1;
-                    while (stack.length) {
-                        const cell = stack.pop();
-                        for (const next of nb[cell]) {
-                            if (seen[next] || blocked[next]) continue;
-                            seen[next] = 1;
-                            if (facts.black.includes(next)) reached++;
-                            stack.push(next);
-                        }
-                    }
-                    return reached === need.length;
-                });
-                if (kept.length !== domains[i].length) { domains[i] = kept; changed = true; }
-                if (!kept.length) return false;
-            }
-        }
-    }
-    if (domains.every(list => list.length === 1)) return isSolution(puzzle, gridOfDomains(puzzle, domains));
-    return true;
-}
-
-export function gridOfDomains(puzzle, domains) {
-    const grid = new Array(puzzle.numbers.length).fill(BLACK_CELL);
-    for (const list of domains) if (list.length === 1) for (const cell of list[0].cells) grid[cell] = WHITE_CELL;
-    return grid;
-}
-
-const copyDomains = (domains) => domains.map(list => list.slice());
-
-// 仮に1つの置き方にして、決まりで矛盾したら、その置き方を除く。除いた数を返す（矛盾した置き方の数）
-export function trialPass(puzzle, domains) {
-    let removed = 0;
-    for (let i = 0; i < domains.length; i++) {
-        if (domains[i].length < 2) continue;
-        const kept = domains[i].filter(rect => {
-            const trial = copyDomains(domains);
-            trial[i] = [rect];
-            return propagate(puzzle, trial, 3);
+        const around = aroundOf(work.width, work.height);
+        let target = -1;
+        let most = -1;
+        work.board.forEach((v, cell) => {
+            if (v !== EMPTY) return;
+            const known = around[cell].filter(next => work.board[next] !== EMPTY).length;
+            if (known > most) { most = known; target = cell; }
         });
-        if (kept.length !== domains[i].length) {
-            removed += domains[i].length - kept.length;
-            domains[i] = kept;
-            if (!propagate(puzzle, domains, 3)) return removed;
+        for (const value of [WALL, DOT]) {
+            const next = copyOf(work);
+            next.board[target] = value;
+            search(next);
+            if (grids.length >= limit) return;
         }
-    }
-    return removed;
-}
-
-// 理屈だけで解く。{ solved, grid, trials（仮置きで置き方を除いた回数）, level }
-export function logicSolve(puzzle, { level = 3, trial = false, marks = null } = {}) {
-    const domains = startDomains(puzzle, marks);
-    let trials = 0;
-    let usedLevel = 0;
-    for (;;) {
-        if (!propagate(puzzle, domains, level)) return { solved: false, grid: null, trials, level: usedLevel };
-        if (domains.every(list => list.length === 1)) return { solved: true, grid: gridOfDomains(puzzle, domains), trials, level: usedLevel };
-        if (!trial) {
-            return { solved: false, grid: null, trials, level: usedLevel };
-        }
-        const removed = trialPass(puzzle, domains);
-        if (!removed) return { solved: false, grid: null, trials, level: usedLevel };
-        trials += removed;
-    }
-}
-
-// 必要な理屈の強さ（0 は shape だけ・1 near・2 square・3 link・4 仮置き。解けなければ -1）
-export function neededLevel(puzzle) {
-    for (const level of [0, 1, 2, 3]) {
-        if (logicSolve(puzzle, { level }).solved) return level;
-    }
-    return logicSolve(puzzle, { level: 3, trial: true }).solved ? 4 : -1;
-}
-
-// 次に決まるマス。marks（状態の cells）と今の決まりから、まだ印のないマスを理屈の弱い順に探す。{ rule, value, cells }（なければ null）
-export function deduce(puzzle, marks, { trial = true } = {}) {
-    const newFacts = (facts) => {
-        const white = facts.white.filter(c => !puzzle.numbers[c] && marks[c] !== DOT);
-        const black = facts.black.filter(c => marks[c] !== WALL);
-        return { white, black };
     };
-    for (let level = 0; level <= 3; level++) {
-        const domains = startDomains(puzzle, marks);
-        if (!propagate(puzzle, domains, level)) continue;
-        const { white, black } = newFacts(factsOf(puzzle, domains));
-        if (black.length) return { rule: RULES[level], value: WALL, cells: black };
-        if (white.length) return { rule: RULES[level], value: DOT, cells: white };
+    if (validPuzzle(puzzle)) search(startBoard(puzzle));
+    return { count: grids.length, grid: grids[0] ?? null, grids };
+}
+
+// ---------- 次に決まるマスと、その理由（ヒント） ----------
+
+// 1つの理屈で決まるまだ印のないマスを、弱い理屈から順に探す。なければ null
+// { rule, reason（文の種類）, value, cells（決まるマス）, basis（理由のマス）, n（数字の理屈のとき）, dead・chain（trial のとき：行き詰まる理屈と、そこまでに決まるマスの数） }
+// 当てる理屈は propagate・trialPass と同じなので、理屈で解ける問題は、これを続けるだけで解ける
+export function deduce(puzzle, marks, { trial = true } = {}) {
+    const work = startBoard(puzzle, marks);
+    const { width, height, board, clues } = work;
+    const open = (cells) => cells.filter(cell => board[cell] === EMPTY);
+
+    // number：数字ごとの置き方
+    for (const clue of clues) {
+        clue.rects = clue.rects.filter(rect => rectFits(rect, board));
+        if (!clue.rects.length) return null; // まちがった印がある
+        const common = commonCells(clue.rects);
+        const white = open(common.white);
+        const black = open(common.black);
+        const base = { rule: 'number', n: clue.n, basis: [clue.cell] };
+        const only = clue.rects.length === 1;
+        if (white.length) return { ...base, reason: only ? 'numberOnly' : 'numberAll', value: DOT, cells: white };
+        if (black.length) return { ...base, reason: only ? 'numberClosed' : 'numberSide', value: WALL, cells: black, basis: only ? clue.rects[0].cells : [clue.cell] };
+    }
+
+    // box：白のかたまりは長方形に閉じる
+    const nb = neighborsOf(width, height);
+    const groups = groupsOf(puzzle, c => board[c] === DOT);
+    for (const group of groups) {
+        const cells = open(cellsOfBounds(width, boundsOf(width, group.cells)));
+        if (cells.length) return { rule: 'box', reason: 'boxFill', value: DOT, cells, basis: group.cells };
+    }
+    for (const group of groups) {
+        const { r0, c0, r1, c1 } = boundsOf(width, group.cells);
+        const sides = [[r0 - 1, c0, r0 - 1, c1], [r1 + 1, c0, r1 + 1, c1], [r0, c0 - 1, r1, c0 - 1], [r0, c1 + 1, r1, c1 + 1]];
+        for (const [a, b, c, d] of sides) {
+            if (a < 0 || b < 0 || c >= height || d >= width) continue;
+            const side = cellsOfBounds(width, { r0: a, c0: b, r1: c, c1: d });
+            const walls = side.filter(cell => board[cell] === WALL);
+            const cells = open(side);
+            if (walls.length && cells.length) return { rule: 'box', reason: 'boxSide', value: WALL, cells, basis: [...group.cells, ...walls] };
+        }
+    }
+    const squares = squaresOf(width, height);
+    const threeOf = (whites) => {
+        for (const square of squares) {
+            const cells = open(square);
+            if (cells.length !== 1) continue;
+            const known = square.filter(cell => cell !== cells[0]);
+            if (known.filter(cell => board[cell] === DOT).length === whites) return { cells, basis: known };
+        }
+        return null;
+    };
+    const corner = threeOf(2);
+    if (corner) return { rule: 'box', reason: 'boxCorner', value: WALL, ...corner };
+
+    // square：黒を 2×2 にしない
+    const square = threeOf(0);
+    if (square) return { rule: 'square', reason: 'square', value: DOT, ...square };
+
+    // link：モチは角でひとつながり
+    const { need, cut, lost } = linkFacts(work);
+    if (lost) return null;
+    if (need.length) {
+        // 外すと切り離される側のうち、白の少ないほうがいちばん小さいマスを選ぶ（見て分かりやすい順）
+        const options = need.map((cell) => {
+            const parts = cornerGroups(width, height, c => c !== cell && board[c] !== WALL).map(part => part.filter(c => board[c] === DOT)).filter(part => part.length);
+            return { cell, basis: parts.reduce((best, part) => (part.length < best.length ? part : best)) };
+        });
+        const { cell, basis } = options.reduce((best, item) => (item.basis.length < best.basis.length ? item : best));
+        return { rule: 'link', reason: 'linkNeed', value: DOT, cells: [cell], basis };
+    }
+    if (cut.length) {
+        const cells = cornerGroups(width, height, c => cut.includes(c))[0];
+        const basis = [...new Set(cells.flatMap(cell => aroundOf(width, height)[cell]))].filter(cell => board[cell] === WALL);
+        return { rule: 'link', reason: 'linkCut', value: WALL, cells, basis };
     }
     if (!trial) return null;
-    const domains = startDomains(puzzle, marks);
-    if (!propagate(puzzle, domains, 3)) return null;
-    while (trialPass(puzzle, domains)) {
-        if (!propagate(puzzle, domains, 3)) break;
-        const { white, black } = newFacts(factsOf(puzzle, domains));
-        if (black.length) return { rule: 'trial', value: WALL, cells: black };
-        if (white.length) return { rule: 'trial', value: DOT, cells: white };
+
+    // trial：仮に置いて行き詰まるマスのうち、行き詰まるまでがいちばん短いもの
+    const empties = (cells) => cells.reduce((sum, v) => sum + (v === EMPTY ? 1 : 0), 0);
+    const before = empties(board);
+    let best = null;
+    board.forEach((v, cell) => {
+        if (v !== EMPTY) return;
+        for (const value of [WALL, DOT]) {
+            const next = copyOf(work);
+            next.board[cell] = value;
+            const dead = propagate(next);
+            if (!dead) continue;
+            const chain = before - empties(next.board);
+            if (!best || chain < best.chain) best = { rule: 'trial', reason: 'trial', value: value === WALL ? DOT : WALL, cells: [cell], basis: dead.cells.filter(c => c !== cell), dead: dead.kind, chain };
+        }
+    });
+    return best;
+}
+
+// 理屈（ヒント）を続けて解く。{ solved, steps: [deduce の結果…] }
+export function solveBySteps(puzzle, options) {
+    const marks = new Array(puzzle.numbers.length).fill(EMPTY);
+    const steps = [];
+    for (;;) {
+        const step = deduce(puzzle, marks, options);
+        if (!step) break;
+        steps.push(step);
+        step.cells.forEach(cell => { marks[cell] = step.value; });
     }
-    return null;
+    return { solved: marks.every((v, i) => puzzle.numbers[i] || v !== EMPTY), steps };
 }
 
 // ---------- 問題を作る ----------
 
-// 候補の置き方（幅・高さ）を、小さめに偏らせて選ぶ
-function randomRectSize(spec, random) {
-    for (;;) {
-        const w = 1 + Math.floor(Math.pow(random(), 1.4) * Math.min(spec.size, spec.maxArea));
-        const h = 1 + Math.floor(Math.pow(random(), 1.4) * Math.min(spec.size, spec.maxArea));
-        if (w * h <= spec.maxArea && w <= spec.size && h <= spec.size) return [w, h];
-    }
+// 組に入れる問題の、仮置きの回数と、1回に読む長さ（行き詰まるまでに決まるマスの数）の上限（長い読みは、人には解きにくいため）
+export const POOL_LIMITS = { trials: 3, chain: 8 };
+export function isReadable(puzzle) {
+    const { solved, steps } = solveBySteps(puzzle);
+    const trials = steps.filter(step => step.rule === 'trial');
+    return solved && trials.length <= POOL_LIMITS.trials && trials.every(step => step.chain <= POOL_LIMITS.chain);
 }
 
-// 答えの配置：長方形の島を、ぶつからないよう置き、壁がつながり 2×2 にならないようにする（なければ null）
+const rectCache = new Map();
+function allRects(size, maxArea) {
+    const key = `${size}:${maxArea}`;
+    if (!rectCache.has(key)) {
+        const list = [];
+        for (let h = 1; h <= size; h++) for (let w = 1; w <= size && w * h <= maxArea; w++) {
+            for (let r = 0; r + h <= size; r++) for (let c = 0; c + w <= size; c++) {
+                const rect = makeRect(size, size, r, c, r + h - 1, c + w - 1);
+                const corners = [[r - 1, c - 1], [r - 1, c + w], [r + h, c - 1], [r + h, c + w]]
+                    .filter(([y, x]) => y >= 0 && x >= 0 && y < size && x < size).map(([y, x]) => y * size + x);
+                list.push({ ...rect, corners });
+            }
+        }
+        rectCache.set(key, list);
+    }
+    return rectCache.get(key);
+}
+
+// 答えの配置：長方形のモチを1つ置き、角でつながる所へ、2×2 の黒がなくなるまで足していく（長方形ごとのマスの配列。行き詰まったら null）
 export function makeLayout(spec, random) {
-    const size = spec.size;
-    for (let attempt = 0; attempt < 200; attempt++) {
-        const rects = [];
-        const fits = (rect) => rects.every(other => !conflicts(rect, other));
-        for (let k = 0; k < size * size * 3; k++) {
-            const [w, h] = randomRectSize(spec, random);
-            const r0 = randomInt(random, size - h + 1);
-            const c0 = randomInt(random, size - w + 1);
-            const rect = makeRect(size, r0, c0, r0 + h - 1, c0 + w - 1);
-            if (fits(rect)) rects.push(rect);
-        }
-        const white = new Uint8Array(size * size);
-        rects.forEach(rect => rect.cells.forEach(c => { white[c] = 1; }));
-        // 2×2 の黒を、島を足して崩す
-        let ok = true;
-        const squares = squaresOf(size, size);
-        for (let guard = 0; guard < 60 && ok; guard++) {
-            const bad = squares.filter(sq => sq.every(c => !white[c]));
-            if (!bad.length) break;
-            const sq = bad[randomInt(random, bad.length)];
-            const options = [];
-            for (let w = 1; w <= 3; w++) for (let h = 1; h <= 3; h++) {
-                if (w * h > spec.maxArea) continue;
-                for (let r0 = 0; r0 + h <= size; r0++) for (let c0 = 0; c0 + w <= size; c0++) {
-                    const rect = makeRect(size, r0, c0, r0 + h - 1, c0 + w - 1);
-                    if (rect.cells.some(c => sq.includes(c)) && fits(rect)) options.push(rect);
-                }
-            }
-            if (!options.length) { ok = false; break; }
-            const rect = options[randomInt(random, options.length)];
-            rects.push(rect);
-            rect.cells.forEach(c => { white[c] = 1; });
-        }
-        if (!ok || squares.some(sq => sq.every(c => !white[c]))) continue;
-        const pseudo = { width: size, height: size, numbers: new Array(size * size).fill(0) };
-        const blackGroups = groupsOf(pseudo, c => !white[c]);
-        if (blackGroups.length !== 1 || rects.length < spec.minRegions) continue;
-        return rects;
-    }
-    return null;
-}
-
-// 問題を作る：配置の島ごとに数字を1つ置き、解が1つになるまで、数字の位置を動かす（答えと別の解を消す）
-export function buildPuzzle(spec, random, tries = Infinity) {
-    for (let attempt = 0; attempt < tries; attempt++) {
-        const rects = makeLayout({ minRegions: 0, ...spec }, random);
-        if (!rects) continue;
-        const size = spec.size;
-        const place = rects.map(rect => rect.cells[randomInt(random, rect.cells.length)]);
-        const answer = new Array(size * size).fill(BLACK_CELL);
-        rects.forEach(rect => rect.cells.forEach(c => { answer[c] = WHITE_CELL; }));
-        for (let round = 0; round < 40; round++) {
-            const numbers = new Array(size * size).fill(0);
-            place.forEach((cell, i) => { numbers[cell] = rects[i].cells.length; });
-            const puzzle = { width: size, height: size, numbers };
-            const found = countSolutions(puzzle, 2);
-            if (found.count === 1) return puzzle;
-            if (found.count === 0) break;
-            // 答えと違う解にある、数字の位置を動かす（答えの長方形の中で、別の解の島に入らないマスへ）
-            const other = found.grids.find(g => g.some((v, i) => v !== answer[i])) ?? found.grids[0];
-            const moves = [];
-            rects.forEach((rect, i) => {
-                const spare = rect.cells.filter(c => other[c] === BLACK_CELL);
-                if (spare.length) moves.push([i, spare]);
-            });
-            if (moves.length) {
-                const [i, spare] = moves[randomInt(random, moves.length)];
-                place[i] = spare[randomInt(random, spare.length)];
-            } else {
-                const i = randomInt(random, rects.length);
-                place[i] = rects[i].cells[randomInt(random, rects[i].cells.length)];
-            }
-        }
-    }
-    return null;
-}
-
-// 必要な理屈の強さが難しさに合う問題を作る（buildPuzzle で作り、neededLevel が範囲に入るものだけを使う）
-export function buildGraded(spec, random) {
+    const { size, maxArea } = spec;
+    const squares = squaresOf(size, size);
+    const white = new Uint8Array(size * size);
+    const rects = [];
+    let options = allRects(size, maxArea);
+    const place = (rect) => {
+        rects.push(rect.cells);
+        rect.cells.forEach(cell => { white[cell] = 1; });
+        options = options.filter(other => other.cells.every(cell => !white[cell]) && other.border.every(cell => !white[cell]));
+    };
+    place(options[randomInt(random, options.length)]);
     for (;;) {
-        const puzzle = buildPuzzle(spec, random);
-        if (!puzzle) continue;
-        const level = neededLevel(puzzle);
-        if (level >= spec.minLevel && level <= spec.maxLevel) return puzzle;
+        const bad = new Uint8Array(size * size);
+        let left = 0;
+        for (const square of squares) if (square.every(cell => !white[cell])) { left++; square.forEach(cell => { bad[cell] = 1; }); }
+        if (!left) return rects;
+        const touching = options.filter(rect => rect.corners.some(cell => white[cell]) && rect.cells.some(cell => bad[cell]));
+        if (!touching.length) return null;
+        place(touching[randomInt(random, touching.length)]);
+    }
+}
+
+// 問題を1つ作ってみる：配置のモチごとに数字を1つ置き、理屈で解けるなら、解ける限りで数字をいくつか消す（数字のないモチになる）
+// 数字のないモチが blanks 個にならないか、必要な理屈の強さが範囲に入らなければ null
+export function tryBuild(spec, random, blanks) {
+    const { size, minLevel, maxLevel } = spec;
+    const rects = makeLayout(spec, random);
+    if (!rects) return null;
+    const numbers = new Array(size * size).fill(0);
+    const places = rects.map((cells) => {
+        const cell = cells[randomInt(random, cells.length)];
+        numbers[cell] = cells.length;
+        return cell;
+    });
+    const puzzle = { width: size, height: size, numbers };
+    if (!logicSolve(puzzle, maxLevel)) return null;
+    let rest = blanks;
+    while (rest > 0 && places.length > 1) {
+        const [cell] = places.splice(randomInt(random, places.length), 1);
+        const n = numbers[cell];
+        numbers[cell] = 0;
+        if (logicSolve(puzzle, maxLevel)) rest--;
+        else numbers[cell] = n;
+    }
+    if (rest > 0) return null;
+    return minLevel <= 1 || !logicSolve(puzzle, minLevel - 1) ? puzzle : null;
+}
+
+// 数字のないモチの数は先に決める（あとで決めると、作りやすい「なし」に偏るため）
+export function buildPuzzle(spec, random) {
+    const blanks = spec.minBlank + randomInt(random, spec.maxBlank - spec.minBlank + 1);
+    for (;;) {
+        const puzzle = tryBuild(spec, random, blanks);
+        if (puzzle) return puzzle;
     }
 }
 
@@ -571,5 +626,5 @@ export function generate(seed, difficulty = 'normal') {
     const random = createRandom(seed);
     const list = spec.pool ? POOL[difficulty] : null;
     if (list?.length) return transform(decode(list[randomInt(random, list.length)]), randomInt(random, 8));
-    return buildGraded(spec, random);
+    return buildPuzzle(spec, random);
 }
