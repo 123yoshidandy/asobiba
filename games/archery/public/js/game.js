@@ -41,11 +41,12 @@ function random(state) {
 }
 
 // 1本分の風と、照準のゆれの出だし。next は [0, 1) の乱数
+// 丸めた 0 が -0 になることがある（送ると 0 に変わり、作り直した局面と食い違う）ので、0 を足してそろえる
 export function conditions(level, next) {
     const max = RULES[level].wind;
     const wind = {
-        x: Math.round((next() * 2 - 1) * max * 10) / 10,
-        y: Math.round((next() * 2 - 1) * max * 3) / 10
+        x: Math.round((next() * 2 - 1) * max * 10) / 10 + 0,
+        y: Math.round((next() * 2 - 1) * max * 3) / 10 + 0
     };
     return { wind, phases: [next() * Math.PI * 2, next() * Math.PI * 2] };
 }
@@ -92,7 +93,7 @@ export function judge(state) {
 }
 
 export function arrowAt(x, y, radius) {
-    return { x, y, d: Math.round(Math.hypot(x, y) * 10) / 10, score: scoreOf(x, y, radius) };
+    return { x: x + 0, y: y + 0, d: Math.round(Math.hypot(x, y) * 10) / 10, score: scoreOf(x, y, radius) };
 }
 
 export const validShot = ({ x, y, t }) => [x, y, t].every(Number.isInteger)
