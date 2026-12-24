@@ -1,0 +1,39 @@
+{
+  "name": "hedgehog-road",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "portal": {
+    "original": "Hedgehog Road",
+    "aliases": [
+      "はりねずみ",
+      "道路",
+      "川渡り",
+      "丸太",
+      "横断"
+    ],
+    "genres": [
+      "リアルタイム"
+    ],
+    "players": [
+      1
+    ],
+    "minutes": [
+      2,
+      4
+    ],
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "cpu": "1人で遊ぶゲームで、対戦相手の CPU はいない（相手の動きはルールの一部）",
+      "online": "1人で遊ぶゲームで、オンライン対戦は作らない",
+      "game-definition": "オンライン対戦を持たない",
+      "undo": "リアルタイムで進むので、手を戻すことがない",
+      "hint": "手番がなく、間合いを見て渡るのが遊びの中身"
+    }
+  }
+}
