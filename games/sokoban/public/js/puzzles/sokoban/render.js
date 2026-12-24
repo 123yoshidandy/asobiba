@@ -195,11 +195,12 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         count.classList.toggle('solved', Boolean(decoration.solved));
         count.classList.remove('stuck');
         pad.querySelectorAll('button').forEach(button => { button.disabled = Boolean(decoration.solved); });
-        const stage = `${fog ? '霧 ' : ''}ステージ ${puzzle.stage}/${puzzle.total}`;
+        const acted = info.pull ? '引いた' : '押した';
+        const stage = `${fog ? '霧 ' : info.pull ? '引く ' : ''}ステージ ${puzzle.stage}/${puzzle.total}`;
         if (decoration.solved) {
-            count.textContent = `クリア！ 手数 ${now.steps}・押した ${now.pushes}`;
+            count.textContent = `クリア！ 手数 ${now.steps}・${acted} ${now.pushes}`;
         } else {
-            count.innerHTML = `${stage}　手数 <b>${Number(now.steps) || 0}</b>　押した <b>${Number(now.pushes) || 0}</b>`;
+            count.innerHTML = `${stage}　手数 <b>${Number(now.steps) || 0}</b>　${acted} <b>${Number(now.pushes) || 0}</b>`;
         }
     }
 
