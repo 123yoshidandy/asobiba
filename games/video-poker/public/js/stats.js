@@ -3,6 +3,7 @@
  *
  * stats：{
  *   free:  { '50': { played, won, bestCredits, bestPayout }, '100': { … }, '200': { … } }（決めた回数ごと）,
+ *   （デュースワイルドの記録は、free の 'w50'・'w100'・'w200' に分ける。遊んだときに作る）
  *   hints: ヒントを使った回数の合計,
  *   daily: { 'YYYY-MM-DD': { credits, hints } }（今日の問題。新しい日から DAILY_KEEP 日分）
  * }
@@ -17,6 +18,9 @@ export const DAILY_KEEP = 60;
 const emptyRow = () => ({ played: 0, won: 0, bestCredits: null, bestPayout: 0 });
 export const emptyStats = () => ({ free: Object.fromEntries(ROUND_CHOICES.map(rounds => [rounds, emptyRow()])), hints: 0, daily: {} });
 
+export const rowKey = (rounds, wild = false) => `${wild ? 'w' : ''}${normalizeRounds(rounds)}`;
+export const freeRow = (stats, rounds, wild = false) => (stats.free[rowKey(rounds, wild)] ??= emptyRow());
+
 const count = (value) => (Number.isInteger(value) && value >= 0 ? value : 0);
 const credits = (value) => (Number.isInteger(value) && value >= 0 ? value : null);
 
@@ -24,7 +28,7 @@ const credits = (value) => (Number.isInteger(value) && value >= 0 ? value : null
 export function normalizeStats(raw) {
     const stats = emptyStats();
     if (!raw || typeof raw !== 'object') return stats;
-    for (const rounds of ROUND_CHOICES) {
+    for (const rounds of ROUND_CHOICES.flatMap(n => [rowKey(n), rowKey(n, true)])) {
         const row = raw.free?.[rounds];
         if (!row || typeof row !== 'object') continue;
         stats.free[rounds] = { played: count(row.played), won: count(row.won), bestCredits: credits(row.bestCredits), bestPayout: count(row.bestPayout) };
@@ -41,8 +45,8 @@ export function normalizeStats(raw) {
  * outcome：{ won（最後のクレジットが初めより多いか。途中でやめたら false）, credits（最後のクレジット）, bestPayout, hints, finished（最後まで遊んだか） }
  * 返り値：{ bestCredits }（最後のクレジットの最高を更新したか）
  */
-export function recordGame(stats, rounds, { won, credits: last = 0, bestPayout = 0, hints = 0 }) {
-    const row = stats.free[normalizeRounds(rounds)];
+export function recordGame(stats, rounds, { won, credits: last = 0, bestPayout = 0, hints = 0, wild = false }) {
+    const row = freeRow(stats, rounds, wild);
     row.played++;
     row.bestPayout = Math.max(row.bestPayout, bestPayout);
     const updated = { bestCredits: false };

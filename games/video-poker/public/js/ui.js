@@ -7,11 +7,11 @@
 
 import {
     createGame, applyCommand, replay, payout, maxBetFor, normalizeBet, normalizeRounds, normalizePaytable,
-    cardOf, HANDS, HAND_NAMES, HAND_SIZE, MAX_BET, START_CREDITS, DAILY_ROUNDS, DOUBLE_LIMIT
+    cardOf, handsFor, paytableLabel, DEUCES, HAND_NAMES, HAND_SIZE, MAX_BET, START_CREDITS, DAILY_ROUNDS, DOUBLE_LIMIT
 } from './game.js';
 import { bestHolds, holdText } from './hint.js';
 import { jstDateKey, dateLabel, dailyOptions, dailyResultId, dailyStatus } from './daily.js';
-import { normalizeStats, recordGame, recordDaily, recordHint, dailyStreak, formatDelta } from './stats.js';
+import { normalizeStats, freeRow, recordGame, recordDaily, recordHint, dailyStreak, formatDelta } from './stats.js';
 import { load, save, saveResume } from './storage.js';
 import { symbolsSvg, createCardElement, setCard, cardHtml, cardName, shortName } from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
@@ -175,10 +175,10 @@ export default class UI {
         doubleOption.setAttribute('aria-checked', String(s.double));
         resume.hidden = !this.freeSave();
         this.els.start.className = resume.hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
-        const row = this.stats.free[s.rounds];
+        const row = freeRow(this.stats, s.rounds, s.paytable === DEUCES);
         const parts = [];
         if (row.played) {
-            parts.push(`${s.rounds}回：${row.played}回遊んで${row.won}勝${row.bestCredits !== null ? `・最高 ${row.bestCredits}` : ''}`);
+            parts.push(`${s.paytable === DEUCES ? '2ワイルド・' : ''}${s.rounds}回：${row.played}回遊んで${row.won}勝${row.bestCredits !== null ? `・最高 ${row.bestCredits}` : ''}`);
             if (row.bestPayout) parts.push(`1回の最高の配当 ${row.bestPayout}`);
         }
         if (this.stats.hints) parts.push(`ヒントを使った回数 ${this.stats.hints}`);
@@ -228,9 +228,10 @@ export default class UI {
         if (!raw) return;
         saveResume('save', null);
         if (!raw.commands.length) return;
-        recordGame(this.stats, raw.rounds, { won: false });
+        const wild = raw.paytable === DEUCES;
+        recordGame(this.stats, raw.rounds, { won: false, wild });
         save('stats', this.stats);
-        recordResult({ game: GAME, id: `${GAME}-${raw.seed}-${normalizeRounds(raw.rounds)}`, outcome: 'loss' });
+        recordResult({ game: GAME, id: `${GAME}-${raw.seed}-${normalizeRounds(raw.rounds)}${wild ? '-deuces' : ''}`, outcome: 'loss' });
     }
 
     startFree() {
@@ -325,7 +326,7 @@ export default class UI {
         const paytable = game?.paytable ?? this.settings.paytable;
         const bet = game ? (game.phase === 'ready' ? this.currentBet() : game.bet || this.currentBet()) : this.currentBet();
         const head = `<div class="pay-row pay-head"><span class="pay-name">役</span>${[1, 2, 3, 4, 5].map(b => `<span class="pay-cell${b === bet ? ' on' : ''}">${b}</span>`).join('')}</div>`;
-        const rows = HANDS.filter(id => id !== 'none').map(id => `<div class="pay-row" data-hand="${id}"><span class="pay-name">${HAND_NAMES[id]}</span>${[1, 2, 3, 4, 5].map(b => `<span class="pay-cell${b === bet ? ' on' : ''}">${payout(id, b, paytable)}</span>`).join('')}</div>`).join('');
+        const rows = handsFor(paytable).filter(id => id !== 'none').map(id => `<div class="pay-row" data-hand="${id}"><span class="pay-name">${HAND_NAMES[id]}</span>${[1, 2, 3, 4, 5].map(b => `<span class="pay-cell${b === bet ? ' on' : ''}">${payout(id, b, paytable)}</span>`).join('')}</div>`).join('');
         this.els.payView.innerHTML = head + rows;
         this.markPayRow();
     }
@@ -397,7 +398,7 @@ export default class UI {
         const n = game.phase === 'over' ? game.hand : game.hand + 1;
         if (this.isOnline) return `${n}/${game.rounds}回・オンライン`;
         if (this.session?.mode === 'daily') return `今日の問題・${n}/${game.rounds}回`;
-        return `${n}/${game.rounds}回・${game.paytable}${game.double ? '・ダブルアップ' : ''}`;
+        return `${n}/${game.rounds}回・${paytableLabel(game.paytable)}${game.double ? '・ダブルアップ' : ''}`;
     }
 
     // 賭け枚数の列を光らせる
@@ -614,9 +615,9 @@ export default class UI {
             save('daily', { key: s.dailyKey, done: { credits: last, hints: s.hints } });
             recordResult({ game: GAME, id: dailyResultId(s.dailyKey), outcome: last > START_CREDITS ? 'win' : last < START_CREDITS ? 'loss' : 'draw' });
         } else {
-            best = recordGame(this.stats, game.rounds, { won: game.won, credits: last, bestPayout: game.stats.best, hints: s.hints });
+            best = recordGame(this.stats, game.rounds, { won: game.won, credits: last, bestPayout: game.stats.best, hints: s.hints, wild: game.paytable === DEUCES });
             saveResume('save', null);
-            recordResult({ game: GAME, id: `${GAME}-${s.opts.seed}-${game.rounds}`, outcome: game.won ? 'win' : last < START_CREDITS ? 'loss' : 'draw' });
+            recordResult({ game: GAME, id: `${GAME}-${s.opts.seed}-${game.rounds}${game.paytable === DEUCES ? '-deuces' : ''}`, outcome: game.won ? 'win' : last < START_CREDITS ? 'loss' : 'draw' });
         }
         save('stats', this.stats);
         s.best = best;
@@ -636,12 +637,12 @@ export default class UI {
         const streak = daily ? dailyStreak(this.stats, daily) : 0;
         resultSub.textContent = daily
             ? `今日の問題 ${dateLabel(daily)}・${DAILY_ROUNDS}回${streak > 1 ? `・${streak}日連続` : ''}`
-            : game ? `${game.rounds}回・配当表 ${game.paytable}${game.double ? '・ダブルアップ' : ''}` : '';
+            : game ? `${game.rounds}回・配当表 ${paytableLabel(game.paytable)}${game.double ? '・ダブルアップ' : ''}` : '';
         const rows = [['最後のクレジット', String(credits)], ['増減', formatDelta(credits)]];
         let handsText = '';
         if (hands) {
             rows.push(['遊んだ回数', `${played}回`], ['1回の最高の配当', String(hands.best)]);
-            handsText = HANDS.filter(id => id !== 'none' && hands.hands[id]).map(id => `${HAND_NAMES[id]} ${hands.hands[id]}回`).join('、');
+            handsText = handsFor(game.paytable).filter(id => id !== 'none' && hands.hands[id]).map(id => `${HAND_NAMES[id]} ${hands.hands[id]}回`).join('、');
         }
         rows.push(['ヒント', hints ? `${hints}回` : 'なし']);
         this.els.resultHands.textContent = handsText ? `できた役：${handsText}` : '';
