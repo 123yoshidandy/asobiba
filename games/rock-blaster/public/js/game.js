@@ -6,6 +6,7 @@
  */
 
 import { nextRandom } from './random.js';
+import { atan2, cos, sin, hypot } from './exact-math.js';
 
 export const FPS = 60;
 export const W = 360;
@@ -35,7 +36,7 @@ export const normalizeLevel = (level) => (LEVELS.includes(level) ? level : 'norm
 const wrap = (v, size) => ((v % size) + size) % size;
 // 端がつながる盤での、a から b への近いほうの差
 export const delta = (from, to, size) => wrap(to - from + size / 2, size) - size / 2;
-export const distance = (a, b) => Math.hypot(delta(a.x, b.x, W), delta(a.y, b.y, H));
+export const distance = (a, b) => hypot(delta(a.x, b.x, W), delta(a.y, b.y, H));
 
 function random(state) {
     const r = nextRandom(state.rng);
@@ -67,7 +68,7 @@ export function applyCommand(state, command) {
 function makeRock(state, size, x, y, angle) {
     const speed = RULES[state.level].speed * (1 + (3 - size) * 0.35) * (0.8 + random(state) * 0.4);
     return {
-        size, x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+        size, x, y, vx: cos(angle) * speed, vy: sin(angle) * speed,
         shape: Array.from({ length: 9 }, () => 0.75 + Math.floor(random(state) * 30) / 100)
     };
 }
@@ -94,7 +95,7 @@ export function aimAngle(state) {
     let best = ship.angle;
     let near = Infinity;
     for (const rock of state.rocks) {
-        const angle = Math.atan2(delta(ship.y, rock.y, H), delta(ship.x, rock.x, W));
+        const angle = atan2(delta(ship.y, rock.y, H), delta(ship.x, rock.x, W));
         const off = Math.abs(delta(ship.angle, angle, Math.PI * 2));
         const d = distance(ship, rock);
         if (off <= limit && d < near && d < 300) { near = d; best = angle; }
@@ -109,8 +110,8 @@ function moveShip(state, emit) {
         const turn = delta(ship.angle, want, Math.PI * 2);
         ship.angle = wrap(ship.angle + Math.max(-TURN, Math.min(TURN, turn)), Math.PI * 2);
         if (input.power === 2) {
-            ship.vx += Math.cos(ship.angle) * THRUST;
-            ship.vy += Math.sin(ship.angle) * THRUST;
+            ship.vx += cos(ship.angle) * THRUST;
+            ship.vy += sin(ship.angle) * THRUST;
         }
     }
     ship.vx *= FRICTION;
@@ -122,8 +123,8 @@ function moveShip(state, emit) {
     if (input.fire && !state.cool) {
         const angle = aimAngle(state);
         state.bullets.push({
-            x: wrap(ship.x + Math.cos(angle) * 11, W), y: wrap(ship.y + Math.sin(angle) * 11, H),
-            vx: Math.cos(angle) * BULLET_SPEED, vy: Math.sin(angle) * BULLET_SPEED, life: BULLET_LIFE
+            x: wrap(ship.x + cos(angle) * 11, W), y: wrap(ship.y + sin(angle) * 11, H),
+            vx: cos(angle) * BULLET_SPEED, vy: sin(angle) * BULLET_SPEED, life: BULLET_LIFE
         });
         state.cool = FIRE_GAP;
         emit?.({ type: 'shot' });
@@ -135,7 +136,7 @@ function breakRock(state, rock, emit) {
     state.score += SIZES[rock.size].score;
     emit?.({ type: 'break', x: rock.x, y: rock.y, size: rock.size });
     if (rock.size === 1) return;
-    const base = Math.atan2(rock.vy, rock.vx);
+    const base = atan2(rock.vy, rock.vx);
     for (const side of [-1, 1]) state.rocks.push(makeRock(state, rock.size - 1, rock.x, rock.y, base + side * (0.6 + random(state) * 0.8)));
 }
 

@@ -18,8 +18,68 @@ export default class UI extends Shell {
         this.effects = [];
         this.stick = null;
         this.firing = null;
+        this.race = null;              // オンラインの対戦の進め方（solo-race-kit の SoloRaceSession。online.js が渡す）
+        this.onlineLeave = null;       // オンラインの対戦中の「ホーム」（online.js が決める。確認してから部屋を出る）
         this.bind();
         this.bindControls();
+        // 見えない間に対戦が始まるとループが動かないので、戻ったら動かす
+        document.addEventListener('visibilitychange', () => { if (this.race && !document.hidden) this.startLoop(); });
+    }
+
+    // ---------- オンライン（同じシードで得点を競う） ----------
+
+    beginOnline(state, race) {
+        this.race = race;
+        // 帯が出ると盤の場所が変わるので、大きさを合わせ直す
+        if (!this.fieldObserver && globalThis.ResizeObserver) {
+            this.fieldObserver = new ResizeObserver(() => { if (this.race) this.resize(); });
+            this.fieldObserver.observe($('field'));
+        }
+        $('pause').hidden = true;
+        this.enter(state);
+    }
+
+    endOnline() {
+        this.race = null;
+        $('pause').hidden = false;
+        this.showTitle();
+    }
+
+    // オンラインは止められず、ひとりの記録・途中の保存・結果の窓を使わない
+    playing() { return super.playing() && (!this.race || this.race.canPlay()); }
+
+    animating() { return super.animating() && (!this.race || this.race.canPlay()); }
+
+    // 始まりを待つ間も、ループは止めない
+    frame(now) {
+        const more = super.frame(now);
+        return this.race ? more || this.state?.phase === 'play' : more;
+    }
+
+    persist() {
+        if (this.race) this.race.save();
+        else super.persist();
+    }
+
+    record() {
+        if (!this.race) super.record();
+    }
+
+    finish() {
+        if (this.race) this.toast('ほかの人を待っています');
+        else super.finish();
+    }
+
+    holdGame() {
+        if (!this.race) return super.holdGame();
+        this.release();
+        this.race.save();
+        return false;
+    }
+
+    goHome() {
+        if (this.race && this.onlineLeave) this.onlineLeave();
+        else super.goHome();
     }
 
     bindControls() {
@@ -89,6 +149,7 @@ export default class UI extends Shell {
         for (const e of this.effects) e.age++;
         this.effects = this.effects.filter(e => e.age < 20);
         if (this.state.frame % (rules.FPS * 2) === 0) this.persist();
+        this.race?.changed();
     }
 
     onEvent(event) {
