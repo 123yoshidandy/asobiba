@@ -1,0 +1,23 @@
+{
+  "name": "big-two",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "playingCards": true,
+    "original": "Big Two（大老二・鋤大D）",
+    "aliases": ["びっぐつー", "大老二", "鋤大地"],
+    "genres": [
+      "カードゲーム"
+    ],
+    "minutes": [5, 15],
+    "weight": 2
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}
