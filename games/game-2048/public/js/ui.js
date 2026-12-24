@@ -10,6 +10,7 @@ import {
     GAME, createGame, applyCommand, replay, canMove, LEVELS, WALL, normalizeLevel, normalizeVariant, levelNote, nextValue, VARIANTS, HEX_DIRS, DIR_ARROWS, DIR_LABELS, logText
 } from './game.js';
 import { suggest } from './hint.js';
+import DuelView, { normalizeFoe } from './duel-ui.js';
 import { normalizeStats, recordProgress, createRecorder, formatScore, statsRow } from './stats.js';
 import { load, save, saveResume } from './storage.js';
 import { tileClass, titleArtHtml } from './art.js';
@@ -77,11 +78,12 @@ export default class UI {
         new ResizeObserver(() => {
             if (!this.els.game.hidden) this.layout();
         }).observe(this.els.stage);
+        this.duel = new DuelView(this); // 置く側と動かす側の対戦
     }
 
     loadSettings() {
         const raw = load('settings') ?? {};
-        return { level: normalizeLevel(raw.level), variant: normalizeVariant(raw.variant) };
+        return { level: normalizeLevel(raw.level), variant: normalizeVariant(raw.variant), play: raw.play === 'duel' ? 'duel' : 'solo', foe: normalizeFoe(raw.foe) };
     }
 
     saveSettings() {
@@ -95,12 +97,21 @@ export default class UI {
         this.persist();
         this.recorder.settle();
         this.closeDialogs();
+        this.duel.leave();
         this.els.game.hidden = true;
         this.els.title.hidden = false;
         this.refreshTitle();
     }
 
+    showDuel() {
+        this.disarm();
+        this.els.title.hidden = true;
+        this.els.game.hidden = true;
+        $('screen-duel').hidden = false;
+    }
+
     showGame() {
+        this.duel.leave();
         this.els.title.hidden = true;
         this.els.game.hidden = false;
     }
@@ -127,6 +138,19 @@ export default class UI {
         if (row.bestScore) parts.push(`ベスト ${formatScore(row.bestScore)}`);
         if (row.bestTile) parts.push(`最大 ${row.bestTile}`);
         this.els.record.textContent = parts.join('・');
+        // 対戦は 4×4 の 2048 だけなので、遊び方と難しさは隠して、相手を選ぶ
+        const duel = this.settings.play === 'duel';
+        document.querySelectorAll('#play button').forEach(button => button.setAttribute('aria-checked', String(button.dataset.play === this.settings.play)));
+        document.querySelectorAll('#foe button').forEach(button => button.setAttribute('aria-checked', String(button.dataset.foe === this.settings.foe)));
+        $('variant-row').hidden = duel;
+        $('level-row').hidden = duel;
+        $('foe-row').hidden = !duel;
+        this.els.start.textContent = duel ? '対戦を始める' : 'ゲーム開始';
+        if (!duel) return;
+        this.els.levelNote.textContent = '片方がタイルを置き、片方が動かします。4×4の2048だけです';
+        this.els.resume.hidden = !this.duel.saved();
+        this.els.start.className = this.els.resume.hidden ? 'btn primary' : 'btn secondary';
+        this.els.record.textContent = this.duel.recordText(this.settings.foe);
     }
 
     // needed のときは、2回押して run する（二度押しの勢いの2回目は無視する。キーボードは detail が 0 なので待たせない）
@@ -167,8 +191,8 @@ export default class UI {
             boardBg.append(cell);
         });
         // 向きのボタンは、盤の形に合わせて出し分ける
-        document.querySelector('.dpad').classList.toggle('six', hex);
-        document.querySelectorAll('.dir').forEach(button => {
+        document.querySelector('#screen-game .dpad').classList.toggle('six', hex);
+        document.querySelectorAll('#screen-game .dir').forEach(button => {
             const dir = button.dataset.dir;
             button.hidden = hex ? !HEX_DIRS.includes(dir) : !['up', 'right', 'down', 'left'].includes(dir);
         });
@@ -439,7 +463,7 @@ export default class UI {
         game.hints++;
         this.clearHint();
         this.hintDir = dir;
-        document.querySelector(`.dir[data-dir="${dir}"]`)?.classList.add('recommended');
+        document.querySelector(`#screen-game .dir[data-dir="${dir}"]`)?.classList.add('recommended');
         music.play('select');
         this.toast(`おすすめ：${DIR_ARROWS[dir]} ${DIR_LABELS[dir]}`, 3000);
         this.persist();
@@ -447,7 +471,7 @@ export default class UI {
 
     clearHint() {
         this.hintDir = null;
-        document.querySelectorAll('.dir.recommended').forEach(el => el.classList.remove('recommended'));
+        document.querySelectorAll('#screen-game .dir.recommended').forEach(el => el.classList.remove('recommended'));
     }
 
     // ---- 表示 ----
@@ -561,17 +585,32 @@ export default class UI {
             music.play('select');
             this.refreshTitle();
         });
+        for (const [id, key] of [['play', 'play'], ['foe', 'foe']]) {
+            $(id).addEventListener('click', event => {
+                const button = event.target.closest(`button[data-${key}]`);
+                if (!button) return;
+                this.settings[key] = button.dataset[key];
+                this.saveSettings();
+                music.play('select');
+                this.refreshTitle();
+            });
+        }
         // 途中のゲームは1つだけ保存しているので、始めると消える。あるときは2回押し
         els.start.setAttribute('aria-live', 'polite');
         els.newGame.setAttribute('aria-live', 'polite');
         els.start.addEventListener('click', event => {
             music.play('select');
+            if (this.settings.play === 'duel') {
+                this.confirmTwice(els.start, event, this.duel.saved() !== null, '途中の対戦は消えます。もう一度押す', () => this.duel.start());
+                return;
+            }
             this.confirmTwice(els.start, event, this.freeSave() !== null, '途中のゲームは消えます。もう一度押す', () => this.start());
         });
         els.menuDialog.addEventListener('close', () => this.disarm());
         els.resume.addEventListener('click', () => {
             music.play('select');
-            this.resume();
+            if (this.settings.play === 'duel') this.duel.resume();
+            else this.resume();
         });
         $('home').addEventListener('click', () => (this.isOnline && this.onlineLeave ? this.onlineLeave() : this.showTitle()));
         $('open-help-title').addEventListener('click', () => els.help.showModal());
@@ -579,10 +618,10 @@ export default class UI {
         document.querySelectorAll('dialog .close').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
         // 外側（背景）を押したら閉じる（結果は、選ばせたいので閉じない）
         document.querySelectorAll('dialog').forEach(dialog => dialog.addEventListener('click', event => {
-            if (event.target === dialog && dialog !== els.result) dialog.close();
+            if (event.target === dialog && dialog !== els.result && dialog.id !== 'duel-result') dialog.close();
         }));
 
-        document.querySelectorAll('.dir').forEach(button => button.addEventListener('click', () => this.move(button.dataset.dir)));
+        document.querySelectorAll('#screen-game .dir').forEach(button => button.addEventListener('click', () => this.move(button.dataset.dir)));
         els.undo.addEventListener('click', () => this.undo());
         els.hint.addEventListener('click', () => this.showHint());
         els.menu.addEventListener('click', () => this.openMenu());

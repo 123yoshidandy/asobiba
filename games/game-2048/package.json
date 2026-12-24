@@ -11,7 +11,8 @@
     "variants": [
       "3の倍数",
       "六角の盤",
-      "壁のある盤"
+      "壁のある盤",
+      "置く側と対戦"
     ],
     "original": "2048 Slide",
     "aliases": [
@@ -38,7 +39,7 @@
   },
   "standards": {
     "skip": {
-      "cpu": "1人で遊ぶ数字のパズルで、ローカルに CPU の相手はいない（オンラインの CPU は solo-race-kit が始めに得点の進みを決める。race-adapter.js の cpu）。代わりに、期待値の探索によるヒントを持つ"
+      "cpu": "1人で遊ぶ形には CPU の相手がいない（置く側と対戦には3段階の CPU がある。オンラインの CPU は solo-race-kit が始めに得点の進みを決める。race-adapter.js の cpu）。代わりに、期待値の探索によるヒントを持つ"
     }
   },
   "dependencies": {
