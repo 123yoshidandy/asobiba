@@ -1,11 +1,27 @@
 import { describe, it, expect } from 'vitest';
 import { testOnline } from 'test-kit/online.js';
 import definition from '../server/src/game-definition.js';
+import { suggest as hint } from '../public/js/cpu-player.js';
 
 // 時計を進めずに終局まで打つための手（advance で刻みを早送りする）
 const suggest = (game, seat) => (game.players[seat].alive ? { type: 'move', dir: 0, advance: 600 } : null);
 
 testOnline({ definition, suggest });
+
+describe('通し試験の打ち手（爆破迷路）', () => {
+    it('両者の操作が通り、終局まで進む', () => {
+        let seed = 0;
+        const game = definition.create({
+            players: [{ name: 'a', isCPU: false }, { name: 'b', isCPU: false }], random: () => 0.5, settings: { level: 'normal' }, now: 0
+        });
+        while (game.phase !== 'over' && seed < 5000) {
+            const seat = seed++ % 2;
+            const command = hint(game, seat);
+            if (command) definition.actions.command({ game, seat, message: { command }, reject: (m) => { throw new Error(m); }, ignore: () => {}, now: () => 0 });
+        }
+        expect(game.phase).toBe('over');
+    });
+});
 
 describe('定義（爆破迷路）', () => {
     const make = () => definition.create({
