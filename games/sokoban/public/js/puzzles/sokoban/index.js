@@ -4,10 +4,10 @@
  * ステージは自作で、難しさごとに12面（stages.js。逆算で作り、解けることをテストで確かめている）。シードは、その難しさの何面目かを決める
  * puzzle-kit には、この12面×3を「ステージ」（stages）として渡す（面を選ぶ・順に進む）。手数・押した数の最少は records で渡す
  * 解は何通りもあるので、solve の count は「運べるか」（1 か 0）。check は「全部の荷物が置き場に乗ったか」で判定する
- * ヒントは、今の盤から運びきれる手順を探して、その最初の1手を出す。運びきれない盤（行き詰まり）では、戻すよう伝える
+ * ヒントは、今の盤から運びきれる手順を探して、その最初の1手を出す。運びきれない盤（行き詰まり）では、何手戻せば運べるかを伝える
  */
 
-import { DIR_KEYS, validPuzzle, boardInfo, playedState, step, boxesDone, solveFrom, solveState } from './logic.js';
+import { DIR_KEYS, validPuzzle, boardInfo, playedState, step, boxesDone, solveFrom, solveState, undoCountToSolvable } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
 import STAGES from './stages.js';
@@ -35,7 +35,7 @@ const sokoban = {
         '荷物を壁のすみなどに押しこむと、もう動かせなくなります。行きづまったら、「待った」で戻すか、「最初から」でやり直します。',
         '全部の荷物が置き場に乗ればクリアです。手数（動いた回数）と、押した数が盤の下に出ます。同じステージは、少ない手で運ぶほど良い記録です。'
     ],
-    controls: '盤をなぞる（スワイプ）か、盤の下の矢印ボタンで動きます。盤をタップすると、その向きに1マス動きます。',
+    controls: '盤をなぞる（スワイプ）か、盤の下の矢印ボタンで動きます。盤をタップすると、その向きに1マス動きます。パソコンでは、矢印キーでも動きます。',
     controlsShort: 'スワイプか矢印ボタンで動く',
     retry: true,
     answerNote: 'どの問題も必ず解けます。解き方は、何通りもあることがあります。',
@@ -59,10 +59,13 @@ const sokoban = {
         }
     },
 
+    // シードで出る面の番号（0 から）。puzzle-kit が、同じ面が続かないように選び直すのに使う
+    problemKey: (seed, difficulty) => Math.abs(Math.trunc(Number(seed) || 0)) % (STAGES[difficulty] ?? STAGES.normal).length,
+
     // シードで、その難しさのステージを1つ選ぶ（同じシードなら同じステージ）
     generate(seed, difficulty) {
         const list = STAGES[difficulty] ?? STAGES.normal;
-        const index = Math.abs(Math.trunc(Number(seed) || 0)) % list.length;
+        const index = sokoban.problemKey(seed, difficulty);
         return { stage: index + 1, total: list.length, rows: list[index].slice() };
     },
 
@@ -114,7 +117,9 @@ const sokoban = {
         }
         if (!state.moves) return null;
         const reason = result.status === 'dead' ? 'ここからは、全部を運べません' : 'ここから運びきる道は、見つかりません';
-        return { input: { back: true }, cells: [now.player], message: `${reason}。「待った」で戻りましょう` };
+        const count = undoCountToSolvable(puzzle, state);
+        const advice = count ? `「待った」で${count}手戻すと運べます` : '「待った」で戻りましょう';
+        return { input: { back: true }, cells: [now.player], message: `${reason}。${advice}` };
     },
 
     // 試験用：でたらめな1手（動ける向きがなければ、1手戻す）

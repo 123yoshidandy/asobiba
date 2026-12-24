@@ -296,6 +296,35 @@ export function solveState(puzzle, now) {
     return result;
 }
 
+// 行き詰まった盤で、何手戻せば運べるか（分からなければ 0）
+// 運べるかが変わるのは押したところだけなので、後ろの「押す前の盤」から順に調べる。調べる数と局面の数には上限を付ける
+const UNDO_TRIES = 20;
+const UNDO_NODE_LIMIT = 20000;
+const undoMemo = new Map();
+export function undoCountToSolvable(puzzle, state) {
+    if (!playedState(puzzle, state)) return 0;
+    const key = `${JSON.stringify(puzzle.rows)}|${state.moves}`;
+    if (undoMemo.has(key)) return undoMemo.get(key);
+    const info = boardInfo(puzzle);
+    const before = []; // 押す前の盤：{ length（そこまでの手数）, boxes, player }
+    let boxes = info.boxes;
+    let player = info.player;
+    [...state.moves].forEach((dir, length) => {
+        const moved = step(info, boxes, player, dir);
+        if (moved.pushed) before.push({ length, boxes, player });
+        ({ boxes, player } = moved);
+    });
+    let count = 0;
+    for (const at of before.reverse().slice(0, UNDO_TRIES)) {
+        if (solveFrom(puzzle, at.boxes, at.player, { weight: 3, nodeLimit: UNDO_NODE_LIMIT }).status !== 'solved') continue;
+        count = state.moves.length - at.length;
+        break;
+    }
+    if (undoMemo.size > 200) undoMemo.clear();
+    undoMemo.set(key, count);
+    return count;
+}
+
 // ---------- 盤の作り（テスト・遊び方の図）----------
 
 // 行の文字列から問題を作る
