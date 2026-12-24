@@ -30,7 +30,7 @@
             parts: {
                 lead: { instrument: 'flute', volume: 0.45, pan: -0.1, reverb: 0.35, delay: 0.1 },
                 bell: { instrument: 'bell', volume: 0.26, pan: 0.25, reverb: 0.4, delay: 0.2 },
-                harp: { instrument: 'harp', mode: 'arp', from: 'A3', volume: 0.42, pan: 0.2, reverb: 0.3 },
+                harp: { instrument: 'pluck', mode: 'arp', from: 'A3', volume: 0.42, pan: 0.2, reverb: 0.3 },
                 pad: { instrument: 'pad', mode: 'chords', center: 'C4', voices: 3, volume: 0.24, pan: 0, reverb: 0.4 },
                 bass: { instrument: 'pluck', mode: 'bass', octave: 2, volume: 0.55, gate: 0.9 },
                 drums: { instrument: 'drums', kit: 'soft', mode: 'drums', volume: 0.55, levels: { hat: 0.3, kick: 0.5 } }

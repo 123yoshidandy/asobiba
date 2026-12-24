@@ -31,7 +31,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const gamesDir = join(root, 'games');
 
 // ゲームの package.json の layoutCheck に書ける欄（標準の id や文言で見つからないゲームだけが書く）
-const HINT_KEYS = ['start', 'help', 'bgmToggle', 'portalOpen', 'orientation', 'result', 'endSpectate'];
+const HINT_KEYS = ['start', 'help', 'bgmToggle', 'portalOpen', 'orientation', 'result', 'endSpectate', 'ownBgm'];
 
 // 主要な要素を探す CSS セレクタ。前から順に試し、見えている要素があった最初のものを使う
 const SELECTORS = {
@@ -462,7 +462,8 @@ async function checkOne(chrome, baseUrl, config, sizeName, { out, timeout, infoO
             audio = { on: 'n/a', off: 'n/a' };
             const engine = await waitFor(`window.__layoutCheck.players.length > 0 && ${call(audioState)}.playing`, 4000);
             const state = await evaluate(call(audioState));
-            if (state.players > 0) {
+            // 遊んでいる間の曲を自分で鳴らすゲーム（layoutCheck.ownBgm）は、共通のプレイヤーの曲では判定できない
+            if (state.players > 0 && !config.hints.ownBgm) {
                 audio.on = engine ? 'ok' : 'fail';
                 if (!engine) audio.detail = `プレイヤー ${state.players}・AudioContext ${state.contexts.join(',') || 'なし'}`;
                 const toggles = play.elements.bgm.filter((el) => (el.inView || el.reachable) && !el.covered);
