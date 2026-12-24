@@ -166,7 +166,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     padding: 6px 8px;
     touch-action: none;
     /* 札の幅：5列が横に収まる幅と、縦に収まる高さの小さいほう */
-    --cw: clamp(36px, min(calc(20cqw - 9px), calc((100cqh - 216px) / 5.4)), 76px);
+    --cw: clamp(36px, min(calc(20cqw - 9px), calc((100cqh - 240px) / 5.65)), 76px);
     --ch: calc(var(--cw) * 1.4);
     --peek: calc(var(--cw) * .16);
 }
