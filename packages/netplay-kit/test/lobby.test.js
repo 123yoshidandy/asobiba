@@ -1109,6 +1109,21 @@ describe('NetplayLobby：相手が部屋を出て決着した窓（leaveEffect: 
         return { lobby, room, left, click, shown };
     };
 
+    it('再戦：始まった知らせが先に届いても、新しい対戦のビューが届くまで onStart を呼ばない（1.37.1）', () => {
+        const { lobby, room } = setup({ status: 'ended', forfeit: undefined });
+        const started = [];
+        lobby.callbacks.onStart = (controller) => started.push(controller.view.name);
+        Object.assign(lobby.controller, { view: { name: '1局目の終わり' }, viewMatchId: 1 });
+        const next = { ...room, status: 'playing', matchId: 2 };
+        lobby.controller.lobby = next;
+        lobby.onLobby(next);
+        expect(started).toEqual([]);
+        Object.assign(lobby.controller, { view: { name: '2局目の初め' }, viewMatchId: 2 });
+        lobby.onState();
+        expect(started).toEqual(['2局目の初め']);
+        lobby.close();
+    });
+
     it('残った人には「あなたの勝ち」と3つのボタンを出す（名前は文字として入れる）', () => {
         const { lobby, room, shown } = setup();
         lobby.onLobby(room);
