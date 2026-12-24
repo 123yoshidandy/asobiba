@@ -25,6 +25,16 @@ describe('4枚そろえ', () => {
         expect(Game.replay(saved.players, saved.options, saved.commands).winners).toEqual(game.winners);
     });
 
+    it('やさしいどうしでも、52枚が終わる（長引くと、見た札を使う）', () => {
+        for (const mode of [{ quad: true }, { triple: true }]) {
+            const game = new Game(players, { seed: 2, count: 52, ...mode });
+            for (let i = 0; i < 3000 && !game.isOver(); i++) runCpuStep(game, game.turn, PROFILES.easy);
+            expect(game.isOver(), JSON.stringify(mode)).toBe(true);
+            const saved = game.persist();
+            expect(Game.replay(saved.players, saved.options, saved.commands).lastMatchTurn).toBe(game.lastMatchTurn);
+        }
+    });
+
     it('部屋の設定で選べる', () => {
         const settings = definition.settings.validate({ triple: 'quad' }, definition.settings.defaults());
         expect(settings.triple).toBe('quad');
