@@ -4,7 +4,7 @@
  * 通った辺にまとめて印を付ける（なぞりの最初の辺がすでに同じ印なら、消す）。辺（となり合うマスの間）を押しても付けられる（同じ印なら消す）
  * 指を離したときに1つの入力として送る
  * 輪が閉じたのに誤りのときは、反するルールの該当箇所（マス・国）を赤くし、どのルールに反するかを、盤の下に一言で出す（errors の reason）
- * ヒントの光らせるもの（highlight）は { k: 'c' | 'e' | 'r', i } の配列（k が c ならマス、e なら辺、r なら国の番号）
+ * ヒントの光らせるもの（highlight）は { k: 'c' | 'e' | 'r' | 'x', i } の配列（k が c ならマス、e なら辺、r なら国の番号、x なら根拠の × を描く辺）
  */
 
 import { injectStyle, el, svg, observeSize, cellsBetween } from '../common/dom.js';
@@ -30,6 +30,7 @@ const CSS = `
 .country-road .cross { stroke: var(--ink-soft); stroke-linecap: round; }
 .country-road .cross.preview { stroke: var(--accent); }
 .country-road .hint-edge { stroke: var(--hint); stroke-linecap: round; opacity: .55; }
+.country-road .hint-cross { stroke: var(--hint); stroke-linecap: round; }
 .country-road .hint-cell { fill: var(--hint); opacity: .4; }
 .country-road .edge.enter, .country-road .cross.enter { animation: country-road-edge-in calc(.18s * var(--motion-scale, 1)) ease-out; }
 @keyframes country-road-edge-in { from { opacity: 0; } }
@@ -148,6 +149,14 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         return stroke.edges.filter((edge, k) => k === 0 || state.edges[edge] === (stroke.value === EMPTY ? from : EMPTY));
     };
 
+    const crossPath = (edge) => {
+        const [x1, y1, x2, y2] = edgeXY(edge);
+        const cx = (x1 + x2) / 2;
+        const cy = (y1 + y2) / 2;
+        const d = 0.12;
+        return `M${cx - d} ${cy - d}L${cx + d} ${cy + d}M${cx + d} ${cy - d}L${cx - d} ${cy + d}`;
+    };
+
     const paint = () => {
         const shown = state.edges.slice();
         const preview = new Set();
@@ -155,7 +164,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const errors = decoration.errors ?? [];
         const errorCells = new Set(errors.filter(x => x.kind === 'vertex' || x.kind === 'loop' || x.kind === 'gap').map(x => x.index));
         const overRooms = new Set(errors.filter(x => x.kind === 'over' || x.kind === 'short').map(x => x.index));
-        const badRooms = new Set([...overRooms, ...errors.filter(x => x.kind === 'room').map(x => x.index)]);
+        const badRooms = new Set([...overRooms, ...errors.filter(x => x.kind === 'room' || x.kind === 'again').map(x => x.index)]);
         note.textContent = errors.find(x => x.kind === 'reason')?.text ?? '';
 
         const marks = [];
@@ -164,12 +173,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             const entered = prevShown && value !== EMPTY && value !== prevShown[edge] && !preview.has(edge);
             const extra = preview.has(edge) ? ' preview' : entered ? ' enter' : '';
             if (value === LINE) marks.push(svg('line', { class: `edge${extra}`, x1, y1, x2, y2, 'stroke-width': 0.14 }));
-            else if (value === CROSS) {
-                const cx = (x1 + x2) / 2;
-                const cy = (y1 + y2) / 2;
-                const d = 0.12;
-                marks.push(svg('path', { class: `cross${extra}`, d: `M${cx - d} ${cy - d}L${cx + d} ${cy + d}M${cx + d} ${cy - d}L${cx - d} ${cy + d}`, 'stroke-width': 0.055 }));
-            }
+            else if (value === CROSS) marks.push(svg('path', { class: `cross${extra}`, d: crossPath(edge), 'stroke-width': 0.055 }));
         });
         markLayer.replaceChildren(...marks);
 
@@ -188,6 +192,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
                 const [x1, y1, x2, y2] = edgeXY(item.i);
                 return [svg('line', { class: 'hint-edge recommended', x1, y1, x2, y2, 'stroke-width': 0.34 })];
             }
+            // 根拠の ×：盤にまだ印のない辺にだけ描く
+            if (item?.k === 'x' && item.i >= 0 && item.i < geo.edgeCount) return shown[item.i] === EMPTY ? [svg('path', { class: 'hint-cross recommended', d: crossPath(item.i), 'stroke-width': 0.075 })] : [];
             if (item?.k === 'c' && item.i >= 0 && item.i < geo.cellCount) return [cellRect(item.i, 'hint-cell recommended', 0.04)];
             if (item?.k === 'r' && item.i >= 0 && item.i < model.roomCount) return model.roomCells[item.i].map(cell => cellRect(cell, 'hint-room recommended'));
             return [];
