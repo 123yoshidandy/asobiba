@@ -129,13 +129,13 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // タイトルの「オンラインで遊ぶ」ボタンの名前の候補（ゲームによって違う）
 const ONLINE_LABELS = ['オンラインで遊ぶ', 'オンライン対戦', 'オンライン', '対戦', '対戦する'];
 
-// 入口とロビーが独自の画面のゲーム（docs/online.md）。共通のロビーを操作するこの試験では扱えない
+// 入口とロビーが独自の画面のゲーム（docs/online.md）。共通のロビーを操作するこの試験では扱えず、online-e2e-custom.mjs で確かめる
 export const CUSTOM_LOBBY = ['mine-blocks', 'panel-de-pon', 'wordle'];
 
 const FINISH_MAX_MOVES = 2000; // --finish で打つ手の上限（止まらないゲームの安全装置）
 
 // 2ページを同時に使うので、後ろのページのタイマーを間引かせない（間引かれると、CPU の手を見せる間が何秒にも延びる）
-const NO_THROTTLE = ['--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'];
+export const NO_THROTTLE = ['--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'];
 const NO_MOVE_MS = 30000; // 打てる席がないまま、これだけたったら止まったとみなす
 
 // CPU プロファイル（DevTools の Profiler.stop の結果）から、自分の処理に時間を使った関数を、多い順に n 個
@@ -151,7 +151,7 @@ export function topFunctions({ nodes, samples = [], timeDeltas = [] }, n = 12) {
 }
 
 export async function runE2E({ game, moves: requestedMoves = 6, shots = null, finish = false, profile = false }) {
-    if (CUSTOM_LOBBY.includes(game)) throw new Error(`${game} は入口とロビーが独自の画面なので、この試験では扱えません（npm test で確かめる）`);
+    if (CUSTOM_LOBBY.includes(game)) throw new Error(`${game} は入口とロビーが独自の画面なので、この試験では扱えません（node scripts/online-e2e-custom.mjs で確かめる）`);
     const moves = finish ? FINISH_MAX_MOVES : requestedMoves;
     const definition = await loadDefinition(game);
     if (!definition) throw new Error(`${game} にゲームの定義（server/src/game-definition.js）がありません`);

@@ -63,7 +63,10 @@ jobs:
           failed=""
           for game in "${games[@]}"; do
             echo "### $game"
-            node scripts/online-e2e.mjs "$game" "${options[@]}" || failed="$failed $game"
+            case "$game" in
+              mine-blocks|panel-de-pon|wordle) node scripts/online-e2e-custom.mjs "$game" --shots online-e2e || failed="$failed $game" ;;
+              *) node scripts/online-e2e.mjs "$game" "${options[@]}" || failed="$failed $game" ;;
+            esac
           done
           if [ -n "$failed" ]; then
             echo "::error::失敗:$failed"
