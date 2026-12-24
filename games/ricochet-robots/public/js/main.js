@@ -834,6 +834,9 @@ function showNote(text) {
     const toast = $('#toast');
     toast.textContent = text;
     toast.hidden = false;
+    // 盤とおすすめの印を隠さないように、盤のすぐ上に出す。盤が見えていない画面では、CSS の場所のまま
+    const board = $('#board').getBoundingClientRect();
+    toast.style.top = board.height ? `${Math.max(8, board.top - toast.offsetHeight - 8)}px` : '';
     clearTimeout(app.toastTimer);
     app.toastTimer = setTimeout(hideToast, TOAST_MS);
 }
