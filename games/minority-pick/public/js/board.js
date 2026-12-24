@@ -19,13 +19,17 @@ export const info = (view) => `第${view.round}/${view.rounds}問`;
 export const isDraw = (view) => view.winners.length === view.players.length;
 
 // 1台を回して遊ぶときの、渡す相手を示す覆い。見終わるまで答えのボタンを出さない
-export const needsCover = (view, seen) => Boolean(view.hotseat && view.phase === 'choose' && seen !== `${view.round}:${view.you}`);
+// 人が全員選び終えて CPU を待つ間は、覆いも出さない（渡すと最初の人の答えが見えるため）
+export const needsCover = (view, seen) => Boolean(view.hotseat && view.phase === 'choose' && view.actors.includes(view.you) && seen !== `${view.round}:${view.you}`);
+
+// 自分の選んだ答えを強調してよいか。1台を回すときは、手番でなければ、だれの答えも出さない
+export const shownPick = (view, sel) => (view.hotseat && !view.actors.includes(view.you) ? null : view.myPick ?? sel.side);
 
 export function renderTable(ctx) {
     const { view, can, sel, hint, covered } = ctx;
     const open = view.phase !== 'choose';
     const answers = SIDES.map(side => {
-        const picked = !open && !covered && (view.myPick ?? sel.side) === side;
+        const picked = !open && !covered && shownPick(view, sel) === side;
         const count = open ? view.result.picks.filter(p => p === side).length : null;
         const lose = open && !view.result.winners.some(id => view.result.picks[id] === side);
         const enabled = can && view.phase === 'choose' && !covered;
