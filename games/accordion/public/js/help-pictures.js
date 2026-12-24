@@ -33,7 +33,7 @@ const SCENES = {
             const ok = REACH.includes(at - index) && matches(moving, piles[index]);
             return `<div class="pic-card">${cardHtml(piles[index], { cls: ok ? 'pic-on' : REACH.includes(at - index) ? '' : 'pic-ng' })}${note(text)}</div>`;
         };
-        return pic(`${cell(0, '4つ左')}${cell(1, '3つ左')}${cell(2, '')}${cell(3, 'すぐ左')}${withNote(cardHtml(moving, { cls: 'pic-on' }), '動かす札')}${caption(['右の ♦6 は、<b>すぐ左</b>の ♦4（同じスート）か、<b>3つ左</b>の ♠6（同じ数字）に重ねられる', '4つ以上左の ♦K は、同じスートでも届かない'])}`);
+        return pic(`${cell(0, '4つ左')}${cell(1, '3つ左')}${cell(2, '')}${cell(3, 'すぐ左')}${withNote(cardHtml(moving, { cls: 'pic-on' }), '動かす札')}${caption(['右の ♦7 は、<b>すぐ左</b>の ♦5（同じスート）か、<b>3つ左</b>の ♠7（同じ数字）に重ねられる', '4つ以上左の ♦K は、同じスートでも届かない'])}`);
     },
 
     // 重ねられる組：スートか数字が同じ
@@ -50,7 +50,7 @@ const SCENES = {
     stack: () => {
         const below = cardOf(S, 4);
         const top = cardOf(D, 4);
-        return pic(`${withNote(row([cardHtml(below), cardHtml(top)]), '重ねる前')}${arrow}${withNote(cardHtml(top, { count: 2 }), '重ねたあと')}${caption(['山ごと動いて、列が1つ短くなる', '次の手は、一番上の ♦4 だけで決まる'])}`);
+        return pic(`${withNote(row([cardHtml(below), cardHtml(top)]), '重ねる前')}${arrow}${withNote(cardHtml(top, { count: 2 }), '重ねたあと')}${caption(['山ごと動いて、列が1つ短くなる', '次の手は、一番上の ♦5 だけで決まる'])}`);
     },
 
     // 行き詰まり：どの組も重ねられない
