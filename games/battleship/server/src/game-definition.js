@@ -5,7 +5,7 @@
  * 部屋には参加者・シード・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
  * 海戦ゲームには隠れた情報がある。各プレイヤーには、自分の艦と、自分が撃った結果と沈めた艦だけのビューを送る
  * （相手の艦の位置は、撃沈まで、か終了まで送らない。シードも送らない）
- * 2人で、足りない席は CPU で埋められる。ロビーの設定：CPU の強さ・「命中したらもう一度撃つ」
+ * 2人で、足りない席は CPU で埋められる。ロビーの設定：CPU の強さ・「命中したらもう一度撃つ」「一斉射撃」
  */
 
 import Game, { COMMAND_FIELDS, PLAYER_COUNT } from '../../public/js/game.js';
@@ -18,18 +18,19 @@ export default {
     maxPlayers: PLAYER_COUNT,
     allowCpu: true,
 
-    // 部屋の設定：CPU の強さと、命中したらもう一度撃つか
+    // 部屋の設定：CPU の強さ、命中したらもう一度撃つか、一斉射撃にするか（設定がない古い部屋は、しない）
     settings: {
-        defaults: () => ({ level: 'normal', chain: false }),
+        defaults: () => ({ level: 'normal', chain: false, salvo: false }),
         validate: (patch, current) => ({
             level: typeof patch?.level === 'string' ? normalizeLevel(patch.level) : normalizeLevel(current.level),
-            chain: typeof patch?.chain === 'boolean' ? patch.chain : Boolean(current.chain)
+            chain: typeof patch?.chain === 'boolean' ? patch.chain : Boolean(current.chain),
+            salvo: typeof patch?.salvo === 'boolean' ? patch.salvo : Boolean(current.salvo)
         })
     },
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）。CPU の強さは記録とは別に持つ
     create: ({ players, random, settings }) => {
-        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), chain: Boolean(settings?.chain) });
+        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), chain: Boolean(settings?.chain), salvo: Boolean(settings?.salvo) });
         game.level = normalizeLevel(settings?.level);
         return game;
     },

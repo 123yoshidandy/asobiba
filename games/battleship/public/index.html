@@ -41,7 +41,10 @@
                         <button type="button" role="radio" data-level="strong">つよい</button>
                     </div>
                 </div>
-                <label class="check"><input type="checkbox" id="chain"><span>命中したらもう一度撃つ</span></label>
+                <div class="checks">
+                    <label class="check"><input type="checkbox" id="chain"><span>命中したらもう一度撃つ</span></label>
+                    <label class="check"><input type="checkbox" id="salvo"><span>一斉射撃</span></label>
+                </div>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -130,6 +133,8 @@
             <h3 data-tab="連続">もう一度撃つ</h3>
             <p>ふつうは、1発撃つごとに相手の番です。設定で「命中したらもう一度撃つ」を入れると、<strong>命中（撃沈を含む）したら、続けて撃てます</strong>。はずれたら、相手の番です。</p>
             <div data-pic="chain"></div>
+            <h3 data-tab="一斉">一斉射撃</h3>
+            <p>設定で「一斉射撃」を入れると、自分の番に、<strong>沈んでいない自分の艦の数だけ</strong>マスを選んで、まとめて撃ちます（最初は5発）。結果は、全部の弾がまとめて知らされます。艦を失うほど、撃てる数が減ります。押し直すと照準が外れ、数がそろったら「一斉に発射」で撃ちます。「命中したらもう一度撃つ」とは一緒に選べません。</p>
             <h3 data-tab="コツ">探し方のコツ</h3>
             <p>命中したら、そのまわり（上下左右）を撃って、艦の向きをつかみます。2つ並んだら、その延長線の先を撃ちます。</p>
             <div data-pic="hunt"></div>

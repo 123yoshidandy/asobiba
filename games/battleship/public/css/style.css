@@ -146,6 +146,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .setup .setup-row { display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 800; }
 .setup-label { width: 3em; text-align: right; color: var(--muted); }
 .setup .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 4px; }
+.checks { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 18px; }
+.check:has(input:disabled) { opacity: .45; cursor: default; }
 .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 800; color: var(--muted); cursor: pointer; }
 .check input { width: 22px; height: 22px; accent-color: var(--accent); }
 
