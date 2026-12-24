@@ -78,7 +78,7 @@ export default class LocalGameController {
         const [min, max] = CPU_PLAY_DELAY_MS;
         const last = this.game.events.at(-1)?.type;
         const delay = min + Math.random() * (max - min)
-            + (last === 'trick' ? AFTER_TRICK_MS : 0) + (last === 'deal' ? AFTER_DEAL_MS : 0);
+            + (last === 'trick' || last === 'draw' ? AFTER_TRICK_MS : 0) + (last === 'deal' ? AFTER_DEAL_MS : 0);
         if (this.stallGuard.stopped(this.game)) return;
         this.cancelCpu = Motion.afterIdle(() => {
             const before = this.game.commands.length;

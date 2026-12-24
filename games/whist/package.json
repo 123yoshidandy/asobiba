@@ -14,7 +14,10 @@
       "カードゲーム"
     ],
     "minutes": [10, 15],
-    "weight": 2
+    "weight": 2,
+    "variants": [
+      "ジャーマンホイスト"
+    ]
   },
   "dependencies": {
     "netplay-kit": "*"

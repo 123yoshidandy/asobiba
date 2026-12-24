@@ -4,7 +4,8 @@ import { createTestServer } from 'netplay-kit/server/testing.js';
 import definition from '../server/src/game-definition.js';
 import { suggest } from '../public/js/cpu-player.js';
 
-testOnline({ definition, suggest });
+// 4人の組戦で確かめる（2人はジャーマンホイスト）
+testOnline({ definition: { ...definition, minPlayers: 4 }, suggest });
 
 describe('オンライン対戦（ウィスト）', () => {
     it('自分の手札だけが届き、ほかの人の手札は届かない', async () => {

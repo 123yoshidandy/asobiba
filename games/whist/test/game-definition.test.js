@@ -15,9 +15,9 @@ describe('オンライン対戦のゲームの定義', () => {
     const create = (settings) => definition.create({ players: [{ name: 'A' }, { name: 'B' }, { name: 'C', isCPU: true }, { name: 'D', isCPU: true }], settings, random: createRandom(5) });
 
     it('部屋の設定：CPU の強さと目標の点。古い強さの名前は読み替え、知らない目標は7点', () => {
-        expect(definition.settings.defaults()).toEqual({ level: 'normal', target: 7 });
-        expect(definition.settings.validate({ level: 'hard', target: 5 }, definition.settings.defaults())).toEqual({ level: 'strong', target: 5 });
-        expect(definition.settings.validate({ level: 'x' }, definition.settings.defaults())).toEqual({ level: 'normal', target: 7 });
+        expect(definition.settings.defaults()).toEqual({ level: 'normal', target: 7, variant: 'standard' });
+        expect(definition.settings.validate({ level: 'hard', target: 5 }, definition.settings.defaults())).toEqual({ level: 'strong', target: 5, variant: 'standard' });
+        expect(definition.settings.validate({ level: 'x' }, definition.settings.defaults())).toEqual({ level: 'normal', target: 7, variant: 'standard' });
         expect(() => definition.settings.validate({ target: 8 }, definition.settings.defaults())).toThrow();
         const game = create({ level: 'strong', target: 5 });
         expect(game.options.target).toBe(5);

@@ -36,6 +36,9 @@
             <h1 data-title-size="l" class="logo">Whist</h1>
             <p class="subtitle">ウィスト</p>
             <div class="setup">
+                <div class="row"><span class="row-label">遊び方</span>
+                    <div class="segment" id="variant" role="radiogroup" aria-label="遊び方"></div>
+                </div>
                 <div class="row"><span class="row-label">CPU</span>
                     <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
                 </div>
@@ -128,6 +131,11 @@
             <p>13回のトリックが終わったら、<strong>6回を超えた分</strong>だけ点になります。7トリックで1点、8トリックで2点、…、13トリックで7点です。6トリック以下の組は0点です。</p>
             <div data-pic="score"></div>
             <p>オナー（切り札の絵札を持つ組の加点）はありません。</p>
+            <h3 data-tab="2人">2人のジャーマンホイスト</h3>
+            <p>タイトルで「2人ジャーマン」を選ぶと、1対1で遊びます。13枚ずつ配り、残り26枚を山にします。山の一番上は表向きで、最初の表向きの札のスートが<strong>切り札</strong>です。</p>
+            <div data-pic="german"></div>
+            <p><strong>前半</strong>の13トリックは札の取り合いです。取った人は表向きの札を手に入れ、負けた人は次の伏せた札を引きます。前半のトリックの数は点になりません。欲しい札なら勝ち、いらない札なら負けるのがこつです。</p>
+            <p>山がなくなったら<strong>後半</strong>。残った13枚で13トリックを争い、6回を超えた分が点になります。表向きで取られた札と出た札を覚えておくと、相手の手札がわかります。</p>
             <h3>操作</h3>
             <p>札を押して選び、もう一度押すか「出す」で出します。出せない札は暗くなります。手札は、切り札を左に、ほかのスートを順に並べます。ヒント（電球）で、おすすめの手を見られます。</p>
         </div>

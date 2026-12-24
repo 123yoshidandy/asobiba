@@ -442,3 +442,8 @@ dialog h2:focus-visible { outline: none; }
 /* 結果の窓の3つのボタンは、狭い画面でも1段に収める */
 #result .buttons { gap: 8px; }
 #result .buttons .btn { flex: 1 1 0; min-width: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+
+/* ジャーマンホイスト：山と表向きの札は場の左に置く */
+.slot-stock { left: calc(var(--cw) * -2.5); top: calc(var(--ch) / -2); }
+#variant button { width: auto; min-width: 100px; padding: 0 8px; }
+.seat[hidden] { display: none; }

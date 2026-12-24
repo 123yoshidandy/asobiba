@@ -12,6 +12,7 @@
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { basicPlay, searchPlay } from './cpu-search.js';
+import { basicDraw, strongDraw, solvePlay } from './german-cpu.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
@@ -66,7 +67,13 @@ export function decidePlay(view, random, profile = PROFILES.normal) {
     if (legal.length === 1) return legal[0];
     profile = resolve(profile, random);
     if (profile.random || (profile.blunder && random() < profile.blunder)) return legal[Math.floor(random() * legal.length)];
-    if (profile.samples) return searchPlay(view, random, profile.samples);
+    if (view.variant === 'german') {
+        if (view.stage === 1) return profile.samples ? strongDraw(view) : basicDraw(view);
+        const solved = profile.samples ? solvePlay(view) : null;
+        if (solved) return solved;
+    } else if (profile.samples) {
+        return searchPlay(view, random, profile.samples);
+    }
     return basicPlay({ legal, trick: view.trick, trump: view.trump, seat: view.you });
 }
 

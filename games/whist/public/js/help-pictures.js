@@ -1,7 +1,7 @@
 /**
  * 遊び方の図：画面と同じトランプ（art.js の cardHtml）で、小さな場面を描く（docs/help-pictures.md）
  * 遊び方は index.html に直書きなので、節の中の [data-pic] に renderHelpPictures(root) で中身を入れる
- *   場面：end / deal / follow / trick / ruff / score
+ *   場面：end / deal / follow / trick / ruff / german / score
  */
 
 import { cardHtml, backHtml, suitIcon } from './art.js';
@@ -38,6 +38,9 @@ const SCENES = {
         const win = trickWinner(trick, 'H');
         return pic(`${trick.map((t, i) => card(t.card, `${i + 1}番目${t.seat === win ? ' 取る' : ''}`, t.seat === win ? 'pic-win' : '')).join('')}${caption(['ハートが切り札なら、スペードを持っていない人が出した<b>切り札の 2</b> が、スペードの A にも勝つ'])}`);
     },
+
+    // 2人（ジャーマンホイスト）：表向きの札を取り合い、負けた人は伏せた札を引く
+    german: () => pic(`${card('KD', '表向き')}<div class="pic-card"><span class="pic-row">${backHtml()}</span>${note('次の札')}</div>${arrow}${card('KD', '勝った人', 'pic-win')}<div class="pic-card"><span class="pic-row">${backHtml()}</span>${note('負けた人')}</div>${caption(['前半は<b>勝つと表向きの札</b>、負けると伏せた札', '山がなくなったら、後半の13回で勝負'])}`),
 
     // 得点：6トリックを超えた分
     score: () => {

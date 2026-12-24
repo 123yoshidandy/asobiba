@@ -6,7 +6,10 @@
  * 席は、自分を下にして、時計回りに 左 → 上 → 右 と並べる。上の席が味方
  */
 
-import { SUIT_NAMES, TARGETS, DEFAULT_TARGET, PLAYERS, HAND_SIZE, normalizeTarget, suitOf, teamOf } from './game.js';
+import {
+    SUIT_NAMES, TARGETS, DEFAULT_TARGET, PLAYERS, DUEL_PLAYERS, HAND_SIZE, VARIANTS, VARIANT_NAMES,
+    normalizeTarget, normalizeVariant, playersFor, suitOf, teamOf, cardText
+} from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -40,7 +43,7 @@ function alternateColors(hand) {
 }
 
 // 再生の間（ミリ秒）
-const STEP_MS = { deal: 900, play: 400, trick: 750, sweep: 520 };
+const STEP_MS = { deal: 900, play: 400, trick: 750, sweep: 520, draw: 900 };
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -48,9 +51,9 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = loadJson(key, {});
-        return { level: normalizeLevel(saved.level), target: normalizeTarget(saved.target) };
+        return { level: normalizeLevel(saved.level), target: normalizeTarget(saved.target), variant: normalizeVariant(saved.variant) };
     } catch {
-        return { level: 'normal', target: DEFAULT_TARGET };
+        return { level: 'normal', target: DEFAULT_TARGET, variant: 'standard' };
     }
 }
 
@@ -76,9 +79,10 @@ export default class UI {
             game: GAME,
             serverUrl: getServerUrl(),
             cpuStepDelayMs: 800,
-            minPlayers: PLAYERS,
+            minPlayers: DUEL_PLAYERS,
             maxPlayers: PLAYERS,
             settings: [
+                { key: 'variant', label: '遊び方', options: VARIANTS.map(value => ({ value, label: VARIANT_NAMES[value] })) },
                 { key: 'level', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) },
                 { key: 'target', label: '目標の点', options: TARGETS.map(value => ({ value, label: `${value}点` })) }
             ],
@@ -159,8 +163,10 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: { target: this.settings.target }, level: this.settings.level });
+        const names = CPU_NAMES.slice(0, playersFor(this.settings.variant) - 1);
+        const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...names.map(name => ({ name, isCPU: true }))];
+        const options = { target: this.settings.target, ...(this.settings.variant === 'german' ? { variant: 'german' } : {}) };
+        this.startGame({ players, options, level: this.settings.level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -195,6 +201,7 @@ export default class UI {
             saveSettings(this.settings);
             this.renderSetup();
         });
+        choose('#variant', 'variant', normalizeVariant);
         choose('#level', 'level', normalizeLevel);
         choose('#target', 'target', normalizeTarget);
         guardStart($('#start'), peekSavedGame, () => this.newGame());
@@ -268,6 +275,7 @@ export default class UI {
             $(id).innerHTML = entries.map(([value, label]) =>
                 `<button data-value="${value}" role="radio" aria-checked="${String(value) === String(current)}" class="${String(value) === String(current) ? 'on' : ''}">${label}</button>`).join('');
         };
+        segment('#variant', [['standard', '4人組戦'], ['german', '2人ジャーマン']], this.settings.variant);
         segment('#level', Object.entries(LEVELS), this.settings.level);
         segment('#target', TARGETS.map(value => [value, `${value}点`]), this.settings.target);
     }
@@ -399,13 +407,25 @@ export default class UI {
             this.queue.unshift({ type: 'sweep', winner: event.winner, state: event.state, hand: event.hand });
             return STEP_MS.trick;
         case 'sweep': {
-            const rects = [...document.querySelectorAll('#trick .card')].map(el => ({ card: el.dataset.card, rect: rectOf(el) }));
+            const rects = [...document.querySelectorAll('#trick .slot:not(.slot-stock) .card')].map(el => ({ card: el.dataset.card, rect: rectOf(el) }));
             this.display = this.withState(event);
             this.render();
             const to = rectOf(this.seatEl(event.winner));
             rects.forEach(({ card, rect }, i) => fly(cardHtml(card), rect, to, { delay: i * 40 }));
             this.bump(this.seatEl(event.winner));
             return STEP_MS.sweep;
+        }
+        case 'draw': {
+            // 表向きの札は取った人へ。引いた札は、自分の分だけわかる
+            const before = this.display.hand;
+            const from = rectOf($('#trick .slot-stock .card'));
+            this.display = this.withState(event);
+            this.render();
+            const drawn = event.hand.find(c => !before.includes(c) && c !== event.card);
+            const took = event.winner === you ? `あなたが ${cardText(event.card)} を取りました` : `${this.nameOf(event.winner)}が ${cardText(event.card)} を取り、あなたは ${drawn ? cardText(drawn) : '1枚'} を引きました`;
+            this.toast(event.state.stage === 2 ? `${took}。ここから後半` : took);
+            if (from) fly(cardHtml(event.card), from, rectOf(this.seatEl(event.winner)), {});
+            return STEP_MS.draw;
         }
         case 'handEnd':
             this.display = this.withState(event, { hand: [] });
@@ -475,7 +495,18 @@ export default class UI {
     }
 
     posOf(seat) {
+        if (this.duel()) return seat === this.view.you ? 'bottom' : 'top';
         return POSITIONS[(seat - this.view.you + 4) % 4];
+    }
+
+    // ジャーマンホイスト（2人）か
+    duel() {
+        return this.view.players.length === DUEL_PLAYERS;
+    }
+
+    // 自分の側の呼び名
+    mineLabel() {
+        return this.duel() ? 'あなた' : '味方';
     }
 
     nameOf(seat) {
@@ -525,15 +556,16 @@ export default class UI {
 
     renderTop() {
         const d = this.display;
-        $('#round-info').innerHTML = d.phase === 'end' ? '結果' : `第${d.round}回<span class="dir">${Math.min(d.trickNo, HAND_SIZE)}/${HAND_SIZE}</span>`;
+        const stage = this.duel() ? (d.stage === 1 ? '前半' : '後半') : '';
+        $('#round-info').innerHTML = d.phase === 'end' ? '結果' : `第${d.round}回<span class="dir">${stage}${Math.min(d.trickNo, HAND_SIZE)}/${HAND_SIZE}</span>`;
     }
 
     // 得点・切り札・取ったトリック
     renderStatus() {
         const d = this.display;
         const mine = teamOf(this.view.you);
-        const trump = `<span class="trump-chip" title="切り札">切り札 ${suitIcon(d.trump)}<b>${SUIT_NAMES[d.trump]}</b></span><span class="tricks-chip" title="取ったトリック（味方－相手）">取 <b>${d.teamTricks[mine]}</b>－<b>${d.teamTricks[1 - mine]}</b></span>`;
-        $('#status').innerHTML = `<span class="score"><span class="team mine">味方 <b>${d.scores[mine]}</b></span><span class="team">相手 <b>${d.scores[1 - mine]}</b></span><span class="goal" title="先に着いたほうの勝ち">/${d.target}点</span></span>
+        const trump = `<span class="trump-chip" title="切り札">切り札 ${suitIcon(d.trump)}<b>${SUIT_NAMES[d.trump]}</b></span><span class="tricks-chip" title="取ったトリック（${this.mineLabel()}－相手）">取 <b>${d.teamTricks[mine]}</b>－<b>${d.teamTricks[1 - mine]}</b></span>`;
+        $('#status').innerHTML = `<span class="score"><span class="team mine">${this.mineLabel()} <b>${d.scores[mine]}</b></span><span class="team">相手 <b>${d.scores[1 - mine]}</b></span><span class="goal" title="先に着いたほうの勝ち">/${d.target}点</span></span>
             <span class="trump">${trump}</span>`;
     }
 
@@ -549,8 +581,11 @@ export default class UI {
 
     renderSeats() {
         const d = this.display;
+        // 2人のときは左右の席を出さない
+        document.querySelectorAll('#table .seat').forEach(el => { el.hidden = true; });
         d.players.filter(p => p.id !== this.view.you).forEach(p => {
             const el = $(`.seat[data-pos="${this.posOf(p.id)}"]`);
+            el.hidden = false;
             const active = this.actorSeat(d) === p.id;
             const status = active ? '<span class="thinking" aria-label="考えています"><i></i><i></i><i></i></span>' : '';
             el.className = `seat seat-${this.posOf(p.id)} ${active ? 'active' : ''} ${teamOf(p.id) === teamOf(this.view.you) ? 'ally' : ''}`;
@@ -569,8 +604,11 @@ export default class UI {
     renderTrick() {
         const d = this.display;
         let html = '';
-        if (d.trick.length === 0 && d.trumpHeld && d.phase === 'play') {
+        if (d.variant !== 'german' && d.trick.length === 0 && d.trumpHeld && d.phase === 'play') {
             html = `<div class="slot slot-center">${cardHtml(d.trumpCard, { cls: 'trump-card' })}<span class="up-note">${escapeHtml(this.nameOf(d.dealer))}の最後の札＝切り札${SUIT_NAMES[d.trump]}</span></div>`;
+        }
+        if (d.variant === 'german' && d.stage === 1 && d.upcard) {
+            html += `<div class="slot slot-stock">${cardHtml(d.upcard, { cls: 'trump-card' })}<span class="up-note">表向き・山${d.stockCount}</span></div>`;
         }
         html += d.trick.map(t => `<div class="slot slot-${this.posOf(t.seat)}">${cardHtml(t.card, { cls: t.card === d.winner ? 'winning' : '' })}</div>`).join('');
         $('#trick').innerHTML = html;
@@ -636,6 +674,7 @@ export default class UI {
     teamName(team) {
         const you = this.view.you;
         const players = this.view.players;
+        if (this.duel()) return team === you ? 'あなた' : players[team].name;
         const names = [team, team + 2].map(seat => (seat === you ? 'あなた' : players[seat].name));
         return `${team === teamOf(you) ? '味方' : '相手'}（${names.join('・')}）`;
     }
@@ -650,9 +689,9 @@ export default class UI {
     // 1回の結果の要約（回の窓と、最後の結果の窓で使う）
     handSummaryHtml(event) {
         const mine = teamOf(this.view.you);
-        const kind = event.points === 0 ? '6トリックまでは点になりません' : `${event.team === mine ? '味方' : '相手'}に <b>${event.points}</b> 点`;
+        const kind = event.points === 0 ? '6トリックまでは点になりません' : `${event.team === mine ? this.mineLabel() : '相手'}に <b>${event.points}</b> 点`;
         return `<div>切り札：${suitIcon(event.trump)}<b>${SUIT_NAMES[event.trump]}</b></div>
-            <div>トリック：味方 <b>${event.teamTricks[mine]}</b>－相手 <b>${event.teamTricks[1 - mine]}</b>（7以上で点）</div>
+            <div>${this.duel() ? '後半の' : ''}トリック：${this.mineLabel()} <b>${event.teamTricks[mine]}</b>－相手 <b>${event.teamTricks[1 - mine]}</b>（7以上で点）</div>
             <div class="kind ${event.team === mine ? 'good' : 'bad'}">${kind}</div>`;
     }
 
@@ -686,7 +725,7 @@ export default class UI {
         const you = this.view.you;
         const youWon = winners.includes(you);
         const winTeam = teamOf(winners[0]);
-        $('#result-title').textContent = youWon ? '味方の勝ち' : '相手の勝ち';
+        $('#result-title').textContent = youWon ? `${this.mineLabel()}の勝ち` : '相手の勝ち';
         const order = [winTeam, 1 - winTeam];
         $('#result-list').innerHTML = order.map(team => `<li class="${team === winTeam ? 'winner' : ''} ${team === teamOf(you) ? 'mine' : ''}">
             <span class="r-name">${escapeHtml(this.teamName(team))}</span>
