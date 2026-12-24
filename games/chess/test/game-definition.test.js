@@ -59,9 +59,9 @@ describe('オンライン対戦のゲームの定義', () => {
         expect(definition.view(game, 1, { since: 0 }).winner).toBe(game.winner);
     });
 
-    it('対戦中に部屋を出た人の席は CPU が続ける。切断は待つ', () => {
+    it('切断したまま替えられた席は CPU が続ける。切断は待つ', () => {
         const game = create();
-        definition.onPlayerGone(ctxFor(game, null, null), { seat: 0, reason: 'left' });
+        definition.onPlayerGone(ctxFor(game, null, null), { seat: 0, reason: 'left', takeover: true });
         expect(game.players[0].isCPU).toBe(true);
         expect(definition.cpu.needsStep(game)).toBe(true);
         const ctx = ctxFor(game, null, null);
@@ -100,6 +100,18 @@ function indexOfE2() {
     return 6 * 8 + 4;
 }
 
+describe('自分で部屋を出た人', () => {
+    it('投了の負けになり、相手の勝ちで終わる', () => {
+        const game = definition.create({ players: [{ name: 'A' }, { name: 'B' }], settings: definition.settings.defaults(), firstSeat: 0, random: () => 0.5, now: 0 });
+        definition.onPlayerGone({ game, settings: {}, ignore: () => {} }, { seat: 1, reason: 'left' });
+        expect(definition.isOver(game)).toBe(true);
+        expect(definition.result(game)).toEqual({ winners: [0] });
+        expect(game.players[1].isCPU).toBeFalsy();
+        // 保存して読み直しても、終わったまま
+        expect(definition.isOver(definition.restore(JSON.parse(JSON.stringify(definition.persist(game)))))).toBe(true);
+    });
+});
+
 describe('CPU の強さ', () => {
     const create = (settings) => definition.create({ players: [{ name: 'A' }, { name: 'B', isCPU: true }], settings, firstSeat: 0, random: () => 0.5, now: 0 });
 
@@ -117,7 +129,7 @@ describe('CPU の強さ', () => {
     it('抜けた席を引き継ぐ CPU にも、部屋の強さが効く（強さのない部屋はふつう）', () => {
         for (const [settings, expected] of [[{ level: 'easy' }, 'easy'], [{}, 'normal']]) {
             const game = create({});
-            definition.onPlayerGone({ game, settings, ignore: () => {} }, { seat: 0, reason: 'left' });
+            definition.onPlayerGone({ game, settings, ignore: () => {} }, { seat: 0, reason: 'left', takeover: true });
             expect(game.players[0]).toMatchObject({ isCPU: true, cpuLevel: expected });
         }
     });
