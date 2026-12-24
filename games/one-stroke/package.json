@@ -1,0 +1,40 @@
+{
+  "name": "one-stroke",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs",
+    "sw": "node ../../packages/puzzle-kit/tools/precache.mjs ."
+  },
+  "portal": {
+    "original": "One Stroke Drawing",
+    "aliases": [
+      "ひとふでがき",
+      "一筆がき",
+      "ひと筆書き",
+      "オイラー路",
+      "Euler Path",
+      "線をなぞる"
+    ],
+    "genres": [
+      "パズル"
+    ],
+    "players": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "minutes": [
+      1,
+      5
+    ],
+    "weight": 1
+  },
+  "dependencies": {
+    "netplay-kit": "*",
+    "puzzle-kit": "*"
+  }
+}
