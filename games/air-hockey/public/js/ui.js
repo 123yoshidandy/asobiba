@@ -9,7 +9,7 @@ import { createGame } from './game.js';
 import { LEVELS, normalizeLevel } from './cpu-player.js';
 import { POINTS, DEFAULT_POINTS, normalizePoints, FP, FPS, STALL_FRAMES, SERVE_FRAMES } from './table.js';
 import { LocalController, OnlinePredictor } from './game-controller.js';
-import { makeView, drawGame, COLORS } from './render.js';
+import { makeView, drawGame, stillKey, COLORS } from './render.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { titleArt } from './art.js';
 import { music } from './music.js';
@@ -212,6 +212,7 @@ export default class UI {
         this.recorded = false;
         this.userPaused = false;
         this.lastStallFrame = -1;
+        this.drawnStill = null;
         $('#end-result').hidden = true;
         this.resumeLeft = 0;       // 再開の数えの残り（ミリ秒）
         $('#paused').hidden = true;
@@ -318,6 +319,10 @@ export default class UI {
         const age = dt / 16.7;
         this.fx.forEach(ring => { ring.age += age; });
         this.fx = this.fx.filter(ring => ring.age < ring.life);
+        // 止めている間と終わったあとは、同じ絵を描き直さない（電池を使わない）
+        const still = stillKey(game, { held: c.paused && this.resumeLeft === 0, rings: this.fx.length, w, h, orient: this.view.orient });
+        if (still && still === this.drawnStill) return;
+        this.drawnStill = still;
         drawGame(canvas.getContext('2d'), this.view, game, { facing: !c.isOnline && c.mode === 'two', fx: reducedMotion() ? [] : this.fx, dpr });
         if (this.resumeLeft > 0) drawCount(canvas, Math.ceil(this.resumeLeft / 1000));
         this.renderStatus(game);
