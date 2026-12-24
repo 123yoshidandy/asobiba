@@ -34,6 +34,15 @@ const optionsFor = ({ length, level, sanma, clear, seventeen }) => (seventeen
     ? { length, level, seventeen: true }
     : { length, level, ...(sanma ? { sanma: true } : {}), ...(clear ? { clear: true } : {}) });
 const WALL_SHOWN = 10;          // 透ける牌：次にツモる牌を何枚並べるか
+// 手牌の段の幅：手牌1枚の幅を1としたときの牌の幅の合計（units）と、すき間の合計（gaps、px）。鳴いた牌の大きさは style.css の .hand .melds .tile と合わせる
+function handWidth(count, melds, nuki) {
+    const shown = melds.reduce((sum, m) => sum + m.tiles.length, 0) + nuki;
+    const side = melds.filter(m => m.type !== 'ankan').length;   // 横に倒した牌（加えた牌も倒す）
+    const added = melds.filter(m => m.added !== undefined && m.added !== null).length;
+    const units = count + (shown - side - added) * .78 + (side + added) * 1.06;
+    return { units: Math.max(1, Math.round(units * 100) / 100), gaps: count + 4 + (shown ? 6 + 8 * (melds.length + 1) : 0) };
+}
+
 const CALL_LABELS = { pon: 'ポン', chi: 'チー', kan: 'カン', riichi: 'リーチ', ron: 'ロン', tsumo: 'ツモ', kyuushu: '九種九牌', nuki: '北' };
 const RESULT_DELAY_MS = 1100;   // 和了の声を見せてから結果を出す
 const AUTO_DISCARD_MS = 550;    // 立直のあとのツモ切り
@@ -618,6 +627,9 @@ export default class UI {
         const melds = me.melds.length || me.nuki?.length
             ? `<div class="melds">${me.melds.map(m => this.meldsHtml(m, me.id, 'md')).join('')}${this.nukiHtml(me, 'md')}</div>` : '';
         $('hand').innerHTML = `<div class="hand-tiles">${hand}</div>${melds}`;
+        const { units, gaps } = handWidth(tiles.length + (drawn !== null ? 1 : 0), me.melds, me.nuki?.length ?? 0);
+        $('hand').style.setProperty('--units', units);
+        $('hand').style.setProperty('--gaps', gaps);
         $('hand').classList.toggle('my-turn', myTurn);
     }
 
