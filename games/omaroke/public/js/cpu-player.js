@@ -216,6 +216,9 @@ function randomCommand(view, random) {
             else command.target = pickOne(o.targets, random);
         }
         if (o.slots?.length) command.slot = pickOne(o.slots, random);
+        // 玄人の回復：バトルポケモンに使えない相手は、ベンチに使う
+        const slots = command.target !== undefined ? o.slots?.[command.target] : null;
+        if (slots && !slots.includes(view.players[command.target].battle)) command.slot = slots[0];
         options.push(command);
     });
     return pickOne(options, random);

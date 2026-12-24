@@ -204,7 +204,7 @@ export const CARDS = {
     revive: { name: 'げんきのかけら', kind: 'tool', count: 2, target: 'any', text: 'ポケモン 1 匹の HP を最大まで回復。ほかの人の番は、HP が 0 になったポケモンにだけ使える。残りが 2 人のときは使えない' },
     nugget: { name: 'きんのたま', kind: 'tool', count: 2, target: 'any', text: '選んだ人が 2 枚引く' },
     fullHeal: { name: 'なんでもなおし', kind: 'tool', count: 3, target: 'any', text: '選んだ人のバトルポケモンの特殊状態を治す' },
-    rareCandy: { name: 'ふしぎなアメ', kind: 'tool', count: 3, target: 'self', text: '玄人ルール：自分のポケモン 1 匹を進化させる。基本ルール：バトルポケモンの最大 HP +1、HP 1 回復' },
+    rareCandy: { name: 'ふしぎなアメ', kind: 'tool', count: 3, target: 'self', text: '玄人ルール：自分のポケモン 1 匹を進化させる。基本ルール：バトルポケモンの最大 HP +1（元の HP +2 まで）、HP 1 回復' },
     lifeOrb: { name: 'いのちのたま', kind: 'item', count: 2, target: 'self', text: 'わざのダメージ +1。ダメージを与えたら、自分も 1 ダメージ' },
     choiceBand: { name: 'ちからのハチマキ', kind: 'item', count: 2, target: 'self', text: '手札を 2 枚捨てて、「くらえ！」の代わりにできる' },
     rockyHelmet: { name: 'ゴツゴツメット', kind: 'item', count: 2, target: 'self', text: 'ほかの人のわざでダメージを受けたら、攻撃した相手のバトルポケモンに 1 ダメージ' },

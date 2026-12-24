@@ -52,7 +52,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         myAction: seat !== null && actors.includes(seat),
         // 誰を待っているか（伏せる答え待ちは null）
         waitingOn: game.phase === 'play' ? (pr && SECRET_PROMPTS.includes(pr.kind) && !promptMine ? null : actors[0] ?? null) : null,
-        prompt: pr ? (promptMine ? structuredClone(pr) : { kind: SECRET_PROMPTS.includes(pr.kind) ? 'secret' : pr.kind, seat: SECRET_PROMPTS.includes(pr.kind) ? null : pr.seat, cards: pr.cards ? [...pr.cards] : undefined }) : null,
+        prompt: pr ? (promptMine ? { ...structuredClone(pr), damage: game.promptDamage() } : { kind: SECRET_PROMPTS.includes(pr.kind) ? 'secret' : pr.kind, seat: SECRET_PROMPTS.includes(pr.kind) ? null : pr.seat, cards: pr.cards ? [...pr.cards] : undefined }) : null,
         // 自分の番にできること（画面と CPU が使う）
         options: seat !== null && game.phase === 'play' && !pr && game.turn?.seat === seat ? optionsFor(game, seat) : null,
         acts: game.acts.map(a => ({ ...a })),
@@ -73,6 +73,12 @@ function optionsFor(game, seat) {
     const alive = game.alivePlayers();
     const ok = command => game.validate(seat, command) === null;
     const cards = {};
+    // 使えない理由（判定の文）。相手を選ぶカードは、自分（選べるなら）か最初の相手に使ったときの理由
+    const reasonFor = (id, def) => {
+        const others = alive.filter(t => t !== seat);
+        const target = def.target === 'any' ? seat : others[0];
+        return game.validate(seat, { type: 'play', card: id, target, targets: [target] });
+    };
     p.hand.forEach(id => {
         const key = game.cards[id].key;
         const def = CARDS[key];
@@ -80,6 +86,8 @@ function optionsFor(game, seat) {
             cards[id] = { targets: alive.filter(t => ok({ type: 'play', card: id, target: t })) };
             if (game.mode === 'expert' && (key === 'potion' || key === 'revive')) {
                 cards[id].slots = Object.fromEntries(alive.map(t => [t, [0, 1].filter(s => ok({ type: 'play', card: id, target: t, slot: s }))]));
+                // バトルが満タンでも、ベンチに使える人は選べる
+                cards[id].targets = alive.filter(t => cards[id].slots[t].length > 0);
             }
         } else if (def.target === 'two') {
             cards[id] = { targets: alive.filter(t => ok({ type: 'play', card: id, targets: [t] })), max: 2 };
@@ -89,12 +97,20 @@ function optionsFor(game, seat) {
         } else {
             cards[id] = { usable: ok({ type: 'play', card: id }) };
         }
+        if (!(cards[id].usable || cards[id].targets?.length > 0)) cards[id].reason = reasonFor(id, def);
     });
     const bandTargets = game.hasItem(seat, 'choiceBand') && p.hand.length >= 2 ? alive.filter(t => t !== seat && game.attackBlocked(seat) === null) : [];
+    // ちからのハチマキを持っているのに使えないときの理由
+    let bandReason = null;
+    if (game.hasItem(seat, 'choiceBand') && bandTargets.length === 0) {
+        const target = alive.find(t => t !== seat);
+        bandReason = game.validate(seat, { type: 'band', discards: p.hand.slice(0, 2), target });
+    }
     return {
         cards,
         attackBlocked: game.attackBlocked(seat),
         bandTargets,
+        bandReason,
         canSwitch: ok({ type: 'switch' }),
         evolveSlots: game.mode === 'expert' ? [0, 1].filter(s => ok({ type: 'end', evolve: s })) : [],
         handLimit: game.handLimit(seat)
