@@ -98,6 +98,7 @@ function narrowed(puzzle, geo, grid) {
 const sudoku = {
     id: 'sudoku',
     name: '数独',
+    coop: true,
     rules: [
         'あいているマスに数字を入れましょう。9×9 なら 1〜9、6×6 なら 1〜6 を使います。',
         'どの行（よこ）・列（たて）・太線で囲んだブロックにも、同じ数字が1つずつ入ります。',

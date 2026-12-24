@@ -28,6 +28,8 @@ const CSS = `
 .sdk .value { fill: var(--accent-strong); font-weight: 600; }
 .sdk .value.error { fill: var(--error); }
 .sdk .note { fill: var(--ink-soft); }
+.sdk .who { fill: var(--seat); }
+.sdk .who-no { fill: #fff; font-weight: 700; }
 .sdk.solved .frame { stroke: var(--accent-strong); }
 .sdk.solved .value { fill: var(--ink); }
 .sdk-pad { display: flex; flex-direction: column; gap: 6px; }
@@ -148,6 +150,16 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
                 texts.push(text);
             }
         }
+        // 協力：だれが入れた数字かを、右下の番号の印（色と数字）で出す
+        (decoration.owners ?? []).forEach((seat, i) => {
+            if (seat < 0 || givens[i] || !grid[i]) return;
+            const x = (i % size) + 0.8;
+            const y = Math.floor(i / size) + 0.8;
+            const mark = svg('rect', { class: `who seat-${seat + 1}`, x: x - 0.16, y: y - 0.16, width: 0.32, height: 0.32, rx: 0.07 });
+            const no = svg('text', { class: 'who-no', x, y: y + 0.01, 'font-size': 0.24 });
+            no.textContent = String(seat + 1);
+            texts.push(mark, no);
+        });
         textLayer.replaceChildren(...texts);
         fresh.forEach(text => Motion.popIn(text, { duration: 240 }));
         prevGrid = grid;

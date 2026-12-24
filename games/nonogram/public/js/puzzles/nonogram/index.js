@@ -149,6 +149,7 @@ const validState = (puzzle, state) => Array.isArray(state?.cells) && state.cells
 const nonogram = {
     id: 'nonogram',
     name: 'お絵かきロジック',
+    coop: true,
     rules: [
         '数字をたよりにマスを塗って、絵を完成させるパズルです。盤面の外の数字は、その行・列に続けて塗るマスの数です。行は左から、列は上から、数字の順に並びます。「3 1」なら、3マス続けて塗り、1マス以上あけて1マス塗ります。',
         '塗らないとわかったマスには × を付けておけます。'
