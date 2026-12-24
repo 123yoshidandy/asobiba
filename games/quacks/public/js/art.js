@@ -40,12 +40,24 @@ export const SPACES = (() => {
 
 const spiralPath = () => SPACES.slice(1).map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
 
+// 色だけに頼らない印（白は無地、橙は丸、緑は三角、青は四角、赤はひし形、黄は横棒、紫は十字、黒は輪）。中心 (0,0)
+const CHIP_MARKS = {
+    O: '<circle r="2.8"/>',
+    G: '<path d="M0-3.4L3.6 2.8H-3.6Z"/>',
+    B: '<path d="M-2.6-2.6h5.2v5.2h-5.2z"/>',
+    R: '<path d="M0-3.6L3.6 0L0 3.6L-3.6 0Z"/>',
+    Y: '<path d="M-3.8-1.4h7.6v2.8h-7.6z"/>',
+    P: '<path d="M-1.2-3.6h2.4v2.4h2.4v2.4h-2.4v2.4h-2.4v-2.4h-2.4v-2.4h2.4z"/>',
+    K: '<path fill-rule="evenodd" d="M-3.4 0a3.4 3.4 0 1 0 6.8 0a3.4 3.4 0 1 0-6.8 0M-1.8 0a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0"/>'
+};
+const chipMark = (color, x, y) => (CHIP_MARKS[color] ? `<g class="chip-mark" transform="translate(${x} ${y})" fill="${CHIP_COLORS[color].text}" opacity=".85">${CHIP_MARKS[color]}</g>` : '');
+
 // 材料の札（単体の SVG）
 export function chipSvg(chip, { cls = '' } = {}) {
     const c = CHIP_COLORS[chipColor(chip)];
     return `<svg class="chip ${cls}" viewBox="0 0 40 40" aria-label="${chip}"><circle cx="20" cy="20" r="18" fill="${c.fill}" stroke="${c.edge}" stroke-width="2.5"/>`
         + `<circle cx="20" cy="20" r="13" fill="none" stroke="${c.edge}" stroke-width="1" opacity=".45"/>`
-        + `<text x="20" y="21" fill="${c.text}">${chipValue(chip)}</text></svg>`;
+        + `<text x="20" y="21" fill="${c.text}">${chipValue(chip)}</text>${chipMark(chipColor(chip), 20, 33)}</svg>`;
 }
 
 // 鍋の中の札（SVG の中に置く g）
@@ -55,7 +67,7 @@ function chipG(chip, pos, { cls = '', index = 0 } = {}) {
     return `<g class="pot-chip ${cls}" data-index="${index}" data-pos="${pos}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">`
         + `<g class="pc-inner"><circle r="${CHIP_R}" fill="${c.fill}" stroke="${c.edge}" stroke-width="2.4"/>`
         + `<circle r="${CHIP_R - 5}" fill="none" stroke="${c.edge}" stroke-width="1" opacity=".45"/>`
-        + `<text y="1" fill="${c.text}">${chipValue(chip)}</text></g></g>`;
+        + `<text y="1" fill="${c.text}">${chipValue(chip)}</text>${chipMark(chipColor(chip), 0, CHIP_R - 5)}</g></g>`;
 }
 
 // 鍋全体。player はビューのプレイヤー。mini は小さい表示（数字を省く）
