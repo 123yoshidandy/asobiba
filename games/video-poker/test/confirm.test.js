@@ -56,3 +56,13 @@ describe('引き換え・受け取りの直後', () => {
         expect(run).toHaveBeenCalledTimes(1);
     });
 });
+
+describe('配った直後', () => {
+    it('「配る」の二度押しで、何も残さず引き換えない', () => {
+        const ui = Object.assign(open(), { game: { phase: 'ready', credits: 100 }, locked: false, settings: { bet: 5 }, play: () => ({ ok: true }), clearHint: vi.fn(), render: vi.fn() });
+        ui.deal();
+        const draw = vi.fn();
+        ui.pressAction({ detail: 1 }, draw);
+        expect(draw).not.toHaveBeenCalled();
+    });
+});
