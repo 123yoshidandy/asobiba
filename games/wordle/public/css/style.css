@@ -1261,3 +1261,8 @@ body.no-hint #hint {
     .header-buttons { gap: 5px; }
     .header .logo { font-size: 18px; }
 }
+
+/* 色だけに頼らない印：緑（位置も合う）は下の横線、黄（位置が違う）は左上の三角 */
+:is(.tile, .key, .example-tile, .mini-tile, .title-tile):is(.correct, .present) { position: relative; }
+:is(.tile, .key, .example-tile, .mini-tile, .title-tile).correct::before { content: ''; position: absolute; left: 28%; right: 28%; bottom: 7%; height: max(2px, 7%); border-radius: 2px; background: rgba(255, 255, 255, .75); pointer-events: none; }
+:is(.tile, .key, .example-tile, .mini-tile, .title-tile).present::before { content: ''; position: absolute; left: 0; top: 0; width: 30%; height: 24%; clip-path: polygon(0 0, 100% 0, 0 100%); background: rgba(255, 255, 255, .75); pointer-events: none; }
