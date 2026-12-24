@@ -210,6 +210,14 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .mau-badge { padding: 0 6px; border-radius: 99px; font-size: 12px; color: #2b1a08; background: var(--gold); }
 .total { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .total b { color: var(--text); font-size: 14px; }
+/* 狭い画面では席の中に「マウ！」が並びきらず、枚数に重なるので、名前の段の右に出す */
+@media (max-width: 440px) {
+    .count { white-space: nowrap; }
+    .seat { position: relative; }
+    .seat .mau-badge { position: absolute; top: 5px; right: 5px; padding: 0 4px; font-size: 11px; line-height: 17px; }
+    .seat:has(.mau-badge) .s-head { padding-right: 40px; }
+    .seat:has(.mau-badge) .thinking { margin-left: 0; }
+}
 
 /* 場：山札と場の札。案内の一文 */
 .stage {
