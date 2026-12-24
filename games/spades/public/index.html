@@ -41,6 +41,9 @@
                 <div class="row"><span class="row-label">目標</span>
                     <div class="segment" id="target" role="radiogroup" aria-label="目標の点"></div>
                 </div>
+                <div class="row"><span class="row-label">対戦</span>
+                    <div class="segment" id="style" role="radiogroup" aria-label="ペア戦か個人戦か"></div>
+                </div>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -104,6 +107,7 @@
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>4人で、向かい合う2人が組になって戦います。<strong>ビッド</strong>した数のトリックを組で取ると得点になります。目標の点（500点か250点）に先に着いた組の勝ちです。</p>
+            <p><strong>個人戦</strong>は組を作らず、4人それぞれが自分のビッド・点・バッグを持ちます。数え方は同じで、ニルは±100点だけ（失敗して取った分はバッグにしません）。目標に着いた人の中で一番高い1人の勝ちです（同点なら続けます）。だれかが−200点（250点戦は−100点）以下になったら、その時点で一番高い人の勝ちです。</p>
             <div data-pic="end"></div>
             <h3>ビッド</h3>
             <p>配られた13枚を見て、取るつもりのトリック数（0〜13）を宣言します。親の左隣から順に1人ずつです。<strong>0</strong>は<strong>ニル</strong>で、1つも取らない宣言です。</p>

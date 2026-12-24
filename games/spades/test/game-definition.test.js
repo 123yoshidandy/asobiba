@@ -50,10 +50,10 @@ describe('オンライン対戦のゲームの定義', () => {
 
     it('設定：CPU の強さと目標の点。古い強さの名前や知らない値は読み替える', () => {
         const defaults = definition.settings.defaults();
-        expect(defaults).toEqual({ level: 'normal', target: '500' });
-        expect(definition.settings.validate({ level: 'hard', target: 250 }, defaults)).toEqual({ level: 'strong', target: '250' });
-        expect(definition.settings.validate({ target: 'x' }, { level: 'easy', target: '250' })).toEqual({ level: 'easy', target: '500' });
-        expect(definition.settings.validate({}, { level: 'easy', target: '250' })).toEqual({ level: 'easy', target: '250' });
+        expect(defaults).toEqual({ level: 'normal', target: '500', style: 'pair' });
+        expect(definition.settings.validate({ level: 'hard', target: 250 }, defaults)).toEqual({ level: 'strong', target: '250', style: 'pair' });
+        expect(definition.settings.validate({ target: 'x' }, { level: 'easy', target: '250' })).toEqual({ level: 'easy', target: '500', style: 'pair' });
+        expect(definition.settings.validate({}, { level: 'easy', target: '250' })).toEqual({ level: 'easy', target: '250', style: 'pair' });
         const game = create({ level: 'strong', target: '250' });
         expect(game.target).toBe(250);
         expect(game.level).toBe('strong');

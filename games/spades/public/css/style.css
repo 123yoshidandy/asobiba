@@ -442,3 +442,9 @@ dialog h2:focus-visible { outline: none; }
 /* 結果の窓の3つのボタンは、狭い画面でも1段に収める */
 #result .buttons { gap: 8px; }
 #result .buttons .btn { flex: 1 1 0; min-width: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+
+/* 個人戦：組の表示は自分だけで、点とバッグは各席に出す */
+.team[hidden] { display: none; }
+.s-total { font-size: 12px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.s-total b { color: var(--text); font-size: 14px; }
+.s-total .took b { color: var(--gold); }

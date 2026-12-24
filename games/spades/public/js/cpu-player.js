@@ -6,6 +6,7 @@
  *   とても弱い手はニルにする
  * - 出す：組の目標（ビッドの合計）に足りているかで、取りにいくか、取らずに逃げるか（バッグを増やさない）を決める
  *   - ニルの本人は、取らない札を選ぶ。相方がニルのときは、相方の代わりにトリックを取る
+ * - 個人戦は味方がいない。自分のビッドに足りているかで決め、ほかの3人を相手にする
  * - easy（やさしい）は、ビッドは単純な数え方、出す札は85%がでたらめで、15% だけふつうの決め方で選ぶ
  * - normal（ふつう）は、手札と場の札だけで決める。出た札は覚えず、ときどき誤る
  * - strong（つよい）は、出た札を覚え（まだ出ていない札・スートを切らした人）、相方の札が取れるかを見て無駄に重ねず、
@@ -120,15 +121,15 @@ export function decideBid(view, random, profile = PROFILES.normal) {
     const hand = view.hand;
     if (profile.random) return Math.max(1, Math.min(HAND_SIZE, naiveBid(hand) + Math.floor(random() * 3) - 1));
     const you = view.you;
-    const partner = view.players[partnerOf(you)];
+    const partner = view.solo ? null : view.players[partnerOf(you)];
     const bids = view.players.filter(p => p.bid !== null && p.id !== you).map(p => p.bid);
     const est = estimateTricks(hand) + (random() * 2 - 1) * profile.bidNoise;
     const risk = nilRisk(hand);
     const spadeHigh = ofSuit(hand, TRUMP).filter(c => rankOf(c) >= 11).length;
     if (profile.memory) {
         // つよい：相方がニルでなく、手が十分に弱ければニル。2人ともニルにはしない
-        if (partner.bid !== 0 && est < 1.3 && risk < 1.5 && spadeHigh === 0) return 0;
-        let bid = Math.max(1, Math.round(est + (partner.bid === 0 ? 0.4 : 0)));
+        if (partner?.bid !== 0 && est < 1.3 && risk < 1.5 && spadeHigh === 0) return 0;
+        let bid = Math.max(1, Math.round(est + (partner?.bid === 0 ? 0.4 : 0)));
         const others = bids.filter(b => b > 0).reduce((s, b) => s + b, 0);
         if (others + bid >= HAND_SIZE + 1) bid = Math.max(1, bid - 1);
         return Math.min(HAND_SIZE, bid);
@@ -141,6 +142,7 @@ export function decideBid(view, random, profile = PROFILES.normal) {
 
 // 場の状況をまとめる
 function situation(view) {
+    if (view.solo) return soloSituation(view);
     const you = view.you;
     const partner = partnerOf(you);
     const me = view.players[you];
@@ -161,6 +163,23 @@ function situation(view) {
         nilOpps: opps.filter(s => active(view.players[s])),
         need: contract > 0 ? contract - taken : 0,
         oppNeed: oppContract > 0 ? oppContract - oppTaken : 0,
+        tricksLeft: HAND_SIZE - view.trickNo + 1
+    };
+}
+
+// 個人戦の状況：味方はいない（partner は -1）。相手の残りは、まだ足りない人の合計
+function soloSituation(view) {
+    const you = view.you;
+    const me = view.players[you];
+    const opps = [1, 2, 3].map(i => (you + i) % PLAYERS);
+    const active = (p) => p.bid === 0 && p.tricks === 0;
+    return {
+        you, partner: -1, opps, solo: true,
+        nilSelf: active(me),
+        nilMate: false,
+        nilOpps: opps.filter(s => active(view.players[s])),
+        need: me.bid > 0 ? me.bid - me.tricks : 0,
+        oppNeed: opps.reduce((sum, s) => sum + Math.max(0, (view.players[s].bid ?? 0) - view.players[s].tricks), 0),
         tricksLeft: HAND_SIZE - view.trickNo + 1
     };
 }
@@ -210,7 +229,8 @@ function wantsToWin(s, profile) {
     if (s.nilMate) return true;
     if (s.need > 0) return true;
     // 目標は足りている。つよいは、相手がまだ目標に届いていなければ取って外させ、そうでなければバッグを避ける
-    return profile.memory && s.oppNeed > 0 && s.oppNeed <= s.tricksLeft;
+    // 個人戦は相手の合計が残りぎりぎりのときだけ外させにいく（早くから取るとバッグがたまる）
+    return profile.memory && s.oppNeed > 0 && s.oppNeed <= s.tricksLeft && (!s.solo || s.oppNeed >= s.tricksLeft - 2);
 }
 
 // 取れる札（これより高い札が、まだ出ていないほかの人の手にない）
@@ -222,7 +242,7 @@ function isBoss(card, view, memory) {
     if (suit === TRUMP) return true;
     // 切り札で切られないか：まだ出ていないスペードがあって、切らしていそうな人がいる
     if (memory.unseen(TRUMP).length === 0) return true;
-    const opponents = [(view.you + 1) % PLAYERS, (view.you + 3) % PLAYERS];
+    const opponents = (view.solo ? [1, 2, 3] : [1, 3]).map(i => (view.you + i) % PLAYERS);
     return !opponents.some(seat => memory.voids[seat].has(suit));
 }
 
@@ -282,7 +302,7 @@ function chooseFollow(view, s, memory) {
         if (oppNilWinning || nilToPlay.length > 0) return lose.length > 0 ? lowest(lose) : lowest(legal);
     }
 
-    // 取れるかどうかを、あとの人が上回らないかで見る（つよいは記憶で、ふつうは札の高さで）
+    // 取れるかどうかを、あとの人が上回らないかで見る（味方の席はないので、個人戦は残り全員が相手）（つよいは記憶で、ふつうは札の高さで）
     const safeAgainstRest = (card) => {
         if (last) return true;
         if (!memory) return rankOf(card) >= 13 || (suitOf(card) === TRUMP && rankOf(card) >= 12);
