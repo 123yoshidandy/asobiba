@@ -8,7 +8,7 @@
 import { MIN_PLAYERS, MAX_PLAYERS, DEFAULT_ROUNDS } from './game.js';
 import { LEVELS, normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
-import { loadRecords, bestOf } from './records.js';
+import { loadRecords, recordedRounds, bestOf } from './records.js';
 import { dieSvg, pipsSvg } from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
@@ -27,6 +27,7 @@ const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const ROLL_MS = 520;            // サイコロが転がる時間
 const RESULT_DELAY_MS = 1100;   // 最後の手番から、結果を出すまでの間
 const MAX_ANIMATED_EVENTS = 6;  // 1回の更新で、動きを見せる出来事の数の上限（振る・伏せる・手番の終わり・手番で4つほど）
+const AFTER_SHUT_MS = 450;      // 伏せた直後は、振るボタンの押下を受けない（二度押しで振らないように）
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -58,6 +59,7 @@ export default class UI {
         this.view = null;
         this.lastSeq = 0;
         this.selected = [];
+        this.shutAt = -Infinity; // 最後に「伏せる」を押した時刻
         this.hintCommand = null;
         this.lastRecord = null;
         this.resultTimer = null;
@@ -217,8 +219,7 @@ export default class UI {
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
             if (!button || button.disabled || !this.myTurn()) return;
-            if (button.dataset.act === 'roll') this.roll(Number(button.dataset.dice));
-            else if (button.dataset.act === 'shut') this.shutSelected();
+            this.pressAction(button.dataset, event.detail);
         });
 
         // 長押しでメニューが出ないようにする
@@ -244,7 +245,7 @@ export default class UI {
             `<button data-level="${key}" role="radio" aria-checked="${key === level}" class="${key === level ? 'on' : ''}">${label}</button>`).join('');
         $('#rounds').innerHTML = ROUND_CHOICES.map(n =>
             `<button data-rounds="${n}" role="radio" aria-checked="${n === rounds}" class="${n === rounds ? 'on' : ''}">${n}ラウンド</button>`).join('');
-        const best = bestOf(loadRecords());
+        const best = bestOf(loadRecords(rounds));
         $('#best-line').textContent = best === null ? '' : `ベスト ${best}点`;
     }
 
@@ -291,6 +292,13 @@ export default class UI {
         this.renderActions();
     }
 
+    // 操作の欄のボタン。detail はキーボードで押すと 0
+    pressAction({ act, dice }, detail) {
+        if (act === 'shut') return this.shutSelected();
+        if (act !== 'roll' || (detail > 0 && performance.now() - this.shutAt < AFTER_SHUT_MS)) return;
+        this.roll(Number(dice));
+    }
+
     roll(dice) {
         if (!this.myTurn() || this.view.phase !== 'roll') return;
         this.selected = [];
@@ -305,6 +313,7 @@ export default class UI {
         if (!this.myTurn() || !this.selectedIsComplete()) return;
         const tiles = [...this.selected].sort((a, b) => a - b);
         this.selected = [];
+        this.shutAt = performance.now();
         this.controller?.send({ type: 'shut', tiles });
     }
 
@@ -511,7 +520,8 @@ export default class UI {
             + (fresh ? `<span class="dice-total" aria-label="合計 ${view.total}">＝<b>${view.total}</b></span>` : '');
         const last = view.lastTurn;
         let text = '';
-        if (!fresh && last) {
+        // 自分の手番の終わりの文は、次の人が振っても、その人の手番が終わるまで残す
+        if (last && (!fresh || last.seat === view.you)) {
             const who = escapeHtml(view.players[last.seat].name);
             text = last.perfect
                 ? `${who}：箱を閉じました（0点）`
@@ -575,9 +585,9 @@ export default class UI {
             : `${view.winners.map(id => escapeHtml(view.players[id].name)).join('と')}の勝ち`;
         const record = this.lastRecord;
         $('#result-record').innerHTML = !record ? ''
-            : record.best ? '<b class="new-best">自己ベスト更新</b>'
-                : record.rank ? `記録の${record.rank}位に入りました（自己ベスト ${bestOf(record.records)}点）`
-                    : `自己ベスト ${bestOf(record.records)}点`;
+            : record.best ? `<b class="new-best">${record.rounds}ラウンドの自己ベスト更新</b>`
+                : record.rank ? `${record.rounds}ラウンドの記録の${record.rank}位に入りました（自己ベスト ${bestOf(record.records)}点）`
+                    : `${record.rounds}ラウンドの自己ベスト ${bestOf(record.records)}点`;
         const ranked = [...view.results].sort((a, b) => a.total - b.total);
         $('#result-list').innerHTML = ranked.map(r => `<li class="${view.winners.includes(r.seat) ? 'winner' : ''} ${r.seat === view.you ? 'mine' : ''}">
             <span class="r-name">${escapeHtml(view.players[r.seat].name)}</span>
@@ -594,14 +604,16 @@ export default class UI {
     }
 
     showRecords() {
-        const records = loadRecords();
-        const average = records.plays > 0 ? Math.round(records.sum / records.plays) : null;
-        $('#records-summary').textContent = records.plays === 0
-            ? 'まだ記録はありません'
-            : `${records.plays}回遊びました・平均 ${average}点（低いほどよい）`;
-        $('#records-list').innerHTML = records.top.map((r, i) => {
-            const mode = `CPU ${r.opponents}人・${LEVELS[normalizeLevel(r.level)]}${r.won ? '・勝ち' : ''}`;
-            return `<li><span class="rank">${i + 1}</span><b>${r.score}</b><span class="muted">${escapeHtml(r.date ?? '')}</span><span class="muted mode">${mode}</span></li>`;
+        // ラウンド数ごとに分けて並べる。ラウンド数を残していなかったころの記録は、最後にまとめる
+        const groups = [...recordedRounds().map(n => [`${n}ラウンド`, loadRecords(n)]), ['以前の記録（ラウンド数なし）', loadRecords()]]
+            .filter(([, records]) => records.plays > 0);
+        $('#records-summary').textContent = groups.length === 0 ? 'まだ記録はありません' : '点数は低いほどよい';
+        $('#records-list').innerHTML = groups.map(([title, records]) => {
+            const head = `<li class="head">${title}：${records.plays}回・平均 ${Math.round(records.sum / records.plays)}点</li>`;
+            return head + records.top.map((r, i) => {
+                const mode = `CPU ${r.opponents}人・${LEVELS[normalizeLevel(r.level)]}${r.won ? '・勝ち' : ''}`;
+                return `<li><span class="rank">${i + 1}</span><b>${r.score}</b><span class="muted">${escapeHtml(r.date ?? '')}</span><span class="muted mode">${mode}</span></li>`;
+            }).join('');
         }).join('');
         $('#records').showModal();
     }

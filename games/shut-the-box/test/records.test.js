@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { addRecord, loadRecords, bestOf } from '../public/js/records.js';
+import { addRecord, loadRecords, recordedRounds, bestOf } from '../public/js/records.js';
 import LocalGameController from '../public/js/game-controller.js';
 
 // Node には localStorage がないので、小さな代わりを置く
@@ -25,6 +25,18 @@ describe('記録', () => {
         expect(records.top.at(-1).score).toBe(76);
     });
 
+    it('ラウンド数ごとに分け、ラウンド数のない以前の記録は残したまま、ベストの判定に使わない', () => {
+        const old = { plays: 1, sum: 5, top: [{ score: 5, date: '2026-01-01', opponents: 1, level: 'normal', won: true }] };
+        store.set('shut-the-box.records', JSON.stringify(old));
+        expect(addRecord({ score: 90, rounds: 5 })).toMatchObject({ best: true, rank: 1, rounds: 5 });
+        expect(addRecord({ score: 12, rounds: 1 }).best).toBe(true);
+        expect(addRecord({ score: 95, rounds: 5 })).toMatchObject({ best: false, rank: 2 });
+        expect(loadRecords()).toEqual(old);
+        expect(loadRecords(3).plays).toBe(0);
+        expect(bestOf(loadRecords(5))).toBe(90);
+        expect(recordedRounds()).toEqual([1, 5]);
+    });
+
     it('壊れた記録は空として読む', () => {
         store.set('shut-the-box.records', '{oops');
         expect(loadRecords()).toEqual({ plays: 0, sum: 0, top: [] });
@@ -46,7 +58,7 @@ describe('記録', () => {
         controller.save();
         controller.save();
         expect(recorded).toHaveLength(1);
-        expect(loadRecords().plays).toBe(1);
+        expect(loadRecords(1).plays).toBe(1);
         expect(store.has('shut-the-box.save')).toBe(false);
         controller.stop();
     });

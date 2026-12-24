@@ -302,6 +302,7 @@ dialog h2:focus-visible { outline: none; }
 .records-list li { display: grid; grid-template-columns: 1.6em 3em auto minmax(0, 1fr); align-items: baseline; gap: 8px; padding: 5px 10px; border-radius: 8px; background: var(--panel); font-size: 13px; }
 .log-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; font-size: 13px; }
 .log-list li { padding: 4px 10px; border-radius: 8px; background: var(--panel); }
+.records-list li.head { display: block; margin-top: 4px; background: none; font-weight: 800; color: var(--accent); }
 .records-list .rank { color: var(--muted); text-align: right; }
 .records-list b { font-size: 18px; text-align: right; }
 .records-list .mode { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; }
