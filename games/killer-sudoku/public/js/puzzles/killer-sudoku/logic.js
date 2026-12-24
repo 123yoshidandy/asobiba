@@ -22,6 +22,19 @@ export const SPECS = {
     hard: { size: 9, boxWidth: 3, boxHeight: 3, givens: 0, maxCage: 5, weights: [6, 5, 2, 1] }
 };
 
+// 大きさ「6×6」（難しさとは別）：どの難しさも 6×6 で、最初の数字の数だけが違う
+const SIX = { size: 6, boxWidth: 3, boxHeight: 2, maxCage: 4, weights: [4, 4, 2] };
+export const SIX_SPECS = {
+    easy: { ...SIX, givens: 9 },
+    normal: { ...SIX, givens: 4 },
+    hard: { ...SIX, givens: 0, maxCage: 5, weights: [5, 4, 2, 1] }
+};
+
+// 大きさは問題のシードで分ける。6×6 のシードは、ふだんの乱数のシード（2^32 未満）と重ならない所に置く（乱数に使うのは下の32ビット）
+const SIX_BASE = 2 ** 40;
+export const variantSeed = (variant, seed) => (variant === 'six' ? SIX_BASE : 0) + (seed >>> 0);
+export const variantOfSeed = (seed) => (Number(seed) >= SIX_BASE ? 'six' : 'standard');
+
 export const bitOf = (digit) => 1 << digit;
 export const bitCount = (mask) => {
     let count = 0;
@@ -588,7 +601,8 @@ function tryMake(spec, random) {
 }
 
 export function generate(seed, difficulty = 'normal') {
-    const spec = SPECS[difficulty] ?? SPECS.normal;
+    const specs = variantOfSeed(seed) === 'six' ? SIX_SPECS : SPECS;
+    const spec = specs[difficulty] ?? specs.normal;
     const random = createRandom(((Number(seed) || 0) ^ Math.imul(spec.size * 31 + spec.givens, 0x9E3779B1)) >>> 0);
     for (let attempt = 0; attempt < 200; attempt++) {
         const puzzle = tryMake(spec, random);
