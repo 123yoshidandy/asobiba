@@ -1,6 +1,6 @@
 // 入口のページの設定（画面を持たない部分）。ブラウザと node のテストの両方で読む
 // 保存はすべて localStorage。ログインしていなくても使える。使えない環境（プライベートモードなど）でも、投げずに既定のまま動く
-//   asobiba.settings     { version: 1, shelves: { recent, frequent }, rememberFilters }（JSON）。横並びの欄を出すか、絞り込み・並び替えの最終状態を覚えるか
+//   asobiba.settings     { version: 1, shelves: { resume, recent, frequent }, rememberFilters }（JSON）。横並びの欄を出すか、絞り込み・並び替えの最終状態を覚えるか
 //   asobiba.default-sound  'on' | 'off'。サウンドの初期値。各ゲームの音のエンジン（packages/sound の engine.js）が、
 //                          そのゲームの保存（storageKey）がまだないときだけ読む。同じ origin の localStorage なので、ゲーム側の変更は要らない
 //                          （キーの名前は engine.js の DEFAULT_KEY と同じにする）
@@ -11,6 +11,7 @@ export const SETTINGS_VERSION = 1;
 
 // 一覧の上の横並びの欄（build-site.mjs の section の id と同じ）
 export const SHELVES = [
+    { id: 'resume', label: '続きから遊べるゲーム' },
     { id: 'recent', label: '最近遊んだゲーム' },
     { id: 'frequent', label: 'よく遊んでいるゲーム' }
 ];
@@ -18,7 +19,7 @@ export const SHELVES = [
 export const SOUND_DEFAULTS = ['on', 'off'];
 
 export const DEFAULT_SETTINGS = Object.freeze({
-    shelves: Object.freeze({ recent: true, frequent: true }),
+    shelves: Object.freeze({ resume: true, recent: true, frequent: true }),
     soundDefault: 'on',
     rememberFilters: true
 });
