@@ -166,3 +166,20 @@ describe('ヒントの理由', () => {
         }
     });
 });
+
+describe('ヒントの文と、理由のマス', () => {
+    it('「点線」と言うときは、点線で示すマスがある', () => {
+        for (const difficulty of ['easy', 'normal', 'hard']) {
+            for (let seed = 1; seed <= 4; seed++) {
+                const puzzle = statuePark.generate(seed, difficulty);
+                let state = statuePark.initialState(puzzle);
+                for (let i = 0; i < 300 && !statuePark.check(puzzle, state).solved; i++) {
+                    const hint = statuePark.hint(puzzle, state);
+                    expect(hint.message).not.toContain('色の');
+                    if (hint.message.includes('点線')) expect(hint.cells.some(x => typeof x === 'object')).toBe(true);
+                    state = statuePark.applyInput(puzzle, state, hint.input);
+                }
+            }
+        }
+    }, 60000);
+});
