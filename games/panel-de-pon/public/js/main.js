@@ -70,6 +70,7 @@ function ensureSetup() {
     initialized = true;
     const canvas = initRenderer({ onRematch: rematch, onBackToRoom: backToRoom, onHome: goHome, onSound: toggleSound, onHelp: openHelp, onAbort: pressAbort });
     doLayout('solo');
+    setFieldVisible(false); // 対戦を始めるまでは出さない（オンライン対戦の入口・部屋の画面の後ろに見えてしまう）
     window.addEventListener('resize', () => {
         doLayout();
         if (!looping) drawFrame(); // 大きさを変えると盤が消えるので、止まっていれば描き直す
