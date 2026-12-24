@@ -14,7 +14,7 @@ import {
 import { solvableCandidates } from './solver.js';
 import { suggest, commandText } from './hint.js';
 import { normalizeStats, recordGame, formatTime } from './stats.js';
-import { load, save } from './storage.js';
+import { load, save, saveResume } from './storage.js';
 import { symbolsSvg, createCardElement, cardHtml } from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
@@ -305,7 +305,7 @@ export default class UI {
     abandonSave() {
         const raw = this.savedGame();
         if (!raw) return;
-        save('save', null);
+        saveResume('save', null);
         if (raw.recorded || (!raw.commands.length && !raw.moved)) return;
         // 壊れた保存でも、止まらずに新しいゲームへ進む
         let piles;
@@ -477,7 +477,7 @@ export default class UI {
             s.elapsed = this.elapsedNow();
             this.timerSince = performance.now();
         }
-        save('save', { seed: s.seed, id: s.id, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints, ...(s.fewest && { fewest: s.fewest }), ...(s.recorded && { recorded: true }), ...(s.moved && { moved: true }) });
+        saveResume('save', { seed: s.seed, id: s.id, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints, ...(s.fewest && { fewest: s.fewest }), ...(s.recorded && { recorded: true }), ...(s.moved && { moved: true }) });
     }
 
     updateInfo() {
@@ -654,7 +654,7 @@ export default class UI {
         const ms = Math.round(s.elapsed);
         // 上がったあとのやり直しは、記録に入れない
         const best = s.recorded ? {} : recordGame(this.stats, { won: true, piles: 1, ms, hints: s.hints });
-        save('save', null);
+        saveResume('save', null);
         if (!s.recorded) recordResult({ game: GAME, id: `${GAME}-${s.id}`, outcome: 'win' });
         save('stats', this.stats);
         music.play('win');

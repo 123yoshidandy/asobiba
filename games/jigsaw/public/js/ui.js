@@ -14,7 +14,7 @@ import {
 import { suggest, commandText } from './hint.js';
 import { jstDateKey, dateLabel, dailySeed, dailyResultId, dailyStatus, DAILY_COUNT } from './daily.js';
 import { normalizeStats, recordGame, recordDaily, dailyStreak, formatTime } from './stats.js';
-import { load, save } from './storage.js';
+import { load, save, saveResume } from './storage.js';
 import { symbolsMarkup, pieceSvg, pictureThumb, pictureName, miniPuzzle } from './art.js';
 import { hEdgePath, vEdgePath, piecePath, pieceBox, PIC_W, PIC_H } from './shape.js';
 import { renderHelpPictures } from './help-pictures.js';
@@ -352,7 +352,7 @@ export default class UI {
     abandonFreeSave() {
         const raw = this.freeSave();
         if (!raw) return;
-        save('save', null);
+        saveResume('save', null);
         if (raw.recorded || (!raw.commands.length && !raw.moved)) return;
         recordGame(this.stats, { count: raw.count, won: false, rotate: raw.rotate === true });
         save('stats', this.stats);
@@ -497,7 +497,7 @@ export default class UI {
         if (s.recorded && s.mode === 'daily') return;
         const entry = { seed: s.seed, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints, ...(s.recorded && { recorded: true }), ...(s.moved && { moved: true }), ...(s.rotate && { rotate: true, rot: this.game.rot }) };
         if (s.mode === 'daily') save('daily', { key: s.dailyKey, ...entry });
-        else save('save', { ...entry, count: s.count, picture: s.picture, started: s.started });
+        else saveResume('save', { ...entry, count: s.count, picture: s.picture, started: s.started });
     }
 
     updateInfo() {
@@ -659,14 +659,14 @@ export default class UI {
         let best = {};
         // 結果が付いたあとのやり直しは、記録に入れない
         if (s.recorded) {
-            if (s.mode !== 'daily') save('save', null);
+            if (s.mode !== 'daily') saveResume('save', null);
         } else if (s.mode === 'daily') {
             recordDaily(this.stats, s.dailyKey, { ms });
             save('daily', { key: s.dailyKey, seed: s.seed, done: { ms, hints: s.hints } });
             recordResult({ game: GAME, id: dailyResultId(s.dailyKey), outcome: 'win' });
         } else {
             best = recordGame(this.stats, { count: s.count, won: true, ms, hints: s.hints, rotate: s.rotate });
-            save('save', null);
+            saveResume('save', null);
             recordResult({ game: GAME, id: `${GAME}-${s.seed}-${s.count}-${s.started ?? 0}`, outcome: 'win' });
         }
         save('stats', this.stats);

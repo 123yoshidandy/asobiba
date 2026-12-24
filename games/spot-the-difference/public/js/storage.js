@@ -16,3 +16,12 @@ export function save(name, value) {
     if (value === null || value === undefined) removeItem(PREFIX + name);
     else saveJson(PREFIX + name, value);
 }
+
+// 途中の保存（続きから）：書けないときは消してから書き直し、だめなら消したままにする（古い局面から再開させない）
+export function saveResume(name, value) {
+    if (value === null || value === undefined) removeItem(PREFIX + name);
+    else if (!saveJson(PREFIX + name, value)) {
+        removeItem(PREFIX + name);
+        saveJson(PREFIX + name, value);
+    }
+}

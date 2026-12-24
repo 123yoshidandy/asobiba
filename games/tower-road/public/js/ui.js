@@ -14,7 +14,7 @@ import { MAPS, mapById, isRoad, COLS, ROWS } from './maps.js';
 import { WIDTH, HEIGHT, drawBoard, drawMini, drawTower, drawEnemy, ENEMY_RADIUS, SHOT_TICKS } from './render.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { bestText, normalizeStats, recordGame } from './stats.js';
-import { load, save } from './storage.js';
+import { load, save, saveResume } from './storage.js';
 import { guardStart } from './safe-storage.js';
 import { music, playSong } from './music.js';
 
@@ -147,7 +147,7 @@ export default class UI {
     // ---------- ゲームの始まり・終わり ----------
 
     startGame(map = this.settings.map, level = this.settings.level) {
-        save('save', null);
+        saveResume('save', null);
         this.enter(createGame(map, level));
         this.addLog(`${mapById(map).name}（${DIFFICULTY_LABELS[level]}）を始めた`);
     }
@@ -183,14 +183,14 @@ export default class UI {
     persist() {
         const state = this.state;
         if (!state || isOver(state) || !state.log.length) return;
-        save('save', { state });
+        saveResume('save', { state });
     }
 
     record() {
         if (this.outcome) return;
         this.outcome = recordGame(this.stats, this.state);
         save('stats', this.stats);
-        save('save', null);
+        saveResume('save', null);
         this.select = null;
         this.updatePanel();
     }

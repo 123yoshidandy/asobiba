@@ -1,4 +1,4 @@
-// packages/solo-race-kit 0.3.2 からコピーしたファイル。ここでは直さず、packages/solo-race-kit で直してから同期する
+// packages/solo-race-kit 0.3.3 からコピーしたファイル。ここでは直さず、packages/solo-race-kit で直してから同期する
 /**
  * 「同じ配牌で競う」オンラインの画面側の部品（ゲームの public/js/solo-race/ に写して使う）
  *
@@ -250,9 +250,16 @@ export class SoloRaceSession {
         }
     }
 
+    // 途中の記録：書けないときは消してから書き直し、だめなら消したままにする（古い局面から再開させない）
     write(value) {
         try {
-            this.storage?.setItem(this.storageKey, JSON.stringify(value));
+            const text = JSON.stringify(value);
+            try {
+                this.storage?.setItem(this.storageKey, text);
+            } catch {
+                this.storage?.removeItem(this.storageKey);
+                this.storage?.setItem(this.storageKey, text);
+            }
         } catch {
             // 保存できなくても遊べる
         }

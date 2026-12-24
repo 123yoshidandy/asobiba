@@ -10,7 +10,7 @@ import { drawField } from './render.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { createSeed } from './random.js';
 import { bestText, formatScore, normalizeStats, recordGame } from './stats.js';
-import { load, save } from './storage.js';
+import { load, save, saveResume } from './storage.js';
 import { guardStart } from './safe-storage.js';
 import { music, playSong } from './music.js';
 
@@ -104,7 +104,7 @@ export default class UI {
     // ---------- 始まりと終わり ----------
 
     startGame() {
-        save('save', null);
+        saveResume('save', null);
         this.enter(createGame(createSeed(), this.level));
         this.addLog(`${LEVEL_LABELS[this.level]}で出発した`);
     }
@@ -138,14 +138,14 @@ export default class UI {
     // 途中の保存（動かしたことのある、終わっていない回だけ）
     persist() {
         const state = this.state;
-        if (state?.phase === 'play' && state.log.length) save('save', state);
+        if (state?.phase === 'play' && state.log.length) saveResume('save', state);
     }
 
     record() {
         if (this.outcome) return;
         this.outcome = recordGame(this.stats, this.state);
         save('stats', this.stats);
-        save('save', null);
+        saveResume('save', null);
         this.releaseDrag();
     }
 

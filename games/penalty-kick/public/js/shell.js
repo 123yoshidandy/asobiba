@@ -5,7 +5,7 @@
  */
 
 import { bestText, normalizeStats, recordGame } from './stats.js';
-import { load, save } from './storage.js';
+import { load, save, saveResume } from './storage.js';
 import { guardStart } from './safe-storage.js';
 import { createSeed } from './random.js';
 import { music } from './music.js';
@@ -82,7 +82,7 @@ export default class Shell {
     // ---------- 始まりと終わり ----------
 
     startGame() {
-        save('save', null);
+        saveResume('save', null);
         this.enter(this.rules.createGame({ level: this.level, seed: createSeed() }));
         this.addLog(`${this.rules.LEVEL_LABELS[this.level]}で始めた`);
     }
@@ -116,14 +116,14 @@ export default class Shell {
     // 途中の保存（操作したことのある、終わっていない回だけ）
     persist() {
         const state = this.state;
-        if (state?.phase === 'play' && state.log.length) save('save', state);
+        if (state?.phase === 'play' && state.log.length) saveResume('save', state);
     }
 
     record() {
         if (this.outcome) return;
         this.outcome = recordGame(this.stats, this.state.level, this.rules.outcomeOf(this.state));
         save('stats', this.stats);
-        save('save', null);
+        saveResume('save', null);
         this.release();
     }
 

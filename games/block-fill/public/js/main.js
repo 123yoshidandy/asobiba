@@ -7,7 +7,7 @@
 
 import { SIZE, SHAPES, DIFFICULTIES, normalizeDifficulty, createGame, applyCommand, canPlace, fits, placeOn, restore, replay } from './game.js';
 import { normalizeStats, recordGame, bestText, formatScore } from './stats.js';
-import { load, save } from './storage.js';
+import { load, save, saveResume } from './storage.js';
 import { guardStart } from './safe-storage.js';
 import { createSeed } from './random.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
@@ -94,7 +94,7 @@ function place(slot, row, col) {
     music.play(n ? 'gain' : 'place');
     if (n) toast(`${n}列消した　+${done.gain}`);
     if (game.phase === 'over') finish();
-    else save('save', { v: game.v, seed: game.seed, difficulty: game.difficulty, log: game.log, score: game.score });
+    else saveResume('save', { v: game.v, seed: game.seed, difficulty: game.difficulty, log: game.log, score: game.score });
     paint();
     paintTray();
     if (n) {
@@ -105,7 +105,7 @@ function place(slot, row, col) {
 }
 
 function finish() {
-    save('save', null);
+    saveResume('save', null);
     const { best } = recordGame(stats, game);
     save('stats', stats);
     const over = game;
@@ -155,7 +155,7 @@ function begin(next) {
     game = next;
     selected = null;
     showScreen('game');
-    save('save', { v: game.v, seed: game.seed, difficulty: game.difficulty, log: game.log, score: game.score });
+    saveResume('save', { v: game.v, seed: game.seed, difficulty: game.difficulty, log: game.log, score: game.score });
     paint();
     paintTray();
 }

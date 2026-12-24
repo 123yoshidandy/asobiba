@@ -9,7 +9,7 @@ import { sceneSvg, ringSvg, missSvg } from './render.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { createSeed } from './random.js';
 import { normalizeStats, recordClear, recordText } from './stats.js';
-import { load, save } from './storage.js';
+import { load, save, saveResume } from './storage.js';
 import { guardStart } from './safe-storage.js';
 import { music } from './music.js';
 
@@ -62,7 +62,7 @@ export default class UI {
     }
 
     startGame() {
-        save('save', null);
+        saveResume('save', null);
         this.enter(createGame(createSeed(), this.level));
         this.addLog(`${LEVELS[this.level].name}を始めた`);
     }
@@ -151,14 +151,14 @@ export default class UI {
     persist() {
         const game = this.game;
         if (!game) return;
-        save('save', game.phase === 'play' && game.log.length ? persist(game) : null);
+        saveResume('save', game.phase === 'play' && game.log.length ? persist(game) : null);
     }
 
     clear() {
         const game = this.game;
         const { perfect } = recordClear(this.stats, game);
         save('stats', this.stats);
-        save('save', null);
+        saveResume('save', null);
         this.resultTimer = setTimeout(() => {
             music.play('win');
             $('result-title').textContent = perfect ? 'パーフェクト！' : '全部見つけた！';

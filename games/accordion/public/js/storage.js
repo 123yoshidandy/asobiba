@@ -25,3 +25,19 @@ export function save(name, value) {
         // 保存できなくても遊べる
     }
 }
+
+// 途中の保存（続きから）：書けないときは消してから書き直し、だめなら消したままにする（古い局面から再開させない）
+export function saveResume(name, value) {
+    if (value === null || value === undefined) return save(name, null);
+    try {
+        const text = JSON.stringify(value);
+        try {
+            localStorage.setItem(PREFIX + name, text);
+        } catch {
+            localStorage.removeItem(PREFIX + name);
+            localStorage.setItem(PREFIX + name, text);
+        }
+    } catch {
+        // 保存できなくても遊べる
+    }
+}

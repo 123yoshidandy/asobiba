@@ -32,7 +32,13 @@ function saveProgress() {
     try {
         localStorage.setItem(RESUME_SAVE_KEY, JSON.stringify(save));
     } catch {
-        // 保存できない環境（プライベートモードなど）では、続きからを出さないだけにする
+        // 書けないときは消してから書き直し、だめなら消したままにする（古い局面から再開させない）
+        clearSavedProgress();
+        try {
+            localStorage.setItem(RESUME_SAVE_KEY, JSON.stringify(save));
+        } catch {
+            // 保存できない環境（プライベートモードなど）では、続きからを出さないだけにする
+        }
     }
 }
 

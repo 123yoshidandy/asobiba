@@ -5,7 +5,7 @@
 import * as rules from './game.js';
 import Shell, { $, fitCanvas, boardContext, artContext } from './shell.js';
 import { drawPitch, W, H } from './render.js';
-import { save } from './storage.js';
+import { saveResume } from './storage.js';
 import { music } from './music.js';
 import Online from './online.js';
 
@@ -71,7 +71,7 @@ export default class UI extends Shell {
             this.shot.frame = FLIGHT - 1;
         }
         music.play('place');
-        if (state.phase === 'play') save('save', state);
+        if (state.phase === 'play') saveResume('save', state);
         else this.record();
         this.updateHud();
         this.render();
@@ -87,7 +87,7 @@ export default class UI extends Shell {
     }
 
     persist() {
-        if (this.state?.phase === 'play' && this.state.log.length) save('save', this.state);
+        if (this.state?.phase === 'play' && this.state.log.length) saveResume('save', this.state);
     }
 
     resize() {

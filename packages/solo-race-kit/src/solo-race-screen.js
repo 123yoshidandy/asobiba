@@ -249,9 +249,16 @@ export class SoloRaceSession {
         }
     }
 
+    // 途中の記録：書けないときは消してから書き直し、だめなら消したままにする（古い局面から再開させない）
     write(value) {
         try {
-            this.storage?.setItem(this.storageKey, JSON.stringify(value));
+            const text = JSON.stringify(value);
+            try {
+                this.storage?.setItem(this.storageKey, text);
+            } catch {
+                this.storage?.removeItem(this.storageKey);
+                this.storage?.setItem(this.storageKey, text);
+            }
         } catch {
             // 保存できなくても遊べる
         }

@@ -11,7 +11,7 @@ import {
 } from './game.js';
 import { suggest } from './hint.js';
 import { normalizeStats, recordProgress, createRecorder, formatScore, statsRow } from './stats.js';
-import { load, save } from './storage.js';
+import { load, save, saveResume } from './storage.js';
 import { tileClass, titleArtHtml } from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
@@ -236,7 +236,7 @@ export default class UI {
 
     start(level = this.settings.level, variant = this.settings.variant) {
         this.recorder.settle();
-        save('save', null);
+        saveResume('save', null);
         this.begin(createGame({ seed: createSeed(), level, variant }), { counted: false });
     }
 
@@ -246,7 +246,7 @@ export default class UI {
         const game = replay({ seed: raw.seed, level: normalizeLevel(raw.level), variant: normalizeVariant(raw.variant), commands: raw.commands });
         game.hints = Number.isInteger(raw.hints) ? raw.hints : 0;
         if (game.over) {
-            save('save', null);
+            saveResume('save', null);
             return this.start(game.level, game.variant);
         }
         this.begin(game, { counted: raw.counted === true });
@@ -299,8 +299,8 @@ export default class UI {
     persist() {
         const { game, session } = this;
         if (!game || session?.debug || session?.online) return;
-        if (game.over) save('save', null);
-        else if (game.commands.length) save('save', { seed: game.seed, level: game.level, variant: game.variant, commands: game.commands, hints: game.hints, counted: session.counted });
+        if (game.over) saveResume('save', null);
+        else if (game.commands.length) saveResume('save', { seed: game.seed, level: game.level, variant: game.variant, commands: game.commands, hints: game.hints, counted: session.counted });
     }
 
     // ---- 操作 ----

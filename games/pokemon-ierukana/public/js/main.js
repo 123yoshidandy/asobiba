@@ -10,7 +10,7 @@ import { applyCommand, createGame, genProgress, hintPrefix, historyOf, inputAfte
 import {
     createDexApi, mergeEntries, pollDelay, stateFromEntries
 } from './shared-dex.js';
-import { load, remove, save } from './storage.js';
+import { load, remove, save, saveResume } from './storage.js';
 import { music } from './music.js';
 import { currentUser, login, recordResult } from './netplay/user-stats.js';
 import { GAME as GAME_ID, getDexApiUrl } from './dex-config.js';
@@ -60,7 +60,7 @@ const dexApi = dexApiUrl ? createDexApi({ baseUrl: dexApiUrl }) : null;
 
 function saveGame() {
     if (shared) return;
-    save('save', { mode: game.mode, gen: game.gen, startedAt: game.startedAt, commands });
+    saveResume('save', { mode: game.mode, gen: game.gen, startedAt: game.startedAt, commands });
 }
 
 function loadSaved() {

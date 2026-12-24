@@ -15,7 +15,7 @@ import {
 import { levelCandidates, normalizeDifficulty, DIFFICULTIES } from './solver.js';
 import { suggest, commandText, reasonText, undoCountToSolvable } from './hint.js';
 import { normalizeStats, recordGame, formatTime } from './stats.js';
-import { load, save } from './storage.js';
+import { load, save, saveResume } from './storage.js';
 import { symbolsSvg, createCardElement, cardHtml } from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
@@ -363,7 +363,7 @@ export default class UI {
     abandonFreeSave() {
         const raw = this.freeSave();
         if (!raw) return;
-        save('save', null);
+        saveResume('save', null);
         if (raw.recorded || (!raw.commands.length && !raw.moved)) return;
         recordGame(this.stats, { won: false, difficulty: raw.difficulty });
         save('stats', this.stats);
@@ -533,7 +533,7 @@ export default class UI {
             this.timerSince = performance.now();
         }
         const entry = { seed: s.seed, ...(s.difficulty && { difficulty: s.difficulty }), commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints, ...(s.recorded && { recorded: true }), ...(s.moved && { moved: true }) };
-        save('save', entry);
+        saveResume('save', entry);
     }
 
     updateInfo() {
@@ -775,7 +775,7 @@ export default class UI {
         const placed = this.game.commands.filter(command => command.type === 'place').length;
         // 上がったあとのやり直しは、記録に入れない
         const best = s.recorded ? {} : recordGame(this.stats, { won: true, moves, ms, placed, hints: s.hints, difficulty: s.difficulty });
-        save('save', null);
+        saveResume('save', null);
         if (!s.recorded) recordResult({ game: GAME, id: `${GAME}-${s.seed}`, outcome: 'win' });
         save('stats', this.stats);
         music.play('win');
