@@ -2,7 +2,7 @@
 import '../../../packages/test-kit/solo-restart.js';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import LocalGameController from '../public/js/game-controller.js';
-import { tooSoon } from '../public/js/ui.js';
+import { tooSoon, decidingText } from '../public/js/ui.js';
 import { players, setDice, act } from './helpers.js';
 
 const open = () => new LocalGameController({ players: players(3), options: { seed: 1 } });
@@ -60,5 +60,17 @@ describe('結果のあと', () => {
         expect(tooSoon(1, 100)).toBe(true);
         expect(tooSoon(0, 100)).toBe(false);
         expect(tooSoon(1, 700)).toBe(false);
+    });
+});
+
+describe('結果の窓の決め手', () => {
+    it('最後に疑った人・宣言・数・失った数が分かる', () => {
+        const controller = challenged([2, 2, 2, 2, 2]);
+        const view = controller.getView();
+        const text = decidingText(view);
+        expect(text).toContain(view.players[view.reveal.challenger].name);
+        expect(text).toContain(`${view.reveal.count}個`);
+        controller.stop();
+        expect(decidingText({ reveal: null })).toBe('');
     });
 });
