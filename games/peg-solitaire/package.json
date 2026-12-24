@@ -27,7 +27,11 @@
       1
     ],
     "minutes": 5,
-    "weight": 2
+    "weight": 2,
+    "variants": [
+      "斜めに飛ぶ",
+      "ちがう形の盤"
+    ]
   },
   "dependencies": {
     "netplay-kit": "*",

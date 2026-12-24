@@ -1,10 +1,11 @@
 /**
  * ペグソリティアの画面
+ * 穴の位置は格子のまま（三角の盤は、行ごとに半分ずつずらして正三角形に並べる）。押した位置にいちばん近い穴を選ぶ
  * 駒を押すと選ばれ、飛べる先の穴に印が出る。印の穴を押すと飛ぶ（駒をなぞって、印の穴で離してもよい）
  * 飛んだ先の駒は、ぽんと置かれ、飛び越された駒は、すっと消える。盤の下に、のこりの駒の数と手数を出す
  */
 
-import { injectStyle, el, svg, observeSize, cellAt } from '../common/dom.js';
+import { injectStyle, el, svg, observeSize } from '../common/dom.js';
 import { COLS, boardInfo, pegsAfter, pegsOf, countPegs, legalMoves, holeOf } from './logic.js';
 
 const CSS = `
@@ -50,31 +51,41 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let downWasSelected = false;
     let downWasTarget = false;
 
+    // 穴の中心の位置と、盤の幅・高さ（となりの穴との間が 1）
+    const rows = Math.max(...info.cells.map(cell => Math.floor(cell / COLS))) + 1;
+    const cols = Math.max(...info.cells.map(cell => cell % COLS)) + 1;
+    const rowStep = info.triangle ? Math.sqrt(3) / 2 : 1;
+    const centerOf = (cell) => {
+        const r = Math.floor(cell / COLS);
+        const c = cell % COLS;
+        return [c + 0.5 + (info.triangle ? (rows - 1 - r) / 2 : 0), r * rowStep + 0.5];
+    };
+    const boardW = cols;
+    const boardH = (rows - 1) * rowStep + 1;
+
     const root = el('div', { class: 'peg-solitaire' });
     const area = el('div', { class: 'area' });
-    const board = svg('svg', { viewBox: `0 0 ${COLS} ${COLS}`, role: 'img', 'aria-label': '盤面' });
+    const board = svg('svg', { viewBox: `0 0 ${boardW} ${boardH}`, role: 'img', 'aria-label': '盤面' });
     const count = el('p', { class: 'count', 'aria-live': 'polite' });
     area.append(board);
     root.append(area);
     if (!readOnly) root.append(count);
     container.replaceChildren(root);
 
-    board.append(svg('rect', { class: 'tray', x: 0, y: 0, width: COLS, height: COLS, rx: 0.4, 'vector-effect': 'non-scaling-stroke' }));
+    board.append(svg('rect', { class: 'tray', x: 0, y: 0, width: boardW, height: boardH, rx: 0.4, 'vector-effect': 'non-scaling-stroke' }));
     const holes = new Map();
     const pegNodes = new Map();
     const shines = new Map();
     const targetNodes = new Map();
     const marks = new Map();
     for (const cell of info.cells) {
-        const x = cell % COLS + 0.5;
-        const y = Math.floor(cell / COLS) + 0.5;
+        const [x, y] = centerOf(cell);
         const holeNode = svg('circle', { class: 'hole', cx: x, cy: y, r: 0.2, 'vector-effect': 'non-scaling-stroke' });
         holes.set(cell, holeNode);
         board.append(holeNode);
     }
     for (const cell of info.cells) {
-        const x = cell % COLS + 0.5;
-        const y = Math.floor(cell / COLS) + 0.5;
+        const [x, y] = centerOf(cell);
         const target = svg('circle', { class: 'target', cx: x, cy: y, r: 0.15, 'vector-effect': 'non-scaling-stroke' });
         target.style.display = 'none';
         const peg = svg('circle', { class: 'peg', cx: x, cy: y, r: 0.37, 'vector-effect': 'non-scaling-stroke' });
@@ -94,9 +105,9 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         // 盤の下ののこりの数の表示（ふつうは24px、狭い画面は40px）とすきま（10px）を引いた残りに収める
         const room = readOnly ? height : height - (count.offsetHeight || 24) - 10;
         // 画面の端にぴったりつかないよう、左右に少しあける（遊び方の図は、入れ物いっぱいに描く）
-        const size = Math.floor(Math.min(readOnly ? width : width - 16, room, 64 * COLS));
-        board.setAttribute('width', size);
-        board.setAttribute('height', size);
+        const unit = Math.min((readOnly ? width : width - 16) / boardW, room / boardH, 64);
+        board.setAttribute('width', Math.floor(unit * boardW));
+        board.setAttribute('height', Math.floor(unit * boardH));
     });
 
     const select = (cell) => {
@@ -114,7 +125,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
 
     // 飛び越された駒を、消える途中の絵で見せる
     const ghost = (cell) => {
-        const node = svg('circle', { class: 'ghost', cx: cell % COLS + 0.5, cy: Math.floor(cell / COLS) + 0.5, r: 0.37, 'vector-effect': 'non-scaling-stroke' });
+        const [x, y] = centerOf(cell);
+        const node = svg('circle', { class: 'ghost', cx: x, cy: y, r: 0.37, 'vector-effect': 'non-scaling-stroke' });
         board.insertBefore(node, marks.get(info.cells[0]));
         setTimeout(() => node.remove(), 300);
     };
@@ -155,8 +167,14 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     };
 
     const cellOf = (event) => {
-        const cell = cellAt(board.getBoundingClientRect(), COLS, COLS, event.clientX, event.clientY);
-        return info.has(cell) ? cell : -1;
+        const rect = board.getBoundingClientRect();
+        const x = (event.clientX - rect.left) / rect.width * boardW;
+        const y = (event.clientY - rect.top) / rect.height * boardH;
+        // 穴の中心から半マス以内（三角の盤は円で、ほかは四角で）
+        return info.cells.find(cell => {
+            const [cx, cy] = centerOf(cell);
+            return info.triangle ? Math.hypot(x - cx, y - cy) <= 0.55 : Math.abs(x - cx) <= 0.5 && Math.abs(y - cy) <= 0.5;
+        }) ?? -1;
     };
     if (!readOnly) {
         board.addEventListener('pointerdown', (event) => {

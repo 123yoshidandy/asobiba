@@ -6,7 +6,7 @@
  * ヒントは、今の盤から1個にできる手順を探して、その最初の1手を出す。行き止まりの盤（もう1個にできない）では、戻すよう伝える
  */
 
-import { generate, validPuzzle, pegsAfter, pegsOf, countPegs, legalMoves, canJump, solveFrom, PLAN } from './logic.js';
+import { generate, validPuzzle, pegsAfter, pegsOf, countPegs, legalMoves, canJump, solveFrom, variantSeed, variantOfSeed } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
 import { randomInt } from '../../random.js';
@@ -24,18 +24,21 @@ const pegSolitaire = {
         '駒を飛び越して取りながら、残り1個まで減らすパズルです。駒は、縦か横にとなりの駒を1つ飛び越して、その先の空いている穴に入ります。飛び越された駒は、盤から取り除かれます（斜めには飛べません）。',
         '飛べる手がなくなるまで続け、駒が最後の1個になればクリアです。2個以上残って動けなくなったら、「待った」や「最初から」でやり直します。',
         '盤いっぱいに駒を並べた問題（ふつう・むずかしい）で、最後の1個がはじめの空き穴に入ると「ぴったり」です。',
-        '盤は、十字形の33穴（英国式）と、角を丸めた37穴（フランス式）の2種類です。'
+        '盤は、十字形の33穴（英国式）と、角を丸めた37穴（フランス式）の2種類です。',
+        '「盤」でも遊び方を選べます。斜め：同じ盤で、斜めにも飛べます。形：ちがう形の盤です（やさしいは三角の15穴、ふつうは三角の21穴、むずかしいは6×6の四角）。三角の盤では、辺にそった6つの向きに飛べます。どれも1個にできます。'
     ],
     controls: '駒を押して、飛び越す先の穴を押します（駒をなぞって動かしてもよい）。',
     controlsShort: '駒を押して、飛び越す先の穴を押す',
     answerNote: 'どの問題も必ず解けます。解き方は、何通りもあることがあります。',
-    difficulties: {
-        easy: `英国式・${PLAN.easy.reverse + 1}個`,
-        normal: '英国式・32個',
-        hard: 'フランス式・36個'
-    },
+    difficulties: { easy: '入門', normal: '駒いっぱい', hard: '大きい盤' },
     // CPU が1手（ヒント1つ分：1回飛ぶ）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 4,
+    variants: {
+        label: '盤',
+        options: [{ id: 'standard', label: 'ふつう' }, { id: 'diagonal', label: '斜め' }, { id: 'shape', label: '形' }],
+        seed: variantSeed,
+        of: variantOfSeed
+    },
     // 遊び方の図（examples.js）
     examples,
 
