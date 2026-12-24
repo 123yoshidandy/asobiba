@@ -1,0 +1,19 @@
+{
+    "name": "おばけ合戦",
+    "short_name": "おばけ合戦",
+    "description": "良いおばけと悪いおばけの正体を読み合う、6×6の盤の2人用ゲーム。相手の良いおばけを取るか、自分の良いおばけを出口から出せば勝ち。CPU ともオンラインでも遊べます",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "display_override": ["fullscreen", "standalone"],
+    "orientation": "any",
+    "background_color": "#17142b",
+    "theme_color": "#17142b",
+    "icons": [
+        { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+        { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    ]
+}
