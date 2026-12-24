@@ -11,6 +11,7 @@ import { runCpuStep, isCpuTurn, suggest } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
 import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
+import { createCpuThread } from './cpu-thread.js';
 import { withClockController } from './clock-kit.js';
 
 const CPU_MOVE_MS = 700;    // 前の手の駒が動く様子が見えるように待つ
@@ -27,6 +28,8 @@ export const clearSavedGame = () => saveSlot.clear();
 class LocalGameController {
     // CPU が進まないときに、次の予約をやめる
     stallGuard = createStallGuard();
+    // CPU の読みは裏で行う（cpu-thread.js）
+    cpuThread = createCpuThread();
 
     // setup: { players, options } か、保存した { players, options, commands }。listeners: onUpdate()・onError(message)
     constructor(setup, listeners = {}) {
@@ -120,21 +123,28 @@ class LocalGameController {
         if (this.stallGuard.stopped(this.game)) return;
         // 駒の動きが終わってから打つ
         this.cpuWait = Motion.afterIdle(() => {
-            const before = this.game.commands.length;
-            try {
-                runCpuStep(this.game);
-            } catch (error) {
-                console.error(error);
-            } finally {
-                if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
-                this.save();
-                try {
-                    this.listeners.onUpdate?.();
-                } finally {
-                    this.scheduleCpu();
-                }
-            }
+            const cancel = this.cpuThread.think({ saved: this.game.persist() }, (entry) => this.playCpu(entry));
+            if (cancel) this.cpuWait = cancel;
+            else this.playCpu(null);
         }, CPU_MOVE_MS);
+    }
+
+    // CPU の手を打つ。entry は裏で決めた手（null なら、ここで読んで打つ）
+    playCpu(entry) {
+        const before = this.game.commands.length;
+        try {
+            if (!entry || !this.game.applyCommand(entry.playerId, entry.command)) runCpuStep(this.game);
+        } catch (error) {
+            console.error(error);
+        } finally {
+            if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
+            this.save();
+            try {
+                this.listeners.onUpdate?.();
+            } finally {
+                this.scheduleCpu();
+            }
+        }
     }
 
     save() {
@@ -143,6 +153,7 @@ class LocalGameController {
 
     stop() {
         this.cancelCpu();
+        this.cpuThread.close();
     }
 }
 

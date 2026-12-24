@@ -10,6 +10,7 @@ import { runCpuStep, isCpuTurn, PROFILES, suggest, normalizeLevel } from './cpu-
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
 import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
+import { createCpuThread } from './cpu-thread.js';
 
 export const CPU_STEP_DELAY_MS = 600;   // CPU の手は、動きが見えるように間を置く（考える時間はこのあと）
 export const CPU_CAPTURE_DELAY_MS = 380; // 四角を取って続けて引くときは、少し短く
@@ -26,6 +27,8 @@ export const clearSavedGame = () => saveSlot.clear();
 export default class LocalGameController {
     // CPU が進まないときに、次の予約をやめる
     stallGuard = createStallGuard();
+    // CPU の読みは裏で行う（cpu-thread.js）
+    cpuThread = createCpuThread();
 
     // setup: { players, options, level } か、保存した { players, options, commands, level }。listeners: onUpdate()・onError(message)
     constructor(setup, listeners = {}) {
@@ -113,21 +116,28 @@ export default class LocalGameController {
         if (this.stallGuard.stopped(this.game)) return;
         // 線を引く動きが終わってから打つ
         this.cpuWait = Motion.afterIdle(() => {
-            const before = this.game.commands.length;
-            try {
-                runCpuStep(this.game, this.game.current, PROFILES[this.level]);
-            } catch (error) {
-                console.error(error);
-            } finally {
-                if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
-                this.save();
-                try {
-                    this.listeners.onUpdate?.();
-                } finally {
-                    this.scheduleCpu();
-                }
-            }
+            const cancel = this.cpuThread.think({ saved: this.game.persist(), level: this.level }, (entry) => this.playCpu(entry));
+            if (cancel) this.cpuWait = cancel;
+            else this.playCpu(null);
         }, delay);
+    }
+
+    // CPU の手を打つ。entry は裏で決めた手（null なら、ここで読んで打つ）
+    playCpu(entry) {
+        const before = this.game.commands.length;
+        try {
+            if (!entry || !this.game.applyCommand(entry.playerId, entry.command)) runCpuStep(this.game, this.game.current, PROFILES[this.level]);
+        } catch (error) {
+            console.error(error);
+        } finally {
+            if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
+            this.save();
+            try {
+                this.listeners.onUpdate?.();
+            } finally {
+                this.scheduleCpu();
+            }
+        }
     }
 
     save() {
@@ -136,6 +146,7 @@ export default class LocalGameController {
 
     stop() {
         this.cancelCpu();
+        this.cpuThread.close();
     }
 
     // 遊び方を開いている間は、CPU を止める

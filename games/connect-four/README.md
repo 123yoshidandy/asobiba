@@ -146,6 +146,7 @@ npm run cpu-match -w games/connect-four           # CPU どうしの勝率
 | `public/js/game.js` | 進行（手番・勝ち・引き分け）。操作は `applyCommand` だけで受け、記録から `Game.replay` で再現する |
 | `public/js/game-view.js` | 席ごとのビュー（盤・落とせる列・並んだマス） |
 | `public/js/engine.js`・`cpu-player.js` | CPU の読みと、強さごとの手の選び方 |
+| `public/js/cpu-worker.js`・`cpu-thread.js` | CPU の手を Web Worker で決める（読んでいる間も画面を止めない。使えないときは画面の側で読む） |
 | `public/js/game-controller.js` | ローカルの対戦（CPU 戦・2人で1台）。待った、保存と続きから |
 | `public/js/ui.js`・`art.js`・`help-pictures.js` | 画面・絵・遊び方の図 |
 | `public/js/sound/bgm.js` | 曲（コマが落ちる午後） |

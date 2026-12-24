@@ -117,6 +117,7 @@ npm test
 | `public/js/game.js` | 進行と記録。操作は `applyCommand` に通して記録し、`Game.replay` で再現できる |
 | `public/js/game-view.js` | 見る人ごとのビュー（隠す情報はないので、全員に同じ盤） |
 | `public/js/cpu-player.js` | CPU（やさしい・ふつう・つよい）と、ヒント |
+| `public/js/cpu-worker.js`・`cpu-thread.js` | CPU の手を Web Worker で決める（読んでいる間も画面を止めない。使えないときは画面の側で読む） |
 | `public/js/game-controller.js` | ローカル対戦の進行と、途中経過の保存 |
 | `public/js/ui.js`・`art.js`・`help-pictures.js` | 画面・絵・遊び方の図 |
 | `server/src/game-definition.js` | オンライン対戦（netplay-kit）用のゲームの定義 |
