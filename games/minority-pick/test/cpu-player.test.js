@@ -19,7 +19,7 @@ describe('CPU', () => {
     }, 60000);
 
     it('同じ局面では、同じ手を選ぶ', () => {
-        const make = () => new Game([{ name: 'a', isCPU: true }, { name: 'b', isCPU: true }], { seed: 3 });
+        const make = () => new Game([{ name: 'a', isCPU: true }, { name: 'b', isCPU: true }, { name: 'c', isCPU: true }], { seed: 3 });
         const a = make();
         const b = make();
         for (let i = 0; i < 20 && !a.isOver(); i++) {

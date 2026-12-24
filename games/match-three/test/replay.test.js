@@ -61,7 +61,7 @@ describe('記録からの再現', () => {
         expect(normalizeResume({ seed: 1, log: [{ type: 'move', x1: 9, y1: 0, x2: 1, y2: 0 }] })).toBeNull();
         expect(normalizeResume({ seed: 1, log: [{ type: 'bad' }] })).toBeNull();
         const ok = normalizeResume({ seed: 7, mode: 'zzz', stage: 99, log: [{ type: 'move', x1: 0, y1: 0, x2: 1, y2: 0, t: 5 }], clock: 1200 });
-        expect(ok).toEqual({ seed: 7, mode: 'score', stage: 10, log: [{ type: 'move', x1: 0, y1: 0, x2: 1, y2: 0, t: 5 }], clock: 1200 });
+        expect(ok).toEqual({ seed: 7, mode: 'score', stage: 30, log: [{ type: 'move', x1: 0, y1: 0, x2: 1, y2: 0, t: 5 }], clock: 1200 });
         const game = play(4, 'mission', 4, 12);
         const saved = normalizeResume(JSON.parse(JSON.stringify({ seed: 4, mode: 'mission', stage: 4, log: game.log, clock: 0 })));
         expect(snapshot(replay(saved.seed, saved.mode, saved.stage, saved.log))).toBe(snapshot(game));

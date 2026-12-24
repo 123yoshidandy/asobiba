@@ -28,7 +28,7 @@ describe('遊び方の図', () => {
         expect(HELP_NUMBERS.gem).toBe(POINTS_PER_GEM);
         expect(HELP_NUMBERS.moves).toBe(SCORE_MOVES);
         expect(HELP_NUMBERS.seconds).toBe(60);
-        expect(HELP_NUMBERS.stages).toBe(10);
+        expect(HELP_NUMBERS.stages).toBe(30);
     });
 
     it('図の盤は、ルールの関数を通して、説明どおりになる（3 つ消える・4 つで縦ラインボム・L 字で爆弾・5 つでレインボー）', () => {

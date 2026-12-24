@@ -50,6 +50,6 @@ describe('記録', () => {
     it('設定は、決まった値にそろう', () => {
         expect(normalizeSettings({ mode: 'x', stage: 0 })).toEqual({ mode: 'score', stage: 1 });
         expect(normalizeSettings({ mode: 'time', stage: 7.9 })).toEqual({ mode: 'time', stage: 7 });
-        expect(normalizeSettings({ mode: 'mission', stage: 99 })).toEqual({ mode: 'mission', stage: 10 });
+        expect(normalizeSettings({ mode: 'mission', stage: 99 })).toEqual({ mode: 'mission', stage: 30 });
     });
 });
