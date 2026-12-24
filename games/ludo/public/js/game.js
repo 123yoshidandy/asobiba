@@ -166,6 +166,17 @@ export default class Game {
     }
 }
 
+// 出来事の中で、いちばん後の駒の動き（なければ null）
+export const lastMoveOf = (events) => events.findLast(e => e.type === 'move') ?? null;
+
+// 出来事の中で、動かせる駒がなく番が移ったもの { seat, dice }（なければ null）
+export function stuckOf(events) {
+    const stuck = events.findLast(e => e.type === 'stuck');
+    if (!stuck) return null;
+    const roll = events.findLast(e => e.type === 'roll' && e.seat === stuck.seat && e.seq < stuck.seq);
+    return roll ? { seat: stuck.seat, dice: roll.dice } : null;
+}
+
 // 履歴・知らせの文
 export function eventText(event, nameOf) {
     switch (event.type) {

@@ -55,6 +55,14 @@ export function target(p, dice, options = {}) {
     return options.looseGoal ? GOAL : null;
 }
 
+// 位置 p の駒が動かせない理由（動かせない駒を押したときの知らせ）
+export function blockedReason(p, dice) {
+    if (p === YARD) return '出すには6が必要です';
+    if (p >= GOAL) return 'ゴールしています';
+    if (p + dice > GOAL) return `ぴったりの目が必要です（あと${GOAL - p}）`;
+    return 'その駒は動かせません';
+}
+
 // 駒 piece を動かしたときに、陣地へ戻される相手の駒 [{ seat, piece }]（行き先が安全なマスなら、取れない）
 export function capturesAt(state, seat, to) {
     if (!onRing(to)) return [];
