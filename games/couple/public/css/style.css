@@ -314,6 +314,7 @@ dialog h2:focus-visible { outline: none; }
     left: 50%;
     bottom: calc(76px + env(safe-area-inset-bottom));
     z-index: 30;
+    width: max-content;
     max-width: min(92vw, 420px);
     padding: 9px 16px;
     border-radius: 12px;

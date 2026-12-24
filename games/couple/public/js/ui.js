@@ -46,6 +46,18 @@ function startSame(ui) {
     }
 }
 
+/**
+ * 知らせを出す上端の位置。いつもの場所（box）が、光らせた札（marks）に重なるときだけ、重ならない場所のうちいちばん下を返す
+ * 動かさなくてよいとき・空いた場所がないときは null
+ */
+export function toastTop(box, marks, gap = 8) {
+    const height = box.bottom - box.top;
+    const hits = top => marks.some(m => m.left < box.right && m.right > box.left && m.top < top + height + gap && m.bottom > top - gap);
+    if (!hits(box.top)) return null;
+    const tops = marks.map(m => m.top - gap - height).filter(top => top >= gap && top < box.top && !hits(top));
+    return tops.length ? Math.max(...tops) : null;
+}
+
 export default class UI {
     constructor() {
         this.els = {
@@ -813,8 +825,20 @@ export default class UI {
         const { toast } = this.els;
         toast.textContent = text;
         toast.classList.add('show');
+        this.placeToast();
         clearTimeout(this.toastTimer);
         this.toastTimer = setTimeout(() => toast.classList.remove('show'), ms);
+    }
+
+    // 知らせで、ヒントの光らせた所を隠さない
+    placeToast() {
+        const { style } = this.els.toast;
+        style.top = style.bottom = '';
+        if (!this.hinted.length) return;
+        const top = toastTop(this.els.toast.getBoundingClientRect(), this.hinted.map(el => el.getBoundingClientRect()));
+        if (top === null) return;
+        style.top = `${top}px`;
+        style.bottom = 'auto';
     }
 
     bind() {
