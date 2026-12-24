@@ -3,15 +3,10 @@
  * 霧かどうかは問題のシードに持たせる（index.js の variants。保存した続き・解き直し・オンラインでも、同じ見え方になる）
  */
 
-import { loadJson, saveJson } from '../../safe-storage.js';
-
 export const FOG_BASE = 2 ** 40; // これ以上のシードは霧の面（乱数のシードは 2^32 未満）
 export const FOG_RADIUS = 2;     // 自分を中心に、この数のマスまで見える（5×5）
-export const SETTING_KEY = 'sokoban.fog';
 
 export const isFogSeed = (seed) => Number(seed) >= FOG_BASE;
-export const loadFog = () => loadJson(SETTING_KEY, false) === true;
-export const saveFog = (on) => saveJson(SETTING_KEY, Boolean(on));
 
 // マス cell のまわりの見えるマス（番号は 行 * 幅 + 列）を set に足す
 export function addAround(set, cell, width, height) {
