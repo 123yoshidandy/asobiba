@@ -136,3 +136,15 @@ describe('2人で1台を使う対戦', () => {
         controller.stop();
     });
 });
+
+describe('もう一度', () => {
+    it('終わった対局と同じ人・相手・強さ・席の順で始める', () => {
+        const players = [{ name: 'CPU', isCPU: true, cpuLevel: 'hard' }, { name: 'あなた', isCPU: false, cpuLevel: null }];
+        const controller = new LocalGameController({ players, options: { startedAt: 1 } });
+        const setup = controller.rematchSetup();
+        expect(setup.players).toEqual(players);
+        expect(setup.options.startedAt).toBeGreaterThan(1);
+        expect(setup.commands).toBeUndefined();
+        controller.stop();
+    });
+});
