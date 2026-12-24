@@ -1114,6 +1114,36 @@ describe('NetplayLobby：相手が部屋を出て決着した窓（leaveEffect: 
         lobby.close();
     });
 
+    it('「盤を見る」の間は、終わったことと「もう一度」「部屋を出る」を画面の下に出し、ロビーに移ると消す', () => {
+        const { lobby, room, click, left } = setup();
+        lobby.onLobby(room);
+        expect(lobby.ended.hidden).toBe(true);
+        click('back-to-game');
+        expect(lobby.ended.hidden).toBe(false);
+        expect(visibleText(lobby.ended)).toContain('<みどり>さんが部屋を出て、対戦は終わりました');
+        lobby.ended.querySelector('[data-act="rematch"]').click();
+        expect(lobby.mode).toBe('lobby');
+        expect(lobby.ended.hidden).toBe(true);
+        lobby.backToGame();
+        lobby.ended.querySelector('[data-act="leave"]').click();
+        expect(left).toEqual(['leave']);
+        expect(lobby.ended.hidden).toBe(true);
+    });
+
+    it('ふつうに終わった対戦と、観戦者の「もう一度」は出さない', () => {
+        const normal = setup({ forfeit: undefined });
+        normal.lobby.updateEnded();
+        expect(normal.lobby.ended.hidden).toBe(true);
+        normal.lobby.close();
+        dom.restore();
+        const { lobby, room, click } = setup({ seat: null, spectator: true });
+        lobby.onLobby(room);
+        click('back-to-game');
+        expect(lobby.ended.hidden).toBe(false);
+        expect(lobby.ended.querySelector('[data-act="rematch"]').hidden).toBe(true);
+        lobby.close();
+    });
+
     it('「もう一度」はロビーを出し、「部屋を出る」は退出する', () => {
         const first = setup();
         first.lobby.onLobby(first.room);
