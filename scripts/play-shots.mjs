@@ -1,18 +1,22 @@
 // 対局の途中（記録の 50%・90% のあたり）・ヒントを押した直後・終局の画面を撮り、はみ出しと文字の重なりを測る（ヘッドレス Chrome）
 // 記録の作り方と保存の開き方は scripts/end-check.mjs と同じ。対局の進行役がある（CPU だけで打てる）ゲームが対象
 // 進行役がないゲーム（パズル・ソリティアなど）は、始めた画面と、上の帯の時計・点数・手数を長くした画面を撮る
+// --scenes（空白かカンマ区切り）を付けると、指定の場面だけを撮り、縮めて並べた一覧（sheet*.png）も作る。
+//   title：タイトル（くわしい設定は閉じた状態と開いた状態） help：あそびかた lobby：部屋を作った直後 first：はじめての1局の案内 play：指定なしと同じ画面
 // 使い方:
 //   node scripts/play-shots.mjs chess go --out shots              games/ から直接配る
 //   node scripts/play-shots.mjs chess --site _site --out shots    build-site.mjs で集めた _site/ を配る
+//   node scripts/play-shots.mjs chess --scenes "title help" --out shots
 // 結果は --out のフォルダ（省くと一時フォルダ）の results.md と PNG。知らせるだけなので、問題があっても終了コード0
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gameConfig, resolveFile, startChrome, settle, call } from './layout-check.mjs';
+import { SIZES } from './layout-check-rules.mjs';
 import { findSave, buildSave, titleSizes } from './end-check-rules.mjs';
 import { LEVELS, RESUME, FINAL, RESULT, NEXT_TEXT, STORAGE_EXPR, simulate, prepare, visibleExpr, clickExpr } from './end-check.mjs';
-import { RATIOS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots } from './play-shots-rules.mjs';
+import { RATIOS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, SHEET, sheetPages } from './play-shots-rules.mjs';
 import { listGames, publicDirOf } from './lib/games.mjs';
 import { startStaticServer } from './lib/static-server.mjs';
 
@@ -295,7 +299,188 @@ function fillBar() {
     return { before, after: bar.getBoundingClientRect().height };
 }
 
+// 読み上げの欄と #message の文
+function readMessages() {
+    return [...document.querySelectorAll('[role="status"], [aria-live]:not([aria-live="off"]), #message')].map((el) => el.textContent.trim().replace(/\s+/g, ' '));
+}
+
+// 最初に見つかる、見えている要素の範囲。セレクタになければ、文言の合うボタン
+function findRect(selectors, text) {
+    const shown = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+    const found = selectors.flatMap((s) => [...document.querySelectorAll(s)]).find(shown)
+        ?? [...document.querySelectorAll('button')].find((b) => shown(b) && new RegExp(text).test(b.textContent.trim()));
+    if (!found) return null;
+    const { left, right, top, bottom } = found.getBoundingClientRect();
+    return { left, right, top, bottom };
+}
+
+// くわしい設定を開く。なければ false
+function openMore() {
+    const details = document.querySelector('details.more-settings');
+    if (!details || details.getClientRects().length === 0) return false;
+    details.open = true;
+    return true;
+}
+
+// 開いたくわしい設定を含む、縦に送れる入れ物を、端まで送る。送る分がなければ false
+function scrollMore(toEnd) {
+    const details = document.querySelector('details.more-settings');
+    let box = null;
+    for (let n = details.parentElement; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+        if (['auto', 'scroll'].includes(getComputedStyle(n).overflowY) && n.scrollHeight > n.clientHeight + 8) {
+            box = n;
+            break;
+        }
+    }
+    box ??= document.scrollingElement;
+    if (box.scrollHeight <= box.clientHeight + 8) return false;
+    box.scrollTop = toEnd ? box.scrollHeight : 0;
+    return true;
+}
+
+// あそびかたの窓に印を付け、共通のタブの中身をすべて出す。窓がなければ null
+function openHelpPanels() {
+    const area = (el) => { const r = el.getBoundingClientRect(); return getComputedStyle(el).visibility === 'hidden' ? 0 : r.width * r.height; };
+    const window_ = [...document.querySelectorAll('dialog[open]')].at(-1)
+        ?? [...document.querySelectorAll('[id*="help"]:not(button), #rules')].filter((el) => area(el) > 10000).sort((a, b) => area(b) - area(a))[0];
+    if (!window_) return null;
+    window_.setAttribute('data-shot-help', '');
+    for (const panel of window_.querySelectorAll('.help-tabs-panel')) panel.hidden = false;
+    return { ownTabs: [...window_.querySelectorAll('[role="tab"]')].some((tab) => !tab.classList.contains('help-tabs-tab')) };
+}
+
+// あそびかたの窓の範囲と、窓の中で縦に隠れている高さ
+function measureHelp() {
+    const window_ = document.querySelector('[data-shot-help]');
+    const hidden = [window_, ...window_.querySelectorAll('*')]
+        .filter((el) => el.clientHeight > 60 && ['auto', 'scroll'].includes(getComputedStyle(el).overflowY))
+        .map((el) => el.scrollHeight - el.clientHeight);
+    const { left, top, width, height } = window_.getBoundingClientRect();
+    return { rest: Math.max(0, ...hidden), clip: { x: Math.max(0, left), y: Math.max(0, top), width, height } };
+}
+
+// いちばん多く隠れている入れ物を、1画面分ずつ送る
+function scrollHelp(page) {
+    const window_ = document.querySelector('[data-shot-help]');
+    const box = [window_, ...window_.querySelectorAll('*')]
+        .filter((el) => el.clientHeight > 60 && ['auto', 'scroll'].includes(getComputedStyle(el).overflowY))
+        .sort((a, b) => (b.scrollHeight - b.clientHeight) - (a.scrollHeight - a.clientHeight))[0];
+    if (box) box.scrollTop = page * (box.clientHeight - 24);
+}
+
+// あそびかたの窓の字の、画面上の大きさ
+function helpTexts() {
+    const window_ = document.querySelector('[data-shot-help]');
+    const found = [];
+    const walker = document.createTreeWalker(window_, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const el = node.parentElement;
+        const text = node.textContent.trim().replace(/\s+/g, ' ').slice(0, 10);
+        if (!text || el.getClientRects().length === 0 || getComputedStyle(el).visibility === 'hidden' || el.closest('.help-tabs-sr, style, title, desc, defs')) continue;
+        let size = parseFloat(getComputedStyle(el).fontSize);
+        if (el instanceof SVGElement) {
+            const m = el.getScreenCTM?.();
+            if (m) size *= Math.hypot(m.c, m.d);
+        } else if (el.offsetWidth > 0) {
+            size *= el.getBoundingClientRect().width / el.offsetWidth;   // 縮小して置いた図
+        }
+        if (size > 0) found.push({ text, size });
+    }
+    return found;
+}
+
+// はじめての案内の欄と枠の状態。どちらも見えていなければ null
+function measureGuide() {
+    const card = document.querySelector('.fs-card');
+    const ring = document.querySelector('.fs-ring');
+    if (!card || !ring || getComputedStyle(card).visibility === 'hidden') return null;
+    const rect = (el) => {
+        const { left, right, top, bottom } = el.getBoundingClientRect();
+        return { left, right, top, bottom };
+    };
+    const r = rect(ring);
+    const x = (r.left + r.right) / 2;
+    const y = (r.top + r.bottom) / 2;
+    const under = [];
+    for (let n = document.elementFromPoint(x, y); n && n !== document.body; n = n.parentElement) under.push(rect(n));
+    const board = document.querySelector('#board');
+    return { text: card.querySelector('p').textContent, ring: r, under, x, y, board: board?.getClientRects().length ? rect(board) : null };
+}
+
 // ---- 1つのゲーム
+
+// 保存のないページを1つ開く。時間の上限はこのページ全体で GAME_TIMEOUT
+async function openPage(chrome, baseUrl, game, size) {
+    const started = Date.now();
+    const errors = [];
+    const { browserContextId } = await chrome.cdp('Target.createBrowserContext', { disposeOnDetach: true });
+    const page = { sessionId: null, errors };
+    let loaded = false;
+    const left = () => Math.max(500, started + GAME_TIMEOUT - Date.now());
+    page.evaluate = async (expression) => {
+        const result = await Promise.race([
+            chrome.cdp('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, page.sessionId),
+            sleep(left()).then(() => { throw new Error(`時間切れ（${GAME_TIMEOUT / 1000} 秒）`); })
+        ]);
+        if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+        return result.result.value;
+    };
+    page.waitFor = async (check, ms) => {
+        const end = Date.now() + Math.min(ms, left());
+        while (Date.now() < end) {
+            const value = await check();
+            if (value) return value;
+            await sleep(200);
+        }
+        return null;
+    };
+    page.open = async (path) => {
+        loaded = false;
+        await chrome.cdp('Page.navigate', { url: `${baseUrl}/${game}/${path}` }, page.sessionId);
+        if (!await page.waitFor(() => loaded, 15000)) throw new Error('読み込みが終わらない（15 秒）');
+    };
+    page.takeErrors = () => [...new Set(errors.splice(0))];
+    page.resize = (width, height) => chrome.cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true }, page.sessionId);
+    page.capture = async (file, clip) => {
+        const { data } = await chrome.cdp('Page.captureScreenshot', { format: 'png', ...(clip ? { clip: { ...clip, scale: 1 }, captureBeyondViewport: true } : {}) }, page.sessionId);
+        writeFileSync(file, Buffer.from(data, 'base64'));
+    };
+    page.click = async (x, y) => {
+        for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
+            await chrome.cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }, page.sessionId);
+        }
+    };
+    page.close = async () => {
+        if (page.sessionId) chrome.listeners.delete(page.sessionId);
+        await chrome.cdp('Target.disposeBrowserContext', { browserContextId }).catch(() => {});
+    };
+    try {
+        const { targetId } = await chrome.cdp('Target.createTarget', { url: 'about:blank', browserContextId });
+        ({ sessionId: page.sessionId } = await chrome.cdp('Target.attachToTarget', { targetId, flatten: true }));
+        chrome.listeners.set(page.sessionId, (method, params) => {
+            if (method === 'Runtime.exceptionThrown') {
+                const d = params.exceptionDetails;
+                errors.push(`例外：${(d.exception?.description ?? d.text ?? '').split('\n')[0]}`);
+            } else if (method === 'Runtime.consoleAPICalled' && params.type === 'error') {
+                errors.push(`console.error：${params.args.map((a) => a.value ?? a.description ?? '').join(' ').split('\n')[0]}`);
+            } else if (method === 'Page.loadEventFired') {
+                loaded = true;
+            }
+        });
+        for (const [method, params] of [
+            ['Page.enable', {}], ['Runtime.enable', {}], ['Network.enable', {}], ['Network.setCacheDisabled', { cacheDisabled: true }],
+            ['Network.setBlockedURLs', { urls: ['https://*', 'wss://*'] }],
+            ['Emulation.setDeviceMetricsOverride', { width: size.width, height: size.height, deviceScaleFactor: 2, mobile: true }],
+            ['Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }],
+            ['Emulation.setFocusEmulationEnabled', { enabled: true }],
+            ['Page.addScriptToEvaluateOnNewDocument', { source: `(${seedRandom.toString()})(${SEED})` }]
+        ]) await chrome.cdp(method, params, page.sessionId);
+    } catch (error) {
+        await page.close();
+        throw error;
+    }
+    return page;
+}
 
 async function shootGame(chrome, baseUrl, game, out) {
     const rows = [];
@@ -307,35 +492,9 @@ async function shootGame(chrome, baseUrl, game, out) {
     if (config.noStart) return [{ game, scene: '-', note: '撮れない：開始のボタンがない（layoutCheck.start が null）' }];
 
     const size = titleSizes(config.primary)[1];
-    const started = Date.now();
-    const errors = [];
-    const { browserContextId } = await chrome.cdp('Target.createBrowserContext', { disposeOnDetach: true });
+    const page = await openPage(chrome, baseUrl, game, size);
+    const { evaluate, waitFor, open, takeErrors, errors } = page;
     let sessionId = null;
-    let loaded = false;
-    const left = () => Math.max(500, started + GAME_TIMEOUT - Date.now());
-    const evaluate = async (expression) => {
-        const result = await Promise.race([
-            chrome.cdp('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, sessionId),
-            sleep(left()).then(() => { throw new Error(`時間切れ（${GAME_TIMEOUT / 1000} 秒）`); })
-        ]);
-        if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
-        return result.result.value;
-    };
-    const waitFor = async (check, ms) => {
-        const end = Date.now() + Math.min(ms, left());
-        while (Date.now() < end) {
-            const value = await check();
-            if (value) return value;
-            await sleep(200);
-        }
-        return null;
-    };
-    const open = async (path) => {
-        loaded = false;
-        await chrome.cdp('Page.navigate', { url: `${baseUrl}/${game}/${path}` }, sessionId);
-        if (!await waitFor(() => loaded, 15000)) throw new Error('読み込みが終わらない（15 秒）');
-    };
-    const takeErrors = () => [...new Set(errors.splice(0))];
     const shoot = async (scene, name, note, found = []) => {
         await evaluate(call(settle, 3000));
         const { rects, barTexts, boxes, seenTexts, buttonRects, icons, ...measured } = await evaluate(call(measureScreen, size));
@@ -362,6 +521,7 @@ async function shootGame(chrome, baseUrl, game, out) {
     // ヒントを押して、知らせが出ているうちに撮る（すぐ消えるので、画面が落ち着くのは待たない）
     const shootHint = async () => {
         const scene = 'ヒントの直後';
+        const before = await evaluate(call(readMessages));
         const pressed = await evaluate(`(() => {
             const button = document.querySelector('#hint');
             if (!button || button.disabled || button.getClientRects().length === 0) return false;
@@ -369,11 +529,16 @@ async function shootGame(chrome, baseUrl, game, out) {
             return true;
         })()`);
         if (!pressed) return add(scene, '撮らない：押せるヒントのボタン（#hint）がない');
-        const shown = await waitFor(() => evaluate(call(measureToast)), 5000);
+        let spoken = '';
+        const shown = await waitFor(async () => {
+            const toast = await evaluate(call(measureToast));
+            if (!toast) spoken ||= changedText(before, await evaluate(call(readMessages)));
+            return toast;
+        }, 5000);
         const { data } = await chrome.cdp('Page.captureScreenshot', { format: 'png' }, sessionId);
         const image = `${game}-hint.png`;
         writeFileSync(join(out, image), Buffer.from(data, 'base64'));
-        add(scene, shown ? shown.text : '知らせが出ない', { image, problems: [...(shown ? toastProblems(shown, size) : []), ...takeErrors()] });
+        add(scene, shown ? shown.text : spoken ? `知らせ（読み上げの欄・#message）：${spoken}` : '知らせが出ない', { image, problems: [...(shown ? toastProblems(shown, size) : []), ...takeErrors()] });
     };
     // 途中の局面を作れないゲームは、始めたまま開いている画面を撮る
     const shootOpening = async () => {
@@ -384,27 +549,7 @@ async function shootGame(chrome, baseUrl, game, out) {
         await shootHint();
     };
     try {
-        const { targetId } = await chrome.cdp('Target.createTarget', { url: 'about:blank', browserContextId });
-        ({ sessionId } = await chrome.cdp('Target.attachToTarget', { targetId, flatten: true }));
-        chrome.listeners.set(sessionId, (method, params) => {
-            if (method === 'Runtime.exceptionThrown') {
-                const d = params.exceptionDetails;
-                errors.push(`例外：${(d.exception?.description ?? d.text ?? '').split('\n')[0]}`);
-            } else if (method === 'Runtime.consoleAPICalled' && params.type === 'error') {
-                errors.push(`console.error：${params.args.map((a) => a.value ?? a.description ?? '').join(' ').split('\n')[0]}`);
-            } else if (method === 'Page.loadEventFired') {
-                loaded = true;
-            }
-        });
-        for (const [method, params] of [
-            ['Page.enable', {}], ['Runtime.enable', {}], ['Network.enable', {}], ['Network.setCacheDisabled', { cacheDisabled: true }],
-            ['Network.setBlockedURLs', { urls: ['https://*', 'wss://*'] }],
-            ['Emulation.setDeviceMetricsOverride', { width: size.width, height: size.height, deviceScaleFactor: 2, mobile: true }],
-            ['Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }],
-            ['Emulation.setFocusEmulationEnabled', { enabled: true }],
-            ['Page.addScriptToEvaluateOnNewDocument', { source: `(${seedRandom.toString()})(${SEED})` }]
-        ]) await chrome.cdp(method, params, sessionId);
-
+        sessionId = page.sessionId;
         // 開始を押して、保存を読む
         await open('');
         await evaluate(call(settle, 4000));
@@ -551,10 +696,196 @@ async function shootGame(chrome, baseUrl, game, out) {
     } catch (error) {
         add('-', `撮れない：${error.message.split('\n')[0]}`, { problems: takeErrors() });
     } finally {
-        if (sessionId) chrome.listeners.delete(sessionId);
-        await chrome.cdp('Target.disposeBrowserContext', { browserContextId }).catch(() => {});
+        await page.close();
     }
     return rows;
+}
+
+// ---- 場面の指定（--scenes）
+
+const TITLE_SIZE = SIZES.small;
+const HELP_MAX = 2400;      // あそびかたを1枚に収める高さの上限
+const HELP_SHOTS = 3;
+const FIRST_CLICKS = 12;    // 2手目まで進めるために、枠の所を押す回数の上限
+const HELP_BUTTONS = ['#open-help', '[data-action="help"]', '#help-button', '#help-btn', '[data-act="help"]'];
+const ONLINE_BUTTON = `(document.querySelector('#online-button, [data-online-entry]') ?? [...document.querySelectorAll('button')].find((b) => /^(オンラインで遊ぶ|オンライン対戦|オンライン|対戦|対戦する)$/.test(b.textContent.trim())))`;
+
+async function shootTitle(page, config, { add, shot }) {
+    await page.open('');
+    await page.evaluate(call(settle, 4000));
+    const start = () => page.evaluate(call(findRect, config.selectors.start, '開始|スタート|はじめる|始める'));
+    const note = async () => (config.noStart ? '開始のボタンがないゲーム' : startNote(await start(), TITLE_SIZE));
+    const closed = await note();
+    const more = await page.evaluate(`Boolean(document.querySelector('details.more-settings'))`);
+    await shot('タイトル', 'title', closed, { measure: TITLE_SIZE });
+    if (!more) return;
+    if (!await page.evaluate(call(openMore))) return add('くわしい設定', '撮らない：くわしい設定が見えていない');
+    await page.evaluate(call(settle, 3000));
+    const scrolls = await page.evaluate(call(scrollMore, false));
+    await shot('くわしい設定を開く', 'title-open', await note());
+    if (scrolls) {
+        await page.evaluate(call(scrollMore, true));
+        await shot('くわしい設定を開く（下まで送る）', 'title-open-bottom', await note());
+    }
+}
+
+async function shootHelp(page, config, { add, shot }) {
+    await page.open('');
+    await page.evaluate(call(settle, 4000));
+    const selectors = [...config.selectors.help, ...HELP_BUTTONS];
+    if (!await page.waitFor(() => page.evaluate(clickExpr(selectors, '^(あそびかた|遊び方)$')), 5000)) return add('あそびかた', '撮れない：あそびかたのボタンがない');
+    await page.evaluate(call(settle, 3000));
+    const opened = await page.evaluate(call(openHelpPanels));
+    if (!opened) return add('あそびかた', '撮れない：あそびかたの窓が見つからない', { problems: page.takeErrors() });
+    // 字の大きさは、画面を縦に伸ばす前に測る
+    const notes = [smallTextNote(await page.evaluate(call(helpTexts))), opened.ownTabs ? '独自のタブは、開いている1つだけ' : ''];
+    let height = TITLE_SIZE.height;
+    let measured = await page.evaluate(call(measureHelp));
+    for (let i = 0; i < 3 && measured.rest > 1 && height < HELP_MAX; i++) {
+        height = Math.min(HELP_MAX, Math.ceil(height + measured.rest * 1.15));   // 窓の高さが画面の割合で決まる分を足す
+        await page.resize(TITLE_SIZE.width, height);
+        await page.evaluate(call(settle, 3000));
+        measured = await page.evaluate(call(measureHelp));
+    }
+    const shots = measured.rest > 1 ? Math.min(HELP_SHOTS, 1 + Math.ceil(measured.rest / (height * 0.7))) : 1;
+    if (measured.rest > 1) notes.push(shots === HELP_SHOTS ? `長いので ${shots}枚まで（残りがあるかもしれない）` : `長いので ${shots}枚`);
+    for (let i = 0; i < shots; i++) {
+        if (i > 0) await page.evaluate(call(scrollHelp, i));
+        await shot(i === 0 ? 'あそびかた' : `あそびかた（${i + 1}枚目）`, i === 0 ? 'help' : `help-${i + 1}`,
+            i === 0 ? notes.filter(Boolean).join('、') : '', { clip: measured.clip });
+    }
+}
+
+async function shootLobby(page, config, { add, shot, size }, wsUrl) {
+    await page.open(`?server=${encodeURIComponent(wsUrl)}`);
+    await page.evaluate(call(settle, 4000));
+    if (!await page.waitFor(() => page.evaluate(`(() => { const b = ${ONLINE_BUTTON}; if (!b || b.getClientRects().length === 0) return false; b.click(); return true; })()`), 5000)) {
+        return add('ロビー', '撮れない：オンラインの入口のボタンがない', { problems: page.takeErrors() });
+    }
+    const ready = await page.waitFor(() => page.evaluate(`(() => { const lobby = document.querySelector('.netplay-lobby'); return Boolean(lobby && !lobby.hidden); })()`), 8000);
+    if (ready) {
+        await page.evaluate(`(() => {
+            const name = document.querySelector('.netplay-lobby [data-ref=name]');
+            if (name) name.value = 'あお';
+            document.querySelector('.netplay-lobby [data-act=create]')?.click();
+        })()`);
+    }
+    const made = ready && await page.waitFor(() => page.evaluate(`window.__app?.online?.controller?.lobby?.status === 'lobby'`), 10000);
+    await shot('ロビー', 'lobby', made ? '' : '部屋を作れなかったので、止まった画面', { measure: size });
+}
+
+async function shootFirst(page, config, { add, shot, size }, game) {
+    await page.open('');
+    await page.evaluate(call(settle, 4000));
+    if (!await page.waitFor(() => page.evaluate(clickExpr(config.selectors.start, '開始|スタート|はじめる|始める')), 5000)) return add('はじめの案内', '撮れない：開始のボタンが見つからない');
+    const guide = () => page.evaluate(call(measureGuide));
+    const step = () => page.evaluate(`(() => { const r = JSON.parse(localStorage.getItem(${JSON.stringify(`${game}.firstSteps`)}) ?? 'null'); return r === 'done' ? 99 : r?.step ?? 0; })()`);
+    const record = async (scene, name, extra) => {
+        await page.evaluate(call(settle, 3000));
+        const now = await guide();
+        const note = now ? [ringNote(now.ring, now.under, size), boardNote(now.board, size), now.text] : ['案内の欄と枠が出ていない'];
+        await shot(scene, name, [...note, extra].filter(Boolean).join('、'));
+    };
+    await page.waitFor(guide, 20000);
+    await record('案内（最初）', 'first-1');
+    for (let i = 0; i < FIRST_CLICKS && await step() === 0; i++) {
+        const now = await page.waitFor(guide, 10000);
+        if (!now) break;
+        await page.click(now.x, now.y);
+        await sleep(800);
+    }
+    const advanced = await step() > 0;
+    if (advanced) await page.waitFor(guide, 45000);   // CPU の番が終わるのを待つ
+    await record('案内（2手目）', 'first-2', advanced ? '' : '枠の所を押しても、2手目に進まなかった');
+}
+
+// lobby の対戦サーバー（保存先はメモリ）。必要になったときに1つだけ立てる（scripts/online-e2e.mjs と同じ作り）
+async function startLobbyServer() {
+    const [{ startMultiDevServer }, { loadDefinition }, { freePorts, CUSTOM_LOBBY }] = await Promise.all([
+        import('netplay-kit/server/dev-server.js'), import('./dev-online.mjs'), import('./online-e2e.mjs')
+    ]);
+    const [port] = await freePorts(1);
+    const dev = startMultiDevServer({ load: loadDefinition, port, log: () => {} });
+    await new Promise((r) => dev.server.once('listening', r));
+    return { url: `ws://localhost:${port}`, custom: CUSTOM_LOBBY };
+}
+
+async function shootScenes(chrome, baseUrl, game, out, scenes, lobbyServer) {
+    const rows = [];
+    const config = gameConfig(game);
+    const add = (scene, note, extra = {}) => rows.push({ game, scene, note, ...extra });
+    const size = titleSizes(config.primary)[1];
+    const run = async (label, viewport, work) => {
+        let page = null;
+        try {
+            page = await openPage(chrome, baseUrl, game, viewport);
+            const shot = async (scene, name, note, { measure = null, clip = null } = {}) => {
+                const problems = [];
+                if (measure) {
+                    const { rects, barTexts, boxes, seenTexts, buttonRects, icons, ...measured } = await page.evaluate(call(measureScreen, measure));
+                    measured.outside = barOutside(barTexts);
+                    measured.cut = cutTexts(boxes);
+                    measured.covered = barOverButtons(seenTexts, buttonRects);
+                    measured.squashed = squashedButtons(icons);
+                    const pairs = overlapPairs(rects);
+                    const seen = pairs.length > 0 ? await page.evaluate(call(visiblePairs, pairs, measure)) : [];
+                    measured.texts = overlapTexts(rects, pairs.filter((_, i) => seen[i]));
+                    problems.push(...describeProblems(measured, measure));
+                }
+                const image = `${game}-${name}.png`;
+                await page.capture(join(out, image), clip);
+                add(scene, note, { image, problems: [...problems, ...page.takeErrors()] });
+            };
+            await work(page, { add, shot, size });
+        } catch (error) {
+            add(label, `撮れない：${error.message.split('\n')[0]}`, { problems: page?.takeErrors() });
+        } finally {
+            await page?.close();
+        }
+    };
+    if (scenes.includes('title')) await run('タイトル', TITLE_SIZE, (page, tools) => shootTitle(page, config, tools));
+    if (scenes.includes('help')) await run('あそびかた', TITLE_SIZE, (page, tools) => shootHelp(page, config, tools));
+    if (scenes.includes('lobby') && existsSync(join(gamesDir, game, 'server', 'src', 'game-definition.js'))) {
+        const server = await lobbyServer();
+        if (server.custom.includes(game)) add('ロビー', '撮らない：ロビーが独自の画面');
+        else await run('ロビー', size, (page, tools) => shootLobby(page, config, tools, server.url));
+    }
+    if (scenes.includes('first') && existsSync(join(publicDirOf(gamesDir, game), 'js', 'first-steps.js'))) {
+        await run('はじめの案内', size, (page, tools) => shootFirst(page, config, tools, game));
+    }
+    if (scenes.includes('play')) rows.push(...await shootGame(chrome, baseUrl, game, out));
+    return rows;
+}
+
+// 撮った画像を縮めて並べ、一覧の画像にする（sheet.png。高さの上限を超える分は sheet-2.png 以降）
+async function writeSheets(chrome, rows, out) {
+    const shots = rows.filter((r) => r.image);
+    if (shots.length === 0) return;
+    const { browserContextId } = await chrome.cdp('Target.createBrowserContext', { disposeOnDetach: true });
+    const html = join(out, 'sheet.html');
+    try {
+        const { targetId } = await chrome.cdp('Target.createTarget', { url: 'about:blank', browserContextId });
+        const { sessionId } = await chrome.cdp('Target.attachToTarget', { targetId, flatten: true });
+        const escape = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+        const { columns, width, height, label, gap } = SHEET;
+        for (const [index, sheet] of sheetPages(shots.length).entries()) {
+            writeFileSync(html, `<!doctype html><meta charset="utf-8"><style>
+body{margin:0;padding:${gap}px;background:#777;display:grid;grid-template-columns:repeat(${columns},${width}px);gap:${gap}px;font:10px/15px sans-serif}
+figure{margin:0;width:${width}px;height:${height + label}px;background:#fff;overflow:hidden}
+figcaption{height:${label}px;overflow:hidden;word-break:break-all}
+img{display:block;width:${width}px;height:${height}px;object-fit:contain;object-position:top;background:#444}</style>
+${shots.slice(sheet.start, sheet.end).map((r) => `<figure><figcaption>${escape(`${r.game} ${r.scene}`)}</figcaption><img src="${encodeURIComponent(r.image)}"></figure>`).join('')}`);
+            await chrome.cdp('Emulation.setDeviceMetricsOverride', { width: sheet.width, height: sheet.height, deviceScaleFactor: 1, mobile: false }, sessionId);
+            await chrome.cdp('Page.navigate', { url: pathToFileURL(html).href }, sessionId);
+            await sleep(500);
+            await chrome.cdp('Runtime.evaluate', { expression: 'Promise.all([...document.images].map((i) => i.decode().catch(() => {})))', awaitPromise: true }, sessionId);
+            const { data } = await chrome.cdp('Page.captureScreenshot', { format: 'png' }, sessionId);
+            writeFileSync(join(out, index === 0 ? 'sheet.png' : `sheet-${index + 1}.png`), Buffer.from(data, 'base64'));
+        }
+    } finally {
+        rmSync(html, { force: true });
+        await chrome.cdp('Target.disposeBrowserContext', { browserContextId }).catch(() => {});
+    }
 }
 
 async function main() {
@@ -567,17 +898,22 @@ async function main() {
     const rows = [];
     const write = () => writeFileSync(join(out, 'results.md'), `${formatShots(rows)}\n`);
     let chrome = null;
+    let lobby = null;
+    const lobbyServer = () => (lobby ??= startLobbyServer());
     try {
         chrome = await startChrome();
         for (const game of options.games) {
             try {
-                rows.push(...await shootGame(chrome, baseUrl, game, out));
+                rows.push(...await (options.scenes
+                    ? shootScenes(chrome, baseUrl, game, out, options.scenes, lobbyServer)
+                    : shootGame(chrome, baseUrl, game, out)));
             } catch (error) {
                 rows.push({ game, scene: '-', note: `撮れない：${error.message.split('\n')[0]}` });
             }
             write();   // 時間切れで打ち切られても、撮れた分の表が残るように
             console.log(`${game} 完了`);
         }
+        if (options.scenes) await writeSheets(chrome, rows, out).catch((error) => console.error(`一覧の画像を作れない：${error.message}`));
     } finally {
         await chrome?.close();
         server.closeAllConnections();

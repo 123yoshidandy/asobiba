@@ -2,13 +2,22 @@
 import { seatOf } from './end-check-rules.mjs';
 
 export const RATIOS = [0.5, 0.9];
+// --scenes で選ぶ場面。play は、指定がないときと同じ、途中と終局の画面
+export const SCENES = ['title', 'help', 'lobby', 'first', 'play'];
 
 // 引数を読む。ゲーム名は games にあるものだけを受け付ける
 export function parseShotArgs(argv, games) {
     const options = { games: [], out: null, site: null };
     for (let i = 0; i < argv.length; i++) {
         const arg = argv[i];
-        if (arg === '--out' || arg === '--site') {
+        if (arg === '--scenes') {
+            const value = argv[++i];
+            if (value === undefined) throw new Error(`${arg} の値がありません`);
+            const scenes = [...new Set(value.split(/[\s,]+/).filter(Boolean))];
+            const unknown = scenes.filter((name) => !SCENES.includes(name));
+            if (unknown.length > 0) throw new Error(`知らない場面です: ${unknown.join(' ')}（${SCENES.join('・')}）`);
+            if (scenes.length > 0) options.scenes = scenes;   // 空の指定は、指定なしと同じ
+        } else if (arg === '--out' || arg === '--site') {
             const value = argv[++i];
             if (value === undefined) throw new Error(`${arg} の値がありません`);
             options[arg.slice(2)] = value;
@@ -151,6 +160,69 @@ export function toastProblems({ toast, board }, viewport) {
         if (across > OVERLAP && down > OVERLAP) problems.push(`知らせが盤に重なる（縦 ${Math.round(down)}px）`);
     }
     return problems;
+}
+
+// タイトルの開始のボタン（rect。見つからなければ null）が、画面の中にあるかの備考
+export function startNote(rect, viewport) {
+    if (!rect) return '開始のボタンが見つからない';
+    const out = [['下', rect.bottom - viewport.height], ['上', -rect.top], ['右', rect.right - viewport.width], ['左', -rect.left]]
+        .filter(([, px]) => px > 1).map(([side, px]) => `${side}に ${Math.round(px)}px`);
+    return out.length > 0 ? `開始のボタンが画面の外（${out.join('、')}）` : '開始のボタンは画面の中';
+}
+
+export const SMALL_TEXT = 9;  // 画面上の字の大きさが、これ（px）未満なら小さい
+
+// 図の中の字（{ text, size }）から、小さいものの備考。なければ空
+export function smallTextNote(texts) {
+    const small = texts.filter((t) => t.size < SMALL_TEXT - 0.05).sort((a, b) => a.size - b.size);
+    if (small.length === 0) return '';
+    const names = [...new Set(small.map((t) => t.text))];
+    return `${SMALL_TEXT}px 未満の字 ${small.length}個（最小 ${small[0].size.toFixed(1)}px：${names.slice(0, 3).map((n) => `「${n}」`).join('')}）`;
+}
+
+const RING_PAD = 3;   // 案内の枠は、押す所より、これ（px）だけ外側
+const RING_SLACK = 4;
+
+// 案内の枠（ring）が押す所の上にあるか。under は、枠の中央にある要素とその親の範囲
+export function ringNote(ring, under, viewport) {
+    if (!ring) return '枠が出ていない';
+    if (ring.left < -RING_PAD - 1 || ring.top < -RING_PAD - 1 || ring.right > viewport.width + RING_PAD + 1 || ring.bottom > viewport.height + RING_PAD + 1) return '枠が画面の外に出る';
+    const fits = under.some((r) => [r.left - ring.left, ring.right - r.right, r.top - ring.top, ring.bottom - r.bottom]
+        .every((gap) => Math.abs(gap - RING_PAD) <= RING_SLACK));
+    return fits ? '枠は押す所の上' : '枠が押す所からずれているか、押す所が覆われている';
+}
+
+// 案内の欄が出たときに、盤（board。なければ null）が画面の外に出ていないか
+export function boardNote(board, viewport) {
+    if (!board) return '盤（#board）がない';
+    const out = [['下', board.bottom - viewport.height], ['上', -board.top], ['右', board.right - viewport.width], ['左', -board.left]]
+        .filter(([, px]) => px > 1).map(([side, px]) => `${side}に ${Math.round(px)}px`);
+    return out.length > 0 ? `盤が画面の外（${out.join('、')}）` : '盤は画面の中';
+}
+
+// ヒントの前後の、読み上げの欄と #message の文（要素の順）から、変わった文を返す。なければ空
+export function changedText(before, after) {
+    const rest = [...before];
+    const added = after.filter((text) => {
+        const at = rest.indexOf(text);
+        if (at >= 0) rest.splice(at, 1);
+        return at < 0 && text !== '';
+    });
+    return added.join(' / ').slice(0, 80);
+}
+
+export const SHEET = { columns: 8, width: 150, height: 267, label: 30, gap: 8, maxHeight: 15000 };
+
+// 一覧の画像：count 枚を、画像の高さの上限に収まる組に分ける。返り値は各組の { start, end, width, height }
+export function sheetPages(count) {
+    const { columns, width, height, label, gap, maxHeight } = SHEET;
+    const row = height + label + gap;
+    const per = Math.floor((maxHeight - gap) / row) * columns;
+    return Array.from({ length: Math.ceil(count / per) }, (_, i) => {
+        const start = i * per;
+        const end = Math.min(count, start + per);
+        return { start, end, width: columns * (width + gap) + gap, height: Math.ceil((end - start) / columns) * row + gap };
+    });
 }
 
 // 結果の表。rows は { game, scene, image, problems: [文], note }
