@@ -1,0 +1,44 @@
+{
+  "name": "chain-sheet",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "Ganz schön clever",
+    "aliases": [
+      "れんさのようし",
+      "連鎖記録用紙",
+      "ロールアンドライト",
+      "クレバー"
+    ],
+    "genres": [
+      "ダイス"
+    ],
+    "players": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "minutes": [
+      5,
+      20
+    ],
+    "weight": 3
+  },
+  "standards": {
+    "skip": {
+      "undo": "ダイスの目を見てから戻すと、盆へ移る目を選び直せてしまう"
+    }
+  }
+}
