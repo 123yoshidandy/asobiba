@@ -3,11 +3,15 @@
  * 使うのは、お題と、これまでに開いた答えだけ。今の問いでほかの人が選んだ答えは見ない
  * ゲームの乱数は使わず、迷いは、シードと手数と席から作った別の乱数を使う
  *
+ * 性格
+ * CPU は、席とシードで決まる性格（好み・裏の読みの深さ・迷う幅・裏の裏をかく割合）を持つ。
+ * どの強さも、確率で答えを混ぜる。全員が同じ考えで同じ答えになり、少数派が出ないのを避けるため
+ *
  * 強さ
- * - やさしい：いつも「みんなが選びそうなほう」を選ぶ（多数派になりやすい）
+ * - やさしい：「みんなが選びそうなほう」を選びやすい（多数派になりやすい）
  * - ふつう：自分の好みで選ぶ
- * - つよい：ひとりずつの、これまでの選び方から、少数派になりやすいほうを計算する
- * - ヒント：つよいと同じ
+ * - つよい：ひとりずつの、これまでの選び方から、少数派になりやすいほうを計算して、そちらに寄せる
+ * - ヒント：つよいと同じ読み（CPU とは別の乱数で混ぜる）
  */
 
 import { SIDES } from './game.js';
@@ -19,7 +23,7 @@ export const PROFILES = {
     easy: { kind: 'easy' },
     normal: { kind: 'normal' },
     strong: { kind: 'strong' },
-    hint: { kind: 'strong', steady: true }
+    hint: { kind: 'strong', salt: 0x5bd1e995 }
 };
 
 export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
@@ -30,7 +34,18 @@ export function cpuActors(game) {
     return game.actors().filter(seat => game.players[seat].isCPU);
 }
 
-const cpuRandom = (game, seat) => createRandom((game.options.seed ^ Math.imul(game.round + 1, 2654435761) ^ Math.imul(seat + 1, 40503)) >>> 0);
+const cpuRandom = (game, seat, salt = 0) => createRandom((game.options.seed ^ Math.imul(game.round + 1, 2654435761) ^ Math.imul(seat + 1, 40503) ^ salt) >>> 0);
+
+// 対局のあいだ変わらない性格
+function persona(game, seat) {
+    const random = createRandom((game.options.seed ^ Math.imul(seat + 1, 2246822519)) >>> 0);
+    return {
+        taste: random() * 0.16 - 0.08,   // 答え A を好む向き
+        read: 0.7 + random() * 0.6,      // 読みをどれだけ信じるか
+        floor: 0.2 + random() * 0.12,    // 読みがはっきりしても、逆を選ぶ最低の割合
+        twist: random() * 0.12           // 裏の裏をかいて、読みと逆に寄せる割合
+    };
+}
 
 const popular = (question) => (QUESTIONS[question][3] >= 50 ? 'a' : 'b');
 
@@ -68,15 +83,22 @@ function odds(game, seat) {
     return SIDES.map(win);
 }
 
-function decide(game, seat, profile) {
-    const random = cpuRandom(game, seat);
-    if (profile.kind === 'easy') return popular(game.question);
-    if (profile.kind === 'normal') return random() * 100 < QUESTIONS[game.question][3] ? 'a' : 'b';
+// 答え A を選ぶ確率
+function chanceToPickA(game, seat, profile, random) {
+    const self = persona(game, seat);
+    const share = QUESTIONS[game.question][3] / 100;
+    const toward = popular(game.question) === 'a' ? 1 : -1;
+    if (profile.kind === 'easy') return 0.5 + toward * 0.22 + self.taste;
+    if (profile.kind === 'normal') return 0.5 + (share - 0.5) * 1 + self.taste;
     const [a, b] = odds(game, seat);
-    // 差が小さいときは、読まれないように散らす
-    if (!profile.steady && Math.abs(a - b) < 0.08) return random() < 0.5 ? 'a' : 'b';
-    if (a === b) return popular(game.question) === 'a' ? 'b' : 'a';
-    return a > b ? 'a' : 'b';
+    const lean = (a - b) * self.read * 0.4 * (random() < self.twist ? -1 : 1);
+    return Math.min(1 - self.floor, Math.max(self.floor, 0.5 + lean + self.taste / 2));
+}
+
+function decide(game, seat, profile) {
+    const random = cpuRandom(game, seat, profile.salt);
+    const p = chanceToPickA(game, seat, profile, random);
+    return random() < p ? 'a' : 'b';
 }
 
 function choose(game, seat, profile) {

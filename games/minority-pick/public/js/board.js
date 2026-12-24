@@ -13,7 +13,10 @@ const json = (command) => `data-cmd='${JSON.stringify(command)}'`;
 
 export const titleArt = () => '<span class="title-mark a">●</span><span class="title-mark b">▲</span><span class="title-mark b">▲</span><span class="title-mark b">▲</span>';
 
-export const info = (view) => `第${view.round}/${view.rounds}問・`;
+export const info = (view) => `第${view.round}/${view.rounds}問`;
+
+// 全員が同じ点（全員0点を含む）で終わった
+export const isDraw = (view) => view.winners.length === view.players.length;
 
 // 1台を回して遊ぶときの、渡す相手を示す覆い。見終わるまで答えのボタンを出さない
 export const needsCover = (view, seen) => Boolean(view.hotseat && view.phase === 'choose' && seen !== `${view.round}:${view.you}`);
@@ -58,7 +61,7 @@ export function onTap(el, ctx) {
 }
 
 export function message({ view, can, sel, who }) {
-    if (view.phase === 'end') return `<b>${view.winners.map(who).join('・')}</b>の勝ち`;
+    if (view.phase === 'end') return isDraw(view) ? '<b>引き分け</b>' : `<b>${view.winners.map(who).join('・')}</b>の勝ち`;
     if (view.phase === 'reveal') return view.result.winners.length ? '少数派に点が入りました' : '少数派がいないので、点は持ち越し';
     if (!can) return 'ほかの人が選んでいます';
     return sel.side ? '「これに決める」で確定します' : '少ないほうに入りそうな答えは？';
