@@ -35,6 +35,9 @@
                 <div class="row"><span class="row-label">解ける配置だけ</span>
                     <button type="button" id="solvable" class="switch" role="switch" aria-checked="true" aria-label="解ける配置だけ"><span class="knob"></span></button>
                 </div>
+                <div class="row"><span class="row-label">消せる札に印</span>
+                    <button type="button" id="marks" class="switch" role="switch" aria-checked="true" aria-label="消せる札に印"><span class="knob"></span></button>
+                </div>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -83,6 +86,9 @@
             <button id="restart" class="btn secondary">最初からやり直す</button>
             <button id="new-game" class="btn secondary">新しいゲーム</button>
         </div>
+        <div class="row"><span class="row-label">消せる札に印</span>
+            <button type="button" id="marks-menu" class="switch" role="switch" aria-checked="true" aria-label="消せる札に印"><span class="knob"></span></button>
+        </div>
         <h3>履歴</h3>
         <ol id="log" class="log"></ol>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
@@ -125,6 +131,7 @@
             <p>途中の対局が消える操作（新しく始める・最初からやり直す）は、手を動かしていれば、ボタンをもう一度押すと実行します。</p>
             <h3>操作</h3>
             <p>札を押すと選べます。続けて、隣り合う同じ数字の札を押すと、2枚を取ります。選んだ札をもう一度押すと、選びを外します。</p>
+            <p>札を1枚選ぶと、組になる札に<strong>点線の枠と「組」の印</strong>が付きます。<strong>消せる札に印</strong>を入れると（初めは入）、今消せる組がある札に <strong>◆</strong> が付きます。タイトル画面かメニューで切り替えられます。</p>
             <p><strong>元に戻す</strong>は何手でも戻せます。<strong>ヒント</strong>は、上がりまでの手順を探して、次の1手を光らせます。上がれなくなっていたら、何手戻せばよいかを伝えます。</p>
             <h3>オンライン</h3>
             <p>「オンラインで遊ぶ」では、2〜4人（CPU も入れられます）が<strong>同じ配牌</strong>で同時に遊び、<strong>上がった順</strong>に並びます。上がれなかった人（行き詰まった人も）は、制限時間の終わりに取った札が多い順です。画面の上に、残り時間と全員の進みが出ます。ヒント・元に戻す・やり直しは使えません。</p>
@@ -133,6 +140,7 @@
     </dialog>
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <div id="sr-note" class="sr-only" aria-live="polite"></div>
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>

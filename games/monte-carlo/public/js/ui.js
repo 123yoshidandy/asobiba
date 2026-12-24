@@ -9,14 +9,14 @@
 
 import {
     createGame, applyCommand, replay, undo, cardAt, isStuck, removeError, remaining,
-    cardOf, DECK, COLS, ROWS, slotRow, slotCol
+    cardOf, DECK, COLS, ROWS, slotRow, slotCol, pairedSlots, partnerSlots
 } from './game.js';
 import { solvableCandidates } from './solver.js';
 import { suggest, commandText } from './hint.js';
 import { jstDateKey, dateLabel, dailyBaseSeed, dailyResultId, dailyStatus } from './daily.js';
 import { normalizeStats, recordGame, recordDaily, dailyStreak, formatTime } from './stats.js';
 import { load, save, saveResume } from './storage.js';
-import { symbolsSvg, createCardElement, cardHtml } from './art.js';
+import { symbolsSvg, createCardElement, cardHtml, cardName } from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
 import { createSeed } from './random.js';
@@ -58,7 +58,7 @@ export default class UI {
     constructor() {
         this.els = {
             title: $('screen-title'), game: $('screen-game'), board: $('board'), busy: $('busy'), busyText: $('busy-text'),
-            solvable: $('solvable'), start: $('start'), resume: $('resume'), daily: $('daily'), dailyNote: $('daily-note'), record: $('record'),
+            solvable: $('solvable'), marks: $('marks'), marksMenu: $('marks-menu'), srNote: $('sr-note'), start: $('start'), resume: $('resume'), daily: $('daily'), dailyNote: $('daily-note'), record: $('record'),
             modeLabel: $('mode-label'), left: $('left'), time: $('time'),
             undo: $('undo'), hint: $('hint'), menu: $('menu'),
             menuDialog: $('menu-dialog'), log: $('log'), restart: $('restart'), newGame: $('new-game'),
@@ -92,7 +92,8 @@ export default class UI {
 
     loadSettings() {
         const raw = load('settings');
-        return { solvable: raw?.solvable !== false };
+        // marks：消せる札に印を付ける（指定がなければ入）
+        return { solvable: raw?.solvable !== false, marks: raw?.marks !== false };
     }
 
     // ---- 場の部品 ----
@@ -262,6 +263,7 @@ export default class UI {
         this.disarm();
         const { solvable } = this.settings;
         this.els.solvable.setAttribute('aria-checked', String(solvable));
+        this.els.marks.setAttribute('aria-checked', String(this.settings.marks));
         this.els.resume.hidden = !this.freeSave();
         this.els.start.className = this.els.resume.hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
         const key = jstDateKey();
@@ -538,14 +540,17 @@ export default class UI {
 
     // 手詰まりの間は、場の下に知らせと「元に戻す・新しいゲーム」を出し続ける
     syncStuck() {
-        const { stuckBar, stuckText, stuckUndo, stuckNew } = this.els;
+        const { stuckBar, stuckText, stuckUndo, stuckNew, undo: undoButton } = this.els;
         const game = this.game;
         clearTimeout(this.stuckTimer);
         if (!game || game.won || this.isOnline || !isStuck(game)) {
             if (this.armed?.button === stuckNew) this.disarm();
             stuckBar.hidden = true;
+            undoButton?.classList.remove('accent');
             return;
         }
+        // 次に押すボタンを目立たせる（札は自動で詰まるので、手詰まりで押すのは「元に戻す」か「新しいゲーム」）
+        undoButton?.classList.toggle('accent', Boolean(game.commands.length));
         stuckText.textContent = `取れる組がありません（残り ${remaining(game)} 枚）`;
         stuckUndo.disabled = !game.commands.length;
         // 場の高さが変わるので、最後の札が動き終わってから出す
@@ -628,9 +633,42 @@ export default class UI {
         return card >= 0 ? this.cardEls[card] : null;
     }
 
+    // 選んだ札・その相手・消せる札の印と、読み上げの名前を合わせる
     syncSelection() {
-        this.cardEls.forEach(el => el.classList.remove('selected'));
-        if (this.selected !== null) this.elOf(this.selected)?.classList.add('selected');
+        this.cardEls.forEach((el, card) => {
+            el.classList.remove('selected', 'pairable', 'partner');
+            el.setAttribute('aria-label', cardName(card));
+        });
+        const game = this.game;
+        if (!game) return;
+        const paired = this.settings.marks && !game.won ? pairedSlots(game) : new Set();
+        const partners = this.selected !== null ? partnerSlots(game, this.selected) : new Set();
+        game.grid.forEach((card, index) => {
+            if (card < 0) return;
+            const el = this.cardEls[card];
+            const state = index === this.selected ? ['selected', '選んでいます']
+                : partners.has(index) ? ['partner', '選んだ札と組になります']
+                    : paired.has(index) ? ['pairable', '消せます'] : null;
+            if (!state) return;
+            el.classList.add(state[0]);
+            el.setAttribute('aria-label', `${cardName(card)}、${state[1]}`);
+        });
+    }
+
+    // 札を選んだことと、組になる札を読み上げに伝える
+    announceSelection() {
+        if (this.selected === null) return;
+        const names = [...partnerSlots(this.game, this.selected)].map(index => cardName(this.game.grid[index]));
+        this.els.srNote.textContent = `${cardName(this.game.grid[this.selected])}を選びました。${names.length ? `組になる札：${names.join('、')}` : '組になる札はありません'}`;
+    }
+
+    toggleMarks() {
+        this.settings.marks = !this.settings.marks;
+        save('settings', this.settings);
+        music.play('select');
+        this.els.marks.setAttribute('aria-checked', String(this.settings.marks));
+        this.els.marksMenu.setAttribute('aria-checked', String(this.settings.marks));
+        this.syncSelection();
     }
 
     // 札を押した：選ぶ。選んだ札と隣り合う同じ数字なら取る
@@ -652,6 +690,7 @@ export default class UI {
         this.selected = index;
         this.clearHint();
         this.syncSelection();
+        this.announceSelection();
     }
 
     onBoardClick(event) {
@@ -772,6 +811,7 @@ export default class UI {
         // オンラインでは、やり直す・新しいゲームを出さない
         this.els.restart.hidden = this.isOnline;
         this.els.newGame.hidden = this.isOnline;
+        this.els.marksMenu.setAttribute('aria-checked', String(this.settings.marks));
         this.els.menuDialog.showModal();
         this.els.log.scrollTop = this.els.log.scrollHeight;
     }
@@ -796,6 +836,7 @@ export default class UI {
             music.play('select');
             this.refreshTitle();
         });
+        [els.marks, els.marksMenu].forEach(button => button.addEventListener('click', () => this.toggleMarks()));
         els.start.addEventListener('click', event => this.confirmTwice(els.start, event, this.hasUnfinished(), 'やめて新しく？', () => this.startFree()));
         els.resume.addEventListener('click', () => this.resumeFree());
         els.daily.addEventListener('click', () => this.startDaily());
