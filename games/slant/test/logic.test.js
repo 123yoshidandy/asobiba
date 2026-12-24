@@ -144,3 +144,15 @@ describe('まちがいの一言', () => {
         expect(errorReason({ size: 3, clues: Array(16).fill(-1) }, { cells: [1, 2, 0, 2, 1, 0, 0, 0, 0] })).toBe('斜線が輪になっています');
     });
 });
+
+describe('ヒントで光らせる点', () => {
+    it('点の数字が理由のときは、その点（マスの数 + 点の番号）も光らせる', () => {
+        const puzzle = slant.generate(1, 'easy');
+        const state = slant.initialState(puzzle);
+        const found = nextDeduction(puzzle, state.cells);
+        const hint = slant.hint(puzzle, state);
+        expect(found.vertex).toBeDefined();
+        expect(hint.cells).toContain(puzzle.size * puzzle.size + found.vertex);
+        expect(hint.message).toContain('光っている点');
+    });
+});

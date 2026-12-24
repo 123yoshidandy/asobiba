@@ -23,6 +23,7 @@ const CSS = `
 .slt .clue-ring { fill: var(--panel); stroke: var(--ink); stroke-width: 0.04; pointer-events: none; }
 .slt .clue-ring.done { fill: var(--accent-soft); }
 .slt .clue-ring.bad { stroke: var(--error); stroke-width: 0.07; stroke-dasharray: 0.12 0.08; }
+.slt .clue-ring.recommended { fill: var(--hint-fill); stroke: var(--hint); stroke-width: 0.1; }
 .slt text { text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; pointer-events: none; }
 .slt .clue { fill: var(--ink); font-weight: 800; }
 .slt .clue.bad { fill: var(--error); }
@@ -105,6 +106,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             const { touch, empty } = vertexCounts(size, cells, v);
             ring.classList.toggle('bad', bad.has(v));
             ring.classList.toggle('done', !bad.has(v) && touch === clueAt(puzzle, v) && empty === 0);
+            ring.classList.toggle('recommended', lit.has(n + v));
             labels.get(v).classList.toggle('bad', bad.has(v));
         }
         const solvedNow = Boolean(decoration.solved);
@@ -184,7 +186,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         update(nextState, options = {}) {
             state = nextState;
             decoration = options;
-            if (options.highlight?.length) selected = options.highlight[0];
+            if (options.highlight?.length) selected = options.highlight[0]; // 先頭は、ヒントのマス
             if (options.errors?.length) {
                 note.textContent = `赤い破線のマスは、いまの時点でまちがいです（${errorReason(puzzle, state)}）`;
             } else note.textContent = LEGEND;
