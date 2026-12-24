@@ -8,6 +8,7 @@
     "ev-check": "node scripts/ev-check.mjs"
   },
   "portal": {
+    "variants": ["2がワイルド"],
     "playingCards": true,
     "original": "Video Poker",
     "aliases": [

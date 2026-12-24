@@ -12,15 +12,15 @@
  * }
  */
 
-import { HAND_SIZE, HANDS, SUITS, RANKS, payout, handIndex } from './game.js';
+import { HAND_SIZE, SUITS, RANKS, payout, handsFor, indexFor } from './game.js';
 
 const DECK = SUITS * RANKS;
 
 // 配当表を役の番号の順に並べる
-const payoutByIndex = (bet, paytable) => HANDS.map(id => payout(id, bet, paytable));
+const payoutByIndex = (bet, paytable) => handsFor(paytable).map(id => payout(id, bet, paytable));
 
 // 残す札 kept と、引く枚数 k から、配当の合計と組み合わせの数を数える
-function enumerate(kept, pool, k, pay) {
+function enumerate(kept, pool, k, pay, handIndex) {
     const hand = [...kept, 0, 0, 0, 0, 0].slice(0, HAND_SIZE);
     const base = kept.length;
     let sum = 0;
@@ -52,7 +52,7 @@ export function holdValues(cards, bet, paytable) {
         const holds = [];
         for (let i = 0; i < HAND_SIZE; i++) if (mask & (1 << i)) holds.push(i);
         const kept = holds.map(i => cards[i]);
-        const { sum, count } = enumerate(kept, pool, HAND_SIZE - kept.length, pay);
+        const { sum, count } = enumerate(kept, pool, HAND_SIZE - kept.length, pay, indexFor(paytable));
         table.push({ holds, ev: sum / count });
     }
     // 期待値の高い順。同じなら、残す札が多い方（引き換えの運に頼らない方）を先にする

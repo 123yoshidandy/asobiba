@@ -11,6 +11,7 @@
  *   { type: 'double', pick }    ダブルアップ：pick は 0（左）か 1（右）。2枚のうち選んだ方が高ければ配当が2倍、低ければ0、同じなら引き分け
  *   { type: 'collect' }         ダブルアップをやめて、配当を受け取る
  * 局面は、シード・設定・操作の列から再現できる（replay）
+ * 配当表 'deuces'（デュースワイルド）は、4枚の2がどの札にもなる。役と配当表は専用（DEUCES_HANDS・DEUCES_PAYS）で、最低の役はスリーカード
  */
 
 import { createRandom, hashSeed, shuffle } from './random.js';
@@ -49,13 +50,22 @@ export const PAYTABLES = {
 };
 export const PAYTABLE_NAMES = Object.keys(PAYTABLES);
 export const DEFAULT_PAYTABLE = '9/6';
-export const normalizePaytable = (value) => (PAYTABLES[value] ? value : DEFAULT_PAYTABLE);
+
+// デュースワイルド：役（強い順）と配当（1枚賭け）。'royal' は2を使わないロイヤル（5枚賭けは 4000）
+export const DEUCES = 'deuces';
+export const DEUCES_HANDS = ['royal', 'fourDeuces', 'wildRoyal', 'fiveKind', 'straightFlush', 'four', 'fullHouse', 'flush', 'straight', 'three', 'none'];
+Object.assign(HAND_NAMES, { fourDeuces: '2のフォーカード', wildRoyal: '2入りロイヤル', fiveKind: 'ファイブカード' });
+export const DEUCES_PAYS = { royal: 250, fourDeuces: 200, wildRoyal: 25, fiveKind: 16, straightFlush: 10, four: 4, fullHouse: 4, flush: 3, straight: 2, three: 1, none: 0 };
+export const handsFor = (paytable) => (paytable === DEUCES ? DEUCES_HANDS : HANDS);
+export const paytableLabel = (paytable) => (paytable === DEUCES ? '2ワイルド' : paytable);
+export const normalizePaytable = (value) => (PAYTABLES[value] || value === DEUCES ? value : DEFAULT_PAYTABLE);
 export const ROYAL_MAX_BET = 4000; // 5枚賭けのロイヤルフラッシュ
 
 // 賭け枚数 bet のときの配当（クレジット）
 export function payout(hand, bet, paytable = DEFAULT_PAYTABLE) {
     if (hand === 'royal' && bet === MAX_BET) return ROYAL_MAX_BET;
-    return PAYTABLES[normalizePaytable(paytable)][hand] * bet;
+    const name = normalizePaytable(paytable);
+    return (name === DEUCES ? DEUCES_PAYS : PAYTABLES[name])[hand] * bet;
 }
 
 // 役の番号（0 ロイヤル … 9 ノーペア）を返す高速版。ヒントの全探索で何百万回も呼ぶので、配列を作らない
@@ -97,7 +107,50 @@ export function handIndex(a, b, c, d, e) {
     return 9;
 }
 
-export const evaluateHand = (cards) => HANDS[handIndex(cards[0], cards[1], cards[2], cards[3], cards[4])];
+// デュースワイルドの役の番号（DEUCES_HANDS の添字）。ヒントの全探索で何百万回も呼ぶので、配列を作らない
+const wildCount = new Int8Array(RANKS);
+export function deucesIndex(a, b, c, d, e) {
+    wildCount.fill(0);
+    wildCount[a % RANKS]++;
+    wildCount[b % RANKS]++;
+    wildCount[c % RANKS]++;
+    wildCount[d % RANKS]++;
+    wildCount[e % RANKS]++;
+    const wild = wildCount[0]; // ランク 0 が「2」
+    if (wild === 4) return 1;
+    // 2でない札が、すべて同じ絵柄か
+    let suit = -1, flush = true;
+    if (a % RANKS) suit = a / RANKS | 0;
+    if (b % RANKS) { if (suit < 0) suit = b / RANKS | 0; else if (suit !== (b / RANKS | 0)) flush = false; }
+    if (c % RANKS) { if (suit < 0) suit = c / RANKS | 0; else if (suit !== (c / RANKS | 0)) flush = false; }
+    if (d % RANKS) { if (suit < 0) suit = d / RANKS | 0; else if (suit !== (d / RANKS | 0)) flush = false; }
+    if (e % RANKS) { if (suit < 0) suit = e / RANKS | 0; else if (suit !== (e / RANKS | 0)) flush = false; }
+    let most = 0, pairs = 0, lowest = -1, highest = -1, second = -1;
+    for (let r = 1; r < RANKS; r++) {
+        const n = wildCount[r];
+        if (!n) continue;
+        if (n > most) most = n;
+        if (n === 2) pairs++;
+        if (lowest < 0) lowest = r;
+        second = highest;
+        highest = r;
+    }
+    // ストレート：2でない札が重ならず、5枚の幅に収まる。A-2-3-4-5 は、A のほかが 3・4・5（ランク 1〜3）
+    const straight = most === 1 && (highest - lowest <= 4 || (highest === ACE && second <= 3));
+    const royal = flush && most === 1 && lowest >= 8;
+    if (royal) return wild ? 2 : 0;
+    if (wild && wild + most === 5) return 3;
+    if (flush && straight) return 4;
+    if (wild + most >= 4) return 5;
+    if ((most === 3 && pairs === 1) || (wild === 1 && pairs === 2)) return 6;
+    if (flush) return 7;
+    if (straight) return 8;
+    if (wild + most >= 3) return 9;
+    return 10;
+}
+
+export const indexFor = (paytable) => (paytable === DEUCES ? deucesIndex : handIndex);
+export const evaluateHand = (cards, paytable = DEFAULT_PAYTABLE) => handsFor(paytable)[indexFor(paytable)(cards[0], cards[1], cards[2], cards[3], cards[4])];
 
 // ---- シードの扱い ----
 
@@ -143,7 +196,7 @@ export function createGame({ seed, rounds = 100, paytable = DEFAULT_PAYTABLE, do
         duel: null, // 直近のダブルアップ：{ cards: [左, 右], pick, result: 'win' | 'lose' | 'push' }
         result: null, // 直近のハンドの結果：{ hand, bet, payout, doubled }
         history: [], // 終えたハンドの結果の列
-        stats: { deals: 0, wins: 0, hands: Object.fromEntries(HANDS.map(id => [id, 0])), best: 0 },
+        stats: { deals: 0, wins: 0, hands: Object.fromEntries(handsFor(paytable).map(id => [id, 0])), best: 0 },
         commands: [],
         won: false
     };
@@ -223,7 +276,7 @@ export function applyCommand(game, command) {
             });
             game.cards = cards;
             game.held = kept;
-            const hand = evaluateHand(cards);
+            const hand = evaluateHand(cards, game.paytable);
             game.stats.hands[hand]++;
             const win = payout(hand, game.bet, game.paytable);
             game.pending = win;
