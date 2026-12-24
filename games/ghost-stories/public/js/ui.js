@@ -12,6 +12,7 @@ import {
 import {
     COLOR_HEX, ICONS, ghostSvg, monkSvg, haunterSvg, buddhaSvg, tileSvg, effectSvg, dieSvg, curseDieSvg, titleArt
 } from './art.js';
+import { actionReasons, exorciseNote } from './game-view.js';
 import { HELP_HTML } from './help.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
@@ -39,6 +40,7 @@ function onlineAdapter(net) {
 }
 
 const SETTINGS_KEY = 'ghost-stories.settings';
+const INPUT_GUARD_MS = 450; // 画面が切り替わった直後は、二度押しで次の操作が決まらないように待つ
 const TILE = Object.fromEntries(TILES.map(t => [t.key, t]));
 const ALL_NAMES = ['赤の僧', '黄の僧', '緑の僧', '青の僧'];
 const RESULT_TEXT = {
@@ -113,6 +115,9 @@ export default class UI {
         this.lastLogTotal = 0;
         this.sentByMe = false;
         this.wasMyTurn = false;
+        this.moveTo = null;        // 行き先に選んだタイル（もう一度押すと動く）
+        this.seenLog = 0;          // 前に自分が操作したときまでの記録の番号
+        this.guardUntil = 0;       // これより前の指やマウスの click は受けない
         $('home').innerHTML = ICONS.home;
         $('open-help-game').innerHTML = ICONS.help;
         $('open-log').innerHTML = ICONS.log;
@@ -232,6 +237,9 @@ export default class UI {
         this.logBook = new Map();
         this.lastLogTotal = 0;
         this.wasMyTurn = false;
+        this.moveTo = null;
+        this.seenLog = 0;
+        this.guardUntil = 0;
         this.closeSheet();
         this.controller = controller;
         $('screen-title').hidden = true;
@@ -250,6 +258,7 @@ export default class UI {
         $('open-log').addEventListener('click', () => this.openLog());
         $('hint').addEventListener('click', () => this.showHint());
         $('board').addEventListener('click', event => {
+            if (this.guarded(event)) return;
             const el = event.target.closest('[data-tile],[data-slot],[data-monk]');
             if (!el) return;
             if (el.dataset.slot !== undefined) this.tapSlot(Number(el.dataset.slot));
@@ -260,13 +269,21 @@ export default class UI {
         $('end-again').addEventListener('click', () => (this.controller?.isOnline ? this.online.rematch() : this.start())); // 結果のシートの「もう一度」と同じ
         $('actions').addEventListener('click', event => {
             const button = event.target.closest('[data-act]');
-            if (button && !button.disabled) this.action(button.dataset.act);
+            if (!button || button.disabled || this.guarded(event)) return;
+            if (button.getAttribute('aria-disabled') === 'true') this.toast(button.dataset.reason);
+            else this.action(button.dataset.act);
         });
         $('tray').addEventListener('click', event => {
             const button = event.target.closest('[data-tray]');
-            if (!button || button.disabled) return;
+            if (!button || button.disabled || this.guarded(event)) return;
             const kind = button.dataset.tray;
-            if (kind === 'assign') this.send({ type: 'assign', targets: [...this.selected] });
+            if (kind === 'move' && this.moveTo !== null) this.send({ type: 'move', to: this.moveTo });
+            else if (kind === 'cancel-move') {
+                music.play('cancel');
+                this.moveTo = null;
+                this.render();
+            } else if (kind === 'pending' && this.view?.pendingGhost) this.openPendingGhost();
+            else if (kind === 'assign') this.send({ type: 'assign', targets: [...this.selected] });
             else if (kind === 'giveup') this.send({ type: 'assign', targets: [] });
             else if (kind === 'cancel-pick') {
                 music.play('cancel');
@@ -275,8 +292,17 @@ export default class UI {
             }
         });
         $('overlay').addEventListener('click', event => {
-            if (event.target === $('overlay') && this.sheetKind !== 'result') this.closeSheet();
+            if (event.target === $('overlay') && this.sheetKind !== 'result' && !this.guarded(event)) this.closeSheet();
         });
+    }
+
+    // 指やマウスの押下だけを待たせる（キーボードの操作は event.detail が 0）
+    guarded(event) {
+        return event.detail > 0 && performance.now() < (this.guardUntil ?? 0);
+    }
+
+    guard() {
+        this.guardUntil = performance.now() + INPUT_GUARD_MS;
     }
 
     // 自分が動かせる手番の僧（なければ null）
@@ -289,8 +315,11 @@ export default class UI {
     send(command, seat = this.mySeat()) {
         if (seat === null || this.controller?.awaitingResponse) return false;
         this.pick = null;
+        this.moveTo = null;
         this.recommend = null;
         this.sentByMe = true;
+        // 置く・動くは番の途中なので、それより前の出来事（陰の段階）は読めるまま残す
+        if (command.type !== 'place' && command.type !== 'move') this.seenLog = this.view?.logTotal ?? 0;
         const ok = this.controller.send(seat, command);
         if (!ok) this.sentByMe = false;
         return ok;
@@ -302,6 +331,10 @@ export default class UI {
         if (!v) return;
         const prev = this.view;
         this.view = v;
+        if (prev && prev.current !== v.current) {
+            this.moveTo = null;
+            this.guard();
+        }
         v.logs.forEach(l => this.logBook.set(l.n, l));
         if (this.logBook.size > 300) [...this.logBook.keys()].slice(0, this.logBook.size - 300).forEach(k => this.logBook.delete(k));
         this.playSounds(prev, v);
@@ -426,7 +459,8 @@ export default class UI {
             const movable = canMove && i !== me.tile && (peaks || tileDistance(me.tile, i) <= 1);
             const pickable = pick?.tiles?.includes(i);
             const recd = rec?.kind === 'tile' && rec.value === i;
-            cells.push(`<button type="button" class="cell tile ${t.haunted ? 'haunted' : ''} ${movable ? 'target' : ''} ${pickable ? 'target pick' : ''} ${recd ? 'recommended' : ''} ${me && me.tile === i && !v.result ? 'here' : ''}"
+            const chosen = canMove && this.moveTo === i;
+            cells.push(`<button type="button" class="cell tile ${t.haunted ? 'haunted' : ''} ${movable ? 'target' : ''} ${pickable ? 'target pick' : ''} ${recd ? 'recommended' : ''} ${chosen ? 'chosen' : ''} ${me && me.tile === i && !v.result ? 'here' : ''}"
                 data-tile="${i}" style="${at(tileCell(i))}" aria-label="${info.name}${t.haunted ? '（呪われている）' : ''}">
                 <span class="t-icon">${tileSvg(t.key)}</span>
                 <span class="t-name">${info.name}</span>
@@ -475,13 +509,19 @@ export default class UI {
         } else if (this.pick && mine !== null) {
             prompt = this.pick.text;
             tray = '<button type="button" class="btn secondary small" data-tray="cancel-pick">やめる</button>';
+        } else if (mine !== null && v.phase === 'yang' && !v.moved && this.moveTo !== null) {
+            const info = TILE[v.tiles[this.moveTo].key];
+            prompt = `${info.name}へ動きますか？（もう一度押しても動きます）`;
+            tray = `<span class="pending-text">${escapeHtml(info.text)}${v.tiles[this.moveTo].haunted ? '（呪われている）' : ''}</span>
+                <button type="button" class="btn primary small" data-tray="move">ここへ動く</button>
+                <button type="button" class="btn secondary small" data-tray="cancel-move">やめる</button>`;
         } else if (mine !== null && v.phase === 'place') {
             const g = v.pendingGhost;
             prompt = `${escapeHtml(g.name)}が来た。置く場所を選んでください${v.pendingCount > 1 ? `（あと${v.pendingCount - 1}体）` : ''}`;
-            tray = `<span class="pending">${ghostCard(g, { mini: true })}</span><span class="pending-text">${COLOR_NAMES[g.color]}・抵抗${g.res}<br>${ghostText(g).map(escapeHtml).join('<br>')}</span>`;
+            tray = `<button type="button" class="pending" data-tray="pending" aria-label="${escapeHtml(g.name)}の説明">${ghostCard(g, { mini: true })}</button><span class="pending-text">${COLOR_NAMES[g.color]}・抵抗${g.res}（札を押すと全文）<br>${ghostText(g).map(escapeHtml).join('<br>')}</span>`;
         } else if (mine !== null && v.phase === 'exorcise') {
             const ok = this.selected.length > 0 && this.planFor(v, this.selected);
-            prompt = '出目と札で祓う幽霊を選んでください';
+            prompt = exorciseNote(v, this.selected);
             tray = `<span class="dice">${v.dice.map(f => `<span class="die" title="${FACE_NAMES[f]}">${dieSvg(f)}</span>`).join('')}</span>
                 <button type="button" class="btn primary small ${this.recommend?.kind === 'assign' ? 'recommended' : ''}" data-tray="assign" ${ok ? '' : 'disabled'}>祓う${this.selected.length ? `（${this.selected.length}体）` : ''}</button>
                 <button type="button" class="btn secondary small" data-tray="giveup">あきらめる</button>`;
@@ -496,10 +536,14 @@ export default class UI {
         $('prompt').innerHTML = prompt;
         $('tray').innerHTML = tray;
         actions.classList.toggle('waiting', !showActions);
-        const avail = showActions ? this.availableActions(v, mine) : {};
+        const reasons = showActions ? actionReasons(v, mine) : null;
         actions.querySelectorAll('[data-act]').forEach(button => {
             const act = button.dataset.act;
-            button.disabled = !avail[act];
+            // 理由があるときは、押すと知らせるために disabled にはしない
+            const reason = reasons?.[act] ?? '';
+            button.disabled = !reasons;
+            button.setAttribute('aria-disabled', String(!reasons || !!reason));
+            button.dataset.reason = reason;
             button.hidden = act === 'mantra' && !(mine === 3 || (showActions && v.current === 3));
             button.classList.toggle('recommended', this.recommend?.kind === 'act' && this.recommend.value === act);
         });
@@ -513,40 +557,16 @@ export default class UI {
         $('end-again').hidden = Boolean(this.controller?.lobby?.spectator);
     }
 
-    // 最後のダイスと記録（2行）
+    // 最後のダイスと、前に自分が操作したあとの記録（欄の中で送れる）。呪いや倒れた行を先に出す
     lastNews(v) {
-        const logs = [...this.logBook.values()].filter(l => l.kind !== 'turn').slice(-2);
+        const all = [...this.logBook.values()].filter(l => l.kind !== 'turn');
+        const since = all.filter(l => l.n > (this.seenLog ?? 0)).slice(-12);
+        const logs = since.length ? [...since.filter(l => l.kind === 'bad'), ...since.filter(l => l.kind !== 'bad')] : all.slice(-2);
         const roll = v.lastRoll;
         const dice = roll ? `<span class="dice small">${roll.kind === 'curse'
             ? `<span class="die" title="呪い：${CURSE_TEXT[roll.faces[0]]}">${curseDieSvg(roll.faces[0])}</span>`
             : roll.faces.map(f => `<span class="die" title="${FACE_NAMES[f]}">${dieSvg(f)}</span>`).join('')}</span>` : '';
         return `${dice}<span class="news">${logs.map(l => `<span class="k-${l.kind}">${escapeHtml(l.text)}</span>`).join('')}</span>`;
-    }
-
-    availableActions(v, seat) {
-        const me = v.players[seat];
-        const t = v.tiles[me.tile];
-        const facing = FACING[me.tile];
-        return {
-            help: !t.haunted && this.helpPossible(v, seat, t.key),
-            exorcise: facing.some(s => v.slots[s]),
-            buddha: me.buddhas > 0 && facing.some(s => !v.slots[s] && !v.buddhaAt[s]),
-            mantra: seat === 3 && me.power && v.mantraAt === null && v.slots.some(Boolean),
-            pass: true
-        };
-    }
-
-    helpPossible(v, seat, key) {
-        const me = v.players[seat];
-        switch (key) {
-            case 'sorcerer': return me.qi >= 2 && v.slots.some(s => s && !ghostOf(s.card).incarnation);
-            case 'temple': return v.temple > 0;
-            case 'cemetery': return v.players.some(p => !p.alive);
-            case 'altar': return v.deckCount > 0;
-            case 'watch': return v.tiles.some(x => x.haunted);
-            case 'pavilion': return true;
-            default: return true;
-        }
     }
 
     // ---- 操作 ----
@@ -562,7 +582,14 @@ export default class UI {
         if (mine !== null && v.phase === 'yang' && !v.moved && i !== v.players[mine].tile) {
             const peaks = mine === 0 && v.players[mine].power;
             if (peaks || tileDistance(v.players[mine].tile, i) <= 1) {
-                this.send({ type: 'move', to: i });
+                // 1回目は行き先に選んで力の説明を出し、同じタイルをもう一度押すと動く
+                if (this.moveTo === i) this.send({ type: 'move', to: i });
+                else {
+                    music.play('select');
+                    this.moveTo = i;
+                    this.guard();
+                    this.render();
+                }
                 return;
             }
         }
@@ -595,6 +622,7 @@ export default class UI {
     setPick(pick) {
         music.play('select');
         this.pick = pick;
+        this.moveTo = null;
         this.render();
     }
 
@@ -707,6 +735,7 @@ export default class UI {
 
     openSheet(title, html, buttons = [{ label: '閉じる', run: () => {} }], kind = 'info') {
         this.sheetKind = kind;
+        this.guard();
         $('sheet-title').textContent = title;
         $('sheet-body').innerHTML = html;
         const box = $('sheet-buttons');
@@ -717,7 +746,8 @@ export default class UI {
             button.className = `btn ${b.primary ? 'primary' : 'secondary'}`;
             if (b.id) button.id = b.id;
             button.innerHTML = b.label;
-            button.addEventListener('click', () => {
+            button.addEventListener('click', (event) => {
+                if (this.guarded(event)) return;
                 this.closeSheet();
                 b.run();
             });
@@ -750,9 +780,19 @@ export default class UI {
         if (s.res !== g.res) notes.push(`抵抗 ${g.res} → ${s.res}（祈りの輪・真言）`);
         if (s.haunter === -1) notes.push('憑き手は札の上（次の陰の段階で村へ出る）');
         else if (s.haunter !== null) notes.push(`憑き手が${TILE[v.tiles[s.haunter].key].name}の上（次の陰の段階で呪う）`);
-        this.openSheet(g.name, `<div class="ghost-info">${ghostCard(g, { res: s.res })}<div>
-            <p>${COLOR_NAMES[g.color]}・抵抗${s.res}　${COLOR_NAMES[boardOf(i)]}のボード</p>
-            <ul>${ghostText(g).map(t => `<li>${escapeHtml(t)}</li>`).join('')}${notes.map(t => `<li>${escapeHtml(t)}</li>`).join('')}</ul></div></div>`);
+        this.showGhost(g, s.res, `　${COLOR_NAMES[boardOf(i)]}のボード`, notes);
+    }
+
+    // これから置く幽霊の全文
+    openPendingGhost() {
+        const g = this.view.pendingGhost;
+        this.showGhost(g, g.res);
+    }
+
+    showGhost(g, res, where = '', notes = []) {
+        this.openSheet(g.name, `<div class="ghost-info">${ghostCard(g, { res })}<div>
+            <p>${COLOR_NAMES[g.color]}・抵抗${res}${where}</p>
+            <ul>${[...ghostText(g), ...notes].map(t => `<li>${escapeHtml(t)}</li>`).join('')}</ul></div></div>`);
     }
 
     openTile(i) {
