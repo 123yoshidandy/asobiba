@@ -153,6 +153,13 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .player .who { min-width: 0; display: flex; flex-direction: column; }
 .player .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 15px; font-weight: 800; line-height: 1.25; }
 .player .goal { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 11px; line-height: 1.25; opacity: .85; }
+/* 時計があるとき：石の数の行は時計の下まで広げ、入らなければ折り返す（「取った」の数を省略しない） */
+.player:has(> .game-clock) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; }
+.player:has(> .game-clock) > .piece-art { grid-column: 1; grid-row: 1 / 3; }
+.player:has(> .game-clock) .who { display: contents; }
+.player:has(> .game-clock) .name { grid-column: 2; grid-row: 1; min-width: 0; }
+.player:has(> .game-clock) > .game-clock { grid-column: 3; grid-row: 1; }
+.player:has(> .game-clock) .goal { grid-column: 2 / 4; grid-row: 2; white-space: normal; }
 .player.active { background: rgba(240, 198, 74, .17); box-shadow: inset 0 0 0 2px var(--gold); }
 .player.active .name { color: var(--gold-light); }
 .player.thinking { animation: think 1.2s ease-in-out infinite; }
