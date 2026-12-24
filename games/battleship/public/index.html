@@ -44,6 +44,7 @@
                 <div class="checks">
                     <label class="check"><input type="checkbox" id="chain"><span>命中したらもう一度撃つ</span></label>
                     <label class="check"><input type="checkbox" id="salvo"><span>一斉射撃</span></label>
+                    <label class="check"><input type="checkbox" id="mobile"><span>艦が動ける</span></label>
                 </div>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
@@ -135,6 +136,8 @@
             <div data-pic="chain"></div>
             <h3 data-tab="一斉">一斉射撃</h3>
             <p>設定で「一斉射撃」を入れると、自分の番に、<strong>沈んでいない自分の艦の数だけ</strong>マスを選んで、まとめて撃ちます（最初は5発）。結果は、全部の弾がまとめて知らされます。艦を失うほど、撃てる数が減ります。押し直すと照準が外れ、数がそろったら「一斉に発射」で撃ちます。「命中したらもう一度撃つ」とは一緒に選べません。</p>
+            <h3 data-tab="移動">艦が動ける</h3>
+            <p>設定で「艦が動ける」を入れると、自分の番に撃つ前に、<strong>まだ当てられていない艦を1隻</strong>、上下左右に1マス動かせます（動かさなくてもかまいません）。「艦を動かす」を押して艦を選び、矢印を押します。撃たれたマス（はずれを含む）には入れません。相手には、艦が動いたことだけが伝わります。</p>
             <h3 data-tab="コツ">探し方のコツ</h3>
             <p>命中したら、そのまわり（上下左右）を撃って、艦の向きをつかみます。2つ並んだら、その延長線の先を撃ちます。</p>
             <div data-pic="hunt"></div>

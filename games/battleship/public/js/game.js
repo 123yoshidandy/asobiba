@@ -8,26 +8,27 @@
 import { createSeed, createRandom } from './random.js';
 import {
     createState, fleetProblem, normalizeFleet, placeFleet, fireProblem, fire, knowledge, cellOf, cellName,
-    salvoSize, salvoProblem, fireSalvo,
+    salvoSize, salvoProblem, fireSalvo, moveProblem, moveShip,
     FLEET, SIZE, NONE
 } from './rules.js';
 
 export const PLAYER_COUNT = 2;
 // 操作の種類ごとに、記録する項目
-export const COMMAND_FIELDS = { place: ['ships'], fire: ['x', 'y'], salvo: ['cells'] };
+export const COMMAND_FIELDS = { place: ['ships'], fire: ['x', 'y'], salvo: ['cells'], move: ['ship', 'dir'] };
 const MAX_EVENTS = 60;
 
 export default class Game {
-    // players: [{ name, isCPU }]（2人）、options: { seed, chain, salvo }（salvo がない古い保存は、1発ずつ）
+    // players: [{ name, isCPU }]（2人）、options: { seed, chain, salvo, mobile }（salvo・mobile がない古い保存は、1発ずつ・動かない）
     constructor(players, options = {}) {
         if (players.length !== PLAYER_COUNT) throw new Error('2人で遊びます');
         const seed = (options.seed ?? createSeed()) >>> 0;
         const salvo = !!options.salvo;
-        this.options = { seed, chain: !!options.chain && !salvo, ...(salvo && { salvo }) };
+        const mobile = !!options.mobile;
+        this.options = { seed, chain: !!options.chain && !salvo, ...(salvo && { salvo }), ...(mobile && { mobile }) };
         const random = createRandom(seed);
         this.first = Math.floor(random() * PLAYER_COUNT);
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU }));
-        this.state = createState({ first: this.first, chain: this.options.chain, salvo });
+        this.state = createState({ first: this.first, chain: this.options.chain, salvo, mobile });
         this.commands = [];
         this.events = [];
         this.eventSeq = 0;
@@ -81,6 +82,7 @@ export default class Game {
         if (playerId !== 0 && playerId !== 1) return this.fail('席が正しくありません');
         if (!command || typeof command !== 'object' || !Object.hasOwn(COMMAND_FIELDS, command.type)) return this.fail('操作が正しくありません');
         if (command.type === 'place') return this.place(playerId, command);
+        if (command.type === 'move') return this.move(playerId, command);
         return command.type === 'salvo' ? this.salvo(playerId, command) : this.fire(playerId, command);
     }
 
@@ -96,6 +98,17 @@ export default class Game {
         this.commands.push({ playerId: seat, command: { type: 'place', ships } });
         this.emit({ type: 'place', seat });
         if (s.phase === 'battle') this.emit({ type: 'start', first: s.first });
+        return true;
+    }
+
+    move(seat, { ship, dir }) {
+        const s = this.state;
+        const problem = moveProblem(s, seat, ship, dir);
+        if (problem) return this.fail(moveMessage(problem));
+        moveShip(s, seat, ship, dir);
+        this.commands.push({ playerId: seat, command: { type: 'move', ship, dir } });
+        // どの艦がどこへ動いたかは、出来事に入れない（相手にも届くため）
+        this.emit({ type: 'move', seat });
         return true;
     }
 
@@ -170,6 +183,20 @@ export function placeMessage(problem) {
         case 'overlap': return `${FLEET[problem.index]?.name ?? '艦'}がほかの艦と重なります`;
         case 'count': return '艦が5隻そろっていません';
         default: return '配置が正しくありません';
+    }
+}
+
+// 艦を動かせない理由の文
+export function moveMessage(problem) {
+    switch (problem?.code) {
+        case 'mode': return '艦は動かせません';
+        case 'moved': return '艦を動かせるのは、撃つ前の1回だけです';
+        case 'damaged': return '当てられた艦は動かせません';
+        case 'range': return '海からはみ出します';
+        case 'overlap': return 'ほかの艦と重なります';
+        case 'shot': return '撃たれたマスには入れません';
+        case 'turn': return 'あなたの番ではありません';
+        default: return 'そこへは動かせません';
     }
 }
 

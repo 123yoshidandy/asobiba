@@ -9,16 +9,18 @@
  *   つよい：残りの艦の長さから、艦が置けるすべての並べ方を数え、重なりの多いマスを撃つ。探すときは市松（偶数マス）だけを撃ち、
  *          命中があれば、その命中を説明する並べ方だけを数える
  * - 一斉射撃では、1マス選ぶたびに「そこははずれた」と仮に置いて、次のマスを同じ読みで選ぶ（狙いが散る）
+ * - 艦が動ける遊び方では、撃つ前に自分の艦を動かすことがある。やさしい・ふつうはときどきでたらめに、
+ *   つよいは相手の知っていること（撃たれた結果と沈んだ艦）から数えて、狙われやすい艦を狙われにくい方へ動かす
  * - ヒントは強さによらず、つよいと同じ読み（揺れなし）で選ぶ
  */
 
-import { SIZE, CELLS, NONE, MISS, HIT, cellOf, xOf, yOf, inBoard, shipCells, randomFleet, salvoSize } from './rules.js';
+import { SIZE, CELLS, NONE, MISS, HIT, MOVES, cellOf, xOf, yOf, inBoard, shipCells, randomFleet, salvoSize, shipMoves, knowledge, other } from './rules.js';
 import { createRandom } from './random.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
-    easy: { randomRate: 0.9, strategy: 'adjacent' },
-    normal: { randomRate: 0.12, strategy: 'adjacent', extend: false }, // ときどき、手がかりを無視して適当に撃つ
+    easy: { randomRate: 0.9, strategy: 'adjacent', moveRate: 0.1 },
+    normal: { randomRate: 0.12, strategy: 'adjacent', extend: false, moveRate: 0.25 }, // ときどき、手がかりを無視して適当に撃つ
     strong: { randomRate: 0, strategy: 'density' },
     random: { randomRate: 1, strategy: 'adjacent' } // 撃っていないマスからでたらめに選ぶ（強さを測る比較用）
 };
@@ -153,10 +155,35 @@ export function chooseSalvo(game, seat, profile = PROFILES.normal) {
     return cells;
 }
 
+// 艦を動かすなら、その手（{ ship, dir }）。動かさないなら null
+export function chooseShipMove(game, seat, profile = PROFILES.normal) {
+    const moves = shipMoves(game.state, seat);
+    if (!moves.length) return null;
+    // 撃つマス選びと同じ乱数の並びにしない
+    const random = cpuRandom(game, seat + 2);
+    if (profile.strategy !== 'density') return random() < (profile.moveRate ?? 0) ? pick(moves, random) : null;
+    const { score } = densityScores(knowledge(game.state, other(seat)));
+    const danger = (ship) => shipCells(ship).reduce((sum, c) => sum + score[cellOf(c.x, c.y)], 0);
+    let best = null;
+    let bestGain = 0;
+    for (const move of moves) {
+        const ship = game.state.fleets[seat][move.ship];
+        const [dx, dy] = MOVES[move.dir];
+        const gain = danger(ship) - danger({ ...ship, x: ship.x + dx, y: ship.y + dy });
+        if (gain > bestGain) {
+            best = move;
+            bestGain = gain;
+        }
+    }
+    return best;
+}
+
 // 席の手を決める。配置の途中なら艦の配置、撃ち合いなら撃つマス
-export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
+export function chooseCpuCommand(game, seat, profile = PROFILES.normal, { move = true } = {}) {
     if (!game.actors().includes(seat)) return null;
     if (game.phase === 'place') return { type: 'place', ships: randomFleet(cpuRandom(game, seat)) };
+    const shipMove = move && game.options.mobile ? chooseShipMove(game, seat, profile) : null;
+    if (shipMove) return { type: 'move', ...shipMove };
     if (game.options.salvo) return { type: 'salvo', cells: chooseSalvo(game, seat, profile).map(c => ({ x: xOf(c), y: yOf(c) })) };
     const cell = chooseShot(game, seat, profile);
     return { type: 'fire', x: xOf(cell), y: yOf(cell) };
@@ -178,5 +205,5 @@ export function runCpuStep(game, profile = PROFILES.normal, seat = cpuSeat(game)
 // ヒント：自分が操作できるときに、おすすめの手を返す（つよいと同じ読みで、強さによらない）
 // 配置の途中は、でたらめな配置。状態は変えず、ゲームの乱数も使わないので、記録の再現に影響しない
 export function suggest(game, seat) {
-    return chooseCpuCommand(game, seat, PROFILES.strong);
+    return chooseCpuCommand(game, seat, PROFILES.strong, { move: false }); // おすすめは撃つマスだけ
 }

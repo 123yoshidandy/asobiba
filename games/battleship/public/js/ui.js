@@ -10,7 +10,7 @@
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import * as Motion from './motion/motion.js';
 import { FLEET, CELLS, NONE, cellOf, xOf, yOf, cellName, shipCells, shipProblem, randomFleet } from './rules.js';
-import { placeMessage, resultText } from './game.js';
+import { placeMessage, moveMessage, resultText } from './game.js';
 import { normalizeLevel } from './cpu-player.js';
 import { createRandom, createSeed } from './random.js';
 import * as art from './art.js';
@@ -30,9 +30,9 @@ const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const s = loadJson(key, null);
-        return { level: normalizeLevel(s?.level), chain: s?.chain === true, salvo: s?.salvo === true };
+        return { level: normalizeLevel(s?.level), chain: s?.chain === true, salvo: s?.salvo === true, mobile: s?.mobile === true };
     } catch {
-        return { level: 'normal', chain: false, salvo: false };
+        return { level: 'normal', chain: false, salvo: false, mobile: false };
     }
 }
 
@@ -52,6 +52,7 @@ export default class UI {
         this.target = null;       // 狙っているマス { x, y }
         this.targets = [];        // 一斉射撃で狙っているマス [{ x, y }]
         this.hint = null;         // ヒントのマス { seq, cells: [{ x, y }] }
+        this.moving = null;       // 艦を動かしている間 { ship: 選んだ艦の番号か null }
         this.place = newPlacement();
         this.drag = null;
         this.resultShown = false;
@@ -69,7 +70,8 @@ export default class UI {
             settings: [
                 { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] },
                 { key: 'chain', label: '命中したらもう一度撃つ', options: [{ value: false, label: 'しない' }, { value: true, label: 'する' }] },
-                { key: 'salvo', label: '一斉射撃', options: [{ value: false, label: 'しない' }, { value: true, label: 'する' }] }
+                { key: 'salvo', label: '一斉射撃', options: [{ value: false, label: 'しない' }, { value: true, label: 'する' }] },
+                { key: 'mobile', label: '艦が動ける', options: [{ value: false, label: 'しない' }, { value: true, label: 'する' }] }
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
@@ -110,6 +112,10 @@ export default class UI {
             this.settings.salvo = e.target.checked;
             saveSettings(this.settings);
             this.renderSettings();
+        });
+        $('mobile').addEventListener('change', e => {
+            this.settings.mobile = e.target.checked;
+            saveSettings(this.settings);
         });
         guardStart($('start'), peekSavedGame, () => this.startNew());
         $('resume').addEventListener('click', () => {
@@ -170,6 +176,10 @@ export default class UI {
         $('mini-btn').addEventListener('click', () => {
             if (!this.view || this.mainMode === 'place') return;
             music.play('select');
+            if (this.moving) {
+                this.stopMoving();
+                return;
+            }
             this.swapped = !this.swapped;
             this.renderSeas();
             this.renderTurn();
@@ -211,13 +221,14 @@ export default class UI {
         $('chain').checked = this.settings.chain && !this.settings.salvo;
         $('chain').disabled = this.settings.salvo;
         $('salvo').checked = this.settings.salvo;
+        $('mobile').checked = this.settings.mobile;
     }
 
     startNew() {
         saveStartSettings(START_KEY, this.settings);
-        const { level, chain, salvo } = this.settings;
+        const { level, chain, salvo, mobile } = this.settings;
         clearSavedGame();
-        this.start({ players: [{ name: currentUser() || 'あなた' }, { name: 'CPU', isCPU: true }], options: { chain, salvo }, level });
+        this.start({ players: [{ name: currentUser() || 'あなた' }, { name: 'CPU', isCPU: true }], options: { chain, salvo, ...(mobile && { mobile }) }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -266,6 +277,7 @@ export default class UI {
         this.hint = null;
         this.target = null;
         this.targets = [];
+        this.moving = null;
         this.swapped = false;
         this.log = [];
         this.place = newPlacement();
@@ -297,6 +309,7 @@ export default class UI {
     // 大きい海の使い道：place（配置を決める）・fire（相手の海を撃つ）・null（見るだけ）
     get mainMode() {
         if (this.placing) return 'place';
+        if (this.moving) return 'move';
         if (this.view?.phase === 'battle' && !this.swapped) return 'fire';
         return null;
     }
@@ -308,6 +321,10 @@ export default class UI {
             this.target = null;
             this.targets = [];
         }
+        if (this.moving && !(this.myTurn && view.mine.moves?.length)) {
+            this.moving = null;
+            this.swapped = false;
+        }
         if (this.hint && this.hint.seq !== view.eventSeq) this.hint = null;
         $('hint').disabled = !this.myTurn;
         $('hint').hidden = Boolean(this.controller?.isOnline); // ヒントはローカル対戦だけ
@@ -316,11 +333,13 @@ export default class UI {
         const fresh = { mine: new Set(), theirs: new Set() };
         const fired = view.events.filter(e => e.seq > this.lastSeq && e.type === 'fire');
         if (!still) fired.forEach(e => (e.seat === view.seat ? fresh.theirs : fresh.mine).add(`${e.x},${e.y}`));
+        const rivalMoved = !still && view.events.some(e => e.seq > this.lastSeq && e.type === 'move' && e.seat !== view.seat);
         this.lastSeq = view.eventSeq;
         this.renderTurn();
         this.renderPanels();
         this.renderSeas(fresh);
         this.renderBottom();
+        if (rivalMoved) this.toast('相手の艦が1隻動いた');
         if (!still && fired.length) {
             if (view.options.salvo) this.announceSalvo(this.lastVolley(fired.at(-1).seat));
             else this.announce(fired.at(-1));
@@ -380,6 +399,7 @@ export default class UI {
         if (v.over) text = v.winner === v.seat ? 'あなたの勝ち' : `${this.nameOf(v.winner)}の勝ち`;
         else if (this.placing) text = '艦隊を配置しよう';
         else if (v.phase === 'place') text = `${this.nameOf(opp)}の配置を待っています`;
+        else if (this.moving) text = '動かす艦を選ぼう';
         else if (this.myTurn) {
             const pick = v.options.salvo ? `${this.salvoSize}マス選ぼう` : '撃つマスを選ぼう';
             text = this.swapped ? 'あなたの番（相手の海へ戻そう）' : `あなたの番：${pick}`;
@@ -438,10 +458,18 @@ export default class UI {
     // 相手が直前の番に撃ったマス（次に相手が撃つまで残す。新しい順）
     rivalShotsHtml() {
         const shots = this.lastVolley(1 - this.view.seat).reverse();
-        if (!shots.length) return '';
-        if (this.view.options.salvo) return `<span class="rival-shot">相手：${shots.length}発（${salvoSummary(shots)}）</span>`;
+        const moved = this.rivalMoved() ? '艦が動いた・' : '';
+        if (!shots.length) return moved ? '<span class="rival-shot">相手の艦が動いた</span>' : '';
+        if (this.view.options.salvo) return `<span class="rival-shot">${moved}相手：${shots.length}発（${salvoSummary(shots)}）</span>`;
         const words = { miss: 'はずれ', hit: '命中', sunk: '撃沈された' };
-        return `<span class="rival-shot">相手：${shots.map(e => `${cellName(e.x, e.y)} ${words[e.result]}`).join('・')}</span>`;
+        return `<span class="rival-shot">${moved}相手：${shots.map(e => `${cellName(e.x, e.y)} ${words[e.result]}`).join('・')}</span>`;
+    }
+
+    // 自分の直前の射撃より後に、相手が艦を動かしたか
+    rivalMoved() {
+        const v = this.view;
+        const after = v.events.findLast(e => e.type === 'fire' && e.seat === v.seat)?.seq ?? 0;
+        return v.events.some(e => e.type === 'move' && e.seat !== v.seat && e.seq > after);
     }
 
     placeOpts() {
@@ -478,7 +506,8 @@ export default class UI {
                 art.drawSea(main, { ...theirs, labels: true, target: this.mainMode === 'fire' ? aim : null, hint: this.hint?.cells });
                 art.drawSea(mini, { ...mine, labels: false });
             } else {
-                art.drawSea(main, { ...mine, labels: true });
+                const ship = this.moving && this.moving.ship !== null ? v.mine.ships[this.moving.ship] : null;
+                art.drawSea(main, { ...mine, labels: true, preview: ship ? { cells: shipCells(ship), ok: true } : null });
                 art.drawSea(mini, { ...theirs, labels: false });
             }
             miniBtn.hidden = false;
@@ -499,17 +528,25 @@ export default class UI {
             return;
         }
         if (v.phase === 'place') return;
-        if (this.myTurn && !this.swapped && v.options.salvo) {
+        const moveButton = this.myTurn && v.mine.moves?.length ? '<button class="btn ghost small move-btn" data-act="move">艦を動かす</button>' : '';
+        if (this.moving) {
+            const can = (dir) => v.mine.moves.some(m => m.ship === this.moving.ship && m.dir === dir);
+            actions.innerHTML = '<div class="move-pad">' + ['↑', '→', '↓', '←'].map((mark, dir) =>
+                `<button class="btn ghost small" data-act="move-${dir}" aria-label="${['上', '右', '下', '左'][dir]}へ1マス" ${can(dir) ? '' : 'disabled'}>${mark}</button>`).join('') +
+                '<button class="btn secondary small" data-act="move-cancel">戻る</button></div>';
+        } else if (this.myTurn && !this.swapped && v.options.salvo) {
             const need = this.salvoSize;
             const n = this.targets.length;
             actions.innerHTML = `
                 ${this.rivalShotsHtml()}
+                ${moveButton}
                 <span class="aim">狙い：<b>${n} / ${need}</b></span>
                 <button class="btn primary${this.hintedTarget() ? ' suggested' : ''}" data-act="fire" ${n === need ? '' : 'disabled'}>一斉に発射</button>`;
         } else if (this.myTurn && !this.swapped) {
             const t = this.target;
             actions.innerHTML = `
                 ${this.rivalShotsHtml()}
+                ${moveButton}
                 <span class="aim">${t ? `狙い：<b>${cellName(t.x, t.y)}</b>` : 'マスを押して狙いを決める'}</span>
                 <button class="btn primary${this.hintedTarget() ? ' suggested' : ''}" data-act="fire" ${t ? '' : 'disabled'}>発射</button>`;
         } else if (this.myTurn) {
@@ -647,6 +684,7 @@ export default class UI {
         if (e.button > 0 || !this.view) return;
         const c = this.cellAt(e);
         if (this.mainMode === 'place') this.placeDown(e, c);
+        else if (this.mainMode === 'move' && c) this.pickMoveShip(c);
         else if (this.mainMode === 'fire' && this.myTurn && c) this.fireDown(e, c);
     }
 
@@ -803,6 +841,10 @@ export default class UI {
             this.showResult();
             return;
         }
+        if (act.startsWith('move')) {
+            this.onMoveAction(act);
+            return;
+        }
         if (act !== 'fire' || !this.myTurn) return;
         if (this.view.options.salvo) {
             if (this.targets.length !== this.salvoSize) return;
@@ -819,6 +861,55 @@ export default class UI {
         this.controller.send({ type: 'fire', x, y });
     }
 
+    // ---- 艦を動かす ----
+
+    onMoveAction(act) {
+        if (!this.myTurn) return;
+        if (act === 'move') {
+            this.moving = { ship: null };
+            this.swapped = true;
+            this.hint = null;
+            music.play('select');
+        } else if (act === 'move-cancel') {
+            music.play('cancel');
+            this.stopMoving();
+            return;
+        } else {
+            const ship = this.moving?.ship;
+            if (ship === null || ship === undefined) return;
+            const dir = Number(act.slice('move-'.length));
+            this.moving = null;
+            this.swapped = false;
+            music.play('place');
+            this.controller.send({ type: 'move', ship, dir });
+            return;
+        }
+        this.renderSeas();
+        this.renderBottom();
+        this.renderTurn();
+    }
+
+    stopMoving() {
+        this.moving = null;
+        this.swapped = false;
+        this.renderSeas();
+        this.renderBottom();
+        this.renderTurn();
+    }
+
+    pickMoveShip(c) {
+        const index = this.view.mine.ships.findIndex(s => shipCells(s).some(k => k.x === c.x && k.y === c.y));
+        if (index < 0) return;
+        if (!this.view.mine.moves.some(m => m.ship === index)) {
+            this.toast(this.view.mine.ships[index].hits ? moveMessage({ code: 'damaged' }) : 'この艦は、どこへも動けません');
+            return;
+        }
+        this.moving.ship = index;
+        music.play('select');
+        this.renderSeas();
+        this.renderBottom();
+    }
+
     // ---- ヒント・履歴 ----
 
     // おすすめのマスを示す（その手番の間だけ）。照準も、そのマスに合わせる
@@ -826,6 +917,7 @@ export default class UI {
         if (!this.myTurn) return;
         const command = this.controller.suggest();
         if (!command || (command.type !== 'fire' && command.type !== 'salvo')) return;
+        this.moving = null;
         if (this.swapped) this.swapped = false;
         const cells = command.cells ?? [{ x: command.x, y: command.y }];
         this.hint = { seq: this.view.eventSeq, cells };
@@ -851,6 +943,7 @@ export default class UI {
             if (e.seq <= last) continue;
             let text = null;
             if (e.type === 'start') text = `${this.nameOf(e.first)}の先攻で始まった`;
+            else if (e.type === 'move') text = `${this.nameOf(e.seat)}　艦を1隻動かした`;
             else if (e.type === 'fire') text = `${this.nameOf(e.seat)}　${resultText(e)}`;
             else if (e.type === 'end') text = `${this.nameOf(e.winner)}の勝ち`;
             if (text) this.log.push({ seq: e.seq, text });
