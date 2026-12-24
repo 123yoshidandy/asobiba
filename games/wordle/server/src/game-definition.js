@@ -14,7 +14,7 @@ import { MAX_ROWS, MODES, ONLINE_VARIANTS, boardWidth, checkGuess, evaluateGuess
 export default {
     minPlayers: 2,
     maxPlayers: 4,
-    rematch: 'ready',             // 対戦のあとは、全員が「もう1回」を押したら、同じ顔ぶれで次の対戦を始める
+    rematch: 'ready',             // 対戦のあとは、全員が「もう一度」を押したら、同じ顔ぶれで次の対戦を始める
     roomTtlSeconds: 24 * 60 * 60, // 部屋は最後の操作から1日で消える
 
     // ロビーの設定：ことば／ポケモン、遊び方（ふつう／ハードコア＝4ラウンド）。毎日の1問とダブルは1人用だけ

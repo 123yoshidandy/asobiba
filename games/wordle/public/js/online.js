@@ -56,6 +56,7 @@ export function setupOnline({ onView, onExit, showMessage }) {
             view = message.view;
             onView({ view, seat: net.seat, matchId: message.matchId ?? net.matchId });
             if (view.phase === 'end') {
+                closeLeaveConfirm();
                 clearTimeout(panelTimer);
                 panelTimer = setTimeout(open, RESULT_PANEL_DELAY_MS);
             }
@@ -75,6 +76,7 @@ export function setupOnline({ onView, onExit, showMessage }) {
         clearTimeout(panelTimer);
         lobby = null;
         view = null;
+        closeLeaveConfirm();
         net?.setRoomUrl(null);
         document.body.classList.remove('in-room');
         onExit();
@@ -143,6 +145,15 @@ export function setupOnline({ onView, onExit, showMessage }) {
         modal.classList.add('hidden');
     }
 
+    function closeLeaveConfirm() {
+        el('leave-modal').classList.add('hidden');
+    }
+
+    function leaveRoom() {
+        net.leave();
+        reset();
+    }
+
     function playerName() {
         const name = el('online-name').value.trim();
         try {
@@ -177,7 +188,7 @@ export function setupOnline({ onView, onExit, showMessage }) {
             const tags = [];
             if (player.seat === lobby.hostSeat) tags.push('ホスト');
             if (!player.connected) tags.push('切断中');
-            if (status === 'ended' && player.ready) tags.push('もう1回');
+            if (status === 'ended' && player.ready) tags.push('もう一度');
             tags.forEach(text => {
                 const tag = document.createElement('span');
                 tag.className = 'player-tag';
@@ -202,7 +213,7 @@ export function setupOnline({ onView, onExit, showMessage }) {
         const me = lobby.players.find(player => player.seat === net.seat);
         el('online-start').classList.toggle('hidden', !(isHost && status === 'lobby'));
         el('online-ready').classList.toggle('hidden', status !== 'ended');
-        el('online-ready').textContent = me?.ready ? '取り消す' : 'もう1回';
+        el('online-ready').textContent = me?.ready ? '取り消す' : 'もう一度';
         el('online-back').classList.toggle('hidden', status !== 'ended');
     }
 
@@ -250,10 +261,18 @@ export function setupOnline({ onView, onExit, showMessage }) {
             net.ready(!me?.ready);
         });
         el('online-back').addEventListener('click', () => net.backToLobby());
+        // 対戦の途中だけ、ゲーム内の窓で確かめる
         el('online-leave').addEventListener('click', () => {
-            if (lobby?.status === 'playing' && !confirm('対戦の途中で部屋を出ますか？')) return;
-            net.leave();
-            reset();
+            if (lobby?.status === 'playing') el('leave-modal').classList.remove('hidden');
+            else leaveRoom();
+        });
+        el('online-leave-yes').addEventListener('click', () => {
+            closeLeaveConfirm();
+            leaveRoom();
+        });
+        el('online-leave-no').addEventListener('click', closeLeaveConfirm);
+        el('leave-modal').addEventListener('click', (e) => {
+            if (e.target === el('leave-modal')) closeLeaveConfirm();
         });
     }
 

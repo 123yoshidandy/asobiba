@@ -102,7 +102,7 @@ describe('決着', () => {
         expect(view(a).players[0].rows).toHaveLength(10);
     });
 
-    it('もう1回で、新しい答えの対戦が始まる', async () => {
+    it('もう一度で、新しい答えの対戦が始まる', async () => {
         const { server, clients: [a, b], secret, matchId } = await startMatch();
         await guess(a, matchId, 1, secret);
         await guess(b, matchId, 1, secret);
@@ -217,7 +217,7 @@ describe('ハードコア（遊び方の設定）', () => {
         expect(view(b)).toMatchObject({ mode: 'pokemon', variant: 'hardcore', phase: 'end', winners: [0] });
     });
 
-    it('もう1回でも遊び方を引き継ぐ', async () => {
+    it('もう一度でも遊び方を引き継ぐ', async () => {
         const { server, clients: [a, b], secret, matchId } = await startMatch(['あお', 'みどり'], { variant: 'hardcore' });
         await guess(a, matchId, 1, secret);
         await guess(b, matchId, 1, wrongWord(secret));

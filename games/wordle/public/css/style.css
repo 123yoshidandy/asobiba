@@ -1073,6 +1073,15 @@ body.in-room .solo-only {
     flex: 1;
 }
 
+.leave-title {
+    margin-bottom: 6px;
+    font-weight: 800;
+}
+
+#leave-modal .online-actions {
+    margin-top: 14px;
+}
+
 #player-board {
     display: flex;
     flex-direction: column;
