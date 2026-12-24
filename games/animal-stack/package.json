@@ -1,0 +1,39 @@
+{
+  "name": "animal-stack",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "Animal Stacking",
+    "aliases": [
+      "どうぶつつみ",
+      "動物積み",
+      "積み上げ",
+      "バランス",
+      "タワー"
+    ],
+    "genres": [
+      "パズル"
+    ],
+    "players": [
+      1,
+      2
+    ],
+    "minutes": [
+      2,
+      8
+    ],
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "undo": "置いた結果を見てから戻すと、落ちる置き方を避けられ、勝ち負けが成り立たない",
+      "online": "ひとりと、端末の中の CPU・となりの人との交代で遊ぶ",
+      "game-definition": "オンライン対戦を持たない"
+    }
+  }
+}
