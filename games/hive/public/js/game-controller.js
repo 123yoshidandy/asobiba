@@ -29,6 +29,7 @@ class LocalGameController {
     stallGuard = createStallGuard();
     // CPU の読みは裏で行う（cpu-thread.js）
     cpuThread = createCpuThread();
+    hintThread = createCpuThread();
 
     // setup: { players, options, level } か、保存した { players, options, commands, level }。listeners: onUpdate()・onError(message)
     constructor(setup, listeners = {}) {
@@ -46,6 +47,24 @@ class LocalGameController {
     // ヒント：人の番なら、おすすめの手（操作）を返す。状態は変えない
     suggest() {
         return suggest(this.game, this.humanSeat);
+    }
+
+    // ヒントを裏で読んで done に渡す（答えは suggest() と同じ）。読む間に局面が変わったら渡さない
+    requestHint(done) {
+        this.cancelHint?.();
+        this.cancelHint = null;
+        const game = this.game;
+        const length = game.commands.length;
+        const last = this.lastHint;
+        if (last?.game === game && last.length === length && !game.isOver()) return done(last.command);
+        const reply = (answer) => {
+            if (this.game !== game || game.commands.length !== length || game.isOver()) return;
+            const command = answer ?? this.suggest();
+            this.lastHint = { game, length, command };
+            done(command);
+        };
+        this.cancelHint = this.hintThread.think({ saved: game.persist(), hint: this.humanSeat }, reply);
+        if (!this.cancelHint) done(this.suggest());
     }
 
     getView() {
@@ -139,6 +158,7 @@ class LocalGameController {
     stop() {
         this.cancelCpu?.();
         this.cpuThread.close();
+        this.hintThread.close();
     }
 
     // 遊び方を開いている間は、CPU を止める

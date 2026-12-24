@@ -131,7 +131,15 @@ class UI {
 
     onControllerUpdate() {
         // ヒントを出している間は、今の場面のおすすめに出し直す
-        if (this.hintCmd) this.hintCmd = this.controller.hint();
+        if (this.hintCmd) {
+            this.hintCmd = null;
+            let now = true;
+            this.controller.requestHint((command) => {
+                this.hintCmd = command;
+                if (!now) this.render();
+            });
+            now = false;
+        }
         this.render();
     }
 
@@ -647,7 +655,12 @@ class UI {
 
     // おすすめの手に印を付ける（画面だけ。記録には入れず、自分が打ったら消す）。置くマスに★を付け、そのマスを置き予定にして、回すボタンを光らせる
     showHint() {
-        const command = this.myTurn() ? this.controller?.hint() : null;
+        if (!this.myTurn()) return this.toast('いまはあなたの番ではありません');
+        this.controller?.requestHint((command) => this.applyHint(command));
+    }
+
+    // 裏で読んだおすすめの手を出す
+    applyHint(command) {
         if (!command) return this.toast('いまはあなたの番ではありません');
         this.hintCmd = command;
         this.pending = command.sq;
