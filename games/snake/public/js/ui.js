@@ -9,7 +9,7 @@
  *   一時停止・成績・最高記録は使わない。1 フレームごとに race.changed()（記録は race が差分で送る）。結果は対戦の終わりに順位の窓で出す
  */
 
-import { FPS, MODES, SPEEDS, MODE_IDS, SPEED_IDS, DIRS, OPPOSITE, applyCommand, createGame, currentInterval, normalizeMode, normalizeSpeed, step, summary } from './game.js';
+import { FPS, MODES, SPEEDS, MODE_IDS, SPEED_IDS, DIRS, OPPOSITE, applyCommand, createGame, currentInterval, restartLoses, normalizeMode, normalizeSpeed, step, summary } from './game.js';
 import { createSwipe } from './gesture.js';
 import { CELL, GEO, COLORS, drawBoard, drawField, sceneOf } from './render.js';
 import { renderHelpPictures } from './help-pictures.js';
@@ -25,6 +25,8 @@ const MAX_STEPS_PER_FRAME = 6;
 const MAX_LOG = 60;
 const RESUME_SECONDS = 2;      // 一時停止から戻るとき、動き出すまでの数え（始まりと同じ 2 秒）
 const RESULT_DELAY_MS = 800;   // 終わってから、結果を出すまで（ぶつかった盤を見せる）
+const CONFIRM_MS = 4000;        // 「やめて新しく？」が元に戻るまで
+const CONFIRM_GUARD_MS = 450;   // 続けざまの2回目の click を無視する間
 
 const $ = (id) => document.getElementById(id);
 
@@ -589,6 +591,27 @@ export default class UI {
         dialog.querySelector('h2')?.focus();
     }
 
+    // needed のときは、2回押して初めて run する。1回目はボタンの文を label に変える
+    confirmTwice(button, event, needed, label, run) {
+        if (needed && this.armed?.button !== button) {
+            this.disarm();
+            this.armed = { button, text: button.textContent, guardUntil: performance.now() + CONFIRM_GUARD_MS, timer: setTimeout(() => this.disarm(), CONFIRM_MS) };
+            button.textContent = label;
+            return;
+        }
+        if (needed && event.detail > 0 && performance.now() < this.armed.guardUntil) return;
+        this.disarm();
+        run();
+    }
+
+    disarm() {
+        const armed = this.armed;
+        if (!armed) return;
+        clearTimeout(armed.timer);
+        armed.button.textContent = armed.text;
+        this.armed = null;
+    }
+
     bind() {
         const field = $('field');
         field.addEventListener('pointerdown', (e) => this.onFieldDown(e));
@@ -617,8 +640,12 @@ export default class UI {
         $('result-home').addEventListener('click', () => { $('result').close(); this.showTitle(); });
         $('pause').addEventListener('click', () => this.pause());
         $('resume-game').addEventListener('click', () => $('menu-dialog').close());
-        $('new-game').addEventListener('click', () => { this.menuAction = 'new'; $('menu-dialog').close(); });
+        $('new-game').addEventListener('click', (event) => this.confirmTwice($('new-game'), event, restartLoses(this.game), 'やめて新しく？', () => {
+            this.menuAction = 'new';
+            $('menu-dialog').close();
+        }));
         $('menu-dialog').addEventListener('close', () => {
+            this.disarm();
             const action = this.menuAction;
             this.menuAction = null;
             if (action === 'new') this.startGame();
@@ -641,7 +668,10 @@ export default class UI {
         $('leave-no').addEventListener('click', () => $('leave-dialog').close());
         $('leave-dialog').addEventListener('close', () => { if (!$('screen-game').hidden) this.openMenu(); });
 
-        const openHelp = () => this.openDialog($('help'));
+        const openHelp = () => {
+            $('help-race-note').hidden = !this.inRace;   // 対戦中は、窓を開いてもヘビは進む
+            this.openDialog($('help'));
+        };
         $('open-help-title').addEventListener('click', openHelp);
         $('open-help-game').addEventListener('click', () => { this.holdGame(); openHelp(); });
         $('help').addEventListener('click', (e) => { if (e.target.closest('.close')) $('help').close(); });

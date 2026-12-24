@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
     COLS, COUNTDOWN_FRAMES, FOODS_PER_LEVEL, FOOD_POINTS, GOLD_FRAMES, MAX_QUEUE, MAX_ROCKS, MIN_LENGTH, ROCKS_PER_LEVEL, ROWS, SHRINK_AMOUNT,
-    SPEEDS, START_ROCKS, applyCommand, createGame, currentInterval, foodAt, levelOf, normalizeMode, normalizeSpeed, rockAt, snakeAt, step, stepInterval, summary
+    SPEEDS, START_ROCKS, restartLoses, applyCommand, createGame, currentInterval, foodAt, levelOf, normalizeMode, normalizeSpeed, rockAt, snakeAt, step, stepInterval, summary
 } from '../public/js/game.js';
 import { line, planDirection, quickGame, walk } from './helpers.js';
 
@@ -450,5 +450,14 @@ describe('結果', () => {
         expect(result.maxLength).toBe(4);
         expect(result.reason).toBe('wall');
         expect(result.frames).toBe(game.t);
+    });
+});
+
+describe('最初からの確かめ', () => {
+    it('始まって終わっていないゲームだけ、確かめる', () => {
+        expect(restartLoses(null)).toBe(false);
+        expect(restartLoses({ phase: 'countdown' })).toBe(false);
+        expect(restartLoses({ phase: 'play' })).toBe(true);
+        expect(restartLoses({ phase: 'over' })).toBe(false);
     });
 });

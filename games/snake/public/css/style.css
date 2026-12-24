@@ -219,6 +219,7 @@ dialog h2:focus-visible { outline: none; }
 .muted { color: var(--muted); }
 .note { margin: 0; font-size: 13px; text-align: center; }
 .note:empty { display: none; }
+.race-note { flex: none; margin: 0; padding: 6px 10px; border-radius: 8px; background: #b3261e; color: #fff; font-size: 14px; font-weight: 800; text-align: center; }
 
 .log { flex: 1 1 auto; min-height: 44px; max-height: 32dvh; margin: 0; padding: 6px 8px 6px 28px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; border-radius: 10px; background: rgba(0, 0, 0, .25); font-size: 13px; line-height: 1.7; }
 .log:empty::before { content: 'まだ何も起きていません'; color: var(--muted); }
