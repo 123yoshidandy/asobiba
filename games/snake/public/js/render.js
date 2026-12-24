@@ -405,6 +405,11 @@ export function drawField(ctx, opts) {
     ctx.restore();
 }
 
+// 一時停止中と終わったあとで、光りなどが消えていれば、絵は変わらない（描き直さない）
+export function isStill({ paused, phase, fx, flash }) {
+    return (paused || phase === 'over' || phase === 'done') && !fx.length && !flash;
+}
+
 // 食べた・ぶつかったときの光りのぶんだけ盤を揺らす・ぶつかった頭を赤くするなどは、ui.js が fx・flash で渡す
 export function sceneOf(game, extra = {}) {
     return {

@@ -190,6 +190,11 @@ function drawExit(ctx, x, y, w) {
     ctx.restore();
 }
 
+// 一時停止中と終わったあとで、光りなどが消えていれば、絵は変わらない（描き直さない）
+export function isStill({ paused, phase, shake, flash }) {
+    return (paused || phase === 'over' || phase === 'done') && !shake && !flash.length;
+}
+
 /**
  * scene：{ cols, board, piece, ghost, hold, holdUsed, next, flash, banner, danger, alphaAt }
  *   banner：真ん中に大きく出す文字（はじめの 3・2・1 など）
