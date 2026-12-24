@@ -1,0 +1,49 @@
+{
+  "name": "hyakunin-isshu",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "競技かるた",
+    "aliases": [
+      "ひゃくにんいっしゅ",
+      "小倉百人一首",
+      "かるた",
+      "歌がるた",
+      "決まり字"
+    ],
+    "genres": [
+      "カードゲーム",
+      "リアルタイム"
+    ],
+    "players": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "minutes": [
+      5,
+      10
+    ],
+    "weight": 2,
+    "variants": [
+      "覚える練習"
+    ]
+  },
+  "standards": {
+    "skip": {
+      "undo": "早取りのリアルタイムのゲームで、取った札を戻すと時間を巻き戻せてしまう"
+    }
+  }
+}

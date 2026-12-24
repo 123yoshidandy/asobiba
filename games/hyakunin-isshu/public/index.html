@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#3f5a2a">
+    <title>百人一首かるた</title>
+    <meta name="description" content="読み札の上の句が1字ずつ出る。決まり字を覚えて、下の句の取り札を早く取る。CPU 対戦・覚える練習・オンライン対戦">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="百人一首かるた">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <main>
+        <section id="screen-title" class="screen title-screen">
+            <div class="title-bar">
+                <a class="icon-button portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><img class="portal-logo" src="js/asobiba-logo.svg" alt="" width="32" height="32"></a>
+                <div class="title-tools">
+                    <button id="open-help-title" type="button" class="icon-button" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-button sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-button feedback-link" href="../feedback/?game=hyakunin-isshu" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+                </div>
+            </div>
+            <h1 data-title-size="m" class="logo">百人一首かるた</h1>
+            <p class="logo-sub">決まり字で、下の句の札を取る</p>
+            <div class="panel">
+                <div class="row"><span class="row-label">モード</span>
+                    <div id="mode-select" class="segmented" role="radiogroup" aria-label="モード">
+                        <button type="button" role="radio" data-mode="cpu">CPU 対戦</button>
+                        <button type="button" role="radio" data-mode="practice">覚える練習</button>
+                    </div>
+                </div>
+                <div class="row"><span class="row-label">CPU</span>
+                    <div id="cpu-count" class="segmented" role="radiogroup" aria-label="CPU の人数">
+                        <button type="button" role="radio" data-count="1">1人</button>
+                        <button type="button" role="radio" data-count="2">2人</button>
+                        <button type="button" role="radio" data-count="3">3人</button>
+                    </div>
+                </div>
+                <div class="row"><span class="row-label">強さ</span>
+                    <div id="level-select" class="segmented" role="radiogroup" aria-label="CPU の強さ">
+                        <button type="button" role="radio" data-level="easy">やさしい</button>
+                        <button type="button" role="radio" data-level="normal">ふつう</button>
+                        <button type="button" role="radio" data-level="strong">つよい</button>
+                    </div>
+                </div>
+                <div class="row"><span class="row-label">場の札</span>
+                    <div id="size-select" class="segmented" role="radiogroup" aria-label="場の枚数">
+                        <button type="button" role="radio" data-size="10">10枚</button>
+                        <button type="button" role="radio" data-size="12">12枚</button>
+                        <button type="button" role="radio" data-size="16">16枚</button>
+                    </div>
+                </div>
+                <div class="row"><span class="row-label">読み</span>
+                    <div id="speed-select" class="segmented" role="radiogroup" aria-label="読む速さ">
+                        <button type="button" role="radio" data-speed="slow">ゆっくり</button>
+                        <button type="button" role="radio" data-speed="normal">ふつう</button>
+                        <button type="button" role="radio" data-speed="fast">はやい</button>
+                    </div>
+                </div>
+                <div class="buttons">
+                    <button id="resume" type="button" class="primary" hidden>続きから</button>
+                    <button id="start" type="button" class="primary">ゲーム開始</button>
+                </div>
+                <div class="buttons sub">
+                    <button id="open-table" type="button" class="secondary">決まり字の表</button>
+                    <button id="online" type="button" class="secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+            </div>
+        </section>
+
+        <section id="screen-game" class="screen game-screen" hidden>
+            <header class="topbar">
+                <button id="home" type="button" class="icon-button" aria-label="ホーム" title="ホーム">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+                </button>
+                <div class="status"><span id="rest" class="rest"></span></div>
+                <button id="hint" type="button" class="icon-button" aria-label="ヒント" title="ヒント" aria-pressed="false"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1V16h5v-.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3z"/></svg></button>
+                <button id="log-button" type="button" class="icon-button" aria-label="ログ" title="ログ">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg>
+                </button>
+                <button type="button" class="icon-button sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" type="button" class="icon-button" aria-label="遊び方" title="遊び方">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2.2-2.5 3.8"/><path d="M12 17.2v.1"/></svg>
+                </button>
+                <a class="icon-button feedback-link" href="../feedback/?game=hyakunin-isshu" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </header>
+            <div id="players" class="players" aria-label="取った枚数"></div>
+            <div class="reading" aria-live="polite">
+                <p id="reading-text" class="reading-text"></p>
+                <p id="reading-note" class="reading-note"></p>
+            </div>
+            <div id="field" class="field"></div>
+            <div class="controls">
+                <button id="pass" type="button" class="secondary">見送る</button>
+                <button id="result-button" type="button" class="primary" hidden>結果</button>
+            </div>
+            <div id="toast" class="toast" role="status" hidden></div>
+        </section>
+    </main>
+
+    <dialog id="help-dialog" class="dialog">
+        <div class="dialog-body" tabindex="-1" autofocus>
+            <div class="dialog-head"><h2>遊び方</h2><button type="button" class="icon-button close" aria-label="閉じる" data-close>
+                <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+            <p class="running-note" hidden>対戦は進んでいます</p>
+            <div id="help" class="help" data-help-tabs>
+                <h3>目的</h3>
+                <p>百人一首の歌が1首ずつ読まれます。その歌の<b>下の句の札</b>を、相手より早く取ります。「取った枚数 − お手つき」が多い人の勝ちです。</p>
+                <h3>進み方</h3>
+                <p>読み札の<b>上の句</b>が、1字ずつ出ます。どの歌か分かったら、場の札をタップします。場の札が全部なくなったら終わりです。はじめの数秒は、札の場所を覚える時間です。</p>
+                <div data-pic="read"></div>
+                <h3>決まり字</h3>
+                <p>そこまで聞けば1首に決まる、歌の出だしの字数です。「む」で始まる歌は1首だけなので、1字目で取れます。読み終えた歌が増えると、もっと早く決まります。</p>
+                <div data-pic="kimariji"></div>
+                <h3>お手つきと空札</h3>
+                <p>場にない歌（<b>空札</b>）も読まれます。ちがう札に触れるとお手つきで −1 点になり、その首はもう取れません。分からないときや空札だと思うときは<b>見送る</b>を押します。</p>
+                <h3>取られなかった札</h3>
+                <p>誰も取らなかった場の札は、あとでもう一度読みます。3回読んでも残れば、流れます。</p>
+                <h3>覚える練習</h3>
+                <p>1人で遊びます。空札はなく、時間もゆっくりです。電球を押すと、1首に決まったときに札が光ります。お手つきや取れなかった歌は<b>苦手な札</b>として覚え、次の場に多く出します。</p>
+                <h3>読みについて</h3>
+                <p>読みは歴史的仮名遣いです。「を」は「お」、語の初めの「おほ」「あふ」は「おお」と聞こえるものとして、決まり字を数えます。</p>
+            </div>
+        </div>
+    </dialog>
+
+    <dialog id="table-dialog" class="dialog">
+        <div class="dialog-body" tabindex="-1" autofocus>
+            <div class="dialog-head"><h2>決まり字の表</h2><button type="button" class="icon-button close" aria-label="閉じる" data-close>
+                <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+            <div id="table-filter" class="segmented" role="radiogroup" aria-label="決まり字の字数"></div>
+            <ol id="table-list" class="table-list"></ol>
+        </div>
+    </dialog>
+
+    <dialog id="log" class="dialog">
+        <div class="dialog-body" tabindex="-1" autofocus>
+            <div class="dialog-head"><h2>ログ</h2><button type="button" class="icon-button close" aria-label="閉じる" data-close>
+                <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+            <p class="running-note" hidden>対戦は進んでいます</p>
+            <ol id="log-list" class="log-list"></ol>
+        </div>
+    </dialog>
+
+    <dialog id="result-dialog" class="dialog">
+        <div class="dialog-body" tabindex="-1" autofocus>
+            <div class="dialog-head"><h2>結果</h2><button type="button" class="icon-button close" aria-label="盤面を見る" data-close>
+                <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+            <table class="result-table"><thead><tr><th>名前</th><th>取った札</th><th>お手つき</th><th>点</th></tr></thead><tbody id="result-body"></tbody></table>
+            <p id="result-reaction" class="result-sub"></p>
+            <div class="buttons">
+                <button id="again" type="button" class="primary">もう一度</button>
+                <button id="result-home" type="button" class="secondary">ホーム</button>
+            </div>
+        </div>
+    </dialog>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
