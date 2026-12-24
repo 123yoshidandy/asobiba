@@ -3,6 +3,8 @@
  * ティーコに隠す情報はない。オンライン対戦では、このビューをそのまま各端末に送る
  */
 
+import { MAX_MOVE_TURNS } from './game.js';
+
 export function createGameView(game, seat, { since = 0 } = {}) {
     const over = game.isOver();
     const myTurn = !over && seat !== null && seat !== undefined && game.current === seat;
@@ -20,6 +22,9 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         phase: game.phase,
         step: game.step(),      // place（置く）・move（動かす）。終わったら null
         ply: game.ply,
+        // 引き分けまでの目安（動かす段階だけ）：今の局面が何回目か（3回で引き分け）と、打ち切りまでの残りの番
+        repeat: game.phase === 'move' ? game.seen.get(`${game.board.join('')}|${game.current}`) ?? 0 : 0,
+        movesLeft: game.phase === 'move' ? MAX_MOVE_TURNS - game.moveTurns : null,
         // 手番の人の合法手（画面で光らせる）。2人で1台を使うときは、どちらの席のビューでも手番の人の分を入れる
         legal: { place: legal.place.map(m => ({ ...m })), moves: legal.moves.map(m => ({ ...m })) },
         // 勝ちの並び（終わったあと、画面で金の線を引く）

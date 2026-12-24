@@ -29,6 +29,7 @@ const GAME = 'teeko';
 
 const SETTINGS_KEY = 'teeko.settings';
 const RESULT_DELAY_MS = 1100;
+const LIMIT_WARN_TURNS = 20;   // 打ち切りまで残りこれだけになったら、案内に出す
 const SLIDE_MS = 320;
 const STEP_NAMES = { place: '置く', move: '動かす' };
 const REASON_TEXT = {
@@ -281,11 +282,13 @@ class UI {
             this.render();
             return undefined;
         }
-        if (this.selected !== null) {
+        const hadPiece = this.selected !== null;
+        if (hadPiece) {
             this.selected = null;
             this.render();
         }
-        return this.refuse(v.board[pt] ? '動かせるのは自分の駒だけです' : '隣のマスへだけ動かせます');
+        if (v.board[pt]) return this.refuse('動かせるのは自分の駒だけです');
+        return this.refuse(hadPiece ? '隣のマスへだけ動かせます' : '先に動かす駒を選んでください');
     }
 
     act(command) {
@@ -349,7 +352,7 @@ class UI {
             <p>4個が同じ行にあっても、すき間があれば勝ちではありません。</p>
             ${pic('notwin')}
             <h3 data-tab="引き分け">引き分け</h3>
-            <p>動かす段階で、同じ局面（手番も同じ）が3回出たときは、引き分けです。決着がつかないまま、動かす手が${MAX_MOVE_TURNS}番続いたときも、引き分けです。</p>
+            <p>動かす段階で、同じ局面（手番も同じ）が3回出たときは、引き分けです。決着がつかないまま、動かす手が${MAX_MOVE_TURNS}番続いたときも、引き分けです。同じ局面が2回目になったときと、打ち切りまで残り${LIMIT_WARN_TURNS}番からは、案内の下の行に出ます。</p>
             ${pic('draw')}
             <h3 data-tab="操作">操作</h3>
             <p>光っているマスを押すと、置けます。動かす段階では、動かす駒を押してから、行き先のマスを押します。</p>
@@ -444,7 +447,11 @@ class UI {
             const who = view.players[view.current];
             text = who.isCPU ? 'CPU が考えています' : `${escapeHtml(who.name)}の番です`;
         }
-        el.innerHTML = `<span class="step-badge s-${view.step}">${STEP_NAMES[view.step]}</span><span class="msg">${text}</span>`;
+        // 引き分けが近いことは、下の行に出す
+        const warns = [];
+        if (view.repeat >= 2) warns.push('同じ局面が2回目（もう1回で引き分け）');
+        if (view.movesLeft !== null && view.movesLeft <= LIMIT_WARN_TURNS) warns.push(`あと${view.movesLeft}番で引き分け`);
+        el.innerHTML = `<span class="step-badge s-${view.step}">${STEP_NAMES[view.step]}</span><span class="msg">${text}</span>${warns.map(w => `<span class="warn">${w}</span>`).join('')}`;
     }
 
     renderBoard(view) {
