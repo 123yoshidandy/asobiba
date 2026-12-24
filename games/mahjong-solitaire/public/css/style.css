@@ -369,3 +369,10 @@ dialog h2:focus-visible { outline: none; }
 #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { order: -1; box-sizing: border-box; flex: 0 0 auto; align-self: center; justify-self: center; grid-column: 1 / -1; width: 328px; max-width: 100%; min-height: 44px; }
 #screen-title :has(> :is(#resume, #resume-button, #continue):is(.primary, .btn-primary):not([hidden], .hidden)) > :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn, #start-round) { flex: 1 1 auto; align-self: auto; justify-self: stretch; grid-column: auto; width: auto; }
 @media (max-height: 500px) { #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { width: 200px; } }
+
+/* ---- 交互に取る対戦の手番の帯 ---- */
+.duel-bar { display: flex; justify-content: center; gap: 8px; flex: none; padding: 2px 8px 0; }
+.duel-bar[hidden], #foe-row[hidden], #shuffle-row[hidden] { display: none; }
+.duel-bar span { flex: 0 1 180px; min-width: 0; overflow: hidden; padding: 3px 8px; border-radius: 10px; background: rgba(0, 0, 0, .25); font-size: 13px; font-weight: 800; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.duel-bar span.turn { outline: 2px solid var(--gold); }
+.mode-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }

@@ -105,8 +105,8 @@ export function createTileElement(cell) {
 export function setTileKind(el, kind) {
     if (el.dataset.kind === String(kind)) return;
     el.dataset.kind = String(kind);
-    el.setAttribute('aria-label', KIND_NAMES[kind]);
-    el.querySelector('.tile-face').innerHTML = kindIcon(kind);
+    el.setAttribute('aria-label', KIND_NAMES[kind] ?? 'ふせた牌'); // 範囲外は、対戦で絵柄が見えない牌
+    el.querySelector('.tile-face').innerHTML = KIND_NAMES[kind] ? kindIcon(kind) : '';
 }
 
 // 置いて見せるだけの牌（タイトルの絵・遊び方の図）

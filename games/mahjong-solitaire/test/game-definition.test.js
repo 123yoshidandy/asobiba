@@ -15,9 +15,9 @@ function solvedLog(seed = 7, layout = 'small') {
 
 describe('オンライン（同じ盤で上がりの早さを競う）の定義', () => {
     it('ロビーの設定は盤の形・並べ替え・時間・CPU の強さ。知らない値は断る', () => {
-        expect(definition.settings.defaults()).toEqual({ layout: 'turtle', shuffles: 3, minutes: 10, cpuLevel: 'normal' });
+        expect(definition.settings.defaults()).toEqual({ layout: 'turtle', shuffles: 3, minutes: 10, cpuLevel: 'normal', play: 'race' });
         const defaults = definition.settings.defaults();
-        expect(definition.settings.validate({ layout: 'small', shuffles: 0, minutes: 5 }, defaults)).toEqual({ layout: 'small', shuffles: 0, minutes: 5, cpuLevel: 'normal' });
+        expect(definition.settings.validate({ layout: 'small', shuffles: 0, minutes: 5 }, defaults)).toEqual({ layout: 'small', shuffles: 0, minutes: 5, cpuLevel: 'normal', play: 'race' });
         expect(() => definition.settings.validate({ layout: 'moon' }, defaults)).toThrow(GameError);
         expect(() => definition.settings.validate({ shuffles: 2 }, defaults)).toThrow(GameError);
         expect(() => definition.settings.validate({ minutes: 4 }, defaults)).toThrow(GameError);

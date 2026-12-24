@@ -19,6 +19,9 @@
     "genres": [
       "パズル"
     ],
+    "variants": [
+      "交互に取る対戦"
+    ],
     "players": [
       1,
       2,
@@ -33,7 +36,7 @@
   },
   "standards": {
     "skip": {
-      "cpu": "1人で解くパズルで、ローカルに CPU の相手はいない（オンラインの CPU は solo-race-kit が始めに進みを決める。race-adapter.js の cpu）。代わりに、ソルバーによるヒントと、必ず消し切れる問題の作り方を持つ"
+      "cpu": "ひとりで解く形には CPU の相手がいない（交互に取る対戦には3段階の CPU がある。オンラインの CPU は solo-race-kit が始めに進みを決める。race-adapter.js の cpu）。代わりに、ソルバーによるヒントと、必ず消し切れる問題の作り方を持つ"
     }
   },
   "dependencies": {

@@ -8,8 +8,9 @@
 
 import {
     LAYOUTS, createGame, applyCommand, replay, undo, legalPairs, geometry, isFree,
-    normalizeLayout, normalizeShuffles, normalizeSeed, shufflesLeft
+    normalizeLayout, normalizeShuffles, normalizeSeed, shufflesLeft, KIND_NAMES
 } from './game.js';
+import { createDuel, applyTake, replayDuel, chooseTake, turnOf, DUEL_LEVELS } from './duel.js';
 import { suggest, commandText } from './hint.js';
 import { jstDateKey, dateLabel, dailySeed, dailyResultId, dailyStatus, DAILY_LAYOUT, DAILY_SHUFFLES } from './daily.js';
 import { normalizeStats, recordGame, recordDaily, dailyStreak, formatTime } from './stats.js';
@@ -28,6 +29,10 @@ const MAX_TILE_W = 52; // 等倍のときの、牌の幅の上限（px）
 const DEPTH_SHIFT = 0.3; // 1層上がるごとの、上と左へのずれ（半マスの幅に対する割合）
 const TILE_ASPECT = 1.2; // 牌の高さ ÷ 幅
 const AUTO_SHUFFLE_MS = 700; // 消せるペアがなくなってから、自動で並べ替えるまでの間
+
+const CPU_DELAY_MS = 800; // 対戦の CPU が取るまでの間
+const FOE_LABELS = { human: '2人で', easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
+const normalizeFoe = (foe) => (foe === 'human' || DUEL_LEVELS.includes(foe) ? foe : 'normal');
 
 const CONFIRM_GUARD_MS = 450; // 二度押しの確かめで、続けざまの2回目を受け付けない間
 const CONFIRM_MS = 4000; // 確かめの表示を戻すまで
@@ -56,7 +61,8 @@ export default class UI {
             help: $('help'), toast: $('toast')
         };
         const saved = load('settings');
-        this.settings = { layout: normalizeLayout(saved?.layout), shuffles: normalizeShuffles(saved?.shuffles) };
+        this.settings = { layout: normalizeLayout(saved?.layout), shuffles: normalizeShuffles(saved?.shuffles), play: saved?.play === 'duel' ? 'duel' : 'solo', foe: normalizeFoe(saved?.foe) };
+        this.cpuTimer = null;
         this.stats = normalizeStats(load('stats'));
         this.game = null;
         this.session = null; // { mode: 'free' | 'daily' | 'online', seed, layout, maxShuffles, elapsed, hints, done, ... }
@@ -186,6 +192,7 @@ export default class UI {
 
     showTitle() {
         this.autoToken++;
+        clearTimeout(this.cpuTimer);
         this.setLocked(false);
         this.persist();
         this.stopTimer();
@@ -229,6 +236,217 @@ export default class UI {
         const streak = dailyStreak(this.stats, key);
         if (streak > 1) parts.push(`今日の問題 ${streak}日連続`);
         this.els.record.textContent = parts.join('・');
+        this.refreshDuelTitle();
+    }
+
+    // 対戦を選んだときは、並べ替えと今日の問題を隠して、相手を選ぶ
+    refreshDuelTitle() {
+        const duel = this.settings.play === 'duel';
+        $('play-seg').querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === this.settings.play)));
+        $('foe-seg').querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === this.settings.foe)));
+        $('foe-row').hidden = !duel;
+        $('shuffle-row').hidden = duel;
+        this.els.daily.hidden = duel;
+        this.els.start.textContent = duel ? '対戦を始める' : 'ゲーム開始';
+        if (!duel) return;
+        this.els.layoutNote.textContent = `${LAYOUTS[this.settings.layout].positions.length}枚・並べ替えはありません`;
+        this.els.resume.hidden = !this.duelSave();
+        this.els.start.className = this.els.resume.hidden ? 'btn primary' : 'btn secondary';
+        const row = load('duelStats')?.[this.settings.foe];
+        this.els.record.textContent = this.settings.foe === 'human' ? '1台を2人で遊びます' : row?.played ? `CPU（${FOE_LABELS[this.settings.foe]}）と ${row.played}回・${row.won}勝` : '';
+    }
+
+    // ---- 交互に取る対戦 ----
+
+    get isDuel() {
+        return this.session?.mode === 'duel';
+    }
+
+    duelSave() {
+        const raw = load('duel');
+        return raw && normalizeSeed(raw.seed) !== null && LAYOUTS[raw.layout] && Array.isArray(raw.commands) && raw.commands.length ? raw : null;
+    }
+
+    startDuel({ seed = randomSeed(), layout = this.settings.layout, foe = this.settings.foe } = {}) {
+        saveResume('duel', null);
+        const id = normalizeLayout(layout);
+        this.openDuel(createDuel({ seed, layout: id }), { foe: normalizeFoe(foe) }, true);
+    }
+
+    resumeDuel() {
+        const raw = this.duelSave();
+        if (!raw) return this.refreshTitle();
+        const game = replayDuel(raw);
+        if (game.over) return this.startDuel(raw);
+        this.openDuel(game, { foe: normalizeFoe(raw.foe) }, false);
+    }
+
+    // 対戦の盤を出す。online があれば、サーバーの局面（自分の席 seat・名前 names・操作を送る send）
+    openDuel(game, { foe = 'human', online = null }, fresh) {
+        this.closeDialogs();
+        this.cancelResult?.();
+        this.stopTimer();
+        clearTimeout(this.cpuTimer);
+        this.autoToken++;
+        this.setLocked(false);
+        this.session = { mode: 'duel', online: Boolean(online), net: online, foe, seed: game.seed, layout: game.layout, maxShuffles: 0, elapsed: 0, hints: 0, done: game.over };
+        this.game = game;
+        this.selected = null;
+        this.clearHint();
+        this.showGame();
+        this.prepareBoard(game.layout);
+        this.zoom = 0;
+        this.metrics = null;
+        this.measure();
+        this.modeText = `${online ? 'オンライン' : '対戦'}・${LAYOUTS[game.layout].label}`;
+        this.tileEls.forEach(el => { delete el.dataset.shown; });
+        this.render(true);
+        if (fresh && Motion.enabled()) music.play('shuffle');
+        this.persist();
+        if (!game.over && game.commands.length) this.startTimer();
+        this.scheduleCpu();
+    }
+
+    // オンラインの対戦：届いた局面を映す
+    showDuelOnline(view, send) {
+        const net = { seat: view.seat, names: view.names, send, startAt: view.startAt };
+        if (!this.isDuel || !this.session.online || this.session.net.startAt !== view.startAt) {
+            this.openDuel(view, { online: net }, !view.commands.length);
+            if (view.over) this.finishDuel();
+            return;
+        }
+        const changed = view.commands.length !== this.game.commands.length;
+        this.session.net = net;
+        this.game = view;
+        if (changed) {
+            this.clearHint();
+            this.setSelected(null);
+            this.startTimer();
+            music.play('gain');
+        }
+        this.render(false);
+        if (view.over && !this.session.done) this.finishDuel();
+    }
+
+    duelName(seat) {
+        const s = this.session;
+        if (s.online) return `${s.net.names[seat] ?? ''}${seat === s.net.seat ? '（あなた）' : ''}`;
+        if (s.foe === 'human') return `${seat + 1}人目`;
+        return seat === 0 ? 'あなた' : 'CPU';
+    }
+
+    isCpuSeat(seat) {
+        const s = this.session;
+        return !s.online && s.foe !== 'human' && seat !== 0;
+    }
+
+    // 今、画面の人が取れるか
+    myTurn() {
+        if (!this.game || this.game.over) return false;
+        const seat = turnOf(this.game);
+        return this.session.online ? seat === this.session.net.seat : !this.isCpuSeat(seat);
+    }
+
+    takeDuel(command) {
+        const result = applyTake(this.game, command);
+        if (!result.ok) return false;
+        this.clearHint();
+        this.setSelected(null);
+        this.startTimer();
+        music.play('gain');
+        this.render(false);
+        if (this.game.over) this.finishDuel();
+        else {
+            if (result.again) this.toast('同じ絵柄がもう1組取れるので、続けて取れます');
+            this.persist();
+            this.scheduleCpu();
+        }
+        return true;
+    }
+
+    scheduleCpu() {
+        clearTimeout(this.cpuTimer);
+        const game = this.game;
+        if (!this.isDuel || this.session.online || game.over || !this.isCpuSeat(turnOf(game))) return;
+        this.cpuTimer = setTimeout(() => {
+            if (this.game !== game || this.els.game.hidden) return;
+            if (document.querySelector('dialog[open]')) return this.scheduleCpu();
+            this.takeDuel(chooseTake(game, this.session.foe));
+        }, CPU_DELAY_MS);
+    }
+
+    // 待った：自分（2人なら直前の人）が取る前まで戻す
+    undoDuel() {
+        const game = this.game;
+        if (this.session.online || !game.commands.length) return;
+        clearTimeout(this.cpuTimer);
+        let commands = game.commands;
+        let before;
+        do {
+            commands = commands.slice(0, -1);
+            before = replayDuel({ seed: game.seed, layout: game.layout, first: game.first, commands });
+        } while (commands.length && this.isCpuSeat(turnOf(before)));
+        this.game = before;
+        this.session.done = false;
+        this.clearHint();
+        this.setSelected(null);
+        music.play('cancel');
+        this.render();
+        saveResume('duel', null);
+        this.persist();
+        this.scheduleCpu();
+    }
+
+    finishDuel() {
+        const s = this.session;
+        const game = this.game;
+        this.stopTimer();
+        clearTimeout(this.cpuTimer);
+        s.done = true;
+        const me = s.online ? s.net.seat : 0;
+        const mine = s.online || s.foe !== 'human';
+        if (!s.online) {
+            saveResume('duel', null);
+            if (mine) {
+                const stats = load('duelStats') ?? {};
+                const row = stats[s.foe] ?? { played: 0, won: 0 };
+                stats[s.foe] = { played: row.played + 1, won: row.won + (game.winner === 0 ? 1 : 0) };
+                save('duelStats', stats);
+            }
+            recordResult({ game: GAME, id: `${GAME}-duel-${game.seed}-${game.layout}`, outcome: !mine ? null : game.winner === 0 ? 'win' : 'loss' });
+        }
+        music.play(mine && game.winner !== me ? 'error' : 'win');
+        this.updateInfo();
+        this.updateActions();
+        const show = () => {
+            const { resultTitle, resultSub, resultList, resultBest, again, result } = this.els;
+            resultTitle.textContent = mine ? (game.winner === me ? '勝ち！' : '負け') : `${this.duelName(game.winner)}の勝ち！`;
+            resultSub.textContent = game.scores[0] === game.scores[1] ? '同じ数なので、最後に取った人の勝ちです' : '取れる組がなくなりました';
+            resultList.textContent = '';
+            for (const seat of [0, 1]) {
+                const dt = document.createElement('dt');
+                dt.textContent = this.duelName(seat);
+                const dd = document.createElement('dd');
+                dd.textContent = `${game.scores[seat]}組`;
+                resultList.append(dt, dd);
+            }
+            resultBest.hidden = true;
+            again.textContent = 'もう一度';
+            if (!result.open) result.showModal();
+        };
+        this.cancelResult = Motion.afterIdle(show, 600);
+    }
+
+    updateDuelBar() {
+        const bar = $('duel-bar');
+        bar.hidden = !this.isDuel || !this.game;
+        if (bar.hidden) return;
+        const game = this.game;
+        for (const seat of [0, 1]) {
+            const el = $(`duel-player-${seat}`);
+            el.textContent = `${this.duelName(seat)} ${game.scores[seat]}組`;
+            el.classList.toggle('turn', !game.over && turnOf(game) === seat);
+        }
     }
 
     setLocked(locked) {
@@ -322,6 +540,7 @@ export default class UI {
     }
 
     begin(session, commands, fresh) {
+        clearTimeout(this.cpuTimer);
         const setup = { seed: session.seed, layout: session.layout, maxShuffles: session.maxShuffles };
         let game;
         try {
@@ -362,6 +581,7 @@ export default class UI {
         this.closeDialogs();
         this.cancelResult?.();
         this.stopTimer();
+        clearTimeout(this.cpuTimer);
         this.autoToken++;
         this.setLocked(false);
         this.race = race;
@@ -395,6 +615,7 @@ export default class UI {
     endOnline() {
         this.race = null;
         this.autoToken++;
+        clearTimeout(this.cpuTimer);
         this.stopTimer();
         this.hideTiles();
         this.showTitle();
@@ -444,6 +665,11 @@ export default class UI {
     persist() {
         const s = this.session;
         if (!s || !this.game || s.done || s.online) return;
+        if (s.mode === 'duel') {
+            const { seed, layout, first, commands } = this.game;
+            if (commands.length) saveResume('duel', { seed, layout, first, commands, foe: s.foe });
+            return;
+        }
         if (this.timerSince !== null) {
             s.elapsed = this.elapsedNow();
             this.timerSince = performance.now();
@@ -456,8 +682,12 @@ export default class UI {
     }
 
     updateInfo() {
+        this.updateDuelBar();
         this.els.pairs.textContent = String(this.game ? this.game.remaining / 2 : 0);
-        if (this.game && this.modeText) {
+        if (this.game && this.modeText && this.isDuel) {
+            const turn = this.game.over ? '対戦終了' : `${this.duelName(turnOf(this.game))}の番`;
+            this.els.modeLabel.textContent = `${this.modeText}・${turn}`;
+        } else if (this.game && this.modeText) {
             const open = this.game.won ? 0 : legalPairs(this.game).length;
             const stuck = !this.game.won && !open && shufflesLeft(this.game) <= 0;
             this.els.modeLabel.textContent = !stuck ? `${this.modeText}・取れる${open}組` : this.isOnline ? '行き詰まり' : '行き詰まり：元に戻せます';
@@ -477,6 +707,11 @@ export default class UI {
         // オンラインでは、元に戻す・ヒントを出さない
         this.els.undo.hidden = this.isOnline;
         this.els.hint.hidden = this.isOnline;
+        this.els.shuffle.hidden = this.isDuel;
+        if (this.isDuel && game) {
+            this.els.undo.disabled = !game.commands.length || this.session.online;
+            this.els.hint.disabled = !this.myTurn();
+        }
     }
 
     // ---- 操作 ----
@@ -484,6 +719,13 @@ export default class UI {
     play(command, { quiet = false } = {}) {
         const game = this.game;
         if (!game || game.won) return false;
+        if (this.isDuel) {
+            if (!this.myTurn()) return false;
+            if (!this.session.online) return this.takeDuel(command);
+            this.session.net.send(command);
+            this.setSelected(null);
+            return true;
+        }
         if (this.isOnline && !this.race?.canPlay()) return false;
         const result = applyCommand(game, command);
         if (!result.ok) return false;
@@ -522,7 +764,7 @@ export default class UI {
     // つなげられるペアがなくなっていたら、並べ替える（回数が残っていれば自動で）
     checkStuck() {
         const game = this.game;
-        if (!game || game.won || legalPairs(game).length) return;
+        if (!game || game.won || this.isDuel || legalPairs(game).length) return;
         if (shufflesLeft(game) > 0) {
             const token = ++this.autoToken;
             const left = shufflesLeft(game) - 1;
@@ -546,6 +788,7 @@ export default class UI {
     }
 
     undoMove() {
+        if (this.isDuel) return this.undoDuel();
         if (!this.game || this.game.won || this.locked || this.isOnline) return;
         const before = undo(this.game);
         if (!before) return;
@@ -565,6 +808,7 @@ export default class UI {
         this.cancelResult?.();
         this.closeDialogs();
         this.stopTimer();
+        if (s.mode === 'duel') return this.startDuel({ seed: s.seed, layout: s.layout, foe: s.foe });
         if (s.done) {
             // 上がったあとのやり直しは、記録に入れない新しい回として始める
             this.begin({ ...s, started: Date.now(), elapsed: 0, hints: 0, recorded: true, moved: false }, [], true);
@@ -591,7 +835,7 @@ export default class UI {
     onTileClick(cell) {
         const game = this.game;
         if (!game || game.won || this.locked || !(game.tiles[cell] >= 0)) return;
-        if (this.isOnline && !this.race?.canPlay()) return;
+        if (this.isDuel ? !this.myTurn() : this.isOnline && !this.race?.canPlay()) return;
         this.clearHint();
         if (!isFree(geometry(game.layout), game.tiles, cell)) {
             this.shake([cell]);
@@ -629,6 +873,17 @@ export default class UI {
         const game = this.game;
         if (!game || game.won || this.locked || this.isOnline) return;
         this.clearHint();
+        if (this.isDuel) {
+            if (!this.myTurn()) return;
+            const move = chooseTake(game, 'strong');
+            this.setSelected(null);
+            [move.a, move.b].forEach(cell => {
+                this.tileEls[cell].classList.add('recommended');
+                this.hinted.push(this.tileEls[cell]);
+            });
+            music.play('select');
+            return this.toast(`おすすめは${KIND_NAMES[game.tiles[move.a]]}の組です`);
+        }
         this.setLocked(true);
         this.toast('調べています…', 6000);
         await wait(20);
@@ -702,6 +957,11 @@ export default class UI {
 
     // 結果の窓の主のボタン
     playAgain() {
+        if (this.isDuel) {
+            this.closeDialogs();
+            if (this.session.online) return this.onlineRematch?.();
+            return this.startDuel({ layout: this.session.layout, foe: this.session.foe });
+        }
         if (!this.freeSave()) return this.resultDaily ? this.startFree() : startSame(this);
         this.closeDialogs();
         this.cancelResult?.();
@@ -716,7 +976,9 @@ export default class UI {
         this.disarm();
         const s = this.session;
         const lines = [];
-        if (this.game && s) {
+        if (this.game && s?.mode === 'duel') {
+            for (const command of this.game.commands) lines.push(`${this.duelName(command.seat)}：${KIND_NAMES[command.kind]}を取った`);
+        } else if (this.game && s) {
             const sim = createGame({ seed: s.seed, layout: s.layout, maxShuffles: s.maxShuffles });
             for (const command of this.game.commands) {
                 lines.push(commandText(sim, command));
@@ -755,10 +1017,15 @@ export default class UI {
             music.play('select');
             this.refreshTitle();
         });
+        choose($('play-seg'), value => { this.settings.play = value === 'duel' ? 'duel' : 'solo'; });
+        choose($('foe-seg'), value => { this.settings.foe = normalizeFoe(value); });
         choose(els.layoutSeg, value => { this.settings.layout = normalizeLayout(value); });
         choose(els.shuffleSeg, value => { this.settings.shuffles = normalizeShuffles(Number(value)); });
-        els.start.addEventListener('click', event => this.confirmTwice(els.start, event, this.hasUnfinished(), 'やめて新しく？', () => this.startFree()));
-        els.resume.addEventListener('click', () => this.resumeFree());
+        els.start.addEventListener('click', event => {
+            if (this.settings.play === 'duel') return this.confirmTwice(els.start, event, this.duelSave() !== null, 'やめて新しく？', () => this.startDuel());
+            this.confirmTwice(els.start, event, this.hasUnfinished(), 'やめて新しく？', () => this.startFree());
+        });
+        els.resume.addEventListener('click', () => (this.settings.play === 'duel' ? this.resumeDuel() : this.resumeFree()));
         els.daily.addEventListener('click', () => this.startDaily());
         $('home').addEventListener('click', () => (this.isOnline && this.onlineLeave ? this.onlineLeave() : this.showTitle()));
         $('open-help-title').addEventListener('click', () => els.help.showModal());
@@ -787,10 +1054,14 @@ export default class UI {
             const losing = Boolean(this.session && !this.session.done && this.game?.commands.length);
             this.confirmTwice(els.restart, event, losing, '最初からやり直す？', () => this.restart());
         });
-        els.newGame.addEventListener('click', event => this.confirmTwice(els.newGame, event, this.hasUnfinished(), 'やめて新しく？', () => {
-            if (this.session?.mode === 'daily') this.persist();
-            this.startFree();
-        }));
+        els.newGame.addEventListener('click', event => {
+            const duel = this.isDuel;
+            this.confirmTwice(els.newGame, event, duel ? Boolean(this.game.commands.length && !this.game.over) : this.hasUnfinished(), 'やめて新しく？', () => {
+                if (duel) return this.startDuel({ layout: this.session.layout, foe: this.session.foe });
+                if (this.session?.mode === 'daily') this.persist();
+                this.startFree();
+            });
+        });
         els.again.addEventListener('click', () => this.playAgain());
         // 要望の窓は pwa.js が押されたときに作るので、作られたあとで調べる
         document.querySelectorAll('a.feedback-link').forEach(link => link.addEventListener('click', () => setTimeout(() => this.pauseForFeedback(), 0)));
@@ -798,6 +1069,7 @@ export default class UI {
         document.querySelectorAll('dialog').forEach(dialog => dialog.addEventListener('close', () => this.disarm()));
         $('result-home').addEventListener('click', () => {
             this.closeDialogs();
+            if (this.isDuel && this.session.online) return this.onlineHome?.();
             this.showTitle();
         });
 

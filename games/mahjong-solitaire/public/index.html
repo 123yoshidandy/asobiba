@@ -32,6 +32,20 @@
             <h1 data-title-size="l" class="logo">麻雀ソリティア</h1>
             <p class="subtitle">牌を2枚ずつ取って消すパズル</p>
             <div class="setup">
+                <div class="row"><span class="row-label" id="play-label">形</span>
+                    <div class="seg" id="play-seg" role="radiogroup" aria-labelledby="play-label">
+                        <button type="button" role="radio" aria-checked="true" data-value="solo">ひとりで</button>
+                        <button type="button" role="radio" aria-checked="false" data-value="duel">交互に取る</button>
+                    </div>
+                </div>
+                <div class="row stack" id="foe-row" hidden><span class="row-label" id="foe-label">相手</span>
+                    <div class="seg" id="foe-seg" role="radiogroup" aria-labelledby="foe-label">
+                        <button type="button" role="radio" aria-checked="false" data-value="human">2人で</button>
+                        <button type="button" role="radio" aria-checked="false" data-value="easy">やさしい</button>
+                        <button type="button" role="radio" aria-checked="true" data-value="normal">ふつう</button>
+                        <button type="button" role="radio" aria-checked="false" data-value="strong">つよい</button>
+                    </div>
+                </div>
                 <div class="row stack"><span class="row-label" id="layout-label">盤の形</span>
                     <div class="seg" id="layout-seg" role="radiogroup" aria-labelledby="layout-label">
                         <button type="button" role="radio" aria-checked="true" data-value="turtle">タートル</button>
@@ -40,7 +54,7 @@
                     </div>
                 </div>
                 <p id="layout-note" class="field-note"></p>
-                <div class="row"><span class="row-label" id="shuffle-label">並べ替え</span>
+                <div class="row" id="shuffle-row"><span class="row-label" id="shuffle-label">並べ替え</span>
                     <div class="seg" id="shuffle-seg" role="radiogroup" aria-labelledby="shuffle-label">
                         <button type="button" role="radio" aria-checked="false" data-value="0">0回</button>
                         <button type="button" role="radio" aria-checked="false" data-value="1">1回</button>
@@ -70,6 +84,7 @@
                 <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg></button>
                 <a class="icon-btn feedback-link" href="../feedback/?game=mahjong-solitaire" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
             </div>
+            <div id="duel-bar" class="duel-bar" hidden><span id="duel-player-0"></span><span id="duel-player-1"></span></div>
             <div class="board-wrap">
                 <!-- オンラインの残り時間と、全員の進み（solo-race-kit の RaceHud が中に作る） -->
                 <div id="race-hud" class="race-hud"></div>
@@ -137,6 +152,8 @@
             <p><strong>拡大</strong>のボタンで、盤を大きくできます。大きくしたときは、指でなぞって盤を動かします。</p>
             <div data-pic="zoom"></div>
             <p><strong>元に戻す</strong>は何手でも戻せます。<strong>ヒント</strong>は、消し切れる手順を探して、次に取る2枚を光らせます。消し切れなくなっていたら、何手戻せばよいかを伝えます。</p>
+            <h3>交互に取る対戦</h3>
+            <p>1つの山から、2人が<strong>交互に1組</strong>ずつ取ります。取ったあと、<strong>同じ絵柄の残り2枚</strong>もすぐ取れるなら、続けてもう1回です。並べ替えはなく、取れる組がなくなったら終わりで、取った組が多い方の勝ち（同じ数なら、最後に取った人の勝ち）。相手は CPU（3段階）か同じ端末の人で、オンラインは部屋の「対戦の形」で選びます（2人。並べ替えと時間の設定は使いません）。今日の問題とは併せられません。次に相手が取れる牌を開けないように選びましょう。</p>
             <h3>オンライン</h3>
             <p>「オンラインで遊ぶ」では、2〜4人（CPU も入れられます）が<strong>同じ盤</strong>で同時に遊び、<strong>全部消して上がった順</strong>に並びます。上がれなかった人（取れるペアも並べ替えもなくなった人も）は、制限時間の終わりに消した牌が多い順です。盤の形・並べ替えの回数・時間は、ロビーで決めます。画面の上に、残り時間と全員の進みが出ます。ヒント・元に戻す・やり直しは使えません。</p>
         </div>

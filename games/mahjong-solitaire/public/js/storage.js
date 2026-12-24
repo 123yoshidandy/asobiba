@@ -3,7 +3,9 @@
  *   mahjong-solitaire.save      ふつうのゲームの途中経過（シード・盤の形・並べ替えの回数・操作の列・経過時間）
  *   mahjong-solitaire.daily     今日の問題の進み具合（daily.js）
  *   mahjong-solitaire.stats     記録（stats.js）
- *   mahjong-solitaire.settings  盤の形・並べ替えの回数
+ *   mahjong-solitaire.duel      交互に取る対戦の途中経過（シード・盤の形・相手・操作の列）
+ *   mahjong-solitaire.duelStats CPU との対戦の勝ち数
+ *   mahjong-solitaire.settings  盤の形・並べ替えの回数・遊ぶ形・相手
  *   mahjong-solitaire.sound     音の ON/OFF（music.js）
  */
 
