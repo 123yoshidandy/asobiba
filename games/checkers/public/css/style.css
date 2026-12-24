@@ -289,3 +289,11 @@ dialog h2:focus-visible { outline: none; }
 #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { order: -1; box-sizing: border-box; flex: 0 0 auto; align-self: center; justify-self: center; grid-column: 1 / -1; width: 328px; max-width: 100%; min-height: 44px; }
 #screen-title :has(> :is(#resume, #resume-button, #continue):is(.primary, .btn-primary):not([hidden], .hidden)) > :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn, #start-round) { flex: 1 1 auto; align-self: auto; justify-self: stretch; grid-column: auto; width: auto; }
 @media (max-height: 500px) { #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { width: 200px; } }
+
+/* 狭い画面で、キングの数と名前の両方があるときは、2段に重ねて名前を残す */
+@media (max-width: 500px) {
+    .player:has(.kings):has(.name) { display: grid; grid-template-columns: auto auto minmax(0, auto); grid-template-rows: auto auto; align-content: center; justify-content: center; column-gap: 5px; padding: 0 6px; line-height: 1.25; }
+    .player:has(.kings):has(.name) :is(.stone, .count) { grid-row: 1 / span 2; align-self: center; }
+    .player:has(.kings):has(.name) .kings { grid-column: 3; grid-row: 1; }
+    .player:has(.kings):has(.name) .name { grid-column: 3; grid-row: 2; }
+}
