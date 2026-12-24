@@ -82,6 +82,8 @@ export function renderActions({ view, sel, hint, covered }) {
     const picked = view.words.find(w => w.id === sel.word);
     const typed = view.freeText ? cleanText(sel.text) : null;
     if (typed) return `<button type="button" class="btn primary" ${json({ type: 'clue', text: typed })}>「${esc(typed)}」と言う</button>`;
+    // 書いたのに決められないときは、理由を出す
+    if (view.freeText && sel.text?.trim()) return `<span class="act-label">数字は使えません（${MAX_TEXT}文字まで）</span>`;
     if (!picked) return '<span class="act-label">言葉を選んでください</span>';
     return `<button type="button" class="btn primary" ${json({ type: 'clue', word: picked.id })}>「${esc(picked.text)}」と言う</button>`;
 }
