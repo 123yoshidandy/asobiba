@@ -5,6 +5,7 @@
  *   （サーバーや CPU が決めた結果と同じ物理。最後はサーバーの結果に合わせる）。再生は固定の時間刻み（DT）で、描画の速さに依存しない
  * - 上に得点表（#score）。下に、強さのゲージ・位置と角度とひねりのスライダー・投げるボタン（#controls）
  * - 投げる：「投げる」を押し続けるとゲージが伸び縮みし、はなした強さで投げる。レーンを下から上へ指ではじいても投げられる
+ *   （横向きや、ゆっくりの動きでは投げない）。「投げる」は Enter とスペースでも同じように押せる
  */
 
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
@@ -67,6 +68,21 @@ const saveBest = (score) => {
         localStorage.setItem(BEST_KEY, String(score));
     } catch { /* 保存できない環境でも遊べるようにする */ }
 };
+
+export const SWIPE_HINT = '速く上へはじくと投げます';
+
+// レーンをなぞった動き（横 dx・上向き dy は px、時間 dt は ms）の読み方
+// null：触れただけ（何もしない）／ { throws: false }：投げない（知らせる）／ { throws: true, power, angle }：投げる
+export function readSwipe(dx, dy, dt) {
+    if (dy < 40) return Math.abs(dx) < 40 ? null : { throws: false };
+    const speed = dy / dt - 0.35; // 0 以下は、強さの下限に届かない
+    if (dt > 1200 || Math.abs(dx) > dy || speed <= 0) return { throws: false };
+    return {
+        throws: true,
+        power: clamp(speed / 1.6, 0, 1),
+        angle: clamp(Math.atan2(dx, dy) * (ANGLE_RANGE / 0.5), -ANGLE_RANGE, ANGLE_RANGE)
+    };
+}
 
 // 0 → 1 → 0 のゲージ（秒 t）
 const triangle = (t) => { const u = (t / GAUGE_SECONDS) % 2; return u <= 1 ? u : 2 - u; };
@@ -222,17 +238,33 @@ export default class UI {
             }
             this.throwBall(power);
         };
+        // key は、キーボードで押し始めたときのキー（指やマウスなら null）。はなすのは、押し始めたほうだけ
+        const press = (key) => {
+            this.holding = { start: performance.now(), key };
+            button.classList.add('holding');
+            music.play('select');
+            this.invalidate();
+        };
         button.addEventListener('pointerdown', e => {
             if (!this.canThrow) return;
             e.preventDefault();
             button.setPointerCapture?.(e.pointerId);
-            this.holding = { start: performance.now() };
-            button.classList.add('holding');
-            music.play('select');
-            this.invalidate();
+            press(null);
         });
-        button.addEventListener('pointerup', () => release(true));
-        button.addEventListener('pointercancel', () => release(false));
+        button.addEventListener('pointerup', () => { if (!this.holding?.key) release(true); });
+        button.addEventListener('pointercancel', () => { if (!this.holding?.key) release(false); });
+        button.addEventListener('keydown', e => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            if (e.repeat || !this.canThrow || (this.holding && !this.holding.key)) return;
+            press(e.key);
+        });
+        button.addEventListener('keyup', e => {
+            if (e.key !== this.holding?.key) return;
+            e.preventDefault();
+            release(true);
+        });
+        button.addEventListener('blur', () => { if (this.holding?.key) release(false); });
         // レーンを下から上へはじいて投げる（速さが強さ、向きが角度）。投げ終わりの再生の間にさわると、早送り
         const lane = this.canvas;
         let swipe = null;
@@ -252,12 +284,15 @@ export default class UI {
             const dx = e.clientX - start.x;
             const dy = start.y - e.clientY;
             const dt = Math.max(1, performance.now() - start.t);
-            if (dy < 40 || dt > 1200 || !this.canThrow) return;
-            const power = clamp((dy / dt - 0.35) / 1.6, 0, 1);
-            const angle = clamp(Math.atan2(dx, dy) * (ANGLE_RANGE / 0.5), -ANGLE_RANGE, ANGLE_RANGE);
-            this.aimState.angle = angle;
+            const read = readSwipe(dx, dy, dt);
+            if (!read || !this.canThrow) return;
+            if (!read.throws) {
+                this.toast(SWIPE_HINT);
+                return;
+            }
+            this.aimState.angle = read.angle;
             this.syncSliders();
-            this.throwBall(power);
+            this.throwBall(read.power);
         });
         lane.addEventListener('pointercancel', () => { swipe = null; });
     }
@@ -387,6 +422,7 @@ export default class UI {
         const view = controller.getView();
         this.view = null;
         this.resultShown = view.over;
+        this.newBest = false; // この対局で、ひとりのベストを更新したか
         this.lastSeq = view.eventSeq;
         this.hint = null;
         this.log = [];
@@ -713,7 +749,10 @@ export default class UI {
         if (!controller || controller.isOnline) return;
         if (controller.game.players.length === 1) {
             const total = v.players[0].total;
-            if (total > loadBest()) saveBest(total);
+            const best = loadBest();
+            // 同点は更新にしない（まだ記録がないときは、更新にする）。保存すると比べられなくなるので、覚えておく
+            if (total > best || !best) this.newBest = true;
+            if (total > best) saveBest(total);
         }
         if (controller.game.players.filter(p => !p.isCPU).length !== 1) return;
         if (this.recordedSeed === controller.game.options.seed) return;
@@ -778,7 +817,7 @@ export default class UI {
         $('result-title').textContent = solo ? `${mine}点` : draw && v.winners.length === v.players.length ? '引き分け' : won ? (draw ? '同点で1位' : 'あなたの勝ち') : `${v.winners.map(s => this.nameOf(s)).join('・')}の勝ち`;
         $('result-score').innerHTML = `<div class="score" role="table" aria-label="結果の得点表">${scoreTableHtml(v.players, { seat: v.seat, winners: v.winners, nameOf: (p, id) => this.nameOf(id) })}</div>`;
         const ranking = v.players.map((p, id) => `${this.nameOf(id)} ${p.total}点`).join('・');
-        $('result-detail').textContent = solo ? (mine >= loadBest() ? 'ベスト更新！' : `ベスト ${loadBest()}点`) : `${ranking}${draw ? '（同点）' : ''}`;
+        $('result-detail').textContent = solo ? (this.newBest ? 'ベスト更新！' : `ベスト ${loadBest()}点`) : `${ranking}${draw ? '（同点）' : ''}`;
         $('result').showModal();
         this.showEndButtons(true);
     }
