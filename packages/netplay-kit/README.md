@@ -57,7 +57,7 @@ export default {
     maxNameLength: 12,
     roomTtlSeconds: 172800,   // 部屋は最後の操作からこの秒数で消える（既定 2日）
     maxCpuSteps: 1000,        // CPU が止まらなくなったときの安全装置
-    leaveEffect: 'cpu',       // 対戦中に抜けた席の扱い（画面の確認・通知の文に使う）：'cpu'（CPU が引き継ぐ）/ 'forfeit'（抜けた人の負け）/ 'stop'（引き継がずに抜ける）/ 'resign'（自分で出たら負け、切断した席を替えたら CPU）。設定で変わるなら (settings) => 扱い の関数。省略すると onPlayerGone があれば 'cpu'、なければ 'stop'
+    leaveEffect: 'cpu',       // 対戦中に抜けた席の扱い（画面の確認・通知の文に使う）：'cpu'（CPU が引き継ぐ）/ 'forfeit'（抜けた人の負け）/ 'stop'（引き継がずに抜ける）/ 'resign'（自分で出たら負け、切断した席を替えたら CPU）/ 'lose'（'resign' と同じ扱いを、部屋の側だけで付ける。「退出で決着」の節）。設定で変わるなら (settings) => 扱い の関数。省略すると onPlayerGone があれば 'cpu'、なければ 'stop'
     disconnectGraceMs: 30000, // 対戦中に切断した席を、残った人が CPU に替えられるようになるまでの時間（ミリ秒。Infinity で替えられなくする。「切断した席」の節を参照）
     maxSpectators: 0,         // 観戦者の上限（つながっている人の数。既定 0 で観戦なし）。「観戦」の節を参照
     maxMessageLength: 8192,   // 端末から受け付けるメッセージの大きさの上限（JSON の文字数）
@@ -237,7 +237,7 @@ export default {
 | type | 内容 |
 | --- | --- |
 | `joined` | `{ roomCode, seat, token, playerId, spectator? }` 部屋に入った（再接続の情報として保存する）。観戦者は `seat: null`・`spectator: true` |
-| `lobby` | `{ roomCode, game, status, public, matchId, hostSeat, rematch, minHumans, settings, players, spectators, seat, spectator?, disconnectGraceMs, takeoverable, leaveEffect }` 部屋の状態。対戦中も、参加者・観戦者が変わるたびに届く。`seat` は受け取る人の今の席（観戦者は `null` で、`spectator: true`） |
+| `lobby` | `{ roomCode, game, status, public, matchId, hostSeat, rematch, minHumans, settings, players, spectators, seat, spectator?, disconnectGraceMs, takeoverable, leaveEffect, forfeit? }` 部屋の状態。`forfeit`（`{ seat }`）は、退出で決着した対戦の、出た人の席（ほかは項目なし。1.34.0）。対戦中も、参加者・観戦者が変わるたびに届く。`seat` は受け取る人の今の席（観戦者は `null` で、`spectator: true`） |
 | `state` | `{ matchId, since, history?, view, cpu? }` 自分のビュー（観戦者には `spectatorView` のビュー）。`since` はビューを作った mark（なければ null）。`history` は、ビューの `logs`・`events` のうち定義が since で切っている（新しい分だけを運ぶ）配列の名前（1.11.0） |
 | `rooms` | `{ spectate, rooms: [{ roomCode, hostName, players, maxPlayers, settings, createdAt, spectators?, maxSpectators? }] }` 入れる公開の部屋の一覧（`listRooms` の返事）。観戦の一覧には `spectators`・`maxSpectators` が付く |
 | `error` | `{ message, code }`（`room_not_found`・`not_member`・`room_full`・`already_started`・`not_host`・`not_enough_players`・`need_humans`・`cannot_start`・`rejected`・`busy`・`invalid`・`spectator`・`spectate_unavailable`・`spectators_full`・`takeover_invalid`・`takeover_connected`・`takeover_too_early`・`takeover_done`・`already_in_room`・`seat_taken`・`create_limit`・`unknown_game`・`player_count_mismatch`・`internal`） |
@@ -292,6 +292,16 @@ export default {
 - `cpuLevel`：文字列、または `(game, seat, settings) => 文字列`（`settings` は部屋の今の設定）。指定すると `players[seat].cpuLevel` に入れる（省略すると触らない）
 - `onLeave`：`(game, seat) => boolean`。自分で部屋を出たとき（`takeover` でないとき）だけ呼ばれる。投了などで終局させて `true` を返すと、CPU は引き継がない。`false` なら CPU が引き継ぐ。定義に `leaveEffect: 'resign'` も書く（将棋・チェス・囲碁・五目並べ）
 - 記録（`persist`・setup）にも CPU を写すなど、引き継ぎに別の処理が要るゲーム、代行（`proxy`）で続けるゲームは、これまでどおり `onPlayerGone` を自分で書く
+
+### 退出で決着（leaveEffect: 'lose'。1.34.0）
+
+投了の操作がない2人専用の対戦で、自分で部屋を出た人を負け、残った人を勝ちにする。定義に `leaveEffect: 'lose'` を書くだけで、ゲームのルールは変えなくてよい。
+
+- 対戦中に自分で部屋を出る（別の部屋に移る場合も）と、`onPlayerGone` を呼ばずに `status` を `'ended'` にし、部屋に `forfeit: { seat, matchId }` を残す。ゲームの状態は変えないので、`carryOver` も呼ばず、`state` も送り直さない（ゲームの画面は、対戦中の局面のまま）。ゲームが終わっていれば（`isOver`）、何もしない
+- 切断と、切断した席の `takeoverSeat` は、`'resign'` と同じく CPU の引き継ぎ（`onPlayerGone` は書いておく）
+- `forfeit` は、次の対戦の開始・ロビーに戻る・ゲームの変更で消える
+- 記録は、定義の `result` を見ずに、出た席を負け・ほかの席を勝ちにする
+- 画面：NetplayLobby が、盤面の上に「〇〇さんが部屋を出たので、あなたの勝ちです」（観戦者には勝った人の名前）の窓を出す。［もう一度］（観戦者には出さない）・［盤を見る］・［部屋を出る］。閉じたら同じ対戦では出し直さない（読み込み直して戻ったときは出る）
 
 ### CPU の強さの設定（levelSettings）
 
@@ -603,3 +613,4 @@ expect(server.store.writes).toBe(...);              // 保存・読み込みの�
 - 1.31.0：画面：返事を待つ間に「やめる」と、あとから入口が開いたり部屋を作ったりするのを直した／前の部屋の参加情報があれば、`open()` で先に戻るのを試し、入口の「戻る」で退出しない／返事のない接続を ping で見つけて捨てる／つなぎ直しの `join` の時間切れと送り直し、`roomLost`／切断中に送るたびに接続しない（`net.isReady()`）／切断中の退出が、次の部屋の参加情報を消さない／部屋を作る返事の時間切れ（`createAndEnter`）／ホストのロビーで、切断から `disconnectGraceMs` がたった人にも「外す」を出す。ゲームへの同期が要る
 - 1.32.0：画面：切断した席の通知を［待つ］で閉じても、切れたままなら60秒後に出し直す
 - 1.33.0：`cpuTakesOver` の `onLeave` と、`leaveEffect: 'resign'`（自分で部屋を出たら負け。切断した席を替えたときは CPU が引き継ぐ）。`leaveEffect` は、部屋の設定を受け取る関数でも書ける。ゲームへの同期が要る
+- 1.34.0：`leaveEffect: 'lose'`（投了のないゲームで、自分で部屋を出たら部屋の側で負けにする。「退出で決着」の節）。サーバー：`room.forfeit`、`lobby` に `forfeit`（足しただけ）、記録は出た席が負け。画面：残った人に決着の窓を出し、退出の確認の文を足した。ゲームへの同期が要る

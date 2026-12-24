@@ -641,3 +641,16 @@ describe('実在しないゲームの名前（#251）', () => {
         expect(JSON.parse(response.body).games).toEqual(['azul', 'old-game']);
     });
 });
+
+describe('退出で決着した対戦の記録（leaveEffect: lose。1.34.0）', () => {
+    it('定義の result を見ずに、出た人に負け・残った人に勝ちが付く', async () => {
+        const stats = new MemoryStatsStore();
+        const game = { ...quickGame, leaveEffect: 'lose', result: () => { throw new Error('決着していないゲームの結果は読まない'); } };
+        const server = createTestServer(game, { onMatchEnd: createMatchRecorder({ gameName: 'quick', definition: game, store: stats }) });
+        const [a, b] = await server.createRoom(['あお', 'みどり']);
+        await a.send('start');
+        await b.send('leave');
+        expect((await stats.get('あお')).games.quick).toMatchObject({ online: { plays: 1, wins: 1 }, vs: [{ name: 'みどり', wins: 1 }] });
+        expect((await stats.get('みどり')).games.quick).toMatchObject({ online: { plays: 1, losses: 1 }, vs: [{ name: 'あお', losses: 1 }] });
+    });
+});

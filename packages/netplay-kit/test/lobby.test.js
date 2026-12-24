@@ -1054,3 +1054,100 @@ describe('NetplayLobby：切断した席の通知の［待つ］', () => {
         }
     });
 });
+
+describe('NetplayLobby：相手が部屋を出て決着した窓（leaveEffect: lose。1.34.0）', () => {
+    let dom;
+    afterEach(() => {
+        dom?.restore();
+        dom = null;
+    });
+
+    // 画面だけを試す（つなぎ先は作らない）
+    const setup = (extra = {}) => {
+        dom = installFakeDom();
+        const lobby = new NetplayLobby({ title: 'はやとき', game: 'race', serverUrl: 'ws://localhost:1' });
+        lobby.mount();
+        const left = [];
+        const room = {
+            type: 'lobby', status: 'ended', seat: 0, hostSeat: 0, matchId: 1, forfeit: { seat: 1 }, settings: {},
+            players: [
+                { seat: 0, name: 'あお', isCPU: false, connected: true, left: false },
+                { seat: 1, name: '<みどり>', isCPU: false, connected: false, left: true }
+            ], ...extra
+        };
+        const net = { isOpen: () => true, serverNow: () => 0, isInRoom: () => true, leave: () => left.push('leave'), close() {} };
+        lobby.controller = { view: {}, lobby: room, net, settle() {} };
+        lobby.matchId = 1;
+        lobby.mode = 'playing';
+        const click = (act) => lobby.root.querySelector(`[data-panel="forfeit"] [data-act="${act}"]`).click();
+        const shown = () => !lobby.root.hidden && lobby.mode === 'forfeit';
+        return { lobby, room, left, click, shown };
+    };
+
+    it('残った人には「あなたの勝ち」と3つのボタンを出す（名前は文字として入れる）', () => {
+        const { lobby, room, shown } = setup();
+        lobby.onLobby(room);
+        expect(shown()).toBe(true);
+        const text = visibleText(lobby.root.querySelector('.np-card'));
+        expect(text).toContain('<みどり>さんが部屋を出たので、あなたの勝ちです');
+        for (const label of ['もう一度', '部屋を出る', '盤を見る']) expect(text).toContain(label);
+        lobby.close();
+    });
+
+    it('観戦者には勝った人の名前を出し、「もう一度」は出さない', () => {
+        const { lobby, room } = setup({ seat: null, spectator: true });
+        lobby.onLobby(room);
+        const text = visibleText(lobby.root.querySelector('.np-card'));
+        expect(text).toContain('<みどり>さんが部屋を出たので、あおさんの勝ちです');
+        expect(text).not.toContain('もう一度');
+        lobby.close();
+    });
+
+    it('「盤を見る」で閉じたら、同じ対戦では出し直さない', () => {
+        const { lobby, room, click, shown } = setup();
+        lobby.onLobby(room);
+        click('back-to-game');
+        expect(lobby.root.hidden).toBe(true);
+        lobby.onLobby(room);
+        expect(shown()).toBe(false);
+        expect(lobby.root.hidden).toBe(true);
+        lobby.close();
+    });
+
+    it('「もう一度」はロビーを出し、「部屋を出る」は退出する', () => {
+        const first = setup();
+        first.lobby.onLobby(first.room);
+        first.click('rematch');
+        expect(first.lobby.mode).toBe('lobby');
+        first.lobby.onLobby(first.room);
+        expect(first.lobby.mode).toBe('lobby');
+        first.lobby.close();
+        dom.restore();
+        const second = setup();
+        second.lobby.onLobby(second.room);
+        second.click('leave');
+        expect(second.left).toEqual(['leave']);
+        expect(second.lobby.mode).toBe('closed');
+    });
+
+    it('戻ってきたとき（lobby が state より先）は、盤面を作ってから出す', () => {
+        const { lobby, room, shown } = setup();
+        const view = lobby.controller.view;
+        lobby.controller.view = null;
+        lobby.matchId = null;
+        lobby.mode = 'wait';
+        lobby.onLobby(room);
+        expect(shown()).toBe(false);
+        lobby.controller.view = view;
+        lobby.onState();
+        expect(shown()).toBe(true);
+        lobby.close();
+    });
+
+    it('退出の確認の文は「あなたの負け」', () => {
+        const { lobby } = setup({ status: 'playing', forfeit: undefined, leaveEffect: 'lose' });
+        lobby.confirmLeave();
+        expect(lobby.ref('leave-note').textContent).toContain('あなたの負け');
+        lobby.close();
+    });
+});
