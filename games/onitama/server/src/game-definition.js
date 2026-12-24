@@ -3,7 +3,7 @@
  * server/src/handler.js（AWS）と、web-games の npm run dev:online（手元のテスト用サーバー）が、この定義を使う
  *
  * 部屋には参加者・シード・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
- * オニタマに隠す情報はない（盤・両者の手札・脇のカードは公開）。ビューから除くのは、シードと局面を数える記録だけ
+ * ロビーで「相手の札」を「隠す」にすると、相手の伏せた札はビューに入れない（game-view.js）。ほかに除くのは、シードと局面を数える記録だけ
  */
 
 import Game, { PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
@@ -12,21 +12,29 @@ import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-playe
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
 import { withClockDefinition, FISCHER_PRESETS } from '../../public/js/clock-kit.js';
 
-const level = levelSettings(normalizeLevel);
+// ロビーの設定：相手の札を見せるか（'open'・'hidden'。前からある部屋は open）
+const cardsOf = (settings) => (settings?.cards === 'hidden' ? 'hidden' : 'open');
+const level = levelSettings(normalizeLevel, {
+    base: {
+        defaults: () => ({ cards: 'open' }),
+        validate: (patch, current) => ({ ...current, cards: ['open', 'hidden'].includes(patch?.cards) ? patch.cards : cardsOf(current) }),
+        forLobby: (settings) => ({ ...settings, cards: cardsOf(settings) })
+    }
+});
 
 const definition = {
     minPlayers: PLAYERS,
     maxPlayers: PLAYERS,
     allowCpu: true,
 
-    // ロビーで CPU の強さを選ぶ
+    // ロビーで CPU の強さと、相手の札を見せるかを選ぶ
     settings: level,
 
     // シードは、共通部品の乱数から作る（テストでは乱数を固定できる）
     // 部屋の CPU の強さは、ロビーで選ぶ
     create: ({ players, settings, random }) => new Game(
         level.players(players, settings),
-        { seed: Math.floor(random() * 2 ** 32) }
+        { seed: Math.floor(random() * 2 ** 32), ...(cardsOf(settings) === 'hidden' ? { hidden: true } : {}) }
     ),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
