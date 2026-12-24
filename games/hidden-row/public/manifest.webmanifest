@@ -1,0 +1,22 @@
+{
+    "name": "かくれ数列",
+    "short_name": "かくれ数列",
+    "description": "数の小さい順に伏せて並んだ相手の札を、推理して言い当てます。全部表になった人が負け。2〜4人で、CPU やオンラインの相手と遊べます",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "display_override": [
+        "fullscreen",
+        "standalone"
+    ],
+    "orientation": "any",
+    "background_color": "#17132e",
+    "theme_color": "#443a7a",
+    "icons": [
+        { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+        { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    ]
+}

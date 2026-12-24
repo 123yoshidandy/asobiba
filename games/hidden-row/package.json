@@ -1,0 +1,29 @@
+{
+  "name": "hidden-row",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "かくれ数列",
+    "genres": [
+      "ボードゲーム"
+    ],
+    "minutes": [
+      5,
+      15
+    ],
+    "weight": 2
+  },
+  "standards": {
+    "skip": {
+      "undo": "当たりはずれで相手の札の数が分かるので、戻すと有利になる"
+    }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}
