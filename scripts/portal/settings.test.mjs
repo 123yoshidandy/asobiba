@@ -23,7 +23,7 @@ test('欄を1つだけ隠すと、ほかの欄は残る。JSON は version 付�
     const settings = createSettings({ storage });
     const next = settings.set({ shelves: { frequent: false, similar: true } });
     assert.deepEqual(next.shelves, { resume: true, recent: true, frequent: false, similar: true });
-    assert.deepEqual(JSON.parse(storage.getItem(SETTINGS_KEY)), { version: 1, shelves: { resume: true, recent: true, frequent: false, similar: true }, rememberFilters: true });
+    assert.deepEqual(JSON.parse(storage.getItem(SETTINGS_KEY)), { version: 1, shelves: { resume: true, recent: true, frequent: false, similar: true }, rememberFilters: true, roomSound: false, roomNotify: false });
     assert.deepEqual(createSettings({ storage }).get().shelves, next.shelves);
 });
 
@@ -44,7 +44,7 @@ test('サウンドの初期値だけ変えても、欄の設定は消えない�
     const settings = createSettings({ storage: storageWith() });
     settings.set({ shelves: { recent: false } });
     settings.set({ soundDefault: 'off' });
-    assert.deepEqual(settings.get(), { shelves: { resume: true, recent: false, frequent: true, similar: true }, soundDefault: 'off', bgmVolume: 'medium', effectsVolume: 'medium', rememberFilters: true });
+    assert.deepEqual(settings.get(), { shelves: { resume: true, recent: false, frequent: true, similar: true }, soundDefault: 'off', bgmVolume: 'medium', effectsVolume: 'medium', rememberFilters: true, roomSound: false, roomNotify: false });
     // 以前あった「遊んだことのないゲーム」の保存値は、無視される
     settings.set({ shelves: { unplayed: false } });
     assert.deepEqual(settings.get().shelves, { resume: true, recent: false, frequent: true, similar: true });

@@ -10,11 +10,13 @@ export function roomHref(room, search = '') {
     return `${encodeURIComponent(room.game)}/?${params}`;
 }
 
-// 一覧の HTML。入口のページにないゲーム（names にない）と、形の違う部屋は出さない。出す部屋がなければ空
+// 出す部屋。入口のページにないゲーム（names にない）と、形の違う部屋は除く
+export const shownRooms = (rooms, names = {}) => (Array.isArray(rooms) ? rooms : [])
+    .filter((room) => names[room?.game] && /^\d+$/.test(String(room.roomCode ?? '')));
+
+// 一覧の HTML。出す部屋がなければ空
 export function roomsHtml(rooms, names = {}, search = '') {
-    const shown = (Array.isArray(rooms) ? rooms : [])
-        .filter((room) => names[room?.game] && /^\d+$/.test(String(room.roomCode ?? '')));
-    return shown.map((room) => `<li><a href="${escapeHtml(roomHref(room, search))}">`
+    return shownRooms(rooms, names).map((room) => `<li><a href="${escapeHtml(roomHref(room, search))}">`
         + `<span class="room-game">${escapeHtml(names[room.game])}</span>`
         + `<span class="room-host">${escapeHtml(room.hostName || 'だれか')} の部屋</span>`
         + `<span class="room-count">${Number(room.players) || 0}/${Number(room.maxPlayers) || '?'}人</span>`
