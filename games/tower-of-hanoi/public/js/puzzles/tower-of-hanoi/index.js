@@ -42,6 +42,7 @@ const towerOfHanoi = {
     controls: '動かす円盤のある杭を押して、移す先の杭を押します（円盤をなぞって、移す先の杭で離してもよい）。',
     controlsShort: '杭を押して、移す先の杭を押す',
     retry: true,
+    retryRecords: true, // 枚数が同じなら問題も同じなので、解き直しも手数の記録に数える
     answerNote: 'どの問題も必ず解けます。解き方は、何通りもあることがあります。',
     difficulties: Object.fromEntries(DIFFICULTY_IDS.map(id => [id, discsText(id)])),
     // CPU が1手（ヒント1つ分：円盤を1枚動かす）にかける秒数の目安（ふつうの強さ）
