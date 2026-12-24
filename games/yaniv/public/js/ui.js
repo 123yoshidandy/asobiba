@@ -21,10 +21,11 @@ import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, backHtml } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
-import { notifyBrokenSave } from './safe-storage.js';
+import { notifyBrokenSave, saveStartSettings, loadStartSettings } from './safe-storage.js';
 
 const GAME = 'yaniv';
 const SETTINGS_KEY = 'yaniv.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const CONFIRM_MS = 4000;        // 「やめて新しく？」が元に戻るまで
 const CONFIRM_GUARD_MS = 450;   // 続けざまの2回目の click を無視する間
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5', 'CPU6'];
@@ -40,9 +41,9 @@ const normalizeSort = (mode) => (Object.hasOwn(SORT_MODES, mode) ? mode : 'rank'
 const normalizePlayers = (n) => (Number.isInteger(Number(n)) && Number(n) >= MIN_PLAYERS && Number(n) <= MAX_PLAYERS ? Number(n) : DEFAULT_PLAYERS);
 const withoutCards = (hand, cards) => hand.filter(c => !cards.includes(c));
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
         return { level: normalizeLevel(saved.level), target: normalizeTarget(saved.target), sort: normalizeSort(saved.sort), players: normalizePlayers(saved.players) };
     } catch {
         return { level: 'normal', target: normalizeTarget(), sort: 'rank', players: DEFAULT_PLAYERS };
@@ -160,10 +161,23 @@ export default class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, this.settings);
         const { target, level, players: count } = this.settings;
         const names = [...CPU_NAMES].slice(0, count - 1);
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...names.map(name => ({ name, isCPU: true }))];
         this.startGame({ players, options: { target }, level });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.newGame();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY), sort: chosen.sort };
+        try {
+            this.newGame();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     stopGame() {
@@ -236,7 +250,7 @@ export default class UI {
             else if (act === 'again') $('#again').click();
         });
         $('#again').addEventListener('click', () => {
-            if (!this.controller?.isOnline) return this.newGame();
+            if (!this.controller?.isOnline) return this.playAgain();
             $('#result').close();
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });

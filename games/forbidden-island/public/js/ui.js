@@ -14,7 +14,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 
 // オンラインのコントローラーを、画面が使うローカルの形（send(seat, command)・canControl(seat) など）に合わせる
 // オンラインでは自分の席だけを動かす。ヒントと待ったはない
@@ -46,6 +46,7 @@ const IMPORTANT_LOG = /沈んだ|水位上昇|手に入れた|逃げ/;
 const STEP_DELAY_MS = 900;   // 「引く」「浸水」を自動で進めるまでの間
 
 const SETTINGS_KEY = 'forbidden-island.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const LEVEL_KEYS = Object.keys(LEVELS);
 // ヒントが指す場面（手を打つと変わる）
@@ -61,9 +62,9 @@ export const ICONS = {
     undo: '<svg viewBox="0 0 24 24" class="line-icon"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>'
 };
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     try {
-        const s = loadJson(SETTINGS_KEY, {});
+        const s = loadJson(key, {});
         return {
             count: Number.isInteger(s.count) && s.count >= MIN_PLAYERS && s.count <= MAX_PLAYERS ? s.count : 2,
             level: Object.hasOwn(LEVELS, s.level) ? s.level : 'novice',
@@ -194,12 +195,25 @@ export default class UI {
     }
 
     start() {
+        saveStartSettings(START_KEY, this.settings);
         const { count, level, rise, mode } = this.settings;
         const players = Array.from({ length: count }, (_, i) => (mode === 'team'
             ? { name: i === 0 ? 'あなた' : CPU_NAMES[i - 1], isCPU: i > 0 }
             : { name: `${i + 1}P`, isCPU: false }));
         clearSavedGame();
         this.startWith({ players, options: { level, rise }, mode });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.start();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.start();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     startWith(setup) {
@@ -293,7 +307,7 @@ export default class UI {
             if (!this.guarded(event)) this.openHold();
         });
         $('end-result').addEventListener('click', () => this.openResult());
-        $('end-again').addEventListener('click', () => (this.controller?.isOnline ? this.online.rematch() : this.start())); // 結果のシートの「もう一度」と同じ
+        $('end-again').addEventListener('click', () => (this.controller?.isOnline ? this.online.rematch() : this.playAgain())); // 結果のシートの「もう一度」と同じ
         $('overlay').addEventListener('click', event => {
             if (event.target === $('overlay') && this.sheetKind !== 'discard') this.cancelSheet();
         });
@@ -836,7 +850,7 @@ export default class UI {
                 + `<p class="sheet-sub">${LEVELS[v.level].name}${v.rise ? `（水位アップ+${v.rise}）` : ''}・${v.players.length}人・${v.turnNo}手番目・水位${v.water}</p>`,
             items: [
                 // オンラインは、ロビーを出し、ホストの「もう一度」で再戦する
-                { label: 'もう一度', primary: true, run: () => (this.controller?.isOnline ? this.online.rematch() : this.start()) },
+                { label: 'もう一度', primary: true, run: () => (this.controller?.isOnline ? this.online.rematch() : this.playAgain()) },
                 { label: 'ホーム', center: true, id: 'result-home', run: () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()) },
                 { label: '盤面を見る', center: true, run: () => {} }
             ]

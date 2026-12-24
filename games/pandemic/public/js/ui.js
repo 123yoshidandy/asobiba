@@ -17,7 +17,7 @@ import * as Motion from './motion/motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 
 // オンラインのコントローラーを、画面が使うローカルの形（send(seat, command)・canControl(seat) など）に合わせる
 // オンラインでは自分の席だけを動かす。ヒント・任せる・自動で進める処理はない
@@ -49,6 +49,7 @@ const COMMAND_SOUND = {
 };
 
 const SETTINGS_KEY = 'pandemic.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const ROLE = Object.fromEntries(ROLES.map(r => [r.key, r]));
 // ヒントが指す場面（手を打つと変わる）
@@ -71,9 +72,9 @@ export const ICONS = {
     station: '<svg viewBox="0 0 24 24" class="line-icon"><path d="M4 20V10l8-6 8 6v10z"/></svg>'
 };
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     try {
-        const s = loadJson(SETTINGS_KEY, {});
+        const s = loadJson(key, {});
         return {
             count: Number.isInteger(s.count) && s.count >= MIN_PLAYERS && s.count <= MAX_PLAYERS ? s.count : 2,
             level: Object.hasOwn(LEVELS, s.level) ? s.level : 'intro',
@@ -214,12 +215,25 @@ export default class UI {
     }
 
     start() {
+        saveStartSettings(START_KEY, this.settings);
         const { count, level, events, mode } = this.settings;
         const players = Array.from({ length: count }, (_, i) => (mode === 'team'
             ? { name: i === 0 ? 'あなた' : CPU_NAMES[i - 1], isCPU: i > 0 }
             : { name: `${i + 1}P`, isCPU: false }));
         clearSavedGame();
         this.startWith({ players, options: { level, ...(events === 'random' ? { events } : {}) }, mode });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.start();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.start();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     startWith(setup) {
@@ -1039,7 +1053,7 @@ export default class UI {
             html: `<p class="sheet-text">${reasons[v.result.reason]}</p>${detail.map(d => `<p class="sheet-text">${d}</p>`).join('')}<p class="sheet-sub">${LEVELS[v.level].name}（伝染${v.epidemicsTotal}枚）${v.randomEvents ? '・ランダムイベント' : ''}・${v.players.length}人・${v.turnNo}手番目・治療薬 ${v.cures.filter(Boolean).length}色</p>`,
             items: [
                 // オンラインは、ロビーを出し、ホストの「もう一度」で再戦する
-                { label: 'もう一度', primary: true, run: () => (this.controller?.isOnline ? this.online.rematch() : this.start()) },
+                { label: 'もう一度', primary: true, run: () => (this.controller?.isOnline ? this.online.rematch() : this.playAgain()) },
                 { label: 'ホーム', center: true, run: () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()) }
             ],
             close: '地図を見る'

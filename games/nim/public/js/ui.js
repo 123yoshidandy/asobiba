@@ -20,9 +20,10 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 
 const SETTINGS_KEY = 'nim.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAME = 'CPU1';
 const TAKE_MS = 640;            // 取った石が飛ぶ時間
 const RESULT_DELAY_MS = 1000;   // 最後の手から、結果を出すまでの間
@@ -42,10 +43,10 @@ export const layoutText = ({ piles, layout, maxStones }) => (layout === 'standar
     ? `${piles}山（${STANDARD_LAYOUTS[piles].join('・')}）`
     : `${piles}山・ランダム（各1〜${maxStones}個）`);
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     const fallback = { level: 'normal', first: 'you', piles: 3, layout: 'standard', maxStones: 7, rule: 'normal', limit: 0, practice: false };
     try {
-        const saved = loadJson(SETTINGS_KEY, {}) ?? {};
+        const saved = loadJson(key, {}) ?? {};
         return {
             level: normalizeLevel(saved.level),
             first: saved.first === 'cpu' ? 'cpu' : 'you',
@@ -168,10 +169,23 @@ export default class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, this.settings);
         const { level, first, piles, layout, maxStones, rule, limit } = this.settings;
         const me = { name: currentUser() || 'あなた', isCPU: false };
         const cpu = { name: CPU_NAME, isCPU: true };
         this.startGame({ players: first === 'you' ? [me, cpu] : [cpu, me], options: { piles, layout, maxStones, rule, limit }, level });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.newGame();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY), practice: chosen.practice };
+        try {
+            this.newGame();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     stopGame() {
@@ -240,7 +254,7 @@ export default class UI {
             else if (act === 'again') $('#again').click();
         });
         $('#again').addEventListener('click', () => {
-            if (!this.controller?.isOnline) return this.newGame();
+            if (!this.controller?.isOnline) return this.playAgain();
             document.querySelectorAll('dialog[open]').forEach(d => d.close());
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });

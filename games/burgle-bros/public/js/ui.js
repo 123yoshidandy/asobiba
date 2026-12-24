@@ -17,7 +17,7 @@ import * as Motion from './motion/motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { createSeed } from './random.js';
 import { actionReason, newsLines, caughtCause, ignoreTap } from './screen.js';
 
@@ -46,6 +46,7 @@ const COMMAND_SOUND = {
 };
 
 const SETTINGS_KEY = 'burgle-bros.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const FLOOR_NAMES = ['1階', '2階', '3階'];
 const GUARD_MS = 450;        // 手番が替わった直後などの二度押しを無視する長さ
@@ -63,9 +64,9 @@ export const ICONS = {
     log: '<svg viewBox="0 0 24 24" class="line-icon"><path d="M6 4h12v16H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>'
 };
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     try {
-        const s = loadJson(SETTINGS_KEY, {});
+        const s = loadJson(key, {});
         return {
             count: Number.isInteger(s.count) && s.count >= MIN_PLAYERS && s.count <= MAX_PLAYERS ? s.count : 2,
             level: [1, 2, 3].includes(s.level) ? s.level : 1,
@@ -178,6 +179,7 @@ export default class UI {
     }
 
     start() {
+        saveStartSettings(START_KEY, this.settings);
         const { count, level, mode } = this.settings;
         const players = Array.from({ length: count }, (_, i) => (mode === 'team'
             ? { name: i === 0 ? (currentUser() || 'あなた') : CPU_NAMES[i - 1], isCPU: i > 0 }
@@ -185,6 +187,18 @@ export default class UI {
         clearSavedGame();
         const seed = createSeed();
         this.startWith({ players, options: { seed, floors: level }, mode });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.start();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.start();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     startWith(setup) {
@@ -280,7 +294,7 @@ export default class UI {
             if (tool && row) this.tapTool(Number(row.dataset.seat), tool.dataset.tool);
         });
         $('end-result').addEventListener('click', () => this.openResult());
-        $('end-again').addEventListener('click', () => (this.controller?.isOnline ? this.online.rematch() : this.start())); // 結果のシートの「もう一度」と同じ
+        $('end-again').addEventListener('click', () => (this.controller?.isOnline ? this.online.rematch() : this.playAgain())); // 結果のシートの「もう一度」と同じ
         $('actions').addEventListener('click', event => {
             const button = event.target.closest('[data-act]');
             if (!button || button.disabled) return;
@@ -814,7 +828,7 @@ export default class UI {
                 + (loot.length ? `<div class="chips">${loot.map(l => `<span class="chip">${escapeHtml(l)}</span>`).join('')}</div>` : ''),
             items: [
                 // オンラインは、ロビーを出し、ホストの「もう一度」で再戦する
-                { label: 'もう一度', primary: true, run: () => (this.controller?.isOnline ? this.online.rematch() : this.start()) },
+                { label: 'もう一度', primary: true, run: () => (this.controller?.isOnline ? this.online.rematch() : this.playAgain()) },
                 { label: 'ホーム', center: true, id: 'result-home', run: () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()) },
                 { label: '盤面を見る', center: true, run: () => {} }
             ]
