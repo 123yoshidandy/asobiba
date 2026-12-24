@@ -517,3 +517,10 @@ dialog h2 { margin: 0; font-size: 18px; color: var(--accent); outline: none; }
 
 /* 前の番からの出来事は、選択肢を押し下げないように、低い欄でスクロールする */
 .since { max-height: 3.9em; overflow-y: auto; margin-bottom: 4px; }
+
+/* 狭い画面では、求人の段と「最後の手番」がボタンに重ならないように詰める */
+@media (max-width: 440px) {
+    .topbar { gap: 3px; }
+    .topbar .icon-btn { width: 31px; }
+    .round-info span { font-size: 11.5px; }
+}
