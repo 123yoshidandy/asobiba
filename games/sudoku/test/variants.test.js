@@ -11,7 +11,7 @@ function solveByHints(puzzle) {
     return sudoku.check(puzzle, state);
 }
 
-describe.each(['diagonal', 'jigsaw', 'greater', 'arrow'])('%s の盤', (variant) => {
+describe.each(['diagonal', 'jigsaw', 'greater', 'arrow', 'thermo'])('%s の盤', (variant) => {
     it.each(Object.keys(SPECS))('%s：同じシードから同じ問題。答えは1つで、ヒントで解ける', (difficulty) => {
         for (const n of [1, 2, 3]) {
             const seed = variantSeed(variant, n);
@@ -53,6 +53,24 @@ describe('盤の種類', () => {
             const cells = variant === 'greater' ? puzzle.signs.flat() : puzzle.arrows.flat();
             const cell = cells.find(c => !puzzle.givens[c]);
             values[cell] = (values[cell] % 9) + 1;
+            expect(sudoku.check(puzzle, { values, notes }).solved).toBe(false);
+        }
+    });
+
+    it('温度計は、根元から先へ大きくなる。順が逆の数字は間違いになる', () => {
+        for (const difficulty of Object.keys(SPECS)) {
+            const puzzle = generate(variantSeed('thermo', 7), difficulty);
+            const answer = countSolutions(puzzle, 1).grid;
+            expect(puzzle.thermos.length).toBeGreaterThan(1);
+            for (const cells of puzzle.thermos) {
+                expect(cells.length).toBeGreaterThanOrEqual(3);
+                cells.slice(1).forEach((cell, i) => expect(answer[cell]).toBeGreaterThan(answer[cells[i]]));
+            }
+            const values = answer.map((d, i) => (puzzle.givens[i] ? 0 : d));
+            const notes = new Array(answer.length).fill(0);
+            expect(sudoku.check(puzzle, { values, notes }).solved).toBe(true);
+            const cell = puzzle.thermos.flat().find(c => !puzzle.givens[c]);
+            values[cell] = (values[cell] % puzzle.size) + 1;
             expect(sudoku.check(puzzle, { values, notes }).solved).toBe(false);
         }
     });
