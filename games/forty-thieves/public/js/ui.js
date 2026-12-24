@@ -9,7 +9,7 @@
 
 import {
     createGame, applyCommand, replay, undo, topCard, moveError, foundError, foundationFor, drawError, tapCommand, legalCommands,
-    cardOf, foundationCount, foundationSuit, PILES, CARDS, FOUNDATIONS
+    cardOf, foundationCount, foundationSuit, normalizeRule, RULE_IDS, PILES, CARDS, FOUNDATIONS
 } from './game.js';
 import { solvableCandidates, isDeadEnd } from './solver.js';
 import { suggest, commandText } from './hint.js';
@@ -34,6 +34,9 @@ const CONFIRM_GUARD_MS = 450; // 二度押しの確かめで、続けざまの2�
 const CONFIRM_MS = 4000; // 確かめの表示を戻すまで
 
 const $ = (id) => document.getElementById(id);
+const modeName = (rule) => (rule === 'streets' ? 'ストリーツ' : 'フォーティーシーブズ');
+// 成績を送るときの id（重ね方が違えば別の対局）
+const resultId = (seed, rule) => `${GAME}-${seed}${rule === 'streets' ? '-streets' : ''}`;
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
 // 自由に遊んだ対局の「もう一度」は、始めたときの設定で始める（タイトルの選びは変えない）
@@ -41,7 +44,7 @@ function startSame(ui) {
     const used = load('start');
     if (!used) return ui.startFree();
     const chosen = ui.settings;
-    ui.settings = { ...chosen, solvable: used.solvable !== false };
+    ui.settings = { ...chosen, solvable: used.solvable !== false, rule: normalizeRule(used.rule) };
     try {
         return ui.startFree();
     } finally {
@@ -89,7 +92,7 @@ export default class UI {
 
     loadSettings() {
         const raw = load('settings');
-        return { solvable: raw?.solvable !== false };
+        return { solvable: raw?.solvable !== false, rule: normalizeRule(raw?.rule) };
     }
 
     // ---- 場の部品 ----
@@ -272,15 +275,16 @@ export default class UI {
 
     refreshTitle() {
         this.disarm();
-        const { solvable } = this.settings;
+        const { solvable, rule } = this.settings;
         this.els.solvable.setAttribute('aria-checked', String(solvable));
+        document.querySelectorAll('#rule button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.rule === rule)));
         this.els.resume.hidden = !this.freeSave();
         this.els.start.className = this.els.resume.hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
         const key = jstDateKey();
         const { status, entry } = dailyStatus(load('daily'), key);
         const note = { new: '', playing: '・途中', done: entry?.done ? `・済 ${formatTime(entry.done.ms)}` : '' }[status];
         this.els.dailyNote.textContent = `${dateLabel(key)}${note}`;
-        const row = this.stats.free;
+        const row = (rule === 'streets' ? this.stats.streets : this.stats.free) ?? { played: 0 };
         const parts = [];
         if (row.played) parts.push(`${row.won}勝（${row.played}回）`);
         if (row.bestMoves) parts.push(`最少 ${row.bestMoves}手`);
@@ -326,7 +330,7 @@ export default class UI {
 
     // 解ける配置を探す（1つ調べるたびに描画へ戻る）。途中でやめたら null
     // 見つからなければ、確かめていない最初の候補を使い、知らせる
-    async pickSeed(base, mustSolve) {
+    async pickSeed(base, mustSolve, rule) {
         if (!mustSolve) return base;
         const token = ++this.pickToken;
         this.locked = true;
@@ -335,7 +339,7 @@ export default class UI {
         let seed = null;
         let first = null;
         let tried = 0;
-        for (const candidate of solvableCandidates(base)) {
+        for (const candidate of solvableCandidates(base, { rule })) {
             first ??= candidate.seed;
             tried++;
             if (candidate.solved) seed = candidate.seed;
@@ -357,9 +361,10 @@ export default class UI {
         if (!raw) return;
         saveResume('save', null);
         if (raw.recorded || (!raw.commands.length && !raw.moved)) return;
-        recordGame(this.stats, { won: false });
+        const rule = normalizeRule(raw.rule);
+        recordGame(this.stats, { won: false, rule });
         save('stats', this.stats);
-        recordResult({ game: GAME, id: `${GAME}-${raw.seed}`, outcome: 'loss' });
+        recordResult({ game: GAME, id: resultId(raw.seed, rule), outcome: 'loss' });
     }
 
     hideCards() {
@@ -377,21 +382,21 @@ export default class UI {
         this.closeDialogs();
         this.persist();
         this.stopTimer();
-        const { solvable } = this.settings;
+        const { solvable, rule } = this.settings;
         this.hideCards();
         this.showGame();
-        const seed = await this.pickSeed(createSeed(), solvable);
+        const seed = await this.pickSeed(createSeed(), solvable, rule);
         if (seed === null) return;
         // 途中の対局は、次の配置が決まって始まる直前に消す（選んでいる間にやめれば残る）
         this.abandonFreeSave();
-        this.begin({ mode: 'free', seed, solvable, elapsed: 0, hints: 0, undos: 0 }, [], true);
+        this.begin({ mode: 'free', seed, rule, solvable, elapsed: 0, hints: 0, undos: 0 }, [], true);
     }
 
     resumeFree() {
         const raw = this.freeSave();
         if (!raw) return this.refreshTitle();
         this.showGame();
-        this.begin({ mode: 'free', seed: raw.seed, solvable: raw.solvable !== false, elapsed: Number(raw.elapsed) || 0, hints: Number(raw.hints) || 0, undos: Number(raw.undos) || 0, recorded: raw.recorded === true, moved: raw.moved === true }, raw.commands, false);
+        this.begin({ mode: 'free', seed: raw.seed, rule: normalizeRule(raw.rule), solvable: raw.solvable !== false, elapsed: Number(raw.elapsed) || 0, hints: Number(raw.hints) || 0, undos: Number(raw.undos) || 0, recorded: raw.recorded === true, moved: raw.moved === true }, raw.commands, false);
     }
 
     async startDaily() {
@@ -416,17 +421,17 @@ export default class UI {
     begin(session, commands, deal) {
         let game;
         try {
-            game = replay({ seed: session.seed, commands });
+            game = replay({ seed: session.seed, rule: session.rule, commands });
         } catch {
             // 保存が壊れていたら、同じ配置の最初から
-            game = createGame({ seed: session.seed });
+            game = createGame({ seed: session.seed, rule: session.rule });
         }
         this.session = { ...session, done: game.won };
         this.game = game;
         this.ensureCards();
         this.clearHint();
         this.where = null;
-        this.els.modeLabel.textContent = session.mode === 'daily' ? `今日の問題 ${dateLabel(session.dailyKey)}` : 'フォーティーシーブズ';
+        this.els.modeLabel.textContent = session.mode === 'daily' ? `今日の問題 ${dateLabel(session.dailyKey)}` : modeName(game.rule);
         this.showDeal(deal);
         this.persist();
         if (commands.length && !game.won) this.startTimer();
@@ -467,7 +472,7 @@ export default class UI {
         this.ensureCards();
         this.clearHint();
         this.where = null;
-        this.els.modeLabel.textContent = 'オンライン';
+        this.els.modeLabel.textContent = game.rule === 'streets' ? 'オンライン・色違い' : 'オンライン';
         this.showDeal(!game.commands.length);
         if (game.commands.length && !game.won) this.startTimer();
         this.updateActions();
@@ -513,7 +518,7 @@ export default class UI {
         if (s.recorded && s.mode === 'daily') return;
         const entry = { seed: s.seed, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints, undos: s.undos, ...(s.recorded && { recorded: true }), ...(s.moved && { moved: true }) };
         if (s.mode === 'daily') save('daily', withDailyEntry(s.dailyKey, entry));
-        else saveResume('save', { ...entry, solvable: s.solvable });
+        else saveResume('save', { ...entry, solvable: s.solvable, ...(s.rule === 'streets' && { rule: s.rule }) });
     }
 
     updateInfo() {
@@ -789,9 +794,9 @@ export default class UI {
             save('daily', withDailyEntry(s.dailyKey, { seed: s.seed, done: { moves, ms, hints: s.hints, undos: s.undos } }));
             recordResult({ game: GAME, id: dailyResultId(s.dailyKey), outcome: 'win' });
         } else {
-            best = recordGame(this.stats, { won: true, moves, ms, hints: s.hints });
+            best = recordGame(this.stats, { won: true, moves, ms, hints: s.hints, rule: this.game.rule });
             saveResume('save', null);
-            recordResult({ game: GAME, id: `${GAME}-${s.seed}`, outcome: 'win' });
+            recordResult({ game: GAME, id: resultId(s.seed, this.game.rule), outcome: 'win' });
         }
         save('stats', this.stats);
         music.play('win');
@@ -803,7 +808,7 @@ export default class UI {
         const { resultTitle, resultSub, resultList, resultBest, again, result } = this.els;
         resultTitle.textContent = '上がり！';
         const streak = daily ? dailyStreak(this.stats, daily) : 0;
-        resultSub.textContent = daily ? `今日の問題 ${dateLabel(daily)}${streak > 1 ? `・${streak}日連続` : ''}` : 'フォーティーシーブズ';
+        resultSub.textContent = daily ? `今日の問題 ${dateLabel(daily)}${streak > 1 ? `・${streak}日連続` : ''}` : modeName(this.game?.rule);
         const rows = [['手数', `${moves}手`], ['タイム', formatTime(ms)], ['ヒント', hints ? `${hints}回` : 'なし']];
         resultList.innerHTML = rows.map(([name, value]) => `<dt>${name}</dt><dd>${value}</dd>`).join('');
         const updated = [best.bestMoves && '最少の手数', best.bestMs && '最短のタイム'].filter(Boolean);
@@ -832,7 +837,7 @@ export default class UI {
         const s = this.session;
         const lines = [];
         if (this.game && s) {
-            const sim = createGame({ seed: s.seed });
+            const sim = createGame({ seed: s.seed, rule: this.game.rule });
             for (const command of this.game.commands) {
                 lines.push(commandText(sim, command));
                 applyCommand(sim, command);
@@ -861,6 +866,14 @@ export default class UI {
 
     bind() {
         const { els } = this;
+        $('rule').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-rule]');
+            if (!button) return;
+            this.settings.rule = button.dataset.rule;
+            save('settings', this.settings);
+            music.play('select');
+            this.refreshTitle();
+        });
         els.solvable.addEventListener('click', () => {
             this.settings.solvable = !this.settings.solvable;
             save('settings', this.settings);

@@ -3,6 +3,7 @@
  *
  * stats：{
  *   free:  { played, won, bestMoves, bestMs }（記録は手数とタイム）,
+ *   streets: free と同じ形（色違いの重ね方。遊んだことがある端末にだけある）,
  *   daily: { 'YYYY-MM-DD': { moves, ms } }（今日の問題。新しい日から DAILY_KEEP 日分）
  * }
  * 最少の手数・最短のタイムは、ヒントを使わずに上がったときだけ比べる
@@ -21,8 +22,10 @@ const best = (value) => (Number.isFinite(value) && value > 0 ? value : null);
 export function normalizeStats(raw) {
     const stats = emptyStats();
     if (!raw || typeof raw !== 'object') return stats;
-    const row = raw.free;
-    if (row && typeof row === 'object') stats.free = { played: count(row.played), won: count(row.won), bestMoves: best(row.bestMoves), bestMs: best(row.bestMs) };
+    for (const name of ['free', 'streets']) {
+        const row = raw[name];
+        if (row && typeof row === 'object') stats[name] = { played: count(row.played), won: count(row.won), bestMoves: best(row.bestMoves), bestMs: best(row.bestMs) };
+    }
     for (const [key, row] of Object.entries(raw.daily ?? {})) {
         if (isDateKey(key) && row && best(row.ms) && best(row.moves)) stats.daily[key] = { moves: row.moves, ms: row.ms };
     }
@@ -33,8 +36,8 @@ export function normalizeStats(raw) {
  * 1ゲームが終わった（won：上がったか。上がらずにやめたら false）
  * 返り値：{ bestMoves, bestMs }（最少の手数・最短のタイムを更新したか）
  */
-export function recordGame(stats, { won, moves = 0, ms = 0, hints = 0 }) {
-    const row = stats.free;
+export function recordGame(stats, { won, moves = 0, ms = 0, hints = 0, rule }) {
+    const row = rule === 'streets' ? (stats.streets ??= emptyStats().free) : stats.free;
     row.played++;
     const updated = { bestMoves: false, bestMs: false };
     if (!won) return updated;

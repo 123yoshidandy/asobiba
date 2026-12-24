@@ -33,7 +33,7 @@ function remember(game, commands) {
 function pastKeys(game) {
     const keys = new Set([stateKey(game)]);
     try {
-        const sim = createGame({ seed: game.seed });
+        const sim = createGame({ seed: game.seed, rule: game.rule });
         for (const command of game.commands) {
             keys.add(stateKey(sim));
             if (!applyCommand(sim, command).ok) break;
@@ -52,9 +52,10 @@ function revisits(game, commands, past) {
 
 export function suggest(game, { maxNodes = HINT_MAX_NODES } = {}) {
     if (game.won) return { kind: 'none', command: null };
-    if (game.seed !== planSeed) {
+    const seedKey = `${game.seed}:${game.rule}`;
+    if (seedKey !== planSeed) {
         plan.clear();
-        planSeed = game.seed;
+        planSeed = seedKey;
     }
     const known = plan.get(positionOf(game));
     if (known) return { kind: 'solver', command: { ...known } };

@@ -10,13 +10,14 @@
  * 手順が見つからないときは、ソルバーが最初に調べる手（firstChoice）を打つ（やさしいは 35%、ふつうは 8%、つよいは 3% の確率でできる手からでたらめに選ぶ）。組札が増えないまま続いたら、そこで止まる
  */
 
-import { createGame, applyCommand, legalCommands, foundationCount, CARDS } from './game.js';
+import { createGame, applyCommand, legalCommands, foundationCount, CARDS, RULE_IDS, RULE_LABELS } from './game.js';
 import { solve, firstChoice } from './solver.js';
 
 export const RACE_MINUTES = [10, 20, 30];
 export const TOTAL_CARDS = CARDS;
 
 export const raceSettingsOptions = [
+    { key: 'rule', label: '重ね方', options: RULE_IDS.map(id => ({ value: id, label: RULE_LABELS[id] })) },
     { key: 'minutes', label: '時間', options: RACE_MINUTES.map(n => ({ value: n, label: `${n}分` })) }
 ];
 
@@ -52,22 +53,24 @@ const adapter = {
     maxLogChars: 16000,
 
     settings: {
-        defaults: () => ({ minutes: 20 }),
+        defaults: () => ({ minutes: 20, rule: 'standard' }),
         validate(next) {
+            const rule = next.rule ?? 'standard'; // 昔の部屋には、重ね方がない
+            if (!RULE_IDS.includes(rule)) throw new Error('重ね方を選んでください');
             const minutes = Number(next.minutes);
             if (!RACE_MINUTES.includes(minutes)) throw new Error(`時間は ${RACE_MINUTES.join('・')} 分から選んでください`);
-            return { minutes };
+            return { minutes, rule };
         }
     },
 
     timeLimitMs: (settings) => settings.minutes * 60000,
 
-    create: ({ seed }) => createGame({ seed }),
+    create: ({ seed, settings }) => createGame({ seed, rule: settings?.rule }),
 
     // 正しくない手（動かせない手・めくれないとき・上がったあとの手・知らない文字）が混じった記録は、投げる
-    replay({ seed, log }) {
+    replay({ seed, settings, log }) {
         if (!Array.isArray(log)) throw new Error('記録の形が違います');
-        const game = createGame({ seed });
+        const game = createGame({ seed, rule: settings?.rule });
         for (const token of log) {
             const command = decodeCommand(token);
             const result = applyCommand(game, command);
