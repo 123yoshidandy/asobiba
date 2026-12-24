@@ -23,7 +23,7 @@
 import { createSeed, createRandom, shuffle } from './random.js';
 import {
     CELLS, REGIONS, TILES, GOODS_COPIES, KIND_ORDER, BUILDINGS, KNOWLEDGE, ANIMALS,
-    depotSlots, BLACK_SLOTS, REGION_POINTS, PHASE_BONUS, SELL_POINTS, COLOR_BONUS, PHASES, ROUNDS, START_CELL
+    depotSlots, BLACK_SLOTS, REGION_POINTS, PHASE_BONUS, SELL_POINTS, COLOR_BONUS, PHASES, ROUNDS, SHORT_PHASES, START_CELL
 } from './data.js';
 import { workersNeeded, placeProblem, regionFull, kindFull, goodsAfterShip, storageFull, animalPoints, hasKnowledge } from './rules.js';
 
@@ -51,7 +51,9 @@ export default class Game {
         // 指定があっても乱数は同じ回数だけ使う（保存した options で再現したときに、並びがずれないように）
         const drawn = Math.floor(this.random() * n);
         this.cpuSalt = Math.floor(this.random() * 2 ** 32) >>> 0;
-        this.options = { seed, start: options.start ?? drawn };
+        // short は短いときだけ持つ（ない古い保存は、ふつう）
+        this.options = { seed, start: options.start ?? drawn, ...(options.short === true ? { short: true } : {}) };
+        this.phases = options.short === true ? SHORT_PHASES : PHASES.length;
         // タイルは裏の色ごとの山（白い裏は種類ごと、黒い裏は1つ）
         this.supply = Object.fromEntries(KIND_ORDER.map(kind => [kind, shuffle(TILES.filter(t => t.kind === kind && !t.black).map(t => t.id), this.random)]));
         this.supply.black = shuffle(TILES.filter(t => t.black).map(t => t.id), this.random);
@@ -200,7 +202,7 @@ export default class Game {
             this.emit({ type: 'mines', seat: p.id, silver: mines, workers: extra });
             this.log(`${p.name}は鉱山から銀貨${mines}枚${extra ? `と労働者${extra}` : ''}`);
         });
-        if (this.phase >= PHASES.length - 1) return this.finish();
+        if (this.phase >= this.phases - 1) return this.finish();
         this.startPhase();
     }
 

@@ -44,9 +44,9 @@ const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動き�
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = loadJson(key, {});
-        return { count: [2, 3, 4].includes(saved.count) ? saved.count : 2, level: normalizeLevel(saved.level) };
+        return { count: [2, 3, 4].includes(saved.count) ? saved.count : 2, level: normalizeLevel(saved.level), length: saved.length === 'short' ? 'short' : 'normal' };
     } catch {
-        return { count: 2, level: 'normal' };
+        return { count: 2, level: 'normal', length: 'normal' };
     }
 }
 
@@ -126,7 +126,7 @@ export default class UI {
             cpuStepDelayMs: 650,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [cpuLevelSetting()],
+            settings: [{ key: 'length', label: '長さ', options: [{ value: 'normal', label: '5フェーズ' }, { value: 'short', label: '短い（3）' }] }, cpuLevelSetting()],
             onStart: (controller) => this.begin(controller),
             onUpdate: () => this.render(),
             onError: (message) => {
@@ -193,9 +193,9 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { count, level } = this.settings;
+        const { count, level, length } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true, cpuLevel: level }))];
-        this.startGame({ players, options: {} });
+        this.startGame({ players, options: length === 'short' ? { short: true } : {} });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -225,6 +225,13 @@ export default class UI {
             const button = event.target.closest('button[data-count]');
             if (!button) return;
             this.settings.count = Number(button.dataset.count);
+            saveSettings(this.settings);
+            this.renderSetup();
+        });
+        $('#length-choice').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-length]');
+            if (!button) return;
+            this.settings.length = button.dataset.length;
             saveSettings(this.settings);
             this.renderSetup();
         });
@@ -539,6 +546,7 @@ export default class UI {
 
     renderSetup() {
         document.querySelectorAll('#player-count button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.count) === this.settings.count)));
+        document.querySelectorAll('#length-choice button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.length === this.settings.length)));
         document.querySelectorAll('#cpu-level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === this.settings.level)));
     }
 
@@ -554,7 +562,7 @@ export default class UI {
         const kinds = KIND_ORDER.map(k => `<span class="kind-chip" style="--c:${KINDS[k].hex}"></span>${KINDS[k].name}`).join('　');
         $('#help-body').innerHTML = `
             <h3 data-tab="目的">目的</h3>
-            <p>ダイスを使って中央の盤からタイルを取り、自分の公国に置いて点を集めます。5フェーズ（A〜E）×5ラウンドで終わり、点の多い人の勝ちです。</p>
+            <p>ダイスを使って中央の盤からタイルを取り、自分の公国に置いて点を集めます。5フェーズ（A〜E）×5ラウンドで終わり、点の多い人の勝ちです。長さ「短い」は A〜C の3フェーズです（このゲームの短縮ルール）。</p>
             <h3 data-tab="目的">公国</h3>
             <p>37マスの六角形。色は6種類：${kinds}。マスの数（1〜6）は、置くときに要るダイスの目です。最初は中央に城が1つあります。</p>
             <div data-pic="estate"></div>
@@ -645,7 +653,7 @@ export default class UI {
 
     renderStatus(view) {
         const round = Math.min(view.round + 1, ROUNDS);
-        $('#status').innerHTML = `<span class="phase">${PHASES[view.phase]}</span><span>ラウンド ${round}/${ROUNDS}</span><span class="white">${dieSvg(view.white, 'white-die')}</span>`;
+        $('#status').innerHTML = `<span class="phase">${PHASES[view.phase]}${view.phases < PHASES.length ? `<small>/${PHASES[view.phases - 1]}</small>` : ''}</span><span>ラウンド ${round}/${ROUNDS}</span><span class="white">${dieSvg(view.white, 'white-die')}</span>`;
     }
 
     renderPlayers(view) {

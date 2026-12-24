@@ -160,5 +160,7 @@ export const SELL_POINTS = { 2: 2, 3: 3, 4: 4 };                 // 売った商
 export const COLOR_BONUS = { 2: [5, 2], 3: [6, 3], 4: [7, 4] };  // 色を埋めた1番目・2番目
 export const PHASES = ['A', 'B', 'C', 'D', 'E'];
 export const ROUNDS = 5;
+// 短縮（設定の「短い」）のフェーズの数（A〜C）
+export const SHORT_PHASES = 3;
 export const STORAGE = 3;
 export const GOODS_TYPES_MAX = 3;

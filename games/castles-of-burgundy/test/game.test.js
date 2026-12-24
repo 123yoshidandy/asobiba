@@ -418,3 +418,18 @@ describe('断る操作', () => {
         expect(snapshot(game)).toBe(before);
     });
 });
+
+describe('短い設定', () => {
+    it('3フェーズで終わる設定を、保存と再現で引き継ぐ', () => {
+        const game = new Game(players(2), { seed: 3, short: true });
+        expect(game.phases).toBe(3);
+        const saved = game.persist();
+        expect(Game.replay(saved.players, saved.options, saved.commands).phases).toBe(3);
+    });
+
+    it('指定がない（古い保存）ときは5フェーズで、記録に short を足さない', () => {
+        const game = new Game(players(2), { seed: 3 });
+        expect(game.phases).toBe(5);
+        expect('short' in game.persist().options).toBe(false);
+    });
+});

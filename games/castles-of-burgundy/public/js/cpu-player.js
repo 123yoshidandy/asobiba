@@ -45,7 +45,7 @@ const goodsCount = (p) => Object.values(p.goods).reduce((s, v) => s + v, 0);
 // タイルを置いたときの効果の値打ち（すぐ入る点は別に数える）
 function tileWorth(view, me, tileId) {
     const t = TILES[tileId];
-    const phasesLeft = 5 - view.phase;
+    const phasesLeft = view.phases - view.phase;
     switch (t.kind) {
         case 'castle': return 5;
         case 'mine': return 1 + phasesLeft * 1.3;
@@ -130,7 +130,7 @@ export function candidates(view) {
         Object.keys(me.goods).map(Number).filter(g => me.goods[g] > 0).forEach(g => {
             const c = costFor(g);
             if (c > me.workers) return;
-            const value = me.goods[g] * SELL_POINTS[view.players.length] + (k.has(3) ? 3 : 1.5) + (k.has(25) ? me.goods[g] : 0) - c * T.workerCost - (view.phase < 4 && me.goods[g] === 1 ? T.sellWait : 0);
+            const value = me.goods[g] * SELL_POINTS[view.players.length] + (k.has(3) ? 3 : 1.5) + (k.has(25) ? me.goods[g] : 0) - c * T.workerCost - (view.phase < view.phases - 1 && me.goods[g] === 1 ? T.sellWait : 0);
             list.push({ command: { type: 'sell', die, goods: g }, value, cost: c });
         });
     };
