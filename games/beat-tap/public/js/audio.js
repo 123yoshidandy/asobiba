@@ -70,7 +70,7 @@ export class SongClock {
     }
 
     applyVolume() {
-        if (this.gain) this.gain.gain.value = music.getSettings().bgm ? this.track.level : 0;
+        if (this.gain) this.gain.gain.value = music.getSettings().bgm ? this.track.level * Sound.savedVolume().bgm : 0;
     }
 
     wall() {
@@ -122,7 +122,7 @@ export function scheduleClick(context, time) {
     const gain = context.createGain();
     osc.type = 'square';
     osc.frequency.value = 1200;
-    gain.gain.setValueAtTime(0.18, time);
+    gain.gain.setValueAtTime(0.18 * Sound.savedVolume().effects, time);
     gain.gain.exponentialRampToValueAtTime(0.001, time + 0.05);
     osc.connect(gain).connect(context.destination);
     osc.start(time);
