@@ -1,0 +1,8 @@
+{
+  "version": "0.1.0",
+  "dir": "public/js",
+  "files": {
+    "public/js/engine.js": "a0cb21e25ee447bb1b5df43d352c464bb16f824e171e33a9656bcf13f49d9e09",
+    "public/js/cpu-player.js": "836cde151627324c4904670f8586695eac6e8badcacc4caecad1d5e023cd390e"
+  }
+}
