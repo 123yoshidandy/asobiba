@@ -59,7 +59,9 @@ test('壊れた JSON・形の違う値・知らないキーは、既定に戻し
         soundDefault: 'on',
         bgmVolume: 'medium',
         effectsVolume: 'medium',
-        rememberFilters: true
+        rememberFilters: true,
+        roomSound: false,
+        roomNotify: false
     });
     assert.deepEqual(normalizeSettings(null), DEFAULT_SETTINGS);
 });
