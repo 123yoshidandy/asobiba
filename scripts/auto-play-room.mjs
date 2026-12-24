@@ -135,7 +135,7 @@ export function commandOf(found) {
     return found && !found.type && found.command?.type ? found.command : found ?? null;
 }
 
-function sourcesOf(root, game) {
+export function sourcesOf(root, game) {
     return ['server/src', 'public/js'].flatMap((dir) => {
         const path = join(root, 'games', game, dir);
         if (!existsSync(path)) return [];
