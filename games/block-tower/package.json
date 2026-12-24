@@ -1,0 +1,38 @@
+{
+  "name": "block-tower",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "積み木抜きの塔",
+    "aliases": [
+      "つみきぬき",
+      "積み木くずし",
+      "ジェンガ風",
+      "塔くずし"
+    ],
+    "genres": [
+      "ボードゲーム"
+    ],
+    "minutes": [
+      3,
+      10
+    ],
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "undo": "抜いたあとの揺れを見てから戻せると、倒れない抜き方を選び直せる"
+    }
+  }
+}
