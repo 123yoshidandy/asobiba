@@ -1,0 +1,56 @@
+name: CPU Match
+
+# CPU の強さを測る（ゲームの scripts/cpu-match.mjs を流す）。手で流すときだけ
+#   gh workflow run cpu-match.yml -f game=dama -f runs="60 strong normal 4; 60 normal easy 4"
+# runs は、cpu-match.mjs に渡す引数。; で区切ると、並べて流す（1手の時間は、並べた分だけ長めに出る）
+on:
+  workflow_dispatch:
+    inputs:
+      game:
+        description: ゲーム名（games/ のフォルダ名）
+        required: true
+      runs:
+        description: cpu-match.mjs の引数（; で区切って複数。空なら既定の引数で1回）
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  match:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          install: 'true'
+      - name: Run matches
+        env:
+          GAME: ${{ inputs.game }}
+          RUNS: ${{ inputs.runs }}
+        run: |
+          if ! [[ "$GAME" =~ ^[a-z0-9][a-z0-9-]*$ && -f "games/$GAME/scripts/cpu-match.mjs" ]]; then
+            echo "::error::games/ にないか、scripts/cpu-match.mjs のないゲームです"
+            exit 1
+          fi
+          if ! [[ "$RUNS" =~ ^[A-Za-z0-9\ ,.\;:=_-]*$ ]]; then
+            echo "::error::runs に使えない文字があります"
+            exit 1
+          fi
+          IFS=';' read -r -a runs <<< "$RUNS"
+          if [ "${#runs[@]}" -eq 0 ]; then runs=(""); fi
+          mkdir -p out
+          pids=()
+          for i in "${!runs[@]}"; do
+            read -r -a args <<< "${runs[$i]}" || true
+            node "games/$GAME/scripts/cpu-match.mjs" "${args[@]}" > "out/$i.txt" 2>&1 &
+            pids+=("$!")
+          done
+          failed=0
+          for i in "${!pids[@]}"; do
+            wait "${pids[$i]}" || { failed=1; echo "::error::失敗：${runs[$i]}"; }
+            { echo "### $GAME ${runs[$i]}"; echo '```'; cat "out/$i.txt"; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          exit "$failed"
