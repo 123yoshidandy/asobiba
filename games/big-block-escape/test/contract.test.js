@@ -2,4 +2,12 @@
 import { testPuzzleType } from 'puzzle-kit/testing.js';
 import game from '../public/js/game.js';
 
-testPuzzleType(game.type);
+// 行き来できる盤を全部調べて作るので、ほかのパズルより時間がかかる（手元で最大0.5秒ほど）。
+// CI は手元の2倍あまり遅いので、「ふつう」の上限を「むずかしい」とそろえる
+testPuzzleType(game.type, {
+    plan: {
+        easy: { seeds: 8, budgetMs: 400 },
+        normal: { seeds: 8, budgetMs: 1600 },
+        hard: { seeds: 4, budgetMs: 1600 }
+    }
+});
