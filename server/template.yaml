@@ -50,8 +50,11 @@ Parameters:
 
 Resources:
   # 部屋（ROOM#ゲーム#部屋番号）・接続（CONN#接続ID）・接続のゲーム（GAME#接続ID）を入れるテーブル。使った分だけの課金で、expiresAt を過ぎると消える
+  # 部屋のほかに、ポケモンカードの共有デッキ（人が作った、期限のないデータ）も入っているので、スタックから外しても、作り直しになる変更でも残す
   Table:
     Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions:
