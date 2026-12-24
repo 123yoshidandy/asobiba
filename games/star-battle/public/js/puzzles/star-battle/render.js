@@ -1,6 +1,8 @@
 /**
  * スターバトルの画面
  * マスを押すたびに、星 → 点（星がないと決めた印）→ 空き の順に切り替わる（指を離したときに入る。別のマスで離せば取りやめ）
+ * 空きマスから別の空きマスへなぞると、通った空きマスに点を打つ
+ * ヒントは、手を入れるマスを太い枠と色、理由のマスを細い破線の枠で示す
  * 領域は、うすい色と太い線で分ける（色だけで区別しない）。星は星形、点は小さな丸、まちがいは赤い破線の枠と「！」、ヒントは太い枠と色
  */
 
@@ -22,6 +24,7 @@ const CSS = `
 .sbt .frame { fill: none; pointer-events: none; stroke: none; }
 .sbt .frame.selected { stroke: var(--accent-strong); stroke-width: 3.4; }
 .sbt .frame.recommended { stroke: var(--hint); stroke-width: 3.8; fill: var(--hint-fill); }
+.sbt .frame.reason { stroke: var(--hint); stroke-width: 1.8; stroke-dasharray: 3 3; fill: var(--hint-fill); fill-opacity: .35; }
 .sbt .frame.error { stroke: var(--error); stroke-width: 3; stroke-dasharray: 5 3; }
 .sbt .star { fill: var(--ink); stroke: var(--ink); stroke-width: .02; stroke-linejoin: round; pointer-events: none; transform-box: fill-box; transform-origin: center; }
 .sbt .dot { fill: var(--ink-soft); pointer-events: none; transform-box: fill-box; transform-origin: center; }
@@ -31,7 +34,8 @@ const CSS = `
 `;
 
 const NOTE_HEIGHT = 36;
-const LEGEND = 'マスを押すたびに、星 → 点（星がない）→ 空き の順に変わります';
+const LEGEND = '押すたびに 星 → 点（星がない）→ 空き。空きマスからなぞると、点を続けて打てます';
+const STROKE_MARGIN = 0.15; // なぞるときは、マスの端をかすっただけでは数えない
 
 // 5つのとがりの星の頂点（中心 0,0・半径 r）
 const starPoints = (r) => Array.from({ length: 10 }, (_, i) => {
@@ -107,9 +111,11 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const marks = state.marks;
         const errors = new Set(decoration.errors ?? []);
         const lit = new Set(decoration.highlight ?? []);
+        const main = decoration.highlight?.[0]; // 手を入れるマス。残りは理由のマス
         for (let i = 0; i < n; i++) {
             frames[i].classList.toggle('selected', i === selected && !lit.has(i));
-            frames[i].classList.toggle('recommended', lit.has(i));
+            frames[i].classList.toggle('recommended', i === main);
+            frames[i].classList.toggle('reason', lit.has(i) && i !== main);
             rects[i].classList.toggle('recommended', lit.has(i));
             frames[i].classList.toggle('error', errors.has(i));
             glyphs[i].parentNode.style.display = marks[i] === 1 ? '' : 'none';
@@ -134,7 +140,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     };
 
     // 離したときに確定する。押している間は、入る形を薄く見せる（別のマスで離す・取り消し・2本目の指では入れない）
-    let press = null; // { pointer, cell, target, over }
+    let press = null; // { pointer, cell, target, over, painting, last }
     const ghost = svg('g', { class: 'ghost' });
     board.append(ghost);
     const ghostShape = (value, x, y) => {
@@ -153,17 +159,48 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const r = press.target.getBoundingClientRect();
         return event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom;
     };
+    // 画面の位置を、盤の座標（マス1個が1）にする
+    const boardPoint = (event) => {
+        const r = board.getBoundingClientRect();
+        return [((event.clientX - r.left) / r.width) * (size + 0.2) - 0.1, ((event.clientY - r.top) / r.height) * (size + 0.2) - 0.1];
+    };
+    const cellOfPoint = ([x, y]) => {
+        const c = Math.floor(x);
+        const r = Math.floor(y);
+        if (c < 0 || c >= size || r < 0 || r >= size) return -1;
+        const edge = Math.min(x - c, c + 1 - x, y - r, r + 1 - y);
+        return edge < STROKE_MARGIN ? -1 : r * size + c;
+    };
+    // 前の位置から今の位置まで、通った空きマスに点を打つ（速くなぞっても飛ばさない）
+    const strokeTo = (point) => {
+        const [x0, y0] = press.last;
+        const steps = Math.max(1, Math.ceil(Math.hypot(point[0] - x0, point[1] - y0) / 0.25));
+        press.last = point;
+        for (let k = 1; k <= steps; k++) {
+            const cell = cellOfPoint([x0 + ((point[0] - x0) * k) / steps, y0 + ((point[1] - y0) * k) / steps]);
+            if (cell >= 0 && state.marks[cell] === 0) set(cell, 2);
+        }
+    };
     board.addEventListener('pointerdown', (event) => {
         if (readOnly || decoration.solved || event.button > 0 || press) return;
         const target = event.target;
         if (target.dataset?.cell === undefined) return;
         event.preventDefault();
         board.setPointerCapture?.(event.pointerId);
-        press = { pointer: event.pointerId, cell: Number(target.dataset.cell), target, over: true };
+        press = { pointer: event.pointerId, cell: Number(target.dataset.cell), target, over: true, painting: false, last: boardPoint(event) };
         showGhost();
     });
     board.addEventListener('pointermove', (event) => {
         if (!press || event.pointerId !== press.pointer) return;
+        if (press.painting) return strokeTo(boardPoint(event));
+        // 空きマスから別の空きマスに入ったら、なぞって点を打つ
+        const other = cellOfPoint(boardPoint(event));
+        if (other >= 0 && other !== press.cell && state.marks[press.cell] === 0 && state.marks[other] === 0) {
+            press.painting = true;
+            ghost.replaceChildren();
+            set(press.cell, 2);
+            return strokeTo(boardPoint(event));
+        }
         const over = inside(event);
         if (over === press.over) return;
         press.over = over;
@@ -171,11 +208,11 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     });
     board.addEventListener('pointerup', (event) => {
         if (!press || event.pointerId !== press.pointer) return;
-        const { cell } = press;
+        const { cell, painting } = press;
         const over = inside(event);
         press = null;
         showGhost();
-        if (!over) return;
+        if (painting || !over) return;
         selected = cell;
         set(cell, next(cell));
         paint();

@@ -191,3 +191,21 @@ describe('まちがいの一言', () => {
         expect(errorReason({ size: 4, k: 1, regions: [0, 1, 1, 1, 1, 1, 0, 1, 2, 2, 2, 2, 3, 3, 3, 3] }, { marks: marks(16, [0, 6], []) })).toBe('領域の星が多すぎます');
     });
 });
+
+describe('ヒントの光るマス', () => {
+    it('先頭は手を入れるマスで、重なりがなく、「光っている領域」と言うときは領域を丸ごと含む', () => {
+        for (const [difficulty, seed] of [['easy', 1], ['normal', 2], ['hard', 3]]) {
+            const puzzle = generate(seed, difficulty);
+            let state = starBattle.initialState(puzzle);
+            for (let i = 0; i < 300 && !starBattle.check(puzzle, state).solved; i++) {
+                const hint = starBattle.hint(puzzle, state);
+                expect(hint.cells[0]).toBe(hint.input.cell);
+                expect(new Set(hint.cells).size).toBe(hint.cells.length);
+                if (hint.message.includes('光っている領域')) {
+                    expect(groupsOf(puzzle).region.some(g => g.cells.every(c => hint.cells.includes(c)))).toBe(true);
+                }
+                state = starBattle.applyInput(puzzle, state, hint.input);
+            }
+        }
+    });
+});
