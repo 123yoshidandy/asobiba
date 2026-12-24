@@ -242,7 +242,8 @@ button.tile { cursor: pointer; }
 .rack { flex: none; display: flex; justify-content: center; gap: 4px; min-height: 56px; padding: 4px 0; }
 .tile.used { opacity: .25; }
 .tile.chosen { outline: 3px solid #fff; transform: translateY(-4px); }
-.rest { flex: none; font-size: 12px; color: var(--muted); text-align: center; }
+.message.ended { height: auto; min-height: 40px; }
+.message.ended .last { white-space: normal; }
 .actions .btn { padding: 0 4px; font-size: 15px; }
 @media (orientation: landscape) and (max-height: 500px) {
     .board { width: min(100%, calc(100dvh - 190px)); min-width: 200px; }
