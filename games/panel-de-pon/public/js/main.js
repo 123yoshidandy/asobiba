@@ -255,7 +255,25 @@ function openOnline(selected) {
         return;
     }
     if (!net) createNet(serverUrl);
-    findRooms();
+    // 読み込み直す前に入っていた部屋があれば、そこに戻る（別の部屋の招待で開いたときは、招待を優先する）
+    const saved = net.session?.roomCode;
+    const invited = getInvitedRoomCode();
+    if (saved && (!invited || invited === saved)) returnToRoom();
+    else findRooms();
+}
+
+// 前の部屋に戻る。もう入れなければ、一覧を出して理由を書く
+async function returnToRoom() {
+    setOnlineMessage('前の部屋に戻っています…');
+    try {
+        await net.enterSavedRoom();
+    } catch (error) {
+        if (scene !== 'online') return;
+        if (error.fromServer) clearInvite();
+        showEntry();
+        findRooms();
+        setOnlineMessage(error.message);
+    }
 }
 
 function createNet(serverUrl) {
