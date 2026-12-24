@@ -12,7 +12,8 @@
   },
   "portal": {
     "variants": [
-      "逆ルール（ミゼア）"
+      "逆ルール（ミゼア）",
+      "奇数で勝ち"
     ],
     "original": "Nim",
     "genres": [

@@ -16,6 +16,7 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         round: game.round,
         config: { piles, layout, maxStones, rule, limit },
         misere: game.misere,
+        odd: game.odd,
         limit: game.limit,
         piles: [...game.piles],
         initial: [...game.initial],
