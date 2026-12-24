@@ -395,7 +395,7 @@ button.primary {
 .cpu-badge {
     padding: 0 6px;
     border-radius: 6px;
-    font-size: 10px;
+    font-size: 11px;
     background: var(--felt-light);
     color: var(--on-felt-muted);
 }
@@ -405,7 +405,7 @@ button.primary {
     margin-left: 4px;
     padding: 0 6px;
     border-radius: 6px;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
 }
 
@@ -542,13 +542,13 @@ button.primary {
     left: 3px;
     width: 15px;
     height: 15px;
-    font-size: 10px;
+    font-size: 11px;
 }
 
 .supply-tile .card-title {
     max-width: 100%;
     overflow: hidden;
-    font-size: 10.5px;
+    font-size: 11px;
     font-weight: 700;
     text-align: center;
     white-space: nowrap;
@@ -562,7 +562,7 @@ button.primary {
     position: absolute;
     top: 3px;
     right: 4px;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
     color: var(--ink-muted);
 }
@@ -615,7 +615,7 @@ button.primary {
     left: 3px;
     width: 15px;
     height: 15px;
-    font-size: 10px;
+    font-size: 11px;
 }
 
 .supply-tile .card-debt.with-coin {
@@ -631,7 +631,7 @@ button.primary {
     height: 15px;
     padding: 0 3px;
     border-radius: 8px;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 800;
     color: #fff;
     background: var(--type-victory);
@@ -670,7 +670,7 @@ button.primary {
     height: 15px;
     padding: 0 4px;
     border-radius: 8px;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 800;
     color: #5a3200;
     background: #f6c344;
@@ -694,7 +694,7 @@ button.primary {
     right: 3px;
     padding: 0 4px;
     border-radius: 6px;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
     color: #fff;
     background: rgba(30, 30, 40, 0.75);
@@ -709,7 +709,7 @@ button.primary {
     height: 15px;
     padding: 0 3px;
     border-radius: 8px;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 800;
     color: #fff;
     background: #c98a1a;
@@ -721,7 +721,7 @@ button.primary {
 
 /* プロジェクトにキューブを置いたプレイヤー */
 .landscape-cubes {
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
     color: #c0392b;
 }
@@ -773,7 +773,7 @@ button.primary {
 
 .landscape-tile .landscape-kind {
     margin-left: auto;
-    font-size: 10px;
+    font-size: 11px;
     color: var(--ink-muted);
 }
 
@@ -796,7 +796,7 @@ button.primary {
     line-height: 15px;
     padding: 0 3px;
     border-radius: 4px;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
     color: #fff;
     background: var(--type-curse);
@@ -856,7 +856,7 @@ button.primary {
 
 .card-type {
     padding: 2px 4px;
-    font-size: 10px;
+    font-size: 11px;
     text-align: center;
     color: var(--ink-muted);
     background: var(--paper-dim);
@@ -864,7 +864,7 @@ button.primary {
 
 .card-description {
     padding: 4px 6px;
-    font-size: 10.5px;
+    font-size: 11px;
     line-height: 1.35;
     overflow: hidden;
 }
@@ -954,7 +954,7 @@ button.primary {
     bottom: auto;
     transform: translateY(-50%);
     padding: 0 5px;
-    font-size: 10px;
+    font-size: 11px;
 }
 
 /* 詳細表示用の大きなカード */
@@ -1201,7 +1201,7 @@ button.primary {
 }
 
 .pile-label {
-    font-size: 10px;
+    font-size: 11px;
     color: var(--on-felt-muted);
 }
 
@@ -1250,7 +1250,7 @@ button.primary {
     padding: 3px 2px;
     overflow: hidden;
     border-radius: 8px 8px 0 0;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
     text-align: center;
     white-space: nowrap;
@@ -1268,7 +1268,7 @@ button.primary {
     right: 3px;
     bottom: 3px;
     padding: 0 5px;
-    font-size: 10px;
+    font-size: 11px;
 }
 
 #game-controls {
@@ -1297,7 +1297,7 @@ button.primary {
 }
 
 #buy-phase-btn .btn-sub {
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 600;
     opacity: 0.75;
 }
@@ -1357,7 +1357,7 @@ button.primary {
 
 #hand-cards .card-description {
     padding: 3px 4px;
-    font-size: 10px;
+    font-size: 11px;
 }
 
 /* ===== モーダル（スマホではボトムシート） ===== */
@@ -1899,13 +1899,13 @@ button.primary.secondary {
         left: 3px;
         width: 15px;
         height: 15px;
-        font-size: 10px;
+        font-size: 11px;
     }
 
     .supply-tile .card-count {
         top: 3px;
         right: 4px;
-        font-size: 10px;
+        font-size: 11px;
     }
 
     .supply-tile .card-title {
@@ -2530,7 +2530,7 @@ button.primary.online {
 .pic .supply-tile.empty { opacity: 0.45; }
 .pic .card:not(.supply-tile) { width: 84px; height: 118px; }
 .pic .card-art { height: 32px; }
-.pic .card-description { font-size: 10px; }
+.pic .card-description { font-size: 11px; }
 .pic .pile-slot { width: 46px; height: 64px; }
 .pic .pile-label { font-size: 11px; font-weight: 700; }
 .pic .pic-pick { box-shadow: 0 0 0 2px var(--gold), 0 2px 6px rgba(0, 0, 0, 0.35); transform: translateY(-3px); }
@@ -2561,7 +2561,7 @@ button.primary.online {
     }
 
     .title-card-name {
-        font-size: 10px;
+        font-size: 11px;
     }
 
     .title-card-art svg {
