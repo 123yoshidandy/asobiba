@@ -1,0 +1,36 @@
+{
+  "name": "queue-cards",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "ぎょうれつ札",
+    "aliases": [
+      "行列札",
+      "ぎょうれつふだ"
+    ],
+    "genres": [
+      "カードゲーム"
+    ],
+    "minutes": [
+      5,
+      15
+    ],
+    "weight": 2
+  },
+  "standards": {
+    "skip": {
+      "undo": "引いた札を見たあとで戻すと、出し直しができて有利になる"
+    }
+  }
+}
