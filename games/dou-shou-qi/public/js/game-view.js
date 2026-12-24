@@ -20,6 +20,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         moves: over ? [] : game.moves().map(m => ({ ...m })),
         // 同じ局面の繰り返しを避けるための、最後に駒が取られてからの局面の印
         recent: over ? [] : game.recentHashes(),
+        repeat: game.repeats.get(game.hashes.at(-1)) ?? 1,     // 今の局面が何回目か（3回で引き分け）
         myTurn,
         lastMove: game.lastMove ? { ...game.lastMove } : null,
         winner: game.winner,
