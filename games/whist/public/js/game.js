@@ -15,6 +15,11 @@
  * - 得点：6トリックまでは数えず、7トリック目から1トリックにつき1点（7トリックで1点、13トリックなら7点）
  * - 先に目標の点（5点・7点・10点）に着いた組の勝ち
  *
+ * ジャーマンホイスト（variant: 'german'。2人用）
+ * - 13枚ずつ配り、残り26枚を山にする。山の一番上を表向きにして、最初の表向きの札のスートを切り札にする
+ * - 前半（13トリック）：トリックを取った人が表向きの札を取り、負けた人は次の伏せた札を引く。そのあと次の札を表向きにする。前半のトリックは数えない
+ * - 後半（13トリック）：手に残った13枚で打ち、取った数で決める。6トリックを超えた分を点にする（勝ち点の決め方は4人と同じ）
+ *
  * 公式ルールにないので、次のように決めた
  * - オナー（切り札の A・K・Q・J を持つ組が得る加点）は使わない。トリックの数だけで決まるようにした
  * - 最初の親になる席は決めておく（1回目は席3。そのあとは時計回りに替わる）
@@ -23,6 +28,11 @@
 import { createSeed, createRandom, shuffle } from './random.js';
 
 export const PLAYERS = 4;
+export const DUEL_PLAYERS = 2;   // ジャーマンホイストの人数
+export const VARIANTS = ['standard', 'german'];
+export const VARIANT_NAMES = { standard: '4人の組戦', german: 'ジャーマンホイスト' };
+export const normalizeVariant = (value) => (value === 'german' ? 'german' : 'standard');
+export const playersFor = (variant) => (variant === 'german' ? DUEL_PLAYERS : PLAYERS);
 export const HAND_SIZE = 13;
 export const SUITS = ['S', 'H', 'C', 'D'];
 export const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q', 'K', 'A'];
@@ -84,9 +94,12 @@ export function handScore(teamTricks) {
 export default class Game {
     // players: [{ name, isCPU }]、options: { seed, target }
     constructor(players, options = {}) {
-        if (players.length !== PLAYERS) throw new Error(`人数は${PLAYERS}人です`);
+        const count = playersFor(options.variant);
+        if (players.length !== count) throw new Error(`人数は${count}人です`);
         const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed, target: normalizeTarget(options.target) };
+        // 4人の組戦は、今までの保存と同じ形のまま（variant を持たない）
+        if (normalizeVariant(options.variant) === 'german') this.options.variant = 'german';
         if (options.cpuLevel !== undefined) this.options.cpuLevel = options.cpuLevel;
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
@@ -105,6 +118,10 @@ export default class Game {
         this.played = [];            // この配りで出された札
         this.teamTricks = [0, 0];
         this.turn = null;
+        // ジャーマンホイストだけで使う
+        this.stage = 1;              // 1：前半（札の取り合い） / 2：後半
+        this.stock = [];             // 山（先頭が表向き）
+        this.shown = [[], []];       // 表向きから取って、まだ手にある札（全員が見た札）
         this.winners = [];
         this.commands = [];
         this.logs = [];
@@ -117,6 +134,10 @@ export default class Game {
 
     isOver() {
         return this.phase === 'end';
+    }
+
+    get german() {
+        return this.options.variant === 'german';
     }
 
     // 今操作が必要な人
@@ -155,9 +176,10 @@ export default class Game {
         if (card === this.trumpCard) this.trumpHeld = false;
         this.trick.push({ seat, card });
         this.played.push(card);
+        if (this.german) this.shown[seat] = this.shown[seat].filter(c => c !== card);
         this.emit({ type: 'play', seat, card });
-        if (this.trick.length < PLAYERS) {
-            this.turn = (seat + 1) % PLAYERS;
+        if (this.trick.length < this.players.length) {
+            this.turn = (seat + 1) % this.players.length;
             return true;
         }
         this.finishTrick();
@@ -168,14 +190,19 @@ export default class Game {
 
     deal() {
         this.round++;
-        this.dealer = (FIRST_DEALER + this.round - 1) % PLAYERS;
+        const count = this.players.length;
+        this.dealer = (FIRST_DEALER + this.round - 1) % count;
         const deck = shuffle([...DECK], this.random);
-        const hands = [[], [], [], []];
-        // 親の左隣から1枚ずつ。最後の札は親に届く
-        deck.forEach((card, i) => hands[(this.dealer + 1 + i) % PLAYERS].push(card));
-        this.trumpCard = deck[deck.length - 1];
+        const hands = this.players.map(() => []);
+        // 親の左隣から1枚ずつ。最後の札は親に届く（ジャーマンホイストは13枚ずつ配り、残りを山にする）
+        const dealt = this.german ? HAND_SIZE * count : deck.length;
+        deck.slice(0, dealt).forEach((card, i) => hands[(this.dealer + 1 + i) % count].push(card));
+        this.stage = 1;
+        this.stock = deck.slice(dealt);
+        this.shown = [[], []];
+        this.trumpCard = this.german ? this.stock[0] : deck[deck.length - 1];
         this.trump = suitOf(this.trumpCard);
-        this.trumpHeld = true;
+        this.trumpHeld = !this.german;
         this.players.forEach((p, seat) => {
             p.hand = sortCards(hands[seat], this.trump);
             p.tricks = 0;
@@ -186,27 +213,54 @@ export default class Game {
         this.played = [];
         this.teamTricks = [0, 0];
         this.phase = 'play';
-        this.turn = (this.dealer + 1) % PLAYERS;
+        this.turn = (this.dealer + 1) % count;
         this.emit({ type: 'deal', round: this.round, dealer: this.dealer, trumpCard: this.trumpCard });
-        this.log(`第${this.round}回：親は${this.players[this.dealer].name}、切り札は${SUIT_NAMES[this.trump]}（${this.players[this.dealer].name}の最後の札は${SUIT_NAMES[this.trump]}の${rankName(this.trumpCard)}）`);
+        const source = this.german ? '最初の表向きの札' : `${this.players[this.dealer].name}の最後の札`;
+        this.log(`第${this.round}回：親は${this.players[this.dealer].name}、切り札は${SUIT_NAMES[this.trump]}（${source}は${SUIT_NAMES[this.trump]}の${rankName(this.trumpCard)}）`);
     }
 
     finishTrick() {
         const winner = trickWinner(this.trick, this.trump);
         const cards = this.trick.map(t => ({ ...t }));
-        this.teamTricks[teamOf(winner)]++;
-        this.players[winner].tricks++;
+        const drawing = this.german && this.stage === 1; // 前半のトリックは数えない
+        if (!drawing) {
+            this.teamTricks[teamOf(winner)]++;
+            this.players[winner].tricks++;
+        }
         this.tricksDone.push({ plays: cards, winner });
         this.trick = [];
         this.emit({ type: 'trick', winner, cards, trickNo: this.trickNo });
         const shown = cards.map(t => `${this.players[t.seat].name} ${cardText(t.card)}`).join('、');
-        this.log(`${this.trickNo}トリック目：${shown} → ${this.players[winner].name}が取る`);
+        const label = this.german ? `${this.stage === 1 ? '前半' : '後半'}${this.trickNo}` : `${this.trickNo}`;
+        this.log(`${label}トリック目：${shown} → ${this.players[winner].name}が取る`);
+        if (drawing) return this.draw(winner);
         if (this.trickNo < HAND_SIZE) {
             this.trickNo++;
             this.turn = winner;
             return;
         }
         this.finishHand();
+    }
+
+    // ジャーマンホイストの前半：勝った人が表向きの札を取り、負けた人が次の伏せた札を引く
+    draw(winner) {
+        const loser = 1 - winner;
+        const card = this.stock.shift();
+        const hidden = this.stock.shift();
+        this.players[winner].hand = sortCards([...this.players[winner].hand, card], this.trump);
+        this.players[loser].hand = sortCards([...this.players[loser].hand, hidden], this.trump);
+        this.shown[winner].push(card);
+        this.log(`${this.players[winner].name}が表向きの${cardText(card)}を取り、${this.players[loser].name}は山から1枚引きました`);
+        this.turn = winner;
+        if (this.stock.length > 0) {
+            this.trickNo++;
+        } else {
+            this.stage = 2;
+            this.trickNo = 1;
+            this.tricksDone = [];
+            this.log('山がなくなりました。ここから後半です');
+        }
+        this.emit({ type: 'draw', winner, card });
     }
 
     // 1回の配りの終わり：得点を足す
@@ -217,7 +271,8 @@ export default class Game {
         this.emit({
             type: 'handEnd', round: this.round, trump: this.trump, teamTricks: [...this.teamTricks], team, points, scores: [...this.scores]
         });
-        this.log(`${points > 0 ? `${this.players[team].name}と${this.players[team + 2].name}の組が${points}点（${this.teamTricks[team]}トリック）` : '点は動かず'}`);
+        const scorer = this.german ? this.players[team].name : `${this.players[team].name}と${this.players[team + 2]?.name}の組`;
+        this.log(`${points > 0 ? `${scorer}が${points}点（${this.teamTricks[team]}トリック）` : '点は動かず'}`);
         if (this.scores.some(s => s >= this.options.target)) return this.endGame();
         this.deal();
     }
@@ -225,9 +280,9 @@ export default class Game {
     endGame() {
         this.phase = 'end';
         const team = this.scores[0] >= this.options.target ? 0 : 1;
-        this.winners = [team, team + 2];
+        this.winners = this.german ? [team] : [team, team + 2];
         this.emit({ type: 'end', winners: [...this.winners], scores: [...this.scores] });
-        this.log(`${this.winners.map(id => this.players[id].name).join('と')}の組の勝ちです`);
+        this.log(`${this.winners.map(id => this.players[id].name).join('と')}${this.german ? '' : 'の組'}の勝ちです`);
     }
 
     // ---- 道具 ----
@@ -249,7 +304,15 @@ export default class Game {
             tricksDone: this.tricksDone.map(t => ({ plays: t.plays.map(p => ({ ...p })), winner: t.winner })),
             played: [...this.played],
             teamTricks: [...this.teamTricks],
-            players: this.players.map(p => ({ id: p.id, name: p.name, isCPU: p.isCPU, count: p.hand.length, tricks: p.tricks }))
+            players: this.players.map(p => ({ id: p.id, name: p.name, isCPU: p.isCPU, count: p.hand.length, tricks: p.tricks })),
+            // 山の伏せた札は入れない（枚数と、表向きの1枚だけ）
+            ...(this.german ? {
+                variant: 'german',
+                stage: this.stage,
+                upcard: this.stock[0] ?? null,
+                stockCount: this.stock.length,
+                shown: this.shown.map(cards => [...cards])
+            } : {})
         };
     }
 
