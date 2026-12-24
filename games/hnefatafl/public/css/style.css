@@ -272,3 +272,14 @@ dialog h2:focus-visible { outline: none; }
 /* 押す範囲を、見た目を変えずに広げる */
 .log-open { position: relative; }
 .log-open::after { content: ''; position: absolute; inset: -4px 0; }
+
+/* 終局のあとの見返しの ‹ ›。低い横向きでは、欄の幅を保って下に並べる */
+@media (orientation: landscape) and (max-height: 520px) {
+    .side > .rv-row { grid-template-columns: 1fr 1fr; }
+    .side > .rv-row > .rv-btn { justify-self: end; }
+    .side > .rv-row > .rv-btn[data-review="1"] { justify-self: start; }
+}
+/* ‹ › が出る間は、欄の中を詰める */
+.rv-row:has(.rv-btn:not([hidden])) .player { gap: 4px; padding-left: 4px; padding-right: 4px; min-width: 0; overflow: hidden; }
+.rv-row:has(.rv-btn:not([hidden])) .player .piece-art { width: 22px; height: 22px; }
+.rv-row:has(.rv-btn:not([hidden])) .game-clock { font-size: 11px; padding: 0 2px; }

@@ -11,6 +11,9 @@ import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, pieceSvg, sidePieceSvg, SIDE_NAME } from './art.js';
 import { boardSvg } from './board-svg.js';
 import { pic } from './help-pictures.js';
+import Game from './game.js';
+import { createGameView } from './game-view.js';
+import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
@@ -66,6 +69,8 @@ class UI {
         this.path = [];          // きつねの飛び越えの途中（始めの点から、着いた点まで）
         this.resultTimer = null;
         this.resultShown = false;
+        // 終局のあとの見返し（盤と欄を描くのに使う、手で変わる項目）
+        this.review = createReview({ fields: ['board', 'current', 'phase', 'ply', 'lastMove', 'winner', 'left', 'captured', 'winReason', 'winSq'] });
         $('#symbols').innerHTML = symbolsSvg();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。2人で、足りない席は CPU
         this.online = new NetplayLobby({
@@ -164,6 +169,7 @@ class UI {
         this.view = null;
         this.anim = -1;
         this.resultShown = false;
+        this.review.reset();
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         this.lastSeq = this.controller.getView().events.at(-1)?.seq ?? 0;
@@ -204,6 +210,11 @@ class UI {
     }
 
     bindStatic() {
+        // 終局のあとの見返しの ‹ ›
+        $('#screen-game').addEventListener('click', (event) => {
+            const delta = reviewStepOf(event);
+            if (delta) this.stepReview(delta);
+        });
         const pick = (selector, key, parse = (v) => v) => $(selector).addEventListener('click', (event) => {
             const button = event.target.closest('button[data-value]');
             if (!button) return;
@@ -416,6 +427,7 @@ class UI {
             ${pic('diag')}
             <h3>操作</h3>
             <p>動かせる駒を押すと選ばれ、動かせる点に黒い点（取れる点は赤い輪）が出ます。その点を押すと動かします。きつねが飛び越えたあと続けて飛べるときは、次の着地点を押します。<b>そこで止めるときは、いまの着地点をもう一度押します</b>。飛ぶのをやめて選び直すときは、始めの点（選んだきつね）を押します。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。CPU 戦では、きつねとがちょうのどちらを持つかを選べます。</p>
+            <p>終局のあとは、対局者の欄の両側の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい・ふつう・つよい の3つ。やさしいはほとんど思いつきで動かします。ふつうは、少し先を見て動かします。つよいは、きつねの逃げ道・がちょうの列を見ながら、数手先まで読みます。</p>`;
     }
@@ -430,6 +442,7 @@ class UI {
         this.view = view;
         // 選んだ駒が動かせなくなった（手番が替わった・待ったなど）ら、選びなおす
         if (this.selected >= 0 && (!this.myTurn() || !this.hasMovesFrom(this.selected))) { this.selected = -1; this.path = []; }
+        this.review.record(view);
         this.playEvents(view, prev);
         this.renderPlayers(view);
         this.renderStatus(view);
@@ -448,6 +461,22 @@ class UI {
                 this.showResult();
             }, RESULT_DELAY_MS);
         }
+        // 終局のあとの見返し
+        const review = this.review.status(view, !this.controller.isOnline);
+        paintReviewButtons($('#screen-game'), review);
+        if (review?.reviewing) $('#status').textContent = reviewLabel(review);
+    }
+
+    // delta 手進む（負なら戻る）。盤などの表示だけを変え、音や演出は出し直さない
+    stepReview(delta) {
+        const controller = this.controller;
+        if (!controller || !this.view?.over) return;
+        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null)));
+        // 見返し始めたら、結果の窓はあとから出さない
+        this.resultTimer?.();
+        this.resultTimer = null;
+        this.resultShown = true;
+        this.render();
     }
 
     // 席の呼び名（CPU 戦は「あなた」「CPU」、2人で遊ぶときは「プレイヤー1」「プレイヤー2」）
@@ -456,6 +485,7 @@ class UI {
     }
 
     renderPlayers(view) {
+        view = this.review.apply(view);   // 見返しの間は、過去の局面
         const foxSeat = view.foxSeat ?? 0;
         // 席の順に並べる
         $('#players').innerHTML = [0, 1].map(seat => {
@@ -490,6 +520,7 @@ class UI {
     }
 
     renderBoard(view) {
+        view = this.review.apply(view);   // 見返しの間は、過去の局面
         const mine = this.myTurn();
         const movable = mine ? new Set(view.moves.map(m => m.from)) : null;
         const targets = mine && this.selected >= 0 ? this.nextTargets() : null;

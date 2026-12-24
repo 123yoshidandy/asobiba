@@ -428,3 +428,8 @@ dialog h2:focus-visible { outline: none; }
 .cell.filled.c-yellow::before { content: ''; position: absolute; inset: 30%; border-radius: 50%; background: rgba(58, 44, 6, .55); pointer-events: none; }
 .cell.filled.c-red::before { content: ''; position: absolute; inset: 24%; clip-path: polygon(50% 4%, 100% 92%, 0 92%); background: rgba(255, 255, 255, .7); pointer-events: none; }
 .cell.filled.c-green::before { content: ''; position: absolute; inset: 42% 22%; background: rgba(255, 255, 255, .75); pointer-events: none; }
+
+/* 終局のあとは操作の帯に ‹ › が出るので、間とボタンを詰める */
+.controls:has(.rv-btn:not([hidden])) { gap: 4px; }
+.controls:has(.rv-btn:not([hidden])) .status { min-width: 0; padding-left: 2px; padding-right: 2px; }
+.controls:has(.rv-btn:not([hidden])) .end-btn { padding: 0 8px; }

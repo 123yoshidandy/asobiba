@@ -95,7 +95,9 @@
             <div class="controls">
                 <button id="rotate" class="icon-btn big" aria-label="回す" title="回す"><svg class="ico" aria-hidden="true"><use href="#i-rotate"/></svg></button>
                 <button id="flip" class="icon-btn big" aria-label="裏返す" title="裏返す"><svg class="ico" aria-hidden="true"><use href="#i-flip"/></svg></button>
+                <button type="button" class="rv-btn" data-review="-1" aria-label="前の手を見る" hidden>‹</button>
                 <button id="status" class="status" role="status"></button>
+                <button type="button" class="rv-btn" data-review="1" aria-label="次の手を見る" hidden>›</button>
                 <button id="again-board" type="button" class="btn primary end-btn" hidden>もう一度</button>
                 <button id="result-open" type="button" class="btn secondary end-btn" hidden>結果</button>
                 <button id="cancel" class="icon-btn big" aria-label="やめる" title="やめる"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
@@ -159,6 +161,7 @@
                 <li>下のピースを押して選ぶ。盤の上で指を動かすとピースが動き、押したマスに寄せられる</li>
                 <li>回す・裏返すで向きを変え、置ける位置（色がはっきり）になったら「✓」で置く</li>
                 <li>盤の小さな点は、今の色を置ける角</li>
+                <li>終局のあとは、下の帯の両側の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）</li>
                 <li>電球のボタンを押すと、おすすめのピースを置き方ごと選びます</li>
                 <li>上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）</li>
             </ul>

@@ -12,6 +12,9 @@
 import { SIZE, COLORS, COLOR_NAMES, PIECES, PIECE_ORDER, SHARED, DUO_SIZE, DUO_STARTS, canPlaceCells, placeProblem, placedCells, anchors, legalMoves, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
+import Game from './game.js';
+import { createGameView } from './game-view.js';
+import { createReview, replayViews, reviewStepOf, reviewLabel, paintReviewButtons } from './review-kit.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
@@ -69,6 +72,11 @@ export default class UI {
         this.orients = {};        // ピースごとに、最後に使った向き
         this.lastSeq = 0;
         this.resultTimer = () => {}; // 結果を出す予約を取り消す関数
+        // 終局のあとの見返し（盤と欄を描くのに使う、手で変わる項目）。手数は、置いたピースの数
+        this.review = createReview({
+            fields: ['board', 'colors', 'players', 'current', 'turn', 'lastMove', 'sharedNext'],
+            plyOf: (view) => view.colors.reduce((n, c) => n + c.placed, 0)
+        });
         this.drag = null;
         this.buildBoard(SIZE);
         this.bindStatic();
@@ -149,6 +157,7 @@ export default class UI {
         this.controller = controller;
         this.view = null;
         this.selected = null;
+        this.review.reset();
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         this.lastSeq = this.controller.getView().events.at(-1)?.seq ?? 0;
@@ -186,6 +195,11 @@ export default class UI {
     }
 
     bindStatic() {
+        // 終局のあとの見返しの ‹ ›
+        $('#screen-game').addEventListener('click', (event) => {
+            const delta = reviewStepOf(event);
+            if (delta) this.stepReview(delta);
+        });
         window.addEventListener('pagehide', () => this.recordFinished());
         const segment = (id, key, parse) => $(id).addEventListener('click', (event) => {
             const button = event.target.closest('button[role=radio]');
@@ -439,6 +453,7 @@ export default class UI {
     render() {
         if (!this.controller) return;
         this.view = this.controller.getView();
+        this.review.record(this.reviewable(this.view));
         $('#undo').disabled = !this.view.canUndo;
         $('#undo').hidden = Boolean(this.controller?.isOnline); // 待ったはローカル対戦だけ
         $('#hint').hidden = Boolean(this.controller.isOnline) || this.view.phase === 'end'; // ヒントはローカル対戦だけ
@@ -457,6 +472,28 @@ export default class UI {
         // 待ったで最初まで戻すと events が空になるので 0 に戻す（オンラインは待ったがないので、前の番号を残す）
         this.lastSeq = v.events.at(-1)?.seq ?? (this.controller?.isOnline ? this.lastSeq : 0);
         this.maybeResult();
+    }
+
+    // 見返しの部品は over で終局を見分ける
+    reviewable(view) {
+        return { ...view, over: view.phase === 'end' };
+    }
+
+    // 盤などを描くビュー（見返しの間は、過去の局面）
+    shownView() {
+        return this.view && this.review.apply(this.reviewable(this.view));
+    }
+
+    // delta 手進む（負なら戻る）。盤などの表示だけを変え、音や演出は出し直さない
+    stepReview(delta) {
+        const controller = this.controller;
+        if (!controller || this.view?.phase !== 'end') return;
+        this.review.step(delta, controller.isOnline ? null
+            : () => replayViews(Game, controller.game.persist(), game => this.reviewable(createGameView(game, null))));
+        // 見返し始めたら、結果の窓はあとから出さない
+        this.resultTimer();
+        this.shownResult = this.view.logCount;
+        this.render();
     }
 
     // 自分の色が置けなくなったら、1行で知らせる
@@ -489,7 +526,7 @@ export default class UI {
     }
 
     renderPlayers() {
-        const v = this.view;
+        const v = this.shownView();
         $('#players').style.setProperty('--colors', String(v.colors.length));
         $('#players').innerHTML = v.colors.map((c, color) => {
             const name = COLORS[color];
@@ -501,7 +538,7 @@ export default class UI {
     }
 
     renderBoard() {
-        const v = this.view;
+        const v = this.shownView();
         if (!v) return;
         const fresh = new Set();
         v.events.filter(e => e.seq > this.lastSeq && e.type === 'place').forEach(e => e.cells.forEach(([x, y]) => fresh.add(y * this.size + x)));
@@ -543,7 +580,7 @@ export default class UI {
     }
 
     renderTray() {
-        const v = this.view;
+        const v = this.shownView();
         if (!v) return;
         const color = this.trayColor();
         const tray = $('#tray');
@@ -595,6 +632,10 @@ export default class UI {
         else text = `${v.players[actor].name}の番（${COLOR_NAMES[COLORS[v.current]]}）`;
         $('#status').className = `status ${actor === v.you && v.phase !== 'end' ? 'mine' : ''}`;
         $('#status').innerHTML = `<span class="dot c-${COLORS[v.current]}"></span>${escapeHtml(text)}`;
+        // 終局のあとの見返し
+        const review = this.review.status(this.reviewable(v), !this.controller.isOnline);
+        paintReviewButtons($('#screen-game'), review);
+        if (review?.reviewing) $('#status').textContent = reviewLabel(review);
     }
 
     openLog() {

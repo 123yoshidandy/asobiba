@@ -15,6 +15,9 @@ import { symbolsSvg, pegSvg, COLOR_NAME, PEG_COLORS } from './art.js';
 import { movesSince } from './game-view.js';
 import { boardSvg, positionOf } from './board-svg.js';
 import { pic } from './help-pictures.js';
+import Game from './game.js';
+import { createGameView } from './game-view.js';
+import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
@@ -66,6 +69,8 @@ export default class UI {
         this.anim = null;        // 動いたばかりの駒 { path, seat }
         this.resultTimer = null;
         this.resultShown = false;
+        // 終局のあとの見返し（盤と欄を描くのに使う、手で変わる項目）
+        this.review = createReview({ fields: ['board', 'current', 'phase', 'ply', 'lastMove', 'winner', 'players', 'trail', 'winCells'] });
         $('#symbols').innerHTML = symbolsSvg();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。2〜6人（5人は遊べない）で、足りない席は CPU
         this.online = new NetplayLobby({
@@ -159,6 +164,7 @@ export default class UI {
         this.view = null;
         this.anim = null;
         this.resultShown = false;
+        this.review.reset();
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         this.lastSeq = this.controller.getView().events.at(-1)?.seq ?? 0;
@@ -197,6 +203,11 @@ export default class UI {
     }
 
     bindStatic() {
+        // 終局のあとの見返しの ‹ ›
+        $('#screen-game').addEventListener('click', (event) => {
+            const delta = reviewStepOf(event);
+            if (delta) this.stepReview(delta);
+        });
         const pick = (selector, key, parse = (v) => v) => $(selector).addEventListener('click', (event) => {
             const button = event.target.closest('button[data-value]');
             if (!button) return;
@@ -366,6 +377,7 @@ export default class UI {
             ${pic('win')}
             <h3>操作</h3>
             <p>自分の駒を押すと、動かせる穴が光ります。飛んで着く穴には、飛ぶ道すじの線が見えます。光った穴を押すと仮の駒と道すじが出るので、同じ穴をもう一度押すと動きます（連続ジャンプも1回で動きます。途中の穴で止まりたいときは、その穴を押します）。最後の手の道すじは点線で、あなたの直前の手より後のほかの人の手は、色の薄い印で残ります。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。盤は、自分の陣が下になるように回して表示します。</p>
+            <p>終局のあとは、盤の上の手数の欄の両側の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい・ふつう・つよい の3つ。やさしいはほとんど思いつきで動かします。ふつうは、一番前へ進む手を選びます。つよいは、数手先の連続ジャンプまで読み、取り残した駒を作りません。</p>`;
     }
@@ -379,6 +391,7 @@ export default class UI {
         this.view = view;
         // 選んでいた駒が動かされたり、番が変わったら、選びを解く
         if (this.sel >= 0 && (!this.myTurn() || view.board[this.sel] !== view.you + 1)) this.clearSelection();
+        this.review.record(view);
         this.playEvents(view, prev);
         this.renderPlayers(view);
         this.renderStatus(view);
@@ -397,6 +410,22 @@ export default class UI {
                 this.showResult();
             }, RESULT_DELAY_MS);
         }
+        // 終局のあとの見返し
+        const review = this.review.status(view, !this.controller.isOnline);
+        paintReviewButtons($('#screen-game'), review);
+        if (review?.reviewing) $('#status').textContent = reviewLabel(review);
+    }
+
+    // delta 手進む（負なら戻る）。盤などの表示だけを変え、音や演出は出し直さない
+    stepReview(delta) {
+        const controller = this.controller;
+        if (!controller || !this.view?.over) return;
+        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null)));
+        // 見返し始めたら、結果の窓はあとから出さない
+        this.resultTimer?.();
+        this.resultTimer = null;
+        this.resultShown = true;
+        this.render();
     }
 
     // 席の呼び名（CPU 戦は「あなた」「CPU」、1台で交代するときは「プレイヤー1」…）
@@ -405,6 +434,7 @@ export default class UI {
     }
 
     renderPlayers(view) {
+        view = this.review.apply(view);   // 見返しの間は、過去の局面
         $('#players').dataset.count = String(view.players.length);
         $('#players').innerHTML = view.players.map((p, seat) => {
             const active = !view.over && view.current === seat;
@@ -428,6 +458,7 @@ export default class UI {
     }
 
     renderBoard(view) {
+        view = this.review.apply(view);   // 見返しの間は、過去の局面
         const orientCorner = view.players[view.orient]?.home ?? 0;
         const viewer = view.players[this.hotseat(view) ? view.current : view.you ?? view.orient];
         const routes = [];

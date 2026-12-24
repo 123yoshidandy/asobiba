@@ -11,6 +11,9 @@ import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, pieceSvg } from './art.js';
 import { boardSvg } from './board-svg.js';
 import { pic } from './help-pictures.js';
+import Game from './game.js';
+import { createGameView } from './game-view.js';
+import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
@@ -62,6 +65,8 @@ class UI {
         this.selected = -1;      // 選んでいる駒
         this.resultTimer = null;
         this.resultShown = false;
+        // 終局のあとの見返し（盤と欄を描くのに使う、手で変わる項目）
+        this.review = createReview({ fields: ['board', 'current', 'phase', 'ply', 'lastMove', 'winner', 'captured', 'pieces'] });
         $('#symbols').innerHTML = symbolsSvg();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。2人で、足りない席は CPU
         this.online = new NetplayLobby({
@@ -163,6 +168,7 @@ class UI {
         this.view = null;
         this.anim = -1;
         this.resultShown = false;
+        this.review.reset();
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         this.lastSeq = this.controller.getView().events.at(-1)?.seq ?? 0;
@@ -202,6 +208,11 @@ class UI {
     }
 
     bindStatic() {
+        // 終局のあとの見返しの ‹ ›
+        $('#screen-game').addEventListener('click', (event) => {
+            const delta = reviewStepOf(event);
+            if (delta) this.stepReview(delta);
+        });
         const pick = (selector, key, parse = (v) => v) => $(selector).addEventListener('click', (event) => {
             const button = event.target.closest('button[data-value]');
             if (!button) return;
@@ -370,6 +381,7 @@ class UI {
             ${pic('stuck')}
             <h3>操作</h3>
             <p>最初の2手は、金の点線の輪が付いた石を押して取り除きます。そのあとは、飛べる石を押すと選ばれ、飛べるマスに点が出ます（数字は飛び越える石の数）。そのマスを押すと動かします。もう一度同じ石を押すと選びなおせます。直前の手は動かす前と後のマスが色づき、取られた石のマスには×が出ます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。CPU 戦では、黒と白のどちらを持つかを選べます。</p>
+            <p>終局のあとは、対局者の欄の両側の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい・ふつう・つよい の3つ。やさしいはほとんど思いつきで動かします。ふつうは、少し先を見て指します。つよいは、深く先を読んで、相手を動けなくします。</p>`;
     }
@@ -383,6 +395,7 @@ class UI {
         this.view = view;
         // 選んだ駒が動かせなくなった（手番が替わった・待ったなど）ら、選びなおす
         if (this.selected >= 0 && (!this.myTurn() || !this.targetsOf(this.selected).size)) this.selected = -1;
+        this.review.record(view);
         this.playEvents(view, prev);
         this.renderPlayers(view);
         this.renderStatus(view);
@@ -401,6 +414,22 @@ class UI {
                 this.showResult();
             }, RESULT_DELAY_MS);
         }
+        // 終局のあとの見返し
+        const review = this.review.status(view, !this.controller.isOnline);
+        paintReviewButtons($('#screen-game'), review);
+        if (review?.reviewing) $('#status').textContent = reviewLabel(review);
+    }
+
+    // delta 手進む（負なら戻る）。盤などの表示だけを変え、音や演出は出し直さない
+    stepReview(delta) {
+        const controller = this.controller;
+        if (!controller || !this.view?.over) return;
+        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null)));
+        // 見返し始めたら、結果の窓はあとから出さない
+        this.resultTimer?.();
+        this.resultTimer = null;
+        this.resultShown = true;
+        this.render();
     }
 
     // 席の呼び名（CPU 戦は「あなた」「CPU」、2人で遊ぶときは「プレイヤー1」「プレイヤー2」）
@@ -409,6 +438,7 @@ class UI {
     }
 
     renderPlayers(view) {
+        view = this.review.apply(view);   // 見返しの間は、過去の局面
         const firstSeat = view.firstSeat ?? 0;
         // 席の順に並べる
         $('#players').innerHTML = [0, 1].map(seat => {
@@ -438,6 +468,7 @@ class UI {
     }
 
     renderBoard(view) {
+        view = this.review.apply(view);   // 見返しの間は、過去の局面
         const mine = this.myTurn();
         const movable = mine && view.phase === 'play' ? new Set(view.moves.map(m => m.from)) : null;
         const removable = mine && view.removable.length ? new Set(view.removable) : null;
