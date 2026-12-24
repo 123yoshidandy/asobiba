@@ -566,3 +566,16 @@ button:disabled { cursor: default; }
 #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { order: -1; box-sizing: border-box; flex: 0 0 auto; align-self: center; justify-self: center; grid-column: 1 / -1; width: 328px; max-width: 100%; min-height: 44px; }
 #screen-title :has(> :is(#resume, #resume-button, #continue):is(.primary, .btn-primary):not([hidden], .hidden)) > :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn, #start-round) { flex: 1 1 auto; align-self: auto; justify-self: stretch; grid-column: auto; width: auto; }
 @media (max-height: 500px) { #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { width: 200px; } }
+
+/* 色だけに頼らない印：幽霊の上の中央とタオの札に、色の漢字を添える */
+.ghost[class*="c"]::after { position: absolute; top: 2px; left: 48%; font-size: 10px; line-height: 12px; font-weight: 700; color: rgba(255, 255, 255, .92); pointer-events: none; }
+.ghost.c0::after { content: '赤'; }
+.ghost.c1::after { content: '黄'; }
+.ghost.c2::after { content: '緑'; }
+.ghost.c3::after { content: '青'; }
+.ghost.c4::after { content: '黒'; }
+.tok.c0::before { content: '赤'; }
+.tok.c1::before { content: '黄'; }
+.tok.c2::before { content: '緑'; }
+.tok.c3::before { content: '青'; }
+.tok.c4::before { content: '黒'; }
