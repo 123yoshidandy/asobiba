@@ -2001,6 +2001,19 @@ button.primary.secondary {
     #topbar:has(#turn-stats .stat:nth-child(4)) h1 {
         display: none;
     }
+
+    /* 手番の名前が「プ…」にならないように、帯の間を詰める */
+    #topbar {
+        gap: 8px;
+    }
+
+    .brand {
+        gap: 3px;
+    }
+
+    .stat {
+        padding: 2px 6px;
+    }
 }
 
 /* ===== オンライン対戦（入口とロビーは共通の NetplayLobby） ===== */
