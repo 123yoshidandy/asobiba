@@ -1,0 +1,92 @@
+name: WebKit Check
+
+# 全ゲームのタイトルと遊び始めの画面を、WebKit（iPhone の Safari に近い環境）で確かめる（scripts/webkit-check.mjs）
+# 知らせるだけで、公開（pages.yml）は止めない。週1回と、手で流すとき
+#   gh workflow run webkit-check.yml（ゲームをしぼるなら -f games="hex go"）
+on:
+  schedule:
+    - cron: '0 20 * * 6' # 毎週日曜の 5:00（日本時間）
+  workflow_dispatch:
+    inputs:
+      games:
+        description: 対象のゲーム（空白区切り。空なら全部）
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: webkit-check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PLAYWRIGHT_VERSION: '1.66.1'
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - name: Install Japanese fonts
+        uses: ./.github/actions/fonts
+      # リポジトリの依存には足さず、作業用の場所に入れる
+      - name: Install Playwright WebKit
+        run: |
+          npm install --prefix "$RUNNER_TEMP/playwright" --no-audit --no-fund "playwright@$PLAYWRIGHT_VERSION"
+          "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" install --with-deps webkit
+      - name: Build site
+        run: node scripts/build-site.mjs
+      - name: Check on WebKit
+        env:
+          GAMES: ${{ inputs.games }}
+          PLAYWRIGHT_DIR: ${{ runner.temp }}/playwright
+        run: |
+          read -r -a games <<< "$(printf '%s' "$GAMES" | tr '\r\n\t' '   ')"
+          for game in "${games[@]}"; do
+            if ! [[ "$game" =~ ^[a-z0-9][a-z0-9-]*$ && -f "games/$game/package.json" ]]; then
+              echo "::error::games/ にないゲーム名があります"
+              exit 1
+            fi
+          done
+          node scripts/webkit-check.mjs "${games[@]}" --site _site --shard ${{ matrix.shard }}/4 --jobs 3 --out webkit-check/shard-${{ matrix.shard }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: webkit-check-${{ matrix.shard }}
+          path: webkit-check/
+          if-no-files-found: ignore
+
+  report:
+    needs: check
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: webkit-check-*
+          path: webkit-check
+      - name: Report results
+        run: |
+          mkdir -p webkit-check
+          set +e
+          node scripts/webkit-check.mjs --report webkit-check > webkit-check/results.md
+          status=$?
+          set -e
+          cat webkit-check/results.md >> "$GITHUB_STEP_SUMMARY"
+          cat webkit-check/results.md
+          exit $status
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: webkit-check-results
+          path: webkit-check/results.md
