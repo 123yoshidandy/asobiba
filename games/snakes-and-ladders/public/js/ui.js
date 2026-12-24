@@ -33,6 +33,7 @@ const PICK_MS = 500;            // 券で目を決めたことを見せる間
 const HOP_MS = 220;             // 駒が1マス進む時間
 const FLY_MS = 750;             // はしごで上がる・ヘビで落ちる時間
 const RESULT_DELAY_MS = 900;    // 最後の手から、結果を出すまでの間
+const SWITCH_GUARD_MS = 450;    // 目のボタンに切り替えた直後は、押しても受けない（二度押しで券を使わないように）
 const MAX_ANIMATED_EVENTS = 10; // 1回の更新で、動きを見せる出来事の数の上限
 
 const $ = (selector) => document.querySelector(selector);
@@ -72,6 +73,9 @@ export default class UI {
         this.boardId = null;
         this.tokens = [];
         this.picking = false;
+        this.pickShownAt = -Infinity; // 目のボタンを出した時刻
+        this.moving = null;           // 動きを見せている間の、動いている人の席
+        this.busyTimer = null;
         this.dieValue = 0;
         this.lastLog = null;
         this.busy = false;
@@ -148,7 +152,8 @@ export default class UI {
         this.controller = controller;
         this.view = this.controller.getView();
         this.lastSeq = this.view.events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は動かさない
-        this.dieValue = this.view.rolled ?? 0;
+        // 手番が移ると rolled は空になるので、最後に出た目を出来事から拾う（下の文と合わせる）
+        this.dieValue = this.view.rolled ?? this.lastRollOf(this.view.events) ?? 0;
         this.lastLog = this.view.logs.at(-1) ?? null;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
@@ -173,6 +178,7 @@ export default class UI {
         this.resultTimer = null;
         this.clearTimers();
         this.busy = false;
+        this.moving = null;
         if ($('#result').open) $('#result').close();
     }
 
@@ -244,6 +250,7 @@ export default class UI {
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
             if (!button || button.disabled || !this.myTurn() || this.busy) return;
+            if (button.dataset.act === 'pick' && this.tooSoonAfterSwitch(event)) return;
             this.hintCommand = null;
             if (button.dataset.act === 'roll') this.controller?.send({ type: 'roll' });
             else if (button.dataset.act === 'pick') this.controller?.send({ type: 'pick', value: Number(button.dataset.value) });
@@ -290,6 +297,11 @@ export default class UI {
 
     // ---- 操作 ----
 
+    // 目のボタンに切り替えた直後の押し（キーボードは detail が 0 なので通す）
+    tooSoonAfterSwitch(event) {
+        return event.detail > 0 && performance.now() - this.pickShownAt < SWITCH_GUARD_MS;
+    }
+
     myTurn() {
         const view = this.view;
         return !!view && view.phase !== 'end' && view.turn === view.you;
@@ -305,12 +317,15 @@ export default class UI {
         this.hintCommand = null;
         this.picking = false;
         if (this.view.logs.length > 0) this.lastLog = this.view.logs.at(-1);
-        const rolls = fresh.filter(e => e.type === 'roll');
-        const lastRoll = rolls.at(-1)?.value ?? null;
+        const lastRoll = this.lastRollOf(fresh);
         this.render();
         this.animate(fresh);
         if (lastRoll !== null) this.dieValue = lastRoll;
         this.afterRender();
+    }
+
+    lastRollOf(events) {
+        return events.filter(e => e.type === 'roll').at(-1)?.value ?? null;
     }
 
     boardData() {
@@ -323,6 +338,7 @@ export default class UI {
         if (events.length === 0) return;
         // 一度にたくさん届いたとき（裏のタブから戻ったときなど）は、動かさずに今の状態だけを見せる
         if (events.length > MAX_ANIMATED_EVENTS) {
+            this.dieValue = this.lastRollOf(events) ?? this.dieValue;
             this.renderDie();
             return;
         }
@@ -345,7 +361,9 @@ export default class UI {
             if (e.type === 'roll') {
                 if (e.picked) {
                     this.later(t, () => {
-                        this.banner(`券で ${e.value} を選んだ`, 'choice');
+                        this.dieValue = e.value;
+                        this.renderDie();
+                        this.banner(`${name(e.seat)}：券で ${e.value} を選んだ`, 'choice');
                         music.play('notify');
                     });
                     t += PICK_MS;
@@ -414,16 +432,24 @@ export default class UI {
         }
         // 見せている間は、CPU の手と、操作を待たせる
         Motion.read(t);
+        this.moving = events.filter(e => e.type === 'roll').at(-1)?.seat ?? null;
         this.setBusy(total);
     }
 
     setBusy(ms) {
         this.busy = true;
-        this.later(ms, () => {
+        // 前の動きの待ちが残っていたら取り消す（オンラインで続けて届いても、後の動きが終わるまで結果を出さない）
+        clearTimeout(this.busyTimer);
+        this.timers = this.timers.filter(x => x !== this.busyTimer);
+        this.busyTimer = this.later(ms, () => {
             this.busy = false;
+            this.moving = null;
+            this.renderStatus();
+            this.renderDie();
             this.renderActions();
             this.markHint();
         });
+        this.renderStatus();
         this.renderActions();
     }
 
@@ -434,6 +460,7 @@ export default class UI {
             fn();
         }, ms);
         this.timers.push(id);
+        return id;
     }
 
     clearTimers() {
@@ -468,6 +495,7 @@ export default class UI {
 
     setPicking(on) {
         this.picking = on && this.myTurn() && !this.busy && (this.myPlayer()?.tickets ?? 0) > 0;
+        if (this.picking) this.pickShownAt = performance.now();
         this.renderActions();
         this.renderStatus();
         this.renderMarks();
@@ -502,8 +530,8 @@ export default class UI {
         const command = this.controller?.hint();
         if (!command) return this.toast('いまはあなたの番ではありません');
         this.hintCommand = command;
-        if (command.type === 'pick') this.picking = true;
-        else this.picking = false;
+        if (command.type === 'pick' && !this.picking) this.pickShownAt = performance.now();
+        this.picking = command.type === 'pick';
         this.render();
         if (command.type === 'roll') this.toast('おすすめ：サイコロを振る');
         else this.toast(`おすすめ：券を使って ${command.value} を選ぶ`);
@@ -588,6 +616,8 @@ export default class UI {
     statusText() {
         const view = this.view;
         if (view.phase === 'end') return '';
+        // 動きの間は、結果を先に言わない
+        if (this.busy && this.moving !== null) return `${this.moving === view.you ? 'あなた' : view.players[this.moving]?.name ?? ''}が進んでいます`;
         const mine = this.myTurn();
         const name = view.players[view.turn].name;
         if (mine && this.picking) return '出したい目を選ぼう（盤の数字が、その目で止まるマス）';
