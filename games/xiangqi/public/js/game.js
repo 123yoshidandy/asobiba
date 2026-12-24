@@ -162,17 +162,19 @@ class Game {
         return checks;
     }
 
-    // 引き分け・反則負けが近いことの知らせ（なければ null）
+    // 引き分け・反則負けが近いことの知らせ（なければ null。2つあれば2行）
     warning() {
         if (this.isOver()) return null;
+        const lines = [];
         const at = [];
         this.keys.forEach((k, i) => { if (k === this.keys.at(-1)) at.push(i); });
         if (at.length === 2) {
             const checks = this.checksSince(at[0]);
-            return checks[RED] !== checks[BLACK] ? '同じ局面2回目（王手し続けた側が負け）' : '同じ局面2回目（3回で引き分け）';
+            lines.push(checks[RED] !== checks[BLACK] ? '同じ局面が2回目（王手を続けた側が負け）' : '同じ局面が2回目（3回目で千日手）');
         }
         const left = NO_CAPTURE_LIMIT - this.sinceCapture;
-        return left <= DRAW_WARNING_MOVES ? `あと${left}手で引き分け` : null;
+        if (left <= DRAW_WARNING_MOVES) lines.push(`駒を取らなければ、あと${left}手で引き分け`);
+        return lines.length ? lines.join('\n') : null;
     }
 
     // i 手目（0 始まり）を指した席。赤の席が先手なので、偶数手目が赤の席
