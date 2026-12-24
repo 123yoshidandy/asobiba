@@ -6,6 +6,9 @@
  * 状態：{ edges: [0|1|2 …] }（辺ごとに 0 未定・1 線・2 ×）
  * 入力：{ edges: [辺の番号…], value: 0|1|2 }（なぞった・押した辺をまとめて同じ値にする）
  *
+ * 盤の形（四角の問題には項目を付けない）：shape: 'hex'（六角のマス）・'tri'（三角のマス）。width・height は盤の大きさ
+ * どの形を作るかはシードで決まる（variantSeed）。2^40 より小さいシードは、四角の盤
+ *
  * 辺の番号：横の辺（上から r 本目の横線の、左から c 番目）が r * width + c、その後に縦の辺（上から r 段目の、左から c 本目）が
  * (height + 1) * width + r * (width + 1) + c。点の番号は r * (width + 1) + c
  */
@@ -17,6 +20,11 @@ export const LINE = 1;
 export const CROSS = 2;
 
 export const SIZES = { easy: 5, normal: 7, hard: 10 };
+// 六角の盤は1辺のマスの数、三角の盤は大きい三角の1辺のマスの数
+export const SHAPE_SIZES = { hex: { easy: 3, normal: 4, hard: 4 }, tri: { easy: 5, normal: 7, hard: 8 } };
+const SHAPE_BASE = { hex: 2 ** 40, tri: 2 ** 41 };
+export const variantSeed = (variant, seed) => (SHAPE_BASE[variant] ?? 0) + (seed >>> 0);
+export const variantOfSeed = (seed) => (seed >= SHAPE_BASE.tri ? 'tri' : seed >= SHAPE_BASE.hex ? 'hex' : 'square');
 // 輪の内側にするマスの割合の目安
 const INSIDE_RATIO = { easy: 0.5, normal: 0.55, hard: 0.55 };
 // 版 1 の作り方で、数字を外せるかを確かめるときの、場合分けの手数の上限（超えたら外さない）
@@ -64,7 +72,72 @@ export function geometry(width, height) {
     return geo;
 }
 
-export const geometryOf = (puzzle) => geometry(puzzle.width, puzzle.height);
+// 六角・三角の盤のマス（頂点の座標の一覧）。座標の1は、六角のマスの横幅ほど
+const TRI_SIDE = 1.2;
+function polygonsOf(shape, size) {
+    const polygons = [];
+    if (shape === 'hex') {
+        const radius = size - 1;
+        const circ = 1 / Math.sqrt(3);
+        for (let r = -radius; r <= radius; r++) {
+            for (let q = Math.max(-radius, -radius - r); q <= Math.min(radius, radius - r); q++) {
+                const cx = q + r / 2 + radius + 0.5;
+                const cy = (r + radius) * 1.5 * circ + circ;
+                polygons.push(Array.from({ length: 6 }, (_, k) => {
+                    const angle = (Math.PI / 3) * k - Math.PI / 2;
+                    return [cx + circ * Math.cos(angle), cy + circ * Math.sin(angle)];
+                }));
+            }
+        }
+        return polygons;
+    }
+    const rise = (TRI_SIDE * Math.sqrt(3)) / 2;
+    const at = (r, k) => [((size - r) / 2 + k) * TRI_SIDE, r * rise];
+    for (let r = 0; r < size; r++) {
+        for (let k = 0; k <= r; k++) {
+            polygons.push([at(r, k), at(r + 1, k + 1), at(r + 1, k)]);
+            if (k < r) polygons.push([at(r, k), at(r, k + 1), at(r + 1, k + 1)]);
+        }
+    }
+    return polygons;
+}
+
+// 形のある盤の geometry（四角と同じ項目に、点の座標 pos と、マスの形 polygons を足す）
+export function shapedGeometry(shape, size) {
+    const key = `${shape}:${size}`;
+    if (geometryCache.has(key)) return geometryCache.get(key);
+    const polygons = polygonsOf(shape, size);
+    const vertexIds = new Map();
+    const pos = [];
+    const vertex = ([x, y]) => {
+        const id = `${x.toFixed(3)},${y.toFixed(3)}`;
+        if (!vertexIds.has(id)) vertexIds.set(id, pos.push([x, y]) - 1);
+        return vertexIds.get(id);
+    };
+    const edgeIds = new Map();
+    const edgeEnds = [];
+    const edgeCells = [];
+    const cellEdges = polygons.map((points, cell) => {
+        const ids = points.map(vertex);
+        return ids.map((a, i) => {
+            const b = ids[(i + 1) % ids.length];
+            const id = a < b ? `${a}-${b}` : `${b}-${a}`;
+            if (!edgeIds.has(id)) {
+                edgeIds.set(id, edgeEnds.push([a, b]) - 1);
+                edgeCells.push([]);
+            }
+            edgeCells[edgeIds.get(id)].push(cell);
+            return edgeIds.get(id);
+        });
+    });
+    const vertexEdges = pos.map(() => []);
+    edgeEnds.forEach(([a, b], e) => { vertexEdges[a].push(e); vertexEdges[b].push(e); });
+    const geo = { shape, size, pos, polygons, edgeCount: edgeEnds.length, vertexCount: pos.length, edgeEnds, edgeCells, cellEdges, vertexEdges };
+    geometryCache.set(key, geo);
+    return geo;
+}
+
+export const geometryOf = (puzzle) => (puzzle.shape ? shapedGeometry(puzzle.shape, puzzle.width) : geometry(puzzle.width, puzzle.height));
 
 // ---------- 理屈で決める（解く・ヒント） ----------
 // 解くときの値：-1 未定・0 ×・1 線
@@ -211,7 +284,7 @@ export function propagate(geo, clues, e, limit = Infinity) {
             const edges = cellEdges[cell];
             let lines = 0;
             let unknown = 0;
-            for (let k = 0; k < 4; k++) {
+            for (let k = 0; k < edges.length; k++) {
                 const v = e[edges[k]];
                 if (v === 1) lines++;
                 else if (v < 0) unknown++;
@@ -220,7 +293,7 @@ export function propagate(geo, clues, e, limit = Infinity) {
             if (!unknown || (lines !== clue && lines + unknown !== clue)) continue;
             if (++steps > limit) return true;
             const value = lines === clue ? 0 : 1;
-            for (let k = 0; k < 4; k++) if (e[edges[k]] < 0) e[edges[k]] = value;
+            for (let k = 0; k < edges.length; k++) if (e[edges[k]] < 0) e[edges[k]] = value;
             changed = true;
         }
         for (let v = 0; v < vertexEdges.length; v++) {
@@ -461,9 +534,77 @@ function loopOf(geo, inside) {
 // 輪をでたらめに作り、すべてのマスに数字を置いてから、解が1つのままの数字を外していく
 // やさしいは、場合分けなしの理屈だけで解ける問題。ふつう・むずかしいは、仮置き1段で解ける問題
 export function generate(seed, difficulty = 'normal') {
-    return build(seed, difficulty, (puzzle) => (difficulty === 'easy'
+    const unique = (puzzle) => (difficulty === 'easy'
         ? solvesByLogic(puzzle)
-        : solveByTrial(puzzle, TRIAL_LIMIT[difficulty] ?? TRIAL_LIMIT.normal) !== null));
+        : solveByTrial(puzzle, TRIAL_LIMIT[difficulty] ?? TRIAL_LIMIT.normal) !== null);
+    const shape = variantOfSeed(seed);
+    return shape === 'square' ? build(seed, difficulty, unique) : buildShaped(shape, seed, difficulty, unique);
+}
+
+// 形のある盤の内側のマス：となりへ広げる。どの点も、境目の辺は2本まで。外側は盤の外までつながる
+function shapedRegion(geo, random, target) {
+    const count = geo.cellEdges.length;
+    const inside = new Uint8Array(count);
+    const neighbors = geo.cellEdges.map((edges, cell) => edges.flatMap(edge => geo.edgeCells[edge].filter(x => x !== cell)));
+    const boundary = (edge) => {
+        const [a, b] = geo.edgeCells[edge];
+        return inside[a] !== (b === undefined ? 0 : inside[b]);
+    };
+    const noPinch = (cell) => geo.cellEdges[cell].every(edge => geo.edgeEnds[edge].every(v => geo.vertexEdges[v].filter(boundary).length <= 2));
+    const outsideConnected = () => {
+        const reached = new Uint8Array(count);
+        const stack = [];
+        for (let i = 0; i < count; i++) {
+            if (!inside[i] && neighbors[i].length < geo.cellEdges[i].length) {
+                reached[i] = 1;
+                stack.push(i);
+            }
+        }
+        while (stack.length) {
+            for (const n of neighbors[stack.pop()]) {
+                if (!inside[n] && !reached[n]) {
+                    reached[n] = 1;
+                    stack.push(n);
+                }
+            }
+        }
+        return inside.every((v, i) => v || reached[i]);
+    };
+    inside[randomInt(random, count)] = 1;
+    for (let size = 1, fails = 0; size < target && fails < count * 4;) {
+        const frontier = [];
+        for (let i = 0; i < count; i++) if (!inside[i] && neighbors[i].some(n => inside[n])) frontier.push(i);
+        if (!frontier.length) break;
+        const cell = frontier[randomInt(random, frontier.length)];
+        inside[cell] = 1;
+        if (noPinch(cell) && outsideConnected()) size++;
+        else {
+            inside[cell] = 0;
+            fails++;
+        }
+    }
+    return inside;
+}
+
+function buildShaped(shape, seed, difficulty, unique) {
+    const size = SHAPE_SIZES[shape][difficulty] ?? SHAPE_SIZES[shape].normal;
+    const ratio = INSIDE_RATIO[difficulty] ?? INSIDE_RATIO.normal;
+    const random = createRandom(seed);
+    const geo = shapedGeometry(shape, size);
+    const cells = geo.cellEdges.length;
+    for (let attempt = 0; attempt < 200; attempt++) {
+        const lines = loopOf(geo, shapedRegion(geo, random, Math.round(cells * ratio)));
+        const clues = geo.cellEdges.map(edges => edges.filter(edge => lines[edge]).length);
+        const puzzle = { shape, width: size, height: size, clues };
+        if (!unique(puzzle)) continue;
+        for (const cell of shuffle(Array.from({ length: cells }, (_, i) => i), random)) {
+            const keep = clues[cell];
+            clues[cell] = null;
+            if (!unique(puzzle)) clues[cell] = keep;
+        }
+        return puzzle;
+    }
+    throw new Error('スリザーリンクの問題を作れませんでした');
 }
 
 // 版 1 の作り方（ふつう・むずかしいは、場合分けの手数の中で解が1つ）。版のない保存の続きを、同じ問題で再生するために残す

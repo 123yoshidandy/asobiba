@@ -5,7 +5,7 @@
  * ヒントの cells（光らせるもの）は { k: 'e'|'c'|'v'|'x', i } の配列（辺・マス・点・薄い ×）
  */
 
-import { generate, generateFirst, solveByTrial, countSolutions, findDeduction, propagate, isSolution, geometryOf, LINE, CROSS, EMPTY, SIZES, GENERATOR_VERSION } from './logic.js';
+import { generate, generateFirst, solveByTrial, countSolutions, findDeduction, propagate, isSolution, geometryOf, LINE, CROSS, EMPTY, SIZES, GENERATOR_VERSION, variantSeed, variantOfSeed } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
 import { randomInt } from '../../random.js';
@@ -16,7 +16,7 @@ import { randomInt } from '../../random.js';
 const origins = new WeakMap(); // 問題 → 作ったときの { seed, difficulty }
 function generateTracked(seed, difficulty = 'normal') {
     const puzzle = generate(seed, difficulty);
-    if (difficulty !== 'easy') origins.set(puzzle, { seed, difficulty });
+    if (difficulty !== 'easy' && !puzzle.shape) origins.set(puzzle, { seed, difficulty });
     return puzzle;
 }
 function adoptVersion(puzzle, input) {
@@ -150,9 +150,9 @@ const slitherlink = {
     name: 'スリザーリンク',
     rules: [
         '点と点の間に線を引いて、1つの輪を作りましょう。輪は交わったり、枝分かれしたりできません。',
-        'マスの数字は、そのマスのまわり4辺のうち、線を引く辺の数です。数字のないマスは、何本でもかまいません。',
+        'マスの数字は、そのマスのまわりの辺（四角は4本・六角は6本・三角は3本）のうち、線を引く辺の数です。数字のないマスは、何本でもかまいません。',
         '線を引かないとわかった辺には × を付けておけます。',
-        '解き始めの手がかりは、盤のかどの 3、となり合う 3、0 のとなりの 3 です。'
+        '四角の盤の解き始めの手がかりは、盤のかどの 3、となり合う 3、0 のとなりの 3 です。タイトル画面の「盤」で、六角のマス・三角のマスの盤も選べます。'
     ],
     hintTarget: '次に線が入る辺と、その根拠の数字や点。× を付ける手は示しません',
     controls: '下の「線」「×」で付けるものを選び、辺を押すか、点から点へなぞります。同じ印の辺を押すと消えます。本数がそろった数字（0 も）を押すと、残りの辺にまとめて × が付き、もう一度押すと消えます。',
@@ -160,6 +160,12 @@ const slitherlink = {
     difficulties: { easy: `${SIZES.easy}×${SIZES.easy}`, normal: `${SIZES.normal}×${SIZES.normal}`, hard: `${SIZES.hard}×${SIZES.hard}` },
     // CPU が1手（ヒント1つ分：1つの決まりで決まる辺）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 2,
+    variants: {
+        label: '盤',
+        options: [{ id: 'square', label: '四角' }, { id: 'hex', label: '六角' }, { id: 'tri', label: '三角' }],
+        seed: variantSeed,
+        of: variantOfSeed
+    },
     // 遊び方の図（examples.js）
     examples,
 

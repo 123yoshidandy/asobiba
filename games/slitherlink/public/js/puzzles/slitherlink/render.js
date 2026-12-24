@@ -44,6 +44,8 @@ const NOTE_HEIGHT = 28; // 理由の一言と、その上の隙間
 const MARGIN = 0.4; // 盤面のまわりの余白（マスの大きさを1として）
 const EDGE_REACH = 0.42; // 押した位置が、辺からこれより近ければ、その辺を押したことにする（マスの大きさを1として）
 const CLUE_REACH = 0.25; // マスの真ん中から縦横ともこれより近ければ、数字を押したことにする
+// 六角・三角の盤：辺・数字・点の当たりの大きさと、数字の文字の大きさ
+const SHAPE_REACH = { hex: { edge: 0.27, clue: 0.25, vertex: 0.25, font: 0.46 }, tri: { edge: 0.24, clue: 0.2, vertex: 0.3, font: 0.42 } };
 const TAP_SLIP = 0.6; // 辺が1本も通らないなぞりは、動きがこれより小さければ、押したことにする
 
 export function render(container, puzzle, initial, { onInput = () => {}, readOnly = false } = {}) {
@@ -56,10 +58,17 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let mode = LINE;
     let stroke = null; // なぞっている途中 { pointer, x, y, vertices, edges, value, dragging }
 
-    const vb = [-MARGIN, -MARGIN, w + MARGIN * 2, h + MARGIN * 2];
+    const reach = SHAPE_REACH[puzzle.shape] ?? null;
+    const boardWidth = reach ? Math.max(...geo.pos.map(p => p[0])) : w;
+    const boardHeight = reach ? Math.max(...geo.pos.map(p => p[1])) : h;
+    const centers = reach
+        ? geo.polygons.map(points => [points.reduce((s, p) => s + p[0], 0) / points.length, points.reduce((s, p) => s + p[1], 0) / points.length])
+        : clues.map((_, cell) => [(cell % w) + 0.5, Math.floor(cell / w) + 0.5]);
+    const vb = [-MARGIN, -MARGIN, boardWidth + MARGIN * 2, boardHeight + MARGIN * 2];
     const board = svg('svg', { viewBox: vb.join(' '), role: 'img', 'aria-label': '盤面' });
-    board.append(svg('rect', { class: 'bg', x: 0, y: 0, width: w, height: h }));
-    const vertexXY = (v) => [v % (w + 1), Math.floor(v / (w + 1))];
+    if (reach) board.append(...geo.polygons.map(points => svg('polygon', { class: 'bg', points: points.join(' ') })));
+    else board.append(svg('rect', { class: 'bg', x: 0, y: 0, width: w, height: h }));
+    const vertexXY = (v) => (reach ? geo.pos[v] : [v % (w + 1), Math.floor(v / (w + 1))]);
     const edgeXY = (edge) => {
         const [a, b] = geo.edgeEnds[edge];
         return [...vertexXY(a), ...vertexXY(b)];
@@ -67,7 +76,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
 
     const clueNodes = clues.map((clue, cell) => {
         if (clue === null) return null;
-        const node = svg('text', { class: 'clue', x: (cell % w) + 0.5, y: Math.floor(cell / w) + 0.53, 'font-size': 0.62 });
+        const node = svg('text', { class: 'clue', x: centers[cell][0], y: centers[cell][1] + 0.03, 'font-size': reach?.font ?? 0.62 });
         node.textContent = String(clue);
         board.append(node);
         return node;
@@ -136,6 +145,10 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         });
         markLayer.replaceChildren(...marks);
         hintLayer.replaceChildren(...(decoration.highlight ?? []).map(({ k, i }) => {
+            if (k === 'c' && reach) {
+                const [cx, cy] = centers[i];
+                return svg('polygon', { class: 'hint-cell recommended', points: geo.polygons[i].map(([x, y]) => [cx + (x - cx) * 0.76, cy + (y - cy) * 0.76]).join(' ') });
+            }
             if (k === 'c') return svg('rect', { class: 'hint-cell recommended', x: (i % w) + 0.12, y: Math.floor(i / w) + 0.12, width: 0.76, height: 0.76, rx: 0.12 });
             if (k === 'v') {
                 const [x, y] = vertexXY(i);
@@ -169,12 +182,33 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     // 点を中心にした1マス四方を1つのマスと数える座標にする（盤の外は、いちばん近い点の範囲にする）
     const aroundVertex = ([x, y]) => [Math.min(w + 1 - 1e-6, Math.max(0, x + 0.5)), Math.min(h + 1 - 1e-6, Math.max(0, y + 0.5))];
     const vertexAt = (x, y) => {
+        if (reach) {
+            let best = { v: 0, d: Infinity };
+            geo.pos.forEach(([px, py], v) => {
+                const d = Math.hypot(x - px, y - py);
+                if (d < best.d) best = { v, d };
+            });
+            return best;
+        }
         const c = Math.min(w, Math.max(0, Math.round(x)));
         const r = Math.min(h, Math.max(0, Math.round(y)));
         return { v: r * (w + 1) + c, d: Math.hypot(x - c, y - r) };
     };
     // いちばん近い辺
     const edgeAt = (x, y) => {
+        if (reach) {
+            // 線分までの距離がいちばん近い辺
+            let best = -1;
+            let near = reach.edge;
+            geo.edgeEnds.forEach(([a, b], edge) => {
+                const [ax, ay] = geo.pos[a];
+                const [bx, by] = geo.pos[b];
+                const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)));
+                const d = Math.hypot(x - ax - (bx - ax) * t, y - ay - (by - ay) * t);
+                if (d < near) [best, near] = [edge, d];
+            });
+            return best;
+        }
         const hr = Math.round(y);
         const hc = Math.floor(x);
         const vc = Math.round(x);
@@ -190,10 +224,9 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
 
     // 数字の上を押したとき、本数がそろっていれば、残りの辺の × をまとめて付ける（残りがなければ消す）。当てはまらなければ null
     const clueInput = (x, y) => {
-        const c = Math.floor(x);
-        const r = Math.floor(y);
-        if (c < 0 || c >= w || r < 0 || r >= h || Math.abs(x - c - 0.5) > CLUE_REACH || Math.abs(y - r - 0.5) > CLUE_REACH) return null;
-        const cell = r * w + c;
+        const limit = reach?.clue ?? CLUE_REACH;
+        const cell = centers.findIndex(([cx, cy]) => Math.abs(x - cx) <= limit && Math.abs(y - cy) <= limit);
+        if (cell < 0) return null;
         const around = geo.cellEdges[cell];
         if (clues[cell] === null || around.filter(edge => state.edges[edge] === LINE).length !== clues[cell]) return null;
         const open = around.filter(edge => state.edges[edge] === EMPTY);
@@ -210,6 +243,15 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         if (path.length >= 2 && v === path[path.length - 2]) {
             path.pop();
             stroke.edges.pop();
+            return true;
+        }
+        if (reach) {
+            // 六角・三角は、辺でつながる点だけを足す
+            const edge = edgeBetween(last, v);
+            if (edge < 0 || stroke.edges.includes(edge)) return false;
+            if (!stroke.edges.length) stroke.value = state.edges[edge] === mode ? EMPTY : mode;
+            stroke.edges.push(edge);
+            path.push(v);
             return true;
         }
         const [lx, ly] = vertexXY(last);
@@ -248,6 +290,17 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             stroke.moved = Math.max(stroke.moved, Math.hypot(x - stroke.x, y - stroke.y));
             if (!stroke.dragging && stroke.moved < 0.4) continue;
             stroke.dragging = true;
+            if (reach) {
+                // 途中の位置も細かく調べて、近くを通った点を順につなぐ
+                const [ax, ay] = stroke.at;
+                const steps = Math.max(1, Math.ceil(Math.hypot(x - ax, y - ay) / 0.1));
+                for (let i = 1; i <= steps; i++) {
+                    const near = vertexAt(ax + ((x - ax) * i) / steps, ay + ((y - ay) * i) / steps);
+                    if (near.d < reach.vertex && extend(near.v)) changed = true;
+                }
+                stroke.at = [x, y];
+                continue;
+            }
             for (const [c, r] of cellsBetween(...aroundVertex(stroke.at), ...aroundVertex([x, y]))) stroke.passed.push(r * (w + 1) + c);
             stroke.at = [x, y];
             if (vertexAt(x, y).d >= 0.38) continue;
