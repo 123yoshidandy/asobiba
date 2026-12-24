@@ -59,6 +59,8 @@ const isCard = (card) => typeof card === 'string' && DECK.includes(card);
 export const cardPoints = (card) => (isJoker(card) ? 0 : Math.min(10, rankOf(card)));
 export const handPoints = (cards) => cards.reduce((sum, c) => sum + cardPoints(c), 0);
 export const canYaniv = (hand) => hand.length > 0 && handPoints(hand) <= YANIV_MAX;
+// 画面の「ヤニブ」を押せない理由。points：点が超えている / picked：捨てる札を選んでいる（「捨てる」との押し間違いを防ぐ） / null：押せる
+export const yanivBlock = (hand, picked) => (!canYaniv(hand) ? 'points' : picked.length > 0 ? 'picked' : null);
 
 // 手札の並び：数字順（同じ数字はマークの順）か、マーク順（同じマークは数字の順）。ジョーカーは最後
 export function sortCards(cards, mode = 'rank') {

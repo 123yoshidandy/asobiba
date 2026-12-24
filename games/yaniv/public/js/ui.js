@@ -9,7 +9,7 @@
 
 import {
     TARGET_CHOICES, MIN_PLAYERS, MAX_PLAYERS, YANIV_MAX, ASSAF_PENALTY, cardText, sortCards, handPoints, groupShape, groupName, groupEnds,
-    canYaniv, normalizeTarget
+    canYaniv, yanivBlock, normalizeTarget
 } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
@@ -25,6 +25,8 @@ import { notifyBrokenSave } from './safe-storage.js';
 
 const GAME = 'yaniv';
 const SETTINGS_KEY = 'yaniv.settings';
+const CONFIRM_MS = 4000;        // 「やめて新しく？」が元に戻るまで
+const CONFIRM_GUARD_MS = 450;   // 続けざまの2回目の click を無視する間
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5', 'CPU6'];
 const SORT_MODES = { rank: '数字順', suit: 'マーク順' };
 const DEFAULT_PLAYERS = 3;
@@ -97,6 +99,7 @@ export default class UI {
     // ---- 画面の切り替え ----
 
     showTitle() {
+        this.disarm();
         this.stopGame();
         $('#screen-game').hidden = true;
         $('#screen-title').hidden = false;
@@ -128,6 +131,7 @@ export default class UI {
 
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     beginGame(controller) {
+        this.disarm();
         if (this.controller !== controller) this.stopGame();
         else document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
@@ -171,6 +175,27 @@ export default class UI {
         ['#round-result', '#result', '#log-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
+    // needed のときは、2回押して初めて run する。1回目はボタンの文を label に変える
+    confirmTwice(button, event, needed, label, run) {
+        if (needed && this.armed?.button !== button) {
+            this.disarm();
+            this.armed = { button, text: button.textContent, guardUntil: performance.now() + CONFIRM_GUARD_MS, timer: setTimeout(() => this.disarm(), CONFIRM_MS) };
+            button.textContent = label;
+            return;
+        }
+        if (needed && event.detail > 0 && performance.now() < this.armed.guardUntil) return;
+        this.disarm();
+        run();
+    }
+
+    disarm() {
+        const armed = this.armed;
+        if (!armed) return;
+        clearTimeout(armed.timer);
+        armed.button.textContent = armed.text;
+        this.armed = null;
+    }
+
     // ---- 固定の部品 ----
 
     bindStatic() {
@@ -184,8 +209,12 @@ export default class UI {
         choose('#players', 'data-players', (b) => { this.settings.players = normalizePlayers(b.dataset.players); });
         choose('#level', 'data-level', (b) => { this.settings.level = normalizeLevel(b.dataset.level); });
         choose('#target', 'data-target', (b) => { this.settings.target = normalizeTarget(b.dataset.target); });
-        $('#start').addEventListener('click', () => this.newGame());
-        $('#online-button').addEventListener('click', () => this.online.open());
+        // 1手でも進めた対局があるときは、2回押して新しく始める
+        $('#start').addEventListener('click', (event) => this.confirmTwice($('#start'), event, Boolean(peekSavedGame()?.commands.length), 'やめて新しく？', () => this.newGame()));
+        $('#online-button').addEventListener('click', () => {
+            this.disarm();
+            this.online.open();
+        });
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
@@ -213,7 +242,10 @@ export default class UI {
         });
         $('#result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
         $('#home').addEventListener('click', () => this.goHome());
-        $('#open-help-title').addEventListener('click', () => $('#help').showModal());
+        $('#open-help-title').addEventListener('click', () => {
+            this.disarm();
+            $('#help').showModal();
+        });
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
         $('#open-log').addEventListener('click', () => this.showLog());
         $('#next-round').addEventListener('click', () => {
@@ -336,8 +368,9 @@ export default class UI {
         if (act === 'draw-stock') return this.drawStock();
         if (!this.canDiscard()) return undefined;
         if (act === 'yaniv') {
-            if (!canYaniv(this.view.hand)) return this.reject(`手札が${YANIV_MAX}点以下のときだけ、ヤニブできます`);
-            this.picked = [];
+            const block = yanivBlock(this.view.hand, this.picked);
+            if (block === 'points') return this.reject(`手札が${YANIV_MAX}点以下のときだけ、ヤニブできます`);
+            if (block === 'picked') return this.reject('ヤニブは、札の選びを外してから押します');
             return this.controller?.send({ type: 'yaniv' });
         }
         const cards = this.picked;
@@ -709,10 +742,10 @@ export default class UI {
                 text = `${escapeHtml(groupName(shape))}を捨てます<span class="count">${shape.points}点</span>`;
                 cls = '';
             }
-            const callable = canYaniv(view.hand);
+            const block = yanivBlock(view.hand, picked);
             html = `${label(text, cls)}<div class="act-buttons">
                 <button class="btn secondary" data-act="discard" ${shape ? '' : 'disabled'}>捨てる</button>
-                <button class="btn primary" data-act="yaniv" ${callable ? '' : 'disabled'}>ヤニブ</button></div>`;
+                <button class="btn primary" data-act="yaniv" ${block ? 'disabled' : ''}>ヤニブ${block === 'picked' ? '<small>選びを外すと押せる</small>' : ''}</button></div>`;
         } else if (this.canDraw()) {
             html = `${label('山札か、光っている捨て札の端を引きます', 'muted')}<div class="act-buttons">
                 <button class="btn primary" data-act="draw-stock" ${view.stockCount > 0 ? '' : 'disabled'}>山札から引く</button></div>`;
