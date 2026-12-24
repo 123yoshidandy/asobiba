@@ -92,7 +92,7 @@ describe('オンライン対戦のゲームの定義', () => {
         const e = view.events.find(ev => ev.type === 'throw');
         expect(e).toMatchObject({ seat: 0, shot: { aim: 0, power: 0.52, curl: 'in', sweeps: [] } });
         expect(e.after).toEqual(view.stones);
-        expect(definition.spectatorView).toBeUndefined();
+        expect(JSON.stringify(definition.spectatorView(game, {}))).not.toMatch(/seed|commands/i);
     });
 
     it('対戦中に部屋を出た人の席は CPU が続ける', () => {

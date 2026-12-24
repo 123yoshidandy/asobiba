@@ -348,7 +348,7 @@ export default class UI {
         if (previous && !previous.over && mine && previous.current !== previous.seat) music.play('turn');
         if (v.over && !this.resultShown) {
             this.resultShown = true;
-            music.play(v.winners.includes(v.seat) ? 'win' : 'lose');
+            music.play(v.seat === null || v.winners.includes(v.seat) ? 'win' : 'lose');
             this.resultTimer = Motion.afterIdle(() => {
                 this.resultTimer = null;
                 this.showResult();
@@ -721,6 +721,7 @@ export default class UI {
         const totalPar = this.holes.reduce((a, h) => a + h.par, 0);
         const ranking = v.players.map(p => ({ p, total: p.total })).sort((a, b) => a.total - b.total || a.p.id - b.p.id);
         $('result-detail').innerHTML = ranking.map(({ p, total }, i) => `<span class="rank-row${v.winners.includes(p.id) ? ' win' : ''}">${solo ? '' : `<span class="rank-no">${i + 1}位</span>`}${art.markSvg(p.color, 18)}<span class="name">${escapeHtml(this.nameOf(p.id))}</span><b>${total}打</b><small>（${diffText(total - totalPar)}）</small></span>`).join('');
+        $('again').hidden = v.seat === null;
         $('result').showModal();
     }
 
