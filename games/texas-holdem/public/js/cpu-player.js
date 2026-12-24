@@ -15,7 +15,7 @@
  * - ヒント：つよいと同じ考え方で、ブラフと罠だけを抜いた、いちばん堅い手（選んだ強さには左右されない）
  */
 
-import { estimateEquity, startPercentile, evaluate, describeHand } from './hand.js';
+import { estimateEquity, holePercentile, evaluateHand, describeHand } from './hand.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
@@ -59,6 +59,9 @@ function cpuRandom(game, seat, salt = 0) {
 
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 const round5 = (x) => Math.round(x / 5) * 5;
+
+// 手札4枚は役の組み合わせが多く重いので、試す回数を半分にする
+const sampleCount = (game, samples) => (game.rules.omaha ? Math.ceil(samples / 2) : samples);
 
 // ---- 相手の読み ----
 
@@ -107,7 +110,7 @@ function analyze(game, seat, profile, random) {
     const opponents = game.players.filter(p => !p.folded && p.id !== seat);
     const n = opponents.length;
     const ranges = profile.read ? opponents.map(o => rangeOf(game, o)) : null;
-    let equity = estimateEquity({ hole: me.hole, board: game.board, opponents: n, samples: profile.samples, random, ranges });
+    let equity = estimateEquity({ hole: me.hole, board: game.board, opponents: n, samples: sampleCount(game, profile.samples), random, ranges, rules: game.rules });
     if (profile.noise) equity = clamp(equity + (random() - 0.5) * 2 * profile.noise, 0, 1);
     const pot = game.potTotal();
     // まだ動いていない（自分のあとに動く）人の割合：多いほど不利な位置
@@ -119,7 +122,7 @@ function analyze(game, seat, profile, random) {
         earliness: behind / Math.max(1, n),
         bb: game.blinds.bb,
         stackBB: (me.chips + me.bet) / game.blinds.bb,
-        percentile: game.street === 'preflop' ? startPercentile(me.hole[0], me.hole[1]) : null
+        percentile: game.street === 'preflop' ? holePercentile(me.hole) : null
     };
 }
 
@@ -231,14 +234,14 @@ export function winChance(game, seat, samples = 300) {
     const me = game.players[seat];
     if (!me || me.folded || me.out || me.hole.length < 2) return null;
     const opponents = game.players.filter(p => !p.folded && p.id !== seat).length;
-    return estimateEquity({ hole: me.hole, board: game.board, opponents, samples, random: cpuRandom(game, seat, 3) });
+    return estimateEquity({ hole: me.hole, board: game.board, opponents, samples: sampleCount(game, samples), random: cpuRandom(game, seat, 3), rules: game.rules });
 }
 
 // 今の手の強さとおすすめ：{ handName, equity, command, note }
 export function advise(game, seat) {
     const me = game.players[seat];
     if (!me || me.hole.length < 2 || me.folded || me.out) return null;
-    const handName = describeHand(evaluate([...me.hole, ...game.board]));
+    const handName = describeHand(evaluateHand(me.hole, game.board, game.rules));
     const picked = choose(game, seat, PROFILES.hint);
     return { handName, equity: winChance(game, seat), command: picked?.command ?? null, note: picked?.note ?? '' };
 }

@@ -24,13 +24,17 @@ export default {
 
     settings: {
         // ハンド数は、ロビーの選択肢と厳密に比べるので、文字列で持つ
-        defaults: () => ({ hands: '20', cpuLevel: 'normal' }),
+        // holeCards：手札の枚数（'2'・'4'）。deck：山札（'full'・'short'）。設定のない前からの部屋は '2' と 'full'
+        defaults: () => ({ hands: '20', cpuLevel: 'normal', holeCards: '2', deck: 'full' }),
         validate: (patch, current) => {
             const next = { ...current, ...patch };
             if (!Number.isFinite(Number(next.hands))) throw new Error('ハンド数の設定が正しくありません');
             if (typeof next.cpuLevel !== 'string') throw new Error('CPU の強さが正しくありません');
             // 知らない値や旧い id（hard など）は読み替える
-            return { hands: String(normalizeHands(next.hands)), cpuLevel: normalizeLevel(next.cpuLevel) };
+            return {
+                hands: String(normalizeHands(next.hands)), cpuLevel: normalizeLevel(next.cpuLevel),
+                holeCards: next.holeCards === '4' ? '4' : '2', deck: next.deck === 'short' ? 'short' : 'full'
+            };
         }
     },
 
@@ -39,7 +43,8 @@ export default {
         players.map(p => ({ name: p.name, isCPU: !!p.isCPU })),
         {
             seed: Math.floor(random() * 2 ** 32), hands: normalizeHands(settings?.hands), cpuLevel: normalizeLevel(settings?.cpuLevel),
-            turnMs: TURN_MS, readyMs: READY_MS, startAt: now
+            turnMs: TURN_MS, readyMs: READY_MS, startAt: now,
+            holeCards: settings?.holeCards === '4' ? 4 : 2, shortDeck: settings?.deck === 'short'
         }
     ),
 

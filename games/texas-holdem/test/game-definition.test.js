@@ -18,9 +18,9 @@ describe('オンライン対戦のゲームの定義', () => {
     });
 
     it('設定：ハンド数と CPU の強さ。知らない値は読み替える', () => {
-        expect(definition.settings.defaults()).toEqual({ hands: '20', cpuLevel: 'normal' });
-        expect(definition.settings.validate({ hands: '30', cpuLevel: 'hard' }, definition.settings.defaults())).toEqual({ hands: '30', cpuLevel: 'strong' });
-        expect(definition.settings.validate({ hands: 7 }, definition.settings.defaults())).toEqual({ hands: '20', cpuLevel: 'normal' });
+        expect(definition.settings.defaults()).toEqual({ hands: '20', cpuLevel: 'normal', holeCards: '2', deck: 'full' });
+        expect(definition.settings.validate({ hands: '30', cpuLevel: 'hard' }, definition.settings.defaults())).toEqual({ hands: '30', cpuLevel: 'strong', holeCards: '2', deck: 'full' });
+        expect(definition.settings.validate({ hands: 7 }, definition.settings.defaults())).toEqual({ hands: '20', cpuLevel: 'normal', holeCards: '2', deck: 'full' });
         expect(() => definition.settings.validate({ hands: 'x' }, definition.settings.defaults())).toThrow();
         expect(() => definition.settings.validate({ cpuLevel: 3 }, definition.settings.defaults())).toThrow();
         expect(normalizeHands(10)).toBe(10);

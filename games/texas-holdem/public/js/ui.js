@@ -7,9 +7,9 @@
  * ほかの人の席は、自分の次の席から順に、上に並べる
  */
 
-import { MIN_PLAYERS, MAX_PLAYERS, HANDS_CHOICES, DEFAULT_HANDS, READY_MS, STREET_NAMES, normalizeHands, splitResult, endNote } from './game.js';
+import { MIN_PLAYERS, MAX_PLAYERS, HANDS_CHOICES, DEFAULT_HANDS, READY_MS, STREET_NAMES, normalizeHands, splitResult, endNote, variantText, handRules } from './game.js';
 import { LEVELS, normalizeLevel, advise } from './cpu-player.js';
-import { estimateEquity, evaluate, describeHand, holeText } from './hand.js';
+import { estimateEquity, evaluateHand, describeHand, holeText } from './hand.js';
 import { createRandom } from './random.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -39,9 +39,9 @@ const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
-        return { level: normalizeLevel(saved.level), count: clampCount(saved.count ?? 4), hands: normalizeHands(saved.hands), odds: saved.odds !== 'off' };
+        return { level: normalizeLevel(saved.level), count: clampCount(saved.count ?? 4), hands: normalizeHands(saved.hands), odds: saved.odds !== 'off', four: saved.four === true, short: saved.short === true };
     } catch {
-        return { level: 'normal', count: 4, hands: DEFAULT_HANDS, odds: true };
+        return { level: 'normal', count: 4, hands: DEFAULT_HANDS, odds: true, four: false, short: false };
     }
 }
 
@@ -93,6 +93,8 @@ export default class UI {
             maxPlayers: MAX_PLAYERS,
             settings: [
                 { key: 'hands', label: 'ハンド数', options: HANDS_CHOICES.map(n => ({ value: String(n), label: `${n}回` })) },
+                { key: 'holeCards', label: '手札', options: [{ value: '2', label: '2枚' }, { value: '4', label: '4枚' }] },
+                { key: 'deck', label: '山札', options: [{ value: 'full', label: '52枚' }, { value: 'short', label: '短い36枚' }] },
                 { key: 'cpuLevel', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) }
             ],
             onStart: (controller) => this.beginGame(controller),
@@ -191,7 +193,8 @@ export default class UI {
         saveStartSettings(START_KEY, this.settings);
         const cpus = CPU_NAMES.slice(0, this.settings.count - 1).map(name => ({ name, isCPU: true }));
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...cpus];
-        this.startGame({ players, options: { hands: this.settings.hands }, level: this.settings.level });
+        const { hands, level, four, short } = this.settings;
+        this.startGame({ players, options: { hands, ...(four ? { holeCards: 4 } : {}), ...(short ? { shortDeck: true } : {}) }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -231,6 +234,13 @@ export default class UI {
         choose('#count', 'count', clampCount);
         choose('#hands', 'hands', normalizeHands);
         choose('#odds', 'odds', (v) => v === 'on');
+        $('#variants').addEventListener('click', (event) => {
+            const key = event.target.closest('button[data-variant]')?.dataset.variant;
+            if (!key) return;
+            this.settings[key] = !this.settings[key];
+            saveSettings(this.settings);
+            this.renderSetup();
+        });
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
@@ -327,6 +337,8 @@ export default class UI {
         segment('#hands', HANDS_CHOICES.map(n => [n, `${n}回`]), this.settings.hands);
         segment('#level', Object.entries(LEVELS), this.settings.level);
         segment('#odds', [['on', 'あり'], ['off', 'なし']], this.settings.odds ? 'on' : 'off');
+        $('#variants').innerHTML = [['four', '手札4枚'], ['short', '短い山札']].map(([key, label]) =>
+            `<button type="button" data-variant="${key}" aria-pressed="${this.settings[key]}" class="${this.settings[key] ? 'on' : ''}">${label}</button>`).join('');
     }
 
     // ---- 操作 ----
@@ -631,7 +643,7 @@ export default class UI {
     render() {
         if (!this.display) return;
         const d = this.display;
-        $('#mode-info').innerHTML = `<span>第${d.handNo}/${d.maxHands}ハンド</span><small>ブラインド ${d.blinds.sb}/${d.blinds.bb}</small>`;
+        $('#mode-info').innerHTML = `<span>第${d.handNo}/${d.maxHands}ハンド</span><small>${variantText(d) || 'ブラインド'} ${d.blinds.sb}/${d.blinds.bb}</small>`;
         this.renderSeats();
         this.renderTable();
         this.renderMe();
@@ -667,7 +679,7 @@ export default class UI {
         const hands = d.result?.hands ?? [];
         let cards = '';
         if (p.shown) cards = p.shown.map(c => cardHtml(c, { cls: `tiny ${used ? (used.has(c) ? 'use' : 'dim') : ''}` })).join('');
-        else if (p.inHand) cards = backHtml({ cls: 'tiny' }) + backHtml({ cls: 'tiny' });
+        else if (p.inHand) cards = backHtml({ cls: 'tiny' }).repeat(d.holeCards ?? 2);
         let status = '';
         if (d.phase !== 'bet' && d.result && hands[p.id]) status = hands[p.id].category;
         else if (p.out) status = '脱落';
@@ -678,7 +690,7 @@ export default class UI {
         const thinking = active ? '<span class="thinking" aria-label="考えています"><i></i><i></i><i></i></span>' : '';
         return `<div class="seat ${active ? 'active' : ''} ${p.folded && !p.out ? 'folded' : ''} ${p.out ? 'out' : ''} ${gain ? 'winner' : ''}" data-seat="${p.id}">
             <div class="s-head"><span class="s-name">${escapeHtml(p.name)}</span>${this.tagsHtml(d, p)}${thinking}</div>
-            <div class="s-row"><span class="s-cards">${cards}</span><span class="s-chips"><b>${p.chips}</b></span></div>
+            <div class="s-row"><span class="s-cards ${d.holeCards === 4 ? 'four' : ''}">${cards}</span><span class="s-chips"><b>${p.chips}</b></span></div>
             <div class="s-foot"><span class="s-status">${escapeHtml(status)}</span>${gain || back || bet}</div>
         </div>`;
     }
@@ -756,21 +768,21 @@ export default class UI {
         const used = this.usedCards();
         const me = this.me() ? d.players[this.view.you] : null;
         const out = !me || me.out || hand.length < 2;
-        $('#hole-cards').className = `hole-cards ${me?.folded ? 'folded' : ''}`;
+        $('#hole-cards').className = `hole-cards ${hand.length > 2 ? 'four' : ''} ${me?.folded ? 'folded' : ''}`;
         $('#hole-cards').innerHTML = out ? '' : hand.map(card => cardHtml(card, { cls: used ? (used.has(card) ? 'use' : 'dim') : '' })).join('');
         if (out) {
             $('#hand-info').innerHTML = me?.out ? '<div class="hand-name muted">チップがなくなりました（観戦）</div>' : '';
             return;
         }
-        const name = describeHand(evaluate([...hand, ...d.board]));
-        const nameText = d.board.length === 0 ? holeText(hand) : name;
+        const rules = handRules(d);
+        const nameText = d.board.length === 0 ? holeText(hand) : describeHand(evaluateHand(hand, d.board, rules));
         let equityHtml = '';
         if (this.settings.odds) {
             const opponents = d.players.filter(p => p.inHand && p.id !== this.view.you).length;
             const key = `${hand.join('')}|${d.board.join('')}|${opponents}|${me.folded}`;
             if (this.equityKey !== key) {
                 this.equityKey = key;
-                this.equity = me.folded ? null : estimateEquity({ hole: hand, board: d.board, opponents, samples: EQUITY_SAMPLES, random: createRandom(hand.join('').length * 7919 + d.board.length) });
+                this.equity = me.folded ? null : estimateEquity({ hole: hand, board: d.board, opponents, samples: rules.omaha ? EQUITY_SAMPLES / 2 : EQUITY_SAMPLES, random: createRandom(hand.join('').length * 7919 + d.board.length), rules });
             }
             const percent = this.equity === null ? null : Math.round(this.equity * 100);
             equityHtml = percent === null ? '' : `<div class="equity" aria-label="勝つ確率の目安 ${percent}%"><span>勝つ確率の目安</span><b>${percent}%</b><span class="equity-bar"><i style="width:${percent}%"></i></span></div>`;
@@ -864,7 +876,8 @@ export default class UI {
         const players = view.players;
         const tied = view.winners.length > 1;
         $('#result-title').textContent = you !== null && view.winners.includes(you) ? (tied ? (view.winners.length === players.length ? '引き分け' : '同点で1位') : '優勝！') : tied && view.winners.length === players.length ? '引き分け' : `${view.winners.map(id => players[id].name).join('・')}の勝ち`;
-        $('#result-note').textContent = endNote(view);
+        const variant = variantText(view);
+        $('#result-note').textContent = `${endNote(view)}${variant ? `（${variant}）` : ''}`;
         // チップの多い順（同じなら席の順）
         const order = [...players].sort((a, b) => b.chips - a.chips || a.id - b.id);
         let place = 0;
