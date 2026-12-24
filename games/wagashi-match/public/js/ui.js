@@ -71,6 +71,7 @@ export default class UI {
         this.tileEls = [];
         this.selected = null;
         this.busy = false; // 入れ替えの動きを見せている間・ヒントを探す間は、操作を受けない
+        this.ending = false; // 動きの途中で「ここで終わる」を押した
         this.token = 0; // 新しいゲームを始めたら進める（前のゲームの動きを途中で止める）
         this.shownScore = null; // 動きを見せている間の、見せている得点
         this.timerSince = null;
@@ -324,6 +325,7 @@ export default class UI {
         }
         this.token++;
         this.busy = false;
+        this.ending = false;
         this.session = { ...session, done: game.over, reached: isCleared(game), outcome: null };
         this.game = game;
         this.selected = null;
@@ -464,9 +466,15 @@ export default class UI {
                 this.toast('目標達成！ここからは高得点をめざそう', 3000);
             }
             const left = this.timeLeft();
-            if (left !== null && left <= 0) this.play({ type: 'end' });
+            if ((left !== null && left <= 0) || this.ending) this.play({ type: 'end' });
         }
         return true;
+    }
+
+    // 「ここで終わる」。動きの途中なら、終わるのを待って終わりにする
+    endNow() {
+        if (this.busy) this.ending = true;
+        else this.play({ type: 'end' });
     }
 
     // 出来事を順に見せる（token が変わったら、新しいゲームが始まったので止める）
@@ -661,6 +669,8 @@ export default class UI {
             return;
         }
         const { result, best } = this.record();
+        // 動きの途中で時間が切れ、ホームに戻ったあとで終わった：記録だけ付けて、タイトルの上に窓を出さない
+        if (this.els.game.hidden) return this.refreshTitle();
         music.play(game.mode === 'moves' ? (result.cleared ? 'win' : 'lose') : (best.best ? 'win' : 'notify'));
         this.updateActions();
         this.cancelResult = Motion.afterIdle(() => this.showResult({ daily: s.kind === 'daily' ? s.dailyKey : null, ...result, moves: game.moves, target: game.target, best }), 500);
@@ -833,7 +843,7 @@ export default class UI {
         }));
         els.finishNow.addEventListener('click', () => {
             this.closeDialogs();
-            this.play({ type: 'end' });
+            this.endNow();
         });
         els.again.addEventListener('click', () => this.playAgain());
         // 窓を閉じたら、2回押しの確かめを解く
