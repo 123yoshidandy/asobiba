@@ -10,7 +10,8 @@
   "portal": {
     "variants": [
       "先取",
-      "全部見つけろ"
+      "全部見つけろ",
+      "スーパーセット"
     ],
     "original": "SET",
     "aliases": [

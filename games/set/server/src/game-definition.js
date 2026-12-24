@@ -14,7 +14,7 @@
  * 期限は操作より先に確かめるので、CPU の取る時刻より後に届いた人の組は、CPU のあとに扱われる
  */
 
-import Game, { MAX_PLAYERS, normalizeLevel, normalizeVariant } from '../../public/js/game.js';
+import Game, { MAX_PLAYERS, normalizeLevel, normalizeVariant, pickSize } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { nextCpu, runCpuUntil } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
@@ -62,8 +62,8 @@ export default {
         command({ game, seat, message, reject, now }) {
             const command = message?.command;
             if (!command || typeof command !== 'object' || command.type !== 'claim') return reject('今はその操作はできません');
-            if (!Array.isArray(command.cards)) return reject('3枚を選んでください');
-            const claim = { type: 'claim', cards: command.cards.slice(0, 3), t: elapsed(game, now()) };
+            if (!Array.isArray(command.cards)) return reject('カードを選んでください');
+            const claim = { type: 'claim', cards: command.cards.slice(0, pickSize(game.variant)), t: elapsed(game, now()) };
             if (!game.applyCommand(seat, claim)) {
                 return reject(game.lastError === 'そのカードはもう場にありません' ? '先に取られました' : game.lastError ?? '今はその操作はできません');
             }

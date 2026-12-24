@@ -4,7 +4,7 @@
  * 時計：ローカルはコントローラーの now()、オンラインはサーバーの時刻から始まりの時刻を引いたもの
  */
 
-import { normalizeLevel, normalizeVariant, VARIANTS, RACE_TARGET, PUZZLE_SETS } from './game.js';
+import { normalizeLevel, normalizeVariant, VARIANTS, RACE_TARGET, PUZZLE_SETS, pickSize } from './game.js';
 import LocalGameController, { ReplayController } from './game-controller.js';
 import { cardDefs, cardSvg, cardLabel } from './card-art.js';
 import { renderHelpPictures } from './help-pictures.js';
@@ -452,11 +452,11 @@ function onCardTap(event) {
     }
     app.selection.push(card);
     renderSelection();
-    if (app.selection.length < 3) {
+    if (app.selection.length < pickSize(app.view.variant)) {
         music.play('select');
         return;
     }
-    // 3枚そろったら取りにいく（結果の音は、返事で鳴らす）
+    // そろったら取りにいく（結果の音は、返事で鳴らす）
     app.pendingClaim = true;
     const cards = [...app.selection];
     if (!app.controller.send({ type: 'claim', cards })) {

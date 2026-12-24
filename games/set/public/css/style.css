@@ -82,6 +82,9 @@ main { height: 100%; }
 .segmented { flex: 1; display: flex; background: rgba(0, 0, 0, .25); border-radius: 10px; padding: 3px; gap: 3px; }
 .segmented button { flex: 1; min-height: 34px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 14px; padding: 0 4px; }
 .segmented button.on { background: var(--secondary); color: #fff; font-weight: 800; }
+/* 遊び方は4つあるので、入りきらなければ折り返す */
+#variant-select { flex-wrap: wrap; }
+#variant-select button { flex: 1 0 auto; padding: 0 6px; font-size: 13px; }
 .best-time { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .buttons { display: flex; gap: 10px; }
 .buttons button { flex: 1; height: 48px; font-size: 16px; }
