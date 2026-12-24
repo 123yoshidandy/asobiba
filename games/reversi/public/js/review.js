@@ -5,6 +5,7 @@
  */
 
 import { countStones, colorOf, other } from './rules.js';
+import { threeCount } from './three.js';
 
 // 打った順の手。出来事がそろっていなければ null（見直しを出さない）
 export function reviewMoves(view) {
@@ -18,13 +19,13 @@ export function reviewView(view, index) {
     if (!moves || index === null || index >= moves.length) return view;
     const board = [...view.board];
     for (let i = moves.length - 1; i >= index; i--) {
-        const { seat, sq, flips } = moves[i];
-        const color = colorOf(seat, view.blackSeat ?? 0);
+        const { seat, sq, flips, from } = moves[i];
         board[sq] = 0;
-        flips.forEach(f => { board[f] = other(color); });
+        // 3人は返る前の色を出来事に持つ
+        flips.forEach((f, k) => { board[f] = from ? from[k] : other(colorOf(seat, view.blackSeat ?? 0)); });
     }
     const last = moves[index - 1];
-    return { ...view, board, counts: countStones(board), lastMove: last ? { seat: last.seat, sq: last.sq, flips: [...last.flips] } : null };
+    return { ...view, board, counts: view.three ? threeCount(board) : countStones(board), lastMove: last ? { seat: last.seat, sq: last.sq, flips: [...last.flips] } : null };
 }
 
 // 自分が最後に打ったあとに、相手が返した石（パスで相手が続けて打ったときは、その分も）

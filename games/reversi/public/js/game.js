@@ -20,6 +20,9 @@
  * - 側（side）：0 がふたり、1 が相手。current・winner・lastMove.seat・出来事の seat は側、操作（applyCommand・commands）は席で数える
  *   （協力でなければ、側と席は同じ。options.blackSeat は側）
  *
+ * 四隅なし（options.noCorners）：四隅を穴にする
+ * 3人で打つ（options.three。three.js）：席は3つで、黒の席から順に黒・白・赤。協力・ミゼール・特別な手・配置ランダムとは組み合わせない
+ *
  * 特別な手（options.cards。ふつうは記録に入れない。special.js）
  * - 1人1枚の札をシードから配り、1局に1度だけ、置く手に添えて使う（{ type: 'move', sq, card }）。協力・ミゼールとは組み合わせない
  * - 返されない石は、盤の値を 色+4 にして持つ（ビューには色と shields に分けて入れる）
@@ -30,9 +33,10 @@
  * - 盤に空きを残して終わったとき、空きはどちらにも数えない（公式のルールに決まりがなく、数えても勝ち負けは変わらない）
  */
 
-import { BLACK, WHITE, SIZES, SIZE, colorOf, legalMoves, applyMove, countStones, initialBoard, randomInitialBoard, withHoles, sqName } from './rules.js';
+import { BLACK, WHITE, SIZES, SIZE, colorOf, legalMoves, applyMove, countStones, initialBoard, randomInitialBoard, withHoles, sqName, HOLE } from './rules.js';
 import { withClock } from './clock-kit.js';
 import { createRandom } from './random.js';
+import { threeBoard, threeColor, threeMoves, threeApply, threeCount, THREE_PLAYERS } from './three.js';
 import { dealCards, anywhereSquares, cornersOf, CARDS, CARD_FROM, SHIELD, SKIP_EMPTIES } from './special.js';
 
 export const PLAYERS = 2;
@@ -56,9 +60,22 @@ export function specialConflict({ coop, misere } = {}) {
     return null;
 }
 
+// 3人で打つと一緒に使えない決まり（使えなければ理由、使えれば null）
+export function threeConflict({ coop, misere, cards, opening } = {}) {
+    if (coop) return '3人で打つときは、協力は使えません';
+    if (misere) return '3人で打つときは、ミゼール（逆）は使えません';
+    if (cards) return '3人で打つときは、特別な手は使えません';
+    if (opening === 'random') return '3人で打つときは、配置ランダムは使えません';
+    return null;
+}
+
 // オプションを確かめる（変な値は断る）。既定の値（size 8・misere なし）は入れない
 export function normalizeOptions(options = {}) {
-    const { size, misere, holes, opening, seed, coop, cards, ...rest } = options;
+    const { size, misere, holes, opening, seed, coop, cards, noCorners, three, ...rest } = options;
+    if (noCorners !== undefined && typeof noCorners !== 'boolean') throw new Error('四隅の設定が正しくありません');
+    if (three !== undefined && typeof three !== 'boolean') throw new Error('人数の設定が正しくありません');
+    const unusable = three ? threeConflict({ coop, misere, cards, opening }) : null;
+    if (unusable) throw new Error(unusable);
     if (size !== undefined && !SIZES.includes(size)) throw new Error('盤の大きさが正しくありません');
     if (misere !== undefined && typeof misere !== 'boolean') throw new Error('遊び方が正しくありません');
     if (holes !== undefined && typeof holes !== 'boolean') throw new Error('穴の設定が正しくありません');
@@ -69,7 +86,7 @@ export function normalizeOptions(options = {}) {
     // シードは、穴・最初の配置・札を決めるのにだけ使う（どれもなければ記録に入れない）
     const seeded = Boolean(holes) || opening === 'random' || Boolean(cards);
     if (seeded && seed !== undefined && !(Number.isInteger(seed) && seed >= 0 && seed < 2 ** 32)) throw new Error('シードが正しくありません');
-    return { ...rest, ...(size !== undefined && size !== SIZE ? { size } : {}), ...(misere ? { misere: true } : {}), ...(holes ? { holes: true } : {}), ...(opening === 'random' ? { opening } : {}), ...(seeded ? { seed: seed ?? 0 } : {}), ...(coop ? { coop: true } : {}), ...(cards ? { cards: true } : {}) };
+    return { ...rest, ...(size !== undefined && size !== SIZE ? { size } : {}), ...(misere ? { misere: true } : {}), ...(holes ? { holes: true } : {}), ...(opening === 'random' ? { opening } : {}), ...(seeded ? { seed: seed ?? 0 } : {}), ...(coop ? { coop: true } : {}), ...(cards ? { cards: true } : {}), ...(noCorners ? { noCorners: true } : {}), ...(three ? { three: true } : {}) };
 }
 
 class Game {
@@ -77,19 +94,24 @@ class Game {
     constructor(players, options = {}) {
         this.options = normalizeOptions(options);
         this.coop = this.options.coop === true;
-        if (players.length !== (this.coop ? COOP_PLAYERS : PLAYERS)) throw new Error(this.coop ? '協力は人2人と CPU で遊びます' : '2人で遊びます');
+        this.three = this.options.three === true;
+        const seats = this.coop ? COOP_PLAYERS : this.three ? THREE_PLAYERS : PLAYERS;
+        if (players.length !== seats) throw new Error(this.coop ? '協力は人2人と CPU で遊びます' : `${seats}人で遊びます`);
         this.teamMoves = 0;         // 協力で、ふたりが石を置いた数（次の人を決める）
         this.size = this.options.size ?? SIZE;
         this.misere = this.options.misere === true;
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
         const random = createRandom(this.options.seed ?? 0);
-        this.board = this.options.opening === 'random' ? randomInitialBoard(this.size, random) : initialBoard(this.size);
+        this.board = this.three ? threeBoard(this.size)
+            : this.options.opening === 'random' ? randomInitialBoard(this.size, random) : initialBoard(this.size);
+        // 四隅を先に穴にする（穴あきと合わせても、穴の数は変わらない）
+        if (this.options.noCorners) cornersOf(this.size).forEach(sq => { this.board[sq] = HOLE; });
         if (this.options.holes) this.board = withHoles(this.board, random);
         // 特別な手：席ごとの札と、使ったか
         this.cards = this.options.cards ? dealCards(this.options.seed) : null;
         this.cardUsed = [false, false];
         this.noCorner = false;      // 1回休みで続けて打つ手（角に置けない）
-        this.blackSeat = options.blackSeat === 1 ? 1 : 0;
+        this.blackSeat = options.blackSeat === 1 || (this.three && options.blackSeat === 2) ? options.blackSeat : 0;
         this.current = this.blackSeat;
         this.ply = 0;
         this.phase = 'play';
@@ -131,10 +153,11 @@ class Game {
 
     // その席の石の色（黒の席だけ黒）
     seatColor(seat) {
-        return colorOf(seat, this.blackSeat);
+        return this.three ? threeColor(seat, this.blackSeat) : colorOf(seat, this.blackSeat);
     }
 
     moves(seat = this.current) {
+        if (this.three) return threeMoves(this.board, this.seatColor(seat));
         const list = legalMoves(this.board, this.seatColor(seat));
         if (!this.noCorner) return list;
         const corners = cornersOf(this.size);
@@ -148,7 +171,7 @@ class Game {
     }
 
     counts() {
-        return countStones(this.board);
+        return this.three ? threeCount(this.board) : countStones(this.board);
     }
 
     applyCommand(playerId, command) {
@@ -174,6 +197,7 @@ class Game {
     // seat は側。name は打った人の名前
     play(seat, sq, name, card = null) {
         const color = this.seatColor(seat);
+        if (this.three) return this.playThree(seat, sq, name, color);
         const { board, flips } = applyMove(this.board, sq, color);
         board[sq] = card === 'shield' ? color | SHIELD : color;
         this.board = board;
@@ -205,7 +229,34 @@ class Game {
         }
     }
 
+    playThree(seat, sq, name, color) {
+        const { board, flips } = threeApply(this.board, sq, color);
+        const from = flips.map(f => this.board[f]);     // 返る前の色（動きと見直しに使う）
+        this.board = board;
+        this.ply++;
+        this.lastMove = { seat, sq, flips };
+        this.log(`${name}：${sqName(sq, this.size)}（${flips.length}個返す）`);
+        this.pushEvent({ type: 'move', seat, sq, flips, from });
+        const next = (seat + 1) % THREE_PLAYERS;
+        // 次の人に置くマスがないのは、石のとなりの空きがないとき（だれも置けない）
+        if (this.moves(next).length) this.current = next;
+        else this.finish();
+    }
+
+    finishThree() {
+        const counts = this.counts();
+        const bySeat = this.players.map((p, seat) => counts[{ 1: 'black', 2: 'white', 4: 'red' }[this.seatColor(seat)]]);
+        const best = Math.max(...bySeat);
+        const winners = bySeat.map((n, seat) => (n === best ? seat : -1)).filter(seat => seat >= 0);
+        this.phase = 'end';
+        this.winner = winners.length === 1 ? winners[0] : null;     // いちばん多い人が2人以上なら引き分け
+        const { black, white, red, empty } = counts;
+        this.log(`終わり：黒${black}・白${white}・赤${red}${empty ? `（空き${empty}）` : ''}。${this.winner === null ? '引き分け' : `${this.sideName(this.winner)}の勝ち`}`);
+        this.pushEvent({ type: 'end', winner: this.winner, ...counts });
+    }
+
     finish() {
+        if (this.three) return this.finishThree();
         const { black, white, empty } = this.counts();
         this.phase = 'end';
         // ミゼールは石の少ない方が勝ち
@@ -262,6 +313,6 @@ const TimedGame = withClock(Game);
 
 export default class ClockedGame extends TimedGame {
     setClock(value) {
-        if (!this.coop) super.setClock(value);
+        if (!this.coop && !this.three) super.setClock(value);
     }
 }

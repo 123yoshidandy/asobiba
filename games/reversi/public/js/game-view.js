@@ -4,14 +4,15 @@
  * 協力（options.coop）では、players・you・current・winner は側（0 がふたり）で、席の情報は coop に入れる
  */
 
-import { colorOf, countStones, HOLE } from './rules.js';
+import { colorOf, HOLE } from './rules.js';
+import { threeColor } from './three.js';
 import { anywhereSquares, cornersOf, colorValue, shieldsOf } from './special.js';
 
 // 置けないマスを押したときの知らせ。hidden（目隠し）では、石があるかどうかを言わない
 export function blockedReason(view, sq, { hidden = false } = {}) {
     if (view.board[sq] === HOLE) return 'そこは穴です';
     if (view.board[sq] && !hidden) return 'そこには石があります';
-    return '相手の石をはさめるマスに置けます';
+    return view.three ? 'はさめるマス（なければ石のとなり）に置けます' : '相手の石をはさめるマスに置けます';
 }
 
 function cardSquares(game) {
@@ -42,7 +43,9 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         } : {}),
         size: game.size ?? 8,
         misere: Boolean(game.misere),
-        board: game.board.map(colorValue),
+        // 3人で打つ：赤は値 4（返されない石の印と重なるので、そのまま送る）。colors は席ごとの色
+        ...(game.three ? { three: true, colors: game.players.map(p => threeColor(p.id, game.blackSeat)) } : {}),
+        board: game.three ? [...game.board] : game.board.map(colorValue),
         // 特別な手（使わない対局は入れない）：札・使ったか・いま使えるか・好きな所で置けるマス、返されない石の場所
         ...(game.cards ? {
             shields: shieldsOf(game.board),
@@ -58,7 +61,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         blackSeat: game.blackSeat ?? 0,
         phase: game.phase,
         ply: game.ply,
-        counts: countStones(game.board),
+        counts: game.counts(),
         // 手番の人の置けるマス（画面で光らせる）。2人で1台を使うときは、どちらの席のビューでも手番の人の分を入れる
         moves: over ? [] : game.moves(game.current),
         myTurn,

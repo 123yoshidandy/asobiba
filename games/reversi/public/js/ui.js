@@ -38,12 +38,15 @@ const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよ
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
+// 席の石の色（3人は赤もある）
+const colorFor = (view, seat) => (view.three ? view.colors[seat] : colorOf(seat, view.blackSeat ?? 0));
 const chevron = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 
 function loadSettings(key = SETTINGS_KEY) {
-    const defaults = { mode: 'cpu', level: 'normal', color: 1, size: 8, rule: 'normal', blind: 'off', holes: false, opening: 'standard', cards: false };
+    const defaults = { mode: 'cpu', level: 'normal', color: 1, size: 8, rule: 'normal', blind: 'off', holes: false, opening: 'standard', cards: false, noCorners: false, three: false };
     try {
         const saved = loadJson(key, {});
+        const three = saved.three === true && saved.mode !== 'coop' && saved.rule !== 'misere';
         return {
             mode: ['cpu', 'two', 'coop'].includes(saved.mode) ? saved.mode : defaults.mode,
             blind: normalizeBlind(saved.blind),
@@ -52,8 +55,10 @@ function loadSettings(key = SETTINGS_KEY) {
             size: SIZES.includes(saved.size) ? saved.size : defaults.size,
             rule: Object.hasOwn(RULES, saved.rule) ? saved.rule : defaults.rule,
             holes: saved.holes === true,
-            cards: saved.cards === true && saved.mode !== 'coop' && saved.rule !== 'misere',
-            opening: saved.opening === 'random' ? 'random' : defaults.opening
+            cards: saved.cards === true && saved.mode !== 'coop' && saved.rule !== 'misere' && !three,
+            opening: saved.opening === 'random' && !three ? 'random' : defaults.opening,
+            noCorners: saved.noCorners === true,
+            three
         };
     } catch {
         return defaults;
@@ -92,6 +97,8 @@ class UI {
                 { key: 'rule', label: '遊び方', options: Object.entries(RULES).map(([value, r]) => ({ value, label: r.label })) },
                 { key: 'opening', label: '最初の配置', options: [{ value: 'standard', label: 'ふつう' }, { value: 'random', label: 'ランダム' }] },
                 { key: 'holes', label: '穴あき', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] },
+                { key: 'noCorners', label: '四隅なし', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] },
+                { key: 'count', label: '人数（3人は赤が CPU）', options: [{ value: '2', label: '2人' }, { value: '3', label: '3人' }] },
                 { key: 'cards', label: '特別な手（協力・ミゼールとは選べない）', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] },
                 { ...clockSetting(FISCHER_PRESETS), label: '持ち時間（対戦のみ）' },
                 cpuLevelSetting()
@@ -188,18 +195,26 @@ class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { mode, level, color, size, rule, holes, opening } = this.settings;
-        const cards = this.settings.cards && mode !== 'coop' && rule !== 'misere';
+        const { mode, level, color, size, rule, holes, opening, noCorners } = this.settings;
+        const three = this.settings.three && mode !== 'coop' && rule !== 'misere';
+        const cards = this.settings.cards && !three && mode !== 'coop' && rule !== 'misere';
+        const random = opening === 'random' && !three;
         const cpu = { name: 'CPU', isCPU: true, cpuLevel: level };
         const players = mode === 'two'
             ? [{ name: '黒', isCPU: false }, { name: '白', isCPU: false }]
             : mode === 'coop'
                 ? [{ name: currentUser() || 'ひとりめ', isCPU: false }, { name: 'ふたりめ', isCPU: false }, cpu]
                 : [{ name: currentUser() || 'あなた', isCPU: false }, cpu];
-        if (mode === 'cpu' && color === 2) players.reverse();
+        if (three) {
+            players.splice(0, players.length, ...(mode === 'two'
+                ? ['黒', '白', '赤'].map(name => ({ name, isCPU: false }))
+                : [players[0], { ...cpu, name: 'CPU1' }, { ...cpu, name: 'CPU2' }]));
+        } else if (mode === 'cpu' && color === 2) players.reverse();
         // 協力は席の順を変えず、後手なら相手の側を先手にする
-        const team = mode === 'coop' ? { coop: true, ...(color === 2 ? { blackSeat: 1 } : {}) } : {};
-        this.startGame({ players, options: { startedAt: Date.now(), ...team, ...(size !== 8 ? { size } : {}), ...(rule === 'misere' ? { misere: true } : {}), ...(holes ? { holes: true } : {}), ...(opening === 'random' ? { opening } : {}), ...(cards ? { cards } : {}), ...(holes || opening === 'random' || cards ? { seed: createSeed() } : {}) } });
+        // 3人の CPU 戦で白（2番目）を選んだら、最後の席を黒にする
+        const team = mode === 'coop' ? { coop: true, ...(color === 2 ? { blackSeat: 1 } : {}) }
+            : three ? { three: true, ...(mode === 'cpu' && color === 2 ? { blackSeat: 2 } : {}) } : {};
+        this.startGame({ players, options: { startedAt: Date.now(), ...team, ...(size !== 8 ? { size } : {}), ...(rule === 'misere' ? { misere: true } : {}), ...(holes ? { holes: true } : {}), ...(random ? { opening } : {}), ...(cards ? { cards } : {}), ...(noCorners ? { noCorners } : {}), ...(holes || random || cards ? { seed: createSeed() } : {}) } });
     }
 
     stopGame() {
@@ -229,6 +244,9 @@ class UI {
         $('#opening-random').addEventListener('click', () => this.toggle({ opening: this.settings.opening === 'random' ? 'standard' : 'random' }));
         $('#holes').addEventListener('click', () => this.toggle({ holes: !this.settings.holes }));
         $('#cards').addEventListener('click', () => this.toggle({ cards: !this.settings.cards }));
+        $('#no-corners').addEventListener('click', () => this.toggle({ noCorners: !this.settings.noCorners }));
+        // 3人にするときは、一緒に使えない設定を外す
+        $('#three').addEventListener('click', () => this.toggle(this.settings.three ? { three: false } : { three: true, opening: 'standard' }));
         $('#card-use').addEventListener('click', () => this.toggleCard());
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#resume').addEventListener('click', () => {
@@ -409,15 +427,21 @@ class UI {
         mark('#color', color);
         mark('#size', size);
         mark('#rule', rule);
+        const three = Boolean(this.settings.three);
         $('#opening-random').setAttribute('aria-checked', String(this.settings.opening === 'random'));
+        $('#opening-random').disabled = three;
+        $('#no-corners').setAttribute('aria-checked', String(Boolean(this.settings.noCorners)));
+        $('#three').setAttribute('aria-checked', String(three));
+        $('#three').disabled = !three && (mode === 'coop' || rule === 'misere' || Boolean(this.settings.cards));
+        document.querySelector('#mode button[data-value="two"]').textContent = three ? '3人で対戦' : '2人で対戦';
         $('#holes').setAttribute('aria-checked', String(this.settings.holes));
         // 特別な手と、協力・ミゼールは一緒に選べない（理由を出して押せなくする）
         const cards = Boolean(this.settings.cards);
         const blockers = [mode === 'coop' && '協力', rule === 'misere' && 'ミゼール'].filter(Boolean);
         $('#cards').setAttribute('aria-checked', String(cards));
-        $('#cards').disabled = !cards && blockers.length > 0;
-        document.querySelector('#mode button[data-value="coop"]').disabled = cards;
-        document.querySelector('#rule button[data-value="misere"]').disabled = cards;
+        $('#cards').disabled = three || (!cards && blockers.length > 0);
+        document.querySelector('#mode button[data-value="coop"]').disabled = cards || three;
+        document.querySelector('#rule button[data-value="misere"]').disabled = cards || three;
         const note = $('#cards-note');
         note.hidden = !cards && !blockers.length;
         note.textContent = cards
@@ -426,7 +450,7 @@ class UI {
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode === 'two'));
         // 協力（席が3つ）では持ち時間を使わない
         const clock = document.querySelector('.clock-setting');
-        if (clock) clock.style.display = mode === 'coop' ? 'none' : '';
+        if (clock) clock.style.display = mode === 'coop' || three ? 'none' : '';
     }
 
     // 盤の真ん中（c3〜f6）を切り取った絵。最初の配置に、黒の置けるマスを光らせる
@@ -449,6 +473,10 @@ class UI {
             <h3>パスと終わり</h3>
             <p>置けるマスがあれば必ず置きます。置けるマスがないときだけパスになり、相手がもう一度置きます。両者とも置けなくなったら終わりです。</p>
             ${pic('legal')}
+            <h3 data-tab="3人">3人で打つ</h3>
+            <p>タイトル画面の<b>3人で打つ</b>をオンにすると、黒 → 白 → <b>赤</b>の順に打ちます（CPU 戦は CPU が2人。オンラインは、ロビーの「人数」を3人にすると、ふたりと CPU で遊びます）。最初は、真ん中の 3×3 に3色が3つずつ並びます。</p>
+            <p>自分の石ではさんだ他の色の石は、2色がまじっていても、すべて自分の色になります。はさめるマスがないときは、<b>どれかの石のとなり</b>の空きマスに置けます（返りません）。パスはありません。</p>
+            <p>置けるマスがなくなったら終わりで、石がいちばん多い人の勝ちです（いちばん多い人が2人以上なら引き分け）。協力・ミゼール・特別な手・配置ランダム・持ち時間とは一緒に使えません。</p>
             <h3 data-tab="ミゼール">ミゼール（逆）ルール</h3>
             <p>タイトル画面の「遊び方」でミゼール（逆）を選ぶと、勝ち負けが逆になります。置き方・パス・終わり方は同じで、終わったとき<b>石の少ない方が勝ち</b>です（同じ数なら引き分け）。</p>
             <p>石をたくさん返すと負けに近づくので、返す数を抑えたり、置ける場所を残しておくことが大事です。角は取られると返らない石になり、増えるばかりなので、ふつうとは逆に不利になりがちです。CPU も、このルールに合わせて指します。</p>
@@ -461,7 +489,7 @@ class UI {
             <ul>${Object.values(CARDS).map(c => `<li><b>${c.name}</b>：${c.desc}</li>`).join('')}</ul>
             <p>返されない石には金の四角の印が付き、その石を含む並びは返せません（持ち主がはさむときの端にはなります）。置けるマスがないときは、札があってもパスになります。協力・ミゼールとは一緒に選べません。</p>
             <h3 data-tab="ランダム">最初の配置・穴あき</h3>
-            <p>タイトル画面（オンラインはロビー）の<b>配置ランダム</b>で、最初の4つの石を、真ん中の 4×4 のどこかに置きます（ひとかたまりで、黒にも白にも置けるマスが4つ以上ある形）。<b>穴あき</b>では、黒い穴（6×6 は2、8×8 は4、10×10 は8）に石を置けず、はさむ並びもそこで切れます。穴の位置は対局ごとに点対称に決まります。</p>
+            <p>タイトル画面（オンラインはロビー）の<b>配置ランダム</b>で、最初の4つの石を、真ん中の 4×4 のどこかに置きます（ひとかたまりで、黒にも白にも置けるマスが4つ以上ある形）。<b>穴あき</b>では、黒い穴（6×6 は2、8×8 は4、10×10 は8）に石を置けず、はさむ並びもそこで切れます。穴の位置は対局ごとに点対称に決まります。<b>四隅なし</b>では、四隅が穴になります。</p>
             <h3 data-tab="目隠し">目隠し</h3>
             <p>タイトル画面か、対局中の目のボタンで選びます。<b>直前だけ見える</b>は、直前の手の石だけが見えます。<b>相手を隠す</b>（CPU 戦だけ）は、自分の石は見えたまま、相手は直前の手だけが見えます。直前だけ見えるでは、ほかの石は色の分からない灰色になります（裏返った石も灰色）。相手を隠すでは、自分の色の石と直前の手だけが見えます（裏返されて相手の色になった石は消えます）。石の数は伏せ、置けるマスは光ります。終わると全部見えます。見え方だけの設定で、CPU は盤面を見て打ちます。オンライン対戦では使えません。</p>
             <h3 data-tab="協力">協力（ふたりで CPU と）</h3>
@@ -519,7 +547,12 @@ class UI {
 
     renderPlayers(view) {
         const blackSeat = view.blackSeat ?? 0;
-        const counts = this.blindNow(view) === 'off' ? [0, 1].map(seat => seat === blackSeat ? view.counts.black : view.counts.white) : ['?', '?'];
+        // 欄は打つ順（黒から）
+        const order = view.players.length === 3 && view.three ? [0, 1, 2].map(i => (blackSeat + i) % 3) : [0, 1];
+        const counts = this.blindNow(view) === 'off'
+            ? Object.fromEntries(order.map(seat => [seat, view.counts[{ 1: 'black', 2: 'white', 4: 'red' }[colorFor(view, seat)]]]))
+            : { 0: '?', 1: '?', 2: '?' };
+        $('#players').classList.toggle('three', Boolean(view.three));
         // 名前は CPU 戦（あなた／CPU）とオンライン対戦のときに出す。同じ端末で2人で遊ぶときは石の色で分かる
         const named = view.players.some(p => p.isCPU) || Boolean(this.controller?.isOnline);
         // 終局のあとは、左右に手順を戻す・進めるボタンを置く。見直しの間は、名前の代わりに何手目かを出す
@@ -531,7 +564,7 @@ class UI {
         const reviewing = Boolean(moves) && this.review !== null;
         const passed = passedSeat(view);
         $('#players').classList.toggle('reviewing', Boolean(moves));
-        const panels = [0, 1].map(seat => {
+        const panels = order.map(seat => {
             const active = !view.over && view.current === seat;
             const thinking = active && view.players[seat].isCPU;
             const won = view.over && view.winner === seat;
@@ -539,7 +572,7 @@ class UI {
             const mine = Boolean(this.controller?.isOnline) && !view.coop && view.you === seat;
             const name = named && !reviewing ? `<span class="name">${mine ? (passed === seat ? 'あなた' : `あなた・${escapeHtml(this.nameOf(seat))}`) : escapeHtml(active && this.turnName(view) ? `${this.turnName(view)}の番` : this.nameOf(seat))}</span>` : '';
             return `<div class="player ${active ? 'active' : ''} ${thinking ? 'thinking' : ''} ${won ? 'won' : ''}" data-seat="${seat}">
-                ${stoneSvg(colorOf(seat, blackSeat))}<span class="count">${counts[seat]}</span>${name}${passed === seat ? '<span class="pass">パス</span>' : ''}</div>`;
+                ${stoneSvg(colorFor(view, seat))}<span class="count">${counts[seat]}</span>${name}${passed === seat ? '<span class="pass">パス</span>' : ''}</div>`;
         });
         if (reviewing) panels.splice(1, 0, `<span class="review-count" role="status">${at} / ${moves.length}手</span>`);
         $('#players').classList.toggle('counting', reviewing);
@@ -549,7 +582,7 @@ class UI {
     renderBoard(view) {
         // 特別な手を使うところでは、札で置けるマスを光らせる
         const hints = new Set(!this.myTurn() ? [] : this.cardOn ? view.special.squares : view.moves);
-        const hintColor = colorOf(view.current, view.blackSeat ?? 0);
+        const hintColor = colorFor(view, view.current);
         const anim = this.anim;
         const last = view.lastMove?.sq ?? null;
         const cells = [];
@@ -558,7 +591,7 @@ class UI {
         const blind = this.blindNow(view);
         // 印を付ける石：相手が返した石（見直しでは、その手で返った石）。目隠しのときは出さない
         const marked = this.review !== null ? new Set(view.lastMove?.flips) : blind === 'off' ? rivalFlips(view) : new Set();
-        const mine = colorOf(view.you ?? 0, view.blackSeat ?? 0);
+        const mine = colorFor(view, view.you ?? 0);
         $('#rule-tag').hidden = !view.misere;
         for (let sq = 0; sq < size * size; sq++) {
             const hole = view.board[sq] === HOLE;
@@ -574,7 +607,7 @@ class UI {
                 else if (anim?.flips.has(sq)) {
                     cls = 'flip';
                     style = `style="--delay:${(anim.flips.get(sq) * FLIP_STEP_MS + 120) * Motion.speedScale()}ms"`;
-                    old = stoneSvg(3 - s, 'old');
+                    old = stoneSvg(anim.from.get(sq) ?? 3 - s, 'old');
                 }
                 disc = `<span class="disc ${cls}" ${style}>${stoneSvg(s, 'new')}${old}${last === sq ? '<span class="last"></span>' : ''}${marked.has(sq) ? '<span class="flipped"></span>' : ''}${view.shields?.includes(sq) ? '<span class="shield"></span>' : ''}</span>`;
             }
@@ -612,7 +645,7 @@ class UI {
             const r0 = Math.floor(move.sq / size);
             const c0 = move.sq % size;
             const flips = new Map(move.flips.map(f => [f, Math.max(Math.abs(Math.floor(f / size) - r0), Math.abs(f % size - c0)) - 1]));
-            this.anim = { sq: move.sq, flips };
+            this.anim = { sq: move.sq, flips, from: new Map(move.from ? move.flips.map((f, k) => [f, move.from[k]]) : []) };
             // 裏返しの連なりが終わるまで、CPU の手を待たせる
             const maxStep = flips.size ? Math.max(...flips.values()) : 0;
             Motion.hold(120 + maxStep * FLIP_STEP_MS + 360);
@@ -631,12 +664,12 @@ class UI {
         this.resultShown = true;
         const twoPlayers = this.hotseat(v);
         const title = v.winner === null ? '引き分け'
-            : twoPlayers ? `${COLOR_NAME[colorOf(v.winner, v.blackSeat ?? 0)]}の勝ち`
+            : twoPlayers ? `${COLOR_NAME[colorFor(v, v.winner)]}の勝ち`
                 : v.coop ? (v.winner === 0 ? 'ふたりの勝ち' : 'ふたりの負け')
-                : v.winner === v.you ? 'あなたの勝ち' : this.controller?.isOnline ? `${this.nameOf(v.winner)}の勝ち` : 'CPU の勝ち';
+                : v.winner === v.you ? 'あなたの勝ち' : this.controller?.isOnline ? `${this.nameOf(v.winner)}の勝ち` : `${this.nameOf(v.winner)} の勝ち`;
         $('#result-title').textContent = title;
-        const { black, white, empty } = v.counts;
-        $('#result-text').innerHTML = `<span class="score">${stoneSvg(1)}${black}</span><span class="score">${stoneSvg(2)}${white}</span>${empty ? `<small>空き ${empty}（どちらも置けないので終わり）</small>` : ''}${v.misere ? '<small>ミゼール：少ない方が勝ち</small>' : ''}`;
+        const { black, white, red, empty } = v.counts;
+        $('#result-text').innerHTML = `<span class="score">${stoneSvg(1)}${black}</span><span class="score">${stoneSvg(2)}${white}</span>${v.three ? `<span class="score">${stoneSvg(4)}${red}</span>` : ''}${empty ? `<small>空き ${empty}（どちらも置けないので終わり）</small>` : ''}${v.misere ? '<small>ミゼール：少ない方が勝ち</small>' : ''}`;
         $('#result').showModal();
     }
 
