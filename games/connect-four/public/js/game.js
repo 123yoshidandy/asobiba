@@ -36,7 +36,7 @@ export const PLAYERS = 2;
 export const COOP_PLAYERS = 3;      // 協力の席の数（人2人と相手の CPU）
 const COOP_CPU_SEAT = 2;
 const MAX_LOGS = 500;
-const MAX_EVENTS = 150;
+const MAX_EVENTS = 1000;   // 終局のあとの見返しは、全部の手の出来事を使う（下から抜けると手数が伸びる）
 
 export const COMMAND_FIELDS = { drop: ['col'], pop: ['col'] };
 const REPEAT_LIMIT = 3;     // 下から抜ける：同じ局面がこの回数出たら引き分け

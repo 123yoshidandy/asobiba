@@ -35,6 +35,38 @@ describe('下から抜ける', () => {
         expect(popColumn(boardOf(['.......', '.......', '.......', 'R......', 'YRRR...', 'RYYY...']), 0)[cellOf(5, 0)]).toBe(YELLOW);
     });
 
+    it('長引いた対局でも、はじめから見返せる', () => {
+        const g = game();
+        let s = 1;
+        const rnd = (n) => (s = (s * 48271) % 2147483647) % n;
+        // 盤が埋まらないように抜く手を先に試し、終わらない手を選ぶ
+        while (!g.isOver() && g.ply < 200) {
+            const view = createGameView(g, g.turnSeat());
+            const commands = [...view.moves.map(col => ({ type: 'drop', col })), ...view.pops.map(col => ({ type: 'pop', col }))];
+            for (let i = commands.length - 1; i > 0; i--) {
+                const j = rnd(i + 1);
+                [commands[i], commands[j]] = [commands[j], commands[i]];
+            }
+            if (rnd(3) > 0) commands.sort((a, b) => Number(a.type !== 'pop') - Number(b.type !== 'pop'));
+            const { players: seats, options, commands: done } = g.persist();
+            const command = commands.find(c => {
+                const next = Game.replay(seats, options, done);
+                next.applyCommand(next.current, c);
+                return !next.isOver();
+            });
+            expect(g.applyCommand(g.current, command ?? commands[0])).toBe(true);
+        }
+        expect(g.ply).toBe(200);
+        while (!g.isOver()) {
+            const view = createGameView(g, g.turnSeat());
+            if (view.moves.length) drop(g, view.moves[0]);
+            else pop(g, view.pops[0]);
+        }
+        const view = createGameView(g, 0);
+        expect(reviewMoves(view)).toHaveLength(view.ply);
+        expect(reviewView(view, 0).board.every(x => !x)).toBe(true);
+    });
+
     it('同じ局面が3回出たら引き分け', () => {
         const g = game();
         for (let i = 0; i < 2 && !g.isOver(); i++) {
