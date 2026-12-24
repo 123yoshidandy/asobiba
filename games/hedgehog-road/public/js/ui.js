@@ -6,6 +6,7 @@ import { FPS, STAGES, createGame, applyCommand, restore } from './game.js';
 import { createSeed } from './random.js';
 import Shell, { $ } from './shell.js';
 import { drawField, WIDTH, HEIGHT, CELL } from './render.js';
+import { sceneNames, sceneHtml, drawScene, HELP_NUMBERS } from './help-pictures.js';
 import { load } from './storage.js';
 import { formatScore } from './stats.js';
 import { music } from './music.js';
@@ -23,6 +24,20 @@ export default class UI extends Shell {
             e.preventDefault();
             this.move(DIR_NAMES.indexOf(button.dataset.dir));
         }));
+    }
+
+    renderHelp() {
+        for (const el of $('help').querySelectorAll('[data-pic]')) {
+            const name = el.dataset.pic;
+            if (!sceneNames.includes(name)) continue;
+            el.classList.add('pic');
+            el.innerHTML = sceneHtml(name);
+            const ctx = el.querySelector('canvas').getContext('2d');
+            if (!ctx) continue;
+            ctx.scale(2, 2);
+            drawScene(name, ctx);
+        }
+        for (const el of $('help').querySelectorAll('[data-num]')) el.textContent = HELP_NUMBERS[el.dataset.num];
     }
 
     savedGame() { return restore(load('save')); }

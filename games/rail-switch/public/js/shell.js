@@ -1,14 +1,21 @@
+// packages/shell-kit 0.1.0 からコピーしたファイル。ここでは直さず、packages/shell-kit で直してから同期する
 /**
  * 画面の流れの土台（タイトル・ゲーム・一時停止・結果・遊び方）と、固定の刻みのループ
  * 時間は 60 分の 1 秒の固定の刻みで進め、画面の速さには左右されない
- * 一時停止・ダイアログの間・画面が隠れているときは、ループを止める。動くものがない間は描き直さない
+ * 一時停止・ダイアログの間・画面が隠れているときは、ループを止める
+ * ゲームごとの違いは、ui.js でこのクラスを継いで、下の「ゲームごとに上書きするもの」を書き換える
  */
 
-import { load, save } from './storage.js';
+import { bestText, normalizeStats, recordGame } from './stats.js';
+import * as storage from './storage.js';
 import { guardStart } from './safe-storage.js';
 import { createSeed } from './random.js';
 import { music } from './music.js';
 import { sendResult } from './send-result.js';
+
+const { load, save } = storage;
+// 途中の保存の書き方は、storage.js に saveResume があればそれを使う（ないゲームは save）
+const saveResume = storage.saveResume ?? storage.save;
 
 const MAX_STEPS = 6;
 const MAX_LOG = 40;
@@ -23,10 +30,12 @@ export default class Shell {
         this.rules = rules;
         this.settings = load('settings') ?? {};
         this.level = rules.normalizeLevel(this.settings.level);
+        this.stats = normalizeStats(load('stats'));
         this.state = null;
         this.paused = false;
         this.countLeft = 0;
         this.counts = false;        // true：再開の前に3つ数える
+        this.countMovingOnly = false; // true：数えるのは、動くもの（animating）があるときだけ
         this.logLines = [];
         this.shown = {};
         this.raf = 0;
@@ -43,19 +52,26 @@ export default class Shell {
     onEvent() {}
     entered() {}
     release() {}
-    left() {}
+    left() {}                            // 対局からタイトルへ戻るとき
+    resumed() {}                         // 一時停止から戻るとき
+    resetCount() {}                      // 対局の画面に入るとき（数える表示の片付け）
     drawTitleArt() {}
     result() { return { title: '終了', main: '', rows: [] }; }
-    newOptions() { return {}; }          // 次の回の設定（createGame に渡す）
-    modeText() { return this.rules.LEVEL_LABELS[this.state.level]; }
-    saveRecord() { return {}; }          // 終わった回を記録する。{ best }
-    recordText() { return ''; }
+    newOptions() { return {}; }          // 次の回の設定（createGame に足す）
+    modeLabel(state) { return this.rules.LEVEL_LABELS[state.level]; }
+    recordResult(state) { return recordGame(this.stats, state.level, this.rules.outcomeOf(state)); }   // 終わった回を記録する。{ best }
+    recordText() { return bestText(this.stats, this.state?.level ?? this.level); }
+    // 結果の窓の記録の行（2人で遊んだ回は出さない）
+    bestLine(state) { return state.mode === 'two' ? '' : `${this.outcome?.best ? '自己最高を更新！ ' : ''}${this.recordText()}`; }
     applyOptions() {}                    // タイトルの設定の表示
+    again() { $('result').close(); this.startGame(); }
+    leaveResult() { this.showTitle(); }
+    goHome() { this.persist(); this.showTitle(); }
 
     // ---------- タイトル ----------
 
-    saveSettings() {
-        this.settings.level = this.level;
+    saveSettings(patch = { level: this.level }) {
+        this.settings = { ...this.settings, ...patch };
         save('settings', this.settings);
     }
 
@@ -95,9 +111,10 @@ export default class Shell {
     // ---------- 始まりと終わり ----------
 
     startGame() {
-        save('save', null);
-        this.enter(this.rules.createGame({ level: this.state?.level ?? this.level, ...this.newOptions(), seed: createSeed() }));
-        this.addLog(`${this.modeText()}で始めた`);
+        // 「もう一度」「最初から」は、今の回と同じ遊び方（続きからは、タイトルの選択と違うことがある）
+        saveResume('save', null);
+        this.enter(this.rules.createGame({ level: this.state?.level ?? this.level, seed: createSeed(), ...this.newOptions() }));
+        this.addLog(`${this.modeLabel(this.state)}で始めた`);
     }
 
     continueGame() {
@@ -105,7 +122,7 @@ export default class Shell {
         if (!state) { this.showTitle(); return; }
         this.enter(state);
         this.addLog('続きから始めた');
-        if (this.counts && this.animating()) this.startCount();
+        this.countBeforePlay();
     }
 
     enter(state) {
@@ -120,7 +137,7 @@ export default class Shell {
         this.release();
         this.closeDialogs();
         this.showScreen('game');
-        this.showCount();
+        this.resetCount();
         this.entered();
         this.resize();
         this.updateHud();
@@ -130,14 +147,15 @@ export default class Shell {
     // 途中の保存（操作したことのある、終わっていない回だけ）
     persist() {
         const state = this.state;
-        if (state?.phase === 'play' && state.log.length) save('save', state);
+        if (state?.phase === 'play' && state.log.length) saveResume('save', state);
     }
 
     record() {
         if (this.outcome) return;
-        this.outcome = this.saveRecord(this.state);
+        this.outcome = this.recordResult(this.state);
         sendResult(this.state);
-        save('save', null);
+        save('stats', this.stats);
+        saveResume('save', null);
         this.release();
     }
 
@@ -146,16 +164,17 @@ export default class Shell {
         const info = this.result(state);
         music.play(this.rules.outcomeOf(state).won ? 'win' : 'lose');
         $('result-title').textContent = info.title;
-        $('result-mode').textContent = this.modeText();
+        $('result-mode').textContent = this.modeLabel(state);
         $('result-main').textContent = info.main;
-        $('result-list').replaceChildren(...info.rows.flatMap(([name, value]) => {
+        const list = $('result-list');
+        list.replaceChildren(...info.rows.flatMap(([name, value]) => {
             const dt = document.createElement('dt');
             const dd = document.createElement('dd');
             dt.textContent = name;
             dd.textContent = value;
             return [dt, dd];
         }));
-        $('result-best').textContent = `${this.outcome?.best ? '自己最高を更新！ ' : ''}${this.recordText()}`;
+        $('result-best').textContent = this.bestLine(state);
         this.openDialog($('result'));
     }
 
@@ -182,6 +201,10 @@ export default class Shell {
         music.play('select');
         this.showCount();
         this.startLoop();
+    }
+
+    countBeforePlay() {
+        if (this.counts && (!this.countMovingOnly || this.animating())) this.startCount();
     }
 
     showCount() {
@@ -220,7 +243,7 @@ export default class Shell {
                 this.updateHud();
             }
         }
-        if (state.phase !== 'play') {
+        if (state.phase !== 'play' && !this.animating()) {
             this.record();
             if (!this.endedAt) this.endedAt = now;
             else if (now - this.endedAt > RESULT_DELAY_MS) {
@@ -286,8 +309,8 @@ export default class Shell {
     resume() {
         if (!this.state || !this.paused) return;
         this.paused = false;
-        if (this.counts && this.animating()) this.startCount();
-        this.render();
+        this.countBeforePlay();
+        this.resumed();
         this.startLoop();
     }
 
@@ -324,8 +347,8 @@ export default class Shell {
         document.querySelectorAll('.level-btn').forEach(b => b.addEventListener('click', () => this.setLevel(b.dataset.level)));
         guardStart($('start'), () => (this.savedGame() ? {} : null), () => this.startGame());
         $('resume').addEventListener('click', () => this.continueGame());
-        $('again').addEventListener('click', () => { $('result').close(); this.startGame(); });
-        $('result-home').addEventListener('click', () => this.showTitle());
+        $('again').addEventListener('click', () => this.again());
+        $('result-home').addEventListener('click', () => this.leaveResult());
         $('pause').addEventListener('click', () => this.pause());
         $('resume-game').addEventListener('click', () => $('menu-dialog').close());
         $('new-game').addEventListener('click', () => { this.menuAction = 'new'; $('menu-dialog').close(); });
@@ -336,7 +359,7 @@ export default class Shell {
             if (action === 'new') this.startGame();
             else this.resume();
         });
-        $('home').addEventListener('click', () => { this.persist(); this.showTitle(); });
+        $('home').addEventListener('click', () => this.goHome());
 
         const openHelp = () => this.openDialog($('help'));
         $('open-help-title').addEventListener('click', openHelp);

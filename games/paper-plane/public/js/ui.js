@@ -24,6 +24,7 @@ export default class UI extends Shell {
     constructor() {
         super(rules);
         this.counts = true;
+        this.countMovingOnly = true;
         this.canvas = $('board');
         this.fold = rules.normalizeFold(this.settings.fold);
         this.drag = null;
@@ -42,7 +43,7 @@ export default class UI extends Shell {
         document.querySelectorAll('.fold-btn').forEach(b => b.setAttribute('aria-checked', String(b.dataset.fold === rules.normalizeFold(this.settings.fold))));
     }
 
-    options() { return { fold: this.state?.fold ?? this.fold }; }
+    newOptions() { return { fold: this.state?.fold ?? this.fold }; }
     modeLabel(state) { return `${rules.LEVEL_LABELS[state.level]}・${rules.FOLDS[state.fold].name}`; }
     animating() { return this.state?.phase === 'play' && this.state.sub === 'fly'; }
 

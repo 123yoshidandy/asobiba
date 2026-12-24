@@ -1,5 +1,6 @@
 {
   "name": "pin-shot",
+  "shellKit": "drag",
   "private": true,
   "type": "module",
   "scripts": {

@@ -38,7 +38,7 @@ export default class UI extends Shell {
         document.querySelectorAll('.mode-btn').forEach(b => b.setAttribute('aria-checked', String(b.dataset.mode === rules.normalizeMode(this.settings.mode))));
     }
 
-    options() { return { mode: this.state?.mode ?? this.mode }; }
+    newOptions() { return { mode: this.state?.mode ?? this.mode }; }
     modeLabel(state) { return `${rules.LEVEL_LABELS[state.level]}・${state.mode === 'versus' ? 'CPUと交互' : 'ひとりで'}`; }
     animating() { return this.state?.phase === 'play' && this.state.sub !== 'aim'; }
     release() { this.drag = null; }

@@ -68,7 +68,7 @@ export default class UI extends Shell {
         this.render();
     }
 
-    options() { return { foes: this.state ? rules.foesOf(this.state) : this.foes }; }
+    newOptions() { return { foes: this.state ? rules.foesOf(this.state) : this.foes }; }
 
     modeLabel(state) { return `CPU ${rules.LEVEL_LABELS[state.level]}・相手 ${rules.foesOf(state)}人`; }
 

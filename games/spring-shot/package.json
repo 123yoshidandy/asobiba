@@ -1,5 +1,6 @@
 {
   "name": "spring-shot",
+  "shellKit": "drag",
   "private": true,
   "type": "module",
   "scripts": {

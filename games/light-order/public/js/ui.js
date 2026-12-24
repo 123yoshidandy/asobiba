@@ -52,14 +52,19 @@ export default class UI extends Shell {
         return { panels, reverse, vs };
     }
 
-    modeText() {
+    // 数える表示は、入るたびに片付ける
+    resetCount() { this.showCount(); }
+
+    modeLabel() {
         const s = this.state;
         return `${rules.LEVEL_LABELS[s.level]}・${s.panels}枚${s.reverse ? '・逆の順' : ''}${s.vs ? '・CPU と勝負' : ''}`;
     }
 
+    resumed() { this.render(); }
+
     recordText() { return bestText(this.stats, this.state ?? { ...this.options, level: this.level }); }
 
-    saveRecord(state) {
+    recordResult(state) {
         const outcome = recordGame(this.stats, keyOf(state), rules.outcomeOf(state));
         save('stats', this.stats);
         return outcome;

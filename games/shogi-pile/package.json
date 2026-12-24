@@ -1,5 +1,6 @@
 {
   "name": "shogi-pile",
+  "shellKit": "table",
   "private": true,
   "type": "module",
   "scripts": {

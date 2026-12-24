@@ -5,6 +5,7 @@
 import { STAGES, createGame, applyCommand, restore, targetsLeft, canShoot, guidePoints, normalizeStage, PULL_MAX, PULL_MIN, BALL_BONUS, W, H } from './game.js';
 import Shell, { $, LEVELS } from './shell.js';
 import { drawField } from './render.js';
+import { sceneNames, sceneHtml, drawScene, HELP_NUMBERS } from './help-pictures.js';
 import { load, save } from './storage.js';
 import { formatScore } from './stats.js';
 import { music } from './music.js';
@@ -46,6 +47,20 @@ export default class UI extends Shell {
         super.setLevel(level);
         this.stage = this.progress[this.level];
         this.titleChanged();
+    }
+
+    renderHelp() {
+        for (const el of $('help').querySelectorAll('[data-pic]')) {
+            const name = el.dataset.pic;
+            if (!sceneNames.includes(name)) continue;
+            el.classList.add('pic');
+            el.innerHTML = sceneHtml(name);
+            const ctx = el.querySelector('canvas').getContext('2d');
+            if (!ctx) continue;
+            ctx.scale(2, 2);
+            drawScene(name, ctx);
+        }
+        for (const el of $('help').querySelectorAll('[data-num]')) el.textContent = HELP_NUMBERS[el.dataset.num];
     }
 
     savedGame() { return restore(load('save')); }
