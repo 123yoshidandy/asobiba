@@ -177,8 +177,8 @@ export default class UI {
                 { key: 'handicap', label: '駒落ち（負けが勝ちとは選べない）', options: HANDICAP_IDS.map(value => ({ value, label: handicapLabel(value) })) },
                 { key: 'giver', label: '駒を落とす側', options: [{ value: 'host', label: 'ホスト（白）' }, { value: 'guest', label: '相手（黒）' }] },
                 { key: 'goal', label: '勝ち方', options: Object.entries(GOALS).map(([value, g]) => ({ value, label: g.label })) },
-                { key: 'fog', label: '霧（王手3回・持ち駒・負けが勝ちとは選べない）', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: '霧' }] },
-                { key: 'drops', label: '取った駒を打てる（霧・負けが勝ちとは選べない）', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: '打てる' }] },
+                { key: 'fog', label: '霧（王手3回・持ち駒・負けが勝ち・爆発とは選べない）', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: '霧' }] },
+                { key: 'drops', label: '取った駒を打てる（霧・負けが勝ち・爆発とは選べない）', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: '打てる' }] },
                 cpuLevelSetting()
             ],
             onStart: (controller) => this.begin(controller),
@@ -640,6 +640,9 @@ export default class UI {
             <h3 data-tab="変わり種">負けたほうが勝ち</h3>
             <p>「勝ち方」の<strong>負けが勝ち</strong>を選びます。<strong>取れる手があるときは、必ず取ります</strong>（取る駒がオレンジの枠、取られる駒が赤い枠で出ます）。自分の番に、<strong>駒がすべてなくなっているか、動けなくなっていれば勝ち</strong>です。</p>
             <p>キングはふつうの駒で、王手も詰みもなく、キャスリングはできません。ポーンはキングにも成れます。チェス960 とは一緒に遊べますが、霧・持ち駒・駒落ちとは一緒にできません。</p>
+            <h3 data-tab="変わり種">爆発（アトミック）</h3>
+            <p>「勝ち方」の<strong>爆発</strong>を選びます。駒を取ると爆発し、<strong>取った駒・取られた駒と、まわり8升の駒</strong>が盤から消えます（<strong>まわりのポーンは残ります</strong>）。<strong>相手のキングを爆発させたら勝ち</strong>です。チェックメイトでも勝ちです。</p>
+            <p>自分のキングが消える手は指せないので、キングは駒を取れません。キングどうしが隣り合っている間は、取れば両方消えるので、王手になりません。チェス960・小さい盤・駒落ちとは一緒に遊べますが、霧・持ち駒・大軍とは一緒にできません。引き分けになる駒不足は、キング同士だけです。</p>
             <h3 data-tab="変わり種">ポーンの大軍</h3>
             <p>「遊び方」の<strong>大軍</strong>を選ぶと、白はキングと<strong>32個のポーン</strong>（2〜5段目）、黒はふつうの軍で始めます。先に指すのは大軍の白です。CPU 戦と2人で遊ぶときは「手番」で、オンラインはロビーで、大軍を持つ側を選びます。大軍のキングはキャスリングできません。駒の動きと勝ち負けはふつうのチェスと同じです。勝ち方・霧・持ち駒・駒落ちは一緒に選べません。</p>
             <h3 data-tab="変わり種">取った駒を打てる</h3>
@@ -822,6 +825,7 @@ export default class UI {
         const must = new Set(forced.map(m => m.from));
         const victims = new Set(forced.map(m => m.to));
         const size = view.size ?? 8;   // 古いサーバーのビューには size がない
+        const blasted = new Set((last?.exploded ?? []).map(gone => gone.at)); // 爆発で駒が消えた升
         const cells = [];
         for (let row = 0; row < size; row++) {
             for (let col = 0; col < size; col++) {
@@ -833,6 +837,7 @@ export default class UI {
                 if (sq === this.selected) cls.push('selected');
                 if (this.hint?.ply === view.ply && this.hint.to === sq) cls.push('recommended');
                 if (view.check === sq) cls.push('check');
+                if (blasted.has(sq)) cls.push('blast');
                 if (movable.has(sq)) cls.push('movable');
                 if (must.has(sq)) cls.push('must');
                 if (victims.has(sq)) cls.push('victim');

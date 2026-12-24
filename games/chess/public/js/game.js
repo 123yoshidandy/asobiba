@@ -29,6 +29,8 @@
  * 勝ち方（options.goal。ふつうは記録に入れない）
  * - threecheck：王手を3回かけたら勝ち。駒不足の引き分けは、キング同士だけ
  * - hill：王が中央の4マス（d4・e4・d5・e5）に着いたら勝ち。駒不足の引き分けはない
+ * - atomic（アトミック）：駒を取ると、取った駒・取られた駒と、まわり8マスのポーン以外が消える。相手の王を消せば勝ち（チェックメイトでも勝ち）
+ *   自分の王が消える手は指せない。引き分けの駒不足は、キング同士だけ。霧・持ち駒・大軍とは一緒にできない
  * - anti（負けたほうが勝ち）：取れる手があれば必ず取る。駒がなくなるか、指せる手がなくなった人の勝ち。王手・詰み・キャスリングはなく、王にも成れる
  *   引き分けは、同じ局面3回・50手・別の色の升のビショップどうし・合意。霧・持ち駒・駒落ちとは一緒にできない
  *
@@ -80,6 +82,7 @@ export const REASONS = {
     threecheck: '王手3回',
     hill: '王が中央に到着',
     kingCapture: '王を取った',
+    atomic: '王を爆発させた',
     antiNone: '駒がすべてなくなった',
     antiStuck: '動けなくなった'
 };
@@ -89,7 +92,8 @@ export const GOALS = {
     standard: { label: 'ふつう', name: 'ふつう', desc: '' },
     threecheck: { label: '王手3回', name: '王手3回', desc: '王手を3回かけても勝ち' },
     hill: { label: '王を中央へ', name: '王を中央へ', desc: '王が中央の4マスに着いても勝ち' },
-    anti: { label: '負けが勝ち', name: '負けたほうが勝ち', desc: '取れる手は必ず取る。駒がなくなるか、動けなくなったら勝ち' }
+    anti: { label: '負けが勝ち', name: '負けたほうが勝ち', desc: '取れる手は必ず取る。駒がなくなるか、動けなくなったら勝ち' },
+    atomic: { label: '爆発', name: 'アトミック', desc: '駒を取ると、まわり8升のポーン以外も吹き飛ぶ。相手の王を爆発させても勝ち' }
 };
 export const CHECKS_TO_WIN = 3;
 
@@ -103,6 +107,10 @@ export function ruleConflict({ goal = 'standard', fog = false, drops = false, ha
         if (fog) return '王を取る霧と、王がふつうの駒になる「負けが勝ち」は一緒に選べません';
         if (drops) return '駒を減らす「負けが勝ち」と、持ち駒は一緒に選べません';
         if (handicap && handicap !== 'none') return '「負けが勝ち」では駒が少ないほど有利になるので、駒落ちは選べません';
+    }
+    if (goal === 'atomic') {
+        if (fog) return '見えない升も吹き飛ぶと隠した駒が分かるので、霧と「爆発」は一緒に選べません';
+        if (drops) return '爆発で消える駒の行き先を決められないので、持ち駒と「爆発」は一緒に選べません';
     }
     if (fog && goal === 'threecheck') return '霧では王手が分からないので、王手3回は選べません';
     if (fog && drops) return '打てる升から隠れた駒が分かるので、霧と持ち駒は一緒に選べません';
@@ -350,7 +358,7 @@ export default class Game {
     // 時間切れのとき、相手（color）に勝つ手段が残っているか
     canWin(color) {
         if (this.goal === 'hill' || this.goal === 'anti' || this.drops) return true;
-        if (this.fog || this.goal === 'threecheck') return !this.pos.bareKing(color);
+        if (this.fog || this.goal === 'threecheck' || this.goal === 'atomic') return !this.pos.bareKing(color);
         return canMate(this.pos, color);
     }
 
@@ -358,7 +366,7 @@ export default class Game {
     deadMaterial() {
         if (this.goal === 'hill' || this.drops) return false;
         if (this.goal === 'anti') return this.pos.deadBishops();
-        if (this.fog || this.goal === 'threecheck') return this.pos.bareKing();
+        if (this.fog || this.goal === 'threecheck' || this.goal === 'atomic') return this.pos.bareKing();
         return this.pos.insufficientMaterial();
     }
 
@@ -470,7 +478,13 @@ export default class Game {
         const captured = capturedPiece ? LETTER[typeOf(capturedPiece)] : null;
         const moved = LETTER[typeOf(pos.board[from])];
         pos.makeUnchecked(m);
+        // 爆発で消えた駒（取られた駒も含む）
+        const exploded = pos.atomic && captured
+            ? [{ at: sqName(capSq), piece: captured, color: colorOf(capturedPiece) },
+                ...pos.lastBlast().map(gone => ({ at: sqName(gone.sq), piece: LETTER[gone.type], color: gone.color }))]
+            : null;
         const entry = {
+            ...(exploded ? { exploded } : {}),
             seat, san, uci: moveToUci(m), from: sqName(from), to: sqName(castle ? castle.kingTo : to), piece: moved,
             captured, capturedAt: captured ? sqName(capSq) : null,
             promo: movePromo(m) ? LETTER[movePromo(m)] : null
@@ -531,7 +545,11 @@ export default class Game {
     // 盤の上にある駒から、取られた駒を数える（昇格した駒は、ポーンが取られたのではなく盤に残る）
     capturedPieces() {
         const lists = [[], []]; // 席ごとに、その席が取った駒
-        this.history.forEach(h => { if (h.captured) lists[h.seat].push(h.captured); });
+        this.history.forEach(h => {
+            // 爆発では自分の駒も消える。消えた駒は、相手の側の取った駒に数える
+            if (h.exploded) h.exploded.forEach(gone => lists[this.seatOfColor(gone.color ^ 1)].push(gone.piece));
+            else if (h.captured) lists[h.seat].push(h.captured);
+        });
         return lists;
     }
 
