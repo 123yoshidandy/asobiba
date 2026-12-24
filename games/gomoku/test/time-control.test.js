@@ -268,11 +268,13 @@ describe('持ち時間（オンライン）', () => {
         expect(view.moveNumber).toBe(0);
     });
 
-    it('対局中に抜けた人の席は、時計ごと CPU が引き継ぐ', async () => {
+    it('切断したまま替えられた席は、時計ごと CPU が引き継ぐ', async () => {
         const { server, first, second } = await startRoom('5m');
         await first.send('command', { command: mv(at(15, 7, 7)) });
         server.clock.now += 7000;
-        await second.send('leave');
+        await second.disconnect();
+        server.clock.now += 30000;
+        await first.send('takeoverSeat', { seat: 1 - first.last('state').view.you });
         const view = first.last('state').view;
         expect(view.moveNumber).toBe(2);   // CPU が白で打った
         expect(view.clock.sides[1 - view.you].main).toBeLessThanOrEqual(293000);

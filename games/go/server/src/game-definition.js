@@ -119,7 +119,7 @@ export default {
         progress: (game) => game.commands.length
     },
 
-    // 対戦中に部屋を出た人の席は、CPU（ロビーで選んだ強さ）が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
-    // 切断は戻ってくるかもしれないので待つ
-    onPlayerGone: level.takeover()
+    // 自分で部屋を出た人は投了（負け）にする。切断は戻ってくるかもしれないので待ち、残った人が席を替えたら、CPU（ロビーで選んだ強さ）が続ける
+    leaveEffect: 'resign',
+    onPlayerGone: level.takeover({ onLeave: (game, seat) => game.applyCommand(seat, { type: 'resign' }) })
 };

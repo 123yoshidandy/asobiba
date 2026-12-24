@@ -52,11 +52,11 @@ describe('オンラインの定義（game-definition）', () => {
         expect(definition.result(draw)).toEqual({ draw: true });
     });
 
-    it('抜けた人の席は CPU が引き継ぎ、保存して読み直しても CPU のまま', () => {
+    it('切断したまま替えられた席は CPU が引き継ぎ、保存して読み直しても CPU のまま', () => {
         const game = definition.create({ players, settings: {}, random: () => 0.3, now: 0 });
         let ignored = false;
         const seat = 1 - game.current;
-        definition.onPlayerGone({ game, ignore: () => { ignored = true; } }, { seat, reason: 'left' });
+        definition.onPlayerGone({ game, ignore: () => { ignored = true; } }, { seat, reason: 'left', takeover: true });
         expect(ignored).toBe(false);
         expect(game.players[seat]).toMatchObject({ isCPU: true, cpuLevel: 'normal' });
         game.applyCommand(game.current, mv(at(15, 7, 7)));
@@ -86,6 +86,18 @@ describe('オンラインの定義（game-definition）', () => {
     });
 });
 
+describe('自分で部屋を出た人', () => {
+    it('投了の負けになり、相手の勝ちで終わる', () => {
+        const game = definition.create({ players: [{ name: 'A' }, { name: 'B' }], settings: definition.settings.defaults(), firstSeat: 0, random: () => 0.5, now: 0 });
+        definition.onPlayerGone({ game, settings: {}, ignore: () => {} }, { seat: 1, reason: 'left' });
+        expect(definition.isOver(game)).toBe(true);
+        expect(definition.result(game)).toEqual({ winners: [0] });
+        expect(game.players[1].isCPU).toBeFalsy();
+        // 保存して読み直しても、終わったまま
+        expect(definition.isOver(definition.restore(JSON.parse(JSON.stringify(definition.persist(game)))))).toBe(true);
+    });
+});
+
 describe('CPU の強さ', () => {
     const create = (settings) => definition.create({ players: [{ name: 'A' }, { name: 'B', isCPU: true }], settings, firstSeat: 0, random: () => 0.5, now: 0 });
 
@@ -103,7 +115,7 @@ describe('CPU の強さ', () => {
     it('抜けた席を引き継ぐ CPU にも、部屋の強さが効く（強さのない部屋はふつう）', () => {
         for (const [settings, expected] of [[{ level: 'easy' }, 'easy'], [{}, 'normal']]) {
             const game = create({});
-            definition.onPlayerGone({ game, settings, ignore: () => {} }, { seat: 0, reason: 'left' });
+            definition.onPlayerGone({ game, settings, ignore: () => {} }, { seat: 0, reason: 'left', takeover: true });
             expect(game.players[0]).toMatchObject({ isCPU: true, cpuLevel: expected });
         }
     });
