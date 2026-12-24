@@ -5,7 +5,7 @@
 
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { notifyBrokenSave } from './safe-storage.js';
-import { CARDS, POKEMON, ROLES, STATUSES, TYPES, ELEMENTS, ABILITIES, WEATHERS } from './data.js';
+import { CARDS, POKEMON, ROLES, STATUSES, TYPES, ELEMENTS, ABILITIES, WEATHERS, nextStage } from './data.js';
 import { spritesMarkup, icon, weatherMark, cardArt, monArt, titleArt } from './art.js';
 import { helpMarkup } from './help.js';
 import { normalizeLevel } from './cpu-player.js';
@@ -70,7 +70,8 @@ const online = new NetplayLobby({
 });
 
 function freshUi() {
-    return { key: null, card: null, band: false, picks: [], choose: [] };
+    // ask：「どちらに？」を聞いている間の { kind: 'heal' | 'candy' | 'evolve', seat }
+    return { key: null, card: null, band: false, picks: [], choose: [], ask: null };
 }
 
 const nameOf = seat => (seat === view.you ? escapeHtml(currentUser() || 'あなた') : escapeHtml(view.players[seat].name));
@@ -222,10 +223,12 @@ function selectCard(id) {
         return;
     }
     if (!view.options) return;
-    if (ui.band) {
+    if (ui.band && !view.options.bandReason) {
         togglePick(id, 2);
         return;
     }
+    ui.band = false;
+    ui.ask = null;
     ui.card = ui.card === id ? null : id;
     ui.picks = [];
     music.play(ui.card === null ? 'cancel' : 'select');
@@ -245,6 +248,7 @@ function selectSeat(seat) {
         openDetail(seat);
         return;
     }
+    ui.ask = null;
     if (ui.band) {
         send({ type: 'band', discards: ui.picks, target: seat });
         return;
@@ -258,12 +262,26 @@ function selectSeat(seat) {
     }
     const opt = view.options.cards[ui.card];
     const command = { type: 'play', card: ui.card, target: seat };
-    // 玄人のキズぐすり：バトルポケモンに使えなければ、ベンチのポケモンに使う
+    // 玄人のキズぐすり：バトルとベンチの両方に使えるときは、どちらに使うかを聞く
     if (opt.slots) {
         const slots = opt.slots[seat] ?? [];
-        command.slot = slots.includes(view.players[seat].battle) ? view.players[seat].battle : slots[0];
+        if (slots.length > 1) return askSlot('heal', seat);
+        command.slot = slots[0];
     }
     send(command);
+}
+
+function askSlot(kind, seat) {
+    ui.ask = { kind, seat };
+    music.play('select');
+    render();
+}
+
+function chooseSlot(slot) {
+    const { kind, seat } = ui.ask;
+    if (kind === 'evolve') send({ type: 'end', evolve: slot });
+    else if (kind === 'candy') send({ type: 'play', card: ui.card, slot });
+    else send({ type: 'play', card: ui.card, target: seat, slot });
 }
 
 function useCard() {
@@ -276,8 +294,8 @@ function useCard() {
     const opt = view.options.cards[card.id];
     const command = { type: 'play', card: card.id };
     if (opt.slots) {
-        const me = view.players[view.you];
-        command.slot = opt.slots.includes(me.battle) ? me.battle : opt.slots[0];
+        if (opt.slots.length > 1) return askSlot('candy', view.you);
+        command.slot = opt.slots[0];
     }
     send(command);
 }
@@ -308,13 +326,22 @@ function renderHint() {
     if (!c) return;
     const mark = selector => document.querySelectorAll(selector).forEach(el => el.classList.add('suggested'));
     if (c.type === 'choose') mark('#choose [data-act="choose"]');
+    // 「どちらに？」を聞いている間は、おすすめが実際に使うポケモンを光らせる
+    const markSlot = (kind, slot) => {
+        if (ui.ask?.kind !== kind) return false;
+        mark(`#action [data-act="slot${slot}"]`);
+        return true;
+    };
     if (c.type === 'play') {
         if (ui.card !== c.card) return;
+        if (markSlot('candy', c.slot)) return;
+        if (c.target !== undefined && ui.ask?.seat === c.target && markSlot('heal', c.slot ?? view.players[c.target].battle)) return;
         if (c.target !== undefined) mark(`[data-seat="${c.target}"]`);
         else mark('#action [data-act="use"]');
     }
     if (c.type === 'band') mark(`[data-seat="${c.target}"]`);
     if (c.type === 'respond') mark(c.discards ? '#action [data-act="trim"]' : `[data-act="${c.choice}"]`);
+    if (c.type === 'end' && c.evolve !== undefined && markSlot('evolve', c.evolve)) return;
     if (c.type === 'end') mark(`#action [data-act="${c.evolve !== undefined ? 'evolve' : 'end'}"]`);
     if (c.type === 'switch') mark('[data-act="switch"]');
 }
@@ -330,10 +357,12 @@ function act(name) {
         case 'end': send({ type: 'end' }); break;
         case 'evolve': {
             const slots = view.options.evolveSlots;
-            const me = view.players[view.you];
-            send({ type: 'end', evolve: slots.includes(me.battle) ? me.battle : slots[0] });
+            if (slots.length > 1) { ui.card = null; ui.band = false; askSlot('evolve', view.you); }
+            else send({ type: 'end', evolve: slots[0] });
             break;
         }
+        case 'slot0': chooseSlot(0); break;
+        case 'slot1': chooseSlot(1); break;
         case 'trim': if (ui.picks.length === pr.count) send({ type: 'respond', discards: ui.picks }); break;
         case 'choose': if (ui.choose.length === view.pick) send({ type: 'choose', picks: ui.choose }); break;
         default:
@@ -467,6 +496,8 @@ function renderMe() {
     const targets = targetSeats();
     const bench = me.pokemon.length > 1 ? me.pokemon[1 - me.battle] : null;
     const canSwitch = view.options?.canSwitch && ui.card === null && !ui.band;
+    // まひ・ねむりで攻撃できない番は、はじめから出す
+    const blocked = view.options?.attackBlocked && view.turn.attacks === 0 ? '<span class="status blocked">攻撃できない</span>' : '';
     $('me').innerHTML = `<button type="button" class="me-card${targets.includes(view.you) ? ' targetable' : ''}${!me.alive ? ' out' : ''}${view.turn?.seat === view.you && view.phase === 'play' ? ' turn' : ''}" data-seat="${view.you}">
         <span class="me-top">${roleHtml}<span class="me-hand" data-mk="meh" data-mv="${me.handCount}">${icon('hand')}${me.handCount}</span></span>
         <span class="me-mon${hpClass(view.you, me.battle)}">
@@ -474,7 +505,7 @@ function renderMe() {
             <span class="me-info">
                 <span class="me-name">${d.name}<small>Lv${d.level}・${TYPES[d.type]}</small></span>
                 <span class="me-move">${move}${d.ability ? `<small>${ABILITIES[d.ability].name}</small>` : ''}</span>
-                <span class="me-chips">${statusChip(m)}${m.item ? `<span class="item-chip wide">${icon(m.item)}${CARDS[m.item].name}</span>` : ''}</span>
+                <span class="me-chips">${statusChip(m)}${blocked}${m.item ? `<span class="item-chip wide">${icon(m.item)}${CARDS[m.item].name}</span>` : ''}</span>
             </span>
             <span class="me-hp"><b>${m.hp}</b><small>/${m.maxHp}</small></span>
         </span>
@@ -506,13 +537,40 @@ function renderAction() {
     // ヒントのボタン（自分が答える番だけ）
     // ヒントはローカル対戦だけ
     const hintButton = view.myAction && view.phase !== 'end' && view.phase !== 'choose' && !controller?.isOnline ? HINT_BUTTON : '';
-    el.innerHTML = `<div class="prompt">${text}</div><div class="buttons">${hintButton}${buttons(list)}</div>`;
+    // きのみ大豊作：めくった札は手札の上の段に出し、自分の手札は見えるままにする
+    const picks = view.myAction && pr?.kind === 'pick' ? `<div class="pick-row">${(view.cardRefs ?? []).map(c => cardButton(c, ['pickable'], `data-act="${c.id}"`)).join('')}</div>` : '';
+    el.innerHTML = `<div class="prompt">${text}</div><div class="buttons">${hintButton}${buttons(list)}</div>${picks}`;
 }
 
 const HINT_BUTTON = '<button type="button" id="hint" class="icon-button" data-act="hint" aria-label="ヒント" title="おすすめの手"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>';
 
 // 答え待ちの案内で使う、イベントの短い呼び名
 const EVENT_SHORT = { mewtwo: 'ミュウツー', zapdos: 'サンダー', moltres: 'ファイヤー', mrMime: 'バリヤード', farfetchd: 'カモネギ', jigglypuff: 'プリン', rival: 'ライバル' };
+
+// 「受ける」のボタンには、実際に受けるダメージを添える（値はゲームが出す）
+const takeLabel = pr => (Number.isInteger(pr.damage) ? `受ける<small>${pr.damage} ダメージ</small>` : '受ける');
+
+const slotMon = (seat, slot) => POKEMON[view.players[seat].pokemon[slot].id];
+const evolveName = slot => POKEMON[nextStage(view.players[view.you].pokemon[slot].id)].name;
+
+// 「どちらに？」のボタン。回復は今の HP、進化は進化先の名前を添える
+function slotButtons() {
+    const { kind, seat } = ui.ask;
+    const p = view.players[seat];
+    return [0, 1].map(slot => {
+        const m = p.pokemon[slot];
+        const sub = kind === 'heal' ? `${slot === p.battle ? 'バトル' : 'ベンチ'} ${m.hp}/${m.maxHp}` : `→${evolveName(slot)}`;
+        return [`slot${slot}`, `${slotMon(seat, slot).name}<small>${sub}</small>`];
+    });
+}
+
+// 選んだ「使える」カードの説明。ふしぎなアメは、今のルールで起きることを短く
+function cardHint(card, o) {
+    if (card.key !== 'rareCandy') return CARDS[card.key].text;
+    if (view.mode === 'basic') return '最大 HP +1（元の +2 まで）と HP 1 回復';
+    if (o.slots.length > 1) return '進化させるポケモンを選ぶ';
+    return `${slotMon(view.you, o.slots[0]).name}→${evolveName(o.slots[0])}に進化`;
+}
 
 function promptAction(pr) {
     const from = pr.from !== undefined ? nameOf(pr.from) : '';
@@ -522,7 +580,7 @@ function promptAction(pr) {
             const list = [];
             if (handHas('yokete') && monOf(view.you)?.status !== 'sleep') list.push(['yokete', 'よけて！']);
             if (pr.event && handHas('articuno')) list.push(['articuno', 'フリーザー', 'secondary']);
-            list.push(['take', '受ける', 'danger']);
+            list.push(['take', takeLabel(pr), 'danger']);
             return { text: head, list };
         }
         case 'discardAttack': {
@@ -530,7 +588,7 @@ function promptAction(pr) {
             const list = [];
             if (handHas('kurae')) list.push(['kurae', 'くらえ！']);
             if (pr.canShield && handHas('articuno')) list.push(['articuno', 'フリーザー', 'secondary']);
-            list.push(['take', '受ける', 'danger']);
+            list.push(['take', takeLabel(pr), 'danger']);
             return { text: head, list };
         }
         case 'shield':
@@ -557,7 +615,9 @@ function promptAction(pr) {
 
 function turnAction() {
     const opt = view.options;
+    if (ui.ask) return { text: 'どちらに？', list: [...slotButtons(), ['cancel', 'やめる', 'secondary']] };
     if (ui.band) {
+        if (opt.bandReason) return { text: opt.bandReason, list: [['cancel', 'やめる', 'secondary']] };
         const text = ui.picks.length < 2 ? 'ちからのハチマキ：捨てる 2 枚を選ぶ' : '攻撃する相手を選ぶ';
         return { text, list: [['cancel', 'やめる', 'secondary']] };
     }
@@ -565,13 +625,19 @@ function turnAction() {
         const card = cardInHand(ui.card);
         const def = CARDS[card.key];
         const o = opt.cards[card.id];
+        const usable = o.usable || o.targets?.length > 0;
+        // 使えないカードは、説明の代わりに理由を出す
+        if (!usable) return { text: o.reason ?? def.text, list: [['cancel', 'やめる', 'secondary']] };
         if (card.key === 'zapdos') return { text: def.text, list: [['use', '使う', 'primary', ui.picks.length === 0], ['cancel', 'やめる', 'secondary']] };
-        if (o.targets) return { text: o.targets.length ? `${def.name}：相手を選ぶ` : def.text, list: [['cancel', 'やめる', 'secondary']] };
-        return { text: def.text, list: [['use', '使う', 'primary', !o.usable], ['cancel', 'やめる', 'secondary']] };
+        if (o.targets) return { text: `${def.name}：相手を選ぶ`, list: [['cancel', 'やめる', 'secondary']] };
+        return { text: cardHint(card, o), list: [['use', '使う'], ['cancel', 'やめる', 'secondary']] };
     }
     const list = [];
-    if (opt.bandTargets.length > 0) list.push(['band', 'ハチマキ', 'secondary']);
-    if (opt.evolveSlots.length > 0) list.push(['evolve', `${icon('up')}進化して終える`, 'secondary']);
+    if (opt.bandTargets.length > 0 || opt.bandReason) list.push(['band', 'ハチマキ', 'secondary']);
+    if (opt.evolveSlots.length > 0) {
+        const to = opt.evolveSlots.length === 1 ? `<small>→${evolveName(opt.evolveSlots[0])}</small>` : '';
+        list.push(['evolve', `${icon('up')}進化して終える${to}`, 'secondary']);
+    }
     list.push(['end', '番を終える']);
     return { text: '', list };
 }
@@ -579,11 +645,6 @@ function turnAction() {
 function renderHand() {
     const hand = view.hand ?? [];
     const pr = view.prompt;
-    const picking = view.myAction && pr?.kind === 'pick';
-    if (picking) {
-        $('hand').innerHTML = (view.cardRefs ?? []).map(c => cardButton(c, ['pickable'], `data-act="${c.id}"`)).join('');
-        return;
-    }
     const trimming = view.myAction && pr?.kind === 'trim';
     $('hand').innerHTML = hand.map(c => {
         const o = view.options?.cards[c.id];

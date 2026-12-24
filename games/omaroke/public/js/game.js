@@ -79,9 +79,12 @@ export default class Game {
 
     static replay(players, options, commands) {
         const game = new Game(players, options);
+        // 記録の再現では、あとから「使えない」にした手（何も起きないカード）も、当時のとおりに通す
+        game.replaying = true;
         commands.forEach(({ seat, command }, i) => {
             if (!game.applyCommand(seat, command)) throw new Error(`記録の ${i} 番目の操作を再現できません：${game.lastError}`);
         });
+        game.replaying = false;
         return game;
     }
 
@@ -303,7 +306,7 @@ export default class Game {
             case 'rareCandy':
                 return this.levelUpBlocked(seat, slot);
             case 'mew':
-                return null;
+                return this.mewBlocked(seat);
             case 'mrMime':
             case 'farfetchd':
                 if (!this.isOther(seat, target)) return '相手を選んでください';
@@ -327,11 +330,24 @@ export default class Game {
 
     // ふしぎなアメ（玄人は進化。基本は最大 HP +1）
     levelUpBlocked(seat, slot) {
-        if (this.mode === 'basic') return null;
+        if (this.mode === 'basic') return this.levelCapped(seat) ? 'HP も最大 HP も上限です（元の +2 まで）' : null;
         const s = slot ?? this.players[seat].battle;
         const m = this.mon(seat, s);
         if (!m || m.fainted) return '進化させるポケモンを選んでください';
         return nextStage(m.id) ? null : 'これ以上進化しません';
+    }
+
+    // 基本ルール：バトルポケモンが、レベルアップしても何も変わらない（最大 HP が上限で、HP も満タン）
+    levelCapped(seat) {
+        const m = this.mon(seat);
+        return !this.replaying && !!m && m.hp >= m.maxHp && m.maxHp >= m.baseHp + LEVEL_UP_CAP;
+    }
+
+    // ミュウの祝福：HP が満タンで、レベルアップもできないときは使えない
+    mewBlocked(seat) {
+        if (this.mode === 'basic') return this.levelCapped(seat) ? 'HP も最大 HP も上限です（元の +2 まで）' : null;
+        const m = this.mon(seat);
+        return !this.replaying && m && m.hp >= m.maxHp && !nextStage(m.id) ? 'HP は最大で、これ以上進化しません' : null;
     }
 
     validateBand(seat, { discards, target }) {
@@ -641,6 +657,24 @@ export default class Game {
         return dmg;
     }
 
+    // 実際に受けるダメージ（event：イベントのダメージ）
+    damageTaken(to, amount, event) {
+        const m = this.mon(to);
+        if (amount <= 0 || (event && this.hasAbility(to, 'levitate'))) return 0;
+        // がんじょう：HP が最大なら、ひんしにならない
+        if (this.data(m).ability === 'sturdy' && m.hp === m.maxHp && amount >= m.hp) return m.hp - 1;
+        return amount;
+    }
+
+    // 今の問い（よける・受ける）で「受ける」と答えたときのダメージ。ほかの問いなら null
+    // 使うのは公開されている情報（HP・特性・もちもの・手札の枚数）だけ
+    promptDamage() {
+        const pr = this.prompt;
+        if (!pr || (pr.kind !== 'dodge' && pr.kind !== 'discardAttack')) return null;
+        const move = pr.kind === 'dodge' && !pr.event;
+        return this.damageTaken(pr.seat, move ? this.moveDamage(pr.from, pr.seat) : EVENT_DAMAGE, !move);
+    }
+
     // ---------- 処理の列 ----------
 
     run() {
@@ -796,8 +830,9 @@ export default class Game {
             return true;
         }
         const before = m.hp;
-        if (this.data(m).ability === 'sturdy' && m.hp === m.maxHp && amount >= m.hp) {
-            amount = m.hp - 1;
+        const taken = this.damageTaken(to, amount, task.event);
+        if (taken < amount) {
+            amount = taken;
             this.log(`${this.monName(to)}はがんじょうで持ちこたえた`);
         }
         m.hp = Math.max(0, m.hp - amount);
