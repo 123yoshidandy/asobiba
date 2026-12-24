@@ -426,3 +426,9 @@ dialog h2:focus-visible { outline: none; }
 /* 結果の窓の3つのボタンは、狭い画面でも1段に収める */
 #result .buttons { gap: 8px; }
 #result .buttons .btn { flex: 1 1 0; min-width: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+
+/* 狭い画面では、ラウンドと回数を2段にする */
+.round-info { flex: none; white-space: nowrap; line-height: 1.25; }
+@media (max-width: 440px) {
+    .round-info .turn { display: block; margin-left: 0; }
+}
