@@ -432,7 +432,7 @@ export default class UI {
             event.take.forEach((c, i) => fly(cardHtml(c), old[i], to, { delay: LEG_MS }));
             const played = old[0];
             setTimeout(() => fly(cardHtml(event.card), played, to, { size: played }), Motion.ms(LEG_MS));
-            if (event.scopa) this.banner('スコパ！', 'scopa');
+            if (event.scopa) this.banner(event.seat === you ? 'スコパ！' : 'のスコパ！', 'scopa', event.seat === you ? '' : this.view.players[event.seat].name);
             else if (event.card === SETTEBELLO || event.take.includes(SETTEBELLO)) this.banner('セッテベッロ', 'sette');
             this.bump(this.seatEl(event.seat));
             return STEP_MS.capture + (event.scopa || event.take.includes(SETTEBELLO) || event.card === SETTEBELLO ? 300 : 0);
@@ -532,9 +532,16 @@ export default class UI {
         el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.06)', offset: 0.4 }, { transform: 'scale(1)' }], { duration: Motion.ms(320) });
     }
 
-    banner(text, cls = '') {
+    // who：前に添える名前。長いときは名前のほうを省略記号で縮める
+    banner(text, cls = '', who = '') {
         const el = $('#banner');
         el.textContent = text;
+        if (who) {
+            const name = document.createElement('span');
+            name.className = 'banner-who';
+            name.textContent = who;
+            el.prepend(name);
+        }
         el.className = `banner ${cls}`;
         void el.offsetWidth; // 動きをやり直す
         el.classList.add('show');
