@@ -1,0 +1,46 @@
+{
+  "name": "clue-order",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "ことばの順番",
+    "aliases": [
+      "ことばのじゅんばん",
+      "数字を言葉で表す",
+      "お題で並べる"
+    ],
+    "genres": [
+      "ボードゲーム"
+    ],
+    "players": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "minutes": [
+      5,
+      20
+    ],
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "undo": "言葉や場所を戻すと、出た言葉を見て選び直せてしまう"
+    }
+  }
+}
