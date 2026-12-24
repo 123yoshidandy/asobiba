@@ -623,14 +623,18 @@ function onlineUpdate() {
 
 function renderSubmit(view) {
     showScene('submit');
-    const me = view.players[view.seat];
-    const other = view.players[1 - view.seat];
+    const watching = view.seat === null || view.seat === undefined;
+    const me = view.players[watching ? 0 : view.seat];
+    const other = view.players[watching ? 1 : 1 - view.seat];
+    // 観戦している人には、戦術を出す欄を見せない
+    $('submit-tactic').hidden = watching;
+    $('submit').hidden = watching;
     $('submit-vs').textContent = `${me?.name ?? 'あなた'} 対 ${other?.name ?? '相手'}`;
     const submitted = Boolean(view.mine);
     $('submit-tactic').innerHTML = tacticOptions(settings.tactic);
     $('submit-tactic').disabled = submitted;
     $('submit').disabled = submitted;
-    $('submit-status').textContent = submitted
+    $('submit-status').textContent = watching ? '2人が戦術を選んでいます' : submitted
         ? (other?.submitted ? 'そろいました' : '相手が戦術を選んでいます')
         : (other?.submitted ? '相手は戦術を出しました' : '');
 }
