@@ -154,7 +154,7 @@ describe('対戦', () => {
         expect(view(b).round.number).toBe(1);
     });
 
-    it('試合のあと、全員が「再戦する」を押したら、同じ顔ぶれ・同じ勝ち数で次の試合が始まる', async () => {
+    it('試合のあと、全員が「もう一度」を押したら、同じ顔ぶれ・同じ勝ち数で次の試合が始まる', async () => {
         await c.send('solved', { round: 1 });
         server.clock.now += NEXT_ROUND_MS;
         await c.send('solved', { round: 2 });
