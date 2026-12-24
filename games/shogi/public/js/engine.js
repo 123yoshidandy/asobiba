@@ -29,10 +29,18 @@ const DIST = Array.from({ length: 81 }, (_, a) => Array.from({ length: 81 }, (_,
 const KYOTO_VALUE = VALUE.slice(0, 10).map((v, t) => (t && t !== OU ? (v + VALUE[KYOTO_FLIP[t]]) / 2 : v));
 const KYOTO_HAND = KYOTO_VALUE.map(v => Math.round(v * 1.15));
 
+// 禽将棋の駒の価値（添字は本将棋の種類の番号。tori.js）と、相手の鵬に近い駒を足す点
+const TORI_VALUE = [0, 100, 300, 450, 450, 480, 700, 0, 0, 350, 0, 0, 0, 0, 1300, 0];
+const TORI_HAND = TORI_VALUE.map(v => Math.round(v * 1.1));
+const TORI_ATTACK = [0, 3, 6, 6, 6, 10, 10, 0, 0, 6, 0, 0, 0, 0, 12, 0];
+const TORI_DEFEND = [0, 0, 0, 0, 0, 12, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+
 // 手番の側から見た点
 export function evaluate(pos) {
-    const values = pos.kyoto ? KYOTO_VALUE : VALUE;
-    const handValues = pos.kyoto ? KYOTO_HAND : HAND_VALUE;
+    const values = pos.tori ? TORI_VALUE : pos.kyoto ? KYOTO_VALUE : VALUE;
+    const handValues = pos.tori ? TORI_HAND : pos.kyoto ? KYOTO_HAND : HAND_VALUE;
+    const attack = pos.tori ? TORI_ATTACK : ATTACK;
+    const defend = pos.tori ? TORI_DEFEND : DEFEND;
     const b = pos.board;
     const [k0, k1] = pos.kings;
     let score = 0;
@@ -50,8 +58,8 @@ export function evaluate(pos) {
             const enemy = side === SENTE ? k1 : k0;
             const own = side === SENTE ? k0 : k1;
             v = values[type];
-            if (enemy >= 0) v += ATTACK[type] * Math.max(0, 5 - DIST[sq][enemy]);
-            if (own >= 0) v += DEFEND[type] * Math.max(0, 3 - DIST[sq][own]);
+            if (enemy >= 0) v += attack[type] * Math.max(0, 5 - DIST[sq][enemy]);
+            if (own >= 0) v += defend[type] * Math.max(0, 3 - DIST[sq][own]);
         }
         score += side === SENTE ? v : -v;
     }
@@ -285,7 +293,7 @@ class Searcher {
 // pos を読んで、根の手ごとの点を返す（点の高い順）。pos は書き換えない
 export function analyze(pos, opt = {}) {
     // 同じ局面でも遊び方で点が違うので、切り替わったら置換表を空にする
-    const rules = `${pos.checkWins} ${pos.noHand} ${pos.size} ${pos.annan} ${pos.kyoto}`;
+    const rules = `${pos.checkWins} ${pos.noHand} ${pos.size} ${pos.annan} ${pos.kyoto} ${!!pos.tori}`;
     if (rules !== ttRules) {
         ttRules = rules;
         tt.key.fill(0);

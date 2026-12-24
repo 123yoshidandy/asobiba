@@ -31,6 +31,7 @@
 import { Position, HANDICAPS, SENTE, makeMove, makeDrop, moveFrom, moveTo, isDrop, dropType, isPromote, typeOf, FU, OU, TO } from './rules.js';
 import { moveText, sideNames, sideMarks, squareName, PIECE_NAME } from './notation.js';
 import { MiniPosition, miniMoveText, MINI_REPETITION, CELLS } from './mini.js';
+import { ToriPosition, toriMoveText, TORI_LIMIT } from './tori.js';
 import { normalizeClock, createClockSides, limitOf, spend } from './clock.js';
 
 export const PLAYERS = 2;
@@ -92,11 +93,15 @@ export default class Game {
         this.moveSides = [];        // 各手を指した側（衝立将棋の伏せた棋譜に使う）
         this.ownLogs = [];          // 衝立将棋：指した本人に見せる棋譜（盤の相手の駒に左右されない書き方）
         // 盤（なければ本将棋の 9×9。'mini' は 3×4。mini.js。'five' は 5×5。'kyoto' は京都将棋で、盤は 5×5）
-        if (variant !== undefined && !['standard', 'mini', 'five', 'kyoto'].includes(variant)) throw new Error('遊び方が正しくありません');
+        if (variant !== undefined && !['standard', 'mini', 'five', 'kyoto', 'tori'].includes(variant)) throw new Error('遊び方が正しくありません');
         this.variant = variant ?? 'standard';
         if (this.variant === 'five' || this.variant === 'kyoto') {
             if ((handicap && handicap !== 'none') || layout === 'random' || this.fog) throw new Error(`${this.variant === 'five' ? '5×5の将棋' : '京都将棋'}では選べない設定です`);
             rest.variant = this.variant;
+        }
+        if (this.variant === 'tori') {
+            if ((handicap && handicap !== 'none') || layout === 'random' || this.fog || goal === 'check') throw new Error('禽将棋では選べない設定です');
+            rest.variant = 'tori';
         }
         // 持ち駒なし（本将棋の盤だけ）
         this.noHand = noHand === true;
@@ -139,6 +144,7 @@ export default class Game {
         this.pos = this.variant === 'mini' ? new MiniPosition()
             : this.variant === 'five' ? Position.five()
             : this.variant === 'kyoto' ? Position.kyoto()
+            : this.variant === 'tori' ? ToriPosition.initial()
             : this.annan ? Position.annan()
             : this.handicap ? Position.handicap(this.handicap, this.upper)
                 : this.layoutSeed !== null ? Position.random(this.layoutSeed) : Position.initial();
@@ -151,6 +157,7 @@ export default class Game {
         this.lastMove = null;       // { seat, from, to, drop, promote }
         this.history = [this.pos.toSfen()];   // 各手のあとの局面（千日手の判定に使う）
         this.checks = [];           // 各手が王手だったか
+        this.played = [];           // 各手の手の整数（禽将棋の「手を変える」決まりに使う）
         this.commands = [];
         this.logs = [];             // 棋譜（「▲7六歩」など）
         this.events = [];
@@ -294,7 +301,8 @@ export default class Game {
     play(m) {
         const seat = this.current;
         const mini = this.variant === 'mini';
-        const text = (mini ? miniMoveText : moveText)(this.pos, m, this.lastMove?.to ?? null, sideMarks(this.upper));
+        const tori = this.variant === 'tori';
+        const text = (mini ? miniMoveText : tori ? toriMoveText : moveText)(this.pos, m, this.lastMove?.to ?? null, sideMarks(this.upper));
         const captured = isDrop(m) ? 0 : this.pos.board[moveTo(m)];
         this.moveSides.push(this.pos.side);
         const progress = !!captured || (!isDrop(m) && (isPromote(m) || typeOf(this.pos.board[moveFrom(m)]) === FU));
@@ -317,12 +325,16 @@ export default class Game {
         this.pushEvent({ type: 'move', seat, ...this.lastMove, check, text, ply: this.ply });
         const key = this.pos.toSfen();
         this.history.push(key);
+        this.played.push(m);
+        // 禽将棋：同じ局面が3回目になったら、手番の側（王手されていなければ）は、ここで指した手を指せない
+        const seen = tori ? this.history.filter(k => k === key).length : 0;
+        if (tori) this.pos.banned = seen >= 3 && !check ? { key, moves: new Set(this.played.filter((_, i) => this.history[i] === key)) } : null;
         if (result) {
             this.finish(this.seatOfSide(result.side), result.reason);
             return;
         }
-        if (this.history.filter(k => k === key).length >= (mini ? MINI_REPETITION : REPETITION)) {
-            if (mini) this.finish(null, 'repetition');
+        if (this.history.filter(k => k === key).length >= (mini ? MINI_REPETITION : tori ? TORI_LIMIT : REPETITION)) {
+            if (mini || tori) this.finish(null, 'repetition');
             else this.repetition(key);
             return;
         }

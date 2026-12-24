@@ -22,6 +22,12 @@ export const PIECE_NAME = {
     [TO]: 'と', [NY]: '成香', [NK]: '成桂', [NG]: '成銀', [UM]: '馬', [RY]: '龍'
 };
 
+// 禽将棋（tori.js）の駒。種類の番号は本将棋のものを使い回す。鶉の左右は、盤の駒では隅の小さな字で分ける（art.js）
+const TORI_CHAR = { 1: '燕', 2: '雉', 3: '鶉', 4: '鶉', 5: '鶴', 6: '鷹', 8: '鵬', 9: '鳫', 14: '鵰' };
+const TORI_NAMES = { ...TORI_CHAR, 3: '左鶉', 4: '右鶉' };
+export const pieceName = (type, variant) => (variant === 'tori' ? TORI_NAMES : PIECE_NAME)[type];
+export const toriChar = (type) => TORI_CHAR[type];
+
 export const ZEN = ['', '１', '２', '３', '４', '５', '６', '７', '８', '９'];
 export const KAN = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
 export const SIDE_MARK = ['▲', '△'];
