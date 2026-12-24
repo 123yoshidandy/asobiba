@@ -1,6 +1,7 @@
 /**
  * スタチューパークの画面
  * マスを押すかなぞると、下の「塗る」「・」で選んだ印を付ける（なぞったマスをまとめて。丸のマスは飛ばす）
+ * 押した位置から DRAG_REACH より動くまでは、始めのマスを押したままとする（境の近くを押しても、隣まで塗らない）
  * 最初のマスがすでに同じ印なら、なぞったマスの印を消す。指を離したときに1つの入力として送る
  * 盤の下に、使うテトロミノの一覧を出す。盤の上に、その形がちょうど1つできていれば、その形は薄くなる
  */
@@ -53,6 +54,7 @@ const CSS = `
 const TOOLS_HEIGHT = 50; // 「塗る」「・」の行と、その上の隙間
 const PIECES_HEIGHT = 36; // 形の一覧の行と、その上の隙間
 const MINI = 11; // 一覧の1マスの大きさ（px）
+const DRAG_REACH = 0.4; // 押した位置からこれより動くまでは、なぞりにしない（マスの大きさを1として）
 
 export function render(container, puzzle, initial, { onInput = () => {}, readOnly = false } = {}) {
     injectStyle('statue-park', CSS);
@@ -60,7 +62,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let state = initial;
     let decoration = {};
     let mode = PAINT;
-    let stroke = null; // なぞっている途中 { cells, value }
+    let stroke = null; // なぞっている途中 { cells, value, dragging, at }
     let wasSolved = false;
 
     const cells = clues.map((clue, i) => {
@@ -127,7 +129,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             node.classList.toggle('dot', free && shown[i] === DOT);
             node.classList.toggle('error', errors.has(i));
             node.classList.toggle('preview', preview.has(i));
-            node.classList.toggle('recommended', highlight.has(i) || why.has(i));
+            node.classList.toggle('recommended', highlight.has(i));
             node.classList.toggle('why', why.has(i));
         });
         const formed = formedPieces(puzzle, shown);
@@ -154,7 +156,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         event.preventDefault();
         cellsEl.setPointerCapture?.(event.pointerId);
         const free = clues[cell] === CLUE_NONE;
-        stroke = { pointer: event.pointerId, start: free ? cell : -1, cells: free ? [cell] : [], value: free && state.cells[cell] === mode ? EMPTY : mode, at: positionOf(event) };
+        stroke = { pointer: event.pointerId, start: free ? cell : -1, cells: free ? [cell] : [], value: free && state.cells[cell] === mode ? EMPTY : mode, dragging: false, at: positionOf(event) };
         paint();
     };
     const onMove = (event) => {
@@ -164,6 +166,9 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         let changed = false;
         for (const point of points.length ? points : [event]) {
             const at = positionOf(point);
+            // 動きが小さいうちは、隣のマスに入っても、始めのマスを押したままとする
+            if (!stroke.dragging && Math.hypot(at[0] - stroke.at[0], at[1] - stroke.at[1]) < DRAG_REACH) continue;
+            stroke.dragging = true;
             for (const [x, y] of cellsBetween(...stroke.at, ...at)) {
                 const cell = y * w + x;
                 if (clues[cell] !== CLUE_NONE || stroke.cells.includes(cell)) continue;

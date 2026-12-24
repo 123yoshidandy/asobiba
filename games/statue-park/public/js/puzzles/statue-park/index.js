@@ -30,8 +30,8 @@ function ruleText(step) {
     switch (step.rule) {
         case 'none': return '白丸や置いた形をよけると、どの形もここには置けません。塗りません';
         case 'must': return `${name} は、どこに置いてもこのマスを通ります。塗ります`;
-        case 'cover': return '色の塗りマスを含む置き方は、どれもこのマスを通ります。塗ります';
-        case 'beside': return '色の塗りマスを含む置き方は、どれもここに接します。塗りません';
+        case 'cover': return '点線の黒マスを含む置き方は、どれもこのマスを通ります。塗ります';
+        case 'beside': return '点線の黒マスを含む置き方は、どれもここに接します。塗りません';
         case 'near': return `${name} は、どこに置いてもこのマスに接します。塗りません`;
         default: return 'ここを塗ると、塗らないマスがつながらなくなります。塗りません';
     }
@@ -39,8 +39,10 @@ function ruleText(step) {
 
 // 仮に決めると行き詰まるときの文
 function trialText(found) {
-    const { stuck, value } = found;
-    const lost = stuck.type ? `${stuck.type} の置き場がなくなります` : stuck.split ? '塗らないマスが分かれます' : '色のマスを含む形が置けません';
+    const { stuck, value, cell } = found;
+    // 置けなくなる黒いマスは、点線で示す（仮に決めるマス自身なら、点線はないので「このマス」）。仮の盤で黒くなるマスは、今の盤では黒くないこともある
+    const where = stuck.cell === cell ? 'このマス' : '点線のマス';
+    const lost = stuck.type ? `${stuck.type} の置き場がなくなります` : stuck.split ? '塗らないマスが分かれます' : `${where}を含む形が置けなくなります`;
     return value === PAINT ? `このマスを塗らないと、数手先で${lost}。塗ります` : `このマスを塗ると、数手先で${lost}。塗りません`;
 }
 
