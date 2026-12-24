@@ -4,7 +4,7 @@
  */
 
 import { injectStyle, el, svg, observeSize } from '../common/dom.js';
-import { playedState, startBoard, canMove, suitOf, rankOf, isRed, isDone } from './logic.js';
+import { playedState, startBoard, canMove, hasMove, suitOf, rankOf, isRed, isDone } from './logic.js';
 
 const CSS = `
 .yukon { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; height: 100%; }
@@ -30,6 +30,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let state = initial;
     let decoration = {};
     let selected = null; // { from, index }
+    let reason = '';     // 動かせなかった理由（次に押すまで出す）
     let size = { width: 340, height: 420 };
     const board = svg('svg', { role: 'img', 'aria-label': '盤面' });
     const count = el('p', { class: 'count', 'aria-live': 'polite' });
@@ -97,7 +98,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             });
         });
         board.replaceChildren(...nodes);
-        count.textContent = decoration.solved ? `クリア！ 手数 ${now.count}` : `手数 ${now.count}`;
+        const stuck = !isDone(now) && !hasMove(puzzle, now) ? '動かせる札がありません。「待った」で戻れます' : '';
+        count.textContent = decoration.solved ? `クリア！ 手数 ${now.count}` : reason || stuck || `手数 ${now.count}`;
     }
 
     board.addEventListener('pointerdown', (event) => {
@@ -107,6 +109,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         event.preventDefault();
         const now = current();
         if (isDone(now)) return;
+        reason = '';
         const send = (to) => {
             const move = { ...selected, to };
             selected = null;
@@ -119,6 +122,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const col = Number(hit.dataset.col);
         const index = hit.dataset.index === undefined ? -1 : Number(hit.dataset.index);
         if (selected && selected.from !== col && canMove(puzzle, now, selected.from, selected.index, col)) return send(col);
+        if (selected && !now.columns[col].length && rankOf(now.columns[selected.from][selected.index]) !== puzzle.ranks - 1) reason = `空いた列には ${RANKS[puzzle.ranks - 1]} から置けます`;
         if (selected && selected.from === col && selected.index === index) {
             if (canMove(puzzle, now, col, index, 'f')) return send('f');
             selected = null;
@@ -134,7 +138,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
 
     return {
         update(next, options = {}) {
-            if (next !== state) selected = null;
+            if (next !== state) { selected = null; reason = ''; }
             state = next;
             decoration = options;
             paint();

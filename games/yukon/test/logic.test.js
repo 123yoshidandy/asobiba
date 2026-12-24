@@ -1,6 +1,6 @@
 import { test, expect } from 'vitest';
 import yukon from '../public/js/puzzles/yukon/index.js';
-import { canMove, startBoard, move, playedState } from '../public/js/puzzles/yukon/logic.js';
+import { canMove, startBoard, move, playedState, hasMove } from '../public/js/puzzles/yukon/logic.js';
 
 test('番号がそろっていない札も、上に乗せたまま動かせる。同じ色の上には置けない', () => {
     const puzzle = { ranks: 8, columns: [[0, 45, 16, 2], [20], [5]], down: [0, 0, 0] };
@@ -22,4 +22,9 @@ test('配りは解けて、同じシードから同じ配り', () => {
         expect(yukon.generate(11, difficulty)).toEqual(puzzle);
         expect(yukon.check(puzzle, yukon.solve(puzzle).solution).solved).toBe(true);
     }
+});
+
+test('動かせる手がないことが分かる', () => {
+    expect(hasMove({ ranks: 8 }, startBoard({ ranks: 8, columns: [[3], [5]], down: [0, 0] }))).toBe(false);
+    expect(hasMove({ ranks: 8 }, startBoard({ ranks: 8, columns: [[0], [5]], down: [0, 0] }))).toBe(true);
 });
