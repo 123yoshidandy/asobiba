@@ -45,12 +45,13 @@ function lastRoundHtml({ view, who }) {
 export function renderTable(ctx) {
     const { view, can, sel, hint, who } = ctx;
     const playing = can && view.phase === 'play';
-    const scout = playing ? sel.scout ?? (hint?.type === 'scout' ? { end: hint.end, flip: hint.flip, both: hint.both } : null) : null;
+    const scout = playing ? sel.scout ?? null : null;
     const hinted = hint?.type === 'show' ? hint : null;
     const range = rangeOf(sel) ?? (hinted && { start: hinted.start, count: hinted.count });
 
     let field;
-    if (view.phase === 'flip') field = lastRoundHtml(ctx);
+    // 終わったあとは、最後の回の点の内訳を出す
+    if (view.phase === 'flip' || view.phase === 'end') field = lastRoundHtml(ctx);
     else {
         const cards = view.table.map((c, i) => cardHtml(c, {
             cls: scout && i === (scout.end === 'left' ? 0 : view.table.length - 1) ? 'taking' : ''
@@ -90,7 +91,7 @@ export function renderActions({ view, sel, hint }) {
         const rec = (flip) => (hint?.type === 'flip' && hint.flip === flip ? ' recommended' : '');
         return `${button('このまま', json({ type: 'flip', flip: false }), `primary${rec(false)}`)}${button('上下を入れ替える', json({ type: 'flip', flip: true }), `secondary${rec(true)}`)}`;
     }
-    const scout = sel.scout ?? (hint?.type === 'scout' ? { end: hint.end, flip: hint.flip, both: hint.both } : null);
+    const { scout } = sel;
     if (scout && view.table.length) {
         const card = takenCard(view.table, scout.end, scout.flip);
         return `${button(`向き：上${topOf(card)}・下${bottomOf(card)} ⇅`, 'data-tap="turn"', 'secondary wide')}${button('やめる', 'data-tap="cancel"')}`;
@@ -108,7 +109,11 @@ export function renderActions({ view, sel, hint }) {
     return `${show}${ends}${both}`;
 }
 
-export function onTap(el, { view, sel, hint }) {
+// ヒントが「取る」なら、取る途中の状態にする（向きを変える・やめるが、そのまま使える）
+export const hintSelection = (command) => (command.type === 'scout'
+    ? { scout: { end: command.end, flip: command.flip, both: command.both }, both: command.both } : {});
+
+export function onTap(el, { view, sel }) {
     const kind = el.dataset.tap;
     if (kind === 'card') {
         const i = Number(el.dataset.index);
@@ -122,8 +127,7 @@ export function onTap(el, { view, sel, hint }) {
         delete sel.from;
         delete sel.to;
     } else if (kind === 'turn') {
-        const now = sel.scout ?? { end: hint.end, flip: hint.flip, both: hint.both };
-        sel.scout = { ...now, flip: !now.flip };
+        sel.scout = { ...sel.scout, flip: !sel.scout.flip };
     } else if (kind === 'cancel') {
         delete sel.scout;
     } else if (kind === 'both') sel.both = !sel.both;
@@ -134,7 +138,11 @@ export function message({ view, can, sel, who }) {
     if (view.phase === 'end') return `<b>${view.winners.map(who).join('・')}</b>の勝ち`;
     if (view.phase === 'flip') return can ? '手札の向きを決めます（並びはそのまま）' : 'ほかの人が向きを決めています';
     if (!can) return `<b>${who(view.turn)}</b>が考えています`;
-    if (sel.scout) return '入れる場所の＋を押します';
+    if (sel.scout) {
+        const { end, flip, both } = sel.scout;
+        const usable = !both || [...view.hand, null].some((_, at) => canTakeAndShow(roundOf(view), view.you, { end, at, flip }));
+        return usable ? '入れる場所の＋を押します' : 'この向きでは続けて出せません。向きを変えるか、やめます';
+    }
     const range = rangeOf(sel);
     if (range) {
         const cards = view.hand.slice(range.start, range.start + range.count);
