@@ -20,7 +20,7 @@ export const WRONG_SVG = '<svg class="ico wrong" viewBox="0 0 24 24" aria-hidden
 export function cellView({ open, n, mark, mine, count = mine ? 1 : 0, lost, won, boom }) {
     const flag = (value) => ({ key: `f${value}`, cls: 'flagged', html: FLAG_SVG + badge(value) });
     if (boom) return { key: `boom${count}`, cls: 'boom', html: MINE_SVG + badge(count) };
-    if (open) return n ? { key: `n${n}`, cls: `open n${Math.min(n, 8)}`, html: String(n) } : { key: 'o', cls: 'open', html: '' };
+    if (open) return n ? { key: `n${n}`, cls: `open n${Math.min(n, 9)}`, html: String(n) } : { key: 'o', cls: 'open', html: '' };
     if (lost && mine && !isFlag(mark)) return { key: `mine${count}`, cls: 'revealed', html: MINE_SVG + badge(count) };
     if (lost && isFlag(mark) && flagValue(mark) !== count) return { key: `wrong${mark}`, cls: 'wrongflag', html: FLAG_SVG + WRONG_SVG + badge(flagValue(mark)) };
     if (won && mine) return flag(count);
