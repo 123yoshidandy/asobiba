@@ -278,14 +278,14 @@ button {
 .tile .picto .conv { width: auto; }
 .tile .picto .conv + .conv { margin-left: 2px; }
 .tile .picto .sub { --ico: 10px; margin-left: -3px; }
-.tile .picto .free { padding: 0 2px; font-size: 9px; }
+.tile .picto .free { padding: 0 2px; font-size: 10px; }
 .tile .picto .upg { flex-wrap: nowrap; gap: 3px; }
 .tile .picto .plus { gap: 0; --ico: 12px; }
 .tile .picto .plus .sign { display: none; }
 /* 小さい画面では札が 65px ほどになるので、記号を小さくする。入りきらない分は右端をぼかして切る */
 @container (max-width: 72px) {
     .tile .picto { --ico: 11px; --dot: 8px; gap: 0; padding-left: 1px; mask-image: linear-gradient(90deg, #000 calc(100% - 4px), transparent); }
-    .tile .picto b { font-size: 9px; }
+    .tile .picto b { font-size: 10px; }
     .tile .picto .arrow { --ico: 6px; }
     .tile .picto .trig { padding: 1px; }
     .tile .picto .plus { --ico: 10px; }

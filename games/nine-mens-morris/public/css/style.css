@@ -106,7 +106,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .mp .stone { width: 88%; height: 88%; }
 .mp.m-target::before, .mp.m-mill::before { content: ""; position: absolute; inset: 20%; border-radius: 50%; border: 2px solid var(--gold-deep); background: rgba(246, 220, 146, .55); }
 .mp.m-mill::before { inset: 4%; background: var(--gold); box-shadow: 0 0 6px 1px rgba(246, 220, 146, .9); animation: glow 1.4s ease-in-out infinite; }
-.mp.m-mill::after { content: "ミル"; position: relative; font-size: 8px; font-weight: 800; color: #3b2606; line-height: 1; }
+.mp.m-mill::after { content: "ミル"; position: relative; font-size: 10px; font-weight: 800; color: #3b2606; line-height: 1; }
 .mini.big .mp.m-mill::after { font-size: min(12px, 1.7dvh); }
 .mp.m-put::after, .mp.m-from::after { content: ""; position: absolute; inset: -4%; border-radius: 50%; border: 2px solid var(--gold-light); }
 .mp.m-from::after { border-style: dashed; }

@@ -201,7 +201,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .pile > b { position: absolute; right: -12px; top: -6px; z-index: 1; padding: 0 4px; border-radius: 6px; background: rgba(0, 0, 0, .7); color: #fff; font-size: 11px; }
 .pile.deck { display: grid; place-items: center; background: repeating-linear-gradient(45deg, #6b4a24 0 5px, #5d4020 5px 10px); box-shadow: inset 0 0 0 2px #3c2a14; --ico: 26px; }
 .pile.empty { display: grid; place-items: center; border: 1px dashed var(--panel-line); color: var(--muted); font-size: 10px; }
-.pile.discard .card { font-size: 9px; }
+.pile.discard .card { font-size: 10px; }
 .exps { flex: 1; min-width: 0; display: flex; gap: 5px; overflow: hidden; }
 .exp { flex: 0 1 44px; min-width: 30px; height: 58px; padding: 0; border: none; border-radius: 6px; background: none; cursor: pointer; }
 .card.small .cname { display: none; }

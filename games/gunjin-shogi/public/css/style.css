@@ -273,7 +273,7 @@ dialog h2:focus-visible { outline: none; }
 @media (max-height: 500px) { #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { width: 200px; } }
 
 /* 盤の段と列の数字 */
-.coord { position: absolute; font-size: 9px; font-weight: 700; line-height: 1; color: rgba(26, 22, 18, .65); pointer-events: none; }
+.coord { position: absolute; font-size: 10px; font-weight: 700; line-height: 1; color: rgba(26, 22, 18, .65); pointer-events: none; }
 .coord.row { left: 1px; top: 1px; }
 .coord.col { right: 2px; bottom: 1px; }
 /* 失った駒の札は横に送って全部見られるようにし、長い名前は省略する */

@@ -490,7 +490,7 @@ dialog.sheet::backdrop { background: rgba(4, 6, 16, 0.7); }
 .pic-stack .pic-cap { flex: none; }
 .pic-panel { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: var(--bg); color: var(--ink); flex: none; }
 .pic .card { font-size: 40px; }
-.pic .card.pic-mini { font-size: 18px; vertical-align: -4px; margin-right: 2px; }
+.pic .card.pic-mini { font-size: 20px; vertical-align: -4px; margin-right: 2px; }
 .pic .card.pic-ng { opacity: .45; }
 .pic .card.pic-ok { box-shadow: 0 0 0 2px var(--paper), 0 0.04em 0.08em rgba(0, 0, 0, 0.5); }
 .pic .card.pic-play { transform: translateY(-5px); box-shadow: 0 0 0 2px var(--accent), 0 4px 8px rgba(0, 0, 0, 0.5); }

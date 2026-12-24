@@ -318,7 +318,7 @@ dialog.sheet h3 { margin: 12px 0 2px; font-size: 15px; color: var(--gold); }
     .segment button { min-height: 34px; }
     .btn { min-height: 40px; }
 }
-.pic .pc.joker i { font-size: 8px; letter-spacing: 0; }
+.pic .pc.joker i { font-size: 10px; letter-spacing: 0; }
 
 /* title-bar（タイトル画面の上部バー。全ゲーム共通の書き方） */
 #screen-title:not([hidden]) { padding-top: 54px; }

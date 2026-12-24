@@ -356,7 +356,7 @@ dialog h2:focus-visible { outline: none; }
 .pic-rank.best { color: #3a2500; background: var(--gold); }
 .pic-rank.wide { min-width: 120px; padding: 0 6px; }
 .pic .pic-out { opacity: .45; }
-.pic .chip { width: 24px; height: 24px; font-size: 9px; margin-top: 2px; }
+.pic .chip { width: 24px; height: 24px; font-size: 10px; margin-top: 2px; }
 .pic-card .chip { align-self: center; }
 .pic-gain { font-size: 18px; color: #9ff0c2; }
 .pic-gain.minus { color: #ffb3a8; }

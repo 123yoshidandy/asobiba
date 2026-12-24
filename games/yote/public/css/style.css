@@ -107,12 +107,12 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .mp .stone { width: 88%; height: 88%; }
 .mp.m-target::before, .mp.m-capture::before { content: ""; position: absolute; inset: 24%; border-radius: 50%; border: 2px solid var(--gold-deep); background: rgba(246, 220, 146, .55); }
 .mp.m-capture::before { inset: 8%; background: var(--gold); box-shadow: 0 0 6px 1px rgba(246, 220, 146, .9); animation: glow 1.4s ease-in-out infinite; }
-.mp.m-capture::after { content: "跳ぶ"; position: relative; font-size: 8px; font-weight: 800; color: #3b2606; line-height: 1; }
+.mp.m-capture::after { content: "跳ぶ"; position: relative; font-size: 10px; font-weight: 800; color: #3b2606; line-height: 1; }
 .mini.big .mp.m-capture::after { font-size: min(11px, 1.6dvh); }
 .mp.m-put::after, .mp.m-from::after { content: ""; position: absolute; inset: -2%; border-radius: 50%; border: 2px solid var(--gold-light); }
 .mp.m-from::after { border-style: dashed; }
 .mp.m-over::before { content: ""; position: absolute; inset: -2%; border-radius: 50%; border: 2px solid #ff6a4d; box-shadow: 0 0 5px rgba(255, 106, 77, .8); }
-.mp .pic-x, .pt .pic-x { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 40%; aspect-ratio: 1; border-radius: 50%; background: #c43f28; color: #fff; font-size: 9px; font-weight: 800; line-height: 1; box-shadow: 0 0 0 1.5px #fff; }
+.mp .pic-x, .pt .pic-x { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 40%; aspect-ratio: 1; border-radius: 50%; background: #c43f28; color: #fff; font-size: 10px; font-weight: 800; line-height: 1; box-shadow: 0 0 0 1.5px #fff; }
 
 /* ---- ゲーム画面 ---- */
 

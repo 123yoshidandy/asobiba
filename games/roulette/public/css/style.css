@@ -317,11 +317,11 @@ dialog h2:focus-visible { outline: none; }
 .pic-table { flex: none; width: 188px; }
 .pic-table .table { --rh: 16px; --sw: 30px; --hs: 12px; gap: 1px; }
 .pic-table .table.part { --sw: 14px; --rh: 22px; --hs: 14px; }
-.pic-table .cell b { font-size: 9.5px; }
-.pic-table .cell.out b { font-size: 8px; }
+.pic-table .cell b { font-size: 10px; }
+.pic-table .cell.out b { font-size: 10px; }
 .pic-table .cell small { display: none; }
 .pic-table .dia { width: 8px; height: 8px; margin: 0; }
-.pic-table .mk { min-width: 17px; height: 17px; margin: -8.5px 0 0 -8.5px; border-radius: 9px; font-size: 8px; }
+.pic-table .mk { min-width: 17px; height: 17px; margin: -8.5px 0 0 -8.5px; border-radius: 9px; font-size: 10px; }
 .pic-table .spot::after { width: 4px; height: 4px; margin: -2px 0 0 -2px; }
 .pic-table .cell { cursor: default; }
 .pic-stack { display: flex; flex-direction: column; gap: 4px; flex: none; }

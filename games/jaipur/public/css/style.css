@@ -101,7 +101,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .card.mini .back-icon { inset: 8%; }
 .card.tiny { --cw: 34px; --ch: 47px; }
 .card.tappable { cursor: pointer; }
-.card.take-camels::after { content: '押して取る'; position: absolute; left: 2px; right: 2px; top: 2px; border-radius: 5px; color: #3a2200; background: var(--gold); font-size: 9px; font-weight: 800; line-height: 1.5; text-align: center; white-space: nowrap; overflow: hidden; }
+.card.take-camels::after { content: '押して取る'; position: absolute; left: 2px; right: 2px; top: 2px; border-radius: 5px; color: #3a2200; background: var(--gold); font-size: 10px; font-weight: 800; line-height: 1.5; text-align: center; white-space: nowrap; overflow: hidden; }
 .card.picked { transform: translateY(-8px); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .6), 0 0 0 3px var(--gold), 0 6px 12px rgba(0, 0, 0, .5); z-index: 2; }
 
 /* ---- トークン ---- */
