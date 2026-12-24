@@ -4,6 +4,7 @@
  * - 手番の人が落とせる列の上に、▼が光る。列のどこを押しても、その列にコマを落とす
  * - 落としたコマは、列の上から落ちて一番下の空きに止まる。CPU の手も同じ動きで見せる
  * - 4つ並んだら、並んだコマを金の輪で囲んで知らせる
+ * - 下から抜ける：盤の下に列ごとの「抜く」を出し、一番下が手番の人のコマの列だけ押せる
  */
 
 import { BOARD_SIZES, DEFAULT_SIZE, colorOf, cellOf, dropRow } from './rules.js';
@@ -80,6 +81,7 @@ class UI {
         this.settings = loadSettings();
         this.controller = null;
         this.hintCol = null;
+        this.hintPop = false;   // おすすめが「抜く」手か
         this.view = null;
         this.lastSeq = 0;
         this.anim = null;       // 落としたコマの演出 { sq, row }
@@ -154,7 +156,7 @@ class UI {
 
     onControllerUpdate() {
         // ヒントを出している間は、今の場面のおすすめに出し直す
-        if (this.hintCol !== null) this.hintCol = this.controller.hint()?.col ?? null;
+        if (this.hintCol !== null) this.setHint(this.controller.hint());
         this.render();
     }
 
@@ -209,7 +211,7 @@ class UI {
         if (mode === 'cpu' && color === 2) players.reverse();
         // 協力は席の順を変えず、後手なら相手の側を先手にする
         const team = mode === 'coop' ? { coop: true, ...(color === 2 ? { firstSeat: 1 } : {}) } : {};
-        this.startGame({ players, options: { startedAt: Date.now(), ...team, ...(size !== DEFAULT_SIZE ? { size } : {}), ...(rule === 'misere' ? { misere: true } : {}) } });
+        this.startGame({ players, options: { startedAt: Date.now(), ...team, ...(size !== DEFAULT_SIZE ? { size } : {}), ...(rule === 'misere' ? { misere: true } : {}), ...(rule === 'pop' ? { pop: true } : {}) } });
     }
 
     stopGame() {
@@ -270,6 +272,10 @@ class UI {
             dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
         });
         this.bindBoard();
+        $('#pop-row').addEventListener('click', (event) => {
+            const button = event.target.closest('[data-pop]');
+            if (button) this.onPop(Number(button.dataset.pop));
+        });
     }
 
     // マウスとキーボードは、押したら落とす。指とペンは、置いた列に影を出し、離した列に落とす（盤の外で離したら落とさない）
@@ -369,6 +375,18 @@ class UI {
         this.controller?.send({ type: 'drop', col });
     }
 
+    onPop(col) {
+        if (!this.myTurn() || !this.view.pops?.includes(col)) return;
+        if (this.hotseat(this.view) && performance.now() < this.lockUntil) return;
+        this.hintCol = null;
+        this.controller?.send({ type: 'pop', col });
+    }
+
+    setHint(command) {
+        this.hintCol = command?.col ?? null;
+        this.hintPop = command?.type === 'pop';
+    }
+
     undo() {
         if (!this.controller?.undo()) return;
         this.lockUntil = 0;
@@ -446,6 +464,9 @@ class UI {
             <h3 data-tab="ミゼール">ミゼール（逆）ルール</h3>
             <p>タイトル画面の「遊び方」でミゼール（逆）を選ぶと、勝ち負けが逆になります。落とし方は同じで、縦・横・斜めのどれかに、自分のコマを<b>4つ並べてしまった方が負け</b>です。盤がいっぱいになって、だれも4つ並べていなければ引き分けです。</p>
             <p>自分の3つ並びは、4つ目を落とさされる原因になります。相手に3つ並びを作らせ、4つ目の穴に落とすしかない形に追い込みましょう。落とせる列がすべて4つ並びになるときは、どれかに落として負けます。CPU も、このルールに合わせて指します。</p>
+            <h3 data-tab="下から抜ける">下から抜ける</h3>
+            <p>タイトル画面の「遊び方」で「下から抜ける」を選ぶと、自分の番に、上からコマを落とすかわりに、<b>一番下にある自分のコマを抜けます</b>（盤の下の「抜く」）。抜くと、その列のコマが1段ずつ落ちます。</p>
+            <p>抜いて両方の色が同時に4つ並んだら、<b>抜いた人の勝ち</b>です。相手の色だけが並んだら、相手の勝ちです。同じ盤面で同じ人の番が3回出たら引き分けです。盤がいっぱいで、抜けるコマもないときも引き分けです。</p>
             <h3>操作</h3>
             <p>列を押すと、そこにコマを落とします。指で遊ぶときは、置いた列に落ちる先の影が出て、離すと落ちます（指をずらすと選び直せます。盤の外で離すと落ちません）。押せる列の上に▼が光ります。右上の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
             <p>終わったあとは、右上の「もう一度」「結果」が使えます。名前の欄の左右の矢印で、手順を1手ずつ見返せます。CPU との1対1の勝敗は、強さごとにこの端末に残り、結果に出ます。</p>
@@ -536,7 +557,9 @@ class UI {
         const area = $('.play-area');
         area.style.setProperty('--cols', cols);
         area.style.setProperty('--rows', rows);
-        $('#rule-tag').hidden = !view.misere;
+        $('#rule-tag').hidden = !view.misere && !view.pop;
+        $('#rule-tag').textContent = view.pop ? '下から抜ける（一番下の自分のコマ）' : '4つ並べたら負け（ミゼール）';
+        area.classList.toggle('popping', Boolean(view.pop));
         const columns = [];
         for (let col = 0; col < cols; col++) {
             const slots = [];
@@ -545,15 +568,18 @@ class UI {
                 const s = view.board[sq];
                 let disc = '';
                 if (s && stoneVisible(blind, { mine: s === mine, latest: last === sq })) {
-                    const falling = anim?.sq === sq;
-                    const style = falling ? `style="--fall:${row + 1};--fall-ms:${fallMs(row)}ms"` : '';
-                    const winDelay = falling ? `--win-delay:${fallMs(row)}ms` : '';
+                    // 抜いた列は、全部のコマが1段落ちる
+                    const falling = anim?.sq === sq || anim?.pop === col;
+                    const from = anim?.pop === col ? 1 : row + 1;
+                    const ms = fallMs(from - 1);
+                    const style = falling ? `style="--fall:${from};--fall-ms:${ms}ms"` : '';
+                    const winDelay = falling ? `--win-delay:${ms}ms` : '';
                     disc = `<span class="disc${falling ? ' drop' : ''}${win.has(sq) ? ' win' : ''}" ${style || (winDelay ? `style="${winDelay}"` : '')}>${discSvg(s)}${last === sq ? '<span class="last"></span>' : ''}</span>`;
                 }
                 slots.push(`<span class="slot${blind === 'off' && open.has(col) && dropRow(view.board, col) === row ? ' land' : ''}">${disc}</span>`);
             }
             const full = !view.moves.includes(col) && !view.over;
-            const best = open.has(col) && this.hintCol === col ? ' recommended' : '';
+            const best = open.has(col) && this.hintCol === col && !this.hintPop ? ' recommended' : '';
             const state = `${open.has(col) ? ' open' : ''}${full ? ' full' : ''}${this.aim?.col === col ? ' aim' : ''}`;
             columns.push(`<button type="button" class="col${state}${best}" data-col="${col}" aria-label="${col + 1}列目${full ? '（いっぱい）' : ''}"><span class="head" aria-hidden="true">${open.has(col) ? '<svg viewBox="0 0 24 24"><path d="M6 9l6 7 6-7z"/></svg>' : ''}</span>${slots.join('')}</button>`);
         }
@@ -562,7 +588,17 @@ class UI {
         $('#board').innerHTML = columns.join('') + count;
         $('#board').classList.toggle('mine', open.size > 0);
         $('#board').dataset.turn = String(colorOf(view.current, view.redSeat ?? 0)); // 落とす前の影の色
+        this.renderPopRow(view, cols);
         this.anim = null;
+    }
+
+    // 下から抜ける：列ごとの「抜く」
+    renderPopRow(view, cols) {
+        const row = $('#pop-row');
+        row.hidden = !view.pop;
+        if (!view.pop) return;
+        const pops = new Set(this.myTurn() ? view.pops : []);
+        row.innerHTML = Array.from({ length: cols }, (_, col) => `<button type="button" class="pop${this.hintPop && this.hintCol === col && pops.has(col) ? ' recommended' : ''}" data-pop="${col}" aria-label="${col + 1}列目の下から抜く"${pops.has(col) ? '' : ' disabled'}>抜く</button>`).join('');
     }
 
     // ---- 出来事の演出 ----
@@ -574,10 +610,14 @@ class UI {
         const fresh = view.events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = top || this.lastSeq;
         if (!prev || !fresh.length) return;
-        const drop = [...fresh].reverse().find(e => e.type === 'drop');
+        const drop = [...fresh].reverse().find(e => e.type === 'drop' || e.type === 'pop');
+        const popped = drop?.type === 'pop';
+        const dropMs = drop ? fallMs(popped ? 0 : drop.row) : 0;
         // 音：コマが止まったときに鳴らす。自分の手は「置く」、CPU の手のあとは自分の番（2人で遊ぶときは、どちらの手も自分の手）。終わったら勝ち負け
         const twoPlayers = this.hotseat(view);
-        const wait = drop && !reduceMotion() ? fallMs(drop.row) * 0.85 : 0;
+        const wait = drop && !reduceMotion() ? dropMs * 0.85 : 0;
+        // 相手が抜いた列は、盤だけでは分かりにくいので知らせる
+        if (popped && !twoPlayers && drop.seat !== view.you) this.toast(`${this.nameOf(drop.seat)}が${drop.col + 1}列目を下から抜きました`);
         const ending = view.over && !prev.over;
         if (drop) {
             const mine = twoPlayers || drop.seat === view.you;
@@ -591,11 +631,11 @@ class UI {
             this.recordLocalResult(view);
         }
         // 2人で1台：コマが落ちる間は、次の押しを受けない
-        if (drop && twoPlayers) this.lockUntil = performance.now() + Math.max(MIN_LOCK_MS, fallMs(drop.row));
+        if (drop && twoPlayers) this.lockUntil = performance.now() + Math.max(MIN_LOCK_MS, dropMs);
         if (drop && !reduceMotion()) {
-            this.anim = { sq: drop.sq, row: drop.row };
+            this.anim = popped ? { pop: drop.col } : { sq: drop.sq, row: drop.row };
             // コマが止まるまで、CPU の手を待たせる
-            Motion.hold(fallMs(drop.row) + 160);
+            Motion.hold(dropMs + 160);
         }
     }
 
@@ -646,7 +686,7 @@ class UI {
         $('#result-title').textContent = title;
         $('#result-text').innerHTML = winnerColor && v.winLine
             ? `<span class="score">${discSvg(lineColor)}${v.winLine.length}つ並び${v.misere ? '（並べた方の負け）' : ''}</span>`
-            : '<small>盤がいっぱいになりました</small>';
+            : `<small>${v.drawReason === 'repeat' ? '同じ局面が3回出ました' : '盤がいっぱいになりました'}</small>`;
         const record = this.recordText(v);
         $('#result-record').textContent = record;
         $('#result-record').hidden = !record;
@@ -659,10 +699,10 @@ class UI {
     showHint() {
         const command = this.myTurn() ? this.controller?.hint() : null;
         if (!command) return this.toast('いまはあなたの番ではありません');
-        this.hintCol = command.col;
+        this.setHint(command);
         music.play('select');
         this.render();
-        this.toast(`おすすめ：${command.col + 1}列目`);
+        this.toast(`おすすめ：${command.col + 1}列目${command.type === 'pop' ? 'を下から抜く' : ''}`);
     }
 
     toast(message) {

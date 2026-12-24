@@ -28,6 +28,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         cols: game.cols ?? 7,
         rows: game.rows ?? 6,
         misere: Boolean(game.misere),
+        // 下から抜ける：抜ける列、局面ごとの出た回数（全員に見えている情報）、引き分けのわけ
+        ...(game.pop ? { pop: true, pops: over ? [] : game.pops(), seen: { ...game.seen }, drawReason: game.drawReason } : {}),
         board: [...game.board],
         current: game.current,
         redSeat: game.redSeat ?? 0,

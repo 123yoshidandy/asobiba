@@ -9,7 +9,7 @@
  * ゲームの席 0・1 は部屋の席と同じ。部屋を出た人の席は CPU が引き継ぐ（相手の CPU も引き継ぐ CPU も、ロビーで選んだ強さ）。記録は、ふたりに同じ結果が付く。
  * 協力の先手は first（random・team・cpu。対戦では使わない）
  *
- * ロビーの設定：盤の大きさ（size。'5x4'・'7x6'・'8x7'。既定 '7x6'）と遊び方（rule。'normal'・'misere'。既定 normal）
+ * ロビーの設定：盤の大きさ（size。'5x4'・'7x6'・'8x7'。既定 '7x6'）と遊び方（rule。'normal'・'misere'・'pop'。既定 normal）
  * どちらも options に入れて記録し、記録から同じゲームを再現する（既定のままなら options に入れない）
  */
 
@@ -49,7 +49,8 @@ const definition = {
             firstSeat: (coop ? { team: 0, cpu: 1 }[settings.first] : undefined) ?? firstSeat ?? 0,
             ...(coop ? { coop } : {}),
             ...(Object.hasOwn(BOARD_SIZES, settings?.size) ? { size: settings.size } : {}),
-            ...(settings?.rule === 'misere' ? { misere: true } : {})
+            ...(settings?.rule === 'misere' ? { misere: true } : {}),
+            ...(settings?.rule === 'pop' ? { pop: true } : {})
         };
         const roster = coop ? [...players, { name: 'CPU', isCPU: true }] : players;
         return new Game(level.players(roster, settings), normalizeOptions(options));
