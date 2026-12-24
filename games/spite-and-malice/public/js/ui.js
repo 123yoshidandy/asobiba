@@ -6,7 +6,7 @@
  * 上が相手、真ん中が組み上げの山、下が自分（個人の山札・捨て札の山・手札）
  */
 
-import { STOCK_CHOICES, PILE_COUNT, isWild, normalizeStock, valueName } from './game.js';
+import { STOCK_CHOICES, PILE_COUNT, IDLE_LIMIT, isWild, normalizeStock, valueName } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -25,6 +25,7 @@ const CPU_NAME = 'CPU1';
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 900, play: 520, discard: 520, pass: 420, end: 300 };
 const AUTO_MS = 650;   // できることが1つだけのとき、自動で行うまでの間
+const CONFIRM_GUARD_MS = 450; // 二度押しの確かめで、続けざまの2回目を受け付けない間
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -45,6 +46,7 @@ export default class UI {
         this.autoTimer = null;
         this.lastSeq = 0;
         this.sel = null;        // 出すために選んだ札の元：{ from: 'hand'|'stock'|'discard', card, slot }
+        this.discardPick = null; // 捨てる前の確かめ：{ sel, slot, guardUntil }（sel が変われば無効）
         this.fresh = [];        // 引いたばかりの札（しばらく印を付ける）
         this.hint = null;
         this.logLines = [];
@@ -164,7 +166,7 @@ export default class UI {
         this.timer = null;
         this.autoTimer = null;
         this.queue = [];
-        ['#result', '#log-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
+        ['#result', '#log-dialog', '#piles-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
     // ---- 固定の部品 ----
@@ -232,8 +234,19 @@ export default class UI {
             if (card) this.tapHand(card.dataset.card);
         });
         $('#me').addEventListener('click', (event) => {
+            if (event.target.closest('.pile-peek')) return this.showPiles();
             const pile = event.target.closest('.pile');
-            if (pile) this.tapMine(pile);
+            if (pile) this.tapMine(pile, event);
+        });
+        // 相手の捨て札の山は、押すと中身を見る
+        $('#opp').addEventListener('click', (event) => {
+            if (event.target.closest('.pile[data-zone="opp-discard"], .pile-peek')) this.showPiles();
+        });
+        // 札・山・ボタンでない所を押したら、選びを外す
+        $('#screen-game').addEventListener('click', (event) => {
+            if (!this.sel || event.target.closest('button, .card')) return;
+            this.sel = null;
+            this.renderAll();
         });
         $('#center').addEventListener('click', (event) => {
             const pile = event.target.closest('.pile[data-zone="build"]');
@@ -331,7 +344,7 @@ export default class UI {
     }
 
     // 自分の個人の山札・捨て札の山を押す
-    tapMine(pile) {
+    tapMine(pile, event) {
         if (!this.canAct()) return;
         const zone = pile.dataset.zone;
         const me = this.display.players[this.view.you];
@@ -342,9 +355,18 @@ export default class UI {
             return this.select(sel);
         }
         const slot = Number(pile.dataset.slot);
-        // 手札を選んでいるときは、その札を捨て札の山に置く（番が終わる）
+        // 手札を選んでいるときは、その札を捨て札の山に置く（番が終わる）。1回目は捨て先を光らせ、同じ山をもう一度押すと捨てる
         if (this.sel?.from === 'hand') {
+            const pick = this.discardPick;
+            if (pick?.sel !== this.sel || pick.slot !== slot) {
+                this.discardPick = { sel: this.sel, slot, guardUntil: performance.now() + CONFIRM_GUARD_MS };
+                music.play('select');
+                this.renderAll();
+                return;
+            }
+            if (event?.detail > 0 && performance.now() < pick.guardUntil) return;
             const card = this.sel.card;
+            this.discardPick = null;
             this.sel = null;
             this.hint = null;
             this.controller?.send({ type: 'discard', card, to: slot });
@@ -644,13 +666,20 @@ export default class UI {
         this.renderActions();
         this.renderStageTitle(d);
         this.markHint();
+        if ($('#piles-dialog')?.open) this.renderPiles();
     }
 
     // 山の1つ。札の上に、札（なければ空の枠）と、下に小さな表示
-    pileHtml({ zone, attrs = '', card = null, chip = '', cls = '', count = 0, aria = '' }) {
+    pileHtml({ zone, attrs = '', card = null, chip = '', cls = '', aria = '' }) {
         const body = card ? cardHtml(card) : '<span class="pile-empty"></span>';
-        const badge = count > 1 ? `<span class="pile-count">${count}</span>` : '';
-        return `<button type="button" class="pile ${cls}" data-zone="${zone}" ${attrs} aria-label="${aria}">${body}${badge}<span class="pile-chip">${chip}</span></button>`;
+        const label = chip === null ? '' : `<span class="pile-chip">${chip}</span>`;
+        return `<button type="button" class="pile ${cls}" data-zone="${zone}" ${attrs} aria-label="${aria}">${body}${label}</button>`;
+    }
+
+    // 捨て札の山の下の枚数。押すと中身を見る
+    peekHtml(count, slot) {
+        if (!count) return '<span class="pile-peek"></span>';
+        return `<button type="button" class="pile-peek pile-chip" aria-label="捨て札の山 ${slot + 1} の中身を見る（${count}枚）"><b>${count}</b>枚</button>`;
     }
 
     // 個人の山札と、4つの捨て札の山
@@ -661,11 +690,12 @@ export default class UI {
             zone: `${prefix}-stock`, card: p.stockTop, chip: `山札 <b>${p.stockCount}</b>`, cls: `stock ${mine && sel?.from === 'stock' ? 'picked' : ''}`,
             aria: `個人の山札 残り${p.stockCount}枚`
         });
-        const discards = p.discards.map((pile, slot) => this.pileHtml({
-            zone: `${prefix}-discard`, attrs: `data-slot="${slot}"`, card: pile.at(-1) ?? null, count: pile.length, chip: '',
-            cls: `discard ${mine && sel?.from === 'discard' && sel.slot === slot ? 'picked' : ''} ${targetsDiscard ? 'drop' : ''}`,
+        const aim = targetsDiscard && this.discardPick?.sel === sel ? this.discardPick.slot : null;
+        const discards = p.discards.map((pile, slot) => `<span class="pile-col">${this.pileHtml({
+            zone: `${prefix}-discard`, attrs: `data-slot="${slot}"`, card: pile.at(-1) ?? null, chip: null,
+            cls: `discard ${mine && sel?.from === 'discard' && sel.slot === slot ? 'picked' : ''} ${targetsDiscard ? 'drop' : ''} ${aim === slot ? 'aim' : ''}`,
             aria: `捨て札の山 ${slot + 1}（${pile.length}枚）`
-        })).join('');
+        })}${this.peekHtml(pile.length, slot)}</span>`).join('');
         return `${stock}<span class="z-gap"></span>${discards}`;
     }
 
@@ -700,7 +730,7 @@ export default class UI {
             const next = valueName(pile.length + 1);
             const lit = targets.includes(i);
             return this.pileHtml({
-                zone: 'build', attrs: `data-i="${i}"`, card: top, count: 0, chip: `次は <b>${next}</b>`,
+                zone: 'build', attrs: `data-i="${i}"`, card: top, chip: `次は <b>${next}</b>`,
                 cls: `build ${lit ? 'target' : ''} ${this.sel && !lit ? 'closed' : ''}`, aria: `組み上げの山 ${i + 1}。次は${next}`
             });
         }).join('');
@@ -716,6 +746,7 @@ export default class UI {
         else if (this.canAct()) {
             if (view.hand.length === 0) text = view.plays.length ? '手札がありません。出せる札を出すか、パスします' : '手札がありません。パスします';
             else if (!this.sel) text = '出す札を選ぶか、手札を捨てて番を終えます';
+            else if (this.sel.from === 'hand' && this.discardPick?.sel === this.sel) text = 'もう一度押すと、ここに捨てます';
             else if (this.sel.from === 'hand') text = '山へ出すか、捨て札の山に置いて番を終えます';
             else text = '真ん中の山へ出します';
         } else {
@@ -785,7 +816,8 @@ export default class UI {
         const tie = view.winners.length === players.length;
         const names = view.winners.map(seat => (seat === you ? 'あなた' : players[seat].name)).join('・');
         $('#result-title').textContent = tie ? '引き分け' : you !== null && view.winners.includes(you) ? 'あなたの勝ち' : `${names}の勝ち`;
-        $('#result-note').textContent = view.stalled ? '決着がつかないので、個人の山札が少ない人の勝ちです' : '個人の山札を先に出し切った人の勝ちです';
+        const stalled = tie ? '組み上げの山が進まない番が40回続いたので打ち切り。個人の山札が同じ枚数です' : '組み上げの山が進まない番が40回続いたので、個人の山札が少ない人の勝ちです';
+        $('#result-note').textContent = view.stalled ? stalled.replace('40', IDLE_LIMIT) : '個人の山札を先に出し切った人の勝ちです';
         // 勝った人を先に、残りの枚数が少ない順
         const order = players.map(p => p.id).sort((a, b) => Number(view.winners.includes(b)) - Number(view.winners.includes(a)) || players[a].stockCount - players[b].stockCount || a - b);
         $('#result-list').innerHTML = order.map((seat, i) => `<li class="${view.winners.includes(seat) ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
@@ -793,6 +825,24 @@ export default class UI {
                 <span class="r-name">${seat === you ? 'あなた' : escapeHtml(players[seat].name)}</span>
                 <span class="r-score">個人の山札 <b>${players[seat].stockCount}</b>枚</span></li>`).join('');
         $('#result').showModal();
+    }
+
+    // ---- 捨て札の山の中身（全員に見える情報） ----
+
+    showPiles() {
+        if (!this.display) return;
+        this.renderPiles();
+        $('#piles-dialog').showModal();
+    }
+
+    renderPiles() {
+        const bottom = this.view.you ?? 0;
+        $('#piles').innerHTML = [1 - bottom, bottom].map(seat => {
+            const p = this.display.players[seat];
+            const name = seat === this.view.you ? 'あなた' : escapeHtml(p.name);
+            const columns = p.discards.map(pile => `<div class="peek-col">${[...pile].reverse().map(card => cardHtml(card)).join('') || '<span class="pic-empty"></span>'}<small>${pile.length}枚</small></div>`).join('');
+            return `<h3>${name}</h3><div class="peek-row">${columns}</div>`;
+        }).join('');
     }
 
     toast(message) {
