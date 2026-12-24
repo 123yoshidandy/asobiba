@@ -61,6 +61,11 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .guide { stroke: var(--guide); stroke-width: 3; stroke-dasharray: 1 8; stroke-linecap: round; }
 .line { stroke: var(--ink); stroke-width: 9; stroke-linecap: round; }
 .line.last { stroke-width: 12; }
+/* 直前の手番で取った四角の縁取り */
+.last-take { fill: none; stroke-width: 4; pointer-events: none; }
+/* 逆ルールの札と、結果の窓の一文 */
+.rule-tag { flex: none; align-self: center; margin: 0; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 800; line-height: 20px; color: var(--accent); background: rgba(0, 0, 0, .3); }
+.result-note { margin: 0; text-align: center; font-size: 14px; font-weight: 800; color: var(--accent); }
 .line.in { animation: line-in calc(.2s * var(--motion-scale, 1)) ease-out backwards; }
 @keyframes line-in { from { stroke-width: 2; opacity: .3; } }
 .line.preview { stroke-width: 12; pointer-events: none; }
@@ -171,6 +176,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     .players.four .panel .score { font-size: 22px; }
     .players.four .panel .name { font-size: 14px; }
     .players.four { height: auto; }
+    .rule-tag { grid-area: players; align-self: end; justify-self: center; }
     /* 盤は、残りの高さいっぱいの正方形にして、人の欄の隣に置く */
     .board-wrap { grid-area: board; height: 100%; width: auto; aspect-ratio: 1; }
 }
@@ -302,3 +308,7 @@ dialog h2:focus-visible { outline: none; }
 .btn.end-btn { flex: none; min-width: 0; height: 34px; padding: 0 8px; border-radius: 9px; font-size: 13px; white-space: nowrap; }
 .topbar:has(> .end-btn:not([hidden])) { gap: 4px; }
 .topbar:has(> .end-btn:not([hidden])) > #hint { display: none; }
+/* 終局のあとは、勝敗の文を帯の下の行に出す（ボタンに押されて読めなくならないように） */
+.topbar:has(> .end-btn:not([hidden])) { flex-wrap: wrap; height: auto; }
+.topbar:has(> .end-btn:not([hidden])) > .turn-info { order: 1; flex-basis: 100%; }
+.topbar > #end-result { margin-left: auto; }

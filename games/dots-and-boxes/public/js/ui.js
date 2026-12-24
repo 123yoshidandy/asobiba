@@ -7,7 +7,7 @@
 
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
-import { createGameView, stateFromView } from './game-view.js';
+import { createGameView, stateFromView, mergeEvents, turnRuns } from './game-view.js';
 import * as Motion from './motion/motion.js';
 import { completes, SIZES } from './rules.js';
 import Game, { SIZE_LABELS, DEFAULT_SIZE } from './game.js';
@@ -68,6 +68,7 @@ export default class UI {
         this.lastScores = null;
         this.hint = null;          // ヒントで示している線 { seq, command }（その手番の間だけ）
         this.log = [];             // 履歴の行（ビューの出来事から作る）
+        this.events = [];          // 受け取った出来事を積んだもの（直前の手番の印と履歴に使う）
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。2人から4人で、足りない席は CPU
         this.online = new NetplayLobby({
             title: 'ドット&ボックス',
@@ -283,6 +284,7 @@ export default class UI {
         this.resultShown = view.over;
         this.hint = null;
         this.log = [];
+        this.events = [];
         this.drag = null;
         this.previewEdge = null;
         this.knownLines = new Set();
@@ -316,7 +318,10 @@ export default class UI {
         $('undo').disabled = !view.canUndo;
         $('undo').hidden = Boolean(this.controller?.isOnline); // 待ったはローカル対戦だけ
         $('hint').hidden = Boolean(this.controller?.isOnline); // ヒントはローカル対戦だけ
-        this.collectLog(view);
+        this.events = mergeEvents(this.events, view.events);
+        this.collectLog();
+        // 見返しの間は、その局面までの出来事で印を付ける
+        this.shownSeq = this.view === view ? Infinity : this.view.events.at(-1)?.seq ?? 0;
         this.renderTurn();
         this.renderPlayers(still);
         this.renderBoard(still);
@@ -395,8 +400,9 @@ export default class UI {
         const v = this.view;
         let text;
         if (v.over) text = v.winners.length > 1 ? '同点' : `${this.nameOf(v.winners[0])}の勝ち`;
-        else text = (v.current === v.seat ? 'あなたの番' : `${this.nameOf(v.current)}の番`) + (v.misere ? '（逆ルール）' : '');
+        else text = v.current === v.seat ? 'あなたの番' : `${this.nameOf(v.current)}の番`;
         $('turn-info').textContent = text;
+        $('rule-tag').hidden = !v.misere;
     }
 
     renderPlayers(still) {
@@ -416,7 +422,9 @@ export default class UI {
         const v = this.view;
         const n = v.size;
         const L = this.layers;
-        const lastLine = [...v.events].reverse().find(e => e.type === 'line');
+        // 直前の手番の線と四角（続けて取ったぶんは、すべて）
+        const run = turnRuns(this.events.filter(e => e.seq <= this.shownSeq)).filter(r => !r.end).at(-1);
+        const lastEdges = new Set(run?.edges);
         // 取った四角
         L.boxes.replaceChildren();
         v.boxes.forEach((owner, b) => {
@@ -425,12 +433,12 @@ export default class UI {
             if (!still && !this.knownBoxes.has(b)) g.classList.add('pop');
             this.knownBoxes.add(b);
         });
-        // 引いた線（最後の1本は、引いた人の色で。新しい線は、引かれる動きをつける）
+        // 引いた線（直前の手番の線は、引いた人の色で。新しい線は、引かれる動きをつける）
         L.lines.replaceChildren();
         v.edges.forEach((owner, e) => {
             if (owner < 0) return;
             const line = art.drawLine(L.lines, n, e);
-            if (lastLine && lastLine.e === e) {
+            if (lastEdges.has(e)) {
                 line.classList.add('last');
                 line.style.stroke = art.SEAT_COLORS[owner];
             }
@@ -439,6 +447,9 @@ export default class UI {
         });
         // 取れる四角と、ヒントの線
         L.hints.replaceChildren();
+        for (const b of run?.boxes ?? []) {
+            art.el('rect', { class: 'last-take', x: art.at(b % n) + 3, y: art.at(Math.floor(b / n)) + 3, width: art.PITCH - 6, height: art.PITCH - 6, rx: 9, stroke: art.SEAT_COLORS[run.seat] }, L.hints);
+        }
         if (this.myTurn) {
             v.sides.forEach((s, b) => {
                 if (s !== 3 || v.boxes[b] >= 0) return;
@@ -500,7 +511,12 @@ export default class UI {
     }
 
     onPointerDown(e) {
-        if (!this.myTurn || e.button > 0) return;
+        if (e.button > 0) return;
+        if (!this.myTurn) {
+            const v = this.view;
+            if (v && !v.over && v.seat !== null) this.toast('相手の番です');
+            return;
+        }
         this.drag = { id: e.pointerId };
         this.setPreview(this.edgeAt(this.boardPoint(e)));
         try {
@@ -538,21 +554,19 @@ export default class UI {
         this.render();
     }
 
-    // ビューの出来事から、履歴の行を足していく（同じ出来事は1度だけ）
-    collectLog(view) {
-        const last = this.log.at(-1)?.seq ?? 0;
-        for (const e of view.events) {
-            if (e.seq <= last) continue;
-            let text = null;
-            if (e.type === 'line') text = e.taken.length ? `${this.nameOf(e.seat)}：四角を${e.taken.length}つ取った` : `${this.nameOf(e.seat)}：線を引いた`;
-            else if (e.type === 'end') text = e.winners.length > 1 ? `同点（${e.winners.map(w => this.nameOf(w)).join('・')}）` : `${this.nameOf(e.winners[0])}の勝ち`;
-            if (text) this.log.push({ seq: e.seq, text });
-        }
+    // 積んだ出来事から、履歴の行を作り直す（続けて引いた手は1行）
+    collectLog() {
+        this.log = turnRuns(this.events).map(r => {
+            if (r.end) return r.winners.length > 1 ? `同点（${r.winners.map(w => this.nameOf(w)).join('・')}）` : `${this.nameOf(r.winners[0])}の勝ち`;
+            const name = this.nameOf(r.seat);
+            if (r.edges.length > 1) return `${name}：${r.edges.length}本引いて四角を${r.boxes.length}つ`;
+            return r.boxes.length ? `${name}：四角を${r.boxes.length}つ取った` : `${name}：線を引いた`;
+        });
     }
 
     renderLog() {
         $('log').innerHTML = this.log.length
-            ? this.log.map(l => `<li>${escapeHtml(l.text)}</li>`).reverse().join('')
+            ? this.log.map(text => `<li>${escapeHtml(text)}</li>`).reverse().join('')
             : '<li class="empty">まだ何も起きていません</li>';
     }
 
@@ -574,6 +588,7 @@ export default class UI {
         else title = mine ? '同点で1位' : `${v.winners.map(w => this.nameOf(w)).join('・')}の勝ち`;
         $('result-title').textContent = title;
         // 逆ルールは、四角が少ない順
+        $('result-note').hidden = !v.misere;
         const ranked = [...v.players].sort((a, b) => (v.misere ? a.score - b.score : b.score - a.score) || a.id - b.id);
         $('result-scores').innerHTML = ranked.map(p => `<li class="${v.winners.includes(p.id) ? 'won' : ''}">${art.seatBadge(p.id)}<span class="name">${escapeHtml(this.nameOf(p.id))}</span><b class="score">${p.score}</b></li>`).join('');
         $('result').showModal();
