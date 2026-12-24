@@ -3,6 +3,7 @@
  * 画面はビューだけを見て描く。操作は controller.send() に送る
  * - 盤は 8×8 のマスの盤（board-svg.js）。動かせる駒（金の点線の輪）を押すと選び、進める先のマス（赤い点は飛び越える先）を押して動かす
  *   連続ジャンプは、着地のマスを1つずつ押してたどる（途中の駒と取った駒を、その場で動かして見せる）。最後の着地まで押すと、1手として送る。ヒントは金の輪と★
+ *   途中で今いる駒を押すか「待った」を押すと、選んだ駒を戻して選び直す（手番は戻さない）
  */
 
 import { SIDE_NAME, sideOfSeat, sideOfPiece, startBoard, boardAtStep, boardAfter, legalMoves } from './rules.js';
@@ -12,6 +13,7 @@ import { symbolsSvg, pieceSvg } from './art.js';
 import { boardSvg } from './board-svg.js';
 import { pic } from './help-pictures.js';
 import { music } from './music.js';
+import { drawNotice } from './game-view.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
@@ -278,20 +280,18 @@ class UI {
                     return;
                 }
                 music.play('capture');
-                this.renderBoard(view);
-                this.renderStatus(view);
+                this.renderSelection(view);
                 return;
             }
-            // 選んだ駒をもう一度押す（途中なら、選びなおし）
-            if (sq === this.path[0]) {
+            // 選んだ駒をもう一度押す（途中なら、今いる駒か、始めのマス）と、選びなおし。次の着地と重なるマスは、上で着地として扱う
+            if (sq === this.path.at(-1) || sq === this.path[0]) {
                 this.path = [];
-                this.renderBoard(view);
-                this.renderStatus(view);
+                this.renderSelection(view);
                 return;
             }
             if (this.path.length > 1) {
                 music.play('error');
-                this.toast('連続ジャンプの途中です。飛べるマスを押してください');
+                this.toast('連続ジャンプの途中です（今の駒を押すと選び直し）');
                 return;
             }
         }
@@ -304,20 +304,30 @@ class UI {
                 this.toast(view.moves.some(m => m.capture > 0) ? '取れるときは、いちばん多く取れる手を指します' : 'その駒は、いまは動けません');
                 return;
             }
-            this.renderBoard(view);
-            this.renderStatus(view);
+            this.renderSelection(view);
             return;
         }
         if (this.path.length) {
             music.play('error');
             this.toast('そこへは動けません');
             this.path = [];
-            this.renderBoard(view);
-            this.renderStatus(view);
+            this.renderSelection(view);
         }
     }
 
+    // 連続ジャンプの途中か（1つ以上飛んで、まだ手が決まっていない）
+    midJump() {
+        return this.myTurn() && this.path.length > 1;
+    }
+
+    // 連続ジャンプの途中なら、選んだ駒を戻すだけ。そうでなければ1手戻す
     undo() {
+        if (this.midJump()) {
+            this.path = [];
+            music.play('cancel');
+            this.renderSelection(this.view);
+            return;
+        }
         this.path = [];
         if (!this.controller?.undo()) return;
         music.play('cancel');
@@ -359,7 +369,7 @@ class UI {
             <p>前か左右にある<b>隣の相手の駒を飛び越えて</b>、すぐ向こうの空きマスに止まります。飛び越えた駒は取ります。後ろへは飛べません。</p>
             ${pic('jump')}
             <h3>続けて取る</h3>
-            <p>飛んだあと、同じ駒でさらに飛び越せるなら、<b>続けて飛びます</b>（前と左右の中で、向きを変えてもかまいません）。飛べる間は止まれません。取った駒は、<b>手が終わるまで盤に残り</b>、同じ駒を2度は飛べません。</p>
+            <p>飛んだあと、同じ駒でさらに飛び越せるなら、<b>続けて飛びます</b>（前と左右の中で、向きを変えてもかまいません）。飛べる間は止まれません。取った駒は、<b>飛び越えた直後に盤から取り除きます</b>。空いたマスは、同じ手の中で通れます。</p>
             ${pic('multi')}
             <h3>取る義務</h3>
             <p>取れる手が1つでもあるときは、<b>必ず取る手を指します</b>。そのうえ、<b>いちばん多く取れる手</b>を指さなければなりません（駒も王も、1つは1個です）。同じ数で取れる手が何通りかあるときは、どれを選んでもかまいません。</p>
@@ -367,11 +377,13 @@ class UI {
             <h3>王（スルタン）</h3>
             <p>駒が<b>相手側のいちばん奥の段</b>に着くと、その手が終わったときに<b>王（金の冠）</b>に成ります（取っている途中で着いたときは、その手の間は駒のまま動きます）。王は、<b>縦横に何マスでも</b>動け、後ろにも戻れます。取るときは、離れた相手の駒を、間が空いていれば飛び越えて、その向こうの<b>空きマスの好きな所</b>に止まれます。王はとても強いので、早く成ることを目指しましょう。</p>
             ${pic('king')}
+            <p>王が続けて取るときは、取った駒のあとの空いたマスを通って、別の駒を取ることもできます。ただし、飛んだ直後に<b>真後ろへ折り返して</b>取ることはできません。横に曲がるか、同じ向きに飛びます。</p>
+            ${pic('sweep')}
             <h3>終わり</h3>
-            <p>相手の駒を全部取るか、相手の番に相手が動けなければ勝ちです。次の場合は<b>引き分け</b>です：同じ局面（駒の並びと手番）が3回現れたとき／取りも駒の前進（前へ進む手）もないまま、両者あわせて40手続いたとき。</p>
+            <p>相手の駒を全部取るか、相手の番に相手が動けなければ勝ちです。次の場合は<b>引き分け</b>です：同じ局面（駒の並びと手番）が3回現れたとき／取りも駒の前進（前へ進む手）もないまま、両者あわせて40手続いたとき。同じ局面が2回目になったときと、手数の上限が近いときは、案内で知らせます。</p>
             ${pic('stuck')}
             <h3>操作</h3>
-            <p>動かせる駒には金の点線の輪が付きます。駒を押すと選ばれ、進めるマスに印が出ます（赤い点は飛び越えて取る先）。そのマスを押すと動かします。<b>連続ジャンプは、着地のマスを1つずつ押してたどります</b>（取った駒はその場で消えます）。最後の着地のマスを押すと、1手が決まります。選んだ駒をもう一度押すと選びなおせます。直前の手は金の線で示し、取られた駒のマスには×が出ます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。CPU 戦では、黒と白のどちらを持つかを選べます。</p>
+            <p>動かせる駒には金の点線の輪が付きます。駒を押すと選ばれ、進めるマスに印が出ます（赤い点は飛び越えて取る先）。そのマスを押すと動かします。<b>連続ジャンプは、着地のマスを1つずつ押してたどります</b>（取った駒はその場で消えます）。最後の着地のマスを押すと、1手が決まります。選んだ駒をもう一度押すと選びなおせます（連続ジャンプの途中なら、今いる駒を押します）。直前の手は金の線で示し、取られた駒のマスには×が出ます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。連続ジャンプの途中では、矢印は選んだ駒を元に戻すだけです。電球は、おすすめの手を教えます。CPU 戦では、黒と白のどちらを持つかを選べます。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい・ふつう・つよい の3つ。やさしいはほとんど思いつきで動かします。ふつうは、少し先を見て指します。つよいは、深く先を読んで、わなを仕掛けたり、見抜いたりします。ふつうは、ときどき見落とします。</p>`;
     }
@@ -389,7 +401,7 @@ class UI {
         this.renderPlayers(view);
         this.renderStatus(view);
         this.renderBoard(view);
-        $('#undo').disabled = !view.canUndo;
+        this.renderUndo(view);
         // ヒントと「一手戻す」はローカル対戦だけ
         $('#undo').hidden = Boolean(this.controller.isOnline);
         $('#hint').hidden = Boolean(this.controller.isOnline) || view.over;
@@ -403,6 +415,18 @@ class UI {
                 this.showResult();
             }, RESULT_DELAY_MS);
         }
+    }
+
+    // 「待った」が押せるか（連続ジャンプの途中は、選んだ駒を戻すのに使える）
+    renderUndo(view) {
+        $('#undo').disabled = !view.canUndo && !this.midJump();
+    }
+
+    // 駒の選択が変わったときの描き直し
+    renderSelection(view) {
+        this.renderBoard(view);
+        this.renderStatus(view);
+        this.renderUndo(view);
     }
 
     // 席の呼び名（CPU 戦は「あなた」「CPU」、2人で遊ぶときは「プレイヤー1」「プレイヤー2」）
@@ -435,6 +459,9 @@ class UI {
             if (mine && view.moves.some(m => m.capture > 0)) text += `（${view.moves[0].capture}個取る手を指します）`;
             if (mine && this.path.length > 1) text = '続けて飛ぶマスを選びます';
             else if (mine && this.path.length) text += '（進むマスを選びます）';
+            // 引き分けが近いときは、下の行で知らせる
+            const notice = drawNotice(view);
+            if (notice) text += `\n${notice}`;
         }
         $('#status').textContent = text;
     }

@@ -7,12 +7,15 @@
  * 終わり：相手の駒がない・動けない（勝ち）／同じ局面が3回・取りも駒の前進もない手が 40 手続く（引き分け）
  */
 
-import { FIRST, SIDE_NAME, QUIET_LIMIT, REPEAT_LIMIT, CELLS, sideOfSeat, sideOfPiece, isKing, otherSide, startBoard, legalMoves, findMove, boardAfter, countPieces, coordName, rowOf, positionKey } from './rules.js';
+import { FIRST, SIDE_NAME, QUIET_LIMIT, REPEAT_LIMIT, CELLS, sideOfSeat, sideOfPiece, isKing, otherSide, startBoard, legalMoves, findMove, recordedCapture, boardAfter, countPieces, coordName, rowOf, positionKey } from './rules.js';
 import { withClock } from './clock-kit.js';
 
 export const PLAYERS = 2;
 const MAX_LOGS = 500;
 const MAX_EVENTS = 150;
+
+// 記録を再生している間だけ true（Game.replay）
+let replaying = false;
 
 export const COMMAND_FIELDS = { move: ['path'] };
 
@@ -78,7 +81,8 @@ class Game {
         if (!Array.isArray(path) || path.length < 2 || path.length > 20 || !path.every(v => Number.isInteger(v) && v >= 0 && v < CELLS)) return this.fail('マスが正しくありません');
         const side = this.seatSide(playerId);
         if (sideOfPiece(this.board[path[0]]) !== side) return this.fail('そこにあなたの駒はありません');
-        const move = findMove(this.board, side, path);
+        // 前の版の決まり（取った駒が手の終わりまで残る）で指した取りは、今は最多でないことがある。記録の再生では、そのまま通す
+        const move = findMove(this.board, side, path) ?? (replaying ? recordedCapture(this.board, side, path) : null);
         if (!move) {
             const mustCapture = legalMoves(this.board, side).some(m => m.capture > 0);
             return this.fail(mustCapture ? '取れるときは、いちばん多く取れる手を指さなければなりません' : 'そこへは動かせません');
@@ -166,4 +170,14 @@ class Game {
 export { FIRST };
 
 // 持ち時間（options.clock。clock-kit.js）。時間切れは、手番の側の負け
-export default withClock(Game);
+export default class DamaGame extends withClock(Game) {
+    // 続きから・待った・オンラインの部屋の読み込みで使う。前の版の記録も同じ局面に戻し、これから指す手は今の決まりで判定する
+    static replay(players, options, commands) {
+        replaying = true;
+        try {
+            return super.replay(players, options, commands);
+        } finally {
+            replaying = false;
+        }
+    }
+}

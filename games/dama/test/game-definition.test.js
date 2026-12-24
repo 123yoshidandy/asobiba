@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import definition from '../server/src/game-definition.js';
 import { createGameView } from '../public/js/game-view.js';
 import { createRandom } from '../public/js/random.js';
-import { snapshot } from './helpers.js';
+import { snapshot, OLD_RECORD } from './helpers.js';
 
 const ctxFor = (game, seat, command) => {
     const ctx = { game, seat, message: { command }, rejected: null, ignored: false };
@@ -27,6 +27,14 @@ describe('オンライン対戦のゲームの定義', () => {
         expect(game.commands).toHaveLength(2);
         const saved = JSON.parse(JSON.stringify(definition.persist(game)));
         expect(snapshot(definition.restore(saved))).toBe(snapshot(game));
+    });
+
+    it('前の版で始めた部屋も読み込めて、続きを指せる', () => {
+        const game = definition.restore({ ...definition.persist(create()), commands: OLD_RECORD });
+        const ctx = ctxFor(game, 0, { type: 'move', path: definition.view(game, 0).moves[0].path });
+        definition.actions.command(ctx);
+        expect(ctx.rejected).toBe(null);
+        expect(snapshot(definition.restore(JSON.parse(JSON.stringify(definition.persist(game)))))).toBe(snapshot(game));
     });
 
     it('通らない操作と知らない種類は断り、状態を変えない', () => {

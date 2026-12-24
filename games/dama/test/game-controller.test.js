@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import LocalGameController from '../public/js/game-controller.js';
 import { FIRST } from '../public/js/rules.js';
+import { OLD_RECORD } from './helpers.js';
 
 afterEach(() => vi.useRealTimers());
 
@@ -131,6 +132,15 @@ describe('2人で1台を使う対戦', () => {
         expect(controller.game.commands).toHaveLength(2);
         expect(JSON.stringify(controller.game.board)).toBe(board1);
         expect(controller.game.current).toBe(0);
+        controller.stop();
+    });
+
+    it('前の版の遊びかけを開いて、続きと待ったができる', () => {
+        const controller = new LocalGameController({ ...twoPlayers(), commands: OLD_RECORD });
+        expect(controller.game.ply).toBe(OLD_RECORD.length);
+        expect(controller.send(first(controller))).toBe(true);
+        expect(controller.undo()).toBe(true);
+        expect(controller.game.commands).toHaveLength(OLD_RECORD.length);
         controller.stop();
     });
 

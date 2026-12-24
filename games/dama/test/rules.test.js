@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { startBoard, legalMoves, capturesFrom, stepsFrom, findMove, boardAfter, boardAtStep, countPieces, coordName, positionKey, sideOfPiece, isKing, FIRST, SECOND } from '../public/js/rules.js';
+import { startBoard, legalMoves, capturesFrom, stepsFrom, findMove, recordedCapture, boardAfter, boardAtStep, countPieces, coordName, positionKey, sideOfPiece, isKing, FIRST, SECOND } from '../public/js/rules.js';
+import { createRandom } from '../public/js/random.js';
 import { boardOf, sq, pathOf } from './helpers.js';
 
 const routes = (moves) => moves.map(m => m.path.join('-')).sort();
@@ -97,19 +98,19 @@ describe('駒の取り', () => {
     });
 
     it('連続ジャンプで後ろへは戻れない（横へ飛んだあとも、前と左右だけ）', () => {
-        // (3,1) に着いたあと、後ろ（下）の (4,1)... は取った駒で、下には飛べない。下に別の白がいても飛べない
+        // (3,1)・(3,3) に着いたあと、下に別の白がいても、後ろ（下）へは飛べない
         const board = boardOf([[5, 1]], [[4, 1], [3, 2], [4, 3], [5, 3]]);
         const moves = capturesFrom(board, sq([5, 1]));
         expect(moves.every(m => m.over.length === 2)).toBe(true);
         expect(moves.flatMap(m => m.over)).not.toContain(sq([4, 3]));
     });
 
-    it('同じ駒を2度は飛べない。取った駒は手が終わるまで盤に残る（邪魔になる）', () => {
-        // 黒 (3,3)：左の白 (3,2) を飛んで (3,1)、前の白 (2,1) を飛んで (1,1)、右の白 (1,2) を飛んで (1,3)。(3,2) は盤に残るが、もう飛ばない
+    it('左・前・右と、向きを変えて続けて取れる。横へ飛んだあと、逆の横へは戻れない', () => {
+        // 黒 (3,3)：左の白 (3,2) を飛んで (3,1)、前の白 (2,1) を飛んで (1,1)、右の白 (1,2) を飛んで (1,3)
         const board = boardOf([[3, 3]], [[3, 2], [2, 1], [1, 2]]);
         const [m] = capturesFrom(board, sq([3, 3]));
         expect(m.capture).toBe(3);
-        // 取った駒が盤に残るので、その上へは飛べない：左の2つ並びを飛んだあと、戻って右へ飛べるマスがふさがれる
+        // 左か右のどちらか1個だけ。飛んだあとの真後ろは空いたばかりで、駒は隣しか飛べない
         const blocked = capturesFrom(boardOf([[3, 3]], [[3, 2], [3, 4]]), sq([3, 3]));
         expect(routes(blocked)).toEqual([routeOf([3, 3], [3, 1]), routeOf([3, 3], [3, 5])]);
     });
@@ -166,11 +167,20 @@ describe('王（スルタン）', () => {
         expect(moves[0].capture).toBe(2);
     });
 
-    it('取った駒は手が終わるまで残る：同じ駒を2度は飛べず、その先へも進めない', () => {
-        const board = boardOf([], [[3, 3], [1, 3]], [[3, 1]], []);
-        // (3,3) を飛んで (3,4) へ。そこから戻って (3,3) をもう一度は飛べない
-        const moves = capturesFrom(board, sq([3, 1]));
-        expect(moves.every(m => new Set(m.over).size === m.over.length)).toBe(true);
+    it('取った駒はすぐ取り除く：空いたマスを通って、同じ手の中で別の駒を取れる', () => {
+        // 王 (4,1)：右 (4,2)・上 (3,4)・左 (2,3) と取り、はじめに取った (4,2) のあとを通って、下の (5,2) を取る
+        const board = boardOf([], [[4, 2], [3, 4], [2, 3], [5, 2]], [[4, 1]]);
+        const moves = legalMoves(board, FIRST);
+        expect(routes(moves)).toEqual([[6, 2], [7, 2]].map(end => routeOf([4, 1], [4, 4], [2, 4], [2, 2], end)).sort());
+        expect(moves[0].over).toEqual([sq([4, 2]), sq([3, 4]), sq([2, 3]), sq([5, 2])]);
+    });
+
+    it('続けて取るとき、直前に飛んだ向きの真後ろへは折り返せない。同じ向きには続けて飛べる', () => {
+        // 王 (3,2) が右の (3,4) を取ったあと、真後ろ（左）の (3,1) の白は取れない
+        const back = boardOf([], [[3, 4], [3, 1]], [[3, 2]], []);
+        expect(legalMoves(back, FIRST).every(m => m.capture === 1)).toBe(true);
+        const on = boardOf([], [[3, 3], [3, 5]], [[3, 1]], []);
+        expect(routes(legalMoves(on, FIRST))).toEqual([routeOf([3, 1], [3, 4], [3, 6]), routeOf([3, 1], [3, 4], [3, 7])]);
     });
 
     it('相手の王も取れる。王は、成っても王のまま（成る手ではない）', () => {
@@ -186,6 +196,68 @@ describe('王（スルタン）', () => {
         expect(m.path).toEqual(pathOf([2, 3], [0, 3], [0, 5]));
         expect(m.promote).toBe(true);
         expect(boardAfter(board, m).board[sq([0, 5])]).toBe(3);
+    });
+});
+
+describe('素朴な作り方との突き合わせ', () => {
+    // 1つ飛ぶごとに盤を丸ごと写して、取った駒を消す
+    const naive = (board, side) => {
+        const list = [];
+        const forward = side === FIRST ? -8 : 8;
+        const go = (now, at, king, last, path, over) => {
+            let jumped = false;
+            for (const step of [-8, 8, -1, 1]) {
+                if (king ? step === -last : step === -forward) continue;
+                const line = [];
+                for (let p = at + step; p >= 0 && p < 64 && (Math.abs(step) === 8 || (p >> 3) === (at >> 3)); p += step) line.push(p);
+                const hit = line.findIndex(p => now[p]);
+                if (hit < 0 || (!king && hit > 0) || sideOfPiece(now[line[hit]]) === side) continue;
+                for (const land of line.slice(hit + 1, king ? undefined : hit + 2)) {
+                    if (now[land]) break;
+                    jumped = true;
+                    go(now.map((v, i) => (i === line[hit] ? 0 : v)), land, king, step, [...path, land], [...over, line[hit]]);
+                }
+            }
+            if (!jumped && over.length) list.push(`${path.join('-')}|${over.join('-')}`);
+        };
+        board.forEach((v, i) => {
+            if (sideOfPiece(v) === side) go(board.map((x, j) => (j === i ? 0 : x)), i, isKing(v), 0, [i], []);
+        });
+        return list.sort();
+    };
+
+    it('ランダムな盤（王の多い盤も）で、取りの手が一致し、path が同じ手は1つしかない', () => {
+        const random = createRandom(31);
+        const int = (n) => Math.floor(random() * n);
+        let long = 0;
+        for (let n = 0; n < 400; n++) {
+            const board = Array(64).fill(0);
+            for (let i = 0; i < 6 + int(20); i++) board[int(64)] = 1 + int(2) + (random() < (n % 2 ? 0.6 : 0.15) ? 2 : 0);
+            for (const side of [FIRST, SECOND]) {
+                const moves = board.flatMap((v, i) => (sideOfPiece(v) === side ? capturesFrom(board, i) : []));
+                expect(moves.map(m => `${m.path.join('-')}|${m.over.join('-')}`).sort()).toEqual(naive(board, side));
+                expect(new Set(routes(moves)).size).toBe(moves.length);
+                moves.forEach(m => expect(recordedCapture(board, side, m.path)).toEqual(m));
+                if (moves.some(m => m.capture > 2)) long++;
+            }
+        }
+        expect(long).toBeGreaterThan(20);
+    });
+});
+
+describe('前の版の取りの記録', () => {
+    it('今は最多でない取り・途中で止まった取りも、path から組み立てられる。飛べない並びは null', () => {
+        const board = boardOf([], [[4, 2], [3, 4], [2, 3], [5, 2]], [[4, 1]]);
+        const old = pathOf([4, 1], [4, 4], [2, 4], [2, 2]);
+        expect(findMove(board, FIRST, old)).toBeNull();
+        expect(recordedCapture(board, FIRST, old)).toMatchObject({ capture: 3, over: [sq([4, 2]), sq([3, 4]), sq([2, 3])] });
+        const bad = [pathOf([4, 1], [4, 0]), pathOf([4, 1], [3, 2]), pathOf([4, 1], [4, 1]), pathOf([4, 1], [4, 2]), pathOf([4, 1], [4, 4], [4, 0]), pathOf([0, 0], [0, 2]), pathOf([4, 1])];
+        bad.forEach(path => expect(recordedCapture(board, FIRST, path), path.join('-')).toBeNull());
+        expect(recordedCapture(board, SECOND, old)).toBeNull();
+        // 王でない駒は、隣だけ・後ろへは飛べない
+        const men = boardOf([[4, 3]], [[5, 3], [4, 5]]);
+        expect(recordedCapture(men, FIRST, pathOf([4, 3], [6, 3]))).toBeNull();
+        expect(recordedCapture(men, FIRST, pathOf([4, 3], [4, 6]))).toBeNull();
     });
 });
 
@@ -211,6 +283,14 @@ describe('盤の更新', () => {
         expect(mid[sq([3, 2])]).toBe(2);
         expect(boardAtStep(board, path, 1)).toEqual(board);
         expect(boardAtStep(board, path, 4)).toEqual(boardAfter(board, capturesFrom(board, sq([5, 1]))[0]).board);
+    });
+
+    it('boardAtStep：王が、取った駒のあとを通る手でも、途中の盤がそのまま次に飛べる盤になる', () => {
+        const board = boardOf([], [[4, 2], [3, 4], [2, 3], [5, 2]], [[4, 1]]);
+        const [m] = legalMoves(board, FIRST);
+        const mid = boardAtStep(board, m.path, 4);
+        expect([mid[sq([4, 2])], mid[sq([2, 2])], mid[sq([5, 2])]]).toEqual([0, 3, 2]);
+        expect(boardAtStep(board, m.path, 5)).toEqual(boardAfter(board, m).board);
     });
 
     it('局面の見分けは、並びと手番で決まる', () => {
