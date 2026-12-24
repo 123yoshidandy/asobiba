@@ -28,6 +28,10 @@ export const sideOf = (p) => p >> 4;
 export const typeOf = (p) => p & 15;
 export const unpromote = (t) => (t > PROMOTE ? t - PROMOTE : t);
 export const canPromoteType = (t) => t <= HI && t !== KI;
+// 京都将棋の表と裏（指すたびに裏返る。王は裏返らない）：歩⇔飛、香⇔と、桂⇔金、銀⇔角
+export const KYOTO_FLIP = [0, HI, TO, KI, KA, KE, GI, FU, OU, KY];
+// 持ち駒にするときの種類（組のうち、番号の小さい方）。打つときは、どちらの面でも打てる
+export const KYOTO_BASE = [0, FU, KY, KE, GI, KE, GI, FU, OU, KY];
 
 export const rowOf = (sq) => Math.floor(sq / SIZE);
 export const colOf = (sq) => sq % SIZE;
@@ -193,6 +197,7 @@ export class Position {
         this.checkWins = false;   // 「王手で勝ち」の遊び方（王手が勝ちなので、打ち歩詰めの禁じ手はない）
         this.noHand = false;      // 「持ち駒なし」の遊び方（取った駒は使えない）
         this.annan = false;       // 安南将棋（真後ろの味方の動きになる）
+        this.kyoto = false;       // 京都将棋（指すたびに裏返る。成り・二歩・打ち歩詰め・行き所の決まりはない）
         this.useSize(SIZE);
     }
 
@@ -210,6 +215,13 @@ export class Position {
 
     static initial() {
         return Position.fromSfen('lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b -');
+    }
+
+    // 京都将棋の最初の局面（5×5。先手は左から と・銀・玉・金・歩。後手は点対称）
+    static kyoto() {
+        const pos = Position.fromSfen('pgks+p/5/5/5/+PSKGP b -');
+        pos.kyoto = true;
+        return pos;
     }
 
     // 安南将棋の最初の局面。2筋と8筋の歩が1つ前に出る（通常の配置だと、初手から飛車の動きの歩が走れるため）
@@ -344,6 +356,7 @@ export class Position {
         pos.checkWins = this.checkWins;
         pos.noHand = this.noHand;
         pos.annan = this.annan;
+        pos.kyoto = this.kyoto;
         pos.useSize(this.size);
         return pos;
     }
@@ -384,15 +397,15 @@ export class Position {
         const to = (m >> 7) & 127;
         if (from > DROP_BASE) {
             const type = from - DROP_BASE;
-            this.addHand(us, type, -1);
+            this.addHand(us, this.kyoto ? KYOTO_BASE[type] : type, -1);
             this.setPiece(to, pieceOf(us, type));
             this.caps.push(0);
         } else {
             const p = this.board[from];
             const cap = this.board[to];
-            if (cap && !this.noHand) this.addHand(us, unpromote(typeOf(cap)), 1);
+            if (cap && !this.noHand) this.addHand(us, this.handType(cap), 1);
             this.setPiece(from, 0);
-            this.setPiece(to, m & PROMOTE_FLAG ? p + PROMOTE : p);
+            this.setPiece(to, this.kyoto ? this.flipped(p) : m & PROMOTE_FLAG ? p + PROMOTE : p);
             this.caps.push(cap);
         }
         this.flipSide();
@@ -406,13 +419,23 @@ export class Position {
         const cap = this.caps.pop();
         if (from > DROP_BASE) {
             this.setPiece(to, 0);
-            this.addHand(us, from - DROP_BASE, 1);
+            this.addHand(us, this.kyoto ? KYOTO_BASE[from - DROP_BASE] : from - DROP_BASE, 1);
         } else {
             const p = this.board[to];
             this.setPiece(to, cap);
-            this.setPiece(from, m & PROMOTE_FLAG ? p - PROMOTE : p);
-            if (cap && !this.noHand) this.addHand(us, unpromote(typeOf(cap)), -1);
+            this.setPiece(from, this.kyoto ? this.flipped(p) : m & PROMOTE_FLAG ? p - PROMOTE : p);
+            if (cap && !this.noHand) this.addHand(us, this.handType(cap), -1);
         }
+    }
+
+    // 京都将棋の裏返し（2回で元に戻る）
+    flipped(p) {
+        return pieceOf(sideOf(p), KYOTO_FLIP[typeOf(p)]);
+    }
+
+    // 取った駒 p が、持ち駒になるときの種類
+    handType(p) {
+        return this.kyoto ? KYOTO_BASE[typeOf(p)] : unpromote(typeOf(p));
     }
 
     // ---- 利き ----
@@ -488,7 +511,7 @@ export class Position {
     // 行き所のない駒か。安南将棋では、その升での動き（後ろの味方の動き）でも動けないときだけ
     // from：動かす駒の元の升（打つ手は -1）
     stuck(side, type, from, to) {
-        if (!deadEnd(side, type, to, this.size)) return false;
+        if (this.kyoto || !deadEnd(side, type, to, this.size)) return false;
         return !this.annan || deadEnd(side, effectiveType(this.board, to, side, type, from), to, this.size);
     }
 
@@ -531,8 +554,9 @@ export class Position {
             if (!hand[type]) continue;
             for (let to = 0; to < 81; to++) {
                 if (b[to] || (this.size === FIVE && !FIVE_INSIDE[to]) || this.stuck(us, type, -1, to)) continue;
-                if (type === FU && pawnFiles & (1 << colOf(to))) continue;   // 二歩
+                if (type === FU && !this.kyoto && pawnFiles & (1 << colOf(to))) continue;   // 二歩
                 list.push((DROP_BASE + type) | (to << 7));
+                if (this.kyoto) list.push((DROP_BASE + KYOTO_FLIP[type]) | (to << 7));
             }
         }
         return list;
@@ -542,6 +566,11 @@ export class Position {
     pushMove(list, from, to, type, quietOnly) {
         const us = this.side;
         const m = from | (to << 7);
+        // 京都将棋は、指せば必ず裏返るので、成るかどうかの手はない
+        if (this.kyoto) {
+            if (!quietOnly) list.push(m);
+            return;
+        }
         if (canPromoteType(type) && (inZone(us, from, this.size) || inZone(us, to, this.size))) {
             list.push(m | PROMOTE_FLAG);
             if (!quietOnly && !this.stuck(us, type, from, to)) list.push(m);
@@ -556,7 +585,7 @@ export class Position {
     legalAfter(m) {
         const us = this.side ^ 1;
         if (this.attacked(this.kings[us], this.side)) return false;
-        if (!this.checkWins && (m & 127) === DROP_BASE + FU) {
+        if (!this.checkWins && !this.kyoto && (m & 127) === DROP_BASE + FU) {
             const to = (m >> 7) & 127;
             const ahead = us === SENTE ? to - SIZE : to + SIZE;
             // 安南将棋は、打った歩のその場の動きが王手になっているとき

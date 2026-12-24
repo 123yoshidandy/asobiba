@@ -14,6 +14,8 @@
  * - 千日手：同じ局面（盤・持ち駒・手番）が4回現れたら終わり。連続王手の千日手は、王手をかけ続けた側の負け
  * - 投了：どちらの席からでもできる
  * - 5×5（options.variant: 'five'）：玉・金・銀・角・飛・歩が1枚ずつ。敵陣は一番奥の1段。ほかは本将棋と同じ（駒落ち・ランダム配置はない）
+ * - 京都将棋（options.variant: 'kyoto'）：5×5。王のほかは指すたびに裏返る（歩⇔飛・香⇔と・桂⇔金・銀⇔角）。持ち駒はどちらの面でも打てる
+ *   成り・二歩・打ち歩詰め・行き所のない駒の決まりはない（駒落ち・ランダム配置もない）
  * - 持ち駒なし（options.noHand）：取った駒は使えない。千日手のほか、盤に玉だけになるか、100手の間に駒の取り・歩の前進・成りがなければ引き分け
  *
  * ルールと違う点・画面の都合で決めた点（README にも書く）
@@ -26,7 +28,7 @@
  * - 時刻は持たない。手番が始まった時刻（turnStartedAt）は、コントローラーとサーバーが外から入れる
  */
 
-import { Position, HANDICAPS, SENTE, makeMove, makeDrop, moveFrom, moveTo, isDrop, dropType, isPromote, typeOf, FU, OU } from './rules.js';
+import { Position, HANDICAPS, SENTE, makeMove, makeDrop, moveFrom, moveTo, isDrop, dropType, isPromote, typeOf, FU, OU, TO } from './rules.js';
 import { moveText, sideNames, sideMarks, squareName, PIECE_NAME } from './notation.js';
 import { MiniPosition, miniMoveText, MINI_REPETITION, CELLS } from './mini.js';
 import { normalizeClock, createClockSides, limitOf, spend } from './clock.js';
@@ -89,12 +91,12 @@ export default class Game {
         this.tried = [];            // この手番で反則になった手
         this.moveSides = [];        // 各手を指した側（衝立将棋の伏せた棋譜に使う）
         this.ownLogs = [];          // 衝立将棋：指した本人に見せる棋譜（盤の相手の駒に左右されない書き方）
-        // 盤（なければ本将棋の 9×9。'mini' は 3×4。mini.js。'five' は 5×5）
-        if (variant !== undefined && !['standard', 'mini', 'five'].includes(variant)) throw new Error('遊び方が正しくありません');
+        // 盤（なければ本将棋の 9×9。'mini' は 3×4。mini.js。'five' は 5×5。'kyoto' は京都将棋で、盤は 5×5）
+        if (variant !== undefined && !['standard', 'mini', 'five', 'kyoto'].includes(variant)) throw new Error('遊び方が正しくありません');
         this.variant = variant ?? 'standard';
-        if (this.variant === 'five') {
-            if ((handicap && handicap !== 'none') || layout === 'random' || this.fog) throw new Error('5×5の将棋では選べない設定です');
-            rest.variant = 'five';
+        if (this.variant === 'five' || this.variant === 'kyoto') {
+            if ((handicap && handicap !== 'none') || layout === 'random' || this.fog) throw new Error(`${this.variant === 'five' ? '5×5の将棋' : '京都将棋'}では選べない設定です`);
+            rest.variant = this.variant;
         }
         // 持ち駒なし（本将棋の盤だけ）
         this.noHand = noHand === true;
@@ -136,6 +138,7 @@ export default class Game {
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? names[this.sideOfSeat(id)]), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
         this.pos = this.variant === 'mini' ? new MiniPosition()
             : this.variant === 'five' ? Position.five()
+            : this.variant === 'kyoto' ? Position.kyoto()
             : this.annan ? Position.annan()
             : this.handicap ? Position.handicap(this.handicap, this.upper)
                 : this.layoutSeed !== null ? Position.random(this.layoutSeed) : Position.initial();
@@ -271,7 +274,7 @@ export default class Game {
             m = makeMove(from, to, command.promote === true);
         } else if (command.type === 'drop') {
             const { piece, to } = command;
-            if (!Number.isInteger(piece) || piece < 1 || piece > 7 || !isSquare(to, this.cells)) return this.fail('駒が正しくありません');
+            if (!Number.isInteger(piece) || piece < 1 || piece > (this.variant === 'kyoto' ? TO : 7) || !isSquare(to, this.cells)) return this.fail('駒が正しくありません');
             m = makeDrop(piece, to);
         } else {
             return this.fail('操作が正しくありません');
