@@ -25,7 +25,7 @@ export default {
     settings: {
         // ハンド数は、ロビーの選択肢と厳密に比べるので、文字列で持つ
         // knockout：勝ち残り戦の参加料が上がる間隔（'off'・'3'・'5'・'10'。'off' 以外は、ハンド数を使わない）
-        // holeCards：手札の枚数（'2'・'4'）。deck：山札（'full'・'short'）。設定のない前からの部屋は '2' と 'full'
+        // holeCards：手札の枚数（'2'・'4'。'3' はパイナップル：フロップのあと1枚捨てる）。deck：山札（'full'・'short'）。設定のない前からの部屋は '2' と 'full'
         defaults: () => ({ hands: '20', cpuLevel: 'normal', holeCards: '2', deck: 'full', knockout: 'off' }),
         validate: (patch, current) => {
             const next = { ...current, ...patch };
@@ -34,7 +34,7 @@ export default {
             // 知らない値や旧い id（hard など）は読み替える
             return {
                 hands: String(normalizeHands(next.hands)), cpuLevel: normalizeLevel(next.cpuLevel),
-                holeCards: next.holeCards === '4' ? '4' : '2', deck: next.deck === 'short' ? 'short' : 'full',
+                holeCards: ['3', '4'].includes(next.holeCards) ? next.holeCards : '2', deck: next.deck === 'short' ? 'short' : 'full',
                 knockout: KNOCKOUT_CHOICES.map(String).includes(String(next.knockout)) ? String(next.knockout) : 'off'
             };
         }
@@ -46,7 +46,7 @@ export default {
         {
             seed: Math.floor(random() * 2 ** 32), hands: normalizeHands(settings?.hands), cpuLevel: normalizeLevel(settings?.cpuLevel),
             turnMs: TURN_MS, readyMs: READY_MS, startAt: now,
-            holeCards: settings?.holeCards === '4' ? 4 : 2, shortDeck: settings?.deck === 'short', knockout: Number(settings?.knockout)
+            holeCards: ['3', '4'].includes(settings?.holeCards) ? Number(settings.holeCards) : 2, shortDeck: settings?.deck === 'short', knockout: Number(settings?.knockout)
         }
     ),
 

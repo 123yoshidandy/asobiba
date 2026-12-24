@@ -7,6 +7,7 @@
  * evaluate は2〜7枚（手札＋場）を受け取り、その中のいちばん強い5枚（5枚に満たなければある分）の役を返す
  *
  * 変わった遊び方（rules = { omaha, short }。どちらも別々に選べる）
+ * - pineapple：手札3枚を配り、フロップを見てから1枚捨てる（捨てたあとの役の作り方は、ふつうと同じ）
  * - omaha：手札4枚。手札からちょうど2枚と、場からちょうど3枚で役を作る（evaluateHand・bestHandCards）
  * - short：2〜5を除いた36枚。フラッシュがフルハウスより強く、A-6-7-8-9 もストレート
  *   短い山札の score には印（SHORT_FLAG）を付け、役の桁はフラッシュとフルハウスを入れ替えて持つ（大小の比較はそのまま使える）
@@ -270,7 +271,26 @@ function fourPercentile(hole) {
 }
 
 // 配られた手札（2枚か4枚）の強さの順位（0〜1）
-export const holePercentile = (hole) => (hole.length > 2 ? fourPercentile(hole) : startPercentile(hole[0], hole[1]));
+export const holePercentile = (hole) => {
+    if (hole.length > 3) return fourPercentile(hole);
+    // 3枚（1枚捨てる前）は、いちばん良い2枚の組
+    if (hole.length === 3) return Math.max(...combos(hole, 2).map(([a, b]) => startPercentile(a, b)));
+    return startPercentile(hole[0], hole[1]);
+};
+
+// 3枚から、フロップを見て残す2枚（役のいちばん強い組。同じなら配られた順で先の組）
+export function keepPair(hole, flop, rules = null) {
+    let best = null;
+    let bestScore = -1;
+    for (const pair of combos(hole, 2)) {
+        const score = evaluate([...pair, ...flop], rules);
+        if (score > bestScore) {
+            best = pair;
+            bestScore = score;
+        }
+    }
+    return best;
+}
 
 // ---- 勝つ確率の見積もり ----
 
@@ -286,6 +306,9 @@ export function estimateEquity({ hole, board, opponents, samples = 200, random, 
     const omaha = isOmaha(hole, rules);
     const myPairs = omaha ? combos(hole, 2) : null;
     const need = 5 - board.length;
+    // パイナップル：相手は3枚持って、フロップを見て1枚捨てる（自分も3枚なら同じように選ぶ）
+    const pineapple = !!rules?.pineapple;
+    const dealt = pineapple ? 3 : hole.length;
     let total = 0;
     const draw = (from) => {
         const j = from + Math.floor(random() * (pool.length - from));
@@ -300,7 +323,7 @@ export function estimateEquity({ hole, board, opponents, samples = 200, random, 
             let cards;
             for (let tries = 0; tries < 8; tries++) {
                 // 候補の手札を先頭に寄せて見る（合わなければ別の札を試す。最後は合わなくてもそのまま使う）
-                cards = hole.map((_, i) => draw(k + i));
+                cards = Array.from({ length: dealt }, (_, i) => draw(k + i));
                 if (top === null || top === undefined || top >= 1 || holePercentile(cards) >= 1 - top) break;
             }
             hands.push(cards);
@@ -310,7 +333,8 @@ export function estimateEquity({ hole, board, opponents, samples = 200, random, 
         for (let i = 0; i < need; i++) extra.push(draw(k++));
         const full = board.concat(extra);
         const triples = omaha ? combos(full, 3) : null;
-        const scoreOf = (cards, pairs) => (omaha ? bestOmaha(pairs, triples, rules).score : evaluate(cards.concat(full), rules));
+        const flop = full.slice(0, 3);
+        const scoreOf = (cards, pairs) => (omaha ? bestOmaha(pairs, triples, rules).score : evaluate((cards.length === 3 && pineapple ? keepPair(cards, flop, rules) : cards).concat(full), rules));
         const mine = scoreOf(hole, myPairs);
         let beaten = true;
         let tied = 1;

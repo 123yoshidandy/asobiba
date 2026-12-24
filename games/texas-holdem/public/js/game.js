@@ -23,6 +23,9 @@
  * - 時間切れ（timeout）は、そのとき操作していなかった人の席を記録する（CPU かどうかで再現がずれないように）。ベットなら、チェックできればチェック、なければフォールド
  * - 操作の時刻（at）はオンライン対戦のサーバーが付ける。ローカル対戦では null（時間切れなし）
  *
+ * パイナップル（options.holeCards が 3）：手札を3枚配り、フロップが開いたら、賭けの前に全員が1枚ずつ捨てる（phase 'discard'。同時に選ぶ。
+ * オールインの人も捨てる）。捨てた札は、記録（commands）のほかには残さず、だれのビューにもログにも出さない。時間切れは、フロップで強い2枚を残す
+ *
  * 勝ち残り戦（options.knockout：参加料が上がる間隔のハンド数。3・5・10。指定がなければ、ハンド数を決めた対戦）
  * - ハンド数の上限がなく、1人だけがチップを持つまで続ける（人が全員脱落したら、そこで終わる）
  * - ブラインドは決めた間隔で上がり、100/200 より先も上がり続ける
@@ -36,7 +39,7 @@
  */
 
 import { createSeed, createRandom, shuffle } from './random.js';
-import { deckFor, evaluateHand, bestHandCards, describeHand, categoryName } from './hand.js';
+import { deckFor, evaluateHand, bestHandCards, describeHand, categoryName, keepPair } from './hand.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
@@ -57,15 +60,15 @@ const MAX_LOGS = 400;
 const MAX_EVENTS = 160;
 // 操作の種類ごとに、記録する項目。at は、サーバーが受けた時刻（ローカル対戦では null）
 export const COMMAND_FIELDS = {
-    fold: ['at'], check: ['at'], call: ['at'], raise: ['amount', 'at'], allin: ['at'], ready: ['at'], timeout: ['seats', 'at']
+    fold: ['at'], check: ['at'], call: ['at'], raise: ['amount', 'at'], discard: ['card', 'at'], allin: ['at'], ready: ['at'], timeout: ['seats', 'at']
 };
 // 参加者が送れる操作（timeout は、時間が来たときに進行の側が足す）
-export const PLAYER_COMMANDS = ['fold', 'check', 'call', 'raise', 'allin', 'ready'];
+export const PLAYER_COMMANDS = ['fold', 'check', 'call', 'raise', 'allin', 'ready', 'discard'];
 
 // 遊び方の名前（ふつうは空）。画面と記録で使う
-export const variantText = ({ holeCards, shortDeck }) => [holeCards === 4 ? '手札4枚' : '', shortDeck ? '短い山札' : ''].filter(Boolean).join('・');
+export const variantText = ({ holeCards, shortDeck }) => [holeCards === 4 ? '手札4枚' : '', holeCards === 3 ? 'パイナップル' : '', shortDeck ? '短い山札' : ''].filter(Boolean).join('・');
 // options や view から、役の決まりを作る
-export const handRules = ({ holeCards, shortDeck }) => ({ omaha: holeCards === 4, short: !!shortDeck });
+export const handRules = ({ holeCards, shortDeck }) => ({ omaha: holeCards === 4, short: !!shortDeck, ...(holeCards === 3 ? { pineapple: true } : {}) });
 export const normalizeHands = (value) => (HANDS_CHOICES.includes(Number(value)) ? Number(value) : DEFAULT_HANDS);
 // knockout：勝ち残り戦の上がる間隔（なければ、ハンド数を決めた対戦）
 export const blindsFor = (handNo, knockout) => {
@@ -119,7 +122,7 @@ export default class Game {
         };
         if (options.cpuLevel !== undefined) this.options.cpuLevel = options.cpuLevel;
         // ふつうの遊び方の保存は、今までと同じ形にする
-        if (options.holeCards === 4) this.options.holeCards = 4;
+        if (options.holeCards === 4 || options.holeCards === 3) this.options.holeCards = options.holeCards;
         if (options.shortDeck === true) this.options.shortDeck = true;
         if (KNOCKOUT_CHOICES.includes(options.knockout)) this.options.knockout = options.knockout;
         this.rules = handRules(this.options);
@@ -184,6 +187,7 @@ export default class Game {
     actors() {
         if (this.phase === 'bet') return this.turn === null ? [] : [this.turn];
         if (this.phase === 'showdown') return this.players.filter(p => !p.out && !p.ready).map(p => p.id);
+        if (this.phase === 'discard') return this.players.filter(p => !p.folded && p.hole.length === 3).map(p => p.id);
         return [];
     }
 
@@ -221,7 +225,7 @@ export default class Game {
         if (command.type === 'raise' && !Number.isInteger(recorded.amount)) return this.fail('額が正しくありません');
         const before = this.clock;
         this.clock = recorded.at;
-        const handler = { fold: this.fold, check: this.check, call: this.call, raise: this.raise, allin: this.allin, ready: this.ready, timeout: this.timeout }[command.type];
+        const handler = { fold: this.fold, check: this.check, call: this.call, raise: this.raise, allin: this.allin, ready: this.ready, discard: this.discard, timeout: this.timeout }[command.type];
         if (!handler.call(this, playerId, recorded)) {
             this.clock = before;
             return false;
@@ -294,15 +298,50 @@ export default class Game {
         return true;
     }
 
+    // { type: 'discard', card }：パイナップルで、手札3枚から1枚を捨てる
+    discard(seat, { card }) {
+        if (this.phase !== 'discard') return this.fail('今は捨てられません');
+        const p = this.players[seat];
+        if (p.folded || p.hole.length !== 3) return this.fail('捨てる札はありません');
+        if (!p.hole.includes(card)) return this.fail('手札にない札です');
+        this.doDiscard(seat, card, false);
+        return true;
+    }
+
+    doDiscard(seat, card, timeout) {
+        const p = this.players[seat];
+        p.hole = p.hole.filter(c => c !== card);
+        this.log(`${p.name}：1枚捨てた${timeout ? '（時間切れ）' : ''}`);
+        // 全員が捨てたら、フロップの賭けを始める（どの札かは、出来事にも入れない）
+        let first = null;
+        const done = this.actors().length === 0;
+        if (done) {
+            this.phase = 'bet';
+            this.needAct = this.players.map(q => !q.folded && !q.allIn);
+            this.settleNeeds();
+            first = this.nextActor(this.dealer);
+            this.turn = first;
+            this.arm();
+        }
+        this.emit({ type: 'discard', seat, timeout });
+        if (done && first === null) this.endStreet(); // 全員オールイン：場を開ききる
+    }
+
     // { type: 'timeout', seats }：時間切れ。操作していなかった seats の代わりに動く
     timeout(_, { seats }) {
-        if (this.phase !== 'bet' && this.phase !== 'showdown') return this.fail('今は待っていません');
+        if (!['bet', 'showdown', 'discard'].includes(this.phase)) return this.fail('今は待っていません');
         if (!Array.isArray(seats) || seats.length === 0) return this.fail('操作を待っている人がいません');
         const waiting = this.actors();
         if (new Set(seats).size !== seats.length || seats.some(s => !waiting.includes(s))) return this.fail('操作を待っている人ではありません');
         if (this.phase === 'bet') {
             if (this.toCall(this.turn) > 0) this.doFold(this.turn, true);
             else this.doCheck(this.turn, true);
+        } else if (this.phase === 'discard') {
+            seats.forEach(seat => {
+                const { hole } = this.players[seat];
+                const kept = keepPair(hole, this.board.slice(0, 3), this.rules);
+                this.doDiscard(seat, hole.find(c => !kept.includes(c)), true);
+            });
         } else {
             seats.forEach(seat => { if (this.phase === 'showdown') this.markReady(seat, true); });
         }
@@ -456,6 +495,15 @@ export default class Game {
         this.street = next;
         this.board.push(...cards);
         this.log(`${STREET_NAMES[next]}：${cards.join(' ')}`);
+        if (next === 'flop' && this.options.holeCards === 3) {
+            // パイナップル：賭けの前に、残っている全員が1枚捨てる
+            this.phase = 'discard';
+            this.turn = null;
+            this.needAct = [];
+            this.arm();
+            this.emit({ type: 'street', street: next, cards: [...cards] });
+            return undefined;
+        }
         this.needAct = this.players.map(p => !p.folded && !p.allIn);
         this.settleNeeds();
         const first = this.nextActor(this.dealer);
@@ -614,7 +662,7 @@ export default class Game {
 
     // 時間切れの時刻を、今の操作の時刻（サーバーが受けた時刻）から決める
     arm() {
-        const ms = this.phase === 'bet' ? this.options.turnMs : this.phase === 'showdown' ? this.options.readyMs : null;
+        const ms = this.phase === 'bet' || this.phase === 'discard' ? this.options.turnMs : this.phase === 'showdown' ? this.options.readyMs : null;
         this.deadline = ms && this.clock !== null && this.clock !== undefined ? this.clock + ms : null;
     }
 
@@ -648,6 +696,7 @@ export default class Game {
             players: this.players.map(p => ({
                 id: p.id, name: p.name, isCPU: p.isCPU, chips: p.chips, bet: p.bet, total: p.total, folded: p.folded, allIn: p.allIn,
                 out: p.out, ready: p.ready, last: p.last ? { ...p.last } : null, won: p.won,
+                ...(this.options.holeCards === 3 ? { cards: p.hole.length } : {}), // 持っている枚数（中身は入れない）
                 inHand: !p.folded && !p.out, shown: p.shown ? [...p.shown] : null, voluntary: p.voluntary, aggressive: p.aggressive
             }))
         };

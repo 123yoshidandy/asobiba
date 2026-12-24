@@ -3,6 +3,8 @@
  * - 見るのは、自分の手札と、全員に見えるもの（場・賭け金・席ごとの動きの記録）だけ。ほかの人の手札はのぞかない
  * - ゲームの乱数は使わない。勝つ確率の見積もりと判断の揺れには、シードと手数と席から作った別の乱数を使う（記録の再現がずれないように）
  *
+ * パイナップルの捨て札：3通りの残し方の勝つ確率を比べる（やさしいは、場の役だけで選び、3割はでたらめ）
+ *
  * 強さ
  * - やさしい：手の強さ（勝つ確率を、相手の数で割った目安）だけで動く。強ければ上げ、まあまあなら合わせ、弱ければ降りる。ポットオッズも位置も見ない。3割ほどはでたらめに動く
  * - ふつう：勝つ確率と、合わせるのに必要な割合（ポットオッズ）を比べて、コール・フォールド・レイズを選ぶ。位置（あとに動く人が多いほど慎重）、
@@ -15,7 +17,7 @@
  * - ヒント：つよいと同じ考え方で、ブラフと罠だけを抜いた、いちばん堅い手（選んだ強さには左右されない）
  */
 
-import { estimateEquity, holePercentile, evaluateHand, describeHand } from './hand.js';
+import { estimateEquity, holePercentile, evaluateHand, describeHand, keepPair } from './hand.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
@@ -204,10 +206,29 @@ function decide(game, seat, profile, random) {
     return decideOdds(game, seat, profile, random);
 }
 
+// パイナップル：捨てる札を選ぶ。3通りとも同じ乱数の並びで試して比べる
+function decideDiscard(game, seat, profile) {
+    const { hole } = game.players[seat];
+    const n = game.players.filter(p => !p.folded && p.id !== seat).length;
+    const drop = (kept) => hole.find(card => !kept.includes(card));
+    if (profile.kind !== 'odds') {
+        const random = cpuRandom(game, seat, 5);
+        const card = profile.kind === 'random' || random() < profile.mistake ? hole[Math.floor(random() * 3)] : drop(keepPair(hole, game.board.slice(0, 3), game.rules));
+        return { command: { type: 'discard', card }, equity: null, note: '' };
+    }
+    let best = null;
+    for (const card of hole) {
+        const equity = estimateEquity({ hole: hole.filter(c => c !== card), board: game.board, opponents: n, samples: profile.samples * 2, random: cpuRandom(game, seat, 5), rules: game.rules });
+        if (!best || equity > best.equity) best = { command: { type: 'discard', card }, equity, note: `残すと勝つ確率 ${Math.round(equity * 100)}%` };
+    }
+    return best;
+}
+
 // 席が今打てる手を決める。操作を適用しない（求めるだけでは、状態を変えない）
 function choose(game, seat, profile) {
     if (game.isOver() || !game.actors().includes(seat)) return null;
     if (game.phase === 'showdown') return { command: { type: 'ready' }, equity: null, note: '' };
+    if (game.phase === 'discard') return decideDiscard(game, seat, profile);
     return decide(game, seat, profile, cpuRandom(game, seat));
 }
 
@@ -218,7 +239,7 @@ export function runCpuStep(game, seat, profile = PROFILES.normal, { at = null } 
     if (game.applyCommand(seat, { ...picked.command, at })) return true;
     // 万一断られても止まらないように、いちばん無難な手に切り替える
     const lim = game.phase === 'bet' ? game.limits(seat) : null;
-    const safe = lim ? giveUp(lim) : { type: 'ready' };
+    const safe = lim ? giveUp(lim) : game.phase === 'discard' ? { type: 'discard', card: game.players[seat].hole[0] } : { type: 'ready' };
     return game.applyCommand(seat, { ...safe, at });
 }
 
@@ -241,7 +262,8 @@ export function winChance(game, seat, samples = 300) {
 export function advise(game, seat) {
     const me = game.players[seat];
     if (!me || me.hole.length < 2 || me.folded || me.out) return null;
-    const handName = describeHand(evaluateHand(me.hole, game.board, game.rules));
+    const discarding = game.phase === 'discard' && me.hole.length === 3;
+    const handName = discarding ? '捨てる札を選ぶ' : describeHand(evaluateHand(me.hole, game.board, game.rules));
     const picked = choose(game, seat, PROFILES.hint);
-    return { handName, equity: winChance(game, seat), command: picked?.command ?? null, note: picked?.note ?? '' };
+    return { handName, equity: discarding ? picked?.equity ?? null : winChance(game, seat), command: picked?.command ?? null, note: picked?.note ?? '' };
 }
