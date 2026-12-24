@@ -34,6 +34,9 @@ const MODE_NOTES = {
     relax: '手数も時間も無制限。やめるまで遊べる'
 };
 
+const CONFIRM_GUARD_MS = 450; // 二度押しの確かめで、続けざまの2回目を受け付けない間
+const CONFIRM_MS = 4000; // 確かめの表示を戻すまで
+
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 const randomSeed = () => createSeed();
@@ -67,6 +70,7 @@ export default class UI {
         this.timerArmed = false; // 時間制限：最初の1手を打ったあと
         this.hinted = [];
         this.drag = null;
+        this.armed = null; // 2回押しの確かめを待っているボタン
 
         $('symbols').innerHTML = symbolsSvg();
         $('title-art').innerHTML = [0, 1, 2, 3, 4, 5].map(kind => tileHtml(kind)).join('');
@@ -149,6 +153,7 @@ export default class UI {
     }
 
     showGame() {
+        this.disarm();
         this.els.title.hidden = true;
         this.els.game.hidden = false;
         this.measure();
@@ -161,6 +166,7 @@ export default class UI {
     }
 
     refreshTitle() {
+        this.disarm();
         const { mode } = this.settings;
         this.els.modeSeg.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === mode)));
         this.els.modeNote.textContent = MODE_NOTES[mode];
@@ -185,6 +191,33 @@ export default class UI {
     }
 
     // ---- 始める ----
+
+    // 消すと失われる、途中の対局があるか（手を動かしていない対局は数えない）
+    hasUnfinished() {
+        const raw = this.freeSave();
+        return Boolean(raw && (raw.commands.length || raw.moved));
+    }
+
+    // needed のときは、2回押して run する（二度押しの勢いの2回目は無視する。キーボードは detail が 0 なので待たせない）
+    confirmTwice(button, event, needed, label, run) {
+        if (needed && this.armed?.button !== button) {
+            this.disarm();
+            this.armed = { button, html: button.innerHTML, guardUntil: performance.now() + CONFIRM_GUARD_MS, timer: setTimeout(() => this.disarm(), CONFIRM_MS) };
+            button.textContent = label;
+            return;
+        }
+        if (needed && event.detail > 0 && performance.now() < this.armed.guardUntil) return;
+        this.disarm();
+        run();
+    }
+
+    disarm() {
+        const armed = this.armed;
+        if (!armed) return;
+        clearTimeout(armed.timer);
+        armed.button.innerHTML = armed.html;
+        this.armed = null;
+    }
 
     // 終わらずにやめた（1手でも動かしていれば、回数に数える）
     abandonFreeSave() {
@@ -299,6 +332,8 @@ export default class UI {
                 this.inner(cell).animate([{ transform: 'scale(.5)', opacity: 0 }, { transform: 'scale(1.1)', opacity: 1, offset: 0.7 }, { transform: 'scale(1)', opacity: 1 }], { duration: 300, delay: (rowOf(cell) + colOf(cell)) * 28, easing: 'ease-out', fill: 'backwards' });
             });
         }
+        // 時間制限の続きは、開いた時点から時計を進める（止めたまま盤を眺めて考えられないように）
+        if (game.mode === 'time' && game.commands.length && !game.over) this.startTimer();
         this.persist();
     }
 
@@ -646,13 +681,25 @@ export default class UI {
         resultList.innerHTML = rows.map(([name, value]) => `<dt>${name}</dt><dd>${value}</dd>`).join('');
         resultBest.hidden = !best.best;
         resultBest.textContent = best.best ? (mode === 'relax' ? '最大連鎖を更新しました' : '最高点を更新しました') : '';
-        again.textContent = daily ? '新しいゲーム' : 'もう一度';
+        this.resultDaily = Boolean(daily);
+        again.textContent = !daily ? 'もう一度' : this.hasUnfinished() ? '続きから' : '新しいゲーム';
         if (!result.open) result.showModal();
+    }
+
+    // 結果の窓の主ボタン。今日の問題のあとで途中の対局があれば、捨てずに続きへ戻る
+    playAgain() {
+        if (!this.resultDaily || !this.hasUnfinished()) return this.startFree();
+        this.closeDialogs();
+        this.cancelResult?.();
+        this.stopTimer();
+        this.hideTiles();
+        this.resumeFree();
     }
 
     // ---- メニュー・知らせ ----
 
     openMenu() {
+        this.disarm();
         const s = this.session;
         const lines = [];
         if (this.game && s) {
@@ -708,7 +755,7 @@ export default class UI {
             music.play('select');
             this.refreshTitle();
         });
-        els.start.addEventListener('click', () => this.startFree());
+        els.start.addEventListener('click', event => this.confirmTwice(els.start, event, this.hasUnfinished(), 'やめて新しく？', () => this.startFree()));
         els.resume.addEventListener('click', () => this.resumeFree());
         els.daily.addEventListener('click', () => this.startDaily());
         $('home').addEventListener('click', () => (this.isOnline && this.onlineLeave ? this.onlineLeave() : this.showTitle()));
@@ -753,16 +800,21 @@ export default class UI {
 
         els.hint.addEventListener('click', () => this.showHint());
         els.menu.addEventListener('click', () => this.openMenu());
-        els.restart.addEventListener('click', () => this.restart());
-        els.newGame.addEventListener('click', () => {
+        els.restart.addEventListener('click', event => {
+            const losing = Boolean(this.session && !this.session.done && this.game?.commands.length);
+            this.confirmTwice(els.restart, event, losing, '最初からやり直す？', () => this.restart());
+        });
+        els.newGame.addEventListener('click', event => this.confirmTwice(els.newGame, event, this.hasUnfinished(), 'やめて新しく？', () => {
             if (this.session?.kind === 'daily') this.persist();
             this.startFree();
-        });
+        }));
         els.finishNow.addEventListener('click', () => {
             this.closeDialogs();
             this.play({ type: 'end' });
         });
-        els.again.addEventListener('click', () => this.startFree());
+        els.again.addEventListener('click', () => this.playAgain());
+        // 窓を閉じたら、2回押しの確かめを解く
+        document.querySelectorAll('dialog').forEach(dialog => dialog.addEventListener('close', () => this.disarm()));
         $('result-home').addEventListener('click', () => {
             this.closeDialogs();
             this.showTitle();
