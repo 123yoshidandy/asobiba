@@ -336,6 +336,7 @@ export default class UI {
                 if (seed === null) return this.toast(`ディール番号は 1〜${DEAL_MAX} の数字で入れてください`);
             }
         }
+        this.cancelResult?.(); // 上がった直後に始めても、前の結果の窓を出さない
         this.closeDialogs();
         this.paused = false;
         this.persist();
@@ -586,7 +587,8 @@ export default class UI {
         }
         this.clearHint();
         const list = destinations(game, p);
-        if (!list.length) return this.shake(topOf(game.piles[p]));
+        // 行き詰まりの窓を閉じたあとは、札を押すともう一度出す
+        if (!list.length) return !this.isOnline && isStuck(game) ? this.showStuck() : this.shake(topOf(game.piles[p]));
         if (list.length === 1) {
             this.play({ type: 'move', from: p, to: list[0] });
             return;
