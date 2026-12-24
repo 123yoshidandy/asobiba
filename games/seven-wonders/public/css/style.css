@@ -314,3 +314,6 @@ button.link { border: none; background: none; color: var(--muted); text-decorati
 /* 薄い文字を読めるようにする */
 .hand-card .free, .hand-card .or { color: #5f564a; }
 .res-G { text-shadow: 0 0 2px rgba(0, 0, 0, .8), 0 1px 1px rgba(0, 0, 0, .6); }
+
+/* 読み上げだけに使う欄 */
+.sr-only { position: fixed; left: 0; top: 0; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

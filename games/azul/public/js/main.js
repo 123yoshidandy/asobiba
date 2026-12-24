@@ -3,6 +3,7 @@
  * 画面はビューだけを見て描く。操作はコントローラーの send() に送る
  */
 
+import { say, follow, followLog, resetAnnounce } from './announce.js';
 import LocalGameController from './game-controller.js';
 import { portraitSizes } from './layout.js';
 import { canPlaceInLine, placeBlockReason, isLastRound, previewTake, wallColor, FLOOR_PENALTIES, FIRST, BONUS, COLOR_NAMES, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
@@ -90,6 +91,7 @@ function beginGame(controller) {
     app.cancelResult = null;
     if (app.controller !== controller) app.controller?.stop();
     app.selection = null;
+    resetAnnounce();
     app.preview = null;
     app.hint = null;
     app.view = null;
@@ -178,6 +180,8 @@ function update() {
     if (previous) markMove(previous, view, moved);
     app.view = view;
     render(view);
+    followLog(view.logs);
+    follow('turn', view.phase === 'offer' && view.current === view.viewer ? 'あなたの番です' : '', view.commandCount);
     if ($('#board-dialog').open) renderBoardDialog(app.boardSeat);
     if (moved) playMove(view.lastMove, before, view.viewer);
     if (previous) playSounds(previous, view, moved);
@@ -609,6 +613,7 @@ function showRoundToast(view) {
 }
 
 function showNote(title, text) {
+    say(`${title}。${text}`);
     const toast = $('#round-toast');
     toast.innerHTML = `<div class="toast-title">${escapeHtml(title)}</div><p class="toast-note">${escapeHtml(text)}</p>`;
     toast.hidden = false;

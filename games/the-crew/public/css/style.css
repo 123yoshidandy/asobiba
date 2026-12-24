@@ -678,3 +678,6 @@ body.landscape #right { display: flex; flex-direction: column; gap: 4px; min-hei
     .mission-label .attempt { display: block; font-size: 11px; }
     .mission-label .sep { display: none; }
 }
+
+/* 読み上げだけに使う欄 */
+.sr-only { position: fixed; left: 0; top: 0; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

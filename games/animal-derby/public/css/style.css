@@ -157,7 +157,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .space-no { height: 16px; font-size: 10px; line-height: 16px; color: var(--muted); white-space: nowrap; }
 .space.arrow { justify-content: center; border-bottom-color: transparent; background: none; color: var(--muted); }
 .space.goal { border-bottom-color: #fff; background: repeating-conic-gradient(rgba(255, 255, 255, .18) 0 25%, transparent 0 50%) 0 0 / 12px 12px; }
-.space.goal .space-no { font-size: 9px; color: #fff; }
+.space.goal .space-no { font-size: 11px; color: #fff; }
 .space.open { box-shadow: inset 0 0 0 2px var(--accent); cursor: pointer; }
 .space.picked { background: rgba(255, 205, 80, .35); }
 .trap { height: 16px; min-width: 20px; border-radius: 4px; background: #6fc7ff; color: #06283c; font-size: 11px; line-height: 16px; font-weight: 800; text-align: center; }

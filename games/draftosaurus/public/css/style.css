@@ -365,3 +365,6 @@ button.link { border: none; background: none; color: var(--muted); text-decorati
     .die-text b { font-size: 11.5px; }
     .die-badge .die-text b { white-space: normal; line-height: 1.15; }
 }
+
+/* 読み上げだけに使う欄 */
+.sr-only { position: fixed; left: 0; top: 0; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

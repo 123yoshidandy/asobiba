@@ -2,6 +2,7 @@
  * 起動と画面の切り替え（scene：title / game / decks / editor / best。オンラインの入口とロビーは共通の NetplayLobby が重ねて出す）
  */
 
+import { say } from './announce.js';
 import { DECKS, expandDeck } from './decks.js';
 import { resolveCardId } from './card-data.js';
 import { createDeckStore } from './deck-store.js';
@@ -204,6 +205,7 @@ function setScene(next) {
 
 function toast(message) {
     const element = $('toast');
+    say(message);
     element.textContent = message;
     element.hidden = false;
     clearTimeout(toastTimer);

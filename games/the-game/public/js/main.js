@@ -3,6 +3,7 @@
  * 画面はビューだけを見て描く。操作はコントローラーの send() に送る（ローカル対戦とオンライン対戦で同じ形）
  */
 
+import { say, follow, followLog, resetAnnounce } from './announce.js';
 import LocalGameController from './game-controller.js';
 import { PILE_NAMES, MARK_NAMES, BACK_STEP, CARD_COUNT, LOWEST, HIGHEST, canPlayMore } from './game.js';
 import { CPU_HELP, LEVELS, LEVEL_NAMES, normalizeLevel } from './cpu.js';
@@ -101,6 +102,7 @@ function startGame(setup) {
 function beginGame(controller) {
     if (app.controller !== controller) app.controller?.stop();
     app.resultTimer?.();
+    resetAnnounce();
     app.resultTimer = null;
     app.view = null;
     app.selected = null;
@@ -125,8 +127,9 @@ const online = new NetplayLobby({
     settings: [{ key: 'level', label: 'CPU', options: LEVELS.map(value => ({ value, label: LEVEL_NAMES[value] })) }],
     onStart: (controller) => beginGame(controller),
     onUpdate: () => update(),
-    onError: () => {
+    onError: (message) => {
         music.play('error');
+        say(message);
         update();
     },
     onExit: () => {
@@ -169,6 +172,7 @@ function update() {
     if (view.result && (!previous || !previous.result)) onGameEnd(view, !!previous);
     app.view = view;
     if (app.scene === 'game') render(view);
+    followLog(view.logs);
 }
 
 // ローカル対戦（人1人と CPU）の結果を、ログインしている人の記録に送る。オンライン対戦はサーバーが記録する
@@ -267,6 +271,7 @@ function renderStatus(view) {
     } else text = `${escapeHtml(nameOf(view, view.current))}の番`;
     $('#status').innerHTML = text;
     $('#status').classList.toggle('mine', isMyTurn(view));
+    if (!app.note) follow('turn', view.result || isMyTurn(view) ? text : '');
 }
 
 function renderHand(view) {
@@ -314,6 +319,7 @@ function onPlayClick(event) {
         const jump = jumpFor(view.piles[pile], app.selected);
         if (jump === null) {
             app.note = blockedText(view.piles[pile], pile);
+            say(app.note);
             music.play('error');
             renderStatus(view);
             return;

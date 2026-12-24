@@ -3,6 +3,7 @@
  * ゲームの状態はコントローラーのビューだけを見て描く（オンライン対戦のコントローラーに差し替えられるように）
  */
 
+import { say, follow, followEvents, resetAnnounce } from './announce.js';
 import LocalGameController, { CPU_STEP_DELAY_MS } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
@@ -203,6 +204,7 @@ function beginGame(next) {
     document.querySelectorAll('dialog[open]').forEach(d => d.close());
     resultShown = false;
     pendingMotion = null;
+    resetAnnounce();
     controller = next;
     view = controller.getView();
     seenSeq = view.eventSeq;
@@ -327,6 +329,7 @@ function playUpdateSound(previous) {
 
 function onError(message) {
     music.play('error');
+    say(message);
     $('panel').querySelector('.feed')?.replaceChildren(Object.assign(document.createElement('span'), { className: 'error', textContent: message }));
 }
 
@@ -368,6 +371,8 @@ function renderStatus() {
     const last = view.phase !== 'end' && view.round ? endReason() : '';
     $('status').textContent = (view.round ? `R${view.round}・${phase}` : phase) + (last ? `　最後のラウンド（${last}）` : '');
     $('pool').innerHTML = `${chipIcon}${Math.max(0, view.pool)}`;
+    followEvents(view.events, e => describeEvent(e, view));
+    follow('turn', view.decision && view.phase !== 'end' ? `あなたの番です。${$('status').textContent}` : '', JSON.stringify([view.round, view.phase, view.decision]));
 }
 
 // ゲームが終わる条件を満たしていれば、その理由（このラウンドの終わりで終了）

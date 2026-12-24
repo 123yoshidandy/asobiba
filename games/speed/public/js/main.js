@@ -6,8 +6,9 @@
  * 操作：場札を押す → 出せる台札が1つならそこへ出す。2つなら場札を選んだ状態にして、台札を押して出す
  */
 
+import { say, follow, resetAnnounce } from './announce.js';
 import LocalGameController, { ReplayController } from './game-controller.js';
-import { fits, normalizeLevel, SLOTS } from './game.js';
+import { fits, normalizeLevel, SLOTS, cardLabel } from './game.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, backHtml } from './art.js';
 import * as storage from './storage.js';
@@ -130,6 +131,7 @@ function beginGame(controller) {
     app.view = null;
     app.lastEventId = null;
     app.resultShown = false;
+    resetAnnounce();
     clearTransient();
     showScene('game');
     update();
@@ -214,6 +216,7 @@ function update() {
     app.view = view;
     render(view, fresh);
     animate(fresh, view);
+    announceFresh(view, fresh);
     if (previous) playSounds(fresh, view);
     schedulePing(view);
 
@@ -236,6 +239,15 @@ function update() {
         app.queued = null;
         pressCard(slot);
     }
+}
+
+// 読み上げは、相手の手・めくり直し・手詰まりだけ（自分の手は読まない）
+function announceFresh(view, fresh) {
+    for (const event of fresh) {
+        if (event.type === 'play' && event.seat !== mySeat(view)) say(`相手が${cardLabel(event.card)}を出した`);
+        if (event.type === 'flip') say(`スピード！ 台札は${event.cards.map(cardLabel).join('と')}`);
+    }
+    follow('wait', view.phase === 'play' && view.stuck && view.flips > 0 ? 'どちらも出せません' : '');
 }
 
 const isLocal = () => !app.controller?.isOnline && !app.controller?.isReplay;
@@ -375,6 +387,7 @@ function hideBanner() {
 }
 
 function showToast(text) {
+    say(text);
     const toast = $('#toast');
     toast.textContent = text;
     toast.hidden = false;

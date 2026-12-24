@@ -367,7 +367,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .waits { margin-top: 6px; display: flex; align-items: center; gap: 3px; flex-wrap: wrap; font-size: 11px; color: var(--muted); }
 .waits .label { margin-right: 2px; }
 .waits .wait { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.1; }
-.waits .wait small { font-size: 9px; font-weight: 800; white-space: nowrap; }
+.waits .wait small { font-size: 11px; font-weight: 800; white-space: nowrap; }
 .waits .wait small:empty { display: none; }
 .waits .wait small.no-yaku { color: #ff9a8a; }
 .furiten { color: #fff; background: var(--red); border-radius: 5px; padding: 1px 5px; font-size: 11px; font-weight: 800; margin-left: 4px; }

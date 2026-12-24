@@ -126,7 +126,7 @@ b { font-weight: 800; }
 .cell { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; padding: 1px; border: 2px solid transparent; border-radius: 8px; color: #233047; background: #f6f1e4; cursor: pointer; }
 .cell .word { max-width: 100%; font-size: 13px; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
 .cell .badge { min-height: 13px; font-size: 11px; font-weight: 800; line-height: 13px; }
-.cell .miss { position: absolute; right: 1px; bottom: 0; font-size: 9px; font-weight: 800; color: #6b4a00; }
+.cell .miss { position: absolute; right: 1px; bottom: 0; font-size: 11px; font-weight: 800; color: #6b4a00; }
 .cell.key-G { background: #c5e8c4; border: 2px solid #2f7a4f; }
 .cell.key-K { color: #fff; background: #4a2430; border: 2px dashed #ff9a9a; }
 .cell.key-K .miss { color: #ffd166; }

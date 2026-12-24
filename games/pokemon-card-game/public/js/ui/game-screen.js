@@ -3,6 +3,7 @@
  * コントローラーは getView() と send(command) だけを持てばよい（CPU 対戦・オンライン対戦で共通）
  */
 
+import { say, follow, followLog, resetAnnounce } from '../announce.js';
 import { getCard } from '../card-data.js';
 import { cardFace, cardBack, pokemonTile } from './card-view.js';
 import { bindPress } from './press.js';
@@ -47,6 +48,7 @@ export default class GameScreen {
         this.lastTurnKey = null;
         this.animator.reset();
         this.closeDialogs();
+        resetAnnounce();
         this.render();
     }
 
@@ -75,6 +77,7 @@ export default class GameScreen {
         // 答えが断られたら、同じ選択をもう一度出せるようにする
         this.answeredPromptId = null;
         $('status').textContent = message;
+        say(message);
         $('status').classList.add('status-error');
         clearTimeout(this.errorTimer);
         this.errorTimer = setTimeout(() => this.render(), 1800);
@@ -417,6 +420,10 @@ export default class GameScreen {
         const log = $('log');
         log.innerHTML = view.log.slice(-40).map(text => `<li class="${text.startsWith('—') ? 'log-turn' : ''}">${escapeHtml(text)}</li>`).join('');
         log.scrollTop = log.scrollHeight;
+        // 読み上げ：増えた記録（相手の手も含む）・自分の番・状態の欄の案内
+        followLog(view.log);
+        follow('turn', view.phase === 'main' && view.current === view.viewerId ? 'あなたの番です' : '', view.turn);
+        follow('status', $('status').textContent);
 
         // 選択のダイアログ（場のポケモンを選ぶときは盤面を光らせ、ダイアログは出さない）
         const promptDone = $('prompt-done');

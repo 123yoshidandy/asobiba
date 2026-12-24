@@ -420,7 +420,7 @@ dialog h2:focus-visible { outline: none; }
 @media (max-height: 500px) { #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { width: 200px; } }
 
 /* 四方に伸ばす：軸の牌に印。上下の列は、本線の上と下の段に折り返して並べる */
-.board .tile.spinner::after { content: '軸'; position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); padding: 0 3px; border-radius: 5px; background: #0a1c24; color: var(--gold); font-size: 9px; font-weight: 800; line-height: 11px; }
+.board .tile.spinner::after { content: '軸'; position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); padding: 0 3px; border-radius: 5px; background: #0a1c24; color: var(--gold); font-size: 11px; font-weight: 800; line-height: 13px; }
 .main-line, .arm { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--gap); width: 100%; }
 .arm { row-gap: var(--gap); }
 .arm-name { color: var(--muted); font-size: 10px; font-weight: 800; white-space: nowrap; }

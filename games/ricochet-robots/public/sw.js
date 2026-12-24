@@ -4,7 +4,7 @@
 const CACHE = 'ricochet-robots-v1';
 const PRECACHE = [
     './', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'favicon.png', 'apple-touch-icon.png', 'icon-192.png',
-    'icon-512.png', 'icon-maskable-512.png', 'css/style.css', 'js/asobiba-logo.svg', 'js/board.js',
+    'icon-512.png', 'icon-maskable-512.png', 'css/style.css', 'js/announce.js', 'js/asobiba-logo.svg', 'js/board.js',
     'js/cpu-levels.js', 'js/cpu-player.js', 'js/game-controller.js', 'js/game-view.js', 'js/game.js',
     'js/help-pictures.js', 'js/help-tabs/help-tabs.js', 'js/main.js', 'js/motion/motion.js', 'js/music.js',
     'js/netplay/netplay-client.js', 'js/netplay/netplay-client.mjs', 'js/netplay/netplay-lobby.js',

@@ -91,7 +91,7 @@
     </main>
 
     <!-- 判断（東京を明け渡すか・翼・念力探査など） -->
-    <dialog id="decide-dialog" class="dialog sheet">
+    <dialog id="decide-dialog" aria-labelledby="decide-title" aria-describedby="decide-body" class="dialog sheet">
         <div class="dialog-body" tabindex="-1" autofocus>
             <div class="dialog-head"><h2 id="decide-title"></h2></div>
             <div id="decide-body" class="decide-body"></div>
@@ -99,7 +99,7 @@
     </dialog>
 
     <!-- カードやモンスターを詳しく見る -->
-    <dialog id="info-dialog" class="dialog">
+    <dialog id="info-dialog" aria-labelledby="info-title" class="dialog">
         <div class="dialog-body" tabindex="-1" autofocus>
             <div class="dialog-head"><h2 id="info-title"></h2><button class="icon-button close" aria-label="閉じる" data-close>
                 <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -123,7 +123,7 @@
         </div>
     </dialog>
 
-    <dialog id="result-dialog" class="dialog">
+    <dialog id="result-dialog" aria-labelledby="result-title" class="dialog">
         <div class="dialog-body" tabindex="-1" autofocus>
             <div class="dialog-head"><h2 id="result-title">結果</h2><button class="icon-button close" aria-label="盤面を見る" data-close>
                 <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -138,5 +138,6 @@
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
     <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+    <p id="announce" class="sr-only" role="status" aria-live="polite"></p>
 </body>
 </html>

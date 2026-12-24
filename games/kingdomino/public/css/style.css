@@ -668,3 +668,6 @@ body.landscape #mine { width: auto; margin-top: 0; }
 /* 押す範囲を、見た目を変えずに広げる */
 .my-score { position: relative; }
 .my-score::after { content: ''; position: absolute; inset: -5px 0; }
+
+/* 読み上げだけに使う欄 */
+.sr-only { position: fixed; left: 0; top: 0; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

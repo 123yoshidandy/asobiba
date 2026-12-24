@@ -3,6 +3,7 @@
  * 画面はビューだけを見て描く。操作はコントローラーの send() に送る
  */
 
+import { say, follow, followLog, resetAnnounce } from './announce.js';
 import LocalGameController from './game-controller.js';
 import { BASE_COLORS, COLOR_NAMES, MAX_CLUES, MAX_MISTAKES, MIN_PLAYERS, MAX_PLAYERS, RAINBOW, VARIANTS, VARIANT_NAMES, bitsToColors, bitsToRanks, clueText, touches } from './game.js';
 import * as storage from './storage.js';
@@ -125,6 +126,7 @@ function beginGame(controller) {
     app.cancelResult = null;
     if (app.controller !== controller) app.controller?.stop();
     app.view = null;
+    resetAnnounce();
     app.selection = null;
     app.armed = null;
     app.hint = null;
@@ -146,8 +148,9 @@ const online = new NetplayLobby({
     settings: [{ key: 'variant', label: 'ルール', options: VARIANTS.map(value => ({ value, label: VARIANT_NAMES[value] })) }],
     onStart: (controller) => beginGame(controller),
     onUpdate: () => update(),
-    onError: () => {
+    onError: (message) => {
         music.play('error');
+        say(message);
         update();
     },
     onExit: () => {
@@ -188,6 +191,9 @@ function update() {
     app.view = view;
     playSound(view, previous, moved);
     render(view);
+    followLog(view.logs);
+    follow('turn', myTurn(view) ? 'あなたの番です' : '', view.commandCount);
+    follow('end', view.phase === 'end' ? statusText(view) : '');
     if (moved?.type === 'clue') Motion.hold(CLUE_MS);
     if (moved && from) flyCard(moved, from);
     if (view.phase === 'end' && previous && previous.phase !== 'end') {
@@ -402,6 +408,8 @@ function renderActions(view) {
         if (moves.length) html = `<ul class="recent">${moves.map(line => `<li>${escapeHtml(line)}</li>`).join('')}</ul>`;
     }
     $('#actions').innerHTML = html;
+    // 押せない理由（ヒントがない・捨てられない）
+    follow('note', $('#actions .action-note')?.textContent ?? '');
     markHint(view);
 }
 

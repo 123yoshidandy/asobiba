@@ -132,7 +132,7 @@ dialog h2:focus-visible { outline: none; }
 .title-art { margin-bottom: 2px; border-radius: 10px; }
 .stages { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
 .stage-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 44px; padding: 0; border: none; border-radius: 9px; font-size: 15px; font-weight: 800; background: rgba(255, 255, 255, .13); cursor: pointer; }
-.stage-btn small { font-size: 9px; line-height: 1.2; color: var(--accent); }
+.stage-btn small { font-size: 11px; line-height: 1.2; color: var(--accent); }
 .stage-btn[aria-checked="true"] { color: #35260a; background: linear-gradient(#ffe0a0, var(--accent)); outline: 2px solid #fff; }
 .stage-btn[aria-checked="true"] small { color: #35260a; }
 .stage-btn:disabled { opacity: .45; cursor: default; }
