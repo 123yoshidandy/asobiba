@@ -68,6 +68,13 @@
             <!-- オンラインの残り時間と、全員の進み（solo-race-kit の RaceHud が中に作る） -->
             <div id="race-hud" class="race-hud"></div>
             <div id="board" class="board" aria-label="ピラミッドと山札"></div>
+            <div id="stuck-bar" class="stuck-bar" hidden>
+                <p id="stuck-text" role="status">動かせる手がありません</p>
+                <div class="stuck-buttons">
+                    <button type="button" id="stuck-undo" class="btn secondary">元に戻す</button>
+                    <button type="button" id="stuck-new" class="btn primary">新しいゲーム</button>
+                </div>
+            </div>
             <div class="actions">
                 <button type="button" id="undo" class="action" disabled><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>元に戻す</span></button>
                 <button type="button" id="hint" class="action"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg><span>ヒント</span></button>
@@ -117,12 +124,13 @@
             <h3>山札</h3>
             <p>取れる組がなければ、山札を1枚ずつめくります。めくった札は、一番上の1枚だけが、ピラミッドの札と組にできます。</p>
             <div data-pic="draw"></div>
-            <p>山札がなくなったら、めくった札を山札に戻して、めくり直せます。戻せる回数は、タイトルで<strong>1回・2回・3回・無制限</strong>から選べます（初めは2回）。回数を使い切って、取れる組もなくなると、行き詰まりです。</p>
+            <p>山札がなくなったら、めくった札を山札に戻して、めくり直せます。戻せる回数は、タイトルで<strong>1回・2回・3回・無制限</strong>から選べます（初めは2回）。回数を使い切って、取れる組もなくなると、行き詰まりです。無制限では、何周めくっても取れる組が出ないと分かると行き詰まりです。行き詰まりの間は、画面の下の「元に戻す」「新しいゲーム」で続けられます。</p>
             <h3>設定</h3>
             <p><strong>解ける配置だけ</strong>を入れると、上がれる手順があると確かめた配置だけを配ります（配置を選ぶのに少し時間がかかります）。切ると、上がれない配置も混ざります。</p>
             <p><strong>今日の問題</strong>は、日本時間の日付で決まる1日1つの配置で、だれが開いても同じです。必ず上がれます。</p>
             <p>記録は、上がるまでの<strong>手数</strong>（めくるも1手）と<strong>タイム</strong>です。最少・最短の記録は、ヒントを使わずに上がったときだけ更新します。</p>
             <p>「最初からやり直す」は、結果が付く前なら同じ1回の続きです（手を動かしていれば、途中でやめたときに負けに数えます）。上がったあとのやり直しは、記録にもサイトの成績にも入りません。</p>
+            <p>途中の対局が消える操作（新しく始める・最初からやり直す）は、手を動かしていれば、ボタンをもう一度押すと実行します。</p>
             <h3>操作</h3>
             <p>札を押すと選べます。続けて、合計が13になるもう1枚を押すと、2枚を取ります。K は押すだけで取れます。山札を押すと、1枚めくります。</p>
             <p><strong>元に戻す</strong>は何手でも戻せます。<strong>ヒント</strong>は、上がりまでの手順を探して、次の1手を光らせます。上がれなくなっていたら、何手戻せばよいかを伝えます。</p>

@@ -207,6 +207,19 @@ describe('操作の一覧と行き詰まり', () => {
     });
 });
 
+describe('めくり直しが無制限の行き詰まり', () => {
+    it('何周めくっても取れる組がなければ、行き詰まり', () => {
+        const dead = { redeals: 0, pyramid: 'S2 H3 D4', stock: 'C2', waste: 'C3' };
+        expect(isStuck(makeGame(dead))).toBe(true);
+        expect(isStuck(makeGame({ ...dead, redeals: 3 }))).toBe(false);
+    });
+
+    it('組になる札か K が、山札かめくった札にあれば、行き詰まりにしない', () => {
+        expect(isStuck(makeGame({ redeals: 0, pyramid: 'S2 H3 D4', stock: 'CJ C2' }))).toBe(false);
+        expect(isStuck(makeGame({ redeals: 0, pyramid: 'S2 H3 D4', waste: 'CK C2' }))).toBe(false);
+    });
+});
+
 describe('元に戻す', () => {
     it('最後の操作を除いた局面に戻る', () => {
         const game = createGame({ seed: 42 });
