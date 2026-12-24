@@ -22,6 +22,9 @@
  * - 側（side）：0 がふたり、1 が相手。current・result.winner・持ち時間・消える石は側で数え、操作（applyCommand・commands）は席で数える
  *   （協力でなければ、側と席は同じ）
  *
+ * - special（特別な手）：始まるときに1人1枚の札を配り（special.js）、1局に1度だけ使える。並びの勝ちはふつうと同じ
+ *   3人・協力・スワップ・重力とは組み合わせない
+ *
  * 3人（options.trio。ふつうは記録に入れない）
  * - 席は3つ。黒 → 白 → 赤 → 黒 … の順に置き、最初に5つ以上並べた人の勝ち。盤が埋まったら引き分け
  * - 次の人の勝ちを止められるのに止めなくても、何も起きない（反則ではない）
@@ -34,6 +37,7 @@
  *
  * 操作（applyCommand）
  * - move { sq }：手番の人が石を置く
+ * - card { card, … }：特別な手を使う（項目は special.js の applyCard）。それで番が終わる
  * - swap：スワップが有効で、黒の最初の1手の直後の、白の席の人だけが送れる
  * - resign：投了（手番でなくてもよい）
  *
@@ -45,6 +49,7 @@
 
 import { BLACK, WHITE, RED, EMPTY, HOLE, SIZES, COLOR_NAME, FIELDS, createBoard, winningLine, isFull, sqName, holeSquares, playableSquares } from './rules.js';
 import { createRandom } from './random.js';
+import { applyCard, dealCards, CARD_FROM, CARDS } from './special.js';
 import { normalizeClock, createClockSides, limitOf, spend } from './clock.js';
 
 export const PLAYERS = 2;
@@ -54,7 +59,7 @@ const COOP_CPU_SEAT = 2;
 const MAX_LOGS = 400;
 const MAX_EVENTS = 150;
 
-export const COMMAND_FIELDS = { move: ['sq'], swap: [], resign: [] };
+export const COMMAND_FIELDS = { move: ['sq'], card: ['card', 'sq', 'sq2', 'from', 'to'], swap: [], resign: [] };
 
 export const DEFAULT_OPTIONS = { size: 15 };
 
@@ -62,7 +67,8 @@ export const DEFAULT_OPTIONS = { size: 15 };
 export const VARIANTS = {
     standard: { label: 'ふつう', name: 'ふつう', desc: '石は置いたまま。5つ並べたら勝ち' },
     vanish: { label: '消える石', name: '消える石', desc: '自分の石は7つまで。8つ目で一番古い石が消える' },
-    misere: { label: '逆ルール', name: '逆ルール', desc: '5つ並べたら負け。盤が埋まったら引き分け（禁じ手はなし）' }
+    misere: { label: '逆ルール', name: '逆ルール', desc: '5つ並べたら負け。盤が埋まったら引き分け（禁じ手はなし）' },
+    special: { label: '特別な手', name: '特別な手', desc: '1人1枚の札を配る。1局に1度だけ使える' }
 };
 export const VANISH_LIMIT = 7;
 export const VANISH_MAX_MOVES = 200;
@@ -92,6 +98,15 @@ export function trioConflict({ coop, swap, variant, clock } = {}) {
     return null;
 }
 
+// 特別な手と一緒に使えない決まり（使えなければ理由、使えれば null）
+export function specialConflict({ coop, swap, field, trio } = {}) {
+    if (trio) return '3人では、特別な手は使えません（札は2人の決まりのため）';
+    if (coop) return 'ふたりで協力では、特別な手は使えません（札は1人1枚のため）';
+    if (swap) return '特別な手とスワップは一緒に選べません（色を入れ替えると、札の有利がかたよるため）';
+    if (field === 'gravity') return '重力の盤では、特別な手は使えません（石を取る・動かすと、石が宙に浮くため）';
+    return null;
+}
+
 // オプションを確かめてそろえる（変な値は断る）。持ち時間（clock）は、あるときだけ入れる
 export function normalizeOptions(options = {}) {
     const size = options.size ?? DEFAULT_OPTIONS.size;
@@ -108,7 +123,8 @@ export function normalizeOptions(options = {}) {
     const field = options.field ?? 'plain';
     if (!Object.hasOwn(FIELDS, field)) throw new Error('盤の形が正しくありません');
     if (field === 'gravity' && variant === 'vanish') throw new Error('重力と消える石は組み合わせられません');
-    const conflict = options.trio ? trioConflict({ coop: options.coop, swap: options.swap, variant, clock }) : null;
+    const conflict = (variant === 'special' ? specialConflict({ coop: options.coop, swap: options.swap, field, trio: options.trio }) : null)
+        ?? (options.trio ? trioConflict({ coop: options.coop, swap: options.swap, variant, clock }) : null);
     if (conflict) throw new Error(conflict);
     return { size, seed, black, ...(field !== 'plain' ? { field } : {}), ...(clock ? { clock } : {}), ...(variant !== 'standard' ? { variant } : {}), ...(options.swap ? { swap: true } : {}), ...(options.coop ? { coop: true } : {}), ...(options.trio ? { trio: true } : {}) };
 }
@@ -132,6 +148,9 @@ export default class Game {
         this.variant = variantOf(this.options);
         this.field = this.options.field ?? 'plain';         // 盤の形（FIELDS）
         if (this.field === 'holes') for (const sq of holeSquares(this.size, this.options.seed)) this.board[sq] = HOLE;
+        // 特別な手：席ごとの札と、使ったか
+        this.cards = this.variant === 'special' ? dealCards(this.options.seed) : null;
+        this.cardUsed = [false, false];
         this.swapped = false;                               // スワップで色を入れ替えたか
         this.swapAt = null;                                 // 入れ替えたときの手数（棋譜に出す）
         this.stones = Array.from({ length: this.trio ? TRIO_PLAYERS : PLAYERS }, () => []); // 席ごとに、盤にある石を置いた順に（消える石で使う）
@@ -189,6 +208,11 @@ export default class Game {
         return Boolean(this.options.swap) && this.phase === 'play' && this.moveNumber === 1 && !this.swapped;
     }
 
+    // その側が、いま札を使えるか（手番・手数の条件）
+    canUseCard(side = this.current) {
+        return Boolean(this.cards) && this.phase === 'play' && side === this.current && !this.cardUsed[side] && this.moveNumber >= CARD_FROM;
+    }
+
     actors() {
         return this.phase === 'play' ? [this.turnSeat()] : [];
     }
@@ -241,9 +265,9 @@ export default class Game {
         const count = this.commands.length;
         const ok = this.applyAction(playerId, command);
         if (ok && this.clock && this.commands.length > count) {
-            // フィッシャーの加算は、石を置いたときだけ
+            // フィッシャーの加算は、番を進めたときだけ
             this.commands.at(-1).ms = ms;
-            if (seat !== null) this.clock[seat] = spend(this.clockConfig, this.clock[seat], ms, { increment: command.type === 'move' }).side;
+            if (seat !== null) this.clock[seat] = spend(this.clockConfig, this.clock[seat], ms, { increment: command.type === 'move' || command.type === 'card' }).side;
         }
         return ok;
     }
@@ -268,6 +292,7 @@ export default class Game {
             this.commands.push({ playerId, command: { type: 'swap' } });
             return true;
         }
+        if (command.type === 'card') return this.useCard(playerId, command);
         const { sq } = command;
         if (!Number.isInteger(sq) || sq < 0 || sq >= this.size * this.size) return this.fail('点が正しくありません');
         if (this.board[sq] === HOLE) return this.fail('そこは穴です');
@@ -276,6 +301,29 @@ export default class Game {
         this.play(side, sq);
         if (this.coop && side === 0) this.teamMoves++;
         this.commands.push({ playerId, command: { type: 'move', sq } });
+        return true;
+    }
+
+    useCard(playerId, command) {
+        const side = this.sideOf(playerId);
+        if (!this.cards) return this.fail('この対局では、特別な手は使えません');
+        if (!this.canUseCard(side)) return this.fail(this.cardUsed[side] ? '特別な手は、もう使いました' : `特別な手は、${CARD_FROM + 1}手目から使えます`);
+        const card = this.cards[side];
+        if (command.card !== card) return this.fail('その札は持っていません');
+        const color = this.colorOf(side);
+        const done = applyCard(this.board, this.size, color, card, command, { wrap: this.field === 'torus' });
+        if (done.error) return this.fail(done.error);
+        this.board = done.board;
+        this.cardUsed[side] = true;
+        this.moveNumber++;
+        const sq = done.placed.at(-1);
+        this.lastMove = { seat: side, sq, card, placed: done.placed, removed: done.removed };
+        this.current = 1 - side;
+        this.log(`${this.moveNumber}. ${COLOR_NAME[color]}：${cardText(card, done.command, this.size)}`);
+        this.pushEvent({ type: 'move', seat: side, sq, card });
+        this.commands.push({ playerId, command: { type: 'card', card, ...done.command } });
+        // 四や五を作れるのは、最後に置いた石だけ
+        this.judge(side, sq);
         return true;
     }
 
@@ -311,6 +359,11 @@ export default class Game {
         this.current = this.trio ? (seat + 1) % TRIO_PLAYERS : 1 - seat;
         this.log(`${this.moveNumber}. ${COLOR_NAME[color]}：${sqName(sq, this.size)}${gone !== null ? `（${sqName(gone, this.size)} が消える）` : ''}`);
         this.pushEvent({ type: 'move', seat, sq });
+        this.judge(seat, sq);
+    }
+
+    // 置いたあとの盤で、勝ち・引き分けを決める（sq：最後に置いた点）
+    judge(seat, sq) {
         const line = winningLine(this.board, this.size, sq, { wrap: this.field === 'torus' });
         if (line && this.variant === 'misere') {
             this.end({ winner: 1 - seat, reason: 'misere', line });
@@ -384,6 +437,15 @@ export function resultText(game) {
     if (r.reason === 'timeout') return `${color}の勝ち（時間切れ）`;
     if (r.reason === 'misere') return `${color}の勝ち（相手が五連）`;
     return `${color}の勝ち（五連）`;
+}
+
+// 棋譜に出す、札の使い方（command：項目だけ）
+export function cardText(card, command, size) {
+    const at = (sq) => sqName(sq, size);
+    const body = card === 'double' ? `${at(command.sq)}・${at(command.sq2)}`
+        : card === 'shift' ? `${at(command.from)}→${at(command.to)}、${at(command.sq)}`
+            : `${at(command.from)}を取って${at(command.sq)}`;
+    return `${CARDS[card].name} ${body}`;
 }
 
 export { BLACK, WHITE };

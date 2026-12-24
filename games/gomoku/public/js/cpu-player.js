@@ -9,12 +9,14 @@
  * - つよい：長い VCF、6手先までの αβ 探索。相手に VCF が残る手を避ける
  * スワップ（view.swap）：後手のとき、黒の最初の1手が中央に近ければ（中央から盤の幅の1/5以内）色を入れ替える。先手のときは、中央を避けて斜めにずらした点から始める
  * 逆ルール（variant が misere）：読みは ai-misere.js（五連を作らず、置ける手の予備を多く残す）
+ * 特別な手（view.special）：札を使うかは ai-special.js で決め、使わなければふつうに打つ
  * 持ち時間があるときは、残りの時間から1手に使う時間を決め（clock.js の cpuBudget）、読みをその時間で打ち切る（時間切れにならない）
  */
 
 import { chooseMove, normalizeLevel } from './ai.js';
 import { chooseMisereMove } from './ai-misere.js';
 import { chooseTrioMove } from './ai-trio.js';
+import { chooseCard } from './ai-special.js';
 import { EMPTY, centerPoint } from './rules.js';
 import { createGameView } from './game-view.js';
 import { cpuBudget } from './clock.js';
@@ -81,6 +83,8 @@ export function decide(view, level = 'normal', { slip = true } = {}) {
         const choice = chooseMisereMove(view.board, view.size, view.toPlay, { level, maxMs, field: view.field });
         return choice ? { type: 'move', sq: choice.sq } : null;
     }
+    const card = chooseCard(view, normalizeLevel(level), { slip });
+    if (card) return card;
     // 消える石：置くと先に消える自分の石を除いた盤で読む（その点には置けないので、選んだらもとの盤で読み直す）
     const gone = view.vanishNext?.[view.current] ?? null;
     if (gone !== null) {

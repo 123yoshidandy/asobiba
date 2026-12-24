@@ -18,7 +18,7 @@
  * - CPU は考えた時間も自分の時計で使い、人の手番はそのあとから数える
  */
 
-import Game, { PLAYERS, TRIO_PLAYERS, COMMAND_FIELDS, CLOCK_PRESETS, VARIANTS, normalizeOptions, clockOption, trioConflict } from '../../public/js/game.js';
+import Game, { PLAYERS, TRIO_PLAYERS, COMMAND_FIELDS, CLOCK_PRESETS, VARIANTS, normalizeOptions, clockOption, trioConflict, specialConflict } from '../../public/js/game.js';
 import { SIZES, FIELDS } from '../../public/js/rules.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { GameError } from 'netplay-kit/server/room-service.js';
@@ -30,11 +30,19 @@ const DEFAULT_SIZE = '15';
 // 盤の形を確かめて足す。重力と消える石は組み合わせないので、あとから選んだ方を残す
 function withField(patch, current, settings) {
     let field = Object.hasOwn(FIELDS, patch?.field) ? patch.field : current?.field ?? 'plain';
-    if (field === 'gravity' && settings.variant === 'vanish') {
+    if (field === 'gravity' && (settings.variant === 'vanish' || (settings.variant === 'special' && !Object.hasOwn(patch ?? {}, 'variant')))) {
         if (Object.hasOwn(patch ?? {}, 'field')) settings.variant = 'standard';
         else field = 'plain';
     }
     return { ...settings, field };
+}
+
+// 特別な手と一緒に使えない決まりは、理由を出して断る（人数を3人にしたときは、withCount が特別な手を外す）
+function withSpecial(settings) {
+    if (settings.variant !== 'special') return settings;
+    const reason = specialConflict({ coop: settings.team === 'coop', swap: settings.swap === 'on', field: settings.field });
+    if (reason) throw new GameError(reason);
+    return settings;
 }
 
 // 人数（'2'・'3'。設定がない古い部屋は2人）。3人で使えない決まりは、選ぼうとしたら理由を出して断り、人数を3人にしたときは外す
@@ -46,7 +54,7 @@ function withCount(patch, current, settings) {
     });
     const reason = patch?.count === undefined ? chosen({ ...patch }) : null;
     if (reason) throw new GameError(reason);
-    return { ...settings, count, team: 'versus', swap: 'off', clock: 'none', variant: settings.variant === 'misere' ? 'standard' : settings.variant };
+    return { ...settings, count, team: 'versus', swap: 'off', clock: 'none', variant: ['misere', 'special'].includes(settings.variant) ? 'standard' : settings.variant };
 }
 
 // ロビーで決める盤の大きさ（文字で持つ。'15'・'10'）と持ち時間（CLOCK_PRESETS の名前。既定はなし）と遊び方（VARIANTS の名前。既定はふつう）
@@ -55,14 +63,14 @@ const level = levelSettings(normalizeLevel, {
     base: {
         // team（versus・coop）と、協力の先手 first（random・team・cpu。対戦では使わない）
         defaults: () => ({ size: DEFAULT_SIZE, clock: 'none', variant: 'standard', swap: 'off', field: 'plain', team: 'versus', first: 'random', count: '2' }),
-        validate: (patch, current) => withCount(patch, current, withField(patch, current, {
+        validate: (patch, current) => withSpecial(withCount(patch, current, withField(patch, current, {
             size: SIZES.map(String).includes(String(patch?.size)) ? String(patch.size) : current?.size ?? DEFAULT_SIZE,
             clock: Object.hasOwn(CLOCK_PRESETS, patch?.clock) ? patch.clock : current?.clock ?? 'none',
             variant: Object.hasOwn(VARIANTS, patch?.variant) ? patch.variant : current?.variant ?? 'standard',
             swap: ['off', 'on'].includes(patch?.swap) ? patch.swap : current?.swap ?? 'off',
             team: ['versus', 'coop'].includes(patch?.team) ? patch.team : current?.team ?? 'versus',
             first: ['random', 'team', 'cpu'].includes(patch?.first) ? patch.first : current?.first ?? 'random'
-        }))
+        })))
     }
 });
 
@@ -87,7 +95,8 @@ export default {
     create: ({ players, settings, random, now }) => {
         const clock = clockOption(settings?.clock);
         const seed = Math.floor((random ?? Math.random)() * 2 ** 32);
-        const variant = Object.hasOwn(VARIANTS, settings?.variant) ? settings.variant : 'standard';
+        let variant = Object.hasOwn(VARIANTS, settings?.variant) ? settings.variant : 'standard';
+        if (variant === 'special' && specialConflict({ coop: settings?.team === 'coop', swap: settings?.swap === 'on', field: settings?.field, trio: settings?.count === '3' })) variant = 'standard';
         const swap = settings?.swap === 'on';
         const field = Object.hasOwn(FIELDS, settings?.field) && !(settings.field === 'gravity' && variant === 'vanish') ? settings.field : 'plain';
         const trio = settings?.count === '3' && players.length === TRIO_PLAYERS;
@@ -96,7 +105,7 @@ export default {
         const teamOptions = coop ? { coop, ...(black === undefined ? {} : { black }) } : {};
         const merged = { seed, field, ...(settings?.size ? { size: Number(settings.size) } : {}), ...(clock ? { clock } : {}), variant, ...(swap ? { swap } : {}), ...teamOptions };
         if (trio) {
-            const options = normalizeOptions({ seed, field, trio, ...(settings?.size ? { size: Number(settings.size) } : {}), variant: variant === 'misere' ? 'standard' : variant });
+            const options = normalizeOptions({ seed, field, trio, ...(settings?.size ? { size: Number(settings.size) } : {}), variant: ['misere', 'special'].includes(variant) ? 'standard' : variant });
             const game = new Game(level.players(players, settings), options);
             game.turnStartedAt = now ?? 0;
             return game;
