@@ -7,7 +7,7 @@
  */
 
 import { injectStyle, el, svg, observeSize, cellAt, cellsBetween } from '../common/dom.js';
-import { endGrid, isAdjacent, layPath } from './logic.js';
+import { endGrid, isAdjacent, layPath, graphOf, toNodes, turnsOnBridge } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
 // 盤の下の一言の高さ（出ていないときも空けておき、盤を動かさない）
@@ -24,6 +24,9 @@ const CSS = `
 .nlink .path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .nlink .path.error { stroke-dasharray: 2 6; }
 .nlink .path.waiting { opacity: .35; }
+.nlink .bridge-bg { fill: var(--ink); fill-opacity: .1; }
+.nlink .over-gap { stroke: var(--cell-bg); stroke-width: .54; }
+.nlink .rail { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; pointer-events: none; }
 .nlink .hint-path { fill: none; stroke: var(--hint); stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 7; opacity: .9; }
 .nlink .end circle { stroke: var(--paper); stroke-width: 2; }
 .nlink .end text { fill: #fff; font-weight: 800; text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; pointer-events: none; }
@@ -41,6 +44,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     injectStyle('numberlink', CSS);
     const { width: w, height: h, ends } = puzzle;
     const owners = endGrid(puzzle);
+    const bridges = puzzle.bridges ?? [];
+    const { nodes: nodeCount } = graphOf(puzzle);
     let state = initial;
     let decoration = {};
     let drag = null; // { pair, cells, fromEnd, moved, left, at, other, join }（left は指が始めのマスから出たか。at は指の位置。other は反対の数字から引いてある途中の線、join はそこにつないだ位置）
@@ -64,10 +69,22 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         board.append(mark);
         return mark;
     });
+    for (const cell of bridges) {
+        board.append(svg('rect', { class: 'bridge-bg', x: (cell % w) + 0.06, y: Math.floor(cell / w) + 0.06, width: 0.88, height: 0.88, rx: 0.12 }));
+    }
     const pathLayer = svg('g');
     const hintLayer = svg('g');
     const endLayer = svg('g');
-    board.append(pathLayer, hintLayer, endLayer);
+    board.append(pathLayer, hintLayer);
+    // 橋の欄干は線の上に描く（たての道が上を通る）
+    for (const cell of bridges) {
+        const [x, y] = center(cell);
+        for (const side of [-1, 1]) {
+            const d = `M${x + side * 0.36},${y - 0.42} Q${x + side * 0.2},${y} ${x + side * 0.36},${y + 0.42}`;
+            board.append(svg('path', { class: 'rail', d, 'vector-effect': 'non-scaling-stroke' }));
+        }
+    }
+    board.append(endLayer);
     // 数字の組ごと（線がつながったときに目立たせるために持つ）
     const endGroups = ends.map(([a, b], pair) => [a, b].map(cell => {
         const [x, y] = center(cell);
@@ -94,7 +111,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         // なぞっている間は、下書きの線を引いた形（重なるほかの線は切れる）を描く。数字を押しただけなら、今の線のまま
         const line = drag ? drawn() : null;
         const draft = drag && (drag.moved || !drag.fromEnd) ? (line.length > 1 ? line : []) : null;
-        const paths = draft ? layPath(state.paths, drag.pair, draft) : state.paths;
+        const paths = draft ? layPath(state.paths, drag.pair, draft, puzzle) : state.paths;
         const errors = new Set(decoration.errors ?? []);
         const lines = paths.map((path, pair) => {
             if (path.length < 2) return null;
@@ -102,14 +119,29 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         }).filter(Boolean);
         // 反対の数字から引いている間は、つなぐ相手の途中の線を薄く残して見せる
         if (draft && drag.other && drag.join < 0) lines.unshift(svg('polyline', { class: 'path waiting', points: pointsOf(drag.other), stroke: colorOf(drag.pair), 'stroke-width': 0.34 }));
+        // 橋を通るたての線は、よこの線の上に重ねて描く
+        for (const cell of bridges) {
+            paths.forEach((path, pair) => {
+                const i = path.indexOf(cell);
+                if (path.length < 2 || i < 1 || Math.abs(cell - path[i - 1]) !== w) return;
+                const from = center(path[i - 1]);
+                const to = center(path[i + 1] ?? cell);
+                const mid = center(cell);
+                const half = (p) => [(p[0] + mid[0]) / 2, (p[1] + mid[1]) / 2].join(',');
+                const points = `${half(from)} ${mid.join(',')} ${half(to)}`;
+                lines.push(svg('polyline', { class: 'path over-gap', points }),
+                    svg('polyline', { class: `path${errors.has(pair) ? ' error' : ''}`, points, stroke: colorOf(pair), 'stroke-width': 0.34 }));
+            });
+        }
         pathLayer.replaceChildren(...lines);
         const highlight = decoration.highlight ?? [];
         const lit = new Set(highlight);
         // すべての数字がつながったのに、線の通らないマスがあるときは、そのマスに印を付けて数を知らせる
         const empty = new Set();
         if (state.paths.every((path, pair) => connected(path, pair))) {
-            const used = new Set(state.paths.flat());
-            for (let i = 0; i < w * h; i++) if (!used.has(i)) empty.add(i);
+            const used = new Set(state.paths.flatMap(path => toNodes(puzzle, path)));
+            const { cellOf } = graphOf(puzzle);
+            for (let i = 0; i < nodeCount; i++) if (!used.has(i)) empty.add(cellOf(i));
         }
         if (note) note.textContent = empty.size ? `線の通らないマスがあと${empty.size}つあります` : '';
         marks.forEach((mark, i) => {
@@ -139,7 +171,9 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             const other = path.length > 1 && path[0] === goal && !path.includes(cell) ? path : null;
             return { pair, cells: [cell], fromEnd: true, other };
         }
-        const pair = state.paths.findIndex(path => path.includes(cell));
+        // 橋では2本が通るので、そこが先の線を先にえらぶ
+        let pair = state.paths.findIndex(path => path[path.length - 1] === cell);
+        if (pair < 0) pair = state.paths.findIndex(path => path.includes(cell));
         if (pair < 0) return null;
         const path = state.paths[pair];
         return { pair, cells: path.slice(0, path.indexOf(cell) + 1), fromEnd: false };
@@ -175,8 +209,10 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         }
         let changed = false;
         for (const step of steps) {
-            if (cells.includes(step)) break;
-            const meet = drag.other?.indexOf(step) ?? -1;
+            if (cells.includes(step) || turnsOnBridge(puzzle, cells, step)) break;
+            let meet = drag.other?.indexOf(step) ?? -1;
+            // 橋で向きがちがう線は、つながらずに交差する
+            if (meet > 0 && bridges.includes(step) && Math.abs(step - drag.other[meet - 1]) !== Math.abs(step - cells[cells.length - 1])) meet = -1;
             if (meet >= 0) {
                 drag.join = meet;
                 return true;
