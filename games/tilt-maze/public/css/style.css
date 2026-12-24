@@ -131,7 +131,10 @@ dialog h2:focus-visible { outline: none; }
 .ring { display: grid; place-items: center; width: 84px; height: 84px; border: 2px solid rgba(255, 255, 255, .35); border-radius: 50%; pointer-events: none; }
 .knob { width: 44px; height: 44px; border-radius: 50%; background: var(--accent); border: 3px solid #fff; }
 .pad-note { margin: 0; font-size: 12px; color: var(--muted); pointer-events: none; }
-.nudges { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* 向きのボタン（読み上げや外部の操作向け）は隠しておき、フォーカスが当たったら引く場所の上に出す。隠す間も画面の中に置く */
+.nudges { position: absolute; top: 0; left: 0; display: flex; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.nudges:focus-within { inset: 0; z-index: 2; flex-wrap: wrap; align-content: center; align-items: center; justify-content: center; gap: 6px; width: auto; height: auto; border-radius: 16px; background: rgba(0, 0, 0, .8); clip-path: none; }
+.nudge { flex: none; width: 36px; height: 44px; padding: 0; border: none; border-radius: 10px; color: #fff; background: rgba(255, 255, 255, .18); }
 @media (max-height: 640px) { .pad { height: 116px; } .ring { width: 68px; height: 68px; } .knob { width: 36px; height: 36px; } }
 @media (orientation: landscape) and (max-height: 520px) { .pad { width: 180px; height: auto; margin: 4px; } }
 
