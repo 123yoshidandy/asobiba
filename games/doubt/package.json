@@ -10,6 +10,9 @@
   "portal": {
     "playingCards": true,
     "original": "ダウト",
+    "variants": [
+      "宣言は前後も可"
+    ],
     "genres": [
       "カードゲーム"
     ],

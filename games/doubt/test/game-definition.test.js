@@ -18,9 +18,9 @@ describe('オンライン対戦のゲームの定義', () => {
     });
 
     it('設定：ジョーカーと CPU の強さ。知らない値は読み替える', () => {
-        expect(definition.settings.defaults()).toEqual({ joker: 'on', cpuLevel: 'normal' });
-        expect(definition.settings.validate({ joker: 'off', cpuLevel: 'hard' }, definition.settings.defaults())).toEqual({ joker: 'off', cpuLevel: 'strong' });
-        expect(definition.settings.validate({ joker: 'x' }, definition.settings.defaults())).toEqual({ joker: 'on', cpuLevel: 'normal' });
+        expect(definition.settings.defaults()).toEqual({ joker: 'on', cpuLevel: 'normal', near: 'off' });
+        expect(definition.settings.validate({ joker: 'off', cpuLevel: 'hard' }, definition.settings.defaults())).toEqual({ joker: 'off', cpuLevel: 'strong', near: 'off' });
+        expect(definition.settings.validate({ joker: 'x' }, definition.settings.defaults())).toEqual({ joker: 'on', cpuLevel: 'normal', near: 'off' });
         expect(() => definition.settings.validate({ joker: 3 }, definition.settings.defaults())).toThrow();
         expect(normalizeJoker('off')).toBe('off');
         const game = create({ joker: 'off', cpuLevel: 'strong' });

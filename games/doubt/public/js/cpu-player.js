@@ -12,13 +12,16 @@
  * - ふつう：自分の手札と枚数だけ。ときどきぶれる
  * - やさしい：ほとんどでたらめ
  *
+ * 宣言を選べる遊び方（view.near）：持っている枚数がいちばん多い数字を宣言する。どれもなければ、場に宣言の少ない数字でうそをつく。
+ *   相手は3つから選べるので、本当らしさを高めに見積もる
+ *
  * 何を出すか
  * - 言われた数字を持っていれば、全部出す（正直）。持っていなければ、うそを1枚出す
  * - つよい：ジョーカーは場が重いときと終盤に使う。うそに使うカードは、同じ数字が1枚だけで、自分の番が近い数字から外れたものを選ぶ
  * - ふつう：ジョーカーをよく使う。うそに使うカードは、ほぼでたらめ（1枚だけの数字を選びやすい）
  */
 
-import { RANKS, isJoker, rankIndex, MAX_PLAY } from './game.js';
+import { RANKS, isJoker, rankIndex, rankChoices, MAX_PLAY } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
@@ -106,6 +109,8 @@ export function liePossibility(view, profile) {
         outside = Math.max(n, outside - Math.round(earlier * 0.6));
     }
     let pCan = hyperTail(unknown, outside, Math.min(before, unknown), n);
+    // 宣言を選べるときは、出した人は持っている数字を選んでいることが多い
+    if (view.near) pCan = 1 - (1 - pCan) ** 2;
     if (full) {
         const known = view.exposed[pending.seat].filter(card => isJoker(card) || rankIndex(card) === rank).length;
         if (known >= n) pCan = 1;
@@ -148,6 +153,7 @@ export function decideAnswer(view, random, profile = PROFILES.normal) {
 
 // これから自分が言うことになる数字（今の次の番から数えて、3回分）
 function upcomingRanks(view) {
+    if (view.near) return [view.rank, (view.rank + 1) % RANKS.length, (view.rank + RANKS.length - 1) % RANKS.length];
     const count = view.players.length;
     const away = (view.you - view.turn + count) % count;
     const first = view.phase === 'challenge' && away === 0 ? count : away;
@@ -193,6 +199,23 @@ export function decidePlay(view, random, profile = PROFILES.normal) {
     return ranked.slice(0, Math.min(count, ranked.length)).sort((a, b) => a - b);
 }
 
+// 出す手を、宣言する数字ごと決める（{ indices, rank? }）
+export function decideTurn(view, random, profile = PROFILES.normal) {
+    if (!view.near) return { indices: decidePlay(view, random, profile) };
+    const choices = rankChoices(view);
+    let rank;
+    if (profile.random) rank = pickOne(choices, random);
+    else {
+        const held = choices.map(r => countRank(view.hand, r));
+        const most = Math.max(...held);
+        // 持っていない（うそ）ときは、場の宣言が少ない数字ほど、ばれにくい
+        const claimed = choices.map(r => view.claims.filter(c => c.rank === r).reduce((sum, c) => sum + c.count, 0));
+        const score = choices.map((_, i) => (most > 0 ? held[i] * 10 : -claimed[i]) + (profile.planning ? -claimed[i] * 0.1 : random() * 2));
+        rank = choices[score.indexOf(Math.max(...score))];
+    }
+    return { indices: decidePlay({ ...view, rank }, random, profile), rank };
+}
+
 // ---- 手を決める ----
 
 // その席が今打てる手（{ type, … }）。なければ null
@@ -200,7 +223,7 @@ export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
     const random = cpuRandom(game, seat);
     const resolved = resolve(profile, random);
     const view = viewOf(game, seat);
-    if (game.phase === 'play' && game.turn === seat) return { type: 'play', indices: decidePlay(view, random, resolved) };
+    if (game.phase === 'play' && game.turn === seat) return { type: 'play', ...decideTurn(view, random, resolved) };
     if (game.phase === 'challenge' && game.answers[seat] === null) return { type: decideAnswer(view, random, resolved) };
     return null;
 }

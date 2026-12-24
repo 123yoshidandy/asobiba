@@ -22,20 +22,20 @@ export default {
     rematch: 'host',
 
     settings: {
-        defaults: () => ({ joker: 'on', cpuLevel: 'normal' }),
+        defaults: () => ({ joker: 'on', cpuLevel: 'normal', near: 'off' }),
         validate: (patch, current) => {
             const next = { ...current, ...patch };
             if (typeof next.joker !== 'string') throw new Error('ジョーカーの設定が正しくありません');
             if (typeof next.cpuLevel !== 'string') throw new Error('CPU の強さが正しくありません');
             // 知らない値や旧い id（hard など）は読み替える
-            return { joker: normalizeJoker(next.joker), cpuLevel: normalizeLevel(next.cpuLevel) };
+            return { joker: normalizeJoker(next.joker), cpuLevel: normalizeLevel(next.cpuLevel), near: next.near === 'on' ? 'on' : 'off' };
         }
     },
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
     create: ({ players, settings, random }) => new Game(
         players.map(p => ({ name: p.name, isCPU: !!p.isCPU })),
-        { seed: Math.floor(random() * 2 ** 32), joker: settings?.joker, cpuLevel: normalizeLevel(settings?.cpuLevel) }
+        { seed: Math.floor(random() * 2 ** 32), joker: settings?.joker, cpuLevel: normalizeLevel(settings?.cpuLevel), near: settings?.near === 'on' }
     ),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する

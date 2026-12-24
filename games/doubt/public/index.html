@@ -44,6 +44,14 @@
                 <div class="row"><span class="row-label">CPU</span>
                     <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
                 </div>
+                <details class="more-settings">
+                    <summary>くわしい設定<span class="more-note"></span></summary>
+                    <div class="more-body">
+                        <div class="row"><span class="row-label">宣言</span>
+                            <div class="segment" id="near" role="radiogroup" aria-label="宣言する数字"></div>
+                        </div>
+                    </div>
+                </details>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -109,6 +117,7 @@
             <h3>出す</h3>
             <p>自分の番になったら、言われた数字（A・2・3…K・A…の順に、1手ごとに進みます）のカードを、1〜4枚、裏向きで出します。数字が合っていなくても、出せます。</p>
             <div data-pic="play"></div>
+            <p>始める前に「宣言」で<strong>前後も可</strong>を選ぶと、数字は自動では進まず、前の宣言の「前・同じ・次」の3つから選んで宣言します（最初の1手は A。K の次は A）。</p>
             <p>持っていなければ、ほかのカードを出して「その数字です」と言い張ります（うそ）。</p>
             <div data-pic="bluff"></div>
             <h3>ダウト</h3>
