@@ -656,7 +656,7 @@ export default class UI {
         // 見返しの間は、手数を上の行に出すので、手だけを出す
         const count = review?.reviewing ? review.ply : view.logCount;
         const text = count ? escapeHtml((this.revealed?.logs ?? view.logs)[count - 1]) : '';
-        const last = count ? `<span class="last">${review?.reviewing ? '' : `${count}手目 `}${text}</span>` : '<span class="last">開始</span>';
+        const last = count ? `<span class="last">${review?.reviewing ? '' : `<span class="ply">${count}手目 </span>`}${text}</span>` : '<span class="last">開始</span>';
         $('#status').innerHTML = `<span class="turn ${cls}">${turn}</span>${check}${last}`;
     }
 
