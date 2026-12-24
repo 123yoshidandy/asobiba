@@ -159,6 +159,9 @@ export default class UI {
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         this.boardId = null;
+        // 前の対局で開いていた「目を選ぶ」やおすすめの印を持ち越さない
+        this.picking = false;
+        this.hintCommand = null;
         this.render();
         this.afterRender();
         if (!controller.isOnline) controller.scheduleCpu();
