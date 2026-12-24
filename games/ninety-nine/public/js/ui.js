@@ -17,7 +17,7 @@ import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, backHtml, cardName } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
-import { notifyBrokenSave } from './safe-storage.js';
+import { notifyBrokenSave, guardStart } from './safe-storage.js';
 
 const GAME = 'ninety-nine';
 const SETTINGS_KEY = 'ninety-nine.settings';
@@ -197,7 +197,7 @@ export default class UI {
         });
         choose('#level', 'level', normalizeLevel);
         choose('#count', 'count', clampCount);
-        $('#start').addEventListener('click', () => this.newGame());
+        guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();

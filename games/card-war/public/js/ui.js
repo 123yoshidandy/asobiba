@@ -17,7 +17,7 @@ import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } fro
 import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, backHtml } from './art.js';
 import * as Motion from './motion/motion.js';
-import { notifyBrokenSave } from './safe-storage.js';
+import { notifyBrokenSave, guardStart } from './safe-storage.js';
 
 const GAME = 'card-war';
 const SETTINGS_KEY = 'card-war.settings';
@@ -182,7 +182,7 @@ export default class UI {
         choose('#level', 'level', normalizeLevel);
         choose('#mode', 'mode', normalizeMode);
         choose('#pace', 'pace', normalizePace);
-        $('#start').addEventListener('click', () => this.newGame());
+        guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();

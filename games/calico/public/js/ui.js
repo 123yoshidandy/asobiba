@@ -19,7 +19,7 @@ import { getServerUrl } from './online-config.js';
 import { symbolsSvg, patchSvg, tileSvg, goalSvg, goalTileSvg, catSvg, buttonSvg, patternSwatch, colorSwatch, hexPoints, COLOR_INFO } from './art.js';
 import * as Motion from './motion/motion.js';
 import { pic } from './help-pictures.js';
-import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const GAME = 'calico';
@@ -210,7 +210,7 @@ export default class UI {
         segment('#player-count', 'data-count', (v) => { this.settings.count = Number(v); });
         segment('#cpu-level', 'data-level', (v) => { this.settings.level = v; });
         segment('#setup-mode', 'data-setup', (v) => { this.settings.setup = v; });
-        $('#start').addEventListener('click', () => this.newGame());
+        guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();

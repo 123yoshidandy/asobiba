@@ -15,7 +15,7 @@ import { getServerUrl } from './online-config.js';
 import { MIN_PLAYERS, MAX_PLAYERS, expeditionPayment, takeShortage } from './game.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const GAME = 'port-royal';
@@ -170,7 +170,7 @@ export default class UI {
         });
         segment('#player-count', 'count', Number);
         segment('#cpu-level', 'level', String);
-        $('#start').addEventListener('click', () => this.newGame());
+        guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);

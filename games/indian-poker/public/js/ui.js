@@ -19,7 +19,7 @@ import { renderHelpPictures } from './help-pictures.js';
 import { cardHtml, backHtml, chipHtml, chipTone, dealerButton } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
-import { notifyBrokenSave } from './safe-storage.js';
+import { notifyBrokenSave, guardStart } from './safe-storage.js';
 
 const GAME = 'indian-poker';
 const SETTINGS_KEY = 'indian-poker.settings';
@@ -213,7 +213,7 @@ export default class UI {
         choose('#count', 'count', clampCount);
         choose('#rounds', 'rounds', normalizeRounds);
         choose('#odds', 'odds', (v) => v === 'on');
-        $('#start').addEventListener('click', () => this.newGame());
+        guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();

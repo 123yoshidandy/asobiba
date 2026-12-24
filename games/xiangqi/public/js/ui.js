@@ -20,7 +20,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
 import { withClockUI, clockSetting } from './clock-ui.js';
 import { BYOYOMI_PRESETS } from './clock-kit.js';
 import { cpuLevelSetting } from './cpu-levels.js';
@@ -197,7 +197,7 @@ class UI {
         pick('#mode', 'mode');
         pick('#cpu-level', 'level');
         pick('#color', 'side', Number);
-        $('#start').addEventListener('click', () => this.newGame());
+        guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);

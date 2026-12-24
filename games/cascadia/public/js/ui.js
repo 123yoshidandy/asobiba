@@ -20,7 +20,7 @@ import { key, parseKey, toPixel, fromPixel, neighbors } from './hex.js';
 import { symbolsSvg, tileSvg, tokenSvg, tileOnlySvg, habitatSwatch, natureSvg, hexPoints, ANIMALS, HABITATS, HABITAT_ORDER, ANIMAL_ORDER } from './art.js';
 import * as Motion from './motion/motion.js';
 import { pic } from './help-pictures.js';
-import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const GAME = 'cascadia';
@@ -231,7 +231,7 @@ export default class UI {
         segment('#cpu-level', 'data-level', (v) => { this.settings.level = v; });
         segment('#card-mode', 'data-mode', (v) => { this.settings.cardMode = v; });
         segment('#card-pick', 'data-card', (v, button) => { this.settings.picked[button.dataset.animal] = v; });
-        $('#start').addEventListener('click', () => this.newGame());
+        guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();

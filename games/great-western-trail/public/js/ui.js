@@ -25,7 +25,7 @@ import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-st
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import BoardView, { HAZARD_COLORS, TEEPEE_COLORS, posOf, pawnPositions } from './board-view.js';
 import RailView from './rail-view.js';
-import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'great-western-trail.settings';
@@ -337,7 +337,7 @@ export default class UI {
             const button = event.target.closest('button[data-level]');
             if (button) this.changeSetting({ level: button.dataset.level });
         });
-        $('#start').addEventListener('click', () => this.newGame());
+        guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();

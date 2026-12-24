@@ -18,7 +18,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
 
 const SETTINGS_KEY = 'bingo.settings';
 const MIN_CPUS = MIN_PLAYERS - 1;
@@ -193,7 +193,7 @@ export default class UI {
             const button = event.target.closest('button[data-auto]');
             if (button) this.changeSetting({ auto: button.dataset.auto === 'true' });
         });
-        $('#start').addEventListener('click', () => this.newGame());
+        guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();

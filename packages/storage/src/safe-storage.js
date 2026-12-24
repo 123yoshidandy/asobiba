@@ -152,3 +152,41 @@ export function notifyBrokenSave(message = '続きのデータを読み込めま
     body.append(note);
     setTimeout(() => note.remove(), 4000);
 }
+
+const START_LABEL = 'やめて新しく？';
+const START_GUARD_MS = 450; // 二度押しの勢いの2回目を受け付けない間
+const START_WAIT_MS = 4000; // 確かめの表示を戻すまで
+
+// 人が1手でも動かした保存か（CPU だけが動いた対局は、消えても困らないので数えない）。席の分からない記録は、人の手とみなす
+export const hasProgress = (saved) => Boolean(saved)
+    && (!Array.isArray(saved.commands) || saved.commands.some(entry => !saved.players?.[entry?.playerId ?? entry?.seat]?.isCPU));
+
+/**
+ * 開始のボタン。遊びかけ（peek() の保存で、人が動かしたもの）があるときは、2回押すと run する。
+ * 1回目でボタンの文が「やめて新しく？」に変わり、4秒たつか、ほかの所を押すと元に戻る。
+ * 続けざまの2回目（指やマウス）は無視する。キーボードは event.detail が 0 なので待たせない。
+ */
+export function guardStart(button, peek, run) {
+    const doc = button.ownerDocument;
+    let armed = null; // { nodes, until, timer }
+    const disarm = () => {
+        if (!armed) return;
+        clearTimeout(armed.timer);
+        doc.removeEventListener('click', outside, true);
+        // 待つ間に画面が描き直されて文が変わっていれば、そのままにする
+        if (button.textContent === START_LABEL) button.replaceChildren(...armed.nodes);
+        armed = null;
+    };
+    const outside = (event) => { if (!button.contains(event.target)) disarm(); };
+    button.addEventListener('click', (event) => {
+        if (!armed && hasProgress(peek())) {
+            armed = { nodes: [...button.childNodes], until: performance.now() + START_GUARD_MS, timer: setTimeout(disarm, START_WAIT_MS) };
+            button.textContent = START_LABEL;
+            doc.addEventListener('click', outside, true);
+            return;
+        }
+        if (armed && event.detail > 0 && performance.now() < armed.until) return;
+        disarm();
+        run();
+    });
+}

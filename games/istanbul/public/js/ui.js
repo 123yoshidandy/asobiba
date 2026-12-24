@@ -18,7 +18,7 @@ import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } fro
 import * as Motion from './motion/motion.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { GOOD_COLORS, PLAYER_COLORS, goodIcon, anyIcon, rubyIcon, coinIcon, cardIcon, merchantToken, assistantToken, familyToken } from './art.js';
-import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'istanbul.settings';
@@ -216,7 +216,7 @@ export default class UI {
             const button = event.target.closest('button[data-value]');
             if (button) this.changeSetting({ layout: button.dataset.value });
         });
-        $('#start').addEventListener('click', () => this.newGame());
+        guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();

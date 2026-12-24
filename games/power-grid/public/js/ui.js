@@ -18,7 +18,7 @@ import { snapshot, animateDiff, flyIn } from './anim.js';
 import { getServerUrl } from './online-config.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
-import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const GAME = 'power-grid';
@@ -247,7 +247,7 @@ export default class UI {
         segment('#player-count', 'count', d => Number(d.count));
         segment('#map-choice', 'map', d => d.map);
         segment('#cpu-level', 'level', d => d.level);
-        $('#start').addEventListener('click', () => this.newGame());
+        guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);

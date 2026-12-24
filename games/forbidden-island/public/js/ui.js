@@ -14,7 +14,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
 
 // オンラインのコントローラーを、画面が使うローカルの形（send(seat, command)・canControl(seat) など）に合わせる
 // オンラインでは自分の席だけを動かす。ヒントと待ったはない
@@ -154,7 +154,7 @@ export default class UI {
         seg('level', 'level');
         seg('rise', 'rise', Number);
         seg('mode', 'mode');
-        $('start').addEventListener('click', () => this.start());
+        guardStart($('start'), peekSavedGame, () => this.start());
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startWith(saved);

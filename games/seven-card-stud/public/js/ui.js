@@ -17,7 +17,7 @@ import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, backHtml, chipHtml } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
 
 const GAME = 'seven-card-stud';
 const SETTINGS_KEY = 'seven-card-stud.settings';
@@ -174,7 +174,7 @@ export default class UI {
         choose('#count', 'count', Number);
         choose('#level', 'level', normalizeLevel);
         choose('#hands', 'hands', Number);
-        $('#start').addEventListener('click', () => this.newGame());
+        guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();

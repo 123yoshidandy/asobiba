@@ -17,7 +17,7 @@ import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } fro
 import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, faceHtml, backHtml, cardName } from './art.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
 
 const GAME = 'concentration';
 const SETTINGS_KEY = 'concentration.settings';
@@ -218,7 +218,7 @@ export default class UI {
         pick('#players-select', 'players', Number);
         pick('#count-select', 'count', normalizeCount);
         pick('#level', 'level', normalizeLevel);
-        $('#start').addEventListener('click', () => this.newGame());
+        guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();

@@ -18,7 +18,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
-import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
 
 const GAME = 'dots-and-boxes';
 
@@ -147,7 +147,7 @@ export default class UI {
             saveSettings(this.settings);
             this.renderSettings();
         });
-        $('start').addEventListener('click', () => this.startNew());
+        guardStart($('start'), peekSavedGame, () => this.startNew());
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (!saved) {
