@@ -13,6 +13,7 @@ import { createSeed } from './random.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import * as PieceMotion from './piece-motion.js';
+import { tooSoon, questionKey } from './tap-guard.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
@@ -46,6 +47,8 @@ let prevView = null;
 let ui = freshUi();
 let cancelResult = null;
 let sending = false; // 自分の操作を送っている間（その音は送った側で鳴らす）
+let quietAt = -Infinity; // 答えた・問いが出た時刻（直後の click は、続けて押した分とみなす）
+let asked = '';
 
 // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。足りない席は CPU
 const online = new NetplayLobby({
@@ -147,6 +150,9 @@ function beginGame(next) {
     prevView = null;
     animateNext = false; // 前の対戦の画面との差も動かさない
     ui = freshUi();
+    hint = null; // 前の対戦のおすすめを持ち越さない
+    asked = '';
+    quietAt = -Infinity;
     showScene('game');
     render();
     if (view.phase === 'end') showResult();
@@ -180,6 +186,9 @@ function onUpdate() {
     if (!controller) return;
     prevView = view;
     view = controller.getView();
+    const question = questionKey(view);
+    if (question && question !== asked) quietAt = performance.now();
+    asked = question;
     render();
     animateHits();
     playUpdateSound();
@@ -211,6 +220,7 @@ function onError(message) {
 function send(command) {
     ui = { ...freshUi(), key: ui.key };
     sending = true;
+    if (command.type === 'respond') quietAt = performance.now();
     // 使うカードは、手札から相手（自分）の欄へ飛ばす（描き直す前に位置と見た目を覚える）
     const cardEl = command.type === 'play' ? document.querySelector(`#hand [data-card="${command.card}"]`) : null;
     const from = Motion.rectOf(cardEl);
@@ -815,7 +825,7 @@ function setup() {
         const actEl = e.target.closest('[data-act]');
         if (actEl) {
             if (actEl.dataset.act === 'result') showResult();
-            else act(actEl.dataset.act);
+            else if (!tooSoon(e.detail, performance.now() - quietAt)) act(actEl.dataset.act);
             return;
         }
         const offer = e.target.closest('[data-offer]');
