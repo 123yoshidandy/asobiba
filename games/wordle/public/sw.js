@@ -8,6 +8,6 @@ const PRECACHE = [
     'js/logic.js', 'js/main.js', 'js/motion/motion.js', 'js/music.js', 'js/netplay/netplay-client.js',
     'js/netplay/netplay-client.mjs', 'js/netplay/netplay-lobby.js', 'js/netplay/user-stats.js', 'js/online-config.js',
     'js/online.js', 'js/pokemon-names.js', 'js/pwa.js', 'js/pwa.mjs', 'js/random.js', 'js/sound/bgm.js',
-    'js/sound/effects.js', 'js/sound/engine.js', 'js/sound/engine.mjs', 'js/sw-core.js', 'js/words.js'
+    'js/sound/effects.js', 'js/sound/engine.js', 'js/sound/engine.mjs', 'js/sw-core.js', 'js/words.js', 'js/jukugo.js'
 ];
 importScripts('js/sw-core.js');

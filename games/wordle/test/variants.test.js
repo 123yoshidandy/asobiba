@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-    MAX_ROWS, MODES, PLAY_VARIANTS, boardCount, boardWidth, dailySeed, escapeSecret, evaluateGuess, jstDate, secretsFor, suggest, maxRows, pickAnswer, pickAnswers, createRandom, shareText, variantResult
+    MAX_ROWS, MODES, PLAY_VARIANTS, boardCount, boardWidth, dailySeed, escapeSecret, evaluateGuess, jstDate, secretsFor, suggest, maxRows, pickAnswer, pickAnswers, createRandom, shareText, variantResult, variantsFor
 } from '../public/js/logic.js';
 import { answerText } from '../public/js/logic.js';
 
@@ -58,7 +58,7 @@ describe('4つ同時', () => {
 
 describe('答えが逃げる', () => {
     it('同じ単語の順なら同じ答えになり、前の行の色は変わらない', () => {
-        for (const mode of MODES) {
+        for (const mode of MODES.filter(m => variantsFor(m).includes('escape'))) {
             const words = [];
             const colors = [];
             for (let i = 0; i < maxRows('escape'); i++) {
