@@ -13,6 +13,9 @@
       "ダイス"
     ],
     "minutes": 15,
+    "variants": [
+      "短い対局"
+    ],
     "weight": 2
   },
   "dependencies": {

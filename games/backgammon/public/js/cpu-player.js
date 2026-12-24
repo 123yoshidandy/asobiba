@@ -57,6 +57,9 @@ function oppRear(oppSide) {
     return 25;
 }
 
+// その人の駒の数（ふつうは15、短い対局は8）
+const checkerTotal = (side) => side.reduce((sum, n) => sum + n, 0);
+
 // 盤の形の値打ち（ピップ数とブロットの危うさを除く）
 function shape(side, oppSide) {
     let score = 0;
@@ -70,7 +73,7 @@ function shape(side, oppSide) {
     // 相手の駒がインナーボードに集まるほど、自分の外の駒（後ろほど）を早く戻したい
     let oppHome = 0;
     for (let j = 0; j <= 6; j++) oppHome += oppSide[j];
-    const progress = (oppHome / 15) ** 2;
+    const progress = (oppHome / checkerTotal(oppSide)) ** 2;
     for (let i = 7; i <= BAR; i++) score -= side[i] * (i - 6) / 19 * progress * 10;
     for (let i = 1; i <= 24; i++) {
         const n = side[i];
@@ -136,8 +139,8 @@ export function blotRisk(me, opp) {
 export function evaluate(board, seat, { onRoll = false, risk = 1 } = {}) {
     const me = board[seat];
     const opp = board[1 - seat];
-    if (me[OFF] === 15) return 1000;
-    if (opp[OFF] === 15) return -1000;
+    if (me[OFF] === checkerTotal(me)) return 1000;
+    if (opp[OFF] === checkerTotal(opp)) return -1000;
     const pipDiff = pipCount(opp) - pipCount(me);
     if (!hasContact(board)) return pipDiff + (onRoll ? ON_ROLL : -ON_ROLL) + (me[OFF] - opp[OFF]) * 0.5;
     let score = pipDiff + shape(me, opp) - shape(opp, me);
