@@ -28,6 +28,15 @@ describe('画面', () => {
         expect(css.indexOf('.card.recommended .card-face')).toBeGreaterThan(css.indexOf('.card.movable .card-face'));
     });
 
+    it('1手も動かしていないときのヒントは、「1手戻す」をすすめない', async () => {
+        const ui = Object.assign(Object.create(UI.prototype), {
+            game: makeGame('S2 H5 D9 CK'), session: { hints: 0 }, locked: false, clearHint() {}, updateMarks() {}, updateActions() {}, persist() {}, toast: vi.fn()
+        });
+        await ui.showHint();
+        expect(ui.toast.mock.calls[0][0]).toContain('新しいゲームを始めてください');
+        expect(ui.toast.mock.calls[0][0]).not.toContain('1手戻す');
+    });
+
     it('行き詰まりの窓を閉じたあとに札を押すと、窓をもう一度出す', () => {
         const ui = Object.assign(Object.create(UI.prototype), {
             game: makeGame('S2 H5 D9 CK'), session: {}, selected: null, locked: false, hinted: [], showStuck: vi.fn(), shake: vi.fn()
