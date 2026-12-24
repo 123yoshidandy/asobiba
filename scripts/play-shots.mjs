@@ -267,6 +267,19 @@ function measureToast() {
     return { text: toast.textContent.trim(), toast: rect(toast), board: seen };
 }
 
+// パズルの上の帯に、いちばん長い進み具合と時計を入れて止める（遊んでいる間の描き直しでは変わらない）。帯の高さの前後を返す
+function fillPuzzleBar() {
+    const bar = document.querySelector('#screen-game .topbar');
+    const before = bar.getBoundingClientRect().height;
+    const fix = (el, html) => {
+        el.innerHTML = html;
+        for (const name of ['innerHTML', 'textContent']) Object.defineProperty(el, name, { get: () => el.innerText, set: () => {} });
+    };
+    fix(document.querySelector('#game-progress'), '1 / 3・むずかしい');
+    fix(document.querySelector('#timer'), '1:02:03<span class="penalty">+0:30</span>');
+    return { before, after: bar.getBoundingClientRect().height };
+}
+
 // ---- 1つのゲーム
 
 async function shootGame(chrome, baseUrl, game, out) {
@@ -274,7 +287,9 @@ async function shootGame(chrome, baseUrl, game, out) {
     const add = (scene, note, extra = {}) => rows.push({ game, scene, note, ...extra });
     const has = (file) => existsSync(join(publicDirOf(gamesDir, game), 'js', file));
     const config = gameConfig(game);
-    if (!has('game-controller.js')) return [{ game, scene: '-', note: '撮れない：対局の進行役（js/game-controller.js）がない' }];
+    // 共通部品のパズルは進行役がないので、始めた画面と、上の帯がいちばん長いときだけを撮る
+    const puzzle = existsSync(join(gamesDir, game, 'puzzle-kit.lock.json'));
+    if (!puzzle && !has('game-controller.js')) return [{ game, scene: '-', note: '撮れない：対局の進行役（js/game-controller.js）がない' }];
     if (config.noStart) return [{ game, scene: '-', note: '撮れない：開始のボタンがない（layoutCheck.start が null）' }];
 
     const size = titleSizes(config.primary)[1];
@@ -307,7 +322,7 @@ async function shootGame(chrome, baseUrl, game, out) {
         if (!await waitFor(() => loaded, 15000)) throw new Error('読み込みが終わらない（15 秒）');
     };
     const takeErrors = () => [...new Set(errors.splice(0))];
-    const shoot = async (scene, name, note) => {
+    const shoot = async (scene, name, note, found = []) => {
         await evaluate(call(settle, 3000));
         const { rects, barTexts, boxes, seenTexts, buttonRects, ...measured } = await evaluate(call(measureScreen, size));
         measured.outside = barOutside(barTexts);
@@ -319,7 +334,7 @@ async function shootGame(chrome, baseUrl, game, out) {
         const { data } = await chrome.cdp('Page.captureScreenshot', { format: 'png' }, sessionId);
         const image = `${game}-${name}.png`;
         writeFileSync(join(out, image), Buffer.from(data, 'base64'));
-        add(scene, note, { image, problems: [...describeProblems(measured, size), ...takeErrors()] });
+        add(scene, note, { image, problems: [...found, ...describeProblems(measured, size), ...takeErrors()] });
     };
     // 開いたまま撮り、窓が閉じられるなら、閉じた盤も撮る
     const shootBoth = async (scene, name, note) => {
@@ -379,6 +394,16 @@ async function shootGame(chrome, baseUrl, game, out) {
         }
         if (!await waitFor(() => evaluate(clickExpr(config.selectors.start, '開始|スタート|はじめる|始める')), 5000)) {
             add('-', '撮れない：開始のボタンが見つからない');
+            return rows;
+        }
+        if (puzzle) {
+            if (!await waitFor(() => evaluate(visibleExpr(['#screen-game .topbar'])), 10000)) {
+                add('-', '撮れない：遊ぶ画面が出ない', { problems: takeErrors() });
+                return rows;
+            }
+            await shoot('始めた画面', 'start', '');
+            const { before, after } = await evaluate(call(fillPuzzleBar));
+            await shoot('帯がいちばん長いとき', 'long', `帯の高さ ${before} → ${after}`, Math.abs(after - before) > 1 ? ['帯の高さが変わり、盤が動く'] : []);
             return rows;
         }
         const save = await waitFor(async () => findSave(await evaluate(STORAGE_EXPR)), 6000);
