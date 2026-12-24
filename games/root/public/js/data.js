@@ -207,6 +207,8 @@ export const QUESTS = [
 ].map((q, id) => ({ id, ...q }));
 
 export const WIN_SCORE = 30;
+// 短縮（設定の「短い」）の勝利点
+export const SHORT_WIN_SCORE = 20;
 export const HAND_LIMIT = 5;
 // CPU だけの試合が終わらないときの安全弁（この巡で、得点の一番多い人の勝ちにする）
 export const MAX_ROUNDS = 40;

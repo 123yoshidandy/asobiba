@@ -12,9 +12,9 @@ import { createRandom, shuffle } from '../public/js/random.js';
 
 const MAX_STEPS = 20000;
 
-export function playMatch({ factions, seed, levels = {} }) {
+export function playMatch({ factions, seed, levels = {}, short = false }) {
     const order = shuffle([...factions], createRandom(seed ^ 0x5bd1e995));
-    const game = new Game(order.map(f => ({ name: FACTION_INFO[f].name, faction: f, isCPU: true })), { seed });
+    const game = new Game(order.map(f => ({ name: FACTION_INFO[f].name, faction: f, isCPU: true })), { seed, short });
     let steps = 0;
     while (!game.isOver() && steps < MAX_STEPS) {
         const seat = cpuActors(game)[0];

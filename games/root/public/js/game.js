@@ -22,7 +22,7 @@ import {
     CLEARINGS, adjacency, FORESTS, forestAdjacency, CARDS, ITEM_SUPPLY, RUIN_ITEMS, ITEM_NAMES, SUIT_NAMES, CORNERS,
     OPPOSITE_CORNER, FACTIONS, FACTION_INFO, MARQUISE_COST, MARQUISE_VP, MARQUISE_DRAW_AT, MARQUISE_WARRIORS, MARQUISE_WOOD,
     BUILDING_NAMES, EYRIE_WARRIORS, ROOST_VP, ROOST_DRAW_AT, DECREE, DECREE_NAMES, LEADERS, ALLIANCE_WARRIORS,
-    SYMPATHY_COST, SYMPATHY_VP, CHARACTERS, RELATION_NAMES, RELATION_STEPS, QUESTS, WIN_SCORE, HAND_LIMIT, MAX_ROUNDS
+    SYMPATHY_COST, SYMPATHY_VP, CHARACTERS, RELATION_NAMES, RELATION_STEPS, QUESTS, WIN_SCORE, SHORT_WIN_SCORE, HAND_LIMIT, MAX_ROUNDS
 } from './data.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
@@ -60,7 +60,7 @@ export const matches = (id, suit) => cardOf(id).suit === suit || cardOf(id).suit
 const sum = (list) => list.reduce((s, v) => s + v, 0);
 
 export default class Game {
-    // players: [{ name, isCPU, faction }]、options: { seed }
+    // players: [{ name, isCPU, faction }]、options: { seed, level?, short? }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const factions = players.map(p => p.faction);
@@ -68,7 +68,9 @@ export default class Game {
         const seed = (options.seed ?? createSeed()) >>> 0;
         // level：CPU の強さ（'easy'・'strong' のときだけ持つ。ふつうは省く）
         const level = normalizeLevel(options.level);
-        this.options = { seed, ...(level === 'normal' ? {} : { level }) };
+        // short は短いときだけ持つ（ない古い保存は、ふつう）
+        this.options = { seed, ...(level === 'normal' ? {} : { level }), ...(options.short === true ? { short: true } : {}) };
+        this.winScore = options.short === true ? SHORT_WIN_SCORE : WIN_SCORE;
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, faction: p.faction,
@@ -1809,8 +1811,8 @@ export default class Game {
         const parts = this.scoreParts[seat];
         parts[reason] = (parts[reason] ?? 0) + p.score - before;
         this.emit({ type: 'score', seat, delta: n, score: p.score });
-        if (p.score >= WIN_SCORE) {
-            this.log(`${p.name}が${WIN_SCORE}点に届きました`);
+        if (p.score >= this.winScore) {
+            this.log(`${p.name}が${this.winScore}点に届きました`);
             this.endGame([seat], 'score');
         }
     }

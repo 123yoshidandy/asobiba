@@ -48,6 +48,12 @@
                         <button type="button" role="radio" data-level="strong">つよい</button>
                     </div>
                 </div>
+                <div class="row">長さ
+                    <div id="length" class="level-pick" role="radiogroup" aria-label="長さ">
+                        <button type="button" role="radio" data-length="normal">30点</button>
+                        <button type="button" role="radio" data-length="short">短い（20点）</button>
+                    </div>
+                </div>
                 <p class="opponents" id="opponents"></p>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
@@ -136,7 +142,7 @@
         <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
-            <p>4つの陣営が森の覇権を争います。先に<strong>30点</strong>を取った陣営の勝ちです。陣営ごとに、点の取り方も手番の進め方もまったく違います。</p>
+            <p>4つの陣営が森の覇権を争います。先に<strong>30点</strong>を取った陣営の勝ちです。陣営ごとに、点の取り方も手番の進め方もまったく違います。長さ「短い」を選ぶと、<strong>20点</strong>で勝ちです（このゲームの短縮ルール）。</p>
             <h3 data-tab="目的">地図</h3>
             <p>12の空き地が道でつながっています。空き地には<strong>キツネ・ウサギ・ネズミ</strong>の印があり、四角い枠に建物を建てます。「遺」は遺跡（放浪者が探索します）。</p>
             <p>空き地は、兵と建物の合計が一番多い陣営が<strong>支配</strong>します（同数なら支配なし。鷲の王朝は同数でも支配）。外側の色の輪が支配している陣営です。</p>
