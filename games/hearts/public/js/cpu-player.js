@@ -7,12 +7,13 @@
  *   - 始める：クイーンを持っていなければ、低いスペードでクイーンをあぶり出す。それ以外は一番低い札
  *   - ついていけるとき：今の勝ち札より下の一番高い札で逃げる。逃げられないときは、最後なら一番高い札、途中なら一番低い札
  *   - ついていけないとき：クイーン → スペードの A・K → 高いハート → 高い札、の順に捨てる
+ * - チーム戦では、味方が取っているトリックに失点の札を入れない
  * - easy（やさしい）は、ほとんどでたらめに選び、15% だけふつうの決め方で選ぶ（渡す札も出す札も）
  * - normal（ふつう）は、上の決め方に、ときどきの誤りを混ぜる（強すぎないように）
  * - strong（つよい）は、誤りがない（ヒントにも使う）
  */
 
-import { QUEEN, suitOf, rankOf, isPoint } from './game.js';
+import { QUEEN, suitOf, rankOf, isPoint, partnerOf, trickWinner } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
@@ -108,6 +109,19 @@ export function decidePlay(view, random, profile = PROFILES.normal) {
     }
 
     const suit = suitOf(trick[0].card);
+    // チーム戦で、味方が取っているときは、失点の札を渡さない（ほかの札がなければ、小さい札）
+    if (view.team && trickWinner(trick) === partnerOf(view.you)) {
+        const clean = legal.filter(c => !isPoint(c));
+        if (clean.length === 0) return lowest(legal);
+        if (suitOf(legal[0]) !== suit) {
+            const bigSpades = clean.filter(c => suitOf(c) === 'S' && rankOf(c) > 12);
+            return highest(queenOut && bigSpades.length > 0 ? bigSpades : clean);
+        }
+        // ついていくときは、味方の札より下を出す。なければ一番高い札で引き取る
+        const top = Math.max(...trick.filter(t => suitOf(t.card) === suit).map(t => rankOf(t.card)));
+        const below = clean.filter(c => rankOf(c) < top);
+        return highest(below.length > 0 ? below : clean);
+    }
     // ついていけるとき
     if (suitOf(legal[0]) === suit) {
         const top = Math.max(...trick.filter(t => suitOf(t.card) === suit).map(t => rankOf(t.card)));

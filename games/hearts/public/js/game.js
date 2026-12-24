@@ -24,6 +24,11 @@
  * - 手札がハートだけなら、割れる前でもハートで始めてよい
  * - スペードのクイーンでは、ハートは割れない
  * - 失点が一番少ない人が複数いたら、その全員を勝ちとする
+ *
+ * 2人ずつのチーム戦（options.team）
+ * - 向かい合う2人（席 0・2 と 1・3）が味方。失点はチームの2人の合計で比べる
+ * - どちらかのチームの合計が100点に達したら終わり。少ないチームの2人とも勝ち（同点なら4人とも）
+ * - シュート・ザ・ムーンは1人で全部取ったときだけ。自分と味方は0点、相手の2人に13点ずつ
  */
 
 import { createSeed, createRandom, shuffle } from './random.js';
@@ -44,6 +49,9 @@ export const COMMAND_FIELDS = { pass: ['cards'], play: ['card'] };
 
 export const suitOf = (card) => card[1];
 export const rankOf = (card) => RANKS.indexOf(card[0]) + 2; // 2〜14
+export const partnerOf = (seat) => (seat + 2) % PLAYERS;
+// チームの失点の合計 [席0・2の組, 席1・3の組]。scores は席ごとの失点
+export const teamTotals = (scores) => [scores[0] + scores[2], scores[1] + scores[3]];
 export const pointsOf = (card) => (card === QUEEN ? 13 : suitOf(card) === 'H' ? 1 : 0);
 export const isPoint = (card) => pointsOf(card) > 0;
 export const DECK = SUITS.flatMap(s => RANKS.map(r => r + s));
@@ -76,11 +84,13 @@ export function legalCards(hand, trick, { firstTrick, broken }) {
 }
 
 export default class Game {
-    // players: [{ name, isCPU }]、options: { seed }
+    // players: [{ name, isCPU }]、options: { seed, team }
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error(`人数は${PLAYERS}人です`);
         const seed = (options.seed ?? createSeed()) >>> 0;
-        this.options = { seed };
+        this.team = options.team === true;
+        // 個人戦の保存は、今までと同じ形にする
+        this.options = this.team ? { seed, team: true } : { seed };
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU,
@@ -241,19 +251,31 @@ export default class Game {
     finishRound() {
         const taken = this.players.map(p => p.taken.reduce((s, c) => s + pointsOf(c), 0));
         const moon = taken.findIndex(t => t === 26);
-        const added = moon >= 0 ? taken.map((_, i) => (i === moon ? 0 : 26)) : taken;
+        const added = moon < 0 ? taken : taken.map((_, i) => {
+            if (this.team) return i % 2 === moon % 2 ? 0 : 13;
+            return i === moon ? 0 : 26;
+        });
         this.players.forEach((p, i) => { p.score += added[i]; });
         this.turn = null;
         this.emit({ type: 'roundEnd', round: this.round, taken, added, moon: moon >= 0 ? moon : null, scores: this.players.map(p => p.score) });
         this.log(moon >= 0 ? `${this.players[moon].name}がシュート・ザ・ムーン` : `第${this.round}ラウンドが終わりました`);
-        if (this.players.some(p => p.score >= END_SCORE)) return this.endGame();
+        if (this.finalScores().some(score => score >= END_SCORE)) return this.endGame();
         this.deal();
+    }
+
+    // 勝敗を比べる点（席ごと）。チーム戦は、自分のチームの合計
+    finalScores() {
+        const scores = this.players.map(p => p.score);
+        if (!this.team) return scores;
+        const totals = teamTotals(scores);
+        return scores.map((_, seat) => totals[seat % 2]);
     }
 
     endGame() {
         this.phase = 'end';
-        const best = Math.min(...this.players.map(p => p.score));
-        this.winners = this.players.filter(p => p.score === best).map(p => p.id);
+        const scores = this.finalScores();
+        const best = Math.min(...scores);
+        this.winners = this.players.filter(p => scores[p.id] === best).map(p => p.id);
         this.emit({ type: 'end', winners: [...this.winners], scores: this.players.map(p => p.score) });
         this.log(`${this.winners.map(id => this.players[id].name).join('と')}の勝ちです`);
     }
@@ -263,6 +285,7 @@ export default class Game {
     // 全員に見せてよい状態（イベントに付けて、画面がその時点の様子を描けるようにする）
     publicState() {
         return {
+            ...(this.team ? { team: true } : {}),
             phase: this.phase,
             round: this.round,
             offset: this.passOffset(),
