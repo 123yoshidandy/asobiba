@@ -23,6 +23,8 @@
  * - 一色碁（options.oneColor）：どちらの石も同じ色に見せる。画面の見せ方だけで、ルールと CPU は同じ
  * - 石取り（options.capture：1・3・5）：その数の石を先に取ったら勝ち。9路、置き石・コミなし
  *   2人が続けてパスしたら、死に石を決めずに、取った数の多いほうの勝ち（同じなら引き分け）
+ * - 2手ずつ（options.double）：黒の最初の手番（置き碁では白の最初の手番）だけ1子、あとは1手番に2子。石取りとは組み合わせない
+ *   手番の途中のパスは、残りを打たずに手番を終える（続けてのパスには数えない）。コウは、次の1子にだけ効く
  *
  * 持ち時間（options.clock。clock.js）
  * - 時計が進むのは、打つ段階の手番の人だけ。死に石を決める段階では、どちらの時計も止める
@@ -65,7 +67,8 @@ export const VARIANTS = {
     onecolor: { label: '一色碁', options: { oneColor: true } },
     capture1: { label: '石取り1子（9路）', options: { capture: 1, size: CAPTURE_SIZE, handicap: 0 } },
     capture3: { label: '石取り3子（9路）', options: { capture: 3, size: CAPTURE_SIZE, handicap: 0 } },
-    capture5: { label: '石取り5子（9路）', options: { capture: 5, size: CAPTURE_SIZE, handicap: 0 } }
+    capture5: { label: '石取り5子（9路）', options: { capture: 5, size: CAPTURE_SIZE, handicap: 0 } },
+    double: { label: '2手ずつ', options: { double: true } }
 };
 export const variantOptions = (key) => (Object.hasOwn(VARIANTS, key) ? VARIANTS[key].options : {});
 
@@ -80,7 +83,9 @@ export function normalizeOptions(options = {}) {
     const clock = normalizeClock(options.clock);
     const capture = options.capture ?? 0;
     if (capture !== 0 && (!CAPTURE_GOALS.includes(capture) || size !== CAPTURE_SIZE || handicap !== 0)) throw new Error('石取りの設定が正しくありません');
-    const variant = { ...(capture ? { capture } : {}), ...(options.oneColor === true ? { oneColor: true } : {}) };
+    const double = options.double === true;
+    if (double && capture) throw new Error('2手ずつと石取りは一緒に選べません');
+    const variant = { ...(capture ? { capture } : {}), ...(options.oneColor === true ? { oneColor: true } : {}), ...(double ? { double: true } : {}) };
     const black = handicap === 0 && options.blackSeat === 1 ? { blackSeat: 1 } : {};
     return { size, komi: capture ? 0 : komi, handicap, ...variant, ...black, ...(clock ? { clock } : {}) };
 }
@@ -103,6 +108,10 @@ export default class Game {
         this.placed = [0, this.handicapStones.length, 0];   // 色ごとに打った石の数（置き石を含む）
         this.current = this.handicapStones.length ? 1 : this.blackSeat;
         this.ko = -1;
+        this.heldKo = -1;                                   // 2手ずつで、手番の途中で取ったコウ（残りを打たなければ相手に効く）
+        this.turn = 0;                                      // 終わった手番の数
+        this.used = 0;                                      // この手番に打った石の数
+        this.recent = [];                                   // 最後に石を打った手番の石
         this.prisoners = { [BLACK]: 0, [WHITE]: 0 };       // 色ごとの、取った石の数
         this.moveNumber = 0;                                // 手数（パスも1手）
         this.passes = 0;                                    // 続けてのパスの数
@@ -255,16 +264,32 @@ export default class Game {
         return true;
     }
 
+    // この手番に打てる石の数（2手ずつでは、最初の手番だけ1子）
+    quota() {
+        return this.options.double && this.turn > 0 ? 2 : 1;
+    }
+
+    endTurn(seat) {
+        this.turn++;
+        this.used = 0;
+        this.current = 1 - seat;
+    }
+
     play(seat, sq, res) {
         const color = this.stoneOf(seat);
         this.board = res.board;
-        this.ko = res.ko;
+        const goesOn = this.used + 1 < this.quota();
+        this.recent = this.used > 0 ? [...this.recent, sq] : [sq];
+        // コウは相手の手を止める決まりなので、自分の2子目には効かせない
+        this.ko = goesOn ? -1 : res.ko;
+        this.heldKo = goesOn ? res.ko : -1;
         this.prisoners[color] += res.captured.length;
         this.placed[color]++;
         this.moveNumber++;
         this.passes = 0;
         this.lastMove = { seat, sq, captured: [...res.captured] };
-        this.current = 1 - seat;
+        if (goesOn) this.used++;
+        else this.endTurn(seat);
         this.log(`${this.moveNumber}. ${this.players[seat].name}：${sqName(sq, this.size)}${res.captured.length ? `（${res.captured.length}子を取る）` : ''}`);
         this.pushEvent({ type: 'move', seat, sq, captured: [...res.captured] });
         if (this.options.capture && this.prisoners[color] >= this.options.capture) this.endWithoutScore(seat, 'capture');
@@ -272,10 +297,13 @@ export default class Game {
 
     pass(seat) {
         this.moveNumber++;
-        this.passes++;
-        this.ko = -1;
+        const midTurn = this.used > 0;
+        this.passes = midTurn ? 0 : this.passes + 1;
+        this.ko = midTurn ? this.heldKo : -1;
+        this.heldKo = -1;
+        if (!midTurn) this.recent = [];
         this.lastMove = { seat, sq: -1, captured: [] };
-        this.current = 1 - seat;
+        this.endTurn(seat);
         this.log(`${this.moveNumber}. ${this.players[seat].name}：パス`);
         this.pushEvent({ type: 'pass', seat });
         if (this.passes < 2) return;

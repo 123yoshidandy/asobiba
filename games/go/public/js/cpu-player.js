@@ -9,6 +9,7 @@
  * - やさしい：ほとんど合法手からの無作為（読まない。自分の目は埋めない。打てる所がなければパス）。1割強だけ、プレイアウト 300回の読みで指す
  * - 旧い保存の強さ（expert・hard）は normalizeLevel で つよい に読み替える
  * - 死に石を決める段階では、人の指定にそのまま同意する（確定する）
+ * - 2手ずつ：読み（engine.js）が、同じ色が続けて打つ順で進める。1子ずつ決める
  * - 石取り：勝ちになる取りはすぐ打つ。読みは、先に決めた数を取ったほうを勝ちとする。投了はしない
  * 持ち時間があるときは、残りの時間から1手に使う時間を決め（clock.js の cpuBudget）、読みをその時間で打ち切る（時間切れにならない）
  */
@@ -71,7 +72,8 @@ export function think(view, level = 'normal') {
     return search({
         board: view.board, size, toPlay: view.toPlay, ko: view.ko, komi: view.options.komi, placed: view.placed,
         lastMove: view.lastMove ? view.lastMove.sq : -1, passes: view.passes, ply: view.moveNumber,
-        goal: view.options.capture ?? 0, captured: [0, view.prisoners[1], view.prisoners[2]]
+        goal: view.options.capture ?? 0, captured: [0, view.prisoners[1], view.prisoners[2]],
+        turn: view.turn ?? null
     }, { playouts, seed: boardSeed(view.board, view.moveNumber * 7 + view.toPlay), maxMs: thinkMs(view), allowPass: late || view.passes > 0 });
 }
 

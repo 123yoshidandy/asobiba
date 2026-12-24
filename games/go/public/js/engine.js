@@ -245,22 +245,35 @@ function playoutMove(b, c, last, random) {
  * プレイアウト：b を終局まで打ち進め、黒から見た日本式の差（コミ込み）を返す
  * firstPlay：AMAF 用。点ごとに、最初に打った色（0 はまだ）
  * goal・caps：石取りのとき、勝ちになる数と、色ごとの取った数（書き換える）。返り値は勝ち負け（1・-1・0）
+ * turn：2手ずつのときの { left: この手番の残り, used: この手番に打った数 }（1子ずつなら null）
  */
-export function playout(b, toPlay, last, komi, random, firstPlay, owner, goal = 0, caps = null) {
+export function playout(b, toPlay, last, komi, random, firstPlay, owner, goal = 0, caps = null, turn = null) {
     const limit = b.size * b.size * 2;
     let passes = 0;
     let c = toPlay;
+    let left = turn ? turn.left : 1;
+    let used = turn ? turn.used : 0;
+    // 取り・逃げを見る石は、相手が最後に打った石
+    let seen = used > 0 ? -1 : last;
     for (let i = 0; i < limit && passes < 2; i++) {
-        const p = playoutMove(b, c, last, random);
-        if (p < 0) passes++;
+        const p = playoutMove(b, c, seen, random);
+        if (p < 0) passes = used > 0 ? 0 : passes + 1;
         else {
             passes = 0;
             if (firstPlay && firstPlay[p] === 0) firstPlay[p] = c;
         }
         const taken = b.play(p, c);
         if (goal && (caps[c] += taken) >= goal) return c === 1 ? 1 : -1;
-        last = p;
-        c = 3 - c;
+        if (p >= 0 && left > 1) {
+            left--;
+            used++;
+            b.ko = -1;
+        } else {
+            seen = p;
+            c = 3 - c;
+            left = turn ? 2 : 1;
+            used = 0;
+        }
     }
     if (goal) return Math.sign(caps[1] - caps[2]);
     return b.areaDiff(owner) - (b.placed[1] - b.placed[2]) - komi;
@@ -356,7 +369,7 @@ function select(node) {
 /**
  * 探索して手を決める
  * state：{ board, size, toPlay（1・2）, ko, komi, placed: [0, 黒, 白], lastMove（sq か -1）, passes（続けてのパスの数）, ply,
- *   goal・captured: [0, 黒, 白]（石取りのときだけ） }
+ *   goal・captured: [0, 黒, 白]（石取りのときだけ）, turn: { left, used }（2手ずつのときだけ） }
  * options：{ playouts, seed, maxMs, allowPass }
  * 返り値：{ move（sq か -1 パス）, winrate（toPlay から見た）, visits, playouts, children（[{ move, n, q }]）}
  */
@@ -368,7 +381,9 @@ export function search(state, { playouts = 1000, seed = 1, maxMs = 10000, allowP
     const firstPlay = new Uint8Array(root.W * root.W);
     const earlyPhase = (state.ply ?? 0) < size * size / 3;
     const rootNode = new Node(-1, 3 - toPlay, null);
-    const lastRoot = state.lastMove >= 0 ? root.points[state.lastMove] : -1;
+    const rootTurn = state.turn ?? null;
+    // 手番の途中では、直前の石は自分の石なので見ない
+    const lastRoot = state.lastMove >= 0 && !(rootTurn?.used > 0) ? root.points[state.lastMove] : -1;
     expand(rootNode, root, toPlay, allowPass, earlyPhase);
     const started = Date.now();
     const path = [];
@@ -383,6 +398,8 @@ export function search(state, { playouts = 1000, seed = 1, maxMs = 10000, allowP
         let c = toPlay;
         let last = lastRoot;
         let passes = state.passes ?? 0;
+        let left = rootTurn ? rootTurn.left : 1;
+        let used = rootTurn ? rootTurn.used : 0;
         let winner = 0;              // 石取りで、木の中で決まった側
         caps[1] = state.captured?.[1] ?? 0;
         caps[2] = state.captured?.[2] ?? 0;
@@ -396,9 +413,18 @@ export function search(state, { playouts = 1000, seed = 1, maxMs = 10000, allowP
             if (node.move >= 0) {
                 passes = 0;
                 if (firstPlay[node.move] === 0) firstPlay[node.move] = c;
-            } else passes++;
-            last = node.move;
-            c = 3 - c;
+            } else passes = used > 0 ? 0 : passes + 1;
+            if (node.move >= 0 && left > 1) {
+                left--;
+                used++;
+                work.ko = -1;
+                last = -1;
+            } else {
+                last = node.move;
+                c = 3 - c;
+                left = rootTurn ? 2 : 1;
+                used = 0;
+            }
             path.push(node);
             if (winner) break;
             if (node.n - PRIOR_N >= 1 && !node.children && passes < 2) {
@@ -409,7 +435,7 @@ export function search(state, { playouts = 1000, seed = 1, maxMs = 10000, allowP
         const diff = winner ? (winner === 1 ? 1 : -1)
             : passes >= 2
                 ? (goal ? Math.sign(caps[1] - caps[2]) : work.areaDiff(null) - (work.placed[1] - work.placed[2]) - komi)
-                : playout(work, c, last, komi, random, firstPlay, null, goal, caps);
+                : playout(work, c, last, komi, random, firstPlay, null, goal, caps, rootTurn ? { left, used } : null);
         // 勝ち負けに、点差を少し混ぜる（大差のときに手が緩まないように）
         const scoreBonus = 0.1 / (1 + Math.exp(-diff / 5));
         const blackResult = goal ? (diff + 1) / 2 : (diff > 0 ? 0.9 : diff < 0 ? 0 : 0.45) + scoreBonus;
@@ -419,7 +445,7 @@ export function search(state, { playouts = 1000, seed = 1, maxMs = 10000, allowP
             n.w += result;
             // RAVE：この節から打つ側が、プレイアウトの中で最初に打った点を、子に数える
             if (n.children) {
-                const mover = 3 - n.color;
+                const mover = n.children[0].color;
                 const moverResult = mover === 1 ? blackResult : 1 - blackResult;
                 for (const child of n.children) {
                     if (child.move >= 0 && firstPlay[child.move] === mover) {
