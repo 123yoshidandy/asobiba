@@ -2,7 +2,7 @@
  * タタミバリの画面
  * マスの間の線に沿って、点から点へなぞると、通った辺に線を引く（最初の辺にすでに線があれば、なぞった辺の線を消す）
  * 線を押すと、その線を引く・消す。指を離したときに1つの入力として送る
- * ヒントの光らせるもの（highlight）はマスの番号
+ * ヒントの光らせるもの（highlight）はマスの番号と、理由になるマス { why: 番号 }（点線の丸を付ける。長方形の中のマスもある）
  */
 
 import { injectStyle, svg, observeSize, cellsBetween } from '../common/dom.js';
@@ -29,6 +29,7 @@ const CSS = `
 @keyframes tatami-edge-in { from { opacity: 0; } }
 .tatamibari .symbol { fill: var(--ink); pointer-events: none; }
 .tatamibari .hint-frame { fill: none; stroke: var(--hint); stroke-width: 3; stroke-dasharray: 3 4; }
+.tatamibari .hint-why { fill: none; stroke: var(--hint); stroke-width: .07; stroke-dasharray: .02 .13; stroke-linecap: round; }
 .tatamibari .frame { fill: none; stroke: var(--ink); stroke-width: 2.5; }
 .tatamibari.solved .frame { stroke: var(--accent-strong); stroke-width: 3; }
 .tatamibari.solved .edge { stroke: var(--accent-strong); }
@@ -86,7 +87,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let prevEdges = null; // 前に描いた線（新しく引いた線だけを軽く現れさせる）
     const paint = () => {
         const errors = new Set(decoration.errors ?? []);
-        // 理由になるマス（{ why }）は色だけ付けて、枠は長方形（消す線の両側）にだけ付ける
+        // 理由になるマス（{ why }）は点線の丸を付ける（長方形の外は、うすい色も）。枠は長方形（消す線の両側）にだけ付ける
         const lit = new Set((decoration.highlight ?? []).filter(x => typeof x === 'number'));
         const why = new Set((decoration.highlight ?? []).flatMap(x => (typeof x === 'number' ? [] : [x.why])));
         // 今のなぞりを重ねた線
@@ -122,11 +123,12 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             const [r1, r2, c1, c2] = [Math.min(...rows), Math.max(...rows), Math.min(...cols), Math.max(...cols)];
             top.push(svg('rect', { class: 'hint-frame', x: c1 + 0.08, y: r1 + 0.08, width: c2 - c1 + 0.84, height: r2 - r1 + 0.84, rx: 0.1, 'vector-effect': 'non-scaling-stroke' }));
         }
+        why.forEach(i => top.push(svg('circle', { class: 'hint-why', cx: (i % w) + 0.5, cy: Math.floor(i / w) + 0.5, r: 0.4 })));
         topLayer.replaceChildren(...top);
         marks.forEach((mark, i) => {
             mark.classList.toggle('error', errors.has(i));
             mark.classList.toggle('recommended', lit.has(i) || why.has(i));
-            mark.classList.toggle('why', why.has(i));
+            mark.classList.toggle('why', why.has(i) && !lit.has(i));
         });
         root.classList.toggle('solved', Boolean(decoration.solved));
     };
