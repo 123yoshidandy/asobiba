@@ -211,8 +211,10 @@ export default class UI extends Shell {
             return `<button type="button" class="tile ${used ? 'used' : ''} ${chosen ? 'chosen' : ''}" data-tap="rack" data-index="${index}">${face(tile)}</button>`;
         }).join('');
         const rest = view.hands ? view.players.filter((p) => p.id !== view.you).map((p) => `${p.name}の残り：${view.hands[p.id].join('') || 'なし'}`).join('　') : '';
-        $('#table').innerHTML = `<ul class="scores">${players}</ul><div class="board">${cells}</div><div class="rack">${rack}</div>${rest ? `<div class="rest">${escapeHtml(rest)}</div>` : ''}`;
-        $('#message').innerHTML = `<div class="last">${escapeHtml(this.lastText())}</div><div>${escapeHtml(this.guide())}</div>`;
+        $('#table').innerHTML = `<ul class="scores">${players}</ul><div class="board">${cells}</div><div class="rack">${rack}</div>`;
+        // 終局のあとは、最後の手の代わりに、ほかの人の残りの牌を出す
+        $('#message').classList.toggle('ended', Boolean(rest));
+        $('#message').innerHTML = `<div class="last">${escapeHtml(rest || this.lastText())}</div><div>${escapeHtml(this.guide())}</div>`;
         let actions;
         if (view.phase === 'end') actions = this.endActions();
         else if (view.you === null) actions = '<span class="act-label">観戦しています</span>';
