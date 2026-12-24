@@ -133,7 +133,7 @@ export default class UI extends Shell {
     result(state) {
         const winner = state.wins[0] > state.wins[1] ? 0 : 1;
         const title = state.mode === 'two' ? `${NAMES[winner]}の勝ち！` : winner === 0 ? 'あなたの勝ち！' : 'CPU の勝ち';
-        return { title, main: `${state.wins[0]} - ${state.wins[1]}`, rows: [['取った番数', `${state.bout}`]] };
+        return { title, main: `${state.wins[0]} - ${state.wins[1]}`, rows: [['取組の数', `${state.bout}番`]] };
     }
 
     drawTitleArt() {
