@@ -31,11 +31,11 @@ const fillomino = {
     name: 'フィルオミノ',
     rules: [
         '空いているマスに数字を入れます。同じ数字が縦か横につながったかたまりの大きさが、その数字と同じになるようにします（1 は1マスだけ、3 は3マスのかたまり、5 は5マスのかたまり）。',
-        '最初から書いてある数字（ヒント）は、変えられません。ヒントの数字も、かたまりの一部です。',
+        '入れる数字は、1 から、下の数字ボタンにあるいちばん大きい数字までです。最初から書いてある数字（ヒント）は、変えられません。ヒントの数字もかたまりの一部ですが、ヒントが1つもないかたまりもあります。',
         '同じ数字のかたまりが、となりあって1つにつながってしまってはいけません。たとえば 3 のかたまりのとなりに 3 を置くと、大きさが 3 を超えてしまいます。',
         '全部のマスが埋まって、どのかたまりも数字と同じ大きさになれば完成です。答えは1つだけになるように作ってあります。当てずっぽうはいりません。'
     ],
-    controls: '下の数字ボタンで、書き込む数字を選びます。マスを押すとその数字が入り、同じ数字のマスをもう一度押すと消えます。なぞると続けて書けます。「消す」を選ぶと、押したマスを空きにできます。',
+    controls: '下の数字ボタンで、書き込む数字を選びます。マスを押すとその数字が入り、同じ数字のマスをもう一度押すと消えます。なぞると、空きのマスに続けて書けます（消すなぞりは、始めのマスと同じ数字だけを消します）。「消す」を選ぶと、押したマスを空きにできます。',
     controlsShort: '下で数字を選び、マスを押すかなぞる',
     difficulties: { easy: sizeLabel('easy'), normal: sizeLabel('normal'), hard: sizeLabel('hard') },
     // CPU が1手（ヒント1つ分）にかける秒数の目安（ふつうの強さ）
@@ -56,12 +56,14 @@ const fillomino = {
 
     applyInput(puzzle, state, input) {
         if (!input || input.type !== 'set') return state;
-        const { cell, value } = input;
-        if (!Number.isInteger(cell) || cell < 0 || cell >= puzzle.grid.length) return state;
+        // 1マス（cell）か、なぞった何マスか（cells）
+        const { value } = input;
+        const targets = Array.isArray(input.cells) ? input.cells : [input.cell];
+        if (!targets.every(cell => Number.isInteger(cell) && cell >= 0 && cell < puzzle.grid.length && puzzle.grid[cell] === 0)) return state;
         if (!Number.isInteger(value) || value < 0 || value > puzzle.max) return state;
-        if (puzzle.grid[cell] !== 0 || state.cells[cell] === value) return state;
+        if (targets.every(cell => state.cells[cell] === value)) return state;
         const cells = state.cells.slice();
-        cells[cell] = value;
+        targets.forEach(cell => { cells[cell] = value; });
         return { cells };
     },
 
