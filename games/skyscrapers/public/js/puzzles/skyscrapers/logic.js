@@ -7,6 +7,9 @@
  * 状態  { values, notes }   values はマスごとの数字（最初の数字も入る）。notes は候補のメモ（ビット d が数字 d）
  * 入力  { type: 'set' | 'note', cell, value }
  *
+ * 空き地の盤（variant: 'park'）：どの行・列にも、空き地が1つと、高さ 1〜size−1 のビルが1つずつ。
+ *         空き地はマスの値 size で表す（見える数を数えるときは高さ 0）。どの種類かはシードで決まる（variantSeed）
+ *
  * 解く理屈（level）：1＝外の数字から置ける高さの上限・1つに決まるマス、2＝列の並び方をすべて調べる
  */
 
@@ -18,6 +21,16 @@ export const SPECS = {
     hard: { size: 6, level: 2, extra: 0 }
 };
 export const SIDES = ['top', 'bottom', 'left', 'right'];
+
+// シードの置き場：ふだんの乱数のシード（2^32 未満）とは重ならない所。乱数に使うのは下の32ビットだけ
+const PARK_BASE = 2 ** 40;
+export const variantSeed = (variant, seed) => (variant === 'park' ? PARK_BASE : 0) + (seed >>> 0);
+export const variantOfSeed = (seed) => (seed >= PARK_BASE ? 'park' : 'standard');
+export const isPark = (puzzle) => puzzle.variant === 'park';
+// いちばん高いビル
+export const tallestOf = (puzzle) => (isPark(puzzle) ? puzzle.size - 1 : puzzle.size);
+// マスの値の並びを、ビルの高さの並びにする（空き地は 0）
+export const heightsOf = (puzzle, line) => (isPark(puzzle) ? line.map(v => (v === puzzle.size ? 0 : v)) : line);
 
 export function visible(heights) {
     let max = 0;
@@ -39,20 +52,22 @@ export function unitsOf(size) {
 }
 
 const permCache = new Map();
-function permutations(size) {
-    if (!permCache.has(size)) {
+function permutations(size, park) {
+    const key = park ? `p${size}` : size;
+    if (!permCache.has(key)) {
         const list = [];
         const walk = (line, used) => {
             if (line.length === size) {
-                list.push({ line, front: visible(line), back: visible([...line].reverse()) });
+                const heights = park ? line.map(v => (v === size ? 0 : v)) : line;
+                list.push({ line, front: visible(heights), back: visible([...heights].reverse()) });
                 return;
             }
             for (let v = 1; v <= size; v++) if (!(used & (1 << v))) walk([...line, v], used | (1 << v));
         };
         walk([], 0);
-        permCache.set(size, list);
+        permCache.set(key, list);
     }
-    return permCache.get(size);
+    return permCache.get(key);
 }
 
 const single = (mask) => (mask && !(mask & (mask - 1)) ? 31 - Math.clz32(mask) : 0);
@@ -97,16 +112,19 @@ export function nextDeduction(puzzle, values, level = 2) {
         }
         return null;
     };
-    // 外の数字から：手前から d マス目（0 始まり）には、n − 数字 ＋ 1 ＋ d までしか置けない。数字が 1 なら手前は n
+    // 外の数字から：手前から d マス目（0 始まり）には、いちばん高い値 − 数字 ＋ 1 ＋ d までしか置けない。数字が 1 なら手前はいちばん高いビル
+    // （空き地の盤では、どのマスも空き地になれる）
+    const tall = tallestOf(puzzle);
+    const parkBit = isPark(puzzle) ? 1 << size : 0;
     for (const unit of units) {
         for (const side of [unit.a, unit.b]) {
             const clue = clues[side][unit.index];
             if (!clue) continue;
             const cells = side === unit.a ? unit.cells : [...unit.cells].reverse();
-            if (clue === 1) narrow(cells[0], 1 << size, { type: 'one', side, clue });
+            if (clue === 1) narrow(cells[0], (1 << tall) | parkBit, { type: 'one', side, clue });
             cells.forEach((cell, d) => {
-                const max = size - clue + 1 + d;
-                if (max < size) narrow(cell, (1 << (max + 1)) - 1, { type: 'bound', side, clue, max });
+                const max = tall - clue + 1 + d;
+                if (max < tall) narrow(cell, ((1 << (max + 1)) - 1) | parkBit, { type: 'bound', side, clue, max });
             });
         }
     }
@@ -119,7 +137,7 @@ export function nextDeduction(puzzle, values, level = 2) {
             const a = clues[unit.a][unit.index];
             const b = clues[unit.b][unit.index];
             const union = new Array(size).fill(0);
-            for (const p of permutations(size)) {
+            for (const p of permutations(size, isPark(puzzle))) {
                 if ((a && p.front !== a) || (b && p.back !== b)) continue;
                 if (unit.cells.some((c, i) => !(cand[c] & (1 << p.line[i])))) continue;
                 p.line.forEach((v, i) => { union[i] |= 1 << v; });
@@ -151,11 +169,14 @@ export function violations(puzzle, values) {
     for (const unit of unitsOf(size)) {
         const line = unit.cells.map(c => values[c]);
         const same = unit.cells.filter((c, i) => line[i] && line.indexOf(line[i]) !== line.lastIndexOf(line[i]));
-        if (same.length) note(same, `同じ${unit.kind === 'row' ? '行' : '列'}に、同じ高さがあります`);
+        const where = unit.kind === 'row' ? '行' : '列';
+        const parks = isPark(puzzle) && same.some(c => values[c] === size);
+        if (same.length) note(same, parks ? `同じ${where}に、空き地が2つ以上あります` : `同じ${where}に、同じ高さがあります`);
         if (!line.every(Boolean)) continue;
         for (const side of [unit.a, unit.b]) {
             const clue = clues[side][unit.index];
-            const seen = visible(side === unit.a ? line : [...line].reverse());
+            const heights = heightsOf(puzzle, line);
+            const seen = visible(side === unit.a ? heights : [...heights].reverse());
             if (clue && seen !== clue) note(unit.cells, `外の数字 ${clue} のところ、実際には ${seen} 棟見えます`);
         }
     }
@@ -189,16 +210,17 @@ export function countSolutions(puzzle, limit = 2) {
 export function generate(seed, difficulty) {
     const { size, level, extra } = SPECS[difficulty] ?? SPECS.normal;
     const random = createRandom(seed);
+    const extraFields = variantOfSeed(seed) === 'park' ? { variant: 'park' } : {};
     const range = () => shuffle(Array.from({ length: size }, (_, i) => i), random);
     const [rows, cols, digits] = [range(), range(), range()];
     const answer = rows.flatMap(r => cols.map(c => digits[(r + c) % size] + 1));
     const clues = Object.fromEntries(SIDES.map(side => [side, new Array(size).fill(0)]));
     for (const unit of unitsOf(size)) {
-        const line = unit.cells.map(c => answer[c]);
+        const line = heightsOf({ size, ...extraFields }, unit.cells.map(c => answer[c]));
         clues[unit.a][unit.index] = visible(line);
         clues[unit.b][unit.index] = visible([...line].reverse());
     }
-    const puzzle = { size, clues, givens: new Array(size * size).fill(0) };
+    const puzzle = { size, ...extraFields, clues, givens: new Array(size * size).fill(0) };
     // 外の数字だけで決まらないマスには、最初の数字を足す
     const added = [];
     for (;;) {

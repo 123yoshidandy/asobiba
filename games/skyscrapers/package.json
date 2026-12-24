@@ -9,6 +9,9 @@
     "sw": "node ../../packages/puzzle-kit/tools/precache.mjs ."
   },
   "portal": {
+    "variants": [
+      "空き地"
+    ],
     "original": "Skyscrapers",
     "aliases": [
       "ビルの見える数",
