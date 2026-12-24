@@ -238,3 +238,18 @@ describe('操作の種類の確かめ', () => {
         }
     });
 });
+
+describe('観戦（ドミニオン）', () => {
+    it('観戦者には手札と選択の中身が入らないビューが届き、操作は断られる', async () => {
+        const server = createTestServer(game);
+        const clients = await server.createRoom(['あき', 'はる']);
+        await clients[0].send('start');
+        const watcher = server.connect();
+        await watcher.send('join', { roomCode: clients[0].last('joined').roomCode, name: '見る人', spectate: true });
+        const view = watcher.last('state').view;
+        expect(view.viewerId).toBeNull();
+        expect(view.players.every(p => p.hand === null && p.shadows === null && p.nativeVillage === null)).toBe(true);
+        await watcher.send('command', { command: { type: 'endTurn' } });
+        expect(watcher.last('error').code).toBe('spectator');
+    });
+});

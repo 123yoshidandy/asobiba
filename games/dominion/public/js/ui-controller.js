@@ -378,6 +378,7 @@ class UIController {
     playSounds(prev, view) {
         if (!prev || prev.viewerId !== view.viewerId) return;
         if (view.result && !prev.result) {
+            if (view.viewerId === null) return music.play('win'); // 観戦
             const [first, second] = view.result;
             const mine = view.result.find(entry => entry.playerId === view.viewerId);
             if (!mine || resultRank(view.result, mine) !== 1) return music.play('lose');
@@ -438,7 +439,8 @@ class UIController {
         this.recordLocalResult(view);
         this.modal.showGameResults(view.result, {
             online: this.isOnline(),
-            isHost: this.isOnline() && this.gameController.isHost()
+            isHost: this.isOnline() && this.gameController.isHost(),
+            watching: view.viewerId === null
         });
     }
 

@@ -68,6 +68,7 @@ class UIView {
         this.elements.gameStatus.innerHTML = `
             <span class="status-player">${escapeHtml(currentPlayer.name)}${cpuLabel}</span>
             ${controller ? `<span class="status-waiting">${escapeHtml(controller.name)}が支配中</span>` : ''}
+            ${view.viewerId === null ? '<span class="status-waiting">観戦中</span>' : ''}
             ${view.missionTurn ? '<span class="status-waiting">伝道のターン（カードは購入できない）</span>' : ''}
             ${this.getPhaseStepsHtml(view)}
             ${view.prompt?.waiting ? `<span class="status-waiting">${escapeHtml(view.prompt.playerName)}が選択中</span>` : ''}
@@ -606,6 +607,7 @@ class UIView {
     updateGameControls(view) {
         // 自分の手番でなければ操作ボタンを無効にする
         this.elements.endTurnBtn.disabled = !view.isMyTurn;
+        this.elements.endTurnBtn.hidden = view.viewerId === null; // 観戦者には操作のボタンを出さない
 
         // アクションボタン
         let actionButtonsHtml = '';
