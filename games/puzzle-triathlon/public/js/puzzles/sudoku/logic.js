@@ -15,16 +15,17 @@
  *   variant: 'thermo'（温度計）：温度計の根元から先へ、数字が大きくなる。thermos は [根元のマス, 次のマス…] の一覧
  *   variant: 'twin'・'ring'（つながった盤）：9×9 の盤が2つ・4つ、角のブロックを共有する。boards は盤の左上の [行, 列]。
  *            マスは使う所だけに番号を振る（givens・values は、行ごと・左から並べた、使うマスの数の長さ）
+ *   variant: 'knight'（桂馬）：桂馬の動きで届く2マスにも、同じ数字を置かない（まとまりではないので、peers と knight に入れる）
  * どの種類を作るかはシードで決まる（variantSeed）。2^40 より小さいシードは、ふつうの問題
  */
 
 import { createRandom, shuffle, randomInt } from '../../random.js';
 
-export const VARIANTS = ['standard', 'diagonal', 'jigsaw', 'greater', 'arrow', 'twin', 'ring', 'thermo'];
+export const VARIANTS = ['standard', 'diagonal', 'jigsaw', 'greater', 'arrow', 'twin', 'ring', 'thermo', 'knight'];
 // シードの置き場：ふだんの乱数のシード（2^32 未満）とは重ならない所。乱数に使うのは下の32ビットだけ
-const VARIANT_BASE = { diagonal: 2 ** 40, jigsaw: 2 ** 41, greater: 2 ** 42, arrow: 2 ** 43, twin: 2 ** 44, ring: 2 ** 45, thermo: 2 ** 46 };
+const VARIANT_BASE = { diagonal: 2 ** 40, jigsaw: 2 ** 41, greater: 2 ** 42, arrow: 2 ** 43, twin: 2 ** 44, ring: 2 ** 45, thermo: 2 ** 46, knight: 2 ** 47 };
 export const variantSeed = (variant, seed) => (VARIANT_BASE[variant] ?? 0) + (seed >>> 0);
-export const variantOfSeed = (seed) => (seed >= VARIANT_BASE.thermo ? 'thermo' : seed >= VARIANT_BASE.ring ? 'ring' : seed >= VARIANT_BASE.twin ? 'twin' : seed >= VARIANT_BASE.arrow ? 'arrow' : seed >= VARIANT_BASE.greater ? 'greater' : seed >= VARIANT_BASE.jigsaw ? 'jigsaw' : seed >= VARIANT_BASE.diagonal ? 'diagonal' : 'standard');
+export const variantOfSeed = (seed) => (seed >= VARIANT_BASE.knight ? 'knight' : seed >= VARIANT_BASE.thermo ? 'thermo' : seed >= VARIANT_BASE.ring ? 'ring' : seed >= VARIANT_BASE.twin ? 'twin' : seed >= VARIANT_BASE.arrow ? 'arrow' : seed >= VARIANT_BASE.greater ? 'greater' : seed >= VARIANT_BASE.jigsaw ? 'jigsaw' : seed >= VARIANT_BASE.diagonal ? 'diagonal' : 'standard');
 
 // 難しさごとの大きさと作り方（level 1：一つに決まるマスを探すだけで解ける。level 2：候補をしぼる理屈も使う）
 export const SPECS = {
@@ -124,7 +125,19 @@ export function geometry(puzzle) {
         units.push({ kind: 'diag', index: 0, cells: Array.from({ length: size }, (_, i) => i * size + i) });
         units.push({ kind: 'diag', index: 1, cells: Array.from({ length: size }, (_, i) => i * size + size - 1 - i) });
     }
-    return remember(key, finishGeometry(size, { n, units, boxOf }));
+    const geo = finishGeometry(size, { n, units, boxOf });
+    if (variant === 'knight') addKnight(geo);
+    return remember(key, geo);
+}
+
+const KNIGHT_STEPS = [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]];
+function addKnight(geo) {
+    const { size } = geo;
+    geo.knight = geo.peers.map((_, i) => KNIGHT_STEPS
+        .map(([dr, dc]) => [Math.floor(i / size) + dr, (i % size) + dc])
+        .filter(([r, c]) => r >= 0 && c >= 0 && r < size && c < size)
+        .map(([r, c]) => r * size + c));
+    geo.peers = geo.peers.map((peers, i) => [...new Set([...peers, ...geo.knight[i]])]);
 }
 
 function finishGeometry(size, { n, units, boxOf }) {
@@ -223,6 +236,9 @@ export function restrict(puzzle, geo, grid, cand) {
 // 書いた数字が大小・矢印・温度計の決まりに反しているマス
 export function extraClashes(puzzle, grid) {
     const clash = [];
+    if (puzzle.variant === 'knight') {
+        geometry(puzzle).knight.forEach((list, i) => list.forEach(p => { if (p > i && grid[i] && grid[i] === grid[p]) clash.push(i, p); }));
+    }
     for (const [big, small] of puzzle.signs ?? []) if (grid[big] && grid[small] && grid[big] <= grid[small]) clash.push(big, small);
     for (const cells of puzzle.thermos ?? []) {
         const filled = cells.filter(cell => grid[cell]);
@@ -281,6 +297,7 @@ export function countSolutions(puzzle, limit = 2, grid = puzzle.givens) {
     const usedAt = (i) => {
         let mask = 0;
         for (const u of geo.unitsOf[i]) mask |= used[u];
+        if (geo.knight) for (const p of geo.knight[i]) if (cells[p]) mask |= bitOf(cells[p]);
         return mask;
     };
     for (let i = 0; i < n; i++) {
