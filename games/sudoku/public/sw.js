@@ -13,6 +13,6 @@ const PRECACHE = [
     'js/puzzles/sudoku/logic.js', 'js/puzzles/sudoku/render.js', 'js/pwa.js', 'js/pwa.mjs', 'js/race-definition.js',
     'js/race.js', 'js/random.js', 'js/records.js', 'js/result-hook.js', 'js/safe-storage.js', 'js/session.js',
     'js/sound/bgm.js', 'js/sound/effects.js', 'js/sound/engine.js', 'js/sound/engine.mjs', 'js/stages.js',
-    'js/stats.js', 'js/storage.js', 'js/sw-core.js'
+    'js/stats.js', 'js/storage.js', 'js/sw-core.js', 'js/variant-picker.js'
 ];
 importScripts('js/sw-core.js');
