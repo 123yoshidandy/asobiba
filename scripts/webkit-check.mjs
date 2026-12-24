@@ -29,6 +29,9 @@ export const checkedIssues = (issues) => issues.filter((item) => CHECKED_KINDS.i
 // 表の見出しだけを差し替える
 export const webkitMarkdown = (results) => formatMarkdown(results).replace('# 画面の検査の結果', '# WebKit（iPhone の大きさ）の検査の結果');
 
+// 検査のサイトには対戦サーバーがないので、手元のサーバーにつながらないエラーは数えない（Chrome の検査でも数えない）
+export const isServerMissing = (text) => /^WebSocket connection to 'wss?:\/\/(?:localhost|127\.0\.0\.1)[:/]/.test(text);
+
 // 外への要求の代わりに返す、空の中身の種類
 export const emptyTypeOf = (resourceType) => ({ stylesheet: 'text/css', script: 'text/javascript' }[resourceType] ?? 'text/plain');
 
@@ -81,7 +84,7 @@ async function checkOne(browser, userAgent, baseUrl, config, { out, timeout }) {
         await context.addInitScript(() => { window.__layoutCheck = { contexts: [], players: [], marked: {} }; });
         page = await context.newPage();
         page.on('pageerror', (error) => problems.push(['console-error', `例外：${String(error.message).split('\n')[0]}`]));
-        page.on('console', (message) => { if (message.type() === 'error') problems.push(['console-error', `console.error：${message.text().split('\n')[0]}`]); });
+        page.on('console', (message) => { if (message.type() === 'error' && !isServerMissing(message.text())) problems.push(['console-error', `console.error：${message.text().split('\n')[0]}`]); });
         page.on('response', (response) => { if (response.status() >= 400) problems.push(['request-failed', `${response.status()} ${new URL(response.url()).pathname}`]); });
         page.on('requestfailed', (request) => {
             const reason = request.failure()?.errorText ?? '';
