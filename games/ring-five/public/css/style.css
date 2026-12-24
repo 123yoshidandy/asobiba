@@ -115,7 +115,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .player .stone { width: 28px; height: 28px; }
 .player .count { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; min-width: 1em; text-align: center; }
 .player .detail { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
-.player .stock { color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.player .stock { max-width: 100%; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
 .player .name { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; font-weight: 700; }
 .player.active { background: rgba(227, 185, 90, .18); box-shadow: inset 0 0 0 2px var(--gold); }
 .player.active .name, .player.active .stock { color: var(--gold-light); }

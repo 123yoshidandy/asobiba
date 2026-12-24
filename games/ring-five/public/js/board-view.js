@@ -33,7 +33,7 @@ const ringSvg = (color) => `<svg class="stone" viewBox="0 0 100 100" aria-hidden
 const markerSvg = (color) => `<svg class="stone" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="28" fill="${FILL[color]}" stroke="${color === 1 ? '#3b3b44' : '#fff'}" stroke-width="6"/>${cross(color)}</svg>`;
 
 export const pieceIcon = (color) => ringSvg(color);
-export const stockText = (view, color) => `取った ${view.state.removed[color - 1]}/${view.state.target}・印 ${poolLeft(view.state)}`;
+export const stockText = (view, color) => `輪 ${view.state.removed[color - 1]}/${view.state.target}・印 ${poolLeft(view.state)}`;
 
 const contentName = (v) => (v ? `${COLOR_NAME[v > 2 ? v - 2 : v]}の${v > 2 ? '印' : '輪'}` : '空き');
 
