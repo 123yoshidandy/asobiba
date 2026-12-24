@@ -16,7 +16,7 @@ import { createSaveSlot } from './safe-storage.js';
 import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 export const CPU_STEP_DELAY_MS = 600;
-export const AUTO_END_DELAY_MS = 900;
+export const AUTO_END_DELAY_MS = 2500; // 最後の1手を「待った」で戻せるように、自動で終えるまで少し待つ
 const SAVE_KEY = 'flash-point.save';
 const NO_UNDO = ['end', 'role', 'place', 'gun', 'identify'];
 
