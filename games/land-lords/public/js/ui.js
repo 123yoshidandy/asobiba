@@ -313,7 +313,7 @@ export default class UI {
         const view = this.view;
         if (!view) return;
         const ctx = this.context();
-        $('#mode-info').textContent = view.phase === 'end' ? '終了' : `${view.round}/${view.rounds}ラウンド`;
+        $('#mode-info').textContent = view.phase === 'end' ? '終了' : `${view.round}/${view.rounds}\nラウンド`;
         $('#table').innerHTML = Board.renderTable(ctx);
         const last = this.logLines.at(-1) ?? '';
         const text = ctx.hint ? `<div class="advice">おすすめ：<b>${escapeHtml(Board.hintText(ctx.hint, view))}</b></div>` : `<div>${Board.message(ctx)}</div>`;

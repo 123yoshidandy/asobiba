@@ -100,7 +100,7 @@ b { font-weight: 800; }
 /* ---- ゲーム画面 ---- */
 #screen-game:not([hidden]) { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px; touch-action: none; }
 .topbar { display: flex; align-items: center; gap: 6px; flex: none; height: 36px; }
-.mode-info { flex: 1 1 0; min-width: 0; height: 36px; padding: 0 6px; border-radius: 10px; background: var(--panel); font-size: 14px; font-weight: 800; line-height: 36px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mode-info { flex: 1 1 0; min-width: 0; height: 36px; padding: 2px 1px 0; border-radius: 10px; background: var(--panel); font-size: 12px; font-weight: 800; line-height: 16px; text-align: center; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
 .table { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
 .message { flex: none; height: 40px; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; line-height: 1.4; color: var(--muted); text-align: center; }
 .message > div { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

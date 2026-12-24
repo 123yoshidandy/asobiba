@@ -19,7 +19,7 @@ import { cpuLevelSetting } from './cpu-levels.js';
 const SETTINGS_KEY = 'grid-race.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
 const RESULT_DELAY_MS = 1100;
-const REASON_TEXT = { goal: 'ゴールしました', limit: '80周で決まらず、ゴールに近い順です' };
+const REASON_TEXT = { goal: 'ゴールしました', limit: '80手で決まらず、ゴールに近い順です' };
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -345,7 +345,7 @@ class UI {
             const who = view.players[view.current];
             text = who.isCPU ? 'CPU が考えています' : `${escapeHtml(who.name)}の番です`;
         }
-        el.innerHTML = `<span class="step-badge">${view.round}周目</span><span class="msg">${text}</span>`;
+        el.innerHTML = `<span class="step-badge">${view.round}手目</span><span class="msg">${text}</span>`;
     }
 
     // ---- 出来事の演出と音 ----

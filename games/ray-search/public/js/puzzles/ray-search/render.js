@@ -20,6 +20,9 @@ const CSS = `
 .rs01-port.back { border-style: dashed; }
 .rs01-grid button.recommended { border: 3px solid var(--hint); background: var(--hint-fill); color: var(--ink); }
 .rs01-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; font-size: 13px; }
+.rs01-side { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
+.rs01.wide { flex-direction: row; gap: 16px; }
+.rs01.wide .rs01-side { width: 170px; }
 .rs01-say { width: 100%; margin: 0; min-height: 18px; text-align: center; font-size: 13px; color: var(--ink-soft); }
 .actions .action:not(#hint):not(#reset) { display: none; }
 `;
@@ -62,7 +65,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     answer.addEventListener('click', () => onInput({ type: 'answer' }));
     const bar = el('div', { class: 'rs01-bar' }, [count, answer]);
     if (readOnly) root.append(grid);
-    else root.append(grid, bar, say);
+    else root.append(grid, el('div', { class: 'rs01-side' }, [bar, say]));
     container.replaceChildren(root);
 
     // 打った光線は取り消せないので、遊んでいる間は「最初から」を隠す（解いたあとの「もう1問」や「結果」は出す）
@@ -75,8 +78,12 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     }
 
     const stopObserving = observeSize(container, ({ width, height }) => {
-        const extra = readOnly ? 8 : 66;
-        const size = Math.floor(Math.min((width - 8) / (n + 2) - 1, (height - extra) / (n + 2) - 1, 42));
+        // 横長のときは、答え合わせと結果を盤の右に置く。幅は、盤の欄の左右の余白（10px ずつ）も引く
+        const wide = !readOnly && width > height * 1.5;
+        root.classList.toggle('wide', wide);
+        const usedWidth = readOnly ? 8 : wide ? 214 : 24;
+        const usedHeight = readOnly || wide ? 8 : 66;
+        const size = Math.floor(Math.min((width - usedWidth) / (n + 2) - 1, (height - usedHeight) / (n + 2) - 1, 42));
         root.style.setProperty('--cell', `${Math.max(readOnly ? 8 : 22, size)}px`);
     });
 

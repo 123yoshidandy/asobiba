@@ -363,7 +363,7 @@ export default class UI {
     render() {
         const v = this.view;
         if (!v) return;
-        $('#round-info').textContent = `第${v.round}局・${v.target}点で勝ち`;
+        $('#round-info').textContent = `第${v.round}局\n${v.target}点で勝ち`;
         const mine = teamOf(this.bottomSeat());
         $('#scores').innerHTML = [mine, 1 - mine].map((team) => `<span class="score">${escapeHtml(this.teamName(team))}<b>${v.scores[team]}</b></span>`).join('');
         const bottom = this.bottomSeat();
