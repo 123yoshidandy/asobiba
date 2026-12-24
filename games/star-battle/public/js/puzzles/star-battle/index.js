@@ -7,7 +7,7 @@
  */
 
 import {
-    generate, countSolutions, solutionStars, judge, statusOf, directDeductions, lookaheadDeduction, groupName,
+    generate, countSolutions, solutionStars, judge, statusOf, directDeductions, lookaheadDeduction, groupName, groupsOf,
     SPECS, STAR, DOT
 } from './logic.js';
 import { render } from './render.js';
@@ -31,6 +31,18 @@ const sizeLabel = (difficulty) => {
     return `${size}×${size}（星${k}つ）`;
 };
 const cellName = (puzzle, cell) => `上から${Math.floor(cell / puzzle.size) + 1}行目・左から${(cell % puzzle.size) + 1}列目`;
+
+// 説明の文で「この領域」「光っている領域」と呼ぶ領域のマス（全部を理由として光らせる）
+function namedRegionCells(puzzle, item) {
+    let indexes = [];
+    if (item.rule === 'last') {
+        if (item.group.type === 'region') indexes = [item.group.index];
+    } else if (item.rule === 'confine') {
+        if (item.from.type === 'region' && item.to.type !== 'region') indexes = item.from.indexes;
+        else if (item.to.type === 'region' && item.from.type !== 'region') indexes = item.to.indexes;
+    }
+    return indexes.flatMap(g => groupsOf(puzzle).region[g].cells);
+}
 
 // ヒントの理由
 function deductionMessage(puzzle, item) {
@@ -70,7 +82,7 @@ const starBattle = {
         '(2) 星どうしは、縦・横・斜めのどこでも隣りあってはいけません。',
         '答えが1つだけになるように作ってあります。当てずっぽうはいりません。'
     ],
-    controls: 'マスを押すと、「星」→「点（星がないと決めた印）」→「空き」の順に切り替わります。点は、星がないと決めたマスを覚えておくためのものです。',
+    controls: 'マスを押すと、「星」→「点（星がないと決めた印）」→「空き」の順に切り替わります。空きマスから指をなぞると、通った空きマスに点を続けて打てます。点は、星がないと決めたマスを覚えておくためのものです。',
     controlsShort: '押すと 星 → 点 → 空き の順に変わる',
     difficulties: { easy: sizeLabel('easy'), normal: sizeLabel('normal'), hard: sizeLabel('hard') },
     // CPU が1手（ヒント1つ分）にかける秒数の目安（ふつうの強さ）
@@ -106,6 +118,7 @@ const starBattle = {
         return { solved, errors };
     },
 
+    // cells の先頭は手を入れるマス、残りは理由のマス（画面で光り方を分ける）
     // 次の一手：答えとちがう印があれば外す。なければ、理屈で決まるマスを理由つきで示す（先読みでも決まらなければ、答えの星を1つ示す）
     hint(puzzle, state) {
         if (!validPuzzle(puzzle) || !validState(puzzle, state) || starBattle.check(puzzle, state).solved) return null;
@@ -122,7 +135,7 @@ const starBattle = {
         const pick = direct.find(d => d.value === 1) ?? direct[0];
         if (pick) {
             const reason = pick.rule === 'last' ? pick.group.cells.filter(i => st[i] === 0) : (pick.source ?? []);
-            return { input: { type: 'mark', cell: pick.cell, value: pick.value === 1 ? STAR : DOT }, cells: [pick.cell, ...reason.filter(i => i !== pick.cell)], message: deductionMessage(puzzle, pick) };
+            return { input: { type: 'mark', cell: pick.cell, value: pick.value === 1 ? STAR : DOT }, cells: [...new Set([pick.cell, ...reason, ...namedRegionCells(puzzle, pick)])], message: deductionMessage(puzzle, pick) };
         }
         const look = lookaheadDeduction(puzzle, st);
         if (look) {
