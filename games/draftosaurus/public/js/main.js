@@ -551,6 +551,10 @@ function showToast(text) {
     el.textContent = text;
     el.classList.remove('show');
     void el.offsetWidth;
+    // おすすめの囲いを隠さないように、公園のすぐ上に出す（CSS が中央合わせなので、高さの半分を足す）。公園が見えない画面では、CSS の場所のまま
+    const board = $('board').getBoundingClientRect();
+    const screen = $('screen-game').getBoundingClientRect();
+    el.style.top = board.height ? `${Math.max(8, board.top - screen.top - el.offsetHeight - 4) + el.offsetHeight / 2}px` : '';
     el.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
