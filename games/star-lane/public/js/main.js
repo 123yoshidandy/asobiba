@@ -5,6 +5,7 @@
 import UI from './ui.js';
 import { applyCommand, replay, step } from './game.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
+import { setupOnline } from './online.js';
 
 preventZoom();
 
@@ -17,5 +18,8 @@ window.__app = ui;
 ui.debugStep = (n = 1) => { for (let i = 0; i < n; i++) step(ui.state, (e) => ui.onEvent(e)); };
 ui.debugCommand = (command) => applyCommand(ui.state, command);
 ui.debugReplay = () => replay(ui.state.seed, ui.state.level, ui.state.log, ui.state.frame);
+
+// ui.online：NetplayLobby（mode・controller。scripts/online-e2e.mjs が使う）
+ui.online = setupOnline(ui);
 
 registerServiceWorker();
