@@ -1170,3 +1170,11 @@ body.no-hint #hint {
 
 /* 要望・不具合のリンクも、隣のボタンと同じ色にする（指定がないと、リンクの既定の青になる） */
 .feedback-link { color: inherit; }
+
+/* 狭い画面では、ホームのボタンがつぶれないように、題名と上の帯のボタンを詰める（終局のあとは「結果を共有」も並ぶ） */
+@media (max-width: 440px) {
+    .header .icon-button { flex: none; width: 36px; }
+    .header-left { gap: 8px; }
+    .header-buttons { gap: 5px; }
+    .header .logo { font-size: 18px; }
+}
