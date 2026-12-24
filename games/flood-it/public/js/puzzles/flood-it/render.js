@@ -28,7 +28,7 @@ const CSS = `
 .flood-it .palette { flex: none; display: flex; gap: 8px; justify-content: center; }
 .flood-it .swatch { flex: none; width: 46px; height: 46px; border-radius: 12px; border: 3px solid rgba(0, 0, 0, .28); color: #fff; font: inherit; font-size: 18px; font-weight: 800; text-shadow: 0 0 3px rgba(0, 0, 0, .7), 0 0 1px #000; cursor: pointer; padding: 0; touch-action: manipulation; }
 .flood-it .swatch:active { transform: scale(.94); }
-.flood-it .swatch.dead { opacity: .38; }
+.flood-it .swatch.dead { opacity: .6; }
 .flood-it .swatch.current { box-shadow: inset 0 0 0 3px #fff; }
 .flood-it .swatch.recommended { border-color: var(--hint); box-shadow: 0 0 0 4px var(--hint-fill), 0 0 0 6px var(--hint); }
 .flood-it.readonly { gap: 6px; }
