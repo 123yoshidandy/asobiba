@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.9.3 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.9.4 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * オンラインの早解きのロジック（サーバーのゲームの定義と、画面の表示で使う。DOM に触れない）
  *
@@ -117,6 +117,12 @@ function fitsPuzzle(entry, state) {
 }
 
 export const nextIndex = (player) => player.solvedAt.findIndex(at => at === null);
+// 再開したとき、手元で続けて解けているところの次の番号（first はサーバーがまだ認めていない最初の問題）
+export function resumeIndex(states, first, isSolved) {
+    let index = first;
+    while (index < states.length && isSolved(index)) index++;
+    return index;
+}
 export const isFinished = (player) => nextIndex(player) < 0;
 export const totalOf = (player) => (isFinished(player) ? player.solvedAt[player.solvedAt.length - 1] + player.penaltyMs : null);
 const elapsed = (game, now) => Math.max(0, now - game.startAt);

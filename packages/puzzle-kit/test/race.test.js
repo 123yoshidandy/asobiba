@@ -5,7 +5,7 @@ vi.mock('../client/js/puzzles/registry.js', () => ({ PUZZLE_TYPE: { id: 'test' }
 vi.mock('../client/js/cpu-player.js', () => ({ cpuDurations: () => [], cumulative: () => [], normalizeLevel: (level) => level, LEVEL_OPTIONS: [] }));
 
 const { createRaceDefinition } = await import('../client/js/race-definition.js');
-const { standings, stateFits, TIME_LIMIT_MS } = await import('../client/js/race.js');
+const { standings, stateFits, resumeIndex, TIME_LIMIT_MS } = await import('../client/js/race.js');
 
 const MINUTE = 60 * 1000;
 const player = (name, isCPU, solvedAt) => ({ name, isCPU, left: false, solvedAt, penaltyMs: 0 });
@@ -34,5 +34,16 @@ describe('端末から届く盤面の検査', () => {
         expect(stateFits({ moves: '' }, { moves: 'u'.repeat(2001) })).toBe(false);
         expect(stateFits({ moves: '' }, { moves: '<b>' })).toBe(false);
         expect(stateFits({ note: null }, { note: 'u'.repeat(65) })).toBe(false);
+    });
+});
+
+describe('答えが届く前に読み込み直したときの再開', () => {
+    const resume = (solved, first) => resumeIndex(solved, first, i => solved[i]);
+
+    it('続けて解けている問題の次から始める。全部解けていれば、問題の数を返す', () => {
+        expect(resume([true, false, false], 1)).toBe(1);
+        expect(resume([true, true, false], 1)).toBe(2);
+        expect(resume([true, true, true], 1)).toBe(3);
+        expect(resume([false, true, false], 0)).toBe(0);
     });
 });

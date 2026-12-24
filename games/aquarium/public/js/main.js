@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.9.3 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.9.4 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * パズルのゲームの画面（タイトル・遊ぶ画面・結果・遊び方・記録・オンライン）。種類と名前はゲームの js/game.js から読む
  * 1人用の遊びは session.js の applyCommand に操作を通し、時間は止めていた間を数えない時計（clock）で付ける
@@ -11,7 +11,7 @@ import { PUZZLE_TYPE, getType, DIFFICULTIES, difficultyLabel } from './puzzles/r
 import { planSet, dailyPlan, dailyKey, SET_SIZES, isDifficulty } from './puzzle-set.js';
 import { createSession, applyCommand, pushState, editBoard, replay, totalTime, puzzleTimes, solvedCount, isTimed, currentPuzzle, HINT_PENALTY_MS, hintProgress, setKeys, TAP_CYCLE_TYPES } from './session.js';
 import { LEVEL_OPTIONS, cpuDurations, cumulative, suggest, normalizeLevel } from './cpu-player.js';
-import { solvedBy, nextIndex, totalOf, RACE_COUNTS, stateFits } from './race.js';
+import { solvedBy, nextIndex, resumeIndex, totalOf, RACE_COUNTS, stateFits } from './race.js';
 import { createRandom, createSeed, hashSeed } from './random.js';
 import { normalizeStats, recordFree, recordAttack, recordDaily, recordOnline, dailyStreak } from './stats.js';
 import { dailyStatus, dailyDone, dailyShareText, dateLabel } from './daily.js';
@@ -927,6 +927,7 @@ function beginOnline(controller) {
     };
     // 前回の分（同じ対戦で再読み込みしたとき）。matchId は部屋ごとの連番で、別の部屋の対戦と重なる。
     // 対戦ごとにサーバーが決める startAt と問題の組の目印も合うときだけ使い、盤面の形が合わない状態も使わない（古い保存は startAt がなく、捨てる）
+    let allSolved = nextIndex(me) < 0;
     const saved = store.loadJson(KEYS.online, null);
     const signature = puzzleSignature(view);
     // 同じ対戦なのに盤面の形が合わない保存は、壊れた保存として残す。ほかの対戦の保存は捨てる
@@ -944,12 +945,17 @@ function beginOnline(controller) {
                 const unfit = history.states.map(state => stateFits(initials[at], state)).lastIndexOf(false);
                 play.history[at] = history.states.slice(unfit + 1).slice(-UNDO_KEEP);
             }
-            // サーバーがまだ解いたと認めていない問題の「解けた形」は、送られていないので戻す（解けた形のままだと、答えが送られない）
+            // 解けているのに、サーバーがまだ認めていない問題（答えが届く前に読み込み直した）：先へ進めておくと、resyncOnline が答えを送る
             const first = nextIndex(me);
             if (first >= 0) {
-                for (let i = first; i < play.states.length; i++) {
+                const isSolved = (i) => getType(view.puzzles[i].type).check(view.puzzles[i].puzzle, play.states[i]).solved;
+                const next = resumeIndex(play.states, first, isSolved);
+                allSolved = next >= play.states.length;
+                play.index = Math.min(next, play.states.length - 1);
+                // 順番を飛ばして解けた形になっている保存（ふつうは起きない）は、そこまで来たときに答えを送れないので戻す
+                for (let i = next + 1; i < play.states.length; i++) {
                     const entry = view.puzzles[i];
-                    if (!getType(entry.type).check(entry.puzzle, play.states[i]).solved) continue;
+                    if (!isSolved(i)) continue;
                     play.states[i] = getType(entry.type).initialState(entry.puzzle);
                     play.history[i] = [];
                 }
@@ -960,7 +966,7 @@ function beginOnline(controller) {
     mountBoard();
     startTicker();
     tickOnline();
-    if (nextIndex(me) < 0) showOnlineWaiting();
+    if (allSolved) showOnlineWaiting();
     onOnlineUpdate();
 }
 
