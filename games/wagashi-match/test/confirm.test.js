@@ -13,7 +13,10 @@ beforeEach(() => {
         removeItem: key => store.delete(key)
     };
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+});
 
 const open = (fields = {}) => {
     const called = [];
@@ -92,6 +95,7 @@ describe('時間制限の続き', () => {
     };
 
     it('1手でも打っていれば、開いた時点から時計が進む。打つ前と、手数制限では進まない', () => {
+        vi.stubGlobal('document', { hidden: false });
         expect(begin('time', 1)).toBe(true);
         expect(begin('time', 0)).toBe(false);
         expect(begin('moves', 1)).toBe(false);
