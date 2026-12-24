@@ -1,5 +1,6 @@
 {
   "name": "quiet-order",
+  "shellKit": "table",
   "private": true,
   "type": "module",
   "scripts": {

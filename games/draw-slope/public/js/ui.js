@@ -28,6 +28,11 @@ export default class UI extends Shell {
 
     // ---------- 設定 ----------
 
+    bind() {
+        super.bind();
+        $('next').addEventListener('click', () => { $('result').close(); this.nextStage(); });
+    }
+
     saveSettings() { save('settings', { level: this.level, stage: this.stage }); }
 
     applySettings() {
@@ -64,7 +69,7 @@ export default class UI extends Shell {
     }
 
     // 「もう一度」「最初から」は今の面。タイトルからは選んだ面
-    options() { return { stage: this.state ? this.state.stage : this.stage }; }
+    newOptions() { return { stage: this.state ? this.state.stage : this.stage }; }
 
     modeLabel(state) { return `${rules.LEVEL_LABELS[state.level]} ${state.stage + 1}面`; }
 
@@ -247,7 +252,7 @@ export default class UI extends Shell {
     startGame() {
         save('save', null);
         const level = this.state?.level ?? this.level;
-        this.enter(rules.createGame({ level, seed: createSeed(), ...this.options() }));
+        this.enter(rules.createGame({ level, seed: createSeed(), ...this.newOptions() }));
         this.addLog(`${this.modeLabel(this.state)}で始めた`);
     }
 

@@ -12,6 +12,7 @@ export default class UI extends Shell {
     constructor() {
         super(rules);
         this.counts = true;
+        this.countMovingOnly = true;
         this.canvas = $('board');
         this.held = new Map();      // 指（pointerId）→ 押しているボタン
         this.stage = rules.normalizeStage(this.settings.stage);
@@ -42,7 +43,7 @@ export default class UI extends Shell {
         $('record').textContent = bestText(this.stats, this.level, this.stage);
     }
 
-    options() { return { stage: this.stage }; }
+    newOptions() { return { stage: this.stage }; }
     modeLabel(state) { return `${rules.LEVEL_LABELS[state.level]}・面${state.stage + 1} ${rules.STAGES[state.stage].name}`; }
     animating() { return this.state?.phase === 'play' && this.state.started; }
     // 「この面をもう一度」「次の面」は、遊んでいる回の難しさで（続きからは、タイトルの選択と違うことがある）

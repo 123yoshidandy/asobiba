@@ -1,3 +1,4 @@
+// packages/shell-kit 0.1.0 からコピーしたファイル。ここでは直さず、packages/shell-kit で直してから同期する
 /**
  * 画面の流れの土台（タイトル・ゲーム・一時停止・結果・遊び方）と、固定の刻みのループ
  *
@@ -53,6 +54,7 @@ export default class Shell {
     drawTitleArt() {}
     result() { return { title: '終了', rows: [] }; }
     titleChanged() {}
+    renderHelp() {}          // 遊び方の絵（タイトルに出るたびに描く）
 
     // ---------- タイトル ----------
 
@@ -84,6 +86,7 @@ export default class Shell {
         $('start').className = `btn ${saved ? 'secondary' : 'primary'}`;
         this.applySettings();
         this.drawTitleArt();
+        this.renderHelp();
     }
 
     // ---------- 始まりと終わり ----------

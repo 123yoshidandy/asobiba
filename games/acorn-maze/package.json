@@ -1,5 +1,6 @@
 {
   "name": "acorn-maze",
+  "shellKit": "drag",
   "private": true,
   "type": "module",
   "scripts": {

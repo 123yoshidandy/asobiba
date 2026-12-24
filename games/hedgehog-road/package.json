@@ -1,5 +1,6 @@
 {
   "name": "hedgehog-road",
+  "shellKit": "drag",
   "private": true,
   "type": "module",
   "scripts": {

@@ -23,6 +23,7 @@ export default class UI extends Shell {
     constructor() {
         super(rules);
         this.counts = true;
+        this.countMovingOnly = true;
         this.stats = normalizeStats(load('stats'));
         this.held = new Map();
         SPOTS.forEach((spot, i) => {
@@ -76,10 +77,15 @@ export default class UI extends Shell {
         if (this.state?.step === 'fight') rules.applyCommand(this.state, { type: 'hold', mode: 'none' });
     }
 
-    modeText() { return rules.LEVEL_LABELS[this.state.level]; }
+    // 数える表示は、入るたびに片付ける
+    resetCount() { this.showCount(); }
+
+    modeLabel() { return rules.LEVEL_LABELS[this.state.level]; }
+    resumed() { this.render(); }
+
     recordText() { return bestText(this.stats, this.state?.level ?? this.level); }
 
-    saveRecord(state) {
+    recordResult(state) {
         const outcome = recordGame(this.stats, state.level, rules.outcomeOf(state));
         save('stats', this.stats);
         return outcome;

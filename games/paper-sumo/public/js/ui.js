@@ -44,7 +44,10 @@ export default class UI extends Shell {
         if (two) $('record').textContent = '2人で向かい合って遊びます（記録は残りません）';
     }
 
-    options() {
+    // 結果の記録の行は、「自己最高を更新」を付けない
+    bestLine(state) { return state.mode === 'two' ? '' : this.recordText(); }
+
+    newOptions() {
         return { mode: this.state?.mode ?? this.mode };
     }
 

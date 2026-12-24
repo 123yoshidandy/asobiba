@@ -1,3 +1,4 @@
+// packages/shell-kit 0.1.0 からコピーしたファイル。ここでは直さず、packages/shell-kit で直してから同期する
 /**
  * 画面の流れの土台（タイトル・ゲーム・一時停止・結果・遊び方）と、固定の刻みのループ
  *
@@ -7,7 +8,6 @@
  */
 
 import { LEVELS, LEVEL_LABELS, FPS, step, normalizeLevel } from './game.js';
-import { sceneNames, sceneHtml, drawScene, HELP_NUMBERS } from './help-pictures.js';
 import { bestText, formatScore, normalizeStats, recordGame } from './stats.js';
 import { load, save, saveResume } from './storage.js';
 import { guardStart } from './safe-storage.js';
@@ -54,6 +54,7 @@ export default class Shell {
     drawTitleArt() {}
     result() { return { title: '終了', rows: [] }; }
     titleChanged() {}
+    renderHelp() {}          // 遊び方の絵（タイトルに出るたびに描く）
 
     // ---------- タイトル ----------
 
@@ -86,20 +87,6 @@ export default class Shell {
         this.applySettings();
         this.drawTitleArt();
         this.renderHelp();
-    }
-
-    renderHelp() {
-        for (const el of $('help').querySelectorAll('[data-pic]')) {
-            const name = el.dataset.pic;
-            if (!sceneNames.includes(name)) continue;
-            el.classList.add('pic');
-            el.innerHTML = sceneHtml(name);
-            const ctx = el.querySelector('canvas').getContext('2d');
-            if (!ctx) continue;
-            ctx.scale(2, 2);
-            drawScene(name, ctx);
-        }
-        for (const el of $('help').querySelectorAll('[data-num]')) el.textContent = HELP_NUMBERS[el.dataset.num];
     }
 
     // ---------- 始まりと終わり ----------

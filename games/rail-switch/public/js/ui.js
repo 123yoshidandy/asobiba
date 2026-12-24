@@ -13,6 +13,7 @@ export default class UI extends Shell {
     constructor() {
         super(rules);
         this.counts = true;
+        this.countMovingOnly = true;
         this.stats = normalizeStats(load('stats'));
         this.stage = Math.min(rules.normalizeStage(this.settings.stage), unlocked(this.stats));
         this.flash = [];
@@ -61,10 +62,15 @@ export default class UI extends Shell {
         return { stage: this.state ? this.state.stage : this.stage };
     }
 
-    modeText() { return `${this.state.stage + 1}面・${rules.LEVEL_LABELS[this.state.level]}`; }
+    // 数える表示は、入るたびに片付ける
+    resetCount() { this.showCount(); }
+
+    modeLabel() { return `${this.state.stage + 1}面・${rules.LEVEL_LABELS[this.state.level]}`; }
+    resumed() { this.render(); }
+
     recordText() { return this.state ? bestText(this.stats, this.state.level, this.state.stage) : bestText(this.stats, this.level, this.stage); }
 
-    saveRecord(state) {
+    recordResult(state) {
         const outcome = recordGame(this.stats, state.level, state.stage, rules.outcomeOf(state));
         save('stats', this.stats);
         return outcome;
