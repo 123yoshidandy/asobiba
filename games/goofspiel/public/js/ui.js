@@ -479,15 +479,20 @@ export default class UI {
     }
 
     // 終局して結果の窓を閉じたあと（盤を見る）は、操作の欄に「結果」と「もう一度」を出す。出したら true
+    // 「出す」(#play) は消さずに、隣の #end-actions に出し分ける（次の対局でも使うため）
     renderEndActions() {
         const view = this.view;
-        if (!view || view.phase !== 'end') {
-            this.lookedAt = null;
+        const box = $('#end-actions');
+        if (view?.phase !== 'end') this.lookedAt = null;
+        const show = Boolean(view?.phase === 'end' && this.lookedAt && this.lookedAt === this.controller);
+        box.hidden = !show;
+        if (!show) {
+            box.innerHTML = '';
             return false;
         }
-        if (!this.lookedAt || this.lookedAt !== this.controller) return false;
+        $('#play').hidden = true;
         const again = view.you === null ? '' : '<button type="button" class="btn primary small" data-end="again">もう一度</button>';
-        $('#actions').innerHTML = `<span class="end-actions"><button type="button" class="btn secondary small" data-end="result">結果</button>${again}</span>`;
+        box.innerHTML = `<button type="button" class="btn secondary small" data-end="result">結果</button>${again}`;
         return true;
     }
 
