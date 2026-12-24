@@ -6,8 +6,8 @@ import { applyCommand, createGame, tick } from '../public/js/game.js';
  * ・動いているときは、ボールがフリッパーの近くに来たら、その側のフリッパーを押す
  * 返り値：game（終わるか、maxTicks で止まる）。log に操作が残る
  */
-export function playBot(seed, { maxTicks = 120 * 60 * 6 } = {}) {
-    const game = createGame(seed);
+export function playBot(seed, { maxTicks = 120 * 60 * 6, table = 'classic' } = {}) {
+    const game = createGame(seed, table);
     let readyTicks = 0;
     while (game.phase !== 'over' && game.tick < maxTicks) {
         const { ball } = game.world;

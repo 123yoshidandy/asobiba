@@ -8,6 +8,9 @@
     "physics-bench": "node scripts/physics-bench.mjs"
   },
   "portal": {
+    "variants": [
+      "台を3つから選ぶ"
+    ],
     "original": "Pinball",
     "aliases": [
       "ぴんぼーる",

@@ -1,6 +1,7 @@
 /**
  * 端末への保存（localStorage）。使えない・壊れているときは、何も保存されていないものとして動く
- *   pinball.stats  記録（stats.js）
+ *   pinball.stats  記録（stats.js。ほかの台は stats.side・stats.roof）
+ *   pinball.table  選んだ台
  *   pinball.sound  音の ON/OFF（music.js）
  */
 

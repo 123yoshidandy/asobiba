@@ -261,3 +261,8 @@ dialog h2:focus-visible { outline: none; }
 #screen-title :is(.buttons, .title-buttons, .title-actions, .start-buttons):has(> :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn)) { flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 32px); }
 #screen-title .title-bar .title-tools > * { min-width: 44px; min-height: 44px; }
 @media (max-height: 500px) { #screen-title :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn) { width: 200px; } }
+
+/* 台を選ぶ */
+.tables { display: flex; gap: 6px; }
+.tables button { flex: 1; min-height: 40px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .25); background: rgba(255, 255, 255, .06); color: inherit; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+.tables button[aria-checked="true"] { border-color: #ffd166; background: rgba(255, 209, 102, .2); }

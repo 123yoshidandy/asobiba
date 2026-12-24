@@ -3,7 +3,10 @@
  *
  * stats：{ played, best, total, last }（遊んだ回数・ハイスコア・合計の点・直前の点）
  * 1ゲームは、ボール3個を使い切ったとき（途中でやめたものは数えない）
+ * 成績は台ごと。基本の台の鍵は 'stats' のまま
  */
+
+export const statsKey = (table) => (table === 'classic' ? 'stats' : `stats.${table}`);
 
 const count = (value) => (Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0);
 

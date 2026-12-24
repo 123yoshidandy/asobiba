@@ -40,8 +40,8 @@ function pattern(seed, ticks) {
 
 describe('オンライン（同じシードで制限時間のあいだの得点を競う）の定義', () => {
     it('ロビーの設定は時間・CPU の強さ。知らない値は断る', () => {
-        expect(definition.settings.defaults()).toEqual({ minutes: 2, cpuLevel: 'normal' });
-        expect(definition.settings.validate({ minutes: 3 }, definition.settings.defaults())).toEqual({ minutes: 3, cpuLevel: 'normal' });
+        expect(definition.settings.defaults()).toEqual({ minutes: 2, table: 'classic', cpuLevel: 'normal' });
+        expect(definition.settings.validate({ minutes: 3 }, definition.settings.defaults())).toEqual({ minutes: 3, table: 'classic', cpuLevel: 'normal' });
         expect(() => definition.settings.validate({ minutes: 5 }, definition.settings.defaults())).toThrow(GameError);
     });
 

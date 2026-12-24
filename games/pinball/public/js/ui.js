@@ -10,11 +10,11 @@
 
 import { applyCommand, createGame, summary, tick } from './game.js';
 import { DT } from './physics.js';
-import { BALLS, H, W } from './table.js';
+import { BALLS, H, TABLES, TABLE_IDS, W, normalizeTable } from './table.js';
 import { COLORS, drawTable, isStill, sceneOf } from './render.js';
 import { drawScene, renderHelpPictures } from './help-pictures.js';
 import { createSeed } from './random.js';
-import { formatScore, formatTime, normalizeStats, recordGame } from './stats.js';
+import { formatScore, formatTime, normalizeStats, recordGame, statsKey } from './stats.js';
 import { load, save } from './storage.js';
 import { music } from './music.js';
 import { recordResult } from './netplay/user-stats.js';
@@ -31,7 +31,8 @@ const $ = (id) => document.getElementById(id);
 
 export default class UI {
     constructor() {
-        this.stats = normalizeStats(load('stats'));
+        this.tableId = normalizeTable(load('table'));
+        this.stats = normalizeStats(load(statsKey(this.tableId)));
         this.game = null;
         this.paused = false;
         this.resumeLeft = 0;            // 再開の数えの残り（秒）。この間はゲームを進めない
@@ -73,7 +74,26 @@ export default class UI {
         renderHelpPictures($('help'));
     }
 
+    // 台を選ぶ（成績は台ごと）
+    chooseTable(id) {
+        this.tableId = normalizeTable(id);
+        save('table', this.tableId);
+        this.stats = normalizeStats(load(statsKey(this.tableId)));
+        this.renderTables();
+        this.renderRecord();
+        this.drawTitleArt();
+    }
+
+    renderTables() {
+        for (const button of $('tables').querySelectorAll('button')) {
+            const on = button.dataset.table === this.tableId;
+            button.setAttribute('aria-checked', String(on));
+            button.textContent = `${on ? '✓ ' : ''}${TABLES[button.dataset.table].name}`;
+        }
+    }
+
     renderRecord() {
+        this.renderTables();
         const { played, best } = this.stats;
         $('record').textContent = played ? `ハイスコア ${formatScore(best)}・${played}回` : 'まだ遊んでいません';
     }
@@ -96,7 +116,7 @@ export default class UI {
         ctx.beginPath();
         ctx.roundRect(10, 428, 340, height / scale, 16);
         ctx.clip();
-        drawTable(ctx, { ball: { x: 150, y: 520 }, flippers: [-0.3, Math.PI - 0.5] });
+        drawTable(ctx, { table: TABLES[this.tableId], ball: { x: 150, y: 520 }, flippers: [-0.3, Math.PI - 0.5] });
         ctx.restore();
     }
 
@@ -105,7 +125,8 @@ export default class UI {
     startGame() {
         const seed = createSeed();
         this.inRace = false;
-        this.enter(createGame(seed));
+        this.stats = normalizeStats(load(statsKey(this.tableId)));
+        this.enter(createGame(seed, this.tableId));
         this.addLog('ボール 1 を待っています');
     }
 
@@ -158,7 +179,7 @@ export default class UI {
         const game = this.game;
         const result = summary(game);
         const { best } = recordGame(this.stats, game.score);
-        save('stats', this.stats);
+        save(statsKey(game.tableId), this.stats);
         recordResult({ game: GAME, id: `${GAME}-${game.seed}-${this.started}`, outcome: null });
         music.play(best ? 'win' : 'notify');
         $('result-title').textContent = best ? '新記録！' : 'ゲーム終了';
@@ -530,6 +551,14 @@ export default class UI {
         window.addEventListener('blur', () => this.releaseKeys());
 
         $('start').addEventListener('click', () => this.startGame());
+        for (const id of TABLE_IDS) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.dataset.table = id;
+            button.setAttribute('role', 'radio');
+            button.addEventListener('click', () => this.chooseTable(id));
+            $('tables').append(button);
+        }
         $('again').addEventListener('click', () => { $('result').close(); this.startGame(); });
         $('result-home').addEventListener('click', () => { $('result').close(); this.showTitle(); });
         $('pause').addEventListener('click', () => this.pause());
