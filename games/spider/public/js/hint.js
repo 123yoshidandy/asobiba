@@ -22,7 +22,7 @@ let planDeal = '';
 let lost = false; // この配牌は、始めの局面からも手順が見つからない
 
 function usePlanOf(game) {
-    const deal = `${game.seed}/${game.suits}`;
+    const deal = `${game.seed}/${game.suits}/${game.small === true}`;
     if (deal === planDeal) return;
     plan.clear();
     planDeal = deal;
@@ -40,7 +40,7 @@ function remember(game, commands) {
 // 対局で通った局面の鍵（始めから順。今の局面は含めない）
 function history(game) {
     const keys = [];
-    const sim = createGame({ seed: game.seed, suits: game.suits });
+    const sim = createGame({ seed: game.seed, suits: game.suits, small: game.small });
     for (const command of game.commands) {
         keys.push(stateKey(sim));
         if (!applyCommand(sim, command).ok) break; // 組み立てた局面（テスト）は、再現できる所まで
@@ -86,7 +86,7 @@ export function* rescueSteps(game, { maxNodes = HINT_MAX_NODES } = {}) {
     usePlanOf(game);
     const total = game.commands.length;
     if (!total) return null;
-    const at = (n) => replay({ seed: game.seed, suits: game.suits, commands: game.commands.slice(0, n) });
+    const at = (n) => replay({ seed: game.seed, suits: game.suits, small: game.small, commands: game.commands.slice(0, n) });
     const solvable = (n, nodes = maxNodes) => {
         const before = at(n);
         const result = solve(before, { maxNodes: nodes });
@@ -120,7 +120,7 @@ export const cardText = (card, suits) => `${SUIT_MARKS[suitOf(card, suits)]}${RA
 
 // 操作を短い文にする（game は、操作を打つ前の局面）
 export function commandText(game, command) {
-    if (command.type === 'deal') return '山札から10枚を配る';
+    if (command.type === 'deal') return `山札から${game.stock.length ? Math.min(game.tableau.length, game.stock.length) : game.tableau.length}枚を配る`;
     const cards = cardsAt(game, command.from, command.count ?? 1);
     const name = cards ? cardText(cards[0], game.suits) : '札';
     const many = cards && cards.length > 1 ? `から${cards.length}枚` : '';
