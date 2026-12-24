@@ -1,11 +1,12 @@
 /**
  * 席ごとのビュー（画面とオンライン対戦のサーバーが、同じ関数で作る）
- * 答え（隠した並び）と、嘘の回・本当の数は、出題した人と、その回が終わったあとの全員にだけ見せる。シードは入れない
+ * 答え（隠した並び）と、嘘の回・本当の数は、出題した人と、その回が終わったあとの対局者にだけ見せる。
+ * 席が null の観戦者には、対局が終わるまで見せない。シードは入れない
  */
 
 const legView = (leg, game, seat, ended) => {
     // 出題した人本人か、その回が終わっていれば、答えと嘘を見せる
-    const open = leg.done || ended || seat === leg.maker;
+    const open = ended || (seat !== null && (leg.done || seat === leg.maker));
     return {
         maker: leg.maker,
         guesser: leg.guesser,

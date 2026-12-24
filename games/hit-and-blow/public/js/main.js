@@ -50,6 +50,7 @@ const app = {
 
 const hotSeat = () => Boolean(app.controller) && !app.controller.isOnline && app.view?.mode === 'duel';
 const nameOf = (view, seat) => view.players[seat]?.name ?? '';
+const watching = (view) => view?.viewer === null; // オンラインで観戦している
 const describe = (config) => `${config.colors}色・${config.length}個・${config.repeat ? '同じ色あり' : '同じ色なし'}・${config.tries}回`;
 const emptyMemo = () => Array(MAX_COLORS).fill(0);
 
@@ -202,7 +203,7 @@ function update() {
 
     render(view);
 
-    if (previous && view.current === view.viewer && previous.current !== view.viewer && !hotSeat() && view.phase !== 'end') music.play('turn');
+    if (previous && !watching(view) && view.current === view.viewer && previous.current !== view.viewer && !hotSeat() && view.phase !== 'end') music.play('turn');
     if (view.phase === 'end' && !(previous && previous.phase === 'end')) onEnd(view);
 }
 
@@ -220,6 +221,9 @@ function render(view) {
         : solo ? `${view.leg.guesses.length} / ${config.tries} 回`
             : `${view.legIndex + 1}回戦 ${guessing ? `${view.leg.guesses.length} / ${config.tries} 回` : '出題'}`;
     $('#hint').hidden = !solo || ended;
+    // 観戦者には、操作のボタンを出さない
+    $('#memo-toggle').hidden = watching(view);
+    for (const button of document.querySelectorAll('[data-action="again"]')) button.hidden = watching(view);
     $('#memo-toggle').setAttribute('aria-pressed', String(app.memoMode));
 
     renderHistory(view);
@@ -272,6 +276,7 @@ function defaultMessage(view, acting) {
         if (view.lie) return '答えのどれか1回は、嘘かもしれません';
         return view.mode === 'duel' ? `${nameOf(view, view.leg.maker)}さんの並びを当てます` : '';
     }
+    if (watching(view)) return `観戦中：${nameOf(view, view.current)}さんが${view.phase === 'setCode' ? '出題しています' : '考えています'}`;
     if (view.phase === 'setCode') return `${nameOf(view, view.leg.maker)}さんが出題しています`;
     // 出題した人には、選んだ嘘の回を示す
     const lie = view.leg.lieAt ? `（嘘は${view.leg.lieAt}回目）` : '';
@@ -471,8 +476,10 @@ function showLegEnd(previous, view) {
     const guesser = nameOf(view, leg.guesser);
     const text = leg.solved ? `${leg.guesses.length}回で当てました` : '当てられませんでした';
     openNote(`${previous.legIndex + 1}回戦 終了`,
-        `<p>${escapeHtml(guesser)}さんは、${text}。</p><div class="answer"><span class="secret-label">答え</span><span class="hpegs">${leg.secret.map(c => pegHtml(c)).join('')}</span></div>` +
-        (view.lie ? `<p>${lieText(view, leg)}。</p>` : '') + `<p>次は、出題と回答を交代します。</p>`);
+        `<p>${escapeHtml(guesser)}さんは、${text}。</p>` +
+        // 観戦者には、答えは終局まで届かない
+        (leg.secret ? `<div class="answer"><span class="secret-label">答え</span><span class="hpegs">${leg.secret.map(c => pegHtml(c)).join('')}</span></div>` +
+            (view.lie ? `<p>${lieText(view, leg)}。</p>` : '') : '') + `<p>次は、出題と回答を交代します。</p>`);
     music.play(leg.solved ? 'gain' : 'notify');
 }
 
@@ -487,7 +494,7 @@ function onEnd(view) {
     const result = view.result;
     const mineWon = result.winners.includes(view.viewer);
     const solo = view.mode === 'solo';
-    music.play(solo ? (mineWon ? 'win' : 'lose') : (hotSeat() || mineWon ? 'win' : 'lose'));
+    music.play(solo ? (mineWon ? 'win' : 'lose') : (hotSeat() || watching(view) || mineWon ? 'win' : 'lose'));
     if (solo && !app.controller.isOnline) recordLocalResult(view);
     clearTimeout(app.resultTimer);
     const controller = app.controller;
@@ -537,7 +544,7 @@ function showResult() {
     } else {
         const names = result.winners.map(seat => nameOf(view, seat));
         const draw = result.winners.length === 2;
-        if (hotSeat()) title = draw ? '引き分け' : `${names[0]}さんの勝ち`;
+        if (hotSeat() || watching(view)) title = draw ? '引き分け' : `${names[0]}さんの勝ち`;
         else title = draw ? '引き分け' : (result.winners.includes(view.viewer) ? '勝ち' : '負け');
         const lines = view.players.map((player, seat) => {
             const tries = result.tries[seat];

@@ -83,3 +83,27 @@ describe('オンライン対戦（ヒット&ブロー）', () => {
         expect(game.leg.guesses).toEqual([{ code: [1, 0, 2, 5], hit: 1, blow: 2 }]);
     });
 });
+
+describe('観戦', () => {
+    it('観戦者のビューには、終局まで隠した並びが入らず、操作は断られる', async () => {
+        const { server, clients } = await start({ lie: true });
+        const watcher = server.connect();
+        await watcher.send('join', { roomCode: clients.code, name: '見る人', spectate: true });
+        const colors = view(clients[0]).config.colors;
+        for (let i = 0; i < 100 && view(watcher).phase !== 'end'; i++) {
+            const now = view(watcher);
+            expect(now.legs.concat(now.leg).every(leg => leg.secret === null && leg.lieAt === null)).toBe(true);
+            expect(now.legs.concat(now.leg).every(leg => leg.guesses.every(g => !g.truth))).toBe(true);
+            const length = now.config.length;
+            const code = Array.from({ length }, (_, n) => (n + i) % colors);
+            const type = now.phase === 'setCode' ? 'setCode' : 'guess';
+            await clients[now.current].send('command', { command: { type, code, lie: 0 } });
+        }
+        const last = view(watcher);
+        expect(last.phase).toBe('end');
+        expect(last.result).toBeTruthy();
+        expect(last.leg.secret).toHaveLength(last.config.length);
+        await watcher.send('command', { command: { type: 'guess', code: last.leg.secret } });
+        expect(watcher.last('error').code).toBe('spectator');
+    });
+});
