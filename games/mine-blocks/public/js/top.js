@@ -36,6 +36,18 @@ function setupTop() {
     elements.logoButton.addEventListener('click', goToTop);
     elements.homeButton.addEventListener('click', goToTop);
 
+    // 対戦を抜ける確認。「やめる」・外側のタップ・Esc は、何も変えずに閉じる
+    const leaveDialog = document.getElementById('leaveDialog');
+    document.getElementById('leaveNo').addEventListener('click', () => leaveDialog.close());
+    document.getElementById('leaveYes').addEventListener('click', () => {
+        leaveDialog.close();
+        leaveOnline();
+        backToTop();
+    });
+    leaveDialog.addEventListener('click', (event) => {
+        if (event.target === leaveDialog) leaveDialog.close();
+    });
+
     // 招待URL（?room=）で開いたときは、トップ画面を出さずに部屋の画面に進む
     if (!NetplayClient.roomCodeFromUrl()) {
         showTop();
@@ -64,13 +76,18 @@ function hideTop() {
 // ロゴかホームのボタンからトップ画面に戻る。チャレンジ中ならそのまま終え、対戦中は確認してから退出する
 function goToTop() {
     if (isOnlineActive()) {
-        if (!window.confirm('対戦から退出してトップに戻りますか？')) return;
-        leaveOnline();
-    } else if (challengeState.active) {
+        document.getElementById('leaveDialog').showModal();
+        return;
+    }
+    if (challengeState.active) {
         exitChallenge();
     } else if (attackState.active) {
         exitAttack();
     }
+    backToTop();
+}
+
+function backToTop() {
     closeAttackPicker();
     elements.clearModal.classList.remove('active');
     elements.surrenderModal.classList.remove('active');
