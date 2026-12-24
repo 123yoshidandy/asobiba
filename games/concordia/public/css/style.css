@@ -606,3 +606,9 @@ dialog [tabindex="-1"]:focus { outline: none; }
 
 /* 5文字の札の名前（元老院議員など）が、4人でも欠けないようにする */
 .pstats .ptop { font-size: 10.5px; letter-spacing: -.5px; }
+
+/* 低い横画面でも、5文字の札の名前が欠けないように詰める */
+@media (orientation: landscape) and (max-height: 430px) {
+    .pchip { padding: 0 5px; }
+    .pstats { gap: 4px; }
+}
