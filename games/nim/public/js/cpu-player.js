@@ -2,6 +2,7 @@
  * CPU の手を決める（DOM に依存しない）
  * - ゲームの乱数は使わない。判断の揺れには、シードと手数と席から作った別の乱数を使う（記録の再現がずれないように）
  * - つよい：必ず勝てる手を打つ（ふつうのニムは、ニム和を 0 にする手。上限つきは n mod (L+1) の XOR。ミゼアは局面を全部数えて決める）。
+ *   奇数で勝ちは、山と自分の取った数の偶奇を全部数える。
  *   すでに負けの局面では、相手が間違えやすいように、いちばん大きい山から1個だけ取る
  * - ふつう：25% は「でたらめ」（合法手が無作為）。残り 75% は、つよいと同じ。負けの局面では、つよいと同じく1個ずつ取る
  * - やさしい：85% は「でたらめ」。残り 15% だけ、つよいと同じ
@@ -35,8 +36,8 @@ function cpuRandom(game, seat) {
 }
 
 // ゲームから、判断に要る情報だけを取り出す
-export function stateOf(game) {
-    return { piles: [...game.piles], misere: game.misere, limit: game.limit };
+export function stateOf(game, seat = game.turn) {
+    return { piles: [...game.piles], misere: game.misere, limit: game.limit, ...(game.odd ? { odd: true, parity: game.players[seat].taken % 2 } : {}) };
 }
 
 const toCommand = ({ pile, count }) => ({ type: 'take', pile, count });
@@ -57,7 +58,7 @@ export function decide(state, random, profile = PROFILES.normal) {
 }
 
 export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
-    return decide(stateOf(game), cpuRandom(game, seat), profile);
+    return decide(stateOf(game, seat), cpuRandom(game, seat), profile);
 }
 
 // ヒント：seat のおすすめの手（CPU の「つよい」が選ぶ手。CPU の強さの設定には関係しない）。seat の番でなければ null

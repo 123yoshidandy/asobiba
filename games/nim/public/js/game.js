@@ -8,6 +8,7 @@
  * - rule（勝ち方）
  *   - normal：最後の石を取った人の勝ち
  *   - misere（ミゼア）：最後の石を取った人の負け
+ *   - odd（奇数で勝ち）：全部なくなったとき、取った数の合計が奇数の人の勝ち。石の総数は奇数にする
  * - limit：1回に取れる数の上限（2〜4。0 は上限なし）
  * - 山の数（piles）は 3〜5。layout が standard なら、山の数ごとの決まった並び、random なら、各山が 1〜maxStones 個（シードから決まる）
  *
@@ -27,9 +28,12 @@ export const DEFAULT_PILES = 3;
 export const STONE_CHOICES = [5, 7, 9];        // ランダム配置で、1つの山に置く石の最大
 export const DEFAULT_MAX_STONES = 7;
 export const LIMIT_CHOICES = [0, 2, 3, 4];     // 1回に取れる数の上限（0 は上限なし）
-export const RULES = { normal: '最後を取ると勝ち', misere: '最後を取ると負け（ミゼア）' };
+export const RULES = { normal: '最後を取ると勝ち', misere: '最後を取ると負け（ミゼア）', odd: '取った数が奇数の人の勝ち' };
 export const LAYOUTS = { standard: '標準', random: 'ランダム' };
 export const STANDARD_LAYOUTS = { 3: [3, 4, 5], 4: [1, 3, 5, 7], 5: [1, 2, 3, 4, 5] };
+// 奇数で勝ちの標準の並び（総数が奇数になるように、偶数の並びは1個足す）
+export const ODD_LAYOUTS = { 3: [3, 4, 6], 4: [1, 3, 5, 8], 5: [1, 2, 3, 4, 5] };
+export const standardPiles = (piles, rule) => (rule === 'odd' ? ODD_LAYOUTS : STANDARD_LAYOUTS)[piles];
 const MAX_LOGS = 200;
 const MAX_EVENTS = 200;
 
@@ -56,10 +60,18 @@ export function normalizeOptions(options = {}) {
 }
 
 // 最初の山の並び
-export function initialPiles({ piles, layout, maxStones }, seed) {
-    if (layout === 'standard') return [...STANDARD_LAYOUTS[piles]];
+export function initialPiles({ piles, layout, maxStones, rule }, seed) {
+    if (layout === 'standard') return [...standardPiles(piles, rule)];
     const random = createRandom(seed);
-    return Array.from({ length: piles }, () => 1 + Math.floor(random() * maxStones)).sort((a, b) => a - b);
+    const list = Array.from({ length: piles }, () => 1 + Math.floor(random() * maxStones)).sort((a, b) => a - b);
+    // 奇数で勝ちは総数を奇数にする：最大に届かない山に1個足す（全部が最大なら1個減らす）
+    if (rule === 'odd' && totalStones(list) % 2 === 0) {
+        const i = list.findIndex(n => n < maxStones);
+        if (i >= 0) list[i]++;
+        else list[0]--;
+        list.sort((a, b) => a - b);
+    }
+    return list;
 }
 
 export default class Game {
@@ -69,6 +81,7 @@ export default class Game {
         const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed, ...normalizeOptions(options) };
         this.misere = this.options.rule === 'misere';
+        this.odd = this.options.rule === 'odd';
         this.limit = this.options.limit;
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, taken: 0
@@ -131,7 +144,7 @@ export default class Game {
         this.log(`${player.name}：山${pile + 1}から${count}個取った（${left === 0 ? 'その山はなくなった' : `その山は残り${left}個`}）`);
         if (totalStones(this.piles) === 0) {
             // 最後の石を取った人が勝ち（ミゼアは負け）
-            this.endGame(this.misere ? [1 - seat] : [seat], seat);
+            this.endGame(this.odd ? [this.players.find(p => p.taken % 2 === 1).id] : this.misere ? [1 - seat] : [seat], seat);
         } else {
             this.endTurn();
         }
@@ -158,7 +171,9 @@ export default class Game {
         const results = this.results();
         this.emit({ type: 'end', winners: [...this.winners], results, lastSeat });
         const last = this.players[lastSeat].name;
-        this.log(this.misere
+        this.log(this.odd
+            ? `全部なくなった。取った数が奇数の${this.players[this.winners[0]].name}の勝ちです`
+            : this.misere
             ? `${last}が最後の石を取ったので負け。${this.players[this.winners[0]].name}の勝ちです`
             : `${last}が最後の石を取った。${last}の勝ちです`);
     }

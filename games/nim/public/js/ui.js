@@ -6,7 +6,7 @@
  */
 
 import {
-    MIN_PLAYERS, MAX_PLAYERS, MIN_PILES, MAX_PILES, STONE_CHOICES, LIMIT_CHOICES, RULES, LAYOUTS, STANDARD_LAYOUTS,
+    MIN_PLAYERS, MAX_PLAYERS, MIN_PILES, MAX_PILES, STONE_CHOICES, LIMIT_CHOICES, RULES, LAYOUTS, standardPiles,
     normalizePiles, normalizeLayout, normalizeMaxStones, normalizeRule, normalizeLimit
 } from './game.js';
 import { LEVELS, normalizeLevel } from './cpu-player.js';
@@ -27,8 +27,8 @@ const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAME = 'CPU1';
 const TAKE_MS = 640;            // 取った石が飛ぶ時間
 const RESULT_DELAY_MS = 1000;   // 最後の手から、結果を出すまでの間
-const RULE_NOTES = { normal: '最後の石を取った人の勝ち', misere: '最後の石を取った人の負け（最後は取らされたら負け）' };
-const RULE_SHORT = { normal: 'ふつう', misere: 'ミゼア' };
+const RULE_NOTES = { normal: '最後の石を取った人の勝ち', misere: '最後の石を取った人の負け（最後は取らされたら負け）', odd: '全部なくなったとき、取った数の合計が奇数の人の勝ち' };
+const RULE_SHORT = { normal: 'ふつう', misere: 'ミゼア', odd: '奇数で勝ち' };
 const FIRST = { you: 'あなた', cpu: 'CPU' };
 
 const $ = (selector) => document.querySelector(selector);
@@ -39,8 +39,8 @@ const segment = (items, current, attr) => items.map(([value, label]) =>
     `<button data-${attr}="${value}" role="radio" aria-checked="${value === current}" class="${value === current ? 'on' : ''}">${label}</button>`).join('');
 
 // 山の並びの説明（「3・4・5」）。ランダムのときは決まっていないので、山の数だけ
-export const layoutText = ({ piles, layout, maxStones }) => (layout === 'standard'
-    ? `${piles}山（${STANDARD_LAYOUTS[piles].join('・')}）`
+export const layoutText = ({ piles, layout, maxStones, rule }) => (layout === 'standard'
+    ? `${piles}山（${standardPiles(piles, rule).join('・')}）`
     : `${piles}山・ランダム（各1〜${maxStones}個）`);
 
 function loadSettings(key = SETTINGS_KEY) {
@@ -329,7 +329,7 @@ export default class UI {
         $('#limit').innerHTML = segment(LIMIT_CHOICES.map(n => [n, n > 0 ? `${n}個まで` : 'なし']), limit, 'limit');
         $('#practice').innerHTML = segment([['off', 'なし'], ['on', 'ニム和を見る']], practice ? 'on' : 'off', 'practice');
         $('#config-preview').innerHTML = layout === 'standard'
-            ? STANDARD_LAYOUTS[piles].map(n => `<div class="prev-row">${Array.from({ length: n }, (_, i) => `<span class="prev-stone">${stoneSvg(n * 3 + i)}</span>`).join('')}</div>`).join('')
+            ? standardPiles(piles, rule).map(n => `<div class="prev-row">${Array.from({ length: n }, (_, i) => `<span class="prev-stone">${stoneSvg(n * 3 + i)}</span>`).join('')}</div>`).join('')
             : '<p class="muted">始めるたびに、山の数と石の数がランダムに決まります</p>';
         $('#config-note').textContent = practice ? '練習：自分の番に、各山のニム和と勝ちの手を表示します（CPU 対戦のみ）' : '';
         const records = loadRecords();
@@ -569,7 +569,7 @@ export default class UI {
             return `<div class="prow ${cls}" data-seat="${p.id}">
                 <span class="p-name">${escapeHtml(p.name)}</span>
                 <span class="p-state">${view.phase === 'end' ? (view.winners.includes(p.id) ? '勝ち' : '') : view.turn === p.id ? '取る番' : ''}</span>
-                <span class="p-taken-label">取った石</span><b class="p-taken">${p.taken}</b></div>`;
+                <span class="p-taken-label">取った石</span><b class="p-taken">${p.taken}</b>${view.odd ? `<span class="p-parity">${p.taken % 2 ? '奇数' : '偶数'}</span>` : ''}</div>`;
         }).join('');
     }
 
@@ -604,8 +604,13 @@ export default class UI {
         const sum = nimSum(view.piles, view.limit);
         const bits = Math.max(1, ...values.map(v => v.toString(2).length), sum.toString(2).length);
         const bin = (v) => v.toString(2).padStart(bits, '0');
-        const winning = isWinning(view.piles, { misere: view.misere, limit: view.limit });
+        const winning = isWinning(view.piles, { misere: view.misere, limit: view.limit, odd: view.odd, parity: view.players[view.turn].taken % 2 });
         const note = winning ? '勝てる手があります（水色の印）' : '勝てる手はありません。相手のミスを待ちます';
+        // 奇数で勝ちはニム和では決まらないので、勝てる手の有無だけを出す
+        if (view.odd) {
+            el.innerHTML = `<small>${note}</small>`;
+            return;
+        }
         el.innerHTML = `<div class="ns-line">${values.map(v => `<span class="ns-bits">${bin(v)}</span>`).join('<i>⊕</i>')}<i>＝</i><span class="ns-bits sum${sum === 0 ? ' zero' : ''}">${bin(sum)}</span></div>
             <small>ニム和 <b>${sum}</b>${view.limit > 0 ? `（山の値は石の数を${view.limit + 1}で割った余り）` : ''}・${note}${view.misere ? '（ミゼア：終盤だけ逆）' : ''}</small>`;
     }
@@ -675,7 +680,7 @@ export default class UI {
         const mode = `${RULE_SHORT[view.config.rule]}・${layoutText(view.config)}・${limitLabel(view.limit)}`;
         $('#result-record').innerHTML = !records ? `${mode}・${view.round}巡で決着`
             : this.lastRecord.bestStreak ? `<b class="new-best">${records.streak}連勝（最高記録）</b>` : `${mode}・通算 ${records.plays}回${records.wins}勝`;
-        $('#result-list').innerHTML = `<li class="note-row">${escapeHtml(last)}が最後の石を取った${view.misere ? '（ミゼアなので負け）' : ''}</li>${view.results.map(r => `<li class="${view.winners.includes(r.seat) ? 'winner' : ''} ${r.seat === view.you ? 'mine' : ''}">
+        $('#result-list').innerHTML = `<li class="note-row">${view.odd ? '取った数の合計が奇数の人の勝ち' : `${escapeHtml(last)}が最後の石を取った${view.misere ? '（ミゼアなので負け）' : ''}`}</li>${view.results.map(r => `<li class="${view.winners.includes(r.seat) ? 'winner' : ''} ${r.seat === view.you ? 'mine' : ''}">
             <span class="r-name">${escapeHtml(view.players[r.seat].name)}</span>
             <span class="r-label">取った石</span><b class="r-score">${r.total}</b></li>`).join('')}`;
         $('#result').showModal();
