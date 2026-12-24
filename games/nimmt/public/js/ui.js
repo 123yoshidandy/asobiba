@@ -32,9 +32,9 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = loadJson(key, {});
-        return { count: Number.isInteger(saved.count) && saved.count >= MIN_PLAYERS && saved.count <= MAX_PLAYERS ? saved.count : 4, level: normalizeLevel(saved.level) };
+        return { count: Number.isInteger(saved.count) && saved.count >= MIN_PLAYERS && saved.count <= MAX_PLAYERS ? saved.count : 4, level: normalizeLevel(saved.level), draft: saved.draft === true };
     } catch {
-        return { count: 4, level: 'normal' };
+        return { count: 4, level: 'normal', draft: false };
     }
 }
 
@@ -64,7 +64,7 @@ export default class UI {
             cpuStepDelayMs: 800,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [cpuLevelSetting()],
+            settings: [{ key: 'draft', label: '配り方', options: [{ value: 'off', label: 'そのまま' }, { value: 'on', label: '選んで取る' }] }, cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -144,7 +144,7 @@ export default class UI {
         saveStartSettings(START_KEY, this.settings);
         const count = this.settings.count;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: {}, level: this.settings.level });
+        this.startGame({ players, options: this.settings.draft ? { draft: true } : {}, level: this.settings.level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -178,6 +178,13 @@ export default class UI {
             const button = event.target.closest('button[data-level]');
             if (!button) return;
             this.settings.level = normalizeLevel(button.dataset.level);
+            saveSettings(this.settings);
+            this.renderCount();
+        });
+        $('#deal-way').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-draft]');
+            if (!button) return;
+            this.settings.draft = button.dataset.draft === 'on';
             saveSettings(this.settings);
             this.renderCount();
         });
@@ -264,6 +271,9 @@ export default class UI {
         $('#count-value').textContent = `${this.settings.count}人`;
         $('#count-down').disabled = this.settings.count <= MIN_PLAYERS;
         $('#count-up').disabled = this.settings.count >= MAX_PLAYERS;
+        document.querySelectorAll('#deal-way button').forEach(button => {
+            button.setAttribute('aria-checked', String((button.dataset.draft === 'on') === this.settings.draft));
+        });
         document.querySelectorAll('#cpu-level button').forEach(button => {
             button.setAttribute('aria-checked', String(button.dataset.level === this.settings.level));
         });
@@ -282,7 +292,7 @@ export default class UI {
     // 今、手札から出せるか（再生が終わっていて、まだ出していない）
     canPlay() {
         const view = this.view;
-        return !!view && this.idle() && view.phase === 'select' && view.mySelection === null;
+        return !!view && this.idle() && (view.phase === 'select' || view.phase === 'draft') && view.mySelection === null;
     }
 
     canChooseRow() {
@@ -300,7 +310,7 @@ export default class UI {
         const command = this.controller?.suggest();
         if (!command) return;
         this.hint = command;
-        if (command.type === 'play') this.picked = command.card;
+        if (command.type !== 'takeRow') this.picked = command.card;
         music.play('select');
         this.render();
     }
@@ -308,11 +318,11 @@ export default class UI {
     renderHint() {
         const active = this.canPlay() || this.canChooseRow();
         const c = this.hint;
-        if (!active || !c || (c.type === 'play') !== this.canPlay()) {
+        if (!active || !c || (c.type !== 'takeRow') !== this.canPlay()) {
             this.hint = null;
             return;
         }
-        if (c.type === 'play' && this.picked === c.card) $('#actions [data-act="play"]')?.classList.add('suggested');
+        if (c.type !== 'takeRow' && this.picked === c.card) $('#actions [data-act="play"]')?.classList.add('suggested');
         if (c.type === 'takeRow') $(`#rows [data-row="${c.row}"]`)?.classList.add('suggested');
     }
 
@@ -328,7 +338,7 @@ export default class UI {
     playPicked() {
         const card = this.picked;
         this.picked = null;
-        if (this.controller?.send({ type: 'play', card })) music.play('place');
+        if (this.controller?.send({ type: this.view.phase === 'draft' ? 'pick' : 'play', card })) music.play('place');
     }
 
     // ---- 再生 ----
@@ -376,10 +386,13 @@ export default class UI {
 
     // ビューから、画面に描く状態を作る
     fromView(view) {
+        const draft = view.phase === 'draft';
         return {
+            draft,
+            drafted: draft ? [...view.hand] : [],   // 「選んで取る」で、取り終えた札
             rows: view.rows.map(row => [...row]),
             strip: view.pending.map(p => ({ ...p, done: false })),
-            hand: view.hand.filter(card => card !== view.mySelection),
+            hand: (draft ? view.packet : view.hand).filter(card => card !== view.mySelection),
             mySelection: view.mySelection,
             bulls: view.players.map(p => (view.phase === 'end' ? 0 : p.bulls)), // 終局の点には、引き取った分が入っている
             scores: view.players.map(p => p.score),
@@ -399,8 +412,18 @@ export default class UI {
             d.selected[event.seat] = true;
             this.renderPlayers();
             return 0;
+        case 'passed':
+            // 渡されてきた札は出来事に入らないので、たまった出来事を流したあとで、ビューから描く
+            d.selected = d.selected.map(() => false);
+            return 0;
+        case 'drafted':
+            Object.assign(d, { draft: false, drafted: [], hand: event.hand, mySelection: null, turn: 1 });
+            d.selected = d.selected.map(() => false);
+            this.render();
+            music.play('shuffle');
+            return STEP_MS.deal;
         case 'deal':
-            Object.assign(d, { rows: event.rows, hand: event.hand, strip: [], mySelection: null, chooser: null, round: event.round, turn: 1 });
+            Object.assign(d, { draft: !!event.draft, drafted: [], rows: event.rows, hand: event.hand, strip: [], mySelection: null, chooser: null, round: event.round, turn: 1 });
             d.bulls = d.bulls.map(() => 0);
             this.notes = [];
             this.taken = this.taken.map(() => 0);
@@ -531,7 +554,7 @@ export default class UI {
     renderTop() {
         const d = this.display;
         const you = this.view.you;
-        $('#round-info').innerHTML = `第${d.round}ラウンド<span class="turn">${Math.min(d.turn, HAND_SIZE)} / ${HAND_SIZE}</span>`;
+        $('#round-info').innerHTML = `第${d.round}ラウンド<span class="turn">${d.draft ? `取る ${Math.min(d.drafted.length + 1, HAND_SIZE)}` : Math.min(d.turn, HAND_SIZE)} / ${HAND_SIZE}</span>`;
         const plus = d.bulls[you] > 0 ? `<span class="plus">+${d.bulls[you]}</span>` : '';
         $('#my-score').innerHTML = `${bullIcon()}<b>${d.scores[you]}</b>${plus}`;
     }
@@ -583,7 +606,12 @@ export default class UI {
                 ${cardHtml(p.card)}<span class="s-name">${escapeHtml(this.view.players[p.seat].name)}</span></div>`).join('');
             return;
         }
-        strip.hidden = true;
+        // 「選んで取る」の間は、取り終えた札を上の帯に並べる
+        strip.hidden = !(d.draft && d.drafted.length > 0);
+        if (!strip.hidden) {
+            strip.style.setProperty('--n', HAND_SIZE);
+            strip.innerHTML = d.drafted.map(card => `<div class="strip-item">${cardHtml(card)}</div>`).join('');
+        }
         hand.hidden = false;
         const playable = this.canPlay();
         // 枚数が多いときは重ねる（最後の1枚だけ全部見せる）
@@ -613,8 +641,9 @@ export default class UI {
             html = `<span class="act-label">${card === undefined ? '' : `${card} はどの列より小さいので、`}引き取る列を選ぶ</span>`;
         } else if (this.canPlay()) {
             const card = this.picked !== null ? cardHtml(this.picked, { cls: 'tiny' }) : '';
-            html = `${notes}${card}<button class="btn small primary" data-act="play" ${this.picked === null ? 'disabled' : ''}>出す</button>`;
-        } else if (this.idle() && view.phase === 'select' && d.mySelection !== null) {
+            html = `${notes}${card}<button class="btn small primary" data-act="play" ${this.picked === null ? 'disabled' : ''}>${d.draft ? '取る' : '出す'}</button>`;
+            if (d.draft && this.picked === null) html = `<span class="act-label">1枚取る</span>${html}`;
+        } else if (this.idle() && (view.phase === 'select' || view.phase === 'draft') && d.mySelection !== null) {
             html = `${cardHtml(d.mySelection, { cls: 'tiny' })}<span class="act-label muted">ほかの人を待っています</span>`;
         } else if (d.chooser !== null && d.chooser !== view.you) {
             html = `<span class="act-label muted">${escapeHtml(view.players[d.chooser].name)}が引き取る列を選んでいます（どの列より小さい）</span>`;

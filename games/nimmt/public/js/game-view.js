@@ -22,6 +22,8 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         })),
         hand: seat === null ? [] : [...game.players[seat].hand],
         mySelection: seat === null ? null : game.selected[seat],
+        // 「選んで取る」：渡されてきた残りの札は、本人の分だけ
+        ...(game.options.draft && { draft: true, packet: seat === null ? [] : [...game.packets[seat]] }),
         rows: game.rows.map(row => [...row]),
         round: game.round,
         turn: game.turn,
@@ -37,7 +39,7 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
 
 // 配った手札は、本人の分だけを見せる
 function hideEvent(event, seat) {
-    if (event.type === 'deal') {
+    if (event.hands) {
         const { hands, ...rest } = event;
         return { ...structuredClone(rest), hand: seat === null ? [] : [...hands[seat]] };
     }

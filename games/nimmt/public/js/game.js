@@ -13,6 +13,9 @@
  * - 10回出したらラウンドの終わり。引き取ったカードの牛の頭の数が失点になる
  * - だれかの失点の合計が66点以上になったら終わり。失点のいちばん少ない人が勝ち
  *
+ * 「選んで取る」（options.draft。指定のない保存と部屋は、配られた10枚のまま）
+ * - ラウンドの初めに10枚ずつ配り、列の4枚を出したあと、全員が同時に1枚ずつ取って、残りを次の席へ渡す。10枚そろったら始める
+ *
  * ルールブックに書かれていないので、次のように決めた
  * - 失点がいちばん少ない人が複数いたら、その全員を勝ちとする
  * - 引き取ったカードの牛の数は、ラウンドの途中でも全員に見せる（アプリでよくある形。実物では伏せて置く）
@@ -30,7 +33,7 @@ export const END_SCORE = 66;
 const MAX_LOGS = 200;
 const MAX_EVENTS = 200;
 // 操作の種類ごとに、記録する項目
-export const COMMAND_FIELDS = { play: ['card'], takeRow: ['row'] };
+export const COMMAND_FIELDS = { play: ['card'], takeRow: ['row'], pick: ['card'] };
 
 // 牛の頭の数
 export function bullsOf(card) {
@@ -57,7 +60,8 @@ export default class Game {
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? createSeed()) >>> 0;
-        this.options = { seed };
+        this.options = { seed, ...(options.draft && { draft: true }) };
+        this.packets = [];           // 「選んで取る」で、今それぞれの席が持っている残りの札（本人にしか見せない）
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU,
@@ -66,7 +70,7 @@ export default class Game {
         this.rows = [];
         this.round = 0;
         this.turn = 0;               // ラウンドの中で何回目に出すか（1〜10）
-        this.phase = 'select';       // select：出すカードを選ぶ / chooseRow：引き取る列を選ぶ / end：終わり
+        this.phase = 'select';       // draft：札を選んで取る / select：出すカードを選ぶ / chooseRow：引き取る列を選ぶ / end：終わり
         this.selected = this.players.map(() => null); // 選んだカード（公開するまで、ほかの人には見せない）
         this.pending = [];           // 公開して、まだ置いていないカード（小さい順）
         this.winners = [];
@@ -85,7 +89,7 @@ export default class Game {
 
     // 今操作が必要な人
     actors() {
-        if (this.phase === 'select') return this.players.filter(p => this.selected[p.id] === null).map(p => p.id);
+        if (this.phase === 'select' || this.phase === 'draft') return this.players.filter(p => this.selected[p.id] === null).map(p => p.id);
         if (this.phase === 'chooseRow') return [this.pending[0].seat];
         return [];
     }
@@ -97,7 +101,7 @@ export default class Game {
         if (this.phase === 'end') return this.fail('ゲームは終わっています');
         if (!this.players[playerId]) return this.fail('参加していません');
         if (!command || typeof command !== 'object') return this.fail('操作が正しくありません');
-        const handler = { select: { play: this.play }, chooseRow: { takeRow: this.takeRow } }[this.phase]?.[command.type];
+        const handler = { draft: { pick: this.pick }, select: { play: this.play }, chooseRow: { takeRow: this.takeRow } }[this.phase]?.[command.type];
         if (!handler) return this.fail('今はその操作はできません');
         if (!handler.call(this, playerId, command)) return false;
         const recorded = { type: command.type };
@@ -114,6 +118,37 @@ export default class Game {
         this.emit({ type: 'selected', seat });
         if (this.selected.every(c => c !== null)) this.reveal();
         return true;
+    }
+
+    // { type: 'pick', card }：渡された札から1枚取る。全員が取ったら、残りを次の席へ渡す
+    pick(seat, { card }) {
+        if (this.selected[seat] !== null) return this.fail('もう選んでいます');
+        if (!this.packets[seat].includes(card)) return this.fail('そのカードは選べません');
+        this.selected[seat] = card;
+        this.emit({ type: 'selected', seat });
+        if (this.selected.every(c => c !== null)) this.passPackets();
+        return true;
+    }
+
+    // 選んだ札を手札にして、残りを次の席へ渡す。残りが1枚になったら、それも手札にして始める
+    passPackets() {
+        const count = this.players.length;
+        const rest = this.packets.map((packet, seat) => packet.filter(card => card !== this.selected[seat]));
+        this.players.forEach((p, seat) => { p.hand.push(this.selected[seat]); });
+        this.selected = this.players.map(() => null);
+        this.packets = this.players.map((_, seat) => rest[(seat + count - 1) % count]);
+        const last = this.packets[0].length === 1;
+        if (last) {
+            this.players.forEach((p, seat) => { p.hand.push(...this.packets[seat]); });
+            this.packets = this.players.map(() => []);
+        }
+        this.players.forEach(p => p.hand.sort((a, b) => a - b));
+        if (!last) {
+            this.emit({ type: 'passed' });
+            return;
+        }
+        this.phase = 'select';
+        this.emit({ type: 'drafted', hands: this.players.map(p => [...p.hand]) });
     }
 
     // { type: 'takeRow', row }：どの列にも置けないカードを出した人が、引き取る列を選ぶ
@@ -141,7 +176,13 @@ export default class Game {
         this.rows = deck.splice(0, ROW_COUNT).map(card => [card]);
         this.selected = this.players.map(() => null);
         this.phase = 'select';
-        this.emit({ type: 'deal', round: this.round, rows: this.copyRows(), hands: this.players.map(p => [...p.hand]) });
+        const draft = this.options.draft;
+        if (draft) {
+            this.packets = this.players.map(p => p.hand);
+            this.players.forEach(p => { p.hand = []; });
+            this.phase = 'draft';
+        }
+        this.emit({ type: 'deal', round: this.round, rows: this.copyRows(), hands: this.players.map(p => [...p.hand]), ...(draft && { draft: true }) });
         this.log(`第${this.round}ラウンド`);
     }
 

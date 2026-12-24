@@ -42,6 +42,12 @@
                         <button id="count-up" class="step-btn" aria-label="増やす">＋</button>
                     </div>
                 </div>
+                <div class="row">配り方
+                    <div id="deal-way" class="segmented" role="radiogroup" aria-label="配り方">
+                        <button type="button" role="radio" data-draft="off">そのまま</button>
+                        <button type="button" role="radio" data-draft="on">選んで取る</button>
+                    </div>
+                </div>
                 <div class="row">CPU
                     <div id="cpu-level" class="segmented" role="radiogroup" aria-label="CPU の強さ">
                         <button type="button" role="radio" data-level="easy">やさしい</button>
@@ -123,6 +129,8 @@
             <h3>牛の頭</h3>
             <p>ふつうは1頭。5の倍数は2頭、10の倍数は3頭、ぞろ目は5頭、55は7頭です。</p>
             <div data-pic="bulls"></div>
+            <h3 data-tab="選んで取る">選んで取る</h3>
+            <p>「配り方」を「選んで取る」にすると、ラウンドの初めに配られた10枚から<strong>全員が同時に1枚取り、残りを次の人へ渡します</strong>。これを10枚そろうまで続けてから、ふつうに出し始めます。列の4枚は、取る前から見えています。取り終えた札は、手札の上に並びます。</p>
             <h3>ラウンド</h3>
             <p>10回出したらラウンドの終わり。引き取った牛の頭の数を失点に足し、配り直します。</p>
         </div>

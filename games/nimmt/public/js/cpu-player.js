@@ -5,6 +5,7 @@
  * - 方針：手札の各カードについて、そのカードで列を引き取ってしまう危なさ（失点の見込み）を見積もり、いちばん安全なカードを出す
  * - normal（画面の CPU）は、見積もりが大ざっぱで、揺れがあり、ときどき2番目の手を選ぶ（強すぎないように）
  * - easy（やさしい）は、1手ごとに85% は出せるカード・引き取る列からでたらめに選び、残りの15% だけ normal と同じ判断をする
+ * - 「選んで取る」では、中くらいの数の札を取る（ふつうは揺れが大きく、つよいは数の固まりも避ける）
  * - strong（つよい）は、まだ見えていないカードを数えて、ほかの人が間に割り込む確率から見積もる
  */
 
@@ -42,9 +43,11 @@ export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
     const random = cpuRandom(game, seat);
     if (profile.random || (profile.randomRate && random() < profile.randomRate)) {
         if (view.phase === 'chooseRow') return { type: 'takeRow', row: Math.floor(random() * view.rows.length) };
+        if (view.phase === 'draft') return { type: 'pick', card: view.packet[Math.floor(random() * view.packet.length)] };
         return { type: 'play', card: view.hand[Math.floor(random() * view.hand.length)] };
     }
     if (view.phase === 'chooseRow') return { type: 'takeRow', row: chooseRow(view.rows) };
+    if (view.phase === 'draft') return { type: 'pick', card: chooseDraft(view, random, profile) };
     return { type: 'play', card: chooseCard(view, random, profile) };
 }
 
@@ -58,8 +61,16 @@ export function runCpuStep(game, seat, profile) {
         console.error(error);
     }
     if (command && game.applyCommand(seat, command)) return true;
+    if (game.phase === 'draft') return game.packets[seat].some(card => game.applyCommand(seat, { type: 'pick', card }));
     if (game.phase === 'chooseRow') return [0, 1, 2, 3].some(row => game.applyCommand(seat, { type: 'takeRow', row }));
     return game.players[seat].hand.some(card => game.applyCommand(seat, { type: 'play', card }));
+}
+
+// CPU を1回ぶん進める。「選んで取る」は、まだ選んでいない CPU をまとめて進める（間を置くのは、札を回すたびに1回）
+export function runCpuTurn(game, profile) {
+    const seats = cpuActors(game);
+    const now = game.phase === 'draft' ? seats : seats.slice(0, 1);
+    return now.map(seat => runCpuStep(game, seat, profile)).some(Boolean);
 }
 
 // ---- 判断 ----
@@ -132,6 +143,21 @@ function chooseCard(view, random, profile) {
         cost += random() * 0.05;
         return { card, cost };
     }).sort((a, b) => a.cost - b.cost);
+    if (scored.length > 1 && random() < profile.secondBest) return scored[1].card;
+    return scored[0].card;
+}
+
+// 「選んで取る」でどれを取るか。値が小さい札ほど取りたい（案を自動対局で比べて決めた）
+// 列の末尾は大きいほうへ伸びるので、大きすぎる札も小さすぎる札も引き取りやすい。中くらいの数を取る。
+// つよいは、手元の札と数が固まらないようにもする
+function draftCost(view, card, profile) {
+    const near = profile.counting ? Math.min(6, ...view.hand.map(have => Math.abs(have - card))) : 0;
+    return Math.abs(card - CARD_COUNT / 2) - near * 2;
+}
+
+function chooseDraft(view, random, profile) {
+    const scored = view.packet.map(card => ({ card, cost: draftCost(view, card, profile) + random() * (profile.counting ? 1 : 30) }))
+        .sort((a, b) => a.cost - b.cost);
     if (scored.length > 1 && random() < profile.secondBest) return scored[1].card;
     return scored[0].card;
 }
