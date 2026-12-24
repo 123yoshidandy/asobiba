@@ -285,7 +285,7 @@ button.primary { background: var(--accent); border-color: #ffd58a; color: var(--
     background: rgba(20, 10, 4, 0.82);
     font-size: 14px;
     font-weight: 700;
-    white-space: nowrap;
+    width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; text-align: center; overflow-wrap: anywhere;
     pointer-events: none;
     z-index: 6;
 }

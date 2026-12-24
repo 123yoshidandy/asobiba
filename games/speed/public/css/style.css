@@ -141,7 +141,7 @@ main { height: 100%; }
 .banner {
     position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 31; pointer-events: none;
     padding: 8px 20px; border-radius: 14px; background: rgba(8, 22, 27, .9); border: 2px solid var(--accent);
-    font-weight: 800; font-size: 22px; font-style: italic; letter-spacing: .08em; white-space: nowrap; box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
+    font-weight: 800; font-size: 22px; font-style: italic; letter-spacing: .08em; width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; text-align: center; overflow-wrap: anywhere; box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
 }
 .banner.show { animation: banner .2s ease-out; }
 @keyframes banner { from { transform: translate(-50%, -50%) scale(.8); opacity: 0; } }

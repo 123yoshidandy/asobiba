@@ -239,7 +239,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     position: absolute; left: 50%; top: 50%; z-index: 5;
     padding: 6px 22px; border-radius: 14px;
     color: #2b1d00; background: var(--gold); box-shadow: 0 6px 18px rgba(0, 0, 0, .5);
-    font-size: 24px; font-weight: 800; white-space: nowrap;
+    font-size: 24px; font-weight: 800; width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; text-align: center; overflow-wrap: anywhere;
     transform: translate(-50%, -50%) scale(.9); opacity: 0; pointer-events: none;
 }
 .banner.show { animation: banner 1s ease-out both; }
