@@ -69,6 +69,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         prisoners: { ...game.prisoners },
         myTurn: !over && hasSeat && game.actors().includes(seat),
         lastMove: game.lastMove ? { ...game.lastMove, captured: [...game.lastMove.captured] } : null,
+        // 2手ずつのときだけ：この手番の打った数と残り、最後に打った手番の石
+        ...(game.options.double ? { turn: { used: game.used, left: game.quota() - game.used }, recent: [...game.recent] } : {}),
         dead: [...game.dead],
         agreed: [...game.agreed],
         // 死に石を決める段階と、数えて終わったあと：地の持ち主と点

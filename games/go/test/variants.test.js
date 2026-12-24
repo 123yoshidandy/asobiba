@@ -74,3 +74,53 @@ describe('一色碁', () => {
         expect(game.options.komi).toBe(6.5);
     });
 });
+
+describe('2手ずつ', () => {
+    const create = (settings) => definition.create({ players: [{ name: 'A' }, { name: 'B' }], settings, firstSeat: 0, now: 0 });
+    const move = (game, seat, r, c) => game.applyCommand(seat, { type: 'move', sq: at(9, r, c) });
+
+    it('最初の手番だけ1子で、あとは2子。記録から同じ状態になる', () => {
+        const game = create({ size: '9', variant: 'double' });
+        expect(game.options.double).toBe(true);
+        expect(move(game, 0, 2, 2)).toBe(true);
+        expect(game.current).toBe(1);
+        expect(move(game, 1, 6, 6)).toBe(true);
+        expect(game.current).toBe(1);
+        expect(createGameView(game, 1).turn).toEqual({ used: 1, left: 1 });
+        expect(move(game, 1, 6, 5)).toBe(true);
+        expect(game.current).toBe(0);
+        const { players: list, options, commands } = game.persist();
+        expect(Game.replay(list, options, commands).board).toEqual(game.board);
+    });
+
+    it('手番の途中のパスは番を渡すだけで、終局には数えない', () => {
+        const game = create({ size: '9', variant: 'double' });
+        move(game, 0, 2, 2);
+        move(game, 1, 6, 6);
+        game.applyCommand(1, { type: 'pass' });
+        expect(game.passes).toBe(0);
+        game.applyCommand(0, { type: 'pass' });
+        expect(game.phase).toBe('play');
+        game.applyCommand(1, { type: 'pass' });
+        expect(game.phase).toBe('scoring');
+    });
+
+    it('CPU どうしの対局が、3つの強さで打てて、最後まで進む', () => {
+        for (const level of ['normal', 'strong']) {
+            const game = newGame([true, true], { size: 9, double: true });
+            game.players[0].cpuLevel = level;
+            runCpuStep(game);
+            expect(game.moveNumber).toBe(1);
+        }
+        const game = newGame([true, true], { size: 9, double: true });
+        game.players.forEach(p => { p.cpuLevel = 'easy'; });
+        let steps = 0;
+        while (!game.isOver() && steps++ < 600) runCpuStep(game);
+        expect(game.isOver()).toBe(true);
+    });
+
+    it('石取りとは組み合わせない。設定のない保存は、1子ずつ', () => {
+        expect(() => new Game(players(), { size: 9, capture: 1, double: true })).toThrow();
+        expect(new Game(players(), { size: 9 }).options.double).toBeUndefined();
+    });
+});

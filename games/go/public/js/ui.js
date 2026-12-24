@@ -62,7 +62,7 @@ function loadSettings(key = SETTINGS_KEY) {
             handicap,
             komi: KOMI_OPTIONS.includes(saved.komi) ? saved.komi : defaults.komi,
             clock: Object.hasOwn(CLOCK_PRESETS, saved.clock) ? saved.clock : defaults.clock,
-            variant: ['normal', 'onecolor', 'capture'].includes(saved.variant) ? saved.variant : defaults.variant,
+            variant: ['normal', 'onecolor', 'capture', 'double'].includes(saved.variant) ? saved.variant : defaults.variant,
             goal: CAPTURE_GOALS.includes(saved.goal) ? saved.goal : defaults.goal
         };
     } catch {
@@ -80,7 +80,7 @@ export default class UI {
         this.controller = null;
         this.view = null;
         this.lastSeq = 0;
-        this.review = createReview({ fields: ['board', 'lastMove', 'moveNumber', 'prisoners', 'owner', 'score', 'dead'], plyOf: view => view.moveNumber });
+        this.review = createReview({ fields: ['board', 'lastMove', 'moveNumber', 'prisoners', 'owner', 'score', 'dead', 'recent'], plyOf: view => view.moveNumber });
         this.anim = null;          // 打った石と取った石の演出 { sq, captured, color }
         this.pending = null;       // 仮に置いた点
         this.hover = null;         // マウスの下の点
@@ -515,6 +515,9 @@ export default class UI {
             <h3 data-tab="変わった遊び方">石取り</h3>
             <p>先に決めた数（1子・3子・5子）の相手の石を取ったら勝ちです。盤は ${CAPTURE_SIZE}路で、置き石とコミはありません。</p>
             <p>2人が続けてパスしたら、死に石や地は数えず、取った数の多いほうの勝ちです。同じなら引き分けです。</p>
+            <h3 data-tab="変わった遊び方">2手ずつ</h3>
+            <p>1手番に石を2つずつ打ちます。先に打つ側の最初の手番だけは1つです（置き碁では、白の最初の手番が1つ）。</p>
+            <p>手番の途中で「パス」を押すと、残りを打たずに相手の番になります。2人が手番をまるごと続けてパスしたら終局です。コウは、相手の次の1子にだけ効きます。</p>
             <h3 data-tab="詰碁">詰碁</h3>
             <p>タイトル画面の「詰碁」から遊びます。黒を打って、壁に囲まれた中の死活を解く問題です。「黒先で取る」は白の石を取れる形（白が生きられない形）に、「黒先で生きる」は黒の石が取られない形にします。外側の壁の石は生きていて、取れません。</p>
             <p>最初の手の正解は1つだけです。あとの手は、結果が変わらない手ならどれでも正解です。白は、黒が受けなければならない手で応じます。黒がもう打たなくても決まった形になれば正解です。</p>
@@ -664,11 +667,13 @@ export default class UI {
         // 取られた石が消えていく
         if (anim?.captured.length) anim.captured.forEach(sq => parts.push(stoneAt(sq, size, shown(anim.capturedColor), 'taken')));
         // 直前の手
-        const last = v.lastMove?.sq ?? -1;
-        if (last >= 0 && v.board[last] && !v.owner) {
-            const [x, y] = pointXY(last, size);
+        // 2手ずつは、最後に打った手番の石を両方とも示す
+        const marks = v.recent ?? [v.lastMove?.sq ?? -1];
+        if (!v.owner) marks.forEach(sq => {
+            if (sq < 0 || !v.board[sq]) return;
+            const [x, y] = pointXY(sq, size);
             parts.push(`<circle class="last" cx="${x}" cy="${y}" r="0.2" stroke-width="0.07"/>`);
-        }
+        });
         // コウで今は打てない点
         if (v.phase === 'play' && v.ko >= 0) {
             const [x, y] = pointXY(v.ko, size);
@@ -726,14 +731,15 @@ export default class UI {
         }
         const last = v.lastMove;
         if (!last) {
-            el.textContent = v.options.handicap ? `置き石 ${v.options.handicap}子` : '';
+            el.textContent = v.options.handicap ? `置き石 ${v.options.handicap}子` : v.turn ? '最初の手番は1子' : '';
             return;
         }
         const color = colorOf(last.seat);
         const what = last.sq < 0 ? 'パス' : sqName(last.sq, v.size);
         // パスが1回続いているときは、もう1回で終局になることを添える
         const passNote = v.passes === 1 ? '<span>続けてパスすると終局</span>' : '';
-        el.innerHTML = `<span class="side">${stoneSvg(color)}<b>${what}</b>${last.captured.length ? `<span>${last.captured.length}子取り</span>` : ''}</span>${passNote}`;
+        const leftNote = v.turn?.used ? `<span>${COLOR_NAME[v.toPlay]}はあと${v.turn.left}子</span>` : '';
+        el.innerHTML = `<span class="side">${stoneSvg(color)}<b>${what}</b>${last.captured.length ? `<span>${last.captured.length}子取り</span>` : ''}</span>${leftNote}${passNote}`;
     }
 
     renderActions(view) {
