@@ -1,7 +1,9 @@
 import { undoCountToSolvable } from '../public/js/puzzles/sokoban/logic.js';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { validPuzzle, boardInfo, step, playedState, boxesDone, solveFrom, boardRows, puzzleOf } from '../public/js/puzzles/sokoban/logic.js';
 import STAGES from '../public/js/puzzles/sokoban/stages.js';
+import { FOG_BASE, addAround, holdBest, saveFog } from '../public/js/puzzles/sokoban/fog.js';
+import { recordFree } from '../public/js/stats.js';
 import sokoban from '../public/js/puzzles/sokoban/index.js';
 
 const room = (rows) => puzzleOf(rows);
@@ -193,10 +195,10 @@ describe('ヒント', () => {
         expect(hint.message).toContain('2 回');
     });
 
-    it('puzzle-kit のステージ：全36面を難しさごとに並べ、シードで同じ面になる。記録欄は手数と押した数（保存は sokoban.best の形）', () => {
-        expect(sokoban.stages).toHaveLength(36);
+    it('puzzle-kit のステージ：全36面（と霧の36面）を難しさごとに並べ、シードで同じ面になる。記録欄は手数と押した数（保存は sokoban.best の形）', () => {
+        expect(sokoban.stages).toHaveLength(72);
         LEVELS.forEach(level => {
-            const group = sokoban.stages.filter(s => s.difficulty === level);
+            const group = sokoban.stages.filter(s => s.difficulty === level && s.seed < FOG_BASE);
             expect(group.map(s => s.seed)).toEqual(STAGES[level].map((_, i) => i));
             group.forEach(({ seed }) => expect(sokoban.generate(seed, level).rows).toEqual(STAGES[level][seed]));
         });
@@ -227,5 +229,44 @@ describe('面の番号', () => {
         LEVELS.forEach(level => [0, 5, 12, 123456789].forEach(seed => {
             expect(sokoban.generate(seed, level).stage).toBe(sokoban.problemKey(seed, level) + 1);
         }));
+    });
+});
+
+describe('霧の中で解く', () => {
+    const memory = () => {
+        const map = new Map();
+        globalThis.localStorage = { getItem: k => map.get(k) ?? null, setItem: (k, v) => map.set(k, String(v)), removeItem: k => map.delete(k) };
+        return map;
+    };
+    afterEach(() => { delete globalThis.localStorage; });
+
+    it('選んでいなければ今まで通り。選ぶと同じ面が霧の問題になり、手数の記録は分かれる', () => {
+        memory();
+        expect(sokoban.pickSeed('easy')).toBeNull();
+        saveFog(true);
+        const seed = sokoban.pickSeed('easy');
+        const fog = sokoban.generate(seed, 'easy');
+        const plain = sokoban.generate(seed - FOG_BASE, 'easy');
+        expect(fog).toEqual({ ...plain, fog: true, level: 'easy' });
+        expect(sokoban.records.key(fog)).not.toBe(sokoban.records.key(plain));
+        expect(sokoban.solve(fog).count).toBe(1);
+    });
+
+    it('見えるのは自分の周り2マス', () => {
+        expect([...addAround(new Set(), 0, 8, 8)].sort((a, b) => a - b)).toEqual([0, 1, 2, 8, 9, 10, 16, 17, 18]);
+        expect(addAround(new Set(), 27, 8, 8).size).toBe(25);
+    });
+
+    it('霧で解いた時間は最短を書き換えず、解いた数には入る', () => {
+        const map = memory();
+        for (const best of [50000, null]) {
+            map.set('sokoban.stats', JSON.stringify({ free: { easy: { solved: 1, best } } }));
+            const restore = holdBest('easy');
+            const stats = JSON.parse(map.get('sokoban.stats'));
+            expect(recordFree(stats, 'easy', 1000)).toBe(false);
+            map.set('sokoban.stats', JSON.stringify(stats));
+            restore();
+            expect(JSON.parse(map.get('sokoban.stats')).free.easy).toEqual({ solved: 2, best });
+        }
     });
 });
