@@ -136,9 +136,154 @@ function writeQueue(queue) {
 
 export const pendingResults = () => readQueue();
 
+// ===== CPU の強さの勧め（1.39.0） =====
+// 同じ強さで3回続けて負けたら弱く、勝ったら強くするボタンを、結果の窓に足す。ログインしていなくても端末に覚える。
+// ゲームは強さを渡さないので、画面の欄から読む。標準の形（欄の値が easy・normal・strong、窓が dialog#result か
+// dialog#result-dialog）でないゲームには、何もしない
+
+const STREAK_KEY = 'netplay.cpuStreak';
+const STREAK_LIMIT = 3;
+const LEVELS = ['easy', 'normal', 'strong'];
+const LEVEL_FIELDS = '#cpu-level, #level, #level-select';
+const MODE_FIELDS = '#mode, #mode-select, #opponent, #play-mode';
+const RESULT_DIALOGS = 'dialog#result, dialog#result-dialog';
+const SUGGEST_CLASS = 'netplay-level-suggest';
+// 勧めないゲーム：勝敗がチップの増減で CPU の強さと関係しないもの、CPU が味方の協力ゲーム
+const SKIP_GAMES = ['baccarat', 'blackjack', 'roulette', 'three-card-poker', 'hanabi', 'sky-team', 'the-crew', 'the-game'];
+const WAIT_STEP_MS = 200;
+const WAIT_STEPS = 30;              // 結果の窓が開くのを待つのは6秒まで
+
+let waiting = null;
+
+const valueOf = (button) => button.dataset.value ?? button.dataset.level ?? button.dataset.mode ?? button.dataset.opponent;
+const isPicked = (button) => button.getAttribute('aria-checked') === 'true' || button.getAttribute('aria-pressed') === 'true'
+    || ['active', 'selected', 'on'].some(name => button.classList.contains(name));
+
+// いまの対局が CPU との対戦なら、強さの欄を返す（2人で1台・協力などは null）
+function cpuLevelField() {
+    if (typeof document === 'undefined') return null;
+    for (const field of document.querySelectorAll(MODE_FIELDS)) {
+        const buttons = [...field.querySelectorAll('button')];
+        if (buttons.some(b => valueOf(b) === 'cpu') && !buttons.some(b => valueOf(b) === 'cpu' && isPicked(b))) return null;
+    }
+    for (const field of document.querySelectorAll(LEVEL_FIELDS)) {
+        // 画面ごと隠れているのは対局中なら当たり前なので、欄とその行だけを見る
+        if ([field, field.parentElement].some(e => e && (e.hidden || e.classList.contains('off')))) continue;
+        const byLevel = Object.fromEntries([...field.querySelectorAll('button')].map(b => [valueOf(b), b]));
+        if (!LEVELS.every(level => byLevel[level])) continue;
+        const level = LEVELS.find(value => isPicked(byLevel[value]));
+        if (level) return { byLevel, level };
+    }
+    return null;
+}
+
+function readStreaks() {
+    try {
+        const streaks = JSON.parse(storage()?.getItem(STREAK_KEY) ?? '{}');
+        return streaks && typeof streaks === 'object' && !Array.isArray(streaks) ? streaks : {};
+    } catch {
+        return {};
+    }
+}
+
+function writeStreak(game, streak) {
+    try {
+        storage()?.setItem(STREAK_KEY, JSON.stringify({ ...readStreaks(), [game]: streak }));
+    } catch {
+        // 保存できなければ、勧めないだけ
+    }
+}
+
+function storedEntries() {
+    const entries = new Map();
+    try {
+        const store = storage();
+        for (let i = 0; i < store.length; i++) entries.set(store.key(i), store.getItem(store.key(i)));
+    } catch {
+        // 読めなければ、控えは直さない
+    }
+    return entries;
+}
+
+// 「もう一度」は、対局を始めたときの設定の控え（<設定の鍵>.start）を使う。強さのボタンで書き換わった鍵を調べて、控えも直す
+function updateStartSettings(before, level, next) {
+    for (const [key, raw] of storedEntries()) {
+        if (before.get(key) === raw) continue;
+        try {
+            const saved = JSON.parse(raw);
+            const start = JSON.parse(storage().getItem(`${key}.start`));
+            const field = Object.keys(saved).find(name => saved[name] === next && start?.[name] === level);
+            if (field) storage().setItem(`${key}.start`, JSON.stringify({ ...start, [field]: next }));
+        } catch {
+            // 設定でない鍵・書けないときは、そのまま
+        }
+    }
+}
+
+const removeSuggestion = () => document.querySelectorAll(`.${SUGGEST_CLASS}`).forEach(e => e.remove());
+
+function addSuggestion(dialog, level, next, stronger, label) {
+    const line = document.createElement('p');
+    line.className = SUGGEST_CLASS;
+    line.style.cssText = 'margin:0;text-align:center';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = stronger ? 'CPU を強くする' : 'CPU を弱くする';
+    button.style.cssText = 'background:none;border:0;box-shadow:none;width:auto;min-height:44px;margin:0;padding:4px 12px;'
+        + 'color:inherit;font:inherit;font-size:13px;line-height:1.4;text-decoration:underline;white-space:nowrap;cursor:pointer';
+    button.addEventListener('click', () => {
+        // 欄を描き直すゲームがあるので、押すときに読み直す
+        const before = storedEntries();
+        cpuLevelField()?.byLevel[next].click();
+        if (cpuLevelField()?.level !== next) return line.remove();
+        updateStartSettings(before, level, next);
+        button.textContent = `次の対局から「${label}」にします`;
+        button.disabled = true;
+    });
+    line.appendChild(button);
+    dialog.appendChild(line);
+    // 窓を閉じたら消す（次の対局の結果に残さない）。閉じてすぐ開き直したときは残す
+    dialog.addEventListener('close', () => { if (!dialog.open) line.remove(); }, { once: true });
+}
+
+// CPU との対戦の勝ち負けを覚え、続いたら勧める
+function noteCpuResult({ game, id, outcome }) {
+    if (!game || !id || !OUTCOMES.includes(outcome) || SKIP_GAMES.includes(game)) return;
+    const field = cpuLevelField();
+    if (!field) return;
+    const { level, byLevel } = field;
+    const last = readStreaks()[game];
+    if (last?.id === String(id)) return; // 同じ対局を2回数えない
+    clearTimeout(waiting);
+    removeSuggestion();
+    const same = last?.level === level && last?.outcome === outcome;
+    const count = outcome === 'draw' ? 0 : same ? (Number(last.count) || 0) + 1 : 1;
+    const streak = { id: String(id), level, outcome, count };
+    writeStreak(game, streak);
+    const next = LEVELS[LEVELS.indexOf(level) + (outcome === 'win' ? 1 : -1)];
+    if (count < STREAK_LIMIT || !next || !document.querySelector(RESULT_DIALOGS)) return;
+    const label = byLevel[next].textContent.trim();
+    let steps = 0;
+    const show = () => {
+        const dialog = [...document.querySelectorAll(RESULT_DIALOGS)].find(d => d.open);
+        if (!dialog) {
+            if (++steps < WAIT_STEPS) waiting = setTimeout(show, WAIT_STEP_MS);
+            return;
+        }
+        addSuggestion(dialog, level, next, outcome === 'win', label);
+        writeStreak(game, { ...streak, count: 0 }); // 出すのは1回。次は、もう3回続いてから
+    };
+    waiting = setTimeout(show, 0);
+}
+
 // ローカル対戦の結果を1つ記録する（ログインしていなければ何もしない）。待ち行列に入れたら true
 // outcome: 'win' / 'loss' / 'draw' / null（勝ち負けのないゲーム：回数だけ）
 export function recordResult({ game, id, outcome = null, name = currentUser() }) {
+    try {
+        noteCpuResult({ game, id, outcome });
+    } catch {
+        // 勧めの失敗で、記録を止めない
+    }
     const user = normalizeName(name);
     if (!user || !game || !id) return false;
     const result = { id: String(id), name: user, game, outcome: OUTCOMES.includes(outcome) ? outcome : null, at: Date.now() };
