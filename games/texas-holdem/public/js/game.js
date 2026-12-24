@@ -23,6 +23,10 @@
  * - 時間切れ（timeout）は、そのとき操作していなかった人の席を記録する（CPU かどうかで再現がずれないように）。ベットなら、チェックできればチェック、なければフォールド
  * - 操作の時刻（at）はオンライン対戦のサーバーが付ける。ローカル対戦では null（時間切れなし）
  *
+ * 勝ち残り戦（options.knockout：参加料が上がる間隔のハンド数。3・5・10。指定がなければ、ハンド数を決めた対戦）
+ * - ハンド数の上限がなく、1人だけがチップを持つまで続ける（人が全員脱落したら、そこで終わる）
+ * - ブラインドは決めた間隔で上がり、100/200 より先も上がり続ける
+ *
  * 変わった遊び方（options。別々に選べる。指定のない保存と部屋は、今までの決まり）
  * - holeCards: 4：手札を4枚配り、手札からちょうど2枚と場の3枚で役を作る（上限なしのまま）
  * - shortDeck: true：2〜5を除いた36枚。フラッシュがフルハウスより強く、A-6-7-8-9 もストレート
@@ -42,6 +46,9 @@ export const DEFAULT_HANDS = 20;
 // ブラインド（スモール・ビッグ）。HANDS_PER_LEVEL ハンドごとに1つ上がる
 export const BLIND_LEVELS = [[10, 20], [15, 30], [25, 50], [50, 100], [75, 150], [100, 200]];
 export const HANDS_PER_LEVEL = 5;
+// 勝ち残り戦：上がる間隔の選択肢と、その先の段階（終わらないことがないように、大きくしていく）
+export const KNOCKOUT_CHOICES = [3, 5, 10];
+export const KNOCKOUT_LEVELS = [...BLIND_LEVELS, [150, 300], [200, 400], [300, 600], [500, 1000], [1000, 2000], [2000, 4000], [3000, 6000]];
 // オンライン対戦の持ち時間（ミリ秒）：ベットの1手、ハンドのあとの「次へ」
 export const TURN_MS = 30000;
 export const READY_MS = 12000;
@@ -60,7 +67,11 @@ export const variantText = ({ holeCards, shortDeck }) => [holeCards === 4 ? '手
 // options や view から、役の決まりを作る
 export const handRules = ({ holeCards, shortDeck }) => ({ omaha: holeCards === 4, short: !!shortDeck });
 export const normalizeHands = (value) => (HANDS_CHOICES.includes(Number(value)) ? Number(value) : DEFAULT_HANDS);
-export const blindsFor = (handNo) => BLIND_LEVELS[Math.min(BLIND_LEVELS.length - 1, Math.floor((Math.max(1, handNo) - 1) / HANDS_PER_LEVEL))];
+// knockout：勝ち残り戦の上がる間隔（なければ、ハンド数を決めた対戦）
+export const blindsFor = (handNo, knockout) => {
+    const levels = knockout ? KNOCKOUT_LEVELS : BLIND_LEVELS;
+    return levels[Math.min(levels.length - 1, Math.floor((Math.max(1, handNo) - 1) / (knockout || HANDS_PER_LEVEL)))];
+};
 export const STREET_NAMES = { preflop: 'プリフロップ', flop: 'フロップ', turn: 'ターン', river: 'リバー' };
 
 // ハンドの結果を、勝ち取った分と、返す分に分ける（表示と記録用。チップの動きは payouts のまま）
@@ -83,11 +94,13 @@ export function splitResult(result, players) {
 
 // 対戦の終わりの説明。決めたハンド数より早く終わったときは、そのわけを出す
 export function endNote({ handNo, maxHands, players, you }) {
-    if (handNo >= maxHands) return `${handNo}ハンドを戦って、チップがいちばん多い人の勝ちです`;
+    const knockout = !maxHands; // 勝ち残り戦は、ハンド数の上限がない
+    if (!knockout && handNo >= maxHands) return `${handNo}ハンドを戦って、チップがいちばん多い人の勝ちです`;
     const alive = players.filter(p => p.chips > 0).length;
     const reason = you !== null && players[you].chips <= 0 ? 'あなたのチップがなくなったので'
         : alive <= 1 ? 'チップが残っているのが1人になったので' : '人の参加者のチップがなくなったので';
-    return `${reason}、ここで終わりです（${handNo}/${maxHands}ハンド）`;
+    if (knockout && alive <= 1) return `${handNo}ハンドを戦って、勝ち残った人の勝ちです`;
+    return `${reason}、ここで終わりです（${knockout ? `第${handNo}ハンド` : `${handNo}/${maxHands}ハンド`}）`;
 }
 
 export default class Game {
@@ -108,6 +121,7 @@ export default class Game {
         // ふつうの遊び方の保存は、今までと同じ形にする
         if (options.holeCards === 4) this.options.holeCards = 4;
         if (options.shortDeck === true) this.options.shortDeck = true;
+        if (KNOCKOUT_CHOICES.includes(options.knockout)) this.options.knockout = options.knockout;
         this.rules = handRules(this.options);
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
@@ -456,7 +470,7 @@ export default class Game {
 
     startHand() {
         this.handNo++;
-        const [sb, bb] = blindsFor(this.handNo);
+        const [sb, bb] = blindsFor(this.handNo, this.options.knockout);
         this.blinds = { sb, bb };
         this.players.forEach(p => {
             if (p.chips <= 0) p.out = true;
@@ -579,7 +593,7 @@ export default class Game {
         const alive = this.players.filter(p => !p.out);
         const humanAlive = this.players.some(p => p.human && !p.out);
         const hadHuman = this.players.some(p => p.human);
-        this.final = this.handNo >= this.options.hands || alive.length <= 1 || (hadHuman && !humanAlive);
+        this.final = (!this.options.knockout && this.handNo >= this.options.hands) || alive.length <= 1 || (hadHuman && !humanAlive);
         this.phase = 'showdown';
         this.turn = null;
         this.needAct = [];
@@ -614,7 +628,8 @@ export default class Game {
             ...(this.options.shortDeck ? { shortDeck: true } : {}),
             phase: this.phase,
             handNo: this.handNo,
-            maxHands: this.options.hands,
+            ...(this.options.knockout ? { knockout: this.options.knockout } : {}),
+            maxHands: this.options.knockout ? null : this.options.hands,
             final: this.final,
             blinds: { ...this.blinds },
             blindSeats: { ...this.blindSeats },
