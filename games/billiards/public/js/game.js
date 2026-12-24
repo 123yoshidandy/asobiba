@@ -261,7 +261,7 @@ export function foulText(foul) {
 export function shotText(event, nameOf) {
     const who = nameOf(event.seat);
     const potted = event.potted.length ? `${event.potted.join('・')}番を落とした` : 'ボールは落ちなかった';
-    if (event.foul) return `${who}：ファウル（${foulText(event.foul)}）${event.potted.length ? `。${potted}` : ''}`;
+    if (event.foul) return `${who}：ファウル（${foulText(event.foul)}）${event.potted.length ? `。${potted}` : ''}${event.respot ? '。9番は台に戻しました' : ''}`;
     return `${who}：${potted}`;
 }
 
