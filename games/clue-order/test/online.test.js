@@ -1,3 +1,4 @@
+import { describe, it, expect } from 'vitest';
 import { testOnline } from 'test-kit/online.js';
 import Game from '../public/js/game.js';
 import definition from '../server/src/game-definition.js';
