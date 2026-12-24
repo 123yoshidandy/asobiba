@@ -14,7 +14,7 @@ import { createSwipe } from './gesture.js';
 import { CELL, GEO, COLORS, drawBoard, drawField, sceneOf } from './render.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { createSeed } from './random.js';
-import { bestText, formatClock, formatScore, normalizeStats, recordGame } from './stats.js';
+import { bestText, previousText, formatClock, formatScore, normalizeStats, recordGame } from './stats.js';
 import { load, save } from './storage.js';
 import { music, playSong, songForInterval } from './music.js';
 import { recordResult } from './netplay/user-stats.js';
@@ -109,7 +109,8 @@ export default class UI {
     }
 
     renderRecord() {
-        $('record').textContent = bestText(this.stats, this.settings.mode, this.settings.speed);
+        const { mode, speed } = this.settings;
+        $('record').textContent = [bestText(this.stats, mode, speed), previousText(this.stats, mode, speed)].filter(Boolean).join('・');
     }
 
     // タイトルの絵：草原に、ヘビ・エサ・岩

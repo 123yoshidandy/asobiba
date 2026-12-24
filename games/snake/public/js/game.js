@@ -6,7 +6,7 @@
  * replay(seed, mode, speed, log) で同じ結果を作り直せる（エサ・岩の場所もシードから決まる）
  *
  *   mode：'classic'（壁にぶつかると終わり）・'warp'（壁の反対側に出る）・'rocks'（盤に岩がある。レベルごとに増える。壁は classic と同じ）
- *   speed：'easy'・'normal'・'hard'（進む間隔の始まりと、いちばん速いときの間隔。食べるごとに少しずつ速くなる）
+ *   speed：'easy'・'normal'・'hard'（進む間隔の始まりと、いちばん速いときの間隔。レベルが上がるごとに一段ずつ速くなる）
  *   phase：'countdown'（はじめの 2 秒）→ 'play' → 'over'（壁・岩・自分の体にぶつかった）か 'done'（盤がヘビでうまった）
  *   操作：{ type: 'turn', dir: 'up'|'down'|'left'|'right' }。向きの変更は入力キューに順に入り、1 マス進むごとに 1 つずつ使う
  *         （今の向き・キューの最後の向きと同じ向きと、その逆向き＝すぐ引き返す自殺は受け付けない）
@@ -33,7 +33,7 @@ export const MODES = {
 export const MODE_IDS = Object.keys(MODES);
 export const normalizeMode = (id) => (MODE_IDS.includes(id) ? id : 'classic');
 
-// 進む間隔（フレーム）：start から食べるごとに SPEEDUP ずつ縮み、min で止まる
+// 進む間隔（フレーム）：レベル 1 の start から、レベルが上がるごとに同じ幅ずつ縮み、レベル TOP_SPEED_LEVEL で min に着いて止まる
 export const SPEEDS = {
     easy: { label: 'やさしい', start: 12, min: 8 },
     normal: { label: 'ふつう', start: 9, min: 6 },
@@ -41,14 +41,15 @@ export const SPEEDS = {
 };
 export const SPEED_IDS = Object.keys(SPEEDS);
 export const normalizeSpeed = (id) => (SPEED_IDS.includes(id) ? id : 'normal');
-export const SPEEDUP = 0.3;
-export const stepInterval = (speed, eaten) => {
-    const { start, min } = SPEEDS[normalizeSpeed(speed)];
-    return Math.max(min, start - SPEEDUP * eaten);
-};
-
 export const FOODS_PER_LEVEL = 5;      // エサをこれだけ食べるごとにレベルが 1 上がる
 export const levelOf = (eaten) => 1 + Math.floor(eaten / FOODS_PER_LEVEL);
+
+export const TOP_SPEED_LEVEL = 9;      // このレベル（エサ 40 個）で、いちばん速くなる
+export const stepInterval = (speed, eaten) => {
+    const { start, min } = SPEEDS[normalizeSpeed(speed)];
+    const steps = Math.min(levelOf(eaten), TOP_SPEED_LEVEL) - 1;
+    return start - (start - min) * steps / (TOP_SPEED_LEVEL - 1);
+};
 
 // エサの得点（レベルをかける）と、体が伸びる量
 export const FOOD_POINTS = { apple: 10, gold: 50, shrink: 5 };

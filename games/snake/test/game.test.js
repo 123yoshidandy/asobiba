@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
     COLS, COUNTDOWN_FRAMES, FOODS_PER_LEVEL, FOOD_POINTS, GOLD_FRAMES, MAX_QUEUE, MAX_ROCKS, MIN_LENGTH, ROCKS_PER_LEVEL, ROWS, SHRINK_AMOUNT,
-    SPEEDS, START_ROCKS, restartLoses, applyCommand, createGame, currentInterval, foodAt, levelOf, normalizeMode, normalizeSpeed, rockAt, snakeAt, step, stepInterval, summary
+    SPEEDS, START_ROCKS, TOP_SPEED_LEVEL, restartLoses, applyCommand, createGame, currentInterval, foodAt, levelOf, normalizeMode, normalizeSpeed, rockAt, snakeAt, step, stepInterval, summary
 } from '../public/js/game.js';
 import { line, planDirection, quickGame, walk } from './helpers.js';
 
@@ -53,7 +53,7 @@ describe('進み方と速さ', () => {
         expect(head(game).x).toBe(7);
     });
 
-    it('食べるごとに少しずつ速くなり、速さごとの下限で止まる。むずかしいほど速い', () => {
+    it('レベルが上がるごとに一段ずつ速くなり、レベル 9 で速さごとの下限に着いて止まる。むずかしいほど速い', () => {
         for (const speed of ['easy', 'normal', 'hard']) {
             let previous = Infinity;
             for (let eaten = 0; eaten < 60; eaten++) {
@@ -63,7 +63,11 @@ describe('進み方と速さ', () => {
             }
             expect(stepInterval(speed, 0)).toBe(SPEEDS[speed].start);
             expect(stepInterval(speed, 1000)).toBe(SPEEDS[speed].min);
-            expect(stepInterval(speed, 3)).toBeLessThan(SPEEDS[speed].start);
+            expect(stepInterval(speed, FOODS_PER_LEVEL - 1)).toBe(SPEEDS[speed].start);
+            expect(stepInterval(speed, FOODS_PER_LEVEL)).toBeLessThan(SPEEDS[speed].start);
+            const top = FOODS_PER_LEVEL * (TOP_SPEED_LEVEL - 1);
+            expect(stepInterval(speed, top - 1)).toBeGreaterThan(SPEEDS[speed].min);
+            expect(stepInterval(speed, top)).toBe(SPEEDS[speed].min);
         }
         expect(stepInterval('easy', 0)).toBeGreaterThan(stepInterval('normal', 0));
         expect(stepInterval('normal', 0)).toBeGreaterThan(stepInterval('hard', 0));

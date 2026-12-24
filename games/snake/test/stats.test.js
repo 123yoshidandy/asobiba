@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { MODE_IDS, SPEED_IDS } from '../public/js/game.js';
-import { bestText, emptyStats, formatClock, formatScore, keyOf, normalizeStats, recordGame } from '../public/js/stats.js';
+import { RULE, bestText, previousText, emptyStats, formatClock, formatScore, keyOf, normalizeStats, recordGame } from '../public/js/stats.js';
 
 const result = (over) => ({ mode: 'classic', speed: 'normal', score: 0, maxLength: 3, ...over });
 
@@ -41,10 +41,25 @@ describe('記録', () => {
         expect(normalizeStats(null)).toEqual(emptyStats());
         expect(normalizeStats('x')).toEqual(emptyStats());
         expect(normalizeStats({ best: 5 })).toEqual(emptyStats());
-        const fixed = normalizeStats({ played: -3, best: { 'classic.normal': { played: 2.9, bestScore: 'a', bestLength: 7 }, 'warp.easy': 4 } });
+        const fixed = normalizeStats({ rule: RULE, played: -3, best: { 'classic.normal': { played: 2.9, bestScore: 'a', bestLength: 7 }, 'warp.easy': 4 } });
         expect(fixed.played).toBe(0);
         expect(fixed.best['classic.normal']).toEqual({ played: 2, bestScore: 0, bestLength: 7 });
         expect(fixed.best['warp.easy']).toEqual({ played: 0, bestScore: 0, bestLength: 0 });
+    });
+
+    it('速さの上がり方が変わる前の最高は、別に残して、新しく数え直す', () => {
+        const old = { played: 5, best: { 'classic.normal': { played: 5, bestScore: 1230, bestLength: 20 } } };
+        const stats = normalizeStats(old);
+        expect(stats.played).toBe(5);
+        expect(bestText(stats, 'classic', 'normal')).toBe('まだ遊んでいません');
+        expect(previousText(stats, 'classic', 'normal')).toBe('前の速さのときの最高 1,230 点');
+        expect(previousText(stats, 'warp', 'normal')).toBe('');
+        expect(recordGame(stats, result({ score: 100, maxLength: 8 }))).toEqual({ best: true });
+        // 保存して読み直しても、どちらも変わらない
+        const again = normalizeStats(JSON.parse(JSON.stringify(stats)));
+        expect(again).toEqual(stats);
+        expect(again.previous['classic.normal']).toEqual({ bestScore: 1230, bestLength: 20 });
+        expect(again.best['classic.normal'].bestScore).toBe(100);
     });
 
     it('表示：点は3桁区切り、時間は分:秒', () => {
