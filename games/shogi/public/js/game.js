@@ -25,11 +25,13 @@
  */
 
 import { Position, HANDICAPS, SENTE, makeMove, makeDrop, moveFrom, moveTo, isDrop, dropType, isPromote, typeOf } from './rules.js';
-import { moveText, sideNames, sideMarks } from './notation.js';
+import { moveText, sideNames, sideMarks, squareName, PIECE_NAME } from './notation.js';
+import { MiniPosition, miniMoveText, MINI_REPETITION, CELLS } from './mini.js';
 import { normalizeClock, createClockSides, limitOf, spend } from './clock.js';
 
 export const PLAYERS = 2;
 export const REPETITION = 4;
+export const FOUL_LIMIT = 9;   // 衝立将棋：反則がこの回数になると負け
 const MAX_EVENTS = 150;
 
 export const COMMAND_FIELDS = { move: ['from', 'to', 'promote'], drop: ['piece', 'to'], resign: [] };
@@ -68,14 +70,33 @@ export function repetitionWinner(history, checks, key) {
     return null;
 }
 
-const isSquare = (sq) => Number.isInteger(sq) && sq >= 0 && sq < 81;
+const isSquare = (sq, size = 81) => Number.isInteger(sq) && sq >= 0 && sq < size;
 
 export default class Game {
     // players: [{ name, isCPU, cpuLevel }]（席0：先手、席1：後手）
     // options.clock：持ち時間の設定（clock.js。なければ時計なし）
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
-        const { clock, handicap, upper, layout, layoutSeed, senteSeat, ...rest } = options;
+        const { clock, handicap, upper, layout, layoutSeed, senteSeat, goal, variant, fog, ...rest } = options;
+        // 衝立将棋（相手の駒が見えない。反則の手は指さずに数える）
+        this.fog = fog === true;
+        if (this.fog && variant === 'mini') throw new Error('3×4の将棋では選べない設定です');
+        if (this.fog) rest.fog = true;
+        this.fouls = [0, 0];        // 席ごとの反則の回数
+        this.tried = [];            // この手番で反則になった手
+        this.moveSides = [];        // 各手を指した側（衝立将棋の伏せた棋譜に使う）
+        this.ownLogs = [];          // 衝立将棋：指した本人に見せる棋譜（盤の相手の駒に左右されない書き方）
+        // 盤（なければ本将棋の 9×9。'mini' は 3×4。mini.js）
+        if (variant !== undefined && variant !== 'standard' && variant !== 'mini') throw new Error('遊び方が正しくありません');
+        this.variant = variant === 'mini' ? 'mini' : 'standard';
+        if (this.variant === 'mini') {
+            if ((handicap && handicap !== 'none') || layout === 'random' || goal === 'check') throw new Error('3×4の将棋では選べない設定です');
+            rest.variant = 'mini';
+        }
+        // 勝ち方（なければ、ふつうに詰ませる）
+        if (goal !== undefined && goal !== 'standard' && goal !== 'check') throw new Error('勝ち方が正しくありません');
+        this.goal = goal === 'check' ? 'check' : 'standard';
+        if (this.goal === 'check') rest.goal = 'check';
         // 駒落ち（なければ平手。古い保存にはこの項目がない）
         this.handicap = handicap && handicap !== 'none' ? handicap : null;
         if (this.handicap && (!Object.hasOwn(HANDICAPS, this.handicap) || (upper !== 0 && upper !== 1))) throw new Error('駒落ちの指定が正しくありません');
@@ -93,8 +114,10 @@ export default class Game {
         this.clock = this.clockConfig ? createClockSides(this.clockConfig) : null;
         this.turnStartedAt = null;  // 手番が始まった時刻（コントローラーとサーバーが入れる。記録には入れない）
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? names[this.sideOfSeat(id)]), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
-        this.pos = this.handicap ? Position.handicap(this.handicap, this.upper)
-            : this.layoutSeed !== null ? Position.random(this.layoutSeed) : Position.initial();
+        this.pos = this.variant === 'mini' ? new MiniPosition()
+            : this.handicap ? Position.handicap(this.handicap, this.upper)
+                : this.layoutSeed !== null ? Position.random(this.layoutSeed) : Position.initial();
+        this.pos.checkWins = this.goal === 'check';
         this.ply = 0;
         this.phase = 'play';
         this.winner = null;         // 勝った席（引き分けは null）
@@ -107,6 +130,11 @@ export default class Game {
         this.events = [];
         this.eventSeq = 0;
         this.lastError = null;
+    }
+
+    // 盤の升の数
+    get cells() {
+        return this.variant === 'mini' ? CELLS : 81;
     }
 
     // 席の側（0：先手）と、側の席。入れ替えは2通りなので、同じ式になる
@@ -137,6 +165,22 @@ export default class Game {
 
     inCheck() {
         return this.pos.inCheck();
+    }
+
+    // 衝立将棋：手番の側が、自分の駒だけを見て指そうとできる手（この手番で反則になった手は除く）
+    candidates() {
+        if (this.isOver()) return [];
+        const own = this.pos.clone();
+        own.board = own.board.map(p => (p && p >> 4 === own.side ? p : 0));
+        return own.pseudoMoves().filter(m => !this.tried.includes(m));
+    }
+
+    // 反則の手：局面は変えずに数える。決めた回数で負け
+    foul(seat, m) {
+        this.tried.push(m);
+        this.fouls[seat]++;
+        this.pushEvent({ type: 'foul', seat, count: this.fouls[seat] });
+        if (this.fouls[seat] >= FOUL_LIMIT) this.finish(1 - seat, 'foul', seat);
     }
 
     // ---- 持ち時間 ----
@@ -200,17 +244,19 @@ export default class Game {
         let m;
         if (command.type === 'move') {
             const { from, to } = command;
-            if (!isSquare(from) || !isSquare(to)) return this.fail('升が正しくありません');
+            if (!isSquare(from, this.cells) || !isSquare(to, this.cells)) return this.fail('升が正しくありません');
             m = makeMove(from, to, command.promote === true);
         } else if (command.type === 'drop') {
             const { piece, to } = command;
-            if (!Number.isInteger(piece) || piece < 1 || piece > 7 || !isSquare(to)) return this.fail('駒が正しくありません');
+            if (!Number.isInteger(piece) || piece < 1 || piece > 7 || !isSquare(to, this.cells)) return this.fail('駒が正しくありません');
             m = makeDrop(piece, to);
         } else {
             return this.fail('操作が正しくありません');
         }
-        if (!this.pos.legalMoves().includes(m)) return this.fail('その手は指せません');
-        this.play(m);
+        const legal = this.pos.legalMoves().includes(m);
+        if (this.fog ? !this.candidates().includes(m) : !legal) return this.fail('その手は指せません');
+        if (legal) this.play(m);
+        else this.foul(playerId, m);
         const recorded = command.type === 'move'
             ? { type: 'move', from: command.from, to: command.to, promote: command.promote === true }
             : { type: 'drop', piece: command.piece, to: command.to };
@@ -221,9 +267,17 @@ export default class Game {
     // 合法と分かっている手を指す
     play(m) {
         const seat = this.current;
-        const text = moveText(this.pos, m, this.lastMove?.to ?? null, sideMarks(this.upper));
+        const mini = this.variant === 'mini';
+        const text = (mini ? miniMoveText : moveText)(this.pos, m, this.lastMove?.to ?? null, sideMarks(this.upper));
         const captured = isDrop(m) ? 0 : this.pos.board[moveTo(m)];
+        this.moveSides.push(this.pos.side);
+        if (this.fog) {
+            const type = isDrop(m) ? dropType(m) : typeOf(this.pos.board[moveFrom(m)]);
+            this.ownLogs.push(`${sideMarks(this.upper)[this.pos.side]}${squareName(moveTo(m))}${PIECE_NAME[type]}${isDrop(m) ? '打' : isPromote(m) ? '成' : ''}`);
+        }
+        this.tried = [];
         this.pos.make(m);
+        const result = mini ? this.pos.result() : null;   // 取った駒の記録を消す前に見る
         this.pos.caps.length = 0;   // 戻さないので、取った駒の記録は要らない
         this.ply++;
         const check = this.pos.inCheck();
@@ -232,11 +286,20 @@ export default class Game {
             ? { seat, from: null, to: moveTo(m), drop: dropType(m), promote: false, captured: 0 }
             : { seat, from: moveFrom(m), to: moveTo(m), drop: null, promote: isPromote(m), captured: captured ? typeOf(captured) : 0 };
         this.logs.push(text);
-        this.pushEvent({ type: 'move', seat, ...this.lastMove, check, text });
+        this.pushEvent({ type: 'move', seat, ...this.lastMove, check, text, ply: this.ply });
         const key = this.pos.toSfen();
         this.history.push(key);
-        if (this.history.filter(k => k === key).length >= REPETITION) {
-            this.repetition(key);
+        if (result) {
+            this.finish(this.seatOfSide(result.side), result.reason);
+            return;
+        }
+        if (this.history.filter(k => k === key).length >= (mini ? MINI_REPETITION : REPETITION)) {
+            if (mini) this.finish(null, 'repetition');
+            else this.repetition(key);
+            return;
+        }
+        if (check && this.goal === 'check') {
+            this.finish(seat, 'check');
             return;
         }
         if (!this.pos.hasLegalMove()) this.finish(seat, 'checkmate');
@@ -257,10 +320,14 @@ export default class Game {
         const names = [0, 1].map(seat => sides[this.sideOfSeat(seat)]);
         const text = {
             checkmate: `まで${this.ply}手で${names[winner]}の勝ち`,
+            check: `王手。まで${this.ply}手で${names[winner]}の勝ち`,
+            king: `王を取って、まで${this.ply}手で${names[winner]}の勝ち`,
+            try: `王が一番奥に着いて、まで${this.ply}手で${names[winner]}の勝ち`,
             resign: `${names[loser]}の投了。まで${this.ply}手で${names[winner]}の勝ち`,
             timeout: `まで${this.ply}手で${names[loser]}の時間切れ。${names[winner]}の勝ち`,
             repetition: `まで${this.ply}手で千日手`,
-            'perpetual-check': `連続王手の千日手。まで${this.ply}手で${names[winner]}の勝ち`
+            'perpetual-check': `連続王手の千日手。まで${this.ply}手で${names[winner]}の勝ち`,
+            foul: `${names[loser]}の反則負け。まで${this.ply}手で${names[winner]}の勝ち`
         }[reason];
         this.pushEvent({ type: 'end', winner, reason, text });
     }

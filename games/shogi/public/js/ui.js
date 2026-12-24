@@ -22,6 +22,7 @@ import { createReview, replayViews, reviewButtonHtml, reviewStepOf, reviewLabel 
 import { paintClocks } from './clock-ui.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, pieceHtml } from './art.js';
+import { COLS as MINI_COLS, CELLS as MINI_CELLS, miniSquareName } from './mini.js';
 import { pic } from './help-pictures.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
@@ -32,7 +33,16 @@ const SETTINGS_KEY = 'shogi.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
 const RESULT_DELAY_MS = 900;
 const PLACE_MS = 220;   // 置いた駒の動き（.piece.placed）の長さ
-const REASON_TEXT = { checkmate: '詰み', resign: '投了', repetition: '千日手', 'perpetual-check': '連続王手の千日手', timeout: '時間切れ' };
+const REASON_TEXT = { checkmate: '詰み', resign: '投了', repetition: '千日手', 'perpetual-check': '連続王手の千日手', timeout: '時間切れ', check: '王手', king: '王を取った', try: '王が一番奥に到着', foul: '反則' };
+// 遊び方。game は対局の options に足すもの
+const KINDS = {
+    standard: { label: '本将棋', game: {} },
+    check: { label: '王手で勝ち', game: { goal: 'check' }, desc: '先に王手をかけたら勝ち' },
+    mini: { label: '3×4', game: { variant: 'mini' }, desc: '王を取るか、王が一番奥に着いて取られなければ勝ち' },
+    fog: { label: '衝立', game: { fog: true }, desc: '相手の駒は見えない。反則9回で負け' }
+};
+const KIND_OPTIONS = Object.entries(KINDS).map(([value, k]) => ({ value, label: k.label }));
+const squareText = (board, sq) => (board.length === MINI_CELLS ? miniSquareName(sq) : squareName(sq));
 const CLOCK_TICK_MS = 100;
 const CLOCK_OPTIONS = Object.entries(CLOCK_PRESETS).map(([value, preset]) => ({ value, label: preset.label }));
 const HANDICAP_IDS = ['none', ...Object.keys(HANDICAPS)];
@@ -45,7 +55,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 
 function loadSettings(key = SETTINGS_KEY) {
-    const defaults = { mode: 'cpu', level: 'normal', side: 0, clock: 'none', handicap: 'none', giver: 'cpu', layout: 'standard' };
+    const defaults = { mode: 'cpu', level: 'normal', side: 0, clock: 'none', handicap: 'none', giver: 'cpu', layout: 'standard', kind: 'standard' };
     try {
         const saved = loadJson(key, {});
         return {
@@ -55,7 +65,8 @@ function loadSettings(key = SETTINGS_KEY) {
             clock: Object.hasOwn(CLOCK_PRESETS, saved.clock) ? saved.clock : defaults.clock,
             handicap: HANDICAP_IDS.includes(saved.handicap) ? saved.handicap : defaults.handicap,
             giver: GIVERS.includes(saved.giver) ? saved.giver : defaults.giver,
-            layout: LAYOUT_OPTIONS.some(o => o.value === saved.layout) ? saved.layout : defaults.layout
+            layout: LAYOUT_OPTIONS.some(o => o.value === saved.layout) ? saved.layout : defaults.layout,
+            kind: Object.hasOwn(KINDS, saved.kind) ? saved.kind : defaults.kind
         };
     } catch {
         return defaults;
@@ -91,6 +102,7 @@ export default class UI {
             minPlayers: PLAYERS,
             maxPlayers: PLAYERS,
             settings: [
+                { key: 'kind', label: '遊び方（3×4は駒落ち・配置なし）', options: KIND_OPTIONS },
                 { key: 'clock', label: '持ち時間', options: CLOCK_OPTIONS },
                 { key: 'handicap', label: '駒落ち', options: HANDICAP_IDS.map(value => ({ value, label: handicapLabel(value) })) },
                 { key: 'giver', label: '駒を落とす側', options: [{ value: 'host', label: 'ホスト' }, { value: 'guest', label: '相手' }] },
@@ -159,6 +171,8 @@ export default class UI {
         this.peek = null;
         this.view = null;
         this.review.reset();
+        this.revealed = null;       // 衝立将棋の終局のあとに作り直した、隠れていた棋譜
+        this.handoffSeat = null;    // 衝立将棋の2人対戦で、盤を見せている側
         this.selected = null;
         this.pending = null;
         this.resultShown = false;
@@ -180,7 +194,8 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { mode, level, side, handicap, giver, layout } = this.settings;
+        const { mode, level, side, giver, layout, kind } = this.settings;
+        const handicap = kind === 'mini' ? 'none' : this.settings.handicap;   // 3×4 には駒落ちがない
         // 駒落ちは、席1を上手にする（上手から指す）。CPU 戦では、駒を落とす側で人の席が決まる
         const upper = handicap === 'none' ? null : 1;
         const clock = CLOCK_PRESETS[this.settings.clock]?.clock ?? null;
@@ -190,9 +205,9 @@ export default class UI {
         const humanSecond = upper === null ? side === 1 : giver === 'you';
         if (mode === 'cpu' && humanSecond) players.reverse();
         // ランダム配置は、平手だけ。seed を記録に入れるので、「続きから」と待ったでも同じ配置になる
-        const random = upper === null && layout === 'random' ? { layout, layoutSeed: createSeed() } : {};
+        const random = upper === null && layout === 'random' && kind !== 'mini' ? { layout, layoutSeed: createSeed() } : {};
         // startedAt は記録の id に使う（始めた時刻で対局を区別する）
-        this.startGame({ players, options: { ...(clock ? { clock } : {}), ...(upper === null ? {} : { handicap, upper }), ...random, startedAt: Date.now() } });
+        this.startGame({ players, options: { ...(clock ? { clock } : {}), ...(upper === null ? {} : { handicap, upper }), ...random, ...KINDS[kind].game, startedAt: Date.now() } });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -227,6 +242,14 @@ export default class UI {
             this.renderSetup();
         });
         pick('#mode', 'mode');
+        pick('#kind', 'kind');
+        $('#handoff-ok').addEventListener('click', () => {
+            $('#handoff').close();
+            this.handoffSeat = this.view?.you ?? null;
+            this.render();
+        });
+        $('#handoff-home').addEventListener('click', () => this.showTitle());
+        $('#handoff').addEventListener('cancel', event => event.preventDefault());
         pick('#layout', 'layout');
         pick('#cpu-level', 'level');
         pick('#side', 'side', Number);
@@ -289,7 +312,7 @@ export default class UI {
             dialog.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dialog.close()));
             // 窓の中の余白では閉じない。外側（背景）を押したときだけ閉じる
             dialog.addEventListener('click', event => {
-                if (event.target !== dialog) return;
+                if (event.target !== dialog || dialog.id === 'handoff') return;
                 const box = dialog.getBoundingClientRect();
                 if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
             });
@@ -437,10 +460,23 @@ export default class UI {
         this.render();
     }
 
+    // 衝立将棋の終局：隠れていた手順を記録から作り直して、見返しと棋譜に使う
+    reveal(view) {
+        this.review.reset();
+        const views = replayViews(Game, view.record, game => createGameView(game, null, { reveal: true }));
+        views.forEach(v => this.review.record(v));
+        this.revealed = { logs: views.at(-1).logs };
+    }
+
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
-        const { mode, level, side, clock, handicap, giver, layout } = this.settings;
+        const { mode, level, side, clock, giver, layout, kind } = this.settings;
+        const mini = kind === 'mini';
+        const handicap = mini ? 'none' : this.settings.handicap;
+        if (!$('#kind').children.length) {
+            $('#kind').innerHTML = KIND_OPTIONS.map(o => `<button type="button" role="radio" data-value="${o.value}">${o.label}</button>`).join('');
+        }
         if (!$('#clock').children.length) {
             $('#clock').innerHTML = CLOCK_OPTIONS.map(o => `<button type="button" role="radio" data-value="${o.value}">${o.label}</button>`).join('');
         }
@@ -451,12 +487,16 @@ export default class UI {
         mark('#clock', clock);
         mark('#giver', giver);
         mark('#layout', layout);
-        $('#layout').hidden = handicap !== 'none';   // ランダム配置は平手だけ
+        mark('#kind', kind);
+        $('#layout').hidden = mini || handicap !== 'none';   // ランダム配置は本将棋の平手だけ
+        $('#handicap').hidden = mini;
+        $('#kind-desc').textContent = KINDS[kind].desc ?? '';
         const index = HANDICAP_IDS.indexOf(handicap);
         $('#handicap .value').textContent = handicapLabel(handicap);
         $('#handicap [data-step="-1"]').disabled = index === 0;
         $('#handicap [data-step="1"]').disabled = index === HANDICAP_IDS.length - 1;
-        $('#subtitle').textContent = `本将棋・${handicapLabel(handicap)}${handicap === 'none' && layout === 'random' ? '・ランダム配置' : ''}`;
+        $('#subtitle').textContent = mini ? '3×4の将棋'
+            : `${kind === 'standard' ? '本将棋' : KINDS[kind].label}・${handicapLabel(handicap)}${handicap === 'none' && layout === 'random' ? '・ランダム配置' : ''}`;
         // 駒落ちのときは、手番の代わりに、駒を落とす側を選ぶ
         $('#side').hidden = handicap !== 'none';
         $('#giver').hidden = handicap === 'none';
@@ -473,6 +513,14 @@ export default class UI {
             <h3 data-tab="目的">目的</h3>
             <p>相手の玉（王）を詰ませた方が勝ちです。詰みとは、玉が取られるのを、どう指しても防げない状態です。先手（▲）から交互に1手ずつ指します。</p>
             ${pic('mate')}
+            <h3 data-tab="遊び方">王手で勝ち</h3>
+            <p>ほかの決まりは本将棋と同じで、<strong>先に王手をかけた側の勝ち</strong>です。王手が勝ちなので、打ち歩詰めの禁じ手はありません。</p>
+            <h3 data-tab="遊び方">3×4の将棋</h3>
+            <p>横3升・縦4升の小さな盤で、王・飛・角・歩を1枚ずつ持ちます。<strong>王</strong>は周りの8升、<strong>飛</strong>は縦横に1升だけ、<strong>角</strong>は斜めに1升だけ、<strong>歩</strong>は前に1升です。歩は一番奥に着くと必ず<strong>と</strong>（金の動き）になります。</p>
+            <p><strong>相手の王を取る</strong>か、<strong>自分の王が一番奥の段に着いて、次の相手の手で取られなければ勝ち</strong>です。取った駒は持ち駒になり、空いた升ならどこにでも打てます（打った歩は、一番奥でも成りません）。王手を放置する手・二歩の禁じ手はありません。同じ局面が3回現れたら引き分けです。</p>
+            <h3 data-tab="遊び方">衝立将棋</h3>
+            <p>相手の駒と持ち駒は見えません。自分の駒の動きとして指せる手を選び、実際には指せない手（途中に相手の駒がある・打つ升が空いていない・玉が取られる・王手を放っておく・打ち歩詰め）だったときは<strong>反則</strong>になって、指し直します。反則が<strong>9回</strong>になると負けです。</p>
+            <p>知らされるのは、王手がかかったこと、駒を取られたこと（升と駒）、反則の回数だけです。詰ませれば勝ちです。待ったとヒントはありません。2人で1台を使うときは、番が替わるたびに盤を隠します。観戦する人にも、対局中は駒を見せません。終局すると、全部の駒と手順を見返せます。</p>
             <h3 data-tab="駒">駒の動き</h3>
             <p>歩：前に1升。香：前にどこまでも。桂：前に2升・横に1升の所へ跳ぶ（ほかの駒を飛び越える）。銀：前3方向と斜め後ろ。金：前3方向・横・真後ろ。角：斜めにどこまでも。飛：縦横にどこまでも。玉：周りの8升。</p>
             ${pic('ginkin')}
@@ -513,7 +561,8 @@ export default class UI {
     // 2人で遊ぶときは先手（駒落ちは下手）が下
     bottomSide() {
         const v = this.view;
-        if (v && !v.twoPlayers && v.you !== null) return v.you;
+        // 衝立将棋の2人対戦は、盤を見ている側を下にする
+        if (v && (!v.twoPlayers || (v.fog && !v.over)) && v.you !== null) return v.you;
         return v?.upper === 0 ? GOTE : SENTE;
     }
 
@@ -523,15 +572,25 @@ export default class UI {
         const prev = this.view;
         this.view = view;
         this.recordLocalResult(prev);
-        // ヒントと待ったはローカル対局だけ
-        $('#hint').hidden = Boolean(this.controller.isOnline) || view.over;
+        // ヒントと待ったはローカル対局だけ（衝立将棋にはない）
+        $('#hint').hidden = Boolean(this.controller.isOnline) || view.over || view.fog;
         // 終局のあとは、使えなくなるヒントの代わりに「結果」を出す（結果を閉じて盤を見ても戻れる）
         $('#result-open').hidden = !view.over;
-        $('#undo').hidden = Boolean(this.controller.isOnline);
+        $('#undo').hidden = Boolean(this.controller.isOnline) || view.fog;
         if (!this.myTurn()) this.selected = null;
         this.playEvents(view, prev);
+        if (view.over && view.record && !this.revealed) this.reveal(view);
+        if (!view.over) this.revealed = null;
         this.review.record(view);
-        const shown = this.review.apply(view);   // 見返しの間は、過去の局面
+        // 衝立将棋の2人対戦：端末を渡すまで、盤と持ち駒を隠す
+        const cover = view.fog && !view.over && view.twoPlayers && view.you !== this.handoffSeat;
+        const shown = cover
+            ? { ...view, board: view.board.map(() => 0), hands: view.hands.map(h => h.map(() => 0)), lastMove: null, lost: null }
+            : this.review.apply(view);   // 見返しの間は、過去の局面
+        if (cover && !$('#handoff').open) {
+            $('#handoff-text').textContent = `${this.sideText(view.you)}の番です。端末を渡してから、押してください。`;
+            $('#handoff').showModal();
+        } else if (!cover && $('#handoff').open) $('#handoff').close();
         const review = this.review.status(view, !this.controller.isOnline);
         this.renderStatus(view, shown, review);
         this.renderHands(shown, review);
@@ -589,7 +648,7 @@ export default class UI {
         const check = shown.check ? '<span class="check">王手</span>' : '';
         // 見返しの間は、手数を上の行に出すので、手だけを出す
         const count = review?.reviewing ? review.ply : view.logCount;
-        const text = count ? escapeHtml(view.logs[count - 1]) : '';
+        const text = count ? escapeHtml((this.revealed?.logs ?? view.logs)[count - 1]) : '';
         const last = count ? `<span class="last">${review?.reviewing ? '' : `${count}手目 `}${text}</span>` : '<span class="last">開始</span>';
         $('#status').innerHTML = `<span class="turn ${cls}">${turn}</span>${check}${last}`;
     }
@@ -607,7 +666,10 @@ export default class UI {
             const nav = review && side === bottom;   // 終局のあとは、下の帯の両端を ‹ › にする
             const who = nav ? reviewButtonHtml(-1, review) : `<span class="who${active ? ' active' : ''}">${this.sideLabel(side)}</span>`;
             const clock = nav ? reviewButtonHtml(1, review) : view.clock ? `<span class="clock" data-clock-seat="${side}"></span>` : '';
-            el.innerHTML = `${who}<span class="chips">${chips || '<span class="none">持ち駒なし</span>'}</span>${clock}`;
+            const hidden = view.fog && !view.over && !view.twoPlayers && side !== view.you;   // 相手の持ち駒は見せない
+            const none = view.fog && !view.over && (hidden || view.you === null) ? '持ち駒は非公開' : '持ち駒なし';
+            const fouls = view.fog && !view.over ? `<span class="fouls">反則${view.fouls[side]}</span>` : '';
+            el.innerHTML = `${who}<span class="chips">${chips || `<span class="none">${none}</span>`}</span>${fouls}${clock}`;
         };
         draw(1 - bottom, $('#hand-top'));
         draw(bottom, $('#hand-bottom'));
@@ -628,6 +690,9 @@ export default class UI {
         const peek = this.peek?.key === view.board.join() ? this.peek.sq : null;
         const threats = new Set(peek === null ? [] : attacksFrom(view.board, peek));
         const flip = this.bottomSide() === GOTE;
+        const mini = view.board.length === MINI_CELLS;
+        const cols = mini ? MINI_COLS : SIZE;
+        const rows = view.board.length / cols;
         const targets = new Map();
         const hinted = this.hintTarget();
         this.movesFor(this.myTurn() ? this.selected : null).forEach(m => targets.set(m.to, m));
@@ -635,17 +700,18 @@ export default class UI {
         const checkSq = view.check ? view.kings[view.current] : -1;
         const parts = [];
         // 上の段：筋の数字（9〜1。盤を回したら 1〜9）
-        for (let i = 0; i < SIZE; i++) parts.push(`<span class="coord file">${flip ? i + 1 : SIZE - i}</span>`);
+        for (let i = 0; i < cols; i++) parts.push(`<span class="coord file">${flip ? i + 1 : cols - i}</span>`);
         parts.push('<span class="coord corner"></span>');
-        for (let r = 0; r < SIZE; r++) {
-            for (let c = 0; c < SIZE; c++) {
-                const sq = flip ? 80 - (r * SIZE + c) : r * SIZE + c;
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                const sq = flip ? view.board.length - 1 - (r * cols + c) : r * cols + c;
                 const p = view.board[sq];
                 const cls = ['cell'];
                 if (last && last.to === sq) cls.push('last');
                 if (last && last.from === sq) cls.push('from');
                 if (this.selected?.from === sq) cls.push('sel');
                 if (sq === checkSq) cls.push('check');
+                if (view.lost?.sq === sq) cls.push('lost');
                 const target = targets.get(sq);
                 if (target) cls.push(p ? 'target capture' : 'target');
                 if (hinted === sq) cls.push('recommended');
@@ -654,23 +720,25 @@ export default class UI {
                 const piece = p ? pieceHtml(sideOf(p), typeOf(p), { flipped: sideOf(p) !== this.bottomSide(), cls: this.placed === sq ? 'placed' : '' }) : '';
                 parts.push(`<button class="${cls.join(' ')}" data-sq="${sq}" aria-label="${this.squareLabel(sq, p)}">${piece}</button>`);
             }
-            parts.push(`<span class="coord rank">${KAN[flip ? SIZE - r : r + 1]}</span>`);
+            parts.push(`<span class="coord rank">${KAN[flip ? rows - r : r + 1]}</span>`);
         }
         const dots = [[3, 3], [6, 3], [3, 6], [6, 6]].map(([x, y]) => `<span style="left:calc(${x} * var(--cw));top:calc(${y} * var(--ch))"></span>`).join('');
-        $('#board').innerHTML = `${parts.join('')}<span class="stars" aria-hidden="true">${dots}</span>`;
+        $('#board').innerHTML = `${parts.join('')}<span class="stars" aria-hidden="true">${mini ? '' : dots}</span>`;
+        $('#board').classList.toggle('mini', mini);
+        $('#board').parentElement.classList.toggle('mini', mini);
         $('#board').classList.toggle('mine', this.myTurn());
         this.placed = null;
     }
 
     squareLabel(sq, p) {
-        const name = `${SIZE - (sq % SIZE)}${KAN[Math.floor(sq / SIZE) + 1]}`;
+        const name = squareText(this.shown.board, sq);
         return p ? `${name} ${sideNames(this.view.upper)[sideOf(p)]}の${PIECE_NAME[typeOf(p)]}` : name;
     }
 
     renderKifu(view, review) {
         this.kifuPly = review?.reviewing ? review.ply : null;
         // ビューの logs は全部の手（since 0）
-        const items = view.logs.map((text, i) => `<li${i === this.kifuPly - 1 ? ' class="now"' : ''}><span class="no">${i + 1}</span>${escapeHtml(text)}</li>`);
+        const items = (this.revealed?.logs ?? view.logs).map((text, i) => `<li${i === this.kifuPly - 1 ? ' class="now"' : ''}><span class="no">${i + 1}</span>${escapeHtml(text)}</li>`);
         const end = view.events.findLast?.(e => e.type === 'end');
         if (view.over && end) items.push(`<li class="end">${escapeHtml(end.text)}</li>`);
         const setup = view.layoutSeed === null ? '' : `<li class="empty">ランダム配置（先手の1段目：${randomSetup(view.layoutSeed).back.map(t => PIECE_CHAR[t]).join('')}）</li>`;
@@ -696,6 +764,12 @@ export default class UI {
         this.lastSeq = view.events.at(-1)?.seq ?? (this.controller?.isOnline ? this.lastSeq : 0);
         if (!prev || !fresh.length) return;
         this.playSound(view, fresh);
+        const foul = fresh.findLast(e => e.type === 'foul');
+        if (foul && !view.over) {
+            const own = view.twoPlayers || foul.seat === view.you;
+            music.play(own ? 'error' : 'notify');
+            this.toast(`${own ? '反則です' : '相手の反則'}（${foul.count}/${view.foulLimit}）`, 2000);
+        }
         const move = [...fresh].reverse().find(e => e.type === 'move');
         if (move && !reduceMotion()) {
             this.placed = move.to;
@@ -703,6 +777,9 @@ export default class UI {
             Motion.hold(PLACE_MS);
         }
         if (move?.check && !view.over && !view.players[view.current].isCPU) this.toast('王手');
+        if (move && view.lost && !view.over && !view.twoPlayers) {
+            this.toast(`${squareText(view.board, view.lost.sq)}の${PIECE_NAME[view.lost.piece]}が取られました${move.check ? '（王手）' : ''}`, 2400);
+        }
     }
 
     // 新しい出来事から効果音を1つ鳴らす。人の手は置く・取る音、CPU が指して自分の番になったら turn、終わりは勝ち負け
@@ -736,6 +813,7 @@ export default class UI {
         const names = sideNames(v.upper);
         const detail = v.reason === 'resign' ? `${names[loser]}の投了`
             : v.reason === 'timeout' ? `${names[loser]}の時間切れ`
+            : v.reason === 'foul' ? `${names[loser]}の反則負け（${v.foulLimit}回）`
             : v.reason === 'perpetual-check' ? `${names[loser]}の${reason}`
                 : reason;
         $('#result-text').innerHTML = `${escapeHtml(detail)}<small>まで${v.ply}手</small>`;
@@ -752,7 +830,7 @@ export default class UI {
         this.selected = command.type === 'drop' ? { drop: command.piece } : { from: command.from };
         this.render();
         const name = command.type === 'drop' ? `${PIECE_NAME[command.piece]}打` : `${PIECE_NAME[typeOf(this.view.board[command.from])]}${command.promote ? '成' : ''}`;
-        this.toast(`おすすめ：${squareName(command.to)}${name}`);
+        this.toast(`おすすめ：${squareText(this.view.board, command.to)}${name}`);
     }
 
     // 選んでいる駒がおすすめと同じときの、おすすめの行き先

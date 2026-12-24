@@ -167,6 +167,7 @@ export class Position {
         this.h1 = 0;
         this.h2 = 0;
         this.caps = [];     // 取った駒（unmake で戻す）
+        this.checkWins = false;   // 「王手で勝ち」の遊び方（王手が勝ちなので、打ち歩詰めの禁じ手はない）
     }
 
     static initial() {
@@ -293,6 +294,7 @@ export class Position {
         pos.kings = [...this.kings];
         pos.h1 = this.h1;
         pos.h2 = this.h2;
+        pos.checkWins = this.checkWins;
         return pos;
     }
 
@@ -470,7 +472,7 @@ export class Position {
     legalAfter(m) {
         const us = this.side ^ 1;
         if (this.attacked(this.kings[us], this.side)) return false;
-        if ((m & 127) === DROP_BASE + FU) {
+        if (!this.checkWins && (m & 127) === DROP_BASE + FU) {
             const to = (m >> 7) & 127;
             const ahead = us === SENTE ? to - SIZE : to + SIZE;
             if (this.kings[this.side] === ahead && !this.hasLegalMove()) return false;   // 打ち歩詰め
@@ -492,6 +494,17 @@ export class Position {
     hasLegalMove() {
         const list = this.pseudoMoves();
         for (const m of list) if (this.isLegal(m)) return true;
+        return false;
+    }
+
+    // 手番の側に、王手をかけられる手があるか
+    canCheck() {
+        for (const m of this.pseudoMoves()) {
+            this.make(m);
+            const ok = this.inCheck() && this.legalAfter(m);
+            this.unmake(m);
+            if (ok) return true;
+        }
         return false;
     }
 

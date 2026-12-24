@@ -36,6 +36,8 @@
             <h1 data-title-size="l" class="logo">将棋</h1>
             <p class="subtitle" id="subtitle">本将棋・平手</p>
             <div class="setup">
+                <div id="kind" class="segmented" role="radiogroup" aria-label="遊び方"></div>
+                <p id="kind-desc" class="kind-desc" aria-live="polite"></p>
                 <div class="mode-row">
                     <div id="mode" class="segmented" role="radiogroup" aria-label="対局">
                         <button type="button" role="radio" data-value="cpu">CPU と対局</button>
@@ -151,6 +153,16 @@
         <div class="buttons">
             <button id="promote-yes" class="btn primary"></button>
             <button id="promote-no" class="btn secondary"></button>
+        </div>
+    </dialog>
+
+    <!-- 衝立将棋の2人対戦：端末を渡すまで盤を隠す -->
+    <dialog id="handoff" class="sheet small">
+        <h2 tabindex="-1" autofocus>交代</h2>
+        <p id="handoff-text" class="note"></p>
+        <div class="buttons">
+            <button type="button" id="handoff-ok" class="btn primary">盤を見る</button>
+            <button type="button" id="handoff-home" class="btn secondary">タイトルへ</button>
         </div>
     </dialog>
 

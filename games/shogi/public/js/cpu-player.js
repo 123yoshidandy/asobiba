@@ -1,6 +1,6 @@
 /**
  * CPU の判断（DOM に依存しない）
- * 将棋に隠す情報はないので、局面と、これまでの局面（千日手の判定に使う）を見て決める
+ * 局面と、これまでの局面（千日手の判定に使う）を見て決める。衝立将棋は相手の駒が見えないので、自分の席のビューだけで決める（tsuitate-cpu.js）
  * 乱数はゲームのものを使わず、局面から作る（同じ局面なら同じ手）
  *
  * 強さ（読みは engine.js。深さと局面の数で打ち切り、時間は使わない）
@@ -16,7 +16,9 @@
 import { Position } from './rules.js';
 import { createRandom } from './random.js';
 import { analyze, MATE } from './engine.js';
-import { moveInfo } from './game-view.js';
+import { miniAnalyze } from './mini.js';
+import { moveInfo, createGameView } from './game-view.js';
+import { chooseTsuitateMove } from './tsuitate-cpu.js';
 import { REPETITION, repetitionWinner } from './game.js';
 import { cpuBudget } from './clock.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
@@ -30,6 +32,13 @@ export const LEVELS = {
     normal: { depth: 2, exact: true, noise: 40, qDepth: 4, nodeLimit: 40000, slip: 0.5 },
     strong: { depth: 3, nodeLimit: 60000 }
 };
+// 3×4 の将棋（盤が小さいので、深く読める）
+export const MINI_LEVELS = {
+    easy: { depth: 1, noise: 300 },
+    normal: { depth: 2, noise: 60, slip: 0.35 },
+    strong: { depth: 9, nodeLimit: 60000 }
+};
+const optionsOf = (game, level) => (game.variant === 'mini' ? MINI_LEVELS : LEVELS)[level];
 // やさしいが、無作為ではなく読んで指す割合
 const EASY_SENSIBLE = 0.12;
 // 旧い強さの id（保存した設定・遊びかけの対局・部屋の保存）を今の3段階に読み替える。知らない id は ふつう
@@ -73,7 +82,9 @@ function repetitionScores(game, pos, moves) {
 // 局面を読んで、手ごとの点を返す
 // clock：持ち時間があれば、手番の側の残りの時間で読みを打ち切る（ヒントは時計を見ない）
 export function think(game, level = 'normal', { clock = true } = {}) {
-    const opt = LEVELS[normalizeLevel(level)];
+    const opt = optionsOf(game, normalizeLevel(level));
+    // 3×4 の盤は小さいので、局面の数だけで打ち切る
+    if (game.variant === 'mini') return miniAnalyze(game.pos, { ...opt, seen: new Set(game.history) });
     const pos = game.pos.clone();
     const moves = pos.legalMoves();
     const seen = new Set(game.history.map(sfen => Position.fromSfen(sfen).key));
@@ -83,7 +94,7 @@ export function think(game, level = 'normal', { clock = true } = {}) {
 
 export function chooseMove(game, level = 'normal', options = {}) {
     level = normalizeLevel(level);
-    const opt = LEVELS[level];
+    const opt = optionsOf(game, level);
     const random = cpuRandom(game.pos, game.ply);
     if (level === 'easy' && random() >= EASY_SENSIBLE) {
         // 読まずに、合法手から無作為に選ぶ
@@ -117,13 +128,19 @@ export function toCommand(m) {
 }
 
 export function decide(game, level = 'normal', options = {}) {
+    if (game.fog) {
+        if (game.isOver()) return null;
+        const m = chooseTsuitateMove(createGameView(game, game.current), normalizeLevel(level));
+        if (!m) return null;
+        return m.drop ? { type: 'drop', piece: m.drop, to: m.to } : { type: 'move', from: m.from, to: m.to, promote: m.promote };
+    }
     const m = chooseMove(game, level, options);
     return m === null ? null : toCommand(m);
 }
 
 // 人の番のおすすめの手（ヒント）。CPU（つよい）と同じ読み。画面に出すだけで、記録には入れない
 export function suggest(game, seat) {
-    if (game.isOver() || game.current !== seat) return null;
+    if (game.isOver() || game.current !== seat || game.fog) return null;   // 衝立将棋にヒントはない
     return decide(game, 'strong', { clock: false });
 }
 
