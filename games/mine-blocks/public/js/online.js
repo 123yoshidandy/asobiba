@@ -84,7 +84,7 @@ function setupOnline() {
     elements.onlineStart.addEventListener('click', () => net.start());
     elements.onlineLeave.addEventListener('click', leaveOnline);
     elements.onlineResultLeave.addEventListener('click', leaveOnline);
-    // 再戦する：全員が押したら、同じ顔ぶれ・同じ勝ち数で次の試合が始まる
+    // もう一度：全員が押したら、同じ顔ぶれ・同じ勝ち数で次の試合が始まる
     elements.onlineNext.addEventListener('click', () => {
         if (getOnlineStage() !== 'matchEnd') return;
         if (!net.ready(true)) showToast('接続が切れています。つながってから、もう一度押してください');
@@ -107,7 +107,27 @@ function openOnline() {
     showOnlineError('');
     renderOnlineModal();
     elements.onlineModal.classList.add('active');
-    if (!onlineState.invitedRoomCode) findOnlineRooms();
+    // 開き直す前に入っていた部屋があれば戻る（別の部屋の招待で開いたときは、招待を優先する）
+    if (savedRoomToReturn(net.session, onlineState.invitedRoomCode)) returnToRoom();
+    else if (!onlineState.invitedRoomCode) findOnlineRooms();
+}
+
+// 参加画面を開いたときに戻る部屋の番号（なければ null）。退出の途中の参加情報と、招待で開いたときは戻らない
+function savedRoomToReturn(session, invitedRoomCode) {
+    if (!session?.roomCode || session.leaving || invitedRoomCode) return null;
+    return session.roomCode;
+}
+
+// 前の部屋に戻る。もう入れなければ、一覧を出して理由を書く
+async function returnToRoom() {
+    elements.onlineRooms.replaceChildren(createRoomNote('前の部屋に戻っています…'));
+    try {
+        await net.enterSavedRoom();
+    } catch (error) {
+        if (isOnlineActive() || !elements.onlineModal.classList.contains('active')) return;
+        findOnlineRooms();
+        showOnlineError(error.message);
+    }
 }
 
 // 参加できる部屋の一覧を取って出す（開いたときと「一覧を更新」を押したときだけ取る。部屋番号は出さない）
@@ -430,7 +450,7 @@ function getPlayerNote(player, seat, { showHost }) {
     const result = getOnlineRound()?.results[seat];
     if (player.left) return '退出';
     if (!player.connected) return '切断中';
-    if (onlineState.lobby.status === 'ended' && player.ready) return '再戦OK';
+    if (onlineState.lobby.status === 'ended' && player.ready) return 'もう一度OK';
     if (result?.result === 'surrendered') return '降参';
     if (showHost && seat === onlineState.lobby.hostSeat) return '部屋を作った人';
     return '';
@@ -488,7 +508,7 @@ function renderOnlineResult() {
     renderPlayerList(elements.onlineStandings);
     renderSolutionBoard(elements.onlineSolutionBoard);
 
-    // 試合の途中は押さなくても次の問題に進むので、ボタンは出さずにカウントダウンを出す。試合が終わったら再戦するボタンを出す
+    // 試合の途中は押さなくても次の問題に進むので、ボタンは出さずにカウントダウンを出す。試合が終わったら「もう一度」のボタンを出す
     elements.onlineNext.hidden = stage !== 'matchEnd';
     if (stage === 'matchEnd') renderRematchButton();
     elements.onlineResultLeave.hidden = stage === 'roundEnd';
@@ -511,20 +531,20 @@ function playOnlineResultSound(stage, round) {
     else if (round.winner !== null) music.play(won ? 'gain' : 'lose');
 }
 
-// 再戦するボタン：押したら、ほかの人を待つ表示にする。退出して1人になったら押せない
+// 「もう一度」のボタン：押したら、ほかの人を待つ表示にする。退出して1人になったら押せない
 function renderRematchButton() {
     const players = onlineState.lobby.players.filter(player => !player.left);
     const me = onlineState.lobby.players[net.seat];
     const button = elements.onlineNext;
     if (players.length < 2) {
-        button.textContent = '再戦できる相手がいません';
+        button.textContent = 'もう一度遊べる相手がいません';
         button.disabled = true;
     } else if (me?.ready) {
         const readyCount = players.filter(player => player.ready).length;
         button.textContent = `ほかの人を待っています（${readyCount}/${players.length}人）`;
         button.disabled = true;
     } else {
-        button.textContent = '再戦する';
+        button.textContent = 'もう一度';
         button.disabled = false;
     }
 }
