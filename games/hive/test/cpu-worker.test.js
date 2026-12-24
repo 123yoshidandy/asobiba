@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import Game from '../public/js/game.js';
-import { runCpuStep, PROFILES } from '../public/js/cpu-player.js';
+import { runCpuStep, suggest, PROFILES } from '../public/js/cpu-player.js';
 import { createCpuThread } from '../public/js/cpu-thread.js';
 
 // Worker の代わり：cpu-worker.js を読み込み、その場でやり取りする
@@ -18,14 +18,17 @@ const decideInWorker = (message) => {
     return replies.pop();
 };
 
-test('裏で決めた手は、その場で打つ手と同じ', () => {
-    const players = [{ name: 'あ', isCPU: true, cpuLevel: 'normal' }, { name: 'い', isCPU: true, cpuLevel: 'normal' }];
-    const game = new Game(players, { seed: 407 });
-    for (let i = 0; i < 12 && !game.isOver(); i++) {
-        const { id, entry } = decideInWorker({ id: i, saved: game.persist(), level: 'normal' });
-        assert.equal(id, i);
-        assert.equal(runCpuStep(game, game.current, PROFILES.normal), true);
-        assert.deepEqual(entry, game.commands.at(-1));
+test('裏で決めた手とヒントは、その場で決めるものと同じ', () => {
+    for (const options of [{ seed: 407 }]) {
+        const game = new Game([{ name: 'あ', isCPU: true, cpuLevel: 'normal' }, { name: 'い', isCPU: true, cpuLevel: 'normal' }], options);
+        for (let i = 0; i < 12 && !game.isOver(); i++) {
+            const seat = game.current;
+            assert.deepEqual(decideInWorker({ id: i, saved: game.persist(), hint: seat }).entry, suggest(game, seat));
+            const { id, entry } = decideInWorker({ id: i, saved: game.persist(), level: 'normal' });
+            assert.equal(id, i);
+            assert.equal(runCpuStep(game, game.current, PROFILES.normal), true);
+            assert.deepEqual(entry, game.commands.at(-1));
+        }
     }
 });
 

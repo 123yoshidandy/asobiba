@@ -91,7 +91,7 @@ npm run cpu-match -w games/xiangqi
 | `public/js/game.js` | 進行（詰み・千日手・自然限着）。操作は `applyCommand`（`move`：`from`・`to`）だけで、記録から `Game.replay` で再現 |
 | `public/js/game-view.js` | 席ごとのビュー（盤・指せる手・王手の将） |
 | `public/js/engine.js`・`cpu-player.js` | CPU の評価・読みと強さ |
-| `public/js/cpu-worker.js`・`cpu-thread.js` | CPU の手を Web Worker で決める（読んでいる間も画面を止めない。使えないときは画面の側で読む） |
+| `public/js/cpu-worker.js`・`cpu-thread.js` | CPU の手とヒントを Web Worker で決める（読んでいる間も画面を止めない。使えないときは画面の側で読む） |
 | `public/js/board-svg.js`・`art.js` | 盤・駒（丸い木の駒に漢字）を描く部品 |
 | `public/js/ui.js`・`help-pictures.js` | 画面、遊び方の図（9場面） |
 | `public/js/sound/bgm.js` | 曲（河をはさんで） |
