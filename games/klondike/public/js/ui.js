@@ -1,14 +1,14 @@
 /**
  * クロンダイクの画面
  *
- * 札は52枚の要素を作り置きし、局面から決まる位置へ transform で動かす（動きは CSS の transition）
+ * 札の要素を作り置きし（2組ぶんの104枚）、局面から決まる位置へ transform で動かす（動きは CSS の transition）
  * 操作はすべて play() から game.js の applyCommand に通す。途中経過は、操作のたびに端末へ保存する
  * オンライン（同じ配牌で競う）：配られたシードの配牌を beginOnline で出す。記録・保存・ヒント・元に戻す・やり直しは使わない。操作のたびに race.changed()
  */
 
 import {
     createGame, applyCommand, replay, undo, cardsAt, moveError, tapCommand, canAutoComplete, autoCompleteCommands,
-    suitOf, rankOf, cardOf, normalizeDraw, PILES, SUITS, RANKS
+    suitOf, rankOf, cardOf, normalizeDraw, normalizeDecks, foundationTop, foundationFor, PILES, PILES2, SUITS, RANKS
 } from './game.js';
 import { solvableCandidates } from './solver.js';
 import { suggest, commandText, stuckAfterLap } from './hint.js';
@@ -34,14 +34,15 @@ const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 const SUIT_MARKS = ['♠', '♥', '♦', '♣'];
 const shortName = (card) => `${SUIT_MARKS[suitOf(card)]}${rankLabel(card)}`;
-const drawName = (draw, open) => `${open ? '全部見せ・' : ''}${draw}枚めくり`;
+const drawName = (draw, open, decks = 1) => `${decks === 2 ? '2組・' : ''}${open ? '全部見せ・' : ''}${draw}枚めくり`;
+const CARD_COUNT = SUITS * RANKS * 2; // 札の要素は2組ぶん作る（1組のときは後ろ半分を隠す）
 
 // 自由に遊んだ対局の「もう一度」は、始めたときの設定で始める（タイトルの選びは変えない）
 function startSame(ui) {
     const used = load('start');
     if (!used) return ui.startFree();
     const chosen = ui.settings;
-    ui.settings = { ...chosen, draw: normalizeDraw(used.draw), solvable: used.solvable !== false, open: used.open === true };
+    ui.settings = { ...chosen, draw: normalizeDraw(used.draw), solvable: used.solvable !== false, open: used.open === true, decks: normalizeDecks(used.decks) };
     try {
         return ui.startFree();
     } finally {
@@ -53,7 +54,7 @@ export default class UI {
     constructor() {
         this.els = {
             title: $('screen-title'), game: $('screen-game'), board: $('board'), busy: $('busy'), busyText: $('busy-text'),
-            draw: $('draw'), solvable: $('solvable'), open: $('open-cards'), stockOrder: $('stock-order'), start: $('start'), resume: $('resume'), daily: $('daily'), dailyNote: $('daily-note'), record: $('record'),
+            draw: $('draw'), decks: $('decks'), solvable: $('solvable'), open: $('open-cards'), stockOrder: $('stock-order'), start: $('start'), resume: $('resume'), daily: $('daily'), dailyNote: $('daily-note'), record: $('record'),
             modeLabel: $('mode-label'), moves: $('moves'), time: $('time'),
             undo: $('undo'), hint: $('hint'), auto: $('auto'), menu: $('menu'),
             menuDialog: $('menu-dialog'), log: $('log'), restart: $('restart'), newGame: $('new-game'),
@@ -68,7 +69,7 @@ export default class UI {
         this.onlineLeave = null; // オンラインの対戦中の「ホーム」（online.js が決める。確認してから部屋を出る）
         this.metrics = null;
         this.where = null; // 札ごとの位置と場所（render が作る）
-        this.faceDown = new Array(SUITS * RANKS).fill(true); // 札ごとの、伏せているか（めくる動きの途中でも、最後の向きに合わせる）
+        this.faceDown = new Array(CARD_COUNT).fill(true); // 札ごとの、伏せているか（めくる動きの途中でも、最後の向きに合わせる）
         this.press = null;
         this.locked = false; // 自動で上がる・配置を選ぶ間は、操作を受けない
         this.dealToken = 0;
@@ -87,7 +88,7 @@ export default class UI {
 
     loadSettings() {
         const raw = load('settings');
-        return { draw: normalizeDraw(raw?.draw), solvable: raw?.solvable !== false, open: raw?.open === true };
+        return { draw: normalizeDraw(raw?.draw), solvable: raw?.solvable !== false, open: raw?.open === true, decks: normalizeDecks(raw?.decks) };
     }
 
     // ---- 場の部品 ----
@@ -95,17 +96,17 @@ export default class UI {
     buildBoard() {
         const { board } = this.els;
         this.slots = {};
-        const places = ['s', 'w', ...Array.from({ length: SUITS }, (_, i) => `f${i}`), ...Array.from({ length: PILES }, (_, i) => `t${i}`)];
+        const places = ['s', 'w', ...Array.from({ length: SUITS * 2 }, (_, i) => `f${i}`), ...Array.from({ length: PILES2 }, (_, i) => `t${i}`)];
         for (const place of places) {
             const slot = document.createElement('div');
             slot.className = 'slot';
             slot.dataset.place = place;
-            if (place[0] === 'f') slot.innerHTML = suitIcon(Number(place[1]));
+            if (place[0] === 'f') slot.innerHTML = suitIcon(Number(place[1]) % SUITS);
             board.append(slot);
             this.slots[place] = slot;
         }
         this.slots.w.hidden = true;
-        this.cardEls = Array.from({ length: SUITS * RANKS }, (_, card) => {
+        this.cardEls = Array.from({ length: CARD_COUNT }, (_, card) => {
             const el = createCardElement(card);
             el.hidden = true;
             board.append(el);
@@ -124,43 +125,58 @@ export default class UI {
         const W = board.clientWidth;
         const H = board.clientHeight;
         if (!W || !H) return;
-        const gap = W < 430 ? 4 : 6;
-        let cw = Math.floor((W - gap * (PILES - 1)) / PILES);
+        const two = (this.game?.decks ?? this.session?.decks) === 2;
+        const piles = two ? PILES2 : PILES;
+        const gap = two ? 3 : W < 430 ? 4 : 6;
+        let cw = Math.floor((W - gap * (piles - 1)) / piles);
         let ch = Math.round(cw * 1.42);
         // 高さが足りない画面では、札を小さくする
-        const maxCh = Math.floor(H * 0.22);
+        const maxCh = Math.floor(H * (two ? 0.17 : 0.22)); // 2組は組札が2段
         if (ch > maxCh) {
             ch = maxCh;
             cw = Math.round(ch / 1.42);
         }
-        const left = Math.floor((W - (cw * PILES + gap * (PILES - 1))) / 2);
+        const left = Math.floor((W - (cw * piles + gap * (piles - 1))) / 2);
         const colX = (i) => left + i * (cw + gap);
-        this.metrics = { W, H, cw, ch, gap, colX, tableauY: ch + Math.max(8, Math.round(ch * 0.16)) };
+        // 組札は1段に4つ。2組は2段に重ね、山札とめくった札は右端に置く
+        const rows = two ? 2 : 1;
+        const rowY = (row) => row * (ch + gap);
+        const top = rowY(rows) - gap;
+        this.metrics = { W, H, cw, ch, gap, colX, piles, rows, rowY, stockX: colX(piles - 1), wasteX: colX(piles - 2), tableauY: top + Math.max(8, Math.round(ch * 0.16)) };
         board.style.setProperty('--cw', `${cw}px`);
         board.style.setProperty('--ch', `${ch}px`);
         const put = (place, x, y) => { this.slots[place].style.transform = `translate(${x}px, ${y}px)`; };
-        put('s', colX(6), 0);
-        put('w', colX(5), 0);
-        for (let i = 0; i < SUITS; i++) put(`f${i}`, colX(i), 0);
-        for (let i = 0; i < PILES; i++) put(`t${i}`, colX(i), this.metrics.tableauY);
+        put('s', this.metrics.stockX, 0);
+        put('w', this.metrics.wasteX, 0);
+        for (let i = 0; i < SUITS * 2; i++) {
+            this.slots[`f${i}`].hidden = i >= SUITS * rows;
+            put(`f${i}`, colX(i % SUITS), rowY(Math.floor(i / SUITS)));
+        }
+        for (let i = 0; i < PILES2; i++) {
+            this.slots[`t${i}`].hidden = i >= piles;
+            if (i < piles) put(`t${i}`, colX(i), this.metrics.tableauY);
+        }
     }
 
     // 局面から、札ごとの位置を決める
     positions(game) {
-        const { cw, ch, colX, tableauY, H } = this.metrics;
-        const out = new Array(SUITS * RANKS);
+        const { cw, ch, colX, tableauY, H, stockX, wasteX, rowY } = this.metrics;
+        const out = new Array(CARD_COUNT);
         game.stock.forEach((card, index) => {
-            out[card] = { x: colX(6), y: 0, z: index, up: false, place: 's', index };
+            out[card] = { x: stockX, y: 0, z: index, up: false, place: 's', index };
         });
         // めくった札：3枚めくりは上の3枚を左へずらして見せる（一番上が右）
         const shown = game.draw === 3 ? Math.min(3, game.waste.length) : 1;
         const fan = Math.round(cw * 0.38);
         game.waste.forEach((card, index) => {
             const fromTop = Math.min(game.waste.length - 1 - index, shown - 1);
-            out[card] = { x: colX(5) - fromTop * fan, y: 0, z: index, up: true, place: 'w', index };
+            out[card] = { x: wasteX - fromTop * fan, y: 0, z: index, up: true, place: 'w', index };
         });
-        game.foundations.forEach((count, suit) => {
-            for (let rank = 0; rank < count; rank++) out[cardOf(suit, rank)] = { x: colX(suit), y: 0, z: rank, up: true, place: `f${suit}`, index: rank };
+        game.foundations.forEach((count, k) => {
+            for (let rank = 0; rank < count; rank++) {
+                const card = game.foundationCards ? game.foundationCards[k][rank] : cardOf(k, rank);
+                out[card] = { x: colX(k % SUITS), y: rowY(Math.floor(k / SUITS)), z: rank, up: true, place: `f${k}`, index: rank };
+            }
         });
         const open = this.session?.open === true;
         game.tableau.forEach((pile, i) => {
@@ -194,7 +210,8 @@ export default class UI {
         const before = this.where;
         this.cardEls.forEach((el, card) => {
             const p = next[card];
-            el.hidden = false;
+            el.hidden = !p;
+            if (!p) return;
             el.classList.remove('dragging');
             if (instant) el.classList.add('no-anim');
             const moved = !before || !before[card] || before[card].x !== p.x || before[card].y !== p.y;
@@ -264,11 +281,14 @@ export default class UI {
 
     refreshTitle() {
         this.disarm();
-        const { draw, solvable, open } = this.settings;
+        const { draw, solvable, open, decks } = this.settings;
+        const two = decks === 2;
+        this.els.decks.querySelectorAll('button').forEach(button => button.setAttribute('aria-checked', String(Number(button.dataset.decks) === decks)));
         this.els.draw.querySelectorAll('button').forEach(button => button.setAttribute('aria-checked', String(Number(button.dataset.draw) === draw)));
         // 全部見せるときは、解ける配置だけを配る
-        this.els.solvable.setAttribute('aria-checked', String(solvable || open));
-        this.els.solvable.disabled = open;
+        // 2組は、上がれるかを確かめない
+        this.els.solvable.setAttribute('aria-checked', String(!two && (solvable || open)));
+        this.els.solvable.disabled = open || two;
         this.els.open.setAttribute('aria-checked', String(open));
         this.els.resume.hidden = !this.freeSave();
         this.els.start.className = this.els.resume.hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
@@ -276,8 +296,8 @@ export default class UI {
         const { status, entry } = dailyStatus(load('daily'), key, draw);
         const note = { new: '', playing: '・途中', done: entry?.done ? `・済 ${formatTime(entry.done.ms)}` : '' }[status];
         this.els.dailyNote.textContent = `${dateLabel(key)}${note}`;
-        const row = freeRow(this.stats, draw, open);
-        const parts = [drawName(draw, open)];
+        const row = freeRow(this.stats, draw, open, decks);
+        const parts = [drawName(draw, open, decks)];
         if (row.played) parts.push(`${row.won}勝（${row.played}回）`);
         if (row.bestMoves) parts.push(`最少 ${row.bestMoves}手`);
         if (row.bestMs) parts.push(`最短 ${formatTime(row.bestMs)}`);
@@ -346,9 +366,9 @@ export default class UI {
         if (!raw) return;
         saveResume('save', null);
         if (raw.recorded || (!raw.commands.length && !raw.moved)) return;
-        recordGame(this.stats, raw.draw, { won: false, open: raw.open === true });
+        recordGame(this.stats, raw.draw, { won: false, open: raw.open === true, decks: normalizeDecks(raw.decks) });
         save('stats', this.stats);
-        recordResult({ game: GAME, id: `${GAME}-${raw.seed}-${normalizeDraw(raw.draw)}${raw.open ? '-open' : ''}`, outcome: 'loss' });
+        recordResult({ game: GAME, id: `${GAME}-${raw.seed}-${normalizeDraw(raw.draw)}${raw.open ? '-open' : ''}${raw.decks === 2 ? '-2deck' : ''}`, outcome: 'loss' });
     }
 
     hideCards() {
@@ -368,21 +388,22 @@ export default class UI {
         this.persist();
         this.stopTimer();
         const { draw, open } = this.settings;
-        const solvable = this.settings.solvable || open === true;
+        const decks = normalizeDecks(this.settings.decks);
+        const solvable = decks === 1 && (this.settings.solvable || open === true);
         this.hideCards();
         this.showGame();
         const seed = await this.pickSeed(createSeed(), draw, solvable);
         if (seed === null) return;
         // 途中の対局は、次の配置が決まって始まる直前に消す（選んでいる間にやめれば残る）
         this.abandonFreeSave();
-        this.begin({ mode: 'free', seed, draw, solvable, open, elapsed: 0, hints: 0 }, [], true);
+        this.begin({ mode: 'free', seed, draw, decks, solvable, open, elapsed: 0, hints: 0 }, [], true);
     }
 
     resumeFree() {
         const raw = this.freeSave();
         if (!raw) return this.refreshTitle();
         this.showGame();
-        this.begin({ mode: 'free', seed: raw.seed, draw: normalizeDraw(raw.draw), solvable: raw.solvable !== false, open: raw.open === true, elapsed: Number(raw.elapsed) || 0, hints: Number(raw.hints) || 0, recorded: raw.recorded === true, moved: raw.moved === true }, raw.commands, false);
+        this.begin({ mode: 'free', seed: raw.seed, draw: normalizeDraw(raw.draw), solvable: raw.solvable !== false, open: raw.open === true, decks: normalizeDecks(raw.decks), elapsed: Number(raw.elapsed) || 0, hints: Number(raw.hints) || 0, recorded: raw.recorded === true, moved: raw.moved === true }, raw.commands, false);
     }
 
     async startDaily() {
@@ -407,24 +428,25 @@ export default class UI {
     begin(session, commands, deal) {
         let game;
         try {
-            game = replay({ seed: session.seed, draw: session.draw, commands });
+            game = replay({ seed: session.seed, draw: session.draw, decks: session.decks, commands });
         } catch {
             // 保存が壊れていたら、同じ配置の最初から
-            game = createGame({ seed: session.seed, draw: session.draw });
+            game = createGame({ seed: session.seed, draw: session.draw, decks: session.decks });
         }
         this.session = { ...session, done: game.won };
         this.game = game;
+        this.measure(); // 組の数で、札の大きさと置き場所が変わる
         this.clearHint();
         this.hideToast();
         this.where = null;
-        this.els.modeLabel.textContent = session.mode === 'daily' ? `今日の問題 ${dateLabel(session.dailyKey)}・${session.draw}枚めくり` : drawName(session.draw, session.open);
+        this.els.modeLabel.textContent = session.mode === 'daily' ? `今日の問題 ${dateLabel(session.dailyKey)}・${session.draw}枚めくり` : drawName(session.draw, session.open, session.decks);
         if (deal && Motion.enabled()) {
             // 山札の位置に重ねてから、配る
-            const { colX } = this.metrics;
+            const { stockX } = this.metrics;
             this.cardEls.forEach((el, card) => {
-                el.hidden = false;
+                el.hidden = card >= SUITS * RANKS * (game.decks ?? 1);
                 el.classList.add('no-anim');
-                el.style.transform = `translate(${colX(6)}px, 0px)`;
+                el.style.transform = `translate(${stockX}px, 0px)`;
                 this.setFace(card, true, true);
             });
             void this.els.board.offsetWidth;
@@ -447,19 +469,19 @@ export default class UI {
         this.locked = false;
         this.stopTimer();
         this.race = race;
-        this.session = { mode: 'online', online: true, seed: game.seed, draw: game.draw, elapsed: 0, hints: 0, done: game.won };
+        this.session = { mode: 'online', online: true, seed: game.seed, draw: game.draw, decks: game.decks ?? 1, elapsed: 0, hints: 0, done: game.won };
         this.game = game;
         this.clearHint();
         this.where = null;
         this.showGame();
-        this.els.modeLabel.textContent = `オンライン・${game.draw}枚めくり`;
+        this.els.modeLabel.textContent = `オンライン・${drawName(game.draw, false, game.decks)}`;
         const deal = !game.commands.length && Motion.enabled();
         if (deal) {
-            const { colX } = this.metrics;
+            const { stockX } = this.metrics;
             this.cardEls.forEach((el, card) => {
-                el.hidden = false;
+                el.hidden = card >= SUITS * RANKS * (game.decks ?? 1);
                 el.classList.add('no-anim');
-                el.style.transform = `translate(${colX(6)}px, 0px)`;
+                el.style.transform = `translate(${stockX}px, 0px)`;
                 this.setFace(card, true, true);
             });
             void this.els.board.offsetWidth;
@@ -527,7 +549,7 @@ export default class UI {
         if (s.recorded && s.mode === 'daily') return;
         const entry = { seed: s.seed, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints, ...(s.recorded && { recorded: true }), ...(s.moved && { moved: true }) };
         if (s.mode === 'daily') save('daily', withDailyEntry(load('daily'), s.dailyKey, s.draw, entry));
-        else saveResume('save', { ...entry, draw: s.draw, solvable: s.solvable, ...(s.open && { open: true }) });
+        else saveResume('save', { ...entry, draw: s.draw, solvable: s.solvable, ...(s.open && { open: true }), ...(s.decks === 2 && { decks: 2 }) });
     }
 
     updateInfo() {
@@ -601,7 +623,7 @@ export default class UI {
         const game = this.game;
         this.hideToast();
         if (!game || game.won || this.locked || this.isOnline || count > game.commands.length) return;
-        this.game = replay({ seed: game.seed, draw: game.draw, commands: game.commands.slice(0, -count) });
+        this.game = replay({ seed: game.seed, draw: game.draw, decks: game.decks, commands: game.commands.slice(0, -count) });
         this.session.moved = true;
         this.clearHint();
         music.play('cancel');
@@ -705,15 +727,19 @@ export default class UI {
 
     // つまんだ札（先頭の左上が x, y）を離した場所から、置き先を決める。重なりが大きい順に、置ける場所を選ぶ
     dropTarget(press, x, y) {
-        const { cw, ch, colX, tableauY, H } = this.metrics;
+        const { cw, ch, colX, tableauY, H, piles, rows, rowY } = this.metrics;
         const overlap = (l, t, r, b) => Math.max(0, Math.min(x + cw, r) - Math.max(x, l)) * Math.max(0, Math.min(y + ch, b) - Math.max(y, t));
         const candidates = [];
-        for (let j = 0; j < PILES; j++) {
+        for (let j = 0; j < piles; j++) {
             if (`t${j}` !== press.from) candidates.push({ to: `t${j}`, area: overlap(colX(j), tableauY - 4, colX(j) + cw, H) });
         }
         if (press.count === 1 && press.from[0] !== 'f') {
             let area = 0;
-            for (let suit = 0; suit < SUITS; suit++) area = Math.max(area, overlap(colX(suit), 0, colX(suit) + cw, ch));
+            for (let k = 0; k < SUITS * rows; k++) {
+                const x0 = colX(k % SUITS);
+                const y0 = rowY(Math.floor(k / SUITS));
+                area = Math.max(area, overlap(x0, y0, x0 + cw, y0 + ch));
+            }
             candidates.push({ to: 'f', area });
         }
         const hit = candidates.filter(c => c.area > 0).sort((a, b) => b.area - a.area);
@@ -769,9 +795,9 @@ export default class UI {
         }
         cardsAt(game, command.from, command.count).forEach(card => this.mark(this.cardEls[card]));
         if (command.to[0] === 'f') {
-            const suit = suitOf(cardsAt(game, command.from, 1)[0]);
-            const count = game.foundations[suit];
-            this.mark(count ? this.cardEls[cardOf(suit, count - 1)] : this.slots[`f${suit}`]);
+            const k = foundationFor(game, cardsAt(game, command.from, 1)[0]);
+            const top = foundationTop(game, k);
+            this.mark(top !== null ? this.cardEls[top] : this.slots[`f${k}`]);
             return;
         }
         const up = game.tableau[Number(command.to[1])].up;
@@ -815,21 +841,21 @@ export default class UI {
             save('daily', withDailyEntry(load('daily'), s.dailyKey, s.draw, { seed: s.seed, done: { moves, ms, hints: s.hints } }));
             recordResult({ game: GAME, id: dailyResultId(s.dailyKey, s.draw), outcome: 'win' });
         } else {
-            best = recordGame(this.stats, s.draw, { won: true, moves, ms, hints: s.hints, open: s.open });
+            best = recordGame(this.stats, s.draw, { won: true, moves, ms, hints: s.hints, open: s.open, decks: s.decks });
             saveResume('save', null);
-            recordResult({ game: GAME, id: `${GAME}-${s.seed}-${s.draw}${s.open ? '-open' : ''}`, outcome: 'win' });
+            recordResult({ game: GAME, id: `${GAME}-${s.seed}-${s.draw}${s.open ? '-open' : ''}${s.decks === 2 ? '-2deck' : ''}`, outcome: 'win' });
         }
         save('stats', this.stats);
         music.play('win');
         this.updateActions();
-        this.cancelResult = Motion.afterIdle(() => this.showResult({ daily: s.mode === 'daily' ? s.dailyKey : null, draw: s.draw, moves, ms, hints: s.hints, best, open: s.open }), 600);
+        this.cancelResult = Motion.afterIdle(() => this.showResult({ daily: s.mode === 'daily' ? s.dailyKey : null, draw: s.draw, moves, ms, hints: s.hints, best, open: s.open, decks: s.decks }), 600);
     }
 
-    showResult({ daily, draw, moves, ms, hints, best, open = false }) {
+    showResult({ daily, draw, moves, ms, hints, best, open = false, decks = 1 }) {
         const { resultTitle, resultSub, resultList, resultBest, again, result } = this.els;
         resultTitle.textContent = '上がり！';
         const streak = daily ? dailyStreak(this.stats, daily) : 0;
-        resultSub.textContent = daily ? `今日の問題 ${dateLabel(daily)}・${draw}枚めくり${streak > 1 ? `・${streak}日連続` : ''}` : drawName(draw, open);
+        resultSub.textContent = daily ? `今日の問題 ${dateLabel(daily)}・${draw}枚めくり${streak > 1 ? `・${streak}日連続` : ''}` : drawName(draw, open, decks);
         const rows = [['手数', `${moves}手`], ['タイム', formatTime(ms)], ['ヒント', hints ? `${hints}回` : 'なし']];
         resultList.innerHTML = rows.map(([name, value]) => `<dt>${name}</dt><dd>${value}</dd>`).join('');
         const updated = [best.bestMoves && '最少の手数', best.bestMs && '最短のタイム'].filter(Boolean);
@@ -858,7 +884,7 @@ export default class UI {
         const s = this.session;
         const lines = [];
         if (this.game && s) {
-            const sim = createGame({ seed: s.seed, draw: s.draw });
+            const sim = createGame({ seed: s.seed, draw: s.draw, decks: s.decks });
             for (const command of this.game.commands) {
                 lines.push(commandText(sim, command));
                 applyCommand(sim, command);
@@ -914,6 +940,14 @@ export default class UI {
             const button = event.target.closest('button[data-draw]');
             if (!button) return;
             this.settings.draw = normalizeDraw(button.dataset.draw);
+            save('settings', this.settings);
+            music.play('select');
+            this.refreshTitle();
+        });
+        els.decks.addEventListener('click', event => {
+            const button = event.target.closest('button[data-decks]');
+            if (!button) return;
+            this.settings.decks = normalizeDecks(button.dataset.decks);
             save('settings', this.settings);
             music.play('select');
             this.refreshTitle();
