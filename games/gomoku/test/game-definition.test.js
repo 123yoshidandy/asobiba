@@ -7,9 +7,9 @@ const players = [{ id: 'a', name: 'A', isCPU: false }, { id: 'b', name: 'B', isC
 
 describe('オンラインの定義（game-definition）', () => {
     it('ロビーの設定：盤は15路か10路、持ち時間は決まった名前だけ', () => {
-        expect(definition.settings.defaults()).toEqual({ size: '15', clock: 'none', variant: 'standard', swap: 'off', field: 'plain', team: 'versus', first: 'random', level: 'normal' });
-        expect(definition.settings.validate({ size: '10', clock: '3m+2s' }, {})).toEqual({ size: '10', clock: '3m+2s', variant: 'standard', swap: 'off', field: 'plain', team: 'versus', first: 'random', level: 'normal' });
-        expect(definition.settings.validate({ size: '19', clock: 'x', variant: 'y' }, { size: '10', clock: '5m', variant: 'vanish', swap: 'on', field: 'plain', team: 'versus', first: 'random' })).toEqual({ size: '10', clock: '5m', variant: 'vanish', swap: 'on', field: 'plain', team: 'versus', first: 'random', level: 'normal' });
+        expect(definition.settings.defaults()).toEqual({ size: '15', clock: 'none', variant: 'standard', swap: 'off', field: 'plain', team: 'versus', first: 'random', count: '2', level: 'normal' });
+        expect(definition.settings.validate({ size: '10', clock: '3m+2s' }, {})).toEqual({ size: '10', clock: '3m+2s', variant: 'standard', swap: 'off', field: 'plain', team: 'versus', first: 'random', count: '2', level: 'normal' });
+        expect(definition.settings.validate({ size: '19', clock: 'x', variant: 'y' }, { size: '10', clock: '5m', variant: 'vanish', swap: 'on', field: 'plain', team: 'versus', first: 'random' })).toEqual({ size: '10', clock: '5m', variant: 'vanish', swap: 'on', field: 'plain', team: 'versus', first: 'random', count: '2', level: 'normal' });
         expect(definition.perfectInformation).toBe(true);
     });
 

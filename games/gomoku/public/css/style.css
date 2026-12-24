@@ -322,6 +322,11 @@ dialog .link { align-self: center; padding: 2px 8px; }
 .board .hole { fill: #2b1d0c; stroke: rgba(255, 240, 200, .35); stroke-width: .05; }
 .board .wrap-lines { stroke: #3a2a14; fill: none; }
 .segmented button:disabled { opacity: .35; }
+.segmented button[hidden] { display: none; }
+#resign[hidden] { display: none; }
+.players.trio { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.players.trio .player { gap: 5px; padding: 0 6px; }
+.players.trio .player .stone { width: 20px; height: 20px; }
 
 /* title-size（タイトル画面の見出し・開始ボタン・上部バーの寸法。全ゲーム共通の書き方） */
 #screen-title h1[data-title-size="l"] { font-size: clamp(28px, min(11.3vw, 7dvh), 44px); }

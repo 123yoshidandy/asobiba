@@ -9,6 +9,8 @@
  * 協力（ロビーの設定 team が coop）：部屋は人2人のままで、相手の CPU は部屋の席にせず、ゲームの3つ目の席に足す。
  * ゲームの席 0・1 は部屋の席と同じ。部屋を出た人の席は CPU が引き継ぐ（相手の CPU も引き継ぐ CPU も、ロビーで選んだ強さ）。記録は、ふたりに同じ結果が付く
  *
+ * 3人（ロビーの設定 count が '3'）：部屋の3人（CPU も可）が3色で打つ。部屋を出た人の席は CPU が引き継いで、残りで続ける
+ *
  * 持ち時間（ロビーの設定 clock）：時刻はサーバーが決める
  * - 手番が始まった時刻（turnStartedAt。サーバーの時刻）を記録と一緒に保存し、操作が届いた時刻との差を、その手にかかった時間にする
  * - 時間切れは、次の操作が届いたときと、期限（deadline）で確かめる。Lambda はタイマーを持てないので、期限は届いたメッセージのたびに見る
@@ -16,9 +18,10 @@
  * - CPU は考えた時間も自分の時計で使い、人の手番はそのあとから数える
  */
 
-import Game, { PLAYERS, COMMAND_FIELDS, CLOCK_PRESETS, VARIANTS, normalizeOptions, clockOption } from '../../public/js/game.js';
+import Game, { PLAYERS, TRIO_PLAYERS, COMMAND_FIELDS, CLOCK_PRESETS, VARIANTS, normalizeOptions, clockOption, trioConflict } from '../../public/js/game.js';
 import { SIZES, FIELDS } from '../../public/js/rules.js';
 import { createGameView } from '../../public/js/game-view.js';
+import { GameError } from 'netplay-kit/server/room-service.js';
 import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
@@ -34,27 +37,46 @@ function withField(patch, current, settings) {
     return { ...settings, field };
 }
 
+// 人数（'2'・'3'。設定がない古い部屋は2人）。3人で使えない決まりは、選ぼうとしたら理由を出して断り、人数を3人にしたときは外す
+function withCount(patch, current, settings) {
+    const count = ['2', '3'].includes(patch?.count) ? patch.count : current?.count ?? '2';
+    if (count !== '3') return { ...settings, count };
+    const chosen = (next) => trioConflict({
+        coop: next.team === 'coop', swap: next.swap === 'on', variant: next.variant, clock: next.clock && next.clock !== 'none'
+    });
+    const reason = patch?.count === undefined ? chosen({ ...patch }) : null;
+    if (reason) throw new GameError(reason);
+    return { ...settings, count, team: 'versus', swap: 'off', clock: 'none', variant: settings.variant === 'misere' ? 'standard' : settings.variant };
+}
+
 // ロビーで決める盤の大きさ（文字で持つ。'15'・'10'）と持ち時間（CLOCK_PRESETS の名前。既定はなし）と遊び方（VARIANTS の名前。既定はふつう）
 // とスワップ（'off'・'on'。既定は off。黒の最初の1手のあと、白が色を入れ替えられる。入れ替えは操作 swap として記録に残る）
 const level = levelSettings(normalizeLevel, {
     base: {
         // team（versus・coop）と、協力の先手 first（random・team・cpu。対戦では使わない）
-        defaults: () => ({ size: DEFAULT_SIZE, clock: 'none', variant: 'standard', swap: 'off', field: 'plain', team: 'versus', first: 'random' }),
-        validate: (patch, current) => withField(patch, current, {
+        defaults: () => ({ size: DEFAULT_SIZE, clock: 'none', variant: 'standard', swap: 'off', field: 'plain', team: 'versus', first: 'random', count: '2' }),
+        validate: (patch, current) => withCount(patch, current, withField(patch, current, {
             size: SIZES.map(String).includes(String(patch?.size)) ? String(patch.size) : current?.size ?? DEFAULT_SIZE,
             clock: Object.hasOwn(CLOCK_PRESETS, patch?.clock) ? patch.clock : current?.clock ?? 'none',
             variant: Object.hasOwn(VARIANTS, patch?.variant) ? patch.variant : current?.variant ?? 'standard',
             swap: ['off', 'on'].includes(patch?.swap) ? patch.swap : current?.swap ?? 'off',
             team: ['versus', 'coop'].includes(patch?.team) ? patch.team : current?.team ?? 'versus',
             first: ['random', 'team', 'cpu'].includes(patch?.first) ? patch.first : current?.first ?? 'random'
-        })
+        }))
     }
 });
 
 export default {
     minPlayers: PLAYERS,
-    maxPlayers: PLAYERS,
+    maxPlayers: TRIO_PLAYERS,
     allowCpu: true,
+    // 部屋の人数は、設定の人数（2人か3人）にそろえて始める
+    canStart: (lobby) => {
+        const want = lobby.settings?.count === '3' ? TRIO_PLAYERS : PLAYERS;
+        const have = lobby.players.filter(p => !p.left).length;
+        if (have === want) return null;
+        return want === TRIO_PLAYERS ? '3人の設定です。3人そろえてください（CPU も足せます）' : '2人の設定です。人数を3人にするか、1人外してください';
+    },
     // 乱数は先手（黒）の席を決めるだけで、隠れた情報も先の乱数もない
     perfectInformation: true,
 
@@ -68,10 +90,17 @@ export default {
         const variant = Object.hasOwn(VARIANTS, settings?.variant) ? settings.variant : 'standard';
         const swap = settings?.swap === 'on';
         const field = Object.hasOwn(FIELDS, settings?.field) && !(settings.field === 'gravity' && variant === 'vanish') ? settings.field : 'plain';
-        const coop = settings?.team === 'coop';
+        const trio = settings?.count === '3' && players.length === TRIO_PLAYERS;
+        const coop = !trio && settings?.team === 'coop';
         const black = coop ? { team: 0, cpu: 1 }[settings.first] : undefined; // 決めていなければシードで決める
         const teamOptions = coop ? { coop, ...(black === undefined ? {} : { black }) } : {};
         const merged = { seed, field, ...(settings?.size ? { size: Number(settings.size) } : {}), ...(clock ? { clock } : {}), variant, ...(swap ? { swap } : {}), ...teamOptions };
+        if (trio) {
+            const options = normalizeOptions({ seed, field, trio, ...(settings?.size ? { size: Number(settings.size) } : {}), variant: variant === 'misere' ? 'standard' : variant });
+            const game = new Game(level.players(players, settings), options);
+            game.turnStartedAt = now ?? 0;
+            return game;
+        }
         let checked;
         try {
             checked = normalizeOptions(merged);
@@ -156,6 +185,6 @@ export default {
 
     // 自分で部屋を出た人は投了（負け）にする。切断は戻ってくるかもしれないので待ち、残った人が席を替えたら、CPU（ロビーで選んだ強さ）が続ける
     // 協力は2人が味方なので、自分で出ても CPU が引き継ぐ
-    leaveEffect: (settings) => (settings?.team === 'coop' ? 'cpu' : 'resign'),
-    onPlayerGone: level.takeover({ onLeave: (game, seat) => !game.coop && game.applyCommand(seat, { type: 'resign' }) })
+    leaveEffect: (settings) => (settings?.team === 'coop' || settings?.count === '3' ? 'cpu' : 'resign'),
+    onPlayerGone: level.takeover({ onLeave: (game, seat) => !game.coop && !game.trio && game.applyCommand(seat, { type: 'resign' }) })
 };

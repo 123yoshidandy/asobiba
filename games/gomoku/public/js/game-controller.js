@@ -24,7 +24,7 @@ const FLAG_SLACK_MS = 5;      // 時間切れのタイマーを、ちょうど�
 const SAVE_KEY = 'gomoku.save';
 
 const saveSlot = createSaveSlot(SAVE_KEY, {
-    validate: (saved) => Array.isArray(saved?.players) && saved.players.length === (saved.options?.coop ? 3 : 2) && Array.isArray(saved.commands), replay: (saved) => Game.replay(saved.players, saved.options ?? {}, saved.commands)
+    validate: (saved) => Array.isArray(saved?.players) && saved.players.length === (saved.options?.coop || saved.options?.trio ? 3 : 2) && Array.isArray(saved.commands), replay: (saved) => Game.replay(saved.players, saved.options ?? {}, saved.commands)
 });
 
 export const loadSavedGame = () => saveSlot.load();
@@ -85,9 +85,9 @@ export default class LocalGameController {
         return this.clockNow() - this.game.turnStartedAt;
     }
 
-    // ふたりで対戦する（協力は、人が2人でも CPU との対局）
+    // 1台を回して対戦する（2人か3人。協力は、人が2人でも CPU との対局）
     get twoPlayers() {
-        return !this.game.coop && this.humanSeats.length === 2;
+        return !this.game.coop && this.humanSeats.length >= 2;
     }
 
     viewSeat() {

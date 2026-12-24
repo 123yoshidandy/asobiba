@@ -47,7 +47,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         board: [...game.board],
         current: game.current,
         toPlay: game.colorOf(game.current),
-        colors: [game.colorOf(0), game.colorOf(1)],
+        colors: game.stones.map((_, seat) => game.colorOf(seat)),
+        ...(game.trio ? { trio: true } : {}),
         phase: game.phase,
         moveNumber: game.moveNumber,
         myTurn: !over && hasSeat && game.actors().includes(seat),
@@ -55,7 +56,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         // 遊び方と、消える石で次に消える石（席ごと。なければ null）
         variant: game.variant,
         field: game.field,
-        vanishNext: [game.vanishNext(0), game.vanishNext(1)],
+        vanishNext: game.stones.map((_, seat) => game.vanishNext(seat)),
         // スワップ：有効か、いま入れ替えを選べるか、入れ替えたか（入れ替えたときの手数も）
         swap: Boolean(game.options.swap),
         canSwap: game.canSwap(),

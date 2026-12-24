@@ -10,9 +10,10 @@ export const EMPTY = 0;
 export const BLACK = 1;
 export const WHITE = 2;
 export const HOLE = 3;                   // 穴（石を置けない点。並びもそこで切れる）
+export const RED = 4;                    // 3人で遊ぶときの3色め
 export const SIZES = [15, 10];          // 15路（ふつうの五目並べ）と、10路（前の版の盤）
 export const WIN_LENGTH = 5;
-export const COLOR_NAME = { [BLACK]: '黒', [WHITE]: '白' };
+export const COLOR_NAME = { [BLACK]: '黒', [WHITE]: '白', [RED]: '赤' };
 export const DIRECTIONS = [[0, 1], [1, 0], [1, 1], [1, -1]];   // 横・縦・右下がり・右上がり
 
 export const opponent = (color) => 3 - color;
@@ -59,7 +60,7 @@ export function run(board, size, sq, dr, dc, color, { wrap = false, limit = size
 // sq の石を含む5つ以上の並び（石の番号の配列。いちばん長い並び）。なければ null
 export function winningLine(board, size, sq, { wrap = false } = {}) {
     const color = board[sq];
-    if (color !== BLACK && color !== WHITE) return null;
+    if (color !== BLACK && color !== WHITE && color !== RED) return null;
     let best = null;
     for (const [dr, dc] of DIRECTIONS) {
         const ahead = run(board, size, sq, dr, dc, color, { wrap });
