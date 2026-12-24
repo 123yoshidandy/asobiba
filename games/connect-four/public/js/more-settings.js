@@ -1,9 +1,11 @@
+// packages/ui-parts 0.1.0 からコピーしたファイル。ここでは直さず、packages/ui-parts で直してから同期する
 // くわしい設定：たたんだままでも、いつもと違う設定が見出しの横に分かるようにする。
 // data-default に既定の表示を書いた要素を見る（data-name は、値だけでは分からないときの名前）
-// 持ち時間の選択は clock-ui.js が開始ボタンの前に作るので、くわしい設定の中へ移す
-const clock = document.querySelector('#screen-title .clock-setting');
+// 持ち時間の選択は clock-ui.js が開始ボタンの前に作る。details に data-move-clock があるゲームは、くわしい設定の中へ移す
+const clockBox = document.querySelector('#screen-title details.more-settings[data-move-clock]');
+const clock = clockBox && document.querySelector('#screen-title .clock-setting');
 if (clock) {
-    document.querySelector('#screen-title .more-body').append(clock);
+    clockBox.querySelector('.more-body').append(clock);
     const group = clock.querySelector('#clock');
     group.dataset.default = 'なし';
     group.dataset.name = '持ち時間';
