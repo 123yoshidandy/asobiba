@@ -21,6 +21,10 @@
  *   キャスリングのあと、キングとルークはふつうのチェスと同じマス（g・f 列か c・d 列）に来る。操作は「キングで自分のルークのマスへ」（to がルークのマス）
  *   キングの行き先が、ほかの手と紛れないときは、行き先のマスでも受ける（記録にはルークのマスで残す）
  *
+ * - marseillais（2手指し）：1手番に2回指す。最初の手番（白の1手目）は1回だけ。1回目で王手をかけたら、そこで交代（rules.js の double）
+ *   アンパッサンは、相手が直前の手番で2マス進めたポーンを、自分の手番の1回目にだけ取れる。2回目に指せる手がなければ引き分け（ステイルメイト）
+ *   ふつうの勝ち方・霧なし・持ち駒なしだけ。履歴の turn は手番の番号（0 が白の最初）
+ *
  * - horde（ポーンの大軍）：白はキングとポーン32個、黒はふつうの軍（rules.js の HORDE_FEN）。大軍を持つ人は白の席（options.whiteSeat）。ふつうの勝ち方の平手だけ
  *
  * 駒落ち（options.handicap と options.handicapSeat。平手は記録に入れない）
@@ -102,6 +106,7 @@ export function ruleConflict({ goal = 'standard', fog = false, drops = false, ha
     if (variant === 'horde' && (goal !== 'standard' || fog || drops || (handicap && handicap !== 'none'))) {
         return 'ポーンの大軍は、数の釣り合いを決めた「ふつうの勝ち方・霧なし・持ち駒なし・平手」だけで遊べます';
     }
+    if (variant === 'marseillais' && (goal !== 'standard' || fog || drops)) return '2手指しは、「ふつうの勝ち方・霧なし・持ち駒なし」だけで遊べます';
     if (goal === 'hill' && Object.hasOwn(SMALL_BOARDS, variant)) return '小さい盤には中央の4マスがないので、「王を中央へ」は一緒に選べません';
     if (goal === 'anti') {
         if (fog) return '王を取る霧と、王がふつうの駒になる「負けが勝ち」は一緒に選べません';
@@ -133,7 +138,8 @@ export const VARIANTS = {
     chess960: { label: 'チェス960', name: 'チェス960', desc: '1段目の駒の並びが、960通りからくじで決まる' },
     gardner: { label: '5×5', name: '5×5', desc: '5×5の小さい盤。ポーンの2マス進みとキャスリングはない' },
     losalamos: { label: '6×6', name: '6×6', desc: '6×6の小さい盤。ビショップがなく、ポーンの2マス進みとキャスリングもない' },
-    horde: { label: '大軍', name: 'ポーンの大軍', desc: '白はキングとポーン32個の大軍、黒はふつうの軍。持つ側は「手番」で選ぶ' }
+    horde: { label: '大軍', name: 'ポーンの大軍', desc: '白はキングとポーン32個の大軍、黒はふつうの軍。持つ側は「手番」で選ぶ' },
+    marseillais: { label: '2手指し', name: '2手指し', desc: '1手番に2回指す。白の最初は1回だけで、1回目で王手をかけたら交代' }
 };
 
 // 遊び方を確かめてそろえる（ふつうは何も入れない）。チェス960 は並びの番号 startPos が要る
@@ -199,7 +205,9 @@ export default class Game {
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
         const initial = this.variant === 'chess960' ? chess960Fen(play.startPos) : SMALL_BOARDS[this.variant]?.fen ?? (this.variant === 'horde' ? HORDE_FEN : START_FEN);
         this.startFen = options.fen ?? (this.handicap ? handicapFen(initial, this.handicap, this.handicapSeat) : initial);
-        this.pos = new Position(this.startFen, { goal: this.goal === 'standard' ? null : this.goal, fog: this.fog, drops: this.drops });
+        this.double = this.variant === 'marseillais';
+        this.pos = new Position(this.startFen, { goal: this.goal === 'standard' ? null : this.goal, fog: this.fog, drops: this.drops, double: this.double });
+        this.turnCount = 0;      // 終わった手番の数
         this.legal = this.pos.legalMoves();
         this.history = [];        // 指した手 { seat, san, uci, from, to, captured, promo }
         this.repetitions = new Map();
@@ -497,12 +505,16 @@ export default class Game {
     }
 
     afterMove(entry, white) {
+        if (this.double) {
+            entry.turn = this.turnCount;
+            if (this.pos.turn !== (white ? WHITE : 1 - WHITE)) this.turnCount++;
+        }
         this.pos.sp = 0;     // 指した手は戻さないので、戻すための記録をためない
         this.legal = this.pos.legalMoves();
         this.history.push(entry);
         this.countPosition();
         this.updateMemory();
-        const number = Math.ceil(this.history.length / 2);
+        const number = this.double ? Math.floor(entry.turn / 2) + 1 : Math.ceil(this.history.length / 2);
         this.log(`${number}.${white ? '' : '..'} ${entry.san}`);
         this.pushEvent({ type: 'move', ...entry, check: this.inCheck() });
         this.checkEnd();

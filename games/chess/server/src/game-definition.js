@@ -52,9 +52,10 @@ const level = levelSettings(normalizeLevel, {
         validate: (patch, current) => {
             let variant = Object.hasOwn(VARIANTS, patch?.variant) ? patch.variant : current?.variant ?? 'standard';
             let rules = combinedRules(patch, current);
-            // ポーンの大軍と、一緒にできないものは、あとから選んだほうを残す
-            if (variant === 'horde' && ruleConflict({ variant, goal: rules.goal, fog: rules.fog === 'on', drops: rules.drops === 'on', handicap: rules.handicap })) {
-                if (patch?.variant === 'horde' && current?.variant !== 'horde') rules = { goal: 'standard', fog: 'off', drops: 'off', handicap: 'none' };
+            // ポーンの大軍・2手指しと、一緒にできないものは、あとから選んだほうを残す
+            if ((variant === 'horde' || variant === 'marseillais') && ruleConflict({ variant, goal: rules.goal, fog: rules.fog === 'on', drops: rules.drops === 'on', handicap: rules.handicap })) {
+                // 2手指しは駒落ちと組み合わせられるので、駒落ちは残す
+                if (patch?.variant === variant && current?.variant !== variant) rules = { goal: 'standard', fog: 'off', drops: 'off', handicap: variant === 'horde' ? 'none' : rules.handicap };
                 else variant = 'standard';
             }
             // 小さい盤と「王を中央へ」は、あとから選んだほうを残す

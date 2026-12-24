@@ -120,6 +120,12 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         // 盤の1辺の升の数（小さい盤は a1 の側に寄せる。board は 8×8 のまま）
         size: game.pos.size,
         current: game.current,
+        // 2手指し：次の手がこの手番の2回目か。turns は手ごとの手番の番号、prevMove は同じ手番の1つ前の手
+        double: game.double,
+        secondMove: game.double && game.ply > 0 && game.pos.second === 1,
+        turns: game.double ? game.history.map(h => h.turn) : null,
+        prevMove: game.double && game.history.length > 1 && game.history.at(-2).turn === game.history.at(-1).turn
+            ? { from: game.history.at(-2).from, to: game.history.at(-2).to } : null,
         actor,
         phase: game.phase,
         ply: game.ply,

@@ -163,7 +163,10 @@ const Z_POCKET = Z_CHECKS + 8;
 const Z_PROMOTED = Z_POCKET + 2 * 8 * 17;
 const pocketKey = (color, type, count) => Z_POCKET + (color * 8 + type) * 17 + count;
 
-const STACK = 10; // 1手ごとに戻すための値の数
+const STACK = 11; // 1手ごとに戻すための値の数
+
+// 2手指し（マルセイユ）の、手番の中の状態を指紋に足す値
+const turnKey = (second, epFiles, nextFiles) => Math.imul(second | (epFiles << 1) | (nextFiles << 9), 0x27d4eb2d) | 0;
 
 // 中央の4マス（d4・e4・d5・e5）。王が着いたら勝ちの遊び方で使う
 export const isHillSquare = (sq) => ((sq & 7) === 3 || (sq & 7) === 4) && ((sq >> 4) === 3 || (sq >> 4) === 4);
@@ -173,7 +176,12 @@ export class Position {
     // fog：霧の遊び方。王手を考えず、駒の動きとして正しい手がすべて指せる
     // goal：'anti'（負けたほうが勝ち。取れる手は必ず取る。王はふつうの駒で、王手・詰み・キャスリングはなく、ポーンは王にも成れる）
     // drops：取った駒を持ち駒にして打てる
-    constructor(fen = START_FEN, { goal = null, fog = false, drops = false } = {}) {
+    // double：2手指し（マルセイユ）。最初の手番だけ1手で、あとは2手ずつ。1手目で王手をかけたら、そこで交代
+    constructor(fen = START_FEN, { goal = null, fog = false, drops = false, double = false } = {}) {
+        this.double = double;
+        this.second = 1;        // 次の手で手番が終わる（最初の手番は1手だけなので 1 から）
+        this.epFiles = 0;       // 手番の1手目でアンパッサンできる、相手のポーンの列（ビット）
+        this.nextFiles = 0;     // この手番で2マス進んだポーンの列
         this.goal = goal;
         this.fog = fog;
         this.drops = drops;
@@ -367,6 +375,11 @@ export class Position {
                 hi ^= Z.hi[Z_PROMOTED + sq];
             }
         }
+        if (this.double) {
+            const key = turnKey(this.second, this.epFiles, this.nextFiles);
+            lo ^= key;
+            hi ^= key >>> 7;
+        }
         this.hashLo = lo;
         this.hashHi = hi;
     }
@@ -375,6 +388,13 @@ export class Position {
     epCapturable(pawnSq, color) {
         const mine = pieceOf(color, PAWN);
         return (onBoard(pawnSq + 1) && this.board[pawnSq + 1] === mine) || (onBoard(pawnSq - 1) && this.board[pawnSq - 1] === mine);
+    }
+
+    // 2手指し：to が、アンパッサンで取れる相手のポーンの後ろの升か
+    epFileTarget(to) {
+        const white = this.turn === WHITE;
+        if ((to >> 4) !== (white ? 5 : 2) || !(this.epFiles & (1 << (to & 7))) || this.board[to]) return false;
+        return this.board[to + (white ? -16 : 16)] === pieceOf(this.turn ^ 1, PAWN);
     }
 
     // ---- 攻撃 ----
@@ -483,7 +503,7 @@ export class Position {
                         } else {
                             out.push(encodeMove(from, to));
                         }
-                    } else if (to === this.ep) {
+                    } else if (to === this.ep || (this.epFiles && !this.second && this.epFileTarget(to))) {
                         out.push(encodeMove(from, to, 0, FLAG_EP));
                     }
                 }
@@ -590,6 +610,7 @@ export class Position {
 
     // 指す。自分のキングが取られる形になったら戻して false を返す（そのときは何も変わらない）
     make(m) {
+        const mover = this.turn;
         this.makeUnchecked(m);
         if (this.atomic) {
             // 自分の王が消える手は指せない。相手の王が消えれば、王手のままでもよい
@@ -600,7 +621,7 @@ export class Position {
             }
             return true;
         }
-        if (!this.anti && this.attacked(this.kings[this.turn ^ 1], this.turn)) {
+        if (!this.anti && this.attacked(this.kings[mover], mover ^ 1)) {
             this.unmake();
             return false;
         }
@@ -632,6 +653,7 @@ export class Position {
         u[s + 7] = this.fullmove;
         u[s + 8] = this.checks[0] | (this.checks[1] << 8);
         u[s + 9] = this.drops ? this.promoted[from] | (this.promoted[capSq] << 1) : 0;
+        if (this.double) u[s + 10] = this.second | (this.epFiles << 1) | (this.nextFiles << 9) | (us << 17);
         this.sp = s + STACK;
 
         let lo = this.hashLo;
@@ -712,12 +734,17 @@ export class Position {
         lo ^= Z.lo[Z_CASTLE + this.castling];
         hi ^= Z.hi[Z_CASTLE + this.castling];
         this.ep = -1;
-        if (flag === FLAG_DOUBLE && this.epCapturable(to, us ^ 1)) {
+        if (this.double) {
+            // 2マス進んだ列を覚える。そのポーンがさらに進んだら忘れる
+            if ((p & 7) === PAWN && (from >> 4) === (us === WHITE ? 3 : 4)) this.nextFiles &= ~(1 << (from & 7));
+            if (flag === FLAG_DOUBLE) this.nextFiles |= 1 << (to & 7);
+        } else if (flag === FLAG_DOUBLE && this.epCapturable(to, us ^ 1)) {
             this.ep = (from + to) >> 1;
             lo ^= Z.lo[Z_EP + (this.ep & 7)];
             hi ^= Z.hi[Z_EP + (this.ep & 7)];
         }
         this.halfmove = ((p & 7) === PAWN || captured) ? 0 : this.halfmove + 1;
+        if (this.double) return this.endDouble(us, u[s + 10], lo, hi);
         this.endTurn(us, lo, hi);
     }
 
@@ -751,6 +778,34 @@ export class Position {
         this.endTurn(us, lo, hi);
     }
 
+    // 2手指し：1手目で王手でなければ、同じ人がもう1手指す。before は指す前の状態
+    endDouble(us, before, lo, hi) {
+        const oldKey = turnKey(before & 1, (before >> 1) & 255, (before >> 9) & 255);
+        const again = !this.second && !this.attacked(this.kings[us ^ 1], us);
+        if (again) {
+            this.second = 1;
+            this.epFiles = 0;
+        } else {
+            if (us === BLACK) this.fullmove++;
+            this.turn = us ^ 1;
+            lo ^= Z.lo[Z_SIDE];
+            hi ^= Z.hi[Z_SIDE];
+            // 相手の隣にポーンがある列だけを残す（同じ局面の比べのため）
+            const rank = us === WHITE ? 3 : 4;
+            let files = 0;
+            for (let file = 0; file < 8; file++) {
+                if (this.nextFiles & (1 << file) && this.board[rank * 16 + file] === pieceOf(us, PAWN)
+                    && this.epCapturable(rank * 16 + file, us ^ 1)) files |= 1 << file;
+            }
+            this.epFiles = files;
+            this.nextFiles = 0;
+            this.second = 0;
+        }
+        const newKey = turnKey(this.second, this.epFiles, this.nextFiles);
+        this.hashLo = lo ^ oldKey ^ newKey;
+        this.hashHi = hi ^ (oldKey >>> 7) ^ (newKey >>> 7);
+    }
+
     // 手番を渡して、王手の回数と指紋を仕上げる
     endTurn(us, lo, hi) {
         if (us === BLACK) this.fullmove++;
@@ -777,7 +832,14 @@ export class Position {
         const to = (m >> 7) & 127;
         const promo = (m >> 14) & 7;
         const flag = (m >> 17) & 3;
-        const us = this.turn ^ 1;
+        let us = this.turn ^ 1;
+        if (this.double) {
+            const before = u[s + 10];
+            us = before >>> 17;
+            this.second = before & 1;
+            this.epFiles = (before >> 1) & 255;
+            this.nextFiles = (before >> 9) & 255;
+        }
         this.turn = us;
         // 爆発で消えた駒を先に戻してから、ふつうに戻す
         if (this.atomic && u[s + 1] && !(m & DROP)) {
@@ -964,6 +1026,8 @@ export class Position {
             const moves = legal ?? this.legalMoves();
             if (moves.some(m => moveFlag(m) === FLAG_EP)) ep = sqName(this.ep);
         }
+        // 2手指し：手番の何手目かと、取れるアンパッサンの列も比べる
+        if (this.double) ep = `${this.second}.${this.epFiles}.${this.nextFiles}`;
         const checks = this.goal === 'threecheck' ? ` ${this.checks.join('+')}` : '';
         const hand = this.drops ? ` ${this.pocket.map(counts => counts.join('')).join('/')} ${this.promoted.reduce((list, on, sq) => (on ? [...list, sq] : list), []).join(',')}` : '';
         return this.fen().split(' ').slice(0, 3).join(' ') + ' ' + ep + checks + hand;
