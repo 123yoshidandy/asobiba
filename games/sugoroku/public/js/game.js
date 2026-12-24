@@ -9,13 +9,15 @@
  *   効果で動いた先のマスの効果は起きない（サイコロで止まったマスの効果だけ）
  * - 「1回休み」：次の自分の手番を1回飛ばす
  * - 「選ぶ」：止まった人が、2つの項目から1つを選ぶ（近道をとる・とらない、など）
+ * - 進み方（options.move。指定がなければ 'dice'。記録にも入れない）
+ *   - cards：サイコロの代わりに、1〜6の札を各自1組持ち、手番に1枚選んでその数だけ進む（操作 play）。使い切ったら6枚が戻る。残りの札は全員に見える
  * - ゴールの決まり（options.goalRule。タイトルで選ぶ）
  *   - bounce：余った分は戻る（ゴールを越える目が出たら、越えた分だけゴールから戻る）
  *   - exact：ちょうどの目で着く（ゴールに足りない目しか進めない。越える目が出たら、その手番は動かない）
  */
 
 import { createSeed, createRandom } from './random.js';
-import { boardOf, normalizeBoard, normalizeGoalRule, goalIndex, landing, outcomeOf, describeFx } from './boards.js';
+import { boardOf, normalizeBoard, normalizeGoalRule, goalIndex, landing, outcomeOf, describeFx, normalizeMove, CARD_VALUES } from './boards.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
@@ -23,7 +25,7 @@ const MAX_LOGS = 200;
 const MAX_EVENTS = 200;
 
 // 操作の種類ごとに、記録する項目
-export const COMMAND_FIELDS = { roll: [], choose: ['index'] };
+export const COMMAND_FIELDS = { roll: [], play: ['value'], choose: ['index'] };
 
 export default class Game {
     // players: [{ name, isCPU }]、options: { seed, board, goalRule }
@@ -31,6 +33,8 @@ export default class Game {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed, board: normalizeBoard(options.board), goalRule: normalizeGoalRule(options.goalRule) };
+        this.cards = normalizeMove(options.move) === 'cards';
+        if (this.cards) this.options.move = 'cards';
         this.board = boardOf(this.options.board);
         this.goal = goalIndex(this.board);
         this.random = createRandom(seed);
@@ -38,7 +42,8 @@ export default class Game {
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU,
             pos: 0,      // いるマス（0 がふりだし）
             skip: 0,     // 休む手番の数
-            turns: 0     // 使った手番の数（休みは数えない）
+            turns: 0,    // 使った手番の数（休みは数えない）
+            ...(this.cards ? { hand: CARD_VALUES.slice() } : {})   // まだ使っていない札
         }));
         // 最初に動く席（options.firstSeat。既定は席0で、記録に入れない）。オンラインの部屋は対局ごとに引き直す
         this.firstSeat = Number.isInteger(options.firstSeat) && options.firstSeat > 0 && options.firstSeat < players.length ? options.firstSeat : 0;
@@ -81,7 +86,7 @@ export default class Game {
         if (this.phase === 'end') return this.fail('ゲームは終わっています');
         if (!this.players[playerId]) return this.fail('参加していません');
         if (!command || typeof command !== 'object') return this.fail('操作が正しくありません');
-        const handler = { roll: this.roll, choose: this.choose }[command.type];
+        const handler = { roll: this.roll, play: this.play, choose: this.choose }[command.type];
         if (!handler || !Object.hasOwn(COMMAND_FIELDS, command.type)) return this.fail('今はその操作はできません');
         if (playerId !== this.turn) return this.fail('あなたの番ではありません');
         const recorded = handler.call(this, playerId, command);
@@ -93,30 +98,47 @@ export default class Game {
     // { type: 'roll' }：サイコロを振って進む
     roll(seat) {
         if (this.phase !== 'roll') return this.fail('今は振れません');
+        if (this.cards) return this.fail('札で進む遊び方では、サイコロを振れません');
+        this.advance(seat, 1 + Math.floor(this.random() * 6));
+        return { type: 'roll' };
+    }
+
+    // { type: 'play', value: 1〜6 }：札を1枚使って進む。使い切ったら、6枚が戻る
+    play(seat, command) {
+        if (!this.cards || this.phase !== 'roll') return this.fail('今は札を使えません');
         const player = this.players[seat];
-        const value = 1 + Math.floor(this.random() * 6);
+        if (!player.hand.includes(command.value)) return this.fail('その札は持っていません');
+        player.hand = player.hand.filter(v => v !== command.value);
+        if (!player.hand.length) player.hand = CARD_VALUES.slice();
+        this.advance(seat, command.value);
+        return { type: 'play', value: command.value };
+    }
+
+    // 出た目（使った札）の数だけ進む
+    advance(seat, value) {
+        const player = this.players[seat];
         this.rolled = value;
         const from = player.pos;
         const move = landing(this.board, from, value, this.options.goalRule);
-        this.emit({ type: 'roll', seat, value });
+        this.emit({ type: 'roll', seat, value, ...(this.cards ? { card: true } : {}) });
+        const got = this.cards ? `${value}の札を使って` : `${value}が出て`;
         player.pos = move.to;
         if (move.kind === 'blocked') {
             this.emit({ type: 'move', seat, from, to: from, path: [], kind: 'blocked' });
-            this.log(`${player.name}：${value}が出たが、ちょうどの目ではないので動けない`);
+            this.log(this.cards ? `${player.name}：${value}の札は、ゴールにちょうどではないので動けない` : `${player.name}：${value}が出たが、ちょうどの目ではないので動けない`);
             this.finishTurn();
-            return { type: 'roll' };
+            return;
         }
         this.emit({ type: 'move', seat, from, to: move.to, path: move.path, kind: move.kind });
         if (move.kind === 'goal') {
-            this.log(`${player.name}：${value}が出て、ゴール！`);
+            this.log(`${player.name}：${got}、ゴール！`);
             this.endGame(seat);
-            return { type: 'roll' };
+            return;
         }
         this.log(move.kind === 'bounce'
-            ? `${player.name}：${value}が出て、ゴールを越えた分だけ戻った（${this.cellName(move.to)}）`
-            : `${player.name}：${value}が出て、${this.cellName(move.to)}へ`);
+            ? `${player.name}：${got}、ゴールを越えた分だけ戻った（${this.cellName(move.to)}）`
+            : `${player.name}：${got}、${this.cellName(move.to)}へ`);
         this.landOn(seat, move.to);
-        return { type: 'roll' };
     }
 
     // { type: 'choose', index: 0 | 1 }：選ぶマスで、どちらかの項目を選ぶ

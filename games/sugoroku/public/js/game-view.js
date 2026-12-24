@@ -13,7 +13,8 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         board: game.options.board,
         goalRule: game.options.goalRule,
         goal: game.goal,
-        players: game.players.map(p => ({ id: p.id, name: p.name, isCPU: p.isCPU, pos: p.pos, skip: p.skip, turns: p.turns })),
+        ...(game.cards ? { move: 'cards' } : {}),
+        players: game.players.map(p => ({ id: p.id, name: p.name, isCPU: p.isCPU, pos: p.pos, skip: p.skip, turns: p.turns, ...(game.cards ? { hand: [...p.hand] } : {}) })),
         turn: over ? null : game.turn,
         round: game.round,
         phase: game.phase,                 // roll・choose・end

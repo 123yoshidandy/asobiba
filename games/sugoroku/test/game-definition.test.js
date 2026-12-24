@@ -14,12 +14,12 @@ const ctxFor = (game, seat, command) => {
 const create = (settings) => definition.create({ players: [{ name: 'A' }, { name: 'B' }, { name: 'C', isCPU: true }], random: createRandom(5), settings });
 
 describe('オンライン対戦のゲームの定義', () => {
-    it('ロビーの設定は盤・ゴールの決まり・CPU の強さ。知らない値は既定に読み替える', () => {
+    it('ロビーの設定は盤・進み方・ゴールの決まり・CPU の強さ。知らない値は既定に読み替える', () => {
         const defaults = definition.settings.defaults();
-        expect(defaults).toEqual({ board: 'tokaido', goalRule: 'bounce', level: 'normal' });
-        expect(definition.settings.validate({ board: 'space', goalRule: 'exact', level: 'hard' }, defaults)).toEqual({ board: 'space', goalRule: 'exact', level: 'strong' });
+        expect(defaults).toEqual({ board: 'tokaido', move: 'dice', goalRule: 'bounce', level: 'normal' });
+        expect(definition.settings.validate({ board: 'space', goalRule: 'exact', level: 'hard' }, defaults)).toEqual({ board: 'space', move: 'dice', goalRule: 'exact', level: 'strong' });
         expect(definition.settings.validate({ board: 'zzz', goalRule: 3, level: null }, defaults)).toEqual(defaults);
-        expect(definition.settings.validate({}, { board: 'sweets', goalRule: 'exact', level: 'easy' })).toEqual({ board: 'sweets', goalRule: 'exact', level: 'easy' });
+        expect(definition.settings.validate({}, { board: 'sweets', move: 'cards', goalRule: 'exact', level: 'easy' })).toEqual({ board: 'sweets', move: 'cards', goalRule: 'exact', level: 'easy' });
     });
 
     it('設定の盤とゴールの決まりでゲームが始まる', () => {
