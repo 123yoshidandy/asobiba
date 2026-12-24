@@ -1,0 +1,86 @@
+// 戦術のエディタ。画面の代わりを渡し、ボタンを押したことにして戦術が変わることを確かめる
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { createEditor } from '../public/js/editor.js';
+import { MAX_RULES, MONEY_MAX, normalizeTactic } from '../public/js/rules.js';
+
+function element() {
+    const listeners = {};
+    return {
+        innerHTML: '', textContent: '', scrollTop: 0, open: false,
+        addEventListener: (type, fn) => { listeners[type] = fn; },
+        showModal() { this.open = true; },
+        close() { this.open = false; listeners.close?.(); },
+        emit: (type, target) => listeners[type]({ target: { closest: () => target } }),
+        click(dataset = {}, id = '') { this.emit('click', { dataset, id, disabled: false }); }
+    };
+}
+
+const tactic = () => normalizeTactic({
+    name: 'ためし',
+    rules: [{ on: true, when: [{ k: 'always' }], act: { k: 'save' }, wait: 0 }],
+    arms: {}, formations: []
+});
+
+describe('戦術のエディタ', () => {
+    let nodes;
+    let editor;
+    let changes;
+    const $ = id => nodes.get(id) ?? nodes.set(id, element()).get(id);
+
+    beforeEach(() => {
+        nodes = new Map();
+        changes = 0;
+        vi.stubGlobal('document', { getElementById: $, querySelector: () => $('tabs'), querySelectorAll: () => [] });
+        editor = createEditor({ onChange: () => changes++ });
+        editor.open(tactic());
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    const body = () => $('editor-body');
+    const sheet = () => $('line-body');
+
+    it('行は「いつでも」の受け皿の上に足し、数は範囲に収める', () => {
+        body().click({}, 'add-line');
+        expect(editor.draft.rules).toHaveLength(2);
+        expect(editor.draft.rules[1].act).toEqual({ k: 'save' });
+        expect($('line-sheet').open).toBe(true);
+        sheet().click({ slot: 'c0' });
+        sheet().click({ arg: 'kind', value: '"money"' });
+        sheet().click({ arg: 'n', delta: String(MONEY_MAX * 2) });
+        expect(editor.draft.rules[0].when[0].n).toBe(MONEY_MAX);
+        sheet().click({ arg: 'n', delta: String(-MONEY_MAX * 2) });
+        expect(editor.draft.rules[0].when[0].n).toBe(0);
+        expect(changes).toBeGreaterThan(0);
+        expect(editor.normalized().rules).toHaveLength(2);
+    });
+
+    it('行の複製・削除ができ、行の数は上限まで', () => {
+        body().click({ line: '0' });
+        for (let i = 1; i < MAX_RULES; i++) sheet().click({ op: 'copy' });
+        expect(editor.draft.rules).toHaveLength(MAX_RULES);
+        sheet().click({ op: 'delete' });
+        expect(editor.draft.rules).toHaveLength(MAX_RULES - 1);
+    });
+
+    it('兵器の動きと編成を変えて、保存する形にできる', () => {
+        body().click({}, 'add-formation');
+        body().click({ form: '0', member: '0', dy: '-1000' });
+        expect(editor.draft.formations[0][0].y).toBe(0);
+        body().click({ form: '0', add: 'member' });
+        expect(editor.draft.formations[0]).toHaveLength(3);
+        body().click({ arm: 'bomber', flag: 'empty' });
+        const saved = editor.normalized();
+        expect(normalizeTactic(JSON.parse(JSON.stringify(saved)))).toEqual(saved);
+    });
+
+    it('開いた戦術の元は変えず、名前と足した行を反映する', () => {
+        const source = tactic();
+        editor.open(source);
+        editor.rename('べつの名前');
+        editor.insertLine({ on: true, when: [{ k: 'chance', n: 20 }], act: { k: 'save' }, wait: 0 }, 0);
+        expect(source.name).toBe('ためし');
+        expect(source.rules).toHaveLength(1);
+        expect(editor.draft.rules).toHaveLength(2);
+        expect(body().innerHTML).toContain('recommended');
+    });
+});
