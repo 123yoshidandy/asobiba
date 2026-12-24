@@ -11,7 +11,7 @@ import { createGame, applyCommand, replay, LEVELS, LEVEL_IDS, legalDirs, maxTile
 import { suggest } from './hint.js';
 
 export const RACE_MINUTES = [3, 5, 10];
-const RACE_LOG = /^[URDL]*$/;
+const RACE_LOG = /^[URDLQEAC]*$/;
 
 export const raceSettingsOptions = [
     { key: 'variant', label: '遊び方', options: Object.values(VARIANTS).map(v => ({ value: v.id, label: v.label })) },

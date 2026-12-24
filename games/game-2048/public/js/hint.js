@@ -4,10 +4,11 @@
  * 自分の手（4方向）と、盤への出現（空きマスのどこに 2 か 4）を交互に先読みして、末端の盤を評価する値の期待値がいちばん高い向きを選ぶ
  * 出現のマスが多いときは、等間隔に間引いて数える（結果は盤だけで決まる。同じ盤なら同じヒント）
  * 評価：空きマス・隅に大きい数・並びの単調さ・隣との差の小ささ・合体できる組
+ * 六角の盤・壁のある盤は、隣どうしの形に合わせた評価（どれかの端へ大きい数を寄せる）を使う
  * 「3の倍数」は、画面に出ている次の数だけを使い、その先の数は 1・2・3 が同じ割合で出るものとする（見えない順番は読まない）
  */
 
-import { DIRS, FOUR_RATE, slide, emptyCells, canCombine, nextValue } from './game.js';
+import { DIRS, FOUR_RATE, WALL, dirsOf, slide, emptyCells, canCombine, nextValue } from './game.js';
 
 const SAMPLE_CELLS = 6; // 出現を数えるマスの上限
 
@@ -76,6 +77,35 @@ function bestOrientation(board, size) {
     return best;
 }
 
+// 六角・壁の盤の評価。端の向き（六角は6つの角、壁は4つの隅）ごとの寄り具合のうち、もっともよいもの
+export function evaluateShaped(board, size, variant) {
+    const hex = variant === 'hex';
+    const steps = hex ? [[1, 0], [0, 1], [-1, 1]] : [[1, 0], [0, 1]];
+    const corners = hex ? [[2, 1], [1, 2], [-1, 1], [-2, -1], [-1, -2], [1, -1]] : [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+    const half = (size - 1) / 2;
+    let empty = 0;
+    let smooth = 0;
+    let pairs = 0;
+    const pull = new Array(corners.length).fill(0);
+    for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+            const v = board[r * size + c];
+            if (v === WALL) continue;
+            if (!v) { empty++; continue; }
+            const x = rank(v);
+            for (let k = 0; k < corners.length; k++) pull[k] += x * x * (corners[k][0] * (c - half) + corners[k][1] * (r - half));
+            for (const [dc, dr] of steps) {
+                if (c + dc < 0 || c + dc >= size || r + dr >= size) continue;
+                const w = board[(r + dr) * size + c + dc];
+                if (w <= 0) continue;
+                smooth -= Math.abs(x - rank(w));
+                if (w === v) pairs++;
+            }
+        }
+    }
+    return empty * 24 + Math.max(...pull) * 0.8 + smooth * 4 + pairs * 6;
+}
+
 // 空きマスから、数える出現のマスを選ぶ（多いときは等間隔に間引く）
 function sampleCells(empty) {
     if (empty.length <= SAMPLE_CELLS) return empty;
@@ -85,15 +115,15 @@ function sampleCells(empty) {
 }
 
 // 出現のあとの盤の期待値（depth：残りの手数）
-function chance(board, size, depth) {
+function chance(board, size, depth, variant) {
     const empty = emptyCells(board);
-    if (!empty.length) return maxValue(board, size, depth);
+    if (!empty.length) return maxValue(board, size, depth, variant);
     const cells = sampleCells(empty);
     let total = 0;
     for (const i of cells) {
         for (const [value, p] of [[2, 1 - FOUR_RATE], [4, FOUR_RATE]]) {
             board[i] = value;
-            total += p * maxValue(board, size, depth);
+            total += p * maxValue(board, size, depth, variant);
             board[i] = 0;
         }
     }
@@ -101,13 +131,13 @@ function chance(board, size, depth) {
 }
 
 // 自分の手の番：よい向きの価値（動かせなければ、とても悪い）
-function maxValue(board, size, depth) {
-    if (depth <= 0) return bestOrientation(board, size);
+function maxValue(board, size, depth, variant) {
+    if (depth <= 0) return variant === 'classic' ? bestOrientation(board, size) : evaluateShaped(board, size, variant);
     let best = -Infinity;
-    for (const dir of DIRS) {
-        const result = slide(board, size, dir);
+    for (const dir of dirsOf(variant)) {
+        const result = slide(board, size, dir, variant);
         if (!result.moved) continue;
-        const v = result.gained * 0.5 + chance(result.board, size, depth - 1);
+        const v = result.gained * 0.5 + chance(result.board, size, depth - 1, variant);
         if (v > best) best = v;
     }
     return best === -Infinity ? -1000 : best;
@@ -175,12 +205,12 @@ export function suggest(game, { depth = 2 } = {}) {
     const scores = {};
     let bestDir = null;
     let best = -Infinity;
-    for (const dir of DIRS) {
+    for (const dir of dirsOf(variant)) {
         const result = slide(board, size, dir, variant);
         if (!result.moved) { scores[dir] = null; continue; }
         const v = variant === 'three'
             ? result.gained * 0.3 + threeChance(result, size, depth - 1, next)
-            : result.gained * 0.5 + chance(result.board, size, depth - 1);
+            : result.gained * 0.5 + chance(result.board, size, depth - 1, variant);
         scores[dir] = Math.round(v * 100) / 100;
         if (v > best) { best = v; bestDir = dir; }
     }
