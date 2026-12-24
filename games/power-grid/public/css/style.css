@@ -59,7 +59,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .plant .cities .hs { width: 9px; height: 9px; }
 .plant .need { position: relative; z-index: 1; display: flex; align-items: center; gap: 1px; align-self: end; height: 14px; }
 .plant .need em { color: #fff; font-size: 11px; font-style: normal; font-weight: 800; text-shadow: 0 1px 1px rgba(0, 0, 0, .6); }
-.plant .stored { position: absolute; left: 2px; top: 22px; display: flex; gap: 1px; font-size: 10px; font-weight: 800; }
+.plant .stored { position: absolute; left: 2px; top: 22px; display: flex; gap: 1px; font-size: 11px; font-weight: 800; }
 .plant.step3 { display: grid; place-items: center; background: repeating-linear-gradient(45deg, #2a2f38 0 6px, #343a45 6px 12px); color: var(--gold); font-size: 11px; }
 .plant.step3::after { display: none; }
 .plant.future { opacity: .55; }
@@ -97,7 +97,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .pl-money { color: var(--gold); font-size: 13px; }
 .pl-cities { color: var(--muted); font-size: 11px; white-space: nowrap; }
 .pl-plants { display: flex; gap: 2px; margin-left: auto; overflow: hidden; }
-.pl-plants i { min-width: 16px; padding: 0 2px; border-radius: 3px; background: rgba(225, 235, 250, .14); font-size: 10px; font-style: normal; font-weight: 800; text-align: center; }
+.pl-plants i { min-width: 16px; padding: 0 2px; border-radius: 3px; background: rgba(225, 235, 250, .14); font-size: 11px; font-style: normal; font-weight: 800; text-align: center; }
 
 /* 地図 */
 .map-wrap { position: relative; flex: 1 1 0; min-height: 0; border-radius: 10px; background: radial-gradient(ellipse at 50% 40%, #2c3d52, #1a2533); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .3); overflow: hidden; }
@@ -106,7 +106,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .map-svg .link { stroke: #c9d3e2; stroke-width: 3; stroke-linecap: round; opacity: .55; }
 .map-svg .link.off { stroke: #5b6472; opacity: .25; }
 .map-svg .cost circle { fill: #f4f1e8; stroke: #3a4250; stroke-width: 1.2; }
-.map-svg .cost text { fill: #20242c; font: 800 10px var(--font); text-anchor: middle; }
+.map-svg .cost text { fill: #20242c; font: 800 11px var(--font); text-anchor: middle; }
 .map-svg .city .inner { fill: #f4f1e8; }
 .map-svg .city .name { fill: #e6ecf5; font: 800 11px var(--font); text-anchor: middle; paint-order: stroke; stroke: #111820; stroke-width: 3px; }
 .map-svg .city.off { opacity: .32; }
@@ -143,7 +143,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .res-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 8px; }
 .res-row { display: flex; align-items: center; gap: 3px; height: 26px; font-size: 12px; }
 .res-row .res-name { flex: none; font-size: 11px; font-weight: 800; white-space: nowrap; }
-.res-row .res-left { flex: 1; min-width: 0; color: var(--muted); font-size: 10px; white-space: nowrap; overflow: hidden; }
+.res-row .res-left { flex: 1; min-width: 0; color: var(--muted); font-size: 11px; line-height: 12px; white-space: nowrap; overflow: hidden; }
 .res-row .step { width: 26px; height: 26px; }
 .res-row .res-n { width: 16px; text-align: center; color: var(--gold); }
 .phase .buy-info { font-size: 12px; }
@@ -178,7 +178,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     .market { height: 50px; gap: 2px; }
     .plant { width: 32px; height: 46px; padding: 1px 2px; }
     .plant .num { font-size: 15px; }
-    .plant .cities { font-size: 10px; }
+    .plant .cities { font-size: 11px; }
     .phase { height: 92px; padding: 3px 5px; }
     .mine { height: 50px; }
     .step { width: 30px; height: 30px; }
@@ -200,7 +200,7 @@ dialog h2:focus-visible { outline: none; }
 .score-table thead th { font-size: 12px; color: var(--muted); }
 .score-table tbody th { text-align: left; white-space: nowrap; }
 .score-table td.total { color: var(--gold); font-weight: 800; font-size: 17px; }
-.score-table td small { display: block; color: var(--muted); font-size: 10px; font-weight: 500; }
+.score-table td small { display: block; color: var(--muted); font-size: 11px; font-weight: 500; }
 .score-table tr.win { background: rgba(242, 194, 48, .14); }
 .score-table tr.you th { color: var(--gold); }
 .log-list { margin: 0; padding: 0 4px; list-style: none; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; font-size: 13px; line-height: 1.6; }
@@ -210,7 +210,7 @@ dialog h2:focus-visible { outline: none; }
 .help-body .plant { display: inline-grid; vertical-align: middle; }
 .htable { width: 100%; border-collapse: collapse; font-size: 12px; margin: 4px 0; }
 .htable th, .htable td { padding: 3px 2px; text-align: center; border-bottom: 1px solid var(--panel-line); }
-.htable.pay td { font-size: 10px; color: var(--muted); }
+.htable.pay td { font-size: 11px; color: var(--muted); }
 .htable.pay td b { color: var(--text); font-size: 12px; }
 
 /* ===== 遊び方の図（help-pictures.js）。発電所・資源・地図の部品を、薄い板に載せる ===== */
@@ -315,7 +315,7 @@ dialog h2:focus-visible { outline: none; }
     .bar { gap: 4px; }
     .bar .icon-btn { width: 32px; padding: 0; }
     .status { gap: 4px; padding-left: 2px; font-size: 12px; }
-    .status .round { padding: 1px 4px; font-size: 10px; }
+    .status .round { padding: 1px 4px; font-size: 11px; }
     .status .phase-name + .who { display: none; } /* 番の人は、下の札の枠で分かる */
     .res-row { gap: 2px; }
     .res-row .step { width: 24px; }

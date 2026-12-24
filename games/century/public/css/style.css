@@ -232,26 +232,26 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 }
 .player.active, .mine.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .p-name { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; font-weight: 800; }
-.p-name .first { display: inline-grid; place-items: center; width: 14px; height: 14px; margin-left: 3px; border-radius: 50%; background: rgba(255, 255, 255, .2); font-style: normal; font-size: 10px; vertical-align: 1px; }
+.p-name .first { display: inline-grid; place-items: center; width: 14px; height: 14px; margin-left: 3px; border-radius: 50%; background: rgba(255, 255, 255, .2); font-style: normal; font-size: 11px; vertical-align: 1px; }
 .player .chip { width: 18px; height: 18px; font-size: 11px; }
 .p-cards { flex: none; font-size: 11px; color: var(--muted); }
-.p-cards small { font-size: 10px; }
+.p-cards small { font-size: 11px; }
 .p-points { flex: none; min-width: 22px; text-align: right; font-size: 13px; font-weight: 800; }
-.p-points small { font-size: 10px; color: var(--muted); }
+.p-points small { font-size: 11px; color: var(--muted); }
 .p-score { flex: none; min-width: 24px; text-align: right; font-size: 15px; font-weight: 800; color: var(--accent); }
 .p-score.big { font-size: 20px; }
-.p-score small { font-size: 10px; color: var(--muted); margin-left: 1px; }
+.p-score small { font-size: 11px; color: var(--muted); margin-left: 1px; }
 
 .board-label { display: flex; justify-content: space-between; flex: none; height: 13px; padding: 0 2px; font-size: 11px; line-height: 13px; color: var(--muted); }
-.deck-count { font-size: 10px; }
+.deck-count { font-size: 11px; }
 
 .point-row, .market { flex: none; display: grid; gap: 4px; container-type: inline-size; }
 .point-row { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .market { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .point-row .slot, .market .slot { position: relative; min-width: 0; cursor: pointer; }
-.m-cost { position: absolute; z-index: 1; left: -2px; top: -3px; padding: 0 3px; border-radius: 5px; background: rgba(42, 23, 14, .85); color: var(--muted); font-size: 10px; line-height: 13px; }
+.m-cost { position: absolute; z-index: 1; left: -2px; top: -3px; padding: 0 3px; border-radius: 5px; background: rgba(42, 23, 14, .85); color: var(--muted); font-size: 11px; line-height: 13px; }
 .m-spices { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; height: 12px; margin-top: 2px; --cs: 10px; overflow: hidden; }
-.chip.mini { width: 12px; height: 12px; border-radius: 3px; font-size: 10px; }
+.chip.mini { width: 12px; height: 12px; border-radius: 3px; font-size: 11px; }
 
 .mine { flex: none; height: 42px; gap: 6px; }
 .mine .chips { gap: 4px; }
@@ -262,9 +262,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .chip.big.down { box-shadow: 0 0 0 2px #ff9a8a; }
 .mine.tappable .chip.big.up { box-shadow: 0 0 0 2px #9be37c; }
 .mine.tappable .chip.big.down { box-shadow: 0 0 0 2px #ff9a8a; }
-.chip .minus { position: absolute; right: -4px; top: -7px; padding: 0 2px; border-radius: 4px; background: #2a170e; color: #ff9a8a; font-style: normal; font-size: 10px; line-height: 13px; text-shadow: none; }
+.chip .minus { position: absolute; right: -4px; top: -7px; padding: 0 2px; border-radius: 4px; background: #2a170e; color: #ff9a8a; font-style: normal; font-size: 11px; line-height: 13px; text-shadow: none; }
 .load { flex: none; font-size: 15px; font-weight: 800; }
-.load small { font-size: 10px; color: var(--muted); }
+.load small { font-size: 11px; color: var(--muted); }
 .load.over { color: #ff9a8a; }
 .mine .p-points { margin-left: auto; }
 

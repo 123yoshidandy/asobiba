@@ -203,7 +203,7 @@ button:disabled { cursor: default; }
     right: 0;
     font-family: var(--mincho);
     font-weight: 800;
-    font-size: clamp(10px, calc(var(--cell) * .16), 13px);
+    font-size: clamp(11px, calc(var(--cell) * .16), 13px);
     text-align: center;
     white-space: nowrap;
     letter-spacing: -.02em;
@@ -243,7 +243,7 @@ button:disabled { cursor: default; }
 }
 .tile.here { box-shadow: inset 0 0 0 3px var(--accent); }
 .prayer-dot { position: absolute; left: 4px; bottom: 4px; width: 12px; height: 12px; border-radius: 50%; background: var(--pc); box-shadow: 0 0 0 2px #fff8; }
-.temple-count { position: absolute; left: 3px; bottom: 2px; font-size: 10px; color: #9a6c12; letter-spacing: -1px; }
+.temple-count { position: absolute; left: 3px; bottom: 2px; font-size: 11px; color: #9a6c12; letter-spacing: -1px; }
 
 /* 幽霊の置き場（四辺のボード） */
 .slot {
@@ -284,7 +284,7 @@ button:disabled { cursor: default; }
     left: 2px;
     right: 2px;
     top: 46%;
-    font-size: clamp(10px, calc(var(--cell) * .145), 12px);
+    font-size: clamp(11px, calc(var(--cell) * .145), 12px);
     font-weight: 700;
     line-height: 1.1;
     text-align: center;
@@ -308,13 +308,13 @@ button:disabled { cursor: default; }
     color: #2c5296;
     font-family: var(--mincho);
     font-weight: 800;
-    font-size: 10px;
+    font-size: 11px;
     border-radius: 3px;
     padding: 0 3px;
     text-shadow: none;
 }
-.ghost.mini { position: relative; inset: auto; display: inline-block; width: 52px; height: 52px; flex: none; }
-.ghost.mini .g-name { font-size: 10px; top: 50%; }
+.ghost.mini { position: relative; inset: auto; display: inline-block; width: 56px; height: 52px; flex: none; }
+.ghost.mini .g-name { font-size: 11px; top: 50%; left: 0; right: 0; }
 .ghost.mini .g-fx { display: none; }
 
 /* 四隅：僧の状態 */
@@ -343,7 +343,7 @@ button:disabled { cursor: default; }
     min-width: 13px;
     height: 13px;
     border-radius: 7px;
-    font-size: 10px;
+    font-size: 11px;
     line-height: 13px;
     text-align: center;
     font-weight: 700;
@@ -472,15 +472,15 @@ button:disabled { cursor: default; }
 .pic-board { --cell: 48px; display: grid; gap: 3px; flex: none; }
 .pic-board .cell { display: block; }
 .pic-board.pic-small { --cell: 40px; }
-.pic-small .tile .t-name { font-size: 10px; }
+.pic-small .tile .t-name { font-size: 11px; }
 .pic-wide .pic-cap { flex-basis: 100px; }
-.pic .tile .t-name { white-space: normal; font-size: 10px; line-height: 1.05; padding: 0 1px; }
+.pic .tile .t-name { white-space: normal; font-size: 11px; line-height: 1.05; padding: 0 1px; }
 .pic .cell.target { animation: none; }
 .pic .pawn.active, .pic .tile .haunter { animation: none; }
 .pic .monk-panel { justify-content: center; gap: 4px; }
 .pic .mp-qi i { width: 8px; height: 8px; }
 .pic .mp-qi i.lost { border-style: dashed; opacity: .6; }
-.pic .ghost .g-name { font-size: 10px; }
+.pic .ghost .g-name { font-size: 11px; }
 .pic-die { display: inline-block; width: 22px; height: 22px; vertical-align: -6px; margin-right: 2px; }
 .pic-die svg { width: 100%; height: 100%; display: block; }
 .pic-faces { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 6px; width: 100%; }
@@ -567,8 +567,14 @@ button:disabled { cursor: default; }
 #screen-title :has(> :is(#resume, #resume-button, #continue):is(.primary, .btn-primary):not([hidden], .hidden)) > :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn, #start-round) { flex: 1 1 auto; align-self: auto; justify-self: stretch; grid-column: auto; width: auto; }
 @media (max-height: 500px) { #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { width: 200px; } }
 
+/* 低い横画面はマスが40px前後で、11px では名前が欠けるので 10px まで縮める */
+@media (orientation: landscape) and (max-height: 500px) {
+    .board .tile .t-name { font-size: clamp(10px, calc(var(--cell) * .16), 13px); }
+    .board .ghost .g-name { font-size: clamp(10px, calc(var(--cell) * .145), 12px); }
+}
+
 /* 色だけに頼らない印：幽霊の上の中央とタオの札に、色の漢字を添える */
-.ghost[class*="c"]::after { position: absolute; top: 2px; left: 48%; font-size: 10px; line-height: 12px; font-weight: 700; color: rgba(255, 255, 255, .92); pointer-events: none; }
+.ghost[class*="c"]::after { position: absolute; top: 2px; left: 48%; font-size: 11px; line-height: 12px; font-weight: 700; color: rgba(255, 255, 255, .92); pointer-events: none; }
 .ghost.c0::after { content: '赤'; }
 .ghost.c1::after { content: '黄'; }
 .ghost.c2::after { content: '緑'; }
