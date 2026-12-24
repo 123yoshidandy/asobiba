@@ -2,6 +2,7 @@
 // - 各ゲームの公開するファイル（public/ の中身）を _site/<名前>/ に写す
 // - ゲームの一覧の入口のページ _site/index.html を、各ゲームの manifest と portal の情報（scripts/portal/metadata.mjs）から作る。
 //   検索・絞り込みの JS は scripts/portal/ から _site/portal/ に写す
+//   札の詳しい表示と検索で使う説明の文（各ゲームの manifest の description）は、_site/portal/descriptions.json に分ける（scripts/portal/info.js が使うときに読む）
 //   ログイン（名前だけ）と「自分の記録」の JS（scripts/portal/stats.js）も写し、netplay-kit の user-stats.js を横に置く（docs/user-stats.md）
 //   「記録」のダイアログの「履歴」タブ（月→日→1回ずつ。scripts/portal/history.js・history-view.js）も写す
 //   「いま立っている部屋」（全ゲームの待っている部屋。scripts/portal/rooms.js）も写す。部屋ができたときの音・通知（rooms-alert.js・room-notify-sw.js）も同じ
@@ -16,10 +17,11 @@
 import { readdirSync, readFileSync, writeFileSync, existsSync, rmSync, mkdirSync, cpSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GENRES, NON_BOARD_GENRE, gameMetadata } from './portal/metadata.mjs';
+import { GENRES, NON_BOARD_GENRE, gameMetadata, subgenresOf } from './portal/metadata.mjs';
+import { playersText, minutesText } from './portal/card-info.js';
 import {
     PLAYER_MIN, MANY_PLAYERS, timeLevels, weightLevels,
-    normalize, compareByReading, hasReading, searchKeywords
+    normalize, compareByReading, hasReading, searchKeywords, SUBGENRE_GROUPS
 } from './portal/filter.js';
 import { writeFeedbackPage } from './feedback/page.mjs';
 import { listGames, publicDirOf } from './lib/games.mjs';
@@ -65,6 +67,8 @@ for (const game of games) {
         game,
         name: manifest.name,
         shortName: manifest.short_name ?? '',
+        description: manifest.description ?? '',
+        subs: subgenresOf(game),
         icon: icon ? `${game}/${icon.src}` : '',
         color: manifest.theme_color ?? '#333',
         ...meta
@@ -96,18 +100,25 @@ const added = loadAdded();
 const rank = JSON.parse(readFileSync(new URL('./portal/rank.json', import.meta.url), 'utf8'));
 const { levels: timeLevelList, levelOf, rankOf: timeRankOf, valueOf: timeValueOf, total: timeTotal } = timeLevels(entries.map((e) => ({ game: e.game, minutes: e.minutes, fine: rank[e.game]?.minutes })));
 const { levels: weightLevelList, levelOf: weightLevelOf, rankOf: weightRankOf, total: weightTotal } = weightLevels(entries.map((e) => ({ game: e.game, weight: e.weight, fine: rank[e.game]?.difficulty })));
-const cards = entries.map(({ game, name, shortName, icon, color, players, original, aliases, genres, variants, minutes, weight, online }) => {
+const cards = entries.map(({ game, name, shortName, icon, color, players, original, aliases, genres, subs, variants, minutes, weight, online }) => {
     // 名前・短い名前・原題・読み・フォルダ名を、区切り文字でつないで1つにする（語をまたいで当たらないように）
     const search = [name, shortName, original, ...aliases, game].map(normalize).join('/');
     const names = [name, shortName].filter(Boolean).map(normalize).join('/');
-    const keywords = searchKeywords({ genres, players, minutes, weight, online });
-    return `            <li data-game="${escapeHtml(game)}" data-search="${escapeHtml(search)}" data-name="${escapeHtml(names)}" data-keywords="${escapeHtml(keywords)}" data-players="${players.join(' ')}" data-genres="${escapeHtml(genres.join('|'))}" data-variants="${escapeHtml(variants.join('|'))}" data-minutes="${minutes ? minutes.join(' ') : ''}" data-time-level="${levelOf.get(game) ?? ''}" data-time-rank="${timeRankOf.get(game) ?? ''}" data-time-value="${timeValueOf.has(game) ? Math.round(timeValueOf.get(game)) : ''}" data-weight-level="${weightLevelOf.get(game) ?? ''}" data-weight-rank="${weightRankOf.get(game) ?? ''}" data-weight="${weight ?? ''}" data-added="${added[game] ?? ''}"><a href="${game}/" style="--color: ${escapeHtml(color)}">
+    const keywords = searchKeywords({ genres, subs, players, minutes, weight, online });
+    // 札の名前の下の、人数と時間の目安（幅が足りなければ、人数と時間の間で折る）
+    const meta = [playersText(players), minutesText(minutes)].filter(Boolean);
+    const metaHtml = meta.map((part, i) => `<span>${escapeHtml(part)}${i < meta.length - 1 ? '・' : ''}</span>`).join('');
+    return `            <li data-game="${escapeHtml(game)}" data-search="${escapeHtml(search)}" data-name="${escapeHtml(names)}" data-keywords="${escapeHtml(keywords)}" data-players="${players.join(' ')}" data-genres="${escapeHtml(genres.join('|'))}"${subs.length > 0 ? ` data-subs="${escapeHtml(subs.join('|'))}"` : ''}${online ? ' data-online="1"' : ''} data-variants="${escapeHtml(variants.join('|'))}" data-minutes="${minutes ? minutes.join(' ') : ''}" data-time-level="${levelOf.get(game) ?? ''}" data-time-rank="${timeRankOf.get(game) ?? ''}" data-time-value="${timeValueOf.has(game) ? Math.round(timeValueOf.get(game)) : ''}" data-weight-level="${weightLevelOf.get(game) ?? ''}" data-weight-rank="${weightRankOf.get(game) ?? ''}" data-weight="${weight ?? ''}" data-added="${added[game] ?? ''}"><a href="${game}/" style="--color: ${escapeHtml(color)}">
                 ${icon ? `<img src="${escapeHtml(icon)}" alt="" width="72" height="72" loading="lazy">` : ''}
                 <span class="name">${escapeHtml(name)}</span>
+                <span class="meta">${metaHtml}</span>
                 <span class="mine" hidden></span>
                 <span class="hit" hidden></span>
             </a><button type="button" class="fav" data-fav="${escapeHtml(game)}" aria-pressed="false" aria-label="${escapeHtml(name)} をお気に入りにする" hidden>☆</button></li>`;
 }).join('\n');
+
+// 説明の文は HTML に入れず、別のファイルにする（画面側は textContent で入れる）
+writeFileSync(join(site, PORTAL_DIR, 'descriptions.json'), JSON.stringify(Object.fromEntries(entries.map(({ game, description }) => [game, description]))) + '\n');
 
 // 「記録の引っ越し」（scripts/portal/backup.js）が、このサイトの保存を見分けるための、保存の名前の頭。ゲームの名前と、各ゲームの JS にある頭
 const sources = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -160,6 +171,8 @@ const filters = [
     rangeGroup('label-time', 'time', '遊ぶ時間', 0, Math.max(0, timeTotal - 1), ['短い', '長い'], timeLevelList),
     rangeGroup('label-weight', 'weight', '難しさ', 0, Math.max(0, weightTotal - 1), ['かんたん', 'むずかしい'], weightLevelList),
     group('label-genre', 'ジャンル<small>（2回押すと除外）</small>', [chip('genre', '', 'すべて'), ...usedGenres.map((g) => chip('genre', g, g))]),
+    // ジャンルの下の分類（親のジャンルを選んだときだけ page.js が出す）
+    group('label-sub', '細かい分類', SUBGENRE_GROUPS.flatMap(({ subs }) => subs.map((s) => chip('sub', s, s).replace('<button ', '<button hidden ')))).replace('<div class="group"', '<div class="group" id="sub-group" hidden'),
     // 並べる順は条件ではない（本数や「解除」には数えない）
     group('label-sort', '並び', [chip('sort', '', '標準'), chip('sort', 'time', '短い順'), chip('sort', 'weight', 'かんたん順'), chip('sort', 'new', '新着順')])
 ].join('\n');
@@ -276,6 +289,26 @@ ${modulePreloads(['page.js', 'stats.js', 'settings.js', 'rooms.js'])}
         /* カードの右上の ☆（押すとお気に入り）。カードの角に重ね、押せる広さは 36px 取る */
         .fav { position: absolute; top: 6px; right: 4px; width: 36px; height: 36px; padding: 0; border: none; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 1.2rem; line-height: 1; cursor: pointer; }
         .fav[hidden] { display: none; }
+        /* 左上の「?」（詳しい表示。info.js が足す）。見える丸は小さく、押せる広さは 40px */
+        .info { position: absolute; top: 4px; left: 0; width: 40px; height: 40px; padding: 4px; border: none; background: transparent; color: var(--muted); font: inherit; cursor: pointer; display: flex; align-items: flex-start; justify-content: flex-start; }
+        .info span { width: 22px; height: 22px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font-size: 13px; font-weight: 700; line-height: 20px; text-align: center; }
+        .info:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+        /* 札の人数と時間の目安 */
+        .meta { display: flex; flex-wrap: wrap; justify-content: center; font-size: 11px; line-height: 1.35; color: var(--muted); max-width: 100%; margin-top: -4px; }
+        .meta span { white-space: nowrap; }
+        .no-card-meta .meta { display: none; }
+        .group[hidden] { display: none; }
+        #info-dialog { width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--fg); }
+        #info-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+        .info-head { display: flex; align-items: center; gap: 10px; }
+        .info-head img { flex: none; width: 48px; height: 48px; border-radius: 11px; }
+        .info-head img[hidden] { display: none; }
+        .info-head h2 { margin: 0; font-size: 1.1rem; min-width: 0; overflow-wrap: anywhere; }
+        #info-desc { margin: 12px 0; font-size: 0.9rem; line-height: 1.6; overflow-wrap: anywhere; }
+        #info-list { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 0.85rem; }
+        #info-list dt { color: var(--muted); }
+        #info-list dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+        #info-dialog .tool { min-height: 44px; min-width: 88px; justify-content: center; font-size: 0.9rem; padding: 8px 14px; }
         .fav[aria-pressed="true"] { color: var(--star); }
         .fav:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
         #games a, .shelf-list a { height: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 8px 14px; border-radius: 14px; background: var(--card); color: inherit; text-decoration: none; border-top: 4px solid var(--color); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); transition: transform 0.12s; }
@@ -324,11 +357,11 @@ ${modulePreloads(['page.js', 'stats.js', 'settings.js', 'rooms.js'])}
         .account[hidden], #login-open[hidden], #account-user[hidden], #account-note[hidden] { display: none; }
         .tool .short { display: none; }
         .tool, #stats-dialog button, #login-dialog button { font: inherit; font-size: 0.8rem; line-height: 1.2; padding: 7px 11px; min-height: 34px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: inherit; cursor: pointer; white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center; }
-        .tool.primary, #login-dialog button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+        .tool.primary, #info-dialog .tool.primary, #login-dialog button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
         /* 設定の歯車（絵だけのボタン。スマホの縦でも押しやすい 40px） */
         .tool.icon { width: 40px; min-height: 40px; padding: 0; justify-content: center; }
         .tool.icon svg { width: 22px; height: 22px; fill: currentColor; fill-rule: evenodd; }
-        .tool:focus-visible, #login-dialog button:focus-visible, #settings-dialog button:focus-visible, #settings-dialog input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+        .tool:focus-visible, #info-dialog .tool:focus-visible, #login-dialog button:focus-visible, #settings-dialog button:focus-visible, #settings-dialog input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         #account-name { max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8rem; color: var(--muted); }
         #account-note { margin: 4px 0 0; font-size: 0.8rem; color: var(--muted); }
         #login-dialog { width: min(360px, calc(100vw - 32px)); padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--fg); }
@@ -517,6 +550,10 @@ ${modulePreloads(['page.js', 'stats.js', 'settings.js', 'rooms.js'])}
             <label class="settings-row"><input type="checkbox" data-shelf="similar">最近のゲームに似たゲーム</label>
         </fieldset>
         <fieldset class="settings-section">
+            <legend>一覧の札</legend>
+            <label class="settings-row"><input type="checkbox" data-card-info>人数と時間の目安を出す</label>
+        </fieldset>
+        <fieldset class="settings-section">
             <legend>一覧の絞り込み</legend>
             <label class="settings-row"><input type="checkbox" data-remember-filters>絞り込みと並び替えを覚える</label>
             <p class="settings-note">オンにすると、一覧を開き直したとき、前回の絞り込み・並び替え（検索の文字は除く）のまま表示します。URL に条件があるときは、URL を優先します</p>
@@ -556,6 +593,15 @@ ${modulePreloads(['page.js', 'stats.js', 'settings.js', 'rooms.js'])}
             </div>
             <div class="settings-account"><button type="button" id="backup-reload" class="tool primary" hidden>画面を読み直す</button></div>
         </section>
+    </dialog>
+    <dialog id="info-dialog" aria-labelledby="info-title" aria-describedby="info-desc">
+        <div class="info-head"><img id="info-icon" alt="" width="48" height="48" hidden><h2 id="info-title"></h2></div>
+        <p id="info-desc" aria-live="polite"></p>
+        <dl id="info-list"></dl>
+        <div class="dialog-actions">
+            <button type="button" id="info-close" class="tool">閉じる</button>
+            <a id="info-play" class="tool primary">遊ぶ</a>
+        </div>
     </dialog>
     <dialog id="stats-dialog" aria-labelledby="stats-title">
         <div class="stats-head">

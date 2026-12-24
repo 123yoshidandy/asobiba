@@ -1,6 +1,6 @@
 // 入口のページの設定（画面を持たない部分）。ブラウザと node のテストの両方で読む
 // 保存はすべて localStorage。ログインしていなくても使える。使えない環境（プライベートモードなど）でも、投げずに既定のまま動く
-//   asobiba.settings     { version: 1, shelves: { resume, recent, frequent, similar }, rememberFilters, roomSound, roomNotify }（JSON）。横並びの欄を出すか、絞り込み・並び替えの最終状態を覚えるか、部屋ができたら音・通知で知らせるか
+//   asobiba.settings     { version: 1, shelves: { resume, recent, frequent, similar }, rememberFilters, roomSound, roomNotify, cardInfo }（JSON）。横並びの欄を出すか、絞り込み・並び替えの最終状態を覚えるか、部屋ができたら音・通知で知らせるか、札に人数と時間を出すか
 //   asobiba.default-sound  'on' | 'off'。サウンドの初期値。各ゲームの音のエンジン（packages/sound の engine.js）が、
 //                          そのゲームの保存（storageKey）がまだないときだけ読む。同じ origin の localStorage なので、ゲーム側の変更は要らない
 //                          （キーの名前は engine.js の DEFAULT_KEY と同じにする）
@@ -36,7 +36,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
     effectsVolume: 'medium',
     rememberFilters: true,
     roomSound: false,
-    roomNotify: false
+    roomNotify: false,
+    cardInfo: true
 });
 
 // 読んだ値を、使える形にそろえる（知らない値・壊れた値は既定に戻す）
@@ -49,7 +50,8 @@ export const normalizeSettings = (value) => {
         effectsVolume: volumeOr(value?.effectsVolume),
         rememberFilters: typeof value?.rememberFilters === 'boolean' ? value.rememberFilters : DEFAULT_SETTINGS.rememberFilters,
         roomSound: value?.roomSound === true,
-        roomNotify: value?.roomNotify === true
+        roomNotify: value?.roomNotify === true,
+        cardInfo: typeof value?.cardInfo === 'boolean' ? value.cardInfo : DEFAULT_SETTINGS.cardInfo
     };
 };
 
@@ -64,12 +66,14 @@ export function createSettings({ storage } = {}) {
         let effectsVolume = null;
         let roomSound = null;
         let roomNotify = null;
+        let cardInfo = null;
         try {
             const saved = JSON.parse(storage?.getItem(SETTINGS_KEY) ?? 'null');
             shelves = saved?.shelves ?? null;
             rememberFilters = saved?.rememberFilters ?? null;
             roomSound = saved?.roomSound ?? null;
             roomNotify = saved?.roomNotify ?? null;
+            cardInfo = saved?.cardInfo ?? null;
         } catch {
             // 壊れていれば既定
         }
@@ -80,7 +84,7 @@ export function createSettings({ storage } = {}) {
         } catch {
             // 読めなければ既定
         }
-        return normalizeSettings({ shelves, soundDefault, bgmVolume, effectsVolume, rememberFilters, roomSound, roomNotify });
+        return normalizeSettings({ shelves, soundDefault, bgmVolume, effectsVolume, rememberFilters, roomSound, roomNotify, cardInfo });
     };
     return {
         get,
@@ -93,10 +97,11 @@ export function createSettings({ storage } = {}) {
                 effectsVolume: patch.effectsVolume ?? get().effectsVolume,
                 rememberFilters: patch.rememberFilters ?? get().rememberFilters,
                 roomSound: patch.roomSound ?? get().roomSound,
-                roomNotify: patch.roomNotify ?? get().roomNotify
+                roomNotify: patch.roomNotify ?? get().roomNotify,
+                cardInfo: patch.cardInfo ?? get().cardInfo
             });
             try {
-                storage?.setItem(SETTINGS_KEY, JSON.stringify({ version: SETTINGS_VERSION, shelves: next.shelves, rememberFilters: next.rememberFilters, roomSound: next.roomSound, roomNotify: next.roomNotify }));
+                storage?.setItem(SETTINGS_KEY, JSON.stringify({ version: SETTINGS_VERSION, shelves: next.shelves, rememberFilters: next.rememberFilters, roomSound: next.roomSound, roomNotify: next.roomNotify, cardInfo: next.cardInfo }));
                 storage?.setItem(SOUND_DEFAULT_KEY, next.soundDefault);
                 storage?.setItem(BGM_VOLUME_KEY, next.bgmVolume);
                 storage?.setItem(EFFECTS_VOLUME_KEY, next.effectsVolume);

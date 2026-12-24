@@ -28,6 +28,24 @@ export const GENRES = [
 // 自動で付くジャンル（portal.genres には書かない）。「ボードゲーム以外」は、ジャンル「ボードゲーム」を持たないゲームに付く
 export const NON_BOARD_GENRE = 'ボードゲーム以外';
 
+// ジャンルの下の分類（名前は filter.js の SUBGENRE_GROUPS と同じ）。package.json の portal の欄やゲームの名前からは決められないので、ここに一覧で持つ。
+// どれにも入らないゲームがあってもよい
+const SUBGENRE_LISTS = {
+    'トリックを取る': 'belote bezique briscola euchre gonin-kan hearts mini-bridge napoleon oh-hell pinochle piquet sixty-six skat spades the-crew whist',
+    '出し切る': 'big-two crazy-eights daifugo dou-dizhu doubt durak fixed-hand go-boom kings-corner mau-mau old-maid page-one palace sevens speed spit spite-and-malice the-game tichu',
+    'ソリティア': 'accordion calculation clock-solitaire couple forty-thieves freecell golf-solitaire klondike monte-carlo pyramid spider tripeaks yukon',
+    '役を作る': 'bohnanza canasta coloretto cribbage gin-rummy go-fish go-stop hanaawase jaipur koi-koi mahjong rummy sea-salt-paper seven-bridge sushi-go yaniv',
+    '賭ける・はったり': 'animal-derby baccarat blackjack cockroach-poker coup draw-poker indian-poker oicho-kabu seven-card-stud skull texas-holdem three-card-poker video-poker',
+    '数字': 'binary-grid calcudoku dot-numbers fillomino futoshiki kakurasu kakuro killer-sudoku letter-sums skyscrapers sudoku suguru',
+    '線と道': 'country-road hashi knight-walk masyu number-trail numberlink one-stroke simple-loop slant slitherlink water-pipes yajilin',
+    '塗る・分ける': 'aquarium bimaru creek double-choco galaxies heyawake hitori kurodoko lightup lits magnet-poles mochikoro nonogram norinori nurikabe shikaku star-battle statue-park tapa tatamibari tents white-corners yin-yang',
+    '動かす': 'big-block-escape car-escape game-2048 peg-solitaire rail-switch ricochet-robots sliding-puzzle sokoban tower-of-hanoi water-sort',
+    '言葉': 'pokemon-ierukana word-cross wordle',
+    '消す・落ちもの': 'block-fill bubble-shot chain-drop falling-blocks fruit-merge mahjong-solitaire match-three number-pairs panel-de-pon shisen-sho triple-tile wagashi-match'
+};
+export const SUBGENRE_GAMES = Object.fromEntries(Object.entries(SUBGENRE_LISTS).map(([name, games]) => [name, games.split(' ')]));
+export const subgenresOf = (game) => Object.keys(SUBGENRE_GAMES).filter((name) => SUBGENRE_GAMES[name].includes(game));
+
 // netplay/ は netplay-kit の写しなので、人数の定数を探さない
 const SKIP_DIRS = new Set(['node_modules', 'netplay']);
 

@@ -12,6 +12,7 @@ const settings = sharedSettings();
 
 const shelfInputs = SHELVES.map(({ id }) => ({ id, input: document.querySelector(`input[data-shelf="${id}"]`) }));
 const rememberInput = document.querySelector('input[data-remember-filters]');
+const cardInfoInput = document.querySelector('input[data-card-info]');
 const soundInputs = [...document.querySelectorAll('input[name="sound-default"]')];
 
 // BGM と効果音の大きさ：サウンドの初期値のすぐ下に足す（小・中・大を1行に並べる）
@@ -90,12 +91,14 @@ const renderSettings = () => {
     for (const input of soundInputs) input.checked = input.value === value.soundDefault;
     for (const input of volumeInputs) input.checked = input.value === value[input.name];
     if (rememberInput) rememberInput.checked = value.rememberFilters;
+    if (cardInfoInput) cardInfoInput.checked = value.cardInfo;
 };
 
 for (const { id, input } of shelfInputs) {
     input.addEventListener('change', () => settings.set({ shelves: { [id]: input.checked } }));
 }
 rememberInput?.addEventListener('change', () => settings.set({ rememberFilters: rememberInput.checked }));
+cardInfoInput?.addEventListener('change', () => settings.set({ cardInfo: cardInfoInput.checked }));
 for (const input of soundInputs) {
     input.addEventListener('change', () => { if (input.checked) settings.set({ soundDefault: input.value }); });
 }
