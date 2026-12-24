@@ -36,5 +36,8 @@
       "online": "1人で曲に合わせる遊びで、対戦相手がいない",
       "game-definition": "オンライン対戦を持たない"
     }
+  },
+  "layoutCheck": {
+    "ownBgm": true
   }
 }
