@@ -6,10 +6,12 @@
  * - ふつう（normal）：基本戦略の簡易版。ダブルは 11 だけ、スプリットは A と 8 だけ。ソフトは 18 からスタンド。ベットは 50 で一定
  * - つよい（strong）：基本戦略表（ハード・ソフト・ペア。ダブルもスプリットも）どおりに選ぶ（ヒントにも使う）。ベットは 50 で一定
  * - 親の札が表向きのときは、ディーラーの2枚の合計から決める（つよい・ヒントは期待値を計算、ふつうは簡単な決まり）
+ * - 親が2人のとき：つよい・ヒントは、2人の親の最後の合計の出やすさを、賭けの重みで混ぜて期待値を計算する。
+ *   ふつうは、強く見えるほうの親に合わせて簡易版で選ぶ
  *   基本戦略は、見せ札と自分の手から、長い目で見て損の少ない手を決めた表。ベットの額を変えても有利にはならないので、額は一定
  */
 
-import { cardValue, handValue, MAX_BET } from './game.js';
+import { cardValue, handValue, isNatural, MIN_BET, MAX_BET } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
@@ -188,6 +190,86 @@ export function simpleExposedStrategy({ cards, dealer, canDouble = false, canSpl
 
 const EXPOSED_STRATEGIES = { basic: exposedStrategy, simple: simpleExposedStrategy, dealer: dealerStrategy };
 
+// ---- 親が2人 ----
+// 伏せ札があるとき：見せ札 up から始まる、親の最後の合計の出やすさ（ブラックジャックは、のぞいたあとなので除く）
+function holeEnd(up, soft17) {
+    return cached(`u${up},${soft17}`, () => {
+        const holes = DRAWS.filter(([v]) => up + v !== 21);
+        const sum = holes.reduce((s, [, p]) => s + p, 0);
+        const result = new Map();
+        for (const [v, p] of holes) {
+            for (const [end, q] of dealerEnd(...addValue(up, up === 11, v), soft17)) result.set(end, (result.get(end) ?? 0) + (p / sum) * q);
+        }
+        return result;
+    });
+}
+
+const isOpenDealer = (cards) => !(cards.every(Boolean) && isNatural({ cards }));
+
+// dealers：[{ cards（見えない札は null）, bet }]。期待値がいちばん高い手
+export function twoDealerStrategy({ cards, dealers, canDouble = false, canSplit = false, soft17 = 'stand', exposed = false }) {
+    const mix = new Map();
+    let weight = 0;
+    for (const dealer of dealers) {
+        if (!isOpenDealer(dealer.cards) || !(dealer.bet > 0)) continue; // ブラックジャックの親は、どの手でも同じ
+        const known = dealer.cards.every(Boolean) && handValue(dealer.cards);
+        const ends = known ? dealerEnd(known.total, known.soft, soft17) : holeEnd(cardValue(dealer.cards[0]), soft17);
+        for (const [end, p] of ends) mix.set(end, (mix.get(end) ?? 0) + dealer.bet * p);
+        weight += dealer.bet;
+    }
+    const tie = exposed ? -1 : 0;
+    const stand = (total) => {
+        if (total > 21) return -1;
+        let value = 0;
+        for (const [end, p] of mix) value += (end > 21 || total > end ? 1 : total < end ? -1 : tie) * p;
+        return value / (weight || 1);
+    };
+    const hits = new Map();
+    const hit = (total, soft) => {
+        const key = total * 2 + (soft ? 1 : 0);
+        if (!hits.has(key)) {
+            hits.set(key, DRAWS.reduce((sum, [v, p]) => {
+                const [t, s] = addValue(total, soft, v);
+                if (t > 21) return sum - p;
+                return sum + p * (t === 21 ? stand(t) : Math.max(stand(t), hit(t, s)));
+            }, 0));
+        }
+        return hits.get(key);
+    };
+    const double = (total, soft) => 2 * DRAWS.reduce((sum, [v, p]) => sum + p * stand(addValue(total, soft, v)[0]), 0);
+    const split = (v) => 2 * DRAWS.reduce((sum, [w, p]) => {
+        const [t, s] = addValue(v, v === 11, w);
+        if (v === 11 || t === 21) return sum + p * stand(t);
+        const canDbl = !exposed || (!s && t >= 9 && t <= 11);
+        return sum + p * Math.max(stand(t), hit(t, s), canDbl ? double(t, s) : -Infinity);
+    }, 0);
+    const { total, soft } = handValue(cards);
+    const values = [['stand', stand(total)], ['hit', hit(total, soft)]];
+    if (canDouble) values.push(['double', double(total, soft)]);
+    if (canSplit) values.push(['split', split(cardValue(cards[0]))]);
+    return values.reduce((best, item) => (item[1] > best[1] ? item : best))[0];
+}
+
+// ふつう・やさしいは、強く見えるほうの親に合わせる
+function harderDealer(dealers, exposed) {
+    const open = dealers.filter(d => isOpenDealer(d.cards));
+    const rank = (d) => {
+        if (!exposed) return upValue(d.cards[0]);
+        const { total } = handValue(d.cards);
+        return total >= 17 ? total + 20 : total >= 12 ? 0 : total; // 12〜16 は、超えやすいので弱い
+    };
+    return (open.length ? open : dealers).reduce((best, d) => (rank(d) > rank(best) ? d : best)).cards;
+}
+
+function twoDealerAction(view, strategy, hand) {
+    const { legal, rules } = view;
+    const dealers = [{ cards: view.dealer.cards, bet: hand.bet }, { cards: view.dealer2.cards, bet: hand.bet2 }];
+    const input = { cards: hand.cards, canDouble: legal.double, canSplit: legal.split, soft17: rules.soft17, exposed: !!rules.exposed };
+    if (strategy === 'basic') return twoDealerStrategy({ ...input, dealers });
+    const dealer = harderDealer(dealers, rules.exposed);
+    return (rules.exposed ? EXPOSED_STRATEGIES : STRATEGIES)[strategy]({ ...input, up: dealer[0], dealer });
+}
+
 // ---- ビューから決める ----
 
 // ベットの額（legal.bet の範囲に収める）
@@ -197,6 +279,14 @@ function chooseBet(profile, me, range, random) {
     else if (profile.bets) amount = profile.bets[Math.floor(random() * profile.bets.length)];
     else amount = CPU_BET;
     return Math.max(range.min, Math.min(range.max, amount));
+}
+
+// 親2の額（親1の額 first を引いた手持ちに収める）
+const secondBet = (amount, range, chips, first) => Math.max(range.min2, Math.min(amount, MAX_BET, chips - first));
+
+function betCommand(range, chips, first, second) {
+    const amount = Math.max(range.min, Math.min(range.max, first));
+    return range.two ? { type: 'bet', amount, amount2: secondBet(second, range, chips, amount) } : { type: 'bet', amount };
 }
 
 function randomAction(legal, random) {
@@ -210,6 +300,7 @@ function playCommand(view, strategy, random) {
     const me = view.players[view.you];
     const hand = me.hands.find(h => !h.done);
     if (!hand) return null;
+    if (view.rules.dealers === 2) return { type: random ? randomAction(legal, random) : twoDealerAction(view, strategy, hand) };
     const action = random
         ? randomAction(legal, random)
         : (view.rules.exposed ? EXPOSED_STRATEGIES : STRATEGIES)[strategy]({ cards: hand.cards, up: view.dealer.cards[0], dealer: view.dealer.cards, canDouble: legal.double, canSplit: legal.split, soft17: view.rules.soft17 });
@@ -220,7 +311,10 @@ export function decide(view, random, profile = PROFILES.normal) {
     const { legal } = view;
     if (view.you === null || view.phase === 'end') return null;
     const me = view.players[view.you];
-    if (legal.bet) return { type: 'bet', amount: chooseBet(profile, me, legal.bet, random) };
+    if (legal.bet) {
+        const first = chooseBet(profile, me, legal.bet, random);
+        return betCommand(legal.bet, me.chips, first, legal.bet.two ? chooseBet(profile, me, legal.bet, random) : 0);
+    }
     if (legal.next) return { type: 'next' };
     if (legal.hit) return playCommand(view, profile.strategy, profile.random ? random : null);
     return null;
@@ -242,7 +336,7 @@ export function runCpuStep(game, seat, profile, t) {
     }
     if (command && game.applyCommand(seat, command, t)) return true;
     const legal = game.legalFor(seat);
-    if (legal.bet) return game.applyCommand(seat, { type: 'bet', amount: legal.bet.min }, t);
+    if (legal.bet) return game.applyCommand(seat, betCommand(legal.bet, game.players[seat].chips, legal.bet.min, legal.bet.min2), t);
     if (legal.next) return game.applyCommand(seat, { type: 'next' }, t);
     return game.applyCommand(seat, { type: 'stand' }, t);
 }
@@ -260,7 +354,12 @@ export function suggestFromView(view) {
     if (view.you === null || view.phase === 'end') return null;
     const { legal } = view;
     const me = view.players[view.you];
-    if (legal.bet) return { type: 'bet', amount: hintBet(legal.bet, me.chips) };
+    if (legal.bet) {
+        const guess = hintBet(legal.bet, me.chips);
+        if (!legal.bet.two) return { type: 'bet', amount: guess };
+        const half = Math.max(MIN_BET, Math.round(guess / 20) * 10); // 2人の親に分ける
+        return betCommand(legal.bet, me.chips, half, half);
+    }
     if (legal.next) return { type: 'next' };
     if (legal.hit) return playCommand(view, 'basic', null);
     return null;

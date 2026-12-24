@@ -6,7 +6,7 @@
  * 画面は上から、ディーラー・ほかの席・自分の席（札とベット）・ボタン。全員が同時に進める
  */
 
-import { handValue, cardValue, OUTCOME_TEXT, BET_STEPS, MIN_BET, START_CHIPS, DECK_COUNTS, ROUND_COUNTS, betRange } from './game.js';
+import { handValue, cardValue, isNatural, handNet, OUTCOME_TEXT, BET_STEPS, MIN_BET, MAX_BET, START_CHIPS, DECK_COUNTS, ROUND_COUNTS, betRange, betRange2 } from './game.js';
 import { LEVELS, normalizeLevel, suggestFromView } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -28,6 +28,9 @@ const DECKS = Object.fromEntries(DECK_COUNTS.map(n => [n, `${n}`]));
 const ROUNDS = Object.fromEntries(ROUND_COUNTS.map(n => [n, `${n}回`]));
 const SOFT17 = { stand: 'スタンド', hit: 'ヒット' };
 const EXPOSED = { off: '1枚伏せる', on: '2枚見せる' };
+const DEALERS = { 1: '1人', 2: '2人' };
+// ほかの席の狭い欄に出す、短い勝敗
+const SHORT_OUTCOME = { blackjack: 'BJ', win: '勝ち', push: '引分', lose: '負け', bust: 'バスト' };
 // 再生の間（ミリ秒）
 const STEP_MS = { shuffle: 600, round: 350, bet: 220, deal: 380, hit: 460, dealerHit: 700, split: 600, stand: 240, bust: 420, reveal: 800, settle: 1300, timeup: 500, final: 2800 };
 const ACTION_LABELS = { hit: 'ヒット', stand: 'スタンド', double: 'ダブル', split: 'スプリット', next: '次のラウンド', bet: 'ベット' };
@@ -37,7 +40,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '±0');
 
 function loadSettings(key = SETTINGS_KEY) {
-    const fallback = { count: 3, level: 'normal', decks: 6, rounds: 20, soft17: 'stand', exposed: 'off' };
+    const fallback = { count: 3, level: 'normal', decks: 6, rounds: 20, soft17: 'stand', exposed: 'off', dealers: 1 };
     try {
         const saved = loadJson(key, {});
         return {
@@ -46,7 +49,8 @@ function loadSettings(key = SETTINGS_KEY) {
             decks: DECK_COUNTS.includes(saved.decks) ? saved.decks : fallback.decks,
             rounds: ROUND_COUNTS.includes(saved.rounds) ? saved.rounds : fallback.rounds,
             soft17: saved.soft17 === 'hit' ? 'hit' : 'stand',
-            exposed: saved.exposed === 'on' ? 'on' : 'off'
+            exposed: saved.exposed === 'on' ? 'on' : 'off',
+            dealers: saved.dealers === 2 ? 2 : 1
         };
     } catch {
         return fallback;
@@ -70,6 +74,7 @@ function totalLabel(cards) {
 // 札の位置の一覧（新しく置かれた札を見つけるため）
 function positionsOf(state) {
     const list = state.dealer.cards.map((card, i) => ({ pos: `d-${i}`, card }));
+    state.dealer2?.cards.forEach((card, i) => list.push({ pos: `e-${i}`, card }));
     state.players.forEach(p => p.hands.forEach((hand, h) => hand.cards.forEach((card, i) => list.push({ pos: `p${p.id}-${h}-${i}`, card }))));
     return list;
 }
@@ -85,6 +90,9 @@ export default class UI {
         this.lastSeq = 0;
         this.betDraft = 50;     // ベットの入力中の額
         this.lastBet = 0;
+        this.betDraft2 = 50;    // 親が2人のときの、親2への額
+        this.lastBet2 = 0;
+        this.betTarget = 0;     // チップを足す親（0：親1、1：親2）
         this.hint = null;
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
@@ -99,7 +107,8 @@ export default class UI {
                 { key: 'decks', label: 'デッキ数', options: options(DECKS) },
                 { key: 'rounds', label: '回数', options: options(ROUNDS) },
                 { key: 'soft17', label: 'ソフト17', options: options(SOFT17) },
-                { key: 'exposed', label: '親の札', options: options(EXPOSED) }
+                { key: 'exposed', label: '親の札', options: options(EXPOSED) },
+                { key: 'dealers', label: '親の人数', options: options(DEALERS) }
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onUpdate(),
@@ -160,6 +169,8 @@ export default class UI {
         this.lastSettle = null;
         this.couldAct = false;
         this.lastBet = 0;
+        this.lastBet2 = 0;
+        this.betTarget = 0;
         this.view = this.controller.getView();
         this.lastSeq = this.view.events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は再生しない
         this.display = this.fromView(this.view);
@@ -179,9 +190,9 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { count, level, decks, rounds, soft17, exposed } = this.settings;
+        const { count, level, decks, rounds, soft17, exposed, dealers } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: { decks, rounds, soft17, ...(exposed === 'on' && { exposed: true }) }, level });
+        this.startGame({ players, options: { decks, rounds, soft17, ...(exposed === 'on' && { exposed: true }), ...(dealers === 2 && { dealers: 2 }) }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -220,6 +231,7 @@ export default class UI {
         choose('#rounds', 'rounds', Number);
         choose('#soft17', 'soft17', value => (value === 'hit' ? 'hit' : 'stand'));
         choose('#exposed', 'exposed', value => (value === 'on' ? 'on' : 'off'));
+        choose('#dealers', 'dealers', Number);
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
@@ -253,6 +265,12 @@ export default class UI {
 
         $('#hint').addEventListener('click', () => this.showHint());
         $('#hand').addEventListener('click', (event) => {
+            const target = event.target.closest('button[data-target]');
+            if (target) {
+                this.betTarget = Number(target.dataset.target);
+                this.renderHand();
+                return;
+            }
             const chip = event.target.closest('button[data-chip]');
             if (chip && !chip.disabled) this.addBet(Number(chip.dataset.chip));
         });
@@ -279,6 +297,7 @@ export default class UI {
         segment('#rounds', ROUNDS, this.settings.rounds);
         segment('#soft17', SOFT17, this.settings.soft17);
         segment('#exposed', EXPOSED, this.settings.exposed);
+        segment('#dealers', DEALERS, this.settings.dealers);
         // 自分だけの卓には CPU がいない
         $('#row-level').hidden = this.settings.count === 1;
     }
@@ -302,14 +321,37 @@ export default class UI {
     resetBetDraft() {
         const me = this.view?.you === null ? null : this.view?.players[this.view.you];
         if (!me) return;
+        if (this.view.rules.dealers === 2) {
+            const { min, max, min2 } = betRange2(me.chips);
+            this.betDraft = Math.max(min, Math.min(max, this.lastBet || 50));
+            this.betDraft2 = Math.max(min2, Math.min(MAX_BET, me.chips - this.betDraft, this.lastBet2 || 50));
+            return;
+        }
         const range = betRange(me.chips);
         this.betDraft = Math.max(range.min, Math.min(range.max, this.lastBet || 50));
     }
 
+    // いま入力している賭け（範囲に収める）。親が1人のときは amount2 がない
+    betValues(range) {
+        const amount = Math.max(range.min, Math.min(range.max, this.betDraft));
+        if (!range.two) return { amount };
+        const chips = this.view.players[this.view.you].chips;
+        return { amount, amount2: Math.max(range.min2, Math.min(MAX_BET, chips - amount, this.betDraft2)) };
+    }
+
+    // いま足せる上限（親が2人のときは、もう片方の賭けを引いた手持ちまで）
+    betCap(range, target) {
+        if (!range.two) return range.max;
+        const { amount, amount2 } = this.betValues(range);
+        const chips = this.view.players[this.view.you].chips;
+        return Math.min(MAX_BET, chips - (target === 0 ? amount2 : amount));
+    }
+
     addBet(step) {
         if (!this.canAct() || !this.view.legal.bet) return;
-        const { max } = this.view.legal.bet;
-        this.betDraft = Math.min(max, (this.betDraft || 0) + step);
+        const range = this.view.legal.bet;
+        const key = range.two && this.betTarget === 1 ? 'betDraft2' : 'betDraft';
+        this[key] = Math.min(this.betCap(range, this.betTarget), (this[key] || 0) + step);
         music.play('select');
         this.renderHand();
         this.renderActions();
@@ -319,12 +361,14 @@ export default class UI {
         const { legal } = this.view;
         if (type === 'bet') {
             if (!legal.bet) return;
-            const amount = Math.max(legal.bet.min, Math.min(legal.bet.max, this.betDraft));
-            this.lastBet = amount;
-            return this.controller?.send({ type: 'bet', amount });
+            const values = this.betValues(legal.bet);
+            this.lastBet = values.amount;
+            if (legal.bet.two) this.lastBet2 = values.amount2;
+            return this.controller?.send({ type: 'bet', ...values });
         }
         if (type === 'clear') {
             this.betDraft = legal.bet?.min ?? MIN_BET;
+            this.betDraft2 = legal.bet?.min2 ?? MIN_BET;
             music.play('cancel');
             this.renderHand();
             return this.renderActions();
@@ -432,7 +476,7 @@ export default class UI {
         case 'reveal':
             this.display = this.withState(event);
             this.render();
-            if (event.blackjack) this.toast('ディーラーはブラックジャックです');
+            if (event.blackjack) this.toast(`${event.dealer === undefined ? 'ディーラー' : `親${event.dealer + 1}`}はブラックジャックです`);
             return STEP_MS.reveal;
         case 'settle':
             this.display = this.withState(event);
@@ -471,8 +515,10 @@ export default class UI {
     }
 
     settleText(me) {
-        const total = me.hands.reduce((sum, h) => sum + h.net, 0);
-        const names = me.hands.map(h => OUTCOME_TEXT[h.outcome]).join('・');
+        const total = me.hands.reduce((sum, h) => sum + handNet(h), 0);
+        const names = me.hands.map(h => (h.outcome2 === undefined
+            ? OUTCOME_TEXT[h.outcome]
+            : [h.outcome, h.outcome2].map((o, i) => (o ? `親${i + 1}${OUTCOME_TEXT[o]}` : '')).filter(Boolean).join(' '))).join('・');
         return `${names}（${signed(total)}）`;
     }
 
@@ -491,7 +537,7 @@ export default class UI {
         case 'settle': {
             const me = you === null ? null : event.state.players[you];
             if (!me || me.hands.length === 0) return undefined;
-            const net = me.hands.reduce((sum, h) => sum + h.net, 0);
+            const net = me.hands.reduce((sum, h) => sum + handNet(h), 0);
             return music.play(net > 0 ? 'gain' : net < 0 ? 'pay' : 'cancel');
         }
         case 'end': {
@@ -512,7 +558,8 @@ export default class UI {
         music.play('select');
         this.hint = { at: this.view.moves, command };
         if (command.type === 'bet') this.betDraft = command.amount;
-        this.toast(command.type === 'bet' ? `基本戦略では、ベットは手持ちの5%ほど（${command.amount}）` : `基本戦略ではこの手：${ACTION_LABELS[command.type]}`);
+        if (command.type === 'bet' && command.amount2 !== undefined) this.betDraft2 = command.amount2;
+        this.toast(command.type === 'bet' ? `基本戦略では、ベットは手持ちの5%ほど（${command.amount2 === undefined ? command.amount : `親1に ${command.amount}・親2に ${command.amount2}`}）` : `基本戦略ではこの手：${ACTION_LABELS[command.type]}`);
         this.renderHand();
         this.renderActions();
     }
@@ -570,27 +617,51 @@ export default class UI {
             : backHtml('', `data-pos="${prefix}-${i}"`))).join('');
     }
 
-    outcomeHtml(hand) {
-        return hand.outcome ? `<span class="outcome ${hand.outcome}">${OUTCOME_TEXT[hand.outcome]} ${signed(hand.net)}</span>` : '';
+    // mine：自分の席は1行ずつ長い書き方、ほかの席は短い書き方。short は親が2人のときの呼び方
+    outcomeHtml(hand, mine = true) {
+        const tag = (outcome, net, who) => (outcome ? `<span class="outcome ${outcome}">${who}${mine ? OUTCOME_TEXT[outcome] : SHORT_OUTCOME[outcome]} ${signed(net)}</span>` : '');
+        if (hand.outcome2 === undefined) return hand.outcome ? `<span class="outcome ${hand.outcome}">${OUTCOME_TEXT[hand.outcome]} ${signed(hand.net)}</span>` : '';
+        const both = tag(hand.outcome, hand.net, '親1 ') + tag(hand.outcome2, hand.net2, '親2 ');
+        return both ? `<span class="outcomes">${both}</span>` : '';
+    }
+
+    dealerTotalHtml(dealer) {
+        if (dealer.hidden || dealer.cards.length === 0) return '';
+        const { total } = handValue(dealer.cards.filter(Boolean));
+        const bj = dealer.cards.length === 2 && total === 21;
+        return `<b class="h-total ${total > 21 ? 'bust' : ''}">${bj ? 'ブラックジャック' : totalLabel(dealer.cards)}${total > 21 ? '・バスト' : ''}</b>`;
     }
 
     renderDealer() {
         const d = this.display;
-        const cards = d.dealer.cards;
-        const bj = !d.dealer.hidden && cards.length === 2 && handValue(cards).total === 21;
-        const total = d.dealer.hidden ? '' : `<b class="h-total ${handValue(cards.filter(Boolean)).total > 21 ? 'bust' : ''}">${bj ? 'ブラックジャック' : totalLabel(cards)}${handValue(cards.filter(Boolean)).total > 21 ? '・バスト' : ''}</b>`;
-        $('#dealer').innerHTML = `<div class="d-head"><span class="d-name">ディーラー</span>${total}
-            <span id="shoe" class="shoe" role="img" aria-label="シューの残り ${d.shoeLeft}枚" title="シューの残り">${backHtml('tiny')}<b>${d.shoeLeft}</b></span></div>
-            <div class="d-cards">${cards.length ? this.cardsHtml(cards, 'd') : '<span class="d-empty">札はまだ配られていません</span>'}${this.saysHtml('dealer')}</div>`;
+        const two = d.rules.dealers === 2;
+        $('#screen-game').classList.toggle('two-dealers', two);
+        const shoe = `<span id="shoe" class="shoe" role="img" aria-label="シューの残り ${d.shoeLeft}枚" title="シューの残り">${backHtml('tiny')}<b>${d.shoeLeft}</b></span>`;
+        const cardsBox = (dealer, prefix) => (dealer.cards.length ? this.cardsHtml(dealer.cards, prefix) : '<span class="d-empty">札はまだ配られていません</span>');
+        if (two) {
+            const box = (dealer, i) => `<div class="d-box" role="group" aria-label="親${i + 1}"><div class="d-head"><span class="d-name">親${i + 1}</span>${this.dealerTotalHtml(dealer)}</div>
+                <div class="d-cards">${cardsBox(dealer, i === 0 ? 'd' : 'e')}</div></div>`;
+            $('#dealer').innerHTML = `<div class="d-head"><span class="d-name">ディーラー2人</span>${shoe}</div>
+                <div class="d-two">${box(d.dealer, 0)}${box(d.dealer2, 1)}${this.saysHtml('dealer')}</div>`;
+            return;
+        }
+        $('#dealer').innerHTML = `<div class="d-head"><span class="d-name">ディーラー</span>${this.dealerTotalHtml(d.dealer)}
+            ${shoe}</div>
+            <div class="d-cards">${cardsBox(d.dealer, 'd')}${this.saysHtml('dealer')}</div>`;
     }
 
-    handHtml(p, hand, index, current) {
+    // 手の賭け（親が2人のときは、親1・親2の順）
+    betHtml(hand) {
+        return hand.bet2 === undefined ? `${hand.bet}` : `${hand.bet}・${hand.bet2}`;
+    }
+
+    handHtml(p, hand, index, current, mine = false) {
         const total = totalLabel(hand.cards);
         const busted = hand.cards.length > 0 && handValue(hand.cards).total > 21;
         return `<div class="hand-box ${current ? 'current' : ''} ${hand.done ? 'done' : ''}">
             <div class="mini-cards">${this.cardsHtml(hand.cards, `p${p.id}-${index}`)}</div>
-            <div class="h-info"><b class="h-total ${busted ? 'bust' : ''}">${total}</b><span class="h-bet" title="ベット">${chipHtml('', 'tiny')}${hand.bet}</span>${hand.doubled ? '<span class="tag">2倍</span>' : ''}</div>
-            ${this.outcomeHtml(hand)}
+            <div class="h-info"><b class="h-total ${busted ? 'bust' : ''}">${total}</b><span class="h-bet" title="${hand.bet2 === undefined ? 'ベット' : 'ベット（親1・親2）'}">${chipHtml('', 'tiny')}${this.betHtml(hand)}</span>${hand.doubled ? '<span class="tag">2倍</span>' : ''}</div>
+            ${this.outcomeHtml(hand, mine)}
         </div>`;
     }
 
@@ -598,7 +669,7 @@ export default class UI {
         const d = this.display;
         if (p.status === 'broke') return '<span class="s-note">チップがなくなりました</span>';
         if (p.hands.length === 0) return d.phase === 'bet' ? `<span class="s-note">ベットを考え中<span class="thinking" aria-hidden="true"><i></i><i></i><i></i></span></span>` : '';
-        if (d.phase === 'bet') return `<span class="s-note">ベット <b>${p.hands[0].bet}</b></span>`;
+        if (d.phase === 'bet') return `<span class="s-note">ベット <b>${this.betHtml(p.hands[0])}</b></span>`;
         const current = d.phase === 'play' ? p.hands.findIndex(h => !h.done) : -1;
         return p.hands.map((hand, i) => this.handHtml(p, hand, i, i === current)).join('');
     }
@@ -646,12 +717,17 @@ export default class UI {
         const me = d.players[you];
         const can = this.canAct();
         if (d.phase === 'bet' && me.status === 'seated' && me.hands.length === 0) {
-            const range = this.view.legal.bet ?? betRange(me.chips);
-            const draft = Math.max(range.min, Math.min(range.max, this.betDraft));
+            const range = this.view.legal.bet ?? (d.rules.dealers === 2 ? betRange2(me.chips) : betRange(me.chips));
+            const { amount, amount2 } = this.betValues(range);
+            const draft = range.two && this.betTarget === 1 ? amount2 : amount;
+            const cap = this.betCap(range, this.betTarget);
+            const heading = range.two
+                ? `<div class="bet-amount bet-two" role="group" aria-label="チップを足す親">${[amount, amount2].map((v, i) => `<button type="button" data-target="${i}" aria-pressed="${this.betTarget === i}" class="${this.betTarget === i ? 'on' : ''}">親${i + 1}に <b>${v}</b></button>`).join('')}</div>`
+                : `<div class="bet-amount"><span>ベット</span><b>${draft}</b><small>（${range.min}〜${range.max}）</small></div>`;
             box.className = 'hand betting';
             box.innerHTML = `<div class="bet-panel">
-                <div class="bet-amount"><span>ベット</span><b>${draft}</b><small>（${range.min}〜${range.max}）</small></div>
-                <div class="chip-row">${BET_STEPS.map(v => `<button type="button" class="chip-btn" data-chip="${v}" ${can && draft + v <= range.max ? '' : 'disabled'} aria-label="${v} を足す">${chipHtml(v)}</button>`).join('')}</div>
+                ${heading}
+                <div class="chip-row">${BET_STEPS.map(v => `<button type="button" class="chip-btn" data-chip="${v}" ${can && draft + v <= cap ? '' : 'disabled'} aria-label="${v} を足す">${chipHtml(v)}</button>`).join('')}</div>
             </div>`;
             return;
         }
@@ -667,7 +743,7 @@ export default class UI {
         }
         const current = d.phase === 'play' ? me.hands.findIndex(h => !h.done) : -1;
         box.className = `hand n${me.hands.length}`;
-        box.innerHTML = me.hands.map((hand, i) => this.handHtml(me, hand, i, i === current)).join('');
+        box.innerHTML = me.hands.map((hand, i) => this.handHtml(me, hand, i, i === current, true)).join('');
     }
 
     renderActions() {
@@ -679,11 +755,15 @@ export default class UI {
         if (this.canAct()) {
             const { legal } = view;
             if (legal.bet) {
-                html = `<button class="btn secondary" data-act="clear">最小に戻す</button><button class="btn primary" data-act="bet">ベット<small>${Math.max(legal.bet.min, Math.min(legal.bet.max, this.betDraft))}</small></button>`;
+                const { amount, amount2 } = this.betValues(legal.bet);
+                html = `<button class="btn secondary" data-act="clear">最小に戻す</button><button class="btn primary" data-act="bet">ベット<small>${amount2 === undefined ? amount : `${amount}＋${amount2}`}</small></button>`;
             } else if (legal.hit) {
                 // ダブル・スプリットの形なのにチップが足りないときは、理由を添える
                 const hand = me.hands.find(h => !h.done);
-                const short = hand?.cards.length === 2 && me.chips < hand.bet;
+                // ダブル・スプリットで足りるチップ（ブラックジャックだった親の分は要らない）
+                const open = (dealer) => !(dealer.cards.every(Boolean) && isNatural({ cards: dealer.cards }));
+                const cost = hand && ((open(view.dealer) ? hand.bet : 0) + (view.dealer2 && open(view.dealer2) ? hand.bet2 : 0));
+                const short = hand?.cards.length === 2 && me.chips < cost;
                 const lacking = {
                     double: short,
                     split: short && me.hands.length === 1 && cardValue(hand.cards[0]) === cardValue(hand.cards[1])
@@ -737,7 +817,7 @@ export default class UI {
         const mine = view.ranking.find(r => r.seat === you);
         $('#result-title').textContent = !mine ? '結果' : mine.chips > START_CHIPS ? 'あなたの勝ち' : mine.chips === START_CHIPS ? '引き分け' : 'あなたの負け';
         // 最後の回の増減（再開した直後などで分からないときは出さない）
-        const lastNet = (p) => (p?.hands.length ? p.hands.reduce((sum, h) => sum + h.net, 0) : null);
+        const lastNet = (p) => (p?.hands.length ? p.hands.reduce((sum, h) => sum + handNet(h), 0) : null);
         const lastHtml = (seat) => {
             const net = lastNet(this.lastSettle?.state?.players?.[seat]);
             return Number.isFinite(net) ? `<span class="r-last">最後 ${signed(net)}</span>` : '';
