@@ -14,7 +14,7 @@
 
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
-import { analyze, analyzePop, WIN } from './engine.js';
+import { analyze, analyzePop, analyzeSides, WIN } from './engine.js';
 import { colorOf, applyDrop, winLineAt, legalColumns, canPop, popColumn, lineOf } from './rules.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
@@ -154,7 +154,51 @@ function decidePop(view, level) {
     return best;
 }
 
+// 四方からの読みの深さと、見落としの割合
+export const SIDE_LEVELS = {
+    easy: { depth: 1, noise: 60 },
+    normal: { depth: 2, noise: 0.5, slip: 0.35 },
+    strong: { depth: 3, maxDepth: 8, nodeLimit: 120000, noise: 0.5 }
+};
+
+function decideSides(view, level) {
+    const opt = SIDE_LEVELS[level];
+    const random = cpuRandom(view);
+    const color = colorOf(view.current, view.redSeat ?? 0);
+    if (!view.pushes.length) return null;
+    const pick = (list) => list[Math.floor(random() * list.length)];
+    const command = (sq) => {
+        const { side, line } = view.pushes.find(p => p.sq === sq);
+        return { type: 'push', side, line };
+    };
+    const squares = [...new Set(view.pushes.map(p => p.sq))];
+    const lineWith = (sq, c) => {
+        const next = [...view.board];
+        next[sq] = c;
+        return Boolean(winLineAt(next, sq));
+    };
+    const win = squares.find(sq => lineWith(sq, color));
+    if (win !== undefined) return command(win);
+    if (level === 'easy' && random() >= EASY_SENSIBLE) return command(pick(squares));
+    if (opt.slip && random() < opt.slip) {
+        const block = squares.filter(sq => lineWith(sq, 3 - color));
+        return command(pick(block.length ? block : squares));
+    }
+    const { scored } = analyzeSides(view.board, color, opt);
+    let best = null;
+    let bestScore = -Infinity;
+    scored.forEach(({ sq, score }) => {
+        const value = score + (Math.abs(score) > WIN / 2 ? 0 : random() * opt.noise);
+        if (value > bestScore) {
+            bestScore = value;
+            best = sq;
+        }
+    });
+    return command(best);
+}
+
 export function decide(view, level = 'normal') {
+    if (view.sides) return decideSides(view, normalizeLevel(level));
     if (view.pop) return decidePop(view, normalizeLevel(level));
     const col = chooseMove(view, level);
     return col === null ? null : { type: 'drop', col };
@@ -173,6 +217,6 @@ export function runCpuStep(game) {
     const view = createGameView(game, seat);
     const command = decide(view, game.players[seat].cpuLevel ?? 'normal');
     if (command && game.applyCommand(seat, command)) return true;
-    const fallback = view.moves[0] !== undefined ? { type: 'drop', col: view.moves[0] } : view.pops?.length ? { type: 'pop', col: view.pops[0] } : null;
+    const fallback = view.pushes?.length ? { type: 'push', side: view.pushes[0].side, line: view.pushes[0].line } : view.moves[0] !== undefined ? { type: 'drop', col: view.moves[0] } : view.pops?.length ? { type: 'pop', col: view.pops[0] } : null;
     return fallback !== null && game.applyCommand(seat, fallback);
 }

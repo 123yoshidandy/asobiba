@@ -234,6 +234,83 @@ export function analyze(board42, color, opt) {
     return { scored, depth: reached, exact: false, nodes: s.nodes };
 }
 
+// ---- 四方から ----
+
+// 差し込んで止まれる空きマス。端から見て、最初のコマの手前（コマがなければ向こうの端）
+export function reachable(b, cols, rows) {
+    const found = new Uint8Array(cols * rows);
+    const scan = (start, step, length) => {
+        let stop = -1;
+        for (let i = 0, sq = start; i < length && b[sq] === 0; i++, sq += step) stop = sq;
+        if (stop >= 0) found[stop] = 1;
+    };
+    for (let c = 0; c < cols; c++) {
+        scan(c, cols, rows);
+        scan((rows - 1) * cols + c, -cols, rows);
+    }
+    for (let r = 0; r < rows; r++) {
+        scan(r * cols, 1, cols);
+        scan(r * cols + cols - 1, -1, cols);
+    }
+    const list = [];
+    for (let sq = 0; sq < found.length; sq++) if (found[sq]) list.push(sq);
+    return list;
+}
+
+/**
+ * 四方からの盤の、止まれるマスごとの点
+ * opt：{ depth（必ず読む深さ）, maxDepth, nodeLimit }。戻り値：{ scored: [{ sq, score }], depth, nodes }
+ */
+export function analyzeSides(board, color, { depth = 2, maxDepth = depth, nodeLimit = Infinity } = {}) {
+    const geo = geoOf(board.length);
+    const { cols, rows, center } = geo;
+    const b = Int8Array.from(board);
+    let nodes = 0;
+    let limit = Infinity;
+    // 真ん中に近いマスから読む（枝刈りが効く）
+    const cellsOf = () => reachable(b, cols, rows).sort((x, y) => center[y] - center[x]);
+    const value = (sq, me, d, alpha, beta) => {
+        b[sq] = me;
+        const v = winsAt(b, sq, me, cols, rows) ? WIN + d : -search(3 - me, d - 1, -beta, -alpha);
+        b[sq] = 0;
+        return v;
+    };
+    const search = (me, d, alpha, beta) => {
+        if (++nodes > limit) throw ABORT;
+        const list = cellsOf();
+        if (!list.length) return 0;
+        if (d === 0) return evaluate(b, me, 3 - me);
+        let best = -Infinity;
+        for (const sq of list) {
+            const v = value(sq, me, d, alpha, beta);
+            if (v > best) best = v;
+            if (v > alpha) alpha = v;
+            if (alpha >= beta) break;
+        }
+        return best;
+    };
+    let scored = cellsOf().map(sq => ({ sq, score: 0 }));
+    let reached = 0;
+    for (let d = 1; d <= maxDepth && scored.length; d++) {
+        limit = d > depth ? nodeLimit : Infinity;
+        let alpha = -Infinity;
+        try {
+            scored = [...scored].sort((x, y) => y.score - x.score).map(({ sq }) => {
+                const score = value(sq, color, d, alpha - 1, Infinity);
+                if (score > alpha) alpha = score;
+                return { sq, score };
+            });
+            reached = d;
+        } catch (error) {
+            if (error !== ABORT) throw error;
+            b.set(board);
+            break;
+        }
+        if (scored.some(x => x.score > WIN / 2) || scored.every(x => x.score < -WIN / 2)) break;
+    }
+    return { scored, depth: reached, nodes };
+}
+
 // ---- 下から抜ける ----
 
 // color の4つ並びがあるか（4マスの窓で調べる）

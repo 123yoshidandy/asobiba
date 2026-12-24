@@ -112,6 +112,40 @@ export function lineOf(board, color) {
 
 export const isFull = (board) => board.every(s => s !== EMPTY);
 
+// ---- 四方から：上下左右の端から差し込む。コマは、次のコマか向こうの端の手前まで進んで止まる ----
+
+export const SIDES = ['top', 'bottom', 'left', 'right'];
+
+// side の line（上下は列、左右は段）から差し込んだコマが止まるマス。入口がふさがっていれば -1
+export function entrySquare(board, side, line) {
+    const { cols, rows } = dimsOf(board);
+    const vertical = side === 'top' || side === 'bottom';
+    const length = vertical ? rows : cols;
+    if (!SIDES.includes(side) || !Number.isInteger(line) || line < 0 || line >= (vertical ? cols : rows)) return -1;
+    let stop = -1;
+    for (let i = 0; i < length; i++) {
+        const at = side === 'top' || side === 'left' ? i : length - 1 - i;
+        const sq = vertical ? cellOf(at, line, cols) : cellOf(line, at, cols);
+        if (board[sq] !== EMPTY) break;
+        stop = sq;
+    }
+    return stop;
+}
+
+// 差し込める所（上・下・左・右の順）。違う入口でも、同じマスに止まることがある
+export function legalPushes(board) {
+    const { cols, rows } = dimsOf(board);
+    const list = [];
+    for (const side of SIDES) {
+        const lines = side === 'top' || side === 'bottom' ? cols : rows;
+        for (let line = 0; line < lines; line++) {
+            const sq = entrySquare(board, side, line);
+            if (sq >= 0) list.push({ side, line, sq });
+        }
+    }
+    return list;
+}
+
 export function countDiscs(board) {
     let red = 0;
     let yellow = 0;

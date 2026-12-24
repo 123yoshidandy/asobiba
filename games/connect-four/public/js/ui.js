@@ -5,6 +5,7 @@
  * - 落としたコマは、列の上から落ちて一番下の空きに止まる。CPU の手も同じ動きで見せる
  * - 4つ並んだら、並んだコマを金の輪で囲んで知らせる
  * - 下から抜ける：盤の下に列ごとの「抜く」を出し、一番下が手番の人のコマの列だけ押せる
+ * - 四方から：盤の四辺に差し込み口（矢印）を並べる。指を置くと、止まる所に影が出る
  */
 
 import { BOARD_SIZES, DEFAULT_SIZE, colorOf, cellOf, dropRow } from './rules.js';
@@ -60,6 +61,8 @@ function saveSettings(settings) {
     saveJson(SETTINGS_KEY, settings);
 }
 
+// 差し込み口の呼び名
+const pushName = (side, line) => `${{ top: '上', bottom: '下', left: '左', right: '右' }[side]}から${line + 1}${side === 'top' || side === 'bottom' ? '列目' : '段目'}`;
 const chevron = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 
 function loadRecord() {
@@ -219,7 +222,7 @@ class UI {
         if (mode === 'cpu' && color === 2) players.reverse();
         // 協力は席の順を変えず、後手なら相手の側を先手にする
         const team = mode === 'coop' ? { coop: true, ...(color === 2 ? { firstSeat: 1 } : {}) } : {};
-        this.startGame({ players, options: { startedAt: Date.now(), ...team, ...(size !== DEFAULT_SIZE ? { size } : {}), ...(rule === 'misere' ? { misere: true } : {}), ...(rule === 'pop' ? { pop: true } : {}) } });
+        this.startGame({ players, options: { startedAt: Date.now(), ...team, ...(size !== DEFAULT_SIZE ? { size } : {}), ...(rule === 'misere' ? { misere: true } : {}), ...(rule === 'pop' ? { pop: true } : {}), ...(rule === 'sides' ? { sides: true } : {}) } });
     }
 
     stopGame() {
@@ -289,15 +292,18 @@ class UI {
     // マウスとキーボードは、押したら落とす。指とペンは、置いた列に影を出し、離した列に落とす（盤の外で離したら落とさない）
     bindBoard() {
         const board = $('#board');
+        // 置いている所：列の番号。四方からは、差し込み口の名前（'top:2' など）
         const colAt = (event) => {
-            const column = document.elementFromPoint(event.clientX, event.clientY)?.closest('#board [data-col]');
-            return column ? Number(column.dataset.col) : null;
+            const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('#board [data-col], #board [data-push]');
+            if (!target) return null;
+            return target.dataset.push ?? Number(target.dataset.col);
         };
+        const play = (at) => (typeof at === 'string' ? this.onPush(at) : this.onColumn(at));
         board.addEventListener('click', (event) => {
             // 指を離したあとに続けて届く click は数えない（キーボードと合成の click は detail が 0）
             if (event.detail !== 0 && performance.now() - this.touchedAt < 700) return;
-            const column = event.target.closest('[data-col]');
-            if (column) this.onColumn(Number(column.dataset.col));
+            const column = event.target.closest('[data-col], [data-push]');
+            if (column) play(column.dataset.push ?? Number(column.dataset.col));
         });
         board.addEventListener('pointerdown', (event) => {
             if (event.pointerType === 'mouse' || this.aim) return;
@@ -317,7 +323,7 @@ class UI {
             this.touchedAt = performance.now();
             this.paintAim();
             const col = drop ? colAt(event) : null;
-            if (col !== null) this.onColumn(col);
+            if (col !== null) play(col);
         };
         board.addEventListener('pointerup', (event) => release(event, true));
         board.addEventListener('pointercancel', (event) => release(event, false));
@@ -327,6 +333,28 @@ class UI {
 
     paintAim() {
         document.querySelectorAll('#board [data-col]').forEach(el => el.classList.toggle('aim', this.aim?.col === Number(el.dataset.col)));
+        if (!this.view?.sides) return;
+        const target = this.myTurn() ? this.view.pushes.find(p => `${p.side}:${p.line}` === this.aim?.col) : null;
+        document.querySelectorAll('#board [data-push]').forEach(el => el.classList.toggle('aim', this.aim?.col === el.dataset.push));
+        const blind = this.blindNow(this.view) !== 'off';
+        document.querySelectorAll('#board [data-sq]').forEach(el => el.classList.toggle('land', !blind && target?.sq === Number(el.dataset.sq)));
+    }
+
+    onPush(key) {
+        if (!this.myTurn()) {
+            const view = this.view;
+            if (view && !view.over) this.toast(`${this.turnName(view) ?? this.nameOf(view.current)}の番です`);
+            return;
+        }
+        if (this.hotseat(this.view) && performance.now() < this.lockUntil) return;
+        const push = this.view.pushes?.find(p => `${p.side}:${p.line}` === key);
+        if (!push) {
+            music.play('error');
+            this.toast('そこからは差し込めません');
+            return;
+        }
+        this.hintCol = null;
+        this.controller?.send({ type: 'push', side: push.side, line: push.line });
     }
 
     // ---- 操作 ----
@@ -391,7 +419,7 @@ class UI {
     }
 
     setHint(command) {
-        this.hintCol = command?.col ?? null;
+        this.hintCol = command?.type === 'push' ? `${command.side}:${command.line}` : command?.col ?? null;
         this.hintPop = command?.type === 'pop';
     }
 
@@ -472,7 +500,8 @@ class UI {
             <h3 data-tab="ミゼール">ミゼール（逆）ルール</h3>
             <p>タイトル画面の「遊び方」でミゼール（逆）を選ぶと、勝ち負けが逆になります。落とし方は同じで、縦・横・斜めのどれかに、自分のコマを<b>4つ並べてしまった方が負け</b>です。盤がいっぱいになって、だれも4つ並べていなければ引き分けです。</p>
             <p>自分の3つ並びは、4つ目を落とさされる原因になります。相手に3つ並びを作らせ、4つ目の穴に落とすしかない形に追い込みましょう。落とせる列がすべて4つ並びになるときは、どれかに落として負けます。CPU も、このルールに合わせて指します。</p>
-            <h3 data-tab="下から抜ける">下から抜ける</h3>
+            <h3 data-tab="変わり種">下から抜ける・四方から</h3>
+            <p>「遊び方」の<b>四方から</b>は、盤の上下左右の端からコマを差し込みます（重力はありません）。コマはまっすぐ進み、次のコマの手前か、向こうの端で止まります。入口がふさがっている所からは差し込めません。4つ並べたら勝ちで、差し込める所がなくなったら引き分けです。指を置くと、止まる所に影が出ます。</p>
             <p>タイトル画面の「遊び方」で「下から抜ける」を選ぶと、自分の番に、上からコマを落とすかわりに、<b>一番下にある自分のコマを抜けます</b>（盤の下の「抜く」）。抜くと、その列のコマが1段ずつ落ちます。</p>
             <p>抜いて両方の色が同時に4つ並んだら、<b>抜いた人の勝ち</b>です。相手の色だけが並んだら、相手の勝ちです。同じ盤面で同じ人の番が3回出たら引き分けです。盤がいっぱいで、抜けるコマもないときも引き分けです。</p>
             <h3>操作</h3>
@@ -565,9 +594,12 @@ class UI {
         const area = $('.play-area');
         area.style.setProperty('--cols', cols);
         area.style.setProperty('--rows', rows);
-        $('#rule-tag').hidden = !view.misere && !view.pop;
-        $('#rule-tag').textContent = view.pop ? '下から抜ける（一番下の自分のコマ）' : '4つ並べたら負け（ミゼール）';
+        $('#rule-tag').hidden = !view.misere && !view.pop && !view.sides;
+        $('#rule-tag').textContent = view.sides ? '四方から差し込む' : view.pop ? '下から抜ける（一番下の自分のコマ）' : '4つ並べたら負け（ミゼール）';
+        area.classList.toggle('sides', Boolean(view.sides));
+        $('#board').classList.toggle('sides', Boolean(view.sides));
         area.classList.toggle('popping', Boolean(view.pop));
+        if (view.sides) return this.renderSides(view, { moves, blind, mine, anim, last, win, cols, rows });
         const columns = [];
         for (let col = 0; col < cols; col++) {
             const slots = [];
@@ -600,6 +632,52 @@ class UI {
         this.anim = null;
     }
 
+    // 四方から：盤のまわりの4辺に差し込み口を置く
+    renderSides(view, { moves, blind, mine, anim, last, win, cols, rows }) {
+        const open = new Map(this.myTurn() ? view.pushes.map(p => [`${p.side}:${p.line}`, p]) : []);
+        const arrow = { top: 'M6 9l6 7 6-7z', bottom: 'M6 15l6-7 6 7z', left: 'M9 6l7 6-7 6z', right: 'M15 6l-7 6 7 6z' };
+        const port = (side, line, x, y) => {
+            const key = `${side}:${line}`;
+            const ok = open.has(key);
+            const best = ok && this.hintCol === key ? ' recommended' : '';
+            return `<button type="button" class="port${best}${this.aim?.col === key ? ' aim' : ''}" data-push="${key}" style="grid-area:${y}/${x}" aria-label="${pushName(side, line)}${best ? '（おすすめ）' : ''}"${ok ? '' : ' disabled'}>${best ? '★' : `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${arrow[side]}"/></svg>`}</button>`;
+        };
+        const cells = [];
+        for (let c = 0; c < cols; c++) cells.push(port('top', c, c + 2, 1), port('bottom', c, c + 2, rows + 2));
+        for (let r = 0; r < rows; r++) cells.push(port('left', r, 1, r + 2), port('right', r, cols + 2, r + 2));
+        const target = open.get(this.aim?.col);
+        for (let row = 0; row < rows; row++) {
+            for (let col = 0; col < cols; col++) {
+                const sq = cellOf(row, col, cols);
+                const s = view.board[sq];
+                let disc = '';
+                if (s && stoneVisible(blind, { mine: s === mine, latest: last === sq })) {
+                    // 差し込んだコマは、入口から止まる所まで滑る
+                    let style = '';
+                    let cls = '';
+                    if (anim?.sq === sq && anim.side) {
+                        const { side } = anim;
+                        const n = side === 'top' ? row + 1 : side === 'bottom' ? rows - row : side === 'left' ? col + 1 : cols - col;
+                        const x = side === 'left' ? -n : side === 'right' ? n : 0;
+                        const y = side === 'top' ? -n : side === 'bottom' ? n : 0;
+                        const ms = fallMs(n - 1);
+                        cls = ' slide';
+                        style = `style="--sx:${x};--sy:${y};--fall-ms:${ms}ms;--win-delay:${ms}ms"`;
+                    }
+                    disc = `<span class="disc${cls}${win.has(sq) ? ' win' : ''}" ${style}>${discSvg(s)}${last === sq ? '<span class="last"></span>' : ''}</span>`;
+                }
+                const label = `${row + 1}段${col + 1}列${disc ? `（${COLOR_NAME[s]}）` : ''}`;
+                cells.push(`<span class="slot${blind === 'off' && target?.sq === sq ? ' land' : ''}" data-sq="${sq}" style="grid-area:${row + 2}/${col + 2}" role="img" aria-label="${label}">${disc}</span>`);
+            }
+        }
+        const count = moves ? `<span class="review-count" role="status">${this.review ?? moves.length} / ${moves.length}手</span>` : '';
+        $('#board').innerHTML = cells.join('') + count;
+        $('#board').classList.toggle('mine', open.size > 0);
+        $('#board').dataset.turn = String(colorOf(view.current, view.redSeat ?? 0));
+        this.renderPopRow(view, cols);
+        this.anim = null;
+    }
+
     // 下から抜ける：列ごとの「抜く」
     renderPopRow(view, cols) {
         const row = $('#pop-row');
@@ -620,7 +698,9 @@ class UI {
         if (!prev || !fresh.length) return;
         const drop = [...fresh].reverse().find(e => e.type === 'drop' || e.type === 'pop');
         const popped = drop?.type === 'pop';
-        const dropMs = drop ? fallMs(popped ? 0 : drop.row) : 0;
+        // 四方からは、入口から止まる所までの距離の分
+        const travel = !drop?.side ? drop?.row : drop.side === 'top' ? drop.row : drop.side === 'bottom' ? view.rows - 1 - drop.row : drop.side === 'left' ? drop.col : view.cols - 1 - drop.col;
+        const dropMs = drop ? fallMs(popped ? 0 : travel) : 0;
         // 音：コマが止まったときに鳴らす。自分の手は「置く」、CPU の手のあとは自分の番（2人で遊ぶときは、どちらの手も自分の手）。終わったら勝ち負け
         const twoPlayers = this.hotseat(view);
         const wait = drop && !reduceMotion() ? dropMs * 0.85 : 0;
@@ -641,7 +721,7 @@ class UI {
         // 2人で1台：コマが落ちる間は、次の押しを受けない
         if (drop && twoPlayers) this.lockUntil = performance.now() + Math.max(MIN_LOCK_MS, dropMs);
         if (drop && !reduceMotion()) {
-            this.anim = popped ? { pop: drop.col } : { sq: drop.sq, row: drop.row };
+            this.anim = popped ? { pop: drop.col } : { sq: drop.sq, row: drop.row, side: drop.side };
             // コマが止まるまで、CPU の手を待たせる
             Motion.hold(dropMs + 160);
         }
@@ -694,7 +774,7 @@ class UI {
         $('#result-title').textContent = title;
         $('#result-text').innerHTML = winnerColor && v.winLine
             ? `<span class="score">${discSvg(lineColor)}${v.winLine.length}つ並び${v.misere ? '（並べた方の負け）' : ''}</span>`
-            : `<small>${v.drawReason === 'repeat' ? '同じ局面が3回出ました' : '盤がいっぱいになりました'}</small>`;
+            : `<small>${v.drawReason === 'repeat' ? '同じ局面が3回出ました' : v.drawReason === 'stuck' ? '差し込める所がなくなりました' : '盤がいっぱいになりました'}</small>`;
         const record = this.recordText(v);
         $('#result-record').textContent = record;
         $('#result-record').hidden = !record;
@@ -715,7 +795,7 @@ class UI {
         this.setHint(command);
         music.play('select');
         this.render();
-        this.toast(`おすすめ：${command.col + 1}列目${command.type === 'pop' ? 'を下から抜く' : ''}`);
+        this.toast(command.type === 'push' ? `おすすめ：${pushName(command.side, command.line)}` : `おすすめ：${command.col + 1}列目${command.type === 'pop' ? 'を下から抜く' : ''}`);
     }
 
     toast(message) {

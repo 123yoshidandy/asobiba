@@ -30,6 +30,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         misere: Boolean(game.misere),
         // 下から抜ける：抜ける列、局面ごとの出た回数（全員に見えている情報）、引き分けのわけ
         ...(game.pop ? { pop: true, pops: over ? [] : game.pops(), seen: { ...game.seen }, drawReason: game.drawReason } : {}),
+        // 四方から：差し込める所（moves は空）
+        ...(game.sides ? { sides: true, pushes: over ? [] : game.pushes(), drawReason: game.drawReason } : {}),
         board: [...game.board],
         current: game.current,
         redSeat: game.redSeat ?? 0,
@@ -37,7 +39,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         ply: game.ply,
         counts: countDiscs(game.board),
         // 落とせる列。2人で1台を使うときも、手番の人の分として入れる
-        moves: over ? [] : legalColumns(game.board),
+        moves: over || game.sides ? [] : legalColumns(game.board),
         myTurn,
         lastMove: game.lastMove ? { ...game.lastMove } : null,
         winner: game.winner,

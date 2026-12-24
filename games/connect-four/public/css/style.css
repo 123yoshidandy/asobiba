@@ -232,6 +232,32 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .pop:disabled { opacity: .3; cursor: default; }
 .pop.recommended { background: var(--gold); color: #2a1d05; }
 
+/* 四方から：盤のまわりの4辺に差し込み口。青い板は内側だけ */
+.play-area.sides {
+    --head: 0px;
+    --cell: min(64px, calc((100cqw - 2 * var(--pad)) / (var(--cols) + 2)), calc((100cqh - var(--players) - var(--gap) - 2 * var(--pad)) / (var(--rows) + 2)));
+}
+.play-area.sides .players { width: calc(var(--cell) * (var(--cols) + 2) + 2 * var(--pad)); }
+.board.sides {
+    width: calc(var(--cell) * (var(--cols) + 2) + 2 * var(--pad)); height: calc(var(--cell) * (var(--rows) + 2) + 2 * var(--pad));
+    grid-template-columns: repeat(calc(var(--cols) + 2), var(--cell)); grid-template-rows: repeat(calc(var(--rows) + 2), var(--cell));
+    padding: var(--pad);
+}
+.board.sides::before { inset: calc(var(--cell) + var(--pad) / 2); }
+.board.sides .slot { z-index: 1; }
+.board.sides .review-count { height: var(--cell); }
+.port {
+    display: grid; place-items: center; min-width: 0; margin: 2px; padding: 0; border: none; border-radius: 8px;
+    background: rgba(240, 198, 74, .2); color: var(--gold-light); font-size: 18px; cursor: pointer; touch-action: none;
+}
+.port svg { width: 70%; height: 70%; fill: currentColor; }
+.port:disabled { opacity: .18; cursor: default; }
+.port.aim:not(:disabled) { background: rgba(255, 255, 255, .35); }
+.port.recommended { background: var(--gold); color: #2a1d05; }
+.board.sides .slot.land::after { content: ''; position: absolute; z-index: 1; width: 70%; height: 70%; border-radius: 50%; background: var(--ghost); opacity: .55; }
+.disc.slide { animation: slide var(--fall-ms, 400ms) ease-in; }
+@keyframes slide { from { transform: translate(calc(var(--sx, 0) * var(--cell)), calc(var(--sy, 0) * var(--cell))); } }
+
 /* ---- ダイアログ ---- */
 
 dialog.sheet {
@@ -284,7 +310,7 @@ dialog h2:focus-visible { outline: none; }
 
 @media (prefers-reduced-motion: reduce) {
     .head svg, .player.thinking { animation: none; }
-    .disc.drop, .disc.win::after { animation: none; }
+    .disc.drop, .disc.slide, .disc.win::after { animation: none; }
 }
 
 /* 横持ちなど高さの低い画面：名前の帯を盤の左に置き、盤の高さを広げる */
@@ -294,6 +320,8 @@ dialog h2:focus-visible { outline: none; }
         --cell: min(72px, calc((100cqh - var(--head) - var(--pad) - var(--foot)) / var(--rows)), calc((100cqw - var(--players-w) - var(--gap) - 2 * var(--pad)) / var(--cols)));
         flex-direction: row; gap: 16px;
     }
+    .play-area.sides { --cell: min(56px, calc((100cqh - 2 * var(--pad)) / (var(--rows) + 2)), calc((100cqw - var(--players-w) - var(--gap) - 2 * var(--pad)) / (var(--cols) + 2))); }
+    .play-area.sides .players { width: var(--players-w); }
     .players { width: var(--players-w); height: auto; grid-template-columns: 1fr; gap: 10px; }
     .player { height: 56px; }
     /* 左の細い列では、名前を2段にして、見直しのボタンはその下に並べる */
@@ -344,5 +372,6 @@ dialog h2:focus-visible { outline: none; }
 #screen-title :has(> :is(#resume, #resume-button, #continue):is(.primary, .btn-primary):not([hidden], .hidden)) > :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn, #start-round) { flex: 1 1 auto; align-self: auto; justify-self: stretch; grid-column: auto; width: auto; }
 @media (max-height: 500px) { #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { width: 200px; } }
 
-/* 遊び方は3つ。狭い画面でも横に収まるように詰める */
+/* 遊び方は4つ。2列に並べる */
+#rule { display: grid; grid-template-columns: 1fr 1fr; }
 #rule button { padding: 0 8px; font-size: 14px; }
