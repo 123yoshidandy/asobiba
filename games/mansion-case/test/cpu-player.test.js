@@ -12,7 +12,7 @@ describe('CPU', () => {
         expect(normalizeLevel('?')).toBe('normal');
     });
 
-    it.each(Object.keys(LEVELS))('%s どうしで、どの人数でも最後まで進み、記録から再現できる', (level) => {
+    it.each(LEVELS)('%s どうしで、どの人数でも最後まで進み、記録から再現できる', (level) => {
         for (let count = 3; count <= 6; count++) {
             const game = playMatch({ count, levels: Array(count).fill(level), seed: count * 13 });
             expect(game.isOver(), `${count}人`).toBe(true);

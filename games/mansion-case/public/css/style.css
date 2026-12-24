@@ -100,7 +100,7 @@ b { font-weight: 800; }
 /* ---- ゲーム画面 ---- */
 #screen-game:not([hidden]) { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px; touch-action: none; }
 .topbar { display: flex; align-items: center; gap: 6px; flex: none; height: 36px; }
-.mode-info { flex: 1 1 0; min-width: 0; height: 36px; padding: 0 6px; border-radius: 10px; background: var(--panel); font-size: 14px; font-weight: 800; line-height: 36px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mode-info { flex: 1 1 0; min-width: 0; height: 36px; padding: 2px 2px 0; border-radius: 10px; background: var(--panel); font-size: 12px; font-weight: 800; line-height: 16px; text-align: center; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
 .table { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
 .message { flex: none; height: 40px; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; line-height: 1.4; color: var(--muted); text-align: center; }
 .message > div { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -123,13 +123,13 @@ b { font-weight: 800; }
 .art { display: block; flex: none; }
 
 .people { flex: none; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-.person { display: flex; flex-direction: column; justify-content: center; min-width: 0; height: 40px; padding: 2px 4px; border: 2px solid var(--panel-line); border-radius: 10px; background: var(--panel); text-align: center; }
+.person { display: flex; flex-direction: column; justify-content: center; min-width: 0; height: 40px; padding: 0 4px; border: 2px solid var(--panel-line); border-radius: 10px; background: var(--panel); text-align: center; }
 .person.gone { border-style: dashed; opacity: .7; }
 .person.mine { background: rgba(255, 201, 77, .2); }
 .person.speaking { border-color: var(--gold); outline: 2px solid var(--gold); outline-offset: -4px; }
 .p-name, .p-note { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.p-name { font-size: 12.5px; font-weight: 800; }
-.p-note { font-size: 10.5px; color: var(--muted); }
+.p-name { flex: none; font-size: 12.5px; font-weight: 800; line-height: 17px; }
+.p-note { flex: none; font-size: 10.5px; line-height: 13px; color: var(--muted); }
 .token { display: inline-grid; place-items: center; width: 15px; height: 15px; margin-right: 2px; border-radius: 50%; background: #f7f0e1; color: #2b1a30; font-size: 10px; line-height: 1; vertical-align: 1px; }
 
 .map { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
