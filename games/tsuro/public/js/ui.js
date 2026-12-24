@@ -7,7 +7,7 @@
  */
 
 import { START_MARKS, SIZE, DISTINCT_ROTATIONS, simulate, trace, rowOf, colOf, SIDE } from './tiles.js';
-import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, onlineCpuDelay } from './game-controller.js';
 import { normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -72,7 +72,7 @@ export default class UI {
             title: 'ツォロ',
             game: 'tsuro',
             serverUrl: getServerUrl(),
-            cpuStepDelayMs: 700,
+            cpuStepDelayMs: onlineCpuDelay,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
             settings: [cpuLevelSetting()],

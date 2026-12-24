@@ -14,7 +14,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
-import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, onlineCpuDelay } from './game-controller.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, backHtml } from './art.js';
 import { boardHtml, renderPegs, renderBoardNames } from './board.js';
@@ -72,7 +72,7 @@ export default class UI {
             title: 'クリベッジ',
             game: GAME,
             serverUrl: getServerUrl(),
-            cpuStepDelayMs: 600,
+            cpuStepDelayMs: onlineCpuDelay,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
             settings: [

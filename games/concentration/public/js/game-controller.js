@@ -23,6 +23,11 @@ export const loadSavedGame = () => saveSlot.load();
 export const peekSavedGame = () => saveSlot.peek();   // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
 export const clearSavedGame = () => saveSlot.clear();
 
+const cpuDelayMs = () => CPU_DELAY_MS[0] + Math.random() * (CPU_DELAY_MS[1] - CPU_DELAY_MS[0]);
+
+// オンラインの CPU の手を見せる間（端末内の対局と同じ）
+export const onlineCpuDelay = () => cpuDelayMs();
+
 export default class LocalGameController {
     // CPU が進まないときに、次の予約をやめる
     stallGuard = createStallGuard();
@@ -94,8 +99,7 @@ export default class LocalGameController {
     scheduleCpu() {
         this.cancelCpu?.();
         if (this.paused || cpuActors(this.game).length === 0) return;
-        const [min, max] = CPU_DELAY_MS;
-        const delay = min + Math.random() * (max - min);
+        const delay = cpuDelayMs();
         if (this.stallGuard.stopped(this.game)) return;
         this.cancelCpu = Motion.afterIdle(() => {
             const before = this.game.commands.length;

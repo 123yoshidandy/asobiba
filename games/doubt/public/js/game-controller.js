@@ -28,6 +28,16 @@ export const loadSavedGame = () => saveSlot.load();
 export const peekSavedGame = () => saveSlot.peek();   // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
 export const clearSavedGame = () => saveSlot.clear();
 
+// オンラインの CPU の手を見せる間（端末内の対局と同じ幅。previous は CPU が動く前の盤面）
+export function onlineCpuDelay(next, previous) {
+    const before = (previous ?? next).view;
+    const seen = before.events?.at(-1)?.seq ?? 0;
+    // 返事は、ダウトしたか（札が開いた）しないかで間を変える
+    const doubted = next.view.events?.some(e => e.seq > seen && e.type === 'reveal');
+    const [min, max] = before.phase === 'play' ? CPU_PLAY_DELAY_MS : doubted ? CPU_ANSWER_DELAY_MS : CPU_PASS_DELAY_MS;
+    return min + Math.random() * (max - min) + (before.events?.at(-1)?.type === 'deal' ? AFTER_DEAL_MS : 0);
+}
+
 export default class LocalGameController {
     // CPU が進まないときに、次の予約をやめる
     stallGuard = createStallGuard();

@@ -13,7 +13,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
-import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, onlineCpuDelay } from './game-controller.js';
 import { answerTime, isOwnTimeout } from './game-view.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, backHtml } from './art.js';
@@ -69,7 +69,7 @@ export default class UI {
             title: 'ダウト',
             game: GAME,
             serverUrl: getServerUrl(),
-            cpuStepDelayMs: 900,
+            cpuStepDelayMs: onlineCpuDelay,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
             settings: [
