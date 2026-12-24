@@ -84,8 +84,9 @@ export default class Shell {
 
     startGame() {
         saveResume('save', null);
-        this.enter(this.rules.createGame({ level: this.level, seed: createSeed() }));
-        this.addLog(`${this.rules.LEVEL_LABELS[this.level]}で始めた`);
+        // 「もう一度」「最初から」は、今の回と同じ難しさ（続きからは、タイトルの選択と違うことがある）
+        this.enter(this.rules.createGame({ level: this.state?.level ?? this.level, seed: createSeed() }));
+        this.addLog(`${this.rules.LEVEL_LABELS[this.state.level]}で始めた`);
     }
 
     continueGame() {

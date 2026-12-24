@@ -41,8 +41,10 @@ export default class UI extends Shell {
 
     startGame() {
         saveResume('save', null);
-        this.enter(rules.createGame({ level: this.level, seed: createSeed(), cpu: this.cpu }));
-        this.addLog(`${rules.LEVEL_LABELS[this.level]}で始めた`);
+        // 「もう一度」「最初から」は、今の回と同じ難しさと相手
+        const { level, cpu } = this.state ?? this;
+        this.enter(rules.createGame({ level, seed: createSeed(), cpu }));
+        this.addLog(`${rules.LEVEL_LABELS[level]}で始めた`);
     }
 
     animating() { return this.state?.phase === 'play' && this.state.stage === 'ask'; }

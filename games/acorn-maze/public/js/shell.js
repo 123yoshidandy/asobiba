@@ -107,7 +107,7 @@ export default class Shell {
     startGame() {
         saveResume('save', null);
         this.enter(this.newGame());
-        this.addLog(`${LEVEL_LABELS[this.level]}で始めた`);
+        this.addLog(`${LEVEL_LABELS[this.state.level]}で始めた`);
     }
 
     continueGame() {

@@ -24,7 +24,8 @@ export default class UI extends Shell {
 
     savedGame() { return restore(load('save')); }
     resumeLabel(saved) { return `続きから（${saved.stage} 面）`; }
-    newGame() { return createGame(createSeed(), this.level); }
+    // 「もう一度」「最初から」は、今の回と同じ難しさ（続きからは、タイトルの選択と違うことがある）
+    newGame() { return createGame(createSeed(), this.state?.level ?? this.level); }
 
     turn(dir) {
         if (this.playing()) applyCommand(this.state, { type: 'turn', dir });

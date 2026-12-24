@@ -45,7 +45,7 @@ export default class UI extends Shell {
     }
 
     options() {
-        return { mode: this.mode };
+        return { mode: this.state?.mode ?? this.mode };
     }
 
     modeLabel(state) {

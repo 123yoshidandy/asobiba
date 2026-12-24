@@ -85,8 +85,9 @@ export default class Shell {
     // ---------- 始まりと終わり ----------
 
     startGame() {
+        // 「もう一度」「最初から」は、今の回と同じ遊び方（続きからは、タイトルの選択と違うことがある）
         save('save', null);
-        this.enter(this.rules.createGame({ level: this.level, seed: createSeed(), ...this.options() }));
+        this.enter(this.rules.createGame({ level: this.state?.level ?? this.level, seed: createSeed(), ...this.options() }));
         this.addLog(`${this.modeLabel(this.state)}で始めた`);
     }
 
