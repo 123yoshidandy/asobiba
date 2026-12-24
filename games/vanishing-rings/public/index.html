@@ -47,10 +47,15 @@
                     <button type="button" role="radio" data-value="1">先手</button>
                     <button type="button" role="radio" data-value="2">後手</button>
                 </div>
-                <div id="goal" class="segmented" role="radiogroup" aria-label="集める数">
-                    <button type="button" role="radio" data-value="standard">ふつうの長さ</button>
-                    <button type="button" role="radio" data-value="short">短い</button>
-                </div>
+                <details class="more-settings">
+                    <summary>くわしい設定<span class="more-note"></span></summary>
+                    <div class="more-body">
+                        <div id="goal" class="segmented" role="radiogroup" aria-label="集める数" data-default="ふつうの長さ">
+                            <button type="button" role="radio" data-value="standard">ふつうの長さ</button>
+                            <button type="button" role="radio" data-value="short">短い</button>
+                        </div>
+                    </div>
+                </details>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -106,6 +111,7 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/more-settings.js"></script>
     <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>
