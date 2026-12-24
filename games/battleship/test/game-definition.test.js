@@ -95,7 +95,10 @@ describe('オンライン対戦のゲームの定義', () => {
         expect(view.theirs.fleet).toBe(null);
         expect(JSON.stringify(view)).not.toContain('seed');
         expect(JSON.stringify([view.theirs, view.events, view.players])).not.toMatch(/"o":"[hv]"/);
-        expect(definition.spectatorView).toBeUndefined();
+        // 観戦者にも、まだ沈んでいない艦の位置は見せない
+        const watched = JSON.stringify(definition.spectatorView(game, {}));
+        expect(watched).not.toContain('seed');
+        expect(watched).not.toMatch(/"o":"[hv]"/);
     });
 
     it('対戦中に部屋を出た人の席は CPU が続ける（配置の途中でも）', () => {
