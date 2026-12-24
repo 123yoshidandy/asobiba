@@ -29,6 +29,19 @@ describe('CPU', () => {
         expect(a.commands).toEqual(b.commands);
     });
 
+    it.each([3, 5, 8])('同じ強さばかりでも、多くの問いで少数派が出る（%i人）', (count) => {
+        for (const level of ['easy', 'normal', 'strong']) {
+            let asked = 0;
+            let split = 0;
+            for (let seed = 1; seed <= 100; seed++) {
+                const { game } = playMatch({ profiles: Array(count).fill(level), seed });
+                asked += game.history.length;
+                split += game.history.filter(h => h.winners.length > 0).length;
+            }
+            expect(split / asked, level).toBeGreaterThan(0.55);
+        }
+    }, 60000);
+
     it('つよいは、ふつうより多く勝つ。やさしいは勝てない', () => {
         const strong = runMatches({ games: 300, profiles: ['strong', 'normal', 'normal', 'normal', 'normal'] });
         const others = strong.wins.slice(1).reduce((a, b) => a + b, 0) / 4;

@@ -310,7 +310,7 @@ export default class UI {
         const view = this.view;
         if (!view) return;
         const ctx = this.context();
-        $('#mode-info').textContent = view.phase === 'end' ? '終了' : `${Board.info(view)}${view.phase === 'reveal' ? '答え合わせ' : ctx.can ? (view.hotseat ? '順に選ぶ' : '選んでください') : '待っています'}`;
+        $('#mode-info').textContent = view.phase === 'end' ? '終了' : Board.info(view); // 幅が狭いので、何をするかは下の案内に任せる
         $('#table').innerHTML = Board.renderTable(ctx);
         const last = this.logLines.at(-1) ?? '';
         const text = ctx.hint ? `<div class="advice">おすすめ：<b>${escapeHtml(Board.hintText(ctx.hint, view))}</b></div>` : `<div>${Board.message(ctx)}</div>`;
@@ -341,7 +341,7 @@ export default class UI {
         if (this.lookedAt && this.lookedAt === this.controller) return;
         const view = this.view;
         const tied = view.winners.length > 1;
-        $('#result-title').textContent = !view.hotseat && view.you !== null && view.winners.includes(view.you)
+        $('#result-title').textContent = Board.isDraw(view) ? '引き分け' : !view.hotseat && view.you !== null && view.winners.includes(view.you)
             ? (tied ? '同点で1位' : '優勝！')
             : `${view.winners.map(id => view.players[id].name).join('・')}の勝ち`;
         $('#result-note').textContent = Board.resultNote;
