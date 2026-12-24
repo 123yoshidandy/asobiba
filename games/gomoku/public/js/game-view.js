@@ -6,6 +6,7 @@
  */
 
 import { HOLE } from './rules.js';
+import { cardText } from './game.js';
 
 export function clockView(game) {
     if (!game.clock) return null;
@@ -62,6 +63,19 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         canSwap: game.canSwap(),
         swapped: game.swapped,
         swapAt: game.swapAt,
+        // 特別な手（使わない対局は入れない）：席ごとの札・使ったか、いま使えるか、札も含めた棋譜
+        ...(game.cards ? {
+            special: {
+                cards: [...game.cards],
+                used: [...game.cardUsed],
+                usable: hasSeat && !over && game.canUseCard(game.sideOf(seat)) && game.actors().includes(seat),
+                kifu: game.commands.filter(c => c.command.type === 'move' || c.command.type === 'card').map(c => ({
+                    color: game.colorOf(c.playerId),
+                    text: c.command.type === 'card' ? cardText(c.command.card, c.command, game.size) : null,
+                    sq: c.command.sq
+                }))
+            }
+        } : {}),
         // 置いた順の点（手順の表示と目隠しに使う）
         history: game.commands.filter(c => c.command.type === 'move').map(c => c.command.sq),
         // 持ち時間（時計なしは null）。startedAt は手番が始まった時刻（ローカルは端末の時刻、オンラインはサーバーの時刻）

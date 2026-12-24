@@ -27,6 +27,7 @@ import { paintClocks } from './clock-ui.js';
 import * as Motion from './motion/motion.js';
 import { symbolsSvg, stoneSvg, boardBaseSvg, boardExtent, pointXY, stoneAt, MARGIN } from './art.js';
 import { pic } from './help-pictures.js';
+import { CARDS, CARD_FROM, cardCommand, cardTargets, previewBoard } from './special.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
@@ -48,9 +49,17 @@ const fieldSuffix = (field) => (field && field !== 'plain' ? `・${FIELDS[field]
 const trioSuffix = (view) => (view.trio ? '・3人' : '');
 // 3人のときに、2人の決まりで選べないものを、始めるときの値に置き換える（保存した選びは変えず、2人に戻すと元どおり）
 function effectiveSettings(settings) {
-    if (!settings.trio) return settings.color === 3 ? { ...settings, color: 0 } : settings;
-    return { ...settings, mode: settings.mode === 'coop' ? 'cpu' : settings.mode, variant: settings.variant === 'misere' ? 'standard' : settings.variant, swap: false, clock: 'none' };
+    if (!settings.trio) {
+        const variant = settings.variant === 'special' && specialBlockers(settings).length ? 'standard' : settings.variant;
+        return { ...settings, variant, color: settings.color === 3 ? 0 : settings.color };
+    }
+    return { ...settings, mode: settings.mode === 'coop' ? 'cpu' : settings.mode, variant: ['misere', 'special'].includes(settings.variant) ? 'standard' : settings.variant, swap: false, clock: 'none' };
 }
+
+// 特別な手と一緒に選べないもの（選んでいれば名前を返す）
+const specialBlockers = ({ mode, swap, field, blind, trio }) => [
+    trio && '3人', mode === 'coop' && '協力', swap && 'スワップ', field === 'gravity' && '重力の盤', blind && '目隠し'
+].filter(Boolean);
 
 // 端がつながる盤の印：盤の外へ続く点線
 function wrapMarks(size) {
@@ -99,9 +108,10 @@ export default class UI {
         this.controller = null;
         this.view = null;
         this.lastSeq = 0;
-        this.review = createReview({ fields: ['board', 'lastMove', 'moveNumber', 'colors', 'vanishNext', 'result', 'swapped'], plyOf: view => view.moveNumber });
+        this.review = createReview({ fields: ['board', 'lastMove', 'moveNumber', 'colors', 'vanishNext', 'result', 'swapped', 'special'], plyOf: view => view.moveNumber });
         this.anim = null;          // 置いた石の演出 { sq }
         this.pending = null;       // 仮に置いた点
+        this.card = null;          // 特別な手を選んでいる途中 { picks }
         this.hover = null;         // マウスの下の点
         this.press = null;         // 押している間の { sq, pointerId, hadPending, moved }
         this.confirmMode = false;
@@ -194,6 +204,7 @@ export default class UI {
         this.review.reset();
         this.anim = null;
         this.pending = null;
+        this.card = null;
         this.hover = null;
         this.resultShown = false;
         $('#screen-title').hidden = true;
@@ -288,6 +299,7 @@ export default class UI {
         pick('#field', 'field');
         toggle('#swap', 'swap');
         $('#swap-now').addEventListener('click', () => this.swapNow());
+        $('#card-use').addEventListener('click', () => this.toggleCard());
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
@@ -373,11 +385,13 @@ export default class UI {
 
     // 目隠しで、石を見せないか（終わったら見せる）
     hidden() {
-        return this.settings.blind && !this.view?.over;
+        // 特別な手は、取る石・動かす石を選ぶので、石を隠さない
+        return this.settings.blind && !this.view?.over && !this.view?.special;
     }
 
     // 仮置き・影を出せる点（穴はいつも見えるので出さない。目隠しでは、石のある点にも出す）
     canAim(sq) {
+        if (this.card) return this.cardPoints().includes(sq);
         const c = this.view.board[sq];
         return c === 0 || (this.hidden() && c !== HOLE);
     }
@@ -448,12 +462,59 @@ export default class UI {
 
     refuse(sq) {
         music.play('error');
-        this.toast(blockedReason(this.view, sq));
+        this.toast(this.card ? `そこは選べません（${this.cardStep()}）` : blockedReason(this.view, sq));
+    }
+
+    // ---- 特別な手 ----
+
+    myCard() {
+        return this.view.special.cards[this.view.current];
+    }
+
+    cardStep() {
+        return CARDS[this.myCard()].steps[this.card.picks.length];
+    }
+
+    cardPoints() {
+        const v = this.view;
+        return cardTargets(v.board, v.size, v.toPlay, this.myCard(), this.card.picks, { wrap: v.field === 'torus' });
+    }
+
+    toggleCard() {
+        if (!this.canPlay() || !this.view.special?.usable) return;
+        this.card = this.card ? null : { picks: [] };
+        this.pending = null;
+        this.hover = null;
+        this.hint = null;
+        music.play(this.card ? 'select' : 'cancel');
+        if (this.card) this.toast(CARDS[this.myCard()].desc);
+        this.renderBoard();
+    }
+
+    pickCard(sq) {
+        this.pending = null;
+        this.hover = null;
+        if (!this.cardPoints().includes(sq)) {
+            this.refuse(sq);
+            this.renderBoard();
+            return;
+        }
+        const card = this.myCard();
+        this.card.picks.push(sq);
+        if (this.card.picks.length < CARDS[card].steps.length) {
+            music.play('select');
+            this.renderBoard();
+            return;
+        }
+        const command = cardCommand(card, this.card.picks);
+        this.card = null;
+        this.controller?.send(command);
     }
 
     place(sq) {
         const v = this.view;
         if (!this.canPlay() || sq === null) return;
+        if (this.card) return this.pickCard(sq);
         if (v.board[sq] !== 0) {
             this.refuse(sq);
             this.pending = null;
@@ -477,6 +538,7 @@ export default class UI {
         if (!this.controller?.undo()) return;
         music.play('cancel');
         this.pending = null;
+        this.card = null;
         this.cancelResult?.();
         this.cancelResult = null;
         $('#result').close();
@@ -510,7 +572,21 @@ export default class UI {
         document.querySelector('#mode button[data-value="two"]').textContent = trio ? '3人で対戦' : '2人で対戦';
         // 重力と消える石は組み合わせない
         document.querySelector('#variant button[data-value="vanish"]').disabled = field === 'gravity';
-        document.querySelector('#field button[data-value="gravity"]').disabled = variant === 'vanish';
+        document.querySelector('#field button[data-value="gravity"]').disabled = variant === 'vanish' || variant === 'special';
+        // 特別な手と一緒に選べないものは、押せなくして理由を出す
+        const special = variant === 'special';
+        const blockers = specialBlockers(effective);
+        document.querySelector('#variant button[data-value="special"]').disabled = !special && blockers.length > 0;
+        if (special) document.querySelectorAll('#mode button[data-value="coop"], #count button[data-value="3"], #swap button, #blind button').forEach(b => { b.disabled = true; });
+        else {
+            document.querySelectorAll('#count button[data-value="3"], #blind button').forEach(b => { b.disabled = false; });
+            if (!trio) document.querySelectorAll('#mode button[data-value="coop"], #swap button').forEach(b => { b.disabled = false; });
+        }
+        const note = $('#special-note');
+        note.hidden = !special && !blockers.length;
+        note.textContent = special
+            ? '特別な手では、3人・協力・スワップ・重力・目隠しは使えません（札は1人1枚で、石が見えて浮かないことが必要なため）'
+            : `「特別な手」は、${blockers.join('・')}を外すと選べます`;
         $('#variant-desc').textContent = [VARIANTS[variant].desc, FIELDS[field].desc].filter(Boolean).join('。');
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode === 'two'));
     }
@@ -558,6 +634,11 @@ export default class UI {
             <h3 data-tab="逆ルール">遊び方：逆ルール</h3>
             <p>タイトル画面（オンラインはロビー）で「逆ルール」を選ぶと、<strong>5つ以上並べた人の負け</strong>になります（相手の勝ち）。盤が埋まったら引き分けです。</p>
             <p>5つになる点には置きたくないので、自分の石を長く並べないように置きます。相手が置けば五連になる点は、自分だけが置ける「予備の手」です。置ける点がなくなった人が、最後に五連を作らされます。逆ルールのときは、禁じ手の設定はありません（もともと禁じ手はなく、6つ以上も負けです）。CPU とも遊べます。</p>
+            <h3 data-tab="特別な手">遊び方：特別な手</h3>
+            <p>タイトル画面（オンラインはロビー）で「特別な手」を選ぶと、始まるときに<strong>札が1人1枚</strong>配られます。札は名前の下に出て、相手にも見えます。<strong>1局に1度だけ</strong>、自分の番に下の「特別な手」を押して使います（${CARD_FROM + 1}手目から）。使わなければ、ふつうの五目並べです。</p>
+            <ul>${Object.values(CARDS).map(c => `<li><strong>${c.name}</strong>：${c.desc}</li>`).join('')}</ul>
+            <p>札を使う番に置いた石・動かした石では、<strong>四（次に五になる形）を作れません</strong>。活三は合わせて1つまでです（使ってすぐ勝ちが決まらないように）。「取り除く」は、取り除いた点にはその番は置けません。「石を動かす」は、動かした元の点には置けません。</p>
+            <p>3人・協力・スワップ・重力の盤・目隠しとは一緒に選べません。待ったは、札を使った番もまるごと戻します。</p>
             <h3 data-tab="スワップ">スワップ</h3>
             <p>タイトル画面（オンラインはロビー）で「スワップあり」を選ぶと、黒（先手）の最初の1手のあとに、白は<strong>そのまま打つか、「色を入れ替える」</strong>かを選べます。</p>
             <p>入れ替えると、盤の石はそのままで、2人の色だけが入れ替わります。最初の黒の石を持つ人が黒になり、最初に打った人が白になって、次に打ちます。先手が中央に打つと有利すぎるので、先手は強すぎない最初の1手を打つことになります。「入れ替える」は最初の1手のあと1回だけで、どの遊び方とも組み合わせられます。</p>
@@ -651,7 +732,8 @@ export default class UI {
             const name = named ? this.nameOf(seat) : COLOR_NAME[color];
             const turnName = active ? this.turnName(view) : null;
             const mine = online && !view.coop && view.you === seat;
-            const sub = turnName ? `${turnName}の番` : `${mine ? 'あなた・' : ''}${view.trio ? `${color === 1 ? 1 : color === 2 ? 2 : 3}番手` : color === 1 ? '先手' : '後手'}`;
+            const card = view.special ? (view.special.used[seat] ? '札は使用済み' : `札：${CARDS[view.special.cards[seat]].name}`) : '';
+            const sub = turnName ? `${turnName}の番` : `${mine ? 'あなた・' : ''}${view.trio ? `${color === 1 ? 1 : color === 2 ? 2 : 3}番手` : color === 1 ? '先手' : '後手'}${card ? `・${card}` : ''}`;
             const clock = view.clock ? `<span class="clock" data-clock-seat="${seat}"></span>` : '';
             return `<div class="player ${active ? 'active' : ''} ${thinking ? 'thinking' : ''} ${won ? 'won' : ''}" data-seat="${seat}">
                 ${stoneSvg(color)}<span class="who"><span class="name">${escapeHtml(name)}</span><span class="sub">${escapeHtml(sub)}</span></span>${clock}</div>`;
@@ -680,6 +762,10 @@ export default class UI {
         this.anim = null;
         const blind = this.hidden();
         $('#blind-toggle').setAttribute('aria-pressed', String(this.settings.blind));
+        $('#blind-toggle').hidden = Boolean(v.special);
+        if (this.card && !(this.canPlay() && this.view.special?.usable)) this.card = null;
+        // 特別な手を選んでいる途中は、下書きの盤を見せる
+        const board = this.card ? previewBoard(v.board, v.toPlay, this.myCard(), this.card.picks) : v.board;
         const parts = [this.baseCache?.size === size ? this.baseCache.svg : this.cacheBase(size)];
         const last = v.lastMove?.sq ?? -1;
         if (v.field === 'torus') parts.push(wrapMarks(size));
@@ -690,7 +776,7 @@ export default class UI {
         });
         const fading = blind || v.over ? [] : (v.vanishNext ?? []).filter(sq => sq !== null);
         if (!blind) {
-            v.board.forEach((c, sq) => {
+            board.forEach((c, sq) => {
                 if (c && c !== HOLE) parts.push(stoneAt(sq, size, c, [anim?.sq === sq ? 'drop' : '', fading.includes(sq) ? 'fading' : ''].join(' ').trim()));
             });
             fading.forEach(sq => {
@@ -700,8 +786,23 @@ export default class UI {
             // 消えた石が薄れていく
             (anim?.gone ?? []).forEach(({ sq, color }) => { if (!v.board[sq]) parts.push(stoneAt(sq, size, color, 'vanish-out')); });
             if (last >= 0 && !v.result?.line) {
-                const [x, y] = pointXY(last, size);
-                parts.push(`<circle class="last" cx="${x}" cy="${y}" r="0.2" stroke-width="0.07"/>`);
+                for (const sq of v.lastMove.placed ?? [last]) {
+                    const [x, y] = pointXY(sq, size);
+                    if (board[sq]) parts.push(`<circle class="last" cx="${x}" cy="${y}" r="0.2" stroke-width="0.07"/>`);
+                }
+            }
+            // 札で石がなくなった点
+            const removed = v.lastMove?.removed;
+            if (removed !== null && removed !== undefined && !board[removed]) {
+                const [x, y] = pointXY(removed, size);
+                parts.push(`<path class="removed-mark" d="M${x - 0.2} ${y - 0.2}l.4 .4M${x + 0.2} ${y - 0.2}l-.4 .4" stroke-width="0.09"/>`);
+            }
+            // 取り除く石・動かす石の候補
+            if (this.card && this.card.picks.length === 0 && this.myCard() !== 'double') {
+                for (const sq of this.cardPoints()) {
+                    const [x, y] = pointXY(sq, size);
+                    parts.push(`<circle class="card-target" cx="${x}" cy="${y}" r="0.46" stroke-width="0.07" stroke-dasharray="0.14 0.1"/>`);
+                }
             }
         } else if (last >= 0) {
             // 目隠し：直前の手の点だけ
@@ -728,13 +829,16 @@ export default class UI {
             const end = MARGIN + size - 1;
             parts.push(`<path class="cross" d="M${MARGIN} ${y}H${end}M${x} ${MARGIN}V${end}" stroke-width="0.06"/>`);
             parts.push(stoneAt(this.pending, size, v.toPlay, 'ghost'));
-        } else if (this.hover !== null && (blind || v.board[this.hover] === 0)) {
+        } else if (this.hover !== null && (blind || board[this.hover] === 0)) {
             parts.push(stoneAt(this.hover, size, v.toPlay, 'ghost hover'));
         }
         const hint = this.currentHint();
-        if (hint?.type === 'move') {
-            const [x, y] = pointXY(hint.sq, size);
-            parts.push(`<circle class="recommended" cx="${x}" cy="${y}" r="0.44" stroke-width="0.1"/>`);
+        if (!this.card) {
+            for (const sq of [hint?.sq, hint?.sq2, hint?.from, hint?.to]) {
+                if (sq === undefined) continue;
+                const [x, y] = pointXY(sq, size);
+                parts.push(`<circle class="recommended" cx="${x}" cy="${y}" r="0.44" stroke-width="0.1"/>`);
+            }
         }
         svg.setAttribute('viewBox', `0 0 ${ext} ${ext}`);
         svg.innerHTML = parts.join('');
@@ -743,6 +847,10 @@ export default class UI {
         $('#swap-now').hidden = !(v.canSwap && this.canPlay());
         $('#place').hidden = !this.confirmMode || v.over;
         $('#place').disabled = this.pending === null || !this.canPlay();
+        $('#place').textContent = this.card ? 'ここにする' : 'ここに打つ';
+        const usable = Boolean(v.special?.usable) && this.canPlay();
+        $('#card-use').hidden = !usable;
+        if (usable) $('#card-use').textContent = this.card ? '札をやめる' : `特別な手：${CARDS[this.myCard()].name}`;
     }
 
     cacheBase(size) {
@@ -761,6 +869,10 @@ export default class UI {
         }
         if (v.over) {
             el.textContent = `${resultText({ result: v.result })}・${v.moveNumber}手${variantSuffix(v.variant)}${fieldSuffix(v.field)}${trioSuffix(v)}`;
+            return;
+        }
+        if (this.card) {
+            el.textContent = this.pending === null ? this.cardStep() : `${this.cardStep()}：${sqName(this.pending, v.size)}`;
             return;
         }
         if (this.pending !== null) {
@@ -794,10 +906,14 @@ export default class UI {
         const review = this.reviewStatus();
         const now = review?.reviewing ? review.ply : null;   // 見返している手に印を付ける
         const items = [];
-        v.history.forEach((sq, i) => {
+        (v.special ? [] : v.history).forEach((sq, i) => {
             const color = v.trio ? [1, 2, 4][i % 3] : i % 2 === 0 ? firstColor : 3 - firstColor;
             items.push(`<li${now === i + 1 ? ' class="now"' : ''}><span class="n">${i + 1}</span>${stoneSvg(color)}${sqName(sq, v.size)}</li>`);
             if (v.swapAt === i + 1) items.push('<li class="swap"><span class="n">⇄</span>色を入れ替え</li>');
+        });
+        // 特別な手の対局は、札の使い方も含めて出す
+        (v.special?.kifu ?? []).forEach((k, i) => {
+            items.push(`<li${now === i + 1 ? ' class="now"' : ''}><span class="n">${i + 1}</span>${stoneSvg(k.color)}${escapeHtml(k.text ?? sqName(k.sq, v.size))}</li>`);
         });
         $('#log').innerHTML = items.join('') || '';
         const dialog = $('#log-dialog');
@@ -850,6 +966,8 @@ export default class UI {
         if (!command) return;
         music.play('select');
         if (command.type === 'swap') this.toast('色を入れ替えるのがおすすめです');
+        if (command.type === 'card') this.toast(`特別な手「${CARDS[command.card].name}」がおすすめです`);
+        this.card = null;
         this.hint = { at: this.controller.game.commands.length, command };
         if (command.type === 'move' && this.confirmMode) this.pending = command.sq;
         this.renderBoard();
