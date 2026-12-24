@@ -20,7 +20,7 @@ import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-st
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { renderHelpPictures } from './help-pictures.js';
-import { notifyBrokenSave, saveStartSettings, loadStartSettings } from './safe-storage.js';
+import { notifyBrokenSave, saveStartSettings, loadStartSettings, guardStart } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const $ = (id) => document.getElementById(id);
@@ -922,7 +922,7 @@ export default class UI {
             store.save(SETTINGS_KEY, this.settings);
             this.renderTitle();
         });
-        $('start').addEventListener('click', () => this.startGame(this.newSetup()));
+        guardStart($('start'), peekSavedGame, () => this.startGame(this.newSetup()));
         $('online-button').addEventListener('click', () => this.online.open());
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();

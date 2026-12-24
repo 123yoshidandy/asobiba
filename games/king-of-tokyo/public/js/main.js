@@ -11,7 +11,7 @@ import { createSeed } from './random.js';
 import { helpMarkup } from './help.js';
 import { music } from './music.js';
 import Game, { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
-import { createSaveSlot, notifyBrokenSave, saveStartSettings, loadStartSettings } from './safe-storage.js';
+import { createSaveSlot, notifyBrokenSave, saveStartSettings, loadStartSettings, guardStart } from './safe-storage.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { currentUser, recordResult } from './netplay/user-stats.js';
@@ -721,7 +721,7 @@ function setup() {
     });
     segment('player-count', d => { settings.count = Number(d.count); });
     segment('cpu-level', d => { settings.level = d.level; });
-    $('start').addEventListener('click', () => startGame(newSetup()));
+    guardStart($('start'), saveSlot.peek, () => startGame(newSetup()));
     $('online-button').addEventListener('click', () => online.open());
     $('resume').addEventListener('click', () => {
         const saved = saveSlot.load();

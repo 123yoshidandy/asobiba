@@ -4,6 +4,7 @@
  */
 
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
+import { guardStart } from './safe-storage.js';
 import { normalizeLevel } from './cpu-level.js';
 import { suggest } from './cpu-player.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -542,7 +543,7 @@ export default class UI {
         $('level-select').querySelectorAll('button').forEach(button => {
             button.addEventListener('click', () => this.setLevel(button.dataset.level));
         });
-        $('start-local').addEventListener('click', () => this.startLocal());
+        guardStart($('start-local'), peekSavedGame, () => this.startLocal());
         $('resume').addEventListener('click', () => this.resumeLocal());
         $('open-online').addEventListener('click', () => this.online.open());
         $('menu-button').addEventListener('click', () => this.goHome());

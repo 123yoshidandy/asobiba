@@ -15,7 +15,7 @@ import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
-import { notifyBrokenSave } from './safe-storage.js';
+import { notifyBrokenSave, guardStart } from './safe-storage.js';
 import { wrongMessage, hintLoses, hintPress, lastTake, logRows, HINT_ARM_MS } from './screen-text.js';
 
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
@@ -670,7 +670,7 @@ function init() {
         saveSettings();
         renderHelpArt();
     });
-    $('#start').addEventListener('click', () => startGame(newSetup()));
+    guardStart($('#start'), () => LocalGameController.peekSaved(), () => startGame(newSetup()));
     $('#resume').addEventListener('click', () => {
         const saved = LocalGameController.loadSaved();
         if (saved) startGame(saved);

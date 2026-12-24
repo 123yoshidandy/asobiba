@@ -7,7 +7,7 @@ import LocalGameController, { CPU_STEP_DELAY_MS } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import Game, { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
-import { createSaveSlot, notifyBrokenSave, saveStartSettings, loadStartSettings } from './safe-storage.js';
+import { createSaveSlot, notifyBrokenSave, saveStartSettings, loadStartSettings, guardStart } from './safe-storage.js';
 import { normalizeLevel } from './cpu-player.js';
 import { cardOf, GOOD_NAMES, TRADE_VALUE } from './cards.js';
 import { ACTION_NAMES, PHASE_NAMES, HAND_LIMIT, TABLEAU_END } from './game.js';
@@ -826,7 +826,7 @@ function setup() {
     segment('player-count', d => { settings.count = Number(d.count); });
     segment('cpu-level', d => { settings.level = d.level; });
     $('advanced').addEventListener('change', () => { settings.advanced = $('advanced').checked; store.save(KEYS.settings, settings); });
-    $('start').addEventListener('click', () => startGame(newSetup()));
+    guardStart($('start'), saveSlot.peek, () => startGame(newSetup()));
     $('resume').addEventListener('click', () => {
         const saved = saveSlot.load();
         if (saved) return startGame(saved);

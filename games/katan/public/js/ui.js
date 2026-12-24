@@ -4,7 +4,7 @@
  */
 
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
-import { notifyBrokenSave } from './safe-storage.js';
+import { notifyBrokenSave, guardStart } from './safe-storage.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { hydrateGameView, spotTaken, collectNews, lossMessages, pointBreakdown } from './game-view.js';
@@ -218,7 +218,7 @@ export default class UI {
             const button = event.target.closest('button[data-mode]');
             if (button) this.setGameMode(button.dataset.mode);
         });
-        $('start-local').addEventListener('click', () => this.startLocal());
+        guardStart($('start-local'), peekSavedGame, () => this.startLocal());
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (!saved) {

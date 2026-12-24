@@ -14,7 +14,7 @@ import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
-import { notifyBrokenSave } from './safe-storage.js';
+import { notifyBrokenSave, guardStart } from './safe-storage.js';
 
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const HUMAN_NAME = () => currentUser() || 'あなた';
@@ -456,7 +456,7 @@ function init() {
         music.play('select');
         renderTitle();
     });
-    $('#start').addEventListener('click', () => {
+    guardStart($('#start'), () => LocalGameController.peekSaved(), () => {
         LocalGameController.clearSaved();
         startGame(newSetup());
     });

@@ -6,7 +6,7 @@
 import LocalGameController, { CPU_STEP_DELAY_MS } from './game-controller.js';
 import BoardView, { PLAYER_COLORS, dieSvg } from './board-view.js';
 import Game, { PAIRINGS, COLUMNS, COLUMN_LENGTH, MIN_PLAYERS, MAX_PLAYERS, blockReason, simulate } from './game.js';
-import { createSaveSlot, notifyBrokenSave, saveStartSettings, loadStartSettings } from './safe-storage.js';
+import { createSaveSlot, notifyBrokenSave, saveStartSettings, loadStartSettings, guardStart } from './safe-storage.js';
 import { createSeed } from './random.js';
 import { normalizeLevel } from './cpu-player.js';
 import { helpMarkup } from './help.js';
@@ -536,7 +536,7 @@ function setup() {
         store.save(KEYS.settings, settings);
         renderTitle();
     });
-    $('start').addEventListener('click', () => startGame(newSetup()));
+    guardStart($('start'), saveSlot.peek, () => startGame(newSetup()));
     $('online-button').addEventListener('click', () => online.open());
     $('resume').addEventListener('click', () => {
         const saved = saveSlot.load();
