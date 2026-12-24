@@ -4,7 +4,7 @@
  * 他人の手札と発展カードは枚数だけ、発展カードの山は枚数だけを伝える（勝利点カードも本人にしか見えない）
  */
 
-import { countCards, RESOURCE_NAMES, WIN_POINTS } from './game.js';
+import { countCards, RESOURCE_NAMES } from './game.js';
 import { GEOMETRY } from './board.js';
 import { suggest, buildGoal } from './cpu-player.js';
 
@@ -61,7 +61,7 @@ export function createGameView(game, viewerId) {
         trade: game.trade ? JSON.parse(JSON.stringify(game.trade)) : null,
         longestRoad: game.longestRoad,
         largestArmy: game.largestArmy,
-        winPoints: WIN_POINTS,
+        winPoints: game.winPoints,
         players: game.players.map(player => {
             const mine = isViewer(player.id) || game.phase === 'end';
             return {

@@ -40,8 +40,12 @@ function armSetupCpu(game, now) {
 // ロビーの設定（CPU の強さは levelSettings が足す）
 const level = levelSettings(normalizeLevel, {
     base: {
-        defaults: () => ({ mode: 'classic' }),
-        validate: (patch, current) => ({ ...current, mode: MODES.includes(patch.mode) ? patch.mode : current?.mode ?? 'classic' })
+        defaults: () => ({ mode: 'classic', length: 'normal' }),
+        validate: (patch, current) => ({
+            ...current,
+            mode: MODES.includes(patch.mode) ? patch.mode : current?.mode ?? 'classic',
+            length: ['normal', 'short'].includes(patch.length) ? patch.length : current?.length ?? 'normal'
+        })
     }
 });
 
@@ -51,12 +55,12 @@ export default level.remember({
     allowCpu: true,
     stamps: ['👍', '🙏', '😮', '😭', '🤝', '🎉'],
 
-    // ホストがロビーで選ぶ設定：モード（通常 / リアルタイム）
+    // ホストがロビーで選ぶ設定：モード（通常 / リアルタイム）・長さ（ふつう / 短い）
     settings: level,
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
     create: ({ players, random, settings, now }) => {
-        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), mode: settings?.mode });
+        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), mode: settings?.mode, short: settings?.length === 'short' });
         armSetupCpu(game, now);
         return game;
     },
@@ -64,7 +68,7 @@ export default level.remember({
     // 保存するのは記録だけ。読み込むたびに記録から再現する
     persist: (game) => ({
         players: game.players.map(({ name, isCPU }) => ({ name, isCPU })),
-        options: { seed: game.seed, mode: game.mode, rules: game.rules },
+        options: { seed: game.seed, mode: game.mode, rules: game.rules, ...(game.short ? { short: true } : {}) },
         commands: game.commands,
         ...(game.isRealtimeSetup() ? { cpuDueAt: game.cpuDueAt ?? {} } : {})
     }),

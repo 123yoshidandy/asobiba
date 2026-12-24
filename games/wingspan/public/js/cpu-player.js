@@ -11,7 +11,7 @@
 
 import Game, { paymentOptions, scoreOf, rankGoal } from './game.js';
 import {
-    FOODS, HABITATS, EGG_COST, ROW_SIZE, TURNS_PER_ROUND, ROUNDS, birdOf, bonusOf, bonusPoints, goalOf, boardBirds, BONUS_CARDS
+    FOODS, HABITATS, EGG_COST, ROW_SIZE, TURNS_PER_ROUND, birdOf, bonusOf, bonusPoints, goalOf, boardBirds, BONUS_CARDS
 } from './birds.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
@@ -55,7 +55,7 @@ export function turnsLeft(game, seat) {
     if (game.isOver()) return 0;
     const p = game.players[seat];
     let left = Math.max(0, game.turnsThisRound() - p.actions - (game.phase === 'play' && game.turn === seat ? 1 : 0));
-    for (let r = game.round; r < ROUNDS; r++) left += TURNS_PER_ROUND[r];
+    for (let r = game.round; r < game.rounds; r++) left += TURNS_PER_ROUND[r];
     return left;
 }
 

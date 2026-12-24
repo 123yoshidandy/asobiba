@@ -14,7 +14,7 @@
  */
 
 import { createSeed, createRandom, shuffle } from './random.js';
-import { PLANT, PLANTS, STEP3, RESOURCES, RESOURCE_NAMES, START_MARKET, RESUPPLY, TOKENS, SETUP, START_MONEY, HOUSES, MIN_PLAYERS, MAX_PLAYERS, payment } from './data.js';
+import { PLANT, PLANTS, STEP3, RESOURCES, RESOURCE_NAMES, START_MARKET, RESUPPLY, TOKENS, setupFor, START_MONEY, HOUSES, MIN_PLAYERS, MAX_PLAYERS, payment } from './data.js';
 import { MAPS } from './maps.js';
 import { regionNeighbors, citiesOf, buildCost, buyPrice, canStore, trimResources, bestPower, actualMarket, supplyLeft } from './rules.js';
 
@@ -37,17 +37,18 @@ const isInt = (v) => Number.isInteger(v);
 const cityName = (mapId, id) => MAPS[mapId].cities.find(c => c.id === id)?.name ?? id;
 
 export default class Game {
-    // players: [{ name, isCPU, cpuLevel }]、options: { seed, map: 'germany' | 'usa', regions? }
+    // players: [{ name, isCPU, cpuLevel }]、options: { seed, map: 'germany' | 'usa', regions?, short? }
     constructor(players, options = {}) {
         const n = players.length;
         if (n < MIN_PLAYERS || n > MAX_PLAYERS) throw new Error('人数は2〜6人です');
         const seed = (options.seed ?? createSeed()) >>> 0;
         const mapId = MAPS[options.map] ? options.map : 'germany';
         this.random = createRandom(seed);
-        this.setup = SETUP[n];
+        this.setup = setupFor(n, options.short === true);
         // 乱数の使い方を毎回そろえるため、指定があっても先に地域を引いてから差し替える
         const regions = this.pickRegions(mapId, this.setup.regions);
-        this.options = { seed, map: mapId, regions: options.regions ?? regions };
+        // short は短いときだけ持つ（ない古い保存は、ふつう）
+        this.options = { seed, map: mapId, regions: options.regions ?? regions, ...(options.short === true ? { short: true } : {}) };
         this.mapId = mapId;
         this.regions = [...this.options.regions];
         // 山：3〜10 が最初の市場。13 を上に、段階3のカードを底に。人数によって何枚か抜く

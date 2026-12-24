@@ -307,6 +307,8 @@ export const MAX_WORKERS = 6;      // 大きいワーカーを含めて6人ま�
 export const HAND_LIMIT = 7;
 export const MAX_RESIDUAL = 5;
 export const WIN_VP = 20;
+// 短縮（設定の「短い」）で終わる点
+export const SHORT_WIN_VP = 15;
 export const CELLAR_CAP = { small: 3, medium: 6, large: 9 };
 export const WINE_MIN = { red: 1, white: 1, blush: 4, sparkling: 7 };
 export const grapePrice = (value) => (value <= 3 ? 1 : value <= 6 ? 2 : 3);

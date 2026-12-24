@@ -17,6 +17,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
     return {
         you: seat,
         round: game.round,
+        winVp: game.winVp,
         phase: game.phase,
         stage: game.stage,
         current: game.current,

@@ -36,6 +36,8 @@ export { RESOURCES, RESOURCE_NAMES };
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
 export const WIN_POINTS = 10;
+// 短縮（設定の「短い」）で勝ちになる点
+export const SHORT_WIN_POINTS = 8;
 export const BANK_SIZE = 19;              // 銀行の資源は各19枚
 export const HAND_LIMIT = 7;              // 7 が出たとき、これより多く持っていたら半分捨てる
 export const LONGEST_ROAD_MIN = 5;
@@ -84,12 +86,14 @@ export const allRejected = (trade, players) => players.every(p => p.id === trade
 
 export default class Game {
     // players: [{ name, isCPU }]
-    constructor(players, { seed = createSeed(), mode = 'classic', rules = RULES_VERSION } = {}) {
+    constructor(players, { seed = createSeed(), mode = 'classic', rules = RULES_VERSION, short = false } = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) {
             throw new Error(`${MIN_PLAYERS}〜${MAX_PLAYERS}人で遊んでください`);
         }
         this.seed = seed;
         this.rules = rules;
+        this.short = short === true; // 保存には、短いときだけ入れる（ない古い保存は、ふつう）
+        this.winPoints = this.short ? SHORT_WIN_POINTS : WIN_POINTS;
         this.mode = MODES.includes(mode) ? mode : 'classic';
         this.random = createRandom(seed);
         // proxy: 部屋を出た人の代わりに CPU が打っている
@@ -830,7 +834,7 @@ export default class Game {
     }
 
     checkWin(player) {
-        if (this.phase !== 'play' || this.points(player.id) < WIN_POINTS) return;
+        if (this.phase !== 'play' || this.points(player.id) < this.winPoints) return;
         this.phase = 'end';
         this.pending = null;
         this.trade = null;

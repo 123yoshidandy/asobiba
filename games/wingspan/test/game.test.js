@@ -4,6 +4,22 @@ import { createGameView } from '../public/js/game-view.js';
 import { BIRDS, birdOf, BONUS_CARDS, bonusOf, bonusPoints, GOALS, FOODS } from '../public/js/birds.js';
 import { makeGame, started, skipSetup, food, place, act, snapshot, players } from './helpers.js';
 
+describe('短い設定', () => {
+    it('3ラウンドで終わる設定を、保存と再現で引き継ぐ', () => {
+        const game = new Game(players(2, true), { seed: 3, short: true });
+        expect(game.rounds).toBe(3);
+        expect(createGameView(game, 0).goals).toHaveLength(3);
+        const saved = game.persist();
+        expect(Game.replay(saved.players, saved.options, saved.commands).rounds).toBe(3);
+    });
+
+    it('指定がない（古い保存）ときは4ラウンドで、記録に short を足さない', () => {
+        const game = new Game(players(2, true), { seed: 3 });
+        expect(game.rounds).toBe(4);
+        expect('short' in game.persist().options).toBe(false);
+    });
+});
+
 const cost = (id) => birdOf(id).cost;
 
 describe('データ', () => {

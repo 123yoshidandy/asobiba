@@ -16,7 +16,7 @@
  */
 
 import {
-    RESOURCES, COSTS, countCards, hasCards, emptyCards, WIN_POINTS, BANK_SIZE
+    RESOURCES, COSTS, countCards, hasCards, emptyCards, BANK_SIZE
 } from './game.js';
 import { GEOMETRY, pips, otherEnd } from './board.js';
 import { createNormalizeLevel } from './cpu-levels.js';
@@ -289,7 +289,7 @@ function chooseTurn(game, seat, mind) {
     if (playable.includes('roadBuilding') && player.pieces.road > 0 && game.settlementSpots(seat).length === 0 && game.roadSpots(seat).length > 0) {
         return { type: 'playDev', card: 'roadBuilding' };
     }
-    if (playable.includes('knight') && (game.points(seat) >= WIN_POINTS - 2 || player.knights + 1 >= 3)) {
+    if (playable.includes('knight') && (game.points(seat) >= game.winPoints - 2 || player.knights + 1 >= 3)) {
         return { type: 'playDev', card: 'knight' };
     }
     if (game.devDeck.length > 0 && hasCards(player.hand, COSTS.devCard) && !mind.overlooks('devCard')) {
@@ -470,7 +470,7 @@ function offerCommand(game, seat, mind) {
     if (game.mode !== 'classic' || game.phase !== 'play' || seat !== game.currentPlayerIndex) return null;
     if (!game.rolled || game.pending || game.trade) return null;
     // 勝ちに近い人がいるときは持ちかけない（受ける相手を選べないため）
-    if (game.players.some(p => p.id !== seat && game.points(p.id, { hidden: false }) >= WIN_POINTS - 2)) return null;
+    if (game.players.some(p => p.id !== seat && game.points(p.id, { hidden: false }) >= game.winPoints - 2)) return null;
     const playable = game.playableDevCards(seat);
     if (playable.includes('yearOfPlenty') || playable.includes('monopoly')) return null;
     if (mind.overlooks('offer')) return null;
@@ -545,7 +545,7 @@ function wantsTrade(game, seat, mind) {
     const hand = game.players[seat].hand;
     if (!hasCards(hand, get)) return false;
     const points = game.points(from, { hidden: false });
-    if (points >= WIN_POINTS - 2 || tradedThisTurn(game, seat, from)) return false;
+    if (points >= game.winPoints - 2 || tradedThisTurn(game, seat, from)) return false;
     const extra = countCards(give) - countCards(get);
     if (extra < 0) return false;
 

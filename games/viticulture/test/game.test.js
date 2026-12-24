@@ -360,3 +360,20 @@ describe('ビュー', () => {
         expect(createGameView(game, 0).pending.options.length).toBe(2);
     });
 });
+
+describe('短い設定', () => {
+    it('15点で終わる設定を、保存と再現で引き継ぐ', () => {
+        const game = new Game(players(2, true), { seed: 3, short: true });
+        expect(game.winVp).toBe(15);
+        expect(createGameView(game, 0).winVp).toBe(15);
+        expect(game.clone().winVp).toBe(15);
+        const saved = game.persist();
+        expect(Game.replay(saved.players, saved.options, saved.commands).winVp).toBe(15);
+    });
+
+    it('指定がない（古い保存）ときは20点で、記録に short を足さない', () => {
+        const game = new Game(players(2, true), { seed: 3 });
+        expect(game.winVp).toBe(20);
+        expect('short' in game.persist().options).toBe(false);
+    });
+});

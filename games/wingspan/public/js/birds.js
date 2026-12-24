@@ -26,6 +26,8 @@ export const EGG_COST = [0, 1, 1, 2, 2];
 export const ROW_SIZE = 5;
 export const TURNS_PER_ROUND = [8, 7, 6, 5];
 export const ROUNDS = 4;
+// 短縮（設定の「短い」）のラウンド数
+export const SHORT_ROUNDS = 3;
 // ラウンドの目標（緑の面）の順位ごとの点
 export const GOAL_POINTS = [[4, 1, 0], [5, 2, 1], [6, 3, 2], [7, 4, 3]];
 

@@ -402,3 +402,21 @@ describe('星と得点', () => {
         expect(game.players[0].combatStars).toBe(3);
     });
 });
+
+describe('短い設定', () => {
+    const pair = [{ name: 'A', isCPU: true }, { name: 'B', isCPU: true }];
+
+    it('星4つで終わる設定を、保存と再現で引き継ぐ', () => {
+        const game = new Game(pair, { seed: 3, short: true });
+        expect(game.starsToEnd).toBe(4);
+        expect(createGameView(game, 0).starsToEnd).toBe(4);
+        const saved = game.persist();
+        expect(Game.replay(saved.players, saved.options, saved.commands).starsToEnd).toBe(4);
+    });
+
+    it('指定がない（古い保存）ときは6つで、記録に short を足さない', () => {
+        const game = new Game(pair, { seed: 3 });
+        expect(game.starsToEnd).toBe(6);
+        expect('short' in game.persist().options).toBe(false);
+    });
+});

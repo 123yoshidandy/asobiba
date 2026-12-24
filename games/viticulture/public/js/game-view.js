@@ -22,6 +22,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
     return {
         you: seat,
         year: game.year,
+        winVp: game.winVp,
         season: game.season,
         first: game.first,
         current: game.current,

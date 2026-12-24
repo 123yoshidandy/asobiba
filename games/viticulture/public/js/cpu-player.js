@@ -7,7 +7,7 @@
  * ゲームの乱数は使わない（CPU の判断は記録されないので、使うと再現がずれる）。乱数が要るときは状態から作る
  */
 
-import { CARDS, STRUCTURE, WAKE_ROWS, vineValue, WIN_VP } from './cards.js';
+import { CARDS, STRUCTURE, WAKE_ROWS, vineValue } from './cards.js';
 import { wineCount, matchOrder } from './game.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 import { createRandom } from './random.js';
@@ -186,11 +186,11 @@ function winterNeed(p) {
     return (planted ? 1 : 0) + (planted || grapes ? 1 : 0) + (orders && (grapes || wineCount(p) > 0) ? 1 : 0);
 }
 
-// 残りの年の見込み（いちばん点の多い人が20点に届くまで）
+// 残りの年の見込み（いちばん点の多い人が終わりの点に届くまで）
 function yearsLeft(game) {
     if (game.horizon !== undefined) return game.horizon;
     const lead = Math.max(...game.players.map(q => q.vp));
-    return Math.max(0, Math.min(6, Math.ceil((WIN_VP - lead) / 6)));
+    return Math.max(0, Math.min(6, Math.ceil((game.winVp - lead) / 6)));
 }
 
 function structureValue(game, p, id) {

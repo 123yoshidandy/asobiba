@@ -315,3 +315,17 @@ describe('記録', () => {
         expect(snapshot(copy).length).toBeGreaterThan(0);
     });
 });
+
+describe('短い設定', () => {
+    it('温度・酸素・海洋を進めて始め、保存と再現で同じになる', () => {
+        const game = new Game(players(2), { seed: 3, short: true });
+        expect([game.temperature, game.oxygen, game.oceans]).toEqual([-18, 5, 3]);
+        expect(Object.values(game.tiles).filter(t => t.type === 'ocean').length).toBe(3);
+        expect(Game.replay(players(2), game.options, []).tiles).toEqual(game.tiles);
+    });
+
+    it('指定がない（古い保存）ときは、いちばん下から', () => {
+        const game = new Game(players(2), { seed: 3 });
+        expect([game.temperature, game.oxygen, game.oceans]).toEqual([-30, 0, 0]);
+    });
+});

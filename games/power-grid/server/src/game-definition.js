@@ -32,8 +32,11 @@ export function sanitize(command) {
 // ロビーの設定（CPU の強さは levelSettings が足す）
 const level = levelSettings(normalizeLevel, {
     base: {
-        defaults: () => ({ map: 'germany' }),
-        validate: (patch, current) => ({ map: ['germany', 'usa'].includes(patch?.map) ? patch.map : current.map })
+        defaults: () => ({ map: 'germany', length: 'normal' }),
+        validate: (patch, current) => ({
+            map: ['germany', 'usa'].includes(patch?.map) ? patch.map : current.map,
+            length: ['normal', 'short'].includes(patch?.length) ? patch.length : current.length ?? 'normal'
+        })
     }
 });
 
@@ -42,13 +45,13 @@ export default {
     maxPlayers: MAX_PLAYERS,
     allowCpu: true,
 
-    // ロビーの設定：地図（ドイツ・アメリカ）
+    // ロビーの設定：地図（ドイツ・アメリカ）・長さ（ふつう・短い）
     settings: level,
 
     // シードは、共通部品の乱数から作る（テストでは乱数を固定できる）。部屋の CPU の強さは、ロビーで選ぶ
     create: ({ players, random, settings }) => new Game(
         level.players(players, settings),
-        { seed: Math.floor(random() * 2 ** 32), map: settings?.map === 'usa' ? 'usa' : 'germany' }
+        { seed: Math.floor(random() * 2 ** 32), map: settings?.map === 'usa' ? 'usa' : 'germany', short: settings?.length === 'short' }
     ),
 
     persist: (game) => game.persist(),

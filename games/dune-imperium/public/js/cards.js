@@ -30,6 +30,8 @@ export const ICON_SHORT = { emperor: '皇', guild: 'ギ', bg: 'ベ', fremen: '�
 export const RES_NAME = { solari: 'ソラリ', spice: 'スパイス', water: '水' };
 
 export const WIN_VP = 10;
+// 短縮（設定の「短い」）で終わる点
+export const SHORT_WIN_VP = 8;
 export const HAND_SIZE = 5;
 export const ROW_SIZE = 5;
 export const TROOP_SUPPLY = 12;     // 駐屯地と紛争にいる部隊の合計の上限

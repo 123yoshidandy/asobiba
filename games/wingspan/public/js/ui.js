@@ -49,7 +49,8 @@ export default class UI {
     constructor() {
         installSymbols($('symbols'));
         renderHelpPictures($('help'));
-        this.settings = { cpus: 2, level: 'normal', ...store.load(SETTINGS_KEY) };
+        this.settings = { cpus: 2, level: 'normal', length: 'normal', ...store.load(SETTINGS_KEY) };
+        if (this.settings.length !== 'short') this.settings.length = 'normal';
         if (![1, 2, 3, 4].includes(this.settings.cpus)) this.settings.cpus = 2;
         this.settings.level = normalizeLevel(this.settings.level);
         this.controller = null;
@@ -69,7 +70,7 @@ export default class UI {
             cpuStepDelayMs: 650,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [cpuLevelSetting()],
+            settings: [{ key: 'length', label: '長さ', options: [{ value: 'normal', label: 'ふつう' }, { value: 'short', label: '短い' }] }, cpuLevelSetting()],
             onStart: (controller) => this.begin(controller),
             onUpdate: () => this.update(),
             onError: (message) => {
@@ -96,6 +97,7 @@ export default class UI {
     renderTitle() {
         $('cpu-count').innerHTML = [1, 2, 3, 4].map(n => `<button role="radio" data-cpus="${n}" aria-checked="${n === this.settings.cpus}">${n}</button>`).join('');
         $('level').innerHTML = Object.entries(LEVELS).map(([key, name]) => `<button role="radio" data-level="${key}" aria-checked="${key === this.settings.level}">${name}</button>`).join('');
+        $('length').innerHTML = [['normal', 'ふつう'], ['short', '短い']].map(([key, name]) => `<button role="radio" data-length="${key}" aria-checked="${key === this.settings.length}">${name}</button>`).join('');
         $('resume').hidden = !peekSavedGame();
         $('start').className = $('resume').hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
         $('online-button').hidden = !this.online?.available;
@@ -106,7 +108,7 @@ export default class UI {
         saveStartSettings(START_KEY, this.settings);
         const players = [{ name: currentUser() || 'あなた', isCPU: false }];
         for (let i = 0; i < this.settings.cpus; i++) players.push({ name: CPU_NAMES[i], isCPU: true });
-        return { players, options: { seed: createSeed() }, level: this.settings.level };
+        return { players, options: { seed: createSeed(), ...(this.settings.length === 'short' ? { short: true } : {}) }, level: this.settings.level };
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -117,7 +119,8 @@ export default class UI {
             this.settings = {
                 ...chosen,
                 cpus: [1, 2, 3, 4].includes(used.cpus) ? used.cpus : chosen.cpus,
-                level: normalizeLevel(used.level ?? chosen.level)
+                level: normalizeLevel(used.level ?? chosen.level),
+                length: used.length === 'short' ? 'short' : 'normal'
             };
         }
         try {
@@ -416,9 +419,9 @@ export default class UI {
         } else if (v.phase === 'end') {
             $('round-info').textContent = '終了';
         } else {
-            $('round-info').innerHTML = `第${v.round}R <small>${Math.min(this.me.actions + 1, v.turnsThisRound)}/${v.turnsThisRound}</small>`;
+            $('round-info').innerHTML = `第${v.round}${v.rounds < 4 ? `/${v.rounds}` : ''}R <small>${Math.min(this.me.actions + 1, v.turnsThisRound)}/${v.turnsThisRound}</small>`;
         }
-        const goal = v.goals[Math.min(v.round, 4) - 1];
+        const goal = v.goals[Math.min(v.round, v.goals.length) - 1];
         const now = v.goalNow ? v.goalNow[v.you] : null;
         $('goal-chip').innerHTML = `<small>目標</small><span class="goal-name">${esc(goal.name)}</span>${now != null ? `<b>${now}</b>` : ''}`;
     }
@@ -912,6 +915,13 @@ export default class UI {
             const b = e.target.closest('[data-cpus]');
             if (!b) return;
             this.settings.cpus = Number(b.dataset.cpus);
+            store.save(SETTINGS_KEY, this.settings);
+            this.renderTitle();
+        });
+        $('length').addEventListener('click', (e) => {
+            const b = e.target.closest('[data-length]');
+            if (!b) return;
+            this.settings.length = b.dataset.length;
             store.save(SETTINGS_KEY, this.settings);
             this.renderTitle();
         });

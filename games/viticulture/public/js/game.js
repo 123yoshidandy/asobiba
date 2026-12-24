@@ -25,7 +25,7 @@
 
 import {
     CARDS, DECKS, DECK_NAME, STRUCTURE, STRUCTURES, ACTION, ACTIONS, actionTasks, WAKE_ROWS, MAMAS, PAPAS,
-    FIELD_MAX, START_WORKERS, MAX_WORKERS, HAND_LIMIT, MAX_RESIDUAL, WIN_VP, WINE_MIN, WINE_NAME,
+    FIELD_MAX, START_WORKERS, MAX_WORKERS, HAND_LIMIT, MAX_RESIDUAL, WIN_VP, SHORT_WIN_VP, WINE_MIN, WINE_NAME,
     grapePrice, vineValue, cardTitle
 } from './cards.js';
 import { createSeed, nextRandom } from './random.js';
@@ -59,7 +59,9 @@ export default class Game {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は2〜6人です');
         const seed = (options.seed ?? createSeed()) >>> 0;
         this.rng = seed;
-        this.options = { seed };
+        // short は短いときだけ持つ（ない古い保存は、ふつう）
+        this.options = { seed, ...(options.short === true ? { short: true } : {}) };
+        this.winVp = this.options.short ? SHORT_WIN_VP : WIN_VP;
         const n = players.length;
         this.players = players.map((pl, id) => ({
             id, name: String(pl.name ?? `プレイヤー${id + 1}`), isCPU: !!pl.isCPU, cpuLevel: pl.cpuLevel ?? null,
@@ -262,7 +264,7 @@ export default class Game {
                 this.log(`${p.name}：残りの収入${p.residual}リラ`);
             }
         });
-        if (this.players.some(p => p.vp >= WIN_VP)) {
+        if (this.players.some(p => p.vp >= this.winVp)) {
             this.endGame();
             return;
         }

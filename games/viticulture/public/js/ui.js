@@ -3,7 +3,7 @@
  * 画面はビューだけを見て描く。操作は controller.send() に送る
  */
 
-import { CARDS, STRUCTURES, STRUCTURE, ACTIONS, WAKE_ROWS, MAMAS, PAPAS, DECK_NAME, vineValue, orderText } from './cards.js';
+import { CARDS, STRUCTURES, STRUCTURE, ACTIONS, WAKE_ROWS, MAMAS, PAPAS, DECK_NAME, vineValue, orderText, WIN_VP } from './cards.js';
 import { SEASON_NAME, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
@@ -47,10 +47,11 @@ function loadSettings(key = SETTINGS_KEY) {
         const saved = loadJson(key, {});
         return {
             count: [2, 3, 4, 5, 6].includes(saved.count) ? saved.count : 3,
+            length: saved.length === 'short' ? 'short' : 'normal',
             level: saved.level ? normalizeLevel(saved.level) : 'normal'
         };
     } catch {
-        return { count: 3, level: 'normal' };
+        return { count: 3, length: 'normal', level: 'normal' };
     }
 }
 
@@ -109,7 +110,7 @@ export default class UI {
             cpuStepDelayMs: 650,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [cpuLevelSetting()],
+            settings: [{ key: 'length', label: '長さ', options: [{ value: 'normal', label: 'ふつう' }, { value: 'short', label: '短い' }] }, cpuLevelSetting()],
             onStart: (controller) => this.begin(controller),
             onUpdate: () => this.render(),
             onError: (message) => {
@@ -176,10 +177,10 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { count, level } = this.settings;
+        const { count, level, length } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false },
             ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true, cpuLevel: level }))];
-        this.startGame({ players, options: {} });
+        this.startGame({ players, options: length === 'short' ? { short: true } : {} });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -273,6 +274,13 @@ export default class UI {
             const button = event.target.closest('button[data-count]');
             if (!button) return;
             this.settings.count = Number(button.dataset.count);
+            saveSettings(this.settings);
+            this.renderSetup();
+        });
+        $('#length-choice').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-length]');
+            if (!button) return;
+            this.settings.length = button.dataset.length;
             saveSettings(this.settings);
             this.renderSetup();
         });
@@ -385,6 +393,7 @@ export default class UI {
 
     renderSetup() {
         document.querySelectorAll('#player-count button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.count) === this.settings.count)));
+        document.querySelectorAll('#length-choice button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.length === this.settings.length)));
         document.querySelectorAll('#cpu-level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === this.settings.level)));
     }
 
@@ -472,7 +481,7 @@ export default class UI {
         let who = '';
         if (actor === view.you) who = '<b class="you">あなたの番</b>';
         else if (actor !== undefined) who = `${escapeHtml(view.players[actor].name)}の番`;
-        return `<span class="when">${when}</span>${who}`;
+        return `<span class="when">${when}${view.winVp < WIN_VP ? `・${view.winVp}点まで` : ''}</span>${who}`;
     }
 
     // ---- 動き（描き直しの前後の差） ----

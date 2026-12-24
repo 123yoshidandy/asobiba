@@ -16,7 +16,7 @@
 
 import { CARDS, CORPORATIONS, cardOf } from './cards.js';
 import {
-    SPACES, OFF_MARS, isOnMars, neighbors, RESOURCES, TEMPERATURE, OXYGEN, OCEANS, TEMPERATURE_BONUS, OXYGEN_BONUS, STARTING_TR,
+    SPACES, OFF_MARS, isOnMars, neighbors, RESOURCES, TEMPERATURE, OXYGEN, OCEANS, SHORT_START, TEMPERATURE_BONUS, OXYGEN_BONUS, STARTING_TR,
     STANDARD_PROJECTS, PLANTS_FOR_GREENERY, HEAT_FOR_TEMPERATURE, MILESTONES, MILESTONE_COST, AWARDS, AWARD_COSTS
 } from './data.js';
 import { createSeed, createRandom, shuffle } from './random.js';
@@ -62,6 +62,16 @@ export default class Game {
         this.offers = this.players.map((p, i) => ({ corps: corps.slice(i * 2, i * 2 + 2), cards: this.draw(10) }));
         this.phase = 'setup';
         this.decision = { seat: 0, kind: 'setup', ...this.offers[0] };
+        if (this.options.short === true) this.advanceStart();
+    }
+
+    // 短いとき：温度と酸素を進め、海洋を置いておく（TR やボーナスは、だれにも入らない）
+    advanceStart() {
+        this.temperature = SHORT_START.temperature;
+        this.oxygen = SHORT_START.oxygen;
+        const seas = shuffle(SPACES.filter(s => s.ocean).map(s => s.id), this.random);
+        for (const space of seas.slice(0, SHORT_START.oceans)) this.tiles[space] = { type: 'ocean', owner: null };
+        this.oceans = SHORT_START.oceans;
     }
 
     static replay(players, options, commands) {

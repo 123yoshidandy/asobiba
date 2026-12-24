@@ -16,6 +16,7 @@ export function createGameView(game, seat, { since = null } = {}) {
         turn: game.turn,
         tile: game.tile,
         bagCount: game.bag.length,
+        short: game.options.short === true,
         remaining: remainingCounts(game),
         players: game.players.map(p => ({
             id: p.id, name: p.name, isCPU: p.isCPU, score: p.score, meeples: p.meeples, breakdown: { ...p.breakdown }
