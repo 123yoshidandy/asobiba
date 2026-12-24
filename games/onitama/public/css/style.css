@@ -315,7 +315,7 @@ button.card.peeking { box-shadow: 0 0 0 3px var(--shu); }
     .bar .icon-btn { width: 32px; }
     .status { gap: 6px; padding-left: 2px; font-size: 14px; }
     /* 終局のあとは「もう一度」「結果」が並ぶので、さらに詰めて、勝ち負けと見返しの手数を2行に折り返す */
-    .bar:has(> .end-btn:not([hidden])) .icon-btn { width: 30px; }
+    .bar:has(> .end-btn:not([hidden])) .icon-btn { width: 30px; padding: 0; }
     .bar .btn.end-btn { padding: 0 5px; }
     .bar:has(> .end-btn:not([hidden])) .status { white-space: normal; line-height: 1.2; }
 }
