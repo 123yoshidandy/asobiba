@@ -592,6 +592,7 @@ class UI {
             last: view.over && view.winLine ? -1 : (view.lastMove?.sq ?? -1),
             hint,
             fading: this.fading,
+            taken: view.lastMove?.captured ?? [],     // 取られた交点の薄い印（次の手まで）
             anim: this.anim,
             forbid: restricting ? FORBID : null,
             goal: view.restrict === 'tournament' && view.ply === 0 && this.myTurn() ? [CENTER] : [],
@@ -651,7 +652,12 @@ class UI {
             // 石が出るまで、CPU の手を待たせる
             Motion.hold(300);
         }
-        if (place?.captured.length) this.toast(`${place.captured.length / 2}組を取りました`);
+        if (place?.captured.length) {
+            // 誰が誰の石を取ったか。自分の石が取られたときは「取られました」
+            const what = `${place.captured.length / 2}組（${place.captured.map(coordName).join('・')}）`;
+            const lost = !twoPlayers && view.you !== null && place.seat !== view.you;
+            this.toast(lost ? `${this.nameOf(place.seat)}に${what}取られました` : `${this.nameOf(place.seat)}が${what}取りました`);
+        }
     }
 
     // ---- ダイアログ ----

@@ -103,6 +103,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .pboard .win-ring { fill: none; stroke: var(--gold-light); stroke-width: .1; pointer-events: none; animation: ring-in calc(.4s * var(--motion-scale, 1)) ease-out backwards; }
 @keyframes ring-in { from { opacity: 0; } }
 .pboard .put-ring { fill: none; stroke: #c98a00; stroke-width: .1; pointer-events: none; }
+.pboard .taken { fill: none; stroke: #3d240c; stroke-width: .08; opacity: .7; pointer-events: none; }
+.pboard .taken circle { stroke-dasharray: .16 .12; }
 .pboard .goal-ring { fill: none; stroke: #8a4b00; stroke-width: .09; stroke-dasharray: .2 .14; pointer-events: none; }
 .pboard .x-mark { fill: none; stroke: #c4262d; stroke-width: .11; stroke-linecap: round; pointer-events: none; }
 /* ヒントのおすすめ */
@@ -165,6 +167,12 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .player.active .name { color: var(--gold-light); }
 .player.thinking { animation: think 1.2s ease-in-out infinite; }
 .player.won { box-shadow: inset 0 0 0 2px var(--gold-light); background: rgba(240, 198, 74, .26); }
+/* 狭い画面で持ち時間があるときは、時計を下の段に回して、名前の下の数が切れないようにする */
+@media (max-width: 420px) {
+    .player:has(.game-clock) { flex-wrap: wrap; row-gap: 2px; }
+    .player:has(.game-clock) .who { flex: 1 1 0; }
+    .player .game-clock { flex-basis: 100%; margin-left: 0; text-align: center; }
+}
 @keyframes think { 50% { background: rgba(240, 198, 74, .06); } }
 .status { margin: 0; min-height: 1.5em; text-align: center; font-size: 14px; font-weight: 700; color: var(--gold-light); line-height: 1.5; }
 .place-btn { align-self: center; height: 40px; }

@@ -104,3 +104,13 @@ describe('石の数', () => {
         expect(countStones(boardOf([[1, 1], [2, 2]], [[3, 3]]))).toEqual({ black: 2, white: 1, empty: CELLS - 3 });
     });
 });
+
+describe('取られた交点の印', () => {
+    it('taken の空いた交点に印が付き、石があれば付かない', async () => {
+        const { boardSvg } = await import('../public/js/board-svg.js');
+        const board = Array(19 * 19).fill(0);
+        board[1] = 1;
+        expect(boardSvg({ board, taken: [0, 1] }).match(/class="taken"/g)).toHaveLength(1);
+        expect(boardSvg({ board })).not.toContain('class="taken"');
+    });
+});

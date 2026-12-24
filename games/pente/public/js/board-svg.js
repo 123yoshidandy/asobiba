@@ -22,11 +22,12 @@ const starPoints = (cx, cy, R, r) => Array.from({ length: 10 }, (_, i) => {
 //   rows・cols：描く範囲（両端を含む）。既定は盤全体
 //   open：押せる交点（Set）。ホバーで石の影が出る（影の色は --ghost）。pending：仮に置いた交点（仮置き。次の色の薄い石と金の輪）
 //   win：5つ並んだ石（金の輪）。last：最後に置いた石。hint：おすすめ。fading：いま取られた石 [{ sq, color }]（消えていく）。anim：置いたばかりの石（ぽんと出る）
+//   taken：直前の手で石が取られた交点（薄い点線の丸とバツ）
 //   put：いま置いた石（金の輪）。goal：次に置くところなどの印（点線の輪）。mark：印を付ける交点（赤いバツ）。forbid：置けない範囲 { rows: [r0, r1], cols: [c0, c1] }（斜線の四角）
 //   pendingColor：仮置きの石の色
 //   labels：縁に列と行の名前を書く（既定は盤全体のときだけ）
 //   width：画面の幅（px）。scale：1単位あたりの px。どちらもなければ親の大きさに合わせる。className：svg の class
-export function boardSvg({ board = null, rows = [0, SIZE - 1], cols = [0, SIZE - 1], open = null, pending = -1, pendingColor = 1, win = [], last = -1, hint = -1, fading = [], anim = -1, put = [], goal = [], mark = [], forbid = null, labels = null, width = null, scale = 0, className = '', label = '盤' } = {}) {
+export function boardSvg({ board = null, rows = [0, SIZE - 1], cols = [0, SIZE - 1], open = null, pending = -1, pendingColor = 1, win = [], last = -1, hint = -1, fading = [], taken = [], anim = -1, put = [], goal = [], mark = [], forbid = null, labels = null, width = null, scale = 0, className = '', label = '盤' } = {}) {
     const [r0, r1] = rows;
     const [c0, c1] = cols;
     const full = r0 === 0 && r1 === SIZE - 1 && c0 === 0 && c1 === SIZE - 1;
@@ -45,6 +46,7 @@ export function boardSvg({ board = null, rows = [0, SIZE - 1], cols = [0, SIZE -
     const putSet = new Set(put);
     const goalSet = new Set(goal);
     const markSet = new Set(mark);
+    const takenSet = new Set(taken);
     const fadeMap = new Map(fading.map(f => [f.sq, f.color]));
     const parts = [];
     parts.push(`<rect class="wood" x="${num(x0)}" y="${num(y0)}" width="${num(w)}" height="${num(h)}" rx="0.5"/>`);
@@ -89,6 +91,7 @@ export function boardSvg({ board = null, rows = [0, SIZE - 1], cols = [0, SIZE -
             } else if (fadeMap.has(sq)) {
                 inner += `<g class="stone-g fade" style="transform-origin:${c}px ${r}px"><use href="#d-${fadeMap.get(sq) === 1 ? 'black' : 'white'}" x="${num(c - size / 2)}" y="${num(r - size / 2)}" width="${size}" height="${size}"/></g>`;
             }
+            if (takenSet.has(sq) && !color) inner += `<g class="taken"><circle cx="${c}" cy="${r}" r="0.38"/><path d="M${num(c - 0.13)} ${num(r - 0.13)}L${num(c + 0.13)} ${num(r + 0.13)}M${num(c + 0.13)} ${num(r - 0.13)}L${num(c - 0.13)} ${num(r + 0.13)}"/></g>`;
             if (pending === sq && !color) inner += `<g class="pending"><use href="#d-${pendingColor === 1 ? 'black' : 'white'}" x="${num(c - size / 2)}" y="${num(r - size / 2)}" width="${size}" height="${size}"/><circle class="pending-ring" cx="${c}" cy="${r}" r="0.62"/></g>`;
             if (winSet.has(sq)) inner += `<circle class="win-ring" cx="${c}" cy="${r}" r="0.64"/>`;
             if (putSet.has(sq)) inner += `<circle class="put-ring" cx="${c}" cy="${r}" r="0.64"/>`;
