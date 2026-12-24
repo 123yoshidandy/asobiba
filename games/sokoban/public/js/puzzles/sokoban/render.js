@@ -1,6 +1,6 @@
 /**
  * 倉庫番の画面
- * 盤をなぞる（スワイプ）・盤をタップ（その向きに1マス）・下の矢印ボタンで動く
+ * 盤をなぞる（スワイプ）・盤をタップ（その向きに1マス）・下の矢印ボタン・パソコンの矢印キーで動く
  * 盤の大きさは、入れ物に合わせて拡大・縮小する。盤の下に、ステージ・手数・押した数を出す
  * 最少の記録は、puzzle-kit が覚えて結果の窓に出す（index.js の records）。ここでは覚えない
  */
@@ -47,6 +47,7 @@ const CSS = `
 const ARROWS = { u: '↑', d: '↓', l: '←', r: '→' };
 const ARROW_LABELS = { u: '上へ', d: '下へ', l: '左へ', r: '右へ' };
 const PAD_ORDER = ['l', 'u', 'd', 'r'];
+const KEYS = { ArrowUp: 'u', ArrowDown: 'd', ArrowLeft: 'l', ArrowRight: 'r' };
 const FACE = { u: [0, -0.07], d: [0, 0.07], l: [-0.07, 0], r: [0.07, 0] };
 
 export function render(container, puzzle, initial, { onInput = () => {}, readOnly = false } = {}) {
@@ -210,6 +211,16 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         board.addEventListener('pointercancel', () => { anchor = null; });
     }
 
+    // 矢印キー。開いている窓があるとき・盤が隠れているとき・入力欄では、何もしない
+    const onKey = (event) => {
+        const key = KEYS[event.key];
+        if (!key || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+        if (event.target?.closest?.('input, textarea, select') || document.querySelector('dialog[open]') || !root.getClientRects().length) return;
+        event.preventDefault();
+        move(key);
+    };
+    if (!readOnly) document.addEventListener('keydown', onKey);
+
     paint();
     return {
         update(next, options = {}) {
@@ -219,6 +230,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         },
         destroy() {
             stopObserving();
+            document.removeEventListener('keydown', onKey);
             root.remove();
         }
     };

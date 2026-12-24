@@ -1,3 +1,4 @@
+import { undoCountToSolvable } from '../public/js/puzzles/sokoban/logic.js';
 import { describe, it, expect } from 'vitest';
 import { validPuzzle, boardInfo, step, playedState, boxesDone, solveFrom, boardRows, puzzleOf } from '../public/js/puzzles/sokoban/logic.js';
 import STAGES from '../public/js/puzzles/sokoban/stages.js';
@@ -206,5 +207,25 @@ describe('ヒント', () => {
         expect(records.metrics.map(m => m.id)).toEqual(['steps', 'pushes']);
         expect(records.measure(puzzle, play(puzzle, 'rr'))).toEqual([2, 1]);
         expect(records.measure(puzzle, { moves: 'q' })).toEqual([]);
+    });
+});
+
+describe('行き詰まりから戻る手数', () => {
+    const puzzle = { stage: 1, total: 1, rows: ['#####', '#@  #', '# $ #', '#  .#', '#####'] };
+
+    it('荷物を動かせない所へ押したあとは、押す前まで戻す手数を言う', () => {
+        const state = { moves: 'ddrur' }; // u で荷物を上の壁ぎわへ押して、そのあと1歩
+        expect(undoCountToSolvable(puzzle, state)).toBe(2);
+        const hint = sokoban.hint(puzzle, state);
+        expect(hint.input).toEqual({ back: true });
+        expect(hint.message).toContain('2手戻すと運べます');
+    });
+});
+
+describe('面の番号', () => {
+    it('problemKey は、シードで出る面と合う', () => {
+        LEVELS.forEach(level => [0, 5, 12, 123456789].forEach(seed => {
+            expect(sokoban.generate(seed, level).stage).toBe(sokoban.problemKey(seed, level) + 1);
+        }));
     });
 });
