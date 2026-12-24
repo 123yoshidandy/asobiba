@@ -24,6 +24,14 @@ const ROUNDS = 5;             // 終局まで進まないときに、切り直�
 const NEXT_CLICKS = 6;
 const GUARD_MS = 450;         // 結果の窓は、開いた直後の押しを受け付けない
 
+// はじめの設定が1人用のゲーム：CPU と遊ぶように、開始の前に順に押すボタン（1人用では、記録の続きを CPU に打たせられない）
+const BEFORE_START = {
+    set: ['[data-mode="cpu"]'],
+    yahtzee: ['#cpus-up'],
+    'high-low': ['#count [data-value="2"]', '#rival [data-value="cpu"]'],
+    ubongo: ['#count-select [data-value="2"]']
+};
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---- ページの中で動かす関数（toString して送る。外の変数は使えない）
@@ -363,6 +371,13 @@ async function shootGame(chrome, baseUrl, game, out) {
         // 開始を押して、保存を読む
         await open('');
         await evaluate(call(settle, 4000));
+        for (const selector of BEFORE_START[game] ?? []) {
+            if (!await evaluate(`(() => { const b = document.querySelector(${JSON.stringify(selector)}); b?.click(); return Boolean(b); })()`)) {
+                add('-', `撮れない：設定のボタンが見つからない（${selector}）`);
+                return rows;
+            }
+            await sleep(200);
+        }
         if (!await waitFor(() => evaluate(clickExpr(config.selectors.start, '開始|スタート|はじめる|始める')), 5000)) {
             add('-', '撮れない：開始のボタンが見つからない');
             return rows;
