@@ -2,7 +2,7 @@
  * ヤジリン
  * 問題・状態・入力の形は logic.js の先頭。細い輪を作り、輪の通らないマスをヒントのマスから黒マスに変えながら、解が1つのままの問題にする
  * ヒントは、まちがった印を消す → 1つの決まり（マス・矢印・輪）で決まる印 → 1つためすと行き詰まる印 → 答えの印、の順に出す
- * ヒントの cells（光らせるもの）は { k: 'c', i: マス } か { k: 'e', i: 辺 } の配列
+ * ヒントの cells（光らせるもの）は { k: 'c', i: マス }・{ k: 'e', i: 辺 }・{ k: 'x', i: 辺 }（理由にした × の候補。盤には入れない）の配列
  */
 
 import {
@@ -46,8 +46,18 @@ const MESSAGES = {
     'arrow-all': () => '矢印の先で、黒にできるマスの数が、数字と同じです。すべて黒マスです'
 };
 
+// × にした理由（盤にない × を、ヒントで見せるときに言う）
+const CROSS_REASONS = {
+    'black-cell': '先が黒マス',
+    'cell-full': '先のマスに、もう線が2本ある',
+    loop: 'つなぐと小さな輪になる',
+    'loop-done': '輪がもう閉じている',
+    try: '線を引くと、先で行き詰まる'
+};
+
 // 決まったもの（found）を、入力とヒントの光らせるものにする
-function hintOf(found) {
+// crossed：頭の中で × にした辺 → 理由。理由のマス（focus）の辺で、盤にまだ × がないものを、× の候補として一緒に見せる
+function hintOf(found, geo, board, crossed) {
     const highlight = [];
     if (found.focus !== undefined) highlight.push({ k: 'c', i: found.focus });
     let input;
@@ -58,7 +68,15 @@ function hintOf(found) {
         input = { edges: found.edges, value: LINE };
         found.edges.forEach(i => highlight.push({ k: 'e', i }));
     }
-    return { input, cells: highlight, message: MESSAGES[found.rule](found) };
+    const around = found.focus === undefined ? [] : geo.vertexEdges[found.focus];
+    const crosses = around.filter(edge => crossed.has(edge) && board[edge] !== CROSS);
+    crosses.forEach(i => highlight.push({ k: 'x', i }));
+    let message = MESSAGES[found.rule](found);
+    if (crosses.length) {
+        const reasons = [...new Set(crosses.map(edge => CROSS_REASONS[crossed.get(edge)]))].join('／');
+        message = `色の × の辺は通せません（${reasons}）。だから、${message}`;
+    }
+    return { input, cells: highlight, message };
 }
 
 // 閉じた輪（どのマスも線が2本の、ひとつながりの線）の辺を返す
@@ -208,18 +226,14 @@ const yajilin = {
         const base = toSolver(puzzle, state);
         const lineHint = (edge, message) => ({ input: { edges: [edge], value: LINE }, cells: [{ k: 'e', i: edge }], message });
         const blackHint = (cell, message) => ({ input: { cells: [cell], cellValue: BLACK }, cells: [{ k: 'c', i: cell }], message });
-        let viaCross = false;
+        const crossed = new Map(); // 頭の中で × にした辺 → 理由
         for (let guard = 0; guard <= geo.edgeCount + geo.cellCount; guard++) {
             const found = findDeduction(model, base);
             if (found?.contradiction) break;
             if (found) {
-                if (found.cells || found.value === 1) {
-                    const hint = hintOf(found);
-                    if (viaCross) hint.message = `まわりの辺が × になるので、${hint.message}`;
-                    return hint;
-                }
+                if (found.cells || found.value === 1) return hintOf(found, geo, state.edges, crossed);
                 applyFound(base, found);
-                viaCross = true;
+                found.edges.forEach(edge => crossed.set(edge, found.rule));
                 continue;
             }
 
@@ -228,7 +242,7 @@ const yajilin = {
             for (let edge = 0; edge < geo.edgeCount; edge++) if (base.e[edge] < 0) unknownEdges.push(edge);
             const nearEnd = (edge) => geo.edgeEnds[edge].some(v => geo.vertexEdges[v].some(x => base.e[x] === 1));
             unknownEdges.sort((a, b) => Number(nearEnd(b)) - Number(nearEnd(a)));
-            let crossed = false;
+            let advanced = false;
             for (const edge of unknownEdges) {
                 for (const value of [0, 1]) {
                     const trial = { e: base.e.slice(), c: base.c.slice() };
@@ -236,12 +250,13 @@ const yajilin = {
                     if (propagate(model, trial)) continue;
                     if (value === 0) return lineHint(edge, 'ここを × にすると、先で行き詰まります。線が入ります');
                     base.e[edge] = 0;
-                    viaCross = crossed = true;
+                    crossed.set(edge, 'try');
+                    advanced = true;
                     break;
                 }
-                if (crossed) break;
+                if (advanced) break;
             }
-            if (crossed) continue;
+            if (advanced) continue;
             for (const cell of model.free.filter(x => base.c[x] < 0 && answer.black[x])) {
                 const trial = { e: base.e.slice(), c: base.c.slice() };
                 trial.c[cell] = 0;
