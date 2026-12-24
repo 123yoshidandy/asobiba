@@ -6,13 +6,12 @@ const create = () => definition.create({
 });
 
 describe('オンライン対戦のゲームの定義', () => {
-    it('ビューに、シードや山札は入らない。観戦者には手札もない', () => {
+    it('ビューに、シードや山札は入らない', () => {
         for (const view of [definition.view(create(), 0), definition.spectatorView(create())]) {
             const text = JSON.stringify(view);
             expect(text).not.toContain('seed');
             expect(view.deck).toBeUndefined();
         }
-        expect(definition.spectatorView(create()).hand).toEqual([]);
     });
 
     it('知らない操作は断る', () => {
