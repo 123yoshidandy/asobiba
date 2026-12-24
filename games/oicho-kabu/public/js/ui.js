@@ -67,6 +67,8 @@ export default class UI {
         this.display = null;    // 画面に描いている状態（再生の途中ではビューより遅れている）
         this.queue = [];        // まだ再生していないイベント
         this.timer = null;
+        this.current = null;    // 再生している出来事
+        this.actionsHtml = null; // 操作の欄に描いた中身（同じなら描き直さない）
         this.lastSeq = 0;
         this.hint = null;
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
@@ -137,6 +139,7 @@ export default class UI {
         this.controller = controller;
         this.hint = null;
         this.queue = [];
+        this.current = null;
         this.lastSettle = null;
         this.couldAct = false;
         this.view = this.controller.getView();
@@ -167,6 +170,7 @@ export default class UI {
         this.controller = null;
         clearTimeout(this.timer);
         this.timer = null;
+        this.current = null;
         ['#result', '#log-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
@@ -229,7 +233,7 @@ export default class UI {
         $('#hint').addEventListener('click', () => this.showHint());
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
-            if (!button || button.disabled || !this.canAct()) return;
+            if (!button || button.disabled || !this.canUse()) return;
             this.act(button.dataset.act);
         });
 
@@ -265,6 +269,20 @@ export default class UI {
         return !!view && this.idle() && view.phase !== 'end' && view.you !== null;
     }
 
+    // ほかの席の「もう1枚」「勝負」を見せているだけで、自分はまだ選べるか（子は同時に進めるので、待たせない）
+    // このとき自分の札と回は、画面と今の状態で同じ
+    choosingMeanwhile() {
+        const view = this.view;
+        if (!view || view.you === null || view.phase !== 'play' || !view.legal.stand) return false;
+        const others = e => (e.type === 'hit' || e.type === 'stand') && e.seat !== view.you;
+        return !!this.current && others(this.current) && this.queue.every(others);
+    }
+
+    // 操作のボタンを使えるか
+    canUse() {
+        return this.canAct() || this.choosingMeanwhile();
+    }
+
     act(type) {
         const { legal } = this.view;
         if (!legal[type]) {
@@ -272,6 +290,7 @@ export default class UI {
             return;
         }
         this.controller?.send({ type });
+        this.renderActions(); // 再生の途中に押したときも、すぐボタンを片付ける
     }
 
     // ---- 再生 ----
@@ -291,12 +310,14 @@ export default class UI {
         this.timer = null;
         if (!this.controller) return;
         if (this.queue.length === 0) {
+            this.current = null;
             this.display = this.fromView(this.view);
             this.render();
             this.afterIdle();
             return;
         }
         const event = this.queue.shift();
+        this.current = event;
         let delay;
         this.stepping = true; // 描いているあいだは、操作を受け付けない見た目にする
         try {
@@ -427,29 +448,36 @@ export default class UI {
 
     // ---- ヒント ----
 
+    // ヒントを出した場面。ほかの子の操作では変わらない（回・段階・自分の札の枚数）
+    hintKey() {
+        const view = this.view;
+        return `${view?.round}/${view?.phase}/${view?.players?.[view.you]?.cards.length}`;
+    }
+
     showHint() {
-        if (!this.canAct()) return;
+        if (!this.canUse()) return;
         const advice = adviceFromView(this.view);
         if (!advice) return;
         const { command, win } = advice;
         music.play('select');
-        this.hint = { at: this.view.moves, command };
+        this.hint = { key: this.hintKey(), command };
         const pct = (v) => `${Math.round(v * 100)}%`;
         this.toast(command.type === 'next' ? '次のラウンドへ進みましょう'
             : `出た札を数えると「${ACTION_LABELS[command.type]}」がおすすめ（勝つ見込み：${win.hit === null ? '' : `引く ${pct(win.hit)}・`}勝負 ${pct(win.stand)}）`);
         this.renderActions();
     }
 
-    // おすすめのボタンに .recommended を付ける。盤面が進んだら消す
+    // おすすめのボタンに .recommended を付ける。自分の札か回が変わったら消す
     markHint() {
-        const can = this.canAct() && suggestFromView(this.view) !== null;
+        const can = this.canUse() && suggestFromView(this.view) !== null;
         $('#hint').disabled = !can;
         document.querySelectorAll('.recommended').forEach(el => el.classList.remove('recommended'));
         const hint = this.hint;
-        if (!hint || hint.at !== this.view?.moves || !can) {
+        if (!hint || hint.key !== this.hintKey()) {
             this.hint = null;
             return;
         }
+        if (!can) return;
         $(`#actions [data-act="${hint.command.type}"]`)?.classList.add('recommended');
     }
 
@@ -575,6 +603,7 @@ export default class UI {
     renderEndActions() {
         const spectator = [this.view.you, this.view.seat].includes(null);
         const again = spectator ? '' : '<button type="button" class="btn primary" data-end="again">もう一度</button>';
+        this.actionsHtml = null;
         $('#actions').innerHTML = `<button type="button" class="btn secondary" data-end="result">結果</button>${again}`;
     }
 
@@ -586,7 +615,7 @@ export default class UI {
         const d = this.display;
         if (!view || !d) return;
         let html = '';
-        if (this.canAct()) {
+        if (this.canUse()) {
             const { legal } = view;
             if (legal.stand) {
                 html = ['hit', 'stand'].map(type =>
@@ -602,7 +631,9 @@ export default class UI {
         } else if (this.idle() && view.phase !== 'end') {
             html = '<span class="act-label muted">進んでいます</span>';
         }
-        $('#actions').innerHTML = html;
+        // 同じ中身なら描き直さない（ほかの子が進むたびに作り直すと、押している途中の押下が効かなくなる）
+        if (html !== this.actionsHtml) $('#actions').innerHTML = html;
+        this.actionsHtml = html;
         this.markHint();
     }
 
