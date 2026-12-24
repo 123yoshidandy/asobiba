@@ -69,3 +69,11 @@ export function nextStage(list, id) {
     const group = inGroup(list, stage.difficulty);
     return group[group.findIndex(s => s.id === id) + 1] ?? null;
 }
+
+// 面のボタンを押したとき、始めるか、確かめるか。解きかけがあるときは、同じ面を2回押すと始める（armed は1回目の { id, at }）
+// armed を返したら始めない。指やマウスの二度押しは、guardMs の間は数えない（キーボードは待たせない）
+export function pressStage(armed, id, { hasSave, now, pointer = false, guardMs = 0 }) {
+    if (!hasSave) return { armed: null };
+    if (armed?.id !== id) return { armed: { id, at: now } };
+    return { armed: pointer && now < armed.at + guardMs ? armed : null };
+}
