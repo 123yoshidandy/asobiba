@@ -3,6 +3,7 @@
  * 画面には getView() でビューを渡し、操作は send() で受け取る（オンライン対戦のコントローラーと同じ形）
  * 操作のたびに { players, options, commands } を保存し、「続きから」で記録から再現する
  * 待った（undo）は、記録を縮めて再現し直す。CPU 戦では、自分の直前の手とそのあとの CPU の手をまとめて戻す
+ * 目隠しでは待ったを使えない（戻しても、見えたものは忘れられないため）
  */
 
 import Game from './game.js';
@@ -84,6 +85,7 @@ class LocalGameController {
 
     // 待ったで残す記録の長さ。戻せないなら null
     undoLength() {
+        if (this.game.blind) return null;
         const commands = this.game.commands;
         for (let i = commands.length - 1; i >= 0; i--) {
             if (this.humanSeats.includes(commands[i].playerId)) return i;

@@ -10,6 +10,9 @@
  *   スワップすると、2人の色が入れ替わる（1手目の石は盤に残り、それを打った人の色を後手が引き継ぐ）。次は、元の先手（青になる）が打つ
  *   先手は、後手がスワップしたくなるほど強くも、しなくてよいほど弱くもない1手目を選ぶことになり、先手の有利が薄まる
  *
+ * 目隠し（options.blind。既定はなし）：相手の石は見えない。相手の石があるマスに置こうとすると、そこに石があると分かり、
+ * 番は移らずに選び直す（この操作も記録に残し、分かったマスは known に入れる）。スワップは使わない。終わったら全部見せる
+ *
  * 画面の都合で決めた点（README にも書く）
  * - スワップできるのは1手目のあとの1回だけ
  */
@@ -30,6 +33,8 @@ class Game {
         this.options = { ...options };
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
         this.board = emptyBoard();
+        this.blind = !!options.blind;
+        this.known = [[], []];  // 目隠し：席ごとに、ぶつかって分かった相手の石のマス
         this.redSeat = options.firstSeat === 1 ? 1 : 0;
         this.current = this.redSeat;
         this.ply = 0;           // 置いた石の数
@@ -60,7 +65,7 @@ class Game {
     }
 
     get swapEnabled() {
-        return !!this.options.swap;
+        return !!this.options.swap && !this.blind;
     }
 
     // スワップできるか：ルールがあり、先手が1手目を置いたところで、後手の番（1回だけ）
@@ -85,8 +90,9 @@ class Game {
         if (command.type === 'place') {
             const { sq } = command;
             if (!Number.isInteger(sq) || sq < 0 || sq >= CELLS) return this.fail('マスが正しくありません');
-            if (!isEmptyAt(this.board, sq)) return this.fail('そのマスには石があります');
-            this.place(playerId, sq);
+            if (isEmptyAt(this.board, sq)) this.place(playerId, sq);
+            else if (this.isUnknown(playerId, sq)) this.bump(playerId, sq);
+            else return this.fail('そのマスには石があります');
             this.commands.push({ playerId, command: { type: 'place', sq } });
             return true;
         }
@@ -100,12 +106,24 @@ class Game {
         return this.fail('操作が正しくありません');
     }
 
+    // 目隠しで、その席にはまだ見えていない相手の石か
+    isUnknown(seat, sq) {
+        return this.blind && this.board[sq] !== this.seatColor(seat) && !this.known[seat].includes(sq);
+    }
+
+    // 相手の石にぶつかった。番は移らない
+    bump(seat, sq) {
+        this.known[seat].push(sq);
+        this.pushEvent({ type: 'bump', seat, sq });
+    }
+
     place(seat, sq) {
         const color = this.seatColor(seat);
         this.board[sq] = color;
         this.ply++;
         this.lastMove = { seat, sq, color };
-        this.log(`${this.players[seat].name}：${coordName(sq)}`);
+        // 記録の行は2人とも読めるので、目隠しではマスの名前を書かない
+        this.log(`${this.players[seat].name}：${this.blind ? '石を置いた' : coordName(sq)}`);
         this.pushEvent({ type: 'place', seat, sq, color });
         const line = winPath(this.board, color);
         if (line) this.finish(seat, line);

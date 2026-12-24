@@ -4,6 +4,7 @@
  * - 盤は六角形のマスの菱形（board-svg.js）。置けるマスを押すと石を置く（オンラインと持ち時間なしでは、薄い石を置いてから、もう一度押して決める）。ヒントは金の輪と★
  * - 縦長の画面では、盤を回した向き（rotated）で大きく描く。赤の辺（上下）は左右に、青の辺（左右）は上下に見える
  * - スワップのルールがあるとき、後手は1手目のあとに「スワップ」のボタンが押せる
+ * - 目隠し（CPU 戦とオンライン）：相手の石は描かない。相手の石にぶつかったら知らせて、そのマスの石を見せる
  * - 2つの辺がつながったら、つないだ石の道を金で光らせて知らせる
  */
 
@@ -37,14 +38,15 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const reduceMotion = () => !Motion.enabled(); // 動きを減らす設定のとき
 
 function loadSettings() {
-    const defaults = { mode: 'cpu', level: 'normal', color: 1, swap: 'off' };
+    const defaults = { mode: 'cpu', level: 'normal', color: 1, swap: 'off', blind: 'off' };
     try {
         const saved = loadJson(SETTINGS_KEY, {});
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
             level: normalizeLevel(saved.level ?? defaults.level),
             color: [1, 2].includes(saved.color) ? saved.color : defaults.color,
-            swap: ['on', 'off'].includes(saved.swap) ? saved.swap : defaults.swap
+            swap: ['on', 'off'].includes(saved.swap) ? saved.swap : defaults.swap,
+            blind: ['on', 'off'].includes(saved.blind) ? saved.blind : defaults.blind
         };
     } catch {
         return defaults;
@@ -81,7 +83,7 @@ class UI {
             cpuStepDelayMs: 700,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [clockSetting(FISCHER_PRESETS), { key: 'swap', label: 'スワップ', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] }, cpuLevelSetting()],
+            settings: [clockSetting(FISCHER_PRESETS), { key: 'swap', label: 'スワップ', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] }, { key: 'blind', label: '目隠し', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり（スワップなし）' }] }, cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -176,11 +178,12 @@ class UI {
 
     newGame() {
         const { mode, level, color, swap } = this.settings;
+        const blind = mode === 'cpu' && this.settings.blind === 'on';   // 2人で1台では、相手の石を隠せない
         const players = mode === 'two'
             ? [{ name: 'プレイヤー1', isCPU: false }, { name: 'プレイヤー2', isCPU: false }]
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         if (mode === 'cpu' && color === 2) players.reverse();
-        this.startGame({ players, options: { startedAt: Date.now(), swap: swap === 'on' } });
+        this.startGame({ players, options: { startedAt: Date.now(), swap: swap === 'on' && !blind, ...(blind ? { blind: true } : {}) } });
     }
 
     stopGame() {
@@ -210,6 +213,7 @@ class UI {
         pick('#cpu-level', 'level');
         pick('#color', 'color', Number);
         pick('#swap-rule', 'swap');
+        pick('#blind-rule', 'blind');
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
@@ -306,13 +310,15 @@ class UI {
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
-        const { mode, level, color, swap } = this.settings;
+        const { mode, level, color, swap, blind } = this.settings;
         const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
         mark('#mode', mode);
         mark('#cpu-level', level);
         mark('#color', color);
         mark('#swap-rule', swap);
+        mark('#blind-rule', blind);
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
+        $('#swap-rule').classList.toggle('off', mode === 'cpu' && blind === 'on');   // 目隠しではスワップしない
     }
 
     // 盤全体の小さな絵。赤が上から下までつながった場面（つないだ道を金で囲む）
@@ -344,6 +350,8 @@ class UI {
             <h3>スワップ</h3>
             <p>ヘックスは先手が有利です。そこで、タイトルで「スワップ：あり」を選ぶと、先手の1手目のあとに、後手が「スワップ」を選べます。スワップすると、<b>2人の色が入れ替わり</b>、1手目の石は盤に残ったまま、後手がその色（赤）を引き継ぎます。次は元の先手（青になる）が打ちます。先手は、スワップされてもされなくても損をしないように、ほどほどの1手目を選ぶことになります。</p>
             ${pic('swap')}
+            <h3>目隠し</h3>
+            <p>相手の石が見えない遊び方です（CPU 戦とオンライン）。相手の石があるマスに置こうとすると、<b>そこに石があると分かり</b>、番はそのままで選び直せます。分かった石は、そのあとも見えます。スワップと待ったはありません。終わると全部の石が見えます。CPU も、知っている石だけで考えます。</p>
             <h3>操作</h3>
             <p>置けるマスを押すと薄く置かれ、<b>同じマスをもう一度押す</b>と決まります（持ち時間がある CPU 戦・2人対戦は、1回で決まります）。最後に置いた石には白い点が付きます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。盤は、画面が縦長のときは回して大きく表示します（そのとき、赤の辺は左右に、青の辺は上下に見えます。色のついた辺で確かめてください）。</p>
             <p>終局のあとは、対局者の欄の両側の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
@@ -360,7 +368,8 @@ class UI {
         this.view = view;
         // 相手の手が来た・手が戻ったら、薄い石は消す
         if (this.draft && (!this.myTurn() || view.ply !== this.draft.ply || view.board[this.draft.sq])) this.draft = null;
-        this.review.record(view);
+        // 目隠しの端末の中の対局は、途中の局面を積まない（終局のあとに、記録から全部見える形で作り直す）
+        if (this.controller.isOnline || !view.blind || view.over) this.review.record(view);
         this.playEvents(view, prev);
         this.renderPlayers(view);
         this.renderStatus(view);
@@ -394,7 +403,7 @@ class UI {
     stepReview(delta) {
         const controller = this.controller;
         if (!controller || !this.view?.over) return;
-        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null)));
+        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null, { reveal: true })));
         // 見返し始めたら、結果の窓はあとから出さない
         this.resultTimer?.();
         this.resultTimer = null;
@@ -499,6 +508,10 @@ class UI {
         if (!prev || !fresh.length) return;
         const place = [...fresh].reverse().find(e => e.type === 'place');
         const swap = fresh.find(e => e.type === 'swap');
+        if (!view.over && fresh.some(e => e.type === 'bump' && e.seat === view.you)) {
+            music.play('error');
+            this.toast('そこには相手の石がありました。選び直してください');
+        }
         // 音：自分の手は「置く」、CPU の手のあとは自分の番（2人で遊ぶときは、どちらの手も自分の手）。終わったら勝ち負け
         const twoPlayers = this.hotseat(view);
         const ending = view.over && !prev.over;
@@ -517,7 +530,7 @@ class UI {
             this.recordLocalResult(view);
         }
         if (place && !reduceMotion()) {
-            this.anim = place.sq;
+            this.anim = place.sq ?? -1;
             // 石が出るまで、CPU の手を待たせる
             Motion.hold(300);
         }
