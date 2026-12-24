@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import Game, { normalizeOptions, ROUND_LIMITS } from '../public/js/game.js';
+import Game, { normalizeOptions, ROUND_LIMITS, bustText } from '../public/js/game.js';
 import { aimPoint } from '../public/js/board.js';
 import { game, exact } from './helpers.js';
 
@@ -295,5 +295,22 @@ describe('記録からの再現', () => {
     it('再現できない記録は、投げる（例外）', () => {
         const first = new Game([{ name: 'A' }, { name: 'B' }], { seed: 1 }).first;
         expect(() => Game.replay([{ name: 'A' }, { name: 'B' }], { seed: 1 }, [{ playerId: 1 - first, command: exact(0, 0) }])).toThrow();
+    });
+});
+
+describe('バーストの理由', () => {
+    // 残り rem にしてから、狙った場所に投げる
+    const bustAt = (rem, kind, n, doubleOut) => {
+        const g = game(2, { mode: '01', start: 301, doubleOut });
+        g.state.scores[g.current] = rem;
+        g.state.turn.startScore = rem;
+        return at(g, kind, n);
+    };
+
+    it('超えた・残り1・ダブルでない、を区別する', () => {
+        expect(bustText(bustAt(20, 'T', 10, false))).toBe('超えてバースト');
+        expect(bustText(bustAt(21, 'S', 20, true))).toBe('残り1でバースト');
+        expect(bustText(bustAt(20, 'S', 20, true))).toBe('ダブルでなくバースト');
+        expect(bustText({ bust: true })).toBe('バースト');
     });
 });

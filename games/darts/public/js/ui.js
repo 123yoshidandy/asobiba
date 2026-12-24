@@ -11,7 +11,7 @@ import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_
 import * as Motion from './motion/motion.js';
 import { boardInner, aimMarkup, dartMarkup, SEAT_MARKS } from './art.js';
 import { breathSpread, WORLD, R_DOUBLE_OUT, SPREAD_MIN_HUMAN, SPREAD_MAX_HUMAN } from './board.js';
-import { MODE_NAMES, MAX_PLAYERS, STARTS, MODES } from './game.js';
+import { MODE_NAMES, MAX_PLAYERS, STARTS, MODES, bustText } from './game.js';
 import { normalizeLevel } from './cpu-player.js';
 import { createSeed } from './random.js';
 import { renderHelpPictures } from './help-pictures.js';
@@ -471,7 +471,7 @@ export default class UI {
         const v = this.view;
         const mine = event.seat === v.seat;
         let text;
-        if (event.bust) text = 'バースト';
+        if (event.bust) text = bustText(event);
         else if (event.ring === 'miss') text = '外れ';
         else text = `${event.name} ${event.points}点`;
         if (!mine) text = `${this.nameOf(event.seat)}　${text}`;
@@ -629,7 +629,7 @@ export default class UI {
             if (e.seq <= last) continue;
             let text = null;
             if (e.type === 'throw') {
-                const detail = e.bust ? 'バースト' : e.ring === 'miss' ? '外れ' : `${e.name} ${e.points}点`;
+                const detail = e.bust ? bustText(e) : e.ring === 'miss' ? '外れ' : `${e.name} ${e.points}点`;
                 const extra = view.mode === '01' && !e.bust ? `（残り ${e.remaining}）` : '';
                 text = `${this.nameOf(e.seat)}　${e.dart + 1}投目　${detail}${extra}`;
             } else if (e.type === 'turn') text = `${this.nameOf(e.seat)}の番（ラウンド${e.round}）`;

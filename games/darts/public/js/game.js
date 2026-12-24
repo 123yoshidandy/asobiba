@@ -119,6 +119,7 @@ export default class Game {
             const bust = left < 0 || (this.options.doubleOut && (left === 1 || (left === 0 && !isDouble(info))));
             if (bust) {
                 record.bust = true;
+                record.bustReason = left < 0 ? 'over' : left === 1 ? 'one' : 'double';
                 s.scores[seat] = s.turn.startScore;
                 s.turn.bust = true;
             } else {
@@ -249,6 +250,10 @@ export default class Game {
 }
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+// バーストした理由の文（理由がない出来事は「バースト」だけ）
+export const BUST_TEXT = { over: '超えてバースト', one: '残り1でバースト', double: 'ダブルでなくバースト' };
+export const bustText = (event) => BUST_TEXT[event.bustReason] ?? 'バースト';
 
 // 結果の文（履歴・結果画面で使う）
 export function resultText(game) {
