@@ -13,6 +13,8 @@
  * - 詰み：手番の側に指せる手がなければ負け
  * - 千日手：同じ局面（盤・持ち駒・手番）が4回現れたら終わり。連続王手の千日手は、王手をかけ続けた側の負け
  * - 投了：どちらの席からでもできる
+ * - 5×5（options.variant: 'five'）：玉・金・銀・角・飛・歩が1枚ずつ。敵陣は一番奥の1段。ほかは本将棋と同じ（駒落ち・ランダム配置はない）
+ * - 持ち駒なし（options.noHand）：取った駒は使えない。千日手のほか、盤に玉だけになるか、100手の間に駒の取り・歩の前進・成りがなければ引き分け
  *
  * ルールと違う点・画面の都合で決めた点（README にも書く）
  * - 千日手（連続王手でないもの）は、指し直しではなく引き分けで終わる
@@ -24,7 +26,7 @@
  * - 時刻は持たない。手番が始まった時刻（turnStartedAt）は、コントローラーとサーバーが外から入れる
  */
 
-import { Position, HANDICAPS, SENTE, makeMove, makeDrop, moveFrom, moveTo, isDrop, dropType, isPromote, typeOf } from './rules.js';
+import { Position, HANDICAPS, SENTE, makeMove, makeDrop, moveFrom, moveTo, isDrop, dropType, isPromote, typeOf, FU, OU } from './rules.js';
 import { moveText, sideNames, sideMarks, squareName, PIECE_NAME } from './notation.js';
 import { MiniPosition, miniMoveText, MINI_REPETITION, CELLS } from './mini.js';
 import { normalizeClock, createClockSides, limitOf, spend } from './clock.js';
@@ -32,6 +34,7 @@ import { normalizeClock, createClockSides, limitOf, spend } from './clock.js';
 export const PLAYERS = 2;
 export const REPETITION = 4;
 export const FOUL_LIMIT = 9;   // 衝立将棋：反則がこの回数になると負け
+export const QUIET_LIMIT = 100;   // 持ち駒なし：駒の取り・歩の前進・成りのない手がこの数続くと引き分け
 const MAX_EVENTS = 150;
 
 export const COMMAND_FIELDS = { move: ['from', 'to', 'promote'], drop: ['piece', 'to'], resign: [] };
@@ -77,7 +80,7 @@ export default class Game {
     // options.clock：持ち時間の設定（clock.js。なければ時計なし）
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
-        const { clock, handicap, upper, layout, layoutSeed, senteSeat, goal, variant, fog, ...rest } = options;
+        const { clock, handicap, upper, layout, layoutSeed, senteSeat, goal, variant, fog, noHand, ...rest } = options;
         // 衝立将棋（相手の駒が見えない。反則の手は指さずに数える）
         this.fog = fog === true;
         if (this.fog && variant === 'mini') throw new Error('3×4の将棋では選べない設定です');
@@ -86,9 +89,20 @@ export default class Game {
         this.tried = [];            // この手番で反則になった手
         this.moveSides = [];        // 各手を指した側（衝立将棋の伏せた棋譜に使う）
         this.ownLogs = [];          // 衝立将棋：指した本人に見せる棋譜（盤の相手の駒に左右されない書き方）
-        // 盤（なければ本将棋の 9×9。'mini' は 3×4。mini.js）
-        if (variant !== undefined && variant !== 'standard' && variant !== 'mini') throw new Error('遊び方が正しくありません');
-        this.variant = variant === 'mini' ? 'mini' : 'standard';
+        // 盤（なければ本将棋の 9×9。'mini' は 3×4。mini.js。'five' は 5×5）
+        if (variant !== undefined && !['standard', 'mini', 'five'].includes(variant)) throw new Error('遊び方が正しくありません');
+        this.variant = variant ?? 'standard';
+        if (this.variant === 'five') {
+            if ((handicap && handicap !== 'none') || layout === 'random' || this.fog) throw new Error('5×5の将棋では選べない設定です');
+            rest.variant = 'five';
+        }
+        // 持ち駒なし（本将棋の盤だけ）
+        this.noHand = noHand === true;
+        if (this.noHand) {
+            if (this.variant !== 'standard' || this.fog) throw new Error('持ち駒なしでは選べない設定です');
+            rest.noHand = true;
+        }
+        this.quiet = 0;             // 持ち駒なし：引き分けまでを数える手の数
         if (this.variant === 'mini') {
             if ((handicap && handicap !== 'none') || layout === 'random' || goal === 'check') throw new Error('3×4の将棋では選べない設定です');
             rest.variant = 'mini';
@@ -115,9 +129,11 @@ export default class Game {
         this.turnStartedAt = null;  // 手番が始まった時刻（コントローラーとサーバーが入れる。記録には入れない）
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? names[this.sideOfSeat(id)]), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
         this.pos = this.variant === 'mini' ? new MiniPosition()
+            : this.variant === 'five' ? Position.five()
             : this.handicap ? Position.handicap(this.handicap, this.upper)
                 : this.layoutSeed !== null ? Position.random(this.layoutSeed) : Position.initial();
         this.pos.checkWins = this.goal === 'check';
+        if (this.noHand) this.pos.noHand = true;
         this.ply = 0;
         this.phase = 'play';
         this.winner = null;         // 勝った席（引き分けは null）
@@ -271,6 +287,8 @@ export default class Game {
         const text = (mini ? miniMoveText : moveText)(this.pos, m, this.lastMove?.to ?? null, sideMarks(this.upper));
         const captured = isDrop(m) ? 0 : this.pos.board[moveTo(m)];
         this.moveSides.push(this.pos.side);
+        const progress = !!captured || (!isDrop(m) && (isPromote(m) || typeOf(this.pos.board[moveFrom(m)]) === FU));
+        this.quiet = progress ? 0 : this.quiet + 1;
         if (this.fog) {
             const type = isDrop(m) ? dropType(m) : typeOf(this.pos.board[moveFrom(m)]);
             this.ownLogs.push(`${sideMarks(this.upper)[this.pos.side]}${squareName(moveTo(m))}${PIECE_NAME[type]}${isDrop(m) ? '打' : isPromote(m) ? '成' : ''}`);
@@ -302,7 +320,13 @@ export default class Game {
             this.finish(seat, 'check');
             return;
         }
-        if (!this.pos.hasLegalMove()) this.finish(seat, 'checkmate');
+        if (!this.pos.hasLegalMove()) {
+            this.finish(seat, 'checkmate');
+            return;
+        }
+        if (!this.noHand) return;
+        if (this.pos.board.every(p => !p || typeOf(p) === OU)) this.finish(null, 'bare-kings');
+        else if (this.quiet >= QUIET_LIMIT) this.finish(null, 'no-progress');
     }
 
     // 千日手。連続王手なら王手をかけ続けた側の負け、そうでなければ引き分け
@@ -326,6 +350,8 @@ export default class Game {
             resign: `${names[loser]}の投了。まで${this.ply}手で${names[winner]}の勝ち`,
             timeout: `まで${this.ply}手で${names[loser]}の時間切れ。${names[winner]}の勝ち`,
             repetition: `まで${this.ply}手で千日手`,
+            'bare-kings': `まで${this.ply}手で引き分け（盤に玉だけ）`,
+            'no-progress': `まで${this.ply}手で引き分け（${QUIET_LIMIT}手の間、駒の取り・歩の前進・成りがない）`,
             'perpetual-check': `連続王手の千日手。まで${this.ply}手で${names[winner]}の勝ち`,
             foul: `${names[loser]}の反則負け。まで${this.ply}手で${names[winner]}の勝ち`
         }[reason];

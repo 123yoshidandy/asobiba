@@ -43,10 +43,14 @@ export const isPromote = (m) => (m & PROMOTE_FLAG) !== 0;
 export const isDrop = (m) => (m & 127) > DROP_BASE;
 export const dropType = (m) => (m & 127) - DROP_BASE;
 
-// 敵陣（成れる段）と、行き所のない段
-export const inZone = (side, sq) => (side === SENTE ? rowOf(sq) <= 2 : rowOf(sq) >= 6);
-export function deadEnd(side, type, sq) {
-    const r = side === SENTE ? rowOf(sq) : 8 - rowOf(sq);   // 自分から見て一番奥が 0
+// 5×5 の将棋は、9×9 の盤の右上（1〜5筋、一〜五段）を使う。升の番号と棋譜の表記は本将棋と同じ
+export const FIVE = 5;
+export const FIVE_INSIDE = Array.from({ length: 81 }, (_, sq) => rowOf(sq) < FIVE && colOf(sq) >= SIZE - FIVE);
+
+// 敵陣（成れる段）と、行き所のない段。size は盤の1辺（9 か 5。5×5 の敵陣は一番奥の1段）
+export const inZone = (side, sq, size = SIZE) => (side === SENTE ? rowOf(sq) : size - 1 - rowOf(sq)) < (size === FIVE ? 1 : 3);
+export function deadEnd(side, type, sq, size = SIZE) {
+    const r = side === SENTE ? rowOf(sq) : size - 1 - rowOf(sq);   // 自分から見て一番奥が 0
     if (type === FU || type === KY) return r === 0;
     if (type === KE) return r <= 1;
     return false;
@@ -93,6 +97,11 @@ for (const side of [SENTE, GOTE]) {
         }
     }
 }
+
+// 5×5 の盤の外を除いた動き（盤は四角なので、走る駒の升の列は途中で切れるだけ）
+const onlyInside = (list) => list.filter(sq => FIVE_INSIDE[sq]);
+const FIVE_STEPS = STEPS.map(types => types.map(squares => squares.map(onlyInside)));
+const FIVE_RAYS = RAYS.map(types => types.map(squares => squares.map(rays => rays.map(onlyInside).filter(ray => ray.length))));
 
 const GOLD_LIKE = new Set([KI, TO, NY, NK, NG]);
 
@@ -168,6 +177,20 @@ export class Position {
         this.h2 = 0;
         this.caps = [];     // 取った駒（unmake で戻す）
         this.checkWins = false;   // 「王手で勝ち」の遊び方（王手が勝ちなので、打ち歩詰めの禁じ手はない）
+        this.noHand = false;      // 「持ち駒なし」の遊び方（取った駒は使えない）
+        this.useSize(SIZE);
+    }
+
+    // 盤の1辺（9 か 5）と、その大きさの動きの表
+    useSize(size) {
+        this.size = size;
+        this.steps = size === FIVE ? FIVE_STEPS : STEPS;
+        this.rays = size === FIVE ? FIVE_RAYS : RAYS;
+    }
+
+    // 5×5 の最初の局面（玉・金・銀・角・飛と歩が1枚ずつ）
+    static five() {
+        return Position.fromSfen('rbsgk/4p/5/P4/KGSBR b -');
     }
 
     static initial() {
@@ -193,7 +216,9 @@ export class Position {
         const pos = new Position();
         const [boardText, sideText = 'b', handText = '-'] = sfen.trim().split(/\s+/);
         const rows = boardText.split('/');
-        if (rows.length !== SIZE) throw new Error('SFEN の段の数が正しくありません');
+        if (rows.length !== SIZE && rows.length !== FIVE) throw new Error('SFEN の段の数が正しくありません');
+        pos.useSize(rows.length);
+        const left = SIZE - pos.size;   // 5×5 は右の5列
         rows.forEach((row, r) => {
             let c = 0;
             for (let i = 0; i < row.length; i++) {
@@ -211,10 +236,10 @@ export class Position {
                 const type = SFEN_TYPES[letter.toUpperCase()];
                 if (!type) throw new Error(`SFEN の駒が正しくありません: ${letter}`);
                 const side = letter === letter.toUpperCase() ? SENTE : GOTE;
-                pos.board[r * SIZE + c] = pieceOf(side, promoted ? type + PROMOTE : type);
+                pos.board[r * SIZE + left + c] = pieceOf(side, promoted ? type + PROMOTE : type);
                 c++;
             }
-            if (c !== SIZE) throw new Error('SFEN の列の数が正しくありません');
+            if (c !== pos.size) throw new Error('SFEN の列の数が正しくありません');
         });
         pos.side = sideText === 'w' ? GOTE : SENTE;
         if (handText !== '-') {
@@ -229,10 +254,10 @@ export class Position {
 
     toSfen() {
         const rows = [];
-        for (let r = 0; r < SIZE; r++) {
+        for (let r = 0; r < this.size; r++) {
             let text = '';
             let empty = 0;
-            for (let c = 0; c < SIZE; c++) {
+            for (let c = SIZE - this.size; c < SIZE; c++) {
                 const p = this.board[r * SIZE + c];
                 if (!p) {
                     empty++;
@@ -295,6 +320,8 @@ export class Position {
         pos.h1 = this.h1;
         pos.h2 = this.h2;
         pos.checkWins = this.checkWins;
+        pos.noHand = this.noHand;
+        pos.useSize(this.size);
         return pos;
     }
 
@@ -340,7 +367,7 @@ export class Position {
         } else {
             const p = this.board[from];
             const cap = this.board[to];
-            if (cap) this.addHand(us, unpromote(typeOf(cap)), 1);
+            if (cap && !this.noHand) this.addHand(us, unpromote(typeOf(cap)), 1);
             this.setPiece(from, 0);
             this.setPiece(to, m & PROMOTE_FLAG ? p + PROMOTE : p);
             this.caps.push(cap);
@@ -361,7 +388,7 @@ export class Position {
             const p = this.board[to];
             this.setPiece(to, cap);
             this.setPiece(from, m & PROMOTE_FLAG ? p - PROMOTE : p);
-            if (cap) this.addHand(us, unpromote(typeOf(cap)), -1);
+            if (cap && !this.noHand) this.addHand(us, unpromote(typeOf(cap)), -1);
         }
     }
 
@@ -373,6 +400,8 @@ export class Position {
         const b = this.board;
         const opp = by ^ 1;
         const base = by * 16;
+        const STEPS = this.steps;
+        const RAYS = this.rays;
         for (const x of STEPS[opp][FU][sq]) if (b[x] === base + FU) return true;
         for (const x of STEPS[opp][KE][sq]) if (b[x] === base + KE) return true;
         for (const x of STEPS[opp][GI][sq]) if (b[x] === base + GI) return true;
@@ -424,12 +453,12 @@ export class Position {
             const p = b[sq];
             if (!p || sideOf(p) !== us) continue;
             const type = typeOf(p);
-            for (const to of STEPS[us][type][sq]) {
+            for (const to of this.steps[us][type][sq]) {
                 const target = b[to];
                 if (target && sideOf(target) === us) continue;
                 this.pushMove(list, sq, to, type, captures && !target);
             }
-            for (const ray of RAYS[us][type][sq]) {
+            for (const ray of this.rays[us][type][sq]) {
                 for (const to of ray) {
                     const target = b[to];
                     if (target && sideOf(target) === us) break;
@@ -447,7 +476,7 @@ export class Position {
         for (let type = 1; type < 8; type++) {
             if (!hand[type]) continue;
             for (let to = 0; to < 81; to++) {
-                if (b[to] || deadEnd(us, type, to)) continue;
+                if (b[to] || (this.size === FIVE && !FIVE_INSIDE[to]) || deadEnd(us, type, to, this.size)) continue;
                 if (type === FU && pawnFiles & (1 << colOf(to))) continue;   // 二歩
                 list.push((DROP_BASE + type) | (to << 7));
             }
@@ -459,9 +488,9 @@ export class Position {
     pushMove(list, from, to, type, quietOnly) {
         const us = this.side;
         const m = from | (to << 7);
-        if (canPromoteType(type) && (inZone(us, from) || inZone(us, to))) {
+        if (canPromoteType(type) && (inZone(us, from, this.size) || inZone(us, to, this.size))) {
             list.push(m | PROMOTE_FLAG);
-            if (!quietOnly && !deadEnd(us, type, to)) list.push(m);
+            if (!quietOnly && !deadEnd(us, type, to, this.size)) list.push(m);
             return;
         }
         if (!quietOnly) list.push(m);

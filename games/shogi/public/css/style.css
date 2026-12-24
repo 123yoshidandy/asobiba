@@ -138,6 +138,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     .logo { margin: 0; font-size: 36px; }
     .setup { gap: 8px; }
     .segmented.clocks { grid-template-columns: repeat(6, auto); }
+    body #kind { grid-template-columns: repeat(6, auto); }
 }
 
 /* ---- 対局の画面 ---- */
@@ -234,6 +235,15 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 }
 .board.mini { grid-template-columns: repeat(3, var(--cw)) var(--lab); grid-template-rows: var(--lab) repeat(4, var(--ch)); }
 .board.mini .stars { width: calc(3 * var(--cw)); height: calc(4 * var(--ch)); }
+/* 5×5 の将棋 */
+.main.five > * {
+    --cw: min(calc((100cqw - var(--lab) - 2 * var(--pad)) / 5), calc((100cqh - 2 * var(--hand) - 2 * var(--gap) - var(--lab) - 2 * var(--pad)) / 5.5), 68px);
+    --bw: min(100cqw, max(calc(5 * var(--cw) + var(--lab) + 2 * var(--pad)), 300px));
+}
+.board.five { grid-template-columns: repeat(5, var(--cw)) var(--lab); grid-template-rows: var(--lab) repeat(5, var(--ch)); }
+.board.five .stars { width: calc(5 * var(--cw)); height: calc(5 * var(--ch)); }
+/* 遊び方は6つあるので、3つずつ2段に並べる */
+#kind { display: inline-grid; grid-template-columns: repeat(3, auto); }
 /* 衝立将棋：相手に駒を取られた升は赤い枠、反則の回数は帯に出す */
 .board .cell.lost { box-shadow: inset 0 0 0 3px var(--red); }
 .hand .fouls { flex: none; color: var(--muted); font-size: 11px; font-weight: 700; white-space: nowrap; }
@@ -253,6 +263,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     .hand .who { max-width: 100%; }
     .main.mini > * { --cw: min(calc((100cqw - 2 * var(--hand) - 2 * var(--gap) - var(--lab) - 2 * var(--pad)) / 3), calc((100cqh - var(--lab) - 2 * var(--pad)) / 4.4)); }
     .main.mini .hand { width: var(--hand); height: calc(4 * var(--ch) + var(--lab) + 2 * var(--pad)); }
+    .main.five > * { --cw: min(calc((100cqw - 2 * var(--hand) - 2 * var(--gap) - var(--lab) - 2 * var(--pad)) / 5), calc((100cqh - var(--lab) - 2 * var(--pad)) / 5.5)); }
+    .main.five .hand { width: var(--hand); height: calc(5 * var(--ch) + var(--lab) + 2 * var(--pad)); }
     .hand .chips { flex: 1; flex-wrap: wrap; align-content: flex-start; gap: 2px; }
 }
 

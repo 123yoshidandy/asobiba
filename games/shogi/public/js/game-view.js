@@ -7,7 +7,7 @@
 import { miniAttacks, CELLS } from './mini.js';
 import { sideMarks } from './notation.js';
 import { FOUL_LIMIT } from './game.js';
-import { moveFrom, moveTo, isDrop, dropType, isPromote, sideOf, typeOf, rowOf, colOf, deadEnd, STEPS, RAYS, FU, SIZE } from './rules.js';
+import { moveFrom, moveTo, isDrop, dropType, isPromote, sideOf, typeOf, rowOf, colOf, deadEnd, STEPS, RAYS, FU, FIVE, FIVE_INSIDE, SIZE } from './rules.js';
 
 // board[sq] の駒の利き（升の一覧）。味方のいる升も、守っているので入る
 export function attacksFrom(board, sq) {
@@ -35,7 +35,8 @@ export function blockedReason(view, selected, to = null) {
         return file ? '二歩：同じ筋に歩があります' : null;
     }
     const side = view.current;
-    const open = sq => !view.board[sq] || sideOf(view.board[sq]) !== side;
+    const size = view.variant === 'five' ? FIVE : SIZE;
+    const open = sq => (size === SIZE || FIVE_INSIDE[sq]) && (!view.board[sq] || sideOf(view.board[sq]) !== side);
     const moves = view.moves.filter(m => (selected.drop ? m.drop === selected.drop : m.from === selected.from));
     if (to === null ? moves.length > 0 : moves.some(m => m.to === to)) return null;
     const guard = '王手を防いでください';
@@ -45,7 +46,7 @@ export function blockedReason(view, selected, to = null) {
         if (selected.drop === FU && view.board.some((p, sq) => p && sideOf(p) === side && typeOf(p) === FU && colOf(sq) === colOf(to))) {
             return '二歩：同じ筋に歩があります';
         }
-        if (deadEnd(side, selected.drop, to)) return `${rowOf(to) === (side ? SIZE - 1 : 0) ? '一番奥' : '奥の2段'}には打てません（動けなくなります）`;
+        if (deadEnd(side, selected.drop, to, size)) return `${rowOf(to) === (side ? size - 1 : 0) ? '一番奥' : '奥の2段'}には打てません（動けなくなります）`;
         if (view.check) return guard;
         return selected.drop === FU ? '打ち歩詰め：歩を打って詰ませることはできません' : null;
     }
@@ -137,7 +138,8 @@ export function createGameView(game, seat, { since = 0, reveal = false } = {}) {
         fouls: [...game.fouls], // 反則の回数（両方に知らせる）
         fouled: [],
         foulLimit: FOUL_LIMIT,
-        variant: game.variant,  // 'mini' は 3×4 の盤
+        variant: game.variant,  // 'mini' は 3×4、'five' は 5×5 の盤
+        noHand: game.noHand,    // 持ち駒なし
         goal: game.goal,        // 'check' は王手で勝ち
         handicap: game.handicap,
         upper: game.upper,     // 駒落ちの上手の席（平手は null）

@@ -38,7 +38,9 @@ export const MINI_LEVELS = {
     normal: { depth: 2, noise: 60, slip: 0.35 },
     strong: { depth: 9, nodeLimit: 60000 }
 };
-const optionsOf = (game, level) => (game.variant === 'mini' ? MINI_LEVELS : LEVELS)[level];
+// 5×5 の将棋（手が少ないので、局面の上限まで深く読む）
+export const FIVE_LEVELS = { ...LEVELS, strong: { depth: 3, maxDepth: 8, nodeLimit: 60000 } };
+const optionsOf = (game, level) => (game.variant === 'mini' ? MINI_LEVELS : game.variant === 'five' ? FIVE_LEVELS : LEVELS)[level];
 // やさしいが、無作為ではなく読んで指す割合
 const EASY_SENSIBLE = 0.12;
 // 旧い強さの id（保存した設定・遊びかけの対局・部屋の保存）を今の3段階に読み替える。知らない id は ふつう

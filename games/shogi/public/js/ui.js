@@ -9,7 +9,7 @@
  *   CPU 戦では、アプリが隠れている間は時計を止める。オンラインでは止めず、相手の時計が0になったらサーバーに確かめてもらう（ping）
  */
 
-import { SIZE, SENTE, GOTE, HAND_TYPES, PROMOTE, HANDICAPS, sideOf, typeOf, randomSetup } from './rules.js';
+import { SIZE, FIVE, SENTE, GOTE, HAND_TYPES, PROMOTE, HANDICAPS, sideOf, typeOf, randomSetup } from './rules.js';
 import { createSeed } from './random.js';
 import { KAN, PIECE_NAME, PIECE_CHAR, squareName, sideNames, sideMarks } from './notation.js';
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_MOVE_MS, peekSavedGame } from './game-controller.js';
@@ -33,12 +33,14 @@ const SETTINGS_KEY = 'shogi.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
 const RESULT_DELAY_MS = 900;
 const PLACE_MS = 220;   // 置いた駒の動き（.piece.placed）の長さ
-const REASON_TEXT = { checkmate: '詰み', resign: '投了', repetition: '千日手', 'perpetual-check': '連続王手の千日手', timeout: '時間切れ', check: '王手', king: '王を取った', try: '王が一番奥に到着', foul: '反則' };
+const REASON_TEXT = { checkmate: '詰み', resign: '投了', repetition: '千日手', 'perpetual-check': '連続王手の千日手', timeout: '時間切れ', check: '王手', king: '王を取った', try: '王が一番奥に到着', foul: '反則', 'bare-kings': '盤に玉だけ', 'no-progress': '手が進まない' };
 // 遊び方。game は対局の options に足すもの
 const KINDS = {
     standard: { label: '本将棋', game: {} },
     check: { label: '王手で勝ち', game: { goal: 'check' }, desc: '先に王手をかけたら勝ち' },
-    mini: { label: '3×4', game: { variant: 'mini' }, desc: '王を取るか、王が一番奥に着いて取られなければ勝ち' },
+    mini: { label: '3×4', game: { variant: 'mini' }, small: true, desc: '王を取るか、王が一番奥に着いて取られなければ勝ち' },
+    five: { label: '5×5', game: { variant: 'five' }, small: true, desc: '駒は6枚ずつ。成れるのは一番奥の段' },
+    nohand: { label: '持ち駒なし', game: { noHand: true }, desc: '取った駒は使えない。玉だけ・100手進展なしは引き分け' },
     fog: { label: '衝立', game: { fog: true }, desc: '相手の駒は見えない。反則9回で負け' }
 };
 const KIND_OPTIONS = Object.entries(KINDS).map(([value, k]) => ({ value, label: k.label }));
@@ -102,7 +104,7 @@ export default class UI {
             minPlayers: PLAYERS,
             maxPlayers: PLAYERS,
             settings: [
-                { key: 'kind', label: '遊び方（3×4は駒落ち・配置なし）', options: KIND_OPTIONS },
+                { key: 'kind', label: '遊び方（3×4と5×5は駒落ち・配置なし）', options: KIND_OPTIONS },
                 { key: 'clock', label: '持ち時間', options: CLOCK_OPTIONS },
                 { key: 'handicap', label: '駒落ち', options: HANDICAP_IDS.map(value => ({ value, label: handicapLabel(value) })) },
                 { key: 'giver', label: '駒を落とす側', options: [{ value: 'host', label: 'ホスト' }, { value: 'guest', label: '相手' }] },
@@ -195,7 +197,8 @@ export default class UI {
     newGame() {
         saveStartSettings(START_KEY, this.settings);
         const { mode, level, side, giver, layout, kind } = this.settings;
-        const handicap = kind === 'mini' ? 'none' : this.settings.handicap;   // 3×4 には駒落ちがない
+        const small = !!KINDS[kind].small;
+        const handicap = small ? 'none' : this.settings.handicap;   // 3×4 と 5×5 には駒落ちがない
         // 駒落ちは、席1を上手にする（上手から指す）。CPU 戦では、駒を落とす側で人の席が決まる
         const upper = handicap === 'none' ? null : 1;
         const clock = CLOCK_PRESETS[this.settings.clock]?.clock ?? null;
@@ -205,7 +208,7 @@ export default class UI {
         const humanSecond = upper === null ? side === 1 : giver === 'you';
         if (mode === 'cpu' && humanSecond) players.reverse();
         // ランダム配置は、平手だけ。seed を記録に入れるので、「続きから」と待ったでも同じ配置になる
-        const random = upper === null && layout === 'random' && kind !== 'mini' ? { layout, layoutSeed: createSeed() } : {};
+        const random = upper === null && layout === 'random' && !small ? { layout, layoutSeed: createSeed() } : {};
         // startedAt は記録の id に使う（始めた時刻で対局を区別する）
         this.startGame({ players, options: { ...(clock ? { clock } : {}), ...(upper === null ? {} : { handicap, upper }), ...random, ...KINDS[kind].game, startedAt: Date.now() } });
     }
@@ -472,8 +475,8 @@ export default class UI {
 
     renderSetup() {
         const { mode, level, side, clock, giver, layout, kind } = this.settings;
-        const mini = kind === 'mini';
-        const handicap = mini ? 'none' : this.settings.handicap;
+        const small = !!KINDS[kind].small;
+        const handicap = small ? 'none' : this.settings.handicap;
         if (!$('#kind').children.length) {
             $('#kind').innerHTML = KIND_OPTIONS.map(o => `<button type="button" role="radio" data-value="${o.value}">${o.label}</button>`).join('');
         }
@@ -488,14 +491,14 @@ export default class UI {
         mark('#giver', giver);
         mark('#layout', layout);
         mark('#kind', kind);
-        $('#layout').hidden = mini || handicap !== 'none';   // ランダム配置は本将棋の平手だけ
-        $('#handicap').hidden = mini;
-        $('#kind-desc').textContent = KINDS[kind].desc ?? '';
+        $('#layout').hidden = small || handicap !== 'none';   // ランダム配置は 9×9 の平手だけ
+        $('#handicap').hidden = small;
+        $('#kind-desc').textContent = [KINDS[kind].desc, small ? '駒落ちとランダム配置は9×9の盤だけ' : ''].filter(Boolean).join('。');
         const index = HANDICAP_IDS.indexOf(handicap);
         $('#handicap .value').textContent = handicapLabel(handicap);
         $('#handicap [data-step="-1"]').disabled = index === 0;
         $('#handicap [data-step="1"]').disabled = index === HANDICAP_IDS.length - 1;
-        $('#subtitle').textContent = mini ? '3×4の将棋'
+        $('#subtitle').textContent = small ? `${KINDS[kind].label}の将棋`
             : `${kind === 'standard' ? '本将棋' : KINDS[kind].label}・${handicapLabel(handicap)}${handicap === 'none' && layout === 'random' ? '・ランダム配置' : ''}`;
         // 駒落ちのときは、手番の代わりに、駒を落とす側を選ぶ
         $('#side').hidden = handicap !== 'none';
@@ -515,6 +518,10 @@ export default class UI {
             ${pic('mate')}
             <h3 data-tab="遊び方">王手で勝ち</h3>
             <p>ほかの決まりは本将棋と同じで、<strong>先に王手をかけた側の勝ち</strong>です。王手が勝ちなので、打ち歩詰めの禁じ手はありません。</p>
+            <h3 data-tab="遊び方">5×5の将棋</h3>
+            <p>5×5 の盤に、玉・金・銀・角・飛と歩が1枚ずつ。<strong>敵陣は一番奥の1段</strong>で、歩はそこで必ず成ります。持ち駒・二歩・打ち歩詰め・千日手の決まりは本将棋と同じです。駒落ちとランダム配置はありません。</p>
+            <h3 data-tab="遊び方">持ち駒なし</h3>
+            <p>取った駒は盤から消え、打てません。詰みにくいので、千日手のほかに、<strong>盤に玉だけ</strong>になったときと、<strong>100手の間、駒を取らず、歩も進まず、成る手もない</strong>ときは引き分けです。駒落ち・ランダム配置と一緒に遊べます。</p>
             <h3 data-tab="遊び方">3×4の将棋</h3>
             <p>横3升・縦4升の小さな盤で、王・飛・角・歩を1枚ずつ持ちます。<strong>王</strong>は周りの8升、<strong>飛</strong>は縦横に1升だけ、<strong>角</strong>は斜めに1升だけ、<strong>歩</strong>は前に1升です。歩は一番奥に着くと必ず<strong>と</strong>（金の動き）になります。</p>
             <p><strong>相手の王を取る</strong>か、<strong>自分の王が一番奥の段に着いて、次の相手の手で取られなければ勝ち</strong>です。取った駒は持ち駒になり、空いた升ならどこにでも打てます（打った歩は、一番奥でも成りません）。王手を放置する手・二歩の禁じ手はありません。同じ局面が3回現れたら引き分けです。</p>
@@ -691,8 +698,9 @@ export default class UI {
         const threats = new Set(peek === null ? [] : attacksFrom(view.board, peek));
         const flip = this.bottomSide() === GOTE;
         const mini = view.board.length === MINI_CELLS;
-        const cols = mini ? MINI_COLS : SIZE;
-        const rows = view.board.length / cols;
+        const five = view.variant === 'five';
+        const cols = mini ? MINI_COLS : five ? FIVE : SIZE;
+        const rows = mini ? view.board.length / cols : cols;
         const targets = new Map();
         const hinted = this.hintTarget();
         this.movesFor(this.myTurn() ? this.selected : null).forEach(m => targets.set(m.to, m));
@@ -704,7 +712,9 @@ export default class UI {
         parts.push('<span class="coord corner"></span>');
         for (let r = 0; r < rows; r++) {
             for (let c = 0; c < cols; c++) {
-                const sq = flip ? view.board.length - 1 - (r * cols + c) : r * cols + c;
+                // 5×5 は 9×9 の右上を使う
+                const sq = five ? (flip ? (FIVE - 1 - r) * SIZE + SIZE - 1 - c : r * SIZE + SIZE - FIVE + c)
+                    : flip ? view.board.length - 1 - (r * cols + c) : r * cols + c;
                 const p = view.board[sq];
                 const cls = ['cell'];
                 if (last && last.to === sq) cls.push('last');
@@ -723,9 +733,11 @@ export default class UI {
             parts.push(`<span class="coord rank">${KAN[flip ? rows - r : r + 1]}</span>`);
         }
         const dots = [[3, 3], [6, 3], [3, 6], [6, 6]].map(([x, y]) => `<span style="left:calc(${x} * var(--cw));top:calc(${y} * var(--ch))"></span>`).join('');
-        $('#board').innerHTML = `${parts.join('')}<span class="stars" aria-hidden="true">${mini ? '' : dots}</span>`;
+        $('#board').innerHTML = `${parts.join('')}<span class="stars" aria-hidden="true">${mini || five ? '' : dots}</span>`;
         $('#board').classList.toggle('mini', mini);
         $('#board').parentElement.classList.toggle('mini', mini);
+        $('#board').classList.toggle('five', five);
+        $('#board').parentElement.classList.toggle('five', five);
         $('#board').classList.toggle('mine', this.myTurn());
         this.placed = null;
     }
@@ -798,7 +810,7 @@ export default class UI {
     // ---- ダイアログ ----
 
     resultTitle(v) {
-        if (v.winner === null) return '千日手（引き分け）';
+        if (v.winner === null) return v.reason === 'repetition' ? '千日手（引き分け）' : '引き分け';
         if (v.twoPlayers) return `${this.sideText(v.winner)}の勝ち`;
         return v.winner === v.you ? 'あなたの勝ち' : 'CPU の勝ち';
     }
