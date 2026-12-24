@@ -74,7 +74,7 @@ export function render({ board, tray, view, active, pick, hint, fresh }) {
 
 export function guideText(view, pick) {
     if (pick) return '光るマスを押してください';
-    return view.legal.some(c => c.type === 'move') ? '手持ちの駒か、盤の自分の駒を選んでください' : '手持ちの駒を選んでください';
+    return view.legal.some(c => c.type === 'move') ? '手持ちか、盤の自分の駒を選んでください' : '手持ちの駒を選んでください';
 }
 
 export function onTap(view, pick, data) {
