@@ -1,0 +1,36 @@
+{
+  "name": "goita",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "ごいた",
+    "aliases": [
+      "碁板",
+      "能登ごいた"
+    ],
+    "genres": [
+      "ボードゲーム"
+    ],
+    "players": [
+      4
+    ],
+    "minutes": [
+      5,
+      15
+    ],
+    "weight": 2
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "standards": {
+    "skip": {
+      "undo": "手札と伏せ駒が隠れていて、戻すと見えた手を踏まえて打ち直せてしまう"
+    }
+  }
+}
