@@ -36,8 +36,6 @@ export function createGameView(game, seat, { since = 0 } = {}) {
     };
 }
 
-// 画面で「待った」を押せるか。終局のあとは押せない（結果を記録したあとに打ち直すと、記録と画面が食い違う）
-export const canUndoNow = (view) => Boolean(view.canUndo) && view.phase !== 'end';
 
 // 盤に残して見せる直前の手：you の最後の手より後の、ほかの人の手（多くても人数-1手）。自分が最後に動いたなら空
 export function recentMoves(events, you, count) {

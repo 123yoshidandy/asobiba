@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import LocalGameController from '../public/js/game-controller.js';
-import { canUndoNow, recentMoves, retireMessage, tapReason, tieNote } from '../public/js/game-view.js';
+import { recentMoves, retireMessage, tapReason, tieNote } from '../public/js/game-view.js';
 
 afterEach(() => vi.useRealTimers());
 
@@ -30,14 +30,6 @@ describe('ローカル対戦のコントローラー', () => {
         vi.advanceTimersByTime(5000);
         expect(controller.game.commands.length).toBe(3);
         controller.stop();
-    });
-});
-
-describe('画面の「待った」', () => {
-    it('終局のあとは押せない', () => {
-        expect(canUndoNow({ canUndo: true, phase: 'move' })).toBe(true);
-        expect(canUndoNow({ canUndo: true, phase: 'end' })).toBe(false);
-        expect(canUndoNow({ canUndo: false, phase: 'move' })).toBe(false);
     });
 });
 

@@ -11,7 +11,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
-import { canUndoNow, recentMoves, retireMessage, tapReason, tieNote } from './game-view.js';
+import { recentMoves, retireMessage, tapReason, tieNote } from './game-view.js';
 import { CELLS, CELL_COUNT, ROWS } from './board.js';
 import * as Motion from './motion/motion.js';
 import { renderHelpPictures } from './help-pictures.js';
@@ -129,7 +129,7 @@ export default class UI {
 
     // 待った（CPU 戦だけ）：直前の自分の手の前に戻して、画面を描き直す
     undo() {
-        if (this.controller?.isOnline || !this.view || !canUndoNow(this.view) || !this.controller?.undo()) return;
+        if (this.controller?.isOnline || !this.controller?.undo()) return;
         this.cancelResult?.();
         this.cancelResult = null;
         this.beginGame(this.controller);
@@ -439,7 +439,7 @@ export default class UI {
         if (mine && this.pendingCell !== null) html += ring(this.pendingCell, 'pending-cell');
         const hinted = this.hintCell();
         if (hinted !== null) html += ring(hinted, 'recommended');
-        $('#undo').disabled = !canUndoNow(view);
+        $('#undo').disabled = !view.canUndo;
         $('#undo').hidden = Boolean(this.controller?.isOnline); // 待ったはローカル対戦だけ
         $('#hint').hidden = Boolean(this.controller?.isOnline); // ヒントはローカル対戦だけ
         $('#hint').disabled = !mine;
