@@ -5,26 +5,41 @@
  * 全員が同じ問題の番号（サーバーが決めたシードから `seed % 1000000 + 1`）の配牌を、制限時間のあいだ遊ぶ。上がった人を早い順に、上がれなかった人は組札の枚数の多い順に並ぶ
  * 記録は操作の列を短い文字にした配列：'<元><先>[枚数]'（'c0t3'・'t1t23'・'t4f2'・'t2c1'。場所は game.js の名前で、元はフリーセル c0〜c3 か列 t0〜t7、先はフリーセル・組札 f0〜f3・列。枚数があれば末尾に付く）
  * 伏せ情報はない（札はすべて表）が、問題の番号の配牌はシードから端末で分かる（不正は防がない。docs/online-solo-race.md）
+ * 部屋の設定の重ね方（ベイカーズ）・フリーセルの数が今までと違うときは、上がれると確かめた番号（variant-deals.js）から seed で選ぶ
  * 解ける問題だけ・番号の指定・ヒント・元に戻す・今日の問題は、オンラインでは使わない（全員に同じ条件で配るため）
  * CPU は、始めにソルバー（solver.js の solve。調べる局面は一定の数まで）で上がりまでの手順を探し、見つかればそれを順に打つ（ソルバーは速いので、始めに1回だけ使う。強さは1手の時間で変える）
  * 手順が見つからないときは、打ったあとの散らかり具合（solver.js の disorder）がいちばん小さくなる手を、まだ来ていない局面になるものから選んで打つ（やさしいは 35%、ふつうは 8% の確率でできる手からでたらめに選ぶ）。行き詰まったり、進みが伸びないまま続いたら、そこで止まる
  */
 
-import { createGame, applyCommand, legalCommands, cloneState, placeIndex, MAX_NUMBER, CARDS } from './game.js';
+import { createGame, applyCommand, legalCommands, cloneState, placeIndex, numberOfDeal, variantId, cellsOf, CELLS, CELL_CHOICES, DEFAULT_VARIANT, CARDS } from './game.js';
+import { dealNumber } from './variant-deals.js';
 import { solve, disorder } from './solver.js';
 
 export const RACE_MINUTES = [5, 10, 15];
 export const TOTAL_CARDS = CARDS;
 
+export const RACE_RULES = [{ value: 'color', label: '色ちがいで重ねる' }, { value: 'suit', label: 'ベイカーズ' }];
+
 export const raceSettingsOptions = [
-    { key: 'minutes', label: '時間', options: RACE_MINUTES.map(n => ({ value: n, label: `${n}分` })) }
+    { key: 'minutes', label: '時間', options: RACE_MINUTES.map(n => ({ value: n, label: `${n}分` })) },
+    { key: 'rule', label: '重ね方', options: RACE_RULES },
+    { key: 'cells', label: 'フリーセル', options: CELL_CHOICES.map(n => ({ value: n, label: `${n}個` })) }
 ];
+
+// 部屋の設定から遊び方（設定がない古い部屋は、今までの決まり）
+export const variantOfSettings = (settings) => ({ sameSuit: settings?.rule === 'suit', cells: cellsOf(settings?.cells) });
 
 // 結果の短い文（帯と結果の窓）
 export const formatMeasure = (measure) => (measure.cleared ? `上がり（${measure.moves}手）` : `${measure.score}/${TOTAL_CARDS}枚`);
 
 // シードから問題の番号（1〜MAX_NUMBER）
-export const numberOfSeed = (seed) => ((seed >>> 0) % MAX_NUMBER) + 1;
+export const numberOfSeed = numberOfDeal;
+
+function createRace(seed, settings) {
+    const variant = variantOfSettings(settings);
+    const id = variantId(variant);
+    return createGame({ ...variant, number: id === DEFAULT_VARIANT ? numberOfSeed(seed) : dealNumber(id, seed) });
+}
 
 // ---- 記録の文字 ----
 
@@ -64,22 +79,26 @@ const adapter = {
     maxLogChars: 16000,
 
     settings: {
-        defaults: () => ({ minutes: 10 }),
+        defaults: () => ({ minutes: 10, rule: 'color', cells: CELLS }),
         validate(next) {
             const minutes = Number(next.minutes);
             if (!RACE_MINUTES.includes(minutes)) throw new Error(`時間は ${RACE_MINUTES.join('・')} 分から選んでください`);
-            return { minutes };
+            const rule = next.rule ?? 'color';
+            if (!RACE_RULES.some(option => option.value === rule)) throw new Error('重ね方が正しくありません');
+            const cells = Number(next.cells ?? CELLS);
+            if (!CELL_CHOICES.includes(cells)) throw new Error(`フリーセルは ${CELL_CHOICES.join('・')} 個から選んでください`);
+            return { minutes, rule, cells };
         }
     },
 
     timeLimitMs: (settings) => settings.minutes * 60000,
 
-    create: ({ seed }) => createGame({ number: numberOfSeed(seed) }),
+    create: ({ seed, settings }) => createRace(seed, settings),
 
     // 正しくない手（動かせない手・上がったあとの手・知らない文字）が混じった記録は、投げる
-    replay({ seed, log }) {
+    replay({ seed, settings, log }) {
         if (!Array.isArray(log)) throw new Error('記録の形が違います');
-        const game = createGame({ number: numberOfSeed(seed) });
+        const game = createRace(seed, settings);
         for (const token of log) {
             const command = decodeCommand(token);
             const result = applyCommand(game, command);

@@ -10,6 +10,10 @@
   "portal": {
     "playingCards": true,
     "original": "FreeCell",
+    "variants": [
+      "ベイカーズ",
+      "セル2〜4個"
+    ],
     "aliases": [
       "フリーセル",
       "ソリティア",

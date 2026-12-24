@@ -36,6 +36,12 @@
                     <input id="number" class="number-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="7" placeholder="おまかせ" autocomplete="off" aria-describedby="number-note">
                 </div>
                 <p id="number-note" class="field-note">1〜1000000。空なら、おまかせで選びます</p>
+                <div class="row"><span class="row-label">重ね方</span>
+                    <div id="suit-rule" class="seg" role="group" aria-label="重ね方"><button type="button" data-value="color" aria-pressed="true">色ちがい</button><button type="button" data-value="suit" aria-pressed="false">ベイカーズ</button></div>
+                </div>
+                <div class="row"><span class="row-label">フリーセル</span>
+                    <div id="cell-count" class="seg" role="group" aria-label="フリーセル"><button type="button" data-value="4" aria-pressed="true">4</button><button type="button" data-value="3" aria-pressed="false">3</button><button type="button" data-value="2" aria-pressed="false">2</button></div>
+                </div>
                 <div class="row"><span class="row-label">解ける問題だけ</span>
                     <button type="button" id="solvable" class="switch" role="switch" aria-checked="true" aria-label="解ける問題だけ"><span class="knob"></span></button>
                 </div>
@@ -111,8 +117,9 @@
             <p>動かせるのは、列の一番上（手前）の札です。列の札には、<strong>色が違って数字が1つ小さい札</strong>を重ねられます。</p>
             <div data-pic="stack"></div>
             <p>空いた列には、どの札でも置けます。</p>
+            <p>重ね方を<strong>ベイカーズ</strong>にすると、重ねられるのは<strong>同じマーク</strong>の1つ小さい札だけになります（まとめて動かすのも同じ条件です）。</p>
             <h3>フリーセル</h3>
-            <p>フリーセルには、どの札でも1枚ずつ置けます。置いた札は、あとで列や組札へ動かせます。4つとも埋まると身動きが取りにくくなるので、空きを残しながら進めます。</p>
+            <p>フリーセルの数は、タイトルで 4・3・2 個から選べます。少ないほど難しくなります。フリーセルには、どの札でも1枚ずつ置けます。置いた札は、あとで列や組札へ動かせます。全部埋まると身動きが取りにくくなるので、空きを残しながら進めます。</p>
             <div data-pic="cell"></div>
             <h3>まとめて動かす</h3>
             <p>順に重なった札は、まとめて動かせます。まとめて動かせる枚数は、<strong>空きのフリーセル</strong>と<strong>空きの列</strong>で決まります（1枚ずつ、空きを使って運ぶのと同じです）。</p>
@@ -126,6 +133,7 @@
             <h3>設定</h3>
             <p><strong>問題の番号</strong>（1〜1000000）を入れると、その番号の問題を遊べます。同じ番号なら、いつも同じ配り方です。空のままなら、おまかせで選びます。</p>
             <p><strong>解ける問題だけ</strong>を入れると、おまかせのときに、上がれる手順があると確かめた問題だけを配ります。番号を入れたときは、その番号をそのまま配ります（ごくまれに、上がれない問題があります）。</p>
+            <p>重ね方やフリーセルの数を変えたときは、<strong>解ける問題だけ</strong>のおまかせは、上がれると確かめて集めた500問の中から配ります。記録は遊び方ごとに別です。今日の問題は、いつも4個・色ちがいです。</p>
             <p><strong>今日の問題</strong>は、日本時間の日付で決まる1日1つの問題で、だれが開いても同じです。必ず上がれます。</p>
             <p>記録は、上がるまでの<strong>手数</strong>と<strong>タイム</strong>です。最少・最短の記録は、ヒントを使わずに上がったときだけ更新します。</p>
             <p>「最初からやり直す」は、結果が付く前なら同じ1回の続きです（手を動かしていれば、途中でやめたときに負けに数えます）。上がったあとのやり直しは、記録にもサイトの成績にも入りません。</p>

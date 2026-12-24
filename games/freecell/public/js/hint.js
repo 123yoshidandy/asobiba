@@ -24,6 +24,8 @@ let planNumber = null;
 
 const positionOf = (game) => JSON.stringify([game.cells, game.found, game.cols]);
 const copyOf = (game) => ({ ...cloneState(game), number: game.number, commands: [], won: false });
+// 同じ番号でも、遊び方が違えば別の問題
+const variantOf = (game) => ({ number: game.number, sameSuit: game.sameSuit === true, cells: game.cells.length });
 
 function remember(game, commands) {
     const sim = copyOf(game);
@@ -37,7 +39,7 @@ function remember(game, commands) {
 function pastKeys(game) {
     const keys = new Set();
     try {
-        const sim = createGame({ number: game.number });
+        const sim = createGame(variantOf(game));
         for (const command of game.commands) {
             keys.add(stateKey(sim));
             if (!applyCommand(sim, command).ok) break;
@@ -57,9 +59,10 @@ function revisits(game, commands, past) {
 
 export function suggest(game, { maxNodes = HINT_MAX_NODES, deadline = Infinity } = {}) {
     if (game.won) return { kind: 'none', command: null, undo: null };
-    if (game.number !== planNumber) {
+    const problem = JSON.stringify(variantOf(game));
+    if (problem !== planNumber) {
         plan.clear();
-        planNumber = game.number;
+        planNumber = problem;
     }
     const known = plan.get(positionOf(game));
     if (known) return { kind: 'solver', command: { ...known }, undo: null };
@@ -86,7 +89,7 @@ export function suggest(game, { maxNodes = HINT_MAX_NODES, deadline = Infinity }
  */
 export function undoCountToSolvable(game, { maxNodes = RESCUE_MAX_NODES } = {}) {
     const total = game.commands.length;
-    const solvableAt = (length) => solve(replay({ number: game.number, commands: game.commands.slice(0, length) }), { maxNodes }).status === 'solved';
+    const solvableAt = (length) => solve(replay({ ...variantOf(game), commands: game.commands.slice(0, length) }), { maxNodes }).status === 'solved';
     if (!total || !solvableAt(0)) return null;
     let low = 0; // 上がれると分かっている長さ
     let high = total; // 上がれない長さ

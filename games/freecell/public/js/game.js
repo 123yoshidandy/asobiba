@@ -7,7 +7,8 @@
  * 操作（command）はすべて applyCommand に通す：
  *   { type: 'move', from, to, count }   from の上から count 枚を to へ動かす（2枚以上は、列から列へだけ）
  * 操作のあと、もう場で使わない札（安全な札）は、自動で組札へ上がる（autoMoves）
- * 局面は、問題の番号と操作の列から再現できる（replay）。「元に戻す」は、最後の操作を除いて再現する
+ * 遊び方の違い（どちらも指定がなければ今までの決まり）：sameSuit は同じマークだけ重ねる（ベイカーズゲーム）、cells はフリーセルの数（2・3・4）
+ * 局面は、問題の番号・遊び方・操作の列から再現できる（replay）。「元に戻す」は、最後の操作を除いて再現する
  */
 
 import { hashSeed } from './random.js';
@@ -16,6 +17,13 @@ export const SUITS = 4;
 export const RANKS = 13;
 export const COLUMNS = 8;
 export const CELLS = 4;
+export const CELL_CHOICES = [4, 3, 2];
+export const cellsOf = (value) => (CELL_CHOICES.includes(Number(value)) ? Number(value) : CELLS);
+// 遊び方の名前（記録の行の鍵）。今までの決まりは 'color-4'
+export const variantId = ({ sameSuit = false, cells = CELLS } = {}) => `${sameSuit ? 'suit' : 'color'}-${cellsOf(cells)}`;
+export const DEFAULT_VARIANT = 'color-4';
+// 画面に出す短い名前（今までの決まりは空）
+export const variantLabel = ({ sameSuit = false, cells = CELLS } = {}) => [sameSuit && 'ベイカーズ', cellsOf(cells) !== CELLS && `セル${cells}`].filter(Boolean).join('・');
 export const CARDS = SUITS * RANKS;
 export const MAX_NUMBER = 1000000; // 問題の番号は 1〜
 
@@ -30,8 +38,11 @@ export function normalizeNumber(value) {
     return Number.isInteger(number) && number >= 1 && number <= MAX_NUMBER ? number : null;
 }
 
-// 場の列で、card を below の上（手前）に重ねられるか：色が違い、ランクが1つ小さい
-export const stacksOn = (card, below) => isRed(card) !== isRed(below) && rankOf(card) + 1 === rankOf(below);
+// seed から問題の番号（1〜MAX_NUMBER）
+export const numberOfDeal = (seed) => ((seed >>> 0) % MAX_NUMBER) + 1;
+
+// 場の列で、card を below の上（手前）に重ねられるか：色が違い（sameSuit なら同じマークで）、ランクが1つ小さい
+export const stacksOn = (card, below, sameSuit = false) => (sameSuit ? suitOf(card) === suitOf(below) : isRed(card) !== isRed(below)) && rankOf(card) + 1 === rankOf(below);
 
 // 候補を順に作るための混ぜ合わせ（base と番号から決まる。解ける問題を探すときに使う）
 export function mixSeed(base, index) {
@@ -90,10 +101,10 @@ export function maxMovable(state, toEmptyColumn = false) {
     return (emptyCells(state) + 1) * 2 ** Math.max(0, columns);
 }
 
-// 列の上から、順に重なっている枚数（色が交互で、1つずつ小さくなる）
-export function runLength(col) {
+// 列の上から、順に重なっている枚数（重ねられる条件のまま、1つずつ小さくなる）
+export function runLength(col, sameSuit = false) {
     let n = col.length ? 1 : 0;
-    while (n < col.length && stacksOn(col[col.length - n], col[col.length - n - 1])) n++;
+    while (n < col.length && stacksOn(col[col.length - n], col[col.length - n - 1], sameSuit)) n++;
     return n;
 }
 
@@ -121,7 +132,9 @@ function allSorted(state) {
 }
 
 // card を組札へ上げても困らないか：A と 2、または、色の違う1つ小さい札が2枚とも組札に上がっている
+// 同じマークだけ重ねるときは、下に来る札（同じマークの1つ小さい札）がもう組札にあるので、いつでも安全
 function isSafe(state, card) {
+    if (state.sameSuit) return true;
     const rank = rankOf(card);
     if (rank <= 1) return true;
     const suit = suitOf(card);
@@ -146,7 +159,7 @@ export function autoMoves(state, out = null) {
                 const col = state.cols[place - COL0];
                 card = col.length ? col[col.length - 1] : -1;
             }
-            if (card < 0 || state.found[suitOf(card)] !== rankOf(card)) continue;
+            if (card === undefined || card < 0 || state.found[suitOf(card)] !== rankOf(card)) continue;
             if (!isSafe(state, card)) {
                 sorted ??= allSorted(state);
                 if (!sorted) continue;
@@ -164,10 +177,11 @@ export const isWon = (state) => state.found.every(n => n === RANKS);
 
 // ---- ゲーム ----
 
-export function createGame({ number }) {
+export function createGame({ number, sameSuit = false, cells = CELLS }) {
     const game = {
         number,
-        cells: new Array(CELLS).fill(-1),
+        sameSuit: sameSuit === true,
+        cells: new Array(cellsOf(cells)).fill(-1),
         found: new Array(SUITS).fill(0), // スートごとの枚数（次に置けるランクでもある）
         cols: deal(number), // 最後の要素が一番上（手前）
         commands: [],
@@ -178,7 +192,7 @@ export function createGame({ number }) {
     return game;
 }
 
-export const cloneState = (state) => ({ cells: state.cells.slice(), found: state.found.slice(), cols: state.cols.map(col => col.slice()) });
+export const cloneState = (state) => ({ sameSuit: state.sameSuit === true, cells: state.cells.slice(), found: state.found.slice(), cols: state.cols.map(col => col.slice()) });
 
 // from の上から count 枚（下から上の順）。取れなければ null
 export function cardsAt(game, from, count = 1) {
@@ -211,11 +225,12 @@ export function moveError(game, { from, to, count = 1 }) {
     const cards = cardsAt(game, from, count);
     if (!cards) return '動かせる札がありません';
     const source = placeIndex(from);
-    if (isColumn(source) && runLength(game.cols[source - COL0]) < count) return '順に重なった札だけ、まとめて動かせます';
+    if (isColumn(source) && runLength(game.cols[source - COL0], game.sameSuit) < count) return '順に重なった札だけ、まとめて動かせます';
     if (to === 'c' && !game.cells.includes(-1)) return 'フリーセルが空いていません';
     const target = resolveTarget(game, to, cards[0]);
     if (target < 0 || target === source) return '場所が正しくありません';
     if (isCell(target)) {
+        if (target - CELL0 >= game.cells.length) return '場所が正しくありません';
         if (isCell(source)) return 'フリーセルどうしは動かせません';
         if (count !== 1) return 'フリーセルには1枚ずつ置きます';
         return game.cells[target - CELL0] < 0 ? null : 'フリーセルが空いていません';
@@ -226,7 +241,7 @@ export function moveError(game, { from, to, count = 1 }) {
         return game.found[suitOf(cards[0])] === rankOf(cards[0]) ? null : '組札は A から順に置きます';
     }
     const col = game.cols[target - COL0];
-    if (col.length && !stacksOn(cards[0], col[col.length - 1])) return '色が違う、1つ小さい札だけ重ねられます';
+    if (col.length && !stacksOn(cards[0], col[col.length - 1], game.sameSuit)) return game.sameSuit ? '同じマークの、1つ小さい札だけ重ねられます' : '色が違う、1つ小さい札だけ重ねられます';
     const max = maxMovable(game, !col.length);
     return count <= max ? null : limitMessage(max);
 }
@@ -257,8 +272,8 @@ export function applyCommand(game, command) {
 }
 
 // 問題の番号と操作の列から局面を再現する（正しくない操作があれば投げる）
-export function replay({ number, commands = [] }) {
-    const game = createGame({ number });
+export function replay({ number, sameSuit, cells, commands = [] }) {
+    const game = createGame({ number, sameSuit, cells });
     for (const command of commands) {
         const result = applyCommand(game, command);
         if (!result.ok) throw new Error(`再現できない操作: ${JSON.stringify(command)}（${result.error}）`);
@@ -269,7 +284,7 @@ export function replay({ number, commands = [] }) {
 // 元に戻す：最後の操作を除いた局面（戻すものがなければ null）
 export function undo(game) {
     if (!game.commands.length) return null;
-    return replay({ number: game.number, commands: game.commands.slice(0, -1) });
+    return replay({ number: game.number, sameSuit: game.sameSuit, cells: game.cells.length, commands: game.commands.slice(0, -1) });
 }
 
 // 今できる操作の一覧
@@ -281,7 +296,7 @@ export function legalCommands(game) {
         if (card >= 0) sources.push({ from: `c${i}`, max: 1 });
     });
     game.cols.forEach((col, i) => {
-        if (col.length) sources.push({ from: `t${i}`, max: runLength(col) });
+        if (col.length) sources.push({ from: `t${i}`, max: runLength(col, game.sameSuit) });
     });
     for (const { from, max } of sources) {
         for (const to of ['f', 'c']) {
