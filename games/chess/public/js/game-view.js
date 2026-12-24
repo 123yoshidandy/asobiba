@@ -117,6 +117,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         you: hasSeat ? seat : null,
         players: game.players.map(p => ({ id: p.id, name: p.name, isCPU: p.isCPU, cpuLevel: p.cpuLevel })),
         board: game.pos.toArray(),
+        // 盤の1辺の升の数（小さい盤は a1 の側に寄せる。board は 8×8 のまま）
+        size: game.pos.size,
         current: game.current,
         actor,
         phase: game.phase,

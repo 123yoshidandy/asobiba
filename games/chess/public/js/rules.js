@@ -56,6 +56,18 @@ export const chess960Fen = (n) => {
     return `${rank.toLowerCase()}/pppppppp/8/8/8/8/PPPPPPPP/${rank} w KQkq - 0 1`;
 };
 
+// ---- 小さい盤 ----
+
+// 盤の左下（a1）に寄せて置く。どちらもキャスリングと、ポーンの2マス進み（とアンパッサン）はない
+// gardner：5×5（ガードナーの小さいチェス）。losalamos：6×6（ロスアラモス。ビショップがなく、ビショップにも成れない）
+export const SMALL_BOARDS = {
+    gardner: { size: 5, fen: 'rnbqk/ppppp/5/PPPPP/RNBQK w - - 0 1' },
+    losalamos: { size: 6, fen: 'rnqknr/pppppp/6/6/PPPPPP/RNQKNR w - - 0 1' }
+};
+
+// 大きさごとの、盤の中にある升（0x88 の添え字）
+const INSIDE = Object.fromEntries([5, 6, 8].map(size => [size, Uint8Array.from({ length: 128 }, (_, sq) => ((sq & 7) < size && (sq >> 4) < size && !(sq & 0x88) ? 1 : 0))]));
+
 // ---- 駒落ち ----
 
 // 落とす側の1段目から外す駒（いちばん a 列に近いもの。ふつうの並びでは b のナイト、a のルーク、d のクイーン）。並びは手合の軽い順
@@ -69,7 +81,7 @@ export const HANDICAPS = {
 export function handicapFen(fen, id, color) {
     const [placement, side, castling, ...rest] = fen.split(' ');
     const rows = placement.split('/');
-    const r = color === 0 ? 7 : 0;
+    const r = color === 0 ? rows.length - 1 : 0;
     const squares = [...rows[r].replace(/\d/g, n => '1'.repeat(Number(n)))];
     const file = squares.findIndex(ch => ch.toUpperCase() === HANDICAPS[id].piece);
     squares[file] = '1';
@@ -193,9 +205,13 @@ export class Position {
         this.board.fill(0);
         this.kings = [-1, -1];
         const rows = placement.split('/');
-        if (rows.length !== 8) throw new Error('FEN の段の数が正しくありません');
+        // 段の数が盤の大きさ（5・6 は小さい盤）
+        const size = rows.length;
+        if (!Object.hasOwn(INSIDE, size)) throw new Error('FEN の段の数が正しくありません');
+        this.size = size;
+        this.inside = INSIDE[size];
         rows.forEach((row, i) => {
-            const rank = 7 - i;
+            const rank = size - 1 - i;
             let file = 0;
             for (const ch of row) {
                 if (/\d/.test(ch)) {
@@ -203,18 +219,18 @@ export class Position {
                     continue;
                 }
                 const type = TYPE_OF_LETTER[ch.toLowerCase()];
-                if (!type || file > 7) throw new Error('FEN の駒が正しくありません');
+                if (!type || file >= size) throw new Error('FEN の駒が正しくありません');
                 const color = ch === ch.toUpperCase() ? WHITE : BLACK;
                 const sq = rank * 16 + file;
                 this.board[sq] = pieceOf(color, type);
                 if (type === KING) this.kings[color] = sq;
                 file++;
             }
-            if (file !== 8) throw new Error('FEN の段の長さが正しくありません');
+            if (file !== size) throw new Error('FEN の段の長さが正しくありません');
         });
         if (!this.anti && (this.kings[WHITE] < 0 || this.kings[BLACK] < 0)) throw new Error('キングがいません');
         this.turn = side === 'b' ? BLACK : WHITE;
-        this.setCastling(this.anti ? '-' : castling);
+        this.setCastling(this.anti || size !== 8 ? '-' : castling);
         this.ep = -1;
         if (ep !== '-' && isSquareName(ep)) {
             const sq = sqOf(ep);
@@ -275,10 +291,10 @@ export class Position {
 
     fen() {
         const rows = [];
-        for (let rank = 7; rank >= 0; rank--) {
+        for (let rank = this.size - 1; rank >= 0; rank--) {
             let row = '';
             let empty = 0;
-            for (let file = 0; file < 8; file++) {
+            for (let file = 0; file < this.size; file++) {
                 const p = this.board[rank * 16 + file];
                 if (!p) {
                     empty++;
@@ -408,11 +424,15 @@ export class Position {
         const b = this.board;
         const us = this.turn;
         const them = us ^ 1;
+        const inside = this.inside;
         const forward = us === WHITE ? 16 : -16;
-        const startRank = us === WHITE ? 1 : 6;
-        const lastRank = us === WHITE ? 7 : 0;
+        // 小さい盤には、ポーンの2マス進みがない
+        const startRank = this.size !== 8 ? -1 : us === WHITE ? 1 : 6;
+        const lastRank = us === WHITE ? this.size - 1 : 0;
         // クイーンのほかの成り先（負けたほうが勝ちでは、王にも成れる）
-        const others = this.anti ? [ROOK, BISHOP, KNIGHT, KING] : [ROOK, BISHOP, KNIGHT];
+        // 6×6 はビショップがないので、ビショップにも成れない
+        const minor = this.size === 6 ? [KNIGHT] : [BISHOP, KNIGHT];
+        const others = this.anti ? [ROOK, ...minor, KING] : [ROOK, ...minor];
         const underPromote = (from, to) => { for (const type of others) out.push(encodeMove(from, to, type)); };
         for (let from = 0; from < 128; from++) {
             if (!onBoard(from)) {
@@ -425,7 +445,7 @@ export class Position {
             if (type === PAWN) {
                 const one = from + forward;
                 const promotes = (one >> 4) === lastRank;
-                if (onBoard(one) && !b[one]) {
+                if (inside[one] && !b[one]) {
                     if (promotes) {
                         out.push(encodeMove(from, one, QUEEN));
                         if (!capturesOnly) underPromote(from, one);
@@ -437,7 +457,7 @@ export class Position {
                 }
                 for (const side of [-1, 1]) {
                     const to = one + side;
-                    if (!onBoard(to)) continue;
+                    if (!inside[to]) continue;
                     const target = b[to];
                     if (target && colorOf(target) === them) {
                         if (promotes) {
@@ -456,7 +476,7 @@ export class Position {
                 const dirs = type === KNIGHT ? KNIGHT_D : KING_D;
                 for (let i = 0; i < 8; i++) {
                     const to = from + dirs[i];
-                    if (!onBoard(to)) continue;
+                    if (!inside[to]) continue;
                     const target = b[to];
                     if (target ? colorOf(target) === them : !capturesOnly) out.push(encodeMove(from, to));
                 }
@@ -465,7 +485,7 @@ export class Position {
             const dirs = type === BISHOP ? BISHOP_D : type === ROOK ? ROOK_D : KING_D;
             for (let i = 0; i < dirs.length; i++) {
                 const d = dirs[i];
-                for (let to = from + d; onBoard(to); to += d) {
+                for (let to = from + d; inside[to]; to += d) {
                     const target = b[to];
                     if (!target) {
                         if (!capturesOnly) out.push(encodeMove(from, to));
@@ -488,9 +508,10 @@ export class Position {
         const counts = this.pocket[this.turn];
         for (const type of DROP_TYPES) {
             if (!counts[type]) continue;
+            // ポーンは、いちばん下と上の段に打てない
             const from = type === PAWN ? 16 : 0;
-            const end = type === PAWN ? 112 : 128;
-            for (let sq = from; sq < end; sq++) if (onBoard(sq) && !this.board[sq]) out.push(encodeDrop(sq, type));
+            const end = type === PAWN ? (this.size - 1) * 16 : 128;
+            for (let sq = from; sq < end; sq++) if (this.inside[sq] && !this.board[sq]) out.push(encodeDrop(sq, type));
         }
     }
 

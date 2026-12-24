@@ -47,12 +47,21 @@ const isHandicap = (value) => value === 'none' || Object.hasOwn(HANDICAPS, value
 const level = levelSettings(normalizeLevel, {
     base: {
         defaults: () => ({ clock: 'none', variant: 'standard', goal: 'standard', fog: 'off', drops: 'off', handicap: 'none', giver: 'host' }),
-        validate: (patch, current) => ({
-            clock: Object.hasOwn(CLOCK_PRESETS, patch?.clock) ? patch.clock : current?.clock ?? 'none',
-            variant: Object.hasOwn(VARIANTS, patch?.variant) ? patch.variant : current?.variant ?? 'standard',
-            giver: GIVERS.includes(patch?.giver) ? patch.giver : current?.giver ?? 'host',
-            ...combinedRules(patch, current)
-        })
+        validate: (patch, current) => {
+            let variant = Object.hasOwn(VARIANTS, patch?.variant) ? patch.variant : current?.variant ?? 'standard';
+            const rules = combinedRules(patch, current);
+            // 小さい盤と「王を中央へ」は、あとから選んだほうを残す
+            if (ruleConflict({ goal: rules.goal, variant })) {
+                if (patch?.goal === 'hill') variant = 'standard';
+                else rules.goal = 'standard';
+            }
+            return {
+                clock: Object.hasOwn(CLOCK_PRESETS, patch?.clock) ? patch.clock : current?.clock ?? 'none',
+                variant,
+                giver: GIVERS.includes(patch?.giver) ? patch.giver : current?.giver ?? 'host',
+                ...rules
+            };
+        }
     }
 });
 
@@ -69,7 +78,7 @@ export default {
         const clock = clockOption(settings?.clock);
         const variant = settings?.variant === 'chess960'
             ? { variant: 'chess960', startPos: Math.floor((random ?? Math.random)() * CHESS960_COUNT) % CHESS960_COUNT }
-            : {};
+            : settings?.variant && settings.variant !== 'standard' ? { variant: settings.variant } : {};
         const handicap = settings?.handicap && settings.handicap !== 'none'
             ? { handicap: settings.handicap, handicapSeat: settings.giver === 'guest' ? 1 : 0 }
             : {};
