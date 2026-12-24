@@ -23,6 +23,8 @@ const CSS = `
 .sdk .thick { stroke: var(--ink); stroke-width: 2; }
 .sdk .frame { fill: none; stroke: var(--ink); stroke-width: 2.5; }
 .sdk text { text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; pointer-events: none; transform-box: fill-box; transform-origin: center; }
+.sdk .sign { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.sdk .arrow { fill: none; stroke: var(--ink-faint); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .sdk .given { fill: var(--ink); font-weight: 800; }
 .sdk .value { fill: var(--accent-strong); font-weight: 600; }
 .sdk .value.error { fill: var(--error); }
@@ -86,6 +88,36 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     }
     board.append(...thick);
     board.append(svg('rect', { class: 'frame', x: 0, y: 0, width: size, height: size, 'vector-effect': 'non-scaling-stroke' }));
+    // 矢印の合計：丸のマスから、通るマスの中心を結び、先に矢じりを付ける（数字の下に描く）
+    const center = (i) => [(i % size) + 0.5, Math.floor(i / size) + 0.5];
+    for (const [head, ...path] of puzzle.arrows ?? []) {
+        const points = [head, ...path].map(center);
+        const [hx, hy] = points[0];
+        const toward = (from, to, d) => {
+            const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+            return [from[0] + ((to[0] - from[0]) / length) * d, from[1] + ((to[1] - from[1]) / length) * d];
+        };
+        points[0] = toward(points[0], points[1], 0.42);
+        const tip = points.at(-1);
+        const back = toward(tip, points.at(-2), 0.22);
+        const [dx, dy] = [back[0] - tip[0], back[1] - tip[1]];
+        const barb = (sign) => [tip[0] + dx * 0.75 - sign * dy * 0.66, tip[1] + dy * 0.75 + sign * dx * 0.66];
+        board.append(
+            svg('circle', { class: 'arrow', cx: hx, cy: hy, r: 0.42, 'vector-effect': 'non-scaling-stroke' }),
+            svg('polyline', { class: 'arrow', points: points.join(' '), 'vector-effect': 'non-scaling-stroke' }),
+            svg('polyline', { class: 'arrow', points: [barb(1), tip, barb(-1)].join(' '), 'vector-effect': 'non-scaling-stroke' })
+        );
+    }
+    // 大小の印：2マスの境に、小さい側へとがった「く」の字
+    for (const [big, small] of puzzle.signs ?? []) {
+        const [bx, by] = center(big);
+        const [sx, sy] = center(small);
+        const [mx, my] = [(bx + sx) / 2, (by + sy) / 2];
+        const [ux, uy] = [sx - bx, sy - by];
+        const tip = [mx + ux * 0.09, my + uy * 0.09];
+        const end = (side) => [mx - ux * 0.07 - uy * side * 0.15, my - uy * 0.07 + ux * side * 0.15];
+        board.append(svg('polyline', { class: 'sign', points: [end(1), tip, end(-1)].join(' '), 'vector-effect': 'non-scaling-stroke' }));
+    }
     const textLayer = svg('g');
     board.append(textLayer);
 
