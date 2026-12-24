@@ -264,6 +264,8 @@ function renderBlocks() {
 
 // ブロックを選択
 function selectBlock(index) {
+    // おすすめと別のピースを選び直したら、おすすめは使わない
+    if (index !== -1 && assistHint && index !== assistHint.blockIndex) clearAssist();
     if (index !== -1 && index !== gameState.selectedBlockIndex) music.play('select');
 
     // 前の選択を解除

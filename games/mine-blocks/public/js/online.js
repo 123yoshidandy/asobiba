@@ -543,12 +543,12 @@ function showOnlineError(message) {
 }
 
 // 画面下に短いお知らせを出す
-function showToast(message) {
+function showToast(message, duration = 3000) {
     const toast = elements.toast;
     toast.textContent = message;
     toast.hidden = false;
     clearTimeout(showToast.timer);
-    showToast.timer = setTimeout(() => { toast.hidden = true; }, 3000);
+    showToast.timer = setTimeout(() => { toast.hidden = true; }, duration);
 }
 
 // ===== 招待 =====

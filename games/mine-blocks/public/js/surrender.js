@@ -1,11 +1,55 @@
 /**
  * 降参モジュール
  * 解けなかったときに降参し、結果画面で想定解を表示します
+ * 押し間違いで負けにならないように、降参は2回押して決めます
  */
+
+// 1回目のあと、この時間内の2回目は押し間違い（二度押し）とみなして無視する
+const SURRENDER_IGNORE_MS = 450;
+// 2回目を押さなければ、この時間で元に戻る
+const SURRENDER_RESET_MS = 4000;
+const SURRENDER_CONFIRM_MESSAGE = 'もう一度押すと降参';
+
+let surrenderArmedAt = null;
+let surrenderResetTimer = null;
+
+// 降参を押したときの扱い：'arm'（確認を出す）・'ignore'（早すぎる2回目）・'confirm'（降参する）
+function surrenderPress(armedAt, now) {
+    if (armedAt === null || now - armedAt >= SURRENDER_RESET_MS) return 'arm';
+    return now - armedAt < SURRENDER_IGNORE_MS ? 'ignore' : 'confirm';
+}
+
+// 1回目を押した状態を元に戻す（新しい問題を出したときにも呼ぶ）
+function disarmSurrender() {
+    if (surrenderArmedAt === null) return;
+    surrenderArmedAt = null;
+    clearTimeout(surrenderResetTimer);
+    elements.surrenderButton.classList.remove('armed');
+    if (elements.toast.textContent === SURRENDER_CONFIRM_MESSAGE) elements.toast.hidden = true;
+}
+
+function pressSurrender() {
+    // 対戦の問題が出ていないとき・降参して待っているときは、何もしない
+    if (isOnlineActive() && (getOnlineStage() !== 'playing' || getOnlineRound().results[net.seat])) return;
+
+    const now = Date.now();
+    const action = surrenderPress(surrenderArmedAt, now);
+    if (action === 'ignore') return;
+    if (action === 'confirm') {
+        disarmSurrender();
+        surrender();
+        return;
+    }
+    disarmSurrender();
+    surrenderArmedAt = now;
+    elements.surrenderButton.classList.add('armed');
+    showToast(SURRENDER_CONFIRM_MESSAGE, SURRENDER_RESET_MS);
+    surrenderResetTimer = setTimeout(disarmSurrender, SURRENDER_RESET_MS);
+}
 
 // 降参ボタンと結果画面のボタンを準備する
 function setupSurrender() {
-    elements.surrenderButton.addEventListener('click', surrender);
+    elements.surrenderButton.addEventListener('click', pressSurrender);
     elements.surrenderNextButton.addEventListener('click', () => {
         elements.surrenderModal.classList.remove('active');
         generateGame(createRandomSeed());

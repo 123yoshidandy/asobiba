@@ -5,7 +5,9 @@
 
 // 指定したシードのゲームを生成
 function generateGame(seed) {
-    // ボードとブロックをクリア
+    // ボードとブロックをクリア（降参の1回目を押したままなら戻す）
+    disarmSurrender();
+    clearAssist();
     clearBoard();
 
     // シードを設定（同じシードなら同じパズルになる）
