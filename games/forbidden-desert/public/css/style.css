@@ -96,7 +96,7 @@ a.link { display: inline-flex; align-items: center; }
 .meter b { color: var(--muted); font-weight: 600; }
 .meter.m-storm { flex: 0 1 auto; }
 .ladder { display: flex; gap: 1px; }
-.ladder i { font-style: normal; width: 9px; text-align: center; color: #8b6f52; font-size: 10px; }
+.ladder i { font-style: normal; width: 9px; text-align: center; color: #8b6f52; font-size: 11px; }
 .ladder i.past { color: #a07c55; }
 .ladder i.now { color: #2a1606; background: var(--accent); border-radius: 3px; font-weight: 800; }
 .ladder i.skull { color: var(--danger); }
@@ -105,7 +105,7 @@ a.link { display: inline-flex; align-items: center; }
 .meter.m-sand .bar { flex: 1; height: 6px; background: var(--panel-2); border-radius: 3px; overflow: hidden; min-width: 16px; }
 .meter.m-sand .bar span { display: block; height: 100%; background: linear-gradient(90deg, var(--sand), var(--danger)); }
 .meter.m-sand em { font-style: normal; white-space: nowrap; }
-.part-pip { width: 18px; height: 18px; border-radius: 4px; display: inline-grid; place-items: center; font-size: 10px; font-weight: 800; border: 1px dashed var(--pc); color: var(--pc); opacity: .55; }
+.part-pip { width: 18px; height: 18px; border-radius: 4px; display: inline-grid; place-items: center; font-size: 11px; font-weight: 800; border: 1px dashed var(--pc); color: var(--pc); opacity: .55; }
 .part-pip.placed { opacity: 1; border-style: solid; }
 .part-pip.found { opacity: 1; background: var(--pc); color: #1d1208; border-style: solid; }
 
@@ -164,10 +164,10 @@ a.link { display: inline-flex; align-items: center; }
 .tile.b-water .tile-icon, .k-water .tile-icon { stroke: #2a86c4; }
 .tile.hidden .tile-icon { opacity: .6; }
 .k-mirage .tile-icon { stroke: #9a8a70; }
-.tl { font-size: clamp(10px, 2.6cqmin, 12px); line-height: 1; font-weight: 700; color: #6b4a2a; white-space: nowrap; }
+.tl { font-size: clamp(11px, 2.6cqmin, 12px); line-height: 1; font-weight: 700; color: #6b4a2a; white-space: nowrap; }
 .tile.peeked .face { opacity: .75; }
 .peek-icon { position: absolute; top: 3px; left: 4px; width: 14px; height: 14px; fill: none; stroke: #5b3b1f; stroke-width: 2; }
-.clue { display: flex; align-items: center; gap: 1px; font-weight: 800; color: #fff; background: var(--pc); border-radius: 5px; padding: 1px 4px; font-size: clamp(10px, 3.2cqmin, 15px); }
+.clue { display: flex; align-items: center; gap: 1px; font-weight: 800; color: #fff; background: var(--pc); border-radius: 5px; padding: 1px 4px; font-size: clamp(11px, 3.2cqmin, 15px); }
 .clue i { font-style: normal; }
 .sand {
     position: absolute;
@@ -215,7 +215,7 @@ a.link { display: inline-flex; align-items: center; }
     border: 2px solid #fff;
     flex: 0 0 auto;
 }
-.pawns .pawn { width: 18px; height: 18px; font-size: 10px; }
+.pawns .pawn { width: 18px; height: 18px; font-size: 11px; }
 .pawn.active { box-shadow: 0 0 0 2px #2a1c12, 0 0 0 4px var(--accent); }
 .storm-eye { display: grid; place-items: center; pointer-events: none; }
 .storm-icon { width: 60%; height: 60%; fill: none; stroke: #d8b787; stroke-width: 1.8; stroke-linecap: round; opacity: .8; animation: swirl 6s linear infinite; }
@@ -239,10 +239,10 @@ a.link { display: inline-flex; align-items: center; }
     padding: 2px 4px;
     text-align: left;
 }
-.member .pawn { width: 18px; height: 18px; font-size: 10px; border-width: 1.5px; }
+.member .pawn { width: 18px; height: 18px; font-size: 11px; border-width: 1.5px; }
 .member.current { border-color: var(--accent); background: var(--panel-2); }
 .mname { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mname small { color: var(--muted); margin-left: 2px; font-size: 10px; }
+.mname small { color: var(--muted); margin-left: 2px; font-size: 11px; }
 .team.many .mname small { display: none; }
 .mrow { grid-column: 1 / 3; display: flex; align-items: center; gap: 3px; min-width: 0; }
 .drops { display: flex; gap: 1px; }
@@ -250,7 +250,7 @@ a.link { display: inline-flex; align-items: center; }
 .drops i.full { background: var(--water); }
 .member.thirsty .drops i { border-color: var(--danger); }
 .member.thirsty .drops i.full { background: var(--danger); }
-.gear-count { font-size: 10px; color: var(--accent); white-space: nowrap; }
+.gear-count { font-size: 11px; color: var(--accent); white-space: nowrap; }
 
 .dock { display: flex; gap: 4px; padding: 6px 6px 8px; flex: 0 0 auto; }
 .actions { flex: 1; display: flex; gap: 4px; min-width: 0; }
@@ -333,10 +333,10 @@ a.link { display: inline-flex; align-items: center; }
 .pic .pic-board .storm-icon { animation: none; }
 .pic .tl { font-size: 11px; }
 .pic .clue { font-size: 13px; }
-.pic .sand b { font-size: 10px; padding: 0 4px; line-height: 14px; }
-.pic .part { left: 3px; bottom: 3px; width: 18px; height: 18px; font-size: 10px; }
-.pic .pawns .pawn { width: 17px; height: 17px; font-size: 10px; }
-.pic-mark.ng { position: absolute; left: 3px; bottom: 3px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--danger); color: #fff; font-size: 10px; font-weight: 800; }
+.pic .sand b { font-size: 11px; padding: 0 4px; line-height: 14px; }
+.pic .part { left: 3px; bottom: 3px; width: 18px; height: 18px; font-size: 11px; }
+.pic .pawns .pawn { width: 17px; height: 17px; font-size: 11px; }
+.pic-mark.ng { position: absolute; left: 3px; bottom: 3px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--danger); color: #fff; font-size: 11px; font-weight: 800; }
 .pic-pair { display: flex; align-items: center; justify-content: center; gap: 6px; }
 .pic-col { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .pic-sun { flex: none; gap: 10px; }

@@ -208,7 +208,7 @@ button {
 .agents { display: inline-flex; gap: 1px; }
 .agent { width: 6px; height: 9px; border-radius: 3px 3px 1px 1px; background: var(--c); }
 .agent.used { opacity: .25; }
-.first { flex: none; color: var(--gold); font-size: 10px; }
+.first { flex: none; color: var(--gold); font-size: 11px; }
 
 /* 盤面 */
 .board {
@@ -237,8 +237,8 @@ button {
     overflow: hidden;
     cursor: pointer;
 }
-.tile-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; font-weight: 800; line-height: 1.2; color: var(--muted); }
-.tile-gain { font-size: 10px; font-weight: 800; --cb: 9px; line-height: 1.2; max-width: 100%; justify-content: safe center; flex-wrap: nowrap; gap: 3px; white-space: nowrap; overflow: hidden; }
+.tile-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 800; line-height: 1.2; color: var(--muted); }
+.tile-gain { font-size: 11px; font-weight: 800; --cb: 9px; line-height: 1.2; max-width: 100%; justify-content: safe center; flex-wrap: nowrap; gap: 2px; white-space: nowrap; overflow: hidden; }
 .tile.basic { background: rgba(63, 143, 154, .16); }
 .tile.building { background: linear-gradient(rgba(226, 185, 85, .16), rgba(226, 185, 85, .08)); box-shadow: inset 0 0 0 1px rgba(226, 185, 85, .35), inset 4px 0 0 var(--c, transparent); }
 .tile.forsale { background: rgba(0, 0, 0, .22); box-shadow: inset 0 0 0 1px dashed rgba(210, 225, 255, .2); border: 1px dashed rgba(226, 185, 85, .45); cursor: pointer; }
@@ -257,7 +257,7 @@ button {
     border-radius: 50% 50% 3px 3px;
     background: var(--c);
     color: #fff;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 800;
     box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .55);
 }
@@ -272,7 +272,7 @@ button {
 
 /* クエストのカード */
 .inn-row { flex: none; display: flex; flex-direction: column; gap: 2px; }
-.row-label { font-size: 10px; font-weight: 800; color: var(--muted); padding-left: 2px; height: 13px; line-height: 13px; }
+.row-label { font-size: 11px; font-weight: 800; color: var(--muted); padding-left: 2px; height: 13px; line-height: 13px; }
 .qrow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; height: 54px; }
 .qrow.mine { display: flex; overflow-x: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; scrollbar-width: none; }
 .qrow.mine .qc { flex: 0 0 calc((100% - 9px) / 4); }
@@ -300,11 +300,11 @@ button {
 .qc.war { --qt: var(--q-war); }
 .qc.commerce { --qt: var(--q-commerce); }
 .qc.mandatory { --qt: var(--q-mandatory); background: #f3d6cf; }
-.qc .qn { font-size: 10px; font-weight: 800; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.qc .qreq { font-size: 10px; font-weight: 800; --cb: 9px; gap: 2px; flex-wrap: nowrap; overflow: hidden; }
+.qc .qn { font-size: 11px; font-weight: 800; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qc .qreq { line-height: 1.15; font-size: 11px; font-weight: 800; --cb: 9px; gap: 2px; flex-wrap: nowrap; overflow: hidden; }
 .qc .qreq .amt { gap: 1px; }
 .qc.big .qreq { flex-wrap: wrap; gap: 2px 5px; }
-.qc .qrew { margin-top: auto; font-size: 10px; font-weight: 800; color: #6b4a10; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qc .qrew { line-height: 1.15; margin-top: auto; font-size: 11px; font-weight: 800; color: #6b4a10; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .qc .qrew.plot { color: #6a3d9a; }
 .qc.ready { box-shadow: inset 0 4px 0 var(--qt), inset 0 0 0 2px #3a9a4a, 0 0 6px rgba(80, 200, 100, .6); }
 .qc.lord .qn { padding-right: 8px; }
@@ -314,7 +314,7 @@ button {
 .qc.big { height: auto; min-height: 66px; padding: 7px 8px 6px; gap: 3px; }
 .qc.big .qn { font-size: 13px; white-space: normal; }
 .qc.big .qreq, .qc.big .qrew { font-size: 12px; --cb: 11px; white-space: normal; }
-.qc.big .qtype { position: absolute; top: 7px; right: 8px; font-size: 10px; font-weight: 800; color: #6b5a40; }
+.qc.big .qtype { position: absolute; top: 7px; right: 8px; font-size: 11px; font-weight: 800; color: #6b5a40; }
 
 /* 自分 */
 .me { flex: none; display: flex; flex-direction: column; gap: 3px; }
@@ -547,7 +547,7 @@ button.icard { border: none; text-align: left; cursor: pointer; display: flex; f
 .end-actions { display: flex; flex: none; grid-column: 1 / -1; justify-content: center; align-items: center; gap: 10px; margin: 0 auto; }
 .end-actions .btn { flex: none; width: auto; margin: 0; white-space: nowrap; }
 
-.qwait { font-size: 10px; opacity: .75; }
+.qwait { font-size: 11px; opacity: .75; }
 .muted { color: var(--muted); }
 /* 前の番からの出来事があるときは、2行で切らずに、欄の中でスクロールする */
 .actions .desc:has(.since) { display: block; max-height: 4.1em; overflow-y: auto; -webkit-line-clamp: unset; }

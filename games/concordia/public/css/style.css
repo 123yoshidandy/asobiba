@@ -242,7 +242,7 @@ button {
 }
 .city-name { font-size: 12.5px; fill: #2b1d10; stroke: rgba(240, 228, 196, .92); stroke-width: 3.2px; }
 .pr-name { font-size: 11px; fill: rgba(74, 46, 22, .78); stroke: rgba(240, 228, 196, .6); stroke-width: 2.4px; letter-spacing: .05em; }
-.coin-n { font-size: 10px; fill: #4a2e10; stroke: none; }
+.coin-n { font-size: 11px; fill: #4a2e10; stroke: none; }
 .bonus { stroke: #2b1d10; stroke-width: 1.2; }
 .bonus.coin { fill: #f3e5bd; }
 .bonus-ico { color: #fff; }
@@ -307,7 +307,7 @@ button {
 .pchip.turn { background: rgba(240, 195, 90, .22); box-shadow: inset 0 0 0 1.5px var(--gold); }
 .pname { display: flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 800; white-space: nowrap; overflow: hidden; }
 .pname .mag { width: 14px; height: 14px; flex: none; }
-.pname .conc { flex: none; padding: 0 4px; border-radius: 4px; background: var(--gold); color: #2e2004; font-size: 10px; }
+.pname .conc { flex: none; padding: 0 4px; border-radius: 4px; background: var(--gold); color: #2e2004; font-size: 11px; }
 .pstats { display: flex; gap: 6px; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; }
 .pstats span { display: inline-flex; align-items: center; gap: 2px; }
 .pstats .ptop { overflow: hidden; text-overflow: ellipsis; }
@@ -376,8 +376,8 @@ button {
 }
 .hcard.glow { box-shadow: 0 0 0 2px var(--gold), 0 0 10px rgba(240, 195, 90, .7); }
 .hname { font-size: 13px; font-weight: 800; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: clip; letter-spacing: -.04em; }
-.hgod { font-size: 10px; color: #6b5236; white-space: nowrap; overflow: hidden; letter-spacing: -.03em; }
-.hdiscard { flex: none; width: 46px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 8px; border: 1.5px dashed var(--panel-line); color: var(--muted); font-size: 10px; }
+.hgod { font-size: 11px; color: #6b5236; white-space: nowrap; overflow: hidden; letter-spacing: -.03em; }
+.hdiscard { flex: none; width: 46px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 8px; border: 1.5px dashed var(--panel-line); color: var(--muted); font-size: 11px; }
 .hdiscard b { font-size: 16px; color: var(--text); }
 
 /* ---- ダイアログ ---- */
@@ -437,7 +437,7 @@ dialog .buttons.wrap { flex-wrap: wrap; }
 .score { width: 100%; border-collapse: collapse; font-size: 13px; }
 .score th, .score td { padding: 3px 5px; border-bottom: 1px solid var(--panel-line); text-align: right; white-space: nowrap; }
 .score th:first-child { text-align: left; }
-.score td small { margin-left: 3px; color: var(--muted); font-size: 10px; }
+.score td small { margin-left: 3px; color: var(--muted); font-size: 11px; }
 .score tr.total td, .score tr.total th { font-weight: 800; color: var(--gold); border-bottom: none; }
 
 .help-body { font-size: 14px; line-height: 1.6; }
@@ -601,11 +601,11 @@ dialog [tabindex="-1"]:focus { outline: none; }
 .log-list li.since { border-bottom: 1px dashed var(--gold); }
 .colonist.pending { cursor: pointer; }
 .colonist.pending .col-bg { stroke: var(--gold); stroke-width: 2; stroke-dasharray: 3 2; fill-opacity: .7; }
-.finish-early small { display: block; font-size: 10px; font-weight: 500; }
+.finish-early small { display: block; font-size: 11px; font-weight: 500; letter-spacing: -.03em; }
 .brow small.lack { color: #f0a58a; }
 
 /* 5文字の札の名前（元老院議員など）が、4人でも欠けないようにする */
-.pstats .ptop { font-size: 10.5px; letter-spacing: -.5px; }
+.pstats .ptop { font-size: 11px; letter-spacing: -.7px; }
 
 /* 低い横画面でも、5文字の札の名前が欠けないように詰める */
 @media (orientation: landscape) and (max-height: 430px) {
