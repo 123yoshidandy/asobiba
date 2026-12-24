@@ -440,6 +440,7 @@ function onEnd(view) {
     const controller = app.controller;
     app.resultTimer = setTimeout(() => {
         if (app.controller !== controller || app.view?.phase !== 'end') return;
+        if ($('#note').open) $('#note').close(); // 「1回戦 終了」を読んだまま、相手が先に決着させたとき
         showResult();
     }, RESULT_DELAY_MS);
 }
