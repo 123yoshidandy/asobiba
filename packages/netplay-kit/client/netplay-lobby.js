@@ -44,6 +44,7 @@ const LEAVE_TEXTS = {
     resign: { note: '部屋を出ます。対戦中なら、あなたの負けになります。', takeover: 'CPUに替える' },
     lose: { note: '部屋を出ます。対戦中なら、あなたの負けになります。', takeover: 'CPUに替える' }
 };
+const forfeitLoser = (lobby) => lobby.players.find(player => player.seat === lobby.forfeit.seat);
 const leaveTexts = (lobby) => LEAVE_TEXTS[lobby?.leaveEffect] ?? LEAVE_TEXTS.cpu;
 
 // 接続先：?server= があればそれ、手元（localhost）なら手元のテスト用サーバー、なければ配備先（空なら null：オンラインなし）
@@ -312,6 +313,7 @@ const STYLE = `
 .netplay-takeover{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);z-index:2147483002;box-sizing:border-box;width:min(420px,calc(100% - 24px));
   padding:10px 12px;border-radius:12px;font-family:inherit;font-size:14px;line-height:1.5;color:var(--np-fg,#1f2328);background:var(--np-bg,#fffdf8);box-shadow:0 8px 28px rgba(0,0,0,.35)}
 .netplay-takeover[hidden]{display:none}
+.netplay-takeover.netplay-ended{top:auto;bottom:max(8px,env(safe-area-inset-bottom))}
 .netplay-takeover p{margin:0 0 8px}
 .netplay-takeover .np-row{display:flex;gap:10px;margin:0}
 .netplay-takeover button{flex:1 1 0;min-height:44px;padding:8px 14px;font:inherit;font-size:15px;font-weight:600;color:var(--np-fg,#1f2328);background:var(--np-button,#eef1f4);
@@ -614,6 +616,7 @@ export class NetplayLobby {
         if (this.root) this.root.hidden = true;
         this.showOffline(false);
         this.updateTakeover();
+        this.updateEnded();
     }
 
     onLobby(lobby) {
@@ -630,6 +633,7 @@ export class NetplayLobby {
         if (this.mode === 'lobby' || this.mode === 'leave') this.renderLobby(lobby);
         this.onState();
         this.updateForfeit();
+        this.updateEnded();
     }
 
     // 対戦の状態が届いた：新しい対戦なら onStart、続きなら onUpdate
@@ -660,12 +664,26 @@ export class NetplayLobby {
         if (this.mode !== 'forfeit' && this.forfeitShown === lobby.matchId) return;
         this.forfeitShown = lobby.matchId;
         const nameOf = (player) => `${player.name}さん`;
-        const loser = lobby.players.find(player => player.seat === lobby.forfeit.seat);
+        const loser = forfeitLoser(lobby);
         const winners = lobby.players.filter(player => player !== loser);
         const winner = lobby.spectator ? winners.map(nameOf).join('と') : 'あなた';
         this.show('forfeit');
         this.ref('forfeit-text').textContent = `${loser ? nameOf(loser) : '相手'}が部屋を出たので、${winner}の勝ちです`;
         this.ref('forfeit-rematch').hidden = Boolean(lobby.spectator);
+    }
+
+    // 退出で決着した対戦の盤面を見ている間、画面の下に、終わったことと次の操作を出す
+    // （ゲームの状態は途中のままなので、盤面だけでは終わったことが分からない）
+    updateEnded() {
+        const lobby = this.controller?.lobby;
+        const visible = this.mode === 'playing' && lobby?.status === 'ended' && Boolean(lobby.forfeit);
+        if (visible) {
+            this.mount();
+            const loser = forfeitLoser(lobby);
+            this.ended.querySelector('[data-ref="ended-text"]').textContent = `${loser ? `${loser.name}さん` : '相手'}が部屋を出て、対戦は終わりました`;
+            this.ended.querySelector('[data-act="rematch"]').hidden = Boolean(lobby.spectator);
+        }
+        if (this.ended) this.ended.hidden = !visible;
     }
 
     // ===== 入口の操作 =====
@@ -857,7 +875,16 @@ export class NetplayLobby {
         this.takeover.setAttribute('role', 'alert');
         this.takeover.hidden = true;
         this.takeover.innerHTML = '<p data-ref="takeover-text"></p><div class="np-row"><button type="button" class="np-primary" data-act="takeover" data-ref="takeover-button">CPUに替える</button><button type="button" data-act="takeover-wait">待つ</button></div>';
-        document.body.append(this.root, this.offline, this.takeover);
+        this.ended = document.createElement('div');
+        this.ended.className = 'netplay-takeover netplay-ended';
+        this.ended.hidden = true;
+        this.ended.innerHTML = '<p data-ref="ended-text"></p><div class="np-row"><button type="button" class="np-primary" data-act="rematch">もう一度</button><button type="button" data-act="leave">部屋を出る</button></div>';
+        document.body.append(this.root, this.offline, this.takeover, this.ended);
+        this.ended.addEventListener('click', (event) => {
+            const action = event.target.closest('[data-act]')?.dataset.act;
+            if (action === 'rematch') this.rematch();
+            if (action === 'leave') this.leave();
+        });
         this.takeover.addEventListener('click', (event) => {
             const action = event.target.closest('[data-act]')?.dataset.act;
             const target = this.takeoverTarget;
@@ -921,6 +948,7 @@ export class NetplayLobby {
         this.root.hidden = false;
         this.root.querySelectorAll('[data-panel]').forEach(section => { section.hidden = section.dataset.panel !== panel; });
         if (panel !== 'menu') this.root.querySelector('#np-title').textContent = this.title;
+        this.updateEnded();
     }
 
     showWait(text) {
@@ -1004,6 +1032,7 @@ export class NetplayLobby {
         if (status === 'playing' || status === 'ended') {
             this.mode = 'playing';
             this.root.hidden = true;
+            this.updateEnded();
         } else {
             this.show('lobby');
         }
