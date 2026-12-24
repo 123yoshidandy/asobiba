@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#26315c">
+    <title>ことば十字</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="ことば十字">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div class="title-bar">
+                <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><img class="portal-logo" src="js/asobiba-logo.svg" alt="" width="32" height="32"></a>
+                <div class="title-tools">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn feedback-link" href="../feedback/?game=word-cross" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+                </div>
+            </div>
+            <h1 data-title-size="l" class="logo">ことば十字</h1>
+            <p class="subtitle">ひらがなのことば遊び</p>
+            <div class="setup">
+                <div class="field-group" role="radiogroup" aria-label="遊び方の種類">
+                    <button type="button" class="seg" role="radio" data-mode="cross" aria-checked="true">クロスワード</button>
+                    <button type="button" class="seg" role="radio" data-mode="search" aria-checked="false">言葉探し</button>
+                </div>
+                <div class="field-group" role="radiogroup" aria-label="難しさ">
+                    <button type="button" class="seg" role="radio" data-level="easy" aria-checked="false">やさしい</button>
+                    <button type="button" class="seg" role="radio" data-level="normal" aria-checked="true">ふつう</button>
+                    <button type="button" class="seg" role="radio" data-level="hard" aria-checked="false">むずかしい</button>
+                </div>
+                <div class="buttons">
+                    <button id="resume" class="btn primary" hidden>続きから</button>
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                </div>
+                <p id="record" class="record"></p>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></button>
+                <div class="info">
+                    <span id="mode-label" class="mode-label"></span>
+                    <span id="time" class="time" aria-label="時間">0:00</span>
+                </div>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg></button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=word-cross" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="field" class="field">
+                <div id="board" class="board" aria-label="盤"></div>
+            </div>
+            <div class="panel">
+                <div id="cluebar" class="cluebar">
+                    <button type="button" id="clue-prev" class="step-btn" aria-label="前のカギ">‹</button>
+                    <button type="button" id="clue-main" class="clue-main" aria-label="カギの一覧を開く"><small id="clue-head"></small><span id="clue-text"></span></button>
+                    <button type="button" id="clue-next" class="step-btn" aria-label="次のカギ">›</button>
+                </div>
+                <ul id="wordlist" class="wordlist" aria-label="探す言葉" hidden></ul>
+                <div id="keys" class="keys" aria-label="五十音の盤"></div>
+                <div class="actions">
+                    <button type="button" id="delete" class="tool">消す</button>
+                    <button type="button" id="undo" class="tool">待った</button>
+                    <button type="button" id="check" class="tool">確かめ</button>
+                    <button type="button" id="hint" class="tool">ヒント</button>
+                    <button type="button" id="clues" class="tool">カギ一覧</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- カギの一覧 -->
+    <dialog id="clue-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>カギの一覧</h2>
+        <div class="clue-lists">
+            <h3>よこ</h3>
+            <div id="clues-across"></div>
+            <h3>たて</h3>
+            <div id="clues-down"></div>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 結果 -->
+    <dialog id="result" class="sheet">
+        <h2 tabindex="-1" autofocus>できました</h2>
+        <p id="result-mode" class="muted note"></p>
+        <p id="result-main" class="result-score"></p>
+        <p id="result-note" class="muted note"></p>
+        <p id="result-best" class="best"></p>
+        <div class="buttons wrap">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+            <button class="btn secondary close">盤を見る</button>
+        </div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>クロスワード</h3>
+            <p>よこ・たての<strong>カギ</strong>（短い説明）を読んで、白いマスをひらがなの言葉で埋めます。すべて正しく埋まれば完成です。</p>
+            <div data-pic="cross"></div>
+            <p>マスを押して選び、下の五十音で打ちます。<strong>同じマスをもう一度押す</strong>と、よこ・たてが切り替わります。カギの欄を押すと一覧が開きます。</p>
+            <h3>文字の決まり</h3>
+            <p>小さい「<strong>っ・ゃ・ゅ・ょ</strong>」と、のばす「<strong>ー</strong>」も、それぞれ<strong>1文字</strong>で1マスです。小さい字と大きい字、「か」と「が」は別の文字です。</p>
+            <div data-pic="keys"></div>
+            <h3>言葉探し</h3>
+            <p>表の中から、下の一覧の言葉をすべて見つけます。言葉は、<strong>よこ</strong>（左から右）・<strong>たて</strong>（上から下）・<strong>斜め</strong>にならびます。ふつうは右上がりの斜めも、むずかしいは<strong>逆向き</strong>もあります。</p>
+            <div data-pic="search"></div>
+            <h3>助け</h3>
+            <div data-pic="marks"></div>
+            <p>「待った」は入れた文字を1つ戻します。言葉探しの「ヒント」は、言葉の始まりのマスを光らせます。ヒントを使わずに解くと、最短時間の記録に残ります。途中のゲームは保存され、タイトルの「続きから」で戻れます。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
