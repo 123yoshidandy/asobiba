@@ -28,8 +28,7 @@ const GUARD_MS = 450;         // 結果の窓は、開いた直後の押しを�
 const BEFORE_START = {
     set: ['[data-mode="cpu"]'],
     yahtzee: ['#cpus-up'],
-    'high-low': ['#count [data-value="2"]', '#rival [data-value="cpu"]'],
-    ubongo: ['#count-select [data-value="2"]']
+    'high-low': ['#count [data-value="2"]', '#rival [data-value="cpu"]']
 };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
