@@ -17,20 +17,20 @@ export default {
     allowCpu: true,
     rematch: 'host',
 
-    // 部屋の設定：CPU の強さ・四方に伸ばす（ロビーでホストが決める）
+    // 部屋の設定：CPU の強さ・四方に伸ばす・オールファイブ（ロビーでホストが決める）
     settings: {
-        defaults: () => ({ level: 'normal', spinner: 'off' }),
+        defaults: () => ({ level: 'normal', spinner: 'off', fives: 'off' }),
         validate: (patch, current) => {
             const next = { ...current, ...patch };
             // 古い強さの名前（hard など）は読み替える
-            return { level: normalizeLevel(next.level), spinner: next.spinner === 'on' ? 'on' : 'off' };
+            return { level: normalizeLevel(next.level), spinner: next.spinner === 'on' ? 'on' : 'off', fives: next.fives === 'on' ? 'on' : 'off' };
         }
     },
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
     create: ({ players, settings, random }) => new Game(
         players.map(p => ({ name: p.name, isCPU: !!p.isCPU })),
-        { seed: Math.floor(random() * 2 ** 32), level: normalizeLevel(settings?.level), spinner: settings?.spinner === 'on' }
+        { seed: Math.floor(random() * 2 ** 32), level: normalizeLevel(settings?.level), spinner: settings?.spinner === 'on', fives: settings?.fives === 'on' }
     ),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
