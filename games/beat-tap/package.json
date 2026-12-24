@@ -1,0 +1,40 @@
+{
+  "name": "beat-tap",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "portal": {
+    "original": "Beat Tap",
+    "aliases": [
+      "たっぷびーと",
+      "リズムゲーム",
+      "音ゲー",
+      "音楽"
+    ],
+    "genres": [
+      "リアルタイム"
+    ],
+    "players": [
+      1
+    ],
+    "minutes": [
+      2,
+      3
+    ],
+    "weight": 2
+  },
+  "standards": {
+    "skip": {
+      "resume": "1曲が1〜2分で、止めたところからは一時停止の再開で続ける。曲の途中は保存しない",
+      "undo": "曲に合わせて押すリアルタイムの遊びで、戻すことがない",
+      "hint": "落ちてくる音がそのまま押す場所と時刻を示す",
+      "log": "押した結果はその場で出し、終わりに判定の内訳を出す",
+      "cpu": "1人で曲に合わせる遊びで、対戦する相手がいない",
+      "online": "1人で曲に合わせる遊びで、対戦相手がいない",
+      "game-definition": "オンライン対戦を持たない"
+    }
+  }
+}
