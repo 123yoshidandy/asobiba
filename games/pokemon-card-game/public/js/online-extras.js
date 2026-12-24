@@ -20,7 +20,7 @@ export function attachOnlineExtras(controller, { getDeck, getFormat = () => 'sta
 
     const waitingForDeck = () => {
         const view = controller.view;
-        return view?.phase === 'deck' && !view.decksSubmitted?.[view.viewerId];
+        return view?.phase === 'deck' && !view.spectator && !view.decksSubmitted?.[view.viewerId];
     };
     const sendIfNeeded = () => {
         const matchId = controller.lobby?.matchId;

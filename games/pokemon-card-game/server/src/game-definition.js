@@ -32,6 +32,7 @@ export default {
     minPlayers: 2,
     maxPlayers: 2,
     allowCpu: true,
+    maxSpectators: 8,
     rematch: 'host',
     maxCpuSteps: 3000, // 人の番が来るまで CPU を続けて進める手数の上限（安全装置）。CPU の番は手数が多いので、大きめにする
 
@@ -45,6 +46,8 @@ export default {
     restore: (saved) => startGame(saved.players, saved.options, saved.commands),
 
     view: (game, seat) => createGameView(game, seat),
+    // 観戦者のビュー。どちらの手札・山札・サイドも枚数だけ（選択の中身とできる操作も入れない）
+    spectatorView: (game) => createGameView(game, null),
 
     actions: {
         command({ game, seat, message, reject }) {

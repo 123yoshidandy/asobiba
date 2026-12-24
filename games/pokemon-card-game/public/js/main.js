@@ -42,7 +42,7 @@ let tryingDeckId = null; // デッキ編集の「CPU と試す」で試してい
 let toastTimer = null;
 
 const screen = new GameScreen({
-    resultButtons: () => (isOnlineGame()
+    resultButtons: (view) => (view.spectator ? [{ label: '部屋を出る', primary: true, onClick: () => online.leave() }] : isOnlineGame()
         ? [{ label: 'もう一度', primary: true, onClick: () => online.rematch() }] // ロビーを出す（ホストが「ゲーム開始」で再戦する）
         : [
             // デッキ編集の「CPU と試す」から始めたなら、編集にすぐ戻れるように
@@ -50,7 +50,7 @@ const screen = new GameScreen({
             { label: '再戦', primary: true, onClick: () => playAgain() }
         ]),
     // オンラインでホストでなければ、再戦の案内
-    resultNote: () => (isOnlineGame() && !online.controller?.isHost() ? 'ホストが開始すると再戦します' : '')
+    resultNote: (view) => (isOnlineGame() && !view.spectator && !online.controller?.isHost() ? 'ホストが開始すると再戦します' : '')
 });
 
 // ===== 設定 =====
@@ -308,6 +308,8 @@ const online = new NetplayLobby({
     cpuStepDelayMs: CPU_STEP_DELAY_MS,
     minPlayers: 2,
     maxPlayers: 2,
+    // 観戦者は席がないので、1人目の側から見る（手札は入っていない）
+    hydrate: view => (view.viewerId === null ? { ...view, viewerId: 0, spectator: true } : view),
     onStart: controller => {
         attachOnlineExtras(controller, { getDeck: () => expandDeck(selectedDeck()), getFormat: () => selectedDeck().format });
         // 新しい対戦なら画面を作り直す（再接続で同じ対戦に戻ったときは描き直すだけ）
@@ -356,7 +358,7 @@ $('open-decks').addEventListener('click', openDecks);
 // 対戦の途中なら、降参するかを確かめる（降参すると決着のダイアログが出て、そこからホームや部屋に戻る）
 $('go-home').addEventListener('click', () => {
     const view = screen.view;
-    if (!view || view.phase === 'end' || view.viewerId === null || view.viewerId === undefined) return isOnlineGame() ? online.confirmLeave() : showTitle();
+    if (!view || view.phase === 'end' || view.spectator || view.viewerId === null || view.viewerId === undefined) return isOnlineGame() ? online.confirmLeave() : showTitle();
     showConfirm($('confirm'), { title: '降参しますか？', yesLabel: '降参する', onYes: () => screen.send({ type: 'concede' }) });
 });
 // 遊び方の図は、はじめて開くときに描く
