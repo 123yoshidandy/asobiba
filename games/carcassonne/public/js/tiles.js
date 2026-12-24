@@ -74,6 +74,42 @@ export const TILE_DEFS = {
 };
 
 export const TILE_TYPES = Object.keys(TILE_DEFS);
+
+// 川の 12 枚（設定「川」）。river は川が出ている辺。川はコマを置けないので要素にはしない（草原は川で分かれる）
+// 泉（RS）は開始タイルになり、湖（RL）は残りの 10 枚のあとに引く
+const stream = (sides, features) => ({ river: sides, features });
+export const RIVER_DEFS = {
+    // 泉と湖：草原は川の周りを回ってつながる
+    RS: { count: 1, ...stream([2], [field(ALL_HALVES, [], [22, 22])]) },
+    RL: { count: 1, ...stream([0], [field(ALL_HALVES, [], [17, 83])]) },
+    // 北と東の都市と、南から西へ曲がる川
+    R1: { count: 1, ...stream([2, 3], [city([0, 1], [70, 30]), field([4, 7], [0], [38, 40]), field([5, 6], [], [13, 87])]) },
+    // 南北に別々の都市と、東西の川
+    R2: { count: 1, ...stream([1, 3], [city([0], [50, 10]), city([2], [50, 90]), field([2, 7], [0], [24, 30]), field([3, 6], [1], [76, 70])]) },
+    // 北の都市と、東西の川と、南へ出る道
+    R3: { count: 1, ...stream([1, 3], [city([0], [50, 10]), road([2], [50, 82]), field([2, 7], [0], [24, 30]), field([3, 4], [], [80, 80]), field([5, 6], [], [20, 80])]) },
+    // 南から西へ曲がる川
+    R4: { count: 2, ...stream([2, 3], [field([0, 1, 2, 3, 4, 7], [], [68, 32]), field([5, 6], [], [13, 87])]) },
+    // 東西の川
+    R5: { count: 2, ...stream([1, 3], [field([0, 1, 2, 7], [], [50, 20]), field([3, 4, 5, 6], [], [50, 80])]) },
+    // 修道院と、東西の川と、南へ出る道
+    R6: { count: 1, ...stream([1, 3], [monastery([50, 24]), road([2], [50, 84]), field([0, 1, 2, 7], [], [15, 18]), field([3, 4], [], [80, 80]), field([5, 6], [], [20, 80])]) },
+    // 北から東へ曲がる道と、南から西へ曲がる川
+    R7: { count: 1, ...stream([2, 3], [road([0, 1], [64, 36]), field([1, 2], [], [87, 13]), field([0, 3, 4, 7], [], [50, 64]), field([5, 6], [], [13, 87])]) },
+    // 南北の道と、橋の下を流れる東西の川
+    R8: { count: 1, ...stream([1, 3], [road([0, 2], [50, 22]), field([1, 2], [], [78, 22]), field([0, 7], [], [22, 22]), field([3, 4], [], [78, 78]), field([5, 6], [], [22, 78])]) }
+};
+export const RIVER_SPRING = 'RS';
+export const RIVER_LAKE = 'RL';
+export const RIVER_TYPES = Object.keys(RIVER_DEFS);
+export const ALL_TILE_TYPES = [...TILE_TYPES, ...RIVER_TYPES];
+const defOf = type => TILE_DEFS[type] ?? RIVER_DEFS[type];
+export const tileCount = type => defOf(type).count;
+
+// 泉と湖を除く 10 枚
+export function riverTiles() {
+    return RIVER_TYPES.filter(t => t !== RIVER_SPRING && t !== RIVER_LAKE).flatMap(t => Array(RIVER_DEFS[t].count).fill(t));
+}
 export const START_TILE = 'D';
 export const MEEPLES_PER_PLAYER = 7;
 
@@ -92,7 +128,7 @@ export function rotatePoint([x, y], rot) {
 
 // 回したあとのタイルの形：辺の種類・辺ごとの要素・半辺ごとの草原
 function buildRotated(type, rot) {
-    const features = TILE_DEFS[type].features.map(f => ({
+    const features = defOf(type).features.map(f => ({
         ...f,
         sides: f.sides?.map(s => (s + rot) % 4),
         halves: f.halves?.map(h => (h + 2 * rot) % 8),
@@ -105,10 +141,12 @@ function buildRotated(type, rot) {
         f.halves?.forEach(h => { halfFeature[h] = i; });
     });
     const edges = sideFeature.map(i => (i === null ? 'field' : features[i].kind));
-    return { type, rot, features, sideFeature, halfFeature, edges };
+    const river = (defOf(type).river ?? []).map(s => (s + rot) % 4);
+    river.forEach(s => { edges[s] = 'river'; });
+    return { type, rot, features, sideFeature, halfFeature, edges, river };
 }
 
-const ROTATED = Object.fromEntries(TILE_TYPES.map(type => [type, [0, 1, 2, 3].map(rot => buildRotated(type, rot))]));
+const ROTATED = Object.fromEntries(ALL_TILE_TYPES.map(type => [type, [0, 1, 2, 3].map(rot => buildRotated(type, rot))]));
 
 export function rotatedTile(type, rot) {
     return ROTATED[type][rot];
@@ -116,9 +154,9 @@ export function rotatedTile(type, rot) {
 
 // 見た目も中身も同じになる向きを除いた、向きの一覧（C・B・X は 1 通り、U・F・G・H は 2 通り）
 function signature(shape) {
-    return shape.features.map(f => `${f.kind}:${[...(f.sides ?? [])].sort().join('')}:${[...(f.halves ?? [])].sort().join('')}`).sort().join('|');
+    return shape.features.map(f => `${f.kind}:${[...(f.sides ?? [])].sort().join('')}:${[...(f.halves ?? [])].sort().join('')}`).sort().join('|') + `/${[...shape.river].sort().join('')}`;
 }
-export const UNIQUE_ROTATIONS = Object.fromEntries(TILE_TYPES.map(type => {
+export const UNIQUE_ROTATIONS = Object.fromEntries(ALL_TILE_TYPES.map(type => {
     const seen = new Set();
     const rots = [];
     for (let rot = 0; rot < 4; rot++) {

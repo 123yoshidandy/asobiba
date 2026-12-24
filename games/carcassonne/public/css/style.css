@@ -151,6 +151,9 @@ button.link {
 .panel .buttons { display: flex; flex-wrap: wrap; gap: 10px; }
 .panel .buttons button { flex: 1; min-width: 40%; }
 .panel .link { align-self: center; }
+.more-settings { display: flex; flex-direction: column; gap: 6px; }
+.more-settings summary { display: block; padding: 6px; color: var(--muted); font-size: 14px; font-weight: 800; text-align: center; cursor: pointer; }
+.more-settings summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
 .segmented {
     display: flex;

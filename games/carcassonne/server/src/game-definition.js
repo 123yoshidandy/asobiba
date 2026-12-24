@@ -26,20 +26,22 @@ export default {
     rematch: 'host',
 
     settings: {
-        defaults: () => ({ cpuLevel: 'normal', length: 'normal' }),
+        defaults: () => ({ cpuLevel: 'normal', length: 'normal', river: false }),
         validate: (patch, current) => {
             const next = { ...current, ...patch };
             // 旧 id（hard など）の部屋の設定も受け付けて読み替える。それ以外の値は断る
             if (!CPU_LEVELS.includes(next.cpuLevel) && !LEGACY_LEVELS.includes(next.cpuLevel)) throw new Error('CPU の強さが正しくありません');
             // 長さ（ふつう・短い）。この設定ができる前の部屋は持たない（ふつう）
             const length = ['normal', 'short'].includes(next.length) ? next.length : current?.length;
-            return { cpuLevel: normalizeLevel(next.cpuLevel), ...(length ? { length } : {}) };
+            // 川。この設定ができる前の部屋は持たない（なし）
+            const river = typeof next.river === 'boolean' ? next.river : current?.river;
+            return { cpuLevel: normalizeLevel(next.cpuLevel), ...(length ? { length } : {}), ...(river === undefined ? {} : { river }) };
         }
     },
 
     create: ({ players, settings, random }) => new Game(
         players.map(p => ({ name: p.name, isCPU: !!p.isCPU })),
-        { seed: Math.floor(random() * 2 ** 32), cpuLevel: settings.cpuLevel, ...(settings.length === 'short' ? { short: true } : {}) }
+        { seed: Math.floor(random() * 2 ** 32), cpuLevel: settings.cpuLevel, ...(settings.length === 'short' ? { short: true } : {}), ...(settings.river === true ? { river: true } : {}) }
     ),
     persist: game => ({
         players: game.players.map(p => ({ name: p.name, isCPU: p.isCPU })),
