@@ -188,7 +188,14 @@ export function testOnline({ definition, suggest = null, pick = null, humans = 2
         it.runIf(leaveContinues && humanCount >= 2)('対戦中に抜けた人の席は CPU が引き継ぎ、残った人で終局まで進む', async () => {
             const server = createTestServer(definition, { seed });
             const clients = await startRoom(server);
-            await clients[humanCount - 1].send('leave');
+            const leaver = humanCount - 1;
+            if (['lose', 'resign'].includes(clients[0].last('lobby').leaveEffect)) {
+                // 自分で出たら負けになるゲームは、切断した席を CPU に替える（自分で出たときは scripts/leave-effect.test.mjs で確かめる）
+                await clients[leaver].disconnect();
+                server.clock.now += clients[0].last('lobby').disconnectGraceMs;
+                await clients[0].send('takeoverSeat', { seat: leaver });
+                expect(clients[0].last('lobby').players[leaver].left).toBe(true);
+            } else await clients[leaver].send('leave');
             const stayers = clients.slice(0, humanCount - 1).map((_, seat) => seat);
             const result = await playOut(server, clients, stayers);
             expect(result.rejected).toBe(0);
