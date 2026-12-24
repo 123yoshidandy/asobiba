@@ -49,6 +49,7 @@ export default class UI {
         this.toastTimer = null;
         this.previousGardens = new Map(); // 前に描いた庭（新しく置かれたタイルを見分ける）
         this.lastView = null;              // 前に描いたビュー（動いたタイルを見分ける）
+        this.resultFolded = false;         // 結果の枠を畳んで、庭を見ている
         // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
         applyScale();
@@ -380,6 +381,7 @@ export default class UI {
         this.previousGardens.clear();
         this.lastView = null;
         this.lastLogKey = undefined;
+        this.resultFolded = false;
         clearTimeout(this.autoDrawTimer);
         this.autoDrawTimer = null;
     }
@@ -440,28 +442,46 @@ export default class UI {
     renderResult(view) {
         const result = $('result');
         result.classList.toggle('hidden', !view.result);
+        if (!view.result) this.resultFolded = false;
+        result.classList.toggle('folded', this.resultFolded);
         if (!view.result) return;
 
         result.replaceChildren();
+        // 畳むと、枠は庭の下に並び、庭の下の段まで見える
+        const fold = (folded) => {
+            this.resultFolded = folded;
+            this.renderResult(view);
+        };
+        const again = () => (this.controller?.isOnline ? this.online.rematch() : this.startLocal(this.localPlayers));
+        if (this.resultFolded) {
+            const bar = element('div', { className: 'buttons' });
+            bar.append(
+                element('button', { className: 'primary', text: 'もう一度', onClick: again }),
+                element('button', { text: '結果', onClick: () => fold(false) })
+            );
+            result.append(bar);
+            return;
+        }
         const winners = view.players.filter(p => view.result.winnerIds.includes(p.id)).map(p => p.name);
         const reason = view.result.reason === 'complete' ? '庭を完成させました' : '山札がなくなりました（タイルが一番多い人の勝ち）';
         result.append(
-            element('h2', { text: winners.length > 1 && winners.length === view.players.length ? '引き分け' : winners.length > 1 && view.result.winnerIds.includes(view.me.id) ? '🏆 同点で1位！' : `🏆 ${winners.join('・')}の勝ち！` }),
+            element('h2', { text: winners.length > 1 && winners.length === view.players.length ? '引き分け' : winners.length > 1 && view.result.winnerIds.includes(view.me?.id) ? '🏆 同点で1位！' : `🏆 ${winners.join('・')}の勝ち！` }),
             element('p', { className: 'hint', text: reason })
         );
         const buttons = element('div', { className: 'buttons' });
         if (this.controller?.isOnline) {
             // 対戦後は、ロビーに戻って、ホストの「ゲーム開始」で同じ顔ぶれで再戦する
-            buttons.append(element('button', { className: 'primary', text: 'もう一度', onClick: () => this.online.rematch() }));
+            buttons.append(element('button', { className: 'primary', text: 'もう一度', onClick: again }));
             if (!this.controller.isHost()) {
                 result.append(element('p', { className: 'hint', text: 'ホストが「ゲーム開始」を押すと、同じメンバーで再戦します' }));
             }
         } else {
             buttons.append(
-                element('button', { className: 'primary', text: 'もう一度', onClick: () => this.startLocal(this.localPlayers) }),
+                element('button', { className: 'primary', text: 'もう一度', onClick: again }),
                 element('button', { text: 'ホームへ', onClick: () => this.backToSetup() })
             );
         }
+        buttons.append(element('button', { text: '庭を見る', onClick: () => fold(true) }));
         result.append(buttons);
     }
 
