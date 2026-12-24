@@ -1,0 +1,19 @@
+{
+    "name": "どうぶつ積み",
+    "short_name": "どうぶつ積み",
+    "description": "いろいろな形の動物を、回して落として積み上げる。台から落ちたら終わり。ひとりで高さを伸ばすのと、CPU やとなりの人と交代で置く対戦",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "display_override": ["fullscreen", "standalone"],
+    "orientation": "any",
+    "background_color": "#10303a",
+    "theme_color": "#1f5560",
+    "icons": [
+        { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+        { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    ]
+}
