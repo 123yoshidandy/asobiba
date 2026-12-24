@@ -5,13 +5,19 @@
 
 import { BUY_MAX } from './game.js';
 import { HOTELS, SAFE_SIZE, TIER_NAMES, priceOf, playable, analyze, posName } from './hotel.js';
-import { badgeHtml, cellHtml } from './art.js';
+import { badgeHtml, cellHtml, joinsOf } from './art.js';
 
 export const resultNote = 'お金の多い順（株を全部お金にしたあと）';
 
 const json = (command) => `data-cmd='${JSON.stringify(command)}'`;
 
-export const titleArt = () => [0, 2, 4, 1].map(h => badgeHtml(h, 'big')).join('');
+// タイトルの絵：盤の一部（つきかげは合併されない大きさ）
+const SCENE = [
+    4, 4, 4, null, 1, 1, null,
+    4, 4, 4, null, null, 1, -1,
+    4, 4, 4, -1, 2, 2, 2
+];
+export const titleArt = () => `<div class="scene">${SCENE.map((v, c) => cellHtml(v, c, { size: v === 4 ? SAFE_SIZE : 0, cls: `${joinsOf(SCENE, c, 7)} ${v === null ? 'blank' : ''}` })).join('')}</div>`;
 
 export const info = (view) => `山札${view.bagCount}・`;
 
@@ -38,7 +44,7 @@ function gridHtml(ctx) {
     return view.grid.map((v, c) => {
         const inHand = view.hand.includes(c);
         const pick = placing && inHand && playable(view.grid, c);
-        const cls = [pick ? 'pickable' : inHand && v === null ? 'pickable' : '', sel.cell === c && pick ? 'picked' : '', view.last?.cell === c ? 'last' : '', hint?.cell === c ? 'recommended' : ''].join(' ');
+        const cls = [joinsOf(view.grid, c), pick ? 'pickable' : inHand && v === null ? 'pickable' : '', sel.cell === c && pick ? 'picked' : '', view.last?.cell === c ? 'last' : '', hint?.cell === c ? 'recommended' : ''].join(' ');
         return cellHtml(v, c, { tag: 'button', cls, size: v === null || v < 0 ? 0 : view.sizes[v], attrs: pick ? `data-tap="cell" data-cell="${c}"` : 'disabled' });
     }).join('');
 }
