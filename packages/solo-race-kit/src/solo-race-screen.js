@@ -93,6 +93,8 @@ export class SoloRaceSession {
         this.game = this.restoreSaved(view) ?? this.adapter.create({ seed, settings });
         this.save();
         this.onBegin(this.game, view);
+        // 終わった局面で再開した（確定が届く前に読み込み直した）：もう操作がないので、ここで確定を送る（送らないと、全員が制限時間まで待つ）
+        if (view.phase === 'playing' && (this.me()?.finishedAt ?? null) === null && this.adapter.measure(this.game).done) this.finish();
         this.startTimer();
         if (view.phase === 'end') this.update();
     }

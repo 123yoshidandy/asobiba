@@ -179,3 +179,29 @@ describe('ここで終える', () => {
         expect(session.canPlay()).toBe(false);
     });
 });
+
+describe('終わった局面での再開', () => {
+    const open = ({ done, finishedAt = null, phase = 'playing' }) => {
+        const now = Date.now();
+        const view = { phase, seat: 0, startAt: now - 1000, endsAt: now + 60000, deal: { seed: 1, settings: {} }, players: [{ finishedAt }] };
+        const saved = JSON.stringify({ startAt: view.startAt, seed: 1, log: 'abc' });
+        const sent = [];
+        const session = new SoloRaceSession({
+            adapter: { create: () => ({}), replay: () => ({}), logOf: () => 'abc', measure: () => ({ done }) },
+            storageKey: 'test.race', onBegin: () => {}, storage: { getItem: () => saved, setItem: () => {} }
+        });
+        session.attach({ getView: () => view, send: message => { sent.push(message); return true; } });
+        session.stop();
+        return sent;
+    };
+
+    it('確定が届く前に読み込み直したら、開いたときに1回送る', () => {
+        expect(open({ done: true })).toEqual([{ type: 'finish', log: 'abc' }]);
+    });
+
+    it('途中の局面・確定が届いたあと・対戦が終わったあとは、送らない', () => {
+        expect(open({ done: false })).toEqual([]);
+        expect(open({ done: true, finishedAt: 1 })).toEqual([]);
+        expect(open({ done: true, phase: 'end' })).toEqual([]);
+    });
+});

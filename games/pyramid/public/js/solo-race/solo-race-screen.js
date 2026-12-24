@@ -1,4 +1,4 @@
-// packages/solo-race-kit 0.3.1 からコピーしたファイル。ここでは直さず、packages/solo-race-kit で直してから同期する
+// packages/solo-race-kit 0.3.2 からコピーしたファイル。ここでは直さず、packages/solo-race-kit で直してから同期する
 /**
  * 「同じ配牌で競う」オンラインの画面側の部品（ゲームの public/js/solo-race/ に写して使う）
  *
@@ -94,6 +94,8 @@ export class SoloRaceSession {
         this.game = this.restoreSaved(view) ?? this.adapter.create({ seed, settings });
         this.save();
         this.onBegin(this.game, view);
+        // 終わった局面で再開した（確定が届く前に読み込み直した）：もう操作がないので、ここで確定を送る（送らないと、全員が制限時間まで待つ）
+        if (view.phase === 'playing' && (this.me()?.finishedAt ?? null) === null && this.adapter.measure(this.game).done) this.finish();
         this.startTimer();
         if (view.phase === 'end') this.update();
     }
