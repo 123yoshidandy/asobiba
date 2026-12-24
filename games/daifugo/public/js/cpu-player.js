@@ -14,7 +14,7 @@
  */
 
 import {
-    JOKER, JOKER_RANK, RANKS, SUITS, DECK, rankOf, suitOf, sortCards, legalPlays, partnerOf
+    JOKER, JOKER_RANK, RANKS, SUITS, DECK, rankOf, suitOf, sortCards, legalPlays, partnerOf, picksOf, isBannedFinish
 } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
@@ -57,6 +57,7 @@ export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
     const view = createGameView(game, seat, { since: game.logTotal, events: false });
     const random = cpuRandom(game, seat);
     if (view.phase === 'exchange') return { type: 'give', cards: decideGive(view, random, profile) };
+    if (view.pending) return { type: 'pick', cards: decidePick(view, random, profile) };
     return decidePlay(view, random, profile);
 }
 
@@ -73,6 +74,10 @@ export function runCpuStep(game, seat, profile) {
     if (game.phase === 'exchange') {
         const count = game.tribute.find(t => t.rich === seat).count;
         return game.applyCommand(seat, { type: 'give', cards: game.players[seat].hand.slice(0, count) });
+    }
+    if (game.pending) {
+        const hand = game.players[seat].hand;
+        return game.applyCommand(seat, { type: 'pick', cards: hand.slice(0, Math.min(game.pending.queue[0].count, hand.length)) });
     }
     if (game.field) return game.applyCommand(seat, { type: 'pass' });
     return game.applyCommand(seat, { type: 'play', cards: [game.players[seat].hand[0]] });
@@ -201,12 +206,55 @@ export function decideGive(view, random, profile = PROFILES.normal) {
     return best.cards;
 }
 
+// ---- 7渡し・10捨てで選ぶ札 ----
+
+export function decidePick(view, random, profile = PROFILES.normal) {
+    profile = resolve(profile, random);
+    const hand = view.hand;
+    const count = Math.min(view.pending.count, hand.length);
+    if (profile.random) return [...hand].sort(() => random() - 0.5).slice(0, count);
+    const rev = view.revolution;
+    // ふつう：弱い札から（8とジョーカーは残す。禁止上がりなら、強い札を先に手放す）
+    if (!profile.smart) {
+        const keep = hand.filter(c => c === JOKER || (view.rules.eight && c[0] === '8'));
+        const order = [...hand.filter(c => !keep.includes(c)).sort((a, b) => strengthOf(rankOf(a), rev) - strengthOf(rankOf(b), rev)), ...keep];
+        if (view.rules.ban) order.sort((a, b) => isBannedFinish([b], view.rules, rev) - isBannedFinish([a], view.rules, rev));
+        return order.slice(0, count);
+    }
+    return lightest(view, hand, count);
+}
+
+// 手札から count 枚を除いたとき、残りが一番軽くなる札
+function lightest(view, hand, count) {
+    const info = infoOf(view, true, hand);
+    let best = null;
+    const consider = (cards) => {
+        const rest = hand.filter(c => !cards.includes(c));
+        let score = weigh(rest, info).score + cards.reduce((s, c) => s + strengthOf(rankOf(c), view.revolution), 0) * 0.01;
+        if (stuck(view, rest)) score += 20;
+        if (!best || score < best.score) best = { cards, score };
+    };
+    const choose = (from, picked) => {
+        if (picked.length === count) return consider(picked);
+        for (let i = from; i <= hand.length - (count - picked.length); i++) choose(i + 1, [...picked, hand[i]]);
+    };
+    choose(0, []);
+    return best.cards;
+}
+
+// 禁止上がりで、残りが反則になる札だけか
+const stuck = (view, rest) => rest.length > 0 && view.rules.ban && rest.every(c => isBannedFinish([c], view.rules, view.revolution));
+
 // ---- 出す ----
 
 export function decidePlay(view, random, profile = PROFILES.normal) {
-    const legal = legalPlays(view.hand, contextOf(view));
+    let legal = legalPlays(view.hand, contextOf(view));
     const canPass = !!view.field;
     if (legal.length === 0) return { type: 'pass' };
+    // 禁止上がり：反則になる上がり方は避ける（ほかに出せなければパス。場がなければ仕方なく出す）
+    const safe = legal.filter(p => p.count !== view.hand.length || !isBannedFinish(p.cards, view.rules, contextOf(view).reversed));
+    if (safe.length) legal = safe;
+    else if (canPass) return { type: 'pass' };
     profile = resolve(profile, random);
     if (profile.random || random() < profile.blunder) {
         if (canPass && random() < 0.35) return { type: 'pass' };
@@ -261,12 +309,17 @@ function smartPlay(view, legal) {
     const leading = !view.field;
     let best = leading ? null : { cards: null, score: now.score + (danger ? 3.5 : PASS_COST) };
     for (const play of legal) {
-        const rest = hand.filter(c => !play.cards.includes(c));
+        let rest = hand.filter(c => !play.cards.includes(c));
         if (rest.length === 0) return play.cards;
+        // 7渡し・10捨ては、そのあと手放せる分を除いた手札で見る
+        const extra = picksOf(play.cards, view.rules).reduce((n, p) => n + p.count, 0);
+        if (extra >= rest.length) return play.cards;
+        if (extra) rest = rest.slice(extra);
         // 革命が起きるなら、起きたあとの強さで手札を見る
         const flips = view.rules.revolution && play.type === 'group' && play.count >= 4;
         const after = weigh(rest, flips ? { ...info, rev: !view.revolution } : info, deficitCost);
         let score = after.score;
+        if (stuck(view, rest)) score += 8;
         const meld = meldKeys.get(keyOf(play.cards));
         if (!meld) score += BREAK_COST;
         if (leading) {
