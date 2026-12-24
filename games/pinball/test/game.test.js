@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { isStill } from '../public/js/render.js';
 import { applyCommand, CHARGE_TICKS, createGame, LAUNCH_MAX, LAUNCH_MIN, tick } from '../public/js/game.js';
 import { BALLS, BUMPERS, LANES, MULT_MAX, POINTS, TARGETS } from '../public/js/table.js';
 
@@ -152,5 +153,15 @@ describe('操作の記録', () => {
             { t: 0, type: 'flipper', side: 'left', down: true },
             { t: 5, type: 'flipper', side: 'right', down: true }
         ]);
+    });
+});
+
+describe('描き直しを止める条件', () => {
+    const flash = { bumpers: [0], slings: [], targets: [], lanes: [] };
+    it('一時停止中と終わったあとで、光りと揺れがないときだけ止める', () => {
+        expect(isStill({ paused: false, phase: 'play', shake: 0, flash })).toBe(false);
+        expect(isStill({ paused: true, phase: 'play', shake: 0, flash })).toBe(true);
+        expect(isStill({ paused: false, phase: 'over', shake: 3, flash })).toBe(false);
+        expect(isStill({ paused: false, phase: 'over', shake: 0, flash: { ...flash, bumpers: [0.4] } })).toBe(false);
     });
 });
