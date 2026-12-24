@@ -287,10 +287,10 @@ export default class UI extends Shell {
         const me = state?.players[this.seat];
         if (!me) return;
         const rest = Math.ceil((rules.SHRINK_AT - state.frame) / rules.FPS);
-        this.setText('score', rest > 0 ? `狭くなるまで ${rest} 秒` : '盤が狭くなる！');
+        this.setText('score', rest > 0 ? `せばまるまで${rest}秒` : '盤が狭くなる！');
         $('score').style.color = PLAYER_COLORS[this.seat];
         const alive = state.players.filter(p => p.alive).length;
-        this.setText('status', me.alive ? `爆弾${me.maxBombs}・火力${me.range}・速さ${me.speed + 1}・残り${alive}人` : `倒れました・残り${alive}人`);
+        this.setText('status', me.alive ? `弾${me.maxBombs} 火${me.range} 速${me.speed + 1}・残り${alive}人` : `倒れました・残り${alive}人`);
     }
 
     result(state) {
