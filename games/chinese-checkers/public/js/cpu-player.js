@@ -21,6 +21,8 @@ export const LEVELS = {
     normal: { noise: 0.6 },
     strong: { depth: 4, beam: 8, gamma: 0.7, reply: 0.3, noise: 0.05 }
 };
+// やさしいは、長引くと前進の手を少しずつ増やす（でたらめのままだと終わらないため）。after：1人あたりこの手数から、ramp：この手数をかけて、すべて迷いの小さい前進の手になる
+export const EASY_PUSH = { after: 60, ramp: 120, noise: 1.5 };
 // 旧い強さの id を今の3段階に読み替える。知らない id は ふつう
 export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong', master: 'strong' } });
 
@@ -39,9 +41,12 @@ export function think(view, level = 'normal') {
 // 打つ手（{ from, to, path }。打てなければ null）
 export function chooseMove(view, level = 'normal') {
     level = normalizeLevel(level);
-    const opt = LEVELS[level];
+    let opt = LEVELS[level];
     const random = cpuRandom(view);
-    if (level === 'easy' && random() >= opt.sensible) {
+    const push = level === 'easy' ? Math.min(1, Math.max(0, (view.ply / view.count - EASY_PUSH.after) / EASY_PUSH.ramp)) : 0;
+    if (push > 0 && random() < push) {
+        opt = { noise: EASY_PUSH.noise }; // ふつうより迷う1手読み
+    } else if (level === 'easy' && random() >= opt.sensible) {
         // 読まずに、駒をひとつ選び、その駒の行ける先のひとつへ
         const moves = legalMoves(Int8Array.from(view.board), view.current);
         if (!moves.length) return null;
