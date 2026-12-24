@@ -7,7 +7,7 @@
  * - 手順は、画面の上の案内文（置く・動かす・取るの札付き）で知らせる
  */
 
-import { COORDS, colorOf, other, ptName, ptOf } from './rules.js';
+import { COORDS, colorOf, other, ptName, ptOf, morrisOf, normalizeMen } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import Game from './game.js';
 import { createGameView, drawNotice } from './game-view.js';
@@ -36,7 +36,8 @@ const REASON_TEXT = {
     pieces: (name) => `${name}の駒が2つになりました`,
     blocked: (name) => `${name}の駒が動かせなくなりました`,
     repeat: () => '同じ局面が3回続きました',
-    limit: () => '駒を取らないまま手が続きました'
+    limit: () => '駒を取らないまま手が続きました',
+    full: () => '盤が全部埋まりました'
 };
 
 const $ = (selector) => document.querySelector(selector);
@@ -44,13 +45,14 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const reduceMotion = () => !Motion.enabled(); // 動きを減らす設定のとき
 
 function loadSettings(key = SETTINGS_KEY) {
-    const defaults = { mode: 'cpu', level: 'normal', color: 1 };
+    const defaults = { mode: 'cpu', level: 'normal', color: 1, men: 9 };
     try {
         const saved = loadJson(key, {});
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
             level: normalizeLevel(saved.level ?? defaults.level),
-            color: [1, 2].includes(saved.color) ? saved.color : defaults.color
+            color: [1, 2].includes(saved.color) ? saved.color : defaults.color,
+            men: normalizeMen(saved.men)
         };
     } catch {
         return defaults;
@@ -82,7 +84,7 @@ class UI {
             cpuStepDelayMs: 750,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [clockSetting(FISCHER_PRESETS), cpuLevelSetting()],
+            settings: [clockSetting(FISCHER_PRESETS), { key: 'men', label: '駒の数', options: [{ value: '9', label: '9' }, { value: '6', label: '6' }, { value: '12', label: '12' }] }, cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -179,12 +181,12 @@ class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { mode, level, color } = this.settings;
+        const { mode, level, color, men } = this.settings;
         const players = mode === 'two'
             ? [{ name: '白', isCPU: false }, { name: '黒', isCPU: false }]
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         if (mode === 'cpu' && color === 2) players.reverse();
-        this.startGame({ players, options: { startedAt: Date.now() } });
+        this.startGame({ players, options: { startedAt: Date.now(), ...(men !== 9 ? { men } : {}) } });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -222,6 +224,7 @@ class UI {
         pick('#mode', 'mode');
         pick('#cpu-level', 'level');
         pick('#color', 'color', Number);
+        pick('#men', 'men', Number);
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
@@ -328,11 +331,12 @@ class UI {
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
-        const { mode, level, color } = this.settings;
+        const { mode, level, color, men } = this.settings;
         const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
         mark('#mode', mode);
         mark('#cpu-level', level);
         mark('#color', color);
+        mark('#men', men);
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
     }
 
@@ -365,6 +369,10 @@ class UI {
             <h3 data-tab="終わり">終わり</h3>
             <p>相手の駒（盤の上と手持ちの合計）が2つになったら勝ちです。相手の番で、動かせる駒が1つもないときも勝ちです。同じ局面が3回出たとき、駒を取らないまま手が続いたときは、引き分けです。同じ局面が2回目になったときと、手数の上限が近いときは、案内で知らせます。</p>
             ${pic('blocked')}
+            <h3 data-tab="駒の数">6の駒</h3>
+            <p>タイトル画面（オンラインはロビー）の「駒の数」で選びます（はじめは9）。6の駒は、外と内の2つの正方形の盤です。ミルは正方形の辺の8本だけで、真ん中を結ぶ線は動くのに使います。駒が3つになっても<b>飛べません</b>。</p>
+            <h3 data-tab="駒の数">12の駒</h3>
+            <p>24点の盤に、角どうしを結ぶ<b>斜めの線</b>が4本加わります。斜めに3つ並んでもミルです。置き終えて盤が全部埋まったら、引き分けです。</p>
             <h3 data-tab="操作">操作</h3>
             <p>光っている点を押すと、置けます。動かす段階では、動かす駒を押してから、行き先の点を押します。ミルができる点は、強く光ります。ミルができたら、✕の付いた駒を押して取ります。盾の駒は取れません。</p>
             <p>画面の上の案内が、今することを知らせます。電球で、おすすめの手を出せます。矢印で、1手戻せます（CPU 戦では、あなたの番とそのあとの CPU の番を戻します）。</p>
@@ -490,7 +498,8 @@ class UI {
         const mills = view.mills.map(m => m.pts);
         const fresh = anim?.freshMills ?? [];
         const buttons = [];
-        for (let pt = 0; pt < 24; pt++) {
+        const men = view.men ?? 9;
+        for (const pt of morrisOf(men).points) {
             const s = view.board[pt];
             const { x, y } = ptPos(pt);
             const classes = ['pt'];
@@ -543,7 +552,7 @@ class UI {
             }
             buttons.push(`<button type="button" class="${classes.join(' ')}" data-pt="${pt}" style="left:${x}%;top:${y}%" aria-label="${aria}">${inner}</button>`);
         }
-        $('#board').innerHTML = `${boardSvg({ mills, fresh })}${buttons.join('')}`;
+        $('#board').innerHTML = `${boardSvg({ mills, fresh, men })}${buttons.join('')}`;
         $('#board').classList.toggle('mine', myTurn);
         this.anim = null;
     }

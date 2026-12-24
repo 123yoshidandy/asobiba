@@ -15,6 +15,7 @@ import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { analyze, apply, decode, generate, WIN } from './engine.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
+import { morrisOf } from './rules.js';
 
 export { CPU_LEVELS };
 export const LEVELS = {
@@ -43,7 +44,8 @@ export function positionOf(view) {
         board: view.board,
         hand: [view.hands[white], view.hands[1 - white]],
         color: view.current === white ? 1 : 2,
-        pending: view.step === 'remove'
+        pending: view.step === 'remove',
+        ...(view.men ? { men: view.men } : {})
     };
 }
 
@@ -84,7 +86,7 @@ function leavesMill(view, code) {
     const h = Int8Array.from([0, ...hand]);
     apply(b, h, color, code);
     const replies = new Int32Array(1024);
-    const n = generate(b, h, 3 - color, replies);
+    const n = generate(b, h, 3 - color, replies, morrisOf(view.men));
     return replies.subarray(0, n).some(reply => reply % 25 !== 24);
 }
 

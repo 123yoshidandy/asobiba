@@ -4,7 +4,7 @@
  * 駒の絵は symbol として一度だけページに入れ、use で使い回す。盤の線は、盤の幅を 100 とした座標（viewBox 0 0 100 100）で描く
  */
 
-import { COORDS, COLOR_NAME } from './rules.js';
+import { COORDS, COLOR_NAME, morrisOf } from './rules.js';
 
 export { COLOR_NAME };
 
@@ -64,17 +64,21 @@ const LINE = '#4a2c14';
  * 盤の線（SVG）
  * mills：そろっているミルの点の組の配列（金の線で重ねる）、fresh：その中で、今できたばかりのミルの番号の集まり
  */
-export function boardSvg({ mills = [], fresh = [] } = {}) {
+export function boardSvg({ mills = [], fresh = [], men = 9 } = {}) {
     const p = gridPos;
-    const squares = [0, 1, 2].map(r => `<rect x="${p(r)}" y="${p(r)}" width="${p(6 - r) - p(r)}" height="${p(6 - r) - p(r)}"/>`).join('');
+    const squares = (men === 6 ? [0, 2] : [0, 1, 2]).map(r => `<rect x="${p(r)}" y="${p(r)}" width="${p(6 - r) - p(r)}" height="${p(6 - r) - p(r)}"/>`).join('');
     const spokes = [[3, 0, 3, 2], [3, 4, 3, 6], [0, 3, 2, 3], [4, 3, 6, 3]].map(([x1, y1, x2, y2]) => `<line x1="${p(x1)}" y1="${p(y1)}" x2="${p(x2)}" y2="${p(y2)}"/>`).join('');
-    const dots = COORDS.map(([x, y]) => `<circle cx="${p(x)}" cy="${p(y)}" r="1.5" fill="${LINE}" stroke="none"/>`).join('');
+    // 12 の駒の盤は、角どうしを斜めに結ぶ
+    const diagonals = men === 12
+        ? [[0, 0, 2, 2], [6, 0, 4, 2], [6, 6, 4, 4], [0, 6, 2, 4]].map(([x1, y1, x2, y2]) => `<line x1="${p(x1)}" y1="${p(y1)}" x2="${p(x2)}" y2="${p(y2)}"/>`).join('')
+        : '';
+    const dots = morrisOf(men).points.map(pt => COORDS[pt]).map(([x, y]) => `<circle cx="${p(x)}" cy="${p(y)}" r="1.5" fill="${LINE}" stroke="none"/>`).join('');
     const lit = mills.map((pts, i) => {
         const [a, b, c] = pts.map(ptPos);
         const d = `M${a.x} ${a.y}L${b.x} ${b.y}L${c.x} ${c.y}`;
         return `<path class="mill-line${fresh.includes(i) ? ' fresh' : ''}" d="${d}"/>`;
     }).join('');
-    return `<svg class="board-lines" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="${LINE}" stroke-width="1" stroke-linejoin="round" stroke-linecap="round">${squares}${spokes}</g>${dots}${lit}</svg>`;
+    return `<svg class="board-lines" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="${LINE}" stroke-width="1" stroke-linejoin="round" stroke-linecap="round">${squares}${spokes}${diagonals}</g>${dots}${lit}</svg>`;
 }
 
 /**
