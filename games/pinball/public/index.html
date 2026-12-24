@@ -75,7 +75,7 @@
 
     <!-- タイトルへ戻る確認 -->
     <dialog id="leave-dialog" class="sheet">
-        <h2 tabindex="-1" autofocus>タイトルへ戻りますか？</h2>
+        <h2 id="leave-title" tabindex="-1" autofocus>タイトルへ戻りますか？</h2>
         <p class="muted note">今のゲームは、ここで終わります（記録には残りません）。</p>
         <div class="buttons wrap">
             <button id="leave-yes" class="btn secondary">戻る</button>
@@ -106,6 +106,7 @@
             <p>ボールは右下の<strong>スプリング</strong>で打ち出します。待っているときに、画面のどこかを長押しします。</p>
             <div data-pic="launch"></div>
             <p>打ち出したあとは、画面の<strong>左半分</strong>で左のフリッパー、<strong>右半分</strong>で右のフリッパーを動かします。ボールが来るのに合わせて押すと、打ち返せます。</p>
+            <p>パソコンのキーボードでは、左のフリッパーは <strong>Z</strong> か <strong>←</strong>、右は <strong>/</strong> か <strong>→</strong>、打ち出しは <strong>Space</strong> を長押しして離します。</p>
             <div data-pic="flippers"></div>
             <p>台を揺らして動かす「ナッジ」はありません（スマホでは操作が増えるため、フリッパーだけで遊びます）。</p>
             <h3>点の取り方</h3>
