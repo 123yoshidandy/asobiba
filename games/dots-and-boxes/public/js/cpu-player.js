@@ -11,7 +11,7 @@
  *   読む量は、局面の数（MAX_NODES）と試し打ちの回数（PLAYOUTS）で打ち切る。時計は使わないので、同じ局面からは同じ手になる
  * - 4人までのときは、自分と「それ以外の全員」の2者に見立てて読む（手番は実際の席の順に回る）
  *
- * 三角の盤（state.shape）も同じ考え方。マス1つの辺の数（need）が違うだけで、「取れる」は残り1辺、「3 辺目」は残り2辺の
+ * 三角・六角の盤（state.shape）も同じ考え方。マス1つの辺の数（need）が違うだけで、「取れる」は残り1辺、「3 辺目」は残り2辺の
  *   マスに当たる（下の説明の「四角」「3 辺目」は、そう読み替える）
  *
  * 逆ルール（state.misere。四角が最も少ない人の勝ち）：四角は取りたくないので、選び方を変える
@@ -160,9 +160,7 @@ class Searcher {
         this.drawn = Uint8Array.from(state.edges, o => (o >= 0 ? 1 : 0));
         this.sides = Uint8Array.from(state.sides);
         this.left = this.drawn.reduce((n, d) => n + (d ? 0 : 1), 0);
-        this.lo = 0; // 線 0〜29 のビット
-        this.hi = 0; // 線 30〜59 のビット
-        this.ex = 0; // 線 60〜 のビット（大きい三角の盤）
+        this.bits = new Array(Math.ceil(this.drawn.length / 30)).fill(0); // 線の有無（30本ずつのビット）
         this.drawn.forEach((d, e) => { if (d) this.toggle(e); });
         this.memo = new Map();
         this.nodes = 0;
@@ -170,9 +168,7 @@ class Searcher {
     }
 
     toggle(e) {
-        if (e < 30) this.lo ^= 1 << e;
-        else if (e < 60) this.hi ^= 1 << (e - 30);
-        else this.ex ^= 1 << (e - 60);
+        this.bits[(e / 30) | 0] ^= 1 << (e % 30);
     }
 
     draw(e) {
@@ -366,7 +362,7 @@ class Searcher {
 
     value(cur) {
         if (this.left === 0) return 0;
-        const key = `${this.lo}.${this.hi}.${this.ex}.${cur}`;
+        const key = `${this.bits.join('.')}.${cur}`;
         const known = this.memo.get(key);
         if (known !== undefined) return known;
         if (++this.nodes > this.maxNodes) throw BUDGET;

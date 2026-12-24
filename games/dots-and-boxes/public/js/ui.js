@@ -25,14 +25,16 @@ const GAME = 'dots-and-boxes';
 const SETTINGS_KEY = 'dots-and-boxes.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
 const RULES = ['standard', 'misere'];
-const SHAPE_NAMES = { square: '四角', triangle: '三角' };
-// 大きさの呼び名。三角の盤は、1辺の長さを出す
-const sizeText = (size, shape) => `${SIZE_LABELS[size]} ${shape === 'triangle' ? `1辺${size + 1}` : `${size}×${size}`}`;
+const SHAPE_NAMES = { square: '四角', triangle: '三角', hex: '六角' };
+// 大きさの呼び名。三角と六角の盤は、1辺の長さ（マスの数）を出す
+const sizeText = (size, shape) => `${SIZE_LABELS[size]} ${shape === 'triangle' ? `1辺${size + 1}` : shape === 'hex' ? `1辺${size - 1}` : `${size}×${size}`}`;
 const $ = (id) => document.getElementById(id);
 
 // 押した位置から線を選ぶ許容（点の間隔を 1 とした長さ）：線に垂直な向きと、線に沿った向き
 const HIT_ACROSS = 0.36;
 const HIT_ALONG = 0.56;
+// 六角の盤は線が短く、マスが広いので、辺の長さを 1 とした線分からの距離を、広めに取る
+const HIT_HEX = 0.55;
 
 function loadSettings(key = SETTINGS_KEY) {
     try {
@@ -269,7 +271,7 @@ export default class UI {
         for (let i = 1; i < count; i++) players.push({ name: count === 2 ? 'CPU' : `CPU${i}`, isCPU: true });
         clearSavedGame();
         // 既定（ふつうのルール）のときは、設定に何も足さない（従来の記録と同じ）
-        this.start({ players, options: { size, ...(rule === 'misere' ? { misere: true } : {}), ...(shape === 'triangle' ? { shape } : {}) }, level });
+        this.start({ players, options: { size, ...(rule === 'misere' ? { misere: true } : {}), ...(shape !== 'square' ? { shape } : {}) }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -523,6 +525,15 @@ export default class UI {
         let bestScore = Infinity;
         v.edges.forEach((owner, e) => {
             if (owner >= 0) return;
+            if (v.shape === 'hex') {
+                // 六角の盤は、辺の長さに直した線分までの距離で選ぶ
+                const d = segmentDistance(pt, art.edgeEnds(v.size, e, v.shape)) * art.PITCH / art.HEX_EDGE;
+                if (d <= HIT_HEX && d < bestScore) {
+                    best = e;
+                    bestScore = d;
+                }
+                return;
+            }
             if (v.shape === 'triangle') {
                 // 斜めの線もあるので、線分までの距離で選ぶ
                 const d = segmentDistance(pt, art.edgeEnds(v.size, e, v.shape));

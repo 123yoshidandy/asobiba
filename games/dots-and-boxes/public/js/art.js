@@ -1,6 +1,7 @@
 /**
  * 盤・線・四角・席のしるしの絵（SVG）。盤の画面・タイトルの絵・遊び方の図で、同じ描き方を使う
  * 座標は点の格子（点 (px, py) は 0〜size）。マス (r, c) は点 (c, r) と (c+1, r+1) の間
+ * 六角の盤（shape: 'hex'）は、上の辺が平らな六角を敷く（辺の長さ HEX_EDGE。rules.js の格子の座標を使う）。全体は枠の中央に置く
  * 三角の盤（shape: 'triangle'）の点 (r, c) は、上から r 段目の左から c 番目。全体は四角の盤と同じ大きさの枠の中央に置く
  */
 
@@ -15,7 +16,27 @@ export const SEAT_NAMES = ['赤', '青', '緑', '黄'];
 const NS = 'http://www.w3.org/2000/svg';
 
 const TRI_HEIGHT = Math.sqrt(3) / 2;
-export const boardSize = (n, shape) => MARGIN * 2 + geometry(n, shape).side * PITCH;
+export const HEX_EDGE = 48;   // 六角の盤の辺の長さ
+export function boardSize(n, shape) {
+    if (shape !== 'hex') return MARGIN * 2 + geometry(n, shape).side * PITCH;
+    const { width, height } = geometry(n, shape);
+    return MARGIN * 2 + Math.max(width / 2, height * TRI_HEIGHT) * HEX_EDGE;
+}
+
+// 六角の盤の格子の点の座標
+function hexPoint(n, [x, y]) {
+    const { width, height } = geometry(n, 'hex');
+    const size = boardSize(n, 'hex');
+    return { x: (size - width / 2 * HEX_EDGE) / 2 + x / 2 * HEX_EDGE, y: (size - height * TRI_HEIGHT * HEX_EDGE) / 2 + y * TRI_HEIGHT * HEX_EDGE };
+}
+
+// 六角のマス b の頂点。shrink は、中心へ寄せる割合
+function hexCorners(n, b, shrink) {
+    const cell = geometry(n, 'hex').boxInfo[b];
+    const center = hexPoint(n, [cell.x, cell.y]);
+    const points = cell.corners.map(p => hexPoint(n, p));
+    return { center, d: `M${points.map(p => `${center.x + (p.x - center.x) * shrink} ${center.y + (p.y - center.y) * shrink}`).join('L')}Z` };
+}
 export const at = (v) => MARGIN + v * PITCH;   // 点の座標（盤の座標）
 
 // 三角の盤の点 (r, c) の座標
@@ -42,6 +63,12 @@ export function el(tag, attrs = {}, parent = null) {
 
 // 線 e の両端（盤の座標）
 export function edgeEnds(n, e, shape) {
+    if (shape === 'hex') {
+        const line = geometry(n, shape).edgeInfo[e];
+        const p = hexPoint(n, line.a);
+        const q = hexPoint(n, line.b);
+        return { x1: p.x, y1: p.y, x2: q.x, y2: q.y };
+    }
     const { o, r, c } = geometry(n, shape).edgeInfo[e];
     if (shape === 'triangle') {
         const a = triPoint(n, r, c);
@@ -89,7 +116,11 @@ export function createBoardSvg(n, svg = null, shape = 'square') {
     // 引いていない線の目印（点線）
     const g = geometry(n, shape);
     for (let e = 0; e < g.edges; e++) el('line', { class: 'guide', ...edgeEnds(n, e, shape) }, layers.guides);
-    for (let py = 0; py <= g.side; py++) {
+    for (const point of shape === 'hex' ? g.points : []) {
+        const p = hexPoint(n, point);
+        el('circle', { class: 'dot', cx: p.x, cy: p.y, r: DOT_R }, layers.dots);
+    }
+    for (let py = 0; shape !== 'hex' && py <= g.side; py++) {
         for (let px = 0; px <= (shape === 'triangle' ? py : n); px++) {
             const p = shape === 'triangle' ? triPoint(n, py, px) : { x: at(px), y: at(py) };
             el('circle', { class: 'dot', cx: p.x, cy: p.y, r: DOT_R }, layers.dots);
@@ -105,17 +136,18 @@ export function drawLine(parent, n, e, className = 'line', shape = 'square') {
 
 // マス b の内側の枠（取れる・直前に取ったマスの目印）
 export function boxOutline(parent, n, b, shape, attrs) {
+    if (shape === 'hex') return el('path', { d: hexCorners(n, b, 0.8).d, 'stroke-linejoin': 'round', ...attrs }, parent);
     if (shape === 'triangle') return el('path', { d: triCorners(n, b, 0.8).d, 'stroke-linejoin': 'round', ...attrs }, parent);
     return el('rect', { x: at(b % n) + 3, y: at(Math.floor(b / n)) + 3, width: PITCH - 6, height: PITCH - 6, rx: 9, ...attrs }, parent);
 }
 
 // 取った四角：席の色で塗り、席のしるしを置く
 export function drawBox(parent, n, b, seat, className = 'box', shape = 'square') {
-    if (shape === 'triangle') {
-        const { center, d } = triCorners(n, b, 0.76);
+    if (shape === 'triangle' || shape === 'hex') {
+        const { center, d } = shape === 'hex' ? hexCorners(n, b, 0.8) : triCorners(n, b, 0.76);
         const g = el('g', { class: `${className} seat${seat}` }, parent);
         el('path', { class: 'box-fill', d, 'stroke-linejoin': 'round', fill: SEAT_COLORS[seat] }, g);
-        markShape(seat, center.x, center.y, 7, { class: 'box-mark' }, g);
+        markShape(seat, center.x, center.y, shape === 'hex' ? 15 : 7, { class: 'box-mark' }, g);
         return g;
     }
     const r = Math.floor(b / n);

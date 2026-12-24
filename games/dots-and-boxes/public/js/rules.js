@@ -10,13 +10,14 @@
  * 三角の盤（shape: 'triangle'）：1辺が size+1 の大きな三角を、小さな三角に分けた盤。3辺を引いた三角が取れる（四角の代わり）。
  *   線は 横線・左の斜め線（/）・右の斜め線（\）の順の番号。三角は上の行から、左から右へ（上向き・下向きが交互）。
  *   マス（box）の数え方・鎖の考え方は四角の盤と同じで、辺の数（need）だけが違う
+ * 六角の盤（shape: 'hex'）：六角のマスを敷いた、1辺が size-1 マス（2・3・4）の大きな六角。6辺を引いたマスが取れる。考え方は同じ
  * 席（seat）の順に手番が回る
  * 逆ルール（state.misere）：勝ち負けだけを逆にする。四角の数が最も少ない人の勝ち（同数なら同点）。四角を取ったら続けて引く決まりは同じ
  *   （取らなければならない決まりはもともとない。取れる四角を残して、別の線を引いてもよい）
  */
 
 export const SIZES = [3, 4, 5];
-export const SHAPES = ['square', 'triangle'];
+export const SHAPES = ['square', 'triangle', 'hex'];
 export const PLAYER_COUNTS = [2, 3, 4];
 
 const geometries = new Map();
@@ -26,7 +27,7 @@ export function geometry(size, shape = 'square') {
     const key = `${shape}:${size}`;
     let g = geometries.get(key);
     if (g) return g;
-    g = shape === 'triangle' ? triangleGeometry(size) : squareGeometry(size);
+    g = shape === 'triangle' ? triangleGeometry(size) : shape === 'hex' ? hexGeometry(size) : squareGeometry(size);
     geometries.set(key, g);
     return g;
 }
@@ -64,6 +65,47 @@ function triangleGeometry(size) {
     return { size, shape: 'triangle', side, need: 3, edges: 3 * per, boxes, boxEdges, edgeBoxes, edgeInfo, boxInfo };
 }
 
+// 六角の盤。上の辺が平らな六角のマスを敷く。座標は整数の格子（横は辺の 1/2、縦は辺の √3/2 が 1）
+// マス (q, r) の中心は (3q, 2r+q)。頂点と線は、左上が (0, 0) になるようにずらして持つ
+const HEX_CORNERS = [[2, 0], [1, 1], [-1, 1], [-2, 0], [-1, -1], [1, -1]];
+
+function hexGeometry(size) {
+    const radius = size - 2;                 // 中心から外周までのマスの数（1辺は size-1 マス）
+    const width = 6 * radius + 4;            // 格子の幅と高さ
+    const height = 4 * radius + 2;
+    const cells = [];
+    for (let r = -radius; r <= radius; r++) {
+        for (let q = -radius; q <= radius; q++) {
+            if (Math.abs(q + r) <= radius) cells.push({ x: 3 * q + width / 2, y: 2 * r + q + height / 2 });
+        }
+    }
+    cells.sort((a, b) => a.y - b.y || a.x - b.x);
+    const points = new Map();
+    const lines = new Map();
+    const cellLines = cells.map(cell => {
+        const corners = HEX_CORNERS.map(([dx, dy]) => [cell.x + dx, cell.y + dy]);
+        cell.corners = corners;
+        corners.forEach(p => points.set(p.join(), p));
+        return corners.map((a, i) => {
+            const b = corners[(i + 1) % 6];
+            const [from, to] = a[1] - b[1] < 0 || (a[1] === b[1] && a[0] < b[0]) ? [a, b] : [b, a];
+            const key = `${from.join()}-${to.join()}`;
+            if (!lines.has(key)) lines.set(key, { a: from, b: to });
+            return key;
+        });
+    });
+    // 線の番号は、上から、左から
+    const ordered = [...lines].sort(([, m], [, n]) => (m.a[1] + m.b[1]) - (n.a[1] + n.b[1]) || (m.a[0] + m.b[0]) - (n.a[0] + n.b[0]));
+    const number = new Map(ordered.map(([key], e) => [key, e]));
+    const boxEdges = cellLines.map(keys => keys.map(key => number.get(key)));
+    const edgeBoxes = Array.from({ length: ordered.length }, () => []);
+    boxEdges.forEach((es, b) => es.forEach(e => edgeBoxes[e].push(b)));
+    return {
+        size, shape: 'hex', side: size - 1, need: 6, edges: ordered.length, boxes: cells.length, boxEdges, edgeBoxes,
+        edgeInfo: ordered.map(([, line]) => line), boxInfo: cells, points: [...points.values()], width, height
+    };
+}
+
 function squareGeometry(size) {
     const hCount = (size + 1) * size;
     const edges = 2 * size * (size + 1);
@@ -96,7 +138,7 @@ export function createState({ size = 4, players = 2, first = 0, misere = false, 
     const g = geometry(size, shape);
     return {
         size,
-        ...(shape === 'triangle' ? { shape } : {}),
+        ...(shape !== 'square' ? { shape } : {}),
         players,
         edges: new Array(g.edges).fill(-1),     // 引いた人の席（まだなら -1）
         boxes: new Array(g.boxes).fill(-1),     // 取った人の席（まだなら -1）

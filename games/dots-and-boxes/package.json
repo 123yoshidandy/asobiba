@@ -10,6 +10,7 @@
   "portal": {
     "variants": [
       "三角の盤",
+      "六角の盤",
       "逆ルール"
     ],
     "original": "Dots and Boxes",

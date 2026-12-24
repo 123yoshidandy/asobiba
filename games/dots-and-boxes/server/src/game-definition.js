@@ -4,7 +4,7 @@
  *
  * 部屋には参加者・シード・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
  * 各プレイヤーには、そのプレイヤーから見える状態（ビュー）を送る。ドット&ボックスには隠す情報がない
- * 人数は2人から4人。CPU で埋めてもよい。部屋の設定は、CPU の強さと盤の大きさと形（四角・三角）とルール（逆ルール＝四角が少ない人の勝ち）
+ * 人数は2人から4人。CPU で埋めてもよい。部屋の設定は、CPU の強さと盤の大きさと形（四角・三角・六角）とルール（逆ルール＝四角が少ない人の勝ち）
  */
 
 import Game, { COMMAND_FIELDS, DEFAULT_SIZE } from '../../public/js/game.js';
@@ -24,7 +24,7 @@ export default {
     // 隠れた情報も先の乱数もない（ビューに入るシードは何も明かさない）
     perfectInformation: true,
 
-    // 部屋で1つの設定：CPU の強さと、盤の大きさ（3・4・5）と、ルール（standard・misere）と、盤の形（square・triangle）
+    // 部屋で1つの設定：CPU の強さと、盤の大きさ（3・4・5）と、ルール（standard・misere）と、盤の形（square・triangle・hex）
     settings: {
         defaults: () => ({ level: 'normal', size: DEFAULT_SIZE, rule: 'standard', shape: 'square' }),
         validate: (patch, current) => ({
@@ -37,7 +37,7 @@ export default {
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）。CPU の強さは記録とは別に持つ
     create: ({ players, random, settings }) => {
-        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), size: normalizeSize(settings?.size), ...(normalizeRule(settings?.rule) === 'misere' ? { misere: true } : {}), ...(normalizeShape(settings?.shape) === 'triangle' ? { shape: 'triangle' } : {}) });
+        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), size: normalizeSize(settings?.size), ...(normalizeRule(settings?.rule) === 'misere' ? { misere: true } : {}), ...(normalizeShape(settings?.shape) !== 'square' ? { shape: normalizeShape(settings?.shape) } : {}) });
         game.level = normalizeLevel(settings?.level);
         return game;
     },
