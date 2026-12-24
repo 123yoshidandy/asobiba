@@ -642,6 +642,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
         inset: auto;
         grid-area: 6 / 1 / 7 / -1;
         height: auto;
+        /* 鳴いた牌・抜いた北が多いときだけ、横に収まるように牌を小さくする（--units・--gaps は ui.js が入れる） */
+        --hw: min(26px, calc((100vw - 24px) / 14.6), calc((100vw - 16px - var(--gaps, 0) * 1px) / var(--units, 14)));
         /* 選んだ牌がせり上がる分の余白（上）と、牌の下の押しやすい余白（下） */
         padding: 28px 0 10px;
         gap: 6px;
