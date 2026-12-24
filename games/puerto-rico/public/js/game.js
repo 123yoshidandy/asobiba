@@ -19,7 +19,7 @@
  */
 
 import {
-    GOODS, GOOD_PRICE, GOOD_SUPPLY, PLANTATIONS, QUARRIES, ISLAND_SPACES, CITY_SPACES, SETUP,
+    GOODS, GOOD_PRICE, GOOD_SUPPLY, PLANTATIONS, QUARRIES, ISLAND_SPACES, CITY_SPACES, SETUP, SHORT_SUPPLY,
     BUILDINGS, buildingOf, FACTORY_BONUS, residencePoints
 } from './data.js';
 import { createSeed, createRandom, shuffle } from './random.js';
@@ -28,14 +28,14 @@ export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 5;
 
 export default class Game {
-    // players: [{ name, isCPU }] / options: { seed }
+    // players: [{ name, isCPU }] / options: { seed, short? }
     constructor(players, options = {}) {
         const n = players.length;
         if (n < MIN_PLAYERS || n > MAX_PLAYERS) throw new Error(`${MIN_PLAYERS}〜${MAX_PLAYERS}人で遊びます`);
         const seed = options.seed ?? createSeed();
         this.options = { ...options, seed };
         this.random = createRandom(seed);
-        const setup = SETUP[n];
+        const setup = { ...SETUP[n], ...(options.short === true ? SHORT_SUPPLY[n] : {}) };
         this.players = players.map((p, id) => ({
             id, name: p.name, isCPU: !!p.isCPU, money: setup.money, chips: 0,
             island: [], city: [], sanJuan: 0, goods: Object.fromEntries(GOODS.map(g => [g, 0]))

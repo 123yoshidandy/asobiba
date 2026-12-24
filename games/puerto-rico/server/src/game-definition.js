@@ -42,18 +42,18 @@ export default {
     rematch: 'host',
 
     settings: {
-        defaults: () => ({ cpuLevel: 'normal' }),
+        defaults: () => ({ length: 'normal', cpuLevel: 'normal' }),
         validate: (patch, current) => {
             const next = { ...current, ...patch };
             if (typeof next.cpuLevel !== 'string') throw new Error('CPU の強さが正しくありません');
             // 旧い id（hard など）は読み替える
-            return { cpuLevel: normalizeLevel(next.cpuLevel) };
+            return { length: next.length === 'short' ? 'short' : 'normal', cpuLevel: normalizeLevel(next.cpuLevel) };
         }
     },
 
     create: ({ players, settings, random }) => new Game(
         players.map(p => ({ name: p.name, isCPU: !!p.isCPU })),
-        { seed: Math.floor(random() * 2 ** 32), cpuLevel: settings.cpuLevel }
+        { seed: Math.floor(random() * 2 ** 32), cpuLevel: settings.cpuLevel, ...(settings.length === 'short' ? { short: true } : {}) }
     ),
     persist: game => ({
         players: game.players.map(p => ({ name: p.name, isCPU: p.isCPU })),

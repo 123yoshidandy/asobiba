@@ -11,7 +11,7 @@ describe('オンライン対戦（プエルトリコ）', () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['あお', 'みどり', 'あか']);
         await a.send('setSettings', { settings: { cpuLevel: 'easy' } });
-        expect(b.last('lobby').settings).toEqual({ cpuLevel: 'easy' });
+        expect(b.last('lobby').settings).toEqual({ length: 'normal', cpuLevel: 'easy' });
         await a.send('start');
         const room = await server.store.getRoom(a.last('joined').roomCode);
         expect(room.game.options.cpuLevel).toBe('easy');

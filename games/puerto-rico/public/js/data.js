@@ -35,6 +35,13 @@ export const SETUP = {
     5: { roles: ['settler', 'mayor', 'builder', 'craftsman', 'trader', 'captain', 'prospector', 'prospector'], colonists: 95, ship: 5, chips: 122, money: 4, ships: [6, 7, 8], start: ['indigo', 'indigo', 'indigo', 'corn', 'corn'] }
 };
 
+// 短縮（設定の「短い」）：入植者と勝利点チップをおよそ半分にする
+export const SHORT_SUPPLY = {
+    3: { colonists: 30, chips: 38 },
+    4: { colonists: 40, chips: 50 },
+    5: { colonists: 50, chips: 62 }
+};
+
 // 建物：費用・勝利点・列（石切り場で安くなる上限）・入植者の枠・数・大きさ（大きい建物は 2 マス）
 // kind：production（生産の建物。good を作る）／violet（紫の建物）／large（大きい建物）
 const b = (key, name, en, cost, vp, capacity, count, kind, extra = {}) => ({ key, name, en, cost, vp, column: vp, capacity, count, kind, size: kind === 'large' ? 2 : 1, ...extra });
