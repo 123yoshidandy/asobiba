@@ -333,3 +333,11 @@ dialog h2:focus-visible { outline: none; }
     .puzzle-pad { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .puzzle-tools { flex-direction: column; }
 }
+
+/* オンラインの残り時間と全員の結果（出ていないときは場所を取らない） */
+.race-hud { flex: none; width: 100%; padding: 0 8px 4px; --sr-accent: var(--accent); --sr-chip: var(--panel, rgba(255, 255, 255, .09)); }
+.race-hud:not(:has(.solo-race-hud:not([hidden]))) { display: none; }
+@media (orientation: landscape) and (max-height: 520px) {
+    #screen-game:not([hidden]) { grid-template-areas: "pad field top" "pad field hud"; grid-template-rows: minmax(0, 1fr) auto; }
+    .race-hud { grid-area: hud; }
+}

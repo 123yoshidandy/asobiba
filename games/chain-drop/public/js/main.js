@@ -6,6 +6,7 @@ import UI from './ui.js';
 import { applyCommand, replay } from './game.js';
 import { advance } from './driver.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
+import { setupOnline } from './online.js';
 
 // 画面を拡大させない（ふつうは style.css の touch-action で止まる。古い iOS は gesturestart を止める）
 preventZoom();
@@ -19,6 +20,9 @@ window.__app = ui;
 ui.debugStep = (n = 1) => { for (let i = 0; i < n; i++) advance(ui.match, ui.brains, (e) => ui.onEvent(e)); };
 ui.debugCommand = (command) => applyCommand(ui.match, command);
 ui.debugReplay = () => replay(ui.match.seed, ui.match.mode, ui.match.cpu, ui.match.log, { frames: ui.match.frame });
+
+// ui.online：NetplayLobby（mode・controller。scripts/online-e2e.mjs が使う）
+ui.online = setupOnline(ui);
 
 // ホーム画面に置いて、オフラインでも開けるようにする（PWA）
 registerServiceWorker();

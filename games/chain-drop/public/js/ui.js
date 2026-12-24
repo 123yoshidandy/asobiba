@@ -57,6 +57,8 @@ export default class UI {
         this.swipePointer = null;
         this.swipe = createSwipe();
         this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        this.race = null;              // オンラインの対戦の進め方（solo-race-kit の SoloRaceSession。online.js が渡す）
+        this.onlineLeave = null;       // オンラインの対戦中の「ホーム」（online.js が決める。確認してから部屋を出る）
         this.canvas = $('board');
         this.ctx = this.canvas.getContext('2d');
         this.bind();
@@ -134,6 +136,26 @@ export default class UI {
         drawField(ctx, { x: 8, y: 8, cell, rows: 5, board, cur: { x: 2, y: 3, rot: 1, a: 1, b: 4 }, exit: false });
     }
 
+    // ---------- オンライン（同じシードで得点を競う） ----------
+
+    beginOnline(match, race) {
+        this.race = race;
+        // 帯が出ると盤の場所が変わるので、大きさを合わせ直す
+        if (!this.fieldObserver && globalThis.ResizeObserver) {
+            this.fieldObserver = new ResizeObserver(() => { if (this.race) this.resize(); });
+            this.fieldObserver.observe($('field'));
+        }
+        $('pause').hidden = true;
+        this.puzzle.close();
+        this.enter(match);
+    }
+
+    endOnline() {
+        this.race = null;
+        $('pause').hidden = false;
+        this.showTitle();
+    }
+
     // ---------- ゲームの始まり・終わり ----------
 
     startGame() {
@@ -171,6 +193,8 @@ export default class UI {
 
     // 途中の保存（人が1回でも操作した、終わっていないゲームだけ）
     persist() {
+        // オンラインは、ひとりの途中の保存に残さない（対戦の記録は race が持つ）
+        if (this.race) { this.race.save(); return; }
         const match = this.match;
         if (!match || match.phase === 'over' || !match.log.some(entry => entry[1] === 0)) return;
         saveResume('save', { match });
@@ -235,7 +259,7 @@ export default class UI {
             const before = Math.ceil(this.resumeLeft);
             this.resumeLeft = Math.max(0, this.resumeLeft - dt);
             if (this.resumeLeft > 0 && Math.ceil(this.resumeLeft) !== before) music.play('select');
-        } else if (match.phase !== 'over') {
+        } else if (match.phase !== 'over' && (!this.race || this.race.canPlay())) {
             this.acc += dt;
             let steps = 0;
             while (this.acc >= DT && steps < MAX_STEPS && match.phase !== 'over') {
@@ -246,10 +270,15 @@ export default class UI {
                 steps++;
             }
             if (steps >= MAX_STEPS) this.acc = 0;
+            if (this.race && steps) {
+                this.race.changed();
+                if (match.phase === 'over') this.toast('ほかの人を待っています');
+            }
         }
         this.render();
         this.updateHud();
-        if (match.phase === 'over') {
+        // オンラインは、ひとりの記録と結果の窓を使わない（順位は online.js が出す）
+        if (match.phase === 'over' && !this.race) {
             this.record();
             if (!this.endedAt) this.endedAt = now;
             else if (now - this.endedAt > RESULT_DELAY_MS) {
@@ -289,7 +318,7 @@ export default class UI {
         const k = this.canvas.width / GEO.W;
         ctx.setTransform(k, 0, 0, k, 0, 0);
         let banner = '';
-        if (match.phase === 'countdown') banner = String(Math.ceil((3 * FPS - match.frame) / FPS));
+        if (match.phase === 'countdown' && !this.race) banner = String(Math.ceil((3 * FPS - match.frame) / FPS));
         if (this.resumeLeft > 0) banner = String(Math.ceil(this.resumeLeft));
         drawBoard(ctx, match, { banner, reduce: this.reduceMotion.matches });
     }
@@ -305,7 +334,7 @@ export default class UI {
         if (!match) return;
         this.setText('score', `${formatScore(match.players[0].score)}`);
         this.setText('level', `Lv ${levelOf(match)}`);
-        this.setText('versus', match.mode === 'cpu' ? `CPU ${CPU_LEVEL_LABELS[match.cpu]}` : 'ひとりで');
+        this.setText('versus', match.mode === 'cpu' ? `CPU ${CPU_LEVEL_LABELS[match.cpu]}` : this.race ? 'オンライン' : 'ひとりで');
         const urgent = match.players[0].board.slice(6 * 8, 6 * 9).some(Boolean);
         playSong(urgent ? 'rush' : 'calm');
     }
@@ -367,7 +396,8 @@ export default class UI {
     // ---------- 入力 ----------
 
     playing() {
-        return Boolean(this.match) && !$('screen-game').hidden && !this.paused && this.resumeLeft === 0 && !document.querySelector('dialog[open]');
+        return Boolean(this.match) && !$('screen-game').hidden && !this.paused && this.resumeLeft === 0 && !document.querySelector('dialog[open]')
+            && (!this.race || this.race.canPlay());
     }
 
     command(command) {
@@ -456,6 +486,12 @@ export default class UI {
 
     // 止める（ダイアログは出さない）
     holdGame() {
+        // オンラインは止められない。指だけ離す
+        if (this.race) {
+            this.releaseInputs();
+            this.race.save();
+            return false;
+        }
         if (!this.match || this.paused || $('screen-game').hidden || this.match.phase === 'over') return false;
         this.paused = true;
         this.releaseInputs();
@@ -531,7 +567,11 @@ export default class UI {
             if (action === 'new') this.startGame();
             else this.resume();
         });
-        $('home').addEventListener('click', () => { this.persist(); this.showTitle(); });
+        $('home').addEventListener('click', () => {
+            if (this.race && this.onlineLeave) { this.onlineLeave(); return; }
+            this.persist();
+            this.showTitle();
+        });
 
         const openHelp = () => this.openDialog($('help'));
         $('open-help-title').addEventListener('click', openHelp);
