@@ -1,0 +1,33 @@
+{
+  "name": "white-corners",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs",
+    "sw": "node ../../packages/puzzle-kit/tools/precache.mjs ."
+  },
+  "portal": {
+    "original": "Shakashaka",
+    "aliases": [
+      "三角と白い四角",
+      "さんかくとしろいしかく",
+      "シャカシャカ",
+      "白い長方形",
+      "Shakashaka"
+    ],
+    "genres": [
+      "パズル"
+    ],
+    "players": [
+      1
+    ],
+    "minutes": 8,
+    "weight": 2
+  },
+  "dependencies": {
+    "netplay-kit": "*",
+    "puzzle-kit": "*"
+  }
+}
