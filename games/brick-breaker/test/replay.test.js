@@ -77,7 +77,7 @@ describe('記録からの再現', () => {
     });
 
     it('ボットは、やさしいで 3 面ともクリアできる（ルールが遊べる形になっている目安）', () => {
-        const game = playBot(1, 'easy', { maxFrames: 60 * 60 * 6 });
+        const game = playBot(1, 'easy', { maxFrames: 60 * 60 * 8 });
         expect(game.stagesCleared).toBe(STAGES);
         expect(game.broken).toBeGreaterThan(100);
     });

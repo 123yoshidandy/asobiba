@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { bestText, emptyStats, formatClock, formatScore, normalizeStats, recordGame, unlockedStages } from '../public/js/stats.js';
+import { bestText, emptyStats, formatClock, formatScore, normalizeStats, recordGame, recordStage, unlockedStages } from '../public/js/stats.js';
 
 const result = (over) => ({ difficulty: 'normal', startStage: 1, reached: 0, score: 0, won: false, ...over });
 
@@ -8,6 +8,17 @@ describe('記録', () => {
         expect(emptyStats().played).toBe(0);
         expect(bestText(emptyStats(), 'normal')).toBe('まだ遊んでいません');
         expect(unlockedStages(emptyStats(), 'easy')).toBe(1);
+    });
+
+    it('ステージをクリアした時点では、到達したステージだけを残す（回数と得点は数えない）', () => {
+        const stats = emptyStats();
+        expect(recordStage(stats, 'normal', 1)).toBe(true);
+        expect(recordStage(stats, 'normal', 1)).toBe(false);
+        expect(stats.normal).toEqual({ played: 0, won: 0, bestScore: 0, bestStage: 1 });
+        expect(stats.played).toBe(0);
+        expect(unlockedStages(stats, 'normal')).toBe(2);
+        expect(bestText(stats, 'normal')).toBe('ステージ 1 まで');
+        expect(unlockedStages(normalizeStats(JSON.parse(JSON.stringify(stats))), 'normal')).toBe(2);
     });
 
     it('高い得点のときだけ最高を更新する（難しさごとに別）。クリアしたステージは多いほうが残る', () => {
