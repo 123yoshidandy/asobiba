@@ -223,7 +223,7 @@ describe('オンライン対戦の設定', () => {
     const create = (settings) => definition.create({ players: [{ name: 'A' }, { name: 'B' }], firstSeat: 0, settings });
 
     it('既定の設定（8×8・ふつう）は、従来と同じゲームを作る', () => {
-        expect(definition.settings.defaults()).toEqual({ size: '8', rule: 'normal', holes: 'off', opening: 'standard', cards: 'off', team: 'versus', first: 'random', noCorners: 'off', count: '2', level: 'normal', clock: 'none' });
+        expect(definition.settings.defaults()).toEqual({ size: '8', rule: 'normal', holes: 'off', opening: 'standard', cards: 'off', team: 'versus', first: 'random', noCorners: 'off', count: '2', numbers: 'off', level: 'normal', clock: 'none' });
         const game = create(definition.settings.defaults());
         expect(game.size).toBe(8);
         expect(game.misere).toBe(false);
@@ -233,9 +233,9 @@ describe('オンライン対戦の設定', () => {
 
     it('大きさと遊び方を、サーバーの側で確かめて、決めた設定で作る', () => {
         const current = definition.settings.defaults();
-        expect(definition.settings.validate({ size: '10', rule: 'misere' }, current)).toEqual({ size: '10', rule: 'misere', holes: 'off', opening: 'standard', cards: 'off', team: 'versus', first: 'random', noCorners: 'off', count: '2', level: 'normal', clock: 'none' });
-        expect(definition.settings.validate({ size: '7', rule: 'strange' }, { size: '6', rule: 'misere' })).toEqual({ size: '6', rule: 'misere', holes: 'off', opening: 'standard', cards: 'off', team: 'versus', first: 'random', noCorners: 'off', count: '2', level: 'normal', clock: 'none' });
-        expect(definition.settings.validate({ size: 6 }, current)).toEqual({ size: '6', rule: 'normal', holes: 'off', opening: 'standard', cards: 'off', team: 'versus', first: 'random', noCorners: 'off', count: '2', level: 'normal', clock: 'none' });
+        expect(definition.settings.validate({ size: '10', rule: 'misere' }, current)).toEqual({ size: '10', rule: 'misere', holes: 'off', opening: 'standard', cards: 'off', team: 'versus', first: 'random', noCorners: 'off', count: '2', numbers: 'off', level: 'normal', clock: 'none' });
+        expect(definition.settings.validate({ size: '7', rule: 'strange' }, { size: '6', rule: 'misere' })).toEqual({ size: '6', rule: 'misere', holes: 'off', opening: 'standard', cards: 'off', team: 'versus', first: 'random', noCorners: 'off', count: '2', numbers: 'off', level: 'normal', clock: 'none' });
+        expect(definition.settings.validate({ size: 6 }, current)).toEqual({ size: '6', rule: 'normal', holes: 'off', opening: 'standard', cards: 'off', team: 'versus', first: 'random', noCorners: 'off', count: '2', numbers: 'off', level: 'normal', clock: 'none' });
         expect(definition.settings.validate(null, current)).toEqual(current);
         const game = create({ size: '6', rule: 'misere' });
         expect(game.size).toBe(6);
@@ -270,5 +270,38 @@ describe('オンライン対戦の設定', () => {
         const { black, white } = game.counts();
         if (black !== white) expect(game.winner).toBe(black < white ? game.blackSeat : 1 - game.blackSeat);
         expect(definition.result(game)).toEqual(game.winner === null ? { draw: true } : { winners: [game.winner] });
+    });
+});
+
+describe('番号の石', () => {
+    it('返した石の番号の合計が点になり、多い方が勝つ。記録から再現できる', () => {
+        const game = new Game(twoHumans(), { numbers: true, seed: 5 });
+        const random = createRandom(3);
+        const scores = [0, 0];
+        while (!game.isOver()) {
+            const list = game.moves();
+            const sq = list[Math.floor(random() * list.length)];
+            const side = game.current;
+            const gain = applyMove(game.board, sq, game.seatColor(side)).flips.reduce((sum, f) => sum + game.nums[f], 0);
+            expect(game.applyCommand(side, { type: 'move', sq })).toBe(true);
+            scores[side] += gain;
+        }
+        expect(game.scores).toEqual(scores);
+        expect(game.winner).toBe(scores[0] > scores[1] ? 0 : scores[1] > scores[0] ? 1 : null);
+        expect(snapshot(Game.replay(game.players, game.persist().options, game.commands))).toBe(snapshot(game));
+        expect(createGameView(game, 0).scores).toEqual(scores);
+    });
+
+    it('CPU どうしで最後まで進む', () => {
+        const game = new Game(players([true, true], 'normal'), { numbers: true, size: 6, seed: 9 });
+        let guard = 0;
+        while (!game.isOver() && guard++ < 100) expect(runCpuStep(game)).toBe(true);
+        expect(game.isOver()).toBe(true);
+    });
+
+    it('ミゼール・3人・特別な手とは一緒に使えない。指定しない記録には入らない', () => {
+        expect(() => new Game(twoHumans(), { numbers: true, misere: true })).toThrow();
+        expect(() => new Game(twoHumans(), { numbers: true, cards: true })).toThrow();
+        expect(new Game(twoHumans(), {}).persist().options).toEqual({});
     });
 });

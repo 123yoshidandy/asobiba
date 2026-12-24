@@ -25,7 +25,9 @@ export function reviewView(view, index) {
         flips.forEach((f, k) => { board[f] = from ? from[k] : other(colorOf(seat, view.blackSeat ?? 0)); });
     }
     const last = moves[index - 1];
-    return { ...view, board, counts: view.three ? threeCount(board) : countStones(board), lastMove: last ? { seat: last.seat, sq: last.sq, flips: [...last.flips] } : null };
+    // 番号の石の点は、そこまでの手の分だけ
+    const scores = view.numbers ? moves.slice(0, index).reduce((sum, m) => { sum[m.seat] += m.gain; return sum; }, [0, 0]) : null;
+    return { ...view, ...(scores ? { scores } : {}), board, counts: view.three ? threeCount(board) : countStones(board), lastMove: last ? { seat: last.seat, sq: last.sq, flips: [...last.flips] } : null };
 }
 
 // 自分が最後に打ったあとに、相手が返した石（パスで相手が続けて打ったときは、その分も）
