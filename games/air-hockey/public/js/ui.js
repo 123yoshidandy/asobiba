@@ -7,7 +7,7 @@
 
 import { createGame } from './game.js';
 import { LEVELS, normalizeLevel } from './cpu-player.js';
-import { POINTS, DEFAULT_POINTS, normalizePoints, FP } from './table.js';
+import { POINTS, DEFAULT_POINTS, normalizePoints, FP, FPS, STALL_FRAMES, SERVE_FRAMES } from './table.js';
 import { LocalController, OnlinePredictor } from './game-controller.js';
 import { makeView, drawGame, COLORS } from './render.js';
 import { renderHelpPictures } from './help-pictures.js';
@@ -125,6 +125,12 @@ export default class UI {
         });
         $('#start').addEventListener('click', () => this.startLocal());
         $('#online-button').addEventListener('click', () => this.online.open());
+        $('#home').addEventListener('click', () => this.goHome());
+        $('#leave').addEventListener('close', () => this.resumeFromDialog());
+        $('#leave-quit').addEventListener('click', () => { $('#leave').close(); this.showTitle(); });
+        // 結果の窓を戻る操作や Esc で閉じても、開き直せるようにする
+        $('#result').addEventListener('close', () => { $('#end-result').hidden = !(this.game?.phase === 'over' && !$('#result').open); });
+        $('#end-result').addEventListener('click', () => { $('#end-result').hidden = true; $('#result').showModal(); });
         const openHelp = () => { this.pauseForDialog(); $('#help').showModal(); };
         $('#open-help-title').addEventListener('click', openHelp);
         $('#open-help-game').addEventListener('click', openHelp);
@@ -136,7 +142,6 @@ export default class UI {
             else this.online.rematch();
         });
         $('#result-home').addEventListener('click', () => { $('#result').close(); if (this.controller?.isOnline) this.online.leave(); else this.showTitle(); });
-        $('#home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle()));
         $('#pause').addEventListener('click', () => this.setUserPause(!this.userPaused));
         $('#resume-play').addEventListener('click', () => this.setUserPause(false));
         document.addEventListener('visibilitychange', () => { if (document.hidden) this.setUserPause(true); });
@@ -192,6 +197,8 @@ export default class UI {
         this.resultShown = false;
         this.recorded = false;
         this.userPaused = false;
+        this.lastStallFrame = -1;
+        $('#end-result').hidden = true;
         this.resumeLeft = 0;       // 再開の数えの残り（ミリ秒）
         $('#paused').hidden = true;
         $('#pause').hidden = Boolean(this.controller.isOnline);
@@ -213,6 +220,16 @@ export default class UI {
     }
 
     get game() { return this.controller?.game ?? null; }
+
+    // ホーム：オンラインは部屋を出る確かめ。ひとりと2人で1台は、試合が始まっていれば止めて確かめる（試合は保存されない）
+    goHome() {
+        if (this.controller?.isOnline) return this.online.confirmLeave();
+        const game = this.game;
+        const started = game && game.phase !== 'over' && (game.scores[0] + game.scores[1] > 0 || game.frame > SERVE_FRAMES);
+        if (!started) return this.showTitle();
+        this.pauseForDialog();
+        $('#leave').showModal();
+    }
 
     // ---- 一時停止 ----
 
@@ -283,6 +300,7 @@ export default class UI {
         this.dpr = dpr;
         this.view = makeView(this.orientation(rect.width, rect.height), rect.width, rect.height);
         this.handleEvents(game);
+        this.handleStall(game);
         const age = dt / 16.7;
         this.fx.forEach(ring => { ring.age += age; });
         this.fx = this.fx.filter(ring => ring.age < ring.life);
@@ -318,6 +336,23 @@ export default class UI {
             this.addRing(game.puck.x / FP, game.puck.y / FP, COLORS.seat[seat], 60);
         }
         this.lastScores = [...game.scores];
+    }
+
+    // 反則（同じ側にとどまりすぎ）を知らせる。seat は反則した側で、サーブは相手。オンラインはサーバーから届いた出来事を使う
+    handleStall(game) {
+        const c = this.controller;
+        const events = c.isOnline ? c.view?.events ?? [] : game.events;
+        for (const e of events) {
+            if (e.type !== 'stall' || e.frame <= this.lastStallFrame) continue;
+            this.lastStallFrame = e.frame;
+            const server = 1 - e.seat;
+            let name;
+            if (c.isOnline) name = server === c.mySeat ? 'あなた' : '相手';
+            else if (c.mode === 'cpu') name = server === 0 ? 'あなた' : 'CPU ';
+            else name = server === 0 ? '下（オレンジ）' : '上（ブルー）';
+            this.toast(`${STALL_FRAMES / FPS}秒こえたので、${name}のサーブ`);
+            music.play('notify');
+        }
     }
 
     addRing(x, y, color, life) {
