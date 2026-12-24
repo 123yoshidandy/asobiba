@@ -148,6 +148,17 @@ export function testSoloRestart({ UI, normalizeStats, settings = {}, row, finish
             expect(cancelled).toBeGreaterThan(0);
         });
 
+        // 1手戻すがあるゲームだけ
+        it.skipIf(!UI.prototype.undoMove)('全部戻してからやめても、手を動かした回に数える（負け）', async () => {
+            const ui = open();
+            await start(ui);
+            move(ui);
+            ui.undoMove();
+            expect(ui.game.commands).toEqual([]);
+            await start(ui);
+            expect(count(ui)).toEqual({ played: 1, won: 0 });
+        });
+
         it('手を動かさずにやめた回は、数えない', async () => {
             const ui = open();
             await start(ui);

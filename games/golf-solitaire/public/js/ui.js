@@ -633,6 +633,7 @@ export default class UI {
         const before = undo(this.game);
         if (!before) return;
         this.game = before;
+        this.session.moved = true; // 全部戻してからやめても、手を動かした回に数える
         this.clearHint();
         music.play('cancel');
         this.render();
@@ -647,7 +648,7 @@ export default class UI {
         if (s.done) {
             if (s.mode === 'round') return;
             // 上がったあとのやり直しは、記録に入れない新しい回として始める
-            this.begin({ ...s, elapsed: 0, hints: 0, recorded: true }, [], true);
+            this.begin({ ...s, elapsed: 0, hints: 0, recorded: true, moved: false }, [], true);
             return;
         }
         // 結果が付く前のやり直しは、同じ1回の続き（手を動かしていれば、やめたときに負けに数える）
