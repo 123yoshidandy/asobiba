@@ -57,6 +57,9 @@ on:
       # 上で除外した safe-storage.js のうち、サーバーも読むもの（game.js が前の版の保存を直すのに使う）。後の行が優先なので、ここで戻す
       - 'games/aquarium/public/js/safe-storage.js'
       - 'games/lits/public/js/safe-storage.js'
+      # デプロイの前に流すテスト。これが落ちてデプロイが見送られたあと、テストだけを直した push で、デプロイをやり直す
+      - 'games/*/test/*game-definition*'
+      - 'games/*/test/*online*'
   workflow_dispatch:
 
 # ワークフロー全体は最小にする。id-token: write は、AWS に認証する deploy のジョブだけに付ける（依存を入れる build のジョブには付けない）
