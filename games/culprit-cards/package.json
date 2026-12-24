@@ -1,0 +1,45 @@
+{
+  "name": "culprit-cards",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "犯人は踊る系の推理カード",
+    "aliases": [
+      "まわるはんにん",
+      "犯人は踊る",
+      "推理カードゲーム"
+    ],
+    "genres": [
+      "カードゲーム"
+    ],
+    "players": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "minutes": [
+      3,
+      10
+    ],
+    "weight": 1
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "standards": {
+    "skip": {
+      "undo": "手札や山札が隠れた札のゲームで、戻すと有利になる"
+    }
+  }
+}
