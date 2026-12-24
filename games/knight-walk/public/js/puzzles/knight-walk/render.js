@@ -147,7 +147,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         prev = state.values.slice();
         currentText.textContent = current ? String(current) : '-';
         const why = errors.size ? violations(puzzle, state.values).reason : '';
-        note.textContent = warn ? '数字が入っています。消すとメモできます' : why ? `まちがい：${why}` : legend;
+        note.textContent = warn ? 'メモは1マスに4つまでです' : why ? `まちがい：${why}` : legend;
         note.classList.toggle('bad', !warn && Boolean(why));
         const solvedNow = Boolean(decoration.solved);
         if (solvedNow && !wasSolved) Motion.pulse(board, { duration: 380, scale: 1.02 });
@@ -187,7 +187,9 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             else pick(cell);
         } else if (memo) {
             selected = cell;
-            if (current) onInput({ type: 'note', cell, value: current });
+            const notes = state.notes[cell];
+            warn = notes.length >= 4 && !notes.includes(current);
+            if (current && !warn) onInput({ type: 'note', cell, value: current });
         } else {
             place(cell);
         }
@@ -224,6 +226,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         update(next, options = {}) {
             state = next;
             decoration = options;
+            warn = false;
             const highlight = (options.highlight ?? []).join(',');
             if (highlight !== lastHighlight && options.highlight?.length) selected = options.highlight[0];
             lastHighlight = highlight;

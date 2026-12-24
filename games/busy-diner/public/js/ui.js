@@ -64,6 +64,11 @@ export default class UI extends Shell {
         if (!this.playing()) return;
         if (rules.applyCommand(this.state, command, (e) => this.onEvent(e))) this.render();
         else if (command.type === 'add') this.toast('お盆はいっぱいです');
+        else if (command.type === 'serve' && !this.state.tray.length) {
+            // お盆が空で客を押したのに、聞き直せないときは理由を出す
+            const seat = this.state.seats[command.seat];
+            if (seat?.mood === 'wait') this.toast(seat.show > 0 ? '先に品をお盆にのせます' : '待てる時間が少なく、聞き直せません');
+        }
         this.updateHud();
     }
 

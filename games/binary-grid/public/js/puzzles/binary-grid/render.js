@@ -40,6 +40,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let decoration = {};
     let selected = -1;
     let memo = false;
+    let warn = '';      // 入れられない理由（次の操作で消す）
     let prev = null;
     let wasSolved = false;
 
@@ -106,8 +107,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         fresh.forEach(node => Motion.popIn(node, { duration: 200 }));
         prev = state.values.slice();
         const why = errors.size ? violations(size, state.values).reason : '';
-        note.textContent = why ? `まちがい：${why}` : LEGEND;
-        note.classList.toggle('bad', Boolean(why));
+        note.textContent = warn || (why ? `まちがい：${why}` : LEGEND);
+        note.classList.toggle('bad', !warn && Boolean(why));
         const solvedNow = Boolean(decoration.solved);
         if (solvedNow && !wasSolved) Motion.pulse(board, { duration: 380, scale: 1.02 });
         wasSolved = solvedNow;
@@ -119,14 +120,17 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const cell = Number(event.target.dataset.cell);
         if (givens[cell]) return;
         selected = cell;
+        warn = '';
         if (!memo) onInput({ type: 'set', cell, value: (state.values[cell] + 1) % 3 });
         else if (!state.values[cell]) onInput({ type: 'note', cell, value: ((state.notes[cell] ?? 0) + 1) % 3 });
-        else note.textContent = '数字が入っています。消すとメモできます';
+        else warn = '数字が入っています。消すとメモできます';
         paint();
     });
     memoButton.addEventListener('click', () => {
         memo = !memo;
+        warn = '';
         memoButton.setAttribute('aria-pressed', String(memo));
+        paint();
     });
 
     paint();
@@ -134,6 +138,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         update(next, options = {}) {
             state = next;
             decoration = options;
+            warn = '';
             paint();
         },
         destroy() {
