@@ -41,6 +41,13 @@
                         <span class="row-label">難しさ</span>
                         <div id="difficulty" class="segmented" role="radiogroup" aria-label="難しさ"></div>
                     </div>
+                    <div class="row" data-modes="free">
+                        <span class="row-label">見え方</span>
+                        <div id="fog" class="segmented" role="radiogroup" aria-label="見え方">
+                            <button type="button" role="radio" data-fog="off">全部見える</button>
+                            <button type="button" role="radio" data-fog="on">霧の中</button>
+                        </div>
+                    </div>
                     <div class="row" data-modes="attack">
                         <span class="row-label">問題の数</span>
                         <div id="count" class="segmented" role="radiogroup" aria-label="問題の数"></div>
@@ -136,6 +143,7 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/fog-setting.js"></script>
     <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>
