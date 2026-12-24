@@ -7,7 +7,7 @@
 import { previewDiscard } from './game-view.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { music } from './music.js';
-import { DRAW_REASONS, roundName, PLAYER_COUNT, normalizeLevel } from './game.js';
+import { DRAW_REASONS, roundName, PLAYER_COUNT, SANMA_PLAYERS, normalizeLevel } from './game.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
@@ -16,14 +16,17 @@ import { handPoints } from './scoring.js';
 import { symbolsSvg, tileHtml, kindTileHtml, titleArtHtml } from './art.js';
 import { pic } from './help-pictures.js';
 import * as Motion from './motion/motion.js';
-import { measure, animate, dealHand } from './animator.js';
+import { measure, animate, dealHand, relOf } from './animator.js';
 import { loadJson, saveJson, notifyBrokenSave, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'mahjong.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
 const NAMES = ['あなた', '下家', '対面', '上家'];
-const CALL_LABELS = { pon: 'ポン', chi: 'チー', kan: 'カン', riichi: 'リーチ', ron: 'ロン', tsumo: 'ツモ', kyuushu: '九種九牌' };
+const SANMA_NAMES = ['あなた', '下家', '上家'];   // 3人打ちに対面はない
+const playersFor = (sanma) => (sanma ? SANMA_NAMES : NAMES).map((name, i) => ({ name, isCPU: i !== 0 }));
+const optionsFor = ({ length, level, sanma }) => ({ length, level, ...(sanma ? { sanma: true } : {}) });
+const CALL_LABELS = { pon: 'ポン', chi: 'チー', kan: 'カン', riichi: 'リーチ', ron: 'ロン', tsumo: 'ツモ', kyuushu: '九種九牌', nuki: '北' };
 const RESULT_DELAY_MS = 1100;   // 和了の声を見せてから結果を出す
 const AUTO_DISCARD_MS = 550;    // 立直のあとのツモ切り
 
@@ -34,9 +37,9 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = loadJson(key, {});
-        return { length: saved.length === 'south' ? 'south' : 'east', level: normalizeLevel(saved.level), calls: saved.calls !== false };
+        return { length: saved.length === 'south' ? 'south' : 'east', level: normalizeLevel(saved.level), calls: saved.calls !== false, sanma: saved.sanma === true };
     } catch {
-        return { length: 'east', level: 'normal', calls: true };
+        return { length: 'east', level: 'normal', calls: true, sanma: false };
     }
 }
 
@@ -64,9 +67,13 @@ export default class UI {
             game: 'mahjong',
             serverUrl: getServerUrl(),
             cpuStepDelayMs: 600,
-            minPlayers: PLAYER_COUNT,
+            minPlayers: SANMA_PLAYERS,
             maxPlayers: PLAYER_COUNT,
-            settings: [{ key: 'length', label: '長さ', options: [{ value: 'east', label: '東風戦' }, { value: 'south', label: '半荘戦' }] }, cpuLevelSetting()],
+            settings: [
+                { key: 'length', label: '長さ', options: [{ value: 'east', label: '東風戦' }, { value: 'south', label: '半荘戦' }] },
+                { key: 'count', label: '人数', options: [{ value: 'auto', label: '部屋の人数で決める' }, { value: '4', label: '4人打ち' }, { value: '3', label: '3人打ち' }] },
+                cpuLevelSetting()
+            ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
             onError: (message) => {
@@ -89,6 +96,13 @@ export default class UI {
             const button = event.target.closest('button[data-length]');
             if (!button) return;
             this.settings.length = button.dataset.length;
+            saveSettings(this.settings);
+            this.renderSetup();
+        });
+        $('count').addEventListener('click', event => {
+            const button = event.target.closest('button[data-count]');
+            if (!button) return;
+            this.settings.sanma = button.dataset.count === '3';
             saveSettings(this.settings);
             this.renderSetup();
         });
@@ -167,6 +181,10 @@ export default class UI {
         document.querySelectorAll('#length button').forEach(button => {
             button.setAttribute('aria-checked', String(button.dataset.length === this.settings.length));
         });
+        document.querySelectorAll('#count button').forEach(button => {
+            button.setAttribute('aria-checked', String((button.dataset.count === '3') === this.settings.sanma));
+        });
+        $('subtitle').textContent = `リーチ麻雀・${this.settings.sanma ? 3 : 4}人打ち`;
         document.querySelectorAll('#level button').forEach(button => {
             button.setAttribute('aria-checked', String(button.dataset.level === this.settings.level));
         });
@@ -191,10 +209,7 @@ export default class UI {
     startGame(saved) {
         if (!saved) saveStartSettings(START_KEY, this.settings);
         if (!saved) clearSavedGame();
-        const setup = saved ?? {
-            players: NAMES.map((name, i) => ({ name, isCPU: i !== 0 })),
-            options: { length: this.settings.length, level: this.settings.level }
-        };
+        const setup = saved ?? { players: playersFor(this.settings.sanma), options: optionsFor(this.settings) };
         let controller;
         try {
             controller = new LocalGameController(setup, {
@@ -208,10 +223,7 @@ export default class UI {
             // 保存が壊れていたら、新しく始める
             console.error(error);
             clearSavedGame();
-            controller = new LocalGameController({
-                players: NAMES.map((name, i) => ({ name, isCPU: i !== 0 })),
-                options: { length: this.settings.length, level: this.settings.level }
-            }, { onUpdate: () => this.render(), onError: (message) => {
+            controller = new LocalGameController({ players: playersFor(this.settings.sanma), options: optionsFor(this.settings) }, { onUpdate: () => this.render(), onError: (message) => {
                     music.play('error');
                     this.toast(message);
                 } });
@@ -342,6 +354,7 @@ export default class UI {
         }
         if (act === 'kan') this.send({ type: 'kan', kind: Number(arg) });
         if (act === 'kyuushu') this.send({ type: 'kyuushu' });
+        if (act === 'nuki') this.send({ type: 'nuki' });
         if (act === 'ron') this.send({ type: 'ron' });
         if (act === 'pon') this.send({ type: 'pon', tiles: o.pon[Number(arg)] });
         if (act === 'minkan') this.send({ type: 'minkan' });
@@ -362,7 +375,7 @@ export default class UI {
         clearTimeout(this.timers.auto);
         if (!o) return;
         const me = view.players[view.you];
-        if (o.type === 'turn' && me.riichi > 0 && !o.tsumo && o.kans.length === 0 && o.discards.length === 1) {
+        if (o.type === 'turn' && me.riichi > 0 && !o.tsumo && !o.nuki && o.kans.length === 0 && o.discards.length === 1) {
             const key = `${view.handNo}:${view.wallCount}:${o.discards[0]}`;
             this.timers.auto = setTimeout(() => {
                 if (this.view?.options?.type === 'turn' && `${this.view.handNo}:${this.view.wallCount}:${this.view.options.discards[0]}` === key) {
@@ -436,11 +449,18 @@ export default class UI {
     }
 
     rel(view, seat) {
-        return (seat - view.you + 4) % 4;
+        return relOf(view, seat);
     }
 
     renderTable(view) {
         const target = view.call && view.options?.type === 'call' ? view.call : null;
+        // 3人打ちは、対面の欄を空ける
+        if (view.players.length === SANMA_PLAYERS) {
+            document.querySelector('.pond[data-rel="2"]').innerHTML = '';
+            document.querySelector('.seat-wind[data-rel="2"]').textContent = '';
+        }
+        document.querySelector('.seat-wind[data-rel="2"]').hidden = view.players.length === SANMA_PLAYERS;
+        document.querySelector('.panel[data-rel="2"]').hidden = view.players.length === SANMA_PLAYERS;
         view.players.forEach(p => {
             const rel = this.rel(view, p.id);
             const rows = [];
@@ -473,7 +493,7 @@ export default class UI {
     }
 
     meldsHtml(meld, owner, size) {
-        const rel = (meld.from - owner + 4) % 4; // 1：下家から（右に倒す）・2：対面から（中央）・3：上家から（左）
+        const rel = relOf(this.view, meld.from, owner); // 1：下家から（右に倒す）・2：対面から（中央）・3：上家から（左）
         if (meld.type === 'ankan') {
             return `<span class="meld">${meld.tiles.map((id, i) => tileHtml(i === 0 || i === 3 ? null : id, { size })).join('')}</span>`;
         }
@@ -486,13 +506,19 @@ export default class UI {
         return `<span class="meld">${plain.join('')}</span>`;
     }
 
+    // 抜いた北（3人打ち）は、鳴きの並びに置く
+    nukiHtml(player, size) {
+        if (!player.nuki?.length) return '';
+        return `<span class="meld nuki" title="抜きドラ">${player.nuki.map(id => tileHtml(id, { size })).join('')}</span>`;
+    }
+
     renderPanels(view) {
-        [1, 2, 3].forEach(rel => {
-            const p = view.players[(view.you + rel) % 4];
-            const el = document.querySelector(`.panel[data-rel="${rel}"]`);
+        view.players.forEach(p => {
+            if (p.id === view.you) return;
+            const el = document.querySelector(`.panel[data-rel="${this.rel(view, p.id)}"]`);
             el.classList.toggle('active', view.turn === p.id);
             el.innerHTML = this.whoHtml(view, p)
-                + `<div class="melds">${p.melds.map(m => this.meldsHtml(m, p.id, 'xs')).join('')}</div>`;
+                + `<div class="melds">${p.melds.map(m => this.meldsHtml(m, p.id, 'xs')).join('')}${this.nukiHtml(p, 'xs')}</div>`;
         });
     }
 
@@ -526,7 +552,7 @@ export default class UI {
             tiles.splice(tiles.indexOf(me.drawn), 1);
             drawn = me.drawn;
         }
-        const dora = new Set(view.doraIndicators.map(id => doraFromIndicator(kindOf(id))));
+        const dora = new Set(view.doraIndicators.map(id => doraFromIndicator(kindOf(id), view.sanma)));
         const tile = (id, extra = '') => {
             const cls = ['hand-tile', extra];
             if (dora.has(kindOf(id))) cls.push('dora');
@@ -535,8 +561,8 @@ export default class UI {
             return tileHtml(id, { size: 'lg', cls: cls.filter(Boolean).join(' '), attrs: `data-id="${id}"` });
         };
         const hand = tiles.map(id => tile(id)).join('') + (drawn !== null ? tile(drawn, 'drawn') : '');
-        const melds = me.melds.length
-            ? `<div class="melds">${me.melds.map(m => this.meldsHtml(m, me.id, 'md')).join('')}</div>` : '';
+        const melds = me.melds.length || me.nuki?.length
+            ? `<div class="melds">${me.melds.map(m => this.meldsHtml(m, me.id, 'md')).join('')}${this.nukiHtml(me, 'md')}</div>` : '';
         $('hand').innerHTML = `<div class="hand-tiles">${hand}</div>${melds}`;
         $('hand').classList.toggle('my-turn', myTurn);
     }
@@ -565,6 +591,7 @@ export default class UI {
                 if (o.tsumo) rows.push(button('tsumo', 'ツモ', 'win'));
                 if (o.riichi.length) rows.push(button('riichi', 'リーチ', 'riichi'));
                 o.kans.forEach(k => rows.push(button('kan', `カン${kindTileHtml(k, {})}`, '', k)));
+                if (o.nuki) rows.push(button('nuki', `抜き${kindTileHtml(30, {})}`));
                 if (o.kyuushu) rows.push(button('kyuushu', '九種九牌', 'skip'));
             }
         } else if (o.type === 'call') {
@@ -704,8 +731,8 @@ export default class UI {
     }
 
     scoreTableHtml(view, deltas) {
-        const rows = [0, 1, 2, 3].map(rel => {
-            const p = view.players[(view.you + rel) % 4];
+        const rows = view.players.map((_, i) => {
+            const p = view.players[(view.you + i) % view.players.length];
             const d = deltas[p.id];
             const delta = d ? `<span class="${d > 0 ? 'plus' : 'minus'}">${d > 0 ? '+' : ''}${d.toLocaleString()}</span>` : '';
             return `<tr><td>${windName(p.seatWind)}</td><td>${escapeHtml(p.name)}</td><td class="num">${p.score.toLocaleString()}</td><td class="num">${delta}</td></tr>`;
@@ -742,7 +769,7 @@ function helpHtml() {
     return `
         <h2>遊び方</h2>
         <h3>目的</h3>
-        <p>4人で点数を取り合い、終局のときに一番点数が多い人の勝ちです。25,000点から始めます。</p>
+        <p>4人で点数を取り合い、終局のときに一番点数が多い人の勝ちです。25,000点から始めます（3人打ちは下の「3人打ち」）。</p>
         <p>手牌13枚に1枚を足して、<strong>4つの面子と1つの雀頭</strong>（または七対子・国士無双）を作ると和了（あがり）です。和了には1つ以上の<strong>役</strong>が要ります。</p>
         ${pic('shape')}
         <h3>手番</h3>
@@ -779,6 +806,16 @@ function helpHtml() {
         <p>点数は翻と符で決まります。和了の画面に、符と翻、点数を出します。</p>
         <table class="help-table"><tr><th></th><th>子のロン</th><th>親のロン</th></tr>${points}</table>
         <p>跳満（6・7翻）12,000、倍満（8〜10翻）16,000、三倍満（11・12翻）24,000、役満 32,000（親は1.5倍）。13翻以上は数え役満。</p>
+        <h3 data-tab="3人打ち">3人打ち</h3>
+        <p>タイトルで「3人」を選ぶ（オンラインは部屋に3人そろえる）と、3人で打ちます。4人打ちと違うところは次のとおりです。</p>
+        <ul>
+            <li><strong>萬子の2〜8を使いません</strong>（108枚）。赤ドラは 5筒・5索の2枚です。表示牌が 1萬なら、ドラは 9萬です</li>
+            <li><strong>北は抜きドラ</strong>です。自分の番に「抜き」を押すと脇に置き、代わりに1枚ツモります。抜いた北は1枚1翻（役ではありません）。抜いたあとのツモは嶺上開花になりません。抜くと、一発・ダブル立直・九種九牌は消えます。北は手牌に残して使ってもかまいません</li>
+            <li><strong>チーはできません</strong></li>
+            <li>35,000点で始め、東風戦は東3局、半荘戦は南3局まで。延長の基準は40,000点です</li>
+            <li>ツモは、ほかの2人が4人打ちと同じ額を払います（1人分は減ったままです）。1本場はロン300点、ツモは1人100点です</li>
+            <li>流局のテンパイ料は、合わせて2,000点です。四風連打と四家立直の流局はありません</li>
+        </ul>
         <h3>局の進み方</h3>
         <ul>
             <li>親が和了するか、流局で親がテンパイなら連荘（本場が1つ増えます）</li>

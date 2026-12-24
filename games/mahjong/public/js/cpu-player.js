@@ -91,7 +91,7 @@ export function suggest(game, seat) {
 
 const handCounts = (view) => toCounts(view.players[view.you].hand);
 const meldCountOf = (view) => view.players[view.you].melds.length;
-const doraKinds = (view) => view.doraIndicators.map(id => doraFromIndicator(kindOf(id)));
+const doraKinds = (view) => view.doraIndicators.map(id => doraFromIndicator(kindOf(id), view.sanma));
 const valueWinds = (view) => [view.players[view.you].seatWind, view.roundWind];
 const isValueHonor = (view, k) => isDragon(k) || valueWinds(view).includes(k);
 
@@ -182,6 +182,8 @@ function decideTurn(view, o, level = 'normal', careless = true) {
     if (o.tsumo) return { type: 'tsumo' };
     const counts = handCounts(view);
     if (o.kyuushu && kokushiShanten(counts) > 2) return { type: 'kyuushu' };
+    // 3人打ちの北は、国士無双を狙えるときのほかは、すぐ抜く
+    if (o.nuki && (me.riichi > 0 || kokushiShanten(counts) > 3)) return { type: 'nuki' };
     const threatSeats = threats(view);
     if (me.riichi > 0) {
         if (o.kans.length) return { type: 'kan', kind: o.kans[0] };

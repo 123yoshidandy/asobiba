@@ -1,5 +1,5 @@
 /**
- * リーチ麻雀（4人打ち）の進行
+ * リーチ麻雀（4人打ち・3人打ち）の進行
  * DOM に依存しないので、ブラウザ・テスト・（のちの）オンライン対戦のサーバーのどこでも動く
  * 受け付けた操作を commands に記録し、Game.replay で同じ対局を再現できる（牌山の並びと起家はシードから決まる）
  *
@@ -9,11 +9,17 @@
  *   答えがそろったら、ロン ＞ ポン・カン ＞ チー の順で1つに決める
  * - result：局の結果。全員が「次へ」を送ったら、次の局か終局へ進む
  * - end：終局
+ *
+ * 3人打ち（options.sanma。4人打ちは記録に入れない）
+ * - 萬子の2〜8を使わない108枚。王牌は18枚（嶺上牌8・ドラ表示5・裏5）。チーはない
+ * - 北は抜きドラ：自分の番に「抜き」（操作 nuki）で脇に置き、嶺上牌を1枚ツモる。抜いた北は1枚1翻（嶺上開花は付かない）。鳴きと同じく一発などが消える
+ * - 35,000点で始め、40,000点が延長の基準。東風戦は東3局、半荘戦は南3局まで
+ * - ツモは2人が4人打ちと同じ額を払う。テンパイ料は合わせて2,000点。四風連打・四家立直の途中流局はない
  */
 
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 import { createSeed, createRandom, shuffle } from './random.js';
-import { kindOf, toCounts, isWind, suitOf, TILE_COUNT, YAOCHU_KINDS, isRed } from './tiles.js';
+import { kindOf, toCounts, isWind, suitOf, TILE_COUNT, YAOCHU_KINDS, isRed, SANMA_ABSENT, NORTH } from './tiles.js';
 import { shanten, waitsOf } from './shanten.js';
 import { evaluateWin, payments } from './scoring.js';
 
@@ -21,6 +27,9 @@ export const PLAYER_COUNT = 4;
 export const START_SCORE = 25000;
 export const RETURN_SCORE = 30000; // 西入（延長）の基準。だれもこの点に届かなければ、次の風に入る
 export const LENGTHS = { east: '東風戦', south: '半荘戦' };
+export const SANMA_PLAYERS = 3;
+export const SANMA_START_SCORE = 35000;
+export const SANMA_RETURN_SCORE = 40000;
 
 // CPU の強さ（タイトルで選ぶ。ルールには関わらない）。旧い id（hard・expert・practice など）は読み替える
 export { CPU_LEVELS };
@@ -32,9 +41,9 @@ const ROUND_NAMES = ['東', '南', '西', '北'];
 // 操作の種類ごとに、記録する項目
 export const COMMAND_FIELDS = {
     discard: ['tile', 'riichi'], tsumo: [], kan: ['kind'], kyuushu: [],
-    ron: [], pon: ['tiles'], chi: ['tiles'], minkan: [], pass: [], next: []
+    ron: [], pon: ['tiles'], chi: ['tiles'], minkan: [], pass: [], next: [], nuki: []
 };
-const TURN_COMMANDS = ['discard', 'tsumo', 'kan', 'kyuushu'];
+const TURN_COMMANDS = ['discard', 'tsumo', 'kan', 'kyuushu', 'nuki'];
 const CALL_COMMANDS = ['ron', 'pon', 'chi', 'minkan', 'pass'];
 
 export const DRAW_REASONS = {
@@ -44,17 +53,20 @@ export const DRAW_REASONS = {
 export const roundName = (round) => `${ROUND_NAMES[round.wind]}${round.kyoku + 1}局`;
 
 export default class Game {
-    // players: [{ name, isCPU }] を4人。options: { seed, length: 'east' | 'south', level: CPU の強さ 'easy' | 'normal' | 'strong'（ルールには関わらない） }
+    // players: [{ name, isCPU }] を4人（sanma なら3人）。options: { seed, length: 'east' | 'south', sanma, level: CPU の強さ 'easy' | 'normal' | 'strong'（ルールには関わらない） }
     constructor(players, options = {}) {
-        if (players.length !== PLAYER_COUNT) throw new Error('4人で遊びます');
+        this.sanma = options.sanma === true;
+        this.seats = this.sanma ? SANMA_PLAYERS : PLAYER_COUNT;
+        this.returnScore = this.sanma ? SANMA_RETURN_SCORE : RETURN_SCORE;
+        if (players.length !== this.seats) throw new Error(`${this.seats}人で遊びます`);
         const seed = (options.seed ?? createSeed()) >>> 0;
         const length = LENGTHS[options.length] ? options.length : 'east';
-        this.options = { seed, length, level: normalizeLevel(options.level) };
+        this.options = { seed, length, level: normalizeLevel(options.level), ...(this.sanma ? { sanma: true } : {}) };
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
-            id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, score: START_SCORE
+            id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, score: this.sanma ? SANMA_START_SCORE : START_SCORE
         }));
-        this.firstDealer = Math.floor(this.random() * PLAYER_COUNT);
+        this.firstDealer = Math.floor(this.random() * this.seats);
         this.round = { wind: 0, kyoku: 0, honba: 0, kyotaku: 0 };
         this.handNo = 0;
         this.commands = [];
@@ -71,7 +83,7 @@ export default class Game {
     // ---- 状態を読む ----
 
     get dealer() {
-        return (this.firstDealer + this.round.kyoku) % PLAYER_COUNT;
+        return (this.firstDealer + this.round.kyoku) % this.seats;
     }
 
     get roundWind() {
@@ -83,7 +95,7 @@ export default class Game {
     }
 
     seatWind(seat) {
-        return 27 + (seat - this.dealer + PLAYER_COUNT) % PLAYER_COUNT;
+        return 27 + (seat - this.dealer + this.seats) % this.seats;
     }
 
     isOver() {
@@ -99,11 +111,16 @@ export default class Game {
     }
 
     doraIndicators() {
-        return Array.from({ length: this.h.doraCount }, (_, i) => this.h.dead[4 + 2 * i]);
+        return Array.from({ length: this.h.doraCount }, (_, i) => this.h.dead[this.indicatorAt + 2 * i]);
     }
 
     uraIndicators() {
-        return Array.from({ length: this.h.doraCount }, (_, i) => this.h.dead[5 + 2 * i]);
+        return Array.from({ length: this.h.doraCount }, (_, i) => this.h.dead[this.indicatorAt + 1 + 2 * i]);
+    }
+
+    // 王牌の中の、最初のドラ表示牌の位置（その前は嶺上牌。3人打ちは抜きの分も要るので8枚）
+    get indicatorAt() {
+        return this.sanma ? 8 : 4;
     }
 
     totalKans() {
@@ -116,7 +133,7 @@ export default class Game {
 
     // 手の中と鳴いた牌を合わせた枚数（空の待ちを除くため）
     heldCounts(seat) {
-        return toCounts([...this.h.hands[seat], ...this.h.melds[seat].flatMap(m => m.tiles)]);
+        return toCounts([...this.h.hands[seat], ...this.h.melds[seat].flatMap(m => m.tiles), ...(this.h.nuki?.[seat] ?? [])]);
     }
 
     // 13枚（鳴いた分を除く）のときの待ち
@@ -152,7 +169,8 @@ export default class Game {
             tenhou: firstDraw && seat === this.dealer,
             chiihou: firstDraw && seat !== this.dealer,
             doraIndicators: this.doraIndicators(),
-            uraIndicators: h.riichi[seat] ? this.uraIndicators() : []
+            uraIndicators: h.riichi[seat] ? this.uraIndicators() : [],
+            ...(this.sanma ? { sanma: true, nukiTiles: [...h.nuki[seat]] } : {})
         };
     }
 
@@ -199,7 +217,10 @@ export default class Game {
 
         const kyuushu = drew && h.noCalls && h.discardCount[seat] === 0
             && YAOCHU_KINDS.filter(k => counts[k] > 0).length >= 9;
-        return { discards, riichi, tsumo, kans, kyuushu };
+        // 3人打ちの抜き（立直のあとは、ツモった北だけ）
+        const nuki = this.sanma && drew && h.wall.length > 0
+            && (inRiichi ? kindOf(h.drawn) === NORTH : counts[NORTH] > 0);
+        return { discards, riichi, tsumo, kans, kyuushu, ...(nuki ? { nuki: true } : {}) };
     }
 
     // 立直のあとの暗槓は、待ちが変わらないときだけ
@@ -235,7 +256,7 @@ export default class Game {
             });
         }
         if (same.length >= 3 && this.totalKans() < 4) opts.minkan = true;
-        if (seat === (from + 1) % PLAYER_COUNT && k < 27) {
+        if (!this.sanma && seat === (from + 1) % PLAYER_COUNT && k < 27) {
             const inSuit = (x) => x >= 0 && x < 27 && suitOf(x) === suitOf(k);
             [[k - 2, k - 1, k - 3], [k - 1, k + 1, null], [k + 1, k + 2, k + 3]].forEach(([a, b, swap]) => {
                 if (!inSuit(a) || !inSuit(b)) return;
@@ -294,7 +315,7 @@ export default class Game {
         this.commands.push({ playerId, command: recorded });
         if (wasResult) {
             this.acks.add(playerId);
-            if (this.acks.size === PLAYER_COUNT) this.advance();
+            if (this.acks.size === this.seats) this.advance();
         }
         return true;
     }
@@ -329,7 +350,27 @@ export default class Game {
             this.abortHand('kyuushu');
             return true;
         }
+        if (command.type === 'nuki') {
+            if (!opts.nuki) return this.fail('抜けません');
+            this.declareNuki(seat);
+            return true;
+        }
         return this.fail('今はその操作はできません');
+    }
+
+    // 北を脇に置いて、嶺上牌をツモる（ドラはめくらない）
+    declareNuki(seat) {
+        const h = this.h;
+        const hand = h.hands[seat];
+        const tile = kindOf(h.drawn) === NORTH ? h.drawn : hand.find(id => kindOf(id) === NORTH);
+        hand.splice(hand.indexOf(tile), 1);
+        h.nuki[seat].push(tile);
+        h.noCalls = false;
+        h.ippatsu.fill(false);
+        this.log(`${this.players[seat].name}：北抜き`);
+        this.emit({ type: 'call', seat, call: 'nuki' });
+        this.drawTile(seat, true);
+        h.afterKan = false;   // 抜きのあとのツモは、嶺上開花にしない
     }
 
     callCommand(seat, command) {
@@ -356,24 +397,27 @@ export default class Game {
 
     startHand() {
         const dealer = this.dealer;
-        const tiles = shuffle(Array.from({ length: TILE_COUNT }, (_, i) => i), this.random);
-        const dead = tiles.splice(0, 14);
+        const all = Array.from({ length: TILE_COUNT }, (_, i) => i);
+        const tiles = shuffle(this.sanma ? all.filter(id => !SANMA_ABSENT.includes(kindOf(id))) : all, this.random);
+        const dead = tiles.splice(0, this.sanma ? 18 : 14);
+        const each = (value) => Array.from({ length: this.seats }, () => (typeof value === 'function' ? value() : value));
         this.h = {
             wall: tiles,            // 山（末尾からツモる）
-            dead,                   // 王牌。0〜3 が嶺上牌、4・6・8… がドラ表示牌、5・7・9… が裏ドラ表示牌
+            dead,                   // 王牌。0〜3 が嶺上牌、4・6・8… がドラ表示牌、5・7・9… が裏ドラ表示牌（3人打ちは 0〜7 が嶺上牌）
             doraCount: 1,
             rinshan: 0,
-            hands: [[], [], [], []],
-            melds: [[], [], [], []],
-            discards: [[], [], [], []],
-            riichi: [0, 0, 0, 0],   // 0：なし・1：立直・2：ダブル立直
-            ippatsu: [false, false, false, false],
+            hands: each(() => []),
+            melds: each(() => []),
+            discards: each(() => []),
+            nuki: each(() => []),   // 抜いた北（3人打ち）
+            riichi: each(0),        // 0：なし・1：立直・2：ダブル立直
+            ippatsu: each(false),
             riichiPending: null,    // 立直を宣言した打牌が通るまで（ロンされたら立直は成立しない）
-            tempFuriten: [false, false, false, false],
-            riichiFuriten: [false, false, false, false],
+            tempFuriten: each(false),
+            riichiFuriten: each(false),
             noCalls: true,          // まだだれも鳴いていない（暗槓を含む）。ダブル立直・天和・地和・九種九牌・四風連打に使う
-            discardCount: [0, 0, 0, 0],
-            kans: [0, 0, 0, 0],
+            discardCount: each(0),
+            kans: each(0),
             turn: dealer,
             drawn: null,            // ツモった牌（鳴いたあとは null）
             afterKan: false,
@@ -383,7 +427,7 @@ export default class Game {
             lastDiscard: null
         };
         for (let n = 0; n < 13; n++) {
-            for (let i = 0; i < PLAYER_COUNT; i++) this.h.hands[(dealer + i) % PLAYER_COUNT].push(this.h.wall.pop());
+            for (let i = 0; i < this.seats; i++) this.h.hands[(dealer + i) % this.seats].push(this.h.wall.pop());
         }
         this.handNo++;
         this.result = null;
@@ -430,8 +474,8 @@ export default class Game {
         const h = this.h;
         const options = {};
         const responses = {};
-        for (let d = 1; d < PLAYER_COUNT; d++) {
-            const seat = (from + d) % PLAYER_COUNT;
+        for (let d = 1; d < this.seats; d++) {
+            const seat = (from + d) % this.seats;
             const o = this.callOptions(seat, tile, from, kind);
             if (o.ron || o.pon.length || o.chi.length || o.minkan) {
                 options[seat] = o;
@@ -448,7 +492,7 @@ export default class Game {
         const call = h.call;
         h.call = null;
         const k = kindOf(call.tile);
-        const order = [1, 2, 3].map(d => (call.from + d) % PLAYER_COUNT);
+        const order = Array.from({ length: this.seats - 1 }, (_, i) => (call.from + i + 1) % this.seats);
         // 和了できる牌を見逃した人はフリテン（立直していれば、その局の終わりまで）
         order.forEach(seat => {
             if (call.responses[seat]?.type === 'ron' || !this.waits(seat).includes(k)) return;
@@ -575,12 +619,12 @@ export default class Game {
     afterDiscard() {
         const h = this.h;
         const firsts = h.discards.map(list => list[0]);
-        if (h.noCalls && h.discardCount.every(n => n === 1) && isWind(kindOf(firsts[0].tile))
+        if (!this.sanma && h.noCalls && h.discardCount.every(n => n === 1) && isWind(kindOf(firsts[0].tile))
             && firsts.every(d => kindOf(d.tile) === kindOf(firsts[0].tile))) {
             this.abortHand('suufon');
             return;
         }
-        if (h.riichi.every(r => r > 0)) {
+        if (!this.sanma && h.riichi.every(r => r > 0)) {
             this.abortHand('suucha');
             return;
         }
@@ -592,7 +636,7 @@ export default class Game {
             this.exhaustiveDraw();
             return;
         }
-        this.drawTile((h.lastDiscard.seat + 1) % PLAYER_COUNT, false);
+        this.drawTile((h.lastDiscard.seat + 1) % this.seats, false);
     }
 
     // ---- 局の終わり ----
@@ -602,11 +646,11 @@ export default class Game {
         h.riichiPending = null; // 立直の宣言牌でロンされたら、立直は成立しない
         const dealer = this.dealer;
         const honba = this.round.honba;
-        const deltas = [0, 0, 0, 0];
+        const deltas = this.players.map(() => 0);
         const wins = winners.map(seat => {
             const ctx = this.winContext(seat, tile, { tsumo, chankan });
             const r = evaluateWin(ctx);
-            const pay = payments(r.base, { dealer: seat === dealer, tsumo, honba });
+            const pay = payments(r.base, { dealer: seat === dealer, tsumo, honba, sanma: this.sanma });
             if (tsumo) {
                 this.players.forEach(p => {
                     if (p.id === seat) return;
@@ -647,9 +691,10 @@ export default class Game {
     exhaustiveDraw() {
         const tenpai = this.players.map(p => this.isTenpai(p.id));
         const count = tenpai.filter(Boolean).length;
-        const deltas = [0, 0, 0, 0];
-        if (count > 0 && count < PLAYER_COUNT) {
-            tenpai.forEach((t, i) => { deltas[i] = t ? 3000 / count : -3000 / (PLAYER_COUNT - count); });
+        const deltas = this.players.map(() => 0);
+        const pot = this.sanma ? 2000 : 3000;
+        if (count > 0 && count < this.seats) {
+            tenpai.forEach((t, i) => { deltas[i] = t ? pot / count : -pot / (this.seats - count); });
         }
         deltas.forEach((d, i) => { this.players[i].score += d; });
         const hands = tenpai.map((t, i) => (t ? [...this.h.hands[i]].sort((a, b) => a - b) : null));
@@ -660,7 +705,7 @@ export default class Game {
 
     abortHand(reason) {
         this.log(`途中流局：${DRAW_REASONS[reason]}`);
-        this.finishHand({ type: 'draw', reason, tenpai: null, hands: null, deltas: [0, 0, 0, 0] },
+        this.finishHand({ type: 'draw', reason, tenpai: null, hands: null, deltas: this.players.map(() => 0) },
             { renchan: true, honba: this.round.honba + 1 });
     }
 
@@ -685,24 +730,24 @@ export default class Game {
         const scores = this.players.map(p => p.score);
         const top = Math.max(...scores);
         const lastWind = this.lastWind;
-        const allLast = round.wind >= lastWind && round.kyoku === 3;
+        const allLast = round.wind >= lastWind && round.kyoku === this.seats - 1;
         const dealer = this.dealer;
         // 箱割れ（0点未満）で終わり
         if (scores.some(s => s < 0)) return this.endMatch();
         // 延長（西入など）では、だれかが基準点に届いたら終わり
-        if (round.wind > lastWind && top >= RETURN_SCORE) return this.endMatch();
+        if (round.wind > lastWind && top >= this.returnScore) return this.endMatch();
         if (renchan) {
             // オーラスの親が和了・テンパイで、基準点以上の単独トップなら終わり（和了止め・テンパイ止め）
             const dealerTop = scores[dealer] === top && scores.filter(s => s === top).length === 1;
-            if (allLast && dealerTop && scores[dealer] >= RETURN_SCORE) return this.endMatch();
+            if (allLast && dealerTop && scores[dealer] >= this.returnScore) return this.endMatch();
             round.honba = honba;
             this.startHand();
             return;
         }
         let wind = round.wind;
         let kyoku = round.kyoku + 1;
-        if (kyoku === 4) { wind++; kyoku = 0; }
-        if (wind > lastWind && (top >= RETURN_SCORE || wind > lastWind + 1)) return this.endMatch();
+        if (kyoku === this.seats) { wind++; kyoku = 0; }
+        if (wind > lastWind && (top >= this.returnScore || wind > lastWind + 1)) return this.endMatch();
         round.wind = wind;
         round.kyoku = kyoku;
         round.honba = honba;
@@ -711,7 +756,7 @@ export default class Game {
 
     // 順位は点数の順。同点は起家に近い順。残った供託はトップがもらう
     standings() {
-        const order = (seat) => (seat - this.firstDealer + PLAYER_COUNT) % PLAYER_COUNT;
+        const order = (seat) => (seat - this.firstDealer + this.seats) % this.seats;
         return [...this.players].sort((a, b) => b.score - a.score || order(a.id) - order(b.id)).map(p => p.id);
     }
 

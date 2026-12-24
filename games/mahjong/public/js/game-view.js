@@ -5,7 +5,7 @@
  * 画面と CPU は、このビューだけを見て決める
  */
 
-import { toCounts, kindOf } from './tiles.js';
+import { toCounts, kindOf, SANMA_ABSENT } from './tiles.js';
 import { waitsOf } from './shanten.js';
 import { evaluateWin } from './scoring.js';
 
@@ -15,6 +15,7 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
     const me = seat ?? null;
     const view = {
         you: me,
+        ...(game.sanma ? { sanma: true } : {}),
         phase: game.phase,
         length: game.options.length,
         round: { ...game.round },
@@ -35,7 +36,8 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
             hand: p.id === me ? [...h.hands[p.id]].sort((a, b) => a - b) : null,
             drawn: p.id === me ? h.drawn : null,
             melds: structuredClone(h.melds[p.id]),
-            discards: structuredClone(h.discards[p.id])
+            discards: structuredClone(h.discards[p.id]),
+            ...(game.sanma ? { nuki: [...h.nuki[p.id]] } : {})
         })),
         turn: game.phase === 'turn' || game.phase === 'call' ? h.turn : null,
         // 自分の番で、ツモった牌があるか（鳴いたあとは false）
@@ -71,7 +73,7 @@ function waitInfo(game, seat) {
 export function previewDiscard(view, tile) {
     const me = view.players[view.you];
     const rest = me.hand.filter(id => id !== tile);
-    const held = toCounts([...rest, ...me.melds.flatMap(m => m.tiles)]);
+    const held = toCounts([...rest, ...me.melds.flatMap(m => m.tiles), ...(me.nuki ?? [])]);
     const waits = waitsOf(toCounts(rest), me.melds.length, held);
     const discarded = new Set([...me.discards.map(d => kindOf(d.tile)), kindOf(tile)]);
     return {
@@ -87,6 +89,10 @@ function seenCounts(view) {
         if (p.hand) ids.push(...p.hand);
         p.discards.forEach(d => { if (!d.called) ids.push(d.tile); });
         p.melds.forEach(m => ids.push(...m.tiles));
+        ids.push(...(p.nuki ?? []));
     });
-    return toCounts(ids);
+    const counts = toCounts(ids);
+    // 3人打ちで使わない牌は、残っていないものとして数える
+    if (view.sanma) SANMA_ABSENT.forEach(kind => { counts[kind] = 4; });
+    return counts;
 }

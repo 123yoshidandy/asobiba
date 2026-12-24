@@ -328,6 +328,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     border: 1px solid var(--panel-line);
 }
 .panel { height: 64px; }
+.panel[hidden], .seat-wind[hidden] { display: none; }
+.meld.nuki { margin-left: 4px; opacity: .92; }
 .panel[data-rel="1"] { right: 8px; top: 122px; }
 .panel[data-rel="2"] { right: 8px; top: 8px; }
 .panel[data-rel="3"] { left: 8px; top: 122px; }

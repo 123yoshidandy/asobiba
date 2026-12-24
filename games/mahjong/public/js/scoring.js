@@ -72,15 +72,16 @@ export const ceil100 = (x) => Math.ceil(x / 100) * 100;
 
 // 支払い。ロンは放銃者が ron を払う。ツモは親が dealer、子が child を払う（親の和了なら全員 child）
 // 本場は、ロンで 300、ツモで1人 100 ずつ足す
-export function payments(base, { dealer, tsumo, honba = 0 }) {
+// 3人打ち（sanma）のツモは、2人が4人打ちと同じ額を払う（ツモ損）
+export function payments(base, { dealer, tsumo, honba = 0, sanma = false }) {
     if (!tsumo) return { ron: ceil100(base * (dealer ? 6 : 4)) + honba * 300 };
     if (dealer) {
         const each = ceil100(base * 2) + honba * 100;
-        return { dealer: each, child: each, total: each * 3 };
+        return { dealer: each, child: each, total: each * (sanma ? 2 : 3) };
     }
     const fromDealer = ceil100(base * 2) + honba * 100;
     const fromChild = ceil100(base) + honba * 100;
-    return { dealer: fromDealer, child: fromChild, total: fromDealer + fromChild * 2 };
+    return { dealer: fromDealer, child: fromChild, total: fromDealer + fromChild * (sanma ? 1 : 2) };
 }
 
 // 鳴いた面子を、役の判定に使う形にする
@@ -98,7 +99,8 @@ const groupKinds = (g) => (g.type === 'chi' ? [g.kind, g.kind + 1, g.kind + 2] :
  * p: {
  *   hand: 手の中の牌（和了牌を含む）, melds: [{ type: 'chi'|'pon'|'minkan'|'kakan'|'ankan', tiles }], winTile, tsumo,
  *   seatWind, roundWind（種類）, dealer, riichi（0・1・2=ダブル立直）, ippatsu, haitei, houtei, rinshan, chankan, tenhou, chiihou,
- *   doraIndicators, uraIndicators（id の配列）
+ *   doraIndicators, uraIndicators（id の配列）,
+ *   sanma（3人打ち）, nukiTiles（抜いた北の id の配列）
  * }
  * 返り値: { han, fu, yaku: [{ name, han }], yakuman, base, limit, dora }
  */
@@ -169,15 +171,17 @@ function situationYakuman(p) {
 
 // ドラ・赤ドラ・裏ドラ（役があるときだけ数える）
 function countDora(p) {
-    const all = [...p.hand, ...(p.melds ?? []).flatMap(m => m.tiles)];
+    const nukiTiles = p.nukiTiles ?? [];
+    const all = [...p.hand, ...(p.melds ?? []).flatMap(m => m.tiles), ...nukiTiles];
     const countFor = (indicators) => (indicators ?? []).reduce((sum, id) => {
-        const dora = doraFromIndicator(kindOf(id));
+        const dora = doraFromIndicator(kindOf(id), p.sanma);
         return sum + all.filter(t => kindOf(t) === dora).length;
     }, 0);
     return {
         dora: countFor(p.doraIndicators),
         aka: all.filter(isRed).length,
-        ura: p.riichi ? countFor(p.uraIndicators) : 0
+        ura: p.riichi ? countFor(p.uraIndicators) : 0,
+        nuki: nukiTiles.length
     };
 }
 
@@ -189,7 +193,8 @@ function finish(yaku, fu, p) {
     if (dora.dora) list.push({ name: 'ドラ', han: dora.dora });
     if (dora.aka) list.push({ name: '赤ドラ', han: dora.aka });
     if (dora.ura) list.push({ name: '裏ドラ', han: dora.ura });
-    const han = han0 + dora.dora + dora.aka + dora.ura;
+    if (dora.nuki) list.push({ name: '抜きドラ', han: dora.nuki });
+    const han = han0 + dora.dora + dora.aka + dora.ura + dora.nuki;
     const base = basePoints(han, fu);
     return { han, fu, yaku: list, yakuman: 0, base, limit: limitName(han, fu), dora };
 }

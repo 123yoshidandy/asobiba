@@ -10,8 +10,8 @@ import { runCpuStep, cpuActors } from '../public/js/cpu-player.js';
 
 const MAX_STEPS = 40000;
 
-export function playMatch({ seed, length = 'east', levels }) {
-    const game = new Game(['A', 'B', 'C', 'D'].map(name => ({ name, isCPU: true })), { seed, length });
+export function playMatch({ seed, length = 'east', levels, sanma = false }) {
+    const game = new Game(['A', 'B', 'C', 'D'].slice(0, sanma ? 3 : 4).map(name => ({ name, isCPU: true })), { seed, length, sanma });
     const hands = [];
     let steps = 0;
     while (!game.isOver() && steps < MAX_STEPS) {
