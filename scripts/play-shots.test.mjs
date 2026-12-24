@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots } from './play-shots-rules.mjs';
+import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, sheetPages } from './play-shots-rules.mjs';
 
 const players = [{ isCPU: false }, { isCPU: true }];
 const turns = (n) => Array.from({ length: n }, (_, i) => ({ playerId: i % 2 }));
@@ -112,4 +112,41 @@ test('帯の文字が、自分を含まないボタンの上に乗っていれ�
     const base = { scrollWidth: 375, buttons: [], texts: [] };
     assert.deepEqual(describeProblems({ ...base, covered: found }, { width: 375, height: 548 }), ['帯の文字がボタンに重なる：#opp「乗る」']);
     assert.deepEqual(describeProblems(base, { width: 375, height: 548 }), []);
+});
+
+test('場面の指定は空白かカンマ区切り。空なら指定なし', () => {
+    assert.deepEqual(parseShotArgs(['go', '--scenes', 'title, help title'], ['go']).scenes, ['title', 'help']);
+    assert.equal('scenes' in parseShotArgs(['go', '--scenes', ''], ['go']), false);
+    assert.throws(() => parseShotArgs(['go', '--scenes', 'x'], ['go']), /知らない場面/);
+    assert.throws(() => parseShotArgs(['go', '--scenes'], ['go']), /値がありません/);
+});
+
+test('開始のボタン・盤・枠の位置の備考', () => {
+    const viewport = { width: 360, height: 640 };
+    const rect = (top, bottom) => ({ left: 10, right: 100, top, bottom });
+    assert.equal(startNote(rect(500, 544), viewport), '開始のボタンは画面の中');
+    assert.equal(startNote(rect(620, 664), viewport), '開始のボタンが画面の外（下に 24px）');
+    assert.equal(startNote(null, viewport), '開始のボタンが見つからない');
+    assert.equal(boardNote(rect(100, 700), viewport), '盤が画面の外（下に 60px）');
+    assert.equal(boardNote(rect(100, 500), viewport), '盤は画面の中');
+    const ring = { left: 7, right: 103, top: 97, bottom: 143 };
+    assert.equal(ringNote(ring, [rect(100, 140)], viewport), '枠は押す所の上');
+    assert.match(ringNote(ring, [rect(0, 640)], viewport), /ずれている/);
+    assert.match(ringNote({ ...ring, bottom: 700 }, [], viewport), /画面の外/);
+});
+
+test('小さい字と、変わった知らせの文', () => {
+    assert.equal(smallTextNote([{ text: 'a', size: 9 }]), '');
+    assert.equal(smallTextNote([{ text: 'a', size: 8 }, { text: 'b', size: 6.25 }]), '9px 未満の字 2個（最小 6.3px：「b」「a」）');
+    assert.equal(changedText(['あなたの番', ''], ['あなたの番', '3を置く']), '3を置く');
+    assert.equal(changedText(['a', 'a'], ['a', '']), '');
+});
+
+test('一覧の画像は、高さの上限で分ける', () => {
+    assert.deepEqual(sheetPages(0), []);
+    assert.equal(sheetPages(9)[0].height, 2 * 305 + 8);
+    const pages = sheetPages(800);
+    assert.equal(pages.length, 3);
+    assert.equal(pages.at(-1).end, 800);
+    assert.ok(pages.every((p) => p.height <= 15000));
 });

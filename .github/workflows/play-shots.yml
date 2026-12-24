@@ -3,11 +3,16 @@ name: Play Shots
 # 対局の途中と終局の画面を撮って、はみ出しと文字の重なりを測る（scripts/play-shots.mjs）。手で流すときだけ
 #   gh workflow run play-shots.yml -f games="hex go"    指定したゲームだけ
 #   gh workflow run play-shots.yml                       全ゲーム（8組に分けて並べる）
+#   gh workflow run play-shots.yml -f scenes="title help"  場面を指定（title・help・lobby・first・play。play がなければ全ゲームは4組）
 on:
   workflow_dispatch:
     inputs:
       games:
         description: 対象のゲーム（空白区切り。空なら全ゲーム）
+        required: false
+        default: ''
+      scenes:
+        description: 場面（title help lobby first play を空白かカンマ区切り。空なら途中と終局）
         required: false
         default: ''
 
@@ -17,11 +22,11 @@ permissions:
 jobs:
   shots:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: ${{ (inputs.scenes == '' || contains(inputs.scenes, 'play')) && 60 || 30 }}
     strategy:
       fail-fast: false
       matrix:
-        group: ${{ fromJSON(inputs.games == '' && '[1,2,3,4,5,6,7,8]' || '[1]') }}
+        group: ${{ fromJSON(inputs.games != '' && '[1]' || (inputs.scenes == '' || contains(inputs.scenes, 'play')) && '[1,2,3,4,5,6,7,8]' || '[1,2,3,4]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
@@ -37,11 +42,13 @@ jobs:
         env:
           GAMES: ${{ inputs.games }}
           GROUP: ${{ matrix.group }}
+          TOTAL: ${{ strategy.job-total }}
+          SCENES: ${{ inputs.scenes }}
         run: |
           read -r -a games <<< "$(printf '%s' "$GAMES" | tr '\r\n\t' '   ')"
           if [ "${#games[@]}" -eq 0 ]; then
-            # 全ゲーム：名前の順に並べ、8つおきに拾う
-            mapfile -t games < <(for p in games/*/package.json; do basename "$(dirname "$p")"; done | awk -v g="$GROUP" 'NR % 8 == g % 8')
+            # 全ゲーム：名前の順に並べ、組の数だけおきに拾う
+            mapfile -t games < <(for p in games/*/package.json; do basename "$(dirname "$p")"; done | awk -v g="$GROUP" -v n="$TOTAL" 'NR % n == g % n')
           fi
           for game in "${games[@]}"; do
             if ! [[ "$game" =~ ^[a-z0-9][a-z0-9-]*$ && -f "games/$game/package.json" ]]; then
@@ -49,7 +56,7 @@ jobs:
               exit 1
             fi
           done
-          node scripts/play-shots.mjs "${games[@]}" --site _site --out play-shots
+          node scripts/play-shots.mjs "${games[@]}" --site _site --scenes "$SCENES" --out play-shots
           cat play-shots/results.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
