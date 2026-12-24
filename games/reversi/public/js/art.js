@@ -18,11 +18,15 @@ const STONES = {
     white: `<ellipse cx="50" cy="55" rx="44" ry="42" fill="rgba(0,0,0,.35)"/>
         <circle cx="50" cy="50" r="44" fill="url(#g-white)"/>
         <circle cx="50" cy="50" r="43.2" fill="none" stroke="rgba(120,124,118,.55)" stroke-width="1.6"/>
-        <ellipse cx="38" cy="32" rx="17" ry="10" fill="url(#g-white-hi)" transform="rotate(-28 38 32)"/>`
+        <ellipse cx="38" cy="32" rx="17" ry="10" fill="url(#g-white-hi)" transform="rotate(-28 38 32)"/>`,
+    red: `<ellipse cx="50" cy="55" rx="44" ry="42" fill="rgba(0,0,0,.4)"/>
+        <circle cx="50" cy="50" r="44" fill="url(#g-red)"/>
+        <ellipse cx="38" cy="32" rx="18" ry="11" fill="url(#g-black-hi)" transform="rotate(-28 38 32)"/>`
 };
 
 const DEFS = `
     <radialGradient id="g-black" cx=".36" cy=".3" r=".85"><stop offset="0" stop-color="#5a5f63"/><stop offset=".45" stop-color="#25282b"/><stop offset="1" stop-color="#08090a"/></radialGradient>
+    <radialGradient id="g-red" cx=".36" cy=".3" r=".85"><stop offset="0" stop-color="#f08a7a"/><stop offset=".5" stop-color="#c8362b"/><stop offset="1" stop-color="#6d120d"/></radialGradient>
     <radialGradient id="g-black-hi"><stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
     <radialGradient id="g-white" cx=".36" cy=".3" r=".85"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#eceee9"/><stop offset="1" stop-color="#b9bdb5"/></radialGradient>
     <radialGradient id="g-white-hi"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>`;
@@ -35,7 +39,7 @@ export function symbolsSvg() {
 
 export const icon = (name) => `<svg class="ico" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 
-// 石1つ（color：1 黒・2 白）
-export const stoneSvg = (color, cls = '') => `<svg class="stone ${cls}" viewBox="0 0 100 100" aria-hidden="true"><use href="#s-${color === 1 ? 'black' : 'white'}"/></svg>`;
+// 石1つ（color：1 黒・2 白・4 赤）
+export const stoneSvg = (color, cls = '') => `<svg class="stone ${cls}" viewBox="0 0 100 100" aria-hidden="true"><use href="#s-${{ 1: 'black', 2: 'white', 4: 'red' }[color]}"/></svg>`;
 
-export const COLOR_NAME = { 1: '黒', 2: '白' };
+export const COLOR_NAME = { 1: '黒', 2: '白', 4: '赤' };

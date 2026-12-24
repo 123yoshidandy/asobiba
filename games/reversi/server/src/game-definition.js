@@ -13,7 +13,7 @@
  * どちらも options に入れて記録し、記録から同じゲームを再現する（既定のままなら options に入れない）
  */
 
-import Game, { PLAYERS, COMMAND_FIELDS, RULES, normalizeOptions, specialConflict } from '../../public/js/game.js';
+import Game, { PLAYERS, COMMAND_FIELDS, RULES, normalizeOptions, specialConflict, threeConflict } from '../../public/js/game.js';
 import { SIZES } from '../../public/js/rules.js';
 import { GameError } from 'netplay-kit/server/room-service.js';
 import { createGameView } from '../../public/js/game-view.js';
@@ -27,13 +27,17 @@ const DEFAULT_SIZE = '8';
 function withCards(settings) {
     const reason = settings.cards === 'on' ? specialConflict({ coop: settings.team === 'coop', misere: settings.rule === 'misere' }) : null;
     if (reason) throw new GameError(reason);
+    const three = settings.count === '3'
+        ? threeConflict({ coop: settings.team === 'coop', misere: settings.rule === 'misere', cards: settings.cards === 'on', opening: settings.opening })
+        : null;
+    if (three) throw new GameError(three);
     return settings;
 }
 
 // ロビーで決める盤の大きさ（文字で持つ）と遊び方（RULES の名前）
 const level = levelSettings(normalizeLevel, {
     base: {
-        defaults: () => ({ size: DEFAULT_SIZE, rule: 'normal', holes: 'off', opening: 'standard', cards: 'off', team: 'versus', first: 'random' }),
+        defaults: () => ({ size: DEFAULT_SIZE, rule: 'normal', holes: 'off', opening: 'standard', cards: 'off', team: 'versus', first: 'random', noCorners: 'off', count: '2' }),
         validate: (patch, current) => withCards({
             size: SIZES.map(String).includes(String(patch?.size)) ? String(patch.size) : current?.size ?? DEFAULT_SIZE,
             rule: Object.hasOwn(RULES, patch?.rule) ? patch.rule : current?.rule ?? 'normal',
@@ -41,7 +45,9 @@ const level = levelSettings(normalizeLevel, {
             opening: ['standard', 'random'].includes(patch?.opening) ? patch.opening : current?.opening ?? 'standard',
             team: ['versus', 'coop'].includes(patch?.team) ? patch.team : current?.team ?? 'versus',
             cards: ['off', 'on'].includes(patch?.cards) ? patch.cards : current?.cards ?? 'off',
-            first: ['random', 'team', 'cpu'].includes(patch?.first) ? patch.first : current?.first ?? 'random'
+            first: ['random', 'team', 'cpu'].includes(patch?.first) ? patch.first : current?.first ?? 'random',
+            noCorners: ['off', 'on'].includes(patch?.noCorners) ? patch.noCorners : current?.noCorners ?? 'off',
+            count: ['2', '3'].includes(patch?.count) ? patch.count : current?.count ?? '2'
         })
     }
 });
@@ -59,15 +65,17 @@ const definition = {
     create: ({ players, firstSeat, settings, random }) => {
         const size = Number(settings?.size);
         const coop = settings?.team === 'coop';
-        const blackSeat = (coop ? { team: 0, cpu: 1 }[settings.first] : undefined) ?? firstSeat ?? 0;
-        const options = { blackSeat, ...(coop ? { coop } : {}), ...(SIZES.includes(size) ? { size } : {}), ...(settings?.rule === 'misere' ? { misere: true } : {}) };
+        // 3人は、部屋のふたりと CPU（3つ目の席）。黒の席は3つから引く
+        const three = !coop && settings?.count === '3';
+        const blackSeat = (coop ? { team: 0, cpu: 1 }[settings.first] : three ? Math.floor((random ?? Math.random)() * 3) : undefined) ?? firstSeat ?? 0;
+        const options = { blackSeat, ...(coop ? { coop } : {}), ...(three ? { three } : {}), ...(settings?.noCorners === 'on' ? { noCorners: true } : {}), ...(SIZES.includes(size) ? { size } : {}), ...(settings?.rule === 'misere' ? { misere: true } : {}) };
         // 穴と最初の配置は、サーバーの乱数のシードから決める（記録に残り、同じ盤を再現できる）
         const holes = settings?.holes === 'on';
-        const opening = settings?.opening === 'random' ? 'random' : 'standard';
+        const opening = settings?.opening === 'random' && !three ? 'random' : 'standard';
         // 札も同じシードから配る
-        const cards = settings?.cards === 'on' && !specialConflict({ coop, misere: settings?.rule === 'misere' });
+        const cards = !three && settings?.cards === 'on' && !specialConflict({ coop, misere: settings?.rule === 'misere' });
         if (holes || opening === 'random' || cards) Object.assign(options, { holes, opening, cards, seed: Math.floor((random ?? Math.random)() * 2 ** 32) });
-        const roster = coop ? [...players, { name: 'CPU', isCPU: true }] : players;
+        const roster = coop || three ? [...players, { name: 'CPU', isCPU: true }] : players;
         return new Game(level.players(roster, settings), normalizeOptions(options));
     },
 
@@ -97,6 +105,7 @@ const definition = {
     result: (game) => {
         if (!game.isOver()) return null;
         if (!Number.isInteger(game.winner)) return { draw: true };
+        // 3人で CPU が勝ったときは、順位を付けられないので null（回数だけ数える）
         return game.coop ? { coop: true, won: game.winner === 0 } : { winners: [game.winner] };
     },
 
@@ -106,8 +115,8 @@ const definition = {
         progress: (game) => game.commands.length
     },
 
-    // 対戦中に自分で部屋を出たら負け（部屋の側で終える）。協力では、CPU が席を引き継ぐ
-    leaveEffect: (settings) => (settings?.team === 'coop' ? 'cpu' : 'lose'),
+    // 対戦中に自分で部屋を出たら負け（部屋の側で終える）。協力と3人では、CPU が席を引き継ぐ
+    leaveEffect: (settings) => (settings?.team === 'coop' || settings?.count === '3' ? 'cpu' : 'lose'),
 
     // 協力で部屋を出た人の席と、切断したまま替えられた席は、CPU（ロビーで選んだ強さ）が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
     // 切断は戻ってくるかもしれないので待つ
