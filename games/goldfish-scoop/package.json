@@ -1,0 +1,37 @@
+{
+    "name": "goldfish-scoop",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "test": "vitest run",
+        "test:watch": "vitest"
+    },
+    "portal": {
+        "original": "Goldfish Scooping",
+        "aliases": [
+            "きんぎょすくい",
+            "夏祭り",
+            "夜店"
+        ],
+        "genres": [
+            "リアルタイム"
+        ],
+        "players": [
+            1
+        ],
+        "minutes": [
+            1,
+            3
+        ],
+        "weight": 1
+    },
+    "standards": {
+        "skip": {
+            "cpu": "1人で遊ぶゲームで、対戦相手の CPU はいない",
+            "online": "1人で遊ぶゲームで、オンライン対戦は作らない",
+            "game-definition": "オンライン対戦を持たない",
+            "undo": "すくった結果は戻せない",
+            "hint": "手の動かし方を覚える遊びで、おすすめは出さない"
+        }
+    }
+}
