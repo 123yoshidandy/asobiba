@@ -52,9 +52,9 @@ const level = levelSettings(normalizeLevel, {
         validate: (patch, current) => {
             let variant = Object.hasOwn(VARIANTS, patch?.variant) ? patch.variant : current?.variant ?? 'standard';
             let rules = combinedRules(patch, current);
-            // ポーンの大軍・2手指しと、一緒にできないものは、あとから選んだほうを残す
-            if ((variant === 'horde' || variant === 'marseillais') && ruleConflict({ variant, goal: rules.goal, fog: rules.fog === 'on', drops: rules.drops === 'on', handicap: rules.handicap })) {
-                // 2手指しは駒落ちと組み合わせられるので、駒落ちは残す
+            // ポーンの大軍・2手指し・ダックチェスと、一緒にできないものは、あとから選んだほうを残す
+            if ((variant === 'horde' || variant === 'marseillais' || variant === 'duck') && ruleConflict({ variant, goal: rules.goal, fog: rules.fog === 'on', drops: rules.drops === 'on', handicap: rules.handicap })) {
+                // 2手指しとダックチェスは駒落ちと組み合わせられるので、駒落ちは残す
                 if (patch?.variant === variant && current?.variant !== variant) rules = { goal: 'standard', fog: 'off', drops: 'off', handicap: variant === 'horde' ? 'none' : rules.handicap };
                 else variant = 'standard';
             }

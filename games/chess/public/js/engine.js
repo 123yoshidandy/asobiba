@@ -331,6 +331,7 @@ class Searcher {
         this.limit = opt.nodeLimit ?? 100000;
         this.deadline = Date.now() + (opt.maxMs ?? 8000);
         this.abort = false;
+        this.quiesceCap = MAX_PLY;   // 取り合いを読む深さの上限
         // 小さい盤は手が詰まりやすいので、手番を渡す読み（ヌルムーブ）はしない
         this.nullMove = opt.nullMove !== false && pos.size === 8 && !pos.atomic && !pos.double;   // 爆発は、手番を渡すと読み違える（2手指しも使わない）
         // ここまでの局面の指紋（最後が今の局面）
@@ -446,7 +447,7 @@ class Searcher {
         const stand = evaluate(pos);
         if (stand >= beta) return stand;
         if (stand > alpha) alpha = stand;
-        if (ply >= MAX_PLY) return stand;
+        if (ply >= this.quiesceCap) return stand;
         const moves = this.moveBuf[ply];
         moves.length = 0;
         pos.generate(moves, true);
@@ -629,6 +630,16 @@ export function search(pos, opt = {}, gameKeys = [[pos.hashLo, pos.hashHi]]) {
             Object.assign(result, { move: s.rootBest || result.move, score, depth });
         }
         if (Math.abs(result.score) > MATE - 200) break;
+    }
+    // ポーンの大軍などは取り合いが長く、深さ1も読み切れないことがある。そのままだと最初の手を指すので、取り合いを短くして読み直す
+    if (!result.depth) {
+        s.reset(pos, gameKeys, opt);
+        s.quiesceCap = 4;
+        const scored = s.scoreAll(1, rootMoves);
+        if (scored) {
+            scored.sort((a, b) => b.score - a.score);
+            Object.assign(result, { move: scored[0].move, score: scored[0].score, depth: 1, scored: opt.scoreAll ? scored : null });
+        }
     }
     result.nodes = s.nodes;
     return result;

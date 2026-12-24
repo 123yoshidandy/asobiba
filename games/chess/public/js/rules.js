@@ -177,13 +177,16 @@ export class Position {
     // goal：'anti'（負けたほうが勝ち。取れる手は必ず取る。王はふつうの駒で、王手・詰み・キャスリングはなく、ポーンは王にも成れる）
     // drops：取った駒を持ち駒にして打てる
     // double：2手指し（マルセイユ）。最初の手番だけ1手で、あとは2手ずつ。1手目で王手をかけたら、そこで交代
-    constructor(fen = START_FEN, { goal = null, fog = false, drops = false, double = false } = {}) {
+    constructor(fen = START_FEN, { goal = null, fog = false, drops = false, double = false, ducks = false } = {}) {
+        // ダックチェス：アヒルのいる升は塞がり、王手はなく王を取って勝つ（王手の扱いは霧と同じ）
+        this.ducks = ducks;
+        this.duck = -1;          // アヒルの升（まだ置いていなければ -1）。指し手には含めず、指した側が別に置く
         this.double = double;
         this.second = 1;        // 次の手で手番が終わる（最初の手番は1手だけなので 1 から）
         this.epFiles = 0;       // 手番の1手目でアンパッサンできる、相手のポーンの列（ビット）
         this.nextFiles = 0;     // この手番で2マス進んだポーンの列
         this.goal = goal;
-        this.fog = fog;
+        this.fog = fog || ducks;
         this.drops = drops;
         this.pocket = [new Int8Array(7), new Int8Array(7)];
         this.promoted = new Uint8Array(128);
@@ -462,6 +465,7 @@ export class Position {
         const us = this.turn;
         const them = us ^ 1;
         const inside = this.inside;
+        const duck = this.duck;
         const forward = us === WHITE ? 16 : -16;
         // 小さい盤には、ポーンの2マス進みがない
         const startRank = this.size !== 8 ? -1 : us === WHITE ? 1 : 6;
@@ -482,19 +486,19 @@ export class Position {
             if (type === PAWN) {
                 const one = from + forward;
                 const promotes = (one >> 4) === lastRank;
-                if (inside[one] && !b[one]) {
+                if (inside[one] && !b[one] && one !== duck) {
                     if (promotes) {
                         out.push(encodeMove(from, one, QUEEN));
                         if (!capturesOnly) underPromote(from, one);
                     } else if (!capturesOnly) {
                         out.push(encodeMove(from, one));
                         const two = one + forward;
-                        if ((from >> 4) === startRank && !b[two]) out.push(encodeMove(from, two, 0, FLAG_DOUBLE));
+                        if ((from >> 4) === startRank && !b[two] && two !== duck) out.push(encodeMove(from, two, 0, FLAG_DOUBLE));
                     }
                 }
                 for (const side of [-1, 1]) {
                     const to = one + side;
-                    if (!inside[to]) continue;
+                    if (!inside[to] || to === duck) continue;
                     const target = b[to];
                     if (target && colorOf(target) === them) {
                         if (promotes) {
@@ -513,7 +517,7 @@ export class Position {
                 const dirs = type === KNIGHT ? KNIGHT_D : KING_D;
                 for (let i = 0; i < 8; i++) {
                     const to = from + dirs[i];
-                    if (!inside[to]) continue;
+                    if (!inside[to] || to === duck) continue;
                     const target = b[to];
                     if (target ? colorOf(target) === them : !capturesOnly) out.push(encodeMove(from, to));
                 }
@@ -522,7 +526,7 @@ export class Position {
             const dirs = type === BISHOP ? BISHOP_D : type === ROOK ? ROOK_D : KING_D;
             for (let i = 0; i < dirs.length; i++) {
                 const d = dirs[i];
-                for (let to = from + d; inside[to]; to += d) {
+                for (let to = from + d; inside[to] && to !== duck; to += d) {
                     const target = b[to];
                     if (!target) {
                         if (!capturesOnly) out.push(encodeMove(from, to));
@@ -575,7 +579,7 @@ export class Position {
             const lo = Math.min(k, rookFrom, kingTo, rookTo);
             const hi = Math.max(k, rookFrom, kingTo, rookTo);
             let ok = true;
-            for (let sq = lo; sq <= hi && ok; sq++) if (sq !== k && sq !== rookFrom && b[sq]) ok = false;
+            for (let sq = lo; sq <= hi && ok; sq++) if (sq !== k && sq !== rookFrom && (b[sq] || sq === this.duck)) ok = false;
             const step = kingTo > k ? 1 : -1;
             for (let sq = k + step; ok && sq !== kingTo + step && kingTo !== k; sq += step) if (!safe(sq)) ok = false;
             if (!ok) continue;
@@ -1030,7 +1034,8 @@ export class Position {
         if (this.double) ep = `${this.second}.${this.epFiles}.${this.nextFiles}`;
         const checks = this.goal === 'threecheck' ? ` ${this.checks.join('+')}` : '';
         const hand = this.drops ? ` ${this.pocket.map(counts => counts.join('')).join('/')} ${this.promoted.reduce((list, on, sq) => (on ? [...list, sq] : list), []).join(',')}` : '';
-        return this.fen().split(' ').slice(0, 3).join(' ') + ' ' + ep + checks + hand;
+        const duck = this.ducks ? ` @${this.duck}` : '';
+        return this.fen().split(' ').slice(0, 3).join(' ') + ' ' + ep + checks + hand + duck;
     }
 
     // 64 マスの配列（0 が a8、63 が h1。画面の上から下へ）。白は大文字、黒は小文字、空きは ''

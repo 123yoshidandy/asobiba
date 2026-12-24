@@ -108,5 +108,8 @@ export function standalonePieceSvg(code, size = 100) {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${size}" height="${size}"><defs>${DEFS}</defs>${pieceBody(code.toLowerCase(), color)}</svg>`;
 }
 
+// ダックチェスのアヒル
+export const duckSvg = () => '<svg class="piece duck" viewBox="0 0 100 100" aria-hidden="true"><g fill="#ffd23f" stroke="#5a3d00" stroke-width="3" stroke-linejoin="round"><path d="M12 60c0 18 16 26 38 26s36-10 36-28c0-6-3-11-6-13-4 8-12 10-20 9 8-5 11-13 9-22-3-11-12-17-23-16-12 1-20 10-19 22 0 6 2 10 5 14-8 1-15-1-20-8z"/><path d="M29 30c-9 0-17 3-19 7 3 5 11 6 19 4z" fill="#f08a24"/></g><circle cx="40" cy="27" r="4" fill="#2a1d05"/></svg>';
+
 export const PIECE_NAME = { k: 'キング', q: 'クイーン', r: 'ルーク', b: 'ビショップ', n: 'ナイト', p: 'ポーン' };
 export const COLOR_NAME = ['白', '黒'];
