@@ -53,8 +53,8 @@ describe('ミルを作る・取る', () => {
     const millPosition = () => setPosition(newGame([true, false]), { a7: 1, d7: 1, a1: 2, g1: 2, b4: 2, f2: 2 }, { hand: [5, 3] });
 
     // つよいは、二重の脅しを作ってから取るような、もっとよい手を読むことがあるので、ここでは数えない
-    it('やさしい・ふつうは、ミルが作れる手があれば作る', () => {
-        ['easy', 'normal'].forEach(level => {
+    it('ふつうは、ミルが作れる手があれば作る', () => {
+        ['normal'].forEach(level => {
             for (let ply = 1; ply <= 6; ply++) {
                 const game = millPosition();
                 game.players[0].cpuLevel = level;

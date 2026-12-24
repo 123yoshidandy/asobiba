@@ -17,7 +17,7 @@ import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export { CPU_LEVELS };
 export const LEVELS = {
-    easy: { depth: 2, noise: 60, sensible: 0.15 },
+    easy: { depth: 2, noise: 60, sensible: 0.04 },
     // slip：読みの点を使わず、相手にすぐ勝たれない手から無作為に指す割合
     normal: { depth: 2, noise: 30, slip: 0.5 },
     strong: { depth: 5, noise: 0, exact: false, nodeLimit: 120000 }

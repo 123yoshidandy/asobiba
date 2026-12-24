@@ -4,7 +4,7 @@
  * 3つの並びができたあとの「取る駒の選択」も、1つの操作（remove）として、同じ判断で選ぶ
  *
  * 強さ（読みは engine.js。深さと局面の数で打ち切り、時間は使わない）
- * - やさしい：ほとんど合法手からの無作為（読まない）。ただし取れる手があるときは必ず取る。1割強だけ、2手読みに大きな迷いを足して指す
+ * - やさしい：ほとんど合法手からの無作為（読まない）。取れる手も見落としやすい。ごくたまに、2手読みに大きな迷いを足して指す
  * - ふつう：3手読み（置く・動かす・取るを1手として数える）
  * - つよい：必ず4手、局面の上限まで深く（8手まで）
  * 旧い保存の強さ（expert・hard）は normalizeLevel で つよい に読み替える
@@ -24,7 +24,9 @@ export const LEVELS = {
     strong: { depth: 4, maxDepth: 8, nodeLimit: 40000, noise: 0.5 }
 };
 // やさしいが、無作為ではなく読んで指す割合
-const EASY_SENSIBLE = 0.12;
+const EASY_SENSIBLE = 0.04;
+// やさしいが、取れる手に気づく割合。必ず取ると、でたらめに指す相手に全勝してしまう
+const EASY_NOTICE = 0.1;
 // 旧い強さの id（保存した設定・遊びかけの対局・部屋の保存）を今の3段階に読み替える。知らない id は ふつう
 export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong', master: 'strong' } });
 
@@ -58,7 +60,7 @@ const commandOf = (code, pending) => {
     return from === CELLS ? { type: 'place', pt: to } : { type: 'move', from, to };
 };
 
-// 合法手からの無作為。駒が取れる手があれば、その中から選ぶ
+// 合法手からの無作為（やさしい）。駒が取れる手に気づいたときだけ、その中から選ぶ
 function randomCommand(view, random) {
     const pick = (list) => list[Math.floor(random() * list.length)];
     const { place, moves, remove } = view.legal;
@@ -68,7 +70,7 @@ function randomCommand(view, random) {
         return m ? { type: 'place', pt: m.pt } : null;
     }
     const capturing = moves.filter(m => m.capture);
-    const m = pick(capturing.length ? capturing : moves);
+    const m = pick(capturing.length && random() < EASY_NOTICE ? capturing : moves);
     return m ? { type: 'move', from: m.from, to: m.to } : null;
 }
 
