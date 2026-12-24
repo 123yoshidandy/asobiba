@@ -6,7 +6,7 @@
 (function () {
     const { repeat } = Sound;
 
-    const A = `D5:4 G5:4 B5:4 | A5:8 G5:4 | E5:4 G5:4 C6:4 | B5:12 |
+    const A = `D5:4 G5:4 B5:4 | A5:8 F#5:4 | E5:4 G5:4 C6:4 | B5:12 |
                D6:4 B5:4 G5:4 | C6:8 E5:4 | F#5:4 A5:4 D6:4 | G5:12`;
     const CHORDS_A = 'G | D | C | G | G | C | D | G';
     const COMP = 'x...o...o...';
