@@ -55,6 +55,7 @@ export default {
     minPlayers: 2,
     maxPlayers: MAX_PLAYERS,
     allowCpu: true,
+    maxSpectators: 8,
     rematch: 'host',
     maxMessageLength: 4096,
 
@@ -88,6 +89,8 @@ export default {
     },
 
     view: (game, seat) => ({ ...viewFor(game, seat), pickMs: PICK_MS, online: true }),
+    // 観戦者のビュー。問題（席ごとに違う）は入れず、解けた時間・宝石などの公開の情報だけ
+    spectatorView: (game) => ({ ...viewFor(game, null), pickMs: PICK_MS, online: true }),
 
     actions: {
         command(ctx) {

@@ -138,3 +138,17 @@ describe('解答の送り直し', () => {
         expect(clients[0].last('error')).toBeTruthy();
     });
 });
+
+describe('観戦（ウボンゴ）', () => {
+    it('観戦者には問題もシードも入らないビューが届き、操作は断られる', async () => {
+        const { server, clients } = await startRace();
+        const watcher = server.connect();
+        await watcher.send('join', { roomCode: clients[0].last('joined').roomCode, name: '見る人', spectate: true });
+        const view = watcher.last('state').view;
+        expect(view.you).toBeNull();
+        expect(view.puzzle).toBeNull();
+        expect(view.seed).toBeUndefined();
+        await watcher.send('command', { command: { type: 'giveUp' } });
+        expect(watcher.last('error').code).toBe('spectator');
+    });
+});

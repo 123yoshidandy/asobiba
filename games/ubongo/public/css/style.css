@@ -515,3 +515,6 @@ button.primary { background: var(--accent); border-color: #ffd58a; color: var(--
 
 /* 要望・不具合のリンクも、隣のボタンと同じ色にする（指定がないと、リンクの既定の青になる） */
 .feedback-link { color: inherit; }
+
+/* 観戦者には出さないボタン */
+.result-actions button[hidden] { display: none; }
