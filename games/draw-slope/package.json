@@ -1,0 +1,36 @@
+{
+  "name": "draw-slope",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "portal": {
+    "original": "Draw Slope",
+    "aliases": [
+      "せんひきざか",
+      "線を描く",
+      "物理パズル",
+      "坂"
+    ],
+    "genres": [
+      "パズル"
+    ],
+    "players": [
+      1
+    ],
+    "minutes": [
+      1,
+      5
+    ],
+    "weight": 2
+  },
+  "standards": {
+    "skip": {
+      "online": "1人で解くパズルで、オンライン対戦は作らない",
+      "game-definition": "オンライン対戦を持たない",
+      "cpu": "1人で解くパズルで、対戦相手の CPU はいない"
+    }
+  }
+}
