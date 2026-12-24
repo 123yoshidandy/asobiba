@@ -1,0 +1,42 @@
+{
+    "name": "シュート練習",
+    "short_name": "シュート練習",
+    "description": "指で弾いて投げるバスケットのシュート。10か所から投げて合計点を競う。輪と板の跳ね返りがあり、CPU と交互に投げる勝負もできる",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "display_override": [
+        "fullscreen",
+        "standalone"
+    ],
+    "orientation": "any",
+    "background_color": "#1c120c",
+    "theme_color": "#4a2b1a",
+    "icons": [
+        {
+            "src": "icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "favicon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any"
+        }
+    ]
+}

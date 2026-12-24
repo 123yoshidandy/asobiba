@@ -1,0 +1,36 @@
+{
+    "name": "hoop-shot",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "test": "vitest run",
+        "test:watch": "vitest"
+    },
+    "portal": {
+        "original": "Hoop Shot",
+        "aliases": [
+            "バスケ",
+            "バスケットボール",
+            "フリースロー"
+        ],
+        "genres": [
+            "スポーツ"
+        ],
+        "players": [
+            1
+        ],
+        "minutes": [
+            2,
+            4
+        ],
+        "weight": 1
+    },
+    "standards": {
+        "skip": {
+            "online": "ひとりか CPU と遊ぶ（オンライン対戦は作らない）",
+            "game-definition": "オンライン対戦を持たない",
+            "undo": "投げた球は戻せない",
+            "hint": "力加減を指で覚える遊びで、おすすめの手は出さない（軌道の目安は難しさで出す）"
+        }
+    }
+}
