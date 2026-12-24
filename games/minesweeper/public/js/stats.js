@@ -35,7 +35,7 @@ export function normalizeStats(raw) {
         stats.free[level] = { played: count(row.played), won: count(row.won), bestMs: best(row.bestMs) };
     }
     for (const [key, row] of Object.entries(raw.variant ?? {})) {
-        if (/^(torus|hex|multi|torus\+multi|hex\+multi):(beginner|intermediate|expert)$/.test(key) && row) stats.variant[key] = { played: count(row.played), won: count(row.won), bestMs: best(row.bestMs) };
+        if (/^(torus|hex|multi|torus\+multi|hex\+multi|path):(beginner|intermediate|expert)$/.test(key) && row) stats.variant[key] = { played: count(row.played), won: count(row.won), bestMs: best(row.bestMs) };
     }
     for (const [key, row] of Object.entries(raw.daily ?? {})) {
         if (/^\d{4}-\d{2}-\d{2}:(beginner|intermediate|expert)$/.test(key) && row && best(row.ms)) stats.daily[key] = { ms: row.ms };

@@ -93,7 +93,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .grid.hex.flat .cell.recommended::after { clip-path: polygon(evenodd, 25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%, 25% 0, 31% 12%, 14% 50%, 31% 88%, 69% 88%, 86% 50%, 69% 12%, 31% 12%); }
 .grid.hex .cell.recommended.source::after { background: repeating-conic-gradient(var(--gold) 0 20deg, transparent 20deg 30deg); }
 .cell.open { background: var(--cell-open); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .05); cursor: pointer; }
-.cell.open:not([class*=" n"]) { cursor: default; }
+$1.cell.open.walked { background: #2c4a5e; }
+.cell.cell.start, .cell.cell.goal { box-shadow: inset 0 0 0 2px var(--accent); }
+.cell.cell.goal { box-shadow: inset 0 0 0 3px var(--gold); }
 .cell.n1 { color: #6fb1ff; }
 .cell.n2 { color: #62d68f; }
 .cell.n3 { color: #ff7b7b; }

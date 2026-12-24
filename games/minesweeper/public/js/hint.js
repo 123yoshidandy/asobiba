@@ -15,7 +15,7 @@
  */
 
 import { deduce, viewOf } from './solver.js';
-import { cellRow, cellCol, neighborsOf, flagValue, isFlag, MULTI_MAX } from './game.js';
+import { cellRow, cellCol, neighborsOf, flagValue, isFlag, MULTI_MAX, frontier } from './game.js';
 
 export const HINT_MAX_NODES = 20000;
 
@@ -109,7 +109,9 @@ export function suggest(game, { maxNodes = HINT_MAX_NODES } = {}) {
     // 安全なマスの旗と、個数のちがう旗
     const wrong = [...safe, ...[...mines].filter(([i]) => isFlag(game.marks[i]) && !flags.has(i))].filter(([i]) => isFlag(game.marks[i]));
     if (wrong.length) return pick('wrongFlag', wrong);
-    const open = [...safe];
+    // 道をたどる盤は、今開けられるマスをすすめる
+    const next = game.path ? frontier(game) : null;
+    const open = [...safe].filter(([i]) => !next || next.has(i));
     if (open.length) return pick('safe', open);
     const unflagged = [...mines].filter(([i]) => !isFlag(game.marks[i]));
     if (unflagged.length) return pick('mine', unflagged);

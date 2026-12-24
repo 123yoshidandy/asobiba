@@ -6,6 +6,7 @@
  *   torus  端がつながる（左右・上下の端どうしもとなり）
  *   hex    六角の盤。となりは最大6マス（奇数の行が半マス右にずれる並び）。torus とは一緒に選べない（hex を優先する）
  *   multi  1マスに地雷が最大3個。数字はまわりの地雷の合計。旗は 1・2・3 の個数を持つ
+ *   path   道をたどる。左上から右下まで進む（path.js）。ほかの変え方とは一緒に選べない（path を優先する）
  * 地雷の置き方は layout（シード）と、最初に開けたマス（start）で決まる。start とそのまわり8マスには地雷を置かない
  *   （六角の盤は、そのマスのとなり6マス）
  *   ふつうのゲーム：最初に開けたマスが start になる（それまで地雷はない。最初の1手で地雷を踏まない）
@@ -18,6 +19,7 @@
  */
 
 import { createRandom, hashSeed, shuffle } from './random.js';
+import { buildPath, frontierOf, reachFrom } from './path.js';
 
 export const LEVELS = {
     beginner: { id: 'beginner', label: '初級', cols: 9, rows: 9, mines: 10 },
@@ -35,16 +37,22 @@ export const MARK_FLAG3 = 4; // 地雷3個の旗（multi だけ）
 export const MULTI_MAX = 3;
 // multi の地雷の総数（地雷のあるマスの数が、今までと同じくらいになるようにする）
 export const MULTI_MINES = { beginner: 16, intermediate: 64, expert: 158 };
+// 道をたどる盤の地雷の総数
+export const PATH_MINES = { beginner: 18, intermediate: 58, expert: 108 };
 
 // 旗が数える地雷の数（旗でなければ 0）
 export const flagValue = (mark) => (mark === MARK_FLAG ? 1 : mark === MARK_FLAG2 ? 2 : mark === MARK_FLAG3 ? 3 : 0);
 export const isFlag = (mark) => flagValue(mark) > 0;
 
-export const totalMines = (level, multi = false) => (multi ? MULTI_MINES[normalizeLevel(level)] : LEVELS[normalizeLevel(level)].mines);
+export const totalMines = (level, multi = false, path = false) => {
+    const id = normalizeLevel(level);
+    if (path) return PATH_MINES[id];
+    return multi ? MULTI_MINES[id] : LEVELS[id].mines;
+};
 
 // 変わった盤の呼び名（記録の区別と、画面の表示に使う。今までの盤は ''）
-export const variantKey = ({ torus, hex, multi } = {}) => [hex ? 'hex' : torus && 'torus', multi && 'multi'].filter(Boolean).join('+');
-export const variantLabel = ({ torus, hex, multi } = {}) => [hex ? '六角' : torus && '端つながり', multi && '複数地雷'].filter(Boolean).join('・');
+export const variantKey = ({ torus, hex, multi, path } = {}) => (path ? 'path' : [hex ? 'hex' : torus && 'torus', multi && 'multi'].filter(Boolean).join('+'));
+export const variantLabel = ({ torus, hex, multi, path } = {}) => (path ? '道たどり' : [hex ? '六角' : torus && '端つながり', multi && '複数地雷'].filter(Boolean).join('・'));
 
 // 同じ問題の候補を順に作るためのシード（base と番号から決まる。運に頼らず解ける盤を探すときに使う）
 export function mixSeed(base, index) {
@@ -148,10 +156,11 @@ function placeMines(game, layout, start) {
  * 新しい局面。start を渡すと、そのマスを開けた状態で始まる（layout は地雷の置き方のシード。省くと seed）
  * start を渡さなければ、最初の open で地雷を置く（status は 'ready'）
  */
-export function createGame({ seed, level = 'beginner', start = null, layout = null, torus = false, multi = false, hex = false }) {
+export function createGame({ seed, level = 'beginner', start = null, layout = null, torus = false, multi = false, hex = false, path = false }) {
     const id = normalizeLevel(level);
     const { cols, rows } = LEVELS[id];
-    const mines = totalMines(id, multi);
+    if (path) [torus, multi, hex] = [false, false, false];
+    const mines = totalMines(id, multi, path);
     const cells = cols * rows;
     const game = {
         seed: seed >>> 0,
@@ -162,6 +171,7 @@ export function createGame({ seed, level = 'beginner', start = null, layout = nu
         torus: Boolean(torus) && !hex,
         hex: Boolean(hex),
         multi: Boolean(multi),
+        path: Boolean(path),
         safeTotal: cells - mines, // 地雷でないマスの数（multi は、地雷を置くときに決まる）
         fixedStart: start, // 作るときに渡した start（ふつうのゲームは null）
         start: null, // 地雷を置くときの、最初に開けたマス
@@ -175,7 +185,14 @@ export function createGame({ seed, level = 'beginner', start = null, layout = nu
         lost: -1, // 地雷を踏んだマス
         commands: []
     };
-    if (start !== null) {
+    if (game.path) {
+        const board = buildPath(id, game.seed);
+        game.mines = board.mines.slice();
+        game.numbers = countNumbers(cols, rows, game.mines);
+        game.status = 'playing';
+        for (const i of board.clues) game.opened[i] = 1; // 見せる数字は、0 でも広げない
+        game.openedCount = board.clues.length;
+    } else if (start !== null) {
         if (!Number.isInteger(start) || start < 0 || start >= cells) throw new Error('start が盤の外です');
         placeMines(game, game.layout, start);
         flood(game, start, []);
@@ -192,6 +209,11 @@ export const cloneGame = (game) => ({
     commands: game.commands.slice()
 });
 
+// 道をたどる盤で、次に開けられるマス（道のとなりの閉じたマス）
+export const frontier = (game) => frontierOf(game.cols, game.rows, (i) => game.opened[i] === 1);
+// 道（左上から、開いたマスがたてよこに続いた所）
+export const walked = (game) => reachFrom(game.cols, game.rows, (i) => game.opened[i] === 1);
+
 const isCell = (game, i) => Number.isInteger(i) && i >= 0 && i < game.cols * game.rows;
 
 // 操作が通らない理由（通るなら null）
@@ -204,6 +226,7 @@ export function commandError(game, command) {
         case 'open':
             if (game.opened[i]) return 'もう開いています';
             if (isFlag(game.marks[i])) return '旗が立っています';
+            if (game.path && !frontier(game).has(i)) return '道のとなりのマスから開けます';
             if (command.layout !== undefined && (!Number.isInteger(command.layout) || command.layout < 0)) return '地雷の置き方が正しくありません';
             return null;
         case 'mark':
@@ -216,6 +239,10 @@ export function commandError(game, command) {
             const around = neighborsOf(game.cols, game.rows, game.torus, game.hex)[i];
             if (around.reduce((sum, j) => sum + flagValue(game.marks[j]), 0) !== game.numbers[i]) return '旗の数が数字と合いません';
             if (!around.some(j => !game.opened[j] && !isFlag(game.marks[j]))) return '開くマスがありません';
+            if (game.path) {
+                const next = frontier(game);
+                if (!around.some(j => next.has(j) && !isFlag(game.marks[j]))) return '道のとなりに、開くマスがありません';
+            }
             return null;
         }
         default:
@@ -245,9 +272,10 @@ export function applyCommand(game, command) {
     } else {
         // 最初の open だけ、ここで地雷を置く（chord は、開いたマスにしか打てないので、置いたあと）
         if (game.mines === null) placeMines(game, command.layout ?? game.seed, i);
+        const next = game.path ? frontier(game) : null; // 開ける前の道で決める
         const targets = command.type === 'open'
             ? [i]
-            : neighborsOf(game.cols, game.rows, game.torus, game.hex)[i].filter(j => !game.opened[j] && !isFlag(game.marks[j]));
+            : neighborsOf(game.cols, game.rows, game.torus, game.hex)[i].filter(j => !game.opened[j] && !isFlag(game.marks[j]) && (!next || next.has(j)));
         const cells = [];
         for (const target of targets) {
             if (game.opened[target]) continue;
@@ -261,7 +289,7 @@ export function applyCommand(game, command) {
         if (game.lost >= 0) {
             game.status = 'lost';
             events.push({ type: 'boom', i: game.lost });
-        } else if (game.openedCount === game.safeTotal) {
+        } else if (game.path ? walked(game)[game.cols * game.rows - 1] : game.openedCount === game.safeTotal) {
             game.status = 'won';
             events.push({ type: 'win' });
         }
@@ -271,8 +299,8 @@ export function applyCommand(game, command) {
 }
 
 // 記録（seed・level・start（作るときに渡したもの）・layout・commands）から局面を再現する。正しくない操作があれば投げる
-export function replay({ seed, level, start = null, layout = null, torus = false, multi = false, hex = false, commands }) {
-    const game = createGame({ seed, level, start, layout, torus, multi, hex });
+export function replay({ seed, level, start = null, layout = null, torus = false, multi = false, hex = false, path = false, commands }) {
+    const game = createGame({ seed, level, start, layout, torus, multi, hex, path });
     for (const command of commands) {
         const result = applyCommand(game, command);
         if (!result.ok) throw new Error(`記録の操作が通りません：${result.error}`);
@@ -283,7 +311,7 @@ export function replay({ seed, level, start = null, layout = null, torus = false
 // 最後の操作を戻した局面（戻す操作がなければ null）
 export function undo(game) {
     if (!game.commands.length) return null;
-    return replay({ seed: game.seed, level: game.level, start: game.fixedStart, layout: game.layout, torus: game.torus, multi: game.multi, hex: game.hex, commands: game.commands.slice(0, -1) });
+    return replay({ seed: game.seed, level: game.level, start: game.fixedStart, layout: game.layout, torus: game.torus, multi: game.multi, hex: game.hex, path: game.path, commands: game.commands.slice(0, -1) });
 }
 
 // 旗で数えた地雷の数と、残りの地雷の数（旗を立てすぎると負になる）

@@ -11,7 +11,8 @@
     "variants": [
       "六角の盤",
       "端がつながる",
-      "地雷が複数"
+      "地雷が複数",
+      "道をたどる"
     ],
     "original": "Minesweeper",
     "aliases": [
