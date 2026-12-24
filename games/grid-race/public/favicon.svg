@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#1f5c46"/>
+  <circle cx="14" cy="14" r="1.6" fill="#8fc4ad"/>
+  <circle cx="14" cy="26" r="1.6" fill="#8fc4ad"/>
+  <circle cx="14" cy="38" r="1.6" fill="#8fc4ad"/>
+  <circle cx="14" cy="50" r="1.6" fill="#8fc4ad"/>
+  <circle cx="26" cy="14" r="1.6" fill="#8fc4ad"/>
+  <circle cx="26" cy="26" r="1.6" fill="#8fc4ad"/>
+  <circle cx="26" cy="38" r="1.6" fill="#8fc4ad"/>
+  <circle cx="26" cy="50" r="1.6" fill="#8fc4ad"/>
+  <circle cx="38" cy="14" r="1.6" fill="#8fc4ad"/>
+  <circle cx="38" cy="26" r="1.6" fill="#8fc4ad"/>
+  <circle cx="38" cy="38" r="1.6" fill="#8fc4ad"/>
+  <circle cx="38" cy="50" r="1.6" fill="#8fc4ad"/>
+  <circle cx="50" cy="14" r="1.6" fill="#8fc4ad"/>
+  <circle cx="50" cy="26" r="1.6" fill="#8fc4ad"/>
+  <circle cx="50" cy="38" r="1.6" fill="#8fc4ad"/>
+  <circle cx="50" cy="50" r="1.6" fill="#8fc4ad"/>
+  <line x1="14" y1="50" x2="26" y2="38" stroke="#ffd257" stroke-width="4" stroke-linecap="round"/>
+  <line x1="26" y1="38" x2="26" y2="26" stroke="#ffd257" stroke-width="4" stroke-linecap="round"/>
+  <line x1="26" y1="26" x2="44" y2="17" stroke="#ffd257" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="14" cy="50" r="4" fill="#ffd257"/>
+  <circle cx="26" cy="38" r="4" fill="#ffd257"/>
+  <circle cx="26" cy="26" r="4" fill="#ffd257"/>
+  <circle cx="44" cy="17" r="7" fill="#e8503a"/>
+  <circle cx="44" cy="17" r="3" fill="#ffffff"/>
+  <rect x="36" y="45" width="6" height="6" rx="0" fill="#ffffff"/>
+  <rect x="42" y="51" width="6" height="6" rx="0" fill="#ffffff"/>
+  <rect x="48" y="45" width="6" height="6" rx="0" fill="#ffffff"/>
+  <rect x="42" y="45" width="6" height="6" rx="0" fill="#222222"/>
+  <rect x="36" y="51" width="6" height="6" rx="0" fill="#222222"/>
+  <rect x="48" y="51" width="6" height="6" rx="0" fill="#222222"/>
+</svg>
