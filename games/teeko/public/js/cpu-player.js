@@ -22,7 +22,7 @@ export const LEVELS = {
     strong: { depth: 5, maxDepth: 8, nodeLimit: 100000, noise: 0.5 }
 };
 // やさしいが、無作為ではなく読んで指す割合
-const EASY_SENSIBLE = 0.12;
+const EASY_SENSIBLE = 0.04;
 // 旧い強さの id（保存した設定・遊びかけの対局・部屋の保存）を今の3段階に読み替える。知らない id は ふつう
 export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong', master: 'strong' } });
 

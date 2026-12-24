@@ -4,7 +4,7 @@
  * ミルができたあとの「取る駒の選択」も、1つの操作（remove）として、同じ判断で選ぶ
  *
  * 強さ（読みは engine.js。深さと局面の数で打ち切り、時間は使わない）
- * - やさしい：ほとんど合法手からの無作為（読まない）。ただしミルが作れるときは必ず作る。1割強だけ、2手読みに大きな迷いを足して指す
+ * - やさしい：ほとんど合法手からの無作為（読まない）。ミルを作れる手も見落としやすい。ごくたまに、2手読みに大きな迷いを足して指す
  * - ふつう：3手読み（置く・動かす・取るを1手として数える）。ただし見落としが多い（たいていは点を使わず、負けが決まらない手から
  *   無作為に選ぶ。そのときも、相手がすぐミルを作れる形は、たいてい残さない。ミルが作れるときと、勝ちが読めたときは読みに任せる）
  * - つよい：必ず4手、局面の上限まで深く（8手まで）
@@ -25,7 +25,9 @@ export const LEVELS = {
     strong: { depth: 4, maxDepth: 8, nodeLimit: 150000, noise: 0.5 }
 };
 // やさしいが、無作為ではなく読んで指す割合
-const EASY_SENSIBLE = 0.12;
+const EASY_SENSIBLE = 0.04;
+// やさしいが、ミルを作れる手に気づく割合。必ず作ると、でたらめに指す相手に全勝してしまう
+const EASY_NOTICE = 0.1;
 // 旧い強さの id（保存した設定・遊びかけの対局・部屋の保存）を今の3段階に読み替える。知らない id は ふつう
 export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong', master: 'strong' } });
 
@@ -60,18 +62,18 @@ const commandOf = (code, pending) => {
     return from === 24 ? { type: 'place', pt: to } : { type: 'move', from, to };
 };
 
-// 合法手からの無作為。ミルが作れる手があれば、その中から選ぶ
+// 合法手からの無作為（やさしい）。ミルが作れる手に気づいたときだけ、その中から選ぶ
 function randomCommand(view, random) {
     const pick = (list) => list[Math.floor(random() * list.length)];
     const { place, moves, remove } = view.legal;
     if (view.step === 'remove') return remove.length ? { type: 'remove', pt: pick(remove) } : null;
     if (view.step === 'place') {
         const milling = place.filter(m => m.mill);
-        const m = pick(milling.length ? milling : place);
+        const m = pick(milling.length && random() < EASY_NOTICE ? milling : place);
         return m ? { type: 'place', pt: m.pt } : null;
     }
     const milling = moves.filter(m => m.mill);
-    const m = pick(milling.length ? milling : moves);
+    const m = pick(milling.length && random() < EASY_NOTICE ? milling : moves);
     return m ? { type: 'move', from: m.from, to: m.to } : null;
 }
 

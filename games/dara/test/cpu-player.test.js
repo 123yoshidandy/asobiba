@@ -63,8 +63,8 @@ describe('3つ並びを作る・取る', () => {
     const capturePosition = () => setPosition(newGame([true, false]), { b3: 1, c3: 1, d4: 1, a1: 2, e5: 2, f3: 2, a5: 2 });
 
     // 取れる手があれば、取る（つよいは、もっとよい手を読むことがあるので、ここでは数えない）
-    it('やさしい・ふつうは、取れる手があれば取る', () => {
-        ['easy', 'normal'].forEach(level => {
+    it('ふつうは、取れる手があれば取る', () => {
+        ['normal'].forEach(level => {
             for (let ply = 1; ply <= 6; ply++) {
                 const game = capturePosition();
                 game.players[0].cpuLevel = level;
