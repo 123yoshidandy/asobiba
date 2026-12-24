@@ -191,6 +191,7 @@ export class OnlineGameController {
     constructor({ serverUrl, storageKey, game = '', cpuStepDelayMs = 0, hydrate = (view) => view }) {
         this.isOnline = true;
         this.view = null;
+        this.viewMatchId = undefined; // view がどの対戦のものか（matchId）
         this.awaitingResponse = false; // 操作を送ってから返事が届くまで（二重に送らない）
         this.hydrate = hydrate;
         this.listeners = new Map();
@@ -200,6 +201,7 @@ export class OnlineGameController {
         this.net.on('state', (message) => {
             this.settle();
             this.view = this.hydrate(this.history.apply(message));
+            this.viewMatchId = message.matchId;
             this.emit('update');
         });
         this.net.on('staleState', (message) => this.history.backfill(message));
@@ -643,6 +645,9 @@ export class NetplayLobby {
         const controller = this.controller;
         const lobby = controller?.lobby;
         if (!controller?.view || !lobby || lobby.status === 'lobby' || this.mode === 'closed') return;
+        // 再戦では、始まった知らせ（lobby）が新しい盤のビューより先に届く。手元のビューが前の対戦のものなら、新しいビューを待つ
+        // （前の対戦の終局のビューで onStart を呼ぶと、結果の窓が出たまま次の対戦に入る。#390）
+        if (controller.viewMatchId !== undefined && controller.viewMatchId !== lobby.matchId) return;
         if (this.matchId !== lobby.matchId) {
             this.matchId = lobby.matchId;
             this.mode = 'playing';
