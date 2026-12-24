@@ -13,7 +13,7 @@ globalThis.localStorage = {
 describe('記録', () => {
     beforeEach(() => store.clear());
 
-    it('勝ったときの玉の数の少ない順に10回分を残し、回数・勝ち数を数え、形ごとの最少の更新を知らせる', () => {
+    it('勝ったときの玉の数の少ない順に、形ごとに10回分を残し、回数・勝ち数を数え、形ごとの最少の更新を知らせる', () => {
         expect(addRecord({ balls: 40, mode: 'line', won: true }).best).toBe(true);
         expect(addRecord({ balls: 50, mode: 'line', won: true })).toMatchObject({ best: false, rank: 2 });
         expect(addRecord({ balls: 30, mode: 'line', won: true })).toMatchObject({ best: true, rank: 1 });
@@ -23,9 +23,18 @@ describe('記録', () => {
         const records = loadRecords();
         expect(records.plays).toBe(15);
         expect(records.wins).toBe(14);
-        expect(records.top).toHaveLength(10);
+        expect(records.top).toHaveLength(11);
         expect(bestOf(records)).toBe(30);
-        expect(bestOf(records, 'corners')).toBe(null);
+        expect(bestOf(records, 'corners')).toBe(60);
+    });
+
+    it('玉の数が多い形の勝ちも残り、前の版の保存は引き継ぐ', () => {
+        const old = Array.from({ length: 10 }, (_, i) => ({ balls: 30 + i, mode: 'line' }));
+        store.set('bingo.records', JSON.stringify({ plays: 10, wins: 10, top: old }));
+        expect(loadRecords().top).toEqual(old);
+        expect(addRecord({ balls: 70, mode: 'full', won: true })).toMatchObject({ best: true, rank: 1 });
+        expect(addRecord({ balls: 72, mode: 'full', won: true })).toMatchObject({ best: false, rank: 2 });
+        expect(loadRecords().top).toHaveLength(12);
     });
 
     it('壊れた記録は空として読む', () => {
