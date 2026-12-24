@@ -2,6 +2,7 @@
   "version": "0.1.0",
   "dir": "public/js",
   "files": {
+    "public/js/animator.js": "1ad7410b4a1d4e1e8e82a1549cf49aa51b736c84ed813d90498d70f9ad5aeb18",
     "public/js/more-settings.js": "a85c92b3a34192f5513d623ddd1f15cfb0c592df15f36fd4d592ba1efd48175d"
   }
 }
