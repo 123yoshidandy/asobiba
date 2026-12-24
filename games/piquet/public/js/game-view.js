@@ -17,6 +17,7 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         exchange: mine ? game.exchangeRange(seat) : null,
         winners: [...game.winners],
         lastDeal: game.lastDeal ? structuredClone(game.lastDeal) : null,
+        dealResults: structuredClone(game.dealResults),
         logs: game.logs.slice(Math.max(0, since - (game.logDropped || 0))),
         logCount: (game.logDropped || 0) + game.logs.length,
         events: events ? game.events.map(event => hideEvent(event, seat)) : []

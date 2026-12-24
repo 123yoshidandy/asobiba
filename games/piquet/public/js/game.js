@@ -187,6 +187,7 @@ export default class Game {
         this.dealStart = [0, 0];     // このディールが始まったときの点
         this.dealResult = null;      // 今のディールの結果（終わるまで null。次のディールが始まると消える）
         this.lastDeal = null;        // 最後に終わったディールの結果
+        this.dealResults = [];       // 終わったディールの結果（最初から）
         this.winners = [];
         this.commands = [];
         this.logs = [];
@@ -363,6 +364,7 @@ export default class Game {
             round: this.round, lastWinner, tricks, majority: gain, declared, play: total.map((t, seat) => t - gain[seat] - declared[seat]),
             total, scores: [...this.scores]
         };
+        this.dealResults.push(this.dealResult);
         this.emit({ type: 'dealEnd', ...structuredClone(this.dealResult) });
         this.log(`第${this.round}ディールの終わり：${this.players.map((p, i) => `${p.name} ${tricks[i]}トリック${gain[i] ? ` +${gain[i]}` : ''}`).join('、')}`);
         const [a, b] = this.scores;
@@ -470,6 +472,7 @@ export default class Game {
         game.history = state.history.map(h => ({ cards: h.cards.map(t => ({ ...t })), winner: h.winner }));
         game.turn = state.turn;
         game.dealResult = null;
+        game.dealResults = [];
         game.winners = [];
         game.commands = [];
         game.logs = [];

@@ -25,6 +25,10 @@ const CPU_NAME = 'CPU1';
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 600, exchange: 800, play: 420, trick: 750, sweep: 520 };
 
+const ACTION_GUARD_MS = 450; // 操作の欄が入れ替わった直後は、指・マウスの click を受けない（押し間違いで決まらないように）
+const SUIT_MARKS = { C: '♣', D: '♦', S: '♠', H: '♥' };
+const cardText = (card) => `${SUIT_MARKS[suitOf(card)]}\uFE0E${card[0] === 'T' ? '10' : card[0]}`;
+
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
@@ -54,6 +58,8 @@ export default class UI {
         this.picked = null;     // 出すために選んだ札 { card }
         this.selected = new Set(); // 交換で捨てるために選んだ札
         this.hint = null;
+        this.actionKey = null;    // 操作の欄を出した場面
+        this.actionGuardUntil = 0;
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
             title: 'ピケ',
@@ -123,6 +129,7 @@ export default class UI {
         this.hint = null;
         this.picked = null;
         this.selected = new Set();
+        this.actionKey = null;
         this.queue = [];
         this.paused = false;
         this.view = this.controller.getView();
@@ -153,7 +160,7 @@ export default class UI {
         this.controller = null;
         clearTimeout(this.timer);
         this.timer = null;
-        ['#round-result', '#result', '#declare-result'].forEach(id => { if ($(id).open) $(id).close(); });
+        ['#round-result', '#result', '#declare-result', '#log'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
     // ---- 固定の部品 ----
@@ -224,6 +231,10 @@ export default class UI {
         });
 
         $('#hint').addEventListener('click', () => this.showHint());
+        $('#open-log').addEventListener('click', () => {
+            this.renderLog();
+            $('#log').showModal();
+        });
         $('#hand').addEventListener('click', (event) => {
             const card = event.target.closest('.card[data-card]');
             if (card) this.pickCard(card.dataset.card);
@@ -231,6 +242,8 @@ export default class UI {
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
             if (!button || button.disabled) return;
+            // キーボードの click（detail が 0）は待たせない
+            if (event.detail > 0 && performance.now() < this.actionGuardUntil) return;
             this.act(button.dataset.act);
         });
 
@@ -562,6 +575,7 @@ export default class UI {
         this.renderMe();
         this.renderHand();
         this.renderActions();
+        if ($('#log').open) this.renderLog();
     }
 
     renderTop() {
@@ -580,7 +594,9 @@ export default class UI {
 
     // 席の2行目：取ったトリック
     seatSub(p) {
-        return `<span class="tricks" title="取ったトリック">トリック <b>${p.tricks}</b></span>`;
+        const exchanged = this.display.exchanged?.[p.id];
+        const swapped = exchanged === null || exchanged === undefined ? '' : `<span class="tricks" title="このディールで交換した枚数">交換 <b>${exchanged}</b>枚</span>`;
+        return `<span class="tricks" title="取ったトリック">トリック <b>${p.tricks}</b></span>${swapped}`;
     }
 
     seatHead(p, status = '') {
@@ -603,9 +619,10 @@ export default class UI {
         el.className = `seat seat-top ${active ? 'active' : ''}`;
         el.dataset.seat = p.id;
         const backs = Array.from({ length: p.count }, () => '<i class="mini-back"></i>').join('');
-        const known = d.known[p.id].map(card => cardHtml(card, { cls: 'melded' })).join('');
+        const shown = d.known[p.id];
+        const known = shown.map(card => cardHtml(card, { cls: 'melded' })).join('');
         el.innerHTML = `<div class="s-row"><div class="s-main"><div class="s-head">${this.seatHead(p, status)}</div><div class="s-sub">${this.seatSub(p)}</div></div><div class="opp-hand" aria-label="相手の手札 ${p.count}枚">${backs}</div></div>
-            <div class="s-table" aria-label="宣言で相手が見せた札">${known || `<span class="muted">${d.declaration ? '見せた札なし' : '宣言のあと、勝った種類の札が見えます'}</span>`}</div>`;
+            <div class="s-table" style="--n:${Math.max(2, shown.length)}" aria-label="宣言で相手が見せた札">${known || `<span class="muted">${d.declaration ? '見せた札なし' : '宣言のあと、勝った種類の札が見えます'}</span>`}</div>`;
     }
 
     // 卓：山札、出されたトリック
@@ -686,6 +703,13 @@ export default class UI {
         if (!view || !d) return;
         const row = (label, buttons = '') => `<div class="act-label"><span class="act-text">${label}</span></div><div class="act-buttons">${buttons}</div>`;
         let html = '';
+        if (this.canAct()) {
+            const key = `${view.phase}:${view.round}:${view.history.length}`;
+            if (this.actionKey !== key) {
+                this.actionKey = key;
+                this.actionGuardUntil = performance.now() + ACTION_GUARD_MS;
+            }
+        }
         if (this.canAct() && view.phase === 'exchange') {
             const { min, max } = view.exchange;
             const n = [...this.selected].filter(c => view.hand.includes(c)).length;
@@ -765,7 +789,22 @@ export default class UI {
         $('#result-list').innerHTML = order.map(seat => `<li class="${seat === winners[0] ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
             <span class="r-name">${escapeHtml(this.nameOf(seat))}</span>
             <b class="r-score">${scores[seat]}</b></li>`).join('');
+        // ディールごとの点（古いビューにはないので、そのときは出さない）
+        const deals = this.view.dealResults ?? [];
+        $('#result-deals').innerHTML = deals.length === 0 ? '' : `<table class="deal-table"><tr><th>ディール</th><th>あなた</th><th>${escapeHtml(this.view.players[1 - you].name)}</th></tr>${deals.map(r => `<tr><td>${r.round}</td><td>+${r.total[you]}</td><td>+${r.total[1 - you]}</td></tr>`).join('')}</table>`;
         $('#result').showModal();
+    }
+
+    // 記録の窓：自分が捨てた札（本人だけ）・出し終えたトリック・できごと
+    renderLog() {
+        const view = this.view;
+        if (!view) return;
+        const history = this.display?.history ?? view.history ?? [];
+        const discards = view.discards ?? [];
+        const tricks = history.map(h => `<li>${h.cards.map(t => `${escapeHtml(this.nameOf(t.seat))} ${cardText(t.card)}`).join('、')} → ${escapeHtml(this.nameOf(h.winner))}</li>`).join('');
+        $('#log-body').innerHTML = `${discards.length > 0 ? `<h3>捨てた札（自分だけに見えます）</h3><p>${discards.map(cardText).join(' ')}</p>` : ''}
+            <h3>出し終えたトリック</h3>${tricks ? `<ol class="log-list">${tricks}</ol>` : '<p class="muted">まだありません</p>'}
+            <h3>できごと</h3><ul class="log-list">${(view.logs ?? []).slice().reverse().map(text => `<li>${escapeHtml(text)}</li>`).join('')}</ul>`;
     }
 
     toast(message) {

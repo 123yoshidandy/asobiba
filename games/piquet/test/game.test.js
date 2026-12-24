@@ -283,3 +283,22 @@ describe('操作の検証と記録', () => {
         expect(HAND_SIZE).toBe(12);
     });
 });
+
+describe('ディールごとの結果', () => {
+    it('終わったディールの結果を順に残し、ビューに載せる。相手の捨てた札は載せない', () => {
+        const game = makeGame(3, { deals: 4 });
+        const step = () => {
+            const seat = game.turn;
+            const command = game.phase === 'exchange'
+                ? { type: 'exchange', cards: game.players[seat].hand.slice(0, game.exchangeRange(seat).min) }
+                : { type: 'play', card: game.legalFor(seat)[0] };
+            expect(game.applyCommand(seat, command)).toBe(true);
+        };
+        while (game.round < 3) step();
+        const view = createGameView(game, 1);
+        expect(view.dealResults.map(r => r.round)).toEqual([1, 2]);
+        expect(view.dealResults.at(-1)).toEqual(game.lastDeal);
+        expect(view.discards).toEqual(game.players[1].discards);
+        expect(createGameView(game, null).discards).toEqual([]);
+    });
+});

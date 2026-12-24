@@ -164,7 +164,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     touch-action: none;
 }
 
-.topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; height: 36px; }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 4px; flex: none; height: 36px; }
 .round-info { display: block; min-width: 0; padding: 4px 10px; overflow: hidden; border-radius: 10px; background: var(--panel); font-size: 13px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
 .round-info .dir { margin-left: 8px; }
 .round-info .dir { color: var(--muted); font-size: 12px; font-weight: 500; }
@@ -457,3 +457,21 @@ dialog h2:focus-visible { outline: none; }
 /* 結果の窓の3つのボタンは、狭い画面でも1段に収める */
 #result .buttons { gap: 8px; }
 #result .buttons .btn { flex: 1 1 0; min-width: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+
+/* 宣言で見せた札が多いときは、少し重ねて1段に収める */
+.s-table .card { flex: none; }
+.s-table .card + .card { margin-left: min(0px, calc((100% - 29px) / (var(--n, 2) - 1) - 32px)); }
+
+/* 記録 */
+.log-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; font-size: 13px; line-height: 1.6; }
+.log-body p { margin: 2px 0; }
+.log-list { margin: 0; padding: 0 0 0 1.8em; }
+ul.log-list { padding-left: 0; list-style: none; }
+.log-list li { padding: 2px 6px; border-bottom: 1px solid rgba(255, 255, 255, .07); }
+
+/* ディールごとの点 */
+.result-deals { min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.deal-table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: right; }
+.deal-table th, .deal-table td { padding: 2px 10px; border-bottom: 1px solid var(--panel-line); }
+.deal-table th:first-child, .deal-table td:first-child { text-align: left; }
+.deal-table th { color: var(--muted); font-weight: 500; }
