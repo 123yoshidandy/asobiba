@@ -44,3 +44,11 @@ test('終わりまで進む対局は成功。止まる・例外・保存のず�
     assert.match(run(sample({ restore: () => ({ n: -1 }) })).reason, /保存から戻す/);
     assert.equal(run(sample({ cpu: undefined })).status, 'skip');
 });
+
+test('時計で進むゲームは、期限まで時刻を進める。期限のないゲームと、期限が進まないゲームは失敗にする', () => {
+    const idle = { needsStep: () => false, step: () => false };
+    const run = (extra) => playOnce(sample({ cpu: idle, ...extra }), { seed: 1, seconds: 5 });
+    assert.equal(run({}).status, 'fail');
+    assert.equal(run({ deadline: () => 2_000_000, onDeadline: (ctx) => { ctx.game.n = ctx.now() >= 2_000_000 ? 5 : 0; } }).status, 'ok');
+    assert.equal(run({ deadline: () => 2_000_000, onDeadline: () => {} }).status, 'fail');
+});
