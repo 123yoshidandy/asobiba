@@ -10,7 +10,7 @@
  */
 
 import Game, { KIND_NAMES, COLOR_NAMES, PLAYERS } from './game.js';
-import { createGameView } from './game-view.js';
+import { createGameView, drawNotice } from './game-view.js';
 import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
 import { KINDS, articulationPoints, neighbors, slides } from './rules.js';
 import { normalizeLevel } from './cpu-player.js';
@@ -645,6 +645,9 @@ class UI {
         else if (view.current === view.seat) text = `あなたの番<small>（${COLOR_NAMES[this.myColor()]}・${view.players[view.seat].turns + 1}手目）</small>`;
         else text = `${escapeHtml(view.players[view.current].name)}が考えています`;
         $('#turn-info').innerHTML = text;
+        const notice = drawNotice(view);
+        $('#draw-notice').textContent = notice;
+        $('#draw-notice').hidden = !notice;
     }
 
     // 手持ちの欄。mine なら押せる（置けない駒は鍵）

@@ -4,7 +4,7 @@
  * seat が null なら観戦者
  */
 
-import { queenSurround } from './rules.js';
+import { queenSurround, positionKey } from './rules.js';
 
 export function createGameView(game, seat, { since = 0 } = {}) {
     const s = game.state;
@@ -21,6 +21,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
             surround: queenSurround(s.board, p.color)
         })),
         board: Object.fromEntries(Object.entries(s.board).map(([k, stack]) => [k, stack.map(p => ({ ...p }))])),
+        // 今の局面が出た回数（引き分けの予告に使う）
+        repeat: s.history[positionKey(s)] ?? 0,
         lastMoved: s.lastMoved,
         frozen: s.frozen,
         options: { ...game.options },
@@ -33,4 +35,9 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         eventSeq: game.eventSeq,
         lastError: game.lastError
     };
+}
+
+// 引き分けが近いことの知らせ（なければ空。repeat のないビューでは出さない）
+export function drawNotice(view) {
+    return !view.over && view.repeat >= 2 ? '同じ局面が2回目（もう1回で引き分け）' : '';
 }
