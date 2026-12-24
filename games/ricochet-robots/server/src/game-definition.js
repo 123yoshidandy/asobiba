@@ -36,6 +36,7 @@ export default {
     minPlayers: 2,
     maxPlayers: 4,
     allowCpu: true,
+    maxSpectators: 8,
     rematch: 'host',
     roomTtlSeconds: 24 * 60 * 60,
     maxCpuSteps: 400,
@@ -71,6 +72,8 @@ export default {
     restore: (saved) => Game.replay(saved.players, saved.options, saved.commands),
 
     view: (game, seat) => createGameView(game, seat),
+    // 観戦者のビュー。盤・宣言・実演は全員に見える。目標をめくる順とシードは、プレイヤーと同じく入れない
+    spectatorView: (game) => createGameView(game, null),
 
     actions: {
         command(ctx) {
