@@ -32,7 +32,8 @@ describe('紙の傷み', () => {
             touch(state, 10, 10, true);
             touch(state, to, to, true);
             steps(state, 30);
-            return state.damage;
+            // 破れて替えた紙の分も数える
+            return (rules.POIS - state.pois) * 1000 + state.damage;
         };
         expect(damage(90)).toBeGreaterThan(damage(14));
     });
