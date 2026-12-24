@@ -1,0 +1,37 @@
+{
+  "name": "clock-solitaire",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs",
+    "sw": "node ../../packages/puzzle-kit/tools/precache.mjs ."
+  },
+  "portal": {
+    "playingCards": true,
+    "original": "Clock Solitaire",
+    "aliases": [
+      "とけいそりてぃあ",
+      "クロックソリティア",
+      "時計",
+      "ソリティア",
+      "トランプ"
+    ],
+    "genres": [
+      "パズル"
+    ],
+    "players": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "minutes": 5,
+    "weight": 1
+  },
+  "dependencies": {
+    "netplay-kit": "*",
+    "puzzle-kit": "*"
+  }
+}
