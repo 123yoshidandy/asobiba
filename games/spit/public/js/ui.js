@@ -466,6 +466,8 @@ export default class UI {
 
     // 山札をめくる：それぞれの山札から、場の山へ
     stepFlip(event) {
+        // 場の札が急に替わらないように、理由を知らせる（直前の「パス」の知らせと入れ替わる）
+        this.toast('2人とも出せないので、山札をめくります');
         const froms = event.cards.map((card, pile) => (card ? rectOf(this.zoneEl(pile).querySelector('.mini-back')) : null));
         this.display = this.withState(event);
         this.render();
