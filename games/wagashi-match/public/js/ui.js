@@ -88,6 +88,7 @@ export default class UI {
         this.shownScore = null; // 動きを見せている間の、見せている得点
         this.timerSince = null;
         this.timerArmed = false; // 時間制限：最初の1手を打ったあと
+        this.covered = false; // 窓（メニュー・遊び方）が盤をおおっている
         this.hinted = [];
         this.drag = null;
         this.armed = null; // 2回押しの確かめを待っているボタン
@@ -343,6 +344,7 @@ export default class UI {
         this.selected = null;
         this.shownScore = null;
         this.timerArmed = false;
+        this.covered = false; // 始める前に窓は閉じてある（閉じた知らせが届く前でも、時間を動かせるようにする）
         this.clearHint();
         this.measure();
         this.paint(game.tiles, game.specials);
@@ -370,13 +372,22 @@ export default class UI {
 
     startTimer() {
         this.timerArmed = true;
-        if (this.timerSince === null && this.session && !this.session.done && !document.hidden) this.timerSince = performance.now();
+        if (this.timerSince === null && this.session && !this.session.done && !this.covered && !document.hidden) this.timerSince = performance.now();
     }
 
     stopTimer() {
         if (this.timerSince === null) return;
         if (this.session) this.session.elapsed = this.elapsedNow();
         this.timerSince = null;
+    }
+
+    // メニュー・遊び方を開いている間は時間を止め、閉じたら続きから（オンラインは全員が同時に進むので止めない）
+    setCovered(open) {
+        const covered = open && !this.isOnline;
+        if (covered === this.covered) return;
+        this.covered = covered;
+        if (covered) this.stopTimer();
+        else if (!this.els.game.hidden && this.timerArmed && this.game && !this.game.over) this.startTimer();
     }
 
     // 時間制限の残り（ミリ秒。時間制限でなければ null）
@@ -757,6 +768,7 @@ export default class UI {
         this.els.log.innerHTML = lines.slice(-100).map(line => `<li>${line}</li>`).join('');
         this.els.restart.disabled = !this.game;
         this.els.finishNow.hidden = !(this.game && this.game.mode === 'relax' && !this.game.over);
+        this.setCovered(true);
         this.els.menuDialog.showModal();
         this.els.log.scrollTop = this.els.log.scrollHeight;
     }
@@ -817,7 +829,13 @@ export default class UI {
         els.daily.addEventListener('click', () => this.startDaily());
         $('home').addEventListener('click', () => (this.isOnline && this.onlineLeave ? this.onlineLeave() : this.showTitle()));
         $('open-help-title').addEventListener('click', () => els.help.showModal());
-        $('open-help-game').addEventListener('click', () => els.help.showModal());
+        $('open-help-game').addEventListener('click', () => {
+            this.setCovered(true);
+            els.help.showModal();
+        });
+        for (const dialog of [els.menuDialog, els.help]) {
+            dialog.addEventListener('close', () => this.setCovered(els.menuDialog.open || els.help.open));
+        }
         document.querySelectorAll('dialog .close').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
         // 外側（背景）を押したら閉じる
         document.querySelectorAll('dialog').forEach(dialog => dialog.addEventListener('click', event => {
