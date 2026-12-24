@@ -114,7 +114,7 @@ export default class UI extends Shell {
 
     render() {
         const ctx = this.state && boardContext(this.canvas, rules.W);
-        if (ctx) drawField(ctx, this.state, { effects: this.effects, blink: !this.reduceMotion.matches });
+        if (ctx) drawField(ctx, this.state, { effects: this.effects, blink: !this.reduceMotion.matches, hint: this.state.frame < rules.FPS * 6 });
     }
 
     updateHud() {
@@ -128,7 +128,7 @@ export default class UI extends Shell {
         return {
             title: state.cleared ? '全部の隊列を撃退！' : state.invaded ? '隊列に攻め込まれました' : '砲台がこわれました',
             main: `${state.score} 点`,
-            rows: [['届いた隊', `${state.wave} / ${rules.RULES[state.level].waves}`], ['残りの命', `${state.lives}`]]
+            rows: [['届いた隊', `${state.wave} / ${rules.RULES[state.level].waves}`], ['残りの命', state.cleared ? `${state.lives}（+${state.lives * rules.LIFE_BONUS}点）` : `${state.lives}`]]
         };
     }
 

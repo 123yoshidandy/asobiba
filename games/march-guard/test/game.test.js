@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest';
-import { LEVELS, createGame, step, applyCommand, replay, restore, paceOf } from '../public/js/game.js';
+import { LEVELS, LIFE_BONUS, createGame, step, applyCommand, replay, restore, paceOf } from '../public/js/game.js';
 
 // いちばん下の敵の下へ動いて撃ちつづける打ち手
 function play(level, seed, frames = 60 * 600) {
@@ -36,4 +36,12 @@ test('おかしな操作は断り、途中の保存を読み直せる', () => {
     for (let i = 0; i < 100; i++) step(state);
     expect(restore(JSON.parse(JSON.stringify(state)))).toEqual(state);
     expect(restore({ version: 1, phase: 'play', level: 'easy' })).toBeNull();
+});
+
+test('全部の隊列を倒すと、残りの命が点になる', () => {
+    const state = createGame({ level: 'normal', seed: 1 });
+    Object.assign(state, { wave: 3, enemies: [], score: 100 });
+    step(state);
+    expect(state.cleared).toBe(true);
+    expect(state.score).toBe(100 + state.lives * LIFE_BONUS);
 });
