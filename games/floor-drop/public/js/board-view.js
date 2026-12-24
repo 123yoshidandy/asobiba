@@ -3,6 +3,7 @@
  * 白の駒は丸、黒の駒は四角（色だけに頼らない）。落ちた床は穴にして×を書く
  */
 
+import { pic } from './help-pictures.js';
 import { around, ptName, COLOR_NAME, createState, applyTo } from './rules.js';
 
 export const TITLE = '床落とし';
@@ -69,6 +70,7 @@ export function commandText(view, command) {
 // 遊び方とタイトルの小さな盤
 const sample = () => [[27, 22, 12], [2, 7, 17], [22, 16, 11], [7, 8, 21]]
     .reduce((s, [, to, pt]) => applyTo(applyTo(s, { type: 'move', to }), { type: 'drop', pt }), createState('short'));
+export const miniBoard = (state, marks = {}) => `<span class="mini" aria-hidden="true" style="--w:${state.w};--h:${state.h}">${cellsHtml(state, { marks })}</span>`;
 const mini = (state, cls = '') => `<span class="mini ${cls}" aria-hidden="true" style="--w:${state.w};--h:${state.h}">${cellsHtml(state)}</span>`;
 
 export const titleArt = () => mini(sample(), 'big');
@@ -82,6 +84,7 @@ export function helpHtml() {
         <p>番が来たら、まず自分の駒を、となりの空いた床へ1歩動かします（たて・よこ・ななめ）。</p>
         <h3 data-tab="落とす">1マス落とす</h3>
         <p>続けて、駒のない床を1マス落とします。盤のどこでもよく、いまいた床も落とせます。落ちた床（×の穴）には、もう入れません。</p>
+        ${pic('turn')}
         <h3 data-tab="こつ">こつ</h3>
         <p>自分は広いほうへ、相手の周りは狭くなるように落とします。端や角に追いこむと有利です。</p>`;
 }

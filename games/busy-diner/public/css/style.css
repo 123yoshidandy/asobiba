@@ -166,3 +166,16 @@ dialog h2:focus-visible { outline: none; }
     .seats { flex: 1 1 55%; height: 100%; max-height: none; }
     .tray-row, .dishes { width: 40%; }
 }
+
+/* 遊び方の図（help-pictures.js） */
+.pic { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 8px; margin: 6px 0 10px; padding: 8px; border: 1px solid var(--panel-line); border-radius: 12px; background: rgba(0, 0, 0, .22); }
+.pic-panel { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; max-width: 100%; }
+.pic-cap { flex: 1 1 100%; font-size: 13px; line-height: 1.7; }
+.pic-face { display: block; width: 48px; height: 48px; }
+.pic-face svg, .pic-items svg { width: 100%; height: 100%; }
+.pic-items { display: flex; justify-content: center; gap: 4px; }
+.pic-item { display: flex; flex-direction: column; align-items: center; min-width: 58px; padding: 3px 4px; border-radius: 8px; color: #2a1c10; background: #f6f1e4; font-size: 12px; font-weight: 800; }
+.pic-items .pic-item svg { width: 34px; height: 34px; }
+.pic-items.pic-tray { padding: 3px; border: 2px solid #c98a3d; border-radius: 10px; }
+.pic-arrow { flex: 1 1 100%; text-align: center; font-size: 13px; font-weight: 800; }
+.pic-score { display: flex; flex-direction: column; align-items: center; min-width: 112px; font-size: 13px; }

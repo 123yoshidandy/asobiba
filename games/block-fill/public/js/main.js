@@ -12,6 +12,7 @@ import { guardStart } from './safe-storage.js';
 import { createSeed } from './random.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 import { music } from './music.js';
+import { renderHelpPictures } from './help-pictures.js';
 
 const $ = (id) => document.getElementById(id);
 const RESULT_DELAY_MS = 900;
@@ -286,6 +287,7 @@ $('result-home').addEventListener('click', showTitle);
 for (const id of ['open-help-title', 'open-help-game']) $(id).addEventListener('click', () => openDialog($('help')));
 $('help').addEventListener('click', (e) => { if (e.target.closest('.close')) $('help').close(); });
 
+renderHelpPictures(document.getElementById('help'));
 showTitle();
 
 // 確かめるときに、ページの外から状態を見られるようにする

@@ -3,6 +3,7 @@
  * 白は明るい色、黒は暗い色。黒の印と輪には、まん中に白い十字を付ける（色の濃さだけに頼らない）
  */
 
+import { pic } from './help-pictures.js';
 import { PLACE, NEXT, ptName, COLOR_NAME, rowsOf, createState, applyTo, poolLeft } from './rules.js';
 
 export const TITLE = 'わならべ';
@@ -127,6 +128,7 @@ const stateWith = (values) => {
     Object.entries(values).forEach(([pt, v]) => { state.pts[pt] = v; });
     return state;
 };
+export const miniBoard = (state, marks = {}) => `<span class="mini" aria-hidden="true">${LINES_SVG}${pointsHtml(state, { marks })}</span>`;
 const mini = (state, cls = '') => `<span class="mini ${cls}" aria-hidden="true">${LINES_SVG}${pointsHtml(state)}</span>`;
 
 export const titleArt = () => mini(SAMPLE, 'big');
@@ -140,6 +142,7 @@ export function helpHtml() {
         <p>はじめに、交互に、空いている点へ輪を1つずつ置きます（5つずつ）。</p>
         <h3 data-tab="動かす">動かして裏返す</h3>
         <p>自分の輪を1つ選ぶと、その中に自分の色の印が残り、輪は<b>直線</b>に進みます。空いた点はいくつでも通れます。印の列は飛び越えられますが、<b>飛び越えたら、すぐ次の空いた点で止まります</b>。輪は飛び越えられません。飛び越えた印は、裏返ります。</p>
+        ${pic('flip')}
         ${mini(stateWith({ 38: 3, 39: 4, 40: 4, 41: 3, 42: 1 }))}
         <h3 data-tab="5つ">5つ並んだら</h3>
         <p>取る5つを決めてから、取り除く自分の輪を押します。6つ以上並んだときや、列が重なるときは、印を押して取る5つを選びます。取ったあとも5つ並びが残っていれば、続けて取ります。</p>

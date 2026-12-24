@@ -3,6 +3,7 @@
  * 白の塔は丸、黒の塔は八角形（色だけに頼らない）。赤い芯は ◆。塔の数字は高さ
  */
 
+import { pic } from './help-pictures.js';
 import { boardOf, ptName, COLOR_NAME, CORE, createState } from './rules.js';
 
 export const TITLE = 'つながりの塔';
@@ -99,6 +100,7 @@ export const hintPick = (view, command) => ({ from: command.from });
 export const commandText = (view, command) => `${ptName(view.state, command.from)}の塔を${ptName(view.state, command.to)}へ`;
 
 // 遊び方とタイトルの小さな盤
+export const miniBoard = (state, marks = {}) => `<span class="mini" aria-hidden="true" style="--ratio:${ratio(state).toFixed(4)}">${boardHtml(state, { marks })}</span>`;
 const mini = (state, cls = '') => `<span class="mini ${cls}" aria-hidden="true" style="--ratio:${ratio(state).toFixed(4)}">${boardHtml(state)}</span>`;
 
 export const titleArt = () => mini(createState('small', 7), 'big');
@@ -110,9 +112,11 @@ export function helpHtml() {
         ${mini(createState('small', 7))}
         <h3 data-tab="動かす">高さの分だけ進む</h3>
         <p>自分の塔を、<b>高さと同じ数</b>だけ一直線に動かして、別の塔の上に載せます。途中の空いた置き場はまたげます。空いた置き場には止まれません。高い塔ほど遠くへ動きます。</p>
+        ${pic('move')}
         <p>6方向をすべて囲まれた塔は、動かせません。赤い芯だけの塔も動かせませんが、上に載せたり、芯を含む塔を動かしたりはできます。</p>
         <h3 data-tab="消える">つながりを切る</h3>
         <p>動かしたあと、<b>赤い芯（◆）のある塔とつながっていない</b>塔は、盤から消えます。相手の塔を切り離すのがこつです。</p>
+        ${pic('cut')}
         <h3 data-tab="終わり">終わり</h3>
         <p>動かせない人は番を飛ばします。2人とも動かせなくなったら、自分の塔の駒の数を比べます。同じなら引き分けです。</p>
         <p>はじめの並びは、まん中を挟んで点対称に、対局ごとに変わります。</p>`;

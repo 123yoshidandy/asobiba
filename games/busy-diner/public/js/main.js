@@ -4,9 +4,11 @@
 
 import UI from './ui.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
+import { renderHelpPictures } from './help-pictures.js';
 
 preventZoom();
 
+renderHelpPictures(document.getElementById('help'));
 const ui = new UI();
 ui.showTitle();
 
