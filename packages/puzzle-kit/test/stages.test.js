@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stagesProblem, stageList, inGroup, stageById, stagePlan, normalizeCleared, markCleared, firstOpen, nextStage, stageIdOf } from '../client/js/stages.js';
+import { stagesProblem, stageList, inGroup, stageById, stagePlan, normalizeCleared, markCleared, firstOpen, nextStage, stageIdOf, pressStage } from '../client/js/stages.js';
 
 const type = {
     id: 'sample',
@@ -51,5 +51,26 @@ describe('ステージ', () => {
         expect(nextStage(list, 'easy:2')).toBeNull();
         expect(nextStage(list, 'normal:1')).toBeNull();
         expect(nextStage(list, 'zzz')).toBeNull();
+    });
+});
+
+describe('面を押したときの確かめ', () => {
+    const press = (armed, id, options) => pressStage(armed, id, { hasSave: true, now: 1000, guardMs: 450, ...options });
+
+    it('解きかけがなければ、1回で始める', () => {
+        expect(press(null, 'easy:0', { hasSave: false }).armed).toBeNull();
+    });
+
+    it('解きかけがあれば、同じ面をもう一度押すと始める。別の面は、そちらが1回目', () => {
+        const first = press(null, 'easy:0').armed;
+        expect(first).toEqual({ id: 'easy:0', at: 1000 });
+        expect(press(first, 'easy:1', { now: 2000 }).armed).toEqual({ id: 'easy:1', at: 2000 });
+        expect(press(first, 'easy:0', { now: 2000 }).armed).toBeNull();
+    });
+
+    it('指の二度押しは数えず、キーボードは待たせない', () => {
+        const first = press(null, 'easy:0').armed;
+        expect(press(first, 'easy:0', { now: 1100, pointer: true }).armed).toBe(first);
+        expect(press(first, 'easy:0', { now: 1100 }).armed).toBeNull();
     });
 });
