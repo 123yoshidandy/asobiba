@@ -232,6 +232,36 @@ describe('勝ち', () => {
         expect(hasWon(board, 0, 2)).toBe(false);
     });
 
+    it('blockedWin：ゴールが埋まり、ほかの駒がどれも元の陣に残っている駒なら、自分の駒1個でも勝ち', () => {
+        const board = new Int8Array(CELLS);
+        CORNERS[3].forEach((i, k) => { board[i] = k === 0 ? 1 : 2; });   // 席1の陣に、席0が1個
+        expect(hasWon(board, 0, 2)).toBe(false);                         // 設定がなければ前の判定
+        expect(hasWon(board, 0, 2, true)).toBe(true);
+        board[CORNERS[3][0]] = 2;
+        expect(hasWon(board, 0, 2, true)).toBe(false);                   // 自分の駒がない
+        board[CORNERS[3][0]] = 0;
+        expect(hasWon(board, 0, 2, true)).toBe(false);                   // 穴が空いている
+    });
+
+    it('blockedWin：自分の陣に自分の駒が残っていれば、まだ勝ちではない', () => {
+        const board = new Int8Array(CELLS);
+        CORNERS[3].forEach((i, k) => { board[i] = k === 0 ? 1 : 2; });
+        board[CORNERS[homeOf(2, 0)][0]] = 1;
+        expect(hasWon(board, 0, 2, true)).toBe(false);
+        board[CORNERS[homeOf(2, 0)][0]] = 0;
+        expect(hasWon(board, 0, 2, true)).toBe(true);
+    });
+
+    it('blockedWin：よそから来た他人の駒があれば、前の判定のまま', () => {
+        const board = new Int8Array(CELLS);
+        // 4人の席0のゴール（左下の陣）：持ち主は席2。席1の駒はよそから来た駒
+        CORNERS[goalOf(4, 0)].forEach((i, k) => { board[i] = k === 0 ? 1 : k === 1 ? 2 : 3; });
+        expect(homeOf(4, 2)).toBe(goalOf(4, 0));
+        expect(hasWon(board, 0, 4, true)).toBe(false);
+        board[CORNERS[goalOf(4, 0)][1]] = 3;
+        expect(hasWon(board, 0, 4, true)).toBe(true);
+    });
+
     it('初期配置では、どの席も勝っていない（6人でも）', () => {
         [2, 3, 4, 6].forEach(n => {
             const board = initialBoard(n);

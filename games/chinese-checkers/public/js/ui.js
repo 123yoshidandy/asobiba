@@ -1,17 +1,18 @@
 /**
  * 画面（タイトル・ゲーム・終わり・遊び方）
  * 画面はビューだけを見て描く。操作は controller.send() に送る
- * - 盤は六角の星形（board-svg.js）。自分の駒を押すと、動かせる穴（歩く先・飛んで着く先。連続ジャンプの先も）が光り、飛ぶ道すじが線で見える。光った穴を押すと、そこまで動く
+ * - 盤は六角の星形（board-svg.js）。自分の駒を押すと、動かせる穴（歩く先・飛んで着く先。連続ジャンプの先も）が光り、飛ぶ道すじが線で見える。光った穴を押すと、仮の駒と道すじが出て、同じ穴をもう一度押すと動く
  *   連続ジャンプは、途中の穴で止まってもよい（途中の穴も光る）
  * - 盤は、見ている人の陣が下になるように回して描く。ヒントは、動かす駒・道すじ・着く穴を金で示す
- * - 最後の手の道すじを点線で残す（CPU がどう動かしたかが分かる）
+ * - 最後の手の道すじを点線で残す（CPU がどう動かしたかが分かる）。自分の直前の手より後の、ほかの席の手は、席の色の薄い印で残す
  * - 自分の駒が10個ともゴールに入ったら勝ち。入った陣を金の輪で光らせる
  */
 
 import { reachFrom, CELLS, CORNERS } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
-import { symbolsSvg, pegSvg, COLOR_NAME } from './art.js';
+import { symbolsSvg, pegSvg, COLOR_NAME, PEG_COLORS } from './art.js';
+import { movesSince } from './game-view.js';
 import { boardSvg, positionOf } from './board-svg.js';
 import { pic } from './help-pictures.js';
 import { music } from './music.js';
@@ -25,6 +26,7 @@ import { cpuLevelSetting } from './cpu-levels.js';
 const SETTINGS_KEY = 'chinese-checkers.settings';
 const RESULT_DELAY_MS = 1300;
 const HOP_MS = 170;      // 駒が1回飛ぶ（歩く）動きの長さ
+const CONFIRM_GUARD_MS = 450; // 着き先を選んだ押下の二度押しで、そのまま確定しないように待つ
 const COUNTS = [2, 3, 4, 6];
 
 const $ = (selector) => document.querySelector(selector);
@@ -58,6 +60,8 @@ export default class UI {
         this.lastSeq = 0;
         this.sel = -1;           // 選んでいる駒の穴
         this.reach = new Map();  // 選んでいる駒が着ける穴 → 道すじ
+        this.pend = -1;          // 確定前の着き先（もう一度押すと動く）
+        this.guardUntil = 0;     // これより前の、指やマウスの確定は受け付けない（performance.now の時刻）
         this.anim = null;        // 動いたばかりの駒 { path, seat }
         this.resultTimer = null;
         this.resultShown = false;
@@ -165,7 +169,7 @@ export default class UI {
         const players = mode === 'two'
             ? Array.from({ length: count }, (_, i) => ({ name: `プレイヤー${i + 1}`, isCPU: false }))
             : [{ name: currentUser() || 'あなた', isCPU: false }, ...Array.from({ length: count - 1 }, (_, i) => ({ name: count === 2 ? 'CPU' : `CPU${i + 1}`, isCPU: true, cpuLevel: level }))];
-        this.startGame({ players, options: { startedAt: Date.now() } });
+        this.startGame({ players, options: { startedAt: Date.now(), blockedWin: true } });
     }
 
     stopGame() {
@@ -228,7 +232,7 @@ export default class UI {
         });
         $('#board').addEventListener('click', (event) => {
             const hole = event.target.closest('[data-sq]');
-            if (hole) this.onHole(Number(hole.dataset.sq));
+            if (hole) this.onHole(Number(hole.dataset.sq), event.detail);
         });
     }
 
@@ -242,6 +246,7 @@ export default class UI {
     clearSelection() {
         this.sel = -1;
         this.reach = new Map();
+        this.pend = -1;
     }
 
     // 駒を選ぶ：着ける穴（歩く先・飛んで着く先）を求めて光らせる
@@ -253,15 +258,30 @@ export default class UI {
             return;
         }
         this.sel = sq;
+        this.pend = -1;
         this.reach = new Map(found.map(m => [m.to, m.path]));
         music.play('select');
         this.render();
     }
 
-    onHole(sq) {
-        if (!this.myTurn()) return;
+    // detail：click の回数（キーボードは 0）
+    onHole(sq, detail = 0) {
+        if (!this.myTurn()) {
+            const v = this.view;
+            if (v && !v.over && v.you !== null) this.toast('相手の番です');
+            return;
+        }
         const mine = this.view.you + 1;
         if (this.sel >= 0 && this.reach.has(sq)) {
+            // 1回目は仮の駒と道すじを出し、同じ穴をもう一度押して動かす
+            if (this.pend !== sq) {
+                this.pend = sq;
+                this.guardUntil = performance.now() + CONFIRM_GUARD_MS;
+                music.play('select');
+                this.render();
+                return;
+            }
+            if (detail > 0 && performance.now() < this.guardUntil) return;
             const path = this.reach.get(sq);
             this.hintCmd = null;
             this.clearSelection();
@@ -328,10 +348,10 @@ export default class UI {
             <p>人数によって、使う陣が決まります。向かい合う陣が、たがいのゴールです。3人のときは、むかいの陣は空いています。</p>
             ${pic('camps')}
             <h3>勝ち</h3>
-            <p>10個の駒を、全部ゴールの陣に入れたら勝ちです。陣の穴がすべてふさがって、自分の駒がそのうち9個以上入っているときも勝ちです（相手の駒が1つ居座っても、入れなくならないように）。勝つと、入った陣が金色に光ります。</p>
+            <p>10個の駒を、全部ゴールの陣に入れたら勝ちです。陣の穴がすべてふさがって、自分の駒がそのうち9個以上入っているときも勝ちです（相手の駒が1つ居座っても、入れなくならないように）。また、陣の穴がすべてふさがって、ほかの駒がどれも<b>持ち主の元の陣に残っている駒</b>なら、自分の駒を元の陣から全部出していて、1個でもゴールに入っていれば勝ちです。勝つと、入った陣が金色に光ります。</p>
             ${pic('win')}
             <h3>操作</h3>
-            <p>自分の駒を押すと、動かせる穴が光ります。飛んで着く穴には、飛ぶ道すじの線が見えます。光った穴を押すと、そこまで動きます（連続ジャンプも1回で動きます。途中の穴で止まりたいときは、その穴を押します）。最後の手の道すじは、点線で残ります。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。盤は、自分の陣が下になるように回して表示します。</p>
+            <p>自分の駒を押すと、動かせる穴が光ります。飛んで着く穴には、飛ぶ道すじの線が見えます。光った穴を押すと仮の駒と道すじが出るので、同じ穴をもう一度押すと動きます（連続ジャンプも1回で動きます。途中の穴で止まりたいときは、その穴を押します）。最後の手の道すじは点線で、あなたの直前の手より後のほかの人の手は、色の薄い印で残ります。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。盤は、自分の陣が下になるように回して表示します。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい・ふつう・つよい の3つ。やさしいはほとんど思いつきで動かします。ふつうは、一番前へ進む手を選びます。つよいは、数手先の連続ジャンプまで読み、取り残した駒を作りません。</p>`;
     }
@@ -389,6 +409,7 @@ export default class UI {
             if (mine) text = this.hotseat(view) ? `${this.nameOf(view.current)}の番です` : (this.sel >= 0 ? '光った穴を押して動かします' : 'あなたの番です。動かす駒を押します');
             else text = p.isCPU ? `${this.nameOf(view.current)}が考えています` : `${this.nameOf(view.current)}の番です`;
         }
+        if (this.myTurn() && this.pend >= 0) text = 'もう一度押すと動きます';
         $('#status').textContent = text;
     }
 
@@ -408,7 +429,15 @@ export default class UI {
             }
         }
         const hint = this.hintCmd?.type === 'move' && this.myTurn() ? { path: this.hintCmd.path } : null;
+        const you = view.over ? null : view.you;
+        const trail = you === null || you === undefined ? [] : movesSince(view.trail ?? [], you)
+            .map(t => ({ from: t.from, to: t.to, color: PEG_COLORS[view.players[t.seat].home].main }));
+        const ghost = this.pend >= 0 && this.reach.has(this.pend)
+            ? { path: this.reach.get(this.pend), color: view.players[view.you].home }
+            : null;
         $('#board').innerHTML = boardSvg({
+            trail,
+            ghost,
             board: view.board,
             colorOf: (n) => view.players[n - 1].home,
             orient: orientCorner,
@@ -456,6 +485,8 @@ export default class UI {
         const fresh = view.events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = top || this.lastSeq;
         if (!prev || !fresh.length) return;
+        const passed = fresh.filter(e => e.type === 'pass');
+        if (passed.length) this.toast(`${passed.map(e => view.players[e.seat].name).join('・')}は動かせる駒がないので、番を飛ばします`);
         const move = [...fresh].reverse().find(e => e.type === 'move');
         // 音：自分の手は「動かす」、CPU の手のあとは自分の番（1台で交代するときは、どの手も自分の手）。終わったら勝ち負け
         const hotseat = this.hotseat(view);

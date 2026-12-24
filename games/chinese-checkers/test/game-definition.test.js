@@ -48,6 +48,10 @@ describe('オンライン対戦のゲームの定義', () => {
         expect(definition.canStart(lobby(4, 1))).toBe(null);
     });
 
+    it('新しい部屋は、居座りの勝ちの設定が入る', () => {
+        expect(create().options.blockedWin).toBe(true);
+    });
+
     it('最初に動く席は firstSeat。部屋の CPU はふつう', () => {
         const game = definition.create({ players: [{ name: 'A' }, { name: 'B', isCPU: true }, { name: 'C' }], settings: {}, firstSeat: 2 });
         expect(game.current).toBe(2);

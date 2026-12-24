@@ -115,6 +115,13 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .starboard .hint-ring { fill: rgba(255, 226, 138, .3); stroke: #ffd24a; stroke-width: .14; pointer-events: none; }
 .starboard .hint-ring.from { fill: none; stroke: #fff; stroke-dasharray: .2 .12; }
 .starboard .hint-line { fill: none; stroke: #ffd24a; stroke-width: .16; stroke-linecap: round; stroke-linejoin: round; opacity: .85; pointer-events: none; }
+/* 自分の直前の手より後の、ほかの席の手（席の色の薄い印） */
+.starboard .trail-from { opacity: .55; pointer-events: none; }
+.starboard .trail-to { fill: none; stroke-width: .1; opacity: .7; pointer-events: none; }
+/* 確定前の着き先（仮の駒と道すじ） */
+.starboard .pend-line { fill: none; stroke: #fff; stroke-width: .13; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.starboard .ghost-peg { opacity: .65; pointer-events: none; }
+.starboard .ghost-ring { fill: none; stroke: #fff; stroke-width: .12; stroke-dasharray: .2 .12; pointer-events: none; }
 .starboard .hit { fill: transparent; }
 .starboard .hit.open { cursor: pointer; }
 .board.mine .starboard .hit { cursor: pointer; }

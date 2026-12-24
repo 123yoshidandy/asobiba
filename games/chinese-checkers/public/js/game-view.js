@@ -6,6 +6,18 @@
 
 import { CORNERS } from './rules.js';
 
+// 席 seat の直前の手より後に指された、ほかの席の手（trail の並び順）。seat の手がまだなければ、trail のすべて
+export function movesSince(trail, seat) {
+    let from = 0;
+    for (let k = trail.length - 1; k >= 0; k--) {
+        if (trail[k].seat === seat) {
+            from = k + 1;
+            break;
+        }
+    }
+    return trail.slice(from);
+}
+
 export function createGameView(game, seat, { since = 0, orient } = {}) {
     const over = game.isOver();
     const myTurn = !over && seat !== null && seat !== undefined && game.current === seat;
