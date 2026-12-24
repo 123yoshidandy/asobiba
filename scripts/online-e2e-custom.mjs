@@ -91,6 +91,7 @@ export const GAMES = {
     'panel-de-pon': {
         ready: 'window.__app && window.__app.scene === "title"',
         open: '[data-mode=online]', name: '.online-name', create: '[data-action=create]', rooms: '.online-room', lobby: '#online-screen[data-view=room]', start: '#online-screen [data-action=start]',
+        hiddenInLobby: ['canvas.field', '#home'],
         playing: `window.__app.scene === 'versus'`,
         // B が盤の外を長押しして、いちばん上まで積み上げる（前面のページだけが動く）
         async finish(a, b) {
@@ -164,6 +165,7 @@ export async function runCustomE2E({ game, shotDir }) {
         await click(b, ui.rooms);
         await b.waitFor(visible(ui.lobby));
         check.ok('B: 一覧から入り、2人になる', room().players.length === 2);
+        if (ui.hiddenInLobby) check.ok('A: 部屋の画面の後ろに、盤やボタンが出ていない', !await a.eval(ui.hiddenInLobby.map(visible).join(' || ')));
         await shoot(a, 'lobby-A');
 
         await ui.setup?.(a, room);
