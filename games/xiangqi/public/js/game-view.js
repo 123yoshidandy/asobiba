@@ -1,6 +1,6 @@
 /**
  * プレイヤーから見たビュー（JSON にできる形）
- * シャンチーに隠す情報はない。オンライン対戦では、このビューをそのまま各端末に送る
+ * オンライン対戦では、このビューをそのまま各端末に送る。隠す情報は伏せ駒の中身だけで、ビューには入れない（seed も入れない）
  */
 
 export function createGameView(game, seat, { since = 0 } = {}) {
@@ -10,6 +10,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         you: seat ?? null,
         players: game.players.map(p => ({ id: p.id, name: p.name, isCPU: p.isCPU })),
         board: [...game.board],
+        // 伏せ駒の遊び方：裏の駒のマスと、表の状態で取られた駒（どちらも公開の情報）
+        ...(game.hidden ? { hidden: game.hidden.flatMap((h, sq) => (h ? [sq] : [])), captured: [...game.captured] } : {}),
         current: game.current,
         redSeat: game.redSeat,
         phase: game.phase,

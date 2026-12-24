@@ -14,6 +14,9 @@
  *   車     縦横にいくらでも。駒を飛び越せない
  *   炮/砲  動きは車と同じ。取るときだけ、間にちょうど1つ駒（相手でも味方でも）を挟んで飛び越す
  *   兵/卒  前に1マス。河を渡ったあとは、横にも1マス。後ろには戻れない
+ * 伏せ駒（hidden を渡すとき）：hidden[マス] が 1 の駒は伏せ駒で、ここでの種類はその場所の駒（中身は game.js だけが持つ）。
+ *   表の仕・相は、九宮と河の制限がない
+ *
  * 自分の将が王手（取られる状態）のままになる手は指せない。動ける手がなくなった側は負け（詰みも、動ける手がないステイルメイトも）
  */
 
@@ -121,13 +124,19 @@ for (let sq = 0; sq < CELLS; sq++) {
     }
 }
 
+// 表になった仕（伏せ駒の遊び方）：斜めに1マス、どこでも
+const FREE_ADVISOR_MOVES = Array.from({ length: CELLS }, (_, sq) => DIAG
+    .map(([dr, dc]) => [rowOf(sq) + dr, colOf(sq) + dc])
+    .filter(([r, c]) => inBoard(r, c))
+    .map(([r, c]) => cellOf(r, c)));
+
 // その側の駒が、河を渡った（相手の陣地に入った）行か
 export const crossedRiver = (side, row) => (side === RED ? row <= 4 : row >= 5);
 // その側の兵が前へ進むときの、マス番号の増分
 export const forwardStep = (side) => (side === RED ? -COLS : COLS);
 
 // from の駒の、規則どおりの動き先（自分の将が取られるかは見ない）を out に足す
-export function pseudoMovesFrom(board, from, out) {
+export function pseudoMovesFrom(board, from, out, hidden = null) {
     const p = board[from];
     if (!p) return out;
     const side = p >> 3;
@@ -136,13 +145,13 @@ export function pseudoMovesFrom(board, from, out) {
             for (const to of KING_MOVES[from]) if (!board[to] || (board[to] >> 3) !== side) out.push(to);
             break;
         case ADVISOR:
-            for (const to of ADVISOR_MOVES[from]) if (!board[to] || (board[to] >> 3) !== side) out.push(to);
+            for (const to of hidden && !hidden[from] ? FREE_ADVISOR_MOVES[from] : ADVISOR_MOVES[from]) if (!board[to] || (board[to] >> 3) !== side) out.push(to);
             break;
         case ELEPHANT:
             for (const { eye, to } of ELEPHANT_MOVES[from]) {
                 if (board[eye]) continue;
                 // 河を渡れない：赤は r>=5、黒は r<=4 のまま
-                if (side === RED ? to < 45 : to >= 45) continue;
+                if ((!hidden || hidden[from]) && (side === RED ? to < 45 : to >= 45)) continue;
                 if (!board[to] || (board[to] >> 3) !== side) out.push(to);
             }
             break;
@@ -209,7 +218,8 @@ export function kingSquare(board, side) {
 }
 
 // side の将が王手（相手の駒に取られる状態。2つの将の向き合いも含む）か
-export function inCheck(board, side) {
+// free：伏せ駒の遊び方（表の仕・相も将を狙える。伏せ駒の仕・相は、相手の九宮に届かない）
+export function inCheck(board, side, free = false) {
     const ks = kingSquare(board, side);
     if (ks < 0) return true;
     const enemy = 1 - side;
@@ -235,6 +245,12 @@ export function inCheck(board, side) {
     // 馬（足が空いているとき）
     const horse = piece(HORSE, enemy);
     for (const { from, leg } of HORSE_ATTACKERS[ks]) if (board[from] === horse && !board[leg]) return true;
+    if (free) {
+        const advisor = piece(ADVISOR, enemy);
+        for (const from of FREE_ADVISOR_MOVES[ks]) if (board[from] === advisor) return true;
+        const elephant = piece(ELEPHANT, enemy);
+        for (const { eye, to } of ELEPHANT_MOVES[ks]) if (board[to] === elephant && !board[eye]) return true;
+    }
     // 兵：前から、または横から（将は九宮にいるので、相手の兵から見て河を渡った側にいる）
     const pawn = piece(PAWN, enemy);
     const front = ks - forwardStep(enemy);
@@ -246,16 +262,16 @@ export function inCheck(board, side) {
 }
 
 // from の駒の、指せる手（自分の将が王手のままにならない手だけ）。[{ from, to, capture }]（capture は取る駒の番号、取らなければ 0）
-export function legalMovesFrom(board, from) {
+export function legalMovesFrom(board, from, hidden = null) {
     const p = board[from];
     if (!p) return [];
     const side = p >> 3;
     const list = [];
-    for (const to of pseudoMovesFrom(board, from, [])) {
+    for (const to of pseudoMovesFrom(board, from, [], hidden)) {
         const taken = board[to];
         board[to] = p;
         board[from] = 0;
-        const safe = !inCheck(board, side);
+        const safe = !inCheck(board, side, Boolean(hidden));
         board[from] = p;
         board[to] = taken;
         if (safe) list.push({ from, to, capture: taken });
@@ -264,20 +280,20 @@ export function legalMovesFrom(board, from) {
 }
 
 // side の指せるすべての手
-export function legalMoves(board, side) {
+export function legalMoves(board, side, hidden = null) {
     const list = [];
     for (let sq = 0; sq < CELLS; sq++) {
         const p = board[sq];
-        if (p && (p >> 3) === side) list.push(...legalMovesFrom(board, sq));
+        if (p && (p >> 3) === side) list.push(...legalMovesFrom(board, sq, hidden));
     }
     return list;
 }
 
 // side に指せる手が1つでもあるか
-export function hasLegalMove(board, side) {
+export function hasLegalMove(board, side, hidden = null) {
     for (let sq = 0; sq < CELLS; sq++) {
         const p = board[sq];
-        if (p && (p >> 3) === side && legalMovesFrom(board, sq).length) return true;
+        if (p && (p >> 3) === side && legalMovesFrom(board, sq, hidden).length) return true;
     }
     return false;
 }

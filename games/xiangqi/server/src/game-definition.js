@@ -3,8 +3,8 @@
  * 配備先のサーバーと、npm run dev:online（手元のテスト用サーバー）が、この定義を使う
  *
  * 部屋には参加者・オプション・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
- * シャンチーに隠す情報も乱数もない。赤が先手で、赤の席は create に渡される firstSeat（毎回ランダム）で決まる。待った（1手戻す）は、ローカルの対戦だけにする
- * ロビーの設定は CPU の強さだけ（千日手などの決まりは固定）
+ * 隠す情報は伏せ駒の中身だけで、並びの seed はサーバーの記録にだけ持つ（ビューには入れない）。赤が先手で、赤の席は create に渡される firstSeat（毎回ランダム）で決まる。待った（1手戻す）は、ローカルの対戦だけにする
+ * ロビーの設定は、遊び方（ふつう・伏せ駒）・CPU の強さ・持ち時間（千日手などの決まりは固定）
  */
 
 import Game, { PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
@@ -13,21 +13,33 @@ import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-playe
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
 import { withClockDefinition, BYOYOMI_PRESETS } from '../../public/js/clock-kit.js';
 
-const level = levelSettings(normalizeLevel);
+const normalizeVariant = (value) => (value === 'jieqi' ? 'jieqi' : 'standard');
+const level = levelSettings(normalizeLevel, {
+    base: {
+        defaults: () => ({ variant: 'standard' }),
+        validate: (patch, current) => ({
+            ...current,
+            variant: normalizeVariant(patch && Object.hasOwn(patch, 'variant') ? patch.variant : current?.variant)
+        })
+    }
+});
 
 const definition = {
     minPlayers: PLAYERS,
     maxPlayers: PLAYERS,
     allowCpu: true,
 
-    // ロビーで CPU の強さを選ぶ
+    // ロビーで遊び方と CPU の強さを選ぶ
     settings: level,
 
-    // 部屋の CPU の強さは、ロビーで選ぶ。乱数は使わない
+    // 部屋の CPU の強さは、ロビーで選ぶ。乱数は、伏せ駒の並びの seed だけ
     // 先手（赤）の席は beginMatch が決めた firstSeat（毎回ランダム）。席順は変えない
-    create: ({ players, settings, firstSeat }) => new Game(
+    create: ({ players, settings, firstSeat, random }) => new Game(
         level.players(players, settings),
-        { firstSeat: firstSeat ?? 0 }
+        {
+            firstSeat: firstSeat ?? 0,
+            ...(settings?.variant === 'jieqi' ? { hidden: true, seed: Math.floor(random() * 2 ** 32) } : {})
+        }
     ),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
