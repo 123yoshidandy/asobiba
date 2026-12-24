@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.12.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.12.1 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * パズルのゲームの画面（タイトル・遊ぶ画面・結果・遊び方・記録・オンライン）。種類と名前はゲームの js/game.js から読む
  * 1人用の遊びは session.js の applyCommand に操作を通し、時間は止めていた間を数えない時計（clock）で付ける
@@ -16,7 +16,7 @@ import { createRandom, createSeed, hashSeed } from './random.js';
 import { normalizeStats, recordFree, recordAttack, recordDaily, recordOnline, dailyStreak } from './stats.js';
 import { dailyStatus, dailyDone, dailyShareText, dateLabel } from './daily.js';
 import { recordSolved, measureOf, metricNote, recordList } from './records.js';
-import { stageList, inGroup, stageById, stagePlan, normalizeCleared, markCleared, firstOpen, nextStage } from './stages.js';
+import { stageList, inGroup, stageById, stagePlan, normalizeCleared, markCleared, firstOpen, nextStage, pressStage } from './stages.js';
 import { helpHtml, renderHelpPictures } from './help.js';
 import * as store from './storage.js';
 import { notifyBrokenSave } from './safe-storage.js';
@@ -39,6 +39,7 @@ const formatTime = (ms) => {
 };
 const SOLVED_PAUSE_MS = 900; // 解けた盤面を見せてから次の問題へ
 const PLACE_SOUND_MS = 90;   // 置く音の間隔の下限（なぞると続けて入力が届くため）
+const STAGE_ARM_MS = 4000;   // 面を1回押した状態が元に戻るまで
 const START_GUARD_MS = 450;  // 「新しい問題」の二度押しで、そのまま解きかけを消さないように待つ
 const UNDO_KEEP = 50;        // オンラインの解きかけに残す「待った」の数（保存が大きくなりすぎないように）
 
@@ -92,6 +93,8 @@ let lastPlaceSound = 0;
 let ticker = null;
 let shownHint = null;   // 盤に光らせているヒント（示した手が入りきるまで残す。その間は、押し直しても数えない）
 let startArmedAt = null; // 「新しい問題」を1回押した時刻（performance.now。解きかけがあるときは、もう1回押すと始める）
+let armedStage = null;  // ステージの一覧で1回押した面（{ id, at }。解きかけがあるときは、同じ面をもう1回押すと始める）
+let armedStageTimer = null;
 
 // ヒントの光と文は、必ず一緒に消す
 function clearHint() {
@@ -281,6 +284,7 @@ function mountStageUi() {
     list.dataset.modes = 'stage';
     list.setAttribute('role', 'group');
     list.setAttribute('aria-label', 'ステージ');
+    $('mode-note').setAttribute('role', 'status'); // 「解きかけは消えます」を読み上げる
     $('mode-note').before(list);
 }
 
@@ -288,6 +292,8 @@ const stageName = (stage) => `${difficultyLabel(stage.difficulty)} ${stage.label
 
 // ステージの一覧（今の難しさの面）と、一覧の下の一言（HTML）を返す
 function renderStages() {
+    clearTimeout(armedStageTimer);
+    armedStage = null;
     const cleared = loadCleared();
     const group = inGroup(STAGES, settings.difficulty);
     const next = firstOpen(STAGES, cleared, settings.difficulty);
@@ -302,14 +308,41 @@ function renderStages() {
         button.setAttribute('aria-label', `${stageName(stage)}${isCleared ? '（クリア済み）' : isNext ? '（次の面）' : ''}`);
         if (isNext) button.setAttribute('aria-current', 'true');
         button.innerHTML = `<span class="stage-no">${escape(stage.label)}</span><span class="stage-mark" aria-hidden="true">${isCleared ? '✓' : isNext ? '次' : ''}</span>`;
-        button.addEventListener('click', () => {
+        button.addEventListener('click', (event) => {
             music.play('select');
+            const press = pressStage(armedStage, stage.id, {
+                hasSave: store.loadJson(KEYS.save) !== null,
+                now: performance.now(),
+                pointer: event?.detail > 0,
+                guardMs: START_GUARD_MS
+            });
+            if (press.armed) {
+                if (press.armed !== armedStage) armStage(stage, press.armed);
+                return;
+            }
             store.removeItem(KEYS.save);
             startStage(stage);
         });
         return button;
     }));
     return `${escape(PUZZLE_TYPE.difficulties[settings.difficulty])}。クリアした面 <strong>${done} / ${group.length}</strong>。面をえらんで始めます。`;
+}
+
+// 1回目に押した面に印を付けて、一覧の下で知らせる。しばらくすると元に戻る
+function armStage(stage, armed) {
+    renderTitle(); // 別の面の印を消して、一覧を作り直す
+    armedStage = armed;
+    const button = [...$('stage-list').children].find(b => b.dataset.stage === stage.id);
+    if (button) {
+        button.classList.add('armed');
+        button.querySelector('.stage-mark').textContent = '！';
+        button.setAttribute('aria-label', `${stageName(stage)}（解きかけは消えます。もう一度押すと始めます）`);
+        button.focus();
+    }
+    $('mode-note').textContent = `解きかけは消えます。${stageName(stage)}をもう一度押すと始めます。`;
+    armedStageTimer = setTimeout(() => {
+        if (scene === 'title') renderTitle();
+    }, STAGE_ARM_MS);
 }
 
 function stageStartLabel() {

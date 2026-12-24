@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.12.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.12.1 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * ステージ（面1・面2…を順に進む・選ぶ）。DOM に触れない
  * 種類の stages（registry.js の先頭のコメント）がなければ、ステージの遊びはない
@@ -69,4 +69,12 @@ export function nextStage(list, id) {
     if (!stage) return null;
     const group = inGroup(list, stage.difficulty);
     return group[group.findIndex(s => s.id === id) + 1] ?? null;
+}
+
+// 面のボタンを押したとき、始めるか、確かめるか。解きかけがあるときは、同じ面を2回押すと始める（armed は1回目の { id, at }）
+// armed を返したら始めない。指やマウスの二度押しは、guardMs の間は数えない（キーボードは待たせない）
+export function pressStage(armed, id, { hasSave, now, pointer = false, guardMs = 0 }) {
+    if (!hasSave) return { armed: null };
+    if (armed?.id !== id) return { armed: { id, at: now } };
+    return { armed: pointer && now < armed.at + guardMs ? armed : null };
 }
