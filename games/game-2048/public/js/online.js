@@ -34,6 +34,22 @@ export function setupOnline(ui) {
         }
     });
 
+    let current = null;
+    // 置く側と動かす側の対戦は、サーバーの局面をそのまま映す。得点を競う形は、今までどおり端末で遊んで記録を送る
+    const update = () => {
+        const view = current?.getView();
+        if (view?.mode === 'duel') {
+            session.stop();
+            hud.show(false);
+            ui.duel.showOnline(view, (command) => current.send(command));
+        } else if (current) {
+            if (session.controller !== current) session.attach(current);
+            else session.update();
+        }
+    };
+    ui.onlineRematch = () => lobby.rematch();
+    ui.onlineHome = () => lobby.leave();
+
     const lobby = new NetplayLobby({
         title: '2048 スライド',
         game: 'game-2048',
@@ -42,13 +58,18 @@ export function setupOnline(ui) {
         minPlayers: 2,
         maxPlayers: 4,
         settings: [
+            { key: 'play', label: '対戦の形', options: [{ value: 'race', label: '得点を競う' }, { value: 'duel', label: '置く側と動かす側（2人・2048の4×4だけ）' }] },
             ...raceSettingsOptions,
             { key: 'cpuLevel', label: 'CPU の強さ', options: CPU_LEVELS.map(level => ({ value: level.id, label: level.label })) }
         ],
-        onStart: (controller) => session.attach(controller),
-        onUpdate: () => session.update(),
+        onStart: (controller) => {
+            current = controller;
+            update();
+        },
+        onUpdate: () => update(),
         onError: (message) => ui.toast(message),
         onExit: () => {
+            current = null;
             session.stop();
             hud.show(false);
             ui.endOnline();

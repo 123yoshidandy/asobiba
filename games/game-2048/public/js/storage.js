@@ -2,6 +2,8 @@
  * 端末への保存（localStorage）。使えない・壊れているときは、何も保存されていないものとして動く
  *   game-2048.save      ふつうのゲームの途中経過（シード・難しさ・操作の列・ヒントの数）
  *   game-2048.stats     記録（stats.js）
+ *   game-2048.duel      置く側と動かす側の対戦の途中経過（シード・相手・操作の列）
+ *   game-2048.duelStats CPU との対戦の勝ち数
  *   game-2048.settings  選んでいる難しさ
  *   game-2048.sound     音の ON/OFF（music.js）
  */
