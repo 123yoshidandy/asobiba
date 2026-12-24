@@ -568,6 +568,12 @@ export default class UI {
             ball.x = ev.path[n - 2];
             ball.y = ev.path[n - 1];
         }
+        // 打数の上限で打ち切りになった打球（打ち切りの出来事は、打球のすぐ次に出る）
+        if (this.view.events.some(e => e.type === 'pickup' && e.seq === ev.seq + 1)) {
+            const label = `${MAX_STROKES}打で打ち切り`;
+            text = mine ? label : `${name}　${label}`;
+            kind = mine ? 'bad' : 'info';
+        }
         if (text) this.callout(text, kind);
         play.timer = setTimeout(() => {
             this.playing = null;
