@@ -5,20 +5,6 @@
  */
 
 import { svg, ground, sea, coin } from './card-art-helpers.js';
-import { INTRIGUE_ART } from './card-art-intrigue.js';
-import { PROSPERITY_ART } from './card-art-prosperity.js';
-import { HINTERLANDS_ART } from './card-art-hinterlands.js';
-import { CORNUCOPIA_GUILDS_ART } from './card-art-cornucopia-guilds.js';
-import { ALCHEMY_ART } from './card-art-alchemy.js';
-import { DARK_AGES_ART } from './card-art-dark-ages.js';
-import { ADVENTURES_ART } from './card-art-adventures.js';
-import { EMPIRES_ART } from './card-art-empires.js';
-import { NOCTURNE_ART } from './card-art-nocturne.js';
-import { RENAISSANCE_ART } from './card-art-renaissance.js';
-import { MENAGERIE_ART } from './card-art-menagerie.js';
-import { ALLIES_ART } from './card-art-allies.js';
-import { PLUNDER_ART, LOOT_ART } from './card-art-plunder.js';
-import { RISING_SUN_ART } from './card-art-rising-sun.js';
 
 const CARD_ART = {
     copper: coin('#c8793a', '#8a4b1f', '#eaa86b'),
@@ -514,10 +500,56 @@ export const CARD_BACK = `<svg viewBox="0 0 52 74" aria-hidden="true">
     <circle cx="34" cy="29.5" r="1.4" fill="#fff3c4"/>
 </svg>`;
 
-// 拡張のイラストは拡張ごとのファイルに分けている
-const ALL_ART = { ...CARD_ART, ...INTRIGUE_ART, ...PROSPERITY_ART, ...HINTERLANDS_ART, ...CORNUCOPIA_GUILDS_ART, ...ALCHEMY_ART, ...DARK_AGES_ART, ...ADVENTURES_ART, ...EMPIRES_ART, ...NOCTURNE_ART, ...RENAISSANCE_ART, ...MENAGERIE_ART, ...ALLIES_ART, ...PLUNDER_ART, ...LOOT_ART, ...RISING_SUN_ART };
+// 拡張のイラストは拡張ごとのファイルに分け、最初の画面のあとに読む（タイトルの絵は基本の分だけで足りる）
+// 届く前に出した絵の場所は、空の目印にしておき、届いたら差し替える
+const ALL_ART = { ...CARD_ART };
+let loaded = false;
+let loading = null;
 
-// カードIDに対応するイラストのSVG（なければ空文字）
+export function loadCardArt() {
+    loading ??= Promise.all([
+    import('./card-art-intrigue.js').then(m => [m.INTRIGUE_ART]),
+    import('./card-art-prosperity.js').then(m => [m.PROSPERITY_ART]),
+    import('./card-art-hinterlands.js').then(m => [m.HINTERLANDS_ART]),
+    import('./card-art-cornucopia-guilds.js').then(m => [m.CORNUCOPIA_GUILDS_ART]),
+    import('./card-art-alchemy.js').then(m => [m.ALCHEMY_ART]),
+    import('./card-art-dark-ages.js').then(m => [m.DARK_AGES_ART]),
+    import('./card-art-adventures.js').then(m => [m.ADVENTURES_ART]),
+    import('./card-art-empires.js').then(m => [m.EMPIRES_ART]),
+    import('./card-art-nocturne.js').then(m => [m.NOCTURNE_ART]),
+    import('./card-art-renaissance.js').then(m => [m.RENAISSANCE_ART]),
+    import('./card-art-menagerie.js').then(m => [m.MENAGERIE_ART]),
+    import('./card-art-allies.js').then(m => [m.ALLIES_ART]),
+    import('./card-art-plunder.js').then(m => [m.PLUNDER_ART, m.LOOT_ART]),
+    import('./card-art-rising-sun.js').then(m => [m.RISING_SUN_ART]),
+    ]).then(groups => {
+        Object.assign(ALL_ART, ...groups.flat());
+        loaded = true;
+        if (typeof document === 'undefined') return;
+        document.querySelectorAll('[data-card-art]').forEach(el => { el.outerHTML = getCardArt(el.dataset.cardArt); });
+    }).catch(error => {
+        console.error(error);
+        showLoadError();
+    });
+    return loading;
+}
+
+// 読み込めなかったとき：読み直すボタンを出す（失敗した import はブラウザが覚えるので、ページごと読み直す）
+function showLoadError() {
+    if (typeof document === 'undefined') return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'カードの絵を読み込めませんでした。もう一度読み込む';
+    button.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom));z-index:9999;width:max-content;max-width:92vw;padding:10px 14px;border:0;border-radius:8px;background:#2b2620;color:#fff;font-size:13px';
+    button.addEventListener('click', () => location.reload());
+    document.body.append(button);
+}
+
+// カードIDに対応するイラストのSVG（なければ空文字。まだ読み込んでいなければ目印）
 export function getCardArt(cardId) {
-    return ALL_ART[cardId.toLowerCase()] ?? '';
+    const id = cardId.toLowerCase();
+    if (ALL_ART[id]) return ALL_ART[id];
+    if (loaded) return '';
+    if (typeof document !== 'undefined') loadCardArt();
+    return `<span data-card-art="${id}"></span>`;
 }

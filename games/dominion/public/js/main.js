@@ -5,6 +5,7 @@
 
 import GameController from './game-controller.js';
 import UIController from './ui-controller.js';
+import { loadCardArt } from './card-art.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
 // 長押し・右クリックでブラウザのメニューを出さない（入力欄では貼り付けなどに使うので出す）
@@ -32,6 +33,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     
     // タイトル画面を出してから、招待のURL（?room=部屋コード）か前回入っていた部屋があれば、その部屋に入る（共通の NetplayLobby）
     uiController.showGameSetup();
+    loadCardArt(); // 拡張の絵は、タイトルを出してから読む（待たない）
     await uiController.online.boot();
 });
 

@@ -14,10 +14,7 @@ import { attachOnlineExtras, CPU_STEP_DELAY_MS } from './online-extras.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import GameScreen from './ui/game-screen.js';
-import DeckScreens from './ui/deck-screen.js';
-import BestDecksScreen from './ui/best-decks.js';
 import { cardFace } from './ui/card-view.js';
-import { renderHelpPictures } from './help-pictures.js';
 import { unlockSound } from './sound.js';
 import { closeOnBackdrop, showDeckPicker, showConfirm } from './ui/sheets.js';
 import { loadCachedSharedDecks, fetchSharedDecks } from './shared-decks.js';
@@ -90,46 +87,73 @@ function selectedCpuDeck() {
     return deck && !deckProblem(deck) ? deck : null;
 }
 
-const deckScreens = new DeckScreens(deckStore, {
-    show: next => setScene(next),
-    onDeleted: deckId => {
-        if (settings.cpuDeckId === deckId) settings.cpuDeckId = '';
-        if (settings.deckId === deckId) settings.deckId = DECKS[0].id;
-        saveSettings();
-    },
-    // 作ったデッキを共有デッキにしたら、選んでいたデッキを共有デッキに付け替える
-    onShared: (deckId, sharedId) => {
-        if (settings.cpuDeckId === deckId) settings.cpuDeckId = sharedId;
-        if (settings.deckId === deckId) settings.deckId = sharedId;
-        saveSettings();
-    },
-    toast: message => toast(message),
-    // 一覧の先頭の「最強のデッキ」
-    onOpenBest: () => bestDecks.open(),
-    // デッキ編集の「CPU と試す」：そのデッキを選んで、CPU 戦を始める
-    onTry: deckId => {
-        settings.deckId = deckId;
-        saveSettings();
-        startCpuGame();
-        tryingDeckId = deckId;
-    },
-    onBack: () => showTitle()
-});
+// デッキ構築と最強のデッキの画面は、開くときに読む（最初の画面には要らない）
+let deckScreens = null;
+let bestDecks = null;
+let loadingDecks = null;
 
-// 最強のデッキ：「このデッキを使う」で自分のデッキに保存し、使うデッキにする
-const bestDecks = new BestDecksScreen(deckStore, {
-    show: next => setScene(next),
-    onBack: () => deckScreens.showList(),
-    onUse: (deckId, name) => {
-        settings.deckId = deckId;
-        saveSettings();
-        toast(`「${name}」を自分のデッキに保存して、使うデッキにしました`);
-    },
-    toast: message => toast(message)
-});
+function createDeckScreens(DeckScreens, BestDecksScreen) {
+    deckScreens = new DeckScreens(deckStore, {
+        show: next => setScene(next),
+        onDeleted: deckId => {
+            if (settings.cpuDeckId === deckId) settings.cpuDeckId = '';
+            if (settings.deckId === deckId) settings.deckId = DECKS[0].id;
+            saveSettings();
+        },
+        // 作ったデッキを共有デッキにしたら、選んでいたデッキを共有デッキに付け替える
+        onShared: (deckId, sharedId) => {
+            if (settings.cpuDeckId === deckId) settings.cpuDeckId = sharedId;
+            if (settings.deckId === deckId) settings.deckId = sharedId;
+            saveSettings();
+        },
+        toast: message => toast(message),
+        // 一覧の先頭の「最強のデッキ」
+        onOpenBest: () => bestDecks.open(),
+        // デッキ編集の「CPU と試す」：そのデッキを選んで、CPU 戦を始める
+        onTry: deckId => {
+            settings.deckId = deckId;
+            saveSettings();
+            startCpuGame();
+            tryingDeckId = deckId;
+        },
+        onBack: () => showTitle()
+    });
 
-function openDecks() {
-    deckScreens.showList();
+    // 最強のデッキ：「このデッキを使う」で自分のデッキに保存し、使うデッキにする
+    bestDecks = new BestDecksScreen(deckStore, {
+        show: next => setScene(next),
+        onBack: () => deckScreens.showList(),
+        onUse: (deckId, name) => {
+            settings.deckId = deckId;
+            saveSettings();
+            toast(`「${name}」を自分のデッキに保存して、使うデッキにしました`);
+        },
+        toast: message => toast(message)
+    });
+}
+
+function loadDeckScreens() {
+    loadingDecks ??= Promise.all([import('./ui/deck-screen.js'), import('./ui/best-decks.js')])
+        .then(([decks, best]) => createDeckScreens(decks.default, best.default));
+    return loadingDecks;
+}
+
+// 読み込めなかったときは、読み直すか聞く（失敗した import はブラウザが覚えるので、ページごと読み直す）
+function askReload() {
+    showConfirm($('confirm'), { title: '読み込めませんでした', yesLabel: 'もう一度読み込む', onYes: () => location.reload() });
+}
+
+async function openDecks() {
+    if (!deckScreens) toast('読み込み中…');
+    try {
+        await loadDeckScreens();
+    } catch (error) {
+        console.error(error);
+        askReload();
+        return;
+    }
+    $('toast').hidden = true;
+    if (scene === 'title') deckScreens.showList(); // 読んでいる間にほかの画面へ移っていたら、何もしない
 }
 
 function deckChoices() {
@@ -333,9 +357,27 @@ $('go-home').addEventListener('click', () => {
     if (!view || view.phase === 'end' || view.viewerId === null || view.viewerId === undefined) return isOnlineGame() ? online.confirmLeave() : showTitle();
     showConfirm($('confirm'), { title: '降参しますか？', yesLabel: '降参する', onYes: () => screen.send({ type: 'concede' }) });
 });
-['open-help-title', 'open-rules-game'].forEach(id => $(id).addEventListener('click', () => $('rules').showModal()));
+// 遊び方の図は、はじめて開くときに描く
+let loadingPictures = null;
+function openRules() {
+    $('rules').showModal();
+    if (loadingPictures) return;
+    const nodes = $('rules').querySelectorAll('[data-pic]');
+    nodes.forEach(node => { node.textContent = '図を読み込み中…'; });
+    loadingPictures = import('./help-pictures.js').then(module => module.renderHelpPictures($('rules'))).catch(error => {
+        console.error(error);
+        nodes.forEach(node => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'btn btn-secondary btn-small';
+            button.textContent = '図を読み込めませんでした。もう一度読み込む';
+            button.addEventListener('click', () => location.reload());
+            node.replaceChildren(button);
+        });
+    });
+}
+['open-help-title', 'open-rules-game'].forEach(id => $(id).addEventListener('click', openRules));
 closeOnBackdrop($('rules'));
-renderHelpPictures($('rules'));
 // 効果音：ブラウザの制限で、画面に触れたときに使えるようにする。ON/OFF は「サウンド」のボタン（music.js）
 document.addEventListener('pointerdown', unlockSound, { passive: true });
 // 横向きの iPhone は、ノッチのない側にも同じ幅の余白（safe-area-inset）を返す。端末の向きからノッチのある側を調べ、
