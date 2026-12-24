@@ -1,0 +1,38 @@
+{
+  "name": "ring-bridge",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "Havannah",
+    "aliases": [
+      "わとはし",
+      "ハバナ",
+      "ハヴァンナ",
+      "輪と橋と三又",
+      "接続ゲーム"
+    ],
+    "genres": [
+      "アブストラクト",
+      "ボードゲーム"
+    ],
+    "players": [
+      2
+    ],
+    "minutes": [
+      5,
+      15
+    ],
+    "weight": 3
+  }
+}
