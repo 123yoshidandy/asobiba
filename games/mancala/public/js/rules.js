@@ -6,7 +6,7 @@
  *   画面では、自分の穴を下の段に左から右へ（0〜5）、ストアを右端に置く。相手の穴は上の段に右から左へ（7〜12）、ストアは左端
  *   穴 i の向かいの穴は 12 - i
  *
- * ルールは2つ。'kalah'（カラハ。はじめ）と 'oware'（オワリ。ストアには蒔かず、相手側で2個か3個になったら取る）。
+ * ルールは3つ。'kalah'（カラハ。はじめ）、'congkak'（コンカク。まいた先に石があれば拾って続ける）と 'oware'（オワリ。ストアには蒔かず、相手側で2個か3個になったら取る）。
  * オワリでは、ストアは取った種の置き場にだけ使う
  *
  * 穴の数（4・6・8）と最初の石の数（3・4・5）は選べる。盤の長さは 穴の数×2＋2 なので、穴の数は盤から分かる
@@ -16,10 +16,12 @@ export const PITS = 6;
 export const SEEDS = 4;
 export const TOTAL = PITS * 2 * SEEDS;
 export const SIZE = 14;
-export const VARIANTS = ['kalah', 'oware'];
-export const VARIANT_LABELS = { kalah: 'カラハ', oware: 'オワリ' };
-export const PIT_CHOICES = [4, 6, 8];
-export const SEED_CHOICES = [3, 4, 5];
+export const VARIANTS = ['kalah', 'oware', 'congkak'];
+export const VARIANT_LABELS = { kalah: 'カラハ', oware: 'オワリ', congkak: 'コンカク' };
+export const PIT_CHOICES = [4, 6, 7, 8];
+export const SEED_CHOICES = [3, 4, 5, 7];
+// コンカク：1手で入れる種がここまで来たら、拾い直さずに手を終える（終わらない手を止める）
+export const RELAY_LIMIT = 400;
 export const pitsIn = (board) => (board.length - 2) / 2;
 
 export const storeOf = (seat, pits = PITS) => seat * (pits + 1) + pits;
@@ -59,6 +61,7 @@ export const pitName = (index, pits = PITS) => `${index % (pits + 1) + 1}番`;
  */
 export function applyMove(board, seat, pit, variant = 'kalah') {
     if (variant === 'oware') return applyOware(board, seat, pit);
+    const relay = variant === 'congkak';
     const next = [...board];
     const pits = pitsIn(board);
     const mine = storeOf(seat, pits);
@@ -66,13 +69,24 @@ export function applyMove(board, seat, pit, variant = 'kalah') {
     let hand = next[pit];
     next[pit] = 0;
     const path = [];
+    const picks = [];        // コンカク：拾い直した所 { after（それまでに入れた数）, pit, count }
+    const seen = new Set();  // 拾う直前の盤と穴。同じなら、ずっと繰り返す
     let at = pit;
-    while (hand > 0) {
-        at = (at + 1) % board.length;
-        if (at === theirs) continue;
-        next[at]++;
-        path.push(at);
-        hand--;
+    for (;;) {
+        while (hand > 0) {
+            at = (at + 1) % board.length;
+            if (at === theirs) continue;
+            next[at]++;
+            path.push(at);
+            hand--;
+        }
+        if (!relay || at === mine || next[at] < 2 || path.length >= RELAY_LIMIT) break;
+        const key = `${next.join()}:${at}`;
+        if (seen.has(key)) break;
+        seen.add(key);
+        hand = next[at];
+        next[at] = 0;
+        picks.push({ after: path.length, pit: at, count: hand });
     }
     let captured = null;
     if (sideOf(at, pits) === seat && !isStore(at, pits) && next[at] === 1 && next[oppositeOf(at, pits)] > 0) {
@@ -97,7 +111,7 @@ export function applyMove(board, seat, pit, variant = 'kalah') {
             }
         });
     }
-    return { board: next, path, captured, extra: lastIsStore && !over, over, swept };
+    return { board: next, path, captured, extra: lastIsStore && !over, over, swept, ...(relay ? { picks } : {}) };
 }
 
 /**
