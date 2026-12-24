@@ -1,3 +1,4 @@
+import { unpaired } from '../public/js/puzzles/tents/logic.js';
 import { describe, it, expect } from 'vitest';
 import { generate, countSolutions, canPair, shapeOf, solvesByLogic, SIZES, TENT } from '../public/js/puzzles/tents/logic.js';
 import tents from '../public/js/puzzles/tents/index.js';
@@ -57,5 +58,27 @@ describe('テントのロジック', () => {
             }
             expect(tents.check(puzzle, state).solved).toBe(true);
         }
+    });
+});
+
+describe('組にできない所', () => {
+    // 3×3。木は 0 と 2、テントは 1（両方の木のとなり）と 7（となりに木がない）
+    const puzzle = { width: 3, height: 3, trees: [0, 2], rows: [1, 0, 1], cols: [0, 2, 0] };
+    const on = (...cells) => (cell) => cells.includes(cell);
+
+    it('となりに木がないテントと、となりにテントがない木を返す', () => {
+        expect(unpaired(puzzle, on(1, 7))).toEqual({ trees: [], tents: [7] });
+        expect(unpaired(puzzle, on(3, 7))).toEqual({ trees: [2], tents: [7] });
+    });
+
+    it('1つのテントを取り合う木は、両方とそのテントを返す', () => {
+        const shared = { width: 3, height: 3, trees: [0, 2, 8], rows: [1, 0, 0], cols: [0, 1, 0] };
+        const found = unpaired(shared, on(1, 7));
+        expect(found.trees.sort()).toEqual([0, 2]);
+        expect(found.tents).toEqual([1]);
+    });
+
+    it('組にできれば空', () => {
+        expect(unpaired(puzzle, on(1, 5))).toEqual({ trees: [], tents: [] });
     });
 });
