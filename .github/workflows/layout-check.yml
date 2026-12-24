@@ -6,12 +6,18 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      sizes:
+        description: 画面の大きさ（extra は、小さいスマホ 360×640 とタブレット縦 768×1024）
+        type: choice
+        options: [all, extra]
+        default: all
 
 permissions:
   contents: read
 
 concurrency:
-  group: layout-check-${{ github.ref }}
+  group: layout-check-${{ github.ref }}-${{ inputs.sizes || 'all' }}
   cancel-in-progress: true
 
 jobs:
@@ -39,7 +45,9 @@ jobs:
         run: node scripts/build-site.mjs
       # 画面の検査
       - name: Check layout
-        run: node scripts/layout-check.mjs --site _site --sizes all --shard ${{ matrix.shard }}/4 --jobs 3 --out layout-check/shard-${{ matrix.shard }}
+        env:
+          SIZES: ${{ inputs.sizes || 'all' }}
+        run: node scripts/layout-check.mjs --site _site --sizes "$SIZES" --shard ${{ matrix.shard }}/4 --jobs 3 --out layout-check/shard-${{ matrix.shard }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

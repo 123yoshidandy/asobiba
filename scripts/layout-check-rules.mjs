@@ -6,8 +6,12 @@
 export const SIZES = {
     portrait: { width: 390, height: 664, mobile: true, label: 'スマホ縦 390×664' },
     landscape: { width: 844, height: 390, mobile: true, label: 'スマホ横 844×390' },
-    desktop: { width: 1280, height: 800, mobile: false, label: 'PC 1280×800' }
+    desktop: { width: 1280, height: 800, mobile: false, label: 'PC 1280×800' },
+    small: { width: 360, height: 640, mobile: true, label: '小さいスマホ縦 360×640' },
+    tablet: { width: 768, height: 1024, mobile: true, label: 'タブレット縦 768×1024' }
 };
+// プッシュのたびには見ない大きさ（--sizes extra。Actions の手動の実行で選ぶ）
+export const EXTRA_SIZES = ['small', 'tablet'];
 
 // 押す場所の高さ（px）。MIN_TAP 未満は失敗（WCAG 2.2 の押す場所の最小）、GOOD_TAP 未満は注意（iOS の指針の 44pt）
 export const MIN_TAP = 24;
@@ -77,18 +81,19 @@ export const primaryOrientation = (hint, manifestOrientation) => [hint, manifest
 export const phoneSize = (orientation) => (orientation === 'landscape' ? 'landscape' : 'portrait');
 
 // --sizes の値から、使う大きさの名前の一覧を作る
-// phone：ゲームの向きのスマホだけ。all：3つすべて。portrait,desktop のような並びも書ける
+// phone：ゲームの向きのスマホだけ。all：スマホ縦・スマホ横・PC。extra：小さいスマホとタブレット。portrait,desktop のような並びも書ける
 export function sizeNames(sizes, orientation) {
     if (sizes === 'phone') return [phoneSize(orientation)];
-    if (sizes === 'all') return Object.keys(SIZES);
+    if (sizes === 'all') return Object.keys(SIZES).filter((name) => !EXTRA_SIZES.includes(name));
+    if (sizes === 'extra') return [...EXTRA_SIZES];
     const names = sizes.split(',').map((name) => name.trim()).filter(Boolean);
     const unknown = names.filter((name) => !SIZES[name]);
-    if (names.length === 0 || unknown.length > 0) throw new Error(`--sizes は phone・all か、${Object.keys(SIZES).join('・')} の並び（${sizes}）`);
+    if (names.length === 0 || unknown.length > 0) throw new Error(`--sizes は phone・all・extra か、${Object.keys(SIZES).join('・')} の並び（${sizes}）`);
     return names;
 }
 
 // manifest で向きを決めたゲームの、反対の向きのスマホの大きさは、参考（失敗に数えない）にする。manifest が any のゲームは、主に遊ぶ向きを layoutCheck.orientation に書いても、どちらの向きも検査する
-export const isInfoOnly = (size, orientation) => (orientation === 'portrait' && size === 'landscape') || (orientation === 'landscape' && size === 'portrait');
+export const isInfoOnly = (size, orientation) => (orientation === 'portrait' && size === 'landscape') || (orientation === 'landscape' && ['portrait', ...EXTRA_SIZES].includes(size));
 
 // CI で分けて流すときの、受け持つゲーム（名前の順に並べ、順番に配る）
 export const shardGames = (games, shard) => (shard ? games.filter((_, i) => i % shard.total === shard.index - 1) : games);
