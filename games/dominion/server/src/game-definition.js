@@ -37,7 +37,7 @@ export default {
 
     // cardSets：使うカードのセット、realtime：全員が同時に自分の番を進めるか、level：CPU の強さ
     settings: {
-        defaults: () => ({ cardSets: Object.values(CARD_SETS), realtime: false, level: 'normal' }),
+        defaults: () => ({ cardSets: Object.values(CARD_SETS), realtime: false, level: 'normal', balanced: false }),
         validate(patch, current) {
             let next = current;
             if (patch.cardSets !== undefined) {
@@ -47,6 +47,10 @@ export default {
                     throw new GameError('使うカードの指定が正しくありません');
                 }
                 next = { ...next, cardSets: [...new Set(cardSets)] };
+            }
+            if (patch.balanced !== undefined) {
+                if (typeof patch.balanced !== 'boolean') throw new GameError('王国の選び方の指定が正しくありません');
+                next = { ...next, balanced: patch.balanced };
             }
             if (patch.realtime !== undefined) {
                 if (typeof patch.realtime !== 'boolean') throw new GameError('リアルタイムモードの指定が正しくありません');
@@ -58,7 +62,7 @@ export default {
     },
 
     create({ players, settings, random }) {
-        const options = { cardSets: settings.cardSets, realtime: Boolean(settings.realtime), seed: Math.floor(random() * 2 ** 32), rules: RULES_VERSION, cpuLevel: normalizeLevel(settings.level) };
+        const options = { cardSets: settings.cardSets, realtime: Boolean(settings.realtime), seed: Math.floor(random() * 2 ** 32), rules: RULES_VERSION, cpuLevel: normalizeLevel(settings.level), ...(settings.balanced ? { balanced: true } : {}) };
         return startGame(players.map(({ name, isCPU }) => ({ name, isCPU })), options, []);
     },
 

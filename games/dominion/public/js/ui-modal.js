@@ -70,6 +70,10 @@ class UIModal {
 
                     <div class="title-toggles">
                         ${this.createStackHandToggleHtml('setup-stack-hand')}
+                        <label class="setting-toggle" for="setup-balanced">
+                            <span>王国の偏りを抑える</span>
+                            <input type="checkbox" id="setup-balanced" ${this.uiController.settings.balanced ? 'checked' : ''}>
+                        </label>
                         ${this.createRealtimeToggleHtml('setup-realtime', this.uiController.settings.realtime, 'リアルタイム（同時に進める）')}
                     </div>
 
@@ -98,6 +102,9 @@ class UIModal {
         });
 
         this.setupStackHandToggle('setup-stack-hand');
+        document.getElementById('setup-balanced').addEventListener('change', (event) => {
+            this.uiController.updateSettings({ balanced: event.target.checked });
+        });
         document.getElementById('setup-realtime').addEventListener('change', (event) => {
             this.uiController.updateSettings({ realtime: event.target.checked });
         });
@@ -163,7 +170,7 @@ class UIModal {
         this.elements.modalTitle.textContent = '使う拡張';
         this.elements.modalBody.innerHTML = `
             <div class="setup-form card-set-screen">
-                <p class="card-set-note">選んだセットから、ランダムに10種の王国カードを使います。★は難しさの目安です。</p>
+                <p class="card-set-note">選んだセットから、ランダムに10種の王国カードを使います（「王国の偏りを抑える」なら、引く・アクションや購入が増える・アタックの札を混ぜます）。★は難しさの目安です。</p>
                 <div class="card-set-actions">
                     <button type="button" class="link-button" data-select-sets="all">すべて選ぶ</button>
                     <button type="button" class="link-button" data-select-sets="base">基本のみ</button>
