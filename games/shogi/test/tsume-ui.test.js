@@ -105,6 +105,14 @@ describe('詰将棋の画面', () => {
         expect(ui.pos.toSfen()).toBe(ui.problem.p);
     });
 
+    it('ヒントは2回目で行き先まで示す', () => {
+        openProblem(1, 0);
+        page.click('#tsume-hint');
+        expect(ui.hinted.to).toBeUndefined();
+        page.click('#tsume-hint');
+        expect(ui.hinted.to).toBeTypeOf('number');
+    });
+
     it('ヒントは動かす駒を示し、解けば印が付く', () => {
         openProblem(1, 0);
         page.click('#tsume-hint');

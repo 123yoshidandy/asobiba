@@ -1,7 +1,7 @@
 /**
  * 詰将棋の画面（問題の一覧と、1問を解く画面）。通常の対局（ui.js）とは別の画面で、対局の状態や保存には触れない
  * - 攻め方（先手）を人が指し、玉方は詰むまでがいちばん長くなる手で応じる
- * - 詰まなくなる手を指したら知らせて、その手の前に戻せる。ヒント（動かす駒）・答え・最初から・次の問題
+ * - 詰まなくなる手を指したら知らせて、その手の前に戻せる。ヒント（動かす駒、もう一度で手）・答え・最初から・次の問題
  */
 
 import { Position, SENTE, GOTE, OU, PROMOTE, SIZE, HAND_TYPES, sideOf, typeOf, moveFrom, moveTo, isDrop, dropType, isPromote } from './rules.js';
@@ -105,7 +105,7 @@ export default class TsumeUI {
         this.left = (this.progress.length + 1) / 2;  // 攻め方の残りの手の数
         this.selected = null;  // { from } か { drop }
         this.peek = null;      // 利きを見ている玉方の駒
-        this.hinted = null;    // ヒントの駒 { from } か { drop }
+        this.hinted = null;    // ヒントの駒 { from } か { drop }。2回目は行き先 to も
         this.last = null;
         this.placed = null;
         this.failed = null;    // 詰まなくなった手を指したあとの、戻すための状態
@@ -291,9 +291,18 @@ export default class TsumeUI {
         this.takeBack();
         const m = this.solutionMove();
         if (m === null) return;
+        // 1回目は駒だけ、もう一度押すと行き先（成るかどうか）まで
+        const full = !!this.hinted;
         this.hinted = isDrop(m) ? { drop: dropType(m) } : { from: moveFrom(m) };
         this.selected = null;
-        this.message(isDrop(m) ? `ヒント：持ち駒の${PIECE_NAME[dropType(m)]}を打ちます` : `ヒント：${squareName(moveFrom(m))}の${PIECE_NAME[typeOf(this.pos.board[moveFrom(m)])]}を動かします`);
+        const piece = isDrop(m) ? `持ち駒の${PIECE_NAME[dropType(m)]}` : `${squareName(moveFrom(m))}の${PIECE_NAME[typeOf(this.pos.board[moveFrom(m)])]}`;
+        if (full) {
+            this.hinted.to = moveTo(m);
+            const promote = !isDrop(m) && isPromote(m) ? '成ります' : '';
+            this.message(`ヒント：${piece}を${squareName(moveTo(m))}${isDrop(m) ? 'に打ちます' : `に動かし${promote ? 'て' + promote : 'ます'}`}`);
+        } else {
+            this.message(`ヒント：${piece}を${isDrop(m) ? '打ちます' : '動かします'}`);
+        }
         this.render();
     }
 
@@ -359,7 +368,7 @@ export default class TsumeUI {
                 if (this.selected?.from === sq) cls.push('sel');
                 if (sq === checkSq) cls.push('check');
                 if (targets.has(sq)) cls.push(p ? 'target capture' : 'target');
-                if (this.hinted?.from === sq) cls.push('recommended');
+                if (this.hinted?.from === sq || this.hinted?.to === sq) cls.push('recommended');
                 if (threats.has(sq)) cls.push('threat');
                 if (sq === peek) cls.push('peek');
                 const piece = p ? pieceHtml(sideOf(p), typeOf(p), { flipped: sideOf(p) === GOTE, cls: this.placed === sq ? 'placed' : '' }) : '';
