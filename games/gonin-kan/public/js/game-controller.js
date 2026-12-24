@@ -37,6 +37,7 @@ export default class LocalGameController {
             : new Game(setup.players, setup.options);
         this.humanSeat = this.game.players.findIndex(p => !p.isCPU);
         this.cancelCpu = null;
+        this.paused = false;
         this.save();
     }
 
@@ -73,7 +74,7 @@ export default class LocalGameController {
     // 手番の CPU を、間を置いて動かす。例外が出ても必ず次を予約する
     scheduleCpu() {
         this.cancelCpu?.();
-        if (cpuActors(this.game).length === 0) return;
+        if (this.paused || cpuActors(this.game).length === 0) return;
         const [min, max] = CPU_PLAY_DELAY_MS;
         const last = this.game.events.at(-1)?.type;
         const delay = min + Math.random() * (max - min)
@@ -96,6 +97,18 @@ export default class LocalGameController {
                 }
             }
         }, delay);
+    }
+
+    // 遊び方や履歴の窓を開いている間は、CPU の番を進めない
+    pause() {
+        this.paused = true;
+        this.stop();
+    }
+
+    resume() {
+        if (!this.paused) return;
+        this.paused = false;
+        this.scheduleCpu();
     }
 
     save() {

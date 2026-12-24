@@ -295,6 +295,10 @@ dialog h2:focus-visible { outline: none; }
 .r-score { min-width: 40px; margin-left: auto; text-align: right; font-size: 20px; }
 .r-plus + .r-score { margin-left: 0; }
 
+.last-trick { flex: none; --cw: 40px; --ch: 55px; }
+.last-trick:empty { display: none; }
+.last-trick h3 { margin: 0 0 6px; text-align: center; }
+.last-trick .note { margin-top: 4px; }
 .log-list { margin: 0; padding: 0 4px 0 0; list-style: none; display: flex; flex-direction: column; gap: 3px; min-height: 120px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; font-size: 13.5px; line-height: 1.5; }
 .log-list li { padding: 3px 8px; border-radius: 6px; background: rgba(0, 0, 0, .16); }
 .log-list li.head { margin-top: 4px; background: none; color: var(--accent); font-weight: 800; }

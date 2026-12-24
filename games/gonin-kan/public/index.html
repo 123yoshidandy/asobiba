@@ -89,6 +89,7 @@
     <!-- 最後の結果 -->
     <dialog id="result" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <p id="result-note" class="muted note"></p>
         <ol id="result-list" class="result-list"></ol>
         <div class="buttons">
             <button id="again" class="btn primary">もう一度</button>
@@ -100,6 +101,7 @@
     <!-- 履歴 -->
     <dialog id="log-dialog" class="sheet">
         <h2 tabindex="-1" autofocus>履歴</h2>
+        <div id="last-trick" class="last-trick"></div>
         <ol id="log" class="log-list"></ol>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>
@@ -136,6 +138,7 @@
             <h3>操作</h3>
             <p>出すときは、札を押して選び、もう一度押すか「出す」を押します。出せない札は暗くなります。ジョーカーで始めるときは、出させるマークも選びます。</p>
             <p>電球のボタンで、おすすめの札が光ります。</p>
+            <p>「履歴」を開くと、いちばん上に<strong>前のトリック</strong>（だれが何を出して、だれが取ったか）が出ます。CPU との対戦では、遊び方や履歴を開いている間は進みません。</p>
         </div>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>
