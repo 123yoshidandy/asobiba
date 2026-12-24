@@ -155,6 +155,12 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .bar { display: flex; align-items: center; gap: 6px; flex: none; height: 40px; }
 .status { flex: 1; min-width: 0; overflow: hidden; display: flex; align-items: center; gap: 10px; padding-left: 4px; color: var(--muted); font-size: 14px; font-weight: 800; white-space: nowrap; }
 .status .epoch { color: var(--gold); }
+/* 狭い画面では、時代と袋の残りが切れないように、上の帯を詰める */
+@media (max-width: 440px) {
+    .bar { gap: 3px; }
+    .bar .icon-btn { width: 32px; }
+    .status { gap: 6px; }
+}
 
 .others { flex: none; display: grid; grid-template-columns: 1fr; gap: 4px; }
 .others[data-count="3"], .others[data-count="4"] { grid-template-columns: 1fr 1fr; }
