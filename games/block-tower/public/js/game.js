@@ -45,7 +45,8 @@ export default class Game {
     }
 
     newBlock() {
-        const off = Math.round(this.random() * 8 - 4);
+        // || 0：-0 は、送ると 0 に変わって同じと見なされない
+        const off = (Math.round(this.random() * 8 - 4) || 0);
         const roll = this.random();
         return { off, grip: roll < 0.45 ? 0 : roll < 0.8 ? 1 : 2 };
     }
@@ -99,7 +100,7 @@ export default class Game {
     do_place(seat, { slot }) {
         if (this.phase !== 'place') return this.fail('先に積み木を抜いてください');
         if (!freeSlots(this.tower).includes(slot)) return this.fail('そこには載せられません');
-        const block = { off: Math.round(this.random() * 8 - 4), grip: this.held.grip };
+        const block = { off: (Math.round(this.random() * 8 - 4) || 0), grip: this.held.grip };
         this.tower = withPlace(this.tower, slot, block);
         this.held = null;
         this.event('place', { seat, slot });
