@@ -12,7 +12,7 @@ import { TILE_POINTS } from './tiles.js';
 
 export const normalizeLevel = createNormalizeLevel();
 export const CPU_OPTIONS = [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }];
-export const PROFILES = { easy: { known: 0.2 }, normal: { known: 0.45 }, strong: { known: 1 } };
+export const PROFILES = { easy: { known: 0.11 }, normal: { known: 0.25 }, strong: { known: 1 } };
 
 const hash = (text) => [...text].reduce((h, ch) => Math.imul(h ^ ch.codePointAt(0), 16777619) >>> 0, 2166136261);
 

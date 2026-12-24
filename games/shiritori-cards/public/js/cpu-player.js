@@ -14,9 +14,9 @@ export const CPU_OPTIONS = [{ value: 'easy', label: 'やさしい' }, { value: '
 
 // known：思いつける言葉の割合、wait：場が替わってから答えるまでの秒の幅
 export const PROFILES = {
-    easy: { known: 0.1, wait: [15, 28] },
-    normal: { known: 0.3, wait: [10, 18] },
-    strong: { known: 0.85, wait: [6, 11] }
+    easy: { known: 0.055, wait: [15, 28] },
+    normal: { known: 0.16, wait: [10, 18] },
+    strong: { known: 0.5, wait: [6, 11] }
 };
 
 const hash = (text) => [...text].reduce((h, ch) => Math.imul(h ^ ch.codePointAt(0), 16777619) >>> 0, 2166136261);
