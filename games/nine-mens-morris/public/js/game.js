@@ -12,13 +12,15 @@
  * - 飛ぶ：盤の上の駒が3つになった人は、動かすときに、線に関係なくどの空き点へも飛べる
  * - 負け：駒（盤の上と手持ちの合計）が2つ以下になる、または自分の番で動かせる駒がなくなる
  *
+ * 駒の数（options.men：6・12。ないときは 9。rules.js の morrisOf）。12 は、置き終えて盤が全部埋まったら引き分け
+ *
  * ルールにない点・画面の都合で決めた点（README にも書く）
  * - 引き分け：同じ局面が3回出たとき、または駒を取らないまま MAX_QUIET 手（両者の合計）続いたときは引き分け（終わらない試合を防ぐ）
  * - 置いている間（手持ちがある間）は、置けない点がないので、動けなくなる負けは動かす段階だけ
  * - 取れる駒が盤に1つもないとき（手持ちだけが残っているとき）は、ミルを作っても取らない
  */
 
-import { WHITE, BLACK, PIECES, colorOf, other, COLOR_NAME, ptName, NEIGHBORS, inMill, closesMill, countOn, isFlying, emptyPoints, moveList, removableFor, formedMills } from './rules.js';
+import { WHITE, BLACK, colorOf, other, COLOR_NAME, ptName, morrisOf, inMill, closesMill, countOn, isFlying, emptyPoints, moveList, removableFor, formedMills } from './rules.js';
 import { withClock } from './clock-kit.js';
 
 export const PLAYERS = 2;
@@ -38,7 +40,8 @@ class Game {
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
         this.board = Array(24).fill(0);
         this.firstSeat = options.firstSeat === 1 ? 1 : 0;
-        this.hand = [PIECES, PIECES];   // 席ごとの手持ち
+        this.men = morrisOf(options.men).men;
+        this.hand = [this.men, this.men];   // 席ごとの手持ち
         this.current = this.firstSeat;
         this.mustRemove = false;        // ミルができて、相手の駒を取る途中
         this.ply = 0;                   // 受け付けた操作の数
@@ -47,7 +50,7 @@ class Game {
         this.seen = new Map();          // 動かす段階の局面の出た回数
         this.phase = 'place';           // place（まだ置く駒がある）・move・end
         this.winner = null;             // 勝った席（引き分けは null）
-        this.reason = null;             // 終わった理由：pieces・blocked・repeat・limit
+        this.reason = null;             // 終わった理由：pieces・blocked・repeat・limit・full
         this.lastMove = null;
         this.commands = [];
         this.logs = [];
@@ -65,6 +68,10 @@ class Game {
         return this.isOver() ? [] : [this.current];
     }
 
+    get morris() {
+        return morrisOf(this.men);
+    }
+
     // その席の駒の色（先手だけ白）
     seatColor(seat) {
         return colorOf(seat, this.firstSeat);
@@ -77,7 +84,7 @@ class Game {
     }
 
     flying(seat) {
-        return !this.isOver() && isFlying(this.board, this.hand[seat], this.seatColor(seat));
+        return !this.isOver() && isFlying(this.board, this.hand[seat], this.seatColor(seat), this.morris);
     }
 
     // 今の手番の、次にできること。step：place・move・remove
@@ -94,11 +101,11 @@ class Game {
         const result = { step, place: [], moves: [], remove: [] };
         if (this.isOver() || seat !== this.current) return result;
         if (step === 'remove') {
-            result.remove = removableFor(this.board, other(color));
+            result.remove = removableFor(this.board, other(color), this.morris);
         } else if (step === 'place') {
-            result.place = emptyPoints(this.board).map(pt => ({ pt, mill: closesMill(this.board, pt, color) }));
+            result.place = emptyPoints(this.board, this.morris).map(pt => ({ pt, mill: closesMill(this.board, pt, color, null, this.morris) }));
         } else {
-            result.moves = moveList(this.board, color, this.flying(seat)).map(m => ({ ...m, mill: closesMill(this.board, m.to, color, m.from) }));
+            result.moves = moveList(this.board, color, this.flying(seat), this.morris).map(m => ({ ...m, mill: closesMill(this.board, m.to, color, m.from, this.morris) }));
         }
         return result;
     }
@@ -114,23 +121,23 @@ class Game {
         let record;
         if (command.type === 'place') {
             if (step !== 'place') return this.fail(step === 'remove' ? '先に、取る駒を選んでください' : 'もう置く駒はありません。駒を動かしてください');
-            if (!isPt(command.pt)) return this.fail('点が正しくありません');
+            if (!isPt(command.pt) || !this.morris.points.includes(command.pt)) return this.fail('点が正しくありません');
             if (this.board[command.pt]) return this.fail('そこには置けません');
             record = { type: 'place', pt: command.pt };
             this.place(seat, color, command.pt);
         } else if (command.type === 'move') {
             if (step !== 'move') return this.fail(step === 'remove' ? '先に、取る駒を選んでください' : 'まだ置く駒が残っています。駒を置いてください');
             const { from, to } = command;
-            if (!isPt(from) || !isPt(to)) return this.fail('点が正しくありません');
+            if (!isPt(from) || !isPt(to) || !this.morris.points.includes(to)) return this.fail('点が正しくありません');
             if (this.board[from] !== color) return this.fail('動かせるのは自分の駒だけです');
             if (this.board[to]) return this.fail('そこには動かせません');
-            if (!this.flying(seat) && !NEIGHBORS[from].includes(to)) return this.fail('線でつながった隣の点にだけ動かせます');
+            if (!this.flying(seat) && !this.morris.neighbors[from].includes(to)) return this.fail('線でつながった隣の点にだけ動かせます');
             record = { type: 'move', from, to };
             this.move(seat, color, from, to);
         } else if (command.type === 'remove') {
             if (step !== 'remove') return this.fail('今は駒を取れません');
             if (!isPt(command.pt) || this.board[command.pt] !== other(color)) return this.fail('相手の駒を選んでください');
-            if (!removableFor(this.board, other(color)).includes(command.pt)) return this.fail('ミルの中の駒は取れません');
+            if (!removableFor(this.board, other(color), this.morris).includes(command.pt)) return this.fail('ミルの中の駒は取れません');
             record = { type: 'remove', pt: command.pt };
             this.remove(seat, color, command.pt);
         } else {
@@ -144,7 +151,7 @@ class Game {
     place(seat, color, pt) {
         this.board[pt] = color;
         this.hand[seat]--;
-        const mill = closesMill(this.board, pt, color);
+        const mill = closesMill(this.board, pt, color, null, this.morris);
         this.lastMove = { seat, type: 'place', pt };
         this.log(`${this.players[seat].name}：${ptName(pt)}に置く${mill ? '（ミル）' : ''}`);
         this.pushEvent({ type: 'place', seat, pt, mill });
@@ -152,10 +159,10 @@ class Game {
     }
 
     move(seat, color, from, to) {
-        const fly = !NEIGHBORS[from].includes(to);
+        const fly = !this.morris.neighbors[from].includes(to);
         this.board[from] = 0;
         this.board[to] = color;
-        const mill = closesMill(this.board, to, color);
+        const mill = closesMill(this.board, to, color, null, this.morris);
         this.lastMove = { seat, type: 'move', from, to };
         this.log(`${this.players[seat].name}：${ptName(from)}→${ptName(to)}${fly ? '（飛ぶ）' : ''}${mill ? '（ミル）' : ''}`);
         this.pushEvent({ type: 'move', seat, from, to, fly, mill });
@@ -164,7 +171,7 @@ class Game {
 
     // 置く・動かすの後：ミルができて取れる駒があれば、取る段階へ。なければ番を終える
     afterAction(seat, color, mill) {
-        if (mill && removableFor(this.board, other(color)).length) {
+        if (mill && removableFor(this.board, other(color), this.morris).length) {
             this.mustRemove = true;
             return;
         }
@@ -198,7 +205,9 @@ class Game {
         if (this.hand[0] === 0 && this.hand[1] === 0) this.phase = 'move';
         if (this.phase === 'move') {
             if (!captured) this.quiet++;
-            const moves = moveList(this.board, this.seatColor(foe), this.flying(foe));
+            // 12 の駒は盤が埋まることがある。どちらも動けないので引き分け
+            if (!emptyPoints(this.board, this.morris).length) return this.finish(null, 'full');
+            const moves = moveList(this.board, this.seatColor(foe), this.flying(foe), this.morris);
             if (!moves.length) return this.finish(seat, 'blocked');
             const key = this.positionKey(foe);
             const count = (this.seen.get(key) ?? 0) + 1;
@@ -219,7 +228,8 @@ class Game {
             pieces: '駒が2つになった',
             blocked: '動かせる駒がなくなった',
             repeat: '同じ局面が3回出た',
-            limit: `駒を取らないまま${MAX_QUIET}手続いた`
+            limit: `駒を取らないまま${MAX_QUIET}手続いた`,
+            full: '盤が全部埋まった'
         }[reason];
         this.log(winner === null ? `引き分け（${text}）` : `終わり：${this.players[winner].name}の勝ち（${text}）`);
         this.pushEvent({ type: 'end', winner, reason });
@@ -227,11 +237,11 @@ class Game {
 
     // そろっているミル（画面で線を出す）
     mills() {
-        return formedMills(this.board);
+        return formedMills(this.board, this.morris);
     }
 
     inMill(pt) {
-        return inMill(this.board, pt);
+        return inMill(this.board, pt, this.morris);
     }
 
     // ---- 記録 ----

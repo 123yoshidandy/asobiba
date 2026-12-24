@@ -3,8 +3,6 @@
  * ナインメンズモリスに隠す情報はない。オンライン対戦では、このビューをそのまま各端末に送る
  */
 
-import { inMill } from './rules.js';
-
 import { MAX_QUIET } from './game.js';
 
 const DRAW_WARN_LEFT = 10; // 手数の上限まで残りこれだけになったら知らせる
@@ -31,7 +29,9 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         legal: { place: legal.place, moves: legal.moves.map(m => ({ ...m })), remove: [...legal.remove] },
         // そろっているミルと、ミルの中の駒（取れない駒）
         mills: game.mills(),
-        inMill: game.board.map((s, pt) => (s ? inMill(game.board, pt) : false)),
+        inMill: game.board.map((s, pt) => (s ? game.inMill(pt) : false)),
+        // 9 以外の遊び方だけ
+        ...(game.men !== 9 ? { men: game.men } : {}),
         myTurn,
         // 引き分けの予告に使う。今の局面が出た回数と、引き分けまでの残りの手の数（取る駒を選ぶ途中は、番が終わっていないので数えない）
         repeat: game.mustRemove ? 0 : game.seen.get(game.positionKey()) ?? 0,

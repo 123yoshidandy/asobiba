@@ -7,11 +7,13 @@
  * - 深さと局面の数（node の上限）で打ち切り、時間は使わない（端末の速さで手が変わらないように）
  */
 
-import { NEIGHBORS, MILLS, MILLS_AT } from './rules.js';
+import { morrisOf } from './rules.js';
+
+// 遊び方（駒の数）ごとの点・線は、最後の引数 v（rules.js の morrisOf。省略すると 9）
 
 export const WIN = 100000;
 const NONE = 24;
-const DEGREE = NEIGHBORS.map(list => list.length);
+const NINE = morrisOf(9);
 
 const decode = (code) => {
     const rem = code % 25;
@@ -26,8 +28,8 @@ const countOf = (b, color) => {
     return n;
 };
 
-const closes = (b, to, color, from) => {
-    const lines = MILLS_AT[to];
+const closes = (b, to, color, from, v = NINE) => {
+    const lines = v.millsAt[to];
     for (let k = 0; k < lines.length; k++) {
         const m = lines[k];
         let ok = true;
@@ -40,9 +42,9 @@ const closes = (b, to, color, from) => {
     return false;
 };
 
-const inMillAt = (b, pt) => {
+const inMillAt = (b, pt, v) => {
     const color = b[pt];
-    const lines = MILLS_AT[pt];
+    const lines = v.millsAt[pt];
     for (let k = 0; k < lines.length; k++) {
         const m = lines[k];
         if (b[m[0]] === color && b[m[1]] === color && b[m[2]] === color) return true;
@@ -51,26 +53,26 @@ const inMillAt = (b, pt) => {
 };
 
 // 取れる駒（ミルの外。すべてミルの中ならどれでも）
-export function removables(b, victim) {
+export function removables(b, victim, v = NINE) {
     const free = [];
     const all = [];
     for (let pt = 0; pt < 24; pt++) {
         if (b[pt] !== victim) continue;
         all.push(pt);
-        if (!inMillAt(b, pt)) free.push(pt);
+        if (!inMillAt(b, pt, v)) free.push(pt);
     }
     return free.length ? free : all;
 }
 
 // color の手を out に書き、数を返す（ミルを作る手が先頭に並ぶ）
-export function generate(b, h, color, out) {
+export function generate(b, h, color, out, v = NINE) {
     const victim = 3 - color;
     let n = 0;
     let rems = null;
     let head = 0; // out[0..head) がミルを作る手
     const add = (from, to, mill) => {
         if (mill) {
-            rems ??= removables(b, victim);
+            rems ??= removables(b, victim, v);
             if (rems.length) {
                 // 先頭側に差し込む（順序は問わない）
                 for (const rem of rems) {
@@ -83,18 +85,18 @@ export function generate(b, h, color, out) {
         out[n++] = (from * 24 + to) * 25 + NONE;
     };
     if (h[color] > 0) {
-        for (let pt = 0; pt < 24; pt++) if (b[pt] === 0) add(NONE, pt, closes(b, pt, color, -1));
+        for (const pt of v.points) if (b[pt] === 0) add(NONE, pt, closes(b, pt, color, -1, v));
     } else {
-        const flying = countOf(b, color) === 3;
+        const flying = v.flying && countOf(b, color) === 3;
         for (let from = 0; from < 24; from++) {
             if (b[from] !== color) continue;
             if (flying) {
-                for (let to = 0; to < 24; to++) if (b[to] === 0) add(from, to, closes(b, to, color, from));
+                for (const to of v.points) if (b[to] === 0) add(from, to, closes(b, to, color, from, v));
             } else {
-                const around = NEIGHBORS[from];
+                const around = v.neighbors[from];
                 for (let k = 0; k < around.length; k++) {
                     const to = around[k];
-                    if (b[to] === 0) add(from, to, closes(b, to, color, from));
+                    if (b[to] === 0) add(from, to, closes(b, to, color, from, v));
                 }
             }
         }
@@ -119,11 +121,11 @@ export function undo(b, h, color, code) {
 }
 
 // あと1つでミルになる並び（2つがその色で、残りが空き）と、そこへ届く駒があるか
-function threats(b, h, color) {
+function threats(b, h, color, v) {
     let sure = 0;
     let loose = 0;
-    for (let k = 0; k < MILLS.length; k++) {
-        const m = MILLS[k];
+    for (let k = 0; k < v.mills.length; k++) {
+        const m = v.mills[k];
         let mine = 0;
         let gap = -1;
         for (let i = 0; i < 3; i++) {
@@ -134,12 +136,12 @@ function threats(b, h, color) {
         if (mine !== 2 || gap < 0) continue;
         let reach = h[color] > 0;
         if (!reach) {
-            const around = NEIGHBORS[gap];
+            const around = v.neighbors[gap];
             for (let i = 0; i < around.length; i++) {
                 const q = around[i];
                 if (b[q] === color && !m.includes(q)) { reach = true; break; }
             }
-            if (!reach && countOf(b, color) === 3) reach = true;
+            if (!reach && v.flying && countOf(b, color) === 3) reach = true;
         }
         if (reach) sure++;
         else loose++;
@@ -148,7 +150,7 @@ function threats(b, h, color) {
 }
 
 // 手番 me から見た局面の点
-export function evaluate(b, h, me, ply = 0) {
+export function evaluate(b, h, me, ply = 0, v = NINE) {
     const foe = 3 - me;
     let score = 90 * (h[me] - h[foe]);
     let blockedMe = 0;
@@ -159,9 +161,9 @@ export function evaluate(b, h, me, ply = 0) {
         const s = b[pt];
         if (!s) continue;
         const side = s === me ? 1 : -1;
-        score += side * (100 + DEGREE[pt] * 3);
+        score += side * (100 + v.neighbors[pt].length * 3);
         let free = 0;
-        const around = NEIGHBORS[pt];
+        const around = v.neighbors[pt];
         for (let i = 0; i < around.length; i++) if (b[around[i]] === 0) free++;
         if (free === 0) {
             if (side > 0) blockedMe++;
@@ -170,8 +172,8 @@ export function evaluate(b, h, me, ply = 0) {
     }
     let millsMe = 0;
     let millsFoe = 0;
-    for (let k = 0; k < MILLS.length; k++) {
-        const m = MILLS[k];
+    for (let k = 0; k < v.mills.length; k++) {
+        const m = v.mills[k];
         const s = b[m[0]];
         if (s && b[m[1]] === s && b[m[2]] === s) {
             if (s === me) millsMe++;
@@ -179,12 +181,12 @@ export function evaluate(b, h, me, ply = 0) {
         }
     }
     score += 30 * (millsMe - millsFoe);
-    const [sureMe, looseMe] = threats(b, h, me);
-    const [sureFoe, looseFoe] = threats(b, h, foe);
+    const [sureMe, looseMe] = threats(b, h, me, v);
+    const [sureFoe, looseFoe] = threats(b, h, foe, v);
     score += 18 * (sureMe - sureFoe) + 5 * (looseMe - looseFoe);
     if (moving) {
-        if (countOf(b, me) > 3) {
-            if (mobilityMe === 0) return -WIN + ply; // 動かせる駒がない（負け）
+        if (!v.flying || countOf(b, me) > 3) {
+            if (mobilityMe === 0) return isFull(b, v) ? 0 : -WIN + ply; // 動かせる駒がない（負け。盤が全部埋まったら引き分け）
             if (countOf(b, foe) > 3 && blockedFoe === countOf(b, foe)) score += 300; // 相手が全部動けない（動かしたあとの相手の番で負けにできる）
         }
         score += 14 * (blockedFoe - blockedMe);
@@ -196,8 +198,11 @@ export function evaluate(b, h, me, ply = 0) {
 
 const ABORT = Symbol('abort');
 
+const isFull = (b, v) => v.points.every(pt => b[pt] !== 0);
+
 class Searcher {
-    constructor(limit) {
+    constructor(limit, v = NINE) {
+        this.v = v;
         this.nodes = 0;
         this.limit = limit;
         this.b = new Int8Array(24);
@@ -213,10 +218,10 @@ class Searcher {
     nega(depth, color, alpha, beta, ply) {
         this.tick();
         const { b, h } = this;
-        if (depth === 0) return evaluate(b, h, color, ply);
+        if (depth === 0) return evaluate(b, h, color, ply, this.v);
         const out = this.buf[ply];
-        const n = generate(b, h, color, out);
-        if (n === 0) return -WIN + ply; // 動かせる手がない（負け）
+        const n = generate(b, h, color, out, this.v);
+        if (n === 0) return isFull(b, this.v) ? 0 : -WIN + ply; // 動かせる手がない（負け。盤が全部埋まったら引き分け）
         const foe = 3 - color;
         let best = -Infinity;
         for (let i = 0; i < n; i++) {
@@ -234,12 +239,13 @@ class Searcher {
 
 /**
  * 根の手それぞれの点
- * position：{ board（長さ24。0 なし・1 白・2 黒）, hand（[白の手持ち, 黒の手持ち]）, color（手番の色）, pending（ミルができて、取る駒を選ぶ途中か）}
+ * position：{ board（長さ24。0 なし・1 白・2 黒）, hand（[白の手持ち, 黒の手持ち]）, color（手番の色）, pending（ミルができて、取る駒を選ぶ途中か）, men（9 以外のときだけ）}
  * opt：{ depth（必ず読む深さ）, maxDepth, nodeLimit }
  * 戻り値：{ scored: [{ code, score }], depth, nodes }（pending のときの code は、取る点を rem に入れた置く手の形ではなく、取る点そのもの）
  */
 export function analyze(position, opt) {
-    const s = new Searcher(Infinity);
+    const v = morrisOf(position.men);
+    const s = new Searcher(Infinity, v);
     const { b, h } = s;
     position.board.forEach((v, i) => { b[i] = v; });
     h[1] = position.hand[0];
@@ -248,10 +254,10 @@ export function analyze(position, opt) {
     const foe = 3 - color;
     const roots = [];
     if (position.pending) {
-        removables(b, foe).forEach(pt => roots.push(pt));
+        removables(b, foe, v).forEach(pt => roots.push(pt));
     } else {
         const out = s.buf[0];
-        const n = generate(b, h, color, out);
+        const n = generate(b, h, color, out, v);
         for (let i = 0; i < n; i++) roots.push(out[i]);
     }
     if (!roots.length) return { scored: [], depth: 0, nodes: 0 };

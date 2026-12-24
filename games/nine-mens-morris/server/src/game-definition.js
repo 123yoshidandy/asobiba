@@ -12,7 +12,14 @@ import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-playe
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
 import { withClockDefinition, FISCHER_PRESETS } from '../../public/js/clock-kit.js';
 
-const level = levelSettings(normalizeLevel);
+// 駒の数（'9'・'6'・'12'。既定 '9'。設定のない古い部屋は 9）
+const MEN_VALUES = ['9', '6', '12'];
+const level = levelSettings(normalizeLevel, {
+    base: {
+        defaults: () => ({ men: '9' }),
+        validate: (patch, current) => ({ men: MEN_VALUES.includes(String(patch?.men)) ? String(patch.men) : current?.men ?? '9' })
+    }
+});
 
 const definition = {
     minPlayers: PLAYERS,
@@ -24,7 +31,8 @@ const definition = {
 
     // 部屋の CPU の強さは、ロビーで選ぶ。乱数は使わない
     // 先手（白）の席は beginMatch が決めた firstSeat（毎回ランダム）。席順は変えない
-    create: ({ players, settings, firstSeat }) => new Game(level.players(players, settings), { firstSeat: firstSeat ?? 0 }),
+    create: ({ players, settings, firstSeat }) => new Game(level.players(players, settings),
+        { firstSeat: firstSeat ?? 0, ...(settings?.men === '6' || settings?.men === '12' ? { men: Number(settings.men) } : {}) }),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
     persist: (game) => game.persist(),
