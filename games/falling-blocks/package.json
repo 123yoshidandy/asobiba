@@ -8,6 +8,10 @@
     "bot-bench": "node scripts/bot-bench.mjs"
   },
   "portal": {
+    "variants": [
+      "見えないブロック",
+      "5マスのブロック"
+    ],
     "original": "Falling Blocks",
     "aliases": [
       "おちものぶろっく",

@@ -272,13 +272,25 @@ export const cycleGenre = (state, value, choices) => {
     return { genres: order([...state.genres, value]), excludeGenres: [...(state.excludeGenres ?? [])] };
 };
 
-// game は { search（正規化した名前・原題・フォルダ名）, players（人数の一覧）, genres, minutes（[短い, 長い] か null）, weight（1〜5 か null）,
+// 変わった遊び方（package.json の portal.variants）の検索。語が当たった遊び方の名前（元の表記）を返す。
+// 当たり：遊び方の名前の一部（1文字は漢字だけ。「霧」など）か、「霧のチェス」「目隠し五目並べ」のように、遊び方（と「の」）にゲームの名前の頭を続けた形
+const variantsFor = (game, word) => (game.variants ?? []).filter((variant) => {
+    const text = normalize(variant);
+    if ((word.length >= 2 || /\p{Script=Han}/u.test(word)) && text.includes(word)) return true;
+    if (!word.startsWith(text)) return false;
+    const rest = word.slice(text.length).replace(/^の/, '');
+    return rest.length > 0 && (game.name ?? '').split('/').some((name) => name.startsWith(rest));
+});
+// ゲームの札に出す、当たった遊び方（名前・原題に当たった語は数えない。重なりなし）
+export const variantHits = (game, q) => [...new Set(queryWords(q).filter((word) => !game.search.includes(word)).flatMap((word) => variantsFor(game, word)))];
+
+// game は { search（正規化した名前・原題・フォルダ名）, variants（変わった遊び方の名前）, players（人数の一覧）, genres, minutes（[短い, 長い] か null）, weight（1〜5 か null）,
 //   timeRank・weightRank（全ゲームの中での順位。0 始まり。書いていなければ null）, fav（お気に入りか）, played（遊んだことがあるか）}
 // 時間や難しさを書いていないゲームは、その範囲を狭めたときには出さない
 export const queryWords = (q) => q.split(/[\s　]+/).map(normalize).filter(Boolean);
 export const matches = (game, state) => {
     const words = queryWords(state.q);
-    if (!words.every((word) => game.search.includes(word) || (word.length >= 2 && (game.keywords ?? '').includes(word)))) return false;
+    if (!words.every((word) => game.search.includes(word) || (word.length >= 2 && (game.keywords ?? '').includes(word)) || variantsFor(game, word).length > 0)) return false;
     if (state.fav && !game.fav) return false;
     // 人数：範囲の中の人数で遊べるものを残す（7人以上は「6人以上」として数える。5〜5 なら5人ちょうどで遊べるもの）
     if (state.players && !game.players.some((n) => Math.min(n, MANY_PLAYERS) >= state.players[0] && Math.min(n, MANY_PLAYERS) <= state.players[1])) return false;
@@ -296,12 +308,13 @@ const byTime = (a, b) => (a.timeRank ?? Infinity) - (b.timeRank ?? Infinity);
 const byWeight = (a, b) => (a.weightRank ?? Infinity) - (b.weightRank ?? Infinity);
 // 新着順：追加日の新しい順。追加日のないものは最後（同じなら一覧の順のまま）
 const byAdded = (a, b) => (a.added ? (b.added ? (a.added < b.added ? 1 : a.added > b.added ? -1 : 0) : -1) : b.added ? 1 : 0);
-// 検索の当たり具合（小さいほど先）：0 名前の頭、1 名前の中、2 原題・別名・フォルダ名、3 言い換え（ジャンル・人数など）。語が複数なら、いちばん遠いもの
+// 検索の当たり具合（小さいほど先）：0 名前の頭、1 名前の中、2 原題・別名・フォルダ名、2.5 変わった遊び方、3 言い換え（ジャンル・人数など）。語が複数なら、いちばん遠いもの
 export const searchRank = (game, words) => Math.max(0, ...words.map((word) => {
     const names = (game.name ?? '').split('/').filter(Boolean);
     if (names.some((name) => name.startsWith(word))) return 0;
     if (names.some((name) => name.includes(word))) return 1;
-    return game.search.includes(word) ? 2 : 3;
+    if (game.search.includes(word)) return 2;
+    return variantsFor(game, word).length > 0 ? 2.5 : 3;
 }));
 export const sortGames = (games, sort, q = '') => {
     const words = queryWords(q);

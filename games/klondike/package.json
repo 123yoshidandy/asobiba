@@ -8,6 +8,9 @@
     "solver-bench": "node scripts/solver-bench.mjs"
   },
   "portal": {
+    "variants": [
+      "3枚めくり"
+    ],
     "playingCards": true,
     "original": "Klondike",
     "aliases": [

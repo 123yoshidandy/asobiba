@@ -9,12 +9,19 @@
   },
   "portal": {
     "original": "Battleship",
-    "aliases": ["かいせんげーむ"],
+    "aliases": [
+      "かいせんげーむ"
+    ],
     "genres": [
       "アブストラクト"
     ],
     "minutes": 10,
-    "weight": 1
+    "weight": 1,
+    "variants": [
+      "命中でもう一度",
+      "一斉射撃",
+      "艦が動く"
+    ]
   },
   "dependencies": {
     "netplay-kit": "*"

@@ -8,6 +8,11 @@
     "solver-bench": "node scripts/solver-bench.mjs"
   },
   "portal": {
+    "variants": [
+      "六角の盤",
+      "端がつながる",
+      "地雷が複数"
+    ],
     "original": "Minesweeper",
     "aliases": [
       "まいんすいーぱー",

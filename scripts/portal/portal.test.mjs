@@ -9,7 +9,7 @@ import {
     normalize, parseState, stateToSearch, matches, toggleChoice, activeFilterCount, clearFilters, isEmptyState, EMPTY_STATE,
     sortGames, nextPlayed, timeLevels, weightLevels, levelRange, normalizeRank, readingKey, compareByReading, hasReading, isBeginnerPreset, toggleBeginner, resultsHeading, searchKeywords, searchRank,
     isNewGame, pickRandom, pickCandidates, CANDIDATES, todayString, NEW_DAYS,
-    cycleGenre, hasExplicitConditions, createFilterMemory, LAST_FILTERS_KEY
+    cycleGenre, hasExplicitConditions, createFilterMemory, LAST_FILTERS_KEY, variantHits
 } from './filter.js';
 import { memoryStorage } from './settings-model.js';
 import { loadAdded } from './added.mjs';
@@ -605,4 +605,38 @@ test('絞り込みの保存：URL に条件があれば URL が優先。検索�
     const broken = { getItem() { throw new Error('x'); }, setItem() { throw new Error('x'); } };
     assert.equal(createFilterMemory({ storage: broken }).load(), '');
     createFilterMemory({ storage: broken }).save(state({ fav: true }));
+});
+
+test('検索：変わった遊び方の名前（と「霧のチェス」の形）で見つかり、当たった遊び方を返す', () => {
+    const chess = game({ search: normalize('チェス/chess'), name: normalize('チェス'), variants: ['霧', '王手3回'] });
+    for (const q of ['霧', 'きりがない', '霧のチェス', '霧ちぇす']) {
+        const expected = q !== 'きりがない';
+        assert.equal(matches(chess, state({ q })), expected, q);
+        assert.deepEqual(variantHits(chess, q), expected ? ['霧'] : [], q);
+    }
+    assert.deepEqual(variantHits(chess, 'チェス'), [], '名前に当たった語は、遊び方を出さない');
+    assert.deepEqual(variantHits(chess, 'ちぇす 王手'), ['王手3回']);
+    assert.ok(!matches(chess, state({ q: '王手 ごもく' })));
+    const gomoku = game({ search: normalize('五目並べ'), name: normalize('五目並べ'), variants: ['目隠し'] });
+    assert.ok(matches(gomoku, state({ q: '目隠し五目並べ' })));
+    assert.ok(!matches(gomoku, state({ q: '目隠しチェス' })));
+});
+
+test('portal.variants は短い名前の一覧。形が違えば errors に入れ、空にする', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'variants-'));
+    try {
+        const read = (variants) => {
+            mkdirSync(join(dir, 'a', 'public'), { recursive: true });
+            writeFileSync(join(dir, 'a', 'package.json'), JSON.stringify({ portal: { original: 'A', genres: ['協力'], players: [2], variants } }));
+            return gameMetadata(dir, 'a');
+        };
+        assert.deepEqual(read(['霧', '逆ルール']).variants, ['霧', '逆ルール']);
+        assert.deepEqual(read(['霧', '逆ルール']).errors, []);
+        for (const bad of ['霧', [''], ['霧', '霧'], ['a|b'], ['あ'.repeat(13)], [1]]) {
+            assert.equal(read(bad).errors.length, 1, JSON.stringify(bad));
+            assert.deepEqual(read(bad).variants, []);
+        }
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
 });

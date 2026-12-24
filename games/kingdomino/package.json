@@ -8,6 +8,10 @@
     "cpu-match": "node scripts/cpu-match.mjs"
   },
   "portal": {
+    "variants": [
+      "中王国",
+      "調和"
+    ],
     "original": "Kingdomino",
     "genres": [
       "タイル配置"

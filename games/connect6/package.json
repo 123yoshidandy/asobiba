@@ -14,6 +14,9 @@
     "test-kit": "*"
   },
   "portal": {
+    "variants": [
+      "目隠し"
+    ],
     "original": "Connect6",
     "aliases": [
       "コネクト6",

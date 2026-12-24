@@ -8,6 +8,10 @@
     "cpu-match": "node scripts/cpu-match.mjs"
   },
   "portal": {
+    "variants": [
+      "トンネル",
+      "ジョーカー"
+    ],
     "playingCards": true,
     "original": "七並べ",
     "aliases": ["ななならべ"],

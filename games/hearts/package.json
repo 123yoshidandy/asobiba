@@ -13,8 +13,14 @@
     "genres": [
       "カードゲーム"
     ],
-    "minutes": [20, 30],
-    "weight": 2
+    "minutes": [
+      20,
+      30
+    ],
+    "weight": 2,
+    "variants": [
+      "チーム戦"
+    ]
   },
   "dependencies": {
     "netplay-kit": "*"

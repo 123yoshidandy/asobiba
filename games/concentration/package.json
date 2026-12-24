@@ -8,6 +8,9 @@
     "cpu-match": "node scripts/cpu-match.mjs"
   },
   "portal": {
+    "variants": [
+      "3枚そろえる"
+    ],
     "playingCards": true,
     "original": "Concentration",
     "aliases": ["しんけいすいじゃく"],

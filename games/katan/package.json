@@ -12,6 +12,9 @@
     "netplay-kit": "*"
   },
   "portal": {
+    "variants": [
+      "リアルタイム"
+    ],
     "original": "Catan",
     "aliases": [
       "かたん"

@@ -8,6 +8,13 @@
     "cpu-match": "node scripts/cpu-match.mjs"
   },
   "portal": {
+    "variants": [
+      "チーム戦",
+      "階段",
+      "縛り",
+      "スペ3返し",
+      "11バック"
+    ],
     "playingCards": true,
     "original": "大富豪（大貧民）",
     "aliases": ["だいふごう"],

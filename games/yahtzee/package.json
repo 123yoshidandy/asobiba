@@ -11,6 +11,9 @@
     "test-kit": "*"
   },
   "portal": {
+    "variants": [
+      "3列"
+    ],
     "original": "Yahtzee",
     "genres": [
       "ダイス"

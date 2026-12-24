@@ -7,6 +7,9 @@
     "test:watch": "vitest"
   },
   "portal": {
+    "variants": [
+      "回転"
+    ],
     "original": "Jigsaw Puzzle",
     "aliases": [
       "ジグソー",

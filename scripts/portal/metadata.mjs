@@ -5,6 +5,8 @@
 //   画面側の写しがなく、server/src/game-definition.js（ゲームの定義）だけのゲームは、まだ画面から対戦できないので含めない
 // - 原題とジャンル：package.json の portal.original と portal.genres に書く（コードからは分からないため）。
 //   portal.aliases（読みや別名）は任意
+// - 変わった遊び方の名前：portal.variants（任意。一覧の検索で名前から見つけるための短い名前の一覧。例 ["霧", "逆ルール"]）。
+//   強さ・人数・持ち時間・盤の大きさだけの違いは入れない
 // - 標準の52枚のトランプ（スート・ランク）で遊ぶゲームは、package.json の portal.playingCards を true にする。
 //   ジャンル「トランプ」は portal.genres に書かず、ここから付ける（花札・UNO 型・専用カードのゲームは含めない）
 // - 遊ぶ時間と難しさ：package.json の portal.minutes と portal.weight に書く（docs/standards.md の portal-meta）
@@ -78,6 +80,11 @@ export const parseMinutes = (value) => {
 };
 export const isWeight = (value) => Number.isInteger(value) && value >= 1 && value <= 5;
 
+// portal.variants の1つの長さの上限（一覧の札に小さく出すので、短くする）
+export const VARIANT_MAX_LENGTH = 12;
+const isVariantList = (value) => Array.isArray(value) && new Set(value).size === value.length
+    && value.every((v) => typeof v === 'string' && v.trim() === v && v.length > 0 && v.length <= VARIANT_MAX_LENGTH && !v.includes('|'));
+
 const isPlayerList = (value) => Array.isArray(value) && value.length > 0
     && value.every((n, i) => Number.isInteger(n) && n >= 1 && (i === 0 || n > value[i - 1]));
 
@@ -103,6 +110,10 @@ export const gameMetadata = (gamesDir, game, { urlFile = join(gamesDir, '..', 'o
     const aliases = portal?.aliases ?? [];
     if (!Array.isArray(aliases) || !aliases.every((a) => typeof a === 'string' && a.trim())) {
         errors.push('portal.aliases は、読みや別名の文字列の一覧で書く');
+    }
+
+    if (portal?.variants !== undefined && !isVariantList(portal.variants)) {
+        errors.push(`portal.variants は、変わった遊び方の名前（${VARIANT_MAX_LENGTH}文字まで。重なりと「|」はなし）の一覧で書く`);
     }
 
     if (portal?.playingCards !== undefined && typeof portal.playingCards !== 'boolean') {
@@ -135,6 +146,7 @@ export const gameMetadata = (gamesDir, game, { urlFile = join(gamesDir, '..', 'o
         online: hasDeployedOnline(gameDir, publicDir, urlFile),
         original,
         aliases: Array.isArray(aliases) ? aliases.filter((a) => typeof a === 'string') : [],
+        variants: isVariantList(portal?.variants) ? portal.variants : [],
         genres: GENRES.filter((genre) => genres.includes(genre) || (genre === 'トランプ' && portal?.playingCards === true)
             || (genre === NON_BOARD_GENRE && !genres.includes('ボードゲーム'))),
         minutes,

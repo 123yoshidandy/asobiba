@@ -13,7 +13,11 @@
       "アブストラクト"
     ],
     "minutes": 20,
-    "weight": 2
+    "weight": 2,
+    "variants": [
+      "ベルギー並べ",
+      "ジャーマン並べ"
+    ]
   },
   "dependencies": {
     "netplay-kit": "*"

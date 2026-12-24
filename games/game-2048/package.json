@@ -8,6 +8,9 @@
     "hint-bench": "node scripts/hint-bench.mjs"
   },
   "portal": {
+    "variants": [
+      "3の倍数"
+    ],
     "original": "2048 Slide",
     "aliases": [
       "にせんよんじゅうはち",

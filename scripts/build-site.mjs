@@ -94,15 +94,16 @@ const added = loadAdded();
 const rank = JSON.parse(readFileSync(new URL('./portal/rank.json', import.meta.url), 'utf8'));
 const { levels: timeLevelList, levelOf, rankOf: timeRankOf, valueOf: timeValueOf, total: timeTotal } = timeLevels(entries.map((e) => ({ game: e.game, minutes: e.minutes, fine: rank[e.game]?.minutes })));
 const { levels: weightLevelList, levelOf: weightLevelOf, rankOf: weightRankOf, total: weightTotal } = weightLevels(entries.map((e) => ({ game: e.game, weight: e.weight, fine: rank[e.game]?.difficulty })));
-const cards = entries.map(({ game, name, shortName, icon, color, players, original, aliases, genres, minutes, weight, online }) => {
+const cards = entries.map(({ game, name, shortName, icon, color, players, original, aliases, genres, variants, minutes, weight, online }) => {
     // 名前・短い名前・原題・読み・フォルダ名を、区切り文字でつないで1つにする（語をまたいで当たらないように）
     const search = [name, shortName, original, ...aliases, game].map(normalize).join('/');
     const names = [name, shortName].filter(Boolean).map(normalize).join('/');
     const keywords = searchKeywords({ genres, players, minutes, weight, online });
-    return `            <li data-game="${escapeHtml(game)}" data-search="${escapeHtml(search)}" data-name="${escapeHtml(names)}" data-keywords="${escapeHtml(keywords)}" data-players="${players.join(' ')}" data-genres="${escapeHtml(genres.join('|'))}" data-minutes="${minutes ? minutes.join(' ') : ''}" data-time-level="${levelOf.get(game) ?? ''}" data-time-rank="${timeRankOf.get(game) ?? ''}" data-time-value="${timeValueOf.has(game) ? Math.round(timeValueOf.get(game)) : ''}" data-weight-level="${weightLevelOf.get(game) ?? ''}" data-weight-rank="${weightRankOf.get(game) ?? ''}" data-weight="${weight ?? ''}" data-added="${added[game] ?? ''}"><a href="${game}/" style="--color: ${escapeHtml(color)}">
+    return `            <li data-game="${escapeHtml(game)}" data-search="${escapeHtml(search)}" data-name="${escapeHtml(names)}" data-keywords="${escapeHtml(keywords)}" data-players="${players.join(' ')}" data-genres="${escapeHtml(genres.join('|'))}" data-variants="${escapeHtml(variants.join('|'))}" data-minutes="${minutes ? minutes.join(' ') : ''}" data-time-level="${levelOf.get(game) ?? ''}" data-time-rank="${timeRankOf.get(game) ?? ''}" data-time-value="${timeValueOf.has(game) ? Math.round(timeValueOf.get(game)) : ''}" data-weight-level="${weightLevelOf.get(game) ?? ''}" data-weight-rank="${weightRankOf.get(game) ?? ''}" data-weight="${weight ?? ''}" data-added="${added[game] ?? ''}"><a href="${game}/" style="--color: ${escapeHtml(color)}">
                 ${icon ? `<img src="${escapeHtml(icon)}" alt="" width="72" height="72" loading="lazy">` : ''}
                 <span class="name">${escapeHtml(name)}</span>
                 <span class="mine" hidden></span>
+                <span class="hit" hidden></span>
             </a><button type="button" class="fav" data-fav="${escapeHtml(game)}" aria-pressed="false" aria-label="${escapeHtml(name)} をお気に入りにする" hidden>☆</button></li>`;
 }).join('\n');
 
@@ -279,6 +280,16 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
         #pick-note a { color: var(--accent); font-weight: 600; }
         .mine { font-size: 0.7rem; font-weight: 600; color: var(--accent); white-space: nowrap; }
         .mine[hidden] { display: none; }
+        /* 検索で当たった、変わった遊び方の名前（page.js が入れる） */
+        .hit { font-size: 0.7rem; line-height: 1.3; text-align: center; color: var(--muted); max-width: 100%; overflow-wrap: anywhere; }
+        .hit[hidden] { display: none; }
+        /* 新しく足したゲームのお知らせ（news.js・page.js） */
+        #news { max-width: 1080px; margin: 0 auto; padding: 8px 16px 0; display: flex; align-items: center; gap: 4px; }
+        #news[hidden] { display: none; }
+        #news button { font: inherit; border: 1px solid var(--line); background: var(--card); color: inherit; border-radius: 8px; min-height: 44px; cursor: pointer; }
+        #news button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+        #news-show { flex: 1 1 auto; min-width: 0; padding: 4px 10px; font-size: 0.8rem; line-height: 1.35; text-align: left; overflow-wrap: anywhere; }
+        #news-close { flex: none; width: 44px; padding: 0; }
         /* 右上の道具（要望・不具合、設定、ログイン／記録）。入りきらなければ右寄せのまま次の行に回す */
         .head-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
         .toolbar { margin-left: auto; display: flex; align-items: center; gap: 6px; }
@@ -511,6 +522,10 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
 ${filters}
         </div>
     </section>
+    <div id="news" role="region" aria-label="新しいゲームのお知らせ" hidden>
+        <button type="button" id="news-show"></button>
+        <button type="button" id="news-close" aria-label="お知らせを閉じる" title="閉じる">×</button>
+    </div>
     <main>
         <div id="shelves">
         <section id="resume" class="shelf" aria-labelledby="resume-title" hidden>

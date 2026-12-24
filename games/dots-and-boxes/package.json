@@ -8,6 +8,10 @@
     "cpu-match": "node scripts/cpu-match.mjs"
   },
   "portal": {
+    "variants": [
+      "三角の盤",
+      "逆ルール"
+    ],
     "original": "Dots and Boxes",
     "genres": [
       "アブストラクト"

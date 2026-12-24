@@ -8,6 +8,9 @@
     "cpu-match": "node scripts/cpu-match.mjs"
   },
   "portal": {
+    "variants": [
+      "玄人ルール"
+    ],
     "original": "Omae, Moshikashite Rocket-dan?",
     "aliases": [
       "おまえもしかしてろけっとだん"

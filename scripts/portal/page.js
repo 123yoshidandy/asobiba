@@ -4,7 +4,8 @@ import { createFavorites } from './favorites.js';
 import { sharedSettings } from './settings-model.js';
 import { createRecent, recentShelf, frequentShelf, resumeShelf, similarShelf, SHOWN } from './recent.js';
 import { currentUser, resolveStatsUrl } from './user-stats.js';
-import { EMPTY_STATE, queryWords, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, cycleGenre, hasExplicitConditions, createFilterMemory, isBeginnerPreset, toggleBeginner, TIME_CHOICES, WEIGHT_CHOICES, WEIGHT_LABELS, PLAYER_MIN, MANY_PLAYERS, normalizeRank, normalizePlayers, nextPlayed, matches, sortGames, resultsHeading, pickRandom, pickCandidates } from './filter.js';
+import { EMPTY_STATE, queryWords, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, cycleGenre, hasExplicitConditions, createFilterMemory, isBeginnerPreset, toggleBeginner, TIME_CHOICES, WEIGHT_CHOICES, WEIGHT_LABELS, PLAYER_MIN, MANY_PLAYERS, normalizeRank, normalizePlayers, nextPlayed, matches, sortGames, resultsHeading, variantHits, pickRandom, pickCandidates } from './filter.js';
+import { createNews, newsText } from './news.js';
 
 const panel = document.getElementById('filters');
 const input = document.getElementById('q');
@@ -32,6 +33,8 @@ const cards = [...list.querySelectorAll(':scope > li')].map((li) => ({
     keywords: li.dataset.keywords ?? '',
     players: li.dataset.players.split(' ').filter(Boolean).map(Number),
     genres: li.dataset.genres.split('|').filter(Boolean),
+    variants: (li.dataset.variants ?? '').split('|').filter(Boolean),
+    hit: li.querySelector('.hit'),
     // 時間は「短い 長い」、難しさは 1〜5。書いていないゲームは空
     minutes: li.dataset.minutes ? li.dataset.minutes.split(' ').map(Number) : null,
     // 全ゲームを短い順・かんたんな順に並べたときの順位（シークバーの範囲）と、その目安（時間は分、難しさは段階）
@@ -62,7 +65,9 @@ const createShelf = (sectionId, listId) => {
             shelf.replaceChildren(...rest.map((card) => {
                 const li = document.createElement('li');
                 li.dataset.game = card.li.dataset.game;
-                li.append(card.li.querySelector('a').cloneNode(true));
+                const link = card.li.querySelector('a').cloneNode(true);
+                link.querySelector('.hit')?.remove(); // 検索で当たった遊び方は、一覧の札だけに出す
+                li.append(link);
                 return li;
             }));
         }
@@ -261,6 +266,9 @@ const render = () => {
         const hit = matches(card, state);
         card.li.hidden = !hit;
         if (hit) shown++;
+        const found = hit ? variantHits(card, state.q) : [];
+        card.hit.textContent = found.length > 0 ? `遊び方：${found.join('・')}` : '';
+        card.hit.hidden = found.length === 0;
     }
     for (const [key, value] of Object.entries({ players: state.players, time: state.time, weight: state.weight })) renderRange(key, value);
     for (const chip of chips) {
@@ -385,6 +393,27 @@ clear.addEventListener('click', () => update(clearFilters(state)));
 document.querySelectorAll('[data-reset]').forEach((button) => {
     button.addEventListener('click', () => update({ ...EMPTY_STATE, open: state.open }));
 });
+
+// 新しく足したゲームのお知らせ：前に見たときより後に足されたゲームを1行で出す（初めて開いた人には出さない。news.js）。
+// 押すと、絞り込みを外して新着順にし、一覧へ移る。閉じると、次に増えるまで出さない
+const newsBar = document.getElementById('news');
+const news = createNews({ storage });
+const addedGames = cards.map((card) => ({ game: card.li.dataset.game, name: card.li.querySelector('.name')?.textContent ?? card.li.dataset.game, added: card.added }));
+const fresh = news.check(addedGames);
+if (newsBar && fresh.length > 0) {
+    const show = document.getElementById('news-show');
+    show.textContent = newsText(fresh.map((game) => game.name));
+    show.addEventListener('click', () => {
+        update({ ...EMPTY_STATE, sort: 'new', open: state.open });
+        const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        results.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+    });
+    document.getElementById('news-close').addEventListener('click', () => {
+        news.dismiss(addedGames);
+        newsBar.hidden = true;
+    });
+    newsBar.hidden = false;
+}
 
 panel.hidden = false;
 render();
