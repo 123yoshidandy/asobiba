@@ -259,6 +259,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .btn.guess .line-icon { width: 26px; height: 26px; stroke-width: 3; }
 .btn.guess.high { color: #fff; background: linear-gradient(#f7a077, var(--accent)); box-shadow: 0 4px 0 var(--accent-deep); }
 .btn.guess.low { color: #fff; background: linear-gradient(#5b9ad0, var(--blue-deep)); box-shadow: 0 4px 0 #173a57; }
+.end-actions { display: flex; flex: none; grid-column: 1 / -1; justify-content: center; align-items: center; gap: 10px; margin: 0 auto; }
+.end-actions .btn { flex: none; width: auto; margin: 0; white-space: nowrap; }
 
 /* ---- ダイアログ ---- */
 
