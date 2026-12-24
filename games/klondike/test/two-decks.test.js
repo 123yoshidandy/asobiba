@@ -35,7 +35,7 @@ describe('2組のトランプ', () => {
         }
         expect(new Set(cardsOf(game)).size).toBe(104);
         expect(replay(game)).toEqual(game);
-        expect(legalCommands(game).length).toBeGreaterThan(0);
+        expect(game.won || legalCommands(game).length > 0).toBe(true); // 上がったあとは、打てる手がない
     });
 
     it('部屋の設定と記録を分ける', () => {
