@@ -155,6 +155,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     .topbar .icon-btn { width: 30px; padding: 0; height: 30px; }
     .role { padding: 3px 6px; }
 }
+@media (max-width: 374px) { .topbar { gap: 2px; } }
 .role .icon { width: 18px; height: 18px; }
 .role-digger { color: #3a2600; background: var(--accent); }
 .role-saboteur { color: #fff; background: #6b4a9e; }
