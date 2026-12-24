@@ -6,13 +6,13 @@
 import { HEAT, canShift, needCards } from './game.js';
 import { LAP, TRACKS, nextCorner } from './track.js';
 import { outcome } from './cpu-player.js';
-import { carHtml, trackHtml } from './art.js';
+import { carHtml, trackHtml, sceneHtml } from './art.js';
 
 export const resultNote = '進んだ距離の順';
 
 const json = (command) => `data-cmd='${JSON.stringify(command)}'`;
 
-export const titleArt = () => [0, 1, 2].map(seat => carHtml(seat, 'big')).join('');
+export const titleArt = () => sceneHtml();
 
 export const info = (view) => `${TRACKS[view.course].name}・${view.turns + 1}番・`;
 
@@ -35,7 +35,7 @@ export function renderTable(ctx) {
         const plan = planOf(ctx);
         if (plan.cards.length) aim = outcome(view, plan).to;
     }
-    const track = trackHtml(view.course, view.players, aim);
+    const track = trackHtml(view.course, view.players, aim, view.phase === 'end' ? null : view.you);
     if (view.you === null) return `<div class="players">${players}</div>${track}`;
     const me = view.players[view.you];
     const chosen = can ? planOf(ctx).gear : me.gear;
