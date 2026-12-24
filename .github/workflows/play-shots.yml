@@ -30,6 +30,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
+        with:
+          install: ${{ contains(inputs.scenes, 'lobby') }} # 対戦サーバーを立てるときだけ、依存を入れる
       - name: Install Japanese fonts
         uses: ./.github/actions/fonts
       - name: Warm up Chrome
