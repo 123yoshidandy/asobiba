@@ -1,5 +1,9 @@
 /**
- * ナインボールの進行（2人）
+ * ナインボールとエイトボールの進行（2人）。どちらかは options.variant（'eight'。省くとナインボール）
+ * エイトボール：球は15個。最初に正しく落とした組（1〜7 の無地か 9〜15 のしま）が自分の組。開いているうちは8番以外のどれに先に当ててもよい
+ *   自分の組を全部落としてから8番を落とせば勝ち。それより前に落とす・ファウルのショットで落とすと負け（ブレイクで落ちた8番は台に戻す）
+ *   ファウル（当たらない・自分の組でない球に先に当たる・手球が落ちる）は、相手が手球を好きな所に置く。穴の宣言はない
+ * ナインボール
  * ルールの要点：
  *   - ボールは手球と 1〜9 番。手球で、盤上にある最小の番号のボールに最初に当てる
  *   - 9番を、合法のショットでポケットに入れたら勝ち（最小の番号でなくても、最初に最小の番号に当たっていれば、どう入っても勝ち）
@@ -13,7 +17,7 @@
 
 import { createSeed, createRandom, shuffle } from './random.js';
 import {
-    simulate, unit, clampPower, canPlaceCue, R, TABLE_W, FOOT_SPOT, HEAD_SPOT, BALL_COUNT
+    simulate, unit, clampPower, canPlaceCue, R, TABLE_W, FOOT_SPOT, HEAD_SPOT
 } from './physics.js';
 
 export const PLAYER_COUNT = 2;
@@ -43,17 +47,77 @@ export function rackBalls(random) {
     return balls;
 }
 
+export const normalizeVariant = (v) => (v === 'eight' ? 'eight' : 'nine');
+export const groupOf = (id) => (id >= 1 && id <= 7 ? 'solid' : id >= 9 && id <= 15 ? 'stripe' : null);
+export const GROUP_LABELS = { solid: '1〜7（無地）', stripe: '9〜15（しま）' };
+const otherGroup = (group) => (group === 'solid' ? 'stripe' : 'solid');
+
+// エイトボールのラック：5列（1〜5個）。真ん中が8番、後ろの両端は無地としまを1つずつ、ほかはシードで並べる
+export function rackEight(random) {
+    const dy = Math.sqrt(3) * (R + 0.01);
+    const slots = [];
+    for (let row = 0; row < 5; row++) {
+        for (let k = 0; k <= row; k++) slots.push({ x: FOOT_SPOT.x + (k - row / 2) * (2 * R + 0.02), y: FOOT_SPOT.y - row * dy });
+    }
+    const solids = shuffle([1, 2, 3, 4, 5, 6, 7], random);
+    const stripes = shuffle([9, 10, 11, 12, 13, 14, 15], random);
+    const corners = shuffle([solids.pop(), stripes.pop()], random);
+    const rest = shuffle([...solids, ...stripes], random);
+    const ids = slots.map((_, i) => (i === 4 ? 8 : i === 10 ? corners[0] : i === 14 ? corners[1] : rest.pop()));
+    const balls = [{ id: 0, x: HEAD_SPOT.x, y: HEAD_SPOT.y, out: false }];
+    for (let id = 1; id <= 15; id++) {
+        const s = slots[ids.indexOf(id)];
+        balls.push({ id, x: s.x, y: s.y, out: false });
+    }
+    return balls;
+}
+
+// エイトボールで、最初に当ててよいボール。group が null（組が未定）なら、8番以外の全部
+export function eightTargets(balls, group) {
+    const on = balls.filter(b => !b.out && groupOf(b.id) && (!group || groupOf(b.id) === group)).map(b => b.id);
+    return on.length ? on : (balls[8].out ? [] : [8]);
+}
+
+/**
+ * エイトボールの1打の判定（CPU の読みも使う）
+ * before：打つ前のボール、group：打つ人の組（null は未定）、result：simulate の結果
+ * 返り値：{ foul, outcome（'win'・'loss'・null）, respot（8番を戻す）, assign（このショットで決まる打つ人の組）, keep（続けて打つ） }
+ */
+export function judgeEight(before, group, wasBreak, result) {
+    const cuePotted = result.potted.includes(0);
+    let foul = null;
+    if (result.firstContact === null) foul = 'miss';
+    else if (!eightTargets(before, group).includes(result.firstContact)) foul = 'wrong';
+    else if (cuePotted) foul = 'scratch';
+    if (!foul && cuePotted) foul = 'scratch';
+    let outcome = null;
+    let respot = false;
+    if (result.potted.includes(8)) {
+        if (wasBreak) respot = true;
+        else {
+            // 打つ前に、自分の組を全部落としていたときだけ、勝ち
+            const cleared = !!group && !before.some(b => !b.out && groupOf(b.id) === group);
+            outcome = !foul && cleared ? 'win' : 'loss';
+        }
+    }
+    const first = result.potted.find(id => groupOf(id));
+    const assign = !foul && !group && !outcome && first !== undefined ? groupOf(first) : null;
+    const mine = group ?? assign;
+    const keep = !foul && !outcome && result.potted.some(id => groupOf(id) && groupOf(id) === mine);
+    return { foul, outcome, respot, assign, keep };
+}
+
 // 場に残っている最小の番号の的球（なければ null）
 export function lowestBall(balls) {
     for (let id = 1; id <= 9; id++) if (!balls[id].out) return id;
     return null;
 }
 
-// 9番を戻す場所：フットスポットから、手球の側へ空いている所を探す
-export function respotNine(balls) {
+// id の球（9番・8番）を戻す場所：フットスポットから、手球の側へ空いている所を探す
+export function respotNine(balls, id = 9) {
     const free = (x, y) => {
-        for (let i = 0; i < BALL_COUNT; i++) {
-            if (i === 9 || balls[i].out) continue;
+        for (let i = 0; i < balls.length; i++) {
+            if (i === id || balls[i].out) continue;
             const dx = balls[i].x - x;
             const dy = balls[i].y - y;
             if (dx * dx + dy * dy < (2 * R + 0.05) ** 2) return false;
@@ -90,12 +154,15 @@ export default class Game {
     constructor(players, options = {}) {
         if (players.length !== PLAYER_COUNT) throw new Error('2人で遊びます');
         const seed = (options.seed ?? createSeed()) >>> 0;
-        this.options = { seed };
+        const variant = normalizeVariant(options.variant);
+        // ナインボールの記録は、今までの形（variant を持たない）
+        this.options = variant === 'eight' ? { seed, variant } : { seed };
+        this.variant = variant;
         const random = createRandom(seed);
         this.first = Math.floor(random() * PLAYER_COUNT);
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU }));
         this.state = {
-            balls: rackBalls(random),
+            balls: variant === 'eight' ? rackEight(random) : rackBalls(random),
             current: this.first,
             breakShot: true,         // 最初の1打（手球をヘッドストリングより手前に置ける）
             inHand: false,           // ファウルのあと：手球を好きな所に置ける
@@ -104,6 +171,7 @@ export default class Game {
             fouls: [0, 0],
             potted: [[], []]         // 席ごとに、落としたボール（合法のショットで）
         };
+        if (variant === 'eight') this.state.groups = [null, null];
         this.commands = [];
         this.events = [];
         this.eventSeq = 0;
@@ -140,6 +208,14 @@ export default class Game {
         return s.inHand ? 'free' : null;
     }
 
+    // 手番の人が、最初に当ててよいボール
+    targets() {
+        const s = this.state;
+        if (this.variant === 'eight') return eightTargets(s.balls, s.groups[s.current]);
+        const low = lowestBall(s.balls);
+        return low === null ? [] : [low];
+    }
+
     // playerId のプレイヤーの操作を受け付ける。受け付けたら true、できなければ lastError に理由を入れて false（状態は変えない）
     applyCommand(playerId, command, { record = this.recordTracks } = {}) {
         this.lastError = null;
@@ -173,6 +249,7 @@ export default class Game {
         const seat = playerId;
         const shot = { dx: dir.dx, dy: dir.dy, power: clampPower(power), spin };
         const before = s.balls;
+        if (this.variant === 'eight') return this.applyEight(seat, shot, cue, before, record);
         const lowest = lowestBall(before);
         const wasBreak = s.breakShot;
         const result = simulate(before, shot, { record });
@@ -206,6 +283,44 @@ export default class Game {
             if (pottedBalls.includes(9)) s.winner = seat;
             else if (!pottedBalls.length) s.current = 1 - seat;
         }
+        event.next = s.winner === null ? s.current : null;
+        this.lastShot = record && result.track ? { seq: this.commands.length, seat, dx: shot.dx, dy: shot.dy, power: shot.power, spin: shot.spin, ...result.track } : null;
+        this.emit(event);
+        if (s.winner !== null) this.emit({ type: 'end', winner: s.winner });
+        return true;
+    }
+
+    applyEight(seat, shot, cue, before, record) {
+        const s = this.state;
+        const wasBreak = s.breakShot;
+        const group = s.groups[seat];
+        const result = simulate(before, shot, { record });
+        s.balls = result.balls.map((b, id) => ({ id, ...b }));
+        const judged = judgeEight(before, group, wasBreak, result);
+        const pottedBalls = result.potted.filter(id => id !== 0);
+        const event = {
+            type: 'shot', seat, wasBreak, first: result.firstContact, potted: pottedBalls.slice(), cue: result.potted.includes(0),
+            foul: judged.foul, respot: judged.respot, variant: 'eight', group, assigned: judged.assign, outcome: judged.outcome
+        };
+        s.shots[seat]++;
+        s.breakShot = false;
+        const stored = { type: 'shoot', dx: shot.dx, dy: shot.dy, power: shot.power, spin: shot.spin };
+        if (cue) stored.cue = cue;
+        this.commands.push({ playerId: seat, command: stored });
+        if (judged.respot) {
+            const spot = respotNine(s.balls, 8);
+            s.balls[8] = { id: 8, x: spot.x, y: spot.y, out: false };
+        }
+        if (judged.assign) {
+            s.groups[seat] = judged.assign;
+            s.groups[1 - seat] = otherGroup(judged.assign);
+        }
+        s.inHand = !!judged.foul && !judged.outcome;
+        if (judged.foul) s.fouls[seat]++;
+        else s.potted[seat].push(...pottedBalls.filter(id => !(judged.respot && id === 8)));
+        if (judged.outcome === 'loss') s.eightLoss = true; // 8番を落として負けた（結果の文に使う）
+        if (judged.outcome) s.winner = judged.outcome === 'win' ? seat : 1 - seat;
+        else if (!judged.keep) s.current = 1 - seat;
         event.next = s.winner === null ? s.current : null;
         this.lastShot = record && result.track ? { seq: this.commands.length, seat, dx: shot.dx, dy: shot.dy, power: shot.power, spin: shot.spin, ...result.track } : null;
         this.emit(event);
@@ -248,7 +363,8 @@ export default class Game {
 }
 
 // ファウルの理由の文
-export function foulText(foul) {
+export function foulText(foul, variant = 'nine', group = null) {
+    if (variant === 'eight' && foul === 'wrong') return group ? '自分の組でないボールに先に当たりました' : '8番に先に当たりました';
     switch (foul) {
         case 'miss': return '手球がどのボールにも当たりませんでした';
         case 'wrong': return '最小の番号でないボールに先に当たりました';
@@ -261,6 +377,13 @@ export function foulText(foul) {
 export function shotText(event, nameOf) {
     const who = nameOf(event.seat);
     const potted = event.potted.length ? `${event.potted.join('・')}番を落とした` : 'ボールは落ちなかった';
+    if (event.variant === 'eight') {
+        const parts = [event.foul ? `ファウル（${foulText(event.foul, 'eight', event.group)}）` : null, potted];
+        if (event.assigned) parts.push(`組が決まりました：${GROUP_LABELS[event.assigned]}`);
+        if (event.respot) parts.push('8番は台に戻しました');
+        if (event.outcome === 'loss') parts.push('8番を落としたので負け');
+        return `${who}：${parts.filter(Boolean).join('。')}`;
+    }
     if (event.foul) return `${who}：ファウル（${foulText(event.foul)}）${event.potted.length ? `。${potted}` : ''}${event.respot ? '。9番は台に戻しました' : ''}`;
     return `${who}：${potted}`;
 }

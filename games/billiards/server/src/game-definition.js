@@ -5,10 +5,10 @@
  * 部屋には参加者・シード・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
  * 打った向き・強さ・打点から、サーバーが同じ決定的な物理で1打の結果（止まった位置と軌道）を計算し、ビューに入れて全員に送る
  * 画面は、サーバーの軌道を再生するだけ。隠れた情報はない（全員に盤面が見える）ので、シードの有無の検査は外している
- * 2人で、足りない席は CPU で埋められる。ロビーの設定：CPU の強さ
+ * 2人で、足りない席は CPU で埋められる。ロビーの設定：ゲーム（ナインボール・エイトボール）と CPU の強さ
  */
 
-import Game, { COMMAND_FIELDS, PLAYER_COUNT } from '../../public/js/game.js';
+import Game, { COMMAND_FIELDS, PLAYER_COUNT, normalizeVariant } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn, PROFILES, normalizeLevel } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
@@ -20,17 +20,18 @@ export default {
     // 先手を決めるだけで、隠れた情報も先の乱数もない（ビューにシードは入れない）
     perfectInformation: true,
 
-    // 部屋の設定：CPU の強さ
+    // 部屋の設定：ゲームと CPU の強さ（ゲームの設定がない部屋は、ナインボール）
     settings: {
-        defaults: () => ({ level: 'normal' }),
+        defaults: () => ({ level: 'normal', variant: 'nine' }),
         validate: (patch, current) => ({
+            variant: normalizeVariant(typeof patch?.variant === 'string' ? patch.variant : current.variant),
             level: typeof patch?.level === 'string' ? normalizeLevel(patch.level) : normalizeLevel(current.level)
         })
     },
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）。CPU の強さは記録とは別に持つ
     create: ({ players, random, settings }) => {
-        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32) });
+        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), variant: settings?.variant });
         game.level = normalizeLevel(settings?.level);
         return game;
     },

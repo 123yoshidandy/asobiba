@@ -76,7 +76,7 @@ export class TableRenderer {
      *   balls: [{ id, x, y, scale?, alpha? }],
      *   aim: { dx, dy, power, spin, stick: bool, assist: bool } | null,
      *   placing: 'kitchen' | 'free' | null（手球を置く場面）, cueOk: 置こうとしている場所が正しいか,
-     *   lowest: 最初に当てるボールの番号（assist のとき印を付ける）,
+     *   targets: 最初に当てるボールの番号の一覧（assist のとき印を付ける）,
      *   hint: { ball, pocket } | null, time: 秒（光る動きの時間）, shake: { x, y }（css px）
      * }
      */
@@ -103,9 +103,9 @@ export class TableRenderer {
         if (scene.placing === 'kitchen' && !loupe) this.paintKitchen(ctx);
         if (scene.hint?.pocket !== undefined && scene.hint?.pocket !== null) this.paintHintPocket(ctx, scene);
         const upright = this.upright;
-        const lowestRing = scene.aim?.assist && scene.lowest;
+        const ringed = scene.aim?.assist ? scene.targets ?? [] : [];
         for (const b of scene.balls) {
-            if (b.id === lowestRing) this.paintRing(ctx, b.x, b.y, R * 1.55, 'rgba(255, 244, 160, .75)', [2.2, 2.2]);
+            if (ringed.includes(b.id)) this.paintRing(ctx, b.x, b.y, R * 1.55, 'rgba(255, 244, 160, .75)', [2.2, 2.2]);
             if (scene.hint?.ball === b.id) this.paintHintRing(ctx, b, scene.time ?? 0);
             drawBall(ctx, b.id, b.x, b.y, R * (b.scale ?? 1), { angle: upright, alpha: b.alpha ?? 1 });
         }
