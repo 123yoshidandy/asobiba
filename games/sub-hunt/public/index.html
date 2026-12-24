@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#123a5c">
+    <title>潜水艦さがし</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="潜水艦さがし">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div class="title-bar">
+                <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><img class="portal-logo" src="js/asobiba-logo.svg" alt="" width="32" height="32"></a>
+                <div class="title-tools">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                <button type="button" id="open-log" class="icon-btn" aria-label="履歴" title="履歴"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn feedback-link" href="../feedback/?game=sub-hunt" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+                </div>
+            </div>
+            <div class="title-art" aria-hidden="true"><svg viewBox="0 0 120 80" width="180" height="120" fill="none" stroke="currentColor" stroke-width="2"><circle cx="60" cy="40" r="14" opacity=".8"/><circle cx="60" cy="40" r="26" opacity=".5"/><circle cx="60" cy="40" r="38" opacity=".3"/><path fill="#f0a53a" stroke="none" d="M38 46c0-5 5-8 11-8h5v-8h10v8h7c6 0 11 3 11 8s-5 8-11 8H49c-6 0-11-3-11-8z"/></svg></div>
+            <h1 data-title-size="m" class="logo">潜水艦さがし</h1>
+            <p class="subtitle">ソナーの音をたよりに</p>
+            <div class="setup">
+                <div class="row"><span class="row-label">遊び方</span>
+                    <div class="segment" id="mode" role="radiogroup" aria-label="遊ぶ人数"></div>
+                </div>
+                <div class="row"><span class="row-label" id="level-label">海</span>
+                    <div class="segment" id="level" role="radiogroup" aria-label="強さ・海の広さ"></div>
+                </div>
+                <div class="row" id="first-row"><span class="row-label">順番</span>
+                    <div class="segment" id="first" role="radiogroup" aria-label="先に何をするか"></div>
+                </div>
+                <div class="row"><span class="row-label">候補</span>
+                    <div class="segment" id="assist" role="radiogroup" aria-label="候補の場所を塗る"></div>
+                </div>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn primary" hidden>続きから</button>
+                    <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+                </button>
+                <span id="round-info" class="round-info"></span>
+                <button type="button" id="hint" class="icon-btn" aria-label="ヒント" title="おすすめの手"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg>
+                </button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=sub-hunt" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="status" class="status"></div>
+            <div id="last" class="last"></div>
+            <div class="board-wrap"><div id="board" class="board" role="group" aria-label="海の盤"></div></div>
+            <div class="assist-row"><button type="button" id="assist-toggle" class="link" aria-pressed="true">候補：塗る</button></div>
+            <div id="actions" class="actions"></div>
+            <div id="announce" class="sr-only" role="status" aria-live="polite"></div>
+        </section>
+    </main>
+
+    <!-- 1回目の結果 -->
+    <dialog id="round-result" class="sheet">
+        <h2 id="round-title" tabindex="-1" autofocus></h2>
+        <div id="round-summary" class="summary"></div>
+        <div class="buttons"><button id="next-round" class="btn primary">次へ</button></div>
+    </dialog>
+
+    <!-- 最後の結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <div id="result-summary" class="summary"></div>
+        <div class="buttons">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-look" class="btn secondary">盤を見る</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- 履歴 -->
+    <dialog id="log-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>履歴</h2>
+        <ol id="log" class="log-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>海の升目に隠れた潜水艦に、<strong>爆雷を命中させる</strong>ゲームです。1回の番でできるのは、ソナー・方位・爆雷のどれか1つです。升目を選んでから、下のボタンを押します。</p>
+            <div data-pic="goal"></div>
+            <h3>ソナー</h3>
+            <p>選んだ升目からの距離の輪が分かります。となり（斜めも）が1、その外側が2、もっと遠いと「3以上」です。0 なら真下にいますが、爆雷を落とすまでは見つけたことになりません。</p>
+            <div data-pic="sonar"></div>
+            <h3>方位</h3>
+            <p>「左右」は、潜水艦が選んだ升目より左か、右か、同じ列かが分かります。「上下」は、上か、下か、同じ行かが分かります。</p>
+            <div data-pic="bearing"></div>
+            <h3>爆雷</h3>
+            <p>潜水艦がいる升目なら命中です。外れても、すぐ隣（斜めも）なら「かすった」と分かります。</p>
+            <div data-pic="charge"></div>
+            <h3>ひとりで</h3>
+            <p>潜水艦は動きません。できるだけ少ない手数で命中させます。海の広さは3つから選べます。</p>
+            <h3 data-tab="対戦">対戦</h3>
+            <p>探す側と潜る側に分かれます。探す側が1手打つたびに、潜水艦はまっすぐ1〜2マス動き、<strong>方角だけ</strong>を知らせます。役を入れ替えて2回行い、少ない手数で見つけたほうの勝ちです（1回は20手まで）。</p>
+            <div data-pic="move"></div>
+            <h3 data-tab="対戦">候補の表示</h3>
+            <p>「候補：塗る」にすると、これまでの答えに合う升目に斜線を引きます。やさしいでは、はじめから入っています。盤の下でいつでも切り替えられます。ヒント（電球）で、おすすめの手を見られます。</p>
+            <div data-pic="shade"></div>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
