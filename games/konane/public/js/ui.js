@@ -483,7 +483,9 @@ class UI {
         if (twoPlayers) title = `${this.nameOf(v.winner)}（${SIDE_NAME[side]}）の勝ち`;
         else if (v.winner === v.you) title = 'あなたの勝ち';
         else title = this.controller?.isOnline ? `${this.nameOf(v.winner)}の勝ち` : 'CPU の勝ち';
-        const why = '相手が動けなくなった';
+        // 動けなくなった側の名前を入れる（自分なら「あなた」）
+        const loser = 1 - v.winner;
+        const why = `${!twoPlayers && loser === v.you ? 'あなた' : escapeHtml(this.nameOf(loser))}は飛べる石がなくなった`;
         $('#result-title').textContent = title;
         $('#result-text').innerHTML = `<span class="score">${side ? pieceSvg(side) : ''}${why}</span>`;
         $('#result').showModal();
