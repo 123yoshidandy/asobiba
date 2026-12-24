@@ -2,7 +2,7 @@
   "version": "0.9.4",
   "dir": "public",
   "files": {
-    "public/css/style.css": "1d9a57d4f8ed33c3dfeb59bf570c9dddf69dee9f9f6d8037f60e8c1f87700992",
+    "public/css/style.css": "49c39774214fe5ac5149f7e0e74789b6c78011fffe2f38c681103b3abe339e1e",
     "public/js/cpu-player.js": "a72884e45e528db61fa2d9be38033c93a970c2c14db020a0fa9dc9823f41ae45",
     "public/js/daily.js": "2a0d2d0edbd8625001904f3df27b1d5530e7b0200aeda30e5749e115a5dfc5e9",
     "public/js/help-pictures.js": "7ee48731b1f36f367ee35b7e450bdcd4b3571d4e8849da82e7314b604322f77e",
