@@ -932,6 +932,12 @@ export default class UI {
     toast(message) {
         const el = $('toast');
         el.textContent = message;
+        // 盤の味方とおすすめの印を隠さないように、盤のすぐ下に出す。下のボタンに掛かるとき（技を選ぶ間や横向き）は、CSS の場所のまま
+        const board = $('board').getBoundingClientRect();
+        const top = board.bottom + 8;
+        const fits = board.height > 0 && top + el.offsetHeight <= $('actions').getBoundingClientRect().top;
+        el.style.top = fits ? `${top}px` : '';
+        el.style.bottom = fits ? 'auto' : '';
         el.classList.add('show');
         clearTimeout(this.toastTimer);
         this.toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
