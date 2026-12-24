@@ -3,6 +3,7 @@
  * server/src/handler.js（AWS）と、web-games の npm run dev:online（手元のテスト用サーバー）が、この定義を使う
  *
  * 部屋には参加者・シード・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
+ * 部屋の設定の盤 board（'standard'・'duo'＝14×14 の2人用。既定 'standard'）。'duo' は2人のときだけ始められる
  * ブロックスには隠す情報がない（盤と各色の残りのピースは全員に見える）。ビューはシードと CPU 用の値だけを除く
  */
 
@@ -11,21 +12,29 @@ import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
-const level = levelSettings(normalizeLevel);
+const BOARDS = ['standard', 'duo'];
+const level = levelSettings(normalizeLevel, {
+    base: {
+        defaults: () => ({ board: 'standard' }),
+        validate: (patch, current) => ({ board: BOARDS.includes(patch?.board) ? patch.board : current?.board ?? 'standard' })
+    }
+});
 
 export default {
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     allowCpu: true,
 
-    // ロビーで CPU の強さを選ぶ
+    // ロビーで盤と CPU の強さを選ぶ
     settings: level,
+    canStart: (lobby) => (lobby.settings?.board === 'duo' && lobby.players.filter(p => !p.left).length !== 2
+        ? '14×14 の盤は2人です（席を2つにしてください）' : null),
 
     // シードと先手（青）は、共通部品の乱数から作る（テストでは乱数を固定できる）。得点法は上級
     // 部屋の CPU の強さは、ロビーで選ぶ
     create: ({ players, settings, random }) => new Game(
         level.players(players, settings),
-        { seed: Math.floor(random() * 2 ** 32) }
+        { seed: Math.floor(random() * 2 ** 32), ...(settings?.board === 'duo' ? { board: 'duo' } : {}) }
     ),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する

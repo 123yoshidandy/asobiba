@@ -127,6 +127,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     cursor: pointer;
 }
 .segmented button[aria-checked="true"] { color: #2d2104; background: var(--gold); }
+.segmented button:disabled { opacity: .45; cursor: default; }
 
 /* ---- タイトル ---- */
 
@@ -146,7 +147,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 #screen-game { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px 8px; }
 
 .bar { display: flex; align-items: center; gap: 6px; flex: none; height: 44px; }
-.players { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; height: 100%; }
+.players { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(var(--colors, 4), minmax(0, 1fr)); gap: 4px; height: 100%; }
 .pchip {
     display: grid;
     grid-template: auto auto / auto 1fr;
@@ -169,8 +170,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .board-wrap { flex: 1 1 0; min-height: 0; display: grid; place-items: center; }
 .board {
     display: grid;
-    grid-template-columns: repeat(20, 1fr);
-    grid-template-rows: repeat(20, 1fr);
+    grid-template-columns: repeat(var(--n, 20), 1fr);
+    grid-template-rows: repeat(var(--n, 20), 1fr);
     padding: 0;
     border-radius: 4px;
     background: var(--board);
@@ -180,7 +181,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 }
 .cell { position: relative; box-shadow: inset -1px -1px 0 var(--board-line); }
 .cell.corner::after { content: ''; position: absolute; inset: 22%; border-radius: 2px; border: 2px solid var(--kc); opacity: .8; }
-.cell.k-blue { --kc: var(--blue); } .cell.k-yellow { --kc: var(--yellow); } .cell.k-red { --kc: var(--red); } .cell.k-green { --kc: var(--green); }
+.cell.k-blue { --kc: var(--blue); } .cell.k-yellow { --kc: var(--yellow); } .cell.k-red { --kc: var(--red); } .cell.k-green { --kc: var(--green); } .cell.k-any { --kc: #6b7280; }
 .cell.filled {
     background: var(--pc);
     box-shadow: inset 1px 1px 0 rgba(255, 255, 255, .45), inset -1px -1px 0 rgba(0, 0, 0, .3);

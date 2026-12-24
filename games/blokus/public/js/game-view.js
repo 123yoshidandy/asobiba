@@ -13,6 +13,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         you: seat,
         players: game.players.map((p, i) => ({ id: p.id, name: p.name, isCPU: p.isCPU, score: scores[i] })),
         board: [...game.board],
+        size: game.size,
         owners: [...game.owners],
         shared: SHARED,
         sharedNext: game.sharedNext,

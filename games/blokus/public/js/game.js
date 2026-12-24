@@ -4,6 +4,8 @@
  * 受け付けた操作を commands に記録し、Game.replay で同じゲームを再現できる
  *
  * ルール
+ * - 2人用の小さな盤（options.board: 'duo'）：14×14、2人、1色ずつ（青・黄）。最初のピースは、決まった2つの開始点の
+ *   どちらか（空いている方）を覆う。置き方・パス・得点は同じ
  * - 20×20 の盤。4色（青・黄・赤・緑）が21個ずつのピース（1〜5マス、合わせて89マス）を持つ。青 → 黄 → 赤 → 緑の順に1個ずつ置く
  * - 各色の最初のピースは、その色の角のマスを覆う
  * - 2個目からは、同じ色のピースと角で1か所以上接し、同じ色とは辺で接しない。ほかの色とは辺で接してよい
@@ -20,9 +22,9 @@
  */
 
 import { createSeed, createRandom } from './random.js';
-import { SIZE, COLORS, COLOR_NAMES, CORNERS, PIECES, PIECE_ORDER, ALL_BONUS, MONO_BONUS } from './pieces.js';
+import { SIZE, COLORS, COLOR_NAMES, CORNERS, PIECES, PIECE_ORDER, ALL_BONUS, MONO_BONUS, DUO_SIZE, DUO_STARTS, sizeOf, startsOf } from './pieces.js';
 
-export { SIZE, COLORS, COLOR_NAMES, CORNERS, PIECES, PIECE_ORDER };
+export { SIZE, COLORS, COLOR_NAMES, CORNERS, PIECES, PIECE_ORDER, DUO_SIZE, DUO_STARTS, sizeOf, startsOf };
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
@@ -35,25 +37,26 @@ export const COMMAND_FIELDS = { place: ['piece', 'orient', 'x', 'y'] };
 
 const DIAGONALS = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
 const EDGES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-const inBoard = (x, y) => x >= 0 && y >= 0 && x < SIZE && y < SIZE;
+const inBoard = (x, y, size) => x >= 0 && y >= 0 && x < size && y < size;
 
 // ピースを置いたときのマス（盤の座標）
 export const placedCells = (piece, orient, x, y) => PIECES[piece].orientations[orient].map(([cx, cy]) => [x + cx, y + cy]);
 
-// その色がそのマスたちに置けるか（board：SIZE*SIZE の配列。空きは -1、ほかは色の番号）
+// その色がそのマスたちに置けるか（board：1辺の2乗の配列。空きは -1、ほかは色の番号）
 export function canPlaceCells(board, color, cells, first) {
+    const size = sizeOf(board);
     let corner = false;
     for (const [x, y] of cells) {
-        if (!inBoard(x, y) || board[y * SIZE + x] !== -1) return false;
+        if (!inBoard(x, y, size) || board[y * size + x] !== -1) return false;
         for (const [dx, dy] of EDGES) {
             const nx = x + dx;
             const ny = y + dy;
-            if (inBoard(nx, ny) && board[ny * SIZE + nx] === color) return false;
+            if (inBoard(nx, ny, size) && board[ny * size + nx] === color) return false;
         }
         if (first) {
-            if (x === CORNERS[color][0] && y === CORNERS[color][1]) corner = true;
+            if (startsOf(size, color).some(([sx, sy]) => sx === x && sy === y)) corner = true;
         } else if (!corner) {
-            corner = DIAGONALS.some(([dx, dy]) => inBoard(x + dx, y + dy) && board[(y + dy) * SIZE + x + dx] === color);
+            corner = DIAGONALS.some(([dx, dy]) => inBoard(x + dx, y + dy, size) && board[(y + dy) * size + x + dx] === color);
         }
     }
     return corner;
@@ -62,23 +65,22 @@ export function canPlaceCells(board, color, cells, first) {
 // 置けない理由（置けるなら null）。canPlaceCells と同じ決まりで、画面に出す短い言葉を返す
 export function placeProblem(board, color, cells, first) {
     if (canPlaceCells(board, color, cells, first)) return null;
-    if (cells.some(([x, y]) => !inBoard(x, y) || board[y * SIZE + x] !== -1)) return '重なっています';
-    if (cells.some(([x, y]) => EDGES.some(([dx, dy]) => inBoard(x + dx, y + dy) && board[(y + dy) * SIZE + x + dx] === color))) return '辺が接しています';
-    return first ? '角のマスを覆います' : '角で接していません';
+    const size = sizeOf(board);
+    if (cells.some(([x, y]) => !inBoard(x, y, size) || board[y * size + x] !== -1)) return '重なっています';
+    if (cells.some(([x, y]) => EDGES.some(([dx, dy]) => inBoard(x + dx, y + dy, size) && board[(y + dy) * size + x + dx] === color))) return '辺が接しています';
+    return first ? (size === DUO_SIZE ? '開始点を覆います' : '角のマスを覆います') : '角で接していません';
 }
 
 // その色が次に置ける起点のマス（最初は角、そのあとは同じ色と角で接し、辺では接しない空きマス）
 export function anchors(board, color, first) {
-    if (first) {
-        const [x, y] = CORNERS[color];
-        return board[y * SIZE + x] === -1 ? [[x, y]] : [];
-    }
+    const size = sizeOf(board);
+    if (first) return startsOf(size, color).filter(([x, y]) => board[y * size + x] === -1).map(([x, y]) => [x, y]);
     const out = [];
-    for (let y = 0; y < SIZE; y++) {
-        for (let x = 0; x < SIZE; x++) {
-            if (board[y * SIZE + x] !== -1) continue;
-            if (EDGES.some(([dx, dy]) => inBoard(x + dx, y + dy) && board[(y + dy) * SIZE + x + dx] === color)) continue;
-            if (DIAGONALS.some(([dx, dy]) => inBoard(x + dx, y + dy) && board[(y + dy) * SIZE + x + dx] === color)) out.push([x, y]);
+    for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+            if (board[y * size + x] !== -1) continue;
+            if (EDGES.some(([dx, dy]) => inBoard(x + dx, y + dy, size) && board[(y + dy) * size + x + dx] === color)) continue;
+            if (DIAGONALS.some(([dx, dy]) => inBoard(x + dx, y + dy, size) && board[(y + dy) * size + x + dx] === color)) out.push([x, y]);
         }
     }
     return out;
@@ -111,9 +113,12 @@ export function legalMoves(board, color, pieces, first, { limit = Infinity, only
 }
 
 export default class Game {
-    // players: [{ name, isCPU, cpuLevel }]、options: { seed, startPlayer, scoring: 'basic' | 'advanced' }
+    // players: [{ name, isCPU, cpuLevel }]、options: { seed, startPlayer, scoring: 'basic' | 'advanced', board: 'duo'（小さな盤のときだけ） }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は2〜4人です');
+        if (options.board !== undefined && options.board !== 'duo') throw new Error('盤の指定が正しくありません');
+        const duo = options.board === 'duo';
+        if (duo && players.length !== 2) throw new Error('小さな盤は2人です');
         const seed = (options.seed ?? createSeed()) >>> 0;
         const random = createRandom(seed);
         // 指定があっても乱数は同じ回数だけ使う（保存した options で再現したときに、ずれないように）
@@ -123,19 +128,22 @@ export default class Game {
         this.options = {
             seed,
             startPlayer: options.startPlayer ?? drawn,
-            scoring: options.scoring === 'basic' ? 'basic' : 'advanced'
+            scoring: options.scoring === 'basic' ? 'basic' : 'advanced',
+            ...(duo ? { board: 'duo' } : {})
         };
+        this.size = duo ? DUO_SIZE : SIZE;
         const n = players.length;
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
         // 色の持ち主（先手が青）
         const s = this.options.startPlayer;
         const seatAt = (k) => (s + k) % n;
-        this.owners = n === 4 ? [0, 1, 2, 3].map(seatAt)
+        this.owners = duo ? [seatAt(0), seatAt(1)]
+            : n === 4 ? [0, 1, 2, 3].map(seatAt)
             : n === 3 ? [seatAt(0), seatAt(1), seatAt(2), SHARED]
                 : [seatAt(0), seatAt(1), seatAt(0), seatAt(1)];
         this.sharedNext = s;        // 3人のとき、次に4色目を置く人
-        this.board = Array(SIZE * SIZE).fill(-1);
-        this.colors = COLORS.map(() => ({ pieces: [...PIECE_ORDER], out: false, last: null, placed: 0 }));
+        this.board = Array(this.size * this.size).fill(-1);
+        this.colors = COLORS.slice(0, duo ? 2 : 4).map(() => ({ pieces: [...PIECE_ORDER], out: false, last: null, placed: 0 }));
         this.current = 0;           // 置く色
         this.turn = 1;
         this.phase = 'play';        // play / end
@@ -197,10 +205,10 @@ export default class Game {
         if (![orient, x, y].every(Number.isInteger) || orient < 0 || orient > 7) return this.fail('置き方が正しくありません');
         const cells = placedCells(piece, orient, x, y);
         if (!canPlaceCells(this.board, color, cells, c.placed === 0)) {
-            return this.fail(c.placed === 0 ? '最初は角のマスを覆います' : '同じ色と角で接し、辺では接しないように置きます');
+            return this.fail(c.placed === 0 ? (this.size === DUO_SIZE ? '最初は開始点を覆います' : '最初は角のマスを覆います') : '同じ色と角で接し、辺では接しないように置きます');
         }
         const seat = this.seatOf(color);
-        cells.forEach(([cx, cy]) => { this.board[cy * SIZE + cx] = color; });
+        cells.forEach(([cx, cy]) => { this.board[cy * this.size + cx] = color; });
         c.pieces = c.pieces.filter(p => p !== piece);
         c.last = piece;
         c.placed += 1;
@@ -214,8 +222,8 @@ export default class Game {
 
     // 次に置ける色へ進む。置けない色はパス（終わり）にする
     advance() {
-        for (let k = 1; k <= COLORS.length; k++) {
-            const color = (this.current + k) % COLORS.length;
+        for (let k = 1; k <= this.colors.length; k++) {
+            const color = (this.current + k) % this.colors.length;
             const c = this.colors[color];
             if (c.out) continue;
             if (!c.pieces.length || !this.hasMove(color)) {
