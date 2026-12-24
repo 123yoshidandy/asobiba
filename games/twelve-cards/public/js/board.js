@@ -98,6 +98,9 @@ export function message({ view, can, sel, who }) {
     return view.ender === null ? '山札か捨て札を選んでください' : '最後の1回です';
 }
 
+// おすすめの手と同じ「選び中」の状態
+export const hintSelection = ({ type }) => ({ ...(type === 'take' && { take: true }), ...(type === 'drop' && { drop: true }) });
+
 export function hintText(command) {
     switch (command.type) {
     case 'open': return `${posName(command.slot)}を開く`;

@@ -240,7 +240,7 @@ export default class UI {
         const command = this.controller.hint();
         if (!command) return;
         music.play('select');
-        this.sel = {};
+        this.sel = Board.hintSelection(command); // 光った札を押すと、おすすめの通りになる
         this.hint = { at: this.view.logCount, command };
         this.render();
     }
