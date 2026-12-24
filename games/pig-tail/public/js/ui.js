@@ -7,7 +7,7 @@
  * ほかの人の席は、自分の次の席から順に、上に左から並べる
  */
 
-import { MIN_PLAYERS, MAX_PLAYERS, RING_SIZE, matches, rankText, suitOf } from './game.js';
+import { MIN_PLAYERS, MAX_PLAYERS, RING_SIZE, matches, rankText, suitOf, cardText } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -25,6 +25,8 @@ const SETTINGS_KEY = 'pig-tail.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 900, play: 560, collect: 620, end: 500 };
+const TAKE_HOLD_MS = 1000;       // そろったときに、引き取る前に止めて見せる時間
+const BACKLOG_EVENTS = 2;        // この数より多くの出来事が待っているときは、止めない（遅れをためない）
 const SHOWN_CHIPS = 8;
 const SUIT_MARKS = { S: '♠', H: '♥', D: '♦', C: '♣' };
 
@@ -67,6 +69,7 @@ export default class UI {
         this.lastSeq = 0;
         this.pick = null;       // 選んだ手：{ kind: 'slot', slot } か { kind: 'card', card }
         this.hint = null;
+        this.taking = null;     // そろって引き取る前の知らせ（止めて見せている間だけ）
         this.logLines = [];
         this.logSeen = 0;
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
@@ -136,6 +139,7 @@ export default class UI {
         this.controller = controller;
         this.hint = null;
         this.pick = null;
+        this.taking = null;
         this.queue = [];
         this.couldAct = false;
         this.logLines = [];
@@ -181,6 +185,7 @@ export default class UI {
         clearTimeout(this.timer);
         this.timer = null;
         this.queue = [];
+        this.taking = null;
         ['#result', '#log-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
@@ -386,7 +391,12 @@ export default class UI {
         const size = slotEl ? { width: slotEl.offsetWidth, height: slotEl.offsetHeight } : seat === you ? rectOf(this.handCard(card)) : { width: 36, height: 50 };
         this.pick = null;
         const state = this.withState(event);
+        let delay = STEP_MS.play;
+        this.taking = null;
         if (take) {
+            // だれの何と何がそろって、何枚引き取るか（履歴の文と同じ名前と札）
+            this.taking = `${state.players[seat].name}：${cardText(taken.at(-2))} と ${cardText(card)} がそろった（${taken.length}枚を引き取る）`;
+            if (this.queue.length <= BACKLOG_EVENTS) delay += TAKE_HOLD_MS;
             // 引き取る直前の様子：場に出た札が積まれていて、引き取る人の手元には、まだ入っていない
             const gained = new Set(taken);
             const mid = structuredClone(state);
@@ -402,7 +412,7 @@ export default class UI {
         this.render();
         const top = $('#ring .pile-cards .card:last-child');
         if (top) fly(cardHtml(card), from, rectOf(top), { hide: top, size });
-        return STEP_MS.play;
+        return delay;
     }
 
     // 引き取る：場の札を、引き取る人へ集める
@@ -412,6 +422,7 @@ export default class UI {
         const pile = $('#ring .pile-cards');
         const from = rectOf(pile);
         const to = rectOf(seat === you ? $('#hand') : this.seatEl(seat));
+        this.taking = null;
         this.display = this.withState(event);
         this.render();
         const size = from ? { width: from.width, height: from.height } : null;
@@ -543,11 +554,17 @@ export default class UI {
             ? backHtml({ cls: `slot ${playable && this.pick?.kind === 'slot' && this.pick.slot === i ? 'picked' : ''}`, attrs: `data-slot="${i}" style="${SLOT_STYLES[i]}" ${playable ? `role="button" aria-label="輪の${i + 1}番目"` : 'aria-hidden="true"'}` })
             : '')).join('');
         const shown = d.table.slice(-4);
+        const taking = this.taking;
+        // そろった2枚（いちばん上と、その下）は、左右に開いて目立たせる
         const pile = shown.length === 0
             ? '<span class="pile-empty">場</span>'
-            : shown.map((card, i) => cardHtml(card, { attrs: `style="--r:${(((d.table.length - shown.length + i) * 37) % 25) - 12}deg;--dx:${(((d.table.length - shown.length + i) * 53) % 9) - 4}px"` })).join('');
+            : shown.map((card, i) => {
+                const side = taking ? i - (shown.length - 2) : -1;
+                if (side >= 0) return cardHtml(card, { cls: 'matched', attrs: `style="--r:0deg;--dx:calc(var(--cw) * ${side === 0 ? -0.55 : 0.55})"` });
+                return cardHtml(card, { attrs: `style="--r:${(((d.table.length - shown.length + i) * 37) % 25) - 12}deg;--dx:${(((d.table.length - shown.length + i) * 53) % 9) - 4}px"` });
+            }).join('');
         $('#ring').className = `ring ${playable ? 'playable' : ''}`;
-        $('#ring').innerHTML = `${slots}<div class="center"><span class="pile-cards">${pile}</span><span class="pile-label">場 <b>${d.table.length}</b>枚</span></div>`;
+        $('#ring').innerHTML = `${slots}<div class="center${taking ? ' taking' : ''}"><span class="pile-cards">${pile}</span><span class="pile-label">場 <b>${d.table.length}</b>枚</span>${taking ? `<p class="take-note" role="status">${escapeHtml(taking)}</p>` : ''}</div>`;
         this.markHint();
     }
 
