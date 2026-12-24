@@ -62,6 +62,13 @@ export function parseArgs(argv) {
         else if (arg === '--report') options.report = value();
         else if (arg === '--portal-only') options.portalOnly = true;
         else if (arg === '--measure') options.measure = true;
+        // 任意の指定（layout-check-stress.mjs）。指定したときだけ欄を足す
+        else if (arg === '--turn') options.turn = true;
+        else if (arg === '--text' || arg === '--zoom') {
+            const factor = Number(value());
+            if (!(factor > 1 && factor <= 3)) throw new Error(`${arg} は 1 より大きく 3 までの倍率（1.3 など）`);
+            options[arg.slice(2)] = factor;
+        }
         else if (arg === '--timeout') options.timeout = Number(value());
         else if (arg === '--shard') {
             const match = value().match(/^(\d+)\/(\d+)$/);
