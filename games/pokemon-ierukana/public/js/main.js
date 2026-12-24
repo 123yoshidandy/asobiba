@@ -136,8 +136,17 @@ function setupTitle() {
     }));
     $('start').addEventListener('click', () => {
         music.play('select');
-        if (loadSaved() && !confirm('途中のゲームは消えます。新しく始めますか？')) return;
+        if (loadSaved()) $('restart-dialog').showModal();
+        else startNew();
+    });
+    // 途中のゲームがあるときの確認。「やめる」・外側のタップ・Esc は、何も変えずに閉じる
+    $('restart-yes').addEventListener('click', () => {
+        $('restart-dialog').close();
         startNew();
+    });
+    $('restart-no').addEventListener('click', () => $('restart-dialog').close());
+    $('restart-dialog').addEventListener('click', event => {
+        if (event.target === $('restart-dialog')) $('restart-dialog').close();
     });
     els.resume.addEventListener('click', () => {
         const saved = loadSaved();

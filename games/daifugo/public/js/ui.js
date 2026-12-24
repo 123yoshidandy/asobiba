@@ -319,6 +319,11 @@ export default class UI {
             this.renderSetup();
             this.toast('ルールの組を保存しました');
         });
+        $('#myrules-confirm-yes').addEventListener('click', () => {
+            $('#myrules-confirm').close();
+            removeMyRules(this.removingRules);
+            this.renderSetup();
+        });
     }
 
     // 名前は利用者が入れた文字なので、HTML にせず textContent で置く
@@ -341,9 +346,9 @@ export default class UI {
             remove.textContent = '×';
             remove.setAttribute('aria-label', `「${name}」を消す`);
             remove.addEventListener('click', () => {
-                if (!window.confirm(`ルールの組「${name}」を消しますか？`)) return;
-                removeMyRules(name);
-                this.renderSetup();
+                this.removingRules = name;
+                $('#myrules-confirm-title').textContent = `ルールの組「${name}」を消しますか？`;
+                $('#myrules-confirm').showModal();
             });
             item.append(use, remove);
             return item;
