@@ -496,8 +496,8 @@ function playAgain() {
         online.rematch();
         return;
     }
-    app.controller?.stop();
-    startGame(newSetup());
+    // タイトルの選びではなく、今の対局の人数と難しさで始める
+    startGame(app.controller?.rematchSetup(app.settings.level) ?? newSetup());
 }
 
 // ===== 操作 =====
