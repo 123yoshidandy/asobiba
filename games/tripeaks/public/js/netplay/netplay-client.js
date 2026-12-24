@@ -1,4 +1,4 @@
-// netplay-kit 1.37.1（d646295ca）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
+// netplay-kit 1.38.0（6d4b0a985）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
 /**
  * オンライン対戦のサーバーとの通信（画面側、ゲームに共通の部分）
  * 接続・再接続・参加情報の保存・ping・時計のずれの補正・送信・招待URL・イベント通知を行う。画面の描画はしない
@@ -58,7 +58,9 @@
         // syncIdleMs: 部屋にいて lobby・state がこの間届かなければ、取りこぼしがないかサーバーに確かめる（0 なら確かめない）
         constructor({ serverUrl, storageKey, game = '', pingIntervalMs = DEFAULT_PING_INTERVAL_MS, syncIdleMs = DEFAULT_SYNC_IDLE_MS,
             reconnectDelayMs = DEFAULT_RECONNECT_DELAY_MS, cpuStepDelayMs = 0, roomParam = 'room', keepParams = ['server'],
-            pongTimeoutMs = DEFAULT_PONG_TIMEOUT_MS, rejoinTimeoutMs = DEFAULT_REJOIN_TIMEOUT_MS } = {}) {
+            pongTimeoutMs = DEFAULT_PONG_TIMEOUT_MS, rejoinTimeoutMs = DEFAULT_REJOIN_TIMEOUT_MS, protocol = 1 } = {}) {
+            this.protocol = protocol;          // この画面が分かる、ゲームの通信の形の番号（定義の protocol と合わせる）
+            this.outdated = false;             // サーバーのほうが新しい形だと分かった
             this.serverUrl = serverUrl;
             this.storageKey = storageKey;
             this.game = game || NetplayClient.gameOfUrl(serverUrl) || '';
@@ -164,7 +166,7 @@
 
         // type: 'joined' / 'lobby' / 'state' / 'error' / 'left' / 'stamp' / 'pong' / 'connection'（true/false）
         //       / 'seatTaken'（席が CPU に替わった）/ 'roomLost'（切れている間に部屋がなくなった・席を外された）
-        //       / 'gameChanged'（部屋のゲームが変わった）/ 'message'（すべてのメッセージ）/ ゲーム独自のメッセージの type
+        //       / 'gameChanged'（部屋のゲームが変わった）/ 'outdated'（サーバーの通信の形が新しく、読み込み直しが要る）/ 'message'（すべてのメッセージ）/ ゲーム独自のメッセージの type
         on(type, listener) {
             if (!this.listeners.has(type)) this.listeners.set(type, new Set());
             this.listeners.get(type).add(listener);
@@ -657,6 +659,7 @@
                 if (message.type === 'state' && message.history?.length) this.emit('staleState', message);
                 return;
             }
+            this.checkProtocol(message);
             if (['lobby', 'state'].includes(message.type)) this.scheduleSync();
             switch (message.type) {
                 case 'joined':
@@ -719,6 +722,18 @@
             }
             this.emit(message.type, message);
             this.emit('message', message);
+        }
+
+        // サーバーが、この画面より新しい通信の形を知らせてきたら、1回だけ 'outdated' を出す
+        // 番号は形が変わったときだけ上げる（番号がない・小さいサーバーでは何もしない）。部屋は出ず、接続もそのまま
+        checkProtocol(message) {
+            if (this.outdated || !['lobby', 'state'].includes(message.type)) return;
+            // 部屋が別のゲームに変わったときの番号は、比べない（そのゲームのページへ移る）
+            const game = message.type === 'lobby' ? message.game : this.lobby?.game;
+            const otherGame = Boolean(this.game && game && game !== this.game);
+            if (!(message.protocol > NetplayClient.PROTOCOL || (!otherGame && message.gameProtocol > this.protocol))) return;
+            this.outdated = true;
+            this.emit('outdated');
         }
 
         // 戻れない部屋の後始末（参加情報と URL の部屋番号を消し、つなぎ直しをやめて、理由を知らせて閉じる）
@@ -963,6 +978,7 @@
         }
     }
 
+    NetplayClient.PROTOCOL = 1; // netplay-kit の通信の形の番号。前の版の画面では続けられない変更のときだけ上げる（server/room-service.js の PROTOCOL と同じにする）
     NetplayClient.ROOM_CODE_LENGTH = 4; // 部屋番号の桁数（入力欄の maxlength や説明の文に使う）
     globalThis.NetplayClient = NetplayClient;
 })();

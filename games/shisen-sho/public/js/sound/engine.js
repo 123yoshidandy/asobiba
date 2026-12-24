@@ -1,4 +1,4 @@
-// packages/sound 0.6.0 からコピーしたファイル。ここでは直さず、packages/sound で直してから同期する
+// packages/sound 0.7.0 からコピーしたファイル。ここでは直さず、packages/sound で直してから同期する
 /**
  * ゲームの BGM と効果音の再生エンジン（packages/sound）
  * 音は Web Audio API でその場で合成する（音声ファイルも鳴らせる）。曲と効果音は、各ゲームのデータ（sound/bgm.js）で書く
@@ -26,12 +26,15 @@
 (function () {
     'use strict';
 
-    const VERSION = '0.6.0';
+    const VERSION = '0.7.0';
     const LOOKAHEAD_SEC = 0.35;   // BGM は、この先の分まで前もって予約する
     const SCHEDULE_MS = 60;       // 予約を確かめる間隔
     const UNLOCK_EVENTS = ['pointerdown', 'touchend', 'click', 'keydown'];
     // 入口のページ（あそびば）の設定の「サウンドの初期値」。'off' のとき、まだ自分で切り替えていないゲームを OFF で始める（それ以外は ON）
     const DEFAULT_KEY = 'asobiba.default-sound';
+    // 入口のページの設定の「BGM の大きさ」「効果音の大きさ」。キーは scripts/portal/settings-model.js と同じ。なし・知らない値は中（今までの大きさ）
+    const VOLUME_KEYS = { bgm: 'asobiba.volume-bgm', effects: 'asobiba.volume-effects' };
+    const VOLUME_SCALES = { small: 0.5, medium: 1, large: 1.5 };
     const SETTINGS_VERSION = 2;   // ON/OFF の保存の形（2：効果音と BGM を、1つのボタンでまとめて切り替える）
 
     // ===== 音名と和音 =====
@@ -1739,6 +1742,19 @@
         return libraries[name];
     }
 
+    // 保存した大きさの倍率 { bgm, effects }。自分で AudioContext に音をつなぐゲームも、これを掛ける
+    function savedVolume() {
+        const scale = (key) => {
+            try {
+                const value = localStorage.getItem(key);
+                return Object.hasOwn(VOLUME_SCALES, value) ? VOLUME_SCALES[value] : 1;
+            } catch {
+                return 1;
+            }
+        };
+        return { bgm: scale(VOLUME_KEYS.bgm), effects: scale(VOLUME_KEYS.effects) };
+    }
+
     // library：登録した名前。songs・effects で足したり差し替えたりできる
     // 効果音は、共通の効果音（sound/effects.js）に、ゲームの効果音を重ねる（同じ名前ならゲームのもの）
     // 共通の効果音は鳴らすときに引くので、effects.js を読む順番は createPlayer の前でもあとでもよい
@@ -1749,6 +1765,7 @@
         const ownEffects = { ...base.effects, ...effects };
         const allEffects = () => ({ ...libraries[COMMON_LIBRARY]?.effects, ...ownEffects });
         const levels = { master: 0.8, bgm: 1, effects: 1, ...volume };
+        const scale = savedVolume(); // 開いたときに読む（一覧で変えた分は、次に開いたときから）
         const state = {
             context: null, master: null, bgmBus: null, effectsBus: null, effectsReverb: null,
             settings: loadSettings(), listeners: new Set(),
@@ -1846,10 +1863,10 @@
                 state.context = context;
                 state.master = createOutput(context, levels.master);
                 state.bgmBus = context.createGain();
-                state.bgmBus.gain.value = levels.bgm;
+                state.bgmBus.gain.value = levels.bgm * scale.bgm;
                 state.bgmBus.connect(state.master);
                 state.effectsBus = context.createGain();
-                state.effectsBus.gain.value = levels.effects;
+                state.effectsBus.gain.value = levels.effects * scale.effects;
                 state.effectsBus.connect(state.master);
                 state.effectsReverb = createReverb(context, EFFECTS_REVERB);
                 state.effectsReverb.output.connect(state.effectsBus);
@@ -1984,8 +2001,8 @@
                 if (!state.context) return;
                 const now = state.context.currentTime;
                 state.master.gain.setTargetAtTime(levels.master, now, 0.03);
-                state.bgmBus.gain.setTargetAtTime(levels.bgm, now, 0.03);
-                state.effectsBus.gain.setTargetAtTime(levels.effects, now, 0.03);
+                state.bgmBus.gain.setTargetAtTime(levels.bgm * scale.bgm, now, 0.03);
+                state.effectsBus.gain.setTargetAtTime(levels.effects * scale.effects, now, 0.03);
             },
             toggle(kind) {
                 setSettings({ [kind]: !state.settings[kind] });
@@ -2051,6 +2068,7 @@
         library,
         commonLibrary: COMMON_LIBRARY,
         createPlayer,
+        savedVolume,
         bindToggle,
         setupGameMusic,
         compileSong,
