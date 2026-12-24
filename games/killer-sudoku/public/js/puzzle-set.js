@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.9.4 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.10.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * 問題の組：何問を、どの難しさで出すか（シードから決める）
  * 1人用は端末で、オンラインはサーバーで同じ関数を使う。オンラインでは問題そのものだけを配り、シードは配らない
@@ -10,13 +10,26 @@ import { jstDateKey } from './daily.js';
 
 export const SET_SIZES = [3, 5];
 
+// 盤の種類（registry.js の variants）。先頭が既定。なければ null
+export const VARIANTS = PUZZLE_TYPE.variants ?? null;
+const isVariant = (id) => Boolean(VARIANTS?.options.some(option => option.id === id));
+export const normalizeVariant = (id) => (!VARIANTS ? null : isVariant(id) ? id : VARIANTS.options[0].id);
+// 問題のシードから、盤の種類を引く
+export const variantOfSeed = (seed) => (VARIANTS ? normalizeVariant(VARIANTS.of(seed)) : null);
+// 記録を分ける鍵の後ろ（既定の種類は付けないので、前からの記録はそのまま読める）
+export const variantSuffix = (id) => (!VARIANTS || normalizeVariant(id) === VARIANTS.options[0].id ? '' : `@${id}`);
+
 const SAME_TRIES = 40; // 同じ問題を避けて選び直す回数の上限
 
 // [{ type, difficulty, seed }]
 // 決まった面から選ぶ種類（problemKey がある種類）は、組の中と、直前に遊んだ組（avoid）と同じ問題を避けて選び直す
-export function planSet({ seed, difficulty = 'normal', count = 1, avoid = [] }) {
+export function planSet({ seed, difficulty = 'normal', count = 1, avoid = [], variant = null }) {
     const random = createRandom(seed);
-    const next = () => ({ type: PUZZLE_TYPE.id, difficulty, seed: Math.floor(random() * 2 ** 31) });
+    const chosen = normalizeVariant(variant);
+    const next = () => {
+        const base = Math.floor(random() * 2 ** 31);
+        return { type: PUZZLE_TYPE.id, difficulty, seed: variantSuffix(chosen) ? VARIANTS.seed(chosen, base) : base };
+    };
     if (!PUZZLE_TYPE.problemKey) return Array.from({ length: count }, next);
     const keyOf = (item) => `${item.difficulty}:${PUZZLE_TYPE.problemKey(item.seed, item.difficulty)}`;
     const used = new Set(avoid.filter(item => item?.type === PUZZLE_TYPE.id).map(keyOf));

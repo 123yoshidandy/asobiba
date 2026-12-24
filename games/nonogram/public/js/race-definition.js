@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.9.4 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.10.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * オンライン対戦（早解きレース）の定義（netplay-kit）を作る。ゲームの server/src/game-definition.js から呼ぶ
  *   import { GameError } from 'netplay-kit/server/room-service.js';
@@ -15,6 +15,7 @@
 import { createRace, applyRaceCommand, raceView, scheduleCpu, finishIfDone, nextIndex, standings, endByTimeLimit, defaultRaceSettings, RACE_COUNTS } from './race.js';
 import { getType, DIFFICULTY_IDS } from './puzzles/registry.js';
 import { normalizeLevel } from './cpu-player.js';
+import { VARIANTS, normalizeVariant } from './puzzle-set.js';
 
 export function createRaceDefinition({ GameError }) {
     return {
@@ -31,8 +32,9 @@ export function createRaceDefinition({ GameError }) {
                 if (!DIFFICULTY_IDS.includes(next.difficulty)) throw new GameError('難しさを選んでください');
                 next.count = Number(next.count);
                 if (!RACE_COUNTS.includes(next.count)) throw new GameError(`問題の数は ${RACE_COUNTS.join('・')} から選んでください`);
+                if (VARIANTS && patch?.variant !== undefined && normalizeVariant(patch.variant) !== patch.variant) throw new GameError(`${VARIANTS.label}を選んでください`);
                 // 昔の部屋の設定（hard など）も読めるように、今の3つに直す
-                return { difficulty: next.difficulty, count: next.count, cpuLevel: normalizeLevel(next.cpuLevel) };
+                return { difficulty: next.difficulty, count: next.count, cpuLevel: normalizeLevel(next.cpuLevel), ...(VARIANTS ? { variant: normalizeVariant(next.variant) } : {}) };
             }
         },
 
