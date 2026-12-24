@@ -7,7 +7,7 @@
  */
 
 import { injectStyle, el, svg, observeSize } from '../common/dom.js';
-import { geometry, filledGrid, directionName } from './logic.js';
+import { geometry, filledGrid, directionName, errorReason } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
 const CSS = `
@@ -24,7 +24,7 @@ const CSS = `
 .fut .hit.focus { fill: var(--accent-soft); }
 .fut .sign { fill: none; stroke: var(--accent-strong); stroke-width: 4.2; stroke-linecap: round; stroke-linejoin: round; opacity: .88; pointer-events: none; }
 .fut .sign.near, .fut .sign.focus { opacity: 1; }
-.fut .sign.bad { stroke: var(--error); opacity: 1; }
+.fut .sign.bad { stroke: var(--error); stroke-dasharray: 5 6; opacity: 1; }
 .fut text { text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; pointer-events: none; transform-box: fill-box; transform-origin: center; }
 .fut .given { fill: var(--ink); font-weight: 800; }
 .fut .value { fill: var(--accent-strong); font-weight: 600; }
@@ -33,6 +33,8 @@ const CSS = `
 .fut.solved .value { fill: var(--ink); }
 .fut-note { margin: 0; min-height: 2.6em; max-width: 340px; padding: 0 4px; font-size: 13px; line-height: 1.3; text-align: center; color: var(--ink-soft); }
 .fut-note.focus { color: var(--ink); font-weight: 600; }
+.fut-note.bad { color: var(--error); font-weight: 600; }
+.fut .errmark { fill: var(--error); pointer-events: none; }
 .fut-pad { display: flex; flex-direction: column; gap: 6px; }
 .fut-pad .row { display: flex; gap: 5px; }
 .fut-pad button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0; border-radius: 10px; border: 1.5px solid var(--line); background: var(--panel, var(--cell-bg)); color: var(--ink); }
@@ -48,6 +50,7 @@ const GAP = 0.64;       // マスとマスのあいだ（マス1個を1とする
 const PAD_GAP = 8;
 const PAD_ROW = 44;
 const NOTE_HEIGHT = 36;
+const MEMO_WARN = '数字が入っています。消すとメモできます';
 const LEGEND = 'とがったほうが小さい数字です（記号を押すと、意味が出ます）';
 
 export function render(container, puzzle, initial, { onInput = () => {}, readOnly = false } = {}) {
@@ -64,6 +67,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let selected = -1;
     let focusSign = -1;
     let memo = false;
+    let warn = false;      // メモのつもりで、数字の入ったマスを押した
     let lastHighlight = '';
     let prevGrid = null;   // 前に描いた数字（新しく置いた数字だけを軽く出すため）
     let wasSolved = false;
@@ -161,9 +165,11 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             mark.classList.toggle('focus', index === focusSign);
             hit.classList.toggle('focus', index === focusSign);
         });
-        if (focusSign >= 0) note.textContent = signText(focusSign);
-        else note.textContent = LEGEND;
-        note.classList.toggle('focus', focusSign >= 0);
+        // 記号を押したときはその意味、そうでなければ、赤くなった理由
+        const why = errors.size && focusSign < 0 ? errorReason(puzzle, grid) : '';
+        note.textContent = warn ? MEMO_WARN : focusSign >= 0 ? signText(focusSign) : why || LEGEND;
+        note.classList.toggle('focus', focusSign >= 0 || warn);
+        note.classList.toggle('bad', !warn && Boolean(why));
 
         const texts = [];
         const fresh = [];
@@ -174,6 +180,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
                 const text = svg('text', { class: givens[i] ? 'given' : `value${errors.has(i) ? ' error' : ''}`, x, y: y + 0.03, 'font-size': 0.62 });
                 text.textContent = String(grid[i]);
                 texts.push(text);
+                // まちがいは、色だけでなく、マスの右上の三角でも示す
+                if (errors.has(i) && !givens[i]) texts.push(svg('path', { class: 'errmark', d: `M${at(i % size) + 0.7} ${at(Math.floor(i / size)) + 0.1}h0.2v0.2Z` }));
                 // 新しく置いた（書き替えた）数字は、軽くはねて現れる
                 if (prevGrid && !givens[i] && prevGrid[i] !== grid[i]) fresh.push(text);
                 continue;
@@ -210,17 +218,24 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
 
     const enter = (digit) => {
         if (readOnly || decoration.solved || selected < 0 || givens[selected]) return;
-        if (digit && memo && !state.values[selected]) onInput({ type: 'note', cell: selected, value: digit });
+        // メモ中は、数字の入ったマスを書き換えない
+        if (digit && memo && state.values[selected]) {
+            warn = true;
+            return paint();
+        }
+        if (digit && memo) onInput({ type: 'note', cell: selected, value: digit });
         else if (digit && state.values[selected] === digit) onInput({ type: 'set', cell: selected, value: 0 });
         else onInput({ type: 'set', cell: selected, value: digit });
     };
     const select = (cell) => {
         selected = cell;
+        warn = false;
         focusSign = -1;
         paint();
     };
     const setMemo = (on) => {
         memo = on;
+        warn = false;
         memoButton.setAttribute('aria-pressed', String(memo));
         paint();
     };
@@ -235,6 +250,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             event.preventDefault();
             const index = Number(target.dataset.sign);
             focusSign = focusSign === index ? -1 : index;
+            warn = false;
             paint();
         }
     });
@@ -247,6 +263,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         update(next, options = {}) {
             state = next;
             decoration = options;
+            warn = false;
             // ヒントで光ったマスが1つなら、そのマスを選んでおく（すぐ数字を入れられるように）
             const highlight = (options.highlight ?? []).join(',');
             if (highlight !== lastHighlight && options.highlight?.length === 1) {

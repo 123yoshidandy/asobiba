@@ -327,3 +327,25 @@ export function generate(seed, difficulty = 'normal') {
     }
     return { size, givens: puzzle.givens.slice(), lt: puzzle.lt.map(([a, b]) => [a, b]) };
 }
+
+// 赤くなった理由を1つ、盤の下に出す短い文にする（理由がなければ空の文字列）。grid は、盤の数字
+export function errorReason(puzzle, grid) {
+    const twice = (cells) => {
+        const seen = new Set();
+        for (const cell of cells) {
+            const d = grid[cell];
+            if (!d) continue;
+            if (seen.has(d)) return d;
+            seen.add(d);
+        }
+        return 0;
+    };
+    for (const unit of geometry(puzzle.size).units) {
+        const d = twice(unit.cells);
+        if (d) return `同じ${unit.kind === 'row' ? '行' : '列'}に ${d} が2つあります`;
+    }
+    const broken = violations(puzzle, grid)[0];
+    if (!broken) return '';
+    const [a, b] = broken;
+    return `不等号に合いません：上から${Math.floor(a / puzzle.size) + 1}行目の ${grid[a]} は、${directionName(puzzle.size, a, b)}の ${grid[b]} より小さいマスです`;
+}

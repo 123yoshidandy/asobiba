@@ -84,6 +84,54 @@ export function canPair(puzzle, isTent) {
     return puzzle.trees.every(tree => tryTree(tree, new Set()));
 }
 
+// 組にできないときに、原因の木とテントを返す { trees, tents }。組にできれば、どちらも空
+// となりに相手がいない木・テントがあれば、それだけ。なければ、少ない相手を取り合っている木（テント）と、その相手
+export function unpaired(puzzle, isTent) {
+    const { sides, treesNear } = shapeOf(puzzle);
+    const tents = treesNear.map((_, cell) => cell).filter(isTent);
+    const tentsNear = (tree) => sides[tree].filter(isTent);
+    const lonelyTrees = puzzle.trees.filter(tree => !tentsNear(tree).length);
+    const lonelyTents = tents.filter(cell => !treesNear[cell].length);
+    if (lonelyTrees.length || lonelyTents.length) return { trees: lonelyTrees, tents: lonelyTents };
+
+    const tentOf = new Map(); // 木 → テント
+    const treeOf = new Map(); // テント → 木
+    const pair = (tree, visited) => {
+        for (const cell of tentsNear(tree)) {
+            if (visited.has(cell)) continue;
+            visited.add(cell);
+            if (!treeOf.has(cell) || pair(treeOf.get(cell), visited)) {
+                treeOf.set(cell, tree);
+                tentOf.set(tree, cell);
+                return true;
+            }
+        }
+        return false;
+    };
+    puzzle.trees.forEach(tree => pair(tree, new Set()));
+
+    const trees = new Set(puzzle.trees.filter(tree => !tentOf.has(tree)));
+    const found = new Set(tents.filter(cell => !treeOf.has(cell)));
+    const spare = [...found];
+    // 相手のいない木から：となりのテントと、そのテントと組んでいる木（Set は、足した分もたどる）
+    for (const tree of trees) {
+        for (const cell of tentsNear(tree)) {
+            found.add(cell);
+            if (treeOf.has(cell)) trees.add(treeOf.get(cell));
+        }
+    }
+    // 相手のいないテントから：となりの木と、その木と組んでいるテント
+    for (const cell of spare) {
+        for (const tree of treesNear[cell]) {
+            trees.add(tree);
+            const other = tentOf.get(tree);
+            if (other !== undefined && !spare.includes(other)) spare.push(other);
+            if (other !== undefined) found.add(other);
+        }
+    }
+    return { trees: [...trees], tents: [...found] };
+}
+
 // ---------- 解き方 ----------
 
 // 何もわかっていない値（木と、となりに木がないマスはテントなし）
