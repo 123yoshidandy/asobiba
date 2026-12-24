@@ -7,20 +7,64 @@
  * マスは番号 b = r * size + c。マスの4辺は [上, 下, 左, 右]
  * 手番には、まだ引かれていない線を1本引く。その線で四角が完成したら、その四角をもらって、続けてもう1本引く
  *   （1本で2つ完成することもある）。四角が全部埋まったら終わり、四角の数が最も多い人の勝ち（同数なら同点）
+ * 三角の盤（shape: 'triangle'）：1辺が size+1 の大きな三角を、小さな三角に分けた盤。3辺を引いた三角が取れる（四角の代わり）。
+ *   線は 横線・左の斜め線（/）・右の斜め線（\）の順の番号。三角は上の行から、左から右へ（上向き・下向きが交互）。
+ *   マス（box）の数え方・鎖の考え方は四角の盤と同じで、辺の数（need）だけが違う
  * 席（seat）の順に手番が回る
  * 逆ルール（state.misere）：勝ち負けだけを逆にする。四角の数が最も少ない人の勝ち（同数なら同点）。四角を取ったら続けて引く決まりは同じ
  *   （取らなければならない決まりはもともとない。取れる四角を残して、別の線を引いてもよい）
  */
 
 export const SIZES = [3, 4, 5];
+export const SHAPES = ['square', 'triangle'];
 export const PLAYER_COUNTS = [2, 3, 4];
 
 const geometries = new Map();
 
-// 盤の大きさごとの、線とマスの対応表（何度も使うので覚えておく）
-export function geometry(size) {
-    let g = geometries.get(size);
+// 盤の形と大きさごとの、線とマスの対応表（何度も使うので覚えておく）。need はマス1つの辺の数
+export function geometry(size, shape = 'square') {
+    const key = `${shape}:${size}`;
+    let g = geometries.get(key);
     if (g) return g;
+    g = shape === 'triangle' ? triangleGeometry(size) : squareGeometry(size);
+    geometries.set(key, g);
+    return g;
+}
+
+// 三角の盤。点 (r, c) は上から r 段目の左から c 番目（0 <= c <= r <= side）
+function triangleGeometry(size) {
+    const side = size + 1;
+    const per = side * (side + 1) / 2;       // 向きごとの線の数
+    const boxes = side * side;
+    const h = (r, c) => r * (r - 1) / 2 + c;              // (r,c)-(r,c+1)、r は 1〜side
+    const left = (r, c) => per + r * (r + 1) / 2 + c;     // (r,c)-(r+1,c)
+    const right = (r, c) => 2 * per + r * (r + 1) / 2 + c; // (r,c)-(r+1,c+1)
+    const edgeInfo = new Array(3 * per);
+    for (let r = 0; r < side; r++) {
+        for (let c = 0; c <= r; c++) {
+            edgeInfo[h(r + 1, c)] = { o: 'h', r: r + 1, c };
+            edgeInfo[left(r, c)] = { o: 'l', r, c };
+            edgeInfo[right(r, c)] = { o: 'r', r, c };
+        }
+    }
+    const boxEdges = [];
+    const boxInfo = [];
+    for (let r = 0; r < side; r++) {
+        for (let c = 0; c <= r; c++) {
+            boxEdges.push([left(r, c), right(r, c), h(r + 1, c)]);
+            boxInfo.push({ r, c, up: true });
+            if (c < r) {
+                boxEdges.push([h(r, c), right(r, c), left(r, c + 1)]);
+                boxInfo.push({ r, c, up: false });
+            }
+        }
+    }
+    const edgeBoxes = Array.from({ length: 3 * per }, () => []);
+    boxEdges.forEach((es, b) => es.forEach(e => edgeBoxes[e].push(b)));
+    return { size, shape: 'triangle', side, need: 3, edges: 3 * per, boxes, boxEdges, edgeBoxes, edgeInfo, boxInfo };
+}
+
+function squareGeometry(size) {
     const hCount = (size + 1) * size;
     const edges = 2 * size * (size + 1);
     const boxes = size * size;
@@ -41,18 +85,18 @@ export function geometry(size) {
             es.forEach(e => edgeBoxes[e].push(b));
         }
     }
-    g = { size, edges, boxes, hCount, boxEdges, edgeBoxes, edgeInfo };
-    geometries.set(size, g);
-    return g;
+    return { size, shape: 'square', side: size, need: 4, edges, boxes, hCount, boxEdges, edgeBoxes, edgeInfo };
 }
 
 // players: 2〜4、first: 最初の手番の席、misere: 逆ルール（四角が最も少ない人の勝ち）
-export function createState({ size = 4, players = 2, first = 0, misere = false } = {}) {
+export function createState({ size = 4, players = 2, first = 0, misere = false, shape = 'square' } = {}) {
+    if (!SHAPES.includes(shape)) throw new Error('盤の形が正しくありません');
     if (!SIZES.includes(size)) throw new Error('盤の大きさが正しくありません');
     if (!PLAYER_COUNTS.includes(players)) throw new Error('2人から4人で遊びます');
-    const g = geometry(size);
+    const g = geometry(size, shape);
     return {
         size,
+        ...(shape === 'triangle' ? { shape } : {}),
         players,
         edges: new Array(g.edges).fill(-1),     // 引いた人の席（まだなら -1）
         boxes: new Array(g.boxes).fill(-1),     // 取った人の席（まだなら -1）
@@ -82,28 +126,34 @@ export function edgeReason(state, e) {
     return null;
 }
 
-// 線 e を引くと完成するマス（今 3 辺引かれているマス）
+// 盤の形と大きさの表
+export const geometryOf = (state) => geometry(state.size, state.shape);
+
+// 線 e を引くと完成するマス（残りの辺が1本のマス）
 export function completes(state, e) {
-    return geometry(state.size).edgeBoxes[e].filter(b => state.sides[b] === 3);
+    const g = geometryOf(state);
+    return g.edgeBoxes[e].filter(b => state.sides[b] === g.need - 1);
 }
 
-// 線 e を引くと 3 辺目ができてしまうマスの数（相手に取られるマスを作る）
+// 線 e を引くと、残りが1辺になってしまうマスの数（相手に取られるマスを作る）
 export function gives(state, e) {
+    const g = geometryOf(state);
     let n = 0;
-    for (const b of geometry(state.size).edgeBoxes[e]) if (state.sides[b] === 2) n++;
+    for (const b of g.edgeBoxes[e]) if (state.sides[b] === g.need - 2) n++;
     return n;
 }
 
-// 今取れる四角（3 辺引かれていて、あと1本で完成するマス）の番号
+// 今取れるマス（あと1本で完成するマス）の番号
 export function capturableBoxes(state) {
+    const { need } = geometryOf(state);
     const out = [];
-    state.sides.forEach((s, b) => { if (s === 3 && state.boxes[b] < 0) out.push(b); });
+    state.sides.forEach((s, b) => { if (s === need - 1 && state.boxes[b] < 0) out.push(b); });
     return out;
 }
 
 // 取れる四角を完成させる線（重ならないように）
 export function capturingEdges(state) {
-    const g = geometry(state.size);
+    const g = geometryOf(state);
     const set = new Set();
     for (const b of capturableBoxes(state)) {
         for (const e of g.boxEdges[b]) if (state.edges[e] < 0) set.add(e);
@@ -111,14 +161,17 @@ export function capturingEdges(state) {
     return [...set];
 }
 
-export const hasCapture = (state) => state.sides.some((s, b) => s === 3 && state.boxes[b] < 0);
+export const hasCapture = (state) => {
+    const { need } = geometryOf(state);
+    return state.sides.some((s, b) => s === need - 1 && state.boxes[b] < 0);
+};
 
 // 線 e を引いた次の状態（元は変えない）
 export function applyAction(state, action) {
     const e = action.e;
     const reason = edgeReason(state, e);
     if (reason) throw new Error(`その線は引けません（${reason.code}）`);
-    const g = geometry(state.size);
+    const g = geometryOf(state);
     const edges = state.edges.slice();
     const boxes = state.boxes.slice();
     const sides = state.sides.slice();
@@ -128,14 +181,14 @@ export function applyAction(state, action) {
     let taken = 0;
     for (const b of g.edgeBoxes[e]) {
         sides[b]++;
-        if (sides[b] === 4) {
+        if (sides[b] === g.need) {
             boxes[b] = seat;
             scores[seat]++;
             taken++;
         }
     }
     const drawn = state.drawn + 1;
-    const next = { size: state.size, players: state.players, edges, boxes, sides, scores, drawn, current: seat, ...(state.misere ? { misere: true } : {}), result: null };
+    const next = { size: state.size, ...(state.shape ? { shape: state.shape } : {}), players: state.players, edges, boxes, sides, scores, drawn, current: seat, ...(state.misere ? { misere: true } : {}), result: null };
     if (drawn === g.edges) {
         const best = state.misere ? Math.min(...scores) : Math.max(...scores);
         next.result = { winners: scores.map((s, i) => (s === best ? i : -1)).filter(i => i >= 0), scores: scores.slice() };

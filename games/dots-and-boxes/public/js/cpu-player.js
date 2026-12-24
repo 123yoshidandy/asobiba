@@ -11,6 +11,9 @@
  *   読む量は、局面の数（MAX_NODES）と試し打ちの回数（PLAYOUTS）で打ち切る。時計は使わないので、同じ局面からは同じ手になる
  * - 4人までのときは、自分と「それ以外の全員」の2者に見立てて読む（手番は実際の席の順に回る）
  *
+ * 三角の盤（state.shape）も同じ考え方。マス1つの辺の数（need）が違うだけで、「取れる」は残り1辺、「3 辺目」は残り2辺の
+ *   マスに当たる（下の説明の「四角」「3 辺目」は、そう読み替える）
+ *
  * 逆ルール（state.misere。四角が最も少ない人の勝ち）：四角は取りたくないので、選び方を変える
  * - やさしい：取れる四角は 90% で取らずに、ほかの線を引く。ほかは上と同じ（15% だけ「ふつう」の選び方、残りはでたらめ）
  * - ふつう：3 辺目を作らず、取れる四角も取らない線（安全な線。なければすべての線）のそれぞれを、そのあと「取らない」
@@ -20,7 +23,7 @@
  *   「ふつう」と同じ選び方を、試し打ちの回数を増やして（1500回）行う
  */
 
-import { applyAction, legalActions, capturingEdges, capturableBoxes, hasCapture, gives, completes, geometry } from './rules.js';
+import { applyAction, legalActions, capturingEdges, capturableBoxes, hasCapture, gives, completes, geometryOf } from './rules.js';
 import { createRandom } from './random.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
@@ -149,7 +152,9 @@ const BUDGET = Symbol('budget');
 // 速くするため、線を引く・戻すを同じ配列の上で行い、局面の見分けは線の有無のビット列でする
 class Searcher {
     constructor(state, maxNodes) {
-        this.g = geometry(state.size);
+        this.g = geometryOf(state);
+        this.full = this.g.need - 1;   // 残り1辺（取れる）の辺の数
+        this.two = this.g.need - 2;    // 引くと取れる形になる辺の数
         this.misere = state.misere === true;
         this.players = state.players;
         this.drawn = Uint8Array.from(state.edges, o => (o >= 0 ? 1 : 0));
@@ -157,6 +162,7 @@ class Searcher {
         this.left = this.drawn.reduce((n, d) => n + (d ? 0 : 1), 0);
         this.lo = 0; // 線 0〜29 のビット
         this.hi = 0; // 線 30〜59 のビット
+        this.ex = 0; // 線 60〜 のビット（大きい三角の盤）
         this.drawn.forEach((d, e) => { if (d) this.toggle(e); });
         this.memo = new Map();
         this.nodes = 0;
@@ -165,7 +171,8 @@ class Searcher {
 
     toggle(e) {
         if (e < 30) this.lo ^= 1 << e;
-        else this.hi ^= 1 << (e - 30);
+        else if (e < 60) this.hi ^= 1 << (e - 30);
+        else this.ex ^= 1 << (e - 60);
     }
 
     draw(e) {
@@ -185,7 +192,7 @@ class Searcher {
     // 引くと四角が完成する線の数（e を引く前に数える）
     gain(e) {
         let n = 0;
-        for (const b of this.g.edgeBoxes[e]) if (this.sides[b] === 3) n++;
+        for (const b of this.g.edgeBoxes[e]) if (this.sides[b] === this.full) n++;
         return n;
     }
 
@@ -194,7 +201,7 @@ class Searcher {
         const out = [];
         const { boxEdges } = this.g;
         for (let b = 0; b < this.sides.length; b++) {
-            if (this.sides[b] !== 3) continue;
+            if (this.sides[b] !== this.full) continue;
             for (const e of boxEdges[b]) if (!this.drawn[e] && !out.includes(e)) out.push(e);
         }
         return out;
@@ -206,10 +213,10 @@ class Searcher {
         const out = [];
         const { boxEdges, edgeBoxes } = this.g;
         for (let x = 0; x < this.sides.length; x++) {
-            if (this.sides[x] !== 3) continue;
+            if (this.sides[x] !== this.full) continue;
             const m = boxEdges[x].find(e => !this.drawn[e]);
             for (const y of edgeBoxes[m]) {
-                if (y === x || this.sides[y] !== 2) continue;
+                if (y === x || this.sides[y] !== this.two) continue;
                 const q = boxEdges[y].find(e => !this.drawn[e] && e !== m);
                 if (q !== undefined && !out.includes(q)) out.push(q);
             }
@@ -225,7 +232,7 @@ class Searcher {
         for (let e = 0; e < this.drawn.length; e++) {
             if (this.drawn[e]) continue;
             all.push(e);
-            if (!edgeBoxes[e].some(b => this.sides[b] === 2)) safe.push(e);
+            if (!edgeBoxes[e].some(b => this.sides[b] === this.two)) safe.push(e);
         }
         return safe.length ? safe : all;
     }
@@ -298,7 +305,7 @@ class Searcher {
             for (let x = 0; x < this.drawn.length; x++) {
                 if (this.drawn[x]) continue;
                 let g = 0;
-                for (const b of edgeBoxes[x]) if (this.sides[b] === 2) g++;
+                for (const b of edgeBoxes[x]) if (this.sides[b] === this.two) g++;
                 if (g === 0) safe.push(x);
                 else if (g < lowest) {
                     lowest = g;
@@ -334,8 +341,8 @@ class Searcher {
                 let takes = 0;
                 let gives = 0;
                 for (const b of edgeBoxes[x]) {
-                    if (this.sides[b] === 3) takes++;
-                    else if (this.sides[b] === 2) gives++;
+                    if (this.sides[b] === this.full) takes++;
+                    else if (this.sides[b] === this.two) gives++;
                 }
                 if (takes === 0 && gives === 0) safe.push(x);
                 const cost = takes * 3 + gives;
@@ -359,7 +366,7 @@ class Searcher {
 
     value(cur) {
         if (this.left === 0) return 0;
-        const key = `${this.lo}.${this.hi}.${cur}`;
+        const key = `${this.lo}.${this.hi}.${this.ex}.${cur}`;
         const known = this.memo.get(key);
         if (known !== undefined) return known;
         if (++this.nodes > this.maxNodes) throw BUDGET;

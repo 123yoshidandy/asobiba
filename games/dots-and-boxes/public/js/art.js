@@ -1,6 +1,7 @@
 /**
  * 盤・線・四角・席のしるしの絵（SVG）。盤の画面・タイトルの絵・遊び方の図で、同じ描き方を使う
  * 座標は点の格子（点 (px, py) は 0〜size）。マス (r, c) は点 (c, r) と (c+1, r+1) の間
+ * 三角の盤（shape: 'triangle'）の点 (r, c) は、上から r 段目の左から c 番目。全体は四角の盤と同じ大きさの枠の中央に置く
  */
 
 import { geometry } from './rules.js';
@@ -13,8 +14,24 @@ export const SEAT_COLORS = ['#e4553f', '#3f87e0', '#45ad66', '#efbd32'];
 export const SEAT_NAMES = ['赤', '青', '緑', '黄'];
 const NS = 'http://www.w3.org/2000/svg';
 
-export const boardSize = (n) => MARGIN * 2 + n * PITCH;
+const TRI_HEIGHT = Math.sqrt(3) / 2;
+export const boardSize = (n, shape) => MARGIN * 2 + geometry(n, shape).side * PITCH;
 export const at = (v) => MARGIN + v * PITCH;   // 点の座標（盤の座標）
+
+// 三角の盤の点 (r, c) の座標
+export function triPoint(n, r, c) {
+    const { side } = geometry(n, 'triangle');
+    const top = MARGIN + side * PITCH * (1 - TRI_HEIGHT) / 2;
+    return { x: MARGIN + (c - r / 2 + side / 2) * PITCH, y: top + r * PITCH * TRI_HEIGHT };
+}
+
+// 三角のマス b の頂点。shrink は、中心へ寄せる割合（塗りや枠を線の内側にする）
+function triCorners(n, b, shrink = 1) {
+    const { r, c, up } = geometry(n, 'triangle').boxInfo[b];
+    const points = (up ? [[r, c], [r + 1, c], [r + 1, c + 1]] : [[r, c], [r, c + 1], [r + 1, c + 1]]).map(([pr, pc]) => triPoint(n, pr, pc));
+    const center = { x: (points[0].x + points[1].x + points[2].x) / 3, y: (points[0].y + points[1].y + points[2].y) / 3 };
+    return { center, d: `M${points.map(p => `${center.x + (p.x - center.x) * shrink} ${center.y + (p.y - center.y) * shrink}`).join('L')}Z` };
+}
 
 export function el(tag, attrs = {}, parent = null) {
     const node = document.createElementNS(NS, tag);
@@ -24,8 +41,13 @@ export function el(tag, attrs = {}, parent = null) {
 }
 
 // 線 e の両端（盤の座標）
-export function edgeEnds(n, e) {
-    const { o, r, c } = geometry(n).edgeInfo[e];
+export function edgeEnds(n, e, shape) {
+    const { o, r, c } = geometry(n, shape).edgeInfo[e];
+    if (shape === 'triangle') {
+        const a = triPoint(n, r, c);
+        const b = o === 'h' ? triPoint(n, r, c + 1) : triPoint(n, r + 1, o === 'l' ? c : c + 1);
+        return { x1: a.x, y1: a.y, x2: b.x, y2: b.y };
+    }
     return o === 'h'
         ? { x1: at(c), y1: at(r), x2: at(c + 1), y2: at(r) }
         : { x1: at(c), y1: at(r), x2: at(c), y2: at(r + 1) };
@@ -55,8 +77,8 @@ export function seatBadge(seat) {
 }
 
 // n×n マスの盤の地を描いた SVG を返す。中身の層（boxes・guides・lines・marks・hints・preview・dots）も返す
-export function createBoardSvg(n, svg = null) {
-    const size = boardSize(n);
+export function createBoardSvg(n, svg = null, shape = 'square') {
+    const size = boardSize(n, shape);
     svg ??= el('svg');
     svg.replaceChildren();
     svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
@@ -65,21 +87,37 @@ export function createBoardSvg(n, svg = null) {
     const layers = {};
     for (const name of ['boxes', 'guides', 'lines', 'marks', 'hints', 'preview', 'dots']) layers[name] = el('g', { class: name }, svg);
     // 引いていない線の目印（点線）
-    const g = geometry(n);
-    for (let e = 0; e < g.edges; e++) el('line', { class: 'guide', ...edgeEnds(n, e) }, layers.guides);
-    for (let py = 0; py <= n; py++) {
-        for (let px = 0; px <= n; px++) el('circle', { class: 'dot', cx: at(px), cy: at(py), r: DOT_R }, layers.dots);
+    const g = geometry(n, shape);
+    for (let e = 0; e < g.edges; e++) el('line', { class: 'guide', ...edgeEnds(n, e, shape) }, layers.guides);
+    for (let py = 0; py <= g.side; py++) {
+        for (let px = 0; px <= (shape === 'triangle' ? py : n); px++) {
+            const p = shape === 'triangle' ? triPoint(n, py, px) : { x: at(px), y: at(py) };
+            el('circle', { class: 'dot', cx: p.x, cy: p.y, r: DOT_R }, layers.dots);
+        }
     }
     return { svg, layers };
 }
 
 // 引いた線
-export function drawLine(parent, n, e, className = 'line') {
-    return el('line', { class: className, ...edgeEnds(n, e) }, parent);
+export function drawLine(parent, n, e, className = 'line', shape = 'square') {
+    return el('line', { class: className, ...edgeEnds(n, e, shape) }, parent);
+}
+
+// マス b の内側の枠（取れる・直前に取ったマスの目印）
+export function boxOutline(parent, n, b, shape, attrs) {
+    if (shape === 'triangle') return el('path', { d: triCorners(n, b, 0.8).d, 'stroke-linejoin': 'round', ...attrs }, parent);
+    return el('rect', { x: at(b % n) + 3, y: at(Math.floor(b / n)) + 3, width: PITCH - 6, height: PITCH - 6, rx: 9, ...attrs }, parent);
 }
 
 // 取った四角：席の色で塗り、席のしるしを置く
-export function drawBox(parent, n, b, seat, className = 'box') {
+export function drawBox(parent, n, b, seat, className = 'box', shape = 'square') {
+    if (shape === 'triangle') {
+        const { center, d } = triCorners(n, b, 0.76);
+        const g = el('g', { class: `${className} seat${seat}` }, parent);
+        el('path', { class: 'box-fill', d, 'stroke-linejoin': 'round', fill: SEAT_COLORS[seat] }, g);
+        markShape(seat, center.x, center.y, 7, { class: 'box-mark' }, g);
+        return g;
+    }
     const r = Math.floor(b / n);
     const c = b % n;
     const x = at(c);

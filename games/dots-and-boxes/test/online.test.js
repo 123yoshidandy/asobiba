@@ -11,7 +11,7 @@ describe('オンライン対戦（ドット&ボックス）', () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['あお', 'あか']);
         await a.send('setSettings', { settings: { level: 'easy', size: 3 } });
-        expect(b.last('lobby').settings).toEqual({ level: 'easy', size: 3, rule: 'standard' });
+        expect(b.last('lobby').settings).toEqual({ level: 'easy', size: 3, rule: 'standard', shape: 'square' });
         await a.send('start');
         const room = await server.store.getRoom(a.last('joined').roomCode);
         expect(room.game.level).toBe('easy');
