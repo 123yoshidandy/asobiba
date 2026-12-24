@@ -7,7 +7,7 @@
  */
 
 import {
-    generate, countSolutions, solutionOf, judge, nextDeduction, lookaheadDeduction, vertexRC, SPECS, SLASH, BACKSLASH, lineLabel
+    generate, countSolutions, solutionOf, judge, nextDeduction, lookaheadDeduction, SPECS, SLASH, BACKSLASH, lineLabel
 } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
@@ -26,7 +26,6 @@ const validState = (puzzle, state) => Array.isArray(state?.cells) && state.cells
 
 const sizeLabel = (difficulty) => `${SPECS[difficulty].size}×${SPECS[difficulty].size}`;
 const cellName = (puzzle, cell) => `上から${Math.floor(cell / puzzle.size) + 1}行目・左から${(cell % puzzle.size) + 1}列目`;
-const vertexName = (puzzle, v) => { const { r, c } = vertexRC(puzzle.size, v); return `上から${r + 1}段目・左から${c + 1}列目の点`; };
 
 // ヒントの理由
 function deductionMessage(puzzle, item) {
@@ -34,13 +33,13 @@ function deductionMessage(puzzle, item) {
     switch (item.rule) {
         case 'full':
             return item.k === 0
-                ? `${vertexName(puzzle, item.vertex)}の数字は 0 です。0 の点には、斜線が1本も触れません。このマスは、その点を避けた向きの ${mark} です`
-                : `${vertexName(puzzle, item.vertex)}の数字は ${item.k} で、触れる斜線がもう ${item.k} 本そろっています。残りのマスは、その点を避ける向き。このマスは ${mark} です`;
+                ? `光っている点の数字は 0 です。0 の点には、斜線が1本も触れません。このマスは、その点を避けた向きの ${mark} です`
+                : `光っている点の数字は ${item.k} で、触れる斜線がもう ${item.k} 本そろっています。残りのマスは、その点を避ける向き。このマスは ${mark} です`;
         case 'rest': {
             const need = item.k - item.touch;
             return item.k === 4
-                ? `${vertexName(puzzle, item.vertex)}の数字は 4 です。4 つのマスの斜線が、全部この点に触れます。このマスは ${mark} です`
-                : `${vertexName(puzzle, item.vertex)}の数字は ${item.k} で、あと ${need} 本が触れます。触れられる空きのマスがちょうど ${item.empty} 個なので、全部この点に触れる向き。このマスは ${mark} です`;
+                ? `光っている点の数字は 4 です。4 つのマスの斜線が、全部この点に触れます。このマスは ${mark} です`
+                : `光っている点の数字は ${item.k} で、あと ${need} 本が触れます。触れられる空きのマスがちょうど ${item.empty} 個なので、全部この点に触れる向き。このマスは ${mark} です`;
         }
         case 'loop':
             return `反対向きの斜線を引くと、斜線がつながって輪になってしまいます。輪は作れないので、このマスは ${mark} です`;
@@ -106,7 +105,9 @@ const slant = {
         }
         const direct = nextDeduction(puzzle, state.cells);
         if (direct) {
-            return { input: { type: 'set', cell: direct.cell, value: direct.value }, cells: [direct.cell, ...(direct.near ?? [])], message: deductionMessage(puzzle, direct) };
+            // 光らせるもの：マスの番号のほかに、n + 点の番号（n はマスの数）
+            const points = direct.vertex === undefined ? [] : [puzzle.size * puzzle.size + direct.vertex];
+            return { input: { type: 'set', cell: direct.cell, value: direct.value }, cells: [direct.cell, ...(direct.near ?? []), ...points], message: deductionMessage(puzzle, direct) };
         }
         const look = lookaheadDeduction(puzzle, state.cells);
         if (look) {
