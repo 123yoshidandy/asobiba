@@ -7,7 +7,7 @@
 
 import game from './game.js';
 import { PUZZLE_TYPE, getType, DIFFICULTIES, difficultyLabel } from './puzzles/registry.js';
-import { planSet, dailyPlan, dailyKey, SET_SIZES, isDifficulty } from './puzzle-set.js';
+import { planSet, dailyPlan, dailyKey, SET_SIZES, isDifficulty, VARIANTS, normalizeVariant, variantOfSeed, variantSuffix } from './puzzle-set.js';
 import { createSession, applyCommand, pushState, editBoard, replay, totalTime, puzzleTimes, solvedCount, isTimed, currentPuzzle, HINT_PENALTY_MS, hintProgress, setKeys, TAP_CYCLE_TYPES } from './session.js';
 import { LEVEL_OPTIONS, cpuDurations, cumulative, suggest, normalizeLevel } from './cpu-player.js';
 import { solvedBy, nextIndex, resumeIndex, totalOf, RACE_COUNTS, stateFits } from './race.js';
@@ -63,6 +63,7 @@ if (!MODE_IDS.includes(settings.mode)) settings.mode = STAGES ? 'stage' : 'free'
 if (!isDifficulty(settings.difficulty)) settings.difficulty = 'normal';
 if (!SET_SIZES.includes(settings.count)) settings.count = SET_SIZES[0];
 if (settings.rival !== 'none') settings.rival = normalizeLevel(settings.rival);
+if (VARIANTS) settings.variant = normalizeVariant(settings.variant);
 const saveSettings = () => store.saveJson(KEYS.settings, settings);
 
 const loadCleared = () => normalizeCleared(store.loadJson(KEYS.stages, null));
@@ -124,6 +125,7 @@ const online = new NetplayLobby({
     maxPlayers: 4,
     settings: [
         { key: 'difficulty', label: '難しさ', options: DIFFICULTIES.map(d => ({ value: d.id, label: d.label })) },
+        ...(VARIANTS ? [{ key: 'variant', label: VARIANTS.label, options: VARIANTS.options.map(v => ({ value: v.id, label: v.label })) }] : []),
         { key: 'count', label: '問題の数', options: RACE_COUNTS.map(n => ({ value: n, label: `${n}問` })) },
         { key: 'cpuLevel', label: 'CPU の強さ', options: LEVEL_OPTIONS.map(level => ({ value: level.id, label: level.label })) }
     ],
@@ -179,6 +181,16 @@ function segmented(container, items, selected, attr, onPick) {
     }));
 }
 
+// 盤の種類の欄（種類に variants があるときだけ。index.html はゲームごとのファイルなので、ここで作る）
+function mountVariantUi() {
+    if (!VARIANTS) return;
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.dataset.modes = 'free attack';
+    row.innerHTML = `<span class="row-label">${escape(VARIANTS.label)}</span><div id="variant" class="segmented" role="radiogroup" aria-label="${escape(VARIANTS.label)}"></div>`;
+    $('difficulty').closest('[data-modes]').after(row);
+}
+
 function renderTitle() {
     const mode = settings.mode;
     document.querySelectorAll('#mode-tabs button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.mode === mode)));
@@ -200,10 +212,16 @@ function renderTitle() {
         renderTitle();
     });
 
+    if (VARIANTS) segmented($('variant'), VARIANTS.options.map(v => ({ value: v.id, label: v.label })), settings.variant, 'variant', (value) => {
+        settings.variant = value;
+        saveSettings();
+        renderTitle();
+    });
+
     const stats = loadStats();
     let note = '';
     if (mode === 'free') {
-        const best = stats.free[settings.difficulty]?.best;
+        const best = stats.free[settings.difficulty + variantSuffix(settings.variant)]?.best;
         note = `${escape(PUZZLE_TYPE.difficulties[settings.difficulty])}を1問ずつ。${best ? `最短 <strong>${formatTime(best)}</strong>` : ''}`;
     } else if (mode === 'attack') {
         const best = stats.attack[bestKey()];
@@ -378,16 +396,19 @@ async function copyShare() {
     }
 }
 
-const bestKey = () => `${settings.difficulty}:${settings.count}`;
+const bestKey = () => `${settings.difficulty}:${settings.count}${variantSuffix(settings.variant)}`;
 
 // ---------- 記録 ----------
 
 function openStats() {
     const stats = loadStats();
     const row = (label, value) => `<li><span>${label}</span><span class="time">${value}</span></li>`;
-    const free = DIFFICULTIES.map(d => {
-        const r = stats.free[d.id];
-        return row(`${d.label} <span class="meta">${escape(PUZZLE_TYPE.difficulties[d.id])}</span>`, r ? `${r.solved}問${r.best ? `・最短 ${formatTime(r.best)}` : ''}` : '—');
+    // 既定でない盤の種類は、解いたことのあるものだけ出す
+    const freeRows = (VARIANTS?.options ?? [null]).flatMap(v => DIFFICULTIES.map(d => ({ d, v, suffix: v ? variantSuffix(v.id) : '' })))
+        .filter(({ d, suffix }) => !suffix || stats.free[d.id + suffix]);
+    const free = freeRows.map(({ d, v, suffix }) => {
+        const r = stats.free[d.id + suffix];
+        return row(`${d.label}${suffix ? `・${escape(v.label)}` : ''} <span class="meta">${escape(PUZZLE_TYPE.difficulties[d.id])}</span>`, r ? `${r.solved}問${r.best ? `・最短 ${formatTime(r.best)}` : ''}` : '—');
     }).join('');
     // 追加の記録欄（手数など）のある種類だけ、覚えている最少も出す
     const bests = recordList(PUZZLE_TYPE, stageList(PUZZLE_TYPE), DIFFICULTIES.map(d => d.id), store).map(({ difficulty, stage, values }) => {
@@ -412,18 +433,18 @@ function newSetup() {
     if (mode === 'attack') {
         return {
             mode,
-            plan: planSet({ seed: createSeed(), difficulty: settings.difficulty, count: settings.count, avoid: lastPlan }),
+            plan: planSet({ seed: createSeed(), difficulty: settings.difficulty, count: settings.count, avoid: lastPlan, variant: settings.variant }),
             cpuLevel: settings.rival === 'none' ? null : settings.rival,
             bestKey: bestKey()
         };
     }
-    return freeSetup(settings.difficulty);
+    return freeSetup(settings.difficulty, settings.variant);
 }
 
 // フリーの1問の組。種類の pickSeed が問題を指定していれば、その問題（null ならランダム）
-function freeSetup(difficulty) {
+function freeSetup(difficulty, variant) {
     const seed = PUZZLE_TYPE.pickSeed?.(difficulty) ?? null;
-    const plan = seed === null ? planSet({ seed: createSeed(), difficulty, count: 1, avoid: lastPlan }) : [{ type: PUZZLE_TYPE.id, difficulty, seed }];
+    const plan = seed === null ? planSet({ seed: createSeed(), difficulty, count: 1, avoid: lastPlan, variant }) : [{ type: PUZZLE_TYPE.id, difficulty, seed }];
     return { mode: 'free', plan };
 }
 
@@ -530,10 +551,11 @@ function recordLocal() {
         }
     } else {
         const difficulty = setup.plan[0].difficulty;
-        const before = stats.free[difficulty]?.best ?? null;
+        const key = difficulty + variantSuffix(variantOfSeed(setup.plan[0].seed)); // 盤の種類ごとに分ける
+        const before = stats.free[key]?.best ?? null;
         // ヒントを使ったときと、同じ問題の解き直しは、解いた数には入れて、最短は比べない
         const uncounted = session.hints.reduce((a, b) => a + b, 0) + (setup.retry ? 1 : 0);
-        if (recordFree(stats, difficulty, total, uncounted) && before !== null) record = '最短を更新';
+        if (recordFree(stats, key, total, uncounted) && before !== null) record = '最短を更新';
     }
     saveStats(stats);
     const rivalTotal = play.rival ? play.rival.times[play.rival.times.length - 1] : null;
@@ -1306,9 +1328,10 @@ function playAgain() {
     }
     if (mode === 'attack') {
         const { plan, cpuLevel, bestKey: key } = play.session.setup;
-        startLocal({ mode, plan: planSet({ seed: createSeed(), difficulty: plan[0].difficulty, count: plan.length, avoid: lastPlan }), cpuLevel, bestKey: key });
+        startLocal({ mode, plan: planSet({ seed: createSeed(), difficulty: plan[0].difficulty, count: plan.length, avoid: lastPlan, variant: variantOfSeed(plan[0].seed) }), cpuLevel, bestKey: key });
     } else {
-        startLocal(freeSetup(play.session.setup.plan[0].difficulty));
+        const [{ difficulty, seed }] = play.session.setup.plan;
+        startLocal(freeSetup(difficulty, variantOfSeed(seed)));
     }
 }
 
@@ -1396,6 +1419,7 @@ function goHome() {
 }
 
 function setup() {
+    mountVariantUi();
     mountStageUi();
     mountRetryButton();
     mountGameUi();
