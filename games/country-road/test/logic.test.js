@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { generate, generateFirst, effortOf, countSolutions, solvesByLogic, geometry, evaluate, diagnose, SIZES, LINE, CROSS, GENERATOR_VERSION } from '../public/js/puzzles/country-road/logic.js';
+import { generate, effortOf, countSolutions, solvesByLogic, geometry, evaluate, diagnose, SIZES, LINE, CROSS, GENERATOR_VERSION } from '../public/js/puzzles/country-road/logic.js';
 import countryRoad from '../public/js/puzzles/country-road/index.js';
 import examples from '../public/js/puzzles/country-road/examples.js';
 import { createRandom, randomInt } from '../public/js/random.js';
+import { replay } from '../public/js/session.js';
 
 // マスの並び（輪）を、線の辺の配列にする
 const loopOf = (width, height, ring) => {
@@ -19,7 +20,7 @@ const loopOf = (width, height, ring) => {
 const RING = [0, 1, 2, 3, 7, 11, 10, 9, 8, 4];
 const base = { width: 4, height: 3, rooms: [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1], clues: [6, 4] };
 
-// ルールを、evaluate とは別に書いた判定（総当たりの確かめ用）。lines は辺ごとの 0・1
+// ルールを、evaluate とは別に書いた判定（総当たりの確かめ用）。lines は辺ごとの 0・1。輪を1周たどって、国に入った回数を数える
 function referenceOk(puzzle, lines) {
     const { width, height, rooms, clues } = puzzle;
     const geo = geometry(width, height);
@@ -29,37 +30,25 @@ function referenceOk(puzzle, lines) {
     if (deg.some(d => d !== 0 && d !== 2)) return false;
     const visited = deg.map(d => d === 2);
     if (!visited.some(Boolean)) return false;
-    // 1つの輪（線でつながったマスが、1つのかたまり）
-    const start = visited.indexOf(true);
-    const seen = new Set([start]);
-    const stack = [start];
-    while (stack.length) {
-        const at = stack.pop();
-        for (const edge of geo.vertexEdges[at]) {
-            if (!lines[edge]) continue;
-            const other = geo.edgeEnds[edge][0] === at ? geo.edgeEnds[edge][1] : geo.edgeEnds[edge][0];
-            if (!seen.has(other)) { seen.add(other); stack.push(other); }
-        }
-    }
-    if (seen.size !== visited.filter(Boolean).length) return false;
-    const roomCount = clues.length;
-    for (let r = 0; r < roomCount; r++) {
-        const members = [];
-        rooms.forEach((x, c) => { if (x === r) members.push(c); });
-        const count = members.filter(c => visited[c]).length;
-        if (count < 1 || (clues[r] > 0 && count !== clues[r])) return false;
-        // 通らないマスは、国の中でつながる
-        const open = members.filter(c => !visited[c]);
-        if (open.length) {
-            const reach = new Set([open[0]]);
-            const todo = [open[0]];
-            while (todo.length) {
-                const at = todo.pop();
-                for (const n of geo.neighbors[at]) if (rooms[n] === r && !visited[n] && !reach.has(n)) { reach.add(n); todo.push(n); }
-            }
-            if (reach.size !== open.length) return false;
-        }
-    }
+    // 1つの輪：1周たどったマスが、通るマスのすべて
+    const ring = [];
+    let at = visited.indexOf(true);
+    let from = -1;
+    do {
+        ring.push(at);
+        const edge = geo.vertexEdges[at].find(x => lines[x] && x !== from);
+        at = geo.edgeEnds[edge][0] === at ? geo.edgeEnds[edge][1] : geo.edgeEnds[edge][0];
+        from = edge;
+    } while (at !== ring[0]);
+    if (ring.length !== visited.filter(Boolean).length) return false;
+    // どの国も、入るのはちょうど1回。数字があれば、通るマスはその数
+    const entered = clues.map(() => 0);
+    const passed = clues.map(() => 0);
+    ring.forEach((cell, i) => {
+        passed[rooms[cell]]++;
+        if (rooms[cell] !== rooms[ring[(i + ring.length - 1) % ring.length]]) entered[rooms[cell]]++;
+    });
+    if (entered.some(x => x !== 1) || clues.some((clue, r) => clue > 0 && passed[r] !== clue)) return false;
     for (const [a, b] of geo.edgeEnds) if (rooms[a] !== rooms[b] && !visited[a] && !visited[b]) return false;
     return true;
 }
@@ -114,7 +103,7 @@ describe('カントリーロードのロジック', () => {
         expect(evaluate(base, open)).toBe(false);
         // 数字より多く通る
         expect(evaluate({ ...base, clues: [5, 4] }, loopOf(4, 3, RING))).toBe(false);
-        // 数字がなければ、1マス以上ならよい
+        // 数字がなければ、何マスでもよい
         expect(evaluate({ ...base, clues: [0, 0] }, loopOf(4, 3, RING))).toBe(true);
     });
 
@@ -124,14 +113,25 @@ describe('カントリーロードのロジック', () => {
         expect(evaluate(puzzle, loopOf(4, 2, [0, 1, 2, 3, 7, 6, 5, 4]))).toBe(true);
     });
 
-    it('国の中で、輪が通らないマスが2つ以上のかたまりに分かれていると解でない', () => {
-        const [, , , , notch] = examples;
-        expect(evaluate(notch.puzzle, notch.state.edges.map(v => v === 1))).toBe(false);
-        // 同じ輪でも、国を分け直して、通らないマスが1つのかたまりになれば解になる
-        const regrouped = { ...notch.puzzle, rooms: [0, 0, 1, 1, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 1], clues: [0, 0] };
-        expect(evaluate(regrouped, notch.state.edges.map(v => v === 1))).toBe(false); // 左上の角は別の国で、となりと国をまたいで通らないマスが並ぶ
-        const fixed = { ...notch.puzzle, rooms: [2, 0, 1, 1, 2, 0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 1], clues: [0, 0, 0] };
-        expect(evaluate(fixed, notch.state.edges.map(v => v === 1))).toBe(true);
+    it('輪は、どの国も1回だけ通る（同じ国に戻ると解でない。国が1つの盤に解はない）', () => {
+        // 真ん中の国を、上と下で2回通る
+        const twice = { width: 4, height: 3, rooms: [0, 1, 1, 2, 0, 1, 1, 2, 0, 1, 1, 2], clues: [0, 0, 0] };
+        expect(evaluate(twice, loopOf(4, 3, RING))).toBe(false);
+        // 上と下を別の国に分けて、真ん中の通らないマスを上の国に入れれば、どの国も1回
+        const once = { ...twice, rooms: [0, 1, 1, 2, 0, 1, 1, 2, 0, 3, 3, 2], clues: [0, 0, 0, 0] };
+        expect(evaluate(once, loopOf(4, 3, RING))).toBe(true);
+        const single = { width: 3, height: 3, rooms: new Array(9).fill(0), clues: [0] };
+        expect(evaluate(single, loopOf(3, 3, [0, 1, 4, 3]))).toBe(false);
+        expect(countSolutions(single).count).toBe(0);
+    });
+
+    it('同じ国の中なら、輪が通らないマスが、分かれていても、となり合っていてもよい', () => {
+        // 右の国の通らないマスは、真ん中の1マスと、右上の角に分かれる
+        const puzzle = { width: 4, height: 3, rooms: [0, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1], clues: [0, 0] };
+        const ring = [0, 1, 2, 6, 7, 11, 10, 9, 8, 4];
+        expect(evaluate(puzzle, loopOf(4, 3, ring))).toBe(true);
+        // 真ん中の2マスが、となり合う
+        expect(evaluate({ ...base, clues: [0, 0] }, loopOf(4, 3, RING))).toBe(true);
     });
 
     it('別の国の、輪が通らないマスどうしは、となり合えない', () => {
@@ -146,7 +146,7 @@ describe('カントリーロードのロジック', () => {
         expect(cycles.length).toBe(213);
         const random = createRandom(77);
         let uniqueCount = 0;
-        for (let trial = 0; trial < 40; trial++) {
+        for (let trial = 0; trial < 200; trial++) {
             // でたらめな国の分け方（種のマスから、となりへ広げる）と数字
             const roomTotal = 3 + randomInt(random, 4);
             const rooms = new Array(16).fill(-1);
@@ -172,11 +172,22 @@ describe('カントリーロードのロジック', () => {
             expect(result.count, JSON.stringify(puzzle)).toBe(expected);
             if (expected === 1) uniqueCount++;
         }
-        expect(uniqueCount).toBeGreaterThanOrEqual(0);
+        expect(uniqueCount).toBeGreaterThan(0);
+    });
+
+    it('総当たりと合う：やさしいの問題は、5×5 のすべての輪のうち、ちょうど1つだけが解', () => {
+        const cycles = allCycles(5, 5);
+        expect(cycles.length).toBe(9349);
+        for (const seed of [1, 2, 3, 4, 5, 6]) {
+            const puzzle = generate(seed, 'easy');
+            const found = cycles.filter(lines => referenceOk(puzzle, lines));
+            expect(found).toHaveLength(1);
+            expect(found[0]).toEqual(countSolutions(puzzle).edges);
+        }
     });
 
     it('総当たりと合う：問題を作る道具が出した輪（解）は、別に書いた判定でも解になる', () => {
-        for (const difficulty of ['easy', 'normal']) {
+        for (const difficulty of ['easy', 'normal', 'hard']) {
             for (const seed of [2, 9]) {
                 const puzzle = generate(seed, difficulty);
                 const { solution } = countryRoad.solve(puzzle);
@@ -194,6 +205,7 @@ describe('カントリーロードのロジック', () => {
                 expect(puzzle.rooms).toHaveLength(size * size);
                 expect(puzzle.clues).toHaveLength(Math.max(...puzzle.rooms) + 1);
                 expect(puzzle.clues.some(x => x > 0)).toBe(true);
+                expect(puzzle.clues.length).toBeGreaterThan(2);
                 // 国の番号は、いちばん小さいマスの順
                 const firstSeen = [];
                 puzzle.rooms.forEach(r => { if (!firstSeen.includes(r)) firstSeen.push(r); });
@@ -227,19 +239,19 @@ describe('カントリーロードのロジック', () => {
 
     it('印：同じ印を重ねても状態は変わらない。おかしな入力は無視する', () => {
         const state = countryRoad.initialState(base);
-        const marked = countryRoad.applyInput(base, state, { edges: [3], value: 1 });
+        const marked = countryRoad.applyInput(base, state, { edges: [3], value: 1, v: GENERATOR_VERSION });
         expect(marked.edges[3]).toBe(1);
-        expect(countryRoad.applyInput(base, marked, { edges: [3], value: 1 })).toBe(marked);
-        expect(countryRoad.applyInput(base, marked, { edges: [3], value: 0 }).edges[3]).toBe(0);
-        expect(countryRoad.applyInput(base, state, { edges: [999], value: 1 })).toBe(state);
-        expect(countryRoad.applyInput({ width: 4, height: 3, rooms: [0], clues: [1] }, state, { edges: [3], value: 1 })).toBe(state);
+        expect(countryRoad.applyInput(base, marked, { edges: [3], value: 1, v: GENERATOR_VERSION })).toBe(marked);
+        expect(countryRoad.applyInput(base, marked, { edges: [3], value: 0, v: GENERATOR_VERSION }).edges[3]).toBe(0);
+        expect(countryRoad.applyInput(base, state, { edges: [999], value: 1, v: GENERATOR_VERSION })).toBe(state);
+        expect(countryRoad.applyInput({ width: 4, height: 3, rooms: [0], clues: [1] }, state, { edges: [3], value: 1, v: GENERATOR_VERSION })).toBe(state);
     });
 
     it('まちがい：3本出るマス・数字より多く通った国・別の国で通らないマスがとなり合う・ルールに合わずに閉じた輪を知らせる', () => {
         const geo = geometry(4, 3);
         const state = countryRoad.initialState(base);
         expect(countryRoad.check(base, state).errors).toEqual([]);
-        const three = countryRoad.applyInput(base, state, { edges: geo.vertexEdges[5].slice(0, 3), value: 1 });
+        const three = countryRoad.applyInput(base, state, { edges: geo.vertexEdges[5].slice(0, 3), value: 1, v: GENERATOR_VERSION });
         expect(countryRoad.check(base, three).errors).toEqual([{ kind: 'vertex', index: 5 }]);
         // 輪を数字より多く通る（5 の国を 6 マス）
         const ringState = { edges: loopOf(4, 3, RING) };
@@ -270,9 +282,10 @@ describe('カントリーロードのロジック', () => {
         const ringTop = [0, 1, 2, 3, 7, 6, 5, 4];
         expect(reasonOf(small, ringTop, 4, 3)).toMatchObject({ rule: 'unvisited' });
         expect(countryRoad.check(small, { edges: loopOf(4, 3, ringTop) }).errors).toContainEqual({ kind: 'room', index: 1 });
-        // 国の中で、通らないマスが2つに分かれる：左右の国を通る輪のうち、上の国の通らないマスが両端に離れる
-        const split = { width: 4, height: 2, rooms: [0, 0, 0, 0, 1, 1, 1, 1], clues: [0, 0] };
-        expect(reasonOf(split, [1, 2, 6, 5], 4, 2)).toMatchObject({ rule: 'split' });
+        // 同じ国を2回通る
+        const twice = { width: 4, height: 3, rooms: [0, 1, 1, 2, 0, 1, 1, 2, 0, 1, 1, 2], clues: [0, 0, 0] };
+        expect(reasonOf(twice, RING, 4, 3)).toMatchObject({ rule: 'again' });
+        expect(countryRoad.check(twice, { edges: loopOf(4, 3, RING) }).errors).toContainEqual({ kind: 'again', index: 1 });
         // 別の国の、通らないマスどうしがとなり合う
         const gap = { width: 4, height: 3, rooms: [0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1], clues: [0, 0] };
         expect(reasonOf(gap, RING, 4, 3)).toMatchObject({ rule: 'gap' });
@@ -287,6 +300,15 @@ describe('カントリーロードのロジック', () => {
         open[geo.vertexEdges[0].find(edge => open[edge])] = 0;
         expect(countryRoad.check(base, { edges: open }).errors.some(x => x.kind === 'reason')).toBe(false);
         expect(countryRoad.check(base, { edges: loopOf(4, 3, RING) }).errors).toEqual([]);
+    });
+
+    it('まちがい：輪が閉じる前でも、国の境を3回越えたら、その国を知らせる', () => {
+        const geo = geometry(4, 3);
+        const twice = { width: 4, height: 3, rooms: [0, 1, 1, 2, 0, 1, 1, 2, 0, 1, 1, 2], clues: [0, 0, 0] };
+        const lines = [[0, 1], [2, 3], [8, 9]].map(([a, b]) => geo.vertexEdges[a].find(edge => geo.edgeEnds[edge].includes(b)));
+        const put = (edges) => countryRoad.applyInput(twice, countryRoad.initialState(twice), { edges, value: LINE, v: GENERATOR_VERSION });
+        expect(countryRoad.check(twice, put(lines.slice(0, 2))).errors).toEqual([]);
+        expect(countryRoad.check(twice, put(lines)).errors).toEqual([{ kind: 'again', index: 1 }]);
     });
 
     it('diagnose：解けた輪は null。ルールの順（枝分かれ→輪が1つ→数字→通らない国）で、最初に反するものを返す', () => {
@@ -309,12 +331,39 @@ describe('カントリーロードのロジック', () => {
         expect(countryRoad.hint(puzzle, wrong).input.value).toBe(0);
     });
 
-    it('ふつうは、候補を選んで、答えを使わずに解ける問題にする（最初の候補より手間が大きくならない）', () => {
+    it('ふつう・むずかしいは、候補を選んで、答えを使わずに解ける問題にする', () => {
         for (const seed of [1, 2, 3, 4, 5]) {
-            const effort = effortOf(generate(seed, 'normal'));
-            expect(effort).toBeLessThan(1000);
-            expect(effort).toBeLessThanOrEqual(effortOf(generateFirst(seed, 'normal')));
+            expect(effortOf(generate(seed, 'normal'))).toBeLessThan(1000);
+            expect(effortOf(generate(seed, 'hard'))).toBeLessThan(1000);
         }
+    });
+
+    it('ヒント：根拠にした × は、盤にまだないものを一緒に示す（示すのは、線の通らない辺だけ）', () => {
+        let shown = 0;
+        for (const difficulty of ['easy', 'normal', 'hard']) {
+            const puzzle = countryRoad.generate(4, difficulty);
+            const geo = geometry(puzzle.width, puzzle.height);
+            const { solution } = countryRoad.solve(puzzle);
+            let state = countryRoad.initialState(puzzle);
+            for (let i = 0; i < 200 && !countryRoad.check(puzzle, state).solved; i++) {
+                const { input, cells, message } = countryRoad.hint(puzzle, state);
+                const crosses = cells.filter(x => x.k === 'x').map(x => x.i);
+                for (const edge of crosses) {
+                    expect(state.edges[edge]).toBe(0);
+                    expect(solution.edges[edge]).toBe(CROSS);
+                }
+                expect(message.includes('光る ×')).toBe(crosses.length > 0);
+                // 「ここへしか進めません」なら、線の端のまわりの辺は、線か、×（盤のものか、示したもの）だけ
+                if (message.startsWith('線の先は')) {
+                    const { i: cell } = cells.find(x => x.k === 'c');
+                    for (const edge of geo.vertexEdges[cell]) expect(state.edges[edge] !== 0 || input.edges.includes(edge) || crosses.includes(edge)).toBe(true);
+                }
+                shown += crosses.length;
+                state = countryRoad.applyInput(puzzle, state, input);
+            }
+            expect(countryRoad.check(puzzle, state).solved).toBe(true);
+        }
+        expect(shown).toBeGreaterThan(0);
     });
 
     it('ヒント：× は示さず、線を引く手だけで最後まで解ける', () => {
@@ -351,12 +400,17 @@ describe('カントリーロードのロジック', () => {
         expect(byRoom).toBeGreaterThan(0);
     });
 
-    it('版のない入力（前の作り方の保存の続き）が来たら、前の作り方の問題に入れ替えて再生する', () => {
-        const old = countryRoad.generate(13, 'normal');
-        countryRoad.applyInput(old, countryRoad.initialState(old), { edges: [0], value: LINE });
-        expect(old).toEqual(generateFirst(13, 'normal'));
-        const current = countryRoad.generate(13, 'normal');
-        countryRoad.applyInput(current, countryRoad.initialState(current), { edges: [0], value: LINE, v: GENERATOR_VERSION });
-        expect(current).toEqual(generate(13, 'normal'));
+    it('前の版（別の決まりの問題）の入力は当てない。その遊びかけは再生が失敗し、開かれない', () => {
+        for (const difficulty of ['easy', 'normal', 'hard']) {
+            const puzzle = countryRoad.generate(13, difficulty);
+            const state = countryRoad.initialState(puzzle);
+            const setup = { mode: 'free', plan: [{ type: 'country-road', difficulty, seed: 13 }] };
+            for (const old of [{ edges: [0], value: LINE }, { edges: [0], value: LINE, v: 2 }]) {
+                expect(countryRoad.applyInput(puzzle, state, old)).toBe(state);
+                expect(() => replay(setup, [{ type: 'hint', t: 1 }, { type: 'input', t: 2, input: old }])).toThrow();
+            }
+            const now = { edges: [0], value: LINE, v: GENERATOR_VERSION };
+            expect(replay(setup, [{ type: 'input', t: 2, input: now }]).states[0].edges[0]).toBe(LINE);
+        }
     });
 });

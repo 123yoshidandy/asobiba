@@ -2,10 +2,10 @@
  * カントリーロード（Country Road）のロジック。DOM に触れない（サーバーとテストでもそのまま動く）
  *
  * ルール：盤面は太い線で「国」（部屋）に分かれている。マスの中心を結ぶ縦横の線で、1つの閉じた輪を作る（交わらず、枝分かれしない）
- *   (1) 輪は、すべての国を通る（どの国も1マス以上）
+ *   (1) 輪は、どの国もちょうど1回だけ通る（入って出たら、同じ国に戻らない。輪が国の境を越える辺は、どの国でもちょうど2本）
  *   (2) 数字のある国では、輪が通るマスの数がその数字に等しい
- *   (3) 輪が通らないマスは、同じ国の中ではタテヨコにひとつながりになる（国の中で、輪が通らないマスが2つ以上のかたまりに分かれない）
- *   (4) 別の国の、輪が通らないマスどうしは、タテヨコにとなり合わない
+ *   (3) 太い線をはさんで（別の国どうしで）タテヨコにとなり合う2マスが、両方とも輪の通らないマスになることはない
+ * 国が1つだけの盤は、国の境がなく (1) を満たせないので、解がないものとして扱う（問題作りでは、国をいつも3つ以上にする）
  * 問題：{ width, height, rooms: [マスごとの国の番号 …], clues: [国ごとの数字（なければ 0） …] }
  *       マスは左上から行ごとの番号。国の番号は、国のいちばん小さいマスの番号の小さい順（0 から）。数字は、国のいちばん小さいマスに出す
  * 状態：{ edges: [0 未定・1 線・2 × …]（辺ごと）}
@@ -69,7 +69,6 @@ export function validPuzzle(puzzle) {
 
 // 問題ごとの、解くための道具（解くたびに作らないよう、問題のオブジェクトごとに覚える）
 const modelCache = new WeakMap();
-export const forgetModel = (puzzle) => { modelCache.delete(puzzle); };
 export function modelOf(puzzle) {
     let model = modelCache.get(puzzle);
     if (!model) {
@@ -83,10 +82,15 @@ export function modelOf(puzzle) {
         geo.edgeEnds.forEach(([a, b], edge) => { if (room[a] !== room[b]) border[edge] = 1; });
         // 国をまたいでとなり合うマス
         const across = geo.neighbors.map((list, cell) => list.filter(n => room[n] !== room[cell]));
-        const within = geo.neighbors.map((list, cell) => list.filter(n => room[n] === room[cell]));
-        const cellInts = () => new Int32Array(geo.cellCount);
-        const scratch = { deg: new Uint8Array(geo.cellCount), seen: new Uint8Array(geo.edgeCount), disc: cellInts(), low: cellInts(), zc: cellInts(), par: cellInts(), next: cellInts(), stack: cellInts() };
-        model = { geo, room, roomCount, roomCells, clue: Int32Array.from(puzzle.clues), border, across, within, scratch };
+        // 国ごとの、境の辺（国を出入りする辺）と、国の中の辺
+        const borderEdges = Array.from({ length: roomCount }, () => []);
+        const innerEdges = Array.from({ length: roomCount }, () => []);
+        geo.edgeEnds.forEach(([a, b], edge) => {
+            if (border[edge]) { borderEdges[room[a]].push(edge); borderEdges[room[b]].push(edge); }
+            else innerEdges[room[a]].push(edge);
+        });
+        const scratch = { deg: new Uint8Array(geo.cellCount), seen: new Uint8Array(geo.edgeCount), mark: new Uint8Array(geo.cellCount), roomMark: new Uint8Array(roomCount) };
+        model = { geo, room, roomCount, roomCells, clue: Int32Array.from(puzzle.clues), border, across, borderEdges, innerEdges, scratch };
         modelCache.set(puzzle, model);
     }
     return model;
@@ -94,25 +98,10 @@ export function modelOf(puzzle) {
 
 // ---------- 判定 ----------
 
-// 国の中の、状態が bad でないマス（cells のうち ok が真のもの）が、国の中でつながっているか（かたまりの数を返す）
-function componentCount(model, cells, ok) {
-    const seen = new Set();
+// 国の境を越える線の数（isLine(辺) が真のもの）
+export function crossings(model, r, isLine) {
     let count = 0;
-    for (const start of cells) {
-        if (!ok(start) || seen.has(start)) continue;
-        count++;
-        const stack = [start];
-        seen.add(start);
-        while (stack.length) {
-            const at = stack.pop();
-            for (const n of model.within[at]) {
-                if (ok(n) && !seen.has(n)) {
-                    seen.add(n);
-                    stack.push(n);
-                }
-            }
-        }
-    }
+    for (const edge of model.borderEdges[r]) if (isLine(edge)) count++;
     return count;
 }
 
@@ -147,12 +136,12 @@ export function evaluate(puzzle, lines) {
         current = geo.vertexEdges[at].find(edge => edge !== current && lines[edge]);
     } while (current !== startEdge && length <= total);
     if (length !== total || total !== visitedCount) return false;
-    // 国ごと：通るマスの数（1つ以上。数字があればその数）と、通らないマスのつながり
+    // 国ごと：通るマスの数（1つ以上。数字があればその数）と、通る回数（1つの輪が境を2本だけ越えるなら、通るのは1回）
     for (let r = 0; r < model.roomCount; r++) {
         let v = 0;
         for (const cell of roomCells[r]) if (degree[cell]) v++;
         if (v < 1 || (clue[r] && v !== clue[r])) return false;
-        if (componentCount(model, roomCells[r], cell => !degree[cell]) > 1) return false;
+        if (crossings(model, r, edge => lines[edge]) !== 2) return false;
     }
     // 別の国の、通らないマスどうしが、となり合わない
     for (const [a, b] of geo.edgeEnds) {
@@ -164,13 +153,14 @@ export function evaluate(puzzle, lines) {
 /**
  * 輪が閉じたのに解答として誤りのとき、どのルールに反するかを1つ返す（解けていれば null）。見る順は次のとおり
  *   branch（枝分かれ）→ stray（輪が1つでない・線の途切れ）→ count（数字と通ったマスの数が合わない）→ unvisited（通らない国）
- *   → split（国の中で、通らないマスが2つ以上に分かれる）→ gap（別の国の、通らないマスどうしがとなり合う）
+ *   → again（2回以上通る国）→ gap（別の国の、通らないマスどうしがとなり合う）
  * 戻り値：{ rule, text, cells（光らせるマス）, rooms（光らせる国）, rooms の理由（count のとき over / short）}
  */
 export function diagnose(puzzle, lines) {
     if (evaluate(puzzle, lines)) return null;
     const model = modelOf(puzzle);
     const { geo, room, roomCells, clue } = model;
+    if (model.roomCount < 2) return { rule: 'again', text: '国が1つだけの盤では、輪が国に入って出ることができません', cells: [], rooms: [0] };
     const degree = new Uint8Array(geo.cellCount);
     geo.edgeEnds.forEach(([a, b], edge) => {
         if (lines[edge]) { degree[a]++; degree[b]++; }
@@ -214,17 +204,17 @@ export function diagnose(puzzle, lines) {
         };
     }
     const unvisited = roomCells.map((_, r) => r).filter(r => !visited[r]);
-    if (unvisited.length) return { rule: 'unvisited', text: '輪が通っていない国があります。どの国も1マス以上通ります', cells: [], rooms: unvisited };
-    const split = roomCells.map((_, r) => r).filter(r => componentCount(model, roomCells[r], cell => !degree[cell]) > 1);
-    if (split.length) return { rule: 'split', text: '国の中で、輪が通らないマスが2つ以上に分かれています。ひとつながりにします', cells: [], rooms: split };
+    if (unvisited.length) return { rule: 'unvisited', text: '輪が通っていない国があります。どの国も1回ずつ通ります', cells: [], rooms: unvisited };
+    const again = roomCells.map((_, r) => r).filter(r => crossings(model, r, edge => lines[edge]) > 2);
+    if (again.length) return { rule: 'again', text: '輪が2回以上通っている国があります。出たら、同じ国には戻れません', cells: [], rooms: again };
     const gap = new Set();
     for (const [a, b] of geo.edgeEnds) if (room[a] !== room[b] && !degree[a] && !degree[b]) { gap.add(a); gap.add(b); }
-    return { rule: 'gap', text: '別の国の、輪が通らないマスどうしがとなり合っています', cells: [...gap], rooms: [] };
+    return { rule: 'gap', text: '太い線をはさんで、輪が通らないマスどうしがとなり合っています', cells: [...gap], rooms: [] };
 }
 
 // ---------- 理屈で決める（解く・ヒント） ----------
 // 解くときの値：辺 e は -1 未定・0 ×・1 線。マス c は -1 未定・0 通らない・1 通る。w はマスが決まった理由（REASON の番号）
-const REASON = { none: 0, 'room-full': 1, 'room-need': 2, 'room-any': 3, adjacent: 4, link: 5, line: 6 };
+const REASON = { none: 0, 'room-full': 1, 'room-need': 2, 'room-any': 3, adjacent: 4, 'room-done': 5, 'room-reach': 6, line: 7 };
 export const REASON_NAMES = Object.keys(REASON);
 
 export function startState(model) {
@@ -243,12 +233,13 @@ const BRANCH = dead('1つのマスから線が3本出てしまいます');
 const THROUGH_EMPTY = dead('通らないはずのマスを、線が通ります');
 const DEAD_END = dead('線が行き止まりになります');
 const NO_WAY = dead('通るはずのマスに、線を2本通せなくなります');
-const ADJACENT = dead('別の国の、通らないマスどうしがとなり合います');
+const ADJACENT = dead('太い線をはさんで、通らないマスどうしがとなり合います');
 const OVER = dead('国の数字より多くのマスを通ります');
 const SHORT = dead('国の数字の数だけ、マスを通れなくなります');
 const UNVISITED = dead('1マスも通れない国ができます');
-const SPLIT = dead('国の中の、通らないマスが2つに分かれます');
-const EARLY_LOOP = dead('ほかのマスを通る前に、輪が閉じます');
+const AGAIN = dead('同じ国に2回入ることになります');
+const NO_EXIT = dead('入って出ることのできない国ができます');
+const EARLY_LOOP = dead('ほかの国やマスを通る前に、輪が閉じます');
 
 // 見つけた決まり found を当てる。found：{ rule, edges, value, cells?（決まったマス）, status? }
 export function applyFound(s, found) {
@@ -389,63 +380,112 @@ function deduce(model, s, onFound) {
         }
     }
 
-    // 国の中の、通らないマスがつながる決まり：通らないマスが2つ以上あるとき、通らないマスどうしが、
-    // 通る（と決まった）マスをよけてつなげるように。つながらなければ矛盾。そのマスを通ると、つながらなくなるマスは、通らない
-    // 国の中の、通ると決まっていないマスのつながりで、通らないマスのひとつから深さ優先で調べ、関節点（そのマスを外すと分かれるマス）を見つける
-    const { disc, low, zc, par, next: iter, stack } = scratch;
+    // 国の出入り：境を越える線は、どの国でもちょうど2本。数字 n の国の中の線は、ちょうど n-1 本（1回だけ通るので、国の中の線は1本の道になる）
     for (let r = 0; r < model.roomCount; r++) {
-        const cells = roomCells[r];
-        let zeros = 0;
-        let root = -1;
-        for (let k = 0; k < cells.length; k++) {
-            const cell = cells[k];
-            disc[cell] = 0;
-            if (c[cell] === 0) { zeros++; if (root < 0) root = cell; }
+        const borderEdges = model.borderEdges[r];
+        let lines = 0;
+        let unknown = 0;
+        for (let k = 0; k < borderEdges.length; k++) {
+            const x = e[borderEdges[k]];
+            if (x === 1) lines++;
+            else if (x < 0) unknown++;
         }
-        if (zeros < 2) continue;
-        let timer = 1;
-        let top = 0;
-        let reached = 1;
-        stack[0] = root;
-        par[root] = -1;
-        disc[root] = low[root] = timer++;
-        zc[root] = 1;
-        iter[root] = 0;
-        let cuts = null;
-        while (top >= 0) {
-            const v = stack[top];
-            const near = model.within[v];
-            if (iter[v] < near.length) {
-                const n = near[iter[v]++];
-                if (c[n] === 1) continue;
-                if (disc[n] === 0) {
-                    par[n] = v;
-                    disc[n] = low[n] = timer++;
-                    zc[n] = c[n] === 0 ? 1 : 0;
-                    if (c[n] === 0) reached++;
-                    iter[n] = 0;
-                    stack[++top] = n;
-                } else if (n !== par[v] && disc[n] < low[v]) low[v] = disc[n];
-            } else {
-                top--;
-                const p = par[v];
-                if (p >= 0) {
-                    if (low[v] < low[p]) low[p] = low[v];
-                    zc[p] += zc[v];
-                    if (low[v] >= disc[p] && zc[v] > 0 && p !== root && c[p] < 0) (cuts ??= []).push(p);
-                }
-            }
+        if (lines > 2) return AGAIN;
+        if (lines + unknown < 2) return NO_EXIT;
+        if (unknown && (lines === 2 || lines + unknown === 2)) {
+            const stopped = emit(lines === 2 ? 'border-full' : 'border-need', undefined, borderEdges, lines === 2 ? 0 : 1, { room: r });
+            if (stopped) return { stopped };
         }
-        if (reached < zeros) return SPLIT;
-        if (cuts) {
-            for (const cell of new Set(cuts)) {
-                if (c[cell] >= 0) continue;
-                const stopped = emitUnvisited('link', r, [cell], cell);
-                if (stopped) return { stopped };
-            }
+        if (!clue[r]) continue;
+        const innerEdges = model.innerEdges[r];
+        lines = unknown = 0;
+        for (let k = 0; k < innerEdges.length; k++) {
+            const x = e[innerEdges[k]];
+            if (x === 1) lines++;
+            else if (x < 0) unknown++;
+        }
+        if (lines >= clue[r]) return OVER;
+        if (unknown && lines === clue[r] - 1) {
+            const stopped = emit('inner-full', undefined, innerEdges, 0, { room: r });
+            if (stopped) return { stopped };
         }
     }
 
+    // 国の中の道：通るマスは、国の中でひとつながり。もう通ると決まったマスから、国の中の（× でない）辺でたどり着けないマスは通らない。
+    // 入って出る道がつながったら、その国の残りのマスは通らない
+    const { mark } = scratch;
+    // start から、国の中の辺（only が 1 なら線だけ、-1 なら × でないもの）で行けるマスに、印 id を付けて数える
+    const stack = [];
+    const reach = (start, id, linesOnly) => {
+        let size = 1;
+        mark[start] = id;
+        stack.push(start);
+        while (stack.length) {
+            const at = stack.pop();
+            const edges = geo.vertexEdges[at];
+            for (let k = 0; k < edges.length; k++) {
+                const edge = edges[k];
+                if (model.border[edge] || (linesOnly ? e[edge] !== 1 : e[edge] === 0)) continue;
+                const ends = geo.edgeEnds[edge];
+                const other = ends[0] === at ? ends[1] : ends[0];
+                if (mark[other] === id || c[other] === 0) continue;
+                mark[other] = id;
+                size++;
+                stack.push(other);
+            }
+        }
+        return size;
+    };
+    for (let r = 0; r < model.roomCount; r++) {
+        const cells = roomCells[r];
+        // 境を越える線の、国の中の側のマス
+        let first = -1;
+        let last = -1;
+        for (const edge of model.borderEdges[r]) {
+            if (e[edge] !== 1) continue;
+            const [a, b] = geo.edgeEnds[edge];
+            last = model.room[a] === r ? a : b;
+            if (first < 0) first = last;
+            else {
+                for (const cell of cells) mark[cell] = 0;
+                reach(first, 1, true);
+                if (mark[last] !== 1) break;
+                if (cells.some(cell => c[cell] === 1 && mark[cell] !== 1)) return AGAIN;
+                // 道の上のマスは除く（この走査で引いた線の上のマスは、まだ「通る」と書かれていないことがある）
+                const rest = cells.filter(cell => c[cell] < 0 && mark[cell] !== 1);
+                if (rest.length) {
+                    const stopped = emitUnvisited('room-done', r, rest, undefined);
+                    if (stopped) return { stopped };
+                }
+                break;
+            }
+        }
+        for (const cell of cells) mark[cell] = 0;
+        const root = cells.find(cell => c[cell] === 1);
+        let far = null;
+        if (root !== undefined) {
+            const size = reach(root, 1, false);
+            if (clue[r] && size < clue[r]) return SHORT;
+            for (const cell of cells) {
+                if (mark[cell]) continue;
+                if (c[cell] === 1) return AGAIN;
+                if (c[cell] < 0) (far ??= []).push(cell);
+            }
+        } else if (clue[r] > 1) {
+            // まだどのマスを通るか決まっていない国：数字より小さいかたまりには入れない
+            for (const cell of cells) {
+                if (mark[cell] || c[cell] === 0) continue;
+                if (reach(cell, 2, false) < clue[r]) (far ??= []).push(...cells.filter(x => mark[x] === 2));
+                for (const x of cells) if (mark[x] === 2) mark[x] = 1;
+            }
+        }
+        if (far) {
+            const stopped = emitUnvisited('room-reach', r, far, undefined);
+            if (stopped) return { stopped };
+        }
+    }
+
+    // 線のつながり
     // 線のつながり
     const { deg, seen } = scratch;
     deg.fill(0);
@@ -469,18 +509,23 @@ function deduce(model, s, onFound) {
             if (seen[edge]) continue;
             let at = v;
             let length = 1; // たどったマスの数（端も含む）
+            const { roomMark } = scratch;
+            roomMark.fill(0);
+            roomMark[model.room[v]] = 1;
+            let rooms = 1; // たどった国の数
             while (edge >= 0) {
                 seen[edge] = 1;
                 const [a, b] = geo.edgeEnds[edge];
                 at = a === at ? b : a;
                 length++;
+                if (!roomMark[model.room[at]]) { roomMark[model.room[at]] = 1; rooms++; }
                 edge = deg[at] === 2 ? lineEdgeAt(at, edge) : -1;
             }
             const end = at;
             const closing = geo.vertexEdges[v].find(x => e[x] < 0 && (geo.edgeEnds[x][0] === end || geo.edgeEnds[x][1] === end));
             if (closing === undefined) continue;
-            // つなぐと、たどったマスの輪ができる。輪のほかに通るマスがあるなら、つなげない（通ると決まったマスは、すべて線の上にある）
-            if (visitedCount > length) {
+            // つなぐと、たどったマスの輪ができる。輪のほかに通るマスや、まだ通っていない国があるなら、つなげない
+            if (visitedCount > length || rooms < model.roomCount) {
                 const stopped = emit('loop', v, [closing], 0, null);
                 if (stopped) return { stopped };
             }
@@ -751,21 +796,45 @@ export function tryEdgesDeep(model, s, budget) {
 
 // ---------- 生成 ----------
 
-// ふつうは、この数の候補から、解く手間がいちばん小さいものを選ぶ
-export const NORMAL_CANDIDATES = 10;
-// 問題の作り方の版。入力に付けて記録し、版のない保存は、版 1 の問題で再生する（index.js の applyInput）
-export const GENERATOR_VERSION = 2;
+// 候補の数。ふつうは、解く手間がいちばん小さいものを選ぶ。むずかしいは、答えを使わずに解けるものが出たら、それにする
+export const CANDIDATES = { easy: 1, normal: 8, hard: 6 };
+// 問題の決まりと作り方の版。入力に付けて記録し、版の違う入力は当てない（index.js の applyInput）
+// 3：輪は、どの国も1回だけ通る。1・2 は「何度入ってもよく、通らないマスは国の中でひとつながり」という別の決まりの問題
+export const GENERATOR_VERSION = 3;
+
+// 国の数・数字を残す割合・輪が通るマスの割合の目標（下限と幅）・輪の通らないマスのかたまりの大きさの上限（大きな空きのある盤にしない）
+const SHAPE = {
+    easy: { rooms: 7, keep: 0.8, fill: 0.6, spread: 0.2, blob: 4 },
+    normal: { rooms: 12, keep: 0.55, fill: 0.66, spread: 0.16, blob: 4 },
+    hard: { rooms: 18, keep: 0.4, fill: 0.68, spread: 0.14, blob: 5 }
+};
+
+// マスごとの、輪の通らないマスのかたまりの大きさ（輪のマスは 0）
+function blobSizes(geo, used) {
+    const sizes = new Uint8Array(geo.cellCount);
+    for (let start = 0; start < geo.cellCount; start++) {
+        if (used[start] || sizes[start]) continue;
+        const blob = [start];
+        sizes[start] = 1;
+        for (let k = 0; k < blob.length; k++) {
+            for (const n of geo.neighbors[blob[k]]) if (!used[n] && !sizes[n]) { sizes[n] = 1; blob.push(n); }
+        }
+        for (const cell of blob) sizes[cell] = blob.length;
+    }
+    return sizes;
+}
 
 // 小さい輪から、辺を外側へ2マス押し出して広げていく（目標のマスの数になるか、押し出せなくなるまで）。輪のマスの並びを返す
-function growLoop(width, height, random, geo, target) {
+// 目標の数になったあとは、blobMax より大きい空きのかたまりが残っている間だけ、そこへ押し出す。大きい空きをなくせなければ null
+function growLoop(width, height, random, geo, target, blobMax) {
     const used = new Uint8Array(geo.cellCount);
     const r0 = randomInt(random, height - 1);
     const c0 = randomInt(random, width - 1);
     const loop = [r0 * width + c0, r0 * width + c0 + 1, (r0 + 1) * width + c0 + 1, (r0 + 1) * width + c0];
     loop.forEach(cell => { used[cell] = 1; });
-    // 押し出した2マスは、押し出し元のほかの輪のマスにとなり合わせない（輪の通るマスのつながりが、輪そのものだけになる）
-    const touches = (cell, anchor) => geo.neighbors[cell].some(n => used[n] && n !== anchor);
     for (;;) {
+        const sizes = loop.length >= target ? blobSizes(geo, used) : null;
+        if (sizes && Math.max(...sizes) <= blobMax) return loop;
         const moves = [];
         for (let i = 0; i < loop.length; i++) {
             const p = loop[i];
@@ -774,100 +843,58 @@ function growLoop(width, height, random, geo, target) {
                 const p2 = geo.next[p][d];
                 const q2 = geo.next[q][d];
                 if (p2 < 0 || q2 < 0 || p2 === q || q2 === p || used[p2] || used[q2]) continue;
-                if (touches(p2, p) || touches(q2, q)) continue;
+                if (sizes && sizes[p2] <= blobMax) continue;
                 moves.push([i, p2, q2]);
             }
         }
-        if (!moves.length || loop.length >= target) return loop;
+        if (!moves.length) return sizes || Math.max(...blobSizes(geo, used)) > blobMax ? null : loop;
         const [i, p2, q2] = moves[randomInt(random, moves.length)];
         loop.splice(i + 1, 0, p2, q2);
         used[p2] = used[q2] = 1;
     }
 }
 
-// 輪（visited が 1 のマス）から、国の分け方を作る。輪の通らないマスのかたまり1つが、1つの国の中に入るようにし、
-// 輪のマスを、国へ振り分ける（どの国も、輪のマスを1つ以上持つ）。作れなければ null
-function makeRooms(width, height, geo, visited, random, roomTarget) {
-    const cells = geo.cellCount;
-    const room = new Int32Array(cells).fill(-1);
-    let count = 0;
-    // 輪の通らないマスのかたまり
-    for (let start = 0; start < cells; start++) {
-        if (visited[start] || room[start] >= 0) continue;
-        const stack = [start];
-        room[start] = count;
-        while (stack.length) {
-            const at = stack.pop();
-            for (const n of geo.neighbors[at]) {
-                if (!visited[n] && room[n] < 0) {
-                    room[n] = count;
-                    stack.push(n);
-                }
+// 輪（マスの並び）から、国の分け方を作る。輪を roomTarget 個に区切り、1つずつを国にする（だから、輪はどの国も1回だけ通る）。
+// 輪の通らないマスのかたまりは、まるごと、となりの国の1つに入れる（だから、別の国の通らないマスどうしは、となり合わない）
+function makeRooms(geo, loop, random, roomTarget) {
+    const room = new Int32Array(geo.cellCount).fill(-1);
+    const cuts = shuffle(Array.from({ length: loop.length }, (_, i) => i), random).slice(0, roomTarget).sort((a, b) => a - b);
+    let current = cuts.length - 1;
+    loop.forEach((cell, i) => {
+        if (cuts.includes(i)) current = cuts.indexOf(i);
+        room[cell] = current;
+    });
+    for (let start = 0; start < geo.cellCount; start++) {
+        if (room[start] >= 0) continue;
+        const blob = [start];
+        const near = [];
+        for (let k = 0; k < blob.length; k++) {
+            for (const n of geo.neighbors[blob[k]]) {
+                if (room[n] >= 0) { if (!near.includes(room[n])) near.push(room[n]); } else if (!blob.includes(n)) blob.push(n);
             }
         }
-        count++;
-    }
-    const empty = count;
-    if (empty > Math.max(roomTarget + 2, 3)) return null;
-    // かたまりの国は、輪のマスを1つずつ先に取る
-    const order = shuffle(Array.from({ length: empty }, (_, i) => i), random);
-    for (const r of order) {
-        const options = [];
-        for (let cell = 0; cell < cells; cell++) {
-            if (room[cell] !== r) continue;
-            for (const n of geo.neighbors[cell]) if (visited[n] && room[n] < 0 && !options.includes(n)) options.push(n);
-        }
-        if (!options.length) return null;
-        room[options[randomInt(random, options.length)]] = r;
-    }
-    // 輪のマスだけの国のタネ
-    const loopCells = [];
-    for (let cell = 0; cell < cells; cell++) if (visited[cell] && room[cell] < 0) loopCells.push(cell);
-    shuffle(loopCells, random);
-    const extra = Math.max(0, roomTarget - empty);
-    for (let i = 0; i < extra && i < loopCells.length; i++) room[loopCells[i]] = count++;
-    // 残りの輪のマスを、となりの国へ振り分ける（ランダムな国から順に、となりの空きマスを1つずつ）
-    for (;;) {
-        const rooms = [];
-        for (let r = 0; r < count; r++) rooms.push(r);
-        shuffle(rooms, random);
-        let assigned = false;
-        let remaining = 0;
-        for (let cell = 0; cell < cells; cell++) if (room[cell] < 0) remaining++;
-        if (!remaining) break;
-        for (const r of rooms) {
-            const options = [];
-            for (let cell = 0; cell < cells; cell++) {
-                if (room[cell] >= 0) continue;
-                if (geo.neighbors[cell].some(n => room[n] === r)) options.push(cell);
-            }
-            if (!options.length) continue;
-            const pick = options[randomInt(random, options.length)];
-            room[pick] = r;
-            assigned = true;
-        }
-        if (!assigned) return null;
+        const owner = near[randomInt(random, near.length)];
+        for (const cell of blob) room[cell] = owner;
     }
     // 国の番号を、いちばん小さいマスの順に振り直す
     const renumber = new Map();
-    const rooms = Array.from(room, (r) => {
+    return Array.from(room, (r) => {
         if (!renumber.has(r)) renumber.set(r, renumber.size);
         return renumber.get(r);
     });
-    return rooms;
 }
 
 // 同じシードと難しさからは、同じ問題になる
-// 輪を作り、輪の通らないマスのかたまりを、それぞれ1つの国に入れ、輪のマスを国へ振り分ける。すべての国に、通るマスの数を書いて解が1つか確かめ、
-// 解が1つのままなら数字を減らしていく（数字が少ないほど手がかりが少なく、難しい）。
+// 輪を作り、区切って国にする。すべての国に、通るマスの数を書いて解が1つか確かめ、解が1つのままなら数字を減らしていく（数字が少ないほど手がかりが少なく、難しい）。
 // やさしいは、場合分けなしの理屈だけで解ける問題。むずかしいは、場合分けがいる問題を選ぶ。時計は使わず、確かめる回数と場合分けの手数で区切る
 export function generate(seed, difficulty = 'normal') {
     const next = puzzleMaker(seed, difficulty);
-    const choices = difficulty === 'normal' ? NORMAL_CANDIDATES : 1;
+    const choices = CANDIDATES[difficulty] ?? CANDIDATES.normal;
     let best = next();
     if (choices === 1) return best;
-    let effort = effortOf(best);
-    for (let i = 1; i < choices && effort > 0; i++) {
+    const enough = difficulty === 'hard' ? REVEAL_WEIGHT - 1 : 0; // 手間がこれ以下なら、もう探さない
+    let effort = effortOf(best, REVEAL_WEIGHT);
+    for (let i = 1; i < choices && effort > enough; i++) {
         const puzzle = next();
         const found = effortOf(puzzle, effort);
         if (found < effort) {
@@ -878,32 +905,28 @@ export function generate(seed, difficulty = 'normal') {
     return best;
 }
 
-// 版 1 の作り方（候補を選ばず、最初にできた問題）。版のない保存の続きを、同じ問題で再生するために残す
-export const generateFirst = (seed, difficulty = 'normal') => puzzleMaker(seed, difficulty)();
-
 // 呼ぶたびに、解が1つの問題を1つ作る（同じシードからは、同じ順で同じ問題）
 function puzzleMaker(seed, difficulty) {
     const size = SIZES[difficulty] ?? SIZES.normal;
     const random = createRandom(seed);
     const geo = geometry(size, size);
     const cells = geo.cellCount;
-    const roomTarget = { easy: 7, normal: 9, hard: 13 }[difficulty] ?? 9;
-    const keepRatio = { easy: 0.8, normal: 0.55, hard: 0.3 }[difficulty] ?? 0.55;
+    const shape = SHAPE[difficulty] ?? SHAPE.normal;
     // 段階：はじめは難しさどおりの条件。作れなければ（まれ）、やさしいも場合分けを許し、場合分けの手数の上限を広げる
     const phases = [
-        { attempts: difficulty === 'easy' ? 3000 : 400, budget: NODE_BUDGET[difficulty] ?? NODE_BUDGET.normal, logicOnly: difficulty === 'easy' },
-        { attempts: 600, budget: 1500, logicOnly: false }
+        { attempts: 3000, budget: NODE_BUDGET[difficulty] ?? NODE_BUDGET.normal, logicOnly: difficulty === 'easy' },
+        { attempts: 3000, budget: 1500, logicOnly: false }
     ];
     return () => {
         let fallback = null;
         for (const { attempts, budget, logicOnly } of phases) {
             for (let attempt = 0; attempt < attempts; attempt++) {
-                const loop = growLoop(size, size, random, geo, Math.round(cells * (0.42 + random() * 0.2)));
+                const loop = growLoop(size, size, random, geo, Math.round(cells * (shape.fill + random() * shape.spread)), shape.blob);
+                if (!loop || loop.length < shape.rooms) continue;
                 const visited = new Uint8Array(cells);
                 loop.forEach(cell => { visited[cell] = 1; });
-                const rooms = makeRooms(size, size, geo, visited, random, roomTarget);
-                if (!rooms) continue;
-                const roomCount = Math.max(...rooms) + 1;
+                const rooms = makeRooms(geo, loop, random, shape.rooms);
+                const roomCount = shape.rooms;
                 const clues = new Array(roomCount).fill(0);
                 rooms.forEach((r, cell) => { if (visited[cell]) clues[r]++; });
                 const unique = (p) => {
@@ -915,7 +938,7 @@ function puzzleMaker(seed, difficulty) {
                 // 数字を減らす
                 const order = shuffle(Array.from({ length: roomCount }, (_, i) => i), random);
                 let remaining = roomCount;
-                const floor = Math.ceil(roomCount * keepRatio);
+                const floor = Math.ceil(roomCount * shape.keep);
                 for (const r of order) {
                     if (remaining <= floor) break;
                     const saved = clues[r];
@@ -924,7 +947,7 @@ function puzzleMaker(seed, difficulty) {
                     else clues[r] = saved;
                 }
                 const result = { width: size, height: size, rooms, clues };
-                if (difficulty === 'hard' && phases[0].budget === budget && solvesByLogic(result)) {
+                if (difficulty === 'hard' && solvesByLogic(result)) {
                     fallback ??= result;
                     continue;
                 }
