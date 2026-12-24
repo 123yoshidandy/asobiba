@@ -1,5 +1,14 @@
 // くわしい設定：たたんだままでも、いつもと違う設定が見出しの横に分かるようにする。
 // data-default に既定の表示を書いた要素を見る（data-name は、値だけでは分からないときの名前）
+// 持ち時間の選択は clock-ui.js が開始ボタンの前に作るので、くわしい設定の中へ移す
+const clock = document.querySelector('#screen-title .clock-setting');
+if (clock) {
+    document.querySelector('#screen-title .more-body').append(clock);
+    const group = clock.querySelector('#clock');
+    group.dataset.default = 'なし';
+    group.dataset.name = '持ち時間';
+}
+
 for (const box of document.querySelectorAll('details.more-settings')) {
     const note = box.querySelector('.more-note');
     // いまの対戦の形では使わない設定（隠している行）は数えない
