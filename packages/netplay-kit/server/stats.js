@@ -132,7 +132,7 @@ export function outcomeOf(ranks, seat) {
 
 // オンライン対戦の終わりに、記録する中身を作る（人の席だけ。名前のない席は数えない）
 // 対戦の途中で抜けた席（left）は、記録の対象外（回数・勝ち負け・順位も付けず、相手ごとの記録にも入れない）。CPU が引き継いだ席もこれ
-// leaverLoses（定義の leaveEffect が 'resign'）なら、自分で部屋を出て投了になった席は数える（切断中に CPU に替えられた席 takenOver は、対象外のまま）
+// leaverLoses（定義の leaveEffect が 'resign'、または退出で決着した対戦）なら、自分で部屋を出て投了になった席は数える（切断中に CPU に替えられた席 takenOver は、対象外のまま）
 // 同じ部屋の同じ対戦は、id が同じになる（二重に数えない）
 export function matchRecord({ gameName, room, result, leaverLoses = false, now = Date.now() }) {
     const players = room.players;
@@ -166,7 +166,10 @@ export function createMatchRecorder({ gameName, definition, store, now = () => D
     return async ({ room, game }) => {
         try {
             const effect = typeof definition?.leaveEffect === 'function' ? definition.leaveEffect(room.settings) : definition?.leaveEffect;
-            const record = matchRecord({ gameName, room, result: resultOf(definition, game, room), leaverLoses: effect === 'resign', now: now() });
+            // 退出で決着した対戦（room.forfeit）は、ゲームが決着していないので定義の result を見ない。出た席が負けで、ほかの席が勝ち
+            const forfeit = room.forfeit;
+            const result = forfeit ? { ranks: room.players.map((_, seat) => (seat === forfeit.seat ? 2 : 1)) } : resultOf(definition, game, room);
+            const record = matchRecord({ gameName, room, result, leaverLoses: Boolean(forfeit) || effect === 'resign', now: now() });
             if (record.entries.length > 0) await store.record(record);
         } catch (error) {
             log({ event: 'stats_failed', game: gameName, room: room.code, matchId: room.matchId, error: error.name, message: error.message });

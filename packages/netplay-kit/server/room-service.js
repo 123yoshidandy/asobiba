@@ -423,7 +423,7 @@ export class RoomService {
         if (!watcher && seat < 0 && token && !String(name ?? '').trim()) {
             // 席が退出済み（切断中に残った人が CPU に替えた）なら、画面で理由を出せるよう別のコードで断る
             if (room.players.some(player => player.token === token && player.takenOver)) {
-                const how = { cpu: '席が CPU に替わった', forfeit: '負けになった', stop: '対戦から外れた', resign: '席が CPU に替わった' }[this.leaveEffectOf(definition, room)];
+                const how = { cpu: '席が CPU に替わった', forfeit: '負けになった', stop: '対戦から外れた', resign: '席が CPU に替わった', lose: '席が CPU に替わった' }[this.leaveEffectOf(definition, room)];
                 throw new GameError(`接続が切れていた間に、${how ?? '席が替わった'}ので、この部屋には戻れません`, 'seat_taken');
             }
             if (room.removedTokens?.includes(token)) {
@@ -560,7 +560,13 @@ export class RoomService {
             player.connectionId = null;
             delete player.disconnectedAt;
             if (room.status === 'playing') {
-                outbox.push(...this.runHook(room, seat, {}, ctx => this.defOf(room).onPlayerGone?.(ctx, { seat, reason: 'left' })));
+                if (this.forfeitsOnLeave(room)) {
+                    // 出た人の負けで対戦を終える。ゲームの状態は変えず、決着は部屋に残す
+                    room.status = 'ended';
+                    room.forfeit = { seat, matchId: room.matchId };
+                } else {
+                    outbox.push(...this.runHook(room, seat, {}, ctx => this.defOf(room).onPlayerGone?.(ctx, { seat, reason: 'left' })));
+                }
             }
         }
         // 抜けた人以外が全員「もう1回」を押していれば、ここで始まる
@@ -573,6 +579,12 @@ export class RoomService {
             ...this.withLobby(room, lobbyBefore, outbox).filter(entry => entry.connectionId !== connectionId),
             ...started
         ];
+    }
+
+    // 自分で部屋を出たら、ゲームに知らせずに部屋の側で負けにするか（leaveEffect: 'lose'）。ゲームが終わっていれば、ゲームに任せる
+    forfeitsOnLeave(room) {
+        const definition = this.defOf(room);
+        return Boolean(room.game) && this.leaveEffectOf(definition, room) === 'lose' && !definition.isOver?.(this.restoreGame(room));
     }
 
     // 切断したまま戻らない席を、CPU に替える（部屋にいる誰でも送れる。切断から disconnectGraceMs がたった席だけ）
@@ -671,6 +683,7 @@ export class RoomService {
         room.game = null;
         room.carry = null;
         room.status = 'lobby';
+        delete room.forfeit;
         room.matchId += 1;
         room.settings = definition.settings?.defaults?.() ?? {};
         room.players.forEach(player => { player.ready = false; });
@@ -702,6 +715,7 @@ export class RoomService {
         if (room.status === 'ended') {
             room.status = 'lobby';
             room.game = null;
+            delete room.forfeit;
             this.removeLeftPlayers(room);
             room.players.forEach(player => { player.ready = false; });
         }
@@ -755,6 +769,7 @@ export class RoomService {
             if (!player.isCPU && !player.left && !player.connectionId) player.disconnectedAt = this.now();
         });
         room.status = 'playing';
+        delete room.forfeit;
         room.matchId += 1;
         // 先手の席は毎回ランダムに決める（席順は変えない。席順を変えるとホスト役まで入れ替わるため）
         // 再戦でも先手が固定されないように、初戦・再戦の区別なく毎回引き直す
@@ -780,6 +795,7 @@ export class RoomService {
         if (room.status === 'playing') this.assertHost(room, seat);
         room.status = 'lobby';
         room.game = null;
+        delete room.forfeit;
         this.removeLeftPlayers(room);
         room.players.forEach(player => { player.ready = false; });
         return withSave([]);
@@ -857,7 +873,8 @@ export class RoomService {
         states.push(...this.runCpu(room, game));
 
         if (room.status === 'playing' && definition.isOver?.(game)) room.status = 'ended';
-        if (room.status === 'ended' && definition.carryOver) room.carry = definition.carryOver(game, room.carry);
+        // 退出で決着した対戦（forfeit）は、ゲームが決着していないので carryOver を呼ばない
+        if (room.status === 'ended' && !room.forfeit && definition.carryOver) room.carry = definition.carryOver(game, room.carry);
         room.game = definition.persist ? definition.persist(game) : game;
         return [...ctx.outbox, ...states];
     }
@@ -1018,9 +1035,11 @@ export class RoomService {
             // 対戦中に切断した席を CPU に替えられるまでの猶予（ミリ秒。替えられないゲームは null）と、今替えられる席（1.23.0）
             disconnectGraceMs: Number.isFinite(this.defOf(room).disconnectGraceMs) ? this.defOf(room).disconnectGraceMs : null,
             takeoverable: this.takeoverableSeats(room),
-            leaveEffect: this.leaveEffectOf(this.defOf(room), room), // 対戦中に抜けた席の扱い（'cpu'・'forfeit'・'stop'・'resign'。1.28.0）
+            leaveEffect: this.leaveEffectOf(this.defOf(room), room), // 対戦中に抜けた席の扱い（'cpu'・'forfeit'・'stop'・'resign'・'lose'。1.28.0）
             rematch: this.defOf(room).rematch,
             minHumans: this.minHumansOf(this.defOf(room)), // 開始に必要な人間の数（これ未満では始められない。1.24.0）
+            // 退出で決着した対戦の、出た人（負け）の席。ほかの対戦では項目を付けない（1.34.0）
+            ...(room.forfeit ? { forfeit: { seat: room.forfeit.seat } } : {}),
             settings: this.defOf(room).settings?.forLobby ? this.defOf(room).settings.forLobby(room.settings) : room.settings,
             players: room.players.map((player, seat) => ({
                 seat,
@@ -1237,7 +1256,8 @@ export class RoomService {
     }
 
     // 対戦中に抜けた（退出・CPU に替えた）席の扱い。定義の leaveEffect が正：'cpu'（CPU が引き継ぐ）/ 'forfeit'（抜けた人の負け）/ 'stop'（引き継がずに抜ける）
-    // / 'resign'（自分で出たら負け。切断した席を替えたときは CPU が引き継ぐ）。部屋の設定で変わるゲームは、(settings) => 扱い の関数で書く
+    // / 'resign'（自分で出たら負け。切断した席を替えたときは CPU が引き継ぐ）
+    // / 'lose'（'resign' と同じ扱いを、ゲームに知らせず部屋の側で行う。出た人の負けで対戦を終える。1.34.0）。部屋の設定で変わるゲームは、(settings) => 扱い の関数で書く
     // 宣言がなければ、onPlayerGone のある定義は 'cpu'、ない定義は 'stop'
     leaveEffectOf(definition, room) {
         const effect = typeof definition.leaveEffect === 'function' ? definition.leaveEffect(room.settings) : definition.leaveEffect;

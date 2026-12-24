@@ -1337,3 +1337,78 @@ describe('ロビーで切断したままの人の席を外す（#255 S-6）', ()
         expect(back.last('joined').seat).toBe(1);
     });
 });
+
+describe('退出で決着（leaveEffect: lose。1.34.0）', () => {
+    const setup = async (extra = {}, options = () => ({})) => {
+        const ended = [];
+        const calls = [];
+        const game = {
+            ...turnGame,
+            leaveEffect: 'lose',
+            onPlayerGone: (ctx, info) => { calls.push(info.reason); turnGame.onPlayerGone(ctx, info); },
+            carryOver: () => { calls.push('carry'); return {}; },
+            ...extra
+        };
+        const server = createTestServer(game, { onMatchEnd: async ({ room }) => { ended.push(room.forfeit ?? null); }, ...options(game) });
+        const [a, b] = await server.createRoom(['A', 'B']);
+        await a.send('start');
+        const room = () => server.store.getRoom(a.last('joined').roomCode);
+        return { server, a, b, room, ended, calls };
+    };
+
+    it('自分で出ると、ゲームに知らせず・状態を変えずに終え、forfeit を lobby と onMatchEnd に渡す', async () => {
+        const { a, b, room, ended, calls } = await setup();
+        const before = (await room()).game;
+        await b.send('leave');
+        expect(a.last('lobby')).toMatchObject({ status: 'ended', forfeit: { seat: 1 }, leaveEffect: 'lose' });
+        expect(await room()).toMatchObject({ status: 'ended', forfeit: { seat: 1, matchId: 1 } });
+        expect((await room()).game).toEqual(before);
+        expect(calls).toEqual([]);
+        await a.send('leave');
+        expect(ended).toEqual([{ seat: 1, matchId: 1 }]);
+    });
+
+    it('切断は今までどおりゲームに知らせ、takeoverSeat は CPU に替える（負けにしない）', async () => {
+        const { server, a, b, room, calls } = await setup();
+        await b.disconnect();
+        server.clock.now += 30_000;
+        await a.send('takeoverSeat', { seat: 1 });
+        expect(calls).toEqual(['disconnected', 'left']);
+        expect((await room()).status).toBe('playing');
+        expect(a.last('lobby')).not.toHaveProperty('forfeit');
+    });
+
+    it('替えられた席の token で戻ると seat_taken', async () => {
+        const { server, a, b } = await setup();
+        const { roomCode, token } = b.last('joined');
+        await b.disconnect();
+        server.clock.now += 30_000;
+        await a.send('takeoverSeat', { seat: 1 });
+        const back = server.connect();
+        await back.send('join', { roomCode, token });
+        expect(back.last('error')).toMatchObject({ code: 'seat_taken', message: expect.stringContaining('席が CPU に替わった') });
+    });
+
+    it.each([
+        ['start', {}, 'playing'],
+        ['backToLobby', {}, 'lobby'],
+        ['setGame', { game: 'other' }, 'lobby']
+    ])('%s で forfeit が消える', async (action, payload, status) => {
+        // 残りは1人なので、CPU を足して人数をそろえる。start は人間1人でも始められる定義にし、setGame は2つ目の名前も読めるようにする
+        const { a, b, room } = await setup({ minHumans: 1 }, (game) => ({ loadGame: () => game }));
+        await b.send('leave');
+        if (action !== 'backToLobby') await a.send('addCpu');
+        expect(await room()).toHaveProperty('forfeit');
+        await a.send(action, payload);
+        expect(a.last('lobby').status).toBe(status);
+        expect(await room()).not.toHaveProperty('forfeit');
+        expect(a.last('lobby')).not.toHaveProperty('forfeit');
+    });
+
+    it('ゲームが終わっていれば、forfeit を残さない', async () => {
+        const { a, b, room } = await setup({ isOver: () => true });
+        await b.send('leave');
+        expect(await room()).not.toHaveProperty('forfeit');
+        expect(a.last('lobby')).not.toHaveProperty('forfeit');
+    });
+});
