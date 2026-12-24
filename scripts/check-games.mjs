@@ -26,7 +26,7 @@ import * as storage from '../packages/storage/scripts/sync.mjs';
 import * as pwa from '../packages/pwa/scripts/sync.mjs';
 import * as reviewKit from '../packages/review-kit/scripts/sync.mjs';
 import { problems as triathlonEventProblems } from '../games/puzzle-triathlon/scripts/sync-events.mjs';
-import { precacheProblems } from '../packages/pwa/tools/precache.mjs';
+import { precacheProblems, updatePrecache } from '../packages/pwa/tools/precache.mjs';
 import * as puzzleKit from '../packages/puzzle-kit/scripts/sync.mjs';
 import * as netplayKit from '../packages/netplay-kit/scripts/sync.mjs';
 import * as soloRaceKit from '../packages/solo-race-kit/scripts/sync.mjs';
@@ -143,7 +143,12 @@ export function checkGames(gamesDir, games = listGames(gamesDir), { standards = 
             const syntaxProblem = serviceWorkerSyntaxProblem(publicDir);
             if (syntaxProblem) errors.push(`${game}: sw.js が service worker として読み込めない（${syntaxProblem}）`);
             // 先読みの一覧が public/ の実際のファイルと合っていること（足りないと、オンライン対戦の画面などがオフラインで開けない。余計だと、install が失敗する）
-            for (const problem of precacheProblems(publicDir)) errors.push(`${game}: ${problem}。node packages/pwa/tools/precache.mjs games/${game} で作り直す`);
+            const precache = precacheProblems(publicDir);
+            for (const problem of precache) errors.push(`${game}: ${problem}。node packages/pwa/tools/precache.mjs games/${game} で作り直す`);
+            // puzzle-kit のゲームは、テスト（test/pwa.test.js）が並び順まで見るので、ここでも知らせる
+            if (precache.length === 0 && existsSync(join(gamesDir, game, 'puzzle-kit.lock.json')) && !updatePrecache(join(gamesDir, game), { check: true })) {
+                errors.push(`${game}: sw.js の PRECACHE の並びが古い。node packages/pwa/tools/precache.mjs games/${game} で作り直す`);
+            }
         }
         // 保存の名前は「頭.残り」の形で書く決まり。頭を集めて、ほかのゲームと重ならないかを見る
         // あわせて、先頭に「packages/<部品> からコピーしたファイル」の印があるのに、その部品の lock がないものは誤り（手で写すと、以後の部品の直しから外れる）
