@@ -73,13 +73,14 @@ const chanceAtLeast = (n) => {
 };
 
 function loadSettings(key = SETTINGS_KEY) {
-    const fallback = { count: 3, level: 'normal', layout: 'short' };
+    const fallback = { count: 3, level: 'normal', layout: 'short', length: 'normal' };
     try {
         const saved = loadJson(key, {});
         return {
             count: Number.isInteger(saved.count) && saved.count >= MIN_PLAYERS && saved.count <= MAX_PLAYERS ? saved.count : fallback.count,
             level: normalizeLevel(saved.level),
-            layout: Object.hasOwn(LAYOUT_NAMES, saved.layout) ? saved.layout : fallback.layout
+            layout: Object.hasOwn(LAYOUT_NAMES, saved.layout) ? saved.layout : fallback.layout,
+            length: saved.length === 'short' ? 'short' : 'normal'
         };
     } catch {
         return fallback;
@@ -108,7 +109,7 @@ export default class UI {
             cpuStepDelayMs: 700,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [cpuLevelSetting()],
+            settings: [{ key: 'length', label: '長さ', options: [{ value: 'normal', label: 'ふつう' }, { value: 'short', label: '短い' }] }, cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onUpdate(),
             onError: (message) => {
@@ -183,9 +184,9 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { count, level, layout } = this.settings;
+        const { count, level, layout, length } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: { layout }, level });
+        this.startGame({ players, options: { layout, ...(length === 'short' ? { short: true } : {}) }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -229,6 +230,10 @@ export default class UI {
         $('#layout').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-value]');
             if (button) this.changeSetting({ layout: button.dataset.value });
+        });
+        $('#length').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-value]');
+            if (button) this.changeSetting({ length: button.dataset.value });
         });
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
@@ -285,7 +290,7 @@ export default class UI {
     }
 
     renderSetup() {
-        const { count, level, layout } = this.settings;
+        const { count, level, layout, length } = this.settings;
         $('#count-value').textContent = `${count}人`;
         $('#count-down').disabled = count <= MIN_PLAYERS;
         $('#count-up').disabled = count >= MAX_PLAYERS;
@@ -293,6 +298,8 @@ export default class UI {
             `<button data-value="${key}" role="radio" aria-checked="${key === level}" class="${key === level ? 'on' : ''}">${label}</button>`).join('');
         $('#layout').innerHTML = Object.entries(LAYOUT_NAMES).map(([key, label]) =>
             `<button data-value="${key}" role="radio" aria-checked="${key === layout}" class="${key === layout ? 'on' : ''}">${label}</button>`).join('');
+        $('#length').innerHTML = [['normal', 'ふつう'], ['short', '短い']].map(([key, label]) =>
+            `<button data-value="${key}" role="radio" aria-checked="${key === length}" class="${key === length ? 'on' : ''}">${label}</button>`).join('');
     }
 
     renderTitleArt() {

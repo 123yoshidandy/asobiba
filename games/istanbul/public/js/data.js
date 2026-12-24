@@ -112,6 +112,7 @@ export const BONUS_CARDS = {
     market: { count: 2, name: '何でも売る', text: '小市場で、需要と違う種類の品物も売れる' }
 };
 
-export const RUBY_TARGET = (count) => (count === 2 ? 6 : 5);
+// 短縮（設定の「短い」）：終わりのルビーを2個減らす
+export const RUBY_TARGET = (count, short = false) => (count === 2 ? 6 : 5) - (short ? 2 : 0);
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 5;
