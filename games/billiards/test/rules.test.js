@@ -230,6 +230,7 @@ describe('ボールを落としたら続ける・交代', () => {
         expect(shotText({ seat: 0, potted: [3, 5], foul: null }, names)).toBe('あお：3・5番を落とした');
         expect(shotText({ seat: 1, potted: [], foul: null }, names)).toBe('あか：ボールは落ちなかった');
         expect(shotText({ seat: 1, potted: [], foul: 'miss' }, names)).toMatch(/ファウル/);
+        expect(shotText({ seat: 1, potted: [9], foul: 'scratch', respot: true }, names)).toContain('9番を落とした。9番は台に戻しました');
     });
 });
 

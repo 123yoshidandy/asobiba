@@ -300,6 +300,7 @@ export default class UI {
         this.sentShot = null;
         this.hint = null;
         this.cuePos = null;
+        this.turnKey = null;        // 前の対局と同じ「打数:手番」でも、狙いと手球の位置を引き直す
         this.log = [];
         this.shake = { amp: 0, t: 0 };
         $('callout').classList.remove('show');
@@ -745,7 +746,7 @@ export default class UI {
         const mine = event.seat === v.seat;
         const who = mine ? 'あなた' : this.nameOf(event.seat);
         if (event.foul) {
-            this.callout(`ファウル：${foulText(event.foul)}`, 'foul');
+            this.callout(`ファウル：${foulText(event.foul)}${event.respot ? '。9番は台に戻しました' : ''}`, 'foul');
             music.play(mine ? 'error' : 'notify');
             return;
         }
