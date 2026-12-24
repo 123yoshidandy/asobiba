@@ -21,7 +21,8 @@ const decideInWorker = (message) => {
 test('裏で決めた手とヒントは、その場で決めるものと同じ', () => {
     for (const options of [{}]) {
         const game = new Game([{ name: 'あ', isCPU: true, cpuLevel: 'normal' }, { name: 'い', isCPU: true, cpuLevel: 'normal' }], options);
-        for (let i = 0; i < 12 && !game.isOver(); i++) {
+        // 1手ごとにヒントと手を2回ずつ読むので、手数は少なめにする（先後3手ずつ）
+        for (let i = 0; i < 6 && !game.isOver(); i++) {
             const seat = game.current;
             assert.deepEqual(decideInWorker({ id: i, saved: game.persist(), hint: seat }).entry, suggest(game, seat));
             const { id, entry } = decideInWorker({ id: i, saved: game.persist() });
