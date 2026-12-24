@@ -3,10 +3,10 @@
  * 数独
  * 問題・状態・入力の形は logic.js の先頭。理屈だけで解ける問題だけを作るので、解は1つで、ヒントも理屈で決まるマスを示せる
  * やさしいは 6×6（2×3 のブロック）、ふつうとむずかしいは 9×9
- * 対角線・ジグソーの盤は、シードで決まる（logic.js の variantSeed。画面と部屋の設定の欄は variants）
+ * 対角線・ジグソー・大小・矢印の盤は、シードで決まる（logic.js の variantSeed。画面と部屋の設定の欄は variants）
  */
 
-import { generate, countSolutions, geometry, filledGrid, variantSeed, variantOfSeed, candidatesOf, findPlacement, findHidden, nextElimination, applyStep, digitsOf, bitCount, SPECS } from './logic.js';
+import { generate, countSolutions, geometry, filledGrid, variantSeed, variantOfSeed, candidatesOf, findPlacement, findHidden, nextElimination, applyStep, digitsOf, bitCount, restrict, hasExtra, extraClashes, SPECS } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
 import { randomInt } from '../../random.js';
@@ -23,7 +23,9 @@ function solutionGrid(puzzle) {
 }
 
 const validPuzzle = (puzzle) => Number.isInteger(puzzle?.size) && Array.isArray(puzzle.givens) && puzzle.givens.length === puzzle.size * puzzle.size
-    && (puzzle.variant !== 'jigsaw' || (Array.isArray(puzzle.regions) && puzzle.regions.length === puzzle.givens.length));
+    && (puzzle.variant !== 'jigsaw' || (Array.isArray(puzzle.regions) && puzzle.regions.length === puzzle.givens.length))
+    && (puzzle.variant !== 'greater' || Array.isArray(puzzle.signs))
+    && (puzzle.variant !== 'arrow' || Array.isArray(puzzle.arrows));
 const validState = (puzzle, state) => {
     const n = puzzle.size * puzzle.size;
     return Array.isArray(state?.values) && state.values.length === n && Array.isArray(state.notes) && state.notes.length === n
@@ -51,6 +53,19 @@ const placeName = (puzzle, unit) => {
     const col = (perRow === 2 ? ['左', '右'] : ['左', '中央', '右'])[unit.index % perRow];
     return `${row}段の${col}のブロック`;
 };
+
+// 大小・矢印の盤のヒント：印（矢印）でしぼると決まるマス
+function extraStep(puzzle, geo, grid) {
+    const cand = candidatesOf(geo, grid);
+    let narrowedMore = false;
+    for (;;) {
+        restrict(puzzle, geo, grid, cand);
+        const found = easiest(geo, grid, cand);
+        if (found) return { ...found, narrowedMore };
+        if (!nextElimination(geo, grid, cand)) return null;
+        narrowedMore = true;
+    }
+}
 
 // 1つのしぼり方の文（根拠のマスは、盤で薄く光る）
 function stepText(puzzle, step) {
@@ -102,7 +117,9 @@ const sudoku = {
     rules: [
         'あいているマスに数字を入れましょう。9×9 なら 1〜9、6×6 なら 1〜6 を使います。',
         'どの行（よこ）・列（たて）・太線で囲んだブロックにも、同じ数字が1つずつ入ります。',
-        'タイトル画面の「盤」で選べます。対角線：色の付いた2本の対角線にも、同じ数字が1つずつ入ります。ジグソー：ブロックの代わりに、太線で囲んだ形の違う組（9×9 は9マス、6×6 は6マス）に1つずつ入ります。'
+        'タイトル画面の「盤」で選べます。対角線：色の付いた2本の対角線にも、同じ数字が1つずつ入ります。ジグソー：ブロックの代わりに、太線で囲んだ形の違う組（9×9 は9マス、6×6 は6マス）に1つずつ入ります。',
+        '大小：ブロックの中のとなり合うマスの間に、大小の印があります。印の開いている側が大きい数字、とがっている側が小さい数字です。',
+        '矢印：丸のあるマスの数字は、そこから伸びる矢印が通るマスの数字を全部足した数です。矢印の中で同じ数字があっても、行・列・ブロックが違えばかまいません。'
     ],
     controls: 'マスを押して選び、下の数字のボタンで入れます。「メモ」にすると、候補の数字を小さく書いておけます。「候補を書く」で、メモのないマスに候補をまとめて書けます。「消す」で選んだマスを消します。',
     controlsShort: 'マスを選び、下の数字で入れる',
@@ -111,7 +128,7 @@ const sudoku = {
     cpuSecondsPerStep: 2.5,
     variants: {
         label: '盤',
-        options: [{ id: 'standard', label: 'ふつう' }, { id: 'diagonal', label: '対角線' }, { id: 'jigsaw', label: 'ジグソー' }],
+        options: [{ id: 'standard', label: 'ふつう' }, { id: 'diagonal', label: '対角線' }, { id: 'jigsaw', label: 'ジグソー' }, { id: 'greater', label: '大小' }, { id: 'arrow', label: '矢印' }],
         seed: variantSeed,
         of: variantOfSeed
     },
@@ -179,6 +196,7 @@ const sudoku = {
                 } else seen.set(d, cell);
             }
         }
+        extraClashes(puzzle, grid).forEach(cell => clash.add(cell));
         const errors = [...clash].filter(cell => !puzzle.givens[cell]).sort((a, b) => a - b);
         return { solved: !clash.size && grid.every(Boolean), errors };
     },
@@ -194,12 +212,21 @@ const sudoku = {
         const geo = geometry(puzzle);
         const grid = filledGrid(puzzle, state.values);
         const cand = candidatesOf(geo, grid);
+        const extra = hasExtra(puzzle);
         // cells は、数字の入るマスが先で、続けて根拠のマス
         const show = (cell, value, message, basis = []) => ({ input: { type: 'set', cell, value }, cells: [cell, ...new Set(basis.filter(c => c !== cell))], message });
         const step = easiest(geo, grid, cand);
         if (step?.kind === 'naked') return show(step.cell, step.value, `このマスに入るのは ${step.value} だけです（同じ行・列・${blockName(puzzle)}にない数字）`);
         if (step) return show(step.cell, step.value, `${unitName(puzzle, step.unit)}で ${step.value} が入るのは、このマスだけです`, step.unit.cells);
-        const next = narrowed(puzzle, geo, grid);
+        if (extra) {
+            const found = extraStep(puzzle, geo, grid);
+            if (found) {
+                const mark = puzzle.signs ? '大小の印' : '矢印の合計';
+                const more = found.narrowedMore ? 'と、ほかのマスの候補の重なり' : '';
+                return show(found.cell, found.value, `${mark}${more}で候補をしぼると、このマスは ${found.value} に決まります`);
+            }
+        }
+        const next = extra ? null : narrowed(puzzle, geo, grid);
         if (next) {
             const texts = next.steps.slice(0, 2).map(x => stepText(puzzle, x)).join('。');
             const more = next.steps.length > 2 ? '。ほかの所も同じようにしぼると' : '。すると';
