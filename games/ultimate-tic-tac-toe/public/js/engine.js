@@ -10,7 +10,7 @@
  *   時間ではなく回数で打ち切る（端末の速さで手が変わらないように。テストで再現できるように）
  */
 
-import { LINES } from './rules.js';
+import { LINES, CENTER_BOARD } from './rules.js';
 
 export const WIN = 100000;
 
@@ -23,7 +23,7 @@ for (let mask = 0; mask < 512; mask++) {
 // ---- 局面 ----
 
 export function newState() {
-    return { x: new Int16Array(9), o: new Int16Array(9), own: new Int8Array(9), bx: 0, bo: 0, bd: 0, turn: 1, next: -1, over: 0 };
+    return { x: new Int16Array(9), o: new Int16Array(9), own: new Int8Array(9), bx: 0, bo: 0, bd: 0, turn: 1, next: -1, over: 0, open: false, heavy: false };
 }
 
 export function copyState(dst, src) {
@@ -36,23 +36,38 @@ export function copyState(dst, src) {
     dst.turn = src.turn;
     dst.next = src.next;
     dst.over = src.over;
+    dst.open = src.open;
+    dst.heavy = src.heavy;
     return dst;
 }
 
+// 全部の小盤が決まって三目がないときの結果（3 は引き分け。'heavy' は数の多いほう）
+function fullResult(s) {
+    if (!s.heavy) return 3;
+    const center = 1 << CENTER_BOARD;
+    const x = bitCount(s.bx) + (s.bx & center ? 1 : 0);
+    const o = bitCount(s.bo) + (s.bo & center ? 1 : 0);
+    return x === o ? 3 : x > o ? 1 : 2;
+}
+
 // cells（81個の印）・次に打つ印・送り先（-1：どこでも）から局面を作る
-export function fromCells(cells, turn, forced) {
+// rule：決まり。owners：'open' では両方の三目がある小盤があるので、持ち主を渡す
+export function fromCells(cells, turn, forced, rule = 'normal', owners = null) {
     const s = newState();
+    s.open = rule === 'open';
+    s.heavy = rule === 'heavy';
     for (let b = 0; b < 9; b++) {
         for (let c = 0; c < 9; c++) {
             const m = cells[b * 9 + c];
             if (m === 1) s.x[b] |= 1 << c;
             else if (m === 2) s.o[b] |= 1 << c;
         }
-        if (WIN9[s.x[b]]) {
+        const known = owners?.[b];
+        if (known === 1 || (known === undefined && WIN9[s.x[b]])) {
             s.own[b] = 1;
             s.bx |= 1 << b;
             s.bd |= 1 << b;
-        } else if (WIN9[s.o[b]]) {
+        } else if (known === 2 || (known === undefined && WIN9[s.o[b]])) {
             s.own[b] = 2;
             s.bo |= 1 << b;
             s.bd |= 1 << b;
@@ -65,7 +80,7 @@ export function fromCells(cells, turn, forced) {
     s.next = forced >= 0 && !(s.bd & (1 << forced)) ? forced : -1;
     if (WIN9[s.bx]) s.over = 1;
     else if (WIN9[s.bo]) s.over = 2;
-    else if (s.bd === 511) s.over = 3;
+    else if (s.bd === 511) s.over = fullResult(s);
     return s;
 }
 
@@ -74,9 +89,10 @@ export function play(s, move) {
     const b = (move / 9) | 0;
     const c = move - b * 9;
     const bit = 1 << c;
+    const undecided = !(s.bd & (1 << b));
     if (s.turn === 1) {
         s.x[b] |= bit;
-        if (WIN9[s.x[b]]) {
+        if (undecided && WIN9[s.x[b]]) {
             s.own[b] = 1;
             s.bx |= 1 << b;
             s.bd |= 1 << b;
@@ -84,7 +100,7 @@ export function play(s, move) {
         }
     } else {
         s.o[b] |= bit;
-        if (WIN9[s.o[b]]) {
+        if (undecided && WIN9[s.o[b]]) {
             s.own[b] = 2;
             s.bo |= 1 << b;
             s.bd |= 1 << b;
@@ -95,7 +111,7 @@ export function play(s, move) {
         s.own[b] = 3;
         s.bd |= 1 << b;
     }
-    if (!s.over && s.bd === 511) s.over = 3;
+    if (!s.over && s.bd === 511) s.over = fullResult(s);
     s.next = s.bd & (1 << c) ? -1 : c;
     s.turn = 3 - s.turn;
     return s.over;
@@ -107,7 +123,7 @@ export function genMoves(s, buf) {
     const from = s.next >= 0 ? s.next : 0;
     const to = s.next >= 0 ? s.next : 8;
     for (let b = from; b <= to; b++) {
-        if (s.bd & (1 << b)) continue;
+        if (!s.open && s.bd & (1 << b)) continue;
         let free = ~(s.x[b] | s.o[b]) & 511;
         while (free) {
             const low = free & -free;
@@ -130,6 +146,8 @@ export function evaluateX(s) {
     if (s.over === 2) return -WIN;
     if (s.over === 3) return 0;
     let score = 0;
+    // 真ん中は2枚分
+    if (s.heavy) score += s.own[CENTER_BOARD] === 1 ? 30 : s.own[CENTER_BOARD] === 2 ? -30 : 0;
     for (let b = 0; b < 9; b++) {
         const w = BOARD_WEIGHT[b];
         if (s.own[b] === 1) score += 30 * w;

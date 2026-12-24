@@ -48,8 +48,9 @@ export function boardSvg({ cells = null, owners = null, open = null, targets = n
     for (let b = 0; b < 9; b++) {
         const [ox, oy] = boardOrigin(b);
         const owner = owners?.[b] ?? 0;
-        const isTarget = !!targets?.has(b) && owner === 0;
-        const state = owner === 1 ? 'won-x' : owner === 2 ? 'won-o' : owner === 3 ? 'drawn' : isTarget ? 'target' : anyTarget ? 'idle' : '';
+        // 取った小盤にも置ける決まりでは、取った小盤も光る
+        const isTarget = !!targets?.has(b) && owner !== 3;
+        const state = owner === 1 || owner === 2 ? `won-${MARK_ID[owner]}${isTarget ? ' target' : ''}` : owner === 3 ? 'drawn' : isTarget ? 'target' : anyTarget ? 'idle' : '';
         let inner = '';
         // 小盤の中の線（三目並べの井桁）
         inner += `<path class="grid" d="M${ox + 10} ${oy + 2.5}V${oy + 27.5}M${ox + 20} ${oy + 2.5}V${oy + 27.5}M${ox + 2.5} ${oy + 10}H${ox + 27.5}M${ox + 2.5} ${oy + 20}H${ox + 27.5}"/>`;

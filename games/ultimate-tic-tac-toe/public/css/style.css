@@ -99,6 +99,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .ttt-board .sb.won-x .sb-bg { fill: #f6d8cc; stroke: #c4603f; }
 .ttt-board .sb.won-o .sb-bg { fill: #cfe0f6; stroke: #3a74c4; }
 .ttt-board .sb.won-x .cell, .ttt-board .sb.won-o .cell, .ttt-board .sb.won-x .grid, .ttt-board .sb.won-o .grid { opacity: .28; }
+/* 取った小盤に置ける決まり：光っている間は、中の印が分かるようにする */
+.ttt-board .sb.target.won-x .cell, .ttt-board .sb.target.won-o .cell, .ttt-board .sb.target.won-x .grid, .ttt-board .sb.target.won-o .grid { opacity: .8; }
+.ttt-board .sb.target .big-mark { opacity: .25; }
 .ttt-board .sb.drawn .sb-bg { fill: #bdb8aa; stroke: #7d796c; stroke-dasharray: 1.2 .9; }
 .ttt-board .sb.drawn .grid { opacity: .4; }
 .ttt-board .big-mark { pointer-events: none; filter: drop-shadow(0 .4px .5px rgba(0, 0, 0, .35)); animation: big-in calc(.35s * var(--motion-scale, 1)) cubic-bezier(.2, .9, .3, 1.2) backwards; transform-box: fill-box; transform-origin: center; }
