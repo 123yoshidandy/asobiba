@@ -456,6 +456,7 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
             <label class="settings-row"><input type="checkbox" data-shelf="resume">続きから遊べるゲーム</label>
             <label class="settings-row"><input type="checkbox" data-shelf="recent">最近遊んだゲーム</label>
             <label class="settings-row"><input type="checkbox" data-shelf="frequent">よく遊んでいるゲーム</label>
+            <label class="settings-row"><input type="checkbox" data-shelf="similar">最近のゲームに似たゲーム</label>
         </fieldset>
         <fieldset class="settings-section">
             <legend>一覧の絞り込み</legend>
@@ -523,6 +524,10 @@ ${filters}
         <section id="frequent" class="shelf" aria-labelledby="frequent-title" hidden>
             <h2 id="frequent-title">よく遊んでいるゲーム</h2>
             <ul id="frequent-list" class="shelf-list"></ul>
+        </section>
+        <section id="similar" class="shelf" aria-labelledby="similar-title" hidden>
+            <h2 id="similar-title">好きそうなゲーム</h2>
+            <ul id="similar-list" class="shelf-list"></ul>
         </section>
         </div>
         <section id="results" aria-labelledby="results-title">

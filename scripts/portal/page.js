@@ -2,7 +2,7 @@
 // お気に入り：カードの ☆ で付け外しし、「★ お気に入り」で絞る。ログインしていればサーバーに置く（favorites.js）
 import { createFavorites } from './favorites.js';
 import { sharedSettings } from './settings-model.js';
-import { createRecent, recentShelf, frequentShelf, resumeShelf, SHOWN } from './recent.js';
+import { createRecent, recentShelf, frequentShelf, resumeShelf, similarShelf, SHOWN } from './recent.js';
 import { currentUser, resolveStatsUrl } from './user-stats.js';
 import { EMPTY_STATE, queryWords, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, cycleGenre, hasExplicitConditions, createFilterMemory, isBeginnerPreset, toggleBeginner, TIME_CHOICES, WEIGHT_CHOICES, WEIGHT_LABELS, PLAYER_MIN, MANY_PLAYERS, normalizeRank, normalizePlayers, nextPlayed, matches, sortGames, resultsHeading, pickRandom, pickCandidates } from './filter.js';
 
@@ -80,6 +80,8 @@ const createShelf = (sectionId, listId) => {
 const showResume = createShelf('resume', 'resume-list');
 const showRecent = createShelf('recent', 'recent-list');
 const showFrequent = createShelf('frequent', 'frequent-list');
+const showSimilar = createShelf('similar', 'similar-list');
+const similarTitle = document.getElementById('similar-title');
 // 記録（stats.js）が知らせた、遊んだ時刻（送れていない結果・サーバーの lastPlayedAt）と、ゲームごとの回数
 let pendingRecent = [];
 let playCounts = {};
@@ -95,6 +97,15 @@ const renderShelves = () => {
     showRecent(shelves.recent ? toCards(recentShelf({ timed: recent.list(pendingRecent) })) : []);
     // よく遊んでいる：記録のあるゲームを回数の多い順、同じ回数なら読みの順（recent.js の frequentShelf）。名前・記録がなければ隠れる
     showFrequent(shelves.frequent ? toCards(frequentShelf({ plays: playCounts, order: readingOrder })) : []);
+    // 〜が好きなら：直近に遊んだゲームに似た、まだ遊んでいないゲーム（recent.js の similarShelf）
+    const opened = recentShelf({ timed: recent.list(pendingRecent) });
+    const base = shelves.similar ? opened.find((game) => cardsByGame.has(game)) : null;
+    if (base && similarTitle) similarTitle.textContent = `「${cardsByGame.get(base).li.querySelector('.name')?.textContent ?? base}」が好きなら`;
+    showSimilar(base ? toCards(similarShelf({
+        base,
+        played: new Set([...opened, ...Object.keys(playCounts).filter((game) => playCounts[game] > 0)]),
+        games: cards.map((card) => ({ game: card.li.dataset.game, genres: card.genres, players: card.players, weight: card.weight, minutes: card.minutes }))
+    })) : []);
 };
 
 const storage = (() => {
