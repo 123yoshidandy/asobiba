@@ -3,9 +3,10 @@
  * netplay-kit の画面側のファイルを、各ゲームのリポジトリにコピーする（コピーして同期）
  * サーバー側は写さない（ゲームは workspace の netplay-kit を import し、esbuild でまとめる）
  *
- *   node scripts/sync.mjs <ゲームのリポジトリ> [--client-dir js/netplay] [--client-only] [--force] [--allow-dirty]
+ *   node scripts/sync.mjs <ゲームのリポジトリ> [--client-dir js/netplay] [--client-only] [--stats-only] [--force] [--allow-dirty]
  *     画面用のファイルを決まったフォルダにコピーし、netplay-kit.lock.json（版・コミット・各ファイルの sha256。serverDir は null）を置く
  *     --client-only は、指定してもしなくても同じ（前の使い方のために受け付ける）
+ *     --stats-only はオンライン対戦のないゲーム向けで、記録の送信に要るファイルだけを写す（ロビーは写さない。lock に残り、次の同期も同じ）
  *     コピー先が手で直されていたら、上書きせずに止める（--force で上書きする）
  *     netplay-kit の配るファイルにコミットしていない変更があれば止める（作業中のコードを配らないように。--allow-dirty で同期する）
  *
@@ -27,6 +28,7 @@ const KIT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const GAMES_ROOT = path.resolve(KIT_ROOT, '../../games');
 export const LOCK_FILE = 'netplay-kit.lock.json';
 const CLIENT_FILES = ['netplay-client.js', 'netplay-client.mjs', 'netplay-lobby.js', 'user-stats.js'];
+const LOBBY_FILE = 'netplay-lobby.js';
 
 // ===== 入口 =====
 
@@ -47,13 +49,14 @@ export function main(argv, { dirty, gamesRoot = GAMES_ROOT } = {}) {
 }
 
 function parseArgs(argv) {
-    const args = { command: 'sync', repo: null, clientDir: null, force: false, allowDirty: false, all: false };
+    const args = { command: 'sync', repo: null, clientDir: null, force: false, statsOnly: false, allowDirty: false, all: false };
     const rest = [...argv];
     if (rest[0] === 'check' || rest[0] === 'sync') args.command = rest.shift();
     while (rest.length > 0) {
         const arg = rest.shift();
         if (arg === '--force') args.force = true;
         else if (arg === '--all') args.all = true;
+        else if (arg === '--stats-only') args.statsOnly = true;
         else if (arg === '--allow-dirty') args.allowDirty = true;
         else if (arg === '--client-only') continue;
         else if (arg === '--client-dir') args.clientDir = rest.shift();
@@ -95,7 +98,8 @@ function sync(repo, args, dirty) {
     const header = `// netplay-kit ${version}（${commit}）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する\n`;
     const files = {};
     fs.mkdirSync(path.join(repo, clientDir), { recursive: true });
-    for (const name of CLIENT_FILES) {
+    const statsOnly = args.statsOnly || Boolean(lock?.statsOnly);
+    for (const name of CLIENT_FILES.filter(file => !(statsOnly && file === LOBBY_FILE))) {
         const content = header + fs.readFileSync(path.join(KIT_ROOT, 'client', name), 'utf8');
         const target = path.posix.join(clientDir, name);
         fs.writeFileSync(path.join(repo, target), content);
@@ -108,7 +112,7 @@ function sync(repo, args, dirty) {
         console.log(`消しました: ${file}`);
     });
 
-    const nextLock = { version, commit, serverDir: null, clientDir, files };
+    const nextLock = { version, commit, serverDir: null, clientDir, ...(statsOnly && { statsOnly }), files };
     fs.writeFileSync(path.join(repo, LOCK_FILE), JSON.stringify(nextLock, null, 2) + '\n');
     console.log(`netplay-kit ${version}（${commit}）を ${repo} に同期しました`);
     console.log(`  画面: ${clientDir}/（サーバー側は netplay-kit を import する）`);
