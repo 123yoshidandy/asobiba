@@ -534,6 +534,7 @@ export default class UI {
         if (!before) return;
         this.cancelResult?.();
         this.game = before;
+        this.session.moved = true; // 全部戻してからやめても、手を動かした回に数える
         this.selected = null;
         this.clearHint();
         music.play('cancel');
