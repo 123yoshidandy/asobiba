@@ -17,7 +17,12 @@ export const REMATCH_OK = {
     quacks: '結果は下の窓（#sheet）に出し、beginGame が閉じる'
 };
 // 「ゲーム名 関数名」と理由
-export const CALL_OK = {}; // 今は例外なし
+export const CALL_OK = {
+    'dou-shou-qi rematchSetup': 'playAgain は「もう一度」からだけ呼び、オンラインは先に online.rematch() へ分かれる',
+    'high-low rematchSetup': 'playAgain は「もう一度」からだけ呼び、オンラインは先に online.rematch() へ分かれる',
+    'ultimate-tic-tac-toe rematchSetup': 'playAgain は「もう一度」からだけ呼び、オンラインは先に online.rematch() へ分かれる',
+    'thirty-one skipToEnd': 'すぐ前の canSkip() が、オンラインなら false を返す'
+};
 
 const SKIP_DIRS = /^(netplay|sound|motion)$/;
 const jsFiles = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
