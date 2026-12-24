@@ -13,7 +13,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
-import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, onlineCpuDelay } from './game-controller.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, faceHtml, backHtml, cardName } from './art.js';
 import * as Motion from './motion/motion.js';
@@ -87,7 +87,7 @@ export default class UI {
             title: '神経衰弱',
             game: GAME,
             serverUrl: getServerUrl(),
-            cpuStepDelayMs: 1300,
+            cpuStepDelayMs: onlineCpuDelay,
             minPlayers: 2,
             maxPlayers: MAX_PLAYERS,
             settings: [

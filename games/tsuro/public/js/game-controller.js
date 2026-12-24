@@ -24,6 +24,15 @@ export const loadSavedGame = () => saveSlot.load();
 export const peekSavedGame = () => saveSlot.peek();   // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
 export const clearSavedGame = () => saveSlot.clear();
 
+// 人が全員脱落したあとは早く、置く手は前の駒の動きが見えるように長く待つ
+function cpuDelayMs({ players, phase }) {
+    if (players.every(p => p.isCPU || !p.alive)) return CPU_WATCH_MS;
+    return phase === 'play' ? CPU_PLAY_MS : CPU_PLACE_MS;
+}
+
+// オンラインの CPU の手を見せる間（端末内の対局と同じ。previous は CPU が打つ前の盤面）
+export const onlineCpuDelay = (next, previous) => cpuDelayMs((previous ?? next).view);
+
 export default class LocalGameController {
     // CPU が進まないときに、次の予約をやめる
     stallGuard = createStallGuard();
@@ -80,8 +89,7 @@ export default class LocalGameController {
     scheduleCpu() {
         this.cancelCpu();
         if (!isCpuTurn(this.game)) return;
-        const watching = this.game.players.every(p => p.isCPU || !p.alive);
-        const delay = watching ? CPU_WATCH_MS : this.game.phase === 'play' ? CPU_PLAY_MS : CPU_PLACE_MS;
+        const delay = cpuDelayMs(this.game);
         if (this.stallGuard.stopped(this.game)) return;
         // 駒の動きが終わってから打つ
         this.cpuWait = Motion.afterIdle(() => {

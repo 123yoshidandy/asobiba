@@ -29,6 +29,16 @@ export const loadSavedGame = () => saveSlot.load();
 export const peekSavedGame = () => saveSlot.peek();   // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
 export const clearSavedGame = () => saveSlot.clear();
 
+// CPU が動くまでの間の幅（phase は CPU が動く前の段階）
+const delayRange = (phase) => (phase === 'crib' ? CPU_CRIB_DELAY_MS : phase === 'show' ? CPU_NEXT_DELAY_MS : CPU_PLAY_DELAY_MS);
+const delayIn = ([min, max], lastEvent) => min + Math.random() * (max - min) + (lastEvent === 'deal' ? AFTER_DEAL_MS : 0);
+
+// オンラインの CPU の手を見せる間（端末内の対局と同じ。previous は CPU が動く前の盤面）
+export function onlineCpuDelay(next, previous) {
+    const { phase, events } = (previous ?? next).view;
+    return delayIn(delayRange(phase), events?.at(-1)?.type);
+}
+
 export default class LocalGameController {
     // CPU が進まないときに、次の予約をやめる
     stallGuard = createStallGuard();
@@ -112,9 +122,7 @@ export default class LocalGameController {
         this.cancelCpu?.();
         this.cancelCpu = null;
         if (cpuActors(this.game).length === 0) return;
-        const [min, max] = this.game.phase === 'crib' ? CPU_CRIB_DELAY_MS : this.game.phase === 'show' ? CPU_NEXT_DELAY_MS : CPU_PLAY_DELAY_MS;
-        const last = this.game.events.at(-1)?.type;
-        const delay = min + Math.random() * (max - min) + (last === 'deal' ? AFTER_DEAL_MS : 0);
+        const delay = delayIn(delayRange(this.game.phase), this.game.events.at(-1)?.type);
         if (this.stallGuard.stopped(this.game)) return;
         this.cancelCpu = Motion.afterIdle(() => {
             this.cancelCpu = null;
