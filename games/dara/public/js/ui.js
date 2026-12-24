@@ -13,6 +13,8 @@ import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, stoneSvg, boardSvg, ptPos, miniBoard, COLOR_NAME } from './art.js';
 import { pic } from './help-pictures.js';
 import { music } from './music.js';
+import { drawNotice } from './game-view.js';
+import { MAX_QUIET } from './game.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
@@ -342,7 +344,7 @@ class UI {
             <p>取る駒は、相手の駒ならどれでもかまいません。並んでいる駒も取れます。</p>
             ${pic('take')}
             <h3 data-tab="終わり">終わり</h3>
-            <p>相手の駒が2つ以下になったら勝ちです。相手の番で、動かせる駒が1つもないときも勝ちです。同じ局面が3回出たとき、駒を取らないまま手が続いたときは、引き分けです。</p>
+            <p>相手の駒が2つ以下になったら勝ちです。相手の番で、動かせる駒が1つもないときも勝ちです。同じ局面が3回出たとき、駒を取らないまま、両者あわせて${MAX_QUIET}手続いたときは、引き分けです。同じ局面が2回目になったときと、手数の上限が近いときは、案内で知らせます。</p>
             ${pic('blocked')}
             <h3 data-tab="操作">操作</h3>
             <p>光っているマスを押すと、置けます。動かす段階では、動かす駒を押してから、行き先のマスを押します。取れる先は強く光ります。3つ並びができたら、✕の付いた駒を押して取ります。</p>
@@ -417,7 +419,10 @@ class UI {
             const who = view.players[view.current];
             text = who.isCPU ? 'CPU が考えています' : `${escapeHtml(who.name)}の番です`;
         }
-        el.innerHTML = `<span class="step-badge s-${view.step}">${STEP_NAMES[view.step]}</span><span class="msg">${text}</span>`;
+        // 引き分けが近いときは、下の行で知らせる
+        const notice = drawNotice(view);
+        const msg = notice ? `<span class="main">${text}</span><span class="warn">${notice}</span>` : text;
+        el.innerHTML = `<span class="step-badge s-${view.step}">${STEP_NAMES[view.step]}</span><span class="msg">${msg}</span>`;
     }
 
     renderBoard(view) {
