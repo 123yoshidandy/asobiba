@@ -47,7 +47,7 @@ function cpuRandom(game, seat) {
 export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
     const view = createGameView(game, seat, { since: game.logTotal, events: false });
     const random = cpuRandom(game, seat);
-    if (view.phase === 'pass') return { type: 'pass', cards: decidePass(view.hand, random, profile) };
+    if (view.phase === 'pass') return { type: 'pass', cards: decidePass(view.hand, random, profile, view.passCount ?? 3) };
     return { type: 'play', card: decidePlay(view, random, profile) };
 }
 
@@ -61,7 +61,7 @@ export function runCpuStep(game, seat, profile) {
         console.error(error);
     }
     if (command && game.applyCommand(seat, command)) return true;
-    if (game.phase === 'pass') return game.applyCommand(seat, { type: 'pass', cards: game.players[seat].hand.slice(-3) });
+    if (game.phase === 'pass') return game.applyCommand(seat, { type: 'pass', cards: game.players[seat].hand.slice(-game.passCount) });
     return game.applyCommand(seat, { type: 'play', card: game.legalFor(seat)[0] });
 }
 
@@ -80,11 +80,11 @@ export function passDanger(hand, card, careful = true) {
     return Math.max(0, rank - 7) + (careful && length <= 3 && rank >= 8 ? 3 : 0);
 }
 
-export function decidePass(hand, random, profile = PROFILES.normal) {
+export function decidePass(hand, random, profile = PROFILES.normal, count = 3) {
     profile = resolve(profile, random);
-    if (profile.random) return [...hand].sort(() => random() - 0.5).slice(0, 3);
+    if (profile.random) return [...hand].sort(() => random() - 0.5).slice(0, count);
     return hand.map(card => ({ card, value: passDanger(hand, card, profile.careful) + (random() * 2 - 1) * profile.passNoise }))
-        .sort((a, b) => b.value - a.value).slice(0, 3).map(x => x.card);
+        .sort((a, b) => b.value - a.value).slice(0, count).map(x => x.card);
 }
 
 // ---- 出す ----

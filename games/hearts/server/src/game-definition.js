@@ -6,7 +6,7 @@
  * 各プレイヤーには、そのプレイヤーから見える状態（ビュー）だけを送る。ほかの人の手札と渡す札は送らない
  */
 
-import Game, { PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
+import Game, { PLAYERS, COMMAND_FIELDS, PASS_COUNTS, MOON_RULES } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, cpuActors, normalizeLevel, PROFILES } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
@@ -16,8 +16,12 @@ import { levelSettings } from 'netplay-kit/server/level-settings.js';
 const TEAMS = ['solo', 'team'];
 const level = levelSettings(normalizeLevel, {
     base: {
-        defaults: () => ({ team: 'solo' }),
-        validate: (patch, current) => ({ team: TEAMS.includes(patch?.team) ? patch.team : current?.team ?? 'solo' })
+        defaults: () => ({ team: 'solo', pass: '3', moon: 'add' }),
+        validate: (patch, current) => ({
+            team: TEAMS.includes(patch?.team) ? patch.team : current?.team ?? 'solo',
+            pass: PASS_COUNTS.map(String).includes(patch?.pass) ? patch.pass : current?.pass ?? '3',
+            moon: MOON_RULES.includes(patch?.moon) ? patch.moon : current?.moon ?? 'add'
+        })
     }
 });
 
@@ -30,7 +34,12 @@ export default level.remember({
     settings: level,
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
-    create: ({ players, settings, random }) => new Game(players, { seed: Math.floor(random() * 2 ** 32), team: settings?.team === 'team' }),
+    create: ({ players, settings, random }) => new Game(players, {
+        seed: Math.floor(random() * 2 ** 32),
+        team: settings?.team === 'team',
+        ...(PASS_COUNTS.map(String).includes(settings?.pass) ? { passCount: Number(settings.pass) } : {}),
+        ...(settings?.moon === 'subtract' ? { moon: 'subtract' } : {})
+    }),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
     persist: (game) => game.persist(),

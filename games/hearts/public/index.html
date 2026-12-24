@@ -38,6 +38,12 @@
                 <div class="row"><span class="row-label">形式</span>
                     <div class="segment" id="team" role="radiogroup" aria-label="対戦の形"></div>
                 </div>
+                <div class="row"><span class="row-label">渡す</span>
+                    <div class="segment narrow" id="pass-count" role="radiogroup" aria-label="渡す枚数"></div>
+                </div>
+                <div class="row"><span class="row-label">全取り</span>
+                    <div class="segment wide" id="moon" role="radiogroup" aria-label="全部取ったときの点"></div>
+                </div>
                 <div class="row"><span class="row-label">CPU</span>
                     <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
                 </div>
@@ -111,6 +117,7 @@
             <h3>渡す</h3>
             <p>配られたら、3枚を選んで渡します。ラウンドごとに、左 → 右 → 向かい → 渡さない、をくり返します。</p>
             <div data-pic="pass"></div>
+            <p>タイトル画面（オンラインはロビー）で、渡す枚数を 3・2・1枚か「なし」から選べます（はじめは3枚）。</p>
             <h3>出す</h3>
             <p>クラブの2を持つ人から始め、時計回りに1枚ずつ出します。最初に出されたスートを持っていれば、それを出します。なければ何を出してもかまいません。</p>
             <div data-pic="follow"></div>
@@ -123,6 +130,7 @@
             <h3 data-tab="シュート">シュート・ザ・ムーン</h3>
             <p>ハート13枚とスペードのクイーンを1人で全部取ったら、その人は0点、ほかの全員が26点になります。</p>
             <div data-pic="shoot"></div>
+            <p>タイトル画面（オンラインはロビー）の「全取り」で<b>自分−26</b>を選ぶと、ほかの人に足すかわりに、取った人の失点が26点減ります（0より小さくもなります。チーム戦でも、取った人の点が減ります）。</p>
             <h3 data-tab="チーム">チーム戦</h3>
             <p>タイトルか部屋の設定で「チーム戦」を選ぶと、<strong>向かい合う2人</strong>が味方になります（部屋では、入った順の1番目と3番目、2番目と4番目）。</p>
             <p>失点は2人の合計で比べます。どちらかのチームが100点に達したら終わりで、少ないチームの2人とも勝ちです。</p>

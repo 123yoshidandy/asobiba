@@ -25,6 +25,10 @@
  * - スペードのクイーンでは、ハートは割れない
  * - 失点が一番少ない人が複数いたら、その全員を勝ちとする
  *
+ * 選べる決まり（既定のままなら options に入れない）
+ * - options.passCount：渡す枚数（0〜3。既定3。0 は渡さない）
+ * - options.moon：'subtract' なら、全部取った人が26点引かれる（ほかの人は0点。失点はマイナスにもなる）
+ *
  * 2人ずつのチーム戦（options.team）
  * - 向かい合う2人（席 0・2 と 1・3）が味方。失点はチームの2人の合計で比べる
  * - どちらかのチームの合計が100点に達したら終わり。少ないチームの2人とも勝ち（同点なら4人とも）
@@ -40,6 +44,9 @@ export const SUITS = ['C', 'D', 'S', 'H'];
 export const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q', 'K', 'A'];
 export const QUEEN = 'QS';
 export const PASS_COUNT = 3;
+// 渡す枚数（options.passCount。0 は渡さない）と、全部取ったときの点（options.moon。add：ほかの人に足す／subtract：取った人から引く）
+export const PASS_COUNTS = [0, 1, 2, 3];
+export const MOON_RULES = ['add', 'subtract'];
 // ラウンドごとの渡す先（席に足す数）。0 は渡さない
 export const PASS_OFFSETS = [1, 3, 2, 0];
 const MAX_LOGS = 200;
@@ -90,7 +97,16 @@ export default class Game {
         const seed = (options.seed ?? createSeed()) >>> 0;
         this.team = options.team === true;
         // 個人戦の保存は、今までと同じ形にする
-        this.options = this.team ? { seed, team: true } : { seed };
+        this.passCount = options.passCount ?? PASS_COUNT;
+        this.moonRule = options.moon ?? 'add';
+        if (!PASS_COUNTS.includes(this.passCount)) throw new Error('渡す枚数が正しくありません');
+        if (!MOON_RULES.includes(this.moonRule)) throw new Error('全部取ったときの点が正しくありません');
+        this.options = {
+            seed,
+            ...(this.team ? { team: true } : {}),
+            ...(this.passCount !== PASS_COUNT ? { passCount: this.passCount } : {}),
+            ...(this.moonRule !== 'add' ? { moon: this.moonRule } : {})
+        };
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU,
@@ -119,7 +135,7 @@ export default class Game {
     }
 
     passOffset() {
-        return PASS_OFFSETS[(this.round - 1) % PASS_OFFSETS.length];
+        return this.passCount === 0 ? 0 : PASS_OFFSETS[(this.round - 1) % PASS_OFFSETS.length];
     }
 
     // 今操作が必要な人
@@ -154,7 +170,7 @@ export default class Game {
     pass(seat, { cards }) {
         if (this.passes[seat] !== null) return this.fail('もう選んでいます');
         const hand = this.players[seat].hand;
-        if (!Array.isArray(cards) || cards.length !== PASS_COUNT || new Set(cards).size !== PASS_COUNT) return this.fail(`${PASS_COUNT}枚を選んでください`);
+        if (!Array.isArray(cards) || cards.length !== this.passCount || new Set(cards).size !== this.passCount) return this.fail(`${this.passCount}枚を選んでください`);
         if (!cards.every(c => hand.includes(c))) return this.fail('持っていない札です');
         this.passes[seat] = sortCards(cards);
         this.emit({ type: 'passReady', seat });
@@ -252,6 +268,7 @@ export default class Game {
         const taken = this.players.map(p => p.taken.reduce((s, c) => s + pointsOf(c), 0));
         const moon = taken.findIndex(t => t === 26);
         const added = moon < 0 ? taken : taken.map((_, i) => {
+            if (this.moonRule === 'subtract') return i === moon ? -26 : 0;
             if (this.team) return i % 2 === moon % 2 ? 0 : 13;
             return i === moon ? 0 : 26;
         });
@@ -286,6 +303,8 @@ export default class Game {
     publicState() {
         return {
             ...(this.team ? { team: true } : {}),
+            ...(this.passCount !== PASS_COUNT ? { passCount: this.passCount } : {}),
+            ...(this.moonRule !== 'add' ? { moon: this.moonRule } : {}),
             phase: this.phase,
             round: this.round,
             offset: this.passOffset(),
