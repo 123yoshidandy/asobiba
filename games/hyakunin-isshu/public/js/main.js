@@ -465,5 +465,6 @@ renderHelpPictures($('#help'));
 showScene('title');
 online.boot();
 // 確かめるときに、ページの外から状態を見られるようにする
+app.online = online;
 window.__app = app;
 registerServiceWorker();
