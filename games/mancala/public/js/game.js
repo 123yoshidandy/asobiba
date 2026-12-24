@@ -15,7 +15,7 @@
  * - 24個を超えたら勝ちは決まるが、終わりの決まりどおり最後まで進める
  */
 
-import { initialBoard, legalMoves, applyMove, scoresOf, pitName } from './rules.js';
+import { initialBoard, legalMoves, applyMove, scoresOf, pitName, storeOf, PITS, SEEDS, PIT_CHOICES, SEED_CHOICES } from './rules.js';
 import { withClock } from './clock-kit.js';
 
 export const PLAYERS = 2;
@@ -24,13 +24,23 @@ const MAX_EVENTS = 60;
 
 export const COMMAND_FIELDS = { move: ['pit'] };
 
+// オプションを確かめる。穴の数（pits）と石の数（seeds）は、既定（6・4）なら記録に入れない
+export function normalizeOptions(options = {}) {
+    const { pits, seeds, ...rest } = options;
+    if (pits !== undefined && !PIT_CHOICES.includes(pits)) throw new Error('穴の数が正しくありません');
+    if (seeds !== undefined && !SEED_CHOICES.includes(seeds)) throw new Error('石の数が正しくありません');
+    return { ...rest, ...(pits !== undefined && pits !== PITS ? { pits } : {}), ...(seeds !== undefined && seeds !== SEEDS ? { seeds } : {}) };
+}
+
 class Game {
     // players: [{ name, isCPU, cpuLevel }]（先手の席は options.firstSeat、既定は席0）
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
-        this.options = { ...options };
+        this.options = normalizeOptions(options);
+        this.pits = this.options.pits ?? PITS;
+        this.seeds = this.options.seeds ?? SEEDS;
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
-        this.board = initialBoard();
+        this.board = initialBoard(this.pits, this.seeds);
         this.firstSeat = options.firstSeat === 1 ? 1 : 0;
         this.current = this.firstSeat;
         this.ply = 0;
@@ -68,7 +78,7 @@ class Game {
         if (!this.actors().includes(playerId)) return this.fail('今はあなたの番ではありません');
         if (!command || typeof command !== 'object' || command.type !== 'move') return this.fail('操作が正しくありません');
         const { pit } = command;
-        if (!Number.isInteger(pit) || pit < 0 || pit > 12 || pit === 6) return this.fail('穴が正しくありません');
+        if (!Number.isInteger(pit) || pit < 0 || pit > this.pits * 2 || pit === storeOf(0, this.pits)) return this.fail('穴が正しくありません');
         if (!this.moves(playerId).includes(pit)) return this.fail('その穴は選べません');
         this.play(playerId, pit);
         this.commands.push({ playerId, command: { type: 'move', pit } });
@@ -82,7 +92,7 @@ class Game {
         this.ply++;
         const { path, captured, extra, swept } = result;
         this.lastMove = { seat, pit, path: [...path], captured, extra };
-        this.log(`${this.players[seat].name}：${pitName(pit)}（${before[pit]}個）${extra ? '・もう一度' : ''}${captured ? `・${captured.count}個を取る` : ''}`);
+        this.log(`${this.players[seat].name}：${pitName(pit, this.pits)}（${before[pit]}個）${extra ? '・もう一度' : ''}${captured ? `・${captured.count}個を取る` : ''}`);
         this.pushEvent({ type: 'move', seat, pit, before, path, captured, extra, swept });
         if (result.over) this.finish(swept);
         else this.current = extra ? seat : 1 - seat;

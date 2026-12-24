@@ -5,21 +5,22 @@
  * 深さは「手」の数で、続けて打つ手も1手に数える。時間は使わず、深さと局面の数で打ち切る
  */
 
-import { applyMove, legalMoves, storeOf, sideSeeds, oppositeOf, TOTAL } from './rules.js';
+import { applyMove, legalMoves, storeOf, sideSeeds, oppositeOf, pitsIn } from './rules.js';
 
 export const WIN = 10000;
-const HALF = TOTAL / 2;
 
 // 終わった局面の値（seat から見て）
 const finalValue = (board, seat) => {
-    const diff = board[storeOf(seat)] - board[storeOf(1 - seat)];
+    const diff = board[storeOf(seat, pitsIn(board))] - board[storeOf(1 - seat, pitsIn(board))];
     return diff === 0 ? 0 : diff > 0 ? WIN + diff : -WIN + diff;
 };
 
 // 局面の値（seat から見て）。ストアが半分を超えれば、残りがどうでも勝ちが決まる
 function evaluate(board, seat) {
-    const mine = board[storeOf(seat)];
-    const theirs = board[storeOf(1 - seat)];
+    const pits = pitsIn(board);
+    const mine = board[storeOf(seat, pits)];
+    const theirs = board[storeOf(1 - seat, pits)];
+    const HALF = board.reduce((sum, n) => sum + n, 0) / 2;
     if (mine > HALF) return WIN + mine - theirs;
     if (theirs > HALF) return -WIN + mine - theirs;
     return (mine - theirs) + 0.15 * (sideSeeds(board, seat) - sideSeeds(board, 1 - seat));
@@ -27,15 +28,16 @@ function evaluate(board, seat) {
 
 // 良さそうな手から読む（枝刈りが効く）：続けて打てる手・取れる手・ストアに近い穴
 function ordered(board, seat) {
-    const store = storeOf(seat);
+    const pits = pitsIn(board);
+    const store = storeOf(seat, pits);
     return legalMoves(board, seat).map(pit => {
-        const distance = (store - pit + 14) % 14;
+        const distance = (store - pit + board.length) % board.length;
         let rank = 20 - distance;
         if (board[pit] === distance) rank += 100;
         else if (board[pit] < distance) {
             // 手前の空の穴で終わり、向かいに種があれば取れる
             const land = pit + board[pit];
-            if (board[land] === 0 && board[oppositeOf(land)] > 0) rank += 60 + board[oppositeOf(land)];
+            if (board[land] === 0 && board[oppositeOf(land, pits)] > 0) rank += 60 + board[oppositeOf(land, pits)];
         }
         return { pit, rank };
     }).sort((a, b) => b.rank - a.rank).map(m => m.pit);

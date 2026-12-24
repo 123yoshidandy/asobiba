@@ -94,3 +94,20 @@ describe('記録からの再現', () => {
         expect(again.ply).toBe(3);
     });
 });
+
+describe('穴の数と石の数', () => {
+    it.each([[4, 3], [6, 5], [8, 4]])('%i穴・%i個：CPU どうしで最後まで進み、石の数が変わらず、記録から再現できる', (pits, seeds) => {
+        const game = new Game([{ name: 'A', isCPU: true, cpuLevel: 'normal' }, { name: 'B', isCPU: true, cpuLevel: 'normal' }], { pits, seeds });
+        expect(game.board.length).toBe(pits * 2 + 2);
+        for (let i = 0; i < 300 && !game.isOver(); i++) expect(runCpuStep(game)).toBe(true);
+        expect(game.isOver()).toBe(true);
+        expect(game.scores()[0] + game.scores()[1]).toBe(pits * 2 * seeds);
+        expect(Game.replay(game.players, game.persist().options, game.commands).board).toEqual(game.board);
+    });
+
+    it('既定の値は記録に入れない。知らない値は断る', () => {
+        const players = [{ name: 'A' }, { name: 'B' }];
+        expect(new Game(players, { pits: 6, seeds: 4 }).persist().options).toEqual({});
+        expect(() => new Game(players, { pits: 5 })).toThrow();
+    });
+});
