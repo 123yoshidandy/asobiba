@@ -78,7 +78,7 @@
 
 ## layout-check と online-e2e
 
-- layout-check は、直したゲームだけを、ゲームの向きのスマホの大きさで流す（数秒）。全ゲームを3つの大きさで流すのは CI。小さいスマホ（360×640）とタブレット縦（768×1024）は、`gh workflow run layout-check.yml -f sizes=extra` で流す。結果の見方は [mobile-and-layout.md](mobile-and-layout.md)
+- layout-check は、直したゲームだけを、ゲームの向きのスマホの大きさで流す（数秒）。全ゲームを3つの大きさで流すのは CI。小さいスマホ（360×640）とタブレット縦（768×1024）は、`gh workflow run layout-check.yml -f sizes=extra` で流す。押す場所の大きさと文字の濃さの差は、`-f sizes=phone -f measure=true` で測る（`measures.md` に表が出る。失敗には数えない。`scripts/layout-measure.mjs`）。結果の見方は [mobile-and-layout.md](mobile-and-layout.md)
 - CI では Chrome の起動が間に合わず「Chrome が起動しませんでした」で落ちることがあったため（#99）、layout-check は起動の失敗を3回までやり直す。ワークフローは、ラッパーに `--disable-dev-shm-usage --disable-gpu` を付け、字体のキャッシュと Chrome の空起動を先に済ませる
 - online-e2e は、空いているポートで手元のサーバーと画面の配信を立て、ヘッドレス Chrome の2ページ（`localhost` と `127.0.0.1`。参加情報が混ざらない）で、部屋の作成・一覧からの参加・開始・数手・再読み込みで同じ席・退出・ページのエラーなしを確かめて、全部止める。`--finish` を付けると終局まで打ち、記録（[user-stats.md](user-stats.md)）に両方の結果が入ったかも見る。NG があれば終了コード 1
 - 3人以上・続けて2局・切断と CPU への引き継ぎ・戻ったときの知らせ・全角12文字の名前は、`node scripts/online-e2e-scenes.mjs <名前>` で通す（Actions の online-e2e なら `-f scenes=true`）
