@@ -208,6 +208,7 @@ export default class UI {
         this.double = false;
         this.resultShown = false;
         this.used = null;
+        this.actGuardUntil = 0;
         this.controller = controller;
         this.lastSeq = controller.getView().events.at(-1)?.seq ?? 0;
         $('screen-title').hidden = true;
@@ -239,7 +240,7 @@ export default class UI {
         });
         $('actions').addEventListener('click', event => {
             const button = event.target.closest('button[data-act]');
-            if (button && !button.disabled) this.act(button.dataset.act, button.dataset.value);
+            if (button && !button.disabled) this.tapAction(button, event);
         });
         document.querySelectorAll('dialog').forEach(dialog => {
             dialog.querySelectorAll('.close').forEach(b => b.addEventListener('click', () => dialog.close()));
@@ -378,6 +379,12 @@ export default class UI {
         }
     }
 
+    // 「振る」の押し直しが、同じ場所に出る「決定」や次の問いの答えにならないようにする（キーボードは通す）
+    tapAction(button, event) {
+        if (event.detail > 0 && performance.now() < this.actGuardUntil) return;
+        this.act(button.dataset.act, button.dataset.value);
+    }
+
     act(action, value) {
         if (action === 'fast') {
             this.controller?.fastForward?.();
@@ -444,6 +451,7 @@ export default class UI {
 
     send(command) {
         if (!this.controller) return;
+        this.actGuardUntil = performance.now() + REPEAT_GUARD_MS;
         this.controller.send(command);
     }
 
