@@ -107,6 +107,8 @@ export async function createE2EPicker(definition, publicDir) {
         }
         try {
             // 局と局の間の「次へ」は、CPU もヒントも選ばない
+            const waiting = cpu.restore(room).waiting?.(); // 読む番の人だけが押せるゲームでは、その席で打つ
+            if (Array.isArray(waiting) && waiting.length > 0 && !waiting.includes(seat)) return null;
             return [{ type: 'next' }, { type: 'nextRound' }].find((command) => cpu.restore(room).applyCommand?.(seat, command) === true) ?? null;
         } catch {
             return null;
