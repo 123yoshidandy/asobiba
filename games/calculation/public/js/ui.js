@@ -9,7 +9,7 @@
 
 import {
     createGame, applyCommand, replay, undo, legalCommands, topCard, currentCard, moveError, tapCommand, canAutoComplete, autoCompleteCommands,
-    needRank, baseCard, SUITS, RANKS, FOUNDATIONS, WASTES
+    foundationsFor, needRank, baseCard, SUITS, RANKS, FOUNDATIONS, WASTES
 } from './game.js';
 import { solvableCandidates } from './solver.js';
 import { suggest, commandText } from './hint.js';
@@ -28,6 +28,9 @@ const DRAG_START = 6; // これより動いたら、タップではなくドラ�
 const AUTO_STEP_MS = 90; // 「自動で上がる」の1枚ごとの間
 const COLUMNS = 6; // 上の段の列数（山札・今の札・組札4つ）
 
+const CONFIRM_GUARD_MS = 450; // 二度押しの確かめで、続けざまの2回目を受け付けない間
+const CONFIRM_MS = 4000; // 確かめの表示を戻すまで
+
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -40,7 +43,8 @@ export default class UI {
             undo: $('undo'), hint: $('hint'), auto: $('auto'), menu: $('menu'),
             menuDialog: $('menu-dialog'), log: $('log'), restart: $('restart'), newGame: $('new-game'),
             result: $('result'), resultTitle: $('result-title'), resultSub: $('result-sub'), resultList: $('result-list'), resultBest: $('result-best'), again: $('again'),
-            help: $('help'), toast: $('toast')
+            help: $('help'), toast: $('toast'),
+            stuckBar: $('stuck-bar'), stuckText: $('stuck-text'), stuckUndo: $('stuck-undo'), stuckNew: $('stuck-new')
         };
         this.settings = this.loadSettings();
         this.stats = normalizeStats(load('stats'));
@@ -52,11 +56,12 @@ export default class UI {
         this.where = null; // 札ごとの位置と場所（render が作る）
         this.faceDown = new Array(SUITS * RANKS).fill(true); // 札ごとの、伏せているか（動きの途中でも、最後の向きに合わせる）
         this.press = null;
-        this.selected = false; // 今の札を選んでいる（控えを押して置く）
+        this.selected = false; // 選んでいる札の元（'s' か 'w0'〜'w3'。組札か控えを押して置く）
         this.locked = false; // 自動で上がる・配置を選ぶ間は、操作を受けない
         this.dealToken = 0;
         this.timerSince = null;
         this.hinted = [];
+        this.armed = null; // 2回押しの確かめを待っているボタン
 
         $('symbols').innerHTML = symbolsSvg();
         $('title-art').innerHTML = Array.from({ length: FOUNDATIONS }, (_, i) => cardHtml(baseCard(i), { cls: `fan-${i}` })).join('');
@@ -213,10 +218,15 @@ export default class UI {
 
     renderSelection() {
         const game = this.game;
-        const current = game ? currentCard(game) : undefined;
-        if (current === undefined) this.selected = false;
-        this.cardEls.forEach((el, card) => el.classList.toggle('selected', this.selected && card === current));
-        for (let j = 0; j < WASTES; j++) this.slots[`w${j}`].classList.toggle('target', this.selected);
+        if (this.selected && (!game || topCard(game, this.selected) === undefined)) this.selected = false;
+        const card = this.selected ? topCard(game, this.selected) : undefined;
+        // 選んだ札を置ける組札は、一番上の札を光らせる
+        const lit = new Set(card === undefined ? [] : foundationsFor(game, card).map(i => game.foundations[i].at(-1)));
+        this.cardEls.forEach((el, c) => {
+            el.classList.toggle('selected', c === card);
+            el.classList.toggle('target', lit.has(c));
+        });
+        for (let j = 0; j < WASTES; j++) this.slots[`w${j}`].classList.toggle('target', this.selected === 's');
     }
 
     // 札の向きを変える（動きがあれば、半分回したところで表と裏を入れ替える）
@@ -244,6 +254,7 @@ export default class UI {
     }
 
     showGame() {
+        this.disarm();
         this.els.title.hidden = true;
         this.els.game.hidden = false;
         this.measure();
@@ -256,6 +267,7 @@ export default class UI {
     }
 
     refreshTitle() {
+        this.disarm();
         const { solvable } = this.settings;
         this.els.solvable.setAttribute('aria-checked', String(solvable));
         this.els.resume.hidden = !this.freeSave();
@@ -280,6 +292,33 @@ export default class UI {
     }
 
     // ---- 始める ----
+
+    // 消すと失われる、途中の対局があるか（手を動かしていない対局は数えない）
+    hasUnfinished() {
+        const raw = this.freeSave();
+        return Boolean(raw && (raw.commands.length || raw.moved));
+    }
+
+    // needed のときは、2回押して run する（二度押しの勢いの2回目は無視する。キーボードは detail が 0 なので待たせない）
+    confirmTwice(button, event, needed, label, run) {
+        if (needed && this.armed?.button !== button) {
+            this.disarm();
+            this.armed = { button, html: button.innerHTML, guardUntil: performance.now() + CONFIRM_GUARD_MS, timer: setTimeout(() => this.disarm(), CONFIRM_MS) };
+            button.textContent = label;
+            return;
+        }
+        if (needed && event.detail > 0 && performance.now() < this.armed.guardUntil) return;
+        this.disarm();
+        run();
+    }
+
+    disarm() {
+        const armed = this.armed;
+        if (!armed) return;
+        clearTimeout(armed.timer);
+        armed.button.innerHTML = armed.html;
+        this.armed = null;
+    }
 
     // 解ける配置を探す（1つ調べるたびに描画へ戻る）。途中でやめたら null
     async pickSeed(base, mustSolve) {
@@ -324,13 +363,15 @@ export default class UI {
 
     async startFree() {
         this.closeDialogs();
+        this.persist();
         this.stopTimer();
-        this.abandonFreeSave();
         const { solvable } = this.settings;
         this.hideCards();
         this.showGame();
         const seed = await this.pickSeed(createSeed(), solvable);
         if (seed === null) return;
+        // 途中の対局は、次の配置が決まって始まる直前に消す（選んでいる間にやめれば残る）
+        this.abandonFreeSave();
         this.begin({ mode: 'free', seed, solvable, elapsed: 0, hints: 0 }, [], true);
     }
 
@@ -487,6 +528,23 @@ export default class UI {
         this.els.undo.hidden = this.isOnline;
         this.els.hint.hidden = this.isOnline;
         this.els.auto.hidden = !playing || this.locked || !canAutoComplete(game);
+        this.syncStuck();
+    }
+
+    // 手詰まりの間は、場の下に知らせと「元に戻す・新しいゲーム」を出し続ける
+    syncStuck() {
+        const { stuckBar, stuckText, stuckUndo, stuckNew } = this.els;
+        const game = this.game;
+        clearTimeout(this.stuckTimer);
+        if (!game || game.won || this.isOnline || game.stock.length || legalCommands(game).length) {
+            if (this.armed?.button === stuckNew) this.disarm();
+            stuckBar.hidden = true;
+            return;
+        }
+        stuckText.textContent = '動かせる手がありません';
+        stuckUndo.disabled = !game.commands.length;
+        // 場の高さが変わるので、最後の札が動き終わってから出す
+        if (stuckBar.hidden) this.stuckTimer = setTimeout(() => { stuckBar.hidden = false; }, 320);
     }
 
     // ---- 操作 ----
@@ -561,11 +619,13 @@ export default class UI {
             const p = this.where?.[card];
             if (!p) return null;
             if (p.place === 's') return p.top ? { kind: 'card', from: 's', card } : null;
+            if (p.place[0] === 'f') return { kind: 'foundation', place: p.place };
             if (p.place[0] === 'w') return p.top ? { kind: 'card', from: p.place, card } : { kind: 'column', place: p.place };
             return null;
         }
         const place = target.closest('.slot')?.dataset.place;
         if (place?.[0] === 'w' && game) return { kind: 'column', place };
+        if (place?.[0] === 'f' && game) return { kind: 'foundation', place };
         return null;
     }
 
@@ -606,6 +666,7 @@ export default class UI {
         this.press = null;
         if (cancelled) return this.render();
         if (press.kind === 'column') return this.tapColumn(press.place);
+        if (press.kind === 'foundation') return this.tapFoundation(press.place);
         if (!press.dragging) return this.tapCard(press);
         const lead = this.where[press.card];
         const target = this.dropTarget(press, lead.x + event.clientX - press.x, lead.y + event.clientY - press.y);
@@ -614,32 +675,45 @@ export default class UI {
         this.render();
     }
 
-    // 札を押した：組札に置けるなら置く。置けない今の札は、選ぶ（次に控えを押して置く）
+    // 札を押した：置ける組札が1つならそこへ置く。2つ以上なら選んで、組札を押してもらう。置けない今の札は、選んで控えへ
     tapCard({ from, card }) {
-        const command = tapCommand(this.game, from);
-        if (command) return void this.play(command);
-        if (from === 's') {
-            this.selected = !this.selected;
-            music.play('select');
-            this.clearHint();
-            this.renderSelection();
-            if (this.selected) this.toast('置きたい控えを押してください', 1800);
-            return;
-        }
-        this.shake([card]);
+        // 今の札を選んでいる間は、控えの札を押しても、その控えへ置く
+        if (this.selected === 's' && from !== 's') return this.placeCurrent(from);
+        if (this.selected === from) return this.select(false);
+        const targets = foundationsFor(this.game, card).length;
+        if (targets === 1) return void this.play(tapCommand(this.game, from));
+        if (targets === 0 && from !== 's') return this.shake([card]);
+        this.select(from);
+        if (!targets) this.toast('置きたい控えを押してください', 1800);
+        else this.toast(from === 's' ? '光っている組札か、控えを押してください' : '光っている組札を押してください', 2400);
     }
 
-    // 控えの列を押した：今の札を選んでいれば、ここへ置く。選んでいなければ、一番上の札を組札へ
+    select(from) {
+        this.selected = from;
+        music.play(from ? 'select' : 'cancel');
+        this.clearHint();
+        this.renderSelection();
+    }
+
+    placeCurrent(place) {
+        if (!this.play({ type: 'move', from: 's', to: place })) music.play('error');
+    }
+
+    // 控えの列を押した：今の札を選んでいれば、ここへ置く。そうでなければ、一番上の札を押したのと同じ
     tapColumn(place) {
-        if (this.selected) {
-            if (!this.play({ type: 'move', from: 's', to: place })) music.play('error');
-            return;
-        }
+        if (this.selected === 's') return this.placeCurrent(place);
         const top = topCard(this.game, place);
-        const command = top === undefined ? null : tapCommand(this.game, place);
-        if (command) this.play(command);
-        else if (top !== undefined) this.shake([top]);
-        else music.play('error');
+        if (top === undefined) return void music.play('error');
+        this.tapCard({ from: place, card: top });
+    }
+
+    // 組札を押した：選んでいる札を置く
+    tapFoundation(place) {
+        if (!this.selected) return;
+        if (!this.play({ type: 'move', from: this.selected, to: place })) {
+            music.play('error');
+            this.toast('その組札には置けません', 1800);
+        }
     }
 
     // つまんだ札（左上が x, y）を離した場所から、置き先を決める。重なりが大きい順に、置ける場所を選ぶ
@@ -763,13 +837,25 @@ export default class UI {
         const updated = [best.bestMoves && '最少の手数', best.bestMs && '最短のタイム'].filter(Boolean);
         resultBest.hidden = !updated.length;
         resultBest.textContent = updated.length ? `${updated.join('と')}を更新しました` : '';
-        again.textContent = daily ? '新しいゲーム' : 'もう一度';
+        this.resultDaily = Boolean(daily);
+        again.textContent = !daily ? 'もう一度' : this.hasUnfinished() ? '続きから' : '新しいゲーム';
         if (!result.open) result.showModal();
+    }
+
+    // 結果の窓の主ボタン。今日の問題のあとで途中の対局があれば、捨てずに続きへ戻る
+    playAgain() {
+        if (!this.resultDaily || !this.hasUnfinished()) return this.startFree();
+        this.closeDialogs();
+        this.cancelResult?.();
+        this.stopTimer();
+        this.hideCards();
+        this.resumeFree();
     }
 
     // ---- メニュー・知らせ ----
 
     openMenu() {
+        this.disarm();
         const s = this.session;
         const lines = [];
         if (this.game && s) {
@@ -808,7 +894,7 @@ export default class UI {
             music.play('select');
             this.refreshTitle();
         });
-        els.start.addEventListener('click', () => this.startFree());
+        els.start.addEventListener('click', event => this.confirmTwice(els.start, event, this.hasUnfinished(), 'やめて新しく？', () => this.startFree()));
         els.resume.addEventListener('click', () => this.resumeFree());
         els.daily.addEventListener('click', () => this.startDaily());
         $('home').addEventListener('click', () => (this.isOnline && this.onlineLeave ? this.onlineLeave() : this.showTitle()));
@@ -820,6 +906,9 @@ export default class UI {
             if (event.target === dialog && dialog !== els.result) dialog.close();
         }));
 
+        // 窓を閉じたら、2回押しの確かめを解く
+        document.querySelectorAll('dialog').forEach(dialog => dialog.addEventListener('close', () => this.disarm()));
+
         els.board.addEventListener('pointerdown', event => this.onPointerDown(event));
         els.board.addEventListener('pointermove', event => this.onPointerMove(event));
         els.board.addEventListener('pointerup', event => this.onPointerUp(event));
@@ -829,12 +918,13 @@ export default class UI {
         els.hint.addEventListener('click', () => this.showHint());
         els.auto.addEventListener('click', () => this.autoComplete());
         els.menu.addEventListener('click', () => this.openMenu());
-        els.restart.addEventListener('click', () => this.restart());
-        els.newGame.addEventListener('click', () => {
-            if (this.session?.mode === 'daily') this.persist();
-            this.startFree();
+        els.restart.addEventListener('click', event => {
+            const losing = Boolean(this.session && !this.session.done && this.game?.commands.length);
+            this.confirmTwice(els.restart, event, losing, '最初からやり直す？', () => this.restart());
         });
-        els.again.addEventListener('click', () => this.startFree());
+        [els.newGame, els.stuckNew].forEach(button => button.addEventListener('click', event => this.confirmTwice(button, event, this.hasUnfinished(), 'やめて新しく？', () => this.startFree())));
+        els.stuckUndo.addEventListener('click', () => this.undoMove());
+        els.again.addEventListener('click', () => this.playAgain());
         $('result-home').addEventListener('click', () => {
             this.closeDialogs();
             this.showTitle();
