@@ -382,7 +382,7 @@ export default class GameScreen {
         this.showDamageChanges(view);
         this.animator.play(view);
         // 自分の番が来たら、控えめに知らせる
-        const turnKey = playing && view.current === view.viewerId ? view.turn : null;
+        const turnKey = playing && !view.spectator && view.current === view.viewerId ? view.turn : null;
         if (turnKey !== null && this.lastTurnKey !== null && turnKey !== this.lastTurnKey) playEffect('turn');
         if (playing) this.lastTurnKey = turnKey ?? this.lastTurnKey ?? 0;
         $('opp-info').innerHTML = this.infoHtml(opp);
@@ -390,12 +390,14 @@ export default class GameScreen {
         $('opp-prizes').innerHTML = this.prizesHtml(opp);
         $('my-prizes').innerHTML = this.prizesHtml(me);
         // スタジアムは、どちらが出したかを名前の前に小さく添える
-        $('stadium').innerHTML = view.stadium ? `<span class="stadium-chip ${view.legal?.stadium ? 'playable' : ''}"><small>${view.stadium.owner === view.viewerId ? escapeHtml(currentUser() || 'あなた') : '相手'}</small>${getCard(view.stadium.id).name}</span>` : '';
+        $('stadium').innerHTML = view.stadium ? `<span class="stadium-chip ${view.legal?.stadium ? 'playable' : ''}"><small>${view.spectator ? escapeHtml(view.players[view.stadium.owner].name) : view.stadium.owner === view.viewerId ? escapeHtml(currentUser() || 'あなた') : '相手'}</small>${getCard(view.stadium.id).name}</span>` : '';
         $('status').classList.remove('status-error');
         $('status').textContent = this.statusText(view, prompt);
         const hint = !prompt && this.hint?.key === this.hintKey(view) ? this.hint.command : null;
         if (!hint) this.hint = null;
         else $('status').textContent = `おすすめ：${this.hintText(view, hint)}`;
+        $('hint').hidden = Boolean(view.spectator);
+        $('end-turn').hidden = Boolean(view.spectator);
         $('hint').disabled = !this.controller.hint || view.phase !== 'main' || view.current !== view.viewerId || Boolean(prompt);
         // 同じカードは1枚に重ねて、枚数を出す（手札が多くても横に流れすぎないように）。タップすると、そのうちの1枚を使う
         const groups = new Map();
@@ -422,7 +424,7 @@ export default class GameScreen {
         log.scrollTop = log.scrollHeight;
         // 読み上げ：増えた記録（相手の手も含む）・自分の番・状態の欄の案内
         followLog(view.log);
-        follow('turn', view.phase === 'main' && view.current === view.viewerId ? 'あなたの番です' : '', view.turn);
+        follow('turn', view.phase === 'main' && !view.spectator && view.current === view.viewerId ? 'あなたの番です' : '', view.turn);
         follow('status', $('status').textContent);
 
         // 選択のダイアログ（場のポケモンを選ぶときは盤面を光らせ、ダイアログは出さない）
@@ -478,12 +480,13 @@ export default class GameScreen {
         if (view.phase === 'end' && !this.resultShown) {
             this.resultShown = true;
             const won = view.winner === view.viewerId;
+            const winnerName = view.spectator && view.winner !== 'draw' ? escapeHtml(view.players[view.winner].name) : '';
             this.handlers.onEnd?.(view);
-            if (view.winner !== 'draw') playEffect(won ? 'win' : 'lose');
+            if (view.winner !== 'draw') playEffect(won || view.spectator ? 'win' : 'lose');
             showResult($('result'), {
-                title: view.winner === 'draw' ? '引き分け' : won ? '勝ち' : '負け',
+                title: view.winner === 'draw' ? '引き分け' : view.spectator ? `${winnerName}の勝ち` : won ? '勝ち' : '負け',
                 // 取ったサイドの数とターン数を添える（例「サイド 6-2 ・ 16ターン」）
-                message: this.endMessage(view, won) + (view.turn > 0
+                message: (view.spectator ? '' : this.endMessage(view, won)) + (view.turn > 0
                     ? `<br><span class="result-score">サイド ${6 - view.players[view.viewerId].prizeCount}-${6 - view.players[1 - view.viewerId].prizeCount} ・ ${view.turn}ターン</span>`
                     : ''), // 準備の途中で決着したときは、サイドがまだないので出さない
                 note: this.handlers.resultNote?.(view) ?? '',
@@ -511,6 +514,12 @@ export default class GameScreen {
 
     statusText(view, prompt) {
         if (view.phase === 'end') return '';
+        // 観戦：下側が1人目。今の番の人と、直前の出来事を出す
+        if (view.spectator) {
+            if (view.phase === 'deck') return '観戦中。デッキを選んでいます';
+            const last = [...view.log].reverse().find(text => !text.startsWith('—'));
+            return `観戦中（下が${view.players[0].name}）${last ? `。${last}` : ''}`;
+        }
         if (view.phase === 'deck') return view.decksSubmitted[view.viewerId] ? `${view.players[1 - view.viewerId].name}がデッキを選んでいます` : '';
         if (prompt?.type === 'pokemon') return prompt.title;
         if (this.mode?.kind === 'retreat') return 'にげる先のポケモンを選ぶ';

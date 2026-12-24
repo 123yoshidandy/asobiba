@@ -136,3 +136,22 @@ describe('操作の種類の確かめ', () => {
         }
     });
 });
+
+describe('観戦', () => {
+    it('観戦者には手札と山札の中身が入らないビューが届き、操作は断られる', async () => {
+        const server = createTestServer(game);
+        const clients = await server.createRoom(['あき', 'はる']);
+        await clients[0].send('start');
+        await command(clients[0], { type: 'deck', cards: DECK_A });
+        await command(clients[1], { type: 'deck', cards: DECK_B });
+        const watcher = server.connect();
+        await watcher.send('join', { roomCode: clients[0].last('joined').roomCode, name: '見る人', spectate: true });
+        const view = viewOf(watcher);
+        expect(view.viewerId).toBeNull();
+        expect(view.legal).toBeNull();
+        expect(view.players.every(p => p.hand === null && p.deck === undefined)).toBe(true);
+        expect(view.prompt?.cards).toBeUndefined();
+        await watcher.send('command', { command: { type: 'endTurn' } });
+        expect(watcher.last('error').code).toBe('spectator');
+    });
+});
