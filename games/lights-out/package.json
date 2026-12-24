@@ -23,7 +23,11 @@
       1
     ],
     "minutes": 3,
-    "weight": 1
+    "weight": 1,
+    "variants": [
+      "3段階の明るさ",
+      "六角の盤"
+    ]
   },
   "dependencies": {
     "netplay-kit": "*",
