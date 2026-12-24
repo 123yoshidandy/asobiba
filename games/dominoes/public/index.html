@@ -40,6 +40,9 @@
                 <div class="row"><span class="row-label">CPU</span>
                     <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
                 </div>
+                <div class="row"><span class="row-label">四方に</span>
+                    <div class="segment" id="spinner" role="radiogroup" aria-label="四方に伸ばす"></div>
+                </div>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -109,7 +112,7 @@
             <div data-pic="ng"></div>
             <p>どちらの端にも出せる牌は、置く側を選びます。</p>
             <div data-pic="both"></div>
-            <p>ダブルから枝分かれする決まり（スピナー）はありません。</p>
+            <p>始める前に「四方に」を<strong>あり</strong>にすると、最初に出たダブルが<strong>軸</strong>になります。軸の左右の両方に牌がついたら、軸の上と下にも列を伸ばせます。上下の列は、本線の上と下の段に、軸から外へ向かって左から並びます。</p>
             <h3 data-tab="パス">出せないとき</h3>
             <p>出せる牌が1枚もなければ、パスになります（自動で進みます）。出せる牌があるときは、パスできません。山札はないので、引くこともありません。</p>
             <div data-pic="pass"></div>

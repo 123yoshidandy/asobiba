@@ -15,6 +15,10 @@
  * - 手札がなくなった人がいたら、その人の勝ちで終わり
  * - 全員が続けてパスして、だれも出せなくなったら「詰まり」で終わり。手札の目の合計（残りの点）が少ない人の勝ち
  *
+ * 「四方に伸ばす」（options.spinner）
+ * - 最初に出たダブルが軸（スピナー）になる。軸の左右の両方に牌がつながったら、軸の上と下にも列を伸ばせる
+ * - 端は最大4つ（L・R・U・D）。上下の列は arms に、軸から外へ向かう順で持つ（a：軸の側の目、b：外側の目）
+ *
  * 順位：手札を出し切った人が1位。それ以外は、残りの点が少ない順（同点は同じ順位）
  * 同点で1位が並んだら、その人たちみんなが勝ち（全員が同点なら引き分け）
  */
@@ -27,7 +31,9 @@ export const HAND_SIZE = 7;
 export const MAX_PIP = 6;
 const MAX_LOGS = 200;
 const MAX_EVENTS = 30;
-// 操作の種類ごとに、記録する項目（side：L＝列の左端、R＝右端）
+export const SIDES = ['L', 'R', 'U', 'D'];
+export const SIDE_NAMES = { L: '左', R: '右', U: '上', D: '下' };
+// 操作の種類ごとに、記録する項目（side：L＝列の左端、R＝右端、U・D＝軸の上下の端）
 export const COMMAND_FIELDS = { play: ['tile', 'side'] };
 
 export const TILES = Array.from({ length: MAX_PIP + 1 }, (_, a) => Array.from({ length: MAX_PIP + 1 - a }, (_, i) => `${a}${a + i}`)).flat();
@@ -46,11 +52,35 @@ export function endsOf(table) {
     return table.length === 0 ? null : [table[0].a, table[table.length - 1].b];
 }
 
+// 上下に伸ばせるか（軸があり、その左右の両方に牌がある）
+export function armsOpen(table, spinner) {
+    if (!spinner) return false;
+    const i = table.findIndex(entry => entry.tile === spinner);
+    return i > 0 && i < table.length - 1;
+}
+
+// 今出せる端 [{ side, pip }]。branch：{ spinner, arms }（四方に伸ばすとき。なければ左右だけ）
+export function openEnds(table, branch = null) {
+    const ends = endsOf(table);
+    if (!ends) return [];
+    const list = [{ side: 'L', pip: ends[0] }, { side: 'R', pip: ends[1] }];
+    if (branch && armsOpen(table, branch.spinner)) {
+        for (const side of ['U', 'D']) list.push({ side, pip: branch.arms[side].at(-1)?.b ?? Number(branch.spinner[0]) });
+    }
+    return list;
+}
+
 // 牌 tile を列の side 側につなげたときの、列の中の向き（a：左側の目、b：右側の目）。つながらなければ null
-export function orient(table, tile, side) {
+export function orient(table, tile, side, branch = null) {
     const [x, y] = pipsOf(tile);
     const ends = endsOf(table);
     if (!ends) return { tile, a: x, b: y };
+    if (side === 'U' || side === 'D') {
+        const end = openEnds(table, branch).find(e => e.side === side);
+        if (!end) return null;
+        if (x === end.pip) return { tile, a: x, b: y };
+        return y === end.pip ? { tile, a: y, b: x } : null;
+    }
     if (side === 'R') {
         if (x === ends[1]) return { tile, a: x, b: y };
         if (y === ends[1]) return { tile, a: y, b: x };
@@ -62,14 +92,14 @@ export function orient(table, tile, side) {
 }
 
 // 手札から、今できること：[{ tile, side }]。first：まだ何もない列に最初に出す牌（決まっていなければ手札のどれでも）
-export function legalMoves(hand, table, first = null) {
+export function legalMoves(hand, table, first = null, branch = null) {
     if (table.length === 0) {
         return (first ? hand.filter(tile => tile === first) : hand).map(tile => ({ tile, side: 'R' }));
     }
     const moves = [];
     for (const tile of new Set(hand)) {
-        for (const side of ['L', 'R']) {
-            if (orient(table, tile, side)) moves.push({ tile, side });
+        for (const side of branch ? SIDES : ['L', 'R']) {
+            if (orient(table, tile, side, branch)) moves.push({ tile, side });
         }
     }
     return moves;
@@ -86,11 +116,12 @@ export function openingTile(hand) {
 }
 
 export default class Game {
-    // players: [{ name, isCPU }]、options: { seed, level }
+    // players: [{ name, isCPU }]、options: { seed, level, spinner }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed };
+        if (options.spinner) this.options.spinner = true; // ないもの（古い保存）は、列は1本
         if (options.level !== undefined) this.options.level = String(options.level); // CPU の強さ（オンライン対戦で、部屋の設定を残す）
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
@@ -99,6 +130,8 @@ export default class Game {
         }));
         this.phase = 'play';         // play：遊んでいる / end：終わり
         this.table = [];             // 場の列：[{ tile, a, b }]（a：左側の目、b：右側の目）
+        this.arms = { U: [], D: [] }; // 軸の上下の列（軸から外へ向かう順）
+        this.spinner = null;         // 軸にした牌（最初に出たダブル）
         this.opener = null;          // 最初に出す牌
         this.turn = null;
         this.passStreak = 0;         // 続けてパスした人の数
@@ -126,7 +159,12 @@ export default class Game {
     // seat の人が今できること（手番でなければ何もない）
     legalFor(seat) {
         if (this.phase !== 'play' || seat !== this.turn) return { moves: [] };
-        return { moves: legalMoves(this.players[seat].hand, this.table, this.opener) };
+        return { moves: legalMoves(this.players[seat].hand, this.table, this.opener, this.branch()) };
+    }
+
+    // 四方に伸ばすときの、軸と上下の列（1本の列なら null）
+    branch() {
+        return this.options.spinner ? { spinner: this.spinner, arms: this.arms } : null;
     }
 
     // playerId のプレイヤーの操作を受け付ける。受け付けたら true、できなければ lastError に理由を入れて false
@@ -148,20 +186,22 @@ export default class Game {
     play(seat, { tile, side }) {
         const player = this.players[seat];
         if (!isTile(tile) || !player.hand.includes(tile)) return this.fail('持っていない牌です');
-        if (side !== 'L' && side !== 'R') return this.fail('置く側を選んでください');
+        if (!(this.options.spinner ? SIDES : ['L', 'R']).includes(side)) return this.fail('置く側を選んでください');
         if (this.table.length === 0) {
             if (tile !== this.opener) return this.fail(`最初は ${tileText(this.opener)} を出します`); // 最初の1枚は、どちら側でもよい
         } else if (!this.legalFor(seat).moves.some(m => m.tile === tile && m.side === side)) {
             return this.fail('列の端の目とつながっていません');
         }
         const first = this.table.length === 0;
-        const entry = orient(this.table, tile, side);
+        const entry = orient(this.table, tile, side, this.branch());
         player.hand.splice(player.hand.indexOf(tile), 1);
-        if (side === 'L' && !first) this.table.unshift(entry);
+        if (!first && (side === 'U' || side === 'D')) this.arms[side].push(entry);
+        else if (side === 'L' && !first) this.table.unshift(entry);
         else this.table.push(entry);
+        if (this.options.spinner && !this.spinner && isDouble(tile)) this.spinner = tile;
         this.passStreak = 0;
         this.emit({ type: 'play', seat, tile, side, a: entry.a, b: entry.b, first });
-        this.log(first ? `${player.name}：${tileText(tile)} から始める` : `${player.name}：${tileText(tile)} を${side === 'L' ? '左' : '右'}に`);
+        this.log(first ? `${player.name}：${tileText(tile)} から始める` : `${player.name}：${tileText(tile)} を${SIDE_NAMES[side]}に`);
         if (player.hand.length === 0) this.endGame('out', seat);
         else this.advance(seat);
         return true;
@@ -193,8 +233,8 @@ export default class Game {
         for (let guard = 0; guard <= this.players.length; guard++) {
             this.turn = seat;
             const player = this.players[seat];
-            if (legalMoves(player.hand, this.table, this.opener).length > 0) return;
-            const ends = endsOf(this.table);
+            if (legalMoves(player.hand, this.table, this.opener, this.branch()).length > 0) return;
+            const ends = openEnds(this.table, this.branch()).map(e => e.pip);
             ends.forEach(pip => { if (!player.missing.includes(pip)) player.missing.push(pip); });
             player.missing.sort((x, y) => x - y);
             this.passStreak++;
@@ -239,6 +279,7 @@ export default class Game {
             turn: this.turn,
             table: this.table.map(entry => ({ ...entry })),
             ends: endsOf(this.table),
+            ...(this.options.spinner && { spinner: this.spinner, arms: { U: this.arms.U.map(e => ({ ...e })), D: this.arms.D.map(e => ({ ...e })) } }),
             passStreak: this.passStreak,
             reason: this.reason,
             players: this.players.map(p => ({
