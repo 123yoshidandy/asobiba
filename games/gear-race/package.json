@@ -1,0 +1,37 @@
+{
+  "name": "gear-race",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "ギアの競走",
+    "aliases": [
+      "ぎあのきょうそう",
+      "レースゲーム",
+      "車のレース"
+    ],
+    "genres": [
+      "ボードゲーム"
+    ],
+    "minutes": [
+      5,
+      15
+    ],
+    "weight": 2
+  },
+  "standards": {
+    "skip": {
+      "undo": "全員が同時に決め、動いたあとに札を引くので、戻すと結果を知って選び直せてしまう"
+    }
+  }
+}
