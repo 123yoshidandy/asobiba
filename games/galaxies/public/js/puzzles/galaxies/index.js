@@ -27,6 +27,8 @@ function answerOf(puzzle) {
 const validPuzzle = (puzzle) => Boolean(puzzle) && Array.isArray(puzzle.dots) && puzzle.dots.length <= MAX_DOT_COUNT && puzzle.dots.every(dot => isDot(puzzle, dot));
 const validState = (puzzle, state) => Boolean(state) && isEdgeList(puzzle, state.edges) && new Set(state.edges).size === state.edges.length;
 const sortNumbers = (list) => list.slice().sort((a, b) => a - b);
+// ヒントで示す辺（画面では橙の点線）。wrong は、引いてあるがちがっている線
+const edgeMarks = (edges, wrong = false) => edges.map(i => ({ k: 'edge', i, ...(wrong && { wrong }) }));
 
 // dom（マスごとの入りうる星）で、となりと同じ星になれないのにまだ線のない辺
 function forcedEdges(puzzle, dom, drawn) {
@@ -69,24 +71,24 @@ function deduceLines(puzzle, drawnEdges, answer) {
         return { edges: part.edges, cells: [...new Set([...part.cells, ...extra])], message: message(part) };
     };
     // 白丸に接するマスどうし
-    let hit = found(() => 'となり合うマスが、別々の星に接しています。領域が分かれるので、間に線を引きます');
+    let hit = found(() => 'となり合うマスが、別々の星に接しています。領域が分かれるので、橙の点線に線を引きます');
     if (hit) return hit;
     solver.narrow(dom, 1);
     hit = found(part => (part.star
-        ? '領域は星を中心に点対称です。回した先が盤の外や別の星になるマスは入れないので、光るマスの境目に線を引けます'
-        : '点対称を考えると、この2マスは同じ星に入れません。間に線を引きます'));
+        ? '領域は星を中心に点対称です。回した先が盤の外や別の星になるマスは入れないので、橙の点線が境目になります'
+        : '点対称を考えると、点線の両側のマスは同じ星に入れません。橙の点線に線を引きます'));
     if (hit) return hit;
     solver.narrow(dom, 2);
     const reach = part => (part.star
-        ? '点対称のまま星までつながれるかを考えると、光るマスはこの星に決まります。境目に線を引きます'
-        : '点対称のまま星までつながれるかを考えると、この2マスは別の星です。間に線を引きます');
+        ? '点対称のまま星までつながれるかを考えると、光るマスはこの星に決まります。橙の点線が境目です'
+        : '点対称のまま星までつながれるかを考えると、点線の両側のマスは別の星です。橙の点線に線を引きます');
     hit = found(reach);
     if (hit) return hit;
     // 仮に決めると行き詰まる星を消していく。線が引けるようになったら、最後の仮定を理由にする
     for (let tried; (tried = solver.trial(dom));) {
         solver.narrow(dom, 2);
         const { cell, reason } = tried;
-        hit = found(() => `点線のマスを点線の星の領域に入れると、${reason}。入らないので、この線が決まります`);
+        hit = found(() => `点線で囲んだマスを、点線で囲んだ星の領域に入れると、${reason}。入らないので、橙の点線の線が決まります`);
         if (hit) return { ...hit, basis: [cell, ...dotCells(puzzle, puzzle.dots[tried.dot])] };
     }
     return null;
@@ -163,12 +165,12 @@ const galaxies = {
         if (!answer.owners) return null;
         const wrong = state.edges.find(edge => !answer.edges.has(edge));
         if (wrong !== undefined) {
-            return { input: { edges: [wrong], value: 0 }, cells: edgeCells(puzzle, wrong), message: 'この線はちがいます。消します' };
+            return { input: { edges: [wrong], value: 0 }, cells: [...edgeCells(puzzle, wrong), ...edgeMarks([wrong], true)], message: '橙の点線の線はちがいます。消します' };
         }
         const found = deduceLines(puzzle, state.edges);
         if (found) {
             // 仮定の理由は、仮に決めたマスと星（{ k: 'basis', i: マス }）も示す
-            const cells = [...found.cells, ...(found.basis ?? []).map(i => ({ k: 'basis', i }))];
+            const cells = [...found.cells, ...(found.basis ?? []).map(i => ({ k: 'basis', i })), ...edgeMarks(found.edges)];
             return { input: { edges: found.edges, value: 1 }, cells, message: found.message };
         }
         // 理屈で決まらないときは、答えの領域を1つ示す
@@ -178,7 +180,7 @@ const galaxies = {
         const d = answer.owners[edgeCells(puzzle, missing[0])[0]];
         const cells = answer.owners.flatMap((owner, cell) => (owner === d ? [cell] : []));
         const edges = missing.filter(edge => edgeCells(puzzle, edge).some(cell => answer.owners[cell] === d));
-        return { input: { edges: sortNumbers(edges), value: 1 }, cells, message: '理屈では決めにくいので、光る星の領域の答えを示します' };
+        return { input: { edges: sortNumbers(edges), value: 1 }, cells: [...cells, ...edgeMarks(edges)], message: '理屈では決めにくいので、光る星の領域の答えを示します（橙の点線に線を引きます）' };
     },
 
     // 試験用：でたらめな1手（1〜3本の線を引くか、消す）

@@ -2,7 +2,8 @@
  * ギャラクシーの画面
  * マスの間の線に沿って、点から点へなぞると、通った辺に線を引く（最初の辺にすでに線があれば、なぞった辺の線を消す）
  * 線を押すと、その線を引く・消す。指を離したときに1つの入力として送る
- * 白丸は、マスの中心・辺の真ん中・角の点に描く。ヒントの光らせるもの（highlight）はマスの番号と、仮定の { k: 'basis', i: マス }
+ * 白丸は、マスの中心・辺の真ん中・角の点に描く。ヒントの光らせるもの（highlight）はマスの番号と、仮定の { k: 'basis', i: マス }、
+ * 引く辺の { k: 'edge', i: 辺 }（ちがっている線は wrong: true）。辺は橙の点線で示す
  */
 
 import { injectStyle, svg, observeSize, cellsBetween } from '../common/dom.js';
@@ -25,6 +26,7 @@ const CSS = `
 .galaxies .edge { stroke: var(--ink); stroke-linecap: round; }
 .galaxies .edge.preview { stroke: var(--accent); }
 .galaxies .edge.erasing { stroke: var(--error); stroke-dasharray: .12 .16; }
+.galaxies .edge.hint { stroke: var(--hint); stroke-dasharray: .16 .12; stroke-linecap: butt; pointer-events: none; }
 .galaxies .edge.enter { animation: galaxies-edge-in calc(.18s * var(--motion-scale, 1)) ease-out; }
 @keyframes galaxies-edge-in { from { opacity: 0; } }
 .galaxies .star { fill: #fff; stroke: var(--ink); stroke-width: .06; pointer-events: none; }
@@ -103,6 +105,12 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             const [x1, y1, x2, y2] = edgeEnds(puzzle, edge);
             const extra = erasing.has(edge) ? ' erasing' : preview.has(edge) ? ' preview' : prevEdges && !prevEdges.has(edge) ? ' enter' : '';
             lines.push(svg('line', { class: `edge${extra}`, x1, y1, x2, y2, 'stroke-width': 0.11 }));
+        }
+        // ヒントの辺。引く辺は、まだ引いていない分だけ。ちがっている線は、残っている間、上に重ねる
+        for (const mark of decoration.highlight ?? []) {
+            if (mark?.k !== 'edge' || state.edges.includes(mark.i) !== Boolean(mark.wrong)) continue;
+            const [x1, y1, x2, y2] = edgeEnds(puzzle, mark.i);
+            lines.push(svg('line', { class: 'edge hint', x1, y1, x2, y2, 'stroke-width': 0.13 }));
         }
         edgeLayer.replaceChildren(...lines);
         prevEdges = new Set(state.edges);
