@@ -5,7 +5,7 @@
  * ステージは、難しさごとに10面（stages.js）
  */
 
-import { generate, countSolutions, geometry, filledGrid, cageIndex, cageStates, nextDeduction, combosText, SPECS } from './logic.js';
+import { generate, countSolutions, geometry, filledGrid, cageIndex, cageStates, nextDeduction, combosText, variantSeed, variantOfSeed } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
 import STAGES from './stages.js';
@@ -49,21 +49,26 @@ const validState = (puzzle, state) => {
 };
 
 const cellName = (puzzle, cell) => `上から${Math.floor(cell / puzzle.size) + 1}行目・左から${(cell % puzzle.size) + 1}列目`;
-const sizeLabel = (difficulty) => `${SPECS[difficulty].size}×${SPECS[difficulty].size}`;
-
 const killerSudoku = {
     id: 'killer-sudoku',
     name: 'キラーナンプレ',
     rules: [
         'マスに 1 から盤の大きさまでの数字を入れます（6×6 なら 1〜6、9×9 なら 1〜9）。ふつうのナンプレと同じで、どの行（よこ）・列（たて）・太い線で囲んだ枠にも、同じ数字が1つずつ入ります。',
         '盤は、点線で囲んだ「ケージ」に分かれています（2〜5マス）。ケージの角の小さな数字は、そのケージの中の数字の合計です。同じケージの中で、同じ数字は使えません。',
-        '最初から入っている数字は、変えられません（むずかしいでは、数字はありません）。答えが1つだけになるように作ってあります。当てずっぽうはいりません。'
+        '最初から入っている数字は、変えられません（むずかしいでは、数字はありません）。答えが1つだけになるように作ってあります。当てずっぽうはいりません。',
+        '大きさは「大きさ」で選べます。「ふつう」は、やさしいが 6×6、ふつう・むずかしいが 9×9 です。「6×6」は、どの難しさも 6×6 の短い盤です（難しいほど、最初の数字が少なくなります）。'
     ],
     controls: 'マスを押して選び、下の数字のボタンで入れます。「メモ」にすると、候補の数字を小さく書いておけます。「消す」で選んだマスを消します。マスを選ぶと、そのケージの合計と、あといくつ足りないかが盤の下に出ます。',
     controlsShort: 'マスを選び、下の数字で入れる',
-    difficulties: { easy: `${sizeLabel('easy')}（入門）`, normal: `${sizeLabel('normal')}（数字が少しある）`, hard: `${sizeLabel('hard')}（数字なし）` },
+    difficulties: { easy: '数字が多い入門', normal: '数字が少しある', hard: '数字がいちばん少ない' },
     // CPU が1手（ヒント1つ分：数字1つ）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 2.0,
+    variants: {
+        label: '大きさ',
+        options: [{ id: 'standard', label: 'ふつう' }, { id: 'six', label: '6×6' }],
+        seed: variantSeed,
+        of: variantOfSeed
+    },
     // 遊び方の図（examples.js）
     examples,
 
