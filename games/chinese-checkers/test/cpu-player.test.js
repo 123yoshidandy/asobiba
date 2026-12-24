@@ -134,6 +134,13 @@ describe('CPU どうしの試合', () => {
         expect(b.winsA).toBeGreaterThanOrEqual(9);
     }, 120000);
 
+    it('やさしいどうしも、どの人数でも終わる（長引くと前進の手が増える）', () => {
+        [2, 3, 4, 6].forEach(n => {
+            const { game } = playMatch({ levels: Array(n).fill('easy'), seed: n });
+            expect(game.isOver(), `${n}人`).toBe(true);
+        });
+    }, 120000);
+
     it('設定：つよいだけが先読みをする。3つの強さの設定の名前が揃っている', () => {
         expect(Object.keys(LEVELS)).toEqual(CPU_LEVELS);
         expect(LEVELS.strong.depth).toBeGreaterThan(1);
