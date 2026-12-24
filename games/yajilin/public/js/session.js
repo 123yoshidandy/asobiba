@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.9.1 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.9.2 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * 1人用の遊び（フリープレイ・今日のパズル・タイムアタック）のロジック。DOM に触れない
  *
@@ -23,11 +23,28 @@ export const HINT_PENALTY_MS = 15000;
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+// タップのたびに 0→1→2→0 と切り替わる種類（marks・cells・bridges の値）。2回押して入れる手は、1回目の値を途中とみなす
+export const TAP_CYCLE_TYPES = new Set(['bimaru', 'creek', 'hashi', 'heyawake', 'hitori', 'kakurasu', 'kurodoko', 'lightup', 'norinori', 'slant', 'star-battle', 'tapa', 'tents', 'yajilin', 'yin-yang']);
+
+const startsWith = (long, short) => short.length <= long.length && short.every((v, i) => v === long[i]);
+
+// 線1本（マスの番号の並び）の進み。どちらの端から引いてもよいので、目標の先頭部分（逆向きも）までは途中
+function lineProgress(a, b, c) {
+    if (same(a, b)) return 'done';
+    const part = startsWith(b, c) || startsWith([...b].reverse(), c);
+    if (part && c.length === b.length) return 'done';
+    if (part || same(c, a)) return 'open';
+    // 示した線が、ほかの線を切るとき：なぞっている途中は、切られる線が少しずつ短くなる
+    return startsWith(a, b) && startsWith(a, c) && c.length >= b.length ? 'open' : 'broken';
+}
+
 // ヒントで示した手が、どこまで盤に入ったか。'done' 入りきった・'open' まだ残っている・'broken' 示した手と食い違う手が入った
 //   before はヒントを出した盤面、target は before に示した手を当てた盤面、state は今の盤面
 //   示した手が変える所だけを見る（ほかのマスに手を入れても 'open' のまま）。並びの長さが変わる所は、まとめて1つの値として比べる
 //   sets は、状態の中で「置いた物の一覧」（順番や位置に意味がない並び。辺の番号・長方形）の名前（setKeys）。長さが同じでも、中身の有り無しで比べる
-export function hintProgress(before, target, state, sets = []) {
+//   paths（線の並び）は、線ごとに先頭から引いた分を途中とみなす（lineProgress）
+//   previous は今の手を入れる前の盤面で、TAP_CYCLE_TYPES の種類だけ渡す。今の手で切り替わったマスが、2回押しの1回目なら途中とみなす
+export function hintProgress(before, target, state, sets = [], previous = undefined) {
     if (same(before, target)) return 'broken'; // 盤面を変えない手は、次の操作で消す
     // 一覧：示した手で増える物がすべてあり、減る物がすべてなければ入りきり。増える長方形に重なる別の長方形を置いたら食い違い
     const asSet = (a, b, c) => {
@@ -39,7 +56,7 @@ export function hintProgress(before, target, state, sets = []) {
         const overlaps = (x, y) => Array.isArray(x) && x.length === 4 && x[0] <= y[2] && y[0] <= x[2] && x[1] <= y[3] && y[1] <= x[3];
         return added.some(item => others.some(other => overlaps(other, item))) ? 'broken' : 'open';
     };
-    const walk = (a, b, c) => {
+    const walk = (a, b, c, p) => {
         if (same(a, b)) return 'done';
         const parts = [a, b, c];
         const lists = parts.every(Array.isArray) && a.length === b.length && a.length === c.length;
@@ -47,16 +64,23 @@ export function hintProgress(before, target, state, sets = []) {
         if (lists || (keys && same(keys, Object.keys(b)) && same(keys, Object.keys(c)))) {
             let result = 'done';
             for (const key of keys ?? a.keys()) {
-                const part = sets.includes(key) ? asSet(a[key], b[key], c[key]) : walk(a[key], b[key], c[key]);
+                let part;
+                if (sets.includes(key)) part = asSet(a[key], b[key], c[key]);
+                else if (key === 'paths' && [a, b, c].every(board => board[key].every(Array.isArray))) {
+                    const lines = a[key].map((line, i) => lineProgress(line, b[key][i], c[key][i]));
+                    part = lines.includes('broken') ? 'broken' : lines.includes('open') ? 'open' : 'done';
+                } else part = walk(a[key], b[key], c[key], p?.[key]);
                 if (part === 'broken') return 'broken';
                 if (part === 'open') result = 'open';
             }
             return result;
         }
         if (same(c, b)) return 'done';
-        return same(c, a) ? 'open' : 'broken';
+        if (same(c, a)) return 'open';
+        const passing = p !== undefined && p !== c && [a, b, c].every(v => v === 0 || v === 1 || v === 2) && b === (a + 2) % 3 && c === (a + 1) % 3;
+        return passing ? 'open' : 'broken';
     };
-    return walk(before, target, state);
+    return walk(before, target, state, previous);
 }
 
 // はじめの状態で空の並びになっている名前が、置いた物の一覧。moves は順番のある手の記録なので入れない

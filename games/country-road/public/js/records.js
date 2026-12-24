@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.9.1 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.9.2 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * 種類が出す「追加の記録欄」（手数・押した数など）の最少の記録。DOM に触れない
  * 種類の records（registry.js の先頭のコメント）がなければ、何もしない
@@ -79,5 +79,5 @@ export function recordSolved(records, puzzle, state, { loadJson, saveJson }) {
 export function metricNote(info, i) {
     if (!info) return '';
     if (info.first) return '初めての記録';
-    return info.improved[i] ? '最少を更新' : `最少 ${info.best[i]}`;
+    return info.improved[i] ? '自己ベストを更新' : `自己ベスト ${info.best[i]}`;
 }

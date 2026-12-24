@@ -69,6 +69,8 @@ export function scheduleCpu(game, seat, random, from) {
 // 型・キー・（空でない）配列の長さが合い、葉が「有限の数・真偽値・null・短い安全な文字列」だけのものを、この問題の状態として受ける。
 // 観戦する端末は、受け取った状態を描くので、HTML に使える文字（< > & " '）を含む値や、形の違う値は配らない
 const SAFE_TEXT = /^[\w.,:;#+\- ]{0,64}$/;
+// 盤面そのものが文字列の種類（倉庫番の手順など）は、長くなるので別の上限にする。サーバーが受け取る1通の上限（8192字）に収まる長さ
+const SAFE_STATE_TEXT = /^[\w.,:;#+\- ]{0,2000}$/;
 const SAFE_KEY = /^[\w-]{1,32}$/;
 const MAX_DEPTH = 8;
 const isPlain = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -88,7 +90,7 @@ export function stateFits(initial, state, depth = 0) {
     if (initial === null || initial === undefined) return anySafe(state, depth);
     if (typeof initial === 'number') return typeof state === 'number' && Number.isFinite(state);
     if (typeof initial === 'boolean') return typeof state === 'boolean';
-    if (typeof initial === 'string') return typeof state === 'string' && SAFE_TEXT.test(state);
+    if (typeof initial === 'string') return typeof state === 'string' && SAFE_STATE_TEXT.test(state);
     if (Array.isArray(initial)) {
         if (!Array.isArray(state)) return false;
         if (initial.length > 0 && state.length !== initial.length) return false;

@@ -9,10 +9,22 @@ import { jstDateKey } from './daily.js';
 
 export const SET_SIZES = [3, 5];
 
+const SAME_TRIES = 40; // 同じ問題を避けて選び直す回数の上限
+
 // [{ type, difficulty, seed }]
-export function planSet({ seed, difficulty = 'normal', count = 1 }) {
+// 決まった面から選ぶ種類（problemKey がある種類）は、組の中と、直前に遊んだ組（avoid）と同じ問題を避けて選び直す
+export function planSet({ seed, difficulty = 'normal', count = 1, avoid = [] }) {
     const random = createRandom(seed);
-    return Array.from({ length: count }, () => ({ type: PUZZLE_TYPE.id, difficulty, seed: Math.floor(random() * 2 ** 31) }));
+    const next = () => ({ type: PUZZLE_TYPE.id, difficulty, seed: Math.floor(random() * 2 ** 31) });
+    if (!PUZZLE_TYPE.problemKey) return Array.from({ length: count }, next);
+    const keyOf = (item) => `${item.difficulty}:${PUZZLE_TYPE.problemKey(item.seed, item.difficulty)}`;
+    const used = new Set(avoid.filter(item => item?.type === PUZZLE_TYPE.id).map(keyOf));
+    return Array.from({ length: count }, () => {
+        let item = next();
+        for (let i = 0; i < SAME_TRIES && used.has(keyOf(item)); i++) item = next();
+        used.add(keyOf(item));
+        return item;
+    });
 }
 
 // 問題を作る（{ type, difficulty, puzzle }。シードは残さない）

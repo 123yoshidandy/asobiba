@@ -11,11 +11,13 @@ vi.mock('../../../games/nonogram/public/js/game.js', () => {
         controls: '押す',
         difficulties: { easy: 'a', normal: 'b', hard: 'c' },
         cpuSecondsPerStep: 1,
-        generate: (seed) => ({ seed }),
+        // シード 9 は、種目を包んだ種類の問題（中身は2回押しで入れるライトアップ）
+        generate: (seed) => (seed === 9 ? { seed, event: 'lightup' } : { seed }),
         initialState: () => ({ v: 0 }),
         applyInput: (puzzle, state, input) => ({ v: input.value }),
-        check: (puzzle, state) => ({ solved: state.v === 1, errors: [] }),
-        hint: () => null,
+        check: (puzzle, state) => ({ solved: state.v === (puzzle?.event ? 2 : 1), errors: [] }),
+        hint: (puzzle) => ({ input: { value: puzzle?.event ? 2 : 1 }, cells: [0], message: 'こう' }),
+        records: { storageKey: 'best', key: () => 'k', metrics: [{ id: 'steps', label: '手数' }], measure: () => [3] },
         render: () => ({ update() {}, destroy() {} })
     };
     return { STORAGE_PREFIX: 't.', default: { id: 'nonogram', title: 'テスト', type, bgm: 'x' } };
@@ -55,7 +57,7 @@ function fakeElement() {
         querySelector: () => fakeElement(),
         querySelectorAll: () => [],
         addEventListener: (type, fn) => { listeners[type] = fn; },
-        click: () => listeners.click?.(),
+        click: (event) => listeners.click?.(event),
         showModal() { this.open = true; },
         close() { this.open = false; }
     };
@@ -185,9 +187,55 @@ describe('切れている間のオンライン', () => {
         const sent = [];
         const player = (solvedAt) => ({ name: 'p', isCPU: false, left: false, solvedAt: [solvedAt], wrong: 0, hints: 0, penaltyMs: 0 });
         const view = { phase: 'playing', startAt: Date.now() - 1000, seat: 0, puzzles: [{ type: 'fake', difficulty: 'easy', puzzle: {} }], players: [player(null), player(500)] };
-        spies.lobby.onStart({ net, lobby: { matchId: 1 }, getView: () => view, send: (command) => { sent.push(command.type); return true; } });
-        return { app, net, sent };
+        const controller = { net, lobby: { matchId: 1 }, getView: () => view, send: (command) => { sent.push(command.type); return true; } };
+        spies.lobby.onStart(controller);
+        return { app, net, sent, view, controller };
     }
+
+    it('読み直しても、待ったで戻れる', async () => {
+        const { app, controller } = await start();
+        vi.advanceTimersByTime(250);
+        app.onInput({ value: 2 });
+        app.onInput({ value: 3 });
+        vi.clearAllTimers(); // 読み直し
+        vi.resetModules();
+        elements = new Map();
+        const again = await load();
+        spies.lobby.onStart(controller);
+        expect(again.current().state.v).toBe(3);
+        $('undo').click();
+        expect(again.current().state.v).toBe(2);
+    });
+
+    it('「待った」のない前の版の保存からも続けられる', async () => {
+        const { app, controller } = await start();
+        vi.advanceTimersByTime(250);
+        app.onInput({ value: 2 });
+        const { history, hinted, ...old } = read('t.race');
+        saved.set('t.race', JSON.stringify(old));
+        vi.clearAllTimers(); // 読み直し
+        vi.resetModules();
+        elements = new Map();
+        const again = await load();
+        spies.lobby.onStart(controller);
+        expect(again.current().state.v).toBe(2);
+        expect(again.play.history[0]).toEqual([]);
+    });
+
+    it('終わったあとは、閉じた結果の窓を開き直せる。次の対戦では「最初から」に戻る', async () => {
+        const { view, controller } = await start();
+        view.phase = 'end';
+        view.ranking = [{ seat: 0, rank: 2, total: null, solved: 0 }, { seat: 1, rank: 1, total: 500, solved: 1 }];
+        spies.lobby.onUpdate();
+        expect($('result-dialog').open).toBe(true);
+        $('result-dialog').close();
+        expect($('reset').textContent).toBe('結果');
+        $('reset').click();
+        expect($('result-dialog').open).toBe(true);
+        const next = { ...view, phase: 'playing', ranking: null, startAt: view.startAt + 60000 };
+        spies.lobby.onStart({ ...controller, lobby: { matchId: 2 }, getView: () => next });
+        expect($('reset').textContent).toBe('最初から');
+    });
 
     it('途中の盤面を送ろうとせず、つながったら送る', async () => {
         const { net, sent } = await start();
@@ -206,5 +254,112 @@ describe('切れている間のオンライン', () => {
         net.open = true;
         vi.advanceTimersByTime(500);
         expect(sent).toEqual(['submit']);
+    });
+});
+
+describe('解きかけがあるときの「新しい問題」', () => {
+    const resume = JSON.stringify({ setup: { mode: 'free', plan: [entry] }, commands: [], t: 0 });
+
+    it('2回押すと始める。指で続けて押した2回目は待たせる', async () => {
+        saved.set('t.save', resume);
+        const app = await load();
+        $('start').click({ detail: 1 });
+        $('start').click({ detail: 1 });
+        expect(app.play).toBeNull();
+        expect(saved.get('t.save')).toBe(resume);
+        $('start').click({ detail: 0 }); // キーボード
+        expect(app.scene).toBe('game');
+    });
+
+    it('解きかけがなければ、1回で始める', async () => {
+        const app = await load();
+        $('start').click({ detail: 1 });
+        expect(app.scene).toBe('game');
+    });
+});
+
+describe('ヒントを使って解いた面', () => {
+    it('手数の最少は覚えない', async () => {
+        const app = await load();
+        app.startLocal({ mode: 'free', plan: [entry] });
+        $('hint').click();
+        app.onInput({ value: 1 });
+        expect(read('t.best')).toBeNull();
+    });
+
+    it('使わなければ覚える', async () => {
+        const app = await load();
+        app.startLocal({ mode: 'free', plan: [entry] });
+        app.onInput({ value: 1 });
+        expect(read('t.best')).toEqual({ k: 3 });
+    });
+});
+
+describe('種目を包んだ種類のヒント', () => {
+    it('種目が2回押しで入れる種類なら、1回目の押しではヒントが残る', async () => {
+        const app = await load();
+        app.startLocal({ mode: 'free', plan: [{ ...entry, seed: 9 }] });
+        $('hint').click();
+        app.onInput({ value: 1 });
+        $('hint').click();
+        expect(app.play.session.hints[0]).toBe(1);
+    });
+});
+
+describe('ヒントのカードの位置', () => {
+    // 盤の上下 30px にカードが出るとして、光るマスの位置ごとに、上（true）か下（false）か
+    async function place(markTop, markBottom) {
+        const app = await load();
+        app.startLocal({ mode: 'free', plan: [entry] });
+        let top = false;
+        const card = app.tip.card;
+        card.classList = { add: () => { top = true; }, remove: () => { top = false; }, toggle: (name, on) => { top = on; } };
+        card.getBoundingClientRect = () => ({ left: 0, right: 100, top: top ? 0 : 70, bottom: top ? 30 : 100 });
+        const mark = { getBoundingClientRect: () => ({ left: 0, right: 10, top: markTop, bottom: markBottom }) };
+        const button = { getBoundingClientRect: () => ({ left: 0, right: 100, top: 80, bottom: 100 }) };
+        $('board').querySelectorAll = (selector) => (selector === '.recommended' ? [mark] : [button]);
+        $('hint').click();
+        return top;
+    }
+
+    it('下の道具に重なるときは、上に出す', async () => {
+        expect(await place(40, 50)).toBe(true);
+    });
+
+    it('上に出すと光るマスが隠れるときは、下に出す', async () => {
+        expect(await place(10, 20)).toBe(false);
+    });
+
+    it('どちらも重なるときは、重なりの少ない方', async () => {
+        expect(await place(25, 95)).toBe(true);
+        expect(await place(5, 75)).toBe(false);
+    });
+});
+
+describe('問題の指定（pickSeed）と、解き直しの記録（retryRecords）', () => {
+    const type = async () => (await import('../../../games/nonogram/public/js/game.js')).default.type;
+
+    it('pickSeed の問題で始める。解きかけがあれば、1回目の押しでは保存を変えない', async () => {
+        const app = await load();
+        (await type()).pickSeed = () => 7;
+        app.startLocal({ mode: 'free', plan: [entry] });
+        app.onInput({ value: 0 });
+        vi.advanceTimersByTime(1000);
+        const before = saved.get('t.save');
+        $('start').click({ detail: 0 });
+        expect(saved.get('t.save')).toBe(before);
+        $('start').click({ detail: 0 });
+        expect(app.play.session.setup.plan[0].seed).toBe(7);
+    });
+
+    it('retryRecords の種類は、解き直しも追加の記録に数える', async () => {
+        const app = await load();
+        app.startLocal({ mode: 'free', plan: [entry], retry: true });
+        app.onInput({ value: 1 });
+        expect(read('t.best')).toBeNull();
+        (await type()).retryRecords = true;
+        app.startLocal({ mode: 'free', plan: [entry], retry: true });
+        app.onInput({ value: 1 });
+        expect(read('t.best')).toEqual({ k: 3 });
     });
 });

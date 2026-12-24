@@ -13,13 +13,13 @@
   },
   "numberlink": {
     "examples.js": "0448e61afd3f276ff79cc9e6f52c74b38a35317533e21175314da482fa30ddf6",
-    "index.js": "8d5e8ac40b2a8deabd4c5d5f529b35a5e0cbc532868fb412f5e7c197ed1dceac",
+    "index.js": "da41d33e7fba67ad14d7620fed518fc2ff8c439b1feab37713eee7d6f6789f26",
     "logic.js": "643229262422daf6ea62ca2aeae17483897adadb73d46be5e6dc1c6f54fdbd3f",
     "render.js": "f82c3fa31b41d07581d3f8c527ea59b2758d8f7423359431b5532384dd3bb2ca"
   },
   "nonogram": {
     "examples.js": "db8f4c1a2f2482d08ab993c96610a6e61430c941f7576934b842bd224cf49d53",
-    "index.js": "8e2ef7de352900d99c02ebe7c775c9e4f49bec8c1234fa2475e982bec90e9f5f",
+    "index.js": "7292772d297086b6ce9ba73056d8df6a8fb43e14aa2619394ef7c2c34f6727e3",
     "logic.js": "8643eeff7ba91586a9489dd29e2912024dedb85e7acd5e7b3e90c71de4aa58c7",
     "render.js": "2defc1fe5d2a94e7291a5d995555f3c31e6e1e6ace4d93ecd321d1be300388e7"
   },

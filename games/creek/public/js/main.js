@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.9.1 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.9.2 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * パズルのゲームの画面（タイトル・遊ぶ画面・結果・遊び方・記録・オンライン）。種類と名前はゲームの js/game.js から読む
  * 1人用の遊びは session.js の applyCommand に操作を通し、時間は止めていた間を数えない時計（clock）で付ける
@@ -9,7 +9,7 @@
 import game from './game.js';
 import { PUZZLE_TYPE, getType, DIFFICULTIES, difficultyLabel } from './puzzles/registry.js';
 import { planSet, dailyPlan, dailyKey, SET_SIZES, isDifficulty } from './puzzle-set.js';
-import { createSession, applyCommand, pushState, editBoard, replay, totalTime, puzzleTimes, solvedCount, isTimed, currentPuzzle, HINT_PENALTY_MS, hintProgress, setKeys } from './session.js';
+import { createSession, applyCommand, pushState, editBoard, replay, totalTime, puzzleTimes, solvedCount, isTimed, currentPuzzle, HINT_PENALTY_MS, hintProgress, setKeys, TAP_CYCLE_TYPES } from './session.js';
 import { LEVEL_OPTIONS, cpuDurations, cumulative, suggest, normalizeLevel } from './cpu-player.js';
 import { solvedBy, nextIndex, totalOf, RACE_COUNTS, stateFits } from './race.js';
 import { createRandom, createSeed, hashSeed } from './random.js';
@@ -39,6 +39,8 @@ const formatTime = (ms) => {
 };
 const SOLVED_PAUSE_MS = 900; // 解けた盤面を見せてから次の問題へ
 const PLACE_SOUND_MS = 90;   // 置く音の間隔の下限（なぞると続けて入力が届くため）
+const START_GUARD_MS = 450;  // 「新しい問題」の二度押しで、そのまま解きかけを消さないように待つ
+const UNDO_KEEP = 50;        // オンラインの解きかけに残す「待った」の数（保存が大きくなりすぎないように）
 
 // ---------- 設定 ----------
 
@@ -73,6 +75,7 @@ const saveStats = (stats) => store.saveJson(KEYS.stats, stats);
 // ---------- 状態 ----------
 
 let scene = 'title';
+let lastPlan = [];      // 直前に1人用で遊んだ組（決まった面から選ぶ種類で、同じ面が続かないようにする。タイトルに戻っても残す）
 let play = null;        // 遊んでいるもの（1人用：{ kind: 'local', session, rival }、オンライン：{ kind: 'online', ... }）
 let board = null;       // 種類の render が返したもの
 let boardKey = null;    // 描いている問題（変わったら描き直す）
@@ -87,6 +90,7 @@ const cancelTransition = () => {
 let lastPlaceSound = 0;
 let ticker = null;
 let shownHint = null;   // 盤に光らせているヒント（示した手が入りきるまで残す。その間は、押し直しても数えない）
+let startArmedAt = null; // 「新しい問題」を1回押した時刻（performance.now。解きかけがあるときは、もう1回押すと始める）
 
 // ヒントの光と文は、必ず一緒に消す
 function clearHint() {
@@ -210,6 +214,7 @@ function renderTitle() {
     } else note = '3問の合計の時間を記録します。1日1回だけで、やめても続きから（時間もそのまま）です。';
     $('mode-note').innerHTML = note;
     const status = mode === 'daily' ? renderDaily(stats) : null;
+    startArmedAt = null; // タイトルを描き直したら、「新しい問題」は1回目から
     $('start').textContent = status === 'done' ? '結果を見る' : status === 'playing' ? '続きを解く' : mode === 'stage' ? stageStartLabel() : 'はじめる';
 
     // ほかの遊びの続き。今日のパズルの欄では、そのボタン自体が続きになるので出さない（前の版で保存した今日のパズルの続きだけは出す）
@@ -402,13 +407,21 @@ function newSetup() {
     if (mode === 'attack') {
         return {
             mode,
-            plan: planSet({ seed: createSeed(), difficulty: settings.difficulty, count: settings.count }),
+            plan: planSet({ seed: createSeed(), difficulty: settings.difficulty, count: settings.count, avoid: lastPlan }),
             cpuLevel: settings.rival === 'none' ? null : settings.rival,
             bestKey: bestKey()
         };
     }
-    return { mode: 'free', plan: planSet({ seed: createSeed(), difficulty: settings.difficulty, count: 1 }) };
+    return freeSetup(settings.difficulty);
 }
+
+// フリーの1問の組。種類の pickSeed が問題を指定していれば、その問題（null ならランダム）
+function freeSetup(difficulty) {
+    const seed = PUZZLE_TYPE.pickSeed?.(difficulty) ?? null;
+    const plan = seed === null ? planSet({ seed: createSeed(), difficulty, count: 1, avoid: lastPlan }) : [{ type: PUZZLE_TYPE.id, difficulty, seed }];
+    return { mode: 'free', plan };
+}
+
 
 function startLocal(setup, { commands = [], t = 0 } = {}) {
     closeDialogs();
@@ -420,6 +433,7 @@ function startLocal(setup, { commands = [], t = 0 } = {}) {
         rival = { level: setup.cpuLevel, times: cumulative(cpuDurations(session.puzzles, setup.cpuLevel, random)) };
     }
     play = { kind: 'local', session, rival, metrics: [] };
+    lastPlan = setup.plan ?? [];
     clock.reset(t);
     decoration = {};
     $('reset').textContent = '最初から';
@@ -537,8 +551,10 @@ function showLocalResult({ total, record, rivalTotal, lost, daily = null }) {
     if (rivalTotal !== null) summary += `<br>ライバル（${LEVEL_OPTIONS.find(l => l.id === play.rival.level).label}） ${formatTime(rivalTotal)}`;
     if (session.puzzles.length === 1) summary += metricsSummary(0);
     if (session.setup.mode === 'free') {
-        if (session.setup.retry) summary += '<br><span class="meta">同じ問題の解き直しは、記録に数えません</span>';
-        else if (hints) summary += '<br><span class="meta">ヒントを使ったので、最短には数えません</span>';
+        const countsRetry = Boolean(RECORDS && PUZZLE_TYPE.retryRecords); // 解き直しも、追加の記録欄には数える種類
+        if (session.setup.retry && !countsRetry) summary += '<br><span class="meta">同じ問題の解き直しは、記録に数えません</span>';
+        else if (hints) summary += `<br><span class="meta">ヒントを使ったので、${RECORDS ? '最短や自己ベストの記録' : '最短'}には数えません</span>`;
+        else if (session.setup.retry) summary += '<br><span class="meta">同じ問題の解き直しは、最短の記録には数えません</span>';
     }
     if (record) summary += `<br><span class="best">${record}</span>`;
     $('result-summary').innerHTML = summary;
@@ -558,8 +574,9 @@ function showLocalResult({ total, record, rivalTotal, lost, daily = null }) {
 
 // 追加の記録欄（種類の records）。解いた直前に recordMetrics が play.metrics[問題の番号] に入れた記録を、結果に出す
 function recordMetrics(index, entry, state) {
-    // 同じ問題の解き直しは、覚えない（値だけを出す）
-    if (!RECORDS || play.session?.setup.retry) return;
+    // 同じ問題の解き直し（retryRecords の種類は数える）と、ヒントを使って解いた面は、覚えない（値だけを出す）
+    const hinted = play.kind === 'local' ? play.session.hints[index] > 0 : play.hinted.has(index);
+    if (!RECORDS || hinted || (play.session?.setup.retry && !PUZZLE_TYPE.retryRecords)) return;
     try {
         play.metrics[index] = recordSolved(RECORDS, entry.puzzle, state, store);
     } catch {
@@ -680,16 +697,23 @@ function showTip(text, kind) {
 
 function placeTip() {
     const marked = [...$('board').querySelectorAll('.recommended')];
-    // 光るマスが分からない描き方（canvas）は、下の道具を隠さないように上に出す。下に出すと盤の中の道具（数字のボタンなど）に重なるときも上に出す
+    // 下に出すと光るマスか盤の中の道具（数字のボタンなど）に重なるときは上に出す。上でも光るマスに重なるなら、重なりの少ない方にする
+    // 光るマスが分からない描き方（canvas）は、下の道具を隠さないように上に出す
     tip.card.classList.remove('top'); // 下に出したときの場所で比べる
-    const top = !marked.length || (() => {
+    if (!marked.length) return tip.card.classList.add('top');
+    const covered = (nodes) => {
         const card = tip.card.getBoundingClientRect();
-        return [...marked, ...$('board').querySelectorAll('button')].some(node => {
+        return nodes.reduce((sum, node) => {
             const rect = node.getBoundingClientRect();
-            return rect.bottom > card.top && rect.top < card.bottom;
-        });
-    })();
-    tip.card.classList.toggle('top', top);
+            const width = Math.min(rect.right, card.right) - Math.max(rect.left, card.left);
+            const height = Math.min(rect.bottom, card.bottom) - Math.max(rect.top, card.top);
+            return sum + Math.max(0, width) * Math.max(0, height);
+        }, 0);
+    };
+    const bottom = covered(marked);
+    if (!bottom && !covered([...$('board').querySelectorAll('button')])) return;
+    tip.card.classList.add('top');
+    tip.card.classList.toggle('top', bottom >= covered(marked));
 }
 
 const hideTip = () => { tip.card.hidden = true; };
@@ -702,8 +726,12 @@ function playInputSound(input) {
 }
 
 // 手を入れたあと：示した手がまだ残っていれば、光は残して紙だけ閉じる。入りきったか、食い違えば、光も消す
-function keepOrClearHint(stateNow) {
-    if (shownHint && hintProgress(shownHint.before, shownHint.target, stateNow(), shownHint.sets) === 'open') return hideTip();
+//   typeId は手を入れた問題の種類（tapTypeOf）、previous は手を入れる前の盤面
+// 種目を包んだ種類（問題が { event, puzzle }）は、押し方が種目のものなので、種目の id で見る
+const tapTypeOf = (entry) => entry.puzzle?.event ?? entry.type;
+function keepOrClearHint(stateNow, typeId, previous) {
+    const tapped = TAP_CYCLE_TYPES.has(typeId) ? previous : undefined;
+    if (shownHint && hintProgress(shownHint.before, shownHint.target, stateNow(), shownHint.sets, tapped) === 'open') return hideTip();
     if (shownHint || !tip.card.hidden) clearHint();
 }
 
@@ -712,10 +740,11 @@ function onInput(input) {
     if (!play || decoration.solved || transition) return;
     if (play.kind === 'online') return onlineInput(input);
     const before = play.session.index;
+    const previous = play.session.states[before];
     const result = localCommand({ type: 'input', input });
     if (!result.ok) return;
     playInputSound(input);
-    keepOrClearHint(() => play.session.states[before]);
+    keepOrClearHint(() => play.session.states[before], tapTypeOf(play.session.puzzles[before]), previous);
     if (result.events.includes('solved')) return showSolved(before, result.events.includes('finished'));
     refreshBoard();
 }
@@ -778,6 +807,8 @@ function onHint() {
         hint = suggest(now.entry.type, now.entry.puzzle, now.state);
         if (!hint) return;
         sendOnline({ type: 'hint', index: play.index });
+        play.hinted.add(play.index);
+        store.saveResume(KEYS.online, onlineSave());
     }
     music.play('notify');
     decoration = { highlight: hint.cells };
@@ -793,6 +824,8 @@ function onHint() {
 }
 
 function onReset() {
+    // オンラインの対戦が終わったあとは、このボタンで結果の窓を開き直す（閉じたあとも再戦に進めるように）
+    if (play?.kind === 'online' && play.resultShown) return openOnlineResult();
     if (play?.kind === 'local' && play.session.phase === 'done' && !transition) return playAgain();
     boardCommand('reset');
 }
@@ -866,6 +899,7 @@ function beginOnline(controller) {
     if (play?.kind === 'online' && play.view.startAt === view.startAt) return;
     cancelTransition();
     closeDialogs();
+    $('reset').textContent = '最初から'; // 前の対戦の「結果」や、1人用の「もう1問」を残さない
     const matchId = controller.lobby?.matchId ?? null;
     const me = view.players[view.seat];
     const index = Math.max(0, nextIndex(me) < 0 ? view.puzzles.length - 1 : nextIndex(me));
@@ -880,6 +914,7 @@ function beginOnline(controller) {
         future: view.puzzles.map(() => []),
         marks: view.puzzles.map(() => null),
         metrics: [],
+        hinted: new Set(), // ヒントを使った問題の番号
         queue: [],
         countdown: serverElapsed() < 0,
         resultShown: false
@@ -890,17 +925,27 @@ function beginOnline(controller) {
     const signature = puzzleSignature(view);
     // 同じ対戦なのに盤面の形が合わない保存は、壊れた保存として残す。ほかの対戦の保存は捨てる
     if (saved?.matchId === matchId && saved.startAt === view.startAt && saved.signature === signature) {
-        store.resumeFrom(KEYS.online, ({ states }) => {
+        store.resumeFrom(KEYS.online, ({ states, history, hinted }) => {
             if (!Array.isArray(states) || states.length !== play.states.length || !states.every((state, i) => stateFits(play.states[i], state))) {
                 throw new Error('盤面の形が合いません');
             }
+            const initials = play.states;
             play.states = states;
+            if (Array.isArray(hinted)) play.hinted = new Set(hinted.filter(Number.isInteger));
+            // 「待った」の分（前の版の保存にはない）。形の合わない盤面より前は捨てる
+            const at = history?.index;
+            if (Array.isArray(history?.states) && Number.isInteger(at) && play.history[at]) {
+                const unfit = history.states.map(state => stateFits(initials[at], state)).lastIndexOf(false);
+                play.history[at] = history.states.slice(unfit + 1).slice(-UNDO_KEEP);
+            }
             // サーバーがまだ解いたと認めていない問題の「解けた形」は、送られていないので戻す（解けた形のままだと、答えが送られない）
             const first = nextIndex(me);
             if (first >= 0) {
                 for (let i = first; i < play.states.length; i++) {
                     const entry = view.puzzles[i];
-                    if (getType(entry.type).check(entry.puzzle, play.states[i]).solved) play.states[i] = getType(entry.type).initialState(entry.puzzle);
+                    if (!getType(entry.type).check(entry.puzzle, play.states[i]).solved) continue;
+                    play.states[i] = getType(entry.type).initialState(entry.puzzle);
+                    play.history[i] = [];
                 }
             }
         });
@@ -988,7 +1033,15 @@ function resyncOnline() {
     showTip('答えがサーバーに認められませんでした。この問題からやり直してください', 'error');
 }
 
-const onlineSave = () => ({ matchId: play.matchId, startAt: play.view.startAt, signature: puzzleSignature(play.view), states: play.states });
+// 「待った」は、今の問題の新しい方から UNDO_KEEP 個だけ残す（解き終えた問題には戻らない）
+const onlineSave = () => ({
+    matchId: play.matchId,
+    startAt: play.view.startAt,
+    signature: puzzleSignature(play.view),
+    states: play.states,
+    history: { index: play.index, states: play.history[play.index].slice(-UNDO_KEEP) },
+    hinted: [...play.hinted]
+});
 
 // 返事を待っている間に送れなかった操作は、並べておいて次の知らせで送る
 function sendOnline(command) {
@@ -1048,7 +1101,7 @@ function onlineInput(input) {
     pushState(play, play.index, next);
     store.saveResume(KEYS.online, onlineSave());
     playInputSound(input);
-    keepOrClearHint(() => next);
+    keepOrClearHint(() => next, tapTypeOf(now.entry), now.state);
     if (type.check(now.entry.puzzle, next).solved) {
         sendOnline({ type: 'submit', index: play.index, state: next });
         (play.sent ??= {})[play.index] = { at: Date.now(), tries: 1 };
@@ -1095,8 +1148,14 @@ function showOnlineResult() {
     $('again').hidden = false;
     renderShare(null);
     retryButton.hidden = true;
+    $('reset').textContent = '結果';
+    openOnlineResult();
+}
+
+// オンラインの結果の窓を出す（中身は showOnlineResult で書いたまま）
+function openOnlineResult() {
     updateRivalsButtons();
-    $('result-dialog').showModal();
+    if (!$('result-dialog').open) $('result-dialog').showModal();
 }
 
 // ---------- ほかの人の盤面（解き終えたあと） ----------
@@ -1236,10 +1295,9 @@ function playAgain() {
     }
     if (mode === 'attack') {
         const { plan, cpuLevel, bestKey: key } = play.session.setup;
-        startLocal({ mode, plan: planSet({ seed: createSeed(), difficulty: plan[0].difficulty, count: plan.length }), cpuLevel, bestKey: key });
+        startLocal({ mode, plan: planSet({ seed: createSeed(), difficulty: plan[0].difficulty, count: plan.length, avoid: lastPlan }), cpuLevel, bestKey: key });
     } else {
-        const { difficulty } = play.session.setup.plan[0];
-        startLocal({ mode: 'free', plan: planSet({ seed: createSeed(), difficulty, count: 1 }) });
+        startLocal(freeSetup(play.session.setup.plan[0].difficulty));
     }
 }
 
@@ -1341,8 +1399,20 @@ function setup() {
     applyScale();
     Motion.onSpeedChange(applyScale);
 
-    $('start').addEventListener('click', () => {
+    $('start').addEventListener('click', (event) => {
         if (settings.mode === 'daily') return startDaily();
+        // 解きかけがあるときは、2回押すと始める
+        if (store.loadJson(KEYS.save) !== null) {
+            if (startArmedAt === null) {
+                startArmedAt = performance.now();
+                $('start').textContent = '解きかけは消えます。もう一度押す';
+                music.play('select');
+                return;
+            }
+            // キーボードからの操作（detail が 0）は、二度押しにならないので待たせない
+            if (event?.detail > 0 && performance.now() < startArmedAt + START_GUARD_MS) return;
+        }
+        startArmedAt = null;
         store.removeItem(KEYS.save);
         if (settings.mode === 'stage') return startStage(firstOpen(STAGES, loadCleared(), settings.difficulty));
         startLocal(newSetup());
