@@ -14,7 +14,7 @@
  * - 一番強いのは、最初のスートの一番高いランク（A が最強）。取った人が次を始める
  * - 最初のトリックでは、クラブがなくても、ハートとスペードのクイーンを出せない
  * - ハートが出るまで（ハートが割れるまで）、ハートで始められない
- * - 取ったハートは1枚1点、スペードのクイーンは13点の失点。ダイヤのジャックは使わない（既定で無効）
+ * - 取ったハートは1枚1点、スペードのクイーンは13点の失点。ダイヤのジャックは使わない（options.jack で使える）
  * - 失点の札を1人で全部取ったら（シュート・ザ・ムーン）、その人は0点、ほかの全員が26点
  * - だれかの失点の合計が100点に達したら終わり。失点が一番少ない人の勝ち
  *   （ボードゲームアリーナは「100点から引いて0点で終わり、多い人の勝ち」の形で数える。同じことを失点で数えている）
@@ -28,6 +28,7 @@
  * 選べる決まり（既定のままなら options に入れない）
  * - options.passCount：渡す枚数（0〜3。既定3。0 は渡さない）
  * - options.moon：'subtract' なら、全部取った人が26点引かれる（ほかの人は0点。失点はマイナスにもなる）
+ * - options.jack：true なら、ダイヤのJを取った人の失点が10点減る（オムニバス）。失点の札には数えず、全取りの条件にも入らない
  *
  * 2人ずつのチーム戦（options.team）
  * - 向かい合う2人（席 0・2 と 1・3）が味方。失点はチームの2人の合計で比べる
@@ -43,6 +44,8 @@ export const END_SCORE = 100;
 export const SUITS = ['C', 'D', 'S', 'H'];
 export const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q', 'K', 'A'];
 export const QUEEN = 'QS';
+export const JACK = 'JD';
+export const JACK_BONUS = 10;
 export const PASS_COUNT = 3;
 // 渡す枚数（options.passCount。0 は渡さない）と、全部取ったときの点（options.moon。add：ほかの人に足す／subtract：取った人から引く）
 export const PASS_COUNTS = [0, 1, 2, 3];
@@ -99,13 +102,15 @@ export default class Game {
         // 個人戦の保存は、今までと同じ形にする
         this.passCount = options.passCount ?? PASS_COUNT;
         this.moonRule = options.moon ?? 'add';
+        this.jack = options.jack === true;
         if (!PASS_COUNTS.includes(this.passCount)) throw new Error('渡す枚数が正しくありません');
         if (!MOON_RULES.includes(this.moonRule)) throw new Error('全部取ったときの点が正しくありません');
         this.options = {
             seed,
             ...(this.team ? { team: true } : {}),
             ...(this.passCount !== PASS_COUNT ? { passCount: this.passCount } : {}),
-            ...(this.moonRule !== 'add' ? { moon: this.moonRule } : {})
+            ...(this.moonRule !== 'add' ? { moon: this.moonRule } : {}),
+            ...(this.jack ? { jack: true } : {})
         };
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
@@ -267,14 +272,17 @@ export default class Game {
     finishRound() {
         const taken = this.players.map(p => p.taken.reduce((s, c) => s + pointsOf(c), 0));
         const moon = taken.findIndex(t => t === 26);
-        const added = moon < 0 ? taken : taken.map((_, i) => {
+        const added = moon < 0 ? [...taken] : taken.map((_, i) => {
             if (this.moonRule === 'subtract') return i === moon ? -26 : 0;
             if (this.team) return i % 2 === moon % 2 ? 0 : 13;
             return i === moon ? 0 : 26;
         });
+        // ダイヤのJ：全取りの点とは別に、取った人から引く
+        const jackSeat = this.jack ? this.players.findIndex(p => p.taken.includes(JACK)) : -1;
+        if (jackSeat >= 0) added[jackSeat] -= JACK_BONUS;
         this.players.forEach((p, i) => { p.score += added[i]; });
         this.turn = null;
-        this.emit({ type: 'roundEnd', round: this.round, taken, added, moon: moon >= 0 ? moon : null, scores: this.players.map(p => p.score) });
+        this.emit({ type: 'roundEnd', round: this.round, taken, added, moon: moon >= 0 ? moon : null, ...(jackSeat >= 0 ? { jack: jackSeat } : {}), scores: this.players.map(p => p.score) });
         this.log(moon >= 0 ? `${this.players[moon].name}がシュート・ザ・ムーン` : `第${this.round}ラウンドが終わりました`);
         if (this.finalScores().some(score => score >= END_SCORE)) return this.endGame();
         this.deal();
@@ -305,6 +313,7 @@ export default class Game {
             ...(this.team ? { team: true } : {}),
             ...(this.passCount !== PASS_COUNT ? { passCount: this.passCount } : {}),
             ...(this.moonRule !== 'add' ? { moon: this.moonRule } : {}),
+            ...(this.jack ? { jack: true } : {}),
             phase: this.phase,
             round: this.round,
             offset: this.passOffset(),
@@ -316,6 +325,7 @@ export default class Game {
             players: this.players.map(p => ({
                 id: p.id, name: p.name, isCPU: p.isCPU, count: p.hand.length,
                 points: p.taken.reduce((s, c) => s + pointsOf(c), 0), queen: p.taken.includes(QUEEN),
+                ...(this.jack ? { jack: p.taken.includes(JACK) } : {}),
                 score: p.score, passed: this.passes[p.id] !== null
             }))
         };
