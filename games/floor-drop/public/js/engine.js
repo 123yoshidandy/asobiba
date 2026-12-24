@@ -1,0 +1,56 @@
+/**
+ * CPU の読み（DOM に依存しない）：アルファベータ法（ネガマックス）
+ * 手を作る・進める・点を付けるのは rules.js。深さと局面の数（node の上限）で打ち切り、時間は使わない（端末の速さで手が変わらないように）
+ */
+
+import { searchCommands, applyTo, evaluate } from './rules.js';
+
+export const WIN = 1000000;
+const ABORT = Symbol('abort');
+
+export function analyze(state, opt) {
+    let nodes = 0;
+    let limit = Infinity;
+    // state を color が打ったあとの局面の、color から見た点
+    const value = (next, color, depth, alpha, beta, ply) => {
+        if (next.winner) return next.winner === 3 ? 0 : next.winner === color ? WIN - ply : -WIN + ply;
+        return next.turn === color
+            ? nega(next, depth, alpha, beta, ply)
+            : -nega(next, depth, -beta, -alpha, ply);
+    };
+    const nega = (node, depth, alpha, beta, ply) => {
+        if (++nodes > limit) throw ABORT;
+        const color = node.turn;
+        if (depth <= 0) return evaluate(node, color);
+        const list = searchCommands(node);
+        if (!list.length) return evaluate(node, color);
+        let best = -Infinity;
+        for (const command of list) {
+            const v = value(applyTo(node, command), color, depth - 1, alpha, beta, ply + 1);
+            if (v > best) best = v;
+            if (v > alpha) alpha = v;
+            if (alpha >= beta) break;
+        }
+        return best;
+    };
+
+    const roots = searchCommands(state).map(command => ({ command, next: applyTo(state, command) }));
+    if (!roots.length) return { scored: [], depth: 0, nodes: 0 };
+    let scored = roots.map(r => ({ ...r, score: 0 }));
+    let reached = 0;
+    for (let depth = 1; depth <= (opt.maxDepth ?? opt.depth); depth++) {
+        limit = depth > opt.depth ? (opt.nodeLimit ?? Infinity) : Infinity;
+        if (depth <= opt.depth) nodes = 0;
+        const order = [...scored].sort((a, b) => b.score - a.score);
+        try {
+            // 根は、すべての手を同じ窓で読む（雑音を足して選ぶので、同点でない差も要る）
+            scored = order.map(r => ({ ...r, score: value(r.next, state.turn, depth - 1, -Infinity, Infinity, 1) }));
+            reached = depth;
+        } catch (error) {
+            if (error !== ABORT) throw error;
+            break; // 途中の読みは捨てて、前の深さの答えを使う
+        }
+        if (scored.some(x => x.score > WIN / 2) || scored.every(x => x.score < -WIN / 2)) break;
+    }
+    return { scored: scored.map(({ command, score }) => ({ command, score })), depth: reached, nodes };
+}

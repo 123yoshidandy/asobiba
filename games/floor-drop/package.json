@@ -1,0 +1,32 @@
+{
+  "name": "floor-drop",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "Floor Drop",
+    "aliases": [
+      "ゆかおとし",
+      "床抜き",
+      "陣取り追いつめ"
+    ],
+    "genres": [
+      "アブストラクト"
+    ],
+    "players": [
+      2
+    ],
+    "minutes": 5,
+    "weight": 1
+  }
+}
