@@ -37,6 +37,7 @@ import { BLACK, WHITE, SIZES, SIZE, colorOf, legalMoves, applyMove, countStones,
 import { withClock } from './clock-kit.js';
 import { createRandom } from './random.js';
 import { threeBoard, threeColor, threeMoves, threeApply, threeCount, THREE_PLAYERS } from './three.js';
+import { numberSequence, START_NUMBER } from './numbers.js';
 import { dealCards, anywhereSquares, cornersOf, CARDS, CARD_FROM, SHIELD, SKIP_EMPTIES } from './special.js';
 
 export const PLAYERS = 2;
@@ -54,14 +55,16 @@ export const RULES = {
 };
 
 // 特別な手と一緒に使えない決まり（使えなければ理由、使えれば null）
-export function specialConflict({ coop, misere } = {}) {
+export function specialConflict({ coop, misere, numbers } = {}) {
+    if (numbers) return '番号の石では、特別な手は使えません';
     if (coop) return 'ふたりで協力では、特別な手は使えません（札は1人1枚のため）';
     if (misere) return 'ミゼール（逆）では、特別な手は使えません（札の得と損が入れ替わるため）';
     return null;
 }
 
 // 3人で打つと一緒に使えない決まり（使えなければ理由、使えれば null）
-export function threeConflict({ coop, misere, cards, opening } = {}) {
+export function threeConflict({ coop, misere, cards, opening, numbers } = {}) {
+    if (numbers) return '3人で打つときは、番号の石は使えません';
     if (coop) return '3人で打つときは、協力は使えません';
     if (misere) return '3人で打つときは、ミゼール（逆）は使えません';
     if (cards) return '3人で打つときは、特別な手は使えません';
@@ -69,24 +72,31 @@ export function threeConflict({ coop, misere, cards, opening } = {}) {
     return null;
 }
 
+// 番号の石と一緒に使えない決まり（使えなければ理由、使えれば null。特別な手と3人は上の2つが断る）
+export function numbersConflict({ misere } = {}) {
+    return misere ? 'ミゼール（逆）では、番号の石は使えません' : null;
+}
+
 // オプションを確かめる（変な値は断る）。既定の値（size 8・misere なし）は入れない
 export function normalizeOptions(options = {}) {
-    const { size, misere, holes, opening, seed, coop, cards, noCorners, three, ...rest } = options;
+    const { size, misere, holes, opening, seed, coop, cards, noCorners, three, numbers, ...rest } = options;
+    if (numbers !== undefined && typeof numbers !== 'boolean') throw new Error('番号の石の設定が正しくありません');
+    if (numbers && misere) throw new Error(numbersConflict({ misere }));
     if (noCorners !== undefined && typeof noCorners !== 'boolean') throw new Error('四隅の設定が正しくありません');
     if (three !== undefined && typeof three !== 'boolean') throw new Error('人数の設定が正しくありません');
-    const unusable = three ? threeConflict({ coop, misere, cards, opening }) : null;
+    const unusable = three ? threeConflict({ coop, misere, cards, opening, numbers }) : null;
     if (unusable) throw new Error(unusable);
     if (size !== undefined && !SIZES.includes(size)) throw new Error('盤の大きさが正しくありません');
     if (misere !== undefined && typeof misere !== 'boolean') throw new Error('遊び方が正しくありません');
     if (holes !== undefined && typeof holes !== 'boolean') throw new Error('穴の設定が正しくありません');
     if (opening !== undefined && !['standard', 'random'].includes(opening)) throw new Error('最初の配置が正しくありません');
     if (cards !== undefined && typeof cards !== 'boolean') throw new Error('特別な手の設定が正しくありません');
-    const conflict = cards ? specialConflict({ coop, misere }) : null;
+    const conflict = cards ? specialConflict({ coop, misere, numbers }) : null;
     if (conflict) throw new Error(conflict);
-    // シードは、穴・最初の配置・札を決めるのにだけ使う（どれもなければ記録に入れない）
-    const seeded = Boolean(holes) || opening === 'random' || Boolean(cards);
+    // シードは、穴・最初の配置・札・石の番号を決めるのにだけ使う（どれもなければ記録に入れない）
+    const seeded = Boolean(holes) || opening === 'random' || Boolean(cards) || Boolean(numbers);
     if (seeded && seed !== undefined && !(Number.isInteger(seed) && seed >= 0 && seed < 2 ** 32)) throw new Error('シードが正しくありません');
-    return { ...rest, ...(size !== undefined && size !== SIZE ? { size } : {}), ...(misere ? { misere: true } : {}), ...(holes ? { holes: true } : {}), ...(opening === 'random' ? { opening } : {}), ...(seeded ? { seed: seed ?? 0 } : {}), ...(coop ? { coop: true } : {}), ...(cards ? { cards: true } : {}), ...(noCorners ? { noCorners: true } : {}), ...(three ? { three: true } : {}) };
+    return { ...rest, ...(size !== undefined && size !== SIZE ? { size } : {}), ...(misere ? { misere: true } : {}), ...(holes ? { holes: true } : {}), ...(opening === 'random' ? { opening } : {}), ...(seeded ? { seed: seed ?? 0 } : {}), ...(coop ? { coop: true } : {}), ...(cards ? { cards: true } : {}), ...(noCorners ? { noCorners: true } : {}), ...(three ? { three: true } : {}), ...(numbers ? { numbers: true } : {}) };
 }
 
 class Game {
@@ -107,6 +117,13 @@ class Game {
         // 四隅を先に穴にする（穴あきと合わせても、穴の数は変わらない）
         if (this.options.noCorners) cornersOf(this.size).forEach(sq => { this.board[sq] = HOLE; });
         if (this.options.holes) this.board = withHoles(this.board, random);
+        // 番号の石：マスごとの番号、側ごとの置いた数と点
+        if (this.options.numbers) {
+            this.sequence = numberSequence(this.options.seed, this.board.length);
+            this.nums = this.board.map(v => (v && v !== HOLE ? START_NUMBER : 0));
+            this.placed = [0, 0];
+            this.scores = [0, 0];
+        }
         // 特別な手：席ごとの札と、使ったか
         this.cards = this.options.cards ? dealCards(this.options.seed) : null;
         this.cardUsed = [false, false];
@@ -201,12 +218,20 @@ class Game {
         const { board, flips } = applyMove(this.board, sq, color);
         board[sq] = card === 'shield' ? color | SHIELD : color;
         this.board = board;
+        let numbered = null;
+        if (this.nums) {
+            const num = this.sequence[this.placed[seat]++];
+            const gain = flips.reduce((sum, f) => sum + this.nums[f], 0);
+            this.nums[sq] = num;
+            this.scores[seat] += gain;
+            numbered = { num, gain };
+        }
         this.ply++;
         this.noCorner = false;
         if (card) this.cardUsed[seat] = true;
         this.lastMove = { seat, sq, flips };
-        this.log(`${name}：${sqName(sq, this.size)}（${flips.length}個返す）${card ? `［特別な手：${CARDS[card].name}］` : ''}`);
-        this.pushEvent({ type: 'move', seat, sq, flips, ...(card ? { card } : {}) });
+        this.log(`${name}：${sqName(sq, this.size)}（${flips.length}個返す${numbered ? `・番号${numbered.num}・＋${numbered.gain}点` : ''}）${card ? `［特別な手：${CARDS[card].name}］` : ''}`);
+        this.pushEvent({ type: 'move', seat, sq, flips, ...numbered, ...(card ? { card } : {}) });
         const next = 1 - seat;
         if (card === 'skip') this.noCorner = true;
         if (this.noCorner && this.moves(seat).length) {
@@ -259,6 +284,15 @@ class Game {
         if (this.three) return this.finishThree();
         const { black, white, empty } = this.counts();
         this.phase = 'end';
+        // 番号の石は、取った番号の合計が多い側の勝ち
+        if (this.nums) {
+            const [a, b] = this.scores;
+            this.winner = a > b ? 0 : b > a ? 1 : null;
+            const bs = this.blackSeat;
+            this.log(`終わり：黒${this.scores[bs]}点・白${this.scores[1 - bs]}点。${this.winner === null ? '引き分け' : `${this.sideName(this.winner)}の勝ち`}`);
+            this.pushEvent({ type: 'end', winner: this.winner, black, white, empty });
+            return;
+        }
         // ミゼールは石の少ない方が勝ち
         const more = black > white ? this.blackSeat : white > black ? 1 - this.blackSeat : null;
         this.winner = more === null ? null : this.misere ? 1 - more : more;

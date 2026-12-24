@@ -16,6 +16,7 @@ import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { analyze, WIN } from './engine.js';
 import { chooseCard } from './ai-special.js';
+import { chooseNumbers } from './numbers.js';
 import { withShields } from './special.js';
 import { chooseThree } from './three.js';
 import { colorOf, applyMove, legalMoves, sizeOf, other } from './rules.js';
@@ -97,6 +98,10 @@ export function chooseMove(view, level = 'normal') {
 export function decide(view, level = 'normal') {
     if (view.three) {
         const to = chooseThree(view, normalizeLevel(level), cpuRandom(view));
+        return to === null ? null : { type: 'move', sq: to };
+    }
+    if (view.numbers) {
+        const to = chooseNumbers(view, normalizeLevel(level), cpuRandom(view));
         return to === null ? null : { type: 'move', sq: to };
     }
     const card = chooseCard(view, normalizeLevel(level), cpuRandom(view));

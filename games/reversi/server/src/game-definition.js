@@ -13,7 +13,7 @@
  * どちらも options に入れて記録し、記録から同じゲームを再現する（既定のままなら options に入れない）
  */
 
-import Game, { PLAYERS, COMMAND_FIELDS, RULES, normalizeOptions, specialConflict, threeConflict } from '../../public/js/game.js';
+import Game, { PLAYERS, COMMAND_FIELDS, RULES, normalizeOptions, specialConflict, threeConflict, numbersConflict } from '../../public/js/game.js';
 import { SIZES } from '../../public/js/rules.js';
 import { GameError } from 'netplay-kit/server/room-service.js';
 import { createGameView } from '../../public/js/game-view.js';
@@ -25,19 +25,21 @@ const DEFAULT_SIZE = '8';
 
 // 特別な手と一緒に使えない決まり（協力・ミゼール）は、理由を出して断る
 function withCards(settings) {
-    const reason = settings.cards === 'on' ? specialConflict({ coop: settings.team === 'coop', misere: settings.rule === 'misere' }) : null;
+    const reason = settings.cards === 'on' ? specialConflict({ coop: settings.team === 'coop', misere: settings.rule === 'misere', numbers: settings.numbers === 'on' }) : null;
     if (reason) throw new GameError(reason);
     const three = settings.count === '3'
-        ? threeConflict({ coop: settings.team === 'coop', misere: settings.rule === 'misere', cards: settings.cards === 'on', opening: settings.opening })
+        ? threeConflict({ coop: settings.team === 'coop', misere: settings.rule === 'misere', cards: settings.cards === 'on', opening: settings.opening, numbers: settings.numbers === 'on' })
         : null;
     if (three) throw new GameError(three);
+    const numbers = settings.numbers === 'on' ? numbersConflict({ misere: settings.rule === 'misere' }) : null;
+    if (numbers) throw new GameError(numbers);
     return settings;
 }
 
 // ロビーで決める盤の大きさ（文字で持つ）と遊び方（RULES の名前）
 const level = levelSettings(normalizeLevel, {
     base: {
-        defaults: () => ({ size: DEFAULT_SIZE, rule: 'normal', holes: 'off', opening: 'standard', cards: 'off', team: 'versus', first: 'random', noCorners: 'off', count: '2' }),
+        defaults: () => ({ size: DEFAULT_SIZE, rule: 'normal', holes: 'off', opening: 'standard', cards: 'off', team: 'versus', first: 'random', noCorners: 'off', count: '2', numbers: 'off' }),
         validate: (patch, current) => withCards({
             size: SIZES.map(String).includes(String(patch?.size)) ? String(patch.size) : current?.size ?? DEFAULT_SIZE,
             rule: Object.hasOwn(RULES, patch?.rule) ? patch.rule : current?.rule ?? 'normal',
@@ -47,7 +49,8 @@ const level = levelSettings(normalizeLevel, {
             cards: ['off', 'on'].includes(patch?.cards) ? patch.cards : current?.cards ?? 'off',
             first: ['random', 'team', 'cpu'].includes(patch?.first) ? patch.first : current?.first ?? 'random',
             noCorners: ['off', 'on'].includes(patch?.noCorners) ? patch.noCorners : current?.noCorners ?? 'off',
-            count: ['2', '3'].includes(patch?.count) ? patch.count : current?.count ?? '2'
+            count: ['2', '3'].includes(patch?.count) ? patch.count : current?.count ?? '2',
+            numbers: ['off', 'on'].includes(patch?.numbers) ? patch.numbers : current?.numbers ?? 'off'
         })
     }
 });
@@ -74,7 +77,8 @@ const definition = {
         const opening = settings?.opening === 'random' && !three ? 'random' : 'standard';
         // 札も同じシードから配る
         const cards = !three && settings?.cards === 'on' && !specialConflict({ coop, misere: settings?.rule === 'misere' });
-        if (holes || opening === 'random' || cards) Object.assign(options, { holes, opening, cards, seed: Math.floor((random ?? Math.random)() * 2 ** 32) });
+        const numbers = !three && settings?.numbers === 'on' && settings?.rule !== 'misere';
+        if (holes || opening === 'random' || cards || numbers) Object.assign(options, { holes, opening, cards, numbers, seed: Math.floor((random ?? Math.random)() * 2 ** 32) });
         const roster = coop || three ? [...players, { name: 'CPU', isCPU: true }] : players;
         return new Game(level.players(roster, settings), normalizeOptions(options));
     },

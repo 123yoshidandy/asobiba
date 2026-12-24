@@ -5,6 +5,7 @@
  */
 
 import { colorOf, HOLE } from './rules.js';
+import { SHOWN_AHEAD } from './numbers.js';
 import { threeColor } from './three.js';
 import { anywhereSquares, cornersOf, colorValue, shieldsOf } from './special.js';
 
@@ -46,6 +47,13 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         // 3人で打つ：赤は値 4（返されない石の印と重なるので、そのまま送る）。colors は席ごとの色
         ...(game.three ? { three: true, colors: game.players.map(p => threeColor(p.id, game.blackSeat)) } : {}),
         board: game.three ? [...game.board] : game.board.map(colorValue),
+        // 番号の石：マスごとの番号・側ごとの点・側ごとのこの先の番号（どれも全員に見える）
+        ...(game.nums ? {
+            numbers: true,
+            nums: [...game.nums],
+            scores: [...game.scores],
+            upcoming: game.placed.map(n => game.sequence.slice(n, n + SHOWN_AHEAD))
+        } : {}),
         // 特別な手（使わない対局は入れない）：札・使ったか・いま使えるか・好きな所で置けるマス、返されない石の場所
         ...(game.cards ? {
             shields: shieldsOf(game.board),
