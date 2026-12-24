@@ -12,6 +12,7 @@
  *   variant: 'jigsaw'（ジグソー）：ブロックの代わりに、形の違う組。regions はマスごとの組の番号（0〜size-1）
  *   variant: 'greater'（大小）：ブロックの中のとなり合う2マスに、大小の印。signs は [大きいマス, 小さいマス] の一覧
  *   variant: 'arrow'（矢印の合計）：丸のマスの数字は、矢印が通るマスの数字の合計。arrows は [丸のマス, 通るマス…] の一覧
+ *   variant: 'thermo'（温度計）：温度計の根元から先へ、数字が大きくなる。thermos は [根元のマス, 次のマス…] の一覧
  *   variant: 'twin'・'ring'（つながった盤）：9×9 の盤が2つ・4つ、角のブロックを共有する。boards は盤の左上の [行, 列]。
  *            マスは使う所だけに番号を振る（givens・values は、行ごと・左から並べた、使うマスの数の長さ）
  * どの種類を作るかはシードで決まる（variantSeed）。2^40 より小さいシードは、ふつうの問題
@@ -19,11 +20,11 @@
 
 import { createRandom, shuffle, randomInt } from '../../random.js';
 
-export const VARIANTS = ['standard', 'diagonal', 'jigsaw', 'greater', 'arrow', 'twin', 'ring'];
+export const VARIANTS = ['standard', 'diagonal', 'jigsaw', 'greater', 'arrow', 'twin', 'ring', 'thermo'];
 // シードの置き場：ふだんの乱数のシード（2^32 未満）とは重ならない所。乱数に使うのは下の32ビットだけ
-const VARIANT_BASE = { diagonal: 2 ** 40, jigsaw: 2 ** 41, greater: 2 ** 42, arrow: 2 ** 43, twin: 2 ** 44, ring: 2 ** 45 };
+const VARIANT_BASE = { diagonal: 2 ** 40, jigsaw: 2 ** 41, greater: 2 ** 42, arrow: 2 ** 43, twin: 2 ** 44, ring: 2 ** 45, thermo: 2 ** 46 };
 export const variantSeed = (variant, seed) => (VARIANT_BASE[variant] ?? 0) + (seed >>> 0);
-export const variantOfSeed = (seed) => (seed >= VARIANT_BASE.ring ? 'ring' : seed >= VARIANT_BASE.twin ? 'twin' : seed >= VARIANT_BASE.arrow ? 'arrow' : seed >= VARIANT_BASE.greater ? 'greater' : seed >= VARIANT_BASE.jigsaw ? 'jigsaw' : seed >= VARIANT_BASE.diagonal ? 'diagonal' : 'standard');
+export const variantOfSeed = (seed) => (seed >= VARIANT_BASE.thermo ? 'thermo' : seed >= VARIANT_BASE.ring ? 'ring' : seed >= VARIANT_BASE.twin ? 'twin' : seed >= VARIANT_BASE.arrow ? 'arrow' : seed >= VARIANT_BASE.greater ? 'greater' : seed >= VARIANT_BASE.jigsaw ? 'jigsaw' : seed >= VARIANT_BASE.diagonal ? 'diagonal' : 'standard');
 
 // 難しさごとの大きさと作り方（level 1：一つに決まるマスを探すだけで解ける。level 2：候補をしぼる理屈も使う）
 export const SPECS = {
@@ -146,13 +147,13 @@ function remember(key, geo) {
 // 最初からある数字と書いた数字を合わせた盤
 export const filledGrid = (puzzle, values) => puzzle.givens.map((g, i) => g || values[i] || 0);
 
-// ---------- 大小・矢印の決まり ----------
+// ---------- 大小・矢印・温度計の決まり ----------
 
 const lowOf = (mask) => 31 - Math.clz32(mask & -mask);
 const highOf = (mask) => 31 - Math.clz32(mask);
-export const hasExtra = (puzzle) => Boolean(puzzle.signs || puzzle.arrows);
+export const hasExtra = (puzzle) => Boolean(puzzle.signs || puzzle.arrows || puzzle.thermos);
 
-// 大小の印と矢印の合計から、候補をしぼれなくなるまでしぼる。1つでも減れば true
+// 大小の印・矢印の合計・温度計から、候補をしぼれなくなるまでしぼる。1つでも減れば true
 export function restrict(puzzle, geo, grid, cand) {
     if (!hasExtra(puzzle)) return false;
     const maskOf = (i) => (grid[i] ? bitOf(grid[i]) : cand[i]);
@@ -172,6 +173,23 @@ export function restrict(puzzle, geo, grid, cand) {
             // 大きい側は、小さい側のいちばん小さい数より大きい。小さい側はその逆
             if (keep(big, ~((2 << lowOf(b)) - 1))) again = true;
             if (keep(small, (1 << highOf(a)) - 1)) again = true;
+        }
+        for (const cells of puzzle.thermos ?? []) {
+            // 根元から順に「手前の最小より大きい」、先から順に「次の最大より小さい」
+            let low = 0;
+            for (const cell of cells) {
+                if (keep(cell, ~((2 << low) - 1))) again = true;
+                const mask = maskOf(cell) & ~((2 << low) - 1);
+                if (!mask) break;
+                low = lowOf(mask);
+            }
+            let high = geo.size + 1;
+            for (let i = cells.length - 1; i >= 0; i--) {
+                if (keep(cells[i], (1 << high) - 1)) again = true;
+                const mask = maskOf(cells[i]) & ((1 << high) - 1);
+                if (!mask) break;
+                high = highOf(mask);
+            }
         }
         for (const cells of puzzle.arrows ?? []) {
             // 合計が合う組み合わせを全部試し（同じ行・列・ブロックのマスは違う数字）、出てきた数字だけ残す
@@ -202,10 +220,14 @@ export function restrict(puzzle, geo, grid, cand) {
     return changed;
 }
 
-// 書いた数字が大小・矢印の決まりに反しているマス
+// 書いた数字が大小・矢印・温度計の決まりに反しているマス
 export function extraClashes(puzzle, grid) {
     const clash = [];
     for (const [big, small] of puzzle.signs ?? []) if (grid[big] && grid[small] && grid[big] <= grid[small]) clash.push(big, small);
+    for (const cells of puzzle.thermos ?? []) {
+        const filled = cells.filter(cell => grid[cell]);
+        for (let i = 1; i < filled.length; i++) if (grid[filled[i]] <= grid[filled[i - 1]]) clash.push(filled[i - 1], filled[i]);
+    }
     for (const cells of puzzle.arrows ?? []) {
         const [head, ...path] = cells;
         if (cells.every(cell => grid[cell]) && path.reduce((sum, cell) => sum + grid[cell], 0) !== grid[head]) clash.push(...cells);
@@ -213,7 +235,7 @@ export function extraClashes(puzzle, grid) {
     return clash;
 }
 
-// 大小・矢印の盤の解の数え上げ：マスを1つ決めるたびに、候補をしぼり直す
+// 大小・矢印・温度計の盤の解の数え上げ：マスを1つ決めるたびに、候補をしぼり直す
 function countWithExtra(puzzle, geo, grid, limit) {
     let count = 0;
     let first = null;
@@ -559,14 +581,60 @@ function arrowsOf(geo, full, random) {
     return arrows;
 }
 
+// 埋まった盤に合う温度計：根元から、となり（ななめも）の大きい数字へ進む。長くなるよう、次はいちばん小さい数字を選ぶ
+// 温度計どうしは重ならず、ななめの線が交差しないようにする
+function thermosOf(geo, full, random) {
+    const { size, n } = geo;
+    const [want, longest] = size === 9 ? [9, 6] : [5, 4];
+    const used = new Set();
+    const crossings = new Set(); // ななめに使った 2×2 の左上
+    const at = (i) => [Math.floor(i / size), i % size];
+    const blockOf = (a, b) => {
+        const [ar, ac] = at(a);
+        const [br, bc] = at(b);
+        return ar !== br && ac !== bc ? Math.min(ar, br) * size + Math.min(ac, bc) : null;
+    };
+    const around = (i) => {
+        const [r, c] = at(i);
+        return [-1, 0, 1].flatMap(dr => [-1, 0, 1].map(dc => [r + dr, c + dc]))
+            .filter(([y, x]) => y >= 0 && x >= 0 && y < size && x < size).map(([y, x]) => y * size + x).filter(j => j !== i);
+    };
+    const thermos = [];
+    for (const head of shuffle(Array.from({ length: n }, (_, i) => i), random)) {
+        if (thermos.length >= want) break;
+        if (used.has(head) || full[head] > 3) continue;
+        const path = [head];
+        const diagonals = [];
+        while (path.length < longest) {
+            const from = path.at(-1);
+            let best = -1;
+            for (const next of shuffle(around(from), random)) {
+                if (used.has(next) || full[next] <= full[from] || crossings.has(blockOf(from, next))) continue;
+                if (best < 0 || full[next] < full[best]) best = next;
+            }
+            if (best < 0) break;
+            const block = blockOf(from, best);
+            if (block !== null) diagonals.push(block);
+            path.push(best);
+        }
+        if (path.length < 3) continue;
+        path.forEach(cell => used.add(cell));
+        diagonals.forEach(block => crossings.add(block));
+        thermos.push(path);
+    }
+    return thermos;
+}
+
 // 大小・矢印で最初から出す数字の下限（少なくしすぎると長くなり、多いと印が要らなくなる）
-const EXTRA_MIN_GIVENS = { greater: { easy: 0, normal: 18, hard: 0 }, arrow: { easy: 0, normal: 24, hard: 0 } };
+const EXTRA_MIN_GIVENS = { greater: { easy: 0, normal: 18, hard: 0 }, arrow: { easy: 0, normal: 24, hard: 0 }, thermo: { easy: 0, normal: 16, hard: 0 } };
 
 function generateExtra(variant, difficulty, spec, random) {
     const base = { size: spec.size, boxWidth: spec.boxWidth, boxHeight: spec.boxHeight };
     const geo = geometry(base);
     const full = fullGrid(base, random);
-    const extra = variant === 'greater' ? { signs: signsOf(geo, full) } : { arrows: arrowsOf(geo, full, random) };
+    const extra = variant === 'greater' ? { signs: signsOf(geo, full) }
+        : variant === 'thermo' ? { thermos: thermosOf(geo, full, random) }
+            : { arrows: arrowsOf(geo, full, random) };
     return dig({ ...base, variant, ...extra }, { ...spec, minGivens: EXTRA_MIN_GIVENS[variant][difficulty] }, full.slice(), random);
 }
 
@@ -693,7 +761,7 @@ export function generate(seed, difficulty = 'normal') {
     const random = createRandom(seed);
     const variant = variantOfSeed(seed);
     if (LINKED[variant]) return generateLinked(variant, difficulty, random);
-    if (variant === 'greater' || variant === 'arrow') return generateExtra(variant, SPECS[difficulty] ? difficulty : 'normal', spec, random);
+    if (variant === 'greater' || variant === 'arrow' || variant === 'thermo') return generateExtra(variant, SPECS[difficulty] ? difficulty : 'normal', spec, random);
     if (variant !== 'standard') return generateVariant(variant, spec, random);
     const base = { size: spec.size, boxWidth: spec.boxWidth, boxHeight: spec.boxHeight };
     let puzzle = null;

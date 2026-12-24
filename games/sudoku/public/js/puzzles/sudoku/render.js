@@ -24,6 +24,9 @@ const CSS = `
 .sdk .frame { fill: none; stroke: var(--ink); stroke-width: 2.5; }
 .sdk text { text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; pointer-events: none; transform-box: fill-box; transform-origin: center; }
 .sdk .sign { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.sdk .thermo { opacity: .32; pointer-events: none; }
+.sdk .thermo circle { fill: var(--ink-faint); }
+.sdk .thermo polyline { fill: none; stroke: var(--ink-faint); stroke-width: .26; stroke-linecap: round; stroke-linejoin: round; }
 .sdk .arrow { fill: none; stroke: var(--ink-faint); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .sdk .given { fill: var(--ink); font-weight: 800; }
 .sdk .value { fill: var(--accent-strong); font-weight: 600; }
@@ -107,6 +110,14 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     }
     board.append(...thick);
     board.append(svg('rect', { class: 'frame', x: 0, y: 0, width: size, height: size, 'vector-effect': 'non-scaling-stroke' }));
+    // 温度計：根元の丸と、先へ伸びる太い線（数字の下に描く）
+    for (const cells of puzzle.thermos ?? []) {
+        const points = cells.map(cell => [(cell % size) + 0.5, Math.floor(cell / size) + 0.5]);
+        const [bx, by] = points[0];
+        const group = svg('g', { class: 'thermo' });
+        group.append(svg('circle', { cx: bx, cy: by, r: 0.36 }), svg('polyline', { points: points.join(' ') }));
+        board.append(group);
+    }
     // 矢印の合計：丸のマスから、通るマスの中心を結び、先に矢じりを付ける（数字の下に描く）
     const center = (i) => [(i % size) + 0.5, Math.floor(i / size) + 0.5];
     for (const [head, ...path] of puzzle.arrows ?? []) {
