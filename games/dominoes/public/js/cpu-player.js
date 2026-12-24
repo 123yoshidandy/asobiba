@@ -13,7 +13,7 @@
  *   ほかの人に仮に配り直し、できる手ごとに、手早い決め方で最後まで打ってみて、順位の見込みがいちばんよい手を選ぶ
  */
 
-import Game, { TILES, orient, pointsOf, isDouble, endsOf } from './game.js';
+import Game, { TILES, orient, pointsOf, isDouble, openEnds } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom, shuffle } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
@@ -74,20 +74,29 @@ const toCommand = (move) => ({ type: 'play', tile: move.tile, side: move.side })
 const countOf = (p) => p.count ?? p.hand.length;
 const hasPip = (tile, pip) => Number(tile[0]) === pip || Number(tile[1]) === pip;
 
-// move を打ったあとの両端の目
-function endsAfter(table, move) {
-    const entry = orient(table, move.tile, move.side);
-    if (table.length === 0) return [entry.a, entry.b];
-    return move.side === 'L' ? [entry.a, endsOf(table)[1]] : [endsOf(table)[0], entry.b];
+// move を打ったあとの、出せる端の目（四方に伸ばすときは最大4つ）
+function endsAfter(table, move, branch) {
+    const entry = orient(table, move.tile, move.side, branch);
+    let next = table;
+    let after = branch;
+    if (table.length > 0 && (move.side === 'U' || move.side === 'D')) after = { spinner: branch.spinner, arms: { ...branch.arms, [move.side]: [...branch.arms[move.side], entry] } };
+    else {
+        next = move.side === 'L' && table.length > 0 ? [entry, ...table] : [...table, entry];
+        if (branch && !branch.spinner && isDouble(move.tile)) after = { ...branch, spinner: move.tile };
+    }
+    return openEnds(next, after).map(e => e.pip);
 }
 
+// 四方に伸ばすときの、ビューや Game の軸と上下の列（1本の列なら null）
+const branchOf = (state) => (state.arms ? { spinner: state.spinner, arms: state.arms } : null);
+
 // move の値打ち（大きいほど打ちたい）。players：全員（missing は、パスで分かった「持っていない目」）
-export function moveValue(table, hand, move, players, seat) {
+export function moveValue(table, hand, move, players, seat, branch = null) {
     const rest = [...hand];
     rest.splice(rest.indexOf(move.tile), 1);
     if (rest.length === 0) return 1000;
     let value = pointsOf(move.tile) * 0.6 + (isDouble(move.tile) ? 1.5 : 0);
-    for (const pip of endsAfter(table, move)) {
+    for (const pip of endsAfter(table, move, branch)) {
         value += 1.6 * rest.filter(tile => hasPip(tile, pip)).length;
         for (const p of players) {
             if (p.id !== seat && countOf(p) > 0 && p.missing.includes(pip)) value += 1.2;
@@ -97,11 +106,11 @@ export function moveValue(table, hand, move, players, seat) {
 }
 
 // 値打ちのいちばん高い手。noise：値打ちに足す揺れの幅
-function quickMove(table, hand, moves, players, seat, random, noise) {
+function quickMove(table, hand, moves, players, seat, random, noise, branch) {
     let best = moves[0];
     let bestValue = -Infinity;
     for (const move of moves) {
-        const value = moveValue(table, hand, move, players, seat) + (noise ? (random() * 2 - 1) * noise : 0);
+        const value = moveValue(table, hand, move, players, seat, branch) + (noise ? (random() * 2 - 1) * noise : 0);
         if (value > bestValue) {
             best = move;
             bestValue = value;
@@ -116,7 +125,9 @@ function quickMove(table, hand, moves, players, seat, random, noise) {
 function imagine(view, hands) {
     const game = Object.create(Game.prototype);
     Object.assign(game, {
-        options: {},
+        options: view.arms ? { spinner: true } : {},
+        arms: view.arms ? { U: view.arms.U.map(e => ({ ...e })), D: view.arms.D.map(e => ({ ...e })) } : { U: [], D: [] },
+        spinner: view.spinner ?? null,
         players: view.players.map(p => ({ id: p.id, name: '', isCPU: true, hand: [...hands[p.id]], missing: [...p.missing], status: p.status, rank: p.rank, points: p.points })),
         phase: 'play',
         table: view.table.map(entry => ({ ...entry })),
@@ -132,7 +143,7 @@ function imagine(view, hands) {
 
 // 見えていない牌を、ほかの人の枚数に合わせて配る。パスした人が持っていないと分かっている目は、避けて配る
 function dealUnseen(view, random) {
-    const seen = new Set([...view.table.map(entry => entry.tile), ...view.hand]);
+    const seen = new Set([...view.table, ...(view.arms?.U ?? []), ...(view.arms?.D ?? [])].map(entry => entry.tile).concat(view.hand));
     const unseen = shuffle(TILES.filter(tile => !seen.has(tile)), random);
     const hands = view.players.map(() => []);
     hands[view.you] = [...view.hand];
@@ -153,7 +164,7 @@ function playOut(game, seat, random) {
     for (let i = 0; i < 100 && game.phase === 'play'; i++) {
         const turn = game.turn;
         const { moves } = game.legalFor(turn);
-        const command = quickMove(game.table, game.players[turn].hand, moves, game.players, turn, random, 0);
+        const command = quickMove(game.table, game.players[turn].hand, moves, game.players, turn, random, 0, game.branch());
         if (!game.applyCommand(turn, command)) break;
     }
     const me = game.players[seat];
@@ -193,12 +204,12 @@ export function decide(view, random, profile = PROFILES.normal) {
     profile = resolve(profile, random);
     if (profile.random) return toCommand(moves[Math.floor(random() * moves.length)]);
     if (profile.poor) {
-        const values = moves.map(move => moveValue(view.table, view.hand, move, view.players, view.you));
+        const values = moves.map(move => moveValue(view.table, view.hand, move, view.players, view.you, branchOf(view)));
         return toCommand(moves[values.indexOf(Math.min(...values))]);
     }
     if (profile.deals) return lookAhead(view, random, profile.deals);
     if (random() < profile.blunder) return toCommand(moves[Math.floor(random() * moves.length)]);
-    return quickMove(view.table, view.hand, moves, view.players, view.you, random, profile.noise);
+    return quickMove(view.table, view.hand, moves, view.players, view.you, random, profile.noise, branchOf(view));
 }
 
 // ヒント：人が操作する番に、CPU（つよい）が選ぶ手を返す。その席から見える情報だけで決める

@@ -3,6 +3,7 @@
  * 使い方: node scripts/cpu-match.mjs [試合数] [席ごとの強さ（easy,normal,strong,random を2〜4つ）]
  *   例: node scripts/cpu-match.mjs 400 strong,normal,normal,normal
  *       node scripts/cpu-match.mjs 400 strong,normal
+ * 3つ目に spinner を付けると「四方に伸ばす」
  * 始める人は席で変わるので、席による有利・不利がないように、強さの並びを試合ごとに回す
  */
 
@@ -11,8 +12,8 @@ import { runCpuStep, cpuActors, PROFILES } from '../public/js/cpu-player.js';
 
 const MAX_STEPS = 200;
 
-export function playMatch({ profiles, seed }) {
-    const game = new Game(profiles.map((p, i) => ({ name: `${p}${i}`, isCPU: true })), { seed });
+export function playMatch({ profiles, seed, spinner = false }) {
+    const game = new Game(profiles.map((p, i) => ({ name: `${p}${i}`, isCPU: true })), { seed, spinner });
     let steps = 0;
     while (!game.isOver() && steps < MAX_STEPS) {
         const seat = cpuActors(game)[0];
@@ -23,7 +24,7 @@ export function playMatch({ profiles, seed }) {
 }
 
 // 結果は、強さの並び（profiles の位置）ごとに数える。1位が並んだ試合は、並んだ人それぞれが1位として数える
-export function runMatches({ games, profiles, seedBase = 1 }) {
+export function runMatches({ games, profiles, seedBase = 1, spinner = false }) {
     const count = profiles.length;
     const result = {
         finished: 0, stuck: 0, blocked: 0, steps: [],
@@ -32,7 +33,7 @@ export function runMatches({ games, profiles, seedBase = 1 }) {
     for (let i = 0; i < games; i++) {
         const shift = i % count;
         const seated = profiles.map((_, seat) => profiles[(seat + shift) % count]);
-        const game = playMatch({ profiles: seated, seed: seedBase + i });
+        const game = playMatch({ profiles: seated, seed: seedBase + i, spinner });
         if (!game.isOver()) {
             result.stuck++;
             continue;
@@ -56,7 +57,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     if (count < 2 || count > 4) throw new Error('強さは2〜4つ指定します');
     if (profiles.some(p => !PROFILES[p])) throw new Error(`強さは ${Object.keys(PROFILES).join('・')} のどれかです`);
     const started = Date.now();
-    const r = runMatches({ games, profiles });
+    const r = runMatches({ games, profiles, spinner: process.argv[4] === 'spinner' });
     const avg = (list) => (list.reduce((s, v) => s + v, 0) / Math.max(1, list.length)).toFixed(2);
     const sorted = [...r.steps].sort((a, b) => a - b);
     console.log(`${games}試合（${count}人：${profiles.join(' / ')}）${Date.now() - started}ms`);

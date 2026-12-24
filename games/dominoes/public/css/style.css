@@ -418,3 +418,10 @@ dialog h2:focus-visible { outline: none; }
 #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { order: -1; box-sizing: border-box; flex: 0 0 auto; align-self: center; justify-self: center; grid-column: 1 / -1; width: 328px; max-width: 100%; min-height: 44px; }
 #screen-title :has(> :is(#resume, #resume-button, #continue):is(.primary, .btn-primary):not([hidden], .hidden)) > :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn, #start-round) { flex: 1 1 auto; align-self: auto; justify-self: stretch; grid-column: auto; width: auto; }
 @media (max-height: 500px) { #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { width: 200px; } }
+
+/* 四方に伸ばす：軸の牌に印。上下の列は、本線の上と下の段に折り返して並べる */
+.board .tile.spinner::after { content: '軸'; position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); padding: 0 3px; border-radius: 5px; background: #0a1c24; color: var(--gold); font-size: 9px; font-weight: 800; line-height: 11px; }
+.main-line, .arm { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--gap); width: 100%; }
+.arm { row-gap: var(--gap); }
+.arm-name { color: var(--muted); font-size: 10px; font-weight: 800; white-space: nowrap; }
+.actions .btn.side { flex: 1 1 0; min-width: 0; max-width: 100px; padding: 0 4px; }

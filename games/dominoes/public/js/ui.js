@@ -6,7 +6,7 @@
  * 場は、牌の列（左端から右端へ、折り返しながら並べる）。ほかの人の席は上に横に並べ、自分の手札は下に立てて置く
  */
 
-import { tileText, handPoints } from './game.js';
+import { tileText, handPoints, armsOpen, openEnds, SIDE_NAMES } from './game.js';
 import { LEVELS, normalizeLevel, suggestFromView } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -24,9 +24,10 @@ const SETTINGS_KEY = 'dominoes.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const COUNTS = { 2: '2人', 3: '3人', 4: '4人' };
+const SPINNER = { off: 'なし', on: 'あり' };
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 650, play: 560, pass: 850 };
-const SIDE_NAMES = { L: '左', R: '右' };
+const SIDE_ARROWS = { L: '◀ ', R: '▶ ', U: '▲ ', D: '▼ ' };
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -34,9 +35,9 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = loadJson(key, {});
-        return { count: [2, 3, 4].includes(saved.count) ? saved.count : 4, level: normalizeLevel(saved.level) };
+        return { count: [2, 3, 4].includes(saved.count) ? saved.count : 4, level: normalizeLevel(saved.level), spinner: saved.spinner === 'on' ? 'on' : 'off' };
     } catch {
-        return { count: 4, level: 'normal' };
+        return { count: 4, level: 'normal', spinner: 'off' };
     }
 }
 
@@ -71,7 +72,8 @@ export default class UI {
             minPlayers: 2,
             maxPlayers: 4,
             settings: [
-                { key: 'level', label: 'CPU の強さ', options: options(LEVELS) }
+                { key: 'level', label: 'CPU の強さ', options: options(LEVELS) },
+                { key: 'spinner', label: '四方に伸ばす', options: options(SPINNER) }
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onUpdate(),
@@ -161,9 +163,9 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { count, level } = this.settings;
+        const { count, level, spinner } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: {}, level });
+        this.startGame({ players, options: spinner === 'on' ? { spinner: true } : {}, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -200,6 +202,7 @@ export default class UI {
         });
         choose('#count', 'count', Number);
         choose('#level', 'level', normalizeLevel);
+        choose('#spinner', 'spinner', value => (value === 'on' ? 'on' : 'off'));
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
@@ -263,6 +266,7 @@ export default class UI {
         };
         segment('#count', COUNTS, this.settings.count);
         segment('#level', LEVELS, this.settings.level);
+        segment('#spinner', SPINNER, this.settings.spinner);
     }
 
     // タイトルの絵：つながった3枚の牌
@@ -282,7 +286,7 @@ export default class UI {
         return !!view && this.idle() && view.phase === 'play' && view.you !== null && view.turn === view.you;
     }
 
-    // tile を出せる側（L・R）
+    // tile を出せる側（L・R・U・D）
     sidesOf(tile) {
         return this.view.legal.moves.filter(m => m.tile === tile).map(m => m.side);
     }
@@ -300,7 +304,7 @@ export default class UI {
         if (this.picked === tile) {
             if (sides.length === 1) return this.playPicked(sides[0]);
             music.play('error');
-            this.toast('置く側（左・右）を選んでください');
+            this.toast(`置く側（${sides.map(s => SIDE_NAMES[s]).join('・')}）を選んでください`);
             return;
         }
         music.play('select');
@@ -549,22 +553,43 @@ export default class UI {
             const target = this.picked && moves.some(m => m.side === side && m.tile === this.picked);
             return { cls: `${mine ? 'mine' : ''} ${target ? 'target' : ''}`, attrs: mine ? 'role="button"' : '' };
         };
+        const endOf = (side, pip) => {
+            const { cls, attrs } = mark(side);
+            return endHtml(pip, side, { cls, attrs: `${attrs} data-label="${SIDE_NAMES[side]}" aria-label="${SIDE_NAMES[side]}の端：${pip}"` });
+        };
+        const tileOfEntry = (entry) => {
+            const spinner = entry.tile === d.spinner;
+            const html = tileHtml(entry.tile, { a: entry.a, b: entry.b, cls: `${d.fresh.includes(entry.tile) ? 'fresh' : ''}${spinner ? ' spinner' : ''}` });
+            return spinner ? html.replace('aria-label="', 'aria-label="軸の') : html;
+        };
+        const over = d.phase === 'end';
         let html;
+        let arms = [];
         if (d.table.length === 0) {
             html = startHtml(mark('R'));
         } else {
-            const tiles = d.table.map(entry => tileHtml(entry.tile, { a: entry.a, b: entry.b, cls: d.fresh.includes(entry.tile) ? 'fresh' : '' }));
-            html = d.phase === 'end'
-                ? tiles.join('')
-                : endHtml(d.ends[0], 'L', { ...mark('L'), attrs: `${mark('L').attrs} data-label="左" aria-label="左の端：${d.ends[0]}"` })
-                    + tiles.join('')
-                    + endHtml(d.ends[1], 'R', { ...mark('R'), attrs: `${mark('R').attrs} data-label="右" aria-label="右の端：${d.ends[1]}"` });
+            const tiles = d.table.map(tileOfEntry);
+            html = over ? tiles.join('') : endOf('L', d.ends[0]) + tiles.join('') + endOf('R', d.ends[1]);
+            // 軸の上下の列は、本線の上と下の段に、軸から外へ向かって左から並べる
+            if (d.arms && armsOpen(d.table, d.spinner)) {
+                const pips = Object.fromEntries(openEnds(d.table, d).map(e => [e.side, e.pip]));
+                arms = ['U', 'D'].map(side => ({
+                    side,
+                    count: d.arms[side].length + 2,
+                    html: `<div class="arm" role="group" aria-label="軸の${SIDE_NAMES[side]}の列"><span class="arm-name">軸の${SIDE_NAMES[side]}</span>${d.arms[side].map(tileOfEntry).join('')}${over ? '' : endOf(side, pips[side])}</div>`
+                }));
+                html = arms[0].html + `<div class="main-line">${html}</div>` + arms[1].html;
+            }
         }
         // 数に合わせて、1段に並べる枚数を決める（牌の大きさは CSS が決める）
         const n = d.table.length + 2;
-        const k = n <= 8 ? 4 : n <= 15 ? 5 : n <= 24 ? 6 : 8;
+        const all = n + arms.reduce((sum, arm) => sum + arm.count, 0);
+        const k = all <= 8 ? 4 : all <= 15 ? 5 : all <= 24 ? 6 : 8;
+        const rows = arms.length
+            ? [n, ...arms.map(arm => arm.count)].reduce((sum, c) => sum + Math.ceil(c / k), 0)
+            : Math.ceil(n / k) + (n > 8 ? 0 : 1);
         $('#board').style.setProperty('--k', k);
-        $('#board').style.setProperty('--rows', Math.ceil(n / k) + (n > 8 ? 0 : 1));
+        $('#board').style.setProperty('--rows', rows);
         $('#board').innerHTML = html;
     }
 
@@ -605,7 +630,10 @@ export default class UI {
             html = `${spectator ? '' : '<button class="btn primary" data-act="again">もう一度</button>'}<button class="btn secondary" data-act="result">結果</button>`;
         } else if (this.canAct()) {
             const sides = this.picked ? this.sidesOf(this.picked) : [];
-            if (sides.length === 1) {
+            if (sides.length > 1 && view.arms) {
+                const pips = Object.fromEntries(openEnds(view.table, view).map(e => [e.side, e.pip]));
+                html = sides.map(side => `<button class="btn primary side" data-act="play" data-side="${side}" aria-label="${SIDE_NAMES[side]}に出す（端は${pips[side]}）">${SIDE_ARROWS[side]}${SIDE_NAMES[side]}<small>${pips[side]}</small></button>`).join('');
+            } else if (sides.length === 1) {
                 html = `<button class="btn primary" data-act="play" data-side="${sides[0]}">出す</button>`;
             } else if (sides.length === 2) {
                 const [left, right] = view.ends;
