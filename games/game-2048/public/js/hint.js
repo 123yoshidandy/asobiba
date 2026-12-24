@@ -8,7 +8,7 @@
  * 「3の倍数」は、画面に出ている次の数だけを使い、その先の数は 1・2・3 が同じ割合で出るものとする（見えない順番は読まない）
  */
 
-import { DIRS, FOUR_RATE, WALL, dirsOf, slide, emptyCells, canCombine, nextValue } from './game.js';
+import { DIRS, FOUR_RATE, WALL, dirsOf, slide, emptyCells, canCombine, canFib, fibRank, nextValue } from './game.js';
 
 const SAMPLE_CELLS = 6; // 出現を数えるマスの上限
 
@@ -86,20 +86,21 @@ export function evaluateShaped(board, size, variant) {
     let empty = 0;
     let smooth = 0;
     let pairs = 0;
+    const fib = variant === 'fib';
     const pull = new Array(corners.length).fill(0);
     for (let r = 0; r < size; r++) {
         for (let c = 0; c < size; c++) {
             const v = board[r * size + c];
             if (v === WALL) continue;
             if (!v) { empty++; continue; }
-            const x = rank(v);
+            const x = fib ? fibRank(v) : rank(v);
             for (let k = 0; k < corners.length; k++) pull[k] += x * x * (corners[k][0] * (c - half) + corners[k][1] * (r - half));
             for (const [dc, dr] of steps) {
                 if (c + dc < 0 || c + dc >= size || r + dr >= size) continue;
                 const w = board[(r + dr) * size + c + dc];
                 if (w <= 0) continue;
-                smooth -= Math.abs(x - rank(w));
-                if (w === v) pairs++;
+                smooth -= Math.abs(x - (fib ? fibRank(w) : rank(w)));
+                if (fib ? canFib(v, w) : w === v) pairs++;
             }
         }
     }
@@ -121,7 +122,8 @@ function chance(board, size, depth, variant) {
     const cells = sampleCells(empty);
     let total = 0;
     for (const i of cells) {
-        for (const [value, p] of [[2, 1 - FOUR_RATE], [4, FOUR_RATE]]) {
+        const low = variant === 'fib' ? 1 : 2;
+        for (const [value, p] of [[low, 1 - FOUR_RATE], [low * 2, FOUR_RATE]]) {
             board[i] = value;
             total += p * maxValue(board, size, depth, variant);
             board[i] = 0;

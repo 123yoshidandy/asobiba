@@ -274,6 +274,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .dir.downright { grid-column: 3; grid-row: 3; }
 .dpad.six .dir.left { grid-column: 1; }
 #variant button, #foe button, #play button { min-width: 0; padding: 0 10px; }
+/* 遊び方は5つ並ぶので詰める */
+#variant { gap: 2px; }
+#variant button { padding: 0 6px; font-size: 13px; }
 .dir.recommended, .dp.recommended { color: #3a2600; background: linear-gradient(#ffe9a6, var(--gold)); outline: 3px solid var(--gold); outline-offset: 1px; box-shadow: 0 0 12px 2px rgba(255, 209, 102, .8); }
 .dir:disabled { opacity: .35; cursor: default; }
 

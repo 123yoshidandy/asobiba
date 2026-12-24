@@ -10,6 +10,8 @@
  *   新しいタイル（1・2・3）は、動いた列の、うしろの端の空きマスに現れる。次の数は見せる
  *   得点は、合体でできた数の合計
  *
+ * 「フィボナッチ」（variant: 'fib'）：1 と 1 で 2、あとはフィボナッチ数列の隣どうし（1と2、2と3、3と5…）が足せる。新しいタイルは 1（9割）か 2
+ *
  * 盤の形を変える遊び方（合体と出現は 2048 と同じ）：
  *   'wall'：壁のマス（-1）がある四角い盤。タイルは壁を越えない
  *   'hex'：六角の盤。6方向に動かす。(2r+1) × (2r+1) の配列を軸座標（列 = q、行 = r）として使い、盤の外は -1
@@ -30,7 +32,14 @@ export const LEVELS = {
 export const LEVEL_IDS = Object.keys(LEVELS);
 export const DEFAULT_LEVEL = 'normal';
 
-export const VARIANTS = { classic: { id: 'classic', label: '2048' }, three: { id: 'three', label: '3の倍数' }, hex: { id: 'hex', label: '六角' }, wall: { id: 'wall', label: '壁' } };
+export const VARIANTS = { classic: { id: 'classic', label: '2048' }, three: { id: 'three', label: '3の倍数' }, hex: { id: 'hex', label: '六角' }, wall: { id: 'wall', label: '壁' }, fib: { id: 'fib', label: 'フィボナッチ' } };
+
+// フィボナッチ数列（1, 2, 3, 5, …）。fibRank は、何番目か（1 が 1。0 は空き）
+export const FIBS = [1, 2];
+while (FIBS.length < 30) FIBS.push(FIBS[FIBS.length - 1] + FIBS[FIBS.length - 2]);
+export const fibRank = (v) => (v ? FIBS.indexOf(v) + 1 : 0);
+export const canFib = (a, b) => (a === 1 && b === 1) || (a > 0 && b > 0 && Math.abs(fibRank(a) - fibRank(b)) === 1);
+const FIB_TARGETS = { easy: 987, normal: 610, hard: 89 };
 export const normalizeVariant = (id) => (Object.hasOwn(VARIANTS, id) ? id : 'classic');
 
 export const WALL = -1;
@@ -57,7 +66,7 @@ export function emptyBoard(level, variant) {
 
 // 「3の倍数」の目標と、難しさの説明
 const THREE_TARGETS = { easy: 768, normal: 384, hard: 96 };
-const VARIANT_TARGETS = { three: THREE_TARGETS, hex: HEX_TARGETS, wall: WALL_TARGETS };
+const VARIANT_TARGETS = { three: THREE_TARGETS, hex: HEX_TARGETS, wall: WALL_TARGETS, fib: FIB_TARGETS };
 export const targetOf = (level, variant) => VARIANT_TARGETS[variant]?.[normalizeLevel(level)] ?? LEVELS[normalizeLevel(level)].target;
 export const levelNote = (level, variant) => {
     const id = normalizeLevel(level);
@@ -65,6 +74,7 @@ export const levelNote = (level, variant) => {
     if (variant === 'three') return `${size}×${size}の盤。目標は ${THREE_TARGETS[id]}。1+2 で 3`;
     if (variant === 'hex') return `1辺 ${(HEX_SIZES[id] + 1) / 2} の六角の盤。目標は ${HEX_TARGETS[id]}`;
     if (variant === 'wall') return `${size}×${size}で壁が${WALLS[id].length}つ。目標は ${WALL_TARGETS[id]}`;
+    if (variant === 'fib') return `${size}×${size}の盤。目標は ${FIB_TARGETS[id]}。1・1・2・3・5 と合わせる`;
     return note;
 };
 
@@ -183,9 +193,9 @@ export function slide(board, size, dir, variant = 'classic') {
         for (const from of line) {
             const value = board[from];
             if (!value) continue;
-            if (last >= 0 && next[line[last]] === value) {
-                next[line[last]] = value * 2;
-                gained += value * 2;
+            if (last >= 0 && (variant === 'fib' ? canFib(next[line[last]], value) : next[line[last]] === value)) {
+                next[line[last]] += value;
+                gained += next[line[last]];
                 moves.push({ from, to: line[last], value, merged: true });
                 last = -1;
             } else {
@@ -228,13 +238,13 @@ export const maxTile = (board) => board.reduce((a, b) => (b > a ? b : a), 0);
 // ===== 出現（シードと番号だけで決まる）=====
 
 // n 個目の出現：{ i（空きマスの番号）, value }。空きがなければ null
-export function spawnAt(seed, n, board) {
+export function spawnAt(seed, n, board, variant = 'classic') {
     const empty = emptyCells(board);
     if (!empty.length) return null;
     // n ごとに別の乱数列にする（番号を混ぜてから乱数を作る）
     const random = createRandom((seed ^ Math.imul(n + 1, 0x9E3779B1)) >>> 0);
     const i = empty[Math.floor(random() * empty.length)];
-    const value = random() < FOUR_RATE ? 4 : 2;
+    const value = (random() < FOUR_RATE ? 2 : 1) * (variant === 'fib' ? 1 : 2);
     return { i, value };
 }
 
@@ -278,7 +288,7 @@ function spawn(game, cells = null) {
         const open = cells ?? emptyCells(game.board);
         const random = createRandom((game.seed ^ Math.imul(game.spawns + 1, 0x9E3779B1)) >>> 0);
         tile = open.length ? { i: open[Math.floor(random() * open.length)], value: threeValue(game.seed, game.spawns) } : null;
-    } else tile = spawnAt(game.seed, game.spawns, game.board);
+    } else tile = spawnAt(game.seed, game.spawns, game.board, game.variant);
     if (!tile) return null;
     game.board[tile.i] = tile.value;
     game.spawns++;

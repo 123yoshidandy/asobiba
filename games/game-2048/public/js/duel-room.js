@@ -27,6 +27,8 @@ export function createDuelRoom({ GameError, race }) {
             }
         },
 
+        canStart: (lobby) => (lobby.settings?.play === 'duel' && lobby.players.filter(p => !p.left).length !== 2 ? '置く側と動かす側の対戦は、2人で遊びます' : race.canStart?.(lobby) ?? null),
+
         create(context) {
             const { players, settings, random } = context;
             if (settings.play !== 'duel') return race.create(context);
