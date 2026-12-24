@@ -61,12 +61,10 @@ describe('17歩', () => {
         expect(game.ronValue(0, wait * 4 + 1, { ippatsu: false, houtei: false })).toBe(null);
     });
 
-    it('オンラインの部屋は、設定で17歩を選ぶと2人で始まる', async () => {
+    it('オンラインの部屋は、2人なら17歩で始まる（人数の設定は「部屋の人数で決める」のままでもよい）', async () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['あお', 'みどり']);
-        await a.send('start');
-        expect(a.last('error').message).toContain('17歩');
-        await a.send('setSettings', { settings: { count: '2', tiles: 'clear' } });
+        await a.send('setSettings', { settings: { tiles: 'clear' } });
         await a.send('start');
         expect(a.last('error').message).toContain('透ける牌');
         await a.send('setSettings', { settings: { tiles: 'normal' } });
