@@ -19,7 +19,7 @@ import { createTap, toFieldX } from './gesture.js';
 import { COLORS, drawBall, drawBrick, drawGame, drawPaddle, sceneOf } from './render.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { createSeed } from './random.js';
-import { bestText, formatClock, formatScore, normalizeStats, recordGame, unlockedStages } from './stats.js';
+import { bestText, formatClock, formatScore, normalizeStats, recordGame, recordStage, unlockedStages } from './stats.js';
 import { load, save } from './storage.js';
 import { music, playSong, songForStage } from './music.js';
 import { recordResult } from './netplay/user-stats.js';
@@ -451,6 +451,8 @@ export default class UI {
                 this.addLog(`ボールを落とした（ライフ ${event.lives}）`);
                 break;
             case 'clear':
+                // 途中でやめても次のステージを選べるように、到達したステージだけ先に残す（オンラインは数えない）
+                if (!this.inRace && recordStage(this.stats, this.game.difficulty, summary(this.game).reached)) save('stats', this.stats);
                 music.play('stage');
                 this.shake = 4;
                 this.toast(`ステージクリア！ +${formatScore(event.bonus)}`);
@@ -574,6 +576,15 @@ export default class UI {
         dialog.querySelector('h2')?.focus();
     }
 
+    // 今のゲームを捨ててよいかの確かめ。purpose：'home'（タイトルへ戻る）か 'new'（最初から）
+    askLeave(purpose) {
+        this.leaveFor = purpose;
+        const again = purpose === 'new';
+        $('leave-title').textContent = again ? '最初からやり直しますか？' : 'タイトルへ戻りますか？';
+        $('leave-yes').textContent = again ? '最初から' : '戻る';
+        this.openDialog($('leave-dialog'));
+    }
+
     bind() {
         const field = $('field');
         field.addEventListener('pointerdown', (e) => this.onFieldDown(e));
@@ -597,11 +608,19 @@ export default class UI {
         $('result-home').addEventListener('click', () => { $('result').close(); this.showTitle(); });
         $('pause').addEventListener('click', () => this.pause());
         $('resume-game').addEventListener('click', () => $('menu-dialog').close());
-        $('new-game').addEventListener('click', () => { this.menuAction = 'new'; $('menu-dialog').close(); });
+        $('new-game').addEventListener('click', () => {
+            // 打ち出したあとなら、確かめてから（確かめの間も、止めたまま）
+            const g = this.game;
+            const started = Boolean(g) && (g.t > 0 || g.phase !== 'serve');
+            if (started) this.paused = true;
+            this.menuAction = started ? 'confirm-new' : 'new';
+            $('menu-dialog').close();
+        });
         $('menu-dialog').addEventListener('close', () => {
             const action = this.menuAction;
             this.menuAction = null;
             if (action === 'new') this.startGame();
+            else if (action === 'confirm-new') this.askLeave('new');
             else this.resume();
         });
         $('home').addEventListener('click', () => {
@@ -615,11 +634,18 @@ export default class UI {
                 return;
             }
             this.holdGame();
-            this.openDialog($('leave-dialog'));
+            this.askLeave('home');
         });
-        $('leave-yes').addEventListener('click', () => { $('leave-dialog').close(); this.showTitle(); });
+        $('leave-yes').addEventListener('click', () => { this.leaveConfirmed = true; $('leave-dialog').close(); });
         $('leave-no').addEventListener('click', () => $('leave-dialog').close());
-        $('leave-dialog').addEventListener('close', () => { if (!$('screen-game').hidden) this.openMenu(); });
+        $('leave-dialog').addEventListener('close', () => {
+            const confirmed = this.leaveConfirmed;
+            this.leaveConfirmed = false;
+            if (!confirmed) {
+                if (!$('screen-game').hidden) this.openMenu();
+            } else if (this.leaveFor === 'new') this.startGame();
+            else this.showTitle();
+        });
 
         const openHelp = () => this.openDialog($('help'));
         $('open-help-title').addEventListener('click', openHelp);

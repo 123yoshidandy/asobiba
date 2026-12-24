@@ -6,6 +6,7 @@
  *   bestStage：クリアしたステージの最高（0〜3。どのステージから始めても、そこまでクリアした数）
  *   won：全ステージをクリアした回数
  * 1回は、ライフがなくなるか、全ステージをクリアするまで（途中でやめたものは数えない）
+ * ただし bestStage だけは、ステージをクリアした時点で残す（recordStage。途中でやめても、次のステージを選べる）
  */
 
 import { DIFFICULTY_IDS, STAGES } from './game.js';
@@ -31,6 +32,15 @@ export function normalizeStats(raw) {
         };
     }
     return base;
+}
+
+// ステージをクリアした（reached：クリアしたステージの番号）。到達したステージだけを残し、回数と得点は数えない。返り値：増えたか
+export function recordStage(stats, difficulty, reached) {
+    const level = stats[difficulty];
+    const stage = Math.min(STAGES, count(reached));
+    if (!level || stage <= level.bestStage) return false;
+    level.bestStage = stage;
+    return true;
 }
 
 /**
@@ -67,7 +77,7 @@ export function formatClock(frames) {
 // 難しさごとの、タイトル画面の「最高」の一言
 export function bestText(stats, difficulty) {
     const level = stats[difficulty];
-    if (!level || !level.played) return 'まだ遊んでいません';
+    if (!level || (!level.played && !level.bestStage)) return 'まだ遊んでいません';
     const stage = level.won ? `ぜんぶクリア ${level.won} 回` : `ステージ ${level.bestStage} まで`;
     return level.bestScore ? `最高 ${formatScore(level.bestScore)} 点・${stage}` : stage;
 }

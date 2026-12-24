@@ -85,8 +85,8 @@
 
     <!-- タイトルへ戻る確認 -->
     <dialog id="leave-dialog" class="sheet">
-        <h2 tabindex="-1" autofocus>タイトルへ戻りますか？</h2>
-        <p class="muted note">今のゲームは、ここで終わります（記録には残りません）。</p>
+        <h2 id="leave-title" tabindex="-1" autofocus>タイトルへ戻りますか？</h2>
+        <p class="muted note">今のゲームは、ここで終わります（得点は記録に残りません）。</p>
         <div class="buttons wrap">
             <button id="leave-yes" class="btn secondary">戻る</button>
             <button id="leave-no" class="btn primary">続ける</button>
@@ -133,7 +133,7 @@
             <h3 data-tab="ステージ">ステージと難しさ</h3>
             <p>ステージは、<strong>やさしい・ふつう・むずかしい</strong>のどれでも同じ形で、全部で <span data-num="stages"></span> 面です。難しさで、<strong>ボールの速さ</strong>・<strong>パドルの幅</strong>・<strong>はじめのライフ</strong>・<strong>アイテムの出やすさ</strong>が変わります。</p>
             <div data-pic="stages"></div>
-            <p>タイトル画面で、クリアしたステージの次まで、はじめるステージを選べます。ステージ 1 から始めた遊びだけが、最高得点になります。</p>
+            <p>タイトル画面で、クリアしたステージの次まで、はじめるステージを選べます（途中でやめても、クリアした分は残ります）。ステージ 1 から始めた遊びだけが、最高得点になります。</p>
             <p>手を止めたり、ほかの画面に切り替えたりすると、<strong>自動で一時停止</strong>します。再開すると、2 秒数えてから動き出します。「視差効果を減らす」の設定のときは、画面の揺れと光りを出しません。</p>
             <h3>操作・オンライン</h3>
             <p><strong>オンライン</strong>：「オンラインで遊ぶ」では、2〜4人（CPU も入れられます）が<strong>同じシード</strong>（打ち出す向きとアイテムの出方が同じ）で、ステージ 1 から同時に遊び、<strong>制限時間のあいだの得点</strong>で並びます。ライフがなくなったら、その得点で確定します。画面の上に、残り時間と全員の得点が出ます。一時停止はできません。</p>

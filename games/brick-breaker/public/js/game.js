@@ -9,6 +9,7 @@
  *   difficulty：'easy'・'normal'・'hard'（ボールの速さ・パドルの幅・ライフ・アイテムの出やすさ）
  *   phase：'serve'（ボールがパドルにのっている）→ 'play' → 'clear'（ステージクリア。少し待って次へ）→ … → 'won'（全ステージ）か 'over'（ライフがなくなった）
  *   操作：{ type: 'aim', x }（パドルの真ん中の位置）・{ type: 'launch' }
+ *   長くブロックに当たらないときは、次にパドルか壁に当たるところで、横の向きを少しずらす（速さは変えない）
  *   できごと（game.emit が設定されていれば呼ぶ。音・光り用）：launch・wall・paddle・hit・break・wallhit・item・drop・split・life-lost・clear・stage・over・won
  */
 
@@ -38,7 +39,7 @@ export const SLOW_FRAMES = 12 * FPS;   // ボールが遅くなっている間
 export const SLOW_NUM = 7;             // 遅いときは 7/10 の速さ
 export const SLOW_DEN = 10;
 export const CLEAR_FRAMES = 110;       // ステージクリアのあと、次を始めるまで
-export const IDLE_FRAMES = 12 * FPS;   // ブロックに当たらないまま続いたら、ボールの向きを少しずらす
+export const IDLE_FRAMES = 12 * FPS;   // ブロックに当たらないまま続いたら、次にパドルか壁に当たるときに、ボールの向きを少しずらす
 export const MAX_SPEED = 460;
 
 // 難しさ。speed はボールの速さ（1 サブステップに進む量。FP が 1 マス。1 フレームだと 4 倍）、pad はパドルの幅、drop はブロックを壊したときにアイテムが出る確率
@@ -203,6 +204,21 @@ function keepVertical(ball) {
     if (Math.abs(ball.vy) < least) ball.vy = (ball.vy < 0 ? -1 : 1) * least;
 }
 
+// 予約した「ずらし」（ball.nudge：-1 か 1）を、跳ね返った直後に入れる。飛んでいる途中では曲げない。速さ（ベクトルの長さ）は変えない
+// keepSide：壁で跳ね返ったときは、横の向きを裏返さない（壁のほうへ戻さない）
+function applyNudge(ball, keepSide) {
+    if (!ball.nudge) return;
+    let shift = Math.round(ball.s / 6) * ball.nudge;
+    delete ball.nudge;
+    const next = ball.vx + shift;
+    if (Math.abs(next) < Math.abs(shift) / 2 || (keepSide && next * ball.vx < 0)) shift = -shift; // ほぼ真上になる向きも避ける
+    const vx = ball.vx + shift;
+    const square = ball.vx * ball.vx + ball.vy * ball.vy;
+    ball.vy = Math.round(ball.vy * Math.sqrt(square / (vx * vx + ball.vy * ball.vy)));
+    keepVertical(ball);
+    ball.vx = Math.sign(vx) * Math.round(Math.sqrt(Math.max(0, square - ball.vy * ball.vy)));
+}
+
 // ---------- 操作 ----------
 
 function execute(game, command) {
@@ -344,6 +360,7 @@ function hitBricks(game, b) {
         b.vy -= Math.round(2 * dot * dy / n2);
     }
     keepVertical(b);
+    if (game.board[best.row][best.col].wall) applyNudge(b, true);
     damage(game, best.row, best.col);
 }
 
@@ -360,6 +377,7 @@ function hitPaddle(game, b) {
     const idx = Math.min(16, Math.max(0, Math.round(8 * (b.x - center) / (half + R)) + 8));
     aim(b, idx, targetSpeed(game));
     b.y = top - R;
+    applyNudge(b, false);
     game.combo = 0;
     emit(game, { type: 'paddle', offset: (idx - 8) / 8 });
 }
@@ -372,14 +390,14 @@ function moveBall(game, b) {
     b.y += b.vy;
     if (b.x < R) {
         b.x = R;
-        if (b.vx < 0) { b.vx = -b.vx; emit(game, { type: 'wall' }); }
+        if (b.vx < 0) { b.vx = -b.vx; applyNudge(b, true); emit(game, { type: 'wall' }); }
     } else if (b.x > FW * FP - R) {
         b.x = FW * FP - R;
-        if (b.vx > 0) { b.vx = -b.vx; emit(game, { type: 'wall' }); }
+        if (b.vx > 0) { b.vx = -b.vx; applyNudge(b, true); emit(game, { type: 'wall' }); }
     }
     if (b.y < R) {
         b.y = R;
-        if (b.vy < 0) { b.vy = -b.vy; keepVertical(b); emit(game, { type: 'wall' }); }
+        if (b.vy < 0) { b.vy = -b.vy; keepVertical(b); applyNudge(b, true); emit(game, { type: 'wall' }); }
     }
     hitBricks(game, b);
     if (game.phase !== 'play') return;
@@ -496,13 +514,9 @@ export function step(game) {
     if (game.wide > 0) game.wide--;
     if (game.slow > 0) game.slow--;
     if (game.idle >= IDLE_FRAMES) {
-        // 長くブロックに当たらないとき：ボールの横の向きを、決まった量ずらす
+        // 長くブロックに当たらないとき：次にパドルか壁に当たるところで、ボールの横の向きをずらす（どちらへかは、ここで決める）
         game.idle = 0;
-        for (const b of game.balls) {
-            const nudge = Math.round(b.s / 6) * (game.rand() < 0.5 ? -1 : 1);
-            b.vx += nudge;
-            rescale(b, b.s);
-        }
+        for (const b of game.balls) b.nudge = game.rand() < 0.5 ? -1 : 1;
     }
     const speed = targetSpeed(game);
     for (const b of game.balls) if (b.s !== speed) rescale(b, speed);

@@ -487,13 +487,29 @@ describe('打ち出しと操作', () => {
         expect(game.log).toHaveLength(0);
     });
 
-    it('長くブロックに当たらないと、ボールの横向きがずれる', () => {
-        const game = boardGame(TWO('r'), [ball(180, 300, 100, -250)], { paddleX: 180 });
+    it('長くブロックに当たらないと、次に壁に当たるときに横向きがずれる。速さは変わらず、飛んでいる途中では曲がらない', () => {
+        const game = boardGame(TWO('r'), [ball(300, 300, 100, -250)], { paddleX: 180 });
         game.idle = IDLE_FRAMES - 1;
-        const vx = game.balls[0].vx;
+        const length = Math.hypot(100, -250);
         step(game);
-        expect(game.balls[0].vx).not.toBe(vx);
         expect(game.idle).toBe(0);
+        expect(game.balls[0].vx).toBe(100);
+        expect(game.balls[0].vy).toBe(-250);
+        runUntil(game, g => !g.balls[0].nudge, 120);
+        const b = game.balls[0];
+        expect(b.vx).toBeLessThan(0);
+        expect(b.vx).not.toBe(-100);
+        expect(Math.abs(Math.hypot(b.vx, b.vy) - length)).toBeLessThan(2);
+    });
+
+    it('真上へのくり返し（パドルと天井の往復）は、ずらしで抜ける', () => {
+        const game = steadyGame(TWO('r'));
+        game.idle = IDLE_FRAMES - 1;
+        step(game);
+        runUntil(game, g => !g.balls[0].nudge, 600);
+        const b = game.balls[0];
+        expect(b.vx).not.toBe(0);
+        expect(Math.abs(Math.hypot(b.vx, b.vy) - 282)).toBeLessThan(2);
     });
 });
 
