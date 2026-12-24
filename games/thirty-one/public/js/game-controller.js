@@ -13,6 +13,7 @@ import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 const CPU_DELAY_MS = [750, 1250];  // CPU が打つまでの間（毎回少しずつ違う）
 const AFTER_ROUND_MS = 600;         // ラウンドが替わったあと、場を見せる分だけ待つ
+const SKIP_DELAY_MS = 60;           // 「結果まで進める」を押したあとの、CPU の間
 const SAVE_KEY = 'thirty-one.save';
 
 const saveSlot = createSaveSlot(SAVE_KEY, {
@@ -37,7 +38,14 @@ export default class LocalGameController {
         this.humanSeat = this.game.players.findIndex(p => !p.isCPU);
         this.cancelCpu = null;
         this.paused = false;
+        this.skipping = false;
         this.save();
+    }
+
+    // 自分が脱落したあと、決着まで CPU を急いで動かす
+    skipToEnd() {
+        this.skipping = true;
+        this.setPaused(false);
     }
 
     // ラウンドの結果を読んでいる間は、CPU を止める
@@ -83,6 +91,7 @@ export default class LocalGameController {
         const [min, max] = CPU_DELAY_MS;
         let delay = min + Math.random() * (max - min);
         if (game.lastAction === null) delay += AFTER_ROUND_MS;
+        if (this.skipping) delay = SKIP_DELAY_MS;
         if (this.stallGuard.stopped(this.game)) return;
         this.cancelCpu = Motion.afterIdle(() => {
             this.cancelCpu = null;

@@ -53,6 +53,7 @@ export default class UI {
         this.couldAct = false;
         this.lastSeq = 0;       // 音を鳴らした直前の操作の番号
         this.shownRound = 0;    // 結果を出したラウンド
+        this.skipping = false;  // 脱落して「結果まで進める」を押したあと
         this.recordedId = null;
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
@@ -123,6 +124,7 @@ export default class UI {
         this.selHand = null;
         this.selTable = null;
         this.couldAct = false;
+        this.skipping = false;
         this.logLines = [];
         this.logSeen = 0;
         this.view = this.controller.getView();
@@ -152,6 +154,7 @@ export default class UI {
 
     stopGame() {
         this.resultClosed = false;
+        this.skipping = false;
         this.controller?.stop();
         this.controller = null;
         ['#round-result', '#result', '#log-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
@@ -281,7 +284,20 @@ export default class UI {
         this.renderActions();
     }
 
+    // 自分が脱落して、決着を待つだけか（端末内の対戦だけ）
+    canSkip() {
+        const view = this.view;
+        return !!view && !this.controller?.isOnline && view.phase === 'play' && view.you !== null && view.players[view.you].lives <= 0;
+    }
+
     doAction(act) {
+        if (act === 'skip') {
+            if (!this.canSkip() || this.skipping) return undefined;
+            music.play('select');
+            this.skipping = true;
+            this.renderActions();
+            return this.controller.skipToEnd();
+        }
         if (!this.canAct()) return;
         const send = (command) => {
             this.selHand = null;
@@ -326,8 +342,11 @@ export default class UI {
         const view = this.view;
         if (view.lastRound && view.lastRound.round > this.shownRound) {
             this.shownRound = view.lastRound.round;
-            this.showRoundResult(view.lastRound);
-            return;
+            // 「結果まで進める」のあいだは、ラウンドの窓を出さない
+            if (!this.skipping) {
+                this.showRoundResult(view.lastRound);
+                return;
+            }
         }
         if (view.phase === 'end' && !$('#round-result').open && !$('#result').open) this.showResult();
         const can = this.canAct();
@@ -347,6 +366,7 @@ export default class UI {
     playSound() {
         const view = this.view;
         const action = view.lastAction;
+        if (this.skipping) return; // 早送りのあいだは、手の音を鳴らさない
         if (action && action.seq > this.lastSeq) {
             this.lastSeq = action.seq;
             if (action.seat === view.you) music.play(action.type === 'swapAll' ? 'shuffle' : action.type === 'knock' ? 'capture' : 'place');
@@ -521,8 +541,11 @@ export default class UI {
                 html = `<button class="btn ${ready ? 'primary' : 'secondary'}" data-act="swap" ${ready ? '' : 'disabled'}>交換</button>
                     <button class="btn secondary" data-act="swapAll">全交換</button>
                     <button class="btn ${view.knocker === null ? 'primary' : 'secondary'}" data-act="knock" ${view.knocker === null ? '' : 'disabled'}>ノック</button>`;
+            } else if (this.skipping) {
+                html = '<span class="act-label muted">結果まで進めています</span>';
             } else if (view.turn !== null) {
                 html = `<span class="act-label muted">${escapeHtml(this.nameOf(view.turn))}の番</span>`;
+                if (this.canSkip()) html += '<button class="btn primary" data-act="skip">結果まで進める</button>';
             }
         }
         $('#actions').innerHTML = html;
@@ -587,10 +610,12 @@ export default class UI {
         $('#result-title').textContent = view.winners.length > 1 && view.winners.length === players.length ? '引き分け' : you === null ? `${names}の勝ち` : won ? (view.winners.length > 1 ? '同点で1位' : 'あなたの勝ち') : `${names}の勝ち`;
         $('#result-note').textContent = '最後までライフが残った人の勝ちです';
         music.play(you === null ? 'notify' : won ? 'win' : 'lose');
-        // 残りライフの多い順（同じなら席の順）
-        const order = players.map(p => p.id).sort((a, b) => players[b].lives - players[a].lives || a - b);
-        $('#result-list').innerHTML = order.map((seat, i) => `<li class="${view.winners.includes(seat) ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
-            <span class="r-place">${i + 1}位</span><span class="r-name">${escapeHtml(seat === you ? 'あなた' : players[seat].name)}</span>
+        // 残りライフの多い順。脱落した人は、遅く脱落した人が上で、同じラウンドなら同順位（前の版のサーバーは outRound を送らない）
+        const compare = (a, b) => players[b].lives - players[a].lives || (players[b].outRound ?? 0) - (players[a].outRound ?? 0);
+        const order = players.map(p => p.id).sort((a, b) => compare(a, b) || a - b);
+        const place = (seat) => order.findIndex(other => compare(other, seat) === 0) + 1;
+        $('#result-list').innerHTML = order.map(seat => `<li class="${view.winners.includes(seat) ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
+            <span class="r-place">${place(seat)}位</span><span class="r-name">${escapeHtml(seat === you ? 'あなた' : players[seat].name)}</span>
             <span class="r-score">${livesHtml(players[seat].lives)}</span></li>`).join('');
         $('#result').showModal();
     }

@@ -81,7 +81,8 @@ export default class Game {
         if (typeof options.cpuLevel === 'string') this.options.cpuLevel = options.cpuLevel;
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
-            id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, hand: [], lives: LIVES, turns: 0
+            id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, hand: [], lives: LIVES, turns: 0,
+            outRound: null // 脱落したラウンド（順位に使う。残っている人は null）
         }));
         this.round = 0;
         this.phase = 'play';         // play：ラウンドの途中 / end：ゲームの終わり
@@ -244,7 +245,10 @@ export default class Game {
         const out = [];
         losers.forEach(id => {
             this.players[id].lives--;
-            if (this.players[id].lives <= 0) out.push(id);
+            if (this.players[id].lives <= 0) {
+                this.players[id].outRound = this.round;
+                out.push(id);
+            }
         });
         const finisher = kind === 'thirtyone' ? alive.filter(id => scores[id] >= WIN_SCORE) : [];
         this.lastRound = {
@@ -283,7 +287,7 @@ export default class Game {
             lastAction: structuredClone(this.lastAction),
             lastRound: structuredClone(this.lastRound),
             players: this.players.map(p => ({
-                id: p.id, name: p.name, isCPU: p.isCPU, count: p.lives > 0 ? p.hand.length : 0, lives: p.lives, turns: p.turns,
+                id: p.id, name: p.name, isCPU: p.isCPU, count: p.lives > 0 ? p.hand.length : 0, lives: p.lives, turns: p.turns, outRound: p.outRound,
                 known: [...(this.known[p.id] ?? [])]
             }))
         };
