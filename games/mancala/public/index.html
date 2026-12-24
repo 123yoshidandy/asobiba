@@ -52,6 +52,10 @@
                     <summary>くわしい設定<span class="more-note"></span></summary>
                     <div class="more-body">
                         <!-- 持ち時間の選択（clock-ui.js が作る）は、more-settings.js がここの末尾に移す -->
+                        <div id="variant" class="segmented" role="radiogroup" aria-label="ルール" data-default="カラハ">
+                            <button type="button" role="radio" data-value="kalah">カラハ</button>
+                            <button type="button" role="radio" data-value="oware">オワリ</button>
+                        </div>
                         <div id="pits" class="segmented" role="radiogroup" aria-label="穴の数（片側）" data-default="6穴">
                             <button type="button" role="radio" data-value="4">4穴</button>
                             <button type="button" role="radio" data-value="6">6穴</button>
