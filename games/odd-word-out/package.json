@@ -1,0 +1,47 @@
+{
+  "name": "odd-word-out",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "なかま外れはだれ",
+    "aliases": [
+      "お題当て",
+      "少数派さがし",
+      "会話ゲーム",
+      "パーティー"
+    ],
+    "genres": [
+      "ボードゲーム"
+    ],
+    "players": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "minutes": [
+      5,
+      10
+    ],
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "cpu": "自由な会話から違いを読み取る遊びで、CPU の相手は成り立たない",
+      "hint": "投票先は会話から判断する遊びで、おすすめを出せる手がかりがない",
+      "undo": "投票やお題の確認を戻すと、ほかの人の秘密が分かってしまう"
+    }
+  }
+}
