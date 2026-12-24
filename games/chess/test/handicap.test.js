@@ -98,7 +98,7 @@ describe('駒落ちの保存とオンライン', () => {
     it('部屋の設定は、知らない値を受け付けない', () => {
         const { settings } = definition;
         const set = settings.validate({ handicap: 'rook', giver: 'guest' }, settings.defaults());
-        expect(set).toEqual({ clock: 'none', variant: 'standard', goal: 'standard', fog: 'off', drops: 'off', handicap: 'rook', giver: 'guest', level: 'normal' });
+        expect(set).toEqual({ clock: 'none', variant: 'standard', goal: 'standard', army: 'random', fog: 'off', drops: 'off', handicap: 'rook', giver: 'guest', level: 'normal' });
         expect(settings.validate({ handicap: 'king', giver: 'x' }, set)).toEqual(set);
         expect(settings.validate({ handicap: 'none' }, set).handicap).toBe('none');
     });
