@@ -152,7 +152,8 @@ export default class Game {
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU,
             hand: [],        // 手札（場に出していない札）
             table: [],       // 場の札（宣言したメルドの札）[{ card, kinds }]
-            tricks: 0, brisques: 0
+            tricks: 0, brisques: 0,
+            meldPoints: 0, sevenPoints: 0  // この配りで、メルドと切り札の7で得た点
         }));
         this.scores = [0, 0];
         this.round = 0;
@@ -253,7 +254,10 @@ export default class Game {
         this.trick.push({ seat, card });
         this.played.push(card);
         const dix = card === `7${this.trump}`;
-        if (dix) this.scores[seat] += DIX_POINTS;
+        if (dix) {
+            this.scores[seat] += DIX_POINTS;
+            player.sevenPoints += DIX_POINTS;
+        }
         this.emit({ type: 'play', seat, card, fromTable: table || !inHand, dix });
         if (dix) this.log(`${player.name}が切り札の7を出して${DIX_POINTS}点`);
         if (dix && this.scores[seat] >= this.options.target) return this.endGame(this.leader(seat));
@@ -284,6 +288,7 @@ export default class Game {
         resolved.fromTable.forEach(i => player.table[i].kinds.push(def.kind));
         resolved.fromHand.forEach(card => player.table.push({ card, kinds: [def.kind] }));
         this.scores[seat] += def.points;
+        player.meldPoints += def.points;
         this.emit({ type: 'meld', seat, id: def.id, name: def.name, points: def.points, cards: [...def.cards], fresh: [...resolved.fromHand] });
         this.log(`${player.name}が${this.meldText(def)}（${def.points}点）`);
         if (this.scores[seat] >= this.options.target) return this.endGame(this.leader(seat));
@@ -323,7 +328,7 @@ export default class Game {
         const leader = otherSeat(this.dealer);
         this.players[leader].hand = sortCards(deck.slice(0, HAND_SIZE), this.trump);
         this.players[this.dealer].hand = sortCards(deck.slice(HAND_SIZE), this.trump);
-        this.players.forEach(p => { p.table = []; p.tricks = 0; p.brisques = 0; });
+        this.players.forEach(p => { p.table = []; p.tricks = 0; p.brisques = 0; p.meldPoints = 0; p.sevenPoints = 0; });
         this.phase = 'play';
         this.trick = [];
         this.played = [];
@@ -331,7 +336,10 @@ export default class Game {
         this.dealResult = null;
         this.turn = leader;
         const dix = this.trumpFace[0] === '7';
-        if (dix) this.scores[this.dealer] += DIX_POINTS;
+        if (dix) {
+            this.scores[this.dealer] += DIX_POINTS;
+            this.players[this.dealer].sevenPoints += DIX_POINTS;
+        }
         this.emit({ type: 'deal', round: this.round, dealer: this.dealer, trumpCard: this.trumpCard(), dix });
         this.log(`第${this.round}回：親は${this.players[this.dealer].name}、切り札は${SUIT_NAMES[this.trump]}（表向きは${this.cardText(this.trumpCard())}）`);
         if (dix) this.log(`${this.players[this.dealer].name}は、表向きが切り札の7なので${DIX_POINTS}点`);
@@ -348,6 +356,7 @@ export default class Game {
         this.trick = [];
         this.lastWinner = winner;
         this.emit({ type: 'trick', winner, cards, brisques });
+        this.log(`${cards.map(t => `${this.players[t.seat].name} ${this.cardText(t.card)}`).join('、')} → ${player.name}が取った`);
         if (this.players.every(p => p.hand.length + p.table.length === 0)) return this.finishDeal(winner);
         this.turn = winner;
         // 山札があれば、取った人はメルドを宣言できる（できるメルドがあるときだけ、選ぶ番になる）
@@ -382,7 +391,8 @@ export default class Game {
         gain.forEach((g, seat) => { this.scores[seat] += g; });
         this.turn = null;
         this.dealResult = this.lastDeal = {
-            round: this.round, lastWinner, gain, brisques: this.players.map(p => p.brisques), scores: [...this.scores]
+            round: this.round, lastWinner, gain, brisques: this.players.map(p => p.brisques), scores: [...this.scores],
+            melds: this.players.map(p => p.meldPoints), sevens: this.players.map(p => p.sevenPoints)
         };
         this.emit({ type: 'dealEnd', ...this.dealResult });
         this.log(`第${this.round}回の終わり：${this.players.map((p, i) => `${p.name} +${gain[i]}`).join('、')}`);
@@ -427,7 +437,8 @@ export default class Game {
             played: [...this.played],
             players: this.players.map(p => ({
                 id: p.id, name: p.name, isCPU: p.isCPU, count: p.hand.length + p.table.length, hidden: p.hand.length,
-                table: p.table.map(t => ({ card: t.card, kinds: [...t.kinds] })), tricks: p.tricks, brisques: p.brisques
+                table: p.table.map(t => ({ card: t.card, kinds: [...t.kinds] })), tricks: p.tricks, brisques: p.brisques,
+                meldPoints: p.meldPoints, sevenPoints: p.sevenPoints
             }))
         };
     }
@@ -482,7 +493,7 @@ export default class Game {
         game.options = { target: state.target };
         game.players = state.players.map((p, id) => ({
             id, name: p.name, isCPU: p.isCPU, hand: [...hands[id]], table: p.table.map(t => ({ card: t.card, kinds: [...t.kinds] })),
-            tricks: p.tricks, brisques: p.brisques
+            tricks: p.tricks, brisques: p.brisques, meldPoints: p.meldPoints ?? 0, sevenPoints: p.sevenPoints ?? 0
         }));
         game.scores = [...state.scores];
         game.round = state.round;

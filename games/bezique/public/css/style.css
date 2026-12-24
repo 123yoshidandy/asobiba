@@ -162,7 +162,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     touch-action: none;
 }
 
-.topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; height: 36px; }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 4px; flex: none; height: 36px; }
 .round-info { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 10px; border-radius: 10px; background: var(--panel); font-size: 13px; font-weight: 800; white-space: nowrap; }
 .round-info .dir { color: var(--muted); font-size: 12px; font-weight: 500; }
 .round-info .dir b { color: var(--text); }
@@ -454,3 +454,14 @@ dialog h2:focus-visible { outline: none; }
 #result .buttons .btn { flex: 1 1 0; min-width: 0; padding-left: 4px; padding-right: 4px; white-space: nowrap; }
 .end-actions { display: flex; flex: none; grid-column: 1 / -1; justify-content: center; align-items: center; gap: 10px; margin: 0 auto; }
 .end-actions .btn { flex: none; width: auto; margin: 0; white-space: nowrap; }
+
+/* メルドの欄：ボタンに使う札を添える。候補が多いときは、欄の中を送る */
+.act-label.meld-note { min-height: 18px; font-size: 12px; }
+.act-buttons.wrap { max-height: 78px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; align-content: safe center; }
+.act-buttons .btn.chip.meld-btn { flex-direction: column; gap: 0; height: 36px; padding: 0 8px; font-size: 12px; line-height: 1.25; }
+.meld-cards { color: var(--muted); font-size: 10px; font-weight: 500; }
+.act-buttons.wrap .btn.chip { height: 36px; }
+
+/* 記録 */
+.log-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.6; }
+.log-list li { padding: 2px 6px; border-bottom: 1px solid rgba(255, 255, 255, .07); }

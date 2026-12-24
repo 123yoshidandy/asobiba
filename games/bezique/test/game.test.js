@@ -256,3 +256,22 @@ describe('記録からの再現', () => {
         expect(DECK.filter(isBrisque).length).toBe(2 * 4 * 2); // A と 10 を、4スート×2組
     });
 });
+
+describe('配りの点の内訳と記録', () => {
+    it('メルドと切り札の7の点を、席ごとに配りの中で数える', () => {
+        const game = makeGame(1);
+        setup(game, { hands: [['KS', 'QS', '8C'], ['9C', '8D', '7C']], stock: ['AC', 'AD', '9H'], phase: 'meld', lastWinner: 0 });
+        game.players.forEach(p => { p.meldPoints = 0; p.sevenPoints = 0; });
+        act(game, { type: 'meld', id: 'marriage:S' });
+        expect(game.publicState().players.map(p => p.meldPoints)).toEqual([20, 0]);
+        expect(game.publicState().players.map(p => p.sevenPoints)).toEqual([0, 0]);
+    });
+
+    it('取ったトリックの札と席を記録に残す。引いた札は残さない', () => {
+        const game = makeGame(1);
+        setup(game, { hands: [['AS', '8C'], ['KS', '8D']], stock: ['AC', 'AD', '9H'] });
+        const before = game.logs.length;
+        act(game, 'AS', 'KS');
+        expect(game.logs.slice(before)).toEqual(['P1 スペードのA、P2 スペードのK → P1が取った']);
+    });
+});

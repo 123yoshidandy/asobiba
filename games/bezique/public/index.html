@@ -59,6 +59,7 @@
                 <span id="round-info" class="round-info"></span>
                 <button type="button" id="hint" class="icon-btn" aria-label="ヒント" title="おすすめの手"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>
                 <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button type="button" id="open-log" class="icon-btn" aria-label="記録" title="記録"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
                 <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方">
                     <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg>
                 </button>
@@ -96,6 +97,13 @@
         </div>
     </dialog>
 
+    <!-- 記録 -->
+    <dialog id="log" class="sheet">
+        <h2 tabindex="-1" autofocus>記録</h2>
+        <ol id="log-list" class="log-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
         <div class="help-body" data-help-tabs>
@@ -130,7 +138,7 @@
             <p>最後の1枚を引いたあとは、もう引きません。メルドもできません。出す札にも決まりができます。最初に出されたスートを持っていれば、そのスートを出します。そのスートで<strong>勝てる札があれば、勝てる札</strong>を出します。持っていなければ、切り札があれば切り札を出します。</p>
             <div data-pic="strict"></div>
             <h3>操作</h3>
-            <p>札を押して選び、もう一度押すか「出す」で出します。場に出したメルドの札（上に印が付いた札）も、同じように出せます。トリックを取ってメルドを宣言できるときは、ボタンから選びます。見送ってもかまいません。ヒント（電球）で、おすすめの手を見られます。</p>
+            <p>札を押して選び、もう一度押すか「出す」で出します。場に出したメルドの札（上に印が付いた札）も、同じように出せます。トリックを取ってメルドを宣言できるときは、ボタンから選びます。見送ってもかまいません。場の札を押すと、どのメルドに使ったかが分かります。上の「記録」で、出た札と宣言を確かめられます。ヒント（電球）で、おすすめの手を見られます。</p>
         </div>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>
