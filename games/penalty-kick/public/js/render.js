@@ -51,7 +51,7 @@ function marks(ctx, kicks, by, y, label) {
     ctx.font = '800 14px sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(label, 20, y);
+    ctx.fillText(label, 20, y, 66);
     const list = kicks.filter(k => k.by === by);
     const from = Math.max(0, list.length - 5);
     for (let i = 0; i < 5; i++) {
@@ -78,7 +78,8 @@ function marks(ctx, kicks, by, y, label) {
 }
 
 // shot：{ by, kick, dive, result, t }（t は 0〜1 の動きの進み）
-export function drawPitch(ctx, { kicks = [], shot = null } = {}) {
+// youKeep・prompt・labels・letters は、オンラインで先に蹴る側や名前が違うときに渡す
+export function drawPitch(ctx, { kicks = [], shot = null, youKeep: keep, prompt, labels = { you: 'あなた', cpu: 'CPU' }, letters = { you: '君', cpu: 'C' } } = {}) {
     ctx.fillStyle = '#20633c';
     ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = 'rgba(255, 255, 255, .05)';
@@ -108,13 +109,13 @@ export function drawPitch(ctx, { kicks = [], shot = null } = {}) {
         lean = side * 1.1 * t;
     }
     // 守る側があなたなら青、CPU なら橙。胸の文字でも分かる
-    const youKeep = shot ? shot.by === 'cpu' : kicks.length % 2 === 1;
+    const youKeep = keep ?? (shot ? shot.by === 'cpu' : kicks.length % 2 === 1);
     keeper(ctx, kx, ky, lean, youKeep ? '#2f7fd6' : '#d9731f');
     ctx.fillStyle = '#fff';
     ctx.font = '800 11px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(youKeep ? '君' : 'C', kx, ky + 3);
+    ctx.fillText(youKeep ? letters.you : letters.cpu, kx, ky + 3);
 
     if (shot) {
         const to = zonePoint(shot.kick);
@@ -140,8 +141,8 @@ export function drawPitch(ctx, { kicks = [], shot = null } = {}) {
         ctx.fillStyle = '#fff';
         ctx.font = '800 17px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(youKeep ? '飛んで守る先を押す' : '蹴るコースを押す', 180, 262);
+        ctx.fillText(prompt ?? (youKeep ? '飛んで守る先を押す' : '蹴るコースを押す'), 180, 262);
     }
-    marks(ctx, kicks, 'you', 386, 'あなた');
-    marks(ctx, kicks, 'cpu', 418, 'CPU');
+    marks(ctx, kicks, 'you', 386, labels.you);
+    marks(ctx, kicks, 'cpu', 418, labels.cpu);
 }

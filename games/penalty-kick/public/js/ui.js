@@ -7,6 +7,7 @@ import Shell, { $, fitCanvas, boardContext, artContext } from './shell.js';
 import { drawPitch, W, H } from './render.js';
 import { save } from './storage.js';
 import { music } from './music.js';
+import Online from './online.js';
 
 const FLIGHT = 34;      // 球が飛ぶ刻み
 const HOLD = 100;       // 結果を見せ終わる刻み
@@ -27,6 +28,19 @@ export default class UI extends Shell {
             return b;
         });
         this.bind();
+        this.versus = new Online(this);
+        this.online = this.versus.lobby;
+    }
+
+    showScreen(name) {
+        super.showScreen(name);
+        $('screen-online').hidden = name !== 'online';
+    }
+
+    showTitle() {
+        this.versus?.stop();
+        super.showTitle();
+        $('online-button').hidden = !this.online?.available;
     }
 
     entered() {
@@ -77,6 +91,7 @@ export default class UI extends Shell {
     }
 
     resize() {
+        this.versus?.resize();
         if ($('screen-game').hidden) return;
         const scale = fitCanvas(this.canvas, $('field'), W, H);
         const pitch = $('pitch');
