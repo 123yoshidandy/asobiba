@@ -226,6 +226,14 @@ export default class UI {
         this.outcome = { result, best };
     }
 
+    // 間をおいて結果を出す。待つ間にホームに戻る・別のゲームを始めると出さない（始めたばかりのゲームを終わりにしない）
+    finishSoon(ms) {
+        const token = this.token;
+        setTimeout(() => {
+            if (token === this.token) this.finish();
+        }, ms);
+    }
+
     finish() {
         if (this.resultShown || !this.game) return;
         this.resultShown = true;
@@ -306,7 +314,7 @@ export default class UI {
         this.clearSelection();
         music.play('notify');
         this.toast('タイムアップ！');
-        setTimeout(() => this.finish(), 700);
+        this.finishSoon(700);
     }
 
     // ---------- 表示 ----------
@@ -679,7 +687,7 @@ export default class UI {
         if (game.over) {
             this.clockRunning = false;
             if (game.mode === 'time') this.toast('タイムアップ！');
-            setTimeout(() => this.finish(), 600);
+            this.finishSoon(600);
         } else if (game.mode === 'time' && this.clock >= TIME_LIMIT_MS) {
             this.timeUp();
         }
