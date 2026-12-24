@@ -6,7 +6,7 @@
 
 import Game from './game.js';
 import { createGameView } from './game-view.js';
-import { runCpuStep, cpuActors, suggest, normalizeLevel, PROFILES } from './cpu-player.js';
+import { runCpuTurn, cpuActors, suggest, normalizeLevel, PROFILES } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
 import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
@@ -92,8 +92,7 @@ export default class LocalGameController {
         this.cpuWait = Motion.afterIdle(() => {
             const before = this.game.commands.length;
             try {
-                const seat = cpuActors(this.game)[0];
-                if (seat !== undefined) runCpuStep(this.game, seat, PROFILES[this.level]);
+                runCpuTurn(this.game, PROFILES[this.level]);
             } catch (error) {
                 console.error(error);
             } finally {

@@ -8,22 +8,28 @@
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, cpuActors, normalizeLevel, PROFILES } from '../../public/js/cpu-player.js';
+import { runCpuTurn, cpuActors, normalizeLevel, PROFILES } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
-const level = levelSettings(normalizeLevel);
+// draft：「選んで取る」（'off'・'on'。設定のない前からの部屋は 'off'）
+const level = levelSettings(normalizeLevel, {
+    base: {
+        defaults: () => ({ draft: 'off' }),
+        validate: (patch, current) => ({ draft: (patch?.draft ?? current?.draft) === 'on' ? 'on' : 'off' })
+    }
+});
 
 export default level.remember({
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     allowCpu: true,
 
-    // ロビーで CPU の強さを選ぶ
+    // ロビーで、配り方と CPU の強さを選ぶ
     settings: level,
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
-    create: ({ players, random }) => new Game(players, { seed: Math.floor(random() * 2 ** 32) }),
+    create: ({ players, random, settings }) => new Game(players, { seed: Math.floor(random() * 2 ** 32), draft: settings?.draft === 'on' }),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
     persist: (game) => game.persist(),
@@ -50,7 +56,7 @@ export default level.remember({
     // 全員が同時に出すので、操作が必要な CPU が1人でもいれば進める
     cpu: {
         needsStep: (game) => cpuActors(game).length > 0,
-        step: (game) => runCpuStep(game, cpuActors(game)[0], PROFILES[game.cpuLevel]),
+        step: (game) => runCpuTurn(game, PROFILES[game.cpuLevel]),
         progress: (game) => game.commands.length
     },
 
