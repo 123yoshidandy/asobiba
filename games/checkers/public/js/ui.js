@@ -34,6 +34,7 @@ const RESULT_DELAY_MS = 1000;
 const STEP_MS = 260;      // 1跳びの長さ
 const DRAW_WARN_PLIES = 20;   // 取る手が出ないまま、引き分けまで残りがこの手数以下なら知らせる
 const RULE_OPTIONS = [{ value: 'standard', label: 'ふつう' }, { value: 'misere', label: '逆ルール' }];
+const KING_OPTIONS = [{ value: 'step', label: '1マス' }, { value: 'flying', label: 'とんで来る王' }];
 const SIZE_OPTIONS = SIZES.map(n => ({ value: String(n), label: `${n}×${n}` }));
 
 const $ = (selector) => document.querySelector(selector);
@@ -41,7 +42,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 
 function loadSettings(key = SETTINGS_KEY) {
-    const defaults = { mode: 'cpu', level: 'normal', color: 1, size: SIZE, rule: 'standard', opening: 'standard' };
+    const defaults = { mode: 'cpu', level: 'normal', color: 1, size: SIZE, rule: 'standard', king: 'step', opening: 'standard' };
     try {
         const saved = loadJson(key, {});
         return {
@@ -50,6 +51,7 @@ function loadSettings(key = SETTINGS_KEY) {
             color: [1, 2].includes(saved.color) ? saved.color : defaults.color,
             size: SIZES.includes(saved.size) ? saved.size : defaults.size,
             rule: ['standard', 'misere'].includes(saved.rule) ? saved.rule : defaults.rule,
+            king: saved.king === 'flying' ? 'flying' : defaults.king,
             opening: saved.opening === 'random' ? 'random' : defaults.opening
         };
     } catch {
@@ -86,6 +88,7 @@ class UI {
             settings: [
                 { key: 'size', label: '盤の大きさ', options: SIZE_OPTIONS },
                 { key: 'rule', label: 'ルール', options: RULE_OPTIONS },
+                { key: 'king', label: '王の動き', options: KING_OPTIONS },
                 { key: 'opening', label: '出だし', options: [{ value: 'standard', label: 'ふつう' }, { value: 'random', label: 'ランダム' }] },
                 clockSetting(FISCHER_PRESETS),
                 cpuLevelSetting()
@@ -184,13 +187,13 @@ class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { mode, level, color, size, rule, opening } = this.settings;
+        const { mode, level, color, size, rule, king, opening } = this.settings;
         const players = mode === 'two'
             ? [{ name: '赤', isCPU: false }, { name: '白', isCPU: false }]
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         if (mode === 'cpu' && color === 2) players.reverse();
         // 既定（8×8・ふつう）のときは、設定を記録に入れない（従来の記録と同じ）
-        this.startGame({ players, options: { startedAt: Date.now(), ...(size !== SIZE ? { size } : {}), ...(rule === 'misere' ? { misere: true } : {}), ...(opening === 'random' ? { opening, seed: createSeed() } : {}) } });
+        this.startGame({ players, options: { startedAt: Date.now(), ...(size !== SIZE ? { size } : {}), ...(rule === 'misere' ? { misere: true } : {}), ...(king === 'flying' ? { flying: true } : {}), ...(opening === 'random' ? { opening, seed: createSeed() } : {}) } });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -234,6 +237,11 @@ class UI {
         pick('#color', 'color', Number);
         pick('#size', 'size', Number);
         pick('#rule', 'rule');
+        $('#king-flying').addEventListener('click', () => {
+            this.settings.king = this.settings.king === 'flying' ? 'step' : 'flying';
+            saveSettings(this.settings);
+            this.renderSetup();
+        });
         $('#opening-random').addEventListener('click', () => {
             this.settings.opening = this.settings.opening === 'random' ? 'standard' : 'random';
             saveSettings(this.settings);
@@ -373,6 +381,7 @@ class UI {
         mark('#color', color);
         mark('#size', size);
         mark('#rule', rule);
+        $('#king-flying').setAttribute('aria-checked', String(this.settings.king === 'flying'));
         $('#opening-random').setAttribute('aria-checked', String(this.settings.opening === 'random'));
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
     }
@@ -409,7 +418,10 @@ class UI {
             <p>相手の駒を全部取るか、相手が動かせなくなったら勝ちです。取る手もふつうの駒の手も40手ずつ出ないとき、同じ局面が3回出たときは、引き分けです。</p>
             <h3>盤の大きさ</h3>
             <p>タイトル画面で、8×8（ふつう）と 10×10 を選べます。10×10 は、国際ルールの盤の大きさで、駒は20個ずつ（奥の4段）です。動き方や取り方は同じで、盤が広く、駒が多いぶん、長い勝負になります。</p>
-            <p>国際ルールの、ふつうの駒が後ろへ取る決まりや、何マスも飛ぶキングはありません。</p>
+            <p>国際ルールの、ふつうの駒が後ろへ取る決まりはありません。何マスも飛ぶキングは、下の「とんで来る王」で選べます。</p>
+            <h3>とんで来る王</h3>
+            <p>タイトル画面の<b>とんで来る王</b>（オンラインはロビーの「王の動き」）を選ぶと、キングが斜めの空きマスを何マスでも進めます。離れた相手の駒も、その先が空いていれば跳び越えて取れ、先の空きマスのどこへでも降りられます。降りた所から続けて取れるなら、続けて跳びます。盤の大きさや逆ルールと組み合わせられます。</p>
+            ${pic('flying')}
             <h3>逆ルール</h3>
             <p>タイトル画面で「逆ルール」を選ぶと、勝ち負けが逆になります（ギブアウェイ）。<strong>自分の駒を取られ尽くした側、または動かせなくなった側が勝ち</strong>です。動き方、取るときは必ず取ること、連続ジャンプ、キングは、ふつうのルールと同じです。</p>
             <p>相手に取らせたいので、わざと駒を差し出します。取れるときは必ず取る決まりを使って、相手に駒を取らせて数を減らしましょう。キングは動きやすく、駒を失いにくいので、逆ルールでは重荷になります。</p>
@@ -560,7 +572,7 @@ class UI {
             : view.repeats >= 2 ? ['同じ局面2回目', '3回で引き分け']
                 : view.quietLeft <= DRAW_WARN_PLIES ? ['引き分けまで', `あと${view.quietLeft}手`] : null;
         $('#rule-badge').classList.toggle('warn', Boolean(warn));
-        $('#rule-badge').innerHTML = (warn ?? [size !== SIZE ? `${size}×${size}` : '', view.misere ? '逆ルール' : '', view.opening ? 'ランダムな出だし' : '']).filter(Boolean).map(t => `<span>${t}</span>`).join('');
+        $('#rule-badge').innerHTML = (warn ?? [size !== SIZE ? `${size}×${size}` : '', view.misere ? '逆ルール' : '', view.flying ? 'とんで来る王' : '', view.opening ? 'ランダムな出だし' : '']).filter(Boolean).map(t => `<span>${t}</span>`).join('');
         this.anim = null;
         if (anim) this.animateMove(anim, flip);
     }

@@ -1,7 +1,7 @@
 /**
  * 遊び方の図：盤と同じ部品（木の色のマス・pieceSvg の駒・行き先の印）で、小さな盤の場面を描く
  * ui.js の renderHelp の文字列に ${pic('step')} の形で入れる（docs/help-pictures.md）
- *   場面：step / jump / must / multi / king / kingmove
+ *   場面：step / jump / must / multi / king / kingmove / flying
  * 図の盤は 8×8 の左上の一部で、暗いマスは (行+列) が奇数。赤が上へ進む。sceneMoves で赤の手を出せるので、
  * テストで「図が言っていること」を rules.js の判定と突き合わせる
  */
@@ -61,6 +61,12 @@ export const SCENES = {
     kingmove: {
         before: ['....', 'h.h.', '.R..', 'h.h.'],
         text: ['キングは、<b>前にも後ろにも</b>動け、取れる']
+    },
+    // とんで来る王：離れた駒も跳び越える
+    flying: {
+        before: ['...h', '..w.', '....', 'R...'],
+        after: ['...R', '....', '....', '....'],
+        text: ['<b>とんで来る王</b>は、離れた駒も跳び越えて取れる']
     }
 };
 
@@ -74,5 +80,5 @@ export const pic = (name) => {
 export function sceneMoves(name) {
     const board = Array(64).fill(0);
     SCENES[name].before.forEach((row, r) => row.split('').forEach((ch, c) => { board[r * 8 + c] = PIECE_CHARS[ch] ?? 0; }));
-    return legalMoves(board, RED).map(m => ({ ...m, names: m.path.map(sqName) }));
+    return legalMoves(board, RED, name === 'flying').map(m => ({ ...m, names: m.path.map(sqName) }));
 }

@@ -1,6 +1,6 @@
 /**
  * CPU 同士を多数回対戦させて、勝率と1手の時間を数える
- * 使い方: node scripts/cpu-match.mjs [試合数] [強さA] [強さB] [ばらす手数] [size=10] [misere]
+ * 使い方: node scripts/cpu-match.mjs [試合数] [強さA] [強さB] [ばらす手数] [size=10] [misere] [flying]
  *   例: node scripts/cpu-match.mjs 100 strong normal
  *       node scripts/cpu-match.mjs 40 strong easy 4 size=10 misere   （10×10・逆ルール。逆ルールでは「勝ち」は自分の駒が先に尽きた側）
  * チェッカーには乱数がなく、CPU は同じ局面なら同じ手を打つ。そのままでは毎回同じ試合になるので、
@@ -69,9 +69,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const options = {};
     if (rest.includes('size=10')) options.size = 10;
     if (rest.includes('misere')) options.misere = true;
+    if (rest.includes('flying')) options.flying = true;
     const r = runMatches({ games, a, b, opening, options });
     const pct = (v) => `${(v / Math.max(1, r.finished) * 100).toFixed(1)}%`;
-    console.log(`${games}試合（${a} 対 ${b}、最初の${opening}手はランダム${options.size ? `、${options.size}×${options.size}` : ''}${options.misere ? '、逆ルール' : ''}）`);
+    console.log(`${games}試合（${a} 対 ${b}、最初の${opening}手はランダム${options.size ? `、${options.size}×${options.size}` : ''}${options.misere ? '、逆ルール' : ''}${options.flying ? '、とんで来る王' : ''}）`);
     console.log(`終わった ${r.finished}・進まなくなった ${r.stuck}`);
     console.log(`${a} の勝ち ${pct(r.winsA)}・${b} の勝ち ${pct(r.winsB)}・引き分け ${pct(r.draws)}`);
     console.log(`終局時の残りの駒（平均）：${a} ${(r.leftA / Math.max(1, r.finished)).toFixed(1)}・${b} ${(r.leftB / Math.max(1, r.finished)).toFixed(1)}`);

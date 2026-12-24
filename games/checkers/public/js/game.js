@@ -12,6 +12,7 @@
  * 設定（options。既定のときは記録に入れない）
  * - size：盤の大きさ。8（既定）か 10（駒は20個ずつ。ほかの規則は同じ）
  * - misere：true なら逆ルール（ギブアウェイ）。自分の駒がなくなる、または動かせなくなった側が勝ち。取る決まりはそのまま
+ * - flying：true なら「とんで来る王」。キングは何マスでも進み、離れた駒を跳び越える（rules.js の冒頭）
  *
  * ルールにない点・画面の都合で決めた点（README にも書く）
  * - 1手は、連続ジャンプを含めて path（元のマスから着くマスまで）で1つの操作にする
@@ -36,6 +37,7 @@ const positionKey = (board, current) => `${current}${board.join('')}`;
 function checkOptions(options) {
     if (options.size !== undefined && !SIZES.includes(options.size)) throw new Error('盤の大きさが正しくありません');
     if (options.misere !== undefined && typeof options.misere !== 'boolean') throw new Error('ルールが正しくありません');
+    if (options.flying !== undefined && typeof options.flying !== 'boolean') throw new Error('ルールが正しくありません');
     if (options.opening !== undefined && options.opening !== 'random') throw new Error('出だしの設定が正しくありません');
     // シードは、ランダムな出だしを決めるのにだけ使う
     if (options.opening === 'random' && !(Number.isInteger(options.seed) && options.seed >= 0 && options.seed < 2 ** 32)) throw new Error('シードが正しくありません');
@@ -49,6 +51,7 @@ class Game {
         this.options = { ...options };
         this.size = options.size ?? SIZE;
         this.misere = options.misere === true;
+        this.flying = options.flying === true;
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
         this.opening = options.opening === 'random';
         this.board = this.opening ? randomOpeningBoard(this.size, createRandom(options.seed)) : initialBoard(this.size);
@@ -83,7 +86,7 @@ class Game {
     }
 
     moves(seat = this.current) {
-        return legalMoves(this.board, this.seatColor(seat));
+        return legalMoves(this.board, this.seatColor(seat), this.flying);
     }
 
     counts() {

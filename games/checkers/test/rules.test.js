@@ -147,6 +147,7 @@ describe('遊び方の図', () => {
         expect(multi[0].caps).toHaveLength(2);
         expect(multi[0].path.at(-1)).toBe(5);
         expect(sceneMoves('king').every(m => m.promote)).toBe(true);
+        expect(names(sceneMoves('flying'))).toEqual(['a5-d8']);
         expect(names(sceneMoves('kingmove'))).toEqual(['b6-a5', 'b6-a7', 'b6-c5', 'b6-c7']);
     });
 });

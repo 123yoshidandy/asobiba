@@ -5,6 +5,8 @@
  * 盤は 8×8 と 10×10。大きさごとに、斜めの隣の表（geo）を作って覚える（盤の大きさは配列の長さから分かる）
  * 逆ルール（misere）：動かせなくなった側（駒がなくなる場合を含む）が勝つ。点は、ふつうの評価の符号を逆にする
  *
+ * とんで来る王（flying）：キングは何マスでも進み、離れた駒を跳び越える（rules.js と同じ決まり）
+ *
  * - アルファベータ法（ネガマックス）。点は、駒の価値（ふつうの駒は進んだ段数、キングは中央寄り）の差
  * - 取れる手は必ず取るので、深さが尽きても、取る手が残っているあいだは読み続ける（取り合いの途中で点を付けない）
  * - 読む深さと局面の数（node の上限）で打ち切り、時間は使わない（端末の速さで手が変わらないように）
@@ -22,6 +24,7 @@ const REC = 4 + MAX_CAPS;       // 1手の記録：元・先・取った数・�
 const SHIFT = 7;                // 取った駒の記録で、マスの番号（100マスまで）の上に駒の種類を重ねる位置
 const MASK = (1 << SHIFT) - 1;
 const MAX_MOVES = 80;           // 1局面の手の上限（余裕を見た値。実際は 8×8 で 30、10×10 で 50 に届かない）
+const MAX_MOVES_FLYING = 256;   // とんで来る王は降りる先が多いので、広げる
 const MAX_PLY = 80;
 
 // 駒の動く向きの範囲（赤のふつうの駒は上の2つ、白は下の2つ、キングは4つ）
@@ -72,14 +75,16 @@ function geo(size) {
 const ABORT = Symbol('abort');
 
 class Searcher {
-    constructor(limit = Infinity, size = 8, misere = false) {
+    constructor(limit = Infinity, size = 8, misere = false, flying = false) {
         this.g = geo(size);
         this.misere = misere;
+        this.flying = flying;
+        this.maxMoves = flying ? MAX_MOVES_FLYING : MAX_MOVES;
         this.nodes = 0;
         this.limit = limit;
-        this.buf = new Int16Array(MAX_PLY * MAX_MOVES * REC);
-        this.order = Array.from({ length: MAX_PLY }, () => new Int8Array(MAX_MOVES));
-        this.keys = new Int16Array(MAX_MOVES);
+        this.buf = new Int16Array(MAX_PLY * this.maxMoves * REC);
+        this.order = Array.from({ length: MAX_PLY }, () => new Int16Array(this.maxMoves));
+        this.keys = new Int16Array(this.maxMoves);
         this.caps = new Int16Array(MAX_CAPS + 1);
         this.mark = new Uint8Array(this.g.cells);
         this.count = 0;
@@ -88,7 +93,7 @@ class Searcher {
     }
 
     emit(from, to, ncaps, promote) {
-        if (this.count >= MAX_MOVES) return;
+        if (this.count >= this.maxMoves) return;
         const o = this.base + this.count * REC;
         const buf = this.buf;
         buf[o] = from;
@@ -104,17 +109,24 @@ class Searcher {
         let extended = false;
         const hi = DIR_HI[piece];
         for (let d = DIR_LO[piece]; d < hi; d++) {
-            const over = N1[sq * 4 + d];
+            const far = this.flying && KING[piece] === 1;
+            let over = N1[sq * 4 + d];
+            while (far && over >= 0 && b[over] === 0) over = N1[over * 4 + d];
             if (over < 0) continue;
-            const land = N2[sq * 4 + d];
+            // ふつうは跳んだ先（N2 と同じ）。とんで来る王は、その先の空きマスを順に見る
+            let land = far ? N1[over * 4 + d] : N2[sq * 4 + d];
             if (land < 0) continue;
             const po = b[over];
             if (po === 0 || COLOR[po] === color || this.mark[over] || b[land] !== 0 || depth >= MAX_CAPS) continue;
             extended = true;
             this.mark[over] = 1;
-            this.caps[depth] = over | (po << SHIFT);
-            if (!KING[piece] && ROW[land] === KING_ROW[color]) this.emit(origin, land, depth + 1, true);
-            else this.jumpFrom(b, color, piece, origin, land, depth + 1);
+            while (land >= 0 && b[land] === 0) {
+                this.caps[depth] = over | (po << SHIFT);
+                if (!KING[piece] && ROW[land] === KING_ROW[color]) this.emit(origin, land, depth + 1, true);
+                else this.jumpFrom(b, color, piece, origin, land, depth + 1);
+                if (!far) break;
+                land = N1[land * 4 + d];
+            }
             this.mark[over] = 0;
         }
         if (!extended && depth > 0) this.emit(origin, sq, depth, false);
@@ -144,8 +156,12 @@ class Searcher {
             if (COLOR[piece] !== color) continue;
             const hi = DIR_HI[piece];
             for (let d = DIR_LO[piece]; d < hi; d++) {
-                const to = N1[sq * 4 + d];
-                if (to >= 0 && b[to] === 0) this.emit(sq, to, 0, !KING[piece] && ROW[to] === KING_ROW[color]);
+                let to = N1[sq * 4 + d];
+                while (to >= 0 && b[to] === 0) {
+                    this.emit(sq, to, 0, !KING[piece] && ROW[to] === KING_ROW[color]);
+                    if (!this.flying || !KING[piece]) break;
+                    to = N1[to * 4 + d];
+                }
             }
         }
         return this.count;
@@ -194,12 +210,12 @@ class Searcher {
 
     search(b, color, depth, alpha, beta, ply) {
         if (++this.nodes > this.limit) throw ABORT;
-        const base = ply * MAX_MOVES * REC;
+        const base = ply * this.maxMoves * REC;
         const n = this.gen(b, color, base);
         const jump = this.isJump;
         // 動かせない側は、ふつうは負け。逆ルールでは勝ち
         if (n === 0) return this.misere ? WIN - ply : -WIN + ply;
-        if ((depth <= 0 && !jump) || ply >= MAX_PLY - 2) return evaluate(b, color, this.misere);
+        if ((depth <= 0 && !jump) || ply >= MAX_PLY - 2) return evaluate(b, color, this.misere, this.flying);
         const order = n > 1 ? this.sortMoves(base, n, ply) : null;
         let best = -Infinity;
         for (let i = 0; i < n; i++) {
@@ -217,7 +233,7 @@ class Searcher {
     // 確かめ用：depth 手先までの、手の列の数（取る手の途中は数えない）
     perft(b, color, depth, ply = 0) {
         if (depth === 0) return 1;
-        const base = ply * MAX_MOVES * REC;
+        const base = ply * this.maxMoves * REC;
         const n = this.gen(b, color, base);
         let total = 0;
         for (let i = 0; i < n; i++) {
@@ -231,7 +247,7 @@ class Searcher {
 }
 
 // color の手番から見た局面の点（駒の価値の差）。逆ルールは、駒が少ない方がよいので、価値の差の符号を逆にする
-export function evaluate(b, color, misere = false) {
+export function evaluate(b, color, misere = false, flying = false) {
     const { size, ROW, COL, PLAY, CENTER } = geo(sizeOf(b));
     let score = 0;
     let mine = 0;
@@ -243,7 +259,7 @@ export function evaluate(b, color, misere = false) {
         const own = COLOR[p];
         let value;
         if (KING[p]) {
-            value = 160 + CENTER[sq] * 2;
+            value = (flying ? 300 : 160) + CENTER[sq] * 2;
         } else {
             const r = ROW[sq];
             const advance = own === 1 ? size - 1 - r : r;
@@ -277,20 +293,20 @@ export function evaluate(b, color, misere = false) {
 export const toBoard = (board64) => Int8Array.from(board64);
 
 // 手の列の数（確かめ用）
-export function perft(board64, color, depth, misere = false) {
-    return new Searcher(Infinity, sizeOf(board64), misere).perft(toBoard(board64), color, depth);
+export function perft(board64, color, depth, misere = false, flying = false) {
+    return new Searcher(Infinity, sizeOf(board64), misere, flying).perft(toBoard(board64), color, depth);
 }
 
 /**
  * 根の手それぞれの点
- * board64：盤（8×8 は64個、10×10 は100個）、color：手番の色、opt：{ depth（必ず読む深さ）, maxDepth, nodeLimit, margin, misere（逆ルール） }
+ * board64：盤（8×8 は64個、10×10 は100個）、color：手番の色、opt：{ depth（必ず読む深さ）, maxDepth, nodeLimit, margin, misere（逆ルール）, flying（とんで来る王） }
  * 戻り値：{ moves（rules.js の手）, scored: [{ index, score }]（index は moves の番号）, depth, nodes }
  *   margin：一番良い手との差がこの範囲の手の点を、正しく求める（それより悪い手は上限だけ分かる）。既定は 1
  */
 export function analyze(board64, color, opt) {
-    const moves = legalMoves(board64, color);
+    const moves = legalMoves(board64, color, Boolean(opt.flying));
     if (!moves.length) return { moves, scored: [], depth: 0, nodes: 0 };
-    const s = new Searcher(Infinity, sizeOf(board64), Boolean(opt.misere));
+    const s = new Searcher(Infinity, sizeOf(board64), Boolean(opt.misere), Boolean(opt.flying));
     const children = moves.map(m => toBoard(applyMove(board64, m)));
     let scored = moves.map((_, index) => ({ index, score: 0 }));
     let reached = 0;
