@@ -1,0 +1,39 @@
+{
+  "name": "spring-shot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "portal": {
+    "original": "Spring Shot",
+    "aliases": [
+      "ばねだま",
+      "ぱちんこ",
+      "スリングショット",
+      "的あて",
+      "物理"
+    ],
+    "genres": [
+      "パズル"
+    ],
+    "players": [
+      1
+    ],
+    "minutes": [
+      2,
+      5
+    ],
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "cpu": "1人で遊ぶゲームで、対戦相手の CPU はいない（相手の動きはルールの一部）",
+      "online": "1人で遊ぶゲームで、オンライン対戦は作らない",
+      "game-definition": "オンライン対戦を持たない",
+      "undo": "玉を放つ勝負で、戻すと狙いの意味がなくなる",
+      "hint": "狙いの道すじを盤に出すので、別のおすすめは出さない"
+    }
+  }
+}
