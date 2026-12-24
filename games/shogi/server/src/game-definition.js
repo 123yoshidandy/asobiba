@@ -24,7 +24,8 @@ import { createSeed } from '../../public/js/random.js';
 const GIVERS = ['host', 'guest'];   // 駒を落とす側
 const LAYOUTS = ['standard', 'random'];   // 初期配置
 // 遊び方（ロビーの設定 kind）と、対局の options。ない部屋は本将棋
-const KINDS = { standard: {}, check: { goal: 'check' }, mini: { variant: 'mini' }, fog: { fog: true } };
+const KINDS = { standard: {}, check: { goal: 'check' }, mini: { variant: 'mini' }, fog: { fog: true }, five: { variant: 'five' }, nohand: { noHand: true } };
+const SMALL_KINDS = new Set(['mini', 'five']);   // 駒落ちと初期配置のランダムがない盤
 const isHandicap = (value) => value === 'none' || Object.hasOwn(HANDICAPS, value);
 
 // ロビーで決める持ち時間（CLOCK_PRESETS の名前。既定はなし）と、駒落ち（HANDICAPS の名前。既定は平手）・駒を落とす側
@@ -53,13 +54,14 @@ export default {
     create: ({ players, settings, firstSeat, now }) => {
         const clock = clockOption(settings?.clock);
         const kind = Object.hasOwn(KINDS, settings?.kind) ? settings.kind : 'standard';
-        // 3×4 の将棋には、駒落ちと初期配置のランダムがない
-        const handicap = kind === 'mini' ? 'none' : settings?.handicap;
+        // 3×4 と 5×5 の将棋には、駒落ちと初期配置のランダムがない
+        const small = SMALL_KINDS.has(kind);
+        const handicap = small ? 'none' : settings?.handicap;
         const options = {
             ...(clock ? { clock } : {}),
             ...(firstSeat === 1 ? { senteSeat: 1 } : {}),
             ...(handicap && handicap !== 'none' ? { handicap, upper: settings.giver === 'guest' ? 1 : 0 }
-                : settings?.layout === 'random' && kind !== 'mini' ? { layout: 'random', layoutSeed: createSeed() } : {}),
+                : settings?.layout === 'random' && !small ? { layout: 'random', layoutSeed: createSeed() } : {}),
             ...KINDS[kind]
         };
         const game = new Game(level.players(players, settings), options);

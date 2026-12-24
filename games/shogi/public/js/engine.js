@@ -38,8 +38,8 @@ export function evaluate(pos) {
         let v;
         if (type === OU) {
             // 玉は自陣の奥にいるほどよい
-            const depth = side === SENTE ? Math.floor(sq / SIZE) : 8 - Math.floor(sq / SIZE);
-            v = (depth - 5) * 10;
+            const depth = side === SENTE ? Math.floor(sq / SIZE) : pos.size - 1 - Math.floor(sq / SIZE);
+            v = (depth - (pos.size - 4)) * 10;
         } else {
             const enemy = side === SENTE ? k1 : k0;
             const own = side === SENTE ? k0 : k1;
@@ -66,7 +66,7 @@ const tt = {
     flag: new Int8Array(TT_SIZE)    // 1 ちょうど・2 下限・3 上限
 };
 const EXACT = 1, LOWER = 2, UPPER = 3;
-let ttCheckWins = false;   // 置換表を作ったときの遊び方
+let ttRules = '';   // 置換表を作ったときの遊び方
 
 class Abort extends Error {}
 
@@ -279,8 +279,9 @@ class Searcher {
 // pos を読んで、根の手ごとの点を返す（点の高い順）。pos は書き換えない
 export function analyze(pos, opt = {}) {
     // 同じ局面でも遊び方で点が違うので、切り替わったら置換表を空にする
-    if (pos.checkWins !== ttCheckWins) {
-        ttCheckWins = pos.checkWins;
+    const rules = `${pos.checkWins} ${pos.noHand} ${pos.size}`;
+    if (rules !== ttRules) {
+        ttRules = rules;
         tt.key.fill(0);
     }
     return new Searcher(pos.clone(), opt).run();

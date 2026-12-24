@@ -50,7 +50,7 @@ export function moveText(pos, m, prevTo = null, marks = SIDE_MARK) {
     const type = typeOf(p);
     const others = [...new Set(legal.filter(x => !isDrop(x) && moveTo(x) === to && moveFrom(x) !== from && pos.board[moveFrom(x)] === p).map(moveFrom))];
     const rel = others.length ? relative(us, type, from, to, others) : '';
-    const promo = isPromote(m) ? '成' : canPromoteType(type) && (inZone(us, from) || inZone(us, to)) ? '不成' : '';
+    const promo = isPromote(m) ? '成' : canPromoteType(type) && (inZone(us, from, pos.size) || inZone(us, to, pos.size)) ? '不成' : '';
     return `${marks[us]}${join(place, PIECE_NAME[type])}${rel}${promo}`;
 }
 
