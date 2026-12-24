@@ -298,11 +298,11 @@ class UI {
         const { board, size: n } = this.view;
         const color = this.myColor();
         const step = this.step();
-        this.hintCmd = null;
         if (step === 1 || (step === 2 && board[sq] === color && sq !== this.pending.from)) {
             if (board[sq] !== color) return this.reject('動かす、自分の女王を押してください');
             if (!slideTargets(board, n, sq).length) return this.reject('その女王は、まわりがふさがっていて動けません');
             this.pending = { from: sq };
+            this.dropHintUnless('from', sq);
             music.play('select');
         } else if (step === 2) {
             if (sq === this.pending.from) {
@@ -310,6 +310,7 @@ class UI {
                 music.play('cancel');
             } else if (slideTargets(board, n, this.pending.from).includes(sq)) {
                 this.pending = { from: this.pending.from, to: sq };
+                this.dropHintUnless('to', sq);
                 music.play('place');
             } else {
                 return this.reject('そこへは動かせません。女王は、縦・横・斜めに、飛び越さずに動きます');
@@ -329,6 +330,11 @@ class UI {
         this.render();
     }
 
+    // おすすめ（★）は手を送るまで残す。違う女王・動き先を選んだら消す
+    dropHintUnless(key, sq) {
+        if (this.hintCmd && this.hintCmd[key] !== sq) this.hintCmd = null;
+    }
+
     reject(message) {
         music.play('error');
         this.toast(message);
@@ -338,6 +344,7 @@ class UI {
     shoot(arrow) {
         const { from, to } = this.pending;
         this.awaiting = true;
+        this.hintCmd = null;
         this.sent = { from, to, arrow };
         const ok = this.controller?.send({ type: 'move', from, to, arrow });
         if (ok === false) this.awaiting = false;
@@ -355,7 +362,6 @@ class UI {
     stepBack() {
         if (!this.myTurn() || !this.pending) return;
         this.pending = this.step() === 3 ? { from: this.pending.from } : null;
-        this.hintCmd = null;
         music.play('cancel');
         this.render();
     }
@@ -413,7 +419,7 @@ class UI {
             <h3>操作</h3>
             <p>画面の帯が「① 女王を選ぶ → ② 動かす先 → ③ 矢を撃つ」と案内します。(1) 自分の女王を押す（動かせる女王は輪で光ります）→ (2) 動かせるマス（金の点）を押す → (3) 矢の届くマス（赤い照準）を押すと、1手が決まります。選び直したいときは、「ひとつ戻る」を押すか、選んだ女王や動いた先をもう一度押します。</p>
             ${pic('tap')}
-            <p>最後の手には、動かす前のマスに点線の枠、動いた先に金の輪、矢の落ちたマスに金の点が付きます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。</p>
+            <p>最後の手には、動かす前のマスに点線の枠、動いた先に金の輪、矢の落ちたマスに金の点が付きます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を★で教えます（★は手を送るまで残り、違う女王や動かす先を選ぶと消えます）。</p>
             <p>終局のあとは、対局者の欄の両側の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい・ふつう・つよい の3つ。やさしいはほとんど思いつきで動かします。ふつうは、1手先の盤で、自分が先に着けるマスが一番多くなる手を選びますが、ときどき見落とします。つよいは、領域（女王や王の動きで先に着けるマスの数）を見ながら、数手先まで読みます。</p>`;
@@ -506,6 +512,8 @@ class UI {
                 text = view.players[view.current].isCPU ? 'CPU が考えています' : `${this.nameOf(view.current)}の番です`;
             }
         }
+        // 終局のあとは、勝った側と理由を1行で残す（矢が刺さるまでは出さない）
+        if (view.over && !this.busy) text = this.resultLine(view);
         $('#status').textContent = text;
         const step = this.step();
         document.querySelectorAll('#steps li').forEach(li => {
@@ -515,6 +523,20 @@ class UI {
         });
         $('#steps').classList.toggle('idle', !mine);
         $('#step-back').disabled = !mine || step === 1;
+    }
+
+    // 結果の見出し（勝った側）
+    winnerText(v) {
+        if (this.hotseat(v)) return `${this.nameOf(v.winner)}（${COLOR_NAME[colorOf(v.winner, v.firstSeat ?? 0)]}）の勝ち`;
+        if (v.winner === v.you) return 'あなたの勝ち';
+        return this.controller?.isOnline ? `${this.nameOf(v.winner)}の勝ち` : 'CPU の勝ち';
+    }
+
+    resultLine(v) {
+        const loser = 1 - v.winner;
+        const name = !this.hotseat(v) && loser === v.you ? 'あなた' : this.nameOf(loser);
+        const timedOut = v.timedOut !== null && v.timedOut !== undefined;
+        return `${this.winnerText(v)}：${name}${timedOut ? 'が時間切れ' : 'の女王は動けない'}`;
     }
 
     renderBoard(view) {
@@ -670,11 +692,8 @@ class UI {
         const v = this.view;
         if (!v || !v.over) return;
         this.resultShown = true;
-        const twoPlayers = this.hotseat(v);
         const winnerColor = colorOf(v.winner, v.firstSeat ?? 0);
-        const title = twoPlayers ? `${this.nameOf(v.winner)}（${COLOR_NAME[winnerColor]}）の勝ち`
-            : v.winner === v.you ? 'あなたの勝ち' : this.controller?.isOnline ? `${this.nameOf(v.winner)}の勝ち` : 'CPU の勝ち';
-        $('#result-title').textContent = title;
+        $('#result-title').textContent = this.winnerText(v);
         const loser = this.nameOf(1 - v.winner);
         $('#result-text').innerHTML = `<span class="score">${queenSvg(winnerColor)}${escapeHtml(loser)}の女王は、すべて動けなくなった</span>`;
         $('#result').showModal();
