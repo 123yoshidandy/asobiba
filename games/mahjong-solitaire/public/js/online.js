@@ -34,6 +34,22 @@ export function setupOnline(ui) {
         }
     });
 
+    let current = null;
+    // 交互に取る対戦は、サーバーの局面をそのまま映す。上がりの早さは、今までどおり端末で遊んで記録を送る
+    const update = () => {
+        const view = current?.getView();
+        if (view?.mode === 'duel') {
+            session.stop();
+            hud.show(false);
+            ui.showDuelOnline(view, (command) => current.send(command));
+        } else if (current) {
+            if (session.controller !== current) session.attach(current);
+            else session.update();
+        }
+    };
+    ui.onlineRematch = () => lobby.rematch();
+    ui.onlineHome = () => lobby.leave();
+
     const lobby = new NetplayLobby({
         title: '麻雀ソリティア',
         game: 'mahjong-solitaire',
@@ -42,13 +58,18 @@ export function setupOnline(ui) {
         minPlayers: 2,
         maxPlayers: 4,
         settings: [
+            { key: 'play', label: '対戦の形', options: [{ value: 'race', label: '上がりの早さ' }, { value: 'duel', label: '交互に取る（2人・並べ替えと時間は使わない）' }] },
             ...raceSettingsOptions,
             { key: 'cpuLevel', label: 'CPU の強さ', options: CPU_LEVELS.map(level => ({ value: level.id, label: level.label })) }
         ],
-        onStart: (controller) => session.attach(controller),
-        onUpdate: () => session.update(),
+        onStart: (controller) => {
+            current = controller;
+            update();
+        },
+        onUpdate: () => update(),
         onError: (message) => ui.toast(message),
         onExit: () => {
+            current = null;
             session.stop();
             hud.show(false);
             ui.endOnline();
