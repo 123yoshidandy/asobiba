@@ -16,7 +16,7 @@ const withoutPastSeats = (value, inEvents = false) => {
 };
 const viewOf = (view) => withoutPastSeats(json(view));
 
-// seats の席を1つずつ、部屋の写しの上で「退出」にする（本物の部屋は変えない）。食い違えば例外
+// seats の席を1つずつ、部屋の写しの上で「CPU に替えた」ことにする（本物の部屋は変えない）。食い違えば例外
 export async function checkLeaveRestore({ definition, server, clients, seats }) {
     const { service } = server;
     for (const seat of seats) {
@@ -26,7 +26,7 @@ export async function checkLeaveRestore({ definition, server, clients, seats }) 
         room.players[seat].connectionId = null;
         let game = null;
         service.runHook(room, seat, {}, (ctx) => {
-            definition.onPlayerGone(ctx, { seat, reason: 'left' });
+            definition.onPlayerGone(ctx, { seat, reason: 'left', takeover: true });
             if (!ctx.ignored) game = ctx.game;
         });
         if (!game) continue;
