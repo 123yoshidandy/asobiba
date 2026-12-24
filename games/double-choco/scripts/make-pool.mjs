@@ -1,52 +1,57 @@
 // 問題のプール（public/js/puzzles/double-choco/pool.js）に、解が1つの問題を足す
-// 使い方: node scripts/make-pool.mjs <easy|normal|hard> <足す数> [開始シード]
-//         node scripts/make-pool.mjs prune   プールの問題のうち、変え方16通りのどれかで解が1つと確かめられないものを除く
-// 遊ぶときは変え方がシードで決まるので、16通りすべてで、解が1つと確かめられる問題だけを入れる（探索の順序で、確かめられないことがある）
-// 遊ぶときは、プールの問題を回転・反転・白と灰色の入れ替えで変えて出す（logic.js の generate）
-// 作るのは時間がかかる（やさしい: 数秒、ふつう・むずかしい: 数十秒〜）ので、ふだんは動かさない
+// 使い方: node scripts/make-pool.mjs <easy|normal|hard> <目標の数> [上限の秒数] [開始シード]
+//           目標の数になるか、上限の秒数を過ぎるまで足す（1問できるたびにファイルに書くので、途中で止めてもよい）
+//         node scripts/make-pool.mjs check   プールの全部の問題が決まりどおりかを確かめる（まちがいがあれば終了コード1）
+// 遊ぶときは、プールの問題を回転・反転・白と灰色の入れ替えで変えて出す（logic.js の generate）。変えると同じになる問題は足さない
+// むずかしいは1問に数十秒かかることがあるので、ふだんは動かさない
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildPuzzle, countSolutions, transformPuzzle, decodePuzzle, SIZES } from '../public/js/puzzles/double-choco/logic.js';
+import { buildPuzzle, countSolutions, groupsOf, edgesOfGroups, inspect, transformPuzzle, decodePuzzle, SIZES } from '../public/js/puzzles/double-choco/logic.js';
 
-const stable = (entry) => Array.from({ length: 16 }, (_, t) => t).every(t => countSolutions(transformPuzzle(decodePuzzle(entry), t), 2).count === 1);
+const TRANSFORMS = Array.from({ length: 16 }, (_, t) => t);
+const encode = (puzzle) => ({ width: puzzle.width, height: puzzle.height, colors: puzzle.colors.join(''), clues: puzzle.clues });
+// 変え方16通りのうち、文字列の並びでいちばん前のもの（同じ問題かどうかの目印）
+const keyOf = (entry) => TRANSFORMS.map(t => JSON.stringify(encode(transformPuzzle(decodePuzzle(entry), t)))).sort()[0];
+// 変え方16通りのどれでも、解が1つで、その答えが判定を通るか
+const valid = (entry) => TRANSFORMS.every(t => {
+    const puzzle = transformPuzzle(decodePuzzle(entry), t);
+    const { count, solutions } = countSolutions(puzzle, 2);
+    return count === 1 && inspect(puzzle, edgesOfGroups(puzzle, groupsOf(solutions[0]))).solved;
+});
 
-const [level, countArg, startArg] = process.argv.slice(2);
-if (level !== 'prune' && (!SIZES[level] || !Number(countArg))) {
-    console.error('使い方: node scripts/make-pool.mjs <easy|normal|hard> <足す数> [開始シード]');
+const [level, countArg, secondsArg, startArg] = process.argv.slice(2);
+if (level !== 'check' && (!SIZES[level] || !Number(countArg))) {
+    console.error('使い方: node scripts/make-pool.mjs <easy|normal|hard> <目標の数> [上限の秒数] [開始シード]');
     process.exit(2);
 }
 const file = path.join(import.meta.dirname, '..', 'public/js/puzzles/double-choco/pool.js');
-const read = async () => (await import(`${file}?t=${Date.now()}`)).default;
-const write = (pool) => {
-    const lines = Object.entries(pool).map(([key, list]) => `    ${key}: [\n${list.map(p => `        ${JSON.stringify(p)}`).join(',\n')}\n    ]`);
+const pool = (await import(file)).default;
+const write = () => {
+    const lines = Object.entries(pool).map(([key, list]) => `    ${key}: [${list.length ? `\n${list.map(p => `        ${JSON.stringify(p)}`).join(',\n')}\n    ` : ''}]`);
     fs.writeFileSync(file, `// 作ってある問題（scripts/make-pool.mjs が書く。手で直さない）\nexport default {\n${lines.join(',\n')}\n};\n`);
 };
-if (level === 'prune') {
-    const pool = await read();
-    for (const key of Object.keys(pool)) {
-        const before = pool[key].length;
-        pool[key] = pool[key].filter(stable);
-        console.log(`${key}: ${before} → ${pool[key].length}`);
+if (level === 'check') {
+    let bad = 0;
+    for (const [key, list] of Object.entries(pool)) {
+        const wrong = list.filter(entry => !valid(entry)).length + list.length - new Set(list.map(keyOf)).size;
+        bad += wrong;
+        console.log(`${key}: ${list.length} 問、だめなもの ${wrong}`);
     }
-    write(pool);
-    process.exit(0);
+    process.exit(bad ? 1 : 0);
 }
-const pool = await read();
-const seen = new Set(pool[level].map(p => `${p.colors}|${JSON.stringify(p.clues)}`));
-let seed = Number(startArg ?? 1000 + pool[level].length * 17);
-let added = 0;
-while (added < Number(countArg)) {
-    const t = Date.now();
+const until = Date.now() + (Number(secondsArg) || Infinity) * 1000;
+const seen = new Set(pool[level].map(keyOf));
+let seed = Number(startArg ?? 1000 + pool[level].length * 1000);
+while (pool[level].length < Number(countArg) && Date.now() < until) {
+    const started = Date.now();
     seed++;
     let puzzle;
-    try { puzzle = buildPuzzle(seed, level); } catch { continue; }
-    const entry = { width: puzzle.width, height: puzzle.height, colors: puzzle.colors.join(''), clues: puzzle.clues };
-    if (!stable(entry)) { console.log(`seed ${seed}: 解が1つと確かめられない向きがある`); continue; }
-    const key = `${entry.colors}|${JSON.stringify(entry.clues)}`;
-    if (seen.has(key)) continue;
+    try { puzzle = buildPuzzle(seed, level, { attempts: 300 }); } catch { continue; }
+    const entry = encode(puzzle);
+    const key = keyOf(entry);
+    if (seen.has(key) || !valid(entry)) continue;
     seen.add(key);
     pool[level].push(entry);
-    write(pool);
-    added++;
-    console.log(`${level} seed ${seed}: 数字 ${puzzle.clues.length}、${Date.now() - t}ms（${pool[level].length} 問目）`);
+    write();
+    console.log(`${level} seed ${seed}: 数字 ${puzzle.clues.length}、${Date.now() - started}ms（${pool[level].length} 問目）`);
 }

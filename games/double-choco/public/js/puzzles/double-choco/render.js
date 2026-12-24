@@ -2,26 +2,35 @@
  * ダブルチョコの画面
  * 白と灰色のマスに数字を重ねて描く。マスの間の線に沿って、点から点へなぞると、通った辺に線を引く（最初の辺にすでに線があれば、なぞった辺の線を消す）
  * 線を押すと、その線を引く・消す。指を離したときに1つの入力として送る
- * ヒントの光らせるもの（highlight）はマスの番号
+ * ヒントの光らせるもの（highlight）は、マスの番号と、理由のマスの { k: 'basis', i: マス }
+ * 盤の下に、赤い所・点線の所の理由を一言出す（中身は logic.js の inspect）
  */
 
-import { injectStyle, svg, observeSize, cellsBetween } from '../common/dom.js';
-import { edgeBetween, edgeEnds, regionsOf, regionOk, horizontalCount } from './logic.js';
+import { injectStyle, el, svg, observeSize, cellsBetween } from '../common/dom.js';
+import { edgeBetween, edgeEnds, inspect, horizontalCount, RULE } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
+const NOTE_HEIGHT = 22; // 理由の1行。盤の大きさが変わらないように、いつも空けておく
+
 const CSS = `
-.double-choco { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; }
+.double-choco { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 100%; }
 .double-choco svg { display: block; touch-action: none; cursor: pointer; }
+.double-choco .note { flex: none; margin: 0; height: 22px; line-height: 22px; font-size: 13px; color: var(--ink-soft); white-space: nowrap; }
+.double-choco .note.error { color: var(--error); }
 .double-choco .cell { fill: #ffffff; }
 .double-choco .cell.gray { fill: #b6bac4; }
 .double-choco .done { fill: var(--accent); fill-opacity: .2; }
 .double-choco .cell-mark { fill: transparent; }
 .double-choco .cell-mark.error { fill: var(--error); fill-opacity: .3; }
 .double-choco .cell-mark.recommended { fill: var(--hint-fill); stroke: var(--hint); stroke-width: .07; }
+.double-choco .spot { fill: none; stroke: none; stroke-width: 2; stroke-dasharray: 4 3; pointer-events: none; }
+.double-choco .spot.watch { stroke: var(--ink-soft); }
+.double-choco .spot.basis { stroke: var(--hint); stroke-width: 2.5; }
 .double-choco .grid { stroke: var(--ink-faint); stroke-width: 1; stroke-dasharray: 2 3; }
 .double-choco .dot { fill: var(--ink-faint); }
 .double-choco .edge { stroke: var(--ink); stroke-linecap: round; }
 .double-choco .edge.preview { stroke: var(--accent); }
+.double-choco .edge.extra { stroke: var(--error); }
 .double-choco .edge.erasing { stroke: var(--error); stroke-dasharray: .12 .16; }
 .double-choco .edge.enter { animation: double-choco-edge-in calc(.18s * var(--motion-scale, 1)) ease-out; }
 @keyframes double-choco-edge-in { from { opacity: 0; } }
@@ -47,7 +56,9 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const root = document.createElement('div');
     root.className = 'double-choco';
     const board = svg('svg', { viewBox: vb.join(' '), role: 'img', 'aria-label': '盤面' });
+    const note = el('p', { class: 'note', 'aria-live': 'polite' });
     root.append(board);
+    if (!readOnly) root.append(note);
     container.replaceChildren(root);
 
     colors.forEach((color, i) => board.append(svg('rect', { class: `cell${color ? ' gray' : ''}`, x: i % w, y: Math.floor(i / w), width: 1, height: 1 })));
@@ -57,6 +68,12 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const mark = svg('rect', { class: 'cell-mark', x: i % w, y: Math.floor(i / w), width: 1, height: 1 });
         board.append(mark);
         return mark;
+    });
+    // 理由のマス・見直す所の点線（線や数字に重ならないよう、内側に描く）
+    const spots = Array.from({ length: w * h }, (_, i) => {
+        const spot = svg('rect', { class: 'spot', x: (i % w) + 0.1, y: Math.floor(i / w) + 0.1, width: 0.8, height: 0.8, rx: 0.1, 'vector-effect': 'non-scaling-stroke' });
+        board.append(spot);
+        return spot;
     });
     for (let c = 1; c < w; c++) board.append(svg('line', { class: 'grid', x1: c, y1: 0, x2: c, y2: h, 'vector-effect': 'non-scaling-stroke' }));
     for (let r = 1; r < h; r++) board.append(svg('line', { class: 'grid', x1: 0, y1: r, x2: w, y2: r, 'vector-effect': 'non-scaling-stroke' }));
@@ -71,15 +88,19 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     board.append(svg('rect', { class: 'frame', x: 0, y: 0, width: w, height: h, 'vector-effect': 'non-scaling-stroke' }));
 
     const stopObserving = observeSize(container, ({ width, height }) => {
-        const cell = Math.floor(Math.min(width / vb[2], height / vb[3], 60));
+        const cell = Math.floor(Math.min(width / vb[2], (height - (readOnly ? 0 : NOTE_HEIGHT)) / vb[3], 60));
         board.setAttribute('width', cell * vb[2]);
         board.setAttribute('height', cell * vb[3]);
     });
 
+    let found = inspect(puzzle, state.edges); // 今の盤面を調べた結果（状態が変わったときだけ調べ直す）
     let prevEdges = null; // 前に描いた線（新しく引いた線だけを軽く現れさせる）
     const paint = () => {
-        const errors = new Set(decoration.errors ?? []);
+        const errors = new Set((decoration.errors ?? []).filter(Number.isInteger));
+        const extras = new Set((decoration.errors ?? []).filter(x => Number.isInteger(x?.edge)).map(x => x.edge));
         const lit = new Set(decoration.highlight ?? []);
+        const basis = new Set((decoration.highlight ?? []).filter(x => x?.k === 'basis').map(x => x.i));
+        const watch = new Set(readOnly || decoration.solved ? [] : found.watch);
         // 今のなぞりを重ねた線
         const shown = new Set(state.edges);
         const preview = new Set();
@@ -89,9 +110,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
                 if (stroke.value === 1) { shown.add(edge); preview.add(edge); } else erasing.add(edge);
             });
         }
-        // できあがった領域は、うすく塗る（1つの領域は1つの組。新しくできたものが分かるよう、最初のマスの番号を覚える）
-        const { regions } = regionsOf(puzzle, state.edges);
-        doneLayer.replaceChildren(...regions.filter(region => regionOk(puzzle, region)).map(region => {
+        // できあがったブロックは、うすく塗る（1つのブロックは1つの組。新しくできたものが分かるよう、最初のマスの番号を覚える）
+        doneLayer.replaceChildren(...found.regions.filter(region => region.ok).map(region => {
             const group = svg('g', { 'data-first': Math.min(...region.cells) });
             region.cells.forEach(cell => group.append(svg('rect', { class: 'done', x: cell % w, y: Math.floor(cell / w), width: 1, height: 1 })));
             return group;
@@ -100,7 +120,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const all = new Set([...shown, ...erasing]);
         for (const edge of [...all].sort((a, b) => a - b)) {
             const [x1, y1, x2, y2] = edgeEnds(puzzle, edge);
-            const extra = erasing.has(edge) ? ' erasing' : preview.has(edge) ? ' preview' : prevEdges && !prevEdges.has(edge) ? ' enter' : '';
+            const extra = erasing.has(edge) ? ' erasing' : preview.has(edge) ? ' preview' : extras.has(edge) ? ' extra' : prevEdges && !prevEdges.has(edge) ? ' enter' : '';
             lines.push(svg('line', { class: `edge${extra}`, x1, y1, x2, y2, 'stroke-width': 0.11 }));
         }
         edgeLayer.replaceChildren(...lines);
@@ -108,7 +128,12 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         marks.forEach((mark, i) => {
             mark.classList.toggle('error', errors.has(i));
             mark.classList.toggle('recommended', lit.has(i));
+            spots[i].classList.toggle('watch', watch.has(i) && !basis.has(i));
+            spots[i].classList.toggle('basis', basis.has(i));
         });
+        const wrong = errors.size > 0 || extras.size > 0;
+        note.textContent = wrong ? found.reason : watch.size ? found.soft : '';
+        note.classList.toggle('error', wrong);
         root.classList.toggle('solved', Boolean(decoration.solved));
     };
 
@@ -196,12 +221,12 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         stroke = null;
         if (edges.length) {
             paint();
-            onInput({ edges: edges.slice(), value });
+            onInput({ edges: edges.slice(), value, rule: RULE });
             return;
         }
         if (!dragging) {
             const edge = edgeAt(x, y);
-            if (edge >= 0) onInput({ edges: [edge], value: state.edges.includes(edge) ? 0 : 1 });
+            if (edge >= 0) onInput({ edges: [edge], value: state.edges.includes(edge) ? 0 : 1, rule: RULE });
         }
         paint();
     };
@@ -216,9 +241,9 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     paint();
     return {
         update(next, options = {}) {
-            // 新しくできた領域は、軽くはねて現れる
-            const okKey = (edges) => new Set(regionsOf(puzzle, edges).regions.filter(region => regionOk(puzzle, region)).map(region => Math.min(...region.cells)));
-            const before = okKey(state.edges);
+            // 新しくできたブロックは、軽くはねて現れる
+            const before = new Set(found.regions.filter(region => region.ok).map(region => Math.min(...region.cells)));
+            if (next !== state) found = inspect(puzzle, next.edges);
             state = next;
             decoration = options;
             paint();
