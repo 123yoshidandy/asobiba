@@ -93,6 +93,30 @@ export function scoreGame(rolls) {
     return { frames, total, complete };
 }
 
+// ---- 1投勝負：1 回に 1 投。倒した本数が得点で、置かれたピンを全部倒したら加点 ----
+
+export const CLEAR_BONUS = 5;
+
+export function patternProgress(rolls) {
+    const done = rolls.length >= FRAMES;
+    return { frame: done ? FRAMES - 1 : rolls.length, roll: 0, fresh: !done, done };
+}
+
+// rolls：倒した本数の列、sizes：回ごとに置いたピンの数。返り値は scoreGame と同じ形
+export function scorePatternGame(rolls, sizes) {
+    let total = 0;
+    const frames = Array.from({ length: FRAMES }, (_, i) => {
+        if (i >= rolls.length) return { rolls: [], marks: [], score: null, total: null };
+        const pins = rolls[i];
+        const clear = pins === sizes[i];
+        const score = pins + (clear ? CLEAR_BONUS : 0);
+        total += score;
+        const mark = clear ? (pins === PINS ? 'X' : '/') : pins === 0 ? '-' : String(pins);
+        return { rolls: [pins], marks: [mark], score, total };
+    });
+    return { frames, total, complete: rolls.length >= FRAMES };
+}
+
 // 表に書く記号（X ストライク・/ スペア・- 0 本）。left：その投の前に立っていた本数、fresh：10 本立てたあとの 1 投目か
 export function marksOf(own, tenth = false) {
     const marks = [];

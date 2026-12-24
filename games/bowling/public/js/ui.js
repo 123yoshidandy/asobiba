@@ -10,7 +10,7 @@
 
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import * as Motion from './motion/motion.js';
-import { eventText } from './game.js';
+import { eventText, normalizeMode } from './game.js';
 import { normalizeLevel } from './cpu-player.js';
 import {
     DT, ANGLE_RANGE, X_RANGE, LANE_L, STAND, LYING, GONE, ABSENT, PIN_LAYOUT,
@@ -29,7 +29,7 @@ import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, lo
 const GAME = 'bowling';
 const SETTINGS_KEY = 'bowling.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
-const BEST_KEY = 'bowling.best';
+const BEST_KEYS = { standard: 'bowling.best', pattern: 'bowling.best.pattern' };
 const GAUGE_SECONDS = 1.6;       // ゲージが 0 から 1 まで伸びる時間（往復で 2 倍）
 const MIN_HOLD_MS = 150;         // これより短い押し方は、投げない（うっかり押したとき）
 const SETTLE_SECONDS = 0.9;      // 投げ終わったあと、倒れたピンを見せている時間
@@ -45,9 +45,9 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const s = loadJson(key, null);
-        return { count: [1, 2, 3, 4].includes(s?.count) ? s.count : 2, level: normalizeLevel(s?.level) };
+        return { count: [1, 2, 3, 4].includes(s?.count) ? s.count : 2, level: normalizeLevel(s?.level), mode: normalizeMode(s?.mode) };
     } catch {
-        return { count: 2, level: 'normal' };
+        return { count: 2, level: 'normal', mode: 'standard' };
     }
 }
 
@@ -55,18 +55,18 @@ function saveSettings(settings) {
     saveJson(SETTINGS_KEY, settings);
 }
 
-const loadBest = () => {
+const loadBest = (mode) => {
     try {
-        const n = Number(localStorage.getItem(BEST_KEY));
+        const n = Number(localStorage.getItem(BEST_KEYS[mode ?? 'standard']));
         return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
     } catch {
         return 0;
     }
 };
 
-const saveBest = (score) => {
+const saveBest = (score, mode) => {
     try {
-        localStorage.setItem(BEST_KEY, String(score));
+        localStorage.setItem(BEST_KEYS[mode ?? 'standard'], String(score));
     } catch { /* 保存できない環境でも遊べるようにする */ }
 };
 
@@ -119,6 +119,7 @@ export default class UI {
             minPlayers: 2,
             maxPlayers: 4,
             settings: [
+                { key: 'mode', label: '遊び方', options: [{ value: 'standard', label: 'ふつう' }, { value: 'pattern', label: '1投勝負' }] },
                 { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }
             ],
             onStart: (controller) => this.beginGame(controller),
@@ -145,6 +146,13 @@ export default class UI {
             const b = e.target.closest('button[data-count]');
             if (!b) return;
             this.settings.count = Number(b.dataset.count);
+            saveSettings(this.settings);
+            this.renderSettings();
+        });
+        $('mode').addEventListener('click', e => {
+            const b = e.target.closest('button[data-mode]');
+            if (!b) return;
+            this.settings.mode = b.dataset.mode;
             saveSettings(this.settings);
             this.renderSettings();
         });
@@ -361,14 +369,15 @@ export default class UI {
         $('resume').hidden = !peekSavedGame();
         $('start').className = $('resume').hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
         $('online-button').hidden = !this.online.available;
-        const best = loadBest();
-        $('best').hidden = !best;
-        $('best').textContent = best ? `ひとりで遊んだときのベスト：${best}点` : '';
         $('screen-game').hidden = true;
         $('screen-title').hidden = false;
     }
 
     renderSettings() {
+        document.querySelectorAll('#mode button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.mode === this.settings.mode)));
+        const best = loadBest(this.settings.mode);
+        $('best').hidden = !best;
+        $('best').textContent = best ? `ひとりで遊んだときのベスト：${best}点` : '';
         document.querySelectorAll('#players button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.count) === this.settings.count)));
         document.querySelectorAll('#level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === this.settings.level)));
         // CPU の強さは、CPU がいるときだけ
@@ -377,11 +386,11 @@ export default class UI {
 
     startNew() {
         saveStartSettings(START_KEY, this.settings);
-        const { count, level } = this.settings;
+        const { count, level, mode } = this.settings;
         clearSavedGame();
         const players = [{ name: currentUser() || 'あなた' }];
         for (let i = 1; i < count; i++) players.push({ name: `CPU${i}`, isCPU: true });
-        this.start({ players, options: {}, level });
+        this.start({ players, options: { mode }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -691,8 +700,8 @@ export default class UI {
         else if (v.over && v.players.length === 1) text = `${v.players[0].total}点`;
         else if (v.over) text = v.winners.length === 1 ? (v.winners[0] === v.seat ? 'あなたの勝ち' : `${this.nameOf(v.winners[0])}の勝ち`)
             : v.winners.length === v.players.length ? '引き分け' : v.winners.includes(v.seat) ? '同点で1位' : `${v.winners.map(s => this.nameOf(s)).join('・')}の勝ち`;
-        else if (v.current === v.seat) text = `あなたの番：${v.frame + 1}フレーム ${v.roll + 1}投目`;
-        else text = `${this.nameOf(v.current)}の番（${v.frame + 1}フレーム）`;
+        else if (v.current === v.seat) text = v.mode === 'pattern' ? `あなたの番：${v.frame + 1}投目` : `あなたの番：${v.frame + 1}フレーム ${v.roll + 1}投目`;
+        else text = `${this.nameOf(v.current)}の番（${v.frame + 1}${v.mode === 'pattern' ? '投目' : 'フレーム'}）`;
         $('turn-info').textContent = text;
     }
 
@@ -717,7 +726,8 @@ export default class UI {
         const who = this.nameOf(event.seat);
         let text;
         let kind = mine ? 'good' : 'info';
-        if (event.strike) text = mine ? 'ストライク！' : `${who}がストライク`;
+        if (event.clear && !event.strike) text = mine ? '全部倒した！' : `${who}が全部倒した`;
+        else if (event.strike) text = mine ? 'ストライク！' : `${who}がストライク`;
         else if (event.spare) text = mine ? 'スペア！' : `${who}がスペア`;
         else if (event.gutter) { text = mine ? 'ガター…' : `${who}はガター`; kind = mine ? 'bad' : 'info'; } else if (event.count === 0) { text = mine ? 'ミス…' : `${who}はミス`; kind = mine ? 'bad' : 'info'; } else { text = `${event.count}本`; kind = 'info'; }
         const callout = $('callout');
@@ -729,7 +739,7 @@ export default class UI {
         this.calloutTimer = setTimeout(() => callout.classList.remove('show'), 1700);
         if (event.strike && Motion.speedScale() > 0) this.shakeLeft = SHAKE_SECONDS;
         // 音：ストライク・スペアは得点の音、ガター・ミスは取り消しの音
-        if (event.strike || event.spare) music.play(mine ? 'gain' : 'notify', { delay: 0.1 });
+        if (event.strike || event.spare || event.clear) music.play(mine ? 'gain' : 'notify', { delay: 0.1 });
         else if (event.gutter || event.count === 0) music.play(mine ? 'cancel' : 'notify');
     }
 
@@ -763,10 +773,10 @@ export default class UI {
         if (!controller || controller.isOnline) return;
         if (controller.game.players.length === 1) {
             const total = v.players[0].total;
-            const best = loadBest();
+            const best = loadBest(v.mode);
             // 同点は更新にしない（まだ記録がないときは、更新にする）。保存すると比べられなくなるので、覚えておく
             if (total > best || !best) this.newBest = true;
-            if (total > best) saveBest(total);
+            if (total > best) saveBest(total, v.mode);
         }
         if (controller.game.players.filter(p => !p.isCPU).length !== 1) return;
         if (this.recordedSeed === controller.game.options.seed) return;
@@ -831,7 +841,7 @@ export default class UI {
         $('result-title').textContent = solo ? `${mine}点` : draw && v.winners.length === v.players.length ? '引き分け' : won ? (draw ? '同点で1位' : 'あなたの勝ち') : `${v.winners.map(s => this.nameOf(s)).join('・')}の勝ち`;
         $('result-score').innerHTML = `<div class="score" role="table" aria-label="結果の得点表">${scoreTableHtml(v.players, { seat: v.seat, winners: v.winners, nameOf: (p, id) => this.nameOf(id) })}</div>`;
         const ranking = v.players.map((p, id) => `${this.nameOf(id)} ${p.total}点`).join('・');
-        $('result-detail').textContent = solo ? (this.newBest ? 'ベスト更新！' : `ベスト ${loadBest()}点`) : `${ranking}${draw ? '（同点）' : ''}`;
+        $('result-detail').textContent = solo ? (this.newBest ? 'ベスト更新！' : `ベスト ${loadBest(v.mode)}点`) : `${ranking}${draw ? '（同点）' : ''}`;
         $('result').showModal();
         this.showEndButtons(true);
     }

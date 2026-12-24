@@ -13,7 +13,7 @@ describe('オンライン対戦（ボウリング）', () => {
         const server = createTestServer(definition);
         const [a, b, c] = await server.createRoom(['あお', 'あか', 'きみ']);
         await a.send('setSettings', { settings: { level: 'easy' } });
-        expect(b.last('lobby').settings).toEqual({ level: 'easy' });
+        expect(b.last('lobby').settings).toEqual({ level: 'easy', mode: 'standard' });
         await a.send('start');
         const room = await server.store.getRoom(a.last('joined').roomCode);
         expect(room.game.level).toBe('easy');

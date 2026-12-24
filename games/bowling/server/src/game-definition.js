@@ -6,11 +6,11 @@
  * 投げた結果（倒れたピン）は、サーバーが同じ物理（public/js/physics.js）で決めて、投げ方・立っていたピン・倒れたピンを
  * ビューの出来事で全員に送る。画面は、その投げ方から動きを再生し、最後はサーバーの結果に合わせる
  * ボウリングには隠れた情報がない。ただし、先の倒れ方が分かってしまうので、ビューにシードは入れない
- * 1〜4人で、足りない席は CPU で埋められる（オンラインは2人から）。ロビーの設定：CPU の強さ
+ * 1〜4人で、足りない席は CPU で埋められる（オンラインは2人から）。ロビーの設定：遊び方（ふつう・1投勝負）と CPU の強さ
  * 結果（勝ち負け）は、game.winners（得点がいちばん高い席。同点は全員）から取り出される
  */
 
-import Game, { COMMAND_FIELDS, MIN_PLAYERS, MAX_PLAYERS } from '../../public/js/game.js';
+import Game, { COMMAND_FIELDS, MIN_PLAYERS, MAX_PLAYERS, normalizeMode } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn, PROFILES, normalizeLevel } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
@@ -21,15 +21,16 @@ export default {
     allowCpu: true,
 
     settings: {
-        defaults: () => ({ level: 'normal' }),
+        defaults: () => ({ level: 'normal', mode: 'standard' }),
         validate: (patch, current) => ({
-            level: typeof patch?.level === 'string' ? normalizeLevel(patch.level) : normalizeLevel(current.level)
+            level: typeof patch?.level === 'string' ? normalizeLevel(patch.level) : normalizeLevel(current.level),
+            mode: normalizeMode(patch?.mode ?? current.mode)
         })
     },
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）。CPU の強さは記録とは別に持つ
     create: ({ players, random, settings }) => {
-        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32) });
+        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), mode: settings?.mode });
         game.level = normalizeLevel(settings?.level);
         return game;
     },
