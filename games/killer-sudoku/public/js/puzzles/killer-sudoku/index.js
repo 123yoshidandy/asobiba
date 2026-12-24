@@ -5,7 +5,7 @@
  * ステージは、難しさごとに10面（stages.js）
  */
 
-import { generate, countSolutions, geometry, filledGrid, cageIndex, cageStates, nextDeduction, combosText, variantSeed, variantOfSeed } from './logic.js';
+import { generate, countSolutions, geometry, filledGrid, cageIndex, cageStates, nextDeduction, combosText, cageBroken, variantSeed, variantOfSeed } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
 import STAGES from './stages.js';
@@ -33,7 +33,7 @@ const validPuzzle = (puzzle) => {
     if (!Array.isArray(puzzle.cages)) return false;
     const seen = new Set();
     for (const cage of puzzle.cages) {
-        if (!cage || !Number.isInteger(cage.sum) || !Array.isArray(cage.cells) || !cage.cells.length) return false;
+        if (!cage || ![undefined, '-', '*'].includes(cage.op) || (cage.op === '-' && cage.cells?.length !== 2) || !Number.isInteger(cage.sum) || !Array.isArray(cage.cells) || !cage.cells.length) return false;
         for (const cell of cage.cells) {
             if (!Number.isInteger(cell) || cell < 0 || cell >= n || seen.has(cell)) return false;
             seen.add(cell);
@@ -56,7 +56,8 @@ const killerSudoku = {
         'マスに 1 から盤の大きさまでの数字を入れます（6×6 なら 1〜6、9×9 なら 1〜9）。ふつうのナンプレと同じで、どの行（よこ）・列（たて）・太い線で囲んだ枠にも、同じ数字が1つずつ入ります。',
         '盤は、点線で囲んだ「ケージ」に分かれています（2〜5マス）。ケージの角の小さな数字は、そのケージの中の数字の合計です。同じケージの中で、同じ数字は使えません。',
         '最初から入っている数字は、変えられません（むずかしいでは、数字はありません）。答えが1つだけになるように作ってあります。当てずっぽうはいりません。',
-        '大きさは「大きさ」で選べます。「ふつう」は、やさしいが 6×6、ふつう・むずかしいが 9×9 です。「6×6」は、どの難しさも 6×6 の短い盤です（難しいほど、最初の数字が少なくなります）。'
+        '大きさは「大きさ」で選べます。「ふつう」は、やさしいが 6×6、ふつう・むずかしいが 9×9 です。「6×6」は、どの難しさも 6×6 の短い盤です（難しいほど、最初の数字が少なくなります）。',
+        '「計算まぜ」は 9×9 の盤で、一部のケージの角に記号が付きます。「−3」は2マスの差が 3、「×12」はケージの数字をかけると 12 です。記号のない数字は合計です。どのケージも、同じ数字は使えません。'
     ],
     controls: 'マスを押して選び、下の数字のボタンで入れます。「メモ」にすると、候補の数字を小さく書いておけます。「消す」で選んだマスを消します。マスを選ぶと、そのケージの合計と、あといくつ足りないかが盤の下に出ます。',
     controlsShort: 'マスを選び、下の数字で入れる',
@@ -65,7 +66,7 @@ const killerSudoku = {
     cpuSecondsPerStep: 2.0,
     variants: {
         label: '大きさ',
-        options: [{ id: 'standard', label: 'ふつう' }, { id: 'six', label: '6×6' }],
+        options: [{ id: 'standard', label: 'ふつう' }, { id: 'six', label: '6×6' }, { id: 'mix', label: '計算まぜ' }],
         seed: variantSeed,
         of: variantOfSeed
     },
@@ -134,6 +135,10 @@ const killerSudoku = {
         for (const unit of geo.units) markDuplicates(unit.cells);
         for (const cage of puzzle.cages) {
             markDuplicates(cage.cells);
+            if (cage.op) {
+                if (cageBroken(grid, cage)) cage.cells.forEach(c => bad.add(c));
+                continue;
+            }
             const sum = cage.cells.reduce((s, c) => s + grid[c], 0);
             const full = cage.cells.every(c => grid[c]);
             if (sum > cage.sum || (full && sum !== cage.sum)) cage.cells.forEach(c => bad.add(c));

@@ -6,7 +6,7 @@
  */
 
 import { injectStyle, el, svg, observeSize, cellAt } from '../common/dom.js';
-import { geometry, filledGrid, cageIndex, errorReason, restText } from './logic.js';
+import { geometry, filledGrid, cageIndex, errorReason, restText, cageLabel, cageKind, cageBroken } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
 const CSS = `
@@ -143,11 +143,11 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const cell = cage.cells.find(c => Math.floor(c / size) * size * 2 + (c % size) === first);
         const x = (cell % size) + INSET;
         const y = Math.floor(cell / size) + INSET;
-        const digits = String(cage.sum).length;
+        const digits = cageLabel(cage).length;
         const w = sumFont * 0.62 * digits + 0.07;
         board.append(svg('rect', { class: 'sumbg', x: x - 0.02, y: y - 0.02, width: w, height: sumFont + 0.04, rx: 0.04 }));
         const text = svg('text', { class: 'sum', x: x + 0.015, y: y + sumFont / 2 + 0.01, 'font-size': sumFont });
-        text.textContent = String(cage.sum);
+        text.textContent = cageLabel(cage);
         board.append(text);
         return text;
     });
@@ -171,6 +171,9 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         note.style.width = pad.style.width;
     });
 
+    const legend = cages.some(cage => cage.op) ? '角の数字は合計。−は2マスの差、×は積（同じケージに同じ数字は使えません）' : LEGEND;
+    note.textContent = legend;
+
     // 選んだマスのケージの説明
     const cageText = (cell) => {
         const k = owner[cell];
@@ -179,6 +182,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const filled = cage.cells.filter(c => grid[c]);
         const sum = filled.reduce((s, c) => s + grid[c], 0);
         const rest = cage.cells.length - filled.length;
+        if (cage.op) return `このケージは${cageKind(cage)}が ${cage.sum}（${cage.cells.length}マス）。${rest ? `のこり ${rest} マス` : cageBroken(grid, cage) ? '合っていません' : '合っています'}`;
         if (!rest) return `このケージは合計 ${cage.sum}（${cage.cells.length}マス）。いまの合計は ${sum} です${sum === cage.sum ? '。合っています' : '。合っていません'}`;
         return `このケージは合計 ${cage.sum}（${cage.cells.length}マス）。${restText(cage.sum, sum, rest)}`;
     };
@@ -200,7 +204,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         dashes.forEach((path, k) => path.classList.toggle('on', k === activeCage));
         sumTexts.forEach((text, k) => text.classList.toggle('on', k === activeCage));
         const why = errors.size ? errorReason(puzzle, grid) : '';
-        note.textContent = warn ? MEMO_WARN : why || (selected >= 0 ? cageText(selected) : LEGEND);
+        note.textContent = warn ? MEMO_WARN : why || (selected >= 0 ? cageText(selected) : legend);
         note.classList.toggle('focus', selected >= 0 || warn);
         note.classList.toggle('bad', !warn && Boolean(why));
 
