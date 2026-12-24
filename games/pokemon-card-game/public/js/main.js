@@ -299,7 +299,7 @@ const online = new NetplayLobby({
     onPending: () => { if (isOnlineGame()) screen.render(); }, // 操作を送ってから返事が届くまで、二重に送らない
     // 接続が切れている人（CPU を除く）を、対戦画面の情報の欄に出す
     onLobby: lobby => {
-        screen.disconnected = new Set(lobby.players.filter(player => !player.connected && !player.isCPU).map(player => player.seat));
+        screen.disconnected = new Set(lobby.players.filter(player => !player.connected && !player.isCPU && !player.left).map(player => player.seat));
         if (isOnlineGame()) screen.render();
     },
     onError: message => (scene === 'game' ? screen.showError(message) : toast(message)),
