@@ -34,6 +34,8 @@ export default class UI {
         this.flash = [];
         this.view = { width: 0, height: 0, cell: 40 };
         this.origin = null;
+        this.race = null;              // オンラインの対戦の進め方（solo-race-kit の SoloRaceSession。online.js が渡す）
+        this.onlineLeave = null;       // オンラインの対戦中の「ホーム」（online.js が決める。確認してから部屋を出る）
         this.canvas = $('board');
         this.ctx = this.canvas.getContext('2d');
         this.bind();
@@ -84,6 +86,25 @@ export default class UI {
         [['hero', 1, 2], ['rat', 3, 2], ['bat', 3, 1], ['stairs', 5, 1], ['heal', 5, 2]].forEach(([name, x, y]) => drawArt(ctx, name, x * cell, y * cell, cell));
     }
 
+    // ---------- オンライン（同じシードで得点を競う） ----------
+
+    beginOnline(state, race) {
+        this.race = race;
+        // 帯が出ると盤の場所が変わるので、大きさを合わせ直す
+        if (!this.fieldObserver && globalThis.ResizeObserver) {
+            this.fieldObserver = new ResizeObserver(() => { if (this.race) this.resize(); });
+            this.fieldObserver.observe($('field'));
+        }
+        $('open-menu').hidden = true;
+        this.enter(state);
+    }
+
+    endOnline() {
+        this.race = null;
+        $('open-menu').hidden = false;
+        this.showTitle();
+    }
+
     // ---------- 始まりと終わり ----------
 
     startGame() {
@@ -111,6 +132,8 @@ export default class UI {
     }
 
     persist() {
+        // オンラインは、ひとりの途中の保存に残さない（対戦の記録は race が持つ）
+        if (this.race) return;
         if (this.state?.phase === 'play') saveResume('save', this.state);
     }
 
@@ -139,7 +162,7 @@ export default class UI {
 
     act(command) {
         const state = this.state;
-        if (!state || state.phase !== 'play') return false;
+        if (!state || state.phase !== 'play' || (this.race && !this.race.canPlay())) return false;
         const { ok, events } = applyCommand(state, command);
         this.flash = [];
         for (const event of events) this.onEvent(event);
@@ -150,7 +173,12 @@ export default class UI {
         }
         if (state.phase === 'play') this.persist();
         this.update();
-        if (state.phase !== 'play') this.finish();
+        this.race?.changed();
+        // オンラインは、ひとりの記録と結果の窓を使わない（順位は online.js が出す）
+        if (state.phase !== 'play') {
+            if (this.race) this.toast('ほかの人を待っています');
+            else this.finish();
+        }
         return true;
     }
 
@@ -323,7 +351,7 @@ export default class UI {
     // ---------- ダイアログ ----------
 
     openMenu(note = '') {
-        if (!this.state || $('screen-game').hidden || this.state.phase !== 'play') return;
+        if (this.race || !this.state || $('screen-game').hidden || this.state.phase !== 'play') return;
         this.stopWalk();
         this.closeDialogs();
         $('pause-note').textContent = note;
@@ -376,7 +404,11 @@ export default class UI {
         $('resume').addEventListener('click', () => this.continueGame());
         $('again').addEventListener('click', () => { $('result').close(); this.startGame(); });
         $('result-home').addEventListener('click', () => this.showTitle());
-        $('home').addEventListener('click', () => { this.persist(); this.showTitle(); });
+        $('home').addEventListener('click', () => {
+            if (this.race && this.onlineLeave) { this.onlineLeave(); return; }
+            this.persist();
+            this.showTitle();
+        });
 
         const openHelp = () => { this.stopWalk(); this.openDialog($('help')); };
         $('open-help-title').addEventListener('click', openHelp);

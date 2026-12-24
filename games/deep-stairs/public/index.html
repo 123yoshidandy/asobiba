@@ -35,6 +35,7 @@
                 <div class="buttons">
                     <button id="resume" class="btn primary" hidden>続きから</button>
                     <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="online" class="btn secondary" hidden>オンラインで遊ぶ</button>
                 </div>
                 <p id="record" class="record"></p>
             </div>
@@ -55,6 +56,8 @@
             </div>
             <div class="vitals"><span id="hp" class="hp">HP</span><span class="hp-bar"><span id="hp-fill" class="hp-fill"></span></span></div>
             <p id="msg" class="msg" role="status" aria-live="polite"></p>
+            <!-- オンラインの残り時間と、全員の結果（solo-race-kit の RaceHud が中に作る） -->
+            <div id="race-hud" class="race-hud"></div>
             <div id="field" class="field" aria-label="迷路。行きたいマスを押すと歩きます">
                 <canvas id="board" class="board"></canvas>
             </div>
@@ -125,6 +128,8 @@
             <p><strong>跳びの羽</strong>は、使ってから <span data-num="leap"></span> マス以内の青いマスを押します。</p>
             <h3>そのほか</h3>
             <p>1手ごとに自動で保存し、タイトルの「続きから」で戻れます。<strong>倒れると保存は消えます</strong>。</p>
+            <h3>オンライン</h3>
+            <p>「オンラインで遊ぶ」で、2〜4人（CPU も入れられる。人間は2人以上）が同時に遊びます。全員が<strong>同じ迷宮</strong>を潜り、点を競います。点は、下りた階×100と経験値の合計で、宝を取ると大きく加わります。倒れるか宝を取ったら確定します。オンラインの間は止められません。ひとりの記録・途中の保存には数えません。</p>
         </div>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>
