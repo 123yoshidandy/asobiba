@@ -1,4 +1,4 @@
-// packages/clock 1.0.5 からコピーしたファイル。ここでは直さず、packages/clock で直してから同期する
+// packages/clock 1.0.6 からコピーしたファイル。ここでは直さず、packages/clock で直してから同期する
 /**
  * 持ち時間の画面（DOM を使う部分）。元は packages/clock。各ゲームの public/js/ へ写して使う（scripts/sync.mjs）
  * - paintClocks：時計の数字を描き直し、残り10秒の知らせと、オンラインの時間切れの確かめをする
@@ -94,6 +94,7 @@ export const clockHelp = (presets = FISCHER_PRESETS) => {
  */
 export function withClockUI(Base, { game, presets = FISCHER_PRESETS, seats = '#players [data-seat]', notify = () => {} }) {
     const key = `${game}.clock`;
+    const startKey = `${key}.start`; // 対局を始めたときの持ち時間の控え（「もう一度」で使う）
     const load = () => {
         const saved = loadJson(key, 'none');
         return Object.hasOwn(presets, saved) ? saved : 'none';
@@ -129,12 +130,27 @@ export function withClockUI(Base, { game, presets = FISCHER_PRESETS, seats = '#p
 
         // 新しい対局を始めるときの持ち時間（なければ {}）
         clockOptions() {
-            const clock = presets[load()].clock;
+            const clock = presets[this.sameClock ?? load()].clock;
             return clock ? { clock: { ...clock } } : {};
         }
 
         withClockSetup(setup) {
-            return setup && !setup.commands ? { ...setup, options: { ...setup.options, ...this.clockOptions() } } : setup;
+            if (!setup || setup.commands) return setup;
+            const options = { ...setup.options };
+            delete options.clock; // 前の対局の設定から始めるゲームでも、持ち時間はここで決める
+            saveJson(startKey, this.sameClock ?? load());
+            return { ...setup, options: { ...options, ...this.clockOptions() } };
+        }
+
+        // 結果の「もう一度」：終わった対局を始めたときの持ち時間で始める（タイトルの選びは変えない。控えがなければタイトルの選び）
+        playAgain(...args) {
+            const used = loadJson(startKey, null);
+            this.sameClock = typeof used === 'string' && Object.hasOwn(presets, used) ? used : null;
+            try {
+                return super.playAgain?.(...args);
+            } finally {
+                this.sameClock = null;
+            }
         }
 
         // 対局を始める関数の名前は、ゲームによって startGame か start
