@@ -41,6 +41,15 @@ describe('同期の仕組み', () => {
         expect(run(['check', repo])).toBe(0);
     });
 
+    it('--stats-only はロビーを写さず、次の同期も同じ', () => {
+        expect(run([repo, '--stats-only'])).toBe(0);
+        const files = ['js/netplay/netplay-client.js', 'js/netplay/netplay-client.mjs', 'js/netplay/user-stats.js'];
+        expect(Object.keys(lock().files)).toEqual(files);
+        expect(run([repo])).toBe(0);
+        expect(Object.keys(lock().files)).toEqual(files);
+        expect(run(['check', repo])).toBe(0);
+    });
+
     it('netplay-kit にコミットしていない変更があれば止め、--allow-dirty なら同期する', () => {
         expect(run([repo], { dirty: true })).toBe(1);
         expect(fs.existsSync(path.join(repo, 'netplay-kit.lock.json'))).toBe(false);
