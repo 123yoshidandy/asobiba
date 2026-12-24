@@ -5,7 +5,8 @@
  * ヒントの cells（光らせるもの）は、決まるマスの番号と、根拠の { k: 'basis', i: マス }・{ k: 'row' | 'col', i: 行か列, n: 何番目の数字（省けば全部） }
  */
 
-import { generate, countSolutions, linesOf, solveLine, propagate, runsOf, FILLED, CROSS, EMPTY, SIZES } from './logic.js';
+import { generate, countSolutions, linesOf, solveLine, propagate, runsOf, FILLED, CROSS, EMPTY, SIZES,
+    COLOR_SEED, solveColorLine, propagateColor, countColorSolutions, colorRunsOf, blankDomains, maskOfValue, colorOfValue, valueOfColor } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
 import { randomInt } from '../../random.js';
@@ -143,16 +144,81 @@ const REASONS = [
     }
 ];
 
+// 問題で使える値（白黒は 0・1・2、色つきは色の分が増える）
+const valuesOf = (puzzle) => [EMPTY, FILLED, CROSS, ...Array.from({ length: (puzzle.colors ?? 1) - 1 }, (_, i) => valueOfColor(i + 2))];
+
 const validState = (puzzle, state) => Array.isArray(state?.cells) && state.cells.length === puzzle.width * puzzle.height
-    && state.cells.every(v => v === EMPTY || v === FILLED || v === CROSS);
+    && state.cells.every(v => valuesOf(puzzle).includes(v));
+
+// ---------- 色つき ----------
+
+export const COLOR_NAMES = ['', '丸の色', '四角の色', 'ひし形の色', '三角の色'];
+
+function checkColor(puzzle, state) {
+    const errors = [];
+    let solved = true;
+    for (const line of linesOf(puzzle)) {
+        const values = line.cells.map(cell => state.cells[cell]);
+        const runs = colorRunsOf(values.map(colorOfValue));
+        if (runs.length !== line.clue.length || runs.some(([length, color], i) => length !== line.clue[i] || color !== line.colors[i])) solved = false;
+        if (!solveColorLine(line.clue, line.colors, values.map(v => maskOfValue(v, puzzle.colors)))) errors.push({ kind: line.kind, index: line.index });
+    }
+    return { solved, errors };
+}
+
+// まちがった印を消す → 今の印から1本で決まる行・列 → 行と列の候補を合わせて決まるマス、の順
+function hintColor(puzzle, state) {
+    const work = blankDomains(puzzle);
+    propagateColor(puzzle, work);
+    const answer = work.map(mask => Math.log2(mask));
+    const wrong = [];
+    state.cells.forEach((value, cell) => {
+        if ((value === CROSS && answer[cell]) || (value !== CROSS && value !== EMPTY && colorOfValue(value) !== answer[cell])) wrong.push(cell);
+    });
+    if (wrong.length) return { input: { cells: wrong, value: EMPTY }, cells: wrong, message: 'まちがった印があります。消しましょう' };
+
+    const marked = state.cells.map(v => maskOfValue(v, puzzle.colors));
+    const result = (line, cells, mask, message) => {
+        const color = Math.log2(mask);
+        const basis = line.cells.filter(i => state.cells[i] !== EMPTY).map(i => ({ k: 'basis', i }));
+        const to = color ? `${COLOR_NAMES[color]}です` : '×です';
+        return { input: { cells, value: color ? valueOfColor(color) : CROSS }, cells: [...cells, { k: line.kind, i: line.index }, ...basis], message: `${lineName(line)}${message}${to}` };
+    };
+    // 今の印だけで、1本の行か列から決まるもののうち、マスの多いもの
+    let best = null;
+    for (const line of linesOf(puzzle)) {
+        const next = solveColorLine(line.clue, line.colors, line.cells.map(cell => marked[cell]));
+        if (!next) continue;
+        for (let color = 0; color <= puzzle.colors; color++) {
+            const cells = line.cells.filter((cell, i) => state.cells[cell] === EMPTY && next[i] === 1 << color);
+            if (cells.length && (!best || cells.length > best.cells.length)) best = { line, cells, mask: 1 << color };
+        }
+    }
+    if (best) return result(best.line, best.cells, best.mask, 'の置き方を比べると、光るマスは');
+    let found = null;
+    propagateColor(puzzle, marked, (line, cell, mask) => {
+        if (state.cells[cell] !== EMPTY) return false;
+        found = result(line, [cell], mask, 'と、交わる列や行の色を合わせると、光るマスは');
+        return true;
+    });
+    return found;
+}
 
 const nonogram = {
     id: 'nonogram',
     name: 'お絵かきロジック',
     coop: true,
+    // 絵の種類（盤の種類）。色つきは、シードを COLOR_SEED 以上にする
+    variants: {
+        label: '絵',
+        options: [{ id: 'mono', label: '白黒' }, { id: 'color', label: 'カラー' }],
+        seed: (id, seed) => (id === 'color' ? COLOR_SEED + seed : seed),
+        of: (seed) => (seed >= COLOR_SEED ? 'color' : 'mono')
+    },
     rules: [
         '数字をたよりにマスを塗って、絵を完成させるパズルです。盤面の外の数字は、その行・列に続けて塗るマスの数です。行は左から、列は上から、数字の順に並びます。「3 1」なら、3マス続けて塗り、1マス以上あけて1マス塗ります。',
-        '塗らないとわかったマスには × を付けておけます。'
+        '塗らないとわかったマスには × を付けておけます。',
+        '「カラー」は色つきの絵です（やさしい2色・ふつう3色・むずかしい4色）。色は、丸・四角・ひし形・三角の印でも見分けられ、数字の欄は色ごとに形が違います。同じ色の塊どうしは1マス以上あけますが、違う色どうしは間をあけずに続くことがあります。塗る色は盤の下で選びます。'
     ],
     controls: '下の「塗る」「×」で付けるものを選び、マスを押すかなぞります。同じ印のマスを押すと消えます。',
     controlsShort: '下で「塗る」「×」を選び、なぞる',
@@ -165,6 +231,10 @@ const nonogram = {
     generate,
 
     solve(puzzle, limit = 2) {
+        if (puzzle.colors) {
+            const found = countColorSolutions(puzzle, limit);
+            return { count: found.count, solution: found.grid ? { cells: found.grid.map(c => (c ? valueOfColor(c) : CROSS)) } : null };
+        }
         const { count, grid } = countSolutions(puzzle, limit);
         return { count, solution: grid ? { cells: grid.map(v => (v === 1 ? FILLED : CROSS)) } : null };
     },
@@ -173,7 +243,7 @@ const nonogram = {
 
     applyInput(puzzle, state, input) {
         const size = puzzle.width * puzzle.height;
-        if (!input || !Array.isArray(input.cells) || ![EMPTY, FILLED, CROSS].includes(input.value)) return state;
+        if (!input || !Array.isArray(input.cells) || !valuesOf(puzzle).includes(input.value)) return state;
         if (!input.cells.every(cell => Number.isInteger(cell) && cell >= 0 && cell < size)) return state;
         if (input.cells.every(cell => state.cells[cell] === input.value)) return state;
         const cells = state.cells.slice();
@@ -184,6 +254,7 @@ const nonogram = {
     // 解けたか（塗ったマスが、どの行・列の数字とも合うか）と、数字に合わなくなった行・列
     check(puzzle, state) {
         if (!validState(puzzle, state)) return { solved: false, errors: [] };
+        if (puzzle.colors) return checkColor(puzzle, state);
         const errors = [];
         let solved = true;
         for (const line of linesOf(puzzle)) {
@@ -199,6 +270,7 @@ const nonogram = {
     // 次の一手：まちがった印があれば消す。なければ、今の印から数字だけで決まるマスがある行・列を1本選ぶ
     hint(puzzle, state) {
         if (!validState(puzzle, state) || nonogram.check(puzzle, state).solved) return null;
+        if (puzzle.colors) return hintColor(puzzle, state);
         const answer = solutionGrid(puzzle);
         const wrong = [];
         state.cells.forEach((value, cell) => {
@@ -228,7 +300,8 @@ const nonogram = {
 
     // 試験用：でたらめな1手
     randomInput(puzzle, state, random) {
-        return { cells: [randomInt(random, puzzle.width * puzzle.height)], value: randomInt(random, 3) };
+        const values = valuesOf(puzzle);
+        return { cells: [randomInt(random, puzzle.width * puzzle.height)], value: values[randomInt(random, values.length)] };
     },
 
     render
