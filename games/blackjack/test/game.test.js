@@ -318,10 +318,10 @@ describe('ラウンドと終わり', () => {
 });
 
 describe('操作の記録', () => {
-    it('記録する項目は決まっている（ベットの額だけ）', () => {
-        expect(COMMAND_FIELDS.bet).toEqual(['amount']);
+    it('記録する項目は決まっている（ベットの額だけ。親が1人なら、親2への額は記録しない）', () => {
+        expect(COMMAND_FIELDS.bet).toEqual(['amount', 'amount2']);
         const game = makeGame(1, {}, 1);
-        game.applyCommand(0, { type: 'bet', amount: 50, extra: 'x' });
+        game.applyCommand(0, { type: 'bet', amount: 50, amount2: 30, extra: 'x' });
         expect(game.commands[0]).toEqual({ playerId: 0, command: { type: 'bet', amount: 50 } });
     });
 });
