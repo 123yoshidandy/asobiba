@@ -65,11 +65,10 @@ export default class UI extends TableUI {
 
     messageHtml() {
         const view = this.view;
-        const lines = [];
         const tired = view.lastRound?.tired.filter(t => t.seat === view.you) ?? [];
-        if (tired.length) lines.push(`先頭で疲れました：${tired.map(t => RIDER_NAMES[t.type]).join('・')}`);
-        if (view.phase === 'choose') lines.push(this.canAct() ? '2台の札を1枚ずつ選びます' : 'ほかの人が選んでいます');
-        return lines.map(l => `<p class="message">${l}</p>`).join('');
+        const parts = tired.length ? [`疲れ：${tired.map(t => RIDER_NAMES[t.type]).join('・')}`] : [];
+        if (view.phase === 'choose') parts.push(this.canAct() ? '札を1枚ずつ選びます' : 'ほかの人が選んでいます');
+        return parts.length ? `<p class="message">${parts.join('　')}</p>` : '';
     }
 
     handsHtml() {

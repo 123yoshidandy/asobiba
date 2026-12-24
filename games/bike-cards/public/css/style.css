@@ -124,7 +124,7 @@ dialog .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 
 .actions .btn { padding: 0 14px; }
 .title-art { --cw: 52px; --ch: 66px; }
 .title-art .card { --cw: 52px; --ch: 66px; }
-@media (max-height: 700px) { .sq { height: 30px; } .bike { height: 13px; } .card { --ch: 44px; } .seat { padding: 2px 6px; } }
+@media (max-height: 700px) { .sq { height: 28px; } .bike { height: 13px; } .card { --ch: 44px; } .seat { padding: 2px 6px; } }
 @media (orientation: landscape) and (max-height: 500px) { .sq { height: 30px; } .card { --ch: 40px; --cw: 40px; } .board { grid-template-areas: "seats hands" "stage hands" "stage actions"; } .hands { grid-area: hands; justify-content: center; } }
 /* title-bar（タイトル画面の上部バー。全ゲーム共通の書き方） */
 #screen-title:not([hidden]) { padding-top: 54px; }
