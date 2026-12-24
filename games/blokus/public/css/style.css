@@ -423,3 +423,8 @@ dialog h2:focus-visible { outline: none; }
 /* 押す範囲を、見た目を変えずに広げる */
 .bar > .icon-btn { position: relative; }
 .bar > .icon-btn::after { content: ''; position: absolute; inset: 0 -2px; }
+
+/* 色だけに頼らない印：置いた駒のマスに、青は無地、黄は丸、赤は三角、緑は横棒 */
+.cell.filled.c-yellow::before { content: ''; position: absolute; inset: 30%; border-radius: 50%; background: rgba(58, 44, 6, .55); pointer-events: none; }
+.cell.filled.c-red::before { content: ''; position: absolute; inset: 24%; clip-path: polygon(50% 4%, 100% 92%, 0 92%); background: rgba(255, 255, 255, .7); pointer-events: none; }
+.cell.filled.c-green::before { content: ''; position: absolute; inset: 42% 22%; background: rgba(255, 255, 255, .75); pointer-events: none; }
