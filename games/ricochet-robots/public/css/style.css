@@ -283,6 +283,7 @@ button { font: inherit; color: inherit; }
 .toast {
     position: fixed;
     left: 50%;
+    width: max-content;
     /* 目標の行と操作の欄に重ならないよう、盤面の下の端の近くに出す */
     top: calc(92px + var(--board, 300px) - 64px + env(safe-area-inset-top));
     transform: translateX(-50%);

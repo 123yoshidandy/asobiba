@@ -447,6 +447,7 @@ button.icard { border: none; text-align: left; cursor: pointer; display: flex; f
 .toast {
     position: fixed;
     left: 50%;
+    width: max-content;
     bottom: 64px;
     z-index: 80;
     max-width: calc(100% - 32px);

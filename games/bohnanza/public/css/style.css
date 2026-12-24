@@ -195,7 +195,7 @@ dialog h2:focus-visible { outline: none; }
 .htable { width: 100%; border-collapse: collapse; font-size: 12px; margin: 4px 0; }
 .htable th, .htable td { padding: 2px 3px; text-align: center; border-bottom: 1px solid var(--panel-line); }
 .htable tbody th { text-align: left; display: flex; align-items: center; gap: 3px; --s: 16px; font-weight: 500; }
-.toast { position: fixed; left: 50%; bottom: 60px; z-index: 80; max-width: calc(100% - 32px); padding: 8px 14px; border-radius: 10px; background: rgba(8, 10, 4, .92); color: #fff; font-size: 14px; transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity .2s; }
+.toast { position: fixed; left: 50%; width: max-content; bottom: 60px; z-index: 80; max-width: calc(100% - 32px); padding: 8px 14px; border-radius: 10px; background: rgba(8, 10, 4, .92); color: #fff; font-size: 14px; transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity .2s; }
 .toast.show { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .field.can { animation: none; } }
 .field .empty-field { color: rgba(255, 244, 210, .45); font-size: 12px; }

@@ -363,6 +363,8 @@ dialog .buttons { flex: none; display: flex; justify-content: center; gap: 12px;
 .toast {
     position: fixed;
     left: 50%;
+    width: max-content;
+    max-width: calc(100% - 32px);
     bottom: calc(150px + env(safe-area-inset-bottom));
     transform: translateX(-50%);
     padding: 8px 16px;

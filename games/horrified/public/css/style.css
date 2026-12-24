@@ -268,7 +268,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .pic-terror span.lose { background: var(--danger); color: #fff; }
 .pic-terror span.lose::after { content: '負け'; margin-left: 2px; font-size: 10px; }
 
-.toast { position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); z-index: 30; max-width: 92vw; transform: translate(-50%, 20px); padding: 8px 14px; border-radius: 10px; background: rgba(12, 9, 20, .95); border: 1px solid var(--line); font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
+.toast { position: fixed; left: 50%; width: max-content; bottom: calc(150px + env(safe-area-inset-bottom)); z-index: 30; max-width: 92vw; transform: translate(-50%, 20px); padding: 8px 14px; border-radius: 10px; background: rgba(12, 9, 20, .95); border: 1px solid var(--line); font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 /* 低い画面では、上下の欄を少し詰める */
@@ -309,7 +309,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     .mon { flex: 1 1 45%; }
     .board { grid-area: board; }
     .dock { grid-area: dock; align-self: start; }
-    .toast { bottom: 12px; left: calc((100vw - var(--side-w)) / 2); }
+    .toast { bottom: 12px; left: calc((100vw - var(--side-w)) / 2); max-width: calc(100vw - var(--side-w) - 24px); }
 }
 
 /* title-bar（タイトル画面の上部バー。全ゲーム共通の書き方） */

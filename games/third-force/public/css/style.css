@@ -269,7 +269,7 @@ a.link { display: inline-flex; align-items: center; min-height: 44px; color: var
 .import-text { color: var(--muted); font-size: 14px; }
 .hint-line { list-style: none; margin: 6px 0 10px; padding: 0; }
 .hint-line li { padding: 10px; border-radius: 10px; background: var(--panel); }
-.toast { position: fixed; left: 50%; bottom: calc(24px + var(--safe-bottom)); transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 12px; background: rgba(0, 0, 0, .85); font-size: 14px; z-index: 30; pointer-events: none; }
+.toast { position: fixed; left: 50%; width: max-content; bottom: calc(24px + var(--safe-bottom)); transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 12px; background: rgba(0, 0, 0, .85); font-size: 14px; z-index: 30; pointer-events: none; }
 
 .submit-body { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 16px; max-width: 460px; width: 100%; margin: 0 auto; }
 .submit-vs { margin: 0; text-align: center; font-weight: 700; }

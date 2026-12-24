@@ -218,6 +218,7 @@ dialog h2:focus-visible { outline: none; }
 .toast {
     position: fixed;
     left: 50%;
+    width: max-content;
     top: calc(64px + env(safe-area-inset-top));
     z-index: 30;
     max-width: min(92vw, 420px);

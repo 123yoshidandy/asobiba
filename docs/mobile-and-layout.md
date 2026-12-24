@@ -75,6 +75,7 @@
 - `background-attachment: fixed` は iOS で効かない。効かなくても破綻しないようにする
 - CSS の背景に使う SVG の data URI には `width`・`height` を付け、`background-size` も縦横とも指定する（付けないと Safari でずれる）
 - 既存のクラス名とぶつけない（`.hint` と `.recommended` の取り違えなど）
+- **知らせ（`.toast`）の幅**：`left: 50%` で中央に置くときは、`width: max-content` と `max-width` を必ず組にする。幅を書かないと、左端から右の残り（画面の半分）までに縮み、短い文でも折り返す。ヒントの知らせは、光らせた所に重ねない（重なるときだけ上へ移す手本は couple・wagashi-match の `toastTop`）
 
 ## PWA
 

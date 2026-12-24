@@ -198,6 +198,7 @@ button {
 .toast {
     position: fixed;
     left: 50%;
+    width: max-content;
     bottom: calc(var(--bottom-h) + 10px);
     transform: translateX(-50%);
     max-width: 80%;

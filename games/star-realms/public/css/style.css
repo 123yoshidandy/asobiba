@@ -478,6 +478,7 @@ div.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; ma
 .toast {
     position: fixed;
     left: 50%;
+    width: max-content;
     bottom: 70px;
     z-index: 80;
     max-width: calc(100% - 32px);

@@ -287,7 +287,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .pic-treasures .ti { width: 20px; height: 20px; vertical-align: -5px; }
 
 .toast {
-    position: fixed; left: 50%; bottom: 120px; z-index: 30; transform: translate(-50%, 10px);
+    position: fixed; left: 50%; width: max-content; bottom: 120px; z-index: 30; transform: translate(-50%, 10px);
     max-width: calc(100vw - 40px); padding: 8px 14px; border-radius: 10px; background: rgba(8, 38, 50, .96); border: 1px solid var(--panel-line);
     font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
 }

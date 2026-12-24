@@ -468,6 +468,7 @@ ul.plain { margin: 0; padding-left: 4px; list-style: none; font-size: 13px; line
 .toast {
     position: fixed;
     left: 50%;
+    width: max-content;
     bottom: calc(80px + env(safe-area-inset-bottom));
     transform: translateX(-50%);
     max-width: 90%;

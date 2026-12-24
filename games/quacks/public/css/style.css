@@ -460,6 +460,7 @@ dialog.help[open] { gap: 10px; }
 .toast {
     position: fixed;
     left: 50%;
+    width: max-content;
     bottom: 80px;
     z-index: 80;
     max-width: calc(100% - 32px);

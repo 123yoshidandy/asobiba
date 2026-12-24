@@ -2027,6 +2027,7 @@ button.primary.secondary {
 .toast {
     position: fixed;
     left: 50%;
+    width: max-content;
     bottom: 16px;
     z-index: 2000;
     max-width: calc(100% - 32px);

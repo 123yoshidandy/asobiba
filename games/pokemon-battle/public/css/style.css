@@ -273,7 +273,7 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 .pic-mark { margin-left: auto; font-size: 11px; font-weight: 800; }
 
 .toast {
-    position: fixed; left: 50%; bottom: 160px; z-index: 30; transform: translate(-50%, 10px);
+    position: fixed; left: 50%; width: max-content; bottom: 160px; z-index: 30; transform: translate(-50%, 10px);
     max-width: calc(100vw - 40px); padding: 8px 14px; border-radius: 10px; background: rgba(12, 20, 38, .97); border: 1px solid var(--panel-line);
     font-size: 13px; line-height: 1.5; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
 }
@@ -334,7 +334,7 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
     #screen-game .topbar .turn { flex: 1 0 100%; flex-direction: row; align-items: baseline; gap: 8px; }
     #screen-game .topbar .spacer { flex: 1; }
     #screen-game .panel { grid-column: 2; grid-row: 2; height: auto; min-height: 0; overflow: hidden; padding-top: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
-    .toast { bottom: 12px; left: 36%; }
+    .toast { bottom: 12px; left: 36%; max-width: 68%; }
 }
 
 /* title-bar（タイトル画面の上部バー。全ゲーム共通の書き方） */

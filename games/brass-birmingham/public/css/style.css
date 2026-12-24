@@ -407,6 +407,7 @@ dialog h2 { margin: 0; font-size: 18px; color: var(--brass); outline: none; disp
 .toast {
     position: fixed;
     left: 50%;
+    width: max-content;
     top: calc(90px + env(safe-area-inset-top));
     transform: translate(-50%, -10px);
     max-width: min(92vw, 520px);
