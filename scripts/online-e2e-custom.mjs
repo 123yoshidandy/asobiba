@@ -62,9 +62,9 @@ export const GAMES = {
         rematch: (page) => click(page, '#online-ready'),
         back: async (page) => page.waitFor(`document.body.classList.contains('is-online') && ${visible('#opponents')}`),
         async leave(page) {
-            await page.eval('window.confirm = () => true; true');
             await click(page, '#room-button');
             await click(page, '#online-leave');
+            await click(page, '#online-leave-yes');
         },
         left: `document.querySelector('#opponents .opponent')?.dataset.state === 'left'`
     },
@@ -104,9 +104,10 @@ export const GAMES = {
         },
         result: (win) => `${visible('.versus-result-title')} && document.querySelector('.versus-result-title').textContent === ${JSON.stringify(win ? 'WIN' : 'LOSE')}`,
         rematch: (page) => click(page, '[data-action=rematch]'),
+        // 端末に控えた盤から、対戦の途中に戻る
         async back(page) {
             await click(page, '[data-mode=online]');
-            await page.waitFor(`${visible('#online-screen[data-view=room]')} && document.querySelector('.online-guide').textContent.includes('続きは遊べません')`);
+            await page.waitFor(`window.__app.scene === 'versus'`);
         },
         async leave(page) {
             await click(page, '#home');
