@@ -79,6 +79,8 @@ export default class UI {
         this.lastSounds = {};
         this.shown = {};
         this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        this.race = null;              // オンラインの対戦の進め方（solo-race-kit の SoloRaceSession。online.js が渡す）
+        this.onlineLeave = null;       // オンラインの対戦中の「ホーム」（online.js が決める。確認してから部屋を出る）
         this.canvas = $('board');
         this.ctx = this.canvas.getContext('2d');
         this.buildMapList();
@@ -145,6 +147,25 @@ export default class UI {
         playSong('plan');
     }
 
+    // ---------- オンライン（同じシードで得点を競う） ----------
+
+    beginOnline(state, race) {
+        this.race = race;
+        // 帯が出ると盤の場所が変わるので、大きさを合わせ直す
+        if (!this.fieldObserver && globalThis.ResizeObserver) {
+            this.fieldObserver = new ResizeObserver(() => { if (this.race) this.resize(); });
+            this.fieldObserver.observe($('field'));
+        }
+        $('pause').hidden = true;
+        this.enter(state);
+    }
+
+    endOnline() {
+        this.race = null;
+        $('pause').hidden = false;
+        this.showTitle();
+    }
+
     // ---------- ゲームの始まり・終わり ----------
 
     startGame(map = this.settings.map, level = this.settings.level) {
@@ -182,6 +203,8 @@ export default class UI {
 
     // 途中の保存（操作を1つでもした、終わっていないゲームだけ）
     persist() {
+        // オンラインは、ひとりの途中の保存に残さない（対戦の記録は race が持つ）
+        if (this.race) { this.race.save(); return; }
         const state = this.state;
         if (!state || isOver(state) || !state.log.length) return;
         saveResume('save', { state });
@@ -189,6 +212,14 @@ export default class UI {
 
     record() {
         if (this.outcome) return;
+        // オンラインは、ひとりの記録と結果の窓を使わない（順位は online.js が出す）
+        if (this.race) {
+            this.outcome = { best: false };
+            this.select = null;
+            this.updatePanel();
+            this.toast('ほかの人を待っています');
+            return;
+        }
         this.outcome = recordGame(this.stats, this.state);
         save('stats', this.stats);
         sendResult(this.state);
@@ -238,7 +269,7 @@ export default class UI {
             const before = Math.ceil(this.resumeLeft);
             this.resumeLeft = Math.max(0, this.resumeLeft - dt);
             if (this.resumeLeft > 0 && Math.ceil(this.resumeLeft) !== before) music.play('select');
-        } else if (state.phase === 'wave') {
+        } else if (state.phase === 'wave' && (!this.race || this.race.canPlay())) {
             this.acc += dt * this.settings.speed;
             let steps = 0;
             while (this.acc >= DT && steps < MAX_STEPS && state.phase === 'wave') {
@@ -248,11 +279,13 @@ export default class UI {
                 steps++;
             }
             if (steps >= MAX_STEPS) this.acc = 0;
+            if (steps) this.race?.changed();
         }
         this.render();
         this.updateHud();
         if (isOver(state)) {
             this.record();
+            if (this.race) return;
             if (!this.endedAt) this.endedAt = now;
             else if (now - this.endedAt > RESULT_DELAY_MS) {
                 this.stopLoop();
@@ -478,7 +511,8 @@ export default class UI {
     // ---------- 入力 ----------
 
     playing() {
-        return Boolean(this.state) && !isOver(this.state) && !$('screen-game').hidden && !this.paused && !document.querySelector('dialog[open]');
+        return Boolean(this.state) && !isOver(this.state) && !$('screen-game').hidden && !this.paused && !document.querySelector('dialog[open]')
+            && (!this.race || this.race.canPlay());
     }
 
     command(command) {
@@ -500,6 +534,7 @@ export default class UI {
             this.addLog('塔を売った');
         }
         this.persist();
+        this.race?.changed();
         this.refresh();
         return true;
     }
@@ -529,6 +564,11 @@ export default class UI {
 
     // 止める（ダイアログは出さない）
     holdGame() {
+        // オンラインは止められない
+        if (this.race) {
+            this.race.save();
+            return false;
+        }
         if (!this.state || this.paused || $('screen-game').hidden || isOver(this.state)) return false;
         this.paused = true;
         this.stopLoop();
@@ -602,7 +642,11 @@ export default class UI {
             if (action === 'new') this.startGame(this.state.map, this.state.level);
             else this.resume();
         });
-        $('home').addEventListener('click', () => { this.persist(); this.showTitle(); });
+        $('home').addEventListener('click', () => {
+            if (this.race && this.onlineLeave) { this.onlineLeave(); return; }
+            this.persist();
+            this.showTitle();
+        });
 
         const openHelp = () => this.openDialog($('help'));
         $('open-help-title').addEventListener('click', openHelp);
