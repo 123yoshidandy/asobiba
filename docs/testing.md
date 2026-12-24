@@ -13,6 +13,7 @@
 | ゲームをまたぐ確認 | キャッシュ・保存の名前が重ならない、写しが元と同じ（netplay-kit は手直しがないかだけ）、入口の情報がそろう、標準の必須 | `node scripts/check-games.mjs`（`--skip-standards` で標準を省く） |
 | 共通部品の写しの確認 | 手で直されていないか、元と同じか（netplay-kit は手直しだけを見て、版が古いだけなら通す。上の `check-games.mjs` が全部品を見る。部品ごとに見るなら） | `node packages/<部品>/scripts/sync.mjs check --all`（[architecture.md](architecture.md)） |
 | 画面の検査 | はみ出し・主要なボタン・開始・BGM・エラー | `node scripts/layout-check.mjs <名前>`（[mobile-and-layout.md](mobile-and-layout.md)） |
+| WebKit の検査 | iPhone の Safari に近い環境で、タイトルと遊び始め（はみ出し・画面の外のボタン・エラー・読み込み） | Actions だけ。`gh workflow run webkit-check.yml`（しぼるなら `-f games="hex go"`） |
 | オンラインの通し試験 | 2人分の画面で、部屋・開始・数手・再読み込み・退出 | `node scripts/online-e2e.mjs <名前> --moves 6 --shots <フォルダ>`。Actions で流すなら `gh workflow run online-e2e.yml -f games="hex go"`（画面の PNG は成果物） |
 | CPU の強さの測定 | 強さどうしの勝率、止まらず終わるか、速さ | `npm run cpu-match -w games/<名前>`（古い書き方は `sim`・`bench:cpu`）。Actions で流すなら `gh workflow run cpu-match.yml -f game=dama -f runs="60 strong normal 4; 60 normal easy 4"`（`runs` は引数で、`;` で区切ると並べて流す。結果は実行のサマリー） |
 | 公開物の組み立て | `_site/` ができ、先読みのファイルがそろう | `node scripts/build-site.mjs` |
@@ -82,6 +83,9 @@
 - CI では Chrome の起動が間に合わず「Chrome が起動しませんでした」で落ちることがあったため（#99）、layout-check は起動の失敗を3回までやり直す。ワークフローは、ラッパーに `--disable-dev-shm-usage --disable-gpu` を付け、字体のキャッシュと Chrome の空起動を先に済ませる
 - online-e2e は、空いているポートで手元のサーバーと画面の配信を立て、ヘッドレス Chrome の2ページ（`localhost` と `127.0.0.1`。参加情報が混ざらない）で、部屋の作成・一覧からの参加・開始・数手・再読み込みで同じ席・退出・ページのエラーなしを確かめて、全部止める。`--finish` を付けると終局まで打ち、記録（[user-stats.md](user-stats.md)）に両方の結果が入ったかも見る。NG があれば終了コード 1
 - 3人以上・続けて2局・切断と CPU への引き継ぎ・戻ったときの知らせ・全角12文字の名前は、`node scripts/online-e2e-scenes.mjs <名前>` で通す（Actions の online-e2e なら `-f scenes=true`）
+  - 観戦できるゲーム（定義の `maxSpectators` と `spectatorView`。今は third-force）では、もう1つの画面が観戦で入り、盤が出る・手が進むと進む・席だけの秘密が出ない・操作が断られる・終局の結果が出る、も確かめる（判定は `scripts/online-e2e-spectate-rules.mjs`）。観戦の入口の画面はまだどのゲームにもないので、試験は接続の部品（`net.spectate`）から入る
+  - 今の人数では始められないゲーム（定義の `canStart`）は、人数の設定があれば合わせ、合わせられなければ2人で通す
+- `scripts/webkit-check.mjs` は、全ゲームのタイトルと遊び始めの画面を、Playwright の WebKit で iPhone の大きさ（縦 390×664、横のゲームは 844×390）で開く。Safari だけで崩れるのを見つけるためで、押す場所の大きさ・重なり・音は layout-check が見る。Playwright は依存に足さず、`webkit-check.yml` の中で入れる（版はワークフローの `PLAYWRIGHT_VERSION`）。週1回と手動で流れ、公開は止めない。失敗した画面の PNG と表は成果物に残る。実機の Safari とは同じでないので、実機だけの不具合は残りうる
 - 全ゲームの通し試験は、週に1回 `online-e2e-weekly.yml` が組に分けて流す。失敗したゲームは、ジョブのまとめに出る
 - 自動対局（`node scripts/auto-play.mjs [ゲーム…] --seed <種>`）は、サーバーの定義の CPU に全席を打たせ、止まる・例外が出る・保存から戻すとずれる対局を見つける。`auto-play.yml` が毎日、日付を種にして全ゲームを流す。失敗の行に、やり直すコマンドが出る
 - 独自のロビーを持つ mine-blocks・panel-de-pon・wordle は、`node scripts/online-e2e-custom.mjs [ゲーム…]` で通す（作成・参加・決着・記録・再戦・読み込み直し・退出）。Actions の online-e2e は、ゲーム名で自動で使い分ける
