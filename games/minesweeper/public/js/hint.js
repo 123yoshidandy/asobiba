@@ -32,7 +32,8 @@ function forced(game, numbers, cell, target) {
     const nb = neighborsOf(game.cols, game.rows, game.torus, game.hex);
     const max = game.multi ? MULTI_MAX : 1;
     const all = Array.from({ length: max + 1 }, (_, v) => v);
-    const cons = numbers.map(i => ({ need: game.numbers[i], cells: nb[i].filter(j => !game.opened[j]) }));
+    // うそつきは、数字の +1 か -1 のどちらか
+    const cons = numbers.map(i => ({ needs: game.liar ? [game.numbers[i] - 1, game.numbers[i] + 1] : [game.numbers[i]], cells: nb[i].filter(j => !game.opened[j]) }));
     const cells = [...new Set(cons.flatMap(con => con.cells))];
     if (!cells.includes(cell)) return false;
     const of = new Map(cells.map(j => [j, cons.filter(con => con.cells.includes(j))]));
@@ -45,7 +46,7 @@ function forced(game, numbers, cell, target) {
         con.mines += sign * value;
         con.free -= sign;
     });
-    const fits = (j) => of.get(j).every(con => con.mines <= con.need && con.mines + max * con.free >= con.need);
+    const fits = (j) => of.get(j).every(con => con.needs.some(need => con.mines <= need && con.mines + max * con.free >= need));
     const order = [cell, ...cells.filter(j => j !== cell)];
     // 反対の値を置いて、全部の数字に合う置き方が1つでもあれば、決まらない
     const found = (k) => {
@@ -69,7 +70,7 @@ function basisOf(game, cell, target, flags) {
     const numbersAround = (j) => nb[j].filter(i => game.opened[i]);
     // 正しいと分かる旗だけで地雷が足りる数字があれば、それ1つで安全と分かる
     const counted = (i) => nb[i].reduce((sum, j) => sum + (flags.has(j) ? flagValue(game.marks[j]) : 0), 0);
-    const full = target ? undefined : numbersAround(cell).find(i => counted(i) === game.numbers[i]);
+    const full = target || game.liar ? undefined : numbersAround(cell).find(i => counted(i) === game.numbers[i]);
     if (full !== undefined) return [full];
     const list = [];
     const seen = new Set();
@@ -132,6 +133,10 @@ function reasonText(game, hint, flip) {
     const name = cellName(game, hint.cell, flip);
     const number = (i) => `${cellName(game, i, flip)}の ${game.numbers[i]}`;
     if (!basis.length) return `${name}は、${result}（地雷の残りの数と合わせて分かります）`;
+    if (game.liar) {
+        const read = basis.length === 1 ? `${number(basis[0])}（本当は ${game.numbers[basis[0]] - 1} か ${game.numbers[basis[0]] + 1}）` : `点線の${basis.length}個の数字（どれも+1か-1ずれている）`;
+        return `${name}は、${result}（${read}を、どう読んでも同じです）`;
+    }
     if (basis.length === 1) {
         if (mine && game.multi) return `${name}は、${result}（${number(basis[0])} から決まります）`;
         if (mine) return `${name}は、${result}（${number(basis[0])} のまわりの閉じたマスは、全部地雷です）`;

@@ -52,14 +52,14 @@ const nextMark = (mark, question, multi) => {
 function startSame(ui) {
     const used = load('start');
     if (!used) return ui.startFree();
-    return ui.startFree({ level: used.level, noGuess: used.noGuess, torus: used.torus === true, multi: used.multi === true, hex: used.hex === true, path: used.path === true });
+    return ui.startFree({ level: used.level, noGuess: used.noGuess, torus: used.torus === true, multi: used.multi === true, hex: used.hex === true, path: used.path === true, liar: used.liar === true });
 }
 
 export default class UI {
     constructor() {
         this.els = {
             title: $('screen-title'), game: $('screen-game'), field: $('field'), grid: $('grid'), busy: $('busy'), busyText: $('busy-text'),
-            level: $('level'), levelNote: $('level-note'), torus: $('torus'), hex: $('hex'), multi: $('multi'), path: $('path'), variantNote: $('variant-note'), noguess: $('noguess'), start: $('start'), resume: $('resume'), daily: $('daily'), dailyNote: $('daily-note'), record: $('record'),
+            level: $('level'), levelNote: $('level-note'), torus: $('torus'), hex: $('hex'), multi: $('multi'), path: $('path'), liar: $('liar'), variantNote: $('variant-note'), noguess: $('noguess'), start: $('start'), resume: $('resume'), daily: $('daily'), dailyNote: $('daily-note'), record: $('record'),
             modeLabel: $('mode-label'), minesLeft: $('mines-left'), time: $('time'),
             mode: $('mode'), modeText: $('mode-text'), undo: $('undo'), hint: $('hint'), zoom: $('zoom'), zoomText: $('zoom-text'), menu: $('menu'),
             menuDialog: $('menu-dialog'), log: $('log'), newGame: $('new-game'),
@@ -106,6 +106,7 @@ export default class UI {
             hex: raw.hex === true && raw.path !== true,
             multi: raw.multi === true && raw.path !== true,
             path: raw.path === true,
+            liar: raw.liar === true && raw.path !== true && raw.torus !== true && raw.hex !== true && raw.multi !== true,
             question: raw.question === true,
             undo: raw.undo !== false,
             tapFlag: raw.tapFlag === true, // true のとき、タップで旗・ロングタップで開く
@@ -298,17 +299,18 @@ export default class UI {
 
     refreshTitle() {
         this.disarm();
-        const { level, noGuess, torus, hex, multi, path } = this.settings;
+        const { level, noGuess, torus, hex, multi, path, liar } = this.settings;
+        this.els.liar.setAttribute('aria-pressed', String(liar));
         this.els.path.setAttribute('aria-pressed', String(path));
         this.els.hex.setAttribute('aria-pressed', String(hex));
         this.els.torus.setAttribute('aria-pressed', String(torus));
         this.els.multi.setAttribute('aria-pressed', String(multi));
-        const notes = [torus && '左右・上下の端どうしがとなりになる', hex && '六角のマス。となりは6マス', multi && '1マスに最大3個。数字は地雷の合計', path && '道のとなりを開けて、左上から右下へ'].filter(Boolean);
+        const notes = [torus && '左右・上下の端どうしがとなりになる', hex && '六角のマス。となりは6マス', multi && '1マスに最大3個。数字は地雷の合計', path && '道のとなりを開けて、左上から右下へ', liar && '数字はどれも本当の数の+1か-1。いつも解ける盤。ほかの変え方とは併せられません'].filter(Boolean);
         this.els.variantNote.textContent = notes.join('。');
         this.els.variantNote.hidden = !notes.length;
         this.els.level.querySelectorAll('button').forEach(button => button.setAttribute('aria-checked', String(button.dataset.level === level)));
         const spec = LEVELS[level];
-        this.els.levelNote.textContent = `${spec.cols}×${spec.rows}・地雷 ${totalMines(level, multi, path)}`;
+        this.els.levelNote.textContent = `${spec.cols}×${spec.rows}・地雷 ${totalMines(level, multi, path, liar)}`;
         this.els.noguess.setAttribute('aria-checked', String(noGuess));
         this.els.resume.hidden = !this.freeSave();
         this.els.start.className = this.els.resume.hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
@@ -449,14 +451,14 @@ export default class UI {
         this.updateActions();
     }
 
-    startFree({ level = this.settings.level, seed = createSeed(), noGuess = this.settings.noGuess, torus = this.settings.torus, multi = this.settings.multi, hex = this.settings.hex, path = this.settings.path } = {}) {
-        save('start', { level, noGuess, torus, multi, hex, path });
+    startFree({ level = this.settings.level, seed = createSeed(), noGuess = this.settings.noGuess, torus = this.settings.torus, multi = this.settings.multi, hex = this.settings.hex, path = this.settings.path, liar = this.settings.liar } = {}) {
+        save('start', { level, noGuess, torus, multi, hex, path, liar });
         this.closeDialogs();
         this.cancelResult?.();
         this.stopTimer();
         this.abandonFreeSave();
         this.showGame();
-        this.begin({ mode: 'free', level: normalizeLevel(level), seed, noGuess, torus, multi, hex, path, fixedStart: null, layout: null, elapsed: 0, hints: 0, undos: 0, booms: 0 }, []);
+        this.begin({ mode: 'free', level: normalizeLevel(level), seed, noGuess, torus, multi, hex, path, liar, fixedStart: null, layout: null, elapsed: 0, hints: 0, undos: 0, booms: 0 }, []);
     }
 
     resumeFree() {
@@ -464,7 +466,7 @@ export default class UI {
         if (!raw) return this.refreshTitle();
         this.showGame();
         this.begin({
-            mode: 'free', level: normalizeLevel(raw.level), seed: raw.seed, noGuess: raw.noGuess !== false, torus: raw.torus === true, multi: raw.multi === true, hex: raw.hex === true, path: raw.path === true, fixedStart: null, layout: null,
+            mode: 'free', level: normalizeLevel(raw.level), seed: raw.seed, noGuess: raw.noGuess !== false, torus: raw.torus === true, multi: raw.multi === true, hex: raw.hex === true, path: raw.path === true, liar: raw.liar === true, fixedStart: null, layout: null,
             elapsed: Number(raw.elapsed) || 0, hints: Number(raw.hints) || 0, undos: Number(raw.undos) || 0, booms: Number(raw.booms) || 0
         }, raw.commands);
     }
@@ -507,7 +509,7 @@ export default class UI {
     }
 
     begin(session, commands) {
-        const board = { seed: session.seed, level: session.level, start: session.fixedStart, layout: session.layout, torus: session.torus, multi: session.multi, hex: session.hex, path: session.path };
+        const board = { seed: session.seed, level: session.level, start: session.fixedStart, layout: session.layout, torus: session.torus, multi: session.multi, hex: session.hex, path: session.path, liar: session.liar };
         let game;
         try {
             game = replay({ ...board, commands });
@@ -590,7 +592,7 @@ export default class UI {
             this.timerSince = performance.now();
         }
         if (s.mode === 'daily') this.saveDaily(s);
-        else if (this.game.commands.length) saveResume('save', { seed: s.seed, level: s.level, noGuess: s.noGuess, torus: s.torus, multi: s.multi, hex: s.hex, path: s.path, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints, undos: s.undos, booms: s.booms });
+        else if (this.game.commands.length) saveResume('save', { seed: s.seed, level: s.level, noGuess: s.noGuess, torus: s.torus, multi: s.multi, hex: s.hex, path: s.path, liar: s.liar, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints, undos: s.undos, booms: s.booms });
         else saveResume('save', null);
     }
 
@@ -657,8 +659,8 @@ export default class UI {
         const game = this.game;
         if (!game || this.locked) return;
         const command = { type: 'open', i };
-        if (game.status === 'ready' && this.session.noGuess) {
-            const picked = await this.pickLayout(game.seed, game.level, i, FREE_LIMIT, { torus: game.torus, multi: game.multi, hex: game.hex });
+        if (game.status === 'ready' && (this.session.noGuess || game.liar)) {
+            const picked = await this.pickLayout(game.seed, game.level, i, FREE_LIMIT, { torus: game.torus, multi: game.multi, hex: game.hex, liar: game.liar });
             if (!picked || this.game !== game) return;
             command.layout = picked.layout;
             if (!picked.solved) this.toast('この盤には、運に頼る場面があるかもしれません', 3600);
@@ -684,7 +686,10 @@ export default class UI {
         if (this.isOnline && !this.race?.canPlay()) return;
         if (game.opened[i]) {
             // 開いた数字のマス：まわりを一度に開ける
-            if (game.numbers[i] > 0 && !this.play({ type: 'chord', i })) this.shake(i);
+            if (game.numbers[i] > 0 && !this.play({ type: 'chord', i })) {
+                if (game.liar) this.toast('うそつきの盤では、まわりを一度に開けられません');
+                this.shake(i);
+            }
             return;
         }
         if (intent === 'flag') {
@@ -865,7 +870,7 @@ export default class UI {
         const s = this.session;
         const lines = [];
         if (this.game && s) {
-            const sim = createGame({ seed: s.seed, level: s.level, start: this.game.fixedStart, layout: this.game.layout, torus: this.game.torus, multi: this.game.multi, hex: this.game.hex, path: this.game.path });
+            const sim = createGame({ seed: s.seed, level: s.level, start: this.game.fixedStart, layout: this.game.layout, torus: this.game.torus, multi: this.game.multi, hex: this.game.hex, path: this.game.path, liar: this.game.liar });
             this.game.commands.forEach((command, n) => {
                 lines.push(`${n + 1}. ${commandText(sim, command, { flip: this.flipped })}`);
                 applyCommand(sim, command);
@@ -907,13 +912,17 @@ export default class UI {
             music.play('select');
             this.refreshTitle();
         });
-        for (const key of ['torus', 'hex', 'multi', 'path']) {
+        for (const key of ['torus', 'hex', 'multi', 'path', 'liar']) {
             els[key].addEventListener('click', () => {
                 this.settings[key] = !this.settings[key];
                 // 六角の盤と、端がつながる盤は、片方だけ
                 if (this.settings[key] && (key === 'torus' || key === 'hex')) this.settings[key === 'hex' ? 'torus' : 'hex'] = false;
                 // 道をたどる盤は、ほかの変え方と一緒にしない
-                if (this.settings[key]) for (const other of key === 'path' ? ['torus', 'hex', 'multi'] : ['path']) this.settings[other] = false;
+                // うそつきも、ほかと一緒にしない（後から押したほうを残す）
+                if (this.settings[key]) {
+                    const others = key === 'path' || key === 'liar' ? ['torus', 'hex', 'multi', 'path', 'liar'].filter(k => k !== key) : ['path', 'liar'];
+                    for (const other of others) this.settings[other] = false;
+                }
                 this.saveSettings();
                 music.play('select');
                 this.refreshTitle();

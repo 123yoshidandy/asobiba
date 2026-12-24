@@ -13,7 +13,7 @@
  */
 
 import { createGame, applyCommand, replay as replayGame, randomCell, LEVELS, LEVEL_IDS, isFlag, frontier } from './game.js';
-import { deduce, viewOf } from './solver.js';
+import { deduce, viewOf, pickLayout } from './solver.js';
 
 export const RACE_MINUTES = [3, 5, 10];
 const RACE_LOG = /^(?:o\d{1,4};|c\d{1,4};|m\d{1,4}\.[0-4];)*$/;
@@ -25,11 +25,24 @@ export const raceSettingsOptions = [
     { key: 'torus', label: '端がつながる盤', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] },
     { key: 'hex', label: '六角の盤', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] },
     { key: 'multi', label: '1マスに地雷が複数', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり（最大3）' }] },
-    { key: 'path', label: '道をたどる', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] }
+    { key: 'path', label: '道をたどる', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] },
+    { key: 'liar', label: 'うそつきの数字', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり（±1）' }] }
 ];
 
 // 部屋の設定から、盤の変え方（設定がない部屋は、今までの盤）
-const rulesOf = (settings) => ({ torus: settings.torus === 'on', multi: settings.multi === 'on', hex: settings.hex === 'on', path: settings.path === 'on' });
+const rulesOf = (settings) => ({ torus: settings.torus === 'on', multi: settings.multi === 'on', hex: settings.hex === 'on', path: settings.path === 'on', liar: settings.liar === 'on' });
+
+// うそつきは、運に頼らず解ける置き方をシードから選ぶ（同じシードなら、サーバーも端末も同じ置き方）
+const layouts = new Map();
+function layoutOf(seed, settings) {
+    if (settings.liar !== 'on') return null;
+    const key = `${seed}:${settings.level}`;
+    if (!layouts.has(key)) {
+        if (layouts.size > 100) layouts.clear();
+        layouts.set(key, pickLayout(seed, settings.level, startCell(seed, settings.level), { limit: 400, liar: true }).layout);
+    }
+    return layouts.get(key);
+}
 
 // 結果の短い文（帯と結果の窓）。boom：地雷を踏んだ
 export const formatMeasure = (measure) => {
@@ -88,7 +101,7 @@ const adapter = {
     maxLogChars: 12000,
 
     settings: {
-        defaults: () => ({ level: 'beginner', minutes: 3, torus: 'off', multi: 'off', hex: 'off', path: 'off' }),
+        defaults: () => ({ level: 'beginner', minutes: 3, torus: 'off', multi: 'off', hex: 'off', path: 'off', liar: 'off' }),
         validate(next) {
             if (!LEVEL_IDS.includes(next.level)) throw new Error('難しさを選んでください');
             const minutes = Number(next.minutes);
@@ -97,21 +110,23 @@ const adapter = {
             const multi = next.multi ?? 'off';
             const hex = next.hex ?? 'off';
             const path = next.path ?? 'off';
-            if (![torus, multi, hex, path].every(value => value === 'on' || value === 'off')) throw new Error('盤の設定を選んでください');
+            const liar = next.liar ?? 'off';
+            if (![torus, multi, hex, path, liar].every(value => value === 'on' || value === 'off')) throw new Error('盤の設定を選んでください');
             if (torus === 'on' && hex === 'on') throw new Error('六角の盤と端がつながる盤は、一緒に選べません');
             if (path === 'on' && [torus, multi, hex].includes('on')) throw new Error('道をたどる盤は、ほかの変わった盤と一緒に選べません');
-            return { level: next.level, minutes, torus, multi, hex, path };
+            if (liar === 'on' && [torus, multi, hex, path].includes('on')) throw new Error('うそつきの数字は、ほかの変わった盤と一緒に選べません');
+            return { level: next.level, minutes, torus, multi, hex, path, liar };
         }
     },
 
     timeLimitMs: (settings) => settings.minutes * 60000,
 
-    create: ({ seed, settings }) => createGame({ seed, level: settings.level, start: startCell(seed, settings.level), ...rulesOf(settings) }),
+    create: ({ seed, settings }) => createGame({ seed, level: settings.level, start: startCell(seed, settings.level), layout: layoutOf(seed, settings), ...rulesOf(settings) }),
 
     // 通らない操作・layout つきの操作・形が違う記録は、正しくない記録として断る
     replay({ seed, settings, log }) {
         if (typeof log !== 'string' || !RACE_LOG.test(log)) throw new Error('記録の形が違います');
-        const game = replayGame({ seed, level: settings.level, start: startCell(seed, settings.level), ...rulesOf(settings), commands: decodeLog(log) });
+        const game = replayGame({ seed, level: settings.level, start: startCell(seed, settings.level), layout: layoutOf(seed, settings), ...rulesOf(settings), commands: decodeLog(log) });
         if (game.commands.map(encodeCommand).join('') !== log) throw new Error('記録が再現と合いません');
         return game;
     },
