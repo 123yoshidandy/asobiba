@@ -4,7 +4,7 @@
  */
 
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
-import { LEVELS, normalizeLevel } from './cpu-player.js';
+import { normalizeLevel } from './cpu-player.js';
 import * as Board from './board.js';
 import { ROOMS } from './cards.js';
 import { music } from './music.js';
@@ -60,7 +60,7 @@ export default class UI {
             cpuStepDelayMs: 1100,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [{ key: 'cpuLevel', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) }],
+            settings: [{ key: 'cpuLevel', label: 'CPU の強さ', options: Board.levelChoices() }],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onUpdate(),
             onError: (message) => this.onError(message),
@@ -238,7 +238,7 @@ export default class UI {
         const rows = [
             { key: 'count', label: '人数', values: range(MIN_PLAYERS, MAX_PLAYERS, '人') },
             { key: 'humans', label: '遊ぶ人', values: range(1, MAX_PLAYERS, '') },
-            { key: 'level', label: 'CPU', values: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) }
+            { key: 'level', label: 'CPU', values: Board.levelChoices() }
         ];
         $('#setup-rows').innerHTML = rows.map(row => `<div class="row"><span class="row-label">${row.label}</span>
             <div class="segment" data-key="${row.key}" role="radiogroup" aria-label="${row.label}">${row.values.map(v => {

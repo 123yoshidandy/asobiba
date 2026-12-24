@@ -5,6 +5,7 @@
 
 import { CARD_NAMES, ROOMS, ROOM_BASE, KINDS, cardsOfKind, cardArt } from './cards.js';
 import { knowledge, holder } from './deduce.js';
+import { CPU_LEVELS, CPU_LEVEL_LABELS } from './cpu-levels.js';
 
 const esc = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
@@ -15,9 +16,13 @@ export const needsCover = (view, seen) => Boolean(view.hotseat && view.myTurn &&
 
 const nameOf = (view, seat) => (seat === view.you && !view.hotseat ? 'あなた' : view.players[seat].name);
 
+// CPU の強さの選び方（値は id、表示は日本語）
+export const levelChoices = () => CPU_LEVELS.map(value => ({ value, label: CPU_LEVEL_LABELS[value] }));
+
+// 帯は狭いので、2行で出す（style.css の .mode-info）
 export function info(view) {
-    if (view.phase === 'end') return '事件は終わりました';
-    return `${view.turnNo}手目・${nameOf(view, view.turn)}の番`;
+    if (view.phase === 'end') return '事件終了';
+    return `${view.turnNo}手目\n${nameOf(view, view.turn)}の番`;
 }
 
 export function eventText(view, e, covered = false) {
