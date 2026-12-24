@@ -11,7 +11,7 @@
  *
  * 局面の見え方（view）：{ cols, rows, mineCount, state }
  *   state[i]：-1 閉じている（旗や印は見ない）・0 以上 開いていて、となりの地雷の数
- *   torus：端がつながる盤。multi：1マスに地雷が最大3個（閉じたマスは 0〜3 個のどれか）
+ *   torus：端がつながる盤。hex：六角の盤。multi：1マスに地雷が最大3個（閉じたマスは 0〜3 個のどれか）
  */
 
 import { neighborsOf, makeMines, countNumbers, mixSeed, LEVELS, MULTI_MAX } from './game.js';
@@ -25,10 +25,10 @@ const UNKNOWN = -1;
  * view に合わない（地雷の数が合わない）ときは、そのまま決められる分だけを返す
  */
 export function deduce(view, { maxNodes = ENUM_MAX_NODES, enumerate = true } = {}) {
-    const { cols, rows, mineCount, state, torus = false, multi = false } = view;
+    const { cols, rows, mineCount, state, torus = false, multi = false, hex = false } = view;
     const max = multi ? MULTI_MAX : 1; // 1マスの地雷の最大の数
     const n = cols * rows;
-    const nb = neighborsOf(cols, rows, torus);
+    const nb = neighborsOf(cols, rows, torus, hex);
     const known = new Int8Array(n).fill(UNKNOWN); // 決まった地雷の数
     const safe = new Map();
     const mines = new Map();
@@ -212,6 +212,7 @@ export function viewOf(game) {
         mineCount: game.mineCount,
         torus: game.torus,
         multi: game.multi,
+        hex: game.hex,
         state: game.opened.map((open, i) => (open ? game.numbers[i] : -1))
     };
 }
@@ -220,11 +221,11 @@ export function viewOf(game) {
  * 最初に start を開いた盤を、論理だけで最後まで解けるか
  * mines：地雷の置き方（マスごとの地雷の数）。返り値：{ solved, opened }
  */
-export function solvesFrom(level, mines, start, { maxNodes = ENUM_MAX_NODES, torus = false, multi = false } = {}) {
+export function solvesFrom(level, mines, start, { maxNodes = ENUM_MAX_NODES, torus = false, multi = false, hex = false } = {}) {
     const { cols, rows } = LEVELS[level];
     const mineCount = mines.reduce((sum, m) => sum + m, 0);
-    const nb = neighborsOf(cols, rows, torus);
-    const numbers = countNumbers(cols, rows, mines, torus);
+    const nb = neighborsOf(cols, rows, torus, hex);
+    const numbers = countNumbers(cols, rows, mines, torus, hex);
     const state = new Array(cols * rows).fill(-1);
     let opened = 0;
     const total = mines.filter(m => !m).length;
@@ -239,7 +240,7 @@ export function solvesFrom(level, mines, start, { maxNodes = ENUM_MAX_NODES, tor
         }
     };
     open(start);
-    const view = { cols, rows, mineCount, state, torus, multi };
+    const view = { cols, rows, mineCount, state, torus, multi, hex };
     while (opened < total) {
         const { safe } = deduce(view, { maxNodes });
         if (!safe.size) break;
@@ -252,18 +253,18 @@ export function solvesFrom(level, mines, start, { maxNodes = ENUM_MAX_NODES, tor
  * 運に頼らず解ける盤の候補を、順に作る（候補 k の地雷の置き方のシードは、k = 0 が base、k ≥ 1 が mixSeed(base, k)）
  * 1つ作るたびに { index, layout, solved } を返す。呼ぶ側が、解けた候補で止める・何個目で諦めるかを決める
  */
-export function* layoutCandidates(base, level, start, { maxNodes = ENUM_MAX_NODES, torus = false, multi = false } = {}) {
+export function* layoutCandidates(base, level, start, { maxNodes = ENUM_MAX_NODES, torus = false, multi = false, hex = false } = {}) {
     for (let index = 0; ; index++) {
         const layout = index === 0 ? base >>> 0 : mixSeed(base, index);
-        const mines = makeMines(level, layout, start, { torus, multi });
-        yield { index, layout, solved: solvesFrom(level, mines, start, { maxNodes, torus, multi }).solved };
+        const mines = makeMines(level, layout, start, { torus, multi, hex });
+        yield { index, layout, solved: solvesFrom(level, mines, start, { maxNodes, torus, multi, hex }).solved };
     }
 }
 
 // 候補を打ち切りの数まで調べ、最初に解けたものを返す。なければ最初の候補（solved: false）
-export function pickLayout(base, level, start, { limit = 200, maxNodes = ENUM_MAX_NODES, torus = false, multi = false } = {}) {
+export function pickLayout(base, level, start, { limit = 200, maxNodes = ENUM_MAX_NODES, torus = false, multi = false, hex = false } = {}) {
     let first = null;
-    for (const candidate of layoutCandidates(base, level, start, { maxNodes, torus, multi })) {
+    for (const candidate of layoutCandidates(base, level, start, { maxNodes, torus, multi, hex })) {
         first ??= candidate;
         if (candidate.solved) return candidate;
         if (candidate.index + 1 >= limit) return { ...first, solved: false };

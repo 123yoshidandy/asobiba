@@ -29,7 +29,7 @@ const EXPLAIN_TRIES = 12;   // 根拠の少ないマスを探すために調べ�
 
 // 数字 numbers のまわりの閉じたマスだけを見て、cell の地雷の数が target に決まるか
 function forced(game, numbers, cell, target) {
-    const nb = neighborsOf(game.cols, game.rows, game.torus);
+    const nb = neighborsOf(game.cols, game.rows, game.torus, game.hex);
     const max = game.multi ? MULTI_MAX : 1;
     const all = Array.from({ length: max + 1 }, (_, v) => v);
     const cons = numbers.map(i => ({ need: game.numbers[i], cells: nb[i].filter(j => !game.opened[j]) }));
@@ -65,7 +65,7 @@ function forced(game, numbers, cell, target) {
 
 // cell が決まるのに要る数字を、近いほうから足して、要らないものを外す（地雷の残りの数も要るなら空）
 function basisOf(game, cell, target, flags) {
-    const nb = neighborsOf(game.cols, game.rows, game.torus);
+    const nb = neighborsOf(game.cols, game.rows, game.torus, game.hex);
     const numbersAround = (j) => nb[j].filter(i => game.opened[i]);
     // 正しいと分かる旗だけで地雷が足りる数字があれば、それ1つで安全と分かる
     const counted = (i) => nb[i].reduce((sum, j) => sum + (flags.has(j) ? flagValue(game.marks[j]) : 0), 0);
@@ -137,7 +137,7 @@ function reasonText(game, hint, flip) {
     }
     // 2つの数字の説明は、1マス1個の地雷が前提（複数のときは、下の文）
     if (basis.length === 2 && !game.multi) {
-        const nb = neighborsOf(game.cols, game.rows, game.torus);
+        const nb = neighborsOf(game.cols, game.rows, game.torus, game.hex);
         const closed = (i) => nb[i].filter(j => !game.opened[j]);
         const [small, large] = [...basis].sort((x, y) => closed(x).length - closed(y).length);
         const inside = closed(small).every(j => closed(large).includes(j));

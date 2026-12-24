@@ -8,7 +8,7 @@ import { suggest, hintText } from '../public/js/hint.js';
 import { normalizeStats, recordGame, emptyStats, statsRow } from '../public/js/stats.js';
 import adapter from '../public/js/race-adapter.js';
 
-const RULES = [{ torus: true, multi: false }, { torus: false, multi: true }, { torus: true, multi: true }];
+const RULES = [{ torus: true, multi: false }, { torus: false, multi: true }, { torus: true, multi: true }, { hex: true, multi: false }, { hex: true, multi: true }];
 
 describe('端がつながる盤', () => {
     it('どのマスも、となりは8マス。左上は右下ともとなり', () => {
@@ -16,6 +16,27 @@ describe('端がつながる盤', () => {
         expect(nb.every(list => new Set(list).size === 8)).toBe(true);
         expect(nb[0]).toContain(80);
         expect(neighborsOf(9, 9)[0]).toHaveLength(3);
+    });
+});
+
+describe('六角の盤', () => {
+    it('となりは最大6マスで、おたがいにとなり。端がつながる盤とは一緒にならない', () => {
+        const nb = neighborsOf(9, 9, false, true);
+        expect(nb[40]).toEqual([30, 31, 39, 41, 48, 49]); // 4行目（偶数の行）
+        expect(nb[31]).toEqual([22, 23, 30, 32, 40, 41]); // 奇数の行
+        expect(nb.every((list, i) => list.length <= 6 && list.every(j => nb[j].includes(i)))).toBe(true);
+        const game = createGame({ seed: 1, start: 40, hex: true, torus: true });
+        expect([game.hex, game.torus]).toEqual([true, false]);
+    });
+
+    it('記録は分け、部屋の設定は端がつながる盤と一緒に選べない', () => {
+        const stats = emptyStats();
+        recordGame(stats, 'beginner', { won: true, ms: 1000, variant: 'hex' });
+        expect(statsRow(normalizeStats(stats), 'beginner', 'hex').bestMs).toBe(1000);
+        expect(statsRow(stats, 'beginner').played).toBe(0);
+        const settings = { level: 'beginner', minutes: 3, hex: 'on' };
+        expect(adapter.create({ seed: 9, settings }).hex).toBe(true);
+        expect(() => adapter.settings.validate({ ...settings, torus: 'on' })).toThrow();
     });
 });
 
