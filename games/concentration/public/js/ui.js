@@ -7,7 +7,7 @@
  * カードの要素は対戦の始めに枚数ぶん作り、位置は変えない（裏返しの動きは CSS）
  */
 
-import { COUNTS, MAX_PLAYERS, normalizeCount } from './game.js';
+import { COUNTS, TRIPLE_COUNTS, MAX_PLAYERS, normalizeCount } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -43,10 +43,11 @@ function loadSettings(key = SETTINGS_KEY) {
         return {
             players: Number.isInteger(players) && players >= 1 && players <= MAX_PLAYERS ? players : 2,
             count: normalizeCount(saved.count),
-            level: normalizeLevel(saved.level)
+            level: normalizeLevel(saved.level),
+            triple: saved.triple === true
         };
     } catch {
-        return { players: 2, count: normalizeCount(), level: 'normal' };
+        return { players: 2, count: normalizeCount(), level: 'normal', triple: false };
     }
 }
 
@@ -63,6 +64,9 @@ function loadBest() {
         return {};
     }
 }
+
+// ベストは、そろえる枚数ごとに分ける（2枚は、これまでどおり枚数だけ）
+const bestKey = (count, triple) => (triple ? `t${count}` : count);
 
 // 手数が少ないほうがよい。同じ手数なら、タイムが短いほうがよい
 const better = (a, b) => !b || a.turns < b.turns || (a.turns === b.turns && a.ms < b.ms);
@@ -87,7 +91,8 @@ export default class UI {
             maxPlayers: MAX_PLAYERS,
             settings: [
                 { key: 'count', label: '枚数', options: COUNTS.map(count => ({ value: count, label: `${count}枚` })) },
-                { key: 'level', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) }
+                { key: 'level', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) },
+                { key: 'triple', label: 'そろえる数', options: [{ value: false, label: '2枚' }, { value: true, label: '3枚（札は24・30・39）' }] }
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onUpdate(),
@@ -193,7 +198,7 @@ export default class UI {
         saveStartSettings(START_KEY, this.settings);
         const { players: count, level } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: { count: this.settings.count }, level });
+        this.startGame({ players, options: { count: this.settings.count, triple: this.settings.triple }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -232,6 +237,7 @@ export default class UI {
         pick('#players-select', 'players', Number);
         pick('#count-select', 'count', normalizeCount);
         pick('#level', 'level', normalizeLevel);
+        pick('#size-select', 'triple', value => value === '3');
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
@@ -294,14 +300,18 @@ export default class UI {
                 `<button type="button" data-value="${value}" role="radio" aria-checked="${value === current}" class="${value === current ? 'on' : ''}">${label}</button>`).join('');
         };
         segment('#players-select', Array.from({ length: MAX_PLAYERS }, (_, i) => [i + 1, `${i + 1}人`]), s.players);
-        segment('#count-select', COUNTS.map(count => [count, `${count}枚`]), s.count);
+        segment('#size-select', [[2, '2枚'], [3, '3枚']], s.triple ? 3 : 2);
+        // 3枚そろえるときは、札の数が変わる（54枚は39枚と同じになるので出さない）
+        const counts = s.triple ? COUNTS.filter(count => count !== 54) : COUNTS;
+        segment('#count-select', counts.map(count => [count, `${s.triple ? TRIPLE_COUNTS[count] : count}枚`]), s.triple && s.count === 54 ? 52 : s.count);
         segment('#level', Object.entries(LEVELS), s.level);
         $('#level-row').hidden = s.players === 1;
-        const best = loadBest()[s.count];
+        const best = loadBest()[s.triple ? bestKey(TRIPLE_COUNTS[s.count], true) : s.count];
         const notes = [s.players === 1
             ? `手数とタイムを競います${best ? `（ベスト ${best.turns}手・${formatTime(best.ms)}）` : ''}`
             : `CPU ${s.players - 1}人と対戦します`];
-        if (s.count === 54) notes.push('ジョーカー2枚入り');
+        if (s.triple) notes.push('同じ数字を3枚そろえます');
+        else if (s.count === 54) notes.push('ジョーカー2枚入り');
         $('#setup-note').textContent = notes.join('・');
     }
 
@@ -589,7 +599,7 @@ export default class UI {
         if (d.matched.length > 0) text = 'そろいました';
         else if (d.missed.length > 0) text = 'ちがう数字でした';
         else if (d.phase === 'end') text = '終わりです';
-        else if (this.canFlip()) text = view.open.length === 1 ? 'もう1枚めくる' : this.isSolo() ? 'カードを2枚めくる' : 'あなたの番です。カードを2枚めくる';
+        else if (this.canFlip()) text = view.open.length > 0 ? 'もう1枚めくる' : this.isSolo() ? `カードを${view.size}枚めくる` : `あなたの番です。カードを${view.size}枚めくる`;
         else if (d.turn !== view.you) text = `${d.players[d.turn].name}の番`;
         $('#status').textContent = text;
     }
@@ -629,12 +639,13 @@ export default class UI {
             const mine = { turns: view.turns, ms: Math.round(this.controller.elapsedMs?.() ?? 0) };
             const best = loadBest();
             const hinted = this.controller.hinted === true;
-            const isBest = first && !hinted && better(mine, best[view.count]);
+            const key = bestKey(view.count, view.size === 3);
+            const isBest = first && !hinted && better(mine, best[key]);
             if (isBest) {
-                best[view.count] = mine;
+                best[key] = mine;
                 saveJson(BEST_KEY, best);
             }
-            const record = best[view.count];
+            const record = best[key];
             $('#result-title').textContent = 'そろいました';
             note.hidden = false;
             note.innerHTML = `<span class="big">手数 <b>${mine.turns}</b>・タイム <b>${formatTime(mine.ms)}</b></span>
