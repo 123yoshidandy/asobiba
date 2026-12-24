@@ -3,6 +3,7 @@
  *   minesweeper.save      ふつうのゲームの途中経過（シード・難しさ・操作の列・経過時間）
  *   minesweeper.daily     今日の問題の進み具合（daily.js）
  *   minesweeper.stats     記録（stats.js）
+ *   minesweeper.duel・duelSettings・duelStats  地雷取りの途中の対局・選んだ設定・CPU との勝ち負け（duel-ui.js）
  *   minesweeper.settings  難しさ・運に頼らず解ける盤だけ・はてな・元に戻す・タップの役目
  *   minesweeper.sound     音の ON/OFF（music.js）
  */

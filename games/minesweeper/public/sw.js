@@ -5,6 +5,7 @@ const CACHE = 'minesweeper-v1';
 const PRECACHE = [
     './', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'favicon.png', 'apple-touch-icon.png', 'icon-192.png',
     'icon-512.png', 'icon-maskable-512.png', 'css/style.css', 'js/art.js', 'js/asobiba-logo.svg', 'js/daily.js',
+    'js/duel.js', 'js/duel-cpu.js', 'js/duel-ui.js',
     'js/game.js', 'js/help-pictures.js', 'js/help-tabs/help-tabs.js', 'js/hint.js', 'js/main.js', 'js/motion/motion.js',
     'js/music.js', 'js/netplay/netplay-client.js', 'js/netplay/netplay-client.mjs', 'js/netplay/netplay-lobby.js',
     'js/netplay/user-stats.js', 'js/online-config.js', 'js/online.js', 'js/path.js', 'js/pwa.js', 'js/pwa.mjs', 'js/race-adapter.js',
