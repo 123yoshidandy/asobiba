@@ -200,3 +200,18 @@ describe('問題を作る', () => {
         expect(countSolutions(puzzle, 2).count).toBe(1);
     }, 60000);
 });
+
+describe('ステージ', () => {
+    it('どの面も、ヒントが理由を示せないことなく解ける', () => {
+        for (const { difficulty, seed } of lits.stages) {
+            const puzzle = lits.generate(seed, difficulty);
+            let state = lits.initialState(puzzle);
+            for (let i = 0; i < 200 && !lits.check(puzzle, state).solved; i++) {
+                const hint = lits.hint(puzzle, state);
+                expect(hint.answerOnly, `${difficulty}:${seed}`).toBeUndefined();
+                state = lits.applyInput(puzzle, state, hint.input);
+            }
+            expect(lits.check(puzzle, state).solved).toBe(true);
+        }
+    }, 60000);
+});

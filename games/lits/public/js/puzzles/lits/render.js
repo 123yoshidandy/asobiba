@@ -1,6 +1,7 @@
 /**
  * LITS の画面
  * マスを押すかなぞると、下の「塗る」「印」で選んだもの（印は塗らない目印の小さな円）を付ける。同じもののマスから始めると、消す
+ * 押した位置から DRAG_REACH より動くまでは、始めのマスを押したままとする（境の近くを押しても、隣まで塗らない）
  * なぞりは、空きのマスと、始めのマスと同じ状態のマスだけを変える（塗りと印を、通りすがりに上書きしない）。指を離したときに1つの入力として送る
  * 領域は、色（うすい5色）と太い線で分ける。色だけで区別しない：塗るは黒の塗りつぶし、印は円、まちがいは赤い破線の枠と「！」、ヒントは太い枠
  * ヒントは、塗るマスの枠のほかに、理由にする領域の外周を太く（隣の領域は、うすく）示す
@@ -55,6 +56,7 @@ const NOTE_HEIGHT = 36;
 const TOOLS_HEIGHT = 48; // 「塗る」「印」の行と、その上の隙間
 const LEGEND = 'マスを押すかなぞると、下で選んだほうを付けます。同じもののマスから始めると、消します';
 const PALETTE = 5;
+const DRAG_REACH = 0.4; // 押した位置からこれより動くまでは、なぞりにしない（マスの大きさを1として）
 
 export function render(container, puzzle, initial, { onInput = () => {}, readOnly = false } = {}) {
     injectStyle('lits', CSS);
@@ -65,7 +67,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let decoration = {};
     let selected = -1;
     let mode = SHADE;
-    let stroke = null; // なぞっている途中 { cells, value, from（始めのマスの、なぞる前の状態） }
+    let stroke = null; // なぞっている途中 { cells, value, from（始めのマスの、なぞる前の状態）, dragging, at }
     let prevMarks = null;
     let wasSolved = false;
 
@@ -226,7 +228,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         board.setPointerCapture?.(event.pointerId);
         const from = state.marks[cell];
         selected = cell;
-        stroke = { pointer: event.pointerId, cells: [cell], value: from === mode ? EMPTY : mode, from, at: positionOf(event) };
+        stroke = { pointer: event.pointerId, cells: [cell], value: from === mode ? EMPTY : mode, from, dragging: false, at: positionOf(event) };
         paint();
     });
     board.addEventListener('pointermove', (event) => {
@@ -236,6 +238,9 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         let changed = false;
         for (const point of points.length ? points : [event]) {
             const at = positionOf(point);
+            // 動きが小さいうちは、隣のマスに入っても、始めのマスを押したままとする
+            if (!stroke.dragging && Math.hypot(at[0] - stroke.at[0], at[1] - stroke.at[1]) < DRAG_REACH) continue;
+            stroke.dragging = true;
             for (const [x, y] of cellsBetween(...stroke.at, ...at)) {
                 const cell = y * size + x;
                 const now = state.marks[cell];
