@@ -275,11 +275,11 @@ describe('オンラインの部屋の設定', () => {
     const two = [{ name: 'A' }, { name: 'B' }];
 
     it('既定は 8×8・ふつう。検査は文字で、範囲外は今の値のまま', () => {
-        expect(definition.settings.defaults()).toEqual({ size: '8', rule: 'standard', opening: 'standard', level: 'normal', clock: 'none' });
-        expect(definition.settings.validate({ size: '10', rule: 'misere' }, {})).toEqual({ size: '10', rule: 'misere', opening: 'standard', level: 'normal', clock: 'none' });
-        expect(definition.settings.validate({ size: 10 }, { size: '8', rule: 'misere' })).toEqual({ size: '10', rule: 'misere', opening: 'standard', level: 'normal', clock: 'none' });
-        expect(definition.settings.validate({ size: '12', rule: 'x' }, { size: '10', rule: 'misere' })).toEqual({ size: '10', rule: 'misere', opening: 'standard', level: 'normal', clock: 'none' });
-        expect(definition.settings.validate({}, definition.settings.defaults())).toEqual({ size: '8', rule: 'standard', opening: 'standard', level: 'normal', clock: 'none' });
+        expect(definition.settings.defaults()).toEqual({ size: '8', rule: 'standard', king: 'step', opening: 'standard', level: 'normal', clock: 'none' });
+        expect(definition.settings.validate({ size: '10', rule: 'misere' }, {})).toEqual({ size: '10', rule: 'misere', king: 'step', opening: 'standard', level: 'normal', clock: 'none' });
+        expect(definition.settings.validate({ size: 10 }, { size: '8', rule: 'misere' })).toEqual({ size: '10', rule: 'misere', king: 'step', opening: 'standard', level: 'normal', clock: 'none' });
+        expect(definition.settings.validate({ size: '12', rule: 'x' }, { size: '10', rule: 'misere' })).toEqual({ size: '10', rule: 'misere', king: 'step', opening: 'standard', level: 'normal', clock: 'none' });
+        expect(definition.settings.validate({}, definition.settings.defaults())).toEqual({ size: '8', rule: 'standard', king: 'step', opening: 'standard', level: 'normal', clock: 'none' });
     });
 
     it('設定どおりに部屋のゲームを作る。既定なら、従来と同じ設定（options に何も足さない）', () => {
@@ -311,7 +311,7 @@ describe('オンライン（ロビーで決めた設定で始まる）', () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['あお', 'あか']);
         await a.send('setSettings', { settings: { size: '10', rule: 'misere' } });
-        expect(b.last('lobby').settings).toEqual({ size: '10', rule: 'misere', opening: 'standard', level: 'normal', clock: 'none' });
+        expect(b.last('lobby').settings).toEqual({ size: '10', rule: 'misere', king: 'step', opening: 'standard', level: 'normal', clock: 'none' });
         await a.send('start');
         for (const view of [a.last('state').view, b.last('state').view]) {
             expect([view.size, view.misere, view.board.length]).toEqual([10, true, 100]);
@@ -323,11 +323,54 @@ describe('オンライン（ロビーで決めた設定で始まる）', () => {
         const [a, b] = await server.createRoom(['あお', 'あか']);
         await a.send('setSettings', { settings: { size: '10' } });
         await a.send('setSettings', { settings: { size: '12', rule: 'x' } });
-        expect(b.last('lobby').settings).toEqual({ size: '10', rule: 'standard', opening: 'standard', level: 'normal', clock: 'none' });
+        expect(b.last('lobby').settings).toEqual({ size: '10', rule: 'standard', king: 'step', opening: 'standard', level: 'normal', clock: 'none' });
         const other = createTestServer(definition);
         const [c] = await other.createRoom(['あお', 'あか']);
         await c.send('start');
         const view = c.last('state').view;
         expect([view.size, view.misere, view.board.length]).toEqual([8, false, 64]);
+    });
+});
+
+describe('とんで来る王', () => {
+    // 赤のキングが a1、白の駒が d4。間は空き
+    const board = () => boardFrom(['', '', '', '', '...w', '', '', 'R']);
+    const names = (moves) => moves.map(m => m.path.map(squareName8).join('-')).sort();
+    const squareName8 = (sq) => squareName(sq, 8);
+
+    it('離れた駒を跳び越え、その先の空きマスのどこへでも降りられる。なしなら取れない', () => {
+        expect(names(legalMoves(board(), RED, true))).toEqual(['a1-e5', 'a1-f6', 'a1-g7', 'a1-h8']);
+        expect(legalMoves(board(), RED).every(m => m.caps.length === 0)).toBe(true);
+    });
+
+    it('engine の手の数は rules と同じ（8×8・10×10）', () => {
+        const slow = (b, color, depth) => (depth === 0 ? 1
+            : legalMoves(b, color, true).reduce((sum, m) => sum + slow(applyMove(b, m), 3 - color, depth - 1), 0));
+        for (const size of [8, 10]) {
+            let b = initialBoard(size);
+            let color = RED;
+            // 決まった手順で進め、キングが出た局面でも突き合わせる
+            for (let ply = 0; ply < 120; ply++) {
+                const moves = legalMoves(b, color, true);
+                if (!moves.length) break;
+                if (ply % 10 === 0) expect(perft(b, color, 3, false, true)).toBe(slow(b, color, 3));
+                b = applyMove(b, moves[(ply * 7) % moves.length]);
+                color = 3 - color;
+            }
+        }
+    });
+
+    it('記録・ビュー・部屋の設定。設定のない保存は今までどおり', () => {
+        const game = new Game(players([false, false]), { flying: true });
+        const again = Game.replay(game.persist().players, game.persist().options, []);
+        expect([again.flying, createGameView(again, 0).flying]).toEqual([true, true]);
+        expect(new Game(players([false, false])).flying).toBe(false);
+        const room = definition.create({ players: [{ name: 'A' }, { name: 'B' }], settings: { ...definition.settings.defaults(), king: 'flying' } });
+        expect(room.options).toEqual({ redSeat: 0, flying: true });
+    });
+
+    it('CPU 同士が最後まで進む', () => {
+        const r = runMatches({ games: 2, a: 'normal', b: 'easy', options: { flying: true } });
+        expect([r.finished, r.stuck]).toEqual([2, 0]);
     });
 });

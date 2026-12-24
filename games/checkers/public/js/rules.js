@@ -15,6 +15,9 @@
  * - 取ったあとに続けて取れるなら、続けて跳ぶ（連続ジャンプ）。途中でやめられない。同じ駒は2回取れない
  * - 取られた駒は、その手が終わるまで盤に残る（その上を跳ぶことも、そこへ降りることもできない）
  * - ふつうの駒が奥の端の段に着くとキングになる。ジャンプの途中で着いたときは、そこで手が終わる
+ *
+ * とんで来る王（flying）：キングは斜めの空きマスを何マスでも進める。取るときは、空きマスの先にある相手の駒1つを跳び越え、
+ * その先に続く空きマスのどこへでも降りられる（降りた所から続けて取れるなら、続けて跳ぶ）。ふつうの駒の動きは変わらない
  */
 
 export const SIZE = 8;
@@ -88,48 +91,57 @@ export function randomOpeningBoard(size, random) {
 const inside = (r, c, size) => r >= 0 && r < size && c >= 0 && c < size;
 
 // from から続けて取れる手を集める。caps は取った駒のマス（その手が終わるまで盤に残る）、origin は動かす駒の元のマス（空いたものとして扱う）
-function collectJumps(board, size, origin, piece, from, path, caps, out) {
+function collectJumps(board, size, origin, piece, from, path, caps, out, flying) {
     const color = colorOfPiece(piece);
     let extended = false;
     for (const [dr, dc] of dirsOf(piece)) {
         const r = Math.floor(from / size);
         const c = from % size;
-        if (!inside(r + 2 * dr, c + 2 * dc, size)) continue;
-        const over = (r + dr) * size + c + dc;
-        const land = (r + 2 * dr) * size + c + 2 * dc;
+        const far = flying && isKing(piece);
+        let k = 1;
+        // とんで来る王は、空きマス（動かす駒の元のマスを含む）の先の駒を探す
+        const open = (sq) => board[sq] === EMPTY || sq === origin;
+        while (far && inside(r + k * dr, c + k * dc, size) && open((r + k * dr) * size + c + k * dc)) k++;
+        if (!inside(r + (k + 1) * dr, c + (k + 1) * dc, size)) continue;
+        const over = (r + k * dr) * size + c + k * dc;
         if (colorOfPiece(board[over]) !== other(color) || caps.includes(over)) continue;
-        if (board[land] !== EMPTY && land !== origin) continue;
-        if (caps.includes(land)) continue;
-        extended = true;
-        const nextCaps = [...caps, over];
-        const nextPath = [...path, land];
-        if (!isKing(piece) && Math.floor(land / size) === kingRow(color, size)) {
-            // 成る段に着いたら、そこで手が終わる
-            out.push({ path: nextPath, caps: nextCaps, promote: true });
-        } else {
-            collectJumps(board, size, origin, piece, land, nextPath, nextCaps, out);
+        for (let j = k + 1; inside(r + j * dr, c + j * dc, size); j++) {
+            const land = (r + j * dr) * size + c + j * dc;
+            if (!open(land)) break;
+            extended = true;
+            const nextCaps = [...caps, over];
+            const nextPath = [...path, land];
+            if (!isKing(piece) && Math.floor(land / size) === kingRow(color, size)) {
+                // 成る段に着いたら、そこで手が終わる
+                out.push({ path: nextPath, caps: nextCaps, promote: true });
+            } else {
+                collectJumps(board, size, origin, piece, land, nextPath, nextCaps, out, flying);
+            }
+            if (!far) break;
         }
     }
     if (!extended && caps.length) out.push({ path, caps, promote: false });
 }
 
 // color の手番で指せる手。{ path: [元のマス, 着くマス…], caps: [取る駒のマス…], promote: 成るか }。取れる手があれば、取る手だけ
-export function legalMoves(board, color) {
+export function legalMoves(board, color, flying = false) {
     const size = sizeOf(board);
     const jumps = [];
     const steps = [];
     for (let sq = 0; sq < board.length; sq++) {
         const piece = board[sq];
         if (colorOfPiece(piece) !== color) continue;
-        collectJumps(board, size, sq, piece, sq, [sq], [], jumps);
+        collectJumps(board, size, sq, piece, sq, [sq], [], jumps, flying);
         if (jumps.length) continue;
         const r = Math.floor(sq / size);
         const c = sq % size;
         for (const [dr, dc] of dirsOf(piece)) {
-            if (!inside(r + dr, c + dc, size)) continue;
-            const to = (r + dr) * size + c + dc;
-            if (board[to] !== EMPTY) continue;
-            steps.push({ path: [sq, to], caps: [], promote: !isKing(piece) && r + dr === kingRow(color, size) });
+            for (let k = 1; inside(r + k * dr, c + k * dc, size); k++) {
+                const to = (r + k * dr) * size + c + k * dc;
+                if (board[to] !== EMPTY) break;
+                steps.push({ path: [sq, to], caps: [], promote: !isKing(piece) && r + k * dr === kingRow(color, size) });
+                if (!flying || !isKing(piece)) break;
+            }
         }
     }
     return jumps.length ? jumps : steps;

@@ -18,11 +18,12 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         size: game.size ?? 8,
         opening: Boolean(game.opening),
         misere: Boolean(game.misere),
+        flying: Boolean(game.flying),
         phase: game.phase,
         ply: game.ply,
         counts: countPieces(game.board),
         // 手番の人の指せる手（画面で動かせる駒と行き先を光らせる）。2人で1台を使うときは、どちらの席のビューでも手番の人の分を入れる
-        moves: over ? [] : legalMoves(game.board, colorOf(game.current, game.redSeat ?? 0)).map(m => ({ path: [...m.path], caps: [...m.caps], promote: m.promote })),
+        moves: over ? [] : legalMoves(game.board, colorOf(game.current, game.redSeat ?? 0), Boolean(game.flying)).map(m => ({ path: [...m.path], caps: [...m.caps], promote: m.promote })),
         myTurn,
         lastMove: game.lastMove ? { ...game.lastMove, path: [...game.lastMove.path], caps: [...game.lastMove.caps] } : null,
         // 引き分けの予告に使う：取る手もふつうの駒の手もないまま、あと何手（両者の合計）で引き分けか。今の局面が出た回数

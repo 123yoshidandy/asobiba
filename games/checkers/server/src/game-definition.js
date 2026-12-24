@@ -5,7 +5,7 @@
  * 部屋には参加者・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
  * チェッカーに隠す情報も乱数もない。赤が先手で、赤の席は create に渡される firstSeat（毎回ランダム）で決まる。待った（1手戻す）は、ローカルの対戦だけにする
  *
- * 部屋の設定（ロビーで決める。文字で持つ）：盤の大きさ size（'8'・'10'。既定 '8'）とルール rule（'standard'・'misere'＝逆ルール。既定 'standard'）
+ * 部屋の設定（ロビーで決める。文字で持つ）：盤の大きさ size（'8'・'10'。既定 '8'）とルール rule（'standard'・'misere'＝逆ルール。既定 'standard'）、王の動き king（'step'・'flying'＝とんで来る王。既定 'step'）
  * 既定のままなら、ゲームの設定（options）に何も入れない（従来の部屋と同じ記録になる）
  */
 
@@ -18,13 +18,15 @@ import { withClockDefinition, FISCHER_PRESETS } from '../../public/js/clock-kit.
 
 const DEFAULT_SIZE = '8';
 const RULES = ['standard', 'misere'];
+const KINGS = ['step', 'flying'];
 
 const level = levelSettings(normalizeLevel, {
     base: {
-        defaults: () => ({ size: DEFAULT_SIZE, rule: 'standard', opening: 'standard' }),
+        defaults: () => ({ size: DEFAULT_SIZE, rule: 'standard', king: 'step', opening: 'standard' }),
         validate: (patch, current) => ({
             size: SIZES.map(String).includes(String(patch?.size)) ? String(patch.size) : current?.size ?? DEFAULT_SIZE,
             rule: RULES.includes(patch?.rule) ? patch.rule : current?.rule ?? 'standard',
+            king: KINGS.includes(patch?.king) ? patch.king : current?.king ?? 'step',
             opening: ['standard', 'random'].includes(patch?.opening) ? patch.opening : current?.opening ?? 'standard'
         })
     }
@@ -42,7 +44,7 @@ const definition = {
     // 先手（赤）の席は beginMatch が決めた firstSeat（毎回ランダム）。席順は変えない
     create: ({ players, firstSeat, settings, random }) => {
         const size = SIZES.map(String).includes(String(settings?.size)) ? Number(settings.size) : Number(DEFAULT_SIZE);
-        const options = { redSeat: firstSeat ?? 0, ...(size !== Number(DEFAULT_SIZE) ? { size } : {}), ...(settings?.rule === 'misere' ? { misere: true } : {}) };
+        const options = { redSeat: firstSeat ?? 0, ...(size !== Number(DEFAULT_SIZE) ? { size } : {}), ...(settings?.rule === 'misere' ? { misere: true } : {}), ...(settings?.king === 'flying' ? { flying: true } : {}) };
         // ランダムな出だしは、サーバーの乱数のシードから決める（記録に残り、同じ盤を再現できる）
         if (settings?.opening === 'random') Object.assign(options, { opening: 'random', seed: Math.floor((random ?? Math.random)() * 2 ** 32) });
         return new Game(level.players(players, settings), options);
