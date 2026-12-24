@@ -347,7 +347,11 @@ export default class UI {
     // ---- ヒント ----
 
     showHint() {
-        const command = this.controller?.hint();
+        this.controller?.requestHint((command) => this.applyHint(command));
+    }
+
+    // 裏で読んだおすすめの手を出す
+    applyHint(command) {
         if (!command) return this.toast('いまはあなたの番ではありません');
         this.hintCommand = command;
         this.render();

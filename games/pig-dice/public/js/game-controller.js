@@ -12,6 +12,7 @@ import { addRecord } from './records.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
 import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
+import { createCpuThread } from './cpu-thread.js';
 
 const CPU_DELAY_MS = [650, 900];    // CPU が振る・止めるまでの間（毎回少しずつ違う）
 const CPU_AFTER_TURN_MS = 450;      // 手番が CPU に移ったときは、前の人の結果を見せる分だけ長く待つ
@@ -28,6 +29,9 @@ export const clearSavedGame = () => saveSlot.clear();
 export default class LocalGameController {
     // CPU が進まないときに、次の予約をやめる
     stallGuard = createStallGuard();
+    // CPU の読みは裏で行う（cpu-thread.js）
+    cpuThread = createCpuThread();
+    hintThread = createCpuThread();
 
     // setup: { players, options, level } か、保存した { players, options, commands, level }。listeners: onUpdate()・onError(message)・onRecord(record)
     constructor(setup, listeners = {}) {
@@ -45,6 +49,24 @@ export default class LocalGameController {
     // ヒント：人のおすすめの手（人の番でなければ null）
     hint() {
         return suggest(this.game, this.humanSeat);
+    }
+
+    // ヒントを裏で読んで done に渡す（答えは hint() と同じ）。読む間に局面が変わったら渡さない
+    requestHint(done) {
+        this.cancelHint?.();
+        this.cancelHint = null;
+        const game = this.game;
+        const length = game.commands.length;
+        const last = this.lastHint;
+        if (last?.game === game && last.length === length && !game.isOver()) return done(last.command);
+        const reply = (answer) => {
+            if (this.game !== game || game.commands.length !== length || game.isOver()) return;
+            const command = answer ?? this.hint();
+            this.lastHint = { game, length, command };
+            done(command);
+        };
+        this.cancelHint = this.hintThread.think({ saved: game.persist(), hint: this.humanSeat }, reply);
+        if (!this.cancelHint) done(this.hint());
     }
 
     getView() {
@@ -95,22 +117,31 @@ export default class LocalGameController {
         if (this.stallGuard.stopped(this.game)) return;
         // サイコロの転がりが終わってから打つ
         this.cpuWait = Motion.afterIdle(() => {
-            const before = this.game.commands.length;
-            try {
+            const cancel = this.cpuThread.think({ saved: this.game.persist(), level: this.level }, (entry) => this.playCpu(entry));
+            if (cancel) this.cpuWait = cancel;
+            else this.playCpu(null);
+        }, delay);
+    }
+
+    // CPU の手を打つ。entry は裏で決めた手（null なら、ここで読んで打つ）
+    playCpu(entry) {
+        const before = this.game.commands.length;
+        try {
+            if (!entry || !this.game.applyCommand(entry.playerId, entry.command)) {
                 const seat = cpuActors(this.game)[0];
                 if (seat !== undefined) runCpuStep(this.game, seat, PROFILES[this.level]);
-            } catch (error) {
-                console.error(error);
-            } finally {
-                if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
-                this.save();
-                try {
-                    this.listeners.onUpdate?.();
-                } finally {
-                    this.scheduleCpu();
-                }
             }
-        }, delay);
+        } catch (error) {
+            console.error(error);
+        } finally {
+            if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
+            this.save();
+            try {
+                this.listeners.onUpdate?.();
+            } finally {
+                this.scheduleCpu();
+            }
+        }
     }
 
     save() {
@@ -132,5 +163,7 @@ export default class LocalGameController {
 
     stop() {
         this.cancelCpu();
+        this.cpuThread.close();
+        this.hintThread.close();
     }
 }
