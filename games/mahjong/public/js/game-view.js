@@ -2,10 +2,11 @@
  * プレイヤーから見てよい情報だけを集めたビュー（JSON にできる形）
  * - 手牌は本人だけ。ほかの人は枚数だけ（和了やテンパイで見せる手は、局の結果に入る）
  * - 牌山の並びと王牌は見せない。見えているドラ表示牌だけ（裏ドラは、立直で和了した局の結果に入る）
+ * - 透ける牌の遊び方では、ほかの人の手牌と山のうち、透ける牌だけを足す。透けない牌は枚数と山の中の位置（null）だけが分かる（王牌は見せない）
  * 画面と CPU は、このビューだけを見て決める
  */
 
-import { toCounts, kindOf, SANMA_ABSENT } from './tiles.js';
+import { toCounts, kindOf, isClear, SANMA_ABSENT } from './tiles.js';
 import { waitsOf } from './shanten.js';
 import { evaluateWin } from './scoring.js';
 
@@ -16,6 +17,8 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
     const view = {
         you: me,
         ...(game.sanma ? { sanma: true } : {}),
+        // clearWall は、次にツモる牌から順
+        ...(game.clear ? { clear: true, clearWall: [...h.wall].reverse().map(id => (isClear(id) ? id : null)) } : {}),
         phase: game.phase,
         length: game.options.length,
         round: { ...game.round },
@@ -35,6 +38,7 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
             handCount: h.hands[p.id].length,
             hand: p.id === me ? [...h.hands[p.id]].sort((a, b) => a - b) : null,
             drawn: p.id === me ? h.drawn : null,
+            ...(game.clear && p.id !== me ? { clearHand: h.hands[p.id].filter(isClear).sort((a, b) => a - b) } : {}),
             melds: structuredClone(h.melds[p.id]),
             discards: structuredClone(h.discards[p.id]),
             ...(game.sanma ? { nuki: [...h.nuki[p.id]] } : {})
@@ -87,6 +91,7 @@ function seenCounts(view) {
     const ids = [...view.doraIndicators];
     view.players.forEach(p => {
         if (p.hand) ids.push(...p.hand);
+        ids.push(...(p.clearHand ?? []));
         p.discards.forEach(d => { if (!d.called) ids.push(d.tile); });
         p.melds.forEach(m => ids.push(...m.tiles));
         ids.push(...(p.nuki ?? []));

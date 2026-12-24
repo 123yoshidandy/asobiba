@@ -16,10 +16,12 @@ import { levelSettings } from 'netplay-kit/server/level-settings.js';
 const level = levelSettings(normalizeLevel, {
     base: {
         // count：'auto'（部屋の人数で決める）・'4'・'3'。設定がない古い部屋は 'auto'
-        defaults: () => ({ length: 'east', count: 'auto' }),
+        // tiles：'normal'・'clear'（透ける牌）。設定がない古い部屋は 'normal'
+        defaults: () => ({ length: 'east', count: 'auto', tiles: 'normal' }),
         validate: (patch, current) => ({
             length: ['east', 'south'].includes(patch?.length) ? patch.length : current.length,
-            count: ['auto', '4', '3'].includes(patch?.count) ? patch.count : current.count ?? 'auto'
+            count: ['auto', '4', '3'].includes(patch?.count) ? patch.count : current.count ?? 'auto',
+            tiles: ['normal', 'clear'].includes(patch?.tiles) ? patch.tiles : current.tiles ?? 'normal'
         })
     }
 });
@@ -44,7 +46,8 @@ export default {
     create: ({ players, random, settings }) => new Game(players, {
         seed: Math.floor(random() * 2 ** 32), level: level.of(settings),
         length: settings?.length === 'south' ? 'south' : 'east',
-        sanma: players.length === SANMA_PLAYERS
+        sanma: players.length === SANMA_PLAYERS,
+        clear: settings?.tiles === 'clear'
     }),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する

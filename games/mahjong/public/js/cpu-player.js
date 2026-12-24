@@ -7,6 +7,8 @@
  * - 立直者（や3つ鳴いた人）がいて、手が遠いときは降りる（現物・筋・見えている字牌の順に安全とみる）
  * - 鳴くのは、役牌のポンと、喰いタンや役牌がすでにあるときで、向聴数が進むときだけ
  * 強さ：ふつう（normal）は上のとおり。やさしい（easy）は、ツモとロンは必ずするが、打牌の85% は手牌からでたらめに捨て（立直中は引いた牌をそのまま）、鳴かず、残りの15% だけふつうの判断をする。ふつうは、テンパイできず危ない相手もいないとき、打牌の18% をうっかり手牌（ドラを除く）からでたらめに捨てる。つよい（strong）は、うっかりのない判断（TUNING の値を変えても差は誤差の範囲だったので、差はうっかりの有無でつける）
+ * 透ける牌の遊び方では、見えている相手の手牌に、透けない牌の当てはめ方を何通りも試して、当たられる割合を見積もり、危ない牌を避ける
+ * （透けない牌は各種類1枚だけなので、まだ表に出ていない種類から、重ならないように当てはめる。中身は見ない）
  * ゲームの乱数は使わない（使うと記録の再現がずれる）
  */
 
@@ -16,7 +18,7 @@ import { normalizeLevel } from './game.js';
 import {
     kindOf, toCounts, isRed, isHonor, isDragon, isYaochu, doraFromIndicator, suitOf, numberOf, KIND_COUNT
 } from './tiles.js';
-import { shanten, kokushiShanten } from './shanten.js';
+import { shanten, kokushiShanten, waitsOf } from './shanten.js';
 
 export { normalizeLevel };
 
@@ -85,6 +87,63 @@ export function decideCommand(view, level = 'normal', careless = true) {
 export function suggest(game, seat) {
     if (!game.actors().includes(seat)) return null;
     return decideCommand(createGameView(game, seat, { since: game.logTotal, events: false }), 'normal', false);
+}
+
+// ---- 透ける牌 ----
+
+const CLEAR_SAMPLES = 24;          // 1人につき試す当てはめの数
+const CLEAR_RIICHI_SAMPLES = 120;  // 立直した人は聴牌と分かるので、聴牌の形が出るまで多めに試す
+
+// 透けない1枚がまだ表に出ていない種類
+function hiddenKinds(view) {
+    const shown = new Set(view.doraIndicators);
+    view.players.forEach(p => {
+        (p.hand ?? []).forEach(id => shown.add(id));
+        p.discards.forEach(d => shown.add(d.tile));
+        p.melds.forEach(m => m.tiles.forEach(id => shown.add(id)));
+        (p.nuki ?? []).forEach(id => shown.add(id));
+    });
+    const kinds = [];
+    for (let k = 0; k < KIND_COUNT; k++) {
+        if (!(view.sanma && k >= 1 && k <= 7) && !shown.has(k * 4 + 3)) kinds.push(k);
+    }
+    return kinds;
+}
+
+// 種類ごとの「捨てるとだれかに当たられる」割合
+export function winRisk(view) {
+    const safe = new Array(KIND_COUNT).fill(1);
+    const pool = hiddenKinds(view);
+    const random = viewRandom(view);
+    for (const p of view.players) {
+        if (p.id === view.you || !p.clearHand || p.handCount % 3 !== 1) continue;
+        const need = p.handCount - p.clearHand.length;
+        const riichi = p.riichi > 0 || p.riichiPending;
+        const base = toCounts(p.clearHand);
+        const discarded = new Set(p.discards.map(d => kindOf(d.tile)));
+        const hits = new Array(KIND_COUNT).fill(0);
+        let count = 0;
+        const samples = need === 0 ? 1 : riichi ? CLEAR_RIICHI_SAMPLES : CLEAR_SAMPLES;
+        for (let n = 0; n < samples; n++) {
+            const counts = [...base];
+            const rest = [...pool];
+            for (let i = 0; i < need && rest.length; i++) counts[rest.splice(Math.floor(random() * rest.length), 1)[0]]++;
+            const tenpai = shanten(counts, p.melds.length) === 0;
+            // 立直した人は聴牌の形だけを数える。ほかの人は、聴牌でない形も「当たらない」として数える
+            if (!riichi) count++;
+            if (!tenpai) continue;
+            if (riichi) count++;
+            const waits = waitsOf(counts, p.melds.length, counts);
+            if (waits.some(k => discarded.has(k))) continue; // フリテン
+            waits.forEach(k => { hits[k]++; });
+        }
+        // 立直なのに聴牌の形が見つからないときは、捨て牌から見た危なさにする
+        for (let k = 0; k < KIND_COUNT; k++) {
+            const rate = count ? hits[k] / count : riichi ? danger(view, p.id, k) / 40 : 0;
+            safe[k] *= 1 - rate;
+        }
+    }
+    return safe.map(v => 1 - v);
 }
 
 // ---- 見立て ----
@@ -221,20 +280,26 @@ function decideTurn(view, o, level = 'normal', careless = true) {
         }
     }
 
+    // 透ける牌：見えている手から見積もった、当たられる割合。手が遠いほど重くする
+    const risk = view.clear ? winRisk(view) : null;
+    options.forEach(e => { e.risk = risk ? risk[e.kind] : 0; });
+    const riskWeight = best >= 2 ? 6000 : best === 1 ? 3000 : 1200;
+    const value = (e) => score(e, tuning) - e.risk * riskWeight;
+
     // 降りる：危ない相手がいて、手が遠い（1向聴でも、安全な牌が少ないとき）
     if (threatSeats.length) {
         options.forEach(e => { e.danger = maxDanger(view, threatSeats, e.kind); });
         const efficient = options.filter(e => e.shanten === best).sort((a, b) => b.ukeire - a.ukeire)[0];
         const fold = best >= tuning.foldShanten || (best === 1 && efficient.danger > tuning.foldDanger);
         if (fold) {
-            options.sort((a, b) => a.danger - b.danger || a.shanten - b.shanten || b.ukeire - a.ukeire);
+            options.sort((a, b) => a.risk - b.risk || a.danger - b.danger || a.shanten - b.shanten || b.ukeire - a.ukeire);
             return { type: 'discard', tile: options[0].tile };
         }
-        options.sort((a, b) => score(b, tuning) - score(a, tuning) + (a.danger - b.danger) * tuning.dangerWeight);
+        options.sort((a, b) => value(b) - value(a) + (a.danger - b.danger) * tuning.dangerWeight);
         return { type: 'discard', tile: options[0].tile };
     }
 
-    options.sort((a, b) => score(b, tuning) - score(a, tuning));
+    options.sort((a, b) => value(b) - value(a));
     // ふつう：たまにうっかり、手牌からでたらめに捨てる（テンパイできるときと、危ない相手がいるときは、うっかりしない。ドラは残す）
     if (level === 'normal' && careless && best > 0) {
         const rand = viewRandom(view);
