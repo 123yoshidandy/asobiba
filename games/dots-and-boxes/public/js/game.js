@@ -17,7 +17,7 @@ const MAX_EVENTS = 80;
 export const SIZE_LABELS = { 3: '小', 4: '中', 5: '大' };
 
 export default class Game {
-    // players: [{ name, isCPU }]（2〜4人）、options: { seed, size, misere（逆ルール。既定は入れない） }
+    // players: [{ name, isCPU }]（2〜4人）、options: { seed, size, misere（逆ルール。既定は入れない）, shape（'triangle'＝三角の盤。四角の盤のときは入れない） }
     constructor(players, options = {}) {
         if (!PLAYER_COUNTS.includes(players.length)) throw new Error('2人から4人で遊びます');
         const seed = (options.seed ?? createSeed()) >>> 0;
@@ -25,11 +25,13 @@ export default class Game {
         if (!SIZES.includes(size)) throw new Error('盤の大きさが正しくありません');
         if (options.misere !== undefined && typeof options.misere !== 'boolean') throw new Error('ルールが正しくありません');
         const misere = options.misere === true;
-        this.options = { seed, size, ...(misere ? { misere } : {}) };
+        if (options.shape !== undefined && options.shape !== 'triangle') throw new Error('盤の形が正しくありません');
+        const shape = options.shape ?? 'square';
+        this.options = { seed, size, ...(misere ? { misere } : {}), ...(shape === 'triangle' ? { shape } : {}) };
         const random = createRandom(seed);
         this.first = Math.floor(random() * players.length);
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU }));
-        this.state = createState({ size, players: players.length, first: this.first, misere });
+        this.state = createState({ size, players: players.length, first: this.first, misere, shape });
         this.commands = [];
         this.events = [];
         this.eventSeq = 0;

@@ -48,6 +48,12 @@
                         <button type="button" role="radio" data-size="5">大 5×5</button>
                     </div>
                 </div>
+                <div class="setup-row"><span class="setup-label">形</span>
+                    <div id="shape" class="segmented" role="radiogroup" aria-label="盤の形">
+                        <button type="button" role="radio" data-shape="square">四角</button>
+                        <button type="button" role="radio" data-shape="triangle">三角</button>
+                    </div>
+                </div>
                 <div class="setup-row"><span class="setup-label">ルール</span>
                     <div id="rule" class="segmented" role="radiogroup" aria-label="ルール">
                         <button type="button" role="radio" data-rule="standard">ふつう</button>
@@ -153,6 +159,8 @@
                 <li>引ける線がなくなると、だれかが四角を渡す（または取る）ことになります。ふつうのルールと逆で、<strong>長いチェーンを取らされる側が負け</strong>に近づきます</li>
                 <li>四角を取ると続けて引くので、取った人は次の線も引かなければなりません。取ったあとに、また四角を渡す線しか残っていないこともあります</li>
             </ul>
+            <h3>三角の盤</h3>
+            <p>タイトル画面の「形」（オンラインは部屋の「盤の形」）で<strong>三角</strong>を選ぶと、大きな三角を小さな三角に分けた盤で遊びます。線は横と斜めの3方向で、<strong>三角の3辺</strong>がそろうと1点をもらい、続けてもう1本引きます。大きさは、1辺が4・5・6の3つです。つながった三角（チェーン）の考え方は、四角の盤と同じです。</p>
             <h3>操作</h3>
             <p>引きたい線の近くを押すと、その線が光ります。指を動かして線を選び直し、離すと引きます（線から離れた場所で離すと、やめます）。取れる四角は金色の枠で示します。ヒントのボタンは、おすすめの線を光らせます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
             <p>終局のあとは、対局者の欄の両側の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>

@@ -9,7 +9,7 @@ import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_
 import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
 import { createGameView, stateFromView, mergeEvents, turnRuns } from './game-view.js';
 import * as Motion from './motion/motion.js';
-import { completes, SIZES } from './rules.js';
+import { completes, capturableBoxes, SIZES, SHAPES } from './rules.js';
 import Game, { SIZE_LABELS, DEFAULT_SIZE } from './game.js';
 import { normalizeLevel } from './cpu-player.js';
 import * as art from './art.js';
@@ -25,6 +25,9 @@ const GAME = 'dots-and-boxes';
 const SETTINGS_KEY = 'dots-and-boxes.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
 const RULES = ['standard', 'misere'];
+const SHAPE_NAMES = { square: '四角', triangle: '三角' };
+// 大きさの呼び名。三角の盤は、1辺の長さを出す
+const sizeText = (size, shape) => `${SIZE_LABELS[size]} ${shape === 'triangle' ? `1辺${size + 1}` : `${size}×${size}`}`;
 const $ = (id) => document.getElementById(id);
 
 // 押した位置から線を選ぶ許容（点の間隔を 1 とした長さ）：線に垂直な向きと、線に沿った向き
@@ -38,15 +41,26 @@ function loadSettings(key = SETTINGS_KEY) {
             count: [2, 3, 4].includes(s?.count) ? s.count : 2,
             size: SIZES.includes(s?.size) ? s.size : DEFAULT_SIZE,
             level: normalizeLevel(s?.level),
-            rule: RULES.includes(s?.rule) ? s.rule : 'standard'
+            rule: RULES.includes(s?.rule) ? s.rule : 'standard',
+            shape: SHAPES.includes(s?.shape) ? s.shape : 'square'
         };
     } catch {
-        return { count: 2, size: DEFAULT_SIZE, level: 'normal', rule: 'standard' };
+        return { count: 2, size: DEFAULT_SIZE, level: 'normal', rule: 'standard', shape: 'square' };
     }
 }
 
 function saveSettings(settings) {
     saveJson(SETTINGS_KEY, settings);
+}
+
+// 押した位置（点の間隔を 1 とした単位）から、線分（盤の座標）までの距離（同じ単位）
+function segmentDistance(pt, { x1, y1, x2, y2 }) {
+    const px = pt.x * art.PITCH + art.MARGIN;
+    const py = pt.y * art.PITCH + art.MARGIN;
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(px - x1 - t * dx, py - y1 - t * dy) / art.PITCH;
 }
 
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -59,6 +73,7 @@ export default class UI {
         this.review = createReview({ fields: ['edges', 'boxes', 'sides', 'players', 'events', 'current', 'ply'] });
         this.layers = null;
         this.builtSize = 0;
+        this.builtShape = 'square';
         this.drag = null;
         this.previewEdge = null;   // 光らせている線
         this.resultShown = false;
@@ -79,7 +94,8 @@ export default class UI {
             minPlayers: 2,
             maxPlayers: 4,
             settings: [
-                { key: 'size', label: '盤の大きさ', options: SIZES.map(n => ({ value: n, label: `${SIZE_LABELS[n]} ${n}×${n}` })) },
+                { key: 'size', label: '盤の大きさ', options: SIZES.map(n => ({ value: n, label: SIZE_LABELS[n] })) },
+                { key: 'shape', label: '盤の形', options: SHAPES.map(value => ({ value, label: SHAPE_NAMES[value] })) },
                 { key: 'rule', label: 'ルール', options: [{ value: 'standard', label: 'ふつう' }, { value: 'misere', label: '逆ルール' }] },
                 { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }
             ],
@@ -98,10 +114,11 @@ export default class UI {
 
     // ---- 組み立て ----
 
-    buildBoard(n) {
-        const { layers } = art.createBoardSvg(n, $('board'));
+    buildBoard(n, shape = 'square') {
+        const { layers } = art.createBoardSvg(n, $('board'), shape);
         this.layers = layers;
         this.builtSize = n;
+        this.builtShape = shape;
     }
 
     drawStaticArt() {
@@ -132,6 +149,13 @@ export default class UI {
             const b = e.target.closest('button[data-size]');
             if (!b) return;
             this.settings.size = Number(b.dataset.size);
+            saveSettings(this.settings);
+            this.renderSettings();
+        });
+        $('shape').addEventListener('click', e => {
+            const b = e.target.closest('button[data-shape]');
+            if (!b) return;
+            this.settings.shape = b.dataset.shape;
             saveSettings(this.settings);
             this.renderSettings();
         });
@@ -232,18 +256,20 @@ export default class UI {
     renderSettings() {
         document.querySelectorAll('#count button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.count) === this.settings.count)));
         document.querySelectorAll('#size button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.size) === this.settings.size)));
+        document.querySelectorAll('#size button').forEach(b => { b.textContent = sizeText(Number(b.dataset.size), this.settings.shape); });
+        document.querySelectorAll('#shape button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.shape === this.settings.shape)));
         document.querySelectorAll('#rule button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.rule === this.settings.rule)));
         document.querySelectorAll('#level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === this.settings.level)));
     }
 
     startNew() {
         saveStartSettings(START_KEY, this.settings);
-        const { count, size, level, rule } = this.settings;
+        const { count, size, level, rule, shape } = this.settings;
         const players = [{ name: currentUser() || 'あなた' }];
         for (let i = 1; i < count; i++) players.push({ name: count === 2 ? 'CPU' : `CPU${i}`, isCPU: true });
         clearSavedGame();
         // 既定（ふつうのルール）のときは、設定に何も足さない（従来の記録と同じ）
-        this.start({ players, options: { size, ...(rule === 'misere' ? { misere: true } : {}) }, level });
+        this.start({ players, options: { size, ...(rule === 'misere' ? { misere: true } : {}), ...(shape === 'triangle' ? { shape } : {}) }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -304,7 +330,7 @@ export default class UI {
         this.knownLines = new Set();
         this.knownBoxes = new Set();
         this.lastScores = null;
-        this.buildBoard(view.size);
+        this.buildBoard(view.size, view.shape);
         $('screen-title').hidden = true;
         $('screen-game').hidden = false;
         this.render({ still: true });
@@ -325,7 +351,7 @@ export default class UI {
         // 見返しの間は、描く間だけ過去の局面にする（手番・勝敗などの判定は、今のビューのまま）
         this.review.record(view);
         this.view = this.review.apply(view);
-        if (this.builtSize !== view.size) this.buildBoard(view.size);
+        if (this.builtSize !== view.size || this.builtShape !== (view.shape ?? 'square')) this.buildBoard(view.size, view.shape);
         if (!this.myTurn) this.cancelDrag();
         if (this.hint && this.hint.seq !== view.eventSeq) this.hint = null;
         $('hint').disabled = !this.myTurn;
@@ -443,7 +469,7 @@ export default class UI {
         L.boxes.replaceChildren();
         v.boxes.forEach((owner, b) => {
             if (owner < 0) return;
-            const g = art.drawBox(L.boxes, n, b, owner);
+            const g = art.drawBox(L.boxes, n, b, owner, 'box', v.shape);
             if (!still && !this.knownBoxes.has(b)) g.classList.add('pop');
             this.knownBoxes.add(b);
         });
@@ -451,7 +477,7 @@ export default class UI {
         L.lines.replaceChildren();
         v.edges.forEach((owner, e) => {
             if (owner < 0) return;
-            const line = art.drawLine(L.lines, n, e);
+            const line = art.drawLine(L.lines, n, e, 'line', v.shape);
             if (lastEdges.has(e)) {
                 line.classList.add('last');
                 line.style.stroke = art.SEAT_COLORS[owner];
@@ -462,14 +488,11 @@ export default class UI {
         // 取れる四角と、ヒントの線
         L.hints.replaceChildren();
         for (const b of run?.boxes ?? []) {
-            art.el('rect', { class: 'last-take', x: art.at(b % n) + 3, y: art.at(Math.floor(b / n)) + 3, width: art.PITCH - 6, height: art.PITCH - 6, rx: 9, stroke: art.SEAT_COLORS[run.seat] }, L.hints);
+            art.boxOutline(L.hints, n, b, v.shape, { class: 'last-take', stroke: art.SEAT_COLORS[run.seat] });
         }
         if (this.myTurn) {
-            v.sides.forEach((s, b) => {
-                if (s !== 3 || v.boxes[b] >= 0) return;
-                art.el('rect', { class: 'can-take', x: art.at(b % n) + 3, y: art.at(Math.floor(b / n)) + 3, width: art.PITCH - 6, height: art.PITCH - 6, rx: 9 }, L.hints);
-            });
-            if (this.hint) art.drawLine(L.hints, n, this.hint.command.e, 'line suggested');
+            for (const b of capturableBoxes(stateFromView(v))) art.boxOutline(L.hints, n, b, v.shape, { class: 'can-take' });
+            if (this.hint) art.drawLine(L.hints, n, this.hint.command.e, 'line suggested', v.shape);
         }
         this.renderPreview();
     }
@@ -478,7 +501,7 @@ export default class UI {
         const L = this.layers;
         if (!L) return;
         L.preview.replaceChildren();
-        if (this.previewEdge !== null && this.myTurn) art.drawLine(L.preview, this.view.size, this.previewEdge, 'line preview ok');
+        if (this.previewEdge !== null && this.myTurn) art.drawLine(L.preview, this.view.size, this.previewEdge, 'line preview ok', this.view.shape);
     }
 
     // ---- 操作 ----
@@ -500,6 +523,15 @@ export default class UI {
         let bestScore = Infinity;
         v.edges.forEach((owner, e) => {
             if (owner >= 0) return;
+            if (v.shape === 'triangle') {
+                // 斜めの線もあるので、線分までの距離で選ぶ
+                const d = segmentDistance(pt, art.edgeEnds(v.size, e, v.shape));
+                if (d <= HIT_ACROSS && d < bestScore) {
+                    best = e;
+                    bestScore = d;
+                }
+                return;
+            }
             const m = art.edgeMid(v.size, e);
             const along = Math.abs(m.o === 'h' ? pt.x - m.x : pt.y - m.y);
             const across = Math.abs(m.o === 'h' ? pt.y - m.y : pt.x - m.x);

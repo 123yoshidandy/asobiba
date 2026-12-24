@@ -12,6 +12,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         first: game.first,
         ply: game.commands.filter(c => c.command.type !== 'timeout').length,   // 何手目の局面か（終局のあとの見返し）
         size: s.size,
+        shape: s.shape ?? 'square',
         misere: Boolean(s.misere),
         players: game.players.map(p => ({ id: p.id, name: p.name, isCPU: p.isCPU, score: s.scores[p.id] })),
         edges: s.edges.slice(),
@@ -53,6 +54,7 @@ export function turnRuns(events) {
 export function stateFromView(view) {
     return {
         size: view.size,
+        ...(view.shape === 'triangle' ? { shape: view.shape } : {}),
         players: view.players.length,
         edges: view.edges.slice(),
         boxes: view.boxes.slice(),
