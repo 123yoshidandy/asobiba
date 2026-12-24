@@ -24,6 +24,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         recent: over ? [] : game.recentHashes(),
         myTurn,
         lastMove: game.lastMove ? { ...game.lastMove, captured: [...game.lastMove.captured] } : null,
+        repeat: game.repeats.get(game.hashes.at(-1)) ?? 1,     // 今の局面が何回目か（3回で引き分け）
         winner: game.winner,
         winReason: game.winReason,
         over,

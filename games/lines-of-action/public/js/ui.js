@@ -5,7 +5,7 @@
  * - 目標は駒の連結。隣り合う同じ色の駒は線でつなぎ、席ごとに「いちばん大きい塊／駒の数」を出す
  */
 
-import { SIDE_NAME, sideOfSeat } from './rules.js';
+import { SIDE_NAME, sideOfSeat, MAX_PLY, otherSide, boardAfter, isConnected } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import Game from './game.js';
 import { createGameView } from './game-view.js';
@@ -26,6 +26,7 @@ import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'lines-of-action.settings';
 const RESULT_DELAY_MS = 1300;
+const LIMIT_WARN_PLY = 20;   // 手数の上限まで残りこれだけになったら、案内に出す
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -265,6 +266,16 @@ class UI {
         return new Map(this.view.moves.filter(m => m.from === sq).map(m => [m.to, m.capture]));
     }
 
+    // 駒 from を動かすと相手の勝ちになる動き先（取ったことで、相手の駒だけがつながる）。取らない手では相手のつながりは変わらない
+    losingTargets(from, targets) {
+        const side = this.turnSide();
+        return new Set([...targets].filter(([to, capture]) => {
+            if (!capture) return false;
+            const { board } = boardAfter(this.view.board, from, to);
+            return !isConnected(board, side) && isConnected(board, otherSide(side));
+        }).map(([to]) => to));
+    }
+
     onCell(sq) {
         if (!this.myTurn()) return;
         const view = this.view;
@@ -283,6 +294,7 @@ class UI {
             else if (this.targetsOf(sq).size) {
                 this.selected = sq;
                 music.play('select');
+                if (this.losingTargets(sq, this.targetsOf(sq)).size) this.toast('×のマスは、取ると相手の駒がつながって負けます');
             } else {
                 music.play('error');
                 this.toast('その駒は、いまは動かせません');
@@ -345,7 +357,7 @@ class UI {
             ${pic('connect')}
             <p>動かせる駒がない側は負けです。同じ局面が3回出たときは引き分け、240手に達したときも引き分けです。</p>
             <h3>操作</h3>
-            <p>動かせる駒を押すと選ばれ、動かせるマスに点（取れるマスは赤い枠）が出ます。そのマスを押すと動かします。もう一度同じ駒を押すと選びなおせます。直前の手は、動かす前と後のマスが色づきます。同じ色の隣り合う駒は線で結ばれ、名前の帯に「つながり（いちばん大きい塊の駒の数／全部の駒の数）」が出ます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。CPU 戦では、先手（黒）と後手（白）のどちらを持つかを選べます。</p>
+            <p>動かせる駒を押すと選ばれ、動かせるマスに点（取れるマスは赤い枠）が出ます。<b>×</b>が付いたマスは、そこで取ると相手の駒がつながって負けになります。そのマスを押すと動かします。もう一度同じ駒を押すと選びなおせます。直前の手は、動かす前と後のマスが色づきます。同じ色の隣り合う駒は線で結ばれ、名前の帯に「つながり（いちばん大きい塊の駒の数／全部の駒の数）」が出ます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。CPU 戦では、先手（黒）と後手（白）のどちらを持つかを選べます。</p>
             <p>終局のあとは、対局者の欄の両側の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい・ふつう・つよい の3つ。やさしいはほとんど思いつきで動かします。ふつうは、少し先を見て駒を寄せ集めますが、ときどき見落とします。つよいは、数手先まで読んで、相手のつなげる手をふさぎながら進めます。</p>`;
@@ -428,6 +440,10 @@ class UI {
             if (mine) text = this.hotseat(view) ? `${this.nameOf(view.current)}の番です` : 'あなたの番です';
             else text = view.players[view.current].isCPU ? 'CPU が考えています' : `${this.nameOf(view.current)}の番です`;
             if (mine && this.selected >= 0) text += '（動かす先を選びます）';
+            // 終わりが近いときは、下の行で知らせる（repeat のないビューでは出さない）
+            if (view.repeat >= 2) text += '\n同じ局面が2回目（もう1回で引き分け）';
+            const left = MAX_PLY - view.ply;
+            if (left <= LIMIT_WARN_PLY) text += `\nあと${left}手で引き分け`;
         }
         $('#status').textContent = text;
     }
@@ -442,6 +458,7 @@ class UI {
             board: view.board,
             selected: this.selected,
             targets,
+            lose: targets ? this.losingTargets(this.selected, targets) : null,
             movable,
             last: view.lastMove ? { from: view.lastMove.from, to: view.lastMove.to, captured: view.lastMove.captured } : null,
             hint,
@@ -501,8 +518,16 @@ class UI {
             repeat: '同じ局面が3回出た',
             limit: '240手に達した'
         }[v.winReason] ?? '';
+        // つながって終わったとき、取りが関わった場合は理由を分けて出す
+        const last = v.lastMove;
+        let detail = why;
+        if (v.winReason === 'connect' && last?.captured.length) {
+            const loser = 1 - v.winner;
+            if (last.seat !== v.winner) detail = `${this.nameOf(last.seat)}が駒を取ったことで、${this.nameOf(v.winner)}の駒がすべてつながった`;
+            else if (v.largest[loser] === v.pieces[loser]) detail = '両方の駒が同時につながったので、動かした側の勝ち';
+        }
         $('#result-title').textContent = title;
-        $('#result-text').innerHTML = `<span class="score">${side ? pieceSvg(side) : ''}${why}</span>`;
+        $('#result-text').innerHTML = `<span class="score">${side ? pieceSvg(side) : ''}${escapeHtml(detail)}</span>`;
         $('#result').showModal();
     }
 

@@ -22,9 +22,10 @@ const starPoints = (cx, cy, R, r) => Array.from({ length: 10 }, (_, i) => {
 //   selected：選んだ駒のマス。targets：動かせる先（Map：マス → 取る駒の数）。movable：動かせる駒（Set）
 //   last：{ from, to, captured }（直前の手。動かす前と後のマスに色）。hint：{ from, to }（おすすめ）。anim：動かしたばかりの駒
 //   links：隣り合う同じ色の駒をつなぐ線を描くか（既定は描く）
+//   lose：動かすと相手の勝ちになる先（Set。×の印）
 //   put：いま動かした先などの金の輪（図用）。goal：次に動く先などの点線の輪（図用）。danger：危ない駒の赤い輪（図用）
 //   width：画面の幅（px）。scale：1マスあたりの px。どちらもなければ親の大きさに合わせる。className：svg の class
-export function boardSvg({ board = null, links = true, rows = [0, N - 1], cols = [0, N - 1], selected = -1, targets = null, movable = null, last = null, hint = null, anim = -1, put = [], goal = [], danger = [], width = null, scale = 0, className = '', label = '盤' } = {}) {
+export function boardSvg({ board = null, links = true, rows = [0, N - 1], cols = [0, N - 1], selected = -1, targets = null, movable = null, lose = null, last = null, hint = null, anim = -1, put = [], goal = [], danger = [], width = null, scale = 0, className = '', label = '盤' } = {}) {
     const pad = 0.12;
     const [r0, r1] = rows;
     const [c0, c1] = cols;
@@ -54,6 +55,10 @@ export function boardSvg({ board = null, links = true, rows = [0, N - 1], cols =
             }
             if (selected === sq) inner += `<rect class="sel-ring" x="${x + 0.04}" y="${y + 0.04}" width=".92" height=".92" rx=".14"/>`;
             if (target !== null) inner += target ? `<rect class="cap-ring" x="${x + 0.05}" y="${y + 0.05}" width=".9" height=".9" rx=".14"/><circle class="dot cap" cx="${num(cx)}" cy="${num(cy)}" r=".17"/>` : `<circle class="dot" cx="${num(cx)}" cy="${num(cy)}" r=".17"/>`;
+            if (lose?.has(sq)) {
+                const cross = `M${num(cx - 0.26)} ${num(cy - 0.26)}L${num(cx + 0.26)} ${num(cy + 0.26)}M${num(cx + 0.26)} ${num(cy - 0.26)}L${num(cx - 0.26)} ${num(cy + 0.26)}`;
+                inner += `<path class="lose-halo" d="${cross}"/><path class="lose-x" d="${cross}"/>`;
+            }
             if (putSet.has(sq)) inner += `<rect class="put-ring" x="${x + 0.05}" y="${y + 0.05}" width=".9" height=".9" rx=".14"/>`;
             if (goalSet.has(sq)) inner += `<rect class="goal-ring" x="${x + 0.08}" y="${y + 0.08}" width=".84" height=".84" rx=".14"/>`;
             if (dangerSet.has(sq)) inner += `<rect class="danger-ring" x="${x + 0.05}" y="${y + 0.05}" width=".9" height=".9" rx=".14"/>`;
