@@ -1,0 +1,38 @@
+{
+  "name": "briscola",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "Briscola（ブリスコラ）",
+    "aliases": [
+      "ブリスコーラ"
+    ],
+    "genres": [
+      "カードゲーム"
+    ],
+    "players": [
+      2,
+      3,
+      4
+    ],
+    "playingCards": true,
+    "minutes": [
+      3,
+      8
+    ],
+    "weight": 1
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "standards": {
+    "skip": {
+      "undo": "山札と相手の手札が隠れていて、戻して引き直したり、見えた手を見直したりすると有利になる"
+    }
+  }
+}
