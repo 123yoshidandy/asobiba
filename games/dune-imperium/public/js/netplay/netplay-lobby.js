@@ -1,4 +1,4 @@
-// netplay-kit 1.32.0（4a30184b7）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
+// netplay-kit 1.33.0（9374dae6f）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
 /**
  * オンライン対戦の入口とロビーの画面（どのゲームでも同じ見た目と流れ）と、ローカル対戦と同じ形のコントローラー
  * 画面は自分で作る（body の下に重ねて出す）。ゲームの側は、始まった・更新された・抜けた、の知らせを受けて盤面を描くだけ
@@ -40,7 +40,9 @@ const TAKEOVER_SNOOZE_MS = 60 * 1000;
 const LEAVE_TEXTS = {
     cpu: { note: '部屋を出ます。対戦中なら、あなたの席は CPU が引き継ぎます。', takeover: 'CPUに替える' },
     forfeit: { note: '部屋を出ます。対戦中なら、あなたの負けになります。', takeover: '相手を負けにする' },
-    stop: { note: '部屋を出ます。対戦中なら、あなたはそこまでで対戦を抜けます。', takeover: '対戦から外す' }
+    stop: { note: '部屋を出ます。対戦中なら、あなたはそこまでで対戦を抜けます。', takeover: '対戦から外す' },
+    // 自分で出たら負け。切断した席は CPU に替える
+    resign: { note: '部屋を出ます。対戦中なら、あなたの負けになります。', takeover: 'CPUに替える' }
 };
 const leaveTexts = (lobby) => LEAVE_TEXTS[lobby?.leaveEffect] ?? LEAVE_TEXTS.cpu;
 
