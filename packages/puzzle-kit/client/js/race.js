@@ -15,7 +15,7 @@
  */
 
 import { getType } from './puzzles/registry.js';
-import { planSet, buildPuzzle } from './puzzle-set.js';
+import { planSet, buildPuzzle, VARIANTS, normalizeVariant } from './puzzle-set.js';
 import { cpuDurations, cumulative, normalizeLevel } from './cpu-player.js';
 import { HINT_PENALTY_MS } from './session.js';
 
@@ -25,10 +25,11 @@ export const TIME_LIMIT_MS = 30 * 60 * 1000;
 export const WRONG_PENALTY_MS = 30000;
 export const RACE_COUNTS = [3, 5];
 
-export const defaultRaceSettings = () => ({ difficulty: 'normal', count: 3, cpuLevel: 'normal' });
+// 盤の種類（variant）は、種類に variants があるゲームだけが持つ
+export const defaultRaceSettings = () => ({ difficulty: 'normal', count: 3, cpuLevel: 'normal', ...(VARIANTS ? { variant: normalizeVariant(null) } : {}) });
 
 export function createRace({ players, settings, random, now }) {
-    const plan = planSet({ seed: Math.floor(random() * 2 ** 31), difficulty: settings.difficulty, count: settings.count });
+    const plan = planSet({ seed: Math.floor(random() * 2 ** 31), difficulty: settings.difficulty, count: settings.count, variant: settings.variant });
     const puzzles = plan.map(buildPuzzle);
     const startAt = now + COUNTDOWN_MS;
     const game = {
