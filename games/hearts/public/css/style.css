@@ -205,6 +205,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .taken .suit { width: 13px; height: 13px; fill: #ff7c88; }
 .q-mark { display: inline-flex; align-items: center; gap: 1px; padding: 0 4px; border-radius: 5px; background: #f2f4f8; color: var(--black); font-size: 12px; }
 .q-mark .suit { fill: var(--black); width: 11px; height: 11px; }
+.j-mark { display: inline-flex; align-items: center; gap: 1px; padding: 0 4px; border-radius: 5px; background: #f2f4f8; color: var(--red, #c8102e); font-size: 12px; }
+.j-mark .suit { fill: currentColor; width: 11px; height: 11px; }
 
 /* チーム戦：味方の席は緑の枠と印。卓の左上にチームの失点 */
 .seat.partner:not(.active) { border-color: #8fe0a8; }

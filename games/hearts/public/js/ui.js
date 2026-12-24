@@ -39,10 +39,11 @@ function loadSettings(key = SETTINGS_KEY) {
         return {
             level: normalizeLevel(saved.level), team: saved.team === true,
             passCount: PASS_COUNTS.includes(saved.passCount) ? saved.passCount : PASS_COUNT,
-            moon: MOON_RULES.includes(saved.moon) ? saved.moon : 'add'
+            moon: MOON_RULES.includes(saved.moon) ? saved.moon : 'add',
+            jack: saved.jack === true
         };
     } catch {
-        return { level: 'normal', team: false, passCount: PASS_COUNT, moon: 'add' };
+        return { level: 'normal', team: false, passCount: PASS_COUNT, moon: 'add', jack: false };
     }
 }
 
@@ -74,6 +75,7 @@ export default class UI {
                 { key: 'team', label: '対戦の形', options: [{ value: 'solo', label: '個人戦' }, { value: 'team', label: 'チーム戦（向かいが味方）' }] },
                 { key: 'pass', label: '渡す枚数', options: [...PASS_COUNTS].reverse().map(n => ({ value: String(n), label: n ? `${n}枚` : 'なし' })) },
                 { key: 'moon', label: '全部取ったら', options: [{ value: 'add', label: 'ほかの人に+26' }, { value: 'subtract', label: '自分が−26' }] },
+                { key: 'jack', label: 'ダイヤのJ', options: [{ value: 'off', label: 'ふつうの札' }, { value: 'on', label: '取ると−10点' }] },
                 cpuLevelSetting()
             ],
             onStart: (controller) => this.beginGame(controller),
@@ -155,8 +157,8 @@ export default class UI {
     newGame() {
         saveStartSettings(START_KEY, this.settings);
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.map(name => ({ name, isCPU: true }))];
-        const { team, passCount, moon, level } = this.settings;
-        this.startGame({ players, options: { ...(team ? { team } : {}), ...(passCount !== PASS_COUNT ? { passCount } : {}), ...(moon !== 'add' ? { moon } : {}) }, level });
+        const { team, passCount, moon, jack, level } = this.settings;
+        this.startGame({ players, options: { ...(team ? { team } : {}), ...(passCount !== PASS_COUNT ? { passCount } : {}), ...(moon !== 'add' ? { moon } : {}), ...(jack ? { jack } : {}) }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -201,6 +203,13 @@ export default class UI {
             const button = event.target.closest('button[data-moon]');
             if (!button) return;
             this.settings.moon = button.dataset.moon;
+            saveSettings(this.settings);
+            this.renderSetup();
+        });
+        $('#jack').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-jack]');
+            if (!button) return;
+            this.settings.jack = button.dataset.jack === 'on';
             saveSettings(this.settings);
             this.renderSetup();
         });
@@ -286,6 +295,8 @@ export default class UI {
     renderSetup() {
         const choice = (name, value, key, label) => `<button data-${name}="${value}" role="radio" aria-checked="${value === key}" class="${value === key ? 'on' : ''}">${label}</button>`;
         $('#pass-count').innerHTML = [3, 2, 1, 0].map(n => choice('pass', n, this.settings.passCount, n ? `${n}枚` : 'なし')).join('');
+        const jack = this.settings.jack ? 'on' : 'off';
+        $('#jack').innerHTML = choice('jack', 'off', jack, 'なし') + choice('jack', 'on', jack, '−10点');
         $('#moon').innerHTML = choice('moon', 'add', this.settings.moon, '相手+26') + choice('moon', 'subtract', this.settings.moon, '自分−26');
         $('#level').innerHTML = Object.entries(LEVELS).map(([key, label]) =>
             `<button data-level="${key}" role="radio" aria-checked="${key === this.settings.level}" class="${key === this.settings.level ? 'on' : ''}">${label}</button>`).join('');
@@ -600,10 +611,10 @@ export default class UI {
             : `第${d.round}ラウンド<span class="dir">${direction ? `${direction}へ渡す` : '渡さない'}</span>`;
     }
 
-    // 取った失点（ハートの数とクイーン）
+    // 取った失点（ハートの数とクイーン）と、ダイヤのJ
     takenHtml(p) {
         const hearts = p.points - (p.queen ? 13 : 0);
-        return `<span class="taken">${hearts > 0 ? `${suitIcon('H')}<b>${hearts}</b>` : ''}${p.queen ? `<span class="q-mark">${suitIcon('S')}Q</span>` : ''}</span>`;
+        return `<span class="taken">${hearts > 0 ? `${suitIcon('H')}<b>${hearts}</b>` : ''}${p.queen ? `<span class="q-mark">${suitIcon('S')}Q</span>` : ''}${p.jack ? `<span class="j-mark">${suitIcon('D')}J</span>` : ''}</span>`;
     }
 
     // チーム戦の味方の印（自分の味方でなければ空）

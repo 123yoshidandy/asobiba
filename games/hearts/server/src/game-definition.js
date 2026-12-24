@@ -16,11 +16,12 @@ import { levelSettings } from 'netplay-kit/server/level-settings.js';
 const TEAMS = ['solo', 'team'];
 const level = levelSettings(normalizeLevel, {
     base: {
-        defaults: () => ({ team: 'solo', pass: '3', moon: 'add' }),
+        defaults: () => ({ team: 'solo', pass: '3', moon: 'add', jack: 'off' }),
         validate: (patch, current) => ({
             team: TEAMS.includes(patch?.team) ? patch.team : current?.team ?? 'solo',
             pass: PASS_COUNTS.map(String).includes(patch?.pass) ? patch.pass : current?.pass ?? '3',
-            moon: MOON_RULES.includes(patch?.moon) ? patch.moon : current?.moon ?? 'add'
+            moon: MOON_RULES.includes(patch?.moon) ? patch.moon : current?.moon ?? 'add',
+            jack: ['off', 'on'].includes(patch?.jack) ? patch.jack : current?.jack ?? 'off'
         })
     }
 });
@@ -38,7 +39,8 @@ export default level.remember({
         seed: Math.floor(random() * 2 ** 32),
         team: settings?.team === 'team',
         ...(PASS_COUNTS.map(String).includes(settings?.pass) ? { passCount: Number(settings.pass) } : {}),
-        ...(settings?.moon === 'subtract' ? { moon: 'subtract' } : {})
+        ...(settings?.moon === 'subtract' ? { moon: 'subtract' } : {}),
+        ...(settings?.jack === 'on' ? { jack: true } : {})
     }),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する

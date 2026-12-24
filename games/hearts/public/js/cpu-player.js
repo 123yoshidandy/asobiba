@@ -8,12 +8,13 @@
  *   - ついていけるとき：今の勝ち札より下の一番高い札で逃げる。逃げられないときは、最後なら一番高い札、途中なら一番低い札
  *   - ついていけないとき：クイーン → スペードの A・K → 高いハート → 高い札、の順に捨てる
  * - チーム戦では、味方が取っているトリックに失点の札を入れない
+ * - ダイヤのJが−10点の決まりでは、Jを手放さず、取れるときに出し、場に出たら取りにいく
  * - easy（やさしい）は、ほとんどでたらめに選び、15% だけふつうの決め方で選ぶ（渡す札も出す札も）
  * - normal（ふつう）は、上の決め方に、ときどきの誤りを混ぜる（強すぎないように）
  * - strong（つよい）は、誤りがない（ヒントにも使う）
  */
 
-import { QUEEN, suitOf, rankOf, isPoint, partnerOf, trickWinner } from './game.js';
+import { QUEEN, JACK, JACK_BONUS, suitOf, rankOf, isPoint, pointsOf, partnerOf, trickWinner } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
@@ -47,7 +48,7 @@ function cpuRandom(game, seat) {
 export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
     const view = createGameView(game, seat, { since: game.logTotal, events: false });
     const random = cpuRandom(game, seat);
-    if (view.phase === 'pass') return { type: 'pass', cards: decidePass(view.hand, random, profile, view.passCount ?? 3) };
+    if (view.phase === 'pass') return { type: 'pass', cards: decidePass(view.hand, random, profile, view.passCount ?? 3, view.jack) };
     return { type: 'play', card: decidePlay(view, random, profile) };
 }
 
@@ -68,9 +69,11 @@ export function runCpuStep(game, seat, profile) {
 // ---- 渡す ----
 
 // 渡したい度合い（大きいほど渡したい）
-export function passDanger(hand, card, careful = true) {
+export function passDanger(hand, card, careful = true, jack = false) {
     const suit = suitOf(card);
     const rank = rankOf(card);
+    // ダイヤのJが−10点なら、Jと、Jを取れる高いダイヤは手元に残す
+    if (jack && suit === 'D' && rank >= 11) return rank === 11 ? -10 : -3;
     const lowSpades = hand.filter(c => suitOf(c) === 'S' && rankOf(c) < 12).length;
     if (card === QUEEN) return careful && lowSpades >= 3 ? 1 : 30;
     if (suit === 'S' && rank > 12) return careful && lowSpades >= 3 ? 2 : 20;
@@ -80,10 +83,10 @@ export function passDanger(hand, card, careful = true) {
     return Math.max(0, rank - 7) + (careful && length <= 3 && rank >= 8 ? 3 : 0);
 }
 
-export function decidePass(hand, random, profile = PROFILES.normal, count = 3) {
+export function decidePass(hand, random, profile = PROFILES.normal, count = 3, jack = false) {
     profile = resolve(profile, random);
     if (profile.random) return [...hand].sort(() => random() - 0.5).slice(0, count);
-    return hand.map(card => ({ card, value: passDanger(hand, card, profile.careful) + (random() * 2 - 1) * profile.passNoise }))
+    return hand.map(card => ({ card, value: passDanger(hand, card, profile.careful, jack) + (random() * 2 - 1) * profile.passNoise }))
         .sort((a, b) => b.value - a.value).slice(0, count).map(x => x.card);
 }
 
@@ -92,11 +95,39 @@ export function decidePass(hand, random, profile = PROFILES.normal, count = 3) {
 const lowest = (cards) => cards.reduce((a, b) => (rankOf(b) < rankOf(a) ? b : a));
 const highest = (cards) => cards.reduce((a, b) => (rankOf(b) > rankOf(a) ? b : a));
 
+// ダイヤのJを取る・味方に渡すための札（なければ null）
+function jackPlay(view, legal) {
+    const { trick } = view;
+    if (trick.length === 0) return null;
+    const suit = suitOf(trick[0].card);
+    const winner = trickWinner(trick);
+    const top = rankOf(trick.find(t => t.seat === winner).card);
+    const mateWins = view.team && winner === partnerOf(view.you);
+    const last = trick.length === 3;
+    if (legal.includes(JACK)) {
+        const higherLeft = ['QD', 'KD', 'AD'].some(c => !view.played.includes(c) && !view.hand.includes(c));
+        if (suit === 'D' && top < rankOf(JACK) && (last || !higherLeft)) return JACK;
+        if (mateWins && last) return JACK;
+    }
+    if (mateWins || !trick.some(t => t.card === JACK)) return null;
+    const points = trick.reduce((s, t) => s + pointsOf(t.card), 0);
+    const over = legal.filter(c => suitOf(c) === suit && rankOf(c) > top && points + pointsOf(c) < JACK_BONUS);
+    if (over.length === 0) return null;
+    return last ? lowest(over) : highest(over);
+}
+
 export function decidePlay(view, random, profile = PROFILES.normal) {
-    const legal = view.legal;
+    let legal = view.legal;
     if (legal.length === 1) return legal[0];
     profile = resolve(profile, random);
     if (profile.random || random() < profile.blunder) return legal[Math.floor(random() * legal.length)];
+    if (view.jack) {
+        const card = jackPlay(view, legal);
+        if (card) return card;
+        // それ以外では、Jは手放さない
+        if (legal.includes(JACK)) legal = legal.filter(c => c !== JACK);
+        if (legal.length === 1) return legal[0];
+    }
     const queenOut = !view.played.includes(QUEEN) && !view.hand.includes(QUEEN);
     const trick = view.trick;
 
