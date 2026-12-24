@@ -8,7 +8,7 @@
  */
 
 import {
-    PLAYERS, GAME_TYPES, GAME_NAMES, BASE, BID_VALUES, ROUND_CHOICES, normalizeRounds, minGameValue, isSuitGame, sumPoints
+    PLAYERS, GAME_TYPES, GAME_NAMES, BASE, BID_VALUES, ROUND_CHOICES, normalizeRounds, minGameValue, handValueRange, isSuitGame, sumPoints
 } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
@@ -48,6 +48,12 @@ function loadSettings() {
 
 function saveSettings(settings) {
     saveJson(SETTINGS_KEY, settings);
+}
+
+// 負けの点の式。過大ビッドは、ビッド以上で最小の基本の点の倍数を2倍して引く
+export function lossText({ game, bid, result }) {
+    const lost = -result.delta / 2;
+    return `負け：${lost} × 2 ＝ ${signed(result.delta)}${result.overbid ? `（${lost} は、ビッド ${bid} 以上の ${BASE[game]} の倍数）` : ''}`;
 }
 
 export default class UI {
@@ -332,16 +338,20 @@ export default class UI {
         const v = this.view;
         this.gameMode = mode;
         const hand = mode === 'hand';
-        // ミット／オーネを数える札：拾ったあとの12枚（ハンドは、手札10枚だけ。スカートの中身は分からない）
+        // ミット／オーネを数える札：拾ったあとの12枚（ハンドは手札10枚で、伏せた2枚しだいで値が変わる）
         const cards = v.hand;
         $('#game-title').textContent = hand ? 'ハンドで遊ぶゲームを選ぶ' : 'ゲームを選ぶ';
-        $('#game-sub').textContent = `ビッド ${v.bidValue}。値は、今の手札から分かる最低の値です（シュナイダーなどで増えます）`;
+        $('#game-sub').textContent = hand
+            ? `ビッド ${v.bidValue}。値は、伏せた2枚がどれでも下回らない最低の値です（2枚やシュナイダーなどで増えます）`
+            : `ビッド ${v.bidValue}。値は、今の手札から分かる最低の値です（シュナイダーなどで増えます）`;
         $('#game-options').innerHTML = GAME_TYPES.map(game => {
-            const value = minGameValue(game, cards, hand);
+            const range = hand ? handValueRange(game, cards) : null;
+            const value = range ? range.min : minGameValue(game, cards, false);
             const short = value < v.bidValue;
+            const shortNote = range && range.max >= v.bidValue ? '足りないかも' : 'ビッドに足りない';
             return `<button class="game-opt ${short ? 'short' : ''}" data-game="${game}">
                 <span class="go-name">${gameHtml(game)}</span><b class="go-value">${value}</b>
-                <span class="go-note">${short ? 'ビッドに足りない' : `基本 ${BASE[game]}`}</span></button>`;
+                <span class="go-note">${short ? shortNote : `基本 ${BASE[game]}`}</span></button>`;
         }).join('');
         $('#game-dialog').showModal();
         const recommended = this.hint?.command.game;
@@ -388,7 +398,8 @@ export default class UI {
         const v = this.view;
         const lead = v.trick[0]?.card;
         if (!lead) return 'その札は出せません';
-        const isTrumpLead = (v.gameType !== 'N') && (lead[0] === 'J' || (v.gameType !== 'G' && lead[1] === v.gameType));
+        if (v.gameType === 'N') return '出されたスートを出します'; // ヌルに切り札はなく、ジャックもそのスートの札
+        const isTrumpLead = lead[0] === 'J' || (v.gameType !== 'G' && lead[1] === v.gameType);
         return isTrumpLead ? '切り札を出します（ジャックも切り札です）' : '出されたスートを出します（ジャックは切り札なので、スートには数えません）';
     }
 
@@ -651,13 +662,13 @@ export default class UI {
             const b = d.bid;
             html = b?.expect === 'decide' ? '全員がパス：先手が18でやるか決めます' : `ビッド中${b?.standing ? `（いま ${b.standing}）` : ''}`;
         } else if (d.phase === 'skat') {
-            html = `${escapeHtml(this.nameOf(d.declarer))}が宣言者（${d.bidValue}）。スカートをどうするか選びます`;
+            html = `${escapeHtml(this.nameOf(d.declarer))}が宣言者（${d.bidValue}）。拾うか選びます`;
         } else if (d.phase === 'discard') {
-            html = `${escapeHtml(this.nameOf(d.declarer))}がスカートを拾いました。2枚を捨てて、ゲームを決めます`;
+            html = `${escapeHtml(this.nameOf(d.declarer))}：2枚を捨ててゲームを決めます`;
         } else if (d.phase === 'play' || d.gameType) {
             const decl = d.players[d.declarer];
             if (d.gameType === 'N') {
-                html = `ヌル${d.isHand ? '（ハンド）' : ''} ・ 宣言者 ${escapeHtml(this.nameOf(d.declarer))}：1回も取らなければ勝ち（取った ${decl.wins}回）`;
+                html = `ヌル${d.isHand ? '（ハンド）' : ''}・${escapeHtml(this.nameOf(d.declarer))}：取ったら負け`;
             } else {
                 const def = d.players.filter(p => p.id !== d.declarer).reduce((s, p) => s + p.points, 0);
                 html = `${gameHtml(d.gameType)}${d.isHand ? '（ハンド）' : ''} ・ 宣言者 <b>${decl.points}</b>点 ・ 守り <b>${def}</b>点`;
@@ -805,6 +816,7 @@ export default class UI {
                 <p class="rr-verdict ${r.won ? 'won' : 'lost'}">${verdict}</p>
                 <p>${detail}</p>
                 <p>値：${calc}${r.overbid ? `<br><span class="warn">値 ${r.value} がビッド ${event.bid} に届きません</span>` : ''}</p>
+                ${r.won ? '' : `<p>${lossText(event)}</p>`}
                 <div class="rr-skat"><span>${event.isHand ? 'スカート（ハンド）' : '捨てた札'}</span>${event.skat.map(c => cardHtml(c, { cls: 'tiny' })).join('')}<span class="muted">${sumPoints(event.skat)}点</span></div>`;
         }
         $('#round-body').innerHTML = body;

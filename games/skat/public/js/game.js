@@ -130,6 +130,19 @@ export function gameValueOf(game, flags) {
 // プレイの前に分かる最低の値（ジャックとハンドだけ。シュナイダー・シュヴァルツは含めない）。cards：宣言者の12枚（ハンドは手札10枚＋スカート）
 export const minGameValue = (game, cards, hand = false) => gameValueOf(game, { spitzenCount: spitzen(cards).count, hand });
 
+// ハンドのゲームの値の幅。伏せた2枚に入りうる組をすべて調べる（hand10：手札の10枚。シュナイダー・シュヴァルツは含めない）
+export function handValueRange(game, hand10) {
+    const unseen = DECK.filter(c => !hand10.includes(c));
+    let min = Infinity;
+    let max = 0;
+    unseen.forEach((first, i) => unseen.slice(i + 1).forEach((second) => {
+        const value = minGameValue(game, [...hand10, first, second], true);
+        min = Math.min(min, value);
+        max = Math.max(max, value);
+    }));
+    return { min, max };
+}
+
 // ビッドの値の並びで、standing より大きい最小の値（なければ null）
 export const nextBid = (standing) => BID_VALUES.find(v => v > standing) ?? null;
 
