@@ -389,6 +389,7 @@ export default class UI {
 
     async startFreeGame() {
         save('start', this.settings);
+        this.cancelResult?.(); // 上がった直後に始めても、前の結果の窓を出さない
         this.closeDialogs();
         this.persist();
         this.stopTimer();
@@ -404,6 +405,7 @@ export default class UI {
 
     async startRound() {
         save('start', this.settings);
+        this.cancelResult?.(); // 上がった直後に始めても、前の結果の窓を出さない
         this.closeDialogs();
         this.persist();
         this.stopTimer();
