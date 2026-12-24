@@ -5,14 +5,16 @@
  */
 
 import { miniAttacks, CELLS } from './mini.js';
+import { toriAttacks, insideTori, lastRank, swallowsInFile, SWALLOW } from './tori.js';
 import { sideMarks } from './notation.js';
 import { FOUL_LIMIT } from './game.js';
 import { effectiveType, moveFrom, moveTo, isDrop, dropType, isPromote, sideOf, typeOf, rowOf, colOf, deadEnd, STEPS, RAYS, FU, FIVE, FIVE_INSIDE, SIZE, KYOTO_BASE } from './rules.js';
 
 // board[sq] の駒の利き（升の一覧）。味方のいる升も、守っているので入る
 // annan：安南将棋（真後ろの味方の動き）
-export function attacksFrom(board, sq, annan = false) {
+export function attacksFrom(board, sq, annan = false, variant) {
     if (board.length === CELLS) return miniAttacks(board, sq);
+    if (variant === 'tori') return toriAttacks(board, sq);
     const p = board[sq];
     if (!p) return [];
     const type = annan ? effectiveType(board, sq) : typeOf(p);
@@ -36,6 +38,7 @@ export function blockedReason(view, selected, to = null) {
             && view.board.some((p, sq) => p && sideOf(p) === view.current && typeOf(p) === FU && colOf(sq) === colOf(to));
         return file ? '二歩：同じ筋に歩があります' : null;
     }
+    if (view.variant === 'tori') return toriReason(view, selected, to);
     const side = view.current;
     const kyoto = view.variant === 'kyoto';
     const size = view.variant === 'five' || kyoto ? FIVE : SIZE;
@@ -59,6 +62,23 @@ export function blockedReason(view, selected, to = null) {
     const reach = attacksFrom(view.board, selected.from, view.annan).filter(open);
     if (to === null ? !reach.length : !reach.includes(to)) return null;
     return view.check ? guard : '動かすと玉が取られます';
+}
+
+// 禽将棋の指せない理由
+function toriReason(view, selected, to) {
+    const side = view.current;
+    const moves = view.moves.filter(m => (selected.drop ? m.drop === selected.drop : m.from === selected.from));
+    if (to === null ? moves.length > 0 : moves.some(m => m.to === to)) return null;
+    const guard = view.check ? '王手を防いでください' : null;
+    if (selected.drop) {
+        if (to === null || view.board[to]) return guard;
+        if (selected.drop === SWALLOW && lastRank(side, to)) return '燕は一番奥の段には打てません';
+        if (selected.drop === SWALLOW && swallowsInFile(view.board, side, to) >= 2) return '同じ筋の燕は2枚までです';
+        return guard ?? (selected.drop === SWALLOW ? '打った燕で詰ませることはできません' : '同じ局面が3回目なので、違う手を指してください');
+    }
+    const reach = attacksFrom(view.board, selected.from, false, 'tori').filter(sq => insideTori(sq) && (!view.board[sq] || sideOf(view.board[sq]) !== side));
+    if (to === null ? !reach.length : !reach.includes(to)) return null;
+    return guard ?? '鵬が取られる手と、同じ局面を繰り返す手は指せません';
 }
 
 // 手を画面で使う形にする。drop は打つ駒の種類（動かす手は null）
@@ -144,7 +164,7 @@ export function createGameView(game, seat, { since = 0, reveal = false } = {}) {
         fouls: [...game.fouls], // 反則の回数（両方に知らせる）
         fouled: [],
         foulLimit: FOUL_LIMIT,
-        variant: game.variant,  // 'mini' は 3×4、'five' と 'kyoto'（京都将棋）は 5×5 の盤
+        variant: game.variant,  // 'mini' は 3×4、'five' と 'kyoto'（京都将棋）は 5×5 の盤、'tori'（禽将棋）は 7×7
         noHand: game.noHand,    // 持ち駒なし
         goal: game.goal,        // 'check' は王手で勝ち
         ...(game.annan ? { annan: true } : {}),   // 安南将棋

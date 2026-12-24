@@ -5,7 +5,7 @@
  * - 王手のときは、玉を動かす手を先に試す
  * - この手番で反則になった手から分かること（打てない升は空いていない・遠くへの手は途中が塞がっている）は使う
  * - 遠くまで進む手と打つ手は、反則になりやすいので控える（反則が増えるほど強く控える）
- * やさしいはほとんど無作為、ふつうは迷いが大きく、つよいは点の高い手を選ぶ
+ * やさしいはほとんど無作為、ふつうは迷いが大きく、つよいは点の高い手を選ぶ。ふつうとつよいは、この手番の反則から学ぶ
  */
 
 import { OU, FU, SIZE, typeOf, rowOf, colOf } from './rules.js';
@@ -14,7 +14,7 @@ import { createRandom } from './random.js';
 // noise：迷いの大きさ。caution：反則になりやすい手を避ける強さ。learn：この手番の反則から学ぶか
 const STYLES = {
     easy: { noise: 2000, caution: 1, learn: false },
-    normal: { noise: 200, caution: 0.5, learn: false },
+    normal: { noise: 200, caution: 1, learn: true },
     strong: { noise: 25, caution: 2, learn: true }
 };
 

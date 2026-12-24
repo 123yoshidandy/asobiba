@@ -11,7 +11,8 @@
 
 import { SIZE, FIVE, SENTE, GOTE, HAND_TYPES, PROMOTE, HANDICAPS, sideOf, typeOf, randomSetup, effectiveType, KYOTO_FLIP, KYOTO_BASE, OU } from './rules.js';
 import { createSeed } from './random.js';
-import { KAN, PIECE_NAME, PIECE_CHAR, squareName, sideNames, sideMarks } from './notation.js';
+import { KAN, PIECE_NAME, PIECE_CHAR, pieceName, squareName, sideNames, sideMarks } from './notation.js';
+import { TORI } from './tori.js';
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_MOVE_MS, peekSavedGame } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
@@ -19,6 +20,9 @@ import { recordResult, currentUser } from './netplay/user-stats.js';
 import Game, { PLAYERS, CLOCK_PRESETS } from './game.js';
 import { createGameView, attacksFrom, blockedReason } from './game-view.js';
 import { createReview, replayViews, reviewButtonHtml, reviewStepOf, reviewLabel } from './review-kit.js';
+import { createTurningPoints, framesOf } from './turning-points.js';
+import { createTurningFeed } from './turning-feed.js';
+import { judgeAt, turningInfo, describe, THRESHOLD } from './turning-judge.js';
 import { paintClocks } from './clock-ui.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, pieceHtml } from './art.js';
@@ -43,7 +47,8 @@ const KINDS = {
     kyoto: { label: '京都', game: { variant: 'kyoto' }, small: true, desc: '王のほかは、指すたびに裏返る。持ち駒はどちらの面でも打てる' },
     nohand: { label: '持ち駒なし', game: { noHand: true }, desc: '取った駒は使えない。玉だけ・100手進展なしは引き分け' },
     fog: { label: '衝立', game: { fog: true }, desc: '相手の駒は見えない。反則9回で負け' },
-    annan: { label: '安南', game: { annan: true }, fixed: true, desc: '真後ろに味方がいる駒は、その駒の動きになる' }
+    annan: { label: '安南', game: { annan: true }, fixed: true, desc: '真後ろに味方がいる駒は、その駒の動きになる' },
+    tori: { label: '禽', game: { variant: 'tori' }, fixed: true, desc: '7×7の禽将棋。鳥の駒を使う。燕と鷹は奥の2段で必ず成る' }
 };
 // 駒落ちと初期配置のランダムがない遊び方（小さい盤か、最初の配置が決まっている）
 const isFixed = (kind) => !!(KINDS[kind].small || KINDS[kind].fixed);
@@ -59,6 +64,50 @@ const LAYOUT_OPTIONS = [{ value: 'standard', label: '通常の配置' }, { value
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
+
+// 分かれ目の点数付けを Web Worker で行う（CPU と同じファイル。使えなければ、その場で計算する）
+function createWorkerJudge() {
+    let worker = null;
+    let seq = 0;
+    const pending = new Map();
+    const local = (job) => {
+        try {
+            job.resolve(judgeAt(job.turning));
+        } catch (error) {
+            job.reject(error);
+        }
+    };
+    const start = () => {
+        try {
+            worker = new Worker(new URL('./cpu-worker.js', import.meta.url), { type: 'module' });
+        } catch {
+            return;
+        }
+        worker.addEventListener('message', (event) => {
+            const { id, result, error } = event.data ?? {};
+            const job = pending.get(id);
+            if (!job) return;
+            pending.delete(id);
+            if (error) local(job);
+            else job.resolve(result);
+        });
+        worker.addEventListener('error', (event) => {
+            event.preventDefault?.();
+            worker = null;
+            const jobs = [...pending.values()];
+            pending.clear();
+            jobs.forEach(local);
+        });
+    };
+    return (turning) => new Promise((resolve, reject) => {
+        const job = { turning, resolve, reject };
+        if (seq === 0) start();
+        const id = ++seq;
+        if (!worker) return void setTimeout(() => local(job), 30);
+        pending.set(id, job);
+        worker.postMessage({ id, turning });
+    });
+}
 
 function loadSettings(key = SETTINGS_KEY) {
     const defaults = { mode: 'cpu', level: 'normal', side: 0, clock: 'none', handicap: 'none', giver: 'cpu', layout: 'standard', kind: 'standard' };
@@ -90,6 +139,22 @@ export default class UI {
         this.view = null;
         this.selected = null;   // { from: 升 } か { drop: 駒の種類 }
         this.review = createReview({ fields: ['board', 'hands', 'lastMove', 'check', 'kings', 'current', 'ply'] });
+        // 分かれ目（終局のあとの見返し）
+        const judgeInWorker = createWorkerJudge();
+        this.feed = createTurningFeed((ply) => {
+            const i = this.turnFrames.findIndex(frame => frame.ply === ply);
+            return judgeInWorker(turningInfo(this.turnFrames[i], this.turnFrames[i + 1]));
+        });
+        this.turning = createTurningPoints({
+            root: () => $('#screen-game'),
+            judge: this.feed.judge,
+            schedule: this.feed.schedule,
+            cancel: this.feed.cancel,
+            threshold: THRESHOLD,
+            describe: (mark, position) => describe(mark, position, side => this.sideText(side)),
+            jump: (index) => this.jumpReview(index),
+            onDone: () => this.render()
+        });
         this.kifuPly = null;    // 棋譜で印を付ける手（見返していなければ null）
         this.pending = null;    // 成るかどうかを聞いている手 { from, to }
         this.placed = null;     // 置いたばかりの升（動きを付ける）
@@ -108,7 +173,7 @@ export default class UI {
             minPlayers: PLAYERS,
             maxPlayers: PLAYERS,
             settings: [
-                { key: 'kind', label: '遊び方（3×4・5×5・京都・安南は駒落ち・配置なし）', options: KIND_OPTIONS },
+                { key: 'kind', label: '遊び方（3×4・5×5・京都・安南・禽は駒落ち・配置なし）', options: KIND_OPTIONS },
                 { key: 'clock', label: '持ち時間', options: CLOCK_OPTIONS },
                 { key: 'handicap', label: '駒落ち', options: HANDICAP_IDS.map(value => ({ value, label: handicapLabel(value) })) },
                 { key: 'giver', label: '駒を落とす側', options: [{ value: 'host', label: 'ホスト' }, { value: 'guest', label: '相手' }] },
@@ -177,6 +242,7 @@ export default class UI {
         this.peek = null;
         this.view = null;
         this.review.reset();
+        this.resetTurning();
         this.revealed = null;       // 衝立将棋の終局のあとに作り直した、隠れていた棋譜
         this.handoffSeat = null;    // 衝立将棋の2人対戦で、盤を見せている側
         this.selected = null;
@@ -233,6 +299,7 @@ export default class UI {
         this.controller?.stop();
         this.controller = null;
         this.review.reset();
+        this.resetTurning();
         clearInterval(this.clockTimer);
         this.clockTimer = null;
         this.resultTimer?.();
@@ -493,13 +560,43 @@ export default class UI {
     stepReview(delta) {
         const controller = this.controller;
         if (!controller || !this.view?.over) return;
-        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null)));
+        this.review.step(delta, this.reviewFill());
         // 見返し始めたら、結果の窓はあとから出さない
         this.resultTimer?.();
         this.resultTimer = null;
         this.resultShown = true;
         this.hintCommand = null;
         this.render();
+    }
+
+    // 「続きから」の対局の、はじめの方の局面を作り直す（端末の中の対局だけ）
+    reviewFill() {
+        const controller = this.controller;
+        return controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null));
+    }
+
+    // 見返している間だけ、分かれ目の欄を出して調べる（衝立将棋も、終局のあとだけ）
+    updateTurning(view, review) {
+        if (!view.over) return this.resetTurning();
+        if (!review?.reviewing) return this.turning.hide();
+        this.turnFrames ??= framesOf(this.review, view, this.reviewFill());
+        const at = Math.max(0, this.turnFrames.findIndex(frame => frame.ply === review.ply));
+        return this.turning.show({ load: () => this.feed.use(this.turnFrames), at });
+    }
+
+    resetTurning() {
+        this.turnFrames = null;
+        this.turning.reset();
+        this.feed.reset();
+    }
+
+    // 分かれ目の局面（index 番目）へ移る
+    jumpReview(index) {
+        if (!this.turnFrames?.[index] || !this.view?.over) return;
+        const fill = this.reviewFill();
+        this.review.step(-1e9, fill);
+        for (let i = 0; i < index; i++) this.review.step(1);
+        this.stepReview(0);
     }
 
     // 衝立将棋の終局：隠れていた手順を記録から作り直して、見返しと棋譜に使う
@@ -560,6 +657,7 @@ export default class UI {
             <h3 data-tab="遊び方">5×5の将棋</h3>
             <p>5×5 の盤に、玉・金・銀・角・飛と歩が1枚ずつ。<strong>敵陣は一番奥の1段</strong>で、歩はそこで必ず成ります。持ち駒・二歩・打ち歩詰め・千日手の決まりは本将棋と同じです。駒落ちとランダム配置はありません。</p>
             <p><strong>京都将棋</strong>も 5×5 です。玉のほかの駒は、<strong>指すたびに裏返ります</strong>（歩⇔飛、香⇔と、桂⇔金、銀⇔角）。升の隅の小さな字が、指すと出る裏の駒です。最初は、左から と・銀・玉・金・歩。持ち駒は、<strong>どちらの面でも</strong>打てます。成り・二歩・打ち歩詰め・行き所のない駒の決まりはありません（打ち歩で詰ませても、動けない所へ打ってもかまいません）。千日手と王手放置は本将棋と同じです。</p>
+            <p><strong>禽将棋（とりしょうぎ）</strong>は 7×7 で、鳥の駒を使います。王にあたる<strong>鵬</strong>を詰ませば勝ちです。<strong>鵬</strong>は8方向に1升。<strong>鷹</strong>は真後ろ以外に1升、<strong>鶴</strong>は真横以外に1升。<strong>雉</strong>は2升先へ跳ぶか、斜め後ろに1升。<strong>左の鶉</strong>は前と右後ろに走り、左後ろに1升（<strong>右の鶉</strong>は左右が逆）。<strong>燕</strong>は前に1升。燕と鷹は、奥の2段に入ると必ず成ります。<strong>鳫</strong>（成った燕）は斜め前か真後ろの2升先へ跳びます。<strong>鵰</strong>（成った鷹）は斜め前と真後ろに走り、斜め後ろに2升まで、前と横に1升動けます。取った駒は打てます。燕は一番奥の段と、自分の燕が2枚ある筋には打てず、打った燕で詰ませるのは禁じ手です。同じ局面が3回目になったら、手番の側は（王手されていなければ）前と違う手を指します。それでも5回になれば引き分けです。</p>
             <h3 data-tab="遊び方">持ち駒なし</h3>
             <p>取った駒は盤から消え、打てません。詰みにくいので、千日手のほかに、<strong>盤に玉だけ</strong>になったときと、<strong>100手の間、駒を取らず、歩も進まず、成る手もない</strong>ときは引き分けです。駒落ち・ランダム配置と一緒に遊べます。</p>
             <h3 data-tab="遊び方">3×4の将棋</h3>
@@ -597,7 +695,7 @@ export default class UI {
             <p>最初の手の正解は1つだけです。玉方は、詰むまでがいちばん長くなる手で応じます。取られてそのまま詰むだけの合駒（無駄合い）は打ちません。王手でない手や詰まなくなる手を指したら「1手戻す」でやり直せます。「ヒント」は次に動かす駒を示し、もう一度押すと行き先まで示します。「答え」は詰みまで指して見せます（答えを見た回は、解けた印が付きません）。</p>
             <h3 data-tab="操作">操作</h3>
             <p>自分の駒を押すと、動ける升に点が付きます。点の升を押すと指します。持ち駒は、押してから打つ升を押します。相手の駒を押すと（相手の番はどの駒でも）、その駒の利きが紫で出ます。指せない升を押すと、理由を出します。成れるときは「成る／成らない」を選びます。上のボタンで、棋譜を見る・待った（CPU 戦ではあなたの手と CPU の手をまとめて戻す）・投了ができます。</p>
-            <p>終局のあとは、下の持ち駒の帯の両端の ‹ › で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
+            <p>終局のあとは、下の持ち駒の帯の両端の ‹ › で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。見返している間は、評価が大きく動いた手（分かれ目）を ◆ で示し、その局面では一番の手を盤に出します。衝立将棋でも、終局のあとに調べます。</p>
             <h3 data-tab="設定">持ち時間</h3>
             <p>タイトル画面（オンラインはロビー）で選べます。<strong>切れ負け</strong>（3分・5分・10分）は、持ち時間を使い切ると負けです。<strong>3分+10秒</strong>・<strong>10分+30秒</strong>は、持ち時間を使い切ったあと、1手10秒・30秒の<strong>秒読み</strong>になります。秒読みの間に指せば、次の手もまた10秒・30秒から数えます。秒読みを超えると負けです。</p>
             <p>時計は手番の側の分が減ります。残り10秒で時計が赤くなり、音で知らせます。秒読みに入ると、時計に「秒読み」と出ます。CPU 戦では、アプリを閉じている間は時計が止まります（オンラインでは止まりません）。</p>
@@ -646,6 +744,7 @@ export default class UI {
         this.renderHands(shown, review);
         this.renderBoard(shown);
         this.renderKifu(view, review);
+        this.updateTurning(view, review);
         $('#undo').disabled = !view.canUndo;
         $('#resign').disabled = view.over;
         $('#resign').hidden = view.over; // 終局のあとは、帯の場所を「結果」に譲る
@@ -711,7 +810,7 @@ export default class UI {
             const chips = HAND_TYPES.filter(t => view.hands[side][t]).map(t => {
                 const n = view.hands[side][t];
                 const sel = mine && this.selected?.drop === t ? ' sel' : '';
-                return `<button class="chip${sel}" data-drop="${t}" ${mine ? '' : 'disabled'} aria-label="${PIECE_NAME[t]}${n > 1 ? ` ${n}枚` : ''}">${pieceHtml(side, t, { flipped: side !== bottom })}${n > 1 ? `<span class="n">${n}</span>` : ''}</button>`;
+                return `<button class="chip${sel}" data-drop="${t}" ${mine ? '' : 'disabled'} aria-label="${pieceName(t, view.variant)}${n > 1 ? ` ${n}枚` : ''}">${pieceHtml(side, t, { flipped: side !== bottom, variant: view.variant })}${n > 1 ? `<span class="n">${n}</span>` : ''}</button>`;
             }).join('');
             const nav = review && side === bottom;   // 終局のあとは、下の帯の両端を ‹ › にする
             const who = nav ? reviewButtonHtml(-1, review) : `<span class="who${active ? ' active' : ''}">${this.sideLabel(side)}</span>`;
@@ -738,15 +837,19 @@ export default class UI {
     renderBoard(view) {
         this.shown = view;
         const peek = this.peek?.key === view.board.join() ? this.peek.sq : null;
-        const threats = new Set(peek === null ? [] : attacksFrom(view.board, peek, view.annan));
+        const threats = new Set(peek === null ? [] : attacksFrom(view.board, peek, view.annan, view.variant));
         const flip = this.bottomSide() === GOTE;
         const mini = view.board.length === MINI_CELLS;
         const five = view.variant === 'five' || view.variant === 'kyoto';
         const kyoto = view.variant === 'kyoto';
-        const cols = mini ? MINI_COLS : five ? FIVE : SIZE;
+        const tori = view.variant === 'tori';
+        const small = five || tori ? (tori ? TORI : FIVE) : null;   // 9×9 の右上を使う盤の1辺
+        const cols = mini ? MINI_COLS : small ?? SIZE;
         const rows = mini ? view.board.length / cols : cols;
         const targets = new Map();
         const hinted = this.hintTarget();
+        // 分かれ目の手の前の局面では、一番の手を盤に示す
+        const turn = this.view?.over ? this.turning.markAt(view.ply) : null;
         this.movesFor(this.myTurn() ? this.selected : null).forEach(m => targets.set(m.to, m));
         const last = view.lastMove;
         const checkSq = view.check ? view.kings[view.current] : -1;
@@ -756,8 +859,8 @@ export default class UI {
         parts.push('<span class="coord corner"></span>');
         for (let r = 0; r < rows; r++) {
             for (let c = 0; c < cols; c++) {
-                // 5×5 は 9×9 の右上を使う
-                const sq = five ? (flip ? (FIVE - 1 - r) * SIZE + SIZE - 1 - c : r * SIZE + SIZE - FIVE + c)
+                // 5×5 と禽将棋の 7×7 は 9×9 の右上を使う
+                const sq = small ? (flip ? (small - 1 - r) * SIZE + SIZE - 1 - c : r * SIZE + SIZE - small + c)
                     : flip ? view.board.length - 1 - (r * cols + c) : r * cols + c;
                 const p = view.board[sq];
                 const cls = ['cell'];
@@ -768,10 +871,10 @@ export default class UI {
                 if (view.lost?.sq === sq) cls.push('lost');
                 const target = targets.get(sq);
                 if (target) cls.push(p ? 'target capture' : 'target');
-                if (hinted === sq) cls.push('recommended');
+                if (hinted === sq || (turn && (turn.from === sq || turn.to === sq))) cls.push('recommended');
                 if (threats.has(sq)) cls.push('threat');
                 if (sq === peek) cls.push('peek');
-                const piece = p ? pieceHtml(sideOf(p), typeOf(p), { flipped: sideOf(p) !== this.bottomSide(), cls: this.placed === sq ? 'placed' : '' }) : '';
+                const piece = p ? pieceHtml(sideOf(p), typeOf(p), { flipped: sideOf(p) !== this.bottomSide(), cls: this.placed === sq ? 'placed' : '', variant: view.variant }) : '';
                 // 安南将棋：今の動きが駒の字と違うときは、隅に動きの駒の字を出す
                 const as = this.borrowed(view.board, sq);
                 // 京都将棋は、指すと出る裏の字を隅に出す
@@ -783,11 +886,13 @@ export default class UI {
             parts.push(`<span class="coord rank">${KAN[flip ? rows - r : r + 1]}</span>`);
         }
         const dots = [[3, 3], [6, 3], [3, 6], [6, 6]].map(([x, y]) => `<span style="left:calc(${x} * var(--cw));top:calc(${y} * var(--ch))"></span>`).join('');
-        $('#board').innerHTML = `${parts.join('')}<span class="stars" aria-hidden="true">${mini || five ? '' : dots}</span>`;
+        $('#board').innerHTML = `${parts.join('')}<span class="stars" aria-hidden="true">${mini || small ? '' : dots}</span>`;
         $('#board').classList.toggle('mini', mini);
         $('#board').parentElement.classList.toggle('mini', mini);
         $('#board').classList.toggle('five', five);
         $('#board').parentElement.classList.toggle('five', five);
+        $('#board').classList.toggle('tori', tori);
+        $('#board').parentElement.classList.toggle('tori', tori);
         $('#board').classList.toggle('mine', this.myTurn());
         this.placed = null;
     }
@@ -795,7 +900,7 @@ export default class UI {
     squareLabel(sq, p) {
         const name = squareText(this.shown.board, sq);
         const as = this.borrowed(this.shown.board, sq);
-        return p ? `${name} ${sideNames(this.view.upper)[sideOf(p)]}の${PIECE_NAME[typeOf(p)]}${as === null ? '' : `（${PIECE_NAME[as]}の動き）`}${this.view.variant === 'kyoto' && typeOf(p) !== OU ? `（裏は${PIECE_NAME[KYOTO_FLIP[typeOf(p)]]}）` : ''}` : name;
+        return p ? `${name} ${sideNames(this.view.upper)[sideOf(p)]}の${pieceName(typeOf(p), this.view.variant)}${as === null ? '' : `（${PIECE_NAME[as]}の動き）`}${this.view.variant === 'kyoto' && typeOf(p) !== OU ? `（裏は${PIECE_NAME[KYOTO_FLIP[typeOf(p)]]}）` : ''}` : name;
     }
 
     renderKifu(view, review) {
@@ -892,7 +997,7 @@ export default class UI {
         this.hintCommand = command;
         this.selected = command.type === 'drop' ? { drop: this.view.variant === 'kyoto' ? KYOTO_BASE[command.piece] : command.piece } : { from: command.from };
         this.render();
-        const name = command.type === 'drop' ? `${PIECE_NAME[command.piece]}打` : `${PIECE_NAME[typeOf(this.view.board[command.from])]}${command.promote ? '成' : ''}`;
+        const name = command.type === 'drop' ? `${pieceName(command.piece, this.view.variant)}打` : `${pieceName(typeOf(this.view.board[command.from]), this.view.variant)}${command.promote ? '成' : ''}`;
         this.toast(`おすすめ：${squareText(this.view.board, command.to)}${name}`);
     }
 

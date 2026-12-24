@@ -3,7 +3,7 @@
  * アイコンは symbol として一度だけページに入れ、use で使い回す
  */
 
-import { pieceChar } from './notation.js';
+import { pieceChar, toriChar } from './notation.js';
 import { PROMOTE } from './rules.js';
 
 const ICONS = {
@@ -20,7 +20,8 @@ export function symbolsSvg() {
 }
 
 // 駒1つ。flipped：相手向き（逆さ）に描く。成った駒は赤い字
-export function pieceHtml(side, type, { flipped = false, cls = '' } = {}) {
+// variant が 'tori'（禽将棋）なら鳥の字。左右の鶉は、隅の小さな字で分ける
+export function pieceHtml(side, type, { flipped = false, cls = '', variant } = {}) {
     const promoted = type > PROMOTE;
-    return `<span class="piece${promoted ? ' promoted' : ''}${flipped ? ' flipped' : ''}${cls ? ` ${cls}` : ''}"><span class="kanji">${pieceChar(side, type)}</span></span>`;
+    return `<span class="piece${promoted ? ' promoted' : ''}${flipped ? ' flipped' : ''}${cls ? ` ${cls}` : ''}"><span class="kanji">${variant === 'tori' ? toriChar(type) : pieceChar(side, type)}</span>${variant === 'tori' && (type === 3 || type === 4) ? `<span class="quail">${type === 3 ? '左' : '右'}</span>` : ''}</span>`;
 }

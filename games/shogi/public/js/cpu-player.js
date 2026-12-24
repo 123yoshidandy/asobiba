@@ -17,6 +17,7 @@ import { Position } from './rules.js';
 import { createRandom } from './random.js';
 import { analyze, MATE } from './engine.js';
 import { miniAnalyze } from './mini.js';
+import { ToriPosition } from './tori.js';
 import { moveInfo, createGameView } from './game-view.js';
 import { chooseTsuitateMove } from './tsuitate-cpu.js';
 import { REPETITION, repetitionWinner } from './game.js';
@@ -40,7 +41,9 @@ export const MINI_LEVELS = {
 };
 // 5×5 の将棋（手が少ないので、局面の上限まで深く読む）
 export const FIVE_LEVELS = { ...LEVELS, strong: { depth: 3, maxDepth: 8, nodeLimit: 60000 } };
-const optionsOf = (game, level) => (game.variant === 'mini' ? MINI_LEVELS : game.variant === 'five' || game.variant === 'kyoto' ? FIVE_LEVELS : LEVELS)[level];
+// 禽将棋（7×7。本将棋より手が少ないので、局面の上限まで深く読む）
+export const TORI_LEVELS = { ...LEVELS, strong: { depth: 3, maxDepth: 6, nodeLimit: 60000 } };
+const optionsOf = (game, level) => (game.variant === 'mini' ? MINI_LEVELS : game.variant === 'five' || game.variant === 'kyoto' ? FIVE_LEVELS : game.variant === 'tori' ? TORI_LEVELS : LEVELS)[level];
 // やさしいが、無作為ではなく読んで指す割合
 const EASY_SENSIBLE = 0.04;
 // 旧い強さの id（保存した設定・遊びかけの対局・部屋の保存）を今の3段階に読み替える。知らない id は ふつう
@@ -89,9 +92,10 @@ export function think(game, level = 'normal', { clock = true } = {}) {
     if (game.variant === 'mini') return miniAnalyze(game.pos, { ...opt, seen: new Set(game.history) });
     const pos = game.pos.clone();
     const moves = pos.legalMoves();
-    const seen = new Set(game.history.map(sfen => Position.fromSfen(sfen).key));
+    const Board = game.variant === 'tori' ? ToriPosition : Position;
+    const seen = new Set(game.history.map(sfen => Board.fromSfen(sfen).key));
     const maxMs = clock ? thinkMs(game) : null;
-    return analyze(pos, { ...opt, seen, fixed: repetitionScores(game, pos, moves), ...(maxMs === null ? {} : { maxMs }) });
+    return analyze(pos, { ...opt, seen, fixed: game.variant === 'tori' ? new Map() : repetitionScores(game, pos, moves), ...(maxMs === null ? {} : { maxMs }) });
 }
 
 export function chooseMove(game, level = 'normal', options = {}) {
