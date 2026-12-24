@@ -38,11 +38,26 @@ export function measurePage(smallTap) {
         if (a === 0) return [0, 0, 0, 0];
         return [...[0, 1, 2].map((i) => (top[i] * top[3] + bottom[i] * bottom[3] * (1 - top[3])) / a), a];
     };
-    // グラデーションは、出てくる色の平均で代える（おおよそ）
-    const gradient = (image) => {
-        const colors = (image.match(/(?:rgba?|color|oklab|oklch|hsla?)\([^()]*\)/g) ?? []).map(parse);
-        return colors.length === 0 ? null : [0, 1, 2, 3].map((i) => colors.reduce((sum, c) => sum + c[i], 0) / colors.length);
+    // グラデーションは、出てくる色の平均で代える（おおよそ）。重ねてあるものは1枚ずつ平均し、下から重ねる
+    // 平均は濃さで重みを付ける（透き通った色を同じ重みで混ぜると、暗い背景を明るいと読み違える）
+    const layers = (image) => {
+        const list = [''];
+        let depth = 0;
+        for (const ch of image) {
+            if (ch === '(') depth++;
+            if (ch === ')') depth--;
+            if (ch === ',' && depth === 0) list.push('');
+            else list[list.length - 1] += ch;
+        }
+        return list;
     };
+    const mean = (layer) => {
+        const colors = (layer.match(/(?:rgba?|color|oklab|oklch|hsla?)\([^()]*\)/g) ?? []).map(parse);
+        const alpha = colors.reduce((sum, c) => sum + c[3], 0);
+        if (alpha === 0) return [0, 0, 0, 0];
+        return [...[0, 1, 2].map((i) => colors.reduce((sum, c) => sum + c[i] * c[3], 0) / alpha), alpha / colors.length];
+    };
+    const gradient = (image) => layers(image).reverse().reduce((below, layer) => over(mean(layer), below), [0, 0, 0, 0]);
     const label = (el) => {
         const cls = typeof el.className === 'string' ? el.className.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((c) => `.${c}`).join('') : '';
         return `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : cls}`;
@@ -83,8 +98,8 @@ export function measurePage(smallTap) {
             const s = getComputedStyle(n);
             if (back[3] < 0.995) {
                 if (s.backgroundImage !== 'none') {
-                    const mean = s.backgroundImage.includes('url(') ? null : gradient(s.backgroundImage);
-                    if (mean) { back = over(back, mean); approx = true; } else unknown = true;
+                    const image = s.backgroundImage.includes('url(') ? null : gradient(s.backgroundImage);
+                    if (image) { back = over(back, image); approx = true; } else unknown = true;
                 }
                 back = over(back, parse(s.backgroundColor));
             }
