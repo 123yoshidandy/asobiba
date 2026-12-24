@@ -41,6 +41,7 @@ let lastTime = 0;
 let pendingTime = 0;
 let settings = null; // タイトル画面で選んだ設定
 let paused = false; // CPU 対戦で、遊び方や確認の画面を開いているか、画面が裏にあって止めている
+let drawnStill = false; // 止めている間の絵を、もう描いたか
 
 // CPU 対戦
 let cpuMatch = null; // 自分と CPU の盤面（cpu-match.js）
@@ -76,6 +77,7 @@ function ensureSetup() {
     setFieldVisible(false); // 対戦を始めるまでは出さない（オンライン対戦の入口・部屋の画面の後ろに見えてしまう）
     window.addEventListener('resize', () => {
         doLayout();
+        drawnStill = false;
         if (!looping) drawFrame(); // 大きさを変えると盤が消えるので、止まっていれば描き直す
     });
     // 切れてからの時間がたつと「対戦をやめる」を出すので、ときどき見直す
@@ -156,6 +158,7 @@ function resume() {
 function startLoop() {
     lastTime = performance.now();
     pendingTime = 0;
+    drawnStill = false;
     if (looping) return;
     looping = true;
     requestAnimationFrame(tick);
@@ -170,7 +173,10 @@ function tick(now) {
         else if (scene === 'versus') stepVersus();
     }
 
-    drawFrame();
+    // 一時停止中は絵が変わらないので、描き直さない（電池を使わない）
+    const still = scene === 'playing' && paused;
+    if (!still || !drawnStill) drawFrame();
+    drawnStill = still;
 
     if (scene === 'playing' || scene === 'versus' || scene === 'versus-end') {
         requestAnimationFrame(tick);

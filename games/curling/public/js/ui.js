@@ -559,6 +559,7 @@ export default class UI {
         this.canvas.height = Math.round(h * dpr);
         this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         this.layout = makeLayout(w, h);
+        this.drawnKey = null;   // 大きさを変えると消えるので、描き直す
         this.draw(performance.now());
     }
 
@@ -614,7 +615,7 @@ export default class UI {
         } else {
             this.shake = 0;
         }
-        drawScene(this.ctx, L, {
+        const scene = {
             stones,
             aim: aiming ? { aim: this.aim, power: this.power, curl: this.curl, seat: this.view.seat } : null,
             ghost: aiming ? this.view.seat : null,
@@ -625,7 +626,11 @@ export default class UI {
             frame: this.frame,
             shake,
             highlight: this.highlight
-        });
+        };
+        // 石が動いていない間は、描くものが変わったときだけ描き直す（frame は、掃く動きにしか使わない）
+        const key = sim || shake ? null : JSON.stringify({ ...scene, frame: 0 });
+        if (key === null || key !== this.drawnKey) drawScene(this.ctx, L, scene);
+        this.drawnKey = key;
         // スイープの残り
         const left = sim && this.simMode === 'live' ? 1 - sim.sweepUsed / SWEEP_BUDGET : 1;
         const width = `${Math.round(left * 100)}%`;

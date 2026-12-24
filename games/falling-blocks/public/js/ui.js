@@ -12,7 +12,7 @@
 import { FPS, MODES, MODE_IDS, SPRINT_LINES, ULTRA_FRAMES, MAX_LEVEL, applyCommand, createGame, normalizeMode, step, summary, variantKey, variantLabel } from './game.js';
 import { createRepeater } from './das.js';
 import { createSwipe } from './gesture.js';
-import { CELL, COLORS, geoOf, drawBoard, drawPlayfield, sceneOf } from './render.js';
+import { CELL, COLORS, geoOf, drawBoard, drawPlayfield, sceneOf, isStill } from './render.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { createSeed } from './random.js';
 import { bestText, formatClock, formatFrames, formatScore, normalizeStats, recordGame, resultTitle } from './stats.js';
@@ -188,6 +188,7 @@ export default class UI {
         this.logLines = [];
         this.flash = [];
         this.shake = 0;
+        this.drawnStill = false;
         this.shown = {};
         this.lastCount = 0;
         this.releaseInputs();
@@ -300,7 +301,10 @@ export default class UI {
             if (steps >= MAX_STEPS_PER_FRAME) this.acc = 0;
         }
         this.decay(dt);
-        this.render();
+        // 一時停止中と終わったあとは、光りなどが消えたら描き直さない（電池を使わない）
+        const still = isStill({ paused: this.paused, phase: game.phase, shake: this.shake, flash: this.flash });
+        if (!still || !this.drawnStill) this.render();
+        this.drawnStill = still;
         this.updateHud();
         if (this.inRace && (game.phase === 'over' || game.phase === 'done') && !this.endedAt) {
             this.endedAt = now;   // オンライン：結果は順位の窓で出す。ここでは終わったことだけ知らせる
@@ -335,6 +339,7 @@ export default class UI {
         this.canvas.width = Math.floor(geo.W * scale * dpr);
         this.canvas.height = Math.floor(geo.H * scale * dpr);
         this.swipe.setCell(CELL * scale);
+        this.drawnStill = false;   // 大きさを変えると消えるので、描き直す
     }
 
     render() {

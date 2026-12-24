@@ -11,7 +11,7 @@
 
 import { FPS, MODES, SPEEDS, MODE_IDS, SPEED_IDS, DIRS, OPPOSITE, applyCommand, createGame, currentInterval, restartLoses, normalizeMode, normalizeSpeed, step, summary } from './game.js';
 import { createSwipe } from './gesture.js';
-import { CELL, GEO, COLORS, drawBoard, drawField, sceneOf } from './render.js';
+import { CELL, GEO, COLORS, drawBoard, drawField, sceneOf, isStill } from './render.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { createSeed } from './random.js';
 import { bestText, previousText, formatClock, formatScore, normalizeStats, recordGame } from './stats.js';
@@ -182,6 +182,7 @@ export default class UI {
         this.logLines = [];
         this.fx = [];
         this.flash = 0;
+        this.drawnStill = false;
         this.clearNotice();
         this.shown = {};
         this.lastCount = 0;
@@ -281,7 +282,10 @@ export default class UI {
             if (steps >= MAX_STEPS_PER_FRAME) this.acc = 0;
         }
         this.decay(dt);
-        this.render();
+        // 一時停止中と終わったあとは、光りなどが消えたら描き直さない（電池を使わない）
+        const still = isStill({ paused: this.paused, phase: game.phase, fx: this.fx, flash: this.flash });
+        if (!still || !this.drawnStill) this.render();
+        this.drawnStill = still;
         this.updateHud();
         if (this.inRace && (game.phase === 'over' || game.phase === 'done') && !this.endedAt) {
             this.endedAt = now;   // オンライン：結果は順位の窓で出す。ここでは終わったことだけ知らせる
@@ -314,6 +318,7 @@ export default class UI {
         this.canvas.width = Math.floor(GEO.W * scale * dpr);
         this.canvas.height = Math.floor(GEO.H * scale * dpr);
         this.swipe.setThreshold(CELL * scale * 0.9);
+        this.drawnStill = false;   // 大きさを変えると消えるので、描き直す
     }
 
     render() {
