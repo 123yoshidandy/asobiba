@@ -28,7 +28,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         last: game.last ? { ...game.last } : null,
         players: game.players.map(p => {
             const secret = hidden && p.id !== seat;
-            return { id: p.id, name: p.name, isCPU: p.isCPU, total: p.total, cash: secret ? null : p.cash, shares: secret ? null : [...p.shares] };
+            return { id: p.id, name: p.name, isCPU: p.isCPU, total: p.total, final: p.final ? { ...p.final } : null, cash: secret ? null : p.cash, shares: secret ? null : [...p.shares] };
         }),
         logs: game.logs.slice(Math.max(0, since - game.logDropped)),
         logCount: game.logTotal

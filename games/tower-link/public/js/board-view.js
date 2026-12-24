@@ -4,7 +4,7 @@
  */
 
 import { pic } from './help-pictures.js';
-import { boardOf, ptName, COLOR_NAME, CORE, createState } from './rules.js';
+import { boardOf, ptName, COLOR_NAME, CORE, createState, scoreOf } from './rules.js';
 
 export const TITLE = 'つながりの塔';
 export const STEP_NAMES = { move: '手番' };
@@ -83,6 +83,17 @@ export function render({ board, view, active, pick, hint, fresh }) {
     }
     board.style.setProperty('--ratio', ratio(state).toFixed(4));
     board.innerHTML = boardHtml(state, { marks, act: true, fresh: fresh ? last?.to ?? null : null });
+}
+
+// 結果の内訳 [白, 黒]（盤に残った自分の塔の駒の数）。数えない終わり方は null
+export const resultScore = (view) => (view.reason === 'score' ? [1, 2].map(color => scoreOf(view.state, color)) : null);
+
+// 相手（か自分）が動かせず番が飛んだときの知らせ。飛んでいなければ ''
+export function passText(view, hotseat) {
+    if (view.over || view.lastMove?.seat !== view.current) return '';
+    const skipped = 1 - view.current;
+    const who = hotseat || view.you === null ? COLOR_NAME[skipped === view.firstSeat ? 1 : 2] : view.you === skipped ? 'あなた' : '相手';
+    return `${who}は動かせる塔がないので、番を飛ばしました`;
 }
 
 export const guideText = (view, pick) => (pick ? '高さの分だけ先の塔を押す' : '動かす塔を選んでください');

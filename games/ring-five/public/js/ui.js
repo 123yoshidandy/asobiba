@@ -422,7 +422,9 @@ class UI {
         $('#result-title').textContent = title;
         const reason = v.reason === 'repeat' ? '同じ局面が3回出ました'
             : v.reason === 'limit' ? `${MAX_TURNS}番で決着がつきませんでした` : REASON_TEXT[v.reason] ?? '';
-        $('#result-text').innerHTML = `<small>${reason}</small>`;
+        const score = Board.resultScore(v);
+        const marks = score ? [1, 2].map((c, i) => `<span class="score">${Board.pieceIcon(c)}${score[i]}</span>`).join('') : '';
+        $('#result-text').innerHTML = `${marks}<small>${reason}</small>`;
         $('#result').showModal();
     }
 
