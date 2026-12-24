@@ -41,6 +41,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
     const nextCard = game.deck.length ? game.cards[game.deck[0]] : null;
     return {
         you: seat,
+        maxHouses: game.maxHouses,
         players,
         current: game.current,
         phase: game.phase,

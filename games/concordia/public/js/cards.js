@@ -82,6 +82,8 @@ export const DISPLAY_SURCHARGE = [[], ['any'], ['any'], ['cloth'], ['cloth'], ['
 
 export const STORE_SIZE = 12;
 export const HOUSES = 15;
+// 短縮（設定の「短い」）の家の数
+export const SHORT_HOUSES = 10;
 export const COLONISTS = { land: 3, sea: 3 };
 export const START_GOODS = { brick: 1, food: 2, tool: 1, wine: 1, cloth: 1 };
 export const START_MONEY = [5, 6, 7, 8, 9];

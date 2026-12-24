@@ -467,3 +467,19 @@ describe('操作の受け付けと記録', () => {
         expect(() => new Game(players(5))).not.toThrow();
     });
 });
+
+describe('短い設定', () => {
+    it('家が10軒になり、保存と再現で引き継ぐ', () => {
+        const game = new Game(players(3), { seed: 3, short: true });
+        expect(game.maxHouses).toBe(10);
+        expect(game.housesLeft(0)).toBeLessThanOrEqual(10);
+        const saved = game.persist();
+        expect(Game.replay(saved.players, saved.options, saved.commands).maxHouses).toBe(10);
+    });
+
+    it('指定がない（古い保存）ときは15軒で、記録に short を足さない', () => {
+        const game = new Game(players(3), { seed: 3 });
+        expect(game.maxHouses).toBe(15);
+        expect('short' in game.persist().options).toBe(false);
+    });
+});

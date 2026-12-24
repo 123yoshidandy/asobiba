@@ -12,7 +12,7 @@
  * - 植民者：食料1・道具1で、ローマか自分の家がある都市に植民者を置く。またはお金（5＋盤上の自分の植民者の数）
  * - 外交官：ほかの人の捨て札のいちばん上のカードの効果を行う
  * - 職人（石工・農夫・鍛冶・ぶどう酒造り・織工）：その品の都市の自分の家が、それぞれ1つ生産する
- * 終わり：市場の最後のカードを買うか、15軒目の家を建てた人がコンコルディアのカード（7点）を受け取り、ほかの人が最後の手番を1回ずつ行う
+ * 終わり：市場の最後のカードを買うか、15軒目（短いときは10軒目）の家を建てた人がコンコルディアのカード（7点）を受け取り、ほかの人が最後の手番を1回ずつ行う
  *
  * ルールの細部と、資料で分からなかった点の決め方は README の「資料で分からない点の決め方」に書く
  */
@@ -20,7 +20,7 @@
 import { createSeed, createRandom, shuffle } from './random.js';
 import {
     GOODS, GOOD_NAMES, BUILD_VALUE, PRICE, BONUS_COINS, CARD_TYPES, STARTING_HAND, buildMarketDeck, DISPLAY_SURCHARGE,
-    STORE_SIZE, HOUSES, COLONISTS, START_GOODS, START_MONEY, CONCORDIA_POINTS, MERCATOR_MONEY, COLONIST_MONEY_BASE
+    STORE_SIZE, HOUSES, SHORT_HOUSES, COLONISTS, START_GOODS, START_MONEY, CONCORDIA_POINTS, MERCATOR_MONEY, COLONIST_MONEY_BASE
 } from './cards.js';
 import { CITIES, CITY, PROVINCES, ROADS, ROAD, ROME, TOKENS, roadsAt } from './map.js';
 import { scorePlayer } from './scoring.js';
@@ -64,7 +64,9 @@ export default class Game {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は2〜5人です');
         const seed = (options.seed ?? createSeed()) >>> 0;
         const random = createRandom(seed);
-        this.options = { seed };
+        // short は短いときだけ持つ（ない古い保存は、ふつう）
+        this.options = { seed, ...(options.short === true ? { short: true } : {}) };
+        this.maxHouses = options.short === true ? SHORT_HOUSES : HOUSES;
         this.cards = [];     // カードの実体 { id, type }。id は配列の位置
         // type：カードの種類（文字列）か、市場のカード { type, phase }
         const newCard = (spec) => {
@@ -320,7 +322,7 @@ export default class Game {
     }
 
     housesLeft(seat) {
-        return HOUSES - Object.values(this.houses).filter(list => list.includes(seat)).length;
+        return this.maxHouses - Object.values(this.houses).filter(list => list.includes(seat)).length;
     }
 
     canPay(player, { goods, money }) {
@@ -341,7 +343,7 @@ export default class Game {
         this.architect.built = true;
         this.emit({ type: 'build', seat, city });
         this.log(`${p.name}が${CITY[city].ja}に家を建てました（${cost.money}セステルティウス）`);
-        if (this.housesLeft(seat) === 0) this.triggerEnd(seat, '15軒目の家を建てました');
+        if (this.housesLeft(seat) === 0) this.triggerEnd(seat, `${this.maxHouses}軒目の家を建てました`);
         return true;
     }
 

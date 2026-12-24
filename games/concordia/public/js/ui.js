@@ -47,9 +47,9 @@ const colonistSpots = (root) => new Map([...(root?.querySelectorAll('.colonist[d
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const s = loadJson(key, {});
-        return { count: [2, 3, 4, 5].includes(s.count) ? s.count : 3, level: normalizeLevel(s.level) };
+        return { count: [2, 3, 4, 5].includes(s.count) ? s.count : 3, level: normalizeLevel(s.level), length: s.length === 'short' ? 'short' : 'normal' };
     } catch {
-        return { count: 3, level: 'normal' };
+        return { count: 3, level: 'normal', length: 'normal' };
     }
 }
 
@@ -86,7 +86,7 @@ export default class UI {
             cpuStepDelayMs: CPU_STEP_DELAY_MS,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [cpuLevelSetting()],
+            settings: [{ key: 'length', label: '長さ', options: [{ value: 'normal', label: 'ふつう' }, { value: 'short', label: '短い' }] }, cpuLevelSetting()],
             onStart: (controller) => this.begin(controller),
             onUpdate: () => this.refresh(),
             onError: (message) => {
@@ -111,6 +111,15 @@ export default class UI {
         const level = $('cpu-level');
         setSeg(count, 'count', this.settings.count);
         setSeg(level, 'level', this.settings.level);
+        const length = $('length-choice');
+        setSeg(length, 'length', this.settings.length);
+        length.addEventListener('click', e => {
+            const b = e.target.closest('button');
+            if (!b) return;
+            this.settings.length = b.dataset.length;
+            setSeg(length, 'length', this.settings.length);
+            saveSettings(this.settings);
+        });
         count.addEventListener('click', e => {
             const b = e.target.closest('button');
             if (!b) return;
@@ -166,7 +175,7 @@ export default class UI {
             players: Array.from({ length: this.settings.count }, (_, i) => (i === 0
                 ? { name: currentUser() || 'あなた', isCPU: false }
                 : { name: `CPU${i}`, isCPU: true, cpuLevel: this.settings.level })),
-            options: {}
+            options: this.settings.length === 'short' ? { short: true } : {}
         };
         if (!saved) clearSavedGame();
         let controller;
@@ -409,7 +418,7 @@ export default class UI {
             const top = p.discardTop ? CARD_TYPES[p.discardTop.type].name : '—';
             return `<button class="pchip${p.id === v.current ? ' turn' : ''}${p.id === v.you ? ' me' : ''}" data-player="${p.id}" style="--pc:${PLAYER_COLORS[p.color]}">
                 <span class="pname">${esc(p.name)}${v.magnus === p.id ? '<svg class="mag" aria-label="プラエフェクトゥス・マグヌス"><use href="#i-magnus"/></svg>' : ''}${p.concordia ? '<span class="conc" title="コンコルディア">C</span>' : ''}</span>
-                <span class="pstats"><span><svg class="gi"><use href="#i-coin"/></svg>${p.money}</span><span><svg class="gi house-ico"><use href="#i-house"/></svg>${15 - p.housesLeft}</span><span class="ptop">${esc(top)}</span></span>
+                <span class="pstats"><span><svg class="gi"><use href="#i-coin"/></svg>${p.money}</span><span><svg class="gi house-ico"><use href="#i-house"/></svg>${v.maxHouses - p.housesLeft}</span><span class="ptop">${esc(top)}</span></span>
             </button>`;
         }).join('');
     }
@@ -1011,7 +1020,7 @@ export default class UI {
         const notes = [];
         if (v.concordiaBy !== null && v.concordiaBy !== undefined) {
             const by = v.players[v.concordiaBy];
-            notes.push(by.housesLeft === 0 ? `${by.name}が15軒目の家を建てて終了` : `${by.name}が市場の最後のカードを買って終了`);
+            notes.push(by.housesLeft === 0 ? `${by.name}が${v.maxHouses}軒目の家を建てて終了` : `${by.name}が市場の最後のカードを買って終了`);
         }
         if (rows.filter(r => r.score.total === rows[0].score.total).length > 1) notes.push(`同点。王冠（マグヌス）の順で${winner.name}の勝ち`);
         $('result-body').innerHTML = scoreTable(rows) + notes.map(n => `<p class="note">${esc(n)}</p>`).join('');
