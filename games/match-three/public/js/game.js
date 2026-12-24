@@ -30,14 +30,21 @@ export const SPECIAL = { NONE: 0, ROW: 1, COL: 2, BOMB: 3, RAINBOW: 4 };
 export const GEM_NAMES = ['ルビー', 'サファイア', 'エメラルド', 'トパーズ', 'アメジスト', 'ダイヤ'];
 export const COLOR_NAMES = ['赤', '青', '緑', '黄', '紫', '白'];
 
-// ミッション 10 面。goal：score（○点）・red（赤を○個消す）・ice（氷を全部割る）。ice は盤の形（# が氷）
+// ミッション 30 面。goal：score（○点）・red（赤を○個消す）・ice（氷を全部割る）。ice は盤の形（# が氷）
 const ICE = {
     patch: ['........', '........', '..####..', '..####..', '........', '........', '........', '........'],
     row2: ['........', '........', '........', '#######.', '.#######', '........', '........', '........'],
     center: ['........', '........', '..####..', '..####..', '..####..', '..####..', '........', '........'],
     ring: ['........', '.######.', '.#....#.', '.#....#.', '.#....#.', '.#....#.', '.######.', '........'],
     wide: ['........', '#.#.#.#.', '.#.#.#.#', '#.#.#.#.', '.#.#.#.#', '#.#.#.#.', '.#.#.#.#', '........'],
-    full: ['........', '########', '########', '########', '########', '########', '........', '........']
+    full: ['........', '########', '########', '########', '########', '########', '........', '........'],
+    bottom: ['........', '........', '........', '........', '........', '########', '########', '########'],
+    cross: ['...##...', '...##...', '...##...', '########', '########', '...##...', '...##...', '...##...'],
+    sides: ['##....##', '##....##', '##....##', '##....##', '........', '........', '........', '........'],
+    diamond: ['........', '...##...', '..####..', '.######.', '.######.', '..####..', '...##...', '........'],
+    corners: ['##....##', '##....##', '........', '........', '........', '........', '##....##', '##....##'],
+    stripes: ['........', '########', '........', '########', '........', '########', '........', '........'],
+    frame: ['########', '#......#', '#......#', '#......#', '#......#', '#......#', '#......#', '########']
 };
 export const STAGES = [
     { goal: { type: 'score', target: 1200 }, moves: 20, colors: 5, ice: null },
@@ -49,7 +56,27 @@ export const STAGES = [
     { goal: { type: 'score', target: 3000 }, moves: 26, colors: 6, ice: null },
     { goal: { type: 'ice' }, moves: 22, colors: 6, ice: ICE.ring },
     { goal: { type: 'red', target: 28 }, moves: 22, colors: 6, ice: null },
-    { goal: { type: 'ice' }, moves: 28, colors: 6, ice: ICE.full }
+    { goal: { type: 'ice' }, moves: 28, colors: 6, ice: ICE.full },
+    { goal: { type: 'score', target: 2200 }, moves: 18, colors: 5, ice: null },
+    { goal: { type: 'ice' }, moves: 34, colors: 5, ice: ICE.bottom },
+    { goal: { type: 'red', target: 42 }, moves: 22, colors: 5, ice: null },
+    { goal: { type: 'ice' }, moves: 21, colors: 5, ice: ICE.cross },
+    { goal: { type: 'score', target: 1200 }, moves: 20, colors: 6, ice: null },
+    { goal: { type: 'ice' }, moves: 26, colors: 5, ice: ICE.sides },
+    { goal: { type: 'red', target: 24 }, moves: 24, colors: 6, ice: null },
+    { goal: { type: 'ice' }, moves: 20, colors: 6, ice: ICE.diamond },
+    { goal: { type: 'score', target: 1700 }, moves: 24, colors: 6, ice: null },
+    { goal: { type: 'ice' }, moves: 28, colors: 5, ice: ICE.corners },
+    { goal: { type: 'red', target: 19 }, moves: 18, colors: 6, ice: null },
+    { goal: { type: 'ice' }, moves: 34, colors: 6, ice: ICE.stripes },
+    { goal: { type: 'score', target: 1300 }, moves: 18, colors: 6, ice: null },
+    { goal: { type: 'ice' }, moves: 26, colors: 5, ice: ICE.frame },
+    { goal: { type: 'red', target: 30 }, moves: 25, colors: 6, ice: null },
+    { goal: { type: 'ice' }, moves: 30, colors: 6, ice: ICE.row2 },
+    { goal: { type: 'score', target: 2200 }, moves: 25, colors: 6, ice: null },
+    { goal: { type: 'ice' }, moves: 24, colors: 6, ice: ICE.cross },
+    { goal: { type: 'red', target: 25 }, moves: 20, colors: 6, ice: null },
+    { goal: { type: 'ice' }, moves: 48, colors: 6, ice: ICE.corners }
 ];
 export const STAGE_COUNT = STAGES.length;
 

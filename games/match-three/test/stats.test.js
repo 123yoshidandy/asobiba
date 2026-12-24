@@ -32,7 +32,7 @@ describe('記録', () => {
         expect(stats.mission.best[1]).toBe(2000);
         expect(unlockedStage(stats)).toBe(2);
         recordGame(stats, { mode: 'mission', stage: 10, score: 1, outcome: 'cleared' });
-        expect(unlockedStage(stats)).toBe(10);
+        expect(unlockedStage(stats)).toBe(11);
         expect(stats.mission.played).toBe(4);
     });
 
@@ -41,7 +41,7 @@ describe('記録', () => {
         expect(bestText(stats, 'score')).toBe('まだ遊んでいません');
         recordGame(stats, { mode: 'score', score: 12340, maxChain: 4 });
         expect(bestText(stats, 'score')).toBe('最高 12,340 点（最大 4 連鎖）');
-        expect(bestText(stats, 'mission', 1)).toBe('0 / 10 面クリア');
+        expect(bestText(stats, 'mission', 1)).toBe('0 / 30 面クリア');
         expect(formatClock(60000)).toBe('1:00');
         expect(formatClock(59001)).toBe('1:00');
         expect(formatClock(0)).toBe('0:00');
