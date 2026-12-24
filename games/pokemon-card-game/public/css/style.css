@@ -649,6 +649,8 @@ button { font: inherit; color: inherit; }
    左の列：相手の情報（上）と自分のサイド（下）／右の列：相手のサイド（上）と自分の情報（下） */
 .rail {
     display: grid;
+    /* 中の札や名前が大きくても、列の幅より広げない */
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) 26px minmax(0, 1fr);
     min-height: 0;
 }
@@ -799,7 +801,7 @@ button.prize-grid { cursor: pointer; }
     padding: 3px 6px;
 }
 .info-name { font-size: 12px; font-weight: 700; color: var(--ink-dim); }
-.info-row { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 4px; }
+.info-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 4px; }
 .info-item {
     display: flex;
     flex-direction: column;
