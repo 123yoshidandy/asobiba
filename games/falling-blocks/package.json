@@ -10,7 +10,8 @@
   "portal": {
     "variants": [
       "見えないブロック",
-      "5マスのブロック"
+      "5マスのブロック",
+      "2人で協力"
     ],
     "original": "Falling Blocks",
     "aliases": [

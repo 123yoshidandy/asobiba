@@ -4,12 +4,13 @@
  * stats：{ played, marathon: { played, bestScore, bestLines }, sprint: { played, cleared, bestFrames }, ultra: { played, bestScore, bestLines } }
  *   マラソン・2分アタックは得点が高いほど、40列ランは 40 列を消したタイム（フレーム。60 で 1 秒）が短いほどよい
  * 遊び方（5 マス・見えない）を変えたゲームは、variants['penta'・'invisible'・'penta-invisible'] に、同じ形で分けて残す（遊んだときだけ作る）
+ * 協力は variants['coop-two'・'coop-cpu']（2人・CPU と）
  * 1ゲームは、終わりまで遊んだとき（出口がふさがれた・40 列を消した・2 分が経った。途中でやめたものは数えない）
  */
 
 import { FPS, SPRINT_LINES, variantKey } from './game.js';
 
-const VARIANT_KEYS = ['penta', 'invisible', 'penta-invisible'];
+const VARIANT_KEYS = ['penta', 'invisible', 'penta-invisible', 'coop-two', 'coop-cpu'];
 
 const count = (value) => (Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0);
 

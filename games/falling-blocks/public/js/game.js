@@ -55,9 +55,9 @@ export const emptyBoard = (cols = COLS) => Array.from({ length: TOTAL }, () => n
 
 export const colsOf = (options) => (options?.penta ? PENTA_COLS : COLS);
 // 遊び方の組み合わせの名前（記録を分ける鍵。ふつうは ''）
-export const variantKey = (flags) => [flags?.penta && 'penta', flags?.invisible && 'invisible'].filter(Boolean).join('-');
+export const variantKey = (flags) => (flags?.coop ? `coop-${flags.coop}` : [flags?.penta && 'penta', flags?.invisible && 'invisible'].filter(Boolean).join('-'));
 // 遊び方の呼び名（ふつうは ''）
-export const variantLabel = (flags) => [flags?.penta && '5マス', flags?.invisible && '見えないブロック'].filter(Boolean).join('・');
+export const variantLabel = (flags) => (flags?.coop ? `協力・${flags.coop === 'cpu' ? 'CPUと' : '2人'}` : [flags?.penta && '5マス', flags?.invisible && '見えないブロック'].filter(Boolean).join('・'));
 
 /**
  * ゲームを作る

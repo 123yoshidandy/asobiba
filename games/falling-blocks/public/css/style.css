@@ -195,6 +195,27 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .pad[data-touch="swipe"] .pad-btn { height: 46px; flex-direction: row; gap: 6px; font-size: 13px; margin: 0; }
 .pad[data-touch="swipe"] .pad-btn[data-act="ccw"]::after { content: '左回り'; }
 
+/* 協力で2人のとき：左が1人目、右が2人目。番号はボタンの上に出す */
+.seg:disabled { opacity: .35; }
+#screen-game.duo:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "top top" "field field" "pad pad2"; }
+.duo > .topbar { grid-area: top; }
+.duo > .field { grid-area: field; }
+.duo #pad { grid-area: pad; }
+.duo #pad2 { grid-area: pad2; }
+.duo .pad { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 2px 5px 8px; }
+.duo .pad::before { content: '1人目'; grid-column: 1 / -1; text-align: center; font-size: 11px; line-height: 14px; color: var(--muted); }
+.duo #pad2::before { content: '2人目'; }
+.duo #pad2 { border-left: 1px solid var(--panel-line); }
+.duo .pad-btn { height: 46px; margin: 0 !important; }
+.duo .pad-btn span { display: none; }
+.duo .pad-btn[data-act="hold"] { order: 1; }
+.duo .pad-btn[data-act="ccw"] { order: 2; }
+.duo .pad-btn[data-act="cw"] { order: 3; }
+.duo .pad-btn[data-act="hard"] { order: 4; }
+.duo .pad-btn[data-act="left"] { order: 5; }
+.duo .pad-btn[data-act="soft"] { order: 6; grid-column: span 2; }
+.duo .pad-btn[data-act="right"] { order: 7; }
+
 /* ---- ダイアログ ---- */
 
 dialog.sheet {
@@ -286,6 +307,7 @@ dialog h2:focus-visible { outline: none; }
         grid-template-rows: 1fr auto;
         align-items: stretch;
     }
+    #screen-game.duo:not([hidden]) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr); grid-template-areas: "pad field top" "pad field pad2"; grid-template-rows: auto 1fr; }
     .race-hud { grid-area: hud; }
     .field { grid-area: field; margin: 4px 0; }
     .topbar { grid-area: top; flex-wrap: wrap; align-content: center; justify-content: center; padding: 4px; }
