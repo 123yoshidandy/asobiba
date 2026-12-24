@@ -176,3 +176,9 @@ export function drawGame(ctx, view, game, opts = {}) {
 }
 
 export const MID_LIMIT = MID_MARGIN;
+
+// 絵が変わらない間（一時停止中・終局後）の目印。同じ目印なら描き直さない。動いている間は null
+export function stillKey(game, { held = false, rings = 0, w, h, orient }) {
+    if (rings > 0 || (!held && game.phase !== 'over')) return null;
+    return `${game.phase}:${game.frame}:${game.scores.join('-')}:${w}x${h}:${orient}`;
+}
