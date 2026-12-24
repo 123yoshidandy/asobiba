@@ -1,4 +1,4 @@
-// netplay-kit 1.33.0（9374dae6f）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
+// netplay-kit 1.34.0（21246aa72）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
 /**
  * オンライン対戦の入口とロビーの画面（どのゲームでも同じ見た目と流れ）と、ローカル対戦と同じ形のコントローラー
  * 画面は自分で作る（body の下に重ねて出す）。ゲームの側は、始まった・更新された・抜けた、の知らせを受けて盤面を描くだけ
@@ -42,7 +42,8 @@ const LEAVE_TEXTS = {
     forfeit: { note: '部屋を出ます。対戦中なら、あなたの負けになります。', takeover: '相手を負けにする' },
     stop: { note: '部屋を出ます。対戦中なら、あなたはそこまでで対戦を抜けます。', takeover: '対戦から外す' },
     // 自分で出たら負け。切断した席は CPU に替える
-    resign: { note: '部屋を出ます。対戦中なら、あなたの負けになります。', takeover: 'CPUに替える' }
+    resign: { note: '部屋を出ます。対戦中なら、あなたの負けになります。', takeover: 'CPUに替える' },
+    lose: { note: '部屋を出ます。対戦中なら、あなたの負けになります。', takeover: 'CPUに替える' }
 };
 const leaveTexts = (lobby) => LEAVE_TEXTS[lobby?.leaveEffect] ?? LEAVE_TEXTS.cpu;
 
@@ -368,6 +369,14 @@ const HTML = `
       <button type="button" class="np-primary" data-act="leave">部屋を出る</button>
     </div>
   </section>
+  <section class="np-panel" data-panel="forfeit" hidden>
+    <p class="np-note" data-ref="forfeit-text"></p>
+    <div class="np-row" data-ref="forfeit-rematch"><button type="button" class="np-primary" data-act="rematch">もう一度</button></div>
+    <div class="np-row">
+      <button type="button" data-act="back-to-game">盤を見る</button>
+      <button type="button" data-act="leave">部屋を出る</button>
+    </div>
+  </section>
 </div>`;
 
 // 複数を選ぶ設定の、選んでいる項目の要約（全部なら「すべて（N件）」。summary(values) で差し替えられる）
@@ -405,6 +414,7 @@ export class NetplayLobby {
         this.takeoverSnoozed = new Map(); // ［待つ］で閉じた切断（席:切断の時刻）→ 通知を出し直す時刻（サーバーの時計）
         this.takeoverBusy = null;         // CPU に替えるよう頼んで、返事を待っている切断
         this.takeoverTimer = null;
+        this.forfeitShown = null;  // 退出で決着した窓を出した対戦（matchId。閉じたあとに出し直さない）
         this.openedSettings = new Set();  // 開いている「複数を選ぶ」設定（ロビーが描き直されても開いたままにする）
     }
 
@@ -599,6 +609,7 @@ export class NetplayLobby {
         controller?.settle();
         controller?.net?.dispose?.(); // 捨てる接続が、裏でつなぎ直し続けないように（部屋を出る手続きの最中なら、その終わりまで閉じない）
         this.matchId = null;
+        this.forfeitShown = null;
         this.pending = null;  // 返事を待っている入口の操作（resume・create・join）
         this.mode = 'closed';
         if (this.root) this.root.hidden = true;
@@ -619,6 +630,7 @@ export class NetplayLobby {
         }
         if (this.mode === 'lobby' || this.mode === 'leave') this.renderLobby(lobby);
         this.onState();
+        this.updateForfeit();
     }
 
     // 対戦の状態が届いた：新しい対戦なら onStart、続きなら onUpdate
@@ -631,6 +643,7 @@ export class NetplayLobby {
             this.mode = 'playing';
             this.root.hidden = true;
             this.callbacks.onStart(controller);
+            this.updateForfeit(); // 戻ってきたら、もう退出で決着していた（lobby が先に届く）
             return;
         }
         if (this.mode === 'wait') {
@@ -638,6 +651,22 @@ export class NetplayLobby {
             this.root.hidden = true;
         }
         this.callbacks.onUpdate(controller);
+    }
+
+    // 相手が部屋を出て決着した対戦：盤面の上に窓を出す（1つの対戦で1回。閉じたら出し直さない）
+    // この対戦の盤面を作ったあと（matchId がそろってから）出す。先に出すと、onState が盤面を出すときに隠れる
+    updateForfeit() {
+        const lobby = this.controller?.lobby;
+        if (this.mode === 'closed' || lobby?.status !== 'ended' || !lobby.forfeit || this.matchId !== lobby.matchId) return;
+        if (this.mode !== 'forfeit' && this.forfeitShown === lobby.matchId) return;
+        this.forfeitShown = lobby.matchId;
+        const nameOf = (player) => `${player.name}さん`;
+        const loser = lobby.players.find(player => player.seat === lobby.forfeit.seat);
+        const winners = lobby.players.filter(player => player !== loser);
+        const winner = lobby.spectator ? winners.map(nameOf).join('と') : 'あなた';
+        this.show('forfeit');
+        this.ref('forfeit-text').textContent = `${loser ? nameOf(loser) : '相手'}が部屋を出たので、${winner}の勝ちです`;
+        this.ref('forfeit-rematch').hidden = Boolean(lobby.spectator);
     }
 
     // ===== 入口の操作 =====
@@ -856,6 +885,7 @@ export class NetplayLobby {
             if (action === 'add-cpu') net?.addCpu();
             if (action === 'change-game') this.changeGame();
             if (action === 'start') net?.start();
+            if (action === 'rematch') this.rematch();
             if (action === 'leave') this.leave();
             if (action === 'back-to-game') this.backToGame();
             if (action === 'close') this.closeMenu();
