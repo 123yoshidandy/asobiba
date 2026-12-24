@@ -72,7 +72,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         }
         // 下の段：今の山の札を大きく
         const hand = done ? [] : remainingOf(puzzle, now, now.at);
-        const note = done ? `クリア！ ${all}枚` : hand.length ? `今の山：${placeName(now.at)}（残り ${all - now.count}枚）` : `${placeName(now.at)}の山に札がありません`;
+        const note = done ? `クリア！ ${all}枚` : hand.length ? `今の山：${placeName(now.at)}（残り ${all - now.count}枚）` : `行きづまりです（${placeName(now.at)}は空）。「待った」で戻れます`;
         text(note, W / 2, 352, 'note', 14);
         hand.forEach(({ card: value, i }, k) => {
             card(value, i, W / 2 - hand.length * 30 + k * 60 + 4, 362, 52, 52, 18, true);
