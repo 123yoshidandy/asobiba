@@ -6,7 +6,7 @@
  *   - normal（ふつう）：直近にめくられた数枚だけを覚えている
  *   - strong（つよい）：ほぼ全部を覚えている（古い札を、まれに忘れる）
  * - めくり方：覚えている中に同じ数字の2枚があれば、それをめくる。なければ、知らない札をめくり、
- *   1枚目と同じ数字を覚えていれば、それをめくる
+ *   1枚目と同じ数字を覚えていれば、それをめくる（3枚そろえるときは、3枚とも覚えている数字から）
  * - ゲームの乱数は使わない。判断の揺れには、シードと手数と席から作った別の乱数を使う（記録の再現がずれないように）
  */
 
@@ -76,21 +76,22 @@ function decide(game, seat, profile, random) {
     const memory = memoryOf(game, seat, profile);
     const unknown = legal.filter(index => !memory.has(index));
 
-    if (game.open.length === 1) {
-        // 2枚目：1枚目と同じ数字を覚えていれば、それをめくる
+    if (game.open.length > 0) {
+        // 2枚目から：1枚目と同じ数字を覚えていれば、それをめくる
         const rank = rankOf(game.cards[game.open[0]]);
         const partner = legal.find(index => memory.has(index) && rankOf(memory.get(index)) === rank);
         if (partner !== undefined) return partner;
         return pickFrom(unknown.length > 0 ? unknown : legal, random);
     }
 
-    // 1枚目：覚えている中に同じ数字の2枚があれば、その片方をめくる
+    // 1枚目：覚えている中に、そろう枚数の同じ数字があれば、その1枚をめくる
     const byRank = new Map();
     for (const index of legal) {
         if (!memory.has(index)) continue;
         const rank = rankOf(memory.get(index));
-        if (byRank.has(rank)) return byRank.get(rank);
-        byRank.set(rank, index);
+        const same = [...(byRank.get(rank) ?? []), index];
+        if (same.length === game.size) return same[0];
+        byRank.set(rank, same);
     }
     return pickFrom(unknown.length > 0 ? unknown : legal, random);
 }

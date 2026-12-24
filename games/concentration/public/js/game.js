@@ -13,6 +13,10 @@
  * - すべて取られたら終わり。取った組の数が一番多い人の勝ち（同数なら、その全員の勝ち）
  * - 1人のときは、2枚めくった回数（手数）を数える（タイムは画面が計る）
  *
+ * 「3枚そろえる」（triple）
+ * - 同じ数字の3枚をめくると取れる。違う数字が出た時点で（2枚目でも）、伏せて次の人の番
+ * - 各数字は3枚（♠♥♦）。枚数の設定 24・40・52・54 は、24（A〜8）・30（A〜10）・39（A〜K）・39 枚になる
+ *
  * 決めたこと
  * - 最初の手番は、シードから決める
  */
@@ -38,33 +42,42 @@ export const isJoker = (card) => card[0] === 'X';
 export const sameRank = (a, b) => rankOf(a) === rankOf(b);
 export const normalizeCount = (count) => (COUNTS.includes(Number(count)) ? Number(count) : DEFAULT_COUNT);
 
+// 「3枚そろえる」のときの、枚数の設定ごとの札の数（3で割り切れる組）
+export const TRIPLE_COUNTS = { 24: 24, 40: 30, 52: 39, 54: 39 };
+
 // 枚数ごとの山。24枚は A〜6、40枚は A〜10、52枚は全部、54枚はジョーカー2枚を足す
-export function deckFor(count) {
+export function deckFor(count, triple = false) {
+    if (triple) {
+        const ranks = RANKS.slice(0, TRIPLE_COUNTS[count] / 3);
+        return ranks.flatMap(rank => SUITS.slice(0, 3).map(suit => rank + suit));
+    }
     const ranks = RANKS.slice(0, count === 24 ? 6 : count === 40 ? 10 : RANKS.length);
     const deck = ranks.flatMap(rank => SUITS.map(suit => rank + suit));
     return count === 54 ? [...deck, ...JOKERS] : deck;
 }
 
 export default class Game {
-    // players: [{ name, isCPU }]、options: { seed, count }
+    // players: [{ name, isCPU }]、options: { seed, count, triple }（triple がない古い保存は、2枚ずつ）
     constructor(players, options = {}) {
         if (!Array.isArray(players) || players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) {
             throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         }
         const seed = (options.seed ?? createSeed()) >>> 0;
         const count = normalizeCount(options.count);
-        this.options = { seed, count };
+        const triple = !!options.triple;
+        this.options = { seed, count, ...(triple && { triple }) };
+        this.size = triple ? 3 : 2;  // そろえる枚数
         const random = createRandom(seed);
-        this.cards = shuffle(deckFor(count), random); // 伏せた札の中身（ビューには出さない）
+        this.cards = shuffle(deckFor(count, triple), random); // 伏せた札の中身（ビューには出さない）
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU,
             pairs: 0, cards: []
         }));
         this.taken = this.cards.map(() => null); // 位置ごとの、取った人の席（まだ場にあれば null）
-        this.open = [];              // この手番でめくった位置（0〜1枚。2枚目をめくると、すぐに結果が決まる）
+        this.open = [];              // この手番でめくった位置（そろえる枚数になるか、違う数字が出ると、すぐに結果が決まる）
         this.seen = [];              // めくられた位置を順に（CPU の記憶に使う。ビューには出さない）
         this.turn = Math.floor(random() * this.players.length);
-        this.turns = 0;              // 2枚めくった回数（手数）
+        this.turns = 0;              // 結果が決まった回数（手数）
         this.phase = 'play';         // play：めくる / end：終わり
         this.winners = [];
         this.commands = [];
@@ -108,7 +121,7 @@ export default class Game {
         return true;
     }
 
-    // { type: 'flip', index }：手番の人が1枚めくる。2枚目なら、そろったかどうかを決める
+    // { type: 'flip', index }：手番の人が1枚めくる。そろう枚数になるか、違う数字が出たら、結果を決める
     flip(seat, { index }) {
         if (seat !== this.turn) return this.fail('あなたの番ではありません');
         if (!Number.isInteger(index) || index < 0 || index >= this.cards.length) return this.fail('そのカードはありません');
@@ -117,14 +130,15 @@ export default class Game {
         this.open.push(index);
         this.seen.push(index);
         this.emit({ type: 'flip', seat, index, card: this.cards[index], first: this.open.length === 1 });
-        if (this.open.length < 2) return true;
+        const matched = this.open.every(i => sameRank(this.cards[i], this.cards[this.open[0]]));
+        if (this.open.length < 2 || (matched && this.open.length < this.size)) return true;
 
         const indexes = [...this.open];
         const cards = indexes.map(i => this.cards[i]);
         const player = this.players[seat];
         this.turns++;
         this.open = [];
-        if (sameRank(cards[0], cards[1])) {
+        if (matched) {
             indexes.forEach(i => { this.taken[i] = seat; });
             player.pairs++;
             player.cards.push(...cards);

@@ -4,7 +4,7 @@
  *
  * 部屋には参加者・シード・枚数・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
  * 各プレイヤーにはビューだけを送る。伏せた札の中身は送らない（送るのは、めくられた札と取られた札だけ）
- * 2〜4人で遊ぶ。枚数と CPU の強さを部屋の設定に持つ
+ * 2〜4人で遊ぶ。枚数・CPU の強さ・そろえる枚数（2枚か3枚）を部屋の設定に持つ
  */
 
 import Game, { MAX_PLAYERS, COMMAND_FIELDS, DEFAULT_COUNT, normalizeCount } from '../../public/js/game.js';
@@ -18,16 +18,17 @@ export default {
     allowCpu: true,
 
     settings: {
-        defaults: () => ({ count: DEFAULT_COUNT, level: 'normal' }),
+        defaults: () => ({ count: DEFAULT_COUNT, level: 'normal', triple: false }), // triple がない古い部屋は、2枚
         validate: (patch, current) => ({
             count: patch?.count != null ? normalizeCount(patch.count) : current.count,
-            level: patch?.level != null ? normalizeLevel(patch.level) : current.level
+            level: patch?.level != null ? normalizeLevel(patch.level) : current.level,
+            triple: typeof patch?.triple === 'boolean' ? patch.triple : Boolean(current.triple)
         })
     },
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）。CPU の強さは記録とは別に持つ
     create: ({ players, random, settings }) => {
-        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), count: normalizeCount(settings?.count) });
+        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), count: normalizeCount(settings?.count), triple: Boolean(settings?.triple) });
         game.level = normalizeLevel(settings?.level);
         return game;
     },
