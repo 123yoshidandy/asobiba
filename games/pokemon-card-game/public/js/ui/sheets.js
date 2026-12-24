@@ -139,9 +139,23 @@ export function showPrompt(dialog, prompt, { onAnswer, onPeek, onDetail }) {
 }
 
 // ===== カードの説明 =====
+// 使えないワザ・にげる・特性の理由を、1件1行にする。理由が同じワザは「ワザA・ワザB：理由」にまとめる
+// attacks：[{ name, reason }]（使えるワザは reason が null）、abilities：[{ name, reason }]
+export function blockedNote({ attacks = [], retreat = null, abilities = [] }) {
+    const grouped = new Map();
+    for (const { name, reason } of attacks) {
+        if (reason) grouped.set(reason, [...(grouped.get(reason) ?? []), name]);
+    }
+    return [
+        ...[...grouped].map(([reason, names]) => `${names.join('・')}：${reason}`),
+        ...(retreat ? [`にげる：${retreat}`] : []),
+        ...abilities.filter(ability => ability.reason).map(({ name, reason }) => `${name}：${reason}`)
+    ].join('\n');
+}
+
 // actions：{ attacks: [使えるか...], retreat, ability, play } と、それぞれの処理 onAttack(index)・onRetreat()・onAbility()・onPlay()
-// note：今は使えない理由など、説明の下に薄く出す1行
-export function showDetail(dialog, { cardId, pokemon = null, actions = {}, playLabel = '使う', note = '', onAttack, onRetreat, onAbility, onToolAbility, onPlay }) {
+// note：今は使えない理由など、説明の下に薄く出す文（改行で行を分ける）。recommendPlay：ヒントのおすすめなら「使う」を光らせる
+export function showDetail(dialog, { cardId, pokemon = null, actions = {}, playLabel = '使う', note = '', recommendPlay = false, onAttack, onRetreat, onAbility, onToolAbility, onPlay }) {
     dialog.dataset.closable = 'true';
     // ワザ・特性のボタンは、説明をスクロールしなくても押せるよう、下のボタンの列にワザの名前で並べる
     const card = getCard(cardId);
@@ -155,7 +169,7 @@ export function showDetail(dialog, { cardId, pokemon = null, actions = {}, playL
         <div class="sheet-actions detail-actions">
             ${abilityButton}${toolButton}${attackButtons}
             ${actions.retreat ? '<button type="button" class="btn btn-secondary" data-retreat>にげる</button>' : ''}
-            ${actions.play ? `<button type="button" class="btn btn-primary" data-play>${playLabel}</button>` : ''}
+            ${actions.play ? `<button type="button" class="btn btn-primary${recommendPlay ? ' recommended' : ''}" data-play>${playLabel}</button>` : ''}
             <button type="button" class="btn btn-secondary" data-close>閉じる</button>
         </div>`;
     dialog.onclick = event => {

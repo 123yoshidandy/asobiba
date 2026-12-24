@@ -692,7 +692,7 @@ export default class Game {
         const stopped = ['asleep', 'paralyzed'].find(condition => this.hasCondition(active, condition));
         if (stopped) return `${CONDITION_NAMES[stopped]}のポケモンはにげられません`;
         if (this.hasEffect(active, 'cannotRetreat') || this.hookAny('blockRetreat', player, active)) return 'このポケモンはにげられません';
-        if (!player.bench.some(pokemon => pokemon.id === targetId)) return '入れ替えるベンチポケモンを選んでください';
+        if (!player.bench.some(pokemon => pokemon.id === targetId)) return player.bench.length ? '入れ替えるベンチポケモンを選んでください' : 'ベンチにポケモンがいません';
         if (this.energyUnits(active).length < this.retreatCost(active)) return 'にげるためのエネルギーが足りません';
         return null;
     }
@@ -2088,8 +2088,8 @@ export default class Game {
     // そのプレイヤーが今できる操作（画面で光らせる・CPUが選ぶ）
     getLegalActions(playerId) {
         const player = this.players[playerId];
-        // reasons：使えない手札・ワザの理由（本体が断るときの文。説明を開いたときに出す）
-        const actions = { hand: {}, handAbilities: [], discardActions: [], toolAbilities: [], attacks: [], retreat: [], abilities: [], stadium: false, endTurn: false, reasons: { hand: {}, attacks: [] } };
+        // reasons：使えない手札・ワザ・にげる・特性の理由（本体が断るときの文。説明を開いたときに出す）
+        const actions = { hand: {}, handAbilities: [], discardActions: [], toolAbilities: [], attacks: [], retreat: [], abilities: [], stadium: false, endTurn: false, reasons: { hand: {}, attacks: [], retreat: null, abilities: {}, toolAbilities: {} } };
         if (this.checkMain(player)) return actions;
         const targets = this.inPlay(player).map(pokemon => pokemon.id);
         player.hand.forEach(inst => {
@@ -2127,8 +2127,15 @@ export default class Game {
         actions.reasons.attacks = attacks.map((_, index) => this.checkAttack(player, index) ?? null);
         actions.attacks = actions.reasons.attacks.map(reason => !reason);
         actions.retreat = player.bench.map(pokemon => pokemon.id).filter(id => !this.checkRetreat(player, id));
-        actions.abilities = targets.filter(id => !this.checkAbility(player, id));
-        actions.toolAbilities = targets.filter(id => !this.checkAbility(player, id, 'tool'));
+        if (actions.retreat.length === 0) actions.reasons.retreat = this.checkRetreat(player, player.bench[0]?.id);
+        // 特性を使うボタンがあるはずのポケモンだけ、使えない理由を残す
+        for (const [from, key] of [[null, 'abilities'], ['tool', 'toolAbilities']]) {
+            actions[key] = targets.filter(id => {
+                const error = this.checkAbility(player, id, from);
+                if (error && this.activatedAbility(this.ownPokemon(player, id), from)?.type === 'activated') actions.reasons[key][id] = error;
+                return !error;
+            });
+        }
         // トラッシュから使える効果（同じ名前のカードは1つにまとめる）
         const labels = new Set();
         player.discard.forEach(inst => {
