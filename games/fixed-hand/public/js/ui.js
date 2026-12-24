@@ -196,6 +196,8 @@ export default class UI {
             if (el.dataset.end === 'result') return $('#result').showModal();
             if (el.dataset.end === 'again') return $('#again').click();
             if (el.dataset.cmd) return this.send(JSON.parse(el.dataset.cmd));
+            // 向きを変える・やめるときは、おすすめの表示も消す（案内が見えるように）
+            if (['turn', 'cancel'].includes(el.dataset.tap)) this.hint = null;
             const command = Board.onTap(el, this.context());
             if (command) return this.send(command);
             music.play('select');
@@ -240,7 +242,7 @@ export default class UI {
         const command = this.controller.hint();
         if (!command) return;
         music.play('select');
-        this.sel = {};
+        this.sel = Board.hintSelection(command);
         this.hint = { at: this.view.logCount, command };
         this.render();
     }
