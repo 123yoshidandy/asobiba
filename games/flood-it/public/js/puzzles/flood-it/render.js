@@ -11,6 +11,8 @@ import { boardAfter, startBoard, options, isComplete, colorName, starsFor } from
 const CELL = 40; // 1マスの大きさ（viewBox の単位）
 const CHIP = 6; // 領域の枠の内側のすきま
 
+const OUT_TEXT = '手数切れ。「待った」か「最初から」で戻れます';
+
 // 色の並び（色覚にかかわらず分かるよう、色相と明るさを変えてある。番号も添える）
 export const PALETTE = ['#d9453a', '#f1c232', '#3fa34d', '#3a78d1', '#8a55b8', '#ee8fb4'];
 
@@ -110,11 +112,15 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         }
     };
 
+    // 手数を使い切って、まだそろっていない
+    const outOfMoves = () => !readOnly && !decoration.solved && state.moves.length >= limit && !isComplete(board);
+
     const paintPalette = () => {
         const live = new Set(options(board, colors).map(o => o.color));
+        const out = outOfMoves();
         const highlight = new Set(decoration.highlight ?? []);
         swatches.forEach((button, color) => {
-            button.classList.toggle('dead', !live.has(color) || Boolean(decoration.solved));
+            button.classList.toggle('dead', !live.has(color) || Boolean(decoration.solved) || out);
             button.classList.toggle('current', color === board.color);
             button.classList.toggle('recommended', highlight.has(color));
             button.disabled = Boolean(decoration.solved) && !readOnly;
@@ -133,6 +139,9 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         if (decoration.solved) {
             const stars = starsFor(puzzle, moves);
             count.innerHTML = `クリア！ <span aria-label="星${stars}つ">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</span>　${moves} 手（上限 ${limit} 手）`;
+        } else if (outOfMoves()) {
+            count.classList.add('note');
+            count.textContent = OUT_TEXT;
         } else {
             const done = Math.round((board.count / (size * size)) * 100);
             count.innerHTML = `手数 <b>${moves}</b> / ${limit}　領域 ${done}%`;
@@ -150,10 +159,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
 
     function choose(color) {
         if (readOnly || decoration.solved) return;
-        if (state.moves.length >= limit && !isComplete(board)) {
-            flash('手数を使い切りました。「待った」か「最初から」で戻れます');
-            return;
-        }
+        if (outOfMoves()) return; // 理由は、盤の下に出したまま
         if (color === board.color) {
             flash('いまの領域と同じ色です');
             return;
