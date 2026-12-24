@@ -899,7 +899,7 @@ export default class UI {
             return;
         }
         if (view.phase === 'end') {
-            a.innerHTML = `<button class="btn primary" data-act="result">結果</button>${view.you === null ? '' : '<button class="btn" data-end="again">もう一度</button>'}`;
+            a.innerHTML = `<button class="btn primary" data-act="result">結果</button>${view.you === null ? '' : '<button class="btn secondary" data-end="again">もう一度</button>'}`;
             return;
         }
         const turn = this.myTurn() && !view.pending && !this.tool;
