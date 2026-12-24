@@ -217,14 +217,16 @@ export default class Game {
         } else if (c.type === 'rotate') {
             this.tiles[c.tile].rot = c.rot;
             this.rotated.push(c.tile);
-            this.emit({ type: 'rotate', seat, tile: c.tile, rot: c.rot });
-            this.log(`${name}：タイルを回しました`);
+            const { suspect } = this.tiles[c.tile];
+            this.emit({ type: 'rotate', seat, tile: c.tile, rot: c.rot, suspect });
+            this.log(`${name}：${SUSPECT_NAME[suspect]}のタイルを回しました`);
         } else if (c.type === 'exchange') {
             [this.tiles[c.a], this.tiles[c.b]] = [this.tiles[c.b], this.tiles[c.a]];
             // 回したタイルの記録も、タイルと一緒に動かす
             this.rotated = this.rotated.map(p => (p === c.a ? c.b : p === c.b ? c.a : p));
-            this.emit({ type: 'exchange', seat, a: c.a, b: c.b });
-            this.log(`${name}：タイルを入れ替えました`);
+            const suspects = [this.tiles[c.a].suspect, this.tiles[c.b].suspect];
+            this.emit({ type: 'exchange', seat, a: c.a, b: c.b, suspects });
+            this.log(`${name}：${SUSPECT_NAME[suspects[0]]}と${SUSPECT_NAME[suspects[1]]}のタイルを入れ替えました`);
         } else if (c.type === 'alibi') {
             const card = this.deck.shift();
             if (this.roleOfSeat(seat) === JACK) {
@@ -259,7 +261,11 @@ export default class Game {
         if (!jackSeen) this.hourglasses += 1;
         this.lastWitness = { round: this.round, visible: [...visible], jackSeen, cleared };
         this.emit({ type: 'witness', round: this.round, jackSeen, visible: [...visible], cleared });
-        this.log(jackSeen ? `目撃あり：見えていない${cleared.length}人が無実` : `目撃なし：見えていた${cleared.length}人が無実。ジャック側に砂時計`);
+        // 誰が見えたか・誰が無実になったかは、盤の上で全員に分かる
+        const names = (keys) => keys.map(k => SUSPECT_NAME[k]).join('・') || 'なし';
+        this.log(jackSeen
+            ? `目撃あり（見えた：${names([...visible])}）：無実になったのは${names(cleared)}`
+            : `目撃なし：見えていた${names(cleared)}が無実。ジャック側に砂時計`);
         const caught = this.suspectsLeft().length === 1;
         const escaped = this.totalHourglasses() >= HOURGLASSES_TO_WIN;
         if (this.standoff) {

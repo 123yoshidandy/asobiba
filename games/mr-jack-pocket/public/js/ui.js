@@ -16,7 +16,7 @@ import { normalizeLevel } from './cpu-player.js';
 import { JACK, DETECTIVE, visibleSuspects, wallOf, pickOrder } from './game.js';
 import { SUSPECTS, DETECTIVES, TOKENS, ACTION_NAMES, ROUNDS, HOURGLASSES_TO_WIN } from './data.js';
 import { TRACK, spaceCell } from './board.js';
-import { jokerTap } from './picks.js';
+import { jokerTap, tapRefusal, opponentMarks, actionText, witnessText } from './picks.js';
 import * as Motion from './motion/motion.js';
 import { symbolsSvg, icon, districtShape, detectiveShape, actionIcon, portraitSvg } from './art.js';
 import { pic } from './help-pictures.js';
@@ -35,6 +35,7 @@ const CPU_ACTION_DELAY_MS = 900; // game-controller.js と同じ（オンライ�
 const NAME = Object.fromEntries(SUSPECTS.map(s => [s.key, s.name]));
 const DET_NAME = Object.fromEntries(DETECTIVES.map(d => [d.key, d.name]));
 const ROLE_NAME = ['ジャック側', '刑事側'];
+const STANDOFF_TEXT = 'ジャックが見えれば刑事側の勝ち';
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -253,7 +254,7 @@ export default class UI {
     }
 
     tapBoard(event) {
-        if (!this.myTurn() || !this.sel) return;
+        if (!this.myTurn()) return;
         const p = this.toBoard(event);
         if (!p) return;
         const col = Math.floor(p.x / 10);
@@ -266,15 +267,19 @@ export default class UI {
             const c = spaceCell(k);
             return c.row === row && c.col === col;
         }) ?? null;
+        // 盤の外側の角など、何もないところは知らせない
+        if (pos === null && space === null) return;
+        const refusal = tapRefusal(v, s, pos, space);
+        if (refusal) {
+            music.play('error');
+            this.toast(refusal);
+            return;
+        }
         if (['holmes', 'watson', 'toby'].includes(s.action)) {
-            if (space === null) return;
-            const steps = (space - v.detectives[s.action] + TRACK) % TRACK;
-            if (steps === 1 || steps === 2) s.steps = steps;
+            s.steps = (space - v.detectives[s.action] + TRACK) % TRACK;
         } else if (s.action === 'joker') {
-            if (space === null) return;
             Object.assign(s, jokerTap(v.detectives, s, space));
         } else if (s.action === 'rotate') {
-            if (pos === null || v.rotated.includes(pos)) return;
             if (s.tile !== pos) {
                 s.tile = pos;
                 s.rot = (v.tiles[pos].rot + 1) % 4;
@@ -283,7 +288,6 @@ export default class UI {
                 if (s.rot === v.tiles[pos].rot) s.rot = (s.rot + 1) % 4;
             }
         } else if (s.action === 'exchange') {
-            if (pos === null) return;
             if (s.a === undefined || (s.a !== undefined && s.b !== undefined)) {
                 s.a = pos;
                 s.b = undefined;
@@ -540,6 +544,18 @@ export default class UI {
                 if (s.b === undefined) view.tiles.forEach((t, pos) => { if (pos !== s.a) box(pos, 'hint-tile'); });
             }
         }
+        // 相手の直前の手の枠
+        if (view.phase !== 'end') {
+            const foe = opponentMarks(view, this.myTurn());
+            foe.tiles.forEach(pos => {
+                const { x, y } = tileXY(pos);
+                marks += `<rect class="foe" x="${x + 0.8}" y="${y + 0.8}" width="8.4" height="8.4" rx="1"/>`;
+            });
+            foe.detectives.forEach(key => {
+                const { x, y } = spaceXY(view.detectives[key]);
+                marks += `<circle class="foe" cx="${x}" cy="${y}" r="4.3"/>`;
+            });
+        }
         if (view.rotated.length) view.rotated.forEach(pos => {
             const { x, y } = tileXY(pos);
             marks += `<use class="rotated" href="#i-rotate" x="${x + 0.4}" y="${y + 6.6}" width="3" height="3"/>`;
@@ -565,7 +581,13 @@ export default class UI {
         } else {
             text = '相手が考えています';
         }
-        $('#note').innerHTML = escapeHtml(text);
+        // 上の段：続けている理由と、前の目撃
+        let last = '';
+        if (view.phase !== 'end') {
+            if (view.standoff) last += `<b>${STANDOFF_TEXT}</b> `;
+            if (view.lastWitness) last += escapeHtml(`前の目撃：${witnessText(view.lastWitness)}`);
+        }
+        $('#note').innerHTML = `<span class="last">${last}</span><span>${escapeHtml(text)}</span>`;
     }
 
     renderActions(view) {
@@ -583,13 +605,20 @@ export default class UI {
     }
 
     announce(view, fresh) {
+        // まとめて届いた分は、上書きしないように1つの知らせにする
+        const watching = ROLE_NAME[view.you] === undefined;
+        const lines = [];
         fresh.forEach(e => {
             if (e.type === 'witness') {
-                this.toast(e.jackSeen ? `目撃あり：${e.cleared.length}人が無実` : `目撃なし：${e.cleared.length}人が無実、ジャック側に砂時計`);
-            } else if (e.type === 'alibi' && e.seat !== view.you) {
-                this.toast(e.card ? `アリバイ：${NAME[e.card]}` : '相手がアリバイカードを引きました');
+                lines.push(`目撃${witnessText(e)}`, `${e.cleared.length}人が無実${e.jackSeen ? '' : '、ジャック側に砂時計'}`);
+            } else if (e.type === 'standoff') {
+                lines.push(`正体は絞られたが砂時計もそろった。${STANDOFF_TEXT}`);
+            } else if (e.seat !== undefined && e.seat !== view.you) {
+                const text = actionText(e, watching ? ROLE_NAME[e.seat] : '相手');
+                if (text) lines.push(text);
             }
         });
+        if (lines.length) this.toast(lines.join('\n'));
     }
 
     // ヒント：おすすめの手を下書きにし、その行動タイルに印を付ける。「決定」はしない
@@ -645,7 +674,9 @@ export default class UI {
         const reason = { caught: 'ジャックの正体を突き止めました', hourglasses: '砂時計が6つそろいました', time: '8ラウンドを逃げ切りました', both: v.winner === DETECTIVE ? '砂時計はそろったが、正体を絞ったあと、ジャックが見えました' : '正体は絞られたが、見えないまま逃げ切りました' }[v.endReason];
         $('#result-reason').textContent = `${ROLE_NAME[v.winner]}の勝ち：${reason}`;
         const cards = (v.jackCards ?? []).map(k => `${portraitSvg(k)}`).join('');
+        const witness = v.lastWitness ? `<p class="result-meta">最後の目撃：${escapeHtml(witnessText(v.lastWitness))}</p>` : '';
         $('#result-body').innerHTML = `<div class="reveal">${portraitSvg(v.jack)}<span>ジャックは<b>${escapeHtml(NAME[v.jack])}</b></span></div>
+            ${witness}
             <p class="result-meta">砂時計 ${v.totalHourglasses}つ（目撃 ${v.hourglasses}・アリバイ ${(v.totalHourglasses ?? 0) - v.hourglasses}）${cards ? `<span class="cards">${cards}</span>` : ''}</p>`;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         $('#result').showModal();
@@ -656,6 +687,6 @@ export default class UI {
         el.innerHTML = escapeHtml(message);
         el.classList.add('show');
         clearTimeout(this.toastTimer);
-        this.toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+        this.toastTimer = setTimeout(() => el.classList.remove('show'), message.includes('\n') ? 4200 : 2600);
     }
 }
