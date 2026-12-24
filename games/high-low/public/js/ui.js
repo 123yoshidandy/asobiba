@@ -163,6 +163,20 @@ export default class UI {
         this.startGame({ players, options: {}, level });
     }
 
+    // タイトルの選びではなく、今の対局の人数・相手・強さで始める
+    playAgain() {
+        if (!this.controller) return this.newGame();
+        this.startGame(this.controller.rematchSetup(this.settings.level));
+    }
+
+    // 端末内の対局：遊び方・履歴を開いている間は、CPU の番を止める（オンラインは止めない）
+    updatePause() {
+        const controller = this.controller;
+        if (!controller || controller.isOnline) return;
+        if ($('#help').open || $('#log-dialog').open) controller.pause();
+        else controller.resume();
+    }
+
     stopGame() {
         this.controller?.stop();
         this.controller = null;
@@ -202,19 +216,25 @@ export default class UI {
             }
         });
         $('#again').addEventListener('click', () => {
-            if (!this.controller?.isOnline) return this.newGame();
+            if (!this.controller?.isOnline) return this.playAgain();
             $('#result').close();
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });
         $('#result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
         $('#home').addEventListener('click', () => this.goHome());
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
-        $('#open-help-game').addEventListener('click', () => $('#help').showModal());
+        $('#open-help-game').addEventListener('click', () => {
+            $('#help').showModal();
+            this.updatePause();
+        });
         $('#open-log').addEventListener('click', () => {
             $('#log').innerHTML = this.logLines.map(line => `<li>${escapeHtml(line)}</li>`).join('');
             $('#log-dialog').showModal();
+            this.updatePause();
             $('#log').scrollTop = $('#log').scrollHeight;
         });
+
+        ['#help', '#log-dialog'].forEach(id => $(id).addEventListener('close', () => this.updatePause()));
 
         // ダイアログは外側のタップと「閉じる」で閉じる（結果は、外側では閉じない）
         document.querySelectorAll('dialog').forEach(dialog => {

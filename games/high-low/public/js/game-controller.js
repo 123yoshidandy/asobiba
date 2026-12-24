@@ -32,6 +32,8 @@ export default class LocalGameController {
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
         this.level = normalizeLevel(setup.level);
+        this.savedLevel = setup.level;   // 前の版の保存には無いことがある
+        this.paused = false;
         this.game = setup.commands
             ? Game.replay(setup.players, setup.options, setup.commands)
             : new Game(setup.players, setup.options);
@@ -82,7 +84,7 @@ export default class LocalGameController {
         this.cancelCpu?.();
         this.cancelCpu = null;
         const game = this.game;
-        if (cpuActors(game)[0] === undefined) return;
+        if (this.paused || cpuActors(game)[0] === undefined) return;
         const [min, max] = CPU_DELAY_MS;
         const delay = min + Math.random() * (max - min);
         if (this.stallGuard.stopped(this.game)) return;
@@ -104,6 +106,24 @@ export default class LocalGameController {
                 }
             }
         }, delay);
+    }
+
+    // 遊び方や履歴の窓を開いている間は、CPU の番を進めない
+    pause() {
+        this.paused = true;
+        this.stop();
+    }
+
+    resume() {
+        if (!this.paused) return;
+        this.paused = false;
+        this.scheduleCpu();
+    }
+
+    // 「もう一度」の設定：今の対局と同じ人・相手・強さ（保存に強さが無かったときは fallbackLevel）
+    rematchSetup(fallbackLevel) {
+        const players = this.game.players.map(({ name, isCPU }) => ({ name, isCPU }));
+        return { players, options: {}, level: this.savedLevel ? this.level : fallbackLevel };
     }
 
     save() {
