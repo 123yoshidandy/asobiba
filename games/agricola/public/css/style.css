@@ -109,10 +109,11 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .harvest-band small { color: var(--muted); }
 
 .bar { display: flex; align-items: center; gap: 6px; flex: none; height: 34px; }
-.status { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; padding-left: 4px; font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; }
+/* 2行：上にラウンドと収穫まで、下にだれの番か（番は切れないように1行を使う） */
+.status { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; column-gap: 8px; padding-left: 4px; font-size: 14px; line-height: 16px; font-weight: 800; white-space: nowrap; overflow: hidden; }
 .status .round { color: var(--muted); font-size: 12px; }
 .status .harvest { color: var(--muted); font-size: 12px; }
-.status .who { overflow: hidden; text-overflow: ellipsis; }
+.status .who { flex-basis: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .status .who.me { color: var(--gold); }
 
 .amt { display: inline-flex; align-items: center; gap: 1px; white-space: nowrap; }
@@ -384,5 +385,5 @@ dialog h2:focus-visible { outline: none; }
 /* 狭い画面では、手番の案内が切れないように、上の帯の間を詰める */
 @media (max-width: 440px) {
     .bar { gap: 3px; }
-    .status { gap: 4px; padding-left: 0; }
+    .status { column-gap: 4px; padding-left: 0; }
 }
