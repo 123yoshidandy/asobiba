@@ -17,6 +17,8 @@ import { music } from './music.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { snapshot, animateDiff } from './anim.js';
+import { startFirstSteps } from './first-steps.js';
+import firstSteps from './first-steps-data.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
 const GAME = 'puerto-rico';
@@ -738,6 +740,8 @@ function setup() {
     registerServiceWorker();
     // 確かめるときに使う
     window.__app = { get controller() { return controller; }, get view() { return view; }, get ui() { return ui; }, startGame, send, online };
+    // はじめての1局だけ、押す所を案内する
+    startFirstSteps(firstSteps, () => controller);
 }
 
 setup();

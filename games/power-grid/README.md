@@ -102,6 +102,10 @@ URL：https://github.com/amirbawab/PowerGrid 、https://github.com/brentjohnson/
 - 上の人の欄は、手番の順に、お金・都市の数・発電所の番号。下の段は、自分の発電所（燃料の数）と、送電できる数・都市の数・山の枚数
 - 操作のたびに途中経過を保存し、タイトル画面の「続きから」で再開できる
 
+## はじめの案内
+
+この端末で遊んだことのない人の、CPU との最初の1局だけ、自分の番に「いまの場面」と「次に押す所」を出して光らせる（`public/js/first-steps.js`。段の中身は `first-steps-data.js`）。「案内を閉じる」でやめられ、遊び方の「はじめの案内をもう一度」で出し直せる。オンラインでは出さない。
+
 ## CPU
 
 強さは「やさしい」「ふつう」「つよい」の3つ（旧い保存の `hard`・`expert` は `strong`、`practice`・`novice` は `easy` に読み替える。`normalizeLevel`）。CPU は、その席のビュー（`createGameView`）だけを受け取って決める（`chooseCommand(view, level)`）。山の並びは見えない。ゲームの乱数も使わない（`public/js/cpu-player.js`）。

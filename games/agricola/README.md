@@ -112,6 +112,10 @@
 - 上の人の欄と自分の欄を押すと、その人の農場と、いま終わったときの点が見られる
 - 操作のたびに途中経過を保存し、タイトル画面の「続きから」で再開できる
 
+## はじめの案内
+
+この端末で遊んだことのない人の、CPU との最初の1局だけ、自分の番に「いまの場面」と「次に押す所」を出して光らせる（`public/js/first-steps.js`。段の中身は `first-steps-data.js`）。「案内を閉じる」でやめられ、遊び方の「はじめの案内をもう一度」で出し直せる。オンラインでは出さない。
+
 ## CPU
 
 強さは「やさしい・ふつう・つよい」の3つ（内部の名前は easy・normal・strong。古い名前 hard・expert・practice などは `normalizeLevel` で読み替える）。CPU は、その席のビュー（`createGameView`）だけを受け取って決める（`chooseCommand(view, level)`）。ゲームの中はのぞかず、ゲームの乱数も使わない。農場の計算は、ゲームと同じ `farm.js`・`cooking.js` の関数を使う（`public/js/cpu-player.js`）。

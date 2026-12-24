@@ -155,8 +155,8 @@ export default class BoardView {
         (marks.hexes ?? new Set()).forEach(id => {
             const p = hexCenter(id);
             const shape = MAP.hexes[id].terrain === 'home'
-                ? el('circle', { cx: p.x, cy: p.y, r: 8.3, class: 'hl' })
-                : el('polygon', { points: HEX_POINTS, transform: `translate(${p.x.toFixed(2)},${p.y.toFixed(2)}) scale(.9)`, class: 'hl' });
+                ? el('circle', { cx: p.x, cy: p.y, r: 8.3, class: 'hl', 'data-hex': id })
+                : el('polygon', { points: HEX_POINTS, transform: `translate(${p.x.toFixed(2)},${p.y.toFixed(2)}) scale(.9)`, class: 'hl', 'data-hex': id });
             hl.append(shape);
         });
         (marks.chosen ?? new Set()).forEach(id => {

@@ -701,7 +701,7 @@ export default class UI {
         options.forEach(opt => {
             const pay = opt.ok === false ? this.affordable(opt.cost) : { ok: true, plan: [] };
             const sub = !pay.ok ? this.shortage(opt.cost) : pay.plan?.length ? `交換して払う：${planText(pay.plan)}` : '';
-            body += `<button class="opt" ${pay.ok ? this.act(() => this.sendPaid(opt.command, opt.cost)) : 'disabled'}><span class="opt-main"><span class="opt-title">${opt.label}</span>${sub ? `<span class="opt-sub">${sub}</span>` : ''}</span><span class="opt-side">${costHtml(opt.cost)}</span></button>`;
+            body += `<button class="opt" data-type="${opt.command.type}" ${pay.ok ? this.act(() => this.sendPaid(opt.command, opt.cost)) : 'disabled'}><span class="opt-main"><span class="opt-title">${opt.label}</span>${sub ? `<span class="opt-sub">${sub}</span>` : ''}</span><span class="opt-side">${costHtml(opt.cost)}</span></button>`;
         });
         // 駒が足りなくて、選べる行動が出ないとき
         const pieces = [];
@@ -1013,7 +1013,7 @@ export default class UI {
 
     bonusList(onPick) {
         const s = this.view.state;
-        return Object.entries(s.bonusPool).map(([id, coins]) => `<button class="opt" ${this.act(() => onPick(id))}><span class="opt-main"><span class="opt-title">${BONUS_CARDS[id].text}</span></span>${coins ? `<span class="tag">${ICONS.C}+${coins}</span>` : ''}</button>`).join('');
+        return Object.entries(s.bonusPool).map(([id, coins]) => `<button class="opt" data-bonus="${id}" ${this.act(() => onPick(id))}><span class="opt-main"><span class="opt-title">${BONUS_CARDS[id].text}</span></span>${coins ? `<span class="tag">${ICONS.C}+${coins}</span>` : ''}</button>`).join('');
     }
 
     promptText(w) {

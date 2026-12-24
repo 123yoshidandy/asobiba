@@ -118,7 +118,7 @@ export default class MapView {
         marks.replaceChildren();
         Object.entries(pick).forEach(([city, cost]) => {
             const p = this.pos[city];
-            const g = el('g', { transform: `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`, class: city === selected ? 'pick selected' : 'pick' });
+            const g = el('g', { transform: `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`, class: city === selected ? 'pick selected' : 'pick', 'data-city': city });
             g.append(el('circle', { r: R + 4 }));
             const tag = el('g', { transform: `translate(${R + 6} ${-R - 2})`, class: 'price' });
             tag.append(el('rect', { x: -2, y: -9, width: 26, height: 13, rx: 4 }));
