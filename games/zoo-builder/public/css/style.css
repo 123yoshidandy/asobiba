@@ -128,6 +128,9 @@ b { font-weight: 800; }
 .others { flex: none; display: flex; justify-content: center; gap: 5px; }
 .mini { min-width: 0; flex: 1 1 0; max-width: 112px; padding: 3px; border-radius: 9px; border: 1px solid var(--panel-line); background: var(--panel); }
 .mini.active, .mine.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.who i { font-style: normal; }
+.who .ellipsis + span { margin-left: auto; }
+.who span + span + span { margin-left: -4px; }
 .who { display: flex; justify-content: space-between; gap: 4px; font-size: 11px; font-weight: 800; white-space: nowrap; }
 .who .ellipsis { flex: 1 1 0; }
 .zoo { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; }
@@ -146,7 +149,8 @@ b { font-weight: 800; }
 .shape { min-width: 0; min-height: 44px; padding: 0; border-radius: 10px; border: 2px solid var(--panel-line); background: var(--panel); font-size: 12px; font-weight: 800; white-space: nowrap; cursor: pointer; }
 .pick:disabled, .shape:disabled { cursor: default; color: var(--text); }
 .picked { outline: 3px solid var(--accent); outline-offset: -1px; }
-.mine { flex: none; align-self: center; width: min(100%, 300px); padding: 4px; border-radius: 12px; border: 1px solid var(--panel-line); background: var(--panel); }
+/* 自分の園は、画面の高さから、ほかの段（帯・知らせ・ボタン・ほかの園・市場・形）を引いた残りに収める */
+.mine { flex: none; align-self: center; width: min(100%, 300px, max(190px, calc(100dvh - 422px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))); padding: 4px; border-radius: 12px; border: 1px solid var(--panel-line); background: var(--panel); }
 .mine .zoo .cell { font-size: 20px; cursor: pointer; }
 .mine .zoo .cell:disabled { cursor: default; }
 .cell.pickable { box-shadow: inset 0 0 0 2px var(--accent); }
@@ -158,8 +162,18 @@ b { font-weight: 800; }
 
 @media (max-height: 700px) and (orientation: portrait) {
     .title-art { display: none !important; }
-    .mine { width: min(100%, 260px); }
-    .mini { max-width: 80px; }
+    /* 低い画面では、ほかの園の名前と点を横に置き、市場は印と名前を横に並べて詰める（合わせて約336px） */
+    .table { gap: 4px; }
+    .mine { width: min(100%, 300px, max(190px, calc(100dvh - 338px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))); }
+    .mini { display: flex; flex-direction: row-reverse; align-items: center; gap: 3px; max-width: 124px; }
+    .mini .zoo { flex: none; width: 56px; gap: 1px; }
+    .mini .cell { border-width: 1px; font-size: 7px; }
+    .mini .who { flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 0; line-height: 1.3; }
+    .mini .who .ellipsis { flex: none; }
+    .mini .who span { margin: 0; overflow: hidden; }
+    .mini .who i { display: none; }
+    .pick { flex-direction: row; justify-content: center; gap: 3px; padding: 3px 0; }
+    .pick .tile { width: 28px; height: 28px; font-size: 17px; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
     #app { max-width: 900px; }
@@ -191,12 +205,12 @@ dialog h2:focus-visible { outline: none; }
 .note:empty { display: none; }
 
 .result-list, .log-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; }
-.result-list li { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 10px; background: var(--panel); }
+.result-list li { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; padding: 6px 14px; border-radius: 10px; background: var(--panel); }
 .result-list li.mine .r-name { color: var(--accent); }
 .result-list li.winner { box-shadow: inset 0 0 0 2px var(--gold); }
 .r-place { min-width: 40px; font-weight: 800; color: var(--gold); }
 .r-name { font-weight: 800; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.r-card { margin-left: auto; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.r-card { flex-basis: 100%; padding-left: 48px; font-size: 13px; color: var(--muted); white-space: nowrap; }
 .log-list { gap: 2px; font-size: 13px; line-height: 1.6; }
 .log-list li { padding: 2px 6px; border-bottom: 1px solid rgba(255, 255, 255, .07); }
 

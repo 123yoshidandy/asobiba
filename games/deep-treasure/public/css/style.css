@@ -130,6 +130,7 @@ b { font-weight: 800; }
 .seat.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .who { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 800; white-space: nowrap; }
 .who .ellipsis { flex: 1 1 0; }
+.who i { font-style: normal; }
 .tribes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; font-size: 13px; font-weight: 800; }
 .tribes > span { display: flex; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap; }
 .dive { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 12px; font-weight: 800; }
@@ -154,6 +155,28 @@ b { font-weight: 800; }
 
 @media (max-height: 700px) and (orientation: portrait) {
     .title-art { display: none !important; }
+    /* 低い画面では、めくった札があっても自分の欄まで収まるように詰める（3人の相手・招いた人物5人で、場は約385px） */
+    #screen-game:not([hidden]) { gap: 4px; }
+    .message { height: 34px; }
+    .table { gap: 3px; }
+    .others { gap: 3px; }
+    .others .seat { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; column-gap: 4px; line-height: 18px; }
+    .others .who { display: contents; }
+    .others .who > .ellipsis { grid-area: 1 / 1; }
+    .others .tribes { grid-area: 1 / 2; gap: 2px; font-size: 12px; }
+    .others .tribe { width: 15px; height: 15px; font-size: 10px; margin-right: 1px; }
+    .others .score { grid-area: 1 / 3; display: flex; gap: 4px; font-size: 11px; }
+    .others .score i { display: none; }
+    .card.big { width: 34px; height: 40px; font-size: 11px; line-height: 1; }
+    .card.big b { font-size: 16px; }
+    .card.monster.big { font-size: 17px; }
+    .lord { min-height: 44px; gap: 0; padding: 2px 6px; line-height: 1.25; }
+    .lord-power { font-size: 10px; line-height: 1.2; }
+    .caption { line-height: 14px; }
+    .council { min-height: 40px; }
+    .mine { line-height: 1.3; }
+    .mine .joined { gap: 0 6px; font-size: 10px; line-height: 15px; }
+    .mine .joined .tribe { width: 13px; height: 13px; font-size: 9px; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
     #app { max-width: 900px; }
@@ -185,12 +208,12 @@ dialog h2:focus-visible { outline: none; }
 .note:empty { display: none; }
 
 .result-list, .log-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; }
-.result-list li { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 10px; background: var(--panel); }
+.result-list li { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; padding: 6px 14px; border-radius: 10px; background: var(--panel); }
 .result-list li.mine .r-name { color: var(--accent); }
 .result-list li.winner { box-shadow: inset 0 0 0 2px var(--gold); }
 .r-place { min-width: 40px; font-weight: 800; color: var(--gold); }
 .r-name { font-weight: 800; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.r-card { margin-left: auto; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.r-card { flex-basis: 100%; padding-left: 48px; font-size: 13px; color: var(--muted); white-space: nowrap; }
 .log-list { gap: 2px; font-size: 13px; line-height: 1.6; }
 .log-list li { padding: 2px 6px; border-bottom: 1px solid rgba(255, 255, 255, .07); }
 
