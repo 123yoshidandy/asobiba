@@ -39,6 +39,7 @@
                 <div class="buttons">
                     <button id="resume" class="btn primary" hidden>続きから</button>
                     <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="online" class="btn secondary" hidden>オンラインで遊ぶ</button>
                 </div>
                 <p id="record" class="record"></p>
             </div>
@@ -56,6 +57,8 @@
                 <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
                 <a class="icon-btn feedback-link" href="../feedback/?game=busy-diner" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
             </div>
+            <!-- オンラインの残り時間と、全員の結果（solo-race-kit の RaceHud が中に作る） -->
+            <div id="race-hud" class="race-hud"></div>
             <div id="field" class="field">
                 <div id="seats" class="seats" role="group" aria-label="カウンターの席。押すとお盆を出す"></div>
                 <div class="tray-row">
@@ -107,6 +110,8 @@
             <div data-pic="score"></div>
             <h3>難しさ</h3>
             <p>やさしいは席が2つで品は4種類、注文は1〜2品。ふつうは3席・5種類・2〜3品。むずかしいは3席・6種類・2〜4品で、注文が早く隠れます。どれも、はじめはゆっくり客が来ます。</p>
+            <h3>オンライン</h3>
+            <p>「オンラインで遊ぶ」で、2〜4人（CPU も入れられる。人間は2人以上）が同時に遊びます。全員が<strong>同じ出だしの店</strong>に挑んで競います。3分の営業が終わったら確定します。オンラインの間は止められません。ひとりの記録・途中の保存には数えません。</p>
         </div>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>
