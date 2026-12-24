@@ -15,6 +15,9 @@
  *   - だれも言わない（全員が「しない」か、時間切れ）：場のカードはそのまま残り、次の人へ
  * - 先に手札をなくした人の勝ち。最後のカードにダウトを言われて本当だったときも、上がり（うそなら引き取って続ける）
  *
+ * 設定（options.near）：宣言する数字を、前の宣言の「前・同じ・次」から選べる（1手ごとに自動では進まない）。最初の1手は A。
+ *   play の rank（RANKS の番号）で宣言する。rank は「直前の宣言」を表し、ダウトのあともそのまま
+ *
  * 細かい所は、次のように決めた
  * - 最初に出す人は、シードから決める。最初の数字は A
  * - 引き取ったあとの手番は、ダウトに関係なく、出した人の次の席。数字も1つ進む
@@ -56,6 +59,10 @@ export const rankIndex = (card) => RANKS.indexOf(card[0]);
 export const rankName = (index) => (RANKS[index] === 'T' ? '10' : RANKS[index]);
 export const rankText = (card) => (isJoker(card) ? 'ジョーカー' : rankName(rankIndex(card)));
 // その数字として出せるカードか（ジョーカーは何の数字にもなる）
+// 次の出す人が宣言できる数字。near でないときは、言われた1つだけ
+export const rankChoices = ({ near, rank, plays }) => (near && plays > 0
+    ? [(rank + RANKS.length - 1) % RANKS.length, rank, (rank + 1) % RANKS.length]
+    : [rank]);
 export const matches = (card, rank) => isJoker(card) || rankIndex(card) === rank;
 // 手札の並び：数字の順、同じ数字ならスートの順。ジョーカーは最後
 export const cardOrder = (card) => (isJoker(card) ? 1000 : rankIndex(card) * 4 + SUITS.indexOf(suitOf(card)));
@@ -72,6 +79,7 @@ export default class Game {
             challengeMs: Number.isFinite(options.challengeMs) && options.challengeMs > 0 ? options.challengeMs : CHALLENGE_MS
         };
         if (options.cpuLevel !== undefined) this.options.cpuLevel = options.cpuLevel;
+        if (options.near === true) this.options.near = true;
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, hand: []
@@ -138,18 +146,23 @@ export default class Game {
         const recorded = { type: command.type };
         COMMAND_FIELDS[command.type].forEach(key => { recorded[key] = Array.isArray(command[key]) ? [...command[key]] : command[key] ?? null; });
         if (recorded.type === 'play' && !Number.isFinite(recorded.at)) recorded.at = null;
+        if (recorded.type === 'play' && this.options.near) recorded.rank = command.rank ?? null;
         if (!handler.call(this, playerId, recorded)) return false;
         this.commands.push({ playerId, command: recorded });
         return true;
     }
 
     // { type: 'play', indices, at }：手番の人が、手札の indices 番目のカードを裏向きで出し、今の数字だと言う
-    play(seat, { indices, at }) {
+    play(seat, { indices, at, rank }) {
         if (this.phase !== 'play') return this.fail('今はカードを出せません');
         if (seat !== this.turn) return this.fail('あなたの番ではありません');
         const hand = this.players[seat].hand;
         if (!Array.isArray(indices) || indices.length < 1 || indices.length > MAX_PLAY) return this.fail(`カードは1〜${MAX_PLAY}枚を選びます`);
         if (new Set(indices).size !== indices.length || indices.some(i => !Number.isInteger(i) || i < 0 || i >= hand.length)) return this.fail('その札はありません');
+        if (this.options.near) {
+            if (!rankChoices(this.publicState()).includes(rank)) return this.fail('言えるのは、前の宣言の前・同じ・次の数字です');
+            this.rank = rank;
+        }
         const cards = indices.map(i => hand[i]);
         [...indices].sort((a, b) => b - a).forEach(i => hand.splice(i, 1));
         cards.forEach(card => {
@@ -257,7 +270,7 @@ export default class Game {
         } else {
             this.phase = 'play';
             this.turn = (seat + 1) % this.players.length;
-            this.rank = (this.rank + 1) % RANKS.length;
+            if (!this.options.near) this.rank = (this.rank + 1) % RANKS.length;
         }
         event.winner = this.winner;
         this.emit(event);
@@ -271,6 +284,7 @@ export default class Game {
             phase: this.phase,
             turn: this.turn,
             rank: this.rank,
+            ...(this.options.near ? { near: true } : {}),
             plays: this.plays,
             pileCount: this.pile.length,
             pending: this.pending ? { seat: this.pending.seat, rank: this.pending.rank, count: this.pending.count } : null,

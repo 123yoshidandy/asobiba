@@ -7,7 +7,7 @@
  * ほかの人の席は、自分の次の席から順に、上に左から並べる
  */
 
-import { MIN_PLAYERS, MAX_PLAYERS, MAX_PLAY, JOKERS, normalizeJoker, rankName } from './game.js';
+import { MIN_PLAYERS, MAX_PLAYERS, MAX_PLAY, JOKERS, normalizeJoker, rankName, rankChoices } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -29,6 +29,8 @@ const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const STEP_MS = { deal: 900, play: 800, answer: 0, accept: 650, reveal: 2600 };
 // 1列に並べる手札の最大枚数（これより多いときは、重ねて2列・3列にする）
 const ROW_MAX = 14;
+// 宣言する数字の決め方
+const NEARS = { off: '順番どおり', on: '前後も可' };
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -37,7 +39,7 @@ const clampCount = (value) => Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, Math.r
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
-        return { level: normalizeLevel(saved.level), count: clampCount(saved.count ?? 4), joker: normalizeJoker(saved.joker) };
+        return { level: normalizeLevel(saved.level), count: clampCount(saved.count ?? 4), joker: normalizeJoker(saved.joker), near: saved.near === 'on' ? 'on' : 'off' };
     } catch {
         return { level: 'normal', count: 4, joker: 'on' };
     }
@@ -61,6 +63,7 @@ export default class UI {
         this.sel = new Set();   // 出すために選んだ手札の場所
         this.reveal = null;     // 開いたカードを見せているあいだの、ダウトの結果のイベント
         this.hint = null;
+        this.pickRank = null;   // 宣言を選べる遊び方で、選んだ数字
         this.bar = null;        // ダウトを選ぶ時間の、残りを見せる動き
         this.logLines = [];
         this.logSeen = 0;
@@ -74,6 +77,7 @@ export default class UI {
             maxPlayers: MAX_PLAYERS,
             settings: [
                 { key: 'joker', label: 'ジョーカー', options: Object.entries(JOKERS).map(([value, label]) => ({ value, label })) },
+                { key: 'near', label: '宣言する数字', options: Object.entries(NEARS).map(([value, label]) => ({ value, label })) },
                 { key: 'cpuLevel', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) }
             ],
             onStart: (controller) => this.beginGame(controller),
@@ -133,6 +137,7 @@ export default class UI {
         this.controller = controller;
         this.hint = null;
         this.sel = new Set();
+        this.pickRank = null;
         this.reveal = null;
         this.queue = [];
         this.couldAct = false;
@@ -171,7 +176,7 @@ export default class UI {
         saveStartSettings(START_KEY, this.settings);
         const cpus = CPU_NAMES.slice(0, this.settings.count - 1).map(name => ({ name, isCPU: true }));
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...cpus];
-        this.startGame({ players, options: { joker: this.settings.joker }, level: this.settings.level });
+        this.startGame({ players, options: { joker: this.settings.joker, ...(this.settings.near === 'on' ? { near: true } : {}) }, level: this.settings.level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -210,6 +215,15 @@ export default class UI {
         choose('#level', 'level', normalizeLevel);
         choose('#count', 'count', clampCount);
         choose('#joker', 'joker', normalizeJoker);
+        choose('#near', 'near');
+        $('#stage-main').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-rank]');
+            if (!button || !this.canPlay()) return;
+            music.play('select');
+            this.pickRank = Number(button.dataset.rank);
+            this.hint = null;
+            this.renderStage();
+        });
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
@@ -291,6 +305,8 @@ export default class UI {
         const counts = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => [MIN_PLAYERS + i, `${MIN_PLAYERS + i}人`]);
         segment('#count', counts, this.settings.count);
         segment('#joker', Object.entries(JOKERS), this.settings.joker);
+        segment('#near', Object.entries(NEARS), this.settings.near);
+        $('.more-note').textContent = this.settings.near === 'on' ? '：宣言は前後も可' : '';
         segment('#level', Object.entries(LEVELS), this.settings.level);
     }
 
@@ -325,6 +341,11 @@ export default class UI {
         this.renderActions();
     }
 
+    // 宣言する数字：選んでいなければ、前の宣言と同じ
+    chosenRank(view) {
+        return rankChoices(view).includes(this.pickRank) ? this.pickRank : view.rank;
+    }
+
     clearSelection() {
         if (this.sel.size === 0) return;
         music.play('cancel');
@@ -338,9 +359,11 @@ export default class UI {
         const indices = [...this.sel].sort((a, b) => a - b);
         this.sel = new Set();
         this.hint = null;
+        const rank = this.view.near ? this.chosenRank(this.view) : undefined;
+        this.pickRank = null;
         this.flyFrom = indices.map(i => rectOf(document.querySelector(`#hand .card[data-i="${i}"]`)));
         music.play('place');
-        this.controller?.send({ type: 'play', indices });
+        this.controller?.send({ type: 'play', indices, ...(rank === undefined ? {} : { rank }) });
     }
 
     answer(type) {
@@ -489,7 +512,11 @@ export default class UI {
         if (!command) return;
         music.play('select');
         this.hint = { at: this.controller.game.commands.length, command };
-        if (command.type === 'play') this.sel = new Set(command.indices);
+        if (command.type === 'play') {
+            this.sel = new Set(command.indices);
+            if (command.rank !== undefined) this.pickRank = command.rank;
+            this.renderStage();
+        }
         this.renderHand();
         this.renderActions();
     }
@@ -592,7 +619,7 @@ export default class UI {
     render() {
         if (!this.display) return;
         const d = this.display;
-        $('#mode-info').innerHTML = `<span>${d.players.length}人</span><small>ジョーカー${d.jokers > 0 ? 'あり' : 'なし'}</small>`;
+        $('#mode-info').innerHTML = `<span>${d.players.length}人</span><small>ジョーカー${d.jokers > 0 ? 'あり' : 'なし'}${d.near ? '・前後も可' : ''}</small>`;
         this.renderSeats();
         this.renderStage();
         this.renderMe();
@@ -661,6 +688,15 @@ export default class UI {
             main = `<div class="claim">${badge(p.rank, '言った数字')}
                 <div class="claim-body"><div class="stage-title">${name(p.seat)}が「${rankName(p.rank)}」を<b>${p.count}枚</b>出した</div>
                 <div class="claim-cards">${Array.from({ length: p.count }, () => backHtml()).join('')}</div>${prompt}</div></div>`;
+        } else if (d.near) {
+            const mine = d.turn === you;
+            const chosen = this.chosenRank(d);
+            const choices = rankChoices(d);
+            const buttons = mine ? `<div class="rank-choices" role="radiogroup" aria-label="宣言する数字">${choices.map(r =>
+                `<button type="button" data-rank="${r}" role="radio" aria-checked="${r === chosen}" class="${r === chosen ? 'on' : ''}"${this.canPlay() ? '' : ' disabled'}>${rankName(r)}</button>`).join('')}</div>` : '';
+            main = `<div class="claim">${badge(mine ? chosen : d.rank, mine ? '言う数字' : d.plays === 0 ? '言う数字' : '前の宣言')}
+                <div class="claim-body"><div class="stage-title">${mine ? '<b class="you">あなた</b>の番：数字を選んで出す' : `${name(d.turn)}が${choices.map(r => `「${rankName(r)}」`).join('')}${choices.length > 1 ? 'のどれか' : ''}を出す番`}</div>
+                ${buttons}</div></div>`;
         } else {
             const mine = d.turn === you;
             main = `<div class="claim">${badge(d.rank, '言う数字')}
