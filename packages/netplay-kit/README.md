@@ -1,6 +1,6 @@
 # netplay-kit
 
-web-games のオンライン対戦のあるゲームに共通の、オンライン対戦の部屋の仕組み（版は `package.json` の `version`、今は 1.30.0）。全体の構成と決まりは [docs/online.md](../../docs/online.md)。この README は、部品そのものの仕様（ゲームの定義・`ctx`・メッセージ・NetplayClient・同期）を書く。
+web-games のオンライン対戦のあるゲームに共通の、オンライン対戦の部屋の仕組み（版は `package.json` の `version`、今は 1.40.0）。全体の構成と決まりは [docs/online.md](../../docs/online.md)。この README は、部品そのものの仕様（ゲームの定義・`ctx`・メッセージ・NetplayClient・同期）を書く。
 
 - 部屋の作成・参加・再接続・退出・ホストの引き継ぎ・開始・再戦・CPU・スタンプ・接続の生存確認を、ゲームに共通の部品として持つ
 - ゲームの中身は「ゲームの定義」として外から差し込む（共通部品からゲームのコードは import しない）
@@ -208,7 +208,7 @@ export default {
 ゲームに組み込むときは、次を足す
 
 1. ゲームの定義に `maxSpectators` と `spectatorView` を書く（②型は、中継の操作で `toSpectators` も呼ぶ）
-2. 画面に「観戦する」（部屋番号から `net.spectate(code, name)`）と、要れば「観戦できる部屋を探す」（`net.listRooms({ spectate: true })` を並べて `net.spectate(room.roomCode, name)`）を置く。断られたとき（`spectators_full`・`room_not_found` など）は一覧を取り直す
+2. 入口は NetplayLobby が出す（1.40.0）：`maxSpectators` と `spectatorView` のあるゲームは、ふだんの一覧の返事に `spectatable: true` が付き、入口に「〇〇の部屋を観戦する」が並ぶ（対戦中の部屋があるときは、部屋を自分では作らない）。部屋の設定によって観戦の画面がないゲームは、定義に `canSpectate: (settings) => boolean` を書くと、その部屋を一覧に出さず、観戦も断る。NetplayLobby を使わない画面は `net.listRooms({ spectate: true })` と `net.spectate(code, name)` を使う
 3. 観戦中（`net.isSpectator()`、`lobby.spectator`）は、操作のボタン・手札・ホストの操作を出さず、`state.view`（観戦者用のビュー）だけで描く。部屋を出るボタンとスタンプは残す
 4. 参加者の画面に、要れば観戦者の人数（`lobby.spectators`）を出す
 
@@ -239,7 +239,7 @@ export default {
 | `joined` | `{ roomCode, seat, token, playerId, spectator? }` 部屋に入った（再接続の情報として保存する）。観戦者は `seat: null`・`spectator: true` |
 | `lobby` | `{ roomCode, game, status, public, matchId, hostSeat, rematch, minHumans, settings, players, spectators, seat, spectator?, disconnectGraceMs, takeoverable, leaveEffect, forfeit? }` 部屋の状態。`forfeit`（`{ seat }`）は、退出で決着した対戦の、出た人の席（ほかは項目なし。1.34.0）。対戦中も、参加者・観戦者が変わるたびに届く。`seat` は受け取る人の今の席（観戦者は `null` で、`spectator: true`） |
 | `state` | `{ matchId, since, history?, view, cpu? }` 自分のビュー（観戦者には `spectatorView` のビュー）。`since` はビューを作った mark（なければ null）。`history` は、ビューの `logs`・`events` のうち定義が since で切っている（新しい分だけを運ぶ）配列の名前（1.11.0） |
-| `rooms` | `{ spectate, rooms: [{ roomCode, hostName, players, maxPlayers, settings, createdAt, spectators?, maxSpectators? }] }` 入れる公開の部屋の一覧（`listRooms` の返事）。観戦の一覧には `spectators`・`maxSpectators` が付く |
+| `rooms` | `{ spectate, spectatable?, rooms: [{ roomCode, hostName, players, maxPlayers, settings, createdAt, spectators?, maxSpectators? }] }` 入れる公開の部屋の一覧（`listRooms` の返事）。観戦の一覧には `spectators`・`maxSpectators` が付く |
 | `error` | `{ message, code }`（`room_not_found`・`not_member`・`room_full`・`already_started`・`not_host`・`not_enough_players`・`need_humans`・`cannot_start`・`rejected`・`busy`・`invalid`・`spectator`・`spectate_unavailable`・`spectators_full`・`takeover_invalid`・`takeover_connected`・`takeover_too_early`・`takeover_done`・`already_in_room`・`seat_taken`・`create_limit`・`unknown_game`・`player_count_mismatch`・`internal`） |
 | `left` / `pong` `{ clientTime }` / `stamp` `{ seat, stamp, spectator? }` | 退出した / ping の返事 / スタンプ（観戦者からは `seat: null` と `spectator: { id, name }`） |
 | それ以外 | ゲーム独自のメッセージ（`ctx.reply` などで送ったもの） |
@@ -634,3 +634,4 @@ expect(server.store.writes).toBe(...);              // 保存・読み込みの�
 - 1.37.1：再戦のとき、前の対戦の終局のビューのまま `onStart` を呼んで、結果の窓が次の対戦に残ることがあったのを直す（新しい対戦のビューが届くまで待つ）。サーバーの変更はない。ゲームへの同期が要る
 - 1.38.0：招待の QR コード／通信の形の番号（`protocol`）が画面より新しいときの「読み込み直してください」／画面を離れている間に対戦が進んだときの知らせ（state に `step`・`catchup` を足した）。足しただけで、前の版の画面はそのまま動く。サーバーの配備と、ゲームへの同期が要る
 - 1.39.0：画面：同じ強さの CPU に3回続けて負けた（勝った）ら、結果の窓で強さを1段下げる（上げる）のを勧める（`user-stats.js`）。サーバーの変更はない。ゲームへの同期が要る
+- 1.40.0：①観戦の入口：観戦できるゲームは、ロビーの入口に対戦中の部屋が並び、押すと観戦で入る。`rooms` に `spectatable`、定義に `canSpectate`（足しただけ）。②対戦後の部屋に新しい人が `join` すると、ロビーに戻して迎える（抜けた人の代わりや招待し直した人が入れる。前は `already_started`）。③つながりの知らせ：つなぎ直しは部屋に戻るまで出す／対戦中の返事が遅いと「送信中…」／相手の切断が3秒続くと名前を出す／ロビーのボタンは、返事を待つ間は同じ操作を重ねて送らない。前の版の画面・サーバーとの組み合わせでも遊べる（前の版のサーバーでは観戦の入口が出ないだけ）。サーバーの配備と、ゲームへの同期が要る

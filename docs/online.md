@@ -65,7 +65,7 @@ public/js/netplay/   →   netplay-client / lobby   →   server/src/handler.js�
 - 切れたことは、close の知らせのほか、ping の返事が10秒ないことでも見分けて、つなぎ直す。切れている間は操作を送らない（送り残しのあるゲームは `net.isReady()` を待つ）
 - ロビー（対戦後も含む）で切断したままの人は、切断から `disconnectGraceMs`（既定30秒）がたつと、ホストが「外す」で席を空けられる
 - ホストは「退出していない最初の人間」。対戦中・対戦後に抜けた人は `left: true` で席を残すので、**参加者は配列の位置ではなく `seat` で引く**
-- 観戦は、定義に `maxSpectators` と `spectatorView` を書いたゲームだけ。観戦者は誰の席でもない公開のビューだけを受け取る
+- 観戦は、定義に `maxSpectators` と `spectatorView` を書いたゲームだけ。観戦者は誰の席でもない公開のビューだけを受け取る。入口はロビーが自分で出す（「〇〇の部屋を観戦する」）。設定によって観戦の画面がないゲームは、`canSpectate(settings)` で断る
 - ゲームの側でする配線：
   - タイトルの「オンラインで遊ぶ」→ `open()`、起動時に `boot()`（招待URLと前回の部屋）、ホーム → `confirmLeave()`、結果の「もう一度」→ `rematch()`
   - 受け取る `controller` は、ローカルと同じ `getView()`・`send()` を持つ。UI が `controller.game` や保存の中身に触っていると、オンラインで壊れる。席はビューから取る

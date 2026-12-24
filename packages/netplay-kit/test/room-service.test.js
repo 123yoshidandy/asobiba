@@ -1412,3 +1412,24 @@ describe('退出で決着（leaveEffect: lose。1.34.0）', () => {
         expect(a.last('lobby')).not.toHaveProperty('forfeit');
     });
 });
+
+describe('対戦後の部屋に、新しい人が入る', () => {
+    it('抜けた人の代わりに入れて、部屋はロビーに戻り、次の対戦を始められる', async () => {
+        const server = createTestServer({ ...turnGame, maxPlayers: 2, leaveEffect: 'lose' });
+        const [a, b] = await server.createRoom(['A', 'B']);
+        await a.send('start');
+        await b.send('leave');
+        expect(a.last('lobby').status).toBe('ended');
+
+        const c = server.connect();
+        await c.send('join', { roomCode: a.last('joined').roomCode, name: 'C' });
+        expect(c.last('joined').seat).toBe(1);
+        expect(c.last('state')).toBeUndefined();
+        expect(a.last('lobby')).toMatchObject({ status: 'lobby' });
+        expect(a.last('lobby').players.map(player => player.name)).toEqual(['A', 'C']);
+        expect(a.last('lobby').forfeit).toBeUndefined();
+
+        await a.send('start');
+        expect(c.last('state')).toBeTruthy();
+    });
+});

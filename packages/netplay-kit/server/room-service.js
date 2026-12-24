@@ -451,6 +451,8 @@ export class RoomService {
         } else {
             const canJoinMidGame = definition.joinMidGame && room.status !== 'lobby';
             this.assertCanJoin(room, false);
+            // 対戦後の部屋に新しい人が来たら、ロビーに戻して迎える（抜けた人の代わりや、招待し直した人と、次の対戦を始められるように）
+            if (room.status === 'ended' && !definition.joinMidGame) this.resetToLobby(room);
             room.players.push(this.newPlayer(room, name, connectionId));
             seat = room.players.length - 1;
             if (canJoinMidGame && room.game) {
@@ -484,13 +486,15 @@ export class RoomService {
     assertCanJoin(room, spectate) {
         const definition = this.defOf(room);
         if (spectate) {
-            if (!definition.maxSpectators) throw new GameError('この部屋は観戦できません', 'spectate_unavailable');
+            if (!definition.maxSpectators || definition.canSpectate?.(room.settings) === false) {
+                throw new GameError('この部屋は観戦できません', 'spectate_unavailable');
+            }
             if (this.spectatorsOf(room).filter(entry => entry.connectionId).length >= definition.maxSpectators) {
                 throw new GameError('観戦できる人数がいっぱいです', 'spectators_full');
             }
             return;
         }
-        if (room.status !== 'lobby' && !definition.joinMidGame) throw new GameError('この部屋は対戦が始まっています', 'already_started');
+        if (room.status === 'playing' && !definition.joinMidGame) throw new GameError('この部屋は対戦が始まっています', 'already_started');
         if (this.activePlayers(room).length >= definition.maxPlayers) throw new GameError('この部屋は満員です', 'room_full');
     }
 
@@ -630,13 +634,16 @@ export class RoomService {
         const definition = await this.definitionOf(gameName);
         if (!definition) return [{ connectionId, message: { type: 'rooms', spectate, rooms: [] } }];
         if (spectate && !definition.maxSpectators) return [{ connectionId, message: { type: 'rooms', spectate, rooms: [] } }];
+        // 観戦できるゲームだけ、ふだんの一覧に印を足す（画面はこれがあるときだけ、観戦の一覧を頼む。前の版の画面は読まない）
+        const spectatable = !spectate && definition.maxSpectators && definition.spectatorView ? { spectatable: true } : {};
         const status = spectate ? 'playing' : 'lobby';
         const watching = (room) => this.spectatorsOf(room).filter(spectator => spectator.connectionId).length;
         const rooms = (await this.store.listPublicRooms(nowSeconds, { status }))
             // 保存先は全ゲームの部屋を返すので、この接続のゲームの部屋だけに絞る（移行前の部屋はキーからゲームを取る）
             .filter(room => (room.gameName ?? legacyGameOfPk(room.pk)) === gameName)
             .filter(room => room.isPublic && room.status === status && room.expiresAt > nowSeconds)
-            .filter(room => spectate ? watching(room) < definition.maxSpectators : this.activePlayers(room).length < definition.maxPlayers)
+            .filter(room => spectate ? watching(room) < definition.maxSpectators && definition.canSpectate?.(room.settings) !== false
+                : this.activePlayers(room).length < definition.maxPlayers)
             .filter(room => room.players.some(player => !player.isCPU && player.connectionId))
             .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
             .slice(0, PUBLIC_ROOMS_LIMIT)
@@ -649,7 +656,7 @@ export class RoomService {
                 createdAt: room.createdAt ?? null,
                 ...(spectate ? { spectators: watching(room), maxSpectators: definition.maxSpectators } : {})
             }));
-        return [{ connectionId, message: { type: 'rooms', spectate, rooms } }];
+        return [{ connectionId, message: { type: 'rooms', spectate, rooms, ...spectatable } }];
     }
 
     // ===== ロビー・開始・再戦 =====
@@ -719,13 +726,7 @@ export class RoomService {
         if (!target?.isCPU && !gone) throw new GameError('外せるのは CPU だけです');
         if (gone) room.removedTokens = [...(room.removedTokens ?? []), target.token].slice(-REMOVED_TOKENS_LIMIT);
         // 対戦後（ended）は、終わった対戦の局面が席の番号で残っている。席を詰めるとずれるので、先にロビーへ戻して局面を閉じる
-        if (room.status === 'ended') {
-            room.status = 'lobby';
-            room.game = null;
-            delete room.forfeit;
-            this.removeLeftPlayers(room);
-            room.players.forEach(player => { player.ready = false; });
-        }
+        if (room.status === 'ended') this.resetToLobby(room);
         room.players.splice(room.players.indexOf(target), 1);
         return withSave([]);
     }
@@ -801,12 +802,17 @@ export class RoomService {
     backToLobby(room, seat) {
         if (room.status === 'lobby') return withoutSave([]);
         if (room.status === 'playing') this.assertHost(room, seat);
+        this.resetToLobby(room);
+        return withSave([]);
+    }
+
+    // 局面を閉じてロビーにする（退出した人の席は外す）
+    resetToLobby(room) {
         room.status = 'lobby';
         room.game = null;
         delete room.forfeit;
         this.removeLeftPlayers(room);
         room.players.forEach(player => { player.ready = false; });
-        return withSave([]);
     }
 
     // スタンプ（短い定型の反応）を全員（観戦者も）に送る。保存しない
