@@ -30,6 +30,9 @@ const definition = {
     maxPlayers: PLAYERS,
     allowCpu: true,
 
+    // seeds は穴に入れる石の数で、乱数のシードではない
+    notRandomKeys: ['seeds'],
+
     // ロビーで穴の数・石の数・CPU の強さを選ぶ
     settings: level,
 
