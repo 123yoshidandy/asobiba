@@ -7,6 +7,7 @@
  */
 
 import { WORLD_W, WORLD_H, BALL_R, CUP_R, millAngle, parsePath } from './physics.js';
+import { windPower } from './courses.js';
 
 export const COLORS = ['#e2463d', '#3f7fe0', '#f3c53a', '#35a653'];
 const VIEW_R = 2.1; // ボールの描く半径（当たりの半径 BALL_R より少し大きく、見やすくする）
@@ -32,6 +33,17 @@ const defs = (id, def) => {
 // ---- コース ----
 
 // コースの動かない部分（外枠・島・砂・水・斜面・ブースター・カップ・ティー）
+// 風の札：矢印と数字。向きは台に合わせて回り、数字は読める向きのまま
+function windMarkup(wind, rotate) {
+    if (!wind) return '';
+    const [x, y] = wind.at;
+    const deg = f(Math.atan2(wind.ay, wind.ax) * 180 / Math.PI);
+    return `<g class="mg-wind" transform="translate(${x} ${y})"><g${rotate ? ' transform="rotate(-90)"' : ''}>
+        <rect x="-10" y="-5" width="20" height="10" rx="5" fill="#fff" opacity=".88"/>
+        <g transform="translate(-4 0) rotate(${rotate ? Number(deg) + 90 : deg})"><path d="M-4 0 H3 M0.5 -2.5 L3.5 0 L0.5 2.5" fill="none" stroke="#1d5f8a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g>
+        <text x="4.5" y="2.6" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1d5f8a">${windPower(wind)}</text></g></g>`;
+}
+
 export function courseMarkup(def, id = 'h', rotate = false) {
     const outline = (Array.isArray(def.outline) ? def.outline : [def.outline]).map(pathD).join(' ');
     const islands = (def.islands ?? []).map(pathD);
@@ -52,7 +64,7 @@ export function courseMarkup(def, id = 'h', rotate = false) {
         <circle class="mg-cup-rim" cx="${cx}" cy="${cy}" r="${CUP_R + 0.9}"/>
         <circle class="mg-cup" cx="${cx}" cy="${cy}" r="${CUP_R}"/>
         <g${rotate ? ` transform="rotate(-90 ${cx} ${cy})"` : ''}><path class="mg-flag-pole" d="M${cx} ${cy} V${cy - 10}"/>
-        <path class="mg-flag" d="M${cx} ${cy - 10} L${cx + 6} ${cy - 7.5} L${cx} ${cy - 5} Z"/></g>`;
+        <path class="mg-flag" d="M${cx} ${cy - 10} L${cx + 6} ${cy - 7.5} L${cx} ${cy - 5} Z"/></g>${windMarkup(def.wind, rotate)}`;
 }
 
 // 風車（羽根の向きは時計 clock の刻みで決まる）

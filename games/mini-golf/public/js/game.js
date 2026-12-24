@@ -8,7 +8,7 @@
  */
 
 import { createSeed, createRandom } from './random.js';
-import { HOLES, HOLE_COUNT } from './courses.js';
+import { holesOf, normalizeHoles } from './courses.js';
 import { compileHole, simulateShot, normalizeAngle, normalizePower } from './physics.js';
 
 export const MIN_PLAYERS = 1;
@@ -23,11 +23,11 @@ export const COMMAND_FIELDS = { shot: ['angle', 'power'] };
 const MAX_EVENTS = 40;
 
 export default class Game {
-    // players: [{ name, isCPU }]（1〜4人）、options: { seed }
+    // players: [{ name, isCPU }]（1〜4人）、options: { seed, holes: 9（指定なし）か 18 }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('1〜4人で遊びます');
         const seed = (options.seed ?? createSeed()) >>> 0;
-        this.options = { seed };
+        this.options = { seed, ...(normalizeHoles(options.holes) === 18 && { holes: 18 }) };
         this.random = createRandom(seed);
         this.first = Math.floor(this.random() * players.length);
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU }));
@@ -51,12 +51,17 @@ export default class Game {
     }
 
     resetBalls() {
-        const tee = HOLES[this.state.hole].tee;
+        const tee = this.holes[this.state.hole].tee;
         this.state.balls = this.players.map(() => ({ x: tee[0], y: tee[1] }));
     }
 
+    // このゲームで回るホールの並び
+    get holes() {
+        return holesOf(this.options.holes);
+    }
+
     get holeDef() {
-        return HOLES[Math.min(this.state.hole, HOLE_COUNT - 1)];
+        return this.holes[Math.min(this.state.hole, this.holes.length - 1)];
     }
 
     get hole() {
@@ -165,7 +170,7 @@ export default class Game {
         const holeIndex = s.hole;
         this.players.forEach((_, seat) => s.scores[seat].push(s.strokes[seat]));
         this.emit({ type: 'holeEnd', hole: holeIndex, strokes: s.strokes.slice() });
-        if (holeIndex === HOLE_COUNT - 1) {
+        if (holeIndex === this.holes.length - 1) {
             const totals = this.players.map((_, seat) => this.total(seat));
             const best = Math.min(...totals);
             s.result = { winners: totals.flatMap((t, seat) => (t === best ? [seat] : [])), totals };

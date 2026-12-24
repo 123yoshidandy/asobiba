@@ -187,6 +187,7 @@ export function compileHole(def) {
         water: (def.water ?? []).flatMap(parsePath).map(p => zoneOf(p)),
         slopes: (def.slopes ?? []).flatMap(s => parsePath(s.path).map(p => zoneOf(p, { ax: s.ax, ay: s.ay }))),
         boosters: (def.boosters ?? []).flatMap(b => parsePath(b.path).map(p => zoneOf(p, { dx: b.dx, dy: b.dy }))),
+        wind: def.wind ?? null,
         mills: (def.mills ?? []).map(m => ({ cx: m.cx, cy: m.cy, arms: m.arms ?? 2, length: m.length, omega: m.omega, phase: m.phase ?? 0 }))
     };
     compiled.set(def, hole);
@@ -303,8 +304,8 @@ export function simulateShot(hole, start, shot, clock = 0, { record = true, onTi
     for (; ticks < MAX_TICKS; ticks++) {
         // 場所の効果
         let mu = MU;
-        let sax = 0;
-        let say = 0;
+        let sax = hole.wind?.ax ?? 0;
+        let say = hole.wind?.ay ?? 0;
         let sand = false;
         for (const z of hole.sand) if (inZone(z, x, y)) { sand = true; break; }
         if (sand) mu = SAND_MU;
