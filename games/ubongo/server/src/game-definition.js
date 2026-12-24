@@ -15,7 +15,7 @@
 import { GameError } from 'netplay-kit/server/room-service.js';
 import {
     createGame, applyCommand, viewFor, takeOver, nextEventTime, pickerOf, isOver,
-    normalizeLevel, TIME_LIMITS, DEFAULT_TIME_LIMIT, DIFFICULTIES, MAX_PLAYERS, rankingOf
+    normalizeLevel, TIME_LIMITS, DEFAULT_TIME_LIMIT, DIFFICULTIES, SCORINGS, MAX_PLAYERS, rankingOf
 } from '../../public/js/game.js';
 import { cpuCommand, chooseRow } from '../../public/js/cpu-player.js';
 
@@ -59,15 +59,17 @@ export default {
     maxMessageLength: 4096,
 
     settings: {
-        defaults: () => ({ level: 'normal', difficulty: 3, time: DEFAULT_TIME_LIMIT }),
+        defaults: () => ({ scoring: 'speed', level: 'normal', difficulty: 3, time: DEFAULT_TIME_LIMIT }),
         validate(patch, current) {
             const next = { ...current, ...patch };
             next.difficulty = Number(next.difficulty);
             next.time = Number(next.time);
             next.level = normalizeLevel(next.level); // 昔の部屋の設定（hard など）も読めるようにする
+            next.scoring ??= 'gems';                 // 遊び方の設定がない昔の部屋は、宝石のまま
+            if (!SCORINGS.includes(next.scoring)) throw new GameError('遊び方が違います');
             if (!DIFFICULTIES.includes(next.difficulty)) throw new GameError('ピースの数は3か4です');
             if (!TIME_LIMITS.includes(next.time)) throw new GameError('制限時間が違います');
-            return { level: next.level, difficulty: next.difficulty, time: next.time };
+            return { scoring: next.scoring, level: next.level, difficulty: next.difficulty, time: next.time };
         }
     },
 
@@ -77,7 +79,8 @@ export default {
             seed: Math.floor(random() * 2 ** 32),
             difficulty: settings.difficulty,
             timeLimit: settings.time,
-            level: settings.level
+            level: settings.level,
+            scoring: settings.scoring ?? 'gems'
         });
         state.startAt = now + COUNTDOWN_MS;
         state.pickAt = null;

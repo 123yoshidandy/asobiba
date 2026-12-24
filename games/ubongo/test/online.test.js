@@ -54,7 +54,7 @@ describe('オンライン対戦（ウボンゴ）', () => {
     });
 
     it('時間切れは期限で締まり、宝石の番を過ぎた人はおすすめの列を取ったことになる', async () => {
-        const { server, clients, room } = await startRace();
+        const { server, clients, room } = await startRace(['あお', 'みどり'], { scoring: 'gems' });
         let game = (await room()).game;
         server.clock.now = game.startAt + 5000;
         await clients[0].send('command', { command: suggest(game, 0) });
@@ -87,6 +87,30 @@ describe('オンライン対戦（ウボンゴ）', () => {
         game = (await room()).game;
         const solved = game.results.filter(r => r?.solved);
         if (next < game.timeLimit) expect(solved.length).toBe(1);
+    });
+});
+
+describe('早解きの部屋', () => {
+    it('新しい部屋は早解きで、全員が解くと点が入って次のラウンドに進む', async () => {
+        const { server, clients, room } = await startRace();
+        let game = (await room()).game;
+        expect(game.scoring).toBe('speed');
+        server.clock.now = game.startAt + 5000;
+        await clients[0].send('command', { command: suggest(game, 0) });
+        server.clock.now += 1000;
+        await clients[1].send('command', { command: suggest((await room()).game, 1) });
+        game = (await room()).game;
+        expect(game.round).toBe(2);
+        expect(game.history[0].points).toEqual([2, 1]);
+        expect(game.startAt).toBe(server.clock.now + COUNTDOWN_MS);
+        expect(clients[0].last('state').view.players.map(p => p.points)).toEqual([2, 1]);
+    });
+
+    it('遊び方の指定がない昔の部屋の設定は、宝石として読む', () => {
+        const old = { level: 'normal', difficulty: 3, time: 90000 };
+        expect(definition.settings.validate({ difficulty: 4 }, old).scoring).toBe('gems');
+        const players = [{ name: 'A' }, { name: 'B' }];
+        expect(definition.create({ players, settings: old, random: () => 0.5, now: 0 }).scoring).toBe('gems');
     });
 });
 
