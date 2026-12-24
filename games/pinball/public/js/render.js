@@ -296,6 +296,11 @@ function drawControlLabels(ctx) {
     ctx.fillText('右をタップ ▶', 288, 724);
 }
 
+// 絵が変わらないか（一時停止中か終わったあとで、光りと揺れが残っていない）
+export function isStill({ paused, phase, shake, flash }) {
+    return (paused || phase === 'over') && !shake && !Object.values(flash).some(list => list.some(v => v > 0));
+}
+
 // 画面の状態（game）から、描く内容を作る
 export function sceneOf(game, flash, reduceMotion = false) {
     return {
