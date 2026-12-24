@@ -4,7 +4,11 @@
  *
  * 1人用：シードから作った並びを、回数内に当てる
  * 2人対戦：1人が並びを決め（出題）、もう1人が当てる（回答）。出題と回答を交代して2回行い、少ない回数で当てた人の勝ち
- * ゲームの状態は、操作の記録（commands）と最初の設定（players・level・seed）から再現できる
+ * 「1回だけ嘘」（lie）：1回の出題につき、ヒットとブローの答えが1度だけ本当と違ってよい
+ *   1人用は CPU（シード）が嘘の回を決め、2人対戦は出題する人が決める（setCode の lie。0 は嘘なし）
+ *   嘘の数は、その予想に対してありえる組から選ぶ。当たり（全部ヒット）は隠さず、外れを当たりとも言わない
+ *
+ * ゲームの状態は、操作の記録（commands）と最初の設定（players・level・seed・lie）から再現できる
  */
 
 import { createRandom } from './random.js';
@@ -79,17 +83,35 @@ export function randomCode(config, random) {
     return code;
 }
 
-// これまでの答え（guesses）のヒントと矛盾しない並びか
-export const fitsHistory = (code, guesses) => guesses.every(g => {
-    const s = score(code, g.code);
-    return s.hit === g.hit && s.blow === g.blow;
-});
+// これまでの答え（guesses）のヒントと矛盾しない並びか。lie なら、1つまでは嘘かもしれないとみなす
+export function fitsHistory(code, guesses, lie = false) {
+    let wrong = 0;
+    return guesses.every(g => {
+        const s = score(code, g.code);
+        if (s.hit === g.hit && s.blow === g.blow) return true;
+        // 当たりは嘘をつかないので、外れた予想そのものは答えではない
+        return lie && s.hit < code.length && ++wrong <= 1;
+    });
+}
 
-const newLeg = (maker, guesser, secret) => ({ maker, guesser, secret, guesses: [], solved: false, done: false });
+// guess への嘘の答えになれる組（どれかの並びで実際に出る組のうち、本当の答えと当たりを除く）
+export function lieOptions(config, guess, truth) {
+    const found = new Map();
+    for (const code of allCodes(config)) {
+        const s = score(code, guess);
+        if (s.hit < config.length && (s.hit !== truth.hit || s.blow !== truth.blow)) found.set(s.hit * 10 + s.blow, s);
+    }
+    return [...found.keys()].sort((a, b) => a - b).map(key => found.get(key));
+}
+
+const SOLO_LIE_TURNS = 4; // 1人用の嘘は、最初の4回のどれか
+
+const newLeg = (maker, guesser, secret, lieAt = 0) => ({ maker, guesser, secret, lieAt, guesses: [], solved: false, done: false });
 
 export default class Game {
-    // players: [{ name }]（1人なら1人用、2人なら2人対戦）／ options: { level, seed }
-    constructor(players, { level = DEFAULT_LEVEL, seed = 1 } = {}) {
+    // players: [{ name }]（1人なら1人用、2人なら2人対戦）／ options: { level, seed, lie }（lie がない古い保存は、嘘なし）
+    constructor(players, { level = DEFAULT_LEVEL, seed = 1, lie = false } = {}) {
+        this.lie = Boolean(lie);
         this.players = players.map(player => ({ name: player.name }));
         this.level = normalizeLevel(level);
         this.config = configOf(this.level);
@@ -100,7 +122,8 @@ export default class Game {
         this.result = null;
         this.legIndex = 0;
         if (this.mode === 'solo') {
-            this.legs = [newLeg(null, 0, randomCode(this.config, createRandom(this.seed)))];
+            const lieAt = this.lie ? 1 + Math.floor(createRandom((this.seed ^ 0x5bd1e995) >>> 0)() * SOLO_LIE_TURNS) : 0;
+            this.legs = [newLeg(null, 0, randomCode(this.config, createRandom(this.seed)), lieAt)];
             this.phase = 'guess';
         } else {
             this.legs = [newLeg(0, 1, null), newLeg(1, 0, null)];
@@ -134,7 +157,17 @@ export default class Game {
         return leg.solved ? leg.guesses.length : this.config.tries + 1;
     }
 
-    // 操作を受ける。{ type: 'setCode' | 'guess', code } と、対戦から抜ける { type: 'abandon' }。断ったら false（理由は lastError）
+    // 予想への答え。嘘の回なら { hit, blow, truth }
+    answer(code) {
+        const leg = this.leg;
+        const truth = score(leg.secret, code);
+        if (leg.guesses.length + 1 !== leg.lieAt || truth.hit === this.config.length) return truth;
+        const options = lieOptions(this.config, code, truth);
+        const random = createRandom((this.seed + (this.legIndex + 1) * 104729) >>> 0);
+        return { ...options[Math.floor(random() * options.length)], truth };
+    }
+
+    // 操作を受ける。{ type: 'setCode' | 'guess', code }（嘘ありの setCode は lie も）と、対戦から抜ける { type: 'abandon' }。断ったら false（理由は lastError）
     applyCommand(seat, command) {
         this.lastError = null;
         const fail = (message) => {
@@ -156,17 +189,21 @@ export default class Game {
         const error = codeError(command.code, this.config);
         if (error) return fail(error);
 
+        const lie = type === 'setCode' && this.lie ? command.lie ?? 0 : null;
+        if (lie !== null && !(Number.isInteger(lie) && lie >= 0 && lie <= this.config.tries)) return fail('嘘をつく回が正しくありません');
+
         const code = command.code.slice();
-        this.commands.push({ seat, type, code });
+        this.commands.push({ seat, type, code, ...(lie !== null && { lie }) });
         const leg = this.leg;
         if (type === 'setCode') {
             leg.secret = code;
+            leg.lieAt = lie ?? 0;
             this.phase = 'guess';
             return true;
         }
-        const { hit, blow } = score(leg.secret, code);
-        leg.guesses.push({ code, hit, blow });
-        if (hit === this.config.length) leg.solved = true;
+        const answer = this.answer(code);
+        leg.guesses.push({ code, ...answer });
+        if (answer.hit === this.config.length) leg.solved = true;
         if (leg.solved || leg.guesses.length >= this.config.tries) this.endLeg();
         return true;
     }

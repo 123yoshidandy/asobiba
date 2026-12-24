@@ -23,7 +23,7 @@ const escapeHtml = text => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;
 
 function loadSettings() {
     const saved = storage.load('settings', {});
-    return { mode: saved.mode === 'duel' ? 'duel' : 'solo', level: normalizeLevel(saved.level) };
+    return { mode: saved.mode === 'duel' ? 'duel' : 'solo', level: normalizeLevel(saved.level), lie: saved.lie === true };
 }
 
 const app = {
@@ -36,6 +36,7 @@ const app = {
     memoMode: false,
     memo: [],           // 色ごとのメモ（0：なし・1：使わない・2：使う）
     hint: null,         // ヒントで示された並び
+    lieTurn: 2,         // 出題のときに選ぶ、嘘をつく回（0 はつかない）
     pass: false,        // 1台で交代するとき、画面を隠している
     flash: null,        // 一時の表示
     flashTimer: null,
@@ -63,7 +64,10 @@ function renderTitle() {
     for (const button of document.querySelectorAll('#level-select button')) {
         button.classList.toggle('on', button.dataset.value === app.settings.level);
     }
-    $('#level-desc').textContent = describe(configOf(app.settings.level));
+    for (const button of document.querySelectorAll('#lie-select button')) {
+        button.classList.toggle('on', (button.dataset.value === 'on') === app.settings.lie);
+    }
+    $('#level-desc').textContent = describe(configOf(app.settings.level)) + (app.settings.lie ? '・答えの嘘が1回まで' : '');
     $('#resume-button').hidden = !LocalGameController.peekSaved();
     $('#start-button').className = $('#resume-button').hidden ? 'btn btn-primary' : 'btn btn-secondary'; // 途中の対局があるときは「続きから」が主
     $('#online-button').hidden = !online.available;
@@ -112,9 +116,9 @@ function closeDialogs() {
 }
 
 function newSetup() {
-    const level = app.settings.level;
-    if (app.settings.mode === 'duel') return { players: [{ name: 'プレイヤーA' }, { name: 'プレイヤーB' }], level };
-    return { players: [{ name: currentUser() || 'あなた' }], level };
+    const { level, lie } = app.settings;
+    if (app.settings.mode === 'duel') return { players: [{ name: 'プレイヤーA' }, { name: 'プレイヤーB' }], level, lie };
+    return { players: [{ name: currentUser() || 'あなた' }], level, lie };
 }
 
 function goHome() {
@@ -136,7 +140,10 @@ const online = new NetplayLobby({
     allowCpu: false,
     minPlayers: 2,
     maxPlayers: 2,
-    settings: [{ key: 'level', label: '難しさ', options: Object.entries(LEVELS).map(([value, c]) => ({ value, label: c.label })) }],
+    settings: [
+        { key: 'level', label: '難しさ', options: Object.entries(LEVELS).map(([value, c]) => ({ value, label: c.label })) },
+        { key: 'lie', label: '1回だけ嘘', options: [{ value: false, label: 'なし' }, { value: true, label: 'あり' }] }
+    ],
     onStart: (controller) => beginGame(controller),
     onUpdate: () => update(),
     onError: (message) => {
@@ -197,6 +204,9 @@ function render(view) {
     renderHistory(view);
 
     const acting = mine && !ended;
+    const choosingLie = acting && view.lie && view.phase === 'setCode';
+    $('#lie-row').hidden = !choosingLie;
+    if (choosingLie) renderLieTurn(config);
     $('#input-line').hidden = !acting;
     $('#palette').hidden = !acting;
     if (acting) {
@@ -216,15 +226,35 @@ function render(view) {
     $('#end-bar').hidden = !ended;
 }
 
+function renderLieTurn(config) {
+    if (app.lieTurn > config.tries) app.lieTurn = 2;
+    $('#lie-turn').innerHTML = Array.from({ length: config.tries + 1 }, (_, n) =>
+        `<option value="${n}"${n === app.lieTurn ? ' selected' : ''}>${n === 0 ? 'つかない' : `${n}回目`}</option>`).join('');
+}
+
+// 回が終わったあとに、どこが嘘だったかを伝える文（嘘なしの対局は空）
+function lieText(view, leg) {
+    if (!view.lie) return '';
+    const i = leg.guesses.findIndex(g => g.truth);
+    if (i >= 0) {
+        const { hit, blow } = leg.guesses[i].truth;
+        return `${i + 1}回目の答えが嘘でした（本当はヒット${hit}・ブロー${blow}）`;
+    }
+    return leg.lieAt === 0 ? '嘘はつきませんでした' : '嘘の回の前に終わったので、嘘はありませんでした';
+}
+
 function defaultMessage(view, acting) {
     if (view.phase === 'end') return '';
     if (acting) {
         if (app.memoMode) return 'メモ：色を押して、使わない・使うの印を付けます';
         if (view.phase === 'setCode') return '答えにする並びを決めてください';
+        if (view.lie) return '答えのどれか1回は、嘘かもしれません';
         return view.mode === 'duel' ? `${nameOf(view, view.leg.maker)}さんの並びを当てます` : '';
     }
     if (view.phase === 'setCode') return `${nameOf(view, view.leg.maker)}さんが出題しています`;
-    return `${nameOf(view, view.leg.guesser)}さんが考えています`;
+    // 出題した人には、選んだ嘘の回を示す
+    const lie = view.leg.lieAt ? `（嘘は${view.leg.lieAt}回目）` : '';
+    return `${nameOf(view, view.leg.guesser)}さんが考えています${lie}`;
 }
 
 function flash(text) {
@@ -364,7 +394,9 @@ function submit() {
     const code = app.input.slice();
     app.input = [];
     app.cursor = 0;
-    if (app.controller.send({ type, code })) {
+    const command = type === 'setCode' && view.lie ? { type, code, lie: app.lieTurn } : { type, code };
+    if (app.controller.send(command)) {
+        if (type === 'setCode') app.lieTurn = 2;
         app.hint = null;
         music.play('place');
     } else if (!app.controller.isOnline) {
@@ -419,7 +451,7 @@ function showLegEnd(previous, view) {
     const text = leg.solved ? `${leg.guesses.length}回で当てました` : '当てられませんでした';
     openNote(`${previous.legIndex + 1}回戦 終了`,
         `<p>${escapeHtml(guesser)}さんは、${text}。</p><div class="answer"><span class="secret-label">答え</span><span class="hpegs">${leg.secret.map(c => pegHtml(c)).join('')}</span></div>` +
-        `<p>次は、出題と回答を交代します。</p>`);
+        (view.lie ? `<p>${lieText(view, leg)}。</p>` : '') + `<p>次は、出題と回答を交代します。</p>`);
     music.play(leg.solved ? 'gain' : 'notify');
 }
 
@@ -445,6 +477,9 @@ function onEnd(view) {
     }, RESULT_DELAY_MS);
 }
 
+// 最少の回数は、嘘ありを分けて覚える
+const bestKey = (view) => (view.lie ? `${view.level}-lie` : view.level);
+
 // 1人用の結果を、ログインしている人の記録に送る。2人対戦（1台）は誰の記録か分からないので送らない。オンライン対戦はサーバーが記録する
 // id はシードから作る（同じ対戦を2回数えない）。最少の回数は、難しさごとに端末に覚える
 function recordLocalResult(view) {
@@ -453,8 +488,8 @@ function recordLocalResult(view) {
     recordResult({ game: GAME, id: `${GAME}-${controller.setup.seed}`, outcome: won ? 'win' : 'loss' });
     const best = storage.load('best', {});
     const tries = view.result.tries[0];
-    if (won && (!best[view.level] || tries < best[view.level])) {
-        best[view.level] = tries;
+    if (won && (!best[bestKey(view)] || tries < best[bestKey(view)])) {
+        best[bestKey(view)] = tries;
         storage.save('best', best);
     }
 }
@@ -464,13 +499,14 @@ function showResult() {
     if (!view?.result) return;
     const result = view.result;
     const solo = view.mode === 'solo';
-    const answers = view.legs.filter(leg => leg.secret).map((leg, i) => `<div class="answer"><span class="secret-label">${solo ? '答え' : `${i + 1}回戦の答え`}</span><span class="hpegs">${leg.secret.map(c => pegHtml(c)).join('')}</span></div>`).join('');
+    const answers = view.legs.filter(leg => leg.secret).map((leg, i) => `<div class="answer"><span class="secret-label">${solo ? '答え' : `${i + 1}回戦の答え`}</span><span class="hpegs">${leg.secret.map(c => pegHtml(c)).join('')}</span></div>` +
+        (view.lie ? `<p class="sheet-sub">${lieText(view, leg)}</p>` : '')).join('');
     let title;
     let body;
     if (solo) {
         const won = result.winners.includes(0);
         title = won ? '正解' : '残念';
-        const best = storage.load('best', {})[view.level];
+        const best = storage.load('best', {})[bestKey(view)];
         body = won
             ? `<p>${result.tries[0]}回で当てました。</p>${best ? `<p class="sheet-sub">${LEVELS[view.level].label}の最少は ${best}回です。</p>` : ''}`
             : `<p>${view.config.tries}回では当てられませんでした。</p>`;
@@ -513,10 +549,11 @@ document.addEventListener('click', (event) => {
     if (target.closest('#submit')) return submit();
     if (target.closest('#pass-ok')) return hidePass();
 
-    const choice = target.closest('#mode-select button, #level-select button');
+    const choice = target.closest('#mode-select button, #level-select button, #lie-select button');
     if (choice) {
-        const group = choice.parentElement.id === 'mode-select' ? 'mode' : 'level';
-        app.settings[group] = group === 'level' ? normalizeLevel(choice.dataset.value) : choice.dataset.value;
+        const group = { 'mode-select': 'mode', 'level-select': 'level', 'lie-select': 'lie' }[choice.parentElement.id];
+        const value = choice.dataset.value;
+        app.settings[group] = group === 'level' ? normalizeLevel(value) : group === 'lie' ? value === 'on' : value;
         storage.save('settings', app.settings);
         music.play('select');
         return renderTitle();
@@ -567,6 +604,10 @@ document.addEventListener('click', (event) => {
             break;
         default:
     }
+});
+
+document.addEventListener('change', (event) => {
+    if (event.target.id === 'lie-turn') app.lieTurn = Number(event.target.value);
 });
 
 // 遊び方を閉じたら（Esc でも）元の画面に戻す

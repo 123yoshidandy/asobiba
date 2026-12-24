@@ -380,6 +380,13 @@ button {
 
 /* ===== ダイアログ ===== */
 
+/* 1回だけ嘘：嘘をつく回の選びと、嘘だと分かった行 */
+.lie-row { display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 800; font-size: 14px; }
+.lie-row[hidden] { display: none; }
+.lie-row select { min-height: 36px; padding: 0 8px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.25); background: #1d2d40; color: #fff; font: inherit; }
+.hrow.lied { outline: 2px solid #ff7b7b; outline-offset: -2px; }
+.hrow.lied .hnum { color: #ff7b7b; }
+
 dialog.sheet {
     width: min(92vw, 440px);
     max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
