@@ -68,6 +68,10 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     touch-action: pan-y;
 }
 .title-art svg { width: 110px; height: 55px; display: block; }
+/* 途中の対局があるときだけ、何が残るかを出す */
+.save-note { display: none; max-width: 330px; margin: 0 auto; color: var(--muted); font-size: 12px; line-height: 1.5; text-align: center; }
+.buttons:has(#resume:not([hidden])) + .save-note { display: block; }
+
 @media (max-height: 600px) {
     .title-art svg { height: 34px; }
     .logo { font-size: 32px; }

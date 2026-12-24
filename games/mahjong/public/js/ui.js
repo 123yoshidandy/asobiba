@@ -17,7 +17,7 @@ import { symbolsSvg, tileHtml, kindTileHtml, titleArtHtml } from './art.js';
 import { pic } from './help-pictures.js';
 import * as Motion from './motion/motion.js';
 import { measure, animate, dealHand, relOf } from './animator.js';
-import { loadJson, saveJson, notifyBrokenSave, saveStartSettings, loadStartSettings } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'mahjong.settings';
@@ -113,7 +113,7 @@ export default class UI {
             saveSettings(this.settings);
             this.renderSetup();
         });
-        $('start').addEventListener('click', () => this.startGame(null));
+        guardStart($('start'), peekSavedGame, () => this.startGame(null));
         $('online-button').addEventListener('click', () => this.online.open());
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
