@@ -8,6 +8,7 @@
  */
 
 import { nextRandom } from './random.js';
+import { atan2, cos, sin } from './exact-math.js';
 
 export const FPS = 60;
 export const W = 360;
@@ -99,12 +100,12 @@ export function applyCommand(state, command) {
 // ---------- 1刻み ----------
 
 function aim(from, to) {
-    return Math.atan2(to.y - from.y, to.x - from.x);
+    return atan2(to.y - from.y, to.x - from.x);
 }
 
 function shoot(state, x, y, angle, speed, r = 5) {
     const v = speed * RULES[state.level].speed;
-    state.bullets.push({ x, y, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v, r });
+    state.bullets.push({ x, y, vx: cos(angle) * v, vy: sin(angle) * v, r });
 }
 
 function ringShot(state, x, y, count, speed, offset = 0) {
@@ -161,15 +162,15 @@ function moveEnemy(state, e) {
             break;
         case 'weaver':
             e.y += 1.4;
-            e.x = e.x0 + Math.sin(e.t / 30) * 60;
+            e.x = e.x0 + sin(e.t / 30) * 60;
             if (every(95)) shoot(state, e.x, e.y, Math.PI / 2, 2.3);
             break;
         case 'dasher':
             if (e.t <= 45) e.y += 2.6;
             else if (e.t === 75) {
                 const a = aim(e, p);
-                e.vx = Math.cos(a) * 4.2 * rule.speed;
-                e.vy = Math.sin(a) * 4.2 * rule.speed;
+                e.vx = cos(a) * 4.2 * rule.speed;
+                e.vy = sin(a) * 4.2 * rule.speed;
             } else if (e.t > 75) { e.x += e.vx; e.y += e.vy; }
             break;
         case 'turret':
@@ -191,7 +192,7 @@ function moveBoss(state, emit) {
     if (boss.y < 110) { boss.y += 1.5; return; }
     const t = boss.t;
     const every = (n) => t % Math.round(n * rule.gap) === 0;
-    boss.x = W / 2 + Math.sin(t / 110) * 110;
+    boss.x = W / 2 + sin(t / 110) * 110;
     const fan = (count, spread, speed) => {
         const a = aim(boss, p);
         for (let i = 0; i < count; i++) shoot(state, boss.x, boss.y + 20, a + (i - (count - 1) / 2) * spread, speed);
