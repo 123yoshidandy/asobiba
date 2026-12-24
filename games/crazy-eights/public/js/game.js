@@ -15,6 +15,11 @@
  *   点：A は1点、2〜9はその数、10・J・Q・K は10点、8は50点
  * - 1局戦か3局戦（3局戦は、3局の点の合計が最も少ない人が勝ち。同じなら同着）
  *
+ * 変わった遊び方（options。別々に選べる。指定のない保存と部屋は、今までの決まり）
+ * - stack 重ねて出す：同じ数字の札は、まとめて何枚でも出せる（最初の1枚が出せればよい。最後の札が場の札になる）
+ * - swap 手札の交換：7を出したら、選んだ相手と手札を交換する。10を出したら、全員が手札を次の席へ回す
+ *   （何枚重ねても1回。出して手札がなくなった人は、そのまま局の勝ちで、交換しない）
+ *
  * 細かい所は、次のように決めた
  * - 最初に出す人は、シードから決める。次の局は、1つ隣の席から始める
  * - 山札がなくなったら、場の一番上以外の札を切り直して山札にする（シードの乱数を使う）
@@ -35,6 +40,8 @@ export const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q'
 export const DECK = SUITS.flatMap(s => RANKS.map(r => r + s));
 export const ROUND_CHOICES = [1, 3];
 export const WILD = '8';
+export const EXCHANGE = '7';   // 手札の交換：相手と交換する札
+export const ROTATE = 'T';     // 手札の交換：全員で回す札
 const MAX_LOGS = 300;
 const MAX_EVENTS = 120;
 // 操作の種類ごとに、記録する項目
@@ -69,6 +76,8 @@ export default class Game {
         const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed, rounds: normalizeRounds(options.rounds) };
         if (options.cpuLevel !== undefined) this.options.cpuLevel = options.cpuLevel;
+        if (options.stack) this.options.stack = true;
+        if (options.swap) this.options.swap = true;
         this.random = createRandom(seed);
         this.rounds = this.options.rounds;
         this.players = players.map((p, id) => ({
@@ -131,29 +140,64 @@ export default class Game {
         if (!handler.call(this, playerId, command)) return false;
         const recorded = { type: command.type };
         COMMAND_FIELDS[command.type].forEach(key => { recorded[key] = command[key] ?? null; });
-        if (command.type === 'play' && !isWild(command.card)) recorded.suit = null;
+        if (command.type === 'play') {
+            if (!isWild(command.card)) recorded.suit = null;
+            if (command.more?.length) recorded.more = [...command.more];
+            if (this.options.swap && rankOf(command.card) === EXCHANGE && Number.isInteger(command.target)) recorded.target = command.target;
+        }
         this.commands.push({ playerId, command: recorded });
         return true;
     }
 
-    // { type: 'play', card, suit }：card を場に出す。8なら、suit に次のスートを宣言する
-    play(seat, { card, suit }) {
+    // { type: 'play', card, suit, more?, target? }：card を場に出す。8なら、suit に次のスートを宣言する
+    // more：重ねて出す同じ数字の札（最後の札が場の札になる）。target：7で手札を交換する相手
+    play(seat, { card, suit, more, target }) {
         if (seat !== this.turn) return this.fail('あなたの番ではありません');
         const me = this.players[seat];
         if (typeof card !== 'string' || !me.hand.includes(card)) return this.fail('その札は持っていません');
         if (!isPlayable(card, this.top, this.suit)) return this.fail('その札は出せません');
         if (isWild(card) && !SUITS.includes(suit)) return this.fail('次のスートを選んでください');
+        const extra = more ?? [];
+        if (!Array.isArray(extra) || (extra.length > 0 && !this.options.stack)) return this.fail('重ねては出せません');
+        const cards = [card, ...extra];
+        if (new Set(cards).size !== cards.length || !cards.every(c => me.hand.includes(c) && rankOf(c) === rankOf(card))) return this.fail('重ねて出せるのは、同じ数字の札だけです');
+        const rest = me.hand.length - cards.length;
+        const effect = !this.options.swap || rest === 0 ? null : rankOf(card) === EXCHANGE ? 'exchange' : rankOf(card) === ROTATE ? 'rotate' : null;
+        if (effect === 'exchange' && (!Number.isInteger(target) || target === seat || !this.players[target])) return this.fail('手札を交換する相手を選んでください');
 
-        me.hand.splice(me.hand.indexOf(card), 1);
-        this.discardPile.push(card);
-        this.suit = isWild(card) ? suit : suitOf(card);
+        cards.forEach(c => me.hand.splice(me.hand.indexOf(c), 1));
+        this.discardPile.push(...cards);
+        const top = cards.at(-1);
+        this.suit = isWild(top) ? suit : suitOf(top);
         this.drew = false;
         const out = me.hand.length === 0;
-        this.log(isWild(card) ? `${me.name}が8を出して、${SUIT_NAMES[suit]}にした` : `${me.name}が${cardText(card)}を出した`);
-        this.emit({ type: 'play', seat, card, suit: this.suit, out });
+        this.log(isWild(card) ? `${me.name}が8を${cards.length > 1 ? `${cards.length}枚` : ''}出して、${SUIT_NAMES[suit]}にした` : `${me.name}が${cards.map(cardText).join('・')}を出した`);
+        this.emit({ type: 'play', seat, card: top, ...(cards.length > 1 && { cards }), suit: this.suit, out });
+        if (effect === 'exchange') this.exchange(seat, target);
+        if (effect === 'rotate') this.rotate(seat);
         if (out) this.endRound(seat, false);
         else this.nextTurn(seat);
         return true;
+    }
+
+    // 手札を交換する。持っていないと分かるスートは、手札に付いていく
+    exchange(seat, target) {
+        const [a, b] = [this.players[seat], this.players[target]];
+        [a.hand, b.hand] = [b.hand, a.hand];
+        [this.lacks[seat], this.lacks[target]] = [this.lacks[target], this.lacks[seat]];
+        this.log(`${a.name}が${b.name}と手札を交換した`);
+        this.emit({ type: 'exchange', seat, target });
+    }
+
+    // 全員が、手札を次の席へ回す
+    rotate(seat) {
+        const count = this.players.length;
+        const hands = this.players.map(p => p.hand);
+        const lacks = this.lacks;
+        this.players.forEach((p, i) => { p.hand = hands[(i + count - 1) % count]; });
+        this.lacks = this.players.map((_, i) => lacks[(i + count - 1) % count]);
+        this.log('全員が手札を次の人へ回した');
+        this.emit({ type: 'rotate', seat });
     }
 
     // { type: 'draw' }：山札から1枚引く（1番に1回。出せる札があっても、温存して引ける）
@@ -274,6 +318,8 @@ export default class Game {
     // 全員に見せてよい状態（イベントに付けて、画面がその時点の様子を描けるようにする）
     publicState() {
         return {
+            ...(this.options.stack && { stack: true }),
+            ...(this.options.swap && { swap: true }),
             phase: this.phase,
             round: this.round,
             rounds: this.rounds,

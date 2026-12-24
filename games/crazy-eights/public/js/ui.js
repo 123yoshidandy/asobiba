@@ -6,7 +6,7 @@
  * ほかの人の席は、自分の次の席から順に、上に左から並べる
  */
 
-import { MIN_PLAYERS, MAX_PLAYERS, ROUND_CHOICES, SUITS, normalizeRounds, isWild, suitOf, SUIT_NAMES } from './game.js';
+import { MIN_PLAYERS, MAX_PLAYERS, ROUND_CHOICES, SUITS, normalizeRounds, isWild, suitOf, SUIT_NAMES, EXCHANGE, rankOf } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -25,7 +25,7 @@ const SETTINGS_KEY = 'crazy-eights.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 // 再生の間（ミリ秒）
-const STEP_MS = { deal: 900, play: 560, draw: 560, pass: 420, skip: 700, reshuffle: 800, roundEnd: 4200, end: 300 };
+const STEP_MS = { deal: 900, play: 560, draw: 560, pass: 420, skip: 700, reshuffle: 800, roundEnd: 4200, end: 300, swap: 1300 };
 const HOLD = -1;       // 局の結果を、押されるまで出したままにする印（タイマーの代わりに timer に入れる）
 const AUTO_MS = 650;   // 出せる札がなく、引くだけのとき、自動で引くまでの間
 
@@ -36,9 +36,9 @@ const clampCount = (value) => Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, Math.r
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
-        return { level: normalizeLevel(saved.level), count: clampCount(saved.count ?? 4), rounds: normalizeRounds(saved.rounds) };
+        return { level: normalizeLevel(saved.level), count: clampCount(saved.count ?? 4), rounds: normalizeRounds(saved.rounds), stack: saved.stack === true, swap: saved.swap === true };
     } catch {
-        return { level: 'normal', count: 4, rounds: 3 };
+        return { level: 'normal', count: 4, rounds: 3, stack: false, swap: false };
     }
 }
 
@@ -59,6 +59,7 @@ export default class UI {
         this.autoTimer = null;
         this.lastSeq = 0;
         this.sel = null;        // 出すために選んだ手札
+        this.more = [];         // 重ねて出すために選んだ、同じ数字の札（選んだ順。最後が一番上）
         this.fresh = null;      // 引いたばかりの札（しばらく印を付ける）
         this.hint = null;
         this.logLines = [];
@@ -74,6 +75,8 @@ export default class UI {
             maxPlayers: MAX_PLAYERS,
             settings: [
                 { key: 'rounds', label: '局数', options: ROUND_CHOICES.map(n => ({ value: String(n), label: `${n}局戦` })) },
+                { key: 'stack', label: '重ねて出す', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] },
+                { key: 'swap', label: '手札の交換', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: '7と10' }] },
                 { key: 'cpuLevel', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) }
             ],
             onStart: (controller) => this.beginGame(controller),
@@ -168,7 +171,7 @@ export default class UI {
         saveStartSettings(START_KEY, this.settings);
         const cpus = CPU_NAMES.slice(0, this.settings.count - 1).map(name => ({ name, isCPU: true }));
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...cpus];
-        this.startGame({ players, options: { rounds: this.settings.rounds }, level: this.settings.level });
+        this.startGame({ players, options: { rounds: this.settings.rounds, ...(this.settings.stack && { stack: true }), ...(this.settings.swap && { swap: true }) }, level: this.settings.level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -208,6 +211,8 @@ export default class UI {
         choose('#level', 'level', normalizeLevel);
         choose('#count', 'count', clampCount);
         choose('#rounds', 'rounds', normalizeRounds);
+        choose('#stack', 'stack', (v) => v === 'on');
+        choose('#swap', 'swap', (v) => v === 'on');
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
@@ -268,6 +273,7 @@ export default class UI {
             if (!button || button.disabled) return;
             if (button.dataset.act === 'play') this.playSelected(null);
             if (button.dataset.act === 'suit') this.playSelected(button.dataset.suit);
+            if (button.dataset.act === 'target') this.playSelected(null, Number(button.dataset.seat));
             if (button.dataset.act === 'pass') this.pass();
         });
 
@@ -285,6 +291,8 @@ export default class UI {
         const counts = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => [MIN_PLAYERS + i, `${MIN_PLAYERS + i}人`]);
         segment('#count', counts, this.settings.count);
         segment('#rounds', ROUND_CHOICES.map(n => [n, `${n}局戦`]), this.settings.rounds);
+        segment('#stack', [['off', 'なし'], ['on', 'あり']], this.settings.stack ? 'on' : 'off');
+        segment('#swap', [['off', 'なし'], ['on', '7と10']], this.settings.swap ? 'on' : 'off');
         segment('#level', Object.entries(LEVELS), this.settings.level);
     }
 
@@ -318,6 +326,16 @@ export default class UI {
     // 札を押す：出せる札なら選ぶ。選んだ札をもう一度押したら出す（8は、スートのボタンで決める）
     tapCard(card) {
         if (!this.canAct()) return;
+        // 重ねて出す：選んだ札と同じ数字の札は、足したり外したりする
+        if (this.view.stack && this.sel !== null && card !== this.sel && this.view.hand.includes(card) && rankOf(card) === rankOf(this.sel)) {
+            music.play('select');
+            this.more = this.more.includes(card) ? this.more.filter(c => c !== card) : [...this.more, card];
+            this.renderHand();
+            this.renderTable();
+            this.renderHand();
+            this.renderActions();
+            return;
+        }
         if (!this.legal().includes(card)) {
             if (this.view.hand.includes(card)) {
                 music.play('error');
@@ -325,20 +343,34 @@ export default class UI {
             }
             return;
         }
-        if (this.sel === card && !isWild(card)) return this.playSelected(null);
+        const choosing = isWild(card) || this.needsTarget(card); // スートや相手を、ボタンで決める札
+        if (this.sel === card && !choosing) return this.playSelected(null);
         music.play('select');
-        this.sel = this.sel === card && isWild(card) ? null : card;
+        this.sel = this.sel === card ? null : card;
+        this.more = [];
+        this.renderHand();
+        this.renderTable();
         this.renderHand();
         this.renderActions();
     }
 
-    playSelected(suit) {
+    // この札を出すと、交換する相手を選ぶ必要があるか（出して手札がなくなるなら要らない）
+    needsTarget(card) {
+        const count = card === this.sel ? this.more.length + 1 : 1;
+        return !!this.view.swap && card !== null && rankOf(card) === EXCHANGE && this.view.hand.length > count;
+    }
+
+    playSelected(suit, target = null) {
         const card = this.sel;
         if (!this.canAct() || card === null || !this.legal().includes(card)) return;
         if (isWild(card) && !SUITS.includes(suit)) return;
+        const needs = this.needsTarget(card);
+        if (needs && target === null) return;
+        const more = [...this.more];
         this.sel = null;
+        this.more = [];
         this.hint = null;
-        this.controller?.send({ type: 'play', card, suit: isWild(card) ? suit : null });
+        this.controller?.send({ type: 'play', card, suit: isWild(card) ? suit : null, ...(more.length && { more }), ...(needs && { target }) });
     }
 
     tapDrawPile() {
@@ -451,6 +483,8 @@ export default class UI {
             return STEP_MS.deal;
         case 'play': return this.stepPlay(event);
         case 'draw': return this.stepDraw(event);
+        case 'exchange':
+        case 'rotate': return this.stepSwap(event);
         case 'pass':
             this.display = this.withState(event);
             this.render();
@@ -498,6 +532,20 @@ export default class UI {
         return STEP_MS.play;
     }
 
+    // 手札の交換：新しい手札を配り直すように見せて、知らせる
+    stepSwap(event) {
+        const you = this.view.you;
+        this.display = this.withState(event);
+        this.sel = null;
+        this.more = [];
+        this.fresh = null;
+        this.render();
+        const name = (seat) => (seat === you ? 'あなた' : this.display.players[seat].name);
+        this.toast(event.type === 'rotate' ? '全員が手札を次の人へ回しました' : `${name(event.seat)}と${name(event.target)}が手札を交換しました`);
+        if (event.type === 'rotate' || event.seat === you || event.target === you) this.dealIn();
+        return STEP_MS.swap;
+    }
+
     // 引く：山札から、引いた人へ。自分が引いた札は表のまま、手札の行き先へ
     stepDraw(event) {
         const you = this.view.you;
@@ -522,6 +570,8 @@ export default class UI {
         const you = this.view.you;
         switch (event.type) {
         case 'deal':
+        case 'exchange':
+        case 'rotate':
         case 'reshuffle': return music.play('shuffle');
         case 'play': return music.play(event.seat === you ? 'place' : 'notify');
         case 'draw': return event.seat === you ? music.play('draw') : undefined;
@@ -544,7 +594,12 @@ export default class UI {
         if (!command) return;
         music.play('select');
         this.hint = { at: this.view.logCount, command };
-        if (command.type === 'play') this.sel = command.card;
+        if (command.type === 'play') {
+            this.sel = command.card;
+            this.more = [...(command.more ?? [])];
+        }
+        this.renderHand();
+        this.renderTable();
         this.renderHand();
         this.renderActions();
         this.markHint();
@@ -563,8 +618,9 @@ export default class UI {
         }
         const { command } = hint;
         if (command.type === 'play') {
-            this.handCard(command.card)?.classList.add('recommended');
-            if (command.suit) $(`#actions [data-suit="${command.suit}"]`)?.classList.add('recommended');
+            [command.card, ...(command.more ?? [])].forEach(card => this.handCard(card)?.classList.add('recommended'));
+            if (command.target !== undefined) $(`#actions [data-seat="${command.target}"]`)?.classList.add('recommended');
+            else if (command.suit) $(`#actions [data-suit="${command.suit}"]`)?.classList.add('recommended');
             else $('#actions [data-act="play"]')?.classList.add('recommended');
         }
         if (command.type === 'draw') $('#draw-pile')?.classList.add('recommended');
@@ -630,6 +686,8 @@ export default class UI {
         this.renderTable();
         this.renderMe();
         this.renderHand();
+        this.renderTable();
+        this.renderHand();
         this.renderActions();
     }
 
@@ -672,7 +730,9 @@ export default class UI {
         if (d.phase === 'end') text = '終わり';
         else if (d.turn === null) text = '札を配っています';
         else if (settled && this.canAct()) {
-            if (view.drew) text = '出せる札があります。出すか、パスします';
+            if (this.sel !== null && this.needsTarget(this.sel)) text = '手札を交換する相手を選びます';
+            else if (this.sel !== null && view.stack && view.hand.some(c => c !== this.sel && rankOf(c) === rankOf(this.sel))) text = '同じ数字は重ねて出せます（最後に選んだ札が上）';
+            else if (view.drew) text = '出せる札があります。出すか、パスします';
             else if (view.playable.length === 0) text = view.drawCount > 0 || view.discardCount > 1 ? '出せる札がありません。山札から引きます' : '出せる札がありません';
             else text = this.canDraw() ? '札を出すか、山札から引きます' : '同じスートか同じ数字の札を出します';
         } else text = `${name(d.turn)}の番`;
@@ -700,12 +760,15 @@ export default class UI {
         const legal = this.idle() ? this.legal() : [];
         const acting = this.idle() && this.canAct();
         if (this.sel !== null && !hand.includes(this.sel)) this.sel = null;
+        this.more = this.sel === null ? [] : this.more.filter(card => hand.includes(card) && rankOf(card) === rankOf(this.sel));
         const fan = $('#hand');
         fan.style.setProperty('--n', hand.length);
         fan.innerHTML = hand.map(card => {
             const ok = legal.includes(card);
-            const cls = [ok ? 'playable' : '', acting && !ok ? 'dim' : '', card === this.sel ? 'picked' : '', card === this.fresh ? 'fresh' : ''].join(' ');
-            return cardHtml(card, { cls, attrs: `role="button" ${acting && !ok ? 'aria-disabled="true"' : ''}` });
+            const picked = card === this.sel || this.more.includes(card);
+            const addable = acting && !!this.view.stack && this.sel !== null && rankOf(card) === rankOf(this.sel);
+            const cls = [ok ? 'playable' : '', acting && !ok && !addable ? 'dim' : '', picked ? 'picked' : '', card === this.fresh ? 'fresh' : ''].join(' ');
+            return cardHtml(card, { cls, attrs: `role="button" ${acting && !ok && !addable ? 'aria-disabled="true"' : ''}` });
         }).join('');
         this.markHint();
     }
@@ -735,6 +798,8 @@ export default class UI {
                 const card = this.sel;
                 if (card !== null && isWild(card)) {
                     html = SUITS.map(suit => `<button type="button" class="suit-btn" data-act="suit" data-suit="${suit}" aria-label="${SUIT_NAMES[suit]}にする">${suitIcon(suit)}<span>${SUIT_NAMES[suit]}</span></button>`).join('');
+                } else if (card !== null && this.needsTarget(card)) {
+                    html = view.players.filter(p => p.id !== you).map(p => `<button type="button" class="suit-btn target-btn" data-act="target" data-seat="${p.id}" aria-label="${escapeHtml(p.name)}と交換する"><b>${escapeHtml(p.name)}</b><span>${p.count}枚</span></button>`).join('');
                 } else if (card !== null) {
                     html = '<button class="btn primary" data-act="play">出す</button>';
                 }

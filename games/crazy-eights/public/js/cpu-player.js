@@ -13,13 +13,16 @@
  *   （半分は、出したあとに同じスートが手札に多く残る札）
  * - やさしい：ほとんどでたらめ（出せる札から選ぶ。8も早く出す）
  *
+ * 重ねて出す：つよいは、全部重ねて、一番上の札を点数で比べる（8は1枚だけとも比べる）。ふつうは全部重ねる（8は上がれるときだけ）。
+ * 手札の交換：つよいは、交換で減る枚数で決め、相手は手札の少ない人。ふつうは、手札が増える交換を避ける
+ *
  * 出せる札があるときは、どの強さも、山札から引かずに出す（つよいに、8を温存して引く選択を足して cpu-match で比べたが、
  * 手札が増える分、勝率が下がった。引くのは、出せる札がないときだけ）
  * 山札から引いて、その札が出せるとき：つよいは、出す（8だけは、まだ余裕があれば温存してパスする）。ほかは出す
  * ヒントは、つよいの決め方で選ぶ（選んだ強さに左右されない）
  */
 
-import { SUITS, RANKS, DECK, rankOf, suitOf, isWild, isPlayable, pointsOf } from './game.js';
+import { SUITS, RANKS, DECK, EXCHANGE, ROTATE, rankOf, suitOf, isWild, isPlayable, pointsOf } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
@@ -124,33 +127,71 @@ const RANKS_INDEX = Object.fromEntries(RANKS.map((r, i) => [r, i]));
 export const TUNING = { normalCare: 0.5 };
 
 // つよいの点数の重み（cpu-match で比べて決めた）
-export const WEIGHTS = { dump: 0.1, burnWild: 6, keepWild: 6, deny: 1, play: 20, dumpHot: 0.3, chain: 60 };
+export const WEIGHTS = { dump: 0.1, burnWild: 6, keepWild: 6, deny: 1, play: 20, dumpHot: 0.3, chain: 60, swapBase: 40, swapCard: 12 };
 
 // 次の席の人の手札が少ないほど、出せなくさせる値打ちが大きい
 const denyWeight = (count) => (count <= 1 ? 60 : count === 2 ? 26 : count === 3 ? 11 : 4);
 
-// card を出して suit を宣言する手の点数（高いほどよい）
-function scorePlay(view, card, suit, unseen) {
-    const rest = without(view.hand, card);
+// ---- 重ねて出す・手札の交換 ----
+
+const removeAll = (hand, cards) => hand.filter(c => !cards.includes(c));
+const sameRank = (view, card) => (view.stack ? view.hand.filter(c => c !== card && rankOf(c) === rankOf(card)) : []);
+const others = (view) => view.players.map((_, seat) => seat).filter(seat => seat !== view.you);
+// 手札がいちばん少ない相手
+const fewest = (view) => others(view).reduce((best, seat) => (view.players[seat].count < view.players[best].count ? seat : best));
+
+// この札を出すと起きる手札の交換で、自分が持つことになる枚数（交換が起きなければ null）
+function countAfter(view, card, rest) {
+    if (!view.swap || rest.length === 0) return null;
+    if (rankOf(card) === EXCHANGE) return view.players[fewest(view)].count;
+    if (rankOf(card) === ROTATE) return view.players[(view.you + view.players.length - 1) % view.players.length].count;
+    return null;
+}
+
+// card から始める出し方（1枚だけと、重ねるときは、どの札を一番上にするか）
+function combos(view, card) {
+    const group = sameRank(view, card);
+    // 重ねられるときは全部出す（小分けに残すより勝ちやすい）。8は温存のため、1枚だけも比べる
+    const all = group.map(top => [card, ...group.filter(c => c !== top), top]);
+    return group.length === 0 || isWild(card) ? [[card], ...all] : all;
+}
+
+// 決めた札と宣言から、操作を作る
+function playOf(view, cards, suit, target = null) {
+    const [card, ...more] = cards;
+    const command = { type: 'play', card, suit: isWild(card) ? suit : null };
+    if (more.length > 0) command.more = more;
+    if (view.swap && rankOf(card) === EXCHANGE && view.hand.length > cards.length) command.target = target ?? fewest(view);
+    return command;
+}
+
+// cards を出して suit を宣言する手の点数（高いほどよい）。cards の最後が場の札になる
+function scorePlay(view, cards, suit, unseen) {
+    const rest = removeAll(view.hand, cards);
     if (rest.length === 0) return 1e6;
+    const card = cards.at(-1);
     const next = (view.you + 1) % view.players.length;
     // 相手の手札が少ないときは、負けても点が少ないように、点の大きい札を早く出す
     // （1局戦は、勝ち負けだけで点は関係ないので、点の重みはなし）
     const hot = view.players.some((p, seat) => seat !== view.you && p.count <= 2);
     const dump = view.rounds === 1 ? 0 : WEIGHTS.dump + (hot ? WEIGHTS.dumpHot : 0);
+    const points = cards.reduce((sum, c) => sum + pointsOf(c), 0);
     let score = 0;
     if (isWild(card)) {
         // 8は、手札が減るまで温存する（手札に残ると50点）。出すなら、次の人を止めたいときか、ほかに出す札がないとき
-        score += pointsOf(card) * dump - (rest.length >= 2 ? WEIGHTS.burnWild : 0);
+        score += points * dump - (rest.length >= 2 ? WEIGHTS.burnWild * cards.length : 0);
     } else {
-        score += pointsOf(card) * dump;
+        score += points * dump;
     }
+    // 手札が入れ替わるなら、残す札は見ずに、枚数の得だけで決める
+    const count = countAfter(view, card, rest);
+    if (count !== null) return score + WEIGHTS.swapBase + WEIGHTS.swapCard * (rest.length - count) - WEIGHTS.keepWild * rest.filter(isWild).length;
     score += WEIGHTS.keepWild * rest.filter(isWild).length;
-    const others = view.players.map((_, seat) => seat).filter(seat => seat !== view.you);
+    const rivals = others(view);
     const chance = (seat) => chanceCanPlay(view, seat, rankOf(card), suit, unseen);
     score -= WEIGHTS.deny * denyWeight(view.players[next].count) * chance(next);
     // 次の自分の番に出せる見込み：全員が出せなければ場は変わらず、手札が今の札に合うか。だれかが出せば、手札全体のカバー率
-    const stay = others.reduce((p, seat) => p * (1 - chance(seat)), 1);
+    const stay = rivals.reduce((p, seat) => p * (1 - chance(seat)), 1);
     const hit = rest.some(c => isWild(c) || suitOf(c) === suit || rankOf(c) === rankOf(card)) ? 1 : 0;
     score += WEIGHTS.play * (stay * hit + (1 - stay) * cover(rest));
     // 場が変わらなければ、手札を何枚続けて出せるか（全部出し切れるなら、いちばん大きい）
@@ -163,25 +204,47 @@ function decideStrong(view, legal, random) {
     const unseen = unseenCards(view);
     let best = null;
     legal.forEach(card => {
-        const suits = isWild(card) ? SUITS : [suitOf(card)];
-        suits.forEach(suit => {
-            const score = scorePlay(view, card, suit, unseen) + random() * 0.01;
-            if (!best || score > best.score) best = { card, suit, score };
+        combos(view, card).forEach(cards => {
+            const top = cards.at(-1);
+            const suits = isWild(top) ? SUITS : [suitOf(top)];
+            suits.forEach(suit => {
+                const score = scorePlay(view, cards, suit, unseen) + random() * 0.01;
+                if (!best || score > best.score) best = { cards, suit, score };
+            });
         });
     });
     // 山札から引いた8を、まだ余裕があるときは温存する
-    if (view.drew && isWild(best.card) && view.hand.length >= 3 && view.players.every((p, seat) => seat === view.you || p.count > 2)) {
+    if (view.drew && isWild(best.cards[0]) && view.hand.length >= 3 && view.players.every((p, seat) => seat === view.you || p.count > 2)) {
         return { type: 'pass' };
     }
-    return { type: 'play', card: best.card, suit: isWild(best.card) ? best.suit : null };
+    return playOf(view, best.cards, best.suit);
+}
+
+// card と同じ数字をすべて重ねる。一番上は、残る手札に多いスートの札にする
+function stackAll(view, card) {
+    const group = sameRank(view, card);
+    if (group.length === 0) return [card];
+    const rest = removeAll(view.hand, [card, ...group]);
+    const top = group.reduce((best, c) => (countSuit(rest, suitOf(c)) > countSuit(rest, suitOf(best)) ? c : best));
+    return [card, ...group.filter(c => c !== top), top];
 }
 
 function decideNormal(view, legal, random) {
-    const plain = legal.filter(card => !isWild(card));
+    let plain = legal.filter(card => !isWild(card));
     if (plain.length === 0) {
         const card = legal[0];
-        return { type: 'play', card, suit: bestSuit(without(view.hand, card), random) };
+        // 8は、重ねて上がれるときだけ重ねる
+        const all = [card, ...sameRank(view, card)];
+        const cards = all.length === view.hand.length ? all : [card];
+        return playOf(view, cards, bestSuit(removeAll(view.hand, cards), random));
     }
+    // 手札が増える交換になる札は、ほかに出せる札があれば出さない
+    const good = plain.filter(card => {
+        const rest = removeAll(view.hand, stackAll(view, card));
+        const count = countAfter(view, card, rest);
+        return count === null || count <= rest.length;
+    });
+    if (good.length > 0) plain = good;
     // 半分は、出したあとに同じスートが手札に多く残る札を選ぶ。あとの半分は、出せる札から適当に選ぶ
     if (random() < TUNING.normalCare) {
         let best = null;
@@ -189,14 +252,17 @@ function decideNormal(view, legal, random) {
             const score = countSuit(without(view.hand, card), suitOf(card)) + random() * 1.5;
             if (!best || score > best.score) best = { card, score };
         });
-        return { type: 'play', card: best.card, suit: null };
+        return playOf(view, stackAll(view, best.card), null);
     }
-    return { type: 'play', card: pick(plain, random), suit: null };
+    return playOf(view, stackAll(view, pick(plain, random)), null);
 }
 
 function decideRandom(view, legal, random) {
     const card = pick(legal, random);
-    return { type: 'play', card, suit: isWild(card) ? pick(SUITS, random) : null };
+    const cards = view.stack && random() < 0.5 ? stackAll(view, card) : [card];
+    const suit = isWild(card) ? pick(SUITS, random) : null;
+    const target = view.swap && rankOf(card) === EXCHANGE ? pick(others(view), random) : null;
+    return playOf(view, cards, suit, target);
 }
 
 // ビューだけから、手番の席の次の1手を決める
@@ -228,7 +294,7 @@ export function runCpuStep(game, seat, profile = PROFILES.normal) {
     if (command && game.applyCommand(seat, command)) return true;
     // 決められなかったときは、必ず通る手を打つ
     const card = game.playable(seat)[0];
-    if (card) return game.applyCommand(seat, { type: 'play', card, suit: isWild(card) ? SUITS[0] : null });
+    if (card) return game.applyCommand(seat, { type: 'play', card, suit: isWild(card) ? SUITS[0] : null, target: (seat + 1) % game.players.length });
     return game.applyCommand(seat, { type: 'draw' }) || game.applyCommand(seat, { type: 'pass' });
 }
 
