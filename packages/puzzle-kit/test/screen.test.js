@@ -357,6 +357,7 @@ describe('問題の指定（pickSeed）と、解き直しの記録（retryRecord
         app.startLocal({ mode: 'free', plan: [entry], retry: true });
         app.onInput({ value: 1 });
         expect(read('t.best')).toBeNull();
+        spies.pending.splice(0).forEach(fn => fn()); // 解けた盤を見せ終えて、結果の窓が出る
         (await type()).retryRecords = true;
         app.startLocal({ mode: 'free', plan: [entry], retry: true });
         app.onInput({ value: 1 });
