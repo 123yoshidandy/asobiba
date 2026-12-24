@@ -33,6 +33,7 @@ const MAX_STEPS_PER_FRAME = 24;   // 1回の描画で進めるステップの上
 const PAUSE_AFTER_MS = 650;       // 石が止まってから、次へ進むまでの間
 const BANNER_MS = 2400;           // エンドの得点を出している時間
 const RESULT_DELAY_MS = 1000;     // 終局から、結果を出すまでの間
+const DRAG_START_PX = 10;         // 指の動きがこれを超えるまで、向きと強さを変えない（軽く触れただけで変えない）
 const DRAG_AIM_M = 1.5;           // ドラッグの横のずれがこの長さ（m）で、向きが最大
 const DRAG_POWER_M = 4;           // ドラッグの長さがこの長さ（m）で、強さが最大
 const DEFAULT_POWER = 0.52;       // 強さの初めの値（ハウスの中心あたりに止まる）
@@ -500,8 +501,12 @@ export default class UI {
 
     onPointerMove(e) {
         if (!this.drag || this.drag.sweep || this.phase !== 'aim' || !this.layout) return;
+        const dx = e.clientX - this.drag.x;
+        const dy = e.clientY - this.drag.y;
+        if (!this.drag.moved && Math.hypot(dx, dy) <= DRAG_START_PX) return;
+        this.drag.moved = true;
         // ドラッグの量を、シートの（横, 奥行き）メートルに直す。ドラッグした向きへ狙う
-        const [lat, long] = this.layout.unit(e.clientX - this.drag.x, e.clientY - this.drag.y);
+        const [lat, long] = this.layout.unit(dx, dy);
         this.aim = round3(clamp(lat / DRAG_AIM_M, -1, 1));
         this.power = round3(clamp(Math.sqrt(lat * lat + long * long) / DRAG_POWER_M, 0, 1));
         this.hintTarget = null;
