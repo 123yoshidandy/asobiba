@@ -1,0 +1,36 @@
+{
+  "name": "triple-tile",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs",
+    "sw": "node ../../packages/puzzle-kit/tools/precache.mjs ."
+  },
+  "portal": {
+    "original": "Triple Tile Match",
+    "aliases": [
+      "さんまいそろえ",
+      "3つそろえる",
+      "三つ組み",
+      "タイル",
+      "重ね札"
+    ],
+    "genres": [
+      "パズル"
+    ],
+    "players": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "minutes": 5,
+    "weight": 1
+  },
+  "dependencies": {
+    "netplay-kit": "*",
+    "puzzle-kit": "*"
+  }
+}
