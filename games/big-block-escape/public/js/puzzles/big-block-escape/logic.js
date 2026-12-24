@@ -162,41 +162,80 @@ export function solveFrom(types, start, nodeLimit = 100000) {
     return { status: 'dead' };
 }
 
+// 盤の数の表（開番地法）。Map は大きな数の鍵が遅いので、問題づくりではこちらを使う
+const HASH_BITS = 17;
+const slotOf = (key) => Math.imul((key >>> 0) ^ Math.imul(Math.floor(key / 4294967296), 0x85EBCA6B), 0x9E3779B1) >>> (32 - HASH_BITS);
+
 /**
- * この駒の組で行き来できる盤を全部調べ、盤ごとの最短の手数を求める（問題づくり用）
- * { positions, dist }。盤が limit を超える・出口に着けないときは null
+ * この駒の組で行き来できる盤を全部調べ、盤ごとの最短の手数を求める（問題づくり用。盤は limit + 512 個まで）
+ * { positionsAt(番号), dist }。盤が limit を超える・出口に着けないときは null
+ * 何万もの盤を調べるので、盤の並びは1本の配列に詰めて持つ
  */
 export function explore(types, start, limit) {
-    const list = [start];
-    const keys = [keyOf(types, start)];
-    const index = new Map([[keys[0], 0]]);
+    const n = types.length;
+    const tables = types.map(type => TABLE[type]);
+    const big = types.indexOf('B');
+    const room = limit + 512; // 1つの盤から増えるのは、多くても 駒の数×マスの数
+    const places = new Uint8Array(room * n);
+    const keys = new Float64Array(room);
+    const slots = new Int32Array(1 << HASH_BITS); // 盤の番号＋1（0 は空き）
+    const edgeStart = new Int32Array(room + 1);
     const edges = [];
-    for (let head = 0; head < list.length; head++) {
-        const out = [];
-        neighbors(types, list[head], keys[head], (piece, to, key) => {
-            let at = index.get(key);
-            if (at === undefined) {
-                at = list.length;
-                index.set(key, at);
-                keys.push(key);
-                list.push(withMove(list[head], piece, to));
+    const found = new Uint8Array(WIDTH * HEIGHT);
+    places.set(start);
+    keys[0] = keyOf(types, start);
+    slots[slotOf(keys[0])] = 1;
+    let count = 1;
+    for (let head = 0; head < count; head++) {
+        const base = head * n;
+        let all = 0;
+        for (let i = 0; i < n; i++) all |= tables[i][places[base + i]].mask;
+        for (let i = 0; i < n; i++) {
+            const table = tables[i];
+            const from = places[base + i];
+            const others = all & ~table[from].mask;
+            const rest = keys[head] - table[from].value;
+            let seen = 1 << from;
+            let size = 1;
+            found[0] = from;
+            for (let k = 0; k < size; k++) {
+                const { next } = table[found[k]];
+                for (let j = 0; j < next.length; j++) {
+                    const to = next[j];
+                    if (seen & (1 << to) || table[to].mask & others) continue;
+                    seen |= 1 << to;
+                    found[size++] = to;
+                }
             }
-            out.push(at);
-        });
-        edges.push(out);
-        if (list.length > limit) return null;
+            for (let k = 1; k < size; k++) {
+                const key = rest + table[found[k]].value;
+                let slot = slotOf(key);
+                while (slots[slot] && keys[slots[slot] - 1] !== key) slot = (slot + 1) & (slots.length - 1);
+                if (!slots[slot]) {
+                    places.copyWithin(count * n, base, base + n);
+                    places[count * n + i] = found[k];
+                    keys[count] = key;
+                    slots[slot] = ++count;
+                }
+                edges.push(slots[slot] - 1);
+            }
+        }
+        edgeStart[head + 1] = edges.length;
+        if (count > limit) return null;
     }
-    const dist = new Array(list.length).fill(-1);
+    // 手は逆にもたどれるので、出口に着いた盤から広げれば、盤ごとの手数になる
+    const dist = new Array(count).fill(-1);
     const queue = [];
-    list.forEach((positions, i) => { if (isDone(types, positions)) { dist[i] = 0; queue.push(i); } });
+    for (let i = 0; i < count; i++) if (places[i * n + big] === GOAL) { dist[i] = 0; queue.push(i); }
     for (let head = 0; head < queue.length; head++) {
-        for (const next of edges[queue[head]]) {
-            if (dist[next] >= 0) continue;
-            dist[next] = dist[queue[head]] + 1;
-            queue.push(next);
+        const at = queue[head];
+        for (let e = edgeStart[at]; e < edgeStart[at + 1]; e++) {
+            if (dist[edges[e]] >= 0) continue;
+            dist[edges[e]] = dist[at] + 1;
+            queue.push(edges[e]);
         }
     }
-    return queue.length ? { positions: list, dist } : null;
+    return queue.length ? { positionsAt: (i) => Array.from(places.subarray(i * n, (i + 1) * n)), dist } : null;
 }
 
 // 盤の並びから、問題の行を作る

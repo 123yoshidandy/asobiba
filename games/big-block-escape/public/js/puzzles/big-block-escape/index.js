@@ -128,7 +128,7 @@ const bigBlockEscape = {
             }
             const found = explore(types, set.types.map(p => p.at), STATE_LIMIT);
             if (!found) continue;
-            const { positions, dist } = found;
+            const { positionsAt, dist } = found;
             const fit = [];
             let longest = 0;
             dist.forEach((d, k) => {
@@ -145,7 +145,7 @@ const bigBlockEscape = {
                 const same = fit.filter(k => dist[k] === wanted);
                 at = same[randomInt(random, same.length)];
             }
-            best = { rows: rowsOf(types, positions[at]), best: dist[at] };
+            best = { rows: rowsOf(types, positionsAt(at)), best: dist[at] };
             gap = off;
         }
         // 作れなかったとき（まず起きない）は、解ける決まった並び
