@@ -19,6 +19,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         forced: game.forced,
         phase: game.phase,
         ply: game.ply,
+        // ふつうでない決まりのときだけ
+        ...(game.rule !== 'normal' ? { rule: game.rule } : {}),
         counts: { ...countMarks(game.cells), boards: countBoards(game.owners) },
         // 打てるマス。2人で1台を使うときも、手番の人の分として入れる
         moves: game.moves(),

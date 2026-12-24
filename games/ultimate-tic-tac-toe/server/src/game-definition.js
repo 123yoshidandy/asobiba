@@ -10,9 +10,16 @@ import Game, { PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
+import { RULES, normalizeRule } from '../../public/js/rules.js';
 import { withClockDefinition, FISCHER_PRESETS } from '../../public/js/clock-kit.js';
 
-const level = levelSettings(normalizeLevel);
+// 決まり（'normal'・'open'・'heavy'。設定のない古い部屋は、ふつう）
+const level = levelSettings(normalizeLevel, {
+    base: {
+        defaults: () => ({ rule: 'normal' }),
+        validate: (patch, current) => ({ rule: RULES.includes(patch?.rule) ? patch.rule : current?.rule ?? 'normal' })
+    }
+});
 
 const definition = {
     minPlayers: PLAYERS,
@@ -24,7 +31,10 @@ const definition = {
 
     // 部屋の CPU の強さは、ロビーで選ぶ。乱数は使わない
     // 先手（朱）の席は beginMatch が決めた firstSeat（毎回ランダム）。席順は変えない
-    create: ({ players, settings, firstSeat }) => new Game(level.players(players, settings), { firstSeat: firstSeat ?? 0 }),
+    create: ({ players, settings, firstSeat }) => {
+        const rule = normalizeRule(settings?.rule);
+        return new Game(level.players(players, settings), { firstSeat: firstSeat ?? 0, ...(rule !== 'normal' ? { rule } : {}) });
+    },
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
     persist: (game) => game.persist(),

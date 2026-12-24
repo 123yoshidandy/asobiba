@@ -32,7 +32,7 @@ const cpuRandom = (view) => {
 
 export const isCpuTurn = (game) => !game.isOver() && game.players[game.current]?.isCPU;
 
-const stateOf = (view) => fromCells(view.cells, markOf(view.current, view.xSeat ?? 0), view.forced ?? -1);
+const stateOf = (view) => fromCells(view.cells, markOf(view.current, view.xSeat ?? 0), view.forced ?? -1, view.rule, view.owners);
 
 // 候補の手の点を出す。{ scored: [{ sq, score }], nodes }（強さによって、点の意味は違う：ふつう＝評価値、つよい＝勝率）
 export function think(view, level = 'normal') {

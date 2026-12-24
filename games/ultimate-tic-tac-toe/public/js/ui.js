@@ -6,7 +6,7 @@
  * - 小盤を3つ並べたら、並んだ小盤を金の輪で囲んで知らせる
  */
 
-import { X, O, markOf, boardName, emptyCells, computeOwners, bigWinner } from './rules.js';
+import { X, O, markOf, boardName, emptyCells, computeOwners, bigWinner, normalizeRule, isPlayableBoard } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import Game from './game.js';
 import { createGameView } from './game-view.js';
@@ -27,6 +27,7 @@ import { withClockUI, clockSetting } from './clock-ui.js';
 import { FISCHER_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'ultimate-tic-tac-toe.settings';
+const RULE_OPTIONS = [{ value: 'normal', label: 'ふつう' }, { value: 'open', label: '取った盤にも置ける' }, { value: 'heavy', label: '真ん中は2枚分' }];
 const RESULT_DELAY_MS = 1300;
 
 const $ = (selector) => document.querySelector(selector);
@@ -34,12 +35,13 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const reduceMotion = () => !Motion.enabled(); // 動きを減らす設定のとき
 
 function loadSettings() {
-    const defaults = { mode: 'cpu', level: 'normal', color: 1, blind: 'off' };
+    const defaults = { mode: 'cpu', level: 'normal', color: 1, blind: 'off', rule: 'normal' };
     try {
         const saved = loadJson(SETTINGS_KEY, {});
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
             blind: normalizeBlind(saved.blind),
+            rule: normalizeRule(saved.rule),
             level: normalizeLevel(saved.level ?? defaults.level),
             color: [1, 2].includes(saved.color) ? saved.color : defaults.color
         };
@@ -85,7 +87,7 @@ class UI {
             cpuStepDelayMs: 700,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [clockSetting(FISCHER_PRESETS), cpuLevelSetting()],
+            settings: [clockSetting(FISCHER_PRESETS), { key: 'rule', label: '決まり', options: RULE_OPTIONS }, cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -176,12 +178,12 @@ class UI {
     }
 
     newGame() {
-        const { mode, level, color } = this.settings;
+        const { mode, level, color, rule } = this.settings;
         const players = mode === 'two'
             ? [{ name: 'プレイヤー1', isCPU: false }, { name: 'プレイヤー2', isCPU: false }]
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         if (mode === 'cpu' && color === 2) players.reverse();
-        this.startGame({ players, options: { startedAt: Date.now() } });
+        this.startGame({ players, options: { startedAt: Date.now(), ...(rule !== 'normal' ? { rule } : {}) } });
     }
 
     // 「もう一度」は、終わった対局と同じ人数・相手・強さ・先後で始める（タイトルの選びは変えない）
@@ -217,6 +219,7 @@ class UI {
         $('#blind-toggle').addEventListener('click', () => this.cycleBlind());
         pick('#cpu-level', 'level');
         pick('#color', 'color', Number);
+        pick('#rule', 'rule');
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
@@ -312,7 +315,7 @@ class UI {
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
-        const { mode, level, color } = this.settings;
+        const { mode, level, color, rule } = this.settings;
         const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
         mark('#mode', mode);
         // 2人で1台では「相手を隠す」は選べない
@@ -321,6 +324,7 @@ class UI {
         document.querySelectorAll('#blind button').forEach(b => { b.disabled = !blindChoices(mode === 'two').includes(b.dataset.value); });
         mark('#cpu-level', level);
         mark('#color', color);
+        mark('#rule', rule);
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
     }
 
@@ -348,6 +352,9 @@ class UI {
             <h3>引き分け</h3>
             <p>小盤が三目なしで埋まると、引き分けの小盤になります。どちらの取り分にもならず、もう打てません。決まっていない小盤がなくなっても、大盤で三目が出ていなければ、ゲームは引き分けです。</p>
             ${pic('drawn')}
+            <h3>決まりを選ぶ</h3>
+            <p>タイトル画面（オンラインはロビー）で選びます（はじめは、ふつう）。<b>取った盤にも置ける</b>では、どこにでも打てる番に、取った小盤の空きマスも選べます（持ち主は変わりません）。取った小盤へ送られたときは、そこにも、ほかの小盤にも置けます。</p>
+            <p><b>真ん中は2枚分</b>では、三目が出ないまま終わったとき、取った小盤の数の多いほうの勝ちです。真ん中の小盤は2枚に数えます。同じなら引き分けです。</p>
             <h3>コツ</h3>
             <p>どのマスに打つかは、「次に相手がどの小盤に打つか」を決めることでもあります。相手が小盤を取れる小盤へ送り込まないように。逆に、相手を取られた小盤へ送れば、相手に好きな小盤を選ばせてしまいます。</p>
             ${pic('danger')}
@@ -449,7 +456,7 @@ class UI {
     targetBoards(view) {
         if (view.over) return new Set();
         if (view.forced >= 0) return new Set([view.forced]);
-        return new Set(view.owners.map((o, b) => (o === 0 ? b : -1)).filter(b => b >= 0));
+        return new Set(view.owners.map((o, b) => (isPlayableBoard(view.cells, view.owners, b, view.rule) ? b : -1)).filter(b => b >= 0));
     }
 
     renderBoard(view) {
@@ -525,7 +532,8 @@ class UI {
             const winnerMark = markOf(v.winner, v.xSeat ?? 0);
             $('#result-title').textContent = twoPlayers ? `${this.nameOf(v.winner)}（${MARK_NAME[winnerMark]}${MARK_SHAPE[winnerMark]}）の勝ち`
                 : v.winner === v.you ? 'あなたの勝ち' : this.controller?.isOnline ? `${this.nameOf(v.winner)}の勝ち` : 'CPU の勝ち';
-            $('#result-text').innerHTML = `<span class="score">${markSvg(winnerMark)}小盤を3つ並べた</span>`;
+            const counted = v.rule === 'heavy' && !v.winLine?.length;
+            $('#result-text').innerHTML = `<span class="score">${markSvg(winnerMark)}${counted ? '取った小盤が多い（真ん中は2枚分）' : '小盤を3つ並べた'}</span>`;
             $('#result-note').textContent = `取った小盤：朱 ${x}・藍 ${o}`;
         }
         $('#result').showModal();

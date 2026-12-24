@@ -11,11 +11,13 @@
  * - 送り先の小盤が、取られているか埋まっているときは、決まっていない小盤のどこにでも打てる
  * - 取った小盤を、大盤で縦・横・斜めに3つ並べたら勝ち。決まっていない小盤がなくなっても三目が出なければ引き分け
  *
+ * 決まり（options.rule：'open'・'heavy'。ないときは、ふつう。rules.js）
+ *
  * 画面の都合で決めた点（README にも書く）
  * - 引き分けは、取った小盤の数が多い方の勝ち、にはしない（数えずに引き分け）
  */
 
-import { X, O, CELLS, markOf, emptyCells, emptyOwners, ownerOfBoard, bigWinner, hasOpenBoard, forcedBoard, legalMoves, countMarks, countBoards, boardOf, posOf, coordName, boardName, DRAW_BOARD } from './rules.js';
+import { X, O, CELLS, markOf, emptyCells, emptyOwners, ownerOfBoard, bigWinner, hasOpenBoard, forcedBoard, legalMoves, countMarks, countBoards, boardOf, posOf, coordName, boardName, DRAW_BOARD, normalizeRule, weightedBoards, X as MARK_X } from './rules.js';
 import { withClock } from './clock-kit.js';
 
 export const PLAYERS = 2;
@@ -30,6 +32,7 @@ class Game {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
         this.options = { ...options };
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
+        this.rule = normalizeRule(options.rule);
         this.cells = emptyCells();
         this.owners = emptyOwners();
         this.xSeat = options.firstSeat === 1 ? 1 : 0;
@@ -64,7 +67,7 @@ class Game {
 
     // 打てるマス（どの席から見ても同じ）
     moves() {
-        return this.isOver() ? [] : legalMoves(this.cells, this.owners, this.forced);
+        return this.isOver() ? [] : legalMoves(this.cells, this.owners, this.forced, this.rule);
     }
 
     counts() {
@@ -81,7 +84,7 @@ class Game {
             if (!Number.isInteger(sq) || sq < 0 || sq >= CELLS) return this.fail('マスが正しくありません');
             if (this.cells[sq] !== 0) return this.fail('そのマスには印があります');
             const b = boardOf(sq);
-            if (this.owners[b] !== 0) return this.fail('その小盤はもう決まっています');
+            if (this.owners[b] !== 0 && this.rule !== 'open') return this.fail('その小盤はもう決まっています');
             if (this.forced >= 0 && b !== this.forced) return this.fail('その小盤には打てません。送り先の小盤に打ちます');
             this.place(playerId, sq);
             this.commands.push({ playerId, command: { type: 'place', sq } });
@@ -96,14 +99,16 @@ class Game {
         this.cells[sq] = mark;
         this.ply++;
         this.lastMove = { seat, sq, mark };
-        const owner = ownerOfBoard(this.cells, b);
+        // 取った小盤に置き足しても（'open'）、持ち主は変わらない
+        const undecided = this.owners[b] === 0;
+        const owner = undecided ? ownerOfBoard(this.cells, b) : this.owners[b];
         this.owners[b] = owner;
         const event = { type: 'place', seat, sq, mark };
         let text = `${this.players[seat].name}：${coordName(sq)}`;
-        if (owner === mark) {
+        if (undecided && owner === mark) {
             event.taken = b;
             text += `（${boardName(b)}を取った）`;
-        } else if (owner === DRAW_BOARD) {
+        } else if (undecided && owner === DRAW_BOARD) {
             event.full = b;
             text += `（${boardName(b)}は引き分け）`;
         }
@@ -111,9 +116,17 @@ class Game {
         this.pushEvent(event);
         const win = bigWinner(this.owners);
         if (win) return this.finish(seat, win.line);
-        if (!hasOpenBoard(this.owners)) return this.finish(null, null);
+        if (!hasOpenBoard(this.owners)) return this.finish(this.countWinner(), null);
         this.forced = forcedBoard(this.owners, sq);
         this.current = 1 - seat;
+    }
+
+    // 三目が出ないまま終わったときの勝った席（'heavy' だけ。ほかは引き分けで null）
+    countWinner() {
+        if (this.rule !== 'heavy') return null;
+        const { 1: x, 2: o } = weightedBoards(this.owners);
+        if (x === o) return null;
+        return (x > o) === (this.seatMark(0) === MARK_X) ? 0 : 1;
     }
 
     finish(winner, line) {
@@ -123,7 +136,7 @@ class Game {
         this.winLine = line;
         this.forced = -1;
         if (winner === null) this.log('終わり：引き分け（決まっていない小盤がなくなりました）');
-        else this.log(`終わり：${this.players[winner].name}の勝ち（小盤を3つ並べた）`);
+        else this.log(`終わり：${this.players[winner].name}の勝ち（${line ? '小盤を3つ並べた' : '取った小盤の数。真ん中は2枚分'}）`);
         this.pushEvent({ type: 'end', winner, line });
     }
 
