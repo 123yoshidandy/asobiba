@@ -7,6 +7,9 @@
  * 入力：{ from, to }（from の杭のいちばん上の円盤を、to の杭へ移す）
  *
  * 手：1回に1枚、杭のいちばん上の円盤を、別の杭の上へ。小さい円盤の上に、大きい円盤は置けない
+ * 盤の種類（シードで決まる。variantSeed）：「4本」はどの難しさも4本杭。「となり」は問題に adjacent: true で、となりの杭へだけ移せる
+ *   （3本杭の「となり」の最少手数は 3^n − 1。どちらも、下の距離の表で求める）
+ *
  * 勝ち：全部の円盤が、いちばん右の杭に移る。解は何通りもある（4本杭は特に多い）ので、答えの一意性は求めない
  *
  * 最少手数とヒント：盤の局面は、円盤ごとの杭の番号を P 進数にした整数（円盤 1 が最下位の桁）で表せる（P^n 通り。4本・10枚で約105万）。
@@ -26,11 +29,37 @@ export const PLAN = {
     hard: { pegs: 4, min: 5, max: 10 }
 };
 
+export const VARIANT_PLAN = {
+    standard: PLAN,
+    four: {
+        easy: { pegs: 4, min: 3, max: 5 },
+        normal: { pegs: 4, min: 6, max: 10 },
+        hard: { pegs: 4, min: 5, max: 10 }
+    },
+    // となりだけは手数が急に増えるので、円盤は少なめ
+    adjacent: {
+        easy: { pegs: 3, min: 2, max: 3 },
+        normal: { pegs: 3, min: 4, max: 5 },
+        hard: { pegs: 4, min: 4, max: 7 }
+    }
+};
+export const planOf = (variant, difficulty) => {
+    const plans = VARIANT_PLAN[variant] ?? PLAN;
+    return plans[difficulty] ?? plans.normal;
+};
+
+// 盤の種類はシードの置き場で分ける。ふだんの乱数のシード（2^32 未満）はふつうの盤
+const VARIANT_BASE = { four: 2 ** 40, adjacent: 2 ** 41 };
+export const variantSeed = (variant, seed) => (VARIANT_BASE[variant] ?? 0) + (seed >>> 0);
+export const variantOfSeed = (seed) => (Number(seed) >= VARIANT_BASE.adjacent ? 'adjacent' : Number(seed) >= VARIANT_BASE.four ? 'four' : 'standard');
+
 export function generate(seed, difficulty) {
-    const plan = PLAN[difficulty] ?? PLAN.normal;
+    const variant = variantOfSeed(seed);
+    const plan = planOf(variant, difficulty);
     const span = plan.max - plan.min + 1;
-    const value = Number.isFinite(seed) ? Math.abs(Math.trunc(seed)) : 0;
-    return { pegs: plan.pegs, discs: plan.min + (value % span) };
+    const whole = Number.isFinite(seed) ? Math.abs(Math.trunc(seed)) : 0;
+    const value = variant === 'standard' ? whole : whole >>> 0; // 置き場の分は、枚数の決め方から外す
+    return { pegs: plan.pegs, discs: plan.min + (value % span), ...(variant === 'adjacent' ? { adjacent: true } : {}) };
 }
 
 export const validPuzzle = (puzzle) => Boolean(puzzle) && (puzzle.pegs === 3 || puzzle.pegs === 4)
@@ -46,9 +75,10 @@ export const startStacks = (puzzle) => {
     return stacks;
 };
 
-// 手が打てるか（from の杭に円盤があり、to の杭が空か、いちばん上がそれより大きい）
-export function canMove(stacks, from, to) {
+// 手が打てるか（from の杭に円盤があり、to の杭が空か、いちばん上がそれより大きい。「となり」の盤は、となりの杭だけ）
+export function canMove(stacks, from, to, puzzle = null) {
     if (!Number.isInteger(from) || !Number.isInteger(to) || from === to) return false;
+    if (puzzle?.adjacent && Math.abs(from - to) !== 1) return false;
     const source = stacks[from];
     const target = stacks[to];
     if (!source || !target || source.length === 0) return false;
@@ -69,7 +99,7 @@ export function stacksAfter(puzzle, moves) {
     if (!validPuzzle(puzzle) || !Array.isArray(moves)) return null;
     let stacks = startStacks(puzzle);
     for (const move of moves) {
-        if (!Array.isArray(move) || move.length !== 2 || !canMove(stacks, move[0], move[1])) return null;
+        if (!Array.isArray(move) || move.length !== 2 || !canMove(stacks, move[0], move[1], puzzle)) return null;
         stacks = moveStacks(stacks, move[0], move[1]);
     }
     return stacks;
@@ -78,10 +108,10 @@ export function stacksAfter(puzzle, moves) {
 export const isGoal = (puzzle, stacks) => stacks[goalPeg(puzzle)].length === puzzle.discs;
 
 // 打てる手の一覧 [{ from, to }]
-export function legalMoves(stacks) {
+export function legalMoves(stacks, puzzle = null) {
     const moves = [];
     for (let from = 0; from < stacks.length; from++) {
-        for (let to = 0; to < stacks.length; to++) if (canMove(stacks, from, to)) moves.push({ from, to });
+        for (let to = 0; to < stacks.length; to++) if (canMove(stacks, from, to, puzzle)) moves.push({ from, to });
     }
     return moves;
 }
@@ -102,8 +132,8 @@ function encode(pegs, discs, stacks) {
 }
 
 // 目標の局面から、全局面までの手数（Uint16Array）。杭の数・円盤の数ごとに1回だけ作る
-function distanceTable(pegs, discs) {
-    const key = `${pegs}:${discs}`;
+function distanceTable(pegs, discs, adjacent = false) {
+    const key = `${pegs}:${discs}${adjacent ? ':a' : ''}`;
     if (tables.has(key)) return tables.get(key);
     const size = pegs ** discs;
     const dist = new Uint16Array(size).fill(UNSEEN);
@@ -131,7 +161,7 @@ function distanceTable(pegs, discs) {
             const disc = tops[from];
             if (disc < 0) continue;
             for (let to = 0; to < pegs; to++) {
-                if (to === from || (tops[to] >= 0 && tops[to] < disc)) continue;
+                if (to === from || (adjacent && Math.abs(to - from) !== 1) || (tops[to] >= 0 && tops[to] < disc)) continue;
                 const other = code + (to - from) * power[disc];
                 if (dist[other] === UNSEEN) {
                     dist[other] = next;
@@ -146,7 +176,7 @@ function distanceTable(pegs, discs) {
 
 // 今の盤から、目標までの最少手数
 export function movesLeft(puzzle, stacks) {
-    return distanceTable(puzzle.pegs, puzzle.discs)[encode(puzzle.pegs, puzzle.discs, stacks)];
+    return distanceTable(puzzle.pegs, puzzle.discs, puzzle.adjacent)[encode(puzzle.pegs, puzzle.discs, stacks)];
 }
 
 // はじめの盤から、目標までの最少手数（3本杭は 2^n - 1）
@@ -155,9 +185,9 @@ export const optimalMoves = (puzzle) => movesLeft(puzzle, startStacks(puzzle));
 // 目標へ近づく（最少手数が1つ減る）手の1つ。目標なら null。複数あるときは、打てる手の並びの先頭
 export function nextMove(puzzle, stacks) {
     if (isGoal(puzzle, stacks)) return null;
-    const dist = distanceTable(puzzle.pegs, puzzle.discs);
+    const dist = distanceTable(puzzle.pegs, puzzle.discs, puzzle.adjacent);
     const here = dist[encode(puzzle.pegs, puzzle.discs, stacks)];
-    for (const move of legalMoves(stacks)) {
+    for (const move of legalMoves(stacks, puzzle)) {
         if (dist[encode(puzzle.pegs, puzzle.discs, moveStacks(stacks, move.from, move.to))] === here - 1) return move;
     }
     return null;

@@ -28,7 +28,11 @@
       3,
       20
     ],
-    "weight": 2
+    "weight": 2,
+    "variants": [
+      "柱が4本",
+      "となりにだけ"
+    ]
   },
   "dependencies": {
     "netplay-kit": "*",
