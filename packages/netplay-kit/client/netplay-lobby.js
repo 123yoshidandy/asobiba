@@ -506,8 +506,8 @@ const STYLE = `
 .np-players button{min-height:36px;padding:4px 10px;font-size:13px}
 .np-setting{margin:10px 0}
 .np-setting>span{display:block;font-size:14px;color:var(--np-muted,#57606a);margin-bottom:4px}
-.np-segment{display:flex;gap:6px}
-.np-segment button{flex:1 1 0}
+.np-segment{display:flex;flex-wrap:wrap;gap:6px}
+.np-segment button{flex:1 1 auto}
 .np-segment button[aria-pressed=true]{color:var(--np-accent-fg,#fff);background:var(--np-accent,#2f6fde);border-color:transparent}
 .np-multi-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left}
 .np-multi-toggle .np-multi-summary{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
