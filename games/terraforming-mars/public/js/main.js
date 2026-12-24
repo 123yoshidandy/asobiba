@@ -19,6 +19,8 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
+import { startFirstSteps } from './first-steps.js';
+import firstSteps from './first-steps-data.js';
 
 const $ = id => document.getElementById(id);
 const KEYS = { settings: 'tm.settings.v1', save: 'tm.save.v1' };
@@ -794,3 +796,5 @@ function setup() {
 }
 
 setup();
+// はじめての1局だけ、押す所を案内する
+startFirstSteps(firstSteps, () => controller);
