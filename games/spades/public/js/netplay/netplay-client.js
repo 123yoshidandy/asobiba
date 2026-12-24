@@ -1,4 +1,4 @@
-// netplay-kit 1.39.0（8178b8a97）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
+// netplay-kit 1.40.0（2ce2cc556）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
 /**
  * オンライン対戦のサーバーとの通信（画面側、ゲームに共通の部分）
  * 接続・再接続・参加情報の保存・ping・時計のずれの補正・送信・招待URL・イベント通知を行う。画面の描画はしない
@@ -387,6 +387,7 @@
 
         // 入れる公開の部屋の一覧を取る。[{ roomCode, hostName, players, maxPlayers, settings, createdAt }] で resolve する
         // 入るときは、roomCode を enterRoom・joinRoom に渡す
+        // 観戦できるゲームなら、ふだんの一覧の配列に spectatable: true が付く
         // spectate: true なら、観戦できる部屋（対戦中の公開の部屋）の一覧。項目に spectators・maxSpectators が足される。入るときは spectate に渡す
         async listRooms({ timeoutMs = LIST_TIMEOUT_MS, spectate = false } = {}) {
             await this.ensureConnected();
@@ -399,7 +400,13 @@
                 };
                 const offs = [
                     // 観戦の一覧と、ふだんの一覧を取り違えない
-                    this.on('rooms', message => { if (Boolean(message.spectate) === spectate) done(null, message.rooms ?? []); }),
+                    this.on('rooms', message => {
+                        if (Boolean(message.spectate) !== spectate) return;
+                        const rooms = message.rooms ?? [];
+                        // 観戦できるゲームの印（配列の中身は変えずに添える。前の版のサーバーは付けない）
+                        if (message.spectatable) Object.defineProperty(rooms, 'spectatable', { value: true });
+                        done(null, rooms);
+                    }),
                     this.on('connection', open => { if (!open) done(listError('サーバーとの接続が切れました', 'disconnected')); })
                 ];
                 const timer = setTimeout(() => done(listError('サーバーから返事がありません', 'timeout')), timeoutMs);
