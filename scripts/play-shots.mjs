@@ -248,7 +248,16 @@ function measureToast() {
         return { left, right, top, bottom };
     };
     const board = document.querySelector('#board');
-    return { text: toast.textContent.trim(), toast: rect(toast), board: board?.getClientRects().length ? rect(board) : null };
+    const seen = board?.getClientRects().length ? rect(board) : null;
+    // スクロールする盤は、枠の中の見えている部分だけにする
+    for (let n = board?.parentElement; seen && n && n !== document.body; n = n.parentElement) {
+        const style = getComputedStyle(n);
+        if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
+        const clip = rect(n);
+        for (const side of ['left', 'top']) seen[side] = Math.max(seen[side], clip[side]);
+        for (const side of ['right', 'bottom']) seen[side] = Math.min(seen[side], clip[side]);
+    }
+    return { text: toast.textContent.trim(), toast: rect(toast), board: seen };
 }
 
 // ---- 1つのゲーム
