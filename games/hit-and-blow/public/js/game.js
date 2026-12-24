@@ -8,7 +8,9 @@
  *   1人用は CPU（シード）が嘘の回を決め、2人対戦は出題する人が決める（setCode の lie。0 は嘘なし）
  *   嘘の数は、その予想に対してありえる組から選ぶ。当たり（全部ヒット）は隠さず、外れを当たりとも言わない
  *
- * ゲームの状態は、操作の記録（commands）と最初の設定（players・level・seed・lie）から再現できる
+ * 個数（length：3〜5）と同じ色を使えるか（repeat）は、難しさの値から変えられる。変えた項目だけを設定と保存に持つ
+ *
+ * ゲームの状態は、操作の記録（commands）と最初の設定（players・level・seed・lie・length・repeat）から再現できる
  */
 
 import { createRandom } from './random.js';
@@ -25,7 +27,17 @@ export const MAX_COLORS = 7;
 
 // 知らない値や古い値は、ふつうにする
 export const normalizeLevel = (id) => (LEVEL_IDS.includes(id) ? id : DEFAULT_LEVEL);
-export const configOf = (level) => LEVELS[normalizeLevel(level)];
+export const LENGTHS = [3, 4, 5];
+
+// 難しさの値と違う個数・同じ色だけを取り出す（知らない値は、難しさどおり）
+export function customOf(level, { length, repeat } = {}) {
+    const base = LEVELS[normalizeLevel(level)];
+    return {
+        ...(LENGTHS.includes(length) && length !== base.length && { length }),
+        ...(typeof repeat === 'boolean' && repeat !== base.repeat && { repeat })
+    };
+}
+export const configOf = (level, custom) => ({ ...LEVELS[normalizeLevel(level)], ...customOf(level, custom) });
 
 // 色の名前（色だけに頼らないよう、図柄とともに文字でも伝える）
 export const COLOR_NAMES = ['赤', '青', '緑', '黄', '紫', '橙', '水'];
@@ -110,11 +122,12 @@ const newLeg = (maker, guesser, secret, lieAt = 0) => ({ maker, guesser, secret,
 
 export default class Game {
     // players: [{ name }]（1人なら1人用、2人なら2人対戦）／ options: { level, seed, lie }（lie がない古い保存は、嘘なし）
-    constructor(players, { level = DEFAULT_LEVEL, seed = 1, lie = false } = {}) {
+    constructor(players, { level = DEFAULT_LEVEL, seed = 1, lie = false, length, repeat } = {}) {
         this.lie = Boolean(lie);
         this.players = players.map(player => ({ name: player.name }));
         this.level = normalizeLevel(level);
-        this.config = configOf(this.level);
+        this.custom = customOf(this.level, { length, repeat });
+        this.config = configOf(this.level, this.custom);
         this.seed = seed >>> 0;
         this.mode = this.players.length === 1 ? 'solo' : 'duel';
         this.commands = [];

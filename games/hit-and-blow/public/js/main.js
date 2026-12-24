@@ -4,7 +4,7 @@
  */
 
 import LocalGameController from './game-controller.js';
-import { COLOR_NAMES, LEVELS, MAX_COLORS, codeError, configOf, normalizeLevel } from './game.js';
+import { COLOR_NAMES, LEVELS, LENGTHS, MAX_COLORS, codeError, configOf, customOf, normalizeLevel } from './game.js';
 import { feedbackHtml, guessRowHtml, holeHtml, pegHtml } from './view-parts.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -23,7 +23,12 @@ const escapeHtml = text => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;
 
 function loadSettings() {
     const saved = storage.load('settings', {});
-    return { mode: saved.mode === 'duel' ? 'duel' : 'solo', level: normalizeLevel(saved.level), lie: saved.lie === true };
+    return {
+        mode: saved.mode === 'duel' ? 'duel' : 'solo', level: normalizeLevel(saved.level), lie: saved.lie === true,
+        // 0・'auto' は難しさどおり
+        length: LENGTHS.includes(saved.length) ? saved.length : 0,
+        repeat: ['on', 'off'].includes(saved.repeat) ? saved.repeat : 'auto'
+    };
 }
 
 const app = {
@@ -67,7 +72,14 @@ function renderTitle() {
     for (const button of document.querySelectorAll('#lie-select button')) {
         button.classList.toggle('on', (button.dataset.value === 'on') === app.settings.lie);
     }
-    $('#level-desc').textContent = describe(configOf(app.settings.level)) + (app.settings.lie ? '・答えの嘘が1回まで' : '');
+    for (const [id, value] of [['#length-select', app.settings.length], ['#repeat-select', app.settings.repeat]]) {
+        for (const button of document.querySelectorAll(`${id} button`)) {
+            const on = button.dataset.value === String(value);
+            button.classList.toggle('on', on);
+            button.setAttribute('aria-pressed', String(on));
+        }
+    }
+    $('#level-desc').textContent = describe(configOf(app.settings.level, customSettings())) + (app.settings.lie ? '・答えの嘘が1回まで' : '');
     $('#resume-button').hidden = !LocalGameController.peekSaved();
     $('#start-button').className = $('#resume-button').hidden ? 'btn btn-primary' : 'btn btn-secondary'; // 途中の対局があるときは「続きから」が主
     $('#online-button').hidden = !online.available;
@@ -115,10 +127,17 @@ function closeDialogs() {
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
 }
 
+// タイトルで選んだ個数と同じ色（難しさと違うものだけ）
+function customSettings() {
+    const { level, length, repeat } = app.settings;
+    return customOf(level, { length, repeat: { on: true, off: false }[repeat] });
+}
+
 function newSetup() {
     const { level, lie } = app.settings;
-    if (app.settings.mode === 'duel') return { players: [{ name: 'プレイヤーA' }, { name: 'プレイヤーB' }], level, lie };
-    return { players: [{ name: currentUser() || 'あなた' }], level, lie };
+    const custom = customSettings();
+    if (app.settings.mode === 'duel') return { players: [{ name: 'プレイヤーA' }, { name: 'プレイヤーB' }], level, lie, ...custom };
+    return { players: [{ name: currentUser() || 'あなた' }], level, lie, ...custom };
 }
 
 function goHome() {
@@ -142,7 +161,9 @@ const online = new NetplayLobby({
     maxPlayers: 2,
     settings: [
         { key: 'level', label: '難しさ', options: Object.entries(LEVELS).map(([value, c]) => ({ value, label: c.label })) },
-        { key: 'lie', label: '1回だけ嘘', options: [{ value: false, label: 'なし' }, { value: true, label: 'あり' }] }
+        { key: 'lie', label: '1回だけ嘘', options: [{ value: false, label: 'なし' }, { value: true, label: 'あり' }] },
+        { key: 'length', label: '個数', options: [{ value: 0, label: '難しさどおり' }, ...LENGTHS.map(n => ({ value: n, label: `${n}個` }))] },
+        { key: 'repeat', label: '同じ色', options: [{ value: 'auto', label: '難しさどおり' }, { value: 'on', label: 'あり' }, { value: 'off', label: 'なし' }] }
     ],
     onStart: (controller) => beginGame(controller),
     onUpdate: () => update(),
@@ -477,8 +498,11 @@ function onEnd(view) {
     }, RESULT_DELAY_MS);
 }
 
-// 最少の回数は、嘘ありを分けて覚える
-const bestKey = (view) => (view.lie ? `${view.level}-lie` : view.level);
+// 最少の回数は、嘘あり・変えた個数・変えた同じ色を分けて覚える
+const bestKey = (view) => {
+    const { length, repeat } = view.custom ?? {};
+    return `${view.level}${view.lie ? '-lie' : ''}${length ? `-len${length}` : ''}${repeat === undefined ? '' : repeat ? '-same' : '-unique'}`;
+};
 
 // 1人用の結果を、ログインしている人の記録に送る。2人対戦（1台）は誰の記録か分からないので送らない。オンライン対戦はサーバーが記録する
 // id はシードから作る（同じ対戦を2回数えない）。最少の回数は、難しさごとに端末に覚える
@@ -549,11 +573,11 @@ document.addEventListener('click', (event) => {
     if (target.closest('#submit')) return submit();
     if (target.closest('#pass-ok')) return hidePass();
 
-    const choice = target.closest('#mode-select button, #level-select button, #lie-select button');
+    const choice = target.closest('#mode-select button, #level-select button, #lie-select button, #length-select button, #repeat-select button');
     if (choice) {
-        const group = { 'mode-select': 'mode', 'level-select': 'level', 'lie-select': 'lie' }[choice.parentElement.id];
+        const group = { 'mode-select': 'mode', 'level-select': 'level', 'lie-select': 'lie', 'length-select': 'length', 'repeat-select': 'repeat' }[choice.parentElement.id];
         const value = choice.dataset.value;
-        app.settings[group] = group === 'level' ? normalizeLevel(value) : group === 'lie' ? value === 'on' : value;
+        app.settings[group] = group === 'level' ? normalizeLevel(value) : group === 'lie' ? value === 'on' : group === 'length' ? Number(value) : value;
         storage.save('settings', app.settings);
         music.play('select');
         return renderTitle();
