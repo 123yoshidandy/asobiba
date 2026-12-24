@@ -759,7 +759,7 @@ export default class UI {
         const el = $('#assist');
         if (!this.display) return;
         if (!this.canPlay()) {
-            el.innerHTML = this.canDraw() ? '<span class="assist-none">1枚取ると、出せる組が出ます</span>' : '';
+            el.innerHTML = '';
             return;
         }
         const { melds } = bestArrangement(this.display.hand);
@@ -791,8 +791,9 @@ export default class UI {
         if (!view || !d) return;
         let html = '';
         const label = (text, cls = '') => `<span class="act-label ${cls}">${text}</span>`;
+        // 取る番の案内と、ほかの人の番は、山札の横（field-note）にだけ出す
         if (this.canDraw()) {
-            html = `${label('山札か捨て札から、1枚取ります', 'muted')}<div class="act-buttons">
+            html = `<div class="act-buttons">
                 <button class="btn secondary" data-act="draw-stock" ${view.stockCount > 0 ? '' : 'disabled'}>山札から引く</button>
                 <button class="btn primary" data-act="draw-discard" ${view.discard.length > 0 ? '' : 'disabled'}>捨て札を取る</button></div>`;
         } else if (this.canPlay()) {
@@ -813,8 +814,6 @@ export default class UI {
             html = `${label(text, cls)}<div class="act-buttons">
                 <button class="btn secondary" data-act="discard" ${picked.length === 1 && !stuck ? '' : 'disabled'}>捨てる</button>
                 <button class="btn primary" data-act="meld" ${shape ? '' : 'disabled'}>場に出す</button></div>`;
-        } else if (this.idle() && view.phase !== 'end' && view.turn !== null && view.turn !== view.you) {
-            html = label(`${escapeHtml(view.players[view.turn].name)}の番`, 'muted');
         }
         $('#actions').innerHTML = html;
         this.markHint();
