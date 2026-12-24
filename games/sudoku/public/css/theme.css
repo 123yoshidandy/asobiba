@@ -16,4 +16,4 @@
 
 /* 盤の種類は7つあるので、360px の幅では2段に折る */
 #variant { flex-wrap: wrap; border-radius: 16px; }
-#variant button { flex: 1 0 25%; padding: 0 2px; font-size: 13px; }
+#variant button { flex: 1 0 20%; padding: 0 2px; font-size: 13px; }

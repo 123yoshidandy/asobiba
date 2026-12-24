@@ -2,7 +2,7 @@
  * 数独
  * 問題・状態・入力の形は logic.js の先頭。理屈だけで解ける問題だけを作るので、解は1つで、ヒントも理屈で決まるマスを示せる
  * やさしいは 6×6（2×3 のブロック）、ふつうとむずかしいは 9×9
- * 対角線・ジグソー・大小・矢印・温度計の盤は、シードで決まる（logic.js の variantSeed。画面と部屋の設定の欄は variants）
+ * 対角線・ジグソー・大小・矢印・温度計・桂馬の盤は、シードで決まる（logic.js の variantSeed。画面と部屋の設定の欄は variants）
  */
 
 import { generate, countSolutions, geometry, filledGrid, variantSeed, variantOfSeed, candidatesOf, findPlacement, findHidden, nextElimination, applyStep, digitsOf, bitCount, restrict, hasExtra, extraClashes, layoutOf, LINKED, SPECS } from './logic.js';
@@ -49,7 +49,7 @@ const cellName = (puzzle, cell) => {
 };
 const unitName = (puzzle, unit) => (unit.kind === 'row' ? `${boardName(puzzle, unit.board)}上から${unit.index + 1}行目` : unit.kind === 'col' ? `${boardName(puzzle, unit.board)}左から${unit.index + 1}列目`
     : unit.kind === 'diag' ? `${unit.index ? '右上から左下' : '左上から右下'}の対角線` : puzzle.variant === 'jigsaw' ? 'この組' : puzzle.boards ? `${boardName(puzzle, unit.board)}このブロック` : 'このブロック');
-const blockName = (puzzle) => (puzzle.variant === 'jigsaw' ? '組' : puzzle.variant === 'diagonal' ? 'ブロック・対角線' : 'ブロック');
+const blockName = (puzzle) => (puzzle.variant === 'jigsaw' ? '組' : puzzle.variant === 'diagonal' ? 'ブロック・対角線' : puzzle.variant === 'knight' ? 'ブロック・桂馬の位置' : 'ブロック');
 const sizeLabel = (difficulty) => `${SPECS[difficulty].size}×${SPECS[difficulty].size}`;
 
 // 人が見つけやすい順：ブロックの「ここだけ」→ 行・列の「ここだけ」→ マスに入る数字が1つだけ
@@ -135,6 +135,7 @@ const sudoku = {
         '大小：ブロックの中のとなり合うマスの間に、大小の印があります。印の開いている側が大きい数字、とがっている側が小さい数字です。',
         '矢印：丸のあるマスの数字は、そこから伸びる矢印が通るマスの数字を全部足した数です。矢印の中で同じ数字があっても、行・列・ブロックが違えばかまいません。',
         '温度計：盤に描かれた温度計は、丸い根元から先へ進むほど数字が大きくなります（続く数字でなくてもかまいません）。',
+        '桂馬：行・列・ブロックに加えて、将棋の桂馬やチェスのナイトのように「2マス進んで横に1マス」離れた2マス（8方向のどれでも）にも、同じ数字は入りません。',
         '2面連結・4面連結：9×9 の盤が2つ・4つ、角のブロックを1つずつ共有してつながります。どの盤も、行・列・ブロックに 1〜9 が1つずつ。共有するブロック（色の付いた破線の枠）の数字は、両方の盤の行と列に効きます。盤は、上の小さな図か名前のボタンで切り替えます。'
     ],
     controls: 'マスを押して選び、下の数字のボタンで入れます。「メモ」にすると、候補の数字を小さく書いておけます。「候補を書く」で、メモのないマスに候補をまとめて書けます。「消す」で選んだマスを消します。',
@@ -144,7 +145,7 @@ const sudoku = {
     cpuSecondsPerStep: 2.5,
     variants: {
         label: '盤',
-        options: [{ id: 'standard', label: 'ふつう' }, { id: 'diagonal', label: '対角線' }, { id: 'jigsaw', label: 'ジグソー' }, { id: 'greater', label: '大小' }, { id: 'arrow', label: '矢印' }, { id: 'twin', label: '2面連結' }, { id: 'ring', label: '4面連結' }, { id: 'thermo', label: '温度計' }],
+        options: [{ id: 'standard', label: 'ふつう' }, { id: 'diagonal', label: '対角線' }, { id: 'jigsaw', label: 'ジグソー' }, { id: 'greater', label: '大小' }, { id: 'arrow', label: '矢印' }, { id: 'twin', label: '2面連結' }, { id: 'ring', label: '4面連結' }, { id: 'thermo', label: '温度計' }, { id: 'knight', label: '桂馬' }],
         seed: variantSeed,
         of: variantOfSeed
     },
