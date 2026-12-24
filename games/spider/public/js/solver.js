@@ -9,7 +9,7 @@
  * 中では、札を「マーク×13＋ランク」の数で持つ（同じマーク・同じランクの札は区別しない）
  */
 
-import { PILES, RANKS, SETS, KING, rankOf, suitOf, mixSeed, createGame } from './game.js';
+import { RANKS, KING, setsOf, rankOf, suitOf, mixSeed, createGame } from './game.js';
 
 export const DAILY_MAX_NODES = 60000; // 今日の問題の候補1つを調べる局面の数
 export const DAILY_TRIES = 12; // 今日の問題で調べる候補の数
@@ -25,7 +25,8 @@ function toNode(game) {
         downN: game.tableau.map(pile => pile.down.length),
         stock: game.stock.map(code),
         stockN: game.stock.length,
-        sets: game.sets.length
+        sets: game.sets.length,
+        total: setsOf(game) // そろえる組の数
     };
 }
 
@@ -33,7 +34,7 @@ const cloneNode = (node) => ({ ...node, cols: node.cols.map(col => col.slice()),
 
 function nodeKey(node) {
     let key = String(node.stockN);
-    for (let i = 0; i < PILES; i++) {
+    for (let i = 0; i < node.cols.length; i++) {
         key += `/${node.downN[i]}`;
         const col = node.cols[i];
         for (let j = 0; j < col.length; j++) key += String.fromCharCode(48 + col[j]);
@@ -60,8 +61,8 @@ function settle(node, index) {
 
 function applyTo(node, command) {
     if (command.type === 'deal') {
-        for (let i = 0; i < PILES && node.stockN > 0; i++) node.cols[i].push(node.stock[--node.stockN]);
-        for (let i = 0; i < PILES; i++) settle(node, i);
+        for (let i = 0; i < node.cols.length && node.stockN > 0; i++) node.cols[i].push(node.stock[--node.stockN]);
+        for (let i = 0; i < node.cols.length; i++) settle(node, i);
         return;
     }
     const from = node.cols[command.from];
@@ -82,7 +83,7 @@ export function orderedMoves(node) {
     const runs = node.cols.map(runOf);
     const emptyIndex = node.cols.findIndex(col => !col.length);
     const hasEmpty = emptyIndex >= 0;
-    for (let from = 0; from < PILES; from++) {
+    for (let from = 0; from < node.cols.length; from++) {
         const col = node.cols[from];
         const run = runs[from];
         if (!run) continue;
@@ -93,7 +94,7 @@ export function orderedMoves(node) {
             const seated = below !== null && rank(below) === rank(head) + 1; // いまも、数字が1つ大きい札の上にある
             const reveals = col.length === count && node.downN[from] > 0;
             const clears = col.length === count && node.downN[from] === 0;
-            for (let to = 0; to < PILES; to++) {
+            for (let to = 0; to < node.cols.length; to++) {
                 if (to === from) continue;
                 const target = node.cols[to];
                 if (!target.length) {
@@ -120,11 +121,11 @@ export function orderedMoves(node) {
         }
     }
     if (node.stockN > 0) {
-        if (!hasEmpty || cardCount(node) < PILES) {
+        if (!hasEmpty || cardCount(node) < node.cols.length) {
             moves.push({ command: { type: 'deal' }, value: 0 });
         } else {
             // 配るには空いた列を埋める必要がある。上のどの手でも埋まらないときのために、1枚か続きを空いた列へ置く手も足す
-            for (let from = 0; from < PILES; from++) {
+            for (let from = 0; from < node.cols.length; from++) {
                 const col = node.cols[from];
                 if (col.length < 2 && !(col.length === 1 && node.downN[from] > 0)) continue;
                 for (const count of new Set([runs[from], 1])) {
@@ -168,7 +169,7 @@ function search(game, maxNodes, variant, avoid) {
         const { command } = frame.moves[frame.index++];
         const next = cloneNode(frame.node);
         applyTo(next, command);
-        if (next.sets === SETS) return { status: 'solved', commands: [...path, command], nodes };
+        if (next.sets === next.total) return { status: 'solved', commands: [...path, command], nodes };
         const key = nodeKey(next);
         if (seen.has(key)) continue;
         seen.add(key);
@@ -221,10 +222,10 @@ export function firstChoice(game, { avoid } = {}) {
  * 上がれる配置の候補を、順に調べる（1つ調べるたびに { seed, solved } を返す。画面は、その間に描画へ戻れる）
  * base と番号から決まるシードを順に試し、上がれると分かったところで終わる
  */
-export function* solvableCandidates(base, suits, { tries = DAILY_TRIES, maxNodes = DAILY_MAX_NODES } = {}) {
+export function* solvableCandidates(base, suits, { tries = DAILY_TRIES, maxNodes = DAILY_MAX_NODES, small = false } = {}) {
     for (let i = 0; i < tries; i++) {
         const seed = mixSeed(base, i);
-        const solved = solve(createGame({ seed, suits }), { maxNodes }).status === 'solved';
+        const solved = solve(createGame({ seed, suits, small }), { maxNodes }).status === 'solved';
         yield { seed, solved };
         if (solved) return;
     }

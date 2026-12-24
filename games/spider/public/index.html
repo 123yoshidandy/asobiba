@@ -46,6 +46,17 @@
                 <div class="row"><span class="row-label">札を全部見せる</span>
                     <button type="button" id="open-cards" class="switch" role="switch" aria-checked="false" aria-label="札を全部見せる"><span class="knob"></span></button>
                 </div>
+                <details class="more-settings">
+                    <summary>くわしい設定<span class="more-note"></span></summary>
+                    <div class="more-body">
+                        <div class="row"><span class="row-label">場の大きさ</span>
+                            <div class="segment" id="size" role="radiogroup" aria-label="場の大きさ">
+                                <button type="button" role="radio" data-size="full" aria-checked="true">10列</button>
+                                <button type="button" role="radio" data-size="small" aria-checked="false">7列（小型）</button>
+                            </div>
+                        </div>
+                    </div>
+                </details>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -130,6 +141,7 @@
             <div data-pic="set"></div>
             <h3>設定</h3>
             <p><strong>難しさ</strong>は、使うマークの種類の数です。やさしい（スペードだけ）・ふつう（スペードとハート）・むずかしい（4つのマーク）。種類が多いほど、同じマークがそろいにくくなります。</p>
+            <p><strong>7列（小型）</strong>は、1組52枚を7列に1〜7枚の三角に配り、残りを7枚ずつ（最後は3枚）配ります。4組を取り除けば上がりです。記録は分けます。今日の問題は10列だけです。</p>
             <p><strong>解ける配置だけ</strong>を入れると、上がれる手順があると確かめた配置だけを配ります（やさしい・ふつうのとき。配置を選ぶのに少し時間がかかります）。むずかしいは、確かめずに配ります。</p>
             <p><strong>札を全部見せる</strong>を入れると、場の伏せた札も薄く表を見せて始めます（動かせないのは同じです）。山札の並びは、メニューで見られます。記録はふつうの対局と分けます。今日の問題では使いません。オンラインは、部屋の設定「伏せ札」で選びます。</p>
             <p><strong>今日の問題</strong>は、日本時間の日付で決まる1日1つの配置で、だれが開いても同じです。やさしい・ふつうは、必ず上がれる配置です。</p>

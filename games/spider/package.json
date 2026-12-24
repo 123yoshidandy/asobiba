@@ -8,7 +8,7 @@
     "solver-bench": "node scripts/solver-bench.mjs"
   },
   "portal": {
-    "variants": ["札を全部見せる"],
+    "variants": ["札を全部見せる", "7列の小型版"],
     "playingCards": true,
     "original": "Spider Solitaire",
     "aliases": [
