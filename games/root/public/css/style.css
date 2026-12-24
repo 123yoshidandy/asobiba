@@ -444,3 +444,14 @@ dialog h2:focus-visible { outline: none; }
 /* 結果の窓の3つのボタンは、狭い画面でも1段に収める */
 #result .buttons { gap: 8px; }
 #result .buttons .btn { flex: 1 1 0; min-width: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+
+/* 狭い縦画面では、上の帯のボタンと点の欄を詰めて、4人の点が隠れないようにする */
+@media (max-width: 440px) {
+    .topbar { gap: 3px; }
+    .topbar .icon-btn { width: 32px; }
+    .scores { gap: 3px; }
+    .score-chip { flex: 1 1 0; justify-content: center; gap: 2px; padding: 0 2px; }
+    .score-chip b { font-size: 15px; }
+    .score-chip:has(small) .emblem { display: none; }
+    .score-chip:has(small) b { font-size: 11px; }
+}
