@@ -31,7 +31,7 @@ export default class UI extends Shell {
         document.querySelectorAll('.innings-btn').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.innings) === rules.normalizeInnings(this.settings.innings))));
     }
 
-    options() { return { innings: this.innings }; }
+    options() { return { innings: this.state?.innings ?? this.innings }; }
     modeLabel(state) { return `${rules.LEVEL_LABELS[state.level]}・${state.innings}回`; }
     animating() { return this.state?.phase === 'play' && this.state.sub !== 'choose'; }
     entered() { this.showKind(); }

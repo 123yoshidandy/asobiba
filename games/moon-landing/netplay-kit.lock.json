@@ -1,0 +1,12 @@
+{
+  "version": "1.40.1",
+  "commit": "ea07adaf6",
+  "serverDir": null,
+  "clientDir": "public/js/netplay",
+  "statsOnly": true,
+  "files": {
+    "public/js/netplay/netplay-client.js": "815143a756fa7df9afbc196e2fdd23bfb777912824f7b5ff644da730fbd16328",
+    "public/js/netplay/netplay-client.mjs": "ae0b33830f97a3b836b6c46a08ab6218cfe02f98a78c9be095490a68d035544a",
+    "public/js/netplay/user-stats.js": "696727a48947df5cb94987b832c68aaffa1dd3cc60d050fcfe021316426621ad"
+  }
+}
