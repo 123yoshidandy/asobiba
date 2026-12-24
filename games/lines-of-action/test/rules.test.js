@@ -143,3 +143,11 @@ describe('局面の印', () => {
         expect(positionHash(board, FIRST)).not.toBe(positionHash(b, FIRST));
     });
 });
+
+describe('負けになる取りの印', () => {
+    it('lose に指定したマスにだけ×が付く', async () => {
+        const { boardSvg } = await import('../public/js/board-svg.js');
+        expect(boardSvg({ lose: new Set([9]) }).match(/class="lose-x"/g)).toHaveLength(1);
+        expect(boardSvg({})).not.toContain('lose-x');
+    });
+});
