@@ -17,6 +17,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         attackerSeat: game.attackerSeat ?? 0,
         phase: game.phase,
         ply: game.ply,
+        // 今の局面が出た回数（3回で引き分け）
+        repeat: game.repeats.get(game.hashes.at(-1)) ?? 1,
         counts: countPieces(game.board),
         // 動かせる手。2人で1台を使うときも、手番の人の分として入れる
         moves: over ? [] : game.moves().map(m => ({ ...m })),

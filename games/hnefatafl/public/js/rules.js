@@ -107,6 +107,19 @@ export function destinationsFrom(board, n, from) {
     return list;
 }
 
+// 駒 from が to へ動けない理由（動けないマスを押したときの知らせ）
+export function blockedReason(board, n, from, to) {
+    const dr = rowOf(to, n) - rowOf(from, n);
+    const dc = colOf(to, n) - colOf(from, n);
+    if (dr && dc) return '縦か横にだけ動けます';
+    const step = Math.sign(dr) * n + Math.sign(dc);
+    for (let sq = from + step; step && sq !== to; sq += step) {
+        if (board[sq] !== EMPTY) return '駒は飛び越せません';
+    }
+    if (board[from] !== KING && (to === throneOf(n) || isCorner(to, n))) return '角と玉座に止まれるのは王だけです';
+    return 'そのマスへは動かせません';
+}
+
 // 駒を from から to へ動かしたときに取れる相手の駒（マスの並び）。盤は変えない
 export function capturesOf(board, n, from, to) {
     const piece = board[from];

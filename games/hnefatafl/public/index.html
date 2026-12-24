@@ -77,7 +77,10 @@
             <div class="play-area">
                 <div class="side">
                     <div id="players" class="players"></div>
-                    <p id="status" class="status" role="status" aria-live="polite"></p>
+                    <div class="status-row">
+                        <p id="status" class="status" role="status" aria-live="polite"></p>
+                        <button type="button" id="log-open" class="log-open">記録</button>
+                    </div>
                 </div>
                 <div id="board" class="board"></div>
             </div>
@@ -92,6 +95,13 @@
             <button id="again" class="btn primary">もう一度</button>
             <button id="result-board" class="btn secondary">盤を見る</button>
         </div>
+    </dialog>
+
+    <!-- 指した手の記録 -->
+    <dialog id="log-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>記録</h2>
+        <ul id="log" class="log"></ul>
+        <div class="buttons"><button class="btn secondary" data-close>閉じる</button></div>
     </dialog>
 
     <!-- 遊び方 -->
