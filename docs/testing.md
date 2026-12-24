@@ -88,6 +88,7 @@
 - `scripts/webkit-check.mjs` は、全ゲームのタイトルと遊び始めの画面を、Playwright の WebKit で iPhone の大きさ（縦 390×664、横のゲームは 844×390）で開く。Safari だけで崩れるのを見つけるためで、押す場所の大きさ・重なり・音は layout-check が見る。Playwright は依存に足さず、`webkit-check.yml` の中で入れる（版はワークフローの `PLAYWRIGHT_VERSION`）。週1回と手動で流れ、公開は止めない。失敗した画面の PNG と表は成果物に残る。実機の Safari とは同じでないので、実機だけの不具合は残りうる
 - 全ゲームの通し試験は、週に1回 `online-e2e-weekly.yml` が組に分けて流す。失敗したゲームは、ジョブのまとめに出る
 - 自動対局（`node scripts/auto-play.mjs [ゲーム…] --seed <種>`）は、サーバーの定義の CPU に全席を打たせ、止まる・例外が出る・保存から戻すとずれる対局を見つける。`auto-play.yml` が毎日、日付を種にして全ゲームを流す。失敗の行に、やり直すコマンドが出る
+- `--room` を付けると、CPU を混ぜたオンラインの部屋を通す（`scripts/auto-play-room.mjs`）。最少と最多の人数、人1人（始めるのに2人いるゲームは途中で1人が抜ける）と人2人、設定は既定と1つずつ替えたもの。人の席は `online.test.js` が渡している `suggest`・`pick` で打つ。CI では `auto-play.yml` を手で流すときに `room` を選ぶ
 - 独自のロビーを持つ mine-blocks・panel-de-pon・wordle は、`node scripts/online-e2e-custom.mjs [ゲーム…]` で通す（作成・参加・決着・記録・再戦・読み込み直し・退出）。Actions の online-e2e は、ゲーム名で自動で使い分ける
 - 手で遊ぶときは `npm run dev:online`（全ゲームのテスト用サーバー）に、`?server=ws://localhost:<ポート>` でつなぐ。手元のサーバーではメッセージがほぼ同時に届くが、AWS では時間差があるので、届く順番に頼る画面は本番でも確かめる
 
