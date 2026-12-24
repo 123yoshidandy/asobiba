@@ -249,7 +249,7 @@ const adapter = {
 
     cpu: {
         step: cpuStep,
-        // 1 手は 1 マス。ヘビの間隔は食べるごとに縮むので、はじめと最小の平均にする
+        // 1 手は 1 マス。ヘビの間隔はレベルが上がるごとに縮むので、はじめと最小の平均にする
         msPerStep: (level, settings) => {
             const { start, min } = SPEEDS[settings?.speed ?? 'normal'];
             return ((start + min) / 2) * 1000 / FPS;
