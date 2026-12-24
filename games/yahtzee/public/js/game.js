@@ -28,6 +28,10 @@
  * - 列の点は（上段＋上段ボーナス＋下段）×倍率。上段ボーナス・ジョーカー・ヤッツィーボーナスの条件は、列ごとに見る
  * - ヤッツィーボーナス（100点）は、倍にしない
  *
+ * 「上から順」（inOrder。3列とも組み合わせられる）
+ * - 記入できるのは、得点表の上から見て最初の空いている欄だけ（3列は列ごと）。条件に合わなくても、その欄に0点で書く
+ * - ジョーカーで書ける欄が広がることはない（ヤッツィーボーナスの100点は入る）
+ *
  * 公式ルールにないので、次のように決めた
  * - 手番は席の順（席0から）。人数が多くても、全員が同じ13回なので、順番による差はない
  */
@@ -105,8 +109,12 @@ export function scoreFor(dice, category, joker = false) {
     }
 }
 
-// その出目で記入できる欄（ジョーカーのときは絞られる）。scores：その人の得点表
-export function legalCategories(scores, dice) {
+// 「上から順」で次に埋める欄（全部埋まっていれば null）
+export const nextInOrder = (scores) => CATEGORIES.find(c => scores[c] === null) ?? null;
+
+// その出目で記入できる欄（ジョーカーのときは絞られる）。scores：その人の得点表。inOrder：上から順なら、次の1つだけ
+export function legalCategories(scores, dice, inOrder = false) {
+    if (inOrder) return CATEGORIES.filter(c => c === nextInOrder(scores));
     const open = CATEGORIES.filter(c => scores[c] === null);
     if (!isJoker(scores, dice)) return open;
     const upper = UPPER[dice[0] - 1];
@@ -144,12 +152,13 @@ export function totalsOf(player) {
 export const emptyScores = () => Object.fromEntries(CATEGORIES.map(c => [c, null]));
 
 export default class Game {
-    // players: [{ name, isCPU }]、options: { seed, triple }（triple がない古い保存は、1列）
+    // players: [{ name, isCPU }]、options: { seed, triple, inOrder }（ない古い保存は、1列・自由な順）
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? createSeed()) >>> 0;
         const triple = !!options.triple;
-        this.options = { seed, ...(triple && { triple }) };
+        const inOrder = !!options.inOrder;
+        this.options = { seed, ...(triple && { triple }), ...(inOrder && { inOrder }) };
         this.columns = triple ? TRIPLE_COLUMNS : 1;
         this.rounds = ROUNDS * this.columns;
         this.random = createRandom(seed);
@@ -191,7 +200,7 @@ export default class Game {
 
     // 手番の人が column の列で今記入できる欄（振る前は空）
     legal(column = 0) {
-        return this.hasRolled() ? legalCategories(sheetsOf(this.players[this.turn])[column], this.dice) : [];
+        return this.hasRolled() ? legalCategories(sheetsOf(this.players[this.turn])[column], this.dice, this.options.inOrder) : [];
     }
 
     // playerId のプレイヤーの操作を受け付ける。受け付けたら true、できなければ lastError に理由を入れて false
@@ -239,9 +248,13 @@ export default class Game {
         if (!Number.isInteger(column) || column < 0 || column >= this.columns) return this.fail('列を選んでください');
         const scores = sheetsOf(player)[column];
         if (scores[category] !== null) return this.fail('その欄はもう埋まっています');
-        if (!this.legal(column).includes(category)) return this.fail('ジョーカーのため、その欄には書けません');
+        if (!this.legal(column).includes(category)) {
+            return this.fail(this.options.inOrder
+                ? `上から順に書きます。次は「${CATEGORY_NAMES[nextInOrder(scores)]}」です`
+                : 'ジョーカーのため、その欄には書けません');
+        }
         const { points, bonus } = pointsFor(scores, this.dice, category);
-        const joker = isJoker(scores, this.dice);
+        const joker = !this.options.inOrder && isJoker(scores, this.dice);
         scores[category] = points;
         if (bonus > 0) player.yahtzeeBonus++;
         this.emit({ type: 'score', seat, category, ...(multi && { column }), points, bonus, joker, dice: [...this.dice] });

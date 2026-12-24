@@ -12,7 +12,8 @@
   },
   "portal": {
     "variants": [
-      "3列"
+      "3列",
+      "上から順"
     ],
     "original": "Yahtzee",
     "genres": [

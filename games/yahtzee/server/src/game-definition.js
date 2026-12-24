@@ -12,11 +12,14 @@ import { runCpuStep, cpuActors, normalizeLevel, PROFILES } from '../../public/js
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
-// CPU の強さと、得点表を3列にするか（設定がない古い部屋は、1列）
+// CPU の強さ・得点表を3列にするか・上から順にするか（設定がない古い部屋は、1列・自由な順）
 const level = levelSettings(normalizeLevel, {
     base: {
-        defaults: () => ({ triple: false }),
-        validate: (patch, current) => ({ triple: typeof patch?.triple === 'boolean' ? patch.triple : Boolean(current.triple) })
+        defaults: () => ({ triple: false, inOrder: false }),
+        validate: (patch, current) => ({
+            triple: typeof patch?.triple === 'boolean' ? patch.triple : Boolean(current.triple),
+            inOrder: typeof patch?.inOrder === 'boolean' ? patch.inOrder : Boolean(current.inOrder)
+        })
     }
 });
 
@@ -25,11 +28,11 @@ export default level.remember({
     maxPlayers: MAX_PLAYERS,
     allowCpu: true,
 
-    // ロビーで CPU の強さと列の数を選ぶ
+    // ロビーで CPU の強さ・列の数・順番を選ぶ
     settings: level,
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
-    create: ({ players, random, settings }) => new Game(players, { seed: Math.floor(random() * 2 ** 32), triple: Boolean(settings?.triple) }),
+    create: ({ players, random, settings }) => new Game(players, { seed: Math.floor(random() * 2 ** 32), triple: Boolean(settings?.triple), inOrder: Boolean(settings?.inOrder) }),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
     persist: (game) => game.persist(),

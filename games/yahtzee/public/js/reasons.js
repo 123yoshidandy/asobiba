@@ -2,7 +2,7 @@
  * 画面に出す短い理由（書けない欄を押したとき・ヒント）。画面にはよらない
  */
 
-import { UPPER, UPPER_BONUS_AT, CATEGORY_NAMES, faceOf, pointsFor, sheetsOf } from './game.js';
+import { UPPER, UPPER_BONUS_AT, CATEGORY_NAMES, faceOf, pointsFor, sheetsOf, nextInOrder } from './game.js';
 
 // 3列の view から、column の列だけを見た view を作る（1列ならそのまま）
 export function columnView(view, column) {
@@ -18,7 +18,10 @@ export function columnView(view, column) {
 // view の人が category の欄に書けない理由。書けるときと、自分の番でないときは null
 export function blockedReason(view, category) {
     if (!view || view.phase !== 'play' || view.turn !== view.you || view.options[category]) return null;
-    if (view.players[view.you].scores[category] !== null) return 'その欄は記入済みです';
+    const scores = view.players[view.you].scores;
+    if (scores[category] !== null) return 'その欄は記入済みです';
+    const next = view.inOrder ? nextInOrder(scores) : null;
+    if (next && next !== category) return `上から順：先に「${CATEGORY_NAMES[next]}」を埋めます`;
     if (!view.rolled) return '先に「振る」を押してください';
     if (!view.joker) return 'その欄には書けません';
     const upper = UPPER[view.dice[0] - 1];
@@ -28,8 +31,12 @@ export function blockedReason(view, category) {
 }
 
 // ヒントの手（command）をすすめる理由。scores はその人の得点表。言えることがなければ ''
-export function hintReason(scores, dice, command) {
-    if (command.type === 'score') return scoreReason(scores, dice, command.category);
+export function hintReason(scores, dice, command, inOrder = false) {
+    if (command.type === 'score') {
+        // 上から順は、書く欄を選べない（3列の列選びは、理由を添えない）
+        if (inOrder) return pointsFor(scores, dice, command.category).bonus > 0 ? 'ヤッツィーボーナスが入る' : '';
+        return scoreReason(scores, dice, command.category);
+    }
     const kept = dice.filter((d, i) => d > 0 && command.keep?.[i]);
     return dice.every(d => d > 0) ? keepReason(scores, kept) : '';
 }
