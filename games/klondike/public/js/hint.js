@@ -10,9 +10,10 @@
  * ソルバーは、伏せた札と山札の並びも見て手順を探す。おすすめの手を打っても、上がれる局面のまま進める
  * 見つけた手順は覚えておき、そのとおりに打っている間は続きを返す（毎回探し直すと、同じ札が行き来することがある）
  * 手順を外れたときは、対局で通った局面へ戻らない手順を先に選ぶ
+ * 2組（decks: 2）はソルバーを使わず、進む手を順に選ぶ（heuristicCommand。場の表の札とめくった札だけを見る）
  */
 
-import { createGame, applyCommand, cloneGame, replay, cardsAt, suitOf, rankOf, stacksOn, PILES, KING } from './game.js';
+import { createGame, applyCommand, cloneGame, replay, cardsAt, moveError, canDraw, suitOf, rankOf, stacksOn, PILES, KING } from './game.js';
 import { solve, firstChoice, stateKey, reachableCards, SELECT_MAX_NODES } from './solver.js';
 
 export const HINT_MAX_NODES = 30000;
@@ -62,8 +63,68 @@ function revisits(game, commands, past) {
     });
 }
 
+/**
+ * 進む手を1つ（なければ null）。伏せた札と山札の中身は使わない
+ * 順：組札へ → 伏せた札を表にする → めくった札を場へ → 組札に置ける札を出す → 待っている K のために列を空ける → めくる
+ * どの手も、組札・表の札・場の札を増やすか列を空けるので、行ったり来たりしない
+ */
+export function heuristicCommand(game) {
+    if (game.won) return null;
+    const move = (from, to, count = 1) => {
+        const command = { type: 'move', from, to, count };
+        return moveError(game, command) ? null : command;
+    };
+    const piles = game.tableau;
+    const sources = ['w', ...piles.map((_, i) => `t${i}`)];
+    for (const from of sources) {
+        const command = move(from, 'f');
+        if (command) return command;
+    }
+    // 伏せた札の多い列から、表の札をまとめて動かす
+    const order = piles.map((_, i) => i).sort((a, b) => piles[b].down.length - piles[a].down.length);
+    for (const i of order) {
+        const { up, down } = piles[i];
+        if (!down.length || !up.length) continue;
+        for (let j = 0; j < piles.length; j++) {
+            const command = move(`t${i}`, `t${j}`, up.length);
+            if (command) return command;
+        }
+    }
+    for (let j = 0; j < piles.length; j++) {
+        const command = move('w', `t${j}`);
+        if (command) return command;
+    }
+    for (let i = 0; i < piles.length; i++) {
+        const { up } = piles[i];
+        for (let n = 1; n < up.length; n++) {
+            if (!game.foundations.some((count, k) => k % 4 === suitOf(up[n - 1]) && count === rankOf(up[n - 1]))) continue;
+            for (let j = 0; j < piles.length; j++) {
+                const command = move(`t${i}`, `t${j}`, up.length - n);
+                if (command) return command;
+            }
+        }
+    }
+    const kingWaiting = game.waste.length && rankOf(game.waste.at(-1)) === KING
+        || piles.some(pile => pile.down.length && pile.up.length && rankOf(pile.up[0]) === KING);
+    if (kingWaiting) {
+        for (let i = 0; i < piles.length; i++) {
+            const { up, down } = piles[i];
+            if (down.length || !up.length || rankOf(up[0]) === KING) continue;
+            for (let j = 0; j < piles.length; j++) {
+                const command = piles[j].up.length ? move(`t${i}`, `t${j}`, up.length) : null;
+                if (command) return command;
+            }
+        }
+    }
+    return canDraw(game) ? { type: 'draw' } : null;
+}
+
 export function suggest(game, { maxNodes = HINT_MAX_NODES, stateAt } = {}) {
     if (game.won) return { kind: 'none', command: null, undo: null };
+    if (game.decks === 2) {
+        const command = heuristicCommand(game);
+        return { kind: command ? 'guess' : 'none', command, undo: null };
+    }
     const deal = `${game.seed}/${game.draw}`;
     if (deal !== planDeal) {
         plan.clear();
@@ -113,7 +174,7 @@ export function undoCountToSolvable(game, { maxNodes = RESCUE_MAX_NODES, stateAt
  * 進む手：組札に置く・山札の札を場に置く・伏せた札を表にする・列を空ける・組札に置ける札や別の札の置き場所を出す
  */
 export function noProgressLeft(game) {
-    if (game.won) return false;
+    if (game.won || game.decks === 2) return false; // 2組は調べない
     const toFoundation = card => game.foundations[suitOf(card)] === rankOf(card);
     const tops = game.tableau.map(pile => pile.up.at(-1));
     const fits = (card, top) => (top === undefined ? rankOf(card) === KING : stacksOn(card, top));
@@ -163,5 +224,6 @@ export function commandText(game, command) {
     const many = cards && cards.length > 1 ? `から${cards.length}枚` : '';
     if (command.to === 'f' || command.to.startsWith('f')) return `${name} を組札へ`;
     const target = game.tableau[Number(command.to.slice(1))].up;
+
     return target.length ? `${name}${many} を ${cardText(target[target.length - 1])} の上へ` : `${name}${many} を空いた列へ`;
 }

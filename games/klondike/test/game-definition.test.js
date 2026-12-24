@@ -22,8 +22,8 @@ function solvedLog(draw = 1) {
 
 describe('オンライン（同じ配牌で上がりの早さを競う）の定義', () => {
     it('ロビーの設定はめくる枚数・時間・CPU の強さ。知らない値は断る', () => {
-        expect(definition.settings.defaults()).toEqual({ draw: 1, minutes: 10, cpuLevel: 'normal' });
-        expect(definition.settings.validate({ draw: 3, minutes: 5 }, definition.settings.defaults())).toEqual({ draw: 3, minutes: 5, cpuLevel: 'normal' });
+        expect(definition.settings.defaults()).toEqual({ draw: 1, minutes: 10, decks: 1, cpuLevel: 'normal' });
+        expect(definition.settings.validate({ draw: 3, minutes: 5 }, definition.settings.defaults())).toEqual({ draw: 3, minutes: 5, decks: 1, cpuLevel: 'normal' });
         expect(() => definition.settings.validate({ draw: 2 }, definition.settings.defaults())).toThrow(GameError);
         expect(() => definition.settings.validate({ minutes: 4 }, definition.settings.defaults())).toThrow(GameError);
     });

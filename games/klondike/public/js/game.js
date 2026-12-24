@@ -6,7 +6,8 @@
  * 操作（command）はすべて applyCommand に通す：
  *   { type: 'draw' }                         山札からめくる（山札がなければ、めくった札を山札に戻す）
  *   { type: 'move', from, to, count }        from の上から count 枚を to へ動かす
- * 局面は、シード・めくる枚数・操作の列から再現できる（replay）。「元に戻す」は、最後の操作を除いて再現する
+ * 2組のトランプ（decks: 2。104枚）は、場が9列・組札が8つ（'f0'〜'f7'。i % 4 がスート）。card % 52 が札の種類で、52 以上は2組目
+ * 局面は、シード・めくる枚数・組の数・操作の列から再現できる（replay）。「元に戻す」は、最後の操作を除いて再現する
  */
 
 import { createRandom, hashSeed, shuffle } from './random.js';
@@ -15,9 +16,11 @@ export const SUITS = 4;
 export const RANKS = 13;
 export const PILES = 7;
 export const DRAW_COUNTS = [1, 3];
+export const PILES2 = 9; // 2組のときの場の列
+export const normalizeDecks = (value) => (Number(value) === 2 ? 2 : 1);
 export const KING = RANKS - 1;
 
-export const suitOf = (card) => Math.floor(card / RANKS);
+export const suitOf = (card) => Math.floor(card / RANKS) % SUITS;
 export const rankOf = (card) => card % RANKS;
 export const isRed = (card) => suitOf(card) === 1 || suitOf(card) === 2;
 export const cardOf = (suit, rank) => suit * RANKS + rank;
@@ -38,10 +41,11 @@ export function mixSeed(base, index) {
 export const seedFromText = (text) => hashSeed(text);
 
 // 配る：列 i に i+1 枚（一番上だけ表）、残りの24枚が山札
-export function createGame({ seed, draw = 1 }) {
-    const deck = shuffle(Array.from({ length: SUITS * RANKS }, (_, i) => i), createRandom(seed));
+export function createGame({ seed, draw = 1, decks = 1 }) {
+    const two = normalizeDecks(decks) === 2;
+    const deck = shuffle(Array.from({ length: SUITS * RANKS * (two ? 2 : 1) }, (_, i) => i), createRandom(seed));
     const tableau = [];
-    for (let i = 0; i < PILES; i++) {
+    for (let i = 0; i < (two ? PILES2 : PILES); i++) {
         const cards = deck.splice(0, i + 1);
         tableau.push({ down: cards.slice(0, i), up: cards.slice(i) });
     }
@@ -50,12 +54,23 @@ export function createGame({ seed, draw = 1 }) {
         draw: normalizeDraw(draw),
         stock: deck, // 最後の要素が一番上（次にめくる札）
         waste: [], // 最後の要素が一番上
-        foundations: [0, 0, 0, 0], // スートごとの枚数（次に置けるランクでもある）
+        foundations: new Array(two ? SUITS * 2 : SUITS).fill(0), // 組札ごとの枚数（次に置けるランクでもある）
         tableau,
         commands: [],
-        won: false
+        won: false,
+        // 2組は同じ種類の札が2枚あるので、どちらを置いたかを組札ごとに覚える
+        ...(two && { decks: 2, foundationCards: Array.from({ length: SUITS * 2 }, () => []) })
     };
 }
+
+// 組札 k の一番上の札（なければ null）
+export function foundationTop(game, k) {
+    if (!game.foundations[k]) return null;
+    return game.foundationCards ? game.foundationCards[k].at(-1) : cardOf(k, game.foundations[k] - 1);
+}
+
+// card を置ける組札の番号（なければ -1）
+export const foundationFor = (game, card) => game.foundations.findIndex((n, k) => k % SUITS === suitOf(card) && n === rankOf(card));
 
 export const cloneGame = (game) => ({
     ...game,
@@ -63,22 +78,23 @@ export const cloneGame = (game) => ({
     waste: game.waste.slice(),
     foundations: game.foundations.slice(),
     tableau: game.tableau.map(pile => ({ down: pile.down.slice(), up: pile.up.slice() })),
-    commands: game.commands.slice()
+    commands: game.commands.slice(),
+    ...(game.foundationCards && { foundationCards: game.foundationCards.map(pile => pile.slice()) })
 });
 
 const pileIndex = (place) => Number(place.slice(1));
-const isTableau = (place) => /^t[0-6]$/.test(place);
-const isFoundation = (place) => /^f[0-3]$/.test(place);
+const isTableau = (place) => /^t[0-8]$/.test(place);
+const isFoundation = (place) => /^f[0-7]$/.test(place);
 
 // from の上から count 枚（下から上の順）。取れなければ null
 export function cardsAt(game, from, count = 1) {
     if (!Number.isInteger(count) || count < 1) return null;
     if (from === 'w') return count === 1 && game.waste.length ? game.waste.slice(-1) : null;
     if (isFoundation(from)) {
-        const suit = pileIndex(from);
-        return count === 1 && game.foundations[suit] > 0 ? [cardOf(suit, game.foundations[suit] - 1)] : null;
+        const top = foundationTop(game, pileIndex(from));
+        return count === 1 && top !== null ? [top] : null;
     }
-    if (isTableau(from)) {
+    if (isTableau(from) && game.tableau[pileIndex(from)]) {
         const up = game.tableau[pileIndex(from)].up;
         return count <= up.length ? up.slice(-count) : null;
     }
@@ -95,11 +111,12 @@ export function moveError(game, { from, to, count = 1 }) {
     if (to === 'f' || isFoundation(to)) {
         if (isFoundation(from)) return '組札どうしは動かせません';
         if (cards.length !== 1) return '組札には1枚ずつ置きます';
-        if (to !== 'f' && pileIndex(to) !== suitOf(card)) return 'スートが違います';
-        if (game.foundations[suitOf(card)] !== rankOf(card)) return '組札は A から順に置きます';
+        if (to !== 'f' && pileIndex(to) % SUITS !== suitOf(card)) return 'スートが違います';
+        if (to !== 'f' && pileIndex(to) >= game.foundations.length) return '場所が正しくありません';
+        if (to === 'f' ? foundationFor(game, card) < 0 : game.foundations[pileIndex(to)] !== rankOf(card)) return '組札は A から順に置きます';
         return null;
     }
-    if (isTableau(to)) {
+    if (isTableau(to) && game.tableau[pileIndex(to)]) {
         if (to === from) return '同じ列です';
         const pile = game.tableau[pileIndex(to)];
         if (!pile.up.length) return rankOf(card) === KING ? null : '空いた列には K だけ置けます';
@@ -113,9 +130,11 @@ export const canDraw = (game) => !game.won && (game.stock.length > 0 || game.was
 function removeFrom(game, from, count) {
     if (from === 'w') return game.waste.splice(-1);
     if (isFoundation(from)) {
-        const suit = pileIndex(from);
-        game.foundations[suit]--;
-        return [cardOf(suit, game.foundations[suit])];
+        const k = pileIndex(from);
+        const card = foundationTop(game, k);
+        game.foundations[k]--;
+        game.foundationCards?.[k].pop();
+        return [card];
     }
     return game.tableau[pileIndex(from)].up.splice(-count);
 }
@@ -147,8 +166,11 @@ export function applyCommand(game, command) {
         const error = moveError(game, { ...command, count });
         if (error) return { ok: false, error };
         const cards = removeFrom(game, command.from, count);
-        const to = command.to === 'f' ? `f${suitOf(cards[0])}` : command.to;
-        if (isFoundation(to)) game.foundations[pileIndex(to)]++;
+        const to = command.to === 'f' ? `f${foundationFor(game, cards[0])}` : command.to;
+        if (isFoundation(to)) {
+            game.foundations[pileIndex(to)]++;
+            game.foundationCards?.[pileIndex(to)].push(cards[0]);
+        }
         else game.tableau[pileIndex(to)].up.push(...cards);
         events.push({ type: 'move', cards, from: command.from, to });
         // 表の札がなくなった列は、伏せた札の一番上を表にする
@@ -171,8 +193,8 @@ export function applyCommand(game, command) {
 }
 
 // シード・めくる枚数・操作の列から局面を再現する（正しくない操作があれば投げる）
-export function replay({ seed, draw, commands = [] }) {
-    const game = createGame({ seed, draw });
+export function replay({ seed, draw, decks, commands = [] }) {
+    const game = createGame({ seed, draw, decks });
     for (const command of commands) {
         const result = applyCommand(game, command);
         if (!result.ok) throw new Error(`再現できない操作: ${JSON.stringify(command)}（${result.error}）`);
@@ -183,7 +205,7 @@ export function replay({ seed, draw, commands = [] }) {
 // 元に戻す：最後の操作を除いた局面（戻すものがなければ null）
 export function undo(game) {
     if (!game.commands.length) return null;
-    return replay({ seed: game.seed, draw: game.draw, commands: game.commands.slice(0, -1) });
+    return replay({ seed: game.seed, draw: game.draw, decks: game.decks, commands: game.commands.slice(0, -1) });
 }
 
 // 今できる操作の一覧（めくるを含む）
@@ -201,7 +223,7 @@ export function legalCommands(game) {
     for (const { from, counts } of sources) {
         if (!moveError(game, { from, to: 'f', count: 1 })) commands.push({ type: 'move', from, to: 'f', count: 1 });
         for (const count of counts) {
-            for (let j = 0; j < PILES; j++) {
+            for (let j = 0; j < game.tableau.length; j++) {
                 const command = { type: 'move', from, to: `t${j}`, count };
                 if (!moveError(game, command)) commands.push(command);
             }
@@ -220,7 +242,7 @@ export function tapCommand(game, from, count = 1) {
     if (!cards) return null;
     if (count === 1 && !isFoundation(from) && !moveError(game, { from, to: 'f', count })) return { type: 'move', from, to: 'f', count };
     let empty = null;
-    for (let j = 0; j < PILES; j++) {
+    for (let j = 0; j < game.tableau.length; j++) {
         const command = { type: 'move', from, to: `t${j}`, count };
         if (moveError(game, command)) continue;
         if (game.tableau[j].up.length) return command;
