@@ -1,14 +1,14 @@
 /**
  * 画面（タイトル・ゲーム・シート）
  * 画面はビューだけを見て描く。操作はコントローラーの send(seat, command) に渡す
- * 盤の光る部屋を押すと移動する。「のぞく」などを選ぶと押せる部屋が光り、押すとその操作になる
+ * 盤の光る部屋を押すと行き先の下書きになり、もう1回（か「移動」）で移動する。「のぞく」などを選ぶと押せる部屋が光り、押すとその操作になる
  */
 
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { MIN_PLAYERS, MAX_PLAYERS, END_REASONS } from './game.js';
 import { ROOMS, CHARACTERS, TOOLS, FLOOR_LEVELS, HACK_TYPES, HACK_NAMES, MAX_DICE, START_STEALTH, idOf, floorOf, cellOf, cellLabel, neighbors } from './data.js';
 import {
-    moveTargets, peekTargets, peekCost, canUp, canDown, canRoof, canAddDie, canCrack, canHack, juiceTargets, canSpot, tileAt, topFloor, allCracked
+    moveTargets, peekTargets, canUp, canDown, canRoof, canCrack, canHack, juiceTargets, canSpot, tileAt, topFloor, allCracked
 } from './rules.js';
 import { floorHtml, pawnHtml, guardPath, titleArtHtml } from './board.js';
 import { HELP_HTML } from './help.js';
@@ -19,6 +19,7 @@ import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
 import { createSeed } from './random.js';
+import { actionReason, newsLines, caughtCause, ignoreTap } from './screen.js';
 
 // オンラインのコントローラーを、画面が使うローカルの形（send(seat, command)・canControl(seat) など）に合わせる
 // オンラインでは自分の席だけを動かす。ヒントはない
@@ -47,6 +48,8 @@ const COMMAND_SOUND = {
 const SETTINGS_KEY = 'burgle-bros.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const FLOOR_NAMES = ['1階', '2階', '3階'];
+const GUARD_MS = 450;        // 手番が替わった直後などの二度押しを無視する長さ
+const GUARD_VIEW_MS = 1100;  // 見張りが動いた階を見せておく長さ
 // ヒントが指す場面（手を打つと変わる）
 const hintKey = (v) => JSON.stringify([v.logTotal, v.phase, v.actionsLeft, v.current]);
 
@@ -89,6 +92,10 @@ export default class UI {
         this.sheetKind = null;
         this.resultShown = false;
         this.newsFrom = 0;
+        this.keepFrom = 0;        // 知らせに残す行の始まり（前の自分の手番の途中から）
+        this.draft = null;        // 移動の下書き（部屋の id）
+        this.guardUntil = 0;
+        this.followTo = null;     // 見張りの階を見せたあとに戻る階
         this.flash = new Set();
         ['home', 'open-help-game', 'open-log'].forEach(id => {
             $(id).innerHTML = ICONS[{ home: 'home', 'open-help-game': 'help', 'open-log': 'log' }[id]];
@@ -162,6 +169,7 @@ export default class UI {
         this.cancelResult?.();
         this.controller?.stop();
         this.controller = null;
+        this.endFollow();
         this.closeSheet();
         this.setPick(null);
         $('screen-game').hidden = true;
@@ -205,6 +213,9 @@ export default class UI {
         if (this.controller !== controller) this.controller?.stop();
         this.resultShown = false;
         this.newsFrom = 0;
+        this.keepFrom = 0;
+        this.guardUntil = 0;
+        this.endFollow();
         this.hint = null;
         this.closeSheet();
         this.setPick(null);
@@ -219,12 +230,29 @@ export default class UI {
     // ---- ゲーム ----
 
     bindGame() {
+        // 画面が切り替わった直後の二度押しは、下の操作に届く前に捨てる
+        ['screen-game', 'overlay'].forEach(id => $(id).addEventListener('click', event => {
+            if (!ignoreTap(event.detail, performance.now(), this.guardUntil)) return;
+            event.stopPropagation();
+            event.preventDefault();
+        }, true));
         // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
         $('home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle()));
         $('open-help-game').addEventListener('click', () => this.openHelp());
         $('open-log').addEventListener('click', () => this.openLog());
         $('hint').addEventListener('click', () => this.showHint());
+        // 帯の2つのボタン：下書きの「移動」「やめる」、部屋選びの「やめる」、巡回の山の2択
+        $('pick-ok').addEventListener('click', () => {
+            const v = this.view;
+            if (v.phase === 'spot') this.send(v.current, { type: 'spotBottom' });
+            else if (this.draft !== null) this.confirmMove();
+        });
         $('pick-cancel').addEventListener('click', () => {
+            const v = this.view;
+            if (v.phase === 'spot') {
+                this.send(v.current, { type: 'spotKeep' });
+                return;
+            }
             music.play('cancel');
             this.setPick(null);
         });
@@ -232,6 +260,8 @@ export default class UI {
             const b = event.target.closest('[data-floor]');
             if (!b) return;
             music.play('select');
+            this.endFollow();
+            this.draft = null;
             this.viewFloor = Number(b.dataset.floor);
             this.render();
         });
@@ -248,10 +278,17 @@ export default class UI {
         $('end-again').addEventListener('click', () => (this.controller?.isOnline ? this.online.rematch() : this.start())); // 結果のシートの「もう一度」と同じ
         $('actions').addEventListener('click', event => {
             const button = event.target.closest('[data-act]');
-            if (button && !button.disabled) this.doAct(button.dataset.act);
+            if (!button || button.disabled) return;
+            const reason = actionReason(this.view, this.view.current, button.dataset.act);
+            if (reason) {
+                music.play('error');
+                this.toast(reason);
+                return;
+            }
+            this.doAct(button.dataset.act);
         });
         $('overlay').addEventListener('click', event => {
-            if (event.target === $('overlay') && !['spot', 'result'].includes(this.sheetKind)) this.closeSheet();
+            if (event.target === $('overlay') && this.sheetKind !== 'result') this.closeSheet();
         });
         $('sheet').addEventListener('click', event => {
             const item = event.target.closest('[data-i]');
@@ -290,8 +327,11 @@ export default class UI {
         const v = this.controller.getView();
         const prev = this.view;
         // 駒と見張りの位置は、描き直す前に測る（見せる階が変わるときは動かさない）
-        const before = Motion.captureRects($('grid'), '.pawn, .guard', 'key');
-        const floorBefore = this.viewFloor;
+        let before = Motion.captureRects($('grid'), '.pawn, .guard', 'key');
+        let floorBefore = this.viewFloor;
+        // 見張りの階を見せている途中なら、戻る階に合わせてから考える
+        if (this.followTo !== null) this.viewFloor = this.followTo;
+        this.endFollow();
         this.soundFrom = prev?.logTotal ?? 0;
         this.view = v;
         // 手番の人が変わった・階を移ったら、その人の階を見せる
@@ -299,14 +339,38 @@ export default class UI {
         if (!prev || prev.current !== v.current || prev.players[v.current]?.floor !== cur.floor) {
             if (!cur.escaped) this.viewFloor = cur.floor;
         }
-        if (this.pick && (!prev || prev.logTotal !== v.logTotal || prev.current !== v.current)) this.setPick(null);
+        const changed = !prev || prev.logTotal !== v.logTotal || prev.current !== v.current;
+        if (changed) this.draft = null;
+        if (this.pick && changed) this.setPick(null);
+        if (prev && (prev.turnNo !== v.turnNo || (prev.phase === 'spot') !== (v.phase === 'spot') || (!prev.result && v.result))) {
+            this.guardUntil = performance.now() + GUARD_MS;
+        }
+        // 自分の手番が終わったら、そこからの大事な知らせを残す
+        if (prev && prev.turnNo !== v.turnNo && this.can(prev.current)) this.keepFrom = prev.logTotal;
+        if (v.phase === 'spot' && this.can(v.current) && v.spotted) this.viewFloor = v.spotted.floor;
+        // 見張りが動いたら、その階を先に見せて動かしてから、次の人の階へ切り替える
+        const moved = prev && prev.logTotal !== v.logTotal ? v.events.find(e => e.type === 'guard' && e.path?.length) : null;
+        if (moved) {
+            if (moved.floor !== floorBefore) {
+                $('grid').innerHTML = floorHtml(prev, moved.floor, {});
+                before = Motion.captureRects($('grid'), '.pawn, .guard', 'key');
+                floorBefore = moved.floor;
+            }
+            if (moved.floor !== this.viewFloor) {
+                this.followTo = this.viewFloor;
+                this.viewFloor = moved.floor;
+                this.followTimer = setTimeout(() => {
+                    this.viewFloor = this.followTo;
+                    this.followTo = null;
+                    this.render();
+                }, GUARD_VIEW_MS);
+            }
+        }
         this.flash = new Set(prev && prev.logTotal !== v.logTotal ? v.events.filter(e => e.type === 'reveal' && floorOf(e.at) === this.viewFloor).map(e => cellOf(e.at)) : []);
         this.render();
         if (prev) this.animateChanges(prev, v, before, floorBefore === this.viewFloor);
         this.playUpdateSound(prev);
         this.showRoll(v, prev);
-        if (v.phase === 'spot' && this.can(v.current) && this.sheetKind !== 'spot') this.openSpot();
-        else if (v.phase !== 'spot' && this.sheetKind === 'spot') this.closeSheet();
         if (v.result && !this.resultShown) {
             this.resultShown = true;
             // ローカル対戦の結果を、ログインしている人の記録に送る（オンライン対戦はサーバーが記録する）
@@ -381,6 +445,9 @@ export default class UI {
         const path = g.active ? guardPath(v, f) : new Set();
         $('grid').innerHTML = floorHtml(v, f, { targets, flash: this.flash, path, mark });
         $('grid').classList.toggle('picking', !!this.pick);
+        // 下書きの行き先と、巡回の山の上の部屋
+        const marked = v.phase === 'spot' && v.spotted && this.can(v.current) ? idOf(v.spotted.floor, v.spotted.cell) : this.draft;
+        if (marked !== null && floorOf(marked) === f) $('grid').querySelector(`[data-cell="${cellOf(marked)}"]`)?.classList.add('draft');
         // 仲間
         $('team').innerHTML = v.players.map(p => {
             const cls = ['tm', p.id === v.current && !v.result ? 'cur' : '', p.escaped ? 'out' : ''].join(' ');
@@ -394,6 +461,7 @@ export default class UI {
         $('status').innerHTML = this.statusHtml(v);
         this.showNews(v);
         this.renderActions(v);
+        this.renderBar(v);
         this.markHint(v);
     }
 
@@ -409,16 +477,16 @@ export default class UI {
         return `${name}${pips}${guard}`;
     }
 
-    // 新しい出来事を、盤の上に数秒だけ出す（最後の3行）
+    // 新しい出来事があれば、盤の上に数秒だけ出す
     showNews(v) {
-        const fresh = v.logs.filter(l => l.n > this.newsFrom && !/の番$/.test(l.text));
+        const fresh = v.logs.some(l => l.n > this.newsFrom && !/の番$/.test(l.text));
         this.newsFrom = v.logTotal;
-        if (!fresh.length) return;
+        if (!fresh) return;
         const el = $('news');
-        el.innerHTML = fresh.slice(-3).map(l => `<div class="${l.head ? 'head' : ''}">${escapeHtml(l.text)}</div>`).join('');
+        el.innerHTML = newsLines(v.logs, this.keepFrom).map(l => `<div class="${l.head ? 'head' : ''}">${escapeHtml(l.text)}</div>`).join('');
         el.classList.add('show');
         clearTimeout(this.newsTimer);
-        this.newsTimer = setTimeout(() => el.classList.remove('show'), 3200);
+        this.newsTimer = setTimeout(() => el.classList.remove('show'), 4000);
     }
 
     // ダイスの目を少しのあいだ出す
@@ -435,19 +503,13 @@ export default class UI {
         const mine = this.isMyActions() && !this.pick;
         const s = v.current;
         const p = v.players[s];
-        const stairs = mine && (canUp(v, s) || canDown(v, s) || canRoof(v, s));
-        const more = mine && (canHack(v, s) || juiceTargets(v, s).length > 0 || canSpot(v, s));
-        const opts = mine ? {
-            peek: peekTargets(v, s).length > 0 && peekCost(v, s) <= v.actionsLeft,
-            addDie: canAddDie(v, s),
-            crack: canCrack(v, s),
-            stairs,
-            more,
-            pass: true
-        } : {};
         $('actions').querySelectorAll('[data-act]').forEach(b => {
-            b.disabled = !opts[b.dataset.act];
-            b.classList.toggle('ready', (b.dataset.act === 'stairs' && canRoof(v, s) && mine) || (b.dataset.act === 'crack' && !!opts.crack));
+            // 使えないものは薄くするだけにして、押したら理由を出す
+            const off = mine && !!actionReason(v, s, b.dataset.act);
+            b.disabled = !mine;
+            b.classList.toggle('off', off);
+            b.setAttribute('aria-disabled', String(!mine || off));
+            b.classList.toggle('ready', mine && ((b.dataset.act === 'stairs' && canRoof(v, s)) || (b.dataset.act === 'crack' && canCrack(v, s))));
         });
         const stairsBtn = $('actions').querySelector('[data-act="stairs"]');
         stairsBtn.textContent = mine && canRoof(v, s) ? '屋上へ' : mine && canUp(v, s) && !canDown(v, s) ? '上へ' : mine && canDown(v, s) && !canUp(v, s) ? '下へ' : '階段';
@@ -466,17 +528,57 @@ export default class UI {
 
     setPick(pick) {
         this.pick = pick;
-        $('pick-bar').hidden = !pick;
-        if (pick) {
-            $('pick-text').textContent = pick.text;
-            if (pick.floor !== undefined) this.viewFloor = pick.floor;
-        }
+        this.draft = null;
+        if (pick) this.endFollow();
+        if (pick?.floor !== undefined) this.viewFloor = pick.floor;
+        if (!pick) $('pick-bar').hidden = true;
         if (this.view) this.render();
+    }
+
+    // 盤の下の帯：巡回の山の2択・移動の下書き・部屋選び
+    renderBar(v) {
+        const ok = $('pick-ok');
+        const cancel = $('pick-cancel');
+        ok.classList.remove('recommended');
+        cancel.classList.remove('recommended');
+        let text = null;
+        let okText = null;
+        let cancelText = 'やめる';
+        if (v.phase === 'spot' && !v.result && v.spotted && this.can(v.current)) {
+            text = `巡回の山の上（次の行き先）は ${FLOOR_NAMES[v.spotted.floor]}${cellLabel(v.spotted.cell)}`;
+            okText = '山の下へ回す';
+            cancelText = 'このままにする';
+        } else if (this.draft !== null) {
+            text = this.cellInfo(floorOf(this.draft), cellOf(this.draft));
+            okText = '移動';
+        } else if (this.pick) {
+            text = this.pick.text;
+        }
+        $('pick-bar').hidden = text === null;
+        $('pick-bar').classList.toggle('draft', this.draft !== null);
+        ok.hidden = okText === null;
+        ok.textContent = okText ?? '';
+        cancel.textContent = cancelText;
+        $('pick-text').textContent = text ?? '';
+    }
+
+    confirmMove() {
+        const to = this.draft;
+        this.draft = null;
+        this.send(this.view.current, { type: 'move', to });
+        this.render();
+    }
+
+    // 見張りの階を見せるのをやめる
+    endFollow() {
+        clearTimeout(this.followTimer);
+        this.followTo = null;
     }
 
     tapCell(cell) {
         const v = this.view;
         if (!v) return;
+        this.endFollow(); // 押した階にそのまま留まる
         const f = this.viewFloor;
         if (this.pick) {
             if (this.pick.floor !== f || !this.pick.targets.has(cell)) {
@@ -487,14 +589,29 @@ export default class UI {
             return;
         }
         const id = idOf(f, cell);
+        // 1回目は下書き（部屋の説明と「移動」を出す）、同じ部屋のもう1回で移動
         if (this.isMyActions() && moveTargets(v, v.current).includes(id)) {
-            this.send(v.current, { type: 'move', to: id });
+            if (this.draft === id) {
+                this.confirmMove();
+                return;
+            }
+            music.play('select');
+            this.draft = id;
+            this.render();
             return;
+        }
+        if (this.draft !== null) {
+            this.draft = null;
+            this.render();
         }
         this.showCellInfo(f, cell);
     }
 
     showCellInfo(f, cell) {
+        this.toast(this.cellInfo(f, cell));
+    }
+
+    cellInfo(f, cell) {
         const v = this.view;
         const t = tileAt(v, f, cell);
         const g = v.floors[f].guard;
@@ -504,7 +621,7 @@ export default class UI {
         if (g.active && g.cell === cell) bits.push('見張りがいる');
         if (g.active && g.dest === cell) bits.push('見張りの行き先');
         if (t.alarm) bits.push('警報が鳴っている');
-        this.toast(bits.join('・'));
+        return bits.join('・');
     }
 
     // ---- アクション ----
@@ -513,6 +630,10 @@ export default class UI {
         const v = this.view;
         const s = v.current;
         music.play('select');
+        if (this.draft !== null) {
+            this.draft = null;
+            this.render();
+        }
         switch (act) {
             case 'peek': return this.startPeek();
             case 'addDie': return this.send(s, { type: 'addDie' });
@@ -580,21 +701,6 @@ export default class UI {
         this.openSheet({ title: 'そのほかのアクション', items, close: 'やめる' });
     }
 
-    openSpot() {
-        const v = this.view;
-        const s = v.current;
-        const sp = v.spotted;
-        this.openSheet({
-            kind: 'spot',
-            title: '巡回の山の上',
-            html: `<p class="sheet-text">次の行き先は ${FLOOR_NAMES[sp.floor]}${cellLabel(sp.cell)}。このままにするか、山の下へ回すか選びます。</p>`,
-            items: [
-                { label: 'このままにする', run: () => this.send(s, { type: 'spotKeep' }) },
-                { label: '山の下へ回す', primary: true, run: () => this.send(s, { type: 'spotBottom' }) }
-            ]
-        });
-    }
-
     // ---- 道具 ----
 
     tapTool(seat, tool) {
@@ -605,6 +711,8 @@ export default class UI {
         }
         const p = v.players[seat];
         const f = p.floor;
+        this.draft = null;
+        this.render();
         const pickOn = (cells, text, extra = {}) => {
             if (!cells.length) {
                 this.toast(`${TOOLS[tool].name}：使える部屋がありません`);
@@ -640,6 +748,7 @@ export default class UI {
             this.toast('今はおすすめの手がありません');
             return;
         }
+        this.endFollow();
         this.hint = { at: hintKey(v), ...h };
         const c = h.command;
         if (['move', 'peek', 'juice'].includes(c.type) || (c.type === 'tool' && c.to !== undefined)) this.viewFloor = floorOf(c.to);
@@ -668,7 +777,8 @@ export default class UI {
         const act = { peek: 'peek', addDie: 'addDie', crack: 'crack', up: 'stairs', down: 'stairs', roof: 'stairs', hack: 'more', juice: 'more', spot: 'more', pass: 'pass' }[c.type];
         if (act) mark($('actions').querySelector(`[data-act="${act}"]`));
         if (c.type === 'tool') mark($('team').querySelector(`[data-seat="${this.hint.seat}"] [data-tool="${c.tool}"]`));
-        if (['spotKeep', 'spotBottom'].includes(c.type)) mark($('sheet').querySelectorAll('.opt')[c.type === 'spotKeep' ? 0 : 1]);
+        if (c.type === 'spotKeep') mark($('pick-cancel'));
+        if (c.type === 'spotBottom') mark($('pick-ok'));
     }
 
     // ---- 情報 ----
@@ -689,10 +799,12 @@ export default class UI {
         const opened = v.floors.filter(fl => fl.safe.cracked).length;
         const loot = v.players.flatMap(p => p.loot);
         const who = v.result.seat !== undefined ? `${escapeHtml(v.players[v.result.seat].name)}（${CHARACTERS[v.players[v.result.seat].char].name}）が見つかった` : '';
+        const cause = v.result.won ? '' : caughtCause(v.logs);
         this.openSheet({
             kind: 'result',
             title: v.result.won ? '逃げ切った！' : '捕まった',
             html: `<p class="sheet-text">${END_REASONS[v.result.reason]}${who ? `。${who}` : ''}</p>`
+                + (cause ? `<p class="sheet-text">原因：${escapeHtml(cause)}</p>` : '')
                 + `<p class="sheet-sub">${v.levelName}・${v.players.length}人・金庫 ${opened}/${v.floorCount}・${v.turnNo}手番</p>`
                 + (loot.length ? `<div class="chips">${loot.map(l => `<span class="chip">${escapeHtml(l)}</span>`).join('')}</div>` : ''),
             items: [

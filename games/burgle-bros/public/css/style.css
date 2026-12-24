@@ -200,9 +200,12 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     background: rgba(159, 208, 255, .96); color: #0c1a2e; font-weight: 800; font-size: 14px;
 }
 .pick-bar span { flex: 1; min-width: 0; }
+.pick-bar .btn { flex: none; }
+.pick-bar.draft { font-size: 12px; line-height: 1.4; }
+.tile.draft, .tile.target.draft { box-shadow: inset 0 0 0 4px #9fd0ff, 0 0 10px #9fd0ff; }
 
 .team { flex: none; display: flex; flex-direction: column; gap: 2px; padding: 0 6px; }
-.tm { display: flex; align-items: center; gap: 5px; min-height: 30px; padding: 2px 6px; border: 1px solid transparent; border-radius: 9px; background: var(--panel); }
+.tm { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 5px; min-height: 30px; padding: 2px 6px; border: 1px solid transparent; border-radius: 9px; background: var(--panel); }
 .tm.cur { border-color: rgba(255, 255, 255, .75); }
 .tm.out { opacity: .55; }
 .tm-char { width: 58px; font-size: 12px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -211,7 +214,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .stealth i { width: 8px; height: 8px; border-radius: 2px; transform: rotate(45deg); border: 1.5px solid #7fa6ec; }
 .stealth i.on { background: #7fa6ec; }
 .tm-loc { width: 44px; font-size: 11px; color: var(--muted); text-align: center; white-space: nowrap; }
-.tm-tools { flex: 1; display: flex; gap: 3px; min-width: 0; justify-content: flex-end; overflow: hidden; }
+/* 入りきらないときは2段目へ折り返す（隠すと押せない） */
+.tm-tools { flex: 1 0 auto; max-width: 100%; display: flex; flex-wrap: wrap; gap: 3px; justify-content: flex-end; }
 .tool, .loot { flex: none; padding: 3px 6px; border-radius: 6px; background: #3b4677; font-size: 11px; font-weight: 700; white-space: nowrap; cursor: pointer; }
 .tool.usable { background: var(--accent); color: #2a1a00; }
 .loot { background: #6a5a2c; cursor: default; }
@@ -222,7 +226,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     padding: 0; border: none; border-radius: 9px; background: #34407a; font-size: 13px; font-weight: 800; cursor: pointer;
     box-shadow: 0 3px 0 #1b2147; white-space: nowrap; overflow: hidden;
 }
-.act:disabled { opacity: .35; cursor: default; box-shadow: none; }
+.act:disabled, .act.off { opacity: .35; cursor: default; box-shadow: none; }
 .act:not(:disabled):active { transform: translateY(2px); box-shadow: none; }
 .act.ready { background: var(--accent); color: #2a1a00; }
 .assist { flex: none; width: 40px; height: 44px; padding: 0; border: 1px solid var(--panel-line); border-radius: 10px; background: var(--panel); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
@@ -283,6 +287,19 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     font-size: 13px; line-height: 1.5; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* 狭い画面：上の帯と仲間の欄を詰める */
+@media (max-width: 440px) {
+    .topbar { gap: 3px; }
+    .topbar .icon-btn { flex: none; width: 32px; }
+    .topbar .floors { gap: 2px; }
+    .topbar .fl { min-width: 32px; padding: 0 3px; }
+    .topbar .meter { gap: 3px; padding: 0 4px; }
+    .tm-char { width: 52px; }
+    .tm-who { width: 36px; }
+    .tm-loc { width: 36px; }
+    .tool, .loot { padding: 3px 5px; }
+}
 
 /* PC など広い画面：下の欄を少し大きく */
 @media (min-height: 760px) and (min-width: 600px) {
