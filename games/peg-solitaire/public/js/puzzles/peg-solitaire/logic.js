@@ -4,7 +4,12 @@
  * 盤：7×7 の格子の一部に穴がある。穴の番号は行ごと（行 * 7 + 列）。
  *   英国式（english）  十字形の 33 穴
  *   フランス式（french） 十字の角を丸めた 37 穴
- * 問題：{ board: 'english' | 'french', pegs: [穴の番号 …] }（はじめに駒が入っている穴。小さい順。答えは入れない）
+ *
+ * 盤の種類（シードで決まる。variantSeed）
+ *   斜め：'english-x'・'french-x'。同じ形の盤で、斜めにも飛べる
+ *   形：'tri5'・'tri6'（三角の盤。1辺 5・6 穴。行 r の列は 0〜r で、横・左の列にそって・右の辺にそっての6方向に飛ぶ）・'square'（6×6 の四角）
+ *
+ * 問題：{ board: 上のどれか, pegs: [穴の番号 …] }（はじめに駒が入っている穴。小さい順。答えは入れない）
  * 状態：{ moves: [[from, to] …] }（これまでの手。駒の位置は問題に手を順に当てて求める＝状態と盤が食い違わない）
  * 入力：{ from, to }（from の駒が、間の駒を飛び越して to に入る）か、{ back: true }（直前の手を取り消す。ヒントが、行き止まりから戻すのに使う）
  *
@@ -16,27 +21,35 @@
 import { randomInt, createRandom } from '../../random.js';
 
 export const COLS = 7;
-export const BOARD_IDS = ['english', 'french'];
-export const BOARD_NAMES = { english: '英国式', french: 'フランス式' };
-
-// 穴があるか（盤の中心 (3,3) からの距離で決める）
-const HOLE_TEST = {
-    english: (dr, dc) => Math.abs(dr) <= 1 || Math.abs(dc) <= 1,
-    french: (dr, dc) => Math.abs(dr) + Math.abs(dc) <= 4
-};
-export const CENTER = 3 * COLS + 3;
+export const BOARD_IDS = ['english', 'french', 'english-x', 'french-x', 'tri5', 'tri6', 'square'];
+export const BOARD_NAMES = { english: '英国式', french: 'フランス式', 'english-x': '英国式（斜め）', 'french-x': 'フランス式（斜め）', tri5: '三角15穴', tri6: '三角21穴', square: '四角36穴' };
 
 const DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+const ALL_DIRS = [...DIRS, [1, 1], [1, -1], [-1, 1], [-1, -1]];
+const TRI_DIRS = [...DIRS, [1, 1], [-1, -1]];
+// 穴があるか（行 r・列 c）と、飛べる向き
+const cross = (r, c) => Math.abs(r - 3) <= 1 || Math.abs(c - 3) <= 1;
+const round = (r, c) => Math.abs(r - 3) + Math.abs(c - 3) <= 4;
+const SHAPES = {
+    english: { test: cross, dirs: DIRS },
+    french: { test: round, dirs: DIRS },
+    'english-x': { test: cross, dirs: ALL_DIRS },
+    'french-x': { test: round, dirs: ALL_DIRS },
+    tri5: { test: (r, c) => r < 5 && c <= r, dirs: TRI_DIRS, triangle: true },
+    tri6: { test: (r, c) => r < 6 && c <= r, dirs: TRI_DIRS, triangle: true },
+    square: { test: (r, c) => r < 6 && c < 6, dirs: DIRS }
+};
+export const CENTER = 3 * COLS + 3;
 const BIT_SPLIT = 30; // 駒の有無を、30 穴ずつの2つの整数にして持つ（探索を速くする）
 
 const compiled = {};
 // 盤の情報：cells（穴の番号）・index（穴の番号 → 0 からの通し番号）・moves（飛べる3つ組と、ビット演算の道具）
 export function boardInfo(id) {
     if (compiled[id]) return compiled[id];
-    const test = HOLE_TEST[id];
-    if (!test) throw new Error(`知らない盤です: ${id}`);
+    const shape = Object.hasOwn(SHAPES, id) ? SHAPES[id] : null;
+    if (!shape) throw new Error(`知らない盤です: ${id}`);
     const cells = [];
-    for (let r = 0; r < COLS; r++) for (let c = 0; c < COLS; c++) if (test(r - 3, c - 3)) cells.push(r * COLS + c);
+    for (let r = 0; r < COLS; r++) for (let c = 0; c < COLS; c++) if (shape.test(r, c)) cells.push(r * COLS + c);
     const index = new Map(cells.map((cell, k) => [cell, k]));
     const has = (r, c) => r >= 0 && c >= 0 && r < COLS && c < COLS && index.has(r * COLS + c);
     const part = (k) => (k < BIT_SPLIT ? [1 << k, 0] : [0, 1 << (k - BIT_SPLIT)]);
@@ -44,7 +57,7 @@ export function boardInfo(id) {
     cells.forEach((cell) => {
         const r = Math.floor(cell / COLS);
         const c = cell % COLS;
-        for (const [dr, dc] of DIRS) {
+        for (const [dr, dc] of shape.dirs) {
             if (!has(r + dr, c + dc) || !has(r + 2 * dr, c + 2 * dc)) continue;
             const over = (r + dr) * COLS + c + dc;
             const to = (r + 2 * dr) * COLS + c + 2 * dc;
@@ -55,7 +68,14 @@ export function boardInfo(id) {
             moves.push({ from: cell, over, to, needL: fl | ol, needH: fh | oh, toL: tl, toH: th });
         }
     });
-    compiled[id] = { id, cells, index, moves, size: cells.length, has: (cell) => index.has(cell) };
+    const overs = new Map(moves.map(m => [m.from * COLS * COLS + m.to, m.over]));
+    compiled[id] = {
+        id, cells, index, moves, size: cells.length, has: (cell) => index.has(cell),
+        triangle: Boolean(shape.triangle),
+        overOf: (from, to) => overs.get(from * COLS * COLS + to) ?? -1,
+        // 盤のまんなか（手を並べる順に使う）
+        middle: [cells.reduce((sum, cell) => sum + Math.floor(cell / COLS), 0) / cells.length, cells.reduce((sum, cell) => sum + cell % COLS, 0) / cells.length]
+    };
     return compiled[id];
 }
 
@@ -85,14 +105,14 @@ export function overOf(from, to) {
 // 今の駒の位置（pegs）で、from から to に飛べるか
 export function canJump(board, pegs, from, to) {
     if (!isHole(board, from) || !isHole(board, to)) return false;
-    const over = overOf(from, to);
+    const over = boardInfo(board).overOf(from, to);
     return over >= 0 && pegs[from] === 1 && pegs[over] === 1 && pegs[to] === 0;
 }
 
 // 手を当てる（pegs を書き換える）
 function jump(pegs, from, to) {
     pegs[from] = 0;
-    pegs[overOf(from, to)] = 0;
+    pegs[(from + to) / 2] = 0; // どの向きでも、飛び越す穴はまんなか
     pegs[to] = 1;
 }
 
@@ -135,12 +155,13 @@ const toBits = (info, pegs) => {
 export const NODE_BUDGET = 500000;
 
 // 手を並べる順：駒を盤の中央に寄せる手を先に試す（駒が散らばると行き止まりになりやすい）。距離の2乗で決める
-const weight = (cell) => (Math.floor(cell / COLS) - 3) ** 2 + (cell % COLS - 3) ** 2;
+const weight = (cell, [r, c]) => (Math.floor(cell / COLS) - r) ** 2 + (cell % COLS - c) ** 2;
 const ORDERED = {};
 const orderedMoves = (board) => {
     if (!ORDERED[board]) {
-        ORDERED[board] = boardInfo(board).moves
-            .map((m, i) => ({ m, i, gain: weight(m.from) + weight(m.over) - weight(m.to) }))
+        const { moves, middle } = boardInfo(board);
+        ORDERED[board] = moves
+            .map((m, i) => ({ m, i, gain: weight(m.from, middle) + weight(m.over, middle) - weight(m.to, middle) }))
             .sort((a, b) => b.gain - a.gain || a.i - b.i)
             .map(entry => entry.m);
     }
@@ -210,6 +231,25 @@ export const PLAN = {
     hard: { board: 'french', holes: [2, 4, 28] }
 };
 
+// 盤の種類はシードの置き場で分ける。ふだんの乱数のシード（2^32 未満）はふつうの盤
+const VARIANT_BASE = { diagonal: 2 ** 40, shape: 2 ** 41 };
+export const variantSeed = (variant, seed) => (VARIANT_BASE[variant] ?? 0) + (seed >>> 0);
+export const variantOfSeed = (seed) => (Number(seed) >= VARIANT_BASE.shape ? 'shape' : Number(seed) >= VARIANT_BASE.diagonal ? 'diagonal' : 'standard');
+
+// 空き穴は、1個にできて、ヒントが速く解けると確かめた穴だけ（test/variants.test.js で全部を解く）
+export const VARIANT_PLAN = {
+    diagonal: {
+        easy: { board: 'english-x', reverse: 7 },
+        normal: { board: 'english-x', holes: [17, 18, 31] },
+        hard: { board: 'french-x', holes: [2, 16, 18, 24, 28, 32] }
+    },
+    shape: {
+        easy: { board: 'tri5', holes: [0, 7, 8, 14, 16, 30] },
+        normal: { board: 'tri6', holes: [0, 7, 8, 14, 16, 28, 29, 35] },
+        hard: { board: 'square', holes: [1, 2, 4, 7, 15, 28, 32] }
+    }
+};
+
 // 逆向きの手：to に駒があり、over と from が空いているとき、to の駒を from に戻し、over にも駒を戻す（飛ぶ手の逆）
 function reverseMoves(board, pegs) {
     return boardInfo(board).moves.filter(m => pegs[m.to] === 1 && pegs[m.over] === 0 && pegs[m.from] === 0);
@@ -246,7 +286,8 @@ export function holeOf(puzzle) {
 }
 
 export function generate(seed, difficulty) {
-    const plan = PLAN[difficulty] ?? PLAN.normal;
+    const plans = VARIANT_PLAN[variantOfSeed(seed)] ?? PLAN;
+    const plan = plans[difficulty] ?? plans.normal;
     if (plan.reverse) return generateReverse(seed, plan.board, plan.reverse);
     const random = createRandom(seed);
     return fullBoard(plan.board, plan.holes[randomInt(random, plan.holes.length)]);
