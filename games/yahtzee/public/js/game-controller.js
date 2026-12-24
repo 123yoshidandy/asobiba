@@ -124,7 +124,8 @@ export default class LocalGameController {
                 opponents: this.game.players.length - 1,
                 level: this.level,
                 won: this.game.players.length > 1 && this.game.winners.includes(this.humanSeat),
-                triple: this.game.columns > 1
+                triple: this.game.columns > 1,
+                inOrder: !!this.game.options.inOrder
             });
             this.listeners.onRecord?.(record);
         }

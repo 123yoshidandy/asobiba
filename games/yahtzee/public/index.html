@@ -47,6 +47,9 @@
                 <div class="row"><span class="row-label">表</span>
                     <div class="segment" id="columns" role="radiogroup" aria-label="得点表の列"></div>
                 </div>
+                <div class="row"><span class="row-label">順番</span>
+                    <div class="segment" id="order" role="radiogroup" aria-label="欄を埋める順番"></div>
+                </div>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -129,6 +132,8 @@
             <div data-pic="lower"></div>
             <h3 data-tab="3列">3列</h3>
             <p>「表」で3列を選ぶと、得点表の列が<strong>1倍・2倍・3倍</strong>の3つになります。39回の手番で全部の欄を埋め、記入のたびに欄と列を選びます。列の点は、上段・上段ボーナス・下段の合計に倍率を掛けた数です。ジョーカーやボーナスの条件は列ごとに見ます。ヤッツィーボーナスの100点は倍になりません。2人以上のときは、表の上の名前を押すと、ほかの人の表が見られます。</p>
+            <h3 data-tab="上から順">上から順</h3>
+            <p>「順番」で上から順を選ぶと、得点表の<strong>上の欄から1つずつ</strong>しか書けません。次に書く欄には印が付きます。条件に合わなくても、その欄に0点で書きます。ジョーカーで書ける欄が広がることはありません（ヤッツィーボーナスの100点は入ります）。3列と組み合わせると、列ごとに上から順で、記入のたびに列を選びます。記録は、自由な順と分けます。</p>
             <h3 data-tab="ヤッツィー">ヤッツィーボーナスとジョーカー</h3>
             <p>ヤッツィーの欄に50点を書いたあと、またヤッツィーを出したら、<strong>100点</strong>のボーナス。</p>
             <p>ヤッツィーの欄が埋まっているときのヤッツィーは、ジョーカーになります。その目の上段が空いていればそこへ。埋まっていれば下段のどこでもよく、フルハウスやストレートも満点です。下段も埋まっていれば、空いている上段に0点を書きます。</p>

@@ -217,6 +217,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .sheet-tab.on { border-color: var(--accent); color: var(--text); }
 .sheet-tab.win b { color: var(--accent); }
 .sheet-table.triple .srow.legal [data-col] { cursor: pointer; }
+/* 上から順：次に書く欄 */
+.sheet-table .srow.cat.next .label { box-shadow: inset 3px 0 0 var(--accent); }
+.sheet-table .cell.next { box-shadow: inset 0 -3px 0 var(--accent); }
 .sheet-table.triple .cell.selected { background: rgba(255, 196, 92, .2); box-shadow: inset 0 0 0 2px rgba(255, 196, 92, .8); }
 .cell.selected .preview { opacity: 1; font-weight: 800; }
 .cell.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px rgba(127, 232, 255, .6); }

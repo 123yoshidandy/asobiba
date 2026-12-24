@@ -1,6 +1,6 @@
 /**
  * CPU 同士を多数回対戦させて、得点の平均・分布・ボーナスの率・勝率を数える
- * 使い方: node scripts/cpu-match.mjs [試合数] [席ごとの強さ（easy,normal,strong,random）]
+ * 使い方: node scripts/cpu-match.mjs [試合数] [席ごとの強さ（easy,normal,strong,random）] [order（上から順）]
  *   例: node scripts/cpu-match.mjs 1000 strong          （1人で遊んだときの平均点）
  *       node scripts/cpu-match.mjs 1000 normal,easy     （2人の勝率）
  */
@@ -10,8 +10,8 @@ import { runCpuStep, cpuActors, PROFILES } from '../public/js/cpu-player.js';
 
 const MAX_STEPS = 1000;
 
-export function playMatch({ profiles, seed }) {
-    const game = new Game(profiles.map((p, i) => ({ name: `${p}${i}`, isCPU: true })), { seed });
+export function playMatch({ profiles, seed, inOrder = false }) {
+    const game = new Game(profiles.map((p, i) => ({ name: `${p}${i}`, isCPU: true })), { seed, inOrder });
     let steps = 0;
     while (!game.isOver() && steps < MAX_STEPS) {
         const seat = cpuActors(game)[0];
@@ -21,12 +21,12 @@ export function playMatch({ profiles, seed }) {
     return game;
 }
 
-export function runMatches({ games, profiles, seedBase = 1 }) {
+export function runMatches({ games, profiles, seedBase = 1, inOrder = false }) {
     const count = profiles.length;
     const seats = () => Array.from({ length: count }, () => []);
     const result = { finished: 0, stuck: 0, totals: seats(), bonus: Array(count).fill(0), yahtzee: Array(count).fill(0), wins: Array(count).fill(0) };
     for (let i = 0; i < games; i++) {
-        const game = playMatch({ profiles, seed: seedBase + i });
+        const game = playMatch({ profiles, seed: seedBase + i, inOrder });
         if (!game.isOver()) {
             result.stuck++;
             continue;
@@ -47,7 +47,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const profiles = (process.argv[3] ?? 'strong').split(',');
     if (profiles.some(p => !PROFILES[p])) throw new Error(`強さは ${Object.keys(PROFILES).join('・')} のどれかです`);
     const started = Date.now();
-    const r = runMatches({ games, profiles });
+    const inOrder = process.argv[4] === 'order';
+    const r = runMatches({ games, profiles, inOrder });
     const pct = (n) => `${(n / Math.max(1, r.finished) * 100).toFixed(1)}%`;
     console.log(`${games}試合（${profiles.join(' / ')}）${Date.now() - started}ms`);
     console.log(`終わった ${r.finished}・進まなくなった ${r.stuck}`);

@@ -16,7 +16,7 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
     const columnOptions = Array.from({ length: game.columns }, (_, i) => (rolled
         ? Object.fromEntries(game.legal(i).map(c => [c, pointsFor(sheetsOf(current)[i], game.dice, c)]))
         : {}));
-    const jokers = Array.from({ length: game.columns }, (_, i) => rolled && isJoker(sheetsOf(current)[i], game.dice));
+    const jokers = Array.from({ length: game.columns }, (_, i) => rolled && !game.options.inOrder && isJoker(sheetsOf(current)[i], game.dice));
     return {
         you: seat,
         players: game.players.map(p => ({
@@ -32,6 +32,7 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         round: game.round,
         rounds: game.rounds,
         columns: game.columns,
+        ...(game.options.inOrder && { inOrder: true }),
         dice: [...game.dice],
         kept: [...game.kept],
         rollsLeft: game.rollsLeft,

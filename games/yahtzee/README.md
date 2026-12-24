@@ -60,6 +60,16 @@ Hasbro の Yahtzee の公式ルールに合わせた。
 - ハイスコアの記録は、1列と分ける（記録の画面は、タイトルで選んでいる方を出す）
 - CPU は、欄の値に列の倍率を掛けて、列と欄の組を選ぶ
 
+### 上から順
+
+設定の「順番」（オンラインは部屋の設定の「順番」）で選ぶ（初めは自由）。3列とも組み合わせられる。
+
+- 書けるのは、得点表の上から見て最初の空いている欄だけ（3列は列ごと）。合わなければ0点で書く。書けない欄を押すと、次に埋める欄を知らせる
+- ジョーカーで書ける欄は広がらない。ヤッツィーボーナスの100点は入る
+- 次に書く欄には印を付ける
+- ハイスコアの記録は、自由な順と分ける（`yahtzee.records.order`・3列は `yahtzee.records3.order`）
+- CPU は、次の欄の点の期待値で残し方を選ぶ（ふつうは、その見積もりに揺れを混ぜる）。2人で 600〜1000 試合した勝率は、ふつうがやさしいに 96%、つよいがふつうに 66%（ひとりの平均は、やさしい約47点・ふつう約112点・つよい約131点）
+
 ## CPU
 
 | 強さ | 中身 |
@@ -86,6 +96,8 @@ Hasbro の Yahtzee の公式ルールに合わせた。
 # 試合数・席ごとの強さ（easy・normal・strong・random はでたらめ）。1つだけならひとりで遊んだときの平均点
 node scripts/cpu-match.mjs 1000 strong
 node scripts/cpu-match.mjs 1000 strong,normal
+# 上から順
+node scripts/cpu-match.mjs 1000 normal,easy order
 ```
 
 ## 開発
@@ -115,7 +127,7 @@ npm test -w games/yahtzee
 | `public/js/online-config.js` | オンライン対戦の接続先 |
 | `public/js/netplay/` | netplay-kit のクライアントとロビーの画面の写し（同期で置く。手で直さない） |
 
-保存の名前（localStorage）は `yahtzee.save`（途中経過）・`yahtzee.settings`（相手の人数と強さ）・`yahtzee.records`（ハイスコア）。
+保存の名前（localStorage）は `yahtzee.save`（途中経過）・`yahtzee.settings`（相手の人数と強さ）・`yahtzee.records`（ハイスコア。3列と上から順は、後ろに `3`・`.order` を付けた別の名前）。
 
 ### オンライン対戦
 
