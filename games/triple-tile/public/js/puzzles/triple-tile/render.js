@@ -17,7 +17,7 @@ const CSS = `
 .triple .picture.dim { opacity: .45; }
 .triple .slot { fill: rgba(0, 0, 0, .08); stroke: #8b8f96; stroke-width: .06; }
 .triple .note { fill: var(--ink-soft); font-size: .7px; text-anchor: middle; }
-.triple .full { fill: var(--error); font-weight: 800; }
+.triple .note.full { fill: var(--error); font-size: .55px; font-weight: 800; }
 `;
 
 export const KIND_NAMES = ['丸', '三角', '四角', 'ひし形', '十字', '星', '横棒', '縦棒', '手裏剣', '山', '輪', 'ハート', '月', '矢印'];
@@ -42,7 +42,8 @@ const BOARD = 14; // 札の半分を1とした盤の幅と高さ（7枚ぶん）
 const LIFT = 0.12; // 上の段ほど少し上にずらす
 const TRAY_Y = BOARD + 0.5;
 const VIEW_W = BOARD + 0.4;
-const VIEW_H = BOARD + 3.6;
+// 下の「残り」の字（置き場の下 0.8）が切れない高さ
+const VIEW_H = BOARD + 4.1;
 
 export function render(container, puzzle, initial, { onInput = () => {}, readOnly = false } = {}) {
     injectStyle('triple-tile', CSS);
