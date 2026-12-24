@@ -7,6 +7,7 @@
  * 手：整数。from | to << 7 | 成る << 14。打つ手の from は 80 + 種類（81〜87）
  *
  * 合法手 = 駒の動きどおりの手 − 王手を放置する手 − 打ち歩詰め
+ * 安南将棋（annan）：真後ろに味方がいる駒は、その味方の駒の動きになる（連鎖はしない。後ろの駒の元の種類の動き）
  * 二歩・行き所のない駒（打つ手と、成らずに動く手）は、手を作るときに除く
  */
 
@@ -105,6 +106,19 @@ const FIVE_RAYS = RAYS.map(types => types.map(squares => squares.map(rays => ray
 
 const GOLD_LIKE = new Set([KI, TO, NY, NK, NG]);
 
+// 真後ろ（指す側から見て1段手前）の升。盤の外は -1
+export const behindOf = (side, sq) => {
+    const back = side === SENTE ? sq + SIZE : sq - SIZE;
+    return back >= 0 && back < 81 ? back : -1;
+};
+
+// 安南将棋で、sq に side の種類 own の駒があるときの動きの種類。ignore の升は空きとみなす（そこから動いてくる駒）
+export function effectiveType(board, sq, side = sideOf(board[sq]), own = typeOf(board[sq]), ignore = -1) {
+    const back = behindOf(side, sq);
+    const p = back >= 0 && back !== ignore ? board[back] : 0;
+    return p && sideOf(p) === side ? typeOf(p) : own;
+}
+
 // ---- 駒落ち ----
 
 // 上手（駒を落とす側）から外す駒の升。上手が後手（上）のときの升で書く（先手が上手なら 180 度回した升）
@@ -178,6 +192,7 @@ export class Position {
         this.caps = [];     // 取った駒（unmake で戻す）
         this.checkWins = false;   // 「王手で勝ち」の遊び方（王手が勝ちなので、打ち歩詰めの禁じ手はない）
         this.noHand = false;      // 「持ち駒なし」の遊び方（取った駒は使えない）
+        this.annan = false;       // 安南将棋（真後ろの味方の動きになる）
         this.useSize(SIZE);
     }
 
@@ -195,6 +210,13 @@ export class Position {
 
     static initial() {
         return Position.fromSfen('lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b -');
+    }
+
+    // 安南将棋の最初の局面。2筋と8筋の歩が1つ前に出る（通常の配置だと、初手から飛車の動きの歩が走れるため）
+    static annan() {
+        const pos = Position.fromSfen('lnsgkgsnl/1r5b1/p1ppppp1p/1p5p1/9/1P5P1/P1PPPPP1P/1B5R1/LNSGKGSNL b -');
+        pos.annan = true;
+        return pos;
     }
 
     // 初期配置がランダムな局面（randomSfen）
@@ -321,6 +343,7 @@ export class Position {
         pos.h2 = this.h2;
         pos.checkWins = this.checkWins;
         pos.noHand = this.noHand;
+        pos.annan = this.annan;
         pos.useSize(this.size);
         return pos;
     }
@@ -397,6 +420,7 @@ export class Position {
     // 升 sq に、by の駒が利いているか
     attacked(sq, by) {
         if (sq < 0) return false;
+        if (this.annan) return this.attackedAnnan(sq, by);
         const b = this.board;
         const opp = by ^ 1;
         const base = by * 16;
@@ -439,6 +463,35 @@ export class Position {
         return false;
     }
 
+    // from の駒（動きの種類 type）が to に利いているか
+    reaches(from, type, to) {
+        const side = sideOf(this.board[from]);
+        if (this.steps[side][type][from].includes(to)) return true;
+        for (const ray of this.rays[side][type][from]) {
+            for (const x of ray) {
+                if (x === to) return true;
+                if (this.board[x]) break;
+            }
+        }
+        return false;
+    }
+
+    attackedAnnan(sq, by) {
+        const b = this.board;
+        for (let from = 0; from < 81; from++) {
+            const p = b[from];
+            if (p && sideOf(p) === by && this.reaches(from, effectiveType(b, from), sq)) return true;
+        }
+        return false;
+    }
+
+    // 行き所のない駒か。安南将棋では、その升での動き（後ろの味方の動き）でも動けないときだけ
+    // from：動かす駒の元の升（打つ手は -1）
+    stuck(side, type, from, to) {
+        if (!deadEnd(side, type, to, this.size)) return false;
+        return !this.annan || deadEnd(side, effectiveType(this.board, to, side, type, from), to, this.size);
+    }
+
     inCheck(side = this.side) {
         return this.attacked(this.kings[side], side ^ 1);
     }
@@ -452,17 +505,18 @@ export class Position {
         for (let sq = 0; sq < 81; sq++) {
             const p = b[sq];
             if (!p || sideOf(p) !== us) continue;
-            const type = typeOf(p);
+            const own = typeOf(p);
+            const type = this.annan ? effectiveType(b, sq) : own;   // 動き方の種類（成りは自分の駒で決まる）
             for (const to of this.steps[us][type][sq]) {
                 const target = b[to];
                 if (target && sideOf(target) === us) continue;
-                this.pushMove(list, sq, to, type, captures && !target);
+                this.pushMove(list, sq, to, own, captures && !target);
             }
             for (const ray of this.rays[us][type][sq]) {
                 for (const to of ray) {
                     const target = b[to];
                     if (target && sideOf(target) === us) break;
-                    this.pushMove(list, sq, to, type, captures && !target);
+                    this.pushMove(list, sq, to, own, captures && !target);
                     if (target) break;
                 }
             }
@@ -476,7 +530,7 @@ export class Position {
         for (let type = 1; type < 8; type++) {
             if (!hand[type]) continue;
             for (let to = 0; to < 81; to++) {
-                if (b[to] || (this.size === FIVE && !FIVE_INSIDE[to]) || deadEnd(us, type, to, this.size)) continue;
+                if (b[to] || (this.size === FIVE && !FIVE_INSIDE[to]) || this.stuck(us, type, -1, to)) continue;
                 if (type === FU && pawnFiles & (1 << colOf(to))) continue;   // 二歩
                 list.push((DROP_BASE + type) | (to << 7));
             }
@@ -490,10 +544,11 @@ export class Position {
         const m = from | (to << 7);
         if (canPromoteType(type) && (inZone(us, from, this.size) || inZone(us, to, this.size))) {
             list.push(m | PROMOTE_FLAG);
-            if (!quietOnly && !deadEnd(us, type, to, this.size)) list.push(m);
+            if (!quietOnly && !this.stuck(us, type, from, to)) list.push(m);
             return;
         }
-        if (!quietOnly) list.push(m);
+        // 安南将棋では、歩・香・桂でなくても後ろの動きで奥まで行けるので、成れない駒は関係ない
+        if (!quietOnly && !(this.annan && this.stuck(us, type, from, to))) list.push(m);
     }
 
     // 指した後の局面（make 済み）で、指した側の玉が取られないか・打ち歩詰めでないか
@@ -504,7 +559,9 @@ export class Position {
         if (!this.checkWins && (m & 127) === DROP_BASE + FU) {
             const to = (m >> 7) & 127;
             const ahead = us === SENTE ? to - SIZE : to + SIZE;
-            if (this.kings[this.side] === ahead && !this.hasLegalMove()) return false;   // 打ち歩詰め
+            // 安南将棋は、打った歩のその場の動きが王手になっているとき
+            const checks = this.annan ? this.reaches(to, effectiveType(this.board, to), this.kings[this.side]) : this.kings[this.side] === ahead;
+            if (checks && !this.hasLegalMove()) return false;   // 打ち歩詰め
         }
         return true;
     }
