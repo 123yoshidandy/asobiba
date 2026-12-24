@@ -51,7 +51,7 @@ function wrapped(x, y, radius, draw) {
     }
 }
 
-export function drawField(ctx, state, { effects = [], stick = null, blink = true } = {}) {
+export function drawField(ctx, state, { effects = [], stick = null, blink = true, hint = false } = {}) {
     ctx.fillStyle = '#080c22';
     ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = 'rgba(255, 255, 255, .35)';
@@ -75,6 +75,13 @@ export function drawField(ctx, state, { effects = [], stick = null, blink = true
         ctx.beginPath();
         ctx.arc(e.x, e.y, 4 + e.age * e.size, 0, Math.PI * 2);
         ctx.stroke();
+    }
+    if (hint) {
+        ctx.fillStyle = '#f6f8fb';
+        ctx.font = 'bold 14px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('指をずらすと船が向く。大きくずらすと進む', W / 2, H - 40);
+        ctx.fillText('下の「撃つ」は押している間', W / 2, H - 18);
     }
     if (stick) {
         ctx.strokeStyle = 'rgba(255, 255, 255, .5)';

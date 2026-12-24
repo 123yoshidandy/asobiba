@@ -126,7 +126,9 @@ export default class UI extends Shell {
             const s = this.scale;
             stick = { x: (this.stick.cx - rect.left) / s, y: (this.stick.cy - rect.top) / s, dx: this.stick.dx / s, dy: this.stick.dy / s };
         }
-        drawField(ctx, this.state, { effects: this.effects, stick, blink: !this.reduceMotion.matches });
+        // 始めのうちは、操作の案内を出す
+        const hint = this.state.frame < rules.FPS * 6;
+        drawField(ctx, this.state, { effects: this.effects, stick, blink: !this.reduceMotion.matches, hint });
     }
 
     updateHud() {
@@ -140,7 +142,7 @@ export default class UI extends Shell {
         return {
             title: state.cleared ? '全部の波を突破！' : '船がこわれました',
             main: `${state.score} 点`,
-            rows: [['届いた波', `${state.wave} / ${rules.WAVES}`], ['残りの命', `${state.lives}`]]
+            rows: [['届いた波', `${state.wave} / ${rules.WAVES}`], ['残りの命', state.cleared ? `${state.lives}（+${state.lives * rules.LIFE_BONUS}点）` : `${state.lives}`]]
         };
     }
 
