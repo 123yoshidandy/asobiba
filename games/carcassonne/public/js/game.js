@@ -8,7 +8,7 @@
  */
 
 import { Board, majority, regionPoints, cellKey } from './board.js';
-import { bagTiles, rotatedTile, SHORT_BAG, START_TILE, MEEPLES_PER_PLAYER } from './tiles.js';
+import { bagTiles, rotatedTile, riverTiles, SHORT_BAG, START_TILE, RIVER_SPRING, RIVER_LAKE, MEEPLES_PER_PLAYER } from './tiles.js';
 import { createRandom, createSeed, shuffle } from './random.js';
 
 export const MIN_PLAYERS = 2;
@@ -28,11 +28,15 @@ export default class Game {
         }));
         const random = createRandom(seed);
         // 短いときは、混ぜた袋の一部だけを使う（どれが抜けたかは、だれにも分からない）
-        const bag = shuffle(bagTiles(), random);
+        // 川ありは泉から始め、開始タイルもふつうのタイルと一緒に混ぜる
+        const river = this.options.river === true;
+        const bag = shuffle(river ? [...bagTiles(), START_TILE] : bagTiles(), random);
         this.bag = this.options.short === true ? bag.slice(0, SHORT_BAG) : bag;
+        // 袋は末尾から引くので、川の 10 枚 → 湖 → ふつうのタイル の順に出る
+        if (river) this.bag = [...this.bag, RIVER_LAKE, ...shuffle(riverTiles(), random)];
         this.current = Math.floor(random() * players.length);
         this.board = new Board();
-        this.board.place(0, 0, START_TILE, 0);
+        this.board.place(0, 0, river ? RIVER_SPRING : START_TILE, 0);
         this.lastPlaced = { x: 0, y: 0 };
         this.phase = 'play';
         this.tile = null;

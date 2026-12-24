@@ -59,6 +59,17 @@
                             <button type="button" role="radio" data-level="strong">つよい</button>
                         </div>
                     </div>
+                    <details class="more-settings">
+                        <summary>くわしい設定<span class="more-note"></span></summary>
+                        <div class="more-body">
+                            <div class="row"><span class="row-label">川</span>
+                                <div id="river-choice" class="segmented" role="radiogroup" aria-label="川" data-default="なし">
+                                    <button type="button" role="radio" data-river="off">なし</button>
+                                    <button type="button" role="radio" data-river="on">川あり</button>
+                                </div>
+                            </div>
+                        </div>
+                    </details>
                     <div class="buttons">
                         <button id="start" class="primary">ゲーム開始</button>
                         <button id="resume" class="primary" hidden>続きから</button>
@@ -152,6 +163,7 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/more-settings.js"></script>
     <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

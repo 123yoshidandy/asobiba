@@ -4,7 +4,7 @@
  * 画面はビューだけを見て描く。オンライン対戦でも同じ形のものを送る
  */
 
-import { TILE_DEFS, TILE_TYPES } from './tiles.js';
+import { TILE_TYPES, ALL_TILE_TYPES, tileCount } from './tiles.js';
 
 // since：この番号より後のイベントだけを入れる（null なら残っている全部）
 export function createGameView(game, seat, { since = null } = {}) {
@@ -17,6 +17,7 @@ export function createGameView(game, seat, { since = null } = {}) {
         tile: game.tile,
         bagCount: game.bag.length,
         short: game.options.short === true,
+        river: game.options.river === true,
         remaining: remainingCounts(game),
         players: game.players.map(p => ({
             id: p.id, name: p.name, isCPU: p.isCPU, score: p.score, meeples: p.meeples, breakdown: { ...p.breakdown }
@@ -33,7 +34,8 @@ export function createGameView(game, seat, { since = null } = {}) {
 
 // 袋に残っているタイルの、種類ごとの枚数（引いたばかりのタイルは含めない）
 export function remainingCounts(game) {
-    const counts = Object.fromEntries(TILE_TYPES.map(t => [t, TILE_DEFS[t].count]));
+    const types = game.options.river === true ? ALL_TILE_TYPES : TILE_TYPES;
+    const counts = Object.fromEntries(types.map(t => [t, tileCount(t)]));
     for (const cell of game.board.cells.values()) counts[cell.type]--;
     game.discarded.forEach(t => { counts[t]--; });
     if (game.tile) counts[game.tile]--;

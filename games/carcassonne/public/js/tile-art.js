@@ -4,7 +4,7 @@
  * DOM に依存しない（文字列を返すだけ）
  */
 
-import { TILE_TYPES, rotatePoint } from './tiles.js';
+import { ALL_TILE_TYPES, rotatePoint } from './tiles.js';
 
 export const PLAYER_COLORS = ['#d8402f', '#2f6fd8', '#f0c02a', '#2e2e2e', '#9a52d6'];
 export const PLAYER_COLOR_NAMES = ['赤', '青', '黄', '黒', '紫'];
@@ -47,6 +47,12 @@ const monasteryAt = (x, y) => `<g transform="translate(${x} ${y})">
     <path d="M-4 14V5A4 4 0 0 1 4 5V14Z" fill="${INK}"/>
     <circle cx="-9" cy="2" r="1.8" fill="${INK}"/><circle cx="9" cy="2" r="1.8" fill="${INK}"/></g>`;
 
+const riverPath = d => `<path d="${d}" class="river-bank"/><path d="${d}" class="river-water"/>`;
+const pond = (x, y, rx, ry) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#5aa7d6" stroke="#3b6f8f" stroke-width="2"/>`;
+const STREAM_EW = 'M0 50H100';
+const STREAM_SW = 'M50 100Q50 50 0 50';
+const bridge = '<path d="M50 34V66" stroke="#8c6b45" stroke-width="17"/>';
+
 // 種類ごとの絵
 //   ground：地形（道 → 都市の順）。タイルの向きに合わせて回す
 //   marks：家・紋章・修道院・交差点の家。位置だけを回し、絵は常に正立で描く（回った家が矢印に見えないように）
@@ -76,7 +82,17 @@ const ART = {
     U: { ground: () => roadPath(ROADS.straightNS), marks: [] },
     V: { ground: () => roadPath(ROADS.curveSW), marks: [] },
     W: { ground: () => roadPath(ROADS.E) + roadPath(ROADS.S) + roadPath(ROADS.W), marks: [['village', 50, 50]] },
-    X: { ground: () => roadPath(ROADS.N) + roadPath(ROADS.E) + roadPath(ROADS.S) + roadPath(ROADS.W), marks: [['village', 50, 50]] }
+    X: { ground: () => roadPath(ROADS.N) + roadPath(ROADS.E) + roadPath(ROADS.S) + roadPath(ROADS.W), marks: [['village', 50, 50]] },
+    RS: { ground: () => riverPath('M50 100V50') + pond(50, 46, 15, 13), marks: [] },
+    RL: { ground: () => riverPath('M50 0V40') + pond(50, 56, 31, 25), marks: [] },
+    R1: { ground: () => riverPath(STREAM_SW) + corner(1), marks: [H(84, 16), H(84, 62)] },
+    R2: { ground: () => riverPath(STREAM_EW) + cap(0, 40) + cap(2, 40), marks: [] },
+    R3: { ground: () => riverPath(STREAM_EW) + roadPath('M50 100V50') + bridge + roadPath('M50 100V66') + cap(0, 40), marks: [] },
+    R4: { ground: () => riverPath(STREAM_SW), marks: [] },
+    R5: { ground: () => riverPath(STREAM_EW), marks: [] },
+    R6: { ground: () => riverPath(STREAM_EW) + roadPath('M50 100V70'), marks: [['monastery', 50, 28]] },
+    R7: { ground: () => riverPath(STREAM_SW) + roadPath('M50 0Q50 50 100 50'), marks: [] },
+    R8: { ground: () => riverPath(STREAM_EW) + bridge + roadPath(ROADS.straightNS), marks: [] }
 };
 
 const MARKS = {
@@ -98,7 +114,7 @@ export const MEEPLE_PATH = 'M12 1.6a3.6 3.6 0 0 1 3.6 3.6c0 1.2-.6 2.2-1.4 2.9 1
 
 // ページに一度だけ入れる定義（模様・タイル・コマ）
 export function spriteMarkup() {
-    const tiles = TILE_TYPES.flatMap(t => [0, 1, 2, 3].map(r => `<symbol id="tile-${t}-${r}" viewBox="0 0 100 100">${tileInner(t, r)}</symbol>`)).join('');
+    const tiles = ALL_TILE_TYPES.flatMap(t => [0, 1, 2, 3].map(r => `<symbol id="tile-${t}-${r}" viewBox="0 0 100 100">${tileInner(t, r)}</symbol>`)).join('');
     return `<defs>
         <pattern id="grass" width="25" height="25" patternUnits="userSpaceOnUse">
             <rect width="25" height="25" fill="#8dbb57"/>
@@ -111,6 +127,8 @@ export function spriteMarkup() {
         <style>
             .wall-base { fill: none; stroke: ${INK}; stroke-width: 5.5; stroke-linecap: round; }
             .wall-top { fill: none; stroke: #a98458; stroke-width: 2.4; stroke-dasharray: 3 2.4; }
+            .river-bank { fill: none; stroke: #3b6f8f; stroke-width: 19; }
+            .river-water { fill: none; stroke: #5aa7d6; stroke-width: 14; }
             .road-base { fill: none; stroke: #8c7656; stroke-width: 11; }
             .road-top { fill: none; stroke: #f1e7cb; stroke-width: 7.5; }
             .tile-edge { fill: none; stroke: rgba(40, 30, 15, .35); stroke-width: 1.2; }

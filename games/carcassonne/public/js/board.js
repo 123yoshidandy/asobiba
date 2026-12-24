@@ -3,7 +3,7 @@
  * DOM に依存しない。ゲーム・CPU・テスト・画面が同じものを使う
  */
 
-import { rotatedTile, oppositeSide, oppositeHalf, SIDE_DELTA, UNIQUE_ROTATIONS } from './tiles.js';
+import { rotatedTile, oppositeSide, oppositeHalf, SIDE_DELTA, UNIQUE_ROTATIONS, RIVER_SPRING } from './tiles.js';
 
 export const cellKey = (x, y) => `${x},${y}`;
 
@@ -57,7 +57,39 @@ export class Board {
             touching++;
             if (n.shape.edges[oppositeSide(side)] !== shape.edges[side]) return false;
         }
-        return touching > 0;
+        return touching > 0 && (shape.river.length === 0 || this.continuesRiver(shape, x, y));
+    }
+
+    // 泉から川をたどった先：次のタイルを置くマス、入る辺、最後に曲がった向き（右 1・左 3・まだなら 0）。川がなければ null
+    riverEnd() {
+        const spring = this.get(0, 0);
+        if (spring?.type !== RIVER_SPRING) return null;
+        let cell = spring;
+        let out = spring.shape.river[0];
+        let turn = 0;
+        for (;;) {
+            const [dx, dy] = SIDE_DELTA[out];
+            const x = cell.x + dx;
+            const y = cell.y + dy;
+            const next = this.get(x, y);
+            if (!next) return { x, y, from: oppositeSide(out), turn };
+            const exit = next.shape.river.find(s => s !== oppositeSide(out));
+            if (exit === undefined) return null; // 湖で終わり
+            const bend = (exit - out + 4) % 4;
+            if (bend !== 0) turn = bend;
+            cell = next;
+            out = exit;
+        }
+    }
+
+    // 川のタイルは川の先にだけ置ける。前に曲がったのと同じ向きには曲がれない（川が戻って、続きが置けなくならないように）
+    continuesRiver(shape, x, y) {
+        const end = this.riverEnd();
+        if (!end || end.x !== x || end.y !== y || !shape.river.includes(end.from)) return false;
+        const exit = shape.river.find(s => s !== end.from);
+        if (exit === undefined) return true;
+        const bend = (exit - oppositeSide(end.from) + 4) % 4;
+        return bend === 0 || bend !== end.turn;
     }
 
     // そのタイルを置ける場所と向きの一覧（同じ形になる向きは 1 つにまとめる）

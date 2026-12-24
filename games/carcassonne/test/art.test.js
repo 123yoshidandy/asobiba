@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Board } from '../public/js/board.js';
-import { TILE_TYPES } from '../public/js/tiles.js';
+import { ALL_TILE_TYPES as TILE_TYPES } from '../public/js/tiles.js';
 import { TITLE_LAYOUT, tileInner, spriteMarkup } from '../public/js/tile-art.js';
 import { helpMarkup } from '../public/js/help.js';
 
