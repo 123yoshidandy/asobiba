@@ -15,4 +15,4 @@
 
 - `public/js/game.js`：ルール（DOM に触れない。60分の1秒の固定の刻み。乱数は seed 付き）
 - テスト：`npm test -w games/march-guard`
-- オンライン対戦はない
+- オンライン（2〜4人・CPU あり）：同じシードと難しさを全員に配り、結果を競う。時間は3分か4分。得点で並ぶ。操作は1刻みおきに記録する。記録はサーバーが game.js で再生して確かめる（`public/js/race-adapter.js`・solo-race-kit）。ひとりの記録・途中の保存には数えない

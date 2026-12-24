@@ -122,7 +122,9 @@ function walk(state, emit) {
 function hitShield(state, x, y) {
     const hit = state.shields.find(([bx, by]) => x >= bx - 1 && x <= bx + BLOCK + 1 && y >= by && y <= by + BLOCK);
     if (!hit) return false;
-    state.shields = state.shields.filter(([bx, by]) => Math.hypot(bx + BLOCK / 2 - x, by + BLOCK / 2 - y) > BLOCK * 1.1 && !(bx === hit[0] && by === hit[1]));
+    // 距離は2乗で比べる（Math.hypot は、端末とサーバーで末尾の桁がずれうる）
+    const far = ([bx, by]) => (bx + BLOCK / 2 - x) ** 2 + (by + BLOCK / 2 - y) ** 2 > (BLOCK * 1.1) ** 2;
+    state.shields = state.shields.filter(block => far(block) && !(block[0] === hit[0] && block[1] === hit[1]));
     return true;
 }
 
