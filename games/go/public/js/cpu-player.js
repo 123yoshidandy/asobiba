@@ -9,11 +9,12 @@
  * - やさしい：ほとんど合法手からの無作為（読まない。自分の目は埋めない。打てる所がなければパス）。1割強だけ、プレイアウト 300回の読みで指す
  * - 旧い保存の強さ（expert・hard）は normalizeLevel で つよい に読み替える
  * - 死に石を決める段階では、人の指定にそのまま同意する（確定する）
+ * - 石取り：勝ちになる取りはすぐ打つ。読みは、先に決めた数を取ったほうを勝ちとする。投了はしない
  * 持ち時間があるときは、残りの時間から1手に使う時間を決め（clock.js の cpuBudget）、読みをその時間で打ち切る（時間切れにならない）
  */
 
 import { search, boardSeed } from './engine.js';
-import { scoreJapanese, legalMoves, neighbors } from './rules.js';
+import { scoreJapanese, legalMoves, neighbors, tryMove } from './rules.js';
 import { createRandom } from './random.js';
 import { estimateDead } from './game.js';
 import { createGameView } from './game-view.js';
@@ -69,7 +70,8 @@ export function think(view, level = 'normal') {
     const late = view.moveNumber >= size * size * 0.45;
     return search({
         board: view.board, size, toPlay: view.toPlay, ko: view.ko, komi: view.options.komi, placed: view.placed,
-        lastMove: view.lastMove ? view.lastMove.sq : -1, passes: view.passes, ply: view.moveNumber
+        lastMove: view.lastMove ? view.lastMove.sq : -1, passes: view.passes, ply: view.moveNumber,
+        goal: view.options.capture ?? 0, captured: [0, view.prisoners[1], view.prisoners[2]]
     }, { playouts, seed: boardSeed(view.board, view.moveNumber * 7 + view.toPlay), maxMs: thinkMs(view), allowPass: late || view.passes > 0 });
 }
 
@@ -83,6 +85,13 @@ function randomMove(view) {
     return moves[Math.floor(random() * moves.length)];
 }
 
+// 石取りで、打てばその場で勝ちになる点。なければ null
+function winningCapture(view) {
+    const { board, size, toPlay: color, ko, prisoners, options } = view;
+    const sq = legalMoves(board, size, color, ko).find(p => prisoners[color] + tryMove(board, size, p, color, ko).captured.length >= options.capture);
+    return sq ?? null;
+}
+
 export function decide(view, level = 'normal') {
     level = normalizeLevel(level);
     if (view.over) return null;
@@ -91,7 +100,12 @@ export function decide(view, level = 'normal') {
     const color = view.toPlay;
     // 長すぎる対局は、パスで終わらせる（三コウなどで終わらない形の安全弁）
     if (view.moveNumber >= size * size * 2.5) return { type: 'pass' };
-    if (view.passes > 0 && passScore(view, color) > 0) return { type: 'pass' };
+    const capture = view.options.capture ?? 0;
+    if (capture) {
+        if (view.passes > 0 && view.prisoners[color] > view.prisoners[3 - color]) return { type: 'pass' };
+        const sq = winningCapture(view);
+        if (sq !== null) return { type: 'move', sq };
+    } else if (view.passes > 0 && passScore(view, color) > 0) return { type: 'pass' };
     if (level === 'easy' && createRandom(boardSeed(view.board, view.moveNumber * 13 + color) >>> 0)() >= EASY_SENSIBLE) {
         // 相手がパスしたら、人が終わらせたいのだから、やさしいはパスで受ける（人がパスし続けても終わらない、を避ける）
         if (view.passes > 0) return { type: 'pass' };
@@ -99,10 +113,10 @@ export function decide(view, level = 'normal') {
         return sq === null ? { type: 'pass' } : { type: 'move', sq };
     }
     const result = think(view, level);
-    if (RESIGN_LEVELS.includes(level) && view.moveNumber > size * size * 0.4 && result.winrate < RESIGN_RATE) return { type: 'resign' };
+    if (!capture && RESIGN_LEVELS.includes(level) && view.moveNumber > size * size * 0.4 && result.winrate < RESIGN_RATE) return { type: 'resign' };
     if (result.move < 0) return { type: 'pass' };
     // 相手がパスしたあと、パスしても形勢が変わらないならパスする
-    if (view.passes > 0) {
+    if (!capture && view.passes > 0) {
         const pass = result.children.find(ch => ch.move < 0);
         const best = result.children[0];
         if (pass && pass.n > 0 && pass.q >= best.q - 0.03) return { type: 'pass' };

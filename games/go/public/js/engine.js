@@ -244,8 +244,9 @@ function playoutMove(b, c, last, random) {
 /**
  * プレイアウト：b を終局まで打ち進め、黒から見た日本式の差（コミ込み）を返す
  * firstPlay：AMAF 用。点ごとに、最初に打った色（0 はまだ）
+ * goal・caps：石取りのとき、勝ちになる数と、色ごとの取った数（書き換える）。返り値は勝ち負け（1・-1・0）
  */
-export function playout(b, toPlay, last, komi, random, firstPlay, owner) {
+export function playout(b, toPlay, last, komi, random, firstPlay, owner, goal = 0, caps = null) {
     const limit = b.size * b.size * 2;
     let passes = 0;
     let c = toPlay;
@@ -256,10 +257,12 @@ export function playout(b, toPlay, last, komi, random, firstPlay, owner) {
             passes = 0;
             if (firstPlay && firstPlay[p] === 0) firstPlay[p] = c;
         }
-        b.play(p, c);
+        const taken = b.play(p, c);
+        if (goal && (caps[c] += taken) >= goal) return c === 1 ? 1 : -1;
         last = p;
         c = 3 - c;
     }
+    if (goal) return Math.sign(caps[1] - caps[2]);
     return b.areaDiff(owner) - (b.placed[1] - b.placed[2]) - komi;
 }
 
@@ -352,7 +355,8 @@ function select(node) {
 
 /**
  * 探索して手を決める
- * state：{ board, size, toPlay（1・2）, ko, komi, placed: [0, 黒, 白], lastMove（sq か -1）, passes（続けてのパスの数）, ply }
+ * state：{ board, size, toPlay（1・2）, ko, komi, placed: [0, 黒, 白], lastMove（sq か -1）, passes（続けてのパスの数）, ply,
+ *   goal・captured: [0, 黒, 白]（石取りのときだけ） }
  * options：{ playouts, seed, maxMs, allowPass }
  * 返り値：{ move（sq か -1 パス）, winrate（toPlay から見た）, visits, playouts, children（[{ move, n, q }]）}
  */
@@ -368,6 +372,8 @@ export function search(state, { playouts = 1000, seed = 1, maxMs = 10000, allowP
     expand(rootNode, root, toPlay, allowPass, earlyPhase);
     const started = Date.now();
     const path = [];
+    const goal = state.goal ?? 0;
+    const caps = [0, 0, 0];
     let done = 0;
     for (; done < playouts; done++) {
         if ((done & 63) === 0 && Date.now() - started > maxMs) break;
@@ -377,12 +383,16 @@ export function search(state, { playouts = 1000, seed = 1, maxMs = 10000, allowP
         let c = toPlay;
         let last = lastRoot;
         let passes = state.passes ?? 0;
+        let winner = 0;              // 石取りで、木の中で決まった側
+        caps[1] = state.captured?.[1] ?? 0;
+        caps[2] = state.captured?.[2] ?? 0;
         path.length = 0;
         path.push(node);
         // 木を下る
         while (node.children && passes < 2) {
             node = select(node);
-            work.play(node.move, c);
+            const taken = work.play(node.move, c);
+            if (goal && (caps[c] += taken) >= goal) winner = c;
             if (node.move >= 0) {
                 passes = 0;
                 if (firstPlay[node.move] === 0) firstPlay[node.move] = c;
@@ -390,17 +400,19 @@ export function search(state, { playouts = 1000, seed = 1, maxMs = 10000, allowP
             last = node.move;
             c = 3 - c;
             path.push(node);
+            if (winner) break;
             if (node.n - PRIOR_N >= 1 && !node.children && passes < 2) {
                 expand(node, work, c, true, earlyPhase);
             }
         }
         // 2回続けてパスなら、そのまま数える
-        const diff = passes >= 2
-            ? work.areaDiff(null) - (work.placed[1] - work.placed[2]) - komi
-            : playout(work, c, last, komi, random, firstPlay, null);
+        const diff = winner ? (winner === 1 ? 1 : -1)
+            : passes >= 2
+                ? (goal ? Math.sign(caps[1] - caps[2]) : work.areaDiff(null) - (work.placed[1] - work.placed[2]) - komi)
+                : playout(work, c, last, komi, random, firstPlay, null, goal, caps);
         // 勝ち負けに、点差を少し混ぜる（大差のときに手が緩まないように）
         const scoreBonus = 0.1 / (1 + Math.exp(-diff / 5));
-        const blackResult = (diff > 0 ? 0.9 : diff < 0 ? 0 : 0.45) + scoreBonus;
+        const blackResult = goal ? (diff + 1) / 2 : (diff > 0 ? 0.9 : diff < 0 ? 0 : 0.45) + scoreBonus;
         for (const n of path) {
             const result = n.color === 1 ? blackResult : 1 - blackResult;
             n.n++;
