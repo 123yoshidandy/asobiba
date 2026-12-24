@@ -5,7 +5,7 @@
  *   そのあとは、動かせる駒を押すと選び、動き先の候補（点・赤い輪＝取れる）を押すと動かす。ヒントは金の輪と★
  */
 
-import { GOAT_SIDE, TIGER, sideOfSeat, cellOf, CAPTURE_WIN, REPEAT_LIMIT, MAX_PLY, CELLS, POINTS } from './rules.js';
+import { GOAT_SIDE, TIGER, sideOfSeat, cellOf, CAPTURE_WIN, REPEAT_LIMIT, MAX_PLY, CELLS, POINTS, positionKey, hashKey } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, sidePieceSvg, SIDE_NAME } from './art.js';
@@ -355,7 +355,7 @@ class UI {
             <h3 data-tab="終わり">勝ち負け</h3>
             <p>トラが<b>ヤギを${CAPTURE_WIN}頭取れば、トラの勝ち</b>。トラの番に、<b>4頭とも動けなければ、ヤギの勝ち</b>です（歩ける点も、飛び越せるヤギもない）。20頭を置き終えたあとにヤギが動かせなくなったときは、トラの勝ちです。</p>
             ${pic('trap')}
-            <p><b>同じ局面（盤・手番・手元のヤギの数）が3回</b>になったときと、${MAX_PLY}手に達したときは、引き分けです。</p>
+            <p><b>同じ局面（盤・手番・手元のヤギの数）が3回</b>になったときと、${MAX_PLY}手に達したときは、引き分けです。同じ局面が2回目になると、盤の上の案内に出ます。</p>
             <h3 data-tab="操作">操作</h3>
             <p>ヤギを置く番は、空いている点（黒い点）を押すと置けます。動かす番は、動かせる駒を押すと選ばれ、動かせる点に黒い点（取れる点は赤い輪）が出ます。その点を押すと動かします。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。CPU 戦では、ヤギとトラのどちらを持つかを選べます。</p>
             <h3 data-tab="操作">CPU の強さ</h3>
@@ -421,6 +421,9 @@ class UI {
             if (mine && this.placing(view)) text += '（空いている点にヤギを置きます）';
             else if (mine && this.selected >= 0) text += '（動かす先を選びます）';
             else if (mine) text += '（動かす駒を選びます）';
+            // 同じ局面があと1回で引き分けになることは、下の行に出す
+            const seen = view.repeats?.[hashKey(positionKey(view.board, this.turnSide(view), view.inHand))] ?? 0;
+            if (seen >= REPEAT_LIMIT - 1) text += `\n同じ局面が${seen}回目（もう1回で引き分け）`;
         }
         $('#status').textContent = text;
     }
