@@ -10,7 +10,7 @@
  * - やさしい：通る手からでたらめに選ぶ。1割ほどだけ、ふつうの手を選ぶ。キューブもでたらめ
  */
 
-import { legalPlays, diceList, pipCount, hasContact, mirror, BAR, OFF } from './rules.js';
+import { legalPlays, diceList, pipCount, hasContact, mirror, BAR, OFF, RESERVE } from './rules.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
@@ -52,7 +52,7 @@ const homePoints = (side) => {
 
 // 相手のいちばん後ろの駒の位置（自分の向きで。相手のバーは 0）。これより先のポイントだけが、相手の邪魔になる
 function oppRear(oppSide) {
-    if (oppSide[BAR] > 0) return 0;
+    if (oppSide[BAR] > 0 || oppSide[RESERVE] > 0) return 0;
     for (let j = 24; j >= 1; j--) if (oppSide[j] > 0) return 25 - j;
     return 25;
 }
@@ -89,6 +89,8 @@ function shape(side, oppSide) {
     if (best >= 3) score += (best - 2) ** 2 * 2.5;
     // バーの駒：相手のインナーボードが固いほど痛い
     score -= side[BAR] * (5 + homePoints(oppSide) * 2);
+    // エイシー・ドゥーシー：まだ入れていない駒は、相手のインナーボードが固いほど入りにくい
+    if (side[RESERVE] > 0) score -= side[RESERVE] * (0.5 + homePoints(oppSide) * 0.6);
     return score;
 }
 
@@ -100,7 +102,10 @@ export function blotRisk(me, opp) {
     // 相手の駒の位置を、自分の向きに直す（相手のバーは 0。相手は数の大きい方へ進む）
     const shooters = [];
     if (opp[BAR] > 0) shooters.push(0);
-    else for (let j = 1; j <= 24; j++) if (opp[j] > 0) shooters.push(25 - j);
+    else {
+        if (opp[RESERVE] > 0) shooters.push(0);
+        for (let j = 1; j <= 24; j++) if (opp[j] > 0) shooters.push(25 - j);
+    }
     const blocked = (k) => k >= 1 && k <= 24 && me[k] >= 2;
     const oppHome = homePoints(opp);
     // 打たれると、そこまで進めたピップ数を失い、相手のインナーボードが固いほど入りにくい
@@ -266,6 +271,7 @@ export function chooseCpuCommand(game, seat = game.actors()[0], profile = PROFIL
         if (rnd) return { type: 'roll' };
         return { type: shouldDouble(game, seat, profile, random) ? 'double' : 'roll' };
     }
+    if (s.phase === 'choose') return { type: 'choose', value: rnd ? 1 + Math.floor(random() * 6) : chooseDoubles(s.board, seat, profile) };
     if (s.phase !== 'move') return null;
     const plays = game.legal().plays;
     if (!plays.length) return null;
@@ -278,6 +284,26 @@ export function chooseCpuCommand(game, seat = game.actors()[0], profile = PROFIL
         return { type: 'play', steps: top[Math.floor(random() * top.length)].steps };
     }
     return { type: 'play', steps: noisy[0].steps };
+}
+
+const EXTRA_ROLL = 12; // 目を全部使えて、もう一度振れることの値打ち
+
+// エイシー・ドゥーシー：1と2のあとに選ぶゾロ目。それぞれの一番よい手の値打ちで比べる
+export function chooseDoubles(board, seat, profile = PROFILES.normal) {
+    let best = 6;
+    let bestScore = -Infinity;
+    for (let v = 6; v >= 1; v--) {
+        const legal = legalPlays(board, seat, [v, v]);
+        let score = -Infinity;
+        for (const p of legal.plays) score = Math.max(score, evaluate(p.board, seat, { risk: profile.risk ?? 1 }));
+        if (!legal.plays.length) score = evaluate(board, seat, { risk: profile.risk ?? 1 });
+        if (legal.max === 4) score += EXTRA_ROLL;
+        if (score > bestScore) {
+            best = v;
+            bestScore = score;
+        }
+    }
+    return best;
 }
 
 // ヒント：人の番に、CPU（ふつう）が選ぶ操作（盤はすべて見えている）。手は打たない

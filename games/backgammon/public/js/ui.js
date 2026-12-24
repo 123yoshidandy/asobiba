@@ -8,7 +8,7 @@
 
 import { normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
-import { createBoard, legalPlays, nextSteps, playSteps, applyStep, diceList, startOf, mirror, NARDI, KIND_NAMES } from './rules.js';
+import { createBoard, legalPlays, nextSteps, playSteps, applyStep, diceList, startOf, aceyStart, mirror, NARDI, KIND_NAMES } from './rules.js';
 import { MATCH_LENGTHS } from './game.js';
 import { destinations, stuckReason, foldRivalTurn, describeTurn, originsOf } from './assist.js';
 import * as art from './art.js';
@@ -29,7 +29,7 @@ const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
 function loadSettings(key = SETTINGS_KEY) {
-    const fallback = { level: 'normal', matchLength: 3, cube: true, short: false, nardi: false };
+    const fallback = { level: 'normal', matchLength: 3, cube: true, short: false, nardi: false, acey: false };
     try {
         const s = loadJson(key, null);
         return {
@@ -37,7 +37,8 @@ function loadSettings(key = SETTINGS_KEY) {
             matchLength: MATCH_LENGTHS.includes(s?.matchLength) ? s.matchLength : fallback.matchLength,
             cube: s?.cube !== false,
             short: s?.short === true,
-            nardi: s?.nardi === true
+            nardi: s?.nardi === true,
+            acey: s?.acey === true && s?.nardi !== true
         };
     } catch {
         return fallback;
@@ -80,7 +81,8 @@ export default class UI {
                 { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] },
                 { key: 'matchLength', label: 'マッチ（何点先取か）', options: [{ value: 1, label: '1点' }, { value: 3, label: '3点' }, { value: 5, label: '5点' }, { value: 7, label: '7点' }] },
                 { key: 'nardi', label: 'ルール', options: [{ value: false, label: 'バックギャモン' }, { value: true, label: 'ナルディ' }] },
-                { key: 'cube', label: 'キューブ（ナルディはなし）', options: [{ value: true, label: 'あり' }, { value: false, label: 'なし' }] },
+                { key: 'acey', label: 'エイシー・ドゥーシー', options: [{ value: false, label: 'なし' }, { value: true, label: 'あり' }] },
+                { key: 'cube', label: 'キューブ（ナルディ等はなし）', options: [{ value: true, label: 'あり' }, { value: false, label: 'なし' }] },
                 { key: 'short', label: '駒の数', options: [{ value: false, label: '15個' }, { value: true, label: '8個（短い対局）' }] }
             ],
             onStart: (controller) => this.begin(controller),
@@ -107,7 +109,7 @@ export default class UI {
         art.drawBoard(svg);
         this.layers = {};
         for (const name of ['dests', 'cube', 'dice', 'checkers', 'marks', 'float', 'hits']) this.layers[name] = art.el('g', { class: name }, svg);
-        for (let k = 0; k <= 25; k++) {
+        for (let k = 0; k <= 26; k++) {
             art.el('rect', { class: 'hit', 'data-point': k, ...art.hitRect(k) }, this.layers.hits);
         }
     }
@@ -133,7 +135,10 @@ export default class UI {
         seg('match', b => { this.settings.matchLength = Number(b.dataset.match); });
         seg('cube', b => { this.settings.cube = b.dataset.cube === 'on'; });
         seg('checkers', b => { this.settings.short = b.dataset.short === 'on'; });
-        seg('rule', b => { this.settings.nardi = b.dataset.nardi === 'on'; });
+        seg('rule', b => {
+            this.settings.nardi = b.dataset.rule === 'nardi';
+            this.settings.acey = b.dataset.rule === 'acey';
+        });
         guardStart($('start'), peekSavedGame, () => this.startNew());
         $('online-button').addEventListener('click', () => this.online.open());
         $('resume').addEventListener('click', () => {
@@ -214,12 +219,13 @@ export default class UI {
         document.querySelectorAll('#checkers button').forEach(b => b.setAttribute('aria-checked', String((b.dataset.short === 'on') === s.short)));
         // 1点勝負ではキューブに意味がないので、選べなくする
         document.querySelectorAll('#cube button').forEach(b => {
-            b.disabled = s.matchLength === 1 || s.nardi;
+            b.disabled = s.matchLength === 1 || s.nardi || s.acey;
             b.setAttribute('aria-checked', String(!b.disabled && (b.dataset.cube === 'on') === s.cube));
         });
-        document.querySelectorAll('#rule button').forEach(b => b.setAttribute('aria-checked', String((b.dataset.nardi === 'on') === s.nardi)));
-        $('nardi-note').hidden = !s.nardi;
-        const picked = [s.nardi ? 'ナルディ' : '', s.short ? '8個' : ''].filter(Boolean).join('・');
+        const rule = s.nardi ? 'nardi' : s.acey ? 'acey' : 'standard';
+        document.querySelectorAll('#rule button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.rule === rule)));
+        $('nardi-note').hidden = !(s.nardi || s.acey);
+        const picked = [s.nardi ? 'ナルディ' : s.acey ? 'エイシー' : '', s.short ? '8個' : ''].filter(Boolean).join('・');
         $('more-note').textContent = picked ? `：${picked}` : '';
     }
 
@@ -227,7 +233,7 @@ export default class UI {
         saveStartSettings(START_KEY, this.settings);
         clearSavedGame();
         const s = this.settings;
-        this.start({ players: [{ name: currentUser() || 'あなた' }, { name: 'CPU', isCPU: true }], options: { matchLength: s.matchLength, cube: s.cube, short: s.short, nardi: s.nardi }, level: s.level });
+        this.start({ players: [{ name: currentUser() || 'あなた' }, { name: 'CPU', isCPU: true }], options: { matchLength: s.matchLength, cube: s.cube, short: s.short, nardi: s.nardi, acey: s.acey }, level: s.level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -318,7 +324,7 @@ export default class UI {
         if (e.type !== 'play' || e.seat === me) this.rivalTurn = foldRivalTurn(this.rivalTurn, e, me);
         switch (e.type) {
         case 'newGame':
-            shown.board = createBoard(startOf(this.view.options.short, this.view.options.nardi));
+            shown.board = createBoard(this.view.options.acey ? aceyStart(this.view.options.short) : startOf(this.view.options.short, this.view.options.nardi));
             shown.dice = null;
             this.draw();
             if (e.crawford) this.toast('このゲームはダブルできません（クロフォード）', 2400);
@@ -356,6 +362,19 @@ export default class UI {
                 this.rivalTurn = foldRivalTurn(this.rivalTurn, e, me);
                 this.renderPanels();
                 await wait(150);
+            }
+            break;
+        case 'bonus':
+            this.toast(`${this.nameOf(e.seat)}：1と2！ 好きなゾロ目を選びます`, 1800);
+            await wait(e.seat === me ? 200 : 900);
+            break;
+        case 'choose':
+            shown.dice = e.dice;
+            shown.diceSeat = e.seat;
+            this.draw();
+            if (e.seat !== me) {
+                this.toast(`${this.nameOf(e.seat)}は ${e.dice[0]} のゾロ目を選びました`, 1600);
+                await wait(700);
             }
             break;
         case 'double':
@@ -488,6 +507,8 @@ export default class UI {
         const s = this.shown;
         const bottom = this.seat;
         art.setNardi(this.view.options.nardi);
+        // まだ入れていない駒の押す範囲は、エイシー・ドゥーシーだけ
+        L.hits.querySelector('[data-point="26"]').style.display = this.view.options.acey ? '' : 'none';
         art.drawCheckers(L.checkers, s.board, bottom);
         L.dice.replaceChildren();
         if (s.dice) {
@@ -567,7 +588,7 @@ export default class UI {
         $('rival').classList.toggle('active', turn === rival.id);
         $('me').classList.toggle('active', turn === me.id);
         const o = v.options;
-        $('match-info').textContent = (o.matchLength === 1 ? '1点勝負' : `${o.matchLength}点先取`) + (o.nardi ? '・ナルディ' : '') + (o.short ? '・短い' : '') + (v.crawford ? '・クロフォード' : '');
+        $('match-info').textContent = (o.matchLength === 1 ? '1点勝負' : `${o.matchLength}点先取`) + (o.nardi ? '・ナルディ' : '') + (o.acey ? '・エイシー' : '') + (o.short ? '・短い' : '') + (v.crawford ? '・クロフォード' : '');
     }
 
     renderTurnInfo() {
@@ -579,6 +600,7 @@ export default class UI {
         else if (v.phase === 'double') text = v.current === me ? `ダブルの提案（${v.cube.value * 2}点に）` : `${this.nameOf(v.current)}が考え中`;
         else if (v.current !== me) text = `${this.nameOf(v.current)}の番`;
         else if (v.phase === 'roll') text = 'ダブルかロール';
+        else if (v.phase === 'choose') text = '好きなゾロ目を選ぶ';
         else if (this.turn && this.turn.steps.length === this.turn.legal.max) text = '決定で番を終える';
         else text = this.selected !== null ? '行き先を選ぶ' : '動かす駒を選ぶ';
         $('turn-info').textContent = text;
@@ -596,6 +618,7 @@ export default class UI {
             else if (v.phase === 'between') html = button('next', '次のゲーム', 'primary');
             else if (v.phase === 'double' && v.current === me) html = button('drop', `降りる（−${v.cube.value}）`, 'danger') + button('take', `受ける（${v.cube.value * 2}点）`, 'primary');
             else if (v.phase === 'roll' && v.current === me) html = button('double', `ダブル（${v.cube.value * 2}）`, 'secondary', !v.canDouble) + button('roll', 'ロール', 'primary');
+            else if (v.phase === 'choose' && v.current === me) html = [1, 2, 3, 4, 5, 6].map(n => button(`choose-${n}`, `${n}${n}`, 'secondary choose')).join('');
             else if (this.turn) {
                 const t = this.turn;
                 html = button('undo', '取り消し', 'secondary', !t.steps.length) + button('confirm', '決定', 'primary', t.steps.length !== t.legal.max);
@@ -667,6 +690,8 @@ export default class UI {
             if (!c.send({ type: 'play', steps })) this.sync();
         } else if (action === 'again') {
             this.playAgain();
+        } else if (action.startsWith('choose-')) {
+            c.send({ type: 'choose', value: Number(action.slice(7)) });
         } else if (['roll', 'double', 'take', 'drop', 'next'].includes(action)) {
             c.send({ type: action });
         }
@@ -712,15 +737,16 @@ export default class UI {
         const command = this.controller?.hint();
         if (!v || !command) return this.toast('自分の番になったら、おすすめを出せます');
         this.hintKey = `${v.gameNo}:${v.eventSeq}`;
-        this.hintAction = command.type === 'play' ? 'confirm' : command.type;
+        this.hintAction = command.type === 'play' ? 'confirm' : command.type === 'choose' ? `choose-${command.value}` : command.type;
         this.renderActions();
+        if (command.type === 'choose') return this.toast(`おすすめ：${command.value} のゾロ目`, 2600);
         if (command.type !== 'play') {
             const names = { roll: 'ロール', double: 'ダブルを提案する', take: '受ける', drop: '降りる' };
             return this.toast(`おすすめ：${names[command.type] ?? command.type}`, 2600);
         }
         if (!command.steps.length) return this.toast('おすすめ：動かせないので決定', 2600);
-        const point = (p) => (p === 25 ? 'バー' : p <= 0 ? '上がり' : p);
-        const moves = command.steps.map(([from, die]) => `${point(from)}→${point(Math.max(0, from - die))}`).join('、');
+        const point = (p) => (p === 26 ? '外' : p === 25 ? 'バー' : p <= 0 ? '上がり' : p);
+        const moves = command.steps.map(([from, die]) => `${point(from)}→${point(Math.max(0, (from === 26 ? 25 : from) - die))}`).join('、');
         const undo = this.turn?.steps.length ? '（取り消してから）' : '';
         this.toast(`おすすめ${undo}：${moves}`, 4000);
     }
@@ -728,7 +754,7 @@ export default class UI {
     showLog() {
         const v = this.view;
         if (!v) return;
-        const point = (p) => (p === 25 ? 'バー' : p <= 0 ? '上がり' : p);
+        const point = (p) => (p === 26 ? '外' : p === 25 ? 'バー' : p <= 0 ? '上がり' : p);
         const text = (e) => {
             const who = escapeHtml(this.nameOf(e.seat));
             switch (e.type) {
@@ -736,6 +762,7 @@ export default class UI {
                 case 'opening': return `最初の振り：${e.dice[0]}・${e.dice[1]}、${who}が先手`;
                 case 'roll': return `${who}：${e.dice[0]}・${e.dice[1]}`;
                 case 'noMove': return `${who}：動かせない`;
+                case 'choose': return `${who}：${e.dice[0]}のゾロ目を選ぶ`;
                 case 'play': return `${who}：${e.moves.map(m => `${point(m.from)}→${point(m.to)}${m.hit ? '（ヒット）' : ''}`).join('、')}`;
                 case 'double': return `${who}：ダブル（${e.value}点に）`;
                 case 'take': return `${who}：受ける`;

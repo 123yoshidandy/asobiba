@@ -28,7 +28,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         result: s.result ? { ...s.result } : null,
         gameNo: game.gameNo,
         // シードは入れない（そこから先のダイスの目が分かってしまうため）
-        options: { matchLength: game.options.matchLength, cube: game.options.cube, short: game.options.short === true, ...(game.options.nardi ? { nardi: true } : {}) },
+        options: { matchLength: game.options.matchLength, cube: game.options.cube, short: game.options.short === true, ...(game.options.nardi ? { nardi: true } : {}), ...(game.options.acey ? { acey: true } : {}) },
         over: game.isOver(),
         winner: game.winner,
         events: game.events.filter(e => e.seq > since).map(e => structuredClone(e)),

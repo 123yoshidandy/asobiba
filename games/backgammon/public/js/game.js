@@ -6,16 +6,20 @@
  * 1ゲームの流れ：最初は各自1個ずつ振り、大きい目の人がその2つの目で動かす（同じ目は振り直し）
  * 手番：（キューブを使えれば）ダブルかロール → 動かす（1番分の歩をまとめて play で送る）→ 相手の番
  * ダブルできないときは、ロールを自動で行う。動かせる手がなければ、自動で相手の番になる
+ *
+ * エイシー・ドゥーシー（options.acey）：ゾロ目は4つ全部使えたら、もう一度振る。1と2は両方使えたら、
+ * 好きなゾロ目を選んで（choose）動かし、全部使えたら、もう一度振る。キューブはなく、1ゲームの勝ちは1点
  */
 
 import { createSeed, createRandom } from './random.js';
-import { createBoard, legalPlays, checkPlay, winKind, pipCount, cloneBoard, BAR, OFF, checkersOf, startOf } from './rules.js';
+import { createBoard, legalPlays, checkPlay, winKind, pipCount, cloneBoard, BAR, OFF, checkersOf, startOf, aceyStart, diceList } from './rules.js';
 
 export const PLAYERS = 2;
 export const MATCH_LENGTHS = [1, 3, 5, 7];
 export const MAX_CUBE = 64;
 // 操作の種類ごとに、記録する項目
-export const COMMAND_FIELDS = { roll: [], double: [], take: [], drop: [], play: ['steps'], next: [] };
+export const COMMAND_FIELDS = { roll: [], double: [], take: [], drop: [], play: ['steps'], next: [], choose: ['value'] };
+export const isAceyDeucey = (dice) => !!dice && dice[0] + dice[1] === 3 && dice[0] !== dice[1];
 const MAX_EVENTS = 60;
 
 export default class Game {
@@ -26,7 +30,11 @@ export default class Game {
         const matchLength = MATCH_LENGTHS.includes(options.matchLength) ? options.matchLength : 3;
         // short は短い対局のときだけ持つ（ない保存は、ふつうの15個）
         const nardi = options.nardi === true;
-        this.options = { seed, matchLength, cube: options.cube !== false && !nardi, ...(options.short === true ? { short: true } : {}), ...(nardi ? { nardi } : {}) };
+        const acey = options.acey === true && !nardi;
+        this.options = {
+            seed, matchLength, cube: options.cube !== false && !nardi && !acey,
+            ...(options.short === true ? { short: true } : {}), ...(nardi ? { nardi } : {}), ...(acey ? { acey } : {})
+        };
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU }));
         this.score = [0, 0];
@@ -44,7 +52,7 @@ export default class Game {
     // 操作する番の席（ダブルの返事は相手。ゲームの間と終わりは null）
     get current() {
         const s = this.state;
-        if (s.phase === 'roll' || s.phase === 'move') return s.turn;
+        if (s.phase === 'roll' || s.phase === 'move' || s.phase === 'choose') return s.turn;
         if (s.phase === 'double') return 1 - s.turn;
         return null;
     }
@@ -98,7 +106,12 @@ export default class Game {
         const s = this.state;
         const type = command.type;
         let recorded = { type };
-        if (type === 'next') {
+        if (type === 'choose') {
+            if (s.phase !== 'choose') return this.fail('今はゾロ目を選べません');
+            const value = command.value;
+            if (!Number.isInteger(value) || value < 1 || value > 6) return this.fail('1〜6 の目を選んでください');
+            recorded = { type, value };
+        } else if (type === 'next') {
             if (s.phase !== 'between') return this.fail('ゲームの途中です');
         } else if (type === 'roll' || type === 'double') {
             if (s.phase !== 'roll') return this.fail('今はダイスを振れません');
@@ -116,7 +129,8 @@ export default class Game {
             return true;
         }
         this.commands.push({ playerId, command: recorded });
-        if (type === 'next') this.startGame(true);
+        if (type === 'choose') this.doChoose(recorded.value);
+        else if (type === 'next') this.startGame(true);
         else if (type === 'roll') this.doRoll();
         else if (type === 'double') {
             s.phase = 'double';
@@ -143,7 +157,7 @@ export default class Game {
         const crawford = target > 1 && !this.crawfordDone && this.score.some(v => v === target - 1);
         if (crawford) this.crawfordDone = true;
         this.state = {
-            board: createBoard(startOf(this.options.short, this.options.nardi)),
+            board: createBoard(this.initialLayout()),
             phase: 'move',
             turn: 0,
             dice: null,
@@ -163,6 +177,20 @@ export default class Game {
         this.state.turn = a > b ? 0 : 1;
         this.state.dice = [a, b];
         this.emit({ type: 'opening', dice: [a, b], seat: this.state.turn, gameNo: this.gameNo });
+        // エイシー・ドゥーシーは、先手が2つとも振り直す（1と2やゾロ目も出る）
+        if (this.options.acey) this.doRoll();
+        else this.afterRoll();
+    }
+
+    initialLayout() {
+        return this.options.acey ? aceyStart(this.options.short) : startOf(this.options.short, this.options.nardi);
+    }
+
+    // 1と2のあとに、好きなゾロ目を選ぶ
+    doChoose(value) {
+        const s = this.state;
+        s.dice = [value, value];
+        this.emit({ type: 'choose', seat: s.turn, dice: s.dice.slice() });
         this.afterRoll();
     }
 
@@ -199,8 +227,21 @@ export default class Game {
         s.lastPlay = { seat, moves: played.moves };
         this.emit({ type: 'play', seat, dice: s.dice.slice(), moves: played.moves, before });
         if (s.board[seat][OFF] === checkersOf(this.options.short)) {
-            const kind = winKind(s.board, seat, this.options.nardi);
+            // エイシー・ドゥーシーは、ギャモンを数えない
+            const kind = this.options.acey ? 1 : winKind(s.board, seat, this.options.nardi);
             this.endGame(seat, s.cube.value * kind, kind);
+        } else if (this.options.acey && played.moves.length === diceList(s.dice).length) {
+            // 目を全部使えたときだけ、続きがある
+            if (isAceyDeucey(s.dice)) {
+                s.phase = 'choose';
+                s.dice = null;
+                s.legalCache = null;
+                this.emit({ type: 'bonus', seat });
+            } else if (s.dice[0] === s.dice[1]) {
+                this.doRoll();
+            } else {
+                this.nextTurn();
+            }
         } else {
             this.nextTurn();
         }

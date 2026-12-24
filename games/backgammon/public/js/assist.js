@@ -2,7 +2,7 @@
  * 画面の手助け（行き先の選び方・動かせない理由・相手の直前の手）。画面にはよらない。ルールは rules.js
  */
 
-import { nextSteps, playSteps, applyStep, target, NARDI, BAR, OFF } from './rules.js';
+import { nextSteps, playSteps, applyStep, target, NARDI, BAR, OFF, RESERVE } from './rules.js';
 
 // 選んだ駒の行き先：1歩と、同じ駒で目を続けて使う行き先。返り値は Map（行き先 → 歩の並び）
 // 同じ行き先への道が2つあるときは、歩が少ない・目の合計が小さい・途中で相手の駒を打たない順で選ぶ
@@ -33,7 +33,7 @@ export function destinations(start, p, dice, steps, from, legal) {
 // 動かせる駒でも、小さい目で動けるのに大きい目しか使えないときは理由を返す
 export function stuckReason(start, p, dice, steps, from, legal) {
     const played = playSteps(start, p, dice, steps, !!legal.rule);
-    if (!played || !(from >= 1 && from <= BAR) || !played.board[p][from]) return null;
+    if (!played || !(from >= 1 && from <= RESERVE) || !played.board[p][from]) return null;
     const mine = nextSteps(start, p, dice, steps, legal).filter(x => x.from === from);
     const usable = played.remaining.filter(die => target(played.board, p, from, die, legal.rule) >= 0);
     if (mine.length > 0) {
@@ -57,7 +57,7 @@ export function foldRivalTurn(turn, event, me) {
 
 // 記録と同じ書き方（動かした人から見た点の番号）。同じ動きは ×n にまとめる。例：「3・5：13→8、8→5」
 export function describeTurn(turn) {
-    const point = (p) => (p === BAR ? 'バー' : p <= OFF ? '上がり' : p);
+    const point = (p) => (p === RESERVE ? '外' : p === BAR ? 'バー' : p <= OFF ? '上がり' : p);
     const counts = new Map();
     for (const m of turn.moves) {
         const text = `${point(m.from)}→${point(m.to)}${m.hit ? '（ヒット）' : ''}`;
@@ -71,5 +71,5 @@ export function describeTurn(turn) {
 export function originsOf(turn) {
     if (!turn?.fresh) return [];
     const arrived = new Set(turn.moves.map(m => m.to));
-    return [...new Set(turn.moves.map(m => m.from))].filter(from => !arrived.has(from));
+    return [...new Set(turn.moves.map(m => m.from))].filter(from => from !== RESERVE && !arrived.has(from));
 }
