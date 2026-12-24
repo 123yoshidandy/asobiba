@@ -12,7 +12,7 @@ import {
 import { bestHolds, holdText } from './hint.js';
 import { jstDateKey, dateLabel, dailyOptions, dailyResultId, dailyStatus } from './daily.js';
 import { normalizeStats, recordGame, recordDaily, recordHint, dailyStreak, formatDelta } from './stats.js';
-import { load, save } from './storage.js';
+import { load, save, saveResume } from './storage.js';
 import { symbolsSvg, createCardElement, setCard, cardHtml, cardName, shortName } from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
@@ -226,7 +226,7 @@ export default class UI {
     abandonFreeSave() {
         const raw = this.freeSave();
         if (!raw) return;
-        save('save', null);
+        saveResume('save', null);
         if (!raw.commands.length) return;
         recordGame(this.stats, raw.rounds, { won: false });
         save('stats', this.stats);
@@ -579,7 +579,7 @@ export default class UI {
         const s = this.session;
         if (!s || !this.game || s.done || s.online) return;
         if (s.mode === 'daily') save('daily', { key: s.dailyKey, commands: this.game.commands, hints: s.hints });
-        else save('save', { ...s.opts, commands: this.game.commands, hints: s.hints });
+        else saveResume('save', { ...s.opts, commands: this.game.commands, hints: s.hints });
     }
 
     // ---- 終わり ----
@@ -615,7 +615,7 @@ export default class UI {
             recordResult({ game: GAME, id: dailyResultId(s.dailyKey), outcome: last > START_CREDITS ? 'win' : last < START_CREDITS ? 'loss' : 'draw' });
         } else {
             best = recordGame(this.stats, game.rounds, { won: game.won, credits: last, bestPayout: game.stats.best, hints: s.hints });
-            save('save', null);
+            saveResume('save', null);
             recordResult({ game: GAME, id: `${GAME}-${s.opts.seed}-${game.rounds}`, outcome: game.won ? 'win' : last < START_CREDITS ? 'loss' : 'draw' });
         }
         save('stats', this.stats);

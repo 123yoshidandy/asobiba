@@ -13,7 +13,7 @@ import { drawBoard, drawMinimap, drawArt } from './render.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { createSeed } from './random.js';
 import { bestText, normalizeStats, recordGame } from './stats.js';
-import { load, save } from './storage.js';
+import { load, save, saveResume } from './storage.js';
 import { guardStart } from './safe-storage.js';
 import { music, playSong } from './music.js';
 
@@ -110,14 +110,14 @@ export default class UI {
     }
 
     persist() {
-        if (this.state?.phase === 'play') save('save', this.state);
+        if (this.state?.phase === 'play') saveResume('save', this.state);
     }
 
     finish() {
         const state = this.state;
         const { best } = recordGame(this.stats, state);
         save('stats', this.stats);
-        save('save', null);
+        saveResume('save', null);
         this.stopWalk();
         const clear = state.phase === 'clear';
         music.play(clear ? 'win' : 'lose');

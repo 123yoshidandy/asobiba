@@ -205,3 +205,13 @@ describe('終わった局面での再開', () => {
         expect(open({ done: true, phase: 'end' })).toEqual([]);
     });
 });
+
+describe('端末の保存がいっぱいのとき', () => {
+    it('古い途中の記録を残さない', () => {
+        const data = new Map([['test.race', '{"log":"a"}']]);
+        const storage = { getItem: (k) => data.get(k) ?? null, setItem: () => { throw new Error('QuotaExceededError'); }, removeItem: (k) => data.delete(k) };
+        const session = new SoloRaceSession({ adapter: {}, storageKey: 'test.race', onBegin: () => {}, storage });
+        session.write({ log: 'ab' });
+        expect(session.load()).toBeNull();
+    });
+});

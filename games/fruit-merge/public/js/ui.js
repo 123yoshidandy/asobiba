@@ -11,7 +11,7 @@ import { GEO, drawBoard, drawFruit } from './render.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { createSeed } from './random.js';
 import { bestText, formatScore, normalizeStats, recordGame } from './stats.js';
-import { load, save } from './storage.js';
+import { load, save, saveResume } from './storage.js';
 import { guardStart } from './safe-storage.js';
 import { music } from './music.js';
 
@@ -96,7 +96,7 @@ export default class UI {
     // ---------- ゲームの始まり・終わり ----------
 
     startGame() {
-        save('save', null);
+        saveResume('save', null);
         this.enter(createGame(createSeed()));
         this.addLog('新しく始めた');
     }
@@ -131,14 +131,14 @@ export default class UI {
     persist() {
         const game = this.game;
         if (!game || game.phase !== 'play' || game.n === 0) return;
-        save('save', game);
+        saveResume('save', game);
     }
 
     over() {
         const game = this.game;
         this.outcome = recordGame(this.stats, game);
         save('stats', this.stats);
-        save('save', null);
+        saveResume('save', null);
         this.releaseInputs();
         this.resultTimer = setTimeout(() => this.finish(), RESULT_DELAY_MS);
     }

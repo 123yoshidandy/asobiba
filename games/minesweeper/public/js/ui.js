@@ -14,7 +14,7 @@ import { layoutCandidates } from './solver.js';
 import { suggest, hintText, commandText } from './hint.js';
 import { jstDateKey, dateLabel, dailyBaseSeed, dailyStart, dailyResultId, dailyStatus, withDailyEntry } from './daily.js';
 import { normalizeStats, recordGame, recordDaily, dailyStreak, formatTime, statsRow } from './stats.js';
-import { load, save } from './storage.js';
+import { load, save, saveResume } from './storage.js';
 import { cellView, boardHtml } from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
@@ -434,7 +434,7 @@ export default class UI {
         const raw = this.freeSave();
         if (!raw) return;
         const moved = this.hasUnfinished();
-        save('save', null);
+        saveResume('save', null);
         if (!moved) return;
         recordGame(this.stats, raw.level, { won: false, variant: variantKey(raw) });
         save('stats', this.stats);
@@ -590,8 +590,8 @@ export default class UI {
             this.timerSince = performance.now();
         }
         if (s.mode === 'daily') this.saveDaily(s);
-        else if (this.game.commands.length) save('save', { seed: s.seed, level: s.level, noGuess: s.noGuess, torus: s.torus, multi: s.multi, hex: s.hex, path: s.path, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints, undos: s.undos, booms: s.booms });
-        else save('save', null);
+        else if (this.game.commands.length) saveResume('save', { seed: s.seed, level: s.level, noGuess: s.noGuess, torus: s.torus, multi: s.multi, hex: s.hex, path: s.path, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints, undos: s.undos, booms: s.booms });
+        else saveResume('save', null);
     }
 
     saveDaily(s) {
@@ -810,7 +810,7 @@ export default class UI {
             }
         } else {
             best = recordGame(this.stats, s.level, { won, ms, assisted, variant: variantKey(s) });
-            save('save', null);
+            saveResume('save', null);
             recordResult({ game: GAME, id: `${GAME}-${s.seed}-${s.level}${variantKey(s) && `-${variantKey(s)}`}-${won ? 'w' : `l${s.booms}`}`, outcome: won ? 'win' : 'loss' });
         }
         save('stats', this.stats);

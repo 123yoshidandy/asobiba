@@ -16,7 +16,7 @@ import { gemLabel, gemSvg, gradientDefs } from './render.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { createSeed } from './random.js';
 import { bestText, formatClock, formatScore, normalizeResume, normalizeSettings, normalizeStats, recordGame, summaryOf, unlockedStage } from './stats.js';
-import { load, save } from './storage.js';
+import { load, save, saveResume } from './storage.js';
 import { music } from './music.js';
 import { recordResult } from './netplay/user-stats.js';
 
@@ -197,9 +197,9 @@ export default class UI {
     // 続きから
     resumeSaved() {
         const saved = normalizeResume(load('resume'));
-        if (!saved) { save('resume', null); this.renderRecord(); return; }
+        if (!saved) { saveResume('resume', null); this.renderRecord(); return; }
         const game = replay(saved.seed, saved.mode, saved.stage, saved.log);
-        if (game.over) { save('resume', null); this.renderRecord(); return; }
+        if (game.over) { saveResume('resume', null); this.renderRecord(); return; }
         this.settings = normalizeSettings({ mode: saved.mode, stage: saved.stage });
         save('settings', this.settings);
         this.startGame({ game, mode: saved.mode, stage: saved.stage, seed: saved.seed, clock: saved.clock, pausedNote: saved.mode === 'time' ? '続きからです。「再開」で時間が動き始めます' : '' });
@@ -209,8 +209,8 @@ export default class UI {
     saveResume() {
         if (this.isOnline) return;
         const g = this.game;
-        if (!g || g.over) { save('resume', null); return; }
-        save('resume', { seed: g.seed, mode: g.mode, stage: g.stage, log: g.log, clock: Math.round(this.clock) });
+        if (!g || g.over) { saveResume('resume', null); return; }
+        saveResume('resume', { seed: g.seed, mode: g.mode, stage: g.stage, log: g.log, clock: Math.round(this.clock) });
     }
 
     // 終わった時点で記録する（消える動きや結果の窓を待たずに戻っても残る）。オンラインは数えない
@@ -220,7 +220,7 @@ export default class UI {
         const result = summaryOf(game);
         const { best } = recordGame(this.stats, result);
         save('stats', this.stats);
-        save('resume', null);
+        saveResume('resume', null);
         const outcome = game.mode === 'mission' ? (game.outcome === 'cleared' ? 'win' : 'loss') : null;
         recordResult({ game: GAME, id: `${GAME}-${game.seed}-${game.mode}-${game.stage}-${this.started}`, outcome });
         this.outcome = { result, best };
@@ -773,7 +773,7 @@ export default class UI {
         document.querySelectorAll('.mode-btn').forEach(b => b.addEventListener('click', () => this.setSetting('mode', b.dataset.mode)));
         // 途中の対局（1手でも指している）があるときは、2回押して新しく始める（保存は全モードで1つ）
         $('start').addEventListener('click', (e) => this.confirmTwice($('start'), e, Boolean(normalizeResume(load('resume'))?.log.length), 'やめて新しく？', () => {
-            save('resume', null);
+            saveResume('resume', null);
             this.startGame();
         }));
         $('continue').addEventListener('click', () => this.resumeSaved());

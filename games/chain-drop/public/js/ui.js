@@ -15,7 +15,7 @@ import { CELL, GEO, COLORS, drawBoard, drawField } from './render.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { createSeed } from './random.js';
 import { bestText, formatScore, normalizeStats, recordGame } from './stats.js';
-import { load, save } from './storage.js';
+import { load, save, saveResume } from './storage.js';
 import { guardStart } from './safe-storage.js';
 import { music, playSong } from './music.js';
 
@@ -125,7 +125,7 @@ export default class UI {
     // ---------- ゲームの始まり・終わり ----------
 
     startGame() {
-        save('save', null);
+        saveResume('save', null);
         this.enter(createGame(createSeed(), this.settings.mode, this.settings.level));
         this.addLog(this.match.mode === 'cpu' ? `CPU（${CPU_LEVEL_LABELS[this.match.cpu]}）との対戦を始めた` : '1人で始めた');
     }
@@ -161,7 +161,7 @@ export default class UI {
     persist() {
         const match = this.match;
         if (!match || match.phase === 'over' || !match.log.some(entry => entry[1] === 0)) return;
-        save('save', { match });
+        saveResume('save', { match });
     }
 
     flush() {
@@ -174,7 +174,7 @@ export default class UI {
         if (this.outcome) return;
         this.outcome = recordGame(this.stats, this.match);
         save('stats', this.stats);
-        save('save', null);
+        saveResume('save', null);
         this.releaseInputs();
     }
 

@@ -202,7 +202,7 @@ function saveProgress() {
     if (!run || run.mode !== 'cpu') return;
     run.lastSaved = run.battle.time;
     if (run.battle.over) store.remove(KEYS.save);
-    else store.save(KEYS.save, { kind: 'battle', record: run.record, tick: run.battle.time, names: run.names, level: run.level });
+    else store.saveResume(KEYS.save, { kind: 'battle', record: run.record, tick: run.battle.time, names: run.names, level: run.level });
 }
 
 function skipToEnd() {

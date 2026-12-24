@@ -10,7 +10,7 @@ import { lineCells } from './search.js';
 import { COLUMNS, MODIFIERS, keyChar } from './kana.js';
 import { addRecent, formatTime, normalizeRecent, normalizeStats, recordSolve, recordText } from './stats.js';
 import { renderHelpPictures } from './help-pictures.js';
-import { load, save } from './storage.js';
+import { load, save, saveResume } from './storage.js';
 import { guardStart } from './safe-storage.js';
 import { music } from './music.js';
 
@@ -90,7 +90,7 @@ export default class UI {
     // ---------- ゲームの始まり・終わり ----------
 
     startGame(mode = this.settings.mode, level = this.settings.level) {
-        save('save', null);
+        saveResume('save', null);
         const recent = normalizeRecent(load('recent'));
         const state = createGame({ mode, level, avoid: recent.flat() });
         save('recent', addRecent(recent, state.puzzle));
@@ -128,7 +128,7 @@ export default class UI {
     // 途中の保存（操作を1つでもした、解き終わっていないゲームだけ）
     persist() {
         const state = this.state;
-        if (state && !state.done && state.log.length) save('save', toSave(state));
+        if (state && !state.done && state.log.length) saveResume('save', toSave(state));
     }
 
     command(command) {
@@ -143,7 +143,7 @@ export default class UI {
         const state = this.state;
         const { best } = recordSolve(this.stats, state);
         save('stats', this.stats);
-        save('save', null);
+        saveResume('save', null);
         music.play('win');
         this.resultTimer = setTimeout(() => {
             $('result-mode').textContent = `${MODE_LABELS[state.mode]}・${LEVEL_LABELS[state.level]}`;
@@ -223,6 +223,9 @@ export default class UI {
         this.cellNodes.forEach((node, i) => {
             if (!node.dataset.cell) return;
             node.querySelector('.ch').textContent = state.values[i];
+            const n = state.puzzle.size;
+            const num = node.querySelector('.num')?.textContent;
+            node.setAttribute('aria-label', `${Math.floor(i / n) + 1}行${(i % n) + 1}列${num ? `（番号${num}）` : ''} ${state.values[i] || '空き'}`);
             node.classList.toggle('word', inWord.has(i));
             node.classList.toggle('selected', i === this.sel);
             node.classList.toggle('wrong', state.marks.includes(i));

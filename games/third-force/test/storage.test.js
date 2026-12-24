@@ -34,3 +34,21 @@ describe('続きからの保存', () => {
         expect(store.load(KEYS.draft)).toEqual(edit);
     });
 });
+
+describe('保存がいっぱいのとき', () => {
+    it('対戦の続きは消し、戦術と下書きは残す', () => {
+        data.clear();
+        store.save(KEYS.save, battle);
+        store.save(KEYS.draft, edit);
+        const setItem = globalThis.localStorage.setItem;
+        globalThis.localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
+        try {
+            store.saveResume(KEYS.save, { ...battle, tick: 20 });
+            store.save(KEYS.draft, { ...edit, id: 't1' });
+        } finally {
+            globalThis.localStorage.setItem = setItem;
+        }
+        expect(store.load(KEYS.save)).toBeNull();
+        expect(store.load(KEYS.draft)).toEqual(edit);
+    });
+});

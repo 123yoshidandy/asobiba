@@ -18,6 +18,19 @@ export const store = {
     save(key, value) {
         try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* 保存できなくても遊べる */ }
     },
+    // 途中の保存（続きから）：書けないときは消してから書き直し、だめなら消したままにする（古い局面から再開させない）
+    saveResume(key, value) {
+        try {
+            const text = JSON.stringify(value);
+            try {
+                localStorage.setItem(key, text);
+            } catch {
+                if (store.load(key)?.kind === 'edit') return; // 移せていない前の版の下書きは残す
+                localStorage.removeItem(key);
+                localStorage.setItem(key, text);
+            }
+        } catch { /* 保存できなくても遊べる */ }
+    },
     remove(key) {
         try { localStorage.removeItem(key); } catch { /* 同上 */ }
     }

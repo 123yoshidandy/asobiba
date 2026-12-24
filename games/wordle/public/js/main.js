@@ -122,12 +122,23 @@ function saveDaily(date, mode, words) {
     }
 }
 
+// 途中の保存（続きから）：書けないときは消してから書き直し、だめなら消したままにする（古い局面から再開させない）
+function saveResume(value) {
+    const text = JSON.stringify(value);
+    try {
+        localStorage.setItem(GAME_STORAGE_KEY, text);
+    } catch {
+        localStorage.removeItem(GAME_STORAGE_KEY);
+        localStorage.setItem(GAME_STORAGE_KEY, text);
+    }
+}
+
 // 1人プレイの途中経過。答えはシードから作り直す（毎日の1問は、日付ごとの記録に入れた単語を残す）
 function saveGame() {
     try {
         if (state.variant === 'daily') saveDaily(state.dailyDate, state.mode, state.words);
         else if (state.gameOver) localStorage.removeItem(GAME_STORAGE_KEY);
-        else localStorage.setItem(GAME_STORAGE_KEY, JSON.stringify({ mode: state.mode, variant: state.variant, seed: state.seed, words: state.words }));
+        else saveResume({ mode: state.mode, variant: state.variant, seed: state.seed, words: state.words });
     } catch (e) {
         // 保存できなくても遊べるので無視する
     }
