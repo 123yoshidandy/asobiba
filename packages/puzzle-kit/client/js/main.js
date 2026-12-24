@@ -14,7 +14,7 @@ import { solvedBy, nextIndex, totalOf, RACE_COUNTS, stateFits } from './race.js'
 import { createRandom, createSeed, hashSeed } from './random.js';
 import { normalizeStats, recordFree, recordAttack, recordDaily, recordOnline, dailyStreak } from './stats.js';
 import { dailyStatus, dailyDone, dailyShareText, dateLabel } from './daily.js';
-import { recordSolved, measureOf, metricNote } from './records.js';
+import { recordSolved, measureOf, metricNote, recordList } from './records.js';
 import { stageList, inGroup, stageById, stagePlan, normalizeCleared, markCleared, firstOpen, nextStage } from './stages.js';
 import { helpHtml, renderHelpPictures } from './help.js';
 import * as store from './storage.js';
@@ -389,8 +389,14 @@ function openStats() {
         const r = stats.free[d.id];
         return row(`${d.label} <span class="meta">${escape(PUZZLE_TYPE.difficulties[d.id])}</span>`, r ? `${r.solved}問${r.best ? `・最短 ${formatTime(r.best)}` : ''}` : '—');
     }).join('');
+    // 追加の記録欄（手数など）のある種類だけ、覚えている最少も出す
+    const bests = recordList(PUZZLE_TYPE, stageList(PUZZLE_TYPE), DIFFICULTIES.map(d => d.id), store).map(({ difficulty, stage, values }) => {
+        const name = !stage ? PUZZLE_TYPE.difficulties[difficulty] : /^\d+$/.test(stage.label) ? `面${stage.label}` : stage.label;
+        return row(`${difficultyLabel(difficulty)} <span class="meta">${escape(name)}</span>`, values.map(v => `${escape(v.label)} ${v.value}`).join('<br>'));
+    }).join('');
     $('stats').innerHTML = `
         <h3>フリー</h3><ul class="result-log">${free}</ul>
+        ${bests ? `<h3>自己ベスト</h3><ul class="result-log">${bests}</ul>` : ''}
         <h3>オンライン</h3><ul class="result-log">${row('対戦', `${stats.online.played}回（1位 ${stats.online.wins}回）`)}</ul>`;
     $('stats-dialog').showModal();
 }

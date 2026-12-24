@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.9.2 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.9.3 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * 種類が出す「追加の記録欄」（手数・押した数など）の最少の記録。DOM に触れない
  * 種類の records（registry.js の先頭のコメント）がなければ、何もしない
@@ -73,6 +73,29 @@ export function recordSolved(records, puzzle, state, { loadJson, saveJson }) {
     const result = updateRecord(all, String(records.key(puzzle)), values);
     saveJson(records.storageKey, serializeRecords(all, count));
     return { values, ...result };
+}
+
+// 「記録」の画面に出す、覚えている最少の一覧：[{ difficulty, stage, values: [{ label, value }] }]（覚えていなければ空）
+// 保存の鍵は問題から作るので、ステージのある種類は面ごと、ない種類は難しさごとに問題を作り直して照らし合わせる（stage は面がなければ null）
+export function recordList(type, stages, difficulties, { loadJson }) {
+    const records = type.records;
+    if (!records) return [];
+    const all = normalizeRecords(loadJson(records.storageKey, null), records.metrics.length);
+    if (!Object.keys(all).length) return [];
+    const problems = stages ?? difficulties.map(difficulty => ({ difficulty, seed: 1 }));
+    const seen = new Set();
+    return problems.flatMap(problem => {
+        let key;
+        try {
+            key = String(records.key(type.generate(problem.seed, problem.difficulty)));
+        } catch {
+            return []; // 問題を作れなくても、ほかの記録は出す
+        }
+        if (seen.has(key) || !Object.hasOwn(all, key)) return [];
+        seen.add(key);
+        const values = records.metrics.map((metric, i) => ({ label: metric.label, value: all[key][i] }));
+        return [{ difficulty: problem.difficulty, stage: stages ? problem : null, values }];
+    });
 }
 
 // 画面に出す1項目の文（label と値と、記録の一言）

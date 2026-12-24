@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { recordsProblem, normalizeRecords, serializeRecords, updateRecord, measureOf, recordSolved, metricNote } from '../client/js/records.js';
+import { recordsProblem, normalizeRecords, serializeRecords, updateRecord, measureOf, recordSolved, metricNote, recordList } from '../client/js/records.js';
 
 const TWO = {
     storageKey: 'best',
@@ -60,5 +60,30 @@ describe('追加の記録欄（records）', () => {
         expect(metricNote({ first: true, best: [3], improved: [false] }, 0)).toBe('初めての記録');
         expect(metricNote({ first: false, best: [3], improved: [true] }, 0)).toBe('自己ベストを更新');
         expect(metricNote({ first: false, best: [3], improved: [false] }, 0)).toBe('自己ベスト 3');
+    });
+});
+
+describe('「記録」の画面の一覧（recordList）', () => {
+    const store = (saved) => ({ loadJson: (key, fallback) => saved[key] ?? fallback });
+    const type = (records) => ({ records, generate: (seed, difficulty) => ({ size: { easy: 3, normal: 4, hard: 5 }[difficulty] + seed - 1, rows: [difficulty, String(seed)] }) });
+    const ids = ['easy', 'normal', 'hard'];
+
+    it('ステージがない種類は、難しさごとに出す（記録のある難しさだけ）', () => {
+        expect(recordList(type(ONE), null, ids, store({ bestMoves: { 3: 20, 5: 60, 9: 1 } }))).toEqual([
+            { difficulty: 'easy', stage: null, values: [{ label: '手数', value: 20 }] },
+            { difficulty: 'hard', stage: null, values: [{ label: '手数', value: 60 }] }
+        ]);
+    });
+
+    it('ステージのある種類は、面ごとに出す', () => {
+        const stages = [{ difficulty: 'easy', seed: 0, label: '1' }, { difficulty: 'easy', seed: 1, label: '2' }];
+        expect(recordList(type(TWO), stages, ids, store({ best: { 'easy/1': [10, 4] } }))).toEqual([
+            { difficulty: 'easy', stage: stages[1], values: [{ label: '手数', value: 10 }, { label: '押した', value: 4 }] }
+        ]);
+    });
+
+    it('記録欄のない種類と、記録がないときは空', () => {
+        expect(recordList(type(undefined), null, ids, store({}))).toEqual([]);
+        expect(recordList(type(ONE), null, ids, store({}))).toEqual([]);
     });
 });
