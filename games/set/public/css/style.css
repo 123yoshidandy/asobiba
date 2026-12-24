@@ -263,3 +263,9 @@ main { height: 100%; }
 
 /* 結果の見出し：勝った人の名前が長いときは、省略記号で縮める */
 #result-title { min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* 狭い画面では、10分を超えた時計がボタンに重ならないように、上の帯を詰める */
+@media (max-width: 440px) {
+    .topbar .icon-button { width: 36px; }
+    .clock { font-size: 19px; }
+}
