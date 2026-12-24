@@ -79,6 +79,15 @@ export function suggest(state) {
     return { type: 'answer', no: p.no, initial: [...p.name][0], length: [...p.name].length, gen: p.gen };
 }
 
+// ヒントで見せる文字：同じ1匹で押すたびに1字ずつ増やし、最後の1字は残す（名前はどれも2字以上）
+export function hintPrefix(no, count) {
+    const chars = [...byNo.get(no).name];
+    return chars.slice(0, Math.max(1, Math.min(count, chars.length - 1))).join('');
+}
+
+// 送れなかったときの入力欄：欄が空なら送った名前を戻し、次の名前を打ち始めていたら残す
+export const inputAfterFailure = (current, sent) => (current === '' ? sent : current);
+
 // 世代ごとの進み具合（全世代モードの見出しに出す）
 export function genProgress(state) {
     const done = answeredSet(state);

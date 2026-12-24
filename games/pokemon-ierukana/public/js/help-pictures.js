@@ -19,7 +19,7 @@ function card(no, { answered = false, player = '', initial = false, types = fals
             ${player ? `<div class="card-player">${player}</div>` : ''}</div></div>`;
     }
     return `<div class="card hidden-card${initial ? ' recommended' : ''}"><span class="card-no">${noText(no)}</span><div class="card-body">???
-        ${initial ? `<div class="card-initial">「${[...p.name][0]}」から・${[...p.name].length}文字</div>` : ''}
+        ${initial ? `<div class="card-initial">「${[...p.name][0]}」\nから・${[...p.name].length}文字</div>` : ''}
         ${types ? `<div class="card-types">${p.types.join(' / ')}</div>` : ''}</div></div>`;
 }
 
@@ -37,6 +37,7 @@ const SCENES = {
     // ヒントは先頭の1匹の頭文字、タイプは未回答のマスにタイプ
     hints: () => `<div class="pic">${panel(labeled(card(1, { initial: true }), 'ヒント') + labeled(card(4, { types: true }), 'タイプ'))}${caption([
         '<b>ヒント</b>：まだ答えていない先頭の1匹の頭文字',
+        '同じ1匹でもう一度押すと、1字ずつ増える',
         '<b>タイプ</b>：未回答のマスにタイプを出す'
     ])}</div>`,
 
