@@ -42,9 +42,9 @@ describe('CPU の手', () => {
 
     it('ふつうは、たいてい一番の手を選ぶが、ときどき見落とす', () => {
         const game = new Game(players([true, true]));
-        game.board = [1, 0, 0, 0, 0, 3, 13, 2, 2, 2, 2, 9, 2, 12]; // 石は合わせて48個（勝ちの線は、盤の石の半分）
+        game.board = [1, 0, 0, 4, 3, 13, 12, 0, 0, 3, 0, 6, 1, 5]; // 石は合わせて48個（勝ちの線は、盤の石の半分）。一番の手は穴0
         const view = createGameView(game, 0);
-        const slipped = Array.from({ length: 200 }, (_, ply) => chooseMove({ ...view, ply }, 'normal')).filter(pit => pit === 5).length;
+        const slipped = Array.from({ length: 200 }, (_, ply) => chooseMove({ ...view, ply }, 'normal')).filter(pit => pit !== 0).length;
         expect(slipped).toBeGreaterThan(0);
         expect(slipped).toBeLessThan(40);
     });
