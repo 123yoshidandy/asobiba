@@ -6,7 +6,7 @@
  */
 
 import { injectStyle, el, svg, observeSize, cellAt } from '../common/dom.js';
-import { cageIndex, cageLabel, evaluate, errorReason, restText, OP_NAMES } from './logic.js';
+import { cageIndex, cageLabel, evaluate, meets, errorReason, restText, OP_NAMES, HIDDEN_OP } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
 const CSS = `
@@ -55,9 +55,12 @@ const MEMO_WARN = '数字が入っています。消すとメモできます';
 const INSET = 0.07;      // 目標の文字を、マスの端から内側にずらす幅
 const LEGEND = '太い線で囲んだ枠の数字を、角の計算（12× など）で目標の数にします';
 
+const HIDDEN_LEGEND = '太い線で囲んだ枠の数字を、＋−×÷のどれかで角の数にします';
+
 export function render(container, puzzle, initial, { onInput = () => {}, readOnly = false } = {}) {
     injectStyle('calcudoku', CSS);
     const { size, cages } = puzzle;
+    const legend = puzzle.variant === 'noop' ? HIDDEN_LEGEND : LEGEND;
     const owner = cageIndex(puzzle);
     const n = size * size;
     const noteCols = Math.ceil(Math.sqrt(size));
@@ -74,7 +77,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const root = el('div', { class: 'cdk' });
     const board = svg('svg', { viewBox: `0 0 ${size} ${size}`, role: 'img', 'aria-label': '盤面' });
     root.append(board);
-    const note = el('p', { class: 'cdk-note', 'aria-live': 'polite' }, [LEGEND]);
+    const note = el('p', { class: 'cdk-note', 'aria-live': 'polite' }, [legend]);
     if (!readOnly) root.append(note);
 
     // 動かない部分：背景・マス（選択やヒントの色）・細い罫線・枠の境の太い線・目標の文字
@@ -142,6 +145,11 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const cage = cages[owner[cell]];
         const values = cage.cells.map(c => state.values[c] || 0);
         const rest = values.filter(v => !v).length;
+        if (cage.op === HIDDEN_OP) {
+            const aim = `この枠の目標は ${cage.target}（${cage.cells.length}マス。計算は記号なし）`;
+            if (rest) return `${aim}。のこり ${rest} マスです`;
+            return `${aim}。${meets(cage, values) ? '合っています' : '合っていません'}`;
+        }
         const head = cage.op === '=' ? `1マスの枠です。${cage.target} が入ります` : `この枠は ${OP_NAMES[cage.op]}で ${cage.target}（${cage.cells.length}マス）`;
         if (!rest) {
             if (cage.op === '=') return head;
@@ -174,7 +182,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         walls.forEach((lines, k) => lines.forEach(line => line.classList.toggle('on', k === activeCage)));
         labelTexts.forEach((text, k) => text.classList.toggle('on', k === activeCage));
         const why = errors.size ? errorReason(puzzle, grid) : '';
-        note.textContent = warn ? MEMO_WARN : why || (selected >= 0 ? cageText(selected) : LEGEND);
+        note.textContent = warn ? MEMO_WARN : why || (selected >= 0 ? cageText(selected) : legend);
         note.classList.toggle('focus', selected >= 0 || warn);
         note.classList.toggle('bad', !warn && Boolean(why));
 
