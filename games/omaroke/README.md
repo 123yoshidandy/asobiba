@@ -202,6 +202,7 @@ npm test
 | `public/js/cpu-player.js` | CPU |
 | `public/js/game-controller.js` | 人間 1 人と CPU のローカル対戦（途中経過の保存） |
 | `public/js/main.js`・`art.js`・`help.js` | 画面・絵・遊び方 |
+| `public/js/tap-guard.js` | 答えた直後・問いが出た直後の押し直しを無視する |
 | `public/sw.js`・`manifest.webmanifest` | PWA |
 | `server/src/game-definition.js` | オンライン対戦用のゲームの定義（netplay-kit の形） |
 | `server/src/handler.js`・`public/js/online-config.js`・`public/js/netplay/` | オンライン対戦のサーバーの入口・接続先・netplay-kit の写し |
