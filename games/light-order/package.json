@@ -1,0 +1,37 @@
+{
+    "name": "light-order",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "test": "vitest run",
+        "test:watch": "vitest"
+    },
+    "portal": {
+        "original": "Simon Says",
+        "aliases": [
+            "ひかったじゅん",
+            "サイモン",
+            "記憶",
+            "順番覚え"
+        ],
+        "genres": [
+            "リアルタイム"
+        ],
+        "players": [
+            1
+        ],
+        "minutes": [
+            2,
+            5
+        ],
+        "weight": 1
+    },
+    "standards": {
+        "skip": {
+            "online": "1人で遊ぶゲームで、オンライン対戦は作らない",
+            "game-definition": "オンライン対戦を持たない",
+            "hint": "覚える遊びで、おすすめを出すと遊びにならない",
+            "undo": "覚えた順を押す遊びで、戻すと勝負にならない"
+        }
+    }
+}
