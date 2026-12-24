@@ -48,7 +48,7 @@
 import {
     Position, START_FEN, WHITE, chess960Fen, CHESS960_COUNT, findMove, toSan, moveToUci, moveFrom, moveTo, movePromo, moveFlag,
     FLAG_CASTLE, FLAG_EP, HANDICAPS, handicapFen, typeOf, colorOf, onBoard, LETTER, sqName, isSquareName, KNIGHT, BISHOP, KING,
-    isDrop, dropType, DROP_TYPES
+    isDrop, dropType, DROP_TYPES, SMALL_BOARDS
 } from './rules.js';
 import { normalizeClock, createClockSides, limitOf, spend } from './clock.js';
 
@@ -92,7 +92,8 @@ export const GOALS = {
 export const CHECKS_TO_WIN = 3;
 
 // 一緒に選べない組み合わせなら、その理由（選べるなら ''）
-export function ruleConflict({ goal = 'standard', fog = false, drops = false, handicap = null } = {}) {
+export function ruleConflict({ goal = 'standard', fog = false, drops = false, handicap = null, variant = 'standard' } = {}) {
+    if (goal === 'hill' && Object.hasOwn(SMALL_BOARDS, variant)) return '小さい盤には中央の4マスがないので、「王を中央へ」は一緒に選べません';
     if (goal === 'anti') {
         if (fog) return '王を取る霧と、王がふつうの駒になる「負けが勝ち」は一緒に選べません';
         if (drops) return '駒を減らす「負けが勝ち」と、持ち駒は一緒に選べません';
@@ -116,7 +117,9 @@ export const CLOCK_PRESETS = {
 // 遊び方（タイトル画面とロビー）。name は結果などに出す名前、desc はタイトルの1行の説明
 export const VARIANTS = {
     standard: { label: 'ふつう', name: 'ふつう', desc: 'ふつうのチェス' },
-    chess960: { label: 'チェス960', name: 'チェス960', desc: '1段目の駒の並びが、960通りからくじで決まる' }
+    chess960: { label: 'チェス960', name: 'チェス960', desc: '1段目の駒の並びが、960通りからくじで決まる' },
+    gardner: { label: '5×5', name: '5×5', desc: '5×5の小さい盤。ポーンの2マス進みとキャスリングはない' },
+    losalamos: { label: '6×6', name: '6×6', desc: '6×6の小さい盤。ビショップがなく、ポーンの2マス進みとキャスリングもない' }
 };
 
 // 遊び方を確かめてそろえる（ふつうは何も入れない）。チェス960 は並びの番号 startPos が要る
@@ -124,6 +127,7 @@ export function normalizeVariant(options = {}) {
     const variant = options.variant ?? 'standard';
     if (!Object.hasOwn(VARIANTS, variant)) throw new Error('遊び方が正しくありません');
     if (variant === 'standard') return {};
+    if (variant !== 'chess960') return { variant };
     const startPos = options.startPos;
     if (!Number.isInteger(startPos) || startPos < 0 || startPos >= CHESS960_COUNT) throw new Error('チェス960の並びが正しくありません');
     return { variant, startPos };
@@ -168,7 +172,7 @@ export default class Game {
         this.handicap = handicap && handicap !== 'none' ? handicap : null;
         if (this.handicap && (!Object.hasOwn(HANDICAPS, this.handicap) || (handicapSeat !== 0 && handicapSeat !== 1))) throw new Error('駒落ちの指定が正しくありません');
         this.handicapSeat = this.handicap ? handicapSeat : null;
-        const conflict = ruleConflict({ goal: this.goal, fog: this.fog, drops: this.drops, handicap: this.handicap });
+        const conflict = ruleConflict({ goal: this.goal, fog: this.fog, drops: this.drops, handicap: this.handicap, variant: play.variant });
         if (conflict) throw new Error(conflict);
         if (this.handicap) Object.assign(rest, { handicap: this.handicap, handicapSeat });
         this.whiteSeat = !this.handicap && whiteSeat === 1 ? 1 : 0;
@@ -179,7 +183,7 @@ export default class Game {
         this.clock = this.clockConfig ? createClockSides(this.clockConfig) : null;
         this.turnStartedAt = null;  // 手番が始まった時刻（コントローラーとサーバーが入れる。記録には入れない）
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
-        const initial = this.variant === 'chess960' ? chess960Fen(play.startPos) : START_FEN;
+        const initial = this.variant === 'chess960' ? chess960Fen(play.startPos) : SMALL_BOARDS[this.variant]?.fen ?? START_FEN;
         this.startFen = options.fen ?? (this.handicap ? handicapFen(initial, this.handicap, this.handicapSeat) : initial);
         this.pos = new Position(this.startFen, { goal: this.goal === 'standard' ? null : this.goal, fog: this.fog, drops: this.drops });
         this.legal = this.pos.legalMoves();

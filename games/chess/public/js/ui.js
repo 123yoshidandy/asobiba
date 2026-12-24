@@ -60,7 +60,7 @@ const nameOf = (index) => FILES[index % 8] + (8 - Math.floor(index / 8));
 const colorOfCode = (code) => (code === code.toUpperCase() ? 0 : 1);
 
 // 設定のうち、組み合わせを確かめる項目
-const rulesOf = ({ goal, fog, drops, handicap }) => ({ goal, fog: fog === 'on', drops: drops === 'on', handicap });
+const rulesOf = ({ goal, fog, drops, handicap, variant }) => ({ goal, fog: fog === 'on', drops: drops === 'on', handicap, variant });
 
 function loadSettings(key = SETTINGS_KEY) {
     const defaults = { mode: 'cpu', level: 'normal', color: 'w', clock: 'none', variant: 'standard', handicap: 'none', giver: 'cpu', twoGiver: 'w', goal: 'standard', fog: 'off', drops: 'off' };
@@ -81,6 +81,7 @@ function loadSettings(key = SETTINGS_KEY) {
         };
         // 一緒に選べない組み合わせが残っていたら、足した決まりを外す
         if (ruleConflict(rulesOf(settings))) Object.assign(settings, { fog: 'off', drops: 'off', handicap: 'none' });
+        if (ruleConflict(rulesOf(settings))) settings.goal = 'standard';
         return settings;
     } catch {
         return defaults;
@@ -264,7 +265,8 @@ export default class UI {
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         if (mode === 'cpu' && color === 'b') players.reverse();
         // チェス960 は、並びの番号（0〜959）をくじで決めて記録に入れる
-        const variant = this.settings.variant === 'chess960' ? { variant: 'chess960', startPos: createSeed() % CHESS960_COUNT } : {};
+        const variant = this.settings.variant === 'chess960' ? { variant: 'chess960', startPos: createSeed() % CHESS960_COUNT }
+            : this.settings.variant !== 'standard' ? { variant: this.settings.variant } : {};
         // 駒を落とす席（0：白）。CPU 戦は、選んだ側の色の席
         const handicapSeat = mode === 'two'
             ? TWO_GIVERS.indexOf(twoGiver)
@@ -565,6 +567,7 @@ export default class UI {
             button.disabled = !!conflict;
             if (conflict) reasons.add(conflict);
         });
+        block('#variant', value => ({ variant: value }));
         block('#goal', value => ({ goal: value }));
         block('#fog', value => ({ fog: value === 'on' }));
         block('#drops', value => ({ drops: value === 'on' }));
@@ -619,6 +622,9 @@ export default class UI {
             <h3 data-tab="特別ルール">遊び方：チェス960</h3>
             <p>タイトル画面（オンラインはロビー）で選べます。1段目の駒の並びが、<strong>960通り</strong>の中からくじで決まります（黒は白と鏡写し）。2つのビショップは別の色の升に、キングは2つのルークの間に置かれます。ポーンの並びと、駒の動き・勝ち負けはふつうのチェスと同じです。定跡を覚えていても役に立たないので、最初の1手から自分で考える勝負です。</p>
             <p><strong>キャスリング</strong>：決まりはふつうと同じで、終わるとキングは g 列（短い側）か c 列（長い側）、ルークはその内側（f 列か d 列）に来ます。キングを選んで、<strong>キャスリングするルークの升</strong>を押すと指せます（キングの行き先の升が、ほかの手と紛れなければ、その升でも指せます）。キングかルークが動かないこともあります。棋譜の欄の最初に、並びの番号が出ます。CPU とも遊べます。</p>
+            <h3 data-tab="特別ルール">遊び方：小さい盤</h3>
+            <p>短い時間で遊べる盤です。どちらも、<strong>キャスリングと、ポーンの2マス進み（アンパッサン）はありません</strong>。<strong>5×5</strong>の1段目は a 列から、ルーク・ナイト・ビショップ・クイーン・キング。<strong>6×6</strong>はルーク・ナイト・クイーン・キング・ナイト・ルークで、ビショップがありません。</p>
+            <p>ポーンは、いちばん奥の段に着いたら必ず成ります（6×6 はビショップにはなれません）。持ち駒のポーンは、いちばん下と奥の段に打てません。引き分けの決まりは、ふつうと同じです（ステイルメイト・同じ局面が3回・50手・駒不足・合意）。勝ち方の「王を中央へ」は、中央の4マスがないので選べません。</p>
             <h3 data-tab="特別ルール">駒落ち</h3>
             <p>強さに差があるときは、片方の駒を1つ外して始められます。CPU の強さとは別に選べます。<strong>ナイト落ち</strong>（b 列のナイト）・<strong>ルーク落ち</strong>（a 列のルーク。その側へのキャスリングはできません）・<strong>クイーン落ち</strong>の順に、外される側が不利になります。</p>
             <p>CPU 戦では CPU とあなたのどちらが落とすか、2人で遊ぶときは白と黒のどちらが落とすかを選びます。先に指すのは、いつもどおり白です。オンラインでは、ホストがロビーで選びます。</p>
@@ -780,15 +786,15 @@ export default class UI {
     }
 
     // 画面の上から i 段目・左から j 列目の升の名前
-    squareAt(row, col) {
-        return this.flipped ? FILES[7 - col] + (row + 1) : FILES[col] + (8 - row);
+    squareAt(row, col, size = 8) {
+        return this.flipped ? FILES[size - 1 - col] + (row + 1) : FILES[col] + (size - row);
     }
 
     // 升の画面上の位置（行, 列）
-    displayPos(name) {
+    displayPos(name, size = 8) {
         const file = FILES.indexOf(name[0]);
         const rank = Number(name[1]);
-        return this.flipped ? [rank - 1, 7 - file] : [8 - rank, file];
+        return this.flipped ? [rank - 1, size - 1 - file] : [size - rank, file];
     }
 
     renderBoard(view) {
@@ -812,10 +818,11 @@ export default class UI {
         const forced = view.mustCapture && this.canMove() ? view.moves : [];
         const must = new Set(forced.map(m => m.from));
         const victims = new Set(forced.map(m => m.to));
+        const size = view.size ?? 8;   // 古いサーバーのビューには size がない
         const cells = [];
-        for (let row = 0; row < 8; row++) {
-            for (let col = 0; col < 8; col++) {
-                const sq = this.squareAt(row, col);
+        for (let row = 0; row < size; row++) {
+            for (let col = 0; col < size; col++) {
+                const sq = this.squareAt(row, col, size);
                 const code = view.board[indexOf(sq)];
                 const dark = (row + col) % 2 === 1;
                 const cls = ['cell', dark ? 'dark' : 'light'];
@@ -838,7 +845,7 @@ export default class UI {
                     let style = '';
                     let pcls = '';
                     if (from) {
-                        const [r0, c0] = this.displayPos(from);
+                        const [r0, c0] = this.displayPos(from, size);
                         style = ` style="--dx:${c0 - col};--dy:${r0 - row}"`;
                         pcls = 'slide';
                     }
@@ -847,13 +854,14 @@ export default class UI {
                 // 取れる升は輪、空いた升は点（アンパッサンは空いた升でも取る手なので輪）
                 const takes = code || (this.selected && !this.selected.endsWith('@') && view.board[indexOf(this.selected)].toLowerCase() === 'p' && this.selected[0] !== sq[0]);
                 const hint = targets.has(sq) ? `<span class="${takes ? 'ring' : 'dot'}"></span>` : '';
-                const coordFile = row === 7 ? `<span class="coord file">${sq[0]}</span>` : '';
+                const coordFile = row === size - 1 ? `<span class="coord file">${sq[0]}</span>` : '';
                 const coordRank = col === 0 ? `<span class="coord rank">${sq[1]}</span>` : '';
                 const label = code ? `${sq}（${COLOR_NAME[colorOfCode(code)]}の${PIECE_NAME[code.toLowerCase()]}）` : hidden ? `${sq}（霧）` : sq;
                 cells.push(`<button class="${cls.join(' ')}" data-sq="${sq}" aria-label="${label}">${coordFile}${coordRank}${piece}${hint}</button>`);
             }
         }
         $('#board').innerHTML = cells.join('');
+        $('#board').style.gridTemplateColumns = $('#board').style.gridTemplateRows = `repeat(${size}, 1fr)`;
         document.querySelectorAll('button[data-drop]').forEach(button => {
             button.classList.toggle('chosen', this.selected === `${button.dataset.drop}@` && Number(button.dataset.seat) === view.current);
         });
@@ -957,7 +965,7 @@ export default class UI {
                 : winner === v.you ? 'あなたの勝ち' : `${this.seatLabel(v, winner)}の勝ち`;
         $('#result-title').textContent = title;
         const moves = Math.ceil(v.sans.length / 2);
-        const variant = (v.variant === 'chess960' ? `・チェス960（No.${v.startPos}）` : '')
+        const variant = (v.variant === 'chess960' ? `・チェス960（No.${v.startPos}）` : v.variant && v.variant !== 'standard' ? `・${VARIANTS[v.variant].name}` : '')
             + (v.goal && v.goal !== 'standard' ? `・${GOALS[v.goal].name}` : '') + (v.fog ? '・霧' : '') + (v.drops ? '・持ち駒' : '');
         const odds = v.handicap ? `・${COLOR_NAME[v.handicapSeat]}の${handicapLabel(v.handicap)}` : '';
         $('#result-text').textContent = `${REASONS[reason]}${reason === 'resign' && winner !== null ? `（${this.seatLabel(v, 1 - winner)}）` : ''}・${moves}手${variant}${odds}`;

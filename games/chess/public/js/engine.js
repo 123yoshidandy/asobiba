@@ -140,8 +140,16 @@ function canStepToHill(pos) {
     return false;
 }
 
+// 駒の位置の表の添え字。rel は自分の側から数えた段。小さい盤は 8×8 の表に引き伸ばす（ポーンは昇格の段をそろえる）
+function tableIndex(size, type, rel, file) {
+    if (size === 8) return (7 - rel) * 8 + file;
+    const row = type === PAWN ? rel + 8 - size : Math.round(rel * 7 / (size - 1));
+    return (7 - row) * 8 + Math.round(file * 7 / (size - 1));
+}
+
 // 手番の側から見た点（センチポーン）
 export function evaluate(pos) {
+    const size = pos.size;
     const b = pos.board;
     let mgW = 0; let mgB = 0; let egW = 0; let egB = 0;
     let phase = 0;
@@ -164,7 +172,7 @@ export function evaluate(pos) {
         const file = sq & 7;
         phase += PHASE[type];
         if (p < 8) {
-            const idx = (7 - rank) * 8 + file;
+            const idx = tableIndex(size, type, rank, file);
             mgW += VALUE[type] + PST_MG[type][idx];
             egW += VALUE_EG[type] + PST_EG[type][idx];
             if (type === PAWN) {
@@ -176,7 +184,7 @@ export function evaluate(pos) {
                 if (type === BISHOP) bishopsW++;
             }
         } else {
-            const idx = rank * 8 + file;
+            const idx = tableIndex(size, type, size - 1 - rank, file);
             mgB += VALUE[type] + PST_MG[type][idx];
             egB += VALUE_EG[type] + PST_EG[type][idx];
             if (type === PAWN) {
@@ -225,7 +233,7 @@ export function evaluate(pos) {
                     break;
                 }
             }
-            const bonus = passed ? PASSED[white ? rank : 7 - rank] : 0;
+            const bonus = passed ? PASSED[(white ? rank : size - 1 - rank) + 8 - size] : 0;
             if (white) {
                 mgW += (bonus >> 1) - pen;
                 egW += bonus - pen;
@@ -252,7 +260,9 @@ export function evaluate(pos) {
         const loser = pos.kings[strong ^ 1];
         const winnerKing = pos.kings[strong];
         const lf = loser & 7; const lr = loser >> 4;
-        const center = Math.max(3 - lf, lf - 4) + Math.max(3 - lr, lr - 4);
+        const near = (size - 1) >> 1;
+        const far = size >> 1;
+        const center = Math.max(near - lf, lf - far) + Math.max(near - lr, lr - far);
         const dist = Math.abs(lf - (winnerKing & 7)) + Math.abs(lr - (winnerKing >> 4));
         const mop = center * 10 + (14 - dist) * 4;
         score += strong === WHITE ? mop : -mop;
@@ -304,7 +314,8 @@ class Searcher {
         this.limit = opt.nodeLimit ?? 100000;
         this.deadline = Date.now() + (opt.maxMs ?? 8000);
         this.abort = false;
-        this.nullMove = opt.nullMove !== false;
+        // 小さい盤は手が詰まりやすいので、手番を渡す読み（ヌルムーブ）はしない
+        this.nullMove = opt.nullMove !== false && pos.size === 8;
         // ここまでの局面の指紋（最後が今の局面）
         this.keyCount = 0;
         const start = Math.max(0, gameKeys.length - 512);
