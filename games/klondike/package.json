@@ -10,7 +10,7 @@
   "portal": {
     "variants": [
       "3枚めくり",
-      "札を全部見せる", "2組のトランプ"
+      "札を全部見せる", "2組のトランプ", "ベガス（点）"
     ],
     "playingCards": true,
     "original": "Klondike",

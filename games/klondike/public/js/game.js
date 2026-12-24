@@ -7,6 +7,7 @@
  *   { type: 'draw' }                         山札からめくる（山札がなければ、めくった札を山札に戻す）
  *   { type: 'move', from, to, count }        from の上から count 枚を to へ動かす
  * 2組のトランプ（decks: 2。104枚）は、場が9列・組札が8つ（'f0'〜'f7'。i % 4 がスート）。card % 52 が札の種類で、52 以上は2組目
+ * ベガス（vegas: true。1組だけ）：山札は、1枚めくりは1周・3枚めくりは3周まで。点は「組札の枚数×5−52」
  * 局面は、シード・めくる枚数・組の数・操作の列から再現できる（replay）。「元に戻す」は、最後の操作を除いて再現する
  */
 
@@ -19,6 +20,10 @@ export const DRAW_COUNTS = [1, 3];
 export const PILES2 = 9; // 2組のときの場の列
 export const normalizeDecks = (value) => (Number(value) === 2 ? 2 : 1);
 export const KING = RANKS - 1;
+export const VEGAS_COST = 52; // ベガス：配るたびの払い
+export const VEGAS_PER_CARD = 5; // 組札1枚ごとの受け取り
+export const vegasScore = (game) => game.foundations.reduce((a, b) => a + b, 0) * VEGAS_PER_CARD - VEGAS_COST;
+export const vegasPasses = (draw) => (normalizeDraw(draw) === 3 ? 3 : 1); // 山札を通せる回数
 
 export const suitOf = (card) => Math.floor(card / RANKS) % SUITS;
 export const rankOf = (card) => card % RANKS;
@@ -41,7 +46,7 @@ export function mixSeed(base, index) {
 export const seedFromText = (text) => hashSeed(text);
 
 // 配る：列 i に i+1 枚（一番上だけ表）、残りの24枚が山札
-export function createGame({ seed, draw = 1, decks = 1 }) {
+export function createGame({ seed, draw = 1, decks = 1, vegas = false }) {
     const two = normalizeDecks(decks) === 2;
     const deck = shuffle(Array.from({ length: SUITS * RANKS * (two ? 2 : 1) }, (_, i) => i), createRandom(seed));
     const tableau = [];
@@ -58,6 +63,7 @@ export function createGame({ seed, draw = 1, decks = 1 }) {
         tableau,
         commands: [],
         won: false,
+        ...(vegas && !two && { vegas: true, pass: 1 }), // pass：今が山札の何周目か
         // 2組は同じ種類の札が2枚あるので、どちらを置いたかを組札ごとに覚える
         ...(two && { decks: 2, foundationCards: Array.from({ length: SUITS * 2 }, () => []) })
     };
@@ -125,7 +131,17 @@ export function moveError(game, { from, to, count = 1 }) {
     return '場所が正しくありません';
 }
 
-export const canDraw = (game) => !game.won && (game.stock.length > 0 || game.waste.length > 0);
+// ベガスは、決まった周の数を使い切ると、山札に戻せない
+export const canDraw = (game) => !game.won && (game.stock.length > 0 || (game.waste.length > 0 && !(game.vegas && game.pass >= vegasPasses(game.draw))));
+
+// ベガスでは、めくる・伏せた札が表になる手より前へは戻せない（見た札を知ったうえで打ち直せないように）
+export function canUndo(game) {
+    if (!game.commands.length) return false;
+    if (!game.vegas) return true;
+    const last = game.commands[game.commands.length - 1];
+    if (last.type === 'draw') return false;
+    return !last.flip;
+}
 
 function removeFrom(game, from, count) {
     if (from === 'w') return game.waste.splice(-1);
@@ -156,6 +172,7 @@ export function applyCommand(game, command) {
         } else {
             game.stock = game.waste.reverse();
             game.waste = [];
+            if (game.vegas) game.pass++;
             events.push({ type: 'recycle' });
         }
         game.commands.push({ type: 'draw' });
@@ -182,7 +199,9 @@ export function applyCommand(game, command) {
                 events.push({ type: 'flip', card, pile: pileIndex(command.from) });
             }
         }
-        game.commands.push({ type: 'move', from: command.from, to, count });
+        // flip：ベガスの「元に戻す」で、札が表になった手かを見るための印
+        const flip = game.vegas && events.some(event => event.type === 'flip');
+        game.commands.push({ type: 'move', from: command.from, to, count, ...(flip && { flip: true }) });
         if (game.foundations.every(n => n === RANKS)) {
             game.won = true;
             events.push({ type: 'win' });
@@ -193,8 +212,8 @@ export function applyCommand(game, command) {
 }
 
 // シード・めくる枚数・操作の列から局面を再現する（正しくない操作があれば投げる）
-export function replay({ seed, draw, decks, commands = [] }) {
-    const game = createGame({ seed, draw, decks });
+export function replay({ seed, draw, decks, vegas, commands = [] }) {
+    const game = createGame({ seed, draw, decks, vegas });
     for (const command of commands) {
         const result = applyCommand(game, command);
         if (!result.ok) throw new Error(`再現できない操作: ${JSON.stringify(command)}（${result.error}）`);
@@ -204,8 +223,8 @@ export function replay({ seed, draw, decks, commands = [] }) {
 
 // 元に戻す：最後の操作を除いた局面（戻すものがなければ null）
 export function undo(game) {
-    if (!game.commands.length) return null;
-    return replay({ seed: game.seed, draw: game.draw, decks: game.decks, commands: game.commands.slice(0, -1) });
+    if (!canUndo(game)) return null;
+    return replay({ seed: game.seed, draw: game.draw, decks: game.decks, vegas: game.vegas, commands: game.commands.slice(0, -1) });
 }
 
 // 今できる操作の一覧（めくるを含む）
