@@ -5,7 +5,7 @@
  * - 四隅は角、中央は玉座。王が角に着いたら、その角を金の枠で光らせて知らせる
  */
 
-import { ATK, sideOfSeat, normalizeSize } from './rules.js';
+import { ATK, MAX_PLY, sideOfSeat, normalizeSize, blockedReason } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, pieceSvg, sidePieceSvg, SIDE_NAME } from './art.js';
@@ -23,6 +23,7 @@ import { FISCHER_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'hnefatafl.settings';
 const RESULT_DELAY_MS = 1300;
+const LIMIT_WARN_PLY = 20; // 引き分けの手数まで、残りがこれ以下なら知らせる
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -221,6 +222,10 @@ class UI {
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
         $('#hint').addEventListener('click', () => this.showHint());
+        $('#log-open').addEventListener('click', () => {
+            this.renderLog();
+            $('#log-dialog').showModal();
+        });
         document.querySelectorAll('dialog').forEach(dialog => {
             dialog.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dialog.close()));
             // 窓の中の余白では閉じない。外側（背景）を押したときだけ閉じる
@@ -284,12 +289,11 @@ class UI {
             this.renderBoard(view);
             return;
         }
-        if (this.selected >= 0) {
-            music.play('error');
-            this.toast('そのマスへは動かせません');
-            this.selected = -1;
-            this.renderBoard(view);
-        }
+        // 動かせないときは理由を出し、選んだ駒はそのままにする
+        const piece = view.board[sq];
+        if (!piece && this.selected < 0) return;
+        music.play('error');
+        this.toast(piece ? '相手の駒です' : blockedReason(view.board, view.size, this.selected, sq));
     }
 
     undo() {
@@ -347,7 +351,7 @@ class UI {
             <p>タイトルで、11×11（攻め手24・守り手12＋王。標準）か9×9（攻め手16・守り手8＋王。短め）を選べます。</p>
             ${pic('size')}
             <h3>操作</h3>
-            <p>動かせる駒を押すと選ばれ、動かせるマスに点（取れるマスは赤い枠）が出ます。そのマスを押すと動かします。もう一度同じ駒を押すと選びなおせます。直前の手は動かす前と後のマスが色づき、取られた駒のマスには×が出ます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。CPU 戦では、攻め手と守り手のどちらを持つかを選べます。</p>
+            <p>動かせる駒を押すと選ばれ、動かせるマスに点（取れるマスは赤い枠）が出ます。そのマスを押すと動かします。もう一度同じ駒を押すと選びなおせます。直前の手は動かす前と後のマスが色づき、取られた駒のマスには×が出ます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。盤の上の「記録」で、指した手を新しい順に見られます。CPU 戦では、攻め手と守り手のどちらを持つかを選べます。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい・ふつう・つよい の3つ。やさしいはほとんど思いつきで動かします。ふつうは、少し先を見て駒を取り合いますが、ときどき見落とします。つよいは、王の道・包囲・角の守りを見ながら、数手先まで読みます。</p>`;
     }
@@ -365,6 +369,7 @@ class UI {
         this.renderPlayers(view);
         this.renderStatus(view);
         this.renderBoard(view);
+        if ($('#log-dialog').open) this.renderLog();
         $('#undo').disabled = !view.canUndo;
         // ヒントと「一手戻す」はローカル対戦だけ
         $('#undo').hidden = Boolean(this.controller.isOnline);
@@ -409,6 +414,10 @@ class UI {
             if (mine) text = this.hotseat(view) ? `${this.nameOf(view.current)}の番です` : 'あなたの番です';
             else text = view.players[view.current].isCPU ? 'CPU が考えています' : `${this.nameOf(view.current)}の番です`;
             if (mine && this.selected >= 0) text += '（動かす先を選びます）';
+            // 引き分けが近いときは、下の行で知らせる（repeat のないビューでは出さない）
+            if (view.repeat >= 2) text += '\n同じ局面が2回目（もう1回で引き分け）';
+            const left = MAX_PLY - view.ply;
+            if (left <= LIMIT_WARN_PLY) text += `\nあと${left}手で引き分け`;
         }
         $('#status').textContent = text;
     }
@@ -487,6 +496,14 @@ class UI {
         $('#result-title').textContent = title;
         $('#result-text').innerHTML = `<span class="score">${side ? sidePieceSvg(side) : ''}${why}</span>`;
         $('#result').showModal();
+    }
+
+    // ---- 記録 ----
+
+    // 指した手の記録（新しい順）
+    renderLog() {
+        const logs = this.view?.logs ?? [];
+        $('#log').innerHTML = logs.length ? [...logs].reverse().map(line => `<li>${escapeHtml(line)}</li>`).join('') : '<li>まだ指していません</li>';
     }
 
     // ---- ヒント ----
