@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
-    MAX_ROWS, MODES, PLAY_VARIANTS, boardCount, boardWidth, dailySeed, evaluateGuess, jstDate, maxRows, pickAnswer, pickAnswers, createRandom, shareText, variantResult
+    MAX_ROWS, MODES, PLAY_VARIANTS, boardCount, boardWidth, dailySeed, escapeSecret, evaluateGuess, jstDate, secretsFor, suggest, maxRows, pickAnswer, pickAnswers, createRandom, shareText, variantResult
 } from '../public/js/logic.js';
 import { answerText } from '../public/js/logic.js';
 
 describe('遊び方ごとの回数・盤の数', () => {
     it('ふつうは従来の10回・1盤。ハードコアは4回、毎日の1問は6回、ダブルは7回・2盤', () => {
-        expect(PLAY_VARIANTS).toEqual(['standard', 'daily', 'hardcore', 'double']);
+        expect(PLAY_VARIANTS).toEqual(['standard', 'daily', 'hardcore', 'double', 'quad', 'escape']);
         expect(maxRows('standard')).toBe(MAX_ROWS);
         expect(maxRows('hardcore')).toBe(4);
         expect(maxRows('daily')).toBe(6);
         expect(maxRows('double')).toBe(7);
-        expect(PLAY_VARIANTS.map(boardCount)).toEqual([1, 1, 1, 2]);
+        expect(maxRows('quad')).toBe(9);
+        expect(maxRows('escape')).toBe(12);
+        expect(PLAY_VARIANTS.map(boardCount)).toEqual([1, 1, 1, 2, 4, 1]);
     });
 });
 
@@ -35,6 +37,49 @@ describe('答えの決め方（pickAnswers）', () => {
                 expect(b).toHaveLength(boardWidth(mode));
             }
         }
+    });
+});
+
+describe('4つ同時', () => {
+    it('答えは別々の4語で、1つ目は従来と同じ。全部当てたら勝ち', () => {
+        for (const mode of MODES) {
+            for (let seed = 0; seed < 100; seed++) {
+                const secrets = pickAnswers(mode, 'quad', seed);
+                expect(new Set(secrets).size).toBe(4);
+                expect(secrets[0]).toBe(pickAnswers(mode, 'standard', seed)[0]);
+            }
+        }
+        const secrets = ['あ', 'い', 'う', 'え'];
+        expect(variantResult('quad', ['あ', 'い', 'う'], secrets)).toBe(null);
+        expect(variantResult('quad', ['あ', 'い', 'う', 'え'], secrets)).toBe('win');
+        expect(variantResult('quad', ['あ', 'い', 'う', ...Array(6).fill('ず')], secrets)).toBe('lose');
+    });
+});
+
+describe('答えが逃げる', () => {
+    it('同じ単語の順なら同じ答えになり、前の行の色は変わらない', () => {
+        for (const mode of MODES) {
+            const words = [];
+            const colors = [];
+            for (let i = 0; i < maxRows('escape'); i++) {
+                const secret = escapeSecret(mode, words);
+                const word = suggest(mode, words.map((w, k) => ({ word: w, result: colors[k] })));
+                words.push(word);
+                const next = secretsFor(mode, 'escape', 1, words)[0];
+                expect(next).toBe(escapeSecret(mode, words));
+                words.slice(0, -1).forEach((w, k) => expect(evaluateGuess(w, next)).toEqual(colors[k]));
+                colors.push(evaluateGuess(word, next));
+                expect(secret).toHaveLength(boardWidth(mode));
+                if (next === word) break;
+            }
+            // 候補に合う言葉を入れていけば、追いつめられる
+            expect(variantResult('escape', words, [escapeSecret(mode, words)])).toBe('win');
+        }
+    });
+
+    it('候補が残っている間は、当たりにしない', () => {
+        const first = pickAnswers('word', 'standard', 1)[0];
+        expect(escapeSecret('word', [first])).not.toBe(first);
     });
 });
 

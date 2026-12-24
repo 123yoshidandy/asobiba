@@ -13,19 +13,20 @@ export const MAX_ROWS = 10;
 export const MODES = ['word', 'pokemon'];
 
 // 遊び方（モード＝答えの種類とは別の軸）。standard が従来のルール
-// daily：日付（JST）から答えが決まる、1日1回の問題　hardcore：4回まで　double：2つの盤に同じ答えを入れる（2つとも当てたら勝ち）
-export const PLAY_VARIANTS = ['standard', 'daily', 'hardcore', 'double'];
+// daily：日付（JST）から答えが決まる、1日1回の問題　hardcore：4回まで　double・quad：2つ・4つの盤に同じ入力を使う（全部当てたら勝ち）
+// escape：答えを先に決めず、予想のたびに、残る候補がいちばん多くなる色を返す（1人用）
+export const PLAY_VARIANTS = ['standard', 'daily', 'hardcore', 'double', 'quad', 'escape'];
 export const ONLINE_VARIANTS = ['standard', 'hardcore']; // 対戦の部屋で選べる遊び方
-export const VARIANT_ROWS = { standard: MAX_ROWS, daily: 6, hardcore: 4, double: 7 };
+export const VARIANT_ROWS = { standard: MAX_ROWS, daily: 6, hardcore: 4, double: 7, quad: 9, escape: 12 };
 
 // その遊び方で挑戦できる回数
 export function maxRows(variant) {
     return VARIANT_ROWS[variant] ?? MAX_ROWS;
 }
 
-// 盤の数（ダブルは2つ）
+// 盤の数（ダブルは2つ、4つ同時は4つ）
 export function boardCount(variant) {
-    return variant === 'double' ? 2 : 1;
+    return { double: 2, quad: 4 }[variant] ?? 1;
 }
 
 const POKEMON_NAME_SET = new Set(POKEMON_NAMES);
@@ -106,7 +107,7 @@ export function pickAnswer(mode, random) {
     return answer + BLANK.repeat(boardWidth(mode) - answer.length);
 }
 
-// 答えを選ぶ（盤の数だけ。ダブルは同じ答えにならないよう引き直す）。1つ目は pickAnswer と同じなので、従来のシードから同じ答えが決まる
+// 答えを選ぶ（盤の数だけ。同じ答えにならないよう引き直す）。1つ目は pickAnswer と同じなので、従来のシードから同じ答えが決まる
 export function pickAnswers(mode, variant, seed) {
     const random = createRandom(seed);
     const answers = [pickAnswer(mode, random)];
@@ -115,6 +116,33 @@ export function pickAnswers(mode, variant, seed) {
         if (!answers.includes(next)) answers.push(next);
     }
     return answers;
+}
+
+// 色の並びの手がかりの多さ（緑の数, 黄の数）。候補の数が同じ組は、手がかりの少ないほうを選ぶ
+const clue = (pattern) => [pattern.split('correct').length - 1, pattern.split('present').length - 1];
+
+// 「逃げる」の答え：入れた単語の順に、色が同じになる候補の組のうち、いちばん大きい組だけを残す
+// 同じ単語の順なら、いつも同じ結果になる。返すのは残った候補の先頭（どの候補でも、これまでの色は同じ）
+export function escapeSecret(mode, words) {
+    const width = boardWidth(mode);
+    let candidates = answerList(mode).map(answer => answer + BLANK.repeat(width - answer.length));
+    for (const word of words) {
+        const groups = new Map();
+        for (const candidate of candidates) {
+            const pattern = evaluateGuess(word, candidate).join();
+            if (!groups.has(pattern)) groups.set(pattern, []);
+            groups.get(pattern).push(candidate);
+        }
+        // 数が同じなら、緑が少ない→黄が少ない→並びの順（全部緑の組は、ほかに選べる組があれば選ばない）
+        [, candidates] = [...groups].sort(([a, x], [b, y]) =>
+            y.length - x.length || clue(a)[0] - clue(b)[0] || clue(a)[1] - clue(b)[1] || (a < b ? -1 : 1))[0];
+    }
+    return candidates[0];
+}
+
+// 盤ごとの答え。「逃げる」は、これまでに入れた単語で変わる
+export function secretsFor(mode, variant, seed, words = []) {
+    return variant === 'escape' ? [escapeSecret(mode, words)] : pickAnswers(mode, variant, seed);
 }
 
 // 日本時間（JST）の日付 'YYYY-MM-DD'（毎日の1問は、世界のどこで開いても同じ日付になる）
@@ -219,7 +247,12 @@ export function suggest(mode, guesses) {
     return candidates.reduce((best, c) => (score(c) > score(best) ? c : best));
 }
 
-// 決着したあとに見せる正解（ダブルは2つ。後ろの空白は外す）。決着していなければ空文字
+// 盤ごとの答えを並べた文（後ろの空白は外す）
+export function joinAnswers(secrets) {
+    return secrets.map(trimBlanks).join(secrets.length > 2 ? '・' : ' と ');
+}
+
+// 決着したあとに見せる正解（盤の数だけ）。決着していなければ空文字
 export function answerText(variant, words, secrets) {
-    return variantResult(variant, words, secrets) ? `正解：${secrets.map(trimBlanks).join(' と ')}` : '';
+    return variantResult(variant, words, secrets) ? `正解：${joinAnswers(secrets)}` : '';
 }
