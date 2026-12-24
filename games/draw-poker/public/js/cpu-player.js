@@ -6,7 +6,7 @@
  * - 交換の前は、その手が交換でどこまで伸びるか（見込み）で判断する（planDraw：捨てる札の組み合わせごとに、山札から引いた手の強さの平均を調べる）
  * - 相手に勝つ確率（equity）は、相手ごとに「自分が上回る確率」を掛け合わせて出し、ポットオッズ（コールに出す額 ÷ コールしたあとのポット）と比べる
  *
- * - easy（やさしい）は、いまの手の強さだけで素直に動く（強ければ賭ける・弱ければ降りる。ポットオッズは見ない）。ときどきでたらめな手も打つ
+ * - easy（やさしい）は、いまの手の強さだけで素直に動く（強ければ賭ける・弱ければ降りる。ポットオッズは見ない）。半分より多くは、でたらめな手を打つ（60%）
  *   交換は、ペアなどを残す決まりきったやり方
  * - normal（ふつう）は、ポットオッズと手の強さで判断する。相手は「ふつうの手」とみなす（何枚替えたかや賭け方は読まない）。判断に少し揺れがある
  *   交換は、ペアなどを残す決まりきったやり方
@@ -20,7 +20,7 @@ import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
-    easy: { simple: true, wild: 0.18, ruleDraw: true },
+    easy: { simple: true, wild: 0.6, ruleDraw: true },
     normal: { noise: 0.12, ruleDraw: true },
     strong: { samples: 48, model: true, bluff: 0.18, slow: 0.2, foldFactor: 1.5, raiseMargin: 0.3 }, // 割に合わないコールは早めに降り、上げるのは勝ちが固いときだけ
     random: { random: true } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
