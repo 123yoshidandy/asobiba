@@ -34,9 +34,13 @@
             </div>
             <div class="title-art" id="title-art" aria-hidden="true"></div>
             <h1 data-title-size="l" class="logo">麻雀</h1>
-            <p class="subtitle">リーチ麻雀・4人打ち</p>
+            <p class="subtitle" id="subtitle">リーチ麻雀・4人打ち</p>
             <div class="setup">
                 <div class="setup-options">
+                    <div class="segment" id="count" role="radiogroup" aria-label="人数">
+                        <button data-count="4" role="radio">4人</button>
+                        <button data-count="3" role="radio">3人</button>
+                    </div>
                     <div class="segment" id="length" role="radiogroup" aria-label="対局の長さ">
                         <button data-length="east" role="radio">東風戦</button>
                         <button data-length="south" role="radio">半荘戦</button>

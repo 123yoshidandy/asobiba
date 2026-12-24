@@ -6,7 +6,7 @@
  * 各プレイヤーには、そのプレイヤーから見える状態（ビュー）だけを送る。ほかの人の手牌と牌山は送らない
  */
 
-import Game, { PLAYER_COUNT, COMMAND_FIELDS } from '../../public/js/game.js';
+import Game, { PLAYER_COUNT, SANMA_PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, cpuActors, normalizeLevel } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
@@ -15,15 +15,27 @@ import { levelSettings } from 'netplay-kit/server/level-settings.js';
 // ロビーの設定（CPU の強さは levelSettings が足す）
 const level = levelSettings(normalizeLevel, {
     base: {
-        defaults: () => ({ length: 'east' }),
-        validate: (patch, current) => ({ length: ['east', 'south'].includes(patch?.length) ? patch.length : current.length })
+        // count：'auto'（部屋の人数で決める）・'4'・'3'。設定がない古い部屋は 'auto'
+        defaults: () => ({ length: 'east', count: 'auto' }),
+        validate: (patch, current) => ({
+            length: ['east', 'south'].includes(patch?.length) ? patch.length : current.length,
+            count: ['auto', '4', '3'].includes(patch?.count) ? patch.count : current.count ?? 'auto'
+        })
     }
 });
 
 export default {
-    minPlayers: PLAYER_COUNT,
+    minPlayers: SANMA_PLAYERS,
     maxPlayers: PLAYER_COUNT,
     allowCpu: true,
+    // 3人なら3人打ち、4人なら4人打ち。設定で人数を決めたときは、そろえて始める
+    canStart: (lobby) => {
+        const want = lobby.settings?.count;
+        const have = lobby.players.filter(p => !p.left).length;
+        if (want === '3' && have !== SANMA_PLAYERS) return '3人打ちの設定です。3人にしてください';
+        if (want === '4' && have !== PLAYER_COUNT) return '4人打ちの設定です。4人そろえてください（CPU も足せます）';
+        return null;
+    },
 
     // ロビーの設定：東風戦か半荘戦か
     settings: level,
@@ -31,7 +43,8 @@ export default {
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）。東風戦か半荘戦かは部屋の設定から
     create: ({ players, random, settings }) => new Game(players, {
         seed: Math.floor(random() * 2 ** 32), level: level.of(settings),
-        length: settings?.length === 'south' ? 'south' : 'east'
+        length: settings?.length === 'south' ? 'south' : 'east',
+        sanma: players.length === SANMA_PLAYERS
     }),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する

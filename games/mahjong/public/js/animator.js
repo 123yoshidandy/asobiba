@@ -10,13 +10,19 @@
 
 import * as Motion from './motion/motion.js';
 
+// 席の、自分（from）から見た位置。0：自分（下）・1：下家（右）・2：対面（上）・3：上家（左）。3人打ちは対面を使わない
+export function relOf(view, seat, from = view.you) {
+    const count = view.players.length;
+    const diff = (seat - from + count) % count;
+    return count === 3 && diff === 2 ? 3 : diff;
+}
+
 const DISCARD_MS = 360;   // 打牌が河へ飛ぶ
 const DRAW_MS = 320;      // ツモ牌が手へ飛ぶ
 const HAND_MS = 200;      // 手牌の隙間を詰める
 
 const $ = id => document.getElementById(id);
 const panelEl = rel => (rel === 0 ? $('mine') : document.querySelector(`.panel[data-rel="${rel}"]`));
-const relOf = (view, seat) => (seat - view.you + 4) % 4;
 
 // 描き直す前に測る（動かさない設定なら測らない）
 export function measure() {
