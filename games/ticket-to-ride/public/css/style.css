@@ -347,3 +347,10 @@ button.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px rgba(127, 232, 255,
 /* 結果の窓の3つのボタンは、狭い画面でも1段に収める */
 #result .buttons { gap: 8px; }
 #result .buttons .btn { flex: 1 1 0; min-width: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+
+/* 色だけに頼らない持ち主の印（地図の線と同じ。席 1 は点、2 は線、3 は二点、4 は三点） */
+.pl-dot { position: relative; }
+:is(.pl.seat1 .pl-dot, .pl-dot.seat1)::after, :is(.pl.seat3 .pl-dot, .pl-dot.seat3)::after, :is(.pl.seat4 .pl-dot, .pl-dot.seat4)::after, :is(.pl.seat2 .pl-dot, .pl-dot.seat2)::after { content: ''; position: absolute; inset: 3px; border-radius: 50%; background: #fff; }
+:is(.pl.seat2 .pl-dot, .pl-dot.seat2)::after { inset: 3.5px 1px; border-radius: 0; }
+:is(.pl.seat3 .pl-dot, .pl-dot.seat3)::after { inset: 3.5px auto 3.5px 1px; width: 2px; box-shadow: 5px 0 0 #fff; }
+:is(.pl.seat4 .pl-dot, .pl-dot.seat4)::after { inset: 3.5px auto 3.5px .5px; width: 2px; box-shadow: 3px 0 0 #fff, 6px 0 0 #fff; }
