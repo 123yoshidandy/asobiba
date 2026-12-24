@@ -1,0 +1,46 @@
+{
+  "name": "shiritori-cards",
+  "shellKit": "table",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "しりとりの早出しカード",
+    "aliases": [
+      "かなふだしりとり",
+      "しりとりカード",
+      "ことば遊び"
+    ],
+    "genres": [
+      "カードゲーム",
+      "リアルタイム"
+    ],
+    "players": [
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "minutes": [
+      3,
+      10
+    ],
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "undo": "早い者勝ちのリアルタイムのゲームで、出した言葉を戻すと時間を巻き戻せてしまう"
+    }
+  }
+}
