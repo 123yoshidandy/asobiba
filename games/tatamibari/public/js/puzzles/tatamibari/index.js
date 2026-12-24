@@ -38,12 +38,12 @@ function reasonText(puzzle, found) {
     if (!reason) {
         return cell === undefined
             ? `${own} は、ほかの記号や線をよけると、この形しか置けません`
-            : `色のマスに届くのは、この ${own} の長方形だけで、形もこれに決まります`;
+            : `点線の丸のマスに届くのは、この ${own} の長方形だけで、形もこれに決まります`;
     }
-    if (reason.kind === 'common') return `色のマスは ${mark(reason.clue)} がどう置いても通ります。よけると、${own} はこの形です`;
-    if (reason.kind === 'only') return `色のマスに届くのは ${own} だけです。そこを通る形は、これに決まります`;
+    if (reason.kind === 'common') return `点線の丸のマスは ${mark(reason.clue)} がどう置いても通ります。よけると、${own} はこの形です`;
+    if (reason.kind === 'only') return `点線の丸のマスに届くのは ${own} だけです。そこを通る形は、これに決まります`;
     if (reason.kind === 'cross') return `${own} のほかの形は、線が十字になるので置けません。これに決まります`;
-    const lost = reason.empty === undefined ? '色のマスに届く長方形がなく' : `${mark(reason.empty)} の置き場がなく`;
+    const lost = reason.empty === undefined ? '点線の丸のマスに届く長方形がなく' : `${mark(reason.empty)} の置き場がなく`;
     if (reason.kind === 'dead') return `${own} をほかの形にすると、${lost}なるものがあります。残るのはこれです`;
     return `${own} を別の形にして先へ進めると、${lost}なります。残るのはこれです`;
 }
@@ -122,7 +122,7 @@ const tatamibari = {
         const show = (rect, message, why = []) => {
             const cells = cellsOf(rect, puzzle.width);
             const missing = rectEdges(puzzle, rect).filter(edge => !drawn.has(edge));
-            return { input: { edges: missing, value: 1 }, cells: [...cells, ...why.filter(x => !cells.includes(x)).map(x => ({ why: x }))], message };
+            return { input: { edges: missing, value: 1 }, cells: [...cells, ...why.map(x => ({ why: x }))], message };
         };
         // ふちの線が足りない、答えの長方形
         const open = answer.rects.filter(rect => rectEdges(puzzle, rect).some(edge => !drawn.has(edge)));

@@ -117,6 +117,9 @@ describe('ヒントの理由', () => {
                 const hint = tatamibari.hint(puzzle, state);
                 hint.input.edges.forEach(edge => expect(answer.edges).toContain(edge));
                 expect(hint.message).not.toContain('こうなります');
+                expect(hint.message).not.toContain('undefined');
+                // 文が指すマスは、長方形の中にあっても渡す
+                if (hint.message.includes('点線の丸のマス')) expect(hint.cells.some(x => x.why !== undefined)).toBe(true);
                 state = tatamibari.applyInput(puzzle, state, hint.input);
             }
             expect(tatamibari.check(puzzle, state).solved).toBe(true);
