@@ -1,0 +1,36 @@
+{
+  "name": "dice-shops",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "さいころ六軒",
+    "aliases": [
+      "さいころろっけん",
+      "6軒"
+    ],
+    "genres": [
+      "ダイス"
+    ],
+    "minutes": [
+      10,
+      20
+    ],
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "undo": "サイコロの目を見たあとで戻すと、置き直しや振り直しができて有利になる"
+    }
+  }
+}
