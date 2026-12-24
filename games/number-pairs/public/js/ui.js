@@ -13,6 +13,8 @@ export default class UI extends Shell {
         this.selected = -1;
         this.hinted = [];
         this.cells = [];
+        this.race = null;        // オンラインの対戦の進め方（solo-race-kit の SoloRaceSession。online.js が渡す）
+        this.onlineLeave = null; // オンラインの対戦中の「ホーム」（online.js が決める。確認してから部屋を出る）
         $('grid').addEventListener('click', (e) => {
             const button = e.target.closest('button');
             if (button) this.pick(Number(button.dataset.at));
@@ -26,8 +28,52 @@ export default class UI extends Shell {
 
     animating() { return false; }
 
+    // ---------- オンライン（同じ並びで競う）。記録・続きからの保存には数えない。記録は race が送る ----------
+
+    get isOnline() { return Boolean(this.race); }
+
+    beginOnline(game, race) {
+        this.race = race;
+        this.setOnlineTools(true);
+        this.enter(game);
+    }
+
+    endOnline() {
+        this.race = null;
+        this.setOnlineTools(false);
+        this.showTitle();
+    }
+
+    // オンラインは、戻す・ヒント・一時停止を使わない
+    setOnlineTools(online) {
+        for (const id of ['undo', 'hint', 'pause']) $(id).hidden = online;
+    }
+
+    playing() { return super.playing() && (!this.race || this.race.canPlay()); }
+
+    persist() { if (!this.isOnline) super.persist(); }
+
+    record() {
+        if (this.isOnline) this.outcome = {};
+        else super.record();
+    }
+
+    // 結果の窓は、対戦の終わりに online.js が出す
+    finish() {
+        if (this.isOnline) this.toast('ほかの人を待っています');
+        else super.finish();
+    }
+
+    holdGame() { return this.isOnline ? false : super.holdGame(); }
+
+    showTitle() {
+        if (this.isOnline) this.onlineLeave?.();
+        else super.showTitle();
+    }
+
     // 時間の進まない遊びなので、画面を離れたときは保存だけする
     pause(note = '') {
+        if (this.isOnline) return;
         if (note) this.persist();
         else super.pause();
     }
@@ -61,7 +107,7 @@ export default class UI extends Shell {
     }
 
     command(command) {
-        if (!this.playing()) return;
+        if (!this.playing() || (this.isOnline && ['undo', 'end'].includes(command.type))) return;
         const state = this.state;
         const before = { rows: state.rows, cells: state.cells };
         if (!rules.applyCommand(state, command)) return;
@@ -80,6 +126,7 @@ export default class UI extends Shell {
         this.render();
         this.updateHud();
         this.persist();
+        this.race?.changed();
         if (state.phase !== 'play') this.startLoop();
     }
 
@@ -123,8 +170,8 @@ export default class UI extends Shell {
         $('add').textContent = `書き足す（あと${state.adds}回）`;
         $('add').disabled = !rules.canAdd(state);
         $('undo').disabled = !state.log.length;
-        $('give-up').hidden = !stuck;
-        $('message').textContent = stuck ? '手詰まりです。戻すか、終えるかを選びます' : !rules.pairsOf(state.cells).length && state.phase === 'play' ? '組がありません。書き足しましょう' : '同じ数か、足して10の2つを消す';
+        $('give-up').hidden = !stuck || this.isOnline;
+        $('message').textContent = stuck ? (this.isOnline ? '手詰まりです' : '手詰まりです。戻すか、終えるかを選びます') : !rules.pairsOf(state.cells).length && state.phase === 'play' ? '組がありません。書き足しましょう' : '同じ数か、足して10の2つを消す';
     }
 
     updateHud() {

@@ -45,6 +45,8 @@ export default class UI {
         this.drag = null;
         this.cellNodes = [];
         this.resultTimer = 0;
+        this.race = null;        // オンラインの対戦の進め方（solo-race-kit の SoloRaceSession。online.js が渡す）
+        this.onlineLeave = null; // オンラインの対戦中の「ホーム」（online.js が決める。確認してから部屋を出る）
         this.buildKeyboard();
         this.bind();
         this.applySettings();
@@ -88,6 +90,19 @@ export default class UI {
         renderHelpPictures($('help'));
     }
 
+    // ---------- オンライン（同じ問題で競う）。記録・続きからの保存には数えない。記録は race が送る ----------
+
+    beginOnline(game, race) {
+        this.race = race;
+        this.enter(game);
+    }
+
+    endOnline() {
+        this.race = null;
+        this.state = null;
+        this.showTitle();
+    }
+
     // ---------- ゲームの始まり・終わり ----------
 
     startGame(mode = this.settings.mode, level = this.settings.level) {
@@ -116,6 +131,9 @@ export default class UI {
         $('mode-label').textContent = `${MODE_LABELS[state.mode]}・${LEVEL_LABELS[state.level]}`;
         for (const id of ['cluebar', 'keys', 'delete', 'undo', 'check', 'clues']) $(id).hidden = !cross;
         $('wordlist').hidden = cross;
+        // オンラインは、確かめ・ヒント・待ったを使わない
+        $('hint').hidden = this.race !== null;
+        if (this.race) $('check').hidden = $('undo').hidden = true;
         if (cross) {
             const first = state.puzzle.words[0];
             this.dir = first.dir;
@@ -129,13 +147,16 @@ export default class UI {
     // 途中の保存（操作を1つでもした、解き終わっていないゲームだけ）
     persist() {
         const state = this.state;
-        if (state && !state.done && state.log.length) saveResume('save', toSave(state));
+        if (state && !this.race && !state.done && state.log.length) saveResume('save', toSave(state));
     }
 
     command(command) {
         const state = this.state;
-        if (!state || !applyCommand(state, command)) return false;
-        if (state.done) this.finish();
+        if (!state || (this.race && !this.race.canPlay()) || !applyCommand(state, command)) return false;
+        if (this.race) {
+            this.race.changed();
+            if (state.done) this.toast('ほかの人を待っています');
+        } else if (state.done) this.finish();
         else this.persist();
         return true;
     }
@@ -343,7 +364,7 @@ export default class UI {
 
     hint() {
         const state = this.state;
-        if (!state || state.done) return;
+        if (!state || state.done || this.race) return;
         if (state.mode === 'search') {
             if (this.command({ type: 'hint' })) {
                 music.play('notify');
@@ -494,7 +515,7 @@ export default class UI {
         document.querySelectorAll('[data-level]').forEach((b) => b.addEventListener('click', () => this.setSetting('level', b.dataset.level)));
         guardStart($('start'), () => (this.savedGame() ? {} : null), () => this.startGame());
         $('resume').addEventListener('click', () => this.continueGame());
-        $('home').addEventListener('click', () => this.showTitle());
+        $('home').addEventListener('click', () => (this.race && this.onlineLeave ? this.onlineLeave() : this.showTitle()));
         $('result-home').addEventListener('click', () => this.showTitle());
         $('again').addEventListener('click', () => this.startGame(this.state.mode, this.state.level));
         for (const id of ['open-help-title', 'open-help-game']) $(id).addEventListener('click', () => $('help').showModal());
