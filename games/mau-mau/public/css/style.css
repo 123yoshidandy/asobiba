@@ -157,12 +157,13 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .setup .row { display: flex; align-items: center; gap: 12px; font-weight: 800; }
 .row-label { min-width: 48px; text-align: right; font-size: 14px; color: var(--muted); }
 .setup .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 4px; }
-/* ルールを変える（札・配る枚数・休み札）。ふだんは閉じて、タイトル画面を低く保つ */
-.rule-options { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.rule-options summary { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 8px; color: var(--muted); font-size: 14px; font-weight: 800; cursor: pointer; }
-.rule-options summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-.rule-options[open] summary { margin-bottom: 6px; }
-.rule-options .row + .row { margin-top: 8px; }
+/* 札・配る枚数・休み札は、ふだんは閉じて、タイトル画面を低く保つ */
+/* くわしい設定（よく使わない設定をたたむ） */
+.more-settings { display: flex; flex-direction: column; align-items: center; gap: inherit; max-width: 100%; }
+.more-settings summary { display: block; max-width: 330px; margin: 0 auto; padding: 6px 12px; border-radius: 8px; color: var(--muted); font-size: 14px; font-weight: 800; line-height: 20px; text-align: center; cursor: pointer; }
+.more-settings summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.more-body { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 8px; }
+.more-body .row + .row { margin-top: 0; }
 .segment { display: inline-flex; align-items: center; gap: 4px; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, .25); }
 .segment button { min-width: 54px; height: 36px; padding: 0 10px; border: none; border-radius: 8px; background: none; color: var(--muted); font-size: 15px; font-weight: 800; cursor: pointer; }
 .segment button.on { color: #2b1a08; background: var(--gold); }

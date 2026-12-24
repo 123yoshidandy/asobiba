@@ -41,15 +41,20 @@
                 <div class="row"><span class="row-label">CPU</span>
                     <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
                 </div>
-                <div class="row"><span class="row-label">ジョーカー</span>
-                    <div class="segment" id="joker" role="radiogroup" aria-label="ジョーカー"></div>
-                </div>
-                <div class="row"><span class="row-label">トンネル</span>
-                    <div class="segment" id="tunnel" role="radiogroup" aria-label="トンネル"></div>
-                </div>
-                <div class="row"><span class="row-label">パス</span>
-                    <div class="segment" id="passes" role="radiogroup" aria-label="パスの回数"></div>
-                </div>
+                <details class="more-settings">
+                    <summary>くわしい設定<span class="more-note"></span></summary>
+                    <div class="more-body">
+                        <div class="row"><span class="row-label">ジョーカー</span>
+                            <div class="segment" id="joker" role="radiogroup" aria-label="ジョーカー" data-default="なし" data-name="ジョーカー"></div>
+                        </div>
+                        <div class="row"><span class="row-label">トンネル</span>
+                            <div class="segment" id="tunnel" role="radiogroup" aria-label="トンネル" data-default="なし" data-name="トンネル"></div>
+                        </div>
+                        <div class="row"><span class="row-label">パス</span>
+                            <div class="segment" id="passes" role="radiogroup" aria-label="パスの回数" data-default="3回" data-name="パス"></div>
+                        </div>
+                    </div>
+                </details>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -138,6 +143,7 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/more-settings.js"></script>
     <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

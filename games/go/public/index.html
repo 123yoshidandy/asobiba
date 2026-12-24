@@ -43,12 +43,6 @@
                     </div>
                     <button type="button" id="open-tsume" class="btn secondary">詰碁</button>
                 </div>
-                <div id="variant" class="segmented" role="radiogroup" aria-label="遊び方">
-                    <button type="button" role="radio" data-value="normal">ふつう</button>
-                    <button type="button" role="radio" data-value="onecolor">一色碁</button>
-                    <button type="button" role="radio" data-value="capture">石取り</button>
-                    <button type="button" role="radio" data-value="double">2手ずつ</button>
-                </div>
                 <div id="goal" class="segmented" role="radiogroup" aria-label="取る数" hidden>
                     <button type="button" role="radio" data-value="1">1子取り</button>
                     <button type="button" role="radio" data-value="3">3子取り</button>
@@ -68,30 +62,42 @@
                     <button type="button" role="radio" data-value="1"><svg class="stone" viewBox="0 0 100 100" aria-hidden="true"><use href="#s-black"/></svg>黒（先番）</button>
                     <button type="button" role="radio" data-value="2"><svg class="stone" viewBox="0 0 100 100" aria-hidden="true"><use href="#s-white"/></svg>白</button>
                 </div>
-                <div class="steppers">
-                    <div class="stepper" id="handicap">
-                        <span class="label">置き石</span>
-                        <button type="button" data-step="-1" aria-label="置き石を減らす">−</button>
-                        <output class="value"></output>
-                        <button type="button" data-step="1" aria-label="置き石を増やす">＋</button>
+                <details class="more-settings">
+                    <summary>くわしい設定<span class="more-note"></span></summary>
+                    <div class="more-body">
+                        <div id="variant" class="segmented" role="radiogroup" aria-label="遊び方" data-default="ふつう">
+                            <button type="button" role="radio" data-value="normal">ふつう</button>
+                            <button type="button" role="radio" data-value="onecolor">一色碁</button>
+                            <button type="button" role="radio" data-value="capture">石取り</button>
+                            <button type="button" role="radio" data-value="double">2手ずつ</button>
+                        </div>
+                        <div class="steppers">
+                            <div class="stepper" id="handicap" data-default="なし" data-name="置き石">
+                                <span class="label">置き石</span>
+                                <button type="button" data-step="-1" aria-label="置き石を減らす">−</button>
+                                <output class="value"></output>
+                                <button type="button" data-step="1" aria-label="置き石を増やす">＋</button>
+                            </div>
+                            <div class="stepper" id="komi" data-default="6目半" data-name="コミ">
+                                <span class="label">コミ</span>
+                                <button type="button" data-step="-1" aria-label="コミを減らす">−</button>
+                                <output class="value"></output>
+                                <button type="button" data-step="1" aria-label="コミを増やす">＋</button>
+                            </div>
+                        </div>
+                        <div class="clock-setting">
+                            <span class="clock-caption">持ち時間</span>
+                            <div id="clock" class="segmented clocks" role="radiogroup" aria-label="持ち時間" data-default="なし" data-name="持ち時間"></div>
+                        </div>
                     </div>
-                    <div class="stepper" id="komi">
-                        <span class="label">コミ</span>
-                        <button type="button" data-step="-1" aria-label="コミを減らす">−</button>
-                        <output class="value"></output>
-                        <button type="button" data-step="1" aria-label="コミを増やす">＋</button>
-                    </div>
-                </div>
-                <div class="clock-setting">
-                    <span class="clock-caption">持ち時間</span>
-                    <div id="clock" class="segmented clocks" role="radiogroup" aria-label="持ち時間"></div>
-                </div>
+                </details>
                 <div class="buttons">
                     <button id="start" class="btn primary">対局開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
                     <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
                     <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
                 </div>
+                <p class="save-note">途中の対局は「続きから」で遊べます。新しく始めると消えます（成績には数えません）</p>
             </div>
         </section>
 
@@ -198,6 +204,7 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/more-settings.js"></script>
     <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

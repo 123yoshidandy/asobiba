@@ -48,24 +48,29 @@
                     <button type="button" role="radio" data-value="1"><svg class="stone-art" viewBox="0 0 100 100" aria-hidden="true"><use href="#d-red"/></svg>赤（先手）</button>
                     <button type="button" role="radio" data-value="2"><svg class="stone-art" viewBox="0 0 100 100" aria-hidden="true"><use href="#d-blue"/></svg>青（後手）</button>
                 </div>
-                <div id="shape" class="segmented" role="radiogroup" aria-label="盤の形">
-                    <button type="button" role="radio" data-value="rhombus">ひし形</button>
-                    <button type="button" role="radio" data-value="triangle">三角（3辺）</button>
-                </div>
-                <div id="size" class="segmented" role="radiogroup" aria-label="辺の長さ">
-                    <button type="button" role="radio" data-value="7">辺7</button>
-                    <button type="button" role="radio" data-value="9">辺9</button>
-                    <button type="button" role="radio" data-value="11">辺11</button>
-                    <button type="button" role="radio" data-value="13">辺13</button>
-                </div>
-                <div id="swap-rule" class="segmented" role="radiogroup" aria-label="スワップのルール">
-                    <button type="button" role="radio" data-value="off">スワップなし</button>
-                    <button type="button" role="radio" data-value="on">スワップあり</button>
-                </div>
-                <div id="blind-rule" class="segmented cpu-only" role="radiogroup" aria-label="目隠し">
-                    <button type="button" role="radio" data-value="off">目隠しなし</button>
-                    <button type="button" role="radio" data-value="on">目隠し</button>
-                </div>
+                <details class="more-settings">
+                    <summary>くわしい設定<span class="more-note"></span></summary>
+                    <div class="more-body">
+                        <div id="shape" class="segmented" role="radiogroup" aria-label="盤の形" data-default="ひし形">
+                            <button type="button" role="radio" data-value="rhombus">ひし形</button>
+                            <button type="button" role="radio" data-value="triangle">三角（3辺）</button>
+                        </div>
+                        <div id="size" class="segmented" role="radiogroup" aria-label="辺の長さ" data-default="辺11">
+                            <button type="button" role="radio" data-value="7">辺7</button>
+                            <button type="button" role="radio" data-value="9">辺9</button>
+                            <button type="button" role="radio" data-value="11">辺11</button>
+                            <button type="button" role="radio" data-value="13">辺13</button>
+                        </div>
+                        <div id="swap-rule" class="segmented" role="radiogroup" aria-label="スワップのルール" data-default="スワップなし">
+                            <button type="button" role="radio" data-value="off">スワップなし</button>
+                            <button type="button" role="radio" data-value="on">スワップあり</button>
+                        </div>
+                        <div id="blind-rule" class="segmented cpu-only" role="radiogroup" aria-label="目隠し" data-default="目隠しなし">
+                            <button type="button" role="radio" data-value="off">目隠しなし</button>
+                            <button type="button" role="radio" data-value="on">目隠し</button>
+                        </div>
+                    </div>
+                </details>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -123,6 +128,7 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/more-settings.js"></script>
     <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

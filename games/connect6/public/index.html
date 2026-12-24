@@ -48,19 +48,24 @@
                     <button type="button" role="radio" data-value="1"><svg class="piece-art" viewBox="0 0 100 100" aria-hidden="true"><use href="#d-p1"/></svg>黒（先）</button>
                     <button type="button" role="radio" data-value="2"><svg class="piece-art" viewBox="0 0 100 100" aria-hidden="true"><use href="#d-p2"/></svg>白（後）</button>
                 </div>
-                <!-- 盤の広さと、スワップ（黒の最初の1個のあと、白が色を入れ替えられる。ON/OFF） -->
-                <div class="switches">
-                    <div id="size" class="segmented" role="radiogroup" aria-label="盤の広さ">
-                        <button type="button" role="radio" data-value="15">15×15</button>
-                        <button type="button" role="radio" data-value="19">19×19</button>
+                <details class="more-settings">
+                    <summary>くわしい設定<span class="more-note"></span></summary>
+                    <div class="more-body">
+                        <!-- 盤の広さと、スワップ（黒の最初の1個のあと、白が色を入れ替えられる。ON/OFF） -->
+                        <div class="switches">
+                            <div id="size" class="segmented" role="radiogroup" aria-label="盤の広さ" data-default="15×15">
+                                <button type="button" role="radio" data-value="15">15×15</button>
+                                <button type="button" role="radio" data-value="19">19×19</button>
+                            </div>
+                            <div id="swap" class="segmented"><button type="button" role="switch" aria-checked="false" aria-label="スワップ（先手の最初の1個のあと、後手が色を入れ替えられる）" data-default="">スワップ</button></div>
+                        </div>
+                        <div id="blind" class="segmented" role="radiogroup" aria-label="目隠し" data-default="目隠しなし">
+                            <button type="button" role="radio" data-value="off">目隠しなし</button>
+                            <button type="button" role="radio" data-value="latest">直前だけ見える</button>
+                            <button type="button" role="radio" data-value="rival">相手を隠す</button>
+                        </div>
                     </div>
-                    <div id="swap" class="segmented"><button type="button" role="switch" aria-checked="false" aria-label="スワップ（先手の最初の1個のあと、後手が色を入れ替えられる）">スワップ</button></div>
-                </div>
-                <div id="blind" class="segmented" role="radiogroup" aria-label="目隠し">
-                    <button type="button" role="radio" data-value="off">目隠しなし</button>
-                    <button type="button" role="radio" data-value="latest">直前だけ見える</button>
-                    <button type="button" role="radio" data-value="rival">相手を隠す</button>
-                </div>
+                </details>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -118,6 +123,7 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/more-settings.js"></script>
     <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

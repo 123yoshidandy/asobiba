@@ -38,19 +38,24 @@
                 <div class="row"><span class="row-label">人数</span>
                     <div class="segment" id="count" role="radiogroup" aria-label="人数"></div>
                 </div>
-                <div class="row" id="team-row"><span class="row-label">形式</span>
-                    <div class="segment" id="team" role="radiogroup" aria-label="対戦の形"></div>
-                </div>
                 <div class="row"><span class="row-label">CPU</span>
                     <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
                 </div>
                 <div class="row"><span class="row-label">ラウンド</span>
                     <div class="segment" id="rounds" role="radiogroup" aria-label="ラウンドの数"></div>
                 </div>
-                <div class="row"><span class="row-label">ルール</span>
-                    <div class="segment" id="preset" role="radiogroup" aria-label="ルールの組"></div>
-                </div>
-                <div class="rule-chips" id="rules" role="group" aria-label="ローカルルール"></div>
+                <details class="more-settings">
+                    <summary>くわしい設定<span class="more-note"></span></summary>
+                    <div class="more-body">
+                        <div class="row" id="team-row"><span class="row-label">形式</span>
+                            <div class="segment" id="team" role="radiogroup" aria-label="対戦の形" data-default="個人戦"></div>
+                        </div>
+                        <div class="row"><span class="row-label">ルール</span>
+                            <div class="segment" id="preset" role="radiogroup" aria-label="ルールの組" data-default="ふつう" data-name="ルール"></div>
+                        </div>
+                        <div class="rule-chips" id="rules" role="group" aria-label="ローカルルール"></div>
+                    </div>
+                </details>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -163,6 +168,7 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/more-settings.js"></script>
     <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

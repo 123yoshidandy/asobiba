@@ -38,21 +38,26 @@
                 <div class="row"><span class="row-label">人数</span>
                     <div class="segment" id="count" role="radiogroup" aria-label="人数"></div>
                 </div>
-                <div class="row"><span class="row-label">勝ち残り</span>
-                    <div class="segment" id="knockout" role="radiogroup" aria-label="勝ち残り戦の参加料が上がる間隔"></div>
-                </div>
                 <div class="row" id="hands-row"><span class="row-label">ハンド数</span>
                     <div class="segment" id="hands" role="radiogroup" aria-label="ハンド数"></div>
                 </div>
                 <div class="row"><span class="row-label">CPU</span>
                     <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
                 </div>
-                <div class="row"><span class="row-label">勝つ確率</span>
-                    <div class="segment" id="odds" role="radiogroup" aria-label="勝つ確率の目安"></div>
-                </div>
-                <div class="row"><span class="row-label">遊び方</span>
-                    <div class="segment" id="variants" role="group" aria-label="変わった遊び方"></div>
-                </div>
+                <details class="more-settings">
+                    <summary>くわしい設定<span class="more-note"></span></summary>
+                    <div class="more-body">
+                        <div class="row"><span class="row-label">勝ち残り</span>
+                            <div class="segment" id="knockout" role="radiogroup" aria-label="勝ち残り戦の参加料が上がる間隔" data-default="しない" data-name="勝ち残り"></div>
+                        </div>
+                        <div class="row"><span class="row-label">勝つ確率</span>
+                            <div class="segment" id="odds" role="radiogroup" aria-label="勝つ確率の目安" data-default="あり" data-name="勝つ確率"></div>
+                        </div>
+                        <div class="row"><span class="row-label">遊び方</span>
+                            <div class="segment" id="variants" role="group" aria-label="変わった遊び方" data-default=""></div>
+                        </div>
+                    </div>
+                </details>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -172,6 +177,7 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/more-settings.js"></script>
     <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

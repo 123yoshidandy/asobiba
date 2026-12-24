@@ -44,25 +44,30 @@
                     <button type="button" role="radio" data-value="normal">ふつう</button>
                     <button type="button" role="radio" data-value="strong">つよい</button>
                 </div>
-                <!-- 盤の大きさとルール：縦の高さを節約するため、1行に並べる -->
-                <div class="setup-pair">
-                    <div id="size" class="segmented" role="radiogroup" aria-label="盤の大きさ">
-                        <button type="button" role="radio" data-value="8">8×8</button>
-                        <button type="button" role="radio" data-value="10">10×10</button>
-                    </div>
-                    <div id="rule" class="segmented" role="radiogroup" aria-label="ルール">
-                        <button type="button" role="radio" data-value="standard">ふつう</button>
-                        <button type="button" role="radio" data-value="misere">逆ルール</button>
-                    </div>
-                </div>
-                <div class="setup-pair">
-                    <div class="segmented"><button type="button" id="king-flying" role="switch" aria-checked="false">とんで来る王</button></div>
-                    <div class="segmented"><button type="button" id="opening-random" role="switch" aria-checked="false" aria-label="出だしをランダムにする">出だしランダム</button></div>
-                </div>
                 <div id="color" class="segmented cpu-only" role="radiogroup" aria-label="あなたの駒">
                     <button type="button" role="radio" data-value="1"><svg class="stone" viewBox="0 0 100 100" aria-hidden="true"><use href="#p-1"/></svg>赤（先手）</button>
                     <button type="button" role="radio" data-value="2"><svg class="stone" viewBox="0 0 100 100" aria-hidden="true"><use href="#p-2"/></svg>白（後手）</button>
                 </div>
+                <details class="more-settings">
+                    <summary>くわしい設定<span class="more-note"></span></summary>
+                    <div class="more-body">
+                        <!-- 盤の大きさとルール：縦の高さを節約するため、1行に並べる -->
+                        <div class="setup-pair">
+                            <div id="size" class="segmented" role="radiogroup" aria-label="盤の大きさ" data-default="8×8">
+                                <button type="button" role="radio" data-value="8">8×8</button>
+                                <button type="button" role="radio" data-value="10">10×10</button>
+                            </div>
+                            <div id="rule" class="segmented" role="radiogroup" aria-label="ルール" data-default="ふつう">
+                                <button type="button" role="radio" data-value="standard">ふつう</button>
+                                <button type="button" role="radio" data-value="misere">逆ルール</button>
+                            </div>
+                        </div>
+                        <div class="setup-pair">
+                            <div class="segmented"><button type="button" id="king-flying" role="switch" aria-checked="false" data-default="">とんで来る王</button></div>
+                            <div class="segmented"><button type="button" id="opening-random" role="switch" aria-checked="false" aria-label="出だしをランダムにする" data-default="">出だしランダム</button></div>
+                        </div>
+                    </div>
+                </details>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -116,6 +121,7 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/more-settings.js"></script>
     <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

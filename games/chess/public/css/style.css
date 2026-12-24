@@ -119,6 +119,12 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 #screen-game { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px 8px; }
 .bar { display: flex; align-items: center; gap: 6px; flex: none; height: 40px; }
 /* 狭い画面ではバーが横にはみ出すので詰める */
+/* くわしい設定（よく使わない設定をたたむ） */
+.more-settings { display: flex; flex-direction: column; align-items: center; gap: inherit; max-width: 100%; }
+.more-settings summary { display: block; max-width: 330px; margin: 0 auto; padding: 6px 12px; border-radius: 8px; color: var(--muted); font-size: 14px; font-weight: 800; line-height: 20px; text-align: center; cursor: pointer; }
+.more-settings summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.more-body { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 8px; }
+
 @media (max-width: 480px) {
     .bar { gap: 4px; }
     .bar .icon-btn { width: 34px; height: 34px; }
