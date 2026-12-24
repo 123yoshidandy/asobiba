@@ -36,6 +36,11 @@
                     <button type="button" class="seg mode-btn" role="radio" data-mode="sprint" aria-checked="false">40列ラン</button>
                     <button type="button" class="seg mode-btn" role="radio" data-mode="ultra" aria-checked="false">2分アタック</button>
                 </div>
+                <div class="field-group" role="group" aria-label="遊び方を変える">
+                    <span class="field-label">変わった遊び方</span>
+                    <button type="button" class="seg variant-btn" data-variant="invisible" aria-pressed="false">見えない</button>
+                    <button type="button" class="seg variant-btn" data-variant="penta" aria-pressed="false">5マス</button>
+                </div>
                 <p id="mode-note" class="mode-note"></p>
                 <div class="field-group touch-group" role="radiogroup" aria-label="スマホの操作">
                     <span class="field-label">スマホの操作</span>
@@ -142,7 +147,10 @@
             <p><strong>マラソン</strong>：レベルを上げながら、積み上がるまで続けます。得点を競います。</p>
             <p><strong>40列ラン</strong>：40 列を消すまでのタイムを競います（短いほどよい）。</p>
             <p><strong>2分アタック</strong>：2 分間で、どれだけ高い得点を取れるかを競います。</p>
-            <p><strong>オンライン</strong>：「オンラインで遊ぶ」では、2〜4人（CPU も入れられます）が<strong>同じシード</strong>（ブロックの出る順が同じ）で同時に<strong>2分アタック</strong>を遊び、<strong>2 分間の得点</strong>で並びます。出口がふさがれたら、その得点で確定します。画面の上に、残り時間と全員の得点が出ます。一時停止はできません。</p>
+            <p><strong>変わった遊び方</strong>：どのモードにも重ねられ、2 つ一緒にも選べます。記録は、遊び方の組み合わせごとに分けて残します。</p>
+            <p><strong>見えないブロック</strong>：固まったブロックは、2 秒たつと薄れて<strong>見えなくなります</strong>。置いた形を覚えて積んでください。影（落ちる場所）は出ません。ゲームが終わると、全部見えます。</p>
+            <p><strong>5マスのブロック</strong>：正方形が 5 つのブロック（18 種。裏返せないので、鏡の形は別の種類）で遊びます。盤は <strong>12 列</strong>に広がり、一度に 5 列消すと 1,500 点（レベルをかけます）です。</p>
+            <p><strong>オンライン</strong>：「オンラインで遊ぶ」では、2〜4人（CPU も入れられます）が<strong>同じシード</strong>（ブロックの出る順が同じ）で同時に<strong>2分アタック</strong>を遊び、<strong>2 分間の得点</strong>で並びます。出口がふさがれたら、その得点で確定します。画面の上に、残り時間と全員の得点が出ます。一時停止はできません。部屋の設定で、見えないブロックと 5マスのブロックも選べます（全員が同じ決まりで遊びます）。</p>
             <p>どのモードも、はじめに 3 秒の待ちがあります。手を止めたり、ほかの画面に切り替えたりすると、<strong>自動で一時停止</strong>します。再開すると、2 秒数えてから動き出します。</p>
             <h3>操作</h3>
             <p><strong>スマホのボタン</strong>：画面の下のボタンで、同じことができます。</p>

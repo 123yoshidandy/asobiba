@@ -9,10 +9,10 @@
  *   一時停止・成績・最高記録は使わない。1 フレームごとに race.changed()（記録は race が差分で送る）。結果は対戦の終わりに順位の窓で出す
  */
 
-import { FPS, MODES, MODE_IDS, SPRINT_LINES, ULTRA_FRAMES, MAX_LEVEL, applyCommand, createGame, normalizeMode, step, summary } from './game.js';
+import { FPS, MODES, MODE_IDS, SPRINT_LINES, ULTRA_FRAMES, MAX_LEVEL, applyCommand, createGame, normalizeMode, step, summary, variantKey, variantLabel } from './game.js';
 import { createRepeater } from './das.js';
 import { createSwipe } from './gesture.js';
-import { CELL, GEO, COLORS, drawBoard, drawPlayfield, sceneOf } from './render.js';
+import { CELL, COLORS, geoOf, drawBoard, drawPlayfield, sceneOf } from './render.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { createSeed } from './random.js';
 import { bestText, formatClock, formatFrames, formatScore, normalizeStats, recordGame, resultTitle } from './stats.js';
@@ -31,7 +31,10 @@ const $ = (id) => document.getElementById(id);
 
 export const normalizeSettings = (raw) => ({
     mode: normalizeMode(raw?.mode),
-    touch: raw?.touch === 'swipe' ? 'swipe' : 'buttons'
+    touch: raw?.touch === 'swipe' ? 'swipe' : 'buttons',
+    // 遊び方（選んだときだけ持つ）
+    ...(raw?.penta === true ? { penta: true } : {}),
+    ...(raw?.invisible === true ? { invisible: true } : {})
 });
 
 // タイトルの絵（積み上がった盤の飾り。文字は種類）
@@ -76,7 +79,11 @@ export default class UI {
         const { mode, touch } = this.settings;
         document.querySelectorAll('.mode-btn').forEach(b => b.setAttribute('aria-checked', String(b.dataset.mode === mode)));
         document.querySelectorAll('.touch-btn').forEach(b => b.setAttribute('aria-checked', String(b.dataset.touch === touch)));
-        $('mode-note').textContent = MODES[mode].note;
+        document.querySelectorAll('.variant-btn').forEach(b => b.setAttribute('aria-pressed', String(Boolean(this.settings[b.dataset.variant]))));
+        const notes = [MODES[mode].note];
+        if (this.settings.penta) notes.push('5マス：盤は12列');
+        if (this.settings.invisible) notes.push('固まると2秒で見えなくなる');
+        $('mode-note').textContent = notes.join('。');
         $('pad').dataset.touch = touch;
         this.renderRecord();
         if (this.game) this.resize();
@@ -107,7 +114,7 @@ export default class UI {
     }
 
     renderRecord() {
-        $('record').textContent = bestText(this.stats, this.settings.mode);
+        $('record').textContent = bestText(this.stats, this.settings.mode, this.settings);
     }
 
     drawTitleArt() {
@@ -139,8 +146,14 @@ export default class UI {
     startGame() {
         const seed = createSeed();
         this.inRace = false;
-        this.enter(createGame(seed, this.settings.mode));
-        this.addLog(`${MODES[this.settings.mode].label}を始めた`);
+        const { mode, penta, invisible } = this.settings;
+        this.enter(createGame(seed, mode, { penta, invisible }));
+        this.addLog(`${MODES[mode].label}${this.variantSuffix(this.settings)}を始めた`);
+    }
+
+    variantSuffix(flags) {
+        const label = variantLabel(flags);
+        return label ? `（${label}）` : '';
     }
 
     // オンライン：配られたシードのゲームを出す（成績・記録には数えない。記録は race が送る）。再読み込みで続くときは、進んだ局面で来る
@@ -149,7 +162,7 @@ export default class UI {
         this.inRace = true;
         this.enter(game);
         this.resultShown = true;   // 結果は、対戦の終わりに順位の窓で出す
-        this.addLog('オンライン対戦（2分アタック）');
+        this.addLog(`オンライン対戦（2分アタック）${this.variantSuffix(game)}`);
     }
 
     // オンラインの部屋を出た
@@ -197,7 +210,8 @@ export default class UI {
         const { best } = recordGame(this.stats, result);
         save('stats', this.stats);
         const outcome = result.mode === 'sprint' ? (result.cleared ? 'win' : 'loss') : null;
-        recordResult({ game: GAME, id: `${GAME}-${game.seed}-${result.mode}-${this.started}`, outcome });
+        const variant = variantKey(result);
+        recordResult({ game: GAME, id: `${GAME}-${game.seed}-${result.mode}${variant ? `-${variant}` : ''}-${this.started}`, outcome });
         this.outcome = { result, best };
     }
 
@@ -211,7 +225,7 @@ export default class UI {
         const toppedOut = result.mode === 'ultra' && result.reason !== 'time';
         let main;
         let rows;
-        const common = [['プレイ時間', formatFrames(result.frames)], ['ブロック', `${result.pieces} 個`], ['最大のコンボ', `${Math.max(0, result.maxCombo)} 回`], ['4 列消し', `${result.clears[4]} 回`]];
+        const common = [['プレイ時間', formatFrames(result.frames)], ['ブロック', `${result.pieces} 個`], ['最大のコンボ', `${Math.max(0, result.maxCombo)} 回`], result.penta ? ['5 列消し', `${result.clears[5]} 回`] : ['4 列消し', `${result.clears[4]} 回`]];
         if (result.mode === 'sprint') {
             main = result.cleared ? formatFrames(result.frames) : `${result.lines} 列`;
             rows = [['得点', formatScore(result.score)], ['レベル', `${result.level}`], ...common.slice(1)];
@@ -224,12 +238,12 @@ export default class UI {
         }
         music.play(result.mode === 'sprint' ? (result.cleared ? 'win' : 'lose') : (best ? 'win' : toppedOut ? 'lose' : 'notify'));
         $('result-title').textContent = title;
-        $('result-mode').textContent = MODES[result.mode].label;
+        $('result-mode').textContent = MODES[result.mode].label + this.variantSuffix(result);
         $('result-main').textContent = main;
         $('result-list').innerHTML = rows.map(([name, value]) => `<dt>${name}</dt><dd>${value}</dd>`).join('');
         const bestLine = $('result-best');
         bestLine.hidden = false;
-        bestLine.textContent = best ? '記録を更新しました' : bestText(this.stats, result.mode);
+        bestLine.textContent = best ? '記録を更新しました' : bestText(this.stats, result.mode, result);
         this.openDialog($('result'));
     }
 
@@ -312,20 +326,21 @@ export default class UI {
         const field = $('field');
         const rect = field.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
-        const scale = Math.min((rect.width - 4) / GEO.W, (rect.height - 4) / GEO.H);
+        const geo = geoOf(this.game?.cols);
+        const scale = Math.min((rect.width - 4) / geo.W, (rect.height - 4) / geo.H);
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         this.view = { scale, dpr };
-        this.canvas.style.width = `${Math.floor(GEO.W * scale)}px`;
-        this.canvas.style.height = `${Math.floor(GEO.H * scale)}px`;
-        this.canvas.width = Math.floor(GEO.W * scale * dpr);
-        this.canvas.height = Math.floor(GEO.H * scale * dpr);
+        this.canvas.style.width = `${Math.floor(geo.W * scale)}px`;
+        this.canvas.style.height = `${Math.floor(geo.H * scale)}px`;
+        this.canvas.width = Math.floor(geo.W * scale * dpr);
+        this.canvas.height = Math.floor(geo.H * scale * dpr);
         this.swipe.setCell(CELL * scale);
     }
 
     render() {
         const { ctx, game } = this;
         if (!ctx || !game) return;
-        const k = this.canvas.width / GEO.W;
+        const k = this.canvas.width / geoOf(game.cols).W;
         ctx.setTransform(k, 0, 0, k, 0, 0);
         if (this.shake > 0 && !this.reduceMotion.matches) {
             ctx.translate((Math.random() - 0.5) * this.shake * 0.5, (Math.random() - 0.5) * this.shake * 0.5);
@@ -400,11 +415,11 @@ export default class UI {
                 break;
             case 'clear': {
                 for (const y of event.rows) this.flash.push({ y, k: 1 });
-                const names = ['', '1 列', '2 列', '3 列', '4 列'];
+                const names = ['', '1 列', '2 列', '3 列', '4 列', '5 列'];
                 if (event.count >= 4) {
                     music.play('quad');
                     this.shake = 10;
-                    this.toast(`4 列消し！ +${formatScore(event.gained)}`);
+                    this.toast(`${event.count} 列消し！ +${formatScore(event.gained)}`);
                 } else {
                     music.play('gain');
                     if (event.combo > 0) this.toast(`コンボ ${event.combo}`);
@@ -583,6 +598,7 @@ export default class UI {
 
         document.querySelectorAll('.mode-btn').forEach(b => b.addEventListener('click', () => this.setSetting('mode', b.dataset.mode)));
         document.querySelectorAll('.touch-btn').forEach(b => b.addEventListener('click', () => this.setSetting('touch', b.dataset.touch)));
+        document.querySelectorAll('.variant-btn').forEach(b => b.addEventListener('click', () => this.setSetting(b.dataset.variant, !this.settings[b.dataset.variant])));
         $('start').addEventListener('click', () => this.startGame());
         $('again').addEventListener('click', () => { $('result').close(); this.startGame(); });
         $('result-home').addEventListener('click', () => { $('result').close(); this.showTitle(); });

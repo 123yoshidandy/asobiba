@@ -6,17 +6,23 @@
  * 記録は、フレームつきの操作を短い文字にした文字列（差分送り。solo-race-kit の diffLog）。1 操作は「前の操作からのフレーム数（36 進）＋操作の文字」
  *   左 'L'・右 'R'・右回り 'C'・左回り 'W'・ソフトドロップを始める 'D'・やめる 'U'・ハードドロップ 'H'・ホールド 'K'・時間だけ進めた印 'S'（logOf が足す）
  *   例 '1L3C0H12D' のように並ぶ。同じ記録を再生すれば、同じ局面になる（乱数はシード、時間はフレーム）
+ * 部屋の設定：invisible（見えないブロック）・penta（5マスのブロック）。古い部屋には無いので、無ければ今までの決まり
  * 伏せ情報はない（ブロックの出る順はシードで決まるので、端末を調べれば先は分かる。不正は防がない。docs/online-solo-race.md）
  * CPU は、置き場所を評価して 1 個ずつ置くボット（穴・高さ・でこぼこを避け、列を消す）。強さは、1 個にかける時間と選びのぶれで変える（1 手＝ブロック 1 個）
  */
 
-import { COLS, FPS, TOTAL, ULTRA_FRAMES, applyCommand, createGame, replay as replayGame, step } from './game.js';
-import { CELLS } from './pieces.js';
+import { FPS, TOTAL, ULTRA_FRAMES, applyCommand, createGame, replay as replayGame, step } from './game.js';
+import { CELLS, SIZE } from './pieces.js';
 
 const SLACK_FRAMES = 2 * FPS;   // 制限時間のぶんの上に、時間のずれを受け入れる余り
 const MODE = 'ultra';
 
-export const raceSettingsOptions = [];
+export const raceSettingsOptions = [
+    { key: 'invisible', label: '置いたブロック', options: [{ value: false, label: '見えたまま' }, { value: true, label: '見えないブロック' }] },
+    { key: 'penta', label: 'ブロックの形', options: [{ value: false, label: '4マス' }, { value: true, label: '5マス' }] }
+];
+
+const variantOf = (settings) => ({ penta: settings?.penta === true, invisible: settings?.invisible === true });
 
 // 結果の短い文（帯と結果の窓）
 export const formatMeasure = (measure) => `${new Intl.NumberFormat('ja-JP').format(measure.score)}点 ${measure.lines}列`;
@@ -100,19 +106,28 @@ const BOT = {
 const fitsAt = (board, type, rot, x, y) => CELLS[type][rot].every(([cx, cy]) => {
     const px = x + cx;
     const py = y + cy;
-    return px >= 0 && px < COLS && py >= 0 && py < TOTAL && !board[py][px];
+    return px >= 0 && px < board[0].length && py >= 0 && py < TOTAL && !board[py][px];
 });
 
+// 空きと埋まりが入れ替わる回数（端は壁として埋まり。縦は上の端を空きとする）
+const countEdges = (cells, walled = true) => {
+    let count = 0;
+    let previous = walled;
+    for (const cell of cells) { if (cell !== previous) count++; previous = cell; }
+    return previous ? count : count + 1;
+};
+
 // 置いたあとの盤の良さ（高さ・穴・でこぼこは小さく、消えた列は多く）
-function evaluate(board, type, rot, x, y) {
+function evaluate(board, type, rot, x, y, penta) {
+    const cols = board[0].length;
     const grid = board.map(row => row.map(Boolean));
     for (const [cx, cy] of CELLS[type][rot]) grid[y + cy][x + cx] = true;
     const kept = grid.filter(row => !row.every(Boolean));
     const lines = TOTAL - kept.length;
-    const rows = [...Array.from({ length: lines }, () => new Array(COLS).fill(false)), ...kept];
-    const heights = new Array(COLS).fill(0);
+    const rows = [...Array.from({ length: lines }, () => new Array(cols).fill(false)), ...kept];
+    const heights = new Array(cols).fill(0);
     let holes = 0;
-    for (let c = 0; c < COLS; c++) {
+    for (let c = 0; c < cols; c++) {
         let seen = false;
         for (let r = 0; r < TOTAL; r++) {
             if (rows[r][c]) {
@@ -123,8 +138,13 @@ function evaluate(board, type, rot, x, y) {
     }
     const aggregate = heights.reduce((a, b) => a + b, 0);
     let bumpiness = 0;
-    for (let c = 1; c < COLS; c++) bumpiness += Math.abs(heights[c] - heights[c - 1]);
-    return -0.51 * aggregate + 0.76 * lines - 0.36 * holes - 0.18 * bumpiness;
+    for (let c = 1; c < cols; c++) bumpiness += Math.abs(heights[c] - heights[c - 1]);
+    if (!penta) return -0.51 * aggregate + 0.76 * lines - 0.36 * holes - 0.18 * bumpiness;
+    // 5 マスは形が複雑で穴ができやすいので、穴と、横・縦の切れ目を重く見る
+    let edges = 0;
+    for (const row of rows) if (row.some(Boolean)) edges += countEdges(row);
+    for (let c = 0; c < cols; c++) edges += countEdges(rows.map(row => row[c]), false);
+    return -0.51 * aggregate + 3 * lines - 2 * holes - 0.3 * bumpiness - 0.35 * edges;
 }
 
 // 今のブロックを置く場所（回転・横の位置）を選ぶ
@@ -132,11 +152,11 @@ function choose(game, noise, random) {
     const { type, y } = game.piece;
     let best = null;
     for (let rot = 0; rot < 4; rot++) {
-        for (let x = -3; x < COLS; x++) {
+        for (let x = 1 - SIZE[type]; x < game.cols; x++) {
             if (!fitsAt(game.board, type, rot, x, y)) continue;
             let drop = y;
             while (fitsAt(game.board, type, rot, x, drop + 1)) drop++;
-            const value = evaluate(game.board, type, rot, x, drop) + (noise ? (random() - 0.5) * 2 * noise : 0);
+            const value = evaluate(game.board, type, rot, x, drop, game.penta) + (noise ? (random() - 0.5) * 2 * noise : 0);
             if (!best || value > best.value) best = { rot, x, value };
         }
     }
@@ -147,10 +167,11 @@ function cpuStep(game, { level, random }) {
     if (game.phase !== 'play') return false;
     const setting = BOT[level] ?? BOT.normal;
     if (game.piece) {
-        const target = choose(game, setting.noise, random);
+        // 見えないブロックは、覚え違いのぶんだけ、選びをぶれさせる
+        const target = choose(game, setting.noise + (game.invisible ? 0.6 : 0), random);
         if (target) {
             for (let i = 0; i < target.rot; i++) applyCommand(game, { type: 'rotate', dir: 1 });
-            for (let i = 0; i < COLS + 3 && game.piece && game.piece.x !== target.x; i++) {
+            for (let i = 0; i < game.cols + 5 && game.piece && game.piece.x !== target.x; i++) {
                 const before = game.piece.x;
                 applyCommand(game, { type: 'move', dir: target.x < game.piece.x ? -1 : 1 });
                 if (game.piece.x === before) break;
@@ -172,15 +193,15 @@ const adapter = {
     maxLogChars: 32000,
 
     settings: {
-        defaults: () => ({}),
-        validate: () => ({})
+        defaults: () => ({ invisible: false, penta: false }),
+        validate: (next) => variantOf(next)
     },
 
     // 2 分アタックの 2 分に、終わるまでの余り（端末の遅れ）を足す
     timeLimitMs: () => (ULTRA_FRAMES / FPS) * 1000 + 10000,
 
     // オンラインの待ち（3.5 秒）で始まりを揃えるので、ゲームの 3 秒の待ちは使わない
-    create: ({ seed }) => createGame(seed, MODE, { countdown: 0 }),
+    create: ({ seed, settings }) => createGame(seed, MODE, { countdown: 0, ...variantOf(settings) }),
 
     logOf,
 
@@ -191,11 +212,11 @@ const adapter = {
     },
 
     // 記録を再生する。形が違う記録・制限時間より長い記録は投げる
-    replay({ seed, log }) {
+    replay({ seed, settings, log }) {
         const entries = decodeLog(log);
         const last = entries.length ? entries[entries.length - 1].t : 0;
         if (last > ULTRA_FRAMES + SLACK_FRAMES) throw new Error('記録が制限時間より長いです');
-        const game = replayGame(seed, MODE, entries, { countdown: 0, maxFrames: last });
+        const game = replayGame(seed, MODE, entries, { countdown: 0, maxFrames: last, ...variantOf(settings) });
         game.log = entries;   // 受け取った記録そのまま（続きを足したとき、前の記録の続きになるように）
         return game;
     },

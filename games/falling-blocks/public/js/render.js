@@ -7,19 +7,21 @@
  */
 
 import { CELLS, INFO, PIECES, SIZE, typeOf } from './pieces.js';
-import { COLS, HIDDEN, NEXT_COUNT, ROWS, ghostOf } from './game.js';
+import { COLS, HIDDEN, NEXT_COUNT, ROWS, cellAlpha, ghostOf } from './game.js';
 
 export const CELL = 24;
 const SIDE = 3.2 * CELL;        // ホールドと次の欄の幅
 const GAP = CELL / 3;
-export const GEO = {
+// 盤の幅（列の数）ごとの配置
+export const geoOf = (cols = COLS) => ({
     holdX: 0,
     boardX: SIDE + GAP,
     boardY: CELL,               // 上に 1 行ぶんの「出口」の帯
-    nextX: SIDE + GAP + COLS * CELL + GAP,
-    W: SIDE + GAP + COLS * CELL + GAP + SIDE,
+    nextX: SIDE + GAP + cols * CELL + GAP,
+    W: SIDE + GAP + cols * CELL + GAP + SIDE,
     H: (ROWS + 1) * CELL
-};
+});
+export const GEO = geoOf();
 
 export const COLORS = {
     bg: '#100d24',
@@ -54,7 +56,7 @@ function roundRect(ctx, x, y, w, h, r) {
 /** 1 マス。type は 'I'〜'L'。ghost なら、枠だけの影 */
 export function drawCell(ctx, x, y, size, type, { alpha = 1, ghost = false } = {}) {
     const info = INFO[type];
-    if (!info) return;
+    if (!info || alpha <= 0) return;
     const pad = Math.max(1, size * 0.06);
     const s = size - pad * 2;
     ctx.save();
@@ -89,7 +91,7 @@ export function drawCell(ctx, x, y, size, type, { alpha = 1, ghost = false } = {
     ctx.lineWidth = Math.max(1.2, size * 0.09);
     ctx.lineCap = 'round';
     ctx.beginPath();
-    MARKS[type](ctx, size);
+    MARKS[info.mark ?? type](ctx, size);
     ctx.stroke();
     ctx.restore();
 }
@@ -99,7 +101,7 @@ export function drawCell(ctx, x, y, size, type, { alpha = 1, ghost = false } = {
  *   x, y, cell：左上と 1 マスの大きさ。board：行の配列（値は 0〜7）。top：描き始める行（board の添字）。rows・cols：描く行・列の数
  *   piece・ghost：{ type, rot, x, y }（board と同じ座標）。flash：[{ y, k }]（消える行の光り。k は 1→0）
  */
-export function drawPlayfield(ctx, { x, y, cell, cols = COLS, rows = ROWS, top = HIDDEN, board, piece = null, ghost = null, flash = [], frame = true }) {
+export function drawPlayfield(ctx, { x, y, cell, cols = COLS, rows = ROWS, top = HIDDEN, board, piece = null, ghost = null, flash = [], frame = true, alphaAt = null }) {
     const w = cols * cell;
     const h = rows * cell;
     ctx.save();
@@ -123,7 +125,7 @@ export function drawPlayfield(ctx, { x, y, cell, cols = COLS, rows = ROWS, top =
         if (!row) continue;
         for (let bx = 0; bx < cols; bx++) {
             const type = typeOf(row[bx]);
-            if (type) drawCell(ctx, ...at(bx, by), cell, type);
+            if (type) drawCell(ctx, ...at(bx, by), cell, type, alphaAt ? { alpha: alphaAt(bx, by) } : undefined);
         }
     }
     if (ghost) for (const [dx, dy] of CELLS[ghost.type][ghost.rot]) {
@@ -189,29 +191,31 @@ function drawExit(ctx, x, y, w) {
 }
 
 /**
- * scene：{ board, piece, ghost, hold, holdUsed, next, flash, banner, danger }
+ * scene：{ cols, board, piece, ghost, hold, holdUsed, next, flash, banner, danger, alphaAt }
  *   banner：真ん中に大きく出す文字（はじめの 3・2・1 など）
  */
 export function drawBoard(ctx, scene) {
-    const { holdX, boardX, boardY, nextX } = GEO;
-    ctx.clearRect(0, 0, GEO.W, GEO.H);
+    const cols = scene.cols ?? COLS;
+    const geo = geoOf(cols);
+    const { holdX, boardX, boardY, nextX } = geo;
+    ctx.clearRect(0, 0, geo.W, geo.H);
     ctx.fillStyle = COLORS.well;
-    roundRect(ctx, boardX, 0, COLS * CELL, GEO.H, 4);
+    roundRect(ctx, boardX, 0, cols * CELL, geo.H, 4);
     ctx.fill();
     // 出口の帯の中（見えない行のうち、下の 1 行）は、ブロックだけが見える
     drawPlayfield(ctx, {
-        x: boardX, y: boardY - CELL, cell: CELL, rows: ROWS + 1, top: HIDDEN - 1,
+        x: boardX, y: boardY - CELL, cell: CELL, cols, rows: ROWS + 1, top: HIDDEN - 1, alphaAt: scene.alphaAt,
         board: scene.board, piece: scene.piece, ghost: scene.ghost, flash: scene.flash, frame: false
     });
     // 盤の枠（出口の帯を除いた盤の部分）
     ctx.save();
     ctx.strokeStyle = scene.danger ? COLORS.red : 'rgba(255, 255, 255, .22)';
     ctx.lineWidth = 2;
-    roundRect(ctx, boardX - 1, boardY - 1, COLS * CELL + 2, ROWS * CELL + 2, 4);
+    roundRect(ctx, boardX - 1, boardY - 1, cols * CELL + 2, ROWS * CELL + 2, 4);
     ctx.stroke();
     ctx.restore();
-    drawExit(ctx, boardX, boardY, COLS * CELL);
-    label(ctx, '出口', boardX + COLS * CELL - 4, boardY - CELL / 2, { size: 10, color: COLORS.edge, align: 'right' });
+    drawExit(ctx, boardX, boardY, cols * CELL);
+    label(ctx, '出口', boardX + cols * CELL - 4, boardY - CELL / 2, { size: 10, color: COLORS.edge, align: 'right' });
 
     // ホールド
     panel(ctx, holdX, boardY, SIDE, 3.2 * CELL, 'ホールド');
@@ -220,15 +224,16 @@ export function drawBoard(ctx, scene) {
     const nextHeight = (NEXT_COUNT * 2.3 + 0.9) * CELL;
     panel(ctx, nextX, boardY, SIDE, nextHeight, 'つぎ');
     (scene.next ?? []).slice(0, NEXT_COUNT).forEach((type, i) => {
-        drawMini(ctx, type, nextX + SIDE / 2, boardY + (1.55 + i * 2.3) * CELL, CELL * (i === 0 ? 0.64 : 0.52));
+        const small = cols > COLS ? 0.8 : 1;   // 5 マスは、欄に収まるように小さく
+        drawMini(ctx, type, nextX + SIDE / 2, boardY + (1.55 + i * 2.3) * CELL, CELL * (i === 0 ? 0.64 : 0.52) * small);
     });
 
     if (scene.banner) {
         ctx.save();
         ctx.fillStyle = 'rgba(8, 6, 20, .55)';
-        ctx.fillRect(boardX, boardY, COLS * CELL, ROWS * CELL);
+        ctx.fillRect(boardX, boardY, cols * CELL, ROWS * CELL);
         ctx.restore();
-        label(ctx, scene.banner, boardX + COLS * CELL / 2, boardY + ROWS * CELL * 0.42, { size: scene.banner.length > 2 ? 34 : 72, color: COLORS.gold });
+        label(ctx, scene.banner, boardX + cols * CELL / 2, boardY + ROWS * CELL * 0.42, { size: scene.banner.length > 2 ? 34 : 72, color: COLORS.gold });
     }
 }
 
@@ -236,9 +241,12 @@ export function drawBoard(ctx, scene) {
 export function sceneOf(game, fx = {}) {
     const { piece } = game;
     return {
+        cols: game.cols,
         board: game.board,
         piece,
-        ghost: game.phase === 'play' && piece ? ghostOf(game) : null,
+        // 見えないブロックでは、影を出さない（影で、下の形が分かってしまうため）
+        ghost: game.phase === 'play' && piece && !game.invisible ? ghostOf(game) : null,
+        alphaAt: game.invisible ? (x, y) => cellAlpha(game, x, y) : null,
         hold: game.hold,
         holdUsed: game.holdUsed,
         next: game.queue.slice(0, NEXT_COUNT),
