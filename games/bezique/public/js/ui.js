@@ -25,6 +25,11 @@ const CPU_NAME = 'CPU1';
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 600, meld: 1100, play: 420, dix: 800, trick: 750, sweep: 520, draw: 360 };
 
+const MELD_GUARD_MS = 450; // メルドの欄が出た直後は、指・マウスの click を受けない（押し間違いで決まらないように）
+const KIND_NAMES = { marriage: 'マリッジ', sequence: 'シークエンス', bezique: 'ベジーク', double: 'ダブルベジーク', four: '同じ数の4枚' };
+const SUIT_MARKS = { C: '♣', D: '♦', S: '♠', H: '♥' };
+const meldCardsText = (cards) => cards.map(c => `${SUIT_MARKS[suitOf(c)]}\uFE0E${c[0] === 'T' ? '10' : c[0]}`).join(' ');
+
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
@@ -53,6 +58,8 @@ export default class UI {
         this.lastSeq = 0;
         this.picked = null;     // 出すために選んだ札 { card, table }
         this.hint = null;
+        this.meldShown = null;  // メルドの欄を出した場面
+        this.meldGuardUntil = 0;
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
             title: 'ベジーク',
@@ -121,6 +128,8 @@ export default class UI {
         this.controller = controller;
         this.hint = null;
         this.picked = null;
+        this.meldShown = null;
+        this.lastRound = null; // オンラインの再戦は同じコントローラーなので、前の対戦の控えをここで消す
         this.queue = [];
         this.paused = false;
         this.view = this.controller.getView();
@@ -151,7 +160,7 @@ export default class UI {
         this.lastRound = null;
         clearTimeout(this.timer);
         this.timer = null;
-        ['#round-result', '#result'].forEach(id => { if ($(id).open) $(id).close(); });
+        ['#round-result', '#result', '#log'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
     // ---- 固定の部品 ----
@@ -217,13 +226,21 @@ export default class UI {
         });
 
         $('#hint').addEventListener('click', () => this.showHint());
+        $('#open-log').addEventListener('click', () => {
+            this.renderLog();
+            $('#log').showModal();
+            $('#log-list').scrollTop = $('#log-list').scrollHeight;
+        });
         $('#hand').addEventListener('click', (event) => {
             const card = event.target.closest('.card[data-card]');
-            if (card) this.pickCard(card.dataset.card, card.dataset.from === 'table');
+            if (card) this.pickCard(card.dataset.card, card.dataset.from === 'table', Number(card.dataset.i));
         });
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
             if (!button || button.disabled) return;
+            // キーボードの click（detail が 0）は待たせない
+            const declaring = button.dataset.act === 'meld' || button.dataset.act === 'skip';
+            if (declaring && event.detail > 0 && performance.now() < this.meldGuardUntil) return;
             this.act(button.dataset.act, button.dataset.meld ?? null);
         });
 
@@ -271,9 +288,16 @@ export default class UI {
         if (name === 'play' && this.picked && this.view.phase === 'play') this.playPicked();
     }
 
-    // card：札、fromTable：場の札を押したか
-    pickCard(card, fromTable = false) {
-        if (!this.canAct() || this.view.phase !== 'play') return;
+    // card：札、fromTable：場の札を押したか、index：場の札の何枚目か
+    pickCard(card, fromTable = false, index = -1) {
+        const playing = this.canAct() && this.view.phase === 'play';
+        // 場の札は、どのメルドに使ったかを知らせる（自分の番でなくても）
+        const used = fromTable ? this.display?.players[this.view.you].table[index]?.kinds : null;
+        if (used?.length) this.toast(`${used.map(k => KIND_NAMES[k] ?? k).join('・')}に使用済み`);
+        if (!playing) {
+            if (!fromTable && this.canAct() && this.view.phase === 'meld') this.toast('先にメルドを選ぶか「宣言しない」を押してください');
+            return;
+        }
         if (!this.view.legal.includes(card)) {
             music.play('error');
             this.toast(this.illegalReason());
@@ -311,6 +335,7 @@ export default class UI {
         this.view = this.controller.getView();
         // 結果の窓が出る前に戻っても残るように、終局を受け取った時点で記録する
         this.recordLocalResult(this.view);
+        if ($('#log').open) this.renderLog();
         const fresh = this.view.events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = this.view.events.at(-1)?.seq ?? this.lastSeq;
         this.queue.push(...fresh);
@@ -357,6 +382,7 @@ export default class UI {
         this.playSound(event);
         switch (event.type) {
         case 'deal':
+            this.lastRound = null;
             this.display = this.withState(event, { received: [] });
             this.picked = null;
             this.render();
@@ -417,10 +443,7 @@ export default class UI {
         case 'dealEnd':
             this.display = this.withState(event, { hand: [] });
             this.render();
-            if (this.queue[0]?.type === 'end') {
-                this.lastRound = event; // 最後の回の点は、終わりの画面に添える
-                return 0;
-            }
+            if (this.queue[0]?.type === 'end') this.lastRound = event; // 最後の回の点は、終わりの画面にも添える
             this.showDealResult(event);
             this.paused = true;
             return null;
@@ -637,17 +660,17 @@ export default class UI {
         const legal = playing ? this.view.legal : null;
         const table = d.players[this.view.you].table;
         const picked = this.picked;
-        const cell = (card, fromTable) => {
+        const cell = (card, fromTable, index) => {
             const cls = [
                 fromTable ? 'melded' : '',
                 legal && !legal.includes(card) ? 'disabled' : '',
                 picked && picked.card === card && picked.table === fromTable ? 'picked' : '',
                 !fromTable && (d.received ?? []).includes(card) ? 'received' : ''
             ].join(' ');
-            return cardHtml(card, { cls, trump: d.trump, attrs: `${playing ? 'role="button" ' : ''}data-from="${fromTable ? 'table' : 'hand'}"` });
+            return cardHtml(card, { cls, trump: d.trump, attrs: `${playing ? 'role="button" ' : ''}data-from="${fromTable ? 'table' : 'hand'}"${fromTable ? ` data-i="${index}"` : ''}` });
         };
         $('#hand').className = `hand ${playing ? 'playable' : ''}`;
-        $('#hand').innerHTML = `<div class="hand-row">${table.map(t => cell(t.card, true)).join('')}${d.hand.map(card => cell(card, false)).join('')}</div>`;
+        $('#hand').innerHTML = `<div class="hand-row">${table.map((t, i) => cell(t.card, true, i)).join('')}${d.hand.map(card => cell(card, false)).join('')}</div>`;
     }
 
     // 終局して結果の窓を閉じたあと（盤を見る）は、操作の欄に「結果」と「もう一度」を出す。出したら true
@@ -671,9 +694,14 @@ export default class UI {
         const row = (label, buttons = '', extra = '') => `<div class="act-label"><span class="act-text">${label}</span>${extra}</div><div class="act-buttons">${buttons}</div>`;
         let html = '';
         if (this.canAct() && view.phase === 'meld') {
-            const buttons = view.meld.map(o => `<button class="btn chip meld-btn" data-act="meld" data-meld="${o.id}" title="${o.cards.map(c => cardName(c)).join('・')}">${o.suit && o.kind === 'marriage' ? suitIcon(o.suit) : ''}${o.name} <b>+${o.points}</b></button>`).join('')
+            const shown = `${view.round}:${view.played.length}`;
+            if (this.meldShown !== shown) {
+                this.meldShown = shown;
+                this.meldGuardUntil = performance.now() + MELD_GUARD_MS;
+            }
+            const buttons = view.meld.map(o => `<button class="btn chip meld-btn" data-act="meld" data-meld="${o.id}" title="${o.cards.map(c => cardName(c)).join('・')}"><span>${o.suit && o.kind === 'marriage' ? suitIcon(o.suit) : ''}${o.name} <b>+${o.points}</b></span><span class="meld-cards">${meldCardsText(o.cards)}</span></button>`).join('')
                 + '<button class="btn secondary chip" data-act="skip">宣言しない</button>';
-            html = `<div class="act-label"><span class="act-text">トリックを取りました。メルドは<b>1つだけ</b>宣言できます</span></div><div class="act-buttons wrap">${buttons}</div>`;
+            html = `<div class="act-label meld-note"><span class="act-text">メルドは<b>1つだけ</b>。場の札は、同じ種類には使えません</span></div><div class="act-buttons wrap">${buttons}</div>`;
         } else if (this.canAct()) {
             const picked = this.picked;
             let label;
@@ -700,10 +728,10 @@ export default class UI {
         const you = this.view.you;
         const who = this.nameOf(event.lastWinner);
         $('#round-title').textContent = `第${event.round}回の結果`;
-        $('#round-summary').innerHTML = `<div>取ったブリスク（A・10）は1枚 ${BRISQUE_POINTS}点。最後のトリックを取った${escapeHtml(who)}に ${LAST_TRICK_POINTS}点</div>`;
+        $('#round-summary').innerHTML = `<div>取ったブリスク（A・10）は1枚 ${BRISQUE_POINTS}点。最後のトリックを取った${escapeHtml(who)}に ${LAST_TRICK_POINTS}点</div>${event.melds ? '<div class="muted">メルドと切り札の7の点は、配りの中で加算済みです</div>' : ''}`;
         const order = [you, 1 - you];
         $('#round-list').innerHTML = order.map(seat => `<li class="${seat === you ? 'mine' : ''}">
-            <span class="r-name">${escapeHtml(this.view.players[seat].name)}<small>ブリスク ${event.brisques[seat]}枚${event.lastWinner === seat ? '＋最後のトリック' : ''}</small></span>
+            <span class="r-name">${escapeHtml(this.view.players[seat].name)}<small>ブリスク ${event.brisques[seat]}枚${event.lastWinner === seat ? '＋最後のトリック' : ''}</small>${event.melds ? `<small>メルド ${event.melds[seat]}点・切り札の7 ${event.sevens[seat]}点</small>` : ''}</span>
             <span class="r-plus">+${event.gain[seat]}</span>
             <b class="r-score">${event.scores[seat]}</b></li>`).join('');
         $('#round-goal').textContent = `先に ${this.view.target} 点に着いた人の勝ちです`;
@@ -728,10 +756,16 @@ export default class UI {
         const you = this.view.you;
         $('#result-title').textContent = winners.includes(you) ? 'あなたの勝ち' : `${this.view.players[winners[0]].name}の勝ち`;
         const order = [winners[0], 1 - winners[0]];
+        // 配りの途中で終わったときは、配りの結果の表がないので、この回の点をここに添える
+        const deal = (p) => (!this.lastRound && p.meldPoints !== undefined ? `<small>この回 メルド ${p.meldPoints}点・切り札の7 ${p.sevenPoints}点</small>` : '');
         $('#result-list').innerHTML = order.map(seat => `<li class="${seat === winners[0] ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
-            <span class="r-name">${escapeHtml(this.nameOf(seat))}</span>
+            <span class="r-name">${escapeHtml(this.nameOf(seat))}${deal(this.view.players[seat])}</span>
             ${this.lastRound?.gain !== undefined ? `<span class="r-plus">最後 +${this.lastRound.gain[seat]}</span>` : ''}<b class="r-score">${scores[seat]}</b></li>`).join('');
         $('#result').showModal();
+    }
+
+    renderLog() {
+        $('#log-list').innerHTML = (this.view?.logs ?? []).map(text => `<li>${escapeHtml(text)}</li>`).join('');
     }
 
     toast(message) {
