@@ -16,7 +16,7 @@
  */
 
 import { createNormalizeLevel } from './cpu-levels.js';
-import { EMPTY, BLACK, WHITE, HOLE, DIRECTIONS, centerPoint, playableSquares } from './rules.js';
+import { EMPTY, BLACK, WHITE, HOLE, DIRECTIONS, centerPoint, playableSquares, renjuFoul } from './rules.js';
 import { createRandom } from './random.js';
 
 // ---- 形 ----
@@ -162,7 +162,8 @@ function prepare(size, wrap = false) {
 const WINDOW_VALUE = [0, 2, 14, 90, 650, 50000];
 
 export class Position {
-    constructor(board, size, { field = 'plain' } = {}) {
+    constructor(board, size, { field = 'plain', renju = false } = {}) {
+        this.renju = renju;       // 連珠：黒の禁じ手の点は打てず、黒の長連は五にしない
         this.size = size;
         this.gravity = field === 'gravity';
         this.prep = prepare(size, field === 'torus');
@@ -236,7 +237,17 @@ export class Position {
     value(sq, color) {
         const counts = [0, 0, 0, 0, 0, 0, 0, 0];
         for (let d = 0; d < 4; d++) counts[this.shape(sq, color, d)]++;
+        if (this.renju && color === BLACK && this.foulAt(sq, counts)) return 0;
         return pointValue(counts);
+    }
+
+    // 黒の禁じ手か。形の表で、できる見込みがあるときだけ正しく調べる
+    foulAt(sq, counts = null) {
+        if (counts) {
+            const strong = counts[S.OPEN3] + counts[S.FOUR] + counts[S.OPEN4] + counts[S.FIVE];
+            if (strong < 2 && !counts[S.OPEN4] && !counts[S.FIVE]) return false;
+        }
+        return renjuFoul(this.board, this.size, sq) !== null;
     }
 
     // 候補の点（石から2マス以内の空き。石がなければ真ん中）
@@ -265,6 +276,11 @@ export class Position {
         for (const sq of this.candidates()) {
             const attack = this.value(sq, color);
             const defense = this.value(sq, other);
+            if (this.renju && color === BLACK && attack === 0) {
+                // 禁じ手の点は打てない。相手の五の点なら、止められない
+                if (defense >= VALUE.FIVE) threats.push(sq);
+                continue;
+            }
             if (attack >= VALUE.FIVE) wins.push(sq);
             if (defense >= VALUE.FIVE) threats.push(sq);
             if (attack > bestAttack) bestAttack = attack;
@@ -299,8 +315,11 @@ export function findVcf(pos, color, depth, budget = { left: 4000 }) {
             if (s >= S.FOUR) four = true;
         }
         if (!four) continue;
+        const black = pos.renju && color === BLACK;
+        if (black && pos.foulAt(sq, counts)) continue;
         const value = pointValue(counts);
-        if (value >= VALUE.WIN) win = true;
+        // 連珠の黒は、長連になる側の点は五にできないので、活四に見えても止め方を調べる
+        if (value >= VALUE.WIN && (!black || value >= VALUE.FIVE)) win = true;
         if (win) return [sq];
         fours.push({ sq, value });
     }
@@ -310,14 +329,15 @@ export function findVcf(pos, color, depth, budget = { left: 4000 }) {
         pos.place(sq, color);
         // 相手が止める点（五の点。四なので1つ）
         let block = -1;
+        const points = [];
         for (const s of pos.candidates()) {
-            if (pos.value(s, color) >= VALUE.FIVE) {
-                block = s;
-                break;
-            }
+            if (pos.value(s, color) >= VALUE.FIVE) points.push(s);
         }
+        if (points.length) block = points[0];
         let line = null;
-        if (block >= 0) {
+        if (pos.renju && color === BLACK && points.length >= 2) line = [sq];   // 止めきれない
+        else if (pos.renju && color === WHITE && block >= 0 && pos.foulAt(block)) line = [sq];   // 黒は禁じ手で止められない
+        else if (block >= 0) {
             pos.place(block, other);
             // 止めた石で相手に四ができたら、この筋はやめる
             let counter = false;
@@ -367,6 +387,8 @@ function negamax(pos, color, depth, alpha, beta, ply, ctx) {
         return -(WIN_SCORE - ply - 1);
     }
     if (info.moves.length === 0) return 0;
+    // 連珠：黒が止める点が禁じ手なら、止められない
+    if (pos.renju && color === BLACK && info.threats.length === 1 && pos.foulAt(info.threats[0])) return -(WIN_SCORE - ply - 1);
     const forced = info.threats.length === 1 ? [info.threats[0]] : null;
     if (!forced && !pos.gravity && info.bestAttack >= VALUE.WIN) return WIN_SCORE - ply - 2;
     if ((depth <= 0 && !forced) || ply >= MAX_PLY || ctx.nodes >= ctx.maxNodes || ctx.timeUp()) return evaluate(pos, color, info);
@@ -409,24 +431,28 @@ export const seeded = (seed) => createRandom(seed);
  * options：level（easy・normal・strong）、maxMs（読みを打ち切る時間）、slip（見落としをするか。CPU の手だけ true）
  * 返す：{ sq, reason（'win'・'block'・'vcf'・'search'・'easy'・'random'・'slip'）, line（VCF の手順） }
  */
-export function chooseMove(board, size, color, { level = 'normal', maxMs = 3000, now = () => Date.now(), field = 'plain', slip = false } = {}) {
+export function chooseMove(board, size, color, { level = 'normal', maxMs = 3000, now = () => Date.now(), field = 'plain', slip = false, renju = false } = {}) {
     level = normalizeLevel(level);
     const conf = SEARCH[level];
-    const pos = new Position(board, size, { field });
+    const pos = new Position(board, size, { field, renju });
+    const foul = (sq) => renju && color === BLACK && pos.foulAt(sq);
     const random = seeded(pos.hash() ^ (pos.stones * 2654435761));
     const info = pos.scan(color);
     if (info.moves.length === 0) return null;
     if (pos.stones === 0) return { sq: info.moves[0].sq, reason: 'open' };
     if (level === 'easy' && random() >= conf.sensible) {
         // やさしい：ほとんどは読まずに、空いている点から無作為に打つ
-        const empties = playableSquares(board, size, field);
+        const empties = playableSquares(board, size, field).filter(sq => !foul(sq));
         return { sq: empties[Math.floor(random() * empties.length)], reason: 'random' };
     }
     if (info.wins.length) return { sq: info.wins[0], reason: 'win' };
 
-    if (level === 'easy') return chooseEasy(info, conf, random);
+    // 連珠の黒は、禁じ手の点では止められない
+    const threats = info.threats.filter(sq => !foul(sq));
+    if (level === 'easy') return chooseEasy({ ...info, threats }, conf, random);
 
-    if (info.threats.length) return { sq: info.threats[0], reason: 'block' };
+    if (threats.length) info.threats = threats;
+    if (threats.length) return { sq: info.threats[0], reason: 'block' };
     if (slip && conf.slip && random() < conf.slip) {
         const sq = slipPoint(pos, info, color, random);
         if (sq !== null) return { sq, reason: 'slip' };

@@ -12,14 +12,14 @@
  * - CPU 戦が終わったら、ログインしている人の記録に結果を送る（オンラインはサーバーが記録する）
  */
 
-import { SIZES, COLOR_NAME, sqName, HOLE, FIELDS, landingPoint } from './rules.js';
+import { SIZES, COLOR_NAME, sqName, HOLE, FIELDS, landingPoint, FOUL_NAME } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
-import Game, { resultText, PLAYERS, TRIO_PLAYERS, CLOCK_PRESETS, VARIANTS, VANISH_LIMIT, VANISH_MAX_MOVES } from './game.js';
+import Game, { resultText, PLAYERS, TRIO_PLAYERS, CLOCK_PRESETS, VARIANTS, VANISH_LIMIT, VANISH_MAX_MOVES, renjuConflict } from './game.js';
 import { createSeed } from './random.js';
 import { createGameView, blockedReason } from './game-view.js';
 import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
@@ -50,10 +50,11 @@ const trioSuffix = (view) => (view.trio ? '・3人' : '');
 // 3人のときに、2人の決まりで選べないものを、始めるときの値に置き換える（保存した選びは変えず、2人に戻すと元どおり）
 function effectiveSettings(settings) {
     if (!settings.trio) {
-        const variant = settings.variant === 'special' && specialBlockers(settings).length ? 'standard' : settings.variant;
+        const variant = (settings.variant === 'special' && specialBlockers(settings).length)
+            || (settings.variant === 'renju' && renjuConflict(settings)) ? 'standard' : settings.variant;
         return { ...settings, variant, color: settings.color === 3 ? 0 : settings.color };
     }
-    return { ...settings, mode: settings.mode === 'coop' ? 'cpu' : settings.mode, variant: ['misere', 'special'].includes(settings.variant) ? 'standard' : settings.variant, swap: false, clock: 'none' };
+    return { ...settings, mode: settings.mode === 'coop' ? 'cpu' : settings.mode, variant: ['misere', 'special', 'renju'].includes(settings.variant) ? 'standard' : settings.variant, swap: false, clock: 'none' };
 }
 
 // 特別な手と一緒に選べないもの（選んでいれば名前を返す）
@@ -393,7 +394,8 @@ export default class UI {
     canAim(sq) {
         if (this.card) return this.cardPoints().includes(sq);
         const c = this.view.board[sq];
-        return c === 0 || (this.hidden() && c !== HOLE);
+        // 連珠の禁じ手の点には仮置きしない（目隠しでは、打つときに知らせる）
+        return (c === 0 && (this.hidden() || !this.view.forbidden?.some(f => f.sq === sq))) || (this.hidden() && c !== HOLE);
     }
 
     bindBoard() {
@@ -515,7 +517,7 @@ export default class UI {
         const v = this.view;
         if (!this.canPlay() || sq === null) return;
         if (this.card) return this.pickCard(sq);
-        if (v.board[sq] !== 0) {
+        if (v.board[sq] !== 0 || v.forbidden?.some(f => f.sq === sq)) {
             this.refuse(sq);
             this.pending = null;
             this.renderBoard();
@@ -567,6 +569,15 @@ export default class UI {
         // 3人で使えない決まりは選べないようにして、理由を出す
         const off = (selector) => document.querySelectorAll(selector).forEach(b => { b.disabled = trio; });
         off('#mode button[data-value="coop"], #variant button[data-value="misere"], #swap button, #clock button');
+        // 連珠は15路のふつうの盤の2人だけ。選べないときは理由を出し、選んでいる間はほかを押せなくする
+        const renju = variant === 'renju';
+        const renjuWhy = renjuConflict(effective);
+        document.querySelector('#variant button[data-value="renju"]').disabled = !renju && Boolean(renjuWhy);
+        document.querySelector('#size button[data-value="10"]').disabled = renju;
+        document.querySelectorAll('#field button:not([data-value="plain"])').forEach(b => { b.disabled = renju; });
+        const renjuNote = $('#renju-note');
+        renjuNote.hidden = !renju && !renjuWhy;
+        renjuNote.textContent = renju ? '連珠は15路・ふつうの盤・2人の決まりです' : `「連珠」は選べません：${renjuWhy}`;
         $('#trio-note').hidden = !trio;
         document.querySelector('#color button[data-value="3"]').hidden = !trio;
         document.querySelector('#mode button[data-value="two"]').textContent = trio ? '3人で対戦' : '2人で対戦';
@@ -579,7 +590,7 @@ export default class UI {
         document.querySelector('#variant button[data-value="special"]').disabled = !special && blockers.length > 0;
         if (special) document.querySelectorAll('#mode button[data-value="coop"], #count button[data-value="3"], #swap button, #blind button').forEach(b => { b.disabled = true; });
         else {
-            document.querySelectorAll('#count button[data-value="3"], #blind button').forEach(b => { b.disabled = false; });
+            document.querySelectorAll('#count button[data-value="3"], #blind button').forEach(b => { b.disabled = renju && b.closest('#count') !== null; });
             if (!trio) document.querySelectorAll('#mode button[data-value="coop"], #swap button').forEach(b => { b.disabled = false; });
         }
         const note = $('#special-note');
@@ -639,6 +650,10 @@ export default class UI {
             <ul>${Object.values(CARDS).map(c => `<li><strong>${c.name}</strong>：${c.desc}</li>`).join('')}</ul>
             <p>札を使う番に置いた石・動かした石では、<strong>四（次に五になる形）を作れません</strong>。活三は合わせて1つまでです（使ってすぐ勝ちが決まらないように）。「取り除く」は、取り除いた点にはその番は置けません。「石を動かす」は、動かした元の点には置けません。</p>
             <p>3人・協力・スワップ・重力の盤・目隠しとは一緒に選べません。待ったは、札を使った番もまるごと戻します。</p>
+            <h3 data-tab="連珠">遊び方：連珠</h3>
+            <p>タイトル画面（オンラインはロビー）で「連珠」を選ぶと、先手の有利を抑えるため、<strong>黒にだけ禁じ手</strong>があります。黒の番には、打てない点に<strong>✕</strong>が出ます。</p>
+            ${pic('renju')}
+            <p><strong>三々</strong>（活三が同時に2つ）・<strong>四々</strong>（四が同時に2つ）・<strong>長連</strong>（6つ以上）が禁じ手です。ちょうど5つになる手は、禁じ手の形があっても打てて勝ちです。次の手が禁じ手で打てない三は、三と数えません。白に禁じ手はなく、6つ以上でも勝ちです。白は、黒が禁じ手の点でしか止められない形を作れば勝てます。15路のふつうの盤の2人で遊びます。</p>
             <h3 data-tab="スワップ">スワップ</h3>
             <p>タイトル画面（オンラインはロビー）で「スワップあり」を選ぶと、黒（先手）の最初の1手のあとに、白は<strong>そのまま打つか、「色を入れ替える」</strong>かを選べます。</p>
             <p>入れ替えると、盤の石はそのままで、2人の色だけが入れ替わります。最初の黒の石を持つ人が黒になり、最初に打った人が白になって、次に打ちます。先手が中央に打つと有利すぎるので、先手は強すぎない最初の1手を打つことになります。「入れ替える」は最初の1手のあと1回だけで、どの遊び方とも組み合わせられます。</p>
@@ -823,6 +838,13 @@ export default class UI {
                 if (Math.abs(x1 - x2) <= 1 && Math.abs(y1 - y2) <= 1) parts.push(`<line class="win-line" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="0.14"/>`);
             }
         }
+        // 連珠：黒の手番の禁じ手の点（✕の形で示す）
+        if (!blind && !v.over) {
+            for (const { sq, type } of v.forbidden ?? []) {
+                const [x, y] = pointXY(sq, size);
+                parts.push(`<path class="foul-mark" d="M${x - 0.22} ${y - 0.22}l.44 .44M${x + 0.22} ${y - 0.22}l-.44 .44" stroke-width="0.11"><title>${sqName(sq, size)}は禁じ手（${FOUL_NAME[type]}）</title></path>`);
+            }
+        }
         // 仮に置いた石と十字の線／マウスの下の薄い石
         if (this.pending !== null) {
             const [x, y] = pointXY(this.pending, size);
@@ -889,7 +911,7 @@ export default class UI {
             el.textContent = turnName ? `${turnName}の番：打つか、色を入れ替えます` : '打つか、「色を入れ替える」を選べます';
             return;
         }
-        el.innerHTML = `${turnName ? `<span class="turn-name">${escapeHtml(turnName)}の番</span>` : ''}${v.variant && v.variant !== 'standard' ? `<span>${VARIANTS[v.variant].name}</span>` : ''}${v.field && v.field !== 'plain' ? `<span>${FIELDS[v.field].name}</span>` : ''}${v.swapped ? '<span>入れ替え済み</span>' : ''}<span>${v.moveNumber}手</span><span class="side">${stoneSvg(v.colors[last.seat])}<b>${sqName(last.sq, v.size)}</b></span>${this.hidden() ? '<span>目隠し</span>' : ''}`;
+        el.innerHTML = `${turnName ? `<span class="turn-name">${escapeHtml(turnName)}の番</span>` : ''}${v.variant && v.variant !== 'standard' ? `<span>${VARIANTS[v.variant].name}</span>` : ''}${v.field && v.field !== 'plain' ? `<span>${FIELDS[v.field].name}</span>` : ''}${v.swapped ? '<span>入れ替え済み</span>' : ''}${v.forbidden?.length && !this.hidden() ? '<span>✕は禁じ手</span>' : ''}<span>${v.moveNumber}手</span><span class="side">${stoneSvg(v.colors[last.seat])}<b>${sqName(last.sq, v.size)}</b></span>${this.hidden() ? '<span>目隠し</span>' : ''}`;
     }
 
     renderActions(view) {

@@ -47,7 +47,7 @@
  * - 時刻は持たない。手番が始まった時刻（turnStartedAt）は、コントローラーとサーバーが外から入れる
  */
 
-import { BLACK, WHITE, RED, EMPTY, HOLE, SIZES, COLOR_NAME, FIELDS, createBoard, winningLine, isFull, sqName, holeSquares, playableSquares } from './rules.js';
+import { BLACK, WHITE, RED, EMPTY, HOLE, SIZES, COLOR_NAME, FIELDS, createBoard, winningLine, isFull, sqName, holeSquares, playableSquares, renjuFoul, FOUL_NAME } from './rules.js';
 import { createRandom } from './random.js';
 import { applyCard, dealCards, CARD_FROM, CARDS } from './special.js';
 import { normalizeClock, createClockSides, limitOf, spend } from './clock.js';
@@ -68,7 +68,8 @@ export const VARIANTS = {
     standard: { label: 'ふつう', name: 'ふつう', desc: '石は置いたまま。5つ並べたら勝ち' },
     vanish: { label: '消える石', name: '消える石', desc: '自分の石は7つまで。8つ目で一番古い石が消える' },
     misere: { label: '逆ルール', name: '逆ルール', desc: '5つ並べたら負け。盤が埋まったら引き分け（禁じ手はなし）' },
-    special: { label: '特別な手', name: '特別な手', desc: '1人1枚の札を配る。1局に1度だけ使える' }
+    special: { label: '特別な手', name: '特別な手', desc: '1人1枚の札を配る。1局に1度だけ使える' },
+    renju: { label: '連珠', name: '連珠', desc: '黒は三々・四々・長連が禁じ手（15路のふつうの盤だけ）' }
 };
 export const VANISH_LIMIT = 7;
 export const VANISH_MAX_MOVES = 200;
@@ -107,6 +108,14 @@ export function specialConflict({ coop, swap, field, trio } = {}) {
     return null;
 }
 
+// 連珠と一緒に使えない決まり（使えなければ理由、使えれば null）
+export function renjuConflict({ size, field, trio } = {}) {
+    if (trio) return '3人では、連珠は使えません（禁じ手は黒と白の決まりのため）';
+    if (size !== undefined && Number(size) !== 15) return '連珠は15路だけです';
+    if (field && field !== 'plain') return '連珠は、ふつうの盤だけです';
+    return null;
+}
+
 // オプションを確かめてそろえる（変な値は断る）。持ち時間（clock）は、あるときだけ入れる
 export function normalizeOptions(options = {}) {
     const size = options.size ?? DEFAULT_OPTIONS.size;
@@ -124,6 +133,7 @@ export function normalizeOptions(options = {}) {
     if (!Object.hasOwn(FIELDS, field)) throw new Error('盤の形が正しくありません');
     if (field === 'gravity' && variant === 'vanish') throw new Error('重力と消える石は組み合わせられません');
     const conflict = (variant === 'special' ? specialConflict({ coop: options.coop, swap: options.swap, field, trio: options.trio }) : null)
+        ?? (variant === 'renju' ? renjuConflict({ size, field, trio: options.trio }) : null)
         ?? (options.trio ? trioConflict({ coop: options.coop, swap: options.swap, variant, clock }) : null);
     if (conflict) throw new Error(conflict);
     return { size, seed, black, ...(field !== 'plain' ? { field } : {}), ...(clock ? { clock } : {}), ...(variant !== 'standard' ? { variant } : {}), ...(options.swap ? { swap: true } : {}), ...(options.coop ? { coop: true } : {}), ...(options.trio ? { trio: true } : {}) };
@@ -219,7 +229,13 @@ export default class Game {
 
     moves() {
         if (this.isOver()) return [];
-        return playableSquares(this.board, this.size, this.field);
+        const list = playableSquares(this.board, this.size, this.field);
+        return this.foulApplies() ? list.filter(sq => !renjuFoul(this.board, this.size, sq)) : list;
+    }
+
+    // 連珠で、手番が黒（禁じ手がある）か
+    foulApplies() {
+        return this.variant === 'renju' && this.colorOf(this.current) === BLACK;
     }
 
     // ---- 持ち時間 ----
@@ -298,6 +314,8 @@ export default class Game {
         if (this.board[sq] === HOLE) return this.fail('そこは穴です');
         if (this.board[sq] !== EMPTY) return this.fail(sq === this.vanishNext(side) ? '次に消える石の点には置けません' : 'そこには石があります');
         if (this.field === 'gravity' && !this.moves().includes(sq)) return this.fail('石は下から積みます');
+        const foul = this.foulApplies() ? renjuFoul(this.board, this.size, sq) : null;
+        if (foul) return this.fail(`そこは禁じ手です（${FOUL_NAME[foul]}）`);
         this.play(side, sq);
         if (this.coop && side === 0) this.teamMoves++;
         this.commands.push({ playerId, command: { type: 'move', sq } });
@@ -364,7 +382,8 @@ export default class Game {
 
     // 置いたあとの盤で、勝ち・引き分けを決める（sq：最後に置いた点）
     judge(seat, sq) {
-        const line = winningLine(this.board, this.size, sq, { wrap: this.field === 'torus' });
+        const exact = this.variant === 'renju' && this.board[sq] === BLACK;
+        const line = winningLine(this.board, this.size, sq, { wrap: this.field === 'torus', exact });
         if (line && this.variant === 'misere') {
             this.end({ winner: 1 - seat, reason: 'misere', line });
             this.log(`五つ並べてしまいました。${resultText(this)}`);
@@ -377,6 +396,9 @@ export default class Game {
         } else if (isFull(this.board)) {
             this.end({ winner: null, reason: 'draw', line: null });
             this.log('盤が埋まりました。引き分け');
+        } else if (this.foulApplies() && !this.moves().length) {
+            this.end({ winner: null, reason: 'draw', line: null });
+            this.log('黒が打てる点がありません。引き分け');
         }
     }
 

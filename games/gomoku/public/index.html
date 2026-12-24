@@ -69,6 +69,7 @@
                             <button type="button" role="radio" data-value="vanish">消える石</button>
                             <button type="button" role="radio" data-value="misere">逆ルール</button>
                             <button type="button" role="radio" data-value="special">特別な手</button>
+                            <button type="button" role="radio" data-value="renju">連珠</button>
                         </div>
                         <div id="field" class="segmented" role="radiogroup" aria-label="盤の形" data-default="ふつうの盤">
                             <button type="button" role="radio" data-value="plain">ふつうの盤</button>
@@ -78,6 +79,7 @@
                         </div>
                         <p id="variant-desc" class="variant-desc" aria-live="polite"></p>
                         <p id="special-note" class="variant-desc" hidden></p>
+                        <p id="renju-note" class="variant-desc" hidden></p>
                         <!-- 目隠し（石を見せない）と、スワップ（黒の最初の1手のあと、白が色を入れ替えられる）。それぞれ ON/OFF -->
                         <div class="switches">
                             <div id="blind" class="segmented"><button type="button" role="switch" aria-checked="false" aria-label="目隠し（石を見せずに打つ）" data-default="">目隠し</button></div>

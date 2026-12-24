@@ -327,6 +327,7 @@ dialog .link { align-self: center; padding: 2px 8px; }
 @media (max-height: 1000px) { #screen-title:not([hidden]) { overflow-y: auto; justify-content: safe center; touch-action: pan-y; } }
 
 /* 盤の形：穴と、端がつながる盤の点線 */
+.board .foul-mark { fill: none; stroke: #9a2415; stroke-linecap: round; }
 .board .hole { fill: #2b1d0c; stroke: rgba(255, 240, 200, .35); stroke-width: .05; }
 .board .wrap-lines { stroke: #3a2a14; fill: none; }
 .segmented button:disabled { opacity: .35; }

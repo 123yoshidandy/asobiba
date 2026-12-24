@@ -58,7 +58,8 @@ export function run(board, size, sq, dr, dc, color, { wrap = false, limit = size
 }
 
 // sq の石を含む5つ以上の並び（石の番号の配列。いちばん長い並び）。なければ null
-export function winningLine(board, size, sq, { wrap = false } = {}) {
+// exact：ちょうど5つの並びだけ（連珠の黒。長連は勝ちにしない）
+export function winningLine(board, size, sq, { wrap = false, exact = false } = {}) {
     const color = board[sq];
     if (color !== BLACK && color !== WHITE && color !== RED) return null;
     let best = null;
@@ -66,6 +67,7 @@ export function winningLine(board, size, sq, { wrap = false } = {}) {
         const ahead = run(board, size, sq, dr, dc, color, { wrap });
         const back = run(board, size, sq, -dr, -dc, color, { wrap, limit: size - 1 - ahead });
         if (back + ahead + 1 < WIN_LENGTH || (best && back + ahead + 1 <= best.length)) continue;
+        if (exact && back + ahead + 1 !== WIN_LENGTH) continue;
         const r0 = Math.floor(sq / size) - back * dr;
         const c0 = (sq % size) - back * dc;
         best = Array.from({ length: back + ahead + 1 }, (_, i) => wrapped(r0 + i * dr, size) * size + wrapped(c0 + i * dc, size));
@@ -115,4 +117,111 @@ export function playableSquares(board, size, field = 'plain') {
     const list = [];
     board.forEach((c, sq) => { if (c === EMPTY) list.push(sq); });
     return list;
+}
+
+// ---- 連珠（黒の禁じ手：三々・四々・長連） ----
+// 黒は、ちょうど5つで勝ち。6つ以上（長連）は禁じ手。五になる手は、ほかの禁じ手より優先する。白に禁じ手はない
+
+export const FOUL_NAME = { overline: '長連', fours: '四々', threes: '三々' };
+
+// board に黒を置いた sq を通る、方向 (dr, dc) の続きの数（sq を含む）
+const span = (board, size, sq, dr, dc) => 1 + run(board, size, sq, dr, dc, BLACK) + run(board, size, sq, -dr, -dc, BLACK);
+
+// sq（黒を置いた盤）の方向 (dr, dc) で、step 先の点（盤の外は -1）
+function offset(size, sq, dr, dc, step) {
+    const r = Math.floor(sq / size) + dr * step;
+    const c = (sq % size) + dc * step;
+    return r < 0 || r >= size || c < 0 || c >= size ? -1 : r * size + c;
+}
+
+// sq と p が、p を黒にしたとき同じ続きに入るか
+function joined(board, size, sq, step, dr, dc) {
+    for (let i = Math.sign(step); i !== step; i += Math.sign(step)) if (board[offset(size, sq, dr, dc, i)] !== BLACK) return false;
+    return true;
+}
+
+// sq を通る続きの石（黒）。step の順
+function group(board, size, sq, dr, dc) {
+    const back = run(board, size, sq, -dr, -dc, BLACK);
+    const ahead = run(board, size, sq, dr, dc, BLACK);
+    return Array.from({ length: back + ahead + 1 }, (_, i) => offset(size, sq, dr, dc, i - back));
+}
+
+// board（sq は黒を置いた状態）の方向 (dr, dc) にある四の数（あと1つでちょうど五になる、4つの石の組の数）
+function countFours(board, size, sq, dr, dc) {
+    const found = new Set();
+    for (let step = -4; step <= 4; step++) {
+        const p = offset(size, sq, dr, dc, step);
+        if (p < 0 || board[p] !== EMPTY || !joined(board, size, sq, step, dr, dc)) continue;
+        board[p] = BLACK;
+        if (span(board, size, sq, dr, dc) === 5) found.add(group(board, size, sq, dr, dc).filter(x => x !== p).join());
+        board[p] = EMPTY;
+    }
+    return found.size;
+}
+
+// いまの続きが、両端のどちらに置いてもちょうど五になる4つ（達四）か
+function isStraightFour(board, size, sq, dr, dc) {
+    const stones = group(board, size, sq, dr, dc);
+    if (stones.length !== 4) return false;
+    const first = stones[0];
+    return [offset(size, first, dr, dc, -1), offset(size, first, dr, dc, 4)].every(end => {
+        if (end < 0 || board[end] !== EMPTY) return false;
+        board[end] = BLACK;
+        const five = span(board, size, end, dr, dc) === 5;
+        board[end] = EMPTY;
+        return five;
+    });
+}
+
+// 方向 (dr, dc) の三の数。三は「打てる点に1つ足すと達四になる」もの（足す点が禁じ手なら数えない＝見せかけの三）
+function countThrees(board, size, sq, dr, dc, depth) {
+    const found = new Set();
+    for (let step = -3; step <= 3; step++) {
+        const p = offset(size, sq, dr, dc, step);
+        if (p < 0 || board[p] !== EMPTY || !joined(board, size, sq, step, dr, dc)) continue;
+        board[p] = BLACK;
+        const key = isStraightFour(board, size, sq, dr, dc) ? group(board, size, sq, dr, dc).filter(x => x !== p).join() : null;
+        board[p] = EMPTY;
+        if (key !== null && !found.has(key) && !renjuFoul(board, size, p, depth + 1)) found.add(key);
+    }
+    return found.size;
+}
+
+// 読みの深さの上限（三の中の三。実戦の形ではここまで重ならない）
+const FOUL_DEPTH = 6;
+
+// 黒が空き sq に置くと禁じ手か。禁じ手なら 'overline'・'fours'・'threes'、打てるなら null
+export function renjuFoul(board, size, sq, depth = 0) {
+    if (board[sq] !== EMPTY) return null;
+    // 近くに黒が足りない点は調べない
+    let pairs = 0;
+    let many = false;
+    for (const [dr, dc] of DIRECTIONS) {
+        let near = 0;
+        for (let step = -5; step <= 5; step++) {
+            const p = step ? offset(size, sq, dr, dc, step) : -1;
+            if (p >= 0 && board[p] === BLACK) near++;
+        }
+        if (near >= 2) pairs++;
+        if (near >= 4) many = true;
+    }
+    if (pairs < 2 && !many) return null;
+    board[sq] = BLACK;
+    let foul = null;
+    const spans = DIRECTIONS.map(([dr, dc]) => span(board, size, sq, dr, dc));
+    if (!spans.includes(5)) {
+        if (spans.some(n => n > 5)) foul = 'overline';
+        else if (DIRECTIONS.reduce((n, [dr, dc]) => n + countFours(board, size, sq, dr, dc), 0) >= 2) foul = 'fours';
+        else if (depth < FOUL_DEPTH) {
+            let threes = 0;
+            for (const [dr, dc] of DIRECTIONS) {
+                threes += countThrees(board, size, sq, dr, dc, depth);
+                if (threes >= 2) break;
+            }
+            if (threes >= 2) foul = 'threes';
+        }
+    }
+    board[sq] = EMPTY;
+    return foul;
 }
