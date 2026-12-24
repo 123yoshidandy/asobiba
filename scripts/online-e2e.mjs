@@ -6,6 +6,7 @@
 // - 手は、サーバーの部屋の状態から選び（定義の CPU、だめならゲームの suggest）、その席のページの
 //   window.__app.online.controller.send() で送る。両方のページに届いたかを、部屋の版で確かめる
 // - 最後に、B の再読み込みで同じ席に戻ること、A が部屋を出ると B に届くこと、ページにエラーがないことを確かめる
+// - 自分で出たら負けになるゲーム（leaveEffect が 'lose'）では、残った B に決着の窓と帯が、画面の中に見えることも確かめる
 // - --finish を付けると、決まった手数で止めずに対戦の終わりまで打ち、利用者ごとの記録（docs/user-stats.md）に
 //   A・B の両方の結果と、互いの勝ち負けが入ったかを確かめる
 // - 結果は「OK／NG 項目」で出し、NG があれば終了コード1。画面の PNG は --shots のフォルダ（省くと一時フォルダ）に置く
@@ -268,11 +269,34 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
         check.ok('B: 再読み込みしても同じ席に戻り、盤面が出る', await b.eval('window.__app.online.controller.seat') === 1);
 
         // A がホームから部屋を出る → B に A が抜けたと届く
+        const before = await lobbyOf(b);
+        const loses = before.status === 'playing' && ['lose', 'resign'].includes(before.leaveEffect); // 自分で出たら負けになるゲーム
         await a.eval('window.__app.online.confirmLeave(); true');
+        if (loses) check.ok('A: 出る前の確認に、負けになると出る', await a.eval(`document.querySelector('.netplay-lobby [data-ref=leave-note]').textContent.includes('あなたの負け')`));
         await click(a, '.netplay-lobby [data-panel=leave] [data-act=leave]');
         await a.waitFor(`window.__app.online.mode === 'closed'`);
         await b.waitFor('window.__app.online.controller.lobby.players[0].left === true');
         check.ok('A: 部屋を出るとタイトルに戻り、B には A が抜けたと届く', true);
+        if (loses) check.ok('A が出たら、対戦が終わる', (await lobbyOf(b)).status === 'ended');
+        if (loses && before.leaveEffect === 'lose') {
+            // 残った B に決着の窓が出る。［盤を見る］で閉じると、画面の下に帯が出る（どちらも画面からはみ出さず、ボタンを押せる）
+            const inView = (selector) => b.eval(`(() => {
+                const el = document.querySelector(${JSON.stringify(selector)});
+                if (!el) return false;
+                const r = el.getBoundingClientRect();
+                const buttons = [...el.querySelectorAll('button')].filter((x) => x.offsetParent !== null);
+                const hit = (x) => { const q = x.getBoundingClientRect(); return x.contains(document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2)); };
+                return r.width > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && buttons.length >= 2 && buttons.every(hit);
+            })()`);
+            await b.waitFor(`window.__app.online.mode === 'forfeit'`);
+            check.ok('B: 「あなたの勝ち」の窓が画面の中に出て、ボタンを押せる', await inView('.netplay-lobby [data-panel=forfeit]')
+                && await b.eval(`document.querySelector('.netplay-lobby [data-ref=forfeit-text]').textContent === 'あおさんが部屋を出たので、あなたの勝ちです'`));
+            await b.shot(join(shotDir, `${game}-forfeit-B.png`));
+            await click(b, '.netplay-lobby [data-panel=forfeit] [data-act=back-to-game]');
+            check.ok('B: 盤を見ている間は、終わったことを知らせる帯が画面の中に出て、ボタンを押せる', await inView('.netplay-ended')
+                && await b.eval(`document.querySelector('.netplay-ended').textContent.includes('対戦は終わりました')`));
+            await b.shot(join(shotDir, `${game}-ended-B.png`));
+        }
 
         const errors = [...await a.eval('window.__errs'), ...await b.eval('window.__errs'), ...consoleErrors];
         check.ok('画面のエラーがない', errors.length === 0, errors.slice(0, 3).join(' | '));

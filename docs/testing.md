@@ -13,7 +13,7 @@
 | ゲームをまたぐ確認 | キャッシュ・保存の名前が重ならない、写しが元と同じ（netplay-kit は手直しがないかだけ）、入口の情報がそろう、標準の必須 | `node scripts/check-games.mjs`（`--skip-standards` で標準を省く） |
 | 共通部品の写しの確認 | 手で直されていないか、元と同じか（netplay-kit は手直しだけを見て、版が古いだけなら通す。上の `check-games.mjs` が全部品を見る。部品ごとに見るなら） | `node packages/<部品>/scripts/sync.mjs check --all`（[architecture.md](architecture.md)） |
 | 画面の検査 | はみ出し・主要なボタン・開始・BGM・エラー | `node scripts/layout-check.mjs <名前>`（[mobile-and-layout.md](mobile-and-layout.md)） |
-| オンラインの通し試験 | 2人分の画面で、部屋・開始・数手・再読み込み・退出 | `node scripts/online-e2e.mjs <名前> --moves 6 --shots <フォルダ>` |
+| オンラインの通し試験 | 2人分の画面で、部屋・開始・数手・再読み込み・退出 | `node scripts/online-e2e.mjs <名前> --moves 6 --shots <フォルダ>`。Actions で流すなら `gh workflow run online-e2e.yml -f games="hex go"`（画面の PNG は成果物） |
 | CPU の強さの測定 | 強さどうしの勝率、止まらず終わるか、速さ | `npm run cpu-match -w games/<名前>`（古い書き方は `sim`・`bench:cpu`）。Actions で流すなら `gh workflow run cpu-match.yml -f game=dama -f runs="60 strong normal 4; 60 normal easy 4"`（`runs` は引数で、`;` で区切ると並べて流す。結果は実行のサマリー） |
 | 公開物の組み立て | `_site/` ができ、先読みのファイルがそろう | `node scripts/build-site.mjs` |
 
