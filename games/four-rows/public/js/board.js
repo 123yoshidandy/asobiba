@@ -70,7 +70,10 @@ export function onTap(el, ctx) {
 }
 
 export function message({ view, can, who }) {
-    if (view.phase === 'end') return `<b>${view.winners.map(who).join('・')}</b>の勝ち`;
+    if (view.phase === 'end') {
+        const reason = view.locked.filter(Boolean).length >= 2 ? '2列が閉じて終了' : `失敗${MAX_PENALTY}回が出て終了`;
+        return `<b>${view.winners.map(who).join('・')}</b>の勝ち（${reason}）`;
+    }
     if (!can) {
         if (view.phase === 'white') return view.mine ? `${ROW_NAMES[view.mine.row]}の${view.mine.num}に決めた。ほかの人を待っています` : 'ほかの人が選んでいます';
         return `<b>${who(view.turn)}</b>の番です`;

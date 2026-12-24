@@ -248,10 +248,15 @@ export default class Game {
 
     finish() {
         const sizes = sizesOf(this.grid);
+        // 結果の内訳：手元のお金・最後の配当・株を売ったお金
+        this.players.forEach(p => { p.final = { cash: p.cash, bonus: 0, stock: 0 }; });
         sizes.forEach((size, h) => {
             if (size < 2) return;
+            const before = this.players.map(p => p.cash);
             this.payBonuses(h, size);
-            this.players.forEach(p => {
+            this.players.forEach((p, i) => {
+                p.final.bonus += p.cash - before[i];
+                p.final.stock += p.shares[h] * priceOf(h, size);
                 p.cash += p.shares[h] * priceOf(h, size);
                 this.bank[h] += p.shares[h];
                 p.shares[h] = 0;

@@ -36,6 +36,9 @@ const markerSvg = (color) => `<svg class="stone" viewBox="0 0 100 100" aria-hidd
 export const pieceIcon = (color) => ringSvg(color);
 export const stockText = (view, color) => `輪 ${view.state.removed[color - 1]}/${view.state.target}・印 ${poolLeft(view.state)}`;
 
+// 結果の内訳 [白, 黒]（取り除いた輪の数）。数えない終わり方は null
+export const resultScore = (view) => (['rings', 'score'].includes(view.reason) ? [...view.state.removed] : null);
+
 const contentName = (v) => (v ? `${COLOR_NAME[v > 2 ? v - 2 : v]}の${v > 2 ? '印' : '輪'}` : '空き');
 
 function pointsHtml(state, { marks = {}, act = false, fresh = null } = {}) {

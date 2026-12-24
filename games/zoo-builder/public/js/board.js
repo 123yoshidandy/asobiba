@@ -80,10 +80,13 @@ export function onTap(el, { sel }) {
     return null;
 }
 
-export function message({ view, can, sel, who: name }) {
+export function message(ctx) {
+    const { view, can, sel, who: name } = ctx;
     if (view.phase === 'end') return `<b>${view.winners.map(name).join('・')}</b>の勝ち`;
     if (!can) return `<b>${name(view.turn)}</b>の番です`;
     if (sel.cell !== undefined) return `${posName(sel.cell)}でよければ「ここに決める」`;
+    if (sel.slot !== undefined && !targets(ctx).size) return '置けるマスがありません（合う囲いが要ります）';
+    if (sel.shape && !targets(ctx).size) return 'この囲いは作れません（空きか柵が足りません）';
     if (sel.slot !== undefined) return '置くマスを選んでください（動物は囲いの中）';
     if (sel.shape) return '左上のマスを選んでください（数字は要る柵）';
     return 'タイルを置く・囲いを作る・柵を集める';

@@ -25,6 +25,9 @@ export function stoneSvg(piece) {
     return `<svg class="stone" viewBox="0 0 100 100" aria-hidden="true">${body}</svg>`;
 }
 export const pieceIcon = (color) => stoneSvg(pieceFor(color, 'F'));
+// 結果の内訳 [黒, 白]（上に見えている寝石の数）。数で決まっていないときは null
+export const resultScore = (view) => (view.reason === 'flats' ? flatCounts(view.state) : null);
+
 export const stockText = (view, color) => {
     const [stones, cap] = view.state.reserve[color - 1];
     return `石${stones}・頭${cap}`;

@@ -146,6 +146,8 @@ export function message({ view, can, sel, who }) {
     if (view.phase === 'found') return '建てるホテルを選んでください';
     if (view.phase === 'survivor') return '残すホテルを選んでください';
     if (view.phase === 'settle') return `${HOTELS[view.pending.current].name}の株をどうしますか`;
+    // この番に土地を置いていなければ、置ける札がなかった
+    if (view.last && view.last.seat !== view.turn) return '置ける土地がないので、株を買うだけです';
     return `株を3枚まで（札を押して足す）`;
 }
 
@@ -166,6 +168,6 @@ export function sound(before, view) {
 
 export function resultRows(view) {
     const order = [...view.players].sort((a, b) => b.total - a.total || a.id - b.id);
-    return order.map(p => ({ seat: p.id, place: order.findIndex(q => q.total === p.total) + 1, detail: `お金 ${p.total}` }));
+    return order.map(p => ({ seat: p.id, place: order.findIndex(q => q.total === p.total) + 1, detail: p.final ? `${p.total}＝${p.final.cash}＋配当${p.final.bonus}＋株${p.final.stock}` : `お金 ${p.total}` }));
 }
 

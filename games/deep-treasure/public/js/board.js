@@ -91,6 +91,9 @@ export function message({ view, can, sel, who }) {
     if (view.phase === 'end') return `<b>${view.winners.map(who).join('・')}</b>の勝ち`;
     if (!can) return `<b>${who(view.actors[0])}</b>の番です`;
     if (view.phase === 'offer') return 'この札を買いますか';
+    if (view.phase === 'decide' && view.dive.count >= DIVE_MAX) {
+        return view.dive.card.t === null ? `${DIVE_MAX}枚目は怪物。追い払うだけです` : `${DIVE_MAX}枚目で終わり。もらって真珠+1`;
+    }
     if (view.phase === 'decide') return view.dive.card.t === null ? '怪物です。追い払うか、奥へ進むか' : 'もらうか、評定の場へ流してさらに探るか';
     const picked = view.market.find(m => m.id === sel.lord);
     if (picked) {

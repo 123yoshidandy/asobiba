@@ -386,6 +386,8 @@ class UI {
             text = who.isCPU ? 'CPU が考えています' : `${escapeHtml(who.name)}の番です`;
         }
         const warns = [];
+        const passed = Board.passText(view, this.hotseat(view));
+        if (passed) warns.push(passed);
         if (view.repeat >= 2) warns.push('同じ局面が2回目（もう1回で引き分け）');
         if (view.movesLeft !== null && view.movesLeft <= LIMIT_WARN_TURNS) warns.push(`あと${view.movesLeft}番で引き分け`);
         el.innerHTML = `<span class="step-badge">${Board.STEP_NAMES[view.step]}</span><span class="msg">${text}</span>${warns.map(w => `<span class="warn">${w}</span>`).join('')}`;
@@ -422,7 +424,9 @@ class UI {
         $('#result-title').textContent = title;
         const reason = v.reason === 'repeat' ? '同じ局面が3回出ました'
             : v.reason === 'limit' ? `${MAX_TURNS}番で決着がつきませんでした` : REASON_TEXT[v.reason] ?? '';
-        $('#result-text').innerHTML = `<small>${reason}</small>`;
+        const score = Board.resultScore(v);
+        const marks = score ? [1, 2].map((c, i) => `<span class="score">${Board.pieceIcon(c)}${score[i]}</span>`).join('') : '';
+        $('#result-text').innerHTML = `${marks}<small>${reason}</small>`;
         $('#result').showModal();
     }
 

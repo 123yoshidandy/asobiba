@@ -421,7 +421,9 @@ class UI {
                 : v.winner === v.you ? 'あなたの勝ち' : this.controller?.isOnline ? `${this.nameOf(v.winner)}の勝ち` : 'CPU の勝ち';
         $('#result-title').textContent = title;
         const reason = REASON_TEXT[v.reason] ?? '';
-        $('#result-text').innerHTML = `<small>${reason}</small>`;
+        const score = Board.resultScore(v);
+        const marks = score ? [1, 2].map((c, i) => `<span class="score">${Board.pieceIcon(c)}${score[i]}</span>`).join('') : '';
+        $('#result-text').innerHTML = `${marks}<small>${reason}</small>`;
         $('#result').showModal();
     }
 
