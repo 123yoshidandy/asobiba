@@ -11,7 +11,7 @@ import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_
 import * as Motion from './motion/motion.js';
 import { boardInner, aimMarkup, dartMarkup, SEAT_MARKS } from './art.js';
 import { breathSpread, WORLD, R_DOUBLE_OUT, SPREAD_MIN_HUMAN, SPREAD_MAX_HUMAN } from './board.js';
-import { MODE_NAMES, MAX_PLAYERS, STARTS, MODES, bustText } from './game.js';
+import { MODE_NAMES, MAX_PLAYERS, STARTS, MODES, bustText, usesMarks, ownerOf } from './game.js';
 import { normalizeLevel } from './cpu-player.js';
 import { createSeed } from './random.js';
 import { renderHelpPictures } from './help-pictures.js';
@@ -59,7 +59,7 @@ export function outsidePad(x, y, rect, margin = CANCEL_MARGIN) {
     return x < rect.left - margin || x > rect.right + margin || y < rect.top - margin || y > rect.bottom + margin;
 }
 
-// 1人で遊んだときの題：カウントアップは点、01 とクリケットは上がったかどうかと投数（short は投数を省く：上の帯の幅に合わせる）
+// 1人で遊んだときの題：カウントアップは点、01・クリケット・陣取りは上がったかどうかと投数（short は投数を省く：上の帯の幅に合わせる）
 export function soloTitle(mode, player, won, short = false) {
     if (mode === 'countup') return `${player.score}点`;
     if (won) return `上がり（${player.thrown}投）`;
@@ -392,7 +392,8 @@ export default class UI {
         const wrap = $('scores');
         wrap.dataset.mode = v.mode;
         wrap.dataset.count = String(v.players.length);
-        if (v.mode === 'cricket') {
+        if (usesMarks(v.mode)) {
+            wrap.dataset.mode = 'cricket';
             wrap.innerHTML = this.cricketHtml();
             return;
         }
@@ -409,13 +410,17 @@ export default class UI {
     cricketHtml() {
         const v = this.view;
         const glyph = (n) => (n >= 3 ? '<span class="mk closed" title="閉じた">⊗</span>' : n === 2 ? '<span class="mk" title="2">✕</span>' : n === 1 ? '<span class="mk" title="1">／</span>' : '<span class="mk none">·</span>');
-        const head = `<tr><th></th>${v.targets.map(t => `<th>${t === 25 ? 'B' : t}</th>`).join('')}<th>点</th></tr>`;
+        const territory = v.mode === 'territory';
+        const marks = v.players.map(p => p.marks);
+        // 陣取りで、ほかの人が取った数字は、もう取れない印にする
+        const cell = (p, i, t) => (territory && ![null, i].includes(ownerOf(marks, t)) ? '<span class="mk none" title="取られた">−</span>' : glyph(p.marks[t]));
+        const head = `<tr><th></th>${v.targets.map(t => `<th>${t === 25 ? 'B' : t}</th>`).join('')}<th>${territory ? '数' : '点'}</th></tr>`;
         const rows = v.players.map((p, i) => {
             const cls = [!v.over && v.current === i ? 'cur' : '', v.winners.includes(i) ? 'won' : ''].join(' ');
             return `<tr class="${cls}"><th class="nm"><span class="seat-mark seat${i}" aria-hidden="true">${SEAT_MARKS[i]}</span>${escapeHtml(this.nameOf(i))}</th>`
-                + `${v.targets.map(t => `<td>${glyph(p.marks[t])}</td>`).join('')}<td class="pt">${p.score}</td></tr>`;
+                + `${v.targets.map(t => `<td>${cell(p, i, t)}</td>`).join('')}<td class="pt">${p.score}</td></tr>`;
         }).join('');
-        return `<table class="cricket" aria-label="クリケットの得点表"><thead>${head}</thead><tbody>${rows}</tbody></table>`;
+        return `<table class="cricket" aria-label="${territory ? '陣取り' : 'クリケット'}の得点表"><thead>${head}</thead><tbody>${rows}</tbody></table>`;
     }
 
     // ボード：刺さったダーツ（今の番の分。番が替わった直後は、前の番の分を薄く）と、ヒント
@@ -631,7 +636,8 @@ export default class UI {
             if (e.type === 'throw') {
                 const detail = e.bust ? bustText(e) : e.ring === 'miss' ? '外れ' : `${e.name} ${e.points}点`;
                 const extra = view.mode === '01' && !e.bust ? `（残り ${e.remaining}）` : '';
-                text = `${this.nameOf(e.seat)}　${e.dart + 1}投目　${detail}${extra}`;
+                const claim = e.claimed ? `（${e.claimed === 25 ? 'ブル' : e.claimed}を取った）` : '';
+                text = `${this.nameOf(e.seat)}　${e.dart + 1}投目　${detail}${extra}${claim}`;
             } else if (e.type === 'turn') text = `${this.nameOf(e.seat)}の番（ラウンド${e.round}）`;
             else if (e.type === 'end') text = e.winners.length === 0 ? '上がれずに終了' : e.winners.length > 1 ? (e.winners.length === view.players.length ? '引き分け' : `${e.winners.map(s => this.nameOf(s)).join('・')}が同点で1位`) : `${this.nameOf(e.winners[0])}の勝ち`;
             if (text) this.log.push({ seq: e.seq, text });
