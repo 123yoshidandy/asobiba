@@ -22,6 +22,7 @@ import { normalizeLevel, LEVELS } from './cpu-player.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
+import { RoundRecap } from './round-recap.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 
 // 自分の操作の音：道を置く・捨てる・壊す・直す・地図・落石
@@ -86,6 +87,7 @@ export default class UI {
             }
         });
         this.bindStatic();
+        this.recap = new RoundRecap({ key: 'saboteur.recap', anchor: () => $('#players'), dialog: $('#log-dialog'), open: () => $('#open-log').click() });
         this.bindBoard();
         this.renderTitleArt();
     }
@@ -139,6 +141,7 @@ export default class UI {
         if (this.controller !== controller) this.controller?.stop();
         ['#round-result', '#result', '#log-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
         this.controller = controller;
+        this.recap.reset();
         $('#hint').hidden = Boolean(controller.isOnline); // ヒントはローカル対戦だけ
         this.resetSelection();
         this.view = null;
@@ -172,6 +175,7 @@ export default class UI {
     }
 
     stopGame() {
+        this.recap?.reset();
         this.resultTimer?.();
         this.resultTimer = null;
         this.controller?.stop();
@@ -541,6 +545,7 @@ export default class UI {
         this.renderHand();
         this.renderActions();
         if (!this.myTurn()) this.hintCommand = null;
+        this.recap.update({ lines: view.logs.map(l => l.text), total: view.logCount, names: view.players.map(p => p.name), you: view.you, myTurn: this.myTurn() });
         this.markHint();
 
         const fresh = view.events.filter(e => e.seq > this.lastSeq);

@@ -17,6 +17,7 @@ import { renderHelpPictures as renderScenes } from './help-pictures.js';
 import { symbolsSvg, coinIcon, propertyHtml, checkHtml, propTagHtml, checkTagHtml, money } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
+import { RoundRecap } from './round-recap.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
@@ -85,6 +86,7 @@ export default class UI {
         });
         $('#symbols').innerHTML = symbolsSvg();
         this.bindStatic();
+        this.recap = new RoundRecap({ key: `${GAME}.recap`, anchor: () => $('#players'), dialog: $('#log'), open: () => $('#open-log').click() });
         this.renderTitleArt();
         this.renderHelpPictures();
     }
@@ -126,6 +128,7 @@ export default class UI {
         if (this.controller !== controller) this.stopGame();
         else document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
+        this.recap.reset();
         this.hint = null;
         this.picked = null;
         this.queue = [];
@@ -166,6 +169,7 @@ export default class UI {
     }
 
     stopGame() {
+        this.recap?.reset();
         this.controller?.stop();
         this.controller = null;
         clearTimeout(this.timer);
@@ -552,6 +556,7 @@ export default class UI {
         this.renderMe();
         this.renderActions();
         this.fitTags();
+        this.recap.update({ lines: this.view.logs, total: this.view.logCount, names: this.view.players.map(p => p.name), you: this.view.you, myTurn: this.canBid() || this.canSell() });
     }
 
     // 札が欄に収まらないときだけ、小さく詰める

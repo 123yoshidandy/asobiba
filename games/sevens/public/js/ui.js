@@ -18,6 +18,7 @@ import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, slotHtml, backHtml } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
+import { RoundRecap } from './round-recap.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 
 const GAME = 'sevens';
@@ -89,6 +90,7 @@ export default class UI {
         });
         $('#symbols').innerHTML = symbolsSvg();
         this.bindStatic();
+        this.recap = new RoundRecap({ key: `${GAME}.recap`, anchor: () => $('#seats'), dialog: $('#log-dialog'), open: () => this.showLog() });
         this.renderTitleArt();
         renderHelpPictures($('#help'));
     }
@@ -130,6 +132,7 @@ export default class UI {
         if (this.controller !== controller) this.stopGame();
         else document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
+        this.recap.reset();
         this.hint = null;
         this.picked = null;
         this.queue = [];
@@ -162,6 +165,7 @@ export default class UI {
     stopGame() {
         this.controller?.stop();
         this.controller = null;
+        this.recap.reset();
         clearTimeout(this.timer);
         this.timer = null;
         ['#result', '#log-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
@@ -666,6 +670,7 @@ export default class UI {
         }
         $('#actions').innerHTML = html;
         this.markHint();
+        this.recap.update({ lines: view.logs, total: view.logCount, names: view.players.map(p => p.name), you: view.you, myTurn: this.canAct() });
     }
 
     // ---- ダイアログ ----

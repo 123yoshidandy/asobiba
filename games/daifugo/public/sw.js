@@ -9,7 +9,7 @@ const PRECACHE = [
     'js/help-pictures.js', 'js/help-tabs/help-tabs.js', 'js/main.js', 'js/more-settings.js', 'js/motion/motion.js',
     'js/music.js', 'js/my-rules.js', 'js/netplay/netplay-client.js', 'js/netplay/netplay-client.mjs',
     'js/netplay/netplay-lobby.js', 'js/netplay/user-stats.js', 'js/online-config.js', 'js/pwa.js', 'js/pwa.mjs',
-    'js/random.js', 'js/safe-storage.js', 'js/sound/bgm.js', 'js/sound/effects.js', 'js/sound/engine.js',
-    'js/sound/engine.mjs', 'js/sw-core.js', 'js/ui.js'
+    'js/random.js', 'js/round-recap.js', 'js/safe-storage.js', 'js/sound/bgm.js', 'js/sound/effects.js',
+    'js/sound/engine.js', 'js/sound/engine.mjs', 'js/sw-core.js', 'js/ui.js'
 ];
 importScripts('js/sw-core.js');

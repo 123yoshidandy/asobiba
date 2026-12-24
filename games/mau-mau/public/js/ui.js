@@ -20,6 +20,7 @@ import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, backHtml, suitIcon, setSkipRank } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
+import { RoundRecap } from './round-recap.js';
 import { notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 
 const GAME = 'mau-mau';
@@ -98,6 +99,7 @@ export default class UI {
         });
         $('#symbols').innerHTML = symbolsSvg();
         this.bindStatic();
+        this.recap = new RoundRecap({ key: `${GAME}.recap`, anchor: () => $('#seats'), dialog: $('#log-dialog'), open: () => $('#open-log').click() });
         $('#title-art').innerHTML = ['7S', 'JH', 'KC', '8D', 'AC'].map((card, i) => cardHtml(card, { cls: `fan-${i}` })).join('');
         renderHelpPictures($('#help'));
     }
@@ -139,6 +141,7 @@ export default class UI {
         if (this.controller !== controller) this.stopGame();
         else document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
+        this.recap.reset();
         this.hint = null;
         this.sel = null;
         this.mau = false;
@@ -196,6 +199,7 @@ export default class UI {
     }
 
     stopGame() {
+        this.recap?.reset();
         this.resultClosed = false;
         this.controller?.stop();
         this.controller = null;
@@ -803,6 +807,7 @@ export default class UI {
     }
 
     renderActions() {
+        if (this.view) this.recap.update({ lines: this.logLines, total: this.view.logCount, names: this.view.players.map(p => p.name), you: this.view.you, myTurn: this.canAct() });
         // 終局の盤を見ている間は、「結果」と「もう一度」を出す
         if (this.view?.phase !== 'end') this.resultClosed = false;
         else if (this.resultClosed) return this.renderEndActions();

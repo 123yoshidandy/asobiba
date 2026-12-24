@@ -16,6 +16,7 @@ const COMMAND_SOUNDS = { play: 'place', second: 'place', bid: 'place', price: 'p
 import { symbolsSvg, cardHtml, artistMark, typeIcon } from './art.js';
 import { helpHtml, titleArtHtml } from './help.js';
 import * as Motion from './motion/motion.js';
+import { RoundRecap } from './round-recap.js';
 import { measure, animate } from './animator.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
@@ -85,6 +86,7 @@ export default class UI {
         $('#title-art').innerHTML = titleArtHtml();
         $('#help-body').innerHTML = helpHtml();
         this.bindStatic();
+        this.recap = new RoundRecap({ key: 'modern-art.recap', anchor: () => $('#players'), dialog: $('#log'), open: () => $('#open-log').click() });
     }
 
     // ---- 画面の切り替え ----
@@ -123,6 +125,7 @@ export default class UI {
         if (this.controller !== controller) this.stopGame();
         else document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
+        this.recap.reset();
         this.hint = null;
         this.view = null;
         this.selected = null;
@@ -164,6 +167,7 @@ export default class UI {
     }
 
     stopGame() {
+        this.recap?.reset();
         this.controller?.stop();
         this.controller = null;
         this.cancelDialog?.();
@@ -359,6 +363,7 @@ export default class UI {
         this.renderHand(view);
         this.renderActions(view);
         animate(before, view, fresh);
+        this.recap.update({ lines: view.logs, total: view.logCount, names: view.players.map(p => p.name), you: view.you, myTurn: this.myAct(view) && !this.roundPending });
         if ($('#log').open) this.renderLog();
         this.checkRound(view);
     }
