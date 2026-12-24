@@ -274,3 +274,12 @@ dialog h2:focus-visible { outline: none; }
 .pic .mini { width: 128px; margin: 0; }
 .pic-arrow { font-size: 18px; font-weight: 800; }
 .pic-cap { font-size: 13px; line-height: 1.7; }
+
+/* ---- くわしい設定 ---- */
+.more-settings { display: flex; flex-direction: column; align-items: center; gap: inherit; max-width: 100%; }
+.more-settings summary { display: block; max-width: 330px; margin: 0 auto; padding: 6px 12px; border-radius: 8px; color: var(--muted); font-size: 14px; font-weight: 800; line-height: 20px; text-align: center; cursor: pointer; }
+.more-settings summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.more-body { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 8px; }
+
+/* 低い画面では絵を小さくして、開始ボタンまで収める */
+@media (max-height: 663px) and (orientation: portrait) { .mini.big { width: min(230px, 27dvh, calc(100vw - 48px)); } }

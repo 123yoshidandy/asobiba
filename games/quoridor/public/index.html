@@ -40,13 +40,6 @@
                         <button type="button" role="radio" data-count="4">4人</button>
                     </div>
                 </div>
-                <div class="setup-row"><span class="setup-label">盤</span>
-                    <div id="board-size" class="segmented" role="radiogroup" aria-label="盤の広さと壁の数">
-                        <button type="button" role="radio" data-board="small">7×7</button>
-                        <button type="button" role="radio" data-board="standard">9×9</button>
-                        <button type="button" role="radio" data-board="large">11×11</button>
-                    </div>
-                </div>
                 <div class="setup-row"><span class="setup-label">CPU</span>
                     <div id="level" class="segmented" role="radiogroup" aria-label="CPU の強さ">
                         <button type="button" role="radio" data-level="easy">やさしい</button>
@@ -54,6 +47,19 @@
                         <button type="button" role="radio" data-level="strong">つよい</button>
                     </div>
                 </div>
+                <details class="more-settings" data-move-clock>
+                    <summary>くわしい設定<span class="more-note"></span></summary>
+                    <div class="more-body">
+                        <!-- 持ち時間の選択（clock-ui.js が作る）は、more-settings.js がここの末尾に移す -->
+                        <div class="setup-row"><span class="setup-label">盤</span>
+                            <div id="board-size" class="segmented" role="radiogroup" aria-label="盤の広さと壁の数" data-default="9×9" data-name="盤">
+                                <button type="button" role="radio" data-board="small">7×7</button>
+                                <button type="button" role="radio" data-board="standard">9×9</button>
+                                <button type="button" role="radio" data-board="large">11×11</button>
+                            </div>
+                        </div>
+                    </div>
+                </details>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -153,6 +159,7 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/more-settings.js"></script>
     <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

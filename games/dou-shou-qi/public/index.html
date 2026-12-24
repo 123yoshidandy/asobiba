@@ -48,6 +48,11 @@
                     <button type="button" role="radio" data-value="1"><svg class="piece-art" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="#d6e7f8" stroke="#245f9e" stroke-width="12"/></svg>先手（青）</button>
                     <button type="button" role="radio" data-value="2"><svg class="piece-art" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="#f8d9d4" stroke="#b3322b" stroke-width="12"/><circle cx="50" cy="50" r="22" fill="none" stroke="#b3322b" stroke-width="6" stroke-dasharray="9 7"/></svg>後手（赤）</button>
                 </div>
+                <details class="more-settings" data-move-clock>
+                    <summary>くわしい設定<span class="more-note"></span></summary>
+                    <!-- 持ち時間の選択（clock-ui.js が作る）は、more-settings.js がここに移す -->
+                    <div class="more-body"></div>
+                </details>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -104,6 +109,7 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/more-settings.js"></script>
     <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

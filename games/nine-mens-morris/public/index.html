@@ -39,11 +39,6 @@
                     <button type="button" role="radio" data-value="cpu">CPU と対戦</button>
                     <button type="button" role="radio" data-value="two">2人で対戦</button>
                 </div>
-                <div id="men" class="segmented" role="radiogroup" aria-label="駒の数">
-                    <button type="button" role="radio" data-value="6">6の駒</button>
-                    <button type="button" role="radio" data-value="9">9の駒</button>
-                    <button type="button" role="radio" data-value="12">12の駒</button>
-                </div>
                 <div id="cpu-level" class="segmented cpu-only" role="radiogroup" aria-label="CPU の強さ">
                     <button type="button" role="radio" data-value="easy">やさしい</button>
                     <button type="button" role="radio" data-value="normal">ふつう</button>
@@ -53,6 +48,17 @@
                     <button type="button" role="radio" data-value="1"><svg class="stone" viewBox="0 0 100 100" aria-hidden="true"><use href="#s-white"/></svg>白（先手）</button>
                     <button type="button" role="radio" data-value="2"><svg class="stone" viewBox="0 0 100 100" aria-hidden="true"><use href="#s-black"/></svg>黒（後手）</button>
                 </div>
+                <details class="more-settings" data-move-clock>
+                    <summary>くわしい設定<span class="more-note"></span></summary>
+                    <div class="more-body">
+                        <!-- 持ち時間の選択（clock-ui.js が作る）は、more-settings.js がここの末尾に移す -->
+                        <div id="men" class="segmented" role="radiogroup" aria-label="駒の数" data-default="9の駒">
+                            <button type="button" role="radio" data-value="6">6の駒</button>
+                            <button type="button" role="radio" data-value="9">9の駒</button>
+                            <button type="button" role="radio" data-value="12">12の駒</button>
+                        </div>
+                    </div>
+                </details>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -109,6 +115,7 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/more-settings.js"></script>
     <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>
