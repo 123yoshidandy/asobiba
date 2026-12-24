@@ -27,10 +27,11 @@ import { paintClocks } from './clock-ui.js';
 import * as Motion from './motion/motion.js';
 import { symbolsSvg, stoneSvg, boardBaseSvg, boardExtent, pointXY, stoneAt, MARGIN } from './art.js';
 import { pic } from './help-pictures.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'gomoku.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const RESULT_DELAY_MS = 900;
 const DROP_MS = 180;      // 石を打つ動き（CSS の drop と合わせる）
 const CONFIRM_CELL_PX = 30;      // 交点の間がこれより狭いと、仮置きしてから打つ（指で押すとき）
@@ -61,10 +62,10 @@ const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const coarsePointer = () => window.matchMedia?.('(pointer: coarse)').matches;
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     const defaults = { mode: 'cpu', size: 15, level: 'normal', color: 1, blind: false, clock: 'none', variant: 'standard', swap: false, field: 'plain' };
     try {
-        const saved = loadJson(SETTINGS_KEY, {});
+        const saved = loadJson(key, {});
         return {
             mode: ['cpu', 'two', 'coop'].includes(saved.mode) ? saved.mode : defaults.mode,
             size: SIZES.includes(saved.size) ? saved.size : defaults.size,
@@ -205,6 +206,7 @@ export default class UI {
 
     // 新しい対局。シードは黒の席を決めるのと、記録の名前に使う。「おまかせ」はシードで先手を決める
     newGame() {
+        saveStartSettings(START_KEY, this.settings);
         const { mode, level, color, size } = this.settings;
         const clock = CLOCK_PRESETS[this.settings.clock]?.clock ?? null;
         const seed = createSeed();
@@ -221,6 +223,18 @@ export default class UI {
         else if (color === 1) options.black = 0;
         else if (color === 2) options.black = 1;
         this.startGame({ players, options });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.newGame();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY), blind: chosen.blind };
+        try {
+            this.newGame();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     stopGame() {
@@ -271,11 +285,11 @@ export default class UI {
             }
         });
         $('#again').addEventListener('click', () => {
-            if (!this.controller?.isOnline) return this.newGame();
+            if (!this.controller?.isOnline) return this.playAgain();
             $('#result').close();
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });
-        $('#again-end').addEventListener('click', () => (this.controller?.isOnline ? this.online.rematch() : this.newGame()));
+        $('#again-end').addEventListener('click', () => (this.controller?.isOnline ? this.online.rematch() : this.playAgain()));
         $('#show-result').addEventListener('click', () => this.showResult());
         $('#result-board').addEventListener('click', () => $('#result').close());
         $('#home').addEventListener('click', () => this.goHome());

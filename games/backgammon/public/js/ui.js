@@ -18,19 +18,20 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 
 const SETTINGS_KEY = 'backgammon.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const STEP_MS = 340;
 const $ = (id) => document.getElementById(id);
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // 出来事を読むための間。「動きを減らす」でも縮めない（省くのは駒の動きだけ）
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     const fallback = { level: 'normal', matchLength: 3, cube: true };
     try {
-        const s = loadJson(SETTINGS_KEY, null);
+        const s = loadJson(key, null);
         return {
             level: normalizeLevel(s?.level),
             matchLength: MATCH_LENGTHS.includes(s?.matchLength) ? s.matchLength : fallback.matchLength,
@@ -168,7 +169,7 @@ export default class UI {
         $('again').addEventListener('click', () => {
             $('result').close();
             if (this.controller?.isOnline) return this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
-            this.startNew();
+            this.playAgain();
         });
         $('result-home').addEventListener('click', () => {
             $('result').close();
@@ -212,9 +213,22 @@ export default class UI {
     }
 
     startNew() {
+        saveStartSettings(START_KEY, this.settings);
         clearSavedGame();
         const s = this.settings;
         this.start({ players: [{ name: currentUser() || 'あなた' }, { name: 'CPU', isCPU: true }], options: { matchLength: s.matchLength, cube: s.cube }, level: s.level });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.startNew();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.startNew();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     start(setup) {
@@ -634,7 +648,7 @@ export default class UI {
             this.selected = null;
             if (!c.send({ type: 'play', steps })) this.sync();
         } else if (action === 'again') {
-            this.startNew();
+            this.playAgain();
         } else if (['roll', 'double', 'take', 'drop', 'next'].includes(action)) {
             c.send({ type: action });
         }

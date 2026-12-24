@@ -20,11 +20,12 @@ import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { snapshot, animateDiff, flyIn } from './anim.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const GAME = 'concordia';
 const SETTINGS_KEY = 'concordia.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const esc = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const $ = (id) => document.getElementById(id);
 const distance = (colonist, road) => Game.prototype.distance.call(null, colonist, road);
@@ -43,9 +44,9 @@ const spotOf = (el) => {
 };
 const colonistSpots = (root) => new Map([...(root?.querySelectorAll('.colonist[data-col-id]') ?? [])].map(el => [el.dataset.colId, spotOf(el)]));
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     try {
-        const s = loadJson(SETTINGS_KEY, {});
+        const s = loadJson(key, {});
         return { count: [2, 3, 4, 5].includes(s.count) ? s.count : 3, level: normalizeLevel(s.level) };
     } catch {
         return { count: 3, level: 'normal' };
@@ -160,6 +161,7 @@ export default class UI {
     }
 
     startGame(saved = null) {
+        if (!saved) saveStartSettings(START_KEY, this.settings);
         const setup = saved ?? {
             players: Array.from({ length: this.settings.count }, (_, i) => (i === 0
                 ? { name: currentUser() || 'あなた', isCPU: false }
@@ -183,6 +185,18 @@ export default class UI {
             return;
         }
         this.begin(controller);
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.startGame();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.startGame(null);
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
@@ -244,7 +258,7 @@ export default class UI {
             this.cancelResult = null;
             this.closeDialog('result');
             if (this.controller?.isOnline) return this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
-            this.startGame();
+            this.playAgain();
         });
         $('result-home').addEventListener('click', () => {
             this.closeDialog('result');

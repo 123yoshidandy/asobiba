@@ -19,13 +19,14 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { withClockUI, clockSetting } from './clock-ui.js';
 import { FISCHER_PRESETS } from './clock-kit.js';
 
 const GAME = 'quoridor';
 
 const SETTINGS_KEY = 'quoridor.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const $ = (id) => document.getElementById(id);
 
 // ---- 回す（論理の座標 ⇔ 見る人の座標） ----
@@ -40,9 +41,9 @@ const cellToLogic = (x, y, rot) => repeat(rotCell, [x, y], (4 - rot) % 4);
 const wallToView = (w, rot) => repeat(rotWall, w, rot);
 const wallToLogic = (w, rot) => repeat(rotWall, w, (4 - rot) % 4);
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     try {
-        const s = loadJson(SETTINGS_KEY, null);
+        const s = loadJson(key, null);
         return { count: s?.count === 4 ? 4 : 2, level: normalizeLevel(s?.level) };
     } catch {
         return { count: 2, level: 'normal' };
@@ -219,10 +220,23 @@ class UI {
     playAgain() {
         $('result').close();
         if (this.controller?.isOnline) this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
-        else this.startNew();
+        else this.startSameGame();
+    }
+
+    // 端末内の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    startSameGame() {
+        if (!loadStartSettings(START_KEY)) return this.startNew();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.startNew();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     startNew() {
+        saveStartSettings(START_KEY, this.settings);
         const { count, level } = this.settings;
         const players = count === 2
             ? [{ name: currentUser() || 'あなた' }, { name: 'CPU', isCPU: true }]

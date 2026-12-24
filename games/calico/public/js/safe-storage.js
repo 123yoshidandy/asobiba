@@ -1,4 +1,4 @@
-// packages/storage 1.4.0 からコピーしたファイル。ここでは直さず、packages/storage で直してから同期する
+// packages/storage 1.5.0 からコピーしたファイル。ここでは直さず、packages/storage で直してから同期する
 /**
  * localStorage の読み書き（使えない環境でも落ちない小さな関数）。
  * プライベートモード・容量いっぱい・保存の禁止などで localStorage が例外を投げても、壊れた JSON が入っていても、
@@ -58,6 +58,19 @@ export function removeItem(key) {
     } catch {
         return false;
     }
+}
+
+// 対局を始めたときの設定の控えを書く（結果の「もう一度」を同じ設定で始めるため）。書けなければ鍵を消す（古い控えを残さない）
+export function saveStartSettings(key, settings) {
+    if (saveJson(key, settings)) return true;
+    removeItem(key);
+    return false;
+}
+
+// 始めた設定の控えを読む。ない・壊れている・localStorage が使えないときは null
+export function loadStartSettings(key) {
+    const saved = loadJson(key, null);
+    return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : null;
 }
 
 // 「続きから」の保存の形（players・options・commands の配列）。ほとんどのゲームの保存はこの形なので、validate の既定にする

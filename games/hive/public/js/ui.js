@@ -22,12 +22,13 @@ import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { symbolsSvg, pieceShape, pieceSvg, cellCenter, hexPoints, HEX_R } from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 import { withClockUI, clockSetting } from './clock-ui.js';
 import { FISCHER_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'hive.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAME = 'CPU1';
 const TAP_SLOP = 8;
 const MIN_SCALE = 0.3;
@@ -40,10 +41,10 @@ const MOVE_MS = 380;
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     const fallback = { level: 'normal', expansions: [], tournament: true };
     try {
-        const saved = loadJson(SETTINGS_KEY, {});
+        const saved = loadJson(key, {});
         return {
             level: normalizeLevel(saved.level),
             expansions: Array.isArray(saved.expansions) ? saved.expansions.filter(k => ['L', 'M', 'P'].includes(k)) : [],
@@ -170,9 +171,22 @@ class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, this.settings);
         const level = this.settings.level;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, { name: CPU_NAME, isCPU: true }];
         this.startGame({ players, options: { expansions: this.settings.expansions, tournament: this.settings.tournament }, level });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.newGame();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.newGame();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     stopGame() {
@@ -228,7 +242,7 @@ class UI {
             }
         });
         $('#again').addEventListener('click', () => {
-            if (!this.controller?.isOnline) return this.newGame();
+            if (!this.controller?.isOnline) return this.playAgain();
             $('#result').close();
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });
@@ -292,7 +306,7 @@ class UI {
             } else if (act === 'pass') this.send({ type: 'pass' });
             else if (act === 'hint') this.showHint();
             else if (act === 'result') this.showResult();
-            else if (act === 'again') this.newGame();
+            else if (act === 'again') this.playAgain();
         });
 
         // 長押しでメニューが出ないようにする

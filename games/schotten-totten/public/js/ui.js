@@ -20,7 +20,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult } from './netplay/user-stats.js';
-import { notifyBrokenSave, guardStart } from './safe-storage.js';
+import { notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 // 自分の操作の音：カードを出す・石を主張する・パス・戻す・番を終えて引く
@@ -32,6 +32,7 @@ const RESULT_DELAY_MS = 1000;
 // 石の下に出す、そろった組の短い呼び名（列の幅に収める）
 const KIND_SHORT = { 5: '色連番', 4: '同数', 3: '同色', 2: '連番', 1: '合計' };
 const LEVEL_KEY = 'schotten-totten.level';
+const START_KEY = 'schotten-totten.settings.start';
 const TACTICS_KEY = 'schotten-totten.tactics';
 const TACTIC_HELP = {
     joker1: '色と数を選んで出す（1人1枚まで）', joker2: '色と数を選んで出す（1人1枚まで）',
@@ -160,11 +161,26 @@ export default class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, { level: this.level, tactics: this.tactics });
         this.startGame({
             players: [{ name: 'あなた', isCPU: false }, { name: CPU_NAME, isCPU: true }],
             options: { tactics: this.tactics === 'on' },
             level: this.level
         });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        const used = loadStartSettings(START_KEY);
+        if (!used) return this.newGame();
+        const chosen = { level: this.level, tactics: this.tactics };
+        this.level = normalizeLevel(used.level);
+        this.tactics = used.tactics === 'on' ? 'on' : 'off';
+        try {
+            this.newGame();
+        } finally {
+            Object.assign(this, chosen);
+        }
     }
 
     stopGame() {
@@ -222,7 +238,7 @@ export default class UI {
                 this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
                 return;
             }
-            this.newGame();
+            this.playAgain();
         });
         $('#result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
         // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）

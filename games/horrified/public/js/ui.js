@@ -18,7 +18,7 @@ import * as Motion from './motion/motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { recordResult } from './netplay/user-stats.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 
 // オンラインのコントローラーを、画面が使うローカルの形（send(seat, command)・canControl(seat) など）に合わせる
 // オンラインでは自分の席だけを動かす。ヒント・任せる処理はない
@@ -46,6 +46,7 @@ const COMMAND_SOUND = {
 };
 
 const SETTINGS_KEY = 'horrified.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const ACT_LABEL = { pickup: '拾う', guide: '案内', share: '共有', advance: '前進', defeat: '退治', special: '特殊', perk: '特典', end: '終える' };
 
@@ -67,9 +68,9 @@ export const ICONS = {
     end: '<svg viewBox="0 0 24 24" class="line-icon"><path d="M5 5l8 7-8 7z"/><path d="M17 5v14"/></svg>'
 };
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     try {
-        const s = loadJson(SETTINGS_KEY, {});
+        const s = loadJson(key, {});
         return {
             count: Number.isInteger(s.count) && s.count >= MIN_PLAYERS && s.count <= MAX_PLAYERS ? s.count : 2,
             level: Object.hasOwn(LEVELS, s.level) ? Number(s.level) : 2,
@@ -202,6 +203,7 @@ export default class UI {
     }
 
     start() {
+        saveStartSettings(START_KEY, this.settings);
         const { count, level, mode } = this.settings;
         const team = mode === 'team' && count > 1;
         const players = Array.from({ length: count }, (_, i) => (team
@@ -209,6 +211,18 @@ export default class UI {
             : { name: count === 1 ? 'あなた' : `${i + 1}P`, isCPU: false }));
         clearSavedGame();
         this.startWith({ players, options: { level }, mode: team ? 'team' : 'all' });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.start();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.start();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     startWith(setup) {
@@ -289,7 +303,7 @@ export default class UI {
             this.render();
         });
         $('end-result').addEventListener('click', () => this.openResult());
-        $('end-again').addEventListener('click', () => (this.controller?.isOnline ? this.online.rematch() : this.start())); // 結果のシートの「もう一度」と同じ
+        $('end-again').addEventListener('click', () => (this.controller?.isOnline ? this.online.rematch() : this.playAgain())); // 結果のシートの「もう一度」と同じ
         $('actions').addEventListener('click', event => {
             const button = event.target.closest('[data-act]');
             if (button && !button.disabled) this.doAct(button.dataset.act, event.detail);
@@ -966,7 +980,7 @@ export default class UI {
             + `<div class="result-mons">${v.monsters.map(m => `<span class="${m.defeated ? 'done' : ''}">${badgeSvg(m.key)}${MONSTER[m.key].name}${m.defeated ? ' 退治' : ''}</span>`).join('')}</div>`
             + `<p class="note">恐怖 ${v.terror}/${TERROR_MAX}・残りの山札 ${v.deckCount}枚</p>`;
         this.openSheet('result', v.result.won ? '勝利！' : '敗北……', body, [
-            { label: 'もう一度', primary: true, id: 'again', run: () => (this.controller?.isOnline ? this.online.rematch() : this.start()) },
+            { label: 'もう一度', primary: true, id: 'again', run: () => (this.controller?.isOnline ? this.online.rematch() : this.playAgain()) },
             { label: 'ホーム', id: 'result-home', run: () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()) },
             { label: '盤面を見る', run: () => {} }
         ]);

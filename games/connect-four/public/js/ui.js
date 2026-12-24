@@ -19,12 +19,13 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 import { withClockUI, clockSetting } from './clock-ui.js';
 import { FISCHER_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'connect-four.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const RECORD_KEY = 'connect-four.record';   // 強さごとの勝敗（CPU と1対1の対局。端末に残す）
 const LEVEL_NAME = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 const MIN_LOCK_MS = 250;      // 2人で1台のとき、続けて押しても次の手にしない時間の下限
@@ -37,10 +38,10 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const reduceMotion = () => !Motion.enabled(); // 動きを減らす設定のとき
 const fallMs = (row) => (FALL_BASE_MS + FALL_STEP_MS * row) * Motion.speedScale();
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     const defaults = { mode: 'cpu', level: 'normal', color: 1, size: DEFAULT_SIZE, rule: 'normal', blind: 'off' };
     try {
-        const saved = loadJson(SETTINGS_KEY, {});
+        const saved = loadJson(key, {});
         return {
             mode: ['cpu', 'two', 'coop'].includes(saved.mode) ? saved.mode : defaults.mode,
             blind: normalizeBlind(saved.blind),
@@ -197,6 +198,7 @@ class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, this.settings);
         const { mode, level, color, size, rule } = this.settings;
         const cpu = { name: 'CPU', isCPU: true, cpuLevel: level };
         const players = mode === 'two'
@@ -315,13 +317,16 @@ class UI {
 
     // ---- 操作 ----
 
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
     playAgain() {
-        if (this.controller?.isOnline) {
-            $('#result').close();
-            this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
-            return;
+        if (!loadStartSettings(START_KEY)) return this.newGame();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY), blind: chosen.blind };
+        try {
+            this.newGame();
+        } finally {
+            this.settings = chosen;
         }
-        this.newGame();
     }
 
     // 出る前の結果の窓は、出さないことにする（盤を見ている間にかぶさらないように）

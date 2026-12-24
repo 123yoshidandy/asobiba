@@ -19,10 +19,11 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 
 const GAME = 'darts';
 const SETTINGS_KEY = 'darts.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const $ = (id) => document.getElementById(id);
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -34,9 +35,9 @@ const LOUPE_SIZE = 120;
 const LOUPE_LIFT = 96;        // 指の少し上
 const DEFAULT_SETTINGS = { level: 'normal', mode: '01', start: 501, doubleOut: false, players: 2 };
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     try {
-        const s = loadJson(SETTINGS_KEY, null);
+        const s = loadJson(key, null);
         return {
             level: normalizeLevel(s?.level),
             mode: MODES.includes(s?.mode) ? s.mode : DEFAULT_SETTINGS.mode,
@@ -180,7 +181,7 @@ export default class UI {
         $('again').addEventListener('click', () => {
             $('result').close();
             if (this.controller?.isOnline) this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
-            else this.startNew();
+            else this.playAgain();
         });
         $('result-home').addEventListener('click', () => {
             $('result').close();
@@ -230,11 +231,24 @@ export default class UI {
     }
 
     startNew() {
+        saveStartSettings(START_KEY, this.settings);
         const { level, mode, start, doubleOut, players } = this.settings;
         clearSavedGame();
         const list = [{ name: currentUser() || 'あなた' }];
         for (let i = 1; i < players; i++) list.push({ name: players > 2 ? `CPU${i}` : 'CPU', isCPU: true });
         this.start({ players: list, options: { mode, start, doubleOut }, level });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.startNew();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.startNew();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     start(setup) {

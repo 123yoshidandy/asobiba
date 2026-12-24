@@ -20,11 +20,12 @@ import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-st
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { renderHelpPictures } from './help-pictures.js';
-import { notifyBrokenSave } from './safe-storage.js';
+import { notifyBrokenSave, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'wingspan.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const ACTION_WORD = { forest: '餌', grassland: '卵', wetland: '札' };
 const ACTION_VERB = { forest: '餌を取る', grassland: '卵を産む', wetland: 'カードを引く' };
@@ -102,9 +103,28 @@ export default class UI {
     }
 
     newSetup() {
+        saveStartSettings(START_KEY, this.settings);
         const players = [{ name: currentUser() || 'あなた', isCPU: false }];
         for (let i = 0; i < this.settings.cpus; i++) players.push({ name: CPU_NAMES[i], isCPU: true });
         return { players, options: { seed: createSeed() }, level: this.settings.level };
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        const used = loadStartSettings(START_KEY);
+        const chosen = this.settings;
+        if (used) {
+            this.settings = {
+                ...chosen,
+                cpus: [1, 2, 3, 4].includes(used.cpus) ? used.cpus : chosen.cpus,
+                level: normalizeLevel(used.level ?? chosen.level)
+            };
+        }
+        try {
+            this.startGame(this.newSetup());
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     startGame(setup) {
@@ -922,7 +942,7 @@ export default class UI {
         $('goal-chip').addEventListener('click', () => this.openGoals());
         $('help').querySelector('.close').addEventListener('click', () => $('help').close());
         $('again').addEventListener('click', () => {
-            if (!this.controller?.isOnline) return this.startGame(this.newSetup());
+            if (!this.controller?.isOnline) return this.playAgain();
             document.querySelectorAll('dialog[open]').forEach(d => d.close());
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });

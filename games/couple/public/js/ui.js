@@ -33,6 +33,19 @@ const CONFIRM_MS = 4000; // 確かめの表示を戻すまで
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
+// 自由に遊んだ対局の「もう一度」は、始めたときの設定で始める（タイトルの選びは変えない）
+function startSame(ui) {
+    const used = load('start');
+    if (!used) return ui.startFree();
+    const chosen = ui.difficulty;
+    ui.difficulty = used.difficulty;
+    try {
+        return ui.startFree();
+    } finally {
+        ui.difficulty = chosen;
+    }
+}
+
 export default class UI {
     constructor() {
         this.els = {
@@ -357,6 +370,7 @@ export default class UI {
     }
 
     async startFree() {
+        save('start', { difficulty: this.difficulty });
         this.closeDialogs();
         this.paused = false;
         this.persist();
@@ -827,7 +841,7 @@ export default class UI {
             this.confirmTwice(els.restart, event, losing, '最初からやり直す？', () => this.restart());
         });
         els.newGame.addEventListener('click', event => this.confirmTwice(els.newGame, event, this.hasUnfinished(), 'やめて新しく？', () => this.startFree()));
-        els.again.addEventListener('click', () => this.startFree());
+        els.again.addEventListener('click', () => startSame(this));
         $('result-same').addEventListener('click', () => this.restart());
         $('result-home').addEventListener('click', () => {
             this.closeDialogs();

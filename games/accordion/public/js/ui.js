@@ -36,6 +36,19 @@ const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 // 新しいディール番号（1〜DEAL_MAX）
 const randomDeal = () => 1 + (createSeed() % DEAL_MAX);
 
+// 自由に遊んだ対局の「もう一度」は、始めたときの設定で始める（タイトルの選びは変えない）
+function startSame(ui) {
+    const used = load('start');
+    if (!used) return ui.startNew();
+    const chosen = ui.settings;
+    ui.settings = { ...chosen, solvable: used.solvable !== false };
+    try {
+        return ui.startNew();
+    } finally {
+        ui.settings = chosen;
+    }
+}
+
 export default class UI {
     constructor() {
         this.els = {
@@ -314,6 +327,7 @@ export default class UI {
 
     // 新しいゲーム。deal を渡せばそのディール番号、なければ、タイトルの欄の番号か、新しい番号
     async startNew(deal = null) {
+        save('start', this.settings);
         let seed = deal;
         if (seed === null) {
             const typed = this.els.deal.value.trim();
@@ -748,7 +762,7 @@ export default class UI {
         const confirmNew = button => button.addEventListener('click', event => this.confirmTwice(button, event, this.hasUnfinished(), 'やめて新しく？', () => this.startNew()));
         confirmRestart(els.restart);
         confirmNew(els.newGame);
-        els.again.addEventListener('click', () => this.startNew());
+        els.again.addEventListener('click', () => startSame(this));
         els.stuckUndo.addEventListener('click', () => {
             els.stuck.close();
             this.undoMove();

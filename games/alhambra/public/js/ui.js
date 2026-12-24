@@ -15,10 +15,11 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'alhambra.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 const RESULT_DELAY_MS = 700;
 const BUY_GUARD_MS = 450; // 置く段階に替わった直後は、二度押しで行き先を決めないように待つ
@@ -27,9 +28,9 @@ const ROUND_NAMES = ['1回目', '2回目', '3回目'];
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     try {
-        const saved = loadJson(SETTINGS_KEY, {});
+        const saved = loadJson(key, {});
         return {
             count: [2, 3, 4, 5, 6].includes(saved.count) ? saved.count : 3,
             level: normalizeLevel(saved.level)
@@ -153,9 +154,22 @@ export default class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, this.settings);
         const { count, level } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true, cpuLevel: level }))];
         this.startGame({ players, options: {} });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.newGame();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.newGame();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     stopGame() {
@@ -217,7 +231,7 @@ export default class UI {
             $('#scores').close();
             const online = this.controller?.isOnline;
             // オンライン対戦は、ロビーを出してホストの「もう一度」で再戦する。ホームは部屋を出る
-            if (button.dataset.act === 'again') online ? this.online.rematch() : this.newGame();
+            if (button.dataset.act === 'again') online ? this.online.rematch() : this.playAgain();
             if (button.dataset.act === 'home') online ? this.online.leave() : this.showTitle();
         });
 
@@ -369,7 +383,7 @@ export default class UI {
 
     act(action, data) {
         if (action === 'result') return this.showRound(this.view.roundsScored - 1, true);
-        if (action === 'again') return void (this.controller?.isOnline ? this.online.rematch() : this.newGame()); // 結果の窓の「もう一度」と同じ
+        if (action === 'again') return void (this.controller?.isOnline ? this.online.rematch() : this.playAgain()); // 結果の窓の「もう一度」と同じ
         const sel = this.sel;
         const send = (command) => {
             if (this.roundPending) return;

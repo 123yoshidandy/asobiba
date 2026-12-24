@@ -20,7 +20,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { currentUser, recordResult } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { createSeed } from './random.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
@@ -42,6 +42,7 @@ function onlineAdapter(net) {
 }
 
 const SETTINGS_KEY = 'pokemon-battle.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const AUTO_DELAY_MS = 450;
 const GUARD_MS = 450; // ボタンや行き先が替わった直後の、指やマウスの押し直しは無視する
 const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
@@ -55,9 +56,9 @@ export const ICONS = {
     log: '<svg viewBox="0 0 24 24" class="line-icon"><path d="M6 4h12v16H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>'
 };
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     try {
-        const s = loadJson(SETTINGS_KEY, {});
+        const s = loadJson(key, {});
         return { level: normalizeLevel(s.level), auto: s.auto === true };
     } catch {
         return { level: 'normal', auto: false };
@@ -189,6 +190,7 @@ export default class UI {
     }
 
     start() {
+        saveStartSettings(START_KEY, { ...this.settings, team: this.team });
         clearSavedGame();
         const seed = createSeed();
         this.startWith({
@@ -196,6 +198,22 @@ export default class UI {
             options: { seed, first: 0, level: this.settings.level },
             team: this.team
         });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        const used = loadStartSettings(START_KEY);
+        if (!used) return this.start();
+        const chosen = this.settings;
+        const chosenTeam = this.team;
+        this.team = normalizeTeam(used.team) ?? chosenTeam;
+        this.settings = { ...chosen, ...loadSettings(START_KEY), auto: chosen.auto };
+        try {
+            this.start();
+        } finally {
+            this.settings = chosen;
+            this.team = chosenTeam;
+        }
     }
 
     startWith(setup) {
@@ -607,7 +625,7 @@ export default class UI {
 
     doAct(act, data) {
         if (act === 'result') return this.openResult();
-        if (act === 'again') return void (this.controller?.isOnline ? this.online.rematch() : this.start()); // 結果のシートの「もう一度」と同じ
+        if (act === 'again') return void (this.controller?.isOnline ? this.online.rematch() : this.playAgain()); // 結果のシートの「もう一度」と同じ
         // 編成フェーズの「編成を決める」は、自分の手番でなくても開く
         if (act === 'team') {
             music.play('select');
@@ -904,7 +922,7 @@ export default class UI {
             html: `<p class="sheet-text">${END_REASONS[r.reason]}（${v.round}ターン）</p>${row(me)}${row(1 - me)}`,
             items: [
                 // オンラインは、ロビーを出し、ホストの「もう一度」で再戦する
-                { label: 'もう一度', primary: true, run: () => (this.controller?.isOnline ? this.online.rematch() : this.start()) },
+                { label: 'もう一度', primary: true, run: () => (this.controller?.isOnline ? this.online.rematch() : this.playAgain()) },
                 { label: 'ホーム', id: 'result-home', run: () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()) },
                 { label: '盤面を見る', run: () => this.closeSheet() }
             ]

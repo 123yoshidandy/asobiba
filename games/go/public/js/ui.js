@@ -26,10 +26,11 @@ import { toSgf, sgfFileName } from './sgf.js';
 import * as Motion from './motion/motion.js';
 import { symbolsSvg, stoneSvg, boardBaseSvg, boardExtent, pointXY, stoneAt, MARGIN } from './art.js';
 import { pic } from './help-pictures.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'go.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const RESULT_DELAY_MS = 700;
 const DROP_MS = 180;      // 石を打つ動き（CSS の drop と合わせる）
 const TAKEN_MS = 400;     // 取った石が消える動き（CSS の taken と合わせる）
@@ -46,10 +47,10 @@ const coarsePointer = () => window.matchMedia?.('(pointer: coarse)').matches;
 const komiText = (komi) => (komi === 0 ? 'なし' : marginText(komi));
 const handicapText = (n) => (n === 0 ? 'なし' : `${n}子`);
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     const defaults = { mode: 'cpu', size: 9, level: 'normal', color: 1, handicap: 0, komi: 6.5, clock: 'none' };
     try {
-        const saved = loadJson(SETTINGS_KEY, {});
+        const saved = loadJson(key, {});
         const size = SIZES.includes(saved.size) ? saved.size : defaults.size;
         const handicap = Number.isInteger(saved.handicap) && saved.handicap !== 1 && saved.handicap >= 0 && saved.handicap <= MAX_HANDICAP[size] ? saved.handicap : 0;
         return {
@@ -184,6 +185,7 @@ export default class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, this.settings);
         const { mode, level, color, size, handicap, komi } = this.settings;
         const clock = CLOCK_PRESETS[this.settings.clock]?.clock ?? null;
         const players = mode === 'two'
@@ -191,6 +193,18 @@ export default class UI {
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         if (mode === 'cpu' && color === 2) players.reverse();
         this.startGame({ players, options: clock ? { size, handicap, komi, clock } : { size, handicap, komi } });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.newGame();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.newGame();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     stopGame() {
@@ -250,11 +264,11 @@ export default class UI {
             }
         });
         $('#again').addEventListener('click', () => {
-            if (!this.controller?.isOnline) return this.newGame();
+            if (!this.controller?.isOnline) return this.playAgain();
             $('#result').close();
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });
-        $('#again-end').addEventListener('click', () => (this.controller?.isOnline ? this.online.rematch() : this.newGame()));
+        $('#again-end').addEventListener('click', () => (this.controller?.isOnline ? this.online.rematch() : this.playAgain()));
         $('#show-result').addEventListener('click', () => this.showResult());
         $('#result-board').addEventListener('click', () => $('#result').close());
         $('#result-sgf').addEventListener('click', () => this.saveSgf());

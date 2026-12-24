@@ -15,7 +15,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 
 // オンラインのコントローラーを、画面が使うローカルの形（send(seat, command)・canControl(seat) など）に合わせる
 // オンラインでは自分の席だけを動かす。ヒント・待った・自動で引く処理はない（嵐のカードは自分で引く）
@@ -47,6 +47,7 @@ const COMMAND_SOUND = {
 };
 
 const SETTINGS_KEY = 'forbidden-desert.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const SLIDE_MS = 450;   // 嵐で動くタイル・嵐の目（CSS の transition と合わせる）
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const ROLE_MARK = { archeologist: '考', climber: '登', explorer: '探', meteorologist: '気', navigator: '航', waterCarrier: '水' };
@@ -81,9 +82,9 @@ export const ICONS = {
     storm: svg('<path d="M4 9c4-4 12-4 16 0"/><path d="M6 13c3-3 9-3 12 0"/><path d="M9 17c2-1.5 4-1.5 6 0"/>', 'storm-icon')
 };
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     try {
-        const s = loadJson(SETTINGS_KEY, {});
+        const s = loadJson(key, {});
         return {
             count: Number.isInteger(s.count) && s.count >= MIN_PLAYERS && s.count <= MAX_PLAYERS ? s.count : 3,
             level: Object.hasOwn(LEVELS, s.level) ? s.level : 'novice',
@@ -270,12 +271,25 @@ export default class UI {
     }
 
     start() {
+        saveStartSettings(START_KEY, this.settings);
         const { count, level, windUp, mode } = this.settings;
         const players = Array.from({ length: count }, (_, i) => (mode === 'team'
             ? { name: i === 0 ? 'あなた' : CPU_NAMES[i - 1], isCPU: i > 0 }
             : { name: `${i + 1}P`, isCPU: false }));
         clearSavedGame();
         this.startWith({ players, options: { level, windUp }, mode });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.start();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.start();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     startWith(setup) {
@@ -342,7 +356,7 @@ export default class UI {
         });
         $('news').addEventListener('click', () => this.openLog());
         $('end-result').addEventListener('click', () => this.openResult());
-        $('end-again').addEventListener('click', () => (this.controller?.isOnline ? this.online.rematch() : this.start())); // 結果のシートの「もう一度」と同じ
+        $('end-again').addEventListener('click', () => (this.controller?.isOnline ? this.online.rematch() : this.playAgain())); // 結果のシートの「もう一度」と同じ
         $('actions').addEventListener('click', event => {
             const button = event.target.closest('button[data-act]');
             if (!button || button.disabled) return;
@@ -885,7 +899,7 @@ export default class UI {
             title: v.result.won ? '脱出成功' : '遭難',
             html: `<p class="sheet-text">${END_REASONS[v.result.reason]}</p><p class="sheet-sub">${v.levelName}${v.windUp ? `（風速アップ+${v.windUp}）` : ''}・${v.players.length}人・${v.turnNo}手番目・部品 ${found}/4・砂 ${v.sand}/${v.sandTotal}</p>${last ? `<ul class="last-logs">${last}</ul>` : ''}`,
             items: [
-                { label: 'もう一度', primary: true, run: () => (this.controller?.isOnline ? this.online.rematch() : this.start()) },
+                { label: 'もう一度', primary: true, run: () => (this.controller?.isOnline ? this.online.rematch() : this.playAgain()) },
                 { label: 'タイトルへ', id: 'result-home', run: () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle()) },
                 { label: '盤面を見る', run: () => {} }
             ]

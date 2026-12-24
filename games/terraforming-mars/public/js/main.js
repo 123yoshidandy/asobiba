@@ -5,7 +5,7 @@
 
 import LocalGameController, { CPU_STEP_DELAY_MS } from './game-controller.js';
 import Game, { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
-import { createSaveSlot, notifyBrokenSave } from './safe-storage.js';
+import { createSaveSlot, notifyBrokenSave, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cardOf } from './cards.js';
 import { STANDARD_PROJECTS, MILESTONES, AWARDS, MILESTONE_COST, AWARD_COSTS, RESOURCES, TEMPERATURE, OXYGEN, OCEANS, TAG_NAMES } from './data.js';
 import { boardSvg, tileName, effectLines, actionLines, reqText, vpText, tagsText, TYPE_NAMES, RES_SHORT, RES_COLORS, PLAYER_COLORS, RESOURCE_KIND, ONGOING_TEXT, describeEvent } from './art.js';
@@ -21,6 +21,7 @@ import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
 const $ = id => document.getElementById(id);
 const KEYS = { settings: 'tm.settings.v1', save: 'tm.save.v1' };
+const START_KEY = `${KEYS.settings}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const CPU_DELAY = Number(new URLSearchParams(location.search).get('cpuDelay')) || undefined;
 // 動き（普通の速さでの長さ。部品が速さの設定を掛ける）
@@ -74,7 +75,23 @@ function renderTitle() {
     $('online-button').hidden = !online.available;
 }
 
+// 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+function playAgain() {
+    const used = loadStartSettings(START_KEY);
+    const chosen = settings;
+    if (used) {
+        settings = { ...chosen, ...used };
+        settings.level = normalizeLevel(settings.level);
+    }
+    try {
+        startGame(newSetup());
+    } finally {
+        settings = chosen;
+    }
+}
+
 function newSetup() {
+    saveStartSettings(START_KEY, settings);
     const players = [{ name: currentUser() || 'あなた', isCPU: false }];
     for (let i = 1; i < settings.count; i++) players.push({ name: CPU_NAMES[i - 1], isCPU: true });
     return { players, options: { seed: createSeed() }, level: settings.level };
@@ -752,7 +769,7 @@ function setup() {
     $('again').addEventListener('click', () => {
         $('result-dialog').close();
         if (controller?.isOnline) return online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
-        startGame(newSetup());
+        playAgain();
     });
     $('result-home').addEventListener('click', () => {
         $('result-dialog').close();

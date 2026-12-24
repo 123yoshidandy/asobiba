@@ -17,12 +17,13 @@ import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-st
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { slidesIn, refereeFrom, logLines } from './game-view.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 import { withClockUI, clockSetting } from './clock-ui.js';
 import { BYOYOMI_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'gunjin-shogi.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const DRAFT_KEY = 'gunjin-shogi.draft';
 const GUARD_MS = 450; // ボタンの意味が替わった直後の、指やマウスの押し直しは無視する
 const RESULT_DELAY_MS = 1100;
@@ -37,9 +38,9 @@ const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const reduceMotion = () => !Motion.enabled(); // 動きを減らす設定（OS の「視差効果を減らす」）
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     try {
-        const saved = loadJson(SETTINGS_KEY, {});
+        const saved = loadJson(key, {});
         return { level: normalizeLevel(saved.level) };
     } catch {
         return { level: 'normal' };
@@ -143,8 +144,21 @@ class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, this.settings);
         const level = this.settings.level;
         this.startGame({ players: [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU1', isCPU: true, cpuLevel: level }], options: {} });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.newGame();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.newGame();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     stopGame() {
@@ -178,7 +192,7 @@ class UI {
                 this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
                 return;
             }
-            this.newGame();
+            this.playAgain();
         });
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#result-board').addEventListener('click', () => $('#result').close());

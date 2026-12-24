@@ -18,10 +18,11 @@ import {
     tokenHtml, cardText, wonderText, costHtml
 } from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'seven-wonders-duel.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAME = 'CPU1';
 const RESULT_DELAY_MS = 900;
 const FLOAT_MS = 1100;
@@ -39,9 +40,9 @@ const ROMAN = ['', 'I', 'II', 'III'];
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     try {
-        const saved = loadJson(SETTINGS_KEY, {});
+        const saved = loadJson(key, {});
         return { level: saved.level == null ? 'normal' : normalizeLevel(saved.level) };
     } catch {
         return { level: 'normal' };
@@ -172,8 +173,21 @@ export default class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, this.settings);
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, { name: CPU_NAME, isCPU: true, cpuLevel: this.settings.level }];
         this.startGame({ players, options: {} });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.newGame();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.newGame();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     stopGame() {
@@ -207,7 +221,7 @@ export default class UI {
         $('#home').addEventListener('click', () => this.goHome());
         $('#result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
         $('#again').addEventListener('click', () => {
-            if (!this.controller?.isOnline) return this.newGame();
+            if (!this.controller?.isOnline) return this.playAgain();
             $('#result').close();
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });

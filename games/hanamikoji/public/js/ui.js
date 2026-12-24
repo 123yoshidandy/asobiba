@@ -19,12 +19,13 @@ import { symbolsSvg, cardHtml, cardBackHtml, geishaHtml, chipHtml, actionTokenHt
 import * as Motion from './motion/motion.js';
 import { captureAnchors, playEvents } from './animator.js';
 import { lastPick, favorNote } from './game-view.js';
-import { notifyBrokenSave, guardStart } from './safe-storage.js';
+import { notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const CPU_NAME = 'CPU1';
 const ROUND_DIALOG_DELAY_MS = 1100;
 const LEVEL_KEY = 'hanamikoji.level';
+const START_KEY = 'hanamikoji.settings.start';
 // 選んだ枚数ごとの行動と、ボタンの文言
 const BY_COUNT = { 1: 'secret', 2: 'discard', 3: 'gift', 4: 'compete' };
 const GO_LABELS = { secret: '秘密にする', discard: '放棄する', gift: '贈り物に出す', compete: '競争に出す' };
@@ -137,7 +138,21 @@ export default class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, { level: this.level });
         this.startGame({ players: [{ name: currentUser() || 'あなた', isCPU: false }, { name: CPU_NAME, isCPU: true }], options: {}, level: this.level });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        const used = loadStartSettings(START_KEY);
+        if (!used) return this.newGame();
+        const chosen = this.level;
+        this.level = normalizeLevel(used.level);
+        try {
+            this.newGame();
+        } finally {
+            this.level = chosen;
+        }
     }
 
     stopGame() {
@@ -172,7 +187,7 @@ export default class UI {
             this.renderLevel();
         });
         $('#again').addEventListener('click', () => {
-            if (!this.controller?.isOnline) return this.newGame();
+            if (!this.controller?.isOnline) return this.playAgain();
             $('#result').close();
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });

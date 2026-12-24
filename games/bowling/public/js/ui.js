@@ -24,10 +24,11 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 
 const GAME = 'bowling';
 const SETTINGS_KEY = 'bowling.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const BEST_KEY = 'bowling.best';
 const GAUGE_SECONDS = 1.6;       // ゲージが 0 から 1 まで伸びる時間（往復で 2 倍）
 const MIN_HOLD_MS = 150;         // これより短い押し方は、投げない（うっかり押したとき）
@@ -41,9 +42,9 @@ const $ = (id) => document.getElementById(id);
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     try {
-        const s = loadJson(SETTINGS_KEY, null);
+        const s = loadJson(key, null);
         return { count: [1, 2, 3, 4].includes(s?.count) ? s.count : 2, level: normalizeLevel(s?.level) };
     } catch {
         return { count: 2, level: 'normal' };
@@ -199,7 +200,7 @@ export default class UI {
         $('again').addEventListener('click', () => {
             $('result').close();
             if (this.controller?.isOnline) this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
-            else this.startNew();
+            else this.playAgain();
         });
         $('result-home').addEventListener('click', () => {
             $('result').close();
@@ -375,11 +376,24 @@ export default class UI {
     }
 
     startNew() {
+        saveStartSettings(START_KEY, this.settings);
         const { count, level } = this.settings;
         clearSavedGame();
         const players = [{ name: currentUser() || 'あなた' }];
         for (let i = 1; i < count; i++) players.push({ name: `CPU${i}`, isCPU: true });
         this.start({ players, options: {}, level });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.startNew();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.startNew();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     start(setup) {

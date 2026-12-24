@@ -25,10 +25,11 @@ import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-st
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import BoardView, { HAZARD_COLORS, TEEPEE_COLORS, posOf, pawnPositions } from './board-view.js';
 import RailView from './rail-view.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'great-western-trail.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const SLIDE_MS = 520; // 牧場主が進む長さ（普通の速さ）
 const TAP_GUARD_MS = 450; // 選択肢が描き直された直後の、指やマウスの二度押しは受けない
@@ -47,10 +48,10 @@ const actButton = (act, arg, label, cls = '', disabled = false) =>
     `<button class="opt ${cls}" data-act="${act}" data-arg="${escapeHtml(arg ?? '')}"${disabled ? ' disabled' : ''}>${label}</button>`;
 const money = (n) => (n < 0 ? `−$${-n}` : `$${n}`);
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     const fallback = { count: 3, level: 'normal' };
     try {
-        const saved = loadJson(SETTINGS_KEY, {});
+        const saved = loadJson(key, {});
         return {
             count: Number.isInteger(saved.count) && saved.count >= MIN_PLAYERS && saved.count <= MAX_PLAYERS ? saved.count : fallback.count,
             level: normalizeLevel(saved.level)
@@ -251,9 +252,22 @@ export default class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, this.settings);
         const { count, level } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true }))];
         this.startGame({ players, options: {}, level });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.newGame();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.newGame();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     stopGame() {
@@ -348,7 +362,7 @@ export default class UI {
             }
         });
         $('#again').addEventListener('click', () => {
-            if (!this.controller?.isOnline) return this.newGame();
+            if (!this.controller?.isOnline) return this.playAgain();
             $('#result').close();
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });

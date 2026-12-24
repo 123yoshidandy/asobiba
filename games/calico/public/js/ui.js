@@ -19,11 +19,12 @@ import { getServerUrl } from './online-config.js';
 import { symbolsSvg, patchSvg, tileSvg, goalSvg, goalTileSvg, catSvg, buttonSvg, patternSwatch, colorSwatch, hexPoints, COLOR_INFO } from './art.js';
 import * as Motion from './motion/motion.js';
 import { pic } from './help-pictures.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const GAME = 'calico';
 const SETTINGS_KEY = 'calico.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const RESULT_DELAY_MS = 1200;
 const PRESS_GUARD_MS = 450; // 下書きを出した直後の二度押しで、そのまま置かないように待つ
@@ -32,9 +33,9 @@ const S = 10; // マスの中心から角まで（盤の座標）
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     try {
-        const saved = loadJson(SETTINGS_KEY, {});
+        const saved = loadJson(key, {});
         return {
             count: [1, 2, 3, 4].includes(saved.count) ? saved.count : 2,
             level: normalizeLevel(saved.level),
@@ -181,10 +182,23 @@ export default class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, this.settings);
         const { count, level, setup } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false },
             ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true, cpuLevel: level }))];
         this.startGame({ players, options: { setup } });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.newGame();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.newGame();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     stopGame() {
@@ -224,7 +238,7 @@ export default class UI {
         $('#end-result').addEventListener('click', () => this.showResult());
         $('#end-again').addEventListener('click', () => $('#again').click()); // 結果の窓の「もう一度」と同じ
         $('#again').addEventListener('click', () => {
-            if (!this.controller?.isOnline) return this.newGame();
+            if (!this.controller?.isOnline) return this.playAgain();
             document.querySelectorAll('dialog[open]').forEach(d => d.close());
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });

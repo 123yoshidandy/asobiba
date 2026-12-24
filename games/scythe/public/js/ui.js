@@ -23,7 +23,7 @@ import * as PieceMotion from './piece-motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
-import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 // 自分の操作の音（書いていない行動は place）
@@ -33,6 +33,7 @@ const COMMAND_SOUND = {
 };
 
 const SETTINGS_KEY = 'scythe.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const RESULT_DELAY_MS = 1200;
 const TOAST_MS = 2400;
@@ -47,10 +48,10 @@ const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const plural = (obj) => amountText(obj);
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     const fallback = { cpus: 2, level: 'normal', faction: 'random', mat: 'random' };
     try {
-        const saved = loadJson(SETTINGS_KEY, {});
+        const saved = loadJson(key, {});
         return {
             cpus: Number.isInteger(saved.cpus) && saved.cpus >= MIN_PLAYERS - 1 && saved.cpus <= MAX_PLAYERS - 1 ? saved.cpus : fallback.cpus,
             level: normalizeLevel(saved.level),
@@ -131,7 +132,7 @@ export default class UI {
         $('#again').addEventListener('click', () => {
             $('#result').close();
             if (this.controller?.isOnline) this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
-            else this.start(false);
+            else this.playAgain();
         });
         $('#result-home').addEventListener('click', () => {
             $('#result').close();
@@ -208,6 +209,7 @@ export default class UI {
     }
 
     start(resume) {
+        if (!resume) saveStartSettings(START_KEY, this.settings);
         this.cancelResult?.();
         const saved = resume ? loadSavedGame() : null;
         if (resume && !saved) {
@@ -239,6 +241,18 @@ export default class UI {
         }
         this.beginGame(controller);
         controller.scheduleCpu();
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.start(false);
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.start(false);
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     onControllerError(message) {

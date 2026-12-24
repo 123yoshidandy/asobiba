@@ -17,10 +17,11 @@ import { symbolsSvg, tileHtml, kindTileHtml, titleArtHtml } from './art.js';
 import { pic } from './help-pictures.js';
 import * as Motion from './motion/motion.js';
 import { measure, animate, dealHand } from './animator.js';
-import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'mahjong.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const NAMES = ['あなた', '下家', '対面', '上家'];
 const CALL_LABELS = { pon: 'ポン', chi: 'チー', kan: 'カン', riichi: 'リーチ', ron: 'ロン', tsumo: 'ツモ', kyuushu: '九種九牌' };
 const RESULT_DELAY_MS = 1100;   // 和了の声を見せてから結果を出す
@@ -30,9 +31,9 @@ const $ = (id) => document.getElementById(id);
 
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     try {
-        const saved = loadJson(SETTINGS_KEY, {});
+        const saved = loadJson(key, {});
         return { length: saved.length === 'south' ? 'south' : 'east', level: normalizeLevel(saved.level), calls: saved.calls !== false };
     } catch {
         return { length: 'east', level: 'normal', calls: true };
@@ -130,7 +131,7 @@ export default class UI {
                 return this.render();
             }
             // 結果の窓の「もう一度」と同じ
-            if (button?.dataset.act === 'again') return void (this.controller?.isOnline ? this.online.rematch() : this.startGame(null));
+            if (button?.dataset.act === 'again') return void (this.controller?.isOnline ? this.online.rematch() : this.playAgain());
             if (button) this.onAction(button.dataset.act, button.dataset.arg);
         });
         $('result-buttons').addEventListener('click', event => {
@@ -143,7 +144,7 @@ export default class UI {
             }
             if (button.dataset.act === 'again') {
                 if (this.controller?.isOnline) this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
-                else this.startGame(null);
+                else this.playAgain();
             }
             if (button.dataset.act === 'home') {
                 if (this.controller?.isOnline) this.online.leave();
@@ -188,6 +189,7 @@ export default class UI {
     }
 
     startGame(saved) {
+        if (!saved) saveStartSettings(START_KEY, this.settings);
         if (!saved) clearSavedGame();
         const setup = saved ?? {
             players: NAMES.map((name, i) => ({ name, isCPU: i !== 0 })),
@@ -215,6 +217,18 @@ export default class UI {
                 } });
         }
         this.beginGame(controller);
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.startGame(null);
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY), calls: chosen.calls };
+        try {
+            this.startGame(null);
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く

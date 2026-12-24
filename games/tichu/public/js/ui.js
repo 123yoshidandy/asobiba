@@ -20,10 +20,11 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'tichu.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const NAMES = ['あなた', 'ロン', '味方のメイ', 'ハク'];
 const GIVE_LABELS = ['左へ', '味方へ', '右へ'];
 const FROM_LABELS = { 1: '左から', 2: '味方から', 3: '右から' };
@@ -34,9 +35,9 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const sameCards = (a, b) => a.length === b.length && a.every(c => b.includes(c));
 const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     try {
-        const saved = loadJson(SETTINGS_KEY, {});
+        const saved = loadJson(key, {});
         return { level: normalizeLevel(saved.level), target: [1000, 500].includes(saved.target) ? saved.target : 1000 };
     } catch {
         return { level: 'normal', target: 1000 };
@@ -133,8 +134,21 @@ export default class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, this.settings);
         const players = NAMES.map((name, i) => ({ name, isCPU: i !== 0 }));
         this.startGame({ players, options: { target: this.settings.target }, level: this.settings.level });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.newGame();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.newGame();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     stopGame() {
@@ -193,7 +207,7 @@ export default class UI {
         });
         $('#result-look').addEventListener('click', () => $('#result').close());
         $('#again').addEventListener('click', () => {
-            if (!this.controller?.isOnline) return this.newGame();
+            if (!this.controller?.isOnline) return this.playAgain();
             document.querySelectorAll('dialog[open]').forEach(d => d.close());
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });

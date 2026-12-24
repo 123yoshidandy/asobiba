@@ -36,6 +36,13 @@ const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 const randomSeed = () => createSeed();
 
+// 自由に遊んだ対局の「もう一度」は、始めたときの設定で始める（タイトルの選びは変えない）
+function startSame(ui) {
+    const used = load('start');
+    if (!used) return ui.startFree();
+    return ui.startFree({ layout: used.layout, shuffles: used.shuffles });
+}
+
 export default class UI {
     constructor() {
         this.els = {
@@ -280,6 +287,7 @@ export default class UI {
 
     // 新しいゲーム。options：{ seed, layout, shuffles }（省くと、設定とおまかせのシード）
     startFree({ seed = randomSeed(), layout = this.settings.layout, shuffles = this.settings.shuffles } = {}) {
+        save('start', { layout, shuffles });
         this.closeDialogs();
         this.cancelResult?.();
         this.stopTimer();
@@ -676,6 +684,7 @@ export default class UI {
     }
 
     showResult({ daily, seed, layout, ms, shuffles, hints, best }) {
+        this.resultDaily = Boolean(daily);
         const { resultTitle, resultSub, resultList, resultBest, again, result } = this.els;
         resultTitle.textContent = '全部消えました！';
         const streak = daily ? dailyStreak(this.stats, daily) : 0;
@@ -692,7 +701,7 @@ export default class UI {
 
     // 結果の窓の主のボタン
     playAgain() {
-        if (!this.freeSave()) return this.startFree();
+        if (!this.freeSave()) return this.resultDaily ? this.startFree() : startSame(this);
         this.closeDialogs();
         this.cancelResult?.();
         this.stopTimer();

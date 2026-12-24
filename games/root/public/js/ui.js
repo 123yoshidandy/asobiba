@@ -23,7 +23,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { MIN_PLAYERS, MAX_PLAYERS, normalizeLevel } from './game.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 // 自分の操作の音（書いていない行動は place）
@@ -34,6 +34,7 @@ const COMMAND_SOUND = {
 };
 
 const SETTINGS_KEY = 'root.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const RESULT_DELAY_MS = 900;
 // ボタンの言葉や窓の中身が入れ替わった直後は、指やマウスの二度押しを受けない
 const GUARD_MS = 450;
@@ -66,10 +67,10 @@ const PHASE_NAMES = { birdsong: '鳥の歌', daylight: '昼', evening: '夕方' 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     const fallback = { faction: 'marquise', cpus: 3, level: 'normal' };
     try {
-        const saved = loadJson(SETTINGS_KEY, {});
+        const saved = loadJson(key, {});
         return {
             faction: FACTIONS.includes(saved.faction) ? saved.faction : fallback.faction,
             cpus: Number.isInteger(saved.cpus) && saved.cpus >= 1 && saved.cpus <= 3 ? saved.cpus : fallback.cpus,
@@ -187,10 +188,23 @@ export default class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, this.settings);
         const { faction, cpus, level } = this.settings;
         const players = [{ name: currentUser() || 'あなた', faction, isCPU: false },
             ...opponentsFor(faction, cpus).map(f => ({ name: FACTION_INFO[f].name, faction: f, isCPU: true }))];
         this.startGame({ players, options: level === 'normal' ? {} : { level } });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.newGame();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.newGame();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     stopGame() {
@@ -241,7 +255,7 @@ export default class UI {
                 this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
                 return;
             }
-            this.newGame();
+            this.playAgain();
         });
         $('#result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
         // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）

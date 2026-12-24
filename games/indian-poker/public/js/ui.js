@@ -19,10 +19,11 @@ import { renderHelpPictures } from './help-pictures.js';
 import { cardHtml, backHtml, chipHtml, chipTone, dealerButton } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
-import { notifyBrokenSave, guardStart } from './safe-storage.js';
+import { notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 
 const GAME = 'indian-poker';
 const SETTINGS_KEY = 'indian-poker.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 900, action: 620, mine: 260, showdown: 1900, ready: 0, end: 0 };
@@ -34,9 +35,9 @@ const clampCount = (value) => Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, Math.r
 const round5 = (x) => Math.round(x / 5) * 5;
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
         return { level: normalizeLevel(saved.level), count: clampCount(saved.count ?? 3), rounds: normalizeRounds(saved.rounds), odds: saved.odds !== 'off' };
     } catch {
         return { level: 'normal', count: 3, rounds: DEFAULT_ROUNDS, odds: true };
@@ -189,9 +190,22 @@ export default class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, this.settings);
         const cpus = CPU_NAMES.slice(0, this.settings.count - 1).map(name => ({ name, isCPU: true }));
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...cpus];
         this.startGame({ players, options: { rounds: this.settings.rounds }, level: this.settings.level });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.newGame();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY), odds: chosen.odds };
+        try {
+            this.newGame();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     stopGame() {
@@ -230,7 +244,7 @@ export default class UI {
             }
         });
         $('#again').addEventListener('click', () => {
-            if (!this.controller?.isOnline) return this.newGame();
+            if (!this.controller?.isOnline) return this.playAgain();
             $('#result').close();
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });

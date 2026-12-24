@@ -7,7 +7,7 @@ import LocalGameController, { CPU_STEP_DELAY_MS } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import Game, { MIN_PLAYERS, MAX_PLAYERS, storeRemaining } from './game.js';
-import { createSaveSlot, notifyBrokenSave } from './safe-storage.js';
+import { createSaveSlot, notifyBrokenSave, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { GOODS, GOOD_NAMES, ROLE_NAMES, ROLE_TEXT, BUILDINGS, buildingOf, CITY_SPACES } from './data.js';
 import { barrel, coin, vpIcon, colonistIcon, roleIcon, titleArt, describeEvent, GOOD_COLORS, TILE_NAMES, TILE_SHORT, END_REASONS, END_SHORT } from './art.js';
 import { arrangeColonists, normalizeLevel } from './cpu-player.js';
@@ -26,6 +26,7 @@ const COMMAND_SOUND = { role: 'place', settle: 'place', hacienda: 'draw', mayor:
 
 const $ = id => document.getElementById(id);
 const KEYS = { settings: 'puertorico.settings.v1', save: 'puertorico.save.v1' };
+const START_KEY = `${KEYS.settings}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 // 確かめるときだけ、URL の ?cpuDelay=ミリ秒 で CPU の間隔を縮められる
 const CPU_DELAY = Number(new URLSearchParams(location.search).get('cpuDelay')) || undefined;
@@ -143,7 +144,23 @@ function renderTitle() {
     $('online-button').hidden = !online.available;
 }
 
+// 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+function playAgain() {
+    const used = loadStartSettings(START_KEY);
+    const chosen = settings;
+    if (used) {
+        settings = { ...chosen, ...used };
+        settings.level = normalizeLevel(settings.level);
+    }
+    try {
+        startGame(newSetup());
+    } finally {
+        settings = chosen;
+    }
+}
+
 function newSetup() {
+    saveStartSettings(START_KEY, settings);
     const players = [{ name: currentUser() || 'あなた', isCPU: false }];
     for (let i = 1; i < settings.count; i++) players.push({ name: CPU_NAMES[i - 1], isCPU: true });
     return { players, options: { seed: createSeed() }, level: settings.level };
@@ -709,7 +726,7 @@ function setup() {
         } else showBuilding(b.dataset.build);
     });
     // オンラインは、ロビーを出し、ホストの「もう一度」で再戦する
-    $('again').addEventListener('click', () => { $('result-dialog').close(); if (controller?.isOnline) online.rematch(); else startGame(newSetup()); });
+    $('again').addEventListener('click', () => { $('result-dialog').close(); if (controller?.isOnline) online.rematch(); else playAgain(); });
     $('result-home').addEventListener('click', () => { $('result-dialog').close(); if (controller?.isOnline) online.leave(); else goHome(); });
     $('online-button').addEventListener('click', () => online.open());
 

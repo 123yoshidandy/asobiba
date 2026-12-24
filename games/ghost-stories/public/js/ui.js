@@ -19,7 +19,7 @@ import * as Motion from './motion/motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 
 // オンラインのコントローラーを、画面が使うローカルの形（send(seat, command)・canControl(seat) など）に合わせる
 // オンラインでは自分の席の僧だけを動かす。ヒントはない
@@ -40,6 +40,7 @@ function onlineAdapter(net) {
 }
 
 const SETTINGS_KEY = 'ghost-stories.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const INPUT_GUARD_MS = 450; // 画面が切り替わった直後は、二度押しで次の操作が決まらないように待つ
 const TILE = Object.fromEntries(TILES.map(t => [t.key, t]));
 const ALL_NAMES = ['赤の僧', '黄の僧', '緑の僧', '青の僧'];
@@ -64,9 +65,9 @@ const slotCell = (s) => {
 const CORNERS = [[4, 0], [0, 0], [0, 4], [4, 4]];
 const at = ([r, c]) => `grid-row:${r + 1};grid-column:${c + 1}`;
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     try {
-        const s = loadJson(SETTINGS_KEY, {});
+        const s = loadJson(key, {});
         return {
             level: Object.hasOwn(LEVELS, s.level) ? s.level : 'initiation',
             mode: s.mode === 'all' ? 'all' : 'team'
@@ -197,12 +198,25 @@ export default class UI {
     }
 
     start() {
+        saveStartSettings(START_KEY, this.settings);
         const { level, mode } = this.settings;
         const players = mode === 'all'
             ? ALL_NAMES.map(name => ({ name, isCPU: false }))
             : [{ name: currentUser() || 'あなた', isCPU: false }];
         clearSavedGame();
         this.startWith({ players, options: { level }, mode });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.start();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.start();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     startWith(setup) {
@@ -266,7 +280,7 @@ export default class UI {
             else this.openMonk(Number(el.dataset.monk));
         });
         $('end-result').addEventListener('click', () => this.showResult({ quiet: true }));
-        $('end-again').addEventListener('click', () => (this.controller?.isOnline ? this.online.rematch() : this.start())); // 結果のシートの「もう一度」と同じ
+        $('end-again').addEventListener('click', () => (this.controller?.isOnline ? this.online.rematch() : this.playAgain())); // 結果のシートの「もう一度」と同じ
         $('actions').addEventListener('click', event => {
             const button = event.target.closest('[data-act]');
             if (!button || button.disabled || this.guarded(event)) return;
@@ -829,7 +843,7 @@ export default class UI {
         const dead = v.players.filter(p => !p.alive).length;
         this.openSheet(won ? '勝利' : '敗北', `<p class="result-text">${RESULT_TEXT[v.result.reason]}</p>
             <p>${v.levelName}・${v.turnNo}手番・呪われたタイル ${v.hauntedCount}・倒れた僧 ${dead}</p>`, [
-            { label: 'もう一度', primary: true, id: 'again', run: () => (this.controller?.isOnline ? this.online.rematch() : this.start()) },
+            { label: 'もう一度', primary: true, id: 'again', run: () => (this.controller?.isOnline ? this.online.rematch() : this.playAgain()) },
             { label: 'ホーム', id: 'result-home', run: () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()) },
             { label: '盤面を見る', run: () => {} }
         ], 'result');

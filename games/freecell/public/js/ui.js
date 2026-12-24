@@ -36,6 +36,19 @@ const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 const randomNumber = () => 1 + Math.floor(Math.random() * MAX_NUMBER);
 
+// 自由に遊んだ対局の「もう一度」は、始めたときの設定で始める（タイトルの選びは変えない）
+function startSame(ui) {
+    const used = load('start');
+    if (!used) return ui.startFree();
+    const chosen = ui.settings;
+    ui.settings = { ...chosen, solvable: used.solvable !== false };
+    try {
+        return ui.startFree();
+    } finally {
+        ui.settings = chosen;
+    }
+}
+
 export default class UI {
     constructor() {
         this.els = {
@@ -318,6 +331,7 @@ export default class UI {
 
     // 新しいゲーム。chosen：番号を選んだとき（null なら、おまかせ）
     async startFree(chosen = null) {
+        save('start', this.settings);
         this.closeDialogs();
         this.cancelResult?.();
         this.paused = false;
@@ -782,7 +796,8 @@ export default class UI {
 
     // 結果の窓の主ボタン。今日の問題のあとで途中の対局があれば、捨てずに続きへ戻る
     playAgain() {
-        if (!this.resultDaily || !this.hasUnfinished()) return this.startFree();
+        if (!this.resultDaily) return startSame(this);
+        if (!this.hasUnfinished()) return this.startFree();
         this.closeDialogs();
         this.cancelResult?.();
         this.stopTimer();

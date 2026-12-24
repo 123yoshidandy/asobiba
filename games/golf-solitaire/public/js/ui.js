@@ -33,6 +33,19 @@ const CONFIRM_MS = 4000; // 確かめの表示を戻すまで
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
+// 自由に遊んだ対局の「もう一度」は、始めたときの設定で始める（タイトルの選びは変えない）
+function startSame(ui, start = 'startFreeGame') {
+    const used = load('start');
+    if (!used) return ui[start]();
+    const chosen = ui.settings;
+    ui.settings = { ...chosen, solvable: used.solvable !== false, wrap: used.wrap === true };
+    try {
+        return ui[start]();
+    } finally {
+        ui.settings = chosen;
+    }
+}
+
 export default class UI {
     constructor() {
         this.els = {
@@ -375,6 +388,7 @@ export default class UI {
     }
 
     async startFreeGame() {
+        save('start', this.settings);
         this.closeDialogs();
         this.persist();
         this.stopTimer();
@@ -389,6 +403,7 @@ export default class UI {
     }
 
     async startRound() {
+        save('start', this.settings);
         this.closeDialogs();
         this.persist();
         this.stopTimer();
@@ -788,7 +803,7 @@ export default class UI {
         const { resultTitle, resultSub, resultList, resultBest, again, result } = this.els;
         const rows = [];
         let again_ = 'もう一度';
-        let action = () => this.startFreeGame();
+        let action = () => startSame(this);
         resultSub.textContent = '';
         if (info.mode === 'round') {
             const holes = info.scores.join(' ');
@@ -796,7 +811,7 @@ export default class UI {
                 resultTitle.textContent = 'ラウンド終了';
                 resultSub.textContent = info.total <= ROUND_PAR ? `合計 ${ROUND_PAR} 枚以下で、勝ちです` : '';
                 rows.push(['合計の残り枚数', `${info.total}枚`], ['パー', `${ROUND_PAR}枚`], ['ホール別（残り枚数）', holes], ['タイム', formatTime(info.ms)], ['ヒント', info.hints ? `${info.hints}回` : 'なし']);
-                action = () => this.startRound();
+                action = () => startSame(this, 'startRound');
             } else {
                 resultTitle.textContent = info.cleared ? `ホール ${info.hole + 1}：全部取った！` : `ホール ${info.hole + 1} 終了`;
                 rows.push(['このホール', `残り ${info.left}枚`], ['ここまでの合計', `${info.total}枚`], ['終えたホール', `${info.hole + 1} / ${HOLES}`], ['タイム', formatTime(info.ms)]);

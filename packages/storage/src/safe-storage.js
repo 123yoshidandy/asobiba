@@ -59,6 +59,19 @@ export function removeItem(key) {
     }
 }
 
+// 対局を始めたときの設定の控えを書く（結果の「もう一度」を同じ設定で始めるため）。書けなければ鍵を消す（古い控えを残さない）
+export function saveStartSettings(key, settings) {
+    if (saveJson(key, settings)) return true;
+    removeItem(key);
+    return false;
+}
+
+// 始めた設定の控えを読む。ない・壊れている・localStorage が使えないときは null
+export function loadStartSettings(key) {
+    const saved = loadJson(key, null);
+    return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : null;
+}
+
 // 「続きから」の保存の形（players・options・commands の配列）。ほとんどのゲームの保存はこの形なので、validate の既定にする
 export const hasReplayShape = (saved) => Boolean(saved?.players) && Boolean(saved.options) && Array.isArray(saved.commands);
 
