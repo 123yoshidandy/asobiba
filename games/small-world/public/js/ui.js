@@ -38,9 +38,9 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = loadJson(key, {});
-        return { count: [2, 3, 4, 5].includes(saved.count) ? saved.count : 3, level: saved.level == null ? 'normal' : normalizeLevel(saved.level) };
+        return { count: [2, 3, 4, 5].includes(saved.count) ? saved.count : 3, level: saved.level == null ? 'normal' : normalizeLevel(saved.level), length: saved.length === 'short' ? 'short' : 'normal' };
     } catch {
-        return { count: 3, level: 'normal' };
+        return { count: 3, level: 'normal', length: 'normal' };
     }
 }
 
@@ -73,7 +73,7 @@ export default class UI {
             cpuStepDelayMs: CPU_DELAY_MS,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [cpuLevelSetting()],
+            settings: [{ key: 'length', label: '長さ', options: [{ value: 'normal', label: 'ふつう' }, { value: 'short', label: '短い' }] }, cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
             onError: (message) => {
@@ -193,6 +193,13 @@ export default class UI {
             saveSettings(this.settings);
             this.renderSetup();
         });
+        $('#length-choice').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-length]');
+            if (!button) return;
+            this.settings.length = button.dataset.length;
+            saveSettings(this.settings);
+            this.renderSetup();
+        });
         $('#cpu-level').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-level]');
             if (!button) return;
@@ -269,6 +276,7 @@ export default class UI {
 
     renderSetup() {
         document.querySelectorAll('#player-count button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.count) === this.settings.count)));
+        document.querySelectorAll('#length-choice button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.length === this.settings.length)));
         document.querySelectorAll('#cpu-level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === this.settings.level)));
     }
 

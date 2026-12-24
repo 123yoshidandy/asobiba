@@ -21,7 +21,7 @@
 
 import { createSeed, createRandom, shuffle } from './random.js';
 import {
-    RACES, POWERS, RACE_IDS, POWER_IDS, ROUNDS, START_COINS, ROW_SIZE, DIE_FACES, AMAZON_BONUS,
+    RACES, POWERS, RACE_IDS, POWER_IDS, ROUNDS, SHORT_ROUNDS, START_COINS, ROW_SIZE, DIE_FACES, AMAZON_BONUS,
     MAX_HEROES, MAX_CAMPS, MAX_HOLES, comboName
 } from './data.js';
 import { getMap } from './map.js';
@@ -62,7 +62,8 @@ export default class Game {
         if (n < MIN_PLAYERS || n > MAX_PLAYERS) throw new Error('人数は2〜5人です');
         const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
-        this.options = { seed };
+        // short は短いときだけ持つ（ない古い保存は、ふつう）
+        this.options = { seed, ...(options.short === true ? { short: true } : {}) };
         this.map = getMap(n);
         this.regions = this.map.regions.map(info => (info.lost ? { ...emptyRegion(), race: 'lost', count: 1 } : emptyRegion()));
         this.raceDeck = shuffle([...RACE_IDS], this.random);
@@ -77,7 +78,7 @@ export default class Game {
         this.start = Math.floor(this.random() * n);
         this.current = this.start;
         this.round = 1;
-        this.rounds = ROUNDS[n];
+        this.rounds = (options.short === true ? SHORT_ROUNDS : ROUNDS)[n];
         this.phase = 'play';       // play：遊んでいる / end：終わり
         this.stage = 'pick';       // pick：組を選ぶ / conquer：征服 / redeploy：再配置 / end
         this.acting = null;        // いま動かしている種族
