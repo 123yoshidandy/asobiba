@@ -690,7 +690,7 @@ export default class UI {
         } else if (this.game && this.modeText) {
             const open = this.game.won ? 0 : legalPairs(this.game).length;
             const stuck = !this.game.won && !open && shufflesLeft(this.game) <= 0;
-            this.els.modeLabel.textContent = !stuck ? `${this.modeText}・取れる${open}組` : this.isOnline ? '行き詰まり' : '行き詰まり：元に戻せます';
+            this.els.modeLabel.textContent = !stuck ? `取れる${open}組・${this.modeText}` : this.isOnline ? '行き詰まり' : '行き詰まり：元に戻せます';
             this.els.undo.classList.toggle('stuck', stuck && !this.isOnline);
         }
         this.els.time.textContent = formatTime(this.elapsedNow());

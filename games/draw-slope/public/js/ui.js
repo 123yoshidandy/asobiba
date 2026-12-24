@@ -273,7 +273,7 @@ export default class UI extends Shell {
         const length = rules.lengthOf([...state.strokes, ...draft]);
         const data = rules.stageData(state.level, state.stage);
         this.setText('score', `線の長さ ${length}`);
-        this.setText('status', `${this.modeLabel(state)}・星3つは ${data.par3} 以下`);
+        this.setText('status', `${this.modeLabel(state)}・★3は${data.par3}まで`);
         this.setText('drop', state.phase === 'draw' ? '落とす' : 'やり直す');
         $('undo').disabled = state.phase === 'run' || !state.history.length;
         $('clear').disabled = state.phase === 'run' || !state.strokes.length;
