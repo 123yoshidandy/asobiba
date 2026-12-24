@@ -239,13 +239,14 @@ export default class UI {
             }
             dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
         });
-        // 遊び方を開いている間は、ローカルの対戦の時計を止める
-        $('#help').addEventListener('close', () => this.controller?.resume?.());
+        // 遊び方と「出た数字」を開いている間は、ローカルの対戦の時計を止める
+        $('#help').addEventListener('close', () => this.resumeIfClear());
+        $('#called').addEventListener('close', () => this.resumeIfClear());
         $('#open-help-game').addEventListener('click', () => this.controller?.pause?.());
         // 別のタブを見ている間も止める
         document.addEventListener('visibilitychange', () => {
             if (document.hidden) this.controller?.pause?.();
-            else if (!$('#help').open) this.controller?.resume?.();
+            else this.resumeIfClear();
         });
 
         // カードのマスをタップして印をつける
@@ -296,6 +297,11 @@ export default class UI {
     }
 
     // ---- 時計 ----
+
+    // 時計を止める窓が開いていなければ、動かす（オンラインのコントローラーには pause・resume がない）
+    resumeIfClear() {
+        if (!$('#help').open && !$('#called').open) this.controller?.resume?.();
+    }
 
     // 始まりからのミリ秒（ローカルはコントローラーの時計、オンラインはサーバーの時計）
     gameNow() {
@@ -380,6 +386,7 @@ export default class UI {
         this.hintCommand = null;
         const marksBefore = this.prevMarks;
         this.render();
+        if ($('#called').open) this.renderCalled(); // オンラインは止まらないので、開いている一覧にも出た玉を足す
         this.animate(fresh, marksBefore);
         this.afterRender();
         this.schedulePing();
@@ -701,8 +708,14 @@ export default class UI {
     }
 
     showCalled() {
+        if (!this.view) return;
+        this.controller?.pause?.();
+        this.renderCalled();
+        $('#called').showModal();
+    }
+
+    renderCalled() {
         const view = this.view;
-        if (!view) return;
         const set = new Set(view.called);
         const last = view.called.at(-1);
         $('#called-summary').textContent = view.called.length === 0 ? 'まだ玉は出ていません' : `${view.called.length}個出ました（残り ${BALLS - view.called.length}個）。いちばん新しいのは ${ballLabel(last)}`;
@@ -714,7 +727,6 @@ export default class UI {
             }).join('');
             return `<div class="cb-row"><b class="cb-letter" style="--c:${color.face};--ink:${letter === 'N' ? '#3a3524' : '#fff'}">${letter}</b>${cells}</div>`;
         }).join('');
-        $('#called').showModal();
     }
 
     showRecords() {
@@ -723,7 +735,9 @@ export default class UI {
         $('#records-summary').textContent = records.plays === 0
             ? 'まだ記録はありません'
             : `${records.plays}回遊んで${records.wins}勝${best === null ? '' : `・最少 ${best}個目の玉で勝ち`}`;
-        $('#records-list').innerHTML = records.top.map((r, i) => {
+        // 形ごとにまとめて、順位はその形の中で数える
+        const groups = MODES.flatMap(id => records.top.filter(r => normalizeMode(r.mode) === id).map((r, i) => [r, i]));
+        $('#records-list').innerHTML = groups.map(([r, i]) => {
             const mode = `${MODE_LABELS[normalizeMode(r.mode)]}・${normalizeCards(r.cards)}枚${r.auto ? '・自動' : ''}・CPU ${r.opponents}人・${LEVELS[normalizeLevel(r.level)]}`;
             return `<li><span class="rank">${i + 1}</span><b>${r.balls}個目</b><span class="muted">${escapeHtml(r.date ?? '')}</span><span class="muted mode">${escapeHtml(mode)}</span></li>`;
         }).join('');
