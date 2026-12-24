@@ -235,6 +235,9 @@ export function scoreKnock(knockDW, defDW) {
 
 export const meldText = (meld) => (meld.type === 'set' ? `同じ数字（${rankLabel(meld.cards[0])}）` : `${SUIT_MARKS[meld.suit]}の連番`);
 
+// オクラホマ：最初の上札の点がノックの上限（A はジンのみ）。上札がスペードのハンドは、点が2倍
+export const knockLimit = (upcard) => (rankOf(upcard) === 1 ? 0 : cardPoints(upcard));
+
 export default class Game {
     // players: [{ name, isCPU }]（2人）、options: { seed, target, cpuLevel }
     constructor(players, options = {}) {
@@ -243,6 +246,7 @@ export default class Game {
         this.options = { seed, target: normalizeTarget(options.target) };
         // オンライン対戦の CPU の強さ（ルールには関わらない。保存して、読み込んだあとも同じ強さで続ける）
         if (typeof options.cpuLevel === 'string') this.options.cpuLevel = options.cpuLevel;
+        if (options.oklahoma === true) this.options.oklahoma = true;
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, hand: [], score: 0
@@ -272,6 +276,15 @@ export default class Game {
 
     isOver() {
         return this.phase === 'end';
+    }
+
+    // このハンドのノックの上限と、点の倍率
+    knockMax() {
+        return this.options.oklahoma ? knockLimit(this.upcard) : KNOCK_MAX;
+    }
+
+    multiplier() {
+        return this.options.oklahoma && suitOf(this.upcard) === 'S' ? 2 : 1;
     }
 
     // 今操作が必要な人
@@ -373,7 +386,8 @@ export default class Game {
         if (card === this.taken) return this.fail('取った捨て札は、その番には捨てられません');
         const rest = player.hand.filter(c => c !== card);
         const points = deadwoodOf(rest);
-        if (points > KNOCK_MAX) return this.fail(`デッドウッドが${KNOCK_MAX}点を超えているので、ノックできません`);
+        const limit = this.knockMax();
+        if (points > limit) return this.fail(limit === 0 ? 'このハンドは、ジンのときだけノックできます' : `デッドウッドが${limit}点を超えているので、ノックできません`);
         this.release(seat, card);
         this.pile.push(card);
         this.thrown[seat].push(card);
@@ -441,7 +455,10 @@ export default class Game {
         this.turn = 1 - this.dealer;
         this.offer = 1;
         this.phase = 'draw';
-        this.log(`第${this.round}ハンド`);
+        const limit = this.knockMax();
+        this.log(this.options.oklahoma
+            ? `第${this.round}ハンド：上札は${cardText(this.upcard)}。${limit === 0 ? 'ジンのみ' : `ノックは${limit}点まで`}${this.multiplier() === 2 ? '、点は2倍' : ''}`
+            : `第${this.round}ハンド`);
         this.emit({ type: 'deal', round: this.round, hands: this.hands() });
     }
 
@@ -474,7 +491,8 @@ export default class Game {
     }
 
     // ハンドを終える：点を足し、目標に着いていれば終わり、そうでなければ次のハンドを配る
-    finish({ kind, knocker, winner, points, knockDW, defDW }) {
+    finish({ kind, knocker, winner, points: base, knockDW, defDW }) {
+        const points = base * this.multiplier();
         const reveal = this.players.map(p => {
             if (this.show && p.id === this.show.knocker) {
                 return { melds: this.show.melds.map(m => [...m.cards]), deadwood: [...this.show.deadwood], points: knockDW };
@@ -485,7 +503,8 @@ export default class Game {
         if (winner !== null) this.players[winner].score += points;
         const result = {
             type: 'roundEnd', round: this.round, kind, knocker, winner, points, knockDW, defDW, reveal,
-            scores: this.players.map(p => p.score)
+            scores: this.players.map(p => p.score),
+            ...(winner !== null && this.multiplier() === 2 ? { doubled: true } : {})
         };
         this.emit(result);
         const text = { knock: 'ノック', gin: 'ジン', undercut: 'アンダーカット' }[kind];
@@ -512,6 +531,7 @@ export default class Game {
             phase: this.phase,
             round: this.round,
             target: this.options.target,
+            ...(this.options.oklahoma ? { knockMax: this.knockMax(), multiplier: this.multiplier() } : {}),
             turn: this.turn,
             dealer: this.dealer,
             offer: this.offer,

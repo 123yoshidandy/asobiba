@@ -77,6 +77,8 @@ function decide(view, random, profile) {
 }
 
 const opponentOf = (view) => view.players[1 - view.you];
+// このハンドのノックの上限（オクラホマは毎回変わる）
+const limitOf = (view) => view.knockMax ?? KNOCK_MAX;
 
 // 11枚から1枚を捨てたときの、残りのデッドウッドの最小（捨てられない札 forbidden を除く）
 function bestAfterDiscard(hand, forbidden) {
@@ -203,7 +205,7 @@ function chooseDiscard(view, random, profile) {
     if (profile.random) return { type: random() < 0.3 ? 'knock' : 'discard', card: allowed[Math.floor(random() * allowed.length)] };
     const options = allowed.map(card => ({ card, rest: hand.filter(c => c !== card) }));
     options.forEach(o => { o.dw = deadwoodOf(o.rest); });
-    const knockable = options.filter(o => o.dw <= KNOCK_MAX);
+    const knockable = options.filter(o => o.dw <= limitOf(view));
     const lowest = Math.min(...knockable.map(o => o.dw), Infinity);
     if (knockable.length > 0 && wantsKnock(view, lowest, random, profile)) {
         const choice = knockable.filter(o => o.dw === lowest).sort((a, b) => cardPoints(b.card) - cardPoints(a.card))[0];
