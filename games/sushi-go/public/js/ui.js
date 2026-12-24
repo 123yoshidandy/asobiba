@@ -391,7 +391,7 @@ export default class UI {
             <div class="opponent ${p.picked ? 'picked' : ''}">
                 <div class="op-head">
                     <span class="op-name">${escapeHtml(p.name)}</span>
-                    ${p.id === next ? '<span class="op-next">次に渡す</span>' : ''}
+                    ${p.id === next ? '<span class="op-next">渡す先</span>' : ''}
                     ${view.phase === 'end' ? '' : `<span class="op-check" aria-label="${p.picked ? '選んだ' : '選んでいる'}">${p.picked ? icon('check') : '…'}</span>`}
                 </div>
                 <div class="op-stats">${this.stats(p, view)}</div>
@@ -401,7 +401,7 @@ export default class UI {
 
     renderMe(view) {
         const me = view.players[view.you];
-        $('#me').innerHTML = `<div class="op-stats">${this.stats(me, view)}</div><div class="tableau">${this.tableauHtml(me.tableau)}</div>`;
+        $('#me').innerHTML = `<div class="op-head"><span class="op-name">あなた</span></div><div class="op-stats">${this.stats(me, view)}</div><div class="tableau">${this.tableauHtml(me.tableau)}</div>`;
     }
 
     renderHand(view) {
