@@ -125,6 +125,11 @@ button:disabled { cursor: default; opacity: .4; }
 
 .topbar { display: flex; align-items: center; gap: 2px; min-height: 42px; }
 .status { flex: 1; text-align: center; font-weight: 800; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 狭い画面では、番の表示が切れないように、上の帯のボタンを詰める */
+@media (max-width: 440px) {
+    .topbar { gap: 0; }
+    .topbar .icon-button { width: 34px; }
+}
 
 /* モンスター */
 .monsters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
