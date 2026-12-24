@@ -90,6 +90,8 @@ export default {
         command(ctx) {
             const sent = ctx.message.command;
             if (!sent || typeof sent !== 'object' || !CLIENT_COMMANDS.has(sent.type)) return ctx.reject('この操作はできません');
+            // 送り直した解答が、次のラウンドに届いたら受け付けない（round を付けない端末はそのまま通す）
+            if (sent.type === 'submit' && sent.round !== undefined && sent.round !== ctx.game.round) return ctx.reject('前のラウンドの解答です');
             const t = elapsed(ctx.game, ctx.now());
             const command = sent.type === 'submit' ? { type: 'submit', placements: cleanPlacements(sent.placements), t }
                 : sent.type === 'giveUp' ? { type: 'giveUp', t }

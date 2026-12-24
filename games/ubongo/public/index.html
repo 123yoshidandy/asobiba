@@ -156,6 +156,7 @@
                 <button type="button" id="flip" data-action="flip">反転</button>
                 <button type="button" id="hint" data-action="hint">ヒント</button>
                 <button type="button" id="give-up" data-action="give-up">あきらめる</button>
+                <button type="button" id="result-button" data-action="result" class="primary" hidden>結果</button>
                 <button type="button" id="log-button" data-action="log">ログ</button>
             </footer>
 
@@ -203,11 +204,11 @@
                 <li>全部のピースで埋まったら、解けたことになります</li>
             </ul>
             <div data-pic="turn"></div>
-            <p>砂時計（上のバー）が尽きる前に解いた人は、早い順に宝石を取ります。1位はコマを3列まで、2位は2列、3位は1列まで動かせ、4位は動けません。止まった列の手前から宝石を2個取ります。</p>
+            <p>砂時計（上のバー）が尽きる前に解いた人は、早い順に宝石を取ります。1位はコマを3列まで、2位は2列、3位は1列まで動かせ、4位は動けません。止まった列の手前から宝石を2個取ります。列は1回押して選び、もう一度押すと取ります。</p>
             <div data-pic="gems"></div>
             <p>9ラウンドで終わり、<b>1色をいちばん多く</b>集めた人の勝ちです。同じなら、2番目に多い色で比べます。</p>
             <div data-pic="win"></div>
-            <p>1人で遊ぶとタイムアタックです。9問を解く時間の合計を競います。ヒントは正しいピースを1つ置きますが、1回ごとにタイムに10秒足されます。あきらめると、そのラウンドの宝石はなし（タイムアタックでは60秒足して次へ）です。</p>
+            <p>1人で遊ぶとタイムアタックです。9問を解く時間の合計を競います。ヒントは正しいピースを1つ置きますが、1回ごとにタイムに10秒足されます（ボタンは2回押して使います）。あきらめると、そのラウンドの宝石はなし（タイムアタックでは60秒足して次へ）です。</p>
         </div>
         <form method="dialog"><button>閉じる</button></form>
     </dialog>
