@@ -5,7 +5,7 @@
  * - つよい：「ゴールまでにかかる手番の数の期待値」を、盤のすべてのマスについて計算しておき（休みは1手番、もう1回は1手番の得、
  *   戻る・ふりだしの損、先にある効果のマスの当たりやすさをすべて含む）、選んだあとの期待値がいちばん小さい項目を選ぶ
  * - ふつう：進めるマスの数が多い項目を選ぶ（1回休みやもう1回の損得は見ない）
- * - やさしい：1手ごとに 85% は無作為に選ぶ。残り 15% だけ、ふつうと同じ
+ * - やさしい：1手ごとに 90% は、ふつうの見方でいちばん悪い項目（進めない・休むほう）を選ぶ。残り 10% だけ、ふつうと同じ
  */
 
 import { createRandom } from './random.js';
@@ -13,7 +13,7 @@ import { createNormalizeLevel } from './cpu-levels.js';
 import { boardOf, goalIndex, landing, outcomeOf } from './boards.js';
 
 export const PROFILES = {
-    easy: { randomRate: 0.85 },
+    easy: { worstRate: 0.9, skipSquares: 2.5, againSquares: 2.5 }, // 90% は、ふつうの見方でいちばん悪い項目
     normal: { skipSquares: 2.5, againSquares: 2.5 },
     strong: { expected: true },
     random: { randomRate: 1 } // でたらめに選ぶ（強さを測る比較用）
@@ -110,13 +110,14 @@ export function decide(state, random, profile = PROFILES.normal) {
     if (state.phase === 'roll') return { type: 'roll' };
     const { options } = state;
     if (profile.randomRate && random() < profile.randomRate) return { type: 'choose', index: Math.floor(random() * options.length) };
+    const sign = profile.worstRate && random() < profile.worstRate ? -1 : 1;
     let best = 0;
     let bestValue = Infinity;
     options.forEach((opt, index) => {
         // 小さいほどよい値にそろえる（ふつうは、進めるマスの数が多いほど小さく。同じなら先の項目）
         const value = profile.expected ? optionCost(state.board, state.rule, state.at, opt) : -gain(state.board, state.at, opt, profile);
-        if (value < bestValue - 1e-9) {
-            bestValue = value;
+        if (sign * value < bestValue - 1e-9) {
+            bestValue = sign * value;
             best = index;
         }
     });
