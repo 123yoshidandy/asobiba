@@ -6,7 +6,7 @@
  * 席は、自分を下にして、時計回りに 左 → 上 → 右 と並べる。上の席が味方
  */
 
-import { SUITS, SUIT_NAMES, TARGETS, DEFAULT_TARGET, PLAYERS, normalizeTarget, suitOf, teamOf, illegalReason, CONTRACT } from './game.js';
+import { SUITS, SUIT_NAMES, TARGETS, DEFAULT_TARGET, PLAYERS, normalizeTarget, suitOf, teamOf, illegalReason, CONTRACT, TOTAL_POINTS, BELOTE_POINTS, CAPOT_BONUS } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -28,6 +28,16 @@ const STEP_MS = { deal: 600, bid: 650, pass: 420, turnDown: 700, trump: 800, fil
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+// 回の結果の、組ごとの内訳（足すと、その組に入る点になる）。失敗の回は、テイカーの組の札が0、守りの組が162
+export function roundParts(event, team) {
+    const takerTeam = teamOf(event.taker);
+    const cards = event.success ? event.trickPts[team] : team === takerTeam ? 0 : TOTAL_POINTS;
+    const parts = [{ label: '札', points: cards }];
+    if (event.beloteTeam === team) parts.push({ label: 'ベロット', points: BELOTE_POINTS });
+    if (event.capot === team) parts.push({ label: 'カペ', points: CAPOT_BONUS });
+    return parts;
+}
 
 function loadSettings() {
     try {
@@ -416,10 +426,8 @@ export default class UI {
         case 'handEnd':
             this.display = this.withState(event, { hand: [] });
             this.render();
-            if (this.queue[0]?.type === 'end') {
-                this.lastRound = event; // 最後の回の点は、終わりの画面に添える
-                return 0;
-            }
+            // 最後の回も内訳を見せてから、終わりの画面に進む。その回の点は、終わりの画面にも添える
+            if (this.queue[0]?.type === 'end') this.lastRound = event;
             this.showRoundResult(event);
             this.paused = true;
             return null;
@@ -446,7 +454,7 @@ export default class UI {
         case 'trick':
             if (teamOf(event.winner) === teamOf(you)) music.play('capture', { delay: 0.15 });
             return;
-        case 'handEnd': return music.play(event.team === teamOf(you) ? 'gain' : 'pay');
+        case 'handEnd': return music.play(event.gained[teamOf(you)] > event.gained[1 - teamOf(you)] ? 'gain' : 'pay');
         case 'end': return music.play(event.winners.includes(you) ? 'win' : 'lose');
         }
     }
@@ -694,14 +702,13 @@ export default class UI {
         const mine = teamOf(you);
         $('#round-title').textContent = `第${event.round}回の結果`;
         const takerTeam = teamOf(event.taker);
+        const side = (team) => (team === mine ? '味方' : '相手');
         const kind = event.success
-            ? (event.capot === takerTeam ? 'カペ！ 全部のトリックを取った' : 'テイカーの組の成功')
-            : (event.capot === 1 - takerTeam ? '失敗（ドゥダン）・相手がカペ' : '失敗（ドゥダン）：相手の組が162点');
+            ? (event.capot === takerTeam ? `カペ！ ${side(takerTeam)}の組が全部のトリックを取った` : 'テイカーの組の成功')
+            : `${side(takerTeam)}の失敗（ドゥダン）：${side(1 - takerTeam)}の組が${event.capot === 1 - takerTeam ? 'カペ' : `${TOTAL_POINTS}点`}`;
         const good = event.success ? takerTeam === mine : takerTeam !== mine;
         const rows = [mine, 1 - mine].map(team => {
-            const parts = [`札 ${event.trickPts[team]}`];
-            if (event.beloteTeam === team) parts.push('ベロット 20');
-            if (event.success && event.capot === team) parts.push('カペ 90');
+            const parts = roundParts(event, team).map(p => `${p.label} ${p.points}`);
             return `<div>${team === mine ? '味方' : '相手'}：${parts.join('＋')}（${event.tricks[team]}トリック）</div>`;
         }).join('');
         $('#round-summary').innerHTML = `<div>テイカー：<b>${escapeHtml(this.nameOf(event.taker))}</b>　切り札：${suitIcon(event.trump)}<b>${SUIT_NAMES[event.trump]}</b></div>
@@ -714,6 +721,7 @@ export default class UI {
             <span class="r-plus">+${event.gained[team]}</span>
             <b class="r-score">${event.scores[team]}</b></li>`).join('');
         $('#round-goal').textContent = `${this.view.target}点に先に着いた組の勝ちです`;
+        $('#next-round').textContent = this.queue[0]?.type === 'end' ? '結果へ' : '次へ';
         $('#round-result').showModal();
     }
 
