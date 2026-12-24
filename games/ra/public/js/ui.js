@@ -39,9 +39,9 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = loadJson(key, {});
-        return { count: [2, 3, 4, 5].includes(saved.count) ? saved.count : 3, level: saved.level == null ? 'normal' : normalizeLevel(saved.level) };
+        return { count: [2, 3, 4, 5].includes(saved.count) ? saved.count : 3, level: saved.level == null ? 'normal' : normalizeLevel(saved.level), length: saved.length === 'short' ? 'short' : 'normal' };
     } catch {
-        return { count: 3, level: 'normal' };
+        return { count: 3, level: 'normal', length: 'normal' };
     }
 }
 
@@ -74,7 +74,7 @@ export default class UI {
             cpuStepDelayMs: 650,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [cpuLevelSetting()],
+            settings: [{ key: 'length', label: '長さ', options: [{ value: 'normal', label: '3時代' }, { value: 'short', label: '短い（2時代）' }] }, cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -205,9 +205,9 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { count, level } = this.settings;
+        const { count, level, length } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true, cpuLevel: level }))];
-        this.startGame({ players, options: {} });
+        this.startGame({ players, options: length === 'short' ? { short: true } : {} });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -238,6 +238,13 @@ export default class UI {
             const button = event.target.closest('button[data-count]');
             if (!button) return;
             this.settings.count = Number(button.dataset.count);
+            saveSettings(this.settings);
+            this.renderSetup();
+        });
+        $('#length-choice').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-length]');
+            if (!button) return;
+            this.settings.length = button.dataset.length;
             saveSettings(this.settings);
             this.renderSetup();
         });
@@ -461,6 +468,7 @@ export default class UI {
 
     renderSetup() {
         document.querySelectorAll('#player-count button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.count) === this.settings.count)));
+        document.querySelectorAll('#length-choice button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.length === this.settings.length)));
         document.querySelectorAll('#cpu-level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === this.settings.level)));
     }
 
@@ -473,7 +481,7 @@ export default class UI {
         const suns = Object.entries(SUN_SETS).map(([n, sets]) => `<li><strong>${n}人</strong><span>${sets.map(s => s.join('・')).join(' ／ ')}（ラー ${RA_TRACK[n]}枚）</span></li>`).join('');
         $('#help-body').innerHTML = `
             <h3>目的</h3>
-            <p>3つの時代で、太陽駒を出してタイルの競りに勝ち、点を集めます。各自10点で始め、点の一番多い人の勝ちです。</p>
+            <p>3つの時代で、太陽駒を出してタイルの競りに勝ち、点を集めます。各自10点で始め、点の一番多い人の勝ちです。長さ「短い」を選ぶと、2つの時代で終わります（このゲームの短縮ルール）。</p>
             <h3>手番</h3>
             <ul class="help-list">
                 <li><strong>引く</strong><span>袋から1枚引いて、競りのトラックに置く（8枚まで）。ラーなら、ラーのトラックに置いて競り</span></li>
@@ -540,7 +548,7 @@ export default class UI {
     }
 
     renderStatus(view) {
-        $('#status').innerHTML = `<span class="epoch">第${view.epoch}/3時代</span><span class="bag">袋 ${view.bagCount}</span>`;
+        $('#status').innerHTML = `<span class="epoch">第${view.epoch}/${view.epochs}時代</span><span class="bag">袋 ${view.bagCount}</span>`;
     }
 
     // その人の状態（競りでの答え・ラーの印・手番）
@@ -665,8 +673,8 @@ export default class UI {
     showEpoch(event) {
         const v = this.view;
         $('#epoch-title').textContent = `第${event.epoch}時代の得点`;
-        $('#epoch-body').innerHTML = this.epochTable(event.rows, v, { final: event.epoch === 3 });
-        if (event.epoch < 3) {
+        $('#epoch-body').innerHTML = this.epochTable(event.rows, v, { final: event.epoch === v.epochs });
+        if (event.epoch < v.epochs) {
             this.controller?.pause?.();
             $('#epoch').showModal();
         }
@@ -699,7 +707,7 @@ export default class UI {
         if (!v || !v.over) return;
         $('#result-title').textContent = v.winner === v.you ? 'あなたの勝ち' : `${v.players[v.winner].name}の勝ち`;
         const ranking = v.ranking.map((seat, i) => `<li><span class="rank-no">${i + 1}</span><span class="name">${escapeHtml(v.players[seat].name)}</span><span class="total">${v.players[seat].score}点</span></li>`).join('');
-        $('#result-body').innerHTML = `<ol class="result-list">${ranking}</ol><h3>第3時代の得点</h3>${this.epochTable(v.epochScores.at(-1), v, { final: true })}${v.epochScores.slice(0, -1).map((rows, i) => `<details><summary>第${i + 1}時代の得点</summary>${this.epochTable(rows, v)}</details>`).join('')}`;
+        $('#result-body').innerHTML = `<ol class="result-list">${ranking}</ol><h3>第${v.epochs}時代の得点</h3>${this.epochTable(v.epochScores.at(-1), v, { final: true })}${v.epochScores.slice(0, -1).map((rows, i) => `<details><summary>第${i + 1}時代の得点</summary>${this.epochTable(rows, v)}</details>`).join('')}`;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         $('#result').showModal();
     }

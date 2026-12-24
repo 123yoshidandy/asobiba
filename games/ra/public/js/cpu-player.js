@@ -18,7 +18,7 @@
 
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
-import { TILES, CIVS, MONUMENTS, DISASTER_TARGETS, POINTS, EPOCHS, AUCTION_MAX } from './data.js';
+import { TILES, CIVS, MONUMENTS, DISASTER_TARGETS, POINTS, AUCTION_MAX } from './data.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export { CPU_LEVELS };
@@ -62,7 +62,7 @@ const monumentPotential = (counts, epochsLeft) => MONUMENTS.reduce((s, t) => s +
 // 手元の点の見積もり（この時代の終わりに入る点と、残すタイルの将来の分）
 function evaluate(view, seat, counts) {
     const c = (t) => counts[t] ?? 0;
-    const epochsLeft = EPOCHS - view.epoch;
+    const epochsLeft = view.epochs - view.epoch;
     const others = view.players.filter(p => p.id !== seat).map(p => p.tiles.pharaoh ?? 0);
     const mine = c('pharaoh');
     let pharaoh = 0;

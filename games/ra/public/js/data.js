@@ -48,6 +48,8 @@ export const SUN_SETS = {
 export const RA_TRACK = { 2: 6, 3: 8, 4: 9, 5: 10 };
 export const AUCTION_MAX = 8;
 export const EPOCHS = 3;
+// 短縮（設定の「短い」）の時代の数
+export const SHORT_EPOCHS = 2;
 export const START_SCORE = 10;
 
 // 点
