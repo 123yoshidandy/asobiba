@@ -151,7 +151,9 @@ export function sound(before, view) {
 }
 
 export function resultRows(view) {
-    return view.players.map(p => `<li class="${view.winners.includes(p.id) ? 'winner' : ''} ${!view.hotseat && p.id === view.you ? 'mine' : ''}"><span class="r-place">${p.id + 1}</span><span class="r-name">${esc(p.name)}</span><span class="r-card">${view.winners.includes(p.id) ? '勝ち' : p.out ? '外れ' : ''}</span></li>`).join('');
+    const won = (p) => view.winners.includes(p.id);
+    // 勝った人を先頭に。席の番号は、順位に見えるので出さない
+    return [...view.players].sort((a, b) => won(b) - won(a)).map(p => `<li class="${won(p) ? 'winner' : ''} ${!view.hotseat && p.id === view.you ? 'mine' : ''}"><span class="r-place" aria-hidden="true">${won(p) ? '★' : ''}</span><span class="r-name">${esc(p.name)}</span><span class="r-card">${view.winners.includes(p.id) ? '勝ち' : p.out ? '外れ' : ''}</span></li>`).join('');
 }
 
 export const solutionText = (view) => `答え：${view.solution.map(card => CARD_NAMES[card]).join('・')}`;
