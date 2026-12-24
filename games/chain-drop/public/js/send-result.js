@@ -5,3 +5,8 @@ export function sendResult(state) {
     const outcome = state.mode === 'cpu' ? { 0: 'win', 1: 'loss', '-1': 'draw' }[state.winner] : null;
     return recordResult({ game: 'chain-drop', id: `chain-drop-${state.seed}`, outcome });
 }
+
+// 解いた問題は回数だけ。id は問題ごとなので、解き直しは数えない
+export function sendPuzzleResult(id) {
+    return recordResult({ game: 'chain-drop', id: `chain-drop-puzzle-${id}`, outcome: null });
+}
