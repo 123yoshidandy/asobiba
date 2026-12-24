@@ -114,7 +114,7 @@ dialog .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 
 .stock { font-size: 13px; color: var(--muted); }
 .trick { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; max-width: 100%; min-height: 92px; --cw: 56px; --ch: 76px; }
 .play { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 60px; }
-.play span { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; color: var(--muted); }
+.play > span { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; color: var(--muted); }
 .play.win .card { box-shadow: 0 0 0 3px var(--gold); }
 .hand { --cw: 52px; --ch: 76px; }
 .taken { margin: 0; font-size: 12px; line-height: 1.6; color: var(--muted); max-width: 100%; overflow-wrap: anywhere; }

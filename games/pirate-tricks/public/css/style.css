@@ -107,7 +107,7 @@ dialog .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 
 .card.k { background: #2f333b; color: #f7f3e8; } .card.E { background: #fff; } .card.P { background: #f6c9bd; } .card.M { background: #c4ecec; } .card.K { background: #f2c14e; } .card.T { background: linear-gradient(135deg, #f6c9bd 50%, #fff 50%); }
 .trick { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 100%; --cw: 52px; --ch: 72px; }
 .play { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 52px; }
-.play span { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; color: var(--muted); }
+.play > span { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; color: var(--muted); }
 .play.win .card { box-shadow: 0 0 0 3px var(--gold); }
 .hand { --cw: 58px; --ch: 80px; }
 .bid-btn { min-width: 40px; height: 42px; padding: 0 6px; border: none; border-radius: 10px; color: #1c2a2b; background: #fbf6e9; font-weight: 800; font-size: 17px; cursor: pointer; }
