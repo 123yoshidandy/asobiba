@@ -1,0 +1,36 @@
+{
+    "name": "number-pairs",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "test": "vitest run",
+        "test:watch": "vitest"
+    },
+    "portal": {
+        "original": "Numberzilla",
+        "aliases": [
+            "すうじのくみけし",
+            "10づくり",
+            "Take Ten",
+            "Number Match"
+        ],
+        "genres": [
+            "パズル"
+        ],
+        "players": [
+            1
+        ],
+        "minutes": [
+            3,
+            10
+        ],
+        "weight": 1
+    },
+    "standards": {
+        "skip": {
+            "online": "1人で解くパズルで、オンライン対戦は作らない",
+            "game-definition": "オンライン対戦を持たない",
+            "cpu": "1人で解くパズルで、対戦相手の CPU はいない"
+        }
+    }
+}
