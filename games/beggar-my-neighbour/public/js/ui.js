@@ -235,6 +235,9 @@ export default class UI {
             $('#log').scrollTop = $('#log').scrollHeight;
         });
 
+        // 窓を閉じたら、止めていた自動を続ける（close は伝わらないので、途中で捕まえる）
+        document.addEventListener('close', () => this.scheduleAuto(), true);
+
         // ダイアログは外側のタップと「閉じる」で閉じる（結果は、外側では閉じない）
         document.querySelectorAll('dialog').forEach(dialog => {
             dialog.querySelector('.close')?.addEventListener('click', () => dialog.close());
@@ -370,15 +373,20 @@ export default class UI {
     // 自動でめくる：同じ局面では1回だけ予約する。札の動きが終わってから、間をおいてめくる
     scheduleAuto() {
         const view = this.view;
-        if (!view || this.settings.pace === 'tap' || !this.canAct()) return;
+        if (!view || !this.controller || this.settings.pace === 'tap' || !this.canAct() || this.paused()) return;
         const key = `${view.seq}:${view.plays}`;
         if (this.autoKey === key && this.autoCancel) return;
         this.autoCancel?.();
         this.autoKey = key;
         this.autoCancel = Motion.afterIdle(() => {
             this.autoCancel = null;
-            if (this.canAct()) this.play();
+            if (!this.paused() && this.canAct()) this.play();
         }, TIMING[this.settings.pace].gap);
+    }
+
+    // 自分の端末で進めるときは、窓（遊び方・履歴など）を開いている間、自動で進めない（オンラインは止めない）
+    paused() {
+        return !this.controller?.isOnline && Boolean(document.querySelector('dialog[open]'));
     }
 
     // ---- 動き ----
