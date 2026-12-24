@@ -104,9 +104,15 @@ describe('ビューで隠すもの', () => {
             expect(json).not.toContain('"deck"');
             expect(json).not.toContain('seed');
             expect(json).not.toContain('cpuSalt');
-            // ジャック側の札の名前は、出来事にもログにも入らない（盤のタイルとしては出る）
-            expect(JSON.stringify(view.events)).not.toContain(card);
-            expect(view.logs.join('')).not.toContain(SUSPECTS.find(x => x.key === card).name);
+            // ジャック側の札の名前は、出来事にもログにも入らない
+            // （回した・入れ替えたタイルと目撃は、盤の上で全員に見えているので、同じ名前が出ることがある）
+            const hidden = view.events.filter(e => !['rotate', 'exchange', 'witness'].includes(e.type));
+            expect(JSON.stringify(hidden)).not.toContain(card);
+            const drawn = view.events.filter(e => e.type === 'alibi');
+            expect(drawn.map(e => Object.keys(e).sort())).toEqual([['seat', 'seq', 'type']]);
+            const logs = view.logs.filter(l => !/タイルを|目撃/.test(l));
+            expect(logs.some(l => l.includes('アリバイ'))).toBe(true);
+            expect(logs.join('')).not.toContain(SUSPECTS.find(x => x.key === card).name);
         }
         const mine = definition.view(game, JACK);
         expect(mine.jack).toBe(game.jack);
