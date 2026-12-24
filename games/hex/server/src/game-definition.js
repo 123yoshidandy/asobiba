@@ -7,12 +7,14 @@
  *
  * ロビーの設定 swap：'off'（スワップなし。既定）・'on'（先手の1手目のあと、後手が色の入れ替えを選べる）
  * ロビーの設定 blind：'off'（既定）・'on'（目隠し。相手の石が見えない。スワップは使わない）
+ * ロビーの設定 size（'7'・'9'・'11'・'13'。既定は '11'）・shape（'rhombus'・'triangle'。既定はひし形）。ないときは 11 のひし形
  */
 
 import Game, { PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
+import { SIZE, SIZES, SHAPES } from '../../public/js/rules.js';
 import { withClockDefinition, FISCHER_PRESETS } from '../../public/js/clock-kit.js';
 
 const SWAP_VALUES = ['off', 'on'];
@@ -20,10 +22,12 @@ const SWAP_VALUES = ['off', 'on'];
 // ロビーの設定（CPU の強さは levelSettings が足す）
 const level = levelSettings(normalizeLevel, {
     base: {
-        defaults: () => ({ swap: 'off', blind: 'off' }),
+        defaults: () => ({ swap: 'off', blind: 'off', size: String(SIZE), shape: 'rhombus' }),
         validate: (patch, current) => ({
             swap: SWAP_VALUES.includes(patch?.swap) ? patch.swap : current?.swap ?? 'off',
-            blind: SWAP_VALUES.includes(patch?.blind) ? patch.blind : current?.blind ?? 'off'
+            blind: SWAP_VALUES.includes(patch?.blind) ? patch.blind : current?.blind ?? 'off',
+            size: SIZES.map(String).includes(String(patch?.size)) ? String(patch.size) : current?.size ?? String(SIZE),
+            shape: SHAPES.includes(patch?.shape) ? patch.shape : current?.shape ?? 'rhombus'
         })
     }
 });
@@ -39,7 +43,11 @@ const definition = {
     // 先手（赤）の席は beginMatch が決めた firstSeat（毎回ランダム）。席順は変えない
     create: ({ players, settings, firstSeat }) => new Game(
         level.players(players, settings),
-        { firstSeat: firstSeat ?? 0, swap: settings?.swap === 'on', ...(settings?.blind === 'on' ? { blind: true } : {}) }
+        {
+            firstSeat: firstSeat ?? 0, swap: settings?.swap === 'on', ...(settings?.blind === 'on' ? { blind: true } : {}),
+            ...(SIZES.includes(Number(settings?.size)) && Number(settings.size) !== SIZE ? { size: Number(settings.size) } : {}),
+            ...(settings?.shape === 'triangle' ? { shape: 'triangle' } : {})
+        }
     ),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する

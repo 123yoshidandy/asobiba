@@ -42,10 +42,10 @@ describe('オンライン対戦のゲームの定義', () => {
 
     it('ロビーの設定 swap：既定はなし。on にするとスワップできる。知らない値は直前の値のまま', () => {
         const { settings } = definition;
-        expect(settings.defaults()).toEqual({ swap: 'off', blind: 'off', level: 'normal', clock: 'none' });
-        expect(settings.validate({ swap: 'on' }, settings.defaults())).toEqual({ swap: 'on', blind: 'off', level: 'normal', clock: 'none' });
-        expect(settings.validate({ swap: 'x' }, { swap: 'on' })).toEqual({ swap: 'on', blind: 'off', level: 'normal', clock: 'none' });
-        expect(settings.validate({}, { swap: 'off' })).toEqual({ swap: 'off', blind: 'off', level: 'normal', clock: 'none' });
+        expect(settings.defaults()).toEqual({ swap: 'off', blind: 'off', size: '11', shape: 'rhombus', level: 'normal', clock: 'none' });
+        expect(settings.validate({ swap: 'on' }, settings.defaults())).toEqual({ swap: 'on', blind: 'off', size: '11', shape: 'rhombus', level: 'normal', clock: 'none' });
+        expect(settings.validate({ swap: 'x' }, { swap: 'on' })).toEqual({ swap: 'on', blind: 'off', size: '11', shape: 'rhombus', level: 'normal', clock: 'none' });
+        expect(settings.validate({}, { swap: 'off' })).toEqual({ swap: 'off', blind: 'off', size: '11', shape: 'rhombus', level: 'normal', clock: 'none' });
         expect(create({ swap: 'off' }).canSwap()).toBe(false);
         const game = create({ swap: 'on' });
         expect(game.options.swap).toBe(true);

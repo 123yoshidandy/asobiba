@@ -8,7 +8,7 @@
  * - 2つの辺がつながったら、つないだ石の道を金で光らせて知らせる
  */
 
-import { SIZE, RED, BLUE, colorOf } from './rules.js';
+import { SIZE, SIZES, RED, BLUE, colorOf, geometryOf, normalizeSize, normalizeShape } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import Game from './game.js';
 import { createGameView } from './game-view.js';
@@ -29,16 +29,15 @@ import { FISCHER_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'hex.settings';
 const RESULT_DELAY_MS = 1300;
-// 盤の外形（回す前）の幅と高さ（board-svg.js の座標。辺の線の余白を含む）。縦長か横長かの判断に使う
-const BOARD_W = Math.sqrt(3) * (SIZE + (SIZE - 1) / 2) + 1;
-const BOARD_H = 1.5 * (SIZE - 1) + 2 + 1;
+// ひし形の盤の外形（回す前）の幅と高さ（board-svg.js の座標。辺の線の余白を含む）。縦長か横長かの判断に使う
+const boardExtent = (size) => [Math.sqrt(3) * (size + (size - 1) / 2) + 1, 1.5 * (size - 1) + 2 + 1];
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const reduceMotion = () => !Motion.enabled(); // 動きを減らす設定のとき
 
 function loadSettings() {
-    const defaults = { mode: 'cpu', level: 'normal', color: 1, swap: 'off', blind: 'off' };
+    const defaults = { mode: 'cpu', level: 'normal', color: 1, swap: 'off', blind: 'off', size: SIZE, shape: 'rhombus' };
     try {
         const saved = loadJson(SETTINGS_KEY, {});
         return {
@@ -46,7 +45,9 @@ function loadSettings() {
             level: normalizeLevel(saved.level ?? defaults.level),
             color: [1, 2].includes(saved.color) ? saved.color : defaults.color,
             swap: ['on', 'off'].includes(saved.swap) ? saved.swap : defaults.swap,
-            blind: ['on', 'off'].includes(saved.blind) ? saved.blind : defaults.blind
+            blind: ['on', 'off'].includes(saved.blind) ? saved.blind : defaults.blind,
+            size: normalizeSize(saved.size),
+            shape: normalizeShape(saved.shape)
         };
     } catch {
         return defaults;
@@ -83,7 +84,7 @@ class UI {
             cpuStepDelayMs: 700,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [clockSetting(FISCHER_PRESETS), { key: 'swap', label: 'スワップ', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] }, { key: 'blind', label: '目隠し', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり（スワップなし）' }] }, cpuLevelSetting()],
+            settings: [clockSetting(FISCHER_PRESETS), { key: 'shape', label: '盤の形', options: [{ value: 'rhombus', label: 'ひし形' }, { value: 'triangle', label: '三角（3辺をつなぐ）' }] }, { key: 'size', label: '辺の長さ', options: [SIZE, ...SIZES.filter(n => n !== SIZE)].map(n => ({ value: String(n), label: `${n}` })) }, { key: 'swap', label: 'スワップ', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] }, { key: 'blind', label: '目隠し', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり（スワップなし）' }] }, cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -177,13 +178,14 @@ class UI {
     }
 
     newGame() {
-        const { mode, level, color, swap } = this.settings;
+        const { mode, level, color, swap, size, shape } = this.settings;
         const blind = mode === 'cpu' && this.settings.blind === 'on';   // 2人で1台では、相手の石を隠せない
         const players = mode === 'two'
             ? [{ name: 'プレイヤー1', isCPU: false }, { name: 'プレイヤー2', isCPU: false }]
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         if (mode === 'cpu' && color === 2) players.reverse();
-        this.startGame({ players, options: { startedAt: Date.now(), swap: swap === 'on' && !blind, ...(blind ? { blind: true } : {}) } });
+        const board = { ...(size !== SIZE ? { size } : {}), ...(shape === 'triangle' ? { shape } : {}) };
+        this.startGame({ players, options: { startedAt: Date.now(), swap: swap === 'on' && !blind, ...(blind ? { blind: true } : {}), ...board } });
     }
 
     stopGame() {
@@ -214,6 +216,8 @@ class UI {
         pick('#color', 'color', Number);
         pick('#swap-rule', 'swap');
         pick('#blind-rule', 'blind');
+        pick('#shape', 'shape');
+        pick('#size', 'size', Number);
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
@@ -310,13 +314,15 @@ class UI {
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
-        const { mode, level, color, swap, blind } = this.settings;
+        const { mode, level, color, swap, blind, size, shape } = this.settings;
         const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
         mark('#mode', mode);
         mark('#cpu-level', level);
         mark('#color', color);
         mark('#swap-rule', swap);
         mark('#blind-rule', blind);
+        mark('#shape', shape);
+        mark('#size', size);
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
         $('#swap-rule').classList.toggle('off', mode === 'cpu' && blind === 'on');   // 目隠しではスワップしない
     }
@@ -347,6 +353,8 @@ class UI {
             <h3>終わり</h3>
             <p>2つの辺をつないだ瞬間に勝ちが決まり、つないだ石が金色に光ります。盤が埋まれば必ずどちらかがつながるので、引き分けはありません。</p>
             ${pic('win')}
+            <h3>盤の大きさと形</h3>
+            <p>辺の長さは 7・9・11・13 から選べます（はじめは 11）。形を「三角」にすると、赤も青も<b>左・右・下の3つの辺すべて</b>を、ひとつながりの石でつないだら勝ちです。角のマスは、2つの辺に数えます。引き分けはありません。スワップと目隠しも使えます。</p>
             <h3>スワップ</h3>
             <p>ヘックスは先手が有利です。そこで、タイトルで「スワップ：あり」を選ぶと、先手の1手目のあとに、後手が「スワップ」を選べます。スワップすると、<b>2人の色が入れ替わり</b>、1手目の石は盤に残ったまま、後手がその色（赤）を引き継ぎます。次は元の先手（青になる）が打ちます。先手は、スワップされてもされなくても損をしないように、ほどほどの1手目を選ぶことになります。</p>
             ${pic('swap')}
@@ -419,6 +427,7 @@ class UI {
 
     // その色が、画面でどの辺をつなぐように見えるか（盤を回しているときは、上下と左右が入れ替わる）
     goalText(color) {
+        if (this.view && geometryOf(this.view.board).shape === 'triangle') return '3つの辺をつなぐ';
         const vertical = (color === RED) !== this.rotated;
         return vertical ? '上と下をつなぐ' : '左と右をつなぐ';
     }
@@ -461,7 +470,10 @@ class UI {
         const w = box.clientWidth;
         const h = box.clientHeight;
         if (!w || !h) return;
-        const rotated = Math.min(w / BOARD_H, h / BOARD_W) > Math.min(w / BOARD_W, h / BOARD_H) * 1.02;
+        // 三角の盤は、ほぼ正方形なので回さない
+        const geo = geometryOf(this.view?.board);
+        const [boardW, boardH] = boardExtent(geo.size);
+        const rotated = geo.shape !== 'triangle' && Math.min(w / boardH, h / boardW) > Math.min(w / boardW, h / boardH) * 1.02;
         if (rotated !== this.rotated) {
             this.rotated = rotated;
             if (this.view) {
@@ -491,8 +503,9 @@ class UI {
         // 石を置く前の影の色（次に打つ色）
         $('#board').dataset.turn = String(colorOf(view.current, view.redSeat ?? 0));
         this.anim = -1;
-        if (!this.fitted) {
-            this.fitted = true;
+        // 盤の形が変わったら、向きを選び直す
+        if (this.fitted !== view.board.length) {
+            this.fitted = view.board.length;
             this.fitBoard();
         }
     }

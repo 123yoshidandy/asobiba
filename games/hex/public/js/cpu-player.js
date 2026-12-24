@@ -16,7 +16,7 @@
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { analyze, evaluate, WIN } from './engine.js';
-import { RED, SIZE, cellOf, colorOf, legalMoves, isConnected } from './rules.js';
+import { RED, colorOf, legalMoves, isConnected, geometryOf } from './rules.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export { CPU_LEVELS };
@@ -39,7 +39,6 @@ const cpuRandom = (view) => {
 
 export const isCpuTurn = (game) => !game.isOver() && game.players[game.current]?.isCPU;
 
-const CENTER = cellOf((SIZE - 1) / 2, (SIZE - 1) / 2);
 
 // 赤の石が1つだけの盤で、その石の有利さ（赤から見た評価。青の番）
 const advantageOf = (board) => evaluate(Int8Array.from(board), RED);
@@ -59,7 +58,7 @@ function fairOpening(view, random) {
             pool = [sq];
         } else if (adv === best) pool.push(sq);
     }
-    return pool.length ? pool[Math.floor(random() * pool.length)] : CENTER;
+    return pool.length ? pool[Math.floor(random() * pool.length)] : geometryOf(view.board).center;
 }
 
 export function shouldSwap(view, level = 'normal', random = cpuRandom(view)) {
@@ -97,7 +96,7 @@ export function chooseMove(view, level = 'normal') {
     const opt = LEVELS[level];
     const random = cpuRandom(view);
     if (!view.moves?.length) return null;
-    if (view.ply === 0) return view.swapEnabled ? (level === 'easy' ? view.moves[Math.floor(random() * view.moves.length)] : fairOpening(view, random)) : CENTER;
+    if (view.ply === 0) return view.swapEnabled ? (level === 'easy' ? view.moves[Math.floor(random() * view.moves.length)] : fairOpening(view, random)) : geometryOf(view.board).center;
     if (level === 'easy' && random() >= opt.sensible) {
         // 読まずに、空きマスから無作為に選ぶ
         return view.moves[Math.floor(random() * view.moves.length)];
