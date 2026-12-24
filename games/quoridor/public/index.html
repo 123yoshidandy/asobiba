@@ -40,6 +40,13 @@
                         <button type="button" role="radio" data-count="4">4人</button>
                     </div>
                 </div>
+                <div class="setup-row"><span class="setup-label">盤</span>
+                    <div id="board-size" class="segmented" role="radiogroup" aria-label="盤の広さと壁の数">
+                        <button type="button" role="radio" data-board="small">7×7</button>
+                        <button type="button" role="radio" data-board="standard">9×9</button>
+                        <button type="button" role="radio" data-board="large">11×11</button>
+                    </div>
+                </div>
                 <div class="setup-row"><span class="setup-label">CPU</span>
                     <div id="level" class="segmented" role="radiogroup" aria-label="CPU の強さ">
                         <button type="button" role="radio" data-level="easy">やさしい</button>
@@ -119,7 +126,7 @@
             <h3 data-tab="手番">手番（どちらか1つ）</h3>
             <ul class="help-list">
                 <li><strong>駒を動かす</strong>：上下左右に1マス。壁は越えられません</li>
-                <li><strong>壁を置く</strong>：2マス分の長さの壁を、マスの間の溝に置く。壁は2人なら10枚、4人なら5枚ずつ</li>
+                <li><strong>壁を置く</strong>：2マス分の長さの壁を、マスの間の溝に置く。壁は2人なら10枚、4人なら5枚ずつ（盤を7×7にすると8枚・4枚、11×11にすると12枚・6枚）</li>
             </ul>
             <div data-pic="move"></div>
             <div data-pic="wall"></div>

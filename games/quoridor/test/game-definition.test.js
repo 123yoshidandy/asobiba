@@ -55,11 +55,11 @@ describe('オンライン対戦のゲームの定義', () => {
     });
 
     it('CPU の強さを設定で受け取る。4人で全員 CPU なら進む', () => {
-        expect(definition.settings.validate({ level: 'easy' }, { level: 'normal' })).toEqual({ level: 'easy', clock: 'none' });
-        expect(definition.settings.validate({ level: 'strong' }, { level: 'normal' })).toEqual({ level: 'strong', clock: 'none' });
+        expect(definition.settings.validate({ level: 'easy' }, { level: 'normal' })).toEqual({ level: 'easy', board: 'standard', clock: 'none' });
+        expect(definition.settings.validate({ level: 'strong' }, { level: 'normal' })).toEqual({ level: 'strong', board: 'standard', clock: 'none' });
         // 旧い id は読み替える。文字でない値は今の設定のまま
-        expect(definition.settings.validate({ level: 'hard' }, { level: 'normal' })).toEqual({ level: 'strong', clock: 'none' });
-        expect(definition.settings.validate({ level: 5 }, { level: 'easy' })).toEqual({ level: 'easy', clock: 'none' });
+        expect(definition.settings.validate({ level: 'hard' }, { level: 'normal' })).toEqual({ level: 'strong', board: 'standard', clock: 'none' });
+        expect(definition.settings.validate({ level: 5 }, { level: 'easy' })).toEqual({ level: 'easy', board: 'standard', clock: 'none' });
         const game = create(4, { level: 'easy' });
         expect(game.level).toBe('easy');
         game.players.forEach(p => { p.isCPU = true; });
