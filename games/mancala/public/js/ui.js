@@ -7,7 +7,7 @@
  * - 盤の座標は CSS（style.css）の変数 --lc・--lr（横向き）と --pc・--pr（縦向き）で決める
  */
 
-import { PITS, SEEDS, PIT_CHOICES, SEED_CHOICES, storeOf, applyMove } from './rules.js';
+import { PITS, SEEDS, PIT_CHOICES, SEED_CHOICES, VARIANTS, VARIANT_LABELS, storeOf, applyMove } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import Game from './game.js';
 import { createGameView } from './game-view.js';
@@ -37,7 +37,7 @@ const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 const reduceMotion = () => !Motion.enabled(); // OS の「視差効果を減らす」のとき動かさない
 
 function loadSettings(key = SETTINGS_KEY) {
-    const defaults = { mode: 'cpu', level: 'normal', first: 0, pits: PITS, seeds: SEEDS };
+    const defaults = { mode: 'cpu', level: 'normal', first: 0, pits: PITS, seeds: SEEDS, variant: 'kalah' };
     try {
         const saved = loadJson(key, {});
         return {
@@ -45,7 +45,8 @@ function loadSettings(key = SETTINGS_KEY) {
             level: normalizeLevel(saved.level ?? defaults.level),
             first: [0, 1].includes(saved.first) ? saved.first : defaults.first,
             pits: PIT_CHOICES.includes(saved.pits) ? saved.pits : defaults.pits,
-            seeds: SEED_CHOICES.includes(saved.seeds) ? saved.seeds : defaults.seeds
+            seeds: SEED_CHOICES.includes(saved.seeds) ? saved.seeds : defaults.seeds,
+            variant: VARIANTS.includes(saved.variant) ? saved.variant : defaults.variant
         };
     } catch {
         return defaults;
@@ -99,6 +100,7 @@ class UI {
             minPlayers: 2,
             maxPlayers: 2,
             settings: [
+                { key: 'variant', label: 'ルール', options: VARIANTS.map(value => ({ value, label: VARIANT_LABELS[value] })) },
                 { key: 'pits', label: '穴の数（片側）', options: PIT_CHOICES.map(n => ({ value: String(n), label: `${n}穴` })) },
                 { key: 'seeds', label: '石の数（1つの穴）', options: SEED_CHOICES.map(n => ({ value: String(n), label: `${n}個` })) },
                 clockSetting(FISCHER_PRESETS),
@@ -202,12 +204,12 @@ class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { mode, level, first, pits, seeds } = this.settings;
+        const { mode, level, first, pits, seeds, variant } = this.settings;
         const players = mode === 'two'
             ? [{ name: '下', isCPU: false }, { name: '上', isCPU: false }]
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         if (mode === 'cpu' && first === 1) players.reverse();
-        this.startGame({ players, options: { startedAt: Date.now(), ...(pits !== PITS ? { pits } : {}), ...(seeds !== SEEDS ? { seeds } : {}) } });
+        this.startGame({ players, options: { startedAt: Date.now(), ...(pits !== PITS ? { pits } : {}), ...(seeds !== SEEDS ? { seeds } : {}), ...(variant === 'oware' ? { variant } : {}) } });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -249,6 +251,7 @@ class UI {
         pick('#mode', 'mode');
         pick('#cpu-level', 'level');
         pick('#first', 'first', Number);
+        pick('#variant', 'variant');
         pick('#pits', 'pits', Number);
         pick('#seeds', 'seeds', Number);
         guardStart($('#start'), peekSavedGame, () => this.newGame());
@@ -308,7 +311,8 @@ class UI {
             const pits = this.view.pits ?? PITS;
             if (index === storeOf(0, pits) || index === storeOf(1, pits)) return;
             music.play('error');
-            this.toast(Math.floor(index / (pits + 1)) === this.view.current ? '空の穴です' : '自分の側の穴を選びます');
+            const own = Math.floor(index / (pits + 1)) === this.view.current;
+            this.toast(!own ? '自分の側の穴を選びます' : this.view.board[index] ? '相手の側に種が渡る手を選びます' : '空の穴です');
             return;
         }
         this.hintPit = null;
@@ -328,11 +332,12 @@ class UI {
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
-        const { mode, level, first, pits, seeds } = this.settings;
+        const { mode, level, first, pits, seeds, variant } = this.settings;
         const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
         mark('#mode', mode);
         mark('#cpu-level', level);
         mark('#first', first);
+        mark('#variant', variant);
         mark('#pits', pits);
         mark('#seeds', seeds);
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
@@ -369,6 +374,10 @@ class UI {
             <h3>終わり</h3>
             <p>どちらかの側の穴がすべて空になったら終わりです。残った種は、その側の持ち主のストアに入ります。ストアの種が多い方の勝ち。同じなら引き分けです。</p>
             ${pic('end')}
+            <h3>オワリ</h3>
+            <p>「くわしい設定」（オンラインはロビー）の「ルール」で選べます。蒔くのは穴だけで、<strong>ストアには入れません</strong>（ストアは、取った種の置き場です）。12個以上を蒔くときは、元の穴を飛ばします。続けてもう一度はありません。</p>
+            <p>最後の1個で<strong>相手の穴が2個か3個</strong>になったら取り、そのすぐ手前の相手の穴も2個か3個なら、続けて取ります。相手の種を全部取ってしまう手では、何も取れません。</p>
+            <p>相手の穴がすべて空のときは、相手に種が渡る手を選びます。取った種が半分を超えたら勝ちです。指せる手がなくなったとき、同じ局面が3回目のとき、300手のときは、残りの種をそれぞれの側の持ち主が取って終わります。</p>
             <h3>操作</h3>
             <p>選べる穴が金の輪で光ります。押すと種をまきます。赤い輪は直前に打った人が選んだ穴です（続けて打ったときは、順の番号も付きます）。右上の電球で、おすすめの穴を示します。矢印の待ったで、1手戻せます（CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
             <p>終局のあとは、盤の脇の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
@@ -569,13 +578,13 @@ class UI {
         if (!alive()) return;
         if (move.captured) {
             const mineStore = storeOf(move.seat, this.view.pits);
-            this.renderBoard(this.view, { cap: [move.captured.pit, move.captured.from] });
+            const taken = move.captured.holes ?? [move.captured.pit, move.captured.from];
+            this.renderBoard(this.view, { cap: taken });
             music.play('capture');
             await sleep(400);
             if (!alive()) return;
             this.shown[mineStore] += move.captured.count;
-            this.shown[move.captured.pit] = 0;
-            this.shown[move.captured.from] = 0;
+            taken.forEach(i => { this.shown[i] = 0; });
             this.renderBoard(this.view, { cap: [mineStore] });
             await sleep(300);
         }
@@ -584,8 +593,8 @@ class UI {
             this.toast(this.sweptText(move.swept), 2600);
             await sleep(500);
             if (!alive()) return;
-            this.shown = applyMove(move.before, move.seat, move.pit).board;
-            this.renderBoard(this.view, { cap: [storeOf(move.swept.seat, this.view.pits)] });
+            this.shown = move.after ?? applyMove(move.before, move.seat, move.pit).board;
+            this.renderBoard(this.view, { cap: [move.swept, move.swept.more].filter(Boolean).map(s => storeOf(s.seat, this.view.pits)) });
             await sleep(300);
         }
         this.afterSow(move, this.view, false, mine);
@@ -607,8 +616,8 @@ class UI {
     }
 
     // 終わりに残った種が、だれのストアに何個入ったか
-    sweptText({ seat, count }) {
-        return `残りの${count}個は${this.nameOf(seat)}のストアへ`;
+    sweptText(swept) {
+        return [swept, swept.more].filter(Boolean).map(s => `残りの${s.count}個は${this.nameOf(s.seat)}のストアへ`).join('・');
     }
 
     // すべての動きが終わったとき：自分の番になったら知らせる
@@ -636,7 +645,8 @@ class UI {
         $('#result-text').innerHTML = `${score(bottom)}<span class="vs">対</span>${score(1 - bottom)}`;
         const swept = [...v.events].reverse().find(e => e.type === 'move')?.swept;
         $('#result-note').hidden = !swept;
-        $('#result-note').innerHTML = swept ? `残りの${swept.count}個は<span class="who">${escapeHtml(this.nameOf(swept.seat))}</span>のストアへ` : '';
+        $('#result-note').innerHTML = swept ? [swept, swept.more].filter(Boolean)
+            .map(s => `残りの${s.count}個は<span class="who">${escapeHtml(this.nameOf(s.seat))}</span>のストアへ`).join('<br>') : '';
         $('#result').showModal();
     }
 

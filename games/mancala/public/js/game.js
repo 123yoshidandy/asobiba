@@ -10,26 +10,32 @@
  * - 最後の1つが自分の側の空の穴に入り、向かいの穴に種があれば、向かいの種と最後の1つを自分のストアへ取る（向かいが空なら取らない）
  * - どちらかの側の穴がすべて空になったら終わり。残った種は、その側の持ち主のストアに入る。ストアの種が多い方の勝ち。同じなら引き分け
  *
+ * オワリ（options.variant: 'oware'。カラハは記録に入れない）
+ * - 蒔き方と取り方は rules.js の applyOware。相手の側が空のときは、種が渡る手だけ
+ * - 同じ局面（盤と手番）が3回目、または 300手で、残りの種をそれぞれの側の持ち主が取って終わる
+ *
  * ルールにない点・画面の都合で決めた点（README にも書く）
  * - 13個以上の穴は、1周して元の穴にも入れる。元の穴は空とみなす（最後がそこなら取る）
  * - 24個を超えたら勝ちは決まるが、終わりの決まりどおり最後まで進める
  */
 
-import { initialBoard, legalMoves, applyMove, scoresOf, pitName, storeOf, PITS, SEEDS, PIT_CHOICES, SEED_CHOICES } from './rules.js';
+import { initialBoard, legalMoves, applyMove, scoresOf, pitName, storeOf, sweep, PITS, SEEDS, PIT_CHOICES, SEED_CHOICES, VARIANTS } from './rules.js';
 import { withClock } from './clock-kit.js';
 
 export const PLAYERS = 2;
 const MAX_LOGS = 500;
 const MAX_EVENTS = 60;
+export const OWARE_PLY_LIMIT = 300;
 
 export const COMMAND_FIELDS = { move: ['pit'] };
 
 // オプションを確かめる。穴の数（pits）と石の数（seeds）は、既定（6・4）なら記録に入れない
 export function normalizeOptions(options = {}) {
-    const { pits, seeds, ...rest } = options;
+    const { pits, seeds, variant, ...rest } = options;
+    if (variant !== undefined && !VARIANTS.includes(variant)) throw new Error('ルールが正しくありません');
     if (pits !== undefined && !PIT_CHOICES.includes(pits)) throw new Error('穴の数が正しくありません');
     if (seeds !== undefined && !SEED_CHOICES.includes(seeds)) throw new Error('石の数が正しくありません');
-    return { ...rest, ...(pits !== undefined && pits !== PITS ? { pits } : {}), ...(seeds !== undefined && seeds !== SEEDS ? { seeds } : {}) };
+    return { ...rest, ...(variant === 'oware' ? { variant } : {}), ...(pits !== undefined && pits !== PITS ? { pits } : {}), ...(seeds !== undefined && seeds !== SEEDS ? { seeds } : {}) };
 }
 
 class Game {
@@ -39,6 +45,8 @@ class Game {
         this.options = normalizeOptions(options);
         this.pits = this.options.pits ?? PITS;
         this.seeds = this.options.seeds ?? SEEDS;
+        this.variant = this.options.variant ?? 'kalah';
+        this.seen = new Map();   // オワリ：同じ局面の回数
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
         this.board = initialBoard(this.pits, this.seeds);
         this.firstSeat = options.firstSeat === 1 ? 1 : 0;
@@ -65,7 +73,7 @@ class Game {
 
     // 席が選べる穴の番号
     moves(seat = this.current) {
-        return legalMoves(this.board, seat);
+        return legalMoves(this.board, seat, this.variant);
     }
 
     scores() {
@@ -87,22 +95,35 @@ class Game {
 
     play(seat, pit) {
         const before = [...this.board];
-        const result = applyMove(this.board, seat, pit);
+        const result = applyMove(this.board, seat, pit, this.variant);
         this.board = result.board;
         this.ply++;
-        const { path, captured, extra, swept } = result;
+        const { path, captured, extra } = result;
+        let { over, swept } = result;
+        if (this.variant === 'oware' && !over && this.repeated(1 - seat)) {
+            over = true;
+            swept = sweep(this.board);
+        }
         this.lastMove = { seat, pit, path: [...path], captured, extra };
         this.log(`${this.players[seat].name}：${pitName(pit, this.pits)}（${before[pit]}個）${extra ? '・もう一度' : ''}${captured ? `・${captured.count}個を取る` : ''}`);
-        this.pushEvent({ type: 'move', seat, pit, before, path, captured, extra, swept });
-        if (result.over) this.finish(swept);
+        this.pushEvent({ type: 'move', seat, pit, before, path, captured, extra, swept, ...(swept && this.variant === 'oware' ? { after: [...this.board] } : {}) });
+        if (over) this.finish(swept);
         else this.current = extra ? seat : 1 - seat;
+    }
+
+    // オワリ：next の番のこの局面が3回目か、手数の上限か
+    repeated(next) {
+        const key = `${this.board.join()}:${next}`;
+        const count = (this.seen.get(key) ?? 0) + 1;
+        this.seen.set(key, count);
+        return count >= 3 || this.ply >= OWARE_PLY_LIMIT;
     }
 
     finish(swept) {
         const [a, b] = this.scores();
         this.phase = 'end';
         this.winner = a > b ? 0 : b > a ? 1 : null;
-        if (swept) this.log(`残りの${swept.count}個は${this.players[swept.seat].name}のストアへ`);
+        for (const s of swept ? [swept, swept.more].filter(Boolean) : []) this.log(`残りの${s.count}個は${this.players[s.seat].name}のストアへ`);
         this.log(`終わり：${a} 対 ${b}。${this.winner === null ? '引き分け' : `${this.players[this.winner].name}の勝ち`}`);
         this.pushEvent({ type: 'end', winner: this.winner, scores: [a, b] });
     }

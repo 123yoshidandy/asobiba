@@ -38,7 +38,7 @@ export const isCpuTurn = (game) => !game.isOver() && game.players[game.current]?
 
 export function think(view, level = 'normal') {
     const opt = LEVELS[normalizeLevel(level)];
-    return analyze(view.board, view.current, opt);
+    return analyze(view.board, view.current, { ...opt, variant: view.variant });
 }
 
 export function chooseMove(view, level = 'normal') {

@@ -6,6 +6,9 @@
  *   画面では、自分の穴を下の段に左から右へ（0〜5）、ストアを右端に置く。相手の穴は上の段に右から左へ（7〜12）、ストアは左端
  *   穴 i の向かいの穴は 12 - i
  *
+ * ルールは2つ。'kalah'（カラハ。はじめ）と 'oware'（オワリ。ストアには蒔かず、相手側で2個か3個になったら取る）。
+ * オワリでは、ストアは取った種の置き場にだけ使う
+ *
  * 穴の数（4・6・8）と最初の石の数（3・4・5）は選べる。盤の長さは 穴の数×2＋2 なので、穴の数は盤から分かる
  */
 
@@ -13,6 +16,8 @@ export const PITS = 6;
 export const SEEDS = 4;
 export const TOTAL = PITS * 2 * SEEDS;
 export const SIZE = 14;
+export const VARIANTS = ['kalah', 'oware'];
+export const VARIANT_LABELS = { kalah: 'カラハ', oware: 'オワリ' };
 export const PIT_CHOICES = [4, 6, 8];
 export const SEED_CHOICES = [3, 4, 5];
 export const pitsIn = (board) => (board.length - 2) / 2;
@@ -31,7 +36,13 @@ export const initialBoard = (pits = PITS, seeds = SEEDS) => {
 };
 
 // 席が選べる穴（種が入っているもの）
-export const legalMoves = (board, seat) => pitsOf(seat, pitsIn(board)).filter(i => board[i] > 0);
+// オワリで相手の側が空のときは、相手に種が渡る手だけ（1つもなければ [] で、そこで終わり）
+export const legalMoves = (board, seat, variant = 'kalah') => {
+    const pits = pitsIn(board);
+    const list = pitsOf(seat, pits).filter(i => board[i] > 0);
+    if (variant !== 'oware' || sideSeeds(board, 1 - seat) > 0) return list;
+    return list.filter(i => board[i] >= pits - i % (pits + 1));
+};
 
 export const sideSeeds = (board, seat) => pitsOf(seat, pitsIn(board)).reduce((sum, i) => sum + board[i], 0);
 
@@ -39,14 +50,15 @@ export const sideSeeds = (board, seat) => pitsOf(seat, pitsIn(board)).reduce((su
 export const pitName = (index, pits = PITS) => `${index % (pits + 1) + 1}番`;
 
 /**
- * 席 seat が穴 pit から種を取って1つずつ蒔く
+ * 席 seat が穴 pit から種を取って1つずつ蒔く（variant が 'oware' なら applyOware）
  * - 反時計回りに、次の穴へ1つずつ。相手のストアには入れない。13個以上なら、元の穴にも入れて回り続ける
  * - 最後の1つが自分のストアなら、続けてもう一度（extra）
  * - 最後の1つが自分の空の穴（元の穴を含む）で、向かいの穴に種があれば、向かいの全部と最後の1つを自分のストアへ（captured）
  * - どちらかの側の穴が全部空になったら終わり。残りの種は、その側の持ち主のストアへ入る（swept）
  * 返り値の board は新しい配列。path は種を入れた穴の順
  */
-export function applyMove(board, seat, pit) {
+export function applyMove(board, seat, pit, variant = 'kalah') {
+    if (variant === 'oware') return applyOware(board, seat, pit);
     const next = [...board];
     const pits = pitsIn(board);
     const mine = storeOf(seat, pits);
@@ -86,6 +98,61 @@ export function applyMove(board, seat, pit) {
         });
     }
     return { board: next, path, captured, extra: lastIsStore && !over, over, swept };
+}
+
+/**
+ * オワリ
+ * - ストアと、元の穴（12個以上で1周したとき）は飛ばして蒔く
+ * - 最後の1つで相手の穴が2個か3個になったら取り、手前の相手の穴も2個か3個なら続けて取る
+ * - 相手の種をすべて取ってしまう手は、蒔くだけで何も取らない
+ * - 取った種が半分を超えたら終わり。次の人に指せる手がなければ、残りの種をそれぞれの側の持ち主が取って終わり
+ * swept は { seat, count }（両側に残っていたら more にもう1人分）
+ */
+function applyOware(board, seat, pit) {
+    const next = [...board];
+    const pits = pitsIn(board);
+    let hand = next[pit];
+    next[pit] = 0;
+    const path = [];
+    let at = pit;
+    while (hand > 0) {
+        at = (at + 1) % board.length;
+        if (isStore(at, pits) || at === pit) continue;
+        next[at]++;
+        path.push(at);
+        hand--;
+    }
+    let captured = null;
+    if (sideOf(at, pits) !== seat) {
+        const holes = [];
+        for (let i = at; i >= (1 - seat) * (pits + 1) && (next[i] === 2 || next[i] === 3); i--) holes.push(i);
+        const count = holes.reduce((sum, i) => sum + next[i], 0);
+        if (count && count < sideSeeds(next, 1 - seat)) {
+            holes.forEach(i => { next[i] = 0; });
+            next[storeOf(seat, pits)] += count;
+            captured = { pit: at, from: holes.at(-1), holes, count };
+        }
+    }
+    const total = board.reduce((sum, n) => sum + n, 0);
+    const won = next[storeOf(seat, pits)] > total / 2;
+    const stuck = !won && !legalMoves(next, 1 - seat, 'oware').length;
+    const swept = stuck ? sweep(next) : null;
+    return { board: next, path, captured, extra: false, over: won || stuck, swept };
+}
+
+// 残りの種を、それぞれの側の持ち主のストアへ入れる（board を書き換える）
+export function sweep(board) {
+    const pits = pitsIn(board);
+    const list = [];
+    [0, 1].forEach(seat => {
+        const count = sideSeeds(board, seat);
+        if (!count) return;
+        board[storeOf(seat, pits)] += count;
+        pitsOf(seat, pits).forEach(i => { board[i] = 0; });
+        list.push({ seat, count });
+    });
+    if (!list.length) return null;
+    return list[1] ? { ...list[0], more: list[1] } : list[0];
 }
 
 export const scoresOf = (board) => [board[pitsIn(board)], board[board.length - 1]];
