@@ -5,7 +5,7 @@
  */
 
 import { createSeed, createRandom } from './random.js';
-import { createState, legalActions, applyAction, actionKey, wallReason, positionKey, cellOf, distances } from './rules.js';
+import { createState, legalActions, applyAction, actionKey, wallReason, positionKey, cellOf, distances, boardKey, sizeOf } from './rules.js';
 import { withClock } from './clock-kit.js';
 
 export const PLAYER_COUNTS = [2, 4];
@@ -14,15 +14,16 @@ export const COMMAND_FIELDS = { move: ['x', 'y'], wall: ['x', 'y', 'o'], pass: [
 const MAX_EVENTS = 60;
 
 class Game {
-    // players: [{ name, isCPU }]（2人か4人）、options: { seed }
+    // players: [{ name, isCPU }]（2人か4人）、options: { seed, board: 'small' | 'standard' | 'large'（BOARDS） }
     constructor(players, options = {}) {
         if (!PLAYER_COUNTS.includes(players.length)) throw new Error('2人か4人で遊びます');
         const seed = (options.seed ?? createSeed()) >>> 0;
-        this.options = { seed };
+        const board = boardKey(options.board);
+        this.options = { seed, ...(board === 'standard' ? {} : { board }) };
         const random = createRandom(seed);
         this.first = Math.floor(random() * players.length);
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU }));
-        this.state = createState({ players: players.length, first: this.first });
+        this.state = createState({ players: players.length, first: this.first, board });
         this.commands = [];
         this.events = [];
         this.eventSeq = 0;
@@ -74,7 +75,7 @@ class Game {
         this.commands.push({ playerId, command: recorded });
         const pos = positionKey(this.state);
         this.positions[pos] = (this.positions[pos] ?? 0) + 1;
-        if (action.type === 'move') this.emit({ type: 'move', seat: playerId, from, to: cellOf(action.x, action.y) });
+        if (action.type === 'move') this.emit({ type: 'move', seat: playerId, from, to: cellOf(action.x, action.y, sizeOf(this.state.h)) });
         else if (action.type === 'wall') this.emit({ type: 'wall', seat: playerId, x: action.x, y: action.y, o: action.o });
         else this.emit({ type: 'pass', seat: playerId });
         if (this.state.result) this.emit({ type: 'end', winner: this.winner });

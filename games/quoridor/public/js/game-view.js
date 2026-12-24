@@ -5,7 +5,7 @@
  * seat が null なら観戦者
  */
 
-import { pawnMoves, xOf, yOf } from './rules.js';
+import { pawnMoves, xOf, yOf, sizeOf } from './rules.js';
 
 export function createGameView(game, seat, { since = 0 } = {}) {
     const s = game.state;
@@ -26,7 +26,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         h: s.h.slice(),
         v: s.v.slice(),
         placed: s.placed.map(w => ({ ...w })),
-        moves: mine ? pawnMoves(s).map(c => ({ x: xOf(c), y: yOf(c) })) : [],
+        moves: mine ? pawnMoves(s).map(c => ({ x: xOf(c, sizeOf(s.h)), y: yOf(c, sizeOf(s.h)) })) : [],
         options: { ...game.options },
         over: game.isOver(),
         winner: game.winner,

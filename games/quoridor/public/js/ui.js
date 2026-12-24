@@ -10,7 +10,7 @@ import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_
 import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
 import { createGameView, stateFromView } from './game-view.js';
 import * as Motion from './motion/motion.js';
-import { wallReason, applyAction, distances, paths, legalActions, SIZE, SLOTS, xOf, yOf } from './rules.js';
+import { wallReason, applyAction, distances, paths, legalActions, SIZE, BOARDS, boardKey, sizeOf, xOf, yOf } from './rules.js';
 import Game, { wallMessage } from './game.js';
 import { normalizeLevel } from './cpu-player.js';
 import * as art from './art.js';
@@ -30,13 +30,14 @@ const START_KEY = `${SETTINGS_KEY}.start`;
 const $ = (id) => document.getElementById(id);
 
 // ---- 回す（論理の座標 ⇔ 見る人の座標） ----
-const rotCell = ([x, y]) => [SIZE - 1 - y, x];
-const rotWall = ({ x, y, o }) => ({ x: SLOTS - 1 - y, y: x, o: o === 'h' ? 'v' : 'h' });
+let size = SIZE;   // 描いている盤の幅（対局を始めるときに決める）
+const rotCell = ([x, y]) => [size - 1 - y, x];
+const rotWall = ({ x, y, o }) => ({ x: size - 2 - y, y: x, o: o === 'h' ? 'v' : 'h' });
 function repeat(fn, value, times) {
     for (let i = 0; i < times; i++) value = fn(value);
     return value;
 }
-const cellToView = (c, rot) => repeat(rotCell, [xOf(c), yOf(c)], rot);
+const cellToView = (c, rot) => repeat(rotCell, [xOf(c, size), yOf(c, size)], rot);
 const cellToLogic = (x, y, rot) => repeat(rotCell, [x, y], (4 - rot) % 4);
 const wallToView = (w, rot) => repeat(rotWall, w, rot);
 const wallToLogic = (w, rot) => repeat(rotWall, w, (4 - rot) % 4);
@@ -44,9 +45,9 @@ const wallToLogic = (w, rot) => repeat(rotWall, w, (4 - rot) % 4);
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const s = loadJson(key, null);
-        return { count: s?.count === 4 ? 4 : 2, level: normalizeLevel(s?.level) };
+        return { count: s?.count === 4 ? 4 : 2, level: normalizeLevel(s?.level), board: boardKey(s?.board) };
     } catch {
-        return { count: 2, level: 'normal' };
+        return { count: 2, level: 'normal', board: 'standard' };
     }
 }
 
@@ -82,7 +83,8 @@ class UI {
             cpuStepDelayMs: CPU_STEP_DELAY_MS,
             minPlayers: 2,
             maxPlayers: 4,
-            settings: [clockSetting(FISCHER_PRESETS), { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }],
+            settings: [clockSetting(FISCHER_PRESETS),
+                { key: 'board', label: '盤の広さと壁（4人は壁が半分）', options: [{ value: 'small', label: '7×7・壁8' }, { value: 'standard', label: '9×9・壁10' }, { value: 'large', label: '11×11・壁12' }] }, { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -101,7 +103,8 @@ class UI {
 
     buildBoard() {
         const svg = $('board');
-        art.createBoardSvg(SIZE, svg);
+        svg.replaceChildren();
+        art.createBoardSvg(size, svg);
         this.layers = {};
         for (const name of ['goals', 'marks', 'targets', 'walls', 'pawns', 'preview']) {
             this.layers[name] = art.el('g', { class: name }, svg);
@@ -124,6 +127,13 @@ class UI {
             if (delta) this.stepReview(delta);
         });
         // 設定
+        $('board-size').addEventListener('click', e => {
+            const b = e.target.closest('button[data-board]');
+            if (!b) return;
+            this.settings.board = b.dataset.board;
+            saveSettings(this.settings);
+            this.renderSettings();
+        });
         $('count').addEventListener('click', e => {
             const b = e.target.closest('button[data-count]');
             if (!b) return;
@@ -213,6 +223,7 @@ class UI {
     }
 
     renderSettings() {
+        document.querySelectorAll('#board-size button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.board === this.settings.board)));
         document.querySelectorAll('#count button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.count) === this.settings.count)));
         document.querySelectorAll('#level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === this.settings.level)));
     }
@@ -237,12 +248,12 @@ class UI {
 
     startNew() {
         saveStartSettings(START_KEY, this.settings);
-        const { count, level } = this.settings;
+        const { count, level, board } = this.settings;
         const players = count === 2
             ? [{ name: currentUser() || 'あなた' }, { name: 'CPU', isCPU: true }]
             : [{ name: currentUser() || 'あなた' }, { name: 'CPU 1', isCPU: true }, { name: 'CPU 2', isCPU: true }, { name: 'CPU 3', isCPU: true }];
         clearSavedGame();
-        this.start({ players, options: {}, level });
+        this.start({ players, options: board === 'standard' ? {} : { board }, level });
     }
 
     start(setup) {
@@ -291,6 +302,10 @@ class UI {
         this.wallMode = false;
         this.preview = null;
         this.orientation = 'h';
+        if (sizeOf(view.h) !== size) {
+            size = sizeOf(view.h);
+            this.buildBoard();
+        }
         this.layers.pawns.replaceChildren();
         this.pawns = view.players.map(p => art.createPawn(p.id, this.layers.pawns));
         $('screen-title').hidden = true;
@@ -440,7 +455,7 @@ class UI {
         const L = this.layers;
         // ゴールの帯
         L.goals.replaceChildren();
-        v.players.forEach(p => art.drawGoal(L.goals, ((p.side + 2) % 4 + this.rot) % 4, p.id, SIZE));
+        v.players.forEach(p => art.drawGoal(L.goals, ((p.side + 2) % 4 + this.rot) % 4, p.id, size));
         // 最後の手
         const last = [...v.events].reverse().find(e => e.type === 'move' || e.type === 'wall');
         L.marks.replaceChildren();
@@ -595,11 +610,11 @@ class UI {
                 const a = path[j - 1];
                 const b = path[j];
                 const lo = Math.min(a, b);
-                const x = xOf(lo);
-                const y = yOf(lo);
-                const cands = Math.abs(a - b) === SIZE
-                    ? [{ x: Math.min(x, SLOTS - 1), y, o: 'h' }, { x: x - 1, y, o: 'h' }]
-                    : [{ x, y: Math.min(y, SLOTS - 1), o: 'v' }, { x, y: y - 1, o: 'v' }];
+                const x = xOf(lo, size);
+                const y = yOf(lo, size);
+                const cands = Math.abs(a - b) === size
+                    ? [{ x: Math.min(x, size - 2), y, o: 'h' }, { x: x - 1, y, o: 'h' }]
+                    : [{ x, y: Math.min(y, size - 2), o: 'v' }, { x, y: y - 1, o: 'v' }];
                 for (const w of cands) {
                     if (w.x < 0 || w.y < 0 || wallReason(state, w, ps)) continue;
                     fallback ??= w;
@@ -646,7 +661,7 @@ class UI {
     // いちばん近い溝の交点
     nearestAnchor({ gx, gy }) {
         const off = 1 - art.GAP / (2 * art.PITCH);
-        const clamp = (n) => Math.max(0, Math.min(SLOTS - 1, Math.round(n - off)));
+        const clamp = (n) => Math.max(0, Math.min(size - 2, Math.round(n - off)));
         return { x: clamp(gx), y: clamp(gy) };
     }
 
@@ -658,7 +673,7 @@ class UI {
             // 動ける先のマスなら動かす
             const vx = Math.floor(pt.gx);
             const vy = Math.floor(pt.gy);
-            if (vx >= 0 && vy >= 0 && vx < SIZE && vy < SIZE) {
+            if (vx >= 0 && vy >= 0 && vx < size && vy < size) {
                 const [x, y] = cellToLogic(vx, vy, this.rot);
                 if (this.view.moves.some(m => m.x === x && m.y === y)) {
                     this.send({ type: 'move', x, y });
@@ -764,7 +779,7 @@ class UI {
         const won = v.winner === v.seat;
         $('result-title').textContent = won ? 'あなたの勝ち' : `${this.nameOf(v.winner)}の勝ち`;
         const mine = v.players[v.seat];
-        $('result-detail').textContent = won ? `壁を${(v.players.length === 2 ? 10 : 5) - mine.walls}枚使いました` : `あなたはゴールまで、あと${mine.dist}歩でした`;
+        $('result-detail').textContent = won ? `壁を${BOARDS[boardKey(v.options?.board)].walls[v.players.length] - mine.walls}枚使いました` : `あなたはゴールまで、あと${mine.dist}歩でした`;
         $('result').showModal();
     }
 

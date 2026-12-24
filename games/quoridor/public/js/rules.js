@@ -1,8 +1,9 @@
 /**
  * コリドールのルールの中身（DOM に依存しない。CPU の先読みでも使う）
  *
- * 盤は 9×9。マスは番号 c = y * 9 + x（x は左から、y は上から 0〜8）で持つ
- * 壁は、マスの間の溝の交点（ax, ay は 0〜7）と向き（h 横・v 縦）で持つ
+ * 盤は 9×9（ほかに 7×7・11×11。BOARDS）。マスは番号 c = y * 盤の幅 + x（x は左から、y は上から）で持つ
+ * 盤の幅は、壁の配列の長さ（(幅 - 1) の2乗）から分かる。マス番号を扱う関数の size は、省くと 9
+ * 壁は、マスの間の溝の交点（ax, ay は 0〜幅-2）と向き（h 横・v 縦）で持つ
  *   h (ax, ay)：行 ay と ay+1 の間で、列 ax と ax+1 をふさぐ
  *   v (ax, ay)：列 ax と ax+1 の間で、行 ay と ay+1 をふさぐ
  * 辺（side）：0 下・1 左・2 上・3 右。各人は自分の辺の中央から始め、向かいの辺に着いたら勝ち
@@ -12,61 +13,81 @@
 export const SIZE = 9;
 export const SLOTS = SIZE - 1;               // 壁の交点は 8×8
 export const WALLS_PER_PLAYER = { 2: 10, 4: 5 };
+// 盤の広さと、1人の壁の数（人数ごと）。広さと壁の数は、釣り合う組だけを選ぶ
+export const BOARDS = {
+    small: { size: 7, walls: { 2: 8, 4: 4 } },
+    standard: { size: SIZE, walls: WALLS_PER_PLAYER },
+    large: { size: 11, walls: { 2: 12, 4: 6 } }
+};
+export const boardKey = (value) => (Object.hasOwn(BOARDS, value) ? value : 'standard');
+export const sizeOf = (h) => Math.sqrt(h.length) + 1;
 export const SIDES_FOR = { 2: [0, 2], 4: [0, 1, 2, 3] };
-const START = [[4, 8], [0, 4], [4, 0], [8, 4]];
+// 各辺の中央
+const startOf = (side, size) => {
+    const mid = (size - 1) / 2;
+    return [[mid, size - 1], [0, mid], [mid, 0], [size - 1, mid]][side];
+};
 // 向き：0 上・1 右・2 下・3 左
 const DX = [0, 1, 0, -1];
 const DY = [-1, 0, 1, 0];
 
-export const cellOf = (x, y) => y * SIZE + x;
-export const xOf = (c) => c % SIZE;
-export const yOf = (c) => Math.floor(c / SIZE);
+export const cellOf = (x, y, size = SIZE) => y * size + x;
+export const xOf = (c, size = SIZE) => c % size;
+export const yOf = (c, size = SIZE) => Math.floor(c / size);
 
-export function isGoal(side, c) {
-    const x = c % SIZE;
-    const y = (c - x) / SIZE;
-    return side === 0 ? y === 0 : side === 1 ? x === SIZE - 1 : side === 2 ? y === SIZE - 1 : x === 0;
+export function isGoal(side, c, size = SIZE) {
+    const x = c % size;
+    const y = (c - x) / size;
+    return side === 0 ? y === 0 : side === 1 ? x === size - 1 : side === 2 ? y === size - 1 : x === 0;
 }
 
-// players: 2 か 4、first: 最初の手番の席
-export function createState({ players = 2, first = 0 } = {}) {
+// players: 2 か 4、first: 最初の手番の席、board: BOARDS の名前
+export function createState({ players = 2, first = 0, board = 'standard' } = {}) {
     if (!SIDES_FOR[players]) throw new Error('2人か4人で遊びます');
     const sides = SIDES_FOR[players];
+    const { size, walls } = BOARDS[boardKey(board)];
+    const slots = size - 1;
     return {
         players,
         sides: [...sides],
-        pawns: sides.map(s => cellOf(START[s][0], START[s][1])),
-        walls: sides.map(() => WALLS_PER_PLAYER[players]),
-        h: new Array(SLOTS * SLOTS).fill(0),
-        v: new Array(SLOTS * SLOTS).fill(0),
+        pawns: sides.map(s => cellOf(...startOf(s, size), size)),
+        walls: sides.map(() => walls[players]),
+        h: new Array(slots * slots).fill(0),
+        v: new Array(slots * slots).fill(0),
         placed: [],          // 置いた壁の順の一覧 { x, y, o, seat }
         current: first,
         result: null         // 決着したら { winner }
     };
 }
 
-const slot = (arr, ax, ay) => ax >= 0 && ax < SLOTS && ay >= 0 && ay < SLOTS && arr[ay * SLOTS + ax] === 1;
+const slot = (arr, ax, ay) => {
+    const n = Math.sqrt(arr.length);
+    return ax >= 0 && ax < n && ay >= 0 && ay < n && arr[ay * n + ax] === 1;
+};
 
 // c から dir の向きへ1マス進めるか（盤の外と壁を見る。駒は見ない）
 export function canStep(h, v, c, dir) {
-    const x = c % SIZE;
-    const y = (c - x) / SIZE;
+    const size = sizeOf(h);
+    const x = c % size;
+    const y = (c - x) / size;
     switch (dir) {
         case 0: return y > 0 && !slot(h, x, y - 1) && !slot(h, x - 1, y - 1);
-        case 1: return x < SIZE - 1 && !slot(v, x, y) && !slot(v, x, y - 1);
-        case 2: return y < SIZE - 1 && !slot(h, x, y) && !slot(h, x - 1, y);
+        case 1: return x < size - 1 && !slot(v, x, y) && !slot(v, x, y - 1);
+        case 2: return y < size - 1 && !slot(h, x, y) && !slot(h, x - 1, y);
         default: return x > 0 && !slot(v, x - 1, y) && !slot(v, x - 1, y - 1);
     }
 }
 
-const step = (c, dir) => c + DY[dir] * SIZE + DX[dir];
+const step = (c, dir, size) => c + DY[dir] * size + DX[dir];
 
-const queue = new Int16Array(SIZE * SIZE);
-const prev = new Int16Array(SIZE * SIZE);
+const MAX_SIZE = 11;
+const queue = new Int16Array(MAX_SIZE * MAX_SIZE);
+const prev = new Int16Array(MAX_SIZE * MAX_SIZE);
 
 // ゴールまでの最短の歩数（駒は無視する）。withPath なら、その道のマスの列（スタートからゴールまで）も返す
 export function shortestPath(h, v, from, side, withPath = false) {
-    if (isGoal(side, from)) return withPath ? { dist: 0, path: [from] } : 0;
+    const size = sizeOf(h);
+    if (isGoal(side, from, size)) return withPath ? { dist: 0, path: [from] } : 0;
     prev.fill(-1);
     prev[from] = from;
     let head = 0;
@@ -76,10 +97,10 @@ export function shortestPath(h, v, from, side, withPath = false) {
         const c = queue[head++];
         for (let dir = 0; dir < 4; dir++) {
             if (!canStep(h, v, c, dir)) continue;
-            const n = step(c, dir);
+            const n = step(c, dir, size);
             if (prev[n] !== -1) continue;
             prev[n] = c;
-            if (isGoal(side, n)) {
+            if (isGoal(side, n, size)) {
                 const path = [n];
                 let p = n;
                 while (p !== from) { p = prev[p]; path.push(p); }
@@ -94,19 +115,19 @@ export function shortestPath(h, v, from, side, withPath = false) {
 export const distances = (state) => state.pawns.map((c, seat) => shortestPath(state.h, state.v, c, state.sides[seat]));
 
 // 壁 (ax, ay, o) が、隣り合うマス a・b の間をふさぐか
-function wallCuts(ax, ay, o, a, b) {
+function wallCuts(ax, ay, o, a, b, size) {
     const lo = Math.min(a, b);
     const hi = Math.max(a, b);
-    const x = lo % SIZE;
-    const y = (lo - x) / SIZE;
-    if (hi - lo === SIZE) return o === 'h' && ay === y && (ax === x || ax === x - 1);
+    const x = lo % size;
+    const y = (lo - x) / size;
+    if (hi - lo === size) return o === 'h' && ay === y && (ax === x || ax === x - 1);
     return o === 'v' && ax === x && (ay === y || ay === y - 1);
 }
 
 // 道（マスの列）を、この壁がふさぐか
-export function wallCutsPath(wall, path) {
+export function wallCutsPath(wall, path, size = SIZE) {
     for (let i = 1; i < path.length; i++) {
-        if (wallCuts(wall.x, wall.y, wall.o, path[i - 1], path[i])) return true;
+        if (wallCuts(wall.x, wall.y, wall.o, path[i - 1], path[i], size)) return true;
     }
     return false;
 }
@@ -122,7 +143,7 @@ function overlapReason(state, { x, y, o }) {
 }
 
 function setWall(state, { x, y, o }, value) {
-    (o === 'h' ? state.h : state.v)[y * SLOTS + x] = value;
+    (o === 'h' ? state.h : state.v)[y * (sizeOf(state.h) - 1) + x] = value;
 }
 
 // 各人の最短の道（1本）。壁が道をふさがなければ、その人の歩数は変わらない
@@ -136,11 +157,12 @@ export const paths = (state) => state.pawns.map((c, seat) => shortestPath(state.
 export function wallReason(state, wall, knownPaths = null) {
     if (state.walls[state.current] <= 0) return { code: 'none' };
     const { x, y, o } = wall;
-    if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= SLOTS || y >= SLOTS || (o !== 'h' && o !== 'v')) return { code: 'range' };
+    const size = sizeOf(state.h);
+    if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= size - 1 || y >= size - 1 || (o !== 'h' && o !== 'v')) return { code: 'range' };
     const overlap = overlapReason(state, wall);
     if (overlap) return { code: overlap };
     const ps = knownPaths ?? paths(state);
-    const cut = ps.map(p => wallCutsPath(wall, p));
+    const cut = ps.map(p => wallCutsPath(wall, p, size));
     if (!cut.some(Boolean)) return null;
     setWall(state, wall, 1);
     let blocked = -1;
@@ -156,8 +178,9 @@ export function legalWalls(state) {
     if (state.result || state.walls[state.current] <= 0) return [];
     const ps = paths(state);
     const list = [];
-    for (let y = 0; y < SLOTS; y++) {
-        for (let x = 0; x < SLOTS; x++) {
+    const slots = sizeOf(state.h) - 1;
+    for (let y = 0; y < slots; y++) {
+        for (let x = 0; x < slots; x++) {
             for (const o of ['h', 'v']) {
                 const wall = { x, y, o };
                 if (!wallReason(state, wall, ps)) list.push(wall);
@@ -173,21 +196,22 @@ export function pawnMoves(state, seat = state.current) {
     const { h, v, pawns } = state;
     const from = pawns[seat];
     const occupied = (c) => pawns.includes(c);
+    const size = sizeOf(h);
     const result = [];
     for (let dir = 0; dir < 4; dir++) {
         if (!canStep(h, v, from, dir)) continue;
-        const n = step(from, dir);
+        const n = step(from, dir, size);
         if (!occupied(n)) {
             result.push(n);
             continue;
         }
-        if (canStep(h, v, n, dir) && !occupied(step(n, dir))) {
-            result.push(step(n, dir));
+        if (canStep(h, v, n, dir) && !occupied(step(n, dir, size))) {
+            result.push(step(n, dir, size));
             continue;
         }
         for (const side of [(dir + 1) % 4, (dir + 3) % 4]) {
             if (!canStep(h, v, n, side)) continue;
-            const d = step(n, side);
+            const d = step(n, side, size);
             if (!occupied(d) && !result.includes(d)) result.push(d);
         }
     }
@@ -199,7 +223,8 @@ export const actionKey = (a) => a.type === 'wall' ? `wall:${a.x},${a.y},${a.o}` 
 // 今の手番の人の通る手。動かす手も壁もなければパスだけ
 export function legalActions(state) {
     if (state.result) return [];
-    const moves = pawnMoves(state).map(c => ({ type: 'move', x: xOf(c), y: yOf(c) }));
+    const size = sizeOf(state.h);
+    const moves = pawnMoves(state).map(c => ({ type: 'move', x: xOf(c, size), y: yOf(c, size) }));
     const walls = legalWalls(state).map(w => ({ type: 'wall', ...w }));
     const list = [...moves, ...walls];
     return list.length ? list : [{ type: 'pass' }];
@@ -223,8 +248,9 @@ export function applyAction(state, action) {
     const next = cloneState(state);
     const seat = state.current;
     if (action.type === 'move') {
-        next.pawns[seat] = cellOf(action.x, action.y);
-        if (isGoal(next.sides[seat], next.pawns[seat])) {
+        const size = sizeOf(next.h);
+        next.pawns[seat] = cellOf(action.x, action.y, size);
+        if (isGoal(next.sides[seat], next.pawns[seat], size)) {
             next.result = { winner: seat };
             return next;
         }

@@ -9,6 +9,7 @@
 
 import Game, { PLAYER_COUNTS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
+import { BOARDS, boardKey } from '../../public/js/rules.js';
 import { runCpuStep, isCpuTurn, PROFILES, normalizeLevel } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 import { withClockDefinition, FISCHER_PRESETS } from '../../public/js/clock-kit.js';
@@ -21,17 +22,20 @@ const definition = {
     // 隠れた情報も先の乱数もない（ビューに入るシードは何も明かさない）
     perfectInformation: true,
 
-    // CPU の強さ（部屋で1つ）
+    // CPU の強さと、盤の広さ（壁の数も決まる。前からある部屋は 9×9）
     settings: {
-        defaults: () => ({ level: 'normal' }),
-        validate: (patch, current) => ({ level: typeof patch?.level === 'string' ? normalizeLevel(patch.level) : normalizeLevel(current.level) })
+        defaults: () => ({ level: 'normal', board: 'standard' }),
+        validate: (patch, current) => ({
+            level: typeof patch?.level === 'string' ? normalizeLevel(patch.level) : normalizeLevel(current.level),
+            board: Object.hasOwn(BOARDS, patch?.board) ? patch.board : boardKey(current.board)
+        })
     },
 
     canStart: (lobby) => PLAYER_COUNTS.includes(lobby.players.length) ? null : '2人か4人で始めます',
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）。CPU の強さは記録とは別に持つ
     create: ({ players, random, settings }) => {
-        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32) });
+        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), board: settings?.board });
         game.level = normalizeLevel(settings?.level);
         return game;
     },

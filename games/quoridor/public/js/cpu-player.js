@@ -12,7 +12,7 @@
  * - 打ち切りは時間ではなく、読む応手の数（NODE_LIMIT）で決める（端末の速さで手が変わらないように）。時間（TIME_LIMIT_MS）は長めの安全弁だけ
  */
 
-import { legalActions, applyAction, pawnMoves, wallReason, paths, distances, xOf, yOf, SIZE, SLOTS, positionKey } from './rules.js';
+import { legalActions, applyAction, pawnMoves, wallReason, paths, distances, xOf, yOf, sizeOf, positionKey } from './rules.js';
 import { createRandom } from './random.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
@@ -63,15 +63,16 @@ export function evaluate(state, seat, wallValue = PROFILES.normal.wallValue) {
 }
 
 // マス a・b の間をふさぐ壁（2つ）
-function wallsCutting(a, b) {
+function wallsCutting(a, b, size) {
+    const slots = size - 1;
     const lo = Math.min(a, b);
-    const x = xOf(lo);
-    const y = yOf(lo);
+    const x = xOf(lo, size);
+    const y = yOf(lo, size);
     const list = [];
-    if (Math.abs(a - b) === SIZE) {
-        for (const ax of [x - 1, x]) if (ax >= 0 && ax < SLOTS && y < SLOTS) list.push({ x: ax, y, o: 'h' });
+    if (Math.abs(a - b) === size) {
+        for (const ax of [x - 1, x]) if (ax >= 0 && ax < slots && y < slots) list.push({ x: ax, y, o: 'h' });
     } else {
-        for (const ay of [y - 1, y]) if (ay >= 0 && ay < SLOTS && x < SLOTS) list.push({ x, y: ay, o: 'v' });
+        for (const ay of [y - 1, y]) if (ay >= 0 && ay < slots && x < slots) list.push({ x, y: ay, o: 'v' });
     }
     return list;
 }
@@ -80,14 +81,15 @@ function wallsCutting(a, b) {
 export function candidateActions(state) {
     if (state.result) return [];
     const seat = state.current;
-    const list = pawnMoves(state, seat).map(c => ({ type: 'move', x: xOf(c), y: yOf(c) }));
+    const size = sizeOf(state.h);
+    const list = pawnMoves(state, seat).map(c => ({ type: 'move', x: xOf(c, size), y: yOf(c, size) }));
     if (state.walls[seat] > 0) {
         const ps = paths(state);
         const seen = new Set();
         ps.forEach((path, q) => {
             if (q === seat || !path) return;
             for (let i = 1; i < path.length; i++) {
-                for (const w of wallsCutting(path[i - 1], path[i])) {
+                for (const w of wallsCutting(path[i - 1], path[i], size)) {
                     const key = `${w.x},${w.y},${w.o}`;
                     if (seen.has(key)) continue;
                     seen.add(key);
