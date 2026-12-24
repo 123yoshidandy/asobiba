@@ -194,9 +194,14 @@ class Game {
         return this.recordPosition();
     }
 
+    // 同じ局面を数えるときの値（盤・手番・続けて動かす駒）
+    positionKey() {
+        return `${this.board.join('')}|${this.current}|${this.chain}`;
+    }
+
     // 動かす段階の局面を数える：同じ局面が3回、または番が長く続いたら引き分け
     recordPosition() {
-        const key = `${this.board.join('')}|${this.current}|${this.chain}`;
+        const key = this.positionKey();
         this.seenHashes.add(positionHash(this.board, this.current, this.chain));
         const count = (this.seen.get(key) ?? 0) + 1;
         this.seen.set(key, count);

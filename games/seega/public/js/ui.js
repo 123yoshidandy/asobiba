@@ -8,13 +8,14 @@
  * - 手順は、画面の上の案内文（置く・動かすの札付き）で知らせる
  */
 
-import { COORDS, CELLS, CENTER, PIECES, colorOf, ptName, ptOf } from './rules.js';
+import { COORDS, CELLS, CENTER, PIECES, NEIGHBORS, colorOf, ptName, ptOf } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { MAX_MOVE_TURNS } from './game.js';
 import { symbolsSvg, stoneSvg, boardSvg, ptPos, miniBoard, COLOR_NAME } from './art.js';
 import { pic } from './help-pictures.js';
 import { music } from './music.js';
+import { drawNotice } from './game-view.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
@@ -280,7 +281,10 @@ class UI {
             this.selected = null;
             this.render();
         }
-        return this.refuse(v.board[pt] ? '動かせるのは自分の駒だけです' : '縦か横の隣のマスへだけ動かせます');
+        if (v.board[pt]) return this.refuse('動かせるのは自分の駒だけです');
+        // 続けて動かすときは、隣の空きでも、取れなければ動かせない
+        if (v.chain !== null && NEIGHBORS[v.chain].includes(pt)) return this.refuse('続けて動かせるのは、相手の駒を取れるマスだけです');
+        return this.refuse('縦か横の隣のマスへだけ動かせます');
     }
 
     act(command) {
@@ -350,7 +354,7 @@ class UI {
             <p>相手の駒を全部取ったら勝ちです。駒が多いほうが有利なので、続けて取って、数の差を広げていきましょう。</p>
             ${pic('win')}
             <h3 data-tab="引き分け">引き分け</h3>
-            <p>動かす段階で、同じ局面（手番も同じ）が3回出たときは、引き分けです。決着がつかないまま、動かす番が${MAX_MOVE_TURNS}番続いたときも、引き分けです。</p>
+            <p>動かす段階で、同じ局面（手番も同じ）が3回出たときは、引き分けです。決着がつかないまま、動かす番が${MAX_MOVE_TURNS}番続いたときも、引き分けです。同じ局面が2回目になったときと、手数の上限が近いときは、案内で知らせます。</p>
             ${pic('draw')}
             <h3 data-tab="操作">操作</h3>
             <p>光っているマスを押すと、置けます。動かす段階では、動かす駒を押してから、行き先のマスを押します。取ったあとは、同じ駒が選ばれたままなので、行き先のマスを押します。</p>
@@ -418,16 +422,19 @@ class UI {
         }
         let text;
         if (this.myTurn()) {
-            if (view.step === 'place') text = `駒を置いてください（手持ち ${view.hands[view.current]}。中央は置けません）`;
-            else if (view.step === 'remove') text = '動かせる駒がありません。取り除く相手の駒を選んでください';
-            else if (view.chain !== null) text = '取りました。同じ駒でさらに取れます。行き先を選んでください';
+            if (view.step === 'place') text = `置くマスを選びます（手持ち${view.hands[view.current]}・中央以外）`;
+            else if (view.step === 'remove') text = '動けません。光る駒を1つ取り除きます';
+            else if (view.chain !== null) text = '続けて取れます。行き先を選んでください';
             else if (this.selected === null) text = '動かす駒を選んでください';
             else text = '行き先のマスを選んでください';
         } else {
             const who = view.players[view.current];
             text = who.isCPU ? 'CPU が考えています' : `${escapeHtml(who.name)}の番です`;
         }
-        el.innerHTML = `<span class="step-badge s-${view.step}">${STEP_NAMES[view.step]}</span><span class="msg">${text}</span>`;
+        // 引き分けが近いときは、下の行で知らせる
+        const notice = drawNotice(view);
+        const msg = notice ? `<span class="main">${text}</span><span class="warn">${notice}</span>` : text;
+        el.innerHTML = `<span class="step-badge s-${view.step}">${STEP_NAMES[view.step]}</span><span class="msg">${msg}</span>`;
     }
 
     renderBoard(view) {
@@ -535,7 +542,12 @@ class UI {
         else music.play('place');
         // 置き終えて、動かす段階に入ったとき
         if (prev.phase === 'place' && view.phase === 'move') this.toast('置き終わりました。ここからは駒を動かします');
-        else if (fresh.some(e => e.type === 'remove')) this.toast('動かせる駒がなかったので、相手の駒を1つ取り除きました');
+        else {
+            const removed = fresh.find(e => e.type === 'remove');
+            // だれが、だれの駒を取り除いたか。2人で1台は色、ほかは「あなた」と相手の名前で呼ぶ
+            const who = (seat) => twoPlayers ? COLOR_NAME[colorOf(seat, view.firstSeat)] : seat === view.you ? 'あなた' : this.nameOf(seat);
+            if (removed) this.toast(`${who(removed.seat)}は動けないので、${who(1 - removed.seat)}の駒を1つ取り除きました`);
+        }
     }
 
     // ---- ダイアログ ----
