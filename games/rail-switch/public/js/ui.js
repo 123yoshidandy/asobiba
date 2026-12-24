@@ -1,0 +1,186 @@
+/**
+ * 分岐の駅の画面：面の選び方・線路の盤・分かれ目のボタン
+ */
+
+import * as rules from './game.js';
+import Shell, { $, fitCanvas, boardContext, artContext } from './shell.js';
+import { drawBoard, drawTitle, MARKS } from './render.js';
+import { normalizeStats, recordGame, unlocked, bestText } from './stats.js';
+import { load, save } from './storage.js';
+import { music } from './music.js';
+
+export default class UI extends Shell {
+    constructor() {
+        super(rules);
+        this.counts = true;
+        this.stats = normalizeStats(load('stats'));
+        this.stage = Math.min(rules.normalizeStage(this.settings.stage), unlocked(this.stats));
+        this.flash = [];
+        this.buttons = new Map();
+        this.stageButtons = rules.STAGES.map((stage, i) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'stage-btn';
+            b.setAttribute('role', 'radio');
+            b.addEventListener('click', () => this.setStage(i));
+            $('stages').append(b);
+            return b;
+        });
+        this.bind();
+        $('next-stage').addEventListener('click', () => {
+            $('result').close();
+            const { stage, level } = this.state;
+            this.state = null;
+            this.level = level;
+            this.setStage(stage + 1);
+            this.startGame();
+        });
+    }
+
+    setStage(i) {
+        this.stage = Math.min(rules.normalizeStage(i), unlocked(this.stats));
+        this.settings.stage = this.stage;
+        this.saveSettings();
+        this.applySettings();
+    }
+
+    applyOptions() {
+        const top = unlocked(this.stats);
+        this.stageButtons.forEach((b, i) => {
+            const { stars } = this.stats[this.level][i];
+            b.disabled = i > top;
+            b.setAttribute('aria-checked', String(i === this.stage));
+            b.innerHTML = `${i + 1}<small>${i > top ? '🔒' : '★'.repeat(stars) || '&nbsp;'}</small>`;
+            b.setAttribute('aria-label', `${i + 1}面 ${rules.STAGES[i].name}${i > top ? '（まだ遊べません）' : stars ? `（星${stars}つ）` : ''}`);
+        });
+        $('stage-name').textContent = `${this.stage + 1}面：${rules.STAGES[this.stage].name}`;
+    }
+
+    newOptions() {
+        // 「もう一度」と「最初から」は、今の面をもう一度
+        return { stage: this.state ? this.state.stage : this.stage };
+    }
+
+    modeText() { return `${this.state.stage + 1}面・${rules.LEVEL_LABELS[this.state.level]}`; }
+    recordText() { return this.state ? bestText(this.stats, this.state.level, this.state.stage) : bestText(this.stats, this.level, this.stage); }
+
+    saveRecord(state) {
+        const outcome = recordGame(this.stats, state.level, state.stage, rules.outcomeOf(state));
+        save('stats', this.stats);
+        return outcome;
+    }
+
+    entered() {
+        this.flash = [];
+        this.stage = this.state.stage;
+        this.settings.stage = this.stage;
+        this.saveSettings();
+        const map = rules.track(this.state.stage);
+        this.buttons = new Map(map.switches.map((node) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'switch';
+            this.press(b, () => this.command(node));
+            return [node, b];
+        }));
+        $('switches').replaceChildren(...this.buttons.values());
+        this.say(`${this.state.stage + 1}面。分かれ目は${map.switches.length}か所、駅は${map.stations.map((_, i) => MARKS[i].name).join('、')}`);
+    }
+
+    tick() {
+        rules.step(this.state, (e) => this.onEvent(e));
+        if (this.state.frame % (rules.FPS * 2) === 0) this.persist();
+    }
+
+    command(node) {
+        if (!this.playing()) return;
+        if (rules.applyCommand(this.state, { type: 'switch', node }, (e) => this.onEvent(e))) this.render();
+    }
+
+    // 分かれ目の向き（左・まん中・右）
+    direction(node) {
+        const map = rules.track(this.state.stage);
+        const [a, b] = map.out[node].map(i => rules.pointOn(map.edges[i], 40)[0]);
+        const left = a <= b ? 0 : 1;
+        return this.state.switches[node] === left ? '左' : '右';
+    }
+
+    onEvent(event) {
+        const map = rules.track(this.state.stage);
+        const name = (node) => MARKS[map.stations.indexOf(node)].name;
+        const mark = (at, text, color) => this.flash.push({ x: at[0], y: at[1] - 30, text, color, until: this.state.frame + rules.FPS });
+        if (event.type === 'switch') {
+            music.play('place');
+            this.say(`分かれ目を${this.direction(event.node)}へ`);
+        } else if (event.type === 'spawn') {
+            music.play('notify', { volume: 0.5 });
+            this.say(`${name(event.dest)}の電車が来ました`);
+        } else if (event.type === 'arrive') {
+            music.play('gain', { volume: 0.7 });
+            mark(map.nodes[event.node], '○', '#1d6b35');
+            this.addLog(`${name(event.dest)}の電車が着いた`);
+        } else if (event.type === 'wrong') {
+            music.play('error');
+            mark(map.nodes[event.node], '×', '#b02a1c');
+            this.say(`${name(event.dest)}の電車が、違う駅に着きました。残り${this.state.lives}`);
+            this.addLog(`${name(event.dest)}の電車が${name(event.node)}の駅に着いた`);
+        } else if (event.type === 'crash') {
+            music.play('capture');
+            mark(event.at, '！', '#b02a1c');
+            this.say(`ぶつかりました。残り${this.state.lives}`);
+            this.addLog('電車がぶつかった');
+        }
+    }
+
+    resize() {
+        if (!this.state) return;
+        const scale = fitCanvas($('board'), $('board-box'), rules.WIDTH, rules.HEIGHT);
+        if (!scale) return;
+        const canvas = $('board');
+        const map = rules.track(this.state.stage);
+        const size = Math.max(52, Math.min(72, 68 * scale));
+        for (const [node, b] of this.buttons) {
+            const [x, y] = map.nodes[node];
+            b.style.width = b.style.height = `${size}px`;
+            b.style.left = `${canvas.offsetLeft + canvas.clientLeft + x * scale - size / 2}px`;
+            b.style.top = `${canvas.offsetTop + canvas.clientTop + y * scale - size / 2}px`;
+        }
+        this.render();
+    }
+
+    render() {
+        const state = this.state;
+        if (!state) return;
+        this.flash = this.flash.filter(f => f.until > state.frame && state.phase === 'play');
+        const ctx = boardContext($('board'), rules.WIDTH);
+        if (ctx) drawBoard(ctx, state, this.flash);
+        let no = 0;
+        for (const [node, b] of this.buttons) {
+            no++;
+            const label = `分かれ目${no}：いま${this.direction(node)}向き。押すと切り替え`;
+            if (b.getAttribute('aria-label') !== label) b.setAttribute('aria-label', label);
+        }
+    }
+
+    updateHud() {
+        const state = this.state;
+        if (!state) return;
+        this.setText('score', `残り ${'♥'.repeat(state.lives) || '0'}`);
+        this.setText('status', `${state.stage + 1}面・着いた ${state.correct}・あと ${state.queue.length + state.trains.length} 本`);
+    }
+
+    result(state) {
+        const { won, stars } = rules.outcomeOf(state);
+        $('next-stage').hidden = !won || state.stage + 1 >= rules.STAGES.length;
+        return {
+            title: won ? (state.stage + 1 === rules.STAGES.length ? '全線クリア！' : 'クリア！') : '運休です',
+            main: won ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : `${state.correct} 本`,
+            rows: [['点', `${state.score} 点`], ['正しく着いた', `${state.correct} 本`], ['違う駅', `${state.wrong} 回`], ['ぶつかり', `${state.crashed} 回`]]
+        };
+    }
+
+    drawTitleArt() {
+        const ctx = artContext($('title-art'), rules.WIDTH, rules.HEIGHT, 90);
+        if (ctx) drawTitle(ctx);
+    }
+}
