@@ -173,6 +173,7 @@ export default class UI {
             settings: [
                 { key: 'clock', label: '持ち時間', options: CLOCK_OPTIONS },
                 { key: 'variant', label: '遊び方', options: Object.entries(VARIANTS).map(([value, v]) => ({ value, label: v.label })) },
+                { key: 'army', label: 'ポーンの大軍（白）を持つ側', options: [{ value: 'random', label: 'ランダム' }, { value: 'host', label: 'ホスト' }, { value: 'guest', label: '相手' }] },
                 { key: 'handicap', label: '駒落ち（負けが勝ちとは選べない）', options: HANDICAP_IDS.map(value => ({ value, label: handicapLabel(value) })) },
                 { key: 'giver', label: '駒を落とす側', options: [{ value: 'host', label: 'ホスト（白）' }, { value: 'guest', label: '相手（黒）' }] },
                 { key: 'goal', label: '勝ち方', options: Object.entries(GOALS).map(([value, g]) => ({ value, label: g.label })) },
@@ -572,7 +573,7 @@ export default class UI {
         block('#fog', value => ({ fog: value === 'on' }));
         block('#drops', value => ({ drops: value === 'on' }));
         const noHandicap = ruleConflict({ ...rules, handicap: 'knight' });
-        if (noHandicap && goal === 'anti') {
+        if (noHandicap && (goal === 'anti' || variant === 'horde') && handicap === 'none') {
             $('#handicap [data-step="1"]').disabled = true;
             reasons.add(noHandicap);
         }
@@ -639,6 +640,8 @@ export default class UI {
             <h3 data-tab="変わり種">負けたほうが勝ち</h3>
             <p>「勝ち方」の<strong>負けが勝ち</strong>を選びます。<strong>取れる手があるときは、必ず取ります</strong>（取る駒がオレンジの枠、取られる駒が赤い枠で出ます）。自分の番に、<strong>駒がすべてなくなっているか、動けなくなっていれば勝ち</strong>です。</p>
             <p>キングはふつうの駒で、王手も詰みもなく、キャスリングはできません。ポーンはキングにも成れます。チェス960 とは一緒に遊べますが、霧・持ち駒・駒落ちとは一緒にできません。</p>
+            <h3 data-tab="変わり種">ポーンの大軍</h3>
+            <p>「遊び方」の<strong>大軍</strong>を選ぶと、白はキングと<strong>32個のポーン</strong>（2〜5段目）、黒はふつうの軍で始めます。先に指すのは大軍の白です。CPU 戦と2人で遊ぶときは「手番」で、オンラインはロビーで、大軍を持つ側を選びます。大軍のキングはキャスリングできません。駒の動きと勝ち負けはふつうのチェスと同じです。勝ち方・霧・持ち駒・駒落ちは一緒に選べません。</p>
             <h3 data-tab="変わり種">取った駒を打てる</h3>
             <p>取った駒は自分の<strong>持ち駒</strong>になり、自分の番に、動かす代わりに空いた升へ打てます。帯の持ち駒を押すと、打てる升が光ります。<strong>ポーンは1段目と8段目に打てません</strong>。成った駒は、取るとポーンに戻ります。打って王手やチェックメイトにしてもかまいません。</p>
             <p>棋譜では「N@f3」（ナイトを f3 に打つ）のように書きます。駒がなくならないので、駒不足の引き分けはありません。王手3回・王を中央へ・チェス960・駒落ちと一緒に遊べます。霧とは一緒にできません。</p>
@@ -759,7 +762,7 @@ export default class UI {
             const caps = [...view.captured[seat]].sort((a, b) => PIECE_VALUE[b] - PIECE_VALUE[a])
                 .map(c => pieceSvg(seat === 0 ? c : c.toUpperCase(), 'cap')).join('');
             // 持ち駒の遊び方は、駒得の代わりに持ち駒を出す
-            const lead = view.drops || view.goal === 'anti' ? 0 : material[seat] - material[1 - seat];
+            const lead = view.drops || view.goal === 'anti' || view.variant === 'horde' ? 0 : material[seat] - material[1 - seat];
             const usable = this.controller && this.canMove() && view.current === seat;
             const pocket = view.drops ? DROP_ORDER.filter(c => view.pockets[seat][c]).map(c => `<button type="button" class="pocket-piece" data-seat="${seat}" data-drop="${c}" aria-label="持ち駒の${PIECE_NAME[c]} ${view.pockets[seat][c]}個"${usable ? '' : ' disabled'}>${pieceSvg(seat === 0 ? c.toUpperCase() : c)}<span>${view.pockets[seat][c]}</span></button>`).join('') : '';
             const king = pieceSvg(seat === 0 ? 'K' : 'k', 'who');

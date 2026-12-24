@@ -71,6 +71,10 @@ const INSIDE = Object.fromEntries([5, 6, 8].map(size => [size, Uint8Array.from({
 // ---- 駒落ち ----
 
 // 落とす側の1段目から外す駒（いちばん a 列に近いもの。ふつうの並びでは b のナイト、a のルーク、d のクイーン）。並びは手合の軽い順
+// ポーンの大軍：白はキングとポーン32個（2〜5段目）、黒はふつうの軍。白はキャスリングできない
+// 枚数は、CPU（ふつう）どうしで五分になる数（README）
+export const HORDE_FEN = 'rnbqkbnr/pppppppp/8/PPPPPPPP/PPPPPPPP/PPPPPPPP/PPPPPPPP/4K3 w kq - 0 1';
+
 export const HANDICAPS = {
     knight: { label: 'ナイト落ち', piece: 'N' },
     rook: { label: 'ルーク落ち', piece: 'R' },

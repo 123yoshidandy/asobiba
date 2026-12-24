@@ -21,6 +21,8 @@
  *   キャスリングのあと、キングとルークはふつうのチェスと同じマス（g・f 列か c・d 列）に来る。操作は「キングで自分のルークのマスへ」（to がルークのマス）
  *   キングの行き先が、ほかの手と紛れないときは、行き先のマスでも受ける（記録にはルークのマスで残す）
  *
+ * - horde（ポーンの大軍）：白はキングとポーン32個、黒はふつうの軍（rules.js の HORDE_FEN）。大軍を持つ人は白の席（options.whiteSeat）。ふつうの勝ち方の平手だけ
+ *
  * 駒落ち（options.handicap と options.handicapSeat。平手は記録に入れない）
  * - handicapSeat の席（0：白、1：黒）の駒を1つ外して始める（rules.js の handicapFen）。先手は白のまま。チェス960 とも組み合わせられる
  *
@@ -48,7 +50,7 @@
 import {
     Position, START_FEN, WHITE, chess960Fen, CHESS960_COUNT, findMove, toSan, moveToUci, moveFrom, moveTo, movePromo, moveFlag,
     FLAG_CASTLE, FLAG_EP, HANDICAPS, handicapFen, typeOf, colorOf, onBoard, LETTER, sqName, isSquareName, KNIGHT, BISHOP, KING,
-    isDrop, dropType, DROP_TYPES, SMALL_BOARDS
+    isDrop, dropType, DROP_TYPES, SMALL_BOARDS, HORDE_FEN
 } from './rules.js';
 import { normalizeClock, createClockSides, limitOf, spend } from './clock.js';
 
@@ -93,6 +95,9 @@ export const CHECKS_TO_WIN = 3;
 
 // 一緒に選べない組み合わせなら、その理由（選べるなら ''）
 export function ruleConflict({ goal = 'standard', fog = false, drops = false, handicap = null, variant = 'standard' } = {}) {
+    if (variant === 'horde' && (goal !== 'standard' || fog || drops || (handicap && handicap !== 'none'))) {
+        return 'ポーンの大軍は、数の釣り合いを決めた「ふつうの勝ち方・霧なし・持ち駒なし・平手」だけで遊べます';
+    }
     if (goal === 'hill' && Object.hasOwn(SMALL_BOARDS, variant)) return '小さい盤には中央の4マスがないので、「王を中央へ」は一緒に選べません';
     if (goal === 'anti') {
         if (fog) return '王を取る霧と、王がふつうの駒になる「負けが勝ち」は一緒に選べません';
@@ -119,7 +124,8 @@ export const VARIANTS = {
     standard: { label: 'ふつう', name: 'ふつう', desc: 'ふつうのチェス' },
     chess960: { label: 'チェス960', name: 'チェス960', desc: '1段目の駒の並びが、960通りからくじで決まる' },
     gardner: { label: '5×5', name: '5×5', desc: '5×5の小さい盤。ポーンの2マス進みとキャスリングはない' },
-    losalamos: { label: '6×6', name: '6×6', desc: '6×6の小さい盤。ビショップがなく、ポーンの2マス進みとキャスリングもない' }
+    losalamos: { label: '6×6', name: '6×6', desc: '6×6の小さい盤。ビショップがなく、ポーンの2マス進みとキャスリングもない' },
+    horde: { label: '大軍', name: 'ポーンの大軍', desc: '白はキングとポーン32個の大軍、黒はふつうの軍。持つ側は「手番」で選ぶ' }
 };
 
 // 遊び方を確かめてそろえる（ふつうは何も入れない）。チェス960 は並びの番号 startPos が要る
@@ -183,7 +189,7 @@ export default class Game {
         this.clock = this.clockConfig ? createClockSides(this.clockConfig) : null;
         this.turnStartedAt = null;  // 手番が始まった時刻（コントローラーとサーバーが入れる。記録には入れない）
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
-        const initial = this.variant === 'chess960' ? chess960Fen(play.startPos) : SMALL_BOARDS[this.variant]?.fen ?? START_FEN;
+        const initial = this.variant === 'chess960' ? chess960Fen(play.startPos) : SMALL_BOARDS[this.variant]?.fen ?? (this.variant === 'horde' ? HORDE_FEN : START_FEN);
         this.startFen = options.fen ?? (this.handicap ? handicapFen(initial, this.handicap, this.handicapSeat) : initial);
         this.pos = new Position(this.startFen, { goal: this.goal === 'standard' ? null : this.goal, fog: this.fog, drops: this.drops });
         this.legal = this.pos.legalMoves();
