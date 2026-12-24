@@ -1,0 +1,35 @@
+{
+    "name": "busy-diner",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "test": "vitest run",
+        "test:watch": "vitest"
+    },
+    "portal": {
+        "original": "Diner Order Rush",
+        "aliases": [
+            "料理屋",
+            "定食屋",
+            "注文を覚える",
+            "記憶"
+        ],
+        "genres": [
+            "リアルタイム"
+        ],
+        "players": [
+            1
+        ],
+        "minutes": 3,
+        "weight": 1
+    },
+    "standards": {
+        "skip": {
+            "online": "1人で遊ぶゲームで、オンライン対戦は作らない",
+            "game-definition": "オンライン対戦を持たない",
+            "undo": "時間とともに進む遊びで、戻すと勝負にならない",
+            "hint": "出す品は客の注文そのもので、おすすめを出すと覚える遊びにならない",
+            "cpu": "1人で遊ぶゲームで、対戦相手の CPU はいない"
+        }
+    }
+}
