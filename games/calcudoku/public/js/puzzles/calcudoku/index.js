@@ -4,7 +4,7 @@
  * 問題・状態・入力の形は logic.js の先頭。解は1つ。やさしい＝4×4（足し算と引き算・1マスの枠が多い）・ふつう＝5×5（四則）・むずかしい＝6×6（四則・大きな枠）
  */
 
-import { generate, countSolutions, prepare, domains, nextDeduction, SPECS, OPS } from './logic.js';
+import { generate, countSolutions, prepare, domains, nextDeduction, SPECS, OPS, HIDDEN_OP, variantSeed, variantOfSeed } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
 import { randomInt } from '../../random.js';
@@ -26,7 +26,7 @@ const validPuzzle = (puzzle) => {
     const n = size * size;
     const seen = new Set();
     for (const cage of puzzle.cages) {
-        if (!cage || !OPS.includes(cage.op) || !Number.isInteger(cage.target) || !Array.isArray(cage.cells)) return false;
+        if (!cage || !(OPS.includes(cage.op) || (cage.op === HIDDEN_OP && puzzle.variant === 'noop')) || !Number.isInteger(cage.target) || !Array.isArray(cage.cells)) return false;
         if (!cage.cells.length || cage.cells.length > 6 || (cage.op === '=') !== (cage.cells.length === 1)) return false;
         if ((cage.op === '−' || cage.op === '÷') && cage.cells.length !== 2) return false;
         for (const cell of cage.cells) {
@@ -51,13 +51,20 @@ const calcudoku = {
     rules: [
         'マスに 1 から盤の大きさまでの数字を入れます（4×4 なら 1〜4、6×6 なら 1〜6）。どの行（よこ）にも、どの列（たて）にも、同じ数字は1つずつしか入りません。',
         '盤は、太い線で「枠」に分かれています。枠の左上の角に、目標の数と計算が書いてあります。枠の中の数字を、その計算で目標の数にします。「7+」は足して 7、「12×」は掛けて 12、「2−」は大きいほうから小さいほうを引いて 2、「3÷」は大きいほうを小さいほうで割って 3 です（引き算と割り算は2マスの枠だけ）。数字だけの枠は1マスで、その数字がそのまま入ります。',
-        '同じ行・列に並んでいなければ、同じ枠の中で同じ数字を使ってもかまいません。答えが1つだけになるように作ってあります。当てずっぽうはいりません。'
+        '同じ行・列に並んでいなければ、同じ枠の中で同じ数字を使ってもかまいません。答えが1つだけになるように作ってあります。当てずっぽうはいりません。',
+        'タイトル画面の「盤」で「記号なし」を選ぶと、枠には目標の数だけが書かれます。足し算・掛け算・引き算・割り算のどれを使うかは、自分で考えます（引き算と割り算は2マスの枠だけ）。'
     ],
     controls: 'マスを押して選び、下の数字のボタンで入れます。「メモ」にすると、候補の数字を小さく書いておけます。「消す」で選んだマスを消します。マスを選ぶと、その枠の計算が盤の下に出ます。',
     controlsShort: 'マスを選び、下の数字で入れる',
     difficulties: { easy: `${sizeLabel('easy')}（足し算と引き算）`, normal: `${sizeLabel('normal')}（四則）`, hard: `${sizeLabel('hard')}（四則・大きな枠）` },
     // CPU が1手（ヒント1つ分：数字1つ）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 4.5,
+    variants: {
+        label: '盤',
+        options: [{ id: 'standard', label: 'ふつう' }, { id: 'noop', label: '記号なし' }],
+        seed: variantSeed,
+        of: variantOfSeed
+    },
     // 遊び方の図（examples.js）
     examples,
 

@@ -10,11 +10,21 @@
  * 状態 state: { values: [N*N の数字（0 は空き）], notes: [N*N のメモ（ビット 1<<d が d の候補）] }
  * 入力 input: { type: 'set', cell, value（0 で消す） } か { type: 'note', cell, value }
  * 解は必ず1つ（countSolutions で確かめる）
+ *
+ * 盤の種類（ふつうの問題には項目を付けない）
+ *   variant: 'noop'（記号なし）：2マス以上の枠は op が '?' で、目標の数だけを出す。+ × −（2マス）÷（2マス）のどれかが目標になればよい
+ * どの種類を作るかはシードで決まる（variantSeed）。2^40 より小さいシードは、ふつうの問題
  */
 
 import { createRandom, randomInt, shuffle } from '../../random.js';
 
 export const OPS = ['=', '+', '−', '×', '÷'];
+export const HIDDEN_OP = '?';
+export const VARIANTS = ['standard', 'noop'];
+// シードの置き場：ふだんの乱数のシード（2^32 未満）とは重ならない所。乱数に使うのは下の32ビットだけ
+const NOOP_BASE = 2 ** 40;
+export const variantSeed = (variant, seed) => (variant === 'noop' ? NOOP_BASE : 0) + (seed >>> 0);
+export const variantOfSeed = (seed) => (seed >= NOOP_BASE ? 'noop' : 'standard');
 
 // 難しさごとの作り方
 //   size       盤の大きさ
@@ -46,10 +56,15 @@ export function evaluate(op, values) {
     return null;
 }
 
-// 枠の目標の見出し（盤に書く文字。1マスの枠は数字だけ）
-export const cageLabel = (cage) => (cage.op === '=' ? String(cage.target) : `${cage.target}${cage.op}`);
+// 数字の並びが、枠の目標になるか（記号なしの枠は、どれかの計算で目標になればよい）
+export const meets = (cage, values) => (cage.op === HIDDEN_OP
+    ? ['+', '×', '−', '÷'].some(op => evaluate(op, values) === cage.target)
+    : evaluate(cage.op, values) === cage.target);
 
-export const OP_NAMES = { '=': 'そのまま', '+': '足し算', '−': '引き算', '×': '掛け算', '÷': '割り算' };
+// 枠の目標の見出し（盤に書く文字。1マスの枠と記号なしの枠は数字だけ）
+export const cageLabel = (cage) => (cage.op === '=' || cage.op === HIDDEN_OP ? String(cage.target) : `${cage.target}${cage.op}`);
+
+export const OP_NAMES = { '=': 'そのまま', '+': '足し算', '−': '引き算', '×': '掛け算', '÷': '割り算', '?': '記号なし' };
 
 // ---- 盤の形 -------------------------------------------------------------------------------
 
@@ -68,7 +83,7 @@ function cageTuples(size, cage) {
     const current = new Array(cells.length);
     const walk = (i) => {
         if (i === cells.length) {
-            if (evaluate(cage.op, current) === cage.target) result.push(current.slice());
+            if (meets(cage, current)) result.push(current.slice());
             return;
         }
         for (let v = 1; v <= size; v++) {
@@ -306,12 +321,18 @@ export function generate(seed, difficulty = 'normal') {
     const spec = SPECS[difficulty] ?? SPECS.normal;
     const { size } = spec;
     const random = createRandom((seed >>> 0) ^ (size * 0x9E3779B1));
+    const noop = variantOfSeed(seed) === 'noop';
+    const extra = noop ? { variant: 'noop' } : {};
+    const cageOf = (cells) => {
+        const cage = makeCage(cells, solution, spec, random);
+        return noop && cage.op !== '=' ? { ...cage, op: HIDDEN_OP } : cage;
+    };
     let solution = randomLatinSquare(size, random);
     let best = null;
     for (let attempt = 0; attempt < spec.attempts; attempt++) {
         if (attempt > 0 && attempt % 8 === 0) solution = randomLatinSquare(size, random);
-        const cages = sortCages(partition(size, spec, random).map(cells => makeCage(cells, solution, spec, random)));
-        const puzzle = { size, cages };
+        const cages = sortCages(partition(size, spec, random).map(cageOf));
+        const puzzle = { size, ...extra, cages };
         const found = countSolutions(puzzle, 2);
         if (found.count === 1) return puzzle;
         // 解が2つ以上でも、いちばん解の少なそうな（枠の数が多い）ものを、補う元として覚えておく
@@ -329,8 +350,8 @@ export function generate(seed, difficulty = 'normal') {
         const rest = cage.cells.filter(c => c !== diff);
         const cages = puzzle.cages.filter(c => c !== cage);
         cages.push({ cells: [diff], op: '=', target: solution[diff] });
-        for (const part of components(size, rest)) cages.push(makeCage(part, solution, spec, random));
-        puzzle = { size, cages: sortCages(cages) };
+        for (const part of components(size, rest)) cages.push(cageOf(part));
+        puzzle = { size, ...extra, cages: sortCages(cages) };
     }
     return puzzle;
 }

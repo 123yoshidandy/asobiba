@@ -9,6 +9,9 @@
     "sw": "node ../../packages/puzzle-kit/tools/precache.mjs ."
   },
   "portal": {
+    "variants": [
+      "記号なし"
+    ],
     "original": "Calcudoku",
     "aliases": [
       "計算ナンプレ",
