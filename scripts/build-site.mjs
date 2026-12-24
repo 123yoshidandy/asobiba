@@ -278,6 +278,10 @@ ${modulePreloads(['page.js', 'stats.js', 'settings.js', 'rooms.js'])}
         .shelf h2 { margin: 0 0 6px; font-size: 0.9rem; color: var(--muted); }
         .shelf-list { list-style: none; margin: 0; padding: 2px 2px 10px; display: flex; gap: 12px; overflow-x: auto; }
         .shelf-list li { flex: 0 0 140px; position: relative; }
+        .shelf-list.expanded { flex-wrap: wrap; overflow-x: visible; }
+        .shelf .more { font: inherit; font-size: 0.85rem; min-height: 44px; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--accent); cursor: pointer; }
+        .shelf .more[hidden] { display: none; }
+        .shelf .more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         .name { font-size: 0.85rem; text-align: center; line-height: 1.35; overflow-wrap: anywhere; }
         #games li.picked a { outline: 3px solid var(--accent); outline-offset: 3px; }
         #pick-panel { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
@@ -288,9 +292,10 @@ ${modulePreloads(['page.js', 'stats.js', 'settings.js', 'rooms.js'])}
         #pick-list img { flex: none; width: min(88px, 100%); height: auto; aspect-ratio: 1; border-radius: 16px; }
         #pick-list span { min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
         #filters #pick-one { justify-self: center; font: inherit; font-size: 1rem; padding: 8px 20px; min-height: 44px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; cursor: pointer; }
-        #pick-note { margin: 0; font-size: 0.85rem; color: var(--muted); }
+        #pick-note { margin: 0; text-align: center; font-size: 0.9rem; color: var(--muted); }
         #pick-note[hidden] { display: none; }
-        #pick-note a { color: var(--accent); font-weight: 600; }
+        #pick-note a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--accent); font-weight: 600; vertical-align: middle; overflow-wrap: anywhere; }
+        #pick-note img { flex: none; border-radius: 12px; }
         .mine { font-size: 0.7rem; font-weight: 600; color: var(--accent); white-space: nowrap; }
         .mine[hidden] { display: none; }
         /* 検索で当たった、変わった遊び方の名前（page.js が入れる） */
@@ -477,7 +482,7 @@ ${modulePreloads(['page.js', 'stats.js', 'settings.js', 'rooms.js'])}
         </section>
         <fieldset class="settings-section">
             <legend>一覧の上に出す欄</legend>
-            <label class="settings-row"><input type="checkbox" data-shelf="resume">続きから遊べるゲーム</label>
+            <label class="settings-row"><input type="checkbox" data-shelf="resume">途中のゲーム</label>
             <label class="settings-row"><input type="checkbox" data-shelf="recent">最近遊んだゲーム</label>
             <label class="settings-row"><input type="checkbox" data-shelf="frequent">よく遊んでいるゲーム</label>
             <label class="settings-row"><input type="checkbox" data-shelf="similar">最近のゲームに似たゲーム</label>
@@ -521,16 +526,16 @@ ${modulePreloads(['page.js', 'stats.js', 'settings.js', 'rooms.js'])}
                 <button type="button" id="fav-filter" aria-pressed="false" title="お気に入りにしたゲームだけを出す">★ お気に入り</button>
                 <button type="button" id="played-filter" data-state="" aria-pressed="false" title="押すたびに、プレイ済だけ → 未プレイだけ → 絞り込みなし、と変わる">プレイ済</button>
                 <button type="button" id="easy-filter" class="with-icon" aria-pressed="false" title="「とても短い」と「かんたん」をまとめて選ぶショートカット"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M11 22V12h2v10z"/><path d="M12 13C12 8 8.500 5.500 3 5.500 3 10.500 6 13.500 12 13z"/><path d="M12 11C12 6.500 15 3 21 3 21 8 18 11.500 12 11z"/></svg>初心者向け</button>
-                <button type="button" id="random-pick" title="いま表示されているゲーム（絞り込んでいれば、その中）から、ランダムに9本ほど候補を出す。出ているときにもう一度押すと閉じる" aria-expanded="false" aria-controls="pick-panel" disabled>ランダム</button>
+                <button type="button" id="random-pick" title="いま表示されているゲーム（絞り込んでいれば、その中）から、おまかせで選ぶ。出ているときにもう一度押すと閉じる" aria-expanded="false" aria-controls="pick-panel" disabled>おまかせ</button>
                 <button type="button" id="filter-clear" class="reset" hidden>解除</button>
             </div>
             <p id="count" aria-live="polite"></p>
         </div>
-        <section id="pick-panel" aria-label="ランダムの候補" hidden>
+        <section id="pick-panel" aria-label="おまかせの候補" hidden>
+            <p id="pick-note" aria-live="polite" hidden>おまかせ：<a id="pick-link"></a></p>
+            <button type="button" id="pick-one">おまかせで1本</button>
             <ul id="pick-list"></ul>
-            <button type="button" id="pick-one">この中から1つ選ぶ</button>
         </section>
-        <p id="pick-note" aria-live="polite" hidden>ランダム：<a id="pick-link"></a></p>
         <div id="filter-groups" hidden>
 ${filters}
         </div>
@@ -542,8 +547,9 @@ ${filters}
     <main>
         <div id="shelves">
         <section id="resume" class="shelf" aria-labelledby="resume-title" hidden>
-            <h2 id="resume-title">続きから遊べるゲーム</h2>
+            <h2 id="resume-title">途中のゲーム</h2>
             <ul id="resume-list" class="shelf-list"></ul>
+            <button type="button" id="resume-more" class="more" aria-controls="resume-list" aria-expanded="false" hidden></button>
         </section>
         <section id="recent" class="shelf" aria-labelledby="recent-title" hidden>
             <h2 id="recent-title">最近遊んだゲーム</h2>

@@ -15,7 +15,7 @@ export const SETTINGS_VERSION = 1;
 
 // 一覧の上の横並びの欄（build-site.mjs の section の id と同じ）
 export const SHELVES = [
-    { id: 'resume', label: '続きから遊べるゲーム' },
+    { id: 'resume', label: '途中のゲーム' },
     { id: 'recent', label: '最近遊んだゲーム' },
     { id: 'frequent', label: 'よく遊んでいるゲーム' },
     { id: 'similar', label: '最近のゲームに似たゲーム' }
