@@ -217,12 +217,17 @@ export default class UI {
         this.guardUntil = 0;
         this.endFollow();
         this.hint = null;
+        // 先に消す。残っていると、下の setPick が前の対局を描き直し、知らせの番号や知らせが戻る
+        this.view = null;
+        clearTimeout(this.newsTimer);
+        $('news').classList.remove('show');
+        clearTimeout(this.rollTimer);
+        $('roll').classList.remove('show');
         this.closeSheet();
         this.setPick(null);
         this.controller = controller;
         $('screen-title').hidden = true;
         $('screen-game').hidden = false;
-        this.view = null;
         this.cancelResult?.();
         this.update();
     }
