@@ -252,7 +252,14 @@ body.in-room .solo-only {
     font-size: 15px;
 }
 
+/* 遊び方は3つずつ2段 */
+.title-variant {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+}
+
 .title-variant .mode-button {
+    height: 34px;
     padding: 0;
     font-size: 14px;
 }
@@ -675,6 +682,73 @@ body.in-room .solo-only {
 #keyboard.double .key[data-b1="correct"] { --k1: var(--correct); }
 #keyboard.double .key[data-b1="present"] { --k1: var(--present); }
 #keyboard.double .key[data-b1="absent"] { --k1: var(--absent); }
+
+/* 4つ同時：盤を2列2段に並べる。全部の行が画面に入るように、マスは横長にする */
+#board.quad {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row;
+    gap: 8px 10px;
+    padding: 0;
+}
+
+.quad-board {
+    min-height: 0;
+    display: grid;
+    grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+    gap: 2px;
+}
+
+#board.quad .row {
+    min-height: 0;
+    grid-template-columns: repeat(var(--len, 5), minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+    gap: 2px;
+}
+
+#board.quad .row::before {
+    content: none;
+}
+
+#board.quad .tile {
+    width: auto;
+    height: auto;
+    min-width: 0;
+    min-height: 0;
+    border-width: 1px;
+    border-radius: 3px;
+    line-height: 1;
+    font-size: min(calc(34cqw / var(--len, 5)), 4cqh, 26px);
+}
+
+/* キーは盤の場所を空けるために少し低くする。4つに分けた色は、盤と同じ並び（左上・右上・左下・右下） */
+#keyboard.quad {
+    --key-h: clamp(30px, 5.6dvh, 46px);
+}
+
+#keyboard.quad .key:is([data-b0], [data-b1], [data-b2], [data-b3]) {
+    --k0: var(--key);
+    --k1: var(--key);
+    --k2: var(--key);
+    --k3: var(--key);
+    background: conic-gradient(var(--k1) 25%, var(--k3) 0 50%, var(--k2) 0 75%, var(--k0) 0);
+}
+
+#keyboard.quad .key[data-b0="correct"] { --k0: var(--correct); }
+#keyboard.quad .key[data-b0="present"] { --k0: var(--present); }
+#keyboard.quad .key[data-b0="absent"] { --k0: var(--absent); }
+#keyboard.quad .key[data-b1="correct"] { --k1: var(--correct); }
+#keyboard.quad .key[data-b1="present"] { --k1: var(--present); }
+#keyboard.quad .key[data-b1="absent"] { --k1: var(--absent); }
+#keyboard.quad .key[data-b2="correct"] { --k2: var(--correct); }
+#keyboard.quad .key[data-b2="present"] { --k2: var(--present); }
+#keyboard.quad .key[data-b2="absent"] { --k2: var(--absent); }
+#keyboard.quad .key[data-b3="correct"] { --k3: var(--correct); }
+#keyboard.quad .key[data-b3="present"] { --k3: var(--present); }
+#keyboard.quad .key[data-b3="absent"] { --k3: var(--absent); }
 
 /* 濁点・半濁点・小さい字の判定は、キーの角の点で見せる */
 .key[data-variant]::after {
