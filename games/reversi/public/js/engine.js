@@ -10,6 +10,8 @@
  * - ミゼール（opt.misere）：石の少ない方が勝ち。終局の点（石の差の向き）と、読みの先の見立てを反転する
  */
 
+import { HEX_SIZE, HEX_CORNERS, inHex } from './rules.js';
+
 export const WIN = 100000;
 const DEFAULT_SIZE = 8;
 
@@ -18,9 +20,24 @@ const WEIGHT_BY_DEPTH = { '0,0': 100, '0,1': -25, '0,2': 10, '0,3': 5, '1,1': -4
 
 // 盤の大きさごとの形（添字の変換・重み・試す順・角まわり）。一度作ったら使い回す
 const GEOS = new Map();
-function geoOf(n) {
-    let geo = GEOS.get(n);
+
+// 六角の盤（9×9 のうち61マス）の重み：角と辺を少しだけ良く見る。
+// 6方向だけなので置ける所がなくなりやすく、角より「置ける数の差」が勝敗を決める（角を重くすると、でたらめに打つ相手に負けることがあった）
+const HEX_CORNER = 12;
+const HEX_EDGE = 3;
+const HEX_MOBILITY = 12;
+function hexWeight(r, c) {
+    if (HEX_CORNERS.includes(r * HEX_SIZE + c)) return HEX_CORNER;
+    const ring = Math.max(Math.abs(r - 4), Math.abs(c - 4), Math.abs(r - c));
+    return ring === 4 ? HEX_EDGE : 0;
+}
+
+// gravity：石は下が空いていないマスにだけ置ける（below は下のマスまでの添字の差。重力がなければ 0）
+function geoOf(n, gravity = false) {
+    const key = gravity ? -n : n;
+    let geo = GEOS.get(key);
     if (geo) return geo;
+    const hex = n === HEX_SIZE;
     const stride = n + 2;
     const cells = n * n;
     const toIdx = (sq) => (Math.floor(sq / n) + 1) * stride + (sq % n) + 1;
@@ -28,6 +45,7 @@ function geoOf(n) {
     const table = Array.from({ length: cells }, (_, sq) => {
         const r = Math.floor(sq / n);
         const c = sq % n;
+        if (hex) return hexWeight(r, c);
         const dr = Math.min(3, r, n - 1 - r);
         const dc = Math.min(3, c, n - 1 - c);
         return WEIGHT_BY_DEPTH[`${Math.min(dr, dc)},${Math.max(dr, dc)}`];
@@ -36,7 +54,15 @@ function geoOf(n) {
     table.forEach((w, sq) => { weight[toIdx(sq)] = w; });
     // 角と、その隣（C・X）の組。角が埋まったら、隣の減点はなくす
     const last = n - 1;
-    const corners = [
+    const corners = hex ? HEX_CORNERS.map(sq => {
+        const r = Math.floor(sq / n);
+        const c = sq % n;
+        const near = [[-1, -1], [-1, 0], [0, -1], [0, 1], [1, 0], [1, 1]]
+            .map(([dr, dc]) => [r + dr, c + dc])
+            .filter(([y, x]) => y >= 0 && y < n && x >= 0 && x < n && inHex(y, x))
+            .map(([y, x]) => y * n + x);
+        return [sq, ...near].map(toIdx);
+    }) : [
         [0, 1, n, n + 1],
         [last, last - 1, last + n, last + n - 1],
         [last * n, last * n + 1, (last - 1) * n, (last - 1) * n + 1],
@@ -44,8 +70,9 @@ function geoOf(n) {
     ].map(g => g.map(toIdx));
     // 試す順：重みの大きいマスから（枝刈りが効く）
     const order = table.map((w, sq) => [w, sq]).sort((a, b) => b[0] - a[0]).map(([, sq]) => toIdx(sq));
-    geo = { n, cells, stride, dirs: [-stride - 1, -stride, -stride + 1, -1, 1, stride - 1, stride, stride + 1], toIdx, toSq, weight, corners, order };
-    GEOS.set(n, geo);
+    const dirs = hex ? [-stride - 1, -stride, -1, 1, stride, stride + 1] : [-stride - 1, -stride, -stride + 1, -1, 1, stride - 1, stride, stride + 1];
+    geo = { n, cells, stride, dirs, toIdx, toSq, weight, corners, order, below: gravity ? stride : 0 };
+    GEOS.set(key, geo);
     return geo;
 }
 
@@ -58,9 +85,9 @@ export function toBoard(board, n = sizeOf(board)) {
     return b;
 }
 
-function canMove(b, idx, me, opp, dirs) {
-    if (b[idx] !== 0) return false;
-    for (let d = 0; d < 8; d++) {
+function canMove(b, idx, me, opp, dirs, below = 0) {
+    if (b[idx] !== 0 || (below && b[idx + below] === 0)) return false;
+    for (let d = 0; d < dirs.length; d++) {
         const dir = dirs[d];
         let i = idx + dir;
         if (b[i] !== opp) continue;
@@ -74,7 +101,7 @@ function canMove(b, idx, me, opp, dirs) {
 // 置く。返した石を stack[top..] に積み、返した数を返す（0 なら置けない。盤は変えない）
 function doMove(b, idx, me, opp, stack, top, dirs) {
     let n = 0;
-    for (let d = 0; d < 8; d++) {
+    for (let d = 0; d < dirs.length; d++) {
         const dir = dirs[d];
         let i = idx + dir;
         let k = 0;
@@ -95,7 +122,7 @@ function undoMove(b, idx, opp, stack, top, n) {
 
 function mobility(b, me, opp, geo) {
     let n = 0;
-    for (let k = 0; k < geo.cells; k++) if (canMove(b, geo.order[k], me, opp, geo.dirs)) n++;
+    for (let k = 0; k < geo.cells; k++) if (canMove(b, geo.order[k], me, opp, geo.dirs, geo.below)) n++;
     return n;
 }
 
@@ -111,8 +138,8 @@ function discDiff(b, me, geo) {
 // 手番 me から見た局面の点
 // ミゼールは、マスの重みを逆にし（角は取られると返らない石になり、少ない方が勝ちでは重荷になる）、石の差も少ない方を良しとする。
 // 置ける数の差だけは同じ向きに数える（選べる手が多いほど、石を増やす手を避けられる）
-export function evaluate(b, me, opp, n = DEFAULT_SIZE, misere = false) {
-    const geo = geoOf(n);
+export function evaluate(b, me, opp, n = DEFAULT_SIZE, misere = false, gravity = false) {
+    const geo = geoOf(n, gravity);
     const { order, weight, corners } = geo;
     let score = 0;
     let discs = 0;
@@ -123,7 +150,7 @@ export function evaluate(b, me, opp, n = DEFAULT_SIZE, misere = false) {
         else if ((s & 3) === opp && s !== 3) { score -= weight[idx]; discs--; }
     }
     // 角が埋まっていれば、その隣の重みは消す（足しすぎた分を戻す）
-    for (let g = 0; g < 4; g++) {
+    for (let g = 0; g < corners.length; g++) {
         const [corner, ...near] = corners[g];
         if (!b[corner]) continue;
         for (const idx of near) {
@@ -133,6 +160,7 @@ export function evaluate(b, me, opp, n = DEFAULT_SIZE, misere = false) {
     }
     const mobilityDiff = mobility(b, me, opp, geo) - mobility(b, opp, me, geo);
     if (misere) return -score / 2 - 4 * discs + 6 * mobilityDiff;
+    if (n === HEX_SIZE) return score + discs + HEX_MOBILITY * mobilityDiff;
     return score + 8 * mobilityDiff;
 }
 
@@ -166,12 +194,12 @@ class Searcher {
     midgame(b, me, opp, depth, alpha, beta, passed, top) {
         this.tick();
         const { geo } = this;
-        if (depth === 0) return evaluate(b, me, opp, geo.n, this.misere);
+        if (depth === 0) return evaluate(b, me, opp, geo.n, this.misere, geo.below > 0);
         let best = -Infinity;
         let moved = false;
         for (let k = 0; k < geo.cells; k++) {
             const idx = geo.order[k];
-            if (b[idx] !== 0) continue;
+            if (b[idx] !== 0 || (geo.below && b[idx + geo.below] === 0)) continue;
             const n = doMove(b, idx, me, opp, this.stack, top, geo.dirs);
             if (!n) continue;
             moved = true;
@@ -196,7 +224,7 @@ class Searcher {
         const list = [];
         for (let k = 0; k < geo.cells; k++) {
             const idx = geo.order[k];
-            if (b[idx] === 0 && canMove(b, idx, me, opp, geo.dirs)) list.push(idx);
+            if (b[idx] === 0 && canMove(b, idx, me, opp, geo.dirs, geo.below)) list.push(idx);
         }
         if (!list.length) {
             if (passed) return this.margin(b, me);
@@ -234,11 +262,11 @@ class Searcher {
 export function analyze(board, color, opt) {
     const me = color;
     const opp = 3 - color;
-    const geo = geoOf(sizeOf(board));
+    const geo = geoOf(sizeOf(board), Boolean(opt.gravity));
     const misere = Boolean(opt.misere);
     const b = toBoard(board, geo.n);
     const roots = [];
-    for (let k = 0; k < geo.cells; k++) if (canMove(b, geo.order[k], me, opp, geo.dirs)) roots.push(geo.order[k]);
+    for (let k = 0; k < geo.cells; k++) if (canMove(b, geo.order[k], me, opp, geo.dirs, geo.below)) roots.push(geo.order[k]);
     if (!roots.length) return { scored: [], depth: 0, exact: false, nodes: 0 };
     const empties = board.filter(s => s === 0).length;
     let nodes = 0;
@@ -296,8 +324,8 @@ export function analyze(board, color, opt) {
 }
 
 // 確かめ用：枝刈りなしで最後まで読んだ石の差（テストで読み切りの正しさを比べる。ミゼールは少ない方が勝ちの向き）
-export function bruteForce(board, color, { misere = false } = {}) {
-    const geo = geoOf(sizeOf(board));
+export function bruteForce(board, color, { misere = false, gravity = false } = {}) {
+    const geo = geoOf(sizeOf(board), gravity);
     const b = toBoard(board, geo.n);
     const stack = new Int16Array(geo.cells * geo.cells);
     const margin = (me) => (misere ? -discDiff(b, me, geo) : discDiff(b, me, geo));
@@ -305,7 +333,7 @@ export function bruteForce(board, color, { misere = false } = {}) {
         let best = -Infinity;
         for (let k = 0; k < geo.cells; k++) {
             const idx = geo.order[k];
-            if (b[idx] !== 0) continue;
+            if (b[idx] !== 0 || (geo.below && b[idx + geo.below] === 0)) continue;
             const n = doMove(b, idx, me, opp, stack, top, geo.dirs);
             if (!n) continue;
             const v = -walk(opp, me, false, top + n);

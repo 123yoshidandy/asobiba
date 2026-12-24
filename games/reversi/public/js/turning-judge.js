@@ -23,7 +23,7 @@ export function turningSteps(view) {
     return Array.from({ length: moves.length + 1 }, (_, i) => {
         const shown = reviewView(view, i);
         const seat = moves[i]?.seat ?? null;
-        return { board: shown.board, lastMove: shown.lastMove, ply: i, seat, color: seat === null ? null : colorOf(seat, view.blackSeat ?? 0), misere: view.misere, size: view.size ?? 8, players: view.players };
+        return { board: shown.board, lastMove: shown.lastMove, ply: i, seat, color: seat === null ? null : colorOf(seat, view.blackSeat ?? 0), misere: view.misere, ...(view.gravity ? { gravity: true } : {}), size: view.size ?? 8, players: view.players };
     });
 }
 
@@ -33,7 +33,7 @@ const bestOf = (scored) => scored.reduce((a, b) => (b.score > a.score ? b : a));
 function playedExact(position, next, opt) {
     const { color } = position;
     for (const [side, sign] of [[3 - color, -1], [color, 1]]) {
-        if (legalMoves(next.board, side).length) return sign * bestOf(analyze(next.board, side, opt).scored).score;
+        if (legalMoves(next.board, side, opt.gravity).length) return sign * bestOf(analyze(next.board, side, opt).scored).score;
     }
     const counts = countStones(next.board);
     let diff = color === 1 ? counts.black - counts.white : counts.white - counts.black;
@@ -42,7 +42,7 @@ function playedExact(position, next, opt) {
 }
 
 export function judge(position, next) {
-    const opt = { ...OPT, misere: Boolean(position.misere) };
+    const opt = { ...OPT, misere: Boolean(position.misere), gravity: Boolean(position.gravity) };
     const { scored, exact } = analyze(position.board, position.color, opt);
     const played = next.lastMove.sq;
     const found = scored.find(s => s.sq === played);

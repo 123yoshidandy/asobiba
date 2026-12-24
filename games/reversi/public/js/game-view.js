@@ -13,6 +13,7 @@ import { anywhereSquares, cornersOf, colorValue, shieldsOf } from './special.js'
 export function blockedReason(view, sq, { hidden = false } = {}) {
     if (view.board[sq] === HOLE) return 'そこは穴です';
     if (view.board[sq] && !hidden) return 'そこには石があります';
+    if (view.gravity) return '石が落ちた所ではさめる列にだけ置けます';
     return view.three ? 'はさめるマス（なければ石のとなり）に置けます' : '相手の石をはさめるマスに置けます';
 }
 
@@ -44,6 +45,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         } : {}),
         size: game.size ?? 8,
         misere: Boolean(game.misere),
+        ...(game.options.gravity ? { gravity: true } : {}),
+        ...(game.options.hex ? { hex: true } : {}),
         // 3人で打つ：赤は値 4（返されない石の印と重なるので、そのまま送る）。colors は席ごとの色
         ...(game.three ? { three: true, colors: game.players.map(p => threeColor(p.id, game.blackSeat)) } : {}),
         board: game.three ? [...game.board] : game.board.map(colorValue),

@@ -20,6 +20,11 @@
  * - 側（side）：0 がふたり、1 が相手。current・winner・lastMove.seat・出来事の seat は側、操作（applyCommand・commands）は席で数える
  *   （協力でなければ、側と席は同じ。options.blackSeat は側）
  *
+ * 盤の形（ふつうは記録に入れない）
+ * - 重力（options.gravity）：石は列の一番下の空きにだけ置ける。最初の4つは、下の段の真ん中に積む
+ * - 六角（options.hex）：一辺5の六角の盤（rules.js）。はさむ向きは6方向。盤の大きさは選べない
+ * - どちらも、配置ランダム・穴あき・四隅なし・3人・特別な手・番号の石とは組み合わせない（shapeConflict）
+ *
  * 四隅なし（options.noCorners）：四隅を穴にする
  * 3人で打つ（options.three。three.js）：席は3つで、黒の席から順に黒・白・赤。協力・ミゼール・特別な手・配置ランダムとは組み合わせない
  *
@@ -33,7 +38,7 @@
  * - 盤に空きを残して終わったとき、空きはどちらにも数えない（公式のルールに決まりがなく、数えても勝ち負けは変わらない）
  */
 
-import { BLACK, WHITE, SIZES, SIZE, colorOf, legalMoves, applyMove, countStones, initialBoard, randomInitialBoard, withHoles, sqName, HOLE } from './rules.js';
+import { BLACK, WHITE, SIZES, SIZE, colorOf, legalMoves, applyMove, countStones, initialBoard, randomInitialBoard, withHoles, sqName, HOLE, hexBoard, gravityBoard, HEX_SIZE } from './rules.js';
 import { withClock } from './clock-kit.js';
 import { createRandom } from './random.js';
 import { threeBoard, threeColor, threeMoves, threeApply, threeCount, THREE_PLAYERS } from './three.js';
@@ -53,6 +58,17 @@ export const RULES = {
     normal: { label: 'ふつう', desc: '石の多い方が勝ち' },
     misere: { label: '逆（少ない方が勝ち）', desc: '終わったとき、石の少ない方が勝ち' }
 };
+
+// 盤の形（重力・六角）と一緒に使えない決まり（使えなければ理由、使えれば null）
+export const SHAPES = { normal: 'ふつうの盤', gravity: '重力（下に落ちる）', hex: '六角の盤' };
+export function shapeConflict({ gravity, hex, size, holes, opening, cards, noCorners, three, numbers } = {}) {
+    if (!gravity && !hex) return null;
+    if (gravity && hex) return '重力と六角の盤は、一緒に使えません';
+    const name = hex ? '六角の盤' : '重力';
+    const used = [holes && '穴あき', noCorners && '四隅なし', opening === 'random' && '配置ランダム', three && '3人で打つ', cards && '特別な手', numbers && '番号の石'].filter(Boolean);
+    if (used.length) return `${name}では、${used.join('・')}は使えません`;
+    return hex && size !== undefined ? '六角の盤は、大きさを選べません' : null;
+}
 
 // 特別な手と一緒に使えない決まり（使えなければ理由、使えれば null）
 export function specialConflict({ coop, misere, numbers } = {}) {
@@ -79,7 +95,10 @@ export function numbersConflict({ misere } = {}) {
 
 // オプションを確かめる（変な値は断る）。既定の値（size 8・misere なし）は入れない
 export function normalizeOptions(options = {}) {
-    const { size, misere, holes, opening, seed, coop, cards, noCorners, three, numbers, ...rest } = options;
+    const { size, misere, holes, opening, seed, coop, cards, noCorners, three, numbers, gravity, hex, ...rest } = options;
+    if ((gravity !== undefined && typeof gravity !== 'boolean') || (hex !== undefined && typeof hex !== 'boolean')) throw new Error('盤の形の設定が正しくありません');
+    const shaped = shapeConflict({ gravity, hex, size, holes, opening, cards, noCorners, three, numbers });
+    if (shaped) throw new Error(shaped);
     if (numbers !== undefined && typeof numbers !== 'boolean') throw new Error('番号の石の設定が正しくありません');
     if (numbers && misere) throw new Error(numbersConflict({ misere }));
     if (noCorners !== undefined && typeof noCorners !== 'boolean') throw new Error('四隅の設定が正しくありません');
@@ -96,7 +115,7 @@ export function normalizeOptions(options = {}) {
     // シードは、穴・最初の配置・札・石の番号を決めるのにだけ使う（どれもなければ記録に入れない）
     const seeded = Boolean(holes) || opening === 'random' || Boolean(cards) || Boolean(numbers);
     if (seeded && seed !== undefined && !(Number.isInteger(seed) && seed >= 0 && seed < 2 ** 32)) throw new Error('シードが正しくありません');
-    return { ...rest, ...(size !== undefined && size !== SIZE ? { size } : {}), ...(misere ? { misere: true } : {}), ...(holes ? { holes: true } : {}), ...(opening === 'random' ? { opening } : {}), ...(seeded ? { seed: seed ?? 0 } : {}), ...(coop ? { coop: true } : {}), ...(cards ? { cards: true } : {}), ...(noCorners ? { noCorners: true } : {}), ...(three ? { three: true } : {}), ...(numbers ? { numbers: true } : {}) };
+    return { ...rest, ...(size !== undefined && size !== SIZE ? { size } : {}), ...(misere ? { misere: true } : {}), ...(holes ? { holes: true } : {}), ...(opening === 'random' ? { opening } : {}), ...(seeded ? { seed: seed ?? 0 } : {}), ...(coop ? { coop: true } : {}), ...(cards ? { cards: true } : {}), ...(noCorners ? { noCorners: true } : {}), ...(three ? { three: true } : {}), ...(numbers ? { numbers: true } : {}), ...(gravity ? { gravity: true } : {}), ...(hex ? { hex: true } : {}) };
 }
 
 class Game {
@@ -108,11 +127,12 @@ class Game {
         const seats = this.coop ? COOP_PLAYERS : this.three ? THREE_PLAYERS : PLAYERS;
         if (players.length !== seats) throw new Error(this.coop ? '協力は人2人と CPU で遊びます' : `${seats}人で遊びます`);
         this.teamMoves = 0;         // 協力で、ふたりが石を置いた数（次の人を決める）
-        this.size = this.options.size ?? SIZE;
+        this.size = this.options.hex ? HEX_SIZE : this.options.size ?? SIZE;
         this.misere = this.options.misere === true;
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
         const random = createRandom(this.options.seed ?? 0);
         this.board = this.three ? threeBoard(this.size)
+            : this.options.hex ? hexBoard() : this.options.gravity ? gravityBoard(this.size)
             : this.options.opening === 'random' ? randomInitialBoard(this.size, random) : initialBoard(this.size);
         // 四隅を先に穴にする（穴あきと合わせても、穴の数は変わらない）
         if (this.options.noCorners) cornersOf(this.size).forEach(sq => { this.board[sq] = HOLE; });
@@ -175,7 +195,7 @@ class Game {
 
     moves(seat = this.current) {
         if (this.three) return threeMoves(this.board, this.seatColor(seat));
-        const list = legalMoves(this.board, this.seatColor(seat));
+        const list = legalMoves(this.board, this.seatColor(seat), this.options.gravity);
         if (!this.noCorner) return list;
         const corners = cornersOf(this.size);
         return list.filter(sq => !corners.includes(sq));
