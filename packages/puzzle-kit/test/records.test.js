@@ -58,7 +58,7 @@ describe('追加の記録欄（records）', () => {
     it('画面の一言', () => {
         expect(metricNote(null, 0)).toBe('');
         expect(metricNote({ first: true, best: [3], improved: [false] }, 0)).toBe('初めての記録');
-        expect(metricNote({ first: false, best: [3], improved: [true] }, 0)).toBe('最少を更新');
-        expect(metricNote({ first: false, best: [3], improved: [false] }, 0)).toBe('最少 3');
+        expect(metricNote({ first: false, best: [3], improved: [true] }, 0)).toBe('自己ベストを更新');
+        expect(metricNote({ first: false, best: [3], improved: [false] }, 0)).toBe('自己ベスト 3');
     });
 });

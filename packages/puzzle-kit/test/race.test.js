@@ -5,7 +5,7 @@ vi.mock('../client/js/puzzles/registry.js', () => ({ PUZZLE_TYPE: { id: 'test' }
 vi.mock('../client/js/cpu-player.js', () => ({ cpuDurations: () => [], cumulative: () => [], normalizeLevel: (level) => level, LEVEL_OPTIONS: [] }));
 
 const { createRaceDefinition } = await import('../client/js/race-definition.js');
-const { standings, TIME_LIMIT_MS } = await import('../client/js/race.js');
+const { standings, stateFits, TIME_LIMIT_MS } = await import('../client/js/race.js');
 
 const MINUTE = 60 * 1000;
 const player = (name, isCPU, solvedAt) => ({ name, isCPU, left: false, solvedAt, penaltyMs: 0 });
@@ -25,5 +25,14 @@ describe('早解きレースの時間切れ', () => {
         expect(game.phase).toBe('end');
         expect(game.players[1].solvedAt).toEqual([8 * MINUTE, null, null, null, null]);
         expect(standings(game).map(row => [row.player.name, row.solved, row.total])).toEqual([['人', 4, null], ['CPU', 1, null]]);
+    });
+});
+
+describe('端末から届く盤面の検査', () => {
+    it('文字列で持つ盤面（手順）は長くても受け、長すぎる値と使えない文字は断る', () => {
+        expect(stateFits({ moves: '' }, { moves: 'udlr'.repeat(50) })).toBe(true);
+        expect(stateFits({ moves: '' }, { moves: 'u'.repeat(2001) })).toBe(false);
+        expect(stateFits({ moves: '' }, { moves: '<b>' })).toBe(false);
+        expect(stateFits({ note: null }, { note: 'u'.repeat(65) })).toBe(false);
     });
 });

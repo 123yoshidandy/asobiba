@@ -72,3 +72,50 @@ describe('hintProgress', () => {
         expect(S.hintProgress(before, before, before)).toBe('broken');
     });
 });
+
+describe('hintProgress：線を分けてなぞる', () => {
+    const paths = (...lines) => ({ paths: lines });
+    const before = paths([], []);
+    const target = paths([0, 1, 2, 3], []);
+
+    it('目標の先頭部分まで引いた状態は、途中（逆の端からでも）', () => {
+        expect(S.hintProgress(before, target, paths([0, 1], []))).toBe('open');
+        expect(S.hintProgress(before, target, paths([3, 2], []))).toBe('open');
+        expect(S.hintProgress(before, target, paths([0, 1, 2, 3], []))).toBe('done');
+        expect(S.hintProgress(before, target, paths([3, 2, 1, 0], []))).toBe('done');
+    });
+
+    it('ちがう向きに引いたら、食い違い', () => {
+        expect(S.hintProgress(before, target, paths([0, 5], []))).toBe('broken');
+        expect(S.hintProgress(before, target, paths([1, 2], []))).toBe('broken');
+    });
+
+    it('切られる線が少しずつ短くなる間は、途中', () => {
+        const a = paths([], [4, 5, 2]);
+        const b = paths([0, 1, 2, 3], [4, 5]);
+        expect(S.hintProgress(a, b, paths([0, 1], [4, 5, 2]))).toBe('open');
+        expect(S.hintProgress(a, b, paths([0, 1, 2], [4, 5]))).toBe('open');
+        expect(S.hintProgress(a, b, paths([0, 1, 2, 3], [4, 5]))).toBe('done');
+    });
+});
+
+describe('hintProgress：2回押しで入れる手', () => {
+    const marks = (...values) => ({ marks: values });
+
+    it('1回目の値は途中。入れ終われば done', () => {
+        const before = marks(0, 0);
+        const target = marks(2, 0); // 点（0 → 星 → 点）
+        expect(S.hintProgress(before, target, marks(1, 0), [], before)).toBe('open');
+        expect(S.hintProgress(before, target, marks(2, 0), [], marks(1, 0))).toBe('done');
+        expect(S.hintProgress(marks(1, 0), marks(0, 0), marks(2, 0), [], marks(1, 0))).toBe('open'); // 星を外す（星 → 点 → 空き）
+    });
+
+    it('途中の値のまま、ほかのマスに手を入れたら食い違い', () => {
+        expect(S.hintProgress(marks(0, 0), marks(2, 0), marks(1, 1), [], marks(1, 0))).toBe('broken');
+    });
+
+    it('1回で入る手をまちがえたら食い違い。盤面の前後を渡さない種類も食い違い', () => {
+        expect(S.hintProgress(marks(0), marks(1), marks(2), [], marks(0))).toBe('broken');
+        expect(S.hintProgress(marks(0), marks(2), marks(1))).toBe('broken');
+    });
+});

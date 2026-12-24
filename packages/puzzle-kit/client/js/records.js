@@ -78,5 +78,5 @@ export function recordSolved(records, puzzle, state, { loadJson, saveJson }) {
 export function metricNote(info, i) {
     if (!info) return '';
     if (info.first) return '初めての記録';
-    return info.improved[i] ? '最少を更新' : `最少 ${info.best[i]}`;
+    return info.improved[i] ? '自己ベストを更新' : `自己ベスト ${info.best[i]}`;
 }
