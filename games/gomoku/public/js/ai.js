@@ -391,7 +391,7 @@ const SAFETY_MS = 5000;
 // 強さごとの読み方
 export const SEARCH = {
     // sensible：読んで指す割合。残りは、盤の空きから無作為に打つ（五も四も見ない）
-    easy: { depth: 0, vcf: 0, widths: [6], maxNodes: 0, noise: 0.4, defense: 0.8, blockRate: 0.85, sensible: 0.12 },
+    easy: { depth: 0, vcf: 0, widths: [6], maxNodes: 0, noise: 0.4, defense: 0.8, blockRate: 0.85, sensible: 0.025 },
     // slip：読まずに、すぐには負けない点から無作為に打つ割合（CPU の手だけ。ヒントは見落とさない）
     normal: { slip: 0.23, depth: 3, vcf: 6, vcfNodes: 1500, widths: [10, 8, 6], maxNodes: 8000, oppVcf: 0, maxMs: SAFETY_MS },
     strong: { depth: 6, vcf: 16, vcfNodes: 8000, widths: [14, 10, 8, 6, 5, 4], maxNodes: 150000, oppVcf: 10, maxMs: SAFETY_MS }
