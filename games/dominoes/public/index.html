@@ -40,8 +40,8 @@
                 <div class="row"><span class="row-label">CPU</span>
                     <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
                 </div>
-                <div class="row"><span class="row-label">四方に</span>
-                    <div class="segment" id="spinner" role="radiogroup" aria-label="四方に伸ばす"></div>
+                <div class="row"><span class="row-label">ルール</span>
+                    <div class="segment" id="rule" role="radiogroup" aria-label="ルール"></div>
                 </div>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
@@ -87,6 +87,14 @@
         </div>
     </dialog>
 
+    <!-- オールファイブの局の結果 -->
+    <dialog id="hand-result" class="sheet">
+        <h2 id="hand-title" tabindex="-1" autofocus></h2>
+        <p id="hand-note" class="result-note"></p>
+        <ol id="hand-list" class="result-list"></ol>
+        <div class="buttons"><button class="btn primary close">次へ</button></div>
+    </dialog>
+
     <!-- 履歴 -->
     <dialog id="log-dialog" class="sheet">
         <h2 tabindex="-1" autofocus>履歴</h2>
@@ -112,7 +120,7 @@
             <div data-pic="ng"></div>
             <p>どちらの端にも出せる牌は、置く側を選びます。</p>
             <div data-pic="both"></div>
-            <p>始める前に「四方に」を<strong>あり</strong>にすると、最初に出たダブルが<strong>軸</strong>になります。軸の左右の両方に牌がついたら、軸の上と下にも列を伸ばせます。上下の列は、本線の上と下の段に、軸から外へ向かって左から並びます。</p>
+            <p>始める前に「ルール」で<strong>四方に</strong>を選ぶと、最初に出たダブルが<strong>軸</strong>になります。軸の左右の両方に牌がついたら、軸の上と下にも列を伸ばせます。上下の列は、本線の上と下の段に、軸から外へ向かって左から並びます。</p>
             <h3 data-tab="パス">出せないとき</h3>
             <p>出せる牌が1枚もなければ、パスになります（自動で進みます）。出せる牌があるときは、パスできません。山札はないので、引くこともありません。</p>
             <div data-pic="pass"></div>
@@ -121,6 +129,10 @@
             <div data-pic="out"></div>
             <p>全員が続けてパスして、だれも出せなくなったら<strong>詰まり</strong>で終わります。残った牌の目の合計が少ない人の勝ちです（同じなら、同じ順位）。</p>
             <div data-pic="block"></div>
+            <h3 data-tab="得点">オールファイブ</h3>
+            <p>「ルール」で<b>オールファイブ</b>を選ぶと、局を重ねて、先に<b>150点</b>に達した人の勝ちです（四方に伸ばして遊びます）。</p>
+            <p>牌を出したあと、<b>端の目の合計が5の倍数</b>なら、その点が入ります。端のダブルは両方の目を数えます（端が6-6と3なら 12+3=15点）。軸は、左右の両方に牌がついたら数えません。軸の上下は、牌が出てから数えます。</p>
+            <p>局の終わりには、出し切った人（詰まりなら残りの点がいちばん少ない人）が、ほかの人の残りの点の合計（5の倍数に丸める）をもらいます。次の局は、その人が好きな牌から始めます。</p>
             <h3 data-tab="操作">操作</h3>
             <p>手札の牌を押して選び、もう一度押すか「出す」で出します。出せない牌は暗くなります。どちらの端にも出せるときは、「左に出す」「右に出す」を選びます。列の端の印を押しても出せます。迷ったら、上の電球（ヒント）でおすすめの手が分かります。</p>
         </div>

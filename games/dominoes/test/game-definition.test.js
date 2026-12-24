@@ -12,10 +12,10 @@ describe('ゲームの定義', () => {
     });
 
     it('部屋の設定：既定はふつう。古い強さの名前や知らない値は読み替える', () => {
-        expect(definition.settings.defaults()).toEqual({ level: 'normal', spinner: 'off' });
+        expect(definition.settings.defaults()).toEqual({ level: 'normal', spinner: 'off', fives: 'off' });
         const current = definition.settings.defaults();
-        expect(definition.settings.validate({ level: 'hard' }, current)).toEqual({ level: 'strong', spinner: 'off' });
-        expect(definition.settings.validate({ level: 'x' }, current)).toEqual({ level: 'normal', spinner: 'off' });
+        expect(definition.settings.validate({ level: 'hard' }, current)).toEqual({ level: 'strong', spinner: 'off', fives: 'off' });
+        expect(definition.settings.validate({ level: 'x' }, current)).toEqual({ level: 'normal', spinner: 'off', fives: 'off' });
     });
 
     it('設定どおりにゲームを作る', () => {

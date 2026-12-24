@@ -25,6 +25,9 @@ const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const COUNTS = { 2: '2人', 3: '3人', 4: '4人' };
 const SPINNER = { off: 'なし', on: 'あり' };
+const FIVES = { off: '1局勝負', on: 'オールファイブ' };
+// タイトルでは、四方に伸ばすとオールファイブを1つの列で選ぶ
+const RULES = { off: '1本の列', on: '四方に', fives: 'オールファイブ' };
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 650, play: 560, pass: 850 };
 const SIDE_ARROWS = { L: '◀ ', R: '▶ ', U: '▲ ', D: '▼ ' };
@@ -35,9 +38,9 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = loadJson(key, {});
-        return { count: [2, 3, 4].includes(saved.count) ? saved.count : 4, level: normalizeLevel(saved.level), spinner: saved.spinner === 'on' ? 'on' : 'off' };
+        return { count: [2, 3, 4].includes(saved.count) ? saved.count : 4, level: normalizeLevel(saved.level), spinner: saved.spinner === 'on' ? 'on' : 'off', fives: saved.fives === 'on' ? 'on' : 'off' };
     } catch {
-        return { count: 4, level: 'normal', spinner: 'off' };
+        return { count: 4, level: 'normal', spinner: 'off', fives: 'off' };
     }
 }
 
@@ -62,6 +65,7 @@ export default class UI {
         this.picked = null;     // 出すために選んだ牌
         this.lastPlayed = null; // 直前に置かれた牌（次に誰かが置くまで、印を残す）
         this.resultShown = false;
+        this.paused = false;    // 局の結果を見ている間は、再生を止める
         this.hint = null;
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
@@ -73,7 +77,8 @@ export default class UI {
             maxPlayers: 4,
             settings: [
                 { key: 'level', label: 'CPU の強さ', options: options(LEVELS) },
-                { key: 'spinner', label: '四方に伸ばす', options: options(SPINNER) }
+                { key: 'spinner', label: '四方に伸ばす', options: options(SPINNER) },
+                { key: 'fives', label: '勝負', options: options(FIVES) }
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onUpdate(),
@@ -131,6 +136,8 @@ export default class UI {
         this.hint = null;
         this.picked = null;
         this.queue = [];
+        this.paused = false;
+        if ($('#hand-result').open) $('#hand-result').close();
         this.couldAct = false;
         this.resultShown = false;
         this.view = this.controller.getView();
@@ -152,7 +159,7 @@ export default class UI {
         const deal = view.events.find(e => e.type === 'deal');
         if (!deal || view.phase !== 'play' || view.table.length > 0) return;
         const name = deal.first === view.you ? 'あなた' : view.players[deal.first].name;
-        this.toast(`${name}から始めます。最初の1枚は ${tileText(deal.opener)}`);
+        this.toast(deal.opener ? `${name}から始めます。最初の1枚は ${tileText(deal.opener)}` : `${name}から始めます`);
     }
 
     // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
@@ -163,9 +170,9 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { count, level, spinner } = this.settings;
+        const { count, level, spinner, fives } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: spinner === 'on' ? { spinner: true } : {}, level });
+        this.startGame({ players, options: { ...(spinner === 'on' && { spinner: true }), ...(fives === 'on' && { fives: true }) }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -187,7 +194,8 @@ export default class UI {
         this.timer = null;
         this.lastPlayed = null;
         this.resultShown = false;
-        ['#result', '#log-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
+        this.paused = false;
+        ['#result', '#hand-result', '#log-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
     // ---- 固定の部品 ----
@@ -202,7 +210,21 @@ export default class UI {
         });
         choose('#count', 'count', Number);
         choose('#level', 'level', normalizeLevel);
-        choose('#spinner', 'spinner', value => (value === 'on' ? 'on' : 'off'));
+        $('#rule').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-value]');
+            if (!button) return;
+            const { value } = button.dataset;
+            this.settings.fives = value === 'fives' ? 'on' : 'off';
+            if (value !== 'fives') this.settings.spinner = value === 'on' ? 'on' : 'off'; // オールファイブの前の選びは残す
+            saveSettings(this.settings);
+            this.renderSetup();
+        });
+        // 局の結果を閉じたら、続きを再生する
+        $('#hand-result').addEventListener('close', () => {
+            if (!this.paused) return;
+            this.paused = false;
+            this.pump();
+        });
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
@@ -266,7 +288,7 @@ export default class UI {
         };
         segment('#count', COUNTS, this.settings.count);
         segment('#level', LEVELS, this.settings.level);
-        segment('#spinner', SPINNER, this.settings.spinner);
+        segment('#rule', RULES, this.settings.fives === 'on' ? 'fives' : this.settings.spinner);
     }
 
     // タイトルの絵：つながった3枚の牌
@@ -277,7 +299,7 @@ export default class UI {
     // ---- 操作 ----
 
     idle() {
-        return this.queue.length === 0 && this.timer === null && !this.stepping;
+        return this.queue.length === 0 && this.timer === null && !this.stepping && !this.paused;
     }
 
     // 自分の番で、操作できるか
@@ -349,7 +371,7 @@ export default class UI {
         const fresh = this.view.events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = this.view.events.at(-1)?.seq ?? this.lastSeq;
         this.queue.push(...fresh);
-        if (this.timer === null) this.pump();
+        if (this.timer === null && !this.paused) this.pump();
     }
 
     // イベントを1つ再生し、間を置いて次へ。なくなったらビューにそろえる
@@ -401,7 +423,7 @@ export default class UI {
             this.display = this.withState(event);
             this.render();
             this.dealIn();
-            this.toast(`${name(event.first)}から始めます（${tileText(event.opener)}）`);
+            this.toast(event.opener ? `${name(event.first)}から始めます（${tileText(event.opener)}）` : `第${event.round}局：${name(event.first)}から始めます`);
             return STEP_MS.deal;
         case 'play': {
             const from = event.seat === you ? rectOf($(`#hand .tile[data-tile="${event.tile}"]`)) : rectOf(this.seatEl(event.seat));
@@ -410,6 +432,7 @@ export default class UI {
             this.render();
             const target = $(`#board .tile[data-tile="${event.tile}"]`);
             fly(tileHtml(event.tile, { a: event.a, b: event.b }), from, rectOf(target), { hide: target, size: rectOf(target) });
+            if (event.scored) this.toast(`${name(event.seat)}に${event.scored}点`);
             return STEP_MS.play;
         }
         case 'pass':
@@ -417,6 +440,11 @@ export default class UI {
             this.render();
             this.toast(`${name(event.seat)}は出せる牌がなくてパス`);
             return STEP_MS.pass;
+        case 'handEnd':
+            this.display = this.withState(event);
+            this.render();
+            this.showHandResult(event);
+            return null;
         case 'end':
             this.display = this.withState(event);
             this.render();
@@ -535,7 +563,7 @@ export default class UI {
         $('#seats').innerHTML = others.map(p => {
             const active = d.phase === 'play' && d.turn === p.id;
             return `<div class="seat ${active ? 'active' : ''}" data-seat="${p.id}">
-                <div class="s-head"><span class="s-name">${escapeHtml(p.name)}</span>${active ? '<span class="thinking" aria-label="考えています"><i></i><i></i><i></i></span>' : ''}</div>
+                <div class="s-head"><span class="s-name">${escapeHtml(p.name)}</span>${d.fives ? `<b class="s-score" aria-label="得点${p.score}">${p.score}点</b>` : ''}${active ? '<span class="thinking" aria-label="考えています"><i></i><i></i><i></i></span>' : ''}</div>
                 <div class="s-info"><span class="s-count" aria-label="残り${p.count}枚">${backHtml('tiny')}<b>${p.count}</b></span>${p.points !== null ? `<span class="s-points">${p.points}点</span>` : missingHtml(p)}</div>
                 ${this.saysHtml(p.id)}
             </div>`;
@@ -605,7 +633,7 @@ export default class UI {
         const active = d.phase === 'play' && d.turn === you;
         $('#me').className = `me ${active ? 'active' : ''}`;
         $('#me').innerHTML = `<span class="me-name">${escapeHtml(me.name)}</span>${this.saysHtml(you)}
-            <span class="me-info"><span class="s-points">残りの点 <b>${handPoints(d.hand)}</b></span></span>`;
+            <span class="me-info">${d.fives ? `<span class="s-points">得点 <b>${me.score}</b>/${d.fives.target}</span>` : ''}<span class="s-points">残りの点 <b>${handPoints(d.hand)}</b></span></span>`;
     }
 
     renderHand() {
@@ -668,6 +696,23 @@ export default class UI {
         recordResult({ game: GAME, id, outcome: outcomeFromWinners(view.winners, view.you, view.players.length) });
     }
 
+    // オールファイブの局の結果（全員の残りの牌と得点）
+    showHandResult(event) {
+        const you = this.view.you;
+        const players = event.state.players;
+        $('#hand-title').textContent = `第${event.round}局の結果`;
+        const taker = event.winner === you ? 'あなた' : players[event.winner]?.name;
+        $('#hand-note').textContent = event.winner === null
+            ? '詰まり。残りの点が並んだので、点は入りません'
+            : `${event.reason === 'out' ? `${taker}が出し切りました` : `詰まり。残りの点が少ない${taker}の勝ちです`}（+${event.bonus}点）`;
+        $('#hand-list').innerHTML = players.map((p, seat) => `<li class="${seat === event.winner ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
+            <span class="r-name">${escapeHtml(p.name)}</span>
+            <span class="r-how">${p.score}点</span>
+            <span class="r-tiles">${event.remaining[seat].map(tile => tileHtml(tile, { cls: 'mini' })).join('')}</span></li>`).join('');
+        this.paused = true;
+        if (!$('#hand-result').open) $('#hand-result').showModal();
+    }
+
     showResult() {
         const view = this.view;
         if (view.phase !== 'end') return;
@@ -678,12 +723,12 @@ export default class UI {
         const mine = view.ranking.find(r => r.seat === you);
         const allTied = view.winners.length === view.players.length;
         $('#result-title').textContent = !mine ? '結果' : allTied ? '引き分け' : mine.rank === 1 ? (view.winners.length > 1 ? '同点で1位' : 'あなたの勝ち') : `あなたは${mine.rank}位`;
-        $('#result-note').textContent = view.reason === 'out'
+        $('#result-note').textContent = view.fives ? `先に${view.fives.target}点に達した人の勝ちです` : view.reason === 'out'
             ? '手札を出し切った人の勝ちです'
             : 'だれも出せなくなりました（詰まり）。残りの点が少ない人の勝ちです';
         $('#result-list').innerHTML = view.ranking.map(({ seat, rank }) => {
             const p = view.players[seat];
-            const how = p.status === 'out' ? '出し切り' : `${p.points}点`;
+            const how = view.fives ? `${p.score}点` : p.status === 'out' ? '出し切り' : `${p.points}点`;
             const tiles = p.remaining.map(tile => tileHtml(tile, { cls: 'mini' })).join('');
             return `<li class="${rank === 1 ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
                 <b class="r-rank">${rank}位</b>

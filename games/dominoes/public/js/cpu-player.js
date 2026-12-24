@@ -7,13 +7,14 @@
  *   - 目の大きい牌・ダブルは、早く手放す（詰まったとき、残りの点が増えるため）
  *   - 出したあとの両端の目を、自分の手札がたくさん持っていると、あとで出しやすいので高く
  *   - 両端の目を持っていないと分かっている相手（パスした人）が多いほど、その人を足止めできるので高く
+ *   - オールファイブでは、端の合計を5の倍数にして点が取れる手を高く
  * - easy（やさしい）は、値打ちのいちばん低い手（へたな手）を多めに選び、残りはほとんどでたらめ（5% だけふつうの決め方）
  * - normal（ふつう）は、手早い決め方に揺れと、ときどきの誤りを混ぜる
  * - strong（つよい）は、先を読む（ヒントにも使う）：見えていない牌を、パスで分かった情報に合わせて
  *   ほかの人に仮に配り直し、できる手ごとに、手早い決め方で最後まで打ってみて、順位の見込みがいちばんよい手を選ぶ
  */
 
-import Game, { TILES, orient, pointsOf, isDouble, openEnds } from './game.js';
+import Game, { TILES, orient, pointsOf, isDouble, openEnds, endsTotal } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom, shuffle } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
@@ -74,7 +75,7 @@ const toCommand = (move) => ({ type: 'play', tile: move.tile, side: move.side })
 const countOf = (p) => p.count ?? p.hand.length;
 const hasPip = (tile, pip) => Number(tile[0]) === pip || Number(tile[1]) === pip;
 
-// move を打ったあとの、出せる端の目（四方に伸ばすときは最大4つ）
+// move を打ったあとの、出せる端の目（四方に伸ばすときは最大4つ）と、端の合計
 function endsAfter(table, move, branch) {
     const entry = orient(table, move.tile, move.side, branch);
     let next = table;
@@ -84,19 +85,21 @@ function endsAfter(table, move, branch) {
         next = move.side === 'L' && table.length > 0 ? [entry, ...table] : [...table, entry];
         if (branch && !branch.spinner && isDouble(move.tile)) after = { ...branch, spinner: move.tile };
     }
-    return openEnds(next, after).map(e => e.pip);
+    return { pips: openEnds(next, after).map(e => e.pip), total: endsTotal(next, after) };
 }
 
 // 四方に伸ばすときの、ビューや Game の軸と上下の列（1本の列なら null）
 const branchOf = (state) => (state.arms ? { spinner: state.spinner, arms: state.arms } : null);
 
 // move の値打ち（大きいほど打ちたい）。players：全員（missing は、パスで分かった「持っていない目」）
-export function moveValue(table, hand, move, players, seat, branch = null) {
+export function moveValue(table, hand, move, players, seat, branch = null, fives = false) {
     const rest = [...hand];
     rest.splice(rest.indexOf(move.tile), 1);
     if (rest.length === 0) return 1000;
     let value = pointsOf(move.tile) * 0.6 + (isDouble(move.tile) ? 1.5 : 0);
-    for (const pip of endsAfter(table, move, branch)) {
+    const { pips, total } = endsAfter(table, move, branch);
+    if (fives && total % 5 === 0) value += total;
+    for (const pip of pips) {
         value += 1.6 * rest.filter(tile => hasPip(tile, pip)).length;
         for (const p of players) {
             if (p.id !== seat && countOf(p) > 0 && p.missing.includes(pip)) value += 1.2;
@@ -106,11 +109,11 @@ export function moveValue(table, hand, move, players, seat, branch = null) {
 }
 
 // 値打ちのいちばん高い手。noise：値打ちに足す揺れの幅
-function quickMove(table, hand, moves, players, seat, random, noise, branch) {
+function quickMove(table, hand, moves, players, seat, random, noise, branch, fives) {
     let best = moves[0];
     let bestValue = -Infinity;
     for (const move of moves) {
-        const value = moveValue(table, hand, move, players, seat, branch) + (noise ? (random() * 2 - 1) * noise : 0);
+        const value = moveValue(table, hand, move, players, seat, branch, fives) + (noise ? (random() * 2 - 1) * noise : 0);
         if (value > bestValue) {
             best = move;
             bestValue = value;
@@ -125,10 +128,13 @@ function quickMove(table, hand, moves, players, seat, random, noise, branch) {
 function imagine(view, hands) {
     const game = Object.create(Game.prototype);
     Object.assign(game, {
-        options: view.arms ? { spinner: true } : {},
+        options: view.arms ? { spinner: true, ...(view.fives && { fives: true }) } : {},
+        round: view.round ?? 1,
+        starter: view.turn,
+        single: true,
         arms: view.arms ? { U: view.arms.U.map(e => ({ ...e })), D: view.arms.D.map(e => ({ ...e })) } : { U: [], D: [] },
         spinner: view.spinner ?? null,
-        players: view.players.map(p => ({ id: p.id, name: '', isCPU: true, hand: [...hands[p.id]], missing: [...p.missing], status: p.status, rank: p.rank, points: p.points })),
+        players: view.players.map(p => ({ id: p.id, name: '', isCPU: true, hand: [...hands[p.id]], missing: [...p.missing], status: p.status, rank: p.rank, points: p.points, score: p.score ?? 0 })),
         phase: 'play',
         table: view.table.map(entry => ({ ...entry })),
         opener: null,
@@ -164,13 +170,14 @@ function playOut(game, seat, random) {
     for (let i = 0; i < 100 && game.phase === 'play'; i++) {
         const turn = game.turn;
         const { moves } = game.legalFor(turn);
-        const command = quickMove(game.table, game.players[turn].hand, moves, game.players, turn, random, 0, game.branch());
+        const command = quickMove(game.table, game.players[turn].hand, moves, game.players, turn, random, 0, game.branch(), game.options.fives);
         if (!game.applyCommand(turn, command)) break;
     }
     const me = game.players[seat];
     const others = game.players.filter(p => p.id !== seat);
     const gap = others.reduce((sum, p) => sum + (p.points ?? 0), 0) / others.length - (me.points ?? 0);
-    return { rank: me.rank ?? game.players.length, gap };
+    const lead = me.score - others.reduce((sum, p) => sum + p.score, 0) / others.length;
+    return { rank: me.rank ?? game.players.length, gap, lead };
 }
 
 // できる手ごとに、仮に配り直して最後まで打ち、順位の見込みがいちばんよい手を返す
@@ -188,8 +195,9 @@ function lookAhead(view, random, deals) {
                 totals[i] -= 1;
                 return;
             }
-            const { rank, gap } = playOut(game, view.you, createRandom(seed)); // どの手も、同じ配り方・同じ乱数で比べる
-            totals[i] += (count - rank) / (count - 1) + (rank === 1 ? 0.3 : 0) + gap * 0.01;
+            const { rank, gap, lead } = playOut(game, view.you, createRandom(seed)); // どの手も、同じ配り方・同じ乱数で比べる
+            // オールファイブは、この局の終わりまでの得点の差で比べる
+            totals[i] += view.fives ? lead + (rank === 1 && game.players[view.you].score >= view.fives.target ? 100 : 0) : (count - rank) / (count - 1) + (rank === 1 ? 0.3 : 0) + gap * 0.01;
         });
     }
     let best = 0;
@@ -204,12 +212,12 @@ export function decide(view, random, profile = PROFILES.normal) {
     profile = resolve(profile, random);
     if (profile.random) return toCommand(moves[Math.floor(random() * moves.length)]);
     if (profile.poor) {
-        const values = moves.map(move => moveValue(view.table, view.hand, move, view.players, view.you, branchOf(view)));
+        const values = moves.map(move => moveValue(view.table, view.hand, move, view.players, view.you, branchOf(view), Boolean(view.fives)));
         return toCommand(moves[values.indexOf(Math.min(...values))]);
     }
     if (profile.deals) return lookAhead(view, random, profile.deals);
     if (random() < profile.blunder) return toCommand(moves[Math.floor(random() * moves.length)]);
-    return quickMove(view.table, view.hand, moves, view.players, view.you, random, profile.noise, branchOf(view));
+    return quickMove(view.table, view.hand, moves, view.players, view.you, random, profile.noise, branchOf(view), Boolean(view.fives));
 }
 
 // ヒント：人が操作する番に、CPU（つよい）が選ぶ手を返す。その席から見える情報だけで決める

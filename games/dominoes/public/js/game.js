@@ -19,7 +19,14 @@
  * - 最初に出たダブルが軸（スピナー）になる。軸の左右の両方に牌がつながったら、軸の上と下にも列を伸ばせる
  * - 端は最大4つ（L・R・U・D）。上下の列は arms に、軸から外へ向かう順で持つ（a：軸の側の目、b：外側の目）
  *
- * 順位：手札を出し切った人が1位。それ以外は、残りの点が少ない順（同点は同じ順位）
+ * 「オールファイブ」（options.fives。四方に伸ばすことが前提）
+ * - 出した直後の、端の目の合計が5の倍数なら、出した人にその点。端のダブルは両方の目を数える
+ *   軸は、左右の片方が空いている間は両方の目を数え、両側についたら数えない。軸の上下は、牌が出てから数える
+ * - 局の終わりに、出し切った人（詰まりなら残りの点がいちばん少ない人。同点ならだれも取らない）が、
+ *   ほかの人の残りの点の合計（5の倍数に丸める）を取る
+ * - 局を重ね、得点が FIVES_TARGET に達したら、その場で終わり。2局目からは、前の局を取った人が好きな牌から始める
+ *
+ * 順位（1局勝負）：手札を出し切った人が1位。それ以外は、残りの点が少ない順（同点は同じ順位）
  * 同点で1位が並んだら、その人たちみんなが勝ち（全員が同点なら引き分け）
  */
 
@@ -29,6 +36,7 @@ export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
 export const HAND_SIZE = 7;
 export const MAX_PIP = 6;
+export const FIVES_TARGET = 150;
 const MAX_LOGS = 200;
 const MAX_EVENTS = 30;
 export const SIDES = ['L', 'R', 'U', 'D'];
@@ -69,6 +77,24 @@ export function openEnds(table, branch = null) {
     }
     return list;
 }
+
+// オールファイブで数える、端の目の合計
+export function endsTotal(table, branch = null) {
+    if (table.length === 0) return 0;
+    if (table.length === 1) return table[0].a + table[0].b;
+    const count = (entry, pip) => (isDouble(entry.tile) ? pip * 2 : pip);
+    const last = table[table.length - 1];
+    let total = count(table[0], table[0].a) + count(last, last.b);
+    if (branch && armsOpen(table, branch.spinner)) {
+        for (const side of ['U', 'D']) {
+            const end = branch.arms[side].at(-1);
+            if (end) total += count(end, end.b);
+        }
+    }
+    return total;
+}
+
+const roundToFive = (n) => Math.round(n / 5) * 5;
 
 // 牌 tile を列の side 側につなげたときの、列の中の向き（a：左側の目、b：右側の目）。つながらなければ null
 export function orient(table, tile, side, branch = null) {
@@ -116,17 +142,18 @@ export function openingTile(hand) {
 }
 
 export default class Game {
-    // players: [{ name, isCPU }]、options: { seed, level, spinner }
+    // players: [{ name, isCPU }]、options: { seed, level, spinner, fives }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed };
-        if (options.spinner) this.options.spinner = true; // ないもの（古い保存）は、列は1本
+        if (options.spinner || options.fives) this.options.spinner = true; // ないもの（古い保存）は、列は1本
+        if (options.fives) this.options.fives = true; // ないもの（古い保存）は、1局勝負
         if (options.level !== undefined) this.options.level = String(options.level); // CPU の強さ（オンライン対戦で、部屋の設定を残す）
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU,
-            hand: [], missing: [], status: 'play', rank: null, points: null // status：play（遊んでいる）・out（出し切った）・stuck（詰まりで終わった）
+            hand: [], missing: [], status: 'play', rank: null, points: null, score: 0 // status：play（遊んでいる）・out（出し切った）・stuck（詰まりで終わった）
         }));
         this.phase = 'play';         // play：遊んでいる / end：終わり
         this.table = [];             // 場の列：[{ tile, a, b }]（a：左側の目、b：右側の目）
@@ -135,6 +162,9 @@ export default class Game {
         this.opener = null;          // 最初に出す牌
         this.turn = null;
         this.passStreak = 0;         // 続けてパスした人の数
+        this.round = 1;              // 何局目か（オールファイブ）
+        this.starter = null;         // この局を始めた席
+        this.single = false;         // true なら、局が終わったら続けない（CPU の読み用）
         this.reason = null;          // 終わり方：out（出し切った）・blocked（詰まり）
         this.winners = [];
         this.result = null;          // 終わったら { standings: [{ seat, rank }], reason }
@@ -188,7 +218,7 @@ export default class Game {
         if (!isTile(tile) || !player.hand.includes(tile)) return this.fail('持っていない牌です');
         if (!(this.options.spinner ? SIDES : ['L', 'R']).includes(side)) return this.fail('置く側を選んでください');
         if (this.table.length === 0) {
-            if (tile !== this.opener) return this.fail(`最初は ${tileText(this.opener)} を出します`); // 最初の1枚は、どちら側でもよい
+            if (this.opener && tile !== this.opener) return this.fail(`最初は ${tileText(this.opener)} を出します`); // 最初の1枚は、どちら側でもよい
         } else if (!this.legalFor(seat).moves.some(m => m.tile === tile && m.side === side)) {
             return this.fail('列の端の目とつながっていません');
         }
@@ -200,9 +230,17 @@ export default class Game {
         else this.table.push(entry);
         if (this.options.spinner && !this.spinner && isDouble(tile)) this.spinner = tile;
         this.passStreak = 0;
-        this.emit({ type: 'play', seat, tile, side, a: entry.a, b: entry.b, first });
+        let scored = 0;
+        if (this.options.fives) {
+            const total = endsTotal(this.table, this.branch());
+            if (total % 5 === 0) scored = total;
+            player.score += scored;
+        }
+        this.emit({ type: 'play', seat, tile, side, a: entry.a, b: entry.b, first, ...(scored && { scored }) });
         this.log(first ? `${player.name}：${tileText(tile)} から始める` : `${player.name}：${tileText(tile)} を${SIDE_NAMES[side]}に`);
-        if (player.hand.length === 0) this.endGame('out', seat);
+        if (scored) this.log(`${player.name}：${scored}点`);
+        if (this.options.fives && player.score >= FIVES_TARGET) this.endMatch();
+        else if (player.hand.length === 0) this.endGame('out', seat);
         else this.advance(seat);
         return true;
     }
@@ -219,8 +257,31 @@ export default class Game {
         candidates.forEach((tile, seat) => { if (key(tile) > key(candidates[first])) first = seat; });
         this.opener = candidates[first];
         this.turn = first;
+        this.starter = first;
         this.emit({ type: 'deal', first, opener: this.opener });
         this.log(`${this.players[first].name}から始めます`);
+    }
+
+    // オールファイブの次の局。first の席が、好きな牌から始める
+    nextHand(first) {
+        this.round++;
+        this.table = [];
+        this.arms = { U: [], D: [] };
+        this.spinner = null;
+        this.passStreak = 0;
+        this.reason = null;
+        const tiles = shuffle([...TILES], this.random);
+        this.players.forEach(p => {
+            p.hand = sortTiles(tiles.splice(0, HAND_SIZE));
+            p.missing = [];
+            p.status = 'play';
+            p.points = null;
+        });
+        this.opener = null;
+        this.turn = first;
+        this.starter = first;
+        this.emit({ type: 'deal', first, opener: null, round: this.round });
+        this.log(`第${this.round}局：${this.players[first].name}から始めます`);
     }
 
     // seat の次の人へ手番を移す
@@ -251,15 +312,45 @@ export default class Game {
             p.points = handPoints(p.hand);
             p.status = p.id === outSeat ? 'out' : 'stuck';
         });
+        if (this.options.fives) return this.endHand(outSeat);
         // 出し切った人は、残りの点が0でも、ほかの人より上
         const key = (p) => (p.id === outSeat ? -1 : p.points);
         this.players.forEach(p => { p.rank = 1 + this.players.filter(q => key(q) < key(p)).length; });
+        if (reason === 'blocked') this.log('どの牌も出せなくなりました（詰まり）');
+        this.finish();
+    }
+
+    // オールファイブの局の終わり：取った人に点を足し、目標に届かなければ次の局
+    endHand(outSeat) {
+        const low = Math.min(...this.players.map(p => p.points));
+        const lowest = this.players.filter(p => p.points === low);
+        const winner = outSeat ?? (lowest.length === 1 ? lowest[0].id : null);
+        const bonus = winner === null ? 0 : roundToFive(this.players.reduce((sum, p) => sum + (p.id === winner ? 0 : p.points), 0));
+        if (winner !== null) this.players[winner].score += bonus;
+        this.emit({ type: 'handEnd', winner, bonus, reason: this.reason, round: this.round, remaining: this.players.map(p => [...p.hand]) });
+        this.log(winner === null ? '詰まり：残りの点が並んだので、点は入りません' : `${this.players[winner].name}が第${this.round}局を取りました（${bonus}点）`);
+        if (this.single || this.players.some(p => p.score >= FIVES_TARGET)) return this.endMatch();
+        this.nextHand(winner ?? (this.starter + 1) % this.players.length);
+    }
+
+    // オールファイブの終わり：得点の多い順
+    endMatch() {
+        this.reason = 'target';
+        this.players.forEach(p => {
+            p.points = handPoints(p.hand);
+            if (p.status === 'play') p.status = p.hand.length === 0 ? 'out' : 'stuck';
+            p.rank = 1 + this.players.filter(q => q.score > p.score).length;
+        });
+        this.finish();
+    }
+
+    // 順位を決めたあとの終局の処理
+    finish() {
         this.phase = 'end';
         this.turn = null;
         this.winners = this.players.filter(p => p.rank === 1).map(p => p.id);
-        this.result = { standings: this.ranking(), reason };
-        if (reason === 'blocked') this.log('どの牌も出せなくなりました（詰まり）');
-        this.emit({ type: 'end', ranking: this.ranking(), reason });
+        this.result = { standings: this.ranking(), reason: this.reason };
+        this.emit({ type: 'end', ranking: this.ranking(), reason: this.reason });
         this.log(`${this.winners.map(id => this.players[id].name).join('と')}の勝ちです`);
     }
 
@@ -281,11 +372,13 @@ export default class Game {
             ends: endsOf(this.table),
             ...(this.options.spinner && { spinner: this.spinner, arms: { U: this.arms.U.map(e => ({ ...e })), D: this.arms.D.map(e => ({ ...e })) } }),
             passStreak: this.passStreak,
+            ...(this.options.fives && { fives: { target: FIVES_TARGET }, round: this.round }),
             reason: this.reason,
             players: this.players.map(p => ({
                 id: p.id, name: p.name, isCPU: p.isCPU, count: p.hand.length,
                 missing: [...p.missing], status: p.status, rank: p.rank, points: p.points,
-                remaining: over ? [...p.hand] : []
+                remaining: over ? [...p.hand] : [],
+                ...(this.options.fives && { score: p.score })
             }))
         };
     }
