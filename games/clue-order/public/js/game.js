@@ -62,7 +62,9 @@ export default class Game {
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU }));
         // 言葉を自由に書けるのは、始めたときに CPU がいないときだけ（CPU は表にない言葉を読めない）
-        this.freeText = this.players.every(p => !p.isCPU);
+        // 途中で席が CPU に替わっても、保存からやり直せるように、書けるときは記録に残す
+        this.freeText = options.freeText === true || this.players.every(p => !p.isCPU);
+        if (this.freeText) this.options.freeText = true;
         this.order = shuffle(THEMES.map((_, i) => i), this.random);
         this.rounds = ROUNDS;
         this.round = 0;
@@ -112,7 +114,8 @@ export default class Game {
         if (this.phase === 'end') return this.fail('ゲームは終わっています');
         if (!command || typeof command !== 'object' || !Object.hasOwn(COMMAND_FIELDS, command.type)) return this.fail('今はその操作はできません');
         if (!this.players[seat]) return this.fail('参加していません');
-        if (!this.actors().includes(seat)) return this.fail('今はあなたの番ではありません');
+        // 答え合わせの「次へ」は、だれが押してもよい（押した人があとで CPU に替わっても、記録からやり直せる）
+        if (this.phase !== 'reveal' && !this.actors().includes(seat)) return this.fail('今はあなたの番ではありません');
         const recorded = { type: command.type };
         COMMAND_FIELDS[command.type].forEach(key => { recorded[key] = command[key] ?? null; });
         if (!this[`do_${command.type}`](seat, recorded)) return false;
