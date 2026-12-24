@@ -37,7 +37,7 @@ function cpuRandom(game, seat) {
 
 // ゲームから、判断に要る情報だけを取り出す
 export function stateOf(game, seat = game.turn) {
-    return { piles: [...game.piles], misere: game.misere, limit: game.limit, ...(game.odd ? { odd: true, parity: game.players[seat].taken % 2 } : {}) };
+    return { piles: [...game.piles], misere: game.misere, limit: game.limit, ...(game.wythoff ? { wythoff: true } : {}), ...(game.odd ? { odd: true, parity: game.players[seat].taken % 2 } : {}) };
 }
 
 const toCommand = ({ pile, count }) => ({ type: 'take', pile, count });
@@ -51,7 +51,7 @@ export function bestMove(state, random) {
 
 export function decide(state, random, profile = PROFILES.normal) {
     if (profile.randomRate && random() < profile.randomRate) {
-        const moves = legalMoves(state.piles, state.limit);
+        const moves = legalMoves(state.piles, state.limit, state.wythoff);
         return toCommand(moves[Math.floor(random() * moves.length)]);
     }
     return toCommand(bestMove(state, random));
@@ -77,6 +77,6 @@ export function runCpuStep(game, seat, profile) {
         console.error(error);
     }
     if (command && game.applyCommand(seat, command)) return true;
-    const [move] = legalMoves(game.piles, game.limit);
+    const [move] = legalMoves(game.piles, game.limit, game.wythoff);
     return move ? game.applyCommand(seat, toCommand(move)) : false;
 }
