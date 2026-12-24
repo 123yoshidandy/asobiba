@@ -10,6 +10,7 @@
  * ソルバーは、伏せた札と山札の並びも見て手順を探す。おすすめの手を打っても、上がれる局面のまま進める
  * 見つけた手順は覚えておき、そのとおりに打っている間は続きを返す（毎回探し直すと、同じ札が行き来することがある）
  * 手順を外れたときは、対局で通った局面へ戻らない手順を先に選ぶ
+ * ベガスは、山札の回数に限りがあるので、2組と同じく進む手を選ぶ（伏せた札は見ない）
  * 2組（decks: 2）はソルバーを使わず、進む手を順に選ぶ（heuristicCommand。場の表の札とめくった札だけを見る）
  */
 
@@ -121,7 +122,7 @@ export function heuristicCommand(game) {
 
 export function suggest(game, { maxNodes = HINT_MAX_NODES, stateAt } = {}) {
     if (game.won) return { kind: 'none', command: null, undo: null };
-    if (game.decks === 2) {
+    if (game.decks === 2 || game.vegas) {
         const command = heuristicCommand(game);
         return { kind: command ? 'guess' : 'none', command, undo: null };
     }
@@ -174,7 +175,7 @@ export function undoCountToSolvable(game, { maxNodes = RESCUE_MAX_NODES, stateAt
  * 進む手：組札に置く・山札の札を場に置く・伏せた札を表にする・列を空ける・組札に置ける札や別の札の置き場所を出す
  */
 export function noProgressLeft(game) {
-    if (game.won || game.decks === 2) return false; // 2組は調べない
+    if (game.won || game.decks === 2 || game.vegas) return false; // 2組とベガスは調べない
     const toFoundation = card => game.foundations[suitOf(card)] === rankOf(card);
     const tops = game.tableau.map(pile => pile.up.at(-1));
     const fits = (card, top) => (top === undefined ? rankOf(card) === KING : stacksOn(card, top));

@@ -7,13 +7,13 @@
  */
 
 import {
-    createGame, applyCommand, replay, undo, cardsAt, moveError, tapCommand, canAutoComplete, autoCompleteCommands,
+    createGame, applyCommand, replay, undo, canUndo, vegasScore, cardsAt, moveError, tapCommand, canAutoComplete, autoCompleteCommands,
     suitOf, rankOf, cardOf, normalizeDraw, normalizeDecks, foundationTop, foundationFor, PILES, PILES2, SUITS, RANKS
 } from './game.js';
 import { solvableCandidates } from './solver.js';
-import { suggest, commandText, stuckAfterLap } from './hint.js';
+import { suggest, commandText, stuckAfterLap, heuristicCommand } from './hint.js';
 import { jstDateKey, dateLabel, dailyBaseSeed, dailyResultId, dailyStatus, withDailyEntry } from './daily.js';
-import { normalizeStats, recordGame, recordDaily, dailyStreak, formatTime, freeRow } from './stats.js';
+import { normalizeStats, recordGame, recordDaily, dailyStreak, formatTime, freeRow, recordVegas, vegasRow } from './stats.js';
 import { load, save, saveResume } from './storage.js';
 import { symbolsSvg, suitIcon, createCardElement, cardHtml, rankLabel } from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
@@ -34,7 +34,8 @@ const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 const SUIT_MARKS = ['♠', '♥', '♦', '♣'];
 const shortName = (card) => `${SUIT_MARKS[suitOf(card)]}${rankLabel(card)}`;
-const drawName = (draw, open, decks = 1) => `${decks === 2 ? '2組・' : ''}${open ? '全部見せ・' : ''}${draw}枚めくり`;
+const drawName = (draw, open, decks = 1, vegas = false) => `${vegas ? 'ベガス・' : ''}${decks === 2 ? '2組・' : ''}${open ? '全部見せ・' : ''}${draw}枚めくり`;
+const points = (value) => `${value > 0 ? '+' : ''}${value}点`;
 const CARD_COUNT = SUITS * RANKS * 2; // 札の要素は2組ぶん作る（1組のときは後ろ半分を隠す）
 
 // 自由に遊んだ対局の「もう一度」は、始めたときの設定で始める（タイトルの選びは変えない）
@@ -42,7 +43,7 @@ function startSame(ui) {
     const used = load('start');
     if (!used) return ui.startFree();
     const chosen = ui.settings;
-    ui.settings = { ...chosen, draw: normalizeDraw(used.draw), solvable: used.solvable !== false, open: used.open === true, decks: normalizeDecks(used.decks) };
+    ui.settings = { ...chosen, draw: normalizeDraw(used.draw), solvable: used.solvable !== false, open: used.open === true, decks: normalizeDecks(used.decks), vegas: used.vegas === true };
     try {
         return ui.startFree();
     } finally {
@@ -55,6 +56,7 @@ export default class UI {
         this.els = {
             title: $('screen-title'), game: $('screen-game'), board: $('board'), busy: $('busy'), busyText: $('busy-text'),
             draw: $('draw'), decks: $('decks'), solvable: $('solvable'), open: $('open-cards'), stockOrder: $('stock-order'), start: $('start'), resume: $('resume'), daily: $('daily'), dailyNote: $('daily-note'), record: $('record'),
+            vegas: $('vegas'), vegasNote: $('vegas-note'), finishVegas: $('finish-vegas'), score: $('score'),
             modeLabel: $('mode-label'), moves: $('moves'), time: $('time'),
             undo: $('undo'), hint: $('hint'), auto: $('auto'), menu: $('menu'),
             menuDialog: $('menu-dialog'), log: $('log'), restart: $('restart'), newGame: $('new-game'),
@@ -88,7 +90,7 @@ export default class UI {
 
     loadSettings() {
         const raw = load('settings');
-        return { draw: normalizeDraw(raw?.draw), solvable: raw?.solvable !== false, open: raw?.open === true, decks: normalizeDecks(raw?.decks) };
+        return { draw: normalizeDraw(raw?.draw), solvable: raw?.solvable !== false, open: raw?.open === true, decks: normalizeDecks(raw?.decks), vegas: raw?.vegas === true };
     }
 
     // ---- 場の部品 ----
@@ -281,14 +283,24 @@ export default class UI {
 
     refreshTitle() {
         this.disarm();
-        const { draw, solvable, open, decks } = this.settings;
+        const { draw, solvable, decks } = this.settings;
         const two = decks === 2;
+        const vegas = !two && this.settings.vegas === true;
+        const open = !vegas && this.settings.open;
+        this.els.vegas.querySelectorAll('button').forEach(button => {
+            button.setAttribute('aria-checked', String((button.dataset.vegas === 'on') === vegas));
+            button.disabled = two && button.dataset.vegas === 'on';
+        });
+        this.els.decks.querySelector('[data-decks="2"]').disabled = vegas;
+        this.els.open.disabled = vegas;
+        this.els.vegasNote.hidden = !two && !vegas;
+        this.els.vegasNote.textContent = two ? '2組のトランプでは、ベガスは使えません' : 'ベガスでは「解ける配置だけ」「札を全部見せる」「2組」は使えません';
         this.els.decks.querySelectorAll('button').forEach(button => button.setAttribute('aria-checked', String(Number(button.dataset.decks) === decks)));
         this.els.draw.querySelectorAll('button').forEach(button => button.setAttribute('aria-checked', String(Number(button.dataset.draw) === draw)));
         // 全部見せるときは、解ける配置だけを配る
         // 2組は、上がれるかを確かめない
-        this.els.solvable.setAttribute('aria-checked', String(!two && (solvable || open)));
-        this.els.solvable.disabled = open || two;
+        this.els.solvable.setAttribute('aria-checked', String(!two && !vegas && (solvable || open)));
+        this.els.solvable.disabled = open || two || vegas;
         this.els.open.setAttribute('aria-checked', String(open));
         this.els.resume.hidden = !this.freeSave();
         this.els.start.className = this.els.resume.hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
@@ -297,10 +309,13 @@ export default class UI {
         const note = { new: '', playing: '・途中', done: entry?.done ? `・済 ${formatTime(entry.done.ms)}` : '' }[status];
         this.els.dailyNote.textContent = `${dateLabel(key)}${note}`;
         const row = freeRow(this.stats, draw, open, decks);
-        const parts = [drawName(draw, open, decks)];
-        if (row.played) parts.push(`${row.won}勝（${row.played}回）`);
-        if (row.bestMoves) parts.push(`最少 ${row.bestMoves}手`);
-        if (row.bestMs) parts.push(`最短 ${formatTime(row.bestMs)}`);
+        const parts = [drawName(draw, open, decks, vegas)];
+        if (vegas) {
+            const total = vegasRow(this.stats, draw);
+            if (total.played) parts.push(`累計 ${points(total.points)}（${total.played}回）`);
+        } else if (row.played) parts.push(`${row.won}勝（${row.played}回）`);
+        if (!vegas && row.bestMoves) parts.push(`最少 ${row.bestMoves}手`);
+        if (!vegas && row.bestMs) parts.push(`最短 ${formatTime(row.bestMs)}`);
         const streak = dailyStreak(this.stats, key);
         if (streak > 1) parts.push(`今日の問題 ${streak}日連続`);
         this.els.record.textContent = parts.length > 1 ? parts.join('・') : '';
@@ -366,9 +381,17 @@ export default class UI {
         if (!raw) return;
         saveResume('save', null);
         if (raw.recorded || (!raw.commands.length && !raw.moved)) return;
-        recordGame(this.stats, raw.draw, { won: false, open: raw.open === true, decks: normalizeDecks(raw.decks) });
+        if (raw.vegas === true) {
+            let score = vegasScore(createGame({ seed: raw.seed, draw: raw.draw }));
+            try {
+                score = vegasScore(replay({ seed: raw.seed, draw: raw.draw, vegas: true, commands: raw.commands }));
+            } catch {
+                // 壊れた保存は、組札なしとして数える
+            }
+            recordVegas(this.stats, raw.draw, { won: false, score });
+        } else recordGame(this.stats, raw.draw, { won: false, open: raw.open === true, decks: normalizeDecks(raw.decks) });
         save('stats', this.stats);
-        recordResult({ game: GAME, id: `${GAME}-${raw.seed}-${normalizeDraw(raw.draw)}${raw.open ? '-open' : ''}${raw.decks === 2 ? '-2deck' : ''}`, outcome: 'loss' });
+        recordResult({ game: GAME, id: `${GAME}-${raw.seed}-${normalizeDraw(raw.draw)}${raw.open ? '-open' : ''}${raw.decks === 2 ? '-2deck' : ''}${raw.vegas ? '-vegas' : ''}`, outcome: 'loss' });
     }
 
     hideCards() {
@@ -387,23 +410,25 @@ export default class UI {
         this.paused = false;
         this.persist();
         this.stopTimer();
-        const { draw, open } = this.settings;
+        const { draw } = this.settings;
         const decks = normalizeDecks(this.settings.decks);
-        const solvable = decks === 1 && (this.settings.solvable || open === true);
+        const vegas = decks === 1 && this.settings.vegas === true;
+        const open = !vegas && this.settings.open === true;
+        const solvable = decks === 1 && !vegas && (this.settings.solvable || open);
         this.hideCards();
         this.showGame();
         const seed = await this.pickSeed(createSeed(), draw, solvable);
         if (seed === null) return;
         // 途中の対局は、次の配置が決まって始まる直前に消す（選んでいる間にやめれば残る）
         this.abandonFreeSave();
-        this.begin({ mode: 'free', seed, draw, decks, solvable, open, elapsed: 0, hints: 0 }, [], true);
+        this.begin({ mode: 'free', seed, draw, decks, solvable, open, ...(vegas && { vegas: true }), elapsed: 0, hints: 0 }, [], true);
     }
 
     resumeFree() {
         const raw = this.freeSave();
         if (!raw) return this.refreshTitle();
         this.showGame();
-        this.begin({ mode: 'free', seed: raw.seed, draw: normalizeDraw(raw.draw), solvable: raw.solvable !== false, open: raw.open === true, decks: normalizeDecks(raw.decks), elapsed: Number(raw.elapsed) || 0, hints: Number(raw.hints) || 0, recorded: raw.recorded === true, moved: raw.moved === true }, raw.commands, false);
+        this.begin({ mode: 'free', seed: raw.seed, draw: normalizeDraw(raw.draw), solvable: raw.solvable !== false, open: raw.open === true, decks: normalizeDecks(raw.decks), ...(raw.vegas === true && { vegas: true }), elapsed: Number(raw.elapsed) || 0, hints: Number(raw.hints) || 0, recorded: raw.recorded === true, moved: raw.moved === true }, raw.commands, false);
     }
 
     async startDaily() {
@@ -428,10 +453,10 @@ export default class UI {
     begin(session, commands, deal) {
         let game;
         try {
-            game = replay({ seed: session.seed, draw: session.draw, decks: session.decks, commands });
+            game = replay({ seed: session.seed, draw: session.draw, decks: session.decks, vegas: session.vegas, commands });
         } catch {
             // 保存が壊れていたら、同じ配置の最初から
-            game = createGame({ seed: session.seed, draw: session.draw, decks: session.decks });
+            game = createGame({ seed: session.seed, draw: session.draw, decks: session.decks, vegas: session.vegas });
         }
         this.session = { ...session, done: game.won };
         this.game = game;
@@ -439,7 +464,7 @@ export default class UI {
         this.clearHint();
         this.hideToast();
         this.where = null;
-        this.els.modeLabel.textContent = session.mode === 'daily' ? `今日の問題 ${dateLabel(session.dailyKey)}・${session.draw}枚めくり` : drawName(session.draw, session.open, session.decks);
+        this.els.modeLabel.textContent = session.mode === 'daily' ? `今日の問題 ${dateLabel(session.dailyKey)}・${session.draw}枚めくり` : drawName(session.draw, session.open, session.decks, session.vegas);
         if (deal && Motion.enabled()) {
             // 山札の位置に重ねてから、配る
             const { stockX } = this.metrics;
@@ -469,12 +494,12 @@ export default class UI {
         this.locked = false;
         this.stopTimer();
         this.race = race;
-        this.session = { mode: 'online', online: true, seed: game.seed, draw: game.draw, decks: game.decks ?? 1, elapsed: 0, hints: 0, done: game.won };
+        this.session = { mode: 'online', online: true, seed: game.seed, draw: game.draw, decks: game.decks ?? 1, vegas: game.vegas === true, elapsed: 0, hints: 0, done: game.won };
         this.game = game;
         this.clearHint();
         this.where = null;
         this.showGame();
-        this.els.modeLabel.textContent = `オンライン・${drawName(game.draw, false, game.decks)}`;
+        this.els.modeLabel.textContent = `オンライン・${drawName(game.draw, false, game.decks, game.vegas)}`;
         const deal = !game.commands.length && Motion.enabled();
         if (deal) {
             const { stockX } = this.metrics;
@@ -549,18 +574,24 @@ export default class UI {
         if (s.recorded && s.mode === 'daily') return;
         const entry = { seed: s.seed, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints, ...(s.recorded && { recorded: true }), ...(s.moved && { moved: true }) };
         if (s.mode === 'daily') save('daily', withDailyEntry(load('daily'), s.dailyKey, s.draw, entry));
-        else saveResume('save', { ...entry, draw: s.draw, solvable: s.solvable, ...(s.open && { open: true }), ...(s.decks === 2 && { decks: 2 }) });
+        else saveResume('save', { ...entry, draw: s.draw, solvable: s.solvable, ...(s.open && { open: true }), ...(s.decks === 2 && { decks: 2 }), ...(s.vegas && { vegas: true }) });
     }
 
     updateInfo() {
         this.els.moves.textContent = String(this.game ? this.game.commands.length : 0);
         this.els.time.textContent = formatTime(this.elapsedNow());
+        const vegas = this.game?.vegas === true;
+        this.els.score.hidden = !vegas;
+        if (vegas) this.els.score.textContent = `${points(vegasScore(this.game))}・`;
     }
 
     updateActions() {
         const game = this.game;
-        const playing = Boolean(game) && !game.won;
-        this.els.undo.disabled = !playing || !game.commands.length || this.locked;
+        const playing = Boolean(game) && !game.won && !this.session?.done;
+        this.els.undo.disabled = !playing || !canUndo(game) || this.locked;
+        // ベガスは、上がれなくても自分で終えて点を確定する
+        this.els.finishVegas.hidden = !playing || !game.vegas || this.isOnline;
+        this.els.finishVegas.disabled = this.locked;
         this.els.hint.disabled = !playing || this.locked;
         // オンラインでは、元に戻す・ヒントを出さない
         this.els.undo.hidden = this.isOnline;
@@ -572,7 +603,7 @@ export default class UI {
 
     play(command, { quiet = false } = {}) {
         const game = this.game;
-        if (!game || game.won) return false;
+        if (!game || game.won || this.session?.done) return false;
         if (this.isOnline && !this.race?.canPlay()) return false;
         const result = applyCommand(game, command);
         if (!result.ok) return false;
@@ -600,7 +631,8 @@ export default class UI {
         } else if (won) this.finish();
         else {
             this.persist();
-            if (!quiet && stuckAfterLap(game)) this.toast('山札を1周しても、進める手がありません。元に戻すか、新しいゲームを始めてください', 4200);
+            if (!quiet && game.vegas && !heuristicCommand(game)) this.toast('進める手がないようです。「終える」で点が決まります', 4200);
+            else if (!quiet && stuckAfterLap(game)) this.toast('山札を1周しても、進める手がありません。元に戻すか、新しいゲームを始めてください', 4200);
         }
         return true;
     }
@@ -623,7 +655,7 @@ export default class UI {
         const game = this.game;
         this.hideToast();
         if (!game || game.won || this.locked || this.isOnline || count > game.commands.length) return;
-        this.game = replay({ seed: game.seed, draw: game.draw, decks: game.decks, commands: game.commands.slice(0, -count) });
+        this.game = replay({ seed: game.seed, draw: game.draw, decks: game.decks, vegas: game.vegas, commands: game.commands.slice(0, -count) });
         this.session.moved = true;
         this.clearHint();
         music.play('cancel');
@@ -633,7 +665,7 @@ export default class UI {
 
     restart() {
         const s = this.session;
-        if (!s || this.locked || s.online) return;
+        if (!s || this.locked || s.online || (s.vegas && !s.done)) return;
         this.cancelResult?.();
         this.closeDialogs();
         if (s.done) {
@@ -667,7 +699,7 @@ export default class UI {
     }
 
     onPointerDown(event) {
-        if (this.press || this.locked || !this.game || this.game.won || event.button > 0) return;
+        if (this.press || this.locked || !this.game || this.game.won || this.session?.done || event.button > 0) return;
         const cardEl = event.target.closest('.card');
         const slotEl = event.target.closest('.slot');
         let grabbed = null;
@@ -764,7 +796,7 @@ export default class UI {
 
     async showHint() {
         const game = this.game;
-        if (!game || game.won || this.locked || this.isOnline) return;
+        if (!game || game.won || this.session?.done || this.locked || this.isOnline) return;
         this.clearHint();
         this.locked = true;
         this.updateActions();
@@ -834,6 +866,7 @@ export default class UI {
         const ms = Math.round(s.elapsed);
         let best = {};
         // 結果が付いたあとのやり直しは、記録に入れない
+        const score = s.vegas ? vegasScore(this.game) : null;
         if (s.recorded) {
             if (s.mode !== 'daily') saveResume('save', null);
         } else if (s.mode === 'daily') {
@@ -841,22 +874,27 @@ export default class UI {
             save('daily', withDailyEntry(load('daily'), s.dailyKey, s.draw, { seed: s.seed, done: { moves, ms, hints: s.hints } }));
             recordResult({ game: GAME, id: dailyResultId(s.dailyKey, s.draw), outcome: 'win' });
         } else {
-            best = recordGame(this.stats, s.draw, { won: true, moves, ms, hints: s.hints, open: s.open, decks: s.decks });
+            const { won } = this.game;
+            best = s.vegas
+                ? recordVegas(this.stats, s.draw, { won, score, moves, ms, hints: s.hints })
+                : recordGame(this.stats, s.draw, { won: true, moves, ms, hints: s.hints, open: s.open, decks: s.decks });
             saveResume('save', null);
-            recordResult({ game: GAME, id: `${GAME}-${s.seed}-${s.draw}${s.open ? '-open' : ''}${s.decks === 2 ? '-2deck' : ''}`, outcome: 'win' });
+            recordResult({ game: GAME, id: `${GAME}-${s.seed}-${s.draw}${s.open ? '-open' : ''}${s.decks === 2 ? '-2deck' : ''}${s.vegas ? '-vegas' : ''}`, outcome: won ? 'win' : 'loss' });
         }
         save('stats', this.stats);
-        music.play('win');
+        music.play(this.game.won ? 'win' : 'place');
         this.updateActions();
-        this.cancelResult = Motion.afterIdle(() => this.showResult({ daily: s.mode === 'daily' ? s.dailyKey : null, draw: s.draw, moves, ms, hints: s.hints, best, open: s.open, decks: s.decks }), 600);
+        const vegas = s.vegas ? { score, total: vegasRow(this.stats, s.draw).points, won: this.game.won } : null;
+        this.cancelResult = Motion.afterIdle(() => this.showResult({ daily: s.mode === 'daily' ? s.dailyKey : null, draw: s.draw, moves, ms, hints: s.hints, best, open: s.open, decks: s.decks, vegas }), 600);
     }
 
-    showResult({ daily, draw, moves, ms, hints, best, open = false, decks = 1 }) {
+    showResult({ daily, draw, moves, ms, hints, best, open = false, decks = 1, vegas = null }) {
         const { resultTitle, resultSub, resultList, resultBest, again, result } = this.els;
-        resultTitle.textContent = '上がり！';
+        resultTitle.textContent = vegas && !vegas.won ? 'ここまで' : '上がり！';
         const streak = daily ? dailyStreak(this.stats, daily) : 0;
-        resultSub.textContent = daily ? `今日の問題 ${dateLabel(daily)}・${draw}枚めくり${streak > 1 ? `・${streak}日連続` : ''}` : drawName(draw, open, decks);
+        resultSub.textContent = daily ? `今日の問題 ${dateLabel(daily)}・${draw}枚めくり${streak > 1 ? `・${streak}日連続` : ''}` : drawName(draw, open, decks, Boolean(vegas));
         const rows = [['手数', `${moves}手`], ['タイム', formatTime(ms)], ['ヒント', hints ? `${hints}回` : 'なし']];
+        if (vegas) rows.unshift(['点', points(vegas.score)], ['累計', points(vegas.total)]);
         resultList.innerHTML = rows.map(([name, value]) => `<dt>${name}</dt><dd>${value}</dd>`).join('');
         const updated = [best.bestMoves && '最少の手数', best.bestMs && '最短のタイム'].filter(Boolean);
         resultBest.hidden = !updated.length;
@@ -899,7 +937,8 @@ export default class UI {
             const later = this.game.waste.map(shortName).join(' ') || 'なし';
             this.els.stockOrder.textContent = `山札（次にめくる順）：${next}\nめくった札（戻すとこの順）：${later}`;
         }
-        this.els.restart.disabled = !this.game;
+        this.els.restart.disabled = !this.game || Boolean(s?.vegas && !s.done);
+        this.els.restart.textContent = s?.vegas && !s.done ? 'ベガスはやり直せません' : '最初からやり直す';
         // オンラインでは、やり直す・新しいゲームを出さない
         this.els.restart.hidden = this.isOnline;
         this.els.newGame.hidden = this.isOnline;
@@ -952,6 +991,14 @@ export default class UI {
             music.play('select');
             this.refreshTitle();
         });
+        els.vegas.addEventListener('click', event => {
+            const button = event.target.closest('button[data-vegas]');
+            if (!button) return;
+            this.settings.vegas = button.dataset.vegas === 'on';
+            save('settings', this.settings);
+            music.play('select');
+            this.refreshTitle();
+        });
         els.solvable.addEventListener('click', () => {
             this.settings.solvable = !this.settings.solvable;
             save('settings', this.settings);
@@ -989,6 +1036,7 @@ export default class UI {
         els.undo.addEventListener('click', () => this.undoMove());
         els.hint.addEventListener('click', () => this.showHint());
         els.auto.addEventListener('click', () => this.autoComplete());
+        els.finishVegas.addEventListener('click', event => this.confirmTwice(els.finishVegas, event, true, '点を決める？', () => this.finish()));
         els.menu.addEventListener('click', () => this.openMenu());
         els.restart.addEventListener('click', event => {
             const losing = Boolean(this.session && !this.session.done && this.game?.commands.length);
