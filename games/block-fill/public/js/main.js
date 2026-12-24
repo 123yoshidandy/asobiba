@@ -14,6 +14,7 @@ import { preventZoom, registerServiceWorker } from './pwa.mjs';
 import { music } from './music.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { sendResult } from './send-result.js';
+import { setupOnline } from './online.js';
 
 const $ = (id) => document.getElementById(id);
 const RESULT_DELAY_MS = 900;
@@ -25,6 +26,7 @@ let difficulty = normalizeDifficulty(load('difficulty'));
 let selected = null; // 押して選んだ形の場所（0〜2）
 let drag = null;     // { slot, pointer, x, y, moved, at, wasSelected }
 let resultTimer = 0;
+let race = null;    // オンラインの対戦の進め方（solo-race-kit の SoloRaceSession。online.js が渡す）
 
 const boardCells = Array.from({ length: SIZE * SIZE }, (_, i) => {
     const cell = document.createElement('div');
@@ -88,6 +90,7 @@ function toast(text) {
 }
 
 function place(slot, row, col) {
+    if (race && !race.canPlay()) return false;
     const events = [];
     if (!applyCommand(game, { type: 'place', slot, row, col }, (e) => events.push(e))) return false;
     selected = null;
@@ -95,7 +98,11 @@ function place(slot, row, col) {
     const n = done.rows.length + done.cols.length;
     music.play(n ? 'gain' : 'place');
     if (n) toast(`${n}列消した　+${done.gain}`);
-    if (game.phase === 'over') finish();
+    if (race) {
+        // オンラインは、ひとりの記録・保存に数えない。記録は race が送る
+        race.changed();
+        if (game.phase === 'over') toast('ほかの人を待っています');
+    } else if (game.phase === 'over') finish();
     else saveResume('save', { v: game.v, seed: game.seed, difficulty: game.difficulty, log: game.log, score: game.score });
     paint();
     paintTray();
@@ -158,10 +165,28 @@ function begin(next) {
     game = next;
     selected = null;
     showScreen('game');
-    saveResume('save', { v: game.v, seed: game.seed, difficulty: game.difficulty, log: game.log, score: game.score });
+    if (!race) saveResume('save', { v: game.v, seed: game.seed, difficulty: game.difficulty, log: game.log, score: game.score });
     paint();
     paintTray();
 }
+
+// ---------- オンライン（同じ並びの形で競う） ----------
+
+const online = {
+    onlineLeave: null, // オンラインの対戦中の「ホーム」（online.js が決める。確認してから部屋を出る）
+    toast,
+    closeDialogs: () => document.querySelectorAll('dialog[open]').forEach(d => d.close()),
+    beginOnline(next, session) {
+        race = session;
+        this.closeDialogs();
+        cancelDrag();
+        begin(next);
+    },
+    endOnline() {
+        race = null;
+        showTitle();
+    }
+};
 
 // ---------- 引っぱる ----------
 
@@ -284,7 +309,7 @@ $('resume').addEventListener('click', () => {
     if (saved) begin(saved);
     else showTitle();
 });
-$('home').addEventListener('click', showTitle);
+$('home').addEventListener('click', () => (race && online.onlineLeave ? online.onlineLeave() : showTitle()));
 $('again').addEventListener('click', () => {
     $('result').close();
     begin(createGame(createSeed(), game?.difficulty ?? difficulty));
@@ -302,6 +327,9 @@ window.__app = {
     debugPlace: (slot, row, col) => place(slot, row, col),
     debugReplay: () => replay(game.seed, game.difficulty, game.log)
 };
+
+// __app.online：NetplayLobby（mode・controller。scripts/online-e2e.mjs が使う）
+window.__app.online = setupOnline(online);
 
 // ホーム画面に置いて、オフラインでも開けるようにする（PWA）
 registerServiceWorker();

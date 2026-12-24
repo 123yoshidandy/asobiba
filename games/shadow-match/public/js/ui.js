@@ -19,6 +19,9 @@ export default class UI extends Shell {
     constructor() {
         super(rules);
         this.counts = true;
+        this.race = null;        // オンラインの対戦の進め方（solo-race-kit の SoloRaceSession。online.js が渡す）
+        this.onlineLeave = null; // オンラインの対戦中の「ホーム」（online.js が決める。確認してから部屋を出る）
+        document.addEventListener('visibilitychange', () => { if (!document.hidden && this.isOnline) this.startLoop(); });
         this.cpu = normalizeCpu(load('cpu'));
         document.querySelectorAll('.cpu-btn').forEach(button => button.addEventListener('click', () => {
             this.cpu = normalizeCpu(button.dataset.cpu);
@@ -55,8 +58,47 @@ export default class UI extends Shell {
         this.render();
     }
 
+    // ---------- オンライン（同じ問題で競う）。記録・続きからの保存には数えない。記録は race が送る ----------
+
+    get isOnline() { return Boolean(this.race); }
+
+    beginOnline(game, race) {
+        this.race = race;
+        $('pause').hidden = true; // オンラインは止められない
+        this.enter(game);
+    }
+
+    endOnline() {
+        this.race = null;
+        $('pause').hidden = false;
+        this.showTitle();
+    }
+
+    playing() { return super.playing() && (!this.race || this.race.canPlay()); }
+
+    persist() { if (!this.isOnline) super.persist(); }
+
+    record() {
+        if (this.isOnline) this.outcome = {};
+        else super.record();
+    }
+
+    // 結果の窓は、対戦の終わりに online.js が出す
+    finish() {
+        if (this.isOnline) this.toast('ほかの人を待っています');
+        else super.finish();
+    }
+
+    pause(note = '') { if (!this.isOnline) super.pause(note); }
+
+    showTitle() {
+        if (this.isOnline) this.onlineLeave?.();
+        else super.showTitle();
+    }
+
     // 止めている間は、影を見比べられないように隠す
     holdGame() {
+        if (this.isOnline) return false;
         const held = super.holdGame();
         if (held) $('field').classList.add('held');
         return held;
@@ -68,6 +110,8 @@ export default class UI extends Shell {
     }
 
     tick() {
+        // カウントダウン中・確定したあとは、時間を数えない
+        if (this.race && !this.race.canPlay()) return;
         rules.step(this.state, (e) => this.onEvent(e));
     }
 
@@ -77,6 +121,7 @@ export default class UI extends Shell {
         this.render();
         this.updateHud();
         this.persist();
+        this.race?.changed();
         this.startLoop();
     }
 
@@ -84,6 +129,7 @@ export default class UI extends Shell {
         if (event.type !== 'answer') return;
         // 時間切れのときも、続きから次の問題へ進めるように保存する
         this.persist();
+        this.race?.changed();
         music.play(event.right ? 'gain' : 'error', { volume: 0.7 });
         this.addLog(`${this.state.index + 1}問目：${event.right ? '正解' : event.choice < 0 ? '時間切れ' : 'まちがい'}`);
     }

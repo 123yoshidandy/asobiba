@@ -36,6 +36,7 @@
                 <div class="buttons">
                     <button id="resume" class="btn primary" hidden>続きから</button>
                     <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="online" class="btn secondary" hidden>オンラインで遊ぶ</button>
                 </div>
                 <p id="record" class="record"></p>
             </div>
@@ -53,6 +54,8 @@
                 <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg></button>
                 <a class="icon-btn feedback-link" href="../feedback/?game=block-fill" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
             </div>
+            <!-- オンラインの残り時間と、全員の結果（solo-race-kit の RaceHud が中に作る） -->
+            <div id="race-hud" class="race-hud"></div>
             <div class="field">
                 <div id="board" class="board" aria-label="盤"></div>
             </div>
@@ -93,6 +96,8 @@
             <h3>終わり</h3>
             <p>3つ置き切ると、次の3つが届きます。残った形がどこにも置けなくなったら終わりです。届く3つは、順番を選べば置き切れる組です。時間の制限はありません。</p>
             <p>途中のゲームは保存され、タイトルの「続きから」で戻れます。</p>
+            <h3>オンライン</h3>
+            <p>「オンラインで遊ぶ」で、2〜4人（CPU も入れられる。人間は2人以上）が同時に遊びます。全員が<strong>同じシード</strong>の形を、それぞれの盤に置いて、制限時間のあいだの点を競います。置けなくなったら、その点で確定します。届く3つは置き切れるものを出すので、盤の状態で少しずつ変わります。ひとりの記録には数えません。</p>
         </div>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>
