@@ -88,12 +88,12 @@ describe('勝つ確率', () => {
 describe('賭けの選び方', () => {
     const none = () => 0.9; // でたらめな手を選ばない乱数
 
-    it('やさしい：いまの手が強ければ賭け、弱ければ降りる（相手の札は見ない）', () => {
+    it('やさしい：降りずについていき、強い手でも上げない（相手の札は見ない）', () => {
         const legal = { fold: true, check: false, call: 10, bet: 20, raise: null };
         const strongHand = fakeView({ street: 7, down: 'AS AD AH', players: [{ up: 'AC KS 3C 8D' }, { up: '2S 5D 9H JC' }], legal });
         const weakHand = fakeView({ street: 7, down: '2S 5D 9H', players: [{ up: 'JC 7C 4D KS' }, { up: 'QS QD 7S 3H' }], legal });
-        expect(decide(strongHand, none, PROFILES.easy)).toEqual({ type: 'bet' });
-        expect(decide(weakHand, none, PROFILES.easy)).toEqual({ type: 'fold' });
+        expect(decide(strongHand, none, PROFILES.easy)).toEqual({ type: 'call' });
+        expect(decide(weakHand, none, PROFILES.easy)).toEqual({ type: 'call' });
         const free = { fold: false, check: true, call: null, bet: 20, raise: null };
         expect(decide({ ...weakHand, legal: free }, none, PROFILES.easy)).toEqual({ type: 'check' });
     });

@@ -5,7 +5,7 @@
  * - 手の強さ（strengthOf）：その手が、同じ枚数のランダムな手の何割に勝つか（0〜1）。役ごとの出やすさの表に、役の中の数字の大きさを足して出す
  * - 相手に勝つ確率（equity）は、ポットオッズ（コールに出す額 ÷ コールしたあとのポット）と比べて、降りる・続ける・上げるを決める
  *
- * - easy（やさしい）は、いまの自分の手の強さだけで素直に動く（強ければ賭ける・弱ければ降りる。表の札も、ポットオッズも見ない）。ときどきでたらめな手も打つ
+ * - easy（やさしい）は、降りずについていき、強い手では上げず、弱い手で賭けることがある（表の札も、ポットオッズも見ない）。ときどきでたらめな手も打つ
  * - normal（ふつう）は、相手の表向きの札（ペアが見えているか・高い札が並ぶか）と、ポットオッズで判断する。自分の手には、これから来る札の伸びも少し見込む。判断に少し揺れがある
  * - strong（つよい）は、見えている札（自分の札・全員の表の札・降りた人の表の札）を除いた残りから、相手の伏せ札と、これから配られる札を何十回も引いて、
  *   最後に勝てる割合を数える。賭けてきた相手は、強い伏せ札を持っていると読んで、引き直しで強い側を選ぶ。
@@ -228,14 +228,14 @@ function randomMove(legal, random) {
     return moves[Math.floor(random() * moves.length)];
 }
 
-// やさしい：いまの手の強さだけで素直に動く
-function simpleBet(view, s) {
+// やさしい：降りるのが苦手で、弱い手でもコールしてついていく。強い手のときは上げずに受け身で、弱い手で賭けることがある
+function simpleBet(view, s, random) {
     const { legal } = view;
     if (legal.call !== null) {
-        if (s >= 0.93) return 'aggressive';
-        return s >= 0.55 ? 'passive' : 'fold';
+        if (s >= 0.95) return 'passive';
+        return s < 0.3 && random() < 0.3 ? 'aggressive' : 'passive';
     }
-    return s >= 0.75 ? 'aggressive' : 'passive';
+    return s < 0.45 && random() < 0.5 ? 'aggressive' : 'passive';
 }
 
 // 勝つ確率とポットオッズで決める。意図を返す
@@ -268,7 +268,7 @@ export function plan(view, random, profile = PROFILES.normal) {
     const { legal } = view;
     if (profile.random) return { command: randomMove(legal, random), equity: null };
     if (profile.wild && random() < profile.wild) return { command: randomMove(legal, random), equity: null };
-    if (profile.simple) return { command: finalize(legal, simpleBet(view, madeStrength(ownCards(view)))), equity: null };
+    if (profile.simple) return { command: finalize(legal, simpleBet(view, madeStrength(ownCards(view)), random)), equity: null };
     let equity = profile.model
         ? monteCarloEquity(view, random, profile.samples, true)
         : visibleEquity(view);
