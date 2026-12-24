@@ -219,6 +219,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .card.gone { visibility: hidden; }
 .card.matched .front-side { box-shadow: 0 0 0 3px var(--gold), 0 0 14px rgba(242, 193, 78, .8); }
 .card.missed .front-side { box-shadow: 0 0 0 2px rgba(0, 0, 0, .45); filter: brightness(.9); }
+.card.swapped .back-side { box-shadow: 0 0 0 3px #fff, 0 0 12px rgba(255, 255, 255, .8); }
 .card.recommended .back-side { box-shadow: 0 0 0 3px var(--gold), 0 0 12px rgba(242, 193, 78, .9); animation: glow 1s ease-in-out infinite alternate; }
 @keyframes glow { to { box-shadow: 0 0 0 3px var(--gold), 0 0 3px rgba(242, 193, 78, .5); } }
 .card.playable:active .inner { transform: scale(.94); }

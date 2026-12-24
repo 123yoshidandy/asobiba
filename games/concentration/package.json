@@ -9,11 +9,14 @@
   },
   "portal": {
     "variants": [
-      "3枚そろえる"
+      "3枚そろえる",
+      "札の入れ替え"
     ],
     "playingCards": true,
     "original": "Concentration",
-    "aliases": ["しんけいすいじゃく"],
+    "aliases": [
+      "しんけいすいじゃく"
+    ],
     "genres": [
       "カードゲーム"
     ],

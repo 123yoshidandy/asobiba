@@ -25,7 +25,7 @@ const START_KEY = `${SETTINGS_KEY}.start`;
 const BEST_KEY = 'concentration.best';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 // 再生の間（ミリ秒）
-const STEP_MS = { flipOwn: 230, flip: 420, match: 520, take: 380, miss: 950, hide: 300 };
+const STEP_MS = { flipOwn: 230, flip: 420, match: 520, take: 380, miss: 950, hide: 300, swap: 1100 };
 const GAP_PX = 5;
 
 const $ = (selector) => document.querySelector(selector);
@@ -44,10 +44,11 @@ function loadSettings(key = SETTINGS_KEY) {
             players: Number.isInteger(players) && players >= 1 && players <= MAX_PLAYERS ? players : 2,
             count: normalizeCount(saved.count),
             level: normalizeLevel(saved.level),
-            triple: saved.triple === true
+            triple: saved.triple === true,
+            swap: saved.swap === true
         };
     } catch {
-        return { players: 2, count: normalizeCount(), level: 'normal', triple: false };
+        return { players: 2, count: normalizeCount(), level: 'normal', triple: false, swap: false };
     }
 }
 
@@ -65,8 +66,8 @@ function loadBest() {
     }
 }
 
-// ベストは、そろえる枚数ごとに分ける（2枚は、これまでどおり枚数だけ）
-const bestKey = (count, triple) => (triple ? `t${count}` : count);
+// ベストは、そろえる枚数と入れ替えのあるなしで分ける（2枚・入れ替えなしは、これまでどおり枚数だけ）
+const bestKey = (count, triple, swap) => (triple || swap ? `${swap ? 's' : ''}${triple ? 't' : ''}${count}` : count);
 
 // 手数が少ないほうがよい。同じ手数なら、タイムが短いほうがよい
 const better = (a, b) => !b || a.turns < b.turns || (a.turns === b.turns && a.ms < b.ms);
@@ -92,7 +93,8 @@ export default class UI {
             settings: [
                 { key: 'count', label: '枚数', options: COUNTS.map(count => ({ value: count, label: `${count}枚` })) },
                 { key: 'level', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) },
-                { key: 'triple', label: 'そろえる数', options: [{ value: false, label: '2枚' }, { value: true, label: '3枚（札は24・30・39）' }] }
+                { key: 'triple', label: 'そろえる数', options: [{ value: false, label: '2枚' }, { value: true, label: '3枚（札は24・30・39）' }] },
+                { key: 'swap', label: '入れ替え', options: [{ value: false, label: 'なし' }, { value: true, label: '3手ごと' }] }
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onUpdate(),
@@ -198,7 +200,7 @@ export default class UI {
         saveStartSettings(START_KEY, this.settings);
         const { players: count, level } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: { count: this.settings.count, triple: this.settings.triple }, level });
+        this.startGame({ players, options: { count: this.settings.count, triple: this.settings.triple, swap: this.settings.swap }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -238,6 +240,7 @@ export default class UI {
         pick('#count-select', 'count', normalizeCount);
         pick('#level', 'level', normalizeLevel);
         pick('#size-select', 'triple', value => value === '3');
+        pick('#swap-select', 'swap', value => value === 'on');
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
@@ -304,9 +307,10 @@ export default class UI {
         // 3枚そろえるときは、札の数が変わる（54枚は39枚と同じになるので出さない）
         const counts = s.triple ? COUNTS.filter(count => count !== 54) : COUNTS;
         segment('#count-select', counts.map(count => [count, `${s.triple ? TRIPLE_COUNTS[count] : count}枚`]), s.triple && s.count === 54 ? 52 : s.count);
+        segment('#swap-select', [['off', 'なし'], ['on', '3手ごと']], s.swap ? 'on' : 'off');
         segment('#level', Object.entries(LEVELS), s.level);
         $('#level-row').hidden = s.players === 1;
-        const best = loadBest()[s.triple ? bestKey(TRIPLE_COUNTS[s.count], true) : s.count];
+        const best = loadBest()[bestKey(s.triple ? TRIPLE_COUNTS[s.count] : s.count, s.triple, s.swap)];
         const notes = [s.players === 1
             ? `手数とタイムを競います${best ? `（ベスト ${best.turns}手・${formatTime(best.ms)}）` : ''}`
             : `CPU ${s.players - 1}人と対戦します`];
@@ -347,7 +351,7 @@ export default class UI {
         const { view, display } = this;
         const you = view.you;
         if (this.paused || view.phase !== 'play' || you === null || view.turn !== you || this.actor !== you) return false;
-        if (this.queue.some(e => e.seat !== undefined && e.seat !== you)) return false;
+        if (this.queue.some(e => (e.seat !== undefined && e.seat !== you) || e.type === 'swap')) return false; // 入れ替わる様子は飛ばさない
         if (display.open.some(o => o.index === index)) return false;
         clearTimeout(this.timer);
         this.timer = null;
@@ -400,7 +404,7 @@ export default class UI {
     // ビューやイベントの状態から、画面に描く状態を作る
     fromState(state) {
         const { phase, count, turn, turns, taken, open, players } = state;
-        return structuredClone({ phase, count, turn, turns, taken, open, players, matched: [], missed: [] });
+        return structuredClone({ phase, count, turn, turns, taken, open, players, matched: [], missed: [], swapped: [] });
     }
 
     // イベントを display に当てて描く。次までの間（ミリ秒）を返す。null なら止める
@@ -443,6 +447,17 @@ export default class UI {
             this.display = this.fromState(event.state);
             this.render();
             return STEP_MS.hide;
+        case 'swap': {
+            // 入れ替わる2枚を交差させて飛ばす。動きを減らす設定でも分かるように、枠も付ける
+            this.display = this.fromState(event.state);
+            this.display.swapped = [...event.indexes];
+            this.render();
+            const els = event.indexes.map(index => this.cardEls[index]);
+            const rects = els.map(el => Motion.rectOf(el));
+            els.forEach((el, i) => Motion.fly(rects[1 - i], rects[i], { content: backHtml(), duration: 700, hide: el, lift: i === 0 }));
+            music.play('notify');
+            return STEP_MS.swap;
+        }
         case 'end':
             this.display = this.fromState(event.state);
             this.render();
@@ -585,6 +600,7 @@ export default class UI {
             el.className = ['card', state,
                 d.matched.includes(index) ? 'matched' : '',
                 d.missed.includes(index) ? 'missed' : '',
+                d.swapped.includes(index) ? 'swapped' : '',
                 playable && state === 'down' ? 'playable' : ''].filter(Boolean).join(' ');
             el.disabled = state === 'gone';
         });
@@ -598,6 +614,7 @@ export default class UI {
         let text = '';
         if (d.matched.length > 0) text = 'そろいました';
         else if (d.missed.length > 0) text = 'ちがう数字でした';
+        else if (d.swapped.length > 0) text = '札が入れ替わりました';
         else if (d.phase === 'end') text = '終わりです';
         else if (this.canFlip()) text = view.open.length > 0 ? 'もう1枚めくる' : this.isSolo() ? `カードを${view.size}枚めくる` : `あなたの番です。カードを${view.size}枚めくる`;
         else if (d.turn !== view.you) text = `${d.players[d.turn].name}の番`;
@@ -639,7 +656,7 @@ export default class UI {
             const mine = { turns: view.turns, ms: Math.round(this.controller.elapsedMs?.() ?? 0) };
             const best = loadBest();
             const hinted = this.controller.hinted === true;
-            const key = bestKey(view.count, view.size === 3);
+            const key = bestKey(view.count, view.size === 3, view.swap === true);
             const isBest = first && !hinted && better(mine, best[key]);
             if (isBest) {
                 best[key] = mine;

@@ -58,7 +58,7 @@ export function memoryOf(game, seat, profile = PROFILES.normal) {
             if (game.taken[index] !== null) continue;
             const age = seen.length - 1 - order;
             const kept = age < profile.span
-                || mix(game.options.seed, seat + 1, index + 1, order + 1) / 2 ** 32 < (profile.keep ?? 0);
+                || mix(game.options.seed, seat + 1, (game.origin?.[index] ?? index) + 1, order + 1) / 2 ** 32 < (profile.keep ?? 0);
             if (kept) memory.set(index, game.cards[index]);
         }
     }
