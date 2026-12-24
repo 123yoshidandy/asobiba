@@ -20,6 +20,7 @@ export default level.remember({
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     allowCpu: true,
+    maxSpectators: 8,
 
     // ロビーで CPU の強さを選ぶ
     settings: level,
@@ -36,6 +37,8 @@ export default level.remember({
     restore: (saved) => Game.replay(saved.players, saved.options, saved.commands),
 
     view: (game, seat) => createGameView(game, seat),
+    // 観戦者のビュー。庭も場も表向きで、隠すのは山札の並びだけ（プレイヤーのビューと同じく枚数だけ）
+    spectatorView: (game) => createGameView(game, null),
 
     // 利用者ごとの記録：勝者は game.result.winnerIds（プレイヤーの番号＝席）。終わっていなければ null
     result: (game) => (game.result ? { winners: game.result.winnerIds } : null),

@@ -454,12 +454,11 @@ export default class UI {
             this.renderResult(view);
         };
         const again = () => (this.controller?.isOnline ? this.online.rematch() : this.startLocal(this.localPlayers));
+        const watching = Boolean(this.controller?.lobby?.spectator);
         if (this.resultFolded) {
             const bar = element('div', { className: 'buttons' });
-            bar.append(
-                element('button', { className: 'primary', text: 'もう一度', onClick: again }),
-                element('button', { text: '結果', onClick: () => fold(false) })
-            );
+            if (!watching) bar.append(element('button', { className: 'primary', text: 'もう一度', onClick: again }));
+            bar.append(element('button', { text: '結果', onClick: () => fold(false) }));
             result.append(bar);
             return;
         }
@@ -470,7 +469,9 @@ export default class UI {
             element('p', { className: 'hint', text: reason })
         );
         const buttons = element('div', { className: 'buttons' });
-        if (this.controller?.isOnline) {
+        if (watching) {
+            // 観戦者には「もう一度」を出さない
+        } else if (this.controller?.isOnline) {
             // 対戦後は、ロビーに戻って、ホストの「ゲーム開始」で同じ顔ぶれで再戦する
             buttons.append(element('button', { className: 'primary', text: 'もう一度', onClick: again }));
             if (!this.controller.isHost()) {
@@ -508,7 +509,9 @@ export default class UI {
 
     // 自分の番の操作の案内（ほかの人の番は案内しない）
     guideText(view) {
-        if (view.result || !view.me || view.current !== view.me) return null;
+        if (view.result) return null;
+        if (this.controller?.lobby?.spectator) return `観戦中。${view.current.name}の番`;
+        if (!view.me || view.current !== view.me) return null;
         if (!this.isMyTurn(view)) return '送信中…';
         if (!view.holding) return this.canOnlyDraw(view) ? 'あなたの番！ 山札から引きます' : 'あなたの番！ 山札を引くか、場から取ろう';
         return view.holding.from === 'pool' ? 'クローバーを庭に埋めるか、場に出そう' : 'クローバーを庭に埋めよう';

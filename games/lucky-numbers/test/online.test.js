@@ -160,3 +160,18 @@ describe('オンライン対戦（ゲームの定義）', () => {
         expect(finder.last('rooms').rooms).toEqual([]);
     });
 });
+
+describe('観戦', () => {
+    it('観戦者には山札の並びが入らないビューが届き、操作は断られる', async () => {
+        const server = createTestServer(game);
+        const clients = await server.createRoom(['あき', 'はる']);
+        await clients[0].send('start');
+        const watcher = server.connect();
+        await watcher.send('join', { roomCode: clients[0].last('joined').roomCode, name: '見る人', spectate: true });
+        const view = watcher.last('state').view;
+        expect(view.viewerId).toBeNull();
+        expect(view.pool).toBeUndefined();
+        await watcher.send('command', { command: { type: 'draw' } });
+        expect(watcher.last('error').code).toBe('spectator');
+    });
+});
