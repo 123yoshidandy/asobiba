@@ -645,7 +645,7 @@ export default class UI {
         const storm = mine && v.phase === 'storm' && !launch;
         pass.lastChild.textContent = launch ? '離陸' : storm ? '嵐を引く' : acting && v.actionsLeft > 0 ? `終える(${v.actionsLeft})` : '終える';
         pass.title = acting && !launch ? `残り${v.actionsLeft}回の行動を残して終える` : '';
-        set('pass', acting || storm);
+        set('pass', acting || storm || launch);
         $('hint').hidden = !this.controller || !!v.result || Boolean(this.controller.isOnline); // ヒントはローカル対戦だけ
         $('hint').disabled = !acting;
         // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
