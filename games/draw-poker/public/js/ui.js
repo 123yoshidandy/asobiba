@@ -6,7 +6,7 @@
  * ほかの人の席は上に横に並べ、真ん中にポットと、ショーダウンで開いた手を出し、自分の手札は下に置く
  */
 
-import { MAX_RAISES, HAND_SIZE, HAND_COUNTS, WILDS, normalizeWild, evaluate, splitResult } from './game.js';
+import { MAX_RAISES, HAND_SIZE, HAND_COUNTS, WILDS, normalizeWild, evaluate, ruleKey, splitResult } from './game.js';
 import { LEVELS, normalizeLevel, adviceFromView } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -31,6 +31,8 @@ const STEP_MS = { deal: 1000, check: 500, bet: 700, raise: 700, call: 650, fold:
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
+const GOALS = { off: '強い手', on: '弱い手(2-7)' };
+
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = loadJson(key, {});
@@ -39,10 +41,11 @@ function loadSettings(key = SETTINGS_KEY) {
             count: count >= 2 && count <= 5 ? count : 4,
             level: normalizeLevel(saved.level),
             hands: HAND_COUNTS.includes(Number(saved.hands)) ? Number(saved.hands) : 10,
-            wild: normalizeWild(saved.wild)
+            wild: normalizeWild(saved.wild),
+            lowball: saved.lowball === true && normalizeWild(saved.wild) === 'none'
         };
     } catch {
-        return { count: 4, level: 'normal', hands: 10, wild: 'none' };
+        return { count: 4, level: 'normal', hands: 10, wild: 'none', lowball: false };
     }
 }
 
@@ -74,7 +77,8 @@ export default class UI {
             settings: [
                 { key: 'level', label: 'CPU の強さ', options: options(LEVELS) },
                 { key: 'hands', label: 'ハンド数', options: options(HANDS) },
-                { key: 'wild', label: 'ワイルド', options: options(WILDS) }
+                { key: 'wild', label: 'ワイルド', options: options(WILDS) },
+                { key: 'lowball', label: '勝ち方', options: options(GOALS) }
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onUpdate(),
@@ -153,9 +157,9 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { count, level, hands, wild } = this.settings;
+        const { count, level, hands, wild, lowball } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: { hands, wild }, level });
+        this.startGame({ players, options: { hands, wild, ...(lowball ? { lowball: true } : {}) }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -192,6 +196,7 @@ export default class UI {
         choose('#level', 'level', normalizeLevel);
         choose('#hands', 'hands', Number);
         choose('#wild', 'wild', normalizeWild);
+        choose('#goal', 'lowball', value => value === 'on');
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
@@ -266,6 +271,14 @@ export default class UI {
         segment('#level', LEVELS, this.settings.level);
         segment('#hands', HANDS, this.settings.hands);
         segment('#wild', WILDS, this.settings.wild);
+        segment('#goal', GOALS, this.settings.lowball ? 'on' : 'off');
+        $('.more-note').textContent = this.settings.lowball ? '：弱い手が勝つ' : '';
+        // 弱い手が勝つ遊び方とワイルドは併用できない（選べない側のボタンを止めて、理由を出す）
+        const { lowball, wild } = this.settings;
+        $('#goal').querySelector('[data-value="on"]').disabled = wild !== 'none';
+        $('#wild').querySelectorAll('button:not([data-value="none"])').forEach(button => { button.disabled = lowball; });
+        $('#goal-note').hidden = !lowball && wild === 'none';
+        $('#goal-note').textContent = lowball ? '弱い手が勝つ遊び方では、ワイルドは使えません' : 'ワイルドを使うときは、弱い手が勝つ遊び方は選べません';
     }
 
     renderTitleArt() {
@@ -683,7 +696,7 @@ export default class UI {
         const me = d.players[you];
         const active = d.phase !== 'end' && d.turn === you;
         $('#me').className = `me ${active ? 'active' : ''}`;
-        const ev = d.hand.length === HAND_SIZE ? evaluate(d.hand, d.rules.wild) : null;
+        const ev = d.hand.length === HAND_SIZE ? evaluate(d.hand, ruleKey(d.rules)) : null;
         const label = ev && me.inHand ? `<span class="me-hand" title="いまの手">${escapeHtml(ev.label)}</span>` : '';
         const state = me.status === 'out' ? '<span class="badge out">脱落</span>' : d.phase === 'end' ? '' : !me.inHand ? '<span class="badge fold">降り</span>' : me.allIn ? '<span class="badge allin">オールイン</span>' : me.street > 0 && this.betting() ? `<span class="s-bet">賭け ${me.street}</span>` : '';
         $('#me').innerHTML = `<span class="me-name">${escapeHtml(me.name)}</span>${d.dealer === you ? '<span class="dealer" title="親">親</span>' : ''}${this.saysHtml(you)}

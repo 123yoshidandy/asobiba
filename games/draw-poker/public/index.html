@@ -47,6 +47,15 @@
                 <div class="row"><span class="row-label">ワイルド</span>
                     <div class="segment" id="wild" role="radiogroup" aria-label="ワイルドカード"></div>
                 </div>
+                <details class="more-settings">
+                    <summary>くわしい設定<span class="more-note"></span></summary>
+                    <div class="more-body">
+                        <div class="row"><span class="row-label">勝ち方</span>
+                            <div class="segment" id="goal" role="radiogroup" aria-label="勝つ手"></div>
+                        </div>
+                        <p id="goal-note" class="muted note" hidden></p>
+                    </div>
+                </details>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -112,6 +121,7 @@
             <div data-pic="high"></div>
             <div data-pic="low"></div>
             <p><strong>ワイルド</strong>（始める前に選べます。最初は「なし」）：「ジョーカー」はジョーカー1枚を足し、「2の札」は4枚の2がワイルドになります。ワイルドは、好きな数字・スートの札の代わりになり、手がいちばん強くなる札として数えます。同じ数字5枚の<strong>ファイブカード</strong>が、いちばん強い役になります。</p>
+            <p><strong>弱い手が勝つ</strong>（2-7ローボール。始める前に「勝ち方」で選びます）：上の順が逆になり、弱い手ほど勝ちます。いちばん良いのは、スートがそろっていない 7-5-4-3-2 です。A はいつも大きい数字で、ストレートとフラッシュも役に数える（＝不利になる）ので、気をつけます。同じ役どうしは、大きい数字が小さいほうが勝ちです。ワイルドとは一緒に使えません。</p>
             <h3 data-tab="ベット">ベット</h3>
             <p>2回のベットがあります。1回目は10枚、2回目は20枚の単位で賭けます。</p>
             <div data-pic="bet"></div>

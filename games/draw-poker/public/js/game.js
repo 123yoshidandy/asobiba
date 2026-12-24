@@ -23,6 +23,10 @@
  * - ファイブカード（同じ数字の5枚）が、ロイヤルフラッシュより強い役になる
  * - フラッシュの中のワイルドは、手にないいちばん強い数字になる。同じ役なら、ワイルドを使った手と使わない手は同じ強さ
  *
+ * 設定（options.lowball）：弱い手が勝つ（2-7ローボール）。役の順が逆になり、いちばん強いのは 7-5-4-3-2（そろっていないスート）
+ * - A はいつも一番大きい数字（A-2-3-4-5 はストレートではなく、A のハイカード）。ストレートとフラッシュは役になる（＝不利）
+ * - ワイルドとは併用できない。交換の枚数や賭け方は同じ
+ *
  * 公式のルールが1つに決まっていないので、次のように決めた
  * - オールインしたとき、本人が出した分までのポット（サイドポット）に分ける。オールインの人も、札の交換には加わる
  * - チップが足りないときは、あるだけでコール（オールイン）できる。ベット・レイズは、単位の分が足りなければできない（チェック・コールだけ）
@@ -57,6 +61,8 @@ export const JOKER = 'JK';
 export const WILDS = { none: 'なし', joker: 'ジョーカー', deuces: '2の札' };
 // 知らない値と、項目のない古い保存は「なし」
 export const normalizeWild = (value) => (Object.hasOwn(WILDS, value) ? value : 'none');
+// 役の調べ方の区別：弱い手が勝つときは 'low'、ほかはワイルドの設定
+export const ruleKey = (rules) => (rules?.lowball ? 'low' : rules?.wild ?? 'none');
 export const deckFor = (wild) => (wild === 'joker' ? [...DECK, JOKER] : [...DECK]);
 export const isWild = (card, wild) => (card === JOKER) || (wild === 'deuces' && card[0] === '2');
 export const isCard = (card) => typeof card === 'string' && (card === JOKER || DECK.includes(card));
@@ -78,6 +84,7 @@ export const rankText = (value) => RANK_TEXT[value] ?? String(value);
 // 5枚の役を調べる。score が大きいほど強く、同じなら同点。category：0（ハイカード）〜9（ロイヤルフラッシュ）・10（ファイブカード。ワイルドがあるときだけ）
 export function evaluate(cards, wild = 'none') {
     if (cards.length !== HAND_SIZE) throw new Error('手札は5枚です');
+    if (wild === 'low') return evaluateLow(cards);
     const naturals = wild === 'none' ? cards : cards.filter(c => !isWild(c, wild));
     return naturals.length === cards.length ? evaluateNatural(cards) : evaluateWild(naturals, HAND_SIZE - naturals.length);
 }
@@ -86,6 +93,16 @@ function result(category, tiebreak) {
     let score = category;
     for (let i = 0; i < 5; i++) score = score * 15 + (tiebreak[i] ?? 0);
     return { category, name: HAND_NAMES[category], tiebreak, score, label: handLabel(category, tiebreak) };
+}
+
+// 弱い手が勝つ（2-7）：役の調べ方は同じで、score の向きを逆にする（大きいほど勝つ）。A-2-3-4-5 はストレートにしない
+function evaluateLow(cards) {
+    let ev = evaluateNatural(cards);
+    if ((ev.category === 4 || ev.category === 8) && ev.tiebreak[0] === 5) {
+        ev = result(ev.category === 8 ? 5 : 0, cards.map(rankValue).sort((a, b) => b - a));
+    }
+    const label = ev.category === 0 ? `${ev.name}（${ev.tiebreak.map(rankText).join('-')}）` : ev.label;
+    return { ...ev, score: -ev.score, label };
 }
 
 // naturals がすべて入る、いちばん強いストレートの最高の数字（作れなければ 0）。A-2-3-4-5 は 5
@@ -226,6 +243,10 @@ export default class Game {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed, hands: normalizeHands(options.hands), wild: normalizeWild(options.wild) };
+        if (options.lowball === true) {
+            this.options.lowball = true;
+            this.options.wild = 'none';
+        }
         if (options.level !== undefined) this.options.level = String(options.level); // CPU の強さ（オンライン対戦で、部屋の設定を残す）
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
@@ -501,7 +522,7 @@ export default class Game {
 
     showdown() {
         const contenders = this.players.filter(p => p.inHand);
-        const evals = new Map(contenders.map(p => [p.id, evaluate(p.hand, this.options.wild)]));
+        const evals = new Map(contenders.map(p => [p.id, evaluate(p.hand, ruleKey(this.options))]));
         const pots = splitPots(this.players);
         const payouts = {};
         const potResults = pots.map(pot => {
@@ -583,7 +604,7 @@ export default class Game {
             current: this.current,
             unit: this.unit,
             raises: this.raises,
-            rules: { ante: ANTE, units: BET_UNITS, maxRaises: MAX_RAISES, startChips: START_CHIPS, wild: this.options.wild },
+            rules: { ante: ANTE, units: BET_UNITS, maxRaises: MAX_RAISES, startChips: START_CHIPS, wild: this.options.wild, ...(this.options.lowball ? { lowball: true } : {}) },
             lastHand: this.lastHand ? structuredClone(this.lastHand) : null,
             players: this.players.map(p => ({
                 id: p.id, name: p.name, isCPU: p.isCPU, chips: p.chips, count: p.hand.length,

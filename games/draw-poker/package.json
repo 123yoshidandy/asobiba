@@ -9,6 +9,9 @@
   },
   "portal": {
     "playingCards": true,
+    "variants": [
+      "弱い手が勝つ"
+    ],
     "original": "ドローポーカー",
     "genres": [
       "カードゲーム"
