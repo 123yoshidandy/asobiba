@@ -8,6 +8,7 @@
 //   お気に入り（カードの ☆ と「★ お気に入り」の絞り込み。scripts/portal/favorites.js）も写す
 //   「最近遊んだゲーム」（端末に残した、開いた時刻。scripts/portal/recent.js）と「よく遊んでいるゲーム」（記録の回数の順。同じファイル）も写す
 //   右上の歯車の「設定」ダイアログ（ログイン・横並びの欄の表示・サウンドの初期値。scripts/portal/settings.js・settings-model.js）も写す
+//   設定の下の「記録の引っ越し」（端末の保存のファイルへの書き出しと読み込み。scripts/portal/backup.js・backup-view.js）も写す
 //   一覧の標準の並びは、名前の読みの順（filter.js の compareByReading。フォルダ名の順ではない）
 // - オンライン対戦の接続先 online-url.js（リポジトリの直下。全ゲームで1か所）を、_site の直下に写す。各ゲームは js/netplay/netplay-lobby.js の loadDeployedServerUrl で読む
 // - service worker が先に読むファイルが、写した先にすべてあるかを確かめる
@@ -25,6 +26,7 @@ import { listGames, publicDirOf } from './lib/games.mjs';
 import { readPrecache } from '../packages/pwa/tools/precache.mjs';
 import { escapeHtml } from './portal/html.js';
 import { loadAdded } from './portal/added.mjs';
+import { storagePrefixes } from './standards/rules.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const gamesDir = join(root, 'games');
@@ -106,6 +108,13 @@ const cards = entries.map(({ game, name, shortName, icon, color, players, origin
                 <span class="hit" hidden></span>
             </a><button type="button" class="fav" data-fav="${escapeHtml(game)}" aria-pressed="false" aria-label="${escapeHtml(name)} をお気に入りにする" hidden>☆</button></li>`;
 }).join('\n');
+
+// 「記録の引っ越し」（scripts/portal/backup.js）が、このサイトの保存を見分けるための、保存の名前の頭。ゲームの名前と、各ゲームの JS にある頭
+const sources = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.isDirectory()) return ['netplay', 'sound', 'motion'].includes(entry.name) ? [] : sources(join(dir, entry.name));
+    return /\.(js|html)$/.test(entry.name) ? [readFileSync(join(dir, entry.name), 'utf8')] : [];
+});
+const backupPrefixes = [...new Set(games.flatMap((game) => [game, ...sources(publicDirOf(gamesDir, game)).flatMap((text) => [...storagePrefixes(text)])]))].sort();
 
 // 設定の歯車の絵（自作）。8つの歯と、まんなかの穴（evenodd で抜く）
 const gearPath = (() => {
@@ -524,6 +533,29 @@ ${modulePreloads(['page.js', 'stats.js', 'settings.js', 'rooms.js'])}
             <label class="settings-row"><input type="radio" name="sound-default" value="off">オフ</label>
             <p class="settings-note">まだサウンドのボタンを切り替えていないゲームを開いたときの状態です。ゲームの中で切り替えたあとは、そのゲームの選んだ状態が優先されます</p>
         </fieldset>
+        <section class="settings-section" id="backup-section" aria-labelledby="backup-title" data-prefixes="${escapeHtml(backupPrefixes.join(' '))}">
+            <h3 id="backup-title">記録の引っ越し</h3>
+            <p class="settings-note">この端末の記録（途中の対局・成績・設定など）を1つのファイルにして、別の端末で読み込めます。ログインの名前と、オンライン対戦の参加情報は入りません（別の端末では、同じ名前でログインしてください）。読み込むのは、自分で書き出したファイルだけにしてください</p>
+            <div class="settings-account">
+                <button type="button" id="backup-save" class="tool">ファイルに保存</button>
+                <button type="button" id="backup-share" class="tool" hidden>共有して送る</button>
+                <button type="button" id="backup-load" class="tool">ファイルから読み込む</button>
+                <input type="file" id="backup-file" accept=".json,application/json" hidden>
+            </div>
+            <p class="settings-note" id="backup-status" role="status" aria-live="polite" style="overflow-wrap: anywhere"></p>
+            <div id="backup-confirm" hidden>
+                <fieldset id="backup-conflict" style="margin: 0; padding: 0; border: 0">
+                    <legend>ぶつかる記録の扱い</legend>
+                    <label class="settings-row"><input type="radio" name="backup-conflict" value="keep" checked>今の端末を残す</label>
+                    <label class="settings-row"><input type="radio" name="backup-conflict" value="replace">ファイルで置き換える</label>
+                </fieldset>
+                <div class="settings-account">
+                    <button type="button" id="backup-apply" class="tool primary">読み込む</button>
+                    <button type="button" id="backup-cancel" class="tool">やめる</button>
+                </div>
+            </div>
+            <div class="settings-account"><button type="button" id="backup-reload" class="tool primary" hidden>画面を読み直す</button></div>
+        </section>
     </dialog>
     <dialog id="stats-dialog" aria-labelledby="stats-title">
         <div class="stats-head">

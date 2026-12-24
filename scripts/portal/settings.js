@@ -3,6 +3,7 @@
 // 値は settings-model.js が localStorage に保存する（変えたらすぐ効く。page.js が欄を、各ゲームの音のエンジンが初期値を読む）
 import { currentUser, flushResults, login, normalizeName, pendingResults, resolveStatsUrl } from './user-stats.js';
 import { renameAccount, sharedSettings, SHELVES, SOUND_VOLUMES } from './settings-model.js';
+import './backup-view.js';
 
 const $ = (id) => document.getElementById(id);
 const open = $('settings-open');
