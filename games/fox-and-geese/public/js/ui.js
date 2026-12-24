@@ -23,6 +23,7 @@ import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'fox-and-geese.settings';
 const RESULT_DELAY_MS = 1300;
+const REPEAT_GUARD_MS = 450;   // 着地点を選んだ直後は、同じ点の押し直し（そこで止める）を受けない
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -240,7 +241,11 @@ class UI {
         });
         $('#board').addEventListener('click', (event) => {
             const cell = event.target.closest('[data-sq]');
-            if (cell) this.onCell(Number(cell.dataset.sq));
+            if (!cell) return;
+            const sq = Number(cell.dataset.sq);
+            // 二度押しで番が終わらないようにする（キーボードは通す）
+            if (event.detail > 0 && this.picked?.sq === sq && performance.now() < this.picked.until) return;
+            this.onCell(sq);
         });
     }
 
@@ -298,12 +303,15 @@ class UI {
                 const extendable = view.moves.some(m => m.path.length > path.length && path.every((v, i) => m.path[i] === v));
                 if (!extendable) return this.send(path);
                 this.path = path;
+                this.picked = { sq, until: performance.now() + REPEAT_GUARD_MS };
                 music.play('select');
                 this.render();
                 return;
             }
             // いまの着地点をもう一度押すと、そこで止まる
             if (this.path.length > 1 && sq === this.path.at(-1)) return this.send(this.path);
+            // 始めの点（選んだ駒）を押したら、選びかけの道を解く
+            if (this.path.length > 1 && sq === this.path[0]) return this.cancelPath();
         }
         if (this.isTurnPiece(view.board[sq]) && !(this.path.length > 1)) {
             if (this.selected === sq) this.selected = -1;
@@ -328,7 +336,18 @@ class UI {
         }
     }
 
+    // 選びかけの道と、駒の選択を解いて描き直す
+    cancelPath() {
+        this.selected = -1;
+        this.path = [];
+        this.picked = null;
+        music.play('cancel');
+        this.render();
+    }
+
     undo() {
+        // 飛び越えの途中なら、前の手は戻さず、まず選びかけを解く
+        if (this.path.length > 1) return this.cancelPath();
         this.selected = -1;
         this.path = [];
         if (!this.controller?.undo()) return;
@@ -382,7 +401,7 @@ class UI {
             <p>タイトルで、<b>十字の盤</b>（縦横の線だけ）と<b>斜めの線あり</b>の盤を選べます。がちょうは13・15・17羽（多いほどがちょうが有利）。</p>
             ${pic('diag')}
             <h3>操作</h3>
-            <p>動かせる駒を押すと選ばれ、動かせる点に黒い点（取れる点は赤い輪）が出ます。その点を押すと動かします。きつねが飛び越えたあと続けて飛べるときは、次の着地点を押します。<b>そこで止めるときは、いまの着地点をもう一度押します</b>。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。CPU 戦では、きつねとがちょうのどちらを持つかを選べます。</p>
+            <p>動かせる駒を押すと選ばれ、動かせる点に黒い点（取れる点は赤い輪）が出ます。その点を押すと動かします。きつねが飛び越えたあと続けて飛べるときは、次の着地点を押します。<b>そこで止めるときは、いまの着地点をもう一度押します</b>。飛ぶのをやめて選び直すときは、始めの点（選んだきつね）を押します。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。CPU 戦では、きつねとがちょうのどちらを持つかを選べます。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい・ふつう・つよい の3つ。やさしいはほとんど思いつきで動かします。ふつうは、少し先を見て動かします。つよいは、きつねの逃げ道・がちょうの列を見ながら、数手先まで読みます。</p>`;
     }
@@ -401,7 +420,7 @@ class UI {
         this.renderPlayers(view);
         this.renderStatus(view);
         this.renderBoard(view);
-        $('#undo').disabled = !view.canUndo;
+        $('#undo').disabled = !view.canUndo && this.path.length <= 1;
         // ヒントと「一手戻す」はローカル対戦だけ
         $('#undo').hidden = Boolean(this.controller.isOnline);
         $('#hint').hidden = Boolean(this.controller.isOnline) || view.over;
@@ -446,7 +465,12 @@ class UI {
             else text = view.players[view.current].isCPU ? 'CPU が考えています' : `${this.nameOf(view.current)}の番です`;
             if (mine && this.path.length > 1) text += '（続けて飛ぶか、いまの点をもう一度押して止めます）';
             else if (mine && this.selected >= 0) text += '（動かす先を選びます）';
-            else if (mine && view.stall >= STALL_LIMIT - 4 && this.turnSide(view) === GEESE_SIDE) text += `（前へ進まない手は あと${STALL_LIMIT - view.stall}回）`;
+            // がちょうの番：前へ進まない手の残り。駒を選んだあとも出し続ける（1行に収まるよう、番の文と入れ替える）
+            if (mine && view.stall >= STALL_LIMIT - 4 && this.turnSide(view) === GEESE_SIDE) {
+                const left = STALL_LIMIT - view.stall;
+                const warn = left === 1 ? '次に前へ進まないと負け' : `あと${left}回、前へ進まないと負け`;
+                text = this.selected >= 0 ? `動かす先を選びます（${warn}）` : `${text}（${warn}）`;
+            }
         }
         $('#status').textContent = text;
     }
