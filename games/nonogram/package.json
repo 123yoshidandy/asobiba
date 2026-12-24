@@ -9,6 +9,9 @@
     "sw": "node ../../packages/puzzle-kit/tools/precache.mjs ."
   },
   "portal": {
+    "variants": [
+      "カラー"
+    ],
     "original": "Nonogram",
     "aliases": [
       "おえかきろじっく",
