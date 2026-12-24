@@ -48,15 +48,21 @@
                     <button type="button" role="radio" data-value="1"><svg class="stone-art" viewBox="0 0 100 100" aria-hidden="true"><use href="#d-black"/></svg>黒（先手）</button>
                     <button type="button" role="radio" data-value="2"><svg class="stone-art" viewBox="0 0 100 100" aria-hidden="true"><use href="#d-white"/></svg>白（後手）</button>
                 </div>
-                <div id="restrict-rule" class="segmented" role="radiogroup" aria-label="先手の制限">
-                    <button type="button" role="radio" data-value="none">先手の制限なし</button>
-                    <button type="button" role="radio" data-value="tournament">先手の制限あり</button>
-                </div>
-                <div id="blind" class="segmented" role="radiogroup" aria-label="目隠し">
-                    <button type="button" role="radio" data-value="off">目隠しなし</button>
-                    <button type="button" role="radio" data-value="latest">直前だけ見える</button>
-                    <button type="button" role="radio" data-value="rival">相手を隠す</button>
-                </div>
+                <details class="more-settings" data-move-clock>
+                    <summary>くわしい設定<span class="more-note"></span></summary>
+                    <div class="more-body">
+                        <!-- 持ち時間の選択（clock-ui.js が作る）は、more-settings.js がここの末尾に移す -->
+                        <div id="restrict-rule" class="segmented" role="radiogroup" aria-label="先手の制限" data-default="先手の制限なし">
+                            <button type="button" role="radio" data-value="none">先手の制限なし</button>
+                            <button type="button" role="radio" data-value="tournament">先手の制限あり</button>
+                        </div>
+                        <div id="blind" class="segmented" role="radiogroup" aria-label="目隠し" data-default="目隠しなし">
+                            <button type="button" role="radio" data-value="off">目隠しなし</button>
+                            <button type="button" role="radio" data-value="latest">直前だけ見える</button>
+                            <button type="button" role="radio" data-value="rival">相手を隠す</button>
+                        </div>
+                    </div>
+                </details>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -116,6 +122,7 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/more-settings.js"></script>
     <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

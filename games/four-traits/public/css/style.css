@@ -306,3 +306,12 @@ dialog h2:focus-visible { outline: none; }
 }
 /* ‹ › が出る間は、欄の中を詰める */
 .rv-row:has(.rv-btn:not([hidden])) .player { gap: 4px; padding-left: 4px; padding-right: 4px; min-width: 0; overflow: hidden; }
+
+/* ---- くわしい設定 ---- */
+.more-settings { display: flex; flex-direction: column; align-items: center; gap: inherit; max-width: 100%; }
+.more-settings summary { display: block; max-width: 330px; margin: 0 auto; padding: 6px 12px; border-radius: 8px; color: var(--muted); font-size: 14px; font-weight: 800; line-height: 20px; text-align: center; cursor: pointer; }
+.more-settings summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.more-body { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 8px; }
+
+/* 低い画面では絵を小さくして、開始ボタンまで収める */
+@media (max-height: 663px) and (orientation: portrait) { .mini.big { --mw: min(270px, 31dvh, calc(100vw - 48px)); } }

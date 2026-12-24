@@ -436,3 +436,8 @@ a.link { display: inline-flex; align-items: center; }
 
 /* 薄い文字を読めるようにする */
 .part-pip.hidden { opacity: .8; }
+
+/* 低い画面（360×640 など）：開始ボタンまでが1画面に収まるように、絵を小さくする */
+@media (orientation: portrait) and (max-height: 660px) {
+    .title-art { height: min(130px, 18dvh); }
+}
