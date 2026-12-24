@@ -1,5 +1,4 @@
 import { describe, it, expect, vi } from 'vitest';
-import { music } from '../public/js/music.js';
 import { isStill } from '../public/js/render.js';
 import { createGame } from '../public/js/game.js';
 import { emptyStats, unlockedStages } from '../public/js/stats.js';
@@ -9,6 +8,7 @@ const el = () => ({ addEventListener() {}, classList: { add() {}, remove() {}, t
 globalThis.MutationObserver = class { observe() {} };
 globalThis.window = { addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) };
 globalThis.document = { addEventListener() {}, getElementById: el, querySelector: () => null, querySelectorAll: () => [], documentElement: el(), head: el(), body: el(), createElement: el };
+const { music } = await import('../public/js/music.js');
 const { default: UI } = await import('../public/js/ui.js');
 
 const clearStage1 = (inRace) => {
