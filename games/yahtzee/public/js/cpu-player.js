@@ -7,10 +7,11 @@
  *   - 振り終えたときの値は、記入できる欄のうち一番よい欄の値。欄の値は
  *     「点数 − その欄を後に取っておいたときの平均の点数」に、上段ボーナスに近づく分（ボーナスを取れる見込みの差 × 35）を足したもの
  * - つよいは揺れなし。ふつうは欄の値に揺れを混ぜ、ボーナスの見込みを軽く見る
+ * - 3列では、欄の値に列の倍率を掛け、列と欄の組から一番よいものを選ぶ
  * - やさしい：1手ごとに 85% は「でたらめ」（残す目も書く欄も無作為）。残りの 15% だけ、期待値を計算せず、一番多い目（ストレートが見えたら続いた目）を残し、点数が一番高い欄に書く
  */
 
-import { CATEGORIES, UPPER, faceOf, pointsFor, legalCategories, countsOf } from './game.js';
+import { CATEGORIES, UPPER, faceOf, pointsFor, legalCategories, countsOf, sheetsOf } from './game.js';
 import { createRandom, hashSeed } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
@@ -48,6 +49,7 @@ export function stateOf(game, seat) {
     const player = game.players[seat];
     return {
         scores: { ...player.scores },
+        ...(player.sheets && { sheets: player.sheets.map(s => ({ ...s })) }),
         dice: [...game.dice],
         rollsLeft: game.rollsLeft,
         rolled: game.hasRolled()
@@ -75,7 +77,8 @@ export function runCpuStep(game, seat, profile) {
     }
     if (command && game.applyCommand(seat, command)) return true;
     if (!game.hasRolled()) return game.applyCommand(seat, { type: 'roll', keep: [false, false, false, false, false] });
-    return game.applyCommand(seat, { type: 'score', category: game.legal()[0] });
+    const column = Array.from({ length: game.columns }, (_, i) => i).find(i => game.legal(i).length > 0) ?? 0;
+    return game.applyCommand(seat, { type: 'score', category: game.legal(column)[0], column });
 }
 
 // ---- 出目の組の表 ----
@@ -157,8 +160,8 @@ export function bonusChance(upper, openUpper) {
     return sigmoid((surplus + 1) / (2 + 2.2 * Math.sqrt(openUpper.length)));
 }
 
-// 手（dice）で記入できる欄ごとの値を返す関数を作る
-function makeValuer(scores, profile, random) {
+// 手（dice）で記入できる欄ごとの値を返す関数を作る。factor は列の倍率（ヤッツィーボーナスは倍にしない）
+function makeValuer(scores, profile, random, factor = 1) {
     const upper = UPPER.reduce((s, c) => s + (scores[c] ?? 0), 0);
     const openUpper = UPPER.filter(c => scores[c] === null);
     const before = bonusChance(upper, openUpper);
@@ -166,28 +169,33 @@ function makeValuer(scores, profile, random) {
     const jitter = Object.fromEntries(CATEGORIES.map(c => [c, profile.noise ? (random() * 2 - 1) * profile.noise : 0]));
     return (dice, category) => {
         const { points, bonus } = pointsFor(scores, dice, category);
-        let value = points + bonus - BASELINE[category] + jitter[category];
+        let value = points - BASELINE[category];
         if (profile.bonusWeight && UPPER.includes(category)) {
             const after = bonusChance(upper + points, openUpper.filter(c => c !== category));
             value += profile.bonusWeight * 35 * (after - before);
         }
-        return value;
+        return value * factor + bonus + jitter[category];
     };
 }
 
-// 手ごとの一番よい欄と値
-function bestCategory(scores, dice, valueOf) {
+// 手ごとの一番よい欄・列と値。valuers は列ごとの値の関数
+function bestCategory(sheets, dice, valuers) {
     let best = null;
+    let column = 0;
     let bestValue = -Infinity;
-    legalCategories(scores, dice).forEach(category => {
-        const value = valueOf(dice, category);
+    sheets.forEach((scores, i) => legalCategories(scores, dice).forEach(category => {
+        const value = valuers[i](dice, category);
         if (value > bestValue) {
             bestValue = value;
             best = category;
+            column = i;
         }
-    });
-    return { category: best, value: bestValue };
+    }));
+    return { category: best, column, value: bestValue };
 }
+
+// 記入の操作。3列（state.sheets がある）なら列も付ける
+const scoreCommand = (state, { category, column }) => ({ type: 'score', category, ...(state.sheets && { column }) });
 
 // 残しの組を、実際のサイコロの位置の true/false にする
 function keepFlags(dice, counts) {
@@ -210,10 +218,11 @@ function stateRandom(state) {
 // 期待値で、振り直すなら残し方を、振らないなら記入する欄を選ぶ
 export function planTurn(state, profile = PROFILES.strong, random = stateRandom(state)) {
     const { hands, handIndex, keeps, subKeeps, full } = getTables();
-    const valueOf = makeValuer(state.scores, profile, random);
-    const scoreNow = hands.map(h => bestCategory(state.scores, h.dice, valueOf));
+    const sheets = sheetsOf(state);
+    const valuers = sheets.map((scores, i) => makeValuer(scores, profile, random, i + 1));
+    const scoreNow = hands.map(h => bestCategory(sheets, h.dice, valuers));
     const here = handIndex.get(keyOf(countsOf(state.dice)));
-    if (state.rollsLeft === 0) return { type: 'score', category: scoreNow[here].category };
+    if (state.rollsLeft === 0) return scoreCommand(state, scoreNow[here]);
     // values[h]：手 h から、残りの振り直しを最善に使ったときの値
     let values = scoreNow.map(s => s.value);
     let expected = null;
@@ -226,7 +235,7 @@ export function planTurn(state, profile = PROFILES.strong, random = stateRandom(
     subKeeps[here].forEach(k => {
         if (expected[k] > expected[bestKeep] + 1e-9) bestKeep = k;
     });
-    if (bestKeep === full[here]) return { type: 'score', category: scoreNow[here].category };
+    if (bestKeep === full[here]) return scoreCommand(state, scoreNow[here]);
     return { type: 'roll', keep: keepFlags(state.dice, keeps[bestKeep].counts), expected: expected[bestKeep] };
 }
 
@@ -254,18 +263,18 @@ function greedyKeep(dice) {
     return dice.map(d => d === face);
 }
 
-function greedyCategory(scores, dice, random, noise) {
+function greedyCategory(sheets, dice, random, noise) {
     let best = null;
     let bestValue = -Infinity;
-    legalCategories(scores, dice).forEach(category => {
+    sheets.forEach((scores, column) => legalCategories(scores, dice).forEach(category => {
         const { points, bonus } = pointsFor(scores, dice, category);
         // チャンスと小さい目は、点数が同じでも少しだけ後回しにする
-        const value = points + bonus - (category === 'chance' ? 8 : 0) + (random() * 2 - 1) * noise;
+        const value = (points - (category === 'chance' ? 8 : 0)) * (column + 1) + bonus + (random() * 2 - 1) * noise;
         if (value > bestValue) {
             bestValue = value;
-            best = category;
+            best = { category, column };
         }
-    });
+    }));
     return best;
 }
 
@@ -278,14 +287,14 @@ export function decide(state, random, profile = PROFILES.normal) {
             const keep = state.dice.map(() => random() < 0.5);
             if (!keep.every(Boolean)) return { type: 'roll', keep };
         }
-        const legal = legalCategories(state.scores, state.dice);
-        return { type: 'score', category: legal[Math.floor(random() * legal.length)] };
+        const legal = sheetsOf(state).flatMap((scores, column) => legalCategories(scores, state.dice).map(category => ({ category, column })));
+        return scoreCommand(state, legal[Math.floor(random() * legal.length)]);
     }
     if (profile.greedy) {
         const keep = state.rollsLeft > 0 ? greedyKeep(state.dice) : null;
         // 何も残さないとき（全部振り直す）も振ってよい
         if (keep && !keep.every(Boolean)) return { type: 'roll', keep };
-        return { type: 'score', category: greedyCategory(state.scores, state.dice, random, profile.noise) };
+        return scoreCommand(state, greedyCategory(sheetsOf(state), state.dice, random, profile.noise));
     }
     const plan = planTurn(state, profile, random);
     return plan.type === 'roll' ? { type: 'roll', keep: plan.keep } : plan;

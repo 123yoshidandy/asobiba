@@ -208,6 +208,19 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     .srow.legal:hover:not(.selected) { background: rgba(255, 255, 255, .05); }
 }
 
+/* 3列：1人分の3つの列。上の名前で見る人を切り替え、記入は列の欄を押す */
+.sheet-tabs { flex: none; display: flex; gap: 4px; padding-bottom: 2px; }
+.sheet-tab { flex: 1 1 0; min-width: 0; height: 30px; display: flex; align-items: center; justify-content: center; gap: 5px; border: 1px solid transparent; border-radius: 8px; background: rgba(255, 255, 255, .06); color: var(--muted); font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+.sheet-tab span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sheet-tab b { color: var(--text); }
+.sheet-tab.cur { background: rgba(255, 255, 255, .14); }
+.sheet-tab.on { border-color: var(--accent); color: var(--text); }
+.sheet-tab.win b { color: var(--accent); }
+.sheet-table.triple .srow.legal [data-col] { cursor: pointer; }
+.sheet-table.triple .cell.selected { background: rgba(255, 196, 92, .2); box-shadow: inset 0 0 0 2px rgba(255, 196, 92, .8); }
+.cell.selected .preview { opacity: 1; font-weight: 800; }
+.cell.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px rgba(127, 232, 255, .6); }
+
 /* サイコロとボタン */
 .tray { flex: none; display: flex; flex-direction: column; gap: 6px; }
 .dice { display: flex; justify-content: center; gap: 10px; height: 60px; padding-top: 4px; }
