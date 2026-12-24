@@ -144,3 +144,10 @@ export function decide(state, seat) {
     }
     return result(best?.w.first ?? 0, false, p.wait);
 }
+
+// 席のおすすめの操作（オンラインの通し試験が使う）。advance は試験のための早送り（フレーム数）
+// 爆弾は、開始前の秒読みの間はサーバーが受け付けないので、移動だけを返す
+export function suggest(game, seat) {
+    if (game.phase === 'over' || !game.players[seat]?.alive) return null;
+    return { type: 'move', dir: decide(game, seat).dir, advance: 10 };
+}
