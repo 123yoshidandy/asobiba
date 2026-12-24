@@ -1,0 +1,36 @@
+{
+  "name": "twelve-cards",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "十二枚くらべ",
+    "aliases": [
+      "じゅうにまいくらべ",
+      "12枚くらべ"
+    ],
+    "genres": [
+      "カードゲーム"
+    ],
+    "minutes": [
+      5,
+      25
+    ],
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "undo": "伏せた札や山札を見たあとで戻すと、選び直しができて有利になる"
+    }
+  }
+}
