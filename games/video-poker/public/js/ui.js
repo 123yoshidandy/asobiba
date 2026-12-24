@@ -23,6 +23,9 @@ import { recordResult } from './netplay/user-stats.js';
 const GAME = 'video-poker';
 const FLIP_MS = 260;
 const REVEAL_MS = 1100; // ダブルアップで、2枚を見せておく時間
+const CONFIRM_GUARD_MS = 450; // 二度押しの確かめで、続けざまの2回目を受け付けない間
+const CONFIRM_MS = 4000; // 確かめの表示を戻すまで
+const SETTLE_GUARD_MS = 450; // 引き換え・受け取りの直後に、指やマウスの押しを受け付けない間（同じ位置のボタンが「配る」などに変わる）
 
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
@@ -54,6 +57,8 @@ export default class UI {
         this.locked = false; // ダブルアップの結果を見せている間は、操作を受けない
         this.message = '';
         this.hintText = '';
+        this.armed = null; // 2回押しの確かめを待っているボタン
+        this.settledUntil = 0; // この時刻まで、指やマウスで「配る」「受け取る」を押せない
 
         $('symbols').innerHTML = symbolsSvg();
         $('title-art').innerHTML = [cardOf(0, 12), cardOf(0, 11), cardOf(0, 10), cardOf(0, 9), cardOf(0, 8)].map((card, i) => cardHtml(card, { cls: `fan-${i}` })).join('');
@@ -142,12 +147,14 @@ export default class UI {
     }
 
     showGame() {
+        this.disarm();
         this.els.title.hidden = true;
         this.els.game.hidden = false;
         this.measure();
     }
 
     refreshTitle() {
+        this.disarm();
         const { rounds, paytable, doubleOption, resume, record, dailyNote } = this.els;
         const s = this.settings;
         rounds.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.rounds) === s.rounds)));
@@ -176,6 +183,32 @@ export default class UI {
         return raw;
     }
 
+    // 消すと失われる、途中の対局があるか（まだ配っていない対局は数えない）
+    hasUnfinished() {
+        return Boolean(this.freeSave()?.commands.length);
+    }
+
+    // needed のときは、2回押して run する（二度押しの勢いの2回目は無視する。キーボードは detail が 0 なので待たせない）
+    confirmTwice(button, event, needed, label, run) {
+        if (needed && this.armed?.button !== button) {
+            this.disarm();
+            this.armed = { button, html: button.innerHTML, guardUntil: performance.now() + CONFIRM_GUARD_MS, timer: setTimeout(() => this.disarm(), CONFIRM_MS) };
+            button.textContent = label;
+            return;
+        }
+        if (needed && event.detail > 0 && performance.now() < this.armed.guardUntil) return;
+        this.disarm();
+        run();
+    }
+
+    disarm() {
+        const armed = this.armed;
+        if (!armed) return;
+        clearTimeout(armed.timer);
+        armed.button.innerHTML = armed.html;
+        this.armed = null;
+    }
+
     // 上がらずにやめた（1回でも配っていれば、負けとして数える）
     abandonFreeSave() {
         const raw = this.freeSave();
@@ -188,6 +221,8 @@ export default class UI {
     }
 
     startFree() {
+        // オンラインの対戦中は、1人用のゲームに切り替えない（対戦の札に戻れなくなる）
+        if (this.isOnline) return;
         this.closeDialogs();
         this.cancelResult?.();
         this.abandonFreeSave();
@@ -452,6 +487,7 @@ export default class UI {
         const holds = [...(this.holds ?? [])].sort();
         const result = this.play({ type: 'draw', holds });
         if (!result) return;
+        this.settledUntil = performance.now() + SETTLE_GUARD_MS;
         this.holds = null;
         this.clearHint();
         const drawn = result.events.find(e => e.type === 'draw');
@@ -465,6 +501,7 @@ export default class UI {
         if (!game || game.phase !== 'win' || this.locked) return;
         const result = this.play({ type: 'collect' });
         if (!result) return;
+        this.settledUntil = performance.now() + SETTLE_GUARD_MS;
         music.play('gain');
         this.render();
         this.afterHand();
@@ -581,13 +618,30 @@ export default class UI {
         resultList.innerHTML = rows.map(([name, value]) => `<dt>${name}</dt><dd>${value}</dd>`).join('');
         resultBest.hidden = !best.bestCredits;
         resultBest.textContent = best.bestCredits ? '最後のクレジットの最高を更新しました' : '';
-        again.textContent = daily ? '新しいゲーム' : 'もう一度';
+        this.resultDaily = Boolean(daily);
+        again.textContent = !daily ? 'もう一度' : this.hasUnfinished() ? '続きから' : '新しいゲーム';
         if (!result.open) result.showModal();
+    }
+
+    // 結果の窓の主ボタン。今日の問題のあとで途中の対局があれば、捨てずに続きへ戻る
+    playAgain() {
+        if (!this.resultDaily || !this.hasUnfinished()) return this.startFree();
+        this.closeDialogs();
+        this.cancelResult?.();
+        this.resumeFree();
+    }
+
+    // 「配る・引き換える」と「受け取る」を押したとき。引き換え・受け取りの直後の、指やマウスの押しは捨てる
+    pressAction(event, run) {
+        if (event.detail > 0 && performance.now() < this.settledUntil) return;
+        run();
     }
 
     // ---- メニュー・知らせ ----
 
     openMenu() {
+        this.disarm();
+        this.els.newGame.hidden = this.isOnline; // オンラインの対戦中は出さない
         const game = this.game;
         const lines = (game?.history ?? []).map((h, i) => {
             const gain = h.payout > 0 ? `+${h.payout}` : `−${h.bet}`;
@@ -627,7 +681,7 @@ export default class UI {
             if (button) setting('paytable', normalizePaytable(button.dataset.paytable));
         });
         els.doubleOption.addEventListener('click', () => setting('double', !this.settings.double));
-        els.start.addEventListener('click', () => this.startFree());
+        els.start.addEventListener('click', event => this.confirmTwice(els.start, event, this.hasUnfinished(), 'やめて新しく？', () => this.startFree()));
         els.resume.addEventListener('click', () => this.resumeFree());
         els.daily.addEventListener('click', () => this.startDaily());
         $('home').addEventListener('click', () => (this.isOnline && this.onlineLeave ? this.onlineLeave() : this.showTitle()));
@@ -651,19 +705,21 @@ export default class UI {
             music.play('select');
             this.render({ instant: true });
         });
-        els.main.addEventListener('click', () => {
+        // 窓を閉じたら、2回押しの確かめを解く
+        document.querySelectorAll('dialog').forEach(dialog => dialog.addEventListener('close', () => this.disarm()));
+        els.main.addEventListener('click', event => this.pressAction(event, () => {
             if (this.game?.phase === 'hold') this.draw();
             else this.deal();
-        });
-        els.collect.addEventListener('click', () => this.collect());
+        }));
+        els.collect.addEventListener('click', event => this.pressAction(event, () => this.collect()));
         els.picks.forEach(button => button.addEventListener('click', () => this.double(Number(button.dataset.pick))));
         els.hint.addEventListener('click', () => this.showHint());
         els.menu.addEventListener('click', () => this.openMenu());
-        els.newGame.addEventListener('click', () => {
+        els.newGame.addEventListener('click', event => this.confirmTwice(els.newGame, event, this.hasUnfinished(), 'やめて新しく？', () => {
             if (this.session?.mode === 'daily') this.persist();
             this.startFree();
-        });
-        els.again.addEventListener('click', () => this.startFree());
+        }));
+        els.again.addEventListener('click', () => this.playAgain());
         $('result-home').addEventListener('click', () => {
             this.closeDialogs();
             this.showTitle();
