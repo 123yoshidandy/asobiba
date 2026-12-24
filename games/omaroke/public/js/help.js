@@ -14,7 +14,7 @@ export function helpMarkup() {
     return `
     <section>
         <h3 data-tab="役割">役割と勝ち方</h3>
-        <p>役割は配られて、ジムリーダーだけが公開される。ほかの人の役割は、行動から見抜く。</p>
+        <p>役割ごとに決まった相手を全員退場させた側の勝ち。役割は配られて、ジムリーダーだけが公開される。ほかの人の役割は、行動から見抜く。</p>
         ${pic('roles')}
         <ul class="roles">
             <li>${icon('leader', 'help-icon')}<span><b>ジムリーダー</b>・${icon('trainer', 'help-icon')}<b>ジムトレーナー</b>：挑戦者とロケット団員を全員退場させる（トレーナーは退場していても勝つ）</span></li>
