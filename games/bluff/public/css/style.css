@@ -153,6 +153,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .bid-line, .reveal-line { display: flex; align-items: center; gap: 8px; font-size: 15px; }
 .bid-line .bid { font-size: 18px; }
 .bid-line .by { color: var(--muted); font-size: 13px; }
+.reveal-line { max-width: 100%; white-space: nowrap; }
+.reveal-line .who { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .reveal-line .count { font-size: 24px; color: var(--gold); }
 .reveal-sub { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 
