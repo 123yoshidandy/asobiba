@@ -19,6 +19,11 @@
  * - confirm：死に石を決める段階で、今の指定でよいと伝える。2人そろったら終わり
  * - resign：投了（打つ段階と死に石を決める段階。手番でなくてもよい）
  *
+ * 変わった遊び方（部屋の設定と保存では VARIANTS の名前。options にあるときだけ効く）
+ * - 一色碁（options.oneColor）：どちらの石も同じ色に見せる。画面の見せ方だけで、ルールと CPU は同じ
+ * - 石取り（options.capture：1・3・5）：その数の石を先に取ったら勝ち。9路、置き石・コミなし
+ *   2人が続けてパスしたら、死に石を決めずに、取った数の多いほうの勝ち（同じなら引き分け）
+ *
  * 持ち時間（options.clock。clock.js）
  * - 時計が進むのは、打つ段階の手番の人だけ。死に石を決める段階では、どちらの時計も止める
  * - 操作のたびに、かかった時間（ミリ秒）を記録に残す。秒読みは、打つ・パスのたびに数え直す
@@ -53,6 +58,17 @@ export const CLOCK_PRESETS = {
 };
 export const clockOption = (key) => (Object.hasOwn(CLOCK_PRESETS, key) ? CLOCK_PRESETS[key].clock : null);
 
+export const CAPTURE_GOALS = [1, 3, 5];
+export const CAPTURE_SIZE = 9;
+export const VARIANTS = {
+    normal: { label: 'ふつう', options: {} },
+    onecolor: { label: '一色碁', options: { oneColor: true } },
+    capture1: { label: '石取り1子（9路）', options: { capture: 1, size: CAPTURE_SIZE, handicap: 0 } },
+    capture3: { label: '石取り3子（9路）', options: { capture: 3, size: CAPTURE_SIZE, handicap: 0 } },
+    capture5: { label: '石取り5子（9路）', options: { capture: 5, size: CAPTURE_SIZE, handicap: 0 } }
+};
+export const variantOptions = (key) => (Object.hasOwn(VARIANTS, key) ? VARIANTS[key].options : {});
+
 // オプションを確かめてそろえる（変な値は断る）。持ち時間（clock）は、あるときだけ入れる
 export function normalizeOptions(options = {}) {
     const size = options.size ?? DEFAULT_OPTIONS.size;
@@ -62,8 +78,11 @@ export function normalizeOptions(options = {}) {
     const komi = options.komi ?? DEFAULT_OPTIONS.komi;
     if (typeof komi !== 'number' || !Number.isFinite(komi) || Math.abs(komi) > 50 || Math.round(komi * 2) !== komi * 2) throw new Error('コミが正しくありません');
     const clock = normalizeClock(options.clock);
+    const capture = options.capture ?? 0;
+    if (capture !== 0 && (!CAPTURE_GOALS.includes(capture) || size !== CAPTURE_SIZE || handicap !== 0)) throw new Error('石取りの設定が正しくありません');
+    const variant = { ...(capture ? { capture } : {}), ...(options.oneColor === true ? { oneColor: true } : {}) };
     const black = handicap === 0 && options.blackSeat === 1 ? { blackSeat: 1 } : {};
-    return { size, komi, handicap, ...black, ...(clock ? { clock } : {}) };
+    return { size, komi: capture ? 0 : komi, handicap, ...variant, ...black, ...(clock ? { clock } : {}) };
 }
 
 export default class Game {
@@ -248,6 +267,7 @@ export default class Game {
         this.current = 1 - seat;
         this.log(`${this.moveNumber}. ${this.players[seat].name}：${sqName(sq, this.size)}${res.captured.length ? `（${res.captured.length}子を取る）` : ''}`);
         this.pushEvent({ type: 'move', seat, sq, captured: [...res.captured] });
+        if (this.options.capture && this.prisoners[color] >= this.options.capture) this.endWithoutScore(seat, 'capture');
     }
 
     pass(seat) {
@@ -258,7 +278,18 @@ export default class Game {
         this.current = 1 - seat;
         this.log(`${this.moveNumber}. ${this.players[seat].name}：パス`);
         this.pushEvent({ type: 'pass', seat });
-        if (this.passes >= 2) this.enterScoring();
+        if (this.passes < 2) return;
+        if (!this.options.capture) return this.enterScoring();
+        const diff = this.prisoners[BLACK] - this.prisoners[WHITE];
+        this.endWithoutScore(diff === 0 ? null : diff > 0 ? this.blackSeat : 1 - this.blackSeat, 'passes');
+    }
+
+    // 石取りの終わり（地は数えない）
+    endWithoutScore(winner, reason) {
+        this.phase = 'end';
+        this.result = { winner, reason, score: null };
+        this.log(`終わり：${resultText(this)}`);
+        this.pushEvent({ type: 'end', winner, reason });
     }
 
     enterScoring() {
@@ -372,10 +403,12 @@ export function estimateDead(board, size, komi = 0) {
 export function resultText(game) {
     const r = game.result;
     if (!r) return '';
-    if (r.winner === null) return '持碁';
+    if (r.winner === null) return r.reason === 'passes' ? '引き分け' : '持碁';
     const color = COLOR_NAME[game.stoneOf ? game.stoneOf(r.winner) : colorOf(r.winner)];
     if (r.reason === 'resign') return `${color}の中押し勝ち`;
     if (r.reason === 'timeout') return `${color}の時間切れ勝ち`;
+    if (r.reason === 'capture') return `${color}の石取り勝ち`;
+    if (r.reason === 'passes') return `${color}の勝ち（取った数の差）`;
     return `${color}の${marginText(Math.abs(r.score.diff))}勝ち`;
 }
 

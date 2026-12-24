@@ -15,7 +15,10 @@ export function resultCode(result, blackSeat = 0) {
     if (!result) return '';
     if (result.winner === null) return '0';
     const side = result.winner === blackSeat ? 'B' : 'W';
-    return result.reason === 'resign' ? `${side}+R` : `${side}+${Math.abs(result.score.diff)}`;
+    if (result.reason === 'resign') return `${side}+R`;
+    if (result.reason === 'timeout') return `${side}+T`;
+    // 石取りは点がないので、勝った側だけを書く
+    return result.score ? `${side}+${Math.abs(result.score.diff)}` : `${side}+`;
 }
 
 // game：Game（または同じ項目を持つもの）。date：'2026-11-25' の形（省略したら書かない）

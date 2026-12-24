@@ -43,6 +43,16 @@
                     </div>
                     <button type="button" id="open-tsume" class="btn secondary">詰碁</button>
                 </div>
+                <div id="variant" class="segmented" role="radiogroup" aria-label="遊び方">
+                    <button type="button" role="radio" data-value="normal">ふつう</button>
+                    <button type="button" role="radio" data-value="onecolor">一色碁</button>
+                    <button type="button" role="radio" data-value="capture">石取り</button>
+                </div>
+                <div id="goal" class="segmented" role="radiogroup" aria-label="取る数" hidden>
+                    <button type="button" role="radio" data-value="1">1子取り</button>
+                    <button type="button" role="radio" data-value="3">3子取り</button>
+                    <button type="button" role="radio" data-value="5">5子取り</button>
+                </div>
                 <div id="size" class="segmented" role="radiogroup" aria-label="盤">
                     <button type="button" role="radio" data-value="9">9路</button>
                     <button type="button" role="radio" data-value="13">13路</button>

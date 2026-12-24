@@ -1,0 +1,76 @@
+import { describe, it, expect } from 'vitest';
+import Game, { resultText } from '../public/js/game.js';
+import { createGameView } from '../public/js/game-view.js';
+import { decide, runCpuStep } from '../public/js/cpu-player.js';
+import { resultCode } from '../public/js/sgf.js';
+import definition from '../server/src/game-definition.js';
+import { players, newGame, setPosition, at } from './helpers.js';
+
+// 白1子がアタリの局面（黒が (1,2) に打つと取れる）
+const atari = ['..X......', '.XO......', '..X......', ...Array(6).fill('.........')];
+const position = (goal) => setPosition(newGame([false, false], { size: 9, capture: goal }), ['.X.......', 'XO.......', '.X.......', ...Array(6).fill('.........')]);
+
+describe('石取り', () => {
+    it('決めた数を取ったら、その場で勝ち。記録から同じ状態になる', () => {
+        const game = new Game(players([false, false]), { size: 9, capture: 1 });
+        [[0, 0, 1], [1, 1, 1], [0, 1, 0], [1, 8, 8], [0, 2, 1], [1, 8, 7], [0, 1, 2]].forEach(([seat, r, c]) => {
+            expect(game.applyCommand(seat, { type: 'move', sq: at(9, r, c) })).toBe(true);
+        });
+        expect(game.phase).toBe('end');
+        expect(game.result).toEqual({ winner: 0, reason: 'capture', score: null });
+        const view = createGameView(game, 1);
+        expect(view.score).toBe(null);
+        expect(resultText({ result: view.result })).toBe('黒の石取り勝ち');
+        expect(resultCode(game.result)).toBe('B+');
+        const { players: list, options, commands } = game.persist();
+        expect(Game.replay(list, options, commands).result).toEqual(game.result);
+    });
+
+    it('数に届かなければ続く。パス2回は、取った数で決める（同じなら引き分け）', () => {
+        const game = position(3);
+        game.applyCommand(0, { type: 'move', sq: at(9, 1, 2) });
+        expect(game.phase).toBe('play');
+        game.applyCommand(1, { type: 'pass' });
+        game.applyCommand(0, { type: 'pass' });
+        expect(game.result).toEqual({ winner: 0, reason: 'passes', score: null });
+        const even = newGame([false, false], { size: 9, capture: 3 });
+        even.applyCommand(0, { type: 'pass' });
+        even.applyCommand(1, { type: 'pass' });
+        expect(even.result.winner).toBe(null);
+        expect(resultText(even)).toBe('引き分け');
+    });
+
+    it('CPU は勝ちになる取りを打ち、自分の石がアタリなら放っておかない', () => {
+        expect(decide(createGameView(position(1), 0), 'easy')).toEqual({ type: 'move', sq: at(9, 1, 2) });
+        const game = setPosition(newGame([false, false], { size: 9, capture: 1 }), atari, 1);
+        game.board[at(9, 0, 2)] = 1;
+        game.board[at(9, 1, 3)] = 0;
+        const command = decide(createGameView(game, 1), 'normal');
+        expect(command).toEqual({ type: 'move', sq: at(9, 1, 3) });
+    });
+
+    it('CPU どうしの対局が最後まで進む', () => {
+        const game = newGame([true, true], { size: 9, capture: 3 });
+        game.players.forEach(p => { p.cpuLevel = 'easy'; });
+        let steps = 0;
+        while (!game.isOver() && steps++ < 400) runCpuStep(game);
+        expect(game.isOver()).toBe(true);
+    });
+
+    it('9路以外と置き石は断る。部屋では 9路にする', () => {
+        expect(() => new Game(players(), { size: 13, capture: 1 })).toThrow();
+        expect(() => new Game(players(), { size: 9, capture: 2 })).toThrow();
+        const create = (settings) => definition.create({ players: [{ name: 'A' }, { name: 'B' }], settings, firstSeat: 0, now: 0 });
+        expect(create({ size: '19', variant: 'capture5' }).options).toEqual({ size: 9, komi: 0, handicap: 0, capture: 5 });
+        expect(create({ size: '13' }).options).toEqual({ size: 13, komi: 6.5, handicap: 0 });
+    });
+});
+
+describe('一色碁', () => {
+    it('ルールは同じで、ビューの設定に入る（両方の画面で同じ見せ方になる）', () => {
+        const game = definition.create({ players: [{ name: 'A' }, { name: 'B' }], settings: { size: '9', variant: 'onecolor' }, firstSeat: 0, now: 0 });
+        expect(createGameView(game, 0).options.oneColor).toBe(true);
+        expect(createGameView(game, 1).options.oneColor).toBe(true);
+        expect(game.options.komi).toBe(6.5);
+    });
+});

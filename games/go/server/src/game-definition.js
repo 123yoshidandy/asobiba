@@ -6,6 +6,8 @@
  * 囲碁に隠す情報も乱数もない（死に石の見込みは、盤から作るシードで決まる）。黒の席は create に渡される firstSeat（毎回ランダム）で決まる（置き碁は席0が黒）。待った（1手戻す）は、ローカルの対戦だけにする
  * 死に石を決める段階は、2人とも確定したら終わる（どちらかが指定を変えたら、確定はやり直し）
  *
+ * 変わった遊び方（ロビーの設定 variant。game.js の VARIANTS）：石取りは盤の大きさの設定を使わず 9路。設定がない古い部屋は、ふつう
+ *
  * 持ち時間（ロビーの設定 clock）：時刻はサーバーが決める
  * - 手番が始まった時刻（turnStartedAt。サーバーの時刻）を記録と一緒に保存し、操作が届いた時刻との差を、その手にかかった時間にする
  * - 時間切れは、次の操作が届いたときと、期限（deadline）で確かめる。Lambda はタイマーを持てないので、期限は届いたメッセージのたびに見る
@@ -14,7 +16,7 @@
  * - 死に石を決める段階では、どちらの時計も止まる
  */
 
-import Game, { PLAYERS, COMMAND_FIELDS, CLOCK_PRESETS, normalizeOptions, clockOption } from '../../public/js/game.js';
+import Game, { PLAYERS, COMMAND_FIELDS, CLOCK_PRESETS, VARIANTS, normalizeOptions, clockOption, variantOptions } from '../../public/js/game.js';
 import { SIZES } from '../../public/js/rules.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
@@ -24,9 +26,10 @@ import { levelSettings } from 'netplay-kit/server/level-settings.js';
 // ロビーの設定（CPU の強さは levelSettings が足す）
 const level = levelSettings(normalizeLevel, {
     base: {
-        defaults: () => ({ size: '9', clock: 'none' }),
+        defaults: () => ({ size: '9', variant: 'normal', clock: 'none' }),
         validate: (patch, current) => ({
             size: SIZES.map(String).includes(String(patch?.size)) ? String(patch.size) : current?.size ?? '9',
+            variant: Object.hasOwn(VARIANTS, patch?.variant) ? patch.variant : current?.variant ?? 'normal',
             clock: Object.hasOwn(CLOCK_PRESETS, patch?.clock) ? patch.clock : current?.clock ?? 'none'
         })
     }
@@ -40,16 +43,17 @@ export default {
     // ロビーで決める盤の大きさ（文字で持つ。'9'・'13'・'19'）と持ち時間（CLOCK_PRESETS の名前。既定はなし）。コミ・置き石は既定の値
     settings: level,
 
-    // options：{ size, komi, handicap }。オンラインの部屋では、ロビーの設定の盤の大きさと持ち時間を使う（正しくなければ既定の値）
+    // options：{ size, komi, handicap }。オンラインの部屋では、ロビーの設定の盤の大きさ・遊び方・持ち時間を使う（正しくなければ既定の値）
     create: ({ players, options, settings, firstSeat, now }) => {
         const clock = clockOption(settings?.clock);
         const black = firstSeat === 1 ? { blackSeat: 1 } : {};
-        const merged = { ...(options ?? {}), ...black, ...(settings?.size ? { size: Number(settings.size) } : {}), ...(clock ? { clock } : {}) };
+        const variant = variantOptions(settings?.variant);
+        const merged = { ...(options ?? {}), ...black, ...(settings?.size ? { size: Number(settings.size) } : {}), ...variant, ...(clock ? { clock } : {}) };
         let checked;
         try {
             checked = normalizeOptions(merged);
         } catch {
-            checked = normalizeOptions({ ...black, ...(clock ? { clock } : {}) });
+            checked = normalizeOptions({ ...black, ...variant, ...(clock ? { clock } : {}) });
         }
         const game = new Game(level.players(players, settings), checked);
         game.turnStartedAt = now ?? 0;
