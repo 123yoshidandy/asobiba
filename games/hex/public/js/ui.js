@@ -235,7 +235,7 @@ class UI {
         // 盤の画面の「もう一度」は、結果の窓のボタンと同じ処理
         $('#again-board').addEventListener('click', () => $('#again').click());
         $('#result-open').addEventListener('click', () => this.showResult());
-        // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
+        // オンライン対戦は、確かめてから部屋を出る（自分で出たら負け）
         $('#home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle()));
         $('#undo').addEventListener('click', () => this.undo());
         $('#swap').addEventListener('click', () => this.onSwap());

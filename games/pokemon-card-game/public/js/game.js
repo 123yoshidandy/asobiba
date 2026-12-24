@@ -469,7 +469,7 @@ export default class Game {
     //   { type: 'endTurn' }                   番を終える
     //   { type: 'answer', answer }            選択に答える（cards・pokemon・choose はインデックスの配列、confirm は真偽値）
     //   { type: 'concede' }                   降参する（相手の勝ちで決着する）
-    //   { type: 'proxy' }                     部屋を出たプレイヤーを、以後CPUが代わりに操作する（オンライン対戦のサーバーだけが送る）
+    //   { type: 'proxy' }                     CPU に替えた席を、以後CPUが代わりに操作する（オンライン対戦のサーバーだけが送る）
     applyCommand(playerId, command) {
         this.lastError = null;
         const player = this.players[playerId];
@@ -541,7 +541,7 @@ export default class Game {
 
     startProxy(player) {
         player.isCPU = true;
-        this.log(`${player.name}が部屋を出たため、CPUが代わりに操作します`);
+        this.log(`${player.name}の席は、ここからCPUが代わりに操作します`);
     }
 
     // ===== 操作の判定（状態を変えない。だめなら理由の文字列を返す） =====

@@ -14,13 +14,15 @@ testOnline({ definition, pick });
 describe('オンライン対戦（3rd Force）', () => {
     const submit = (client, tactic) => client.send('command', { command: { type: 'submit', tactic: encodeTactic(tactic) } });
     // 2人用で、オンラインは人間2人から始まる（CPU は人数合わせで、人間1人＋CPU では始められない）。
-    // CPU の席は、対戦中に抜けた人の席が CPU に替わるときにできる
+    // CPU の席は、切断した人の席を CPU に替えるときにできる
     const startWithCpu = async (cpu) => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['あお', 'あか']);
         await a.send('setSettings', { settings: { cpu } });
         await a.send('start');
-        await b.send('leave');
+        await b.disconnect();
+        server.clock.now += a.last('lobby').disconnectGraceMs;
+        await a.send('takeoverSeat', { seat: 1 });
         return a;
     };
 

@@ -405,7 +405,7 @@ export default class UI {
     // ---- 対戦 ----
 
     bindGame() {
-        // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
+        // オンライン対戦は、確かめてから部屋を出る（自分で出たら負け）
         $('home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle()));
         $('open-help-game').addEventListener('click', () => this.openHelp());
         $('open-log').addEventListener('click', () => this.openLog());

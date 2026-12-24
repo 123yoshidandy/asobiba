@@ -72,7 +72,7 @@ npm test -w games/canasta
 
 ## オンライン対戦
 
-netplay-kit の「サーバーがゲームを進める型」。2人で、足りない席は CPU で埋められる。目標の点と CPU の強さは、ロビーでホストが決める。相手の手札と山札の中身は各端末に送らない。対戦中に部屋を出た人の席は CPU が引き継ぐ。
+netplay-kit の「サーバーがゲームを進める型」。2人で、足りない席は CPU で埋められる。目標の点と CPU の強さは、ロビーでホストが決める。相手の手札と山札の中身は各端末に送らない。対戦中に自分で部屋を出たら負けになり、通信が切れたままの席は CPU に替えられる。
 
 - 手元で遊ぶ：web-games の直下で `npm run dev:online` を起動し、`public/` を localhost で開いて「オンラインで遊ぶ」
 - 接続先は `public/js/online-config.js`。サーバーの入口は共通の handler（`keyPrefix: 'canasta'`）

@@ -88,20 +88,13 @@ describe('オンライン対戦', () => {
         expect(text).not.toContain('"seed"');
     });
 
-    it('部屋を出た人の番は CPU が代わりに打つ。端末から proxy は送れない', async () => {
+    it('自分で部屋を出た人は負けになる。端末から proxy は送れない', async () => {
         const { a, b } = await startRoom();
         await command(a, { type: 'proxy' });
         expect(a.last('error')).toBeTruthy();
         await command(a, { type: 'deck', cards: DECK_A });
         await b.send('leave');
-        // b はデッキを決めないまま抜けたので、CPU が代わりに決めて準備が進む
-        const view = viewOf(a);
-        expect(view.decksSubmitted).toEqual([true, true]);
-        expect(view.players[1].isCPU).toBe(true);
-        for (let i = 0; i < 2000 && viewOf(a).phase !== 'end'; i++) {
-            if (!(await stepHuman(a))) break;
-        }
-        expect(viewOf(a).phase).toBe('end');
+        expect(a.last('lobby')).toMatchObject({ status: 'ended', forfeit: { seat: 1 } });
     });
 
     it('切断したまま戻らない席は、猶予のあと残った人が CPU に替えられ（共通の画面の通知）、その席を CPU が代わりに打って決着まで進む', async () => {

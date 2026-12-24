@@ -91,11 +91,13 @@ describe('オンライン対戦（スピード）', () => {
         expect((await roomOf(server, a)).commands.at(-1).t).toBe(server.clock.now - game.startedAt);
     });
 
-    it('抜けた人の席は CPU になり、保存と再現のあとも CPU のまま。催促で CPU の手を早める', async () => {
+    it('切断したまま替えられた席は CPU になり、保存と再現のあとも CPU のまま。催促で CPU の手を早める', async () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['あお', 'みどり']);
         await startAndFlip(server, a);
-        await b.send('leave');
+        await b.disconnect();
+        server.clock.now += a.last('lobby').disconnectGraceMs;
+        await a.send('takeoverSeat', { seat: 1 });
         const room = await server.store.getRoom(a.last('joined').roomCode);
         expect(room.game.players[1].isCPU).toBe(true);
         const game = definition.restore(structuredClone(room.game));

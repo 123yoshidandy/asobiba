@@ -74,7 +74,10 @@ export default {
         progress: (game) => game.commands.length
     },
 
-    // 対戦中に部屋を出た人は、以後 CPU が代わりに操作する（切断は戻ってくるかもしれないので待つ）
+    // 対戦中に自分で部屋を出たら負け（部屋の側で終える）
+    leaveEffect: 'lose',
+
+    // 切断したまま替えられた席は、以後 CPU が代わりに操作する（切断は戻ってくるかもしれないので待つ）
     onPlayerGone(ctx, { seat, reason }) {
         if (reason !== 'left' || !ctx.game.applyCommand(seat, { type: 'proxy' })) ctx.ignore();
     }
