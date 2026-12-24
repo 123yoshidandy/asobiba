@@ -23,13 +23,20 @@ const STONES = {
     white: `<ellipse cx="51" cy="53" rx="47" ry="46" fill="rgba(0,0,0,.3)"/>
         <circle cx="50" cy="50" r="47" fill="url(#g-white)"/>
         <circle cx="50" cy="50" r="46.2" fill="none" stroke="rgba(110,104,92,.5)" stroke-width="1.6"/>
-        <ellipse cx="37" cy="31" rx="16" ry="9" fill="url(#g-white-hi)" transform="rotate(-30 37 31)"/>`
+        <ellipse cx="37" cy="31" rx="16" ry="9" fill="url(#g-white-hi)" transform="rotate(-30 37 31)"/>`,
+    // 3人のときの3色め。色だけで区別しないように、白い輪の印を付ける
+    red: `<ellipse cx="51" cy="53" rx="47" ry="46" fill="rgba(0,0,0,.33)"/>
+        <circle cx="50" cy="50" r="47" fill="url(#g-red)"/>
+        <circle cx="50" cy="50" r="24" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="7"/>
+        <ellipse cx="37" cy="31" rx="16" ry="9" fill="url(#g-black-hi)" transform="rotate(-30 37 31)"/>`
 };
+const STONE_KEY = { 1: 'black', 2: 'white', 4: 'red' };
 
 const DEFS = `
     <radialGradient id="g-black" cx=".36" cy=".3" r=".85"><stop offset="0" stop-color="#5d6064"/><stop offset=".45" stop-color="#232527"/><stop offset="1" stop-color="#070808"/></radialGradient>
     <radialGradient id="g-black-hi"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
     <radialGradient id="g-white" cx=".36" cy=".3" r=".85"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#efede6"/><stop offset="1" stop-color="#bdb8ab"/></radialGradient>
+    <radialGradient id="g-red" cx=".36" cy=".3" r=".85"><stop offset="0" stop-color="#f2705c"/><stop offset=".5" stop-color="#c32f22"/><stop offset="1" stop-color="#7c140d"/></radialGradient>
     <radialGradient id="g-white-hi"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
     <linearGradient id="g-wood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e6bf78"/><stop offset=".5" stop-color="#dcb066"/><stop offset="1" stop-color="#cf9f55"/></linearGradient>`;
 
@@ -41,8 +48,8 @@ export function symbolsSvg() {
 
 export const icon = (name) => `<svg class="ico" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 
-// 石1つ（color：1 黒・2 白）
-export const stoneSvg = (color, cls = '') => `<svg class="stone ${cls}" viewBox="0 0 100 100" aria-hidden="true"><use href="#s-${color === 1 ? 'black' : 'white'}"/></svg>`;
+// 石1つ（color：1 黒・2 白・4 赤）
+export const stoneSvg = (color, cls = '') => `<svg class="stone ${cls}" viewBox="0 0 100 100" aria-hidden="true"><use href="#s-${STONE_KEY[color]}"/></svg>`;
 
 // 盤の座標：線の交点 (列, 行) を viewBox の座標にする。縁は MARGIN
 export const MARGIN = 0.75;
@@ -72,5 +79,5 @@ export function boardBaseSvg(size) {
 // 盤の上の石（use で symbol を置く）
 export const stoneAt = (sq, size, color, cls = '') => {
     const [x, y] = pointXY(sq, size);
-    return `<use href="#s-${color === 1 ? 'black' : 'white'}" class="${cls}" x="${(x - 0.48).toFixed(2)}" y="${(y - 0.48).toFixed(2)}" width="0.96" height="0.96"/>`;
+    return `<use href="#s-${STONE_KEY[color]}" class="${cls}" x="${(x - 0.48).toFixed(2)}" y="${(y - 0.48).toFixed(2)}" width="0.96" height="0.96"/>`;
 };

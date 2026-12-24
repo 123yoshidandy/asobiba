@@ -19,7 +19,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
-import Game, { resultText, PLAYERS, CLOCK_PRESETS, VARIANTS, VANISH_LIMIT, VANISH_MAX_MOVES } from './game.js';
+import Game, { resultText, PLAYERS, TRIO_PLAYERS, CLOCK_PRESETS, VARIANTS, VANISH_LIMIT, VANISH_MAX_MOVES } from './game.js';
 import { createSeed } from './random.js';
 import { createGameView, blockedReason } from './game-view.js';
 import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
@@ -45,6 +45,12 @@ const variantSuffix = (variant) => (variant && variant !== 'standard' ? `・${VA
 
 // 盤の形の名前（ふつうは添えない）
 const fieldSuffix = (field) => (field && field !== 'plain' ? `・${FIELDS[field].name}` : '');
+const trioSuffix = (view) => (view.trio ? '・3人' : '');
+// 3人のときに、2人の決まりで選べないものを、始めるときの値に置き換える（保存した選びは変えず、2人に戻すと元どおり）
+function effectiveSettings(settings) {
+    if (!settings.trio) return settings.color === 3 ? { ...settings, color: 0 } : settings;
+    return { ...settings, mode: settings.mode === 'coop' ? 'cpu' : settings.mode, variant: settings.variant === 'misere' ? 'standard' : settings.variant, swap: false, clock: 'none' };
+}
 
 // 端がつながる盤の印：盤の外へ続く点線
 function wrapMarks(size) {
@@ -63,14 +69,15 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const coarsePointer = () => window.matchMedia?.('(pointer: coarse)').matches;
 
 function loadSettings(key = SETTINGS_KEY) {
-    const defaults = { mode: 'cpu', size: 15, level: 'normal', color: 1, blind: false, clock: 'none', variant: 'standard', swap: false, field: 'plain' };
+    const defaults = { mode: 'cpu', size: 15, level: 'normal', color: 1, blind: false, clock: 'none', variant: 'standard', swap: false, field: 'plain', trio: false };
     try {
         const saved = loadJson(key, {});
         return {
             mode: ['cpu', 'two', 'coop'].includes(saved.mode) ? saved.mode : defaults.mode,
             size: SIZES.includes(saved.size) ? saved.size : defaults.size,
             level: normalizeLevel(saved.level ?? defaults.level),
-            color: [0, 1, 2].includes(saved.color) ? saved.color : defaults.color,
+            color: [0, 1, 2, 3].includes(saved.color) ? saved.color : defaults.color,
+            trio: saved.trio === true,
             blind: typeof saved.blind === 'boolean' ? saved.blind : defaults.blind,
             clock: Object.hasOwn(CLOCK_PRESETS, saved.clock) ? saved.clock : defaults.clock,
             variant: Object.hasOwn(VARIANTS, saved.variant) ? saved.variant : defaults.variant,
@@ -110,8 +117,9 @@ export default class UI {
             serverUrl: getServerUrl(),
             cpuStepDelayMs: 500,
             minPlayers: PLAYERS,
-            maxPlayers: PLAYERS,
+            maxPlayers: TRIO_PLAYERS,
             settings: [
+                { key: 'count', label: '人数（3人は、協力・逆ルール・スワップ・持ち時間なし）', options: [{ value: '2', label: '2人' }, { value: '3', label: '3人' }] },
                 { key: 'team', label: '対戦の形', options: [{ value: 'versus', label: 'ふたりで対戦' }, { value: 'coop', label: '協力して CPU と' }] },
                 { key: 'first', label: '協力の先手', options: [{ value: 'random', label: 'おまかせ' }, { value: 'team', label: 'ふたり' }, { value: 'cpu', label: 'CPU' }] },
                 { key: 'size', label: '盤の大きさ', options: [{ value: '15', label: '15路' }, { value: '10', label: '10路' }] },
@@ -207,8 +215,9 @@ export default class UI {
     // 新しい対局。シードは黒の席を決めるのと、記録の名前に使う。「おまかせ」はシードで先手を決める
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { mode, level, color, size } = this.settings;
-        const clock = CLOCK_PRESETS[this.settings.clock]?.clock ?? null;
+        const settings = effectiveSettings(this.settings);
+        const { mode, level, color, size, trio } = settings;
+        const clock = CLOCK_PRESETS[settings.clock]?.clock ?? null;
         const seed = createSeed();
         const cpu = { name: 'CPU', isCPU: true, cpuLevel: level };
         const players = mode === 'two'
@@ -216,12 +225,16 @@ export default class UI {
             : mode === 'coop'
                 ? [{ name: currentUser() || 'ひとりめ', isCPU: false }, { name: 'ふたりめ', isCPU: false }, cpu]
                 : [{ name: currentUser() || 'あなた', isCPU: false }, cpu];
-        const variant = this.settings.variant;
-        const options = { size, seed, ...(clock ? { clock } : {}), ...(variant !== 'standard' ? { variant } : {}), ...(this.settings.field !== 'plain' ? { field: this.settings.field } : {}), ...(this.settings.swap ? { swap: true } : {}) };
+        if (trio) players.splice(0, players.length, ...(mode === 'two'
+            ? [{ name: '黒', isCPU: false }, { name: '白', isCPU: false }, { name: '赤', isCPU: false }]
+            : [{ name: currentUser() || 'あなた', isCPU: false }, { ...cpu, name: 'CPU1' }, { ...cpu, name: 'CPU2' }]));
+        const variant = settings.variant;
+        const options = { size, seed, ...(clock ? { clock } : {}), ...(variant !== 'standard' ? { variant } : {}), ...(settings.field !== 'plain' ? { field: settings.field } : {}), ...(settings.swap ? { swap: true } : {}), ...(trio ? { trio: true } : {}) };
         if (mode === 'coop') options.coop = true;
         if (mode === 'two') options.black = 0;
         else if (color === 1) options.black = 0;
-        else if (color === 2) options.black = 1;
+        else if (color === 2) options.black = trio ? 2 : 1;     // 自分（席0）が白になる黒の席
+        else if (color === 3) options.black = 1;                // 赤（3番手）
         this.startGame({ players, options });
     }
 
@@ -258,6 +271,7 @@ export default class UI {
             this.renderSetup();
         });
         pick('#mode', 'mode');
+        pick('#count', 'trio', (v) => v === '3');
         pick('#size', 'size', Number);
         pick('#cpu-level', 'level');
         pick('#color', 'color', Number);
@@ -471,12 +485,14 @@ export default class UI {
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
-        const { mode, size, level, color, blind, clock, variant, swap } = this.settings;
+        const effective = effectiveSettings(this.settings);
+        const { mode, size, level, color, blind, clock, variant, swap, trio } = effective;
         if (!$('#clock').children.length) {
             $('#clock').innerHTML = CLOCK_OPTIONS.map(o => `<button type="button" role="radio" data-value="${o.value}">${o.label}</button>`).join('');
         }
         const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
         mark('#mode', mode);
+        mark('#count', trio ? 3 : 2);
         mark('#size', size);
         mark('#cpu-level', level);
         mark('#color', color);
@@ -484,8 +500,14 @@ export default class UI {
         mark('#clock', clock);
         mark('#variant', variant);
         $('#swap button').setAttribute('aria-checked', String(swap));
-        const { field } = this.settings;
+        const { field } = effective;
         mark('#field', field);
+        // 3人で使えない決まりは選べないようにして、理由を出す
+        const off = (selector) => document.querySelectorAll(selector).forEach(b => { b.disabled = trio; });
+        off('#mode button[data-value="coop"], #variant button[data-value="misere"], #swap button, #clock button');
+        $('#trio-note').hidden = !trio;
+        document.querySelector('#color button[data-value="3"]').hidden = !trio;
+        document.querySelector('#mode button[data-value="two"]').textContent = trio ? '3人で対戦' : '2人で対戦';
         // 重力と消える石は組み合わせない
         document.querySelector('#variant button[data-value="vanish"]').disabled = field === 'gravity';
         document.querySelector('#field button[data-value="gravity"]').disabled = variant === 'vanish';
@@ -521,6 +543,10 @@ export default class UI {
             <p>点を押すと置きます。盤が小さく表示されるとき（スマホの15路）は、押すと仮に置かれ、指を動かすと位置を直せます。もう一度押すか「ここに打つ」で置きます。直前の手には金の輪が付きます。</p>
             <p>上のボタン：待った（1手戻す。CPU 戦では CPU の手もいっしょに戻します）・棋譜・目隠し・投了・ヒント（おすすめの手を黄色の輪で示す）・サウンド・遊び方。</p>
             <p>終局のあとは、下のボタンの両側の ‹ › で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
+            <h3 data-tab="3人">3人で打つ</h3>
+            <p>タイトル画面の「人数」（オンラインはロビー）で「3人」を選ぶと、<strong>黒・白・赤</strong>（赤は白い輪の印つき）の3色で、黒 → 白 → 赤 の順に置きます。<strong>最初に5つ以上並べた人の勝ち</strong>です。盤が埋まったら引き分けです。</p>
+            <p>すぐ次の人があと1手で勝てるとき、止められるのは自分だけのことがあります。<strong>止めなくても、反則にはならず、何も起きません</strong>（そのまま次の人の番になります）。</p>
+            <p>CPU との対局は、あなたと CPU 2人です。「3人で対戦」は、1台を回して打ちます。ふたりで協力・逆ルール・スワップ・持ち時間・投了は2人の決まりなので使えません（消える石・盤の形・目隠しは使えます）。オンラインは部屋に3人（CPU も可）そろえて始め、抜けた人の席は CPU が引き継いで、残りで続けます。</p>
             <h3>盤の形</h3>
             <p>タイトル画面（オンラインはロビー）で、盤の形を選べます。<b>端がつながる</b>は、上と下、左と右の端がつながり、並びは端をまたいで数えます（盤のまわりの点線が目印）。<b>重力</b>は、列のどこを押しても、石がいちばん下の空きに落ちます（消える石とは組み合わせません）。<b>穴あき</b>は、黒い四角の穴に石を置けず、並びもそこで切れます。穴は対局ごとに点対称に開きます。</p>
             <h3>目隠し</h3>
@@ -570,6 +596,7 @@ export default class UI {
         ['#undo', '#hint'].forEach(sel => { $(sel).hidden = online; });
         $('#undo').disabled = !view.canUndo;
         $('#resign').disabled = view.over;
+        $('#resign').hidden = Boolean(view.trio);
         if ($('#log-dialog').open) this.renderLog();
         if (!view.over) this.resultShown = false;
         if (view.over && prev && !prev.over) this.recordLocalResult(view);
@@ -588,8 +615,9 @@ export default class UI {
         if (!controller || controller.isOnline || !view.result) return;
         const humans = view.players.filter(p => !p.isCPU);
         if (humans.length !== 1) return;
-        const winners = view.winner === null ? [0, 1] : [view.winner];
-        recordResult({ game: GAME, id: `${GAME}-${controller.game.options.seed}`, outcome: outcomeFromWinners(winners, view.you, PLAYERS) });
+        const total = view.players.length;
+        const winners = view.winner === null ? view.players.map(p => p.id) : [view.winner];
+        recordResult({ game: GAME, id: `${GAME}-${controller.game.options.seed}`, outcome: outcomeFromWinners(winners, view.you, total) });
     }
 
     // 終局のあとの見返しの状態（対局中・見返すものがないときは null）
@@ -612,8 +640,9 @@ export default class UI {
         const online = Boolean(this.controller?.isOnline);
         const named = online || view.players.some(p => p.isCPU);
         $('#players').classList.toggle('timed', Boolean(view.clock));
-        // 黒を左に出す
-        const seats = view.colors[0] === 1 ? [0, 1] : [1, 0];
+        $('#players').classList.toggle('trio', Boolean(view.trio));
+        // 打つ順（黒・白・赤）に、左から出す
+        const seats = view.colors.map((_, seat) => seat).sort((a, b) => view.colors[a] - view.colors[b]);
         $('#players').innerHTML = seats.map(seat => {
             const color = view.colors[seat];
             const active = !view.over && view.current === seat;
@@ -622,7 +651,7 @@ export default class UI {
             const name = named ? this.nameOf(seat) : COLOR_NAME[color];
             const turnName = active ? this.turnName(view) : null;
             const mine = online && !view.coop && view.you === seat;
-            const sub = turnName ? `${turnName}の番` : `${mine ? 'あなた・' : ''}${color === 1 ? '先手' : '後手'}`;
+            const sub = turnName ? `${turnName}の番` : `${mine ? 'あなた・' : ''}${view.trio ? `${color === 1 ? 1 : color === 2 ? 2 : 3}番手` : color === 1 ? '先手' : '後手'}`;
             const clock = view.clock ? `<span class="clock" data-clock-seat="${seat}"></span>` : '';
             return `<div class="player ${active ? 'active' : ''} ${thinking ? 'thinking' : ''} ${won ? 'won' : ''}" data-seat="${seat}">
                 ${stoneSvg(color)}<span class="who"><span class="name">${escapeHtml(name)}</span><span class="sub">${escapeHtml(sub)}</span></span>${clock}</div>`;
@@ -731,7 +760,7 @@ export default class UI {
             return;
         }
         if (v.over) {
-            el.textContent = `${resultText({ result: v.result })}・${v.moveNumber}手${variantSuffix(v.variant)}${fieldSuffix(v.field)}`;
+            el.textContent = `${resultText({ result: v.result })}・${v.moveNumber}手${variantSuffix(v.variant)}${fieldSuffix(v.field)}${trioSuffix(v)}`;
             return;
         }
         if (this.pending !== null) {
@@ -761,13 +790,12 @@ export default class UI {
     renderLog() {
         const v = this.view;
         if (!v) return;
-        const blackSeat = v.colors[0] === 1 ? 0 : 1;
-        const firstColor = v.colors[blackSeat];
+        const firstColor = 1;   // 黒から打つ
         const review = this.reviewStatus();
         const now = review?.reviewing ? review.ply : null;   // 見返している手に印を付ける
         const items = [];
         v.history.forEach((sq, i) => {
-            const color = i % 2 === 0 ? firstColor : 3 - firstColor;
+            const color = v.trio ? [1, 2, 4][i % 3] : i % 2 === 0 ? firstColor : 3 - firstColor;
             items.push(`<li${now === i + 1 ? ' class="now"' : ''}><span class="n">${i + 1}</span>${stoneSvg(color)}${sqName(sq, v.size)}</li>`);
             if (v.swapAt === i + 1) items.push('<li class="swap"><span class="n">⇄</span>色を入れ替え</li>');
         });
@@ -861,7 +889,7 @@ export default class UI {
             : twoPlayers ? `${COLOR_NAME[r.color]}の勝ち`
                 : r.winner === v.you ? 'あなたの勝ち' : `${this.nameOf(r.winner)}の勝ち`;
         $('#result-title').textContent = title;
-        $('#result-sub').textContent = `${resultText({ result: r })}・${v.moveNumber}手${variantSuffix(v.variant)}${fieldSuffix(v.field)}`;
+        $('#result-sub').textContent = `${resultText({ result: r })}・${v.moveNumber}手${variantSuffix(v.variant)}${fieldSuffix(v.field)}${trioSuffix(v)}`;
         $('#result').showModal();
     }
 

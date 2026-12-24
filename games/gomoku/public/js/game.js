@@ -22,6 +22,11 @@
  * - 側（side）：0 がふたり、1 が相手。current・result.winner・持ち時間・消える石は側で数え、操作（applyCommand・commands）は席で数える
  *   （協力でなければ、側と席は同じ）
  *
+ * 3人（options.trio。ふつうは記録に入れない）
+ * - 席は3つ。黒 → 白 → 赤 → 黒 … の順に置き、最初に5つ以上並べた人の勝ち。盤が埋まったら引き分け
+ * - 次の人の勝ちを止められるのに止めなくても、何も起きない（反則ではない）
+ * - 2人の決まりの協力・逆ルール・スワップ・持ち時間とは組み合わせない。投了もない
+ *
  * スワップ（options.swap。ふつうは記録に入れない。どの遊び方とも組み合わせられる）
  * - 黒の最初の1手のあと、白の席の人は、そのまま打つか、swap（色を入れ替える）かを選べる
  * - 入れ替えると、盤の石はそのまま、2人の色が入れ替わる。黒になった人は最初の石を持ち、白になった（最初に打った）人が次に打つ
@@ -38,11 +43,12 @@
  * - 時刻は持たない。手番が始まった時刻（turnStartedAt）は、コントローラーとサーバーが外から入れる
  */
 
-import { BLACK, WHITE, EMPTY, HOLE, SIZES, COLOR_NAME, FIELDS, createBoard, winningLine, isFull, sqName, holeSquares, playableSquares } from './rules.js';
+import { BLACK, WHITE, RED, EMPTY, HOLE, SIZES, COLOR_NAME, FIELDS, createBoard, winningLine, isFull, sqName, holeSquares, playableSquares } from './rules.js';
 import { createRandom } from './random.js';
 import { normalizeClock, createClockSides, limitOf, spend } from './clock.js';
 
 export const PLAYERS = 2;
+export const TRIO_PLAYERS = 3;
 export const COOP_PLAYERS = 3;      // 協力の席の数（人2人と相手の CPU）
 const COOP_CPU_SEAT = 2;
 const MAX_LOGS = 400;
@@ -75,7 +81,16 @@ export const CLOCK_PRESETS = {
 export const clockOption = (key) => (Object.hasOwn(CLOCK_PRESETS, key) ? CLOCK_PRESETS[key].clock : null);
 
 // シードから、黒の席を決める（同じシードなら同じ席）
-export const blackSeatOf = (seed) => (createRandom(seed)() < 0.5 ? 0 : 1);
+export const blackSeatOf = (seed, seats = PLAYERS) => Math.floor(createRandom(seed)() * seats);
+
+// 3人では使えない決まり（使えなければ理由、使えれば null）
+export function trioConflict({ coop, swap, variant, clock } = {}) {
+    if (coop) return '3人では、ふたりで協力は使えません';
+    if (variant === 'misere') return '3人では、逆ルールは使えません（勝った人が決まらないため）';
+    if (swap) return '3人では、スワップは使えません（2色を入れ替える決まりのため）';
+    if (clock) return '3人では、持ち時間は使えません（2人の時計のため）';
+    return null;
+}
 
 // オプションを確かめてそろえる（変な値は断る）。持ち時間（clock）は、あるときだけ入れる
 export function normalizeOptions(options = {}) {
@@ -83,8 +98,9 @@ export function normalizeOptions(options = {}) {
     if (!SIZES.includes(size)) throw new Error('盤の大きさが正しくありません');
     const seed = options.seed ?? 0;
     if (!Number.isInteger(seed) || seed < 0 || seed >= 2 ** 32) throw new Error('シードが正しくありません');
-    const black = options.black ?? blackSeatOf(seed);
-    if (black !== 0 && black !== 1) throw new Error('黒の席が正しくありません');
+    const seats = options.trio ? TRIO_PLAYERS : PLAYERS;
+    const black = options.black ?? blackSeatOf(seed, seats);
+    if (!Number.isInteger(black) || black < 0 || black >= seats) throw new Error('黒の席が正しくありません');
     const variant = options.variant ?? 'standard';
     if (!Object.hasOwn(VARIANTS, variant)) throw new Error('遊び方が正しくありません');
     const clock = normalizeClock(options.clock);
@@ -92,7 +108,9 @@ export function normalizeOptions(options = {}) {
     const field = options.field ?? 'plain';
     if (!Object.hasOwn(FIELDS, field)) throw new Error('盤の形が正しくありません');
     if (field === 'gravity' && variant === 'vanish') throw new Error('重力と消える石は組み合わせられません');
-    return { size, seed, black, ...(field !== 'plain' ? { field } : {}), ...(clock ? { clock } : {}), ...(variant !== 'standard' ? { variant } : {}), ...(options.swap ? { swap: true } : {}), ...(options.coop ? { coop: true } : {}) };
+    const conflict = options.trio ? trioConflict({ coop: options.coop, swap: options.swap, variant, clock }) : null;
+    if (conflict) throw new Error(conflict);
+    return { size, seed, black, ...(field !== 'plain' ? { field } : {}), ...(clock ? { clock } : {}), ...(variant !== 'standard' ? { variant } : {}), ...(options.swap ? { swap: true } : {}), ...(options.coop ? { coop: true } : {}), ...(options.trio ? { trio: true } : {}) };
 }
 
 export default class Game {
@@ -100,7 +118,9 @@ export default class Game {
     constructor(players, options = {}) {
         this.options = normalizeOptions(options);
         this.coop = Boolean(this.options.coop);
-        if (players.length !== (this.coop ? COOP_PLAYERS : PLAYERS)) throw new Error(this.coop ? '協力は人2人と CPU で遊びます' : '2人で遊びます');
+        this.trio = Boolean(this.options.trio);
+        const seats = this.coop ? COOP_PLAYERS : this.trio ? TRIO_PLAYERS : PLAYERS;
+        if (players.length !== seats) throw new Error(this.coop ? '協力は人2人と CPU で遊びます' : `${seats}人で遊びます`);
         this.teamMoves = 0;         // 協力で、ふたりが石を置いた数（次に置く人を決める）
         this.clockConfig = this.options.clock ? { ...this.options.clock } : null;
         this.clock = this.clockConfig ? createClockSides(this.clockConfig) : null;
@@ -114,7 +134,7 @@ export default class Game {
         if (this.field === 'holes') for (const sq of holeSquares(this.size, this.options.seed)) this.board[sq] = HOLE;
         this.swapped = false;                               // スワップで色を入れ替えたか
         this.swapAt = null;                                 // 入れ替えたときの手数（棋譜に出す）
-        this.stones = [[], []];                             // 席ごとに、盤にある石を置いた順に（消える石で使う）
+        this.stones = Array.from({ length: this.trio ? TRIO_PLAYERS : PLAYERS }, () => []); // 席ごとに、盤にある石を置いた順に（消える石で使う）
         this.current = this.blackSeat;
         this.moveNumber = 0;
         this.phase = 'play';                                // play → end
@@ -147,10 +167,12 @@ export default class Game {
     }
 
     colorOf(seat) {
+        if (this.trio) return [BLACK, WHITE, RED][(seat - this.blackSeat + TRIO_PLAYERS) % TRIO_PLAYERS];
         return seat === this.blackSeat ? BLACK : WHITE;
     }
 
     seatOf(color) {
+        if (this.trio) return (this.blackSeat + [BLACK, WHITE, RED].indexOf(color)) % TRIO_PLAYERS;
         return color === BLACK ? this.blackSeat : 1 - this.blackSeat;
     }
 
@@ -233,6 +255,7 @@ export default class Game {
         const side = this.sideOf(playerId);
         if (!command || typeof command !== 'object' || !Object.hasOwn(COMMAND_FIELDS, command.type)) return this.fail('操作が正しくありません');
         if (command.type === 'resign') {
+            if (this.trio) return this.fail('3人では投了できません');
             this.commands.push({ playerId, command: { type: 'resign' } });
             this.end({ winner: 1 - side, reason: 'resign', line: null });
             this.log(`${this.players[playerId].name}：投了。${resultText(this)}`);
@@ -285,7 +308,7 @@ export default class Game {
         this.board[sq] = color;
         this.moveNumber++;
         this.lastMove = { seat, sq };
-        this.current = 1 - seat;
+        this.current = this.trio ? (seat + 1) % TRIO_PLAYERS : 1 - seat;
         this.log(`${this.moveNumber}. ${COLOR_NAME[color]}：${sqName(sq, this.size)}${gone !== null ? `（${sqName(gone, this.size)} が消える）` : ''}`);
         this.pushEvent({ type: 'move', seat, sq });
         const line = winningLine(this.board, this.size, sq, { wrap: this.field === 'torus' });

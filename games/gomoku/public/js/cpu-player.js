@@ -14,6 +14,7 @@
 
 import { chooseMove, normalizeLevel } from './ai.js';
 import { chooseMisereMove } from './ai-misere.js';
+import { chooseTrioMove } from './ai-trio.js';
 import { EMPTY, centerPoint } from './rules.js';
 import { createGameView } from './game-view.js';
 import { cpuBudget } from './clock.js';
@@ -67,6 +68,13 @@ export function swapOpening(size, field = 'plain', board = null) {
 export function decide(view, level = 'normal', { slip = true } = {}) {
     if (view.over || !view.myTurn) return null;
     const maxMs = thinkMs(view);
+    if (view.trio) {
+        const gone = view.vanishNext?.[view.current] ?? null;
+        const board = [...view.board];
+        if (gone !== null) board[gone] = EMPTY;
+        const choice = chooseTrioMove(board, view.size, view.toPlay, { level: normalizeLevel(level), field: view.field, banned: gone });
+        return choice ? { type: 'move', sq: choice.sq } : null;
+    }
     if (view.canSwap && isStrongOpening(view.history[0], view.size, view.field)) return { type: 'swap' };
     if (view.swap && view.moveNumber === 0) return { type: 'move', sq: swapOpening(view.size, view.field, view.board) };
     if (view.variant === 'misere') {
