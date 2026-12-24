@@ -144,6 +144,14 @@ class Search {
         const dr = T.rowOfSq[to] - T.rowOfSq[king];
         const dc = T.colOfSq[to] - T.colOfSq[king];
         if (Math.abs(dr) + Math.abs(dc) !== 1) return false;
+        // 7×7：玉座の外の王は、2方向の挟みで取れる
+        if (this.n === 7 && king !== T.throne) {
+            const r = T.rowOfSq[king] - dr;
+            const c = T.colOfSq[king] - dc;
+            if (r < 0 || r >= 7 || c < 0 || c >= 7) return false;
+            const sq = r * 7 + c;
+            return b[sq] === ATTACKER || (b[sq] === 0 && (sq === T.throne || T.corner[sq] === 1));
+        }
         for (let d = 0; d < 4; d++) {
             if (T.reach[d][king] === 0) continue;
             const sq = king + T.off[d];
