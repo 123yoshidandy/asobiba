@@ -3,6 +3,7 @@ import {
     generate, countSolutions, solveByLogic, randomLatinSquare, neighborPairs, violations, geometry, nextDeduction, filledGrid, SPECS
 } from '../public/js/puzzles/futoshiki/logic.js';
 import { createRandom } from '../public/js/random.js';
+import { errorReason } from '../public/js/puzzles/futoshiki/logic.js';
 import futoshiki from '../public/js/puzzles/futoshiki/index.js';
 import STAGES from '../public/js/puzzles/futoshiki/stages.js';
 
@@ -114,5 +115,16 @@ describe('不等式のロジック', () => {
             expect(clues).toEqual([...clues].sort((a, b) => b - a));
         }
         expect(futoshiki.stages).toHaveLength(30);
+    });
+});
+
+describe('赤くなった理由', () => {
+    it('行・列の重なりと、不等号の違反を、言葉で出す', () => {
+        const puzzle = { size: 4, givens: new Array(16).fill(0), lt: [[0, 1]] };
+        const gridOf = (pairs) => { const grid = new Array(16).fill(0); for (const [i, d] of pairs) grid[i] = d; return grid; };
+        expect(errorReason(puzzle, gridOf([]))).toBe('');
+        expect(errorReason(puzzle, gridOf([[0, 2], [2, 2]]))).toBe('同じ行に 2 が2つあります');
+        expect(errorReason(puzzle, gridOf([[0, 3], [4, 3]]))).toBe('同じ列に 3 が2つあります');
+        expect(errorReason(puzzle, gridOf([[0, 3], [1, 1]]))).toBe('不等号に合いません：上から1行目の 3 は、右の 1 より小さいマスです');
     });
 });
