@@ -1,4 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import { music } from '../public/js/music.js';
+import { isStill } from '../public/js/render.js';
 import { createGame } from '../public/js/game.js';
 import { emptyStats, unlockedStages } from '../public/js/stats.js';
 
@@ -27,5 +29,32 @@ describe('ステージをクリアした時点の保存', () => {
 
     it('オンラインでは残さない', () => {
         expect(unlockedStages(clearStage1(true), 'normal')).toBe(1);
+    });
+});
+
+describe('続けて遊ぶときの音', () => {
+    it('前の回のフレーム数の控えを戻すので、2局目の初めから鳴る', () => {
+        const play = vi.spyOn(music, 'play').mockImplementation(() => {});
+        const ui = Object.create(UI.prototype);
+        ui.resetSounds();
+        ui.game = { frame: 5000 };
+        ui.playOnce('wall', 'wall');
+        ui.playOnce('wall', 'wall'); // 同じフレームでは重ねない
+        expect(play).toHaveBeenCalledTimes(1);
+        ui.resetSounds();
+        ui.game = { frame: 10 };
+        ui.playOnce('wall', 'wall');
+        expect(play).toHaveBeenCalledTimes(2);
+        play.mockRestore();
+    });
+});
+
+describe('描き直しを止める条件', () => {
+    const fx = { flash: [], particles: [] };
+    it('一時停止中と終わったあとで、光り・かけら・揺れがないときだけ止める', () => {
+        expect(isStill({ paused: false, phase: 'play', shake: 0, fx })).toBe(false);
+        expect(isStill({ paused: true, phase: 'play', shake: 0, fx })).toBe(true);
+        expect(isStill({ paused: false, phase: 'over', shake: 2, fx })).toBe(false);
+        expect(isStill({ paused: false, phase: 'won', shake: 0, fx: { ...fx, particles: [{}] } })).toBe(false);
     });
 });
