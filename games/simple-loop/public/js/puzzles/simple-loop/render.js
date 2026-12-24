@@ -2,7 +2,8 @@
  * シンプルループの画面
  * 下の「線」「×」で、付けるものを選ぶ。マスからマスへなぞると、通った辺にまとめて印を付ける（なぞりの最初の辺がすでに同じ印なら、消す）。辺（となり合うマスの間）を押しても付けられる（同じ印なら消す）
  * 黒マス（通れないマス）には、線も印も付けられない。指を離したときに1つの入力として送る
- * ヒントの光らせるもの（highlight）は { k: 'c' | 'e', i } の配列（k が c ならマス、e なら辺の番号）
+ * ヒントの光らせるもの（highlight）は { k: 'c' | 'e' | 'x', i } の配列（k が c ならマス、e なら辺の番号、x は理由にした × の候補の辺の番号）
+ * × の候補は、ヒントの色の破線の丸と × で描く（自分で付けた × とは見分けられる。盤の状態には入らない）
  */
 
 import { injectStyle, el, svg, observeSize, cellsBetween } from '../common/dom.js';
@@ -22,6 +23,8 @@ const CSS = `
 .simple-loop .cross.preview { stroke: var(--accent); }
 .simple-loop .hint-edge { stroke: var(--hint); stroke-linecap: round; opacity: .55; }
 .simple-loop .hint-cell { fill: var(--hint); opacity: .4; }
+.simple-loop .hint-cross-ring { fill: var(--cell-bg); stroke: var(--hint); stroke-dasharray: .09 .06; }
+.simple-loop .hint-cross { fill: none; stroke: var(--hint); stroke-linecap: round; }
 .simple-loop .edge.enter, .simple-loop .cross.enter { animation: simple-loop-edge-in calc(.18s * var(--motion-scale, 1)) ease-out; }
 @keyframes simple-loop-edge-in { from { opacity: 0; } }
 .simple-loop.solved .bg { stroke: var(--accent-strong); }
@@ -129,6 +132,16 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         errLayer.replaceChildren(...[...errorCells].map(cell => cellRect(cell, 'err-cell')));
 
         hintLayer.replaceChildren(...(decoration.highlight ?? []).flatMap((item) => {
+            if (item?.k === 'x' && item.i >= 0 && item.i < geo.edgeCount) {
+                const [x1, y1, x2, y2] = edgeXY(item.i);
+                const cx = (x1 + x2) / 2;
+                const cy = (y1 + y2) / 2;
+                const d = 0.11;
+                return [
+                    svg('circle', { class: 'hint-cross-ring recommended', cx, cy, r: 0.2, 'stroke-width': 0.035 }),
+                    svg('path', { class: 'hint-cross', d: `M${cx - d} ${cy - d}L${cx + d} ${cy + d}M${cx + d} ${cy - d}L${cx - d} ${cy + d}`, 'stroke-width': 0.075 })
+                ];
+            }
             if (item?.k === 'e' && item.i >= 0 && item.i < geo.edgeCount) {
                 const [x1, y1, x2, y2] = edgeXY(item.i);
                 return [svg('line', { class: 'hint-edge recommended', x1, y1, x2, y2, 'stroke-width': 0.34 })];

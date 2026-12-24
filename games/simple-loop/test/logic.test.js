@@ -110,3 +110,26 @@ describe('ヒントは、× を付ける手を示さない', () => {
         }
     });
 });
+
+describe('ヒントの理由にした ×', () => {
+    it('光らせる × は、盤にない辺で、答えでも線にならない。理由の文にも出る', () => {
+        let shown = 0;
+        for (const difficulty of ['easy', 'normal', 'hard']) {
+            const puzzle = simpleLoop.generate(3, difficulty);
+            const answer = simpleLoop.solve(puzzle).solution;
+            let state = simpleLoop.initialState(puzzle);
+            for (let i = 0; i < 400 && !simpleLoop.check(puzzle, state).solved; i++) {
+                const hint = simpleLoop.hint(puzzle, state);
+                const crosses = hint.cells.filter(x => x.k === 'x');
+                for (const { i: edge } of crosses) {
+                    expect(state.edges[edge]).toBe(0);
+                    expect(answer.edges[edge]).toBe(2);
+                }
+                expect(hint.message.includes('色の ×')).toBe(crosses.length > 0);
+                shown += crosses.length;
+                state = simpleLoop.applyInput(puzzle, state, hint.input);
+            }
+        }
+        expect(shown).toBeGreaterThan(0);
+    });
+});
