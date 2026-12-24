@@ -4,6 +4,7 @@
  * 問題：{ size, boxWidth, boxHeight, givens: [0|1..size …], cages: [{ cells: [マス …], sum }] }
  *   givens  最初からある数字（0 は空き。左上から行ごと）。やさしい・ふつうにだけある（むずかしいは全部 0）
  *   cages   ケージ（点線で囲んだ2〜5マス）。cells の数字の合計が sum。同じケージに同じ数字は使えない。全マスがどれか1つのケージに入る
+ *           大きさ「計算まぜ」では、一部のケージに op が付き、sum は「op: '-' なら2マスの差」「op: '*' なら積」（op のないケージは合計）
  * 状態：{ values: [0|1..size …], notes: [ビット …] }（values は書いた数字で、最初からある数字のマスは 0 のまま。notes はメモの数字（1 << 数字））
  * 入力：{ type: 'set', cell, value }（数字を書く。value 0 で消す。どちらもそのマスのメモは消える）
  *       { type: 'note', cell, value }（メモの数字を付け外しする。数字を書いたマスには付けない）
@@ -30,10 +31,21 @@ export const SIX_SPECS = {
     hard: { ...SIX, givens: 0, maxCage: 5, weights: [5, 4, 2, 1] }
 };
 
+// 大きさ「計算まぜ」：9×9 のまま、ケージの一部を差・積にする（どの難しさも 9×9）
+const MIX = { size: 9, boxWidth: 3, boxHeight: 3, maxCage: 4, weights: [5, 4, 2], ops: true };
+export const MIX_SPECS = {
+    easy: { ...MIX, givens: 20 },
+    normal: { ...MIX, givens: 10 },
+    hard: { ...MIX, givens: 4 }
+};
+// ケージのうち、差・積にする割合（差は2マス、積は2〜3マスのケージだけ）
+const OP_RATE = 0.35;
+
 // 大きさは問題のシードで分ける。6×6 のシードは、ふだんの乱数のシード（2^32 未満）と重ならない所に置く（乱数に使うのは下の32ビット）
 const SIX_BASE = 2 ** 40;
-export const variantSeed = (variant, seed) => (variant === 'six' ? SIX_BASE : 0) + (seed >>> 0);
-export const variantOfSeed = (seed) => (Number(seed) >= SIX_BASE ? 'six' : 'standard');
+const MIX_BASE = 2 ** 41;
+export const variantSeed = (variant, seed) => (variant === 'six' ? SIX_BASE : variant === 'mix' ? MIX_BASE : 0) + (seed >>> 0);
+export const variantOfSeed = (seed) => (Number(seed) >= MIX_BASE ? 'mix' : Number(seed) >= SIX_BASE ? 'six' : 'standard');
 
 export const bitOf = (digit) => 1 << digit;
 export const bitCount = (mask) => {
@@ -124,6 +136,29 @@ export function combosOf(size) {
 }
 const comboList = (table, k, sum) => (k >= 0 && k < table.length && sum >= 0 && sum < table[k].length ? table[k][sum] : []);
 
+// マスの数字の並びから出る、ケージの角の値
+export function cageValue(grid, cells, op) {
+    if (op === '-') return Math.abs(grid[cells[0]] - grid[cells[1]]);
+    return cells.reduce((v, c) => (op === '*' ? v * grid[c] : v + grid[c]), op === '*' ? 1 : 0);
+}
+
+// ケージの数字の組（ビット）のうち、角の値に合うもの全部
+const opCache = new Map();
+export function cageCombos(size, cage) {
+    const k = cage.cells.length;
+    if (!cage.op) return comboList(combosOf(size), k, cage.sum);
+    const key = `${size}:${cage.op}:${k}:${cage.sum}`;
+    if (!opCache.has(key)) {
+        const all = combosOf(size)[k].flat();
+        opCache.set(key, all.filter(mask => cageValue(digitsOf(mask), digitsOf(mask).map((_, i) => i), cage.op) === cage.sum));
+    }
+    return opCache.get(key);
+}
+
+// 角に出す文字と、文に書く呼び方
+export const cageLabel = (cage) => `${cage.op === '-' ? '−' : cage.op === '*' ? '×' : ''}${cage.sum}`;
+export const cageKind = (cage) => (cage.op === '-' ? '差' : cage.op === '*' ? '積' : '合計');
+
 // ---------- 解の数え上げ（探索） ----------
 
 // 解の数（limit まで）と、見つけた解（数字の盤）。探索の回数が nodeLimit を超えたら aborted: true で打ち切る
@@ -143,8 +178,13 @@ export function countSolutions(puzzle, limit = 2, { nodeLimit = Infinity, grid =
     const allowed = new Int32Array(cages.length);
     cages.forEach((cage, k) => { rem[k] = cage.sum; left[k] = cage.cells.length; });
     // ケージの残りに入りうる数字（残りの合計と個数から決まる組み合わせの和集合）
+    const opCombos = cages.map(cage => (cage.op ? cageCombos(size, cage) : null));
     const allowedOf = (k) => {
         let mask = 0;
+        if (opCombos[k]) {
+            for (const combo of opCombos[k]) if ((combo & used[k]) === used[k]) mask |= combo & ~used[k];
+            return mask;
+        }
         for (const combo of comboList(table, left[k], rem[k])) if (!(combo & used[k])) mask |= combo;
         return mask;
     };
@@ -163,7 +203,9 @@ export function countSolutions(puzzle, limit = 2, { nodeLimit = Infinity, grid =
         used[k] |= bit;
     }
     for (let k = 0; k < cages.length; k++) {
-        if (left[k] === 0 && rem[k] !== 0) return { count: 0, grid: null, second: null, aborted: false };
+        if (cages[k].op) {
+            if (left[k] === 0 && !opCombos[k].includes(used[k])) return { count: 0, grid: null, second: null, aborted: false };
+        } else if (left[k] === 0 && rem[k] !== 0) return { count: 0, grid: null, second: null, aborted: false };
         allowed[k] = allowedOf(k);
         if (left[k] > 0 && !allowed[k]) return { count: 0, grid: null, second: null, aborted: false };
     }
@@ -266,9 +308,11 @@ export function cageStates(puzzle, grid) {
             }
         }
         const rem = cage.sum - placed;
-        const combos = empties.length
-            ? comboList(table, empties.length, rem).filter(combo => !(combo & used) && !(combo & ~unionCand))
-            : [];
+        // 差・積のケージの combos は、空きに入る数字の組
+        const rest = !empties.length ? []
+            : cage.op ? cageCombos(puzzle.size, cage).filter(combo => (combo & used) === used).map(combo => combo & ~used)
+                : comboList(table, empties.length, rem).filter(combo => !(combo & used));
+        const combos = rest.filter(combo => !(combo & ~unionCand));
         let allowed = 0;
         combos.forEach(combo => { allowed |= combo; });
         let must = combos.length ? combos[0] : 0;
@@ -286,6 +330,7 @@ export function combosText(combos, limit = 6) {
 const cageText = (puzzle, state) => {
     const total = state.cage.cells.length;
     const rest = state.empties.length;
+    if (state.cage.op) return `${cageKind(state.cage)}が${state.cage.sum}の${total}マスのケージ${rest === total ? '' : `（のこり${rest}マス）`}`;
     return rest === total
         ? `合計${state.cage.sum}の${total}マスのケージ`
         : `合計${state.cage.sum}の${total}マスのケージ（のこり${rest}マスで合計${state.rem}）`;
@@ -345,7 +390,7 @@ export function nextDeduction(puzzle, grid) {
         const value = lowestDigit(cand[i]);
         const state = states[owner[i]];
         let message;
-        if (state.empties.length === 1 && state.empties[0] === i && state.cage.cells.length > 1) {
+        if (!state.cage.op && state.empties.length === 1 && state.empties[0] === i && state.cage.cells.length > 1) {
             const others = state.cage.sum - value;
             message = `このケージは合計${state.cage.sum}で、ほかのマスの合計が${others}なので、このマスは ${state.cage.sum} − ${others} ＝ ${value} です`;
         } else {
@@ -399,7 +444,7 @@ export function nextDeduction(puzzle, grid) {
             const overlap = cage.cells.filter(cell => inRegion.has(cell)).length;
             if (!overlap) continue;
             touching.push(cage);
-            if (overlap === cage.cells.length) inside.push(cage);
+            if (overlap === cage.cells.length && !cage.op) inside.push(cage);
         }
         const insideCells = new Set(inside.flatMap(cage => cage.cells));
         // 丸ごと入るケージにおおわれない残りのマス（空きが1つだけなら、そのマスは合計から決まる）
@@ -420,7 +465,7 @@ export function nextDeduction(puzzle, grid) {
         const touchCells = new Set(touching.flatMap(cage => cage.cells));
         const outside = [...touchCells].filter(cell => !inRegion.has(cell));
         const outsideEmpty = outside.filter(cell => !grid[cell]);
-        if (outside.length && outsideEmpty.length === 1) {
+        if (outside.length && outsideEmpty.length === 1 && !touching.some(cage => cage.op)) {
             const sum = touching.reduce((s, cage) => s + cage.sum, 0);
             const known = outside.reduce((s, cell) => s + grid[cell], 0);
             const value = sum - region.total - known;
@@ -524,17 +569,25 @@ function partition(spec, answer, cellSet, random, forbidden = new Set()) {
     return groups.filter(group => group.length);
 }
 
-const sumOf = (answer, cells) => cells.reduce((s, c) => s + answer[c], 0);
-const buildPuzzle = (spec, givens, groups, answer) => ({
+// ケージの計算（ops は、まとまりの配列から '-'・'*' を引く。なければ合計）
+function pickOp(cells, random) {
+    if (cells.length > 3 || random() >= OP_RATE) return undefined;
+    return cells.length === 2 && random() < 0.5 ? '-' : '*';
+}
+const buildPuzzle = (spec, givens, groups, answer, ops) => ({
     size: spec.size,
     boxWidth: spec.boxWidth,
     boxHeight: spec.boxHeight,
     givens: givens.slice(),
-    cages: groups.map(cells => ({ cells: cells.slice().sort((a, b) => a - b), sum: sumOf(answer, cells) }))
+    cages: groups.map(cells => {
+        const op = ops.get(cells);
+        const sorted = cells.slice().sort((a, b) => a - b);
+        return { cells: sorted, sum: cageValue(answer, sorted, op), ...(op ? { op } : {}) };
+    })
 });
 
 // 2つ目の解 alt を壊すように、ケージを組み替える（alt が成り立たなくなる組み替えだけを採る）。組み替えられたら true
-function repair(spec, answer, groups, alt, givens, random) {
+function repair(spec, answer, groups, alt, givens, random, ops) {
     const { size } = spec;
     const differing = [];
     for (let i = 0; i < answer.length; i++) if (alt[i] !== answer[i]) differing.push(i);
@@ -558,9 +611,10 @@ function repair(spec, answer, groups, alt, givens, random) {
         }
         const fresh = partition(spec, answer, merged, random);
         if (!fresh) continue;
+        if (spec.ops) fresh.forEach(cells => ops.set(cells, pickOp(cells, random)));
         // alt がどれかの新しいケージで成り立たなければ、alt は壊れた
         const breaks = fresh.some(cells => {
-            if (sumOf(alt, cells) !== sumOf(answer, cells)) return true;
+            if (cageValue(alt, cells, ops.get(cells)) !== cageValue(answer, cells, ops.get(cells))) return true;
             let seen = 0;
             return cells.some(cell => {
                 if (seen & bitOf(alt[cell])) return true;
@@ -589,19 +643,21 @@ function tryMake(spec, random) {
     givenCells.forEach(i => { givens[i] = answer[i]; });
     const groups = partition(spec, answer, new Set(Array.from({ length: n }, (_, i) => i)), random);
     if (!groups) return null;
+    const ops = new Map();
+    if (spec.ops) groups.forEach(cells => ops.set(cells, pickOp(cells, random)));
     for (let round = 0; round <= REPAIR_LIMIT; round++) {
-        const puzzle = buildPuzzle(spec, givens, groups, answer);
+        const puzzle = buildPuzzle(spec, givens, groups, answer, ops);
         const result = countSolutions(puzzle, 2, { nodeLimit: NODE_LIMIT });
         if (result.aborted) return null;
         if (result.count === 1) return puzzle;
         const alt = result.grid.some((d, i) => d !== answer[i]) ? result.grid : result.second;
-        if (!repair(spec, answer, groups, alt, givens, random)) return null;
+        if (!repair(spec, answer, groups, alt, givens, random, ops)) return null;
     }
     return null;
 }
 
 export function generate(seed, difficulty = 'normal') {
-    const specs = variantOfSeed(seed) === 'six' ? SIX_SPECS : SPECS;
+    const specs = { six: SIX_SPECS, mix: MIX_SPECS }[variantOfSeed(seed)] ?? SPECS;
     const spec = specs[difficulty] ?? specs.normal;
     const random = createRandom(((Number(seed) || 0) ^ Math.imul(spec.size * 31 + spec.givens, 0x9E3779B1)) >>> 0);
     for (let attempt = 0; attempt < 200; attempt++) {
@@ -609,6 +665,12 @@ export function generate(seed, difficulty = 'normal') {
         if (puzzle) return puzzle;
     }
     throw new Error('キラーナンプレの問題を作れませんでした');
+}
+
+// 差・積のケージが、もう合わないか（全部埋まって値がちがう。積は、途中で割り切れなくなった時も）
+export function cageBroken(grid, cage) {
+    if (cage.cells.every(c => grid[c])) return cageValue(grid, cage.cells, cage.op) !== cage.sum;
+    return cage.op === '*' && cage.sum % cage.cells.reduce((v, c) => v * (grid[c] || 1), 1) !== 0;
 }
 
 // 赤くなった理由を1つ、盤の下に出す短い文にする（理由がなければ空の文字列）。grid は、盤の数字
@@ -632,6 +694,10 @@ export function errorReason(puzzle, grid) {
         if (d) return `同じケージに ${d} が2つあります`;
     }
     for (const cage of puzzle.cages) {
+        if (cage.op) {
+            if (cageBroken(grid, cage)) return `ケージの${cageKind(cage)} ${cage.sum} になりません`;
+            continue;
+        }
         const sum = cage.cells.reduce((s, c) => s + grid[c], 0);
         if (sum > cage.sum) return `ケージの合計 ${cage.sum} を超えています（いま ${sum}）`;
         if (sum !== cage.sum && cage.cells.every(c => grid[c])) return `ケージの合計が ${cage.sum} になりません（いま ${sum}）`;

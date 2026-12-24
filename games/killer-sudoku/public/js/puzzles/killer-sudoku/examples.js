@@ -35,6 +35,14 @@ function board({ givens = {}, values = {} }) {
     };
 }
 
+// 計算まぜの例：左上の2つを差、右上を積にする
+function opBoard(values) {
+    const made = board({ values });
+    made.puzzle.cages[0] = { ...made.puzzle.cages[0], sum: 1, op: '-' };
+    made.puzzle.cages[2] = { ...made.puzzle.cages[2], sum: 30, op: '*' };
+    return made;
+}
+
 // 完成の例：答えのうち、いくつかを最初からある数字にして、残りを書いた数字にする
 const solvedGivens = Object.fromEntries([0, 9, 14, 21, 28, 35].map(i => [i, ANSWER[i]]));
 const solvedValues = Object.fromEntries(ANSWER.map((d, i) => [i, d]).filter(([i]) => !(i in solvedGivens)));
@@ -59,6 +67,10 @@ export default [
     {
         ...board({ values: { 6: 4 } }), size: SIZE, rule: 1, highlight: [7],
         caption: '「9」のケージの片方が 4 なら、もう片方は 9 − 4 ＝ 5 です。ケージは、のこりが1マスになると、足し算で決まります。'
+    },
+    {
+        ...opBoard({ 0: 1, 1: 2 }), size: SIZE, rule: 4, highlight: [0, 1],
+        caption: '「計算まぜ」の記号。「−1」は2マスの差が 1、「×30」はかけて 30 になる組み合わせです。'
     },
     {
         ...board({ givens: solvedGivens, values: solvedValues }), size: SIZE, rule: 2, verdict: 'ok', solved: true,

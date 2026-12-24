@@ -9,6 +9,9 @@
     "sw": "node ../../packages/puzzle-kit/tools/precache.mjs ."
   },
   "portal": {
+    "variants": [
+      "計算まぜ"
+    ],
     "original": "Killer Sudoku",
     "aliases": [
       "キラーナンプレ",
