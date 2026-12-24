@@ -8,6 +8,9 @@
     "cpu-match": "node scripts/cpu-match.mjs"
   },
   "portal": {
+    "variants": [
+      "チーム戦"
+    ],
     "original": "Ludo",
     "genres": [
       "ダイス"

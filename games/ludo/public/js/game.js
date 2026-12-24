@@ -7,7 +7,7 @@
 
 import { createSeed, createRandom } from './random.js';
 import {
-    createState, legalMoves, applyMove, nextTurn, hasWon, onBoardCount, GOAL, YARD, PIECES, COLOR_NAMES
+    createState, legalMoves, applyMove, nextTurn, hasWon, onBoardCount, ownerOf, partnerOf, GOAL, YARD, PIECES, COLOR_NAMES
 } from './rules.js';
 
 export const MIN_PLAYERS = 2;
@@ -18,15 +18,16 @@ const MAX_EVENTS = 80;
 const MAX_TRIES = 3; // 盤に駒がないときは、6 が出るまで3回まで振れる
 
 export default class Game {
-    // players: [{ name, isCPU }]（2〜4人）、options: { seed, voidSixes, looseGoal }
+    // players: [{ name, isCPU }]（2〜4人）、options: { seed, voidSixes, looseGoal, teams（4人の2対2。付けないときは項目なし） }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('2〜4人で遊びます');
         const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed, voidSixes: options.voidSixes !== false, looseGoal: options.looseGoal === true };
+        if (options.teams === true && players.length === MAX_PLAYERS) this.options.teams = true;
         this.random = createRandom(seed);
         this.first = Math.floor(this.random() * players.length);
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU }));
-        this.state = createState({ n: players.length, first: this.first });
+        this.state = createState({ n: players.length, first: this.first, teams: this.options.teams });
         this.commands = [];
         this.events = [];
         this.eventSeq = 0;
@@ -47,6 +48,13 @@ export default class Game {
 
     get winner() {
         return this.state.result ? this.state.result.winner : null;
+    }
+
+    // チーム戦の勝った組の席（それ以外は、勝者1人）
+    get winners() {
+        if (!this.state.result) return [];
+        const { winner } = this.state.result;
+        return this.state.teams ? [winner, partnerOf(this.state, winner)].sort((a, b) => a - b) : [winner];
     }
 
     actors() {
@@ -97,7 +105,7 @@ export default class Game {
             return true;
         }
         // 動かせる駒がない。盤に駒がないあいだは、3回まで振り直せる
-        if (onBoardCount(s, seat) === 0 && s.tries + 1 < MAX_TRIES) {
+        if (onBoardCount(s, ownerOf(s, seat)) === 0 && s.tries + 1 < MAX_TRIES) {
             s.tries++;
             this.emit({ type: 'retry', seat, tries: s.tries });
             return true;
@@ -112,12 +120,13 @@ export default class Game {
         if (s.phase !== 'move') return this.fail('先にサイコロを振ってください');
         const move = this.moves().find(m => m.piece === command.piece);
         if (!move) return this.fail('その駒は動かせません');
-        const captures = applyMove(s, seat, move.piece, move.to);
+        const owner = move.owner ?? seat;
+        const captures = applyMove(s, owner, move.piece, move.to);
         this.commands.push({ playerId: seat, command: { type: 'move', piece: move.piece } });
-        this.emit({ type: 'move', seat, piece: move.piece, from: move.from, to: move.to, dice: s.dice, captures });
-        if (hasWon(s, seat)) {
+        this.emit({ type: 'move', seat, piece: move.piece, from: move.from, to: move.to, dice: s.dice, captures, ...(owner !== seat ? { owner } : {}) });
+        if (hasWon(s, owner)) {
             s.result = { winner: seat };
-            this.emit({ type: 'end', winner: seat });
+            this.emit({ type: 'end', winner: seat, ...(s.teams ? { partner: partnerOf(s, seat) } : {}) });
             return true;
         }
         if (s.dice === 6) {
@@ -182,7 +191,8 @@ export function eventText(event, nameOf) {
     switch (event.type) {
         case 'roll': return `${nameOf(event.seat)}　サイコロ ${event.dice}`;
         case 'move': {
-            const base = event.from === YARD ? '駒を出した' : event.to === GOAL ? '駒がゴールした' : `駒を${event.to - event.from}進めた`;
+            const piece = event.owner === undefined ? '駒' : '味方の駒';
+            const base = event.from === YARD ? `${piece}を出した` : event.to === GOAL ? `${piece}がゴールした` : `${piece}を${event.to - event.from}進めた`;
             const names = event.captures.map(c => nameOf(c.seat));
             return `${nameOf(event.seat)}　${base}${names.length ? `（${[...new Set(names)].join('・')}の駒を陣地へ戻した）` : ''}`;
         }
@@ -190,7 +200,7 @@ export function eventText(event, nameOf) {
         case 'stuck': return `${nameOf(event.seat)}　動かせる駒がない`;
         case 'retry': return `${nameOf(event.seat)}　駒が盤にないので、もう一度振る`;
         case 'again': return `${nameOf(event.seat)}　6なので、もう一度振る`;
-        case 'end': return `${nameOf(event.winner)}の勝ち`;
+        case 'end': return event.partner === undefined ? `${nameOf(event.winner)}の勝ち` : `${nameOf(event.winner)}と${nameOf(event.partner)}の組の勝ち`;
         default: return null;
     }
 }

@@ -173,6 +173,12 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .setup .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 2px; }
 .check { display: flex; align-items: center; gap: 10px; min-height: 36px; font-weight: 800; color: var(--muted); cursor: pointer; }
 .check input { width: 22px; height: 22px; accent-color: var(--accent); }
+.check input:disabled + span { opacity: .5; }
+.more { text-align: center; }
+.more summary { min-height: 36px; line-height: 36px; font-weight: 800; color: var(--muted); cursor: pointer; }
+.more .check { justify-content: flex-start; }
+.side { font-size: 10px; line-height: 1; font-weight: 800; color: var(--muted); }
+.side.mate { color: var(--accent); }
 
 /* ---- ゲーム画面 ---- */
 
@@ -188,7 +194,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .panel.won { border-color: #fff; }
 .who { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; font-weight: 800; }
-.goal-pips { display: flex; gap: 4px; }
+.goal-pips { display: flex; align-items: center; gap: 4px; }
+.goal-pips:has(.side) { gap: 3px; }
+.goal-pips:has(.side) i { width: 8px; }
 .goal-pips i { display: block; width: 12px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .2); }
 .goal-pips i.on { background: var(--accent); }
 

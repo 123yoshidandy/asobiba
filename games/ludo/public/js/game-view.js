@@ -5,7 +5,7 @@
  * seat が null なら観戦者
  */
 
-import { COLOR_NAMES, COLOR_MARKS, goalCount } from './rules.js';
+import { COLOR_NAMES, COLOR_MARKS, goalCount, ownerOf } from './rules.js';
 
 export function createGameView(game, seat, { since = 0 } = {}) {
     const s = game.state;
@@ -30,7 +30,9 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         players,
         // 自分が選べる駒（行き先つき）
         moves: moving ? game.moves().map(m => ({ piece: m.piece, from: m.from, to: m.to, captures: m.captures.length })) : [],
-        options: { voidSixes: game.options.voidSixes, looseGoal: game.options.looseGoal },
+        options: { voidSixes: game.options.voidSixes, looseGoal: game.options.looseGoal, ...(s.teams ? { teams: true } : {}) },
+        // チーム戦だけ：自分が今動かす駒の持ち主と、勝った組
+        ...(s.teams ? { mover: seat === null ? null : ownerOf(s, seat), winners: game.winners } : {}),
         over,
         winner: game.winner,
         events: game.events.filter(e => e.seq > since).map(e => ({ ...e })),

@@ -53,11 +53,11 @@ describe('オンライン対戦のゲームの定義', () => {
     });
 
     it('部屋の設定：CPU の強さ・6が3回続いたら無効・ぴったりでなくてもゴール', () => {
-        expect(definition.settings.defaults()).toEqual({ level: 'normal', voidSixes: true, looseGoal: false });
+        expect(definition.settings.defaults()).toEqual({ level: 'normal', voidSixes: true, looseGoal: false, teams: false });
         expect(definition.settings.validate({ level: 'easy' }, definition.settings.defaults()).level).toBe('easy');
         expect(definition.settings.validate({ voidSixes: false }, definition.settings.defaults()).voidSixes).toBe(false);
-        expect(definition.settings.validate({ level: 'hard', looseGoal: true }, definition.settings.defaults())).toEqual({ level: 'strong', voidSixes: true, looseGoal: true });
-        expect(definition.settings.validate({ level: 5, voidSixes: 'no' }, { level: 'easy', voidSixes: false, looseGoal: true })).toEqual({ level: 'easy', voidSixes: false, looseGoal: true });
+        expect(definition.settings.validate({ level: 'hard', looseGoal: true }, definition.settings.defaults())).toEqual({ level: 'strong', voidSixes: true, looseGoal: true, teams: false });
+        expect(definition.settings.validate({ level: 5, voidSixes: 'no' }, { level: 'easy', voidSixes: false, looseGoal: true })).toEqual({ level: 'easy', voidSixes: false, looseGoal: true, teams: false });
         const game = create({ level: 'strong', looseGoal: true });
         expect(game.level).toBe('strong');
         expect(game.options.looseGoal).toBe(true);

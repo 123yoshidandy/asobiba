@@ -28,8 +28,15 @@ export const onRing = (p) => p >= 0 && p <= 50;
 export const nextSeat = (state, seat) => (seat + 1) % state.n;
 export const other = (state, seat) => nextSeat(state, seat);
 
-export function createState({ n, first }) {
+// チーム戦（4人の2対2）：向かい合う席（0と2・1と3）が味方。state.teams はチーム戦のときだけ付く
+export const partnerOf = (state, seat) => (state.teams ? (seat + 2) % state.n : null);
+export const isAlly = (state, a, b) => a === b || partnerOf(state, a) === b;
+// seat の番に動かす駒の持ち主。チーム戦で自分の4駒が上がったら、味方の駒
+export const ownerOf = (state, seat) => (state.teams && goalCount(state, seat) === PIECES ? partnerOf(state, seat) : seat);
+
+export function createState({ n, first, teams = false }) {
     return {
+        ...(teams ? { teams: true } : {}),
         n,
         colors: SEAT_COLORS[n].slice(),
         pieces: Array.from({ length: n }, () => Array(PIECES).fill(YARD)),
@@ -70,7 +77,7 @@ export function capturesAt(state, seat, to) {
     if (isSafeRing(ring)) return [];
     const list = [];
     for (let s = 0; s < state.n; s++) {
-        if (s === seat) continue;
+        if (isAlly(state, seat, s)) continue;
         state.pieces[s].forEach((p, piece) => {
             if (onRing(p) && ringOf(state.colors[s], p) === ring) list.push({ seat: s, piece });
         });
@@ -81,10 +88,12 @@ export function capturesAt(state, seat, to) {
 // seat が dice を出したときに動かせる駒の一覧 [{ piece, from, to, captures }]
 export function legalMoves(state, seat, dice, options = {}) {
     const list = [];
-    state.pieces[seat].forEach((from, piece) => {
+    const owner = ownerOf(state, seat);
+    state.pieces[owner].forEach((from, piece) => {
         const to = target(from, dice, options);
         if (to === null) return;
-        list.push({ piece, from, to, captures: capturesAt(state, seat, to) });
+        // 味方の駒を動かすときだけ owner を付ける
+        list.push({ piece, from, to, captures: capturesAt(state, owner, to), ...(owner !== seat ? { owner } : {}) });
     });
     return list;
 }
@@ -113,4 +122,5 @@ export function nextTurn(state) {
     state.tries = 0;
 }
 
-export const hasWon = (state, seat) => goalCount(state, seat) === PIECES;
+export const hasWon = (state, seat) => goalCount(state, seat) === PIECES
+    && (!state.teams || goalCount(state, partnerOf(state, seat)) === PIECES);
