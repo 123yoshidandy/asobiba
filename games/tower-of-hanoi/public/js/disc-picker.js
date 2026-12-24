@@ -1,11 +1,12 @@
 /**
  * タイトル画面の「枚数」の欄：円盤の数を選んで遊ぶ（このゲームだけの追加。puzzle-kit の写しは直さない）
- * 枚数は問題のシードで決まる（logic.js の generate）ので、選んだ枚数のシードを持つ1問を「続きから」と同じ形で保存し、
- * main.js の「続きから」の処理で始める。「おまかせ」のときは何もしない（これまでどおりランダム）
+ * 枚数は問題のシードで決まる（logic.js の generate）ので、選んだ枚数のシードを、種類の pickSeed で main.js に渡す
+ * （解きかけの確かめは main.js のまま）。「おまかせ」のときは null（これまでどおりランダム）
  * オンラインの問題はサーバーが作るので、枚数は選べない（おまかせ）
  */
 
 import { PLAN, generate, optimalMoves } from './puzzles/tower-of-hanoi/logic.js';
+import towerOfHanoi from './puzzles/tower-of-hanoi/index.js';
 import * as store from './storage.js';
 
 const KEY = 'discs'; // 難しさごとの、選んだ枚数 { easy: 4 }。おまかせは項目なし
@@ -18,8 +19,11 @@ export const discChoices = (difficulty) => {
 // 選んだ枚数（その難しさにない値・壊れた保存は、おまかせ＝null）
 export const chosenDiscs = (saved, difficulty) => (PLAN[difficulty] && discChoices(difficulty).includes(saved?.[difficulty]) ? saved[difficulty] : null);
 
-// 選んだ枚数の1問を始める setup（session.js の形）
-export const setupFor = (difficulty, discs) => ({ mode: 'free', plan: [{ type: 'tower-of-hanoi', difficulty, seed: discs - PLAN[difficulty].min }] });
+// 保存した枚数の問題のシード（おまかせは null）
+export function seedFor(saved, difficulty) {
+    const discs = chosenDiscs(saved, difficulty);
+    return discs === null ? null : discs - PLAN[difficulty].min;
+}
 
 function mount() {
     const $ = (id) => document.getElementById(id);
@@ -63,22 +67,8 @@ function mount() {
     new MutationObserver(render).observe($('difficulty'), { childList: true });
     render();
 
-    // 「はじめる」と結果の「もう1問」は、枚数を選んでいれば、main.js より先に受けて、その枚数で始める
-    document.addEventListener('click', (event) => {
-        const button = event.target.closest?.('#start, #again');
-        if (!button) return;
-        let difficulty = currentDifficulty();
-        if (button.id === 'again') {
-            const play = window.__app?.play;
-            if (play?.kind !== 'local') return;
-            difficulty = play.session.setup.plan[0].difficulty;
-        }
-        const discs = chosenDiscs(store.loadJson(KEY, null), difficulty);
-        if (discs === null) return;
-        event.stopPropagation();
-        store.saveJson('save', { setup: setupFor(difficulty, discs), commands: [], t: 0 });
-        $('resume').click();
-    }, true);
+    // 「はじめる」と結果の「もう1問」は、枚数を選んでいれば、その枚数の問題になる
+    towerOfHanoi.pickSeed = (difficulty) => seedFor(store.loadJson(KEY, null), difficulty);
 }
 
 if (typeof document !== 'undefined') mount();
