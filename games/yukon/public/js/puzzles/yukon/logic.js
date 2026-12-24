@@ -5,6 +5,7 @@
  *   状態  { moves: '…' } 移した手。3文字で1手（元の列・元の列の何枚目か（36進）・先の列の番号か 'f'（組札））
  *   入力  { from, index, to } か { back: true }
  * 表の札は、その上に乗っている札ごと、色が違って1つ大きい札の上へ移せる。空いた列には、いちばん大きい札（ranks が 13 なら K）から置ける
+ * ロシアン・ソリティア（問題の suit が true）は、同じマークで1つ大きい札の上へ移す
  */
 
 export const SUITS = 4;
@@ -13,8 +14,17 @@ export const suitOf = (card) => Math.floor(card / 13);
 export const rankOf = (card) => card % 13;
 export const isRed = (card) => suitOf(card) === 1 || suitOf(card) === 2;
 
+// 下の札 below の上に、card を重ねられる色・マークか
+const fits = (puzzle, below, card) => (puzzle.suit ? suitOf(below) === suitOf(card) : isRed(below) !== isRed(card));
+
+// 重ね方の種類。ロシアンの問題のシードは、ふつうと離れた所に置く
+export const RUSSIAN_BASE = 2 ** 32;
+export const variantSeed = (variant, seed) => (variant === 'russian' ? RUSSIAN_BASE : 0) + (seed >>> 0);
+export const variantOfSeed = (seed) => (Number(seed) >= RUSSIAN_BASE ? 'russian' : 'standard');
+
 export function validPuzzle(puzzle) {
-    const { ranks, columns, down } = puzzle ?? {};
+    const { ranks, columns, down, suit } = puzzle ?? {};
+    if (suit !== undefined && suit !== true) return false;
     if (!Number.isInteger(ranks) || ranks < 2 || ranks > 13 || !Array.isArray(columns) || columns.length < 2 || columns.length > 7) return false;
     if (!Array.isArray(down) || down.length !== columns.length || !columns.every(Array.isArray)) return false;
     const cards = columns.flat();
@@ -42,7 +52,7 @@ export function canMove(puzzle, board, from, index, to) {
     if (!target || to === from) return false;
     if (!target.length) return rankOf(card) === puzzle.ranks - 1 && index > 0;
     const top = target[target.length - 1];
-    return rankOf(top) === rankOf(card) + 1 && isRed(top) !== isRed(card);
+    return rankOf(top) === rankOf(card) + 1 && fits(puzzle, top, card);
 }
 
 export function move(board, from, index, to) {
@@ -123,7 +133,7 @@ function movesOf(puzzle, board) {
 }
 
 // 盤の悪さ：残りの札・伏せ札・同じ組の小さい札の上に乗っている札が多いほど悪く、空いた列があるとよい
-function badness(board) {
+function badness(puzzle, board) {
     let score = 0;
     for (let c = 0; c < board.columns.length; c++) {
         const column = board.columns[c];
@@ -138,7 +148,7 @@ function badness(board) {
         score += board.down[c] * 3;
         // 表の札の並びのくずれ
         for (let i = board.down[c] + 1; i < column.length; i++) {
-            if (rankOf(column[i - 1]) !== rankOf(column[i]) + 1 || isRed(column[i - 1]) === isRed(column[i])) score += 1;
+            if (rankOf(column[i - 1]) !== rankOf(column[i]) + 1 || !fits(puzzle, column[i - 1], column[i])) score += 1;
         }
     }
     return score;
@@ -179,7 +189,7 @@ function heapPop(heap) {
  */
 export function solveBoard(puzzle, start, nodeLimit = 6000) {
     const seen = new Set([keyOf(start)]);
-    const heap = [{ board: start, score: badness(start), depth: 0, parent: null }];
+    const heap = [{ board: start, score: badness(puzzle, start), depth: 0, parent: null }];
     let nodes = 0;
     while (heap.length) {
         const node = heapPop(heap);
@@ -194,7 +204,7 @@ export function solveBoard(puzzle, start, nodeLimit = 6000) {
             const key = keyOf(board);
             if (seen.has(key)) continue;
             seen.add(key);
-            heapPush(heap, { board, score: badness(board) + (node.depth + 1) * 0.1, depth: node.depth + 1, parent: node, move: m });
+            heapPush(heap, { board, score: badness(puzzle, board) + (node.depth + 1) * 0.1, depth: node.depth + 1, parent: node, move: m });
         }
     }
     return { status: 'dead' };
@@ -202,7 +212,7 @@ export function solveBoard(puzzle, start, nodeLimit = 6000) {
 
 // ヒントの手順は盤ごとに覚える（当て続けても、探すのは最初の1回だけ）
 const cache = new Map();
-const exactKey = (puzzle, board) => `${puzzle.ranks}|${board.columns.map((c, i) => `${board.down[i]}:${c.join(',')}`).join('/')}`;
+const exactKey = (puzzle, board) => `${puzzle.ranks}|${puzzle.suit ? 's' : ''}|${board.columns.map((c, i) => `${board.down[i]}:${c.join(',')}`).join('/')}`;
 
 export function nextMove(puzzle, board) {
     const key = exactKey(puzzle, board);

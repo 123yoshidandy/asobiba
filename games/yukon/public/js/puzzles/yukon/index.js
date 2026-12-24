@@ -4,7 +4,7 @@
  * 解き方は何通りもあるので、solve の count は「解ける」か（1 か 0）
  */
 
-import { validPuzzle, playedState, startBoard, applyMove, isDone, canMove, solveBoard, nextMove, encodeMove, suitOf, rankOf } from './logic.js';
+import { validPuzzle, playedState, startBoard, applyMove, isDone, canMove, solveBoard, nextMove, encodeMove, suitOf, rankOf, variantSeed, variantOfSeed } from './logic.js';
 import { render, cardName } from './render.js';
 import examples from './examples.js';
 import { createRandom, randomInt, shuffle } from '../../random.js';
@@ -16,6 +16,8 @@ const LEVELS = {
     hard: { ranks: 13, sizes: [1, 6, 7, 8, 9, 10, 11], hidden: [0, 1, 2, 3, 4, 5, 6] }
 };
 const TRIES = 40; // 解ける配りを引き直す回数の上限
+// ロシアンの伏せ札ありは解ける配りが1割弱なので、多く引き直す
+const RUSSIAN_TRIES = 300;
 
 function deal(random, level) {
     const cards = shuffle(Array.from({ length: level.ranks * 4 }, (_, i) => Math.floor(i / level.ranks) * 13 + (i % level.ranks)), random);
@@ -30,8 +32,15 @@ const yukon = {
         '列の札を全部、上の組札へ積むソリティアです。組札は、マーク（♠♥♦♣）ごとに A から順に積みます。',
         '表の札は、上に何枚乗っていても、まとめて動かせます。乗っている札の番号は、そろっていなくてかまいません。',
         '動かす先は、色（赤・黒）が違って、番号が1つ大きい札の上です。空いた列には K（やさしいでは 8）から置けます。',
-        '行きづまったら、「待った」で何度でも戻せます。どの配りも、解けることを確かめてあります。'
+        '行きづまったら、「待った」で何度でも戻せます。どの配りも、解けることを確かめてあります。',
+        '重ね方を「ロシアン」にすると、ロシアン・ソリティアになります。札を重ねられるのは、色ではなく、同じマークで番号が1つ大きい札の上だけです。ほかの決まりは同じです。'
     ],
+    variants: {
+        label: '重ね方',
+        options: [{ id: 'standard', label: 'ユーコン' }, { id: 'russian', label: 'ロシアン' }],
+        seed: variantSeed,
+        of: variantOfSeed
+    },
     controls: '動かしたい札を押してから、移す先の列を押します。いちばん上の札は、もう一度押すか組札を押すと、組札へ積みます。',
     controlsShort: '札を押す→移す先を押す',
     hintTarget: '次に動かす札と移し先',
@@ -43,7 +52,7 @@ const yukon = {
 
     records: {
         storageKey: 'best',
-        key: (puzzle) => puzzle.columns.map(c => c.join('.')).join('/') + `:${puzzle.down.join('')}`,
+        key: (puzzle) => puzzle.columns.map(c => c.join('.')).join('/') + `:${puzzle.down.join('')}${puzzle.suit ? ':r' : ''}`,
         metrics: [{ id: 'moves', label: '手数' }],
         measure(puzzle, state) {
             const now = playedState(puzzle, state);
@@ -54,9 +63,10 @@ const yukon = {
     generate(seed, difficulty) {
         const level = LEVELS[difficulty] ?? LEVELS.normal;
         const random = createRandom(seed);
+        const russian = variantOfSeed(seed) === 'russian';
         let puzzle = null;
-        for (let i = 0; i < TRIES; i++) {
-            puzzle = deal(random, level);
+        for (let i = 0; i < (russian ? RUSSIAN_TRIES : TRIES); i++) {
+            puzzle = russian ? { ...deal(random, level), suit: true } : deal(random, level);
             if (solveBoard(puzzle, startBoard(puzzle)).status === 'solved') break;
         }
         return puzzle;
