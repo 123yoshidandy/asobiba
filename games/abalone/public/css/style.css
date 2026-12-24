@@ -230,7 +230,7 @@ dialog h2:focus-visible { outline: none; }
 .log-list { margin: 0; padding: 0 4px 0 1.6em; overflow-y: auto; overscroll-behavior: contain; font-size: 13px; line-height: 1.6; }
 @media (max-width: 400px) {
     .topbar { gap: 4px; }
-    .topbar .icon-btn { width: 30px; }
+    .topbar .icon-btn { width: 30px; padding: 0; }
     .turn-info { font-size: 14px; }
 }
 

@@ -429,7 +429,7 @@ button {
 .report ul { margin: 0; padding-left: 16px; max-height: 96px; overflow-y: auto; }
 .btn.weak { filter: saturate(.45) brightness(.85); }
 @media (max-width: 400px) {
-    .bar .icon-btn { width: 30px; }
+    .bar .icon-btn { width: 30px; padding: 0; }
     .chip.fear small { display: none; }
 }
 .pcard.innate { background: #dfe8f2; grid-template-areas: "name name" "text text"; }

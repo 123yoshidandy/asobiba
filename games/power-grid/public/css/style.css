@@ -309,7 +309,7 @@ dialog h2:focus-visible { outline: none; }
 /* 狭い縦画面では、上の帯のボタンを詰めて、番の表示を切らさない */
 @media (max-width: 440px) {
     .bar { gap: 4px; }
-    .bar .icon-btn { width: 32px; }
+    .bar .icon-btn { width: 32px; padding: 0; }
     .status { gap: 4px; padding-left: 2px; font-size: 12px; }
     .status .round { padding: 1px 4px; font-size: 10px; }
     .status .phase-name + .who { display: none; } /* 番の人は、下の札の枠で分かる */

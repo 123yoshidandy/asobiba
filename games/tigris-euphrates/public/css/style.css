@@ -409,7 +409,7 @@ dialog h2:focus-visible { outline: none; }
 /* 狭い縦画面では、上の帯のボタンを詰め、番と残りの数を2段にする */
 @media (max-width: 440px) {
     .bar { gap: 3px; }
-    .bar .icon-btn { width: 32px; }
+    .bar .icon-btn { width: 32px; padding: 0; }
     .status { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; font-size: 13px; line-height: 1.25; }
     .status .who { max-width: 100%; gap: 4px; }
     .status .counts { font-size: 11px; --mini: 12px; }

@@ -158,7 +158,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 /* 狭い画面では、時代と袋の残りが切れないように、上の帯を詰める */
 @media (max-width: 440px) {
     .bar { gap: 3px; }
-    .bar .icon-btn { width: 32px; }
+    .bar .icon-btn { width: 32px; padding: 0; }
     .status { gap: 6px; }
 }
 

@@ -354,7 +354,7 @@ dialog h2:focus-visible { outline: none; }
 .recommended { outline: 3px solid #fff8d6 !important; outline-offset: 1px; box-shadow: 0 0 0 5px rgba(255, 214, 102, .55), 0 0 14px 4px rgba(255, 214, 102, .75) !important; }
 @media (max-width: 400px) {
     .bar { gap: 3px; }
-    .bar > .icon-btn { width: 32px; }
+    .bar > .icon-btn { width: 32px; padding: 0; }
     .status { gap: 5px; }
 }
 

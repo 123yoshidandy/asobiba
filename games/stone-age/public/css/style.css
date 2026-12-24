@@ -462,7 +462,7 @@ dialog h2:focus-visible { outline: none; }
 /* 狭い縦画面では、上の帯のボタンを少し小さくして、手番の表示を収める */
 @media (max-width: 440px) {
     .bar { gap: 4px; }
-    .bar .icon-btn { width: 32px; }
+    .bar .icon-btn { width: 32px; padding: 0; }
     .status { gap: 5px; font-size: 12px; }
     .status .round { font-size: 11px; }
 }

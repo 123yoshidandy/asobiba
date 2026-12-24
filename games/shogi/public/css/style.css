@@ -332,7 +332,7 @@ dialog .note { margin: 0; text-align: center; color: var(--muted); font-size: 14
 /* 狭い縦画面では、上の帯のボタンを少し小さくして、手番の表示を収める */
 @media (max-width: 400px) {
     .bar { gap: 3px; }
-    .bar .icon-btn { width: 32px; }
+    .bar .icon-btn { width: 32px; padding: 0; }
 }
 
 /* title-bar（タイトル画面の上部バー。全ゲーム共通の書き方） */

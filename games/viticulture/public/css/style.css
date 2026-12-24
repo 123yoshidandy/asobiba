@@ -521,7 +521,7 @@ button.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px rgba(127, 232, 255,
 /* 狭い縦画面では、上の帯のボタンを詰めて、番の表示を切らさない */
 @media (max-width: 440px) {
     .bar { gap: 4px; }
-    .bar .icon-btn { width: 32px; }
+    .bar .icon-btn { width: 32px; padding: 0; }
     .status { gap: 5px; font-size: 13px; }
     .status .when { font-size: 11px; }
 }

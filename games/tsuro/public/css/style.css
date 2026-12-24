@@ -316,7 +316,7 @@ dialog h2:focus-visible { outline: none; }
 /* 狭い縦画面では、上の帯のボタンを詰めて、番の表示を切らさない */
 @media (max-width: 440px) {
     .bar { gap: 4px; }
-    .bar .icon-btn { width: 32px; }
+    .bar .icon-btn { width: 32px; padding: 0; }
     .status { gap: 5px; padding-left: 2px; font-size: 13px; }
     /* 1行に入らない案内は、2行まで折り返す */
     .status span:last-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; text-wrap: balance; word-break: auto-phrase; line-height: 1.2; }
