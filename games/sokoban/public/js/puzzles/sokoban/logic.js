@@ -19,6 +19,7 @@ const MAX_SIZE = 16;
 const MAX_MOVES = 5000;
 const NODE_LIMIT = 600000;
 const HINT_NODE_LIMIT = 60000;
+const PULL_HINT_NODE_LIMIT = 200000; // 引くだけは1手ずつの局面なので、多めに
 
 // ---------- 盤 ----------
 
@@ -73,8 +74,8 @@ export function boardInfo(puzzle) {
             if (r >= 0 && c >= 0 && r < height && c < width && !wall[r * width + c]) next[key][cell] = r * width + c;
         }
     }
-    const info = { width, height, wall, goal, boxes, player, next, dist: null, dead: null };
-    info.dist = pushDistances(info);
+    const info = { width, height, wall, goal, boxes, player, next, dist: null, dead: null, pull: Boolean(puzzle.pull) };
+    info.dist = info.pull ? pullDistances(info) : pushDistances(info);
     info.dead = info.dist.map(d => (d < 0 ? 1 : 0));
     compiled.set(puzzle, info);
     return info;
@@ -102,13 +103,39 @@ function pushDistances(info) {
 
 export const OPPOSITE = { u: 'd', d: 'u', l: 'r', r: 'l' };
 
+// 引くだけの面で、荷物を1つだけ置いたときの、置き場までの引く回数。着けないマスは -1
+// 置き場から逆にたどる：cell へ引いて来た荷物は from にあり、そのとき自分は cell にいて、もう1マス先へ下がった
+function pullDistances(info) {
+    const { width, height, wall, goal, next } = info;
+    const dist = new Int16Array(width * height).fill(-1);
+    const queue = [];
+    for (let cell = 0; cell < width * height; cell++) if (goal[cell] && !wall[cell]) { dist[cell] = 0; queue.push(cell); }
+    for (let head = 0; head < queue.length; head++) {
+        const cell = queue[head];
+        for (const key of DIR_KEYS) {
+            const from = next[OPPOSITE[key]][cell];
+            if (from >= 0 && next[key][cell] >= 0 && dist[from] < 0) { dist[from] = dist[cell] + 1; queue.push(from); }
+        }
+    }
+    return dist;
+}
+
 // ---------- 動き ----------
 
 // 1手動く。動けなければ null。荷物の配列（boxes）は書き換えず、押したときだけ新しい配列を返す
+// 引くだけの面（info.pull）では、荷物へは進めず、背中の側の荷物が必ずついて来る（pushed は「荷物が動いた」）
 export function step(info, boxes, player, key) {
     const to = info.next[key][player];
     if (to < 0) return null;
     const at = boxes.indexOf(to);
+    if (info.pull) {
+        if (at >= 0) return null;
+        const behind = boxes.indexOf(info.next[OPPOSITE[key]][player]);
+        if (behind < 0) return { player: to, boxes, pushed: false };
+        const dragged = boxes.slice();
+        dragged[behind] = player;
+        return { player: to, boxes: dragged, pushed: true };
+    }
     if (at < 0) return { player: to, boxes, pushed: false };
     const beyond = info.next[key][to];
     if (beyond < 0 || boxes.includes(beyond)) return null;
@@ -234,6 +261,7 @@ const less = (a, b) => a.priority < b.priority || (a.priority === b.priority && 
 export function solveFrom(puzzle, boxes, player, { nodeLimit = NODE_LIMIT, weight = 0 } = {}) {
     const info = boardInfo(puzzle);
     if (boxesDone(info, boxes)) return { status: 'solved', moves: '', pushes: 0, nodes: 1 };
+    if (info.pull) return solvePull(info, boxes, player, { nodeLimit, weight });
     // 荷物がすでに行き止まりのマスにあれば、置き場の上でない限り運べない
     if (boxes.some(cell => info.dead[cell] && !info.goal[cell])) return { status: 'dead' };
     const estimate = (list) => list.reduce((sum, cell) => sum + Math.max(0, info.dist[cell]), 0);
@@ -272,6 +300,32 @@ export function solveFrom(puzzle, boxes, player, { nodeLimit = NODE_LIMIT, weigh
     return { status: 'dead' };
 }
 
+// 引くだけの面：荷物が勝手について来るので、歩きをまとめられない。1手ずつ、手数の少ない順（weight が 0 より大きいと置き場に近い順）に調べる
+function solvePull(info, boxes, player, { nodeLimit, weight }) {
+    if (boxes.some(cell => info.dead[cell])) return { status: 'dead' };
+    const estimate = (list) => list.reduce((sum, cell) => sum + info.dist[cell], 0);
+    const keyOf = (list, at) => `${at}|${list.slice().sort((a, b) => a - b).join(',')}`;
+    const seen = new Set([keyOf(boxes, player)]);
+    const open = new Heap();
+    open.push(0, { boxes, player, moves: '', pulls: 0 });
+    let count = 1;
+    while (open.size) {
+        const node = open.pop();
+        for (const dir of DIR_KEYS) {
+            const result = step(info, node.boxes, node.player, dir);
+            if (!result || (result.pushed && result.boxes.some(cell => info.dead[cell]))) continue;
+            const key = keyOf(result.boxes, result.player);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            const next = { boxes: result.boxes, player: result.player, moves: node.moves + dir, pulls: node.pulls + (result.pushed ? 1 : 0) };
+            if (boxesDone(info, next.boxes)) return { status: 'solved', moves: next.moves, pushes: next.pulls, nodes: count };
+            if (++count > nodeLimit) return { status: 'unknown' };
+            open.push(next.moves.length + (weight || 1) * estimate(next.boxes), next);
+        }
+    }
+    return { status: 'dead' };
+}
+
 // 局面の記録をたどって、歩きと押しをつないだ手の列にする
 function expand(info, seen, goalKey, startKey) {
     const chain = [];
@@ -288,11 +342,23 @@ function expand(info, seen, goalKey, startKey) {
 // ヒントなどで同じ盤を何度も解かないよう、直近の答えを覚えておく（ヒントは、最少でなくてよいので、速い探し方）
 const memo = new Map();
 export function solveState(puzzle, now) {
-    const key = `${JSON.stringify(puzzle.rows)}|${now.boxes.join(',')}|${now.player}`;
+    const keyOf = (boxes, player) => `${puzzle.pull ? 'pull' : ''}${JSON.stringify(puzzle.rows)}|${boxes.join(',')}|${player}`;
+    const key = keyOf(now.boxes, now.player);
     if (memo.has(key)) return memo.get(key);
-    const result = solveFrom(puzzle, now.boxes, now.player, { weight: 3, nodeLimit: HINT_NODE_LIMIT });
+    const result = solveFrom(puzzle, now.boxes, now.player, { weight: 3, nodeLimit: puzzle.pull ? PULL_HINT_NODE_LIMIT : HINT_NODE_LIMIT });
     if (memo.size > 200) memo.clear();
     memo.set(key, result);
+    // 引くだけの面は、途中の盤ごとに残りの手順を覚える（解き直すたびに道が変わって、行ったり来たりしないように）
+    if (puzzle.pull && result.status === 'solved') {
+        const info = boardInfo(puzzle);
+        let at = now;
+        let left = result.pushes;
+        for (let i = 0; i < result.moves.length - 1; i++) {
+            at = step(info, at.boxes, at.player, result.moves[i]);
+            if (at.pushed) left--;
+            memo.set(keyOf(at.boxes, at.player), { status: 'solved', moves: result.moves.slice(i + 1), pushes: left });
+        }
+    }
     return result;
 }
 

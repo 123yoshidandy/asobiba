@@ -196,7 +196,7 @@ describe('ヒント', () => {
     });
 
     it('puzzle-kit のステージ：全36面（と霧の36面）を難しさごとに並べ、シードで同じ面になる。記録欄は手数と押した数（保存は sokoban.best の形）', () => {
-        expect(sokoban.stages).toHaveLength(72);
+        expect(sokoban.stages).toHaveLength(108);
         LEVELS.forEach(level => {
             const group = sokoban.stages.filter(s => s.difficulty === level && s.seed < FOG_BASE);
             expect(group.map(s => s.seed)).toEqual(STAGES[level].map((_, i) => i));

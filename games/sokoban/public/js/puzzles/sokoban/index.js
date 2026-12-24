@@ -12,6 +12,7 @@ import { DIR_KEYS, validPuzzle, boardInfo, playedState, step, boxesDone, solveFr
 import { render } from './render.js';
 import examples from './examples.js';
 import STAGES from './stages.js';
+import PULL_STAGES from './pull-stages.js';
 import { FOG_BASE, isFogSeed } from './fog.js';
 import { randomInt } from '../../random.js';
 
@@ -25,10 +26,15 @@ const boxRange = (difficulty) => {
     return `荷物 ${low === high ? low : `${low}〜${high}`}個・${STAGES[difficulty].length}面`;
 };
 
-// puzzle-kit のステージ：難しさごとに並べる（シード = その難しさの何面目か - 1）。霧の面は、記録の一覧に出すために後ろに足す
+// 引くだけの面のシードは、霧（FOG_BASE 以上）のさらに上
+export const PULL_BASE = 2 ** 41;
+const isPullSeed = (seed) => Number(seed) >= PULL_BASE;
+
+// puzzle-kit のステージ：難しさごとに並べる（シード = その難しさの何面目か - 1）。霧と引くだけの面は、記録の一覧に出すために後ろに足す
 const STAGE_LIST = DIFFICULTY_IDS.flatMap(difficulty => [
     ...STAGES[difficulty].map((_, seed) => ({ difficulty, seed })),
-    ...STAGES[difficulty].map((_, i) => ({ difficulty, seed: FOG_BASE + i, label: `霧の面${i + 1}` }))
+    ...STAGES[difficulty].map((_, i) => ({ difficulty, seed: FOG_BASE + i, label: `霧の面${i + 1}` })),
+    ...STAGES[difficulty].map((_, i) => ({ difficulty, seed: PULL_BASE + i, label: `引く面${i + 1}` }))
 ]);
 
 
@@ -40,7 +46,8 @@ const sokoban = {
         '荷物は押すだけで、引くことはできません。荷物の先が壁や別の荷物のときは、押せません（荷物を2つ続けて押すこともできません）。',
         '荷物を壁のすみなどに押しこむと、もう動かせなくなります。行きづまったら、「待った」で戻すか、「最初から」でやり直します。',
         '全部の荷物が置き場に乗ればクリアです。手数（動いた回数）と、押した数が盤の下に出ます。同じステージは、少ない手で運ぶほど良い記録です。',
-        'タイトルの「見え方」で「霧の中」を選ぶと、自分の周り2マス（5×5）だけが見えます。一度見た壁と床は薄く残りますが、荷物と置き場は見えている間だけです。記録は、全部見えるときとは別に覚えます。',
+        'タイトルの「遊び方」で「引くだけ」を選ぶと、荷物は押せず、引くことしかできません。荷物を背にして下がる（荷物と反対の向きに動く）と、後ろの荷物が必ずついて来ます。引いた荷物は押し戻せないので、行き先と自分の逃げ道を考えます。面は専用の12面ずつで、記録も別です（霧の中とは併せられず、「面を作る」の面は押すだけです）。',
+        'タイトルの「遊び方」で「霧の中」を選ぶと、自分の周り2マス（5×5）だけが見えます。一度見た壁と床は薄く残りますが、荷物と置き場は見えている間だけです。記録は、全部見えるときとは別に覚えます。',
         'タイトルの「面を作る」で、自分の面を作って遊べます。壁・床・置き場・荷物・自分を置いて「確かめて保存」を押すと、解けることを確かめてから、この端末に保存します（20面まで。大きさは5×5〜10×10、荷物は6個まで）。「文字」でコピーした短い文字を友だちに渡すと、友だちも読み込んで遊べます。最少の手数・押した数は、面ごとに覚えます（公式の面の記録とは別）。'
     ],
     controls: '盤をなぞる（スワイプ）か、盤の下の矢印ボタンで動きます。盤をタップすると、その向きに1マス動きます。パソコンでは、矢印キーでも動きます。',
@@ -59,8 +66,8 @@ const sokoban = {
     // 追加の記録欄：クリアした面ごとの、手数・押した数の最少（保存は sokoban.best。[手数, 押した数]。昔から同じ形）
     records: {
         storageKey: 'best',
-        key: (puzzle) => (puzzle.fog ? 'fog:' : '') + puzzle.rows.join('/'),
-        metrics: [{ id: 'steps', label: '手数' }, { id: 'pushes', label: '押した数' }],
+        key: (puzzle) => (puzzle.pull ? 'pull:' : puzzle.fog ? 'fog:' : '') + puzzle.rows.join('/'),
+        metrics: [{ id: 'steps', label: '手数' }, { id: 'pushes', label: '押した（引いた）数' }],
         measure(puzzle, state) {
             const now = playedState(puzzle, state);
             return now ? [now.steps, now.pushes] : [];
@@ -70,19 +77,21 @@ const sokoban = {
     // シードで出る面の番号（0 から）。puzzle-kit が、同じ面が続かないように選び直すのに使う
     problemKey: (seed, difficulty) => Math.abs(Math.trunc(Number(seed) || 0)) % (STAGES[difficulty] ?? STAGES.normal).length,
 
-    // タイトルと部屋の設定の「見え方」
+    // タイトルと部屋の設定の「遊び方」
     variants: {
-        label: '見え方',
-        options: [{ id: 'clear', label: '全部見える' }, { id: 'fog', label: '霧の中' }],
-        seed: (id, seed) => (id === 'fog' ? FOG_BASE + seed : seed),
-        of: (seed) => (isFogSeed(seed) ? 'fog' : 'clear')
+        label: '遊び方',
+        options: [{ id: 'clear', label: 'ふつう' }, { id: 'fog', label: '霧の中' }, { id: 'pull', label: '引くだけ' }],
+        seed: (id, seed) => (id === 'fog' ? FOG_BASE + seed : id === 'pull' ? PULL_BASE + seed : seed),
+        of: (seed) => (isPullSeed(seed) ? 'pull' : isFogSeed(seed) ? 'fog' : 'clear')
     },
 
     // シードで、その難しさのステージを1つ選ぶ（同じシードなら同じステージ）
     generate(seed, difficulty) {
-        const list = STAGES[difficulty] ?? STAGES.normal;
+        const stages = isPullSeed(seed) ? PULL_STAGES : STAGES;
+        const list = stages[difficulty] ?? stages.normal;
         const index = sokoban.problemKey(seed, difficulty);
         const puzzle = { stage: index + 1, total: list.length, rows: list[index].slice() };
+        if (isPullSeed(seed)) return { ...puzzle, pull: true };
         return isFogSeed(seed) ? { ...puzzle, fog: true } : puzzle;
     },
 
@@ -129,7 +138,7 @@ const sokoban = {
             return {
                 input: { dir },
                 cells: [now.player, to],
-                message: `${DIR_NAMES[dir]}へ${moved?.pushed ? '進んで荷物を押します' : '進みます'}。あと ${result.moves.length} 手（押すのは ${result.pushes} 回）で、全部運べます`
+                message: `${DIR_NAMES[dir]}へ${moved?.pushed ? `進んで荷物を${info.pull ? '引きます' : '押します'}` : '進みます'}。あと ${result.moves.length} 手（${info.pull ? '引く' : '押す'}のは ${result.pushes} 回）で、全部運べます`
             };
         }
         if (!state.moves) return null;
