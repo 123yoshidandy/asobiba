@@ -1,7 +1,7 @@
 /**
  * CPU の読みの部品（DOM に依存しない）
  * 盤は Int8Array(64)（0 空き／1 黒の駒／2 白の駒／3 黒の王／4 白の王。マスの番号は rules.js と同じ）。陣営は 1 黒／2 白。ルールは rules.js と同じ
- * （取る義務・最多で取る・連続ジャンプは最後まで・取った駒は手が終わるまで盤に残る・最奥の段で王に成る）
+ * （取る義務・最多で取る・連続ジャンプは最後まで・取った駒は飛び越えた直後に取り除く・王は続けて取るとき真後ろへ折り返せない・最奥の段で王に成る）
  * 手は、1手（連続ジャンプを含む）ごとに [始め, 終わり, 取った数, 成るか, 取ったマス（王なら +64）…] を並べた表に書く（動かす・戻すを1手ずつ行う）
  *
  * 評価（手番の側から見て出す。大きいほど有利）：駒の数と、駒が前へ進んだ度合い（成る一歩手前ほど高い）、王の価値、王の位置（真ん中ほど良い）
@@ -30,7 +30,7 @@ function createSearcher(board) {
     let limit = Infinity;
     let aborted = false;
 
-    // generate の作業用（再帰で使うので、1回ごとに作らない）。board 上の取った駒は 9 の印にして残す（手が終わるまで邪魔になる）
+    // generate の作業用（再帰で使うので、1回ごとに作らない）。取った駒は、たどる間だけ board から取り除き、戻るときに置き直す
     const over = new Int8Array(16);
     let gSide = 0;
     let gFrom = 0;
@@ -39,7 +39,7 @@ function createSearcher(board) {
     let gCount = 0;
     let gMost = 0;
     let gMoves = null;
-    const isEnemy = (v) => v !== 0 && v !== 9 && ((v - 1) & 1) + 1 !== gSide;
+    const isEnemy = (v) => v !== 0 && ((v - 1) & 1) + 1 !== gSide;
 
     function record(cur, k) {
         if (k < gMost) return;
@@ -54,7 +54,8 @@ function createSearcher(board) {
         gCount++;
     }
 
-    function walk(cur, k) {
+    // lastR・lastC：直前に飛んだ向き（はじめは 0）
+    function walk(cur, k, lastR, lastC) {
         let jumped = false;
         const r0 = (cur / N) | 0;
         const c0 = cur % N;
@@ -66,6 +67,8 @@ function createSearcher(board) {
                 // 駒の向き：0 上・1 左・2 下・3 右のうち、後ろ（前の逆）は除く
                 if (dr === -gFwd) continue;
             }
+            // 直前の向きの真後ろへは折り返せない
+            if (k > 0 && dr === -lastR && dc === -lastC) continue;
             let r = r0 + dr;
             let c = c0 + dc;
             if (gKing) {
@@ -79,9 +82,9 @@ function createSearcher(board) {
             let lc = c + dc;
             while (lr >= 0 && lr < N && lc >= 0 && lc < N && board[lr * N + lc] === 0) {
                 jumped = true;
-                board[mid] = 9;
+                board[mid] = 0;
                 over[k] = mid | (piece > 2 ? KING_FLAG : 0);
-                walk(lr * N + lc, k + 1);
+                walk(lr * N + lc, k + 1, dr, dc);
                 board[mid] = piece;
                 if (!gKing) break;
                 lr += dr;
@@ -104,7 +107,7 @@ function createSearcher(board) {
             gFrom = from;
             gKing = p > 2;
             board[from] = 0;
-            walk(from, 0);
+            walk(from, 0, 0, 0);
             board[from] = p;
         }
         let count = gCount;

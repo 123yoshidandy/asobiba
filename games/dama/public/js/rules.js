@@ -10,7 +10,8 @@
  *           飛んだあと、同じ駒でさらに飛び越せるなら続けて飛ぶ（前・左右の中で向きを変えてよい）
  * 王（スルタン）：相手の最奥の段（黒は行 0、白は行 7）に止まった駒は、その手が終わったときに王に成る。連続して取っている途中で最奥の段に着いても、その手の間は駒のまま動き、手が終わって成る
  *           王は、縦横に何マスでも（途中が空きなら）動ける。後ろにも動ける。取りは、縦横に離れた相手の駒を、間が空きなら飛び越えて、その向こうの空きの好きなマスに止まる。続けて飛べる
- * 取りの決まり：取った駒は、その手が終わるまで盤に残る（邪魔になり、同じ駒を2度は飛び越せない）。手が終わると、まとめて取り除く
+ * 取りの決まり：取った駒は、飛び越えた直後に取り除く。空いたマスは同じ手の中で通れ、止まれる（それで新しい取りができることもある）
+ *           王は、続けて取るとき、直前に飛んだ向きの真後ろ（180度）へは折り返せない。横に曲がるか、同じ向きに飛ぶ
  * 取る義務：取れる手が1つでもあるときは、必ず取る手を指す。そのうえ、いちばん多く取れる手を指さなければならない（王も駒も1個は1個として数える）。同じ数なら、どれを選んでもよい
  * 勝ち：相手の駒を全部取る、または、相手の番に相手が動けなければ勝ち
  * 引き分け：同じ局面（駒の並びと手番）が3回現れたとき／取りも、駒の前進（王でない駒が前へ進む手）もないまま、両者あわせて 40 手続いたとき
@@ -79,17 +80,20 @@ export function capturesFrom(board, from) {
     const side = sideOfPiece(piece);
     const king = isKing(piece);
     const dirs = king ? ORTHO : manDirs(side);
-    const taken = new Set();   // 飛び越えた駒のマス（手が終わるまで盤に残り、邪魔になる）
+    const work = [...board];   // 手の途中の盤。動く駒は持ち上げておき、飛び越えた駒はその場で取り除く
+    work[from] = EMPTY;
     const path = [from];
     const over = [];
-    const isEnemy = (sq) => board[sq] && sideOfPiece(board[sq]) !== side && !taken.has(sq);
-    // マス sq は空き（動く駒の元の場所も空きと見なす）
-    const free = (sq) => sq === from || (board[sq] === EMPTY && !taken.has(sq));
-    const walk = (cur) => {
+    const isEnemy = (sq) => work[sq] !== EMPTY && sideOfPiece(work[sq]) !== side;
+    const free = (sq) => work[sq] === EMPTY;
+    // lastR・lastC：直前に飛んだ向き（はじめは 0）
+    const walk = (cur, lastR, lastC) => {
         let jumped = false;
         const r0 = rowOf(cur);
         const c0 = colOf(cur);
         for (const [dr, dc] of dirs) {
+            // 直前の向きの真後ろへは折り返せない（王でない駒は、真後ろの隣が空いたばかりなので、もともと飛べない）
+            if (over.length && dr === -lastR && dc === -lastC) continue;
             let r = r0 + dr;
             let c = c0 + dc;
             if (king) {
@@ -97,18 +101,19 @@ export function capturesFrom(board, from) {
             }
             if (!inside(r, c) || !isEnemy(cellOf(r, c))) continue;
             const mid = cellOf(r, c);
+            const enemy = work[mid];
             let lr = r + dr;
             let lc = c + dc;
             while (inside(lr, lc) && free(cellOf(lr, lc))) {
                 const land = cellOf(lr, lc);
                 jumped = true;
-                taken.add(mid);
+                work[mid] = EMPTY;
                 path.push(land);
                 over.push(mid);
-                walk(land);
+                walk(land, dr, dc);
                 over.pop();
                 path.pop();
-                taken.delete(mid);
+                work[mid] = enemy;
                 if (!king) break;
                 lr += dr;
                 lc += dc;
@@ -116,8 +121,36 @@ export function capturesFrom(board, from) {
         }
         if (!jumped && over.length) list.push(makeMove(board, [...path], [...over]));
     };
-    walk(from);
+    walk(from, 0, 0);
     return list;
+}
+
+// 記録にある取りの手を、止まったマスの並び（path）から組み立てる（途中で止まった取りや、最多でない取りも通す）。取りとして飛べない並びなら null
+// 「取った駒を手の終わりまで盤に残す」決まりだった前の版の記録を、同じ局面に再生するためのもの。新しく指す手の判定には使わない
+// 区間ごとに、間にある駒はちょうど1つなので、path だけで飛び越えた駒が決まる
+export function recordedCapture(board, side, path) {
+    const piece = board[path[0]];
+    if (sideOfPiece(piece) !== side || path.length < 2) return null;
+    const king = isKing(piece);
+    const work = [...board];
+    work[path[0]] = EMPTY;
+    const over = [];
+    let last = [0, 0];
+    for (let i = 1; i < path.length; i++) {
+        const [a, b] = [path[i - 1], path[i]];
+        const rows = rowOf(b) - rowOf(a);
+        const cols = colOf(b) - colOf(a);
+        const [dr, dc] = [Math.sign(rows), Math.sign(cols)];
+        if ((rows !== 0) === (cols !== 0) || work[b] !== EMPTY) return null;
+        if (king ? i > 1 && dr === -last[0] && dc === -last[1] : Math.abs(rows + cols) !== 2 || dr === -forwardOf(side)) return null;
+        const between = [];
+        for (let sq = a + dr * N + dc; sq !== b; sq += dr * N + dc) if (work[sq] !== EMPTY) between.push(sq);
+        if (between.length !== 1 || sideOfPiece(work[between[0]]) === side) return null;
+        work[between[0]] = EMPTY;
+        over.push(between[0]);
+        last = [dr, dc];
+    }
+    return makeMove(board, [...path], over);
 }
 
 // 駒 from の取らない動き

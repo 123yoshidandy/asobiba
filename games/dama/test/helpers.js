@@ -17,6 +17,10 @@ export function boardOf(first = [], second = [], firstKings = [], secondKings = 
     return board;
 }
 
+// 前の版（取った駒を手の終わりまで盤に残す決まり）で指した記録。最後の白の王の取りは、今の決まりでは最多でない
+export const OLD_RECORD = [[40, 32], [19, 27], [43, 35], [27, 43, 59], [32, 33], [59, 56], [50, 51], [56, 32, 34, 50]]
+    .map((path, i) => ({ playerId: i % 2, command: { type: 'move', path } }));
+
 export const sq = ([r, c]) => cellOf(r, c);
 // [行, 列] の並びを、手の path にする
 export const pathOf = (...points) => points.map(sq);

@@ -2,7 +2,7 @@
  * 遊び方の図：盤と同じ部品（board-svg.js のマスの盤・art.js の駒）で、盤の一部分の場面を描く
  * 動ける先・取れる駒は rules.js の関数で計算してから描く
  * ui.js の renderHelp の文字列に ${pic('jump')} の形で入れる（docs/help-pictures.md）
- *   場面：start / step / jump / multi / must / promote / king / stuck
+ *   場面：start / step / jump / multi / must / promote / king / sweep / stuck
  */
 
 import { cellOf, startBoard, legalMoves, capturesFrom, stepsFrom, boardAfter } from './rules.js';
@@ -68,7 +68,7 @@ const SCENES = {
         const options = { rows: [0, 5], cols: [0, 4], scale: 22 };
         return `<div class="pic">${panel(`${view(before, { ...options, selected: sq([5, 1]), targets: targetsOf(before, sq([5, 1]), 1) })}${arrow}${view(after, { ...options, last: { path: move.path, captured: taken } })}`)}${caption([
             '飛んだあと、同じ駒でさらに飛び越せるなら、続けて飛ぶ。前と左右の中で、向きを変えてもよい',
-            'ここでは、前・右・前の順に、3個取れる'
+            'ここでは、前・右・前の順に、3個取れる。取った駒は、飛び越えるたびに盤から消える'
         ])}</div>`;
     },
 
@@ -101,6 +101,18 @@ const SCENES = {
         return `<div class="pic">${panel(view(board, { rows: [1, 5], cols: [0, 7], scale: 24, selected: sq([3, 1]), targets: targetsOf(board, sq([3, 1]), 1), label: '王の取り' }))}${caption([
             '王は、縦横に何マスでも動ける（後ろにも）。取りは、間が空いていれば離れた駒を飛び越える',
             '飛び越えたあとは、向こうの空きマスの好きな所に止まれる（赤い点）'
+        ])}</div>`;
+    },
+
+    // 王が、取った駒のあとの空いたマスを通って、続けて取る
+    sweep: () => {
+        const before = boardOf([], [[4, 2], [3, 4], [2, 3], [5, 2]], [[4, 1]]);
+        const move = legalMoves(before, 1).find(m => m.to === sq([6, 2]));
+        const { board: after, taken } = boardAfter(before, move);
+        const options = { rows: [2, 6], cols: [0, 4], scale: 22 };
+        return `<div class="pic">${panel(`${view(before, { ...options, selected: sq([4, 1]), targets: targetsOf(before, sq([4, 1]), 1) })}${arrow}${view(after, { ...options, last: { path: move.path, captured: taken } })}`)}${caption([
+            '王が、右・上・左・下の順に4個取る。最後は、<b>はじめに取った駒のあとの空いたマスを通って</b>、下の白を取る',
+            '飛んだ直後に、真後ろへ折り返して取ることはできない'
         ])}</div>`;
     },
 

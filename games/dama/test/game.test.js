@@ -3,7 +3,7 @@ import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
 import { QUIET_LIMIT } from '../public/js/rules.js';
 import { createRandom } from '../public/js/random.js';
-import { newGame, gameWith, boardOf, sq, pathOf, snapshot, move } from './helpers.js';
+import { newGame, gameWith, boardOf, sq, pathOf, snapshot, move, OLD_RECORD } from './helpers.js';
 
 describe('進行', () => {
     it('黒の席が先に動かす。始めは取りがなく、前へ動く8つの手だけ', () => {
@@ -191,6 +191,20 @@ describe('記録からの再現', () => {
         const partial = Game.replay(game.persist().players, game.options, half);
         expect(partial.ply).toBe(20);
         expect(partial.seen.size).toBeGreaterThan(0);
+    });
+
+    it('前の版の記録も同じ局面に再生でき、続きを指せる。新しく指す手は、今の決まりで判定する', () => {
+        const { players } = newGame([false, false]).persist();
+        const before = Game.replay(players, {}, OLD_RECORD.slice(0, -1));
+        const { playerId, command } = OLD_RECORD.at(-1);
+        expect(before.applyCommand(playerId, command)).toBe(false);
+        expect(before.lastError).toContain('いちばん多く');
+        const game = Game.replay(players, {}, OLD_RECORD);
+        expect(game.ply).toBe(OLD_RECORD.length);
+        expect(game.lastMove.captured).toHaveLength(3);
+        expect(game.board[command.path.at(-1)]).toBe(4);
+        expect(game.applyCommand(game.current, { type: 'move', path: game.moves()[0].path })).toBe(true);
+        expect(snapshot(Game.replay(players, {}, game.persist().commands))).toBe(snapshot(game));
     });
 
     it('再現できない記録は例外になる', () => {
