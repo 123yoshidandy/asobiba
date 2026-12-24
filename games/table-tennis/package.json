@@ -1,0 +1,36 @@
+{
+    "name": "table-tennis",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "test": "vitest run",
+        "test:watch": "vitest"
+    },
+    "portal": {
+        "original": "Table Tennis",
+        "aliases": [
+            "たっきゅう",
+            "ピンポン",
+            "ラリー"
+        ],
+        "genres": [
+            "スポーツ"
+        ],
+        "players": [
+            1
+        ],
+        "minutes": [
+            2,
+            6
+        ],
+        "weight": 2
+    },
+    "standards": {
+        "skip": {
+            "online": "CPU との対戦だけを用意する（オンライン対戦は作らない）",
+            "game-definition": "オンライン対戦を持たない",
+            "undo": "時間とともに進む遊びで、戻すと勝負にならない",
+            "hint": "動き続ける遊びで、おすすめの手を出す場面がない"
+        }
+    }
+}
