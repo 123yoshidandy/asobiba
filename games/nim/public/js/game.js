@@ -9,6 +9,7 @@
  *   - normal：最後の石を取った人の勝ち
  *   - misere（ミゼア）：最後の石を取った人の負け
  *   - odd（奇数で勝ち）：全部なくなったとき、取った数の合計が奇数の人の勝ち。石の総数は奇数にする
+ *   - wythoff（ワイソフのゲーム）：山は2つ。1つの山から好きな数か、両方の山から同じ数を取る。最後の石を取った人の勝ち
  * - limit：1回に取れる数の上限（2〜4。0 は上限なし）
  * - 山の数（piles）は 3〜5。layout が standard なら、山の数ごとの決まった並び、random なら、各山が 1〜maxStones 個（シードから決まる）
  *
@@ -18,7 +19,7 @@
  */
 
 import { createRandom, createSeed } from './random.js';
-import { applyMove, maxTake, totalStones } from './nim-math.js';
+import { applyMove, maxTake, totalStones, BOTH } from './nim-math.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 2;
@@ -28,12 +29,14 @@ export const DEFAULT_PILES = 3;
 export const STONE_CHOICES = [5, 7, 9];        // ランダム配置で、1つの山に置く石の最大
 export const DEFAULT_MAX_STONES = 7;
 export const LIMIT_CHOICES = [0, 2, 3, 4];     // 1回に取れる数の上限（0 は上限なし）
-export const RULES = { normal: '最後を取ると勝ち', misere: '最後を取ると負け（ミゼア）', odd: '取った数が奇数の人の勝ち' };
+export const RULES = { normal: '最後を取ると勝ち', misere: '最後を取ると負け（ミゼア）', odd: '取った数が奇数の人の勝ち', wythoff: '2山・両方から同じ数も取れる（ワイソフ）' };
+export const WYTHOFF_LAYOUT = [7, 12];         // ワイソフの標準の並び（先手が勝てる）
+export const WYTHOFF_EXTRA = 5;                // ワイソフのランダム配置は、山が2つなので石を多めにする
 export const LAYOUTS = { standard: '標準', random: 'ランダム' };
 export const STANDARD_LAYOUTS = { 3: [3, 4, 5], 4: [1, 3, 5, 7], 5: [1, 2, 3, 4, 5] };
 // 奇数で勝ちの標準の並び（総数が奇数になるように、偶数の並びは1個足す）
 export const ODD_LAYOUTS = { 3: [3, 4, 6], 4: [1, 3, 5, 8], 5: [1, 2, 3, 4, 5] };
-export const standardPiles = (piles, rule) => (rule === 'odd' ? ODD_LAYOUTS : STANDARD_LAYOUTS)[piles];
+export const standardPiles = (piles, rule) => (rule === 'wythoff' ? WYTHOFF_LAYOUT : (rule === 'odd' ? ODD_LAYOUTS : STANDARD_LAYOUTS)[piles]);
 const MAX_LOGS = 200;
 const MAX_EVENTS = 200;
 
@@ -55,7 +58,8 @@ export function normalizeOptions(options = {}) {
         layout: normalizeLayout(options.layout),
         maxStones: normalizeMaxStones(options.maxStones),
         rule: normalizeRule(options.rule),
-        limit: normalizeLimit(options.limit)
+        // ワイソフに、取れる数の上限はない
+        limit: options.rule === 'wythoff' ? 0 : normalizeLimit(options.limit)
     };
 }
 
@@ -63,7 +67,8 @@ export function normalizeOptions(options = {}) {
 export function initialPiles({ piles, layout, maxStones, rule }, seed) {
     if (layout === 'standard') return [...standardPiles(piles, rule)];
     const random = createRandom(seed);
-    const list = Array.from({ length: piles }, () => 1 + Math.floor(random() * maxStones)).sort((a, b) => a - b);
+    const two = rule === 'wythoff';
+    const list = Array.from({ length: two ? 2 : piles }, () => 1 + Math.floor(random() * (two ? maxStones + WYTHOFF_EXTRA : maxStones))).sort((a, b) => a - b);
     // 奇数で勝ちは総数を奇数にする：最大に届かない山に1個足す（全部が最大なら1個減らす）
     if (rule === 'odd' && totalStones(list) % 2 === 0) {
         const i = list.findIndex(n => n < maxStones);
@@ -82,6 +87,7 @@ export default class Game {
         this.options = { seed, ...normalizeOptions(options) };
         this.misere = this.options.rule === 'misere';
         this.odd = this.options.rule === 'odd';
+        this.wythoff = this.options.rule === 'wythoff';
         this.limit = this.options.limit;
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, taken: 0
@@ -131,17 +137,20 @@ export default class Game {
 
     // { type: 'take', pile, count }：pile 番目の山（0 から）から count 個の石を取る
     take(seat, pile, count) {
-        if (!Number.isInteger(pile) || pile < 0 || pile >= this.piles.length) return this.fail('その山はありません');
+        const both = this.wythoff && pile === BOTH;
+        if (!both && (!Number.isInteger(pile) || pile < 0 || pile >= this.piles.length)) return this.fail('その山はありません');
         if (!Number.isInteger(count) || count < 1) return this.fail('1個以上取ってください');
-        if (count > this.piles[pile]) return this.fail('その山には、そんなに石がありません');
+        if (count > (both ? Math.min(...this.piles) : this.piles[pile])) return this.fail('その山には、そんなに石がありません');
         if (this.limit > 0 && count > this.limit) return this.fail(`1回に取れるのは${this.limit}個までです`);
         const player = this.players[seat];
         this.piles = applyMove(this.piles, { pile, count });
-        player.taken += count;
+        player.taken += both ? count * this.piles.length : count;
         this.lastMove = { seat, pile, count };
-        const left = this.piles[pile];
+        const left = both ? [...this.piles] : this.piles[pile];
         this.emit({ type: 'take', seat, pile, count, left });
-        this.log(`${player.name}：山${pile + 1}から${count}個取った（${left === 0 ? 'その山はなくなった' : `その山は残り${left}個`}）`);
+        this.log(both
+            ? `${player.name}：両方の山から${count}個ずつ取った（残り${left.join('と')}個）`
+            : `${player.name}：山${pile + 1}から${count}個取った（${left === 0 ? 'その山はなくなった' : `その山は残り${left}個`}）`);
         if (totalStones(this.piles) === 0) {
             // 最後の石を取った人が勝ち（ミゼアは負け）
             this.endGame(this.odd ? [this.players.find(p => p.taken % 2 === 1).id] : this.misere ? [1 - seat] : [seat], seat);

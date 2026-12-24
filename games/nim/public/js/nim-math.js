@@ -21,17 +21,47 @@ export const totalStones = (piles) => piles.reduce((s, n) => s + n, 0);
 // 取れる数の上限（その山の石の数と、1回に取れる数の上限の小さいほう）
 export const maxTake = (n, limit = 0) => (limit > 0 ? Math.min(n, limit) : n);
 
-// 合法手：{ pile, count } の全部
-export function legalMoves(piles, limit = 0) {
+// 合法手：{ pile, count } の全部。both（ワイソフ）は、2つの山から同じ数を取る手（pile が BOTH）も
+export function legalMoves(piles, limit = 0, both = false) {
     const moves = [];
     piles.forEach((n, pile) => {
         for (let count = 1; count <= maxTake(n, limit); count++) moves.push({ pile, count });
     });
+    if (both) {
+        for (let count = 1; count <= Math.min(...piles); count++) moves.push({ pile: BOTH, count });
+    }
     return moves;
 }
 
 // 手を打ったあとの山
-export const applyMove = (piles, { pile, count }) => piles.map((n, i) => (i === pile ? n - count : n));
+export const applyMove = (piles, { pile, count }) => piles.map((n, i) => (i === pile || pile === BOTH ? n - count : n));
+
+// ---- ワイソフのゲーム（2山）----
+
+export const BOTH = -1;
+
+// n の平方根の整数部分（整数だけで求める）
+export function isqrt(n) {
+    let x = n;
+    let y = Math.floor((x + 1) / 2);
+    while (y < x) {
+        x = y;
+        y = Math.floor((x + Math.floor(n / x)) / 2);
+    }
+    return x;
+}
+
+// 差が k の負けの形 [a, a + k]。a = floor(kφ) = floor((k + √5k²) / 2)
+export function coldPair(k) {
+    const a = Math.floor((k + isqrt(5 * k * k)) / 2);
+    return [a, a + k];
+}
+
+// 手番の人が、相手の最善には勝てない形
+export function isCold(piles) {
+    const [small, large] = [...piles].sort((a, b) => a - b);
+    return coldPair(large - small)[0] === small;
+}
 
 // ---- 全部数える（ミゼアと、テストでのふつうのニムの照らし合わせ）----
 
@@ -82,6 +112,7 @@ export function solveOdd(piles, parity, limit = 0) {
 // 手番の人が、最善に打てば勝てる局面か
 export function isWinning(piles, rules = {}) {
     const { misere = false, limit = 0 } = rules;
+    if (rules.wythoff) return !isCold(piles);
     if (rules.odd) return solveOdd(piles, rules.parity ?? 0, limit);
     return misere ? solveExact(piles, { misere, limit }) : nimSum(piles, limit) !== 0;
 }
@@ -90,7 +121,7 @@ export function isWinning(piles, rules = {}) {
 export function winningMoves(piles, rules = {}) {
     // 奇数で勝ちは、打ったあとの局面を相手の偶奇で見る
     const after = rules.odd ? { ...rules, parity: otherParity(piles, rules.parity ?? 0) } : rules;
-    return legalMoves(piles, rules.limit ?? 0).filter(move => !isWinning(applyMove(piles, move), after));
+    return legalMoves(piles, rules.limit ?? 0, rules.wythoff).filter(move => !isWinning(applyMove(piles, move), after));
 }
 
 // 負け局面で打つ手：相手が間違えやすいように、いちばん大きい山から1つだけ取る

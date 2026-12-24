@@ -13,7 +13,8 @@
   "portal": {
     "variants": [
       "逆ルール（ミゼア）",
-      "奇数で勝ち"
+      "奇数で勝ち",
+      "ワイソフ"
     ],
     "original": "Nim",
     "genres": [

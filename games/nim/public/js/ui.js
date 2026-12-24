@@ -7,14 +7,14 @@
 
 import {
     MIN_PLAYERS, MAX_PLAYERS, MIN_PILES, MAX_PILES, STONE_CHOICES, LIMIT_CHOICES, RULES, LAYOUTS, standardPiles,
-    normalizePiles, normalizeLayout, normalizeMaxStones, normalizeRule, normalizeLimit
+    normalizePiles, normalizeLayout, normalizeMaxStones, normalizeRule, normalizeLimit, WYTHOFF_EXTRA
 } from './game.js';
 import { LEVELS, normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { loadRecords } from './records.js';
 import { stoneSvg, titleArtSvg } from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
-import { nimValue, nimSum, isWinning } from './nim-math.js';
+import { nimValue, nimSum, isWinning, coldPair, BOTH } from './nim-math.js';
 import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { createReview, replayViews, reviewStepOf, reviewLabel, reviewButtonHtml } from './review-kit.js';
@@ -30,8 +30,9 @@ const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAME = 'CPU1';
 const TAKE_MS = 640;            // 取った石が飛ぶ時間
 const RESULT_DELAY_MS = 1000;   // 最後の手から、結果を出すまでの間
-const RULE_NOTES = { normal: '最後の石を取った人の勝ち', misere: '最後の石を取った人の負け（最後は取らされたら負け）', odd: '全部なくなったとき、取った数の合計が奇数の人の勝ち' };
-const RULE_SHORT = { normal: 'ふつう', misere: 'ミゼア', odd: '奇数で勝ち' };
+const RULE_NOTES = { normal: '最後の石を取った人の勝ち', misere: '最後の石を取った人の負け（最後は取らされたら負け）', odd: '全部なくなったとき、取った数の合計が奇数の人の勝ち', wythoff: '2山。片方から好きな数か、両方から同じ数。最後を取ると勝ち' };
+const RULE_SHORT = { normal: 'ふつう', misere: 'ミゼア', odd: '奇数で勝ち', wythoff: 'ワイソフ' };
+const moveText = ({ pile, count }) => (pile === BOTH ? `両方から${count}個ずつ` : `山${pile + 1}から${count}個`);
 const FIRST = { you: 'あなた', cpu: 'CPU' };
 
 const $ = (selector) => document.querySelector(selector);
@@ -42,9 +43,12 @@ const segment = (items, current, attr) => items.map(([value, label]) =>
     `<button data-${attr}="${value}" role="radio" aria-checked="${value === current}" class="${value === current ? 'on' : ''}">${label}</button>`).join('');
 
 // 山の並びの説明（「3・4・5」）。ランダムのときは決まっていないので、山の数だけ
-export const layoutText = ({ piles, layout, maxStones, rule }) => (layout === 'standard'
-    ? `${piles}山（${standardPiles(piles, rule).join('・')}）`
-    : `${piles}山・ランダム（各1〜${maxStones}個）`);
+export const layoutText = ({ piles, layout, maxStones, rule }) => {
+    const count = rule === 'wythoff' ? 2 : piles;
+    return layout === 'standard'
+        ? `${count}山（${standardPiles(piles, rule).join('・')}）`
+        : `${count}山・ランダム（各1〜${rule === 'wythoff' ? maxStones + WYTHOFF_EXTRA : maxStones}個）`;
+};
 
 function loadSettings(key = SETTINGS_KEY) {
     const fallback = { level: 'normal', first: 'you', piles: 3, layout: 'standard', maxStones: 7, rule: 'normal', limit: 0, practice: false };
@@ -81,6 +85,7 @@ export default class UI {
         this.resultTimer = null;
         this.timers = [];
         this.selection = null;     // 選んでいる石：{ pile, count }
+        this.both = false;         // ワイソフ：両方の山から同じ数を選ぶ
         this.hintMove = null;      // ヒントのおすすめ：{ pile, count }
         this.drag = null;
         this.bindStatic();
@@ -167,6 +172,7 @@ export default class UI {
         this.lastSeq = this.view.events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は動かさない
         this.selection = null;
         this.hintMove = null;
+        this.both = false;
         this.review.reset();
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
@@ -292,6 +298,10 @@ export default class UI {
             const button = event.target.closest('button[data-act]');
             if (!button || button.disabled || !this.myTurn()) return;
             if (button.dataset.act === 'clear') return this.select(null);
+            if (button.dataset.act === 'both') {
+                this.both = !this.both;
+                return this.select(null);
+            }
             if (button.dataset.act === 'take' && this.selection) this.take();
         });
 
@@ -330,14 +340,16 @@ export default class UI {
         $('#rule').innerHTML = segment(Object.entries(RULE_SHORT), rule, 'rule');
         $('#rule-note').textContent = RULE_NOTES[rule];
         $('#first').innerHTML = segment(Object.entries(FIRST), first, 'first');
-        $('#config-summary').textContent = `${layoutText(this.settings)}・${limitLabel(limit)}`;
-        $('#piles-value').textContent = `${piles}山`;
-        $('#piles-down').disabled = piles <= MIN_PILES;
-        $('#piles-up').disabled = piles >= MAX_PILES;
+        const two = rule === 'wythoff';
+        $('#config-summary').textContent = `${layoutText(this.settings)}・${limitLabel(two ? 0 : limit)}`;
+        $('#piles-value').textContent = `${two ? 2 : piles}山`;
+        $('#piles-down').disabled = two || piles <= MIN_PILES;
+        $('#piles-up').disabled = two || piles >= MAX_PILES;
         $('#layout').innerHTML = segment(Object.entries(LAYOUTS), layout, 'layout');
         $('#stones-row').hidden = layout !== 'random';
         $('#stones').innerHTML = segment(STONE_CHOICES.map(n => [n, `〜${n}個`]), maxStones, 'stones');
-        $('#limit').innerHTML = segment(LIMIT_CHOICES.map(n => [n, n > 0 ? `${n}個まで` : 'なし']), limit, 'limit');
+        $('#limit').innerHTML = segment(LIMIT_CHOICES.map(n => [n, n > 0 ? `${n}個まで` : 'なし']), two ? 0 : limit, 'limit');
+        $('#limit').querySelectorAll('button').forEach(b => { b.disabled = two; });
         $('#practice').innerHTML = segment([['off', 'なし'], ['on', 'ニム和を見る']], practice ? 'on' : 'off', 'practice');
         $('#config-preview').innerHTML = layout === 'standard'
             ? standardPiles(piles, rule).map(n => `<div class="prev-row">${Array.from({ length: n }, (_, i) => `<span class="prev-stone">${stoneSvg(n * 3 + i)}</span>`).join('')}</div>`).join('')
@@ -365,8 +377,10 @@ export default class UI {
     // pile の idx 番目の石を選ぶ：その石から右はしまで（上限があれば、右はしから上限の数まで）
     pickStone(pile, idx) {
         const n = this.view.piles[pile];
-        const max = this.view.limit > 0 ? Math.min(n, this.view.limit) : n;
-        this.select({ pile, count: Math.max(1, Math.min(max, n - idx)) });
+        // 両方から取るときは、少ないほうの山の数まで
+        const both = this.both && Math.min(...this.view.piles) > 0;
+        const max = both ? Math.min(...this.view.piles) : this.view.limit > 0 ? Math.min(n, this.view.limit) : n;
+        this.select({ pile: both ? BOTH : pile, count: Math.max(1, Math.min(max, n - idx)) });
     }
 
     onPointerDown(event) {
@@ -423,7 +437,7 @@ export default class UI {
             const pile = Number(el.dataset.pile);
             const idx = Number(el.dataset.idx);
             const from = view.piles[pile];
-            const inSel = (m) => m && m.pile === pile && idx >= from - m.count;
+            const inSel = (m) => m && (m.pile === pile || m.pile === BOTH) && idx >= from - m.count;
             el.classList.toggle('sel', Boolean(inSel(this.selection)));
             el.classList.toggle('rec', Boolean(inSel(this.hintMove) || inSel(practiceHint)));
         });
@@ -483,7 +497,10 @@ export default class UI {
         this.select({ pile: command.pile, count: command.count });
         this.hintMove = { pile: command.pile, count: command.count };
         this.markStones();
-        this.toast(`おすすめ：山${command.pile + 1}から${command.count}個`);
+        this.both = command.pile === BOTH;
+        this.renderActions();
+        $('#actions .take')?.classList.add('recommended');
+        this.toast(`おすすめ：${moveText(command)}`);
     }
 
     // 練習モード：自分の番なら、勝ちの手（ローカル対戦だけ）
@@ -506,10 +523,11 @@ export default class UI {
 
     // 取られる石の複製を、取った人の名前の行へ飛ばす
     flyStones(event) {
-        const row = document.querySelector(`.stones[data-pile="${event.pile}"]`);
+        const both = event.pile === BOTH;
         const target = document.querySelector(`.prow[data-seat="${event.seat}"] .p-taken`)?.getBoundingClientRect();
-        if (!row) return;
-        const stones = [...row.querySelectorAll('.stone')].slice(event.left);
+        const rows = both ? [...document.querySelectorAll('.stones')] : [document.querySelector(`.stones[data-pile="${event.pile}"]`)];
+        const stones = rows.flatMap((row, i) => (row ? [...row.querySelectorAll('.stone')].slice(both ? event.left[i] : event.left) : []));
+        if (stones.length === 0) return;
         const layer = $('#fx');
         stones.forEach((el, i) => {
             const rect = el.getBoundingClientRect();
@@ -620,7 +638,7 @@ export default class UI {
             const stones = Array.from({ length: view.initial[pile] }, (_, idx) => (idx < n
                 ? `<button type="button" class="stone" data-pile="${pile}" data-idx="${idx}" aria-label="山${pile + 1}の${idx + 1}個目の石" ${this.myTurn() ? '' : 'tabindex="-1"'}>${stoneSvg(pile * 7 + idx)}</button>`
                 : '<i class="slot"></i>')).join('');
-            const trail = last && last.pile === pile ? ' last' : '';
+            const trail = last && (last.pile === pile || last.pile === BOTH) ? ' last' : '';
             return `<div class="pile${trail}${n === 0 ? ' empty' : ''}">
                 <span class="pile-no">${pile + 1}</span>
                 <div class="stones" data-pile="${pile}">${stones}</div>
@@ -642,6 +660,11 @@ export default class UI {
         const bin = (v) => v.toString(2).padStart(bits, '0');
         const winning = isWinning(view.piles, { misere: view.misere, limit: view.limit, odd: view.odd, parity: view.players[view.turn].taken % 2 });
         const note = winning ? '勝てる手があります（水色の印）' : '勝てる手はありません。相手のミスを待ちます';
+        if (view.wythoff) {
+            const [a, b] = coldPair(Math.abs(view.piles[0] - view.piles[1]));
+            el.innerHTML = `<small>${isWinning(view.piles, { wythoff: true }) ? '勝てる手があります（水色の印）' : '勝てる手はありません。相手のミスを待ちます'}・差が同じ負けの形は ${a}と${b}</small>`;
+            return;
+        }
         // 奇数で勝ちはニム和では決まらないので、勝てる手の有無だけを出す
         if (view.odd) {
             el.innerHTML = `<small>${note}</small>`;
@@ -659,7 +682,8 @@ export default class UI {
         }
         const player = view.players[view.turn];
         if (!this.myTurn()) return `${player.name}が考えています`;
-        if (this.selection) return `山${this.selection.pile + 1}から${this.selection.count}個。「取る」で決める`;
+        if (this.selection) return `${moveText(this.selection)}。「取る」で決める`;
+        if (view.wythoff && this.both) return '両方の山から同じ数を選びます';
         return view.limit > 0 ? `石をなぞって選びます（1回に${view.limit}個まで）` : '石をなぞって選びます（右はしから、いくつでも）';
     }
 
@@ -680,8 +704,10 @@ export default class UI {
         let html = '';
         if (this.myTurn()) {
             const sel = this.selection;
-            html = `<button class="btn secondary clear" data-act="clear" ${sel ? '' : 'disabled'}>選びなおす</button>
-                <button class="btn primary take" data-act="take" ${sel ? '' : 'disabled'}><span>取る</span>${sel ? `<small>山${sel.pile + 1}から${sel.count}個</small>` : ''}</button>`;
+            const bothButton = view.wythoff
+                ? `<button class="btn secondary both${this.both ? ' on' : ''}" data-act="both" aria-pressed="${this.both}" ${Math.min(...view.piles) > 0 ? '' : 'disabled'}>両方から</button>` : '';
+            html = `<button class="btn secondary clear" data-act="clear" ${sel ? '' : 'disabled'}>選びなおす</button>${bothButton}
+                <button class="btn primary take" data-act="take" ${sel ? '' : 'disabled'}><span>取る</span>${sel ? `<small>${moveText(sel)}</small>` : ''}</button>`;
         } else if (view.phase !== 'end') {
             const name = escapeHtml(view.players[view.turn].name);
             html = `<span class="act-label">${name}の番<span class="thinking" aria-hidden="true"><i></i><i></i><i></i></span></span>`;
@@ -733,7 +759,7 @@ export default class UI {
             ? 'まだ記録はありません'
             : `${records.plays}回遊んで${records.wins}勝。連勝 ${records.streak}（最高 ${records.bestStreak}）`;
         $('#records-list').innerHTML = records.recent.map((r, i) => {
-            const mode = `${RULE_SHORT[r.rule]}・${r.piles}山${r.layout === 'random' ? '（ランダム）' : ''}・${limitLabel(r.limit)}・${LEVELS[normalizeLevel(r.level)]}`;
+            const mode = `${RULE_SHORT[r.rule]}・${r.rule === 'wythoff' ? 2 : r.piles}山${r.layout === 'random' ? '（ランダム）' : ''}・${limitLabel(r.limit)}・${LEVELS[normalizeLevel(r.level)]}`;
             return `<li><span class="rank">${i + 1}</span><b class="${r.won ? 'won' : 'lost'}">${r.won ? '勝ち' : '負け'}</b><span class="muted">${escapeHtml(r.date ?? '')}</span><span class="muted mode">${escapeHtml(mode)}</span></li>`;
         }).join('');
         $('#records').showModal();
