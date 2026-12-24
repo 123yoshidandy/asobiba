@@ -3,6 +3,7 @@
 //   「← ゲーム一覧」・BGM の切り替え・開始・遊び方のボタンが見えて、届き、44px 以上で、ほかの操作の要素と重ならないこと
 // - 開始のボタンを押したあと（プレイ画面）：一覧へのリンクが見えないこと、BGM の切り替えに届くこと、横のはみ出し、エラー
 // - 音：開始のボタンを押したあと BGM が流れ、BGM の切り替えを押すと止まること（確かめられないゲームは n/a）
+// - 画面上の大きさが 11px 未満の文字（盤の SVG の中も含む）は、表の別の節に出すだけ（失敗にも注意にも数えない。layout-measure.mjs）
 // - 判定は scripts/layout-check-rules.mjs、決まりと閾値は docs/standards.md の「ブラウザでの画面の検査」
 // 使い方:
 //   node scripts/layout-check.mjs abalone azul            指定したゲームを、ゲームの向きのスマホの大きさだけで（手元で直したあと）
@@ -26,7 +27,7 @@ import {
     SIZES, parseArgs, sizeNames, primaryOrientation, isInfoOnly, shardGames, evaluateTitle, evaluatePlay, evaluateAudio,
     resultStatus, issue, formatMarkdown, summarize, KINDS
 } from './layout-check-rules.mjs';
-import { measurePage, measureTable, SMALL_TAP } from './layout-measure.mjs';
+import { measurePage, measureTable, SMALL_TAP, measureSmallText, smallTextSummary, SMALL_TEXT_PX } from './layout-measure.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const gamesDir = join(root, 'games');
@@ -333,6 +334,7 @@ async function checkOne(chrome, baseUrl, config, sizeName, { out, timeout, infoO
     const found = {}; // 見つけた主要な要素（どの要素で判定したかを、あとで確かめるため）
     const measures = {}; // --measure のときの、押す場所の大きさと文字の濃さの差
     let audio = null;
+    const smallTexts = []; // 画面ごとの小さい文字のまとめ（表に出すだけ）
     const problems = { console: [], requests: [] };
     const { browserContextId } = await chrome.cdp('Target.createBrowserContext', { disposeOnDetach: true });
     let sessionId = null;
@@ -370,6 +372,11 @@ async function checkOne(chrome, baseUrl, config, sizeName, { out, timeout, infoO
         const { data } = await chrome.cdp('Page.captureScreenshot', { format: 'png' }, sessionId);
         writeFileSync(join(out, file), Buffer.from(data, 'base64'));
         shots.push(file);
+    };
+    // 測れなくても、検査の結果は変えない
+    const noteSmallText = async () => {
+        const summary = smallTextSummary(await evaluate(call(measureSmallText, SMALL_TEXT_PX)).catch(() => []));
+        if (summary) smallTexts.push(summary);
     };
     const takeErrors = () => {
         const found = [
@@ -438,6 +445,7 @@ async function checkOne(chrome, baseUrl, config, sizeName, { out, timeout, infoO
         const title = await evaluate(call(collectSnapshot, { ...size, selectors: config.selectors, roles: titleRoles, noStartFallback: config.noStart }));
         found.title = foundLabels(title);
         if (measure) measures.title = await evaluate(call(measurePage, SMALL_TAP));
+        await noteSmallText();
         issues.push(...evaluateTitle(title, { roles: titleRoles, optional }));
         issues.push(...takeErrors());
         if (issues.some((item) => item.level === 'fail')) await shoot('title');
@@ -452,6 +460,7 @@ async function checkOne(chrome, baseUrl, config, sizeName, { out, timeout, infoO
             const play = await evaluate(call(collectSnapshot, { ...size, selectors: config.selectors, roles: ['portal', 'bgm', 'start'], keepStart: true }));
             found.play = foundLabels(play);
             if (measure) measures.play = await evaluate(call(measurePage, SMALL_TAP));
+            await noteSmallText();
             const playIssues = [];
             const stillTitle = play.elements.start.some((el) => el.inView && !el.covered);
             if (stillTitle) playIssues.push(issue('play', 'start-failed', '開始のボタンを押しても、タイトル画面のまま'));
@@ -503,6 +512,7 @@ async function checkOne(chrome, baseUrl, config, sizeName, { out, timeout, infoO
         found,
         shots,
         ...(measure ? { measures } : {}),
+        smallTexts,
         ms: Date.now() - started
     };
 }
@@ -515,6 +525,7 @@ export const PORTAL_GAME = '一覧ページ';
 async function checkPortal(chrome, baseUrl, { timeout }) {
     const started = Date.now();
     const issues = [];
+    const smallTexts = [];
     const problems = { console: [], requests: [] };
     const { browserContextId } = await chrome.cdp('Target.createBrowserContext', { disposeOnDetach: true });
     let sessionId = null;
@@ -573,6 +584,8 @@ async function checkPortal(chrome, baseUrl, { timeout }) {
         // page.js は読み込みの最後で #filters の hidden を外す。途中で止まると隠れたまま
         const filtersVisible = await evaluate(`(() => { const el = document.querySelector('#filters'); return Boolean(el) && !el.hidden && el.getClientRects().length > 0; })()`);
         if (!filtersVisible) issues.push(issue(phase, 'missing', '#filters（検索と絞り込みの欄）が見えていない（page.js が途中で止まった可能性）'));
+        const small = smallTextSummary(await evaluate(call(measureSmallText, SMALL_TEXT_PX)).catch(() => []));
+        if (small) smallTexts.push(small);
         const settingsOpened = await evaluate(`(() => { const open = document.querySelector('#settings-open'); if (!open) return false; open.click(); const dialog = document.querySelector('#settings-dialog'); const ok = Boolean(dialog?.open); dialog?.close(); return ok; })()`);
         if (!settingsOpened) issues.push(issue(phase, 'missing', '#settings-open を押しても、設定のダイアログ（#settings-dialog）が開かない'));
         take(phase);
@@ -589,7 +602,7 @@ async function checkPortal(chrome, baseUrl, { timeout }) {
         if (sessionId) chrome.listeners.delete(sessionId);
         await chrome.cdp('Target.disposeBrowserContext', { browserContextId }).catch(() => {});
     }
-    return { game: PORTAL_GAME, size: 'portrait', orientation: 'portrait', infoOnly: false, status: resultStatus(issues), issues, audio: null, found: {}, shots: [], ms: Date.now() - started };
+    return { game: PORTAL_GAME, size: 'portrait', orientation: 'portrait', infoOnly: false, status: resultStatus(issues), issues, audio: null, found: {}, shots: [], smallTexts, ms: Date.now() - started };
 }
 
 // Chrome を起動してつなぐ。起動待ち（launchChrome の 10 秒）に間に合わないことが、CI で時々ある（#99）ので、

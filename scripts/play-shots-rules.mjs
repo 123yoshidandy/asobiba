@@ -5,7 +5,10 @@ export const RATIOS = [0.5, 0.9];
 // --scenes で選ぶ場面。play は、指定がないときと同じ、途中と終局の画面
 export const SCENES = ['title', 'help', 'lobby', 'first', 'play'];
 
-// 引数を読む。ゲーム名は games にあるものだけを受け付ける
+// games の指定にこれを書くと、入口のページ（build-site.mjs の出力）を撮る
+export const PORTAL = 'portal';
+
+// 引数を読む。ゲーム名は games にあるものと portal を受け付ける
 export function parseShotArgs(argv, games) {
     const options = { games: [], out: null, site: null };
     for (let i = 0; i < argv.length; i++) {
@@ -25,11 +28,12 @@ export function parseShotArgs(argv, games) {
             throw new Error(`知らない引数です: ${arg}`);
         } else {
             const name = arg.replace(/^games\//, '').replace(/\/$/, '');
-            if (!games.includes(name)) throw new Error(`ゲームがありません: ${name}`);
+            if (name !== PORTAL && !games.includes(name)) throw new Error(`ゲームがありません: ${name}`);
             if (!options.games.includes(name)) options.games.push(name);
         }
     }
     if (options.games.length === 0) throw new Error('ゲーム名を1つ以上指定してください');
+    if (options.games.includes(PORTAL) && !options.site) throw new Error('portal は --site _site が要ります（先に node scripts/build-site.mjs）');
     return options;
 }
 
@@ -247,6 +251,22 @@ export function simulationNote(reason) {
 }
 
 export const SHEET = { columns: 8, width: 150, height: 267, label: 30, gap: 8, maxHeight: 15000 };
+
+// 入口のページの札で、名前が切れる・☆ や ? に重なるもの（{ cut: [名前], overlap: [名前] }）を問題の文にする
+export function cardProblems({ cut, overlap }) {
+    const list = (names) => `${names.slice(0, 3).map((n) => `「${n}」`).join('')}${names.length > 3 ? ` ほか${names.length - 3}件` : ''}`;
+    return [
+        ...(cut.length > 0 ? [`札の名前が切れる：${list(cut)}`] : []),
+        ...(overlap.length > 0 ? [`札の名前がボタンに重なる：${list(overlap)}`] : [])
+    ];
+}
+
+// 入口のページの小さい字（layout-measure.mjs の smallTextSummary の返り値）の備考。なければ空
+export function screenSmallNote(summary, limit) {
+    if (!summary || summary.count === 0) return '';
+    const examples = summary.examples.map((t) => `「${t.text}」`).join('');
+    return `${limit}px 未満の字 ${summary.count}個（最小 ${summary.min.toFixed(1)}px：${examples}）`;
+}
 
 // 一覧の画像：count 枚を、画像の高さの上限に収まる組に分ける。返り値は各組の { start, end, width, height }
 export function sheetPages(count) {

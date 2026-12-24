@@ -2,6 +2,8 @@
 // - ブラウザの中で集めた数値（snapshot）を受け取り、問題（issue）の一覧にする。テストは layout-check.test.mjs
 // - 決まりと閾値は docs/standards.md の「ブラウザでの画面の検査」に書いた。変えたら資料も直す
 
+import { smallTextSection } from './layout-measure.mjs';
+
 // 画面の大きさ。phone は、ゲームの主に遊ぶ向き（primaryOrientation）に合うスマホの大きさだけを使う
 export const SIZES = {
     portrait: { width: 390, height: 664, mobile: true, label: 'スマホ縦 390×664' },
@@ -273,6 +275,7 @@ export function formatMarkdown(results, { full = false } = {}) {
         }
         lines.push('');
     }
+    lines.push(...smallTextSection(results));
     if (s.audioNa.length > 0) lines.push(`音を確かめられなかったゲーム（n/a）：${s.audioNa.join('、')}`, '');
     return lines.join('\n');
 }

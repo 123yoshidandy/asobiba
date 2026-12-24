@@ -7,6 +7,7 @@
 //   node scripts/play-shots.mjs chess go --out shots              games/ から直接配る
 //   node scripts/play-shots.mjs chess --site _site --out shots    build-site.mjs で集めた _site/ を配る
 //   node scripts/play-shots.mjs chess --scenes "title help" --out shots
+//   node scripts/play-shots.mjs portal --site _site --out shots    入口のページ（--site が要る。場面は決まっていて、--scenes は効かない）
 // 結果は --out のフォルダ（省くと一時フォルダ）の results.md と PNG。知らせるだけなので、問題があっても終了コード0
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
@@ -16,7 +17,8 @@ import { gameConfig, resolveFile, startChrome, settle, call } from './layout-che
 import { SIZES } from './layout-check-rules.mjs';
 import { findSave, buildSave, titleSizes } from './end-check-rules.mjs';
 import { LEVELS, RESUME, FINAL, RESULT, NEXT_TEXT, STORAGE_EXPR, simulate, prepare, visibleExpr, clickExpr } from './end-check.mjs';
-import { RATIOS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, newMarks, needsSecondPress, hintNote, simulationNote, SHEET, sheetPages } from './play-shots-rules.mjs';
+import { RATIOS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, newMarks, needsSecondPress, hintNote, simulationNote, SHEET, sheetPages, PORTAL, cardProblems, screenSmallNote } from './play-shots-rules.mjs';
+import { measureSmallText, smallTextSummary, SMALL_TEXT_PX } from './layout-measure.mjs';
 import { listGames, publicDirOf } from './lib/games.mjs';
 import { startStaticServer } from './lib/static-server.mjs';
 
@@ -81,7 +83,7 @@ function closeDialog() {
 }
 
 // 横の幅、画面の外に出たボタン、重なる文字、上の帯と番の表示の文字の切れを測る。モーダルの窓が開いていれば、その中だけを見る
-function measureScreen({ width, height }) {
+function measureScreen({ width, height, pageScrolls = false }) {
     const modal = [...document.querySelectorAll('dialog[open]')].filter((d) => d.matches(':modal')).at(-1);
     const scope = modal ?? document.body;
     const visible = (el) => {
@@ -104,6 +106,8 @@ function measureScreen({ width, height }) {
         const r = el.getBoundingClientRect();
         if (r.width < 2 || r.height < 2 || !visible(el)) continue;
         const axis = r.left < -1 || r.right > width + 1 ? 'x' : r.top < -1 || r.bottom > height + 1 ? 'y' : null;
+        // ページを縦に送る画面では、窓が開いていなければ、上下の外は送れば届く
+        if (axis === 'y' && pageScrolls && !modal) continue;
         if (axis && !inScroller(el, axis)) buttons.push({ axis, label: short(el.textContent || el.getAttribute('aria-label') || '') || el.id || el.tagName.toLowerCase() });
     }
 
@@ -423,6 +427,30 @@ function measureGuide() {
     return { text: card.querySelector('p').textContent, ring: r, under, x, y, board: board?.getClientRects().length ? rect(board) : null };
 }
 
+// 入口のページの、画面に出ている札で、名前が札からはみ出す・切れるもの、☆ や ? に重なるものを返す
+function measureCards() {
+    const cut = [];
+    const overlap = [];
+    if (document.querySelector('dialog[open]:modal')) return { cut, overlap };
+    for (const li of document.querySelectorAll('#games li, .shelf-list li')) {
+        const name = li.querySelector('.name');
+        const card = li.querySelector('a');
+        if (!name || !card || name.getClientRects().length === 0) continue;
+        const frame = card.getBoundingClientRect();
+        if (frame.bottom <= 0 || frame.top >= innerHeight || frame.right <= 0 || frame.left >= innerWidth) continue;
+        const range = document.createRange();
+        range.selectNodeContents(name);
+        const rects = [...range.getClientRects()];
+        const style = getComputedStyle(name);
+        if (rects.some((r) => r.left < frame.left - 1 || r.right > frame.right + 1 || r.bottom > frame.bottom + 1)
+            || (style.overflowX !== 'visible' && name.scrollWidth > name.clientWidth + 1)) cut.push(name.textContent.trim());
+        const buttons = [...li.querySelectorAll('.fav, .info span')].filter((el) => el.getClientRects().length > 0).map((el) => el.getBoundingClientRect());
+        if (buttons.some((b) => rects.some((r) => Math.min(r.right, b.right) - Math.max(r.left, b.left) > 2
+            && Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) > 2))) overlap.push(name.textContent.trim());
+    }
+    return { cut, overlap };
+}
+
 // ---- 1つのゲーム
 
 // 保存のないページを1つ開く。時間の上限はこのページ全体で GAME_TIMEOUT
@@ -452,7 +480,8 @@ async function openPage(chrome, baseUrl, game, size) {
     };
     page.open = async (path) => {
         loaded = false;
-        await chrome.cdp('Page.navigate', { url: `${baseUrl}/${game}/${path}` }, page.sessionId);
+        const root = game === PORTAL ? '' : `${game}/`;   // 入口のページは、サイトの直下
+        await chrome.cdp('Page.navigate', { url: `${baseUrl}/${root}${path}` }, page.sessionId);
         if (!await page.waitFor(() => loaded, 15000)) throw new Error('読み込みが終わらない（15 秒）');
     };
     page.takeErrors = () => [...new Set(errors.splice(0))];
@@ -486,7 +515,7 @@ async function openPage(chrome, baseUrl, game, size) {
         for (const [method, params] of [
             ['Page.enable', {}], ['Runtime.enable', {}], ['Network.enable', {}], ['Network.setCacheDisabled', { cacheDisabled: true }],
             ['Network.setBlockedURLs', { urls: ['https://*', 'wss://*'] }],
-            ['Emulation.setDeviceMetricsOverride', { width: size.width, height: size.height, deviceScaleFactor: 2, mobile: true }],
+            ['Emulation.setDeviceMetricsOverride', { width: size.width, height: size.height, deviceScaleFactor: size.mobile === false ? 1 : 2, mobile: size.mobile !== false }],
             ['Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }],
             ['Emulation.setFocusEmulationEnabled', { enabled: true }],
             ['Page.addScriptToEvaluateOnNewDocument', { source: `(${seedRandom.toString()})(${SEED})` }]
@@ -894,6 +923,107 @@ async function shootScenes(chrome, baseUrl, game, out, scenes, lobbyServer) {
     return rows;
 }
 
+// ---- 入口のページ（games の指定が portal）
+
+// 要素を画面の上端（block が center なら中央）へ送る。見えていなければ false
+function scrollToElement(selector, block) {
+    const el = document.querySelector(selector);
+    if (!el || el.getClientRects().length === 0) return false;
+    el.scrollIntoView({ block, behavior: 'instant' });
+    return true;
+}
+
+// 見えている最初の要素を押す。なければ false
+function clickShown(selector) {
+    const el = [...document.querySelectorAll(selector)].find((e) => e.getClientRects().length > 0 && !e.disabled);
+    el?.click();
+    return Boolean(el);
+}
+
+function typeSearch(word) {
+    const input = document.querySelector('#q');
+    input.value = word;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+async function shootPortal(chrome, baseUrl, out) {
+    const rows = [];
+    const add = (scene, note, extra = {}) => rows.push({ game: PORTAL, scene, note, ...extra });
+    // 場面ごとに、保存のない新しいページで開く
+    const run = async (label, size, work) => {
+        let page = null;
+        try {
+            page = await openPage(chrome, baseUrl, PORTAL, size);
+            await page.open('');
+            // page.js は読み込みの最後で #filters を出す
+            if (!await page.waitFor(() => page.evaluate(`document.querySelector('#filters')?.hidden === false`), 10000)) {
+                return add(label, '撮れない：検索の欄が出ない（page.js が途中で止まった可能性）', { problems: page.takeErrors() });
+            }
+            const settled = () => page.evaluate(call(settle, 3000));
+            await settled();
+            const shot = async (scene, name, note = '') => {
+                await settled();
+                const viewport = { width: size.width, height: size.height, pageScrolls: true };
+                const { rects, barTexts, boxes, seenTexts, buttonRects, icons, ...measured } = await page.evaluate(call(measureScreen, viewport));
+                // 上の帯の判定はゲームの画面の作りに合わせたものなので、ここでは使わない
+                const pairs = overlapPairs(rects);
+                const seen = pairs.length > 0 ? await page.evaluate(call(visiblePairs, pairs, viewport)) : [];
+                measured.texts = overlapTexts(rects, pairs.filter((_, i) => seen[i]));
+                const problems = [...describeProblems(measured, viewport), ...cardProblems(await page.evaluate(call(measureCards)))];
+                const small = smallTextSummary(await page.evaluate(call(measureSmallText, SMALL_TEXT_PX)));
+                const image = `${PORTAL}-${name}.png`;
+                await page.capture(join(out, image));
+                add(scene, [note, screenSmallNote(small, SMALL_TEXT_PX)].filter(Boolean).join('、'), { image, problems: [...problems, ...page.takeErrors()] });
+            };
+            const press = async (selector) => {
+                if (await page.waitFor(() => page.evaluate(call(clickShown, selector)), 5000)) return true;
+                add(label, `撮れない：押す場所がない（${selector}）`, { problems: page.takeErrors() });
+                return false;
+            };
+            const scroll = (selector, block = 'start') => page.evaluate(call(scrollToElement, selector, block));
+            await work(page, { shot, press, scroll });
+        } catch (error) {
+            add(label, `撮れない：${error.message.split('\n')[0]}`, { problems: page?.takeErrors() });
+        } finally {
+            await page?.close();
+        }
+    };
+
+    const phone = SIZES.small;
+    await run('開いた直後', phone, (page, { shot }) => shot('開いた直後', 'open'));
+    await run('一覧', phone, async (page, { shot, scroll }) => {
+        await scroll('#results');
+        await shot('下へ送った一覧', 'list');
+    });
+    await run('細かい分類', phone, async (page, { shot, press, scroll }) => {
+        if (!await press('#filter-toggle') || !await press('#filters button[data-key="genre"][data-value="カードゲーム"]')) return;
+        const shown = await scroll('#sub-group', 'center');
+        await shot('カードゲームで絞る（細かい分類）', 'sub', shown ? '' : '細かい分類が出ていない');
+    });
+    await run('詳しい表示', phone, async (page, { shot, press, scroll }) => {
+        await scroll('#results');
+        if (!await press('#games li:not([hidden]) button.info')) return;
+        const loaded = await page.waitFor(() => page.evaluate(`(() => { const t = document.querySelector('#info-desc')?.textContent ?? ''; return t !== '' && !t.includes('読み込んでいます'); })()`), 5000);
+        await shot('「?」の詳しい表示', 'info', loaded ? '' : '説明が読み込めていない');
+    });
+    await run('検索', phone, async (page, { shot }) => {
+        await page.evaluate(call(typeSearch, '麻雀'));
+        await sleep(800);   // 検索で使う説明の文と別名を読む間を待つ
+        await shot('検索「麻雀」', 'search', await page.evaluate(`document.querySelector('#count').textContent`));
+    });
+    await run('設定', phone, async (page, { shot, press, scroll }) => {
+        if (!await press('#settings-open')) return;
+        await shot('設定', 'settings');
+        const shown = await scroll('#backup-section');
+        await shot('設定（記録の引っ越し）', 'settings-backup', shown ? '' : '「記録の引っ越し」が出ていない');
+    });
+    await run('広い画面の一覧', SIZES.desktop, async (page, { shot, scroll }) => {
+        await scroll('#results');
+        await shot('一覧（1280×800）', 'list-wide');
+    });
+    return rows;
+}
+
 // 撮った画像を縮めて並べ、一覧の画像にする（sheet.png。高さの上限を超える分は sheet-2.png 以降）
 async function writeSheets(chrome, rows, out) {
     const shots = rows.filter((r) => r.image);
@@ -930,6 +1060,7 @@ async function main() {
     const out = resolve(options.out ?? mkdtempSync(join(tmpdir(), 'asobiba-play-shots-')));
     mkdirSync(out, { recursive: true });
     const site = options.site ? resolve(options.site) : null;
+    if (options.games.includes(PORTAL) && !existsSync(join(site, 'index.html'))) throw new Error(`${options.site} に index.html がありません（先に node scripts/build-site.mjs）`);
     const server = await startStaticServer((pathname) => resolveFile(pathname, site));
     const baseUrl = `http://127.0.0.1:${server.address().port}`;
     const rows = [];
@@ -941,7 +1072,9 @@ async function main() {
         chrome = await startChrome();
         for (const game of options.games) {
             try {
-                rows.push(...await (options.scenes
+                rows.push(...await (game === PORTAL
+                    ? shootPortal(chrome, baseUrl, out)
+                    : options.scenes
                     ? shootScenes(chrome, baseUrl, game, out, options.scenes, lobbyServer)
                     : shootGame(chrome, baseUrl, game, out)));
             } catch (error) {

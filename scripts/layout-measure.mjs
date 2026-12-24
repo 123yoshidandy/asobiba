@@ -149,3 +149,108 @@ export function measureTable(results) {
         ...texts.map((r) => `| ${r.game} | ${r.phase} | ${cell(r.label)} | ${cell(r.text)} | ${r.size} | ${r.approx ? '≈' : ''}${r.ratio} |`)
     ].join('\n');
 }
+
+// ---- 小さい文字（盤の SVG の中も含めた、画面上の大きさ）。表にするだけで、失敗にも注意にも数えない
+
+export const SMALL_TEXT_PX = 11; // 画面上の大きさが、これ未満の文字を表に出す（px）
+
+// ブラウザの中：画面上の大きさが limit 未満の文字の一覧 [{ label, text, size, decor }]。開いているモーダルがあれば、その中だけ
+export function measureSmallText(limit) {
+    const modal = [...document.querySelectorAll('dialog[open]')].filter((d) => d.matches(':modal')).at(-1);
+    // 要素とその親の拡大（回転しても変わらない、縦の倍率）。SVG の中は getScreenCTM が親の拡大もまとめて持つ
+    const cache = new Map();
+    const scaleOf = (el) => {
+        if (!el) return 1;
+        if (!cache.has(el)) {
+            let value;
+            const matrix = el instanceof SVGElement ? el.getScreenCTM?.() : null;
+            if (matrix) value = Math.hypot(matrix.c, matrix.d);
+            else {
+                const style = getComputedStyle(el);
+                value = style.transform === 'none' ? 1 : (() => { const m = new DOMMatrixReadOnly(style.transform); return Math.hypot(m.c, m.d); })();
+                if (style.scale && style.scale !== 'none') {
+                    const parts = style.scale.split(' ').map(Number);
+                    value *= parts[1] ?? parts[0];
+                }
+                value *= scaleOf(el.parentElement);
+            }
+            cache.set(el, value);
+        }
+        return cache.get(el);
+    };
+    // 読み上げ専用の小さい入れ物の中は、画面に出ていない
+    const clipped = (el) => {
+        for (let n = el; n && n !== document.body; n = n.parentElement) {
+            if (n instanceof SVGElement) continue;
+            const r = n.getBoundingClientRect();
+            if ((r.width <= 1 || r.height <= 1) && getComputedStyle(n).overflow !== 'visible') return true;
+        }
+        return false;
+    };
+    const texts = new Map();
+    const walker = document.createTreeWalker(modal ?? document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const el = node.parentElement;
+        const text = node.textContent.trim();
+        if (text && el && !el.closest('script, style, title, desc, defs, noscript')) texts.set(el, `${texts.get(el) ?? ''}${text}`);
+    }
+    const found = [];
+    for (const [el, text] of texts) {
+        const size = parseFloat(getComputedStyle(el).fontSize);
+        if (!(size > 0) || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+        const onScreen = size * scaleOf(el);
+        if (!(onScreen > 0.5) || onScreen >= limit - 0.05) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width < 0.5 || r.height < 0.5 || r.right <= 0 || r.bottom <= 0 || clipped(el)) continue;
+        const cls = (el.getAttribute('class') ?? '').trim().split(/\s+/).filter(Boolean)[0];
+        found.push({
+            label: el.id ? `#${el.id}` : cls ? `.${cls}` : el.tagName.toLowerCase(),
+            text: text.replace(/\s+/g, ' ').slice(0, 10),
+            size: Math.round(onScreen * 10) / 10,
+            decor: Boolean(el.closest('[aria-hidden="true"]'))
+        });
+    }
+    return found;
+}
+
+// 例は、小さい順に、要素と文字の違うものを3つまで
+const examplesOf = (items) => [...new Map([...items].sort((a, b) => a.size - b.size).map((t) => [`${t.label}\n${t.text}`, { label: t.label, text: t.text, size: t.size }])).values()].slice(0, 3);
+
+// 1画面の測定をまとめる：{ count, decor, min, examples }。飾り（aria-hidden の中）は decor に分けて数える。小さい字がなければ null
+export function smallTextSummary(list) {
+    if (list.length === 0) return null;
+    const shown = list.filter((t) => !t.decor);
+    return { count: shown.length, decor: list.length - shown.length, min: shown.length > 0 ? Math.min(...shown.map((t) => t.size)) : null, examples: examplesOf(shown) };
+}
+
+// results（それぞれ { game, smallTexts: [1画面のまとめ] }）から、ゲームごとの1行を作る。個数は、いちばん多かった画面の数
+export function smallTextRows(results) {
+    const games = new Map();
+    for (const { game, smallTexts } of results) {
+        for (const screen of (smallTexts ?? []).filter(Boolean)) {
+            const row = games.get(game) ?? { game, count: 0, decor: 0, min: null, examples: [] };
+            row.count = Math.max(row.count, screen.count);
+            row.decor = Math.max(row.decor, screen.decor);
+            if (screen.min !== null) row.min = row.min === null ? screen.min : Math.min(row.min, screen.min);
+            row.examples = examplesOf([...row.examples, ...screen.examples]);
+            games.set(game, row);
+        }
+    }
+    return [...games.values()].sort((a, b) => (a.min ?? Infinity) - (b.min ?? Infinity) || (a.game < b.game ? -1 : 1));
+}
+
+export const exampleText = (examples) => examples.map((t) => `${t.label}「${t.text}」${t.size}px`).join('、');
+
+// 結果の表の節（行の並び）。小さい字がどこにもなければ空
+export function smallTextSection(results) {
+    const rows = smallTextRows(results);
+    if (rows.length === 0) return [];
+    const cell = (text) => String(text).replaceAll('|', '\\|').replaceAll('\n', ' ');
+    const shown = rows.filter((r) => r.count > 0);
+    return [
+        `## 小さい文字（画面上で ${SMALL_TEXT_PX}px 未満。失敗にも注意にも数えない）`, '',
+        `${shown.length} 本。個数は、いちばん多かった画面の数。飾りは aria-hidden の中の字（ほかに、飾りだけのゲーム ${rows.length - shown.length} 本）`, '',
+        '| ゲーム | 最小 | 個数 | 飾り | 例 |', '|---|--:|--:|--:|---|',
+        ...shown.map((r) => `| ${r.game} | ${r.min}px | ${r.count} | ${r.decor} | ${cell(exampleText(r.examples))} |`), ''
+    ];
+}
