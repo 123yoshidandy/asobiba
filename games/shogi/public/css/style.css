@@ -227,6 +227,18 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 
 .kifu-side { display: none; }
 
+/* 3×4 の将棋：升を大きくする（帯は盤より広くして、持ち駒と時計を収める） */
+.main.mini > * {
+    --cw: min(calc((100cqw - var(--lab) - 2 * var(--pad)) / 3), calc((100cqh - 2 * var(--hand) - 2 * var(--gap) - var(--lab) - 2 * var(--pad)) / 4.4), 84px);
+    --bw: min(100cqw, max(calc(3 * var(--cw) + var(--lab) + 2 * var(--pad)), 300px));
+}
+.board.mini { grid-template-columns: repeat(3, var(--cw)) var(--lab); grid-template-rows: var(--lab) repeat(4, var(--ch)); }
+.board.mini .stars { width: calc(3 * var(--cw)); height: calc(4 * var(--ch)); }
+/* 衝立将棋：相手に駒を取られた升は赤い枠、反則の回数は帯に出す */
+.board .cell.lost { box-shadow: inset 0 0 0 3px var(--red); }
+.hand .fouls { flex: none; color: var(--muted); font-size: 11px; font-weight: 700; white-space: nowrap; }
+.kind-desc { margin: -6px 0 -4px; min-height: 1.4em; max-width: 340px; color: var(--muted); font-size: 12px; text-align: center; line-height: 1.4; }
+
 /* 横持ちのスマホ（高さが低い）：持ち駒の帯を盤の左右に縦に置いて、盤を高さいっぱいに使う */
 @media (orientation: landscape) and (max-height: 500px) {
     .main { flex-direction: row; --hand: 86px; }
@@ -239,6 +251,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
         flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 4px; padding: 6px 4px;
     }
     .hand .who { max-width: 100%; }
+    .main.mini > * { --cw: min(calc((100cqw - 2 * var(--hand) - 2 * var(--gap) - var(--lab) - 2 * var(--pad)) / 3), calc((100cqh - var(--lab) - 2 * var(--pad)) / 4.4)); }
+    .main.mini .hand { width: var(--hand); height: calc(4 * var(--ch) + var(--lab) + 2 * var(--pad)); }
     .hand .chips { flex: 1; flex-wrap: wrap; align-content: flex-start; gap: 2px; }
 }
 

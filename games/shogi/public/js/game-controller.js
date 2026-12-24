@@ -123,6 +123,7 @@ export default class LocalGameController {
     // 待ったで残す記録の長さ。戻せないなら null
     undoLength() {
         if (this.timeExpired()) return null; // 時間切れで終わった対局は戻せない
+        if (this.game.fog) return null;      // 衝立将棋は戻せない（反則を試してから戻すと、隠れた駒が分かる）
         const commands = this.game.commands;
         for (let i = commands.length - 1; i >= 0; i--) {
             if (this.humanSeats.includes(commands[i].playerId)) return i;

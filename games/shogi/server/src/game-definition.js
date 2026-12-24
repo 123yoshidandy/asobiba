@@ -3,7 +3,7 @@
  * server/src/handler.js（AWS）と、web-games の npm run dev:online（手元のテスト用サーバー）が、この定義を使う
  *
  * 部屋には参加者・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
- * 将棋に隠す情報も乱数もない。先手の席は create に渡される firstSeat（毎回ランダム）で決まる（駒落ちは、上手の席の決め方を優先する）。待った（1手戻す）は、ローカルの対局だけにする
+ * 隠す情報があるのは衝立将棋だけ（ビューに入れない。game-view.js）。進行に乱数はない。先手の席は create に渡される firstSeat（毎回ランダム）で決まる（駒落ちは、上手の席の決め方を優先する）。待った（1手戻す）は、ローカルの対局だけにする
  * 駒落ち（ロビーの設定 handicap と giver）：giver がホストなら席0、相手なら席1が上手になる
  * 初期配置（ロビーの設定 layout）：ランダムなら、部屋を作るときに seed を決めて記録に入れる。駒落ちのときは使わない
  *
@@ -23,17 +23,20 @@ import { createSeed } from '../../public/js/random.js';
 
 const GIVERS = ['host', 'guest'];   // 駒を落とす側
 const LAYOUTS = ['standard', 'random'];   // 初期配置
+// 遊び方（ロビーの設定 kind）と、対局の options。ない部屋は本将棋
+const KINDS = { standard: {}, check: { goal: 'check' }, mini: { variant: 'mini' }, fog: { fog: true } };
 const isHandicap = (value) => value === 'none' || Object.hasOwn(HANDICAPS, value);
 
 // ロビーで決める持ち時間（CLOCK_PRESETS の名前。既定はなし）と、駒落ち（HANDICAPS の名前。既定は平手）・駒を落とす側
 const level = levelSettings(normalizeLevel, {
     base: {
-        defaults: () => ({ clock: 'none', handicap: 'none', giver: 'host', layout: 'standard' }),
+        defaults: () => ({ clock: 'none', handicap: 'none', giver: 'host', layout: 'standard', kind: 'standard' }),
         validate: (patch, current) => ({
             clock: Object.hasOwn(CLOCK_PRESETS, patch?.clock) ? patch.clock : current?.clock ?? 'none',
             handicap: isHandicap(patch?.handicap) ? patch.handicap : current?.handicap ?? 'none',
             giver: GIVERS.includes(patch?.giver) ? patch.giver : current?.giver ?? 'host',
-            layout: LAYOUTS.includes(patch?.layout) ? patch.layout : current?.layout ?? 'standard'
+            layout: LAYOUTS.includes(patch?.layout) ? patch.layout : current?.layout ?? 'standard',
+            kind: Object.hasOwn(KINDS, patch?.kind) ? patch.kind : current?.kind ?? 'standard'
         })
     }
 });
@@ -49,12 +52,15 @@ export default {
     // 部屋の CPU の強さは、ロビーで選ぶ（強さのない部屋は「ふつう」）。乱数を使うのは、ランダムな初期配置の seed を決めるときだけ
     create: ({ players, settings, firstSeat, now }) => {
         const clock = clockOption(settings?.clock);
-        const handicap = settings?.handicap;
+        const kind = Object.hasOwn(KINDS, settings?.kind) ? settings.kind : 'standard';
+        // 3×4 の将棋には、駒落ちと初期配置のランダムがない
+        const handicap = kind === 'mini' ? 'none' : settings?.handicap;
         const options = {
             ...(clock ? { clock } : {}),
             ...(firstSeat === 1 ? { senteSeat: 1 } : {}),
             ...(handicap && handicap !== 'none' ? { handicap, upper: settings.giver === 'guest' ? 1 : 0 }
-                : settings?.layout === 'random' ? { layout: 'random', layoutSeed: createSeed() } : {})
+                : settings?.layout === 'random' && kind !== 'mini' ? { layout: 'random', layoutSeed: createSeed() } : {}),
+            ...KINDS[kind]
         };
         const game = new Game(level.players(players, settings), options);
         game.turnStartedAt = now ?? 0;

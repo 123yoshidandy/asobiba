@@ -1,13 +1,17 @@
 /**
  * プレイヤーから見たビュー（JSON にできる形）
- * 将棋に隠す情報はない。オンライン対戦では、このビューをそのまま各端末に送る
+ * オンライン対戦では、このビューをそのまま各端末に送る。隠す情報があるのは衝立将棋だけ（対局中は、その席に見えないものを入れない）
  * ビューの席の番号（you・players・current・winner・clock など）は先手後手の順（0：先手、1：後手）。画面は先手後手だけを考えればよい
  */
 
+import { miniAttacks, CELLS } from './mini.js';
+import { sideMarks } from './notation.js';
+import { FOUL_LIMIT } from './game.js';
 import { moveFrom, moveTo, isDrop, dropType, isPromote, sideOf, typeOf, rowOf, colOf, deadEnd, STEPS, RAYS, FU, SIZE } from './rules.js';
 
 // board[sq] の駒の利き（升の一覧）。味方のいる升も、守っているので入る
 export function attacksFrom(board, sq) {
+    if (board.length === CELLS) return miniAttacks(board, sq);
     const p = board[sq];
     if (!p) return [];
     const squares = [...STEPS[sideOf(p)][typeOf(p)][sq]];
@@ -23,6 +27,13 @@ export function attacksFrom(board, sq) {
 // 選んだ駒（{ from } か { drop }）が to へ指せないときの理由。to を省くと、指せる手が1つもないときの理由
 // 駒の動きの外を押したときなど、説明がいらないときは null
 export function blockedReason(view, selected, to = null) {
+    if (view.variant === 'mini') return null;   // 3×4の将棋には禁じ手がない
+    // 衝立将棋は、自分の駒で分かる二歩だけを知らせる（ほかは指してみるまで分からない）
+    if (view.fog) {
+        const file = selected.drop === FU && to !== null && !view.board[to]
+            && view.board.some((p, sq) => p && sideOf(p) === view.current && typeOf(p) === FU && colOf(sq) === colOf(to));
+        return file ? '二歩：同じ筋に歩があります' : null;
+    }
     const side = view.current;
     const open = sq => !view.board[sq] || sideOf(view.board[sq]) !== side;
     const moves = view.moves.filter(m => (selected.drop ? m.drop === selected.drop : m.from === selected.from));
@@ -59,6 +70,42 @@ export function clockView(game) {
     };
 }
 
+// 衝立将棋の対局中に、席 seat（null は観戦者）に見せないものを除く
+// 相手の駒の位置・持ち駒の中身・指し手は、画面で隠すのではなく、ビューに入れない
+function hideOpponent(game, seat, view) {
+    const side = seat === null || seat === undefined ? null : game.sideOfSeat(seat);
+    const mine = side !== null && game.current === seat;
+    const marks = sideMarks(game.upper);
+    const hidden = (mover, check, captured) => `${marks[mover]}？${captured ? '（駒を取った）' : ''}${check ? '王手' : ''}`;
+    const moves = game.events.filter(e => e.type === 'move');
+    const last = game.lastMove;
+    // ply 番目（0 から）の手の文
+    const logText = (i) => {
+        if (game.moveSides[i] === side) return game.ownLogs[i];
+        const event = moves.find(e => e.ply === i + 1);
+        return hidden(game.moveSides[i], game.checks[i], event?.captured);
+    };
+    const veil = (seatOf) => ({ seat: seatOf, from: null, to: null, drop: null, promote: false });
+    return {
+        ...view,
+        board: view.board.map(p => (p && sideOf(p) === side ? p : 0)),
+        hands: view.hands.map((h, i) => (i === side ? h : h.map(() => 0))),
+        kings: view.kings.map((sq, i) => (i === side ? sq : -1)),
+        moves: mine ? game.candidates().map(moveInfo) : [],
+        fouled: mine ? game.tried.map(moveInfo) : [],   // この手番で反則になった手
+        lastMove: last && (last.seat === seat ? { ...last } : { ...veil(last.seat), captured: last.captured ? 1 : 0 }),
+        // 直前の相手の手で取られた自分の駒（升と種類）
+        lost: side !== null && last && last.seat !== seat && last.captured ? { sq: last.to, piece: last.captured } : null,
+        logs: game.logs.map((_, i) => logText(i)).slice(view.logCount - view.logs.length),
+        events: view.events.map(e => {
+            if (e.type !== 'move') return e;
+            const i = e.ply - 1;
+            if (e.seat === seat) return { ...e, text: game.ownLogs[i] };
+            return { type: 'move', seq: e.seq, ply: e.ply, ...veil(e.seat), captured: e.captured ? 1 : 0, check: e.check, text: logText(i) };
+        })
+    };
+}
+
 // 先手が席1の対局は、席の順で作ったビューを先手後手の順に直す（0と1を入れ替える）
 function inSideOrder(view) {
     const other = (seat) => (seat === 0 || seat === 1 ? 1 - seat : seat);
@@ -70,6 +117,7 @@ function inSideOrder(view) {
         current: other(view.current),
         winner: other(view.winner),
         lastMove: view.lastMove && { ...view.lastMove, seat: other(view.lastMove.seat) },
+        fouls: reverse(view.fouls),
         clock: view.clock && { ...view.clock, sides: reverse(view.clock.sides), running: other(view.clock.running) },
         events: view.events.map(e => ({
             ...e,
@@ -79,11 +127,18 @@ function inSideOrder(view) {
     };
 }
 
-export function createGameView(game, seat, { since = 0 } = {}) {
+// reveal：衝立将棋でも隠さない（終局のあとの見返しで、手順を作り直すとき）
+export function createGameView(game, seat, { since = 0, reveal = false } = {}) {
     const over = game.isOver();
     const myTurn = !over && seat !== null && seat !== undefined && game.current === seat;
-    const view = {
+    let view = {
         you: seat ?? null,
+        fog: game.fog,          // 衝立将棋
+        fouls: [...game.fouls], // 反則の回数（両方に知らせる）
+        fouled: [],
+        foulLimit: FOUL_LIMIT,
+        variant: game.variant,  // 'mini' は 3×4 の盤
+        goal: game.goal,        // 'check' は王手で勝ち
         handicap: game.handicap,
         upper: game.upper,     // 駒落ちの上手の席（平手は null）
         layoutSeed: game.layoutSeed,   // 初期配置がランダムのときの seed（通常は null）
@@ -107,5 +162,12 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         logCount: game.logs.length,
         events: game.events.map(e => structuredClone(e))
     };
+    if (game.fog) {
+        if (!over) {
+            if (!reveal) view = hideOpponent(game, seat, view);
+        }
+        // 終局のあとは全部見せる。画面が手順を作り直して見返せるように、記録も渡す
+        else view.record = { players: game.players.map(p => ({ name: p.name, isCPU: p.isCPU })), options: { ...game.options }, commands: game.commands.map(c => ({ ...c, command: { ...c.command } })) };
+    }
     return game.senteSeat ? inSideOrder(view) : view;
 }

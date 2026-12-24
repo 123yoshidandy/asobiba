@@ -66,6 +66,7 @@ const tt = {
     flag: new Int8Array(TT_SIZE)    // 1 ちょうど・2 下限・3 上限
 };
 const EXACT = 1, LOWER = 2, UPPER = 3;
+let ttCheckWins = false;   // 置換表を作ったときの遊び方
 
 class Abort extends Error {}
 
@@ -115,6 +116,7 @@ class Searcher {
         const key = pos.key;
         if (this.seen.has(key) || this.path.includes(key)) return 0;
         const inCheck = pos.inCheck();
+        if (pos.checkWins && inCheck) return -MATE + ply;   // 王手された側の負け
         if (depth <= 0) {
             if (!inCheck || ply >= MAX_PLY) return this.quiesce(alpha, beta, ply, 0);
             depth = 1;
@@ -184,6 +186,8 @@ class Searcher {
     quiesce(alpha, beta, ply, qd) {
         if (++this.nodes > this.limit || this.timeUp()) throw new Abort();
         const pos = this.pos;
+        // 王手で勝ち：読みの末端で王手をかけられるなら、勝ち
+        if (pos.checkWins && qd === 0 && pos.canCheck()) return MATE - ply - 1;
         const stand = evaluate(pos);
         if (stand >= beta) return stand;
         if (stand > alpha) alpha = stand;
@@ -197,7 +201,7 @@ class Searcher {
             }
             let score;
             try {
-                score = -this.quiesce(-beta, -alpha, ply + 1, qd + 1);
+                score = pos.checkWins && pos.inCheck() ? MATE - ply - 1 : -this.quiesce(-beta, -alpha, ply + 1, qd + 1);
             } finally {
                 pos.unmake(m);
             }
@@ -274,5 +278,10 @@ class Searcher {
 
 // pos を読んで、根の手ごとの点を返す（点の高い順）。pos は書き換えない
 export function analyze(pos, opt = {}) {
+    // 同じ局面でも遊び方で点が違うので、切り替わったら置換表を空にする
+    if (pos.checkWins !== ttCheckWins) {
+        ttCheckWins = pos.checkWins;
+        tt.key.fill(0);
+    }
     return new Searcher(pos.clone(), opt).run();
 }
