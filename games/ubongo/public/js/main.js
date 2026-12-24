@@ -372,7 +372,7 @@ function renderPlayers(view) {
             ? `合計 ${formatTime(view.soloTotal)}`
             : result?.solved ? `✓ ${formatTime(result.time)}`
                 : result ? '×'
-                    : view.phase === 'play' ? '…' : '';
+                    : view.phase === 'play' ? '解答中' : '';
         const best = view.mode !== 'race' ? ''
             : view.scoring === 'speed' ? `<span class="p-gems">${player.points}点</span>`
                 : `<span class="p-gems">${gemIcon(bestColor(player.gems))}${sortedCounts(player.gems)[0]}<small>/${player.gemTotal}</small></span>`;
