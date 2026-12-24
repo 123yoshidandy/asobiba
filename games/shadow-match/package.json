@@ -1,0 +1,39 @@
+{
+    "name": "shadow-match",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "test": "vitest run",
+        "test:watch": "vitest",
+        "cpu-match": "node scripts/cpu-match.mjs"
+    },
+    "portal": {
+        "original": "Shadow Matching",
+        "aliases": [
+            "かげはどれ",
+            "影あて",
+            "シルエットクイズ",
+            "かげえあわせ"
+        ],
+        "genres": [
+            "パズル",
+            "リアルタイム"
+        ],
+        "players": [
+            1
+        ],
+        "minutes": [
+            2,
+            4
+        ],
+        "weight": 1
+    },
+    "standards": {
+        "skip": {
+            "online": "影を見比べる早さを競う遊びで、CPU との勝負と自分の記録にする",
+            "game-definition": "オンライン対戦を持たない",
+            "undo": "答えを見たあとに戻すと勝負にならない",
+            "hint": "見比べること自体が遊びで、おすすめを出すと答えになる"
+        }
+    }
+}
