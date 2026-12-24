@@ -10,6 +10,8 @@
  */
 
 import { FPS, MODES, MODE_IDS, SPRINT_LINES, ULTRA_FRAMES, MAX_LEVEL, applyCommand, createGame, normalizeMode, step, summary, variantKey, variantLabel } from './game.js';
+import { applyCoop, coopSummary, createCoop, stepCoop } from './coop.js';
+import { COOP_GEO, drawCoop } from './coop-view.js';
 import { createRepeater } from './das.js';
 import { createSwipe } from './gesture.js';
 import { CELL, COLORS, geoOf, drawBoard, drawPlayfield, sceneOf, isStill } from './render.js';
@@ -33,6 +35,7 @@ export const normalizeSettings = (raw) => ({
     mode: normalizeMode(raw?.mode),
     touch: raw?.touch === 'swipe' ? 'swipe' : 'buttons',
     // 遊び方（選んだときだけ持つ）
+    ...(raw?.coop === 'two' || raw?.coop === 'cpu' ? { coop: raw.coop } : {}),
     ...(raw?.penta === true ? { penta: true } : {}),
     ...(raw?.invisible === true ? { invisible: true } : {})
 });
@@ -54,8 +57,9 @@ export default class UI {
         this.race = null;               // オンラインの進め方（solo-race-kit の SoloRaceSession。online.js が渡す）
         this.onlineLeave = null;        // オンラインの対戦中の「ホーム」（online.js が決める。確認してから部屋を出る）
         this.rep = createRepeater();
+        this.rep2 = createRepeater();   // 協力の2人目
         this.swipe = createSwipe({ cell: CELL });
-        this.padPointers = new Map();   // pointerId → 動作
+        this.padPointers = new Map();   // pointerId → { act, player }
         this.swipePointer = null;
         this.flash = [];               // [{ y, k }]
         this.shake = 0;
@@ -68,6 +72,12 @@ export default class UI {
         this.canvas = $('board');
         this.ctx = this.canvas.getContext('2d');
         this.view = { scale: 1, dpr: 1 };
+        // 2人で遊ぶときの、2人目のボタン（1人目のボタンの写し）
+        this.pad2 = $('pad').cloneNode(true);
+        this.pad2.id = 'pad2';
+        this.pad2.dataset.player = '1';
+        this.pad2.hidden = true;
+        $('pad').after(this.pad2);
         this.raf = 0;
         this.bind();
         this.applySettings();
@@ -76,15 +86,18 @@ export default class UI {
     // ---------- 設定（モード・スマホの操作） ----------
 
     applySettings() {
-        const { mode, touch } = this.settings;
+        const { mode, touch, coop } = this.settings;
         document.querySelectorAll('.mode-btn').forEach(b => b.setAttribute('aria-checked', String(b.dataset.mode === mode)));
         document.querySelectorAll('.touch-btn').forEach(b => b.setAttribute('aria-checked', String(b.dataset.touch === touch)));
         document.querySelectorAll('.variant-btn').forEach(b => b.setAttribute('aria-pressed', String(Boolean(this.settings[b.dataset.variant]))));
+        document.querySelectorAll('.coop-btn').forEach(b => b.setAttribute('aria-checked', String(b.dataset.coop === (coop ?? 'none'))));
+        document.querySelectorAll('.variant-btn').forEach(b => { b.disabled = Boolean(coop); });
         const notes = [MODES[mode].note];
-        if (this.settings.penta) notes.push('5マス：盤は12列');
-        if (this.settings.invisible) notes.push('固まると2秒で見えなくなる');
+        if (coop) notes.push(coop === 'cpu' ? 'CPU の相棒と広い盤' : '1台を2人で持って広い盤');
+        else if (this.settings.penta) notes.push('5マス：盤は12列');
+        if (!coop && this.settings.invisible) notes.push('固まると2秒で見えなくなる');
         $('mode-note').textContent = notes.join('。');
-        $('pad').dataset.touch = touch;
+        $('pad').dataset.touch = coop === 'two' ? 'buttons' : touch;
         this.renderRecord();
         if (this.game) this.resize();
     }
@@ -146,8 +159,8 @@ export default class UI {
     startGame() {
         const seed = createSeed();
         this.inRace = false;
-        const { mode, penta, invisible } = this.settings;
-        this.enter(createGame(seed, mode, { penta, invisible }));
+        const { mode, penta, invisible, coop } = this.settings;
+        this.enter(coop ? createCoop(seed, mode, { coop }) : createGame(seed, mode, { penta, invisible }));
         this.addLog(`${MODES[mode].label}${this.variantSuffix(this.settings)}を始めた`);
     }
 
@@ -193,6 +206,10 @@ export default class UI {
         this.lastCount = 0;
         this.releaseInputs();
         this.acc = 0;
+        const duo = game.coop === 'two';
+        $('screen-game').classList.toggle('duo', duo);
+        this.pad2.hidden = !duo;
+        $('pad').dataset.touch = duo ? 'buttons' : this.settings.touch;
         this.showScreen('game');
         $('pause').hidden = this.inRace;   // オンラインでは止められない（時間は、サーバーの時計で進む）
         $('open-help-game').hidden = this.inRace;   // 遊び方は盤を隠すので、対戦中は開けない
@@ -207,7 +224,7 @@ export default class UI {
     record() {
         if (this.outcome) return;
         const game = this.game;
-        const result = summary(game);
+        const result = game.coop ? coopSummary(game) : summary(game);
         const { best } = recordGame(this.stats, result);
         save('stats', this.stats);
         const outcome = result.mode === 'sprint' ? (result.cleared ? 'win' : 'loss') : null;
@@ -271,9 +288,12 @@ export default class UI {
         if (this.inRace && !this.race?.canPlay()) return;   // オンライン：始まる前と、確定したあとは進めない
         if (game.phase === 'play') {
             const dir = this.rep.step();
-            if (dir) applyCommand(game, { type: 'move', dir });
+            if (dir) this.send(0, { type: 'move', dir });
+            const dir2 = this.rep2.step();
+            if (dir2) this.send(1, { type: 'move', dir: dir2 });
         }
-        step(game);
+        if (game.coop) stepCoop(game);
+        else step(game);
         const count = Math.ceil(game.countdown / FPS);
         if (game.phase === 'countdown' && count !== this.lastCount) {
             this.lastCount = count;
@@ -330,7 +350,7 @@ export default class UI {
         const field = $('field');
         const rect = field.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
-        const geo = geoOf(this.game?.cols);
+        const geo = this.game?.coop ? COOP_GEO : geoOf(this.game?.cols);
         const scale = Math.min((rect.width - 4) / geo.W, (rect.height - 4) / geo.H);
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         this.view = { scale, dpr };
@@ -345,14 +365,19 @@ export default class UI {
     render() {
         const { ctx, game } = this;
         if (!ctx || !game) return;
-        const k = this.canvas.width / geoOf(game.cols).W;
+        const k = this.canvas.width / (game.coop ? COOP_GEO : geoOf(game.cols)).W;
         ctx.setTransform(k, 0, 0, k, 0, 0);
         if (this.shake > 0 && !this.reduceMotion.matches) {
             ctx.translate((Math.random() - 0.5) * this.shake * 0.5, (Math.random() - 0.5) * this.shake * 0.5);
         }
         const flash = this.reduceMotion.matches ? [] : this.flash;
+        const banner = this.resumeLeft > 0 ? String(Math.ceil(this.resumeLeft)) : null;
+        if (game.coop) {
+            drawCoop(ctx, game, { flash, banner });
+            return;
+        }
         const scene = sceneOf(game, { flash });
-        if (this.resumeLeft > 0) scene.banner = String(Math.ceil(this.resumeLeft));
+        if (banner) scene.banner = banner;
         drawBoard(ctx, scene);
     }
 
@@ -451,22 +476,28 @@ export default class UI {
 
     // ---------- 入力 ----------
 
-    command(command) {
+    // 盤に操作を入れる（協力は席ごと）
+    send(player, command) {
+        return this.game.coop ? applyCoop(this.game, player, command) : applyCommand(this.game, command);
+    }
+
+    command(command, player = 0) {
         const game = this.game;
         if (!game || this.paused || this.resumeLeft > 0 || game.phase !== 'play') return false;
         if (this.inRace && !this.race?.canPlay()) return false;
-        const ok = applyCommand(game, command);
+        const ok = this.send(player, command);
         if (!ok && command.type === 'hold') music.play('error', { volume: 0.7 });
         return ok;
     }
 
     releaseInputs() {
         this.rep.clear();
-        for (const role of this.padPointers.values()) if (role === 'soft') this.command({ type: 'soft', down: false });
+        this.rep2.clear();
+        for (const { act, player } of this.padPointers.values()) if (act === 'soft') this.command({ type: 'soft', down: false }, player);
         this.padPointers.clear();
         for (const command of this.swipe.cancel()) this.command(command);
         this.swipePointer = null;
-        if (this.game && this.game.phase === 'play') applyCommand(this.game, { type: 'soft', down: false });
+        if (this.game && this.game.phase === 'play') for (const player of this.game.coop ? [0, 1] : [0]) this.send(player, { type: 'soft', down: false });
         document.querySelectorAll('.pad-btn.down').forEach(b => b.classList.remove('down'));
     }
 
@@ -475,46 +506,49 @@ export default class UI {
     }
 
     // ボタンの動作（押した瞬間）
-    padDown(act) {
+    padDown(act, player) {
+        const rep = player ? this.rep2 : this.rep;
         switch (act) {
-            case 'left': this.rep.press(-1); break;
-            case 'right': this.rep.press(1); break;
-            case 'soft': this.command({ type: 'soft', down: true }); break;
-            case 'hard': this.command({ type: 'hard' }); break;
-            case 'cw': this.command({ type: 'rotate', dir: 1 }); break;
-            case 'ccw': this.command({ type: 'rotate', dir: -1 }); break;
-            case 'hold': this.command({ type: 'hold' }); break;
+            case 'left': rep.press(-1); break;
+            case 'right': rep.press(1); break;
+            case 'soft': this.command({ type: 'soft', down: true }, player); break;
+            case 'hard': this.command({ type: 'hard' }, player); break;
+            case 'cw': this.command({ type: 'rotate', dir: 1 }, player); break;
+            case 'ccw': this.command({ type: 'rotate', dir: -1 }, player); break;
+            case 'hold': this.command({ type: 'hold' }, player); break;
             default:
         }
     }
 
-    padUp(act) {
-        if (act === 'left') this.rep.release(-1);
-        else if (act === 'right') this.rep.release(1);
-        else if (act === 'soft') this.command({ type: 'soft', down: false });
+    padUp(act, player) {
+        const rep = player ? this.rep2 : this.rep;
+        if (act === 'left') rep.release(-1);
+        else if (act === 'right') rep.release(1);
+        else if (act === 'soft') this.command({ type: 'soft', down: false }, player);
     }
 
     onPadDown(event) {
         const button = event.target.closest('.pad-btn');
         if (!button || !this.gameActive() || event.button > 0) return;
         const act = button.dataset.act;
-        this.padPointers.set(event.pointerId, act);
+        const player = Number(button.parentElement.dataset.player ?? 0);
+        this.padPointers.set(event.pointerId, { act, player });
         button.classList.add('down');
         try { button.setPointerCapture(event.pointerId); } catch { /* 取れなくても遊べる */ }
-        this.padDown(act);
+        this.padDown(act, player);
         event.preventDefault();
     }
 
     onPadUp(event) {
-        const act = this.padPointers.get(event.pointerId);
-        if (!act) return;
+        const held = this.padPointers.get(event.pointerId);
+        if (!held) return;
         this.padPointers.delete(event.pointerId);
         event.target.closest?.('.pad-btn')?.classList.remove('down');
-        this.padUp(act);
+        this.padUp(held.act, held.player);
     }
 
     onFieldDown(event) {
-        if (this.settings.touch !== 'swipe' || !this.gameActive() || event.button > 0 || this.swipePointer !== null) return;
+        if (this.settings.touch !== 'swipe' || this.game?.coop === 'two' || !this.gameActive() || event.button > 0 || this.swipePointer !== null) return;
         this.swipePointer = event.pointerId;
         try { $('field').setPointerCapture(event.pointerId); } catch { /* 取れなくても遊べる */ }
         this.swipe.down(event.clientX, event.clientY, event.timeStamp);
@@ -587,12 +621,13 @@ export default class UI {
         field.addEventListener('pointerup', (e) => this.onFieldUp(e));
         field.addEventListener('pointercancel', (e) => this.onFieldUp(e));
         field.addEventListener('contextmenu', (e) => e.preventDefault());
-        const pad = $('pad');
-        pad.addEventListener('pointerdown', (e) => this.onPadDown(e));
-        pad.addEventListener('pointerup', (e) => this.onPadUp(e));
-        pad.addEventListener('pointercancel', (e) => this.onPadUp(e));
-        pad.addEventListener('lostpointercapture', (e) => this.onPadUp(e));
-        pad.addEventListener('contextmenu', (e) => e.preventDefault());
+        for (const pad of [$('pad'), this.pad2]) {
+            pad.addEventListener('pointerdown', (e) => this.onPadDown(e));
+            pad.addEventListener('pointerup', (e) => this.onPadUp(e));
+            pad.addEventListener('pointercancel', (e) => this.onPadUp(e));
+            pad.addEventListener('lostpointercapture', (e) => this.onPadUp(e));
+            pad.addEventListener('contextmenu', (e) => e.preventDefault());
+        }
         window.addEventListener('resize', () => this.resize());
         window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 200));
 
@@ -604,6 +639,7 @@ export default class UI {
         document.querySelectorAll('.mode-btn').forEach(b => b.addEventListener('click', () => this.setSetting('mode', b.dataset.mode)));
         document.querySelectorAll('.touch-btn').forEach(b => b.addEventListener('click', () => this.setSetting('touch', b.dataset.touch)));
         document.querySelectorAll('.variant-btn').forEach(b => b.addEventListener('click', () => this.setSetting(b.dataset.variant, !this.settings[b.dataset.variant])));
+        document.querySelectorAll('.coop-btn').forEach(b => b.addEventListener('click', () => this.setSetting('coop', b.dataset.coop)));
         $('start').addEventListener('click', () => this.startGame());
         $('again').addEventListener('click', () => { $('result').close(); this.startGame(); });
         $('result-home').addEventListener('click', () => { $('result').close(); this.showTitle(); });
