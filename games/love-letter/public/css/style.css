@@ -151,6 +151,11 @@ button.link { border: none; background: none; color: var(--muted); text-decorati
 }
 .round-info { flex: 1; min-width: 0; font-weight: 800; font-size: 16px; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; overflow: hidden; }
 .round-info small { font-size: 12px; color: var(--muted); font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 狭い画面では、ラウンドと勝ちの条件が横に入らないので、2段に積む（帯の高さは変わらない） */
+@media (max-width: 440px) {
+    .round-info { flex-direction: column; align-items: flex-start; gap: 0; font-size: 15px; line-height: 1.2; }
+    .round-info small { max-width: 100%; }
+}
 
 .hearts { display: inline-flex; gap: 2px; flex-wrap: wrap; }
 .hearts i { width: 9px; height: 9px; background: rgba(255, 255, 255, .2); clip-path: path('M4.5 8.5C2 6.7 0 5 0 3A2.3 2.3 0 0 1 4.5 2 2.3 2.3 0 0 1 9 3c0 2-2 3.7-4.5 5.5z'); }
