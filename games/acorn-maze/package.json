@@ -1,0 +1,39 @@
+{
+  "name": "acorn-maze",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "portal": {
+    "original": "Acorn Maze",
+    "aliases": [
+      "どんぐり",
+      "迷路",
+      "めいろ",
+      "追いかけっこ",
+      "りす"
+    ],
+    "genres": [
+      "リアルタイム"
+    ],
+    "players": [
+      1
+    ],
+    "minutes": [
+      3,
+      5
+    ],
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "cpu": "1人で遊ぶゲームで、対戦相手の CPU はいない（相手の動きはルールの一部）",
+      "online": "1人で遊ぶゲームで、オンライン対戦は作らない",
+      "game-definition": "オンライン対戦を持たない",
+      "undo": "リアルタイムで進むので、手を戻すことがない",
+      "hint": "手番がなく、道を選んで逃げるのが遊びの中身"
+    }
+  }
+}
