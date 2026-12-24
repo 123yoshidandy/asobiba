@@ -346,7 +346,22 @@ export default class UI {
         const fresh = this.view.events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = this.view.events.at(-1)?.seq ?? this.lastSeq;
         this.queue.push(...fresh);
+        // 観戦者は「次へ」を押さないことがあるので、対局が終わったら、回の結果や残りの再生で止まらず結果まで進める
+        if (this.view.you === null && this.view.phase === 'end') return this.skipToEnd();
         if (this.timer === null && !this.paused) this.pump();
+    }
+
+    // 再生の残りを飛ばして、終局の盤と結果を出す
+    skipToEnd() {
+        clearTimeout(this.timer);
+        this.timer = null;
+        this.queue = [];
+        this.paused = false;
+        this.lastRound = null; // 最後の回の点は、ビューの履歴から出す
+        if ($('#round-result').open) $('#round-result').close();
+        this.display = this.fromView(this.view);
+        this.render();
+        this.afterIdle();
     }
 
     // 結果の窓が閉じたら、止めていた再生を続ける。2回呼ばれても1回だけ進み、
