@@ -37,6 +37,10 @@ const MAX_NAME_LENGTH = 12;
 // 切断した席の通知で［待つ］を押してから、出し直すまで
 const TAKEOVER_SNOOZE_MS = 60 * 1000;
 const RAISE_INTERVAL_MS = 500; // 出ている知らせが、ゲームの窓の後ろに隠れていないかを見直す間隔
+const SLOW_SEND_MS = 1200;        // 対戦中の操作の返事がこれだけ来なければ「送信中…」を出す
+const SLOW_BUTTON_MS = 500;       // ロビーのボタンの返事を待つ「送信中…」を出すまで
+const PEER_AWAY_DELAY_MS = 3000;  // 相手の切断がこれだけ続いたら知らせる（一瞬の切り替わりでは出さない）
+const OFFLINE_SEND_TEXT = 'サーバーとの接続が切れています。つなぎ直しています…';
 
 // 対戦中に抜けた席の扱い（lobby.leaveEffect）ごとの、退出の確認の文と、切断した席を外すボタンの文字。前の版のサーバー（項目がない）は CPU の引き継ぎ
 const LEAVE_TEXTS = {
@@ -223,8 +227,10 @@ export class OnlineGameController {
     }
 
     settle() {
+        const waited = this.awaitingResponse;
         this.awaitingResponse = false;
         clearTimeout(this.replyTimer);
+        if (waited) this.emit('settled');
     }
 
     get seat() { return this.net.seat; }
@@ -238,15 +244,16 @@ export class OnlineGameController {
     // 送れたら true（返事を待つ間と、つながっていないときは false）
     send(command) {
         if (this.awaitingResponse) return false;
-        if (!this.net.send('command', { command })) {
-            this.emit('error', { message: 'サーバーとの接続が切れています。つなぎ直しています…', code: 'not_connected' });
+        // つなぎ直して部屋に戻る前に送ると断られるので、切れているときと同じ扱いにする
+        if (this.net.awaitingRejoin || !this.net.send('command', { command })) {
+            this.emit('error', { message: OFFLINE_SEND_TEXT, code: 'not_connected' });
             return false;
         }
         this.awaitingResponse = true;
         this.emit('pending');
         clearTimeout(this.replyTimer);
         this.replyTimer = setTimeout(() => {
-            this.awaitingResponse = false;
+            this.settle();
             this.net.ping(); // 通信だけが死んでいれば、返事がないことで分かる
             this.net.resume().catch(() => {});
         }, REPLY_TIMEOUT_MS);
@@ -516,11 +523,14 @@ const STYLE = `
 .netplay-offline{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);z-index:2147483001;padding:6px 14px;border-radius:999px;
   font-size:13px;color:#fff;background:rgba(180,40,40,.92);pointer-events:none}
 .netplay-offline[hidden]{display:none}
+.netplay-status{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);z-index:2147483001;box-sizing:border-box;width:max-content;
+  max-width:calc(100% - 24px);padding:6px 14px;border-radius:999px;font-size:13px;line-height:1.5;text-align:center;color:#fff;background:rgba(40,48,60,.92);pointer-events:none}
+.netplay-status[hidden]{display:none}
 .netplay-takeover{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);z-index:2147483002;box-sizing:border-box;width:min(420px,calc(100% - 24px));
   padding:10px 12px;border-radius:12px;font-family:inherit;font-size:14px;line-height:1.5;color:var(--np-fg,#1f2328);background:var(--np-bg,#fffdf8);box-shadow:0 8px 28px rgba(0,0,0,.35)}
 .netplay-takeover[hidden]{display:none}
 .netplay-takeover.netplay-ended{top:auto;bottom:max(8px,env(safe-area-inset-bottom))}
-.netplay-offline[popover],.netplay-takeover[popover]{right:auto;bottom:auto;height:auto;margin:0;border:0;overflow:visible}
+.netplay-offline[popover],.netplay-status[popover],.netplay-takeover[popover]{right:auto;bottom:auto;height:auto;margin:0;border:0;overflow:visible}
 .netplay-takeover.netplay-update{z-index:2147483003}
 .np-qr{position:absolute;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;padding:inherit;background:rgba(10,14,20,.6)}
 .np-qr[hidden]{display:none}
@@ -550,6 +560,10 @@ const HTML = `
     <div data-ref="find-row">
       <p class="np-subtitle">参加できる部屋</p>
       <ul class="np-rooms" data-ref="rooms"></ul>
+      <div data-ref="watch-row" hidden>
+        <p class="np-subtitle">対戦中の部屋を観戦する</p>
+        <ul class="np-rooms" data-ref="watch-rooms"></ul>
+      </div>
       <div class="np-row"><button type="button" data-act="find">一覧を更新</button></div>
     </div>
     <div class="np-row"><button type="button" data-act="close">戻る</button></div>
@@ -560,6 +574,7 @@ const HTML = `
     <ul class="np-players" data-ref="players"></ul>
     <div class="np-row" data-ref="cpu-row"><button type="button" data-act="add-cpu">CPUを追加</button></div>
     <div data-ref="settings"></div>
+    <p class="np-note" data-ref="sending" role="status" hidden>送信中…</p>
     <div class="np-row" data-ref="host-row"><button type="button" class="np-primary" data-act="start">ゲーム開始</button></div>
     <p class="np-note" data-ref="need-humans" hidden>ほかの人が入るまで始められません（CPU は数合わせです）</p>
     <p class="np-note" data-ref="guest-note">部屋を作った人がゲームを始めるまでお待ちください</p>
@@ -647,6 +662,11 @@ export class NetplayLobby {
         this.takeoverTimer = null;
         this.forfeitShown = null;  // 退出で決着した窓を出した対戦（matchId。閉じたあとに出し直さない）
         this.openedSettings = new Set();  // 開いている「複数を選ぶ」設定（ロビーが描き直されても開いたままにする）
+        this.sending = new Set();    // 返事を待っているロビーの操作（同じ操作を重ねて送らない）
+        this.sendingTimers = [];
+        this.slowSend = false;       // 対戦中の操作の返事が遅い
+        this.slowTimer = null;
+        this.statusTimer = null;
     }
 
     // オンライン対戦ができるか（接続先がなければ、ゲームの側でボタンを隠す）
@@ -727,6 +747,7 @@ export class NetplayLobby {
         this.ref('name').value = this.savedName();
         this.updateNameNote();
         this.ref('rooms').replaceChildren();
+        this.showWatchRooms([]);
         this.root.querySelector('#np-title').textContent = invited ? `${this.title}：招待された部屋に参加` : `${this.title}：オンライン対戦`;
         ['create-row', 'find-row'].forEach(name => { this.ref(name).hidden = invited; });
         this.ref('join-row').hidden = !invited;
@@ -746,7 +767,7 @@ export class NetplayLobby {
     confirmLeave() {
         if (!this.controller) return this.callbacks.onExit();
         this.mount();
-        this.ref('leave-note').textContent = leaveTexts(this.controller.lobby).note;
+        this.ref('leave-note').textContent = this.controller.lobby?.spectator ? '観戦をやめて、部屋を出ます。' : leaveTexts(this.controller.lobby).note;
         this.show('leave');
     }
 
@@ -813,16 +834,37 @@ export class NetplayLobby {
         });
         controller.net.on('connection', (connected) => {
             if (!current()) return;
-            this.showOffline(!connected && this.active);
+            if (!connected) this.settleLobby();
+            // つながっても、部屋に戻る（joined）までは出したままにする
+            this.showOffline((!connected || controller.net.awaitingRejoin) && this.active);
+            this.updateTakeover();
+        });
+        controller.net.on('joined', () => {
+            if (!current()) return;
+            this.showOffline(false);
             this.updateTakeover();
         });
         controller.on('update', () => { if (current()) this.onState(); });
-        controller.on('pending', () => { if (current() && this.mode === 'playing') this.callbacks.onPending(controller); });
+        controller.on('pending', () => {
+            if (!current()) return;
+            clearTimeout(this.slowTimer);
+            this.slowTimer = setTimeout(() => {
+                this.slowSend = true;
+                this.updateStatus();
+            }, SLOW_SEND_MS);
+            if (this.mode === 'playing') this.callbacks.onPending(controller);
+        });
+        controller.on('settled', () => {
+            if (!current()) return;
+            this.clearSlowSend();
+            this.updateStatus();
+        });
         // サーバーの error（enterRoom の失敗は reject でも届くので、そちらで知らせる）
         controller.on('error', (error) => {
             if (!current()) return;
             const message = error?.message ?? 'うまくいきませんでした';
             this.takeoverBusy = null;  // CPU に替える操作が断られたら、まだ替えられるなら通知を出し直す
+            this.settleLobby();
             this.updateTakeover();
             if (this.pending === 'resume') return; // 前の部屋に戻れなかった知らせは、resumeSaved で扱う
             const pending = this.pending;
@@ -845,6 +887,8 @@ export class NetplayLobby {
         clearTimeout(this.removableTimer);
         const controller = this.controller;
         this.controller = null;
+        this.settleLobby();
+        this.clearSlowSend();
         controller?.settle();
         controller?.net?.dispose?.(); // 捨てる接続が、裏でつなぎ直し続けないように（部屋を出る手続きの最中なら、その終わりまで閉じない）
         this.matchId = null;
@@ -865,6 +909,7 @@ export class NetplayLobby {
 
     onLobby(lobby) {
         this.pending = null;
+        this.settleLobby();
         this.callbacks.onLobby(lobby);
         if (this.mode === 'closed') return;
         if (lobby.status !== 'playing') this.hideBack();
@@ -895,12 +940,14 @@ export class NetplayLobby {
             this.root.hidden = true;
             this.ref('qr').hidden = true;
             this.callbacks.onStart(controller);
+            this.updateStatus();
             this.updateForfeit(); // 戻ってきたら、もう退出で決着していた（lobby が先に届く）
             return;
         }
         if (this.mode === 'wait') {
             this.mode = 'playing';
             this.root.hidden = true;
+            this.updateStatus();
         }
         this.callbacks.onUpdate(controller);
     }
@@ -996,8 +1043,8 @@ export class NetplayLobby {
         }
     }
 
-    // 一覧の部屋か、招待URLの部屋に入る
-    async join(roomCode = this.invitedCode) {
+    // 一覧の部屋か、招待URLの部屋に入る。spectate: true なら観戦で入る
+    async join(roomCode = this.invitedCode, { spectate = false } = {}) {
         const name = this.readName();
         if (!name) return;
         if (!NetplayClient.isRoomCode(roomCode)) {
@@ -1005,11 +1052,11 @@ export class NetplayLobby {
             return;
         }
         const invited = roomCode === this.invitedCode;
-        this.showLobbyPending('部屋に入っています…', name);
+        this.showLobbyPending('部屋に入っています…', name, spectate ? '観戦' : 'あなた');
         this.pending = 'join';
         const controller = this.connect();
         try {
-            await controller.net.enterRoom(roomCode, name);
+            await controller.net.enterRoom(roomCode, name, { spectate });
         } catch (error) {
             if (this.controller !== controller) return; // やめた（閉じた）あとに届いた失敗・時間切れ
             this.pending = null;
@@ -1019,7 +1066,7 @@ export class NetplayLobby {
                 return;
             }
             controller.net.setRoomUrl(null);
-            this.open({ resume: false });
+            this.open({ resume: false, autoCreate: !spectate });
             this.showMessage(errorText(error));
         }
     }
@@ -1034,28 +1081,42 @@ export class NetplayLobby {
         try {
             const rooms = await controller.net.listRooms();
             if (stale()) return;
+            // 観戦できるゲームだけ、対戦中の部屋も取る（取れなくても、入口は使える）
+            const watchable = rooms.spectatable ? await controller.net.listRooms({ spectate: true }).catch(() => []) : [];
+            if (stale()) return;
+            this.showWatchRooms(watchable);
             if (!rooms.length) {
                 list.replaceChildren(this.item('待っている部屋はありません'));
-                if (autoCreate && this.savedName() && this.ref('name').value.trim()) this.create();
+                // 観戦できる部屋があるときは、選べるように入口のままにする
+                if (autoCreate && !watchable.length && this.savedName() && this.ref('name').value.trim()) this.create();
                 return;
             }
-            list.replaceChildren(...rooms.map(room => {
-                const li = document.createElement('li');
-                const button = document.createElement('button');
-                button.type = 'button';
-                const host = document.createElement('span');
-                host.textContent = `${room.hostName} の部屋`;
-                const meta = document.createElement('span');
-                meta.className = 'np-room-meta';
-                meta.textContent = this.roomDetails(room);
-                button.append(host, meta);
-                button.addEventListener('click', () => this.join(room.roomCode));
-                li.append(button);
-                return li;
-            }));
+            list.replaceChildren(...rooms.map(room => this.roomItem(`${room.hostName} の部屋`, this.roomDetails(room), () => this.join(room.roomCode))));
         } catch (error) {
             if (!stale()) list.replaceChildren(this.item(errorText(error)));
         }
+    }
+
+    roomItem(title, details, onClick) {
+        const li = document.createElement('li');
+        const button = document.createElement('button');
+        button.type = 'button';
+        const host = document.createElement('span');
+        host.textContent = title;
+        const meta = document.createElement('span');
+        meta.className = 'np-room-meta';
+        meta.textContent = details;
+        button.append(host, meta);
+        button.addEventListener('click', onClick);
+        li.append(button);
+        return li;
+    }
+
+    showWatchRooms(rooms) {
+        this.ref('watch-row').hidden = rooms.length === 0;
+        this.ref('watch-rooms').replaceChildren(...rooms.map(room => this.roomItem(`${room.hostName} の部屋を観戦する`,
+            `${this.roomDetails(room)}・観戦${room.spectators ?? 0}/${room.maxSpectators}人`,
+            () => this.join(room.roomCode, { spectate: true }))));
     }
 
     // 一覧の部屋の説明（人数と、ロビーの設定の今の値。部屋番号は出さない）
@@ -1176,6 +1237,11 @@ export class NetplayLobby {
         this.offline.className = 'netplay-offline';
         this.offline.hidden = true;
         this.offline.textContent = '接続が切れました。つなぎ直しています…';
+        this.offline.setAttribute('role', 'status');
+        this.status = document.createElement('div'); // 対戦中の「送信中…」「〇〇さんの接続が切れています」
+        this.status.className = 'netplay-status';
+        this.status.setAttribute('role', 'status');
+        this.status.hidden = true;
         this.takeover = document.createElement('div');
         this.takeover.className = 'netplay-takeover';
         this.takeover.setAttribute('role', 'alert');
@@ -1196,7 +1262,7 @@ export class NetplayLobby {
         this.back.hidden = true;
         this.back.innerHTML = '<p>離れている間に、対戦が進みました</p><div class="np-row"><button type="button" class="np-primary" data-act="history" data-ref="history">記録を見る</button><button type="button" data-act="dismiss">閉じる</button></div>';
         this.back.querySelector('[data-ref="history"]').hidden = !this.onShowHistory;
-        document.body.append(this.root, this.offline, this.takeover, this.ended, this.updateNotice, this.back);
+        document.body.append(this.root, this.offline, this.status, this.takeover, this.ended, this.updateNotice, this.back);
         this.updateNotice.addEventListener('click', (event) => {
             event.stopPropagation?.();
             const action = event.target.closest('[data-act]')?.dataset.act;
@@ -1244,9 +1310,9 @@ export class NetplayLobby {
             if (action === 'invite') this.invite();
             if (action === 'qr') this.showQr();
             if (action === 'qr-close') this.ref('qr').hidden = true;
-            if (action === 'add-cpu') net?.addCpu();
+            if (action === 'add-cpu') this.sendLobby('add-cpu', target => target.addCpu());
             if (action === 'change-game') this.changeGame();
-            if (action === 'start') net?.start();
+            if (action === 'start') this.sendLobby('start', target => target.start());
             if (action === 'rematch') this.rematch();
             if (action === 'leave') this.leave();
             if (action === 'back-to-game') this.backToGame();
@@ -1286,6 +1352,7 @@ export class NetplayLobby {
         this.root.querySelectorAll('[data-panel]').forEach(section => { section.hidden = section.dataset.panel !== panel; });
         if (panel !== 'menu') this.root.querySelector('#np-title').textContent = this.title;
         this.updateEnded();
+        this.updateStatus();
     }
 
     showWait(text) {
@@ -1295,7 +1362,7 @@ export class NetplayLobby {
 
     // 部屋を作る・部屋に入る操作の返事を待つ間も、最初から部屋の画面（lobby）を出す（画面を切り替えない）
     // 返事が届くと renderLobby が同じ画面の中身を入れ替える。参加者は自分の名前だけを出し、操作は「やめる」だけ
-    showLobbyPending(text, name = '') {
+    showLobbyPending(text, name = '', role = 'あなた') {
         this.show('lobby');
         this.ref('count').textContent = text;
         const li = document.createElement('li');
@@ -1304,7 +1371,7 @@ export class NetplayLobby {
         label.textContent = name;
         const tag = document.createElement('span');
         tag.className = 'np-tag';
-        tag.textContent = 'あなた';
+        tag.textContent = role;
         li.append(label, tag);
         this.ref('players').replaceChildren(li);
         this.ref('settings').replaceChildren();
@@ -1323,7 +1390,66 @@ export class NetplayLobby {
 
     showOffline(visible) {
         if (this.offline) this.offline.hidden = !visible;
+        this.updateStatus();
         this.raiseNotices();
+    }
+
+    // ロビーのボタンの操作を送る。返事（lobby か error）が届くまで、同じ操作は送らない
+    sendLobby(key, send) {
+        const net = this.controller?.net;
+        if (!net || this.sending.has(key)) return;
+        if (net.awaitingRejoin || send(net) === false) {
+            this.showMessage(OFFLINE_SEND_TEXT);
+            return;
+        }
+        this.sending.add(key);
+        if (this.sendingTimers.length > 0) return;
+        this.sendingTimers = [
+            setTimeout(() => { this.ref('sending').hidden = false; }, SLOW_BUTTON_MS),
+            setTimeout(() => {
+                this.settleLobby();
+                this.showMessage('返事がありません。もう一度押してください');
+                net.ping(); // 通信だけが死んでいれば、返事がないことで分かる
+            }, REPLY_TIMEOUT_MS)
+        ];
+    }
+
+    settleLobby() {
+        this.sendingTimers.forEach(clearTimeout);
+        this.sendingTimers = [];
+        this.sending.clear();
+        if (this.root) this.ref('sending').hidden = true;
+    }
+
+    clearSlowSend() {
+        clearTimeout(this.slowTimer);
+        this.slowSend = false;
+    }
+
+    // 盤面を見ている間の知らせ：自分の操作の返事が遅い・相手の接続が切れている
+    // （自分が切れているときと、「CPUに替える」の通知を出しているときは、そちらに任せる）
+    updateStatus() {
+        clearTimeout(this.statusTimer);
+        if (!this.status) return;
+        const controller = this.controller;
+        const lobby = controller?.lobby;
+        let text = '';
+        if (controller && this.mode === 'playing' && this.offline.hidden) {
+            if (this.slowSend && controller.awaitingResponse) text = '送信中…';
+            else if (lobby?.status === 'playing' && this.takeover.hidden) {
+                const now = controller.net.serverNow();
+                const away = (lobby.players ?? []).filter(player => !player.isCPU && !player.left && !player.connected
+                    && player.seat !== lobby.seat && Number.isFinite(player.disconnectedAt));
+                const due = away.filter(player => player.disconnectedAt + PEER_AWAY_DELAY_MS <= now);
+                if (due.length > 0) text = `${due[0].name}さん${due.length > 1 ? `ほか${due.length - 1}人` : ''}の接続が切れています`;
+                const next = Math.min(...away.map(player => player.disconnectedAt + PEER_AWAY_DELAY_MS).filter(at => at > now));
+                if (Number.isFinite(next)) this.statusTimer = setTimeout(() => this.updateStatus(), next - now + 50);
+            }
+        }
+        const changed = this.status.hidden !== !text;
+        this.status.hidden = !text;
+        if (this.status.textContent !== text) this.status.textContent = text;
+        if (changed) this.raiseNotices();
     }
 
     // 出ている知らせ（つなぎ直し・CPU に替える）を、ゲームが開いている窓（showModal）の手前に出す
@@ -1331,7 +1457,7 @@ export class NetplayLobby {
     raiseNotices() {
         clearTimeout(this.raiseTimer);
         if (typeof document === 'undefined') return;
-        const notices = [this.offline, this.takeover, this.updateNotice].filter(Boolean);
+        const notices = [this.offline, this.status, this.takeover, this.updateNotice].filter(Boolean);
         const shown = notices.filter(notice => !notice.hidden);
         const dialog = shown.length > 0 ? [...document.body.querySelectorAll('dialog[open]')].pop() : null;
         notices.forEach(notice => {
@@ -1377,6 +1503,7 @@ export class NetplayLobby {
         this.takeoverTarget = due;
         if (!due) {
             if (this.takeover) this.takeover.hidden = true;
+            this.updateStatus();
             this.raiseNotices();
             if (Number.isFinite(wait)) this.takeoverTimer = setTimeout(() => this.updateTakeover(), wait + 50);
             return;
@@ -1385,6 +1512,7 @@ export class NetplayLobby {
         this.takeover.querySelector('[data-ref="takeover-text"]').textContent = `${due.name}さんの接続が切れています`;
         this.takeover.querySelector('[data-ref="takeover-button"]').textContent = leaveTexts(lobby).takeover;
         this.takeover.hidden = false;
+        this.updateStatus();
         this.raiseNotices();
     }
 
@@ -1395,6 +1523,7 @@ export class NetplayLobby {
             this.mode = 'playing';
             this.root.hidden = true;
             this.updateEnded();
+            this.updateStatus();
         } else {
             this.show('lobby');
         }
@@ -1410,7 +1539,8 @@ export class NetplayLobby {
         this.root.querySelector('[data-panel="lobby"] [data-act="leave"]').textContent = '部屋を出る';
         // 対戦が終わったあとの待合室では、ホストは設定と CPU を変えられる（次の対戦から使う）。対戦中だけは変えられない
         const playing = lobby.status === 'playing';
-        this.ref('count').textContent = `${players.length}/${this.maxPlayers}人（${this.minPlayers === this.maxPlayers ? this.minPlayers : `${this.minPlayers}〜${this.maxPlayers}`}人で遊べます）`;
+        const watching = (lobby.spectators ?? []).filter(spectator => spectator.connected).length;
+        this.ref('count').textContent = `${players.length}/${this.maxPlayers}人（${this.minPlayers === this.maxPlayers ? this.minPlayers : `${this.minPlayers}〜${this.maxPlayers}`}人で遊べます）${watching ? `・観戦${watching}人` : ''}`;
         // 切断して猶予（disconnectGraceMs）がたった人は、ホストが外せる。猶予の終わりには何も届かないので、時刻が来たら描き直す
         clearTimeout(this.removableTimer);
         const now = this.controller?.net.serverNow() ?? Date.now();
@@ -1443,7 +1573,7 @@ export class NetplayLobby {
                 const remove = document.createElement('button');
                 remove.type = 'button';
                 remove.textContent = '外す';
-                remove.addEventListener('click', () => this.controller?.net.removeCpu(player.seat));
+                remove.addEventListener('click', () => this.sendLobby(`remove:${player.seat}`, net => net.removeCpu(player.seat)));
                 li.append(remove);
             }
             return li;
@@ -1465,7 +1595,8 @@ export class NetplayLobby {
         this.root.querySelector('[data-act="start"]').disabled = lobby.status === 'playing' || needHumans;
         this.ref('need-humans').hidden = !isHost || !needHumans;
         this.ref('guest-note').hidden = isHost;
-        this.ref('guest-note').textContent = inGame ? '部屋を作った人が次の対戦を始めるまでお待ちください' : '部屋を作った人がゲームを始めるまでお待ちください';
+        const waiting = inGame ? '部屋を作った人が次の対戦を始めるまでお待ちください' : '部屋を作った人がゲームを始めるまでお待ちください';
+        this.ref('guest-note').textContent = lobby.spectator ? `観戦しています。${playing ? '' : waiting}` : waiting;
         this.root.querySelectorAll('[data-panel="lobby"] [data-act="back-to-game"]').forEach(button => { button.hidden = !inGame; });
     }
 
@@ -1545,7 +1676,7 @@ export class NetplayLobby {
             this.showMessage('今のゲームです');
             return;
         }
-        net.setGame(next);
+        this.sendLobby(`game:${next}`, target => target.setGame(next));
     }
 
     // 設定の欄を作る。type を省くと、1つを選ぶボタン列（値は option.value）
@@ -1571,7 +1702,11 @@ export class NetplayLobby {
             button.textContent = option.label;
             button.setAttribute('aria-pressed', String(lobby.settings?.[key] === option.value));
             button.disabled = !editable;
-            button.addEventListener('click', () => this.controller?.net.setSettings({ [key]: option.value }));
+            button.addEventListener('click', () => {
+                // 今の値を押しても lobby は届かないので、返事を待たない
+                if (lobby.settings?.[key] === option.value) this.controller?.net.setSettings({ [key]: option.value });
+                else this.sendLobby(`set:${key}:${option.value}`, net => net.setSettings({ [key]: option.value }));
+            });
             segment.append(button);
         });
         wrap.append(caption, segment);
@@ -1583,7 +1718,9 @@ export class NetplayLobby {
         const values = Array.isArray(lobby.settings?.[key]) ? lobby.settings[key] : [];
         const send = (next) => {
             if (next.length < min) return;
-            this.controller?.net.setSettings({ [key]: options.filter(option => next.includes(option.value)).map(option => option.value) });
+            const picked = options.filter(option => next.includes(option.value)).map(option => option.value);
+            if (JSON.stringify(picked) === JSON.stringify(values)) this.controller?.net.setSettings({ [key]: picked });
+            else this.sendLobby(`set:${key}:${picked.join(',')}`, net => net.setSettings({ [key]: picked }));
         };
         const wrap = document.createElement('div');
         wrap.className = 'np-setting';

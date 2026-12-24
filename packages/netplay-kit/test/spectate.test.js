@@ -234,3 +234,26 @@ describe('観戦', () => {
         expect(watcher.last('joined').spectator).toBe(true);
     });
 });
+
+describe('観戦の入口の印と、観戦できない部屋', () => {
+    const list = async (server, extra = {}) => {
+        const viewer = server.connect();
+        await viewer.send('listRooms', extra);
+        return viewer.last('rooms');
+    };
+
+    it('観戦できるゲームだけ、ふだんの一覧に spectatable が付く（観戦の一覧と、観戦できないゲームには付けない）', async () => {
+        expect((await list(createTestServer(turnGame))).spectatable).toBe(true);
+        expect((await list(createTestServer(turnGame), { spectate: true })).spectatable).toBeUndefined();
+        expect((await list(createTestServer(raceGame))).spectatable).toBeUndefined();
+    });
+
+    it('定義の canSpectate が false の部屋は、観戦の一覧に出さず、観戦も断る', async () => {
+        const server = createTestServer({ ...turnGame, canSpectate: () => false });
+        const [a] = await server.createRoom(['A', 'B']);
+        await a.send('start');
+        expect((await list(server, { spectate: true })).rooms).toEqual([]);
+        const watcher = await spectate(server, a.last('joined').roomCode);
+        expect(watcher.last('error').code).toBe('spectate_unavailable');
+    });
+});
