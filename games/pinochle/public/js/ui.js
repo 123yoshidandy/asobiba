@@ -17,10 +17,11 @@ import { renderHelpPictures as renderScenes } from './help-pictures.js';
 import { symbolsSvg, suitIcon, cardHtml, backHtml, cardName } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 
 const GAME = 'pinochle';
 const SETTINGS_KEY = 'pinochle.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1'];
 const TRICKS = HAND_SIZE * 2;
 // 再生の間（ミリ秒）
@@ -30,9 +31,9 @@ const MELD_GUARD_MS = 450; // 役の窓が開いた直後は、手札を押す�
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     try {
-        const saved = loadJson(SETTINGS_KEY, {});
+        const saved = loadJson(key, {});
         return { level: normalizeLevel(saved.level), goal: normalizeGoal(saved.goal) };
     } catch {
         return { level: 'normal', goal: normalizeGoal() };
@@ -151,8 +152,21 @@ export default class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, this.settings);
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.map(name => ({ name, isCPU: true }))];
         this.startGame({ players, options: { goal: this.settings.goal }, level: this.settings.level });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.newGame();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.newGame();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     stopGame() {
@@ -200,7 +214,7 @@ export default class UI {
             else if (act === 'again') $('#again').click();
         });
         $('#again').addEventListener('click', () => {
-            if (!this.controller?.isOnline) return this.newGame();
+            if (!this.controller?.isOnline) return this.playAgain();
             $('#result').close();
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });

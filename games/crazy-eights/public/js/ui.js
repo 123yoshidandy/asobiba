@@ -18,10 +18,11 @@ import { playableHint, drawnPasses } from './game-view.js';
 import { symbolsSvg, cardHtml, backHtml, suitIcon } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
-import { notifyBrokenSave, guardStart } from './safe-storage.js';
+import { notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 
 const GAME = 'crazy-eights';
 const SETTINGS_KEY = 'crazy-eights.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 900, play: 560, draw: 560, pass: 420, skip: 700, reshuffle: 800, roundEnd: 4200, end: 300 };
@@ -32,9 +33,9 @@ const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const clampCount = (value) => Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, Math.round(Number(value)) || 4));
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
         return { level: normalizeLevel(saved.level), count: clampCount(saved.count ?? 4), rounds: normalizeRounds(saved.rounds) };
     } catch {
         return { level: 'normal', count: 4, rounds: 3 };
@@ -164,9 +165,22 @@ export default class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, this.settings);
         const cpus = CPU_NAMES.slice(0, this.settings.count - 1).map(name => ({ name, isCPU: true }));
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...cpus];
         this.startGame({ players, options: { rounds: this.settings.rounds }, level: this.settings.level });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.newGame();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.newGame();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     stopGame() {
@@ -205,7 +219,7 @@ export default class UI {
             }
         });
         $('#again').addEventListener('click', () => {
-            if (!this.controller?.isOnline) return this.newGame();
+            if (!this.controller?.isOnline) return this.playAgain();
             $('#result').close();
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });

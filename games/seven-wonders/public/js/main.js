@@ -11,7 +11,7 @@ import { createSeed } from './random.js';
 import { helpMarkup } from './help.js';
 import { music } from './music.js';
 import Game, { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
-import { createSaveSlot, notifyBrokenSave } from './safe-storage.js';
+import { createSaveSlot, notifyBrokenSave, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { normalizeLevel } from './cpu-player.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
@@ -21,6 +21,7 @@ import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
 const $ = id => document.getElementById(id);
 const KEYS = { settings: 'sevenwonders.settings.v1', save: 'sevenwonders.save.v1' };
+const START_KEY = `${KEYS.settings}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5', 'CPU6'];
 const REVEAL_AUTO_CLOSE_MS = 5000;
 // 動き（普通の速さでの長さ。部品が速さの設定を掛ける）
@@ -128,7 +129,23 @@ function drawTitleArt() {
 
 // ---------- ゲームの開始 ----------
 
+// 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+function playAgain() {
+    const used = loadStartSettings(START_KEY);
+    const chosen = settings;
+    if (used) {
+        settings = { ...chosen, ...used };
+        settings.level = normalizeLevel(settings.level);
+    }
+    try {
+        startGame(newSetup());
+    } finally {
+        settings = chosen;
+    }
+}
+
 function newSetup() {
+    saveStartSettings(START_KEY, settings);
     const players = [{ name: currentUser() || 'あなた', isCPU: false }];
     for (let i = 1; i < settings.count; i++) players.push({ name: CPU_NAMES[i - 1], isCPU: true });
     return { players, options: { seed: createSeed(), sides: settings.sides }, level: settings.level };
@@ -696,7 +713,7 @@ function setup() {
     $('again').addEventListener('click', () => {
         $('result-dialog').close();
         if (controller?.isOnline) online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
-        else startGame(newSetup());
+        else playAgain();
     });
     $('result-home').addEventListener('click', () => {
         $('result-dialog').close();

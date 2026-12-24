@@ -21,7 +21,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 import { withClockUI, clockSetting } from './clock-ui.js';
 import { FISCHER_PRESETS } from './clock-kit.js';
@@ -29,6 +29,7 @@ import { FISCHER_PRESETS } from './clock-kit.js';
 const GAME = 'checkers';
 
 const SETTINGS_KEY = 'checkers.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const RESULT_DELAY_MS = 1000;
 const STEP_MS = 260;      // 1跳びの長さ
 const DRAW_WARN_PLIES = 20;   // 取る手が出ないまま、引き分けまで残りがこの手数以下なら知らせる
@@ -39,10 +40,10 @@ const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     const defaults = { mode: 'cpu', level: 'normal', color: 1, size: SIZE, rule: 'standard', opening: 'standard' };
     try {
-        const saved = loadJson(SETTINGS_KEY, {});
+        const saved = loadJson(key, {});
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
             level: normalizeLevel(saved.level ?? defaults.level),
@@ -182,6 +183,7 @@ class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, this.settings);
         const { mode, level, color, size, rule, opening } = this.settings;
         const players = mode === 'two'
             ? [{ name: '赤', isCPU: false }, { name: '白', isCPU: false }]
@@ -189,6 +191,18 @@ class UI {
         if (mode === 'cpu' && color === 2) players.reverse();
         // 既定（8×8・ふつう）のときは、設定を記録に入れない（従来の記録と同じ）
         this.startGame({ players, options: { startedAt: Date.now(), ...(size !== SIZE ? { size } : {}), ...(rule === 'misere' ? { misere: true } : {}), ...(opening === 'random' ? { opening, seed: createSeed() } : {}) } });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.newGame();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.newGame();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     stopGame() {
@@ -240,7 +254,7 @@ class UI {
                 this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
                 return;
             }
-            this.newGame();
+            this.playAgain();
         });
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#result-board').addEventListener('click', () => $('#result').close());

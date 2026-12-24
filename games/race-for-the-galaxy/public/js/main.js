@@ -7,7 +7,7 @@ import LocalGameController, { CPU_STEP_DELAY_MS } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import Game, { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
-import { createSaveSlot, notifyBrokenSave } from './safe-storage.js';
+import { createSaveSlot, notifyBrokenSave, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { normalizeLevel } from './cpu-player.js';
 import { cardOf, GOOD_NAMES, TRADE_VALUE } from './cards.js';
 import { ACTION_NAMES, PHASE_NAMES, HAND_LIMIT, TABLEAU_END } from './game.js';
@@ -28,6 +28,7 @@ const COMMAND_SOUND = { action: 'place', startDiscard: 'pay', discard: 'pay', ex
 
 const $ = id => document.getElementById(id);
 const KEYS = { settings: 'rftg.settings.v1', save: 'rftg.save.v1' };
+const START_KEY = `${KEYS.settings}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 // 確かめるときだけ、URL の ?cpuDelay=ミリ秒 で CPU の間隔を縮められる
 const CPU_DELAY = Number(new URLSearchParams(location.search).get('cpuDelay')) || undefined;
@@ -162,7 +163,23 @@ function renderTitle() {
 
 // ---------- ゲームの開始 ----------
 
+// 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+function playAgain() {
+    const used = loadStartSettings(START_KEY);
+    const chosen = settings;
+    if (used) {
+        settings = { ...chosen, ...used };
+        settings.level = normalizeLevel(settings.level);
+    }
+    try {
+        startGame(newSetup());
+    } finally {
+        settings = chosen;
+    }
+}
+
 function newSetup() {
+    saveStartSettings(START_KEY, settings);
     const players = [{ name: currentUser() || 'あなた', isCPU: false }];
     for (let i = 1; i < settings.count; i++) players.push({ name: CPU_NAMES[i - 1], isCPU: true });
     return { players, options: { seed: createSeed(), advanced: settings.advanced && settings.count === 2 }, level: settings.level };
@@ -849,7 +866,7 @@ function setup() {
     // 相手の場札のカードを押すと、その効果に切り替える
     $('info-body').addEventListener('click', e => { const b = e.target.closest('[data-info]'); if (b) showInfo(cardOf(b.dataset.info).name, cardInfoHtml(b.dataset.info)); });
     // オンラインは、ロビーを出し、ホストの「もう一度」で再戦する
-    $('again').addEventListener('click', () => { $('result-dialog').close(); if (controller?.isOnline) online.rematch(); else startGame(newSetup()); });
+    $('again').addEventListener('click', () => { $('result-dialog').close(); if (controller?.isOnline) online.rematch(); else playAgain(); });
     $('result-home').addEventListener('click', () => { $('result-dialog').close(); if (controller?.isOnline) online.leave(); else goHome(); });
     $('online-button').addEventListener('click', () => online.open());
 

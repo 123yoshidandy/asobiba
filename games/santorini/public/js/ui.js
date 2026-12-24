@@ -18,17 +18,18 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { withClockUI, clockSetting } from './clock-ui.js';
 import { FISCHER_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'santorini.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const $ = (id) => document.getElementById(id);
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     try {
-        const s = loadJson(SETTINGS_KEY, null);
+        const s = loadJson(key, null);
         return {
             count: s?.count === 3 ? 3 : 2,
             level: normalizeLevel(s?.level),
@@ -166,7 +167,7 @@ class UI {
         $('again').addEventListener('click', () => {
             $('result').close();
             if (this.controller?.isOnline) this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
-            else this.startNew();
+            else this.playAgain();
         });
         $('result-home').addEventListener('click', () => {
             $('result').close();
@@ -216,12 +217,25 @@ class UI {
     }
 
     startNew() {
+        saveStartSettings(START_KEY, this.settings);
         const { count, level, gods, myGod } = this.settings;
         const players = count === 2
             ? [{ name: currentUser() || 'あなた' }, { name: 'CPU', isCPU: true }]
             : [{ name: currentUser() || 'あなた' }, { name: 'CPU 1', isCPU: true }, { name: 'CPU 2', isCPU: true }];
         clearSavedGame();
         this.start({ players, options: { gods: count === 2 && gods ? [myGod, 'random'] : null }, level });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.startNew();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.startNew();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     start(setup) {

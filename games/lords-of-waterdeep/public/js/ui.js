@@ -20,11 +20,12 @@ import { snapshot, animateDiff, flyIn } from './anim.js';
 // 自分の操作の効果音（依頼を果たしたら gain）
 const COMMAND_SOUNDS = { place: 'place', pick: 'gain', quest: 'draw', buy: 'pay', intrigue: 'place', opponent: 'select', option: 'select', target: 'select' };
 import { helpHtml, titleArtHtml } from './help.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { createSeed } from './random.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'lords-of-waterdeep.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 export const COLORS = ['#d9473b', '#4a86e8', '#3c9f4b', '#e2b72a', '#2bb3b3'];
 const RESULT_DELAY_MS = 900;
@@ -56,9 +57,9 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 // ヒントのボタン（操作の欄と、決めるダイアログに出す）
 const HINT_BUTTON = '<button type="button" id="hint" class="icon-btn" data-act="hint" aria-label="ヒント" title="おすすめの手"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>';
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     try {
-        const saved = loadJson(SETTINGS_KEY, {});
+        const saved = loadJson(key, {});
         return {
             count: [2, 3, 4, 5].includes(saved.count) ? saved.count : 3,
             level: normalizeLevel(saved.level)
@@ -231,10 +232,23 @@ export default class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, this.settings);
         const { count, level } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false },
             ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true, cpuLevel: level }))];
         this.startGame({ players, options: { seed: createSeed() } });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.newGame();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.newGame();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     stopGame() {
@@ -299,7 +313,7 @@ export default class UI {
             }
         });
         $('#again').addEventListener('click', () => {
-            if (!this.controller?.isOnline) return this.newGame();
+            if (!this.controller?.isOnline) return this.playAgain();
             $('#result').close();
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });

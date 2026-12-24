@@ -23,11 +23,12 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const GAME = 'chess';
 const SETTINGS_KEY = 'chess.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const RESULT_DELAY_MS = 900;
 const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 const PIECE_VALUE = { q: 9, r: 5, b: 3, n: 3, p: 1 };
@@ -55,10 +56,10 @@ const indexOf = (name) => (8 - Number(name[1])) * 8 + FILES.indexOf(name[0]);
 const nameOf = (index) => FILES[index % 8] + (8 - Math.floor(index / 8));
 const colorOfCode = (code) => (code === code.toUpperCase() ? 0 : 1);
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     const defaults = { mode: 'cpu', level: 'normal', color: 'w', clock: 'none', variant: 'standard', handicap: 'none', giver: 'cpu', twoGiver: 'w' };
     try {
-        const saved = loadJson(SETTINGS_KEY, {});
+        const saved = loadJson(key, {});
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
             level: normalizeLevel(saved.level ?? defaults.level),
@@ -238,6 +239,7 @@ export default class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, this.settings);
         const { mode, level, color, handicap, giver, twoGiver } = this.settings;
         const clock = CLOCK_PRESETS[this.settings.clock]?.clock ?? null;
         const players = mode === 'two'
@@ -252,6 +254,18 @@ export default class UI {
             : players.findIndex(p => p.isCPU === (giver === 'cpu'));
         const odds = handicap === 'none' ? {} : { handicap, handicapSeat };
         this.startGame({ players, options: { ...(clock ? { clock } : {}), ...variant, ...odds, startedAt: Date.now() } });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.newGame();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.newGame();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     stopGame() {
@@ -301,7 +315,7 @@ export default class UI {
             }
         });
         $('#again').addEventListener('click', () => {
-            if (!this.controller?.isOnline) return this.newGame();
+            if (!this.controller?.isOnline) return this.playAgain();
             document.querySelectorAll('dialog[open]').forEach(d => d.close());
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });

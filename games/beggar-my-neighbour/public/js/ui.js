@@ -19,10 +19,11 @@ import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } fro
 import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, backHtml } from './art.js';
 import * as Motion from './motion/motion.js';
-import { notifyBrokenSave, guardStart } from './safe-storage.js';
+import { notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 
 const GAME = 'beggar-my-neighbour';
 const SETTINGS_KEY = 'beggar-my-neighbour.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2'];
 // 進め方：手動か、自動（動き終わってから次をめくるまでの間）。動きを減らす設定でも、間は変えない（速すぎて追えなくなるため）
 const PACES = { tap: '手動', slow: 'ゆっくり', normal: 'ふつう', fast: 'はやい' };
@@ -50,9 +51,9 @@ const jitter = (n, k) => {
     return `left: ${k * PILE_STEP_PX}px; transform: translateY(${y.toFixed(1)}px) rotate(${r.toFixed(1)}deg)`;
 };
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
         return { count: normalizeCount(saved.count), pace: normalizePace(saved.pace) };
     } catch {
         return { count: 2, pace: 'normal' };
@@ -162,9 +163,22 @@ export default class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, this.settings);
         const players = [{ name: currentUser() || 'あなた', isCPU: false }];
         for (let i = 1; i < this.settings.count; i++) players.push({ name: CPU_NAMES[i - 1], isCPU: true });
         this.startGame({ players, options: {} });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.newGame();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY), pace: chosen.pace };
+        try {
+            this.newGame();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     stopGame() {
@@ -208,7 +222,7 @@ export default class UI {
             }
         });
         $('#again').addEventListener('click', () => {
-            if (!this.controller?.isOnline) return this.newGame();
+            if (!this.controller?.isOnline) return this.playAgain();
             $('#result').close();
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });

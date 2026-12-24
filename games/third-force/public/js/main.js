@@ -254,10 +254,12 @@ function showResult(s) {
 
 // ---------- 対戦の始め方 ----------
 
-function startCpu() {
+// level は、結果の「もう一度」で、終わった対戦の強さを引き継ぐときに渡す（戦術は、直したものを使えるように今の選び）
+function startCpu(level) {
+    const cpuLevel = typeof level === 'string' ? level : settings.level;
     const tactic = myTactic();
-    const opponent = cpuTactic(settings.level);
-    startBattle({ tactics: [tactic, opponent], names: [tactic.name, levelLabel(settings.level)], level: settings.level, mode: 'cpu' });
+    const opponent = cpuTactic(cpuLevel);
+    startBattle({ tactics: [tactic, opponent], names: [tactic.name, levelLabel(cpuLevel)], level: cpuLevel, mode: 'cpu' });
 }
 
 let watchIndex = 0;
@@ -718,7 +720,7 @@ function setup() {
         if (run?.origin === 'online') return online.rematch();
         if (run?.origin === 'watch') return startWatch();
         if (run?.origin === 'replay') return playRecord(run.record, 'replay', run.names); // 共有された記録
-        startCpu();
+        startCpu(run?.level);
     });
     $('replay').addEventListener('click', () => {
         $('result-dialog').close();

@@ -15,6 +15,7 @@ web-games の localStorage の安全な読み書きです。プライベート�
 | `removeItem(key)` | 消す。消せたら `true`、使えなければ `false` |
 | `notifyBrokenSave(message)` | 「続きから」を押して `load()` が `null` だったときの知らせを、画面の下に数秒出す（1.3.0 から）。呼んだあと、タイトルを描き直す |
 | `guardStart(button, peek, run)` | 開始のボタン（1.4.0 から）。人が動かした遊びかけ（`peek()` の保存）があるときは、2回押すと `run` する。1回目で文が「やめて新しく？」に変わり、4秒たつか、ほかの所を押すと戻る |
+| `saveStartSettings(key, settings)` / `loadStartSettings(key)` | 対局を始めたときの設定の控え（1.5.0 から）。結果の「もう一度」を同じ設定で始めるために使う。読みは、ない・壊れている・使えないときは `null`。書けなければ鍵を消して `false` |
 | `hasProgress(saved)` | 人が1手でも動かした保存か（1.4.0 から）。CPU だけが動いた対局は `false` |
 | `createSaveSlot(key, { validate, replay, isOver, persist })` | 「続きから」の保存の置き場（1.1.0 から）。`load()`・`peek()`・`save(game, extra)`・`clear()` を返す。下の「続きから」を見る |
 | `hasReplayShape(saved)` | `createSaveSlot` の `validate` の既定。`players`・`options` があり、`commands` が配列 |

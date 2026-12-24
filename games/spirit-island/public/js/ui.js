@@ -18,7 +18,7 @@ import * as PieceMotion from './piece-motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { createSeed } from './random.js';
 
 // オンラインのコントローラーを、画面が使うローカルの形（send(seat, command)・canControl(seat) など）に合わせる
@@ -39,6 +39,7 @@ function onlineAdapter(net) {
 }
 
 const SETTINGS_KEY = 'spirit-island.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const SWITCH_GUARD_MS = 450; // 場面が切り替わった直後の click は無視する（二度押し）
 const GOALS = ['侵略者を1つもなくす', '町と都市をなくす', '都市をなくす']; // 恐怖の段階ごとの勝ちの条件
 const INVADER_EVENTS = ['ravage', 'blight', 'build', 'explore', 'dahanDie'];
@@ -65,10 +66,10 @@ export const ICONS = {
     log: '<svg viewBox="0 0 24 24" class="line-icon"><path d="M6 4h12v16H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>'
 };
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     const fallback = { count: 2, spirit: 'river', mode: 'team', level: 'normal' };
     try {
-        const s = loadJson(SETTINGS_KEY, {});
+        const s = loadJson(key, {});
         return {
             count: Number.isInteger(s.count) && s.count >= MIN_PLAYERS && s.count <= MAX_PLAYERS ? s.count : fallback.count,
             spirit: SPIRIT_KEYS.includes(s.spirit) ? s.spirit : fallback.spirit,
@@ -200,6 +201,7 @@ export default class UI {
     }
 
     start() {
+        saveStartSettings(START_KEY, this.settings);
         const { count, spirit, mode, level } = this.settings;
         const spirits = [spirit, ...SPIRIT_KEYS.filter(k => k !== spirit)].slice(0, count);
         const team = mode === 'team' || count === 1;
@@ -208,6 +210,18 @@ export default class UI {
             : { name: `${i + 1}P`, isCPU: false }));
         clearSavedGame();
         this.startWith({ players, options: { level, spirits, seed: createSeed() }, mode: team ? 'team' : 'all' });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.start();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.start();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     startWith(setup) {
@@ -943,7 +957,7 @@ export default class UI {
             title: v.result.won ? '勝利' : '敗北',
             html: `<p class="sheet-text">${RESULT_TEXT[v.result.reason]}</p>${this.resultDetail(v)}<p class="sheet-sub">${LEVELS[v.level].name}・${v.n}体の精霊・${v.turn}ターン目・恐怖カード ${v.fear.earnedCount}/${v.fear.total}</p>`,
             buttons: [
-                { label: 'もう一度', primary: true, id: 'rematch', run: () => (this.controller?.isOnline ? this.online.rematch() : this.start()) },
+                { label: 'もう一度', primary: true, id: 'rematch', run: () => (this.controller?.isOnline ? this.online.rematch() : this.playAgain()) },
                 { label: 'タイトルへ', id: 'result-home', run: () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle()) }
             ],
             closeLabel: '盤面を見る'

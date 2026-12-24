@@ -20,11 +20,12 @@ import { key, parseKey, toPixel, fromPixel, neighbors } from './hex.js';
 import { symbolsSvg, tileSvg, tokenSvg, tileOnlySvg, habitatSwatch, natureSvg, hexPoints, ANIMALS, HABITATS, HABITAT_ORDER, ANIMAL_ORDER } from './art.js';
 import * as Motion from './motion/motion.js';
 import { pic } from './help-pictures.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const GAME = 'cascadia';
 const SETTINGS_KEY = 'cascadia.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const RESULT_DELAY_MS = 1200;
 const S = 10;               // マスの中心から角まで（地の座標）
@@ -35,10 +36,10 @@ const TAP_SLOP = 8;         // これより動いたら、タップではなく�
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     const fallback = { count: 2, level: 'normal', cardMode: 'A', picked: { bear: 'A', elk: 'A', salmon: 'A', hawk: 'A', fox: 'A' } };
     try {
-        const saved = loadJson(SETTINGS_KEY, {});
+        const saved = loadJson(key, {});
         const picked = {};
         ANIMAL_ORDER.forEach(a => { picked[a] = CARD_IDS.includes(saved.picked?.[a]) ? saved.picked[a] : 'A'; });
         return {
@@ -152,6 +153,7 @@ export default class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, this.settings);
         const { count, level, cardMode, picked } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false },
             ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true, cpuLevel: level }))];
@@ -159,6 +161,18 @@ export default class UI {
         if (cardMode === 'pick') cards = { ...picked };
         if (cardMode === 'random') ANIMAL_ORDER.forEach(a => { cards[a] = CARD_IDS[Math.floor(Math.random() * CARD_IDS.length)]; });
         this.startGame({ players, options: { cards } });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.newGame();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.newGame();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     stopGame() {
@@ -243,7 +257,7 @@ export default class UI {
         });
         $('#home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle())); // オンラインは確かめてから部屋を出る
         $('#again').addEventListener('click', () => {
-            if (!this.controller?.isOnline) return this.newGame();
+            if (!this.controller?.isOnline) return this.playAgain();
             document.querySelectorAll('dialog[open]').forEach(d => d.close());
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });

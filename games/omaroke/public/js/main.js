@@ -4,7 +4,7 @@
  */
 
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
-import { notifyBrokenSave } from './safe-storage.js';
+import { notifyBrokenSave, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { CARDS, POKEMON, ROLES, STATUSES, TYPES, ELEMENTS, ABILITIES, WEATHERS, nextStage } from './data.js';
 import { spritesMarkup, icon, weatherMark, cardArt, monArt, titleArt } from './art.js';
 import { helpMarkup } from './help.js';
@@ -21,6 +21,7 @@ import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
 const $ = id => document.getElementById(id);
 const SETTINGS_KEY = 'omaroke.settings.v1';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 const RESULT_DELAY_MS = 900;
 // 確かめるときだけ、URL の ?cpuDelay=ミリ秒 で CPU の間隔を変えられる
@@ -102,7 +103,23 @@ function renderTitle() {
 
 // ---------- ゲームの開始 ----------
 
+// 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+function playAgain() {
+    const used = loadStartSettings(START_KEY);
+    const chosen = settings;
+    if (used) {
+        settings = { ...chosen, ...used };
+        settings.level = normalizeLevel(settings.level);
+    }
+    try {
+        startGame(newSetup());
+    } finally {
+        settings = chosen;
+    }
+}
+
 function newSetup() {
+    saveStartSettings(START_KEY, settings);
     const players = [{ name: currentUser() || 'あなた', isCPU: false }];
     for (let i = 1; i < settings.count; i++) players.push({ name: CPU_NAMES[i - 1], isCPU: true });
     return { players, options: { seed: createSeed(), mode: settings.mode, level: settings.level } };
@@ -811,7 +828,7 @@ function setup() {
     $('again').addEventListener('click', () => {
         $('result-dialog').close();
         if (controller?.isOnline) return online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
-        startGame(newSetup());
+        playAgain();
     });
     $('result-home').addEventListener('click', () => {
         $('result-dialog').close();

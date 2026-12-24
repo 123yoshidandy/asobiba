@@ -17,10 +17,11 @@ import { symbolsSvg, cardHtml, artistMark, typeIcon } from './art.js';
 import { helpHtml, titleArtHtml } from './help.js';
 import * as Motion from './motion/motion.js';
 import { measure, animate } from './animator.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'modern-art.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const DIALOG_DELAY_MS = 250;   // 動き終わってから、結果を出すまでの間
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 export const COLORS = ['#e05d4f', '#4f8fe0', '#59b36b', '#d9a43a', '#a46fd6'];
@@ -32,9 +33,9 @@ const sortHand = (hand) => [...hand].sort((a, b) => CARDS[a].artist - CARDS[b].a
 
 const SWITCH_GUARD_MS = 450; // 「出す」などの二度押しで、同じ所に出る次のボタンを押さないように待つ
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     try {
-        const saved = loadJson(SETTINGS_KEY, {});
+        const saved = loadJson(key, {});
         return { count: [3, 4, 5].includes(saved.count) ? saved.count : 4, level: saved.level === undefined ? 'normal' : normalizeLevel(saved.level) };
     } catch {
         return { count: 4, level: 'normal' };
@@ -143,10 +144,23 @@ export default class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, this.settings);
         const { count, level } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false },
             ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true, cpuLevel: level }))];
         this.startGame({ players, options: {} });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.newGame();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.newGame();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     stopGame() {
@@ -198,7 +212,7 @@ export default class UI {
         });
         $('#result-look').addEventListener('click', () => $('#result').close());
         $('#again').addEventListener('click', () => {
-            if (!this.controller?.isOnline) return this.newGame();
+            if (!this.controller?.isOnline) return this.playAgain();
             $('#result').close();
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });

@@ -19,18 +19,19 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { withClockUI, clockSetting } from './clock-ui.js';
 import { FISCHER_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'abalone.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const $ = (id) => document.getElementById(id);
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const keyOf = (cells) => cells.slice().sort((a, b) => a - b).join(',');
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     try {
-        const s = loadJson(SETTINGS_KEY, null);
+        const s = loadJson(key, null);
         return { level: normalizeLevel(s?.level), layout: Object.hasOwn(LAYOUTS, s?.layout ?? '') ? s.layout : 'standard' };
     } catch {
         return { level: 'normal', layout: 'standard' };
@@ -166,7 +167,7 @@ class UI {
             this.cancelResult = null;
             $('result').close();
             if (this.controller?.isOnline) return this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
-            this.startNew();
+            this.playAgain();
         });
         $('result-home').addEventListener('click', () => {
             $('result').close();
@@ -223,8 +224,21 @@ class UI {
     }
 
     startNew() {
+        saveStartSettings(START_KEY, this.settings);
         clearSavedGame();
         this.start({ players: [{ name: currentUser() || 'あなた' }, { name: 'CPU', isCPU: true }], options: { layout: this.settings.layout }, level: this.settings.level });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.startNew();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.startNew();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     start(setup) {

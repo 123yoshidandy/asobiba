@@ -17,11 +17,12 @@ import { symbolsSvg, icon, cardHtml, chipHtml, cardBackHtml } from './art.js';
 import { renderHelpPictures as renderHelpScenes } from './help-pictures.js';
 import { captureAnchors, playEvents } from './animator.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const CPU_NAME = 'CPU1';
 const SETTINGS_KEY = 'lost-cities.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const DRAW_LOCK_MS = 400;   // 出した直後は引かない（「出す」の2度押しで山札から引かないように）
 const ROUND_DIALOG_DELAY_MS = 700;
 
@@ -30,9 +31,9 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
 const scoreClass = (n) => (n > 0 ? 'plus' : n < 0 ? 'minus' : 'zero');
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     try {
-        const saved = loadJson(SETTINGS_KEY, {});
+        const saved = loadJson(key, {});
         return { rounds: ROUND_OPTIONS.includes(saved.rounds) ? saved.rounds : DEFAULT_ROUNDS, level: normalizeLevel(saved.level) };
     } catch {
         return { rounds: DEFAULT_ROUNDS, level: 'normal' };
@@ -152,6 +153,7 @@ export default class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, this.settings);
         this.startGame({ players: [{ name: currentUser() || 'あなた', isCPU: false }, { name: CPU_NAME, isCPU: true }], options: { rounds: this.settings.rounds }, level: this.settings.level });
     }
 
@@ -256,9 +258,21 @@ export default class UI {
     }
 
     playAgain() {
-        if (!this.controller?.isOnline) return this.newGame();
+        if (!this.controller?.isOnline) return this.startSameGame();
         if ($('#result').open) $('#result').close();
         this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
+    }
+
+    // 端末内の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    startSameGame() {
+        if (!loadStartSettings(START_KEY)) return this.newGame();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.newGame();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     // 自分の手のあとの、相手の手（このラウンドの出来事から。自分が次の手を打つと消える）

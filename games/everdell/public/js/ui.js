@@ -14,11 +14,12 @@ import { getServerUrl } from './online-config.js';
 import { renderHelpPictures } from './help-pictures.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { symbolsSvg, icon, workerIcon, resHtml, costHtml, cardHtml, cardDetailHtml, typeChip, PLAYER_COLORS } from './art.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const GAME = 'everdell';
 const SETTINGS_KEY = 'everdell.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const RESULT_DELAY_MS = 900;
 const GUARD_MS = 450; // 選択の窓が次の選択に切り替わった直後の、二度押しを受け付けない間
@@ -41,10 +42,10 @@ const PLACE_TITLES = {
     haven: '港'
 };
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     const fallback = { cpus: 2, level: 'normal' };
     try {
-        const saved = loadJson(SETTINGS_KEY, {});
+        const saved = loadJson(key, {});
         return {
             cpus: Number.isInteger(saved.cpus) && saved.cpus >= MIN_PLAYERS - 1 && saved.cpus <= MAX_PLAYERS - 1 ? saved.cpus : fallback.cpus,
             level: normalizeLevel(saved.level)
@@ -163,9 +164,22 @@ export default class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, this.settings);
         const { cpus, level } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, cpus).map(name => ({ name, isCPU: true }))];
         this.startGame({ players, options: {}, level });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.newGame();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.newGame();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     stopGame() {
@@ -197,7 +211,7 @@ export default class UI {
             }
         });
         $('#again').addEventListener('click', () => {
-            if (!this.controller?.isOnline) return this.newGame();
+            if (!this.controller?.isOnline) return this.playAgain();
             $('#result').close();
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });

@@ -16,10 +16,11 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { createSeed } from './random.js';
 
 const SETTINGS_KEY = 'air-hockey.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const MODES = [['cpu', '1人（CPU）'], ['two', '2人で1台']];
 const RESULT_DELAY_MS = 1400;
 const RESUME_MS = 2000;            // 止めたあと、パックが動き出すまでの数え
@@ -29,8 +30,8 @@ const MAX_FX = 12;
 const $ = (selector) => document.querySelector(selector);
 const reducedMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function loadSettings() {
-    const saved = loadJson(SETTINGS_KEY, {}) ?? {};
+function loadSettings(key = SETTINGS_KEY) {
+    const saved = loadJson(key, {}) ?? {};
     return {
         mode: saved.mode === 'two' ? 'two' : 'cpu',
         level: normalizeLevel(saved.level),
@@ -138,7 +139,7 @@ export default class UI {
         $('#help').addEventListener('close', () => this.resumeFromDialog());
         $('#again').addEventListener('click', () => {
             $('#result').close();
-            if (!this.controller?.isOnline) this.startLocal();
+            if (!this.controller?.isOnline) this.playAgain();
             else this.online.rematch();
         });
         $('#result-home').addEventListener('click', () => { $('#result').close(); if (this.controller?.isOnline) this.online.leave(); else this.showTitle(); });
@@ -165,6 +166,7 @@ export default class UI {
     // ---- 試合の開始と終わり ----
 
     startLocal() {
+        saveStartSettings(START_KEY, this.settings);
         this.stopGame();
         const { mode, level, points } = this.settings;
         const players = mode === 'cpu'
@@ -172,6 +174,18 @@ export default class UI {
             : [{ name: '下', isCPU: false }, { name: '上', isCPU: false }];
         this.controller = new LocalController({ players, options: { seed: createSeed(), points, level }, mode });
         this.showGame();
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.startLocal();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.startLocal();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     beginOnline(controller) {

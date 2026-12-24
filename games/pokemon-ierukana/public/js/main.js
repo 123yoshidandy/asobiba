@@ -154,9 +154,9 @@ function setupTitle() {
 
 // ---- ゲームの始まりと終わり ----
 
-function startNew() {
+function startNew({ mode, gen } = config) {
     remove('save');
-    begin(createGame({ mode: config.mode, gen: config.gen, startedAt: Date.now() }), []);
+    begin(createGame({ mode, gen, startedAt: Date.now() }), []);
 }
 
 // 図鑑の画面を作り直して出す（ひとり用と共有図鑑の共通）
@@ -425,7 +425,7 @@ els.typeHint.addEventListener('click', () => {
 // 「また遊ぶ」と「タイトルへ」
 $('again').addEventListener('click', () => {
     music.play('select');
-    startNew();
+    startNew(game); // 終わった対局と同じ遊び方・世代で（タイトルの選びは変えない）
 });
 $('result-home').addEventListener('click', () => {
     music.play('select');

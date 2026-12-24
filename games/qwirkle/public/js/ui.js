@@ -14,7 +14,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const GAME = 'qwirkle';
@@ -40,6 +40,7 @@ function breakdown({ lines, qwirkles, score }) {
 const COMMAND_SOUND = { play: 'gain', trade: 'shuffle', pass: 'select' };
 
 const SETTINGS_KEY = 'qwirkle.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const CELL = 100;
 const DRAG_START = 8;   // これだけ指が動いたら、引っぱりとみなす
@@ -59,9 +60,9 @@ export const ICONS = {
     help: '<svg viewBox="0 0 24 24" class="line-icon"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg>'
 };
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     try {
-        const s = loadJson(SETTINGS_KEY, {});
+        const s = loadJson(key, {});
         return {
             count: Number.isInteger(s.count) && s.count >= MIN_PLAYERS && s.count <= MAX_PLAYERS ? s.count : 2,
             level: normalizeLevel(s.level)
@@ -170,6 +171,7 @@ export default class UI {
     }
 
     start() {
+        saveStartSettings(START_KEY, this.settings);
         const { count, level } = this.settings;
         const players = Array.from({ length: count }, (_, i) => (i === 0
             ? { name: currentUser() || 'あなた', isCPU: false }
@@ -283,7 +285,19 @@ export default class UI {
 
     playAgain() {
         if (this.controller?.isOnline) this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
-        else this.start();
+        else this.startSameGame();
+    }
+
+    // 端末内の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    startSameGame() {
+        if (!loadStartSettings(START_KEY)) return this.start();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.start();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     myTurn() {

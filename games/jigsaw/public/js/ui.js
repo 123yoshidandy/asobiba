@@ -35,6 +35,13 @@ const $ = (id) => document.getElementById(id);
 const randomSeed = () => createSeed();
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
+// 自由に遊んだ対局の「もう一度」は、始めたときの設定で始める（タイトルの選びは変えない）
+function startSame(ui) {
+    const used = load('start');
+    if (!used) return ui.startFree();
+    return ui.startFree({ count: used.count, picture: used.picture });
+}
+
 export default class UI {
     constructor() {
         this.els = {
@@ -343,6 +350,7 @@ export default class UI {
 
     // 新しいゲーム。options：{ seed, count, picture }（省くと、設定とおまかせのシード）
     startFree({ seed = randomSeed(), count = this.settings.count, picture = this.settings.picture } = {}) {
+        save('start', { count, picture });
         this.closeDialogs();
         this.cancelResult?.();
         this.persist(); // 今日の問題を遊んでいれば、そこまでを残す
@@ -666,7 +674,8 @@ export default class UI {
 
     // 結果の窓の主ボタン。今日の問題のあとで途中の対局があれば、捨てずに続きへ戻る
     playAgain() {
-        if (!this.resultDaily || !this.hasUnfinished()) return this.startFree();
+        if (!this.resultDaily) return startSame(this);
+        if (!this.hasUnfinished()) return this.startFree();
         this.closeDialogs();
         this.cancelResult?.();
         this.stopTimer();

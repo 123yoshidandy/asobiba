@@ -20,10 +20,11 @@ import { tableHtml } from './table-view.js';
 import { statsHtml, numberFacts } from './stats-view.js';
 import Wheel, { SPIN_MS } from './wheel-view.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 
 const GAME = 'roulette';
 const SETTINGS_KEY = 'roulette.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const MODES = { versus: '対戦', free: '遊び放題' };
 const CPUS = { 0: 'なし', 1: '1人', 2: '2人', 3: '3人', 4: '4人' };
@@ -44,10 +45,10 @@ const CONFIRM_MS = 4000; // 確かめの表示を戻すまで
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '±0');
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     const fallback = { mode: 'versus', cpus: 3, level: 'normal', rounds: 20, chip: 10, zoom: false };
     try {
-        const saved = loadJson(SETTINGS_KEY, {});
+        const saved = loadJson(key, {});
         return {
             mode: saved.mode === 'free' ? 'free' : 'versus',
             cpus: Object.hasOwn(CPUS, saved.cpus) ? Number(saved.cpus) : fallback.cpus,
@@ -172,11 +173,24 @@ export default class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, this.settings);
         const { mode, cpus, level, rounds } = this.settings;
         const me = { name: currentUser() || 'あなた', isCPU: false };
         if (mode === 'free') return this.startGame({ players: [me], options: { mode: 'free' }, level });
         const players = [me, ...CPU_NAMES.slice(0, cpus).map(name => ({ name, isCPU: true }))];
         this.startGame({ players, options: { mode: 'versus', rounds }, level });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.newGame();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY), chip: chosen.chip, zoom: chosen.zoom };
+        try {
+            this.newGame();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     stopGame() {
@@ -214,7 +228,7 @@ export default class UI {
             }
         });
         $('#again').addEventListener('click', () => {
-            if (!this.controller?.isOnline) return this.newGame();
+            if (!this.controller?.isOnline) return this.playAgain();
             $('#result').close();
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });

@@ -22,9 +22,10 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 
 const SETTINGS_KEY = 'snakes-and-ladders.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const MIN_CPUS = MIN_PLAYERS - 1;
 const MAX_CPUS = MAX_PLAYERS - 1;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
@@ -44,10 +45,10 @@ const GOAL_SHORT = { exact: 'ちょうど', bounce: '戻る', free: '越えてOK
 const TICKET_LABEL = { 0: 'なし', 1: '1枚', 2: '2枚' };
 const ticketNote = (n) => (n === 0 ? '目えらび券なし：すべてサイコロの運' : `目えらび券${n}枚：サイコロの代わりに、出したい目を決められる`);
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     const fallback = { cpus: 1, level: 'normal', board: 'classic', goalRule: 'exact', tickets: 2 };
     try {
-        const saved = loadJson(SETTINGS_KEY, {});
+        const saved = loadJson(key, {});
         return {
             cpus: Number.isInteger(saved.cpus) && saved.cpus >= MIN_CPUS && saved.cpus <= MAX_CPUS ? saved.cpus : fallback.cpus,
             level: normalizeLevel(saved.level),
@@ -164,9 +165,22 @@ export default class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, this.settings);
         const { cpus, level, board, goalRule, tickets } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, cpus).map(name => ({ name, isCPU: true }))];
         this.startGame({ players, options: { board, goalRule, tickets }, level });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.newGame();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.newGame();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     stopGame() {
@@ -226,7 +240,7 @@ export default class UI {
             else if (act === 'again') $('#again').click();
         });
         $('#again').addEventListener('click', () => {
-            if (!this.controller?.isOnline) return this.newGame();
+            if (!this.controller?.isOnline) return this.playAgain();
             document.querySelectorAll('dialog[open]').forEach(d => d.close());
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });

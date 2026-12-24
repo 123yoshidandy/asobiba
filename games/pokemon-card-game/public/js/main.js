@@ -7,7 +7,7 @@ import { resolveCardId } from './card-data.js';
 import { createDeckStore } from './deck-store.js';
 import { deckProblem, mainEnergyType } from './deck-builder.js';
 import LocalGameController, { loadSavedCpuGame, peekSavedCpuGame } from './game-controller.js';
-import { notifyBrokenSave } from './safe-storage.js';
+import { notifyBrokenSave, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { attachOnlineExtras, CPU_STEP_DELAY_MS } from './online-extras.js';
@@ -25,6 +25,7 @@ import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
 const $ = id => document.getElementById(id);
 const STORAGE_KEY = 'pokemon-card-game:settings';
+const START_KEY = `${STORAGE_KEY}.start`;
 const SCENES = ['title', 'game', 'decks', 'editor', 'best'];
 
 // 共有デッキ（構築済みデッキを変えた内容と、作った共有デッキ）は、前に受け取ったものを先に使い、起動したらサーバーから取り直す
@@ -48,7 +49,7 @@ const screen = new GameScreen({
         : [
             // デッキ編集の「CPU と試す」から始めたなら、編集にすぐ戻れるように
             ...(tryingDeckId ? [{ label: 'デッキ編集', onClick: () => { screen.stop(); deckScreens.openEditor(tryingDeckId); } }] : [{ label: 'ホーム', onClick: () => showTitle() }]),
-            { label: '再戦', primary: true, onClick: () => startCpuGame() }
+            { label: '再戦', primary: true, onClick: () => playAgain() }
         ]),
     // オンラインでホストでなければ、再戦の案内
     resultNote: () => (isOnlineGame() && !online.controller?.isHost() ? 'ホストが開始すると再戦します' : '')
@@ -236,7 +237,24 @@ function resumeCpuGame() {
     screen.start(controller);
 }
 
+// 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+function playAgain() {
+    const used = loadStartSettings(START_KEY);
+    const chosen = { ...settings };
+    if (used) {
+        for (const key of ['deckId', 'cpuDeckId']) {
+            if (typeof used[key] === 'string') settings[key] = used[key];
+        }
+    }
+    try {
+        startCpuGame();
+    } finally {
+        Object.assign(settings, chosen);
+    }
+}
+
 function startCpuGame() {
+    saveStartSettings(START_KEY, settings);
     // CPU は、選んだデッキ。おまかせなら、自分のデッキとタイプの違う共有デッキから、ランダムに選ぶ
     const mine = selectedDeck();
     // スタンダードのデッキで遊ぶときは、エクストラの共有デッキは選ばない

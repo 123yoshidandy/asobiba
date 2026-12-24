@@ -20,10 +20,11 @@ import { symbolsSvg, cardHtml, backHtml } from './art.js';
 import { boardHtml, renderPegs, renderBoardNames } from './board.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
-import { notifyBrokenSave, guardStart } from './safe-storage.js';
+import { notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 
 const GAME = 'cribbage';
 const SETTINGS_KEY = 'cribbage.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const OPPONENTS = { cpu: 'CPU', two: '2人（交代）' };
 // 再生の間（ミリ秒）
@@ -39,9 +40,9 @@ const normalizeOpponent = (id) => (Object.hasOwn(OPPONENTS, id) ? id : 'cpu');
 const pegLabel = (item) => (item.kind === 'run' ? `ラン${item.n}枚` : KIND_TEXT[item.kind]);
 const showLabel = (item) => (item.kind === 'run' ? `ラン${item.cards.length}枚` : item.kind === 'flush' ? `フラッシュ${item.cards.length}枚` : KIND_TEXT[item.kind]);
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
         return { level: normalizeLevel(saved.level), target: normalizeTarget(saved.target), opponent: normalizeOpponent(saved.opponent) };
     } catch {
         return { level: 'normal', target: normalizeTarget(), opponent: 'cpu' };
@@ -159,6 +160,7 @@ export default class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, this.settings);
         const { target, level, opponent } = this.settings;
         const two = opponent === 'two';
         const cpuName = CPU_NAMES[0];
@@ -166,6 +168,18 @@ export default class UI {
             ? [{ name: 'プレイヤー1', isCPU: false }, { name: 'プレイヤー2', isCPU: false }]
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: cpuName, isCPU: true }];
         this.startGame({ players, options: { target }, level });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.newGame();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.newGame();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     stopGame() {
@@ -200,7 +214,7 @@ export default class UI {
             }
         });
         $('#again').addEventListener('click', () => {
-            if (!this.controller?.isOnline) return this.newGame();
+            if (!this.controller?.isOnline) return this.playAgain();
             $('#result').close();
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });

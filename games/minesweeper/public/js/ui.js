@@ -43,6 +43,13 @@ const ZOOM_OUT_ICON = '<svg class="line-icon" viewBox="0 0 24 24" aria-hidden="t
 // 旗 → はてな（入れていれば）→ なし
 const nextMark = (mark, question) => (mark === MARK_NONE ? MARK_FLAG : mark === MARK_FLAG && question ? MARK_QUESTION : MARK_NONE);
 
+// 自由に遊んだ対局の「もう一度」は、始めたときの設定で始める（タイトルの選びは変えない）
+function startSame(ui) {
+    const used = load('start');
+    if (!used) return ui.startFree();
+    return ui.startFree({ level: used.level, noGuess: used.noGuess });
+}
+
 export default class UI {
     constructor() {
         this.els = {
@@ -400,6 +407,7 @@ export default class UI {
     }
 
     startFree({ level = this.settings.level, seed = createSeed(), noGuess = this.settings.noGuess } = {}) {
+        save('start', { level, noGuess });
         this.closeDialogs();
         this.cancelResult?.();
         this.stopTimer();
@@ -794,7 +802,8 @@ export default class UI {
 
     // 結果の窓の主ボタン。今日の問題のあとで途中の対局があれば、捨てずに続きへ戻る
     playAgain() {
-        if (!this.resultDaily || !this.hasUnfinished()) return this.startFree();
+        if (!this.resultDaily) return startSame(this);
+        if (!this.hasUnfinished()) return this.startFree();
         this.closeDialogs();
         this.cancelResult?.();
         this.stopTimer();

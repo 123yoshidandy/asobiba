@@ -18,7 +18,7 @@ import * as Motion from './motion/motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 
 // オンラインのコントローラーを、画面が使うローカルの形（send(seat, command)・canControl(seat) など）に合わせる
 // オンラインでは自分の席だけを動かす。ヒント・待った・任せる・自動で終える処理はない
@@ -48,6 +48,7 @@ const COMMAND_SOUND = {
 };
 
 const SETTINGS_KEY = 'flash-point.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 const $ = (id) => document.getElementById(id);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -64,10 +65,10 @@ export const ICONS = {
     assist: '<svg viewBox="0 0 24 24" class="line-icon"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4"/><circle cx="12" cy="3.5" r="1"/><circle cx="9.5" cy="13" r="1.2" fill="currentColor"/><circle cx="14.5" cy="13" r="1.2" fill="currentColor"/></svg>'
 };
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     const fallback = { count: 3, mode: 'family', level: 'recruit', blaze: false, control: 'team' };
     try {
-        const s = loadJson(SETTINGS_KEY, {});
+        const s = loadJson(key, {});
         return {
             count: Number.isInteger(s.count) && s.count >= MIN_PLAYERS && s.count <= MAX_PLAYERS ? s.count : fallback.count,
             mode: Object.hasOwn(MODES, s.mode) ? s.mode : fallback.mode,
@@ -202,12 +203,25 @@ export default class UI {
     }
 
     start() {
+        saveStartSettings(START_KEY, this.settings);
         const { count, mode, level, blaze, control } = this.settings;
         const players = Array.from({ length: count }, (_, i) => (control === 'team'
             ? { name: i === 0 ? 'あなた' : CPU_NAMES[i - 1], isCPU: i > 0 }
             : { name: `${i + 1}P`, isCPU: false }));
         clearSavedGame();
         this.startWith({ players, options: { mode, level, ...(blaze ? { blaze } : {}) }, mode: control });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.start();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.start();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     startWith(setup) {
@@ -266,7 +280,7 @@ export default class UI {
         });
         $('assist').addEventListener('click', () => this.controller?.assist());
         $('end-result').addEventListener('click', () => this.openResult());
-        $('end-again').addEventListener('click', () => (this.controller?.isOnline ? this.online.rematch() : this.start())); // 結果のシートの「もう一度」と同じ
+        $('end-again').addEventListener('click', () => (this.controller?.isOnline ? this.online.rematch() : this.playAgain())); // 結果のシートの「もう一度」と同じ
         $('end-turn').addEventListener('click', (event) => {
             if (this.guarded(event)) return;
             const v = this.view;
@@ -716,7 +730,7 @@ export default class UI {
             html: `<p class="sheet-text">${END_REASONS[v.result.reason]}</p><p class="sheet-sub">${mode}・${v.players.length}人・救出 ${v.rescued}人・犠牲 ${v.lost}人・ダメージ ${v.damage}</p>${last ? `<ul>${last}</ul>` : ''}`,
             items: [
                 // オンラインは、ロビーを出し、ホストの「もう一度」で再戦する
-                { label: 'もう一度', primary: true, run: () => (this.controller?.isOnline ? this.online.rematch() : this.start()) },
+                { label: 'もう一度', primary: true, run: () => (this.controller?.isOnline ? this.online.rematch() : this.playAgain()) },
                 { label: 'ホーム', center: true, id: 'result-home', run: () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()) },
                 { label: '盤面を見る', center: true, run: () => {} }
             ]

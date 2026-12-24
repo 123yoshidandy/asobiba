@@ -19,7 +19,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const GAME = 'quacks';
@@ -28,6 +28,7 @@ const GAME = 'quacks';
 const COMMAND_SOUND = { draw: 'draw', stop: 'select', choose: 'select', pick: 'gain', shop: 'pay' };
 
 const SETTINGS_KEY = 'quacks.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const AUTO_STOP_MS = 700;   // 袋が空になったら、自動で止めるまでの間
 const SHEET_DELAY_MS = 650; // 爆発や最後の1つを見せてから、シートを出すまでの間
@@ -40,10 +41,10 @@ const percent = (x) => `${Math.round(x * 100)}%`;
 // ヒントのボタン（鍋の操作の欄と、選ぶシートに出す）
 const hintButton = (attr) => `<button type="button" id="hint" class="btn hint-button" ${attr} aria-label="ヒント" title="おすすめの手"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>`;
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     const fallback = { count: 4, level: 'normal' };
     try {
-        const saved = loadJson(SETTINGS_KEY, {});
+        const saved = loadJson(key, {});
         return {
             count: Number.isInteger(saved.count) && saved.count >= MIN_PLAYERS && saved.count <= MAX_PLAYERS ? saved.count : fallback.count,
             level: saved.level === undefined ? fallback.level : normalizeLevel(saved.level)
@@ -170,9 +171,22 @@ export default class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, this.settings);
         const { count, level } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true }))];
         this.startGame({ players, options: {}, level });
+    }
+
+    // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!loadStartSettings(START_KEY)) return this.newGame();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY) };
+        try {
+            this.newGame();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     stopGame() {
@@ -692,7 +706,7 @@ export default class UI {
                 this.sheetKey = null;
                 this.syncSheet();
                 this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
-            } else this.newGame();
+            } else this.playAgain();
             return;
         }
         if (action === 'look') this.boardView = true;

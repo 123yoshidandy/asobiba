@@ -21,7 +21,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 import { withClockUI, clockSetting } from './clock-ui.js';
 import { FISCHER_PRESETS } from './clock-kit.js';
@@ -29,6 +29,7 @@ import { FISCHER_PRESETS } from './clock-kit.js';
 const GAME = 'reversi';
 
 const SETTINGS_KEY = 'reversi.settings';
+const START_KEY = `${SETTINGS_KEY}.start`;
 const RESULT_DELAY_MS = 1100;
 const FLIP_STEP_MS = 70;
 const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
@@ -38,10 +39,10 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 const chevron = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 
-function loadSettings() {
+function loadSettings(key = SETTINGS_KEY) {
     const defaults = { mode: 'cpu', level: 'normal', color: 1, size: 8, rule: 'normal', blind: 'off', holes: false, opening: 'standard' };
     try {
-        const saved = loadJson(SETTINGS_KEY, {});
+        const saved = loadJson(key, {});
         return {
             mode: ['cpu', 'two', 'coop'].includes(saved.mode) ? saved.mode : defaults.mode,
             blind: normalizeBlind(saved.blind),
@@ -181,6 +182,7 @@ class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, this.settings);
         const { mode, level, color, size, rule, holes, opening } = this.settings;
         const cpu = { name: 'CPU', isCPU: true, cpuLevel: level };
         const players = mode === 'two'
@@ -266,7 +268,19 @@ class UI {
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
             return;
         }
-        this.newGame();
+        this.startSameGame();
+    }
+
+    // 端末内の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    startSameGame() {
+        if (!loadStartSettings(START_KEY)) return this.newGame();
+        const chosen = this.settings;
+        this.settings = { ...chosen, ...loadSettings(START_KEY), blind: chosen.blind };
+        try {
+            this.newGame();
+        } finally {
+            this.settings = chosen;
+        }
     }
 
     // 出る前の結果の窓は、出さないことにする（盤を見ている間にかぶさらないように）

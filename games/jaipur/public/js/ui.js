@@ -19,11 +19,12 @@ import { symbolsSvg, icon, cardHtml, cardBackHtml, tokenHtml, sealHtml } from '.
 import { renderHelpPictures as renderHelpScenes } from './help-pictures.js';
 import { captureAnchors, playEvents } from './animator.js';
 import * as Motion from './motion/motion.js';
-import { notifyBrokenSave, guardStart } from './safe-storage.js';
+import { notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const CPU_NAME = 'CPU1';
 const LEVEL_KEY = 'jaipur.level';
+const START_KEY = 'jaipur.settings.start';
 const ROUND_DIALOG_DELAY_MS = 700;
 
 const $ = (selector) => document.querySelector(selector);
@@ -144,6 +145,7 @@ export default class UI {
     }
 
     newGame() {
+        saveStartSettings(START_KEY, { level: this.level });
         this.startGame({ players: [{ name: currentUser() || 'あなた', isCPU: false }, { name: CPU_NAME, isCPU: true }], options: {}, level: this.level });
     }
 
@@ -239,9 +241,21 @@ export default class UI {
     }
 
     playAgain() {
-        if (!this.controller?.isOnline) return this.newGame();
+        if (!this.controller?.isOnline) return this.startSameGame();
         if ($('#result').open) $('#result').close();
         this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
+    }
+
+    // 端末内の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
+    startSameGame() {
+        if (!loadStartSettings(START_KEY)) return this.newGame();
+        const chosen = this.level;
+        this.level = normalizeLevel(loadStartSettings(START_KEY).level);
+        try {
+            this.newGame();
+        } finally {
+            this.level = chosen;
+        }
     }
 
     send(command) {
