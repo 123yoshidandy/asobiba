@@ -299,3 +299,7 @@ dialog h2:focus-visible { outline: none; }
     #screen-game:not([hidden]) { grid-template-areas: "top field" "hud field"; }
     .pad { grid-area: hud; }
 }
+
+/* オンラインの残り時間と全員の結果（出ていないときは場所を取らない） */
+.race-hud { flex: none; width: 100%; padding: 0 8px 4px; --sr-accent: var(--accent); --sr-chip: var(--panel); }
+.race-hud:not(:has(.solo-race-hud:not([hidden]))) { display: none; }

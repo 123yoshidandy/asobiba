@@ -150,3 +150,7 @@ dialog h2:focus-visible { outline: none; }
 .pic-sample path { fill: #d9822b; }
 .pic-shadow path { fill: #15172a; }
 .pic-cap { font-size: 13px; font-weight: 800; line-height: 1.7; }
+
+/* オンラインの残り時間と全員の結果（出ていないときは場所を取らない） */
+.race-hud { flex: none; width: 100%; padding: 0 8px 4px; --sr-accent: var(--accent); }
+.race-hud:not(:has(.solo-race-hud:not([hidden]))) { display: none; }

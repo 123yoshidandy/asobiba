@@ -53,6 +53,8 @@ export default class UI {
         this.raf = 0;
         this.last = 0;
         this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        this.race = null;        // オンラインの対戦の進め方（solo-race-kit の SoloRaceSession。online.js が渡す）
+        this.onlineLeave = null; // オンラインの対戦中の「ホーム」（online.js が決める。確認してから部屋を出る）
         this.canvas = $('board');
         this.ctx = this.canvas.getContext('2d');
         this.bind();
@@ -166,12 +168,37 @@ export default class UI {
         this.updateHud();
     }
 
+    // ---------- オンライン（同じ盤で競う）。記録・続きからの保存には数えない。記録は race が送る ----------
+
+    beginOnline(game, race) {
+        this.race = race;
+        $('pause').hidden = true; // オンラインは止められない
+        this.enter(game);
+    }
+
+    endOnline() {
+        this.race = null;
+        $('pause').hidden = false;
+        this.showTitle();
+    }
+
+    // 撃つ・入れ替えのあと：ひとりなら保存し、オンラインなら記録を送る
+    keep() {
+        if (this.race) this.race.changed();
+        else slot.save(this.game);
+    }
+
     closeDialogs() {
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
     }
 
     finish() {
         const game = this.game;
+        // 結果の窓は、対戦の終わりに online.js が出す
+        if (this.race) {
+            this.toast('ほかの人を待っています');
+            return;
+        }
         const { best } = recordGame(this.stats, game);
         save('stats', this.stats);
         sendResult(game);
@@ -198,12 +225,13 @@ export default class UI {
     // ---------- 撃つ ----------
 
     canAct() {
+        if (this.race && !this.race.canPlay()) return false;
         return Boolean(this.game) && !this.game.over && !this.anim && !this.paused && this.resumeLeft <= 0 && !document.querySelector('dialog[open]');
     }
 
     swap() {
         if (!this.canAct() || !applyCommand(this.game, { type: 'swap' })) return;
-        slot.save(this.game);
+        this.keep();
         music.play('select');
         this.render();
     }
@@ -214,7 +242,7 @@ export default class UI {
         const event = applyCommand(this.game, { type: 'shoot', a });
         if (!event) return;
         // 撃った時点で保存する（飛んでいる間に閉じても、撃ち直せない）
-        slot.save(this.game);
+        this.keep();
         const lengths = event.points.slice(1).map((p, i) => Math.hypot(p.x - event.points[i].x, p.y - event.points[i].y));
         this.anim = { event, before, lengths, total: lengths.reduce((s, v) => s + v, 0), dist: 0 };
         music.play('place');
@@ -415,7 +443,7 @@ export default class UI {
     // ---------- 一時停止・ダイアログ ----------
 
     hold() {
-        if (!this.game || this.game.over || this.paused || $('screen-game').hidden) return false;
+        if (this.race || !this.game || this.game.over || this.paused || $('screen-game').hidden) return false;
         this.paused = true;
         this.cancelAim();
         return true;
@@ -494,7 +522,8 @@ export default class UI {
         $('resume').addEventListener('click', () => this.resumeSaved());
 
         $('swap').addEventListener('click', () => { this.swap(); this.updateHud(); });
-        $('home').addEventListener('click', () => this.showTitle());   // 途中のゲームは保存してある
+        // ひとりの途中のゲームは保存してある。オンラインは確認してから部屋を出る
+        $('home').addEventListener('click', () => (this.race && this.onlineLeave ? this.onlineLeave() : this.showTitle()));
         $('pause').addEventListener('click', () => this.pause());
         $('resume-game').addEventListener('click', () => $('menu-dialog').close());
         $('new-game').addEventListener('click', () => { this.menuAction = 'restart'; $('menu-dialog').close(); });
