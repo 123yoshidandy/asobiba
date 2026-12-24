@@ -1,0 +1,40 @@
+{
+  "name": "block-fill",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "portal": {
+    "original": "Block Fill Puzzle",
+    "aliases": [
+      "ぶろっくつめ",
+      "ブロック詰め",
+      "形を詰める",
+      "列を消す",
+      "8×8",
+      "マス埋め"
+    ],
+    "genres": [
+      "パズル"
+    ],
+    "players": [
+      1
+    ],
+    "minutes": [
+      5,
+      20
+    ],
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "cpu": "1人で点を伸ばすパズルで、競う相手がいない",
+      "undo": "置き直せると、置けなくなる心配がなくなる",
+      "hint": "どこに置くかを考えることが遊びで、おすすめの位置は示さない（置ける所と消える列は、引っぱる間に出す）",
+      "online": "1人用の遊び",
+      "game-definition": "オンライン対戦を持たない"
+    }
+  }
+}
