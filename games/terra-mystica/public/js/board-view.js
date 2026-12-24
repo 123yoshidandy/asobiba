@@ -96,7 +96,7 @@ export default class BoardView {
         this.markEls = [];
         this.hexEls = HEXES.map((h, id) => {
             const p = hexCenter(h.id);
-            const poly = el('polygon', { points: HEX_POINTS, transform: `translate(${p.x.toFixed(2)},${p.y.toFixed(2)})`, class: h.land ? 'hex land' : 'hex river' });
+            const poly = el('polygon', { points: HEX_POINTS, transform: `translate(${p.x.toFixed(2)},${p.y.toFixed(2)})`, class: h.land ? 'hex land' : 'hex river', 'data-hex': id });
             this.layers.terrain.append(poly);
             if (h.land) {
                 const t = el('text', { x: p.x.toFixed(2), y: (p.y + 7.6).toFixed(2), class: 'hex-label', 'text-anchor': 'middle' });
