@@ -143,6 +143,7 @@ export default class UI {
         this.shownPoints = this.view.turnPoints;
         this.shownChips = this.view.chips.length;
         this.shownTurn = this.view.turn;
+        this.hintCommand = null; // 前の対局のおすすめの印を残さない
         $('#turn-points').textContent = fmt(this.view.turnPoints);
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
