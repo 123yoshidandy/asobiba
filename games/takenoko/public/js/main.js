@@ -97,13 +97,20 @@ function shapeSvg(card, size = 7) {
         const a = Math.PI / 180 * (60 * i - 30);
         return `${(x + (size - 0.6) * Math.cos(a)).toFixed(1)},${(y + (size - 0.6) * Math.sin(a)).toFixed(1)}`;
     }).join(' ');
-    const body = pts.map(([x, y], i) => `<polygon points="${hex(x, y)}" fill="${TILE_COLORS[card.colors[i]]}" stroke="rgba(0,0,0,0.35)" stroke-width="0.8"/>`).join('');
+    const body = pts.map(([x, y], i) => `<polygon points="${hex(x, y)}" fill="${TILE_COLORS[card.colors[i]]}" stroke="rgba(0,0,0,0.35)" stroke-width="0.8"/>${colorMark(card.colors[i], x, y)}`).join('');
     return `<svg class="shape" viewBox="${minX} ${minY} ${maxX - minX} ${maxY - minY}" width="${maxX - minX}" height="${maxY - minY}">${body}</svg>`;
+}
+
+// 色だけに頼らない印（緑は無地、黄は点、桃は横線）
+function colorMark(color, x, y, s = 1) {
+    if (color === 'yellow') return `<circle cx="${x}" cy="${y}" r="${1.4 * s}" fill="#fff"/>`;
+    if (color === 'pink') return `<path d="M${x - 2.5 * s} ${y}h${5 * s}" stroke="#fff" stroke-width="${1.4 * s}"/>`;
+    return '';
 }
 
 function bambooIcon(color, n, w = 6) {
     let html = `<svg class="bamboo-icon" viewBox="0 0 ${w + 2} ${n * 5 + 2}" width="${w + 2}" height="${n * 5 + 2}">`;
-    for (let i = 0; i < n; i++) html += `<rect x="1" y="${1 + i * 5}" width="${w}" height="4.4" rx="1" fill="${BAMBOO[color]}"/>`;
+    for (let i = 0; i < n; i++) html += `<rect x="1" y="${1 + i * 5}" width="${w}" height="4.4" rx="1" fill="${BAMBOO[color]}"/>${colorMark(color, 1 + w / 2, 3.2 + i * 5, w / 7)}`;
     return `${html}</svg>`;
 }
 
@@ -462,7 +469,7 @@ function renderActionbar(view) {
             html += '<button type="button" class="btn btn-ghost" data-action="skip">使わない</button>';
         } else if (view.turn.drawn) {
             html = view.turn.drawn.map((plot, i) => `<button type="button" class="pick${app.plotChoice === i ? ' on' : ''}" data-plot="${i}">
-                <svg viewBox="-22 -22 44 44"><polygon points="${hexPts(20)}" fill="${TILE_COLORS[plot.color]}" stroke="rgba(0,0,0,0.3)"/>${plot.improvement ? improvementIcon(plot.improvement, 0, 4, 1) : ''}</svg>
+                <svg viewBox="-22 -22 44 44"><polygon points="${hexPts(20)}" fill="${TILE_COLORS[plot.color]}" stroke="rgba(0,0,0,0.3)"/><polygon points="${hexPts(20)}" fill="url(#tex-${plot.color})"/>${plot.improvement ? improvementIcon(plot.improvement, 0, 4, 1) : ''}</svg>
                 <span>${COLOR_NAMES[plot.color]}${plot.improvement ? `・${IMPROVEMENT_NAMES[plot.improvement]}` : ''}</span></button>`).join('');
         } else if (app.mode === 'objective') {
             html = CARD_TYPES.map(t => `<button type="button" class="act" data-kind="${t}"${view.deckCounts[t] ? '' : ' disabled'}>
