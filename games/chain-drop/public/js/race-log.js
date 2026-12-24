@@ -31,6 +31,8 @@ export function createRaceLog(ops) {
             while (token.lastIndex < text.length) {
                 const match = token.exec(text);
                 if (!match || parseInt(match[1], 36).toString(36) !== match[1]) throw new Error('記録の形が違います');
+                // 進みのない 'S' は、write が書かない余分な印なので断る
+                if (match[1] === '0' && match[2] === 'S') throw new Error('記録の形が違います');
                 t += parseInt(match[1], 36);
                 entries.push([t, match[2]]);
             }

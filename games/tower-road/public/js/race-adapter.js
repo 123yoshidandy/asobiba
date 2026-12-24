@@ -97,6 +97,7 @@ const scoreOf = (game) => (game.wave ? game.wave * 1000 + game.lives * 10 : 0);
 const adapter = {
     order: 'score',
     diffLog: true,
+    seedless: true,   // 乱数を使わない（面と難しさだけで決まる）
 
     settings: {
         defaults: () => ({ map: MAPS[0].id, difficulty: 'normal', minutes: 10 }),
