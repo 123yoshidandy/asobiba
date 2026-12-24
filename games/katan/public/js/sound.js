@@ -5,6 +5,9 @@
  */
 
 import { music } from './music.js';
+import Sound from './sound/engine.mjs';
+
+const VOLUME = Sound.savedVolume().effects; // 一覧の設定の「効果音の大きさ」
 
 const LEGACY_KEY = 'katan.sound'; // 前の版の、効果音だけの ON/OFF
 
@@ -48,7 +51,7 @@ function tone({ frequency, type = 'sine', start = 0, duration = 0.15, volume = 0
     osc.frequency.setValueAtTime(frequency, t);
     if (slide) osc.frequency.exponentialRampToValueAtTime(slide, t + duration);
     gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.exponentialRampToValueAtTime(volume, t + 0.01);
+    gain.gain.exponentialRampToValueAtTime(volume * VOLUME, t + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
     osc.connect(gain).connect(context.destination);
     osc.start(t);
@@ -67,7 +70,7 @@ function noise({ start = 0, duration = 0.05, volume = 0.25, frequency = 1800 }) 
     filter.type = 'bandpass';
     filter.frequency.value = frequency;
     const gain = context.createGain();
-    gain.gain.value = volume;
+    gain.gain.value = volume * VOLUME;
     source.connect(filter).connect(gain).connect(context.destination);
     source.start(t);
 }

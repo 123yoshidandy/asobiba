@@ -4,6 +4,9 @@
  * ON/OFF は BGM と同じ「サウンド」のボタン1つで切り替える（music.js が、共通の音のプレイヤーの効果音の設定を setSoundEnabled で渡す）
  */
 
+import Sound from './sound/engine.mjs';
+
+const SAVED = Sound.savedVolume().effects; // 一覧の設定の「効果音の大きさ」
 let context = null;
 let enabled = false;
 
@@ -33,7 +36,7 @@ function tone({ frequency, type = 'sine', start = 0, duration = 0.15, volume = 0
     osc.frequency.setValueAtTime(frequency, t);
     if (slide) osc.frequency.exponentialRampToValueAtTime(slide, t + duration);
     gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.exponentialRampToValueAtTime(volume * MASTER_VOLUME, t + 0.01);
+    gain.gain.exponentialRampToValueAtTime(volume * MASTER_VOLUME * SAVED, t + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
     osc.connect(gain).connect(context.destination);
     osc.start(t);
@@ -52,7 +55,7 @@ function noise({ start = 0, duration = 0.05, volume = 0.25, frequency = 1800, ty
     filter.type = type;
     filter.frequency.value = frequency;
     const gain = context.createGain();
-    gain.gain.value = volume * MASTER_VOLUME;
+    gain.gain.value = volume * MASTER_VOLUME * SAVED;
     source.connect(filter).connect(gain).connect(context.destination);
     source.start(t);
 }
