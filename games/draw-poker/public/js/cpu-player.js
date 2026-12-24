@@ -22,7 +22,7 @@ import { createNormalizeLevel } from './cpu-levels.js';
 export const PROFILES = {
     easy: { simple: true, wild: 0.18, ruleDraw: true },
     normal: { noise: 0.12, ruleDraw: true },
-    strong: { samples: 48, model: true, bluff: 0.18, slow: 0.2 },
+    strong: { samples: 48, model: true, bluff: 0.18, slow: 0.2, foldFactor: 1.5, raiseMargin: 0.3 }, // 割に合わないコールは早めに降り、上げるのは勝ちが固いときだけ
     random: { random: true } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
 
