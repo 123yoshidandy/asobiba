@@ -165,7 +165,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .btn.choice.approach { color: #fff; background: linear-gradient(#e2554f, #b8302b); box-shadow: 0 4px 0 #7d1d1a; }
 .btn.choice.withdraw { color: #fff; background: linear-gradient(#4a86e0, #2c5cb0); box-shadow: 0 4px 0 #1b3a73; border: none; }
 .btn.recommended { outline: 3px solid var(--gold-light); outline-offset: 2px; }
-.status { margin: 0; min-height: 1.5em; text-align: center; font-size: 14px; font-weight: 700; color: var(--gold-light); line-height: 1.5; }
+.status { margin: 0; white-space: pre-line; min-height: 1.5em; text-align: center; font-size: 14px; font-weight: 700; color: var(--gold-light); line-height: 1.5; }
 /* 盤の置き場：SVG が置き場いっぱいに、縦横比を保って収まる */
 .board { flex: 1 1 0; min-height: 0; min-width: 0; touch-action: manipulation; }
 .board .fgboard { width: 100%; height: 100%; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .45)); }
