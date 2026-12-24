@@ -133,6 +133,9 @@ export const pickRandom = (games, random = Math.random) => {
     return games[Math.min(games.length - 1, Math.floor(random() * games.length))];
 };
 
+// 「おまかせ」の1本：直前に出したもの（previous）は続けて出さない（1本しかなければ、それを出す）
+export const pickAgain = (games, previous, random = Math.random) => pickRandom(games.length > 1 ? games.filter((game) => game !== previous) : games, random);
+
 // 「ランダム」の候補：表示中のゲームから、重ならないように最大 count 本をランダムに選ぶ（games 自体は変えない）。random は上と同じ
 export const CANDIDATES = 9;
 export const pickCandidates = (games, random = Math.random, count = CANDIDATES) => {
@@ -157,6 +160,10 @@ export const normalize = (text) => String(text)
     .toLowerCase()
     .replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
     .replace(/[\s・･\-‐–—_:：!！?？'’"“”.,、。&＆()（）「」『』]/g, '');
+
+// 長音（と波線）の有無の違いを吸収して当てる。短い語は当たりすぎるので、長音を除いて2文字以上のときだけ
+const loose = (text) => text.replace(/[ー〜~]/g, '');
+export const includesWord = (text, word) => text.includes(word) || (loose(word).length >= 2 && loose(text).includes(loose(word)));
 
 // 検索の言い換え。名前に書いていなくても、ジャンル・人数・遊びやすさの言葉で探せるようにする（data-keywords に入れる）。
 // 1文字の検索語（「2」「ろ」など）には使わない（matches）。名前・別名に当たったものを先に出す（searchRank）
@@ -282,7 +289,7 @@ const variantsFor = (game, word) => (game.variants ?? []).filter((variant) => {
     return rest.length > 0 && (game.name ?? '').split('/').some((name) => name.startsWith(rest));
 });
 // ゲームの札に出す、当たった遊び方（名前・原題に当たった語は数えない。重なりなし）
-export const variantHits = (game, q) => [...new Set(queryWords(q).filter((word) => !game.search.includes(word)).flatMap((word) => variantsFor(game, word)))];
+export const variantHits = (game, q) => [...new Set(queryWords(q).filter((word) => !includesWord(game.search, word)).flatMap((word) => variantsFor(game, word)))];
 
 // game は { search（正規化した名前・原題・フォルダ名）, variants（変わった遊び方の名前）, players（人数の一覧）, genres, minutes（[短い, 長い] か null）, weight（1〜5 か null）,
 //   timeRank・weightRank（全ゲームの中での順位。0 始まり。書いていなければ null）, fav（お気に入りか）, played（遊んだことがあるか）}
@@ -290,7 +297,7 @@ export const variantHits = (game, q) => [...new Set(queryWords(q).filter((word) 
 export const queryWords = (q) => q.split(/[\s　]+/).map(normalize).filter(Boolean);
 export const matches = (game, state) => {
     const words = queryWords(state.q);
-    if (!words.every((word) => game.search.includes(word) || (word.length >= 2 && (game.keywords ?? '').includes(word)) || variantsFor(game, word).length > 0)) return false;
+    if (!words.every((word) => includesWord(game.search, word) || (word.length >= 2 && includesWord(game.keywords ?? '', word)) || variantsFor(game, word).length > 0)) return false;
     if (state.fav && !game.fav) return false;
     // 人数：範囲の中の人数で遊べるものを残す（7人以上は「6人以上」として数える。5〜5 なら5人ちょうどで遊べるもの）
     if (state.players && !game.players.some((n) => Math.min(n, MANY_PLAYERS) >= state.players[0] && Math.min(n, MANY_PLAYERS) <= state.players[1])) return false;
@@ -312,8 +319,8 @@ const byAdded = (a, b) => (a.added ? (b.added ? (a.added < b.added ? 1 : a.added
 export const searchRank = (game, words) => Math.max(0, ...words.map((word) => {
     const names = (game.name ?? '').split('/').filter(Boolean);
     if (names.some((name) => name.startsWith(word))) return 0;
-    if (names.some((name) => name.includes(word))) return 1;
-    if (game.search.includes(word)) return 2;
+    if (names.some((name) => includesWord(name, word))) return 1;
+    if (includesWord(game.search, word)) return 2;
     return variantsFor(game, word).length > 0 ? 2.5 : 3;
 }));
 export const sortGames = (games, sort, q = '') => {

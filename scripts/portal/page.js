@@ -2,9 +2,9 @@
 // お気に入り：カードの ☆ で付け外しし、「★ お気に入り」で絞る。ログインしていればサーバーに置く（favorites.js）
 import { createFavorites } from './favorites.js';
 import { sharedSettings } from './settings-model.js';
-import { createRecent, recentShelf, frequentShelf, resumeShelf, similarShelf, SHOWN } from './recent.js';
+import { createRecent, recentShelf, frequentShelf, resumeShelf, similarShelf, SHOWN, RESUME_SHOWN } from './recent.js';
 import { currentUser, resolveStatsUrl } from './user-stats.js';
-import { EMPTY_STATE, queryWords, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, cycleGenre, hasExplicitConditions, createFilterMemory, isBeginnerPreset, toggleBeginner, TIME_CHOICES, WEIGHT_CHOICES, WEIGHT_LABELS, PLAYER_MIN, MANY_PLAYERS, normalizeRank, normalizePlayers, nextPlayed, matches, sortGames, resultsHeading, variantHits, pickRandom, pickCandidates } from './filter.js';
+import { EMPTY_STATE, queryWords, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, cycleGenre, hasExplicitConditions, createFilterMemory, isBeginnerPreset, toggleBeginner, TIME_CHOICES, WEIGHT_CHOICES, WEIGHT_LABELS, PLAYER_MIN, MANY_PLAYERS, normalizeRank, normalizePlayers, nextPlayed, matches, sortGames, resultsHeading, variantHits, normalize, pickAgain, pickCandidates } from './filter.js';
 import { createNews, newsText } from './news.js';
 
 const panel = document.getElementById('filters');
@@ -87,6 +87,18 @@ const showRecent = createShelf('recent', 'recent-list');
 const showFrequent = createShelf('frequent', 'frequent-list');
 const showSimilar = createShelf('similar', 'similar-list');
 const similarTitle = document.getElementById('similar-title');
+// 「途中のゲーム」は5本まで。多ければ「もっと見る」で全部を折り返して出す
+const resumeMore = document.getElementById('resume-more');
+let resumeExpanded = false;
+resumeMore?.addEventListener('click', () => { resumeExpanded = !resumeExpanded; renderShelves(); });
+const renderResume = (all) => {
+    showResume(resumeExpanded ? all : all.slice(0, RESUME_SHOWN));
+    if (!resumeMore) return;
+    resumeMore.hidden = all.length <= RESUME_SHOWN;
+    resumeMore.textContent = resumeExpanded ? '閉じる' : `もっと見る（あと${all.length - RESUME_SHOWN}本）`;
+    resumeMore.setAttribute('aria-expanded', String(resumeExpanded));
+    document.getElementById('resume-list').classList.toggle('expanded', resumeExpanded);
+};
 // 記録（stats.js）が知らせた、遊んだ時刻（送れていない結果・サーバーの lastPlayedAt）と、ゲームごとの回数
 let pendingRecent = [];
 let playCounts = {};
@@ -97,8 +109,8 @@ const renderShelves = () => {
     // 最近：時刻の分かるもの（端末・待ち行列・サーバーの lastPlayedAt）だけを新しい順（recent.js の recentShelf）
     // 設定（settings.js）で隠した欄は、空にして隠す
     const { shelves } = settings.get();
-    // 続きから：途中の対局が端末に残っているゲーム（recent.js の resumeShelf）
-    showResume(shelves.resume ? toCards(resumeShelf({ storage, timed: recent.list(pendingRecent), order: readingOrder })) : []);
+    // 途中のゲーム：途中の対局が端末に残っているゲーム（recent.js の resumeShelf）
+    renderResume(shelves.resume ? resumeShelf({ storage, timed: recent.list(pendingRecent), order: readingOrder }).map((game) => cardsByGame.get(game)).filter(Boolean) : []);
     showRecent(shelves.recent ? toCards(recentShelf({ timed: recent.list(pendingRecent) })) : []);
     // よく遊んでいる：記録のあるゲームを回数の多い順、同じ回数なら読みの順（recent.js の frequentShelf）。名前・記録がなければ隠れる
     showFrequent(shelves.frequent ? toCards(frequentShelf({ plays: playCounts, order: readingOrder })) : []);
@@ -189,8 +201,9 @@ if (settings.get().rememberFilters && !hasExplicitConditions(location.search)) {
 }
 const persistFilters = () => memory.save(settings.get().rememberFilters ? state : EMPTY_STATE);
 
-// 「ランダム」：いま表示されているゲーム（絞り込んでいれば、その中）から9本ほどを候補として出す。
-// 出ているときにもう一度押すと閉じ、閉じたあとに押すと引き直す。「この中から1つ選ぶ」で候補から1本を、カードを見える位置に動かして強調する（何も保存しない）
+// 「おまかせ」：いま表示されているゲーム（絞り込んでいれば、その中）から9本ほどを候補として出す。
+// 出ているときにもう一度押すと閉じ、閉じたあとに押すと引き直す。「おまかせで1本」は表示中の全部から1本を欄の中に見せ、
+// 「もう一度」で引き直す（直前の1本は続けて出さない。何も保存しない）
 const randomButton = document.getElementById('random-pick');
 const pickPanel = document.getElementById('pick-panel');
 const pickList = document.getElementById('pick-list');
@@ -199,7 +212,8 @@ const pickNote = document.getElementById('pick-note');
 const pickLink = document.getElementById('pick-link');
 let candidates = [];
 let picked = null;
-const clearPicked = () => { picked?.li.classList.remove('picked'); picked = null; pickNote.hidden = true; };
+let lastPicked = null;
+const clearPicked = () => { picked?.li.classList.remove('picked'); picked = null; pickNote.hidden = true; pickOne.textContent = 'おまかせで1本'; };
 const renderCandidates = () => {
     pickList.replaceChildren(...candidates.map((card) => {
         const li = document.createElement('li');
@@ -236,20 +250,20 @@ randomButton?.addEventListener('click', () => {
     else drawCandidates();
 });
 pickOne.addEventListener('click', () => {
-    const next = pickRandom(candidates);
+    const next = pickAgain(cards.filter((card) => !card.li.hidden), lastPicked);
     if (!next) return;
     clearPicked();
-    picked = next;
+    picked = lastPicked = next;
     next.li.classList.add('picked');
-    pickLink.textContent = next.li.querySelector('.name').textContent;
+    const icon = next.li.querySelector('img')?.cloneNode();
+    if (icon) { icon.width = 56; icon.height = 56; icon.loading = 'eager'; }
+    pickLink.replaceChildren(...(icon ? [icon] : []), next.li.querySelector('.name').textContent);
     pickLink.href = next.li.querySelector('a').getAttribute('href');
     pickNote.hidden = false;
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    next.li.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+    pickOne.textContent = 'もう一度';
 });
 
-let sorted
- = null;
+let sorted = null;
 const render = () => {
     // 並べる順（または、並べる順を決めていないときの検索の語）が変わったときだけ、カードを並べ直す。検索中は名前に当たったものが先
     const order = `${state.sort ?? ''}|${state.sort ? '' : queryWords(state.q).join(' ')}`;
@@ -332,7 +346,19 @@ const saveNow = () => {
 const scheduleSave = () => { if (saveTimer === null) saveTimer = setTimeout(saveNow, 250); };
 addEventListener('pagehide', () => { if (saveTimer !== null) saveNow(); });
 
-input.addEventListener('input', () => update({ q: input.value }));
+// 検索の別の呼び名（search-aliases.js）は、最初の画面では読まず、検索欄を使うときに読む
+let aliasesRequested = false;
+const loadAliases = () => {
+    if (aliasesRequested) return;
+    aliasesRequested = true;
+    import('./search-aliases.js').then(({ withAliases }) => {
+        for (const card of cards) card.search = withAliases(card.search, card.li.dataset.game, normalize);
+        sorted = null;
+        render();
+    }).catch(() => { aliasesRequested = false; }); // 読めなければ、次に検索欄を使うときに読み直す
+};
+input.addEventListener('focus', loadAliases);
+input.addEventListener('input', () => { loadAliases(); update({ q: input.value }); });
 // 送信してもページを読み直さない（スマホのキーボードの「検索」で閉じるだけ）
 input.form.addEventListener('submit', (event) => { event.preventDefault(); input.blur(); });
 
@@ -417,4 +443,5 @@ if (newsBar && fresh.length > 0) {
 
 panel.hidden = false;
 render();
+if (state.q) loadAliases();
 favorites.sync();

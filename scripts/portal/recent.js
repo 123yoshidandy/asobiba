@@ -10,6 +10,8 @@ export const RECENT_KEY = 'portal.recent';
 // 残す数と、欄に出す数
 export const KEEP = 20;
 export const SHOWN = 8;
+// 「途中のゲーム」に最初に出す数（残りは「もっと見る」）
+export const RESUME_SHOWN = 5;
 
 const isEntry = (value) => Boolean(value) && typeof value.game === 'string' && Number.isFinite(value.at);
 
@@ -63,18 +65,27 @@ export const frequentShelf = ({ plays = {}, order = [] } = {}) => {
         .map(([game]) => game);
 };
 
-// 「続きから遊べるゲーム」の並び（ゲームの名前の一覧）。途中の対局の保存が端末に残っているゲームを、最近遊んだ順（時刻の分からないものは後ろに、order の順）
-//   保存の名前は「<ゲーム>.save」の形（記号や大文字の違いは無視する）。中身は、空でない JSON の値かどうかだけを見る
+// 「途中のゲーム」の並び（ゲームの名前の一覧）。途中の対局の保存が端末に残っているゲームを、最近遊んだ順（時刻の分からないものは後ろに、order の順）
+//   保存の名前は「<ゲーム>.save」の形（記号や大文字の違いは無視する。packages/storage の createSaveSlot を使うゲームと、puzzle-kit の storage.js）。読むだけで、書き換えない
 const SAVE_NAME = /^(.+)[.:](?:save(?:\.v\d+)?|resume|cpu-game)$/;
-const SAVE_ALIASES = { burgundy: 'castles-of-burgundy' }; // 保存の名前がゲームの名前と違うもの
+const SAVE_ALIASES = { burgundy: 'castles-of-burgundy', rftg: 'race-for-the-galaxy', tm: 'terraforming-mars' }; // 保存の名前がゲームの名前と違うもの
 const plain = (name) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+// 人が1手でも動かした保存か（safe-storage.js の hasProgress と同じ考え。一人用のゲームの保存の形も見る）
+export const hasProgress = (saved) => {
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved) || Object.keys(saved).length === 0) return false;
+    if (Array.isArray(saved.commands)) {
+        if (saved.commands.length === 0) return saved.hole > 0; // 何ホールかを回る遊び方は、次のホールの始めでは操作が空
+        return saved.commands.some((entry) => !saved.players?.[entry?.playerId ?? entry?.seat]?.isCPU);
+    }
+    return !['log', 'moves'].some((key) => Array.isArray(saved[key]) && saved[key].length === 0);
+};
 
 const isSaved = (text) => {
     try {
-        const value = JSON.parse(text ?? 'null');
-        return typeof value === 'object' && value !== null;
+        return hasProgress(JSON.parse(text ?? 'null'));
     } catch {
-        return false;
+        return false; // 壊れた保存
     }
 };
 

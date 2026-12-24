@@ -2,7 +2,7 @@
 // 使い方: node --test scripts/portal/recent.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRecent, mergeRecent, recentShelf, frequentShelf, RECENT_KEY, KEEP, resumeShelf, similarShelf } from './recent.js';
+import { createRecent, mergeRecent, recentShelf, frequentShelf, RECENT_KEY, KEEP, resumeShelf, similarShelf, hasProgress } from './recent.js';
 
 const memoryStorage = (initial = {}) => {
     const data = new Map(Object.entries(initial));
@@ -110,4 +110,19 @@ test('〜が好きなら：ジャンルの近いゲームを、人数・難し�
     assert.deepEqual(similarShelf({ base: 'chess', games, played: new Set(['shogi']) }), ['go', 'unknown', 'party']);
     assert.deepEqual(similarShelf({ base: 'none', games }), []);
     assert.deepEqual(similarShelf(), []);
+});
+
+test('途中のゲーム：人が1手も動かしていない保存・空の保存は数えない', () => {
+    const players = [{ isCPU: false }, { isCPU: true }];
+    assert.equal(hasProgress({ players, commands: [] }), false);
+    assert.equal(hasProgress({ players, commands: [{ playerId: 1 }] }), false);
+    assert.equal(hasProgress({ players, commands: [{ playerId: 1 }, { seat: 0 }] }), true);
+    assert.equal(hasProgress({ seed: 1, commands: [] }), false);
+    assert.equal(hasProgress({ seed: 1, commands: [], hole: 2 }), true);
+    assert.equal(hasProgress({ seed: 1, commands: [{}, null] }), true);
+    assert.equal(hasProgress({ log: [] }), false);
+    assert.equal(hasProgress({ log: [1] }), true);
+    assert.equal(hasProgress({}), false);
+    assert.equal(hasProgress([]), false);
+    assert.equal(hasProgress(null), false);
 });
