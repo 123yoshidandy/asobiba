@@ -133,3 +133,10 @@ dialog h2:focus-visible { outline: none; }
 .zone:disabled { visibility: hidden; }
 /* 結果は盤に大きく出るので、知らせは読み上げだけにする */
 .toast { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+
+/* 遊び方の図（help-pictures.js） */
+.pic { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 8px; margin: 6px 0 10px; padding: 8px; border: 1px solid var(--panel-line); border-radius: 12px; background: rgba(0, 0, 0, .22); }
+.pic-panel { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; max-width: 100%; }
+.pic-cap { flex: 1 1 100%; font-size: 13px; line-height: 1.7; }
+.pic-panel { border-radius: 8px; overflow: hidden; line-height: 0; }
+.pic-canvas { display: block; max-width: 100%; height: auto; }
