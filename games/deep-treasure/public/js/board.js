@@ -35,7 +35,7 @@ export function renderTable(ctx) {
     const me = view.you === null ? null : view.players[view.you];
     const actor = view.actors[0];
     const others = view.players.filter(p => p !== me).map(p => `<div class="seat ${p.id === actor ? 'active' : ''}">
-        <div class="who"><span class="ellipsis">${ctx.who(p.id)}</span><span>人物${p.lords.length}・真珠${p.pearls}・${p.score.total}点</span></div>
+        <div class="who"><span class="ellipsis">${ctx.who(p.id)}</span><span class="score"><span>人<i>物</i>${p.lords.length}</span><i>・</i><span><i>真</i>珠${p.pearls}</span><i>・</i><span>${p.score.total}点</span></span></div>
         <div class="tribes">${summary(p.hand)}</div></div>`).join('');
     const dive = view.dive
         ? `<div class="dive">${cardHtml(view.dive.card, { cls: 'big' })}<span>${ctx.who(view.turn)}の探り ${view.dive.count}/${DIVE_MAX}枚目${view.phase === 'offer' ? `・${ctx.who(actor)}が買うか考え中` : ''}</span></div>` : '';

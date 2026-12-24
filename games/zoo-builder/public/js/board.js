@@ -35,7 +35,7 @@ function targets({ view, can, sel }) {
     return list;
 }
 
-const who = (ctx, p) => `<div class="who"><span class="ellipsis">${ctx.who(p.id)}</span><span>${p.score.total}点・柵${p.fences}</span></div>`;
+const who = (ctx, p) => `<div class="who"><span class="ellipsis">${ctx.who(p.id)}</span><span>${p.score.total}点<i>・</i></span><span>柵${p.fences}</span></div>`;
 
 export function renderTable(ctx) {
     const { view, can, sel, hint } = ctx;
