@@ -324,7 +324,7 @@ export default class UI {
         }
         this.token++;
         this.busy = false;
-        this.session = { ...session, done: game.over, reached: isCleared(game) };
+        this.session = { ...session, done: game.over, reached: isCleared(game), outcome: null };
         this.game = game;
         this.selected = null;
         this.shownScore = null;
@@ -343,6 +343,8 @@ export default class UI {
         // 時間制限の続きは、開いた時点から時計を進める（止めたまま盤を眺めて考えられないように）
         if (game.mode === 'time' && game.commands.length && !game.over) this.startTimer();
         this.persist();
+        // 終わった局面のまま保存が残っていたら、ここで結果を付ける
+        if (game.over && !session.online) this.finish();
     }
 
     // ---- 時間と保存 ----
@@ -442,6 +444,7 @@ export default class UI {
         if (command.type === 'swap' && game.mode === 'time') this.startTimer();
         this.persist();
         this.race?.changed(); // オンライン：記録を送る（手数を使い切っていれば確定する）
+        if (game.over && !this.isOnline) this.record(); // 動きの途中でホームに戻る・読み込み直すと finish まで来ないので、先に記録する
         this.updateActions();
         if (quiet) {
             this.paint(game.tiles, game.specials);
@@ -649,14 +652,26 @@ export default class UI {
         const s = this.session;
         const game = this.game;
         this.stopTimer();
-        s.done = true;
         // オンライン：結果は対戦の終わりに順位の窓で出す（記録・成績には数えない）
         if (s.online) {
+            s.done = true;
             music.play('notify');
             this.updateActions();
             this.toast('終了！ ほかの人を待っています');
             return;
         }
+        const { result, best } = this.record();
+        music.play(game.mode === 'moves' ? (result.cleared ? 'win' : 'lose') : (best.best ? 'win' : 'notify'));
+        this.updateActions();
+        this.cancelResult = Motion.afterIdle(() => this.showResult({ daily: s.kind === 'daily' ? s.dailyKey : null, ...result, moves: game.moves, target: game.target, best }), 500);
+    }
+
+    // 終わった対局の結果を、記録と保存に付ける（1回だけ。2回目は同じ結果を返す）
+    record() {
+        const s = this.session;
+        const game = this.game;
+        if (s.outcome) return s.outcome;
+        s.done = true;
         const cleared = isCleared(game);
         const result = { mode: game.mode, score: game.score, cleared, maxChain: game.maxChain, hints: s.hints };
         let best = {};
@@ -673,9 +688,8 @@ export default class UI {
             recordResult({ game: GAME, id: `${GAME}-${s.seed}-${game.mode}-${s.started ?? 0}`, outcome: game.mode === 'moves' ? (cleared ? 'win' : 'loss') : null });
         }
         save('stats', this.stats);
-        music.play(game.mode === 'moves' ? (cleared ? 'win' : 'lose') : (best.best ? 'win' : 'notify'));
-        this.updateActions();
-        this.cancelResult = Motion.afterIdle(() => this.showResult({ daily: s.kind === 'daily' ? s.dailyKey : null, ...result, moves: game.moves, target: game.target, best }), 500);
+        s.outcome = { result, best };
+        return s.outcome;
     }
 
     showResult({ daily, mode, score, cleared, moves, maxChain, hints, target, best }) {
