@@ -23,6 +23,11 @@ export const rankOf = (card) => card % RANKS;
 // マークの番号（0 スペード・1 ハート・2 ダイヤ・3 クラブ）
 export const suitOf = (card) => Math.floor(card / RANKS) % 4;
 export const isRed = (suit) => suit === 1 || suit === 2;
+
+// 重ね方：standard は同じマーク、streets は色違い（ストリーツ）。知らない値・古い保存は standard
+export const RULE_IDS = ['standard', 'streets'];
+export const RULE_LABELS = { standard: '同じマーク', streets: '色違い' };
+export const normalizeRule = (rule) => (RULE_IDS.includes(rule) ? rule : 'standard');
 // マークとランクから、その札の1枚（遊び方の図・テスト用。copy は2組のどちらか）
 export const cardOf = (suit, rank, copy = 0) => (suit + 4 * copy) * RANKS + rank;
 // 組札 f のマーク
@@ -39,11 +44,12 @@ export function mixSeed(base, index) {
 // 文字列（日付など）からシードを作る
 export const seedFromText = (text) => hashSeed(text);
 
-export function createGame({ seed }) {
+export function createGame({ seed, rule }) {
     const deck = shuffle(Array.from({ length: CARDS }, (_, i) => i), createRandom(seed));
     const tableau = Array.from({ length: PILES }, () => deck.splice(0, PILE_START));
     return {
         seed: seed >>> 0,
+        rule: normalizeRule(rule),
         stock: deck, // 最後の要素が一番上（次にめくる札）
         waste: [], // 捨て札（最後の要素が一番上）
         tableau, // 場の列（最後の要素が一番下に見える札＝動かせる札）
@@ -72,8 +78,9 @@ export function topCard(game, from) {
     return undefined;
 }
 
-// card を below の上に重ねられるか：同じマークで、ランクが1つ小さい
-export const stacksOn = (card, below) => suitOf(card) === suitOf(below) && rankOf(card) + 1 === rankOf(below);
+// card を below の上に重ねられるか：ランクが1つ小さく、マークが同じ（streets は色が違う）
+export const stacksOn = (card, below, rule = 'standard') => (rule === 'streets' ? isRed(suitOf(card)) !== isRed(suitOf(below)) : suitOf(card) === suitOf(below))
+    && rankOf(card) + 1 === rankOf(below);
 
 // 動かせない理由（動かせるなら null）
 export function moveError(game, { from, to }) {
@@ -84,7 +91,7 @@ export function moveError(game, { from, to }) {
     if (card === undefined) return '動かす札がありません';
     const target = game.tableau[to];
     if (!target.length) return null;
-    return stacksOn(card, target[target.length - 1]) ? null : '同じマークで、数字が1つ大きい札の上にだけ重ねられます';
+    return stacksOn(card, target[target.length - 1], game.rule) ? null : `${game.rule === 'streets' ? '色違い' : '同じマーク'}で、数字が1つ大きい札の上にだけ重ねられます`;
 }
 
 // card を積める組札（なければ -1）。同じマークの2つのうち、ちょうど次のランクを待っている最初のもの
@@ -158,8 +165,8 @@ export function applyCommand(game, command) {
 }
 
 // シードと操作の列から局面を再現する（正しくない操作があれば投げる）
-export function replay({ seed, commands = [] }) {
-    const game = createGame({ seed });
+export function replay({ seed, rule, commands = [] }) {
+    const game = createGame({ seed, rule });
     for (const command of commands) {
         const result = applyCommand(game, command);
         if (!result.ok) throw new Error(`再現できない操作: ${JSON.stringify(command)}（${result.error}）`);
@@ -170,7 +177,7 @@ export function replay({ seed, commands = [] }) {
 // 元に戻す：最後の操作を除いた局面（戻すものがなければ null）
 export function undo(game) {
     if (!game.commands.length) return null;
-    return replay({ seed: game.seed, commands: game.commands.slice(0, -1) });
+    return replay({ seed: game.seed, rule: game.rule, commands: game.commands.slice(0, -1) });
 }
 
 // 今できる操作の一覧（めくるを含む）

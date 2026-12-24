@@ -32,6 +32,12 @@
             <h1 data-title-size="l" class="logo">Forty Thieves</h1>
             <p class="subtitle">フォーティーシーブズ</p>
             <div class="setup">
+                <div class="row"><span class="row-label">重ね方</span>
+                    <div id="rule" class="rule-choice" role="radiogroup" aria-label="重ね方">
+                        <button type="button" role="radio" data-rule="standard" aria-checked="true">同じマーク</button>
+                        <button type="button" role="radio" data-rule="streets" aria-checked="false">色違い</button>
+                    </div>
+                </div>
                 <div class="row"><span class="row-label">解ける配置だけ</span>
                     <button type="button" id="solvable" class="switch" role="switch" aria-checked="true" aria-label="解ける配置だけ"><span class="knob"></span></button>
                 </div>
@@ -114,6 +120,7 @@
             <p>列の札の上には、<strong>同じマークで、数字が1つ小さい札</strong>を重ねられます。</p>
             <div data-pic="stack"></div>
             <p>空いた列には、どの札でも置けます。</p>
+            <p>タイトルの「重ね方」を<strong>色違い</strong>にすると、ストリーツという易しい型になります。列に重ねられるのは、<strong>色（赤・黒）が違って、数字が1つ小さい札</strong>です。組札は同じマークのままで、ほかの決まりも同じです。記録は分かれます。今日の問題は、同じマークです。</p>
             <div data-pic="empty"></div>
             <h3>山札と捨て札</h3>
             <p>山札（左上）を押すと、1枚めくって、捨て札になります。捨て札の一番上の札は、列や組札へ動かせます。<strong>山札は1回しかめくれません</strong>（めくり直しはありません）。</p>
@@ -131,7 +138,7 @@
             <p>札を押すと、置ける場所へ自動で動きます（組札、同じマークの札の上、空いた列の順）。指でつまんで、置きたい列や組札へ運ぶこともできます。山札は、押すか「めくる」でめくります。</p>
             <p><strong>元に戻す</strong>は何手でも戻せます。<strong>ヒント</strong>は、上がりまでの手順を探して、次の1手を光らせます。手順が見つからないときは、よさそうな手をすすめます。山札がなくなって、どう動かしても進めなくなったら、画面の下に知らせと「元に戻す」「新しいゲーム」を出し続けます。</p>
             <h3>オンライン</h3>
-            <p>「オンラインで遊ぶ」では、2〜4人（CPU も入れられます）が<strong>同じ配牌</strong>で同時に遊び、<strong>上がった順</strong>に並びます。上がれなかった人は、制限時間の終わりに組札の枚数が多い順です。画面の上に、残り時間と全員の進みが出ます。ヒント・元に戻す・やり直しは使えません。</p>
+            <p>「オンラインで遊ぶ」では、2〜4人（CPU も入れられます）が<strong>同じ配牌</strong>で同時に遊び、<strong>上がった順</strong>に並びます。上がれなかった人は、制限時間の終わりに組札の枚数が多い順です。画面の上に、残り時間と全員の進みが出ます。ヒント・元に戻す・やり直しは使えません。重ね方は、部屋の設定で選びます。</p>
         </div>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>

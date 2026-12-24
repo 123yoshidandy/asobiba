@@ -23,8 +23,8 @@ function solvedLog() {
 
 describe('オンライン（同じ配牌で上がりの早さを競う）の定義', () => {
     it('ロビーの設定は時間・CPU の強さ。知らない値は断る', () => {
-        expect(definition.settings.defaults()).toEqual({ minutes: 20, cpuLevel: 'normal' });
-        expect(definition.settings.validate({ minutes: 10 }, definition.settings.defaults())).toEqual({ minutes: 10, cpuLevel: 'normal' });
+        expect(definition.settings.defaults()).toEqual({ minutes: 20, rule: 'standard', cpuLevel: 'normal' });
+        expect(definition.settings.validate({ minutes: 10 }, definition.settings.defaults())).toEqual({ minutes: 10, rule: 'standard', cpuLevel: 'normal' });
         expect(() => definition.settings.validate({ minutes: 5 }, definition.settings.defaults())).toThrow(GameError);
         expect(() => definition.settings.validate({ minutes: 'x' }, definition.settings.defaults())).toThrow(GameError);
     });

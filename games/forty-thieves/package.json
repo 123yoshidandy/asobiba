@@ -9,6 +9,9 @@
   },
   "portal": {
     "playingCards": true,
+    "variants": [
+      "ストリーツ"
+    ],
     "original": "Forty Thieves",
     "aliases": [
       "フォーティーシーブズ",

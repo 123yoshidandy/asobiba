@@ -10,17 +10,20 @@
  * 中では、札を「マーク×13＋ランク」の数（0〜51）で持つ（2組のどちらかは区別しない）
  */
 
-import { PILES, FOUNDATIONS, RANKS, mixSeed, createGame } from './game.js';
+import { PILES, FOUNDATIONS, RANKS, mixSeed, createGame, isRed } from './game.js';
 
 export const DAILY_MAX_NODES = 12000; // 解ける配置の候補1つを調べる局面の数
 export const DAILY_TRIES = 80; // 解ける配置を探すとき、調べる候補の数
 
 const rank = (code) => code % RANKS;
 const suit = (code) => Math.floor(code / RANKS);
+// 列の below の上に code を重ねられるか（alt は色違いの重ね方）
+const fits = (alt, code, below) => (alt ? isRed(suit(below)) !== isRed(suit(code)) : suit(below) === suit(code)) && rank(below) === rank(code) + 1;
 
 function toNode(game) {
     const code = (card) => card % 52;
     return {
+        alt: game.rule === 'streets',
         cols: game.tableau.map(pile => pile.map(code)),
         waste: game.waste.map(code),
         stockN: game.stock.length,
@@ -50,9 +53,10 @@ function foundationOf(node, code) {
 }
 
 // 組札へ積んでも損をしないか：その札の上に置く札（同じマークの1つ小さい札）が、もう場に残っていない
+// 色違いの重ね方は、積める札は全部積む（損をする場合もあるが、枝が減って、上がる手順がずっと多く見つかる。見つかった手順は正しい）
 function isSafe(node, code, f) {
     const r = rank(code);
-    if (r <= 1) return true;
+    if (r <= 1 || node.alt) return true;
     const s = suit(code);
     return Math.min(node.fh[s * 2], node.fh[s * 2 + 1]) >= r;
 }
@@ -101,7 +105,7 @@ function evaluate(node, stock) {
     for (const col of node.cols) {
         if (!col.length) h += 25;
         for (let i = 1; i < col.length; i++) {
-            if (suit(col[i]) === suit(col[i - 1]) && rank(col[i]) + 1 === rank(col[i - 1])) h += 1;
+            if (fits(node.alt, col[i], col[i - 1])) h += node.alt ? 8 : 1;
         }
     }
     // 次に積みたい札が、どれだけ深く埋まっているか
@@ -164,7 +168,7 @@ function expand(node, stock) {
                 continue;
             }
             const below = target[target.length - 1];
-            if (suit(below) !== suit(code) || rank(below) !== rank(code) + 1) continue;
+            if (!fits(node.alt, code, below)) continue;
             push({ type: 'move', from, to }, (next) => { next.cols[to].push(take(next)); });
         }
     }
@@ -294,10 +298,10 @@ export function isDeadEnd(game, { maxNodes = DEAD_END_MAX_NODES } = {}) {
  * 解ける配置の候補を、順に調べる（1つ調べるたびに { seed, solved } を返す。画面は、その間に描画へ戻れる）
  * base と番号から決まるシードを順に試し、解けると分かったところで終わる
  */
-export function* solvableCandidates(base, { tries = DAILY_TRIES, maxNodes = DAILY_MAX_NODES } = {}) {
+export function* solvableCandidates(base, { tries = DAILY_TRIES, maxNodes = DAILY_MAX_NODES, rule } = {}) {
     for (let i = 0; i < tries; i++) {
         const seed = mixSeed(base, i);
-        const solved = solve(createGame({ seed }), { maxNodes }).status === 'solved';
+        const solved = solve(createGame({ seed, rule }), { maxNodes }).status === 'solved';
         yield { seed, solved };
         if (solved) return;
     }
