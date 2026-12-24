@@ -4,7 +4,7 @@
  * 問題・状態・入力の形は logic.js の先頭。理屈だけで解ける問題だけを作るので、解は1つ
  */
 
-import { generate, countSolutions, violations, nextDeduction, SPECS, SIDES } from './logic.js';
+import { generate, countSolutions, violations, nextDeduction, isPark, tallestOf, variantSeed, variantOfSeed, SPECS, SIDES } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
 import { randomInt } from '../../random.js';
@@ -37,26 +37,29 @@ const lineName = (unit) => (unit.kind === 'row' ? `上から${unit.index + 1}行
 const cellName = (size, cell) => `上から${Math.floor(cell / size) + 1}行目・左から${(cell % size) + 1}列目`;
 
 // 理由の文：マスの候補を減らした手がかりから、いちばん分かりやすいものを選ぶ
+const valueName = (puzzle, v) => (isPark(puzzle) && v === puzzle.size ? '空き地' : String(v));
+
 function reason(puzzle, d) {
-    const n = puzzle.size;
+    const n = tallestOf(puzzle);
+    const value = valueName(puzzle, d.value);
     const one = d.events.find(e => e.type === 'one');
-    if (d.rule === 'naked' && one) return `${SIDE_NAMES[one.side]}の数字が 1 なので、1棟しか見えません。いちばん手前は、いちばん高い ${n} です`;
+    if (d.rule === 'naked' && one) return `${SIDE_NAMES[one.side]}の数字が 1 なので、1棟しか見えません。いちばん手前は、いちばん高い ${n} です${isPark(puzzle) ? '（空き地ではないと分かっています）' : ''}`;
     const line = d.events.filter(e => e.type === 'line').at(-1);
     if (line) {
         const sides = [line.a ? `${SIDE_NAMES[line.unit.a]}の ${line.a}` : '', line.b ? `${SIDE_NAMES[line.unit.b]}の ${line.b}` : ''].filter(Boolean).join(' と ');
         const why = sides ? `外の数字（${sides}）に合う並べ方` : '入れられる数字を組み合わせた並べ方';
         return d.rule === 'naked'
-            ? `${lineName(line.unit)}の${why}を調べると、ここに入るのは ${d.value} だけです`
-            : `${lineName(line.unit)}の${why}を調べると、${lineName(d.unit)}で ${d.value} が入れるのはここだけになります`;
+            ? `${lineName(line.unit)}の${why}を調べると、ここに入るのは ${value} だけです`
+            : `${lineName(line.unit)}の${why}を調べると、${lineName(d.unit)}で ${value} が入れるのはここだけになります`;
     }
     const bound = d.events.find(e => e.type === 'bound');
     if (bound) {
         const text = `${SIDE_NAMES[bound.side]}の ${bound.clue} 棟を見せるには、手前に高いビルを置けません`;
-        return d.rule === 'naked' ? `${text}。ここに入るのは ${d.value} だけです` : `${text}。${lineName(d.unit)}で ${d.value} が入れるのは、ここだけです`;
+        return d.rule === 'naked' ? `${text}。ここに入るのは ${value} だけです` : `${text}。${lineName(d.unit)}で ${value} が入れるのは、ここだけです`;
     }
     return d.rule === 'naked'
-        ? `同じ行と列にある数字をのぞくと、ここに入るのは ${d.value} だけです`
-        : `${lineName(d.unit)}で ${d.value} が入れるのは、このマスだけです`;
+        ? `同じ行と列にある数字をのぞくと、ここに入るのは ${value} だけです`
+        : `${lineName(d.unit)}で ${value} が入れるのは、このマスだけです`;
 }
 
 const sizeLabel = (difficulty) => `${SPECS[difficulty].size}×${SPECS[difficulty].size}`;
@@ -67,13 +70,21 @@ const skyscrapers = {
     rules: [
         'マスの数字はビルの高さです。どの行・どの列にも、1 から盤の大きさまでの高さを1つずつ入れます（4×4 なら 1〜4）。',
         '外の数字は、そこから行や列をのぞいたときに見えるビルの数です。高いビルの後ろにある低いビルは、隠れて見えません。',
-        '外の数字がないところは、何棟見えてもかまいません。色のついたマスは、はじめから入っている数字です。答えは1つに決まります。'
+        '外の数字がないところは、何棟見えてもかまいません。色のついたマスは、はじめから入っている数字です。答えは1つに決まります。',
+        'タイトル画面の「盤」で「空き地」を選ぶと、どの行・列にも空き地が1つずつ入り、ビルの高さは 1 から（盤の大きさ − 1）までになります（5×5 なら 1〜4 と空き地）。空き地は数に入らず、後ろのビルを隠しません。'
     ],
     controls: 'マスを押して選び、下の数字のボタンで入れます。「メモ」で候補を小さく書き、「消す」で消します。外の数字を押すと、その意味が出ます。',
     controlsShort: 'マスを選び、下の数字で入れる',
     difficulties: { easy: sizeLabel('easy'), normal: sizeLabel('normal'), hard: `${sizeLabel('hard')}（手がかりが少なめ）` },
     cpuSecondsPerStep: 4,
     examples,
+
+    variants: {
+        label: '盤',
+        options: [{ id: 'standard', label: 'ふつう' }, { id: 'park', label: '空き地' }],
+        seed: variantSeed,
+        of: variantOfSeed
+    },
 
     generate,
 
@@ -129,7 +140,7 @@ const skyscrapers = {
         const d = nextDeduction(puzzle, grid, 2);
         if (d) return { input: { type: 'set', cell: d.cell, value: d.value }, cells: [d.cell], message: reason(puzzle, d) };
         const cell = grid.indexOf(0);
-        return { answerOnly: true, input: { type: 'set', cell, value: answer[cell] }, cells: [cell], message: `${cellName(puzzle.size, cell)}は ${answer[cell]} です` };
+        return { answerOnly: true, input: { type: 'set', cell, value: answer[cell] }, cells: [cell], message: `${cellName(puzzle.size, cell)}は ${valueName(puzzle, answer[cell])} です` };
     },
 
     randomInput(puzzle, state, random) {

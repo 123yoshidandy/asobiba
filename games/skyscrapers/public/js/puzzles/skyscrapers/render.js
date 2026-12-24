@@ -5,7 +5,7 @@
  */
 
 import { injectStyle, el, svg, observeSize } from '../common/dom.js';
-import { unitsOf, violations, visible } from './logic.js';
+import { unitsOf, violations, visible, heightsOf, isPark, tallestOf } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
 const CSS = `
@@ -28,6 +28,9 @@ const CSS = `
 .sky .hit.focus { fill: var(--accent-soft); }
 .sky .err { fill: none; stroke: var(--error); stroke-width: 3; stroke-dasharray: 5 3; pointer-events: none; }
 .sky .mini { fill: var(--error); font-weight: 800; }
+.sky .tree { fill: var(--accent); pointer-events: none; }
+.sky .tree.given { fill: var(--ink); }
+.sky .tree.error { fill: var(--error); }
 .sky .done { fill: var(--ink-soft); }
 .sky-pad { display: flex; flex-direction: column; gap: 6px; }
 .sky-pad .row { display: flex; gap: 5px; }
@@ -45,6 +48,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     injectStyle('skyscrapers', CSS);
     const { size, clues, givens } = puzzle;
     const n = size * size;
+    const park = isPark(puzzle) ? size : 0;    // 空き地を表す値（ふつうの盤では 0）
+    const tall = tallestOf(puzzle);
     const total = size + 1.6;       // 外の数字の分を両側に 0.8 ずつ
     let state = initial;
     let decoration = {};
@@ -59,7 +64,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const root = el('div', { class: 'sky' });
     const board = svg('svg', { viewBox: `-0.82 -0.82 ${total + 0.04} ${total + 0.04}`, role: 'img', 'aria-label': '盤面' });
     const note = el('p', { class: 'sky-note', 'aria-live': 'polite' }, [LEGEND]);
-    const digitButtons = Array.from({ length: size }, (_, i) => el('button', { type: 'button', class: 'digit', 'aria-label': `${i + 1} を入れる` }, [String(i + 1)]));
+    const digitButtons = Array.from({ length: size }, (_, i) => el('button', { type: 'button', class: 'digit', 'aria-label': i + 1 === park ? '空き地を入れる' : `${i + 1} を入れる` }, [i + 1 === park ? '空地' : String(i + 1)]));
     const memoButton = el('button', { type: 'button', class: 'tool', 'aria-pressed': 'false' }, ['メモ']);
     const eraseButton = el('button', { type: 'button', class: 'tool' }, ['消す']);
     const pad = el('div', { class: 'sky-pad' }, [el('div', { class: 'row' }, digitButtons), el('div', { class: 'row' }, [memoButton, eraseButton])]);
@@ -101,6 +106,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         node.textContent = content;
         return node;
     };
+    // 空き地の木（cx, cy を中心に、高さ s）
+    const tree = (cls, cx, cy, s) => svg('path', { class: cls, d: `M${cx} ${cy - s / 2}L${cx + s * 0.38} ${cy + s * 0.22}H${cx + s * 0.08}V${cy + s / 2}H${cx - s * 0.08}V${cy + s * 0.22}H${cx - s * 0.38}Z` });
     const lineOf = (spot) => {
         const line = spot.unit.cells.map(c => state.values[c]);
         return spot.side === spot.unit.a ? line : line.reverse();
@@ -118,7 +125,12 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             cellRects[i].classList.toggle('recommended', lit.has(i));
             cellRects[i].classList.toggle('selected', i === selected && !lit.has(i));
             cellRects[i].setAttribute('aria-label', `${row + 1}行${col + 1}列 ${v ? `${givens[i] ? '最初の数字 ' : ''}高さ ${v}` : '空き'}`);
-            if (v) {
+            if (park && v === park) cellRects[i].setAttribute('aria-label', `${row + 1}行${col + 1}列 ${givens[i] ? '最初の' : ''}空き地`);
+            if (park && v === park) {
+                const node = tree(`tree${givens[i] ? ' given' : errors.has(i) ? ' error' : ''}`, col + 0.5, row + 0.5, 0.64);
+                nodes.push(node);
+                if (prev && prev[i] !== v) fresh.push(node);
+            } else if (v) {
                 nodes.push(svg('rect', { class: 'bar', x: col + 0.82, y: row + 0.92 - 0.82 * (v / size), width: 0.1, height: 0.82 * (v / size) }));
                 const digit = text(`digit${givens[i] ? ' given' : errors.has(i) ? ' error' : ''}`, col + 0.46, row + 0.53, 0.62, String(v));
                 nodes.push(digit);
@@ -127,7 +139,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
                 for (let d = 1; d <= size; d++) {
                     if (!(state.notes[i] & (1 << d))) continue;
                     const k = d - 1;
-                    nodes.push(text('memo', col + ((k % 3) + 0.5) / 3, row + (Math.floor(k / 3) + 0.5) / 2, 0.3, String(d)));
+                    const [x, y] = [col + ((k % 3) + 0.5) / 3, row + (Math.floor(k / 3) + 0.5) / 2];
+                    nodes.push(d === park ? tree('tree', x, y, 0.3) : text('memo', x, y, 0.3, String(d)));
                 }
             }
             if (errors.has(i)) nodes.push(svg('rect', { class: 'err', x: col + 0.07, y: row + 0.07, width: 0.86, height: 0.86, 'vector-effect': 'non-scaling-stroke' }));
@@ -135,7 +148,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         spots.forEach((spot, index) => {
             const line = lineOf(spot);
             const full = line.every(Boolean) && new Set(line).size === size;
-            const bad = line.every(Boolean) && visible(line) !== spot.clue;
+            const bad = line.every(Boolean) && visible(heightsOf(puzzle, line)) !== spot.clue;
             const ok = full && !bad;
             spot.hit.classList.toggle('focus', focus === index);
             nodes.push(text(`clue${bad ? ' bad' : ok ? ' ok' : ''}`, spot.x, spot.y + 0.02, 0.5, String(spot.clue)));
@@ -152,9 +165,9 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             const spot = spots[focus];
             const line = lineOf(spot);
             message = `${SIDE_NAMES[spot.side]}から見ると ${spot.clue} 棟`;
-            if (line.every(Boolean)) message += `（いまは ${visible(line)} 棟）`;
-            else if (spot.clue === 1) message += `。手前がいちばん高い ${size} です`;
-            else if (spot.clue === size) message += `。手前から 1・2…${size} の順です`;
+            if (line.every(Boolean)) message += `（いまは ${visible(heightsOf(puzzle, line))} 棟）`;
+            else if (spot.clue === 1) message += park ? `。いちばん手前のビルが、いちばん高い ${tall} です` : `。手前がいちばん高い ${size} です`;
+            else if (spot.clue === tall) message += park ? `。ビルは手前から 1・2…${tall} の順です` : `。手前から 1・2…${size} の順です`;
         }
         if (warn) message = warn;
         note.textContent = message;
