@@ -196,7 +196,11 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .pad[data-state="mine"] { border-color: var(--accent); background: rgba(255, 192, 74, .1); }
 .pad[data-state="over"] { cursor: default; }
 .pad[data-state="wait"] { cursor: default; opacity: .85; }
+.turn-info .round { margin-right: 2px; font-size: 11px; color: var(--muted); }
+.chip-owner { margin: 0 0 -6px; min-height: 16px; max-width: 92%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; line-height: 16px; color: var(--muted); }
 .dart-chips { display: flex; gap: 8px; }
+.dart-chips.old { opacity: .5; }
+#layer-aim.cancelling, .loupe.cancelling { opacity: .35; }
 .dchip { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 74px; padding: 4px 8px; border-radius: 10px; background: rgba(0, 0, 0, .3); border: 1px solid var(--panel-line); }
 .dchip b { font-size: 20px; line-height: 1.2; }
 .dchip i { font-style: normal; font-size: 11px; color: var(--muted); }
