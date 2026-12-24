@@ -350,6 +350,7 @@ export default class UI {
 
     async startFree() {
         save('start', this.settings);
+        this.cancelResult?.(); // 上がった直後に始めても、前の結果の窓を出さない
         this.closeDialogs();
         this.paused = false;
         this.persist();

@@ -139,6 +139,15 @@ export function testSoloRestart({ UI, normalizeStats, settings = {}, row, finish
             expect(read('.daily')).toBe(daily);
         });
 
+        it('新しく始めると、前の結果の窓の予約を取り消す', async () => {
+            const ui = open();
+            await start(ui);
+            let cancelled = 0;
+            ui.cancelResult = () => { cancelled++; };
+            await start(ui);
+            expect(cancelled).toBeGreaterThan(0);
+        });
+
         it('手を動かさずにやめた回は、数えない', async () => {
             const ui = open();
             await start(ui);
