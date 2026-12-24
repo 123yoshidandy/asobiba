@@ -55,6 +55,8 @@ export const setNardi = (on) => { nardi = !!on; };
  */
 export function checkerXY(bottom, owner, i, index, count) {
     const mine = owner === bottom;
+    // まだ入れていない駒（エイシー・ドゥーシー）：バーの端にまとめて置く（下の人は入る側の上の端）
+    if (i === 26) return [BAR_X, mine ? TOP + R : BOTTOM - R];
     if (i === 25) {
         // バー：下の人の駒は真ん中より上（入る先の側）、上の人の駒は下
         // 真ん中のキューブ（高さ 32）と重ならないように、その外から並べる
@@ -114,9 +116,14 @@ export function drawCheckers(layer, board, bottom, { hide = [] } = {}) {
     layer.replaceChildren();
     for (const owner of [0, 1]) {
         const side = board[owner];
-        for (let i = 0; i <= 25; i++) {
+        for (let i = 0; i < side.length; i++) {
             let n = side[i];
             n -= hide.filter(h => h.owner === owner && h.from === i).length;
+            if (i === 26) {
+                // 入れていない駒は、1個にまとめて数を書く
+                if (n > 0) drawChecker(layer, owner, ...checkerXY(bottom, owner, i, 0, n), n);
+                continue;
+            }
             for (let j = 0; j < n; j++) {
                 const [x, y] = checkerXY(bottom, owner, i, j, n);
                 if (i === 0) drawSlab(layer, owner, x, y);
@@ -178,6 +185,7 @@ export function drawCube(layer, cube, bottom) {
 
 // ポイント・バー・置き場を押す範囲（下の人から見た番号）
 export function hitRect(k) {
+    if (k === 26) return { x: LX + PW * 6, y: TOP, width: BAR_W, height: R * 2 + 4 };
     if (k === 25) return { x: LX + PW * 6, y: TOP, width: BAR_W, height: BOTTOM - TOP };
     if (k === 0) return { x: TRAY_X - 4, y: MID, width: TRAY_W + 8, height: BOTTOM - MID };
     const x = pointX(k) - PW / 2;

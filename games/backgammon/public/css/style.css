@@ -376,3 +376,6 @@ dialog h2:focus-visible { outline: none; }
 /* 押す範囲を、見た目を変えずに広げる */
 .topbar .icon-btn { position: relative; }
 .topbar .icon-btn::after { content: ''; position: absolute; inset: -3px -2px; }
+
+/* エイシー・ドゥーシー：ゾロ目を選ぶ6つのボタン */
+#actions .btn.choose { min-width: 0; padding-left: 0; padding-right: 0; flex: 1 1 0; max-width: 54px; }

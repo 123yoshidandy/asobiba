@@ -12,11 +12,16 @@
  * - 頭から出せるのは、1回の番で1個。その人の最初の番が 3・3、4・4、6・6 なら2個
  * - 相手の駒が1個も先にいないまま、6つ以上続けて塞ぐことはできない（1歩ごとに確かめる）
  *
+ * エイシー・ドゥーシー（acey）：全部の駒を盤の外に持って始める。board[p][26] が、まだ入れていない駒の数（盤の長さが27）
+ * - バーの駒と同じ入り方（相手のインナーボードへ）。ただし、バーと違って、残っていても盤の駒を動かせる
+ * - 打たれた駒はバーへ。バーの駒は、ふつうと同じで先に入れる
+ *
  * 1歩は [from, die]（どの駒を、どの目で動かすか）。ベアオフで目より大きく動かすときも、使った目で書く
  */
 
 export const CHECKERS = 15;
 export const BAR = 25;
+export const RESERVE = 26;
 export const OFF = 0;
 
 // 最初の並べ方（自分から見て）：24 に2個、13 に5個、8 に3個、6 に5個
@@ -60,19 +65,22 @@ function traps(board, p, from, to) {
 
 export function createBoard(layout = START) {
     const side = () => {
-        const a = new Array(26).fill(0);
+        const a = new Array(layout[RESERVE] ? RESERVE + 1 : BAR + 1).fill(0);
         for (const [point, n] of Object.entries(layout)) a[Number(point)] = n;
         return a;
     };
     return [side(), side()];
 }
 
+// エイシー・ドゥーシーの始め（全部が盤の外）
+export const aceyStart = (short) => ({ [RESERVE]: checkersOf(short) });
+
 export const cloneBoard = (board) => [board[0].slice(), board[1].slice()];
 export const boardKey = (board) => board[0].join(',') + '|' + board[1].join(',');
 
 // 全部の駒がインナーボード（1〜6）かベアオフ済み
 export function allHome(side) {
-    for (let i = 7; i <= BAR; i++) if (side[i] > 0) return false;
+    for (let i = 7; i < side.length; i++) if (side[i] > 0) return false;
     return true;
 }
 
@@ -81,10 +89,11 @@ export function allHome(side) {
 export function target(board, p, from, die, rule = null) {
     const me = board[p];
     const opp = board[1 - p];
-    if (!(from >= 1 && from <= BAR) || !(die >= 1 && die <= 6) || me[from] === 0) return -1;
+    if (!(from >= 1 && from < me.length) || !(die >= 1 && die <= 6) || me[from] === 0) return -1;
     // バーに駒があれば、先に入れる
     if (me[BAR] > 0 && from !== BAR) return -1;
-    const to = from - die;
+    // まだ入れていない駒は、バーと同じ所から入る
+    const to = (from === RESERVE ? BAR : from) - die;
     if (rule && from === 24 && me[24] <= rule.headFloor) return -1;
     if (to >= 1) {
         if (!rule) return opp[25 - to] >= 2 ? -1 : to;
@@ -134,10 +143,11 @@ const without = (list, die) => {
 // seen（ナルディ）：歩の順で通る・通らないが変わるので順は絞らず、調べた盤は飛ばす
 function explore(board, p, remaining, steps, maxFrom, out, rule, seen) {
     let moved = false;
-    const doubles = !rule && remaining.length > 1 && remaining.every(d => d === remaining[0]);
+    const acey = board[p].length > RESERVE; // バーより後ろの駒があるので、順は絞らず、調べた盤を飛ばす
+    const doubles = !rule && !acey && remaining.length > 1 && remaining.every(d => d === remaining[0]);
     for (const die of distinct(remaining)) {
         const rest = without(remaining, die);
-        for (let from = Math.min(BAR, maxFrom); from >= 1; from--) {
+        for (let from = Math.min(board[p].length - 1, maxFrom); from >= 1; from--) {
             if (target(board, p, from, die, rule) < 0) continue;
             moved = true;
             const { board: next } = applyStep(board, p, from, die, rule);
@@ -146,7 +156,7 @@ function explore(board, p, remaining, steps, maxFrom, out, rule, seen) {
                 if (seen.has(key)) continue;
                 seen.add(key);
             }
-            explore(next, p, rest, [...steps, [from, die]], doubles ? from : BAR, out, rule, seen);
+            explore(next, p, rest, [...steps, [from, die]], doubles ? from : RESERVE, out, rule, seen);
         }
     }
     if (!moved) out.push({ steps, board });
@@ -163,7 +173,7 @@ export function legalPlays(board, p, dice, nardi = false) {
     const out = [];
     const rule = nardi ? turnRule(board, p, dice) : null;
     // ゾロ目でなければ、目を使う順で結果が変わるので、explore が両方の順を調べる
-    explore(board, p, list, [], BAR, out, rule, rule ? new Set() : null);
+    explore(board, p, list, [], RESERVE, out, rule, rule || board[p].length > RESERVE ? new Set() : null);
     const max = out.reduce((best, x) => Math.max(best, x.steps.length), 0);
     let plays = out.filter(x => x.steps.length === max);
     if (max === 1 && dice[0] !== dice[1]) {
@@ -184,7 +194,7 @@ function canFinish(board, p, remaining, needed, keys, rule) {
     if (needed === 0) return keys.has(boardKey(board));
     for (const die of distinct(remaining)) {
         const rest = without(remaining, die);
-        for (let from = BAR; from >= 1; from--) {
+        for (let from = board[p].length - 1; from >= 1; from--) {
             if (target(board, p, from, die, rule) < 0) continue;
             if (canFinish(applyStep(board, p, from, die, rule).board, p, rest, needed - 1, keys, rule)) return true;
         }
@@ -206,7 +216,7 @@ export function nextSteps(start, p, dice, steps, legal = legalPlays(start, p, di
     const result = [];
     for (const die of distinct(played.remaining)) {
         const rest = without(played.remaining, die);
-        for (let from = BAR; from >= 1; from--) {
+        for (let from = played.board[p].length - 1; from >= 1; from--) {
             const to = target(played.board, p, from, die, rule);
             if (to < 0) continue;
             if (canFinish(applyStep(played.board, p, from, die, rule).board, p, rest, needed - 1, legal.keys, rule)) result.push({ from, die, to });
@@ -245,7 +255,7 @@ export function checkPlay(start, p, dice, steps, legal = legalPlays(start, p, di
 // ピップ数（全部をベアオフするのに要る目の合計。バーは 25）
 export function pipCount(side) {
     let sum = 0;
-    for (let i = 1; i <= BAR; i++) sum += i * side[i];
+    for (let i = 1; i < side.length; i++) sum += Math.min(i, BAR) * side[i];
     return sum;
 }
 
@@ -270,7 +280,7 @@ export function hasContact(board, nardi = false) {
         });
     }
     const back = (side) => {
-        for (let i = BAR; i >= 1; i--) if (side[i] > 0) return i;
+        for (let i = side.length - 1; i >= 1; i--) if (side[i] > 0) return Math.min(i, BAR);
         return 0;
     };
     return back(board[0]) + back(board[1]) > 25;

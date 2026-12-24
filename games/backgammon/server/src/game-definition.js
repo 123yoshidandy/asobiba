@@ -4,7 +4,7 @@
  *
  * 部屋には参加者・シード・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する（ダイスもシードから決まる）
  * 各プレイヤーには、そのプレイヤーから見える状態（ビュー）を送る。バックギャモンには隠す情報がない
- * 2人で遊ぶ。CPU の強さ・何点先取か・キューブを使うか・短い対局（駒8個）かを部屋の設定に持つ
+ * 2人で遊ぶ。CPU の強さ・何点先取か・キューブを使うか・短い対局（駒8個）・ナルディ・エイシー・ドゥーシーを部屋の設定に持つ
  */
 
 import Game, { PLAYERS, COMMAND_FIELDS, MATCH_LENGTHS } from '../../public/js/game.js';
@@ -18,21 +18,27 @@ export default {
     allowCpu: true,
 
     settings: {
-        defaults: () => ({ level: 'normal', matchLength: 3, cube: true, short: false, nardi: false }),
-        validate: (patch, current) => ({
-            level: patch?.level != null ? normalizeLevel(patch.level) : current.level,
-            matchLength: MATCH_LENGTHS.includes(patch?.matchLength) ? patch.matchLength : current.matchLength,
-            cube: typeof patch?.cube === 'boolean' ? patch.cube : current.cube,
-            // 前からある部屋には値がないので、ふつうの15個
-            short: typeof patch?.short === 'boolean' ? patch.short : current.short === true,
-            // ナルディではキューブを使わない（Game が外す。選んだキューブは残す）
-            nardi: typeof patch?.nardi === 'boolean' ? patch.nardi : current.nardi === true
-        })
+        defaults: () => ({ level: 'normal', matchLength: 3, cube: true, short: false, nardi: false, acey: false }),
+        validate: (patch, current) => {
+            // ナルディとエイシー・ドゥーシーは、後から選んだほうだけにする
+            const nardi = patch?.acey === true ? false : typeof patch?.nardi === 'boolean' ? patch.nardi : current.nardi === true;
+            const acey = !nardi && (typeof patch?.acey === 'boolean' ? patch.acey : current.acey === true);
+            return {
+                level: patch?.level != null ? normalizeLevel(patch.level) : current.level,
+                matchLength: MATCH_LENGTHS.includes(patch?.matchLength) ? patch.matchLength : current.matchLength,
+                cube: typeof patch?.cube === 'boolean' ? patch.cube : current.cube,
+                // 前からある部屋には値がないので、ふつうの15個
+                short: typeof patch?.short === 'boolean' ? patch.short : current.short === true,
+                // ナルディ・エイシー・ドゥーシーではキューブを使わない（Game が外す。選んだキューブは残す）
+                nardi,
+                acey
+            };
+        }
     },
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）。CPU の強さは記録とは別に持つ
     create: ({ players, random, settings }) => {
-        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), matchLength: settings?.matchLength, cube: settings?.cube, short: settings?.short, nardi: settings?.nardi });
+        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), matchLength: settings?.matchLength, cube: settings?.cube, short: settings?.short, nardi: settings?.nardi, acey: settings?.acey });
         game.level = normalizeLevel(settings?.level);
         return game;
     },
