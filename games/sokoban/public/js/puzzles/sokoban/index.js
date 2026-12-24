@@ -12,8 +12,8 @@ import { DIR_KEYS, validPuzzle, boardInfo, playedState, step, boxesDone, solveFr
 import { render } from './render.js';
 import examples from './examples.js';
 import STAGES from './stages.js';
-import { FOG_BASE, isFogSeed, loadFog } from './fog.js';
-import { randomInt, createSeed } from '../../random.js';
+import { FOG_BASE, isFogSeed } from './fog.js';
+import { randomInt } from '../../random.js';
 
 const DIFFICULTY_IDS = ['easy', 'normal', 'hard'];
 const DIR_NAMES = { u: '上', d: '下', l: '左', r: '右' };
@@ -31,7 +31,6 @@ const STAGE_LIST = DIFFICULTY_IDS.flatMap(difficulty => [
     ...STAGES[difficulty].map((_, i) => ({ difficulty, seed: FOG_BASE + i, label: `霧の面${i + 1}` }))
 ]);
 
-const lastFogFace = {}; // 霧で続けて同じ面にならないように覚える
 
 const sokoban = {
     id: 'sokoban',
@@ -41,7 +40,7 @@ const sokoban = {
         '荷物は押すだけで、引くことはできません。荷物の先が壁や別の荷物のときは、押せません（荷物を2つ続けて押すこともできません）。',
         '荷物を壁のすみなどに押しこむと、もう動かせなくなります。行きづまったら、「待った」で戻すか、「最初から」でやり直します。',
         '全部の荷物が置き場に乗ればクリアです。手数（動いた回数）と、押した数が盤の下に出ます。同じステージは、少ない手で運ぶほど良い記録です。',
-        'タイトルの「見え方」で「霧の中」を選ぶと、自分の周り2マス（5×5）だけが見えます。一度見た壁と床は薄く残りますが、荷物と置き場は見えている間だけです。手数と押した数は霧の面として別に覚え、解いた時間は最短に数えません。オンラインは、いつも全部見えます。'
+        'タイトルの「見え方」で「霧の中」を選ぶと、自分の周り2マス（5×5）だけが見えます。一度見た壁と床は薄く残りますが、荷物と置き場は見えている間だけです。記録は、全部見えるときとは別に覚えます。'
     ],
     controls: '盤をなぞる（スワイプ）か、盤の下の矢印ボタンで動きます。盤をタップすると、その向きに1マス動きます。パソコンでは、矢印キーでも動きます。',
     controlsShort: 'スワイプか矢印ボタンで動く',
@@ -70,14 +69,12 @@ const sokoban = {
     // シードで出る面の番号（0 から）。puzzle-kit が、同じ面が続かないように選び直すのに使う
     problemKey: (seed, difficulty) => Math.abs(Math.trunc(Number(seed) || 0)) % (STAGES[difficulty] ?? STAGES.normal).length,
 
-    // フリーの「はじめる」「もう1問」：霧を選んでいれば、霧の面のシードを返す（全部見えるときは null で、今まで通り）
-    pickSeed(difficulty) {
-        if (!loadFog()) return null;
-        const total = (STAGES[difficulty] ?? STAGES.normal).length;
-        let face = createSeed() % total;
-        if (face === lastFogFace[difficulty]) face = (face + 1) % total;
-        lastFogFace[difficulty] = face;
-        return FOG_BASE + face;
+    // タイトルと部屋の設定の「見え方」
+    variants: {
+        label: '見え方',
+        options: [{ id: 'clear', label: '全部見える' }, { id: 'fog', label: '霧の中' }],
+        seed: (id, seed) => (id === 'fog' ? FOG_BASE + seed : seed),
+        of: (seed) => (isFogSeed(seed) ? 'fog' : 'clear')
     },
 
     // シードで、その難しさのステージを1つ選ぶ（同じシードなら同じステージ）
@@ -85,7 +82,7 @@ const sokoban = {
         const list = STAGES[difficulty] ?? STAGES.normal;
         const index = sokoban.problemKey(seed, difficulty);
         const puzzle = { stage: index + 1, total: list.length, rows: list[index].slice() };
-        return isFogSeed(seed) ? { ...puzzle, fog: true, level: difficulty } : puzzle;
+        return isFogSeed(seed) ? { ...puzzle, fog: true } : puzzle;
     },
 
     // 運べる手順を答えにする（解は何通りもあるので、count は 1 か 0）

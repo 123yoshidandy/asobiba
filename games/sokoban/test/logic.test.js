@@ -1,9 +1,9 @@
 import { undoCountToSolvable } from '../public/js/puzzles/sokoban/logic.js';
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { validPuzzle, boardInfo, step, playedState, boxesDone, solveFrom, boardRows, puzzleOf } from '../public/js/puzzles/sokoban/logic.js';
 import STAGES from '../public/js/puzzles/sokoban/stages.js';
-import { FOG_BASE, addAround, holdBest, saveFog } from '../public/js/puzzles/sokoban/fog.js';
-import { recordFree } from '../public/js/stats.js';
+import { FOG_BASE, addAround } from '../public/js/puzzles/sokoban/fog.js';
+import { planSet, variantSuffix } from '../public/js/puzzle-set.js';
 import sokoban from '../public/js/puzzles/sokoban/index.js';
 
 const room = (rows) => puzzleOf(rows);
@@ -233,21 +233,16 @@ describe('面の番号', () => {
 });
 
 describe('霧の中で解く', () => {
-    const memory = () => {
-        const map = new Map();
-        globalThis.localStorage = { getItem: k => map.get(k) ?? null, setItem: (k, v) => map.set(k, String(v)), removeItem: k => map.delete(k) };
-        return map;
-    };
-    afterEach(() => { delete globalThis.localStorage; });
-
-    it('選んでいなければ今まで通り。選ぶと同じ面が霧の問題になり、手数の記録は分かれる', () => {
-        memory();
-        expect(sokoban.pickSeed('easy')).toBeNull();
-        saveFog(true);
-        const seed = sokoban.pickSeed('easy');
-        const fog = sokoban.generate(seed, 'easy');
-        const plain = sokoban.generate(seed - FOG_BASE, 'easy');
-        expect(fog).toEqual({ ...plain, fog: true, level: 'easy' });
+    it('霧を選ぶと同じ面が霧の問題になり、組の中で同じ面は出ない。手数の記録は分かれる', () => {
+        for (let seed = 1; seed <= 20; seed++) {
+            const plan = planSet({ seed, difficulty: 'easy', count: 3, variant: 'fog' });
+            expect(plan.map(p => sokoban.variants.of(p.seed))).toEqual(['fog', 'fog', 'fog']);
+            expect(new Set(plan.map(p => sokoban.problemKey(p.seed, 'easy'))).size).toBe(3);
+        }
+        expect(planSet({ seed: 1, difficulty: 'easy' }).every(p => sokoban.variants.of(p.seed) === 'clear')).toBe(true);
+        const fog = sokoban.generate(FOG_BASE + 2, 'easy');
+        const plain = sokoban.generate(sokoban.problemKey(FOG_BASE + 2, 'easy'), 'easy');
+        expect(fog).toEqual({ ...plain, fog: true });
         expect(sokoban.records.key(fog)).not.toBe(sokoban.records.key(plain));
         expect(sokoban.solve(fog).count).toBe(1);
     });
@@ -257,16 +252,7 @@ describe('霧の中で解く', () => {
         expect(addAround(new Set(), 27, 8, 8).size).toBe(25);
     });
 
-    it('霧で解いた時間は最短を書き換えず、解いた数には入る', () => {
-        const map = memory();
-        for (const best of [50000, null]) {
-            map.set('sokoban.stats', JSON.stringify({ free: { easy: { solved: 1, best } } }));
-            const restore = holdBest('easy');
-            const stats = JSON.parse(map.get('sokoban.stats'));
-            expect(recordFree(stats, 'easy', 1000)).toBe(false);
-            map.set('sokoban.stats', JSON.stringify(stats));
-            restore();
-            expect(JSON.parse(map.get('sokoban.stats')).free.easy).toEqual({ solved: 2, best });
-        }
+    it('霧の時間の記録は、全部見えるときと鍵を分ける', () => {
+        expect(['clear', 'fog', undefined].map(variantSuffix)).toEqual(['', '@fog', '']);
     });
 });

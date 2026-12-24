@@ -2,10 +2,10 @@
  * 数独
  * 問題・状態・入力の形は logic.js の先頭。理屈だけで解ける問題だけを作るので、解は1つで、ヒントも理屈で決まるマスを示せる
  * やさしいは 6×6（2×3 のブロック）、ふつうとむずかしいは 9×9
- * 対角線・ジグソーの盤は、シードで決まる（logic.js。画面の選びは variant-picker.js）
+ * 対角線・ジグソーの盤は、シードで決まる（logic.js の variantSeed。画面と部屋の設定の欄は variants）
  */
 
-import { generate, countSolutions, geometry, filledGrid, candidatesOf, findPlacement, findHidden, nextElimination, applyStep, digitsOf, bitCount, SPECS } from './logic.js';
+import { generate, countSolutions, geometry, filledGrid, variantSeed, variantOfSeed, candidatesOf, findPlacement, findHidden, nextElimination, applyStep, digitsOf, bitCount, SPECS } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
 import { randomInt } from '../../random.js';
@@ -107,6 +107,12 @@ const sudoku = {
     difficulties: { easy: sizeLabel('easy'), normal: sizeLabel('normal'), hard: `${sizeLabel('hard')}（数字が少なめ）` },
     // CPU が1手（ヒント1つ分：数字1つ）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 2.5,
+    variants: {
+        label: '盤',
+        options: [{ id: 'standard', label: 'ふつう' }, { id: 'diagonal', label: '対角線' }, { id: 'jigsaw', label: 'ジグソー' }],
+        seed: variantSeed,
+        of: variantOfSeed
+    },
     // 遊び方の図（examples.js）
     examples,
 

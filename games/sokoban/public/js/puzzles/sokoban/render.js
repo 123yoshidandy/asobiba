@@ -6,8 +6,8 @@
  */
 
 import { injectStyle, el, svg, observeSize } from '../common/dom.js';
-import { boardInfo, playedState, step, boxesDone } from './logic.js';
-import { addAround, holdBest } from './fog.js';
+import { boardInfo, playedState, step } from './logic.js';
+import { addAround } from './fog.js';
 
 const CSS = `
 .sokoban { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 100%; }
@@ -206,12 +206,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     // 1マス動く（向きを入力として知らせるだけ。状態は画面の側が変える）
     function move(key) {
         if (readOnly || decoration.solved) return;
-        // 霧の盤で解ける手は、時間の最短に数えないようにしてから送る（fog.js の holdBest）
-        const now = fog ? playedState(puzzle, state) : null;
-        const next = now && step(info, now.boxes, now.player, key);
-        const restore = next && boxesDone(info, next.boxes) ? holdBest(puzzle.level) : null;
         onInput({ dir: key });
-        restore?.();
     }
 
     if (!readOnly) {
