@@ -65,14 +65,18 @@ function seedRandom(seed) {
 
 // 開いている窓を閉じるボタンを押す。手を進めるボタンは押さない。窓がなければ 'none'、押せれば 'closed'、閉じるボタンがなければ 'stuck'
 function closeDialog() {
-    const dialogs = [...document.querySelectorAll('dialog[open], [role="dialog"], [id$="overlay"], #overlay-result, #result')]
-        .filter((el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden' && Number(getComputedStyle(el).opacity) !== 0);
+    // 中身のない重ね（演出用の入れ物）は、窓として数えない
+    const dialogs = [...document.querySelectorAll('dialog[open], [role="dialog"], [id$="overlay"], #overlay-result, #result, [data-result-guard]')]
+        .filter((el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden' && Number(getComputedStyle(el).opacity) !== 0
+            && (el.textContent.trim() !== '' || el.querySelector('button, img, svg, canvas')));
     if (dialogs.length === 0) return 'none';
     for (const dialog of dialogs.reverse()) {
-        const button = [...dialog.querySelectorAll('button')].find((b) => {
+        const button = [...dialog.querySelectorAll('button, [role="button"]')].find((b) => {
             const text = `${b.textContent.trim()} ${b.getAttribute('aria-label') ?? ''}`.trim();
             return b.getClientRects().length > 0 && !b.disabled && !/もう一度|新し|タイトル|やめる/.test(text)
-                && (/閉じる|盤を見る|盤面を見る|^[×✕✖]/.test(text) || /(^|[-_ ])close($|[-_ ])/.test(`${b.id} ${b.className}`));
+                && (/閉じる|盤を見る|盤面を見る|^[×✕✖]/.test(text) || /(^|[-_ ])close($|[-_ ])/.test(`${b.id} ${b.className}`)
+                    // 結果の窓の「表を見る」「場を見る」「盤面」など
+                    || /^result-(board|look|view)$/.test(b.id));
         });
         if (button) {
             button.click();
