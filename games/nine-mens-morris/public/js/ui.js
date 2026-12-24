@@ -10,7 +10,7 @@
 import { COORDS, colorOf, other, ptName, ptOf } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import Game from './game.js';
-import { createGameView } from './game-view.js';
+import { createGameView, drawNotice } from './game-view.js';
 import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, stoneSvg, shieldSvg, boardSvg, ptPos, miniBoard, COLOR_NAME } from './art.js';
@@ -349,7 +349,7 @@ class UI {
             <p>ミルの中の駒は取れません。相手の駒がすべてミルの中のときだけ、どれでも取れます。ミルを崩して作り直せば、何度でも取れます。</p>
             ${pic('take')}
             <h3 data-tab="終わり">終わり</h3>
-            <p>相手の駒（盤の上と手持ちの合計）が2つになったら勝ちです。相手の番で、動かせる駒が1つもないときも勝ちです。同じ局面が3回出たとき、駒を取らないまま手が続いたときは、引き分けです。</p>
+            <p>相手の駒（盤の上と手持ちの合計）が2つになったら勝ちです。相手の番で、動かせる駒が1つもないときも勝ちです。同じ局面が3回出たとき、駒を取らないまま手が続いたときは、引き分けです。同じ局面が2回目になったときと、手数の上限が近いときは、案内で知らせます。</p>
             ${pic('blocked')}
             <h3 data-tab="操作">操作</h3>
             <p>光っている点を押すと、置けます。動かす段階では、動かす駒を押してから、行き先の点を押します。ミルができる点は、強く光ります。ミルができたら、✕の付いた駒を押して取ります。盾の駒は取れません。</p>
@@ -447,7 +447,10 @@ class UI {
             const who = view.players[view.current];
             text = who.isCPU ? 'CPU が考えています' : `${escapeHtml(who.name)}の番です`;
         }
-        el.innerHTML = `<span class="step-badge s-${view.step}">${STEP_NAMES[view.step]}</span><span class="msg">${text}</span>`;
+        // 引き分けが近いときは、下の行で知らせる
+        const notice = drawNotice(view);
+        const msg = notice ? `<span class="main">${text}</span><span class="warn">${notice}</span>` : text;
+        el.innerHTML = `<span class="step-badge s-${view.step}">${STEP_NAMES[view.step]}</span><span class="msg">${msg}</span>`;
     }
 
     renderBoard(view) {
