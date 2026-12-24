@@ -5,7 +5,7 @@
  */
 
 import { injectStyle, el, svg, observeSize } from '../common/dom.js';
-import { CAPACITY, playedState, pourCount, topRun } from './logic.js';
+import { CAPACITY, playedState, pourCount, topRun, hiddenCounts } from './logic.js';
 
 const CSS = `
 .water { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 100%; }
@@ -20,6 +20,8 @@ const CSS = `
 .water .glass { fill: rgba(255, 255, 255, .6); stroke: #3b424d; stroke-width: 2; }
 .water .mark { fill: #fff; stroke: rgba(0, 0, 0, .55); stroke-width: 1; }
 .water .seg { stroke: rgba(0, 0, 0, .35); stroke-width: 1; }
+.water .seg.unknown { fill: #c4c9d0; }
+.water .ask { fill: #2b313b; font-size: 18px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
 .water .full { fill: none; stroke: #2c5a18; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .water .count { flex: none; margin: 0; min-height: 24px; line-height: 24px; font-size: 15px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .water .count b { color: var(--ink); font-size: 18px; }
@@ -45,7 +47,7 @@ const VIEW_W = 44;
 const UNIT = 30;
 const VIEW_H = CAPACITY * UNIT + 16;
 
-function drawTube(tube) {
+function drawTube(tube, hidden = 0) {
     const view = svg('svg', { viewBox: `0 0 ${VIEW_W} ${VIEW_H}` });
     view.append(svg('path', { class: 'glass', d: `M5 4V${VIEW_H - 19}a17 17 0 0 0 34 0V4` }));
     const bottom = VIEW_H - 4;
@@ -55,15 +57,23 @@ function drawTube(tube) {
         const d = i === 0
             ? `M7 ${y}H37V${bottom - 17}a15 15 0 0 1-30 0z`
             : `M7 ${y}H37V${y + UNIT}H7z`;
+        const middle = y + UNIT / 2 - (i === 0 ? 2 : 0);
+        if (i < hidden) {
+            view.append(svg('path', { class: 'seg unknown', d }));
+            const ask = svg('text', { class: 'ask', x: 22, y: middle });
+            ask.textContent = '？';
+            view.append(ask);
+            return;
+        }
         view.append(svg('path', { class: 'seg', d, fill: color.fill }));
-        view.append(svg('path', { class: 'mark', d: color.mark, transform: `translate(22 ${y + UNIT / 2 - (i === 0 ? 2 : 0)})` }));
+        view.append(svg('path', { class: 'mark', d: color.mark, transform: `translate(22 ${middle})` }));
     });
     // そろったびんには、ふたの印
     if (tube.length === CAPACITY && topRun(tube) === CAPACITY) view.append(svg('path', { class: 'full', d: 'M14 4l5 5 11-11' }));
     return view;
 }
 
-const describeTube = (tube, i) => `${i + 1}本目：${tube ? [...tube].reverse().map(ch => COLORS[ch.charCodeAt(0) - 97].name).join('、') + '（上から）' : '空'}`;
+const describeTube = (tube, i, hidden = 0) => `${i + 1}本目：${tube ? [...tube].map((ch, k) => (k < hidden ? '不明' : COLORS[ch.charCodeAt(0) - 97].name)).reverse().join('、') + '（上から）' : '空'}`;
 
 export function render(container, puzzle, initial, { onInput = () => {}, readOnly = false } = {}) {
     injectStyle('water-sort', CSS);
@@ -71,6 +81,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let decoration = {};
     let selected = -1;
     const total = puzzle.tubes.length;
+    // 下の色が見えない問題：一度見えた色は、「待った」や「最初から」のあとも見せる
+    let unseen = puzzle.variant === 'hidden' ? puzzle.tubes.map(() => CAPACITY) : null;
 
     const root = el('div', { class: 'water' });
     const rack = el('div', { class: 'rack' });
@@ -131,13 +143,15 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const now = playedState(puzzle, state) ?? { tubes: puzzle.tubes, count: 0 };
         const highlight = new Set(decoration.highlight ?? []);
         if (selected >= 0 && !now.tubes[selected]) selected = -1;
+        if (unseen) unseen = hiddenCounts(puzzle, state).map((count, i) => Math.min(count, unseen[i]));
+        const hidden = (i) => (unseen && !decoration.solved ? unseen[i] : 0);
         buttons.forEach((button, i) => {
-            const view = drawTube(now.tubes[i]);
+            const view = drawTube(now.tubes[i], hidden(i));
             view.setAttribute('width', rack.dataset.w ?? VIEW_W);
             view.setAttribute('height', rack.dataset.h ?? VIEW_H);
             view.style.margin = '0 auto';
             button.replaceChildren(view);
-            button.setAttribute('aria-label', describeTube(now.tubes[i], i));
+            button.setAttribute('aria-label', describeTube(now.tubes[i], i, hidden(i)));
             button.setAttribute('aria-pressed', String(selected === i));
             button.classList.toggle('selected', selected === i);
             button.classList.toggle('recommended', highlight.has(i));

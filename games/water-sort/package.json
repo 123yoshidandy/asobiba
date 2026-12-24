@@ -9,6 +9,9 @@
     "sw": "node ../../packages/puzzle-kit/tools/precache.mjs ."
   },
   "portal": {
+    "variants": [
+      "下の色が？"
+    ],
     "original": "Water Sort Puzzle",
     "aliases": [
       "いろみずそろえ",

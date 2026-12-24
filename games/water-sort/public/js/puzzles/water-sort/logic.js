@@ -3,6 +3,8 @@
  *   問題  { tubes: ['abca', …, '', ''] } びんごとの色（下から上へ。'a' からの文字が色）。1本に CAPACITY 杯まで
  *   状態  { moves: '0512…' } 移した手。2文字で1手（元のびん・先のびんの番号を36進で）
  *   入力  { from, to } か { back: true }（直前の手を取り消す）
+ *   問題に variant: 'hidden'（下の色が見えない）があれば、いちばん上に出たことのない色は「？」で描く。移し方と解き方は同じ
+ * どの種類かはシードで決まる（variantSeed）。2^40 より小さいシードは、ふつうの問題
  * 1手は、元のびんのいちばん上の同じ色のかたまりを、先のびんに入るだけ移す
  */
 
@@ -10,6 +12,11 @@ export const CAPACITY = 4;
 export const MAX_COLORS = 10;
 const MAX_MOVES = 990; // オンラインで送れる状態の長さに収める
 const DIGITS = '0123456789abcdefghijklmnopqrstuvwxyz';
+
+// シードの置き場：ふだんの乱数のシード（2^32 未満）とは重ならない所。乱数に使うのは下の32ビットだけ
+const HIDDEN_BASE = 2 ** 40;
+export const variantSeed = (variant, seed) => (variant === 'hidden' ? HIDDEN_BASE : 0) + (seed >>> 0);
+export const variantOfSeed = (seed) => (seed >= HIDDEN_BASE ? 'hidden' : 'standard');
 
 export function validPuzzle(puzzle) {
     const tubes = puzzle?.tubes;
@@ -60,6 +67,21 @@ export function playedState(puzzle, state) {
         tubes = pour(tubes, from, to, n);
     }
     return { tubes, count: moves.length / 2 };
+}
+
+// びんごとの、まだ見えていない下からの数。一度でもいちばん上に出た色（続く同じ色も）は、そのあとも見える
+export function hiddenCounts(puzzle, state) {
+    if (!validPuzzle(puzzle)) return [];
+    let tubes = puzzle.tubes;
+    const counts = tubes.map(t => t.length - topRun(t));
+    const moves = playedState(puzzle, state) ? state.moves : '';
+    for (let i = 0; i < moves.length; i += 2) {
+        const from = DIGITS.indexOf(moves[i]);
+        const to = DIGITS.indexOf(moves[i + 1]);
+        tubes = pour(tubes, from, to, pourCount(tubes, from, to));
+        counts[from] = Math.min(counts[from], tubes[from].length - topRun(tubes[from]));
+    }
+    return counts;
 }
 
 export function applyMove(puzzle, state, input) {

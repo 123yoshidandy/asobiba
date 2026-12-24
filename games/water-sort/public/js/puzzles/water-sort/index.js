@@ -5,7 +5,7 @@
  * 解は何通りもあるので、solve の count は「解ける」か（1 か 0）。check は「全部のびんがそろったか」で判定する
  */
 
-import { CAPACITY, validPuzzle, playedState, applyMove, isDone, pourCount, solveTubes, nextMove, encodeMoves } from './logic.js';
+import { CAPACITY, validPuzzle, playedState, applyMove, isDone, pourCount, solveTubes, nextMove, encodeMoves, variantSeed, variantOfSeed } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
 import { createRandom, randomInt, shuffle } from '../../random.js';
@@ -34,7 +34,8 @@ const waterSort = {
         'びんの色水を移しかえて、1本のびんに1つの色だけがそろうようにするパズルです。1本に入るのは4杯までです。',
         '移せるのは、びんのいちばん上の色水です。同じ色が続いていれば、まとめて移ります。',
         '移す先は、空のびんか、いちばん上が同じ色のびんだけです。移す先に入りきらない分は、元のびんに残ります。',
-        '色のついたびんが全部そろえばクリアです。行きづまったら、「待った」で何度でも戻せます。同じ問題は、少ない手でそろえるほど良い記録です。'
+        '色のついたびんが全部そろえばクリアです。行きづまったら、「待った」で何度でも戻せます。同じ問題は、少ない手でそろえるほど良い記録です。',
+        'タイトル画面の「色」で「下が？」を選ぶと、下の色は「？」で見えません。上の色を移して、いちばん上に出てきたときに分かります。一度見えた色は、戻しても見えたままです。'
     ],
     controls: '移したいびんを押してから、移す先のびんを押します。選んだびんをもう一度押すと、選ぶのをやめます。',
     controlsShort: '元のびん→先のびんの順に押す',
@@ -45,9 +46,16 @@ const waterSort = {
     cpuSecondsPerStep: 2,
     examples,
 
+    variants: {
+        label: '色',
+        options: [{ id: 'standard', label: 'ふつう' }, { id: 'hidden', label: '下が？' }],
+        seed: variantSeed,
+        of: variantOfSeed
+    },
+
     records: {
         storageKey: 'best',
-        key: (puzzle) => puzzle.tubes.join('.'),
+        key: (puzzle) => puzzle.tubes.join('.') + (puzzle.variant ? `@${puzzle.variant}` : ''),
         metrics: [{ id: 'moves', label: '手数' }],
         measure(puzzle, state) {
             const now = playedState(puzzle, state);
@@ -69,7 +77,7 @@ const waterSort = {
             if (off < gap) { best = { tubes, best: n }; gap = off; }
             if (off === 0) break;
         }
-        return best;
+        return best && variantOfSeed(seed) === 'hidden' ? { ...best, variant: 'hidden' } : best;
     },
 
     solve(puzzle) {
