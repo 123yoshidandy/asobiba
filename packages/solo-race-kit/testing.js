@@ -48,10 +48,13 @@ export function testSoloRace({ definition, adapter }) {
     const send = (client, type, log) => client.send('command', { command: { type, log } });
 
     describe('同じ配牌で競う：ゲームの adapter の決まり', () => {
-        it('同じシードなら同じ配牌、違うシードなら違う配牌になる', () => {
+        // 乱数を使わないゲーム（adapter.seedless）は、どのシードでも同じ盤になる
+        it(adapter.seedless ? 'どのシードでも同じ盤になる' : '同じシードなら同じ配牌、違うシードなら違う配牌になる', () => {
             const a = adapter.create({ seed: 101, settings: settings() });
             expect(clone(adapter.create({ seed: 101, settings: settings() }))).toEqual(clone(a));
-            expect(clone(adapter.create({ seed: 202, settings: settings() }))).not.toEqual(clone(a));
+            const other = clone(adapter.create({ seed: 202, settings: settings() }));
+            if (adapter.seedless) expect(other).toEqual(clone(a));
+            else expect(other).not.toEqual(clone(a));
         });
 
         it('記録は JSON にでき、再生すると同じ結果になる。CPU の1手で記録がのびる', () => {
