@@ -86,7 +86,8 @@ export default class UI extends Shell {
     savedGame() { return restore(load('save')); }
     resumeLabel(saved) { return `続きから（${saved.stage} 面）`; }
     // startedAt は記録の id（面の形は決まっているので、途中の保存にも残す）
-    newGame() { return { ...createGame(this.stage, this.level), startedAt: Date.now() }; }
+    // 「もう一度」「次の面」は、今の回と同じ難しさ（続きからは、タイトルの選択と違うことがある）
+    newGame() { return { ...createGame(this.stage, this.state?.level ?? this.level), startedAt: Date.now() }; }
 
     enter(state) {
         this.stage = state.stage;
