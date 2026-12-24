@@ -494,7 +494,7 @@ export default class UI {
         const t = (c) => `<span class="help-chip">${tileSvg(c)}${COLOR_INFO[c].tile}（${COLOR_INFO[c].leader}）</span>`;
         $('#help-body').innerHTML = `
             <h3>目的</h3>
-            <p>4色（${COLORS.map(c => COLOR_INFO[c].name).join('・')}）の点を集めます。最後に比べるのは<strong>いちばん低い色の点</strong>。宝物は好きな色に足せます。同じなら次に低い色で比べます。点は自分にしか見えません。</p>
+            <p>4色（${COLORS.map(c => COLOR_INFO[c].name).join('・')}）の点を集め、<strong>いちばん低い色の点</strong>が高い人の勝ちです。宝物は好きな色に足せます。同じなら次に低い色で比べます。点は自分にしか見えません。</p>
             ${pic('score')}
             <div class="help-chips">${COLORS.map(t).join('')}</div>
             <h3>手番</h3>

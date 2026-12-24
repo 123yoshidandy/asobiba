@@ -27,7 +27,7 @@ export function helpHtml() {
     const gods = GODS.map(g => `<li><span class="god-dot" style="--god:${GOD_COLORS[g]}"></span><strong>${GOD_NAMES[g]}</strong>：${GOD_HELP[g]}</li>`).join('');
     return `
         <h3>目的</h3>
-        <p>地中海の都市に植民者を送り、家を建て、品を生産して交易し、人物のカードを集めます。得点はゲームの終わりに、持っているカードの神ごとに数えます。</p>
+        <p>地中海の都市に植民者を送り、家を建て、品を生産して交易し、人物のカードを集めます。ゲームの終わりに、持っているカードの神ごとに得点を数え、いちばん多い人の勝ちです。</p>
         <h3>手番</h3>
         <p>手札から1枚を使い、効果を行います。使ったカードは自分の捨て札になり、護民官で手札に戻します。</p>
         <ul class="help-list">${cards}</ul>
