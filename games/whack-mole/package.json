@@ -1,37 +1,41 @@
 {
-    "name": "whack-mole",
-    "private": true,
-    "type": "module",
-    "scripts": {
-        "test": "vitest run",
-        "test:watch": "vitest"
-    },
-    "portal": {
-        "original": "Mole Whacking",
-        "aliases": [
-            "もぐら叩き",
-            "モグラたたき",
-            "反射神経"
-        ],
-        "genres": [
-            "リアルタイム"
-        ],
-        "players": [
-            1
-        ],
-        "minutes": [
-            1,
-            2
-        ],
-        "weight": 1
-    },
-    "standards": {
-        "skip": {
-            "online": "1人で遊ぶゲームで、オンライン対戦は作らない",
-            "game-definition": "オンライン対戦を持たない",
-            "undo": "時間とともに進む遊びで、戻すと勝負にならない",
-            "hint": "たたく相手は盤に見えていて、おすすめを出す場面がない",
-            "cpu": "1人で遊ぶゲームで、対戦相手の CPU はいない"
-        }
+  "name": "whack-mole",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "portal": {
+    "original": "Mole Whacking",
+    "aliases": [
+      "もぐら叩き",
+      "モグラたたき",
+      "反射神経"
+    ],
+    "genres": [
+      "リアルタイム"
+    ],
+    "players": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "minutes": [
+      1,
+      2
+    ],
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "undo": "時間とともに進む遊びで、戻すと勝負にならない",
+      "hint": "たたく相手は盤に見えていて、おすすめを出す場面がない",
+      "cpu": "1人で遊ぶゲームで、対戦相手の CPU はいない。オンラインの CPU は race-adapter.js"
     }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
 }
