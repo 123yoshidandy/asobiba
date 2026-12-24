@@ -14,7 +14,7 @@
  *   ときどきブラフ（弱い手での賭け）とスロー（強い手で、わざと控えめに見せる）を使う。ヒントは、ブラフとスローを使わない
  */
 
-import { HAND_SIZE, SUITS, deckFor, evaluate, isWild, maxDraw, rankValue, sortCards } from './game.js';
+import { HAND_SIZE, SUITS, deckFor, evaluate, isWild, maxDraw, rankValue, ruleKey, sortCards } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
@@ -81,7 +81,32 @@ const TABLES = {
 // 役の中の大きさ（0〜1）。決め手の最初の数字で見る
 const within = (ev) => Math.min(1, Math.max(0, ((ev.tiebreak[0] ?? 2) - 2) / 12));
 
+// 弱い手が勝つときのハイカードは、数字の組の順位で細かく分ける（ストレートでない5つの数字の組を、弱い順の札で並べる）
+let lowRanks = null;
+function lowIndex(tiebreak) {
+    if (!lowRanks) {
+        const keys = [];
+        for (let mask = 0; mask < 1 << 13; mask++) {
+            const values = [];
+            for (let v = 14; v >= 2; v--) if (mask & (1 << (v - 2))) values.push(v);
+            if (values.length !== HAND_SIZE || values[0] - values[4] === 4) continue;
+            keys.push(values.reduce((k, v) => k * 15 + v, 0));
+        }
+        lowRanks = new Map(keys.sort((a, b) => a - b).map((key, i) => [key, i]));
+    }
+    return { index: lowRanks.get(tiebreak.reduce((k, v) => k * 15 + v, 0)) ?? 0, size: lowRanks.size };
+}
+
 export function strengthOf(ev, wild = 'none') {
+    if (wild === 'low') {
+        // 良い手（小さい手）ほど 1 に近い。役の出やすさは、ワイルドなしの表を使う
+        const { below, width } = TABLES.none;
+        if (ev.category === 0) {
+            const { index, size } = lowIndex(ev.tiebreak);
+            return 1 - width[0] * (index + 0.5) / size;
+        }
+        return Math.max(0, 1 - below[ev.category] - width[ev.category] * within(ev));
+    }
     const { below, width } = TABLES[wild];
     return below[ev.category] + width[ev.category] * within(ev);
 }
@@ -146,6 +171,7 @@ function popcount(n) {
 export function ruleDiscard(hand, wild = 'none') {
     const ev = evaluate(hand, wild);
     const discards = (keep) => hand.filter(c => !keep.includes(c));
+    if (wild === 'low') return lowDiscard(hand, ev);
     // ワイルドがあるとき：ストレート以上（フォーカードを除く）はそのまま。それ以外は、ワイルドといちばん多い数字（なければ一番強い札）を残す
     const wilds = hand.filter(c => isWild(c, wild));
     if (wilds.length > 0) {
@@ -171,6 +197,18 @@ export function ruleDiscard(hand, wild = 'none') {
     // 何もなければ、強い札を残す（Aがあれば A だけ、なければ上の2枚）
     const sorted = sortCards(hand);
     return discards(sorted[0][0] === 'A' ? [sorted[0]] : sorted.slice(0, 2));
+}
+
+// 弱い手が勝つときの決まりきった交換：9以下のハイカードはそのまま。ほかは、8以下の数字を1枚ずつ残し、大きい札から替える
+function lowDiscard(hand, ev) {
+    if (ev.category === 0 && ev.tiebreak[0] <= 9) return [];
+    const keep = [];
+    for (const card of [...hand].sort((a, b) => rankValue(a) - rankValue(b))) {
+        if (rankValue(card) <= 8 && !keep.some(c => c[0] === card[0])) keep.push(card);
+    }
+    // 残した5枚がストレートやフラッシュなら、いちばん大きい札を外す
+    if (keep.length === HAND_SIZE) keep.pop();
+    return hand.filter(c => !keep.includes(c)).sort((a, b) => rankValue(b) - rankValue(a)).slice(0, maxDraw(hand));
 }
 
 // ---- 賭け ----
@@ -273,6 +311,7 @@ function showy(view, s, equity, intent, profile, random) {
 // profile.hint：ヒントのとき（ブラフとスローを使わない）
 export function decide(view, random, profile = PROFILES.normal) {
     const { legal, hand } = view;
+    const key = ruleKey(view.rules);
     if (profile.random) return randomMove(legal, random);
     if (legal.draw !== null) {
         if (profile.ruleDraw) {
@@ -281,17 +320,17 @@ export function decide(view, random, profile = PROFILES.normal) {
                 const count = Math.floor(random() * (legal.draw + 1));
                 return { type: 'draw', cards: sortCards(hand).slice(HAND_SIZE - count) };
             }
-            return { type: 'draw', cards: ruleDiscard(hand, view.rules.wild) };
+            return { type: 'draw', cards: ruleDiscard(hand, key) };
         }
-        return { type: 'draw', cards: planDraw(hand, random, profile.samples, undefined, 1, undefined, undefined, view.rules.wild).discard };
+        return { type: 'draw', cards: planDraw(hand, random, profile.samples, undefined, 1, undefined, undefined, key).discard };
     }
     if (profile.wild && random() < profile.wild) return randomMove(legal, random);
-    if (profile.simple) return finalize(legal, simpleBet(view, strength(hand, view.rules.wild)));
+    if (profile.simple) return finalize(legal, simpleBet(view, strength(hand, key)));
     // 交換の前は、見込み（つよい）かいまの手の強さ（ふつう）。交換のあとは、いまの手の強さ
     const foresee = view.phase === 'bet1' && !!profile.foresee;
-    const s = strength(hand, view.rules.wild);
+    const s = strength(hand, key);
     let equity = foresee
-        ? planDraw(hand, random, profile.samples, undefined, opponentsOf(view).length, profile.foreMu, profile.foreW, view.rules.wild).equity
+        ? planDraw(hand, random, profile.samples, undefined, opponentsOf(view).length, profile.foreMu, profile.foreW, key).equity
         : equityOf(view, s, !!profile.model);
     if (profile.noise) equity = clamp(equity + (random() * 2 - 1) * profile.noise, 0, 1);
     let intent = oddsBet(view, equity, profile);
@@ -305,9 +344,9 @@ export function adviceFromView(view) {
     if (!view || view.phase === 'end' || view.you === null || view.turn !== view.you) return null;
     const random = cpuRandom(view.pot * 131 + view.hand.length, view.moves ?? 0, view.you);
     const command = decide(view, random, { ...PROFILES.strong, hint: true });
-    const { wild } = view.rules;
-    const ev = evaluate(view.hand, wild);
-    return { command, label: ev.label, name: ev.name, top: topPercent(strengthOf(ev, wild)) };
+    const key = ruleKey(view.rules);
+    const ev = evaluate(view.hand, key);
+    return { command, label: ev.label, name: ev.name, top: topPercent(strengthOf(ev, key)) };
 }
 
 export const suggestFromView = (view) => adviceFromView(view)?.command ?? null;

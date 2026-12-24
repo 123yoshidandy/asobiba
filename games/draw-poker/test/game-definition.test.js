@@ -12,13 +12,13 @@ describe('ゲームの定義', () => {
     });
 
     it('部屋の設定：既定はふつう・10回。古い強さの名前や知らない値は読み替える', () => {
-        expect(definition.settings.defaults()).toEqual({ level: 'normal', hands: '10', wild: 'none' });
+        expect(definition.settings.defaults()).toEqual({ level: 'normal', hands: '10', wild: 'none', lowball: 'off' });
         const current = definition.settings.defaults();
-        expect(definition.settings.validate({ level: 'hard', hands: '30' }, current)).toEqual({ level: 'strong', hands: '30', wild: 'none' });
+        expect(definition.settings.validate({ level: 'hard', hands: '30' }, current)).toEqual({ level: 'strong', hands: '30', wild: 'none', lowball: 'off' });
         expect(definition.settings.validate({ wild: 'deuces' }, current).wild).toBe('deuces');
         expect(definition.settings.validate({ wild: 'x' }, current).wild).toBe('none');
-        expect(definition.settings.validate({ level: 'x', hands: '7' }, current)).toEqual({ level: 'normal', hands: '10', wild: 'none' });
-        expect(definition.settings.validate({ hands: 20 }, current)).toEqual({ level: 'normal', hands: '20', wild: 'none' });
+        expect(definition.settings.validate({ level: 'x', hands: '7' }, current)).toEqual({ level: 'normal', hands: '10', wild: 'none', lowball: 'off' });
+        expect(definition.settings.validate({ hands: 20 }, current)).toEqual({ level: 'normal', hands: '20', wild: 'none', lowball: 'off' });
     });
 
     it('設定どおりにゲームを作る', () => {
