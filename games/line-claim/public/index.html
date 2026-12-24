@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#1f4e5a">
+    <title>陣取りライン</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="陣取りライン">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <main id="app">
+        <section id="screen-title" class="screen">
+            <div class="title-bar">
+                <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><img class="portal-logo" src="js/asobiba-logo.svg" alt="" width="32" height="32"></a>
+                <div class="title-tools">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn feedback-link" href="../feedback/?game=line-claim" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+                </div>
+            </div>
+            <canvas id="title-art" class="title-art" aria-hidden="true"></canvas>
+            <h1 data-title-size="m" class="logo">陣取りライン</h1>
+            <p class="subtitle">線を引いて囲み、土地を広げる</p>
+            <div class="setup">
+                <div class="field-group level-select" role="radiogroup" aria-label="難しさ">
+                    <span class="field-label">難しさ</span>
+                    <button type="button" class="seg level-btn" role="radio" data-level="easy" aria-checked="false">やさしい</button>
+                    <button type="button" class="seg level-btn" role="radio" data-level="normal" aria-checked="true">ふつう</button>
+                    <button type="button" class="seg level-btn" role="radio" data-level="strong" aria-checked="false">むずかしい</button>
+                </div>
+                <div class="buttons">
+                    <button id="resume" class="btn primary" hidden>続きから</button>
+                    <button id="start" class="btn primary">はじめる</button>
+                </div>
+                <p id="record" class="record"></p>
+            </div>
+        </section>
+
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></button>
+                <div class="info">
+                    <span id="score" class="score"></span>
+                    <span id="status" class="counts"></span>
+                </div>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="pause" class="icon-btn" aria-label="一時停止" title="一時停止"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=line-claim" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+                        <div id="field" class="field">
+                <canvas id="board" class="board" role="img" aria-label="陣取りラインの盤"></canvas>
+                <div id="count" class="count" aria-live="assertive" hidden></div>
+            </div>
+            <div id="pad" class="pad">
+                <div class="dpad" role="group" aria-label="向き">
+                    <button type="button" class="dir up" data-dir="1" aria-label="上へ">▲</button>
+                    <button type="button" class="dir left" data-dir="4" aria-label="左へ">◀</button>
+                    <button type="button" class="dir stop" data-dir="0" aria-label="止まる">■</button>
+                    <button type="button" class="dir right" data-dir="2" aria-label="右へ">▶</button>
+                    <button type="button" class="dir down" data-dir="3" aria-label="下へ">▼</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <dialog id="menu-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>一時停止</h2>
+        <p id="pause-note" class="muted note"></p>
+        <div class="buttons column">
+            <button id="resume-game" class="btn primary">再開</button>
+            <button id="new-game" class="btn secondary">最初から</button>
+        </div>
+        <h3>履歴</h3>
+        <ol id="log" class="log"></ol>
+    </dialog>
+
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus>ゲーム終了</h2>
+        <p id="result-mode" class="muted note"></p>
+        <p id="result-main" class="result-score"></p>
+        <dl id="result-list" class="result-list"></dl>
+        <p id="result-best" class="best"></p>
+        <div class="buttons wrap">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>敵のいる空き地を<strong>線で囲んで</strong>、自分の土地を広げます。目標の割合を取ると次の面。全部で8面です。</p>
+            <div data-pic="claim"></div>
+            <h3>動かし方</h3>
+            <p>下の<strong>向きのボタン</strong>か、盤の上で<strong>指を滑らせる</strong>と向きが変わります。指を離さずに滑らせ続ければ、何度でも曲がれます。自分の土地の上では■で止まれます。線を引いている間は、止まれず、来た道へも戻れません。</p>
+            <h3>ミス</h3>
+            <div data-pic="marks"></div>
+            <p>自分の線を横切ってもミスです。残りがなくなると終わりです。</p>
+            <h3>点</h3>
+            <p>1度に広く囲むほど、1マスの点が高くなります。面を取ると、残りの数と目標を超えた分も点になります。</p>
+            <h3>難しさ</h3>
+            <p><strong>やさしい</strong>は目標70%・残り5、<strong>ふつう</strong>は75%・残り4、<strong>むずかしい</strong>は80%・残り3。面が進むと敵が増えて速くなり、途中から陸の上を回る敵も出ます。</p>
+            <h3>止める</h3>
+            <p>一時停止のほか、画面を離れると自動で止まります。続きは、3つ数えてから始まります。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
