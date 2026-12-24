@@ -7,13 +7,14 @@
  *   - 弱い組は、自分から始めるときに1つずつ出すしかない。場を取れる組は、番を取り返すのに使う
  *   - 出したあとの手札が、「弱い組 − 1 ≦ 場を取れる組」に近づく手を選ぶ（足りないうちは、強い札を温存してパスする）
  *   - だれかがあがりそうなら、強い札を惜しまずに止める
+ * - チーム戦では、味方が場を取っているときは、弱い組で付いていけなければパスする（あがれるならあがる）
  * - easy（やさしい）は、ほとんどでたらめに選び、15% だけふつうの決め方で選ぶ
  * - normal（ふつう）は、弱い組から出し、場には弱い組で付いていく（強い札は手札が減るまで温存）。ときどき誤る。札は数えない
  * - strong（つよい）は、上の考え方で選ぶ（ヒントにも使う）
  */
 
 import {
-    JOKER, JOKER_RANK, RANKS, SUITS, DECK, rankOf, suitOf, sortCards, legalPlays
+    JOKER, JOKER_RANK, RANKS, SUITS, DECK, rankOf, suitOf, sortCards, legalPlays, partnerOf
 } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
@@ -37,6 +38,7 @@ const PASS_COST = 0.5;        // パスは、何も減らない分だけ損
 const BREAK_COST = 0.4;       // 組を崩して出すのは、少し損
 const DEFICIT_COST = 10;      // 場を取れる組が1つ足りないごとの損
 const DANGER_COUNT = 2;       // だれかの手札がこの枚数以下なら、強い札で止めにいく
+const PARTNER_LIMIT = 8;      // 味方の場には、これより弱い組（3〜10。革命中は逆）だけで付いていく
 
 // やさしいは、1手ごとに「でたらめ」か「ふつう」かを引く
 const resolve = (profile, random) => (profile.sensible === undefined ? profile : random() < profile.sensible ? PROFILES.normal : PROFILES.random);
@@ -210,8 +212,24 @@ export function decidePlay(view, random, profile = PROFILES.normal) {
         if (canPass && random() < 0.35) return { type: 'pass' };
         return { type: 'play', cards: legal[Math.floor(random() * legal.length)].cards };
     }
-    const cards = profile.smart ? smartPlay(view, legal) : simplePlay(view, legal);
+    const cards = partnerHolds(view) ? followPartner(view, legal) : profile.smart ? smartPlay(view, legal) : simplePlay(view, legal);
     return cards ? { type: 'play', cards } : { type: 'pass' };
+}
+
+// 場の札が、まだあがっていない味方のものか
+const partnerHolds = (view) => !!view.team && !!view.field && view.field.seat === partnerOf(view.you)
+    && !view.players[view.field.seat].out;
+
+// 味方の場：あがれるならあがる。ほかは、手札の組を崩さず、場を取る力のない弱い札だけ出して、なければパス
+function followPartner(view, legal) {
+    const all = legal.find(p => p.count === view.hand.length);
+    if (all) return all.cards;
+    const rev = view.revolution !== view.jback;
+    const keys = new Set(meldsOf(view.hand, view.revolution, view.rules.stairs).map(m => keyOf(m.cards)));
+    const cheap = legal.filter(p => keys.has(keyOf(p.cards)) && playStrength(p, rev) < PARTNER_LIMIT
+        && !p.cards.includes(JOKER) && !(view.rules.eight && p.cards.some(c => c[0] === '8')));
+    if (cheap.length === 0) return null;
+    return cheap.sort((a, b) => playStrength(a, rev) - playStrength(b, rev))[0].cards;
 }
 
 // ふつう：弱い組から出す。場には、組を崩さずに出せる一番弱い組で付いていく。強い札は手札が減るまで温存する

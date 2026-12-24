@@ -8,7 +8,7 @@
  */
 
 import {
-    RULES, ROUND_CHOICES, MIN_PLAYERS, MAX_PLAYERS, titlesFor, analyzePlay, whyNot, legalPlays, shapeText, normalizeRules, normalizeRounds
+    RULES, ROUND_CHOICES, MIN_PLAYERS, MAX_PLAYERS, TEAM_PLAYERS, partnerOf, teamTotals, titlesFor, analyzePlay, whyNot, legalPlays, shapeText, normalizeRules, normalizeRounds
 } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
@@ -40,9 +40,9 @@ const clampCount = (count) => Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, Number
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
-        return { level: normalizeLevel(saved.level), count: clampCount(saved.count), rounds: normalizeRounds(saved.rounds), rules: normalizeRules(saved.rules) };
+        return { level: normalizeLevel(saved.level), count: clampCount(saved.count), rounds: normalizeRounds(saved.rounds), rules: normalizeRules(saved.rules), team: saved.team === true };
     } catch {
-        return { level: 'normal', count: 4, rounds: normalizeRounds(), rules: normalizeRules() };
+        return { level: 'normal', count: 4, rounds: normalizeRounds(), rules: normalizeRules(), team: false };
     }
 }
 
@@ -73,6 +73,7 @@ export default class UI {
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
             settings: [
+                { key: 'team', label: '対戦の形', options: [{ value: 'solo', label: '個人戦' }, { value: 'team', label: 'チーム戦（4人のとき）' }] },
                 { key: 'rounds', label: 'ラウンド', options: ROUND_CHOICES.map(n => ({ value: String(n), label: `${n}回` })) },
                 ...Object.entries(RULES).map(([key, { label }]) => ({ key, label, options: onOff })),
                 { key: 'level', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) }
@@ -156,9 +157,9 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { count, rounds, rules, level } = this.settings;
+        const { count, rounds, rules, level, team } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: { rounds, rules: { ...rules } }, level });
+        this.startGame({ players, options: { rounds, rules: { ...rules }, ...(team && count === TEAM_PLAYERS ? { team: true } : {}) }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -193,6 +194,7 @@ export default class UI {
             saveSettings(this.settings);
             this.renderSetup();
         });
+        choose('#team', 'data-team', (b) => { this.settings.team = b.dataset.team === 'team'; });
         choose('#count', 'data-count', (b) => { this.settings.count = clampCount(b.dataset.count); });
         choose('#level', 'data-level', (b) => { this.settings.level = normalizeLevel(b.dataset.level); });
         choose('#rounds', 'data-rounds', (b) => { this.settings.rounds = normalizeRounds(b.dataset.rounds); });
@@ -282,6 +284,8 @@ export default class UI {
         const segment = (attr, value, label, on) => `<button data-${attr}="${value}" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}">${label}</button>`;
         const counts = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => MIN_PLAYERS + i);
         $('#count').innerHTML = counts.map(n => segment('count', n, `${n}人`, n === s.count)).join('');
+        $('#team-row').hidden = s.count !== TEAM_PLAYERS; // チーム戦は4人のときだけ
+        $('#team').innerHTML = segment('team', 'solo', '個人戦', !s.team) + segment('team', 'team', 'チーム戦', s.team);
         $('#level').innerHTML = Object.entries(LEVELS).map(([key, label]) => segment('level', key, label, key === s.level)).join('');
         $('#rounds').innerHTML = ROUND_CHOICES.map(n => segment('rounds', n, `${n}回`, n === s.rounds)).join('');
         $('#rules').innerHTML = Object.entries(RULES).map(([key, { label }]) =>
@@ -671,6 +675,29 @@ export default class UI {
         return '';
     }
 
+    // チーム戦の味方か
+    isMate(seat) {
+        return !!this.view.team && seat === partnerOf(this.view.you);
+    }
+
+    mateTag(seat) {
+        return this.isMate(seat) ? '<span class="mate">味方</span>' : '';
+    }
+
+    // チーム戦の点。自分のチームを先に [味方, 相手]
+    teamScores(scores) {
+        const totals = teamTotals(scores);
+        const mine = this.view.you % 2;
+        return [totals[mine], totals[1 - mine]];
+    }
+
+    showTeams(el, scores) {
+        el.hidden = !this.view.team;
+        if (!this.view.team) return;
+        const [ours, theirs] = this.teamScores(scores);
+        el.innerHTML = `<span class="ours">味方<b>${ours}</b></span><span>相手<b>${theirs}</b></span>`;
+    }
+
     renderSeats() {
         const d = this.display;
         const n = d.players.length;
@@ -678,8 +705,8 @@ export default class UI {
         const others = Array.from({ length: n - 1 }, (_, i) => d.players[(you + 1 + i) % n]);
         $('#seats').innerHTML = others.map(p => {
             const active = d.phase === 'play' && d.turn === p.id;
-            return `<div class="seat ${active ? 'active' : ''} ${p.out ? 'out' : ''}" data-seat="${p.id}">
-                <div class="s-line"><span class="s-name">${escapeHtml(p.name)}</span><span class="s-score">${p.score}点</span></div>
+            return `<div class="seat ${active ? 'active' : ''} ${p.out ? 'out' : ''} ${this.isMate(p.id) ? 'partner' : ''}" data-seat="${p.id}">
+                <div class="s-line">${this.mateTag(p.id)}<span class="s-name">${escapeHtml(p.name)}</span><span class="s-score">${p.score}点</span></div>
                 <div class="s-line">${p.out ? '' : `<span class="s-count" title="手札">${p.count}</span>`}${this.badgeHtml(p.title, n)}${this.statusHtml(p)}</div>
             </div>`;
         }).join('');
@@ -688,6 +715,10 @@ export default class UI {
     renderField() {
         const d = this.display;
         const flags = [];
+        if (this.view.team) {
+            const [ours, theirs] = this.teamScores(d.players.map(p => p.score));
+            flags.push(`<span class="flag team">味方 ${ours}点・相手 ${theirs}点</span>`);
+        }
         if (d.revolution) flags.push('<span class="flag rev">革命中</span>');
         if (d.jback) flags.push('<span class="flag jb">11バック</span>');
         if (d.revolution !== d.jback) flags.push('<span class="flag dir">3 が強い</span>');
@@ -812,9 +843,10 @@ export default class UI {
         const you = this.view.you;
         $('#round-title').textContent = `第${event.round}ラウンドの結果`;
         $('#round-list').innerHTML = event.ranking.map((seat, place) => `<li class="${seat === you ? 'mine' : ''}">
-            ${this.badgeHtml(place, n)}<span class="r-name">${escapeHtml(players[seat].name)}</span>${event.fallen === seat ? '<span class="r-tag">都落ち</span>' : ''}
+            ${this.badgeHtml(place, n)}<span class="r-name">${escapeHtml(players[seat].name)}</span>${this.mateTag(seat)}${event.fallen === seat ? '<span class="r-tag">都落ち</span>' : ''}
             <span class="r-plus">+${event.added[seat]}</span>
             <b class="r-score">${event.scores[seat]}</b></li>`).join('');
+        this.showTeams($('#round-teams'), event.scores);
         const top = players[event.ranking[0]].name;
         const bottom = players[event.ranking.at(-1)].name;
         $('#round-note').textContent = `次のラウンドは、${bottom}が強い2枚を${top}へ渡し、${top}が好きな2枚を返します`;
@@ -840,7 +872,10 @@ export default class UI {
         const n = players.length;
         const you = this.view.you;
         const youWon = winners.includes(you);
-        $('#result-title').textContent = youWon ? (winners.length > 1 ? (winners.length === players.length ? '引き分け' : '同点で勝ち') : 'あなたの勝ち') : `${winners.map(id => players[id].name).join('と')}の勝ち`;
+        let title = youWon ? (winners.length > 1 ? (winners.length === players.length ? '引き分け' : '同点で勝ち') : 'あなたの勝ち') : `${winners.map(id => players[id].name).join('と')}の勝ち`;
+        if (this.view.team && winners.length < players.length) title = youWon ? 'あなたのチームの勝ち' : '相手のチームの勝ち';
+        $('#result-title').textContent = title;
+        this.showTeams($('#result-teams'), scores);
         const order = [...players.keys()].sort((a, b) => scores[b] - scores[a]);
         // 階級は最後のラウンドのもの。名前の下に、ラウンドごとの階級を並べる
         const ranking = this.view.ranking ?? [];
@@ -849,7 +884,7 @@ export default class UI {
         const last = history.at(-1);
         const rounds = seat => (history.length ? `<small class="r-rounds">${history.map(h => titles[h.ranking.indexOf(seat)]).join('→')}</small>` : '');
         $('#result-list').innerHTML = order.map(seat => `<li class="${winners.includes(seat) ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
-            ${this.badgeHtml(ranking.indexOf(seat), n)}<span class="r-name">${escapeHtml(players[seat].name)}${rounds(seat)}</span>
+            ${this.badgeHtml(ranking.indexOf(seat), n)}<span class="r-name">${escapeHtml(players[seat].name)}${rounds(seat)}</span>${this.mateTag(seat)}
             ${last ? `<span class="r-plus">+${last.added[seat]}</span>` : ''}<b class="r-score">${scores[seat]}</b></li>`).join('');
         $('#result').showModal();
     }

@@ -4,7 +4,7 @@
  *
  * 部屋には参加者・シード・設定・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
  * 各プレイヤーには、そのプレイヤーから見える状態（ビュー）だけを送る。ほかの人の手札と交換の札は送らない
- * 部屋の設定で、ラウンドの数・ローカルルール（革命・8切り・都落ち・階段・縛り・スペ3返し・11バック）・CPU の強さを選ぶ
+ * 部屋の設定で、対戦の形（個人戦・チーム戦。チーム戦は4人のときだけ）・ラウンドの数・ローカルルール（革命・8切り・都落ち・階段・縛り・スペ3返し・11バック）・CPU の強さを選ぶ
  */
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS, RULES, ROUND_CHOICES, DEFAULT_ROUNDS } from '../../public/js/game.js';
@@ -13,7 +13,9 @@ import { runCpuStep, cpuActors, normalizeLevel, PROFILES } from '../../public/js
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
 const RULE_KEYS = Object.keys(RULES);
+const TEAMS = ['solo', 'team'];
 const defaults = () => ({
+    team: 'solo',
     rounds: String(DEFAULT_ROUNDS),
     ...Object.fromEntries(RULE_KEYS.map(key => [key, RULES[key].default ? 'on' : 'off'])),
     level: 'normal'
@@ -23,7 +25,8 @@ const defaults = () => ({
 function validate(patch, current) {
     const next = { ...defaults(), ...current, ...patch };
     if (!ROUND_CHOICES.map(String).includes(String(next.rounds))) throw new Error('ラウンドの数が正しくありません');
-    const result = { rounds: String(next.rounds) };
+    if (!TEAMS.includes(next.team)) throw new Error('対戦の形が正しくありません');
+    const result = { team: next.team, rounds: String(next.rounds) };
     for (const key of RULE_KEYS) {
         if (next[key] !== 'on' && next[key] !== 'off') throw new Error(`${RULES[key].label}の設定が正しくありません`);
         result[key] = next[key];
@@ -48,6 +51,7 @@ export default {
         return new Game(players, {
             seed: Math.floor(random() * 2 ** 32),
             rounds: Number(s.rounds),
+            team: s.team === 'team',
             rules: Object.fromEntries(RULE_KEYS.map(key => [key, s[key] === 'on'])),
             cpuLevel: s.level
         });

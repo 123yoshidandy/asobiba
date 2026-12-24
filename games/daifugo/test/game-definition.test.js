@@ -19,7 +19,7 @@ describe('オンライン対戦のゲームの定義', () => {
 
     it('設定の既定と検証：知らない値は断り、古い強さの名前は読み替える', () => {
         const defaults = definition.settings.defaults();
-        expect(defaults).toEqual({ rounds: '3', revolution: 'on', eight: 'on', fall: 'on', stairs: 'on', bind: 'off', spade3: 'off', jback: 'off', level: 'normal' });
+        expect(defaults).toEqual({ team: 'solo', rounds: '3', revolution: 'on', eight: 'on', fall: 'on', stairs: 'on', bind: 'off', spade3: 'off', jback: 'off', level: 'normal' });
         expect(definition.settings.validate({ bind: 'on', level: 'hard', extra: 1 }, defaults)).toEqual({ ...defaults, bind: 'on', level: 'strong' });
         expect(() => definition.settings.validate({ rounds: '9' }, defaults)).toThrow();
         expect(() => definition.settings.validate({ bind: 'yes' }, defaults)).toThrow();

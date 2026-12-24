@@ -33,6 +33,10 @@
  * - ジョーカーを端に足した階段は、今の強さでいちばん強くなる並びとして数える
  * - 都落ちした人の手札は、表にして捨てる
  * - 点の合計が一番多い人が複数いたら、その全員を勝ちとする
+ *
+ * 2人ずつのチーム戦（options.team。4人のときだけ）
+ * - 向かい合う2人（席 0・2 と 1・3）が味方。順位・交換・都落ちは、個人戦と同じ
+ * - 2人の順位の点の合計が多いチームの、2人とも勝ち（同点なら4人とも）
  */
 
 import { createSeed, createRandom, shuffle } from './random.js';
@@ -50,6 +54,10 @@ export const REVOLUTION_COUNT = 4;
 export const SEQUENCE_MIN = 3;
 export const ROUND_CHOICES = [3, 5];
 export const DEFAULT_ROUNDS = 3;
+export const TEAM_PLAYERS = 4;    // チーム戦の人数
+export const partnerOf = (seat) => (seat + 2) % TEAM_PLAYERS;
+// チームの点の合計 [席0・2の組, 席1・3の組]。scores は席ごとの点
+export const teamTotals = (scores) => [scores[0] + scores[2], scores[1] + scores[3]];
 // 切り替えられるルール（名前と、既定で使うか）
 export const RULES = {
     revolution: { label: '革命', default: true },
@@ -226,13 +234,16 @@ export function legalPlays(hand, ctx) {
 }
 
 export default class Game {
-    // players: [{ name, isCPU }]、options: { seed, rules, rounds, cpuLevel }
+    // players: [{ name, isCPU }]、options: { seed, rules, rounds, cpuLevel, team }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed, rules: normalizeRules(options.rules), rounds: normalizeRounds(options.rounds) };
         // オンライン対戦の CPU の強さ（ルールには関わらない。保存して、読み込んだあとも同じ強さで続ける）
         if (typeof options.cpuLevel === "string") this.options.cpuLevel = options.cpuLevel;
+        // チーム戦は4人のときだけ（個人戦の保存は、今までと同じ形にする）
+        this.team = options.team === true && players.length === TEAM_PLAYERS;
+        if (this.team) this.options.team = true;
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU,
@@ -525,8 +536,13 @@ export default class Game {
 
     endGame() {
         this.phase = 'end';
-        const best = Math.max(...this.players.map(p => p.score));
-        this.winners = this.players.filter(p => p.score === best).map(p => p.id);
+        let scores = this.players.map(p => p.score);
+        if (this.team) {
+            const totals = teamTotals(scores);
+            scores = scores.map((_, seat) => totals[seat % 2]);
+        }
+        const best = Math.max(...scores);
+        this.winners = this.players.filter(p => scores[p.id] === best).map(p => p.id);
         this.emit({ type: 'end', winners: [...this.winners], scores: this.players.map(p => p.score) });
         this.log(`${this.winners.map(id => this.players[id].name).join('と')}の勝ちです`);
     }
@@ -536,6 +552,7 @@ export default class Game {
     // 全員に見せてよい状態（イベントに付けて、画面がその時点の様子を描けるようにする）
     publicState() {
         return {
+            ...(this.team ? { team: true } : {}),
             phase: this.phase,
             round: this.round,
             rounds: this.options.rounds,
