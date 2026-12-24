@@ -7,7 +7,7 @@
  * ゲームの乱数は使わない（揺れは局面から作った別の乱数で付ける）。CPU の判断は記録されないので、再現がずれないように
  */
 
-import { GOODS, PRICE, CARD_TYPES, STORE_SIZE, HOUSES } from './cards.js';
+import { GOODS, PRICE, CARD_TYPES, STORE_SIZE } from './cards.js';
 import { CITIES, CITY, PROVINCES, ROADS, ROAD, ROME } from './map.js';
 import { scorePlayer } from './scoring.js';
 import { createRandom } from './random.js';
@@ -66,7 +66,7 @@ function progress(game) {
     const total = game.cards.filter(c => c.phase).length;
     const left = game.deck.length + game.display.filter(id => id !== null).length;
     const market = 1 - left / Math.max(1, total);
-    const houses = Math.max(...game.players.map(p => HOUSES - game.housesLeft(p.id))) / HOUSES;
+    const houses = Math.max(...game.players.map(p => game.maxHouses - game.housesLeft(p.id))) / game.maxHouses;
     return Math.min(1, Math.max(market, houses));
 }
 
