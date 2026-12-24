@@ -238,6 +238,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     transform: translate(-50%, -50%) scale(.9); opacity: 0; pointer-events: none;
 }
 .banner.show { animation: banner 1s ease-out both; }
+.banner.scopa { display: flex; justify-content: center; box-sizing: border-box; width: max-content; max-width: calc(100% - 12px); }
+.banner-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .banner.sette { color: #fff; background: #b8860b; font-size: 20px; }
 @keyframes banner {
     0% { opacity: 0; transform: translate(-50%, -50%) scale(.6); }
