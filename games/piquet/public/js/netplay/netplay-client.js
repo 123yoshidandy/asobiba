@@ -1,4 +1,4 @@
-// netplay-kit 1.36.0（455735cbc）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
+// netplay-kit 1.37.0（9157d7518）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
 /**
  * オンライン対戦のサーバーとの通信（画面側、ゲームに共通の部分）
  * 接続・再接続・参加情報の保存・ping・時計のずれの補正・送信・招待URL・イベント通知を行う。画面の描画はしない
@@ -23,6 +23,7 @@
     const DEFAULT_REJOIN_TIMEOUT_MS = 10000;         // つなぎ直しの join の返事を待つ時間（過ぎたら送り直す）
     const RETRYABLE_CODES = ['busy', 'internal'];    // 時間を置けば通る断り
     const MAX_RECONNECT_DELAY_MS = 30000;
+    const AWAKE_IDLE_MS = 10 * 60 * 1000;            // 対戦中でも、この間何も届かなければ、画面が消えるのを止めない（置きっぱなしで電池を使わない）
     const LEAVE_TIMEOUT_MS = 1500;                   // 退出の返事を待つ時間（届かなくても片付ける）
     const JOIN_TIMEOUT_MS = 10000;                   // enterRoom が参加の返事を待つ時間
     const LEAVE_ATTEMPTS = 3;                        // 接続が切れているときの退出で、つなぎ直して知らせる回数（続けて失敗したら、参加情報を消して終える）
@@ -93,6 +94,8 @@
             this.nextDelay = null;             // 次の CPU の手を待たせる時間（関数は1手に1回だけ呼ぶ）
             this.pingTimer = null;
             this.syncTimer = null;
+            this.wakeLock = null;              // 対戦中に画面を消さない印（keepAwake）
+            this.awakeTimer = null;
             this.reconnectTimer = null;
             this.isLeaving = false;
             this.pendingName = null;
@@ -104,6 +107,7 @@
             this.reconnectFailures = 0;        // つなぎ直しが続けて失敗した回数（間隔を伸ばすのに使う）
             this.onVisibilityChange = () => {
                 if (document.visibilityState !== 'visible') return;
+                this.keepAwake(); // 裏に回ると端末が放すので、戻ったら取り直す
                 if (this.isOpen()) {
                     this.clearPongTimer(); // 裏にいた間の待ち時間は数えない
                     this.ping();
@@ -566,6 +570,38 @@
             this.seat = null;
             this.matchId = null;
             this.awaitingRejoin = false;
+            this.releaseAwake();
+        }
+
+        // 対戦中は、相手を待つ間に画面が消えて接続が切れないようにする（Screen Wake Lock。使えない端末では何もしない）
+        // lobby・state が届くたびに呼ぶ。対戦中でなくなった・しばらく何も届かないときは放す
+        keepAwake() {
+            if (this.lobby?.status !== 'playing' || this.isLeaving || this.disposed) {
+                this.releaseAwake();
+                return;
+            }
+            if (typeof navigator === 'undefined' || !navigator.wakeLock || document.visibilityState !== 'visible') return;
+            clearTimeout(this.awakeTimer);
+            this.awakeTimer = setTimeout(() => this.releaseAwake(), AWAKE_IDLE_MS);
+            if (this.wakeLock || this.wakeLockPending) return;
+            this.wakeLockPending = true;
+            navigator.wakeLock.request('screen').then(lock => {
+                this.wakeLockPending = false;
+                if (!this.awakeTimer) { // 待っている間に、対戦が終わった・部屋を出た
+                    lock.release().catch(() => {});
+                    return;
+                }
+                this.wakeLock = lock;
+                lock.addEventListener('release', () => { if (this.wakeLock === lock) this.wakeLock = null; });
+            }).catch(() => { this.wakeLockPending = false; }); // 電池の節約中などは断られる
+        }
+
+        releaseAwake() {
+            clearTimeout(this.awakeTimer);
+            this.awakeTimer = null;
+            const lock = this.wakeLock;
+            this.wakeLock = null;
+            lock?.release().catch(() => {});
         }
 
         // ゲームの操作を送る。対戦中の操作には今の matchId を付ける（前の対戦の操作が混ざらないように）
@@ -645,6 +681,7 @@
                     break;
                 case 'state':
                     if (message.matchId !== undefined && this.matchId !== null && message.matchId < this.matchId) return;
+                    this.keepAwake();
                     this.enqueueState(message);
                     this.emit('message', message);
                     return;
@@ -711,6 +748,7 @@
             this.touchSession();
             this.seat = message.seat;
             this.matchId = message.matchId;
+            this.keepAwake();
             if (this.session && this.session.seat !== message.seat) {
                 this.session.seat = message.seat;
                 this.saveSession(this.session);
