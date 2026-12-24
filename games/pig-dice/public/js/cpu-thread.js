@@ -1,3 +1,4 @@
+// packages/ui-parts 0.1.0 からコピーしたファイル。ここでは直さず、packages/ui-parts で直してから同期する
 /**
  * CPU の手とヒントを決める仕事を Web Worker（cpu-worker.js）に任せる。読んでいる間も、画面の動きが止まらないようにする
  * think は、任せられたら取り消しの関数を返し、決まった手（記録の形。決まらなければ null）を done に渡す
