@@ -35,6 +35,8 @@
                     <div class="segment" id="variant" role="radiogroup" aria-label="遊び方">
                         <button type="button" role="radio" data-variant="classic" aria-checked="true">2048</button>
                         <button type="button" role="radio" data-variant="three" aria-checked="false">3の倍数</button>
+                        <button type="button" role="radio" data-variant="hex" aria-checked="false">六角</button>
+                        <button type="button" role="radio" data-variant="wall" aria-checked="false">壁</button>
                     </div>
                 </div>
                 <div class="row"><span class="row-label">難しさ</span>
@@ -84,6 +86,10 @@
                         <button type="button" class="dir left" data-dir="left" aria-label="左"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H6M11 6l-6 6 6 6"/></svg></button>
                         <button type="button" class="dir right" data-dir="right" aria-label="右"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
                         <button type="button" class="dir down" data-dir="down" aria-label="下"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v13M6 13l6 6 6-6"/></svg></button>
+                        <button type="button" class="dir upleft" data-dir="upleft" aria-label="左上" hidden><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 17 7 7M7 15V7h8"/></svg></button>
+                        <button type="button" class="dir upright" data-dir="upright" aria-label="右上" hidden><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></button>
+                        <button type="button" class="dir downleft" data-dir="downleft" aria-label="左下" hidden><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 7 7 17M7 9v8h8"/></svg></button>
+                        <button type="button" class="dir downright" data-dir="downright" aria-label="右下" hidden><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 9v8H9"/></svg></button>
                     </div>
                     <div class="actions">
                         <button type="button" id="undo" class="action" disabled><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>1手戻す</span></button>
@@ -150,6 +156,11 @@
             <p>1回の操作で、動けるタイルは<strong>1マスだけ</strong>動きます。壁や、足せないタイルにつかえたものは動きません。</p>
             <p>新しいタイル（1・2・3）は、動いた列の、うしろの端に現れます。<strong>次に出る数</strong>は、盤の上の「次」に出ます。</p>
             <p>目標は、やさしい（5×5）768・ふつう（4×4）384・むずかしい（3×3）96 です。得点は、合体でできた数の合計で、記録は 2048 とは別です。</p>
+            <h3>六角</h3>
+            <p>「遊び方」の<strong>六角</strong>は、六角の盤を<strong>6方向</strong>（左右と斜め4つ）に動かします。合体とタイルの出方は 2048 と同じです。指を斜めに、少し長めに滑らせてください。向きのボタンでも動かせます。</p>
+            <p>盤は、やさしいが1辺4（目標 2048）・ふつうが1辺3（目標 1024）・むずかしいが1辺2（目標 64）です。</p>
+            <h3>壁</h3>
+            <p><strong>壁</strong>は、盤に動かないしま模様のマスがあり、タイルは壁を越えられません。目標は、やさしい（5×5・中央に壁）1024・ふつう（4×4・内側に壁）512・むずかしい（3×3・角に壁）64 です。壁はどれも1つです。記録は遊び方ごとに別です。</p>
             <h3>ヒント・記録</h3>
             <p><strong>ヒント</strong>は、先の展開を読んで、よい向きのボタンを光らせます。<strong>1手戻す</strong>は、直前の1手を取り消します（続けては戻せません）。</p>
             <div data-pic="hint"></div>

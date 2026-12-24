@@ -9,7 +9,9 @@
   },
   "portal": {
     "variants": [
-      "3の倍数"
+      "3の倍数",
+      "六角の盤",
+      "壁のある盤"
     ],
     "original": "2048 Slide",
     "aliases": [

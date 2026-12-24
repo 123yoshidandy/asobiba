@@ -10,6 +10,10 @@
  *   新しいタイル（1・2・3）は、動いた列の、うしろの端の空きマスに現れる。次の数は見せる
  *   得点は、合体でできた数の合計
  *
+ * 盤の形を変える遊び方（合体と出現は 2048 と同じ）：
+ *   'wall'：壁のマス（-1）がある四角い盤。タイルは壁を越えない
+ *   'hex'：六角の盤。6方向に動かす。(2r+1) × (2r+1) の配列を軸座標（列 = q、行 = r）として使い、盤の外は -1
+ *
  * 乱数は、シードと「何個目の出現か」だけから決める（状態を持たない）。同じシードと操作の列からは、同じ展開になる。
  * 1手戻しても、同じ手を打てば同じタイルが現れる
  */
@@ -26,26 +30,57 @@ export const LEVELS = {
 export const LEVEL_IDS = Object.keys(LEVELS);
 export const DEFAULT_LEVEL = 'normal';
 
-export const VARIANTS = { classic: { id: 'classic', label: '2048' }, three: { id: 'three', label: '3の倍数' } };
-export const normalizeVariant = (id) => (id === 'three' ? 'three' : 'classic');
+export const VARIANTS = { classic: { id: 'classic', label: '2048' }, three: { id: 'three', label: '3の倍数' }, hex: { id: 'hex', label: '六角' }, wall: { id: 'wall', label: '壁' } };
+export const normalizeVariant = (id) => (Object.hasOwn(VARIANTS, id) ? id : 'classic');
+
+export const WALL = -1;
+// 六角の盤の配列の幅（1辺 4・3・2 マス。37・19・7 マス）と目標
+const HEX_SIZES = { easy: 7, normal: 5, hard: 3 };
+const HEX_TARGETS = { easy: 2048, normal: 1024, hard: 64 };
+// 壁のマス（添字）と目標
+const WALLS = { easy: [12], normal: [5], hard: [0] };
+const WALL_TARGETS = { easy: 1024, normal: 512, hard: 64 };
+
+export const sizeOf = (level, variant) => (variant === 'hex' ? HEX_SIZES[normalizeLevel(level)] : LEVELS[normalizeLevel(level)].size);
+
+// 六角の盤の外のマスか
+const outsideHex = (size, col, row) => Math.abs(col + row - (size - 1)) > (size - 1) / 2;
+
+// 出現がない状態の盤
+export function emptyBoard(level, variant) {
+    const size = sizeOf(level, variant);
+    return Array.from({ length: size * size }, (_, i) => {
+        if (variant === 'hex') return outsideHex(size, i % size, Math.floor(i / size)) ? WALL : 0;
+        return variant === 'wall' && WALLS[normalizeLevel(level)].includes(i) ? WALL : 0;
+    });
+}
 
 // 「3の倍数」の目標と、難しさの説明
 const THREE_TARGETS = { easy: 768, normal: 384, hard: 96 };
-export const targetOf = (level, variant) => (variant === 'three' ? THREE_TARGETS[normalizeLevel(level)] : LEVELS[normalizeLevel(level)].target);
+const VARIANT_TARGETS = { three: THREE_TARGETS, hex: HEX_TARGETS, wall: WALL_TARGETS };
+export const targetOf = (level, variant) => VARIANT_TARGETS[variant]?.[normalizeLevel(level)] ?? LEVELS[normalizeLevel(level)].target;
 export const levelNote = (level, variant) => {
     const id = normalizeLevel(level);
     const { size, note } = LEVELS[id];
-    return variant === 'three' ? `${size}×${size}の盤。目標は ${THREE_TARGETS[id]}。1+2 で 3` : note;
+    if (variant === 'three') return `${size}×${size}の盤。目標は ${THREE_TARGETS[id]}。1+2 で 3`;
+    if (variant === 'hex') return `1辺 ${(HEX_SIZES[id] + 1) / 2} の六角の盤。目標は ${HEX_TARGETS[id]}`;
+    if (variant === 'wall') return `${size}×${size}で壁が${WALLS[id].length}つ。目標は ${WALL_TARGETS[id]}`;
+    return note;
 };
 
 // 知らない値は、ふつうに直す（保存の読み込み用）
 export const normalizeLevel = (id) => (Object.hasOwn(LEVELS, id) ? id : DEFAULT_LEVEL);
 
 export const DIRS = ['up', 'right', 'down', 'left'];
-export const DIR_LABELS = { up: '上', right: '右', down: '下', left: '左' };
-export const DIR_ARROWS = { up: '↑', right: '→', down: '↓', left: '←' };
+export const HEX_DIRS = ['upright', 'right', 'downright', 'downleft', 'left', 'upleft'];
+export const dirsOf = (variant) => (variant === 'hex' ? HEX_DIRS : DIRS);
+export const DIR_LABELS = { up: '上', right: '右', down: '下', left: '左', upright: '右上', downright: '右下', downleft: '左下', upleft: '左上' };
+export const DIR_ARROWS = { up: '↑', right: '→', down: '↓', left: '←', upright: '↗', downright: '↘', downleft: '↙', upleft: '↖' };
+// 1マス進むときの（列, 行）の差
+const SQUARE_STEPS = { up: [0, -1], right: [1, 0], down: [0, 1], left: [-1, 0] };
+const HEX_STEPS = { right: [1, 0], left: [-1, 0], upleft: [0, -1], downright: [0, 1], upright: [1, -1], downleft: [-1, 1] };
 // 操作の列を文字で持つ（保存を短くする）。Z は「1手戻す」
-export const DIR_CODES = { up: 'U', right: 'R', down: 'D', left: 'L' };
+export const DIR_CODES = { up: 'U', right: 'R', down: 'D', left: 'L', upleft: 'Q', upright: 'E', downleft: 'A', downright: 'C' };
 const CODE_DIRS = Object.fromEntries(Object.entries(DIR_CODES).map(([dir, code]) => [code, dir]));
 export const UNDO_CODE = 'Z';
 
@@ -74,6 +109,22 @@ function lines(size, dir) {
     const key = `${size}:${dir}`;
     if (!lineCache.has(key)) lineCache.set(key, linesFor(size, dir));
     return lineCache.get(key);
+}
+
+// 壁で区切られた列（動く向きの先頭から順）。六角の盤と壁のある盤で使う
+function openLines(board, size, dir, hex) {
+    const [dc, dr] = (hex ? HEX_STEPS : SQUARE_STEPS)[dir];
+    const open = (c, r) => c >= 0 && r >= 0 && c < size && r < size && board[r * size + c] !== WALL;
+    const out = [];
+    for (let row = 0; row < size; row++) {
+        for (let col = 0; col < size; col++) {
+            if (!open(col, row) || open(col + dc, row + dr)) continue;
+            const line = [];
+            for (let c = col, r = row; open(c, r); c -= dc, r -= dr) line.push(r * size + c);
+            out.push(line);
+        }
+    }
+    return out;
 }
 
 // 「3の倍数」で足せる組：1 と 2、または 3 以上の同じ数
@@ -124,7 +175,9 @@ export function slide(board, size, dir, variant = 'classic') {
     const next = new Array(board.length).fill(0);
     const moves = [];
     let gained = 0;
-    for (const line of lines(size, dir)) {
+    const shaped = variant === 'hex' || variant === 'wall';
+    if (shaped) for (let i = 0; i < board.length; i++) if (board[i] === WALL) next[i] = WALL;
+    for (const line of shaped ? openLines(board, size, dir, variant === 'hex') : lines(size, dir)) {
         let write = 0; // 次に置く、line の位置
         let last = -1; // 直前に置いたタイルの位置（まだ合体していないとき。合体したら -1）
         for (const from of line) {
@@ -157,6 +210,8 @@ export const emptyCells = (board) => {
 // どれかの向きに動かせるか
 export function canMove(board, size, variant = 'classic') {
     if (variant === 'three') return DIRS.some(dir => slideOne(board, size, dir).moved);
+    // 壁の向こうの空きには動けないので、実際に滑らせて確かめる
+    if (variant !== 'classic') return dirsOf(variant).some(dir => slide(board, size, dir, variant).moved);
     if (board.includes(0)) return true;
     for (let r = 0; r < size; r++) {
         for (let c = 0; c < size; c++) {
@@ -203,10 +258,10 @@ export const nextValue = (game) => (game.variant === 'three' ? threeValue(game.s
 export function createGame({ seed, level = DEFAULT_LEVEL, variant = 'classic' }) {
     const id = normalizeLevel(level);
     const kind = normalizeVariant(variant);
-    const { size } = LEVELS[id];
+    const size = sizeOf(id, kind);
     const game = {
         seed: seed >>> 0, level: id, variant: kind, size, target: targetOf(id, kind),
-        board: new Array(size * size).fill(0),
+        board: emptyBoard(id, kind),
         score: 0, moves: 0, spawns: 0, won: false, over: false, undos: 0, hints: 0,
         prev: null, commands: '', log: []
     };
@@ -251,7 +306,7 @@ export function applyCommand(game, command) {
         game.commands += UNDO_CODE;
         return { ok: true, undone: true };
     }
-    if (command.type !== 'move' || !DIRS.includes(command.dir)) return { ok: false, reason: 'bad-command' };
+    if (command.type !== 'move' || !dirsOf(game.variant).includes(command.dir)) return { ok: false, reason: 'bad-command' };
     if (game.over) return { ok: false, reason: 'over' };
 
     const result = slide(game.board, game.size, command.dir, game.variant);
@@ -287,7 +342,7 @@ export function replay({ seed, level, commands, variant }) {
 }
 
 // 動かせる向き
-export const legalDirs = (board, size, variant = 'classic') => DIRS.filter(dir => slide(board, size, dir, variant).moved);
+export const legalDirs = (board, size, variant = 'classic') => dirsOf(variant).filter(dir => slide(board, size, dir, variant).moved);
 
 // 画面に出す履歴の1行
 export function logText(entry) {

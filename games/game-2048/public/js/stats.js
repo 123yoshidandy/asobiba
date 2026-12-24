@@ -2,16 +2,16 @@
  * 遊んだ記録（端末に保存する。DOM に触れない）
  *
  * stats：{ <難しさ>: { played（終わりまで遊んだ数）, won（目標を作った数）, bestScore（最高の得点）, bestTile（最大のタイル） } }
- * 「3の倍数」の記録は、'three-<難しさ>' に分ける
+ * ほかの遊び方の記録は、'three-<難しさ>' のように、遊び方の名前を付けて分ける
  * ベストは、ヒントも「1手戻す」も使わずに遊んだゲームだけで比べる
  * 得点とタイルは、動かすたびに更新する（途中でやめても、そこまでの記録は残る）。回数は、終わったときに数える
  * 詰んだ負けは「1手戻す」で続けられる間は数えず、端末に控えて、戻せなくなったときに数える（createRecorder）
  */
 
-import { LEVEL_IDS, normalizeLevel } from './game.js';
+import { LEVEL_IDS, VARIANTS, normalizeLevel, normalizeVariant } from './game.js';
 
 // 記録を分ける名前（2048 は難しさの名前のまま）
-export const statsKey = (level, variant) => (variant === 'three' ? `three-${normalizeLevel(level)}` : normalizeLevel(level));
+export const statsKey = (level, variant) => (normalizeVariant(variant) === 'classic' ? normalizeLevel(level) : `${variant}-${normalizeLevel(level)}`);
 // その難しさ・遊び方の記録（「3の倍数」の欄は、遊んだときに作る）
 export const statsRow = (stats, level, variant) => (stats[statsKey(level, variant)] ??= emptyRow());
 
@@ -24,7 +24,7 @@ const count = (value) => (Number.isInteger(value) && value >= 0 ? value : 0);
 export function normalizeStats(raw) {
     const stats = emptyStats();
     if (!raw || typeof raw !== 'object') return stats;
-    for (const level of [...LEVEL_IDS, ...LEVEL_IDS.map(id => statsKey(id, 'three'))]) {
+    for (const level of Object.keys(VARIANTS).flatMap(variant => LEVEL_IDS.map(id => statsKey(id, variant)))) {
         const row = raw[level];
         if (!row || typeof row !== 'object') continue;
         stats[level] = { played: count(row.played), won: count(row.won), bestScore: count(row.bestScore), bestTile: count(row.bestTile) };
@@ -58,7 +58,7 @@ export function recordGame(stats, level, { won, variant }) {
  */
 export function createRecorder({ stats, load, save, report }) {
     // 2048 の控えは、今までの形（variant を持たない）
-    const kind = (variant) => (variant === 'three' ? { variant } : {});
+    const kind = (variant) => (normalizeVariant(variant) === 'classic' ? {} : { variant });
     const record = ({ seed, level, variant }, won) => {
         recordGame(stats, level, { won, variant });
         save('stats', stats);

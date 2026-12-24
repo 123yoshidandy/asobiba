@@ -7,7 +7,7 @@
  */
 
 import {
-    GAME, createGame, applyCommand, replay, canMove, LEVELS, normalizeLevel, normalizeVariant, levelNote, nextValue, VARIANTS, DIR_ARROWS, DIR_LABELS, logText
+    GAME, createGame, applyCommand, replay, canMove, LEVELS, WALL, normalizeLevel, normalizeVariant, levelNote, nextValue, VARIANTS, HEX_DIRS, DIR_ARROWS, DIR_LABELS, logText
 } from './game.js';
 import { suggest } from './hint.js';
 import { normalizeStats, recordProgress, createRecorder, formatScore, statsRow } from './stats.js';
@@ -23,6 +23,20 @@ const SLIDE_MS = 110; // 滑る長さ（style.css の --slide と同じ）
 const RESULT_DELAY_MS = 520; // 目標を作った・動かせなくなってから、結果を出すまで
 const SWIPE_MIN = 22; // スワイプとみなす距離（px）
 const MAX_BOARD = 560; // 盤の大きさの上限（px）
+const HEX_SWIPE_MIN = 30; // 六角は向きが細かいので、長めに滑らせてから決める
+const HEX_DEAD_DEG = 6; // 向きの境目からこの角度以内は、決めずに指の続きを待つ
+const HEX_ROW = Math.sqrt(3) / 2; // 六角の行の間隔
+
+// 六角の盤のスワイプの向き（境目に近いときは null）
+export function hexSwipeDir(dx, dy) {
+    const angle = (Math.atan2(-dy, dx) * 180 / Math.PI + 360) % 360;
+    const k = Math.round(angle / 60);
+    if (Math.abs(angle - k * 60) > 30 - HEX_DEAD_DEG) return null;
+    return ['right', 'upright', 'upleft', 'left', 'downleft', 'downright'][k % 6];
+}
+
+// 名前（'3の倍数・ふつう' のように。2048 は難しさだけ）
+const modeName = (level, variant) => (variant === 'classic' ? LEVELS[level].label : `${VARIANTS[variant].label}・${LEVELS[level].label}`);
 
 const $ = (id) => document.getElementById(id);
 
@@ -103,7 +117,7 @@ export default class UI {
         this.els.resume.hidden = !this.freeSave();
         this.els.start.className = this.els.resume.hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
         const row = statsRow(this.stats, level, variant);
-        const name = variant === 'three' ? `${VARIANTS.three.label}・${LEVELS[level].label}` : LEVELS[level].label;
+        const name = modeName(level, variant);
         const parts = [];
         if (row.played) parts.push(`${name}：${row.won}勝（${row.played}回）`);
         if (row.bestScore) parts.push(`ベスト ${formatScore(row.bestScore)}`);
@@ -117,9 +131,22 @@ export default class UI {
     buildBoard() {
         const { board, boardBg } = this.els;
         const n = this.game.size;
+        const hex = this.game.variant === 'hex';
         board.style.setProperty('--n', String(n));
+        board.classList.toggle('hex', hex);
         boardBg.textContent = '';
-        for (let i = 0; i < n * n; i++) boardBg.append(document.createElement('i'));
+        this.game.board.forEach((value, i) => {
+            const cell = document.createElement('i');
+            if (value === WALL) cell.className = hex ? 'out' : 'wall';
+            if (hex) this.setPos(cell, i);
+            boardBg.append(cell);
+        });
+        // 向きのボタンは、盤の形に合わせて出し分ける
+        document.querySelector('.dpad').classList.toggle('six', hex);
+        document.querySelectorAll('.dir').forEach(button => {
+            const dir = button.dataset.dir;
+            button.hidden = hex ? !HEX_DIRS.includes(dir) : !['up', 'right', 'down', 'left'].includes(dir);
+        });
         this.layout();
     }
 
@@ -136,8 +163,7 @@ export default class UI {
         const el = document.createElement('div');
         el.className = `${tileClass(value, this.game.variant)}${extra}`;
         el.dataset.value = String(value);
-        el.style.setProperty('--x', String(i % size));
-        el.style.setProperty('--y', String(Math.floor(i / size)));
+        this.setPos(el, i);
         const span = document.createElement('span');
         span.textContent = String(value);
         el.append(span);
@@ -146,9 +172,16 @@ export default class UI {
     }
 
     setPos(el, i) {
-        const { size } = this.game;
-        el.style.setProperty('--x', String(i % size));
-        el.style.setProperty('--y', String(Math.floor(i / size)));
+        const { size, variant } = this.game;
+        let x = i % size;
+        let y = Math.floor(i / size);
+        if (variant === 'hex') {
+            const half = (size - 1) / 2;
+            x += (y - half) / 2;
+            y = half + (y - half) * HEX_ROW;
+        }
+        el.style.setProperty('--x', String(x));
+        el.style.setProperty('--y', String(y));
     }
 
     // 動いている最中なら、終わらせる（古い要素を片づける）
@@ -164,7 +197,7 @@ export default class UI {
         this.settle();
         const { tiles } = this.els;
         tiles.textContent = '';
-        this.tiles = this.game.board.map((value, i) => (value ? this.makeTile(value, i) : null));
+        this.tiles = this.game.board.map((value, i) => (value > 0 ? this.makeTile(value, i) : null));
     }
 
     // 動かした結果を、滑る → 合体 → 出現 の動きで見せる
@@ -397,9 +430,9 @@ export default class UI {
     updateHud(result = null) {
         const { game, els } = this;
         const spec = LEVELS[game.level];
-        els.modeLabel.textContent = game.variant === 'three'
-            ? `${VARIANTS.three.label}・${spec.label}・目標 ${game.target}`
-            : `${spec.label}　${spec.size}×${spec.size}・目標 ${game.target}`;
+        els.modeLabel.textContent = game.variant === 'classic'
+            ? `${spec.label}　${spec.size}×${spec.size}・目標 ${game.target}`
+            : `${modeName(game.level, game.variant)}・目標 ${game.target}`;
         const next = nextValue(game);
         els.nextStat.hidden = next === null;
         if (next !== null) {
@@ -427,9 +460,10 @@ export default class UI {
         const { game, els } = this;
         if (!game) return;
         const spec = LEVELS[game.level];
+        const name = game.variant === 'classic' ? `${spec.label}　${spec.size}×${spec.size}` : modeName(game.level, game.variant);
         const won = kind === 'won';
         els.resultTitle.textContent = won ? `${game.target} を作りました！` : 'ゲームオーバー';
-        els.resultSub.textContent = won ? `${spec.label}　${spec.size}×${spec.size}・そのまま続けて、さらに大きな数も目指せます` : `${spec.label}　${spec.size}×${spec.size}・動かせる向きがなくなりました`;
+        els.resultSub.textContent = won ? `${name}・そのまま続けて、さらに大きな数も目指せます` : `${name}・動かせる向きがなくなりました`;
         const rows = [['得点', formatScore(game.score)], ['最大のタイル', String(Math.max(...game.board))], ['手数', `${game.moves}手`], ['ヒント', game.hints ? `${game.hints}回` : 'なし'], ['1手戻す', game.undos ? `${game.undos}回` : 'なし']];
         els.resultList.innerHTML = rows.map(([name, value]) => `<dt>${name}</dt><dd>${value}</dd>`).join('');
         const assisted = game.hints > 0 || game.undos > 0;
@@ -543,9 +577,12 @@ export default class UI {
             if (!s || s.fired || s.id !== event.pointerId) return;
             const dx = event.clientX - s.x;
             const dy = event.clientY - s.y;
-            if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN) return;
+            const hex = this.game?.variant === 'hex';
+            if (hex ? Math.hypot(dx, dy) < HEX_SWIPE_MIN : Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN) return;
+            const dir = hex ? hexSwipeDir(dx, dy) : Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+            if (!dir) return;
             s.fired = true;
-            this.move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+            this.move(dir);
         });
         const endSwipe = () => { this.swipe = null; };
         stage.addEventListener('pointerup', endSwipe);
