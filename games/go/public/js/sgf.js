@@ -30,6 +30,8 @@ export function toSgf(game, { date } = {}) {
         `PB[${escape(game.players[blackSeat].name)}]`, `PW[${escape(game.players[1 - blackSeat].name)}]`
     ];
     if (date) props.push(`DT[${date}]`);
+    // SGF には端つながりの盤がないので、注記に残す
+    if (game.options.torus) props.push('C[端がつながる碁（上下・左右の端が隣）]');
     if (handicap >= 2) props.push(`HA[${handicap}]`, `AB${game.handicapStones.map(sq => `[${point(sq, size)}]`).join('')}`);
     const re = resultCode(game.result, blackSeat);
     if (re) props.push(`RE[${re}]`);

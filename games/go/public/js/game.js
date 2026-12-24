@@ -20,6 +20,7 @@
  * - resign：投了（打つ段階と死に石を決める段階。手番でなくてもよい）
  *
  * 変わった遊び方（部屋の設定と保存では VARIANTS の名前。options にあるときだけ効く）
+ * - 端つながり（options.torus）：上下・左右の端どうしが隣になる（隅も辺もない）。9路・13路だけで、置き石はなし
  * - 一色碁（options.oneColor）：どちらの石も同じ色に見せる。画面の見せ方だけで、ルールと CPU は同じ
  * - 石取り（options.capture：1・3・5）：その数の石を先に取ったら勝ち。9路、置き石・コミなし
  *   2人が続けてパスしたら、死に石を決めずに、取った数の多いほうの勝ち（同じなら引き分け）
@@ -62,13 +63,15 @@ export const clockOption = (key) => (Object.hasOwn(CLOCK_PRESETS, key) ? CLOCK_P
 
 export const CAPTURE_GOALS = [1, 3, 5];
 export const CAPTURE_SIZE = 9;
+export const TORUS_SIZES = [9, 13];
 export const VARIANTS = {
     normal: { label: 'ふつう', options: {} },
     onecolor: { label: '一色碁', options: { oneColor: true } },
     capture1: { label: '石取り1子（9路）', options: { capture: 1, size: CAPTURE_SIZE, handicap: 0 } },
     capture3: { label: '石取り3子（9路）', options: { capture: 3, size: CAPTURE_SIZE, handicap: 0 } },
     capture5: { label: '石取り5子（9路）', options: { capture: 5, size: CAPTURE_SIZE, handicap: 0 } },
-    double: { label: '2手ずつ', options: { double: true } }
+    double: { label: '2手ずつ', options: { double: true } },
+    torus: { label: '端つながり（9・13路）', options: { torus: true, handicap: 0 } }
 };
 export const variantOptions = (key) => (Object.hasOwn(VARIANTS, key) ? VARIANTS[key].options : {});
 
@@ -85,7 +88,10 @@ export function normalizeOptions(options = {}) {
     if (capture !== 0 && (!CAPTURE_GOALS.includes(capture) || size !== CAPTURE_SIZE || handicap !== 0)) throw new Error('石取りの設定が正しくありません');
     const double = options.double === true;
     if (double && capture) throw new Error('2手ずつと石取りは一緒に選べません');
-    const variant = { ...(capture ? { capture } : {}), ...(options.oneColor === true ? { oneColor: true } : {}), ...(double ? { double: true } : {}) };
+    const torus = options.torus === true;
+    if (torus && !TORUS_SIZES.includes(size)) throw new Error('端つながりは9路と13路だけです');
+    if (torus && handicap !== 0) throw new Error('端つながりは置き石なしです');
+    const variant = { ...(torus ? { torus: true } : {}), ...(capture ? { capture } : {}), ...(options.oneColor === true ? { oneColor: true } : {}), ...(double ? { double: true } : {}) };
     const black = handicap === 0 && options.blackSeat === 1 ? { blackSeat: 1 } : {};
     return { size, komi: capture ? 0 : komi, handicap, ...variant, ...black, ...(clock ? { clock } : {}) };
 }
@@ -148,17 +154,17 @@ export default class Game {
     }
 
     moves(seat = this.current) {
-        return legalMoves(this.board, this.size, this.stoneOf(seat), this.ko);
+        return legalMoves(this.board, this.size, this.stoneOf(seat), this.ko, this.options.torus);
     }
 
     // 打てるかどうかと、打てないわけ（'occupied'・'ko'・'suicide'）
     check(sq, seat = this.current) {
-        const res = tryMove(this.board, this.size, sq, this.stoneOf(seat), this.ko);
+        const res = tryMove(this.board, this.size, sq, this.stoneOf(seat), this.ko, this.options.torus);
         return res.ok ? null : res.reason;
     }
 
     score() {
-        return scoreJapanese(this.board, this.size, { dead: this.dead, prisoners: this.prisoners, komi: this.options.komi });
+        return scoreJapanese(this.board, this.size, { dead: this.dead, prisoners: this.prisoners, komi: this.options.komi, torus: this.options.torus });
     }
 
     // ---- 持ち時間 ----
@@ -232,7 +238,7 @@ export default class Game {
             if (type !== 'move') return this.fail('今は打つ番です');
             const { sq } = command;
             if (!Number.isInteger(sq) || sq < 0 || sq >= this.size * this.size) return this.fail('点が正しくありません');
-            const res = tryMove(this.board, this.size, sq, this.stoneOf(playerId), this.ko);
+            const res = tryMove(this.board, this.size, sq, this.stoneOf(playerId), this.ko, this.options.torus);
             if (!res.ok) return this.fail(res.reason === 'ko' ? 'コウなので、すぐには取り返せません' : res.reason === 'suicide' ? '自殺手は打てません' : 'そこには石があります');
             this.play(playerId, sq, res);
             return this.record(playerId, { type, sq });
@@ -323,14 +329,14 @@ export default class Game {
     enterScoring() {
         this.phase = 'scoring';
         this.agreed = [false, false];
-        this.dead = estimateDead(this.board, this.size, this.options.komi);
+        this.dead = estimateDead(this.board, this.size, this.options.komi, this.options.torus);
         this.log('終局。死に石を確かめます');
         this.pushEvent({ type: 'scoring', dead: [...this.dead] });
     }
 
     // sq の石の連を、まとめて死に石にする（戻す）。指定を変えたら、確定はやり直し
     mark(sq, dead) {
-        const stones = groupAt(this.board, this.size, sq).stones;
+        const stones = groupAt(this.board, this.size, sq, this.options.torus).stones;
         const set = new Set(this.dead);
         stones.forEach(s => (dead ? set.add(s) : set.delete(s)));
         this.dead = [...set].sort((a, b) => a - b);
@@ -410,12 +416,12 @@ export default class Game {
  * ただし、眼（縦横がすべて同じ色の石の空き）を2つ以上持つ連は生きとする（乱数のプレイアウトは、生きた石も取られることがあるため）
  * 盤から作るシードを使うので、同じ局面なら同じ結果になる（記録の再現がずれない）
  */
-export function estimateDead(board, size, komi = 0) {
-    const own = ownership(board, size, { komi, playouts: DEAD_PLAYOUTS, seed: boardSeed(board, size) });
-    const nbrs = neighbors(size);
+export function estimateDead(board, size, komi = 0, torus = false) {
+    const own = ownership(board, size, { komi, playouts: DEAD_PLAYOUTS, seed: boardSeed(board, size), torus });
+    const nbrs = neighbors(size, torus);
     const isEye = (sq, color) => board[sq] === EMPTY && nbrs[sq].every(n => board[n] === color);
     const dead = [];
-    for (const group of groups(board, size)) {
+    for (const group of groups(board, size, torus)) {
         const sign = group.color === BLACK ? 1 : -1;
         const avg = group.stones.reduce((s, sq) => s + own[sq] * sign, 0) / group.stones.length;
         if (avg >= 0) continue;

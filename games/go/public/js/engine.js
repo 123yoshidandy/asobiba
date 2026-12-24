@@ -15,8 +15,9 @@ import { createRandom } from './random.js';
 const BORDER = 3;
 
 export class FastBoard {
-    constructor(size) {
+    constructor(size, torus = false) {
         this.size = size;
+        this.torus = torus;
         this.W = size + 2;
         const cells = this.W * this.W;
         this.color = new Uint8Array(cells).fill(BORDER);
@@ -29,8 +30,6 @@ export class FastBoard {
         this.empties = new Int16Array(size * size);
         this.emptyPos = new Int16Array(cells).fill(-1);
         this.emptyCount = 0;
-        this.dirs = [-this.W, this.W, -1, 1];
-        this.diags = [-this.W - 1, -this.W + 1, this.W - 1, this.W + 1];
         this.ko = -1;
         this.placed = [0, 0, 0];   // 色ごとの、打った（置いた）石の数
         this.points = [];
@@ -43,10 +42,22 @@ export class FastBoard {
             }
         }
         this.captured = [];
+        // 点ごとの、縦横と斜めの隣（4つずつ）。端つながりでは、縁の代わりに反対の端を指す
+        this.nbr = new Int16Array(cells * 4);
+        this.dia = new Int16Array(cells * 4);
+        const wrap = (i) => (torus ? (i + size) % size : i);
+        for (let r = 0; r < size; r++) {
+            for (let c = 0; c < size; c++) {
+                const p = (r + 1) * this.W + c + 1;
+                const at = (dr, dc) => (wrap(r + dr) + 1) * this.W + wrap(c + dc) + 1;
+                [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(([dr, dc], d) => { this.nbr[p * 4 + d] = at(dr, dc); });
+                [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(([dr, dc], d) => { this.dia[p * 4 + d] = at(dr, dc); });
+            }
+        }
     }
 
-    static from(board, size, { ko = -1, placed = [0, 0, 0] } = {}) {
-        const fb = new FastBoard(size);
+    static from(board, size, { ko = -1, placed = [0, 0, 0], torus = false } = {}) {
+        const fb = new FastBoard(size, torus);
         board.forEach((s, sq) => { if (s) fb.put(fb.points[sq], s); });
         fb.ko = ko >= 0 ? fb.points[ko] : -1;
         fb.placed = [...placed];
@@ -93,7 +104,7 @@ export class FastBoard {
         if (this.color[p] !== 0 || p === this.ko) return false;
         const enemy = 3 - c;
         for (let d = 0; d < 4; d++) {
-            const n = p + this.dirs[d];
+            const n = this.nbr[p * 4 + d];
             const nc = this.color[n];
             if (nc === 0) return true;
             if (nc === BORDER) continue;
@@ -106,13 +117,13 @@ export class FastBoard {
     // 自分の眼らしい点（縦横がすべて自分の石か縁で、斜めの相手の石が少ない）
     isEyeish(p, c) {
         for (let d = 0; d < 4; d++) {
-            const nc = this.color[p + this.dirs[d]];
+            const nc = this.color[this.nbr[p * 4 + d]];
             if (nc !== c && nc !== BORDER) return false;
         }
         let bad = 0;
         let edge = 0;
         for (let d = 0; d < 4; d++) {
-            const nc = this.color[p + this.diags[d]];
+            const nc = this.color[this.dia[p * 4 + d]];
             if (nc === BORDER) edge = 1;
             else if (nc === 3 - c) bad++;
         }
@@ -126,13 +137,13 @@ export class FastBoard {
         this.head[p] = p; this.next[p] = p; this.stones[p] = 1;
         this.libs[p] = 0; this.lsum[p] = 0; this.lsum2[p] = 0;
         for (let d = 0; d < 4; d++) {
-            const n = p + this.dirs[d];
+            const n = this.nbr[p * 4 + d];
             const nc = this.color[n];
             if (nc === 0) this.addLib(p, n);
             else if (nc !== BORDER) this.removeLib(this.head[n], p);
         }
         for (let d = 0; d < 4; d++) {
-            const n = p + this.dirs[d];
+            const n = this.nbr[p * 4 + d];
             if (this.color[n] === c && this.head[n] !== this.head[p]) this.merge(this.head[p], this.head[n]);
         }
     }
@@ -162,7 +173,7 @@ export class FastBoard {
         s = h;
         do {
             for (let d = 0; d < 4; d++) {
-                const n = s + this.dirs[d];
+                const n = this.nbr[s * 4 + d];
                 const nc = this.color[n];
                 if (nc === 1 || nc === 2) this.addLib(this.head[n], s);
             }
@@ -180,7 +191,7 @@ export class FastBoard {
         let taken = 0;
         let lastTaken = -1;
         for (let d = 0; d < 4; d++) {
-            const n = p + this.dirs[d];
+            const n = this.nbr[p * 4 + d];
             if (this.color[n] === enemy && this.libs[this.head[n]] === 0) {
                 lastTaken = this.head[n];
                 taken += this.removeChain(this.head[n]);
@@ -199,7 +210,7 @@ export class FastBoard {
             if (c === 0) {
                 let seen = 0;
                 for (let d = 0; d < 4; d++) {
-                    const nc = this.color[p + this.dirs[d]];
+                    const nc = this.color[this.nbr[p * 4 + d]];
                     if (nc === 1 || nc === 2) seen |= nc;
                 }
                 c = seen === 1 || seen === 2 ? seen : 0;
@@ -220,13 +231,13 @@ function playoutMove(b, c, last, random) {
         if (lib >= 0 && b.isLegal(lib, c)) return lib;
         // 直前の手でアタリになった自分の連を逃げる
         for (let d = 0; d < 4; d++) {
-            const n = last + b.dirs[d];
+            const n = b.nbr[last * 4 + d];
             if (b.color[n] !== c) continue;
             const l = b.atariLib(b.head[n]);
             if (l >= 0 && b.isLegal(l, c)) {
                 // 逃げた先のダメが2つ以上になりそうなときだけ（空きの隣が2つ以上）
                 let free = 0;
-                for (let e = 0; e < 4; e++) if (b.color[l + b.dirs[e]] === 0) free++;
+                for (let e = 0; e < 4; e++) if (b.color[b.nbr[l * 4 + e]] === 0) free++;
                 if (free >= 2) return l;
             }
         }
@@ -303,7 +314,8 @@ function prior(b, p, c, earlyPhase) {
     const col = p % b.W - 1;
     const line = Math.min(r, col, size - 1 - r, size - 1 - col);  // 0 が1線
     let w = 5;
-    if (earlyPhase && size >= 13) {
+    // 端つながりには辺がないので、線の高さでは見込まない
+    if (b.torus) { /* そのまま */ } else if (earlyPhase && size >= 13) {
         if (line === 0) w = 1;
         else if (line === 1) w = 3;
         else if (line === 2 || line === 3) w = 6.5;
@@ -312,7 +324,7 @@ function prior(b, p, c, earlyPhase) {
     let friendly = 0;
     let free = 0;
     for (let d = 0; d < 4; d++) {
-        const n = p + b.dirs[d];
+        const n = b.nbr[p * 4 + d];
         const nc = b.color[n];
         if (nc === 0) free++;
         else if (nc === BORDER) continue;
@@ -374,10 +386,10 @@ function select(node) {
  * 返り値：{ move（sq か -1 パス）, winrate（toPlay から見た）, visits, playouts, children（[{ move, n, q }]）}
  */
 export function search(state, { playouts = 1000, seed = 1, maxMs = 10000, allowPass = true } = {}) {
-    const { size, toPlay, komi = 0 } = state;
-    const root = FastBoard.from(state.board, size, { ko: state.ko ?? -1, placed: state.placed ?? [0, 0, 0] });
+    const { size, toPlay, komi = 0, torus = false } = state;
+    const root = FastBoard.from(state.board, size, { ko: state.ko ?? -1, placed: state.placed ?? [0, 0, 0], torus });
     const random = createRandom(seed);
-    const work = new FastBoard(size);
+    const work = new FastBoard(size, torus);
     const firstPlay = new Uint8Array(root.W * root.W);
     const earlyPhase = (state.ply ?? 0) < size * size / 3;
     const rootNode = new Node(-1, 3 - toPlay, null);
@@ -475,9 +487,9 @@ export function search(state, { playouts = 1000, seed = 1, maxMs = 10000, allowP
  * 両方の色から交互に先に打たせて、プレイアウトの終わりの持ち主の割合を数える
  * 返り値：マスごとの値（+1 は黒のもの、-1 は白のもの）
  */
-export function ownership(board, size, { komi = 0, playouts = 200, seed = 1 } = {}) {
-    const root = FastBoard.from(board, size);
-    const work = new FastBoard(size);
+export function ownership(board, size, { komi = 0, playouts = 200, seed = 1, torus = false } = {}) {
+    const root = FastBoard.from(board, size, { torus });
+    const work = new FastBoard(size, torus);
     const owner = new Uint8Array(root.W * root.W);
     const sum = new Float64Array(size * size);
     const random = createRandom(seed);

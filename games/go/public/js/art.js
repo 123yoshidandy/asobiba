@@ -48,8 +48,29 @@ export const MARGIN = 0.75;
 export const boardExtent = (size) => size - 1 + MARGIN * 2;
 export const pointXY = (sq, size) => [MARGIN + (sq % size), MARGIN + Math.floor(sq / size)];
 
+// 端つながりの盤で、外に薄く見せる反対の端の線の数
+export const TORUS_PAD = 2;
+
+// 端つながりの盤の地。線は外まで続け、外側は暗くして、本当の盤を破線で囲む。隅も辺も星もない
+function torusBaseSvg(size) {
+    const ext = boardExtent(size);
+    const lo = -TORUS_PAD;
+    const full = ext + TORUS_PAD * 2;
+    const lines = [];
+    for (let i = -TORUS_PAD; i < size + TORUS_PAD; i++) {
+        const v = (MARGIN + i).toFixed(2);
+        lines.push(`M${lo} ${v}H${ext + TORUS_PAD}`, `M${v} ${lo}V${ext + TORUS_PAD}`);
+    }
+    const edge = MARGIN - 0.5;
+    return `<rect x="${lo}" y="${lo}" width="${full}" height="${full}" rx="0.25" fill="url(#g-wood)"/>
+        <path d="${lines.join('')}" stroke="#3a2a14" stroke-width="0.035" fill="none"/>
+        <path d="M${lo} ${lo}h${full}v${full}h${-full}Z M${edge} ${edge}h${size}v${size}h${-size}Z" fill="rgba(30,18,4,.3)" fill-rule="evenodd"/>
+        <rect x="${edge}" y="${edge}" width="${size}" height="${size}" stroke="#3a2a14" stroke-width="0.07" stroke-dasharray="0.3 0.2" fill="none"/>`;
+}
+
 // 盤の地（木目・線・星）。石や印は別に重ねる
-export function boardBaseSvg(size) {
+export function boardBaseSvg(size, torus = false) {
+    if (torus) return torusBaseSvg(size);
     const ext = boardExtent(size);
     const end = MARGIN + size - 1;
     const lines = [];
@@ -69,7 +90,22 @@ export function boardBaseSvg(size) {
 }
 
 // 盤の上の石（use で symbol を置く）
-export const stoneAt = (sq, size, color, cls = '') => {
-    const [x, y] = pointXY(sq, size);
+export const stoneAt = (sq, size, color, cls = '') => stoneXY(pointXY(sq, size), color, cls);
+
+// 端つながりの盤の外側に見せる、反対の端の石
+export function wrapStones(sq, size, color) {
+    const r = Math.floor(sq / size);
+    const c = sq % size;
+    const inRange = (i) => i >= -TORUS_PAD && i < size + TORUS_PAD;
+    const list = [];
+    for (const y of [r - size, r, r + size]) {
+        for (const x of [c - size, c, c + size]) {
+            if ((x !== c || y !== r) && inRange(x) && inRange(y)) list.push(stoneXY([MARGIN + x, MARGIN + y], color, 'wrap'));
+        }
+    }
+    return list.join('');
+}
+
+function stoneXY([x, y], color, cls) {
     return `<use href="#s-${color === 1 ? 'black' : 'white'}" class="${cls}" x="${(x - 0.48).toFixed(2)}" y="${(y - 0.48).toFixed(2)}" width="0.96" height="0.96"/>`;
 };
