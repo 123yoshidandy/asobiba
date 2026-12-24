@@ -9,6 +9,7 @@ import { load, save } from './storage.js';
 import { guardStart } from './safe-storage.js';
 import { createSeed } from './random.js';
 import { music } from './music.js';
+import { sendResult } from './send-result.js';
 
 const MAX_STEPS = 6;
 const MAX_LOG = 40;
@@ -92,8 +93,9 @@ export default class Shell {
     // ---------- 始まりと終わり ----------
 
     startGame() {
+        // 「もう一度」「最初から」は、今の回と同じ遊び方（続きからは、タイトルの選択と違うことがある）
         save('save', null);
-        this.enter(this.rules.createGame({ level: this.level, seed: createSeed(), ...this.options() }));
+        this.enter(this.rules.createGame({ level: this.state?.level ?? this.level, seed: createSeed(), ...this.options() }));
         this.addLog(`${this.modeLabel(this.state)}で始めた`);
     }
 
@@ -132,6 +134,7 @@ export default class Shell {
     record() {
         if (this.outcome) return;
         this.outcome = this.recordResult(this.state);
+        sendResult(this.state);
         save('stats', this.stats);
         save('save', null);
         this.release();
