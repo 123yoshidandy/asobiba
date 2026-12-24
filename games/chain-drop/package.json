@@ -26,7 +26,8 @@
       3,
       10
     ],
-    "weight": 2
+    "weight": 2,
+    "variants": ["連鎖の問題"]
   },
   "standards": {
     "skip": {

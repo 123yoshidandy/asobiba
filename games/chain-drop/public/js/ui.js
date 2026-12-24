@@ -19,6 +19,8 @@ import { load, save, saveResume } from './storage.js';
 import { guardStart } from './safe-storage.js';
 import { music, playSong } from './music.js';
 import { sendResult } from './send-result.js';
+import PuzzleView from './puzzle-ui.js';
+import { PUZZLE_LEVELS } from './puzzle.js';
 
 const DT = 1 / FPS;
 const MAX_STEPS = 6;
@@ -31,8 +33,9 @@ const REPEAT_EVERY = 75;
 const $ = (id) => document.getElementById(id);
 
 export const normalizeSettings = (raw) => ({
-    mode: raw?.mode === 'cpu' ? 'cpu' : 'solo',
-    level: normalizeLevel(raw?.level)
+    mode: raw?.mode === 'cpu' || raw?.mode === 'puzzle' ? raw.mode : 'solo',
+    level: normalizeLevel(raw?.level),
+    puzzleLevel: PUZZLE_LEVELS.includes(raw?.puzzleLevel) ? raw.puzzleLevel : 'easy'
 });
 
 export default class UI {
@@ -57,18 +60,24 @@ export default class UI {
         this.canvas = $('board');
         this.ctx = this.canvas.getContext('2d');
         this.bind();
+        this.puzzle = new PuzzleView(this);
         this.applySettings();
     }
 
     // ---------- タイトル ----------
 
     applySettings() {
-        const { mode, level } = this.settings;
+        const { mode } = this.settings;
+        const level = mode === 'puzzle' ? this.settings.puzzleLevel : this.settings.level;
         document.querySelectorAll('.mode-btn').forEach(b => b.setAttribute('aria-checked', String(b.dataset.mode === mode)));
         document.querySelectorAll('.level-btn').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === level)));
-        $('level-group').style.visibility = mode === 'cpu' ? 'visible' : 'hidden';
-        $('mode-note').textContent = mode === 'cpu' ? '連鎖でじゃま玉を送り合います' : '積み上がるまで、点を伸ばします';
-        $('record').textContent = bestText(this.stats, mode, level);
+        $('level-group').style.visibility = mode === 'solo' ? 'hidden' : 'visible';
+        $('level-group').setAttribute('aria-label', mode === 'puzzle' ? '問題の難しさ' : 'CPU の強さ');
+        $('level-label').textContent = mode === 'puzzle' ? '難しさ' : '強さ';
+        $('mode-note').textContent = mode === 'cpu' ? '連鎖でじゃま玉を送り合います' : mode === 'puzzle' ? '決まった手数で、盤を全部消します' : '積み上がるまで、点を伸ばします';
+        $('record').textContent = mode === 'puzzle' ? '' : bestText(this.stats, mode, level);
+        $('start').textContent = 'ゲーム開始';
+        this.puzzle.showTitle(mode === 'puzzle');
     }
 
     setSetting(name, value) {
@@ -80,6 +89,7 @@ export default class UI {
     showScreen(name) {
         $('screen-title').hidden = name !== 'title';
         $('screen-game').hidden = name !== 'game';
+        $('screen-puzzle').hidden = name !== 'puzzle';
     }
 
     savedGame() {
@@ -89,6 +99,7 @@ export default class UI {
     showTitle() {
         this.stopLoop();
         this.match = null;
+        this.puzzle.close();
         this.releaseInputs();
         this.closeDialogs();
         this.showScreen('title');
@@ -505,8 +516,8 @@ export default class UI {
         window.addEventListener('pagehide', () => { this.pause(); this.persist(); });
 
         document.querySelectorAll('.mode-btn').forEach(b => b.addEventListener('click', () => this.setSetting('mode', b.dataset.mode)));
-        document.querySelectorAll('.level-btn').forEach(b => b.addEventListener('click', () => this.setSetting('level', b.dataset.level)));
-        guardStart($('start'), () => (this.savedGame() ? {} : null), () => this.startGame());
+        document.querySelectorAll('.level-btn').forEach(b => b.addEventListener('click', () => this.setSetting(this.settings.mode === 'puzzle' ? 'puzzleLevel' : 'level', b.dataset.level)));
+        guardStart($('start'), () => (this.settings.mode !== 'puzzle' && this.savedGame() ? {} : null), () => (this.settings.mode === 'puzzle' ? this.puzzle.open() : this.startGame()));
         $('resume').addEventListener('click', () => this.continueGame());
         $('again').addEventListener('click', () => { $('result').close(); this.startGame(); });
         $('result-home').addEventListener('click', () => this.showTitle());
@@ -525,6 +536,7 @@ export default class UI {
         const openHelp = () => this.openDialog($('help'));
         $('open-help-title').addEventListener('click', openHelp);
         $('open-help-game').addEventListener('click', () => { this.holdGame(); openHelp(); });
+        $('open-help-puzzle').addEventListener('click', openHelp);
         $('help').addEventListener('click', (e) => { if (e.target.closest('.close')) $('help').close(); });
         $('help').addEventListener('close', () => { if (!$('screen-game').hidden && this.paused) this.openMenu(); });
     }
