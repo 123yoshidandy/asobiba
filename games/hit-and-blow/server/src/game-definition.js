@@ -4,7 +4,7 @@
  *
  * 2人で遊ぶ。1人が並びを決め（出題）、もう1人が当てる。出題と回答を交代して2回行い、少ない回数で当てた人の勝ち
  * 部屋には参加者・シード・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
- * 答えは、出題した人と、その回が終わったあとの全員にだけ届く。ビューにシードは入れない
+ * 答えは、出題した人と、その回が終わったあとの対局者にだけ届く（観戦者には終局まで届かない）。ビューにシードは入れない
  */
 
 import Game, { LENGTHS, normalizeLevel } from '../../public/js/game.js';
@@ -44,6 +44,8 @@ export default {
     restore: (saved) => Game.replay(saved.players, { seed: saved.seed, level: saved.level, lie: saved.lie, length: saved.length, repeat: saved.repeat }, saved.commands),
 
     view: (game, seat) => createGameView(game, seat),
+    maxSpectators: 8,
+    spectatorView: (game) => createGameView(game, null),
 
     actions: {
         command({ game, seat, message, reject }) {
