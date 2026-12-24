@@ -4,10 +4,10 @@
  *
  * 部屋には参加者・シード・設定・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
  * 各プレイヤーには、そのプレイヤーから見える状態（ビュー）だけを送る。ほかの人の手札と交換の札は送らない
- * 部屋の設定で、対戦の形（個人戦・チーム戦。チーム戦は4人のときだけ）・ラウンドの数・ローカルルール（革命・8切り・都落ち・階段・縛り・スペ3返し・11バック）・CPU の強さを選ぶ
+ * 部屋の設定で、対戦の形（個人戦・チーム戦。チーム戦は4人のときだけ）・ラウンドの数・ルールの組（入門・ふつう・全部入り）・ローカルルール（革命・8切り・都落ち・階段・縛り・スペ3返し・11バック）・CPU の強さを選ぶ
  */
 
-import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS, RULES, ROUND_CHOICES, DEFAULT_ROUNDS } from '../../public/js/game.js';
+import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS, RULES, ROUND_CHOICES, DEFAULT_ROUNDS, PRESETS, presetOf } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, cpuActors, normalizeLevel, PROFILES } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
@@ -17,13 +17,20 @@ const TEAMS = ['solo', 'team'];
 const defaults = () => ({
     team: 'solo',
     rounds: String(DEFAULT_ROUNDS),
+    preset: 'standard',
     ...Object.fromEntries(RULE_KEYS.map(key => [key, RULES[key].default ? 'on' : 'off'])),
     level: 'normal'
 });
 
 // 設定を確かめて、決まった形に直す（知らない項目は捨てる）
 function validate(patch, current) {
-    const next = { ...defaults(), ...current, ...patch };
+    // 組を選んだら、そのルールに切り替える（あわせて届いた個々のルールが勝つ）。'custom' は組でない状態
+    const picked = patch?.preset;
+    if (picked !== undefined && picked !== 'custom' && !Object.hasOwn(PRESETS, picked)) throw new Error('ルールの組が正しくありません');
+    const presetPatch = Object.hasOwn(PRESETS, picked ?? '')
+        ? Object.fromEntries(RULE_KEYS.map(key => [key, PRESETS[picked].rules[key] ? 'on' : 'off']))
+        : {};
+    const next = { ...defaults(), ...current, ...presetPatch, ...patch };
     if (!ROUND_CHOICES.map(String).includes(String(next.rounds))) throw new Error('ラウンドの数が正しくありません');
     if (!TEAMS.includes(next.team)) throw new Error('対戦の形が正しくありません');
     const result = { team: next.team, rounds: String(next.rounds) };
@@ -31,6 +38,7 @@ function validate(patch, current) {
         if (next[key] !== 'on' && next[key] !== 'off') throw new Error(`${RULES[key].label}の設定が正しくありません`);
         result[key] = next[key];
     }
+    result.preset = presetOf(Object.fromEntries(RULE_KEYS.map(key => [key, result[key] === 'on']))) ?? 'custom';
     if (typeof next.level !== 'string') throw new Error('CPU の強さが正しくありません');
     result.level = normalizeLevel(next.level); // 古い名前（hard など）は読み替える
     return result;
