@@ -27,9 +27,10 @@ export const placeName = (rank) => (rank === CENTER ? '真ん中' : `${rank + 1}
 
 const W = 340;
 const H = 420;
-const CLOCK_Y = 168;
+// 12時の山の上の字（山の上端より約9上）が切れない位置にする
+const CLOCK_Y = 171;
 const RADIUS_X = 137;
-const RADIUS_Y = 142;
+const RADIUS_Y = 137;
 const PILE_W = 60;
 const PILE_H = 44;
 

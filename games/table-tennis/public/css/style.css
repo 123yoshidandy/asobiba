@@ -126,3 +126,5 @@ dialog h2:focus-visible { outline: none; }
 
 /* ---- このゲーム ---- */
 .field { align-items: center; }
+/* 得点の知らせは、CPU のラケットに重ならないように、台の中ほど（ネットのあたり）に出す */
+.toast { top: 50%; transform: translate(-50%, -50%); }
