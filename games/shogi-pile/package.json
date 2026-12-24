@@ -1,0 +1,42 @@
+{
+  "name": "shogi-pile",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "将棋崩し（山崩し）",
+    "aliases": [
+      "こまのやまくずし",
+      "しょうぎくずし",
+      "やまくずし"
+    ],
+    "genres": [
+      "ボードゲーム"
+    ],
+    "players": [
+      2,
+      3,
+      4
+    ],
+    "minutes": [
+      5,
+      15
+    ],
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "undo": "崩れた山を戻すと、何度でもやり直せてしまう"
+    }
+  }
+}
