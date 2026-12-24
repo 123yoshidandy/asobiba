@@ -135,7 +135,7 @@ describe('キングになる', () => {
 
 describe('遊び方の図', () => {
     it('図の場面は、ゲームの判定と合っている', () => {
-        expect(Object.keys(SCENES)).toEqual(['step', 'jump', 'must', 'multi', 'king', 'kingmove']);
+        expect(Object.keys(SCENES)).toEqual(['step', 'jump', 'must', 'multi', 'king', 'kingmove', 'flying']);
         expect(names(sceneMoves('step'))).toEqual(['b6-a7', 'b6-c7']);
         expect(names(sceneMoves('jump'))).toEqual(['b6-d8']);
         // 取れるときは必ず取る：図の ✕（別の駒を進める手）は、実際に指せない
