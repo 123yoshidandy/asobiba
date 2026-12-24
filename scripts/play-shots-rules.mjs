@@ -202,13 +202,48 @@ export function boardNote(board, viewport) {
 
 // ヒントの前後の、読み上げの欄と #message の文（要素の順）から、変わった文を返す。なければ空
 export function changedText(before, after) {
-    const rest = [...before];
-    const added = after.filter((text) => {
-        const at = rest.indexOf(text);
+    return addedItems(before, after, (text) => text).filter(Boolean).join(' / ').slice(0, 80);
+}
+
+// after のうち、before にない分（同じものが増えた分も数える）
+function addedItems(before, after, keyOf) {
+    const rest = before.map(keyOf);
+    return after.filter((item) => {
+        const at = rest.indexOf(keyOf(item));
         if (at >= 0) rest.splice(at, 1);
-        return at < 0 && text !== '';
+        return at < 0;
     });
-    return added.join(' / ').slice(0, 80);
+}
+
+// ヒントの前後の、盤・ボタンの印（{ key, name }。key は要素の見分け、name は class か id）から、増えた印の名前
+export function newMarks(before, after) {
+    return addedItems(before, after, (mark) => mark.key).map((mark) => mark.name);
+}
+
+// 2回押して使うヒントか。1回目のあと、ボタンの文言が確かめの形（…？）に変わったか、「もう一度押す」の知らせが出た
+export function needsSecondPress(labelBefore, labelAfter, said) {
+    return (labelAfter !== labelBefore && /[？?]$/.test(labelAfter)) || /もう一度押/.test(said);
+}
+
+// ヒントの直後の備考。どれで見つけたかを書く。toast は知らせの文、spoken は変わった読み上げの欄の文、marks は増えた印の名前
+export function hintNote({ toast = '', spoken = '', marks = [], twice = false }) {
+    const found = [];
+    if (toast) found.push(`知らせ（#toast・.toast）：${toast}`);
+    if (spoken && !(toast && spoken.includes(toast))) found.push(`読み上げの欄・#message：${spoken}`);
+    if (marks.length > 0) {
+        const counts = new Map();
+        for (const name of marks) counts.set(name, (counts.get(name) ?? 0) + 1);
+        found.push(`盤・ボタンの印：${[...counts].slice(0, 4).map(([name, n]) => `${name} ${n}個`).join('、')}`);
+    }
+    const note = found.length > 0 ? found.join('、') : '知らせも印も見つからない（canvas に描く印は調べられない）';
+    return twice ? `2回押した。${note}` : note;
+}
+
+// node で終局まで打たせられなかった理由を、分かる言葉にする
+export function simulationNote(reason) {
+    return reason.includes('操作の記録に席がない')
+        ? '全員を CPU にすると、記録が時間の経過だけになって手番がなく、途中で切れない（全員が同時に解く形のゲーム）'
+        : reason;
 }
 
 export const SHEET = { columns: 8, width: 150, height: 267, label: 30, gap: 8, maxHeight: 15000 };

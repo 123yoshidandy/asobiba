@@ -16,7 +16,7 @@ import { gameConfig, resolveFile, startChrome, settle, call } from './layout-che
 import { SIZES } from './layout-check-rules.mjs';
 import { findSave, buildSave, titleSizes } from './end-check-rules.mjs';
 import { LEVELS, RESUME, FINAL, RESULT, NEXT_TEXT, STORAGE_EXPR, simulate, prepare, visibleExpr, clickExpr } from './end-check.mjs';
-import { RATIOS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, SHEET, sheetPages } from './play-shots-rules.mjs';
+import { RATIOS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, newMarks, needsSecondPress, hintNote, simulationNote, SHEET, sheetPages } from './play-shots-rules.mjs';
 import { listGames, publicDirOf } from './lib/games.mjs';
 import { startStaticServer } from './lib/static-server.mjs';
 
@@ -301,7 +301,23 @@ function fillBar() {
 
 // 読み上げの欄と #message の文
 function readMessages() {
-    return [...document.querySelectorAll('[role="status"], [aria-live]:not([aria-live="off"]), #message')].map((el) => el.textContent.trim().replace(/\s+/g, ' '));
+    return [...document.querySelectorAll('[role="status"], [role="alert"], [role="log"], output, [aria-live]:not([aria-live="off"]), #message')].map((el) => el.textContent.trim().replace(/\s+/g, ' '));
+}
+
+// 見えている、おすすめ・ヒントの印が付いた要素（class か id の名前で見る。ヒントのボタン自体は除く）
+function readMarks() {
+    const word = /recommend|suggest|hint|advice/i;
+    const selector = ['recommend', 'suggest', 'hint', 'advice'].flatMap((w) => [`[class*="${w}" i]`, `[id*="${w}" i]`]).join(', ');
+    const shown = (el) => {
+        if (el.getClientRects().length === 0 || getComputedStyle(el).visibility === 'hidden') return false;
+        for (let n = el; n; n = n.parentElement) if (Number(getComputedStyle(n).opacity) === 0) return false;
+        return true;
+    };
+    return [...document.querySelectorAll(selector)].filter((el) => !el.closest('#hint') && shown(el)).map((el) => {
+        const classes = el.getAttribute('class') ?? '';
+        const name = classes.split(/\s+/).filter((c) => word.test(c)).map((c) => `.${c}`).join('') || `#${el.id}`;
+        return { name, key: `${el.tagName} ${el.id} ${classes} ${el.textContent.trim().slice(0, 20)}` };
+    });
 }
 
 // 最初に見つかる、見えている要素の範囲。セレクタになければ、文言の合うボタン
@@ -518,27 +534,48 @@ async function shootGame(chrome, baseUrl, game, out) {
         if (closed === 'closed') await shoot(`${scene}（窓を閉じた盤）`, `${name}-board`, '');
         else if (closed === 'stuck') add(scene, '窓を閉じるボタンがないので、閉じた盤は撮らない');
     };
-    // ヒントを押して、知らせが出ているうちに撮る（すぐ消えるので、画面が落ち着くのは待たない）
+    // ヒントを押して、知らせや印が出ているうちに撮る（すぐ消えるので、画面が落ち着くのは待たない）
     const shootHint = async () => {
         const scene = 'ヒントの直後';
-        const before = await evaluate(call(readMessages));
-        const pressed = await evaluate(`(() => {
+        let before = await evaluate(call(readMessages));
+        const marksBefore = await evaluate(call(readMarks));
+        // 押せたら、押す前のボタンの文言を返す
+        const press = () => evaluate(`(() => {
             const button = document.querySelector('#hint');
-            if (!button || button.disabled || button.getClientRects().length === 0) return false;
+            if (!button || button.disabled || button.getClientRects().length === 0) return null;
+            const label = button.textContent.trim();
             button.click();
-            return true;
+            return label;
         })()`);
-        if (!pressed) return add(scene, '撮らない：押せるヒントのボタン（#hint）がない');
+        const label = await press();
+        if (label === null) return add(scene, '撮らない：押せるヒントのボタン（#hint）がない');
+        await sleep(300);
+        const labelAfter = await evaluate(`document.querySelector('#hint')?.textContent.trim() ?? ''`);
+        const messages = await evaluate(call(readMessages));
+        const said = `${changedText(before, messages)} ${(await evaluate(call(measureToast)))?.text ?? ''}`;
+        const twice = needsSecondPress(label, labelAfter, said);
+        if (twice) {
+            before = messages;   // 確かめの知らせは、ヒントとして数えない
+            await press();
+            await sleep(300);
+        }
         let spoken = '';
-        const shown = await waitFor(async () => {
-            const toast = await evaluate(call(measureToast));
-            if (!toast) spoken ||= changedText(before, await evaluate(call(readMessages)));
-            return toast;
+        let marks = [];
+        let toast = null;
+        let foundAt = 0;
+        await waitFor(async () => {
+            toast = await evaluate(call(measureToast));
+            spoken ||= changedText(before, await evaluate(call(readMessages)));
+            const added = newMarks(marksBefore, await evaluate(call(readMarks)));
+            if (added.length > marks.length) marks = added;
+            if (spoken || marks.length > 0) foundAt ||= Date.now();
+            // 印や読み上げだけのときは、知らせが遅れて出る分を少し待つ
+            return toast || (foundAt && Date.now() - foundAt >= 600);
         }, 5000);
         const { data } = await chrome.cdp('Page.captureScreenshot', { format: 'png' }, sessionId);
         const image = `${game}-hint.png`;
         writeFileSync(join(out, image), Buffer.from(data, 'base64'));
-        add(scene, shown ? shown.text : spoken ? `知らせ（読み上げの欄・#message）：${spoken}` : '知らせが出ない', { image, problems: [...(shown ? toastProblems(shown, size) : []), ...takeErrors()] });
+        add(scene, hintNote({ toast: toast?.text, spoken, marks, twice }), { image, problems: [...(toast ? toastProblems(toast, size) : []), ...takeErrors()] });
     };
     // 途中の局面を作れないゲームは、始めたまま開いている画面を撮る
     const shootOpening = async () => {
@@ -619,7 +656,7 @@ async function shootGame(chrome, baseUrl, game, out) {
                 reason = error;
             }
             if (!record) {
-                add('途中', `撮れない：node で終局まで進められない：${reason}`);
+                add('途中', `撮れない：node で終局まで進められない：${simulationNote(reason)}`);
                 await shootOpening();
             }
             for (const ratio of record ? RATIOS : []) {
@@ -662,7 +699,7 @@ async function shootGame(chrome, baseUrl, game, out) {
         for (let round = 0; round < ROUNDS && !over; round++) {
             const { data, reason } = await prepare(game, current, { shortest: round > 0, spectate: Boolean(config.hints.endSpectate) });
             if (!data) {
-                add('結果', `撮れない：${reason}`);
+                add('結果', `撮れない：${simulationNote(reason)}`);
                 return rows;
             }
             if (!await resume(data)) {
