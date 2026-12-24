@@ -389,7 +389,9 @@ export default class UI {
 
     renderTopbar() {
         const last = this.view.logs.at(-1) ?? '';
-        $('#last-log').textContent = last;
+        const line = document.createElement('span'); // 2行で切る（style.css）
+        line.textContent = last;
+        $('#last-log').replaceChildren(line);
     }
 
     renderPlayers() {
