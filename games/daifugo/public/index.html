@@ -54,6 +54,13 @@
                             <div class="segment" id="preset" role="radiogroup" aria-label="ルールの組" data-default="ふつう" data-name="ルール"></div>
                         </div>
                         <div class="rule-chips" id="rules" role="group" aria-label="ローカルルール"></div>
+                        <div class="myrules">
+                            <ul id="myrules-list" class="myrules-list" aria-label="自分のルールの組" hidden></ul>
+                            <form id="myrules-form" class="myrules-form">
+                                <input id="myrules-name" type="text" placeholder="自分の組の名前" aria-label="自分のルールの組の名前（12文字まで）" autocomplete="off" enterkeyhint="done">
+                                <button type="submit" class="myrules-save">この組を保存</button>
+                            </form>
+                        </div>
                     </div>
                 </details>
                 <div class="buttons">
@@ -154,6 +161,7 @@
             <div data-pic="bind"></div>
             <p><strong>スペ3返し</strong>：1枚のジョーカーには、スペードの3だけが勝てます。出すと場が流れます。</p>
             <p><strong>11バック</strong>：J を含む札を出すと、場が流れるまで強さが逆になります。</p>
+            <p><strong>自分の組</strong>：いま選んでいるルールに名前（12文字まで）を付けて、この端末に5つまで保存できます。名前を押すと切り替わり、「×」で消せます。</p>
             <h3 data-tab="チーム">チーム戦</h3>
             <p>4人のときは「チーム戦」を選べます。<strong>向かい合う2人</strong>が味方です（部屋では、入った順の1番目と3番目、2番目と4番目）。</p>
             <p>順位や交換は個人戦と同じで、最後に2人の点を足して多いチームの2人とも勝ちです。味方の札を切ってもかまいません。</p>

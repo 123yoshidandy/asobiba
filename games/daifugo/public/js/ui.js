@@ -20,6 +20,7 @@ import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, suitIcon, cardHtml, cardName } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
+import { loadMyRules, addMyRules, removeMyRules, sameRules, MY_RULES_NAME_MAX } from './my-rules.js';
 import { notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 
 const GAME = 'daifugo';
@@ -201,6 +202,7 @@ export default class UI {
         choose('#rounds', 'data-rounds', (b) => { this.settings.rounds = normalizeRounds(b.dataset.rounds); });
         choose('#preset', 'data-preset', (b) => { this.settings.rules = { ...PRESETS[b.dataset.preset].rules }; });
         choose('#rules', 'data-rule', (b) => { this.settings.rules[b.dataset.rule] = !this.settings.rules[b.dataset.rule]; });
+        this.bindMyRules();
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
@@ -294,6 +296,53 @@ export default class UI {
         $('#preset').innerHTML = Object.entries(PRESETS).map(([key, { label }]) => segment('preset', key, label, key === preset)).join('');
         $('#rules').innerHTML = Object.entries(RULES).map(([key, { label }]) =>
             `<button type="button" class="chip" data-rule="${key}" aria-pressed="${s.rules[key]}">${label}</button>`).join('');
+        this.renderMyRules();
+    }
+
+    // ---- 自分のルールの組 ----
+
+    bindMyRules() {
+        $('#myrules-name').maxLength = MY_RULES_NAME_MAX * 2; // 絵文字は2つ分に数えられる。文字数は保存のときに切る
+        $('#myrules-form').addEventListener('submit', (event) => {
+            event.preventDefault();
+            const { error } = addMyRules($('#myrules-name').value, this.settings.rules);
+            if (error) return this.toast(error);
+            $('#myrules-name').value = '';
+            $('#myrules-name').blur();
+            this.renderSetup();
+            this.toast('ルールの組を保存しました');
+        });
+    }
+
+    // 名前は利用者が入れた文字なので、HTML にせず textContent で置く
+    renderMyRules() {
+        const items = loadMyRules().map(({ name, rules }) => {
+            const item = document.createElement('li');
+            const use = document.createElement('button');
+            use.type = 'button';
+            use.className = 'chip';
+            use.textContent = name;
+            use.setAttribute('aria-pressed', String(sameRules(rules, this.settings.rules)));
+            use.addEventListener('click', () => {
+                this.settings.rules = { ...rules };
+                saveSettings(this.settings);
+                this.renderSetup();
+            });
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'myrules-remove';
+            remove.textContent = '×';
+            remove.setAttribute('aria-label', `「${name}」を消す`);
+            remove.addEventListener('click', () => {
+                if (!window.confirm(`ルールの組「${name}」を消しますか？`)) return;
+                removeMyRules(name);
+                this.renderSetup();
+            });
+            item.append(use, remove);
+            return item;
+        });
+        $('#myrules-list').replaceChildren(...items);
+        $('#myrules-list').hidden = items.length === 0;
     }
 
     renderTitleArt() {
