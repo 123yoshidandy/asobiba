@@ -6,7 +6,7 @@
  * 対角線・ジグソー・大小・矢印の盤は、シードで決まる（logic.js の variantSeed。画面と部屋の設定の欄は variants）
  */
 
-import { generate, countSolutions, geometry, filledGrid, variantSeed, variantOfSeed, candidatesOf, findPlacement, findHidden, nextElimination, applyStep, digitsOf, bitCount, restrict, hasExtra, extraClashes, SPECS } from './logic.js';
+import { generate, countSolutions, geometry, filledGrid, variantSeed, variantOfSeed, candidatesOf, findPlacement, findHidden, nextElimination, applyStep, digitsOf, bitCount, restrict, hasExtra, extraClashes, layoutOf, LINKED, SPECS } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
 import { randomInt } from '../../random.js';
@@ -22,20 +22,33 @@ function solutionGrid(puzzle) {
     return solutionCache.get(key);
 }
 
-const validPuzzle = (puzzle) => Number.isInteger(puzzle?.size) && Array.isArray(puzzle.givens) && puzzle.givens.length === puzzle.size * puzzle.size
+const cellCount = (puzzle) => (puzzle.boards ? layoutOf(puzzle.boards).cells.length : puzzle.size * puzzle.size);
+const validPuzzle = (puzzle) => Number.isInteger(puzzle?.size) && Array.isArray(puzzle.givens)
+    && (!LINKED[puzzle.variant] || Array.isArray(puzzle.boards)) && puzzle.givens.length === cellCount(puzzle)
     && (puzzle.variant !== 'jigsaw' || (Array.isArray(puzzle.regions) && puzzle.regions.length === puzzle.givens.length))
     && (puzzle.variant !== 'greater' || Array.isArray(puzzle.signs))
     && (puzzle.variant !== 'arrow' || Array.isArray(puzzle.arrows));
 const validState = (puzzle, state) => {
-    const n = puzzle.size * puzzle.size;
+    const n = puzzle.givens.length;
     return Array.isArray(state?.values) && state.values.length === n && Array.isArray(state.notes) && state.notes.length === n
         && state.values.every(v => Number.isInteger(v) && v >= 0 && v <= puzzle.size)
         && state.notes.every(v => Number.isInteger(v) && v >= 0);
 };
 
-const cellName = (puzzle, cell) => `上から${Math.floor(cell / puzzle.size) + 1}行目・左から${(cell % puzzle.size) + 1}列目`;
-const unitName = (puzzle, unit) => (unit.kind === 'row' ? `上から${unit.index + 1}行目` : unit.kind === 'col' ? `左から${unit.index + 1}列目`
-    : unit.kind === 'diag' ? `${unit.index ? '右上から左下' : '左上から右下'}の対角線` : puzzle.variant === 'jigsaw' ? 'この組' : 'このブロック');
+// つながった盤では、どの盤の話かを先に言う
+const boardName = (puzzle, board) => (puzzle.boards ? `${LINKED[puzzle.variant].names[board]}の` : '');
+const cellName = (puzzle, cell) => {
+    let board = 0;
+    let at = cell;
+    if (puzzle.boards) {
+        const views = layoutOf(puzzle.boards).boards;
+        board = views.findIndex(view => view.includes(cell));
+        at = views[board].indexOf(cell);
+    }
+    return `${boardName(puzzle, board)}上から${Math.floor(at / puzzle.size) + 1}行目・左から${(at % puzzle.size) + 1}列目`;
+};
+const unitName = (puzzle, unit) => (unit.kind === 'row' ? `${boardName(puzzle, unit.board)}上から${unit.index + 1}行目` : unit.kind === 'col' ? `${boardName(puzzle, unit.board)}左から${unit.index + 1}列目`
+    : unit.kind === 'diag' ? `${unit.index ? '右上から左下' : '左上から右下'}の対角線` : puzzle.variant === 'jigsaw' ? 'この組' : puzzle.boards ? `${boardName(puzzle, unit.board)}このブロック` : 'このブロック');
 const blockName = (puzzle) => (puzzle.variant === 'jigsaw' ? '組' : puzzle.variant === 'diagonal' ? 'ブロック・対角線' : 'ブロック');
 const sizeLabel = (difficulty) => `${SPECS[difficulty].size}×${SPECS[difficulty].size}`;
 
@@ -49,9 +62,10 @@ const placeName = (puzzle, unit) => {
     if (puzzle.variant === 'jigsaw') return `${cellName(puzzle, unit.cells[0])}をふくむ組`;
     const perRow = puzzle.size / puzzle.boxWidth;
     const rows = puzzle.size / puzzle.boxHeight;
-    const row = (rows === 2 ? ['上', '下'] : ['上', '中', '下'])[Math.floor(unit.index / perRow)];
-    const col = (perRow === 2 ? ['左', '右'] : ['左', '中央', '右'])[unit.index % perRow];
-    return `${row}段の${col}のブロック`;
+    const at = puzzle.boards ? unit.local : unit.index;
+    const row = (rows === 2 ? ['上', '下'] : ['上', '中', '下'])[Math.floor(at / perRow)];
+    const col = (perRow === 2 ? ['左', '右'] : ['左', '中央', '右'])[at % perRow];
+    return `${boardName(puzzle, unit.board)}${row}段の${col}のブロック`;
 };
 
 // 大小・矢印の盤のヒント：印（矢印）でしぼると決まるマス
@@ -119,7 +133,8 @@ const sudoku = {
         'どの行（よこ）・列（たて）・太線で囲んだブロックにも、同じ数字が1つずつ入ります。',
         'タイトル画面の「盤」で選べます。対角線：色の付いた2本の対角線にも、同じ数字が1つずつ入ります。ジグソー：ブロックの代わりに、太線で囲んだ形の違う組（9×9 は9マス、6×6 は6マス）に1つずつ入ります。',
         '大小：ブロックの中のとなり合うマスの間に、大小の印があります。印の開いている側が大きい数字、とがっている側が小さい数字です。',
-        '矢印：丸のあるマスの数字は、そこから伸びる矢印が通るマスの数字を全部足した数です。矢印の中で同じ数字があっても、行・列・ブロックが違えばかまいません。'
+        '矢印：丸のあるマスの数字は、そこから伸びる矢印が通るマスの数字を全部足した数です。矢印の中で同じ数字があっても、行・列・ブロックが違えばかまいません。',
+        '2面連結・4面連結：9×9 の盤が2つ・4つ、角のブロックを1つずつ共有してつながります。どの盤も、行・列・ブロックに 1〜9 が1つずつ。共有するブロック（色の付いた破線の枠）の数字は、両方の盤の行と列に効きます。盤は、上の小さな図か名前のボタンで切り替えます。'
     ],
     controls: 'マスを押して選び、下の数字のボタンで入れます。「メモ」にすると、候補の数字を小さく書いておけます。「候補を書く」で、メモのないマスに候補をまとめて書けます。「消す」で選んだマスを消します。',
     controlsShort: 'マスを選び、下の数字で入れる',
@@ -128,7 +143,7 @@ const sudoku = {
     cpuSecondsPerStep: 2.5,
     variants: {
         label: '盤',
-        options: [{ id: 'standard', label: 'ふつう' }, { id: 'diagonal', label: '対角線' }, { id: 'jigsaw', label: 'ジグソー' }, { id: 'greater', label: '大小' }, { id: 'arrow', label: '矢印' }],
+        options: [{ id: 'standard', label: 'ふつう' }, { id: 'diagonal', label: '対角線' }, { id: 'jigsaw', label: 'ジグソー' }, { id: 'greater', label: '大小' }, { id: 'arrow', label: '矢印' }, { id: 'twin', label: '2面連結' }, { id: 'ring', label: '4面連結' }],
         seed: variantSeed,
         of: variantOfSeed
     },

@@ -7,7 +7,7 @@
  */
 
 import { generate, countSolutions, linesOf, solveLine, propagate, runsOf, FILLED, CROSS, EMPTY, SIZES,
-    COLOR_SEED, solveColorLine, propagateColor, countColorSolutions, colorRunsOf, blankDomains, maskOfValue, colorOfValue, valueOfColor } from './logic.js';
+    COLOR_SEED, HIDDEN_SEED, matchesClue, solveColorLine, propagateColor, countColorSolutions, colorRunsOf, blankDomains, maskOfValue, colorOfValue, valueOfColor } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
 import { randomInt } from '../../random.js';
@@ -50,6 +50,9 @@ function filledRuns(known) {
 }
 
 const range = (from, to) => Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);
+// 数字の並びを画面の表記にする（かくれた数字は ？）
+const shown = (clue) => clue.map(n => n || '？').join(' ');
+
 const unique = (list) => [...new Set(list)].sort((a, b) => a - b);
 const quoted = (list) => list.map(x => `「${x}」`).join('');
 
@@ -145,6 +148,25 @@ const REASONS = [
     }
 ];
 
+// かくれた数字のある行・列の理由
+const HIDDEN_REASONS = [
+    // 塊の数がそろい、どれも両側が × か端：残りは ×
+    ({ clue, known }) => {
+        const runs = filledRuns(known);
+        const closed = runs.every(([from, to]) => (from === 0 || known[from - 1] === 0) && (to === known.length || known[to] === 0));
+        if (!closed || !matchesClue(runs.map(([from, to]) => to - from), clue)) return null;
+        return { value: 0, at: range(0, known.length).filter(i => known[i] === -1), basis: range(0, known.length).filter(i => known[i] !== -1), text: `は、「${shown(clue)}」の${clue.length}つの塊がそろいました。？が何でも塊は増えないので、残りは×です` };
+    },
+    // 置き方をすべて比べる
+    ({ clue, known, next }) => {
+        for (const value of [1, 0]) {
+            const at = range(0, known.length).filter(i => known[i] === -1 && next[i] === value);
+            if (at.length) return { value, at, basis: range(0, known.length).filter(i => known[i] !== -1), text: `の「${shown(clue)}」は、？（1以上の何か）にどの長さを入れて置いても、光るマスは${value ? '塗ります' : '塗りません'}` };
+        }
+        return null;
+    }
+];
+
 // 問題で使える値（白黒は 0・1・2、色つきは色の分が増える）
 const valuesOf = (puzzle) => [EMPTY, FILLED, CROSS, ...Array.from({ length: (puzzle.colors ?? 1) - 1 }, (_, i) => valueOfColor(i + 2))];
 
@@ -209,17 +231,18 @@ const nonogram = {
     id: 'nonogram',
     name: 'お絵かきロジック',
     coop: true,
-    // 絵の種類（盤の種類）。色つきは、シードを COLOR_SEED 以上にする
+    // 絵の種類（盤の種類）。色つきはシードを COLOR_SEED 以上、かくれ数字は HIDDEN_SEED 以上にする
     variants: {
         label: '絵',
-        options: [{ id: 'mono', label: '白黒' }, { id: 'color', label: 'カラー' }],
-        seed: (id, seed) => (id === 'color' ? COLOR_SEED + seed : seed),
-        of: (seed) => (seed >= COLOR_SEED ? 'color' : 'mono')
+        options: [{ id: 'mono', label: '白黒' }, { id: 'color', label: 'カラー' }, { id: 'hidden', label: 'かくれ数字' }],
+        seed: (id, seed) => (id === 'color' ? COLOR_SEED + seed : id === 'hidden' ? HIDDEN_SEED + seed : seed),
+        of: (seed) => (seed >= HIDDEN_SEED ? 'hidden' : seed >= COLOR_SEED ? 'color' : 'mono')
     },
     rules: [
         '数字をたよりにマスを塗って、絵を完成させるパズルです。盤面の外の数字は、その行・列に続けて塗るマスの数です。行は左から、列は上から、数字の順に並びます。「3 1」なら、3マス続けて塗り、1マス以上あけて1マス塗ります。',
         '塗らないとわかったマスには × を付けておけます。',
-        '「カラー」は色つきの絵です（やさしい2色・ふつう3色・むずかしい4色）。色は、丸・四角・ひし形・三角の印でも見分けられ、数字の欄は色ごとに形が違います。同じ色の塊どうしは1マス以上あけますが、違う色どうしは間をあけずに続くことがあります。塗る色は盤の下で選びます。'
+        '「カラー」は色つきの絵です（やさしい2色・ふつう3色・むずかしい4色）。色は、丸・四角・ひし形・三角の印でも見分けられ、数字の欄は色ごとに形が違います。同じ色の塊どうしは1マス以上あけますが、違う色どうしは間をあけずに続くことがあります。塗る色は盤の下で選びます。',
+        '「かくれ数字」は、数字の一部が「？」になった白黒の絵です。？にも1マス以上の塊が1つ入りますが、長さはわかりません。ほかの行や列と合わせて決めます。'
     ],
     controls: '下の「塗る」「×」で付けるものを選び、マスを押すかなぞります。同じ印のマスを押すと消えます。',
     controlsShort: '下で「塗る」「×」を選び、なぞる',
@@ -261,7 +284,7 @@ const nonogram = {
         for (const line of linesOf(puzzle)) {
             const values = line.cells.map(cell => state.cells[cell]);
             const runs = runsOf(values.map(v => (v === FILLED ? 1 : 0)));
-            if (runs.length !== line.clue.length || runs.some((run, i) => run !== line.clue[i])) solved = false;
+            if (!matchesClue(runs, line.clue)) solved = false;
             const known = values.map(v => (v === FILLED ? 1 : v === CROSS ? 0 : -1));
             if (!solveLine(line.clue, known)) errors.push({ kind: line.kind, index: line.index });
         }
@@ -285,8 +308,14 @@ const nonogram = {
             const next = solveLine(line.clue, known, starts);
             return { line, known, next, starts, clue: line.clue, row: line.kind === 'row' };
         }).filter(info => info.next.some((v, i) => v !== info.known[i]));
-        for (const reason of REASONS) {
-            for (const info of lines) {
+        // かくれた数字のない行・列を先に（長さを使う理由はそのまま使える）。なければ、？のある行・列
+        const isHidden = (info) => info.clue.includes(0);
+        const steps = [
+            ...REASONS.map(reason => ({ reason, list: lines.filter(info => !isHidden(info)) })),
+            ...HIDDEN_REASONS.map(reason => ({ reason, list: lines.filter(isHidden) }))
+        ];
+        for (const { reason, list } of steps) {
+            for (const info of list) {
                 const found = reason(info);
                 if (!found?.at.length) continue;
                 const { line } = info;

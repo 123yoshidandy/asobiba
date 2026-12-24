@@ -6,7 +6,7 @@
  */
 
 import { injectStyle, el, svg, observeSize, cellAt } from '../common/dom.js';
-import { geometry, filledGrid } from './logic.js';
+import { geometry, filledGrid, layoutOf, LINKED } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
 const CSS = `
@@ -34,6 +34,18 @@ const CSS = `
 .sdk .who-no { fill: #fff; font-weight: 700; }
 .sdk.solved .frame { stroke: var(--accent-strong); }
 .sdk.solved .value { fill: var(--ink); }
+.sdk .shared { fill: color-mix(in srgb, var(--accent) 7%, transparent); stroke: var(--accent-strong); stroke-width: 2.5; stroke-dasharray: 5 3; pointer-events: none; }
+.sdk-nav { display: flex; align-items: center; gap: 10px; }
+.sdk .sdk-map { flex: none; touch-action: manipulation; }
+.sdk-map rect { pointer-events: none; }
+.sdk-map .m { fill: var(--line); }
+.sdk-map .m.on { fill: var(--ink-soft); }
+.sdk-map .m.shared { fill: var(--accent-soft); stroke: none; }
+.sdk-map .m.shared.on { fill: var(--accent); }
+.sdk-map .now { fill: none; stroke: var(--ink); stroke-width: 2; }
+.sdk-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.sdk-tabs button { min-height: 32px; min-width: 76px; padding: 0 6px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--panel, var(--cell-bg)); color: var(--ink); font-size: 13px; }
+.sdk-tabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent-strong); color: #fff; font-weight: 700; }
 .sdk-pad { display: flex; flex-direction: column; gap: 6px; }
 .sdk-pad .row { display: flex; gap: 5px; }
 .sdk-pad button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0; border-radius: 10px; border: 1.5px solid var(--line); background: var(--panel, var(--cell-bg)); color: var(--ink); }
@@ -47,12 +59,19 @@ const CSS = `
 
 const PAD_GAP = 10;
 const PAD_ROW = 44;
+const NAV_HEIGHT = 72; // つながった盤の、小さな図と盤の切り替え
+const MAP_SIZE = 68;
 
 export function render(container, puzzle, initial, { onInput = () => {}, readOnly = false } = {}) {
     injectStyle('sudoku', CSS);
     const { size, givens } = puzzle;
     const geo = geometry(puzzle);
-    const n = size * size;
+    const n = size * size; // 画面に出す盤のマスの数
+    // つながった盤は1つずつ出す。view は、画面のマス → 問題のマスの番号
+    const layout = puzzle.boards ? layoutOf(puzzle.boards) : null;
+    let shown = 0;
+    let view = layout ? layout.boards[0] : Array.from({ length: n }, (_, i) => i);
+    const shape = layout ? geometry({ size, boxWidth: puzzle.boxWidth, boxHeight: puzzle.boxHeight }) : geo;
     const noteCols = Math.ceil(Math.sqrt(size));
     const noteRows = Math.ceil(size / noteCols);
     let state = initial;
@@ -70,7 +89,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     // 動かない部分：背景・マス（選択やヒントの色）・罫線
     board.append(svg('rect', { class: 'bg', x: 0, y: 0, width: size, height: size }));
     const cellRects = Array.from({ length: n }, (_, i) => {
-        const onDiagonal = geo.unitsOf[i].some(u => geo.units[u].kind === 'diag');
+        const onDiagonal = !layout && geo.unitsOf[i].some(u => geo.units[u].kind === 'diag');
         const rect = svg('rect', { class: onDiagonal ? 'cell diag' : 'cell', x: i % size, y: Math.floor(i / size), width: 1, height: 1, 'vector-effect': 'non-scaling-stroke', 'data-cell': i });
         board.append(rect);
         return rect;
@@ -80,7 +99,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     for (let k = 1; k < size; k++) {
         for (let j = 0; j < size; j++) {
             for (const [a, b, at] of [[j * size + k - 1, j * size + k, { x1: k, y1: j, x2: k, y2: j + 1 }], [(k - 1) * size + j, k * size + j, { x1: j, y1: k, x2: j + 1, y2: k }]]) {
-                const edge = geo.boxOf(a) !== geo.boxOf(b);
+                const edge = shape.boxOf(a) !== shape.boxOf(b);
                 const line = svg('line', { class: edge ? 'thick' : 'thin', ...at, 'vector-effect': 'non-scaling-stroke' });
                 if (edge) thick.push(line);
                 else board.append(line);
@@ -119,8 +138,66 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const end = (side) => [mx - ux * 0.07 - uy * side * 0.15, my - uy * 0.07 + ux * side * 0.15];
         board.append(svg('polyline', { class: 'sign', points: [end(1), tip, end(-1)].join(' '), 'vector-effect': 'non-scaling-stroke' }));
     }
+    // 共有するブロックの印（盤を切り替えるたびに描き直す）
+    const sharedLayer = svg('g');
+    board.append(sharedLayer);
     const textLayer = svg('g');
     board.append(textLayer);
+
+    // つながった盤：全体の小さな図と、盤の名前のボタン
+    const sharedCells = new Set(layout ? layout.boards.flat().filter((cell, i, all) => all.indexOf(cell) !== i) : []);
+    let mapRects = [];
+    let mapFrame = null;
+    let tabs = [];
+    if (layout) {
+        const names = LINKED[puzzle.variant].names;
+        const map = svg('svg', { class: 'sdk-map', viewBox: `-1 -1 ${layout.width + 2} ${layout.height + 2}`, width: MAP_SIZE, height: MAP_SIZE, 'aria-hidden': 'true' });
+        mapRects = layout.cells.map(([r, c], i) => {
+            const rect = svg('rect', { class: sharedCells.has(i) ? 'm shared' : 'm', x: c + 0.07, y: r + 0.07, width: 0.86, height: 0.86 });
+            map.append(rect);
+            return rect;
+        });
+        mapFrame = svg('rect', { class: 'now', width: size, height: size, 'vector-effect': 'non-scaling-stroke' });
+        map.append(mapFrame);
+        // 図を押すと、押した所にいちばん近い盤を出す
+        map.addEventListener('pointerdown', (event) => {
+            const box = map.getBoundingClientRect();
+            const x = ((event.clientX - box.left) / box.width) * (layout.width + 2) - 1;
+            const y = ((event.clientY - box.top) / box.height) * (layout.height + 2) - 1;
+            const far = puzzle.boards.map(([top, left]) => Math.hypot(left + size / 2 - x, top + size / 2 - y));
+            show(far.indexOf(Math.min(...far)));
+        });
+        tabs = names.map((name, k) => {
+            const button = el('button', { type: 'button', 'data-board': k, 'aria-pressed': 'false' }, [name]);
+            button.addEventListener('click', () => show(k));
+            return button;
+        });
+        root.prepend(el('div', { class: 'sdk-nav' }, [map, el('div', { class: 'sdk-tabs', role: 'group', 'aria-label': '見る盤' }, tabs)]));
+    }
+    const drawShared = () => {
+        if (!layout) return;
+        const boxes = [];
+        for (let b = 0; b < size; b++) {
+            const x = (b % 3) * 3;
+            const y = Math.floor(b / 3) * 3;
+            if (sharedCells.has(view[y * size + x])) boxes.push(svg('rect', { class: 'shared', x: x + 0.06, y: y + 0.06, width: 2.88, height: 2.88, 'vector-effect': 'non-scaling-stroke' }));
+        }
+        sharedLayer.replaceChildren(...boxes);
+        const [top, left] = puzzle.boards[shown];
+        mapFrame.setAttribute('x', left);
+        mapFrame.setAttribute('y', top);
+        tabs.forEach((button, k) => button.setAttribute('aria-pressed', String(k === shown)));
+        board.setAttribute('aria-label', `盤面（${LINKED[puzzle.variant].names[shown]}）`);
+    };
+    const show = (k) => {
+        if (k === shown) return;
+        shown = k;
+        view = layout.boards[k];
+        if (!view.includes(selected)) selected = -1;
+        drawShared();
+        prevGrid = null;
+        paint();
+    };
 
     // 数字のボタン（1 行に全部）と、「メモ」「消す」
     const digitButtons = Array.from({ length: size }, (_, i) => el('button', { type: 'button', class: 'digit', 'data-digit': i + 1, 'aria-label': `${i + 1} を入れる` }, [String(i + 1)]));
@@ -132,7 +209,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     container.replaceChildren(root);
 
     const stopObserving = observeSize(container, ({ width, height }) => {
-        const padHeight = readOnly ? 0 : PAD_ROW * 2 + 6 + PAD_GAP;
+        const padHeight = (readOnly ? 0 : PAD_ROW * 2 + 6 + PAD_GAP) + (layout ? NAV_HEIGHT + PAD_GAP : 0);
         const cell = Math.max(16, Math.floor(Math.min((width - 4) / size, (height - padHeight - 4) / size, 56)));
         board.setAttribute('width', cell * size);
         board.setAttribute('height', cell * size);
@@ -147,7 +224,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const [aim] = decoration.highlight ?? [];
         const peers = new Set(selected >= 0 ? geo.peers[selected] : []);
         const sameDigit = selected >= 0 ? grid[selected] : 0;
-        cellRects.forEach((rect, i) => {
+        cellRects.forEach((rect, k) => {
+            const i = view[k];
             rect.classList.toggle('recommended', lit.has(i));
             rect.classList.toggle('basis', lit.has(i) && i !== aim);
             rect.classList.toggle('selected', i === selected && !lit.has(i));
@@ -156,9 +234,10 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         });
         const texts = [];
         const fresh = [];
-        for (let i = 0; i < n; i++) {
-            const x = (i % size) + 0.5;
-            const y = Math.floor(i / size) + 0.5;
+        for (let at = 0; at < n; at++) {
+            const i = view[at];
+            const x = (at % size) + 0.5;
+            const y = Math.floor(at / size) + 0.5;
             if (grid[i]) {
                 const text = svg('text', { class: givens[i] ? 'given' : `value${errors.has(i) ? ' error' : ''}`, x, y: y + 0.03, 'font-size': 0.62 });
                 text.textContent = String(grid[i]);
@@ -174,8 +253,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
                 const k = d - 1;
                 const text = svg('text', {
                     class: 'note',
-                    x: (i % size) + (((k % noteCols) + 0.5) / noteCols),
-                    y: Math.floor(i / size) + ((Math.floor(k / noteCols) + 0.5) / noteRows) + 0.02,
+                    x: (at % size) + (((k % noteCols) + 0.5) / noteCols),
+                    y: Math.floor(at / size) + ((Math.floor(k / noteCols) + 0.5) / noteRows) + 0.02,
                     'font-size': 0.27
                 });
                 text.textContent = String(d);
@@ -183,10 +262,11 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             }
         }
         // 協力：だれが入れた数字かを、右下の番号の印（色と数字）で出す
-        (decoration.owners ?? []).forEach((seat, i) => {
+        view.forEach((i, at) => {
+            const seat = decoration.owners?.[i] ?? -1;
             if (seat < 0 || givens[i] || !grid[i]) return;
-            const x = (i % size) + 0.8;
-            const y = Math.floor(i / size) + 0.8;
+            const x = (at % size) + 0.8;
+            const y = Math.floor(at / size) + 0.8;
             const mark = svg('rect', { class: `who seat-${seat + 1}`, x: x - 0.16, y: y - 0.16, width: 0.32, height: 0.32, rx: 0.07 });
             const no = svg('text', { class: 'who-no', x, y: y + 0.01, 'font-size': 0.24 });
             no.textContent = String(seat + 1);
@@ -201,7 +281,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         wasSolved = solvedNow;
         // 数字を全部置き終えたボタンは薄くする
         const counts = new Array(size + 1).fill(0);
-        grid.forEach(d => { counts[d]++; });
+        view.forEach(i => { counts[grid[i]]++; });
+        mapRects.forEach((rect, i) => rect.classList.toggle('on', Boolean(grid[i])));
         digitButtons.forEach((button, i) => button.classList.toggle('done', counts[i + 1] >= size));
         pad.classList.toggle('memo', memo);
         root.classList.toggle('solved', Boolean(decoration.solved));
@@ -230,7 +311,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const cell = cellAt(board.getBoundingClientRect(), size, size, event.clientX, event.clientY);
         if (cell < 0) return;
         event.preventDefault();
-        select(cell);
+        select(view[cell]);
     });
     digitButtons.forEach((button, i) => button.addEventListener('click', () => enter(i + 1)));
     eraseButton.addEventListener('click', () => enter(0));
@@ -239,6 +320,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         if (!readOnly && !decoration.solved) onInput({ type: 'fill' });
     });
 
+    drawShared();
     paint();
     return {
         update(next, options = {}) {
@@ -246,7 +328,20 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             decoration = options;
             // ヒントで数字の入るマスを選んでおく（すぐ数字を入れられるように）
             const highlight = (options.highlight ?? []).join(',');
-            if (highlight !== lastHighlight && options.highlight?.length) selected = options.highlight[0];
+            if (highlight !== lastHighlight && options.highlight?.length) {
+                selected = options.highlight[0];
+                // つながった盤：ヒントのマスが出ている盤へ切り替える（根拠のマスがいちばん多く入る盤）
+                if (layout) {
+                    const score = layout.boards.map((cells, k) => (cells.includes(selected) ? options.highlight.filter(c => cells.includes(c)).length + (k === shown ? 0.5 : 0) : -1));
+                    const best = score.indexOf(Math.max(...score));
+                    if (best !== shown) {
+                        shown = best;
+                        view = layout.boards[best];
+                        drawShared();
+                        prevGrid = null;
+                    }
+                }
+            }
             lastHighlight = highlight;
             paint();
         },
