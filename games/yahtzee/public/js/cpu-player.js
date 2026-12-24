@@ -9,6 +9,7 @@
  * - つよいは揺れなし。ふつうは欄の値に揺れを混ぜ、ボーナスの見込みを軽く見る
  * - 3列では、欄の値に列の倍率を掛け、列と欄の組から一番よいものを選ぶ
  * - 上から順では、記入できる欄が列ごとに1つなので、その欄の点の期待値で残し方を選ぶ（ふつうは、残し方の見積もりに揺れを混ぜる）
+ * - もらい目：もらった出目の見込みが、振るよりどれだけ良いかで決める。1局に1度なので、早いうちは大きく良いときだけもらう
  * - やさしい：1手ごとに 85% は「でたらめ」（残す目も書く欄も無作為）。残りの 15% だけ、期待値を計算せず、一番多い目（ストレートが見えたら続いた目）を残し、点数が一番高い欄に書く
  */
 
@@ -57,7 +58,8 @@ export function stateOf(game, seat) {
         dice: [...game.dice],
         rollsLeft: game.rollsLeft,
         rolled: game.hasRolled(),
-        ...(game.options.inOrder && { inOrder: true })
+        ...(game.options.inOrder && { inOrder: true }),
+        ...(game.canTake() && game.turn === seat && { take: [...game.lastDice], turnsLeft: game.rounds - game.round, turns: game.rounds })
     };
 }
 
@@ -252,6 +254,32 @@ export function planTurn(state, profile = PROFILES.strong, random = stateRandom(
     return { type: 'roll', keep: keepFlags(state.dice, keeps[bestKeep].counts), expected: expected[bestKeep] };
 }
 
+// ---- もらい目 ----
+
+// 早いうちにもらうのに要る差（点）。残りの手番が少なくなるほど、小さくする
+export const TAKE_MARGIN = 26;
+
+// もらう値打ち：もらった出目から2回振り直せるときの見込み − 振って始めるときの見込み
+export function takeGain(state, profile = PROFILES.strong, random = stateRandom(state)) {
+    const { hands, handIndex, keeps, subKeeps } = getTables();
+    const sheets = sheetsOf(state);
+    const valuers = sheets.map((scores, i) => makeValuer(scores, profile, random, i + 1));
+    let values = hands.map(h => bestCategory(sheets, h.dice, valuers, state.inOrder).value);
+    for (let r = 0; r < 2; r++) {
+        const prev = values;
+        const expected = keeps.map(keep => keep.outcomes.reduce((s, [h, p]) => s + p * prev[h], 0));
+        values = hands.map((_, h) => Math.max(...subKeeps[h].map(k => expected[k])));
+    }
+    const fresh = keeps[0].outcomes.reduce((s, [h, p]) => s + p * values[h], 0); // keeps[0] は何も残さない
+    return values[handIndex.get(keyOf(countsOf(state.take)))] - fresh;
+}
+
+function wantsTake(state, random, profile) {
+    if (profile.random || profile.randomRate) return random() < 0.1;
+    const margin = TAKE_MARGIN * (state.turnsLeft / Math.max(1, state.turns - 1));
+    return takeGain(state, profile, random) > margin;
+}
+
 // ---- やさしい ----
 
 function greedyKeep(dice) {
@@ -294,7 +322,10 @@ function greedyCategory(sheets, dice, random, noise, inOrder) {
 // ---- 判断 ----
 
 export function decide(state, random, profile = PROFILES.normal) {
-    if (!state.rolled) return { type: 'roll', keep: [false, false, false, false, false] };
+    if (!state.rolled) {
+        if (state.take && wantsTake(state, random, profile)) return { type: 'take' };
+        return { type: 'roll', keep: [false, false, false, false, false] };
+    }
     if (profile.random || (profile.randomRate && random() < profile.randomRate)) {
         if (state.rollsLeft > 0 && random() < 0.5) {
             const keep = state.dice.map(() => random() < 0.5);

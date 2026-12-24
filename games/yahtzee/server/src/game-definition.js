@@ -12,13 +12,14 @@ import { runCpuStep, cpuActors, normalizeLevel, PROFILES } from '../../public/js
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
-// CPU の強さ・得点表を3列にするか・上から順にするか（設定がない古い部屋は、1列・自由な順）
+// CPU の強さ・得点表を3列にするか・上から順にするか・もらい目（設定がない古い部屋は、1列・自由な順・もらい目なし）
 const level = levelSettings(normalizeLevel, {
     base: {
-        defaults: () => ({ triple: false, inOrder: false }),
+        defaults: () => ({ triple: false, inOrder: false, handoff: false }),
         validate: (patch, current) => ({
             triple: typeof patch?.triple === 'boolean' ? patch.triple : Boolean(current.triple),
-            inOrder: typeof patch?.inOrder === 'boolean' ? patch.inOrder : Boolean(current.inOrder)
+            inOrder: typeof patch?.inOrder === 'boolean' ? patch.inOrder : Boolean(current.inOrder),
+            handoff: typeof patch?.handoff === 'boolean' ? patch.handoff : Boolean(current.handoff)
         })
     }
 });
@@ -32,7 +33,7 @@ export default level.remember({
     settings: level,
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
-    create: ({ players, random, settings }) => new Game(players, { seed: Math.floor(random() * 2 ** 32), triple: Boolean(settings?.triple), inOrder: Boolean(settings?.inOrder) }),
+    create: ({ players, random, settings }) => new Game(players, { seed: Math.floor(random() * 2 ** 32), triple: Boolean(settings?.triple), inOrder: Boolean(settings?.inOrder), handoff: Boolean(settings?.handoff) }),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
     persist: (game) => game.persist(),
