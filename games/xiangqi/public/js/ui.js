@@ -337,7 +337,6 @@ class UI {
         mark('#cpu-level', level);
         mark('#color', side);
         mark('#variant', variant);
-        $('.more-note').textContent = variant === 'jieqi' ? '：伏せ駒' : '';
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
     }
 
