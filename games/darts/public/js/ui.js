@@ -2,6 +2,7 @@
  * ダーツの画面
  * - 上から：帯（ホーム・ヒント・履歴・サウンド・遊び方）・スコア表・ボード・下半分の「狙う場所」（#pad）
  * - 狙う：#pad をドラッグすると、狙い（照準）が動く。指の動きの分だけ照準が動く（指の下にボードがなくてよい）。指を離したところが狙いで、離すと投げる
+ *   指を「狙う場所」の外（少し余裕を取る）へ出して離すと、投げずに取りやめる
  *   指の少し上に、狙いの周りを拡大した照準（#loupe）を出す。ばらつきの円は、指を置いている間、大きくなったり小さくなったりする
  * - 投げた位置は、狙い・ばらつき・シードから、ゲーム（game.js）が決める。画面は、ビューの出来事（throw）を受けて描く
  */
@@ -28,6 +29,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const GAIN = 0.62;            // 指の動き（ボードの上の見かけの距離）に対する、照準の動きの割合
 const MIN_HOLD_MS = 180;      // これより短いタップでは投げない（誤って触れたとき）
+const CANCEL_MARGIN = 48;     // 「狙う場所」の外へこれ（px）より出て離すと取りやめ（狙いの調整で少し出るのは許す）
 const LOUPE_SIZE = 120;
 const LOUPE_LIFT = 96;        // 指の少し上
 const DEFAULT_SETTINGS = { level: 'normal', mode: '01', start: 501, doubleOut: false, players: 2 };
@@ -49,6 +51,18 @@ function loadSettings() {
 
 function saveSettings(settings) {
     saveJson(SETTINGS_KEY, settings);
+}
+
+// 指（x, y）が、狙う場所（rect）から余裕を超えて外にあるか
+export function outsidePad(x, y, rect, margin = CANCEL_MARGIN) {
+    return x < rect.left - margin || x > rect.right + margin || y < rect.top - margin || y > rect.bottom + margin;
+}
+
+// 1人で遊んだときの題：カウントアップは点、01 とクリケットは上がったかどうかと投数（short は投数を省く：上の帯の幅に合わせる）
+export function soloTitle(mode, player, won, short = false) {
+    if (mode === 'countup') return `${player.score}点`;
+    if (won) return `上がり（${player.thrown}投）`;
+    return short ? '上がれませんでした' : `上がれませんでした（${player.thrown}投）`;
 }
 
 export default class UI {
@@ -338,17 +352,18 @@ export default class UI {
     renderTurn() {
         const v = this.view;
         let text;
-        if (v.over) text = this.resultLine();
+        if (v.over) text = escapeHtml(this.resultLine(true));
         else {
-            // ラウンドの上限があるのはカウントアップだけ（01・クリケットの上限は、終わらない試合を止めるためのもの）
-            const round = v.mode === 'countup' ? `R${v.round}/${v.roundLimit}` : `R${v.round}`;
-            text = `${round} ${this.myTurn ? 'あなたの番' : `${this.nameOf(v.current)}の番`}`;
+            // ラウンドの上限も出す（達すると終わる）。幅 375 で番の名前が切れないように、小さい字にする
+            const who = this.myTurn ? 'あなたの番' : `${this.nameOf(v.current)}の番`;
+            text = `<small class="round">R${v.round}/${v.roundLimit}</small> ${escapeHtml(who)}`;
         }
-        $('turn-info').textContent = text;
+        $('turn-info').innerHTML = text;
     }
 
-    resultLine() {
+    resultLine(short = false) {
         const v = this.view;
+        if (v.players.length === 1) return soloTitle(v.mode, v.players[0], v.winners.length > 0, short);
         if (v.winners.length === 0) return '上がれませんでした';
         if (v.winners.length > 1) {
             if (v.winners.length === v.players.length) return '引き分け';
@@ -410,11 +425,15 @@ export default class UI {
         else layer.innerHTML = '';
     }
 
-    // 下の欄：この番に投げた 3 本と、案内
+    // 下の欄：この番に投げた 3 本と、案内（今の番がまだ 0 本なら、直前の番の分を、だれの投か添えて薄く出す）
     renderPad() {
         const v = this.view;
         const mine = this.myTurn;
-        const throws = v.turn.throws;
+        const old = !v.over && !v.turn.throws.length && !!v.previousTurn;
+        const turn = old ? v.previousTurn : v.turn;
+        const throws = turn.throws;
+        $('chip-owner').textContent = old ? `${SEAT_MARKS[turn.seat]} ${this.nameOf(turn.seat)}の前の番` : '';
+        $('dart-chips').classList.toggle('old', old);
         const chips = [];
         for (let i = 0; i < v.dartsPerTurn; i++) {
             const t = throws[i];
@@ -464,7 +483,7 @@ export default class UI {
         e.preventDefault();
         try { $('pad').setPointerCapture(e.pointerId); } catch { /* 取れなくても動く */ }
         this.hint = null;
-        this.aiming = { id: e.pointerId, x0: e.clientX, y0: e.clientY, ax: this.aim.x, ay: this.aim.y, t0: performance.now(), cx: e.clientX, cy: e.clientY };
+        this.aiming = { id: e.pointerId, x0: e.clientX, y0: e.clientY, ax: this.aim.x, ay: this.aim.y, t0: performance.now(), cx: e.clientX, cy: e.clientY, rect: $('pad').getBoundingClientRect() };
         this.spread = SPREAD_MAX_HUMAN;
         $('loupe').hidden = false;
         music.play('select');
@@ -489,6 +508,17 @@ export default class UI {
         a.cy = e.clientY;
         this.placeLoupe();
         this.drawAim();
+        this.setCancelling(outsidePad(e.clientX, e.clientY, a.rect));
+    }
+
+    // 外に出ている間は、狙いの印を薄くして、離すと取りやめになることを出す
+    setCancelling(out) {
+        const was = this.cancelling;
+        this.cancelling = out;
+        $('loupe').classList.toggle('cancelling', out);
+        $('layer-aim').classList.toggle('cancelling', out);
+        if (out) $('pad-text').textContent = '離すと取りやめ';
+        else if (was) this.renderPad();
     }
 
     onPointerUp(e) {
@@ -496,8 +526,10 @@ export default class UI {
         if (!a || e.pointerId !== a.id) return;
         const held = performance.now() - a.t0;
         const spread = this.spread;
+        const out = outsidePad(e.clientX, e.clientY, a.rect);
+        if (out) this.aim = { x: a.ax, y: a.ay }; // 取りやめ：狙いも、指を置く前に戻す
         this.endAim();
-        if (held < MIN_HOLD_MS) {
+        if (out || held < MIN_HOLD_MS) {
             music.play('cancel');
             this.drawAim();
             return;
@@ -516,6 +548,7 @@ export default class UI {
         this.aiming = null;
         cancelAnimationFrame(this.raf);
         $('loupe').hidden = true;
+        this.setCancelling(false);
         $('breath-bar').style.width = '0%';
         try { if (id !== undefined && $('pad').hasPointerCapture(id)) $('pad').releasePointerCapture(id); } catch { /* 離せなくてよい */ }
     }
