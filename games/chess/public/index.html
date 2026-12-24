@@ -57,6 +57,18 @@
                     <button type="button" role="radio" data-value="standard">ふつう</button>
                     <button type="button" role="radio" data-value="chess960">チェス960</button>
                 </div>
+                <div class="clock-setting">
+                    <span class="clock-caption">勝ち方</span>
+                    <div id="goal" class="segmented" role="radiogroup" aria-label="勝ち方">
+                        <button type="button" role="radio" data-value="standard">ふつう</button>
+                        <button type="button" role="radio" data-value="threecheck">王手3回</button>
+                        <button type="button" role="radio" data-value="hill">王を中央へ</button>
+                    </div>
+                </div>
+                <div id="fog" class="segmented" role="radiogroup" aria-label="霧">
+                    <button type="button" role="radio" data-value="off">霧なし</button>
+                    <button type="button" role="radio" data-value="on">霧（見える升だけ）</button>
+                </div>
                 <p id="variant-desc" class="variant-desc" aria-live="polite"></p>
                 <div class="steppers">
                     <div class="stepper" id="handicap">
@@ -164,6 +176,16 @@
         <div class="buttons">
             <button id="draw-accept" class="btn primary">受ける</button>
             <button id="draw-decline" class="btn secondary">断る</button>
+        </div>
+    </dialog>
+
+    <!-- 霧の2人対戦：端末を渡すまで盤を隠す -->
+    <dialog id="handoff" class="sheet small">
+        <h2 tabindex="-1" autofocus>交代</h2>
+        <p id="handoff-text" class="center"></p>
+        <div class="buttons">
+            <button type="button" id="handoff-ok" class="btn primary">盤を見る</button>
+            <button type="button" id="handoff-home" class="btn secondary">タイトルへ</button>
         </div>
     </dialog>
 

@@ -10,10 +10,11 @@
 
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel, decide, suggest } from './cpu-player.js';
-import Game, { REASONS, CLOCK_PRESETS, VARIANTS } from './game.js';
+import Game, { REASONS, CLOCK_PRESETS, VARIANTS, GOALS, CHECKS_TO_WIN } from './game.js';
 import { createGameView, attacksFrom } from './game-view.js';
 import { createReview, replayViews, paintReviewButtons, reviewStepOf } from './review-kit.js';
-import { CHESS960_COUNT, HANDICAPS, chess960Rank } from './rules.js';
+import { CHESS960_COUNT, HANDICAPS, chess960Rank, isHillSquare, sqOf } from './rules.js';
+import { revealedFrames } from './reveal.js';
 import { createSeed } from './random.js';
 import { paintClocks } from './clock-ui.js';
 import { symbolsSvg, pieceSvg, PIECE_NAME, COLOR_NAME } from './art.js';
@@ -31,7 +32,7 @@ const SETTINGS_KEY = 'chess.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
 const RESULT_DELAY_MS = 900;
 const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
-const PIECE_VALUE = { q: 9, r: 5, b: 3, n: 3, p: 1 };
+const PIECE_VALUE = { k: 0, q: 9, r: 5, b: 3, n: 3, p: 1 };
 const FILES = 'abcdefgh';
 // 引き分けの理由の説明（current は、引き分けになったときの手番）
 const DRAW_WHY = {
@@ -57,7 +58,7 @@ const nameOf = (index) => FILES[index % 8] + (8 - Math.floor(index / 8));
 const colorOfCode = (code) => (code === code.toUpperCase() ? 0 : 1);
 
 function loadSettings(key = SETTINGS_KEY) {
-    const defaults = { mode: 'cpu', level: 'normal', color: 'w', clock: 'none', variant: 'standard', handicap: 'none', giver: 'cpu', twoGiver: 'w' };
+    const defaults = { mode: 'cpu', level: 'normal', color: 'w', clock: 'none', variant: 'standard', handicap: 'none', giver: 'cpu', twoGiver: 'w', goal: 'standard', fog: 'off' };
     try {
         const saved = loadJson(key, {});
         return {
@@ -68,7 +69,9 @@ function loadSettings(key = SETTINGS_KEY) {
             variant: Object.hasOwn(VARIANTS, saved.variant) ? saved.variant : defaults.variant,
             handicap: HANDICAP_IDS.includes(saved.handicap) ? saved.handicap : defaults.handicap,
             giver: GIVERS.includes(saved.giver) ? saved.giver : defaults.giver,
-            twoGiver: TWO_GIVERS.includes(saved.twoGiver) ? saved.twoGiver : defaults.twoGiver
+            twoGiver: TWO_GIVERS.includes(saved.twoGiver) ? saved.twoGiver : defaults.twoGiver,
+            goal: Object.hasOwn(GOALS, saved.goal) ? saved.goal : defaults.goal,
+            fog: saved.fog === 'on' ? 'on' : 'off'
         };
     } catch {
         return defaults;
@@ -132,7 +135,7 @@ export default class UI {
         this.controller = null;
         this.view = null;
         this.lastSeq = 0;
-        this.review = createReview({ fields: ['board', 'lastMove', 'check', 'captured', 'ply'] });
+        this.review = createReview({ fields: ['board', 'lastMove', 'check', 'captured', 'ply', 'checks', 'visible'] });
         this.selected = null;     // 選んでいる駒の升（'e2'）
         this.flipped = false;     // 黒を下にして描く
         this.anim = null;         // 動いた駒の演出
@@ -162,6 +165,8 @@ export default class UI {
                 { key: 'variant', label: '遊び方', options: Object.entries(VARIANTS).map(([value, v]) => ({ value, label: v.label })) },
                 { key: 'handicap', label: '駒落ち', options: HANDICAP_IDS.map(value => ({ value, label: handicapLabel(value) })) },
                 { key: 'giver', label: '駒を落とす側', options: [{ value: 'host', label: 'ホスト（白）' }, { value: 'guest', label: '相手（黒）' }] },
+                { key: 'goal', label: '勝ち方', options: Object.entries(GOALS).map(([value, g]) => ({ value, label: g.label })) },
+                { key: 'fog', label: '霧（王手3回とは選べない）', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: '霧' }] },
                 cpuLevelSetting()
             ],
             onStart: (controller) => this.begin(controller),
@@ -224,6 +229,8 @@ export default class UI {
         this.selected = null;
         this.peek = null;
         this.repetitionTold = false;
+        this.revealed = false;
+        this.handoffSeat = null;    // 霧の2人対戦で、盤を見せている側
         this.resultShown = false;
         // CPU 戦で黒を持つときは、黒を下にする（オンライン対戦は、自分の席の色を下にする）
         const humans = controller.isOnline ? [controller.getView().you] : controller.humanSeats;
@@ -253,7 +260,11 @@ export default class UI {
             ? TWO_GIVERS.indexOf(twoGiver)
             : players.findIndex(p => p.isCPU === (giver === 'cpu'));
         const odds = handicap === 'none' ? {} : { handicap, handicapSeat };
-        this.startGame({ players, options: { ...(clock ? { clock } : {}), ...variant, ...odds, startedAt: Date.now() } });
+        const rules = {
+            ...(this.settings.goal !== 'standard' ? { goal: this.settings.goal } : {}),
+            ...(this.settings.fog === 'on' ? { fog: true } : {})
+        };
+        this.startGame({ players, options: { ...(clock ? { clock } : {}), ...variant, ...odds, ...rules, startedAt: Date.now() } });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -296,6 +307,22 @@ export default class UI {
         pick('#variant', 'variant');
         pick('#giver', 'giver');
         pick('#two-giver', 'twoGiver');
+        pick('#goal', 'goal');
+        $('#fog').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-value]');
+            if (!button) return;
+            this.settings.fog = button.dataset.value;
+            if (this.settings.fog === 'on' && this.settings.goal === 'threecheck') this.settings.goal = 'standard';
+            saveSettings(this.settings);
+            this.renderSetup();
+        });
+        $('#handoff-ok').addEventListener('click', () => {
+            $('#handoff').close();
+            this.handoffSeat = this.view?.you ?? null;
+            this.render();
+        });
+        $('#handoff-home').addEventListener('click', () => this.showTitle());
+        $('#handoff').addEventListener('cancel', event => event.preventDefault());
         $('#handicap').addEventListener('click', (event) => {
             const step = Number(event.target.closest('button[data-step]')?.dataset.step ?? 0);
             if (!step) return;
@@ -359,7 +386,7 @@ export default class UI {
             dialog.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dialog.close()));
             // 引き分けの提案は、外を押しても閉じない（答えるまで待つ）
             // 窓の中の余白では閉じない。外側（背景）を押したときだけ閉じる
-            if (dialog.id !== 'draw-offer') dialog.addEventListener('click', event => {
+            if (dialog.id !== 'draw-offer' && dialog.id !== 'handoff') dialog.addEventListener('click', event => {
                 if (event.target !== dialog) return;
                 const box = dialog.getBoundingClientRect();
                 if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
@@ -481,7 +508,7 @@ export default class UI {
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
-        const { mode, level, color, clock, variant, handicap, giver, twoGiver } = this.settings;
+        const { mode, level, color, clock, variant, handicap, giver, twoGiver, goal, fog } = this.settings;
         if (!$('#clock').children.length) {
             $('#clock').innerHTML = CLOCK_OPTIONS.map(o => `<button type="button" role="radio" data-value="${o.value}">${o.label}</button>`).join('');
         }
@@ -499,7 +526,13 @@ export default class UI {
         $('#handicap [data-step="1"]').disabled = index === HANDICAP_IDS.length - 1;
         $('#giver').hidden = handicap === 'none' || mode !== 'cpu';
         $('#two-giver').hidden = handicap === 'none' || mode !== 'two';
-        $('#variant-desc').textContent = VARIANTS[variant].desc;
+        mark('#goal', goal);
+        mark('#fog', fog);
+        $('#goal [data-value="threecheck"]').disabled = fog === 'on';
+        const notes = [VARIANTS[variant].desc];
+        if (GOALS[goal].desc) notes.push(GOALS[goal].desc);
+        if (fog === 'on') notes.push('霧：駒が届くマスだけ見え、王を取ったら勝ち（王手3回は選べません）');
+        $('#variant-desc').textContent = notes.join('。');
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
     }
 
@@ -546,6 +579,11 @@ export default class UI {
             <h3 data-tab="特別ルール">チェックと引き分け</h3>
             <p>キングが攻撃されている状態をチェックといい、すぐに外さなければなりません。指せる手がなく、チェックもされていないときは<strong>ステイルメイト</strong>で引き分けです。</p>
             <p>ほかに、同じ局面が3回現れたとき、50手ずつポーンを動かさず駒も取らなかったとき、どちらもメイトできない駒しか残っていないとき（キング同士など）、引き分けの提案を受けたときも引き分けです。投了するとその場で負けです。</p>
+            <h3 data-tab="変わり種">勝ち方</h3>
+            <p>タイトル画面（オンラインはロビー）の「勝ち方」で選べます。<strong>王手3回</strong>は、相手に王手を3回かけても勝ちです（帯に残りの回数が出ます）。<strong>王を中央へ</strong>は、自分のキングが中央の4つの升（d4・e4・d5・e5）に着いても勝ちです。チェックメイトは、どちらでも勝ちです。引き分けになる駒不足は、王手3回はキング同士だけ、王を中央へはありません。</p>
+            <h3 data-tab="変わり種">霧</h3>
+            <p>見えるのは、<strong>自分の駒がいる升と、自分の駒が動ける・取れる升だけ</strong>です。ほかの升は霧に隠れます。王手や詰みの知らせはなく、<strong>相手のキングを取ったら勝ち</strong>です。キングを取られる手も指せるので、気をつけてください（キャスリングも、攻撃されていてもできます）。相手の手は棋譜に「？」と出て、終局のあとに盤と棋譜が全部見えます。</p>
+            <p>霧では、待ったと王手3回は使えません。2人で1台を使うときは、交代のたびに盤を隠すので、端末を渡してから押してください。観戦する人には、対局中は駒が見えません。CPU も、見えた駒と、最後に見た場所だけを頼りに考えます。</p>
             <h3 data-tab="詰めチェス">詰めチェス</h3>
             <p>タイトル画面の「詰めチェス」から遊びます。白を指して、決められた手数以内に黒のキングをチェックメイトする問題です。<strong>1手・2手・3手詰め</strong>があり、解けた問題には印が付きます。</p>
             <p>最初の手の正解は1つだけです。黒は、詰むまでがいちばん長くなる手で応じます。詰まなくなる手を指したら「1手戻す」でやり直せます。「ヒント」は次に動かす駒を光らせ、「答え」は詰みまで指して見せます（答えを見た回は、解けた印が付きません）。</p>
@@ -582,6 +620,12 @@ export default class UI {
         const view = this.controller.getView();
         const prev = this.view;
         this.view = view;
+        // 霧の対局が終わったら、隠れていた局面を見返せるように作り直す
+        if (view.fog && view.over && !this.revealed) {
+            this.revealed = true;
+            this.review.reset();
+            revealedFrames(view).forEach(frame => this.review.record(frame));
+        }
         // ヒントと待ったはローカル対戦だけ
         $('#hint').hidden = Boolean(this.controller.isOnline) || view.over;
         // 終局のあとは、使えなくなるヒントの代わりに「もう一度」「結果」を出す（結果を閉じて盤を見ても戻れる）
@@ -594,7 +638,16 @@ export default class UI {
         const shown = this.review.apply(view);   // 見返しの間は、過去の局面
         const review = this.review.status(view, !this.controller.isOnline);
         this.renderSides(shown);
-        this.renderBoard(shown);
+        // 霧の2人対戦：番が替わったら、端末を渡すまで盤を隠す
+        const cover = view.fog && !view.over && view.twoPlayers && view.you !== this.handoffSeat;
+        this.renderBoard(cover ? { ...shown, board: shown.board.map(() => ''), visible: [], moves: [], lastMove: null, lost: null } : shown);
+        if (cover && !$('#handoff').open) {
+            $('#draw-offer').close();
+            $('#handoff-text').textContent = `${COLOR_NAME[view.you]}の番です。端末を渡してから、押してください。`;
+            $('#handoff').showModal();
+        } else if (!cover && $('#handoff').open) {
+            $('#handoff').close();
+        }
         this.renderMoves(view, review);
         paintReviewButtons($('#screen-game'), review);
         $('#undo').disabled = !view.canUndo;
@@ -603,7 +656,7 @@ export default class UI {
         $('#resign').hidden = view.over; // 終局のあとは、帯の場所を「結果」に譲る
         $('#offer-draw').hidden = view.over;
         // 2人で遊ぶとき、引き分けの提案に答える
-        const answering = !view.over && view.drawOffer !== null && view.myTurn;
+        const answering = !cover && !view.over && view.drawOffer !== null && view.myTurn;
         if (answering && !$('#draw-offer').open) {
             $('#draw-offer-text').textContent = `${COLOR_NAME[view.drawOffer]}が引き分けを提案しています。`;
             $('#draw-offer').showModal();
@@ -649,10 +702,12 @@ export default class UI {
                 .map(c => pieceSvg(seat === 0 ? c : c.toUpperCase(), 'cap')).join('');
             const lead = material[seat] - material[1 - seat];
             const king = pieceSvg(seat === 0 ? 'K' : 'k', 'who');
+            // 王手3回は、あと何回で勝ちかを出す
+            const checks = view.goal === 'threecheck' ? `<span class="checks-left" title="王手の残り">王手あと${CHECKS_TO_WIN - view.checks[seat]}</span>` : '';
             const clock = view.clock ? `<span class="clock" data-clock-seat="${seat}"></span>` : '';
             return `<div class="side ${active ? 'active' : ''} ${thinking ? 'thinking' : ''} ${won ? 'won' : ''}" data-seat="${seat}">
                 ${king}<span class="name">${escapeHtml(this.seatLabel(view, seat))}</span>
-                <span class="caps">${caps}</span>${lead > 0 ? `<span class="lead">+${lead}</span>` : ''}${clock}</div>`;
+                <span class="caps">${caps}</span>${lead > 0 ? `<span class="lead">+${lead}</span>` : ''}${checks}${clock}</div>`;
         };
         const bottom = this.bottomSeat();
         $('#side-top').innerHTML = side(1 - bottom);
@@ -696,6 +751,7 @@ export default class UI {
         this.shown = view;
         const peek = this.peek?.key === view.board.join() ? this.peek.sq : null;
         const threats = new Set(peek === null ? [] : attacksFrom(view.board, indexOf(peek)).map(nameOf));
+        const visible = view.visible ? new Set(view.visible) : null;
         const cells = [];
         for (let row = 0; row < 8; row++) {
             for (let col = 0; col < 8; col++) {
@@ -710,6 +766,10 @@ export default class UI {
                 if (movable.has(sq)) cls.push('movable');
                 if (threats.has(sq)) cls.push('threat');
                 if (sq === peek) cls.push('peek');
+                const hidden = visible !== null && !visible.has(indexOf(sq));
+                if (hidden) cls.push('fog');
+                if (view.goal === 'hill' && isHillSquare(sqOf(sq))) cls.push('hill');
+                if (view.lost?.at === sq) cls.push('lost');
                 let piece = '';
                 if (code) {
                     const from = slides.get(sq);
@@ -727,7 +787,7 @@ export default class UI {
                 const hint = targets.has(sq) ? `<span class="${takes ? 'ring' : 'dot'}"></span>` : '';
                 const coordFile = row === 7 ? `<span class="coord file">${sq[0]}</span>` : '';
                 const coordRank = col === 0 ? `<span class="coord rank">${sq[1]}</span>` : '';
-                const label = code ? `${sq}（${COLOR_NAME[colorOfCode(code)]}の${PIECE_NAME[code.toLowerCase()]}）` : sq;
+                const label = code ? `${sq}（${COLOR_NAME[colorOfCode(code)]}の${PIECE_NAME[code.toLowerCase()]}）` : hidden ? `${sq}（霧）` : sq;
                 cells.push(`<button class="${cls.join(' ')}" data-sq="${sq}" aria-label="${label}">${coordFile}${coordRank}${piece}${hint}</button>`);
             }
         }
@@ -786,10 +846,12 @@ export default class UI {
         if (!prev || !fresh.length) return;
         this.playSounds(view, fresh);
         const move = [...fresh].reverse().find(e => e.type === 'move');
-        if (move && !reduceMotion()) {
+        if (move?.from && !reduceMotion()) {
             this.anim = { from: move.from, to: move.to, rookFrom: move.rookFrom, rookTo: move.rookTo };
             Motion.hold(200); // 駒の滑る動き（CSS）が終わるまで CPU を待たせる
         }
+        // 霧：自分の駒が取られたことは知らせる
+        if (view.fog && !view.over && view.lost && move && move.seat !== view.you) this.toast(`${view.lost.at} の${PIECE_NAME[view.lost.piece]}が取られました`, 2200);
         const declined = fresh.filter(e => e.type === 'drawDeclined').at(-1);
         if (declined && !view.over) this.toast(`${this.seatLabel(view, declined.seat)}は引き分けを断りました`);
         else if (move?.check && !view.over) this.toast('チェック');
@@ -829,10 +891,11 @@ export default class UI {
                 : winner === v.you ? 'あなたの勝ち' : `${this.seatLabel(v, winner)}の勝ち`;
         $('#result-title').textContent = title;
         const moves = Math.ceil(v.sans.length / 2);
-        const variant = v.variant === 'chess960' ? `・チェス960（No.${v.startPos}）` : '';
+        const variant = (v.variant === 'chess960' ? `・チェス960（No.${v.startPos}）` : '')
+            + (v.goal && v.goal !== 'standard' ? `・${GOALS[v.goal].name}` : '') + (v.fog ? '・霧' : '');
         const odds = v.handicap ? `・${COLOR_NAME[v.handicapSeat]}の${handicapLabel(v.handicap)}` : '';
         $('#result-text').textContent = `${REASONS[reason]}${reason === 'resign' && winner !== null ? `（${this.seatLabel(v, 1 - winner)}）` : ''}・${moves}手${variant}${odds}`;
-        $('#result-why').textContent = DRAW_WHY[reason]?.(v.current) ?? '';
+        $('#result-why').textContent = v.fog && reason === 'stalemate' ? '指せる手がないので引き分けです' : DRAW_WHY[reason]?.(v.current) ?? '';
         $('#result').showModal();
     }
 

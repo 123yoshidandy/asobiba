@@ -118,6 +118,7 @@ export default class LocalGameController {
     // 待ったで残す記録の長さ（人が最後に指した手か投了の前まで）。戻せないなら null
     undoLength() {
         if (this.timeExpired()) return null; // 時間切れで終わった対局は戻せない
+        if (this.game.fog) return null;      // 霧では戻せない（指して見てから戻すと、隠れた駒が分かる）
         const commands = this.game.commands;
         for (let i = commands.length - 1; i >= 0; i--) {
             const { playerId, command } = commands[i];

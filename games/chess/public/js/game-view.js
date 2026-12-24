@@ -1,6 +1,8 @@
 /**
  * プレイヤーから見たビュー（JSON にできる形）
- * チェスに隠す情報はない。オンライン対戦では、このビューをそのまま各端末に送る
+ * オンライン対戦では、このビューをそのまま各端末に送る
+ * 隠す情報があるのは霧の遊び方だけ。対局中は、その席に見えないものをビューに入れない（終局のあとは全部入れる）。
+ * 観戦者（席のないビュー）には、対局中は盤の駒を何も見せない（観戦する人から、対局者に伝わらないように）
  * ビューの席の番号（you・players・current・winner・clock など）は色の順（0：白、1：黒）。画面は色だけを考えればよい
  */
 
@@ -71,6 +73,35 @@ export function clockView(game) {
     };
 }
 
+// 霧の対局中に、席 seat に見えないものを除く（seat が null は観戦者）
+function fogged(game, seat, view) {
+    const color = seat === null ? null : game.colorOfSeat(seat);
+    const visible = color === null ? new Set() : game.pos.visibleSquares(color);
+    const board = view.board.map((code, i) => (visible.has(i) ? code : ''));
+    const mine = (s) => s === seat;
+    const lost = (e) => (seat !== null && e.captured ? { captured: e.captured, capturedAt: e.capturedAt } : { captured: null, capturedAt: null });
+    return {
+        ...view,
+        board,
+        visible: [...visible].sort((a, b) => a - b),
+        // 覚えている相手の駒（今は見えないマスの分）
+        memory: color === null ? null : game.memory[color].map((m, i) => (m && !visible.has(i) ? m.code : '')),
+        fen: `${board.map(c => c || '.').join('')} ${game.pos.turn}`,
+        uci: [],
+        sans: game.history.map(h => (mine(h.seat) ? h.san : '？')),
+        moves: seat !== null && mine(game.current) ? view.moves : [],
+        lastMove: view.lastMove && mine(view.lastMove.seat) ? view.lastMove : null,
+        // 直前の相手の手で取られた自分の駒（どの駒がいなくなったかは、持ち主には分かる）
+        lost: seat !== null && view.lastMove && !mine(view.lastMove.seat) && view.lastMove.captured
+            ? { at: view.lastMove.capturedAt, piece: view.lastMove.captured } : null,
+        captured: seat === null ? [[], []] : view.captured,
+        halfmove: 0,
+        repetition: 1,
+        logs: [],
+        events: view.events.map(e => (e.type !== 'move' || mine(e.seat) ? e : { type: 'move', seq: e.seq, seat: e.seat, ...lost(e) }))
+    };
+}
+
 export function createGameView(game, seat, { since = 0 } = {}) {
     const over = game.isOver();
     const hasSeat = seat !== null && seat !== undefined;
@@ -90,6 +121,11 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         // 遊び方（ふつう・チェス960）と、チェス960 の並びの番号
         variant: game.variant,
         startPos: game.options.startPos ?? null,
+        // 勝ち方と、霧の有無。checks は色ごとの王手をかけた回数（王手3回の遊び方）
+        goal: game.goal,
+        fog: game.fog,
+        checks: [...game.pos.checks],
+        visible: null,
         // 駒落ちの手合と、駒を落とした席（平手は null）
         handicap: game.handicap,
         handicapSeat: game.handicapSeat,
@@ -117,5 +153,6 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         logCount: (game.logDropped || 0) + game.logs.length,
         events: game.events.map(e => structuredClone(e))
     };
-    return game.whiteSeat ? inColorOrder(view) : view;
+    const out = game.fog && !over ? fogged(game, hasSeat ? seat : null, view) : view;
+    return game.whiteSeat ? inColorOrder(out) : out;
 }

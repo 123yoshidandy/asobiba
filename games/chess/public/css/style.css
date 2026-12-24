@@ -133,7 +133,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     background: rgba(0, 0, 0, .25); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .05);
 }
 .side .who { width: 22px; height: 22px; }
-.side .name { flex: none; color: var(--muted); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.side .name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.side .checks-left { flex: none; margin-left: auto; padding: 1px 6px; border-radius: 6px; background: rgba(235, 90, 60, .22); font-size: 12px; font-weight: 800; white-space: nowrap; }
 .side .caps { display: flex; align-items: center; min-width: 0; overflow: hidden; padding-left: 4px; }
 .side .cap { width: 18px; height: 18px; margin-left: -7px; }
 .side .lead { flex: none; color: var(--muted); font-size: 12px; font-weight: 800; }
@@ -173,6 +174,12 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .result-why:empty { display: none; }
 .cell.check { background-image: radial-gradient(circle, rgba(235, 40, 30, .95) 0%, rgba(220, 40, 30, .7) 35%, rgba(200, 30, 20, 0) 72%); }
 .board.mine .cell.movable, .board.mine .cell.selected { cursor: pointer; }
+
+/* 王を中央へ：中央の4マスに金の枠 */
+.cell.hill { box-shadow: inset 0 0 0 2px var(--gold); }
+/* 霧：見えない升は覆う。相手に駒を取られた升は赤い枠 */
+.cell.fog::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: rgba(24, 27, 38, .78); }
+.cell.lost { box-shadow: inset 0 0 0 3px #d9412f; }
 
 .pc { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
 .pc .piece { width: 92%; height: 92%; filter: drop-shadow(0 1.5px 1px rgba(0, 0, 0, .35)); }

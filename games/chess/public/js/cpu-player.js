@@ -1,6 +1,6 @@
 /**
  * CPU の判断（DOM に依存しない）
- * CPU は自分の席のビュー（開始の局面と指した手。チェスに隠す情報はない）だけを見て決める
+ * CPU は自分の席のビュー（開始の局面と指した手）だけを見て決める。霧では指した手がビューにないので、別の考え方（fog-cpu.js）にする
  * ゲームに乱数はなく、CPU の判断にもゲームの乱数は使わない。迷いを足すときは、ビューから作った別の乱数を使う（同じ局面なら同じ手）
  *
  * 強さ（読みは engine.js。深さと局面の数で打ち切り、時間は使わない）
@@ -18,6 +18,7 @@ import { createGameView } from './game-view.js';
 import { search, positionFrom, MATE } from './engine.js';
 import { moveToUci } from './rules.js';
 import { cpuBudget } from './clock.js';
+import { chooseFogMove, fogWantsDraw } from './fog-cpu.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 const DEFAULT_MAX_MS = 8000;
@@ -63,7 +64,7 @@ const thinkMs = (view, base = DEFAULT_MAX_MS) => {
 
 export function think(view, level = 'normal') {
     const opt = LEVELS[normalizeLevel(level)];
-    const { pos, keys } = positionFrom(view.startFen, view.uci);
+    const { pos, keys } = positionFrom(view.startFen, view.uci, view.goal);
     return search(pos, { ...opt, maxMs: thinkMs(view) }, keys);
 }
 
@@ -72,6 +73,7 @@ export function chooseMove(view, level = 'normal', { slip = true } = {}) {
     level = normalizeLevel(level);
     const opt = LEVELS[level];
     const random = cpuRandom(view);
+    if (view.fog) return chooseFogMove(view, level, random, { slip });
     if (level === 'easy' && view.moves.length && random() >= EASY_SENSIBLE) {
         // 読まずに、合法手から無作為に選ぶ
         const m = view.moves[Math.floor(random() * view.moves.length)];
@@ -105,7 +107,8 @@ export function chooseMove(view, level = 'normal', { slip = true } = {}) {
 
 // 引き分けの提案を受けるか。CPU から見て形勢が悪いか、長い対局で互角なら受ける。やさしいは少し不利でなければ受ける
 export function wantsDraw(view, level = 'normal') {
-    const { pos, keys } = positionFrom(view.startFen, view.uci);
+    if (view.fog) return fogWantsDraw(view);
+    const { pos, keys } = positionFrom(view.startFen, view.uci, view.goal);
     // 手番は提案した側なので、点を裏返して CPU から見た点にする
     const score = -search(pos, { ...DRAW_THINK, maxMs: thinkMs(view) }, keys).score;
     if (normalizeLevel(level) === 'easy') return score < 50;
