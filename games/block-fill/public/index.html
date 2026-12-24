@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#1f2a44">
+    <title>ブロック詰め</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="ブロック詰め">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div class="title-bar">
+                <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><img class="portal-logo" src="js/asobiba-logo.svg" alt="" width="32" height="32"></a>
+                <div class="title-tools">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn feedback-link" href="../feedback/?game=block-fill" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+                </div>
+            </div>
+            <svg class="title-art" viewBox="0 0 208 56" width="208" height="56" aria-hidden="true"><rect x="1" y="3" width="24" height="24" rx="4" fill="#e0872f" stroke="#fff" stroke-opacity=".5"/><rect x="27" y="3" width="24" height="24" rx="4" fill="#e0872f" stroke="#fff" stroke-opacity=".5"/><rect x="27" y="29" width="24" height="24" rx="4" fill="#e0872f" stroke="#fff" stroke-opacity=".5"/><rect x="79" y="29" width="24" height="24" rx="4" fill="#3f8ed0" stroke="#fff" stroke-opacity=".5"/><rect x="105" y="29" width="24" height="24" rx="4" fill="#3f8ed0" stroke="#fff" stroke-opacity=".5"/><rect x="105" y="3" width="24" height="24" rx="4" fill="#3f8ed0" stroke="#fff" stroke-opacity=".5"/><rect x="157" y="3" width="24" height="24" rx="4" fill="#46a85a" stroke="#fff" stroke-opacity=".5"/><rect x="157" y="29" width="24" height="24" rx="4" fill="#46a85a" stroke="#fff" stroke-opacity=".5"/><rect x="183" y="29" width="24" height="24" rx="4" fill="#46a85a" stroke="#fff" stroke-opacity=".5"/><rect x="53" y="29" width="24" height="24" rx="4" fill="#46a85a" stroke="#fff" stroke-opacity=".5"/></svg>
+            <h1 data-title-size="l" class="logo">ブロック詰め</h1>
+            <p class="subtitle">形を置いて、列を消す</p>
+            <div class="setup">
+                <div id="difficulty" class="field-group" role="radiogroup" aria-label="難しさ"></div>
+                <p id="mode-note" class="mode-note"></p>
+                <div class="buttons">
+                    <button id="resume" class="btn primary" hidden>続きから</button>
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                </div>
+                <p id="record" class="record"></p>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></button>
+                <div class="info">
+                    <span id="score" class="score" aria-label="得点">0</span>
+                    <span id="sub" class="counts"></span>
+                </div>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg></button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=block-fill" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div class="field">
+                <div id="board" class="board" aria-label="盤"></div>
+            </div>
+            <div class="tray" aria-label="次に置く3つの形">
+                <button type="button" class="slot" data-slot="0"></button>
+                <button type="button" class="slot" data-slot="1"></button>
+                <button type="button" class="slot" data-slot="2"></button>
+            </div>
+            <div id="toast" class="toast" role="status"></div>
+        </section>
+    </main>
+    <div id="floating" class="floating" hidden></div>
+
+    <!-- 結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus>置けなくなりました</h2>
+        <p id="result-main" class="result-score"></p>
+        <dl id="result-list" class="result-list"></dl>
+        <p id="result-best" class="best"></p>
+        <div class="buttons wrap">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>置く</h3>
+            <p>下の<strong>3つの形</strong>を、8×8 の盤に置きます。形を指で引っぱると、指より上に浮いて、置く場所が盤に出ます。離すと置きます。</p>
+            <p>形を押して選んでから、盤のマスを押しても置けます。形は回せません。</p>
+            <h3>消す</h3>
+            <p>たて・よこの1列が埋まると消えます。引っぱっている間、消える列は光ります。</p>
+            <p>点は、置いたマスの数と、消した列の分です。同時に多く消すほど高く（1列 10点・2列 40点・3列 90点）、続けて消すと1回ごとに 10点ずつ増えます。</p>
+            <h3>終わり</h3>
+            <p>3つ置き切ると、次の3つが届きます。残った形がどこにも置けなくなったら終わりです。届く3つは、順番を選べば置き切れる組です。時間の制限はありません。</p>
+            <p>途中のゲームは保存され、タイトルの「続きから」で戻れます。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
