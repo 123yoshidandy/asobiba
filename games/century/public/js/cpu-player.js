@@ -6,7 +6,7 @@
  *   値打ち＝取った点（得点カード・硬貨）＋狙える得点カードへの近さ＋商人カードの力（残りが長いほど重い）＋香辛料
  *   得点カードへの近さは、足りない香辛料を用意するのに何手かかるか（格上げで埋める・新しく作る）で測る
  * - 香辛料を戻すときは、値打ちが下がらない香辛料から1個ずつ戻す
- * - easy（画面の CPU）は、ほとんど通る手からでたらめに選ぶ（15% だけ normal と同じ）
+ * - easy（画面の CPU）は、ほとんど通る手からでたらめに選ぶ（2% だけ normal と同じ）
  * - strong（画面の CPU）は、揺れも誤りもない
  * - normal（画面の CPU）は、評価に揺れがあり、ときどき2番目の手を選ぶ（強すぎないように）
  */
@@ -18,7 +18,7 @@ import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
     // やさしい：決めるたびに、sensible の確率だけふつう、残りは通る手からのでたらめ（random）
-    easy: { sensible: 0.15 },
+    easy: { sensible: 0.02 },
     normal: { noise: 1.2, secondBest: 0.2, depth: 2 },
     strong: { noise: 0, secondBest: 0, depth: 2 },
     random: { random: true } // 通る手からでたらめに選ぶ（強さを測る比較用）
