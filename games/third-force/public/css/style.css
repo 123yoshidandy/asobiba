@@ -106,6 +106,7 @@ a.link { display: inline-flex; align-items: center; min-height: 44px; color: var
 .tactic-card .info b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tactic-card .info span { color: var(--muted); font-size: 12px; }
 .tactic-card .icon-button { width: 40px; height: 40px; }
+.tactic-card .icon-button.armed { background: #a63f33; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .list-head { margin: 16px 0 8px; font-size: 14px; color: var(--muted); }
 .empty { color: var(--muted); font-size: 14px; padding: 8px 2px; }
 

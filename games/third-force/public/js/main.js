@@ -17,7 +17,7 @@ import { createEditor } from './editor.js';
 import { armSvg } from './art.js';
 import { helpMarkup } from './help.js';
 import { music } from './music.js';
-import { KEYS, store, loadRulesets, saveRulesets, newId, MAX_SAVED } from './storage.js';
+import { KEYS, store, loadRulesets, saveRulesets, newId, MAX_SAVED, migrateSave, loadResume } from './storage.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
@@ -40,7 +40,7 @@ let onlineMatchShown = null; // 再生を始めたオンラインの対戦（mat
 
 const board = createBoard($('board'));
 const editor = createEditor({
-    onChange: (draft) => store.save(KEYS.save, { kind: 'edit', id: editing?.id ?? null, draft }),
+    onChange: (draft) => store.save(KEYS.draft, { kind: 'edit', id: editing?.id ?? null, draft }),
     onSound: (name) => music.play(name)
 });
 
@@ -93,19 +93,20 @@ function renderTitle() {
     if (!tacticRef(settings.tactic)) settings.tactic = 'b:sample';
     $('my-tactic').innerHTML = tacticOptions(settings.tactic);
     $('cpu-level').innerHTML = CPU_LEVELS.map((l) => `<button type="button" role="radio" data-level="${l.id}" aria-checked="${l.id === settings.level}">${l.label}</button>`).join('');
-    $('resume').hidden = !store.load(KEYS.save);
+    $('resume').hidden = !loadResume();
     $('start').className = $('resume').hidden ? 'primary' : 'secondary'; // 途中の対局があるときは「続きから」が主
     $('online-row').hidden = !online.available;
 }
 
 // ---------- 対戦の再生 ----------
 
-function startBattle({ tactics, seed = createSeed(), mySide = 0, mode = 'cpu', names, level = null, startTick = 0 }) {
+function startBattle({ tactics, seed = createSeed(), mySide = 0, mode = 'cpu', origin = mode, names, level = null, startTick = 0 }) {
     stopBattle();
     const battle = createBattle({ seed, tactics });
     if (startTick > 0) advanceTo(battle, startTick);
     run = {
-        battle, mySide, mode, names, level, speed: run?.speed ?? 1, paused: false, last: performance.now(), acc: 0,
+        // origin は元の対戦の種類。結果から見るリプレイは mode だけが 'replay' になる（ホーム・もう一度などは origin で分ける）
+        battle, mySide, mode, origin, names, level, speed: run?.speed ?? 1, paused: false, last: performance.now(), acc: 0,
         record: { engine: ENGINE_VERSION, seed, tactics }, logIndex: battle.events.length, lastSaved: battle.time, sounds: {}, finished: false
     };
     $('match-title').textContent = mode === 'watch' ? '観戦' : mode === 'replay' ? 'リプレイ' : mode === 'online' ? 'オンライン対戦' : `${levelLabel(level)}と対戦`;
@@ -113,6 +114,7 @@ function startBattle({ tactics, seed = createSeed(), mySide = 0, mode = 'cpu', n
     $('name-enemy').textContent = names[1 - mySide];
     $('log').innerHTML = '';
     renderSpeed();
+    $('skip').textContent = '結果へ';
     showScene('game');
     board.resize();
     updateHud();
@@ -223,12 +225,16 @@ function finishBattle() {
     // id はシードから作る（同じ対戦を2回数えない）
     if (mode === 'cpu') recordResult({ game: GAME, id: `${GAME}-${run.record.seed}`, outcome: s.winner === null ? 'draw' : won ? 'win' : 'loss' });
     // 結果は、最後の動きが終わってから出す（「動きを減らす」でも、盤の最後が見える間を置く）
-    run.resultWait = Motion.afterIdle(() => showResult(s), 700);
+    run.resultWait = Motion.afterIdle(() => {
+        run.summary = s; // 閉じた結果は「結果を見る」で開き直せる
+        $('skip').textContent = '結果を見る';
+        showResult(s);
+    }, 700);
 }
 
 function showResult(s) {
     if (!run) return;
-    const { mySide, mode, names, battle } = run;
+    const { mySide, mode, origin, names, battle } = run;
     const title = $('result-title');
     if (s.winner === null) title.textContent = '引き分け';
     else if (mode === 'watch' || mode === 'replay') title.textContent = `${names[s.winner]}の勝ち`;
@@ -240,7 +246,7 @@ function showResult(s) {
     $('result-stats').innerHTML = `<tr><th></th><th>${esc(names[mySide])}</th><th>${esc(names[1 - mySide])}</th></tr>${row('出撃', 'spawned')}${row('撃破', 'killed')}${row('陣地への攻撃', 'raids')}${row('退却', 'retreats')}`;
     const tactic = battle.tactics[mySide];
     $('result-counts').innerHTML = tactic.rules.map((line, i) => `<li class="${line.on ? '' : 'off'}">${esc(lineText(line))}<span>${s.counts[mySide][i] ?? 0}回</span></li>`).join('') || '<li>行がありません</li>';
-    $('edit-from-result').hidden = mode === 'watch' || mode === 'replay';
+    $('edit-from-result').hidden = origin === 'watch' || origin === 'replay';
     $('again').textContent = mode === 'watch' ? '次の観戦' : 'もう一度';
     const dialog = $('result-dialog');
     if (!dialog.open) dialog.showModal();
@@ -276,7 +282,7 @@ function playRecord(record, mode = 'replay', names = null) {
 }
 
 function resume() {
-    const save = store.load(KEYS.save);
+    const save = loadResume();
     if (save?.kind === 'battle') {
         try {
             const battle = battleFromRecord(save.record);
@@ -284,14 +290,18 @@ function resume() {
             return;
         } catch {
             store.remove(KEYS.save);
+            resume(); // 対戦の続きが読めなければ、下書きがあれば開く
+            return;
         }
     } else if (save?.kind === 'edit') {
         try {
             openEditor(normalizeTactic(save.draft), save.id);
             return;
         } catch {
-            store.remove(KEYS.save);
+            store.remove(KEYS.draft);
         }
+    } else if (save) {
+        store.remove(KEYS.save);
     }
     renderTitle();
 }
@@ -306,7 +316,28 @@ const ICONS = {
 };
 const iconButton = (act, label, attrs = '') => `<button type="button" class="icon-button" data-act="${act}" aria-label="${label}" title="${label}" ${attrs}><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[act === 'dup' ? 'copy' : act]}</svg></button>`;
 
+// 削除は2回押し。1回目は「消す？」に変えて、4秒で戻す
+const ARM_MS = 4000;
+const DOUBLE_TAP_MS = 450; // 続けざまの2回目のタップは数えない
+let armed = null; // { button, at, html, timer }
+function disarm() {
+    if (!armed) return;
+    clearTimeout(armed.timer);
+    armed.button.innerHTML = armed.html;
+    armed.button.classList.remove('armed');
+    armed.button.setAttribute('aria-label', '削除');
+    armed = null;
+}
+function arm(button) {
+    disarm();
+    armed = { button, at: performance.now(), html: button.innerHTML, timer: setTimeout(disarm, ARM_MS) };
+    button.textContent = '消す？';
+    button.classList.add('armed');
+    button.setAttribute('aria-label', 'もう一度押すと削除');
+}
+
 function renderTactics() {
+    disarm();
     $('tactic-list').innerHTML = rulesets.map((r) => `<li class="tactic-card" data-id="${r.id}">
         <div class="info"><b>${esc(r.tactic.name)}</b><span>${r.tactic.rules.length}行・編成${r.tactic.formations.length}</span></div>
         ${iconButton('edit', '直す')}${iconButton('dup', '複製', rulesets.length >= MAX_SAVED ? 'disabled' : '')}${iconButton('share', '共有')}${iconButton('trash', '削除')}
@@ -334,6 +365,13 @@ function onTacticsClick(event) {
     }
     if (act === 'share') shareTactic(entry ? entry.tactic : builtinTactic(builtin));
     if (act === 'trash' && entry) {
+        if (armed?.button !== button) {
+            arm(button);
+            music.play('select');
+            return;
+        }
+        if (event.detail > 0 && performance.now() - armed.at < DOUBLE_TAP_MS) return;
+        if (store.load(KEYS.draft)?.id === entry.id) store.remove(KEYS.draft);
         rulesets = rulesets.filter((r) => r !== entry);
         saveRulesets(rulesets);
         if (settings.tactic === entry.id) { settings.tactic = 'b:sample'; saveSettings(); }
@@ -351,7 +389,7 @@ function openEditor(tactic, id) {
     editor.open(tactic);
     $('trial-result').hidden = true;
     showScene('editor');
-    store.save(KEYS.save, { kind: 'edit', id, draft: editor.draft });
+    store.save(KEYS.draft, { kind: 'edit', id, draft: editor.draft });
 }
 
 // 保存する。だめなら false
@@ -378,14 +416,14 @@ function saveEditor({ quiet = false } = {}) {
     saveRulesets(rulesets);
     settings.tactic = editing.id;
     saveSettings();
-    store.save(KEYS.save, { kind: 'edit', id: editing.id, draft: editor.draft });
+    store.save(KEYS.draft, { kind: 'edit', id: editing.id, draft: editor.draft });
     if (!quiet) { toast('保存しました'); music.play('place'); }
     return true;
 }
 
 function leaveEditor() {
     if (!saveEditor({ quiet: true })) return;
-    store.remove(KEYS.save);
+    store.remove(KEYS.draft);
     editing = null;
     showScene('tactics');
     music.play('cancel');
@@ -558,7 +596,8 @@ function onlineUpdate() {
     const view = onlineController?.getView();
     if (!view) return;
     if (view.phase === 'submit') {
-        if (run?.mode === 'online') { stopBattle(); run = null; $('result-dialog').open && $('result-dialog').close(); }
+        // 再戦が始まったら、再生中のリプレイも片づけてから提出の画面にする
+        if (run) { stopBattle(); run = null; $('result-dialog').open && $('result-dialog').close(); }
         renderSubmit(view);
         return;
     }
@@ -660,9 +699,12 @@ function setup() {
         run.paused = !run.paused;
         renderSpeed();
     });
-    $('skip').addEventListener('click', skipToEnd);
+    $('skip').addEventListener('click', () => {
+        if (run?.summary) showResult(run.summary);
+        else skipToEnd();
+    });
     $('home').addEventListener('click', () => {
-        if (run?.mode === 'online') return online.confirmLeave();
+        if (run?.origin === 'online') return online.confirmLeave();
         if (run?.mode === 'cpu' && !run.battle.over) saveProgress();
         stopBattle();
         run = null;
@@ -673,28 +715,28 @@ function setup() {
 
     $('again').addEventListener('click', () => {
         $('result-dialog').close();
-        if (run?.mode === 'online') return online.rematch();
-        if (run?.mode === 'watch') return startWatch();
-        if (run?.mode === 'replay') return playRecord(run.record, 'replay', run.names);
+        if (run?.origin === 'online') return online.rematch();
+        if (run?.origin === 'watch') return startWatch();
+        if (run?.origin === 'replay') return playRecord(run.record, 'replay', run.names); // 共有された記録
         startCpu();
     });
     $('replay').addEventListener('click', () => {
         $('result-dialog').close();
-        const { record, names, mode, mySide, level } = run;
-        startBattle({ tactics: record.tactics, seed: record.seed, names, mySide, level, mode: mode === 'cpu' ? 'replay' : mode === 'online' ? 'replay' : mode });
+        const { record, names, origin, mySide, level } = run;
+        startBattle({ tactics: record.tactics, seed: record.seed, names, mySide, level, origin, mode: origin === 'watch' ? 'watch' : 'replay' });
     });
     $('edit-from-result').addEventListener('click', () => {
         $('result-dialog').close();
         const tactic = run.battle.tactics[run.mySide];
         const ref = settings.tactic;
         const own = rulesets.find((r) => r.id === ref);
-        if (run.mode === 'online') online.leave();
+        if (run.origin === 'online') online.leave();
         openEditor(tactic, own && JSON.stringify(own.tactic) === JSON.stringify(tactic) ? own.id : null);
     });
     $('share-battle').addEventListener('click', () => openShare('この対戦を共有', `${baseUrl()}#b=${encodeRecord(run.record)}`));
     $('result-home').addEventListener('click', () => {
         $('result-dialog').close();
-        if (run?.mode === 'online') return online.leave();
+        if (run?.origin === 'online') return online.leave();
         stopBattle();
         run = null;
         showScene('title');
@@ -717,6 +759,7 @@ function setup() {
     preventZoom();
     document.addEventListener('contextmenu', (e) => { if (!e.target.closest('input, textarea')) e.preventDefault(); });
 
+    migrateSave();
     showScene('title');
     importFromHash();
     window.addEventListener('hashchange', importFromHash);

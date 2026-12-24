@@ -2,12 +2,13 @@
  * 端末への保存（localStorage）。保存の名前の頭は thirdforce
  * - thirdforce.rulesets：名前を付けた戦術（最大 20）
  * - thirdforce.settings：タイトル画面の選択（自分の戦術・相手）
- * - thirdforce.save：続きから（編集中の戦術か、対戦中の記録と tick）
+ * - thirdforce.save：続きから（対戦中の記録と tick）
+ * - thirdforce.draft：編集中の戦術の下書き（前の版は thirdforce.save に入れていた。起動時に移す）
  */
 
 import { normalizeTactic } from './rules.js';
 
-export const KEYS = { rulesets: 'thirdforce.rulesets', settings: 'thirdforce.settings', save: 'thirdforce.save' };
+export const KEYS = { rulesets: 'thirdforce.rulesets', settings: 'thirdforce.settings', save: 'thirdforce.save', draft: 'thirdforce.draft' };
 export const MAX_SAVED = 20;
 
 export const store = {
@@ -21,6 +22,20 @@ export const store = {
         try { localStorage.removeItem(key); } catch { /* 同上 */ }
     }
 };
+
+// 前の版が thirdforce.save に入れた編集の下書きを、下書きの保存先へ移す（対戦の続きはそのまま）
+export function migrateSave() {
+    const old = store.load(KEYS.save);
+    if (old?.kind !== 'edit') return;
+    if (!store.load(KEYS.draft)) store.save(KEYS.draft, old);
+    if (store.load(KEYS.draft)) store.remove(KEYS.save); // 移せなかったときは、元を残す
+}
+
+// 「続きから」で開くもの。対戦の続きを先にする。どちらもなければ null
+export function loadResume() {
+    migrateSave();
+    return store.load(KEYS.save) ?? store.load(KEYS.draft);
+}
 
 // 保存した戦術の一覧 [{ id, tactic }]。壊れたものは読み飛ばす
 export function loadRulesets() {
