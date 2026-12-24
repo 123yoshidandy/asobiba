@@ -34,6 +34,7 @@ const MAX_NAME_LENGTH = 12;
 
 // 切断した席の通知で［待つ］を押してから、出し直すまで
 const TAKEOVER_SNOOZE_MS = 60 * 1000;
+const RAISE_INTERVAL_MS = 500; // 出ている知らせが、ゲームの窓の後ろに隠れていないかを見直す間隔
 
 // 対戦中に抜けた席の扱い（lobby.leaveEffect）ごとの、退出の確認の文と、切断した席を外すボタンの文字。前の版のサーバー（項目がない）は CPU の引き継ぎ
 const LEAVE_TEXTS = {
@@ -314,6 +315,7 @@ const STYLE = `
   padding:10px 12px;border-radius:12px;font-family:inherit;font-size:14px;line-height:1.5;color:var(--np-fg,#1f2328);background:var(--np-bg,#fffdf8);box-shadow:0 8px 28px rgba(0,0,0,.35)}
 .netplay-takeover[hidden]{display:none}
 .netplay-takeover.netplay-ended{top:auto;bottom:max(8px,env(safe-area-inset-bottom))}
+.netplay-offline[popover],.netplay-takeover[popover]{right:auto;bottom:auto;height:auto;margin:0;border:0;overflow:visible}
 .netplay-takeover p{margin:0 0 8px}
 .netplay-takeover .np-row{display:flex;gap:10px;margin:0}
 .netplay-takeover button{flex:1 1 0;min-height:44px;padding:8px 14px;font:inherit;font-size:15px;font-weight:600;color:var(--np-fg,#1f2328);background:var(--np-button,#eef1f4);
@@ -890,6 +892,7 @@ export class NetplayLobby {
             if (action === 'leave') this.leave();
         });
         this.takeover.addEventListener('click', (event) => {
+            event.stopPropagation?.(); // ゲームの窓の中にあるときに、窓の押した処理を動かさない
             const action = event.target.closest('[data-act]')?.dataset.act;
             const target = this.takeoverTarget;
             if (!action || !target) return;
@@ -989,6 +992,28 @@ export class NetplayLobby {
 
     showOffline(visible) {
         if (this.offline) this.offline.hidden = !visible;
+        this.raiseNotices();
+    }
+
+    // 出ている知らせ（つなぎ直し・CPU に替える）を、ゲームが開いている窓（showModal）の手前に出す
+    // 窓の外は押せなくなるので、窓の中へ移して最前面（popover）に出す。窓は知らせのあとに開いたり中身を描き直したりするので、出ている間は見張る
+    raiseNotices() {
+        clearTimeout(this.raiseTimer);
+        if (typeof document === 'undefined') return;
+        const notices = [this.offline, this.takeover].filter(Boolean);
+        const shown = notices.filter(notice => !notice.hidden);
+        const dialog = shown.length > 0 ? [...document.body.querySelectorAll('dialog[open]')].pop() : null;
+        notices.forEach(notice => {
+            const host = notice.hidden ? document.body : dialog ?? document.body;
+            if (notice.parentNode !== host) host.append(notice);
+            if (host === document.body) {
+                notice.removeAttribute('popover');
+            } else if (notice.showPopover && !notice.matches(':popover-open')) {
+                notice.setAttribute('popover', 'manual');
+                notice.showPopover();
+            }
+        });
+        if (shown.length > 0) this.raiseTimer = setTimeout(() => this.raiseNotices(), RAISE_INTERVAL_MS);
     }
 
     // 対戦中に誰かの接続が切れて、猶予（lobby.disconnectGraceMs）がたったら、「CPUに替える／待つ」の通知を出す（観戦者・自分が切れているときは出さない）
@@ -1021,6 +1046,7 @@ export class NetplayLobby {
         this.takeoverTarget = due;
         if (!due) {
             if (this.takeover) this.takeover.hidden = true;
+            this.raiseNotices();
             if (Number.isFinite(wait)) this.takeoverTimer = setTimeout(() => this.updateTakeover(), wait + 50);
             return;
         }
@@ -1028,6 +1054,7 @@ export class NetplayLobby {
         this.takeover.querySelector('[data-ref="takeover-text"]').textContent = `${due.name}さんの接続が切れています`;
         this.takeover.querySelector('[data-ref="takeover-button"]').textContent = leaveTexts(lobby).takeover;
         this.takeover.hidden = false;
+        this.raiseNotices();
     }
 
     // ロビーの画面を閉じて盤面に戻る（対戦中・対戦後だけ）

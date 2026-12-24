@@ -727,6 +727,31 @@ describe('NetplayLobby の「CPUに替える」の通知（切断した席が猶
         return { lobby, env, room, update, shown, click };
     };
 
+    it('ゲームの窓が開いている間は、知らせを窓の中へ移して押せるようにし、閉じたら戻す', () => {
+        const { lobby, env, update, shown, click } = setup();
+        const dialog = document.createElement('dialog');
+        dialog.setAttribute('open', '');
+        document.body.append(dialog);
+        env.now = 130_000;
+        update();
+        expect(shown()).toBe(true);
+        expect(lobby.takeover.parentNode).toBe(dialog);
+        dialog.replaceChildren(); // ゲームが窓の中身を描き直した
+        lobby.takeover.parentNode = null;
+        lobby.raiseNotices();
+        expect(lobby.takeover.parentNode).toBe(dialog);
+        click('takeover');
+        expect(env.taken).toEqual([1]);
+        expect(shown()).toBe(false);
+        expect(lobby.takeover.parentNode).toBe(document.body);
+        lobby.showOffline(true);
+        expect(lobby.offline.parentNode).toBe(dialog);
+        dialog.removeAttribute('open');
+        lobby.raiseNotices();
+        expect(lobby.offline.parentNode).toBe(document.body);
+        lobby.close();
+    });
+
     it('猶予の前は出さず、過ぎたら「〇〇さんの接続が切れています」と［CPUに替える］［待つ］を出す', () => {
         const { lobby, env, update, shown } = setup();
         update();

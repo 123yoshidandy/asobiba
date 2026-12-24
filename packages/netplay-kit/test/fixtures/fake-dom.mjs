@@ -27,6 +27,7 @@ export class FakeElement {
 
     setAttribute(name, value) { this.attributes[name] = String(value); }
     getAttribute(name) { return this.attributes[name] ?? null; }
+    removeAttribute(name) { delete this.attributes[name]; }
 
     get textContent() {
         return this.childNodes.map(node => (typeof node === 'string' ? node : node.textContent)).join('');
@@ -41,7 +42,10 @@ export class FakeElement {
 
     append(...nodes) {
         nodes.forEach(node => {
-            if (node instanceof FakeElement) node.parentNode = this;
+            if (node instanceof FakeElement) {
+                if (node.parentNode) node.parentNode.childNodes = node.parentNode.childNodes.filter(child => child !== node); // 別の場所にあれば移す
+                node.parentNode = this;
+            }
             this.childNodes.push(node);
         });
     }

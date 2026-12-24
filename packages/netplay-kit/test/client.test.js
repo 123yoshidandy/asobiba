@@ -25,6 +25,45 @@ function record(client, types) {
     return log;
 }
 
+describe('NetplayClient：対戦中は画面が消えないようにする（keepAwake）', () => {
+    it('対戦中だけ取り、終わった・閉じたら放す。使えない端末では何もしない', async () => {
+        const saved = ['document', 'navigator'].map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
+        const locks = [];
+        const define = (name, value) => Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+        const request = async () => {
+            const lock = { released: false, addEventListener() {}, release: async () => { lock.released = true; } };
+            locks.push(lock);
+            return lock;
+        };
+        const lobby = (status) => ({ type: 'lobby', status, seat: 0, matchId: 1, players: [] });
+        try {
+            define('document', { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} });
+            define('navigator', { wakeLock: { request } });
+            const client = new NetplayClient({ serverUrl: 'ws://localhost:1', storageKey: 'awake' });
+            client.applyLobby(lobby('lobby'));
+            expect(locks).toHaveLength(0);
+            client.applyLobby(lobby('playing'));
+            client.applyLobby(lobby('playing'));
+            await new Promise(resolve => setTimeout(resolve, 0));
+            expect(locks.map(lock => lock.released)).toEqual([false]);
+            client.applyLobby(lobby('ended'));
+            expect(locks[0].released).toBe(true);
+            client.applyLobby(lobby('playing'));
+            client.close(); // 取れる前に閉じた
+            await new Promise(resolve => setTimeout(resolve, 0));
+            expect(locks.map(lock => lock.released)).toEqual([true, true]);
+            define('navigator', {});
+            client.applyLobby(lobby('playing'));
+            client.dispose();
+        } finally {
+            saved.forEach(([name, descriptor]) => {
+                if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+                else delete globalThis[name];
+            });
+        }
+    });
+});
+
 describe('NetplayClient（手元のテスト用サーバーにつなぐ）', () => {
     let dev;
     let url;
