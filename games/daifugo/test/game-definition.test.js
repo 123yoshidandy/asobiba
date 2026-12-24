@@ -19,13 +19,26 @@ describe('オンライン対戦のゲームの定義', () => {
 
     it('設定の既定と検証：知らない値は断り、古い強さの名前は読み替える', () => {
         const defaults = definition.settings.defaults();
-        expect(defaults).toEqual({ team: 'solo', rounds: '3', revolution: 'on', eight: 'on', fall: 'on', stairs: 'on', bind: 'off', spade3: 'off', jback: 'off', level: 'normal' });
-        expect(definition.settings.validate({ bind: 'on', level: 'hard', extra: 1 }, defaults)).toEqual({ ...defaults, bind: 'on', level: 'strong' });
+        expect(defaults).toEqual({ team: 'solo', rounds: '3', preset: 'standard', revolution: 'on', eight: 'on', fall: 'on', stairs: 'on', bind: 'off', spade3: 'off', jback: 'off', level: 'normal' });
+        expect(definition.settings.validate({ bind: 'on', level: 'hard', extra: 1 }, defaults)).toEqual({ ...defaults, preset: 'custom', bind: 'on', level: 'strong' });
         expect(() => definition.settings.validate({ rounds: '9' }, defaults)).toThrow();
         expect(() => definition.settings.validate({ bind: 'yes' }, defaults)).toThrow();
         const game = create({ ...defaults, rounds: '5', jback: 'on', level: 'strong' });
         expect(game.options).toMatchObject({ rounds: 5, cpuLevel: 'strong' });
         expect(game.options.rules.jback).toBe(true);
+    });
+
+    it('ルールの組を選ぶと、個々のルールがまとめて切り替わる', () => {
+        const { defaults, validate } = definition.settings;
+        const full = validate({ preset: 'full' }, defaults());
+        expect([full.preset, full.bind, full.jback, full.spade3]).toEqual(['full', 'on', 'on', 'on']);
+        const beginner = validate({ preset: 'beginner' }, full);
+        expect([beginner.preset, beginner.revolution, beginner.stairs]).toEqual(['beginner', 'off', 'off']);
+        expect(validate({ revolution: 'on' }, beginner).preset).toBe('custom');
+        // 組の項目がない前からの部屋の設定は、ルールをそのまま読む
+        const { preset: _preset, ...old } = { ...defaults(), bind: 'on' };
+        expect(validate({}, old)).toMatchObject({ preset: 'custom', bind: 'on' });
+        expect(() => validate({ preset: 'x' }, defaults())).toThrow();
     });
 
     it('操作を受け付け、記録から同じ状態を再現できる。余計な項目は記録しない', () => {

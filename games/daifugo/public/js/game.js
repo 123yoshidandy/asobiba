@@ -68,6 +68,15 @@ export const RULES = {
     spade3: { label: 'スペ3返し', default: false },
     jback: { label: '11バック', default: false }
 };
+// 名前つきの組（ルールをまとめて切り替える。個々のルールは、そのあとも変えられる）
+const presetRules = (on) => Object.fromEntries(Object.keys(RULES).map(key => [key, on(key)]));
+export const PRESETS = {
+    beginner: { label: '入門', rules: presetRules(() => false) },
+    standard: { label: 'ふつう', rules: presetRules(key => RULES[key].default) },
+    full: { label: '全部入り', rules: presetRules(() => true) }
+};
+// 今のルールと同じ組の名前（どれでもなければ null）
+export const presetOf = (rules) => Object.keys(PRESETS).find(name => Object.keys(RULES).every(key => PRESETS[name].rules[key] === rules[key])) ?? null;
 const MAX_LOGS = 300;
 const MAX_EVENTS = 120;
 // 操作の種類ごとに、記録する項目

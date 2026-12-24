@@ -8,7 +8,7 @@
  */
 
 import {
-    RULES, ROUND_CHOICES, MIN_PLAYERS, MAX_PLAYERS, TEAM_PLAYERS, partnerOf, teamTotals, titlesFor, analyzePlay, whyNot, legalPlays, shapeText, normalizeRules, normalizeRounds
+    RULES, ROUND_CHOICES, MIN_PLAYERS, MAX_PLAYERS, TEAM_PLAYERS, partnerOf, teamTotals, titlesFor, PRESETS, presetOf, analyzePlay, whyNot, legalPlays, shapeText, normalizeRules, normalizeRounds
 } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
@@ -75,6 +75,7 @@ export default class UI {
             settings: [
                 { key: 'team', label: '対戦の形', options: [{ value: 'solo', label: '個人戦' }, { value: 'team', label: 'チーム戦（4人のとき）' }] },
                 { key: 'rounds', label: 'ラウンド', options: ROUND_CHOICES.map(n => ({ value: String(n), label: `${n}回` })) },
+                { key: 'preset', label: 'ルールの組', options: Object.entries(PRESETS).map(([value, { label }]) => ({ value, label })) },
                 ...Object.entries(RULES).map(([key, { label }]) => ({ key, label, options: onOff })),
                 { key: 'level', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) }
             ],
@@ -198,6 +199,7 @@ export default class UI {
         choose('#count', 'data-count', (b) => { this.settings.count = clampCount(b.dataset.count); });
         choose('#level', 'data-level', (b) => { this.settings.level = normalizeLevel(b.dataset.level); });
         choose('#rounds', 'data-rounds', (b) => { this.settings.rounds = normalizeRounds(b.dataset.rounds); });
+        choose('#preset', 'data-preset', (b) => { this.settings.rules = { ...PRESETS[b.dataset.preset].rules }; });
         choose('#rules', 'data-rule', (b) => { this.settings.rules[b.dataset.rule] = !this.settings.rules[b.dataset.rule]; });
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
@@ -288,6 +290,8 @@ export default class UI {
         $('#team').innerHTML = segment('team', 'solo', '個人戦', !s.team) + segment('team', 'team', 'チーム戦', s.team);
         $('#level').innerHTML = Object.entries(LEVELS).map(([key, label]) => segment('level', key, label, key === s.level)).join('');
         $('#rounds').innerHTML = ROUND_CHOICES.map(n => segment('rounds', n, `${n}回`, n === s.rounds)).join('');
+        const preset = presetOf(s.rules);
+        $('#preset').innerHTML = Object.entries(PRESETS).map(([key, { label }]) => segment('preset', key, label, key === preset)).join('');
         $('#rules').innerHTML = Object.entries(RULES).map(([key, { label }]) =>
             `<button type="button" class="chip" data-rule="${key}" aria-pressed="${s.rules[key]}">${label}</button>`).join('');
     }

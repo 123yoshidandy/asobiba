@@ -13,15 +13,21 @@
       "階段",
       "縛り",
       "スペ3返し",
-      "11バック"
+      "11バック",
+      "ルールの組"
     ],
     "playingCards": true,
     "original": "大富豪（大貧民）",
-    "aliases": ["だいふごう"],
+    "aliases": [
+      "だいふごう"
+    ],
     "genres": [
       "カードゲーム"
     ],
-    "minutes": [10, 20],
+    "minutes": [
+      10,
+      20
+    ],
     "weight": 1
   },
   "dependencies": {
