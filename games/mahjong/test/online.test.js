@@ -14,7 +14,7 @@ describe('オンライン対戦（麻雀）', () => {
         await a.send('addCpu');
         await a.send('addCpu');
         await a.send('setSettings', { settings: { length: 'south' } });
-        expect(b.last('lobby').settings).toEqual({ length: 'south', count: 'auto', level: 'normal' });
+        expect(b.last('lobby').settings).toEqual({ length: 'south', count: 'auto', level: 'normal', tiles: 'normal' });
         await a.send('start');
         const room = await server.store.getRoom(a.last('joined').roomCode);
         expect(room.game.options.length).toBe('south');
