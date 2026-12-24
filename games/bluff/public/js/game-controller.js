@@ -12,7 +12,8 @@ import { createSaveSlot } from './safe-storage.js';
 import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 const CPU_DELAY_MS = 900;   // CPU は人に見える速さで1手ずつ宣言する（動きが終わってから数える）
-const CPU_NEXT_DELAY_MS = 3200;  // 疑ったあとの結果を読む間（CPU が次のラウンドを始めるまで）
+const CPU_NEXT_DELAY_MS = 3200;  // 人が脱落したあとの観戦で、CPU が次のラウンドを始めるまで結果を見せる間
+const FINISH_MAX_STEPS = 10000;  // 「結果まで進める」で打つ手の上限（止まらないことへの備え）
 const SAVE_KEY = 'bluff.save';
 
 const saveSlot = createSaveSlot(SAVE_KEY, {
@@ -48,7 +49,8 @@ export default class LocalGameController {
     }
 
     send(command) {
-        const seat = this.humanSeat;
+        // 結果のあと、人が残っていれば、CPU が次を始める番でも人が進める（記録は始める番の人の操作になる）
+        const seat = command?.type === 'next' && this.waitsForHuman() ? this.game.starter : this.humanSeat;
         if (!this.game.actors().includes(seat)) return false;
         const before = this.game.persist();
         let ok;
@@ -74,11 +76,35 @@ export default class LocalGameController {
         this.scheduleCpu();
     }
 
+    // 人が脱落していない間の結果の画面は、人がボタンを押すまで進めない
+    waitsForHuman() {
+        return this.game.phase === 'reveal' && (this.game.players[this.humanSeat]?.dice.length ?? 0) > 0;
+    }
+
+    // 人が脱落したあと：残りの CPU の手を待たずに終局まで打つ。打ったら true
+    finish() {
+        const game = this.game;
+        if (game.isOver() || game.players[this.humanSeat]?.dice.length !== 0) return false;
+        this.cancelCpu?.();
+        this.cancelCpu = null;
+        try {
+            for (let i = 0; i < FINISH_MAX_STEPS && !game.isOver(); i++) {
+                if (!runCpuStep(game)) break;
+            }
+        } catch (error) {
+            console.error(error);
+        }
+        this.save();
+        this.listeners.onUpdate?.();
+        if (!game.isOver()) this.scheduleCpu(); // 途中で止まったら、いつもの進め方に戻す
+        return true;
+    }
+
     // CPU の番なら、間を置いて1手打たせる。例外が出ても必ず次を予約する
     scheduleCpu() {
         this.cancelCpu?.();
         this.cancelCpu = null;
-        if (!isCpuTurn(this.game)) return;
+        if (!isCpuTurn(this.game) || this.waitsForHuman()) return;
         const delay = this.game.phase === 'reveal' ? CPU_NEXT_DELAY_MS : CPU_DELAY_MS;
         if (this.stallGuard.stopped(this.game)) return;
         this.cancelCpu = Motion.afterIdle(() => {

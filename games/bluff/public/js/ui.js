@@ -28,6 +28,10 @@ const RESULT_DELAY_MS = 1400;   // 動きが終わってから数える
 const FLY_MS = 420;      // 宣言の印が席から盤へ
 const DICE_MS = 380;     // ダイスが転がる
 const STAGGER_MS = 70;   // 何個も現れるときの間
+const REVEAL_GUARD_MS = 600; // 結果に切り替わった直後の「次のラウンド」は、続けて押した分とみなす
+
+// 指やマウスの click（detail が1以上）だけを無視する。キーボードの操作（detail 0）は通す
+export const tooSoon = (detail, elapsed) => detail > 0 && elapsed < REVEAL_GUARD_MS;
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -59,6 +63,7 @@ export default class UI {
         this.pick = null;           // 選んでいる宣言 { qty, face }
         this.reveal = new Set();    // 振り直しで見せるダイス
         this.selKey = null;
+        this.revealAt = 0;          // 結果の画面に切り替わった時刻
         this.resultTimer = null;
         this.resultShown = false;
         $('#symbols').innerHTML = symbolsSvg();
@@ -226,7 +231,11 @@ export default class UI {
                 if (this.reveal.size) command.reveal = [...this.reveal];
                 this.send(command);
             } else if (b.dataset.act === 'challenge') this.send({ type: 'challenge' });
-            else if (b.dataset.act === 'next') this.send({ type: 'next' });
+            else if (b.dataset.act === 'next' || b.dataset.act === 'finish') {
+                if (tooSoon(event.detail, performance.now() - this.revealAt)) return;
+                if (b.dataset.act === 'next') this.send({ type: 'next' });
+                else this.finishGame();
+            }
             else if (b.dataset.act === 'result') this.showResult();
         });
     }
@@ -251,6 +260,14 @@ export default class UI {
         this.pick = null;
         this.reveal = new Set();
         this.controller.send(command);
+    }
+
+    // 脱落したあと「結果まで進める」：途中の手は動きを付けずに、終局の画面にする
+    finishGame() {
+        const controller = this.controller;
+        if (!controller || controller.isOnline || controller.game.isOver()) return;
+        this.view = null;
+        controller.finish();
     }
 
     // 効果音：前の描画からのできごとを見て、1回の更新に1つだけ鳴らす
@@ -354,7 +371,7 @@ export default class UI {
                 <li>ぴったり：宣言した人以外の全員が、1個ずつ失う</li>
             </ul>
             ${pic('challenge')}
-            <p>正しかった側が、次のラウンドを始めます。</p>
+            <p>正しかった側が、次のラウンドを始めます。CPU との対戦では、結果を見て「次のラウンド」を押すと進みます。脱落したあとは「結果まで進める」で、残りをまとめて進められます。</p>
             <h3>設定</h3>
             <p>「失う数：1個」は Perudo（Dudo）風で、負けた側が1個だけ失います（ぴったりなら疑った人が1個）。「振り直し：なし」で、振り直しをなくせます。</p>
             <h3>ヒント</h3>
@@ -370,6 +387,7 @@ export default class UI {
         // 描き直す前に、動きの出発点（席）を測る
         const before = prev && Motion.enabled() ? this.measure() : null;
         this.view = view;
+        if (view.phase === 'reveal' && (prev?.phase !== 'reveal' || prev.round !== view.round)) this.revealAt = performance.now();
         // 結果の窓が出る前に戻っても残るように、終局を受け取った時点で記録する
         this.recordLocalResult(this.view);
         $('#hint').hidden = Boolean(this.controller.isOnline); // ヒントはローカル対戦だけ
@@ -488,7 +506,7 @@ export default class UI {
         if (view.phase !== 'bid' && view.reveal) {
             const r = view.reveal;
             const losses = Object.entries(r.losses).map(([s, n]) => `${name(s)} −${n}`).join('・');
-            el.innerHTML = `<div class="reveal-line">${bidHtml(r.bid)}<span>に対して</span><b class="count">${r.count}</b><span>個</span></div>
+            el.innerHTML = `<div class="reveal-line"><span class="who">${name(r.bid.seat)}の</span>${bidHtml(r.bid)}<span>に対して</span><b class="count">${r.count}</b><span>個</span></div>
                 <div class="reveal-sub">${name(r.challenger)}のブラフ！　→ ${losses}</div>`;
             return;
         }
@@ -567,8 +585,13 @@ export default class UI {
             a.innerHTML = '<button class="btn primary" data-act="result">結果</button>';
             return;
         }
+        const local = !this.controller.isOnline;
+        if (local && view.players[view.you].count === 0) {
+            a.innerHTML = '<button class="btn primary" data-act="finish">結果まで進める</button>';
+            return;
+        }
         if (view.phase === 'reveal') {
-            a.innerHTML = view.starter === view.you
+            a.innerHTML = local || view.starter === view.you
                 ? '<button class="btn primary" data-act="next">次のラウンド</button>'
                 : `<span class="muted">${escapeHtml(view.players[view.starter].name)}が次のラウンドを始めます</span>`;
             return;
