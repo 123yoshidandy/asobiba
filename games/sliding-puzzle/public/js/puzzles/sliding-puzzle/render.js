@@ -10,10 +10,12 @@ import { injectStyle, el, observeSize, cellAt } from '../common/dom.js';
 import { tilesAfter, chainMoves } from './logic.js';
 import { artUrl, ART_NAMES } from './art.js';
 // storage.js は game.js を読むので輪になる。頭を付けて、直接読み書きする
-import { loadJson, saveJson } from '../../safe-storage.js';
 
 const TAP_DISTANCE = 10;
 const NUMBERS_KEY = 'sliding-puzzle.numbers'; // 絵のタイルに番号を出すか
+// このファイルはサーバーも読むので、画面用の safe-storage.js は使わない。保存できない端末では、その場だけ切り替わる
+const loadNumbers = () => { try { return localStorage.getItem(NUMBERS_KEY) !== 'false'; } catch { return true; } };
+const saveNumbers = (on) => { try { localStorage.setItem(NUMBERS_KEY, String(on)); } catch { /* 保存できなくても遊べる */ } };
 
 const CSS = `
 .sliding-puzzle { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 100%; }
@@ -76,7 +78,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     field.append(grid);
     root.append(field);
     // 絵のときは、見本と「番号」の切り替えを、手数の行に並べる
-    let numbers = art !== null && loadJson(NUMBERS_KEY, true) !== false;
+    let numbers = art !== null && loadNumbers();
     let numberButton = null;
     if (!readOnly && art !== null) {
         numberButton = el('button', { type: 'button', class: 'numbering secondary' });
@@ -87,7 +89,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         };
         numberButton.addEventListener('click', () => {
             numbers = !numbers;
-            saveJson(NUMBERS_KEY, numbers);
+            saveNumbers(numbers);
             showNumbers();
         });
         showNumbers();
