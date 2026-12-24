@@ -31,6 +31,12 @@
             <h1 data-title-size="l" class="logo">2048 Slide</h1>
             <p class="subtitle">2048 スライド</p>
             <div class="setup">
+                <div class="row"><span class="row-label">遊び方</span>
+                    <div class="segment" id="variant" role="radiogroup" aria-label="遊び方">
+                        <button type="button" role="radio" data-variant="classic" aria-checked="true">2048</button>
+                        <button type="button" role="radio" data-variant="three" aria-checked="false">3の倍数</button>
+                    </div>
+                </div>
                 <div class="row"><span class="row-label">難しさ</span>
                     <div class="segment" id="level" role="radiogroup" aria-label="難しさ">
                         <button type="button" role="radio" data-level="easy" aria-checked="false">やさしい</button>
@@ -64,6 +70,7 @@
                     <div class="stat"><span class="stat-label">得点</span><b id="score">0</b><i id="score-pop" class="score-pop" aria-hidden="true"></i></div>
                     <div class="stat"><span class="stat-label">ベスト</span><b id="best">0</b></div>
                     <div class="stat"><span class="stat-label">手数</span><b id="moves">0</b></div>
+                    <div class="stat" id="next-stat" hidden><span class="stat-label">次</span><b id="next" class="next-tile"></b></div>
                 </div>
                 <div id="stage" class="stage">
                     <div id="board" class="board" role="application" aria-label="盤。上下左右にスワイプでタイルを動かす">
@@ -137,6 +144,12 @@
             <h3>難しさ</h3>
             <p>難しさは、盤の大きさと目標の数で決まります。<strong>やさしい</strong>は 5×5 で目標 2048、<strong>ふつう</strong>は 4×4 で目標 2048、<strong>むずかしい</strong>は 3×3 で目標 256 です。</p>
             <div data-pic="levels"></div>
+            <h3>3の倍数</h3>
+            <p>タイトル（オンラインは部屋の設定）の「遊び方」で選べる、別の遊び方です。</p>
+            <p><strong>1 と 2 だけが足せて 3</strong> になります。3 以上は、<strong>同じ数どうし</strong>（3+3、6+6…）が足せます。1 どうし・2 どうしは足せません。</p>
+            <p>1回の操作で、動けるタイルは<strong>1マスだけ</strong>動きます。壁や、足せないタイルにつかえたものは動きません。</p>
+            <p>新しいタイル（1・2・3）は、動いた列の、うしろの端に現れます。<strong>次に出る数</strong>は、盤の上の「次」に出ます。</p>
+            <p>目標は、やさしい（5×5）768・ふつう（4×4）384・むずかしい（3×3）96 です。得点は、合体でできた数の合計で、記録は 2048 とは別です。</p>
             <h3>ヒント・記録</h3>
             <p><strong>ヒント</strong>は、先の展開を読んで、よい向きのボタンを光らせます。<strong>1手戻す</strong>は、直前の1手を取り消します（続けては戻せません）。</p>
             <div data-pic="hint"></div>
