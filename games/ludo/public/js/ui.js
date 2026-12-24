@@ -421,7 +421,7 @@ export default class UI {
         if (!previous) return;
         if (v.over) {
             if (!previous.over) {
-                music.play(v.winner === v.seat ? 'win' : 'lose');
+                music.play(v.seat === null || v.winner === v.seat ? 'win' : 'lose');
                 this.recordLocalResult(v);
             }
             return;
@@ -553,7 +553,8 @@ export default class UI {
         $('result-title').textContent = won ? 'あなたの勝ち' : `${this.nameOf(v.winner)}の勝ち`;
         $('result-detail').textContent = won
             ? '4つの駒を、すべてゴールに入れました'
-            : `${this.nameOf(v.winner)}が、4つの駒をすべてゴールに入れました（あなたは${v.players[v.seat].goal}つ）`;
+            : `${this.nameOf(v.winner)}が、4つの駒をすべてゴールに入れました${v.seat === null ? '' : `（あなたは${v.players[v.seat].goal}つ）`}`;
+        $('again').hidden = v.seat === null;
         $('result').showModal();
     }
 

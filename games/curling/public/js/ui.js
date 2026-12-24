@@ -688,6 +688,8 @@ export default class UI {
     renderControls() {
         const aiming = this.phase === 'aim';
         const flight = this.phase === 'flight';
+        // 観戦している人には、操作の欄を見せない（「早送り」は、投げの再生に使えるので残る）
+        $('controls').style.visibility = this.view?.seat === null ? 'hidden' : '';
         $('throw').disabled = !aiming;
         $('sweep').disabled = !flight;
         $('skip').style.visibility = flight || this.phase === 'replay' ? 'visible' : 'hidden'; // 場所を空けておく（操作の列が動かないように）
@@ -736,7 +738,7 @@ export default class UI {
         if (this.resultShown) return;
         this.resultShown = true;
         const v = this.view;
-        music.play(v.winner === null ? 'notify' : v.winner === v.seat ? 'win' : 'lose');
+        music.play(v.winner === null ? 'notify' : v.seat === null || v.winner === v.seat ? 'win' : 'lose');
         this.after(RESULT_DELAY_MS, () => this.showResult());
     }
 
@@ -746,6 +748,7 @@ export default class UI {
         $('result-title').textContent = v.winner === null ? '引き分け' : v.winner === v.seat ? 'あなたの勝ち' : `${this.nameOf(v.winner)}の勝ち`;
         $('result-board').innerHTML = this.boardHtml(v);
         $('result-detail').textContent = `合計：${this.nameOf(0)} ${v.players[0].total} 対 ${this.nameOf(1)} ${v.players[1].total}`;
+        $('again').hidden = v.seat === null;
         $('result').showModal();
     }
 

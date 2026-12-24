@@ -17,6 +17,8 @@ export default {
     minPlayers: PLAYER_COUNT,
     maxPlayers: PLAYER_COUNT,
     allowCpu: true,
+    // 観戦：隠す情報はないので、席のないビュー（seat: null）を送る
+    maxSpectators: 8,
     // 先手を決めるだけで、隠れた情報も先の乱数もない（ビューにシードは入れない）
     perfectInformation: true,
 
@@ -41,6 +43,7 @@ export default {
     restore: (saved) => Object.assign(Game.replay(saved.players, saved.options, saved.commands), { level: normalizeLevel(saved.level) }),
 
     view: (game, seat, { since } = {}) => createGameView(game, seat, { since: since ?? 0 }),
+    spectatorView: (game, { since } = {}) => createGameView(game, null, { since: since ?? 0 }),
     mark: (game) => game.eventSeq,
     joinMark: (game) => Math.max(0, game.eventSeq - 20),
 

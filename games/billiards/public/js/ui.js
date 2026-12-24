@@ -513,6 +513,9 @@ export default class UI {
         const v = this.view;
         if (!v) return;
         const acting = this.canAct;
+        // 観戦している人には、操作の欄を見せない（台の大きさが変わらないように、場所は空けておく）
+        const controls = document.querySelector('.controls');
+        if (controls) controls.style.visibility = v.seat === null ? 'hidden' : '';
         document.querySelectorAll('#spin button').forEach(b => {
             b.setAttribute('aria-pressed', String(Number(b.dataset.spin) === this.spin));
             b.disabled = !acting;
@@ -782,7 +785,7 @@ export default class UI {
         if (!previous) return;
         if (v.over) {
             if (!previous.over) {
-                this.afterPlay(() => music.play(v.winner === v.seat ? 'win' : 'lose'));
+                this.afterPlay(() => music.play(v.seat === null || v.winner === v.seat ? 'win' : 'lose'));
                 this.recordLocalResult(v);
             }
             return;
@@ -837,8 +840,8 @@ export default class UI {
         const v = this.view;
         if (!v?.over || $('screen-game').hidden) return;
         const won = v.winner === v.seat;
-        const mine = v.players[v.seat];
-        const opp = v.players[1 - v.seat];
+        const mine = v.players[v.seat ?? 0]; // 観戦者の説明は、下で差し替える
+        const opp = v.players[1 - (v.seat ?? 0)];
         $('result-title').textContent = won ? 'あなたの勝ち' : `${this.nameOf(v.winner)}の勝ち`;
         const eightText = v.eightLoss
             ? (won ? '相手が、8番を落とせないときに落としました' : '8番を落とせないときに落としました')
@@ -848,6 +851,8 @@ export default class UI {
             : won
             ? `9番を落として勝ちました（打数 ${mine.shots}・ファウル ${mine.fouls}）`
             : `相手が9番を落としました（あなたの打数 ${mine.shots}・ファウル ${mine.fouls}、相手のファウル ${opp.fouls}）`;
+        if (v.seat === null) $('result-detail').textContent = v.players.map(p => `${p.name}：打数 ${p.shots}・ファウル ${p.fouls}`).join('、');
+        $('again').hidden = v.seat === null;
         $('result').showModal();
         this.showEndButtons(true);
     }
