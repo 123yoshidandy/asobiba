@@ -127,7 +127,7 @@ describe('役と符', () => {
     it('裏ドラは立直していなければ数えない。ドラは表示牌の次', () => {
         const r = win('123m456p567s78s99s', '9s', { tsumo: true, ura: '1m', dora: '9m' });
         expect(names(r)).toEqual(['門前清自摸和', '平和', 'ドラ']);
-        expect(r.dora).toEqual({ dora: 1, aka: 0, ura: 0 });
+        expect(r.dora).toEqual({ dora: 1, aka: 0, ura: 0, nuki: 0 });
     });
 
     it('清一色・一盃口：7翻の跳満 12000点', () => {
