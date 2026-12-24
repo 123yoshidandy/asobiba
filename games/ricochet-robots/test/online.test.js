@@ -67,3 +67,19 @@ describe('オンライン対戦（リコシェロボット）', () => {
         expect(definition.restore(structuredClone(room.game), room).players[1].isCPU).toBe(true);
     });
 });
+
+describe('観戦（リコシェロボット）', () => {
+    it('観戦者には目標をめくる順が入らないビューが届き、操作は断られる', async () => {
+        const server = createTestServer(definition);
+        const [a] = await server.createRoom(['あか', 'あお']);
+        await a.send('start');
+        const watcher = server.connect();
+        await watcher.send('join', { roomCode: a.last('joined').roomCode, name: '見る人', spectate: true });
+        const view = watcher.last('state').view;
+        expect(view.viewer).toBeNull();
+        expect(view.options).toBeUndefined();
+        expect(view.seed).toBeUndefined();
+        await watcher.send('command', { command: { type: 'pass' } });
+        expect(watcher.last('error').code).toBe('spectator');
+    });
+});

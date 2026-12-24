@@ -266,7 +266,7 @@ function playSounds(previous, view, attempt) {
     if (view.phase === 'end' && previous.phase !== 'end') {
         if (view.mode === 'solo') return music.play('win');
         const winners = view.result?.winners ?? [];
-        return music.play(winners.length > 1 && winners.includes(view.viewer) ? 'notify' : winners.includes(view.viewer) ? 'win' : 'lose');
+        return music.play(watching() ? 'win' : winners.length > 1 && winners.includes(view.viewer) ? 'notify' : winners.includes(view.viewer) ? 'win' : 'lose');
     }
     if (view.mode === 'solo') {
         if (round?.phase === 'result' && prevRound?.phase === 'solve') return music.play(round.solved ? 'gain' : 'cancel');
@@ -309,10 +309,13 @@ function displayRobots(view) {
     return view.robots;
 }
 
+// オンラインで観戦している（席がないので、操作は出さない）
+const watching = () => Boolean(app.controller?.lobby?.spectator);
+
 // 今、盤面で何ができるか：'solo'（1人の練習で動かす）・'trial'（試し動かし）・'demo'（自分の実演）・null
 function interaction(view) {
     const round = view?.round;
-    if (!round || view.phase === 'end' || app.controller?.isReplay || app.anim) return null;
+    if (!round || view.phase === 'end' || app.controller?.isReplay || app.anim || watching()) return null;
     if (!revealed(view)) return null;
     if (view.mode === 'solo') return round.phase === 'solve' ? 'solo' : null;
     if (['search', 'countdown'].includes(round.phase)) return 'trial';
@@ -575,8 +578,8 @@ function renderControls(view) {
             <p class="controls-note">${count >= round.demo.count ? '手数を使い切りました。「最初から」でやり直せます' : 'ロボットを動かして、目標に止めてください'}</p>`;
         return;
     }
-    let note = '';
-    if (round.phase === 'demo') note = `${escapeHtml(nameOf(view, round.demo.seat))}の実演を待っています`;
+    let note = watching() ? '観戦中' : '';
+    if (round.phase === 'demo') note = `${watching() ? '観戦中。' : ''}${escapeHtml(nameOf(view, round.demo.seat))}の実演を待っています`;
     controls.innerHTML = `<p class="controls-note big">${note}</p>`;
 }
 
@@ -821,6 +824,8 @@ function showResult() {
             <span class="total">${entry.score}</span>
         </li>`).join('')}</ol>`;
     }
+    const again = document.querySelector('#result-dialog [data-action="rematch"]');
+    again.hidden = watching(); // 観戦者には「もう一度」を出さない
     openDialog($('#result-dialog'));
 }
 
