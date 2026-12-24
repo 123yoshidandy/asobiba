@@ -17,7 +17,7 @@ import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-st
 import { getServerUrl } from './online-config.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { renderHelpPictures } from './help-pictures.js';
-import { symbolsSvg, suitIcon, cardHtml } from './art.js';
+import { symbolsSvg, suitIcon, cardHtml, cardName } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
 import { notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
@@ -574,6 +574,14 @@ export default class UI {
 
     // ---- ヒント ----
 
+    // おすすめの印は読み上げに伝わらないので、文でも知らせる（画面には出さない）
+    sayHint(text) {
+        const el = $('#hint-say');
+        el.textContent = `おすすめ：${text}`;
+        clearTimeout(this.sayTimer);
+        this.sayTimer = setTimeout(() => { el.textContent = ''; }, 4000);
+    }
+
     showHint() {
         if ((!this.canGive() && !this.canPlay()) || this.controller?.isOnline) return;
         const command = suggest(this.controller.game, this.view.you);
@@ -581,6 +589,7 @@ export default class UI {
         music.play('select');
         this.hint = { at: this.controller.game.commands.length, command };
         this.picked = command.type === 'pass' ? [] : [...command.cards];
+        this.sayHint(command.type === 'pass' ? 'パス' : command.cards.map(cardName).join('、'));
         this.renderHand();
         this.renderActions();
     }
