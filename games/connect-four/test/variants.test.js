@@ -144,7 +144,7 @@ function GOLDEN() {
 
 describe('ミゼール（逆）ルールの勝ち負け', () => {
     it('遊び方の名前と、知らない値の扱い', () => {
-        expect(Object.keys(RULES)).toEqual(['normal', 'misere', 'pop']);
+        expect(Object.keys(RULES)).toEqual(['normal', 'misere', 'pop', 'sides']);
         expect(() => new Game(twoHumans(), { misere: 'yes' })).toThrow();
         expect(new Game(twoHumans(), { misere: true }).options).toEqual({ misere: true });
     });
