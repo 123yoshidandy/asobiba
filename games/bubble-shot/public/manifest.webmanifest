@@ -1,0 +1,19 @@
+{
+    "name": "色玉うち",
+    "short_name": "色玉うち",
+    "description": "色の玉を撃ち上げて、3つ以上そろえて消すパズル。壁の跳ね返りを使って狙う。面を進む遊び方と、終わりのない遊び方",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "display_override": ["fullscreen", "standalone"],
+    "orientation": "any",
+    "background_color": "#0d1530",
+    "theme_color": "#1d2c5c",
+    "icons": [
+        { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+        { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    ]
+}

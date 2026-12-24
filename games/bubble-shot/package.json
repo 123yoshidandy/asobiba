@@ -1,0 +1,39 @@
+{
+  "name": "bubble-shot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "portal": {
+    "original": "Bubble Shooter",
+    "aliases": [
+      "たまうち",
+      "玉撃ち",
+      "バブルシューター",
+      "色玉",
+      "泡"
+    ],
+    "genres": [
+      "パズル"
+    ],
+    "players": [
+      1
+    ],
+    "minutes": [
+      3,
+      10
+    ],
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "cpu": "1人で玉を消すパズルで、競う相手がいない",
+      "undo": "撃つ玉の順が乱数で決まり、戻すと次の玉を見てから撃ち直せる",
+      "hint": "跳ね返りと着く場所まで含めた狙いの道筋を、指を置いている間はいつも見せる",
+      "online": "1人で遊ぶパズルで、競う相手を持たない",
+      "game-definition": "オンライン対戦を持たない"
+    }
+  }
+}
