@@ -626,6 +626,9 @@ class UI {
     toast(message) {
         const el = $('#toast');
         el.textContent = message;
+        // 盤（とヒントの印）を隠さないように、盤のすぐ上に出す。盤が見えていない画面では、CSS の場所のまま
+        const board = $('#board').getBoundingClientRect();
+        el.style.top = board.height ? `${Math.max(8, board.top - el.offsetHeight - 8)}px` : '';
         el.classList.add('show');
         clearTimeout(this.toastTimer);
         this.toastTimer = setTimeout(() => el.classList.remove('show'), 1600);
