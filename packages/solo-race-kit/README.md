@@ -21,7 +21,7 @@
 |---|---|
 | `src/solo-race.js` | ロジック（DOM なし。サーバーの定義と画面が共有）。**adapter の形は、このファイルの先頭のコメント** |
 | `src/solo-race-definition.js` | `createSoloRaceDefinition({ GameError, adapter, maxPlayers })`：netplay-kit のゲームの定義を作る |
-| `src/solo-race-screen.js` | 画面の部品：`SoloRaceSession`（進め方。DOM なし）・`RaceHud`（残り時間と全員の結果の帯）・`showRaceResult`（順位の窓） |
+| `src/solo-race-screen.js` | 画面の部品：`SoloRaceSession`（進め方。DOM なし）・`RaceHud`（残り時間と全員の結果の帯）・`showRaceResult`（順位の窓。選ばずに閉じたら「結果」のボタンで開き直せる） |
 | `testing.js` | `testSoloRace({ definition, adapter })`：adapter の決まりと、オンラインの流れ（test-kit の `testOnline` と一緒に呼ぶ） |
 | `scripts/sync.mjs` | `src/` の3つを、ゲームの `public/js/solo-race/` に写す（`solo-race-kit.lock.json`） |
 
