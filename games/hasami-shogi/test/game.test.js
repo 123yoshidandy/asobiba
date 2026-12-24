@@ -220,3 +220,14 @@ describe('ビュー', () => {
         expect(game.recentHashes().at(-1)).toBe(positionHash(game.board, FIRST));
     });
 });
+
+describe('同じ局面の回数（案内の予告に使う）', () => {
+    it('ビューに、今の局面が何回目かが入る', async () => {
+        const { createGameView: viewOf } = await import('../public/js/game-view.js');
+        const { default: Game } = await import('../public/js/game.js');
+        const game = new Game([{ name: 'A' }, { name: 'B' }]);
+        expect(viewOf(game, 0).repeat).toBe(1);
+        game.repeats.set(game.hashes.at(-1), 2);
+        expect(viewOf(game, 0).repeat).toBe(2);
+    });
+});

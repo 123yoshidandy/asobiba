@@ -5,7 +5,7 @@
  * - 後手の席から見るときは、盤を半回転して、自分の駒が下に来るようにする
  */
 
-import { FIRST, GOAL, SIDE_NAME, sideOfSeat, normalizeRule } from './rules.js';
+import { FIRST, GOAL, MAX_PLY, SIDE_NAME, sideOfSeat, normalizeRule } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import Game from './game.js';
 import { createGameView } from './game-view.js';
@@ -26,6 +26,7 @@ import { BYOYOMI_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'hasami-shogi.settings';
 const RESULT_DELAY_MS = 1300;
+const LIMIT_WARN_PLY = 20;   // 手数の上限まで残りこれだけになったら、案内に出す
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -435,6 +436,10 @@ class UI {
             if (mine) text = this.hotseat(view) ? `${this.nameOf(view.current)}の番です` : 'あなたの番です';
             else text = view.players[view.current].isCPU ? 'CPU が考えています' : `${this.nameOf(view.current)}の番です`;
             if (mine && this.selected >= 0) text += '（動かす先を選びます）';
+            // 終わりが近いときは、下の行で知らせる（repeat のないビューでは出さない）
+            if (view.repeat >= 2) text += '\n同じ局面が2回目（もう1回で引き分け）';
+            const left = MAX_PLY - view.ply;
+            if (left <= LIMIT_WARN_PLY) text += `\nあと${left}手で打ち切り（取った数が多い方の勝ち）`;
         }
         $('#status').textContent = text;
     }
