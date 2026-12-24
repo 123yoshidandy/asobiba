@@ -217,7 +217,16 @@ export function violations(puzzle, black) {
     return { over, short, crowded, lonely };
 }
 
-// 状態の判定。errors は「いまの時点でまちがい」のマス（黒が3つ以上の領域の黒・黒が3つ以上つながったところ）
+// 相手がもう来られない黒：となりがどれも、黒にできない（印・領域の黒が2つ・黒にすると3つ以上つながる・盤の外）。
+// どの領域も黒が2つそろったら、相手のいない黒はすべて数える（これ以上、黒は増やせない）
+function strandedBlacks(ix, marks, black, v) {
+    if (!v.short.length && !v.over.length) return v.lonely;
+    const full = (c) => ix.regionCells[ix.region[c]].filter(x => black[x]).length >= 2;
+    const canBe = (c, i) => marks[c] !== MARK && !black[c] && !full(c) && ix.nb[c].every(w => w === i || !black[w]);
+    return v.lonely.filter(i => !ix.nb[i].some(c => canBe(c, i)));
+}
+
+// 状態の判定。errors は「いまの時点でまちがい」のマス（黒が3つ以上の領域の黒・黒が3つ以上つながったところ・相手がもう来られない黒）
 export function judge(puzzle, state) {
     const ix = indexOf(puzzle);
     const black = blackOf(state);
@@ -225,6 +234,7 @@ export function judge(puzzle, state) {
     const errors = new Set(v.crowded);
     for (const i of v.crowded) for (const c of ix.nb[i]) if (black[c]) errors.add(c);
     for (const k of v.over) for (const c of ix.regionCells[k]) if (black[c]) errors.add(c);
+    for (const i of strandedBlacks(ix, state.marks, black, v)) errors.add(i);
     const solved = !v.over.length && !v.short.length && !v.crowded.length && !v.lonely.length;
     return { solved, errors: [...errors].sort((a, b) => a - b) };
 }
@@ -418,7 +428,9 @@ export function generate(seed, difficulty = 'normal') {
 
 // 赤くした所が反している決まりを、1つだけ短く言う（いくつもあるときは、場所が見て分かるものを先に）。まちがいがなければ null
 export function errorReason(puzzle, state) {
-    const v = violations(puzzle, blackOf(state));
+    const black = blackOf(state);
+    const v = violations(puzzle, black);
     if (v.crowded.length) return '黒が3つ以上つながっています';
-    return v.over.length ? '領域の黒が3つ以上あります' : null;
+    if (v.over.length) return '領域の黒が3つ以上あります';
+    return strandedBlacks(indexOf(puzzle), state.marks, black, v).length ? '相手のいない黒があります' : null;
 }
