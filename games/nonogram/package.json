@@ -10,7 +10,8 @@
   },
   "portal": {
     "variants": [
-      "カラー"
+      "カラー",
+      "かくれ数字"
     ],
     "original": "Nonogram",
     "aliases": [

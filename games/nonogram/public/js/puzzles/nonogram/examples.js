@@ -32,5 +32,10 @@ export default [
         puzzle: HEART, size: SIZE, rule: 1, verdict: 'ok', solved: true,
         state: cellsOf('x#x#x', '#####', '#####', 'x###x', 'xx#xx'),
         caption: 'すべての行と列が数字のとおりになると完成。絵が浮かびます。'
+    },
+    {
+        puzzle: { ...HEART, rows: [[1, 1], [0], [5], [0], [1]], hidden: true }, size: SIZE, rule: 3, verdict: 'ok',
+        state: cellsOf('.....', '#####', '.....', '.###.', '.....'),
+        caption: '「？」も塊が1つあるしるしです。長さは、交わる列の数字から決まります。'
     }
 ];

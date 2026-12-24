@@ -6,7 +6,7 @@
  */
 
 import { injectStyle, el, observeSize, cellAt } from '../common/dom.js';
-import { runsOf, colorRunsOf, colorOfValue, valueOfColor, FILLED, CROSS, EMPTY } from './logic.js';
+import { runsOf, matchesClue, colorRunsOf, colorOfValue, valueOfColor, FILLED, CROSS, EMPTY } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
 const CSS = `
@@ -78,7 +78,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let stroke = null; // なぞっている途中 { pointer, start, axis, cells, value }
     let wasSolved = false;
 
-    const clueNode = (clue, hues) => el('div', { class: 'nono-clue' }, (clue.length ? clue : [0]).map((n, k) => el('span', { text: String(n), class: hues ? (hues[k] ? `c${hues[k]}` : 'zero') : null })));
+    const clueNode = (clue, hues) => el('div', { class: 'nono-clue' }, (clue.length ? clue.map(n => n || '？') : [0]).map((n, k) => el('span', { text: String(n), class: hues ? (hues[k] ? `c${hues[k]}` : 'zero') : null })));
     const colClues = puzzle.cols.map((clue, c) => clueNode(clue, puzzle.colColors?.[c]));
     const rowClues = puzzle.rows.map((clue, r) => clueNode(clue, puzzle.rowColors?.[r]));
     const cells = Array.from({ length: w * h }, (_, i) => {
@@ -121,7 +121,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     crossButton.addEventListener('click', () => setMode(CROSS));
 
     // 入れ物に収まる大きさ（数字の欄の幅は、いちばん長い数字の並びに合わせる）
-    const maxRowChars = Math.max(1, ...puzzle.rows.map(clue => (clue.length ? clue : [0]).reduce((sum, n) => sum + String(n).length + 0.6, 0.4)));
+    const maxRowChars = Math.max(1, ...puzzle.rows.map(clue => (clue.length ? clue : [0]).reduce((sum, n) => sum + (puzzle.hidden && !n ? 1.6 : String(n).length) + 0.6, 0.4)));
     const maxColCount = Math.max(1, ...puzzle.cols.map(clue => Math.max(1, clue.length)));
     const maxRowCount = Math.max(1, ...puzzle.rows.map(clue => clue.length));
     const rowWidth = (font) => (colors ? maxRowCount * (font * 1.35 + 1) + font * 0.5 : maxRowChars * font * 0.62);
@@ -195,7 +195,9 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
                 return found.length === clue.length && found.every(([length, color], k) => length === clue[k] && color === hues[k]);
             }
             const runs = runsOf(indexes.map(i => (state.cells[i] === FILLED ? 1 : 0)));
-            return runs.length === clue.length && runs.every((run, k) => run === clue[k]);
+            // ？のある行・列は、全部のマスに印が付くまで薄くしない（途中でも数字と合ってしまうため）
+            if (clue.includes(0) && indexes.some(i => state.cells[i] === EMPTY)) return false;
+            return matchesClue(runs, clue);
         };
         rowClues.forEach((node, r) => {
             const indexes = Array.from({ length: w }, (_, c) => r * w + c);

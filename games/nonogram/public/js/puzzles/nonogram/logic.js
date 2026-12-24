@@ -7,6 +7,8 @@
  *
  * 色つきの絵（シードが COLOR_SEED 以上）は、問題に colors（色の数）・rowColors・colColors（数字と同じ並びの色の番号 1〜colors）が付く
  * 状態と入力の値は、色1が 1、色2〜4が 3〜5（0 未定と 2 × は白黒と同じ）
+ *
+ * 数字がかくれた絵（シードが HIDDEN_SEED 以上）は、数字の一部が 0（画面では ？。長さは1以上の何か）で、puzzle.hidden が true。状態と入力は白黒と同じ
  */
 
 import { createRandom, randomInt } from '../../random.js';
@@ -21,6 +23,7 @@ const UNKNOWN = -1;
 export const SIZES = { easy: 5, normal: 10, hard: 15 };
 
 export const COLOR_SEED = 2 ** 32; // これ以上のシードは色つきの絵
+export const HIDDEN_SEED = 2 ** 33; // これ以上のシードは数字がかくれた絵
 export const COLOR_COUNTS = { easy: 2, normal: 3, hard: 4 };
 export const valueOfColor = (color) => (color === 1 ? FILLED : color + 1);
 export const colorOfValue = (value) => (value === FILLED ? 1 : value >= 3 ? value - 1 : 0);
@@ -29,6 +32,7 @@ export const colorOfValue = (value) => (value === FILLED ? 1 : value >= 3 ? valu
 
 // 数字（clue）と、今わかっているマス（-1・0・1）から、どの並べ方でも同じになるマスを決める
 // 返り値：新しい行（矛盾すれば null）
+// 数字の 0 は「かくれた数字」（1以上のどれか）
 // starts（数字と同じ数の配列）を渡すと、数字ごとに、置ける始まりの位置を小さい順に足す（ヒントの理由に使う）
 export function solveLine(clue, line, starts = null) {
     const n = line.length;
@@ -43,18 +47,23 @@ export function solveLine(clue, line, starts = null) {
     const W = k + 1;
     // fits[i * W + j]：i 番目のマスから後ろに、j 番目からの塊を置けるか
     const fits = new Uint8Array((n + 1) * W);
-    const canPlace = (i, j) => {
-        const end = i + clue[j];
+    // j 番目の塊の長さの候補は shortest(j)〜longest(j)
+    const shortest = (j) => clue[j] || 1;
+    const longest = (j) => clue[j] || n;
+    const canPlace = (i, size) => {
+        const end = i + size;
         return end <= n && zeros[end] - zeros[i] === 0 && (end === n || line[end] !== 1);
     };
-    const nextOf = (i, j) => Math.min(i + clue[j] + 1, n);
+    const nextOf = (i, size) => Math.min(i + size + 1, n);
     for (let i = n; i >= 0; i--) {
         fits[i * W + k] = ones[n] - ones[i] === 0 ? 1 : 0;
         for (let j = k - 1; j >= 0; j--) {
             if (i === n) continue;
-            const skip = line[i] !== 1 && fits[(i + 1) * W + j];
-            const place = canPlace(i, j) && fits[nextOf(i, j) * W + j + 1];
-            fits[i * W + j] = skip || place ? 1 : 0;
+            let ok = line[i] !== 1 && fits[(i + 1) * W + j];
+            for (let size = shortest(j); !ok && size <= longest(j) && i + size <= n; size++) {
+                ok = canPlace(i, size) && fits[nextOf(i, size) * W + j + 1];
+            }
+            fits[i * W + j] = ok ? 1 : 0;
         }
     }
     if (!fits[0]) return null;
@@ -75,12 +84,15 @@ export function solveLine(clue, line, starts = null) {
                 canEmpty[i] = 1;
                 reach[(i + 1) * W + j] = 1;
             }
-            if (canPlace(i, j) && fits[nextOf(i, j) * W + j + 1]) {
-                starts?.[j].push(i);
-                const end = i + clue[j];
+            let placed = false;
+            for (let size = shortest(j); size <= longest(j) && i + size <= n; size++) {
+                if (!canPlace(i, size) || !fits[nextOf(i, size) * W + j + 1]) continue;
+                if (!placed) starts?.[j].push(i);
+                placed = true;
+                const end = i + size;
                 for (let x = i; x < end; x++) canFill[x] = 1;
                 if (end < n) canEmpty[end] = 1;
-                reach[nextOf(i, j) * W + j + 1] = 1;
+                reach[nextOf(i, size) * W + j + 1] = 1;
             }
         }
     }
@@ -388,8 +400,42 @@ function generateColor(seed, difficulty) {
     throw new Error('色つきのお絵かきロジックの問題を作れませんでした');
 }
 
+// ---------- 数字がかくれた絵 ----------
+
+// かくす数字の割合（行の解き方で決まる範囲で、ここまで）
+export const HIDDEN_RATES = { easy: 0.25, normal: 0.25, hard: 0.25 };
+
+// 塊の並びが数字と合うか（0 はどんな長さでもよい）
+export const matchesClue = (runs, clue) => runs.length === clue.length && runs.every((run, i) => !clue[i] || run === clue[i]);
+
+// 白黒の問題の数字を、乱数の順に1つずつかくす。行の解き方で全部決まらなくなる数字は戻す
+function generateHidden(seed, difficulty) {
+    const random = createRandom(seed);
+    for (let attempt = 0; attempt < 50; attempt++) {
+        const base = generate(randomInt(random, 2 ** 31), difficulty);
+        const puzzle = { ...base, rows: base.rows.map(clue => clue.slice()), cols: base.cols.map(clue => clue.slice()), hidden: true };
+        const spots = [...puzzle.rows, ...puzzle.cols].flatMap(clue => clue.map((_, i) => ({ clue, i })));
+        const target = Math.round(spots.length * (HIDDEN_RATES[difficulty] ?? HIDDEN_RATES.normal));
+        for (let i = spots.length - 1; i > 0; i--) {
+            const j = randomInt(random, i + 1);
+            [spots[i], spots[j]] = [spots[j], spots[i]];
+        }
+        let done = 0;
+        for (const { clue, i } of spots) {
+            if (done >= target) break;
+            const value = clue[i];
+            clue[i] = 0;
+            if (lineSolvable(puzzle)) done++;
+            else clue[i] = value;
+        }
+        if (done >= Math.max(2, Math.ceil(target / 2))) return puzzle;
+    }
+    throw new Error('数字がかくれたお絵かきロジックの問題を作れませんでした');
+}
+
 // 同じシードと難しさからは、同じ問題になる
 export function generate(seed, difficulty = 'normal') {
+    if (seed >= HIDDEN_SEED) return generateHidden(seed, difficulty);
     if (seed >= COLOR_SEED) return generateColor(seed, difficulty);
     const size = SIZES[difficulty] ?? SIZES.normal;
     const random = createRandom(seed);
