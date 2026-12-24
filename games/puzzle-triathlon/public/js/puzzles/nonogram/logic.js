@@ -5,6 +5,9 @@
  * 問題：{ width, height, rows: [[数字…]…], cols: [[数字…]…] }（数字のない列は []。画面では 0 と出す）
  * 状態：{ cells: [0|1|2 …] }（0 未定・1 塗る・2 ×。左上から行ごと）
  * 入力：{ cells: [マスの番号…], value: 0|1|2 }（なぞった・押したマスをまとめて同じ値にする）
+ *
+ * 色つきの絵（シードが COLOR_SEED 以上）は、問題に colors（色の数）・rowColors・colColors（数字と同じ並びの色の番号 1〜colors）が付く
+ * 状態と入力の値は、色1が 1、色2〜4が 3〜5（0 未定と 2 × は白黒と同じ）
  */
 
 import { createRandom, randomInt } from '../../random.js';
@@ -17,6 +20,11 @@ export const CROSS = 2;
 const UNKNOWN = -1;
 
 export const SIZES = { easy: 5, normal: 10, hard: 15 };
+
+export const COLOR_SEED = 2 ** 32; // これ以上のシードは色つきの絵
+export const COLOR_COUNTS = { easy: 2, normal: 3, hard: 4 };
+export const valueOfColor = (color) => (color === 1 ? FILLED : color + 1);
+export const colorOfValue = (value) => (value === FILLED ? 1 : value >= 3 ? value - 1 : 0);
 
 // ---------- 1行の解き方 ----------
 
@@ -93,8 +101,8 @@ export const colCells = (puzzle, c) => Array.from({ length: puzzle.height }, (_,
 // 行と列の一覧（{ kind: 'row'|'col', index, clue, cells }）
 export function linesOf(puzzle) {
     const lines = [];
-    for (let r = 0; r < puzzle.height; r++) lines.push({ kind: 'row', index: r, clue: puzzle.rows[r], cells: rowCells(puzzle, r) });
-    for (let c = 0; c < puzzle.width; c++) lines.push({ kind: 'col', index: c, clue: puzzle.cols[c], cells: colCells(puzzle, c) });
+    for (let r = 0; r < puzzle.height; r++) lines.push({ kind: 'row', index: r, clue: puzzle.rows[r], colors: puzzle.rowColors?.[r], cells: rowCells(puzzle, r) });
+    for (let c = 0; c < puzzle.width; c++) lines.push({ kind: 'col', index: c, clue: puzzle.cols[c], colors: puzzle.colColors?.[c], cells: colCells(puzzle, c) });
     return lines;
 }
 
@@ -221,8 +229,169 @@ function makeLineSolvable(grid, size, random, maxFixes) {
     return null;
 }
 
+// ---------- 色つき ----------
+// マスの候補は、ビットの集まりで持つ（ビット0 は白、ビット c は色 c）
+
+export const single = (mask) => (mask & (mask - 1)) === 0;
+export const maskOfValue = (value, colors) => (value === EMPTY ? (2 << colors) - 1 : value === CROSS ? 1 : 1 << colorOfValue(value));
+
+// 1行の解き方（色つき）。同じ色の塊の間は1マス以上あけ、違う色どうしは続けてよい
+// 返り値：候補を絞った新しい行（置き方がなければ null）
+export function solveColorLine(clue, colors, line) {
+    const n = line.length;
+    const k = clue.length;
+    const W = k + 1;
+    const gapped = (j) => j + 1 < k && colors[j + 1] === colors[j]; // 次の塊との間に、白が要る
+    const canPlace = (i, j) => {
+        const end = i + clue[j];
+        if (end > n) return false;
+        for (let x = i; x < end; x++) if (!(line[x] & (1 << colors[j]))) return false;
+        return !gapped(j) || (end < n && (line[end] & 1) === 1);
+    };
+    const nextOf = (i, j) => i + clue[j] + (gapped(j) ? 1 : 0);
+    const fits = new Uint8Array((n + 1) * W);
+    fits[n * W + k] = 1;
+    for (let i = n - 1; i >= 0; i--) {
+        for (let j = k; j >= 0; j--) {
+            const skip = (line[i] & 1) && fits[(i + 1) * W + j];
+            const place = j < k && canPlace(i, j) && fits[nextOf(i, j) * W + j + 1];
+            fits[i * W + j] = skip || place ? 1 : 0;
+        }
+    }
+    if (!fits[0]) return null;
+    const result = new Array(n).fill(0);
+    const reach = new Uint8Array((n + 1) * W);
+    reach[0] = 1;
+    for (let i = 0; i < n; i++) {
+        for (let j = 0; j <= k; j++) {
+            if (!reach[i * W + j]) continue;
+            if ((line[i] & 1) && fits[(i + 1) * W + j]) {
+                result[i] |= 1;
+                reach[(i + 1) * W + j] = 1;
+            }
+            if (j < k && canPlace(i, j) && fits[nextOf(i, j) * W + j + 1]) {
+                const end = i + clue[j];
+                for (let x = i; x < end; x++) result[x] |= 1 << colors[j];
+                if (gapped(j)) result[end] |= 1;
+                reach[nextOf(i, j) * W + j + 1] = 1;
+            }
+        }
+    }
+    return result;
+}
+
+// 行の解き方を繰り返す。grid は候補の配列（書き換える）。矛盾がなければ true
+// found があれば、マスが1つに決まった行が出た所で止め、その行を返させる
+export function propagateColor(puzzle, grid, found = null) {
+    const lines = linesOf(puzzle);
+    const dirty = new Set(lines.map((_, i) => i));
+    while (dirty.size) {
+        const [index] = dirty;
+        dirty.delete(index);
+        const line = lines[index];
+        const before = line.cells.map(cell => grid[cell]);
+        const after = solveColorLine(line.clue, line.colors, before);
+        if (!after) return false;
+        let stop = false;
+        after.forEach((mask, i) => {
+            if (mask === before[i]) return;
+            const cell = line.cells[i];
+            grid[cell] = mask;
+            if (found && single(mask) && found(line, cell, mask)) stop = true;
+            const others = [Math.floor(cell / puzzle.width), puzzle.height + (cell % puzzle.width)];
+            others.forEach(other => { if (other !== index) dirty.add(other); });
+        });
+        if (stop) return true;
+    }
+    return true;
+}
+
+export const blankDomains = (puzzle) => new Array(puzzle.width * puzzle.height).fill((2 << puzzle.colors) - 1);
+
+export function countColorSolutions(puzzle, limit = 2) {
+    let count = 0;
+    let first = null;
+    const search = (grid) => {
+        if (count >= limit) return;
+        if (!propagateColor(puzzle, grid)) return;
+        const open = grid.findIndex(mask => !single(mask));
+        if (open < 0) {
+            count++;
+            if (!first) first = grid.map(mask => Math.log2(mask)); // 色の番号（白は 0）
+            return;
+        }
+        for (let c = 0; c <= puzzle.colors; c++) {
+            if (!(grid[open] & (1 << c))) continue;
+            const next = grid.slice();
+            next[open] = 1 << c;
+            search(next);
+        }
+    };
+    search(blankDomains(puzzle));
+    return { count, grid: first };
+}
+
+// 行の中の、色つきの塊（[長さ, 色]）。values は色の番号（白は 0）
+export function colorRunsOf(values) {
+    const runs = [];
+    let prev = 0;
+    for (const color of values) {
+        if (color && color === prev) runs[runs.length - 1][0]++;
+        else if (color) runs.push([1, color]);
+        prev = color;
+    }
+    return runs;
+}
+
+function colorPuzzle(grid, size, colors) {
+    const puzzle = { width: size, height: size, colors, rows: [], cols: [], rowColors: [], colColors: [] };
+    for (let i = 0; i < size; i++) {
+        const row = colorRunsOf(grid.slice(i * size, (i + 1) * size));
+        const col = colorRunsOf(Array.from({ length: size }, (_, r) => grid[r * size + i]));
+        puzzle.rows.push(row.map(run => run[0]));
+        puzzle.rowColors.push(row.map(run => run[1]));
+        puzzle.cols.push(col.map(run => run[0]));
+        puzzle.colColors.push(col.map(run => run[1]));
+    }
+    return puzzle;
+}
+
+// 色のかたまりがある絵：塗る所は白黒と同じ作り方で、色は近い「色の点」の色にする。行の解き方で決まらないマスは入れ替える
+function generateColor(seed, difficulty) {
+    const size = SIZES[difficulty] ?? SIZES.normal;
+    const colors = COLOR_COUNTS[difficulty] ?? COLOR_COUNTS.normal;
+    const random = createRandom(seed);
+    for (let attempt = 0; attempt < 200; attempt++) {
+        const shape = randomPicture(size, random, 0.55 + random() * 0.15);
+        const points = Array.from({ length: colors * 2 }, (_, i) => ({ r: random() * size, c: random() * size, color: (i % colors) + 1 }));
+        const grid = shape.map((value, i) => {
+            if (!value) return 0;
+            const r = Math.floor(i / size) + 0.5;
+            const c = (i % size) + 0.5;
+            const near = (p) => (p.r - r) ** 2 + (p.c - c) ** 2;
+            return points.reduce((best, p) => (near(p) < near(best) ? p : best)).color;
+        });
+        for (let fix = 0; fix <= size * 3; fix++) {
+            const puzzle = colorPuzzle(grid, size, colors);
+            const work = blankDomains(puzzle);
+            propagateColor(puzzle, work);
+            const unknown = [];
+            work.forEach((mask, i) => { if (!single(mask)) unknown.push(i); });
+            if (!unknown.length) {
+                const filled = grid.filter(Boolean).length;
+                if (filled < size * size * 0.3 || filled > size * size * 0.85 || new Set(grid.filter(Boolean)).size < colors) break;
+                return puzzle;
+            }
+            const cell = unknown[randomInt(random, unknown.length)];
+            grid[cell] = (grid[cell] + 1 + randomInt(random, colors)) % (colors + 1);
+        }
+    }
+    throw new Error('色つきのお絵かきロジックの問題を作れませんでした');
+}
+
 // 同じシードと難しさからは、同じ問題になる
 export function generate(seed, difficulty = 'normal') {
+    if (seed >= COLOR_SEED) return generateColor(seed, difficulty);
     const size = SIZES[difficulty] ?? SIZES.normal;
     const random = createRandom(seed);
     for (let attempt = 0; ; attempt++) {
