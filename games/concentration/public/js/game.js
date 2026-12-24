@@ -90,6 +90,7 @@ export default class Game {
         this.seen = [];              // めくられた位置を順に（CPU の記憶に使う。ビューには出さない）
         this.turn = Math.floor(random() * this.players.length);
         this.turns = 0;              // 結果が決まった回数（手数）
+        this.lastMatchTurn = 0;      // 最後にそろった時の手数（CPU が長引きを知る。記録からの再現で同じになる）
         this.phase = 'play';         // play：めくる / end：終わり
         this.winners = [];
         this.commands = [];
@@ -153,6 +154,7 @@ export default class Game {
         if (matched) {
             indexes.forEach(i => { this.taken[i] = seat; });
             player.pairs++;
+            this.lastMatchTurn = this.turns;
             player.cards.push(...cards);
             this.emit({ type: 'match', seat, indexes, cards });
             this.log(`${player.name}が ${rankName(cards[0])} をそろえました`);

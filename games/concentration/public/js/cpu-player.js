@@ -7,6 +7,7 @@
  *   - strong（つよい）：ほぼ全部を覚えている（古い札を、まれに忘れる）
  * - めくり方：覚えている中に同じ数字の2枚があれば、それをめくる。なければ、知らない札をめくり、
  *   1枚目と同じ数字を覚えていれば、それをめくる（3枚そろえるときは、3枚とも覚えている数字から）
+ * - 3枚・4枚そろえで長いあいだ誰もそろえられないときは、次にそろうまで、見た札を全部使う（ヒントは除く）
  * - ゲームの乱数は使わない。判断の揺れには、シードと手数と席から作った別の乱数を使う（記録の再現がずれないように）
  */
 
@@ -26,6 +27,9 @@ export const PROFILES = {
 const HINT_PROFILE = { span: 8, keep: 0 };
 
 const QUAD_SPAN = 3;
+// 3枚・4枚そろえで、この手数のあいだ誰もそろえられないと、CPU は見た札を全部使う（どの強さでも、対局が終わるように）
+export const STALL_TURNS = { 3: 18, 4: 24 };
+const FULL_PROFILE = { span: Infinity, keep: 1 };
 
 // 画面で選ぶ強さ
 export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
@@ -103,8 +107,9 @@ function decide(game, seat, profile, random) {
 export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
     if (game.isOver() || game.turn !== seat) return null;
     const random = createRandom(mix(game.options.seed, seat + 1, game.commands.length + 1, 0xC0FFEE));
-    // やさしいは、1手ごとに「でたらめ」か「少しだけ覚えている」かを引く
-    const resolved = profile.sensible === undefined ? profile
+    const stalled = profile !== HINT_PROFILE && !profile.random && game.turns - game.lastMatchTurn >= STALL_TURNS[game.size];
+    // やさしいは、1手ごとに「でたらめ」か「少しだけ覚えている」かを引く（長引いている間は除く）
+    const resolved = stalled ? FULL_PROFILE : profile.sensible === undefined ? profile
         : random() < profile.sensible ? PROFILES.glance : PROFILES.random;
     const index = decide(game, seat, resolved, random);
     return index === null ? null : { type: 'flip', index };
