@@ -11,6 +11,7 @@ import { HELP_HTML } from './help.js';
 import { suggest } from './cpu-player.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
+import { RoundRecap } from './round-recap.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
@@ -60,6 +61,7 @@ export default class UI {
         $('title-art').innerHTML = mapSvg({ claimed: ROUTES.map(r => [3, 17, 24, 40, 56, 66, 71, 88].includes(r.id) ? r.id % 3 : null) });
         this.bindTitle();
         this.bindGame();
+        this.recap = new RoundRecap({ key: 'ticket-to-ride.recap', anchor: () => $('players'), dialog: $('log-dialog'), open: () => $('open-log').click() });
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
             title: 'チケット・トゥ・ライド',
@@ -130,6 +132,7 @@ export default class UI {
     }
 
     showTitle() {
+        this.recap?.reset();
         this.controller?.stop();
         this.controller = null;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
@@ -176,6 +179,7 @@ export default class UI {
         this.peek = null;
         this.resultShown = false;
         this.controller = controller;
+        this.recap.reset();
         this.lastSeq = controller.getView().events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は鳴らさない
         this.view = null;
         this.cancelResult?.();
@@ -554,6 +558,7 @@ export default class UI {
     }
 
     renderActions(view, me) {
+        this.recap.update({ lines: view.logs.map(l => l.text), total: view.logs.at(-1)?.n ?? 0, names: view.players.map(p => p.name), you: view.you, myTurn: this.myTurn() });
         // 終局の盤を見ている間は、「結果」と「もう一度」を出す
         if (this.view?.phase !== 'end') this.resultClosed = false;
         else if (this.resultClosed) return this.renderEndActions();

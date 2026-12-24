@@ -20,6 +20,7 @@ import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, suitIcon, cardHtml, cardName } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
+import { RoundRecap } from './round-recap.js';
 import { loadMyRules, addMyRules, removeMyRules, sameRules, MY_RULES_NAME_MAX } from './my-rules.js';
 import { notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 
@@ -93,6 +94,7 @@ export default class UI {
         });
         $('#symbols').innerHTML = symbolsSvg();
         this.bindStatic();
+        this.recap = new RoundRecap({ key: `${GAME}.recap`, anchor: () => $('#seats'), dialog: $('#log-dialog'), open: () => $('#open-log').click() });
         this.renderTitleArt();
         renderHelpPictures($('#help'));
     }
@@ -134,6 +136,7 @@ export default class UI {
         if (this.controller !== controller) this.stopGame();
         else document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
+        this.recap.reset();
         this.hint = null;
         this.picked = [];
         this.queue = [];
@@ -177,6 +180,7 @@ export default class UI {
     }
 
     stopGame() {
+        this.recap?.reset();
         this.controller?.stop();
         this.controller = null;
         clearTimeout(this.timer);
@@ -842,6 +846,7 @@ export default class UI {
     }
 
     renderActions() {
+        if (this.view) this.recap.update({ lines: this.view.logs, total: this.view.logCount, names: this.view.players.map(p => p.name), you: this.view.you, myTurn: this.canPlay() });
         if (this.renderEndActions()) return;
         const view = this.view;
         const d = this.display;

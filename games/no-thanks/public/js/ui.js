@@ -11,6 +11,7 @@ import { symbolsSvg, chipIcon, cardHtml, cardBackHtml, runsHtml, potHtml } from 
 import { renderHelpPictures as renderHelpScenes } from './help-pictures.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
+import { RoundRecap } from './round-recap.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
@@ -75,6 +76,7 @@ export default class UI {
             }
         });
         this.bindStatic();
+        this.recap = new RoundRecap({ key: 'no-thanks.recap', anchor: () => $('#players'), dialog: $('#log'), open: () => $('#open-log').click() });
         // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
         applyScale();
@@ -126,6 +128,7 @@ export default class UI {
         this.resultTimer = null;
         if ($('#result').open) $('#result').close();
         this.controller = controller;
+        this.recap.reset();
         this.hint = null; // 前の対局のヒントの印を残さない
         this.takeGuardUntil = 0;
         if ($('#log').open) $('#log').close();
@@ -159,6 +162,7 @@ export default class UI {
     }
 
     stopGame() {
+        this.recap?.reset();
         this.resultClosed = false;
         this.controller?.stop();
         this.controller = null;
@@ -424,6 +428,7 @@ export default class UI {
         this.renderStage();
         this.renderMe();
         this.renderActions();
+        this.recap.update({ lines: this.view.logs, total: this.view.logCount, names: this.view.players.map(p => p.name), you: this.view.you, myTurn: this.myTurn() });
         this.fitRuns();
     }
 

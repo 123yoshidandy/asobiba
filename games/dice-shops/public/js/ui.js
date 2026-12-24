@@ -13,6 +13,7 @@ import { getServerUrl } from './online-config.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
+import { RoundRecap } from './round-recap.js';
 
 const GAME = 'dice-shops';
 const SETTINGS_KEY = 'dice-shops.settings';
@@ -59,6 +60,7 @@ export default class UI {
             }
         });
         this.bindStatic();
+        this.recap = new RoundRecap({ key: `${GAME}.recap`, anchor: () => $('#table .folk'), dialog: $('#log-dialog'), open: () => $('#open-log').click() });
         $('#title-art').innerHTML = Board.titleArt();
         renderHelpPictures($('#help'));
     }
@@ -97,6 +99,7 @@ export default class UI {
         if (this.controller !== controller) this.stopGame();
         else document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
+        this.recap.reset();
         this.view = null;
         this.hint = null;
         this.sel = {};
@@ -135,6 +138,7 @@ export default class UI {
     }
 
     stopGame() {
+        this.recap?.reset();
         this.controller?.stop();
         this.controller = null;
         this.view = null;
@@ -310,6 +314,7 @@ export default class UI {
         $('#actions').innerHTML = actions;
         $('#hint').hidden = Boolean(this.controller.isOnline);
         $('#hint').disabled = !ctx.can;
+        this.recap.update({ lines: this.logLines, total: view.logCount, names: view.players.map(p => p.name), you: view.you, myTurn: ctx.can });
     }
 
     // ---- 結果 ----
