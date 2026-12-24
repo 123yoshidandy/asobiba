@@ -5,7 +5,7 @@
  * 取るサイコロの選択は、画面だけが持つ（「取って振る」「取って止める」のときに、まとめて送る）
  */
 
-import { MIN_PLAYERS, MAX_PLAYERS, scoreSet } from './game.js';
+import { MIN_PLAYERS, MAX_PLAYERS, scoreSet, togglePick, chaseInfo, lastBank } from './game.js';
 import { LEVELS, normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { loadRecords, bestOf } from './records.js';
@@ -26,6 +26,8 @@ const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const ROLL_MS = 560;            // サイコロが転がる時間
 const RESULT_DELAY_MS = 1000;   // 最後の手から、結果を出すまでの間
 const MAX_ANIMATED_EVENTS = 6;  // 1回の更新で、動きを見せる出来事の数の上限（取る・得点・到達・手番で4つ）
+const CONFIRM_MS = 4000;        // 「やめて新しく？」が元に戻るまで
+const CONFIRM_GUARD_MS = 450;   // 続けざまの2回目の click を無視する間
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -85,6 +87,7 @@ export default class UI {
     // ---- 画面の切り替え ----
 
     showTitle() {
+        this.disarm();
         this.stopGame();
         $('#screen-game').hidden = true;
         $('#screen-title').hidden = false;
@@ -117,6 +120,7 @@ export default class UI {
 
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     begin(controller) {
+        this.disarm();
         if (this.controller !== controller) this.stopGame();
         // オンラインの再戦は同じコントローラーで始まるので、前の結果の窓をここで閉じる
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
@@ -156,8 +160,12 @@ export default class UI {
             const button = event.target.closest('button[data-level]');
             if (button) this.changeSetting({ level: button.dataset.level });
         });
-        $('#start').addEventListener('click', () => this.newGame());
-        $('#online-button').addEventListener('click', () => this.online.open());
+        // 1手でも進めた対局があるときは、2回押して新しく始める
+        $('#start').addEventListener('click', (event) => this.confirmTwice($('#start'), event, Boolean(peekSavedGame()?.commands.length), 'やめて新しく？', () => this.newGame()));
+        $('#online-button').addEventListener('click', () => {
+            this.disarm();
+            this.online.open();
+        });
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
@@ -186,10 +194,16 @@ export default class UI {
         });
         $('#result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
         $('#home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle())); // オンラインは確かめてから部屋を出る
-        $('#open-help-title').addEventListener('click', () => $('#help').showModal());
+        $('#open-help-title').addEventListener('click', () => {
+            this.disarm();
+            $('#help').showModal();
+        });
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
         $('#hint').addEventListener('click', () => this.showHint());
-        $('#open-records').addEventListener('click', () => this.showRecords());
+        $('#open-records').addEventListener('click', () => {
+            this.disarm();
+            this.showRecords();
+        });
 
         // ダイアログは外側のタップと「閉じる」で閉じる（結果は、外側では閉じない）
         document.querySelectorAll('dialog').forEach(dialog => {
@@ -207,12 +221,9 @@ export default class UI {
             if (!die || !this.canPick()) return;
             const i = Number(die.dataset.die);
             if (!this.view.scorable[i]) return this.toast('得点にならない目です');
-            // 同じ目が3個以上あるときは、その目をまとめて選ぶ・外す（組で取るのが得なので、1個ずつ押さなくてよい）
-            const value = this.view.dice[i];
-            const group = this.view.dice.map((v, j) => (v === value ? j : -1)).filter(j => j >= 0);
-            const targets = group.length >= 3 ? group : [i];
+            // 同じ目が3個以上あるときは、まとめて選ぶ。外すのは1個ずつ
             const on = !this.picked.includes(i);
-            this.picked = [...this.picked.filter(j => !targets.includes(j)), ...(on ? targets : [])];
+            this.picked = togglePick(this.view.dice, this.picked, i);
             this.hintCommand = null;
             music.play(on ? 'select' : 'cancel');
             this.renderStage();
@@ -233,6 +244,27 @@ export default class UI {
         document.addEventListener('contextmenu', event => {
             if (!event.target.closest('input, textarea')) event.preventDefault();
         });
+    }
+
+    // needed のときは、2回押して初めて run する。1回目はボタンの文を label に変える
+    confirmTwice(button, event, needed, label, run) {
+        if (needed && this.armed?.button !== button) {
+            this.disarm();
+            this.armed = { button, text: button.textContent, guardUntil: performance.now() + CONFIRM_GUARD_MS, timer: setTimeout(() => this.disarm(), CONFIRM_MS) };
+            button.textContent = label;
+            return;
+        }
+        if (needed && event.detail > 0 && performance.now() < this.armed.guardUntil) return;
+        this.disarm();
+        run();
+    }
+
+    disarm() {
+        const armed = this.armed;
+        if (!armed) return;
+        clearTimeout(armed.timer);
+        armed.button.textContent = armed.text;
+        this.armed = null;
     }
 
     changeSetting(change) {
@@ -452,10 +484,19 @@ export default class UI {
         const preview = this.canPick() ? this.pickedPoints() : 0;
         $('#turn-points').innerHTML = `${fmt(view.turnPoints)}${preview > 0 ? `<small class="plus">+${fmt(preview)}</small>` : ''}`;
         $('#turn-points').classList.toggle('lost', view.phase === 'farkle');
-        $('#held').innerHTML = view.held.length === 0
-            ? '<span class="held-none">取ったサイコロ：なし</span>'
-            : view.held.map(v => `<span class="held-die">${dieSvg(v)}</span>`).join('');
+        const dice = (values) => values.map(v => `<span class="held-die">${dieSvg(v)}</span>`).join('');
+        // ほかの人が止めた番の取った目と点は、次の人が振るまで残す
+        const last = view.held.length === 0 ? lastBank(view.events) : null;
+        $('#held').innerHTML = last && last.seat !== view.you
+            ? `<span class="held-last">${escapeHtml(view.players[last.seat].name)}：</span>${dice(last.picked)}<b class="held-last-points">+${fmt(last.points)}点</b>`
+            : view.held.length === 0 ? '<span class="held-none">取ったサイコロ：なし</span>' : dice(view.held);
         $('#status').textContent = this.statusText();
+        const chase = mine && view.phase !== 'farkle' ? chaseInfo(view, preview) : null;   // 消えた点は数えない
+        $('#chase').hidden = !chase;
+        $('#chase').textContent = !chase ? ''
+            : chase.tie > 0 ? `逆転まであと ${fmt(chase.lead)}点（${fmt(chase.tie)}点で同点）`
+                : chase.lead > 0 ? `首位と同点（あと ${fmt(chase.lead)}点で逆転）`
+                    : '首位を超えています';
     }
 
     statusText() {
@@ -514,8 +555,11 @@ export default class UI {
                 const ok = points > 0;
                 const left = this.picked.length === view.dice.length ? 6 : view.dice.length - this.picked.length;
                 const sub = this.picked.length === 0 ? '' : this.picked.length === view.dice.length ? '<small>6個振り直し</small>' : `<small>残り${left}個</small>`;
+                // 最後の一巡で首位に届かないまま止めると、その場で負けが決まる
+                const chase = ok ? chaseInfo(view, points) : null;
+                const bankSub = !ok ? '' : chase?.tie > 0 ? `<small>+${fmt(view.turnPoints + points)}では負け</small>` : `<small>+${fmt(view.turnPoints + points)}</small>`;
                 html = `<button class="btn secondary" data-act="go" ${ok ? '' : 'disabled'}><span>取って振る</span>${ok ? sub : ''}</button>
-                    <button class="btn primary" data-act="bank" ${ok ? '' : 'disabled'}><span>取って止める</span>${ok ? `<small>+${fmt(view.turnPoints + points)}</small>` : ''}</button>`;
+                    <button class="btn primary" data-act="bank" ${ok ? '' : 'disabled'}><span>取って止める</span>${bankSub}</button>`;
             }
         } else if (view.phase !== 'end') {
             const name = escapeHtml(view.players[view.turn].name);

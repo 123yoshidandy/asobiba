@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import Game, { scoreSet, takeOptions, hasScore, scorableIndices, maskOf, MIN_PLAYERS, MAX_PLAYERS } from '../public/js/game.js';
+import Game, { togglePick, chaseInfo, lastBank, scoreSet, takeOptions, hasScore, scorableIndices, maskOf, MIN_PLAYERS, MAX_PLAYERS } from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
 import { makeGame, players, setDice, snapshot, farkleSeed } from './helpers.js';
 
@@ -241,5 +241,32 @@ describe('ビュー', () => {
         expect(a.turn).toBe(0);
         expect(a.target).toBe(10000);
         expect({ ...a, you: null }).toEqual({ ...b, you: null });
+    });
+});
+
+describe('画面の手助け', () => {
+    it('同じ目が3個以上はまとめて選び、もう一度押すと1個だけ外す', () => {
+        const dice = [1, 1, 1, 1, 2, 3];
+        const all = togglePick(dice, [], 0);
+        expect(all).toEqual([0, 1, 2, 3]);
+        expect(togglePick(dice, all, 2)).toEqual([0, 1, 3]);
+        expect(togglePick(dice, [0, 1, 3], 2)).toEqual([0, 1, 3, 2]);
+    });
+
+    it('最後の一巡では、同点と逆転に要る点を返す', () => {
+        const view = { finalSeat: 0, phase: 'choose', turn: 1, turnPoints: 200, players: [{ id: 0, score: 10200 }, { id: 1, score: 9000 }] };
+        expect(chaseInfo(view, 100)).toMatchObject({ total: 9300, tie: 900, lead: 950 });
+        expect(chaseInfo({ ...view, finalSeat: null })).toBeNull();
+    });
+
+    it('止めた番の取った目と点は、次の人が振るまで分かる', () => {
+        const game = makeGame(2);
+        setDice(game, [1, 2, 2, 3, 4, 6]);
+        game.applyCommand(0, { type: 'take', keep: [0], bank: false });
+        setDice(game, [5, 2, 2, 3, 4]);
+        game.applyCommand(0, { type: 'take', keep: [0], bank: true });
+        expect(lastBank(game.events)).toEqual({ seat: 0, points: 150, picked: [1, 5] });
+        game.applyCommand(1, { type: 'roll' });
+        expect(lastBank(game.events)).toBeNull();
     });
 });
