@@ -14,4 +14,4 @@
 
 - `public/js/game.js`：ルール（DOM に触れない。固定の刻み。位置は整数）。`maze.js`：シードから迷路を作る
 - テスト：`npm test -w games/acorn-maze`
-- オンライン対戦はない
+- オンライン（2〜4人・CPU あり）：同じシード（同じ迷路）と難しさを全員に配り、結果を競う。時間は3分か5分。得点で並ぶ。記録はサーバーが game.js で再生して確かめる（`public/js/race-adapter.js`・solo-race-kit）。ひとりの記録・途中の保存には数えない
