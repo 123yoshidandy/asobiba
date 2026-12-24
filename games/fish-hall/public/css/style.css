@@ -113,12 +113,20 @@ b { font-weight: 800; }
 
 
 .title-art { flex-direction: row !important; }
-.fish { display: inline-grid; place-items: center; min-width: 0; padding: 0 4px; height: 26px; border-radius: 13px; border: 2px solid transparent; color: #062430; font-size: 11px; font-weight: 800; white-space: nowrap; line-height: 1; }
-.fish.fresh { background: #bfe59a; }
-.fish.salt { background: #9fd8f5; border-radius: 6px; }
+.fish { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 40px; min-height: 40px; padding: 1px 4px; border-radius: 13px; border: 2px solid transparent; color: #062430; font-size: 11px; font-weight: 800; white-space: nowrap; line-height: 1.1; }
+.fish.fresh { background: #d6f0bd; }
+.fish.salt { background: #c5e8fb; border-radius: 6px; }
 .fish.predator { border-color: #c0392b; }
 .fish.hungry { opacity: .55; }
-.fish.big { height: 44px; border-radius: 22px; font-size: 14px; padding: 0 10px; }
+.fish-pic { flex: none; width: 34px; height: 20px; }
+/* タイトルの水そう */
+.scene { display: flex; align-items: flex-end; gap: 4px; padding: 14px 6px 6px; border-radius: 8px 8px 14px 14px; border: 2px solid rgba(255, 255, 255, .55); border-top-width: 0; }
+.scene .fish { background: none; border-color: transparent; color: #fff; padding: 0; }
+.scene .fish-pic { width: 42px; height: 26px; }
+.scene .fish:nth-child(2) { margin-bottom: 14px; }
+.scene .fish span { font-size: 0; }
+.scene.salt, .tank.salt { background: linear-gradient(transparent 0 8px, rgba(70, 170, 255, .42) 8px, rgba(20, 80, 170, .5)); }
+.scene.fresh, .tank.fresh { background: linear-gradient(transparent 0 8px, rgba(90, 210, 170, .38) 8px, rgba(20, 110, 100, .5)); }
 
 .players { flex: none; display: flex; gap: 4px; }
 .who { flex: 1 1 0; min-width: 0; padding: 2px 3px; border-radius: 8px; border: 1px solid var(--panel-line); background: var(--panel); font-size: 11px; font-weight: 800; line-height: 1.4; text-align: center; white-space: nowrap; overflow: hidden; }
@@ -128,32 +136,43 @@ b { font-weight: 800; }
 .theme { flex: none; font-size: 12px; font-weight: 800; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .theme small { color: var(--muted); }
 .market { flex: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
-.pick { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; min-height: 78px; padding: 3px 0; border-radius: 10px; border: 2px solid var(--panel-line); background: var(--panel); font-size: 10px; font-weight: 800; line-height: 1.25; white-space: nowrap; cursor: pointer; }
-.pick .fish { max-width: 100%; padding: 0 2px; font-size: 9.5px; letter-spacing: -.04em; overflow: hidden; }
+.pick { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; min-height: 78px; padding: 3px 0; border-radius: 10px; border: 2px solid var(--panel-line); background: var(--panel); font-size: 11px; font-weight: 800; line-height: 1.25; white-space: nowrap; cursor: pointer; }
+.pick .fish { align-self: stretch; min-width: 0; padding: 1px 0; overflow: hidden; }
+.pick .fish.long { letter-spacing: -.12em; }
 .pick:disabled { cursor: default; color: var(--text); }
 .pick.poor { opacity: .5; }
 .picked { outline: 3px solid var(--accent); outline-offset: -1px; }
 .tanks { flex: none; display: flex; flex-direction: column; gap: 4px; }
-.tank { display: flex; flex-direction: column; gap: 2px; min-height: 58px; padding: 3px 6px; border-radius: 10px; border: 2px solid var(--panel-line); background: rgba(100, 200, 230, .14); }
-.tank.open { border-color: var(--accent); }
-.tank-head { display: flex; align-items: center; gap: 6px; height: 24px; font-size: 12px; font-weight: 800; white-space: nowrap; }
-.tank-head span:first-child { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.tank-head button { height: 24px; padding: 0 8px; border: none; border-radius: 7px; background: rgba(255, 255, 255, .18); font-size: 12px; font-weight: 800; cursor: pointer; }
+.tank { display: flex; flex-direction: column; gap: 2px; min-height: 88px; padding: 2px 6px 3px; border-radius: 8px 8px 14px 14px; border: 2px solid rgba(255, 255, 255, .4); background: linear-gradient(transparent 0 8px, rgba(255, 255, 255, .08) 8px); }
+.tank.open { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.tank-head { display: flex; align-items: center; gap: 6px; min-height: 40px; font-size: 12px; font-weight: 800; white-space: nowrap; }
+.tank-info { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.tank-info > span { overflow: hidden; text-overflow: ellipsis; }
+.why { font-size: 11px; color: var(--gold); }
+.gauge { display: flex; gap: 1px; }
+.gauge i { flex: 0 1 14px; height: 8px; border-radius: 2px; border: 1px solid rgba(255, 255, 255, .55); }
+.gauge i.on { background: #7fd4ff; border-color: #7fd4ff; }
+.tank-head button { flex: none; min-width: 64px; height: 40px; padding: 0 8px; border: none; border-radius: 9px; background: rgba(255, 255, 255, .18); font-size: 12px; font-weight: 800; cursor: pointer; }
 .tank-head button:disabled { opacity: .35; }
-.tank-head button.put { background: var(--accent); color: #2b1a08; height: 26px; }
-.tank-fish { display: flex; flex-wrap: wrap; gap: 3px; }
+.tank-head button.put { background: var(--accent); color: #2b1a08; }
+.tank-fish { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 3px; min-height: 40px; }
 .tank-fish button { cursor: pointer; }
 .tank-fish button:disabled { cursor: default; }
-.tank.new { display: grid; place-items: center; border-style: dashed; font-size: 14px; font-weight: 800; cursor: pointer; }
+.tank.new { display: grid; place-items: center; min-height: 48px; border-style: dashed; font-size: 14px; font-weight: 800; cursor: pointer; }
 .tank.new:disabled { opacity: .45; cursor: default; color: var(--text); }
 .actions .btn { font-size: 14px; }
 
 .pic { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin: 6px 0 10px; padding: 8px; border-radius: 12px; background: var(--panel); border: 1px solid var(--panel-line); }
+.pic .gauge { width: 120px; }
 .pic-note { font-size: 12px; font-weight: 800; color: var(--muted); }
 
 @media (max-height: 700px) and (orientation: portrait) {
-    .title-art { display: none !important; }
+    .scene .fish-pic { width: 36px; height: 22px; }
     .table { gap: 4px; }
+}
+
+@media (max-height: 599px) and (orientation: portrait) {
+    .title-art { display: none !important; }
 }
 
 @media (orientation: landscape) and (max-height: 500px) {

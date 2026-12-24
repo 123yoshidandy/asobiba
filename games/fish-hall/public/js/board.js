@@ -5,13 +5,14 @@
 
 import { ROUNDS, MAX_TANKS, PRICE, FEED, POSTER, SOLO_TARGET } from './game.js';
 import { SPECIES, THEMES, WATER_NAMES, refusal, waterUsed, showOf, foodOf } from './fish.js';
-import { fishHtml, fishLabel } from './art.js';
+import { fishHtml, fishLabel, gaugeHtml } from './art.js';
 
 export const resultNote = '評判の多い順';
 
 const json = (command) => `data-cmd='${JSON.stringify(command)}'`;
 
-export const titleArt = () => [2, 6, 9].map(id => fishHtml(id, { cls: 'big' })).join('');
+// タイトルの絵：海の水そうと川の水そう
+export const titleArt = () => [['salt', [6, 8, 9]], ['fresh', [2, 3, 0]]].map(([water, ids]) => `<div class="scene ${water}">${ids.map(id => fishHtml(id)).join('')}</div>`).join('');
 
 export const info = (view) => `営業${view.round}/${ROUNDS}・`;
 
@@ -42,12 +43,13 @@ export function renderTable(ctx) {
         let button = '';
         if (open) button = `<button type="button" class="put ${hint?.type === 'buy' && hint.tank === t ? 'recommended' : ''}" ${json({ type: 'buy', slot: sel.slot, tank: t })}>ここに入れる</button>`;
         else if (can && chosen === undefined && !tank.widened) button = `<button type="button" class="${hint?.type === 'widen' && hint.tank === t ? 'recommended' : ''}" ${json({ type: 'widen', tank: t })} ${me.coins >= PRICE.widen ? '' : 'disabled'} aria-label="水そう${t + 1}を広げる（${PRICE.widen}）">広げる ${PRICE.widen}</button>`;
-        const water = tank.fish.length ? WATER_NAMES[SPECIES[tank.fish[0]].water] : '空';
+        const kind = tank.fish.length ? SPECIES[tank.fish[0]].water : 'empty';
+        const water = WATER_NAMES[kind] ?? '空';
         const fish = tank.fish.map((id, i) => fishHtml(id, {
             tag: 'button', cls: sel.out === `${t}:${i}` ? 'picked' : '',
             attrs: can ? `data-tap="fish" data-at="${t}:${i}"` : 'disabled'
         })).join('');
-        return `<div class="tank ${open ? 'open' : ''}"><div class="tank-head"><span>水そう${t + 1}（${water}）水${waterUsed(tank)}/${tank.size}${why ? `：${why}` : ''}</span>${button}</div><div class="tank-fish">${fish}</div></div>`;
+        return `<div class="tank ${kind} ${open ? 'open' : ''}"><div class="tank-head"><span class="tank-info"><span>水そう${t + 1}（${water}）水${waterUsed(tank)}/${tank.size}</span>${why ? `<span class="why">${why}</span>` : gaugeHtml(tank)}</span>${button}</div><div class="tank-fish">${fish}</div></div>`;
     }).join('');
     const add = me.tanks.length < MAX_TANKS
         ? `<button type="button" class="tank new ${hint?.type === 'tank' ? 'recommended' : ''}" ${json({ type: 'tank' })} ${can && me.coins >= PRICE.tank ? '' : 'disabled'}>＋ 水そうを増やす（${PRICE.tank}）</button>` : '';
