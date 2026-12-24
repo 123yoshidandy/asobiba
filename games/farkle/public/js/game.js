@@ -104,6 +104,45 @@ export function maskOf(keep, size) {
     return mask;
 }
 
+// サイコロ i を押したあとの、選んでいる位置の一覧
+// 同じ目が3個以上あって1個も選んでいなければ、まとめて選ぶ。選んでいるサイコロをもう一度押すと、その1個だけ外す
+export function togglePick(dice, picked, i) {
+    if (picked.includes(i)) return picked.filter(j => j !== i);
+    const group = dice.map((v, j) => (v === dice[i] ? j : -1)).filter(j => j >= 0);
+    const whole = group.length >= 3 && !group.some(j => picked.includes(j));
+    return [...picked, ...(whole ? group : [i])];
+}
+
+// 最後の一巡で手番の人が追うべき点。最後の一巡でなければ null
+// best はほかの人の最高点、total は今止めたときの自分の点。同点なら勝ちを分け合い、超えれば単独の勝ち
+export function chaseInfo(view, pickedPoints = 0) {
+    if (view.finalSeat === null || view.phase === 'end' || view.turn === null) return null;
+    const best = Math.max(...view.players.filter(p => p.id !== view.turn).map(p => p.score));
+    const total = view.players[view.turn].score + view.turnPoints + pickedPoints;
+    return { best, total, tie: Math.max(0, best - total), lead: Math.max(0, best + 50 - total) };
+}
+
+// 直前の手番が「止める」で終わり、次の人がまだ振っていないときの、取った目と点。それ以外は null
+export function lastBank(events) {
+    const picked = [];
+    let bank = null;
+    for (let i = events.length - 1; i >= 0; i--) {
+        const event = events[i];
+        if (!bank) {
+            if (event.type === 'roll') return null;
+            if (event.type === 'take' && event.bank) {
+                bank = { seat: event.seat, points: event.turnPoints };
+                picked.unshift(...event.picked);
+            }
+        } else if (event.type === 'turn') {
+            break;
+        } else if (event.type === 'take') {
+            picked.unshift(...event.picked);
+        }
+    }
+    return bank && { ...bank, picked };
+}
+
 export default class Game {
     // players: [{ name, isCPU }]、options: { seed, target }
     constructor(players, options = {}) {

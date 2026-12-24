@@ -176,6 +176,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .held-die { width: 24px; height: 24px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .4)); }
 .held-none { color: var(--muted); font-size: 12px; opacity: .8; }
 .status { margin: 0; min-height: 1.5em; font-size: 15px; font-weight: 800; }
+.chase { margin: 0; font-size: 13px; font-weight: 800; color: var(--accent); }
+.held-last { color: var(--muted); font-size: 13px; font-weight: 800; }
+.held-last-points { margin-left: 4px; color: var(--good); font-size: 15px; font-weight: 800; }
 
 /* サイコロとボタン */
 .tray { flex: none; display: flex; flex-direction: column; gap: 8px; padding-bottom: 4px; }
@@ -254,7 +257,7 @@ dialog h2:focus-visible { outline: none; }
 .r-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 800; font-size: 14px; }
 .r-calc { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .r-score { min-width: 40px; text-align: right; font-size: 22px; }
-.records-list li { display: grid; grid-template-columns: 1.6em 3em auto minmax(0, 1fr); align-items: baseline; gap: 8px; padding: 5px 10px; border-radius: 8px; background: var(--panel); font-size: 13px; }
+.records-list li { display: grid; grid-template-columns: 1.6em 4.6em auto minmax(0, 1fr); align-items: baseline; gap: 8px; padding: 5px 10px; border-radius: 8px; background: var(--panel); font-size: 13px; }
 .records-list .rank { color: var(--muted); text-align: right; }
 .records-list b { font-size: 18px; text-align: right; }
 .records-list .mode { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; }
