@@ -41,6 +41,9 @@ export default {
     restore: (saved) => Object.assign(Game.replay(saved.players, saved.options, saved.commands), { level: normalizeLevel(saved.level) }),
 
     view: (game, seat, { since } = {}) => createGameView(game, seat, { since: since ?? 0 }),
+    // 観戦者には、どちらの艦の位置も終局まで送らない（撃たれた結果と沈んだ艦だけ）
+    maxSpectators: 8,
+    spectatorView: (game, { since } = {}) => createGameView(game, null, { since: since ?? 0 }),
     mark: (game) => game.eventSeq,
     joinMark: (game) => Math.max(0, game.eventSeq - 20),
 

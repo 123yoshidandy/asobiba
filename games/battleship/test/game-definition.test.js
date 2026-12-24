@@ -110,3 +110,24 @@ describe('オンライン対戦のゲームの定義', () => {
         expect(ctx.ignored).toBe(true);
     });
 });
+
+describe('観戦', () => {
+    it('観戦者のビューには、終局まで艦の位置が入らない（沈んだ艦と撃たれた結果だけ）', () => {
+        const players = [{ name: 'A', isCPU: true }, { name: 'B', isCPU: true }];
+        const g = definition.create({ players, random: () => 0.3, settings: definition.settings.defaults() });
+        for (let i = 0; i < 1000 && !g.isOver(); i++) {
+            const view = definition.spectatorView(g);
+            expect(view.mine).toBeNull();
+            expect(view.theirs).toBeNull();
+            view.seas.forEach((sea, seat) => {
+                expect(sea.fleet).toBeNull();
+                expect(sea.sunk.every(ship => g.state.hits[seat][ship.index] >= ship.len)).toBe(true);
+            });
+            expect(JSON.stringify(view)).not.toContain('seed');
+            definition.cpu.step(g);
+        }
+        const view = definition.spectatorView(g);
+        expect(view.winner).toBe(g.winner);
+        expect(view.seas.every(sea => sea.fleet.length === 5)).toBe(true);
+    });
+});
