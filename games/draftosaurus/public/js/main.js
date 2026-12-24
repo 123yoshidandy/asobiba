@@ -3,6 +3,7 @@
  * ゲームの状態はコントローラーのビューだけを見て描く（オンライン対戦のコントローラーに差し替えられるように）
  */
 
+import { say, follow, followEvents, resetAnnounce } from './announce.js';
 import LocalGameController, { CPU_STEP_DELAY_MS } from './game-controller.js';
 import Game, { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { createSaveSlot, notifyBrokenSave, saveStartSettings, loadStartSettings, guardStart } from './safe-storage.js';
@@ -156,6 +157,7 @@ function beginGame(next) {
     document.querySelectorAll('dialog[open]').forEach(d => d.close());
     cancelResult?.();
     clearShow();
+    resetAnnounce();
     controller = next;
     view = controller.getView();
     seenSeq = view.eventSeq;
@@ -265,6 +267,13 @@ function onUpdate() {
     render();
 }
 
+// 読み上げる文（ほかの人が置いた場所。自分の分は読まない）
+function eventLine(e) {
+    if (e.type === 'discarded') return 'みんなが恐竜を箱に戻しました';
+    if (e.type !== 'reveal') return '';
+    return e.placements.filter(p => p.seat !== view.seat).map(p => `${nameOf(p.seat)}は${SPECIES[p.dino].short}を${ZONES[p.zone].name}へ`).join('、');
+}
+
 // 公開の見せ場を始める（続けて公開が届いたら、新しいほうに入れ替える）
 function startShow(reveal, next) {
     clearShow();
@@ -307,6 +316,7 @@ function playSounds(fresh) {
 
 function onError(message) {
     music.play('error');
+    say(message);
     const prompt = $('action').querySelector('.prompt');
     if (prompt) prompt.textContent = message;
 }
@@ -417,6 +427,10 @@ function render() {
     renderAction();
     markHint();
     renderHand();
+    followEvents(view.events, eventLine);
+    // 公開の見せ場の間は、番を読まない
+    const turnText = choosing() ? `あなたの番です。${view.exempt ? '自由に置ける' : DIE_FACES[view.die].text}` : discarding() ? '箱に戻す恐竜を選ぶ番です' : '';
+    follow('turn', turnText, `${view.round}:${view.turn}:${view.phase}`);
     // 演出は 1 回だけ（恐竜を選び直したときの描き直しで、くり返さない）
     fx = { just: null, handFrom: null, roll: false };
 }
@@ -542,6 +556,7 @@ function renderHand() {
 
 let toastTimer = null;
 function showToast(text) {
+    say(text);
     let el = document.querySelector('.toast');
     if (!el) {
         el = document.createElement('div');

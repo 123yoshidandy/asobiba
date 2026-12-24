@@ -419,3 +419,6 @@ dialog.sheet::backdrop { background: rgba(6, 9, 14, .6); }
 
 /* もう一度押すと宣言する数字 */
 .numpad .num.armed { background: var(--accent); color: var(--accent-fg); outline: 3px solid var(--fg); outline-offset: -3px; }
+
+/* 読み上げだけに使う欄 */
+.sr-only { position: fixed; left: 0; top: 0; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

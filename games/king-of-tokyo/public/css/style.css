@@ -425,3 +425,6 @@ dialog.sheet { margin-bottom: max(12px, env(safe-area-inset-bottom)); }
 #decide-body .error { color: var(--danger); margin: 0 0 6px; }
 .feed .incoming { color: var(--danger); font-weight: 800; }
 .result-note { margin: 0 0 6px; text-align: center; font-size: 13px; color: var(--muted); }
+
+/* 読み上げだけに使う欄 */
+.sr-only { position: fixed; left: 0; top: 0; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

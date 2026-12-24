@@ -124,7 +124,7 @@ b { font-weight: 800; }
 .palette { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 3px; }
 .tile { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; flex: none; width: 27px; height: 38px; padding: 0; border: 2px solid rgba(0, 0, 0, .25); border-radius: 6px; color: #160f26; font-weight: 800; line-height: 1.05; }
 .tile b { font-size: 17px; }
-.tile small { display: block; font-size: 9px; color: inherit; }
+.tile small { display: block; font-size: 11px; color: inherit; }
 .tile.counted { border-color: #fff; box-shadow: 0 0 0 1px #160f26 inset; }
 .c0 { background: #f08a80; }
 .c1 { background: #f7b267; }

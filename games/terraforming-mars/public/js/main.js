@@ -3,6 +3,7 @@
  * ゲームの状態はコントローラーのビューだけを見て描く（オンライン対戦のコントローラーに差し替えられるように）
  */
 
+import { say, follow, followEvents, resetAnnounce } from './announce.js';
 import LocalGameController, { CPU_STEP_DELAY_MS } from './game-controller.js';
 import Game, { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { createSaveSlot, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
@@ -117,6 +118,7 @@ function beginGame(next) {
     document.querySelectorAll('dialog[open]').forEach(d => d.close());
     cancelResult?.();
     resultShown = false;
+    resetAnnounce();
     controller = next;
     view = controller.getView();
     motionSeq = view.eventSeq;
@@ -205,6 +207,7 @@ function animateUpdate(before) {
 
 function onError(message) {
     music.play('error');
+    say(message);
     const feed = $('panel').querySelector('.feed');
     if (feed) feed.innerHTML = `<span class="error">${esc(message)}</span>`;
 }
@@ -286,7 +289,7 @@ function showHint() {
     const command = suggest(view);
     if (!command) {
         const feed = $('panel').querySelector('.feed');
-        if (feed && view) feed.textContent = 'いまはあなたの番ではありません';
+        if (feed && view) feed.textContent = 'いまはあなたの番ではありません'; say('いまはあなたの番ではありません');
         return;
     }
     ui.hint = command;
@@ -296,7 +299,7 @@ function showHint() {
     render();
     const text = hintText(command);
     const feed = $('panel').querySelector('.feed');
-    if (feed && text) feed.textContent = `おすすめ：${text}`;
+    if (feed && text) feed.textContent = `おすすめ：${text}`; if (text) say(`おすすめ：${text}`);
 }
 
 function hintText(c) {
@@ -373,6 +376,8 @@ function renderStatus() {
     const d = view.decision;
     const phase = { setup: '準備', research: '研究', action: '行動', final: '緑地化', end: '終了', production: '生産' }[view.phase] ?? '';
     $('status').innerHTML = `<b>${view.generation}世代 ${phase}</b><small>${d ? (d.seat === view.seat ? `あなたの番${d.kind === 'action' ? ` ${d.done + 1}/2` : ''}` : `${esc(nameOf(d.seat))}の番`) : ''}</small>`;
+    followEvents(view.events, e => describeEvent(e, view));
+    follow('turn', d && d.seat === view.seat ? `あなたの番です。${phase}` : '', `${view.generation}:${view.phase}:${d?.kind}:${d?.done}`);
 }
 
 function renderParams() {

@@ -107,7 +107,7 @@
     </dialog>
 
     <!-- 結果 -->
-    <dialog id="result-dialog" class="dialog">
+    <dialog id="result-dialog" aria-labelledby="result-title" class="dialog">
         <div class="dialog-body" tabindex="-1" autofocus>
             <div class="dialog-head"><h2 id="result-title">結果</h2><button class="icon-button close" aria-label="盤面を見る" data-close>
                 <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -123,5 +123,6 @@
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
     <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+    <p id="announce" class="sr-only" role="status" aria-live="polite"></p>
 </body>
 </html>

@@ -3,6 +3,7 @@
  * 画面はビューだけを見て描く。操作はコントローラーの send() に送る
  */
 
+import { say, follow, followLog, resetAnnounce } from './announce.js';
 import LocalGameController from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { DOMINOES, DIRS, KINGDOM_SIZE, TERRAIN_NAMES, BONUS, dominoCells, placeBlockReason, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
@@ -147,6 +148,7 @@ function startGame(setup) {
 function beginGame(controller) {
     if (app.controller !== controller) app.controller?.stop();
     app.resultTimer?.();
+    resetAnnounce();
     app.resultTimer = null;
     app.view = null;
     app.hint = null;
@@ -183,6 +185,7 @@ const online = new NetplayLobby({
     onUpdate: () => update(),
     onError: (message) => {
         music.play('error');
+        say(message);
         update();
     },
     onExit: () => {
@@ -225,6 +228,8 @@ function update() {
     app.view = view;
     playSound(view, previous, moved);
     render(view);
+    followLog(view.logs);
+    follow('turn', myTurn(view) ? `あなたの番です。ドミノを${view.step === 'place' ? '置いて' : '選んで'}ください` : '', view.commandCount);
     playAfter(moved, before, view.viewer);
     // 王様やドミノの動きが終わるまで、CPU の手を待たせる（動きは motion.js で Motion に数えている）
     if (moved && (moved.type === 'pick' || moved.type === 'place')) Motion.hold(450);
@@ -512,6 +517,7 @@ function tapCell(x, y) {
     if (second) return setPlace({ x: second.x, y: second.y }, second.dir);
     // 4. 置けないときは、理由を出す
     app.blocked = placeBlockReason(gridFromCells(view.players[view.viewer].cells), DOMINOES[view.activeDomino], x, y);
+    say(app.blocked);
     render(view);
 }
 

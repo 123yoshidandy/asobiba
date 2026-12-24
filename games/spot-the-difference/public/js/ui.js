@@ -4,6 +4,7 @@
  * 途中のゲームは、押すたびに保存し、タイトルの「続きから」で戻る
  */
 
+import { say } from './announce.js';
 import { W, H, LEVELS, levelOf, createGame, applyCommand, persist, restore } from './game.js';
 import { sceneSvg, ringSvg, missSvg } from './render.js';
 import { renderHelpPictures } from './help-pictures.js';
@@ -172,6 +173,9 @@ export default class UI {
 
     addLog(value) {
         this.log.push(value);
+        // 読み上げは、押した結果がすぐ分かるように残りの数を添える
+        const left = value.startsWith('違いを見つけた') && this.game ? this.game.scene.diffs.length - this.game.found.length : 0;
+        say(left ? `${value}。あと${left}か所` : value);
         if (this.log.length > 60) this.log.shift();
     }
 

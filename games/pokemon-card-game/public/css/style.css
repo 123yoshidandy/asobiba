@@ -483,15 +483,15 @@ button { font: inherit; color: inherit; }
     position: absolute;
     left: 5%;
     right: 5%;
-    top: 42%;
+    top: 50%;
     padding: 1px 2px;
     border-radius: 4px;
     background: rgba(10, 16, 30, 0.8);
     color: #fff;
-    font-size: 9px;
+    font-size: 11px;
     font-weight: 700;
+    line-height: 1.25;
     text-align: center;
-    white-space: nowrap;
     pointer-events: none;
 }
 /* デッキ構築の一覧では、長い名前も2行まで出す（同じ名前の別の版や、長い名前を見分けるため） */
@@ -515,7 +515,7 @@ button { font: inherit; color: inherit; }
     border-radius: 4px;
     background: rgba(10, 16, 30, 0.72);
     color: #fff;
-    font-size: 9px;
+    font-size: 11px;
     font-weight: 700;
     line-height: 1.3;
     text-align: center;
@@ -810,7 +810,7 @@ button.prize-grid { cursor: pointer; }
     font-size: 15px;
     min-width: 0;
 }
-.info-label { font-size: 9px; color: var(--ink-dim); white-space: nowrap; }
+.info-label { font-size: 11px; color: var(--ink-dim); white-space: nowrap; }
 .info-button {
     border: 0;
     background: rgba(255, 255, 255, 0.08);
@@ -1719,3 +1719,6 @@ dialog button:focus { outline: none; }
 #screen-title :is(.buttons, .title-buttons, .title-actions, .start-buttons):has(> :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn)) { flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 32px); }
 #screen-title .title-bar .title-tools > * { min-width: 44px; min-height: 44px; }
 @media (max-height: 500px) { #screen-title :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn) { width: 200px; } }
+
+/* 読み上げだけに使う欄 */
+.sr-only { position: fixed; left: 0; top: 0; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

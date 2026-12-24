@@ -183,7 +183,7 @@
     </dialog>
 
     <!-- 結果 -->
-    <dialog id="result-dialog" class="sheet">
+    <dialog id="result-dialog" aria-labelledby="result-title" class="sheet">
         <div class="sheet-body" tabindex="-1" autofocus>
             <h2 id="result-title" class="sheet-title"></h2>
             <div id="result-body"></div>
@@ -257,5 +257,6 @@
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
     <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+    <p id="announce" class="sr-only" role="status" aria-live="polite"></p>
 </body>
 </html>

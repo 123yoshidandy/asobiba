@@ -3,6 +3,7 @@
  * ゲームの状態はコントローラーのビューだけを見て描く（オンライン対戦のコントローラーに差し替えられるように）
  */
 
+import { say, follow, followEvents, resetAnnounce } from './announce.js';
 import LocalGameController from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { cardOf, keyOf, FACES, FACE_NAMES, MONSTERS } from './cards.js';
@@ -203,6 +204,7 @@ function beginGame(next) {
     document.querySelectorAll('dialog[open]').forEach(d => d.close());
     resultShown = false;
     hint = null;
+    resetAnnounce();
     controller = next;
     view = controller.getView();
     lastSeq = view.events.at(-1)?.seq ?? 0;
@@ -356,6 +358,7 @@ function playSound(before, fresh) {
 
 function onError(message) {
     music.play('error');
+    say(message);
     render(); // 断られた判断の窓を出し直す
     const html = `<div class="error">${escapeHtml(message)}</div>`;
     $('feed').innerHTML = html;
@@ -416,6 +419,8 @@ function renderStatus() {
     else if (d.seat === view.seat) text = 'あなたが決める番';
     else text = `${nameOf(view.current)}の番`;
     $('status').textContent = text;
+    followEvents(view.events, e => describeEvent(e, view));
+    follow('turn', view.phase !== 'end' && d?.seat === view.seat ? text : '', `${view.turnNo}:${d?.kind}`);
 }
 
 function renderMonsters() {

@@ -3,6 +3,7 @@
  * 画面はビューだけを見て描く。操作はコントローラーの send() に送る
  */
 
+import { say, follow, followLog, resetAnnounce } from './announce.js';
 import LocalGameController from './game-controller.js';
 import { MISSIONS, SPECIAL_TEXT, COMM_TEXT, ASSIGN_TEXT, TOKEN_NAMES, SUIT_NAMES, parseCard, handoverAllowed } from './missions.js';
 import { commPosition, answerText, cardText } from './game.js';
@@ -172,6 +173,7 @@ function startGame(setup) {
 function beginGame(controller) {
     if (app.controller !== controller) app.controller?.stop();
     app.view = null;
+    resetAnnounce();
     app.anim.key = null;
     app.anim.collected = null;
     app.mode = null; // 前の対戦の通信の選びかけは捨てる（止めた対戦は動かさない）
@@ -198,8 +200,9 @@ const online = new NetplayLobby({
     settings: [],
     onStart: (controller) => beginGame(controller),
     onUpdate: () => update(),
-    onError: () => {
+    onError: (message) => {
         music.play('error');
+        say(message);
         update();
     },
     onExit: () => {
@@ -283,6 +286,9 @@ function update() {
     app.view = view;
     render(view);
     animate(before, previous, view, app.anim);
+    followLog(view.logs);
+    const move = view.lastMove;
+    if (previous && move?.card && move.seat !== view.viewer) follow('move', `${name(view, move.seat)}が${cardText(move.card)}を${move.type === 'play' ? '出した' : '通信した'}`, view.commandCount);
 }
 
 // ===== 通信の予約 =====
@@ -655,6 +661,7 @@ function renderStatus(view) {
     if (swap) text += `（${cardText(swap.out)}を渡し、${cardText(swap.in)}を受け取った）`;
     status.textContent = text;
     status.classList.toggle('mine', mine);
+    follow('turn', mine || view.result ? text : '');
 }
 
 // 下に並べるカード（JARVIS の番で自分が指揮官なら JARVIS の表のカード）
@@ -759,6 +766,7 @@ function onPlayClick(event) {
         if (handCard.classList.contains('dim')) {
             const reason = dimReason(view, card);
             if (reason) $('#status').textContent = reason;
+            say(reason);
             return;
         }
         if (app.mode === 'comm' || view.passing) {

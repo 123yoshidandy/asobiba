@@ -40,6 +40,7 @@ function pickGroups(prompt) {
 }
 
 export function showPrompt(dialog, prompt, { onAnswer, onPeek, onDetail }) {
+    dialog.setAttribute('aria-label', prompt.title ?? '選択');
     const groups = prompt.cards ? pickGroups(prompt) : [];
     // 山札から探すときは、山札をすべて見ることもできる（選べないカードは薄く並べる）。選べるカードがなければ、初めから山札をすべて見せる
     let showAll = Boolean(prompt.deck) && !prompt.cards?.length;
@@ -291,6 +292,8 @@ export function showResult(dialog, { title, message, note = '', buttons, onPeek 
     dialog.dataset.closable = 'false';
     dialog.innerHTML = `<div class="sheet-body result-body"><h2 class="result-title">${title}</h2><p>${message}</p>${note ? `<p class="note">${note}</p>` : ''}</div>
         <div class="sheet-actions">${onPeek ? '<button type="button" class="btn btn-quiet" data-peek>盤面を見る</button>' : ''}${onLog ? '<button type="button" class="btn btn-quiet result-log" data-log>ログ</button>' : ''}${buttons.map((button, index) => `<button type="button" class="btn ${button.primary ? 'btn-primary' : 'btn-secondary'}" data-index="${index}">${button.label}</button>`).join('')}</div>`;
+    // 開いたときに、勝ち負けと理由が読まれるようにする
+    dialog.setAttribute('aria-label', `${title}。${dialog.querySelector('p')?.textContent ?? ''}`);
     dialog.onclick = event => {
         if (event.target.closest('[data-peek]')) {
             dialog.close();

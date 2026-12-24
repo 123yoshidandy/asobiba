@@ -176,7 +176,7 @@ b { font-weight: 800; }
     .council { min-height: 40px; }
     .mine { line-height: 1.3; }
     .mine .joined { gap: 0 6px; font-size: 10px; line-height: 15px; }
-    .mine .joined .tribe { width: 13px; height: 13px; font-size: 9px; }
+    .mine .joined .tribe { width: 13px; height: 13px; font-size: 11px; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
     #app { max-width: 900px; }

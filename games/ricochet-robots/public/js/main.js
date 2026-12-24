@@ -4,6 +4,7 @@
  * 考えている間の「試し動かし」と、自分の実演の途中の手は、画面の中だけで動かす（送るのは宣言と、実演の手順の全体）
  */
 
+import { say, follow, followLog, resetAnnounce } from './announce.js';
 import { LocalGameController, ReplayController } from './game-controller.js';
 import { MAX_BID, MAX_PLAYERS } from './game.js';
 import { slide, applyMoves, reached, targetInfo, ROBOT_NAMES, DIR_NAMES, SIZE } from './board.js';
@@ -102,6 +103,7 @@ function beginGame(controller) {
     if (app.controller !== controller) app.controller?.stop();
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
     Object.assign(app, { controller, view: null, boardKey: null, selected: null, trial: null, found: null, hint: null, anim: null, attemptsSeen: 0, revealedRound: null, newRecord: false, armed: null });
+    resetAnnounce();
     hideToast();
     showScene('game');
     update();
@@ -193,6 +195,8 @@ function update() {
     if (attempt) animateAttempt(attempt);
     render();
     if (view.phase === 'end' && previous?.phase !== 'end') onGameEnd(view);
+    // 目標の名前は状態の欄で読むので、記録の「目標」の行は除く
+    followLog(view.logs.map(entry => entry.text).filter(text => !text.startsWith('目標 ')));
 }
 
 // 試し動かしの状態を、今の目標と段階に合わせる（目標や実演の人が変わったら、ビューのロボットからやり直す）
@@ -416,6 +420,7 @@ function renderStatus(view) {
         text = seat === view.viewer ? `あなたの実演：<b>${count}手</b>以内で` : `${escapeHtml(nameOf(view, seat))}が<b>${count}手</b>で実演`;
     }
     $('#status-text').innerHTML = text;
+    follow('status', $('#status-text').textContent);
     updateClock();
 }
 
@@ -831,6 +836,7 @@ function showLog() {
 }
 
 function showNote(text) {
+    say(text);
     const toast = $('#toast');
     toast.textContent = text;
     toast.hidden = false;

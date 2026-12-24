@@ -3,6 +3,7 @@
  * ゲームの状態はコントローラーのビューだけを見て描く（オンライン対戦のコントローラーに差し替えられるように）
  */
 
+import { say, follow, resetAnnounce } from './announce.js';
 import LocalGameController from './game-controller.js';
 import { cardOf, WONDER_BY_KEY, COLOR_NAMES } from './cards.js';
 import { producersOf, sellableOf, stagesOf, scienceOf } from './city.js';
@@ -169,6 +170,7 @@ function beginGame(next) {
     document.querySelectorAll('dialog[open]').forEach(d => d.close());
     clearTimeout(revealTimer);
     resultPending = false;
+    resetAnnounce();
     pendingMotion = null;
     controller = next;
     view = controller.getView();
@@ -303,6 +305,7 @@ function playSound(fresh) {
 
 function onError(message) {
     music.play('error');
+    say(message);
     $('action').querySelector('.prompt-text')?.replaceChildren(document.createTextNode(message));
 }
 
@@ -391,6 +394,8 @@ function render() {
     renderHand();
     renderAction();
     markHint();
+    // ほかの人が出したカードは、公開の窓の中身として読まれる。番の知らせは、窓が閉じてから読む
+    follow('turn', view.handOptions ? 'あなたの番です。使うカードを選んでください' : view.phase === 'discardBuild' && view.discardPile ? '捨て札から無料で建てられます' : '', `${view.age}:${view.turn}:${view.phase}`);
     if (view.phase === 'discardBuild' && view.discardPile && !$('discard-dialog').open) openDiscard();
 }
 
