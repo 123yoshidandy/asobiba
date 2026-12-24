@@ -190,6 +190,25 @@ test('要望・不具合は、自分のフォルダ名を付けた要望・不�
     }
 });
 
+test('名前と色の一致：index.html の文字参照（&amp; など）は戻して manifest と比べる', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'standards-names-'));
+    try {
+        const make = (name, title, appTitle) => {
+            const pub = join(dir, name, 'public');
+            mkdirSync(pub, { recursive: true });
+            writeFileSync(join(dir, name, 'package.json'), JSON.stringify({ scripts: { test: 'vitest run' } }));
+            writeFileSync(join(pub, 'index.html'), `<meta name="theme-color" content="#123456"><meta name="apple-mobile-web-app-title" content="${appTitle}"><title>${title}</title>`);
+            writeFileSync(join(pub, 'manifest.webmanifest'), JSON.stringify({ name: 'A&B', short_name: 'A&B', theme_color: '#123456' }));
+            return evaluateGame(dir, name).results['names-match'];
+        };
+        assert.equal(make('escaped', 'A&amp;B', 'A&amp;B'), OK);
+        assert.equal(make('different', 'A&amp;B', 'A&amp;C'), NG);
+        assert.equal(make('double', 'A&amp;amp;B', 'A&amp;B'), NG, '戻すのは1回だけ');
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
+
 test('名前のエスケープ：参加者の名前を素のまま HTML に入れる行を見つけ、エスケープした行・textContent は通す', () => {
     const bad = [
         "el.innerHTML = `<b>${players[seat].name}</b>`;",

@@ -24,6 +24,9 @@ export function storagePrefixes(text) {
     if (constPrefix) prefixes.add(constPrefix);
     return prefixes;
 }
+// HTML の文字参照を戻す（manifest の生の文字と比べるため）
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" };
+const decodeEntities = (text) => text?.replace(/&(amp|lt|gt|quot|#39);/g, (_, name) => ENTITIES[name]);
 // アシスト（hint）：CSS の .hint や「ヒント」の文言では判定しない（説明の文に多く、誤って ✓ になる）
 // id="hint"・id: 'hint'・.id = 'hint' か、katan の class="assist-toggle"
 export const hasHintButton = (code) => /\bid\s*[=:]\s*["'`]hint["'`]/.test(code) || /class=["'][^"']*\bassist-toggle\b/.test(code);
@@ -262,8 +265,8 @@ export const ITEMS = [
             const m = c.manifest;
             if (!m) return NG;
             const theme = c.html.match(/<meta name="theme-color" content="([^"]+)"/)?.[1];
-            const appTitle = c.html.match(/<meta name="apple-mobile-web-app-title" content="([^"]+)"/)?.[1];
-            const title = c.html.match(/<title>([^<]*)<\/title>/)?.[1];
+            const appTitle = decodeEntities(c.html.match(/<meta name="apple-mobile-web-app-title" content="([^"]+)"/)?.[1]);
+            const title = decodeEntities(c.html.match(/<title>([^<]*)<\/title>/)?.[1]);
             return yes(theme?.toLowerCase() === m.theme_color?.toLowerCase()
                 && (appTitle ?? m.short_name) === m.short_name
                 && Boolean(title) && (title === m.name || title.includes(m.short_name)));
