@@ -11,8 +11,9 @@
  * 動き：
  *   ふつうの動き：隣り合う8方向のどれかの空きマスへ1マス
  *   取る動き：自分の駒が載っているループに沿って、どちらの向きにでも、空きのマスを（自分の駒の元の位置も空きとして）いくつでも通り過ぎ、
- *            最初にぶつかった駒が相手の駒なら、それを取ってそのマスに止まる。自分の駒にぶつかったら、その向きには進めない
- *            ループの角（円弧）を曲がってもよく、別の線に乗り換えて進める。取る動きは、ループ上で相手の駒に当たるときだけできる
+ *            隅の円弧を1回以上通ったあとで
+ *            最初にぶつかった駒が相手の駒なら、それを取ってそのマスに止まる。円弧を通る前に当たった駒は取れず、自分の駒にぶつかっても、その向きには進めない
+ *            円弧を通ったあとは、直線の途中の相手の駒も取れる。取る動きは、ループ上で相手の駒に当たるときだけできる
  * 勝ち：相手の駒をすべて取った側の勝ち。動かせる駒がない側は負け。同じ局面（手番も同じ）が3回出たら引き分け。MAX_PLY 手に達しても引き分け
  */
 
@@ -72,46 +73,43 @@ export function startBoard() {
 // マスの呼び名（筋は左から a〜f、段は下から 1〜6。チェスと同じ）
 export const coordName = (sq) => `${'abcdef'[colOf(sq)]}${N - rowOf(sq)}`;
 
-// 駒 from が取れる相手の駒のマス（ループに沿って、どちらの向きにも。昇順）
-export function captureTargets(board, from) {
+// 駒 from からループに沿って、両方の向きにたどり、取れる相手の駒ごとに found(マス, 通った空きマス) を呼ぶ
+// 取れるのは、そこまでに隅の円弧を1回以上通ったときだけ（輪の位置が N の区切りをまたぐ所が円弧）
+function walkCaptures(board, from, found) {
     const side = board[from];
-    const found = new Set();
-    if (!side) return [];
-    for (const { loop, index } of LOOP_SLOTS[from]) {
-        const cells = LOOPS[loop];
-        for (const dir of [1, -1]) {
-            for (let step = 1; step < LOOP_LEN; step++) {
-                const sq = cells[((index + dir * step) % LOOP_LEN + LOOP_LEN) % LOOP_LEN];
-                if (sq === from) continue;          // 自分の元の位置は空きとして通れる
-                const v = board[sq];
-                if (v === EMPTY) continue;
-                if (v !== side) found.add(sq);
-                break;
-            }
-        }
-    }
-    return [...found].sort((a, b) => a - b);
-}
-
-// 駒 from が to を取るときに通る空きマス（最も短い道。取れなければ null。図の説明に使う）
-export function captureRoute(board, from, to) {
-    const side = board[from];
-    let best = null;
+    if (!side) return;
     for (const { loop, index } of LOOP_SLOTS[from]) {
         const cells = LOOPS[loop];
         for (const dir of [1, -1]) {
             const passed = [];
+            let arc = false;
             for (let step = 1; step < LOOP_LEN; step++) {
-                const sq = cells[((index + dir * step) % LOOP_LEN + LOOP_LEN) % LOOP_LEN];
-                if (sq === from) { passed.push(sq); continue; }
-                const v = board[sq];
+                const at = (index + dir * step + LOOP_LEN) % LOOP_LEN;
+                if (at % N === (dir > 0 ? 0 : N - 1)) arc = true;
+                const sq = cells[at];
+                const v = sq === from ? EMPTY : board[sq];     // 自分の元の位置は空きとして通れる
                 if (v === EMPTY) { passed.push(sq); continue; }
-                if (v !== side && sq === to && (!best || passed.length < best.length)) best = passed.filter(p => p !== from);
+                if (v !== side && arc) found(sq, passed);
                 break;
             }
         }
     }
-    return best;
+}
+
+// 駒 from が取れる相手の駒のマス（昇順）
+export function captureTargets(board, from) {
+    const found = new Set();
+    walkCaptures(board, from, sq => found.add(sq));
+    return [...found].sort((a, b) => a - b);
+}
+
+// 駒 from が to を取るときに通る空きマス（最も短い道。取れなければ null。直前の手と図の表示に使う）
+export function captureRoute(board, from, to) {
+    let best = null;
+    walkCaptures(board, from, (sq, passed) => {
+        if (sq === to && (!best || passed.length < best.length)) best = passed;
+    });
+    return best && best.filter(p => p !== from);
 }
 
 // 駒 from の1マスの動き先（空きマスだけ）
