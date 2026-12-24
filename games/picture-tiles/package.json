@@ -1,0 +1,43 @@
+{
+  "name": "picture-tiles",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "ドンジャラ系の絵合わせ麻雀",
+    "aliases": [
+      "ぽんとえそろえ",
+      "ドンジャラ",
+      "子ども麻雀",
+      "絵合わせ"
+    ],
+    "genres": [
+      "ボードゲーム"
+    ],
+    "players": [
+      2,
+      3,
+      4
+    ],
+    "minutes": [
+      5,
+      15
+    ],
+    "weight": 1
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "standards": {
+    "skip": {
+      "undo": "牌が隠れたゲームで、戻すと有利になる"
+    }
+  }
+}
