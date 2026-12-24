@@ -475,3 +475,11 @@ dialog h2:focus-visible { outline: none; }
 #result .buttons .btn { flex: 1 1 0; min-width: 0; padding-left: 4px; padding-right: 4px; white-space: nowrap; }
 .end-actions { display: flex; flex: none; grid-column: 1 / -1; justify-content: center; align-items: center; gap: 10px; margin: 0 auto; }
 .end-actions .btn { flex: none; width: auto; margin: 0; white-space: nowrap; }
+
+/* くわしい設定 */
+.more-settings { display: flex; flex-direction: column; align-items: center; gap: inherit; max-width: 100%; }
+.more-settings summary { padding: 4px 12px; color: var(--muted); font-size: 14px; font-weight: 800; line-height: 20px; text-align: center; cursor: pointer; }
+.more-body { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+/* ワイルドの札 */
+#hand .card.wild { box-shadow: 0 0 0 3px #b98cff; }
+.flag.wild { background: #b98cff; color: #241040; }

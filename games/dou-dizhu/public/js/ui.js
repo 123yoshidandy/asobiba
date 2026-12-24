@@ -11,7 +11,7 @@
  */
 
 import {
-    ROUND_CHOICES, MIN_PLAYERS, MAX_PLAYERS, analyzePlay, whyNot, legalPlays, usableCards, shapeText, isBombLike, normalizeRounds, settleScore
+    ROUND_CHOICES, MIN_PLAYERS, MAX_PLAYERS, readPlay, legalPlays, usableCards, shapeText, wildText, isWild, rankText, isBombLike, normalizeRounds, settleScore
 } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
@@ -36,11 +36,13 @@ const FX_WORDS = { bomb: '爆弾', rocket: 'ロケット', plane: '飛行機', p
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+// ワイルド（癩子）の有無
+const WILDS = { off: 'なし', on: 'あり' };
 const signed = (n) => (n > 0 ? `+${n}` : String(n));
 
 function loadSettings(key = SETTINGS_KEY) {
     const saved = loadJson(key, {}) ?? {};
-    return { level: normalizeLevel(saved.level), rounds: normalizeRounds(saved.rounds) };
+    return { level: normalizeLevel(saved.level), rounds: normalizeRounds(saved.rounds), laizi: saved.laizi === 'on' ? 'on' : 'off' };
 }
 
 const saveSettings = (settings) => saveJson(SETTINGS_KEY, settings);
@@ -67,6 +69,7 @@ export default class UI {
             maxPlayers: MAX_PLAYERS,
             settings: [
                 { key: 'rounds', label: '局数', options: ROUND_CHOICES.map(n => ({ value: String(n), label: `${n}局` })) },
+                { key: 'laizi', label: 'ワイルド', options: Object.entries(WILDS).map(([value, label]) => ({ value, label })) },
                 { key: 'level', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) }
             ],
             onStart: (controller) => this.beginGame(controller),
@@ -152,9 +155,9 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { rounds, level } = this.settings;
+        const { rounds, level, laizi } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: { rounds }, level });
+        this.startGame({ players, options: { rounds, ...(laizi === 'on' ? { laizi: true } : {}) }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -189,6 +192,7 @@ export default class UI {
         });
         choose('#level', 'data-level', (b) => { this.settings.level = normalizeLevel(b.dataset.level); });
         choose('#rounds', 'data-rounds', (b) => { this.settings.rounds = normalizeRounds(b.dataset.rounds); });
+        choose('#laizi', 'data-laizi', (b) => { this.settings.laizi = b.dataset.laizi === 'on' ? 'on' : 'off'; });
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
@@ -279,6 +283,8 @@ export default class UI {
         const segment = (attr, value, label, on) => `<button data-${attr}="${value}" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}">${label}</button>`;
         $('#level').innerHTML = Object.entries(LEVELS).map(([key, label]) => segment('level', key, label, key === s.level)).join('');
         $('#rounds').innerHTML = ROUND_CHOICES.map(n => segment('rounds', n, `${n}局`, n === s.rounds)).join('');
+        $('#laizi').innerHTML = Object.entries(WILDS).map(([key, label]) => segment('laizi', key, label, key === s.laizi)).join('');
+        $('.more-note').textContent = s.laizi === 'on' ? '：ワイルドあり' : '';
     }
 
     renderTitleArt() {
@@ -308,8 +314,8 @@ export default class UI {
             const mine = view.phase === 'play' && view.turn === view.you;
             this.legalOf = view;
             this.legalCache = {
-                plays: mine ? legalPlays(view.hand, view.field) : [],
-                usable: mine ? usableCards(view.hand, view.field) : new Set()
+                plays: mine ? legalPlays(view.hand, view.field, view.laizi ?? null) : [],
+                usable: mine ? usableCards(view.hand, view.field, view.laizi ?? null) : new Set()
             };
         }
         return this.legalCache;
@@ -648,6 +654,7 @@ export default class UI {
     renderField() {
         const d = this.display;
         const flags = [];
+        if (d.laizi !== undefined) flags.push(`<span class="flag wild">ワイルド ${rankText(d.laizi)}</span>`);
         if (d.landlord !== null) {
             flags.push(`<span class="flag base">${d.base}点</span>`);
             if (d.bombs > 0) flags.push(`<span class="flag mult">爆弾 ×${d.multiplier}</span>`);
@@ -668,7 +675,7 @@ export default class UI {
         if (d.phase === 'bid') {
             note = d.highBid ? `いちばん高い叫び：<b>${escapeHtml(this.nameOf(d.highBid.seat))}</b> ${d.highBid.points}点` : 'まだだれも叫んでいません';
         } else if (d.field) {
-            note = `<b>${escapeHtml(this.nameOf(d.field.seat))}</b>：${shapeText(d.field)}`;
+            note = `<b>${escapeHtml(this.nameOf(d.field.seat))}</b>：${shapeText(d.field)}${wildText(d.field)}`;
         } else if (d.phase === 'play' && d.turn !== null) {
             note = d.turn === this.view.you ? 'あなたから始めます' : `<b>${escapeHtml(this.nameOf(d.turn))}</b>から始めます`;
         }
@@ -711,6 +718,7 @@ export default class UI {
             const cls = [
                 usable && !usable.has(card) ? 'disabled' : '',
                 this.picked.includes(card) ? 'picked' : '',
+                isWild(card, d.laizi) ? 'wild' : '',
                 this.newCards?.has(card) && d.phase === 'play' && d.plays[this.view.you] === 0 ? 'received' : ''
             ].join(' ');
             return cardHtml(card, { cls, attrs: playing ? 'role="button"' : '' });
@@ -754,10 +762,9 @@ export default class UI {
             if (this.picked.length === 0) {
                 text = this.legal().plays.length === 0 ? '出せる札がありません。パスを押します' : view.field ? '出す札を選ぶ（何枚でも）' : '好きな形から始められます';
             } else {
-                const play = analyzePlay(this.picked);
-                const why = whyNot(play, view.field);
+                const { play, why } = readPlay(this.picked, view.field, view.laizi ?? null);
                 ok = !why;
-                text = ok ? shapeText(play) : why;
+                text = ok ? `${shapeText(play)}${wildText(play)}` : why;
                 cls = ok ? '' : 'warn';
             }
             const total = this.legal().plays.length;

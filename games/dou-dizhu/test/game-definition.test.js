@@ -19,8 +19,8 @@ describe('オンライン対戦のゲームの定義', () => {
 
     it('設定の既定と検証：知らない値は断り、古い強さの名前は読み替える', () => {
         const defaults = definition.settings.defaults();
-        expect(defaults).toEqual({ rounds: '3', level: 'normal' });
-        expect(definition.settings.validate({ level: 'hard', extra: 1 }, defaults)).toEqual({ rounds: '3', level: 'strong' });
+        expect(defaults).toEqual({ rounds: '3', level: 'normal', laizi: 'off' });
+        expect(definition.settings.validate({ level: 'hard', extra: 1 }, defaults)).toEqual({ rounds: '3', level: 'strong', laizi: 'off' });
         expect(() => definition.settings.validate({ rounds: '9' }, defaults)).toThrow();
         const game = create({ rounds: '5', level: 'strong' });
         expect(game.options).toMatchObject({ rounds: 5, cpuLevel: 'strong' });
