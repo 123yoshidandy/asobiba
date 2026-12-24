@@ -647,11 +647,15 @@ export default class UI {
             const active = d.phase !== 'end' && d.turn === p.id;
             const backs = Array.from({ length: Math.min(p.count, 6) }, () => backHtml()).join('');
             const dealer = d.dealer === p.id ? '<span class="s-tag" title="このラウンドの配る人">親</span>' : '';
-            const known = p.known.length > 0 ? `<span class="s-known" title="捨て札から引いて持っている札">${p.known.map(c => `<i class="${'HD'.includes(c[1]) ? 'red' : ''}">${escapeHtml(cardText(c))}</i>`).join('')}</span>` : '';
+            // ジョーカーは字が長いので、席の中では JK と短くする
+            const chips = p.known.map(c => `<i class="${'HD'.includes(c[1]) ? 'red' : ''}">${escapeHtml(cardText(c).replace('ジョーカー', 'JK'))}</i>`).join('');
+            const known = chips ? `<span class="s-known" title="捨て札から引いて持っている札">${chips}</span>` : '';
+            // 相手が2人以上だと席が狭いので、分かっている札は裏向きの札の欄に出し、折り返す
+            const inRow = known && others.length > 1;
             return `<div class="seat ${active ? 'active' : ''}" data-seat="${p.id}">
                 <div class="s-line"><span class="s-name">${escapeHtml(p.name)}</span>${dealer}${this.thinkingHtml(p)}</div>
-                <div class="s-line"><span class="s-count">${p.count}枚</span>${known}<span class="s-score">${p.score}点</span></div>
-                <div class="opp-hand" aria-label="手札 ${p.count}枚">${backs}</div>
+                <div class="s-line"><span class="s-count">${p.count}枚</span>${inRow ? '' : known}<span class="s-score">${p.score}点</span></div>
+                ${inRow ? known : `<div class="opp-hand" aria-label="手札 ${p.count}枚">${backs}</div>`}
             </div>`;
         }).join('');
     }
