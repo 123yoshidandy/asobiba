@@ -20,6 +20,11 @@
  * - 側（side）：0 がふたり、1 が相手。current・winner・lastMove.seat・出来事の seat は側、操作（applyCommand・commands）は席で数える
  *   （協力でなければ、側と席は同じ。options.blackSeat は側）
  *
+ * 特別な手（options.cards。ふつうは記録に入れない。special.js）
+ * - 1人1枚の札をシードから配り、1局に1度だけ、置く手に添えて使う（{ type: 'move', sq, card }）。協力・ミゼールとは組み合わせない
+ * - 返されない石は、盤の値を 色+4 にして持つ（ビューには色と shields に分けて入れる）
+ * - 打てる手がないときは、札があってもパスになる
+ *
  * ルールにない点・画面の都合で決めた点（README にも書く）
  * - パスは操作にしない。置けない人の番は自動で飛ばし、出来事（pass）として知らせる
  * - 盤に空きを残して終わったとき、空きはどちらにも数えない（公式のルールに決まりがなく、数えても勝ち負けは変わらない）
@@ -28,6 +33,7 @@
 import { BLACK, WHITE, SIZES, SIZE, colorOf, legalMoves, applyMove, countStones, initialBoard, randomInitialBoard, withHoles, sqName } from './rules.js';
 import { withClock } from './clock-kit.js';
 import { createRandom } from './random.js';
+import { dealCards, anywhereSquares, cornersOf, CARDS, CARD_FROM, SHIELD, SKIP_EMPTIES } from './special.js';
 
 export const PLAYERS = 2;
 export const COOP_PLAYERS = 3;      // 協力の席の数（人2人と相手の CPU）
@@ -35,7 +41,7 @@ const COOP_CPU_SEAT = 2;
 const MAX_LOGS = 500;
 const MAX_EVENTS = 150;
 
-export const COMMAND_FIELDS = { move: ['sq'] };
+export const COMMAND_FIELDS = { move: ['sq', 'card'] };
 
 // 遊び方（タイトル画面とロビー）。desc はタイトルの1行の説明
 export const RULES = {
@@ -43,17 +49,27 @@ export const RULES = {
     misere: { label: '逆（少ない方が勝ち）', desc: '終わったとき、石の少ない方が勝ち' }
 };
 
+// 特別な手と一緒に使えない決まり（使えなければ理由、使えれば null）
+export function specialConflict({ coop, misere } = {}) {
+    if (coop) return 'ふたりで協力では、特別な手は使えません（札は1人1枚のため）';
+    if (misere) return 'ミゼール（逆）では、特別な手は使えません（札の得と損が入れ替わるため）';
+    return null;
+}
+
 // オプションを確かめる（変な値は断る）。既定の値（size 8・misere なし）は入れない
 export function normalizeOptions(options = {}) {
-    const { size, misere, holes, opening, seed, coop, ...rest } = options;
+    const { size, misere, holes, opening, seed, coop, cards, ...rest } = options;
     if (size !== undefined && !SIZES.includes(size)) throw new Error('盤の大きさが正しくありません');
     if (misere !== undefined && typeof misere !== 'boolean') throw new Error('遊び方が正しくありません');
     if (holes !== undefined && typeof holes !== 'boolean') throw new Error('穴の設定が正しくありません');
     if (opening !== undefined && !['standard', 'random'].includes(opening)) throw new Error('最初の配置が正しくありません');
-    // シードは、穴と最初の配置を決めるのにだけ使う（どちらもなければ記録に入れない）
-    const seeded = Boolean(holes) || opening === 'random';
+    if (cards !== undefined && typeof cards !== 'boolean') throw new Error('特別な手の設定が正しくありません');
+    const conflict = cards ? specialConflict({ coop, misere }) : null;
+    if (conflict) throw new Error(conflict);
+    // シードは、穴・最初の配置・札を決めるのにだけ使う（どれもなければ記録に入れない）
+    const seeded = Boolean(holes) || opening === 'random' || Boolean(cards);
     if (seeded && seed !== undefined && !(Number.isInteger(seed) && seed >= 0 && seed < 2 ** 32)) throw new Error('シードが正しくありません');
-    return { ...rest, ...(size !== undefined && size !== SIZE ? { size } : {}), ...(misere ? { misere: true } : {}), ...(holes ? { holes: true } : {}), ...(opening === 'random' ? { opening } : {}), ...(seeded ? { seed: seed ?? 0 } : {}), ...(coop ? { coop: true } : {}) };
+    return { ...rest, ...(size !== undefined && size !== SIZE ? { size } : {}), ...(misere ? { misere: true } : {}), ...(holes ? { holes: true } : {}), ...(opening === 'random' ? { opening } : {}), ...(seeded ? { seed: seed ?? 0 } : {}), ...(coop ? { coop: true } : {}), ...(cards ? { cards: true } : {}) };
 }
 
 class Game {
@@ -69,6 +85,10 @@ class Game {
         const random = createRandom(this.options.seed ?? 0);
         this.board = this.options.opening === 'random' ? randomInitialBoard(this.size, random) : initialBoard(this.size);
         if (this.options.holes) this.board = withHoles(this.board, random);
+        // 特別な手：席ごとの札と、使ったか
+        this.cards = this.options.cards ? dealCards(this.options.seed) : null;
+        this.cardUsed = [false, false];
+        this.noCorner = false;      // 1回休みで続けて打つ手（角に置けない）
         this.blackSeat = options.blackSeat === 1 ? 1 : 0;
         this.current = this.blackSeat;
         this.ply = 0;
@@ -115,7 +135,16 @@ class Game {
     }
 
     moves(seat = this.current) {
-        return legalMoves(this.board, this.seatColor(seat));
+        const list = legalMoves(this.board, this.seatColor(seat));
+        if (!this.noCorner) return list;
+        const corners = cornersOf(this.size);
+        return list.filter(sq => !corners.includes(sq));
+    }
+
+    // その側が、いま札を使えるか（手番・手数の条件）
+    canUseCard(side = this.current) {
+        return Boolean(this.cards) && !this.isOver() && side === this.current && !this.cardUsed[side] && this.ply >= CARD_FROM
+            && (this.cards[side] !== 'skip' || this.board.filter(v => v === 0).length > SKIP_EMPTIES);
     }
 
     counts() {
@@ -130,22 +159,40 @@ class Game {
         const { sq } = command;
         if (!Number.isInteger(sq) || sq < 0 || sq >= this.size * this.size) return this.fail('マスが正しくありません');
         const side = this.sideOf(playerId);
-        if (!this.moves(side).includes(sq)) return this.fail('そこには置けません');
-        this.play(side, sq, this.players[playerId].name);
+        const card = command.card ?? null;
+        if (card !== null && (!this.canUseCard(side) || this.cards[side] !== card)) return this.fail('その特別な手は使えません');
+        const squares = card === 'anywhere' ? anywhereSquares(this.board, this.size)
+            : card === 'skip' ? this.moves(side).filter(s => !cornersOf(this.size).includes(s))
+                : this.moves(side);
+        if (!squares.includes(sq)) return this.fail('そこには置けません');
+        this.play(side, sq, this.players[playerId].name, card);
         if (this.coop && side === 0) this.teamMoves++;
-        this.commands.push({ playerId, command: { type: 'move', sq } });
+        this.commands.push({ playerId, command: { type: 'move', sq, ...(card ? { card } : {}) } });
         return true;
     }
 
     // seat は側。name は打った人の名前
-    play(seat, sq, name) {
-        const { board, flips } = applyMove(this.board, sq, this.seatColor(seat));
+    play(seat, sq, name, card = null) {
+        const color = this.seatColor(seat);
+        const { board, flips } = applyMove(this.board, sq, color);
+        board[sq] = card === 'shield' ? color | SHIELD : color;
         this.board = board;
         this.ply++;
+        this.noCorner = false;
+        if (card) this.cardUsed[seat] = true;
         this.lastMove = { seat, sq, flips };
-        this.log(`${name}：${sqName(sq, this.size)}（${flips.length}個返す）`);
-        this.pushEvent({ type: 'move', seat, sq, flips });
+        this.log(`${name}：${sqName(sq, this.size)}（${flips.length}個返す）${card ? `［特別な手：${CARDS[card].name}］` : ''}`);
+        this.pushEvent({ type: 'move', seat, sq, flips, ...(card ? { card } : {}) });
         const next = 1 - seat;
+        if (card === 'skip') this.noCorner = true;
+        if (this.noCorner && this.moves(seat).length) {
+            // 相手は休み。同じ人がもう一度置く
+            this.current = seat;
+            this.log(`${this.sideName(next)}は1回休み`);
+            this.pushEvent({ type: 'skip', seat: next });
+            return;
+        }
+        this.noCorner = false;
         if (this.moves(next).length) {
             this.current = next;
         } else if (this.moves(seat).length) {

@@ -142,7 +142,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 
 .board {
     position: relative; flex: none;
-    width: min(100cqw, 100cqh - var(--players) - var(--gap)); height: min(100cqw, 100cqh - var(--players) - var(--gap));
+    width: min(100cqw, 100cqh - var(--players) - var(--gap) - var(--cards, 0px)); height: min(100cqw, 100cqh - var(--players) - var(--gap) - var(--cards, 0px));
     display: grid; grid-template-columns: repeat(var(--n, 8), 1fr); grid-template-rows: repeat(var(--n, 8), 1fr); gap: 2px;
     padding: 8px; border-radius: 10px; touch-action: manipulation;
     background: var(--line);
@@ -279,6 +279,18 @@ dialog h2:focus-visible { outline: none; }
 .switches { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 .switches button[aria-checked="true"] { color: #2a1d05; background: var(--gold); }
 .cell.hole { background: #0d2016; box-shadow: inset 0 2px 6px rgba(0, 0, 0, .8); }
+
+/* 特別な手：盤の下の札の欄と、返されない石の印 */
+.play-area.with-cards { --cards: 46px; }
+.card-bar { flex: none; height: 38px; max-width: 100cqw; display: flex; align-items: center; justify-content: center; gap: 10px; }
+.card-list { min-width: 0; display: flex; gap: 10px; overflow: hidden; color: var(--muted); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.card-list .card { display: inline-flex; align-items: center; gap: 4px; }
+.card-list .card.used { opacity: .5; }
+.card-list .stone { width: 16px; height: 16px; }
+#card-use[aria-pressed="true"] { color: #2a1d05; background: var(--gold); }
+.shield { position: absolute; inset: 30%; border: 2px solid var(--gold); border-radius: 3px; transform: rotate(45deg); pointer-events: none; }
+.cards-note { margin: -6px 0; max-width: 330px; color: var(--muted); font-size: 12px; line-height: 1.4; text-align: center; }
+.switches button:disabled { opacity: .35; }
 
 /* title-size（タイトル画面の見出し・開始ボタン・上部バーの寸法。全ゲーム共通の書き方） */
 #screen-title h1[data-title-size="l"] { font-size: clamp(28px, min(11.3vw, 7dvh), 44px); }

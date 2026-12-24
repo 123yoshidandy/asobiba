@@ -12,6 +12,7 @@ import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } fro
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, stoneSvg, COLOR_NAME } from './art.js';
 import { pic } from './help-pictures.js';
+import { CARDS, CARD_FROM } from './special.js';
 import { reviewMoves, reviewView, rivalFlips, passedSeat } from './review.js';
 import { blockedReason } from './game-view.js';
 import { RULES } from './game.js';
@@ -40,7 +41,7 @@ const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動き�
 const chevron = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 
 function loadSettings(key = SETTINGS_KEY) {
-    const defaults = { mode: 'cpu', level: 'normal', color: 1, size: 8, rule: 'normal', blind: 'off', holes: false, opening: 'standard' };
+    const defaults = { mode: 'cpu', level: 'normal', color: 1, size: 8, rule: 'normal', blind: 'off', holes: false, opening: 'standard', cards: false };
     try {
         const saved = loadJson(key, {});
         return {
@@ -51,6 +52,7 @@ function loadSettings(key = SETTINGS_KEY) {
             size: SIZES.includes(saved.size) ? saved.size : defaults.size,
             rule: Object.hasOwn(RULES, saved.rule) ? saved.rule : defaults.rule,
             holes: saved.holes === true,
+            cards: saved.cards === true && saved.mode !== 'coop' && saved.rule !== 'misere',
             opening: saved.opening === 'random' ? 'random' : defaults.opening
         };
     } catch {
@@ -67,6 +69,7 @@ class UI {
         this.settings = loadSettings();
         this.controller = null;
         this.hintSq = null;
+        this.cardOn = false;    // 特別な手を使うところ（次に押したマスで使う）
         this.view = null;
         this.lastSeq = 0;
         this.anim = null;       // 置いた石と返る石の演出 { sq, flips, color }
@@ -89,6 +92,7 @@ class UI {
                 { key: 'rule', label: '遊び方', options: Object.entries(RULES).map(([value, r]) => ({ value, label: r.label })) },
                 { key: 'opening', label: '最初の配置', options: [{ value: 'standard', label: 'ふつう' }, { value: 'random', label: 'ランダム' }] },
                 { key: 'holes', label: '穴あき', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] },
+                { key: 'cards', label: '特別な手（協力・ミゼールとは選べない）', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] },
                 { ...clockSetting(FISCHER_PRESETS), label: '持ち時間（対戦のみ）' },
                 cpuLevelSetting()
             ],
@@ -167,6 +171,7 @@ class UI {
     beginGame(controller) {
         if (this.controller !== controller) this.controller?.stop();
         this.hintSq = null;
+        this.cardOn = false;
         this.resultTimer?.();
         this.resultTimer = null;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
@@ -184,6 +189,7 @@ class UI {
     newGame() {
         saveStartSettings(START_KEY, this.settings);
         const { mode, level, color, size, rule, holes, opening } = this.settings;
+        const cards = this.settings.cards && mode !== 'coop' && rule !== 'misere';
         const cpu = { name: 'CPU', isCPU: true, cpuLevel: level };
         const players = mode === 'two'
             ? [{ name: '黒', isCPU: false }, { name: '白', isCPU: false }]
@@ -193,7 +199,7 @@ class UI {
         if (mode === 'cpu' && color === 2) players.reverse();
         // 協力は席の順を変えず、後手なら相手の側を先手にする
         const team = mode === 'coop' ? { coop: true, ...(color === 2 ? { blackSeat: 1 } : {}) } : {};
-        this.startGame({ players, options: { startedAt: Date.now(), ...team, ...(size !== 8 ? { size } : {}), ...(rule === 'misere' ? { misere: true } : {}), ...(holes ? { holes: true } : {}), ...(opening === 'random' ? { opening } : {}), ...(holes || opening === 'random' ? { seed: createSeed() } : {}) } });
+        this.startGame({ players, options: { startedAt: Date.now(), ...team, ...(size !== 8 ? { size } : {}), ...(rule === 'misere' ? { misere: true } : {}), ...(holes ? { holes: true } : {}), ...(opening === 'random' ? { opening } : {}), ...(cards ? { cards } : {}), ...(holes || opening === 'random' || cards ? { seed: createSeed() } : {}) } });
     }
 
     stopGame() {
@@ -222,6 +228,8 @@ class UI {
         pick('#rule', 'rule');
         $('#opening-random').addEventListener('click', () => this.toggle({ opening: this.settings.opening === 'random' ? 'standard' : 'random' }));
         $('#holes').addEventListener('click', () => this.toggle({ holes: !this.settings.holes }));
+        $('#cards').addEventListener('click', () => this.toggle({ cards: !this.settings.cards }));
+        $('#card-use').addEventListener('click', () => this.toggleCard());
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
@@ -308,6 +316,18 @@ class UI {
 
     onCell(sq) {
         if (!this.myTurn()) return;
+        const card = this.cardOn && this.view.special?.usable ? this.view.special.cards[this.view.current] : null;
+        if (card) {
+            if (!this.view.special.squares.includes(sq)) {
+                music.play('error');
+                this.toast(`そこは選べません（${CARDS[card].desc}）`);
+                return;
+            }
+            this.hintSq = null;
+            this.cardOn = false;
+            this.controller?.send({ type: 'move', sq, card });
+            return;
+        }
         if (!this.view.moves.includes(sq)) {
             music.play('error');
             this.toast(blockedReason(this.view, sq, { hidden: this.blindNow(this.view) !== 'off' }));
@@ -323,6 +343,32 @@ class UI {
         this.resultTimer?.();
         this.resultTimer = null;
         $('#result').close();
+    }
+
+    toggleCard() {
+        if (!this.myTurn() || !this.view.special?.usable) return;
+        this.cardOn = !this.cardOn;
+        this.hintSq = null;
+        music.play(this.cardOn ? 'select' : 'cancel');
+        if (this.cardOn) this.toast(CARDS[this.view.special.cards[this.view.current]].desc);
+        this.render();
+    }
+
+    // 盤の下の札の欄（特別な手を使う対局だけ）
+    renderCardBar(view) {
+        const bar = $('#card-bar');
+        bar.hidden = !view.special;
+        $('.play-area').classList.toggle('with-cards', Boolean(view.special));
+        if (!view.special) return;
+        const blackSeat = view.blackSeat ?? 0;
+        $('#card-list').innerHTML = [blackSeat, 1 - blackSeat].map(seat => {
+            const used = view.special.used[seat];
+            return `<span class="card${used ? ' used' : ''}">${stoneSvg(colorOf(seat, blackSeat))}${used ? '使用済み' : CARDS[view.special.cards[seat]].name}</span>`;
+        }).join('');
+        const usable = this.myTurn() && view.special.usable;
+        $('#card-use').hidden = !usable;
+        $('#card-use').textContent = this.cardOn ? 'やめる' : '使う';
+        $('#card-use').setAttribute('aria-pressed', String(this.cardOn));
     }
 
     // ---- 目隠し ----
@@ -365,6 +411,18 @@ class UI {
         mark('#rule', rule);
         $('#opening-random').setAttribute('aria-checked', String(this.settings.opening === 'random'));
         $('#holes').setAttribute('aria-checked', String(this.settings.holes));
+        // 特別な手と、協力・ミゼールは一緒に選べない（理由を出して押せなくする）
+        const cards = Boolean(this.settings.cards);
+        const blockers = [mode === 'coop' && '協力', rule === 'misere' && 'ミゼール'].filter(Boolean);
+        $('#cards').setAttribute('aria-checked', String(cards));
+        $('#cards').disabled = !cards && blockers.length > 0;
+        document.querySelector('#mode button[data-value="coop"]').disabled = cards;
+        document.querySelector('#rule button[data-value="misere"]').disabled = cards;
+        const note = $('#cards-note');
+        note.hidden = !cards && !blockers.length;
+        note.textContent = cards
+            ? '特別な手では、協力とミゼールは使えません（札は1人1枚で、ミゼールでは札の得と損が入れ替わるため）'
+            : `「特別な手」は、${blockers.join('・')}を外すと選べます`;
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode === 'two'));
         // 協力（席が3つ）では持ち時間を使わない
         const clock = document.querySelector('.clock-setting');
@@ -398,6 +456,10 @@ class UI {
             <p>置けるマスが光ります。押すと置きます。右上の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
             <p>相手が返した石には、次に自分が打つまで細い輪が付きます（目隠しのときは出ません）。パスした側の欄には、次の手まで「パス」と出ます。</p>
             <p>終わったあとは、右上の「もう一度」「結果」が使えます。石の数の欄の左右の矢印で、手順を1手ずつ見返せます。</p>
+            <h3 data-tab="特別な手">特別な手</h3>
+            <p>タイトル画面（オンラインはロビー）の<b>特別な手</b>をオンにすると、始まるときに<b>札が1人1枚</b>配られます。札は盤の下に出て、相手にも見えます。<b>1局に1度だけ</b>、${CARD_FROM + 1}手目から、自分の番に「使う」を押してからマスを押します。使わなければ、ふつうのリバーシです。</p>
+            <ul>${Object.values(CARDS).map(c => `<li><b>${c.name}</b>：${c.desc}</li>`).join('')}</ul>
+            <p>返されない石には金の四角の印が付き、その石を含む並びは返せません（持ち主がはさむときの端にはなります）。置けるマスがないときは、札があってもパスになります。協力・ミゼールとは一緒に選べません。</p>
             <h3 data-tab="ランダム">最初の配置・穴あき</h3>
             <p>タイトル画面（オンラインはロビー）の<b>配置ランダム</b>で、最初の4つの石を、真ん中の 4×4 のどこかに置きます（ひとかたまりで、黒にも白にも置けるマスが4つ以上ある形）。<b>穴あき</b>では、黒い穴（6×6 は2、8×8 は4、10×10 は8）に石を置けず、はさむ並びもそこで切れます。穴の位置は対局ごとに点対称に決まります。</p>
             <h3 data-tab="目隠し">目隠し</h3>
@@ -421,8 +483,10 @@ class UI {
         this.playEvents(view, prev);
         if (!view.over) this.review = null;
         const shown = reviewView(view, this.review);
+        if (!view.special?.usable || !this.myTurn()) this.cardOn = false;
         this.renderPlayers(shown);
         this.renderBoard(shown);
+        this.renderCardBar(shown);
         $('#undo').disabled = !view.canUndo;
         // ヒントと「一手戻す」はローカル対戦だけ
         $('#undo').hidden = Boolean(this.controller.isOnline);
@@ -483,7 +547,8 @@ class UI {
     }
 
     renderBoard(view) {
-        const hints = new Set(this.myTurn() ? view.moves : []);
+        // 特別な手を使うところでは、札で置けるマスを光らせる
+        const hints = new Set(!this.myTurn() ? [] : this.cardOn ? view.special.squares : view.moves);
         const hintColor = colorOf(view.current, view.blackSeat ?? 0);
         const anim = this.anim;
         const last = view.lastMove?.sq ?? null;
@@ -511,7 +576,7 @@ class UI {
                     style = `style="--delay:${(anim.flips.get(sq) * FLIP_STEP_MS + 120) * Motion.speedScale()}ms"`;
                     old = stoneSvg(3 - s, 'old');
                 }
-                disc = `<span class="disc ${cls}" ${style}>${stoneSvg(s, 'new')}${old}${last === sq ? '<span class="last"></span>' : ''}${marked.has(sq) ? '<span class="flipped"></span>' : ''}</span>`;
+                disc = `<span class="disc ${cls}" ${style}>${stoneSvg(s, 'new')}${old}${last === sq ? '<span class="last"></span>' : ''}${marked.has(sq) ? '<span class="flipped"></span>' : ''}${view.shields?.includes(sq) ? '<span class="shield"></span>' : ''}</span>`;
             }
             const hint = hints.has(sq) ? `<span class="hint c${hintColor}"></span>` : '';
             const best = hints.has(sq) && this.hintSq === sq ? ' recommended' : '';
@@ -554,6 +619,8 @@ class UI {
         }
         const pass = fresh.filter(e => e.type === 'pass').at(-1);
         if (pass && !view.over) this.toast(`${this.nameOf(pass.seat)}はパス`);
+        const skip = fresh.filter(e => e.type === 'skip').at(-1);
+        if (skip && !view.over) this.toast(`${this.nameOf(skip.seat)}は1回休み`);
     }
 
     // ---- ダイアログ ----
@@ -580,9 +647,10 @@ class UI {
         const command = this.myTurn() ? this.controller?.hint() : null;
         if (!command) return this.toast('いまはあなたの番ではありません');
         this.hintSq = command.sq;
+        this.cardOn = Boolean(command.card);
         music.play('select');
         this.render();
-        this.toast(`おすすめ：${sqName(command.sq, this.view.size ?? 8)}`);
+        this.toast(`おすすめ：${command.card ? `特別な手「${CARDS[command.card].name}」で ` : ''}${sqName(command.sq, this.view.size ?? 8)}`);
     }
 
     toast(message) {

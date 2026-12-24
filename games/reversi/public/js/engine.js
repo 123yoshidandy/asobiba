@@ -66,7 +66,7 @@ function canMove(b, idx, me, opp, dirs) {
         if (b[i] !== opp) continue;
         i += dir;
         while (b[i] === opp) i += dir;
-        if (b[i] === me) return true;
+        if ((b[i] & 3) === me) return true;
     }
     return false;
 }
@@ -79,7 +79,7 @@ function doMove(b, idx, me, opp, stack, top, dirs) {
         let i = idx + dir;
         let k = 0;
         while (b[i] === opp) { i += dir; k++; }
-        if (k && b[i] === me) {
+        if (k && (b[i] & 3) === me) {
             i = idx + dir;
             while (b[i] === opp) { b[i] = me; stack[top + n++] = i; i += dir; }
         }
@@ -103,8 +103,7 @@ function discDiff(b, me, geo) {
     let d = 0;
     for (let k = 0; k < geo.cells; k++) {
         const s = b[geo.order[k]];
-        if (s === me) d++;
-        else if (s && s !== 3) d--;  // 3 は縁と穴
+        if (s && s !== 3) d += (s & 3) === me ? 1 : -1;  // 3 は縁と穴。4以上は返されない石（下の2ビットが色）
     }
     return d;
 }
@@ -120,16 +119,16 @@ export function evaluate(b, me, opp, n = DEFAULT_SIZE, misere = false) {
     for (let k = 0; k < geo.cells; k++) {
         const idx = order[k];
         const s = b[idx];
-        if (s === me) { score += weight[idx]; discs++; }
-        else if (s === opp) { score -= weight[idx]; discs--; }
+        if ((s & 3) === me && s !== 3) { score += weight[idx]; discs++; }
+        else if ((s & 3) === opp && s !== 3) { score -= weight[idx]; discs--; }
     }
     // 角が埋まっていれば、その隣の重みは消す（足しすぎた分を戻す）
     for (let g = 0; g < 4; g++) {
         const [corner, ...near] = corners[g];
         if (!b[corner]) continue;
         for (const idx of near) {
-            if (b[idx] === me) score -= weight[idx];
-            else if (b[idx] === opp) score += weight[idx];
+            if ((b[idx] & 3) === me && b[idx] !== 3) score -= weight[idx];
+            else if ((b[idx] & 3) === opp && b[idx] !== 3) score += weight[idx];
         }
     }
     const mobilityDiff = mobility(b, me, opp, geo) - mobility(b, opp, me, geo);

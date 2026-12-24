@@ -15,6 +15,8 @@
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { analyze, WIN } from './engine.js';
+import { chooseCard } from './ai-special.js';
+import { withShields } from './special.js';
 import { colorOf, applyMove, legalMoves, sizeOf, other } from './rules.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
@@ -40,7 +42,7 @@ export const isCpuTurn = (game) => !game.isOver() && game.players[game.turnSeat(
 
 export function think(view, level = 'normal') {
     const opt = LEVELS[normalizeLevel(level)];
-    return analyze(view.board, colorOf(view.current, view.blackSeat ?? 0), view.misere ? { ...opt, misere: true } : opt);
+    return analyze(withShields(view.board, view.shields), colorOf(view.current, view.blackSeat ?? 0), view.misere ? { ...opt, misere: true } : opt);
 }
 
 // 見落とし：読まずに指すマス（読んで指すときは null）
@@ -52,7 +54,8 @@ function slipMove(view, opt, random) {
     const corners = [0, n - 1, n * (n - 1), n * n - 1];
     // 角が取れるときは、読んで指す
     if (!view.misere && moves.some(sq => corners.includes(sq))) return null;
-    const boards = moves.map(sq => [sq, applyMove(view.board, sq, color).board]);
+    const current = withShields(view.board, view.shields);
+    const boards = moves.map(sq => [sq, applyMove(current, sq, color).board]);
     // 相手の石をすべて返せる手があるときも、読んで指す（ふつうは勝ち、ミゼールは避ける）
     if (boards.some(([, b]) => !b.includes(other(color)))) return null;
     if (random() >= opt.slip) return null;
@@ -74,7 +77,8 @@ export function chooseMove(view, level = 'normal') {
         const sq = slipMove(view, opt, random);
         if (sq !== null) return sq;
     }
-    const { scored } = think(view, level);
+    // 1回休みで続けて打つ手は角に置けないので、置けるマスに絞る
+    const scored = think(view, level).scored.filter(x => !view.moves || view.moves.includes(x.sq));
     if (!scored.length) return null;
     let best = null;
     let bestScore = -Infinity;
@@ -90,6 +94,8 @@ export function chooseMove(view, level = 'normal') {
 }
 
 export function decide(view, level = 'normal') {
+    const card = chooseCard(view, normalizeLevel(level), cpuRandom(view));
+    if (card) return card;
     const sq = chooseMove(view, level);
     return sq === null ? null : { type: 'move', sq };
 }

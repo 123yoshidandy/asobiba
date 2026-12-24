@@ -13,8 +13,9 @@
  * どちらも options に入れて記録し、記録から同じゲームを再現する（既定のままなら options に入れない）
  */
 
-import Game, { PLAYERS, COMMAND_FIELDS, RULES, normalizeOptions } from '../../public/js/game.js';
+import Game, { PLAYERS, COMMAND_FIELDS, RULES, normalizeOptions, specialConflict } from '../../public/js/game.js';
 import { SIZES } from '../../public/js/rules.js';
+import { GameError } from 'netplay-kit/server/room-service.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
@@ -22,16 +23,24 @@ import { withClockDefinition, FISCHER_PRESETS } from '../../public/js/clock-kit.
 
 const DEFAULT_SIZE = '8';
 
+// 特別な手と一緒に使えない決まり（協力・ミゼール）は、理由を出して断る
+function withCards(settings) {
+    const reason = settings.cards === 'on' ? specialConflict({ coop: settings.team === 'coop', misere: settings.rule === 'misere' }) : null;
+    if (reason) throw new GameError(reason);
+    return settings;
+}
+
 // ロビーで決める盤の大きさ（文字で持つ）と遊び方（RULES の名前）
 const level = levelSettings(normalizeLevel, {
     base: {
-        defaults: () => ({ size: DEFAULT_SIZE, rule: 'normal', holes: 'off', opening: 'standard', team: 'versus', first: 'random' }),
-        validate: (patch, current) => ({
+        defaults: () => ({ size: DEFAULT_SIZE, rule: 'normal', holes: 'off', opening: 'standard', cards: 'off', team: 'versus', first: 'random' }),
+        validate: (patch, current) => withCards({
             size: SIZES.map(String).includes(String(patch?.size)) ? String(patch.size) : current?.size ?? DEFAULT_SIZE,
             rule: Object.hasOwn(RULES, patch?.rule) ? patch.rule : current?.rule ?? 'normal',
             holes: ['off', 'on'].includes(patch?.holes) ? patch.holes : current?.holes ?? 'off',
             opening: ['standard', 'random'].includes(patch?.opening) ? patch.opening : current?.opening ?? 'standard',
             team: ['versus', 'coop'].includes(patch?.team) ? patch.team : current?.team ?? 'versus',
+            cards: ['off', 'on'].includes(patch?.cards) ? patch.cards : current?.cards ?? 'off',
             first: ['random', 'team', 'cpu'].includes(patch?.first) ? patch.first : current?.first ?? 'random'
         })
     }
@@ -55,7 +64,9 @@ const definition = {
         // 穴と最初の配置は、サーバーの乱数のシードから決める（記録に残り、同じ盤を再現できる）
         const holes = settings?.holes === 'on';
         const opening = settings?.opening === 'random' ? 'random' : 'standard';
-        if (holes || opening === 'random') Object.assign(options, { holes, opening, seed: Math.floor((random ?? Math.random)() * 2 ** 32) });
+        // 札も同じシードから配る
+        const cards = settings?.cards === 'on' && !specialConflict({ coop, misere: settings?.rule === 'misere' });
+        if (holes || opening === 'random' || cards) Object.assign(options, { holes, opening, cards, seed: Math.floor((random ?? Math.random)() * 2 ** 32) });
         const roster = coop ? [...players, { name: 'CPU', isCPU: true }] : players;
         return new Game(level.players(roster, settings), normalizeOptions(options));
     },

@@ -223,7 +223,7 @@ describe('オンライン対戦の設定', () => {
     const create = (settings) => definition.create({ players: [{ name: 'A' }, { name: 'B' }], firstSeat: 0, settings });
 
     it('既定の設定（8×8・ふつう）は、従来と同じゲームを作る', () => {
-        expect(definition.settings.defaults()).toEqual({ size: '8', rule: 'normal', holes: 'off', opening: 'standard', team: 'versus', first: 'random', level: 'normal', clock: 'none' });
+        expect(definition.settings.defaults()).toEqual({ size: '8', rule: 'normal', holes: 'off', opening: 'standard', cards: 'off', team: 'versus', first: 'random', level: 'normal', clock: 'none' });
         const game = create(definition.settings.defaults());
         expect(game.size).toBe(8);
         expect(game.misere).toBe(false);
@@ -233,9 +233,9 @@ describe('オンライン対戦の設定', () => {
 
     it('大きさと遊び方を、サーバーの側で確かめて、決めた設定で作る', () => {
         const current = definition.settings.defaults();
-        expect(definition.settings.validate({ size: '10', rule: 'misere' }, current)).toEqual({ size: '10', rule: 'misere', holes: 'off', opening: 'standard', team: 'versus', first: 'random', level: 'normal', clock: 'none' });
-        expect(definition.settings.validate({ size: '7', rule: 'strange' }, { size: '6', rule: 'misere' })).toEqual({ size: '6', rule: 'misere', holes: 'off', opening: 'standard', team: 'versus', first: 'random', level: 'normal', clock: 'none' });
-        expect(definition.settings.validate({ size: 6 }, current)).toEqual({ size: '6', rule: 'normal', holes: 'off', opening: 'standard', team: 'versus', first: 'random', level: 'normal', clock: 'none' });
+        expect(definition.settings.validate({ size: '10', rule: 'misere' }, current)).toEqual({ size: '10', rule: 'misere', holes: 'off', opening: 'standard', cards: 'off', team: 'versus', first: 'random', level: 'normal', clock: 'none' });
+        expect(definition.settings.validate({ size: '7', rule: 'strange' }, { size: '6', rule: 'misere' })).toEqual({ size: '6', rule: 'misere', holes: 'off', opening: 'standard', cards: 'off', team: 'versus', first: 'random', level: 'normal', clock: 'none' });
+        expect(definition.settings.validate({ size: 6 }, current)).toEqual({ size: '6', rule: 'normal', holes: 'off', opening: 'standard', cards: 'off', team: 'versus', first: 'random', level: 'normal', clock: 'none' });
         expect(definition.settings.validate(null, current)).toEqual(current);
         const game = create({ size: '6', rule: 'misere' });
         expect(game.size).toBe(6);
