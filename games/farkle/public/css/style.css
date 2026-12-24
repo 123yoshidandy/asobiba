@@ -329,7 +329,7 @@ dialog h2:focus-visible { outline: none; }
     color: #3a2600;
     font-size: 22px;
     font-weight: 800;
-    white-space: nowrap;
+    width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; text-align: center; overflow-wrap: anywhere;
     box-shadow: 0 8px 30px rgba(0, 0, 0, .5);
     transform: translate(-50%, -50%) scale(.6);
     opacity: 0;
