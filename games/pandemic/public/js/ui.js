@@ -10,7 +10,7 @@ import {
     isCityCard, isEventCard, eventOf, cardColor, cardName
 } from './cities.js';
 import { mapSvg, miniMapSvg, shortestPath, pawnPositions, DISEASE_COLORS } from './map.js';
-import { applyMapZoom, initMapZoom } from './map-zoom.js';
+import { applyMapZoom, initMapZoom, resetMapZoom } from './map-zoom.js';
 import { HELP_HTML } from './help.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
@@ -256,12 +256,14 @@ export default class UI {
         clearTimeout(this.newsTimer);
         $('news').classList.remove('show');
         this.mover = null;
+        // 先に消す。残っていると、下の setPick が前の対局を描き直し、知らせの番号や知らせが戻る
+        this.view = null;
+        resetMapZoom();
         this.closeSheet();
         this.setPick(null);
         this.controller = controller;
         $('screen-title').hidden = true;
         $('screen-game').hidden = false;
-        this.view = null;
         this.cancelResult?.();
         this.update();
     }

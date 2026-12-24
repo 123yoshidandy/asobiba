@@ -40,6 +40,13 @@ function apply(map) {
     return w / rect.width;
 }
 
+// 対局を始めるときに呼ぶ（前の対局で見ていた場所を残さない）
+export function resetMapZoom() {
+    state.zoom = DEFAULT_ZOOM;
+    state.cx = null;
+    state.cy = null;
+}
+
 // 描き直したあとに呼ぶ
 export function applyMapZoom(map) {
     apply(map);
