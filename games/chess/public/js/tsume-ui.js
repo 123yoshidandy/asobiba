@@ -1,7 +1,7 @@
 /**
  * 詰めチェスの画面（問題の一覧と、1問を解く画面）。通常の対局（ui.js）とは別の画面で、対局の状態や保存には触れない
  * - 白（攻め方）を人が指し、黒は詰むまでがいちばん長くなる手で応じる
- * - 詰まなくなる手を指したら知らせて、その手の前に戻せる。ヒント（動かす駒）・答え・最初から・次の問題
+ * - 詰まなくなる手を指したら知らせて、その手の前に戻せる。ヒント（動かす駒、もう一度で手）・答え・最初から・次の問題
  */
 
 import { Position, moveFrom, moveTo, movePromo, moveToUci, sqName } from './rules.js';
@@ -110,6 +110,7 @@ export default class TsumeUI {
         this.selected = null;
         this.peek = null;
         this.hintSquare = null;
+        this.hintTarget = null;  // ヒントを2回押したときの行き先
         this.last = null;
         this.anim = null;
         this.failed = null;    // 詰まなくなった手を指したあとの、戻すための状態
@@ -184,6 +185,7 @@ export default class TsumeUI {
         this.anim = Motion.enabled() ? this.last : null;
         this.selected = null;
         this.hintSquare = null;
+        this.hintTarget = null;
         music.play(capture ? 'capture' : 'place');
     }
 
@@ -263,9 +265,13 @@ export default class TsumeUI {
         this.takeBack();
         const move = this.solutionMove();
         if (move === null) return;
+        // 1回目は駒だけ、もう一度押すと行き先（成る駒）まで
+        const full = !!this.hintSquare;
         this.hintSquare = sqName(moveFrom(move));
+        this.hintTarget = full ? sqName(moveTo(move)) : null;
         this.selected = null;
-        this.message(`ヒント：${this.hintSquare} の駒を動かします`);
+        const promo = movePromo(move) ? `（${PIECE_NAME[moveToUci(move)[4]]}に成る）` : '';
+        this.message(full ? `ヒント：${this.hintSquare} の駒を ${this.hintTarget} へ${promo}` : `ヒント：${this.hintSquare} の駒を動かします`);
         this.render();
     }
 
@@ -326,7 +332,7 @@ export default class TsumeUI {
             const cls = ['cell', (row + col) % 2 ? 'dark' : 'light'];
             if (this.last && (this.last.from === sq || this.last.to === sq)) cls.push('last');
             if (sq === this.selected) cls.push('selected');
-            if (sq === this.hintSquare) cls.push('recommended');
+            if (sq === this.hintSquare || sq === this.hintTarget) cls.push('recommended');
             if (sq === check) cls.push('check');
             if (movable.has(sq)) cls.push('movable');
             if (threats.has(i)) cls.push('threat');

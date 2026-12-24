@@ -104,6 +104,14 @@ describe('詰めチェスの画面', () => {
         expect(ui.pos.fen()).toBe(new Position(ui.problem.p).fen());
     });
 
+    it('ヒントは2回目で行き先まで示す', () => {
+        openProblem(1, 0);
+        page.click('#tsume-hint');
+        expect(ui.hintTarget).toBeNull();
+        page.click('#tsume-hint');
+        expect(ui.hintTarget).toBe(ui.problem.k.slice(2, 4));
+    });
+
     it('ヒントは動かす駒を示し、解けば印が付く', () => {
         openProblem(1, 0);
         page.click('#tsume-hint');
