@@ -11,7 +11,7 @@
 
 import { aimPoint } from './board.js';
 import { nextAim } from './checkout.js';
-import { CRICKET_TARGETS, ownerOf } from './game.js';
+import { CRICKET_TARGETS, SHANGHAI_RINGS, ownerOf } from './game.js';
 import { createRandom } from './random.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
@@ -61,8 +61,20 @@ export function chooseAim(game, seat, profile, random) {
         return { kind: a.kind, number: a.number, x: a.aim.x, y: a.aim.y, label: a.label };
     }
     if (mode === 'countup') return named('T', 20);
+    if (mode === 'shanghai') return chooseShanghaiAim(game, profile);
     if (mode === 'territory') return chooseTerritoryAim(game, seat, profile);
     return chooseCricketAim(game, seat, profile);
+}
+
+// シャンハイ：今の数字のトリプルを狙う。つよいは、1回の番で2種類そろったら、残りの1種類を狙う
+function chooseShanghaiAim(game, profile) {
+    const target = game.round;
+    if (profile.smart) {
+        const rings = new Set(game.state.turn.throws.filter(t => t.number === target).map(t => t.ring));
+        const missing = SHANGHAI_RINGS.filter(ring => !rings.has(ring));
+        if (missing.length === 1) return named({ single: 'S', double: 'D', triple: 'T' }[missing[0]], target);
+    }
+    return named('T', target);
 }
 
 // 陣取り：まだだれも取っていない数字を狙う。つよいは相手が取りかけの数字も邪魔し、ふつうは自分の取りかけを続け、やさしいは順番どおり
