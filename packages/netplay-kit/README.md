@@ -57,7 +57,7 @@ export default {
     maxNameLength: 12,
     roomTtlSeconds: 172800,   // 部屋は最後の操作からこの秒数で消える（既定 2日）
     maxCpuSteps: 1000,        // CPU が止まらなくなったときの安全装置
-    leaveEffect: 'cpu',       // 対戦中に抜けた席の扱い（画面の確認・通知の文に使う）：'cpu'（CPU が引き継ぐ）/ 'forfeit'（抜けた人の負け）/ 'stop'（引き継がずに抜ける）。省略すると onPlayerGone があれば 'cpu'、なければ 'stop'
+    leaveEffect: 'cpu',       // 対戦中に抜けた席の扱い（画面の確認・通知の文に使う）：'cpu'（CPU が引き継ぐ）/ 'forfeit'（抜けた人の負け）/ 'stop'（引き継がずに抜ける）/ 'resign'（自分で出たら負け、切断した席を替えたら CPU）。設定で変わるなら (settings) => 扱い の関数。省略すると onPlayerGone があれば 'cpu'、なければ 'stop'
     disconnectGraceMs: 30000, // 対戦中に切断した席を、残った人が CPU に替えられるようになるまでの時間（ミリ秒。Infinity で替えられなくする。「切断した席」の節を参照）
     maxSpectators: 0,         // 観戦者の上限（つながっている人の数。既定 0 で観戦なし）。「観戦」の節を参照
     maxMessageLength: 8192,   // 端末から受け付けるメッセージの大きさの上限（JSON の文字数）
@@ -290,6 +290,7 @@ export default {
 - 挙動：`reason` が `'left'` 以外（切断）か、終局済みなら `ctx.ignore()`。そうでなければ `ctx.game.players[seat].isCPU = true`。切断席の CPU 切替（`takeover: true`）でも同じ（reason は `'left'` で届く）
 - `isOver`：`(game) => boolean` の関数、または `game` のメソッド・プロパティ名の文字列。省略すると `game.isOver` を見る（`isOver()` のメソッドでも `isOver` のプロパティでもよい）
 - `cpuLevel`：文字列、または `(game, seat, settings) => 文字列`（`settings` は部屋の今の設定）。指定すると `players[seat].cpuLevel` に入れる（省略すると触らない）
+- `onLeave`：`(game, seat) => boolean`。自分で部屋を出たとき（`takeover` でないとき）だけ呼ばれる。投了などで終局させて `true` を返すと、CPU は引き継がない。`false` なら CPU が引き継ぐ。定義に `leaveEffect: 'resign'` も書く（将棋・チェス・囲碁・五目並べ）
 - 記録（`persist`・setup）にも CPU を写すなど、引き継ぎに別の処理が要るゲーム、代行（`proxy`）で続けるゲームは、これまでどおり `onPlayerGone` を自分で書く
 
 ### CPU の強さの設定（levelSettings）
@@ -601,3 +602,4 @@ expect(server.store.writes).toBe(...);              // 保存・読み込みの�
 - 1.30.0：サーバー：①切断中にホストがゲームを変えても、token が席か観戦者のものなら、元のゲームの接続から部屋に戻れる（画面は `lobby.game` を見て移る）／②記録の API は、どんなゲームの名前の記録も読める。`createStatsHandler({ knownGames })` を渡すと、`POST /results` は一覧にない名前を 400 で断り、`PUT /favorites` は除く（保存済みの名前は残す。web-games の一覧は `scripts/build-server.mjs` が入れる）／③残っている人の席がない部屋では CPU を進めない／④保存がぶつかったときは8回まで試し、やり直す前に 10〜50 ミリ秒の乱数の待ちを入れる（`RoomService` の `retryWait` で差し替える。テストの道具は待たない）。同期：サーバー側を写す道（`--server-dir`）をなくした。画面側の部品は変わらないので、ゲームへの同期は要らない
 - 1.31.0：画面：返事を待つ間に「やめる」と、あとから入口が開いたり部屋を作ったりするのを直した／前の部屋の参加情報があれば、`open()` で先に戻るのを試し、入口の「戻る」で退出しない／返事のない接続を ping で見つけて捨てる／つなぎ直しの `join` の時間切れと送り直し、`roomLost`／切断中に送るたびに接続しない（`net.isReady()`）／切断中の退出が、次の部屋の参加情報を消さない／部屋を作る返事の時間切れ（`createAndEnter`）／ホストのロビーで、切断から `disconnectGraceMs` がたった人にも「外す」を出す。ゲームへの同期が要る
 - 1.32.0：画面：切断した席の通知を［待つ］で閉じても、切れたままなら60秒後に出し直す
+- 1.33.0：`cpuTakesOver` の `onLeave` と、`leaveEffect: 'resign'`（自分で部屋を出たら負け。切断した席を替えたときは CPU が引き継ぐ）。`leaveEffect` は、部屋の設定を受け取る関数でも書ける。ゲームへの同期が要る

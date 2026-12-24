@@ -6,7 +6,7 @@
  *
  *   settings: level,
  *   create: ({ players, settings }) => new Game(level.players(players, settings), …),
- *   onPlayerGone: level.takeover(),                              // 抜けた席を引き継ぐ CPU にも、選んだ強さを使う
+ *   onPlayerGone: level.takeover(),                              // 抜けた席を引き継ぐ CPU にも、選んだ強さを使う（cpuTakesOver の isOver・onLeave も渡せる）
  *
  *   export default level.remember({ … });                        // Game が players の cpuLevel を覚えないゲーム（下の remember）
  *

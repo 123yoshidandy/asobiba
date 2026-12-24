@@ -14,12 +14,16 @@
  *   isOver:   終局かどうか。関数 (game) => boolean、または game のプロパティ／メソッド名の文字列。
  *             省略すると game.isOver を見る（isOver() のメソッドでも isOver のプロパティでもよい）
  *   cpuLevel: CPU にした席の cpuLevel。文字列、または (game, seat, settings) => 文字列（settings は部屋の今の設定。省略すると触らない）
+ *   onLeave:  自分で部屋を出たとき（takeover でないとき）に、CPU の代わりにする処理 (game, seat) => boolean。
+ *             投了などで終局させたら true を返す。false なら、いつもどおり CPU が引き継ぐ。
+ *             使うゲームは、定義に leaveEffect: 'resign' も書く（退出の確認の文が「あなたの負け」になる）
  */
 
-export function cpuTakesOver({ isOver, cpuLevel } = {}) {
+export function cpuTakesOver({ isOver, cpuLevel, onLeave } = {}) {
     const finished = toFinished(isOver);
-    return function onPlayerGone(ctx, { seat, reason }) {
+    return function onPlayerGone(ctx, { seat, reason, takeover }) {
         if (reason !== 'left' || finished(ctx.game)) return ctx.ignore();
+        if (!takeover && onLeave?.(ctx.game, seat)) return;
         const player = ctx.game.players[seat];
         player.isCPU = true;
         if (cpuLevel !== undefined) player.cpuLevel = typeof cpuLevel === 'function' ? cpuLevel(ctx.game, seat, ctx.settings) : cpuLevel;
