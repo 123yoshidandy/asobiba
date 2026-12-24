@@ -36,10 +36,10 @@ export default {
         const want = lobby.settings?.count;
         const have = lobby.players.filter(p => !p.left).length;
         if (want === '2' && have !== SEVENTEEN_PLAYERS) return '17歩の設定です。2人にしてください';
-        if (want === '2' && lobby.settings?.tiles === 'clear') return '17歩では透ける牌は使えません。「ふつうの牌」にしてください';
+        const seventeen = have === SEVENTEEN_PLAYERS && !['3', '4'].includes(want);
+        if (seventeen && lobby.settings?.tiles === 'clear') return '17歩では透ける牌は使えません。「ふつうの牌」にしてください';
         if (want === '3' && have !== SANMA_PLAYERS) return '3人打ちの設定です。3人にしてください';
         if (want === '4' && have !== PLAYER_COUNT) return '4人打ちの設定です。4人そろえてください（CPU も足せます）';
-        if (want !== '2' && have === SEVENTEEN_PLAYERS) return '2人は17歩の勝負です。人数の設定で「17歩（2人）」を選んでください';
         return null;
     },
 
