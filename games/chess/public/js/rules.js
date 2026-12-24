@@ -9,6 +9,7 @@
  * - キャスリングは、権利・間の空き・キングがチェックされていない・通るマスと行き先が攻撃されていない、のすべてを見る
  * - アンパッサンのマス（ep）は、取れる相手のポーンが隣にいるときだけ立てる（同じ局面の判定と読みの表をそろえるため）
  * - 局面の指紋（Zobrist の 64 ビットを 32 ビット 2つで持つ）を、指すたびに差分で更新する
+ * - 取った駒を打てる遊び方では、持ち駒（pocket）と、成った駒の印（promoted。取るとポーンに戻る）を持つ。打つ手は to と打つ駒の種類だけの整数（DROP の印）
  */
 
 import { nextRandom } from './random.js';
@@ -83,6 +84,13 @@ export const pieceOf = (color, type) => (color << 3) | type;
 export const colorOf = (p) => p >> 3;
 export const typeOf = (p) => p & 7;
 
+// 持ち駒を打つ手（移動元はない）
+const DROP = 1 << 19;
+export const isDrop = (m) => (m & DROP) !== 0;
+export const dropType = (m) => (m >> 14) & 7;
+export const encodeDrop = (to, type) => (to << 7) | (type << 14) | DROP;
+export const DROP_TYPES = [PAWN, KNIGHT, BISHOP, ROOK, QUEEN];
+
 export const moveFrom = (m) => m & 127;
 export const moveTo = (m) => (m >> 7) & 127;
 export const movePromo = (m) => (m >> 14) & 7;
@@ -101,7 +109,8 @@ const ROOK_D = [1, -1, 16, -16];
 
 export const LETTER = { [PAWN]: 'p', [KNIGHT]: 'n', [BISHOP]: 'b', [ROOK]: 'r', [QUEEN]: 'q', [KING]: 'k' };
 const TYPE_OF_LETTER = { p: PAWN, n: KNIGHT, b: BISHOP, r: ROOK, q: QUEEN, k: KING };
-export const promoOfLetter = (letter) => ({ n: KNIGHT, b: BISHOP, r: ROOK, q: QUEEN })[letter] ?? 0;
+// k は「負けたほうが勝ち」だけで成れる
+export const promoOfLetter = (letter) => ({ n: KNIGHT, b: BISHOP, r: ROOK, q: QUEEN, k: KING })[letter] ?? 0;
 
 // 動かしたり取られたりしたマスで消えるキャスリングの権利（1 白の短い側・2 白の長い側・4 黒の短い側・8 黒の長い側）
 // どのマスで消えるかは、キングとルークの最初のマスで決まる（局面ごとに setFen で作る。ふつうの並びでは e1・a1・h1・e8・a8・h8）
@@ -125,13 +134,18 @@ function zobristTable(count) {
     return { lo, hi };
 }
 // 駒（16）× マス（128）、手番、キャスリングの権利（16）、アンパッサンの列（8）
-const Z = zobristTable(16 * 128 + 1 + 16 + 8 + 8);
+// 持ち駒の数（色 × 種類 × 0〜16）と、成った駒の印（マス）は、打てる遊び方だけで使う
+const Z = zobristTable(16 * 128 + 1 + 16 + 8 + 8 + 2 * 8 * 17 + 128);
 const Z_SIDE = 16 * 128;
 const Z_CASTLE = Z_SIDE + 1;
 const Z_EP = Z_CASTLE + 16;
 const Z_CHECKS = Z_EP + 8;    // 王手の回数（色 × 回数 0〜3）
 
-const STACK = 9; // 1手ごとに戻すための値の数
+const Z_POCKET = Z_CHECKS + 8;
+const Z_PROMOTED = Z_POCKET + 2 * 8 * 17;
+const pocketKey = (color, type, count) => Z_POCKET + (color * 8 + type) * 17 + count;
+
+const STACK = 10; // 1手ごとに戻すための値の数
 
 // 中央の4マス（d4・e4・d5・e5）。王が着いたら勝ちの遊び方で使う
 export const isHillSquare = (sq) => ((sq & 7) === 3 || (sq & 7) === 4) && ((sq >> 4) === 3 || (sq >> 4) === 4);
@@ -139,9 +153,14 @@ export const isHillSquare = (sq) => ((sq & 7) === 3 || (sq & 7) === 4) && ((sq >
 export class Position {
     // goal：'threecheck'（王手を3回かけたら勝ち）・'hill'（王が中央に着いたら勝ち）。ふつうは null
     // fog：霧の遊び方。王手を考えず、駒の動きとして正しい手がすべて指せる
-    constructor(fen = START_FEN, { goal = null, fog = false } = {}) {
+    // goal：'anti'（負けたほうが勝ち。取れる手は必ず取る。王はふつうの駒で、王手・詰み・キャスリングはなく、ポーンは王にも成れる）
+    // drops：取った駒を持ち駒にして打てる
+    constructor(fen = START_FEN, { goal = null, fog = false, drops = false } = {}) {
         this.goal = goal;
         this.fog = fog;
+        this.drops = drops;
+        this.pocket = [new Int8Array(7), new Int8Array(7)];
+        this.promoted = new Uint8Array(128);
         this.checks = [0, 0];       // 色ごとの、王手をかけた回数
         this.board = new Int8Array(128);
         this.turn = WHITE;
@@ -159,6 +178,10 @@ export class Position {
         this.undo = new Int32Array(STACK * 1024);
         this.sp = 0;
         this.setFen(fen);
+    }
+
+    get anti() {
+        return this.goal === 'anti';
     }
 
     // ---- FEN ----
@@ -189,9 +212,9 @@ export class Position {
             }
             if (file !== 8) throw new Error('FEN の段の長さが正しくありません');
         });
-        if (this.kings[WHITE] < 0 || this.kings[BLACK] < 0) throw new Error('キングがいません');
+        if (!this.anti && (this.kings[WHITE] < 0 || this.kings[BLACK] < 0)) throw new Error('キングがいません');
         this.turn = side === 'b' ? BLACK : WHITE;
-        this.setCastling(castling);
+        this.setCastling(this.anti ? '-' : castling);
         this.ep = -1;
         if (ep !== '-' && isSquareName(ep)) {
             const sq = sqOf(ep);
@@ -201,6 +224,8 @@ export class Position {
         this.fullmove = Number(full) || 1;
         this.sp = 0;
         this.checks = [0, 0];
+        this.pocket.forEach(counts => counts.fill(0));
+        this.promoted.fill(0);
         this.computeHash();
         return this;
     }
@@ -302,6 +327,19 @@ export class Position {
                 hi ^= Z.hi[Z_CHECKS + color * 4 + this.checks[color]];
             }
         }
+        if (this.drops) {
+            for (let color = 0; color < 2; color++) {
+                for (const type of DROP_TYPES) {
+                    lo ^= Z.lo[pocketKey(color, type, this.pocket[color][type])];
+                    hi ^= Z.hi[pocketKey(color, type, this.pocket[color][type])];
+                }
+            }
+            for (let sq = 0; sq < 128; sq++) {
+                if (!this.promoted[sq]) continue;
+                lo ^= Z.lo[Z_PROMOTED + sq];
+                hi ^= Z.hi[Z_PROMOTED + sq];
+            }
+        }
         this.hashLo = lo;
         this.hashHi = hi;
     }
@@ -359,6 +397,7 @@ export class Position {
     }
 
     inCheck(color = this.turn) {
+        if (this.anti) return false;
         return this.attacked(this.kings[color], color ^ 1);
     }
 
@@ -372,6 +411,9 @@ export class Position {
         const forward = us === WHITE ? 16 : -16;
         const startRank = us === WHITE ? 1 : 6;
         const lastRank = us === WHITE ? 7 : 0;
+        // クイーンのほかの成り先（負けたほうが勝ちでは、王にも成れる）
+        const others = this.anti ? [ROOK, BISHOP, KNIGHT, KING] : [ROOK, BISHOP, KNIGHT];
+        const underPromote = (from, to) => { for (const type of others) out.push(encodeMove(from, to, type)); };
         for (let from = 0; from < 128; from++) {
             if (!onBoard(from)) {
                 from += 7;
@@ -386,7 +428,7 @@ export class Position {
                 if (onBoard(one) && !b[one]) {
                     if (promotes) {
                         out.push(encodeMove(from, one, QUEEN));
-                        if (!capturesOnly) out.push(encodeMove(from, one, ROOK), encodeMove(from, one, BISHOP), encodeMove(from, one, KNIGHT));
+                        if (!capturesOnly) underPromote(from, one);
                     } else if (!capturesOnly) {
                         out.push(encodeMove(from, one));
                         const two = one + forward;
@@ -400,7 +442,7 @@ export class Position {
                     if (target && colorOf(target) === them) {
                         if (promotes) {
                             out.push(encodeMove(from, to, QUEEN));
-                            if (!capturesOnly) out.push(encodeMove(from, to, ROOK), encodeMove(from, to, BISHOP), encodeMove(from, to, KNIGHT));
+                            if (!capturesOnly) underPromote(from, to);
                         } else {
                             out.push(encodeMove(from, to));
                         }
@@ -434,8 +476,22 @@ export class Position {
                 }
             }
         }
-        if (!capturesOnly) this.generateCastling(out);
+        if (!capturesOnly) {
+            this.generateCastling(out);
+            if (this.drops) this.generateDrops(out);
+        }
         return out;
+    }
+
+    // 持ち駒を空いたマスへ打つ手。ポーンは1段目と8段目に打てない
+    generateDrops(out) {
+        const counts = this.pocket[this.turn];
+        for (const type of DROP_TYPES) {
+            if (!counts[type]) continue;
+            const from = type === PAWN ? 16 : 0;
+            const end = type === PAWN ? 112 : 128;
+            for (let sq = from; sq < end; sq++) if (onBoard(sq) && !this.board[sq]) out.push(encodeDrop(sq, type));
+        }
     }
 
     // キャスリング：キングとルークの間、キングとルークの行き先までのマスが（その2つ以外）空いていて、
@@ -472,6 +528,11 @@ export class Position {
     // 合法手（指したあとに自分のキングが攻撃されない手）
     legalMoves() {
         const moves = this.generate([]);
+        if (this.anti) {
+            // 取れる手があるときは、必ず取る
+            const captures = moves.filter(m => this.isCapture(m));
+            return captures.length ? captures : moves;
+        }
         if (this.fog) return moves;
         const legal = [];
         for (const m of moves) {
@@ -483,12 +544,16 @@ export class Position {
         return legal;
     }
 
+    isCapture(m) {
+        return !isDrop(m) && moveFlag(m) !== FLAG_CASTLE && (moveFlag(m) === FLAG_EP || !!this.board[moveTo(m)]);
+    }
+
     // ---- 指す・戻す ----
 
     // 指す。自分のキングが取られる形になったら戻して false を返す（そのときは何も変わらない）
     make(m) {
         this.makeUnchecked(m);
-        if (this.attacked(this.kings[this.turn ^ 1], this.turn)) {
+        if (!this.anti && this.attacked(this.kings[this.turn ^ 1], this.turn)) {
             this.unmake();
             return false;
         }
@@ -496,6 +561,7 @@ export class Position {
     }
 
     makeUnchecked(m) {
+        if (m & DROP) return this.makeDrop(m);
         const b = this.board;
         const from = m & 127;
         const to = (m >> 7) & 127;
@@ -518,6 +584,7 @@ export class Position {
         u[s + 6] = this.hashHi;
         u[s + 7] = this.fullmove;
         u[s + 8] = this.checks[0] | (this.checks[1] << 8);
+        u[s + 9] = this.drops ? this.promoted[from] | (this.promoted[capSq] << 1) : 0;
         this.sp = s + STACK;
 
         let lo = this.hashLo;
@@ -532,6 +599,30 @@ export class Position {
             b[capSq] = 0;
             lo ^= Z.lo[captured * 128 + capSq];
             hi ^= Z.hi[captured * 128 + capSq];
+        }
+        if (this.drops) {
+            if (captured) {
+                // 成った駒は、取るとポーンに戻る
+                const type = this.promoted[capSq] ? PAWN : captured & 7;
+                const count = this.pocket[us][type]++;
+                lo ^= Z.lo[pocketKey(us, type, count)] ^ Z.lo[pocketKey(us, type, count + 1)];
+                hi ^= Z.hi[pocketKey(us, type, count)] ^ Z.hi[pocketKey(us, type, count + 1)];
+                if (this.promoted[capSq]) {
+                    this.promoted[capSq] = 0;
+                    lo ^= Z.lo[Z_PROMOTED + capSq];
+                    hi ^= Z.hi[Z_PROMOTED + capSq];
+                }
+            }
+            if (flag !== FLAG_CASTLE && (promo || this.promoted[from])) {
+                if (this.promoted[from]) {
+                    this.promoted[from] = 0;
+                    lo ^= Z.lo[Z_PROMOTED + from];
+                    hi ^= Z.hi[Z_PROMOTED + from];
+                }
+                this.promoted[to] = 1;
+                lo ^= Z.lo[Z_PROMOTED + to];
+                hi ^= Z.hi[Z_PROMOTED + to];
+            }
         }
         if (flag === FLAG_CASTLE) {
             // キングとルークを両方どけてから置く（チェス960 では行き先が、もう一方の最初のマスと重なることがある）
@@ -564,6 +655,41 @@ export class Position {
             hi ^= Z.hi[Z_EP + (this.ep & 7)];
         }
         this.halfmove = ((p & 7) === PAWN || captured) ? 0 : this.halfmove + 1;
+        this.endTurn(us, lo, hi);
+    }
+
+    makeDrop(m) {
+        const to = (m >> 7) & 127;
+        const type = (m >> 14) & 7;
+        const us = this.turn;
+        const u = this.undo;
+        const s = this.sp;
+        u[s] = m;
+        u[s + 2] = this.castling;
+        u[s + 3] = this.ep;
+        u[s + 4] = this.halfmove;
+        u[s + 5] = this.hashLo;
+        u[s + 6] = this.hashHi;
+        u[s + 7] = this.fullmove;
+        u[s + 8] = this.checks[0] | (this.checks[1] << 8);
+        this.sp = s + STACK;
+
+        const piece = pieceOf(us, type);
+        const count = this.pocket[us][type]--;
+        let lo = this.hashLo ^ Z.lo[piece * 128 + to] ^ Z.lo[pocketKey(us, type, count)] ^ Z.lo[pocketKey(us, type, count - 1)];
+        let hi = this.hashHi ^ Z.hi[piece * 128 + to] ^ Z.hi[pocketKey(us, type, count)] ^ Z.hi[pocketKey(us, type, count - 1)];
+        if (this.ep >= 0) {
+            lo ^= Z.lo[Z_EP + (this.ep & 7)];
+            hi ^= Z.hi[Z_EP + (this.ep & 7)];
+        }
+        this.ep = -1;
+        this.board[to] = piece;
+        this.halfmove = type === PAWN ? 0 : this.halfmove + 1;
+        this.endTurn(us, lo, hi);
+    }
+
+    // 手番を渡して、王手の回数と指紋を仕上げる
+    endTurn(us, lo, hi) {
         if (us === BLACK) this.fullmove++;
         this.turn = us ^ 1;
         lo ^= Z.lo[Z_SIDE];
@@ -590,7 +716,10 @@ export class Position {
         const flag = (m >> 17) & 3;
         const us = this.turn ^ 1;
         this.turn = us;
-        if (flag === FLAG_CASTLE) {
+        if (m & DROP) {
+            b[to] = 0;
+            this.pocket[us][(m >> 14) & 7]++;
+        } else if (flag === FLAG_CASTLE) {
             const { kingTo, rookFrom, rookTo } = this.castleSquares(m);
             b[kingTo] = 0;
             b[rookTo] = 0;
@@ -605,6 +734,16 @@ export class Position {
             if (flag === FLAG_EP) b[to + (us === WHITE ? -16 : 16)] = captured;
             else b[to] = captured;
             if ((moved & 7) === KING) this.kings[us] = from;
+            if (this.drops) {
+                const marks = u[s + 9];
+                const capSq = flag === FLAG_EP ? to + (us === WHITE ? -16 : 16) : to;
+                this.promoted[to] = 0;
+                this.promoted[from] = marks & 1;
+                if (captured) {
+                    this.promoted[capSq] = marks >> 1;
+                    this.pocket[us][marks >> 1 ? PAWN : captured & 7]--;
+                }
+            }
         }
         this.castling = u[s + 2];
         this.ep = u[s + 3];
@@ -657,6 +796,27 @@ export class Position {
             if (this.goal === 'threecheck' && this.checks[color] >= 3) return color;
         }
         return null;
+    }
+
+    // color の駒が残っているか
+    hasPieces(color) {
+        for (let sq = 0; sq < 128; sq++) {
+            if (onBoard(sq) && this.board[sq] && colorOf(this.board[sq]) === color) return true;
+        }
+        return false;
+    }
+
+    // 残りが、別の色の升のビショップどうし（負けたほうが勝ちでは、互いに取れないので終わらない）
+    deadBishops() {
+        const shades = [new Set(), new Set()];
+        for (let sq = 0; sq < 128; sq++) {
+            const p = onBoard(sq) ? this.board[sq] : 0;
+            if (!p) continue;
+            if (typeOf(p) !== BISHOP) return false;
+            shades[colorOf(p)].add(((sq >> 4) + (sq & 7)) & 1);
+        }
+        const [white, black] = shades;
+        return white.size === 1 && black.size === 1 && [...white][0] !== [...black][0];
     }
 
     // キングしか残っていないか（color を省くと両方）
@@ -725,7 +885,8 @@ export class Position {
             if (moves.some(m => moveFlag(m) === FLAG_EP)) ep = sqName(this.ep);
         }
         const checks = this.goal === 'threecheck' ? ` ${this.checks.join('+')}` : '';
-        return this.fen().split(' ').slice(0, 3).join(' ') + ' ' + ep + checks;
+        const hand = this.drops ? ` ${this.pocket.map(counts => counts.join('')).join('/')} ${this.promoted.reduce((list, on, sq) => (on ? [...list, sq] : list), []).join(',')}` : '';
+        return this.fen().split(' ').slice(0, 3).join(' ') + ' ' + ep + checks + hand;
     }
 
     // 64 マスの配列（0 が a8、63 が h1。画面の上から下へ）。白は大文字、黒は小文字、空きは ''
@@ -743,14 +904,20 @@ export class Position {
 
 // ---- 表記 ----
 
-export const moveToUci = (m) => sqName(moveFrom(m)) + sqName(moveTo(m)) + (movePromo(m) ? LETTER[movePromo(m)] : '');
+export const moveToUci = (m) => (isDrop(m)
+    ? `${LETTER[dropType(m)].toUpperCase()}@${sqName(moveTo(m))}`
+    : sqName(moveFrom(m)) + sqName(moveTo(m)) + (movePromo(m) ? LETTER[movePromo(m)] : ''));
 
-// 合法手の中から、UCI の文字（e2e4・e7e8q）に合う手を探す
+// 合法手の中から、UCI の文字（e2e4・e7e8q。打つ手は from が 'N@'）に合う手を探す
 export function findMove(legal, from, to, promo = '') {
-    const f = sqOf(from);
     const t = sqOf(to);
+    if (from[1] === '@') {
+        const type = TYPE_OF_LETTER[from[0].toLowerCase()];
+        return legal.find(m => isDrop(m) && dropType(m) === type && moveTo(m) === t) ?? null;
+    }
+    const f = sqOf(from);
     const pr = promo ? promoOfLetter(promo) : 0;
-    return legal.find(m => moveFrom(m) === f && moveTo(m) === t && movePromo(m) === pr) ?? null;
+    return legal.find(m => !isDrop(m) && moveFrom(m) === f && moveTo(m) === t && movePromo(m) === pr) ?? null;
 }
 
 // 代数式表記（SAN）。指す前の局面と、その局面の合法手を渡す
@@ -761,7 +928,9 @@ export function toSan(pos, m, legal = pos.legalMoves()) {
     const p = pos.board[from];
     const type = typeOf(p);
     let san;
-    if (flag === FLAG_CASTLE) {
+    if (isDrop(m)) {
+        san = `${LETTER[dropType(m)].toUpperCase()}@${sqName(to)}`;
+    } else if (flag === FLAG_CASTLE) {
         san = to > from ? 'O-O' : 'O-O-O';
     } else {
         const capture = !!pos.board[to] || flag === FLAG_EP;
@@ -770,7 +939,7 @@ export function toSan(pos, m, legal = pos.legalMoves()) {
             if (movePromo(m)) san += `=${LETTER[movePromo(m)].toUpperCase()}`;
         } else {
             // 同じ種類の駒が同じマスへ行けるときは、列か段か両方を足して区別する
-            const rivals = legal.filter(o => o !== m && moveTo(o) === to && pos.board[moveFrom(o)] === p).map(moveFrom);
+            const rivals = legal.filter(o => o !== m && !isDrop(o) && moveTo(o) === to && pos.board[moveFrom(o)] === p).map(moveFrom);
             let dis = '';
             if (rivals.length) {
                 const sameFile = rivals.some(s => (s & 7) === (from & 7));
@@ -782,7 +951,7 @@ export function toSan(pos, m, legal = pos.legalMoves()) {
             san = LETTER[type].toUpperCase() + dis + (capture ? 'x' : '') + sqName(to);
         }
     }
-    if (pos.fog) return san;   // 霧では、王手も詰みも知らせない
+    if (pos.fog || pos.anti) return san;   // 霧では王手も詰みも知らせず、負けたほうが勝ちには王手がない
     pos.makeUnchecked(m);
     if (pos.inCheck()) san += pos.legalMoves().length ? '+' : '#';
     pos.unmake();

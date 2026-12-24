@@ -27,10 +27,16 @@
  * 勝ち方（options.goal。ふつうは記録に入れない）
  * - threecheck：王手を3回かけたら勝ち。駒不足の引き分けは、キング同士だけ
  * - hill：王が中央の4マス（d4・e4・d5・e5）に着いたら勝ち。駒不足の引き分けはない
+ * - anti（負けたほうが勝ち）：取れる手があれば必ず取る。駒がなくなるか、指せる手がなくなった人の勝ち。王手・詰み・キャスリングはなく、王にも成れる
+ *   引き分けは、同じ局面3回・50手・別の色の升のビショップどうし・合意。霧・持ち駒・駒落ちとは一緒にできない
  *
  * 霧（options.fog: true。ふつうは記録に入れない）
  * - 王手・詰みはなく、王を取ったら勝ち（王を取られる手も指せる）。threecheck とは一緒にできない
  * - 席ごとに「最後に見えた相手の駒」を覚える（memory。CPU が使う。指し手から作るので、保存しない）
+ *
+ * 取った駒を打てる（options.drops: true。ふつうは記録に入れない）
+ * - 取った駒は持ち駒になり、手番に空いたマスへ打てる（操作 { type: 'drop', piece, to }）。ポーンは1段目と8段目に打てない。成った駒は取るとポーンに戻る
+ * - 打って王手・詰みにしてよい。駒不足の引き分けはない。霧とは一緒にできない
  *
  * 持ち時間（options.clock。clock.js）
  * - 時計が進むのは、操作を待っている席（引き分けの提案中は答える側）。操作のたびに、その席にかかった時間（ミリ秒）を記録に残す
@@ -41,7 +47,8 @@
 
 import {
     Position, START_FEN, WHITE, chess960Fen, CHESS960_COUNT, findMove, toSan, moveToUci, moveFrom, moveTo, movePromo, moveFlag,
-    FLAG_CASTLE, FLAG_EP, HANDICAPS, handicapFen, typeOf, colorOf, onBoard, LETTER, sqName, isSquareName, KNIGHT, BISHOP, KING
+    FLAG_CASTLE, FLAG_EP, HANDICAPS, handicapFen, typeOf, colorOf, onBoard, LETTER, sqName, isSquareName, KNIGHT, BISHOP, KING,
+    isDrop, dropType, DROP_TYPES
 } from './rules.js';
 import { normalizeClock, createClockSides, limitOf, spend } from './clock.js';
 
@@ -51,6 +58,7 @@ const MAX_EVENTS = 150;
 
 export const COMMAND_FIELDS = {
     move: ['from', 'to', 'promo'],
+    drop: ['piece', 'to'],
     resign: [],
     offerDraw: [],
     acceptDraw: [],
@@ -69,16 +77,31 @@ export const REASONS = {
     timeoutDraw: '時間切れ（相手にメイトできる駒がない）',
     threecheck: '王手3回',
     hill: '王が中央に到着',
-    kingCapture: '王を取った'
+    kingCapture: '王を取った',
+    antiNone: '駒がすべてなくなった',
+    antiStuck: '動けなくなった'
 };
 
 // 勝ち方（タイトル画面とロビー）
 export const GOALS = {
     standard: { label: 'ふつう', name: 'ふつう', desc: '' },
     threecheck: { label: '王手3回', name: '王手3回', desc: '王手を3回かけても勝ち' },
-    hill: { label: '王を中央へ', name: '王を中央へ', desc: '王が中央の4マスに着いても勝ち' }
+    hill: { label: '王を中央へ', name: '王を中央へ', desc: '王が中央の4マスに着いても勝ち' },
+    anti: { label: '負けが勝ち', name: '負けたほうが勝ち', desc: '取れる手は必ず取る。駒がなくなるか、動けなくなったら勝ち' }
 };
 export const CHECKS_TO_WIN = 3;
+
+// 一緒に選べない組み合わせなら、その理由（選べるなら ''）
+export function ruleConflict({ goal = 'standard', fog = false, drops = false, handicap = null } = {}) {
+    if (goal === 'anti') {
+        if (fog) return '王を取る霧と、王がふつうの駒になる「負けが勝ち」は一緒に選べません';
+        if (drops) return '駒を減らす「負けが勝ち」と、持ち駒は一緒に選べません';
+        if (handicap && handicap !== 'none') return '「負けが勝ち」では駒が少ないほど有利になるので、駒落ちは選べません';
+    }
+    if (fog && goal === 'threecheck') return '霧では王手が分からないので、王手3回は選べません';
+    if (fog && drops) return '打てる升から隠れた駒が分かるので、霧と持ち駒は一緒に選べません';
+    return '';
+}
 
 // 持ち時間の選び方（タイトル画面とロビー。この順に並べる）。切れ負けと、フィッシャー（1手ごとに加算）
 // 名前は数字だけにしない（数字だけの名前は、オブジェクトの中で先に並んでしまう）
@@ -132,18 +155,21 @@ export default class Game {
     // options.clock：持ち時間の設定（clock.js。なければ時計なし）
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
-        const { clock, variant, startPos, handicap, handicapSeat, whiteSeat, goal, fog, ...rest } = options;
+        const { clock, variant, startPos, handicap, handicapSeat, whiteSeat, goal, fog, drops, ...rest } = options;
         if (goal !== undefined && !Object.hasOwn(GOALS, goal)) throw new Error('勝ち方が正しくありません');
         this.goal = goal ?? 'standard';
         this.fog = fog === true;
-        if (this.fog && this.goal === 'threecheck') throw new Error('霧では、王手3回は選べません');
+        this.drops = drops === true;
         if (this.goal !== 'standard') rest.goal = this.goal;
         if (this.fog) rest.fog = true;
+        if (this.drops) rest.drops = true;
         const play = normalizeVariant({ variant, startPos });
         // 駒落ち（なければ平手。古い保存にはこの項目がない）
         this.handicap = handicap && handicap !== 'none' ? handicap : null;
         if (this.handicap && (!Object.hasOwn(HANDICAPS, this.handicap) || (handicapSeat !== 0 && handicapSeat !== 1))) throw new Error('駒落ちの指定が正しくありません');
         this.handicapSeat = this.handicap ? handicapSeat : null;
+        const conflict = ruleConflict({ goal: this.goal, fog: this.fog, drops: this.drops, handicap: this.handicap });
+        if (conflict) throw new Error(conflict);
         if (this.handicap) Object.assign(rest, { handicap: this.handicap, handicapSeat });
         this.whiteSeat = !this.handicap && whiteSeat === 1 ? 1 : 0;
         if (this.whiteSeat) rest.whiteSeat = 1;
@@ -155,7 +181,7 @@ export default class Game {
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
         const initial = this.variant === 'chess960' ? chess960Fen(play.startPos) : START_FEN;
         this.startFen = options.fen ?? (this.handicap ? handicapFen(initial, this.handicap, this.handicapSeat) : initial);
-        this.pos = new Position(this.startFen, { goal: this.goal === 'standard' ? null : this.goal, fog: this.fog });
+        this.pos = new Position(this.startFen, { goal: this.goal === 'standard' ? null : this.goal, fog: this.fog, drops: this.drops });
         this.legal = this.pos.legalMoves();
         this.history = [];        // 指した手 { seat, san, uci, from, to, captured, promo }
         this.repetitions = new Map();
@@ -243,10 +269,13 @@ export default class Game {
     // チェス960 のキャスリングは、ルークのマスと、紛れなければキングの行き先のマスの両方を入れる（castle: true）
     moves() {
         const chess960 = this.pos.chess960;
-        const list = this.legal.map(m => ({
-            from: sqName(moveFrom(m)), to: sqName(moveTo(m)), promo: movePromo(m) ? LETTER[movePromo(m)] : null,
-            ...(chess960 && moveFlag(m) === FLAG_CASTLE ? { castle: true } : {})
-        }));
+        // 打つ手は、from を 'n@' のような駒の印にする（drop は駒の文字）
+        const list = this.legal.map(m => (isDrop(m)
+            ? { from: `${LETTER[dropType(m)]}@`, to: sqName(moveTo(m)), promo: null, drop: LETTER[dropType(m)] }
+            : {
+                from: sqName(moveFrom(m)), to: sqName(moveTo(m)), promo: movePromo(m) ? LETTER[movePromo(m)] : null,
+                ...(chess960 && moveFlag(m) === FLAG_CASTLE ? { castle: true } : {})
+            }));
         this.castleAliases().forEach(({ m, kingTo }) => list.push({ from: sqName(moveFrom(m)), to: sqName(kingTo), promo: null, castle: true }));
         return list;
     }
@@ -262,6 +291,11 @@ export default class Game {
             out.push({ m, kingTo });
         }
         return out;
+    }
+
+    // 負けたほうが勝ち：取る手があるので、ほかの手は指せない
+    mustCapture() {
+        return this.goal === 'anti' && this.legal.length > 0 && this.pos.isCapture(this.legal[0]);
     }
 
     canOfferDraw(seat) {
@@ -305,14 +339,15 @@ export default class Game {
 
     // 時間切れのとき、相手（color）に勝つ手段が残っているか
     canWin(color) {
-        if (this.goal === 'hill') return true;
+        if (this.goal === 'hill' || this.goal === 'anti' || this.drops) return true;
         if (this.fog || this.goal === 'threecheck') return !this.pos.bareKing(color);
         return canMate(this.pos, color);
     }
 
     // 駒が足りず、どちらも勝てないか
     deadMaterial() {
-        if (this.goal === 'hill') return false;
+        if (this.goal === 'hill' || this.drops) return false;
+        if (this.goal === 'anti') return this.pos.deadBishops();
         if (this.fog || this.goal === 'threecheck') return this.pos.bareKing();
         return this.pos.insufficientMaterial();
     }
@@ -327,7 +362,7 @@ export default class Game {
         const ok = this.applyAction(playerId, command);
         if (ok && this.clock && this.commands.length > count) {
             this.commands.at(-1).ms = ms;
-            if (seat !== null) this.clock[seat] = spend(this.clockConfig, this.clock[seat], ms, { increment: command.type === 'move' }).side;
+            if (seat !== null) this.clock[seat] = spend(this.clockConfig, this.clock[seat], ms, { increment: command.type === 'move' || command.type === 'drop' }).side;
         }
         return ok;
     }
@@ -364,9 +399,22 @@ export default class Game {
                 this.record(playerId, { type: command.type });
                 return true;
             }
+            case 'drop':
+                return this.applyDrop(playerId, command);
             default:
                 return this.applyMove(playerId, command);
         }
+    }
+
+    applyDrop(seat, { piece, to }) {
+        if (this.drawOffer !== null) return this.fail('引き分けの提案への答えを待っています');
+        if (seat !== this.current) return this.fail('今はあなたの番ではありません');
+        if (!DROP_TYPES.some(type => LETTER[type] === piece) || !isSquareName(to)) return this.fail('打つ駒かマスが正しくありません');
+        const m = findMove(this.legal, `${piece}@`, to);
+        if (m === null) return this.fail('そこへは打てません');
+        this.play(seat, m);
+        this.record(seat, { type: 'drop', piece, to });
+        return true;
     }
 
     applyMove(seat, command) {
@@ -375,7 +423,7 @@ export default class Game {
         const { from, to } = command;
         const promo = command.promo ?? '';
         if (!isSquareName(from) || !isSquareName(to)) return this.fail('マスが正しくありません');
-        if (promo !== '' && !['q', 'r', 'b', 'n'].includes(promo)) return this.fail('成る駒が正しくありません');
+        if (promo !== '' && !['q', 'r', 'b', 'n', 'k'].includes(promo)) return this.fail('成る駒が正しくありません');
         let m = findMove(this.legal, from, to, promo);
         let recorded = { from, to };
         if (m === null && !promo) {
@@ -397,17 +445,21 @@ export default class Game {
     play(seat, m) {
         const pos = this.pos;
         const san = toSan(pos, m, this.legal);
+        const white = this.colorOfSeat(seat) === WHITE;
+        if (isDrop(m)) {
+            const entry = { seat, san, uci: moveToUci(m), from: null, to: sqName(moveTo(m)), piece: LETTER[dropType(m)], captured: null, capturedAt: null, promo: null, drop: true };
+            pos.makeUnchecked(m);
+            return this.afterMove(entry, white);
+        }
         const from = moveFrom(m);
         const to = moveTo(m);
         const flag = moveFlag(m);
-        const white = this.colorOfSeat(seat) === WHITE;
         const capSq = flag === FLAG_EP ? to + (white ? -16 : 16) : to;
         const capturedPiece = flag === FLAG_CASTLE ? 0 : pos.board[capSq];
         const castle = flag === FLAG_CASTLE ? pos.castleSquares(m) : null;
         const captured = capturedPiece ? LETTER[typeOf(capturedPiece)] : null;
         const moved = LETTER[typeOf(pos.board[from])];
         pos.makeUnchecked(m);
-        this.legal = pos.legalMoves();
         const entry = {
             seat, san, uci: moveToUci(m), from: sqName(from), to: sqName(castle ? castle.kingTo : to), piece: moved,
             captured, capturedAt: captured ? sqName(capSq) : null,
@@ -417,11 +469,17 @@ export default class Game {
             entry.rookFrom = sqName(castle.rookFrom);
             entry.rookTo = sqName(castle.rookTo);
         }
+        this.afterMove(entry, white);
+    }
+
+    afterMove(entry, white) {
+        this.pos.sp = 0;     // 指した手は戻さないので、戻すための記録をためない
+        this.legal = this.pos.legalMoves();
         this.history.push(entry);
         this.countPosition();
         this.updateMemory();
         const number = Math.ceil(this.history.length / 2);
-        this.log(`${number}.${white ? '' : '..'} ${san}`);
+        this.log(`${number}.${white ? '' : '..'} ${entry.san}`);
         this.pushEvent({ type: 'move', ...entry, check: this.inCheck() });
         this.checkEnd();
     }
@@ -440,6 +498,7 @@ export default class Game {
         const goal = pos.goalWinner();
         if (goal !== null) return this.finish(this.seatOfColor(goal), this.goal);
         if (!this.legal.length) {
+            if (this.goal === 'anti') return this.finish(this.seatOfColor(pos.turn), pos.hasPieces(pos.turn) ? 'antiStuck' : 'antiNone');
             if (this.inCheck()) this.finish(this.seatOfColor(1 - pos.turn), 'checkmate');
             else this.finish(null, 'stalemate');
             return;
