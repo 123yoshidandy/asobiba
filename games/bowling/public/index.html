@@ -34,6 +34,12 @@
             <h1 data-title-size="l" class="logo">ボウリング</h1>
             <p class="subtitle">BOWLING</p>
             <div class="setup">
+                <div class="setup-row"><span class="setup-label">遊び方</span>
+                    <div id="mode" class="segmented" role="radiogroup" aria-label="遊び方">
+                        <button type="button" role="radio" data-mode="standard">ふつう</button>
+                        <button type="button" role="radio" data-mode="pattern">1投勝負</button>
+                    </div>
+                </div>
                 <div class="setup-row"><span class="setup-label">人数</span>
                     <div id="players" class="segmented" role="radiogroup" aria-label="人数（CPU を含む）">
                         <button type="button" role="radio" data-count="1">ひとり</button>
@@ -148,6 +154,8 @@
             <h3 data-tab="10回目">10フレーム目</h3>
             <p>最後のフレームだけ、ストライクかスペアのとき、ピンを立て直して<strong>合計3投</strong>まで投げられます。全部ストライク（12投）のパーフェクトは<strong>300点</strong>です。</p>
             <div data-pic="tenth"></div>
+            <h3 data-tab="1投勝負">1投勝負</h3>
+            <p>ピンの並びが毎回変わり、<strong>1回に1投</strong>だけ投げます（10回）。倒した本数が得点で、置かれたピンを<strong>全部倒すと5点</strong>を足します。全員が同じ並びに投げます。残ったピンを取る練習にもなります。タイトルの「遊び方」で選びます。</p>
             <h3 data-tab="CPU">CPU の強さ</h3>
             <ul class="help-list">
                 <li><strong>やさしい</strong>：狙いが大きくぶれます。ガターも出ます</li>

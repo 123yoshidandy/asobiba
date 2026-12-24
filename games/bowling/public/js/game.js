@@ -6,12 +6,15 @@
  * 順番は、1 フレームずつ交代（自分が 1 フレーム投げ終えたら、次の人）
  */
 
-import { progress, scoreGame, FRAMES } from './scoring.js';
+import { progress, scoreGame, patternProgress, scorePatternGame, FRAMES } from './scoring.js';
+import { patternMasks } from './patterns.js';
 import { simulateThrow, normalizeParams, ALL_STANDING, countOf } from './physics.js';
 import { createSeed } from './random.js';
 
 export const MIN_PLAYERS = 1;
 export const MAX_PLAYERS = 4;
+export const MODES = ['standard', 'pattern']; // pattern：ピンの並びが変わる「1投勝負」
+export const normalizeMode = (mode) => (MODES.includes(mode) ? mode : 'standard');
 // 操作の種類ごとに、記録する項目
 export const COMMAND_FIELDS = { throw: ['x', 'angle', 'power', 'hook'] };
 const MAX_EVENTS = 80;
@@ -26,14 +29,17 @@ export function noiseFor(seed, index) {
 }
 
 export default class Game {
-    // players: [{ name, isCPU }]（1〜4人）、options: { seed }
+    // players: [{ name, isCPU }]（1〜4人）、options: { seed, mode }（mode がなければ、ふつうのボウリング）
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('1〜4人で遊びます');
         const seed = (options.seed ?? createSeed()) >>> 0;
-        this.options = { seed };
+        this.mode = normalizeMode(options.mode);
+        // ふつうのボウリングの記録の形は、前のまま
+        this.options = this.mode === 'standard' ? { seed } : { seed, mode: this.mode };
+        this.patterns = this.mode === 'pattern' ? patternMasks(seed) : null;
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU }));
         this.rolls = this.players.map(() => []);   // 席ごとの、投球ごとに倒した本数
-        this.standing = ALL_STANDING;              // 今、立っているピン（ビット）
+        this.standing = this.rackOf(0);            // 今、立っているピン（ビット）
         this.state = { current: 0, result: null };
         this.commands = [];
         this.events = [];
@@ -68,11 +74,16 @@ export default class Game {
 
     // 席 seat の、次の 1 投の局面
     progressOf(seat) {
-        return progress(this.rolls[seat]);
+        return this.patterns ? patternProgress(this.rolls[seat]) : progress(this.rolls[seat]);
     }
 
     scoreOf(seat) {
-        return scoreGame(this.rolls[seat]);
+        return this.patterns ? scorePatternGame(this.rolls[seat], this.patterns.map(countOf)) : scoreGame(this.rolls[seat]);
+    }
+
+    // frame の最初に置くピン
+    rackOf(frame) {
+        return this.patterns ? this.patterns[frame] : ALL_STANDING;
     }
 
     // playerId のプレイヤーの操作を受け付ける。受け付けたら true、できなければ lastError に理由を入れて false（状態は変えない）
@@ -99,12 +110,13 @@ export default class Game {
         const spare = !strike && result.down === standing && standing !== ALL_STANDING;
         this.emit({
             type: 'throw', seat, frame: before.frame, roll: before.roll, params, standing, noise,
-            down: result.down, count: result.count, gutter: result.gutter, strike, spare
+            down: result.down, count: result.count, gutter: result.gutter, strike, spare,
+            ...(this.patterns ? { clear: result.down === standing } : {})
         });
         this.standing = standing & ~result.down;
         // 次の 1 投：ピンを立て直すか、番を移すか
         const after = this.progressOf(seat);
-        if (after.fresh) this.standing = ALL_STANDING;
+        if (after.fresh && !this.patterns) this.standing = ALL_STANDING;
         if (after.done || after.roll === 0) this.passTurn(seat);
         return true;
     }
@@ -114,9 +126,10 @@ export default class Game {
         const n = this.players.length;
         for (let k = 1; k <= n; k++) {
             const seat = (from + k) % n;
-            if (!this.progressOf(seat).done) {
+            const next = this.progressOf(seat);
+            if (!next.done) {
                 this.state.current = seat;
-                this.standing = ALL_STANDING;
+                this.standing = this.rackOf(next.frame);
                 return;
             }
         }
@@ -163,8 +176,9 @@ export default class Game {
 export function eventText(event, nameOf) {
     switch (event.type) {
         case 'throw': {
-            const where = `${event.frame + 1}フレーム${event.roll + 1}投目`;
-            const what = event.strike ? 'ストライク' : event.spare ? `スペア（${event.count}本）`
+            const single = event.clear !== undefined; // 1投勝負
+            const where = single ? `${event.frame + 1}投目` : `${event.frame + 1}フレーム${event.roll + 1}投目`;
+            const what = event.clear ? `全部倒した（${event.count}本）` : event.strike ? 'ストライク' : event.spare ? `スペア（${event.count}本）`
                 : event.gutter ? 'ガター' : event.count === 0 ? '0本' : `${event.count}本`;
             return `${nameOf(event.seat)}　${where}　${what}`;
         }

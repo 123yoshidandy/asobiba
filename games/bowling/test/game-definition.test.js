@@ -9,12 +9,13 @@ describe('ゲームの定義', () => {
     it('人数と設定：1人ではオンラインにしない（2〜4人）。強さは3段階に読み替える', () => {
         expect(definition.minPlayers).toBe(2);
         expect(definition.maxPlayers).toBe(4);
-        expect(definition.settings.defaults()).toEqual({ level: 'normal' });
+        expect(definition.settings.defaults()).toEqual({ level: 'normal', mode: 'standard' });
         const v = definition.settings.validate;
-        expect(v({ level: 'strong' }, { level: 'normal' })).toEqual({ level: 'strong' });
-        expect(v({ level: 'hard' }, { level: 'normal' })).toEqual({ level: 'strong' });
-        expect(v({ level: '???' }, { level: 'easy' })).toEqual({ level: 'normal' });
-        expect(v({}, { level: 'easy' })).toEqual({ level: 'easy' });
+        expect(v({ level: 'strong' }, { level: 'normal' })).toEqual({ level: 'strong', mode: 'standard' });
+        expect(v({ level: 'hard' }, { level: 'normal' })).toEqual({ level: 'strong', mode: 'standard' });
+        expect(v({ level: '???' }, { level: 'easy' })).toEqual({ level: 'normal', mode: 'standard' });
+        expect(v({}, { level: 'easy' })).toEqual({ level: 'easy', mode: 'standard' });
+        expect(v({ mode: 'pattern' }, { level: 'easy' })).toEqual({ level: 'easy', mode: 'pattern' });
     });
 
     it('保存と復元で、同じゲームに戻る（CPU の強さも）', () => {
