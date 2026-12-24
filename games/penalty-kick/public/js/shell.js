@@ -8,6 +8,7 @@ import { bestText, normalizeStats, recordGame } from './stats.js';
 import { load, save, saveResume } from './storage.js';
 import { guardStart } from './safe-storage.js';
 import { createSeed } from './random.js';
+import { sendResult } from './send-result.js';
 import { music } from './music.js';
 
 const MAX_STEPS = 6;
@@ -122,6 +123,7 @@ export default class Shell {
     record() {
         if (this.outcome) return;
         this.outcome = recordGame(this.stats, this.state.level, this.rules.outcomeOf(this.state));
+        sendResult(this.state);
         save('stats', this.stats);
         saveResume('save', null);
         this.release();
