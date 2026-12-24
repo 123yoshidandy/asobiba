@@ -300,6 +300,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .chip-row { display: flex; justify-content: center; gap: 10px; }
 .chip-btn { display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border: none; border-radius: 50%; background: none; cursor: pointer; transition: transform .08s; }
 .chip-btn .chip { width: 42px; height: 42px; font-size: 13px; }
+.chip-btn .chip-all b { font-size: 9px; white-space: nowrap; letter-spacing: -.08em; }
 .chip-btn:active:not(:disabled) { transform: translateY(2px) scale(.96); }
 .chip-btn:disabled { opacity: .35; cursor: default; }
 

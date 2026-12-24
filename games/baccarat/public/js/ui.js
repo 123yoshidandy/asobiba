@@ -6,7 +6,7 @@
  * 画面は上から、卓（プレイヤーとバンカーの手・履歴）・ほかの席・自分の席・ベットの入力・ボタン。全員が同時に賭ける
  */
 
-import { BET_STEPS, START_CHIPS, DECK_COUNTS, ROUND_COUNTS, COMMISSIONS, SPOTS, SPOT_SHORT, SPOT_NAMES, OUTCOME_TEXT, betRange, betsTotal, emptyBets, betProblem, handTotal, signedText as signed } from './game.js';
+import { BET_STEPS, MIN_BET, START_CHIPS, DECK_COUNTS, ROUND_COUNTS, COMMISSIONS, SPOTS, SPOT_SHORT, SPOT_NAMES, OUTCOME_TEXT, betRange, betsTotal, emptyBets, betProblem, handTotal, signedText as signed } from './game.js';
 import { betEdges, bestSide, percentText } from './odds.js';
 import { LEVELS, normalizeLevel, suggestFromView } from './cpu-player.js';
 import { music } from './music.js';
@@ -28,10 +28,17 @@ const DECKS = Object.fromEntries(DECK_COUNTS.map(n => [n, `${n}`]));
 const ROUNDS = Object.fromEntries(ROUND_COUNTS.map(n => [n, `${n}回`]));
 const COMMISSION = { normal: 'あり', none: 'なし' };
 const SIDE_NAMES = { player: 'プレイヤー', banker: 'バンカー' };
+const OPPOSITE = { player: 'banker', banker: 'player' };
 // 再生の間（ミリ秒）
 const STEP_MS = { shuffle: 600, round: 350, bet: 220, deal: 1000, playerDraw: 750, bankerDraw: 750, settle: 1300, timeup: 500, final: 2800 };
 
 const $ = (selector) => document.querySelector(selector);
+// 中身が同じなら作り直さない（ほかの席の賭けを映す間に、押している途中のボタンが入れ替わらないように）
+const setHtml = (el, html) => {
+    if (el.shownHtml === html) return;
+    el.innerHTML = html;
+    el.shownHtml = html;
+};
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const oddsText = (spot, commission) => ({ player: '1倍', banker: commission === 'none' ? '1倍' : '0.95倍', tie: '8倍', playerPair: '11倍', bankerPair: '11倍' }[spot]);
 
@@ -235,7 +242,7 @@ export default class UI {
                 return this.renderHand();
             }
             const chip = event.target.closest('button[data-chip]');
-            if (chip && !chip.disabled) this.addBet(Number(chip.dataset.chip));
+            if (chip && !chip.disabled) return chip.dataset.chip === 'all' ? this.addAll() : this.addBet(Number(chip.dataset.chip));
         });
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
@@ -276,7 +283,15 @@ export default class UI {
     // 自分が操作できるか（再生が終わっていて、ゲームが終わっていない）
     canAct() {
         const view = this.view;
-        return !!view && this.idle() && view.phase !== 'end' && view.you !== null;
+        return !!view && view.phase !== 'end' && view.you !== null && (this.idle() || this.othersBetting());
+    }
+
+    // 再生の途中でも、残りがほかの席の賭けだけで、同じ回のベットをまだ送っていなければ、操作を止めない
+    // （次の回・配札・時間切れが控えているあいだは、止めたまま）
+    othersBetting() {
+        const view = this.view;
+        return !!view.legal?.bet && this.display?.phase === 'bet' && this.display.round === view.round
+            && this.queue.every(event => event.type === 'bet' && event.seat !== view.you);
     }
 
     // ベットの入力の初めの値：前回の賭け（払えるなら）、なければ期待値の高い側に 50
@@ -290,14 +305,22 @@ export default class UI {
         this.spot = SPOTS.find(s => this.draft[s] > 0) ?? side;
     }
 
+    // 選んでいる賭け先に足したあとの賭け。プレイヤーとバンカーは、足した側に置き換える
+    betsAfter(step) {
+        const bets = { ...this.draft };
+        const other = OPPOSITE[this.spot];
+        if (other) bets[other] = 0;
+        bets[this.spot] += step;
+        return bets;
+    }
+
     // 足したあとが決まりに合うか（合わなければ理由）
     addProblem(step) {
         const me = this.view.players[this.view.you];
         const range = betRange(me.chips);
-        const other = { player: 'banker', banker: 'player' }[this.spot];
-        if (other && this.draft[other] > 0) return 'プレイヤーとバンカーの両方には賭けられません';
-        if (this.draft[this.spot] + step > range.spotMax) return `1つの賭け先は ${range.spotMax} までです`;
-        if (betsTotal(this.draft) + step > range.max) return '手持ちのチップが足りません';
+        const bets = this.betsAfter(step);
+        if (bets[this.spot] > range.spotMax) return `1つの賭け先は ${range.spotMax} までです`;
+        if (betsTotal(bets) > range.max) return '手持ちのチップが足りません';
         return null;
     }
 
@@ -308,7 +331,22 @@ export default class UI {
             music.play('error');
             return this.toast(problem);
         }
-        this.draft[this.spot] += step;
+        const other = OPPOSITE[this.spot];
+        const replaced = other && this.draft[other] > 0;
+        this.draft = this.betsAfter(step);
+        if (replaced) this.toast(`${SIDE_NAMES[other]}の賭けを外して、${SIDE_NAMES[this.spot]}にしました`);
+        music.play('select');
+        this.renderHand();
+        this.renderActions();
+    }
+
+    // 持ち点が最小の賭け（10）に満たないときは、選んでいる賭け先に全部を賭ける
+    addAll() {
+        if (!this.canAct() || !this.view.legal.bet) return;
+        const me = this.view.players[this.view.you];
+        const bets = { ...emptyBets(), [this.spot]: me.chips };
+        if (betProblem(bets, me.chips)) return;
+        this.draft = bets;
         music.play('select');
         this.renderHand();
         this.renderActions();
@@ -617,33 +655,36 @@ export default class UI {
         const you = this.view.you;
         const box = $('#hand');
         if (you === null) {
-            box.innerHTML = '';
+            setHtml(box, '');
             return;
         }
         const me = d.players[you];
         const can = this.canAct();
         if (d.phase === 'bet' && me.status === 'seated' && !me.bets) {
             const stepOk = (v) => can && !this.addProblem(v);
+            const chips = me.chips < MIN_BET
+                ? `<button type="button" class="chip-btn" data-chip="all" ${can ? '' : 'disabled'} aria-label="${SPOT_NAMES[this.spot]}に全部（${me.chips}）を賭ける"><span class="chip chip-all" aria-hidden="true"><b>全部（${me.chips}）</b></span></button>`
+                : BET_STEPS.map(v => `<button type="button" class="chip-btn" data-chip="${v}" ${stepOk(v) ? '' : 'disabled'} aria-label="${SPOT_NAMES[this.spot]}に ${v} を足す">${chipHtml(v)}</button>`).join('');
             box.className = 'hand betting';
-            box.innerHTML = `<div class="bet-panel">
+            setHtml(box, `<div class="bet-panel">
                 <div class="spot-row">${SPOTS.map(spot => `<button type="button" class="spot ${spot} ${spot === this.spot ? 'sel' : ''}" data-spot="${spot}" aria-pressed="${spot === this.spot}" aria-label="${SPOT_NAMES[spot]} ${oddsText(spot, d.rules.commission)}" ${can ? '' : 'disabled'}>
                     <span class="sp-name">${SPOT_SHORT[spot]}</span><b class="sp-amount">${this.draft[spot] || '−'}</b><small>${oddsText(spot, d.rules.commission)}</small></button>`).join('')}</div>
-                <div class="chip-row">${BET_STEPS.map(v => `<button type="button" class="chip-btn" data-chip="${v}" ${stepOk(v) ? '' : 'disabled'} aria-label="${SPOT_NAMES[this.spot]}に ${v} を足す">${chipHtml(v)}</button>`).join('')}</div>
-            </div>`;
+                <div class="chip-row">${chips}</div>
+            </div>`);
             return;
         }
         if (me.status === 'broke') {
             box.className = 'hand';
-            box.innerHTML = '<div class="hand-note">チップがなくなりました</div>';
+            setHtml(box, '<div class="hand-note">チップがなくなりました</div>');
             return;
         }
         if (!me.bets) {
             box.className = 'hand';
-            box.innerHTML = '';
+            setHtml(box, '');
             return;
         }
         box.className = 'hand mine';
-        box.innerHTML = `<div class="my-bets">${this.betTagsHtml(me, true)}</div>`;
+        setHtml(box, `<div class="my-bets">${this.betTagsHtml(me, true)}</div>`);
     }
 
     renderActions() {
@@ -669,7 +710,7 @@ export default class UI {
         } else if (this.idle() && view.phase !== 'end') {
             html = '<span class="act-label muted">ディーラーが進めています</span>';
         }
-        $('#actions').innerHTML = html;
+        setHtml($('#actions'), html);
         this.markHint();
     }
 
