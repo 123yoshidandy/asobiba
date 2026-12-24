@@ -19,7 +19,7 @@ const SCENES = {
         const mine = Object.fromEntries(zoneOf(0).map((c, i) => [c, [i >= 4 ? GOOD : BAD, 0]]));
         const theirs = Object.fromEntries(zoneOf(1).map(c => [c, [null, 1]]));
         return `<div class="pic">${panel(miniBoard({ ghosts: { ...mine, ...theirs } }))}${caption([
-            '手前の8マスに、<b>良い4個と悪い4個</b>を好きに並べる（図は、奥の段を良いおばけにした例）',
+            '手前の8マスに、<b>良い4体と悪い4体</b>を好きに並べる（図は、奥の段を良いおばけにした例）',
             '相手がどう並べたかは、見えない'
         ])}</div>`;
     },
@@ -30,8 +30,8 @@ const SCENES = {
     ])}</div>`,
 
     take: () => `<div class="pic">${caption([
-        '相手の<b>良い</b>おばけを4個とも取れば勝ち',
-        '相手の<b>悪い</b>おばけを4個とも取ってしまうと負け'
+        '相手の<b>良い</b>おばけを4体とも取れば勝ち',
+        '相手の<b>悪い</b>おばけを4体とも取ってしまうと負け'
     ])}</div>`,
 
     exit: () => {
