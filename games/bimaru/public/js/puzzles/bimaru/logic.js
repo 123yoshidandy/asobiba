@@ -341,6 +341,46 @@ export function analyze(puzzle, marks) {
     return { ship, water, rowCount, colCount, errors: [...errors].sort((a, b) => a - b), faults, solved };
 }
 
+/**
+ * 見つけた船の、長さごとの数（添字が長さ）。まっすぐな船で、両はし（1マスの船は四方）が水か盤の外に決まったものだけを数える。
+ * 水は、水の印・水のヒントと、船のヒントの形から水と分かるマス（丸のまわりなど）
+ */
+export function foundShips(puzzle, marks) {
+    const n = puzzle.size;
+    const { ship, water } = analyze(puzzle, marks);
+    const sea = water.slice();
+    puzzle.givens.forEach((g, i) => {
+        for (const d of PIECE_RULES[g]?.forbid ?? []) {
+            const r = Math.floor(i / n) + DR[d];
+            const c = (i % n) + DC[d];
+            if (r >= 0 && c >= 0 && r < n && c < n) sea[r * n + c] = 1;
+        }
+    });
+    const isShip = (r, c) => r >= 0 && c >= 0 && r < n && c < n && ship[r * n + c] === 1;
+    const isSea = (r, c) => r < 0 || c < 0 || r >= n || c >= n || sea[r * n + c] === 1;
+    const found = Array.from({ length: maxLength(puzzle.fleet) + 1 }, () => 0);
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+        // 船の左上のマスから数える
+        if (!isShip(r, c) || isShip(r - 1, c) || isShip(r, c - 1)) continue;
+        const [dr, dc] = isShip(r, c + 1) ? [0, 1] : [1, 0];
+        let len = 1;
+        while (isShip(r + dr * len, c + dc * len)) len++;
+        // 曲がってつながる船は数えない
+        let straight = true;
+        for (let k = 0; k < len; k++) {
+            const rr = r + dr * k;
+            const cc = c + dc * k;
+            if (len > 1 && (isShip(rr + dc, cc + dr) || isShip(rr - dc, cc - dr))) straight = false;
+        }
+        if (!straight || len >= found.length) continue;
+        const closed = len === 1
+            ? isSea(r - 1, c) && isSea(r + 1, c) && isSea(r, c - 1) && isSea(r, c + 1)
+            : isSea(r - dr, c - dc) && isSea(r + dr * len, c + dc * len);
+        if (closed) found[len]++;
+    }
+    return found;
+}
+
 export const judge = (puzzle, state) => {
     const { errors, solved } = analyze(puzzle, state.marks);
     return { solved, errors };

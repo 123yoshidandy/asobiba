@@ -7,7 +7,7 @@
  */
 
 import { injectStyle, el, svg, observeSize } from '../common/dom.js';
-import { analyze, pieceAt, G_WATER, G_SINGLE, G_TOP, G_BOTTOM, G_LEFT, G_RIGHT, G_MID, errorReason } from './logic.js';
+import { analyze, foundShips, fleetCounts, pieceAt, SHIP_NAMES, G_WATER, G_SINGLE, G_TOP, G_BOTTOM, G_LEFT, G_RIGHT, G_MID, errorReason } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
 const CSS = `
@@ -32,10 +32,18 @@ const CSS = `
 .bima .clue-line { stroke: var(--ink-faint); stroke-width: 2.2; stroke-linecap: round; pointer-events: none; }
 .bima .clue-over { fill: none; stroke: var(--error); stroke-width: 2.4; stroke-dasharray: 3 2; pointer-events: none; }
 .bima.solved .clue-line { display: none; }
+.bima-fleet { display: flex; flex: none; align-items: center; justify-content: center; gap: 12px; height: 24px; margin: 0; padding: 0; list-style: none; white-space: nowrap; }
+.bima .bima-fleet svg { touch-action: auto; cursor: default; }
+.bima-fleet li { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.bima-fleet .ship { fill: var(--ink); }
+.bima-fleet li.done { opacity: .35; }
+.bima-fleet li.over { color: var(--error); }
 .bima-note { margin: 0; min-height: 2.6em; max-width: 340px; padding: 0 4px; font-size: 13px; line-height: 1.3; text-align: center; color: var(--ink-soft); }
 `;
 
 const NOTE_HEIGHT = 36;
+const FLEET_HEIGHT = 24;
+const UNFIT = '行と列の数は合っていますが、最初から開いている船の形と合いません';
 const LEGEND = 'マスを押すたびに、空き → 水 → 船 の順に変わります';
 
 // 船の形（ひとマスの中。0〜1 の座標）。端は「右へ続く」形を回して使う
@@ -62,6 +70,26 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const root = el('div', { class: 'bima' });
     const board = svg('svg', { viewBox: `-0.05 -0.05 ${W + 0.1} ${W + 0.1}`, role: 'img', 'aria-label': '盤面' });
     root.append(board);
+    // 艦隊の一覧：長さごとの船の絵と、残りの数
+    const counts = fleetCounts(puzzle.fleet);
+    const fleetList = el('ul', { class: 'bima-fleet', 'aria-label': '艦隊' });
+    const fleetRows = [];
+    for (let length = counts.length - 1; length >= 1; length--) {
+        if (!counts[length]) continue;
+        const picture = svg('svg', { viewBox: `0 0 ${length} 1`, width: length * 14, height: 14, 'aria-hidden': 'true' });
+        for (let k = 0; k < length; k++) {
+            const d = length === 1 ? PATHS.single : k === 0 || k === length - 1 ? PATHS.cap : PATHS.mid;
+            const turn = length > 1 && k === length - 1 ? ' rotate(180 0.5 0.5)' : '';
+            const piece = svg('g', { transform: `translate(${k} 0)${turn}` });
+            piece.append(svg('path', { class: 'ship', d }));
+            picture.append(piece);
+        }
+        const count = el('span');
+        const item = el('li', {}, [picture, count]);
+        fleetList.append(item);
+        fleetRows.push({ length, item, count });
+    }
+    root.append(fleetList);
     const note = el('p', { class: 'bima-note', 'aria-live': 'polite' }, [LEGEND]);
     if (!readOnly) root.append(note);
 
@@ -101,7 +129,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     container.replaceChildren(root);
 
     const stopObserving = observeSize(container, ({ width, height }) => {
-        const extra = readOnly ? 0 : NOTE_HEIGHT + 8;
+        const extra = FLEET_HEIGHT + 8 + (readOnly ? 0 : NOTE_HEIGHT + 8);
         const px = Math.max(16, Math.min((width - 4) / (W + 0.1), (height - extra - 4) / (W + 0.1), 56));
         board.setAttribute('width', Math.floor(px * (W + 0.1)));
         board.setAttribute('height', Math.floor(px * (W + 0.1)));
@@ -157,6 +185,15 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         };
         for (let k = 0; k < size; k++) { setClue(rowClues[k], info.rowCount[k], rows[k]); setClue(colClues[k], info.colCount[k], cols[k]); }
         const solvedNow = Boolean(decoration.solved);
+        // 解けた盤は、水の印がなくても、全部見つけたことにする
+        const found = solvedNow || info.solved ? counts : foundShips(puzzle, marks);
+        for (const { length, item, count } of fleetRows) {
+            const left = counts[length] - found[length];
+            count.textContent = left < 0 ? `${-left}多い` : `あと${left}`;
+            item.classList.toggle('done', left === 0);
+            item.classList.toggle('over', left < 0);
+            item.setAttribute('aria-label', `${SHIP_NAMES[length] ?? '船'}（${length}マス） ${count.textContent}`);
+        }
         if (prevMarks) for (let i = 0; i < n; i++) if (prevMarks[i] !== marks[i] && marks[i] === 2) Motion.popIn(ships[i], { duration: 200 });
         if (solvedNow && !wasSolved) Motion.pulse(board, { duration: 380, scale: 1.02 });
         wasSolved = solvedNow;
@@ -232,7 +269,12 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             if (options.highlight?.length) selected = options.highlight[0];
             if (options.errors?.length) {
                 note.textContent = `！のマスは、いまの時点でまちがいです（${errorReason(puzzle, state)}）`;
-            } else note.textContent = LEGEND;
+            } else {
+                // 数が合ってまちがいもないのに完成しないのは、ヒントの船の形が合わないときだけ（艦隊の食い違いは、まちがいに出る）
+                const info = analyze(puzzle, state.marks);
+                const linesOk = info.rowCount.every((c, k) => c === rows[k]) && info.colCount.every((c, k) => c === cols[k]);
+                note.textContent = linesOk && !info.solved ? UNFIT : LEGEND;
+            }
             paint();
         },
         destroy() {

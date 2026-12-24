@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    generate, countSolutions, analyze, statusOf, directDeductions, logicSolve, solutionShips, SPECS, WATER, SHIP, pieceAt, errorReason
+    generate, countSolutions, analyze, statusOf, directDeductions, logicSolve, solutionShips, SPECS, WATER, SHIP, pieceAt, errorReason, foundShips
 } from '../public/js/puzzles/bimaru/logic.js';
 import bimaru from '../public/js/puzzles/bimaru/index.js';
 import STAGES from '../public/js/puzzles/bimaru/stages.js';
@@ -203,5 +203,28 @@ describe('まちがいの一言', () => {
         expect(errorReason({ size: 4, rows: [4, 4, 4, 4], cols: [4, 4, 4, 4], fleet: [2, 1, 1], givens: Array(16).fill(0) }, { marks: marks(16, [], [0, 1, 2]) })).toBe('船が長すぎます');
         expect(errorReason({ size: 4, rows: [4, 4, 4, 4], cols: [4, 4, 4, 4], fleet: [2, 1, 1], givens: Array(16).fill(0) }, { marks: marks(16, [2, 10], [0, 1, 8, 9]) })).toBe('同じ長さの船が多すぎます');
         expect(errorReason({ size: 4, rows: [4, 4, 4, 4], cols: [4, 4, 4, 4], fleet: [2, 1, 1], givens: Array(16).fill(0).map((c, v) => (v === 0 ? 2 : c)) }, { marks: marks(16, [], [1]) })).toBe('ヒントの船の形と合いません');
+    });
+});
+
+describe('艦隊の一覧', () => {
+    const open = { size: 5, rows: [3, 0, 1, 0, 0], cols: [2, 1, 1, 0, 0], fleet: [3, 1], givens: new Array(25).fill(0) };
+
+    it('両はしが水か盤の外に決まった船だけを数える', () => {
+        expect(foundShips(open, mk(open, [0, 1]).marks)).toEqual([0, 0, 0, 0]);
+        expect(foundShips(open, mk(open, [0, 1], [2]).marks)).toEqual([0, 0, 1, 0]);
+        expect(foundShips(open, mk(open, [10], [5, 15]).marks)).toEqual([0, 0, 0, 0]);
+        expect(foundShips(open, mk(open, [10], [5, 15, 11]).marks)).toEqual([0, 1, 0, 0]);
+    });
+
+    it('丸のヒントは、水の印がなくても1マスの船に数える', () => {
+        const givens = open.givens.slice();
+        givens[10] = 2;
+        expect(foundShips({ ...open, givens }, new Array(25).fill(0))).toEqual([0, 1, 0, 0]);
+    });
+
+    it('行と列の数が合い、艦隊が合わないときは、理由がまちがいに出る', () => {
+        const p = { size: 4, rows: [2, 0, 0, 0], cols: [1, 0, 1, 0], fleet: [2], givens: new Array(16).fill(0) };
+        expect(analyze(p, mk(p, [0, 2]).marks).errors).toEqual([0, 2]);
+        expect(errorReason(p, mk(p, [0, 2]))).toBe('同じ長さの船が多すぎます');
     });
 });
