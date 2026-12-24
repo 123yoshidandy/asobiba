@@ -129,6 +129,11 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 
 .topbar { display: flex; align-items: center; gap: 6px; flex: none; height: 34px; }
 .turn-info { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; font-size: 15px; font-weight: 800; }
+/* 狭い画面では、「あなたの勝ち」が切れないように、上の帯を詰める */
+@media (max-width: 440px) {
+    .topbar { gap: 4px; }
+    .topbar .icon-btn { width: 32px; }
+}
 
 /* 人の欄（名前・残りの壁・ゴールまでの歩数） */
 .rivals { flex: none; display: flex; gap: 6px; height: 44px; }
