@@ -118,13 +118,15 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     margin: 0 auto;
 }
 
-.topbar { display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 6px; flex: none; }
+.topbar { display: flex; align-items: center; gap: 4px; height: 40px; padding: 0 6px; flex: none; }
 .icon-btn { width: 34px; height: 34px; border: none; background: none; cursor: pointer; flex: none; padding: 5px; }
 .line-icon { width: 24px; height: 24px; fill: none; stroke: var(--text); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* 直前の記録は2行まで（生産の中身などが1行では切れるため） */
+.last-log span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 15px; }
 .last-log {
-    flex: 1; min-width: 0; height: 30px; text-align: left; font-size: 12px; color: var(--muted);
+    flex: 1; min-width: 0; height: 36px; text-align: left; font-size: 12px; color: var(--muted);
     background: rgba(255, 255, 255, .05); border: 1px solid var(--line); border-radius: 8px; padding: 0 8px;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+    overflow: hidden; cursor: pointer;
 }
 
 .players { display: flex; gap: 4px; padding: 0 6px 4px; flex: none; height: 44px; }
