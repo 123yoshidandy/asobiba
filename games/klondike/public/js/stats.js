@@ -3,6 +3,7 @@
  *
  * stats：{
  *   free:  { '1': { played, won, bestMoves, bestMs }, '3': { … } }（めくる枚数ごと。記録は手数とタイム）,
+ *   （「札を全部見せる」で遊んだ記録は、free の 'open1'・'open3' に分ける。遊んだときに作る）
  *   daily: { 'YYYY-MM-DD:1': { moves, ms } }（今日の問題。新しい日から DAILY_KEEP 日分）
  * }
  * 最少の手数と最短のタイムは、ヒントを使わずに上がったときだけ比べる
@@ -12,6 +13,9 @@ import { addDays } from './daily.js';
 import { DRAW_COUNTS, normalizeDraw } from './game.js';
 
 export const DAILY_KEEP = 60;
+
+export const rowKey = (draw, open = false) => (open ? `open${normalizeDraw(draw)}` : String(normalizeDraw(draw)));
+export const freeRow = (stats, draw, open = false) => (stats.free[rowKey(draw, open)] ??= emptyRow());
 
 const emptyRow = () => ({ played: 0, won: 0, bestMoves: null, bestMs: null });
 export const emptyStats = () => ({ free: Object.fromEntries(DRAW_COUNTS.map(draw => [draw, emptyRow()])), daily: {} });
@@ -23,7 +27,7 @@ const best = (value) => (Number.isFinite(value) && value > 0 ? value : null);
 export function normalizeStats(raw) {
     const stats = emptyStats();
     if (!raw || typeof raw !== 'object') return stats;
-    for (const draw of DRAW_COUNTS) {
+    for (const draw of [...DRAW_COUNTS, ...DRAW_COUNTS.map(n => rowKey(n, true))]) {
         const row = raw.free?.[draw];
         if (!row || typeof row !== 'object') continue;
         stats.free[draw] = { played: count(row.played), won: count(row.won), bestMoves: best(row.bestMoves), bestMs: best(row.bestMs) };
@@ -38,8 +42,8 @@ export function normalizeStats(raw) {
  * 1ゲームが終わった（won：上がったか。上がらずにやめたら false）
  * 返り値：{ bestMoves, bestMs }（最少の手数・最短のタイムを更新したか）
  */
-export function recordGame(stats, draw, { won, moves = 0, ms = 0, hints = 0 }) {
-    const row = stats.free[normalizeDraw(draw)];
+export function recordGame(stats, draw, { won, moves = 0, ms = 0, hints = 0, open = false }) {
+    const row = freeRow(stats, draw, open);
     row.played++;
     const updated = { bestMoves: false, bestMs: false };
     if (!won) return updated;

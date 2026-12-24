@@ -9,7 +9,8 @@
   },
   "portal": {
     "variants": [
-      "3枚めくり"
+      "3枚めくり",
+      "札を全部見せる"
     ],
     "playingCards": true,
     "original": "Klondike",

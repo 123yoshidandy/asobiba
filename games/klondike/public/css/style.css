@@ -91,6 +91,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 }
 .card.down .card-face { display: none; }
 .card.down .card-back { display: block; }
+.card.peek .card-face { background: #b9c4cf; box-shadow: inset 0 0 0 2px #2a4f7c, 0 1px 3px rgba(0, 0, 0, .35); }
+.switch:disabled { opacity: .55; cursor: default; }
+.stock-order { white-space: pre-line; font-size: 13px; line-height: 1.7; }
 .corner { position: absolute; left: 7cqw; top: 4cqw; display: flex; align-items: center; gap: 2cqw; line-height: 1; }
 .corner b { font-size: 36cqw; font-weight: 800; letter-spacing: -.08em; }
 .corner .suit { width: 27cqw; height: 27cqw; }
