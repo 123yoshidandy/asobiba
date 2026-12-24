@@ -9,6 +9,10 @@
     "sw": "node ../../packages/puzzle-kit/tools/precache.mjs ."
   },
   "portal": {
+    "variants": [
+      "六角の盤",
+      "三角の盤"
+    ],
     "original": "Slitherlink",
     "aliases": [
       "すりざーりんく",
