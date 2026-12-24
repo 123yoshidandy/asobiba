@@ -17,6 +17,13 @@ export const OFF = 0;
 // 最初の並べ方（自分から見て）：24 に2個、13 に5個、8 に3個、6 に5個
 export const START = { 24: 2, 13: 5, 8: 3, 6: 5 };
 
+// 短い対局：駒を8個に減らし、同じ4か所に2個ずつ並べる（両者とも同じ並び）
+export const SHORT_CHECKERS = 8;
+export const SHORT_START = { 24: 2, 13: 2, 8: 2, 6: 2 };
+
+export const checkersOf = (short) => (short ? SHORT_CHECKERS : CHECKERS);
+export const startOf = (short) => (short ? SHORT_START : START);
+
 export function createBoard(layout = START) {
     const side = () => {
         const a = new Array(26).fill(0);

@@ -55,6 +55,12 @@
                         <button type="button" role="radio" data-cube="off">なし</button>
                     </div>
                 </div>
+                <div class="setup-row"><span class="setup-label">駒</span>
+                    <div id="checkers" class="segmented" role="radiogroup" aria-label="駒の数">
+                        <button type="button" role="radio" data-short="off">15個</button>
+                        <button type="button" role="radio" data-short="on">8個（短い）</button>
+                    </div>
+                </div>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -114,7 +120,8 @@
         <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
-            <p>15個の駒をすべて自分の<strong>インナーボード</strong>（右下の 1〜6）に集め、先に盤の外へ出し切った（ベアオフした）人がゲームに勝ちます。あなたは白で、24 から 1 へ向かって進みます。</p>
+            <p>自分の駒（15個）をすべて自分の<strong>インナーボード</strong>（右下の 1〜6）に集め、先に盤の外へ出し切った（ベアオフした）人がゲームに勝ちます。あなたは白で、24 から 1 へ向かって進みます。</p>
+            <p><strong>短い対局</strong>（駒 8個）も選べます。24・13・8・6 に2個ずつ並べて始め（両者とも同じ）、ほかの決まりは同じです。</p>
             <div data-pic="board"></div>
             <h3>動かし方</h3>
             <ul class="help-list">
@@ -133,7 +140,7 @@
             <p>駒が1個だけのポイント（<strong>ブロット</strong>）に止まると、相手の駒を打って<strong>バー</strong>（真ん中の帯）に送れます。バーに駒がある人は、先にそれを相手のインナーボードへ入れないと、ほかの駒を動かせません。</p>
             <div data-pic="hit"></div>
             <h3>ベアオフ</h3>
-            <p>15個すべてがインナーボードに入ったら、目の数のポイントから駒を外へ出せます。目より大きい数のポイントに駒がなければ、いちばん高いポイントの駒を出せます。</p>
+            <p>自分の駒がすべてインナーボードに入ったら、目の数のポイントから駒を外へ出せます。目より大きい数のポイントに駒がなければ、いちばん高いポイントの駒を出せます。</p>
             <div data-pic="bearoff"></div>
             <h3>勝ちの点数</h3>
             <p>ふつうの勝ちは1点。負けた人が1個もベアオフしていなければ<strong>ギャモン</strong>で2点、さらにバーか勝った人のインナーボードに駒が残っていれば<strong>バックギャモン</strong>で3点です。</p>

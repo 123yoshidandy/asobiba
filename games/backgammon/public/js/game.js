@@ -9,7 +9,7 @@
  */
 
 import { createSeed, createRandom } from './random.js';
-import { createBoard, legalPlays, checkPlay, winKind, pipCount, cloneBoard, BAR, OFF, CHECKERS } from './rules.js';
+import { createBoard, legalPlays, checkPlay, winKind, pipCount, cloneBoard, BAR, OFF, checkersOf, startOf } from './rules.js';
 
 export const PLAYERS = 2;
 export const MATCH_LENGTHS = [1, 3, 5, 7];
@@ -19,12 +19,13 @@ export const COMMAND_FIELDS = { roll: [], double: [], take: [], drop: [], play: 
 const MAX_EVENTS = 60;
 
 export default class Game {
-    // players: [{ name, isCPU }]、options: { seed, matchLength: 1・3・5・7（何点先取か）, cube: ダブリングキューブを使うか }
+    // players: [{ name, isCPU }]、options: { seed, matchLength: 1・3・5・7（何点先取か）, cube: ダブリングキューブを使うか, short: 短い対局（駒8個） }
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
         const seed = (options.seed ?? createSeed()) >>> 0;
         const matchLength = MATCH_LENGTHS.includes(options.matchLength) ? options.matchLength : 3;
-        this.options = { seed, matchLength, cube: options.cube !== false };
+        // short は短い対局のときだけ持つ（ない保存は、ふつうの15個）
+        this.options = { seed, matchLength, cube: options.cube !== false, ...(options.short === true ? { short: true } : {}) };
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU }));
         this.score = [0, 0];
@@ -141,7 +142,7 @@ export default class Game {
         const crawford = target > 1 && !this.crawfordDone && this.score.some(v => v === target - 1);
         if (crawford) this.crawfordDone = true;
         this.state = {
-            board: createBoard(),
+            board: createBoard(startOf(this.options.short)),
             phase: 'move',
             turn: 0,
             dice: null,
@@ -196,7 +197,7 @@ export default class Game {
         s.legalCache = null;
         s.lastPlay = { seat, moves: played.moves };
         this.emit({ type: 'play', seat, dice: s.dice.slice(), moves: played.moves, before });
-        if (s.board[seat][OFF] === CHECKERS) {
+        if (s.board[seat][OFF] === checkersOf(this.options.short)) {
             const kind = winKind(s.board, seat);
             this.endGame(seat, s.cube.value * kind, kind);
         } else {

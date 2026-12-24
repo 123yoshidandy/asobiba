@@ -8,7 +8,7 @@
 
 import { normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
-import { createBoard, legalPlays, nextSteps, playSteps, applyStep, diceList, KIND_NAMES } from './rules.js';
+import { createBoard, legalPlays, nextSteps, playSteps, applyStep, diceList, startOf, KIND_NAMES } from './rules.js';
 import { MATCH_LENGTHS } from './game.js';
 import { destinations, stuckReason, foldRivalTurn, describeTurn, originsOf } from './assist.js';
 import * as art from './art.js';
@@ -29,13 +29,14 @@ const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
 function loadSettings(key = SETTINGS_KEY) {
-    const fallback = { level: 'normal', matchLength: 3, cube: true };
+    const fallback = { level: 'normal', matchLength: 3, cube: true, short: false };
     try {
         const s = loadJson(key, null);
         return {
             level: normalizeLevel(s?.level),
             matchLength: MATCH_LENGTHS.includes(s?.matchLength) ? s.matchLength : fallback.matchLength,
-            cube: s?.cube !== false
+            cube: s?.cube !== false,
+            short: s?.short === true
         };
     } catch {
         return fallback;
@@ -77,7 +78,8 @@ export default class UI {
             settings: [
                 { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] },
                 { key: 'matchLength', label: 'マッチ（何点先取か）', options: [{ value: 1, label: '1点' }, { value: 3, label: '3点' }, { value: 5, label: '5点' }, { value: 7, label: '7点' }] },
-                { key: 'cube', label: 'キューブ', options: [{ value: true, label: 'あり' }, { value: false, label: 'なし' }] }
+                { key: 'cube', label: 'キューブ', options: [{ value: true, label: 'あり' }, { value: false, label: 'なし' }] },
+                { key: 'short', label: '駒の数', options: [{ value: false, label: '15個' }, { value: true, label: '8個（短い対局）' }] }
             ],
             onStart: (controller) => this.begin(controller),
             onUpdate: () => this.update(),
@@ -128,6 +130,7 @@ export default class UI {
         seg('level', b => { this.settings.level = b.dataset.level; });
         seg('match', b => { this.settings.matchLength = Number(b.dataset.match); });
         seg('cube', b => { this.settings.cube = b.dataset.cube === 'on'; });
+        seg('checkers', b => { this.settings.short = b.dataset.short === 'on'; });
         guardStart($('start'), peekSavedGame, () => this.startNew());
         $('online-button').addEventListener('click', () => this.online.open());
         $('resume').addEventListener('click', () => {
@@ -205,6 +208,7 @@ export default class UI {
         const s = this.settings;
         document.querySelectorAll('#level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === s.level)));
         document.querySelectorAll('#match button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.match) === s.matchLength)));
+        document.querySelectorAll('#checkers button').forEach(b => b.setAttribute('aria-checked', String((b.dataset.short === 'on') === s.short)));
         // 1点勝負ではキューブに意味がないので、選べなくする
         document.querySelectorAll('#cube button').forEach(b => {
             b.disabled = s.matchLength === 1;
@@ -216,7 +220,7 @@ export default class UI {
         saveStartSettings(START_KEY, this.settings);
         clearSavedGame();
         const s = this.settings;
-        this.start({ players: [{ name: currentUser() || 'あなた' }, { name: 'CPU', isCPU: true }], options: { matchLength: s.matchLength, cube: s.cube }, level: s.level });
+        this.start({ players: [{ name: currentUser() || 'あなた' }, { name: 'CPU', isCPU: true }], options: { matchLength: s.matchLength, cube: s.cube, short: s.short }, level: s.level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -307,7 +311,7 @@ export default class UI {
         if (e.type !== 'play' || e.seat === me) this.rivalTurn = foldRivalTurn(this.rivalTurn, e, me);
         switch (e.type) {
         case 'newGame':
-            shown.board = createBoard();
+            shown.board = createBoard(startOf(this.view.options.short));
             shown.dice = null;
             this.draw();
             if (e.crawford) this.toast('このゲームはダブルできません（クロフォード）', 2400);
@@ -549,7 +553,7 @@ export default class UI {
         $('rival').classList.toggle('active', turn === rival.id);
         $('me').classList.toggle('active', turn === me.id);
         const o = v.options;
-        $('match-info').textContent = (o.matchLength === 1 ? '1点勝負' : `${o.matchLength}点先取`) + (v.crawford ? '・クロフォード' : '');
+        $('match-info').textContent = (o.matchLength === 1 ? '1点勝負' : `${o.matchLength}点先取`) + (o.short ? '・短い' : '') + (v.crawford ? '・クロフォード' : '');
     }
 
     renderTurnInfo() {
