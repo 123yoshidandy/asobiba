@@ -4,7 +4,8 @@ import {
 import { saveSettings } from './settings.js';
 import { initInput, pollInput } from './input.js';
 import { doLayout } from './layout.js';
-import { resetGame, updateGame, gameState, receiveGarbage, getSnapshot } from './game.js';
+import { resetGame, updateGame, gameState, receiveGarbage, getSnapshot, serializeGame, restoreGame } from './game.js';
+import { saveResume, loadResume, clearResume } from './resume.js';
 import { createCpuMatch } from './cpu-match.js';
 import { createSeed } from './random.js';
 import { showTitle } from './title.js';
@@ -27,6 +28,8 @@ Motion.onSpeedChange(applyMotionScale);
 // タブ復帰時などに1回の描画で進めるフレーム数の上限
 const MAX_FRAMES_PER_TICK = 5;
 const COUNTDOWN_FRAMES = 180; // 対戦開始前のカウントダウン（3秒）
+const SAVE_FRAMES = 60; // 対戦の盤面を端末に控える間隔（約1秒）
+const RESUME_COUNTDOWN_FRAMES = 120; // 控えから続けるときのカウントダウン（2秒）
 const GUARD_MS = 450; // 「もう一度押すと中止」に替わった直後の、指やマウスの押し直しは無視する
 
 // 'title' | 'playing' | 'gameover'（CPU 対戦）
@@ -202,7 +205,7 @@ function startSolo(selected) {
     startCpuMatch();
 }
 
-// 新しい試合を始める（リトライも同じ）。盤面の並びは毎回変える
+// 新しい試合を始める（「もう一度」も同じ）。盤面の並びは毎回変える
 function startCpuMatch() {
     cpuSeed = createSeed();
     cpuMatch = createCpuMatch({ settings, seed: cpuSeed });
@@ -240,7 +243,7 @@ function stepCpuMatch() {
     // ログインしていれば、結果を記録する（オンライン対戦はサーバーが記録する。id は盤面のシードから作り、同じ対戦を2回数えない）
     recordResult({ game: 'panel-de-pon', id: `panel-de-pon-${cpuSeed}`, outcome: resultTitle === 'WIN' ? 'win' : resultTitle === 'LOSE' ? 'loss' : 'draw' });
     playResult(resultTitle);
-    showVersusResult(resultTitle, `${cpuWins[0]} - ${cpuWins[1]}`, { labels: { rematch: 'リトライ', room: 'タイトルへ' } });
+    showVersusResult(resultTitle, `${cpuWins[0]} - ${cpuWins[1]}`, { labels: { rematch: 'もう一度', room: 'タイトルへ' } });
 }
 
 // ===== オンライン対戦 =====
@@ -349,6 +352,7 @@ async function connectAnd(action) {
 
 // 部屋を出てタイトルへ戻る
 function leaveOnline() {
+    clearResume(localStorage);
     // 一覧を見ただけで部屋に入っていなければ、接続を閉じるだけにする（退出を送ると「部屋に入っていません」が返る）
     if (net?.isInRoom() || net?.session) net.leave();
     else net?.close();
@@ -418,9 +422,10 @@ function receiveLobby(received) {
     connectionLost = false;
     if (shouldResendLose(pendingLose, lobby)) sendLose();
     else if (lobby.status !== 'playing') pendingLose = null;
+    if (lobby.status !== 'playing') clearResume(localStorage);
     updateNetNotice();
-    if (scene === 'online') showRoom();
-    if (scene === 'versus-end' || scene === 'versus') {
+    if (scene === 'online' && !resumeVersus()) showRoom();
+    else if (scene === 'versus-end' || scene === 'versus') {
         // 相手が「部屋に戻る」を押した
         if (lobby.status === 'lobby') {
             enterRoom();
@@ -440,7 +445,7 @@ function receiveState({ matchId: id, view }) {
         startVersus(id, view.seed);
     } else if (view.loser !== null || lobby?.status === 'ended') {
         showResultIfEnded();
-    } else if (scene === 'online' && lobby) {
+    } else if (scene === 'online' && lobby && !resumeVersus()) {
         showRoom();
     }
 }
@@ -483,11 +488,67 @@ function startVersus(id, seed) {
     countdown = COUNTDOWN_FRAMES;
     opponentSnapshot = null;
     resultTitle = null;
+    saveVersus();
     render(gameState, { countdown: Math.ceil(countdown / 60) });
     renderOpponent(null, opponentInfo());
     setFieldVisible(true);
     startLoop();
 }
+
+// 控えを見分ける対戦の情報
+function resumeMatch() {
+    return { room: net?.session?.roomCode, matchId, seed: lastState?.view.seed, playerId: lastState?.view.ids[mySeat()] };
+}
+
+// 自分の盤面を控える。lost はゲームオーバーになって結果を待っている印
+function saveVersus(lost = false) {
+    saveResume(localStorage, resumeMatch(), serializeGame(), lost);
+}
+
+// 読み込み直して戻った対戦を、控えた盤面から続ける。控えがない・壊れている・別の対戦なら false
+function resumeVersus() {
+    if (scene !== 'online' || lobby?.status !== 'playing' || lobby.matchId !== resumedMatchId) return false;
+    if (lastState?.matchId !== resumedMatchId || lastState.view.loser !== null) return false;
+    const { seed, ids } = lastState.view;
+    const saved = loadResume(localStorage, { room: net.session?.roomCode, matchId: resumedMatchId, seed, playerId: ids[mySeat()] });
+    if (!saved || !restoreGame(saved.state)) return false;
+    matchId = resumedMatchId;
+    resumedMatchId = null;
+    lastError = '';
+    resultTitle = null;
+    opponentSnapshot = null;
+    hideOnline();
+    hideVersusResult();
+    setVersusVisible(true);
+    doLayout('versus');
+    gameState.settings = { ...gameState.settings, sound: settings.sound, bgm: settings.bgm };
+    applySoundSettings();
+    pollInput();
+    if (saved.lost) {
+        // ゲームオーバーのあとに読み込み直した。負けを伝え直す
+        scene = 'versus-end';
+        countdown = 0;
+        pendingLose = matchId;
+        sendLose();
+    } else {
+        scene = 'versus';
+        countdown = RESUME_COUNTDOWN_FRAMES;
+        startBgm();
+    }
+    render(gameState, { countdown: Math.ceil(countdown / 60) });
+    renderOpponent(null, opponentInfo());
+    setFieldVisible(true);
+    updateNetNotice();
+    startLoop();
+    return true;
+}
+
+// 画面を離れる・読み込み直す直前にも控える
+function saveOnLeave() {
+    if (scene === 'versus') saveVersus();
+}
+window.addEventListener('pagehide', saveOnLeave);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveOnLeave(); });
 
 function stepVersus() {
     if (countdown > 0) {
@@ -509,8 +570,12 @@ function stepVersus() {
         stopBgm();
         playResult('LOSE');
         pendingLose = matchId;
+        saveVersus(true);
         sendLose();
         updateNetNotice();
+    } else if (gameState.counter % SAVE_FRAMES === 0 || gameState.events.some(event => event.type === 'attack')) {
+        // 攻撃した直後も控える（読み込み直して、同じ攻撃を送り直せないように）
+        saveVersus();
     }
 }
 
@@ -534,7 +599,10 @@ function updateNetNotice() {
 
 function receiveRelay({ kind, data }) {
     if (scene !== 'versus' && scene !== 'versus-end') return;
-    if (kind === 'attack' && scene === 'versus' && Array.isArray(data)) receiveGarbage(data);
+    if (kind === 'attack' && scene === 'versus' && Array.isArray(data)) {
+        receiveGarbage(data);
+        saveVersus(); // 受けたお邪魔ブロックを、読み込み直しで消せないように
+    }
     if (kind === 'snapshot') opponentSnapshot = data;
 }
 
@@ -548,11 +616,12 @@ function receiveResult(loser) {
     resultTitle = loser === null ? '中止' : loser === mySeat() ? 'LOSE' : 'WIN';
     if (resultTitle === 'WIN') playResult('WIN');
     pendingLose = null;
+    clearResume(localStorage);
     updateResult();
     updateNetNotice();
 }
 
-// 勝敗の画面を、相手の「もう1回」の状況にあわせて表示し直す
+// 勝敗の画面を、相手の「もう一度」の状況にあわせて表示し直す
 function updateResult() {
     if (!resultTitle) return;
     const me = lobby?.players[mySeat()];
@@ -568,14 +637,14 @@ function updateResult() {
         note = '相手を待っています';
         canRematch = false;
     } else if (other.ready) {
-        note = '相手が再戦を希望しています';
+        note = '相手が「もう一度」を押しました';
     } else if (lastError) {
         note = lastError;
     }
     showVersusResult(resultTitle, scoreText(), { note, canRematch });
 }
 
-// 「再戦」。2人とも押したら次の対戦が始まる（CPU 対戦では「リトライ」で、すぐ次の試合を始める）
+// 「もう一度」。2人とも押したら次の対戦が始まる（CPU 対戦では、すぐ次の試合を始める）
 function rematch() {
     if (scene === 'gameover') {
         startCpuMatch();
@@ -598,6 +667,7 @@ function backToRoom() {
 }
 
 function enterRoom() {
+    clearResume(localStorage);
     setFieldVisible(false);
     setVersusVisible(false);
     stopBgm();

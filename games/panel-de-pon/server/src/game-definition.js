@@ -14,7 +14,7 @@ export const MAX_RELAY_LENGTH = 4096; // 中継するデータの大きさの上
 export default {
     minPlayers: 2,
     maxPlayers: 2,
-    rematch: 'ready',      // 対戦後は2人とも「もう1回」を押したら始まる
+    rematch: 'ready',      // 対戦後は2人とも「もう一度」を押したら始まる
     messagesPerSecond: 25, // 1人あたり毎秒5回ほどフィールドの様子を送るので多めにする
     messagesBurst: 50,
 

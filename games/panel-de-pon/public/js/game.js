@@ -18,7 +18,7 @@ import {
     FLATTEN_WAIT_FRAMES, FLATTEN_SLIDE_FRAMES, FLATTEN_DROP_FRAMES, SHAKE_FRAMES
 } from './constants.js';
 import { DEFAULT_SETTINGS, getChoice } from './settings.js';
-import { createRandom, createSeed } from './random.js';
+import { nextRandom, createSeed } from './random.js';
 
 export const IDLE = 'idle';
 export const SWAP = 'swap';
@@ -26,6 +26,17 @@ export const HOVER = 'hover';
 export const FALL = 'fall';
 export const CLEAR = 'clear';
 export const THAW = 'thaw';
+
+// random.js の createRandom と同じ並びの乱数。控えに残せるよう、状態を random.state に持つ
+function createRandom(seed) {
+    const random = () => {
+        const { value, state } = nextRandom(random.state);
+        random.state = state;
+        return value;
+    };
+    random.state = seed >>> 0;
+    return random;
+}
 
 // 新しいゲームの状態（resetGame で中身を埋める）
 export const createGameState = () => ({
@@ -174,6 +185,66 @@ export function resetGame(settings = gameState.settings, { mode = 'solo', seed =
     });
     fillStartingRows();
     prepareNextRow();
+}
+
+// ===== 控え =====
+
+// 今のゲームを、続きが決まる全部を含む JSON にできる形にする。つかんでいる指（touched）と、このフレームの出来事は含めない
+export function serializeGame() {
+    const { random, miscRandom, grid, clears, garbages, touched, events, ...rest } = gameState;
+    return structuredClone({
+        ...rest,
+        randomState: random.state,
+        miscRandomState: miscRandom.state,
+        // お邪魔ブロックは garbages の番号で、消えるかたまり（group）はマスの場所で表す
+        grid: grid.map(row => row.map(item => {
+            if (!item) return null;
+            if (item.kind === 'garbage') return garbages.indexOf(item);
+            const { group, ...panel } = item;
+            return panel;
+        })),
+        garbages,
+        clears: clears.map(group => ({ t: group.t, cells: group.cells.map(({ x, y }) => [x, y]) }))
+    });
+}
+
+// serializeGame の形から戻す。壊れていれば false を返し、今のゲームは変えない
+export function restoreGame(data) {
+    try {
+        const { grid, garbages, clears, randomState, miscRandomState, ...rest } = structuredClone(data);
+        const numbers = [randomState, miscRandomState, rest.colorCount, rest.raiseTime, rest.raiseCount, rest.counter, rest.chain];
+        const lists = [rest.next, rest.swaps, rest.incoming, rest.popups, rest.flattenMoves];
+        if (!numbers.every(Number.isFinite) || !lists.every(Array.isArray)) return false;
+        if (grid.length !== HEIGHT || grid.some(row => row.length !== WIDTH)) return false;
+        const cells = grid.map(row => row.map(item => {
+            if (item === null) return null;
+            const restored = typeof item === 'number' ? garbages[item] : { ...item, group: null };
+            if (restored?.kind !== 'garbage' && restored?.kind !== 'panel') throw new Error('broken');
+            return restored;
+        }));
+        const groups = clears.map(({ t, cells: places }) => {
+            const group = { t, cells: [] };
+            group.cells = places.map(([x, y]) => {
+                const panel = cells[y][x];
+                if (panel?.kind !== 'panel') throw new Error('broken');
+                panel.group = group;
+                return { x, y, panel };
+            });
+            return group;
+        });
+        Object.assign(gameState, rest, {
+            grid: cells,
+            garbages,
+            clears: groups,
+            random: createRandom(randomState),
+            miscRandom: createRandom(miscRandomState),
+            touched: null,
+            events: []
+        });
+        return true;
+    } catch {
+        return false;
+    }
 }
 
 // テスト用：盤面を文字列で並べる（下の段が配列の最後。'0'〜'5' が色、'.' が空き）

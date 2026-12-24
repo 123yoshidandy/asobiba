@@ -147,7 +147,7 @@ export function showLobby({ lobby, isHost, winsOf, onStart, onLeave, onAbort, on
     let guide;
     let action = '';
     if (lobby.status === 'playing') {
-        // 対戦中にこの画面が出るのは、読み込み直して戻ったときだけ（盤面は端末にしかないので、続きから遊べない）
+        // 対戦中にこの画面が出るのは、読み込み直して戻ったときだけ（盤面の控えがあれば、main.js が続きを始める）
         guide = abortable ? '相手の接続が切れています' : '画面を開き直したので、この対戦の続きは遊べません。部屋を出ると負けになります';
         action = abortable ? `<button type="button" class="online-button" data-action="abort">${abortArmed ? 'もう一度押すと中止' : '対戦をやめる（勝ち負けなし）'}</button>` : '';
     } else if (lobby.status === 'ended') {
