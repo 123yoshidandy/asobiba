@@ -1,0 +1,26 @@
+{
+  "name": "mini-bridge",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "playingCards": true,
+    "original": "Mini Bridge",
+    "aliases": [
+      "ミニブリッジ",
+      "ブリッジ"
+    ],
+    "genres": [
+      "カードゲーム"
+    ],
+    "minutes": [8, 15],
+    "weight": 2
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}
