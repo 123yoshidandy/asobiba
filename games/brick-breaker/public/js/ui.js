@@ -16,7 +16,7 @@ import {
 } from './game.js';
 import { ALL_LEVELS, LEVELS, normalizeStage } from './levels.js';
 import { createTap, toFieldX } from './gesture.js';
-import { COLORS, drawBall, drawBrick, drawGame, drawPaddle, sceneOf } from './render.js';
+import { COLORS, drawBall, drawBrick, drawGame, drawPaddle, isStill, sceneOf } from './render.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { createSeed } from './random.js';
 import { bestText, formatClock, formatScore, normalizeStats, recordGame, recordStage, unlockedStages } from './stats.js';
@@ -64,7 +64,7 @@ export default class UI {
         this.logLines = [];
         this.shown = {};
         this.noise = 1;                 // かけらの散らばり用の、決まった数列（Math.random を使わない）
-        this.soundFrame = { wall: -9, brick: -9, paddle: -9 };
+        this.resetSounds();
         this.lastCombo = 0;
         this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
         this.canvas = $('board');
@@ -201,8 +201,10 @@ export default class UI {
         this.logLines = [];
         this.fx = { flash: [], particles: [], trail: !this.reduceMotion.matches };
         this.shake = 0;
+        this.drawnStill = false;
         this.shown = {};
         this.lastCombo = 0;
+        this.resetSounds();
         this.aimX = null;
         this.releaseInputs();
         this.acc = 0;
@@ -295,7 +297,10 @@ export default class UI {
             if (steps >= MAX_STEPS_PER_FRAME) this.acc = 0;
         }
         this.decay(dt);
-        this.render();
+        // 一時停止中と終わったあとは、光り・かけら・揺れが消えたら描き直さない（電池を使わない）
+        const still = isStill({ paused: this.paused, phase: game.phase, shake: this.shake, fx: this.fx });
+        if (!still || !this.drawnStill) this.render();
+        this.drawnStill = still;
         this.updateHud();
         if (this.inRace && (game.phase === 'over' || game.phase === 'won') && !this.endedAt) {
             this.endedAt = now;   // オンライン：結果は順位の窓で出す。ここでは終わったことだけ知らせる
@@ -335,6 +340,7 @@ export default class UI {
         this.canvas.style.height = `${Math.floor(FH * scale)}px`;
         this.canvas.width = Math.floor(FW * scale * dpr);
         this.canvas.height = Math.floor(FH * scale * dpr);
+        this.drawnStill = false;   // 大きさを変えると消えるので、描き直す
     }
 
     render() {
@@ -390,6 +396,11 @@ export default class UI {
 
     renderLog() {
         $('log').innerHTML = [...this.logLines].reverse().map(line => `<li>${line}</li>`).join('');
+    }
+
+    // 音を鳴らしたフレームの控え。ゲームごとに戻す（残ると、次のゲームで前の回のフレームまで鳴らない）
+    resetSounds() {
+        this.soundFrame = { wall: -9, brick: -9, paddle: -9 };
     }
 
     // 同じフレームに同じ種類の音を重ねない

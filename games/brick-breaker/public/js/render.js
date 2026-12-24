@@ -354,6 +354,11 @@ export function drawGame(ctx, scene) {
     }
 }
 
+// 絵が変わらないか（一時停止中か終わったあとで、光り・かけら・揺れが残っていない）
+export function isStill({ paused, phase, shake, fx }) {
+    return (paused || phase === 'over' || phase === 'won') && !shake && !fx.flash.length && !fx.particles.length;
+}
+
 // game から scene を作る
 export const sceneOf = (game, fx = {}) => ({ game, fx });
 
