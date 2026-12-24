@@ -98,8 +98,8 @@ button.link { border: none; background: none; color: var(--muted); text-decorati
 /* 狭い縦画面では、上の帯のボタンを少し小さくし、「渡す」を省く（向きは矢印と「左へ」で分かる） */
 @media (orientation: portrait) and (max-width: 440px) {
     .topbar { gap: 4px; }
-    .topbar .icon-button { width: 36px; height: 36px; }
-    .age-info { gap: 6px; }
+    .topbar .icon-button { width: 32px; height: 36px; }
+    .age-info { gap: 4px; }
     .age-info .dir-verb { display: none; }
 }
 
