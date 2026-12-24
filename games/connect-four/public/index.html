@@ -49,21 +49,26 @@
                     <button type="button" role="radio" data-value="1"><svg class="disc-art" viewBox="0 0 100 100" aria-hidden="true"><use href="#d-red"/></svg>赤（先手）</button>
                     <button type="button" role="radio" data-value="2"><svg class="disc-art" viewBox="0 0 100 100" aria-hidden="true"><use href="#d-yellow"/></svg>黄（後手）</button>
                 </div>
-                <div id="size" class="segmented" role="radiogroup" aria-label="盤の大きさ（列×段）">
-                    <button type="button" role="radio" data-value="5x4">5×4</button>
-                    <button type="button" role="radio" data-value="7x6">7×6</button>
-                    <button type="button" role="radio" data-value="8x7">8×7</button>
-                </div>
-                <div id="rule" class="segmented" role="radiogroup" aria-label="遊び方">
-                    <button type="button" role="radio" data-value="normal">ふつう</button>
-                    <button type="button" role="radio" data-value="misere">ミゼール（逆）</button>
-                    <button type="button" role="radio" data-value="pop">下から抜ける</button>
-                </div>
-                <div id="blind" class="segmented" role="radiogroup" aria-label="目隠し">
-                    <button type="button" role="radio" data-value="off">目隠しなし</button>
-                    <button type="button" role="radio" data-value="latest">直前だけ見える</button>
-                    <button type="button" role="radio" data-value="rival">相手を隠す</button>
-                </div>
+                <details class="more-settings">
+                    <summary>くわしい設定<span class="more-note"></span></summary>
+                    <div class="more-body">
+                        <div id="size" class="segmented" role="radiogroup" aria-label="盤の大きさ（列×段）" data-default="7×6">
+                            <button type="button" role="radio" data-value="5x4">5×4</button>
+                            <button type="button" role="radio" data-value="7x6">7×6</button>
+                            <button type="button" role="radio" data-value="8x7">8×7</button>
+                        </div>
+                        <div id="rule" class="segmented" role="radiogroup" aria-label="遊び方" data-default="ふつう">
+                            <button type="button" role="radio" data-value="normal">ふつう</button>
+                            <button type="button" role="radio" data-value="misere">ミゼール（逆）</button>
+                            <button type="button" role="radio" data-value="pop">下から抜ける</button>
+                        </div>
+                        <div id="blind" class="segmented" role="radiogroup" aria-label="目隠し" data-default="目隠しなし">
+                            <button type="button" role="radio" data-value="off">目隠しなし</button>
+                            <button type="button" role="radio" data-value="latest">直前だけ見える</button>
+                            <button type="button" role="radio" data-value="rival">相手を隠す</button>
+                        </div>
+                    </div>
+                </details>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -119,6 +124,7 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/more-settings.js"></script>
     <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

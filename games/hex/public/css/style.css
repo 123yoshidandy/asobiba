@@ -108,6 +108,12 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .hexboard .draft-stone { opacity: .55; pointer-events: none; }
 .hexboard .ghost { fill: var(--ghost, var(--red)); opacity: 0; pointer-events: none; }
 .hexboard .cell.open .hex { cursor: pointer; }
+/* くわしい設定（よく使わない設定をたたむ） */
+.more-settings { display: flex; flex-direction: column; align-items: center; gap: inherit; max-width: 100%; }
+.more-settings summary { display: block; max-width: 330px; margin: 0 auto; padding: 6px 12px; border-radius: 8px; color: var(--muted); font-size: 14px; font-weight: 800; line-height: 20px; text-align: center; cursor: pointer; }
+.more-settings summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.more-body { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 8px; }
+
 @media (hover: hover) {
     .hexboard .cell.open:hover .ghost { opacity: .5; }
     .hexboard .cell.open:hover .hex { fill: #f4ead0; }

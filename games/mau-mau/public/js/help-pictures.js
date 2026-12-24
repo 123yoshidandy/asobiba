@@ -41,7 +41,7 @@ const SCENES = {
     seven: () => pic(`${one('7S', note('あなた'))}${arrow}${one('7D', note('返す（+4）'), 'pic-pick')}${arrow}<div class="pic-card"><span class="pic-row tight">${backHtml()}${backHtml()}${backHtml()}${backHtml()}</span>${note('返せない人が4枚引く')}</div>${caption(['7を出すと、次の人は2枚引く', '7を持っていれば、重ねて返せる（4枚、6枚…）', '重なっているときは、7以外は出せない'])}`),
 
     // 休み札：次の人は1回休み
-    rest: () => pic(`${one('8C', note('あなたが出す'))}${arrow}<div class="pic-card"><span class="pic-score">CPU1</span>${mark(false, '1回休み')}</div>${arrow}<div class="pic-card"><span class="pic-score best">CPU2</span>${note('の番')}</div>${caption(['休み札を出すと、次の人は1回休み', '（休み札は8。「ルールを変える」でAにもできる）'])}`),
+    rest: () => pic(`${one('8C', note('あなたが出す'))}${arrow}<div class="pic-card"><span class="pic-score">CPU1</span>${mark(false, '1回休み')}</div>${arrow}<div class="pic-card"><span class="pic-score best">CPU2</span>${note('の番')}</div>${caption(['休み札を出すと、次の人は1回休み', '（休み札は8。「くわしい設定」でAにもできる）'])}`),
 
     // J：いつでも出せて、次のスートを決める
     wild: () => {

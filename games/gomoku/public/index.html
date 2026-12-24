@@ -40,15 +40,6 @@
                     <button type="button" role="radio" data-value="two">2人で対戦</button>
                     <button type="button" role="radio" data-value="coop">2人で協力</button>
                 </div>
-                <div id="count" class="segmented" role="radiogroup" aria-label="人数">
-                    <button type="button" role="radio" data-value="2">2人</button>
-                    <button type="button" role="radio" data-value="3">3人</button>
-                </div>
-                <p id="trio-note" class="variant-desc" hidden>3人は黒・白・赤。協力・逆ルール・スワップ・持ち時間は、2人の決まりなので使えません</p>
-                <div id="size" class="segmented" role="radiogroup" aria-label="盤">
-                    <button type="button" role="radio" data-value="15">15路</button>
-                    <button type="button" role="radio" data-value="10">10路</button>
-                </div>
                 <div id="cpu-level" class="segmented cpu-only" role="radiogroup" aria-label="CPU の強さ">
                     <button type="button" role="radio" data-value="easy">やさしい</button>
                     <button type="button" role="radio" data-value="normal">ふつう</button>
@@ -60,30 +51,44 @@
                     <button type="button" role="radio" data-value="3" hidden><svg class="stone" viewBox="0 0 100 100" aria-hidden="true"><use href="#s-red"/></svg>赤</button>
                     <button type="button" role="radio" data-value="0">おまかせ</button>
                 </div>
-                <!-- 遊び方：ふつう・消える石。選んだ遊び方の説明を1行で出す -->
-                <div id="variant" class="segmented" role="radiogroup" aria-label="遊び方">
-                    <button type="button" role="radio" data-value="standard">ふつう</button>
-                    <button type="button" role="radio" data-value="vanish">消える石</button>
-                    <button type="button" role="radio" data-value="misere">逆ルール</button>
-                    <button type="button" role="radio" data-value="special">特別な手</button>
-                </div>
-                <div id="field" class="segmented" role="radiogroup" aria-label="盤の形">
-                    <button type="button" role="radio" data-value="plain">ふつうの盤</button>
-                    <button type="button" role="radio" data-value="torus">端がつながる</button>
-                    <button type="button" role="radio" data-value="gravity">重力</button>
-                    <button type="button" role="radio" data-value="holes">穴あき</button>
-                </div>
-                <p id="variant-desc" class="variant-desc" aria-live="polite"></p>
-                <p id="special-note" class="variant-desc" hidden></p>
-                <!-- 目隠し（石を見せない）と、スワップ（黒の最初の1手のあと、白が色を入れ替えられる）。それぞれ ON/OFF -->
-                <div class="switches">
-                    <div id="blind" class="segmented"><button type="button" role="switch" aria-checked="false" aria-label="目隠し（石を見せずに打つ）">目隠し</button></div>
-                    <div id="swap" class="segmented"><button type="button" role="switch" aria-checked="false" aria-label="スワップ（先手の1手のあと、後手が色を入れ替えられる）">スワップ</button></div>
-                </div>
-                <div class="clock-setting">
-                    <span class="clock-caption">持ち時間</span>
-                    <div id="clock" class="segmented clocks" role="radiogroup" aria-label="持ち時間"></div>
-                </div>
+                <details class="more-settings">
+                    <summary>くわしい設定<span class="more-note"></span></summary>
+                    <div class="more-body">
+                        <div id="count" class="segmented" role="radiogroup" aria-label="人数" data-default="2人">
+                            <button type="button" role="radio" data-value="2">2人</button>
+                            <button type="button" role="radio" data-value="3">3人</button>
+                        </div>
+                        <p id="trio-note" class="variant-desc" hidden>3人は黒・白・赤。協力・逆ルール・スワップ・持ち時間は、2人の決まりなので使えません</p>
+                        <div id="size" class="segmented" role="radiogroup" aria-label="盤" data-default="15路">
+                            <button type="button" role="radio" data-value="15">15路</button>
+                            <button type="button" role="radio" data-value="10">10路</button>
+                        </div>
+                        <!-- 遊び方：ふつう・消える石。選んだ遊び方の説明を1行で出す -->
+                        <div id="variant" class="segmented" role="radiogroup" aria-label="遊び方" data-default="ふつう">
+                            <button type="button" role="radio" data-value="standard">ふつう</button>
+                            <button type="button" role="radio" data-value="vanish">消える石</button>
+                            <button type="button" role="radio" data-value="misere">逆ルール</button>
+                            <button type="button" role="radio" data-value="special">特別な手</button>
+                        </div>
+                        <div id="field" class="segmented" role="radiogroup" aria-label="盤の形" data-default="ふつうの盤">
+                            <button type="button" role="radio" data-value="plain">ふつうの盤</button>
+                            <button type="button" role="radio" data-value="torus">端がつながる</button>
+                            <button type="button" role="radio" data-value="gravity">重力</button>
+                            <button type="button" role="radio" data-value="holes">穴あき</button>
+                        </div>
+                        <p id="variant-desc" class="variant-desc" aria-live="polite"></p>
+                        <p id="special-note" class="variant-desc" hidden></p>
+                        <!-- 目隠し（石を見せない）と、スワップ（黒の最初の1手のあと、白が色を入れ替えられる）。それぞれ ON/OFF -->
+                        <div class="switches">
+                            <div id="blind" class="segmented"><button type="button" role="switch" aria-checked="false" aria-label="目隠し（石を見せずに打つ）" data-default="">目隠し</button></div>
+                            <div id="swap" class="segmented"><button type="button" role="switch" aria-checked="false" aria-label="スワップ（先手の1手のあと、後手が色を入れ替えられる）" data-default="">スワップ</button></div>
+                        </div>
+                        <div class="clock-setting">
+                            <span class="clock-caption">持ち時間</span>
+                            <div id="clock" class="segmented clocks" role="radiogroup" aria-label="持ち時間" data-default="なし" data-name="持ち時間"></div>
+                        </div>
+                    </div>
+                </details>
                 <div class="buttons">
                     <button id="start" class="btn primary">対局開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -164,6 +169,7 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/more-settings.js"></script>
     <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

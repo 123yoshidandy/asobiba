@@ -41,15 +41,20 @@
                 <div class="row" id="row-level"><span class="row-label">CPU</span>
                     <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
                 </div>
-                <div class="row"><span class="row-label">デッキ数</span>
-                    <div class="segment" id="decks" role="radiogroup" aria-label="デッキ数"></div>
-                </div>
                 <div class="row"><span class="row-label">回数</span>
                     <div class="segment" id="rounds" role="radiogroup" aria-label="ラウンド数"></div>
                 </div>
-                <div class="row"><span class="row-label">コミッション</span>
-                    <div class="segment" id="commission" role="radiogroup" aria-label="バンカーのコミッション"></div>
-                </div>
+                <details class="more-settings">
+                    <summary>くわしい設定<span class="more-note"></span></summary>
+                    <div class="more-body">
+                        <div class="row"><span class="row-label">デッキ数</span>
+                            <div class="segment" id="decks" role="radiogroup" aria-label="デッキ数" data-default="8" data-name="デッキ"></div>
+                        </div>
+                        <div class="row"><span class="row-label">コミッション</span>
+                            <div class="segment" id="commission" role="radiogroup" aria-label="バンカーのコミッション" data-default="あり" data-name="コミッション"></div>
+                        </div>
+                    </div>
+                </details>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -138,6 +143,7 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/more-settings.js"></script>
     <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

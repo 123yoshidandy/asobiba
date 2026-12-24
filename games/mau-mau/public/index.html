@@ -44,16 +44,18 @@
                 <div class="row"><span class="row-label">CPU</span>
                     <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
                 </div>
-                <details class="rule-options">
-                    <summary>ルールを変える</summary>
-                    <div class="row"><span class="row-label">札</span>
-                        <div class="segment" id="deck-size" role="radiogroup" aria-label="使う札の枚数"></div>
-                    </div>
-                    <div class="row"><span class="row-label">配る</span>
-                        <div class="segment" id="hand-size" role="radiogroup" aria-label="配る枚数"></div>
-                    </div>
-                    <div class="row"><span class="row-label">休み札</span>
-                        <div class="segment" id="skip-rank" role="radiogroup" aria-label="休み札の数字"></div>
+                <details class="more-settings">
+                    <summary>くわしい設定<span class="more-note"></span></summary>
+                    <div class="more-body">
+                        <div class="row"><span class="row-label">札</span>
+                            <div class="segment" id="deck-size" role="radiogroup" aria-label="使う札の枚数" data-default="32枚" data-name="札"></div>
+                        </div>
+                        <div class="row"><span class="row-label">配る</span>
+                            <div class="segment" id="hand-size" role="radiogroup" aria-label="配る枚数" data-default="5枚" data-name="配る"></div>
+                        </div>
+                        <div class="row"><span class="row-label">休み札</span>
+                            <div class="segment" id="skip-rank" role="radiogroup" aria-label="休み札の数字" data-default="8" data-name="休み札"></div>
+                        </div>
                     </div>
                 </details>
                 <div class="buttons">
@@ -131,7 +133,7 @@
             <p>7を出すと、<strong>次の人は2枚引きます</strong>。次の人が7を持っていれば、重ねて返せます（返すと4枚、6枚…と増え、返せなくなった人がまとめて引きます）。7が重なっているときは、7以外は出せません。</p>
             <div data-pic="seven"></div>
             <h3 data-tab="特殊札">休み札</h3>
-            <p><strong>8</strong>を出すと、次の人は<strong>1回休み</strong>です（2人のときは、もう一度自分の番）。「ルールを変える」で、休み札を<strong>A</strong>にもできます。</p>
+            <p><strong>8</strong>を出すと、次の人は<strong>1回休み</strong>です（2人のときは、もう一度自分の番）。「くわしい設定」で、休み札を<strong>A</strong>にもできます。</p>
             <div data-pic="rest"></div>
             <h3 data-tab="特殊札">J（万能）</h3>
             <p>Jは、どの札にもいつでも出せます。出すときに、<strong>次のスートを自分で決めます</strong>。ただし、7が重なっているときは出せません。</p>
@@ -153,6 +155,7 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/more-settings.js"></script>
     <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

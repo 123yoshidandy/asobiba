@@ -41,15 +41,20 @@
                 <div class="row"><span class="row-label">局数</span>
                     <div class="segment" id="rounds" role="radiogroup" aria-label="局数"></div>
                 </div>
-                <div class="row"><span class="row-label">重ねる</span>
-                    <div class="segment" id="stack" role="radiogroup" aria-label="同じ数字を重ねて出す"></div>
-                </div>
-                <div class="row"><span class="row-label">交換</span>
-                    <div class="segment" id="swap" role="radiogroup" aria-label="手札の交換"></div>
-                </div>
                 <div class="row"><span class="row-label">CPU</span>
                     <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
                 </div>
+                <details class="more-settings">
+                    <summary>くわしい設定<span class="more-note"></span></summary>
+                    <div class="more-body">
+                        <div class="row"><span class="row-label">重ねる</span>
+                            <div class="segment" id="stack" role="radiogroup" aria-label="同じ数字を重ねて出す" data-default="なし" data-name="重ねる"></div>
+                        </div>
+                        <div class="row"><span class="row-label">交換</span>
+                            <div class="segment" id="swap" role="radiogroup" aria-label="手札の交換" data-default="なし" data-name="交換"></div>
+                        </div>
+                    </div>
+                </details>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -144,6 +149,7 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/more-settings.js"></script>
     <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

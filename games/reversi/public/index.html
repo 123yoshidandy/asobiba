@@ -49,28 +49,33 @@
                     <button type="button" role="radio" data-value="1"><svg class="stone" viewBox="0 0 100 100" aria-hidden="true"><use href="#s-black"/></svg>黒（先手）</button>
                     <button type="button" role="radio" data-value="2"><svg class="stone" viewBox="0 0 100 100" aria-hidden="true"><use href="#s-white"/></svg>白（後手）</button>
                 </div>
-                <div id="size" class="segmented" role="radiogroup" aria-label="盤の大きさ">
-                    <button type="button" role="radio" data-value="6">6×6</button>
-                    <button type="button" role="radio" data-value="8">8×8</button>
-                    <button type="button" role="radio" data-value="10">10×10</button>
-                </div>
-                <div id="rule" class="segmented" role="radiogroup" aria-label="遊び方">
-                    <button type="button" role="radio" data-value="normal">ふつう</button>
-                    <button type="button" role="radio" data-value="misere">ミゼール（逆）</button>
-                </div>
-                <div class="switches">
-                    <div class="segmented"><button type="button" id="opening-random" role="switch" aria-checked="false" aria-label="最初の4つの石の位置をランダムにする">配置ランダム</button></div>
-                    <div class="segmented"><button type="button" id="holes" role="switch" aria-checked="false" aria-label="穴あきの盤">穴あき</button></div>
-                    <div class="segmented"><button type="button" id="no-corners" role="switch" aria-checked="false" aria-label="四隅のない盤">四隅なし</button></div>
-                    <div class="segmented"><button type="button" id="three" role="switch" aria-checked="false" aria-label="3人で打つ">3人で打つ</button></div>
-                    <div class="segmented"><button type="button" id="cards" role="switch" aria-checked="false" aria-label="特別な手（1人1枚の札を1局に1度だけ使える）">特別な手</button></div>
-                </div>
-                <p id="cards-note" class="cards-note" hidden></p>
-                <div id="blind" class="segmented" role="radiogroup" aria-label="目隠し">
-                    <button type="button" role="radio" data-value="off">目隠しなし</button>
-                    <button type="button" role="radio" data-value="latest">直前だけ見える</button>
-                    <button type="button" role="radio" data-value="rival">相手を隠す</button>
-                </div>
+                <details class="more-settings">
+                    <summary>くわしい設定<span class="more-note"></span></summary>
+                    <div class="more-body">
+                        <div id="size" class="segmented" role="radiogroup" aria-label="盤の大きさ" data-default="8×8">
+                            <button type="button" role="radio" data-value="6">6×6</button>
+                            <button type="button" role="radio" data-value="8">8×8</button>
+                            <button type="button" role="radio" data-value="10">10×10</button>
+                        </div>
+                        <div id="rule" class="segmented" role="radiogroup" aria-label="遊び方" data-default="ふつう">
+                            <button type="button" role="radio" data-value="normal">ふつう</button>
+                            <button type="button" role="radio" data-value="misere">ミゼール（逆）</button>
+                        </div>
+                        <div class="switches">
+                            <div class="segmented"><button type="button" id="opening-random" role="switch" aria-checked="false" aria-label="最初の4つの石の位置をランダムにする" data-default="">配置ランダム</button></div>
+                            <div class="segmented"><button type="button" id="holes" role="switch" aria-checked="false" aria-label="穴あきの盤" data-default="">穴あき</button></div>
+                            <div class="segmented"><button type="button" id="no-corners" role="switch" aria-checked="false" aria-label="四隅のない盤" data-default="">四隅なし</button></div>
+                            <div class="segmented"><button type="button" id="three" role="switch" aria-checked="false" aria-label="3人で打つ" data-default="">3人で打つ</button></div>
+                            <div class="segmented"><button type="button" id="cards" role="switch" aria-checked="false" aria-label="特別な手（1人1枚の札を1局に1度だけ使える）" data-default="">特別な手</button></div>
+                        </div>
+                        <p id="cards-note" class="cards-note" hidden></p>
+                        <div id="blind" class="segmented" role="radiogroup" aria-label="目隠し" data-default="目隠しなし">
+                            <button type="button" role="radio" data-value="off">目隠しなし</button>
+                            <button type="button" role="radio" data-value="latest">直前だけ見える</button>
+                            <button type="button" role="radio" data-value="rival">相手を隠す</button>
+                        </div>
+                    </div>
+                </details>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -123,6 +128,7 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/more-settings.js"></script>
     <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>
