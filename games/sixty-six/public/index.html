@@ -88,6 +88,7 @@
     <!-- 最後の結果 -->
     <dialog id="result" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <div id="result-deal" class="summary"></div>
         <ol id="result-list" class="result-list"></ol>
         <div class="buttons">
             <button id="again" class="btn primary">もう一度</button>
@@ -127,7 +128,7 @@
             <p>点（トリックの札とマリッジ）が66点になった時点で、その回は終わりです。負けた人の点で、ゲーム点が変わります。相手が33点以上なら<strong>1点</strong>、33点に満たなければ<strong>2点</strong>、トリックを1つも取っていなければ<strong>3点</strong>。最後まで出して、だれも66点に着かなければ、最後のトリックを取った人に1点です。</p>
             <div data-pic="score"></div>
             <h3>操作</h3>
-            <p>札を押して選び、もう一度押すか「出す」で出します。マリッジを宣言できる札は、もう一度押すと宣言して出します。「切り札の9を交換」「山札を閉じる」は、出す前にボタンで選びます。ヒント（電球）で、おすすめの手を見られます。</p>
+            <p>札を押して選び、もう一度押すか「出す」で出します。マリッジを宣言できる札は、もう一度押すと宣言して出します。「切り札の9を交換」「山札を閉じる」は、出す前にボタンで選びます。山札を閉じるのは取り消せないので、続けて2回押して決めます（1回目で「もう一度押すと閉じる」に変わり、4秒で元に戻ります）。ヒント（電球）で、おすすめの手を見られます。</p>
         </div>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>

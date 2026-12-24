@@ -274,7 +274,10 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 /* 操作の欄：上の行に言葉、下の行にボタン（宣言のときは3〜5個） */
 .actions { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 92px; }
 .act-label { display: flex; align-items: center; justify-content: center; flex-wrap: nowrap; gap: 6px; min-height: 30px; max-width: 100%; font-size: 14px; font-weight: 800; }
-.act-text { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.act-text { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
+.act-text > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.act-label .btn.chip { flex: none; }
+.act-label .btn.chip.armed { color: #2a1a00; background: var(--accent); }
 .btn.chip { min-width: 0; height: 30px; padding: 0 10px; border-radius: 9px; color: #fff; background: rgba(255, 255, 255, .16); box-shadow: inset 0 0 0 1px var(--panel-line); font-size: 13px; }
 .act-label .suit { width: 16px; height: 16px; }
 .act-label .suit.black { fill: #e8eef0; }
@@ -372,9 +375,9 @@ dialog h2:focus-visible { outline: none; }
     .btn, .seat, .card { transition: none; }
 }
 
-/* 高さに余裕のある画面では、ボタンを大きく */
+/* 高さに余裕のある画面では、ボタンを大きく。操作の欄は、小さい札 39px ＋ すき間 6px ＋ ボタン 50px が収まる高さにする */
 @media (min-height: 700px) {
-    .actions { height: 60px; }
+    .actions { height: 96px; }
     .btn { height: 50px; }
     .me { height: 38px; }
 }

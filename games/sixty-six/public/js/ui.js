@@ -22,6 +22,9 @@ import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage
 const GAME = 'sixty-six';
 const SETTINGS_KEY = 'sixty-six.settings';
 const CPU_NAME = 'CPU1';
+// 「山札を閉じる」の2回押し：2回目を待つ時間と、続けざまの押下を数えない時間（ミリ秒）
+const CLOSE_ARM_MS = 4000;
+const CLOSE_GUARD_MS = 450;
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 600, swap: 800, close: 750, play: 420, marry: 900, trick: 750, sweep: 520, draw: 360 };
 
@@ -53,6 +56,7 @@ export default class UI {
         this.lastSeq = 0;
         this.picked = null;     // 出すために選んだ札
         this.hint = null;
+        this.closeArm = null;   // 「山札を閉じる」を1回押した状態
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
             title: 'シックスティシックス',
@@ -149,7 +153,7 @@ export default class UI {
         this.resultClosed = false;
         this.controller?.stop();
         this.controller = null;
-        this.lastRound = null;
+        this.disarmClose();
         clearTimeout(this.timer);
         this.timer = null;
         ['#round-result', '#result'].forEach(id => { if ($(id).open) $(id).close(); });
@@ -223,7 +227,7 @@ export default class UI {
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
             if (!button || button.disabled) return;
-            this.act(button.dataset.act);
+            this.act(button.dataset.act, event);
         });
 
         // 長押しでメニューが出ないようにする
@@ -257,7 +261,7 @@ export default class UI {
     }
 
     // 操作のボタン（data-act）を実行する
-    act(name) {
+    act(name, event) {
         if (!this.canAct()) return;
         if (name === 'swap' && this.view.canSwap) {
             music.play('select');
@@ -265,11 +269,45 @@ export default class UI {
             return this.controller?.send({ type: 'swap' });
         }
         if (name === 'close' && this.view.canClose) {
+            // 失敗すると取り消せないので、2回押して決める
+            if (!this.closeArmed()) {
+                this.armClose();
+                // キーボードで押したときは、描き直したボタンにフォーカスを戻す（detail はキーボードだと 0）
+                if (event?.detail === 0) $('#actions [data-act="close"]')?.focus();
+                return;
+            }
+            if (event?.detail > 0 && performance.now() - this.closeArm.at < CLOSE_GUARD_MS) return;
+            this.disarmClose();
             music.play('select');
             this.picked = null;
             return this.controller?.send({ type: 'close' });
         }
         if ((name === 'play' || name === 'play-marry') && this.picked) this.playPicked(name === 'play-marry');
+    }
+
+    // 1回目を押したときの手番・手札・選んだ札。どれかが変わったら、押していない状態に戻す
+    closeKey() {
+        const view = this.view;
+        return [view.round, view.turn, view.hand.join(), this.picked].join('/');
+    }
+
+    closeArmed() {
+        if (this.closeArm && (!this.canAct() || !this.view.canClose || this.closeArm.key !== this.closeKey())) this.disarmClose();
+        return !!this.closeArm;
+    }
+
+    armClose() {
+        const timer = setTimeout(() => {
+            this.closeArm = null;
+            this.renderActions();
+        }, CLOSE_ARM_MS);
+        this.closeArm = { key: this.closeKey(), at: performance.now(), timer };
+        this.renderActions();
+    }
+
+    disarmClose() {
+        clearTimeout(this.closeArm?.timer);
+        this.closeArm = null;
     }
 
     pickCard(card) {
@@ -422,10 +460,7 @@ export default class UI {
         case 'dealEnd':
             this.display = this.withState(event, { hand: [] });
             this.render();
-            if (this.queue[0]?.type === 'end') {
-                this.lastRound = event; // 最後の回の点は、終わりの画面に添える
-                return 0;
-            }
+            if (this.queue[0]?.type === 'end') return 0; // 最後の回は、終わりの画面に理由と点を出す
             this.showDealResult(event);
             this.paused = true;
             return null;
@@ -651,10 +686,11 @@ export default class UI {
         if (!view || !d) return;
         const row = (label, buttons = '', extra = '') => `<div class="act-label"><span class="act-text">${label}</span>${extra}</div><div class="act-buttons">${buttons}</div>`;
         let html = '';
+        const armed = this.closeArmed(); // できなくなったら、ここで戻る
         if (this.canAct()) {
             const picked = this.picked;
             const marry = picked && view.marriage.includes(picked);
-            const extra = `${view.canSwap ? '<button class="btn chip" data-act="swap" aria-label="切り札の9を交換" title="切り札の9を表向きの切り札と交換">9を交換</button>' : ''}${view.canClose ? '<button class="btn chip" data-act="close">山札を閉じる</button>' : ''}`;
+            const extra = `${view.canSwap ? '<button class="btn chip" data-act="swap" aria-label="切り札の9を交換" title="切り札の9を表向きの切り札と交換">9を交換</button>' : ''}${view.canClose ? `<button class="btn chip${armed ? ' armed' : ''}" data-act="close">${armed ? 'もう一度押すと閉じる' : '山札を閉じる'}</button>` : ''}`;
             let label;
             let buttons;
             if (!picked) {
@@ -722,9 +758,13 @@ export default class UI {
         const you = this.view.you;
         $('#result-title').textContent = winners.includes(you) ? 'あなたの勝ち' : `${this.view.players[winners[0]].name}の勝ち`;
         const order = [winners[0], 1 - winners[0]];
+        // 最後の配りが終わった理由と、その配りの札の点
+        const last = this.view.events.findLast(e => e.type === 'dealEnd');
+        $('#result-deal').hidden = !last;
+        $('#result-deal').textContent = last ? this.dealText(last) : '';
         $('#result-list').innerHTML = order.map(seat => `<li class="${seat === winners[0] ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
-            <span class="r-name">${escapeHtml(this.nameOf(seat))}</span>
-            ${this.lastRound?.gain !== undefined ? `<span class="r-plus">最後 +${this.lastRound.winner === seat ? this.lastRound.gain : 0}</span>` : ''}<b class="r-score">${gamePoints[seat]}</b></li>`).join('');
+            <span class="r-name">${escapeHtml(this.nameOf(seat))}${last ? `<small>最後の配り ${last.points[seat]}点</small>` : ''}</span>
+            ${last ? `<span class="r-plus">最後 +${last.winner === seat ? last.gain : 0}</span>` : ''}<b class="r-score">${gamePoints[seat]}</b></li>`).join('');
         $('#result').showModal();
     }
 
