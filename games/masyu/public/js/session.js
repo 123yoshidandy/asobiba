@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.12.1 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.12.2 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * 1人用の遊び（フリープレイ・今日のパズル・タイムアタック）のロジック。DOM に触れない
  *
@@ -24,7 +24,7 @@ export const HINT_PENALTY_MS = 15000;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // タップのたびに 0→1→2→0 と切り替わる種類（marks・cells・bridges の値）。2回押して入れる手は、1回目の値を途中とみなす
-export const TAP_CYCLE_TYPES = new Set(['bimaru', 'creek', 'hashi', 'heyawake', 'hitori', 'kakurasu', 'kurodoko', 'lightup', 'norinori', 'slant', 'star-battle', 'tapa', 'tents', 'yajilin', 'yin-yang']);
+export const TAP_CYCLE_TYPES = new Set(['bimaru', 'binary-grid', 'creek', 'hashi', 'heyawake', 'hitori', 'kakurasu', 'kurodoko', 'lightup', 'norinori', 'slant', 'star-battle', 'tapa', 'tents', 'yajilin', 'yin-yang']);
 
 const startsWith = (long, short) => short.length <= long.length && short.every((v, i) => v === long[i]);
 
