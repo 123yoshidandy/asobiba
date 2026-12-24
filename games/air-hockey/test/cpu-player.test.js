@@ -43,6 +43,18 @@ describe('CPU', () => {
         expect(wins('normal', 'easy')).toBeGreaterThanOrEqual(5);
         expect(wins('strong', 'normal')).toBeGreaterThanOrEqual(5);
     }, 60000);
+    it('ふつう・つよいは、動かない相手との試合で、自分のゴールにほとんど入れない', () => {
+        for (const level of ['normal', 'strong']) {
+            let lost = 0;
+            for (let i = 0; i < 20; i++) {
+                const g = createGame([{ name: 'a' }, { name: 'b', isCPU: true, level }], { seed: 1000 + i, points: 7 });
+                while (g.phase !== 'over' && g.frame < 36000) step(g);
+                expect(g.winner).toBe(1);
+                lost += g.scores[0];
+            }
+            expect(lost / 20).toBeLessThan(1);
+        }
+    }, 60000);
     it('CPU 同士の試合は、止まらずに終わる', () => {
         const r = play('normal', 'normal', 7, 5);
         expect(r.winner).not.toBeNull();
