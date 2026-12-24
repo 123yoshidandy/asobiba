@@ -8,6 +8,9 @@
     "cpu-match": "node scripts/cpu-match.mjs"
   },
   "portal": {
+    "variants": [
+      "エイトボール"
+    ],
     "original": "Nine-ball",
     "aliases": [
       "ビリヤード",

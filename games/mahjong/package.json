@@ -11,6 +11,9 @@
     "test-kit": "*"
   },
   "portal": {
+    "variants": [
+      "3人打ち"
+    ],
     "original": "Riichi Mahjong",
     "aliases": [
       "まーじゃん",

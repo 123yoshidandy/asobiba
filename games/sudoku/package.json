@@ -9,6 +9,10 @@
     "sw": "node ../../packages/puzzle-kit/tools/precache.mjs ."
   },
   "portal": {
+    "variants": [
+      "対角線",
+      "ジグソー"
+    ],
     "original": "Sudoku",
     "aliases": [
       "すうどく",

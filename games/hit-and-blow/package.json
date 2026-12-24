@@ -7,6 +7,9 @@
     "test:watch": "vitest"
   },
   "portal": {
+    "variants": [
+      "嘘つき"
+    ],
     "original": "Hit and Blow",
     "aliases": [
       "ヒットアンドブロー",

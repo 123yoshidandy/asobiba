@@ -8,6 +8,10 @@
     "bot-bench": "node scripts/bot-bench.mjs"
   },
   "portal": {
+    "variants": [
+      "ワープ",
+      "障害物"
+    ],
     "original": "Snake",
     "aliases": [
       "すねーく",

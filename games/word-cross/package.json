@@ -7,6 +7,9 @@
     "test:watch": "vitest"
   },
   "portal": {
+    "variants": [
+      "言葉探し"
+    ],
     "original": "Crossword / Word Search",
     "aliases": [
       "ことばじゅうじ",

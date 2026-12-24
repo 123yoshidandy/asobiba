@@ -19,6 +19,9 @@
       "アブストラクト"
     ],
     "minutes": 10,
-    "weight": 2
+    "weight": 2,
+    "variants": [
+      "札を隠す"
+    ]
   }
 }

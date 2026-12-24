@@ -11,6 +11,9 @@
     "test-kit": "*"
   },
   "portal": {
+    "variants": [
+      "ビッグピッグ"
+    ],
     "original": "Pig",
     "genres": [
       "ダイス"

@@ -8,6 +8,10 @@
     "cpu-match": "node scripts/cpu-match.mjs"
   },
   "portal": {
+    "variants": [
+      "先取",
+      "全部見つけろ"
+    ],
     "original": "SET",
     "aliases": [
       "セット"

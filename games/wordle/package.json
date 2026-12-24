@@ -10,6 +10,12 @@
     "netplay-kit": "*"
   },
   "portal": {
+    "variants": [
+      "ハードコア",
+      "ダブル",
+      "4つ同時",
+      "答えが逃げる"
+    ],
     "original": "Wordle",
     "aliases": [
       "わーどる",

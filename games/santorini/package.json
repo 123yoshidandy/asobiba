@@ -13,7 +13,11 @@
       "アブストラクト"
     ],
     "minutes": 15,
-    "weight": 2
+    "weight": 2,
+    "variants": [
+      "神の力",
+      "神のドラフト"
+    ]
   },
   "dependencies": {
     "netplay-kit": "*"

@@ -12,6 +12,10 @@
     "netplay-kit": "*"
   },
   "portal": {
+    "variants": [
+      "拡張",
+      "リアルタイム"
+    ],
     "original": "Dominion",
     "genres": [
       "カードゲーム"

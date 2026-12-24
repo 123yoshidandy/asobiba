@@ -14,6 +14,9 @@
     "test-kit": "*"
   },
   "portal": {
+    "variants": [
+      "2×2も勝ち"
+    ],
     "original": "Four Traits",
     "aliases": [
       "よつぞろえ",

@@ -11,6 +11,9 @@
     "test-kit": "*"
   },
   "portal": {
+    "variants": [
+      "逆ルール（ミゼア）"
+    ],
     "original": "Nim",
     "genres": [
       "アブストラクト"

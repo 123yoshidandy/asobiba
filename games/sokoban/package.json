@@ -9,6 +9,9 @@
     "sw": "node ../../packages/puzzle-kit/tools/precache.mjs ."
   },
   "portal": {
+    "variants": [
+      "霧の中"
+    ],
     "original": "Sokoban",
     "aliases": [
       "そうこばん",

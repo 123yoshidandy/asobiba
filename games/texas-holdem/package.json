@@ -8,6 +8,10 @@
     "cpu-match": "node scripts/cpu-match.mjs"
   },
   "portal": {
+    "variants": [
+      "手札4枚",
+      "短い山札"
+    ],
     "playingCards": true,
     "original": "テキサスホールデム",
     "genres": [
