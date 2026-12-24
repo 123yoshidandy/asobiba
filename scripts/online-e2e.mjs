@@ -134,6 +134,8 @@ export const CUSTOM_LOBBY = ['mine-blocks', 'panel-de-pon', 'wordle'];
 
 const FINISH_MAX_MOVES = 2000; // --finish で打つ手の上限（止まらないゲームの安全装置）
 
+// 2ページを同時に使うので、後ろのページのタイマーを間引かせない（間引かれると、CPU の手を見せる間が何秒にも延びる）
+const NO_THROTTLE = ['--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'];
 const NO_MOVE_MS = 30000; // 打てる席がないまま、これだけたったら止まったとみなす
 
 // CPU プロファイル（DevTools の Profiler.stop の結果）から、自分の処理に時間を使った関数を、多い順に n 個
@@ -170,6 +172,10 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
     const server = encodeURIComponent(`ws://localhost:${wsPort}`);
     const click = (page, selector) => page.eval(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return false; el.click(); return true; })()`);
     const type = (page, selector, value) => page.eval(`(() => { document.querySelector(${JSON.stringify(selector)}).value = ${JSON.stringify(value)}; return true; })()`);
+    const shoot = async (page, file) => {
+        await page.cdp('Page.bringToFront');
+        await page.shot(file);
+    };
     const lobbyOf = async (page) => JSON.parse(await page.eval('JSON.stringify(window.__app.online.controller?.lobby ?? null)'));
     const openPage = async (url, label) => {
         const page = await chrome.openPage('about:blank', { mobile: false, onConsole: (text) => { if (text.startsWith('error')) consoleErrors.push(`${label}: ${text}`); } });
@@ -182,7 +188,7 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
     const onlineButton = `(document.querySelector('#online-button, [data-online-entry]') ?? [...document.querySelectorAll('button')].find(b => ${JSON.stringify(ONLINE_LABELS)}.includes(b.textContent.trim())))`;
 
     try {
-        chrome = await launchChrome({ port: chromePort });
+        chrome = await launchChrome({ port: chromePort, args: NO_THROTTLE });
         const a = await openPage(`http://localhost:${webPort}/?server=${server}`, 'A');
         const b = await openPage(`http://127.0.0.1:${webPort}/?server=${server}`, 'B');
 
@@ -193,7 +199,7 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
         await type(a, '.netplay-lobby [data-ref=name]', 'あお');
         check.ok('A: 入口に部屋番号の欄と公開の選択がない', await a.eval(`!document.querySelector('.netplay-lobby [data-ref=code], .netplay-lobby [data-ref=public]')`));
         await a.waitFor(`document.querySelector('.netplay-lobby [data-ref=rooms]').textContent.includes('待っている部屋はありません')`);
-        await a.shot(join(shotDir, `${game}-menu-A.png`));
+        await shoot(a, join(shotDir, `${game}-menu-A.png`));
         await click(a, '.netplay-lobby [data-act=create]');
         await a.waitFor(`window.__app.online.controller?.lobby?.status === 'lobby'`);
         const lobbyA = await lobbyOf(a);
@@ -201,7 +207,7 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
         check.ok('A: 部屋ができ（公開）、ロビーが出る', /^\d{4}$/.test(code) && lobbyA.public === true, code);
         const shownCode = (page) => page.eval(`document.querySelector('.netplay-lobby').innerText.includes(${JSON.stringify(code)})`);
         check.ok('A: ロビーに部屋番号が出ない', !await shownCode(a));
-        await a.shot(join(shotDir, `${game}-lobby-A.png`));
+        await shoot(a, join(shotDir, `${game}-lobby-A.png`));
 
         // 招待URL（接続先の ?server= も残る）。部屋番号は URL の中にだけ入る
         const invite = await a.eval('window.__app.online.controller.net.inviteUrl()');
@@ -215,13 +221,13 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
         await b.waitFor(`Boolean(${roomButton})`);
         check.ok('B: 参加できる部屋の一覧に A の部屋（名前と人数）が出て、部屋番号は出ない',
             await b.eval(`${roomButton}.textContent.includes('1/') && !document.querySelector('.netplay-lobby').innerText.includes(${JSON.stringify(code)})`));
-        await b.shot(join(shotDir, `${game}-rooms-B.png`));
+        await shoot(b, join(shotDir, `${game}-rooms-B.png`));
         await b.eval(`${roomButton}.click(); true`);
         await a.waitFor('window.__app.online.controller.lobby.players.filter(p => !p.left).length === 2');
         await b.waitFor(`window.__app.online.controller?.lobby?.status === 'lobby' && !document.querySelector('.netplay-lobby').hidden`);
         check.ok('B: 一覧から参加し、席1になる', await b.eval('window.__app.online.controller.seat') === 1);
         check.ok('A・B: 待合室に部屋番号が出ない', !await shownCode(a) && !await shownCode(b));
-        await b.shot(join(shotDir, `${game}-lobby-B.png`));
+        await shoot(b, join(shotDir, `${game}-lobby-B.png`));
 
         // 人数が足りなければ A が CPU を足し、始める
         for (let count = 2; count < (definition.minPlayers ?? 2); count++) {
@@ -239,6 +245,9 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
         const roomKey = dev.store.rooms.has(code) ? code : `${game}#${code}`;
         let played = 0;
         let idleSince = null;
+        // サーバーは送りすぎを黙って捨てる（定義の messagesPerSecond。既定は1秒に10通）ので、同じ席からはその間隔より空けて送る
+        const sendGapMs = 1000 / (definition.messagesPerSecond ?? 10) + 10;
+        const lastSentAt = [0, 0];
         const spent = []; // 1手ごとの、送ってから両方の画面に届くまでのミリ秒
         if (profile) {
             await b.cdp('Profiler.enable');
@@ -258,7 +267,9 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
                 continue;
             }
             idleSince = null;
+            await wait(Math.max(0, lastSentAt[seat] + sendGapMs - Date.now()));
             const sentAt = Date.now();
+            lastSentAt[seat] = sentAt;
             const page = seat === 0 ? a : b;
             const command = moveFor(room, seat);
             await page.waitFor('!window.__app.online.controller.awaitingResponse');
@@ -311,8 +322,8 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
             console.log(`記録：あお ${outcomes[0]}・みどり ${outcomes[1]}`);
         }
         check.ok('A・B: 盤面に何か描かれている', await a.eval(BOARD_DRAWN) && await b.eval(BOARD_DRAWN));
-        await a.shot(join(shotDir, `${game}-game-A.png`));
-        await b.shot(join(shotDir, `${game}-game-B.png`));
+        await shoot(a, join(shotDir, `${game}-game-A.png`));
+        await shoot(b, join(shotDir, `${game}-game-B.png`));
 
         // B を読み込み直すと、同じ席に戻る
         await b.goto(`http://127.0.0.1:${webPort}/?server=${server}&room=${code}`, { ready: READY });
@@ -342,11 +353,11 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
             await b.waitFor(`window.__app.online.mode === 'forfeit'`);
             check.ok('B: 「あなたの勝ち」の窓が画面の中に出て、ボタンを押せる', await inView('.netplay-lobby [data-panel=forfeit]')
                 && await b.eval(`document.querySelector('.netplay-lobby [data-ref=forfeit-text]').textContent === 'あおさんが部屋を出たので、あなたの勝ちです'`));
-            await b.shot(join(shotDir, `${game}-forfeit-B.png`));
+            await shoot(b, join(shotDir, `${game}-forfeit-B.png`));
             await click(b, '.netplay-lobby [data-panel=forfeit] [data-act=back-to-game]');
             check.ok('B: 盤を見ている間は、終わったことを知らせる帯が画面の中に出て、ボタンを押せる', await inView('.netplay-ended')
                 && await b.eval(`document.querySelector('.netplay-ended').textContent.includes('対戦は終わりました')`));
-            await b.shot(join(shotDir, `${game}-ended-B.png`));
+            await shoot(b, join(shotDir, `${game}-ended-B.png`));
         }
 
         const errors = [...await a.eval('window.__errs'), ...await b.eval('window.__errs'), ...consoleErrors];
