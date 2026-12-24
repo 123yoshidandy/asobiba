@@ -124,7 +124,15 @@ a.link { display: inline-flex; align-items: center; }
 .topbar { display: flex; align-items: center; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--line); background: var(--panel); }
 .game-info { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; line-height: 1.2; }
 .game-title { font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.game-sub { display: flex; gap: 10px; font-size: 13px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.game-sub { display: flex; gap: 10px; max-width: 100%; font-size: 13px; color: var(--ink-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 入らないときは、時計を残して進み具合を縮める（折り返すと帯が高くなり、解いている途中で盤が動く） */
+#game-progress { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.game-sub .timer { flex: none; }
+@media (max-width: 440px) {
+    .topbar { gap: 0; }
+    .topbar .icon-button { width: 37px; }
+    .game-sub { gap: 6px; font-size: 12px; }
+}
 .timer { font-weight: 700; color: var(--ink); }
 .timer .penalty { color: var(--hint); font-weight: 600; margin-left: 4px; }
 .racers { display: flex; flex-direction: column; gap: 3px; padding: 6px 12px 0; }
