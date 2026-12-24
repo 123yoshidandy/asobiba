@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, describeProblems, formatShots } from './play-shots-rules.mjs';
+import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, describeProblems, toastProblems, formatShots } from './play-shots-rules.mjs';
 
 const players = [{ isCPU: false }, { isCPU: true }];
 const turns = (n) => Array.from({ length: n }, (_, i) => ({ playerId: i % 2 }));
@@ -34,6 +34,16 @@ test('測った値を問題の文にする', () => {
     const found = describeProblems({ scrollWidth: 400, buttons: [{ axis: 'x', label: 'パス' }, { axis: 'y', label: '投了' }], texts: [['黒', '白']] }, viewport);
     assert.equal(found.length, 4);
     assert.match(found[3], /「黒」と「白」/);
+});
+
+test('知らせが盤に重なるか、画面の外に出れば拾う', () => {
+    const viewport = { width: 375, height: 548 };
+    const board = { left: 10, right: 365, top: 100, bottom: 455 };
+    const toast = (top, left = 80) => ({ left, right: left + 200, top, bottom: top + 36 });
+    assert.deepEqual(toastProblems({ toast: toast(56), board }, viewport), []);
+    assert.deepEqual(toastProblems({ toast: toast(84), board }, viewport), ['知らせが盤に重なる（縦 20px）']);
+    assert.deepEqual(toastProblems({ toast: toast(200), board: null }, viewport), []);
+    assert.deepEqual(toastProblems({ toast: toast(56, 200), board }, viewport), ['知らせが画面の外に出る']);
 });
 
 test('表では、区切りの記号と改行を消す', () => {

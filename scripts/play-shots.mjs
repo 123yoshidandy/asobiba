@@ -1,4 +1,4 @@
-// 対局の途中（記録の 50%・90% のあたり）と終局の画面を撮り、はみ出しと文字の重なりを測る（ヘッドレス Chrome）
+// 対局の途中（記録の 50%・90% のあたり）・ヒントを押した直後・終局の画面を撮り、はみ出しと文字の重なりを測る（ヘッドレス Chrome）
 // 記録の作り方と保存の開き方は scripts/end-check.mjs と同じ。対局の進行役がある（CPU だけで打てる）ゲームが対象
 // 使い方:
 //   node scripts/play-shots.mjs chess go --out shots              games/ から直接配る
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { gameConfig, resolveFile, startChrome, settle, call } from './layout-check.mjs';
 import { findSave, buildSave, titleSizes } from './end-check-rules.mjs';
 import { LEVELS, RESUME, FINAL, RESULT, NEXT_TEXT, STORAGE_EXPR, simulate, prepare, visibleExpr, clickExpr } from './end-check.mjs';
-import { RATIOS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, describeProblems, formatShots } from './play-shots-rules.mjs';
+import { RATIOS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, describeProblems, toastProblems, formatShots } from './play-shots-rules.mjs';
 import { listGames, publicDirOf } from './lib/games.mjs';
 import { startStaticServer } from './lib/static-server.mjs';
 
@@ -236,6 +236,21 @@ function visiblePairs(pairs, { width, height }) {
     });
 }
 
+// 出ている知らせと盤の範囲を返す。知らせが出ていなければ null
+function measureToast() {
+    const toast = [...document.querySelectorAll('#toast, .toast')].find((el) => {
+        const style = getComputedStyle(el);
+        return el.textContent.trim() && el.getClientRects().length > 0 && style.visibility !== 'hidden' && Number(style.opacity) > 0.9;
+    });
+    if (!toast) return null;
+    const rect = (el) => {
+        const { left, right, top, bottom } = el.getBoundingClientRect();
+        return { left, right, top, bottom };
+    };
+    const board = document.querySelector('#board');
+    return { text: toast.textContent.trim(), toast: rect(toast), board: board?.getClientRects().length ? rect(board) : null };
+}
+
 // ---- 1つのゲーム
 
 async function shootGame(chrome, baseUrl, game, out) {
@@ -297,6 +312,22 @@ async function shootGame(chrome, baseUrl, game, out) {
         const closed = await evaluate(call(closeDialog));
         if (closed === 'closed') await shoot(`${scene}（窓を閉じた盤）`, `${name}-board`, '');
         else if (closed === 'stuck') add(scene, '窓を閉じるボタンがないので、閉じた盤は撮らない');
+    };
+    // ヒントを押して、知らせが出ているうちに撮る（すぐ消えるので、画面が落ち着くのは待たない）
+    const shootHint = async () => {
+        const scene = 'ヒントの直後';
+        const pressed = await evaluate(`(() => {
+            const button = document.querySelector('#hint');
+            if (!button || button.disabled || button.getClientRects().length === 0) return false;
+            button.click();
+            return true;
+        })()`);
+        if (!pressed) return add(scene, '撮らない：押せるヒントのボタン（#hint）がない');
+        const shown = await waitFor(() => evaluate(call(measureToast)), 5000);
+        const { data } = await chrome.cdp('Page.captureScreenshot', { format: 'png' }, sessionId);
+        const image = `${game}-hint.png`;
+        writeFileSync(join(out, image), Buffer.from(data, 'base64'));
+        add(scene, shown ? shown.text : '知らせが出ない', { image, problems: [...(shown ? toastProblems(shown, size) : []), ...takeErrors()] });
     };
     try {
         const { targetId } = await chrome.cdp('Target.createTarget', { url: 'about:blank', browserContextId });
@@ -388,6 +419,7 @@ async function shootGame(chrome, baseUrl, game, out) {
                     const now = await count();
                     const note = now === plan.cut ? `${plan.cut}/${record.commands.length} 手` : `${plan.cut}/${record.commands.length} 手で切ったが、開いたあとの記録は ${now ?? 'なし'}`;
                     await shootBoth(scene, String(ratio * 100), note);
+                    if (ratio === RATIOS[0]) await shootHint();
                 } catch (error) {
                     add(scene, `撮れない：${error.message.split('\n')[0]}`, { problems: takeErrors() });
                 }
