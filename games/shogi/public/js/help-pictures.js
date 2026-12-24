@@ -1,7 +1,7 @@
 /**
  * 遊び方の図：盤と同じ部品（木の盤・五角形の駒 pieceHtml・動ける升の点 .target・選んだ升 .sel・直前の手 .last・王手 .check）で、盤の一部の場面を描く
  * ui.js の renderHelp の文字列に ${pic('mate')} の形で入れる（docs/help-pictures.md）
- *   場面：mate / ginkin / kei / promote / drop / nifu
+ *   場面：annan / mate / ginkin / kei / promote / drop / nifu
  */
 
 import { pieceHtml } from './art.js';
@@ -10,7 +10,7 @@ import { SENTE, GOTE, FU, KE, GI, KI, OU, NG } from './rules.js';
 const KANJI = { 歩: FU, 桂: KE, 銀: GI, 金: KI, 玉: OU, 全: NG };
 
 // 盤の一部。rows：1段ごとの駒の配列（'' 空き・'金' 先手・'v玉' 後手）。marks：{ dot, cap, sel, last, check, ng, zone } に [x, y] の一覧
-function board(rows, { dot = [], cap = [], sel = [], last = [], check = [], ng = [], zone = [] } = {}) {
+function board(rows, { dot = [], cap = [], sel = [], last = [], check = [], ng = [], zone = [], badge = [] } = {}) {
     const has = (list, x, y) => list.some(([px, py]) => px === x && py === y);
     const w = rows[0].length;
     const cells = rows.flatMap((row, y) => row.map((name, x) => {
@@ -18,7 +18,7 @@ function board(rows, { dot = [], cap = [], sel = [], last = [], check = [], ng =
             has(last, x, y) ? 'last' : '', has(check, x, y) ? 'check' : '', has(zone, x, y) ? 'pic-zone' : ''].filter(Boolean).join(' ');
         const gote = name.startsWith('v');
         const piece = name ? pieceHtml(gote ? GOTE : SENTE, KANJI[name.replace('v', '')], { flipped: gote }) : '';
-        return `<span class="${cls}">${piece}${has(ng, x, y) ? '<span class="pic-ng">✕</span>' : ''}</span>`;
+        return `<span class="${cls}">${piece}${has(ng, x, y) ? '<span class="pic-ng">✕</span>' : ''}${badge.filter(([bx, by]) => bx === x && by === y).map(([, , t]) => `<span class="as-move">${t}</span>`).join('')}</span>`;
     })).join('');
     return `<span class="pic-board" style="grid-template-columns: repeat(${w}, var(--cw))" aria-hidden="true">${cells}</span>`;
 }
@@ -30,6 +30,12 @@ const caption = (rows) => `<div class="pic-cap">${rows.map(row => `<div>${row}</
 const around = (x, y, steps) => steps.map(([dx, dy]) => [x + dx, y + dy]);
 
 const SCENES = {
+    // 安南将棋：真後ろの飛の動きになった歩
+    annan: () => `<div class="pic">${panel(board([[''], [''], ['歩'], ['飛']], { sel: [[0, 2]], dot: [[0, 0], [0, 1]], badge: [[0, 2, '飛']] }))}${caption([
+        '歩の<b>真後ろに飛</b>がある',
+        '歩は飛の動きになり、何升でも進める（隅の字が今の動き）'
+    ])}</div>`,
+
     // 詰み：頭金。玉はどこへ逃げても取られ、金も歩に守られて取れない
     mate: () => `<div class="pic">${panel(board([['', 'v玉', ''], ['', '金', ''], ['', '歩', '']], { check: [[1, 0]], last: [[1, 1]] }))}${caption([
         '玉の頭に金（頭金）',

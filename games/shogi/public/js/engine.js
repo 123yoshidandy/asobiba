@@ -279,7 +279,7 @@ class Searcher {
 // pos を読んで、根の手ごとの点を返す（点の高い順）。pos は書き換えない
 export function analyze(pos, opt = {}) {
     // 同じ局面でも遊び方で点が違うので、切り替わったら置換表を空にする
-    const rules = `${pos.checkWins} ${pos.noHand} ${pos.size}`;
+    const rules = `${pos.checkWins} ${pos.noHand} ${pos.size} ${pos.annan}`;
     if (rules !== ttRules) {
         ttRules = rules;
         tt.key.fill(0);

@@ -7,15 +7,17 @@
 import { miniAttacks, CELLS } from './mini.js';
 import { sideMarks } from './notation.js';
 import { FOUL_LIMIT } from './game.js';
-import { moveFrom, moveTo, isDrop, dropType, isPromote, sideOf, typeOf, rowOf, colOf, deadEnd, STEPS, RAYS, FU, FIVE, FIVE_INSIDE, SIZE } from './rules.js';
+import { effectiveType, moveFrom, moveTo, isDrop, dropType, isPromote, sideOf, typeOf, rowOf, colOf, deadEnd, STEPS, RAYS, FU, FIVE, FIVE_INSIDE, SIZE } from './rules.js';
 
 // board[sq] の駒の利き（升の一覧）。味方のいる升も、守っているので入る
-export function attacksFrom(board, sq) {
+// annan：安南将棋（真後ろの味方の動き）
+export function attacksFrom(board, sq, annan = false) {
     if (board.length === CELLS) return miniAttacks(board, sq);
     const p = board[sq];
     if (!p) return [];
-    const squares = [...STEPS[sideOf(p)][typeOf(p)][sq]];
-    for (const ray of RAYS[sideOf(p)][typeOf(p)][sq]) {
+    const type = annan ? effectiveType(board, sq) : typeOf(p);
+    const squares = [...STEPS[sideOf(p)][type][sq]];
+    for (const ray of RAYS[sideOf(p)][type][sq]) {
         for (const to of ray) {
             squares.push(to);
             if (board[to]) break;
@@ -46,11 +48,12 @@ export function blockedReason(view, selected, to = null) {
         if (selected.drop === FU && view.board.some((p, sq) => p && sideOf(p) === side && typeOf(p) === FU && colOf(sq) === colOf(to))) {
             return '二歩：同じ筋に歩があります';
         }
-        if (deadEnd(side, selected.drop, to, size)) return `${rowOf(to) === (side ? size - 1 : 0) ? '一番奥' : '奥の2段'}には打てません（動けなくなります）`;
+        const moveType = view.annan ? effectiveType(view.board, to, side, selected.drop) : selected.drop;
+        if (deadEnd(side, selected.drop, to, size) && deadEnd(side, moveType, to, size)) return `${rowOf(to) === (side ? size - 1 : 0) ? '一番奥' : '奥の2段'}には打てません（動けなくなります）`;
         if (view.check) return guard;
         return selected.drop === FU ? '打ち歩詰め：歩を打って詰ませることはできません' : null;
     }
-    const reach = attacksFrom(view.board, selected.from).filter(open);
+    const reach = attacksFrom(view.board, selected.from, view.annan).filter(open);
     if (to === null ? !reach.length : !reach.includes(to)) return null;
     return view.check ? guard : '動かすと玉が取られます';
 }
@@ -141,6 +144,7 @@ export function createGameView(game, seat, { since = 0, reveal = false } = {}) {
         variant: game.variant,  // 'mini' は 3×4、'five' は 5×5 の盤
         noHand: game.noHand,    // 持ち駒なし
         goal: game.goal,        // 'check' は王手で勝ち
+        ...(game.annan ? { annan: true } : {}),   // 安南将棋
         handicap: game.handicap,
         upper: game.upper,     // 駒落ちの上手の席（平手は null）
         layoutSeed: game.layoutSeed,   // 初期配置がランダムのときの seed（通常は null）

@@ -80,7 +80,7 @@ export default class Game {
     // options.clock：持ち時間の設定（clock.js。なければ時計なし）
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
-        const { clock, handicap, upper, layout, layoutSeed, senteSeat, goal, variant, fog, noHand, ...rest } = options;
+        const { clock, handicap, upper, layout, layoutSeed, senteSeat, goal, variant, fog, noHand, annan, ...rest } = options;
         // 衝立将棋（相手の駒が見えない。反則の手は指さずに数える）
         this.fog = fog === true;
         if (this.fog && variant === 'mini') throw new Error('3×4の将棋では選べない設定です');
@@ -111,6 +111,12 @@ export default class Game {
         if (goal !== undefined && goal !== 'standard' && goal !== 'check') throw new Error('勝ち方が正しくありません');
         this.goal = goal === 'check' ? 'check' : 'standard';
         if (this.goal === 'check') rest.goal = 'check';
+        // 安南将棋（本将棋の盤の平手だけ。最初の配置が決まっている）
+        this.annan = annan === true;
+        if (this.annan) {
+            if (this.variant !== 'standard' || this.fog || (handicap && handicap !== 'none') || layout === 'random') throw new Error('安南将棋では選べない設定です');
+            rest.annan = true;
+        }
         // 駒落ち（なければ平手。古い保存にはこの項目がない）
         this.handicap = handicap && handicap !== 'none' ? handicap : null;
         if (this.handicap && (!Object.hasOwn(HANDICAPS, this.handicap) || (upper !== 0 && upper !== 1))) throw new Error('駒落ちの指定が正しくありません');
@@ -130,6 +136,7 @@ export default class Game {
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? names[this.sideOfSeat(id)]), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
         this.pos = this.variant === 'mini' ? new MiniPosition()
             : this.variant === 'five' ? Position.five()
+            : this.annan ? Position.annan()
             : this.handicap ? Position.handicap(this.handicap, this.upper)
                 : this.layoutSeed !== null ? Position.random(this.layoutSeed) : Position.initial();
         this.pos.checkWins = this.goal === 'check';

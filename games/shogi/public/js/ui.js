@@ -9,7 +9,7 @@
  *   CPU 戦では、アプリが隠れている間は時計を止める。オンラインでは止めず、相手の時計が0になったらサーバーに確かめてもらう（ping）
  */
 
-import { SIZE, FIVE, SENTE, GOTE, HAND_TYPES, PROMOTE, HANDICAPS, sideOf, typeOf, randomSetup } from './rules.js';
+import { SIZE, FIVE, SENTE, GOTE, HAND_TYPES, PROMOTE, HANDICAPS, sideOf, typeOf, randomSetup, effectiveType } from './rules.js';
 import { createSeed } from './random.js';
 import { KAN, PIECE_NAME, PIECE_CHAR, squareName, sideNames, sideMarks } from './notation.js';
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_MOVE_MS, peekSavedGame } from './game-controller.js';
@@ -41,8 +41,11 @@ const KINDS = {
     mini: { label: '3×4', game: { variant: 'mini' }, small: true, desc: '王を取るか、王が一番奥に着いて取られなければ勝ち' },
     five: { label: '5×5', game: { variant: 'five' }, small: true, desc: '駒は6枚ずつ。成れるのは一番奥の段' },
     nohand: { label: '持ち駒なし', game: { noHand: true }, desc: '取った駒は使えない。玉だけ・100手進展なしは引き分け' },
-    fog: { label: '衝立', game: { fog: true }, desc: '相手の駒は見えない。反則9回で負け' }
+    fog: { label: '衝立', game: { fog: true }, desc: '相手の駒は見えない。反則9回で負け' },
+    annan: { label: '安南', game: { annan: true }, fixed: true, desc: '真後ろに味方がいる駒は、その駒の動きになる' }
 };
+// 駒落ちと初期配置のランダムがない遊び方（小さい盤か、最初の配置が決まっている）
+const isFixed = (kind) => !!(KINDS[kind].small || KINDS[kind].fixed);
 const KIND_OPTIONS = Object.entries(KINDS).map(([value, k]) => ({ value, label: k.label }));
 const squareText = (board, sq) => (board.length === MINI_CELLS ? miniSquareName(sq) : squareName(sq));
 const CLOCK_TICK_MS = 100;
@@ -104,7 +107,7 @@ export default class UI {
             minPlayers: PLAYERS,
             maxPlayers: PLAYERS,
             settings: [
-                { key: 'kind', label: '遊び方（3×4と5×5は駒落ち・配置なし）', options: KIND_OPTIONS },
+                { key: 'kind', label: '遊び方（3×4・5×5・安南は駒落ち・配置なし）', options: KIND_OPTIONS },
                 { key: 'clock', label: '持ち時間', options: CLOCK_OPTIONS },
                 { key: 'handicap', label: '駒落ち', options: HANDICAP_IDS.map(value => ({ value, label: handicapLabel(value) })) },
                 { key: 'giver', label: '駒を落とす側', options: [{ value: 'host', label: 'ホスト' }, { value: 'guest', label: '相手' }] },
@@ -197,8 +200,8 @@ export default class UI {
     newGame() {
         saveStartSettings(START_KEY, this.settings);
         const { mode, level, side, giver, layout, kind } = this.settings;
-        const small = !!KINDS[kind].small;
-        const handicap = small ? 'none' : this.settings.handicap;   // 3×4 と 5×5 には駒落ちがない
+        const small = isFixed(kind);
+        const handicap = small ? 'none' : this.settings.handicap;   // 3×4・5×5・安南には駒落ちがない
         // 駒落ちは、席1を上手にする（上手から指す）。CPU 戦では、駒を落とす側で人の席が決まる
         const upper = handicap === 'none' ? null : 1;
         const clock = CLOCK_PRESETS[this.settings.clock]?.clock ?? null;
@@ -349,8 +352,11 @@ export default class UI {
         const board = this.shown.board;
         const had = this.peek !== null;
         this.peek = !board[sq] || this.peek?.sq === sq ? null : { sq, key: board.join() };
-        if (this.peek) music.play('select');
-        else if (had) music.play('cancel');
+        if (this.peek) {
+            music.play('select');
+            const text = this.borrowedText(board, sq);
+            if (text) this.toast(text, 2400);
+        } else if (had) music.play('cancel');
         this.renderBoard(this.shown);
     }
 
@@ -394,7 +400,20 @@ export default class UI {
     selectSound() {
         const why = blockedReason(this.view, this.selected);
         music.play(why ? 'error' : 'select');
-        if (why) this.toast(why, 2400);
+        const text = [this.selected?.from === undefined ? '' : this.borrowedText(this.view.board, this.selected.from), why].filter(Boolean).join('。');
+        if (text) this.toast(text, 2400);
+    }
+
+    // 安南将棋：後ろの味方の動きになっている駒の種類（なっていなければ null）
+    borrowed(board, sq) {
+        if (!this.view?.annan || !board[sq]) return null;
+        const type = effectiveType(board, sq);
+        return type === typeOf(board[sq]) ? null : type;
+    }
+
+    borrowedText(board, sq) {
+        const type = this.borrowed(board, sq);
+        return type === null ? '' : `後ろの${PIECE_NAME[type]}の動きになります`;
     }
 
     onHand(type) {
@@ -475,7 +494,7 @@ export default class UI {
 
     renderSetup() {
         const { mode, level, side, clock, giver, layout, kind } = this.settings;
-        const small = !!KINDS[kind].small;
+        const small = isFixed(kind);
         const handicap = small ? 'none' : this.settings.handicap;
         if (!$('#kind').children.length) {
             $('#kind').innerHTML = KIND_OPTIONS.map(o => `<button type="button" role="radio" data-value="${o.value}">${o.label}</button>`).join('');
@@ -493,12 +512,12 @@ export default class UI {
         mark('#kind', kind);
         $('#layout').hidden = small || handicap !== 'none';   // ランダム配置は 9×9 の平手だけ
         $('#handicap').hidden = small;
-        $('#kind-desc').textContent = [KINDS[kind].desc, small ? '駒落ちとランダム配置は9×9の盤だけ' : ''].filter(Boolean).join('。');
+        $('#kind-desc').textContent = [KINDS[kind].desc, KINDS[kind].small ? '駒落ちとランダム配置は9×9の盤だけ' : KINDS[kind].fixed ? '最初の配置が決まっているので、駒落ちとランダム配置は選べません' : ''].filter(Boolean).join('。');
         const index = HANDICAP_IDS.indexOf(handicap);
         $('#handicap .value').textContent = handicapLabel(handicap);
         $('#handicap [data-step="-1"]').disabled = index === 0;
         $('#handicap [data-step="1"]').disabled = index === HANDICAP_IDS.length - 1;
-        $('#subtitle').textContent = small ? `${KINDS[kind].label}の将棋`
+        $('#subtitle').textContent = small ? `${KINDS[kind].label}${KINDS[kind].small ? 'の' : ''}将棋`
             : `${kind === 'standard' ? '本将棋' : KINDS[kind].label}・${handicapLabel(handicap)}${handicap === 'none' && layout === 'random' ? '・ランダム配置' : ''}`;
         // 駒落ちのときは、手番の代わりに、駒を落とす側を選ぶ
         $('#side').hidden = handicap !== 'none';
@@ -528,6 +547,9 @@ export default class UI {
             <h3 data-tab="遊び方">衝立将棋</h3>
             <p>相手の駒と持ち駒は見えません。自分の駒の動きとして指せる手を選び、実際には指せない手（途中に相手の駒がある・打つ升が空いていない・玉が取られる・王手を放っておく・打ち歩詰め）だったときは<strong>反則</strong>になって、指し直します。反則が<strong>9回</strong>になると負けです。</p>
             <p>知らされるのは、王手がかかったこと、駒を取られたこと（升と駒）、反則の回数だけです。詰ませれば勝ちです。待ったとヒントはありません。2人で1台を使うときは、番が替わるたびに盤を隠します。観戦する人にも、対局中は駒を見せません。終局すると、全部の駒と手順を見返せます。</p>
+            <h3 data-tab="遊び方">安南将棋</h3>
+            <p><strong>真後ろに味方の駒がある駒は、その味方の駒の動き</strong>になります（自分から見て1升手前。後ろの駒が敵や空きなら元の動き）。今の動きが違う駒には、升の隅にその字が出ます。王手・詰み・打ち歩詰めもこの動きで決まります。歩・香・桂は、後ろの動きで先へ進めるなら、一番奥でも成らずに置けます。最初から2筋と8筋の歩が1つ前に出ています。駒落ち・ランダム配置とは併用できません。</p>
+            ${pic('annan')}
             <h3 data-tab="駒">駒の動き</h3>
             <p>歩：前に1升。香：前にどこまでも。桂：前に2升・横に1升の所へ跳ぶ（ほかの駒を飛び越える）。銀：前3方向と斜め後ろ。金：前3方向・横・真後ろ。角：斜めにどこまでも。飛：縦横にどこまでも。玉：周りの8升。</p>
             ${pic('ginkin')}
@@ -695,7 +717,7 @@ export default class UI {
     renderBoard(view) {
         this.shown = view;
         const peek = this.peek?.key === view.board.join() ? this.peek.sq : null;
-        const threats = new Set(peek === null ? [] : attacksFrom(view.board, peek));
+        const threats = new Set(peek === null ? [] : attacksFrom(view.board, peek, view.annan));
         const flip = this.bottomSide() === GOTE;
         const mini = view.board.length === MINI_CELLS;
         const five = view.variant === 'five';
@@ -728,7 +750,10 @@ export default class UI {
                 if (threats.has(sq)) cls.push('threat');
                 if (sq === peek) cls.push('peek');
                 const piece = p ? pieceHtml(sideOf(p), typeOf(p), { flipped: sideOf(p) !== this.bottomSide(), cls: this.placed === sq ? 'placed' : '' }) : '';
-                parts.push(`<button class="${cls.join(' ')}" data-sq="${sq}" aria-label="${this.squareLabel(sq, p)}">${piece}</button>`);
+                // 安南将棋：今の動きが駒の字と違うときは、隅に動きの駒の字を出す
+                const as = this.borrowed(view.board, sq);
+                const badge = as === null ? '' : `<span class="as-move" aria-hidden="true">${PIECE_CHAR[as]}</span>`;
+                parts.push(`<button class="${cls.join(' ')}" data-sq="${sq}" aria-label="${this.squareLabel(sq, p)}">${piece}${badge}</button>`);
             }
             parts.push(`<span class="coord rank">${KAN[flip ? rows - r : r + 1]}</span>`);
         }
@@ -744,7 +769,8 @@ export default class UI {
 
     squareLabel(sq, p) {
         const name = squareText(this.shown.board, sq);
-        return p ? `${name} ${sideNames(this.view.upper)[sideOf(p)]}の${PIECE_NAME[typeOf(p)]}` : name;
+        const as = this.borrowed(this.shown.board, sq);
+        return p ? `${name} ${sideNames(this.view.upper)[sideOf(p)]}の${PIECE_NAME[typeOf(p)]}${as === null ? '' : `（${PIECE_NAME[as]}の動き）`}` : name;
     }
 
     renderKifu(view, review) {
