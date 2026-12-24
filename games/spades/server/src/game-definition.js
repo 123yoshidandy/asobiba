@@ -5,7 +5,7 @@
  * 部屋には参加者・設定・シード・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
  * 各プレイヤーには、そのプレイヤーから見える状態（ビュー）だけを送る。ほかの人の手札は送らない
  * 席は4つ（人は1〜4人で、足りない席は CPU）。向かい合う席が組なので、席は 0・2 と 1・3 が組になる
- * CPU の強さと目標の点を、部屋の設定に持つ
+ * CPU の強さ・目標の点・ペア戦か個人戦かを、部屋の設定に持つ
  */
 
 import Game, { PLAYERS, COMMAND_FIELDS, normalizeTarget } from '../../public/js/game.js';
@@ -19,16 +19,18 @@ export default {
     allowCpu: true,
 
     settings: {
-        defaults: () => ({ level: 'normal', target: '500' }),
+        defaults: () => ({ level: 'normal', target: '500', style: 'pair' }),
         validate: (patch, current) => ({
             level: patch?.level != null ? normalizeLevel(patch.level) : current.level,
-            target: patch?.target != null ? String(normalizeTarget(patch.target)) : current.target
+            target: patch?.target != null ? String(normalizeTarget(patch.target)) : current.target,
+            // style がない古い部屋は、ペア戦
+            style: patch?.style != null ? (patch.style === 'solo' ? 'solo' : 'pair') : current.style ?? 'pair'
         })
     },
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）。CPU の強さは記録とは別に持つ
     create: ({ players, random, settings }) => {
-        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), target: normalizeTarget(settings?.target) });
+        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), target: normalizeTarget(settings?.target), solo: settings?.style === 'solo' });
         game.level = normalizeLevel(settings?.level);
         return game;
     },

@@ -28,6 +28,9 @@
  * - 点が −200（目標が 250 のときは −100）以下になった組は負け（際限なく続かないように）。両方がそうなら、点が高い組の勝ち
  * - 50ラウンドで決まらなければ、点が高い組の勝ち。同点なら引き分け（全員が勝ち）
  * - ブラインドニル（配られた札を見ないで宣言する）は使わない
+ *
+ * 個人戦（options.solo）：組を作らず、4人がそれぞれ自分のビッド・点・バッグを持つ。数え方は同じで、
+ * ニルの人は ±100 点だけ（失敗して取ったトリックは、点にもバッグにも数えない）。teams は席ごとの4つになる
  */
 
 import { createSeed, createRandom, shuffle } from './random.js';
@@ -53,6 +56,9 @@ export const rankOf = (card) => RANKS.indexOf(card[0]) + 2; // 2〜14
 export const teamOf = (seat) => seat % 2;
 export const partnerOf = (seat) => (seat + 2) % PLAYERS;
 export const seatsOf = (team) => [team, team + 2];
+// 点を数える単位（組。個人戦は1人ずつ）の番号と、その席
+export const sideOf = (seat, solo) => (solo ? seat : teamOf(seat));
+export const sidesOf = (solo) => (solo ? [[0], [1], [2], [3]] : [seatsOf(0), seatsOf(1)]);
 export const DECK = SUITS.flatMap(s => RANKS.map(r => r + s));
 export const normalizeTarget = (value) => (TARGETS.includes(Number(value)) ? Number(value) : DEFAULT_TARGET);
 // この点以下になった組は負け
@@ -90,11 +96,10 @@ export function legalCards(hand, trick, { broken }) {
     return follow.length > 0 ? follow : [...hand];
 }
 
-// ラウンドの組ごとの得点を数える（Game の外からも使えるように、状態を持たない形）
+// ラウンドの組ごと（個人戦は1人ずつ）の得点を数える（Game の外からも使えるように、状態を持たない形）
 // bids：4席のビッド、tricks：4席の取ったトリック数、bags：組ごとの今のバッグ
-export function scoreRound(bids, tricks, bags = [0, 0]) {
-    return [0, 1].map(team => {
-        const seats = seatsOf(team);
+export function scoreRound(bids, tricks, bags = [0, 0], solo = false) {
+    return sidesOf(solo).map((seats, team) => {
         const contract = seats.filter(s => bids[s] > 0).reduce((sum, s) => sum + bids[s], 0);
         const taken = seats.reduce((sum, s) => sum + tricks[s], 0);
         const nils = seats.filter(s => bids[s] === 0).map(s => ({ seat: s, ok: tricks[s] === 0 }));
@@ -109,7 +114,7 @@ export function scoreRound(bids, tricks, bags = [0, 0]) {
             }
         }
         nils.forEach(n => { points += n.ok ? NIL_BONUS : -NIL_BONUS; });
-        let total = bags[team] + over;
+        let total = (bags[team] ?? 0) + over;
         let penalty = 0;
         while (total >= BAG_LIMIT) {
             total -= BAG_LIMIT;
@@ -120,17 +125,18 @@ export function scoreRound(bids, tricks, bags = [0, 0]) {
 }
 
 export default class Game {
-    // players: [{ name, isCPU }]、options: { seed, target }
+    // players: [{ name, isCPU }]、options: { seed, target, solo }
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error(`人数は${PLAYERS}人です`);
         const seed = (options.seed ?? createSeed()) >>> 0;
-        this.options = { seed, target: normalizeTarget(options.target) };
+        // 個人戦でないときは、記録に項目を足さない
+        this.options = { seed, target: normalizeTarget(options.target), ...(options.solo ? { solo: true } : {}) };
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU,
             hand: [], bid: null, tricks: 0
         }));
-        this.teams = [{ score: 0, bags: 0 }, { score: 0, bags: 0 }];
+        this.teams = sidesOf(this.solo).map(() => ({ score: 0, bags: 0 }));
         this.round = 0;
         this.phase = 'bid';          // bid：ビッド / play：出す / end：終わり
         this.trick = [];             // 場のトリック [{ seat, card }]
@@ -146,6 +152,10 @@ export default class Game {
         this.eventSeq = 0;
         this.lastError = null;
         this.deal();
+    }
+
+    get solo() {
+        return !!this.options.solo;
     }
 
     get target() {
@@ -271,7 +281,7 @@ export default class Game {
     finishRound() {
         const bids = this.players.map(p => p.bid);
         const tricks = this.players.map(p => p.tricks);
-        const results = scoreRound(bids, tricks, this.teams.map(t => t.bags));
+        const results = scoreRound(bids, tricks, this.teams.map(t => t.bags), this.solo);
         results.forEach(r => {
             this.teams[r.team].score += r.points;
             this.teams[r.team].bags = r.bags;
@@ -286,6 +296,7 @@ export default class Game {
 
     // 終わりなら勝った組（引き分けは 'draw'）、続くなら null
     decideWinner() {
+        if (this.solo) return this.decideSolo();
         const [a, b] = this.teams.map(t => t.score);
         const line = loseLine(this.target);
         const reached = [a, b].map(s => s >= this.target);
@@ -302,11 +313,24 @@ export default class Game {
         return null;
     }
 
+    // 個人戦：目標に着いた人がいれば、一番高い1人の勝ち（同点なら次のラウンドへ）。
+    // 負けの線以下の人がいるか、50ラウンドになれば、一番高い人の勝ち（同点なら全員）
+    decideSolo() {
+        const scores = this.teams.map(t => t.score);
+        const best = Math.max(...scores);
+        const top = scores.flatMap((s, seat) => (s === best ? [seat] : []));
+        if (best >= this.target) return top.length === 1 ? top : null;
+        if (scores.some(s => s <= loseLine(this.target)) || this.round >= MAX_ROUNDS) return top;
+        return null;
+    }
+
     endGame(winner) {
         this.phase = 'end';
-        this.winners = winner === 'draw' ? [0, 1, 2, 3] : seatsOf(winner);
+        // 組の番号・'draw'・個人戦の勝った席の一覧
+        this.winners = Array.isArray(winner) ? winner : winner === 'draw' ? [0, 1, 2, 3] : seatsOf(winner);
         this.emit({ type: 'end', winners: [...this.winners], scores: this.teams.map(t => t.score) });
-        this.log(winner === 'draw' ? '引き分けです' : `${this.winners.map(id => this.players[id].name).join('と')}の組の勝ちです`);
+        const names = this.winners.map(id => this.players[id].name).join('と');
+        this.log(this.winners.length === PLAYERS ? '引き分けです' : `${names}${this.solo ? '' : 'の組'}の勝ちです`);
     }
 
     // ---- 道具 ----
@@ -315,6 +339,7 @@ export default class Game {
     publicState() {
         return {
             phase: this.phase,
+            ...(this.solo ? { solo: true } : {}),
             round: this.round,
             dealer: this.round > 0 ? this.dealer() : 0,
             target: this.target,

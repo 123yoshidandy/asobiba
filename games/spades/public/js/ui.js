@@ -7,7 +7,7 @@
  * 席は、自分を下にして、時計回りに 左 → 上 → 右 と並べる。上（向かい）が味方
  */
 
-import { suitOf, PLAYERS, TARGETS, DEFAULT_TARGET, HAND_SIZE, partnerOf, teamOf, normalizeTarget, loseLine } from './game.js';
+import { suitOf, PLAYERS, TARGETS, DEFAULT_TARGET, HAND_SIZE, partnerOf, teamOf, sideOf, normalizeTarget, loseLine } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -24,6 +24,8 @@ const GAME = 'spades';
 const SETTINGS_KEY = 'spades.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
+const STYLES = { pair: 'ペア戦', solo: '個人戦' };
+const normalizeStyle = (value) => (value === 'solo' ? 'solo' : 'pair');
 const signed = (n) => (n > 0 ? `+${n}` : String(n));
 const minus = (n) => String(n).replace('-', '−');
 const POSITIONS = ['bottom', 'left', 'top', 'right'];
@@ -37,9 +39,9 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = loadJson(key, {});
-        return { level: normalizeLevel(saved.level), target: normalizeTarget(saved.target) };
+        return { level: normalizeLevel(saved.level), target: normalizeTarget(saved.target), style: normalizeStyle(saved.style) };
     } catch {
-        return { level: 'normal', target: DEFAULT_TARGET };
+        return { level: 'normal', target: DEFAULT_TARGET, style: 'pair' };
     }
 }
 
@@ -69,7 +71,8 @@ export default class UI {
             maxPlayers: PLAYERS,
             settings: [
                 { key: 'level', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) },
-                { key: 'target', label: '目標', options: TARGETS.map(n => ({ value: String(n), label: `${n}点` })) }
+                { key: 'target', label: '目標', options: TARGETS.map(n => ({ value: String(n), label: `${n}点` })) },
+                { key: 'style', label: '対戦', options: Object.entries(STYLES).map(([value, label]) => ({ value, label })) }
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onUpdate(),
@@ -150,7 +153,7 @@ export default class UI {
     newGame() {
         saveStartSettings(START_KEY, this.settings);
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: { target: this.settings.target }, level: this.settings.level });
+        this.startGame({ players, options: { target: this.settings.target, solo: this.settings.style === 'solo' }, level: this.settings.level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -189,6 +192,13 @@ export default class UI {
             const button = event.target.closest('button[data-target]');
             if (!button) return;
             this.settings.target = normalizeTarget(button.dataset.target);
+            saveSettings(this.settings);
+            this.renderSetup();
+        });
+        $('#style').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-style]');
+            if (!button) return;
+            this.settings.style = normalizeStyle(button.dataset.style);
             saveSettings(this.settings);
             this.renderSetup();
         });
@@ -269,6 +279,8 @@ export default class UI {
             `<button data-level="${key}" role="radio" aria-checked="${key === this.settings.level}" class="${key === this.settings.level ? 'on' : ''}">${label}</button>`).join('');
         $('#target').innerHTML = TARGETS.map(n =>
             `<button data-target="${n}" role="radio" aria-checked="${n === this.settings.target}" class="${n === this.settings.target ? 'on' : ''}">${n}点</button>`).join('');
+        $('#style').innerHTML = Object.entries(STYLES).map(([key, label]) =>
+            `<button data-style="${key}" role="radio" aria-checked="${key === this.settings.style}" class="${key === this.settings.style ? 'on' : ''}">${label}</button>`).join('');
     }
 
     renderTitleArt() {
@@ -452,7 +464,7 @@ export default class UI {
         case 'bid': return music.play(event.seat === you ? 'place' : 'notify');
         case 'play': return music.play(event.seat === you ? 'place' : 'notify');
         case 'trick':
-            if (teamOf(event.winner) === teamOf(you)) music.play('capture', { delay: 0.15 });
+            if (this.side(event.winner) === this.side(you)) music.play('capture', { delay: 0.15 });
             return;
         case 'roundEnd': return music.play('notify');
         case 'end':
@@ -548,9 +560,14 @@ export default class UI {
         $('#round-info').innerHTML = d.phase === 'end' ? '結果' : `第${d.round}R<span class="dir">${state}</span>`;
     }
 
+    // 点を数える番号（組。個人戦は席）
+    side(seat) {
+        return sideOf(seat, !!this.view.solo);
+    }
+
     // 組の目標と取ったトリック（ニルは目標に数えない）
     teamStats(team) {
-        const members = this.display.players.filter(p => teamOf(p.id) === team);
+        const members = this.display.players.filter(p => this.side(p.id) === team);
         const bids = members.filter(p => p.bid !== null);
         return {
             contract: bids.filter(p => p.bid > 0).reduce((s, p) => s + p.bid, 0),
@@ -563,8 +580,12 @@ export default class UI {
     // 卓の上の両端：あなたの組と相手の組の点・目標・取ったトリック・バッグ
     renderTeams() {
         const d = this.display;
-        const mine = teamOf(this.view.you);
-        [[mine, '#team-us', 'あなたの組'], [1 - mine, '#team-them', '相手の組']].forEach(([team, selector, label]) => {
+        const solo = !!this.view.solo;
+        const mine = this.side(this.view.you);
+        $('#team-them').hidden = solo;
+        $('#table').classList.toggle('solo', solo);
+        const panels = solo ? [[mine, '#team-us', 'あなた']] : [[mine, '#team-us', 'あなたの組'], [1 - mine, '#team-them', '相手の組']];
+        panels.forEach(([team, selector, label]) => {
             const stats = this.teamStats(team);
             const goal = stats.contract > 0 || stats.nils === 0 ? `<b>${stats.contract}</b>${stats.bidding ? '+' : ''}` : '<b>ニル</b>';
             $(selector).innerHTML = `<div class="t-label">${label}</div>
@@ -583,11 +604,13 @@ export default class UI {
             const el = $(`.seat[data-pos="${this.posOf(p.id)}"]`);
             const active = d.turn === p.id && d.phase !== 'end';
             const status = active ? '<span class="thinking" aria-label="考えています"><i></i><i></i><i></i></span>' : '';
-            const mate = p.id === partnerOf(this.view.you);
+            const mate = !this.view.solo && p.id === partnerOf(this.view.you);
+            // 個人戦は、点とバッグを各席に出す
+            const own = this.view.solo ? `<div class="s-score s-total"><span><b>${d.teams[p.id].score}</b>点</span><span class="took">袋<b>${d.teams[p.id].bags}</b></span></div>` : '';
             el.className = `seat seat-${this.posOf(p.id)} ${active ? 'active' : ''} ${mate ? 'mate' : ''}`;
             el.dataset.seat = p.id;
             el.innerHTML = `<div class="s-head"><span class="s-name">${escapeHtml(p.name)}</span>${mate ? '<span class="mate-tag">味方</span>' : ''}${status}</div>
-                <div class="s-score"><span class="bidtag">ビッド ${this.bidText(p)}</span><span class="took">取<b>${p.tricks}</b></span></div>`;
+                <div class="s-score"><span class="bidtag">ビッド ${this.bidText(p)}</span><span class="took">取<b>${p.tricks}</b></span></div>${own}`;
         });
     }
 
@@ -658,26 +681,32 @@ export default class UI {
 
     // ---- ダイアログ ----
 
-    // 組の名前（自分の組は「あなたの組」）
+    // 組の名前（自分の組は「あなたの組」）。個人戦は、その席の名前
     teamName(team) {
+        if (this.view.solo) return team === this.view.you ? 'あなた' : this.view.players[team].name;
         return team === teamOf(this.view.you) ? 'あなたの組' : '相手の組';
+    }
+
+    // 結果に並べる順（自分が先）
+    sideOrder() {
+        const mine = this.side(this.view.you);
+        return this.view.solo ? [0, 1, 2, 3].map(i => (mine + i) % PLAYERS) : [mine, 1 - mine];
     }
 
     showRoundResult(event) {
         const players = this.view.players;
         $('#round-title').textContent = `第${event.round}ラウンドの結果`;
-        const mine = teamOf(this.view.you);
-        const order = [mine, 1 - mine];
-        $('#round-list').innerHTML = order.map(team => {
+        const mine = this.side(this.view.you);
+        $('#round-list').innerHTML = this.sideOrder().map(team => {
             const r = event.results[team];
             const goal = r.contract > 0 ? `ビッド${r.contract}・取${r.taken}${r.made ? '' : '（足りず）'}` : `取${r.taken}`;
-            const nils = r.nils.map(n => `<div class="tr-sub">ニル ${escapeHtml(n.seat === this.view.you ? 'あなた' : players[n.seat].name)}：${n.ok ? `成功 ${signed(100)}` : `失敗 ${signed(-100)}`}</div>`).join('');
+            const nils = r.nils.map(n => `<div class="tr-sub">ニル ${this.view.solo ? '' : `${escapeHtml(n.seat === this.view.you ? 'あなた' : players[n.seat].name)}：`}${n.ok ? `成功 ${signed(100)}` : `失敗 ${signed(-100)}`}</div>`).join('');
             const bags = `<div class="tr-sub">バッグ ${r.bags}${r.over > 0 ? `（+${r.over}）` : ''}${r.penalty > 0 ? `　バッグが10で ${signed(-r.penalty)}` : ''}</div>`;
             return `<li class="${team === mine ? 'mine' : ''}">
-                <div class="tr-head"><span class="r-name">${this.teamName(team)}</span><span class="r-plus ${r.points < 0 ? 'minus' : ''}">${signed(r.points)}</span><b class="r-score">${event.scores[team]}</b></div>
+                <div class="tr-head"><span class="r-name">${escapeHtml(this.teamName(team))}</span><span class="r-plus ${r.points < 0 ? 'minus' : ''}">${signed(r.points)}</span><b class="r-score">${event.scores[team]}</b></div>
                 <div class="tr-sub">${goal}</div>${nils}${bags}</li>`;
         }).join('');
-        $('#round-note').textContent = `${this.view.target}点に先に着けば勝ち。${minus(loseLine(this.view.target))}点以下の組は負けです`;
+        $('#round-note').textContent = `${this.view.target}点に先に着けば勝ち。${minus(loseLine(this.view.target))}点以下${this.view.solo ? 'の人が出たら、そこで一番高い人の勝ちです' : 'の組は負けです'}`;
         $('#round-result').showModal();
     }
 
@@ -698,16 +727,20 @@ export default class UI {
         const you = this.view.you;
         const draw = winners.length === PLAYERS;
         const youWon = winners.includes(you);
-        $('#result-title').textContent = draw ? '引き分け' : youWon ? 'あなたの組の勝ち' : '相手の組の勝ち';
-        const mine = teamOf(you);
-        $('#result-list').innerHTML = [mine, 1 - mine].map(team => `<li class="${winners.includes(team) && !draw ? 'winner' : ''} ${team === mine ? 'mine' : ''}">
-            <span class="r-name">${this.teamName(team)}</span>
+        const solo = !!this.view.solo;
+        const winnerNames = winners.map(seat => (seat === you ? 'あなた' : this.view.players[seat].name)).join('と');
+        $('#result-title').textContent = draw ? '引き分け' : solo ? `${winnerNames}の勝ち` : youWon ? 'あなたの組の勝ち' : '相手の組の勝ち';
+        const mine = this.side(you);
+        const order = this.sideOrder();
+        if (solo) order.sort((a, b) => scores[b] - scores[a]);
+        $('#result-list').innerHTML = order.map(team => `<li class="${winners.includes(team) && !draw ? 'winner' : ''} ${team === mine ? 'mine' : ''}">
+            <span class="r-name">${escapeHtml(this.teamName(team))}</span>
             ${this.lastRound?.results !== undefined ? `<span class="r-plus${this.lastRound?.results?.[team].points < 0 ? ' minus' : ''}">最後 ${signed(this.lastRound.results[team].points)}</span>` : ''}<b class="r-score ${scores[team] < 0 ? 'over' : ''}">${scores[team]}</b></li>`).join('');
         // どちらも目標に届かずに終わったときは、理由を添える
         const line = loseLine(this.view.target);
-        const losers = scores.every(s => s < this.view.target) ? [mine, 1 - mine].filter(team => scores[team] <= line) : [];
+        const losers = scores.every(s => s < this.view.target) ? order.filter(team => scores[team] <= line) : [];
         $('#result-note').textContent = losers.length === 0 ? ''
-            : `${losers.length > 1 ? 'どちらの組も' : `${this.teamName(losers[0])}が`}${minus(line)}点以下になりました`;
+            : `${losers.length > 1 && !solo ? 'どちらの組も' : `${losers.map(team => this.teamName(team)).join('と')}が`}${minus(line)}点以下になりました`;
         $('#result-note').hidden = losers.length === 0;
         $('#result').showModal();
     }
