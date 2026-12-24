@@ -61,6 +61,10 @@ node scripts/online-e2e.mjs spirit-island             # 2人の画面での通�
 - `public/js/ui.js`・`map.js`・`help.js`：画面
 - `server/src/game-definition.js`：オンライン対戦の定義（netplay-kit）
 
+## はじめの案内
+
+この端末で遊んだことのない人の、CPU との最初の1局だけ、自分の番に次に押す所を光らせて短い文を出す（`public/js/first-steps.js`。段の中身は `first-steps-data.js`）。「案内を閉じる」でやめられ、そのあとは出ない。オンラインでは出さない。全部の精霊を1人で動かす遊び方でも出る。
+
 ## オンライン対戦
 
 - netplay-kit の共通のロビーで、1〜4人。足りない席は CPU の精霊。精霊は席の順に 奔流・大地・稲妻・影
