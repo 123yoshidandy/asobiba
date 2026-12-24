@@ -120,6 +120,7 @@ function beginGame(controller) {
     app.resultExtra = null;
     app.unsent = null;
     app.armedRow = null;
+    app.hintRow = null;   // 前の対局のおすすめの列を残さない
     disarmHint();
     app.selected = null;
     app.drag = null;
