@@ -81,6 +81,10 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 }
 .segmented button[aria-checked="true"] { color: #2a1d05; background: var(--gold); }
 .segmented .piece { width: 24px; height: 24px; }
+.segmented button:disabled { opacity: .3; cursor: default; }
+/* 勝ち方は4つあるので、2列に並べる */
+#goal { display: inline-grid; grid-template-columns: repeat(2, auto); }
+#goal button { height: 30px; font-size: 14px; }
 .clock-setting { display: flex; align-items: center; gap: 8px; }
 .variant-desc { margin: -10px 0 -6px; min-height: 1.4em; max-width: 330px; color: var(--muted, #b8ad97); font-size: 12px; line-height: 1.4; text-align: center; }
 .clock-caption { color: var(--muted); font-size: 13px; font-weight: 700; writing-mode: vertical-rl; letter-spacing: .1em; }
@@ -137,6 +141,15 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .side .checks-left { flex: none; margin-left: auto; padding: 1px 6px; border-radius: 6px; background: rgba(235, 90, 60, .22); font-size: 12px; font-weight: 800; white-space: nowrap; }
 .side .caps { display: flex; align-items: center; min-width: 0; overflow: hidden; padding-left: 4px; }
 .side .cap { width: 18px; height: 18px; margin-left: -7px; }
+/* 持ち駒：帯を少し高くして、押せる大きさにする */
+.play-area.has-pockets { --side: 40px; }
+.side .pocket { flex: 0 0 auto; display: flex; align-items: center; gap: 2px; }
+.side .pocket-piece { display: flex; align-items: flex-end; height: 34px; padding: 0 2px; border: none; border-radius: 7px; background: rgba(236, 218, 185, .3); cursor: pointer; }
+.side .pocket-piece:disabled { cursor: default; }
+.side .pocket-piece .piece { width: 26px; height: 30px; }
+.side .pocket-piece span { min-width: 8px; font-size: 11px; font-weight: 800; line-height: 1.2; }
+.side .pocket-piece.chosen { background: rgba(110, 170, 80, .85); }
+.has-pockets .side { gap: 4px; padding: 0 5px; }
 .side .lead { flex: none; color: var(--muted); font-size: 12px; font-weight: 800; }
 .side.active { background: rgba(217, 180, 90, .16); box-shadow: inset 0 0 0 2px var(--gold); }
 /* 持ち時間（帯の右端）。手番の時計は明るく、残り10秒で赤くする */
@@ -180,6 +193,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 /* 霧：見えない升は覆う。相手に駒を取られた升は赤い枠 */
 .cell.fog::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: rgba(24, 27, 38, .78); }
 .cell.lost { box-shadow: inset 0 0 0 3px #d9412f; }
+/* 負けたほうが勝ち：取らなければならない駒と、取られる駒 */
+.cell.must { box-shadow: inset 0 0 0 3px #f08a24; }
+.cell.victim { box-shadow: inset 0 0 0 3px #d9412f; }
 
 .pc { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
 .pc .piece { width: 92%; height: 92%; filter: drop-shadow(0 1.5px 1px rgba(0, 0, 0, .35)); }
@@ -229,13 +245,14 @@ dialog h2:focus-visible { outline: none; }
 .center { margin: 0; text-align: center; font-size: 15px; line-height: 1.6; }
 .result-text { margin: 0; text-align: center; color: var(--muted); font-size: 16px; font-weight: 700; }
 
-.promo-choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+/* 選ぶ駒は4つ（負けたほうが勝ちは、王を足した5つ）を横1列に */
+.promo-choices { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 .promo-choices button {
     display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border: none; border-radius: 10px;
     background: var(--light); color: #2b241c; font-size: 12px; font-weight: 800; cursor: pointer;
 }
 .promo-choices button:nth-child(even) { background: var(--dark); color: #fff; }
-.promo-choices .piece { width: 54px; height: 54px; }
+.promo-choices .piece { width: min(54px, 100%); height: 54px; }
 
 .help-body { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; padding-right: 4px; }
 .help-body p { margin: 2px 0 6px; font-size: 14px; line-height: 1.7; }

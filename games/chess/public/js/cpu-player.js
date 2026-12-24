@@ -16,6 +16,7 @@
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { search, positionFrom, MATE } from './engine.js';
+import { antiSearch } from './anti-cpu.js';
 import { moveToUci } from './rules.js';
 import { cpuBudget } from './clock.js';
 import { chooseFogMove, fogWantsDraw } from './fog-cpu.js';
@@ -64,9 +65,12 @@ const thinkMs = (view, base = DEFAULT_MAX_MS) => {
 
 export function think(view, level = 'normal') {
     const opt = LEVELS[normalizeLevel(level)];
-    const { pos, keys } = positionFrom(view.startFen, view.uci, view.goal);
-    return search(pos, { ...opt, maxMs: thinkMs(view) }, keys);
+    const { pos, keys } = positionFrom(view.startFen, view.uci, view.goal, view.drops);
+    return searchFor(view)(pos, { ...opt, maxMs: thinkMs(view) }, keys);
 }
+
+// 負けたほうが勝ちは、点の付け方も取り方の決まりも違うので、別の読み（anti-cpu.js）
+const searchFor = (view) => (view.goal === 'anti' ? antiSearch : search);
 
 // slip: false で見落としをしない（ヒント）
 export function chooseMove(view, level = 'normal', { slip = true } = {}) {
@@ -102,15 +106,16 @@ export function chooseMove(view, level = 'normal', { slip = true } = {}) {
         });
     }
     const uci = moveToUci(move);
+    if (uci[1] === '@') return { from: uci.slice(0, 2).toLowerCase(), to: uci.slice(2), promo: null };
     return { from: uci.slice(0, 2), to: uci.slice(2, 4), promo: uci[4] ?? null };
 }
 
 // 引き分けの提案を受けるか。CPU から見て形勢が悪いか、長い対局で互角なら受ける。やさしいは少し不利でなければ受ける
 export function wantsDraw(view, level = 'normal') {
     if (view.fog) return fogWantsDraw(view);
-    const { pos, keys } = positionFrom(view.startFen, view.uci, view.goal);
+    const { pos, keys } = positionFrom(view.startFen, view.uci, view.goal, view.drops);
     // 手番は提案した側なので、点を裏返して CPU から見た点にする
-    const score = -search(pos, { ...DRAW_THINK, maxMs: thinkMs(view) }, keys).score;
+    const score = -searchFor(view)(pos, { ...DRAW_THINK, maxMs: thinkMs(view) }, keys).score;
     if (normalizeLevel(level) === 'easy') return score < 50;
     if (score <= -150) return true;
     return view.ply >= 60 && Math.abs(score) <= 30;
@@ -120,8 +125,13 @@ export function decide(view, level = 'normal', options = {}) {
     if (view.over || view.actor !== view.you) return null;
     if (view.drawOffer !== null) return { type: wantsDraw(view, level) ? 'acceptDraw' : 'declineDraw' };
     const move = chooseMove(view, level, options);
-    if (!move) return null;
-    return move.promo ? { type: 'move', from: move.from, to: move.to, promo: move.promo } : { type: 'move', from: move.from, to: move.to };
+    return move ? commandOf(move) : null;
+}
+
+// ビューの指し手の形（打つ手は from が 'n@'）から、操作を作る
+export function commandOf({ from, to, promo }) {
+    if (from.endsWith('@')) return { type: 'drop', piece: from[0], to };
+    return promo ? { type: 'move', from, to, promo } : { type: 'move', from, to };
 }
 
 // ヒント：自分の番に、CPU（ふつう。見落としなし）が選ぶ手（引き分けの提案への答えも含む）。手は打たない
@@ -148,5 +158,5 @@ export function applyDecision(game, seat, view, command, elapsed = 0) {
     if (game.drawOffer !== null) return game.applyCommand(seat, { type: 'declineDraw' }, elapsed);
     const first = view.moves[0];
     if (!first) return false;
-    return game.applyCommand(seat, first.promo ? { type: 'move', from: first.from, to: first.to, promo: first.promo } : { type: 'move', from: first.from, to: first.to }, elapsed);
+    return game.applyCommand(seat, commandOf(first), elapsed);
 }

@@ -21,6 +21,7 @@ function inColorOrder(view) {
         result: view.result && { ...view.result, winner: other(view.result.winner) },
         lastMove: view.lastMove && { ...view.lastMove, seat: other(view.lastMove.seat) },
         captured: reverse(view.captured),
+        pockets: view.pockets && reverse(view.pockets),
         clock: view.clock && { ...view.clock, sides: reverse(view.clock.sides), running: other(view.clock.running) },
         events: view.events.map(e => ({
             ...e,
@@ -30,6 +31,8 @@ function inColorOrder(view) {
         }))
     };
 }
+
+import { DROP_TYPES, LETTER } from './rules.js';
 
 const KNIGHT = [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]];
 const STRAIGHT = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -102,6 +105,8 @@ function fogged(game, seat, view) {
     };
 }
 
+const pocketOf = (pos, color) => Object.fromEntries(DROP_TYPES.filter(type => pos.pocket[color][type]).map(type => [LETTER[type], pos.pocket[color][type]]));
+
 export function createGameView(game, seat, { since = 0 } = {}) {
     const over = game.isOver();
     const hasSeat = seat !== null && seat !== undefined;
@@ -126,6 +131,9 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         fog: game.fog,
         checks: [...game.pos.checks],
         visible: null,
+        // 取った駒を打てる遊び方と、席ごとの持ち駒の数（{ n: 1 } の形）
+        drops: game.drops,
+        pockets: game.drops ? [0, 1].map(s => pocketOf(game.pos, game.colorOfSeat(s))) : null,
         // 駒落ちの手合と、駒を落とした席（平手は null）
         handicap: game.handicap,
         handicapSeat: game.handicapSeat,
@@ -134,6 +142,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         sans: game.history.map(h => h.san),
         // 手番の人の合法手。2人で1台を使うときは、どちらの席のビューでも手番の人の分を入れる
         moves: over || game.drawOffer !== null ? [] : game.moves(),
+        // 負けたほうが勝ち：取る手しか指せない
+        mustCapture: !over && game.mustCapture(),
         myTurn,
         moving,
         check: game.kingSquareInCheck(),

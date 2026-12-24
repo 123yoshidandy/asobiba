@@ -13,7 +13,7 @@
 
 import {
     Position, WHITE, BLACK, PAWN, BISHOP, ROOK, QUEEN, KING,
-    moveTo, moveFrom, movePromo, moveFlag, FLAG_EP, findMove, encodeMove
+    moveTo, moveFrom, movePromo, moveFlag, FLAG_EP, findMove, encodeMove, isDrop, dropType, pieceOf, DROP_TYPES
 } from './rules.js';
 
 export const MATE = 30000;
@@ -121,6 +121,9 @@ const CHECK_BONUS = [0, 120, 320, 0];
 const HILL_SQUARES = [3 * 16 + 3, 3 * 16 + 4, 4 * 16 + 3, 4 * 16 + 4];
 const hillDistance = (sq) => Math.max(3 - (sq & 7), (sq & 7) - 4, 3 - (sq >> 4), (sq >> 4) - 4, 0);
 
+// どちらかの王から2マス以内か
+const nearKing = (pos, sq) => pos.kings.some(k => Math.abs((sq & 7) - (k & 7)) <= 2 && Math.abs((sq >> 4) - (k >> 4)) <= 2);
+
 // 手番の側の王が、次の1手で中央に着けるか
 function canStepToHill(pos) {
     const king = pos.kings[pos.turn];
@@ -188,6 +191,15 @@ export function evaluate(pos) {
     }
     if (bishopsW >= 2) { mgW += 30; egW += 45; }
     if (bishopsB >= 2) { mgB += 30; egB += 45; }
+    if (pos.drops) {
+        // 持ち駒は、どこにでも打てるので、盤の上の駒より少し高く見る
+        for (const type of DROP_TYPES) {
+            const w = pos.pocket[WHITE][type] * VALUE[type] * 1.1;
+            const bk = pos.pocket[BLACK][type] * VALUE[type] * 1.1;
+            mgW += w; egW += w;
+            mgB += bk; egB += bk;
+        }
+    }
 
     // ポーンの形（二重・孤立・通ったポーン）とルークの列
     for (let sq = 0; sq < 128; sq++) {
@@ -235,7 +247,7 @@ export function evaluate(pos) {
 
     // 駒が少ない終盤：勝っている側は、相手のキングを隅へ追い、自分のキングを近づける
     const diff = (matW + pawnsW * 100) - (matB + pawnsB * 100);
-    if (phase <= 8 && Math.abs(diff) >= 300) {
+    if (!pos.drops && phase <= 8 && Math.abs(diff) >= 300) {
         const strong = diff > 0 ? WHITE : BLACK;
         const loser = pos.kings[strong ^ 1];
         const winnerKing = pos.kings[strong];
@@ -246,12 +258,12 @@ export function evaluate(pos) {
         score += strong === WHITE ? mop : -mop;
     }
     // ポーンがなく、残りが小駒1つ分しか多くない側は勝てない
-    if (!pos.goal) {
+    if (!pos.goal && !pos.drops) {
         if (score > 0 && pawnsW === 0 && matW - matB <= 330) score /= 8;
         if (score < 0 && pawnsB === 0 && matB - matW <= 330) score /= 8;
     } else if (pos.goal === 'hill') {
         score += HILL_BONUS[hillDistance(pos.kings[WHITE])] - HILL_BONUS[hillDistance(pos.kings[BLACK])];
-    } else {
+    } else if (pos.goal === 'threecheck') {
         score += CHECK_BONUS[pos.checks[WHITE]] - CHECK_BONUS[pos.checks[BLACK]];
     }
 
@@ -278,7 +290,7 @@ class Searcher {
         this.killers = new Int32Array(MAX_PLY * 2 + 4);
         this.history = new Int32Array(16 * 128);
         this.moveBuf = Array.from({ length: MAX_PLY + 2 }, () => []);
-        this.scoreBuf = Array.from({ length: MAX_PLY + 2 }, () => new Int32Array(256));
+        this.scoreBuf = Array.from({ length: MAX_PLY + 2 }, () => new Int32Array(512));   // 打つ手があると256を超える
         this.keysLo = new Int32Array(1024);
         this.keysHi = new Int32Array(1024);
     }
@@ -331,7 +343,7 @@ class Searcher {
     // 駒が足りない引き分け（勝ち方で変わる。game.js の deadMaterial と同じ）
     dead() {
         const pos = this.pos;
-        if (pos.goal === 'hill') return false;
+        if (pos.goal === 'hill' || pos.drops) return false;
         return pos.goal === 'threecheck' ? pos.bareKing() : pos.insufficientMaterial();
     }
 
@@ -346,6 +358,10 @@ class Searcher {
                 continue;
             }
             const to = moveTo(m);
+            if (isDrop(m)) {
+                scores[i] = m === k1 ? 90000 : m === k2 ? 80000 : this.history[pieceOf(this.pos.turn, dropType(m)) * 128 + to];
+                continue;
+            }
             const victim = moveFlag(m) === FLAG_EP ? PAWN : (b[to] & 7);
             const promo = movePromo(m);
             if (victim || promo) {
@@ -473,8 +489,11 @@ class Searcher {
         const b = pos.board;
         for (let i = 0; i < moves.length; i++) {
             const m = this.pick(moves, scores, i);
-            const quiet = !b[moveTo(m)] && !movePromo(m) && moveFlag(m) !== FLAG_EP;
-            const piece = b[moveFrom(m)];
+            const drop = isDrop(m);
+            // 打つ手は数が多いので、浅い所では王のまわりだけ読む
+            if (drop && ply > 0 && depth <= 1 && !inCheck && legal && !nearKing(pos, moveTo(m))) continue;
+            const quiet = drop || (!b[moveTo(m)] && !movePromo(m) && moveFlag(m) !== FLAG_EP);
+            const piece = drop ? pieceOf(pos.turn, dropType(m)) : b[moveFrom(m)];
             if (!pos.make(m)) continue;
             legal++;
             this.pushKey();
@@ -577,8 +596,8 @@ export function search(pos, opt = {}, gameKeys = [[pos.hashLo, pos.hashHi]]) {
 }
 
 // 開始の局面と指した手（UCI）から、今の局面と、ここまでの局面の指紋を作る
-export function positionFrom(startFen, uciMoves, goal = null) {
-    const pos = new Position(startFen, { goal: goal === 'standard' ? null : goal });
+export function positionFrom(startFen, uciMoves, goal = null, drops = false) {
+    const pos = new Position(startFen, { goal: goal === 'standard' ? null : goal, drops });
     const keys = [[pos.hashLo, pos.hashHi]];
     for (const uci of uciMoves) {
         const m = findMove(pos.legalMoves(), uci.slice(0, 2), uci.slice(2, 4), uci.slice(4));

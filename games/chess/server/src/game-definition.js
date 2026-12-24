@@ -14,33 +14,44 @@
  * - CPU は考えた時間も自分の時計で使い、人の手番はそのあとから数える
  */
 
-import Game, { PLAYERS, COMMAND_FIELDS, CLOCK_PRESETS, VARIANTS, GOALS, clockOption } from '../../public/js/game.js';
+import Game, { PLAYERS, COMMAND_FIELDS, CLOCK_PRESETS, VARIANTS, GOALS, clockOption, ruleConflict } from '../../public/js/game.js';
 import { CHESS960_COUNT, HANDICAPS } from '../../public/js/rules.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
 const GIVERS = ['host', 'guest'];   // 駒を落とす側
-const FOGS = ['off', 'on'];
-// 霧と王手3回は一緒にできない。あとから選んだほうを残す
-function goalAndFog(patch, current) {
-    const goal = Object.hasOwn(GOALS, patch?.goal) ? patch.goal : current?.goal ?? 'standard';
-    const fog = FOGS.includes(patch?.fog) ? patch.fog : current?.fog ?? 'off';
-    if (fog !== 'on' || goal !== 'threecheck') return { goal, fog };
-    return patch?.fog === 'on' && current?.fog !== 'on' ? { goal: 'standard', fog } : { goal, fog: 'off' };
+const SWITCHES = ['off', 'on'];
+// 一緒にできない組み合わせは、あとから選んだほうを残して、ぶつかるものを外す
+function combinedRules(patch, current) {
+    const next = {
+        goal: Object.hasOwn(GOALS, patch?.goal) ? patch.goal : current?.goal ?? 'standard',
+        fog: SWITCHES.includes(patch?.fog) ? patch.fog : current?.fog ?? 'off',
+        drops: SWITCHES.includes(patch?.drops) ? patch.drops : current?.drops ?? 'off',
+        handicap: isHandicap(patch?.handicap) ? patch.handicap : current?.handicap ?? 'none'
+    };
+    const off = { goal: 'standard', fog: 'off', drops: 'off', handicap: 'none' };
+    // 今回変えた項目を先に残し、そのあと勝ち方、ほかの順
+    const changed = Object.keys(off).filter(key => next[key] !== off[key] && next[key] !== (current?.[key] ?? off[key]));
+    const order = [...changed, ...Object.keys(off).filter(key => !changed.includes(key))];
+    const kept = { ...off };
+    for (const key of order) {
+        const tried = { ...kept, [key]: next[key] };
+        if (!ruleConflict({ goal: tried.goal, fog: tried.fog === 'on', drops: tried.drops === 'on', handicap: tried.handicap })) kept[key] = next[key];
+    }
+    return kept;
 }
 const isHandicap = (value) => value === 'none' || Object.hasOwn(HANDICAPS, value);
 
 // ロビーで決める持ち時間（CLOCK_PRESETS の名前。既定はなし）と遊び方（VARIANTS の名前。既定はふつう）、駒落ち（HANDICAPS の名前。既定は平手）・駒を落とす側
 const level = levelSettings(normalizeLevel, {
     base: {
-        defaults: () => ({ clock: 'none', variant: 'standard', goal: 'standard', fog: 'off', handicap: 'none', giver: 'host' }),
+        defaults: () => ({ clock: 'none', variant: 'standard', goal: 'standard', fog: 'off', drops: 'off', handicap: 'none', giver: 'host' }),
         validate: (patch, current) => ({
             clock: Object.hasOwn(CLOCK_PRESETS, patch?.clock) ? patch.clock : current?.clock ?? 'none',
             variant: Object.hasOwn(VARIANTS, patch?.variant) ? patch.variant : current?.variant ?? 'standard',
-            handicap: isHandicap(patch?.handicap) ? patch.handicap : current?.handicap ?? 'none',
             giver: GIVERS.includes(patch?.giver) ? patch.giver : current?.giver ?? 'host',
-            ...goalAndFog(patch, current)
+            ...combinedRules(patch, current)
         })
     }
 });
@@ -64,7 +75,8 @@ export default {
             : {};
         const rules = {
             ...(settings?.goal && settings.goal !== 'standard' ? { goal: settings.goal } : {}),
-            ...(settings?.fog === 'on' ? { fog: true } : {})
+            ...(settings?.fog === 'on' ? { fog: true } : {}),
+            ...(settings?.drops === 'on' ? { drops: true } : {})
         };
         // 駒落ちは、落とす側の決め方（ホストなら白の席0）を優先する
         const game = new Game(level.players(players, settings), { ...(clock ? { clock } : {}), ...variant, ...handicap, ...rules, ...(firstSeat === 1 ? { whiteSeat: 1 } : {}) });

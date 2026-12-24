@@ -122,7 +122,7 @@ export default class LocalGameController {
         const commands = this.game.commands;
         for (let i = commands.length - 1; i >= 0; i--) {
             const { playerId, command } = commands[i];
-            if (this.humanSeats.includes(playerId) && (command.type === 'move' || command.type === 'resign')) return i;
+            if (this.humanSeats.includes(playerId) && (command.type === 'move' || command.type === 'drop' || command.type === 'resign')) return i;
         }
         return null;
     }

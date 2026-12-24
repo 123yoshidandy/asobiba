@@ -4,7 +4,7 @@
 const CACHE = 'chess-v1';
 const PRECACHE = [
     './', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'favicon.png', 'apple-touch-icon.png', 'icon-192.png',
-    'icon-512.png', 'icon-maskable-512.png', 'css/style.css', 'css/tsume.css', 'js/art.js', 'js/asobiba-logo.svg',
+    'icon-512.png', 'icon-maskable-512.png', 'css/style.css', 'css/tsume.css', 'js/anti-cpu.js', 'js/art.js', 'js/asobiba-logo.svg',
     'js/clock-kit.js', 'js/clock-ui.js', 'js/clock.js', 'js/cpu-levels.js', 'js/cpu-player.js', 'js/cpu-worker.js',
     'js/engine.js', 'js/fog-cpu.js', 'js/reveal.js', 'js/game-controller.js', 'js/game-view.js', 'js/game.js', 'js/help-pictures.js',
     'js/help-tabs/help-tabs.js', 'js/main.js', 'js/motion/motion.js', 'js/music.js', 'js/netplay/netplay-client.js',
