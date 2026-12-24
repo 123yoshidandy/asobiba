@@ -104,7 +104,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             }
             if (errors.has(i)) {
                 nodes.push(svg('rect', { class: 'err', x: x - 0.4, y: y - 0.4, width: 0.8, height: 0.8, 'vector-effect': 'non-scaling-stroke' }));
-                nodes.push(text('bang', x + 0.29, y - 0.26, 0.28, '！'));
+                nodes.push(text('bang', x + 0.29, y - 0.26, 0.31, '！'));
             }
         }
         layer.replaceChildren(...nodes);
