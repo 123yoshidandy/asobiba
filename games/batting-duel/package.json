@@ -1,0 +1,37 @@
+{
+    "name": "batting-duel",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "test": "vitest run",
+        "test:watch": "vitest"
+    },
+    "portal": {
+        "original": "Batting Duel",
+        "aliases": [
+            "野球",
+            "やきゅう",
+            "バッティング",
+            "ピッチング"
+        ],
+        "genres": [
+            "スポーツ"
+        ],
+        "players": [
+            1
+        ],
+        "minutes": [
+            3,
+            8
+        ],
+        "weight": 2
+    },
+    "standards": {
+        "skip": {
+            "online": "CPU との対戦だけを用意する（オンライン対戦は作らない）",
+            "game-definition": "オンライン対戦を持たない",
+            "undo": "投げた球と振ったバットは戻せない勝負",
+            "hint": "球を見きわめる遊びで、おすすめを出すと勝負にならない"
+        }
+    }
+}
