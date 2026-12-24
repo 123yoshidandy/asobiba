@@ -145,6 +145,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 /* 案内文：高さを固定して、文が変わっても盤が揺れないようにする */
 .guide { height: 30px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 700; text-align: center; }
 .guide .msg { min-width: 0; }
+.guide .warn { flex-basis: 100%; font-size: 12px; line-height: 1.4; }
+.guide:has(.warn) { height: auto; min-height: 30px; flex-wrap: wrap; align-content: center; row-gap: 0; }
 .step-badge { flex: none; padding: 0 10px; border-radius: 999px; color: #2a1d05; font-size: 12px; font-weight: 800; line-height: 20px; background: var(--gold-light); }
 .step-badge.s-move { background: #a9dcf0; }
 
