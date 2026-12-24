@@ -350,3 +350,19 @@ describe('できない理由と、飛ばした知らせ', () => {
         expect(storeRemaining({ slots: 2, kinds: ['corn'] }, { warehouse: ['corn'], single: null })).toBe(0);
     });
 });
+
+describe('短い設定', () => {
+    const three = [{ name: 'A' }, { name: 'B' }, { name: 'C' }];
+
+    it('入植者と勝利点チップが減り、保存と再現で引き継ぐ', () => {
+        const game = new Game(three, { seed: 3, short: true });
+        expect([game.colonists, game.chips]).toEqual([30, 38]);
+        expect(Game.replay(three, game.options, []).chips).toBe(38);
+    });
+
+    it('指定がない（古い保存）ときは今までの数で、記録に short を足さない', () => {
+        const game = new Game(three, { seed: 3 });
+        expect([game.colonists, game.chips]).toEqual([55, 75]);
+        expect('short' in game.options).toBe(false);
+    });
+});
