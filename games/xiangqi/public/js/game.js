@@ -1,7 +1,7 @@
 /**
  * シャンチー（中国象棋。2人）の進行
  * DOM に依存しないので、ブラウザ・テスト・オンライン対戦のサーバーのどこでも動く
- * 受け付けた操作を commands に記録し、Game.replay で同じゲームを再現できる（乱数は使わない）
+ * 受け付けた操作を commands に記録し、Game.replay で同じゲームを再現できる（乱数は、伏せ駒の並びを決める seed だけ）
  *
  * ルール（駒の動きは rules.js）
  * - 赤が先手（赤の席は options.firstSeat、既定は席0）。相手の将が詰み（王手を外せる手がない）になれば勝ち
@@ -10,9 +10,15 @@
  * - 千日手：同じ局面（手番も同じ）が3回出たら引き分け。ただし、片方だけが王手をかけ続けて繰り返したときは、王手をかけ続けた側の負け
  *   （両方が王手をかけ続けたときは引き分け。「長捉」＝取る手をかけ続ける反則は見ない）
  * - 駒を取らないまま120手（双方60手ずつ）が過ぎたら引き分け
+ *
+ * 伏せ駒（options.hidden と options.seed）
+ * - 将以外の15枚を裏にして、ふつうの場所に seed で混ぜて置く。裏の駒は置かれた場所の駒として動き、動くと表になる
+ * - board には「見えている姿」（裏の駒は場所の駒）を置き、中身は secret にだけ持つ。ビュー・記録の行・出来事に中身を入れない
+ * - 裏のまま取られた駒の中身は、だれにも見せない
  */
 
-import { RED, BLACK, startBoard, legalMoves, legalMovesFrom, pseudoMovesFrom, inCheck, hasLegalMove, kingSquare, positionKey, pieceChar, coordName, SIDE_NAME, CELLS } from './rules.js';
+import { RED, BLACK, startBoard, legalMoves, legalMovesFrom, pseudoMovesFrom, inCheck, hasLegalMove, kingSquare, positionKey, pieceChar, coordName, SIDE_NAME, CELLS, KING } from './rules.js';
+import { createRandom, shuffle } from './random.js';
 import { withClock } from './clock-kit.js';
 
 export const PLAYERS = 2;
@@ -23,18 +29,18 @@ const MAX_EVENTS = 150;
 export const COMMAND_FIELDS = { move: ['from', 'to'] };
 const DRAW_WARNING_MOVES = 10; // 駒を取らない引き分けまで、残りがこれ以下なら知らせる
 
-// 指せない手の理由（指せるなら null）
-export function moveError(board, from, to) {
-    if (legalMovesFrom(board, from).some(m => m.to === to)) return null;
-    if (!pseudoMovesFrom(board, from, []).includes(to)) return 'その駒はそこへ動けません';
-    return inCheck(board, board[from] >> 3) ? '王手を外せません' : '将を取られるので動かせません';
+// 指せない手の理由（指せるなら null）。hidden は伏せ駒の印（ふつうは null）
+export function moveError(board, from, to, hidden = null) {
+    if (legalMovesFrom(board, from, hidden).some(m => m.to === to)) return null;
+    if (!pseudoMovesFrom(board, from, [], hidden).includes(to)) return 'その駒はそこへ動けません';
+    return inCheck(board, board[from] >> 3, Boolean(hidden)) ? '王手を外せません' : '将を取られるので動かせません';
 }
 
 // 指せる手が1つもない駒を押したときの理由
-export function pieceError(board, from) {
-    if (legalMovesFrom(board, from).length) return null;
-    if (!pseudoMovesFrom(board, from, []).length) return 'その駒は、いまは動けるマスがありません';
-    return inCheck(board, board[from] >> 3) ? 'その駒では王手を外せません' : '将を取られるので、その駒は動かせません';
+export function pieceError(board, from, hidden = null) {
+    if (legalMovesFrom(board, from, hidden).length) return null;
+    if (!pseudoMovesFrom(board, from, [], hidden).length) return 'その駒は、いまは動けるマスがありません';
+    return inCheck(board, board[from] >> 3, Boolean(hidden)) ? 'その駒では王手を外せません' : '将を取られるので、その駒は動かせません';
 }
 
 class Game {
@@ -44,6 +50,11 @@ class Game {
         this.options = { ...options };
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
         this.board = startBoard();
+        this.hidden = null;          // 伏せ駒の印（ふつうは null）
+        this.secret = null;          // 伏せ駒の中身（外に出さない）
+        this.captured = [];          // 表の状態で取られた駒
+        if (options.hidden !== undefined && typeof options.hidden !== 'boolean') throw new Error('伏せ駒の指定が正しくありません');
+        if (options.hidden) this.hidePieces(options.seed);
         this.redSeat = options.firstSeat === 1 ? 1 : 0;
         this.current = this.redSeat;
         this.ply = 0;               // 指した手数
@@ -52,7 +63,7 @@ class Game {
         this.winner = null;         // 勝った席（引き分けは null）
         this.endReason = null;      // 'mate'（詰み）・'stalemate'（動ける手がない）・'perpetual'（連続王手の反則）・'repeat'（千日手）・'norun'（駒を取らずに長く続いた）
         this.lastMove = null;
-        this.keys = [positionKey(this.board, RED)];  // 各手のあとの局面（千日手の数え上げ）
+        this.keys = [this.keyOf(this.board, RED)];  // 各手のあとの局面（千日手の数え上げ）
         this.gaveCheck = [];        // 各手が王手だったか
         this.commands = [];
         this.logs = [];
@@ -60,6 +71,26 @@ class Game {
         this.events = [];
         this.eventSeq = 0;
         this.lastError = null;
+    }
+
+    // 将以外を裏にして、側ごとに中身を混ぜる
+    hidePieces(seed) {
+        if (!Number.isInteger(seed) || seed < 0) throw new Error('伏せ駒の並びの指定が正しくありません');
+        const random = createRandom(seed >>> 0);
+        this.hidden = new Array(CELLS).fill(0);
+        this.secret = new Array(CELLS).fill(0);
+        for (const side of [RED, BLACK]) {
+            const squares = this.board.flatMap((p, sq) => (p && (p >> 3) === side && (p & 7) !== KING ? [sq] : []));
+            const pieces = shuffle(squares.map(sq => this.board[sq]), random);
+            squares.forEach((sq, i) => {
+                this.hidden[sq] = 1;
+                this.secret[sq] = pieces[i];
+            });
+        }
+    }
+
+    keyOf(board, side, hidden = this.hidden) {
+        return positionKey(board, side) + (hidden ? hidden.join('') : '');
     }
 
     isOver() {
@@ -81,12 +112,12 @@ class Game {
 
     // 今の手番の、指せるすべての手 [{ from, to, capture }]
     moves() {
-        return this.isOver() ? [] : legalMoves(this.board, this.seatSide(this.current));
+        return this.isOver() ? [] : legalMoves(this.board, this.seatSide(this.current), this.hidden);
     }
 
     // 今の手番の将が王手をかけられているか
     inCheck() {
-        return !this.isOver() && inCheck(this.board, this.seatSide(this.current));
+        return !this.isOver() && inCheck(this.board, this.seatSide(this.current), Boolean(this.hidden));
     }
 
     // 王手をかけられている将のマス（なければ -1）
@@ -96,7 +127,7 @@ class Game {
 
     // この局面（手番も同じ）が、ここまでに何回出たか
     countOf(board, side) {
-        const key = positionKey(board, side);
+        const key = this.keyOf(board, side);
         return this.keys.filter(k => k === key).length;
     }
 
@@ -111,8 +142,8 @@ class Game {
         const side = this.seatSide(playerId);
         const p = this.board[from];
         if (!p || (p >> 3) !== side) return this.fail('そこにあなたの駒はありません');
-        const move = legalMovesFrom(this.board, from).find(m => m.to === to);
-        if (!move) return this.fail(inCheck(this.board, side) ? '王手を外せない手です' : 'そこへは動かせません');
+        const move = legalMovesFrom(this.board, from, this.hidden).find(m => m.to === to);
+        if (!move) return this.fail(inCheck(this.board, side, Boolean(this.hidden)) ? '王手を外せない手です' : 'そこへは動かせません');
         this.move(playerId, move);
         this.commands.push({ playerId, command: { type: 'move', from, to } });
         return true;
@@ -120,20 +151,33 @@ class Game {
 
     move(seat, { from, to, capture }) {
         const side = this.seatSide(seat);
-        const p = this.board[from];
+        // 裏の駒は、動いたら表になる
+        const reveal = Boolean(this.hidden?.[from]);
+        const p = reveal ? this.secret[from] : this.board[from];
+        const hiddenCapture = Boolean(capture && this.hidden?.[to]);
+        if (this.hidden) {
+            if (capture && !hiddenCapture) this.captured.push(capture);
+            for (const sq of [from, to]) {
+                this.hidden[sq] = 0;
+                this.secret[sq] = 0;
+            }
+        }
         this.board[to] = p;
         this.board[from] = 0;
         this.ply++;
         this.sinceCapture = capture ? 0 : this.sinceCapture + 1;
-        const check = inCheck(this.board, 1 - side);
+        const check = inCheck(this.board, 1 - side, Boolean(this.hidden));
         this.gaveCheck.push(check);
-        this.lastMove = { seat, from, to, piece: p, capture, check };
-        this.log(`${this.players[seat].name}（${SIDE_NAME[side]}）：${pieceChar(p)} ${coordName(from)}→${coordName(to)}${capture ? `（${pieceChar(capture)}を取る）` : ''}${check ? '（王手）' : ''}`);
-        this.pushEvent({ type: 'move', seat, from, to, piece: p, capture, check });
+        // 裏のまま取った駒は、場所の駒の形（公開の情報）だけを持つ
+        const extra = { ...(reveal ? { reveal: true } : {}), ...(hiddenCapture ? { hiddenCapture: true } : {}) };
+        this.lastMove = { seat, from, to, piece: p, capture, check, ...extra };
+        const taken = capture ? `（${hiddenCapture ? '伏せ駒' : pieceChar(capture)}を取る）` : '';
+        this.log(`${this.players[seat].name}（${SIDE_NAME[side]}）：${reveal ? '伏せ駒' : pieceChar(p)} ${coordName(from)}→${coordName(to)}${reveal ? `（表は${pieceChar(p)}）` : ''}${taken}${check ? '（王手）' : ''}`);
+        this.pushEvent({ type: 'move', seat, from, to, piece: p, capture, check, ...extra });
         this.current = 1 - seat;
-        this.keys.push(positionKey(this.board, 1 - side));
+        this.keys.push(this.keyOf(this.board, 1 - side));
         // 動ける手がなければ負け（王手なら詰み、そうでなければステイルメイト）
-        if (!hasLegalMove(this.board, 1 - side)) return this.finish(seat, check ? 'mate' : 'stalemate');
+        if (!hasLegalMove(this.board, 1 - side, this.hidden)) return this.finish(seat, check ? 'mate' : 'stalemate');
         const repeated = this.repetition();
         if (repeated) return this.finish(repeated.winner === null ? null : this.seatOf(repeated.winner), repeated.reason);
         if (this.sinceCapture >= NO_CAPTURE_LIMIT) return this.finish(null, 'norun');

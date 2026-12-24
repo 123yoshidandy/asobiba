@@ -52,14 +52,16 @@ function marks() {
 //   flip：180° 回す（盤全体のときだけ）
 //   selected：選んだ駒のマス。targets：動かせる先（Map：マス → 取るなら true）。movable：動かせる駒（Set）
 //   last：{ from, to }（直前の手）。hint：{ from, to }（おすすめ）。check：王手をかけられた将のマス。mate：詰まされた将のマス
+//   hidden：伏せ駒のマス（番号の並び。裏の絵で描く）
 //   anim：動かしたばかりの駒。put：いま動かした先などの金の輪（図用）。goal：次に動く先などの点線の輪（図用）。cross：塞がれた点の×（図用）
 //   width：画面の幅（px）。scale：1マスあたりの px。どちらもなければ親の大きさに合わせる。className：svg の class。river：河の字を描くか
-export function boardSvg({ board = null, rows = [0, ROWS - 1], cols = [0, COLS - 1], flip = false, selected = -1, targets = null, movable = null, last = null, hint = null, check = -1, mate = -1, anim = -1, put = [], goal = [], cross = [], width = null, scale = 0, className = '', label = '盤', river = true } = {}) {
+export function boardSvg({ board = null, rows = [0, ROWS - 1], cols = [0, COLS - 1], flip = false, selected = -1, targets = null, movable = null, last = null, hint = null, check = -1, mate = -1, anim = -1, put = [], goal = [], cross = [], width = null, scale = 0, className = '', label = '盤', river = true, hidden = null } = {}) {
     const [r0, r1] = rows;
     const [c0, c1] = cols;
     const full = r0 === 0 && r1 === ROWS - 1 && c0 === 0 && c1 === COLS - 1;
     const turn = flip && full;
     const place = (r, c) => (turn ? [COLS - 1 - c, ROWS - 1 - r] : [c, r]);
+    const backSet = new Set(hidden ?? []);
     const putSet = new Set(put);
     const goalSet = new Set(goal);
     const crossSet = new Set(cross);
@@ -77,7 +79,7 @@ export function boardSvg({ board = null, rows = [0, ROWS - 1], cols = [0, COLS -
             if (hint && hint.from === sq) under += `<circle class="hint-from" cx="${x}" cy="${y}" r=".5"/>`;
             if (check === sq) under += `<circle class="check-ring" cx="${x}" cy="${y}" r=".56"/>`;
             if (mate === sq) under += `<circle class="mate-ring" cx="${x}" cy="${y}" r=".56"/>`;
-            if (p) over += `<g class="piece-g${anim === sq ? ' pop' : ''}" style="transform-origin:${x}px ${y}px"><use href="#d-${p}" x="${num(x - 0.46)}" y="${num(y - 0.46)}" width=".92" height=".92"/></g>`;
+            if (p) over += `<g class="piece-g${anim === sq ? ' pop' : ''}" style="transform-origin:${x}px ${y}px">${backSet.has(sq) ? '<title>伏せ駒</title>' : ''}<use href="#d-${backSet.has(sq) ? 'b' : ''}${p}" x="${num(x - 0.46)}" y="${num(y - 0.46)}" width=".92" height=".92"/></g>`;
             if (p && movable?.has(sq)) over += `<circle class="can-ring" cx="${x}" cy="${y}" r=".5"/>`;
             if (selected === sq) over += `<circle class="sel-ring" cx="${x}" cy="${y}" r=".5"/>`;
             if (target !== null) over += target ? `<circle class="cap-ring" cx="${x}" cy="${y}" r=".5"/>` : `<circle class="dot" cx="${x}" cy="${y}" r=".15"/>`;

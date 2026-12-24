@@ -48,6 +48,15 @@
                     <button type="button" role="radio" data-value="0"><svg class="piece-art" viewBox="0 0 100 100" aria-hidden="true"><use href="#d-1"/></svg>赤（先手）</button>
                     <button type="button" role="radio" data-value="1"><svg class="piece-art" viewBox="0 0 100 100" aria-hidden="true"><use href="#d-9"/></svg>黒（後手）</button>
                 </div>
+                <details class="more-settings">
+                    <summary>くわしい設定<span class="more-note"></span></summary>
+                    <div class="more-body">
+                        <div id="variant" class="segmented" role="radiogroup" aria-label="遊び方">
+                            <button type="button" role="radio" data-value="standard">ふつう</button>
+                            <button type="button" role="radio" data-value="jieqi">伏せ駒</button>
+                        </div>
+                    </div>
+                </details>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>

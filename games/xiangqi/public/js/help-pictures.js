@@ -2,7 +2,7 @@
  * 遊び方の図：盤と同じ部品（board-svg.js の格子・art.js の駒）で、盤の一部分の場面を描く
  * 動ける先・王手は rules.js の関数で計算してから描く
  * ui.js の renderHelp の文字列に ${pic('start')} の形で入れる（docs/help-pictures.md）
- *   場面：start / king / flying / elephant / horse / rook / cannon / pawn / check
+ *   場面：start / king / flying / elephant / horse / rook / cannon / pawn / jieqi / check
  */
 
 import { RED, BLACK, KING, ADVISOR, ELEPHANT, HORSE, ROOK, CANNON, PAWN, CELLS, cellOf, piece, startBoard, pseudoMovesFrom, legalMovesFrom, inCheck, kingSquare } from './rules.js';
@@ -108,6 +108,17 @@ const SCENES = {
         return `<div class="pic">${panel(`${view(before, { ...options, targets: targetsOf(before, sq(6, 4)), label: '河を渡る前の兵' })}${view(after, { ...options, targets: targetsOf(after, sq(4, 4)), label: '河を渡った兵' })}`)}${caption([
             `${who(piece(PAWN, RED), '兵')}は<b>前に1マス</b>だけ（左）`,
             '河を渡ったら、<b>横にも1マス</b>動ける（右）。後ろには戻れない'
+        ])}</div>`;
+    },
+
+    // 伏せ駒：裏の駒は場所の駒として動き、動くと表になる
+    jieqi: () => {
+        const before = boardOf([[CANNON, RED, 7, 1]]);
+        const after = boardOf([[HORSE, RED, 4, 1]]);
+        const options = { rows: [3, 8], cols: [0, 4], river: false };
+        return `<div class="pic">${panel(`${view(before, { ...options, hidden: [sq(7, 1)], targets: targetsOf(before, sq(7, 1)), label: '炮の場所の伏せ駒' })}${arrow}${view(after, { ...options, last: { from: sq(7, 1), to: sq(4, 1) }, label: '動いて表になった駒' })}`)}${caption([
+            '炮の場所の裏の駒は、<b>炮のように</b>動く（左）',
+            `動くと表になる。中身が${who(piece(HORSE, RED), '馬')}なら、次からは馬として動く（右）`
         ])}</div>`;
     },
 

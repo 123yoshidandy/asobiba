@@ -1,6 +1,6 @@
 /**
  * CPU の判断（DOM に依存しない）
- * CPU は自分の席のビュー（盤・手番・指せる手。隠す情報はない）だけを見て決める。乱数はゲームのものを使わず、ビューから作る
+ * CPU は自分の席のビュー（盤・手番・指せる手。伏せ駒の中身は入っていない）だけを見て決める。乱数はゲームのものを使わず、ビューから作る
  *
  * 強さ（読みは engine.js。駒の価値と位置で評価し、深さか局面の数で打ち切る。時間は使わない）
  * - やさしい：ほとんど指せる手からの無作為（読まない）。1割弱（8%）だけ、1手読みで指す
@@ -14,7 +14,7 @@ import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { analyze, WIN } from './engine.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
-import { positionKey } from './rules.js';
+import { CELLS } from './rules.js';
 
 export { CPU_LEVELS };
 export const LEVELS = {
@@ -23,6 +23,7 @@ export const LEVELS = {
     normal: { depth: 2, noise: 10, slip: 0.33 },
     strong: { nodes: 400000, maxDepth: 8, noise: 0 }
 };
+const HIDDEN_NODES = 200000;   // 伏せ駒の読みの上限（1局面が少し重いので、ふつうより少なく）
 // 旧い強さの id を今の3段階に読み替える。知らない id は ふつう
 export const normalizeLevel = createNormalizeLevel();
 
@@ -32,6 +33,29 @@ const cpuRandom = (view) => {
     return createRandom(seed >>> 0);
 };
 
+// 伏せ駒：残っている中身の数（全部の駒 − 表で盤にある駒 − 表で取られた駒）から、裏の駒1枚の期待値を出す
+const FULL = [0, 0, 2, 2, 2, 2, 2, 5];                 // 種類ごとの枚数（将は伏せない）
+const HIDDEN_VALUE = [0, 0, 26, 26, 40, 90, 45, 14];   // 表になったときの価値の目安
+export function expectedValues(view) {
+    const down = new Set(view.hidden);
+    const rest = [[...FULL], [...FULL]];
+    for (let sq = 0; sq < CELLS; sq++) {
+        const p = view.board[sq];
+        if (p && !down.has(sq)) rest[p >> 3][p & 7]--;
+    }
+    for (const p of view.captured ?? []) rest[p >> 3][p & 7]--;
+    return rest.map(counts => {
+        let sum = 0;
+        let n = 0;
+        for (let type = 2; type < 8; type++) {
+            const left = Math.max(0, counts[type]);
+            sum += left * HIDDEN_VALUE[type];
+            n += left;
+        }
+        return n ? Math.round(sum / n) : 0;
+    });
+}
+
 export const isCpuTurn = (game) => !game.isOver() && game.players[game.current]?.isCPU;
 
 // 局面を読む（手番の側から見た点つきの手の一覧）
@@ -39,7 +63,9 @@ export function think(view, level = 'normal') {
     level = normalizeLevel(level);
     const opt = LEVELS[level];
     const side = view.current === view.redSeat ? 0 : 1;
-    return analyze(view.board, side, opt.nodes ? { nodes: opt.nodes, maxDepth: opt.maxDepth } : { depth: opt.depth });
+    const jieqi = view.hidden ? { hidden: view.hidden, expected: expectedValues(view) } : {};
+    const nodes = view.hidden ? Math.min(opt.nodes ?? 0, HIDDEN_NODES) : opt.nodes;
+    return analyze(view.board, side, { ...jieqi, ...(nodes ? { nodes, maxDepth: opt.maxDepth } : { depth: opt.depth }) });
 }
 
 // 指す手 { from, to }（なければ null）。seen(board, side)：その局面が、ここまでに何回出たか（千日手を避けるため。なくてもよい）

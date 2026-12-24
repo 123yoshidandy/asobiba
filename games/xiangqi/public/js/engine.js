@@ -20,8 +20,8 @@ const MAX_PLY = 40;
 const rowOf = (sq) => Math.floor(sq / COLS);
 const colOf = (sq) => sq % COLS;
 
-// 評価：手番 side から見た点
-export function evaluate(board, side) {
+// 評価：手番 side から見た点。ctx は伏せ駒の読み（裏の駒と、読みの中で裏から動いた駒は、期待値だけで数える）
+export function evaluate(board, side, ctx = null) {
     const kings = [-1, -1];
     for (const sq of [3, 4, 5, 12, 13, 14, 21, 22, 23, 66, 67, 68, 75, 76, 77, 84, 85, 86]) {
         if ((board[sq] & 7) === KING) kings[board[sq] >> 3] = sq;
@@ -39,6 +39,13 @@ export function evaluate(board, side) {
         let v = VALUE[type];
         const ek = kings[1 - owner];
         const near = ek < 0 ? 0 : Math.max(0, 8 - Math.abs(r - rowOf(ek)) - Math.abs(c - colOf(ek)));
+        if (ctx?.hidden) {
+            if (ctx.hidden[sq] || ctx.frozen[sq]) {
+                total += owner === side ? ctx.expected[owner] : -ctx.expected[owner];
+                continue;
+            }
+            if (type === ADVISOR || type === ELEPHANT) v += 6 + near * 2;   // 表の仕・相は、どこへでも行ける
+        }
         switch (type) {
             case PAWN:
                 if (advance < 5) v += (advance - 3) * 3;
@@ -78,8 +85,9 @@ function generate(board, side, capturesOnly, ctx, ttMove) {
     for (let from = 0; from < CELLS; from++) {
         const p = board[from];
         if (!p || (p >> 3) !== side) continue;
+        if (ctx?.frozen?.[from]) continue;   // 裏から動いた駒は、中身が分からないので先は読まない
         tmp.length = 0;
-        pseudoMovesFrom(board, from, tmp);
+        pseudoMovesFrom(board, from, tmp, ctx?.hidden ?? null);
         for (const to of tmp) {
             const victim = board[to];
             if (capturesOnly && !victim) continue;
@@ -107,23 +115,41 @@ function generate(board, side, capturesOnly, ctx, ttMove) {
     return moves;
 }
 
+// 盤を1手進め、戻すための関数を返す（伏せ駒の印も動かす）
+function make(board, from, to, ctx) {
+    const moving = board[from];
+    const taken = board[to];
+    board[to] = moving;
+    board[from] = 0;
+    const { hidden, frozen } = ctx;
+    if (!hidden) {
+        return () => {
+            board[from] = moving;
+            board[to] = taken;
+        };
+    }
+    const before = [hidden[from], hidden[to], frozen[from], frozen[to]];
+    frozen[to] = hidden[from] || frozen[from];
+    frozen[from] = hidden[from] = hidden[to] = 0;
+    return () => {
+        board[from] = moving;
+        board[to] = taken;
+        [hidden[from], hidden[to], frozen[from], frozen[to]] = before;
+    };
+}
+
 function quiesce(board, side, alpha, beta, ply, ctx) {
     ctx.nodes++;
-    const stand = evaluate(board, side);
+    const stand = evaluate(board, side, ctx);
     if (stand >= beta) return stand;
     if (ply >= MAX_PLY) return stand;
     if (stand > alpha) alpha = stand;
-    for (const m of generate(board, side, true, null, 0)) {
-        const from = fromOf(m);
-        const to = toOf(m);
-        const taken = board[to];
-        board[to] = board[from];
-        board[from] = 0;
+    for (const m of generate(board, side, true, ctx.hidden ? ctx : null, 0)) {
+        const undo = make(board, fromOf(m), toOf(m), ctx);
         let score;
-        if (inCheck(board, side)) score = null;
+        if (inCheck(board, side, Boolean(ctx.hidden))) score = null;
         else score = -quiesce(board, 1 - side, -beta, -alpha, ply + 1, ctx);
-        board[from] = board[to];
-        board[to] = taken;
+        undo();
         if (score === null) continue;
         if (score >= beta) return score;
         if (score > alpha) alpha = score;
@@ -136,7 +162,7 @@ function search(board, side, depth, alpha, beta, ply, ctx) {
         ctx.aborted = true;
         return 0;
     }
-    const checked = inCheck(board, side);
+    const checked = inCheck(board, side, Boolean(ctx.hidden));
     if (checked && ply < MAX_PLY) depth++;   // 王手は1手深く読む
     if (depth <= 0) return quiesce(board, side, alpha, beta, ply, ctx);
     ctx.nodes++;
@@ -146,15 +172,13 @@ function search(board, side, depth, alpha, beta, ply, ctx) {
         const from = fromOf(m);
         const to = toOf(m);
         const taken = board[to];
-        board[to] = board[from];
-        board[from] = 0;
+        const undo = make(board, from, to, ctx);
         let score = null;
-        if (!inCheck(board, side)) {
+        if (!inCheck(board, side, Boolean(ctx.hidden))) {
             legal++;
             score = -search(board, 1 - side, depth - 1, -beta, -alpha, ply + 1, ctx);
         }
-        board[from] = board[to];
-        board[to] = taken;
+        undo();
         if (score === null) continue;
         if (ctx.aborted) return 0;
         if (score > best) best = score;
@@ -172,14 +196,9 @@ function search(board, side, depth, alpha, beta, ply, ctx) {
 function rootMoves(board, side, ctx, first) {
     const list = [];
     for (const m of generate(board, side, false, ctx, first)) {
-        const from = fromOf(m);
-        const to = toOf(m);
-        const taken = board[to];
-        board[to] = board[from];
-        board[from] = 0;
-        if (!inCheck(board, side)) list.push(m);
-        board[from] = board[to];
-        board[to] = taken;
+        const undo = make(board, fromOf(m), toOf(m), ctx);
+        if (!inCheck(board, side, Boolean(ctx.hidden))) list.push(m);
+        undo();
     }
     return list;
 }
@@ -189,22 +208,23 @@ function rootMoves(board, side, ctx, first) {
  *   depth：読む深さ（nodes がなければこの深さで、すべての手に点を付ける）
  *   nodes：探索する局面の数の目安。あれば、この数に達するまで深さを増やして読む（最善手だけ正確）
  *   maxDepth：nodes を使うときの、深さの上限
+ *   hidden・expected：伏せ駒の遊び方。hidden は裏の駒のマスの一覧、expected は側ごとの裏の駒の期待値
  * 戻り値 { scored: [{ from, to, score }], depth, nodes }（scored は、点の高い順）
  */
-export function analyze(board, side, { depth = 2, nodes = 0, maxDepth = 8 } = {}) {
+export function analyze(board, side, { depth = 2, nodes = 0, maxDepth = 8, hidden = null, expected = null } = {}) {
     const work = [...board];
-    const ctx = { nodes: 0, limit: 0, aborted: false, history: new Int32Array(CELLS * CELLS) };
+    const ctx = { nodes: 0, limit: 0, aborted: false, history: new Int32Array(CELLS * CELLS), hidden: null, frozen: null, expected };
+    if (hidden) {
+        ctx.hidden = new Uint8Array(CELLS);
+        for (const sq of hidden) ctx.hidden[sq] = 1;
+        ctx.frozen = new Uint8Array(CELLS);
+    }
     let moves = rootMoves(work, side, ctx, 0);
     if (!moves.length) return { scored: [], depth: 0, nodes: 0 };
     const play = (m, d, alpha, beta) => {
-        const from = fromOf(m);
-        const to = toOf(m);
-        const taken = work[to];
-        work[to] = work[from];
-        work[from] = 0;
+        const undo = make(work, fromOf(m), toOf(m), ctx);
         const score = -search(work, 1 - side, d - 1, -beta, -alpha, 1, ctx);
-        work[from] = work[to];
-        work[to] = taken;
+        undo();
         return score;
     };
     if (!nodes) {

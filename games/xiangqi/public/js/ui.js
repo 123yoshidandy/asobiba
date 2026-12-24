@@ -6,9 +6,10 @@
  * - 自分の駒が下に来るように盤を向ける（黒を選んだときや、オンラインで黒の席のときは盤を回す。2人で1台のときは回さない）
  */
 
-import { RED, BLACK, KING, piece, pieceChar, sideOf, startBoard } from './rules.js';
+import { RED, BLACK, KING, piece, pieceChar, sideOf, startBoard, CELLS } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import Game, { moveError, pieceError } from './game.js';
+import { createSeed } from './random.js';
 import { createGameView } from './game-view.js';
 import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
 import { normalizeLevel } from './cpu-player.js';
@@ -32,15 +33,17 @@ const RESULT_DELAY_MS = 1300;
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const reduceMotion = () => !Motion.enabled(); // 動きを減らす設定のとき
+const maskOf = (view) => (view.hidden ? Array.from({ length: CELLS }, (_, i) => (view.hidden.includes(i) ? 1 : 0)) : null);
 
 function loadSettings(key = SETTINGS_KEY) {
-    const defaults = { mode: 'cpu', level: 'normal', side: RED };
+    const defaults = { mode: 'cpu', level: 'normal', side: RED, variant: 'standard' };
     try {
         const saved = loadJson(key, {});
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
             level: normalizeLevel(saved.level ?? defaults.level),
-            side: [RED, BLACK].includes(saved.side) ? saved.side : defaults.side
+            side: [RED, BLACK].includes(saved.side) ? saved.side : defaults.side,
+            variant: saved.variant === 'jieqi' ? 'jieqi' : defaults.variant
         };
     } catch {
         return defaults;
@@ -58,7 +61,7 @@ class UI {
         this.hintCmd = null;
         this.view = null;
         this.lastSeq = 0;
-        this.review = createReview({ fields: ['board', 'current', 'lastMove', 'ply', 'checkSq'] });
+        this.review = createReview({ fields: ['board', 'current', 'lastMove', 'ply', 'checkSq', 'hidden', 'captured'] });
         this.anim = -1;          // 動かしたばかりの駒
         this.selected = -1;      // 選んでいる駒
         this.resultTimer = null;
@@ -66,7 +69,7 @@ class UI {
         $('#symbols').innerHTML = symbolsSvg();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。2人で、足りない席は CPU
         this.online = new NetplayLobby({
-            settings: [clockSetting(BYOYOMI_PRESETS), cpuLevelSetting()],
+            settings: [{ key: 'variant', label: '遊び方', options: [{ value: 'standard', label: 'ふつう' }, { value: 'jieqi', label: '伏せ駒' }] }, clockSetting(BYOYOMI_PRESETS), cpuLevelSetting()],
             title: 'シャンチー',
             game: GAME,
             serverUrl: getServerUrl(),
@@ -173,12 +176,13 @@ class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { mode, level, side } = this.settings;
+        const { mode, level, side, variant } = this.settings;
         const players = mode === 'two'
             ? [{ name: 'プレイヤー1', isCPU: false }, { name: 'プレイヤー2', isCPU: false }]
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         if (mode === 'cpu' && side === BLACK) players.reverse();
-        this.startGame({ players, options: { startedAt: Date.now() } });
+        const jieqi = variant === 'jieqi' ? { hidden: true, seed: createSeed() } : {};
+        this.startGame({ players, options: { startedAt: Date.now(), ...jieqi } });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -219,6 +223,7 @@ class UI {
         pick('#mode', 'mode');
         pick('#cpu-level', 'level');
         pick('#color', 'side', Number);
+        pick('#variant', 'variant');
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
@@ -300,7 +305,7 @@ class UI {
                 music.play('select');
             } else {
                 music.play('error');
-                this.toast(pieceError(view.board, sq) ?? 'その駒は、いまは動かせません');
+                this.toast(pieceError(view.board, sq, maskOf(view)) ?? 'その駒は、いまは動かせません');
                 return;
             }
             this.renderBoard(view);
@@ -308,7 +313,7 @@ class UI {
         }
         if (this.selected >= 0) {
             music.play('error');
-            this.toast(moveError(view.board, this.selected, sq) ?? 'そこへは動かせません');
+            this.toast(moveError(view.board, this.selected, sq, maskOf(view)) ?? 'そこへは動かせません');
             this.selected = -1;
             this.renderBoard(view);
         }
@@ -326,11 +331,13 @@ class UI {
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
-        const { mode, level, side } = this.settings;
+        const { mode, level, side, variant } = this.settings;
         const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
         mark('#mode', mode);
         mark('#cpu-level', level);
         mark('#color', side);
+        mark('#variant', variant);
+        $('.more-note').textContent = variant === 'jieqi' ? '：伏せ駒' : '';
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
     }
 
@@ -376,6 +383,9 @@ class UI {
             <p>王手を外せる手がなければ<b>詰み</b>で、負けです。王手でなくても、<b>動かせる手が1つもなければ負け</b>です。</p>
             <p><b>千日手</b>（同じ局面が3回出る）は引き分けです。ただし、片方だけが王手をかけ続けて繰り返したときは、王手をかけ続けた側の負けです（両方が王手をかけ続けたときは引き分け）。駒を取らないまま120手（双方60手）続いたときも、引き分けです。同じ局面が2回目になったときと、手数の上限が近いときは、案内で知らせます。</p>
             <p>終局のあとは、対局者の欄の両側の ‹ › で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
+            <h3>遊び方：伏せ駒</h3>
+            <p>「くわしい設定」で選びます。将のほかの15枚を<b>裏にして混ぜ</b>、ふつうの場所に置きます。裏の駒は、<b>置かれた場所の駒</b>として動き、動くと表になります。表になった仕と相は、九宮や河の制限がなくなります。裏の中身は、だれにも分かりません。裏のまま取られた駒の中身は、最後まで伏せたままです。</p>
+            ${pic('jieqi')}
             <h3>操作・CPU</h3>
             <p>動かせる駒を押すと選ばれ、動かせる点に印（取れる駒は赤い輪）が出ます。そこを押すと動かします。もう一度同じ駒を押すと、選びなおせます。最後の手は、動かす前と後の場所が色づいて見えます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。盤は、自分の駒が下になる向きで表示します。</p>
             <p><b>CPU の強さ</b>は、やさしい・ふつう・つよい の3つ。やさしいはほとんど思いつきで動かします。ふつうは、少し先を見て駒を取り合いますが、ときどき見落とします。つよいは、駒の価値と位置を見ながら、数手先まで読みます。</p>`;
@@ -462,7 +472,9 @@ class UI {
             else text = view.players[view.current].isCPU ? 'CPU が考えています' : `${this.nameOf(view.current)}の番です`;
             if (view.checkSq >= 0) text += '：王手です！';
             else if (mine && this.selected >= 0) text += '（動かす先を選びます）';
-            if (mine && view.lastMove?.capture) text += `　${pieceChar(view.lastMove.capture)}を取られました`;
+            const last = view.lastMove;
+            if (mine && last?.capture) text += `　${last.hiddenCapture ? '伏せ駒' : pieceChar(last.capture)}を取られました`;
+            if (last?.reveal) text += `　伏せ駒は${pieceChar(last.piece)}でした`;
             if (view.warning) text += `\n${view.warning}`;   // 下の行に出す
         }
         $('#status').textContent = text;
@@ -480,6 +492,7 @@ class UI {
         const matedSq = ended && view.endReason === 'mate' ? view.board.findIndex((p, i) => p === piece(KING, view.winner === view.redSeat ? BLACK : RED)) : -1;
         $('#board').innerHTML = boardSvg({
             board: view.board,
+            hidden: view.hidden,
             flip: this.flipped(view),
             selected: this.selected,
             targets,
