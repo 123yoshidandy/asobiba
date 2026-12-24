@@ -5,7 +5,7 @@
  * - 後手の席から見るときは、盤を半回転して、自分の駒が下に来るようにする
  */
 
-import { FIRST, SIDE_NAME, sideOfSeat, startBoard } from './rules.js';
+import { FIRST, MAX_PLY, SIDE_NAME, sideOfSeat, startBoard } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import Game from './game.js';
 import { createGameView } from './game-view.js';
@@ -26,6 +26,7 @@ import { FISCHER_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'dou-shou-qi.settings';
 const RESULT_DELAY_MS = 1300;
+const LIMIT_WARN_PLY = 20;   // 手数の上限まで残りこれだけになったら、案内に出す
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -170,6 +171,12 @@ class UI {
         this.startGame({ players, options: { startedAt: Date.now() } });
     }
 
+    // 「もう一度」は、終わった対局と同じ人数・相手・強さ・先後で始める（タイトルの選びは変えない）
+    playAgain() {
+        if (!this.controller) return this.newGame();
+        this.startGame(this.controller.rematchSetup());
+    }
+
     stopGame() {
         this.review.reset();
         this.controller?.stop();
@@ -211,7 +218,7 @@ class UI {
                 this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
                 return;
             }
-            this.newGame();
+            this.playAgain();
         });
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#result-board').addEventListener('click', () => $('#result').close());
@@ -342,7 +349,7 @@ class UI {
             <p>相手の巣（家の形のマス）に入れば、その場で勝ちです。</p>
             ${pic('den')}
             <h3 data-tab="終わり">終わり</h3>
-            <p>相手の巣に入る、相手の駒をすべて取る、のどちらかで勝ち。次に動かせる駒がない側は負けです。同じ局面が3回出たときは引き分け。300手に達したときは、残った駒の強さ（数）の合計が多い側の勝ち（同じなら引き分け）です。</p>
+            <p>相手の巣に入る、相手の駒をすべて取る、のどちらかで勝ち。次に動かせる駒がない側は負けです。同じ局面が3回出たときは引き分け。300手に達したときは、残った駒の強さ（数）の合計が多い側の勝ち（同じなら引き分け）です。残り20手からと、同じ局面が2回目になったときは、盤の上の案内で知らせます。</p>
             <h3 data-tab="終わり">操作</h3>
             <p>動かせる駒を押すと選ばれ、動かせるマスに点（取れるマスは赤い枠）が出ます。そのマスを押すと動かします。もう一度同じ駒を押すと選びなおせます。直前の手は動かす前と後のマスが色づき、取った駒のマスには赤い輪が出ます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。CPU 戦では、先手と後手のどちらを持つかを選べます。後手のときは、盤を回して、自分の駒が下に来ます。</p>
             <p>終局のあとは、対局者の欄の両側の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
@@ -430,6 +437,10 @@ class UI {
             if (mine) text = this.hotseat(view) ? `${this.nameOf(view.current)}の番です` : 'あなたの番です';
             else text = view.players[view.current].isCPU ? 'CPU が考えています' : `${this.nameOf(view.current)}の番です`;
             if (mine && this.selected >= 0) text += '（動かす先を選びます）';
+            // 終わりが近いときは、下の行で知らせる（repeat のないビューでは出さない）
+            if (view.repeat >= 2) text += '\n同じ局面が2回目（もう1回で引き分け）';
+            const left = MAX_PLY - view.ply;
+            if (left <= LIMIT_WARN_PLY) text += `\nあと${left}手で打ち切り（残った駒の強さの合計で決着）`;
         }
         $('#status').textContent = text;
     }
