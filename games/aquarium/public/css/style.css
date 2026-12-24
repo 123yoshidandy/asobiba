@@ -1,4 +1,4 @@
-/* packages/puzzle-kit 0.10.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する */
+/* packages/puzzle-kit 0.11.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する */
 /* パズルのゲームの共通の見た目（puzzle-kit）：紙と墨のような落ち着いた色。種類の画面も、ここの変数を使う
    ゲームごとの色は css/theme.css で :root の変数を上書きする */
 :root {
@@ -144,6 +144,18 @@ a.link { display: inline-flex; align-items: center; }
 .racer-bar i { display: block; height: 100%; background: var(--accent); border-radius: 4px; transition: width calc(.3s * var(--motion-scale, 1)); }
 .racer.cpu .racer-bar i { background: var(--ink-soft); }
 .racer-time { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+/* 協力：全員の番号の印と名前。色は盤の印（種類の render）と同じ */
+.racers.coop { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 2px 12px; }
+.coop-member { display: inline-flex; align-items: center; gap: 4px; min-width: 0; font-size: 12.5px; }
+.coop-member.me .coop-name { font-weight: 700; }
+.coop-member.left { opacity: .5; }
+.coop-name { max-width: 6.5em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.coop-meta { font-size: 11px; color: var(--ink-soft); white-space: nowrap; }
+.coop-no { display: inline-block; min-width: 16px; border-radius: 4px; background: var(--seat); color: #fff; font-size: 11px; line-height: 16px; text-align: center; }
+.seat-1 { --seat: #1d5fd1; }
+.seat-2 { --seat: #c2410c; }
+.seat-3 { --seat: #15803d; }
+.seat-4 { --seat: #9333ea; }
 /* 盤の上の欄は、高さを固定した1行（盤を揺らさない）。長い文は盤に重ねるカードに出す */
 .status { flex: none; display: flex; align-items: center; justify-content: center; padding: 0 12px; height: 26px; }
 .status-text { min-width: 0; margin: 0; font-size: 13px; line-height: 1.35; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

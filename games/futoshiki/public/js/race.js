@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.10.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.11.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * オンラインの早解きのロジック（サーバーのゲームの定義と、画面の表示で使う。DOM に触れない）
  *
@@ -16,7 +16,7 @@
  */
 
 import { getType } from './puzzles/registry.js';
-import { planSet, buildPuzzle, VARIANTS, normalizeVariant } from './puzzle-set.js';
+import { planSet, buildPuzzle, VARIANTS, normalizeVariant, COOP } from './puzzle-set.js';
 import { cpuDurations, cumulative, normalizeLevel } from './cpu-player.js';
 import { HINT_PENALTY_MS } from './session.js';
 
@@ -27,7 +27,8 @@ export const WRONG_PENALTY_MS = 30000;
 export const RACE_COUNTS = [3, 5];
 
 // 盤の種類（variant）は、種類に variants があるゲームだけが持つ
-export const defaultRaceSettings = () => ({ difficulty: 'normal', count: 3, cpuLevel: 'normal', ...(VARIANTS ? { variant: normalizeVariant(null) } : {}) });
+// 遊び方（play）は、種類に coop があるゲームだけが持つ。ないもの（昔の部屋）は早解き
+export const defaultRaceSettings = () => ({ difficulty: 'normal', count: 3, cpuLevel: 'normal', ...(VARIANTS ? { variant: normalizeVariant(null) } : {}), ...(COOP ? { play: 'race' } : {}) });
 
 export function createRace({ players, settings, random, now }) {
     const plan = planSet({ seed: Math.floor(random() * 2 ** 31), difficulty: settings.difficulty, count: settings.count, variant: settings.variant });
@@ -243,3 +244,156 @@ export function raceView(game, seat) {
 
 // その時刻（始めてからのミリ秒）までに解いた数（CPU は決めた時刻から、人は届いた結果から）
 export const solvedBy = (player, at) => player.solvedAt.filter(t => t !== null && t <= at).length;
+
+// ---------- 協力（同じ盤を全員で埋める） ----------
+// 端末は入力を番号（id）つきで送り、サーバーが届いた順に当てて全員に配る。同じマスは後の入力が勝つ
+// 番号は席ごとに増える一方で、当てた番号（ack）以下は捨てる。送り直しや、届く順の入れ替わりがあっても二重に当てない
+//
+// game：{ mode: 'coop', settings, puzzles, startAt, endsAt: null, phase, index（今の問題）, board（今の盤の状態）,
+//   owners（マスごとの、値を入れた席。なければ -1）, solvedAt: [始めてからのミリ秒 | null], last: { index, board, owners } | null（直前に解けた盤）,
+//   players: [{ name, isCPU, left, hints, ack, undo: [[変えた所]] }], commands: [] }
+
+export const COOP_BATCH_MAX = 60;  // 1回にまとめて送れる入力の数
+const COOP_UNDO_STEPS = 50;        // 「待った」で戻れる数
+const COOP_UNDO_CHANGES = 300;     // 覚えておく「変えた所」の数（保存が大きくなりすぎないように）
+
+// 値の配列（状態の先頭の配列。数独は values、お絵かきロジックは cells）
+const primaryKey = (board) => Object.keys(board)[0];
+const blankOwners = (board) => new Array(board[primaryKey(board)].length).fill(-1);
+const initialBoard = (entry) => getType(entry.type).initialState(entry.puzzle);
+
+// 1つの入力を当てる（サーバーと、送る前に自分の画面へ出す端末の両方で使う）。変わらなければ null。引数は書き換えない
+export function applyCoopInput(entry, board, owners, seat, input) {
+    let next;
+    try {
+        next = getType(entry.type).applyInput(entry.puzzle, board, input);
+    } catch {
+        return null;
+    }
+    if (next === board) return null;
+    const primary = primaryKey(board);
+    const changes = [];
+    const nextOwners = owners.slice();
+    for (const key of Object.keys(board)) {
+        board[key].forEach((from, i) => {
+            const to = next[key][i];
+            if (to === from) return;
+            changes.push({ key, i, from, to, owner: owners[i] });
+            if (key === primary) nextOwners[i] = to ? seat : -1;
+        });
+    }
+    return changes.length ? { board: next, owners: nextOwners, changes } : null;
+}
+
+export function createCoop({ players, settings, random, now }) {
+    const plan = planSet({ seed: Math.floor(random() * 2 ** 31), difficulty: settings.difficulty, count: settings.count, variant: settings.variant });
+    const puzzles = plan.map(buildPuzzle);
+    const board = initialBoard(puzzles[0]);
+    return {
+        mode: 'coop',
+        settings: { ...settings },
+        puzzles,
+        startAt: now + COUNTDOWN_MS,
+        endsAt: null, // 時間の制限はない
+        phase: 'playing',
+        index: 0,
+        board,
+        owners: blankOwners(board),
+        solvedAt: puzzles.map(() => null),
+        last: null,
+        players: players.map(player => ({ name: player.name, isCPU: Boolean(player.isCPU), left: false, hints: 0, ack: 0, undo: [] })),
+        commands: []
+    };
+}
+
+// 自分の直前の入力を戻す。そのあと、ほかの人が書き替えた所はそのままにする
+function undoCoop(game, seat) {
+    const changes = game.players[seat].undo.pop();
+    if (!changes) return false;
+    const primary = primaryKey(game.board);
+    const board = Object.fromEntries(Object.entries(game.board).map(([key, list]) => [key, list.slice()]));
+    const owners = game.owners.slice();
+    let changed = false;
+    for (const { key, i, from, to, owner } of changes) {
+        if (board[key][i] !== to || (key === primary && owners[i] !== (to ? seat : -1))) continue;
+        board[key][i] = from;
+        if (key === primary) owners[i] = owner;
+        changed = true;
+    }
+    if (changed) Object.assign(game, { board, owners });
+    return changed;
+}
+
+// 解けていたら、次の問題へ（最後なら終わり。最後の盤は残す）
+function advanceIfSolved(game, now) {
+    const entry = game.puzzles[game.index];
+    if (getType(entry.type).check(entry.puzzle, game.board).solved !== true) return;
+    game.solvedAt[game.index] = elapsed(game, now);
+    game.last = { index: game.index, board: game.board, owners: game.owners };
+    game.index++;
+    game.players.forEach(player => { player.undo = []; });
+    if (game.index >= game.puzzles.length) {
+        game.phase = 'end';
+        return;
+    }
+    game.board = initialBoard(game.puzzles[game.index]);
+    game.owners = blankOwners(game.board);
+}
+
+// 端末からまとめて届いた入力。items：[{ id, index（問題の番号）, input } | { id, index, undo: true } | { id, index, hint: true }]
+export function applyCoopItems(game, seat, items, now) {
+    const player = game.players[seat];
+    if (game.phase !== 'playing') return { ok: false, error: 'もう終わっています' };
+    if (!player || player.isCPU || player.left) return { ok: false, error: 'この席では操作できません' };
+    if (!Array.isArray(items) || items.length > COOP_BATCH_MAX) return { ok: false, error: '送られた操作が正しくありません' };
+    for (const item of items) {
+        if (!Number.isSafeInteger(item?.id) || item.id <= player.ack) continue;
+        player.ack = item.id;
+        if (item.hint) {
+            player.hints++;
+            continue;
+        }
+        // 始まる前と、解けて次へ進んだあとに届いた前の問題の操作は、当てない
+        if (game.phase !== 'playing' || now < game.startAt || item.index !== game.index) continue;
+        if (item.undo) {
+            if (!undoCoop(game, seat)) continue;
+        } else {
+            const done = applyCoopInput(game.puzzles[game.index], game.board, game.owners, seat, item.input);
+            if (!done) continue;
+            game.board = done.board;
+            game.owners = done.owners;
+            player.undo.push(done.changes);
+            let size = player.undo.reduce((sum, changes) => sum + changes.length, 0);
+            while (player.undo.length > COOP_UNDO_STEPS || (size > COOP_UNDO_CHANGES && player.undo.length > 1)) size -= player.undo.shift().length;
+        }
+        advanceIfSolved(game, now);
+    }
+    return { ok: true };
+}
+
+// 抜けた人の席は印を付けるだけで、残った人で続ける
+export function leaveCoop(game, seat) {
+    if (game.players[seat]) game.players[seat].left = true;
+}
+
+// 盤は全員で1つなので、席と観戦者（seat: null）で同じ盤を配る。シードと答えは入れない
+export function coopView(game, seat) {
+    const me = game.players[seat];
+    return {
+        mode: 'coop',
+        seat: me ? seat : null,
+        phase: game.phase,
+        settings: game.settings,
+        startAt: game.startAt,
+        endsAt: game.endsAt,
+        puzzles: game.puzzles,
+        index: game.index,
+        board: game.board,
+        owners: game.owners,
+        last: game.last,
+        solvedAt: game.solvedAt,
+        players: game.players.map(player => ({ name: player.name, isCPU: player.isCPU, left: player.left, hints: player.hints })),
+        ack: me?.ack ?? 0,
+        canUndo: Boolean(me?.undo.length)
+    };
+}

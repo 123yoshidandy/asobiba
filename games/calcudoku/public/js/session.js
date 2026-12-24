@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.10.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.11.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * 1人用の遊び（フリープレイ・今日のパズル・タイムアタック）のロジック。DOM に触れない
  *

@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.10.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.11.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * パズルのゲームの画面（タイトル・遊ぶ画面・結果・遊び方・記録・オンライン）。種類と名前はゲームの js/game.js から読む
  * 1人用の遊びは session.js の applyCommand に操作を通し、時間は止めていた間を数えない時計（clock）で付ける
@@ -8,10 +8,10 @@
 
 import game from './game.js';
 import { PUZZLE_TYPE, getType, DIFFICULTIES, difficultyLabel } from './puzzles/registry.js';
-import { planSet, dailyPlan, dailyKey, SET_SIZES, isDifficulty, VARIANTS, normalizeVariant, variantOfSeed, variantSuffix } from './puzzle-set.js';
+import { planSet, dailyPlan, dailyKey, SET_SIZES, isDifficulty, VARIANTS, COOP, normalizeVariant, variantOfSeed, variantSuffix } from './puzzle-set.js';
 import { createSession, applyCommand, pushState, editBoard, replay, totalTime, puzzleTimes, solvedCount, isTimed, currentPuzzle, HINT_PENALTY_MS, hintProgress, setKeys, TAP_CYCLE_TYPES } from './session.js';
 import { LEVEL_OPTIONS, cpuDurations, cumulative, suggest, normalizeLevel } from './cpu-player.js';
-import { solvedBy, nextIndex, resumeIndex, totalOf, RACE_COUNTS, stateFits } from './race.js';
+import { solvedBy, nextIndex, resumeIndex, totalOf, RACE_COUNTS, stateFits, applyCoopInput, COOP_BATCH_MAX } from './race.js';
 import { createRandom, createSeed, hashSeed } from './random.js';
 import { normalizeStats, recordFree, recordAttack, recordDaily, recordOnline, dailyStreak } from './stats.js';
 import { dailyStatus, dailyDone, dailyShareText, dateLabel } from './daily.js';
@@ -118,18 +118,31 @@ const clock = {
 
 // ---------- オンライン対戦（入口とロビーは netplay-lobby.js の画面） ----------
 
+const LOBBY_SETTINGS = [
+    ...(COOP ? [{ key: 'play', label: '遊び方', options: [{ value: 'race', label: '早解き' }, { value: 'coop', label: '協力' }] }] : []),
+    { key: 'difficulty', label: '難しさ', options: DIFFICULTIES.map(d => ({ value: d.id, label: d.label })) },
+    ...(VARIANTS ? [{ key: 'variant', label: VARIANTS.label, options: VARIANTS.options.map(v => ({ value: v.id, label: v.label })) }] : []),
+    { key: 'count', label: '問題の数', options: RACE_COUNTS.map(n => ({ value: n, label: `${n}問` })) },
+    { key: 'cpuLevel', label: 'CPU の強さ', options: LEVEL_OPTIONS.map(level => ({ value: level.id, label: level.label })) }
+];
+// 協力の部屋では CPU の欄の代わりに、足せない理由を出す
+const COOP_LOBBY_SETTINGS = [...LOBBY_SETTINGS.filter(s => s.key !== 'cpuLevel'), { key: 'cpuNote', label: '協力は同じ盤を人だけで解くので、CPU は足せません', options: [] }];
+
 const online = new NetplayLobby({
     title: game.title,
     game: GAME,
     serverUrl: getServerUrl(),
     minPlayers: 2,
     maxPlayers: 4,
-    settings: [
-        { key: 'difficulty', label: '難しさ', options: DIFFICULTIES.map(d => ({ value: d.id, label: d.label })) },
-        ...(VARIANTS ? [{ key: 'variant', label: VARIANTS.label, options: VARIANTS.options.map(v => ({ value: v.id, label: v.label })) }] : []),
-        { key: 'count', label: '問題の数', options: RACE_COUNTS.map(n => ({ value: n, label: `${n}問` })) },
-        { key: 'cpuLevel', label: 'CPU の強さ', options: LEVEL_OPTIONS.map(level => ({ value: level.id, label: level.label })) }
-    ],
+    settings: LOBBY_SETTINGS,
+    // ロビーを描く前に呼ばれる
+    onLobby: (lobby) => {
+        if (!COOP || !lobby.settings) return;
+        lobby.settings.play ??= 'race'; // 昔の部屋は早解き
+        const coop = lobby.settings.play === 'coop';
+        online.allowCpu = !coop;
+        online.settings = coop ? COOP_LOBBY_SETTINGS : LOBBY_SETTINGS;
+    },
     onStart: (controller) => beginOnline(controller),
     onUpdate: () => onOnlineUpdate(),
     onError: (message) => (scene === 'game' ? showTip(message, 'error') : setStatus(message, 'error')),
@@ -460,6 +473,7 @@ function startLocal(setup, { commands = [], t = 0 } = {}) {
         rival = { level: setup.cpuLevel, times: cumulative(cpuDurations(session.puzzles, setup.cpuLevel, random)) };
     }
     play = { kind: 'local', session, rival, metrics: [] };
+    setCoopUi(false);
     lastPlan = setup.plan ?? [];
     clock.reset(t);
     decoration = {};
@@ -636,6 +650,7 @@ function current() {
     }
     const view = play.view;
     const index = Math.min(play.index, view.puzzles.length - 1);
+    if (play.coop) return { key: `coop:${play.matchId}:${index}`, entry: view.puzzles[index], state: play.state, index, count: view.puzzles.length };
     return { key: `online:${play.matchId}:${index}`, entry: view.puzzles[index], state: play.states[index], index, count: view.puzzles.length };
 }
 
@@ -646,7 +661,7 @@ function mountBoard() {
     board?.destroy();
     decoration = {};
     shownHint = null;
-    board = type.render($('board'), now.entry.puzzle, now.state, { onInput });
+    board = type.render($('board'), now.entry.puzzle, now.state, { onInput, readOnly: Boolean(play.coop) && !play.view.players[play.view.seat] });
     boardKey = now.key;
     $('game-title').textContent = type.name;
     hideTip();
@@ -660,7 +675,7 @@ function refreshBoard() {
     if (!board || !now) return;
     const type = getType(now.entry.type);
     const result = type.check(now.entry.puzzle, now.state);
-    board.update(now.state, { ...decoration, errors: result.errors, solved: decoration.solved });
+    board.update(now.state, { ...decoration, errors: result.errors, solved: decoration.solved, ...(play.coop ? { owners: play.owners } : {}) });
     updateActions();
 }
 
@@ -669,6 +684,7 @@ const boardBox = () => (play.kind === 'local' ? [play.session, play.session.inde
 
 // 盤の下の1行（最初から・待った・やり直し・目印・ヒント）の、押せるかと文字
 function updateActions() {
+    if (play?.coop) return updateCoopActions();
     const open = Boolean(play) && !decoration.solved;
     const [box, index] = open ? boardBox() : [null, 0];
     const mark = box?.marks[index] ?? null;
@@ -684,6 +700,10 @@ function updateActions() {
 // 盤面を変える操作（undo・redo・reset・mark・unmark・rewind）。オンラインも端末の中だけで同じように動く
 function boardCommand(type) {
     if (!play || decoration.solved || transition) return;
+    if (play.coop) {
+        if (type === 'undo') coopUndo();
+        return;
+    }
     if (play.kind === 'local') {
         if (!localCommand({ type }).ok) return;
     } else {
@@ -766,6 +786,7 @@ function keepOrClearHint(stateNow, typeId, previous) {
 // 盤面からの入力
 function onInput(input) {
     if (!play || decoration.solved || transition) return;
+    if (play.coop) return coopInput(input);
     if (play.kind === 'online') return onlineInput(input);
     const before = play.session.index;
     const previous = play.session.states[before];
@@ -830,6 +851,11 @@ function onHint() {
         const result = localCommand({ type: 'hint' });
         if (!result.ok) return;
         hint = result.hint;
+    } else if (play.coop) {
+        if (play.countdown || !play.view.players[play.view.seat]) return;
+        hint = suggest(now.entry.type, now.entry.puzzle, now.state);
+        if (!hint) return;
+        coopQueue({ hint: true });
     } else {
         if (play.countdown) return;
         hint = suggest(now.entry.type, now.entry.puzzle, now.state);
@@ -840,7 +866,7 @@ function onHint() {
     }
     music.play('notify');
     decoration = { highlight: hint.cells };
-    const penalty = play.kind === 'online' || isTimed(play.session) ? `（+${HINT_PENALTY_MS / 1000}秒）` : '';
+    const penalty = !play.coop && (play.kind === 'online' || isTimed(play.session)) ? `（+${HINT_PENALTY_MS / 1000}秒）` : '';
     const answerOnly = hint.answerOnly ? '（理由は示せないので、答えを示します）' : '';
     const type = getType(now.entry.type);
     const target = type.applyInput(now.entry.puzzle, now.state, hint.input);
@@ -862,6 +888,7 @@ function onReset() {
 
 function renderHeader() {
     if (!play) return;
+    if (play.coop) return renderCoopHeader();
     const now = current();
     if (play.kind === 'local') {
         const session = play.session;
@@ -929,7 +956,10 @@ function beginOnline(controller) {
     closeDialogs();
     $('reset').textContent = '最初から'; // 前の対戦の「結果」や、1人用の「もう1問」を残さない
     const matchId = controller.lobby?.matchId ?? null;
+    if (view.mode === 'coop') return beginCoop(controller, view, matchId);
+    setCoopUi(false);
     const me = view.players[view.seat];
+    if (!me) return online.leave(); // 早解きは、観戦の画面がない
     const index = Math.max(0, nextIndex(me) < 0 ? view.puzzles.length - 1 : nextIndex(me));
     play = {
         kind: 'online',
@@ -1004,6 +1034,7 @@ function onOnlineUpdate() {
     if (!view) return;
     // 別の対戦（再戦）のビューが届いた：最初から始め直す
     if (view.startAt !== play.view.startAt) return beginOnline(play.controller);
+    if (play.coop) return onCoopUpdate(view);
     const before = play.view;
     play.view = view;
     // ほかの人が解いたら知らせる（自分の番の概念はないので、相手の進みは notify）
@@ -1103,6 +1134,7 @@ function tickOnline() {
         hideOverlay();
         music.play('turn');
     }
+    if (play.coop) return flushCoop();
     flushQueue();
     resyncOnline();
     sendLive();
@@ -1190,6 +1222,204 @@ function showOnlineResult() {
 function openOnlineResult() {
     updateRivalsButtons();
     if (!$('result-dialog').open) $('result-dialog').showModal();
+}
+
+// ---------- 協力（同じ盤を全員で埋める） ----------
+// 入力は自分の画面に先に出し、番号を付けてサーバーに送る。画面の盤面は「サーバーの盤面＋まだ当たっていない自分の入力」で作り直すので、ずれはサーバーに合う
+// 返事（view.ack）を待つ間の入力は、ためて次にまとめて送る。返事がなければ同じ番号で送り直す（サーバーは同じ番号を2回当てない）
+
+const COOP_SEND_MS = 300;    // 送る間隔の下限
+const COOP_RESEND_MS = 4000;
+
+// 協力では使わない道具（最初から・やり直し・目印）を隠す
+function setCoopUi(on) {
+    $('reset').hidden = on;
+    actions.redo.hidden = on;
+    actions.mark.hidden = on;
+    if (on) actions.unmark.hidden = true;
+    $('racers').classList.toggle('coop', on);
+}
+
+function beginCoop(controller, view, matchId) {
+    const index = Math.min(view.index, view.puzzles.length - 1);
+    play = {
+        kind: 'online',
+        coop: true,
+        controller,
+        matchId,
+        view,
+        index,
+        state: view.board,
+        owners: view.owners,
+        pending: [],   // まだサーバーが当てていない自分の操作
+        inflight: 0,   // 送って返事を待っている最後の番号
+        lastId: view.ack,
+        sentAt: 0,
+        countdown: controller.net.serverNow() < view.startAt,
+        resultShown: false
+    };
+    setCoopUi(true);
+    showScene('game');
+    mountBoard();
+    startTicker();
+    tickOnline();
+    onOnlineUpdate();
+}
+
+function rebuildCoop() {
+    const view = play.view;
+    let state = view.board;
+    let owners = view.owners;
+    const entry = view.puzzles[play.index];
+    for (const item of play.pending) {
+        if (!item.input || item.index !== view.index) continue;
+        const done = applyCoopInput(entry, state, owners, view.seat, item.input);
+        if (done) ({ board: state, owners } = done);
+    }
+    play.state = state;
+    play.owners = owners;
+}
+
+function onCoopUpdate(view) {
+    play.view = view;
+    play.pending = play.pending.filter(item => item.id > view.ack);
+    if (play.inflight && view.ack >= play.inflight) play.inflight = 0;
+    flushCoop();
+    renderHeader();
+    if (transition || play.resultShown) return;
+    if (view.index > play.index) return showCoopSolved();
+    const shown = JSON.stringify([play.state, play.owners]);
+    rebuildCoop();
+    if (JSON.stringify([play.state, play.owners]) === shown) return updateActions();
+    // ほかの人の手で、示した手がもう合わなくなったら、光を消す
+    if (shownHint && hintProgress(shownHint.before, shownHint.target, play.state, shownHint.sets) !== 'open') clearHint();
+    refreshBoard();
+}
+
+// 解けた盤面を少し見せてから、次の問題か結果へ
+function showCoopSolved() {
+    const last = play.view.last;
+    const entry = play.view.puzzles[play.index];
+    decoration = { solved: true };
+    shownHint = null;
+    hideTip();
+    if (last?.index === play.index) {
+        play.state = last.board;
+        play.owners = last.owners;
+        board.update(last.board, { solved: true, owners: last.owners });
+    }
+    updateActions();
+    music.play('gain');
+    setStatus(`正解！ ${getType(entry.type).name}が解けました`, 'solved');
+    transition = Motion.afterIdle(() => {
+        transition = null;
+        if (!play?.coop) return;
+        if (play.view.phase === 'end') return showCoopResult();
+        play.index = play.view.index;
+        rebuildCoop();
+        mountBoard();
+    }, SOLVED_PAUSE_MS);
+    renderHeader();
+}
+
+function coopQueue(item) {
+    play.lastId = Math.max(Date.now(), play.lastId + 1);
+    play.pending.push({ id: play.lastId, index: play.index, ...item });
+    flushCoop();
+}
+
+function flushCoop() {
+    if (!play?.coop || !play.pending.length || play.view.phase !== 'playing') return;
+    const now = Date.now();
+    if (now - play.sentAt < (play.inflight ? COOP_RESEND_MS : COOP_SEND_MS)) return;
+    if (!play.controller.net.isReady()) return;
+    const items = play.pending.slice(0, COOP_BATCH_MAX);
+    if (!play.controller.send({ type: 'coop', items })) return;
+    play.inflight = items[items.length - 1].id;
+    play.sentAt = now;
+}
+
+function coopInput(input) {
+    if (play.countdown || !play.view.players[play.view.seat] || play.view.index !== play.index) return;
+    const now = current();
+    const done = applyCoopInput(now.entry, play.state, play.owners, play.view.seat, input);
+    if (!done) return;
+    play.state = done.board;
+    play.owners = done.owners;
+    coopQueue({ input });
+    playInputSound(input);
+    keepOrClearHint(() => done.board, tapTypeOf(now.entry), now.state);
+    refreshBoard();
+}
+
+// 「待った」は自分の直前の入力だけ（戻した盤面は、サーバーの返事で出る）
+function coopUndo() {
+    if (play.countdown || !(play.view.canUndo || play.pending.some(item => item.input))) return;
+    music.play('cancel');
+    clearHint();
+    refreshBoard();
+    coopQueue({ undo: true });
+}
+
+function updateCoopActions() {
+    const open = !decoration.solved && Boolean(play.view.players[play.view.seat]);
+    $('undo').disabled = !open || !(play.view.canUndo || play.pending.some(item => item.input));
+    $('hint').disabled = !open;
+    actions.unmark.hidden = true;
+}
+
+const coopName = (view, seat) => (seat === view.seat ? (currentUser() || 'あなた') : view.players[seat].name);
+
+// 上の帯：経過した時間と、全員の名前（盤の印と同じ番号と色）とヒントの回数
+function renderCoopHeader() {
+    const view = play.view;
+    $('game-progress').textContent = `${play.index + 1} / ${view.puzzles.length}・協力`;
+    const end = view.phase === 'end' ? view.solvedAt[view.solvedAt.length - 1] : null;
+    $('timer').textContent = formatTime(end ?? Math.max(0, serverElapsed()));
+    const node = $('racers');
+    node.hidden = false;
+    const html = view.players.map((player, seat) => `
+        <span class="coop-member${seat === view.seat ? ' me' : ''}${player.left ? ' left' : ''}">
+            <b class="coop-no seat-${seat + 1}">${seat + 1}</b><span class="coop-name">${escape(coopName(view, seat))}</span>
+            <span class="coop-meta">${player.left ? '抜けました' : `ヒント${player.hints}`}</span>
+        </span>`).join('');
+    // 変わったときだけ描く（早解きの行が残っていれば描き直す）
+    if (node.dataset.coop !== html || !node.querySelector('.coop-member')) {
+        node.innerHTML = html;
+        node.dataset.coop = html;
+    }
+}
+
+function showCoopResult() {
+    if (play.resultShown) return;
+    play.resultShown = true;
+    cancelTransition();
+    hideOverlay();
+    const view = play.view;
+    decoration = { solved: true };
+    board.update(play.state, { solved: true, owners: play.owners });
+    updateActions();
+    const total = view.solvedAt[view.solvedAt.length - 1];
+    const hints = view.players.reduce((sum, p) => sum + p.hints, 0);
+    // 勝ち負けはないので、遊んだ回数だけ数える
+    const stats = loadStats();
+    recordOnline(stats, null, `${play.matchId}:${view.startAt}`);
+    saveStats(stats);
+    music.play('win');
+    $('result-title').textContent = '全員でクリア';
+    $('result-summary').innerHTML = `合計 <strong>${formatTime(total)}</strong><br>ヒント ${hints}回`;
+    const times = view.solvedAt.map((at, i) => `<li><span>${i + 1}問め</span><span class="time">${formatTime(at - (i ? view.solvedAt[i - 1] : 0))}</span></li>`);
+    const members = view.players.map((player, seat) => `<li class="${seat === view.seat ? 'me' : ''}"><span><b class="coop-no seat-${seat + 1}">${seat + 1}</b> ${escape(coopName(view, seat))}</span><span class="time">ヒント${player.hints}</span></li>`);
+    $('log').innerHTML = [...times, ...members].join('');
+    const watching = !view.players[view.seat];
+    $('again').textContent = 'もう一度';
+    $('again').hidden = watching;
+    renderShare(null);
+    retryButton.hidden = true;
+    $('reset').textContent = '結果';
+    $('reset').hidden = false;
+    setStatus('全員でクリア', 'solved');
+    openOnlineResult();
 }
 
 // ---------- ほかの人の盤面（解き終えたあと） ----------

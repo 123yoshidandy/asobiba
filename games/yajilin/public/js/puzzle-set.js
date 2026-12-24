@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.10.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.11.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * 問題の組：何問を、どの難しさで出すか（シードから決める）
  * 1人用は端末で、オンラインはサーバーで同じ関数を使う。オンラインでは問題そのものだけを配り、シードは配らない
@@ -9,6 +9,9 @@ import { createRandom, hashSeed } from './random.js';
 import { jstDateKey } from './daily.js';
 
 export const SET_SIZES = [3, 5];
+
+// 協力（オンラインで同じ盤を全員で解く）の欄を出す種類か（registry.js の coop）
+export const COOP = Boolean(PUZZLE_TYPE.coop);
 
 // 盤の種類（registry.js の variants）。先頭が既定。なければ null
 export const VARIANTS = PUZZLE_TYPE.variants ?? null;
