@@ -3,7 +3,7 @@
  * - 見るのは、その席のビューだけ（相手の手札・山札の並びはのぞかない）
  * - ゲームの乱数は使わない。判断の揺れには、シードと手数と席から作った別の乱数を使う（記録の再現がずれないように）
  * - 1回に1つの操作を返す（捨てる・ヤニブ・引く）。捨てる手を決めるときは、そのあとに引く札（山札の平均か、捨て札の端）まで見て選ぶ
- * - easy（やさしい）：ほとんど（85%）は、捨てられる形をでたらめに選び、山札から引く。ヤニブは、できても半分ほどしかしない
+ * - easy（やさしい）：ほとんど（97%）は、捨てられる形をでたらめに選び、山札から引く。ヤニブは、できても3回に1回ほどしかしない
  * - normal（ふつう）：「捨てて、引いたあとの手札の点」が最も低くなる組み合わせを選ぶ（まとめて捨てられる形が残る手札を、少し好む）。
  *   山札から引く札の点は、デッキ全体の平均で見積もる。ヤニブは、7点以下になったらいつでも宣言する。ときどき（5%）でたらめに捨てる
  * - strong（つよい）：見えていない札（山札と相手の手札）の平均で、山札から引く札の点を見積もる。次の人に引かれると得をさせる端の札を、
@@ -17,7 +17,7 @@ import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
-    easy: { name: 'easy', sensible: 0.15, yanivRate: 0.5 },
+    easy: { name: 'easy', sensible: 0.03, yanivRate: 0.35 },
     normal: { name: 'normal', blunder: 0.05, synergy: 0.5, ready: 0.8, yaniv: 'always', stock: 'deck' },
     strong: { name: 'strong', synergy: 1.0, ready: 2.5, yaniv: 'reading', stock: 'unseen', expose: true },
     random: { name: 'random', random: true }    // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
