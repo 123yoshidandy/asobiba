@@ -104,6 +104,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .card.no-anim { transition: none; }
 .card.recommended .card-face, .card.recommended .card-back { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .22), 0 0 0 3px var(--gold), 0 0 12px 2px rgba(242, 193, 78, .7); }
 .card.selected .card-face { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .22), 0 0 0 3px #fff, 0 0 12px 3px rgba(255, 255, 255, .6); }
+/* 選んだ札を置ける組札 */
+.card.target .card-face { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .22), 0 0 0 3px var(--gold), 0 0 12px 2px rgba(242, 193, 78, .7); }
 .card.shake .card-in { animation: shake .26s; }
 @keyframes shake {
     25% { transform: translateX(-4px); }
@@ -216,6 +218,13 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .flabel { position: absolute; left: 0; top: 0; height: 14px; font-size: 10.5px; font-weight: 800; line-height: 14px; text-align: center; white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
 .flabel.done { color: var(--gold); }
 .slot.recommended { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold), 0 0 12px 2px rgba(242, 193, 78, .7); }
+
+/* 手詰まりの間の知らせ（場の下に置き、札は隠さない） */
+.stuck-bar { display: flex; flex: none; flex-direction: column; align-items: center; gap: 6px; padding: 6px 8px 4px; }
+.stuck-bar[hidden] { display: none; }
+.stuck-bar p { margin: 0; font-size: 14px; font-weight: 800; color: var(--gold); text-align: center; }
+.stuck-buttons { display: flex; justify-content: center; gap: 10px; width: 100%; }
+.stuck-buttons .btn { flex: 1 1 0; min-width: 0; max-width: 170px; height: 40px; padding: 0 8px; font-size: 14px; }
 
 .actions { display: flex; justify-content: center; gap: 6px; flex: none; padding: 6px 8px 8px; }
 .action {
