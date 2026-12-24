@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createBattle, step, runBattle, hashBattle, advanceTo, summaryOf, ENGINE_VERSION } from '../public/js/battle.js';
-import { createMatch, applyCommand, replay, recordOf, battleFromRecord } from '../public/js/match.js';
+import { createMatch, applyCommand, replay, recordOf, battleFromRecord, endedByTime } from '../public/js/match.js';
 import { BUILTIN } from '../public/js/cpu-tactics.js';
 import { emptyTactic, normalizeTactic, defaultArms } from '../public/js/rules.js';
 import { HEIGHT, MAX_TICKS, START_MONEY, ARMS } from '../public/js/arms.js';
@@ -185,5 +185,13 @@ describe('原作の JS の戦術との比べ', () => {
         const rules = rate(BUILTIN[a], BUILTIN[b]);
         expect(reference).toBeGreaterThanOrEqual(0.75);
         expect(Math.abs(reference - rules)).toBeLessThanOrEqual(0.25);
+    });
+});
+
+describe('時間切れの決着', () => {
+    it('打ち切りの tick で両方の体力が残っていたときだけ', () => {
+        expect(endedByTime({ time: MAX_TICKS, life: [900, 1000] })).toBe(true);
+        expect(endedByTime({ time: MAX_TICKS, life: [0, 1000] })).toBe(false);
+        expect(endedByTime({ time: 1200, life: [100, 0] })).toBe(false);
     });
 });

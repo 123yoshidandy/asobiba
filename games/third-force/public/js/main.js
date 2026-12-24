@@ -5,7 +5,7 @@
  */
 
 import { createBattle, step, advanceTo, summaryOf, ENGINE_VERSION } from './battle.js';
-import { battleFromRecord } from './match.js';
+import { battleFromRecord, endedByTime } from './match.js';
 import { TICKS_PER_SECOND, MAX_TICKS } from './arms.js';
 import { emptyTactic, normalizeTactic } from './rules.js';
 import { lineText, actText } from './rules-text.js';
@@ -28,6 +28,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const levelLabel = (id) => CPU_LEVELS.find((l) => l.id === normalizeLevel(id))?.label ?? id;
 const SAVE_EVERY_TICKS = 120;
+const SETTLE_DRAW_MS = 600; // 止めたあと・決着のあと、動きが収まるまで描く長さ
 
 let rulesets = loadRulesets();
 let settings = { tactic: 'b:sample', level: 'sample', ...store.load(KEYS.settings) };
@@ -107,7 +108,7 @@ function startBattle({ tactics, seed = createSeed(), mySide = 0, mode = 'cpu', o
     run = {
         // origin は元の対戦の種類。結果から見るリプレイは mode だけが 'replay' になる（ホーム・もう一度などは origin で分ける）
         battle, mySide, mode, origin, names, level, speed: run?.speed ?? 1, paused: false, last: performance.now(), acc: 0,
-        record: { engine: ENGINE_VERSION, seed, tactics }, logIndex: battle.events.length, lastSaved: battle.time, sounds: {}, finished: false
+        movedAt: performance.now(), record: { engine: ENGINE_VERSION, seed, tactics }, logIndex: battle.events.length, lastSaved: battle.time, sounds: {}, finished: false
     };
     $('match-title').textContent = mode === 'watch' ? '観戦' : mode === 'replay' ? 'リプレイ' : mode === 'online' ? 'オンライン対戦' : `${levelLabel(level)}と対戦`;
     $('name-own').textContent = names[mySide];
@@ -143,7 +144,9 @@ function frame(now) {
         if (run.mode === 'cpu' && run.battle.time - run.lastSaved >= SAVE_EVERY_TICKS) saveProgress();
         if (run.battle.over) finishBattle();
     }
-    board.draw(run.battle, { mySide: run.mySide });
+    // 一時停止中と決着のあとは、絵が変わらないので描き直さない（電池を使わない）
+    if (!run.paused && !run.battle.over) run.movedAt = now;
+    if (now - (run.movedAt ?? now) < SETTLE_DRAW_MS) board.draw(run.battle, { mySide: run.mySide });
     run.raf = requestAnimationFrame(frame);
 }
 
@@ -240,7 +243,7 @@ function showResult(s) {
     else if (mode === 'watch' || mode === 'replay') title.textContent = `${names[s.winner]}の勝ち`;
     else title.textContent = s.winner === mySide ? '勝利' : '敗北';
     title.classList.toggle('win', s.winner === mySide && mode !== 'watch');
-    $('result-life').textContent = `${names[mySide]} ${Math.max(0, s.life[mySide])}　・　${names[1 - mySide]} ${Math.max(0, s.life[1 - mySide])}`;
+    $('result-life').textContent = `${endedByTime(s) ? '時間切れ（体力の多い方の勝ち）　' : ''}${names[mySide]} ${Math.max(0, s.life[mySide])}　・　${names[1 - mySide]} ${Math.max(0, s.life[1 - mySide])}`;
     const st = s.stats;
     const row = (label, key) => `<tr><th>${label}</th><td>${st[mySide][key]}</td><td>${st[1 - mySide][key]}</td></tr>`;
     $('result-stats').innerHTML = `<tr><th></th><th>${esc(names[mySide])}</th><th>${esc(names[1 - mySide])}</th></tr>${row('出撃', 'spawned')}${row('撃破', 'killed')}${row('陣地への攻撃', 'raids')}${row('退却', 'retreats')}`;
@@ -643,7 +646,17 @@ function submitOnline() {
 function setup() {
     drawTitleArt();
     $('help').innerHTML = helpMarkup();
-    const openHelp = () => { $('help-dialog').showModal(); music.play('select'); };
+    // 対戦中に遊び方を読む間は、対戦を止める。閉じたら、元に戻す
+    const openHelp = () => {
+        if (run && !run.paused && !run.battle.over) { run.paused = run.heldByHelp = true; renderSpeed(); }
+        $('help-dialog').showModal();
+        music.play('select');
+    };
+    $('help-dialog').addEventListener('close', () => {
+        if (!run?.heldByHelp) return;
+        run.paused = run.heldByHelp = false;
+        renderSpeed();
+    });
     ['open-help-title', 'open-help-game', 'open-help-editor', 'open-help-submit'].forEach((id) => $(id).addEventListener('click', openHelp));
 
     $('my-tactic').addEventListener('change', (e) => { settings.tactic = e.target.value; saveSettings(); music.play('select'); });

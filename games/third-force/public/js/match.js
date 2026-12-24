@@ -4,6 +4,7 @@
  */
 
 import { ENGINE_VERSION, createBattle } from './battle.js';
+import { MAX_TICKS } from './arms.js';
 import { normalizeTactic } from './rules.js';
 
 export function createMatch() {
@@ -40,6 +41,9 @@ export function replay(commands) {
 }
 
 export const recordOf = (match) => ({ engine: match.engine, seed: match.seed, tactics: match.tactics });
+
+// 打ち切りで決着したか（どちらの体力も残っている）。結果の画面で理由を添える
+export const endedByTime = (summary) => summary.time >= MAX_TICKS && summary.life.every((life) => life > 0);
 
 // 記録から対戦を作る。エンジンの版が違えば作らない
 export function battleFromRecord(record) {
