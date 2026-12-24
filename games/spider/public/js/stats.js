@@ -3,6 +3,7 @@
  *
  * stats：{
  *   free:  { '1': { played, won, bestMoves, bestMs, bestScore }, '2': { … }, '4': { … } }（マークの種類の数ごと。記録は手数とタイムと点）,
+ *   （「札を全部見せる」で遊んだ記録は、free の 'open1'・'open2'・'open4' に分ける。遊んだときに作る）
  *   daily: { 'YYYY-MM-DD:1': { moves, ms, score }（今日の問題。新しい日から DAILY_KEEP 日分）
  * }
  * 最少の手数・最短のタイム・最高の点は、ヒントを使わずに上がったときだけ比べる
@@ -12,6 +13,7 @@ import { addDays } from './daily.js';
 import { SUIT_COUNTS, normalizeSuits } from './game.js';
 
 export const DAILY_KEEP = 60;
+export const rowKey = (suits, open = false) => (open ? `open${normalizeSuits(suits)}` : String(normalizeSuits(suits)));
 
 const emptyRow = () => ({ played: 0, won: 0, bestMoves: null, bestMs: null, bestScore: null });
 export const emptyStats = () => ({ free: Object.fromEntries(SUIT_COUNTS.map(suits => [suits, emptyRow()])), daily: {} });
@@ -23,10 +25,10 @@ const best = (value) => (Number.isFinite(value) && value > 0 ? value : null);
 export function normalizeStats(raw) {
     const stats = emptyStats();
     if (!raw || typeof raw !== 'object') return stats;
-    for (const suits of SUIT_COUNTS) {
-        const row = raw.free?.[suits];
+    for (const key of SUIT_COUNTS.flatMap(suits => [rowKey(suits), rowKey(suits, true)])) {
+        const row = raw.free?.[key];
         if (!row || typeof row !== 'object') continue;
-        stats.free[suits] = { played: count(row.played), won: count(row.won), bestMoves: best(row.bestMoves), bestMs: best(row.bestMs), bestScore: best(row.bestScore) };
+        stats.free[key] = { played: count(row.played), won: count(row.won), bestMoves: best(row.bestMoves), bestMs: best(row.bestMs), bestScore: best(row.bestScore) };
     }
     for (const [key, row] of Object.entries(raw.daily ?? {})) {
         if (/^\d{4}-\d{2}-\d{2}:[124]$/.test(key) && row && best(row.ms) && best(row.moves)) stats.daily[key] = { moves: row.moves, ms: row.ms, score: best(row.score) ?? 0 };
@@ -34,12 +36,14 @@ export function normalizeStats(raw) {
     return stats;
 }
 
+export const freeRow = (stats, suits, open = false) => (stats.free[rowKey(suits, open)] ??= emptyRow());
+
 /**
  * 1ゲームが終わった（won：上がったか。上がらずにやめたら false）
  * 返り値：{ bestMoves, bestMs, bestScore }（最少の手数・最短のタイム・最高の点を更新したか）
  */
-export function recordGame(stats, suits, { won, moves = 0, ms = 0, score = 0, hints = 0 }) {
-    const row = stats.free[normalizeSuits(suits)];
+export function recordGame(stats, suits, { won, moves = 0, ms = 0, score = 0, hints = 0, open = false }) {
+    const row = freeRow(stats, suits, open);
     row.played++;
     const updated = { bestMoves: false, bestMs: false, bestScore: false };
     if (!won) return updated;
