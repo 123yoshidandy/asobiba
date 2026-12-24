@@ -3,12 +3,13 @@ name: Play Shots
 # 対局の途中と終局の画面を撮って、はみ出しと文字の重なりを測る（scripts/play-shots.mjs）。手で流すときだけ
 #   gh workflow run play-shots.yml -f games="hex go"    指定したゲームだけ
 #   gh workflow run play-shots.yml                       全ゲーム（8組に分けて並べる）
+#   gh workflow run play-shots.yml -f games="portal"     入口のページ（ゲームと並べて書ける。このときだけ _site/ を作る）
 #   gh workflow run play-shots.yml -f scenes="title help"  場面を指定（title・help・lobby・first・play。play がなければ全ゲームは4組）
 on:
   workflow_dispatch:
     inputs:
       games:
-        description: 対象のゲーム（空白区切り。空なら全ゲーム）
+        description: 対象のゲーム（空白区切り。空なら全ゲーム。portal は入口のページ）
         required: false
         default: ''
       scenes:
@@ -39,6 +40,7 @@ jobs:
           google-chrome --version
           google-chrome --no-sandbox --disable-dev-shm-usage --disable-gpu --headless=new --user-data-dir="$RUNNER_TEMP/chrome-warmup" --dump-dom about:blank > /dev/null || true
       - name: Build site
+        if: contains(inputs.games, 'portal')
         run: node scripts/build-site.mjs
       - name: Take screenshots
         env:
@@ -53,12 +55,14 @@ jobs:
             mapfile -t games < <(for p in games/*/package.json; do basename "$(dirname "$p")"; done | awk -v g="$GROUP" -v n="$TOTAL" 'NR % n == g % n')
           fi
           for game in "${games[@]}"; do
-            if ! [[ "$game" =~ ^[a-z0-9][a-z0-9-]*$ && -f "games/$game/package.json" ]]; then
+            if [[ "$game" != portal ]] && ! [[ "$game" =~ ^[a-z0-9][a-z0-9-]*$ && -f "games/$game/package.json" ]]; then
               echo "::error::games/ にないゲーム名があります"
               exit 1
             fi
           done
-          node scripts/play-shots.mjs "${games[@]}" --site _site --scenes "$SCENES" --out play-shots
+          site=()
+          if [ -f _site/index.html ]; then site=(--site _site); fi   # 作っていなければ、games/ から直接配る
+          node scripts/play-shots.mjs "${games[@]}" "${site[@]}" --scenes "$SCENES" --out play-shots
           cat play-shots/results.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

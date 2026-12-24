@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages } from './play-shots-rules.mjs';
+import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages, cardProblems, screenSmallNote } from './play-shots-rules.mjs';
 
 const players = [{ isCPU: false }, { isCPU: true }];
 const turns = (n) => Array.from({ length: n }, (_, i) => ({ playerId: i % 2 }));
@@ -112,6 +112,18 @@ test('帯の文字が、自分を含まないボタンの上に乗っていれ�
     const base = { scrollWidth: 375, buttons: [], texts: [] };
     assert.deepEqual(describeProblems({ ...base, covered: found }, { width: 375, height: 548 }), ['帯の文字がボタンに重なる：#opp「乗る」']);
     assert.deepEqual(describeProblems(base, { width: 375, height: 548 }), []);
+});
+
+test('portal は --site と一緒に受け付ける', () => {
+    assert.deepEqual(parseShotArgs(['portal', 'go', '--site', '_site'], ['go']).games, ['portal', 'go']);
+    assert.throws(() => parseShotArgs(['portal'], ['go']), /--site/);
+});
+
+test('入口のページの札と小さい字の文', () => {
+    assert.deepEqual(cardProblems({ cut: [], overlap: [] }), []);
+    assert.deepEqual(cardProblems({ cut: ['a', 'b', 'c', 'd'], overlap: ['e'] }), ['札の名前が切れる：「a」「b」「c」 ほか1件', '札の名前がボタンに重なる：「e」']);
+    assert.equal(screenSmallNote(null, 11), '');
+    assert.equal(screenSmallNote({ count: 2, min: 8, examples: [{ text: 'x' }] }, 11), '11px 未満の字 2個（最小 8.0px：「x」）');
 });
 
 test('場面の指定は空白かカンマ区切り。空なら指定なし', () => {
