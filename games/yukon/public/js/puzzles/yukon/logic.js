@@ -61,6 +61,10 @@ export function move(board, from, index, to) {
 
 export const isDone = (board) => board.columns.every(c => !c.length);
 
+// 動かせる手が1つでもあるか（空いた列どうしの移し替えも含む）
+export const hasMove = (puzzle, board) => board.columns.some((column, from) => column.some((_, index) =>
+    [...board.columns.keys(), 'f'].some(to => canMove(puzzle, board, from, index, to))));
+
 export function playedState(puzzle, state) {
     if (!validPuzzle(puzzle)) return null;
     const moves = state?.moves;
