@@ -5,7 +5,7 @@
  * ヒントの cells（光らせるもの）は、マスではなく辺の番号
  */
 
-import { generate, countSolutions, findDeduction, propagate, isSolution, pearlProblems, blockedPearls, geometryOf, modelOf, LINE, CROSS, EMPTY, SIZES } from './logic.js';
+import { generate, countSolutions, findDeduction, propagate, isSolution, pearlProblems, blockedPearls, geometryOf, modelOf, variantSeed, variantOfSeed, LINE, CROSS, EMPTY, SIZES, WRAP_SIZES } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
 import { randomInt } from '../../random.js';
@@ -66,13 +66,20 @@ const masyu = {
     rules: [
         'マスの中心を線でつないで、すべての丸を通る1つの輪を作りましょう。輪は交わったり、枝分かれしたりできません。丸のないマスは、通っても通らなくてもかまいません。',
         '白丸（○）：そのマスはまっすぐ通ります。そして、通り抜ける手前か先のマス（両方でもよい）で曲がります。',
-        '黒丸（●）：そのマスで曲がります。そして、曲がった先の2方向とも、となりのマスではまっすぐ進みます。'
+        '黒丸（●）：そのマスで曲がります。そして、曲がった先の2方向とも、となりのマスではまっすぐ進みます。',
+        `「盤」で「つながり」を選ぶと、盤の左右の端、上下の端がつながります（${WRAP_SIZES.easy}×${WRAP_SIZES.easy}・${WRAP_SIZES.normal}×${WRAP_SIZES.normal}・${WRAP_SIZES.hard}×${WRAP_SIZES.hard}）。端から外へ出た線は、反対側から入ります。盤の外側の薄い丸は、反対側の丸の写しです。`
     ],
     controls: '下の「線」「×」で付けるものを選び、マスからマスへなぞります。となり合うマスの間を押しても、印を付けられます（同じ印を押すと消えます）。',
     controlsShort: '下で「線」「×」を選び、なぞる',
-    difficulties: { easy: `${SIZES.easy}×${SIZES.easy}`, normal: `${SIZES.normal}×${SIZES.normal}`, hard: `${SIZES.hard}×${SIZES.hard}` },
+    difficulties: { easy: '小さい盤', normal: '中くらいの盤', hard: '大きい盤' },
     // CPU が1手（ヒント1つ分：線が決まる1回）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 3.1,
+    variants: {
+        label: '盤',
+        options: [{ id: 'standard', label: 'ふつう' }, { id: 'wrap', label: 'つながり' }],
+        seed: variantSeed,
+        of: variantOfSeed
+    },
     // 遊び方の図（examples.js）
     examples,
 

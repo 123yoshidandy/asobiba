@@ -12,6 +12,9 @@
  * 辺は、となり合うマスの中心を結ぶ。横の辺（上から r 行目の、左から c 番目と c+1 番目の間）が r * (width - 1) + c、
  * その後に縦の辺（上から r 番目と r+1 番目の行の間の、左から c 列目）が height * (width - 1) + r * width + c
  * 方向は 0 上・1 右・2 下・3 左
+ *
+ * 盤の種類「つながった盤」（シードで決まる。variantSeed）：問題に wrap: true。左右の端、上下の端がつながり、どのマスからも4方向へ辺が出る
+ * 辺は、横（マスの右へ出る辺）が r * width + c、縦（マスの下へ出る辺）が width * height + r * width + c。端の辺は、反対側のマスにつながる
  */
 
 import { createRandom, randomInt, shuffle } from '../../random.js';
@@ -33,33 +36,44 @@ const PRUNE_TRIES = { easy: 200, normal: 200, hard: 200 };
 // ---------- 盤面の形 ----------
 
 const geometryCache = new Map();
-export function geometry(width, height) {
-    const key = `${width}x${height}`;
+export function geometry(width, height, wrap = false) {
+    const key = `${width}x${height}${wrap ? 'w' : ''}`;
     if (geometryCache.has(key)) return geometryCache.get(key);
-    const horizontal = height * (width - 1);
-    const edgeCount = horizontal + (height - 1) * width;
-    const hEdge = (r, c) => (r < 0 || r >= height || c < 0 || c >= width - 1 ? -1 : r * (width - 1) + c);
-    const vEdge = (r, c) => (r < 0 || r >= height - 1 || c < 0 || c >= width ? -1 : horizontal + r * width + c);
+    const across = wrap ? width : width - 1; // 1行の横の辺の数
+    const down = wrap ? height : height - 1;
+    const horizontal = height * across;
+    const edgeCount = horizontal + down * width;
+    const mod = (a, n) => ((a % n) + n) % n;
+    const hEdge = (r, c) => {
+        if (wrap) return mod(r, height) * width + mod(c, width);
+        return r < 0 || r >= height || c < 0 || c >= width - 1 ? -1 : r * across + c;
+    };
+    const vEdge = (r, c) => {
+        if (wrap) return horizontal + mod(r, height) * width + mod(c, width);
+        return r < 0 || r >= height - 1 || c < 0 || c >= width ? -1 : horizontal + r * width + c;
+    };
     const edgeEnds = [];
-    for (let r = 0; r < height; r++) for (let c = 0; c < width - 1; c++) edgeEnds.push([r * width + c, r * width + c + 1]);
-    for (let r = 0; r < height - 1; r++) for (let c = 0; c < width; c++) edgeEnds.push([r * width + c, (r + 1) * width + c]);
+    for (let r = 0; r < height; r++) for (let c = 0; c < across; c++) edgeEnds.push([r * width + c, r * width + (c + 1) % width]);
+    for (let r = 0; r < down; r++) for (let c = 0; c < width; c++) edgeEnds.push([r * width + c, ((r + 1) % height) * width + c]);
     const cellCount = width * height;
-    // cellEdges[cell][方向]：そのマスから出る辺（盤の外なら -1）。far[cell][方向]：となりのマスから、同じ方向へ続く辺
+    // cellEdges[cell][方向]：そのマスから出る辺（盤の外なら -1）。far[cell][方向]：となりのマスから、同じ方向へ続く辺。next[cell][方向]：となりのマス
     const cellEdges = [];
     const far = [];
+    const next = [];
     for (let r = 0; r < height; r++) {
         for (let c = 0; c < width; c++) {
             cellEdges.push([vEdge(r - 1, c), hEdge(r, c), vEdge(r, c), hEdge(r, c - 1)]);
             far.push([vEdge(r - 2, c), hEdge(r, c + 1), vEdge(r + 1, c), hEdge(r, c - 2)]);
+            next.push([[r - 1, c], [r, c + 1], [r + 1, c], [r, c - 1]].map(([y, x]) => (wrap || (x >= 0 && x < width && y >= 0 && y < height) ? mod(y, height) * width + mod(x, width) : -1)));
         }
     }
     const vertexEdges = cellEdges.map(edges => edges.filter(edge => edge >= 0));
-    const geo = { width, height, horizontal, edgeCount, cellCount, edgeEnds, cellEdges, far, vertexEdges };
+    const geo = { width, height, wrap, horizontal, edgeCount, cellCount, edgeEnds, cellEdges, far, next, vertexEdges };
     geometryCache.set(key, geo);
     return geo;
 }
 
-export const geometryOf = (puzzle) => geometry(puzzle.width, puzzle.height);
+export const geometryOf = (puzzle) => geometry(puzzle.width, puzzle.height, Boolean(puzzle.wrap));
 
 // 丸ごとの、通り方の候補（その丸の決まりを満たす辺の組）。lines は線の辺、zeros は線のない辺
 function patternsOf(geo, kind, cell) {
@@ -333,7 +347,6 @@ export function blockedPearls(puzzle, crossed) {
 // 決まりを満たし終えた丸（黒丸：曲がって両方の先もまっすぐ。白丸：まっすぐ通り、どちらかの隣で曲がっている）
 export function pearlsDone(puzzle, lines) {
     const geo = geometryOf(puzzle);
-    const delta = [-puzzle.width, 1, puzzle.width, -1];
     return puzzle.pearls.flatMap((kind, cell) => {
         if (!kind) return [];
         const turn = pearlTurn(geo, lines, cell);
@@ -341,7 +354,7 @@ export function pearlsDone(puzzle, lines) {
         const straightOn = (d) => geo.far[cell][d] >= 0 && Boolean(lines[geo.far[cell][d]]);
         const done = kind === BLACK
             ? turn === 'bend' && dirs.every(straightOn)
-            : turn === 'straight' && dirs.some(d => pearlTurn(geo, lines, cell + delta[d]) === 'bend');
+            : turn === 'straight' && dirs.some(d => pearlTurn(geo, lines, geo.next[cell][d]) === 'bend');
         return done ? [cell] : [];
     });
 }
@@ -361,8 +374,7 @@ export function pearlProblems(puzzle, lines) {
             if (turn === 'straight') return problems.push(cell);
             // 線の向かう先のマスが、2本そろっているのにまっすぐでない（先がない・曲がっている）
             const lineCount = (n) => geo.vertexEdges[n].filter(edge => lines[edge]).length;
-            const delta = [-puzzle.width, 1, puzzle.width, -1];
-            if (dirs.some(d => geo.far[cell][d] < 0 || (lineCount(cell + delta[d]) === 2 && !goesStraight(cell, d)))) problems.push(cell);
+            if (dirs.some(d => geo.far[cell][d] < 0 || (lineCount(geo.next[cell][d]) === 2 && !goesStraight(cell, d)))) problems.push(cell);
         } else if (turn === 'bend' || (turn === 'straight' && dirs.every(d => goesStraight(cell, d)))) {
             problems.push(cell);
         }
@@ -485,6 +497,31 @@ function hamiltonianLoop(size, random) {
     return lines;
 }
 
+// 端のない盤の輪にする：端のある盤の輪を、たてと横にでたらめにずらす（端をまたぐ線ができる）
+function shiftLoop(size, lines, random) {
+    const flat = geometry(size, size);
+    const torus = geometry(size, size, true);
+    const dx = 1 + randomInt(random, size - 1);
+    const dy = 1 + randomInt(random, size - 1);
+    const moved = (cell) => ((Math.floor(cell / size) + dy) % size) * size + ((cell % size) + dx) % size;
+    const out = new Uint8Array(torus.edgeCount);
+    flat.edgeEnds.forEach(([a, b], edge) => {
+        if (!lines[edge]) return;
+        const from = moved(a);
+        const to = moved(b);
+        out[torus.vertexEdges[from].find(x => torus.edgeEnds[x].includes(to))] = 1;
+    });
+    return out;
+}
+
+// 盤の種類はシードの置き場で分ける。ふだんの乱数のシード（2^32 未満）はふつうの盤
+const WRAP_BASE = 2 ** 40;
+export const variantSeed = (variant, seed) => (variant === 'wrap' ? WRAP_BASE : 0) + (seed >>> 0);
+export const variantOfSeed = (seed) => (Number(seed) >= WRAP_BASE ? 'wrap' : 'standard');
+// つながった盤は端の手がかりがないので、小さめにする
+export const WRAP_SIZES = { easy: 6, normal: 6, hard: 8 };
+const WRAP_EASY_BUDGET = 40;
+
 // 輪（lines）に付けられる丸：まっすぐ通るマスで、手前か先が曲がりなら白。曲がるマスで、前後がどちらもまっすぐなら黒
 function eligiblePearls(geo, lines) {
     const pearls = new Array(geo.cellCount).fill(NONE);
@@ -503,16 +540,19 @@ function eligiblePearls(geo, lines) {
 // 全部のマスを通る輪を作り、付けられる丸をすべて付けて、解が1つなら、解が1つのままの丸を外していく
 // やさしいは、場合分けなしの理屈だけで解ける問題にする。時計は使わず、確かめる回数と場合分けの手数で区切る
 export function generate(seed, difficulty = 'normal') {
-    const size = SIZES[difficulty] ?? SIZES.normal;
+    const wrap = variantOfSeed(seed) === 'wrap';
+    const sizes = wrap ? WRAP_SIZES : SIZES;
+    const size = sizes[difficulty] ?? sizes.normal;
     const random = createRandom(seed);
-    const geo = geometry(size, size);
-    const budget = NODE_BUDGET[difficulty] ?? NODE_BUDGET.normal;
+    const geo = geometry(size, size, wrap);
+    // つながった盤は端の手がかりがなく、理屈だけでは決まりにくいので、やさしいも少しの場合分けで確かめる
+    const budget = wrap && difficulty === 'easy' ? WRAP_EASY_BUDGET : (NODE_BUDGET[difficulty] ?? NODE_BUDGET.normal);
     const tries = PRUNE_TRIES[difficulty] ?? PRUNE_TRIES.normal;
     for (let attempt = 0; attempt < 200; attempt++) {
-        const lines = hamiltonianLoop(size, random);
+        const lines = wrap ? shiftLoop(size, hamiltonianLoop(size, random), random) : hamiltonianLoop(size, random);
         const pearls = eligiblePearls(geo, lines);
-        const puzzle = { width: size, height: size, pearls };
-        const unique = difficulty === 'easy'
+        const puzzle = { width: size, height: size, pearls, ...(wrap ? { wrap: true } : {}) };
+        const unique = difficulty === 'easy' && !wrap
             ? () => solvesByLogic({ ...puzzle })
             : () => { const result = countSolutions({ ...puzzle }, 2, { maxNodes: budget }); return result.complete && result.count === 1; };
         if (!unique()) continue;
