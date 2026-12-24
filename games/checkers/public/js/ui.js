@@ -13,6 +13,8 @@ import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } fro
 import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
+import { createTurningPoints, framesOf } from './turning-points.js';
+import { judge, describe, THRESHOLD } from './turning-judge.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, pieceSvg, COLOR_NAME, PIECE_NAME } from './art.js';
 import { pic } from './help-pictures.js';
@@ -75,6 +77,15 @@ class UI {
         this.anim = null;       // 動かした駒の演出 { path, captured, promote }
         this.resultTimer = null;
         this.resultShown = false;
+        // 分かれ目（終局のあとの見返し）
+        this.turning = createTurningPoints({
+            root: () => $('#screen-game'),
+            judge,
+            threshold: THRESHOLD,
+            describe,
+            jump: (index) => this.jumpReview(index),
+            onDone: () => this.render()
+        });
         $('#symbols').innerHTML = symbolsSvg();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。2人で、足りない席は CPU
         this.online = new NetplayLobby({
@@ -185,6 +196,8 @@ class UI {
         this.controller = controller;
         this.view = null;
         this.review.reset();
+        this.turning.reset();
+        this.turnFrames = null;
         this.anim = null;
         this.resultShown = false;
         $('#screen-title').hidden = true;
@@ -217,6 +230,8 @@ class UI {
     }
 
     stopGame() {
+        this.turning.reset();
+        this.turnFrames = null;
         this.review.reset();
         this.controller?.stop();
         this.controller = null;
@@ -437,7 +452,7 @@ class UI {
             <p>タイトル画面の<b>出だしランダム</b>（オンラインはロビーの「出だし」）で、最初の配置から数手（8×8 は4手、10×10 は6手）を無作為に進めた局面から始めます。大会の「3手くじ」と同じ考え方で、駒の数は同じ、赤の番から始まり、すぐに取れる駒はありません。</p>
             <h3>操作</h3>
             <p>動かせる駒が光ります。駒を押すと行き先が光るので、行き先を押すと動きます。連続ジャンプは、着く先を順に押します。もう一度同じ駒を押すと、選びなおせます。右上の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。白で遊ぶときは、盤が回り、自分の駒が手前になります。</p>
-            <p>終局のあとは、対局者の欄の両側の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
+            <p>終局のあとは、対局者の欄の両側の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。見返している間は、下の欄の ◆ が、形勢が大きく動いた「分かれ目」です。「次の分かれ目へ」で飛ぶと、ほかによさそうだった手を盤に示します（読みは CPU と同じで、正しいとはかぎりません）。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい・ふつう・つよいの3つ。強いほど先の手まで読みます。ふつうは、ときどき見落とします。電球のボタンで、おすすめの手を見られます。</p>`;
     }
@@ -472,14 +487,43 @@ class UI {
         // 終局のあとの見返し
         const review = this.review.status(view, !this.controller.isOnline);
         paintReviewButtons($('#screen-game'), review);
+        this.updateTurning(view, review);
         if (review?.reviewing) $('#rule-badge').textContent = reviewLabel(review);
+    }
+
+    // 「続きから」の対局の、はじめの方の局面を作り直す（端末の中の対局だけ）
+    reviewFill() {
+        const controller = this.controller;
+        return controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null));
+    }
+
+    // 見返している間だけ、分かれ目の欄を出して調べる
+    updateTurning(view, review) {
+        if (!view.over) {
+            this.turnFrames = null;
+            return this.turning.reset();
+        }
+        if (!review?.reviewing) return this.turning.hide();
+        this.turnFrames ??= framesOf(this.review, view, this.reviewFill());
+        const at = Math.max(0, this.turnFrames.findIndex(frame => frame.ply === review.ply));
+        return this.turning.show({ load: () => this.turnFrames, at });
+    }
+
+    // 分かれ目の局面（index 番目）へ移る
+    jumpReview(index) {
+        const frame = this.turnFrames?.[index];
+        if (!frame || !this.view?.over) return;
+        const fill = this.reviewFill();
+        this.review.step(-1e9, fill);
+        for (let i = 0; i < index; i++) this.review.step(1);
+        this.stepReview(0);
     }
 
     // delta 手進む（負なら戻る）。盤などの表示だけを変え、音や演出は出し直さない
     stepReview(delta) {
         const controller = this.controller;
         if (!controller || !this.view?.over) return;
-        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null)));
+        this.review.step(delta, this.reviewFill());
         // 見返し始めたら、結果の窓はあとから出さない
         this.resultTimer?.();
         this.resultTimer = null;
@@ -532,6 +576,9 @@ class UI {
         const passed = new Set(sel ? sel.slice(1) : []);
         const hintPath = this.hintPath;
         const hints = new Set(mine && hintPath ? [hintPath[0], hintPath[sel?.length ?? 1] ?? hintPath.at(-1)] : []);
+        // 分かれ目の手の前の局面では、一番の手（元と先）を盤に示す
+        const turn = view.over ? this.turning.markAt(view.ply) : null;
+        if (turn) [turn.best.path[0], turn.best.path.at(-1)].forEach(sq => hints.add(sq));
         const anim = this.anim;
         const last = view.lastMove ? new Set([view.lastMove.path[0], view.lastMove.path.at(-1)]) : new Set();
         const ghosts = new Map(anim ? anim.captured.map((c, k) => [c.sq, { piece: c.piece, k }]) : []);
@@ -569,7 +616,7 @@ class UI {
                 inner += `<span class="piece ghost" style="--delay:${(ghost.k + 0.55) * STEP_MS * Motion.speedScale()}ms">${pieceSvg(ghost.piece)}</span>`;
             }
             if (dests.has(sq)) inner += `<span class="dest ${dests.get(sq) ? 'jump' : 'step'}"></span>`;
-            return `<button type="button" class="${cls.join(' ')}" data-sq="${sq}" aria-label="${squareName(sq, size)}${p ? `（${PIECE_NAME[p]}）` : ''}">${inner}</button>`;
+            return `<button type="button" class="${cls.join(' ')}" data-sq="${sq}" aria-label="${squareName(sq, size)}${p ? `（${PIECE_NAME[p]}）` : ''}${turn && hints.has(sq) ? '（こちらがよかったかもしれない手）' : ''}">${inner}</button>`;
         });
         const board = $('#board');
         board.innerHTML = cells.join('');
