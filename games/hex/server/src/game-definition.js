@@ -3,9 +3,10 @@
  * server/src/handler.js（AWS）と、web-games の npm run dev:online（手元のテスト用サーバー）が、この定義を使う
  *
  * 部屋には参加者・オプション・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
- * ヘックスに隠す情報も乱数もない。赤が先手で、赤の席は create に渡される firstSeat（毎回ランダム）で決まる。待った（1手戻す）は、ローカルの対戦だけにする
+ * ヘックスに乱数はない。隠すのは目隠しの相手の石だけ（game-view.js が席ごとのビューから抜く）。赤が先手で、赤の席は create に渡される firstSeat（毎回ランダム）で決まる。待った（1手戻す）は、ローカルの対戦だけにする
  *
  * ロビーの設定 swap：'off'（スワップなし。既定）・'on'（先手の1手目のあと、後手が色の入れ替えを選べる）
+ * ロビーの設定 blind：'off'（既定）・'on'（目隠し。相手の石が見えない。スワップは使わない）
  */
 
 import Game, { PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
@@ -19,8 +20,11 @@ const SWAP_VALUES = ['off', 'on'];
 // ロビーの設定（CPU の強さは levelSettings が足す）
 const level = levelSettings(normalizeLevel, {
     base: {
-        defaults: () => ({ swap: 'off' }),
-        validate: (patch, current) => ({ swap: SWAP_VALUES.includes(patch?.swap) ? patch.swap : current?.swap ?? 'off' })
+        defaults: () => ({ swap: 'off', blind: 'off' }),
+        validate: (patch, current) => ({
+            swap: SWAP_VALUES.includes(patch?.swap) ? patch.swap : current?.swap ?? 'off',
+            blind: SWAP_VALUES.includes(patch?.blind) ? patch.blind : current?.blind ?? 'off'
+        })
     }
 });
 
@@ -35,7 +39,7 @@ const definition = {
     // 先手（赤）の席は beginMatch が決めた firstSeat（毎回ランダム）。席順は変えない
     create: ({ players, settings, firstSeat }) => new Game(
         level.players(players, settings),
-        { firstSeat: firstSeat ?? 0, swap: settings?.swap === 'on' }
+        { firstSeat: firstSeat ?? 0, swap: settings?.swap === 'on', ...(settings?.blind === 'on' ? { blind: true } : {}) }
     ),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
