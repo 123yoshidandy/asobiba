@@ -33,6 +33,14 @@ const PLAYING = -1; // timer の印：イベントを再生している最中（
 const STEP_MS = { round: 300, bet: 260, spin: SPIN_MS + 300, settle: 1500, timeup: 500, final: 2800 };
 
 const $ = (selector) => document.querySelector(selector);
+// 中身が同じなら作り直さない（ほかの席の賭けを映す間に、押している途中のマスやボタンが入れ替わらないように）
+const setHtml = (el, html) => {
+    if (el.shownHtml === html) return;
+    el.innerHTML = html;
+    el.shownHtml = html;
+};
+const CONFIRM_GUARD_MS = 450; // 二度押しの確かめで、続けざまの2回目を受け付けない間
+const CONFIRM_MS = 4000; // 確かめの表示を戻すまで
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '±0');
 
@@ -72,6 +80,7 @@ export default class UI {
         this.spinning = false;  // 玉が回っている間
         this.hint = null;
         this.wheel = null;
+        this.armed = null;        // 2回押しの確かめを待っているボタン
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
             title: 'ルーレット',
@@ -171,6 +180,7 @@ export default class UI {
     }
 
     stopGame() {
+        this.disarm();
         this.controller?.stop();
         this.controller = null;
         clearTimeout(this.timer);
@@ -214,10 +224,11 @@ export default class UI {
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
         $('#open-log').addEventListener('click', () => this.showLog());
         $('#open-stats').addEventListener('click', () => this.showStats());
-        $('#stats-end').addEventListener('click', () => {
+        $('#stats-end').addEventListener('click', (event) => this.confirmTwice($('#stats-end'), event, '終わりにする？', () => {
             $('#stats-dialog').close();
             if (this.controller && !this.controller.isOnline) this.controller.send({ type: 'quit' });
-        });
+        }));
+        $('#stats-dialog').addEventListener('close', () => this.disarm());
 
         // ダイアログは外側のタップと「閉じる」で閉じる（結果は、外側では閉じない）
         document.querySelectorAll('dialog').forEach(dialog => {
@@ -251,7 +262,8 @@ export default class UI {
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
             if (!button || button.disabled || !this.canAct()) return;
-            this.act(button.dataset.act);
+            if (button.dataset.act !== 'quit') return this.act(button.dataset.act);
+            this.confirmTwice(button, event, '終わりにする？', () => this.canAct() && this.act('quit'));
         });
 
         // 長押しでメニューが出ないようにする
@@ -288,7 +300,36 @@ export default class UI {
     // 自分が操作できるか（再生が終わっていて、玉が回っていなくて、ゲームが終わっていない）
     canAct() {
         const view = this.view;
-        return !!view && this.idle() && !this.spinning && view.phase !== 'end' && view.you !== null;
+        return !!view && !this.spinning && view.phase !== 'end' && view.you !== null && (this.idle() || this.othersBetting());
+    }
+
+    // 再生の途中でも、残りがほかの席の賭けだけで、同じ回のベットをまだ送っていなければ、操作を止めない
+    // （次の回・玉を回す・時間切れが控えているあいだは、止めたまま）
+    othersBetting() {
+        const view = this.view;
+        return !!view.legal?.bet && this.display?.phase === 'bet' && this.display.round === view.round
+            && this.queue.every(event => event.type === 'bet' && event.seat !== view.you);
+    }
+
+    // 2回押して run する（二度押しの勢いの2回目は無視する。キーボードは detail が 0 なので待たせない）
+    confirmTwice(button, event, label, run) {
+        if (this.armed?.button !== button) {
+            this.disarm();
+            this.armed = { button, html: button.innerHTML, guardUntil: performance.now() + CONFIRM_GUARD_MS, timer: setTimeout(() => this.disarm(), CONFIRM_MS) };
+            button.textContent = label;
+            return;
+        }
+        if (event.detail > 0 && performance.now() < this.armed.guardUntil) return;
+        this.disarm();
+        run();
+    }
+
+    disarm() {
+        const armed = this.armed;
+        if (!armed) return;
+        clearTimeout(armed.timer);
+        armed.button.innerHTML = armed.html;
+        this.armed = null;
     }
 
     // いま、盤にチップを置けるか
@@ -606,7 +647,7 @@ export default class UI {
         }
         const win = d.phase === 'result' && !this.spinning ? d.number : null;
         const scroll = wrap.scrollTop;
-        $('#table').innerHTML = tableHtml({ marks, win });
+        setHtml($('#table'), tableHtml({ marks, win }));
         wrap.scrollTop = scroll;
         wrap.classList.toggle('zoom', this.settings.zoom);
         wrap.classList.toggle('active', active);
@@ -616,7 +657,7 @@ export default class UI {
     renderChips() {
         const can = this.canBet();
         const left = this.myChips() - this.draftTotal();
-        $('#chips').innerHTML = CHIP_VALUES.map(v => `<button type="button" role="radio" class="chip-btn ${v === this.settings.chip ? 'on' : ''}" data-chip="${v}" aria-checked="${v === this.settings.chip}" ${can ? '' : 'disabled'} aria-label="チップ ${v}" ${can && v > left ? 'data-over' : ''}>${chipHtml(v)}</button>`).join('');
+        setHtml($('#chips'), CHIP_VALUES.map(v => `<button type="button" role="radio" class="chip-btn ${v === this.settings.chip ? 'on' : ''}" data-chip="${v}" aria-checked="${v === this.settings.chip}" ${can ? '' : 'disabled'} aria-label="チップ ${v}" ${can && v > left ? 'data-over' : ''}>${chipHtml(v)}</button>`).join(''));
     }
 
     renderActions() {
@@ -647,7 +688,7 @@ export default class UI {
         } else if (this.idle() && view.phase !== 'end') {
             html = '<span class="act-label muted">しばらくお待ちください</span>';
         }
-        $('#actions').innerHTML = html;
+        setHtml($('#actions'), html);
         this.markHint();
     }
 
