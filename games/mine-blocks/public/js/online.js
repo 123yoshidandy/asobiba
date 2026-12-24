@@ -473,7 +473,7 @@ function renderOnlineResult() {
         title = '降参しました';
         detail = 'ほかの人が解き終わるのを待っています';
     } else if (stage === 'matchEnd') {
-        title = `${winner.name}さんの優勝！`;
+        title = round.winner === net.seat ? 'あなたの優勝！' : `${winner.name}さんの優勝！`;
         detail = `第${round.number}問を ${formatOnlineTime(round.winnerTime)} で解きました`;
     } else if (winner) {
         title = round.winner === net.seat ? 'あなたの勝ち！' : `${winner.name}さんの勝ち`;
