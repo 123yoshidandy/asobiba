@@ -112,6 +112,7 @@ npm run cpu-match -w games/hasami-shogi           # CPU どうしの勝率（引
 | `public/js/game.js` | 進行（手番・取る・勝ち・引き分け）。操作は `applyCommand`（`move`：`from`・`to`）だけで受け、記録から `Game.replay` で再現する |
 | `public/js/game-view.js` | 席ごとのビュー（盤・動かせる手・取った数・駒の数・勝ちの理由・最近の局面の印） |
 | `public/js/engine.js`・`cpu-player.js` | CPU の評価・読みと、強さごとの手の選び方 |
+| `public/js/cpu-worker.js`・`cpu-thread.js` | CPU の手を Web Worker で決める（読んでいる間も画面を止めない。使えないときは画面の側で読む） |
 | `public/js/game-controller.js` | ローカルの対戦（CPU 戦・2人で1台）。待った、保存と続きから |
 | `public/js/board-svg.js`・`art.js` | 盤を描く部品（画面・タイトル・遊び方の図で共用）、駒（歩）・アイコン |
 | `public/js/ui.js`・`help-pictures.js` | 画面（駒の選択→動き先→タップ）、遊び方の図（5場面：始めの並び・動き・取り・自分から入る・角の駒） |
