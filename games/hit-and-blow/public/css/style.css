@@ -479,3 +479,23 @@ dialog.sheet::backdrop { background: rgba(5, 10, 18, 0.72); }
 .more-settings summary { display: block; margin: 0 auto; padding: 6px 12px; border-radius: 8px; color: var(--ink-soft); font-size: 14px; font-weight: 800; line-height: 20px; text-align: center; cursor: pointer; }
 .more-settings summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .more-body { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+
+/* くわしい設定の開閉の印 */
+.more-settings summary::before { content: '▸'; display: inline-block; margin-right: 6px; }
+.more-settings[open] summary::before { content: '▾'; }
+
+/* 背の低い縦画面：開始とオンラインのボタンまで1画面に収める */
+@media (orientation: portrait) and (max-height: 740px) {
+    .title-inner { gap: 8px; padding-top: 4px; padding-bottom: 8px; }
+    .title-art { margin: 0; }
+    .art-board { --peg: 28px; }
+    .settings { gap: 8px; }
+}
+/* 横向きの低い画面：2つのボタンを横に並べる */
+@media (orientation: landscape) and (max-height: 500px) {
+    .title-inner { padding-top: 6px; padding-bottom: 6px; }
+    .settings { gap: 6px; }
+    .title-right { gap: 8px; }
+    #screen-title #start-button { width: 170px; }
+    #online-button { padding-left: 12px; padding-right: 12px; font-size: 15px; }
+}
