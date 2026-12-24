@@ -596,3 +596,38 @@ export function generate(seed, difficulty = 'normal') {
     }
     throw new Error('キラーナンプレの問題を作れませんでした');
 }
+
+// 赤くなった理由を1つ、盤の下に出す短い文にする（理由がなければ空の文字列）。grid は、盤の数字
+export function errorReason(puzzle, grid) {
+    const twice = (cells) => {
+        const seen = new Set();
+        for (const cell of cells) {
+            const d = grid[cell];
+            if (!d) continue;
+            if (seen.has(d)) return d;
+            seen.add(d);
+        }
+        return 0;
+    };
+    for (const unit of geometry(puzzle).units) {
+        const d = twice(unit.cells);
+        if (d) return `同じ${{ row: '行', col: '列', box: '枠' }[unit.kind]}に ${d} が2つあります`;
+    }
+    for (const cage of puzzle.cages) {
+        const d = twice(cage.cells);
+        if (d) return `同じケージに ${d} が2つあります`;
+    }
+    for (const cage of puzzle.cages) {
+        const sum = cage.cells.reduce((s, c) => s + grid[c], 0);
+        if (sum > cage.sum) return `ケージの合計 ${cage.sum} を超えています（いま ${sum}）`;
+        if (sum !== cage.sum && cage.cells.every(c => grid[c])) return `ケージの合計が ${cage.sum} になりません（いま ${sum}）`;
+    }
+    return '';
+}
+
+// 埋まりきっていないケージの、合計の続きの文。のこりのマスには、少なくとも 1＋2＋… が入る
+export function restText(target, sum, rest) {
+    if (sum > target) return `いま ${sum} で、${target} を超えています`;
+    if (target - sum < (rest * (rest + 1)) / 2) return `いま ${sum}、のこり ${rest} マスに入れると ${target} を超えます`;
+    return `いま ${sum}、のこり ${rest} マスで ${target - sum} です`;
+}

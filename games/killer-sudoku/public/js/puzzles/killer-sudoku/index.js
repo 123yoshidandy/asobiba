@@ -102,6 +102,8 @@ const killerSudoku = {
         if (value) {
             const bit = 1 << value;
             for (const p of geometry(puzzle).peers[cell]) notes[p] &= ~bit;
+            // 同じケージのメモからも外す。cageNotes の付かない入力（前に記録した手）は、そのままの結果で再現する
+            if (input.cageNotes) for (const p of puzzle.cages[cageIndex(puzzle)[cell]].cells) notes[p] &= ~bit;
         }
         return { values, notes };
     },
@@ -147,7 +149,7 @@ const killerSudoku = {
         const grid = filledGrid(puzzle, state.values);
         const found = nextDeduction(puzzle, grid);
         if (found && found.value === answer[found.cell]) {
-            return { input: { type: 'set', cell: found.cell, value: found.value }, cells: [found.cell], message: found.message };
+            return { input: { type: 'set', cell: found.cell, value: found.value, cageNotes: true }, cells: [found.cell], message: found.message };
         }
         // 理屈では決まらない：空きの中で、候補がいちばん少ないマスを、答えで示す
         const geo = geometry(puzzle);
@@ -165,7 +167,7 @@ const killerSudoku = {
         });
         const state0 = states[owner[best]];
         const why = state0.combos.length ? `このケージは ${combosText(state0.combos)} のどれかですが、` : '';
-        return { input: { type: 'set', cell: best, value: answer[best] }, cells: [best], message: `${cellName(puzzle, best)}は ${answer[best]} です（${why}理屈だけでは決めにくいので、答えを1つ示します）` };
+        return { input: { type: 'set', cell: best, value: answer[best], cageNotes: true }, cells: [best], message: `${cellName(puzzle, best)}は ${answer[best]} です（${why}理屈だけでは決めにくいので、答えを1つ示します）` };
     },
 
     // 試験用：でたらめな1手
