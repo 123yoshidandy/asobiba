@@ -7,13 +7,14 @@
  * CPU は、ヒントと同じ評価で1手先を読む（やさしいは半分でたらめ）
  */
 
-import { createGame, applyCommand, replay, LEVELS, LEVEL_IDS, legalDirs, maxTile } from './game.js';
+import { createGame, applyCommand, replay, LEVELS, LEVEL_IDS, legalDirs, maxTile, VARIANTS } from './game.js';
 import { suggest } from './hint.js';
 
 export const RACE_MINUTES = [3, 5, 10];
 const RACE_LOG = /^[URDL]*$/;
 
 export const raceSettingsOptions = [
+    { key: 'variant', label: '遊び方', options: Object.values(VARIANTS).map(v => ({ value: v.id, label: v.label })) },
     { key: 'level', label: '難しさ', options: LEVEL_IDS.map(id => ({ value: id, label: LEVELS[id].label })) },
     { key: 'minutes', label: '時間', options: RACE_MINUTES.map(n => ({ value: n, label: `${n}分` })) }
 ];
@@ -26,23 +27,25 @@ const adapter = {
     maxLogChars: 12000,
 
     settings: {
-        defaults: () => ({ level: 'normal', minutes: 3 }),
+        defaults: () => ({ level: 'normal', minutes: 3, variant: 'classic' }),
         validate(next) {
             if (!LEVEL_IDS.includes(next.level)) throw new Error('難しさを選んでください');
             const minutes = Number(next.minutes);
             if (!RACE_MINUTES.includes(minutes)) throw new Error(`時間は ${RACE_MINUTES.join('・')} 分から選んでください`);
-            return { level: next.level, minutes };
+            const variant = next.variant ?? 'classic'; // 設定がない部屋は、2048
+            if (!Object.hasOwn(VARIANTS, variant)) throw new Error('遊び方を選んでください');
+            return { level: next.level, minutes, variant };
         }
     },
 
     timeLimitMs: (settings) => settings.minutes * 60000,
 
-    create: ({ seed, settings }) => createGame({ seed, level: settings.level }),
+    create: ({ seed, settings }) => createGame({ seed, level: settings.level, variant: settings.variant }),
 
     // 動かせない向きの手が混じった記録も、正しくない記録として断る（game.js の replay は黙って飛ばすため、列を比べる）
     replay({ seed, settings, log }) {
         if (typeof log !== 'string' || !RACE_LOG.test(log)) throw new Error('記録の形が違います');
-        const game = replay({ seed, level: settings.level, commands: log });
+        const game = replay({ seed, level: settings.level, variant: settings.variant, commands: log });
         if (game.commands !== log) throw new Error('動かせない手が含まれています');
         return game;
     },
@@ -54,7 +57,7 @@ const adapter = {
     cpu: {
         step(game, { level, random }) {
             if (game.over) return false;
-            const dirs = legalDirs(game.board, game.size);
+            const dirs = legalDirs(game.board, game.size, game.variant);
             if (!dirs.length) return false;
             const dir = level === 'easy' && random() < 0.5
                 ? dirs[Math.floor(random() * dirs.length)]

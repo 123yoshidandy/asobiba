@@ -2,12 +2,18 @@
  * 遊んだ記録（端末に保存する。DOM に触れない）
  *
  * stats：{ <難しさ>: { played（終わりまで遊んだ数）, won（目標を作った数）, bestScore（最高の得点）, bestTile（最大のタイル） } }
+ * 「3の倍数」の記録は、'three-<難しさ>' に分ける
  * ベストは、ヒントも「1手戻す」も使わずに遊んだゲームだけで比べる
  * 得点とタイルは、動かすたびに更新する（途中でやめても、そこまでの記録は残る）。回数は、終わったときに数える
  * 詰んだ負けは「1手戻す」で続けられる間は数えず、端末に控えて、戻せなくなったときに数える（createRecorder）
  */
 
 import { LEVEL_IDS, normalizeLevel } from './game.js';
+
+// 記録を分ける名前（2048 は難しさの名前のまま）
+export const statsKey = (level, variant) => (variant === 'three' ? `three-${normalizeLevel(level)}` : normalizeLevel(level));
+// その難しさ・遊び方の記録（「3の倍数」の欄は、遊んだときに作る）
+export const statsRow = (stats, level, variant) => (stats[statsKey(level, variant)] ??= emptyRow());
 
 const emptyRow = () => ({ played: 0, won: 0, bestScore: 0, bestTile: 0 });
 export const emptyStats = () => Object.fromEntries(LEVEL_IDS.map(level => [level, emptyRow()]));
@@ -18,7 +24,7 @@ const count = (value) => (Number.isInteger(value) && value >= 0 ? value : 0);
 export function normalizeStats(raw) {
     const stats = emptyStats();
     if (!raw || typeof raw !== 'object') return stats;
-    for (const level of LEVEL_IDS) {
+    for (const level of [...LEVEL_IDS, ...LEVEL_IDS.map(id => statsKey(id, 'three'))]) {
         const row = raw[level];
         if (!row || typeof row !== 'object') continue;
         stats[level] = { played: count(row.played), won: count(row.won), bestScore: count(row.bestScore), bestTile: count(row.bestTile) };
@@ -30,8 +36,8 @@ export function normalizeStats(raw) {
  * 動かしたあとの得点・最大のタイルを、ベストと比べる
  * assisted：ヒントか「1手戻す」を使った。返り値：{ score, tile }（それぞれ更新したか）
  */
-export function recordProgress(stats, level, { score, tile, assisted = false }) {
-    const row = stats[normalizeLevel(level)];
+export function recordProgress(stats, level, { score, tile, assisted = false, variant }) {
+    const row = statsRow(stats, level, variant);
     const updated = { score: false, tile: false };
     if (assisted) return updated;
     if (score > row.bestScore) { row.bestScore = score; updated.score = true; }
@@ -40,26 +46,28 @@ export function recordProgress(stats, level, { score, tile, assisted = false }) 
 }
 
 // 1ゲームが終わった（won：目標を作ったか）
-export function recordGame(stats, level, { won }) {
-    const row = stats[normalizeLevel(level)];
+export function recordGame(stats, level, { won, variant }) {
+    const row = statsRow(stats, level, variant);
     row.played++;
     if (won) row.won++;
 }
 
 /**
- * 1ゲームの勝ち負けを数える。load・save は端末の保存、report({ seed, level, won }) は成績の送り先
+ * 1ゲームの勝ち負けを数える。load・save は端末の保存、report({ seed, level, variant, won }) は成績の送り先
  * 控え（'pending'）は端末に残すので、閉じても抜けない。数える前に消すので、二重にもならない
  */
 export function createRecorder({ stats, load, save, report }) {
-    const record = ({ seed, level }, won) => {
-        recordGame(stats, level, { won });
+    // 2048 の控えは、今までの形（variant を持たない）
+    const kind = (variant) => (variant === 'three' ? { variant } : {});
+    const record = ({ seed, level, variant }, won) => {
+        recordGame(stats, level, { won, variant });
         save('stats', stats);
-        report({ seed, level, won });
+        report({ seed, level, ...kind(variant), won });
     };
     return {
         win(game) { save('pending', null); record(game, true); },
         // 詰んだ：まだ数えない
-        hold({ seed, level }) { save('pending', { seed, level }); },
+        hold({ seed, level, variant }) { save('pending', { seed, level, ...kind(variant) }); },
         // 「1手戻す」で続きに戻った
         cancel() { save('pending', null); },
         // もう戻せない（新しいゲーム・タイトルへ戻る・開き直し）：控えがあれば負けに数える

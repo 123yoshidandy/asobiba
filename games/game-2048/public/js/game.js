@@ -5,11 +5,16 @@
  * 上下左右に動かすと、全部のタイルがその向きに滑る。同じ数字がぶつかると合体して2倍になる（1回の操作で、1つのタイルが合体するのは1回だけ）
  * 動いたら、空きマスに 2 か 4 が1つ現れる。目標の数を作ったらクリア（そのまま続けられる）。動かせなくなったらゲームオーバー
  *
+ * 変わった遊び方「3の倍数」（variant: 'three'。省くと 'classic'）：
+ *   1 と 2 だけが足せて 3 になり、3 以上は同じ数どうしが足せる。1回の操作で、動けるタイルは1マスだけ動く
+ *   新しいタイル（1・2・3）は、動いた列の、うしろの端の空きマスに現れる。次の数は見せる
+ *   得点は、合体でできた数の合計
+ *
  * 乱数は、シードと「何個目の出現か」だけから決める（状態を持たない）。同じシードと操作の列からは、同じ展開になる。
  * 1手戻しても、同じ手を打てば同じタイルが現れる
  */
 
-import { createRandom } from './random.js';
+import { createRandom, shuffle } from './random.js';
 
 export const GAME = 'game-2048';
 
@@ -20,6 +25,18 @@ export const LEVELS = {
 };
 export const LEVEL_IDS = Object.keys(LEVELS);
 export const DEFAULT_LEVEL = 'normal';
+
+export const VARIANTS = { classic: { id: 'classic', label: '2048' }, three: { id: 'three', label: '3の倍数' } };
+export const normalizeVariant = (id) => (id === 'three' ? 'three' : 'classic');
+
+// 「3の倍数」の目標と、難しさの説明
+const THREE_TARGETS = { easy: 768, normal: 384, hard: 96 };
+export const targetOf = (level, variant) => (variant === 'three' ? THREE_TARGETS[normalizeLevel(level)] : LEVELS[normalizeLevel(level)].target);
+export const levelNote = (level, variant) => {
+    const id = normalizeLevel(level);
+    const { size, note } = LEVELS[id];
+    return variant === 'three' ? `${size}×${size}の盤。目標は ${THREE_TARGETS[id]}。1+2 で 3` : note;
+};
 
 // 知らない値は、ふつうに直す（保存の読み込み用）
 export const normalizeLevel = (id) => (Object.hasOwn(LEVELS, id) ? id : DEFAULT_LEVEL);
@@ -59,13 +76,51 @@ function lines(size, dir) {
     return lineCache.get(key);
 }
 
+// 「3の倍数」で足せる組：1 と 2、または 3 以上の同じ数
+export const canCombine = (a, b) => (a + b === 3 && a > 0 && b > 0) || (a === b && a >= 3);
+
+// 「3の倍数」の滑り方：向きの先頭から順に、1マス前が空きなら進み、足せる数なら合体する
+function slideOne(board, size, dir) {
+    const next = board.slice();
+    const moves = [];
+    const movedLines = []; // 動いた列の、うしろの端のマス（新しいタイルが現れる場所の候補）
+    let gained = 0;
+    for (const line of lines(size, dir)) {
+        let changed = false;
+        if (next[line[0]]) moves.push({ from: line[0], to: line[0], value: next[line[0]], merged: false });
+        const done = new Set(); // 合体してできたマス（続けては合体しない）
+        for (let j = 1; j < size; j++) {
+            const from = line[j];
+            const to = line[j - 1];
+            const value = next[from];
+            if (!value) continue;
+            if (!next[to]) {
+                next[to] = value;
+                next[from] = 0;
+                moves.push({ from, to, value, merged: false });
+                changed = true;
+            } else if (!done.has(to) && canCombine(next[to], value)) {
+                next[to] += value;
+                next[from] = 0;
+                gained += next[to];
+                done.add(to);
+                moves.push({ from, to, value, merged: true });
+                changed = true;
+            } else moves.push({ from, to: from, value, merged: false });
+        }
+        if (changed) movedLines.push(line[size - 1]);
+    }
+    return { board: next, gained, moved: movedLines.length > 0, moves, entries: movedLines };
+}
+
 /**
  * 盤を dir の向きに滑らせる。引数の board は書き換えない
  * 返り値：{ board, gained（合体で増えた得点）, moved（盤が変わったか）, moves }
  *   moves：滑ったタイルごとの { from, to, value（動く前の数字）, merged（合体で消えて、to のタイルになる側か） }
  *   動かなかったタイルも入れる（from === to）。合体は、2つのタイルが同じ to を指す。合体後の数字は board[to]
  */
-export function slide(board, size, dir) {
+export function slide(board, size, dir, variant = 'classic') {
+    if (variant === 'three') return slideOne(board, size, dir);
     const next = new Array(board.length).fill(0);
     const moves = [];
     let gained = 0;
@@ -100,7 +155,8 @@ export const emptyCells = (board) => {
 };
 
 // どれかの向きに動かせるか
-export function canMove(board, size) {
+export function canMove(board, size, variant = 'classic') {
+    if (variant === 'three') return DIRS.some(dir => slideOne(board, size, dir).moved);
     if (board.includes(0)) return true;
     for (let r = 0; r < size; r++) {
         for (let c = 0; c < size; c++) {
@@ -127,6 +183,16 @@ export function spawnAt(seed, n, board) {
     return { i, value };
 }
 
+// 「3の倍数」の n 個目のタイルの数。12個ごとに 1・2・3 が4個ずつ（シードで混ぜる）
+export function threeValue(seed, n) {
+    const bag = [1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3];
+    shuffle(bag, createRandom((seed ^ Math.imul(Math.floor(n / 12) + 1, 0x85EBCA6B)) >>> 0));
+    return bag[n % 12];
+}
+
+// 次に現れる数（「3の倍数」だけ。2048 は null）
+export const nextValue = (game) => (game.variant === 'three' ? threeValue(game.seed, game.spawns) : null);
+
 // ===== ゲーム =====
 
 /**
@@ -134,21 +200,30 @@ export function spawnAt(seed, n, board) {
  * game：{ seed, level, size, target, board, score, moves（動かした回数）, spawns（出現した数）, won（目標を作ったか）, over, undos, hints,
  *         prev（1手前の状態。戻せるときだけ）, commands（操作の列の文字）, log（履歴）}
  */
-export function createGame({ seed, level = DEFAULT_LEVEL }) {
+export function createGame({ seed, level = DEFAULT_LEVEL, variant = 'classic' }) {
     const id = normalizeLevel(level);
-    const { size, target } = LEVELS[id];
+    const kind = normalizeVariant(variant);
+    const { size } = LEVELS[id];
     const game = {
-        seed: seed >>> 0, level: id, size, target,
+        seed: seed >>> 0, level: id, variant: kind, size, target: targetOf(id, kind),
         board: new Array(size * size).fill(0),
         score: 0, moves: 0, spawns: 0, won: false, over: false, undos: 0, hints: 0,
         prev: null, commands: '', log: []
     };
-    for (let k = 0; k < 2; k++) spawn(game);
+    // 「3の倍数」は、盤の4割ほどを埋めて始める
+    const first = kind === 'three' ? Math.round(size * size * 0.4) : 2;
+    for (let k = 0; k < first; k++) spawn(game);
     return game;
 }
 
-function spawn(game) {
-    const tile = spawnAt(game.seed, game.spawns, game.board);
+// cells：「3の倍数」で現れる場所の候補（省くと、すべての空きマス）
+function spawn(game, cells = null) {
+    let tile;
+    if (game.variant === 'three') {
+        const open = cells ?? emptyCells(game.board);
+        const random = createRandom((game.seed ^ Math.imul(game.spawns + 1, 0x9E3779B1)) >>> 0);
+        tile = open.length ? { i: open[Math.floor(random() * open.length)], value: threeValue(game.seed, game.spawns) } : null;
+    } else tile = spawnAt(game.seed, game.spawns, game.board);
     if (!tile) return null;
     game.board[tile.i] = tile.value;
     game.spawns++;
@@ -179,22 +254,22 @@ export function applyCommand(game, command) {
     if (command.type !== 'move' || !DIRS.includes(command.dir)) return { ok: false, reason: 'bad-command' };
     if (game.over) return { ok: false, reason: 'over' };
 
-    const result = slide(game.board, game.size, command.dir);
+    const result = slide(game.board, game.size, command.dir, game.variant);
     if (!result.moved) return { ok: false, reason: 'no-move' };
 
     game.prev = snapshot(game);
     game.board = result.board;
     game.score += result.gained;
     game.moves++;
-    const spawned = spawn(game);
+    const spawned = spawn(game, result.entries);
     const mergedMoves = result.moves.filter(m => m.merged);
-    const biggest = mergedMoves.reduce((a, m) => Math.max(a, m.value * 2), 0);
+    const biggest = mergedMoves.reduce((a, m) => Math.max(a, result.board[m.to]), 0);
     let newlyWon = false;
     if (!game.won && maxTile(game.board) >= game.target) {
         game.won = true;
         newlyWon = true;
     }
-    game.over = !canMove(game.board, game.size);
+    game.over = !canMove(game.board, game.size, game.variant);
     game.commands += DIR_CODES[command.dir];
     game.log.push({ n: game.moves, dir: command.dir, gained: result.gained, merges: mergedMoves.length, biggest });
     if (game.log.length > LOG_KEEP) game.log.shift();
@@ -202,8 +277,8 @@ export function applyCommand(game, command) {
 }
 
 // 操作の列の文字（'ULRZ…'）から、ゲームを再現する。知らない文字は飛ばす
-export function replay({ seed, level, commands }) {
-    const game = createGame({ seed, level });
+export function replay({ seed, level, commands, variant }) {
+    const game = createGame({ seed, level, variant });
     for (const code of String(commands ?? '')) {
         if (code === UNDO_CODE) applyCommand(game, { type: 'undo' });
         else if (CODE_DIRS[code]) applyCommand(game, { type: 'move', dir: CODE_DIRS[code] });
@@ -212,7 +287,7 @@ export function replay({ seed, level, commands }) {
 }
 
 // 動かせる向き
-export const legalDirs = (board, size) => DIRS.filter(dir => slide(board, size, dir).moved);
+export const legalDirs = (board, size, variant = 'classic') => DIRS.filter(dir => slide(board, size, dir, variant).moved);
 
 // 画面に出す履歴の1行
 export function logText(entry) {

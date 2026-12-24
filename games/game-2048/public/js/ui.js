@@ -7,10 +7,10 @@
  */
 
 import {
-    GAME, createGame, applyCommand, replay, canMove, LEVELS, normalizeLevel, DIR_ARROWS, DIR_LABELS, logText
+    GAME, createGame, applyCommand, replay, canMove, LEVELS, normalizeLevel, normalizeVariant, levelNote, nextValue, VARIANTS, DIR_ARROWS, DIR_LABELS, logText
 } from './game.js';
 import { suggest } from './hint.js';
-import { normalizeStats, recordProgress, createRecorder, formatScore } from './stats.js';
+import { normalizeStats, recordProgress, createRecorder, formatScore, statsRow } from './stats.js';
 import { load, save } from './storage.js';
 import { tileClass, titleArtHtml } from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
@@ -30,7 +30,7 @@ export default class UI {
     constructor() {
         this.els = {
             title: $('screen-title'), game: $('screen-game'), stage: $('stage'), board: $('board'), boardBg: $('board-bg'), tiles: $('tiles'),
-            level: $('level'), levelNote: $('level-note'), start: $('start'), resume: $('resume'), record: $('record'),
+            level: $('level'), variant: $('variant'), nextStat: $('next-stat'), next: $('next'), levelNote: $('level-note'), start: $('start'), resume: $('resume'), record: $('record'),
             modeLabel: $('mode-label'), score: $('score'), best: $('best'), moves: $('moves'), scorePop: $('score-pop'),
             undo: $('undo'), hint: $('hint'), menu: $('menu'), menuDialog: $('menu-dialog'), log: $('log'), newGame: $('new-game'),
             result: $('result'), resultTitle: $('result-title'), resultSub: $('result-sub'), resultList: $('result-list'), resultBest: $('result-best'),
@@ -41,7 +41,7 @@ export default class UI {
         this.stats = normalizeStats(load('stats'));
         this.recorder = createRecorder({
             stats: this.stats, load, save,
-            report: ({ seed, level, won }) => recordResult({ game: GAME, id: `${GAME}-${seed}-${level}-${won ? 'w' : 'l'}`, outcome: won ? 'win' : 'loss' })
+            report: ({ seed, level, variant, won }) => recordResult({ game: GAME, id: `${GAME}-${seed}-${level}${variant ? `-${variant}` : ''}-${won ? 'w' : 'l'}`, outcome: won ? 'win' : 'loss' })
         });
         this.recorder.settle(); // 詰んだまま閉じた回は、もう戻せない
         this.game = null;
@@ -64,7 +64,7 @@ export default class UI {
 
     loadSettings() {
         const raw = load('settings') ?? {};
-        return { level: normalizeLevel(raw.level) };
+        return { level: normalizeLevel(raw.level), variant: normalizeVariant(raw.variant) };
     }
 
     saveSettings() {
@@ -96,14 +96,16 @@ export default class UI {
     }
 
     refreshTitle() {
-        const { level } = this.settings;
+        const { level, variant } = this.settings;
+        this.els.variant.querySelectorAll('button').forEach(button => button.setAttribute('aria-checked', String(button.dataset.variant === variant)));
         this.els.level.querySelectorAll('button').forEach(button => button.setAttribute('aria-checked', String(button.dataset.level === level)));
-        this.els.levelNote.textContent = LEVELS[level].note;
+        this.els.levelNote.textContent = levelNote(level, variant);
         this.els.resume.hidden = !this.freeSave();
         this.els.start.className = this.els.resume.hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
-        const row = this.stats[level];
+        const row = statsRow(this.stats, level, variant);
+        const name = variant === 'three' ? `${VARIANTS.three.label}・${LEVELS[level].label}` : LEVELS[level].label;
         const parts = [];
-        if (row.played) parts.push(`${LEVELS[level].label}：${row.won}勝（${row.played}回）`);
+        if (row.played) parts.push(`${name}：${row.won}勝（${row.played}回）`);
         if (row.bestScore) parts.push(`ベスト ${formatScore(row.bestScore)}`);
         if (row.bestTile) parts.push(`最大 ${row.bestTile}`);
         this.els.record.textContent = parts.join('・');
@@ -132,7 +134,7 @@ export default class UI {
     makeTile(value, i, extra = '') {
         const { size } = this.game;
         const el = document.createElement('div');
-        el.className = `${tileClass(value)}${extra}`;
+        el.className = `${tileClass(value, this.game.variant)}${extra}`;
         el.dataset.value = String(value);
         el.style.setProperty('--x', String(i % size));
         el.style.setProperty('--y', String(Math.floor(i / size)));
@@ -194,20 +196,25 @@ export default class UI {
 
     // ---- 始める・続ける ----
 
-    start(level = this.settings.level) {
+    // いまの対局の記録
+    row() {
+        return statsRow(this.stats, this.game.level, this.game.variant);
+    }
+
+    start(level = this.settings.level, variant = this.settings.variant) {
         this.recorder.settle();
         save('save', null);
-        this.begin(createGame({ seed: createSeed(), level }), { counted: false });
+        this.begin(createGame({ seed: createSeed(), level, variant }), { counted: false });
     }
 
     resume() {
         const raw = this.freeSave();
         if (!raw) return this.start();
-        const game = replay({ seed: raw.seed, level: normalizeLevel(raw.level), commands: raw.commands });
+        const game = replay({ seed: raw.seed, level: normalizeLevel(raw.level), variant: normalizeVariant(raw.variant), commands: raw.commands });
         game.hints = Number.isInteger(raw.hints) ? raw.hints : 0;
         if (game.over) {
             save('save', null);
-            return this.start(game.level);
+            return this.start(game.level, game.variant);
         }
         this.begin(game, { counted: raw.counted === true });
     }
@@ -219,6 +226,7 @@ export default class UI {
         this.session = { counted, debug: false, bestShown: false };
         this.hintDir = null;
         this.settings.level = game.level;
+        this.settings.variant = game.variant;
         this.saveSettings();
         this.showGame();
         this.buildBoard();
@@ -259,7 +267,7 @@ export default class UI {
         const { game, session } = this;
         if (!game || session?.debug || session?.online) return;
         if (game.over) save('save', null);
-        else if (game.commands.length) save('save', { seed: game.seed, level: game.level, commands: game.commands, hints: game.hints, counted: session.counted });
+        else if (game.commands.length) save('save', { seed: game.seed, level: game.level, variant: game.variant, commands: game.commands, hints: game.hints, counted: session.counted });
     }
 
     // ---- 操作 ----
@@ -311,12 +319,12 @@ export default class UI {
         }
         if (!session.debug) {
             const assisted = game.hints > 0 || game.undos > 0;
-            const updated = recordProgress(this.stats, game.level, { score: game.score, tile: Math.max(...game.board), assisted });
+            const updated = recordProgress(this.stats, game.level, { variant: game.variant, score: game.score, tile: Math.max(...game.board), assisted });
             save('stats', this.stats);
-            if (updated.score && !session.bestShown && this.stats[game.level].played > 0) {
+            if (updated.score && !session.bestShown && this.row().played > 0) {
                 session.bestShown = true;
                 this.toast('ベストの得点を更新しました');
-            } else if (assisted && !session.bestShown && this.stats[game.level].bestScore > 0 && game.score > this.stats[game.level].bestScore) {
+            } else if (assisted && !session.bestShown && this.row().bestScore > 0 && game.score > this.row().bestScore) {
                 session.bestShown = true;
                 this.toast('ヒント・1手戻すを使ったので、ベストは変わりません', 3200);
             }
@@ -389,9 +397,17 @@ export default class UI {
     updateHud(result = null) {
         const { game, els } = this;
         const spec = LEVELS[game.level];
-        els.modeLabel.textContent = `${spec.label}　${spec.size}×${spec.size}・目標 ${spec.target}`;
+        els.modeLabel.textContent = game.variant === 'three'
+            ? `${VARIANTS.three.label}・${spec.label}・目標 ${game.target}`
+            : `${spec.label}　${spec.size}×${spec.size}・目標 ${game.target}`;
+        const next = nextValue(game);
+        els.nextStat.hidden = next === null;
+        if (next !== null) {
+            els.next.className = `next-tile ${tileClass(next, game.variant).replace('tile ', '')}`;
+            els.next.textContent = String(next);
+        }
         els.score.textContent = formatScore(game.score);
-        els.best.textContent = formatScore(Math.max(this.stats[game.level].bestScore, 0));
+        els.best.textContent = formatScore(Math.max(this.row().bestScore, 0));
         els.moves.textContent = String(game.moves);
         els.undo.disabled = !game.prev;
         // オンラインでは、ヒントと1手戻すを出さない
@@ -412,12 +428,12 @@ export default class UI {
         if (!game) return;
         const spec = LEVELS[game.level];
         const won = kind === 'won';
-        els.resultTitle.textContent = won ? `${spec.target} を作りました！` : 'ゲームオーバー';
+        els.resultTitle.textContent = won ? `${game.target} を作りました！` : 'ゲームオーバー';
         els.resultSub.textContent = won ? `${spec.label}　${spec.size}×${spec.size}・そのまま続けて、さらに大きな数も目指せます` : `${spec.label}　${spec.size}×${spec.size}・動かせる向きがなくなりました`;
         const rows = [['得点', formatScore(game.score)], ['最大のタイル', String(Math.max(...game.board))], ['手数', `${game.moves}手`], ['ヒント', game.hints ? `${game.hints}回` : 'なし'], ['1手戻す', game.undos ? `${game.undos}回` : 'なし']];
         els.resultList.innerHTML = rows.map(([name, value]) => `<dt>${name}</dt><dd>${value}</dd>`).join('');
         const assisted = game.hints > 0 || game.undos > 0;
-        const isBest = !assisted && game.score > 0 && game.score >= this.stats[game.level].bestScore;
+        const isBest = !assisted && game.score > 0 && game.score >= this.row().bestScore;
         els.resultBest.hidden = !isBest && !assisted;
         els.resultBest.textContent = assisted ? 'ヒント・1手戻すを使ったので、ベストには数えていません' : isBest ? 'ベストの得点です' : '';
         els.resultBest.classList.toggle('note', assisted);
@@ -460,7 +476,7 @@ export default class UI {
         this.session.debug = true;
         this.game.board = board.slice();
         this.game.score = score;
-        this.game.over = !canMove(board, this.game.size);
+        this.game.over = !canMove(board, this.game.size, this.game.variant);
         this.game.prev = null;
         this.renderBoard();
         this.updateHud();
@@ -474,6 +490,14 @@ export default class UI {
             const button = event.target.closest('button[data-level]');
             if (!button) return;
             this.settings.level = normalizeLevel(button.dataset.level);
+            this.saveSettings();
+            music.play('select');
+            this.refreshTitle();
+        });
+        els.variant.addEventListener('click', event => {
+            const button = event.target.closest('button[data-variant]');
+            if (!button) return;
+            this.settings.variant = normalizeVariant(button.dataset.variant);
             this.saveSettings();
             music.play('select');
             this.refreshTitle();
@@ -501,9 +525,9 @@ export default class UI {
         els.menu.addEventListener('click', () => this.openMenu());
         els.newGame.addEventListener('click', () => {
             music.play('select');
-            this.start(this.game?.level ?? this.settings.level);
+            this.start(this.game?.level ?? this.settings.level, this.game?.variant ?? this.settings.variant);
         });
-        els.again.addEventListener('click', () => this.start(this.game?.level ?? this.settings.level));
+        els.again.addEventListener('click', () => this.start(this.game?.level ?? this.settings.level, this.game?.variant ?? this.settings.variant));
         els.resultContinue.addEventListener('click', () => els.result.close());
         els.resultUndo.addEventListener('click', () => this.undo());
         els.resultView.addEventListener('click', () => els.result.close());

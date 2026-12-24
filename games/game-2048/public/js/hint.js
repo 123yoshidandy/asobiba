@@ -4,9 +4,10 @@
  * 自分の手（4方向）と、盤への出現（空きマスのどこに 2 か 4）を交互に先読みして、末端の盤を評価する値の期待値がいちばん高い向きを選ぶ
  * 出現のマスが多いときは、等間隔に間引いて数える（結果は盤だけで決まる。同じ盤なら同じヒント）
  * 評価：空きマス・隅に大きい数・並びの単調さ・隣との差の小ささ・合体できる組
+ * 「3の倍数」は、画面に出ている次の数だけを使い、その先の数は 1・2・3 が同じ割合で出るものとする（見えない順番は読まない）
  */
 
-import { DIRS, FOUR_RATE, slide, emptyCells } from './game.js';
+import { DIRS, FOUR_RATE, slide, emptyCells, canCombine, nextValue } from './game.js';
 
 const SAMPLE_CELLS = 6; // 出現を数えるマスの上限
 
@@ -112,20 +113,74 @@ function maxValue(board, size, depth) {
     return best === -Infinity ? -1000 : best;
 }
 
+// ---------- 「3の倍数」 ----------
+
+const threeRank = (v) => (v >= 3 ? Math.log2(v / 3) + 2 : 1);
+
+// 空き・足せる隣どうし・大きい数の端寄せ・差の大きい隣（1・2 が大きい数に挟まれる形）で評価する
+export function evaluateThree(board, size) {
+    let score = 0;
+    for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+            const i = r * size + c;
+            const v = board[i];
+            if (!v) { score += 30; continue; }
+            const rank = threeRank(v);
+            if (v >= 3) score += rank * rank * ((r === 0 || r === size - 1) + (c === 0 || c === size - 1)) * 1.5;
+            for (const j of [c + 1 < size ? i + 1 : -1, r + 1 < size ? i + size : -1]) {
+                if (j < 0 || !board[j]) continue;
+                if (canCombine(v, board[j])) score += 12 + rank;
+                else score -= Math.abs(rank - threeRank(board[j])) * 4 + (v < 3 && board[j] < 3 ? 6 : 0);
+            }
+        }
+    }
+    return score;
+}
+
+// 自分の手の価値。next：次に現れる数（分からなければ null）
+function threeValueOf(board, size, depth, next) {
+    if (depth <= 0) return evaluateThree(board, size);
+    let best = -Infinity;
+    for (const dir of DIRS) {
+        const result = slide(board, size, dir, 'three');
+        if (!result.moved) continue;
+        const v = result.gained * 0.3 + threeChance(result, size, depth - 1, next);
+        if (v > best) best = v;
+    }
+    return best === -Infinity ? -1000 : best;
+}
+
+// 出現のあとの期待値（現れる場所は、動いた列のうしろの端）
+function threeChance({ board, entries }, size, depth, next) {
+    const values = next ? [next] : [1, 2, 3];
+    let total = 0;
+    for (const i of entries) {
+        for (const value of values) {
+            board[i] = value;
+            total += threeValueOf(board, size, depth, null);
+            board[i] = 0;
+        }
+    }
+    return total / (entries.length * values.length);
+}
+
 /**
  * おすすめの向きを選ぶ
  * depth：自分の手を何手先まで読むか（既定 2。1 なら速い）
  * 返り値：{ dir, scores: { <向き>: 期待値 | null（動かせない向き）} }。動かせる向きがなければ dir は null
  */
 export function suggest(game, { depth = 2 } = {}) {
-    const { board, size } = game;
+    const { board, size, variant } = game;
+    const next = nextValue(game);
     const scores = {};
     let bestDir = null;
     let best = -Infinity;
     for (const dir of DIRS) {
-        const result = slide(board, size, dir);
+        const result = slide(board, size, dir, variant);
         if (!result.moved) { scores[dir] = null; continue; }
-        const v = result.gained * 0.5 + chance(result.board, size, depth - 1);
+        const v = variant === 'three'
+            ? result.gained * 0.3 + threeChance(result, size, depth - 1, next)
+            : result.gained * 0.5 + chance(result.board, size, depth - 1);
         scores[dir] = Math.round(v * 100) / 100;
         if (v > best) { best = v; bestDir = dir; }
     }

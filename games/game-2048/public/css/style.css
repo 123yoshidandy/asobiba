@@ -112,6 +112,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .lv10 { --c1: #d85bc6; color: #fff; }
 .lv11 { --c1: linear-gradient(145deg, #ffe27a, #ff9d3d); color: #4a2600; box-shadow: 0 0 .5em rgba(255, 196, 80, .75), inset 0 -.09em 0 rgba(0, 0, 0, .2), inset 0 .06em 0 rgba(255, 255, 255, .5); }
 .lv12 { --c1: linear-gradient(145deg, #b79bff, #7a5cf0); color: #fff; }
+.one { --c1: #4fb8f0; color: #08283c; }
+.two { --c1: #ff6f7d; color: #fff; }
 .lv13, .lv14, .lv15, .lv16, .lv17 { --c1: linear-gradient(145deg, #5a4bd8, #2f2a8f); color: #fff; }
 
 /* ---- 小さな盤（タイトルの絵・遊び方の図）---- */
@@ -204,7 +206,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 #screen-game:not([hidden]) { position: relative; display: flex; flex-direction: column; }
 .topbar { display: flex; align-items: center; gap: 6px; flex: none; padding: 6px 8px; }
 .info { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; line-height: 1.25; }
-.mode-label { font-size: 13px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.mode-label { max-width: 100%; overflow: hidden; font-size: 13px; font-weight: 800; color: var(--muted); white-space: nowrap; text-overflow: ellipsis; }
 
 .body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
@@ -216,6 +218,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .stat { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1 1 0; max-width: 130px; min-height: 44px; padding: 3px 6px; border-radius: 10px; background: var(--panel); }
 .stat-label { font-size: 11px; color: var(--muted); }
 .stat b { font-size: 18px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.stat[hidden] { display: none; }
+:where(.next-tile) { color: #1d2750; }
+.stat b.next-tile { position: static; display: grid; place-items: center; width: 34px; height: 22px; transform: none; border-radius: 6px; font-size: 14px; background: var(--c1); box-shadow: none; animation: none; }
 .score-pop { position: absolute; right: 8px; top: 2px; font-style: normal; font-size: 13px; font-weight: 800; color: var(--accent); opacity: 0; pointer-events: none; }
 .score-pop.show { animation: score-pop .7s ease-out; }
 @keyframes score-pop {
