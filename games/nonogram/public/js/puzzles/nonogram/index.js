@@ -6,7 +6,8 @@
  */
 
 import { generate, countSolutions, linesOf, solveLine, propagate, runsOf, FILLED, CROSS, EMPTY, SIZES,
-    COLOR_SEED, HIDDEN_SEED, matchesClue, solveColorLine, propagateColor, countColorSolutions, colorRunsOf, blankDomains, maskOfValue, colorOfValue, valueOfColor } from './logic.js';
+    COLOR_SEED, HIDDEN_SEED, matchesClue, solveColorLine, propagateColor, countColorSolutions, colorRunsOf, blankDomains, maskOfValue, colorOfValue, valueOfColor, MOSAIC_SEED } from './logic.js';
+import { generateMosaic, countMosaicSolutions, aroundCells, singleStep, pairStep, solveGrid } from './mosaic.js';
 import { render } from './render.js';
 import examples from './examples.js';
 import { randomInt } from '../../random.js';
@@ -172,6 +173,69 @@ const valuesOf = (puzzle) => [EMPTY, FILLED, CROSS, ...Array.from({ length: (puz
 const validState = (puzzle, state) => Array.isArray(state?.cells) && state.cells.length === puzzle.width * puzzle.height
     && state.cells.every(v => valuesOf(puzzle).includes(v));
 
+// ---------- モザイク絵 ----------
+
+// 数字が合うか。errors は、もう合わせられない数字のマス
+function checkMosaic(puzzle, state) {
+    const cells = aroundCells(puzzle.width, puzzle.height);
+    const errors = [];
+    let solved = true;
+    puzzle.around.forEach((clue, i) => {
+        if (clue === null) return;
+        const filled = cells[i].filter(c => state.cells[c] === FILLED).length;
+        const open = cells[i].filter(c => state.cells[c] === EMPTY).length;
+        if (filled !== clue) solved = false;
+        if (filled > clue || filled + open < clue) errors.push({ kind: 'clue', index: i });
+    });
+    return { solved, errors };
+}
+
+const cellName = (puzzle, i) => `上から${Math.floor(i / puzzle.width) + 1}行目・左から${(i % puzzle.width) + 1}列目`;
+
+// 答えは問題ごとに覚える（CPU はヒントを当て続けるので、毎回解き直さない）
+const mosaicAnswers = new WeakMap();
+function mosaicAnswer(puzzle) {
+    if (!mosaicAnswers.has(puzzle)) mosaicAnswers.set(puzzle, solveGrid(puzzle));
+    return mosaicAnswers.get(puzzle);
+}
+
+// まちがった印を消す → 数字1つから決まるマス（多いもの） → 2つの数字の重なりから決まるマス、の順
+function hintMosaic(puzzle, state) {
+    const answer = mosaicAnswer(puzzle);
+    const wrong = [];
+    state.cells.forEach((value, cell) => {
+        if ((value === FILLED && answer[cell] !== 1) || (value === CROSS && answer[cell] === 1)) wrong.push(cell);
+    });
+    if (wrong.length) return { input: { cells: wrong, value: EMPTY }, cells: wrong, message: 'まちがった印があります。消しましょう' };
+    const known = state.cells.map(v => (v === FILLED ? 1 : v === CROSS ? 0 : -1));
+    const result = (step, cells, value, message) => ({
+        input: { cells, value: value ? FILLED : CROSS },
+        cells: [...cells, ...[step.clue, step.other].filter(i => i !== undefined && !cells.includes(i)).map(i => ({ k: 'basis', i }))],
+        message
+    });
+    let best = null;
+    for (let i = 0; i < known.length; i++) {
+        const step = singleStep(puzzle, known, i);
+        if (step && (!best || step.fill.length + step.empty.length > best.fill.length + best.empty.length)) best = step;
+    }
+    if (best) {
+        const clue = puzzle.around[best.clue];
+        const at = `${cellName(puzzle, best.clue)}の ${clue} `;
+        return best.fill.length
+            ? result(best, best.fill, 1, `${at}は、周り（このマスも数える）の空きを全部塗ると数が合います`)
+            : result(best, best.empty, 0, `${at}は、周り（このマスも数える）の塗りがそろいました。残りは×です`);
+    }
+    for (let i = 0; i < known.length; i++) {
+        const step = pairStep(puzzle, known, i);
+        if (!step) continue;
+        const both = `${cellName(puzzle, step.clue)}の ${puzzle.around[step.clue]} と、近くの ${puzzle.around[step.other]} の重なりを比べると`;
+        return step.fill.length
+            ? result(step, step.fill, 1, `${both}、光るマスは塗ります`)
+            : result(step, step.empty, 0, `${both}、光るマスは×です`);
+    }
+    return null;
+}
+
 // ---------- 色つき ----------
 
 export const COLOR_NAMES = ['', '丸の色', '四角の色', 'ひし形の色', '三角の色'];
@@ -233,15 +297,16 @@ const nonogram = {
     // 絵の種類（盤の種類）。色つきはシードを COLOR_SEED 以上、かくれ数字は HIDDEN_SEED 以上にする
     variants: {
         label: '絵',
-        options: [{ id: 'mono', label: '白黒' }, { id: 'color', label: 'カラー' }, { id: 'hidden', label: 'かくれ数字' }],
-        seed: (id, seed) => (id === 'color' ? COLOR_SEED + seed : id === 'hidden' ? HIDDEN_SEED + seed : seed),
-        of: (seed) => (seed >= HIDDEN_SEED ? 'hidden' : seed >= COLOR_SEED ? 'color' : 'mono')
+        options: [{ id: 'mono', label: '白黒' }, { id: 'color', label: 'カラー' }, { id: 'hidden', label: 'かくれ数字' }, { id: 'mosaic', label: 'モザイク' }],
+        seed: (id, seed) => (id === 'color' ? COLOR_SEED + seed : id === 'hidden' ? HIDDEN_SEED + seed : id === 'mosaic' ? MOSAIC_SEED + seed : seed),
+        of: (seed) => (seed >= MOSAIC_SEED ? 'mosaic' : seed >= HIDDEN_SEED ? 'hidden' : seed >= COLOR_SEED ? 'color' : 'mono')
     },
     rules: [
         '数字をたよりにマスを塗って、絵を完成させるパズルです。盤面の外の数字は、その行・列に続けて塗るマスの数です。行は左から、列は上から、数字の順に並びます。「3 1」なら、3マス続けて塗り、1マス以上あけて1マス塗ります。',
         '塗らないとわかったマスには × を付けておけます。',
         '「カラー」は色つきの絵です（やさしい2色・ふつう3色・むずかしい4色）。色は、丸・四角・ひし形・三角の印でも見分けられ、数字の欄は色ごとに形が違います。同じ色の塊どうしは1マス以上あけますが、違う色どうしは間をあけずに続くことがあります。塗る色は盤の下で選びます。',
-        '「かくれ数字」は、数字の一部が「？」になった白黒の絵です。？にも1マス以上の塊が1つ入りますが、長さはわかりません。ほかの行や列と合わせて決めます。'
+        '「かくれ数字」は、数字の一部が「？」になった白黒の絵です。？にも1マス以上の塊が1つ入りますが、長さはわかりません。ほかの行や列と合わせて決めます。',
+        '「モザイク」は、数字が盤のマスの中にあります。数字は、そのマスと周りの8マス（ななめも。盤の外は数えない）のうち、塗るマスの数です。数字のあるマスを塗るかどうかも、同じように考えます。'
     ],
     controls: '下の「塗る」「×」で付けるものを選び、マスを押すかなぞります。同じ印のマスを押すと消えます。',
     controlsShort: '下で「塗る」「×」を選び、なぞる',
@@ -251,9 +316,13 @@ const nonogram = {
     // 遊び方の図（examples.js）
     examples,
 
-    generate,
+    generate: (seed, difficulty) => (seed >= MOSAIC_SEED ? generateMosaic(seed, difficulty) : generate(seed, difficulty)),
 
     solve(puzzle, limit = 2) {
+        if (puzzle.around) {
+            const found = countMosaicSolutions(puzzle, limit);
+            return { count: found.count, solution: found.grid ? { cells: found.grid.map(v => (v === 1 ? FILLED : CROSS)) } : null };
+        }
         if (puzzle.colors) {
             const found = countColorSolutions(puzzle, limit);
             return { count: found.count, solution: found.grid ? { cells: found.grid.map(c => (c ? valueOfColor(c) : CROSS)) } : null };
@@ -277,6 +346,7 @@ const nonogram = {
     // 解けたか（塗ったマスが、どの行・列の数字とも合うか）と、数字に合わなくなった行・列
     check(puzzle, state) {
         if (!validState(puzzle, state)) return { solved: false, errors: [] };
+        if (puzzle.around) return checkMosaic(puzzle, state);
         if (puzzle.colors) return checkColor(puzzle, state);
         const errors = [];
         let solved = true;
@@ -293,6 +363,7 @@ const nonogram = {
     // 次の一手：まちがった印があれば消す。なければ、今の印から数字だけで決まるマスがある行・列を1本選ぶ
     hint(puzzle, state) {
         if (!validState(puzzle, state) || nonogram.check(puzzle, state).solved) return null;
+        if (puzzle.around) return hintMosaic(puzzle, state);
         if (puzzle.colors) return hintColor(puzzle, state);
         const answer = solutionGrid(puzzle);
         const wrong = [];
