@@ -20,6 +20,8 @@ const CSS = `
 .peg-solitaire .peg.selected { fill: #fff6d6; stroke: var(--accent-strong); stroke-width: 3; transform: scale(1.1); }
 .peg-solitaire .ghost { fill: #f4ead0; stroke: #7d6a45; stroke-width: 1.5; pointer-events: none; transform-box: fill-box; transform-origin: center; animation: peg-solitaire-gone .26s ease-in forwards; }
 .peg-solitaire .target { fill: #ffe9a8; stroke: #fff6d6; stroke-width: 1.5; pointer-events: none; opacity: .95; }
+.peg-solitaire .goal-ring { fill: none; stroke: #fff6d6; stroke-width: 2.5; stroke-dasharray: 4 3; pointer-events: none; }
+.peg-solitaire .goal-star { fill: var(--accent-strong); stroke: #fff6d6; stroke-width: 1; pointer-events: none; }
 .peg-solitaire .mark { fill: transparent; pointer-events: none; }
 .peg-solitaire .mark.recommended { fill: var(--hint-fill); stroke: var(--hint); stroke-width: 3.5; }
 .peg-solitaire.solved .tray { stroke: var(--accent-strong); stroke-width: 4; }
@@ -99,6 +101,20 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         marks.set(cell, mark);
         board.append(target, peg, shine);
     }
+    // 残す穴の印（駒が乗っても見えるように、点線の輪は駒より外、星は駒より上に描く）
+    if (puzzle.goal !== undefined) {
+        const [x, y] = centerOf(puzzle.goal);
+        const points = Array.from({ length: 10 }, (_, i) => {
+            const radius = i % 2 ? 0.08 : 0.19;
+            const angle = -Math.PI / 2 + i * Math.PI / 5;
+            return `${x + radius * Math.cos(angle)},${y + radius * Math.sin(angle)}`;
+        }).join(' ');
+        board.append(
+            svg('circle', { class: 'goal-ring', cx: x, cy: y, r: 0.45, 'vector-effect': 'non-scaling-stroke' }),
+            svg('polygon', { class: 'goal-star', points, 'vector-effect': 'non-scaling-stroke' })
+        );
+        board.setAttribute('aria-label', `盤面。残す穴は、上から${Math.floor(puzzle.goal / COLS) + 1}段目、左から${puzzle.goal % COLS + 1}列目`);
+    }
     marks.forEach(mark => board.append(mark));
 
     const stopObserving = observeSize(container, ({ width, height }) => {
@@ -154,11 +170,16 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         root.classList.toggle('solved', Boolean(decoration.solved));
         count.classList.toggle('solved', Boolean(decoration.solved));
         const left = countPegs(now);
-        const stuck = !decoration.solved && left > 1 && legalMoves(puzzle.board, now).length === 0;
+        const missed = !decoration.solved && left === 1 && puzzle.goal !== undefined && now[puzzle.goal] !== 1;
+        const stuck = missed || (!decoration.solved && left > 1 && legalMoves(puzzle.board, now).length === 0);
         count.classList.toggle('stuck', stuck);
-        if (decoration.solved) {
+        if (decoration.solved && puzzle.goal !== undefined) {
+            count.textContent = `クリア！ 印の穴に残せた、${state.moves.length} 手`;
+        } else if (decoration.solved) {
             const last = info.cells.find(cell => now[cell] === 1);
             count.textContent = last === hole ? `ぴったり！ はじめの穴に1個、${state.moves.length} 手` : `クリア！ 最後の1個、${state.moves.length} 手`;
+        } else if (missed) {
+            count.textContent = '印の穴ではありません。待ったで戻れます';
         } else if (stuck) {
             count.innerHTML = `手詰まり（のこり <b>${left}</b> 個）。待ったで戻れます`;
         } else {
