@@ -226,7 +226,7 @@ button:disabled { opacity: .4; cursor: default; }
 .result-art svg { display: block; width: 100%; max-width: 240px; margin: 0 auto 6px; }
 .result-body { margin: 0 0 12px; padding-left: 18px; font-size: 14px; line-height: 1.6; }
 .dialog .buttons { display: flex; gap: 10px; }
-.dialog .buttons button { flex: 1; height: 44px; }
+.dialog .buttons button { flex: 1; height: 44px; padding-left: 4px; padding-right: 4px; white-space: nowrap; }
 
 @media (max-height: 700px) {
     .cell { height: 36px; }
