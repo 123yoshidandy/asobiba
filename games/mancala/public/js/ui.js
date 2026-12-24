@@ -209,7 +209,7 @@ class UI {
             ? [{ name: '下', isCPU: false }, { name: '上', isCPU: false }]
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         if (mode === 'cpu' && first === 1) players.reverse();
-        this.startGame({ players, options: { startedAt: Date.now(), ...(pits !== PITS ? { pits } : {}), ...(seeds !== SEEDS ? { seeds } : {}), ...(variant === 'oware' ? { variant } : {}) } });
+        this.startGame({ players, options: { startedAt: Date.now(), ...(pits !== PITS ? { pits } : {}), ...(seeds !== SEEDS ? { seeds } : {}), ...(variant !== 'kalah' ? { variant } : {}) } });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -293,6 +293,8 @@ class UI {
             });
         });
         $('#board').addEventListener('click', (event) => {
+            // 種まきの最中に盤を押すと、残りを早送りする
+            if (this.running) this.fast = true;
             const pit = event.target.closest('[data-i]');
             if (pit) this.onPit(Number(pit.dataset.i));
         });
@@ -356,7 +358,7 @@ class UI {
     renderHelp() {
         $('#help-body').innerHTML = `
             <h3>目的</h3>
-            <p>種をたくさんストアに集めた方が勝ちです。盤は向かい合う2段の6つの穴と、両端のストアで、はじめは各穴に4個ずつ入っています。タイトル画面の「くわしい設定」（オンラインはロビー）で、片側の穴の数（4・6・8）と、最初の石の数（3・4・5）を選べます。ほかの決まりは同じです。自分の穴は手前の段、ストアは右端（縦向きでは自分は左の列、ストアは下）です。</p>
+            <p>種をたくさんストアに集めた方が勝ちです。盤は向かい合う2段の6つの穴と、両端のストアで、はじめは各穴に4個ずつ入っています。タイトル画面の「くわしい設定」（オンラインはロビー）で、片側の穴の数（4・6・7・8）と、最初の石の数（3・4・5・7）を選べます。ほかの決まりは同じです。自分の穴は手前の段、ストアは右端（縦向きでは自分は左の列、ストアは下）です。</p>
             ${pic('setup')}
             <h3>種をまく</h3>
             <p>自分の穴を1つ選び、種を全部取って、反時計回りに隣の穴から1つずつ入れていきます。自分のストアにも入れますが、相手のストアは飛ばします。</p>
@@ -374,6 +376,8 @@ class UI {
             <h3>終わり</h3>
             <p>どちらかの側の穴がすべて空になったら終わりです。残った種は、その側の持ち主のストアに入ります。ストアの種が多い方の勝ち。同じなら引き分けです。</p>
             ${pic('end')}
+            <h3>コンカク</h3>
+            <p>東南アジアの遊び方で、「ルール」で選べます（伝統の形は7穴・7個）。まき方と取り方はカラハと同じですが、最後の1個が<strong>種のある穴</strong>に入ったら（どちら側でも）、その穴の種を全部拾って、<strong>続けてまきます</strong>。空の穴か自分のストアで終わるまで続きます。同じ形が繰り返すときは、そこで手を終えます。長い種まきは、<strong>盤を押すと早送り</strong>します。</p>
             <h3>オワリ</h3>
             <p>「くわしい設定」（オンラインはロビー）の「ルール」で選べます。蒔くのは穴だけで、<strong>ストアには入れません</strong>（ストアは、取った種の置き場です）。12個以上を蒔くときは、元の穴を飛ばします。続けてもう一度はありません。</p>
             <p>最後の1個で<strong>相手の穴が2個か3個</strong>になったら取り、そのすぐ手前の相手の穴も2個か3個なら、続けて取ります。相手の種を全部取ってしまう手では、何も取れません。</p>
@@ -381,8 +385,7 @@ class UI {
             <h3>操作</h3>
             <p>選べる穴が金の輪で光ります。押すと種をまきます。赤い輪は直前に打った人が選んだ穴です（続けて打ったときは、順の番号も付きます）。右上の電球で、おすすめの穴を示します。矢印の待ったで、1手戻せます（CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
             <p>終局のあとは、盤の脇の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
-            <h3>CPU の強さ</h3>
-            <p>やさしい・ふつう・つよい の3つ。強いほど先の手まで読み、続けて打てる手や取れる手を見つけます。ふつうは、ときどき見落とします。</p>`;
+            <p>CPU は やさしい・ふつう・つよい の3つ。強いほど先の手まで読み、続けて打てる手や取れる手を見つけます。ふつうは、ときどき見落とします。</p>`;
     }
 
     // ---- ゲーム画面 ----
@@ -503,12 +506,14 @@ class UI {
 
     // 1手の動きの長さ（ms）の見積もり。Motion.hold で CPU を待たせるのに使う
     sowTime(move) {
-        return 300 + move.path.length * this.stepMs(move) + (move.captured ? 700 : 0) + (move.swept ? 800 : 0) + 200;
+        return 300 + move.path.length * this.stepMs(move) + (move.picks?.length ?? 0) * 160 + (move.captured ? 700 : 0) + (move.swept ? 800 : 0) + 200;
     }
 
     // 1つ入れる間隔。長い種まきでも 3 秒ほどに収める（Motion は最長 4 秒で待つのをやめる）
     stepMs(move) {
-        return Math.round(Math.min(240, Math.max(110, 2600 / Math.max(1, move.path.length))));
+        // 拾い直しが続く手（コンカク）は長くなるので、もっと速くする
+        const floor = move.picks?.length ? 40 : 110;
+        return Math.round(Math.min(240, Math.max(floor, 2600 / Math.max(1, move.path.length))));
     }
 
     cancelSow() {
@@ -553,8 +558,11 @@ class UI {
     // 1手の種まき：手に種を持ち、穴を1つずつたどって入れる。そのあと、取る・集める動き
     async sowOne(move, token) {
         const alive = () => token === this.token;
-        const step = this.stepMs(move);
+        const base = this.stepMs(move);
+        this.fast = false;
         const mine = move.seat === this.bottomSeat(this.view);
+        const picks = new Map((move.picks ?? []).map(p => [p.after, p]));
+        let count = 0;
         this.shown = [...move.before];
         this.sowSeat = move.seat;
         let hand = this.shown[move.pit];
@@ -564,6 +572,7 @@ class UI {
         await sleep(300);
         for (const index of move.path) {
             if (!alive()) return;
+            const step = this.fast ? 16 : base;
             this.moveHand(index, hand);
             await sleep(step * 0.6);
             if (!alive()) return;
@@ -571,8 +580,19 @@ class UI {
             this.shown[index]++;
             this.renderBoard(this.view, { drop: index });
             this.hand.textContent = String(hand);
-            music.play('place');
+            // 速いときは、音を間引く
+            if (step >= 80 || count % 4 === 0) music.play('place');
+            count++;
             await sleep(step * 0.4);
+            const pick = picks.get(count);
+            if (pick) {
+                if (!alive()) return;
+                hand = pick.count;
+                this.shown[pick.pit] = 0;
+                this.renderBoard(this.view, { drop: pick.pit });
+                this.moveHand(pick.pit, hand);
+                await sleep(this.fast ? 16 : 160);
+            }
         }
         this.hand.hidden = true;
         if (!alive()) return;

@@ -40,6 +40,13 @@ function ordered(board, seat, variant) {
     }
     const pits = pitsIn(board);
     const store = storeOf(seat, pits);
+    // コンカクは拾い直しで行き先が変わるので、まいた結果で順を決める
+    if (variant === 'congkak') {
+        return legalMoves(board, seat, variant).map(pit => {
+            const r = applyMove(board, seat, pit, variant);
+            return { pit, rank: (r.extra ? 1000 : 0) + r.board[store] - board[store] };
+        }).sort((a, b) => b.rank - a.rank).map(m => m.pit);
+    }
     return legalMoves(board, seat).map(pit => {
         const distance = (store - pit + board.length) % board.length;
         let rank = 20 - distance;

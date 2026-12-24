@@ -10,6 +10,10 @@
  * - 最後の1つが自分の側の空の穴に入り、向かいの穴に種があれば、向かいの種と最後の1つを自分のストアへ取る（向かいが空なら取らない）
  * - どちらかの側の穴がすべて空になったら終わり。残った種は、その側の持ち主のストアに入る。ストアの種が多い方の勝ち。同じなら引き分け
  *
+ * コンカク（options.variant: 'congkak'）
+ * - まき方と取り方はカラハと同じ。ただし、最後の1つが種のある穴（自分のストア以外）に入ったら、その穴の種を全部拾って続ける
+ * - 同じ形が繰り返すか、1手で400個入れたら、そこで手を終える（種はそのまま）
+ *
  * オワリ（options.variant: 'oware'。カラハは記録に入れない）
  * - 蒔き方と取り方は rules.js の applyOware。相手の側が空のときは、種が渡る手だけ
  * - 同じ局面（盤と手番）が3回目、または 300手で、残りの種をそれぞれの側の持ち主が取って終わる
@@ -35,7 +39,7 @@ export function normalizeOptions(options = {}) {
     if (variant !== undefined && !VARIANTS.includes(variant)) throw new Error('ルールが正しくありません');
     if (pits !== undefined && !PIT_CHOICES.includes(pits)) throw new Error('穴の数が正しくありません');
     if (seeds !== undefined && !SEED_CHOICES.includes(seeds)) throw new Error('石の数が正しくありません');
-    return { ...rest, ...(variant === 'oware' ? { variant } : {}), ...(pits !== undefined && pits !== PITS ? { pits } : {}), ...(seeds !== undefined && seeds !== SEEDS ? { seeds } : {}) };
+    return { ...rest, ...(variant === 'oware' || variant === 'congkak' ? { variant } : {}), ...(pits !== undefined && pits !== PITS ? { pits } : {}), ...(seeds !== undefined && seeds !== SEEDS ? { seeds } : {}) };
 }
 
 class Game {
@@ -98,15 +102,15 @@ class Game {
         const result = applyMove(this.board, seat, pit, this.variant);
         this.board = result.board;
         this.ply++;
-        const { path, captured, extra } = result;
+        const { path, captured, extra, picks } = result;
         let { over, swept } = result;
         if (this.variant === 'oware' && !over && this.repeated(1 - seat)) {
             over = true;
             swept = sweep(this.board);
         }
-        this.lastMove = { seat, pit, path: [...path], captured, extra };
-        this.log(`${this.players[seat].name}：${pitName(pit, this.pits)}（${before[pit]}個）${extra ? '・もう一度' : ''}${captured ? `・${captured.count}個を取る` : ''}`);
-        this.pushEvent({ type: 'move', seat, pit, before, path, captured, extra, swept, ...(swept && this.variant === 'oware' ? { after: [...this.board] } : {}) });
+        this.lastMove = { seat, pit, path: [...path], captured, extra, ...(picks ? { picks } : {}) };
+        this.log(`${this.players[seat].name}：${pitName(pit, this.pits)}（${before[pit]}個）${picks?.length ? `・拾い直し${picks.length}回` : ''}${extra ? '・もう一度' : ''}${captured ? `・${captured.count}個を取る` : ''}`);
+        this.pushEvent({ type: 'move', seat, pit, before, path, captured, extra, swept, ...(picks ? { picks } : {}), ...(swept && this.variant !== 'kalah' ? { after: [...this.board] } : {}) });
         if (over) this.finish(swept);
         else this.current = extra ? seat : 1 - seat;
     }
