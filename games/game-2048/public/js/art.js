@@ -1,8 +1,11 @@
 /**
  * タイルと盤の絵（HTML の文字列。画面と遊び方の図が同じ部品を使う）
  * 色は数字ごとに css の .lv1〜.lv17 で決める（2 = lv1、4 = lv2、… 131072 = lv17）
+ * 「フィボナッチ」は、1 = lv1、2 = lv2、3 = lv3、5 = lv4 … と数列の順
  * 「3の倍数」は、1 と 2 が専用の色（.one・.two）、3 以上は lv3 から順（3 = lv3、6 = lv4、…）
  */
+
+import { fibRank } from './game.js';
 
 export const tileLevel = (value) => Math.min(17, Math.max(1, Math.round(Math.log2(value || 2))));
 
@@ -10,6 +13,7 @@ export const tileLevel = (value) => Math.min(17, Math.max(1, Math.round(Math.log
 export const tileClass = (value, variant = 'classic') => {
     let color = `lv${tileLevel(value)}`;
     if (variant === 'three') color = value === 1 ? 'one' : value === 2 ? 'two' : `lv${Math.min(17, Math.round(Math.log2(value / 3)) + 3)}`;
+    if (variant === 'fib') color = `lv${Math.min(17, Math.max(1, fibRank(value)))}`;
     return `tile ${color} d${String(value).length}`;
 };
 
