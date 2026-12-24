@@ -12,6 +12,7 @@ import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, stoneSvg, boardSvg, ptPos, miniBoard, COLOR_NAME } from './art.js';
 import { pic } from './help-pictures.js';
 import { music } from './music.js';
+import { drawNotice } from './game-view.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
@@ -328,7 +329,7 @@ export default class UI {
             <p>隣へ動けるのは、縦と横の線でつながった点と、斜めの線でつながった四隅と中央の間です。辺の真ん中の点（2・4・6・8）には、斜めの線がありません。</p>
             ${pic('link')}
             <h3 data-tab="勝ち">負けと引き分け</h3>
-            <p>動かす番になって、動かせる駒が1つもなければ負けです。同じ局面（手番も同じ）が3回出たときは、引き分けです。</p>
+            <p>動かす番になって、動かせる駒が1つもなければ負けです。同じ局面（手番も同じ）が3回出たときは、引き分けです。同じ局面が2回目になると、案内で知らせます。</p>
             ${pic('blocked')}
             ${pic('draw')}
             <h3 data-tab="操作">操作</h3>
@@ -407,9 +408,12 @@ export default class UI {
             const who = view.players[view.current];
             text = who.isCPU ? 'CPU が考えています' : `${escapeHtml(who.name)}の番です`;
         }
+        // 引き分けが近いときは、下の行で知らせる
+        const notice = drawNotice(view);
+        const msg = notice ? `<span class="main">${text}</span><span class="warn">${notice}</span>` : text;
         el.innerHTML = view.step === 'place'
-            ? `<span class="step-badge s-place">置く</span><span class="msg">${text}</span>`
-            : `<span class="step-badge s-move">動かす</span><span class="msg">${text}</span>`;
+            ? `<span class="step-badge s-place">置く</span><span class="msg">${msg}</span>`
+            : `<span class="step-badge s-move">動かす</span><span class="msg">${msg}</span>`;
     }
 
     renderBoard(view) {
