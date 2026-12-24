@@ -60,10 +60,17 @@ function garden(state, { spots = [], hl = [], fresh = [], ng = [], path = null, 
     return svg.outerHTML;
 }
 
+// 色だけに頼らない印（main.js の colorMark と同じ）
+function colorMark(color, x, y, s = 1) {
+    if (color === 'yellow') return `<circle cx="${x}" cy="${y}" r="${1.4 * s}" fill="#fff"/>`;
+    if (color === 'pink') return `<path d="M${x - 2.5 * s} ${y}h${5 * s}" stroke="#fff" stroke-width="${1.4 * s}"/>`;
+    return '';
+}
+
 // main.js の bambooIcon と同じ（竹の節を縦に積む）
 function bambooIcon(color, n, w = 7) {
     let html = `<svg class="bamboo-icon" viewBox="0 0 ${w + 2} ${n * 5 + 2}" width="${w + 2}" height="${n * 5 + 2}" aria-hidden="true">`;
-    for (let i = 0; i < n; i++) html += `<rect x="1" y="${1 + i * 5}" width="${w}" height="4.4" rx="1" fill="${BAMBOO[color]}"/>`;
+    for (let i = 0; i < n; i++) html += `<rect x="1" y="${1 + i * 5}" width="${w}" height="4.4" rx="1" fill="${BAMBOO[color]}"/>${colorMark(color, 1 + w / 2, 3.2 + i * 5, w / 7)}`;
     return `${html}</svg>`;
 }
 
@@ -74,7 +81,7 @@ function shapeSvg(card, size = 7) {
     const maxX = Math.max(...pts.map(p => p[0])) + size;
     const minY = Math.min(...pts.map(p => p[1])) - size;
     const maxY = Math.max(...pts.map(p => p[1])) + size;
-    const body = pts.map(([x, y], i) => `<polygon points="${hexPoints(x, y, size - 0.6)}" fill="${TILE_COLORS[card.colors[i]]}" stroke="rgba(0,0,0,0.35)" stroke-width="0.8"/>`).join('');
+    const body = pts.map(([x, y], i) => `<polygon points="${hexPoints(x, y, size - 0.6)}" fill="${TILE_COLORS[card.colors[i]]}" stroke="rgba(0,0,0,0.35)" stroke-width="0.8"/>${colorMark(card.colors[i], x, y)}`).join('');
     return `<svg class="shape" viewBox="${minX.toFixed(1)} ${minY.toFixed(1)} ${(maxX - minX).toFixed(1)} ${(maxY - minY).toFixed(1)}" width="${(maxX - minX).toFixed(0)}" height="${(maxY - minY).toFixed(0)}" aria-hidden="true">${body}</svg>`;
 }
 
