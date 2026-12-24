@@ -1,0 +1,37 @@
+{
+  "name": "fish-hall",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "小さな水族館",
+    "aliases": [
+      "ちいさなすいぞくかん",
+      "水族館の経営",
+      "水族館"
+    ],
+    "genres": [
+      "ボードゲーム"
+    ],
+    "minutes": [
+      5,
+      12
+    ],
+    "weight": 2
+  },
+  "standards": {
+    "skip": {
+      "undo": "魚を買うと次の魚が出るので、戻すと先を知って選び直せてしまう"
+    }
+  }
+}
