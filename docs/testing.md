@@ -92,7 +92,7 @@
 | Test（`test.yml`） | 3つの仕事に分かれる。`checks`：ゲームをまたぐ確認・標準の必須・直下のスクリプトのテスト・共通部品の写しの確認（部品の一覧は `scripts/check-games.mjs`。puzzle-kit・netplay-kit も含む）。`plan`：流すゲームと共通の部品を選び、重さ（実測の秒数）の合計200秒ごとに1つ、最大12の仕事に分ける。`test`：分けた仕事を並列で流す。プルリクエストでも動く。同じブランチの古い実行は取りやめる | 変更の範囲による。新しいゲームの追加だけなら数分。共通の部品（音のエンジン・netplay-kit など）を変えて全部を流すときは、12分割の並列で、一番長い仕事が5分前後の見込み（分ける前は約40分） |
 | Layout Check（`layout-check.yml`） | `_site/` を集め、全ゲームを3つの大きさで、4つに分けて画面の検査。結果の表をジョブの概要に出し、失敗した画面の PNG を artifact に残す | 約3〜4分（上限 15分） |
 | Pages（`pages.yml`） | `check-games.mjs --skip-standards` のあと `_site/` を集め、GitHub Pages に載せる。キャッシュや保存の名前が重なるなど、サイトが壊れる問題があれば止める | 約1分 |
-| Deploy Server（`deploy-server.yml`） | `server/`・netplay-kit のサーバー側・`games/*/server/`・ゲームのロジックが変わったときだけ、サーバーを `sam deploy`。デプロイ用のロールの Secret がないあいだは飛ばす。同時に2つは動かさない | 約4〜6分 |
+| Deploy Server（`deploy-server.yml`） | `server/`・netplay-kit のサーバー側・`games/*/server/`・ゲームのロジック・デプロイの前に流すテスト（`game-definition`・`online`）が変わったときだけ、サーバーを `sam deploy`。デプロイ用のロールの Secret がないあいだは飛ばす。同時に2つは動かさない | 約4〜6分 |
 
 そのほか、`feedback-to-issues.yml`（日本時間の 8時と20時に、要望・不具合を Issue にする。GitHub の都合で間引かれることがある。[feedback.md](feedback.md)）と、`deck-search.yml`（毎週、ポケモンカードゲームのデッキ探索）がある。
 
