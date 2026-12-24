@@ -12,7 +12,7 @@ describe('1〜6の札で進む', () => {
         const game = make();
         expect(game.applyCommand(0, { type: 'roll' })).toBe(false);
         expect(game.applyCommand(0, { type: 'play', value: 2 })).toBe(true);
-        expect(game.rolled).toBe(2);
+        expect(game.commands.at(-1).command).toEqual({ type: 'play', value: 2 });
         expect(game.players[0].hand).toEqual([1, 3, 4, 5, 6]);
         expect(createGameView(game, 1).players[0].hand).toEqual([1, 3, 4, 5, 6]);
     });
