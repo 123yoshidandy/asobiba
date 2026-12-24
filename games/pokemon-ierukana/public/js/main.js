@@ -6,7 +6,7 @@
 
 import { GENS, GEN_INFO, TYPE_COLORS } from './gen-info.js';
 import { POKEDEX } from './pokedex.js';
-import { applyCommand, createGame, genProgress, historyOf, isComplete, judge, pokemonOf, progress, replay, suggest, targetsOf } from './logic.js';
+import { applyCommand, createGame, genProgress, hintPrefix, historyOf, inputAfterFailure, isComplete, judge, pokemonOf, progress, replay, suggest, targetsOf } from './logic.js';
 import {
     createDexApi, mergeEntries, pollDelay, stateFromEntries
 } from './shared-dex.js';
@@ -47,6 +47,7 @@ const closedGens = new Set(load('closedGens', []));
 let game = null; // logic.js の状態
 let commands = []; // 操作の記録（ひとり用）
 let hinted = null; // ヒントで示している図鑑番号
+let hintCount = 0; // そのマスでヒントを押した回数（見せる文字数。保存はしない）
 let shared = null; // 共有図鑑を開いているとき：{ createdAt, table, since, errors, lastChangeAt, timer, finished, sending }
 const cards = new Map(); // no -> { root, body, key }
 const genCounts = new Map(); // gen -> { el }
@@ -309,7 +310,8 @@ function renderCard(card, p, answered, answer) {
         const sug = suggest(game);
         const initialEl = document.createElement('div');
         initialEl.className = 'card-initial';
-        initialEl.textContent = sug ? `「${sug.initial}」から・${sug.length}文字` : '';
+        // 2行に分けて、文字が増えてもマスの高さが変わらないようにする
+        initialEl.textContent = sug ? `「${hintPrefix(p.no, hintCount)}」\nから・${sug.length}文字` : '';
         card.body.append(initialEl);
     }
     if (typeHint) {
@@ -400,6 +402,7 @@ $('hint').addEventListener('click', () => {
     if (!sug) return;
     music.play('draw');
     const before = hinted;
+    hintCount = before === sug.no ? hintCount + 1 : 1;
     hinted = sug.no;
     if (before !== null && cards.has(before)) cards.get(before).key = '';
     cards.get(sug.no).key = '';
@@ -408,7 +411,7 @@ $('hint').addEventListener('click', () => {
     if (details && !details.open) details.open = true;
     applyState();
     cards.get(sug.no).root.scrollIntoView({ block: 'center' });
-    setMessage('info', `ヒント：No.${sug.no} は「${sug.initial}」から始まる ${sug.length} 文字`);
+    setMessage('info', `No.${sug.no} は「${hintPrefix(sug.no, hintCount)}」から・${sug.length}文字`);
 });
 
 els.typeHint.addEventListener('click', () => {
@@ -587,11 +590,13 @@ async function answerShared(no) {
         return;
     }
     target.sending = true;
+    // 返事を待つ間に次の名前を打てるように、送る時点で欄を空にする
+    const sent = els.input.value;
+    els.input.value = '';
     setMessage('info', '送っています…');
     try {
         const result = await dexApi.answer(no, name);
         if (shared !== target) return;
-        els.input.value = '';
         addEntries([result.entry]);
         target.lastChangeAt = Date.now();
         if (result.ok) {
@@ -605,7 +610,13 @@ async function answerShared(no) {
     } catch (error) {
         if (shared !== target) return;
         music.play('error');
-        setMessage('ng', `送れませんでした：${error.status === 429 ? error.message : '通信を確かめて、もう一度「回答」を押してください'}`);
+        els.input.value = inputAfterFailure(els.input.value, sent);
+        if (els.input.value === sent) {
+            setMessage('ng', `送れませんでした：${error.status === 429 ? error.message : '通信を確かめて、もう一度「回答」を押してください'}`);
+        } else {
+            // 次の名前を打ち始めていたら欄は変えず、どれが届かなかったかを知らせる
+            setMessage('ng', `${pokemonOf(no).name} は送れませんでした${error.status === 429 ? `：${error.message}` : ''}`);
+        }
     } finally {
         target.sending = false;
         els.input.focus();

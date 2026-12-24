@@ -495,6 +495,7 @@ details.gen[open] .gen-title::before {
     color: var(--accent);
     font-weight: 700;
     font-size: 0.74rem;
+    white-space: pre-line;
 }
 
 /* ---- 遊び方の図（help-pictures.js）。図鑑と同じマスで、小さな場面を描く ---- */
