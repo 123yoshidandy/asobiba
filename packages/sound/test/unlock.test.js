@@ -103,3 +103,33 @@ describe('BGM と効果音の大きさ（入口のページの設定）', () => 
         expect(gainsWith(saved, (player) => player.setVolume({ bgm: 0.8, effects: 0.6 }))).toEqual([0.4, 0.6 * 1.5]);
     });
 });
+
+describe('番の知らせ（別のタブを見ている間）', () => {
+    const withTitle = (run) => withBrowser(({ listeners }) => {
+        const { document } = sandbox;
+        document.title = 'リバーシ';
+        const player = Sound.createPlayer({});
+        player.setup();
+        const show = (hidden) => {
+            document.hidden = hidden;
+            listeners.filter(item => item.type === 'visibilitychange').forEach(item => item.listener());
+        };
+        run({ document, player, show });
+    });
+
+    it('隠れている間に番が来たら題名に印を1つだけ付け、戻ったら外す', () => withTitle(({ document, player, show }) => {
+        show(true);
+        player.play('turn');
+        player.play('turn');
+        expect(document.title).toBe('● あなたの番｜リバーシ');
+        show(false);
+        expect(document.title).toBe('リバーシ');
+    }));
+
+    it('見ている間や、ほかの音では付けない', () => withTitle(({ document, player, show }) => {
+        player.play('turn');
+        show(true);
+        player.play('notify');
+        expect(document.title).toBe('リバーシ');
+    }));
+});

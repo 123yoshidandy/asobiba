@@ -89,6 +89,7 @@ sound.setOverrides('<曲>', { lead: { instrument: 'flute', volume: 0.5 } }); // 
 
 - **自動再生の制限**：ブラウザは、ユーザーが操作するまで音を出させません。`setup()` は最初のタップ・クリック・キー入力で音を使えるようにします。それまでの `play()` は鳴らずに捨てられます
 - **別のタブ**：見ていない間は止め、戻ったら BGM を続きから鳴らします
+- **番の知らせ**：別のタブを見ている間に `sound.play('turn')` が呼ばれたら、題名の先頭に「● あなたの番｜」を付け、戻ったら外します（効果音を切っていても付きます）
 - **ON/OFF の保存**：効果音と BGM の ON/OFF を `storageKey` の localStorage に保存します（初めは両方 ON。ゲームでは1つのボタンでまとめて切り替える。下の「音の ON/OFF（1つのボタン）」）
 - **全体の初期値**（エンジン 0.5.0）：入口のページ（あそびば）の「設定」で、サウンドの初期値を「オフ」にした人は、localStorage の `asobiba.default-sound` が `'off'` になる。`createPlayer` は、そのゲームの保存（`storageKey`）がまだないときだけ、これを読んで両方 OFF で始める（書き戻さない）。ゲームで一度でも切り替えたあとは、ゲームの保存が優先。`'off'` 以外（なし・`'on'`・知らない値）は、今までどおり両方 ON。ゲーム側の変更は要らない（写しの同期だけ）。キー名を `.sound` で終わらない形にしているのは、`scripts/check-games.mjs` が「頭.sound」を保存の名前と数えるため（下の「同期」の最後の注意と同じ）
 - **全体の大きさ**（エンジン 0.7.0）：入口のページの「設定」の「BGM の大きさ」「効果音の大きさ」（小・中・大）を、localStorage の `asobiba.volume-bgm`・`asobiba.volume-effects`（`'small'`・`'medium'`・`'large'`）に保存する。`createPlayer` が開いたときに読み、BGM と効果音の音量に 0.5・1・1.5 倍を掛ける（`setVolume` の値にも掛かる）。なし・知らない値は中（今までの大きさ）。ゲーム側の変更は要らない。`player.context` に自分で音をつなぐゲームと `renderSong` で書き出して鳴らすゲームには掛からないので、`Sound.savedVolume()`（`{ bgm, effects }` の倍率）を自分で掛ける。`renderSong`・`renderEffect`（音量を測る道具が使う）には掛けない
