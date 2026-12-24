@@ -12,18 +12,25 @@ import { runCpuStep, cpuActors, normalizeLevel, PROFILES } from '../../public/js
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
-const level = levelSettings(normalizeLevel);
+// 対戦の形：solo（個人戦）・team（向かい合う2人が味方）。設定のない前からの部屋は個人戦
+const TEAMS = ['solo', 'team'];
+const level = levelSettings(normalizeLevel, {
+    base: {
+        defaults: () => ({ team: 'solo' }),
+        validate: (patch, current) => ({ team: TEAMS.includes(patch?.team) ? patch.team : current?.team ?? 'solo' })
+    }
+});
 
 export default level.remember({
     minPlayers: PLAYERS,
     maxPlayers: PLAYERS,
     allowCpu: true,
 
-    // ロビーで CPU の強さを選ぶ
+    // ロビーで対戦の形と CPU の強さを選ぶ
     settings: level,
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
-    create: ({ players, random }) => new Game(players, { seed: Math.floor(random() * 2 ** 32) }),
+    create: ({ players, settings, random }) => new Game(players, { seed: Math.floor(random() * 2 ** 32), team: settings?.team === 'team' }),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
     persist: (game) => game.persist(),

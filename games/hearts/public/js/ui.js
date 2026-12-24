@@ -7,7 +7,7 @@
  * 席は、自分を下にして、時計回りに 左 → 上 → 右 と並べる
  */
 
-import { suitOf, QUEEN, END_SCORE, PLAYERS } from './game.js';
+import { suitOf, QUEEN, END_SCORE, PLAYERS, partnerOf, teamTotals } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -36,9 +36,9 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = loadJson(key, {});
-        return { level: normalizeLevel(saved.level) };
+        return { level: normalizeLevel(saved.level), team: saved.team === true };
     } catch {
-        return { level: 'normal' };
+        return { level: 'normal', team: false };
     }
 }
 
@@ -66,7 +66,10 @@ export default class UI {
             cpuStepDelayMs: 700,
             minPlayers: PLAYERS,
             maxPlayers: PLAYERS,
-            settings: [cpuLevelSetting()],
+            settings: [
+                { key: 'team', label: '対戦の形', options: [{ value: 'solo', label: '個人戦' }, { value: 'team', label: 'チーム戦（向かいが味方）' }] },
+                cpuLevelSetting()
+            ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onUpdate(),
             onError: (message) => {
@@ -146,7 +149,7 @@ export default class UI {
     newGame() {
         saveStartSettings(START_KEY, this.settings);
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: {}, level: this.settings.level });
+        this.startGame({ players, options: this.settings.team ? { team: true } : {}, level: this.settings.level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -173,6 +176,13 @@ export default class UI {
     // ---- 固定の部品 ----
 
     bindStatic() {
+        $('#team').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-team]');
+            if (!button) return;
+            this.settings.team = button.dataset.team === 'team';
+            saveSettings(this.settings);
+            this.renderSetup();
+        });
         $('#level').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-level]');
             if (!button) return;
@@ -255,6 +265,9 @@ export default class UI {
     renderSetup() {
         $('#level').innerHTML = Object.entries(LEVELS).map(([key, label]) =>
             `<button data-level="${key}" role="radio" aria-checked="${key === this.settings.level}" class="${key === this.settings.level ? 'on' : ''}">${label}</button>`).join('');
+        const team = this.settings.team ? 'team' : 'solo';
+        $('#team').innerHTML = [['solo', '個人戦'], ['team', 'チーム戦']].map(([key, label]) =>
+            `<button data-team="${key}" role="radio" aria-checked="${key === team}" class="${key === team ? 'on' : ''}">${label}</button>`).join('');
     }
 
     renderTitleArt() {
@@ -555,16 +568,39 @@ export default class UI {
         return `<span class="taken">${hearts > 0 ? `${suitIcon('H')}<b>${hearts}</b>` : ''}${p.queen ? `<span class="q-mark">${suitIcon('S')}Q</span>` : ''}</span>`;
     }
 
+    // チーム戦の味方の印（自分の味方でなければ空）
+    mateTag(seat) {
+        return this.view.team && seat === partnerOf(this.view.you) ? '<span class="mate">味方</span>' : '';
+    }
+
+    // チーム戦の点。自分のチームを先に [{ label, total, mine }]
+    teamRows(scores) {
+        const totals = teamTotals(scores);
+        const mine = this.view.you % 2;
+        return [mine, 1 - mine].map(team => ({ label: team === mine ? '味方' : '相手', total: totals[team], mine: team === mine }));
+    }
+
+    teamHtml(scores) {
+        return this.teamRows(scores).map(t => `<span class="${t.mine ? 'ours' : ''}">${t.label}<b>${t.total}</b></span>`).join('');
+    }
+
+    renderTeamScore() {
+        const el = $('#team-score');
+        el.hidden = !this.view.team;
+        if (this.view.team) el.innerHTML = this.teamHtml(this.display.players.map(p => p.score));
+    }
+
     renderSeats() {
         const d = this.display;
+        this.renderTeamScore();
         d.players.filter(p => p.id !== this.view.you).forEach(p => {
             const el = $(`.seat[data-pos="${this.posOf(p.id)}"]`);
             const active = d.phase === 'play' && d.turn === p.id;
             const status = d.phase === 'pass' ? (p.passed ? '<span class="done" title="選びました">✓</span>' : '<span class="thinking"><i></i><i></i><i></i></span>')
                 : active ? '<span class="thinking" aria-label="考えています"><i></i><i></i><i></i></span>' : '';
-            el.className = `seat seat-${this.posOf(p.id)} ${active ? 'active' : ''}`;
+            el.className = `seat seat-${this.posOf(p.id)} ${active ? 'active' : ''} ${this.mateTag(p.id) ? 'partner' : ''}`;
             el.dataset.seat = p.id;
-            el.innerHTML = `<div class="s-head"><span class="s-name">${escapeHtml(p.name)}</span>${status}</div>
+            el.innerHTML = `<div class="s-head">${this.mateTag(p.id)}<span class="s-name">${escapeHtml(p.name)}</span>${status}</div>
                 <div class="s-score"><span class="total" title="失点の合計">${p.score}</span>${this.takenHtml(p)}</div>`;
         });
     }
@@ -646,16 +682,19 @@ export default class UI {
     // シュート・ザ・ムーンの1文（なければ隠す）
     showMoon(el, seat) {
         el.hidden = seat === null;
-        el.textContent = seat === null ? '' : `${seat === this.view.you ? 'あなた' : this.view.players[seat].name}がシュート・ザ・ムーン。ほかの全員に26点`;
+        const effect = this.view.team ? '相手のチームの2人に13点ずつ' : 'ほかの全員に26点';
+        el.textContent = seat === null ? '' : `${seat === this.view.you ? 'あなた' : this.view.players[seat].name}がシュート・ザ・ムーン。${effect}`;
     }
 
     showRoundResult(event) {
         const players = this.view.players;
         $('#round-title').textContent = `第${event.round}ラウンドの結果`;
         this.showMoon($('#round-moon'), event.moon);
+        this.showTeams($('#round-teams'), event.scores);
+        $('#round-note').textContent = this.view.team ? `どちらかのチームの合計が${END_SCORE}点に達したら終わりです` : `だれかが${END_SCORE}点に達したら終わりです`;
         const order = [...players.keys()].sort((a, b) => event.scores[a] - event.scores[b]);
         $('#round-list').innerHTML = order.map(seat => `<li class="${seat === this.view.you ? 'mine' : ''}">
-            <span class="r-name">${escapeHtml(players[seat].name)}</span>${this.takenHtml(event.state.players[seat])}
+            <span class="r-name">${escapeHtml(players[seat].name)}</span>${this.mateTag(seat)}${this.takenHtml(event.state.players[seat])}
             <span class="r-plus">${event.added[seat] > 0 ? `+${event.added[seat]}` : ''}</span>
             <b class="r-score">${event.scores[seat]}</b></li>`).join('');
         $('#round-result').showModal();
@@ -679,13 +718,21 @@ export default class UI {
         const players = this.view.players;
         const you = this.view.you;
         const youWon = winners.includes(you);
-        $('#result-title').textContent = youWon ? (winners.length > 1 ? (winners.length === players.length ? '引き分け' : '同点で勝ち') : 'あなたの勝ち') : `${winners.map(id => players[id].name).join('と')}の勝ち`;
+        let title = youWon ? (winners.length > 1 ? (winners.length === players.length ? '引き分け' : '同点で勝ち') : 'あなたの勝ち') : `${winners.map(id => players[id].name).join('と')}の勝ち`;
+        if (this.view.team && winners.length < players.length) title = youWon ? 'あなたのチームの勝ち' : '相手のチームの勝ち';
+        $('#result-title').textContent = title;
+        this.showTeams($('#result-teams'), scores);
         const order = [...players.keys()].sort((a, b) => scores[a] - scores[b]);
         this.showMoon($('#result-moon'), this.lastRound?.moon ?? null);
         $('#result-list').innerHTML = order.map(seat => `<li class="${winners.includes(seat) ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
-            <span class="r-name">${escapeHtml(players[seat].name)}</span>${this.lastRound ? this.takenHtml(this.lastRound.state.players[seat]) : ''}
-            ${this.lastRound?.added !== undefined ? `<span class="r-plus">最後 +${this.lastRound.added[seat]}</span>` : ''}<b class="r-score ${scores[seat] >= END_SCORE ? 'over' : ''}">${scores[seat]}</b></li>`).join('');
+            <span class="r-name">${escapeHtml(players[seat].name)}</span>${this.mateTag(seat)}${this.lastRound ? this.takenHtml(this.lastRound.state.players[seat]) : ''}
+            ${this.lastRound?.added !== undefined ? `<span class="r-plus">最後 +${this.lastRound.added[seat]}</span>` : ''}<b class="r-score ${!this.view.team && scores[seat] >= END_SCORE ? 'over' : ''}">${scores[seat]}</b></li>`).join('');
         $('#result').showModal();
+    }
+
+    showTeams(el, scores) {
+        el.hidden = !this.view.team;
+        el.innerHTML = this.view.team ? this.teamHtml(scores) : '';
     }
 
     toast(message) {

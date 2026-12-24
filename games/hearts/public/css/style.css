@@ -204,6 +204,16 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .q-mark { display: inline-flex; align-items: center; gap: 1px; padding: 0 4px; border-radius: 5px; background: #f2f4f8; color: var(--black); font-size: 12px; }
 .q-mark .suit { fill: var(--black); width: 11px; height: 11px; }
 
+/* チーム戦：味方の席は緑の枠と印。卓の左上にチームの失点 */
+.seat.partner:not(.active) { border-color: #8fe0a8; }
+.mate { flex: none; padding: 0 4px; border-radius: 5px; background: #8fe0a8; color: #10321f; font-size: 10px; font-weight: 800; line-height: 15px; }
+.team-score { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; gap: 3px; font-size: 12px; font-weight: 800; }
+.team-score span, .team-line span { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 2px 8px; border: 1px solid var(--panel-line); border-radius: 7px; background: var(--panel); }
+.team-score .ours, .team-line .ours { border-color: #8fe0a8; }
+.team-score b { min-width: 22px; text-align: right; font-size: 14px; }
+.team-line { margin: 0; display: flex; justify-content: center; gap: 10px; font-size: 14px; font-weight: 800; }
+.team-line b { font-size: 18px; }
+
 /* トリック：出した人の向きに置く */
 .trick { position: absolute; left: 50%; top: calc(50% + 8px); width: 0; height: 0; }
 .slot { position: absolute; }

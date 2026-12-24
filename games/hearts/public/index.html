@@ -35,6 +35,9 @@
             <h1 data-title-size="l" class="logo">Hearts</h1>
             <p class="subtitle">ハーツ</p>
             <div class="setup">
+                <div class="row"><span class="row-label">形式</span>
+                    <div class="segment" id="team" role="radiogroup" aria-label="対戦の形"></div>
+                </div>
                 <div class="row"><span class="row-label">CPU</span>
                     <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
                 </div>
@@ -66,6 +69,7 @@
                 <div class="seat seat-left" data-pos="left"></div>
                 <div class="seat seat-right" data-pos="right"></div>
                 <div id="trick" class="trick"></div>
+                <div id="team-score" class="team-score" aria-label="チームの失点" hidden></div>
             </div>
             <div id="me" class="me"></div>
             <div id="hand" class="hand"></div>
@@ -77,8 +81,9 @@
     <dialog id="round-result" class="sheet">
         <h2 id="round-title" tabindex="-1" autofocus></h2>
         <p id="round-moon" class="moon" hidden></p>
+        <p id="round-teams" class="team-line" hidden></p>
         <ol id="round-list" class="result-list"></ol>
-        <p class="muted note">だれかが100点に達したら終わりです</p>
+        <p id="round-note" class="muted note">だれかが100点に達したら終わりです</p>
         <div class="buttons"><button id="next-round" class="btn primary">次へ</button></div>
     </dialog>
 
@@ -86,6 +91,7 @@
     <dialog id="result" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <p id="result-moon" class="moon" hidden></p>
+        <p id="result-teams" class="team-line" hidden></p>
         <ol id="result-list" class="result-list"></ol>
         <div class="buttons">
             <button id="again" class="btn primary">もう一度</button>
@@ -117,6 +123,10 @@
             <h3 data-tab="シュート">シュート・ザ・ムーン</h3>
             <p>ハート13枚とスペードのクイーンを1人で全部取ったら、その人は0点、ほかの全員が26点になります。</p>
             <div data-pic="shoot"></div>
+            <h3 data-tab="チーム">チーム戦</h3>
+            <p>タイトルか部屋の設定で「チーム戦」を選ぶと、<strong>向かい合う2人</strong>が味方になります（部屋では、入った順の1番目と3番目、2番目と4番目）。</p>
+            <p>失点は2人の合計で比べます。どちらかのチームが100点に達したら終わりで、少ないチームの2人とも勝ちです。</p>
+            <p>シュート・ザ・ムーンは1人で全部取ったときだけです。自分と味方は0点、相手の2人に13点ずつ付きます。</p>
             <h3>操作</h3>
             <p>札を押して選び、もう一度押すか「出す」で出します。出せない札は暗くなります。</p>
         </div>
