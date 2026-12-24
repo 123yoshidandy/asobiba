@@ -698,6 +698,20 @@ button.clover:active:not(:disabled) {
     to { transform: translate(-50%, 0); opacity: 1; }
 }
 
+/* 畳んだ結果：重ねずに庭の下に並べる（庭はその分だけ小さくなる） */
+.result.folded {
+    position: static;
+    flex: none;
+    width: auto;
+    transform: none;
+    padding: 8px;
+    animation: none;
+}
+
+.result.folded .buttons {
+    margin-top: 0;
+}
+
 .result h2 {
     margin-bottom: 4px;
 }
