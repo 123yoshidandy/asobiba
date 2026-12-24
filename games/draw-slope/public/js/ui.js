@@ -277,8 +277,8 @@ export default class UI extends Shell {
         const draft = this.draft ? [this.draft.points] : [];
         const length = rules.lengthOf([...state.strokes, ...draft]);
         const data = rules.stageData(state.level, state.stage);
-        this.setText('score', `線の長さ ${length}`);
-        this.setText('status', `${this.modeLabel(state)}・★3は${data.par3}まで`);
+        this.setText('score', `線 ${length}`);
+        this.setText('status', `${this.modeLabel(state)} ★3:${data.par3}`);
         this.setText('drop', state.phase === 'draw' ? '落とす' : 'やり直す');
         $('undo').disabled = state.phase === 'run' || !state.history.length;
         $('clear').disabled = state.phase === 'run' || !state.strokes.length;
