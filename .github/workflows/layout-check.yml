@@ -10,14 +10,18 @@ on:
       sizes:
         description: 画面の大きさ（extra は、小さいスマホ 360×640 とタブレット縦 768×1024）
         type: choice
-        options: [all, extra]
+        options: [all, extra, phone]
         default: all
+      measure:
+        description: 押す場所の大きさと、文字の濃さの差も測る（measures.md。失敗には数えない）
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: layout-check-${{ github.ref }}-${{ inputs.sizes || 'all' }}
+  group: layout-check-${{ github.ref }}-${{ inputs.sizes || 'all' }}-${{ inputs.measure || false }}
   cancel-in-progress: true
 
 jobs:
@@ -47,7 +51,8 @@ jobs:
       - name: Check layout
         env:
           SIZES: ${{ inputs.sizes || 'all' }}
-        run: node scripts/layout-check.mjs --site _site --sizes "$SIZES" --shard ${{ matrix.shard }}/4 --jobs 3 --out layout-check/shard-${{ matrix.shard }}
+          MEASURE: ${{ inputs.measure && '--measure' || '' }}
+        run: node scripts/layout-check.mjs $MEASURE --site _site --sizes "$SIZES" --shard ${{ matrix.shard }}/4 --jobs 3 --out layout-check/shard-${{ matrix.shard }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -69,9 +74,11 @@ jobs:
           path: layout-check
       # 結果の表
       - name: Report results
+        env:
+          MEASURE: ${{ inputs.measure && '--measure' || '' }}
         run: |
           set +e
-          node scripts/layout-check.mjs --report layout-check > layout-check/results.md
+          node scripts/layout-check.mjs $MEASURE --report layout-check > layout-check/results.md
           status=$?
           set -e
           cat layout-check/results.md >> "$GITHUB_STEP_SUMMARY"
@@ -81,4 +88,6 @@ jobs:
         if: always()
         with:
           name: layout-check-results
-          path: layout-check/results.md
+          path: |
+            layout-check/results.md
+            layout-check/measures.md

@@ -12,6 +12,7 @@
 //   （--site を付け、ゲームを指定しないときは、最後に一覧ページ _site/index.html も1回開く。分けて流すときは 1/N のとき）
 //   node scripts/layout-check.mjs --site _site --portal-only  一覧ページだけ
 //   node scripts/layout-check.mjs --report <フォルダ>      分けて流した results.json を集めて、表を出す
+//   node scripts/layout-check.mjs --measure …            押す場所の大きさと文字の濃さの差も測り、measures.md に出す（失敗には数えない。layout-measure.mjs）
 // 結果は --out のフォルダ（省くと一時フォルダ）の results.json・results.md と、失敗した画面の PNG。失敗があれば終了コード1
 import { readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { join, dirname, resolve, sep } from 'node:path';
@@ -24,6 +25,7 @@ import {
     SIZES, parseArgs, sizeNames, primaryOrientation, isInfoOnly, shardGames, evaluateTitle, evaluatePlay, evaluateAudio,
     resultStatus, issue, formatMarkdown, summarize, KINDS
 } from './layout-check-rules.mjs';
+import { measurePage, measureTable, SMALL_TAP } from './layout-measure.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const gamesDir = join(root, 'games');
@@ -320,12 +322,13 @@ export const call = (fn, ...args) => `(${fn.toString()})(${args.map((arg) => JSO
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function checkOne(chrome, baseUrl, config, sizeName, { out, timeout, infoOnly }) {
+async function checkOne(chrome, baseUrl, config, sizeName, { out, timeout, infoOnly, measure = false }) {
     const size = SIZES[sizeName];
     const started = Date.now();
     const issues = [];
     const shots = [];
     const found = {}; // 見つけた主要な要素（どの要素で判定したかを、あとで確かめるため）
+    const measures = {}; // --measure のときの、押す場所の大きさと文字の濃さの差
     let audio = null;
     const problems = { console: [], requests: [] };
     const { browserContextId } = await chrome.cdp('Target.createBrowserContext', { disposeOnDetach: true });
@@ -431,6 +434,7 @@ async function checkOne(chrome, baseUrl, config, sizeName, { out, timeout, infoO
         const optional = [...(config.noStart ? ['start'] : []), ...(config.selectors.bgm.length === 0 ? ['bgm'] : [])];
         const title = await evaluate(call(collectSnapshot, { ...size, selectors: config.selectors, roles: titleRoles, noStartFallback: config.noStart }));
         found.title = foundLabels(title);
+        if (measure) measures.title = await evaluate(call(measurePage, SMALL_TAP));
         issues.push(...evaluateTitle(title, { roles: titleRoles, optional }));
         issues.push(...takeErrors());
         if (issues.some((item) => item.level === 'fail')) await shoot('title');
@@ -444,6 +448,7 @@ async function checkOne(chrome, baseUrl, config, sizeName, { out, timeout, infoO
             await evaluate(call(settle, 4000));
             const play = await evaluate(call(collectSnapshot, { ...size, selectors: config.selectors, roles: ['portal', 'bgm', 'start'], keepStart: true }));
             found.play = foundLabels(play);
+            if (measure) measures.play = await evaluate(call(measurePage, SMALL_TAP));
             const playIssues = [];
             const stillTitle = play.elements.start.some((el) => el.inView && !el.covered);
             if (stillTitle) playIssues.push(issue('play', 'start-failed', '開始のボタンを押しても、タイトル画面のまま'));
@@ -493,6 +498,7 @@ async function checkOne(chrome, baseUrl, config, sizeName, { out, timeout, infoO
         audio,
         found,
         shots,
+        ...(measure ? { measures } : {}),
         ms: Date.now() - started
     };
 }
@@ -618,6 +624,7 @@ async function main() {
     if (options.report) {
         const results = collectResults(options.report);
         console.log(formatMarkdown(results));
+        if (options.measure) writeFileSync(join(options.report, 'measures.md'), `${measureTable(results)}\n`);
         process.exitCode = results.some((r) => r.status === 'fail') ? 1 : 0;
         return;
     }
@@ -645,7 +652,7 @@ async function main() {
         const worker = async () => {
             while (next < tasks.length) {
                 const task = tasks[next++];
-                const result = await checkOne(chrome, baseUrl, task.config, task.size, { out, timeout: options.timeout, infoOnly: task.infoOnly });
+                const result = await checkOne(chrome, baseUrl, task.config, task.size, { out, timeout: options.timeout, infoOnly: task.infoOnly, measure: options.measure });
                 results.push(result);
                 const reasons = result.issues.filter((item) => item.level === 'fail').map((item) => KINDS[item.kind]?.label ?? item.kind);
                 console.log(`${{ ok: 'OK  ', warn: '注意', fail: 'NG  ', info: '参考' }[result.status]} ${result.game} ${result.size}${reasons.length > 0 ? `：${[...new Set(reasons)].join('・')}` : ''}`);
@@ -669,6 +676,7 @@ async function main() {
     const markdown = formatMarkdown(results);
     writeFileSync(join(out, 'results.json'), `${JSON.stringify({ sizes: options.sizes, shard: options.shard, results }, null, 2)}\n`);
     writeFileSync(join(out, 'results.md'), `${markdown}\n`);
+    if (options.measure) writeFileSync(join(out, 'measures.md'), `${measureTable(results)}\n`);
     const s = summarize(results);
     console.log(`\n${s.games} 本・${s.total} 件（${((Date.now() - started) / 1000).toFixed(1)} 秒）：OK ${s.ok}・注意 ${s.warn}・NG ${s.fail}・参考 ${s.info}`);
     for (const [kind, n] of s.kinds) console.log(`  ${KINDS[kind]?.label ?? kind}：${n}`);
