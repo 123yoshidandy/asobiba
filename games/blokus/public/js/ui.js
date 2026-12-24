@@ -640,6 +640,10 @@ export default class UI {
     toast(message) {
         const el = $('#toast');
         el.textContent = message;
+        // 盤とおすすめの印を隠さないように、盤のすぐ上に出す。盤が見えていない画面では、CSS の場所のまま
+        const board = $('#board').getBoundingClientRect();
+        el.style.top = board.height ? `${Math.max(8, board.top - el.offsetHeight - 8)}px` : '';
+        el.style.bottom = board.height ? 'auto' : '';
         el.classList.add('show');
         clearTimeout(this.toastTimer);
         this.toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
