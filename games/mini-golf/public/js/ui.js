@@ -9,7 +9,7 @@
 
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import * as Motion from './motion/motion.js';
-import { HOLES, HOLE_COUNT } from './courses.js';
+import { HOLES, HOLE_COUNT, holesOf, normalizeHoles, windArrow, windPower } from './courses.js';
 import { eventText, diffText, strokeName, MIN_POWER, MAX_STROKES } from './game.js';
 import { normalizeLevel } from './cpu-player.js';
 import { normalizeAngle, normalizePower } from './physics.js';
@@ -34,9 +34,9 @@ const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const s = loadJson(key, null);
-        return { count: [1, 2, 3, 4].includes(s?.count) ? s.count : 2, level: normalizeLevel(s?.level) };
+        return { count: [1, 2, 3, 4].includes(s?.count) ? s.count : 2, level: normalizeLevel(s?.level), holes: normalizeHoles(s?.holes) };
     } catch {
-        return { count: 2, level: 'normal' };
+        return { count: 2, level: 'normal', holes: 9 };
     }
 }
 
@@ -69,7 +69,8 @@ export default class UI {
             minPlayers: 2,
             maxPlayers: 4,
             settings: [
-                { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }
+                { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] },
+                { key: 'holes', label: 'コース', options: [{ value: 9, label: '9ホール' }, { value: 18, label: '18ホール' }] }
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
@@ -110,6 +111,13 @@ export default class UI {
             const b = e.target.closest('button[data-level]');
             if (!b) return;
             this.settings.level = b.dataset.level;
+            saveSettings(this.settings);
+            this.renderSettings();
+        });
+        $('course').addEventListener('click', e => {
+            const b = e.target.closest('button[data-holes]');
+            if (!b) return;
+            this.settings.holes = normalizeHoles(b.dataset.holes);
             saveSettings(this.settings);
             this.renderSettings();
         });
@@ -201,17 +209,18 @@ export default class UI {
     renderSettings() {
         document.querySelectorAll('#players button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.count) === this.settings.count)));
         document.querySelectorAll('#level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === this.settings.level)));
+        document.querySelectorAll('#course button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.holes) === this.settings.holes)));
         // CPU がいない（1人）ときは、強さを選ばない
         $('level-row').hidden = this.settings.count < 2;
     }
 
     startNew() {
         saveStartSettings(START_KEY, this.settings);
-        const { count, level } = this.settings;
+        const { count, level, holes } = this.settings;
         clearSavedGame();
         const players = [{ name: currentUser() || 'あなた' }];
         for (let i = 1; i < count; i++) players.push({ name: `CPU${i}`, isCPU: true });
-        this.start({ players, options: {}, level });
+        this.start({ players, options: { holes }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -294,18 +303,23 @@ export default class UI {
         if (this.shown) this.drawBoard(this.drawn?.hole ?? this.shown.hole, true);
     }
 
+    // いまの対戦で回るホールの並び
+    get holes() {
+        return holesOf(this.view?.holes);
+    }
+
     // コース（動かない部分）を描く。すでに同じホール・向きなら何もしない
     drawBoard(hole, force = false) {
         if (!force && this.drawn && this.drawn.hole === hole && this.drawn.rotate === this.rotate) return;
         this.drawn = { hole, rotate: this.rotate };
-        art.drawCourse($('board'), HOLES[hole], { rotate: this.rotate, id: 'play' });
+        art.drawCourse($('board'), this.holes[hole], { rotate: this.rotate, id: 'play' });
         this.drawLive();
     }
 
     // 風車・ボールを描く
     drawLive() {
         if (!this.shown || !this.drawn) return;
-        const def = HOLES[this.drawn.hole];
+        const def = this.holes[this.drawn.hole];
         art.updateMills($('board'), def, this.shown.clock);
         art.updateBalls($('board'), this.shown.balls);
         this.drawAim();
@@ -373,7 +387,7 @@ export default class UI {
         $('status').innerHTML = v.players.map((p, seat) => {
             const cls = ['panel', v.current === seat && !v.over ? 'active' : '', p.holed ? 'holed' : '', seat === v.seat ? 'me' : 'rival'].join(' ');
             const doneHoles = p.scores.length;
-            const par = HOLES.slice(0, doneHoles).reduce((a, h) => a + h.par, 0);
+            const par = this.holes.slice(0, doneHoles).reduce((a, h) => a + h.par, 0);
             const total = doneHoles ? `計 ${p.total}（${diffText(p.total - par)}）` : '計 -';
             const now = v.over ? '' : p.holed ? `${p.strokes}打 入` : `${p.strokes}打`;
             return `<div class="${cls}" data-seat="${seat}" title="${p.colorName}（${p.mark}）">
@@ -386,13 +400,15 @@ export default class UI {
     renderBottom() {
         const v = this.view;
         const actions = $('actions');
+        const wind = this.holes[v.hole]?.wind;
+        const windText = wind ? ` 風${windArrow(wind, this.rotate)}${windPower(wind)}` : '';
         $('power').classList.remove('on');
         if (v.over) {
             actions.innerHTML = '<button class="btn secondary big" data-act="result">結果</button>';
         } else if (v.current === v.seat) {
-            actions.innerHTML = `<span class="aim"><b class="hole-name">${escapeHtml(v.holeName)}</b>ボールから離れた所を引いて、離すと打てます</span>`;
+            actions.innerHTML = `<span class="aim"><b class="hole-name">${escapeHtml(v.holeName)}${windText}</b>ボールから離れた所を引いて、離すと打てます</span>`;
         } else {
-            actions.innerHTML = `<span class="aim"><b class="hole-name">${escapeHtml(v.holeName)}</b>${escapeHtml(this.nameOf(v.current))}の番</span>`;
+            actions.innerHTML = `<span class="aim"><b class="hole-name">${escapeHtml(v.holeName)}${windText}</b>${escapeHtml(this.nameOf(v.current))}の番</span>`;
         }
     }
 
@@ -512,7 +528,7 @@ export default class UI {
         shown.balls.forEach(b => { b.current = b.seat === ev.seat; });
         shown.clock = ev.clock0;
         this.drawLive();
-        const def = HOLES[ev.hole];
+        const def = this.holes[ev.hole];
         $('board-wrap').classList.remove('shake');
         this.playing = { ev, def, start: performance.now(), frame: 0, hitAt: 0, raf: 0, done: false };
         $('actions').innerHTML = `<span class="aim">${escapeHtml(this.nameOf(ev.seat))}のショット</span>`;
@@ -556,7 +572,7 @@ export default class UI {
         const play = this.playing;
         const board = $('board');
         const ball = this.shown.balls.find(b => b.seat === ev.seat);
-        const par = HOLES[ev.hole].par;
+        const par = this.holes[ev.hole].par;
         const name = this.nameOf(ev.seat);
         const mine = ev.seat === this.view.seat;
         let text = null;
@@ -674,20 +690,20 @@ export default class UI {
     renderScore() {
         const v = this.view;
         if (!v) return;
-        const head = HOLES.map((_, i) => `<th>${i + 1}</th>`).join('');
-        const parRow = HOLES.map(h => `<td>${h.par}</td>`).join('');
+        const head = this.holes.map((_, i) => `<th>${i + 1}</th>`).join('');
+        const parRow = this.holes.map(h => `<td>${h.par}</td>`).join('');
         const rows = v.players.map(p => {
-            const cells = HOLES.map((h, i) => {
+            const cells = this.holes.map((h, i) => {
                 const n = p.scores[i];
                 if (n === undefined) return `<td class="blank">${i === v.hole && !v.over && p.strokes ? p.strokes : '-'}</td>`;
                 const d = n - h.par;
                 return `<td class="${d < 0 ? 'under' : d > 0 ? 'over' : 'even'}">${n}</td>`;
             }).join('');
-            const par = HOLES.slice(0, p.scores.length).reduce((a, h) => a + h.par, 0);
+            const par = this.holes.slice(0, p.scores.length).reduce((a, h) => a + h.par, 0);
             return `<tr><th scope="row" class="who">${art.markSvg(p.color, 16)}<span class="name">${escapeHtml(this.nameOf(p.id))}</span></th>${cells}<td class="sum"><b>${p.total}</b> <small>${p.scores.length ? diffText(p.total - par) : ''}</small></td></tr>`;
         }).join('');
         $('score-table').innerHTML = `<thead><tr><th scope="col">ホール</th>${head}<th scope="col">計</th></tr></thead>
-            <tbody><tr class="par"><th scope="row">パー</th>${parRow}<td class="sum">${HOLES.reduce((a, h) => a + h.par, 0)}</td></tr>${rows}</tbody>`;
+            <tbody><tr class="par"><th scope="row">パー</th>${parRow}<td class="sum">${this.holes.reduce((a, h) => a + h.par, 0)}</td></tr>${rows}</tbody>`;
         $('log').innerHTML = this.log.length
             ? this.log.map(l => `<li>${escapeHtml(l.text)}</li>`).reverse().join('')
             : '<li class="empty">まだ何も起きていません</li>';
@@ -702,7 +718,7 @@ export default class UI {
         const solo = v.players.length === 1;
         const tie = v.winners.length > 1;
         $('result-title').textContent = solo ? 'おつかれさま' : tie && v.winners.length === v.players.length ? '引き分け' : won ? (tie ? '同点で1位' : 'あなたの勝ち') : `${v.winners.map(s => this.nameOf(s)).join('・')}の勝ち`;
-        const totalPar = HOLES.reduce((a, h) => a + h.par, 0);
+        const totalPar = this.holes.reduce((a, h) => a + h.par, 0);
         const ranking = v.players.map(p => ({ p, total: p.total })).sort((a, b) => a.total - b.total || a.p.id - b.p.id);
         $('result-detail').innerHTML = ranking.map(({ p, total }, i) => `<span class="rank-row${v.winners.includes(p.id) ? ' win' : ''}">${solo ? '' : `<span class="rank-no">${i + 1}位</span>`}${art.markSvg(p.color, 18)}<span class="name">${escapeHtml(this.nameOf(p.id))}</span><b>${total}打</b><small>（${diffText(total - totalPar)}）</small></span>`).join('');
         $('result').showModal();

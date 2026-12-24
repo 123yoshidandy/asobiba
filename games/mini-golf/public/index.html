@@ -49,6 +49,12 @@
                         <button type="button" role="radio" data-level="strong">つよい</button>
                     </div>
                 </div>
+                <div class="setup-row"><span class="setup-label">コース</span>
+                    <div id="course" class="segmented" role="radiogroup" aria-label="コース">
+                        <button type="button" role="radio" data-holes="9">9ホール</button>
+                        <button type="button" role="radio" data-holes="18">18ホール</button>
+                    </div>
+                </div>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -115,7 +121,7 @@
         <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
-            <p>ボールを打って、<strong>少ない打数でカップに入れる</strong>ミニゴルフです。9つのホールを順に回り、<strong>9ホールの合計打数がいちばん少ない人</strong>が勝ちです。1〜4人（CPU を含む）で、交代で打ちます。</p>
+            <p>ボールを打って、<strong>少ない打数でカップに入れる</strong>ミニゴルフです。9つのホールを順に回り、<strong>9ホールの合計打数がいちばん少ない人</strong>が勝ちです。始める前に<strong>18ホール</strong>も選べます（後半の9ホールが足されます）。1〜4人（CPU を含む）で、交代で打ちます。</p>
             <h3 data-tab="打ち方">打ち方</h3>
             <p>盤を<strong>ドラッグして引き、離す</strong>と、引いたのと反対の向きにボールが転がります。引く長さが強さで、矢印と下のゲージで確かめられます。短すぎる引き方は、打たずに取り消されます。</p>
             <div data-pic="drag"></div>
@@ -130,6 +136,7 @@
                 <li><strong>斜面</strong>：矢印の向きにボールが流されます</li>
                 <li><strong>ブースター</strong>：通ると矢印の向きに加速します</li>
                 <li><strong>風車</strong>：回る羽根に当たると、はじかれます</li>
+                <li><strong>風</strong>（18ホールの後半）：札の矢印の向きに、転がるボールが流されます。数字が大きいほど強い風です</li>
             </ul>
             <div data-pic="sand"></div>
             <div data-pic="water"></div>

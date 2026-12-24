@@ -5,13 +5,12 @@
  * seat が null なら観戦者
  */
 
-import { HOLES } from './courses.js';
 import { COLOR_NAMES, MARKS, MAX_STROKES } from './game.js';
 
 export function createGameView(game, seat, { since = 0 } = {}) {
     const s = game.state;
     const over = game.isOver();
-    const def = HOLES[s.hole];
+    const def = game.holeDef;
     const players = game.players.map(p => ({
         id: p.id, name: p.name, isCPU: p.isCPU,
         color: p.id,
@@ -28,6 +27,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         current: game.current,
         first: game.first,
         hole: s.hole,
+        holes: game.holes.length,
         holeName: def.name,
         par: def.par,
         order: s.order.slice(),

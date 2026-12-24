@@ -6,6 +6,7 @@
  *   sand：砂（強く減速）、water：水たまり（入ると1打加えて元の位置から）
  *   slopes：斜面（path の中で、ax・ay の加速）、boosters：ブースター（dx・dy の向きへ加速）
  *   mills：風車（中心 cx・cy、羽根の数 arms、長さ length、角速度 omega（ラジアン/秒、正は時計まわり）、初めの向き phase）
+ *   wind：ホール全体に吹く風（ax・ay の加速。at は風の札を置く場所）
  *   route：スタートからカップまでの目安の道すじ（CPU とヒントが、進み具合を測るのに使う）
  */
 
@@ -76,6 +77,96 @@ export const HOLES = [
         route: [[20, 70], [50, 50], [96, 40], [136, 46]]
     }
 ];
+
+// 18ホールのコースで足す、後半の9ホール（風のある面を含む）
+const BACK_NINE = [
+    {
+        name: '追い風', par: 2,
+        tee: [20, 50], cup: [140, 50],
+        outline: 'M10 34 H150 V66 H10 Z',
+        wind: { ax: 16, ay: 0, at: [80, 26] },
+        route: [[20, 50], [140, 50]]
+    },
+    {
+        name: '横風', par: 3,
+        tee: [22, 46], cup: [136, 46],
+        outline: 'M10 18 H150 V82 H10 Z',
+        water: ['M64 62 H104 V82 H64 Z'],
+        wind: { ax: 0, ay: 20, at: [84, 10] },
+        route: [[22, 46], [136, 46]]
+    },
+    {
+        name: 'ジグザグ', par: 4,
+        tee: [24, 30], cup: [134, 70],
+        outline: 'M10 14 H150 V86 H10 Z',
+        islands: ['M52 14 H60 V62 H52 Z', 'M98 38 H106 V86 H98 Z'],
+        route: [[24, 30], [56, 74], [102, 26], [134, 70]]
+    },
+    {
+        name: '向かい風', par: 3,
+        tee: [22, 50], cup: [136, 50],
+        outline: 'M10 26 H150 V74 H10 Z',
+        sand: ['M70 26 H90 V42 H70 Z', 'M70 58 H90 V74 H70 Z'],
+        wind: { ax: -18, ay: 0, at: [80, 18] },
+        route: [[22, 50], [136, 50]]
+    },
+    {
+        name: '二つの風車', par: 3,
+        tee: [22, 50], cup: [140, 50],
+        outline: 'M10 22 H150 V78 H10 Z',
+        mills: [{ cx: 60, cy: 50, arms: 2, length: 15, omega: 1.2, phase: 0 }, { cx: 108, cy: 50, arms: 2, length: 15, omega: -1.5, phase: 1.2 }],
+        route: [[22, 50], [140, 50]]
+    },
+    {
+        name: '風の曲がり角', par: 3,
+        tee: [24, 75], cup: [123, 26],
+        outline: 'M10 60 H96 V10 H150 V90 H10 Z',
+        wind: { ax: 0, ay: -14, at: [60, 40] },
+        route: [[24, 75], [123, 75], [123, 26]]
+    },
+    {
+        name: '中の島', par: 3,
+        tee: [22, 50], cup: [138, 50],
+        outline: 'M10 10 H150 V90 H10 Z',
+        islands: ['M66 36 H94 V64 H66 Z'],
+        water: ['M66 10 H94 V22 H66 Z', 'M66 78 H94 V90 H66 Z'],
+        wind: { ax: 0, ay: -15, at: [80, 50] },
+        route: [[22, 50], [60, 30], [100, 30], [138, 50]]
+    },
+    {
+        name: '風の坂道', par: 3,
+        tee: [18, 50], cup: [140, 50],
+        outline: 'M10 20 H150 V80 H10 Z',
+        slopes: [{ path: 'M70 20 H108 V80 H70 Z', ax: -30, ay: 0 }],
+        boosters: [{ path: 'M48 42 H62 V58 H48 Z', dx: 1, dy: 0 }],
+        wind: { ax: 0, ay: 16, at: [80, 12] },
+        route: [[18, 50], [140, 50]]
+    },
+    {
+        name: '大詰め', par: 4,
+        tee: [22, 74], cup: [136, 28],
+        outline: 'M10 10 H150 V90 H10 Z',
+        islands: ['M10 50 H82 V56 H10 Z', 'M106 46 H150 V52 H106 Z'],
+        water: ['M62 10 H86 V24 H62 Z'],
+        mills: [{ cx: 110, cy: 73, arms: 2, length: 12, omega: 1.4, phase: 0.3 }],
+        wind: { ax: 12, ay: 0, at: [48, 30] },
+        route: [[22, 74], [94, 72], [94, 36], [136, 28]]
+    }
+];
+
+export const HOLES_18 = [...HOLES, ...BACK_NINE];
+// コースのホール数（指定がない・知らない値は、9ホール）
+export const normalizeHoles = (n) => (Number(n) === 18 ? 18 : 9);
+export const holesOf = (n) => (normalizeHoles(n) === 18 ? HOLES_18 : HOLES);
+
+// 風の強さの数字と、向きの矢印（rotate は、コースを90度回して描いているとき）
+export const windPower = (wind) => Math.round(Math.hypot(wind.ax, wind.ay) / 5);
+export function windArrow(wind, rotate = false) {
+    const x = rotate ? -wind.ay : wind.ax;
+    const y = rotate ? wind.ax : wind.ay;
+    if (Math.abs(x) >= Math.abs(y)) return x > 0 ? '→' : '←';
+    return y > 0 ? '↓' : '↑';
+}
 
 export const HOLE_COUNT = HOLES.length;
 export const TOTAL_PAR = HOLES.reduce((sum, h) => sum + h.par, 0);

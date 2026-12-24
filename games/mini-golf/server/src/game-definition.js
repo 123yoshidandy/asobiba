@@ -11,6 +11,7 @@
 
 import Game, { COMMAND_FIELDS, MIN_PLAYERS, MAX_PLAYERS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
+import { normalizeHoles } from '../../public/js/courses.js';
 import { runCpuStep, isCpuTurn, PROFILES, normalizeLevel } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
@@ -20,15 +21,17 @@ export default {
     allowCpu: true,
 
     settings: {
-        defaults: () => ({ level: 'normal' }),
+        defaults: () => ({ level: 'normal', holes: 9 }),
         validate: (patch, current) => ({
-            level: typeof patch?.level === 'string' ? normalizeLevel(patch.level) : normalizeLevel(current.level)
+            level: typeof patch?.level === 'string' ? normalizeLevel(patch.level) : normalizeLevel(current.level),
+            // 設定がない古い部屋は、9ホール
+            holes: normalizeHoles(patch?.holes ?? current.holes)
         })
     },
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）。CPU の強さは記録とは別に持つ
     create: ({ players, random, settings }) => {
-        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32) });
+        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), holes: settings?.holes });
         game.level = normalizeLevel(settings?.level);
         return game;
     },

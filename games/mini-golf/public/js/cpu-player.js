@@ -61,6 +61,17 @@ const powerForDistance = (d) => Math.min(1, Math.sqrt(2 * MU * d) / MAX_SHOT_SPE
 export function aimShot(game, seat) {
     const hole = game.hole;
     const ball = game.state.balls[seat];
+    const shot = straightShot(hole, ball);
+    if (!hole.wind) return shot;
+    // 風で流される分（おおよそ 加速×距離÷摩擦）だけ、風上を狙う
+    const d = (shot.power * MAX_SHOT_SPEED) ** 2 / (2 * MU);
+    const k = 0.7 * d / MU;
+    const x = Math.cos(shot.angle) * d - hole.wind.ax * k;
+    const y = Math.sin(shot.angle) * d - hole.wind.ay * k;
+    return { angle: atan2(y, x), power: powerForDistance(Math.hypot(x, y)) };
+}
+
+function straightShot(hole, ball) {
     const cup = hole.cup;
     const visible = (x, y) => lineClear(hole, ball.x, ball.y, x, y, BALL_R) && lineDry(hole, ball.x, ball.y, x, y);
     if (visible(cup[0], cup[1])) {

@@ -54,10 +54,10 @@ describe('オンライン対戦のゲームの定義', () => {
     });
 
     it('部屋の設定：CPU の強さ（旧い id は読み替え、知らない値は今の設定のまま）', () => {
-        expect(definition.settings.defaults()).toEqual({ level: 'normal' });
+        expect(definition.settings.defaults()).toEqual({ level: 'normal', holes: 9 });
         expect(definition.settings.validate({ level: 'easy' }, definition.settings.defaults()).level).toBe('easy');
         expect(definition.settings.validate({ level: 'hard' }, definition.settings.defaults()).level).toBe('strong');
-        expect(definition.settings.validate({ level: 5 }, { level: 'easy' })).toEqual({ level: 'easy' });
+        expect(definition.settings.validate({ level: 5 }, { level: 'easy' })).toEqual({ level: 'easy', holes: 9 });
         expect(definition.create({ players: [{ name: 'a' }, { name: 'b' }], random: createRandom(1), settings: { level: 'strong' } }).level).toBe('strong');
     });
 
