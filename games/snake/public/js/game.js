@@ -353,3 +353,6 @@ export function summary(game) {
         full: game.phase === 'done'
     };
 }
+
+// 一時停止の「最初から」を2回押しにするか（始まって、まだ終わっていないゲーム）
+export const restartLoses = (game) => game?.phase === 'play';
