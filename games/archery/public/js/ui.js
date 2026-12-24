@@ -7,6 +7,7 @@ import Shell, { $, fitCanvas, boardContext, artContext } from './shell.js';
 import { drawRange } from './render.js';
 import { save } from './storage.js';
 import { music } from './music.js';
+import Online from './online.js';
 
 const { W, H, CENTER } = rules;
 const FLY = 24;         // 矢が飛ぶ刻み
@@ -20,6 +21,19 @@ export default class UI extends Shell {
         this.anim = null;
         this.bind();
         this.bindField();
+        this.versus = new Online(this);
+        this.online = this.versus.lobby;
+    }
+
+    showScreen(name) {
+        super.showScreen(name);
+        $('screen-online').hidden = name !== 'online';
+    }
+
+    showTitle() {
+        this.versus?.stop();
+        super.showTitle();
+        $('online-button').hidden = !this.online?.available;
     }
 
     bindField() {
@@ -98,6 +112,7 @@ export default class UI extends Shell {
     }
 
     resize() {
+        this.versus?.resize();
         if ($('screen-game').hidden) return;
         this.scale = fitCanvas(this.canvas, $('field'), W, H);
         this.render();

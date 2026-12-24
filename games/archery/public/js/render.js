@@ -32,14 +32,24 @@ export function target(ctx, x, y, radius) {
     });
 }
 
-// 矢の印：あなたは丸、CPU は四角（色だけに頼らない）
+// オンラインの席の印（丸・四角・三角・ひし形）
+export const SEAT_MARKS = ['○', '□', '△', '◇'];
+const SEAT_COLORS = ['#7cf08a', '#ff9ee8', '#8fe8ff', '#ffb066'];
+
+// 矢の印：あなたは丸、CPU は四角（色だけに頼らない）。who が数なら、その席の印
 export function mark(ctx, x, y, who) {
+    const seat = who === 'you' ? 0 : who === 'cpu' ? 1 : who;
     ctx.lineWidth = 2;
     ctx.strokeStyle = '#000';
-    ctx.fillStyle = who === 'you' ? '#7cf08a' : '#ff9ee8';
+    ctx.fillStyle = SEAT_COLORS[seat];
     ctx.beginPath();
-    if (who === 'you') ctx.arc(x, y, 5, 0, Math.PI * 2);
-    else ctx.rect(x - 4.5, y - 4.5, 9, 9);
+    if (seat === 0) ctx.arc(x, y, 5, 0, Math.PI * 2);
+    else if (seat === 1) ctx.rect(x - 4.5, y - 4.5, 9, 9);
+    else {
+        const points = seat === 2 ? [[0, -6], [6, 5], [-6, 5]] : [[0, -6.5], [6.5, 0], [0, 6.5], [-6.5, 0]];
+        points.forEach(([dx, dy], i) => ctx[i ? 'lineTo' : 'moveTo'](x + dx, y + dy));
+        ctx.closePath();
+    }
     ctx.fill();
     ctx.stroke();
 }
