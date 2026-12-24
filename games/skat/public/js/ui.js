@@ -54,7 +54,7 @@ function saveSettings(settings) {
 // 負けの点の式。過大ビッドは、ビッド以上で最小の基本の点の倍数を2倍して引く
 export function lossText({ game, bid, result }) {
     const lost = -result.delta / 2;
-    return `負け：${lost} × 2 ＝ ${signed(result.delta)}${result.overbid ? `（${lost} は、ビッド ${bid} 以上の ${BASE[game]} の倍数）` : ''}`;
+    return `負け：${lost} × 2 ＝ ${signed(result.delta)}${result.overbid && game !== 'N' ? `（${lost} は、ビッド ${bid} 以上の ${BASE[game]} の倍数）` : ''}`;
 }
 
 export default class UI {
