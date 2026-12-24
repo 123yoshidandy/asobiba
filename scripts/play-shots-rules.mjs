@@ -131,6 +131,18 @@ export function describeProblems({ scrollWidth, buttons, texts, outside = [], cu
     return problems;
 }
 
+// 知らせの範囲（toast）が、盤（board。なければ null）に重なるか、画面の外に出ていれば、問題の文にする
+export function toastProblems({ toast, board }, viewport) {
+    const problems = [];
+    if (toast.left < -1 || toast.right > viewport.width + 1 || toast.top < -1 || toast.bottom > viewport.height + 1) problems.push('知らせが画面の外に出る');
+    if (board) {
+        const across = Math.min(toast.right, board.right) - Math.max(toast.left, board.left);
+        const down = Math.min(toast.bottom, board.bottom) - Math.max(toast.top, board.top);
+        if (across > OVERLAP && down > OVERLAP) problems.push(`知らせが盤に重なる（縦 ${Math.round(down)}px）`);
+    }
+    return problems;
+}
+
 // 結果の表。rows は { game, scene, image, problems: [文], note }
 export function formatShots(rows) {
     const cell = (text) => String(text).replaceAll('|', '／').replace(/\s+/g, ' ');
