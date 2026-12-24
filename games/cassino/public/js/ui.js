@@ -9,7 +9,7 @@
  * 手札の1枚を選ぶと、取れる・組める場の札が光る。場の札を押して選び、「取る」「組む」「置く」のどれかを押す
  */
 
-import { MIN_PLAYERS, MAX_PLAYERS, TARGET_CHOICES, normalizeTarget, valueOf, rankOf, isBuildId, captureProblem, buildProblem, buildValueOf, captureOptions, buildOptions, POINTS } from './game.js';
+import { MIN_PLAYERS, MAX_PLAYERS, TARGET_CHOICES, normalizeTarget, valueOf, rankOf, suitOf, isBuildId, BIG_CASSINO, LITTLE_CASSINO, captureProblem, buildProblem, buildValueOf, captureOptions, buildOptions, POINTS } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -33,6 +33,32 @@ const BANNER_MS = 1000;
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const clampCount = (count) => Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, Number(count) || 2));
+
+const SUIT_MARKS = { S: '♠', H: '♥', D: '♦', C: '♣' };
+const MOVE_CARDS = 4; // 直前の手の文に並べる札の数
+
+const shortCard = (card) => `${SUIT_MARKS[suitOf(card)]}${rankOf(card)}`;
+
+// 出した手（play の出来事）の文。出した札と場の札は、全員に見えている
+export function moveText(event) {
+    if (event.action === 'trail') return `${shortCard(event.card)}を置いた`;
+    if (event.action === 'build') return `${shortCard(event.card)}で ${event.build.value}の組を作った`;
+    // 大カシノ・小カシノは、省かれないように先に書く
+    const special = (card) => (card === BIG_CASSINO || card === LITTLE_CASSINO ? 0 : 1);
+    const cards = [...event.cards].sort((a, b) => special(a) - special(b));
+    const rest = cards.length - MOVE_CARDS;
+    return `${shortCard(event.card)}で ${cards.slice(0, MOVE_CARDS).map(shortCard).join('・')}${rest > 0 ? ` ほか${rest}枚` : ''} を取った`;
+}
+
+// 画面に残す直前の手：ほかの人の、いちばん新しい手。自分が出したあとと、ラウンドの始めは null
+export function lastMoveOf(events, you) {
+    for (let i = events.length - 1; i >= 0; i--) {
+        const event = events[i];
+        if (event.type === 'play') return event.seat === you ? null : event;
+        if (event.type === 'deal' && event.dealNo === 1) return null;
+    }
+    return null;
+}
 
 function loadSettings() {
     try {
@@ -134,6 +160,7 @@ export default class UI {
         this.display = null;
         this.view = this.controller.getView();
         this.lastSeq = this.view.events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は再生しない
+        this.lastMove = lastMoveOf(this.view.events, this.view.you);
         this.display = this.fromView(this.view);
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
@@ -419,6 +446,7 @@ export default class UI {
         case 'deal':
             this.display = this.withState(event, { hand: event.hand });
             this.picked = { card: null, take: [] };
+            if (event.dealNo === 1) this.lastMove = null;
             this.render();
             this.dealIn();
             if (event.dealNo === 1) this.toast(`第${event.round}ラウンド`);
@@ -431,6 +459,7 @@ export default class UI {
             const hand = mine ? this.display.hand.filter(c => c !== event.card) : this.display.hand;
             this.display = this.withState(event, { hand });
             if (mine) this.picked = { card: null, take: [] };
+            this.lastMove = mine ? null : event;
             this.render();
             if (event.action === 'trail') {
                 const target = $(`#table-cards > .card[data-card="${event.card}"]`);
@@ -654,6 +683,8 @@ export default class UI {
         let note = '';
         if (d.phase === 'play' && d.turn !== null) note = d.turn === this.view.you ? '' : `<b>${escapeHtml(this.nameOf(d.turn))}</b>の番`;
         if (d.table.length + d.builds.length === 0 && d.phase === 'play') note = note || '場に札がありません';
+        // ほかの人の直前の手は、自分が次に出すまで残す（番は、席の枠と下の欄でも分かる）
+        if (d.phase === 'play' && this.lastMove) note = `<b>${escapeHtml(this.nameOf(this.lastMove.seat))}</b>：${moveText(this.lastMove)}`;
         $('#field-note').innerHTML = note;
     }
 
@@ -712,22 +743,31 @@ export default class UI {
                 const build = this.problemOf('build');
                 let text;
                 let cls = '';
+                // 取るか組むか、両方選べるときは、両方を並べる
+                const both = (first, second) => `<span>取る：${first}</span><span>組む：${second}</span>`;
                 if (take.length === 0) {
                     text = captures.length + builds.length === 0 ? `${rankOf(card)}で取れる札・組める札はありません。場に置きます` : '場の札を選んで「取る」か「組む」。使わないなら「置く」';
                     cls = 'muted';
+                } else if (!capture && !build) {
+                    text = both(`${rankOf(card)} ＝ ${this.takeText(take)}`, `${buildValueOf(card, take, view.builds)} の組`);
+                    cls = 'both';
                 } else if (!capture) {
                     text = `取る：${rankOf(card)} ＝ ${this.takeText(take)}`;
                 } else if (!build) {
                     text = `組む：${buildValueOf(card, take, view.builds)} の組（${rankOf(card)} ＋ ${this.takeText(take)}）`;
+                } else if (captures.length > 0 && builds.length > 0 && capture !== build) {
+                    text = both(capture, build);
+                    cls = 'both warn';
                 } else {
                     text = (captures.length > 0 ? capture : build);
                     cls = 'warn';
                 }
+                // 取れる札を選んでいる間は、「置く」を目立たせない
                 const buttons = [
                     `<button class="btn tiny secondary" data-act="clear" aria-label="選び直す" title="選び直す">×</button>`,
-                    captures.length > 0 ? `<button class="btn secondary" data-act="capture" ${capture ? 'disabled' : ''}>取る</button>` : '',
+                    captures.length > 0 ? `<button class="btn ${capture ? 'secondary' : 'primary'}" data-act="capture" ${capture ? 'disabled' : ''}>取る</button>` : '',
                     builds.length > 0 ? `<button class="btn secondary" data-act="build" ${build ? 'disabled' : ''}>組む</button>` : '',
-                    `<button class="btn primary" data-act="trail" ${this.problemOf('trail') ? 'disabled' : ''}>置く</button>`
+                    `<button class="btn ${captures.length > 0 ? 'secondary' : 'primary'}" data-act="trail" ${this.problemOf('trail') ? 'disabled' : ''}>置く</button>`
                 ].join('');
                 html = `${label(text, cls)}<div class="act-buttons">${buttons}</div>`;
             }
