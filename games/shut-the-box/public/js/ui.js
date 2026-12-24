@@ -129,6 +129,7 @@ export default class UI {
         this.view = this.controller.getView();
         this.lastSeq = this.view.events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は動かさない
         this.selected = [];
+        this.hintCommand = null; // 前の対局のおすすめの印を残さない
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         this.render();
