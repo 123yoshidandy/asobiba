@@ -37,21 +37,27 @@ export function sanitize(command) {
     }
 }
 
-const level = levelSettings(normalizeLevel);
+// ロビーの設定：長さ（ふつう・短い）と CPU の強さ
+const level = levelSettings(normalizeLevel, {
+    base: {
+        defaults: () => ({ length: 'normal' }),
+        validate: (patch, current) => ({ length: ['normal', 'short'].includes(patch?.length) ? patch.length : current?.length ?? 'normal' })
+    }
+});
 
 export default {
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     allowCpu: true,
 
-    // ロビーで CPU の強さを選ぶ
+    // ロビーで長さと CPU の強さを選ぶ
     settings: level,
 
     // シードは、共通部品の乱数から作る（テストでは乱数を固定できる）
     // 部屋の CPU の強さは、ロビーで選ぶ
     create: ({ players, settings, random }) => new Game(
         level.players(players, settings),
-        { seed: Math.floor(random() * 2 ** 32) }
+        { seed: Math.floor(random() * 2 ** 32), short: settings?.length === 'short' }
     ),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する

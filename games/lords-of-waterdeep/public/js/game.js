@@ -18,7 +18,7 @@
 
 import {
     BASIC_SPACES, SPACE_BY_ID, HARBORS, BUILDINGS, BUILDING_BY_ID, QUESTS, QUEST_BY_ID, INTRIGUES, INTRIGUE_BY_ID,
-    LORDS, LORD_BY_ID, CUBES, RESOURCES, RESOURCE_NAME, FAVOR_OPTIONS, ROUNDS, gainText
+    LORDS, LORD_BY_ID, CUBES, RESOURCES, RESOURCE_NAME, FAVOR_OPTIONS, ROUNDS, BONUS_ROUND, SHORT_ROUNDS, SHORT_BONUS_ROUND, gainText
 } from './cards.js';
 import { nextRandom } from './random.js';
 
@@ -49,11 +49,14 @@ export function meets(res, req) {
 }
 
 export default class Game {
-    // players: [{ name, isCPU, cpuLevel }]、options: { seed }
+    // players: [{ name, isCPU, cpuLevel }]、options: { seed, short? }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数が合いません');
         this.setup = players.map(p => ({ name: p.name, isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
-        this.options = { seed: (options.seed ?? 1) >>> 0 };
+        // short は短いときだけ持つ（ない古い保存は、ふつう）
+        this.options = { seed: (options.seed ?? 1) >>> 0, ...(options.short === true ? { short: true } : {}) };
+        this.rounds = options.short === true ? SHORT_ROUNDS : ROUNDS;
+        this.bonusRound = options.short === true ? SHORT_BONUS_ROUND : BONUS_ROUND;
         this.rngState = this.options.seed;
         this.commands = [];
         this.logs = [];
@@ -651,9 +654,9 @@ export default class Game {
         this.round++;
         this.occupied = {};
         this.reassignSlot = -1;
-        if (this.round === 5) {
+        if (this.round === this.bonusRound) {
             this.players.forEach(p => { p.agents++; });
-            this.log('5ラウンド目。エージェントが1人ずつ増えた');
+            this.log(`${this.round}ラウンド目。エージェントが1人ずつ増えた`);
         }
         this.players.forEach(p => { p.agentsLeft = p.agents; });
         this.roundFirst = this.firstPlayer;
@@ -676,7 +679,7 @@ export default class Game {
     endRound() {
         this.occupied = {};
         this.ambassador.out = false;
-        if (this.round >= ROUNDS) {
+        if (this.round >= this.rounds) {
             this.finish();
             return;
         }

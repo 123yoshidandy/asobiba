@@ -13,7 +13,7 @@
 
 import { createRandom } from './random.js';
 import {
-    QUEST_BY_ID, LORD_BY_ID, BUILDING_BY_ID, CUBES, RESOURCES, UNIT, units, FAVOR_OPTIONS, ROUNDS
+    QUEST_BY_ID, LORD_BY_ID, BUILDING_BY_ID, CUBES, RESOURCES, UNIT, units, FAVOR_OPTIONS
 } from './cards.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
@@ -251,7 +251,7 @@ function rankQuests(game, seat, level) {
 }
 
 function roundsLeft(game) {
-    return Math.max(0, ROUNDS - game.round);
+    return Math.max(0, game.rounds - game.round);
 }
 
 // 達成したときに得る点の見込み
@@ -285,7 +285,7 @@ function plotValue(plot, left) {
 // これから置ける回数の見込み
 function placementsLeft(game, p) {
     let total = game.phase === 'place' || game.phase === 'ambassador' ? p.agentsLeft : 0;
-    for (let round = game.round + 1; round <= ROUNDS; round++) total += p.agents + (round >= 5 && game.round < 5 ? 1 : 0);
+    for (let round = game.round + 1; round <= game.rounds; round++) total += p.agents + (round >= game.bonusRound && game.round < game.bonusRound ? 1 : 0);
     return total;
 }
 
