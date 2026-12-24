@@ -25,6 +25,8 @@ const IDLE_PAUSE_MS = 20000;   // 打ち出したあと、何も操作しない�
 const MAX_STEPS_PER_FRAME = 10;
 const MAX_LOG = 60;
 
+const KEY_ROLES = { KeyZ: 'left', ArrowLeft: 'left', Slash: 'right', ArrowRight: 'right', Space: 'plunger' };
+
 const $ = (id) => document.getElementById(id);
 
 export default class UI {
@@ -290,6 +292,8 @@ export default class UI {
     toast(text) {
         const el = $('toast');
         el.textContent = text;
+        // 遊んでいる間の知らせは、フリッパーと落ち口に重ならない高さに出す
+        el.classList.toggle('in-play', !$('screen-game').hidden && !document.querySelector('dialog[open]'));
         el.classList.add('show');
         clearTimeout(this.toastTimer);
         this.toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
@@ -403,12 +407,46 @@ export default class UI {
     }
 
     onPointerUp(event) {
-        const role = this.pointers.get(event.pointerId);
+        this.lift(event.pointerId);
+    }
+
+    // 指かキーを1つ離す
+    lift(id) {
+        const role = this.pointers.get(id);
         if (!role) return;
-        this.pointers.delete(event.pointerId);
-        // 同じ役を押している指がほかに残っていれば、離さない
+        this.pointers.delete(id);
+        // 同じ役を押している指やキーがほかに残っていれば、離さない
         if ([...this.pointers.values()].includes(role)) return;
         this.release(role);
+    }
+
+    // キーは、指と同じ表（pointers）に 'key:コード' で入れる
+    onKeyDown(event) {
+        const role = KEY_ROLES[event.code];
+        if (!role || event.ctrlKey || event.metaKey || event.altKey || !this.gameActive()) return;
+        if (event.target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName ?? '')) return;
+        event.preventDefault(); // Space で、フォーカスのあるボタンを押さない
+        const id = `key:${event.code}`;
+        if (event.repeat || this.pointers.has(id)) return;
+        this.pointers.set(id, role);
+        this.press(role, true);
+    }
+
+    onKeyUp(event) {
+        const id = `key:${event.code}`;
+        if (this.pointers.has(id)) event.preventDefault();
+        this.lift(id);
+    }
+
+    // 押しているキーを全部離す。スプリングは、打ち出さずに取り消す
+    releaseKeys() {
+        for (const [id, role] of [...this.pointers]) {
+            if (typeof id !== 'string') continue;
+            if (role === 'plunger' && this.game && ![...this.pointers].some(([other, r]) => typeof other !== 'string' && r === role)) {
+                applyCommand(this.game, { type: 'plunger', cancel: true });
+                this.pointers.delete(id);
+            } else this.lift(id);
+        }
     }
 
     // ---------- 一時停止・ダイアログ ----------
@@ -457,6 +495,15 @@ export default class UI {
         dialog.querySelector('h2')?.focus();
     }
 
+    // 今のゲームを捨ててよいかの確かめ。purpose：'home'（タイトルへ戻る）か 'new'（新しいゲーム）
+    askLeave(purpose) {
+        this.leaveFor = purpose;
+        const again = purpose === 'new';
+        $('leave-title').textContent = again ? '新しいゲームを始めますか？' : 'タイトルへ戻りますか？';
+        $('leave-yes').textContent = again ? '新しいゲーム' : '戻る';
+        this.openDialog($('leave-dialog'));
+    }
+
     bind() {
         const field = $('field');
         field.addEventListener('pointerdown', (e) => this.onPointerDown(e));
@@ -472,16 +519,29 @@ export default class UI {
         window.addEventListener('blur', () => this.pause('画面を離れたので、一時停止しました'));
         window.addEventListener('pagehide', () => this.pause());
 
+        // キーボード。blur では、押しているキーも離した扱いにする（オンラインは一時停止しないので、ここで離す）
+        window.addEventListener('keydown', (e) => this.onKeyDown(e));
+        window.addEventListener('keyup', (e) => this.onKeyUp(e));
+        window.addEventListener('blur', () => this.releaseKeys());
+
         $('start').addEventListener('click', () => this.startGame());
         $('again').addEventListener('click', () => { $('result').close(); this.startGame(); });
         $('result-home').addEventListener('click', () => { $('result').close(); this.showTitle(); });
         $('pause').addEventListener('click', () => this.pause());
         $('resume-game').addEventListener('click', () => $('menu-dialog').close());
-        $('new-game').addEventListener('click', () => { this.menuAction = 'new'; $('menu-dialog').close(); });
+        $('new-game').addEventListener('click', () => {
+            // 打ち出したあとなら、確かめてから（確かめの間も、止めたまま）
+            const g = this.game;
+            const started = Boolean(g) && g.stats.launches > 0;
+            if (started) this.paused = true;
+            this.menuAction = started ? 'confirm-new' : 'new';
+            $('menu-dialog').close();
+        });
         $('menu-dialog').addEventListener('close', () => {
             const action = this.menuAction;
             this.menuAction = null;
             if (action === 'new') this.startGame();
+            else if (action === 'confirm-new') this.askLeave('new');
             else this.resume();
         });
         $('home').addEventListener('click', () => {
@@ -495,11 +555,18 @@ export default class UI {
                 return;
             }
             this.holdGame();
-            this.openDialog($('leave-dialog'));
+            this.askLeave('home');
         });
-        $('leave-yes').addEventListener('click', () => { $('leave-dialog').close(); this.showTitle(); });
+        $('leave-yes').addEventListener('click', () => { this.leaveConfirmed = true; $('leave-dialog').close(); });
         $('leave-no').addEventListener('click', () => $('leave-dialog').close());
-        $('leave-dialog').addEventListener('close', () => { if (!$('screen-game').hidden) this.openMenu(); });
+        $('leave-dialog').addEventListener('close', () => {
+            const confirmed = this.leaveConfirmed;
+            this.leaveConfirmed = false;
+            if (!confirmed) {
+                if (!$('screen-game').hidden) this.openMenu();
+            } else if (this.leaveFor === 'new') this.startGame();
+            else this.showTitle();
+        });
 
         const openHelp = () => this.openDialog($('help'));
         $('open-help-title').addEventListener('click', openHelp);

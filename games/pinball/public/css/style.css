@@ -232,6 +232,8 @@ dialog h2:focus-visible { outline: none; }
     transition: opacity .2s;
 }
 .toast.show { opacity: 1; }
+/* 遊んでいる間：台の中ほど（下の端をスプリングの案内より上にする） */
+.toast.in-play { top: 53%; bottom: auto; width: max-content; transform: translate(-50%, -100%); }
 
 @media (min-width: 700px) {
     #app { max-width: 720px; }
