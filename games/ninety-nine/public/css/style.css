@@ -464,3 +464,10 @@ dialog h2:focus-visible { outline: none; }
 /* 結果の窓の3つのボタンは、狭い画面でも1段に収める */
 #result .buttons { gap: 8px; }
 #result .buttons .btn { flex: 1 1 0; min-width: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+
+/* 狭い画面では、要望・不具合のボタンが外に出ないように、上の帯を詰める */
+@media (max-width: 440px) {
+    .topbar { gap: 4px; }
+    .topbar .icon-btn { width: 32px; }
+    .mode-info { padding: 4px 6px; font-size: 13px; }
+}
