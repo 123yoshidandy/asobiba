@@ -538,3 +538,9 @@ dialog h2:focus-visible { outline: none; }
 
 /* 結果の見出し：勝った人の名前が長いときは、省略記号で縮める */
 #sheet-title { min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* 狭い縦画面では、ラウンドの欄を詰めて、ボーナスの文が切れないようにする */
+@media (max-width: 440px) {
+    .round-info { gap: 4px; padding-left: 5px; padding-right: 5px; }
+    .round-info .tile-text.two { font-size: 10px; }
+}
