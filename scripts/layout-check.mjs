@@ -13,6 +13,7 @@
 //   node scripts/layout-check.mjs --site _site --portal-only  一覧ページだけ
 //   node scripts/layout-check.mjs --report <フォルダ>      分けて流した results.json を集めて、表を出す
 //   node scripts/layout-check.mjs --measure …            押す場所の大きさと文字の濃さの差も測り、measures.md に出す（失敗には数えない。layout-measure.mjs）
+//   node scripts/layout-check.mjs --turn・--text 1.3・--zoom 1.3 …  向き・字の大きさ・拡大を変えて、増える崩れだけを測る（上の検査の代わりに流す。layout-check-stress.mjs）
 // 結果は --out のフォルダ（省くと一時フォルダ）の results.json・results.md と、失敗した画面の PNG。失敗があれば終了コード1
 import { readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { join, dirname, resolve, sep } from 'node:path';
@@ -98,7 +99,7 @@ const startServer = (site) => startStaticServer((pathname) => resolveFile(pathna
 // ---- ページの中で動かす関数（toString して送る。外の変数は使えない）
 
 // 読み込む前に入れる：AudioContext と、共通の音のエンジンのプレイヤーを記録する
-function installProbe() {
+export function installProbe() {
     const state = { contexts: [], players: [], marked: {} };
     Object.defineProperty(window, '__layoutCheck', { value: state });
     const Original = window.AudioContext;
@@ -170,6 +171,8 @@ export function collectSnapshot(spec) {
     const state = window.__layoutCheck;
 
     const isVisible = (el) => {
+        // 閉じた details の中は、位置は取れても見えず押せない
+        if (el.checkVisibility && !el.checkVisibility()) return false;
         if (!el.isConnected) return false;
         const r = el.getBoundingClientRect();
         if (r.width < 1 || r.height < 1) return false;
@@ -294,7 +297,7 @@ export function collectSnapshot(spec) {
 }
 
 // 記録した要素を画面の中に出し、真ん中の座標を返す（押すのは本物のマウスの入力で行う）
-function markedCenter(role, index) {
+export function markedCenter(role, index) {
     const el = window.__layoutCheck.marked[role]?.[index];
     if (!el || !el.isConnected) return null;
     el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
@@ -622,6 +625,13 @@ function collectResults(dir) {
 
 async function main() {
     const options = parseArgs(process.argv.slice(2));
+    if (options.turn || options.text || options.zoom) {
+        // このファイルを読み込み返すので、使うときだけ読む
+        const stress = await import('./layout-check-stress.mjs');
+        if (options.report) stress.reportStress(options.report);
+        else await stress.runStress(options);
+        return;
+    }
     if (options.report) {
         const results = collectResults(options.report);
         console.log(formatMarkdown(results));
