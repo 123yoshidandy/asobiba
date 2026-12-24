@@ -4,6 +4,8 @@
  * 真ん中の縦の帯がバー、右端がベアオフした駒の置き場（下の人は下、上の人は上）
  */
 
+import { mirror } from './rules.js';
+
 const NS = 'http://www.w3.org/2000/svg';
 
 export const PW = 40;            // ポイントの幅
@@ -43,6 +45,10 @@ export const isTop = (k) => k >= 13;
 // 積む間隔（6個以上は詰める）
 const spacing = (n) => n <= 5 ? D : (PH - D) / (n - 1);
 
+// ナルディは2人が同じ向きに回るので、上の人の番号の直し方が変わる
+let nardi = false;
+export const setNardi = (on) => { nardi = !!on; };
+
 /**
  * 駒の中心の位置。owner の駒が、owner から見たポイント i（25 はバー、0 はベアオフ）の、下から index 番目
  * count：その場所の駒の数（詰め方に使う）
@@ -60,7 +66,7 @@ export function checkerXY(bottom, owner, i, index, count) {
         const y = mine ? BOTTOM - 6 - index * 11 : TOP + 6 + index * 11;
         return [TRAY_X + TRAY_W / 2, y];
     }
-    const k = mine ? i : 25 - i;
+    const k = mine ? i : mirror(i, nardi);
     const x = pointX(k);
     const sp = spacing(count);
     return [x, isTop(k) ? TOP + R + index * sp : BOTTOM - R - index * sp];

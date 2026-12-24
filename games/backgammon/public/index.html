@@ -55,12 +55,24 @@
                         <button type="button" role="radio" data-cube="off">なし</button>
                     </div>
                 </div>
-                <div class="setup-row"><span class="setup-label">駒</span>
-                    <div id="checkers" class="segmented" role="radiogroup" aria-label="駒の数">
-                        <button type="button" role="radio" data-short="off">15個</button>
-                        <button type="button" role="radio" data-short="on">8個（短い）</button>
+                <details class="more-settings">
+                    <summary>くわしい設定<span id="more-note"></span></summary>
+                    <div class="more-body">
+                        <div class="setup-row"><span class="setup-label">ルール</span>
+                            <div id="rule" class="segmented" role="radiogroup" aria-label="ルール">
+                                <button type="button" role="radio" data-nardi="off">ふつう</button>
+                                <button type="button" role="radio" data-nardi="on">ナルディ</button>
+                            </div>
+                        </div>
+                        <p id="nardi-note" class="nardi-note" hidden>ナルディにはダブルがないので、キューブは選べません</p>
+                        <div class="setup-row"><span class="setup-label">駒</span>
+                            <div id="checkers" class="segmented" role="radiogroup" aria-label="駒の数">
+                                <button type="button" role="radio" data-short="off">15個</button>
+                                <button type="button" role="radio" data-short="on">8個（短い）</button>
+                            </div>
+                        </div>
                     </div>
-                </div>
+                </details>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -148,6 +160,9 @@
             <p>決めた点数を先に取った人がマッチの勝ちです。自分の番のダイスを振る前に<strong>ダブル</strong>を提案できます。相手は<strong>受ける</strong>（ゲームの点が2倍になり、次にダブルできるのは受けた人）か、<strong>降りる</strong>（今の点で負け）を選びます。どちらかが初めてマッチの1点前になった次のゲームは、ダブルできません（クロフォード・ルール）。</p>
             <div data-pic="cube"></div>
             <p>投了、ジャコビー・ルール、ビーバー、自動のダブルはありません。1点先取ではキューブを使いません。</p>
+            <h3 data-tab="ナルディ">ナルディ</h3>
+            <p>タイトルの「くわしい設定」（オンラインはロビー）の「ルール」で選べます。全部の駒を自分の 24（<strong>頭</strong>）に積んで始め、2人とも同じ向きに回ります。<strong>相手の駒が1個でもあるポイントには入れません</strong>。打つことも、バーもありません。</p>
+            <p>頭から出せるのは、<strong>1回の番で1個</strong>です（最初の番が 3・3、4・4、6・6 なら2個）。相手の駒が1個も先にいないまま、<strong>6つ以上続けて塞ぐ</strong>ことはできません。点はふつうの勝ちが1点、相手が1個もベアオフしていなければ2点です。ダブリングキューブは使いません。</p>
             <h3>画面</h3>
             <p>動かせる駒の上の輪が光ります。駒を押すと、行き先に<strong>使う目の数</strong>が出るので、押して動かします。同じ行き先に2通りあるときは、途中で相手の駒を打たない順に動かします（打ちたいときは、途中の点を押して1つずつ）。動かせない駒を押すと理由が出ます。相手の欄には、直前の目と手（動かした人から見た点の番号）が残ります。「取り消し」でその番の動きを1つずつ戻し、「決定」で番を終えます。下の数字は<strong>ピップ数</strong>（ベアオフまでに要る目の合計）です。電球のボタンで、おすすめの手（動かす駒の点の番号と行き先）が出ます。一覧のボタンで、これまでの記録を見られます。</p>
         </div>

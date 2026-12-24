@@ -19,13 +19,14 @@ export const COMMAND_FIELDS = { roll: [], double: [], take: [], drop: [], play: 
 const MAX_EVENTS = 60;
 
 export default class Game {
-    // players: [{ name, isCPU }]、options: { seed, matchLength: 1・3・5・7（何点先取か）, cube: ダブリングキューブを使うか, short: 短い対局（駒8個） }
+    // players: [{ name, isCPU }]、options: { seed, matchLength: 1・3・5・7（何点先取か）, cube: ダブリングキューブを使うか, short: 短い対局（駒8個）, nardi: ナルディ（ダブリングキューブは使わない） }
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
         const seed = (options.seed ?? createSeed()) >>> 0;
         const matchLength = MATCH_LENGTHS.includes(options.matchLength) ? options.matchLength : 3;
         // short は短い対局のときだけ持つ（ない保存は、ふつうの15個）
-        this.options = { seed, matchLength, cube: options.cube !== false, ...(options.short === true ? { short: true } : {}) };
+        const nardi = options.nardi === true;
+        this.options = { seed, matchLength, cube: options.cube !== false && !nardi, ...(options.short === true ? { short: true } : {}), ...(nardi ? { nardi } : {}) };
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU }));
         this.score = [0, 0];
@@ -78,7 +79,7 @@ export default class Game {
     legal() {
         const s = this.state;
         if (s.phase !== 'move') return { max: 0, plays: [], keys: new Set() };
-        s.legalCache ??= legalPlays(s.board, s.turn, s.dice);
+        s.legalCache ??= legalPlays(s.board, s.turn, s.dice, this.options.nardi);
         return s.legalCache;
     }
 
@@ -142,7 +143,7 @@ export default class Game {
         const crawford = target > 1 && !this.crawfordDone && this.score.some(v => v === target - 1);
         if (crawford) this.crawfordDone = true;
         this.state = {
-            board: createBoard(startOf(this.options.short)),
+            board: createBoard(startOf(this.options.short, this.options.nardi)),
             phase: 'move',
             turn: 0,
             dice: null,
@@ -198,7 +199,7 @@ export default class Game {
         s.lastPlay = { seat, moves: played.moves };
         this.emit({ type: 'play', seat, dice: s.dice.slice(), moves: played.moves, before });
         if (s.board[seat][OFF] === checkersOf(this.options.short)) {
-            const kind = winKind(s.board, seat);
+            const kind = winKind(s.board, seat, this.options.nardi);
             this.endGame(seat, s.cube.value * kind, kind);
         } else {
             this.nextTurn();

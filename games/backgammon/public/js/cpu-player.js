@@ -10,7 +10,7 @@
  * - やさしい：通る手からでたらめに選ぶ。1割ほどだけ、ふつうの手を選ぶ。キューブもでたらめ
  */
 
-import { legalPlays, diceList, pipCount, hasContact, BAR, OFF } from './rules.js';
+import { legalPlays, diceList, pipCount, hasContact, mirror, BAR, OFF } from './rules.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
@@ -135,14 +135,39 @@ export function blotRisk(me, opp) {
     return total / 36;
 }
 
+// ナルディの形の値打ち：相手の通り道を塞いだポイントと、頭の駒の出し方
+function nardiShape(side, other) {
+    const total = checkerTotal(other);
+    let score = -side[24] * 1.2;
+    let run = 0;
+    let best = 0;
+    for (let i = 1; i <= 24; i++) {
+        const n = side[i];
+        const at = mirror(i, true);
+        let behind = 0;
+        for (let j = at + 1; j <= 24; j++) behind += other[j];
+        if (n > 0 && behind > 0) {
+            score += (behind / total) * (at >= 18 ? 4 : at >= 13 ? 3 : at >= 7 ? 2 : 1);
+            run++;
+            best = Math.max(best, run);
+        } else {
+            run = 0;
+        }
+        if (n > 2 && i !== 24) score -= (n - 2) * 0.7;
+    }
+    if (best >= 3) score += (best - 2) ** 2 * 2;
+    return score;
+}
+
 // 局面の値打ち（seat から見て）。onRoll：seat がこれから振る（ダブルの判断）か、相手が振る（動かしたあと）か
-export function evaluate(board, seat, { onRoll = false, risk = 1 } = {}) {
+export function evaluate(board, seat, { onRoll = false, risk = 1, nardi = false } = {}) {
     const me = board[seat];
     const opp = board[1 - seat];
     if (me[OFF] === checkerTotal(me)) return 1000;
     if (opp[OFF] === checkerTotal(opp)) return -1000;
     const pipDiff = pipCount(opp) - pipCount(me);
-    if (!hasContact(board)) return pipDiff + (onRoll ? ON_ROLL : -ON_ROLL) + (me[OFF] - opp[OFF]) * 0.5;
+    if (!hasContact(board, nardi)) return pipDiff + (onRoll ? ON_ROLL : -ON_ROLL) + (me[OFF] - opp[OFF]) * 0.5;
+    if (nardi) return pipDiff * 0.6 + (onRoll ? ON_ROLL : -ON_ROLL) * 0.6 + nardiShape(me, opp) - nardiShape(opp, me);
     let score = pipDiff + shape(me, opp) - shape(opp, me);
     if (onRoll) score += ON_ROLL + blotRisk(opp, me) * 0.5;
     else score -= ON_ROLL + blotRisk(me, opp) * risk;
@@ -164,34 +189,35 @@ export function winChance(board, seat) {
 // 手ごとの値打ち（行き着く盤が同じ手は1つ）。lookahead があれば、上位の手だけ、相手の21通りの目への応手まで読む
 export function scorePlays(board, seat, dice, profile = PROFILES.normal) {
     const risk = profile.risk ?? 1;
-    const scored = legalPlays(board, seat, dice).plays.map(p => ({ steps: p.steps, board: p.board, score: evaluate(p.board, seat, { risk }) }));
+    const nardi = !!profile.nardi;
+    const scored = legalPlays(board, seat, dice, nardi).plays.map(p => ({ steps: p.steps, board: p.board, score: evaluate(p.board, seat, { risk, nardi }) }));
     if (!profile.lookahead) return scored.map(({ steps, score }) => ({ steps, score }));
     scored.sort((a, b) => b.score - a.score);
     // 勝ち（1000）が見えているときは、先を読まずにそのまま
     if (scored[0].score >= 1000) return scored.slice(0, 1).map(({ steps, score }) => ({ steps, score }));
-    return scored.slice(0, profile.lookahead).map(x => ({ steps: x.steps, score: replyScore(x.board, seat, risk) }))
+    return scored.slice(0, profile.lookahead).map(x => ({ steps: x.steps, score: replyScore(x.board, seat, risk, nardi) }))
         .sort((a, b) => b.score - a.score);
 }
 
 // 相手が21通りの目（ゾロ目は1/36、ほかは2/36）を振ったとき、相手が（自分の評価で）選ぶ手のあとの、自分の値打ちの平均
-function replyScore(board, seat, risk) {
+function replyScore(board, seat, risk, nardi) {
     const opp = 1 - seat;
     let total = 0;
     for (let a = 1; a <= 6; a++) {
         for (let b = a; b <= 6; b++) {
             const weight = a === b ? 1 : 2;
-            const plays = legalPlays(board, opp, [a, b]).plays;
+            const plays = legalPlays(board, opp, [a, b], nardi).plays;
             let value;
             if (!plays.length) {
-                value = evaluate(board, seat, { onRoll: true });
+                value = evaluate(board, seat, { onRoll: true, nardi });
             } else {
                 let best = null;
                 let bestOpp = -Infinity;
                 for (const p of plays) {
-                    const v = evaluate(p.board, opp, { risk });
+                    const v = evaluate(p.board, opp, { risk, nardi });
                     if (v > bestOpp) { bestOpp = v; best = p; }
                 }
-                value = evaluate(best.board, seat, { onRoll: true });
+                value = evaluate(best.board, seat, { onRoll: true, nardi });
             }
             total += weight * value;
         }
@@ -244,7 +270,7 @@ export function chooseCpuCommand(game, seat = game.actors()[0], profile = PROFIL
     const plays = game.legal().plays;
     if (!plays.length) return null;
     if (rnd) return { type: 'play', steps: plays[Math.floor(random() * plays.length)].steps };
-    const noisy = scorePlays(s.board, s.turn, s.dice, profile)
+    const noisy = scorePlays(s.board, s.turn, s.dice, { ...profile, nardi: game.options.nardi })
         .map(x => ({ ...x, score: x.score + (random() - 0.5) * 2 * (profile.noise ?? 0) }))
         .sort((a, b) => b.score - a.score);
     if (random() < (profile.sloppy ?? 0)) {

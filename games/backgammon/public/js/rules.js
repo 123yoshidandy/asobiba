@@ -7,6 +7,11 @@
  * - i = 0：ベアオフした駒
  * p のポイント i は、相手から見るとポイント 25 - i になる
  *
+ * ナルディ（nardi が true）：2人とも同じ向きに回る。p のポイント i は、相手から見ると半周ずれた番号（mirror）になる
+ * - 全部の駒を頭（24）に積んで始める。相手の駒が1個でもあるポイントには入れない（打たないので、バーは使わない）
+ * - 頭から出せるのは、1回の番で1個。その人の最初の番が 3・3、4・4、6・6 なら2個
+ * - 相手の駒が1個も先にいないまま、6つ以上続けて塞ぐことはできない（1歩ごとに確かめる）
+ *
  * 1歩は [from, die]（どの駒を、どの目で動かすか）。ベアオフで目より大きく動かすときも、使った目で書く
  */
 
@@ -22,7 +27,36 @@ export const SHORT_CHECKERS = 8;
 export const SHORT_START = { 24: 2, 13: 2, 8: 2, 6: 2 };
 
 export const checkersOf = (short) => (short ? SHORT_CHECKERS : CHECKERS);
-export const startOf = (short) => (short ? SHORT_START : START);
+export const startOf = (short, nardi = false) => (nardi ? { 24: checkersOf(short) } : short ? SHORT_START : START);
+
+// p のポイント i（1〜24）が、相手から見て何番か
+export const mirror = (i, nardi = false) => (nardi ? (i + 11) % 24 + 1 : 25 - i);
+
+// ナルディの決まり。headFloor は、この番に頭へ残さないといけない駒の数（通った歩をなぞるだけなら -1）
+export const NARDI = { headFloor: -1 };
+export function turnRule(start, p, dice) {
+    const head = start[p][24];
+    const all = head === start[p].reduce((sum, n) => sum + n, 0);
+    const two = all && dice[0] === dice[1] && [3, 4, 6].includes(dice[0]);
+    return { headFloor: head - (two ? 2 : 1) };
+}
+
+// from の駒が to へ進むと、相手の駒が先にいないまま6つ以上続くか
+function traps(board, p, from, to) {
+    const me = board[p];
+    if (me[to] > 0) return false;
+    const has = (i) => i === to || me[i] - (i === from ? 1 : 0) > 0;
+    let low = to;
+    let high = to;
+    while (low > 1 && has(low - 1)) low--;
+    while (high < 24 && has(high + 1)) high++;
+    if (high - low + 1 < 6) return false;
+    let first = 25;
+    for (let i = low; i <= high; i++) first = Math.min(first, mirror(i, true));
+    // 相手は数の小さい方へ進む。塞いだ所より先（ベアオフを含む）に1個でもいればよい
+    for (let j = 0; j < first; j++) if (board[1 - p][j] > 0) return false;
+    return true;
+}
 
 export function createBoard(layout = START) {
     const side = () => {
@@ -43,14 +77,19 @@ export function allHome(side) {
 }
 
 // p の駒を from から die の目で動かした先（ベアオフは 0）。動かせなければ -1
-export function target(board, p, from, die) {
+// rule：ナルディの決まり（NARDI か turnRule）。バックギャモンは null
+export function target(board, p, from, die, rule = null) {
     const me = board[p];
     const opp = board[1 - p];
     if (!(from >= 1 && from <= BAR) || !(die >= 1 && die <= 6) || me[from] === 0) return -1;
     // バーに駒があれば、先に入れる
     if (me[BAR] > 0 && from !== BAR) return -1;
     const to = from - die;
-    if (to >= 1) return opp[25 - to] >= 2 ? -1 : to;
+    if (rule && from === 24 && me[24] <= rule.headFloor) return -1;
+    if (to >= 1) {
+        if (!rule) return opp[25 - to] >= 2 ? -1 : to;
+        return opp[mirror(to, true)] > 0 || traps(board, p, from, to) ? -1 : to;
+    }
     if (!allHome(me)) return -1;
     if (to === 0) return OFF;
     // 目より大きく動かしてベアオフできるのは、それより高いポイントに駒がないとき
@@ -59,8 +98,8 @@ export function target(board, p, from, die) {
 }
 
 // 1歩を動かした新しい盤。hit は相手のブロットを打ったか
-export function applyStep(board, p, from, die) {
-    const to = target(board, p, from, die);
+export function applyStep(board, p, from, die, rule = null) {
+    const to = target(board, p, from, die, rule);
     if (to < 0) throw new Error('動かせない駒です');
     const next = cloneBoard(board);
     const me = next[p];
@@ -70,7 +109,7 @@ export function applyStep(board, p, from, die) {
     if (to === OFF) {
         me[OFF]++;
     } else {
-        if (opp[25 - to] === 1) {
+        if (!rule && opp[25 - to] === 1) {
             opp[25 - to] = 0;
             opp[BAR]++;
             hit = true;
@@ -92,16 +131,22 @@ const without = (list, die) => {
 };
 
 // その目の並びで行ける手を、最後まで調べる（ゾロ目は動かす元を高い順に限って、同じ並びの重複を減らす）
-function explore(board, p, remaining, steps, maxFrom, out) {
+// seen（ナルディ）：歩の順で通る・通らないが変わるので順は絞らず、調べた盤は飛ばす
+function explore(board, p, remaining, steps, maxFrom, out, rule, seen) {
     let moved = false;
-    const doubles = remaining.length > 1 && remaining.every(d => d === remaining[0]);
+    const doubles = !rule && remaining.length > 1 && remaining.every(d => d === remaining[0]);
     for (const die of distinct(remaining)) {
         const rest = without(remaining, die);
         for (let from = Math.min(BAR, maxFrom); from >= 1; from--) {
-            if (target(board, p, from, die) < 0) continue;
+            if (target(board, p, from, die, rule) < 0) continue;
             moved = true;
-            const { board: next } = applyStep(board, p, from, die);
-            explore(next, p, rest, [...steps, [from, die]], doubles ? from : BAR, out);
+            const { board: next } = applyStep(board, p, from, die, rule);
+            if (seen) {
+                const key = `${boardKey(next)}:${rest.join('')}`;
+                if (seen.has(key)) continue;
+                seen.add(key);
+            }
+            explore(next, p, rest, [...steps, [from, die]], doubles ? from : BAR, out, rule, seen);
         }
     }
     if (!moved) out.push({ steps, board });
@@ -113,12 +158,13 @@ function explore(board, p, remaining, steps, maxFrom, out) {
  * - 片方しか使えず、どちらでも使えるときは、大きい目を使う
  * 返り値：{ max（使う目の数）, plays: [{ steps, board, key }], keys: 行き着く盤の Set }
  */
-export function legalPlays(board, p, dice) {
+export function legalPlays(board, p, dice, nardi = false) {
     const list = diceList(dice);
     const out = [];
+    const rule = nardi ? turnRule(board, p, dice) : null;
     // ゾロ目でなければ、目を使う順で結果が変わるので、explore が両方の順を調べる
-    explore(board, p, list, [], BAR, out);
-    const max = Math.max(0, ...out.map(x => x.steps.length));
+    explore(board, p, list, [], BAR, out, rule, rule ? new Set() : null);
+    const max = out.reduce((best, x) => Math.max(best, x.steps.length), 0);
     let plays = out.filter(x => x.steps.length === max);
     if (max === 1 && dice[0] !== dice[1]) {
         const high = Math.max(dice[0], dice[1]);
@@ -130,17 +176,17 @@ export function legalPlays(board, p, dice) {
         if (!seen.has(key)) seen.set(key, { steps: x.steps, board: x.board, key });
     }
     const unique = max === 0 ? [] : [...seen.values()];
-    return { max, plays: unique, keys: new Set(unique.map(x => x.key)) };
+    return { max, plays: unique, keys: new Set(unique.map(x => x.key)), rule };
 }
 
 // 途中まで動かした盤から、まだ通る手に行き着けるか（needed 歩を残りの目で動かして、keys のどれかになる）
-function canFinish(board, p, remaining, needed, keys) {
+function canFinish(board, p, remaining, needed, keys, rule) {
     if (needed === 0) return keys.has(boardKey(board));
     for (const die of distinct(remaining)) {
         const rest = without(remaining, die);
         for (let from = BAR; from >= 1; from--) {
-            if (target(board, p, from, die) < 0) continue;
-            if (canFinish(applyStep(board, p, from, die).board, p, rest, needed - 1, keys)) return true;
+            if (target(board, p, from, die, rule) < 0) continue;
+            if (canFinish(applyStep(board, p, from, die, rule).board, p, rest, needed - 1, keys, rule)) return true;
         }
     }
     return false;
@@ -152,7 +198,8 @@ function canFinish(board, p, remaining, needed, keys) {
  * 返り値：[{ from, die, to }]。通る手に行き着けない歩は入れない
  */
 export function nextSteps(start, p, dice, steps, legal = legalPlays(start, p, dice)) {
-    const played = playSteps(start, p, dice, steps);
+    const rule = legal.rule ?? null;
+    const played = playSteps(start, p, dice, steps, !!rule);
     if (!played) return [];
     const needed = legal.max - steps.length;
     if (needed <= 0) return [];
@@ -160,16 +207,17 @@ export function nextSteps(start, p, dice, steps, legal = legalPlays(start, p, di
     for (const die of distinct(played.remaining)) {
         const rest = without(played.remaining, die);
         for (let from = BAR; from >= 1; from--) {
-            const to = target(played.board, p, from, die);
+            const to = target(played.board, p, from, die, rule);
             if (to < 0) continue;
-            if (canFinish(applyStep(played.board, p, from, die).board, p, rest, needed - 1, legal.keys)) result.push({ from, die, to });
+            if (canFinish(applyStep(played.board, p, from, die, rule).board, p, rest, needed - 1, legal.keys, rule)) result.push({ from, die, to });
         }
     }
     return result;
 }
 
 // 歩を順に動かす。通らない歩があれば null。返り値：{ board, remaining（残りの目）, moves: [{ from, to, die, hit }] }
-export function playSteps(start, p, dice, steps) {
+export function playSteps(start, p, dice, steps, nardi = false) {
+    const rule = nardi ? turnRule(start, p, dice) : null;
     let board = start;
     let remaining = diceList(dice);
     const moves = [];
@@ -177,8 +225,8 @@ export function playSteps(start, p, dice, steps) {
         if (!Array.isArray(step) || step.length !== 2) return null;
         const [from, die] = step;
         if (!Number.isInteger(from) || !Number.isInteger(die) || !remaining.includes(die)) return null;
-        if (target(board, p, from, die) < 0) return null;
-        const r = applyStep(board, p, from, die);
+        if (target(board, p, from, die, rule) < 0) return null;
+        const r = applyStep(board, p, from, die, rule);
         moves.push({ from, to: r.to, die, hit: r.hit });
         board = r.board;
         remaining = without(remaining, die);
@@ -189,7 +237,7 @@ export function playSteps(start, p, dice, steps) {
 // その歩の並びが、ルールどおりの1番分の手か（目を使い切る数と、行き着く盤で確かめる）
 export function checkPlay(start, p, dice, steps, legal = legalPlays(start, p, dice)) {
     if (!Array.isArray(steps) || steps.length !== legal.max || legal.max === 0) return null;
-    const played = playSteps(start, p, dice, steps);
+    const played = playSteps(start, p, dice, steps, !!legal.rule);
     if (!played || !legal.keys.has(boardKey(played.board))) return null;
     return played;
 }
@@ -202,16 +250,25 @@ export function pipCount(side) {
 }
 
 // 勝ちの種類：1 シングル、2 ギャモン（負けた側が1個もベアオフしていない）、3 バックギャモン（さらに、バーか勝った側のインナーボードに駒がある）
-export function winKind(board, winner) {
+export function winKind(board, winner, nardi = false) {
     const loser = board[1 - winner];
     if (loser[OFF] > 0) return 1;
+    if (nardi) return 2;   // ナルディは2点まで
     if (loser[BAR] > 0) return 3;
     for (let i = 19; i <= 24; i++) if (loser[i] > 0) return 3;
     return 2;
 }
 
 // 互いの駒がまだすれ違うか（すれ違わなければ、ただの競走）
-export function hasContact(board) {
+export function hasContact(board, nardi = false) {
+    // ナルディ：どちらかの駒の先に、相手の駒がまだいれば、塞がれうる
+    if (nardi) {
+        return [0, 1].some(p => {
+            let rear = 24;
+            while (rear > 0 && !board[p][rear]) rear--;
+            return board[1 - p].some((n, j) => n > 0 && j >= 1 && j <= 24 && mirror(j, true) < rear);
+        });
+    }
     const back = (side) => {
         for (let i = BAR; i >= 1; i--) if (side[i] > 0) return i;
         return 0;
