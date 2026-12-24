@@ -10,7 +10,7 @@
  * - つよい：記録をすべて追い、相手ごとに、数字を持っている見込みを数える。見込み × 手に入る枚数
  *   （同じ数字を多く持つほど得。3枚持っていれば、ブックになる）がいちばん大きい手を選ぶ。外れて数字を知られる損も、少し見る
  * - ふつう：記録を見て「持っていると分かる相手と数字」を、3回に1回くらいは選ぶ。あとは、たまに多く持つ数字を選ぶ以外は、ほとんどでたらめ
- * - やさしい：ほとんどでたらめ（持っている数字と、聞ける相手を等しく選ぶ）
+ * - やさしい：当たりそうにない相手と数字を多めにたずねる（残りはほとんどでたらめ。ふつうの決め方は 5%）
  */
 
 import { RANKS, BOOK_SIZE, rankOf } from './game.js';
@@ -22,7 +22,7 @@ const HOLD_CHANCE = 0.95;    // たずねられていた数字を、まだ持っ
 const LACK_FACTOR = 0.15;    // 持っていないと答えた数字を、そのあと持つ見込み（元の見込みに掛ける）
 
 export const PROFILES = {
-    easy: { sensible: 0.15 },   // 85% はでたらめ（random）、15% はふつう（normal）で選ぶ
+    easy: { sensible: 0.05, poor: 0.6 }, // 5% はふつう、60% は当たりそうにない手、残りはでたらめ
     normal: { memory: 0.35, greedy: 0.35 },
     strong: { counting: true, book: 3, have: 1, hide: 0.3 },
     random: { random: true }    // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
@@ -34,8 +34,13 @@ export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つ�
 // 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）
 export const normalizeLevel = createNormalizeLevel();
 
-// やさしいは、1手ごとに「でたらめ」か「ふつう」かを引く
-const resolve = (profile, random) => (profile.sensible === undefined ? profile : random() < profile.sensible ? PROFILES.normal : PROFILES.random);
+// やさしいは、1手ごとに「ふつう」「へたな手」「でたらめ」のどれかを引く
+function resolve(profile, random) {
+    if (profile.sensible === undefined) return profile;
+    const r = random();
+    if (r < profile.sensible) return PROFILES.normal;
+    return r < profile.sensible + profile.poor ? { kind: 'poor', poor: true } : PROFILES.random;
+}
 
 // 今動かす CPU の席（手番の席が CPU のとき）
 export function cpuActors(game) {
@@ -103,6 +108,12 @@ export function decideCommand(view, random, profile = PROFILES.normal) {
     if (profile.random) return { type: 'ask', target: pick(targets, random), rank: pick(ranks, random) };
 
     const know = inferKnowledge(view);
+    if (profile.poor) {
+        // やさしい：持っている枚数の少ない数字を、持っていそうにない相手にたずねる
+        const all = ranks.flatMap(rank => targets.map(target => ({ command: { type: 'ask', target, rank }, value: holdChance(view, know, target, rank) * (1 + counts[rank]) })));
+        const least = Math.min(...all.map(o => o.value));
+        return pick(all.filter(o => o.value <= least + 1e-9), random).command;
+    }
     if (!profile.counting) {
         // ふつう：記録から「この相手はこの数字を持っている」と分かる組があれば、profile.memory の確率でそれをたずねる。
         // なければ、profile.greedy の確率でいちばん多く持つ数字を、そうでなければでたらめな数字を、でたらめな相手にたずねる
