@@ -201,9 +201,11 @@ function clockOf(view) {
     return { elapsed, countdown: view.phase === 'play' && elapsed < 0 };
 }
 
-const mySeat = (view) => view?.you ?? 0;
+// オンラインで観戦している（席がないので -1。問題は配られず、操作は出さない）
+const watching = () => Boolean(app.controller?.lobby?.spectator);
+const mySeat = (view) => view?.you ?? (watching() ? -1 : 0);
 const myResult = (view) => view?.players[mySeat(view)]?.result ?? null;
-const canPlay = (view) => !app.replay && view?.phase === 'play' && myResult(view) === null && !clockOf(view).countdown;
+const canPlay = (view) => !app.replay && !watching() && view?.phase === 'play' && myResult(view) === null && !clockOf(view).countdown;
 
 // ===== 更新 =====
 
@@ -357,7 +359,7 @@ function dieSvg(value) {
 }
 
 function renderTop(view) {
-    $('#round-label').textContent = `${Math.min(view.round, view.rounds)}/${view.rounds}`;
+    $('#round-label').textContent = `${watching() ? '観戦 ' : ''}${Math.min(view.round, view.rounds)}/${view.rounds}`;
     $('#die').innerHTML = dieSvg(view.die);
     $('#die').setAttribute('aria-label', `ダイスの目 ${view.die}`);
 }
@@ -493,10 +495,10 @@ function renderControls(view) {
     // 終局のあとは、操作の欄を「結果」に替える（結果の窓を開き直せる）
     const ended = view.phase === 'end' && !app.replay && app.resultExtra !== null;
     $('#result-button').hidden = !ended;
-    $('#flip').hidden = ended;
-    $('#give-up').hidden = ended;
+    $('#flip').hidden = ended || watching();
+    $('#give-up').hidden = ended || watching();
     $('#flip').disabled = !playing || !app.selected;
-    $('#hint').hidden = online || ended;
+    $('#hint').hidden = online || ended || watching();
     if (app.hintArmed === null) setText($('#hint'), 'ヒント');
     $('#hint').disabled = !(playing || (view.phase === 'collect' && view.collect.picker === mySeat(view)));
     $('#give-up').disabled = !playing;
@@ -548,8 +550,8 @@ function renderCollect(view) {
         button.disabled = !can;
         setHtml(button, `<span class="row-no">${row + 1}</span><span class="row-pawns">${pawns}</span><span class="row-gems">${shown}${more}</span>`);
     });
-    const myGems = view.players[me].gems;
-    setHtml($('#my-gems'), view.mode === 'race'
+    const myGems = view.players[me]?.gems;
+    setHtml($('#my-gems'), view.mode === 'race' && myGems
         ? `<span>あなたの宝石</span>${GEM_COLORS.map(c => `<span class="gem-count">${gemIcon(c, 'small')}${myGems[c]}</span>`).join('')}`
         : '');
 }
@@ -984,7 +986,8 @@ function finishGame(view) {
     }
     const mine = view.ranking.find(r => r.seat === me);
     const winners = view.ranking.filter(r => r.rank === 1);
-    music.play(mine.rank === 1 ? (winners.length > 1 ? 'notify' : 'win') : 'lose');
+    // 観戦者（順位がない）には、勝ちの音
+    music.play(!mine ? 'win' : mine.rank === 1 ? (winners.length > 1 ? 'notify' : 'win') : 'lose');
     app.resultExtra = {};
     renderControls(view);
     showResult(view, app.resultExtra);
@@ -1019,6 +1022,7 @@ function showResult(view, { record, best }) {
     $('#result-title').textContent = title;
     $('#result-body').innerHTML = body;
     $('#replay-button').hidden = Boolean(app.controller?.isOnline);
+    document.querySelector('#result-dialog [data-action="rematch"]').hidden = watching(); // 観戦者には「もう一度」を出さない
     openDialog($('#result-dialog'));
 }
 
