@@ -190,7 +190,8 @@ export function withClockUI(Base, { game, presets = FISCHER_PRESETS, seats = '#p
             const view = this.view ?? this.controller?.getView();
             if (view?.timedOut === null || view?.timedOut === undefined) return;
             const text = document.querySelector('#result-text, #result-detail');
-            if (text) text.textContent = '時間切れ';
+            const name = view.players?.[view.timedOut]?.name;
+            if (text) text.textContent = name ? `${name}の時間切れ` : '時間切れ';
         }
     };
 }
