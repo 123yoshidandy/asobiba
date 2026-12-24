@@ -12,6 +12,14 @@ describe('定義', () => {
         expect(definition.settings.validate({ points: 99, level: 'hard' }, definition.settings.defaults())).toEqual({ points: 7, level: 'strong', pucks: 1, moving: false });
         expect(definition.settings.validate({ points: 11 }, { points: 7, level: 'easy' })).toEqual({ points: 11, level: 'easy', pucks: 1, moving: false });
     });
+    it('保存から作り直したビューは、戻らないと決めた項目のほかは同じ', () => {
+        const a = make();
+        advanceTo(a, 600);
+        const b = definition.restore(JSON.parse(JSON.stringify(definition.persist(a))));
+        const kept = (view) => JSON.parse(JSON.stringify(view, (key, value) => (definition.notRestoredViewKeys.includes(key) ? undefined : value)));
+        expect(definition.notRestoredViewKeys).toEqual(['events']);
+        expect(kept(definition.view(b, 0))).toEqual(kept(definition.view(a, 0)));
+    });
     it('保存して読み直しても、同じように進む（CPU の席が続く）', () => {
         const a = make({ level: 'strong' });
         advanceTo(a, 500);

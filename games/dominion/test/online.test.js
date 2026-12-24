@@ -17,6 +17,22 @@ describe('オンライン対戦の部屋（ドミニオン）', () => {
     // 自分の手番の人の接続
     const currentOf = (a, b) => (a.last('state').view.currentPlayerId === 0 ? [a, b] : [b, a]);
 
+    it('リアルタイムでも、CPU の一手は打てたと返し、保存から作り直しても同じ状態になる', async () => {
+        const server = createTestServer(game);
+        const [a, b] = await server.createRoom(['あき', 'はる']);
+        await a.send('setSettings', { settings: { realtime: true } });
+        await a.send('start');
+        const room = await server.service.loadRoom(a.last('joined').roomCode);
+        const live = game.restore(structuredClone(room.game));
+        live.players[0].isCPU = true;
+        expect(game.cpu.step(live)).toBe(true);
+        const views = (target) => JSON.parse(JSON.stringify([0, 1].map(seat => game.view(target, seat, { since: 0 }))));
+        const restored = game.restore(JSON.parse(JSON.stringify(game.persist(live))));
+        restored.players[0].isCPU = true;
+        expect(views(restored)).toEqual(views(live));
+        expect(b.last('state')).toBeTruthy();
+    });
+
     it('ロビーで使うカードのセットを選べ、正しくない指定は受け付けない', async () => {
         const server = createTestServer(game);
         const [a, b] = await server.createRoom(['あき', 'はる']);

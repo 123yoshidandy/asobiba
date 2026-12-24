@@ -29,6 +29,10 @@ export default {
     rematch: 'host',
     perfectInformation: true,
 
+    // events は「今回のメッセージで進めた分に起きたこと」で、保存には持たない（作り直すと空。つなぎ直した端末に、過ぎた演出は流さない）
+    // 画面の音と波紋は端末側の予測から出し、反則の知らせはフレーム番号で1回だけにしている
+    notRestoredViewKeys: ['events'],
+
     settings: {
         defaults: () => ({ points: 7, level: 'normal', pucks: 1, moving: false }),
         validate: (patch, current) => ({
