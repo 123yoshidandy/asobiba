@@ -4,7 +4,7 @@
 //   検索・絞り込みの JS は scripts/portal/ から _site/portal/ に写す
 //   ログイン（名前だけ）と「自分の記録」の JS（scripts/portal/stats.js）も写し、netplay-kit の user-stats.js を横に置く（docs/user-stats.md）
 //   「記録」のダイアログの「履歴」タブ（月→日→1回ずつ。scripts/portal/history.js・history-view.js）も写す
-//   「いま立っている部屋」（全ゲームの待っている部屋。scripts/portal/rooms.js）も写す
+//   「いま立っている部屋」（全ゲームの待っている部屋。scripts/portal/rooms.js）も写す。部屋ができたときの音・通知（rooms-alert.js・room-notify-sw.js）も同じ
 //   お気に入り（カードの ☆ と「★ お気に入り」の絞り込み。scripts/portal/favorites.js）も写す
 //   「最近遊んだゲーム」（端末に残した、開いた時刻。scripts/portal/recent.js）と「よく遊んでいるゲーム」（記録の回数の順。同じファイル）も写す
 //   右上の歯車の「設定」ダイアログ（ログイン・横並びの欄の表示・サウンドの初期値。scripts/portal/settings.js・settings-model.js）も写す
@@ -411,6 +411,26 @@ ${modulePreloads(['page.js', 'stats.js', 'settings.js', 'rooms.js'])}
         #rooms { max-width: 1080px; margin: 0 auto; padding: 8px 16px 0; }
         #rooms[hidden] { display: none; }
         #rooms h2 { margin: 0 0 6px; font-size: 0.9rem; color: var(--muted); }
+        #rooms h2[hidden], #rooms-list[hidden], #rooms-note[hidden], #rooms-alert button[hidden] { display: none; }
+        /* 部屋ができたときの知らせの切り替え（rooms.js） */
+        #rooms-alert { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font-size: 0.8rem; color: var(--muted); }
+        #rooms-alert button { font: inherit; min-height: 44px; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; }
+        #rooms-alert button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+        #rooms-alert button[aria-pressed="true"]::before { content: "✓ "; }
+        #rooms-alert button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+        #rooms-note { margin: 4px 0 0; font-size: 0.75rem; color: var(--muted); }
+        #room-notice { position: fixed; z-index: 5; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; justify-content: center; padding: 0 12px; pointer-events: none; }
+        #room-notice > div { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 420px; padding: 10px 10px 10px 14px; border-radius: 14px; border: 1px solid var(--accent); background: var(--card); box-shadow: 0 4px 16px rgb(0 0 0 / 0.3); pointer-events: auto; }
+        #room-notice p { flex: 1 1 auto; min-width: 0; margin: 0; display: grid; font-size: 0.85rem; overflow-wrap: anywhere; }
+        #room-notice span { font-size: 0.75rem; color: var(--muted); }
+        #room-notice a, #room-notice button { flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; border-radius: 8px; font: inherit; font-size: 0.9rem; cursor: pointer; }
+        #room-notice a { padding: 0 14px; background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none; }
+        #room-notice button { border: 1px solid var(--line); background: transparent; color: inherit; }
+        #room-notice a:focus-visible, #room-notice button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+        @media (prefers-reduced-motion: no-preference) {
+            #room-notice > div { animation: room-notice-in 0.25s ease-out; }
+            @keyframes room-notice-in { from { opacity: 0; transform: translateY(12px); } }
+        }
         #rooms-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
         #rooms-list a { display: flex; align-items: baseline; gap: 8px; padding: 10px 12px; min-height: 44px; border-radius: 10px; background: var(--card); color: inherit; text-decoration: none; border-left: 4px solid var(--accent); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); }
         #rooms-list a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -493,6 +513,12 @@ ${modulePreloads(['page.js', 'stats.js', 'settings.js', 'rooms.js'])}
             <p class="settings-note">オンにすると、一覧を開き直したとき、前回の絞り込み・並び替え（検索の文字は除く）のまま表示します。URL に条件があるときは、URL を優先します</p>
         </fieldset>
         <fieldset class="settings-section">
+            <legend>部屋の知らせ</legend>
+            <label class="settings-row"><input type="checkbox" data-room-alert="roomSound">部屋ができたら音で知らせる</label>
+            <label class="settings-row"><input type="checkbox" data-room-alert="roomNotify">部屋ができたら端末にも通知</label>
+            <p class="settings-note" id="settings-room-note"></p>
+        </fieldset>
+        <fieldset class="settings-section">
             <legend>サウンドの初期値</legend>
             <label class="settings-row"><input type="radio" name="sound-default" value="on">オン</label>
             <label class="settings-row"><input type="radio" name="sound-default" value="off">オフ</label>
@@ -515,7 +541,14 @@ ${modulePreloads(['page.js', 'stats.js', 'settings.js', 'rooms.js'])}
     <section id="rooms" aria-labelledby="rooms-title" hidden>
         <h2 id="rooms-title">いま立っている部屋</h2>
         <ul id="rooms-list"></ul>
+        <div id="rooms-alert" role="group" aria-label="部屋の知らせ">
+            <span aria-hidden="true">部屋ができたら</span>
+            <button type="button" data-room-alert="roomSound" aria-pressed="false" aria-label="部屋ができたら音で知らせる">音で知らせる</button>
+            <button type="button" data-room-alert="roomNotify" aria-pressed="false" aria-label="部屋ができたら端末にも通知" hidden>端末にも通知</button>
+        </div>
+        <p id="rooms-note" role="status" hidden></p>
     </section>
+    <div id="room-notice" role="status" aria-live="polite"></div>
     <section id="filters" aria-label="検索と絞り込み" hidden>
         <form role="search">
             <input type="search" id="q" placeholder="名前で探す（例：かたん、Azul）" aria-label="ゲームの名前で探す" autocomplete="off" enterkeyhint="search">
