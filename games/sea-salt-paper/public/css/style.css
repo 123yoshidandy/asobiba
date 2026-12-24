@@ -511,3 +511,17 @@ dialog h2:focus-visible { outline: none; }
 .log-list { margin: 0; padding: 0 0 0 20px; max-height: 50dvh; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; font-size: 13px; line-height: 1.5; }
 .act-log.stolen { color: var(--sand); font-weight: 800; white-space: normal; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .btn.call.armed { outline: 2px solid var(--gold); }
+
+/* 色だけに頼らない印：札の右上に色の漢字（緑は黄緑、水は水色、薄は薄橙） */
+.card:not(.back, .empty, .under)::after { position: absolute; right: 6%; top: 4%; font-size: max(10px, 17cqw); font-weight: 800; line-height: 1.1; opacity: .85; pointer-events: none; }
+.card.c-darkBlue::after { content: '紺'; }
+.card.c-lightBlue::after { content: '水'; }
+.card.c-black::after { content: '黒'; }
+.card.c-yellow::after { content: '黄'; }
+.card.c-green::after { content: '緑'; }
+.card.c-purple::after { content: '紫'; }
+.card.c-grey::after { content: '灰'; }
+.card.c-lightOrange::after { content: '薄'; }
+.card.c-pink::after { content: '桃'; }
+.card.c-orange::after { content: '橙'; }
+.card.c-white::after { content: '白'; }
