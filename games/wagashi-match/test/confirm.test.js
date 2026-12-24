@@ -101,3 +101,30 @@ describe('時間制限の続き', () => {
         expect(begin('moves', 1)).toBe(false);
     });
 });
+
+describe('窓を開いている間の時間', () => {
+    const playing = (fields = {}) => Object.assign(Object.create(UI.prototype), {
+        covered: false, timerSince: null, timerArmed: true, race: null,
+        session: { elapsed: 0, done: false }, game: { over: false }, els: { game: { hidden: false } }
+    }, fields);
+
+    it('メニュー・遊び方を開いている間は止まり、閉じたら進む', () => {
+        vi.stubGlobal('document', { hidden: false });
+        const ui = playing();
+        ui.startTimer();
+        ui.setCovered(true);
+        expect(ui.timerSince).toBe(null);
+        ui.startTimer();
+        expect(ui.timerSince).toBe(null);
+        ui.setCovered(false);
+        expect(ui.timerSince).not.toBe(null);
+    });
+
+    it('オンラインは止めない', () => {
+        vi.stubGlobal('document', { hidden: false });
+        const ui = playing({ session: { elapsed: 0, done: false, online: true } });
+        ui.startTimer();
+        ui.setCovered(true);
+        expect(ui.timerSince).not.toBe(null);
+    });
+});
