@@ -1,0 +1,35 @@
+{
+    "name": "twelve-shapes",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "test": "vitest run",
+        "test:watch": "vitest"
+    },
+    "portal": {
+        "original": "Pentominoes",
+        "aliases": [
+            "ペントミノ",
+            "箱詰めパズル",
+            "形はめパズル"
+        ],
+        "genres": [
+            "パズル"
+        ],
+        "players": [
+            1
+        ],
+        "minutes": [
+            1,
+            20
+        ],
+        "weight": 2
+    },
+    "standards": {
+        "skip": {
+            "cpu": "1人で遊ぶゲームで、対戦相手の CPU はいない",
+            "online": "1人で遊ぶゲームで、オンライン対戦は作らない",
+            "game-definition": "オンライン対戦を持たない"
+        }
+    }
+}
