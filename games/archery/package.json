@@ -1,0 +1,38 @@
+{
+    "name": "archery",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "test": "vitest run",
+        "test:watch": "vitest"
+    },
+    "portal": {
+        "original": "Archery",
+        "aliases": [
+            "弓",
+            "ゆみ",
+            "的当て",
+            "的あて",
+            "弓道"
+        ],
+        "genres": [
+            "スポーツ"
+        ],
+        "players": [
+            1
+        ],
+        "minutes": [
+            2,
+            5
+        ],
+        "weight": 2
+    },
+    "standards": {
+        "skip": {
+            "online": "CPU との対戦だけを用意する（オンライン対戦は作らない）",
+            "game-definition": "オンライン対戦を持たない",
+            "undo": "射ち直せると、点を競う勝負にならない",
+            "hint": "やさしい・ふつうは着く所の印を出すので、別のおすすめは出さない"
+        }
+    }
+}
