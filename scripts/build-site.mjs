@@ -155,6 +155,18 @@ const filters = [
     group('label-sort', '並び', [chip('sort', '', '標準'), chip('sort', 'time', '短い順'), chip('sort', 'weight', 'かんたん順'), chip('sort', 'new', '新着順')])
 ].join('\n');
 
+// 入口の script がたどって import する JS を先に読み始める（import を1段ずつ読むと往復が重なり、検索欄が出るのが遅くなる）
+// history.js は「記録」を開いたときに stats.js が読むので、入れない
+function modulePreloads(scripts) {
+    const found = new Set(scripts);
+    for (const name of found) {
+        const source = readFileSync(join(site, PORTAL_DIR, name), 'utf8');
+        for (const [, spec] of source.matchAll(/^\s*import\s+(?:[^'"]*?from\s+)?['"]\.\/([^'"]+)['"]/gm)) found.add(spec);
+    }
+    return [...found].filter((name) => !scripts.includes(name))
+        .map((name) => `    <link rel="modulepreload" href="${PORTAL_DIR}/${name}">`).join('\n');
+}
+
 // ゲームを変えるときの選択肢（各ゲームのロビーの画面が読む）。オンライン対戦のあるゲームだけ
 writeFileSync(join(site, 'games.json'), JSON.stringify(entries.filter(entry => entry.online)
     .map(({ game, name }) => ({ game, name, online: true }))) + '\n');
@@ -191,6 +203,7 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
     <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
+${modulePreloads(['page.js', 'stats.js', 'settings.js', 'rooms.js'])}
     <meta name="apple-mobile-web-app-title" content="あそびば">
     <style>
         :root { color-scheme: light dark; --bg: #f4f1ea; --fg: #1f1d1a; --card: #fff; --muted: #6b665d; --line: #d9d3c7; --accent: #2f6fd0; --on-accent: #fff; --star: #e0a100; --brand-from: #d6420f; --brand-to: #c27200; --brand-shadow: rgb(255 255 255 / 0.7); }
@@ -560,7 +573,6 @@ ${cards}
     <script type="module" src="${PORTAL_DIR}/page.js"></script>
     <script type="module" src="${PORTAL_DIR}/stats.js"></script>
     <script type="module" src="${PORTAL_DIR}/settings.js"></script>
-    <script type="module" src="${PORTAL_DIR}/history.js"></script>
     <script type="module" src="${PORTAL_DIR}/rooms.js"></script>
 </body>
 </html>

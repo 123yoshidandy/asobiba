@@ -130,7 +130,21 @@ $('settings-logout').addEventListener('click', () => {
     accountChanged();
 });
 
+// タブの切り替えと「履歴」（history.js）は、「記録」を開くまで読まない
+let historyModule = null;
+const loadHistory = () => (historyModule ??= import('./history.js').then(() => true, () => { historyModule = null; return false; }));
+// 読み終わる前にタブを押したときは、読み終わってから押し直す
+let historyReady = false;
+for (const tab of document.querySelectorAll('#stats-dialog [role="tab"]')) {
+    tab.addEventListener('click', async () => {
+        if (historyReady || !(await loadHistory())) return;
+        historyReady = true;
+        tab.click();
+    });
+}
+
 $('stats-open').addEventListener('click', () => {
+    loadHistory().then((ok) => { historyReady ||= ok; });
     for (const { body } of panels) body.innerHTML = '<p class="stats-empty">読み込み中…</p>';
     dialog.showModal();
     refresh();
