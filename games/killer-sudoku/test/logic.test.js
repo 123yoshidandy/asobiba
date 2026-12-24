@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { generate, countSolutions, combosOf, nextDeduction, SPECS, geometry, bitOf } from '../public/js/puzzles/killer-sudoku/logic.js';
+import { generate, countSolutions, combosOf, nextDeduction, SPECS, geometry, bitOf, errorReason, restText } from '../public/js/puzzles/killer-sudoku/logic.js';
 import killer from '../public/js/puzzles/killer-sudoku/index.js';
 import STAGES from '../public/js/puzzles/killer-sudoku/stages.js';
 
@@ -115,5 +115,37 @@ describe('check', () => {
         const { errors, solved } = killer.check(puzzle, state);
         expect(solved).toBe(false);
         expect(errors.length).toBeGreaterThan(0);
+    });
+});
+
+describe('赤くなった理由と、ケージのメモ', () => {
+    const cages = [{ sum: 3, cells: [0, 1] }, { sum: 7, cells: [2, 8] }];
+    const puzzle = { size: 6, boxWidth: 3, boxHeight: 2, givens: new Array(36).fill(0), cages };
+    const gridOf = (pairs) => { const grid = new Array(36).fill(0); for (const [i, d] of pairs) grid[i] = d; return grid; };
+
+    it('行・ケージの合計の理由が、短い文で出る', () => {
+        expect(errorReason(puzzle, gridOf([]))).toBe('');
+        expect(errorReason(puzzle, gridOf([[0, 2], [5, 2]]))).toBe('同じ行に 2 が2つあります');
+        expect(errorReason(puzzle, gridOf([[0, 5]]))).toBe('ケージの合計 3 を超えています（いま 5）');
+        expect(errorReason(puzzle, gridOf([[2, 1], [8, 2]]))).toBe('ケージの合計が 7 になりません（いま 3）');
+    });
+
+    it('合計を超えるときは、のこりをマイナスで出さない', () => {
+        expect(restText(10, 12, 1)).toBe('いま 12 で、10 を超えています');
+        expect(restText(10, 9, 2)).toBe('いま 9、のこり 2 マスに入れると 10 を超えます');
+        expect(restText(10, 4, 2)).toBe('いま 4、のこり 2 マスで 6 です');
+    });
+
+    it('書いた数字は、同じケージのメモからも外れる（印のない入力は、前のまま）', () => {
+        const real = generate(1, 'hard');
+        const cage = real.cages.find(c => c.cells.length >= 2 && c.cells.some(a => c.cells.some(b => a !== b
+            && !geometry(real).peers[a].includes(b)))) ?? real.cages[0];
+        const [a, b] = cage.cells;
+        const noted = killer.applyInput(real, killer.initialState(real), { type: 'note', cell: b, value: 4 });
+        const next = killer.applyInput(real, noted, { type: 'set', cell: a, value: 4, cageNotes: true });
+        expect(next.notes[b]).toBe(0);
+        if (!geometry(real).peers[a].includes(b)) {
+            expect(killer.applyInput(real, noted, { type: 'set', cell: a, value: 4 }).notes[b]).toBe(1 << 4);
+        }
     });
 });
