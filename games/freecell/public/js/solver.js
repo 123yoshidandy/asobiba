@@ -12,7 +12,7 @@
  */
 
 import {
-    COLUMNS, CELLS, CELL0, FOUND0, COL0, RANKS, CARDS, MAX_NUMBER,
+    COLUMNS, CELL0, FOUND0, COL0, RANKS, CARDS, MAX_NUMBER,
     suitOf, rankOf, stacksOn, cloneState, moveCards, autoMoves, isWon, runLength, placeName, createGame, mixSeed
 } from './game.js';
 
@@ -33,7 +33,7 @@ export function disorder(state) {
             if (rank > min) score += 4;
             else min = rank;
             // 下の札に順に重なっていない札（まとめて動かせない切れ目）
-            if (i > 0 && !stacksOn(col[i], col[i - 1])) score += 1;
+            if (i > 0 && !stacksOn(col[i], col[i - 1], state.sameSuit)) score += 1;
         }
         if (!col.length) score -= 3;
     }
@@ -81,13 +81,13 @@ export function movesOf(state) {
     const toFoundation = (card, from) => {
         if (state.found[suitOf(card)] === rankOf(card)) moves.push([from, FOUND0 + suitOf(card), 1]);
     };
-    for (let i = 0; i < CELLS; i++) {
+    for (let i = 0; i < state.cells.length; i++) {
         const card = state.cells[i];
         if (card < 0) continue;
         toFoundation(card, CELL0 + i);
         for (let j = 0; j < COLUMNS; j++) {
             const col = state.cols[j];
-            if (col.length && stacksOn(card, col[col.length - 1])) moves.push([CELL0 + i, COL0 + j, 1]);
+            if (col.length && stacksOn(card, col[col.length - 1], state.sameSuit)) moves.push([CELL0 + i, COL0 + j, 1]);
         }
         if (emptyCol >= 0) moves.push([CELL0 + i, COL0 + emptyCol, 1]);
     }
@@ -95,7 +95,7 @@ export function movesOf(state) {
         const col = state.cols[i];
         if (!col.length) continue;
         const top = col[col.length - 1];
-        const run = runLength(col);
+        const run = runLength(col, state.sameSuit);
         toFoundation(top, COL0 + i);
         for (let j = 0; j < COLUMNS; j++) {
             if (j === i) continue;
@@ -103,7 +103,7 @@ export function movesOf(state) {
             if (!target.length) continue;
             // 行き先の一番上に重なる札は、ランクの差で決まる
             const count = rankOf(target[target.length - 1]) - rankOf(top);
-            if (count >= 1 && count <= run && count <= max && stacksOn(col[col.length - count], target[target.length - 1])) moves.push([COL0 + i, COL0 + j, count]);
+            if (count >= 1 && count <= run && count <= max && stacksOn(col[col.length - count], target[target.length - 1], state.sameSuit)) moves.push([COL0 + i, COL0 + j, count]);
         }
         if (emptyCol >= 0 && col.length > 1) {
             const count = Math.min(run, maxToEmpty, col.length - 1);
