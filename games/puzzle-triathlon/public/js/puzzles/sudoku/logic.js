@@ -16,16 +16,19 @@
  *   variant: 'twin'・'ring'（つながった盤）：9×9 の盤が2つ・4つ、角のブロックを共有する。boards は盤の左上の [行, 列]。
  *            マスは使う所だけに番号を振る（givens・values は、行ごと・左から並べた、使うマスの数の長さ）
  *   variant: 'knight'（桂馬）：桂馬の動きで届く2マスにも、同じ数字を置かない（まとまりではないので、peers と knight に入れる）
+ *   variant: 'sandwich'（サンドイッチ）：盤の外の数字は、その行・列の 1 と最大の数字（9。6×6 は 6）の間にある数字の合計。
+ *            sandwich は { rows: [行ごとの合計], cols: [列ごとの合計] }
+ *   variant: 'nonconsecutive'（非連続）：たて・よこにとなり合うマスに、1つ違いの数字を置かない
  * どの種類を作るかはシードで決まる（variantSeed）。2^40 より小さいシードは、ふつうの問題
  */
 
 import { createRandom, shuffle, randomInt } from '../../random.js';
 
-export const VARIANTS = ['standard', 'diagonal', 'jigsaw', 'greater', 'arrow', 'twin', 'ring', 'thermo', 'knight'];
+export const VARIANTS = ['standard', 'diagonal', 'jigsaw', 'greater', 'arrow', 'twin', 'ring', 'thermo', 'knight', 'sandwich', 'nonconsecutive'];
 // シードの置き場：ふだんの乱数のシード（2^32 未満）とは重ならない所。乱数に使うのは下の32ビットだけ
-const VARIANT_BASE = { diagonal: 2 ** 40, jigsaw: 2 ** 41, greater: 2 ** 42, arrow: 2 ** 43, twin: 2 ** 44, ring: 2 ** 45, thermo: 2 ** 46, knight: 2 ** 47 };
+const VARIANT_BASE = { diagonal: 2 ** 40, jigsaw: 2 ** 41, greater: 2 ** 42, arrow: 2 ** 43, twin: 2 ** 44, ring: 2 ** 45, thermo: 2 ** 46, knight: 2 ** 47, sandwich: 2 ** 48, nonconsecutive: 2 ** 49 };
 export const variantSeed = (variant, seed) => (VARIANT_BASE[variant] ?? 0) + (seed >>> 0);
-export const variantOfSeed = (seed) => (seed >= VARIANT_BASE.knight ? 'knight' : seed >= VARIANT_BASE.thermo ? 'thermo' : seed >= VARIANT_BASE.ring ? 'ring' : seed >= VARIANT_BASE.twin ? 'twin' : seed >= VARIANT_BASE.arrow ? 'arrow' : seed >= VARIANT_BASE.greater ? 'greater' : seed >= VARIANT_BASE.jigsaw ? 'jigsaw' : seed >= VARIANT_BASE.diagonal ? 'diagonal' : 'standard');
+export const variantOfSeed = (seed) => (seed >= VARIANT_BASE.nonconsecutive ? 'nonconsecutive' : seed >= VARIANT_BASE.sandwich ? 'sandwich' : seed >= VARIANT_BASE.knight ? 'knight' : seed >= VARIANT_BASE.thermo ? 'thermo' : seed >= VARIANT_BASE.ring ? 'ring' : seed >= VARIANT_BASE.twin ? 'twin' : seed >= VARIANT_BASE.arrow ? 'arrow' : seed >= VARIANT_BASE.greater ? 'greater' : seed >= VARIANT_BASE.jigsaw ? 'jigsaw' : seed >= VARIANT_BASE.diagonal ? 'diagonal' : 'standard');
 
 // 難しさごとの大きさと作り方（level 1：一つに決まるマスを探すだけで解ける。level 2：候補をしぼる理屈も使う）
 export const SPECS = {
@@ -160,13 +163,97 @@ function remember(key, geo) {
 // 最初からある数字と書いた数字を合わせた盤
 export const filledGrid = (puzzle, values) => puzzle.givens.map((g, i) => g || values[i] || 0);
 
-// ---------- 大小・矢印・温度計の決まり ----------
+// ---------- 大小・矢印・温度計・サンドイッチ・非連続の決まり ----------
 
 const lowOf = (mask) => 31 - Math.clz32(mask & -mask);
 const highOf = (mask) => 31 - Math.clz32(mask);
-export const hasExtra = (puzzle) => Boolean(puzzle.signs || puzzle.arrows || puzzle.thermos);
+export const hasExtra = (puzzle) => Boolean(puzzle.signs || puzzle.arrows || puzzle.thermos || puzzle.sandwich || puzzle.variant === 'nonconsecutive');
 
-// 大小の印・矢印の合計・温度計から、候補をしぼれなくなるまでしぼる。1つでも減れば true
+// たて・よこにとなり合う2マスの組
+const sideCache = new Map();
+function sidePairs(size) {
+    if (!sideCache.has(size)) {
+        const pairs = [];
+        for (let i = 0; i < size * size; i++) {
+            if (i % size < size - 1) pairs.push([i, i + 1]);
+            if (i < size * (size - 1)) pairs.push([i, i + size]);
+        }
+        sideCache.set(size, pairs);
+    }
+    return sideCache.get(size);
+}
+
+// 両端（1 と最大の数字）の間に入る数字の組を、[何マスか][合計] で引く
+const fillingCache = new Map();
+function fillings(size) {
+    if (!fillingCache.has(size)) {
+        const table = Array.from({ length: size - 1 }, () => []);
+        const digits = Array.from({ length: size - 2 }, (_, i) => i + 2);
+        for (let pick = 0; pick < 1 << digits.length; pick++) {
+            let mask = 0;
+            let sum = 0;
+            let count = 0;
+            digits.forEach((d, i) => { if (pick & (1 << i)) { mask |= bitOf(d); sum += d; count++; } });
+            (table[count][sum] ??= []).push(mask);
+        }
+        fillingCache.set(size, table);
+    }
+    return fillingCache.get(size);
+}
+
+// 盤の外の数字がかかる行と列：[マスの並び, 合計]
+const sandwichLines = (puzzle) => {
+    const { size } = puzzle;
+    const at = Array.from({ length: size }, (_, i) => i);
+    return [
+        ...puzzle.sandwich.rows.map((sum, r) => [at.map(c => r * size + c), sum]),
+        ...puzzle.sandwich.cols.map((sum, c) => [at.map(r => r * size + c), sum])
+    ];
+};
+
+// 1本の行（列）で、合計に合う両端の置き場と間の数字の組を全部試し、マスごとに残れる数字を返す
+function sandwichSupport(size, masks, sum) {
+    const one = bitOf(1);
+    const top = bitOf(size);
+    const middle = ((1 << size) - 1) & ~3;
+    const support = new Array(size).fill(0);
+    for (let p = 0; p < size; p++) {
+        for (let q = p + 1; q < size; q++) {
+            const forward = Boolean(masks[p] & one && masks[q] & top);
+            const backward = Boolean(masks[p] & top && masks[q] & one);
+            if (!forward && !backward) continue;
+            for (const set of fillings(size)[q - p - 1][sum] ?? []) {
+                const rest = middle & ~set;
+                let inside = 0;
+                let outside = 0;
+                let fits = true;
+                for (let i = 0; i < size && fits; i++) {
+                    if (i === p || i === q) continue;
+                    const within = i > p && i < q;
+                    const left = masks[i] & (within ? set : rest);
+                    if (!left) fits = false;
+                    else if (within) inside |= left;
+                    else outside |= left;
+                }
+                if (!fits || inside !== set || outside !== rest) continue;
+                for (let i = 0; i < size; i++) {
+                    if (i !== p && i !== q) support[i] |= masks[i] & (i > p && i < q ? set : rest);
+                }
+                if (forward) {
+                    support[p] |= one;
+                    support[q] |= top;
+                }
+                if (backward) {
+                    support[p] |= top;
+                    support[q] |= one;
+                }
+            }
+        }
+    }
+    return support;
+}
+
+// 大小の印・矢印の合計・温度計・外の合計・非連続の決まりから、候補をしぼれなくなるまでしぼる。1つでも減れば true
 export function restrict(puzzle, geo, grid, cand) {
     if (!hasExtra(puzzle)) return false;
     const maskOf = (i) => (grid[i] ? bitOf(grid[i]) : cand[i]);
@@ -204,6 +291,25 @@ export function restrict(puzzle, geo, grid, cand) {
                 high = highOf(mask);
             }
         }
+        for (const [cells, sum] of puzzle.sandwich ? sandwichLines(puzzle) : []) {
+            const support = sandwichSupport(geo.size, cells.map(maskOf), sum);
+            cells.forEach((cell, i) => { if (keep(cell, support[i])) again = true; });
+        }
+        if (puzzle.variant === 'nonconsecutive') {
+            // となりに「1つ違いでない数字」が残らない候補は消す
+            for (const [a, b] of sidePairs(geo.size)) {
+                for (const [from, to] of [[a, b], [b, a]]) {
+                    if (grid[from]) continue;
+                    const other = maskOf(to);
+                    let left = 0;
+                    for (let mask = cand[from]; mask; mask &= mask - 1) {
+                        const d = lowOf(mask);
+                        if (other & ~(7 << (d - 1))) left |= bitOf(d);
+                    }
+                    if (keep(from, left)) again = true;
+                }
+            }
+        }
         for (const cells of puzzle.arrows ?? []) {
             // 合計が合う組み合わせを全部試し（同じ行・列・ブロックのマスは違う数字）、出てきた数字だけ残す
             const [head, ...path] = cells;
@@ -233,11 +339,21 @@ export function restrict(puzzle, geo, grid, cand) {
     return changed;
 }
 
-// 書いた数字が大小・矢印・温度計の決まりに反しているマス
+// 書いた数字が大小・矢印・温度計・外の合計・非連続の決まりに反しているマス
 export function extraClashes(puzzle, grid) {
     const clash = [];
     if (puzzle.variant === 'knight') {
         geometry(puzzle).knight.forEach((list, i) => list.forEach(p => { if (p > i && grid[i] && grid[i] === grid[p]) clash.push(i, p); }));
+    }
+    if (puzzle.variant === 'nonconsecutive') {
+        for (const [a, b] of sidePairs(puzzle.size)) if (grid[a] && grid[b] && Math.abs(grid[a] - grid[b]) === 1) clash.push(a, b);
+    }
+    // サンドイッチは、両端と間が全部埋まった行（列）で合計を比べる
+    for (const [cells, sum] of puzzle.sandwich ? sandwichLines(puzzle) : []) {
+        const ends = [1, puzzle.size].map(d => cells.findIndex(cell => grid[cell] === d));
+        if (ends.includes(-1)) continue;
+        const span = cells.slice(Math.min(...ends), Math.max(...ends) + 1);
+        if (span.every(cell => grid[cell]) && span.slice(1, -1).reduce((total, cell) => total + grid[cell], 0) !== sum) clash.push(...span);
     }
     for (const [big, small] of puzzle.signs ?? []) if (grid[big] && grid[small] && grid[big] <= grid[small]) clash.push(big, small);
     for (const cells of puzzle.thermos ?? []) {
@@ -251,7 +367,7 @@ export function extraClashes(puzzle, grid) {
     return clash;
 }
 
-// 大小・矢印・温度計の盤の解の数え上げ：マスを1つ決めるたびに、候補をしぼり直す
+// 決まりを足した盤の解の数え上げ：マスを1つ決めるたびに、候補をしぼり直す
 function countWithExtra(puzzle, geo, grid, limit) {
     let count = 0;
     let first = null;
@@ -643,13 +759,59 @@ function thermosOf(geo, full, random) {
 }
 
 // 大小・矢印で最初から出す数字の下限（少なくしすぎると長くなり、多いと印が要らなくなる）
-const EXTRA_MIN_GIVENS = { greater: { easy: 0, normal: 18, hard: 0 }, arrow: { easy: 0, normal: 24, hard: 0 }, thermo: { easy: 0, normal: 16, hard: 0 } };
+const EXTRA_MIN_GIVENS = { greater: { easy: 0, normal: 18, hard: 0 }, arrow: { easy: 0, normal: 24, hard: 0 }, thermo: { easy: 0, normal: 16, hard: 0 }, sandwich: { easy: 0, normal: 24, hard: 0 }, nonconsecutive: { easy: 0, normal: 18, hard: 0 } };
+
+// 埋まった盤の、外の合計
+function sandwichOf(size, full) {
+    const sum = (line) => {
+        const [a, b] = [line.indexOf(1), line.indexOf(size)].sort((x, y) => x - y);
+        return line.slice(a + 1, b).reduce((total, d) => total + d, 0);
+    };
+    const at = Array.from({ length: size }, (_, i) => i);
+    return { rows: at.map(r => sum(at.map(c => full[r * size + c]))), cols: at.map(c => sum(at.map(r => full[r * size + c]))) };
+}
+
+// 非連続の埋まった盤。候補の少ないマスから埋め、行き詰まりは早めに戻る。節の数が limit を超えたらあきらめる（null）
+function nonconsecutiveGrid(base, random, limit = 1500) {
+    const geo = geometry(base);
+    const sides = Array.from({ length: geo.n }, () => []);
+    for (const [a, b] of sidePairs(geo.size)) {
+        sides[a].push(b);
+        sides[b].push(a);
+    }
+    let nodes = 0;
+    const fill = (grid, cand) => {
+        if (++nodes > limit) return null;
+        let best = -1;
+        for (let i = 0; i < geo.n; i++) {
+            if (grid[i]) continue;
+            if (!cand[i]) return null;
+            if (best < 0 || bitCount(cand[i]) < bitCount(cand[best])) best = i;
+        }
+        if (best < 0) return grid;
+        for (const d of shuffle(digitsOf(cand[best]), random)) {
+            const nextGrid = grid.slice();
+            const nextCand = cand.slice();
+            place(geo, nextGrid, nextCand, best, d);
+            for (const p of sides[best]) nextCand[p] &= ~(7 << (d - 1));
+            const found = fill(nextGrid, nextCand);
+            if (found) return found;
+            if (nodes > limit) return null;
+        }
+        return null;
+    };
+    return fill(new Array(geo.n).fill(0), new Array(geo.n).fill(geo.full));
+}
 
 function generateExtra(variant, difficulty, spec, random) {
     const base = { size: spec.size, boxWidth: spec.boxWidth, boxHeight: spec.boxHeight };
     const geo = geometry(base);
-    const full = fullGrid(base, random);
-    const extra = variant === 'greater' ? { signs: signsOf(geo, full) }
+    let full = null;
+    if (variant === 'nonconsecutive') while (!full) full = nonconsecutiveGrid(base, random);
+    else full = fullGrid(base, random);
+    const extra = variant === 'nonconsecutive' ? {}
+        : variant === 'sandwich' ? { sandwich: sandwichOf(spec.size, full) }
+            : variant === 'greater' ? { signs: signsOf(geo, full) }
         : variant === 'thermo' ? { thermos: thermosOf(geo, full, random) }
             : { arrows: arrowsOf(geo, full, random) };
     return dig({ ...base, variant, ...extra }, { ...spec, minGivens: EXTRA_MIN_GIVENS[variant][difficulty] }, full.slice(), random);
@@ -778,7 +940,7 @@ export function generate(seed, difficulty = 'normal') {
     const random = createRandom(seed);
     const variant = variantOfSeed(seed);
     if (LINKED[variant]) return generateLinked(variant, difficulty, random);
-    if (variant === 'greater' || variant === 'arrow' || variant === 'thermo') return generateExtra(variant, SPECS[difficulty] ? difficulty : 'normal', spec, random);
+    if (['greater', 'arrow', 'thermo', 'sandwich', 'nonconsecutive'].includes(variant)) return generateExtra(variant, SPECS[difficulty] ? difficulty : 'normal', spec, random);
     if (variant !== 'standard') return generateVariant(variant, spec, random);
     const base = { size: spec.size, boxWidth: spec.boxWidth, boxHeight: spec.boxHeight };
     let puzzle = null;

@@ -29,6 +29,7 @@ const CSS = `
 .sdk .thermo circle { fill: var(--ink-faint); }
 .sdk .thermo polyline { fill: none; stroke: var(--ink-faint); stroke-width: .26; stroke-linecap: round; stroke-linejoin: round; }
 .sdk .arrow { fill: none; stroke: var(--ink-faint); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.sdk .clue { fill: var(--ink); font-weight: 700; }
 .sdk .given { fill: var(--ink); font-weight: 800; }
 .sdk .value { fill: var(--accent-strong); font-weight: 600; }
 .sdk .value.error { fill: var(--error); }
@@ -64,6 +65,7 @@ const PAD_GAP = 10;
 const PAD_ROW = 44;
 const NAV_HEIGHT = 72; // つながった盤の、小さな図と盤の切り替え
 const MAP_SIZE = 68;
+const CLUE_MARGIN = 0.8; // サンドイッチの外の数字を置く幅（マスを1として）
 
 export function render(container, puzzle, initial, { onInput = () => {}, readOnly = false } = {}) {
     injectStyle('sudoku', CSS);
@@ -84,9 +86,10 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let lastHighlight = '';
     let prevGrid = null;   // 前に描いた数字（新しく置いた数字だけを軽く出すため）
     let wasSolved = false;
+    const margin = puzzle.sandwich ? CLUE_MARGIN : 0; // 盤の左と上の余白
 
     const root = el('div', { class: 'sdk' });
-    const board = svg('svg', { viewBox: `0 0 ${size} ${size}`, role: 'img', 'aria-label': '盤面' });
+    const board = svg('svg', { viewBox: `${-margin} ${-margin} ${size + margin} ${size + margin}`, role: 'img', 'aria-label': '盤面' });
     root.append(board);
 
     // 動かない部分：背景・マス（選択やヒントの色）・罫線
@@ -148,6 +151,16 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const tip = [mx + ux * 0.09, my + uy * 0.09];
         const end = (side) => [mx - ux * 0.07 - uy * side * 0.15, my - uy * 0.07 + ux * side * 0.15];
         board.append(svg('polyline', { class: 'sign', points: [end(1), tip, end(-1)].join(' '), 'vector-effect': 'non-scaling-stroke' }));
+    }
+    // サンドイッチ：左に行の合計、上に列の合計
+    if (puzzle.sandwich) {
+        for (const [list, at] of [[puzzle.sandwich.rows, (i) => ({ x: -margin / 2, y: i + 0.5 })], [puzzle.sandwich.cols, (i) => ({ x: i + 0.5, y: -margin / 2 })]]) {
+            list.forEach((sum, i) => {
+                const text = svg('text', { class: 'clue', ...at(i), 'font-size': 0.48 });
+                text.textContent = String(sum);
+                board.append(text);
+            });
+        }
     }
     // 共有するブロックの印（盤を切り替えるたびに描き直す）
     const sharedLayer = svg('g');
@@ -221,9 +234,10 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
 
     const stopObserving = observeSize(container, ({ width, height }) => {
         const padHeight = (readOnly ? 0 : PAD_ROW * 2 + 6 + PAD_GAP) + (layout ? NAV_HEIGHT + PAD_GAP : 0);
-        const cell = Math.max(16, Math.floor(Math.min((width - 4) / size, (height - padHeight - 4) / size, 56)));
-        board.setAttribute('width', cell * size);
-        board.setAttribute('height', cell * size);
+        const across = size + margin;
+        const cell = Math.max(16, Math.floor(Math.min((width - 4) / across, (height - padHeight - 4) / across, 56)));
+        board.setAttribute('width', cell * across);
+        board.setAttribute('height', cell * across);
         pad.style.width = `${Math.min(width - 4, Math.max(cell * size, 300))}px`;
     });
 
@@ -319,7 +333,11 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
 
     board.addEventListener('pointerdown', (event) => {
         if (readOnly || event.button > 0) return;
-        const cell = cellAt(board.getBoundingClientRect(), size, size, event.clientX, event.clientY);
+        // 外の数字の余白を除いた範囲でマスを読む
+        const box = board.getBoundingClientRect();
+        const skip = margin / (size + margin);
+        const grid = { left: box.left + box.width * skip, top: box.top + box.height * skip, width: box.width * (1 - skip), height: box.height * (1 - skip) };
+        const cell = cellAt(grid, size, size, event.clientX, event.clientY);
         if (cell < 0) return;
         event.preventDefault();
         select(view[cell]);

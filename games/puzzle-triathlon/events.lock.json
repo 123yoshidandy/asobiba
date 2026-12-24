@@ -1,9 +1,9 @@
 {
   "sudoku": {
     "examples.js": "8d421eb4df046ddf1af283fa96c2c55398243e4c5c614e697bf79f27aee25d09",
-    "index.js": "fd15d7b034d4173b7f4f096525a8ef10bf97534f78fd93c84005dbbc77d2dd9f",
-    "logic.js": "b688703f4220f1524d1321aa35827c8c2221a02c7129d5d665aa77257b3a77f3",
-    "render.js": "8f4d726b1e806717e927d7e6bf274cb5f12ffd3ca9113aa85ddcb66f4e18c204"
+    "index.js": "08c0774b5f6f686736c32b241d5b3763b217ca7df7bc33e48939f25b6f86f578",
+    "logic.js": "cb810284b4554ed84650d239d7f717e457f6dd8051bb7e43917f7807800367b0",
+    "render.js": "dcf66c0c56ca1933f49185886c0bf06280e03d6e6f32037691d4796d31d1a71d"
   },
   "shikaku": {
     "examples.js": "8d2bea54712ba14010bad667631f22146afc9f0f3d0e036a7cbb5e9f23053138",
@@ -19,9 +19,10 @@
   },
   "nonogram": {
     "examples.js": "afe6ec70eca038fd8e2d8be59c843b17759cf0863337215dd40ea3146c50f2e3",
-    "index.js": "289db11c9a0c3dcaceb54a6b84ced9b1ccb1c79ca46478e4b49491ecab3d6b78",
-    "logic.js": "040544618f765b388adf37a0ffc4b46cdb4b269d6a9d4e329c692b708d205907",
-    "render.js": "576b9a4857a76c1099b77da7eb0a74530b7ebe6c5a2d097fdc7805e596fd544c"
+    "index.js": "c1e16c2331fa7289a2c8348cc39047127ea9091e0833c91c9742e2475dd599ff",
+    "logic.js": "359a9e264adf8f6002581af60c98bc51fead79d013faefd1edde614f58888d1b",
+    "mosaic.js": "541f3ed71f364f2d0cde43b2edd2c31c92f80fe33b61d94365e3f903cac6d221",
+    "render.js": "7b99b05173533d88ef71e144860a7087ba995c63f408c930152c6cc5759917fb"
   },
   "lightup": {
     "examples.js": "71ec9cc07b1b4dd37532d3b5dad011e74f019cd27efe281e88f7fa40766cba94",
