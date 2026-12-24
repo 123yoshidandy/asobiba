@@ -5,7 +5,7 @@
  *   left0 … 席0のゴールが左（横長の画面）　left1 … 席1のゴールが左
  */
 
-import { FP, W, H, R_PUCK, R_MALLET, GOAL_L, GOAL_R, POST_R, MID_MARGIN, FPS } from './table.js';
+import { FP, W, H, R_PUCK, R_MALLET, GOAL_L, GOAL_R, POST_R, MID_MARGIN, FPS, goalShift } from './table.js';
 
 export const COLORS = {
     bg: '#0d1b2e',
@@ -88,7 +88,7 @@ function drawPuck(ctx, x, y, speed = 0) {
 }
 
 // 台そのもの（氷・線・ゴール）
-export function drawSurface(ctx) {
+export function drawSurface(ctx, shifts = [0, 0]) {
     const rim = 14;
     ctx.save();
     ctx.fillStyle = COLORS.rim;
@@ -107,11 +107,11 @@ export function drawSurface(ctx) {
     ctx.globalAlpha = 1;
     // ゴールの口
     ctx.fillStyle = '#16314f';
-    ctx.fillRect(GOAL_L, -rim, GOAL_R - GOAL_L, rim + 2);
-    ctx.fillRect(GOAL_L, H - 2, GOAL_R - GOAL_L, rim + 2);
+    ctx.fillRect(GOAL_L + shifts[0], -rim, GOAL_R - GOAL_L, rim + 2);
+    ctx.fillRect(GOAL_L + shifts[1], H - 2, GOAL_R - GOAL_L, rim + 2);
     ctx.fillStyle = COLORS.goal;
-    for (const y of [0, H]) {
-        for (const x of [GOAL_L, GOAL_R]) { ctx.beginPath(); ctx.arc(x, y, POST_R, 0, Math.PI * 2); ctx.fill(); }
+    for (const [end, y] of [0, H].entries()) {
+        for (const x of [GOAL_L, GOAL_R]) { ctx.beginPath(); ctx.arc(x + shifts[end], y, POST_R, 0, Math.PI * 2); ctx.fill(); }
     }
     ctx.restore();
 }
@@ -140,7 +140,7 @@ export function drawGame(ctx, view, game, opts = {}) {
     ctx.clearRect(0, 0, view.boxW * dpr, view.boxH * dpr);
     const [a, b, c, d, e, f] = view.matrix;
     ctx.setTransform(a * dpr, b * dpr, c * dpr, d * dpr, e * dpr, f * dpr);
-    drawSurface(ctx);
+    drawSurface(ctx, [0, 1].map(end => goalShift(game.frame, end, game.options.moving)));
     // 得点（台の上に大きくうすく）。席0は下の半分、席1は上の半分
     const scoreAt = [[W / 2, H * 0.75], [W / 2, H * 0.25]];
     for (const seat of [0, 1]) {
@@ -160,7 +160,12 @@ export function drawGame(ctx, view, game, opts = {}) {
     }
     game.mallets.forEach((m, seat) => drawMallet(ctx, m.x / FP, m.y / FP, seat));
     if (game.phase !== 'goal' || game.timer > 50) {
-        drawPuck(ctx, game.puck.x / FP, game.puck.y / FP, Math.hypot(game.puck.vx, game.puck.vy) / FP / 46);
+        for (const puck of game.puck2 ? [game.puck, game.puck2] : [game.puck]) {
+            // 置き直しを待つパックは、薄く見せる
+            ctx.globalAlpha = puck.wait > 0 ? 0.35 : 1;
+            drawPuck(ctx, puck.x / FP, puck.y / FP, Math.hypot(puck.vx, puck.vy) / FP / 46);
+            ctx.globalAlpha = 1;
+        }
     }
     // 状態の表示：サーブ前のカウントと得点
     if (game.phase === 'serve' && game.timer > 0) {

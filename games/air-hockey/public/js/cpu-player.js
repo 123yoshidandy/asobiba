@@ -6,7 +6,14 @@
  */
 
 import { createNormalizeLevel } from './cpu-levels.js';
-import { FP, W, H, R_PUCK, R_MALLET, GOAL_L, GOAL_R, malletRange } from './table.js';
+import { FP, W, H, R_PUCK, R_MALLET, GOAL_L, GOAL_R, malletRange, goalShift } from './table.js';
+
+// パックが2つのときは、自分のゴールに近い・向かってくる方を相手にする
+function targetPuck(game, seat) {
+    if (!game.puck2) return game.puck;
+    const danger = (p) => (p.wait > 0 ? -Infinity : seat === 0 ? p.y + p.vy * 12 : H * FP - p.y - p.vy * 12);
+    return danger(game.puck2) > danger(game.puck) ? game.puck2 : game.puck;
+}
 
 export const normalizeLevel = createNormalizeLevel();
 export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
@@ -70,7 +77,8 @@ export function planTarget(game, seat) {
     const fx = (v) => (flip ? W - v / FP : v / FP);
     const fy = (v) => (flip ? H - v / FP : v / FP);
     const fv = (v) => (flip ? -v / FP : v / FP);
-    const puck = { x: fx(game.puck.x), y: fy(game.puck.y), vx: fv(game.puck.vx), vy: fv(game.puck.vy) };
+    const real = targetPuck(game, seat);
+    const puck = { x: fx(real.x), y: fy(real.y), vx: fv(real.vx), vy: fv(real.vy) };
     const me = game.mallets[seat];
     const opp = game.mallets[1 - seat];
     const m = { x: fx(me.x), y: fy(me.y) };
@@ -84,7 +92,7 @@ export function planTarget(game, seat) {
     let tx;
     let ty;
 
-    if (game.phase === 'serve' && game.serveTo !== seat) {
+    if (game.phase === 'serve' && game.serveTo !== seat && !game.puck2) {
         tx = W / 2; ty = H - 150;
     } else if (puck.vy > 1.5 && !(inMyHalf && speed < 4)) {
         // 守り：こちらへ向かうパックの、守りの線での位置を予測して待つ
@@ -100,9 +108,10 @@ export function planTarget(game, seat) {
         }
     } else if (inMyHalf && speed < 14 && rnd(game, seat, 3) < P.attack) {
         // 攻め：パックの後ろへ回り込み、ゴールへ向かって打つ
-        const aimX = P.aimOpp
-            ? (o.x < W / 2 ? GOAL_R - 50 : GOAL_L + 50)
-            : W / 2 + n2;
+        const shift = goalShift(game.frame, 0, game.options.moving); // 相手のゴールのずれ（裏返した座標でも同じ値）
+        const aimX = shift + (P.aimOpp
+            ? (o.x - shift < W / 2 ? GOAL_R - 50 : GOAL_L + 50)
+            : W / 2 + n2);
         const ax = aimX - puck.x;
         const ay = -puck.y - 30;
         const len = Math.hypot(ax, ay) || 1;

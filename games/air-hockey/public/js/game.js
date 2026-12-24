@@ -4,16 +4,18 @@
  * - 入力は「マレットの目標位置」だけ。操作は applyCommand で記録（log）し、replay で同じ試合を再現できる
  * - CPU の席は、step の中で目標位置を決める（操作の記録には残らない。シードとフレーム数から決まる）
  * 席0は台の下、席1は台の上。先に points 点を取った席の勝ち
+ * 始める前に選ぶ遊び方：options.pucks = 2（パックが2つ。入れられた方だけが置き直され、もう1つは動き続ける）・options.moving（ゴールの口が左右に動く）
  */
 
 import {
     FP, W, H, TW, TH, R_PUCK, R_MALLET, POST_R, GOAL_L, GOAL_R, MALLET_SPEED, MAX_PUCK, SUBSTEPS,
     MALLET_E, WALL_E, FRICTION_DIV, SERVE_FRAMES, GOAL_FRAMES, STALL_FRAMES,
-    malletRange, serveSpot, homeSpot, normalizePoints
+    malletRange, serveSpot, homeSpot, normalizePoints, goalShift, normalizePucks
 } from './table.js';
 import { normalizeLevel, cpuThink } from './cpu-player.js';
 
-export { normalizeLevel, normalizePoints };
+export { normalizeLevel, normalizePoints, normalizePucks };
+export const pucksOf = (game) => (game.puck2 ? [game.puck, game.puck2] : [game.puck]);
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 2;
 
@@ -25,7 +27,10 @@ export function createGame(players, options = {}) {
     const seed = (options.seed ?? 1) >>> 0;
     const game = {
         players: players.map((p, i) => ({ id: i, name: p.name ?? `P${i + 1}`, isCPU: Boolean(p.isCPU), ...(p.level ? { level: p.level } : {}) })),
-        options: { seed, points: normalizePoints(options.points), level: normalizeLevel(options.level) },
+        options: {
+            seed, points: normalizePoints(options.points), level: normalizeLevel(options.level),
+            ...(normalizePucks(options.pucks) === 2 && { pucks: 2 }), ...(options.moving && { moving: true })
+        },
         frame: 0,
         phase: 'serve',            // serve（パックを置いて待つ）・play・goal・over
         timer: SERVE_FRAMES,
@@ -44,6 +49,10 @@ export function createGame(players, options = {}) {
     game.puck.x = spot.x;
     game.puck.y = spot.y;
     game.half = game.serveTo;
+    if (game.options.pucks === 2) {
+        const other = serveSpot(1 - game.serveTo);
+        game.puck2 = { x: other.x, y: other.y, vx: 0, vy: 0, wait: 0, half: 1 - game.serveTo, halfFrames: 0 };
+    }
     return game;
 }
 
@@ -133,19 +142,55 @@ function startServe(game, seat) {
     game.halfFrames = 0;
 }
 
-function score(game, seat) {
+function score(game, seat, puck) {
     game.scores[seat]++;
-    game.puck.vx = 0;
-    game.puck.vy = 0;
-    emit(game, 'goal', { seat, ...pos(game.puck) });
+    puck.vx = 0;
+    puck.vy = 0;
+    emit(game, 'goal', { seat, ...pos(puck) });
     if (game.scores[seat] >= game.options.points) {
         game.phase = 'over';
         game.winner = seat;
         emit(game, 'over', { winner: seat });
+    } else if (game.puck2) {
+        // パックが2つ：入ったほうだけを、入れられた側に置き直す
+        respawn(game, puck, 1 - seat, GOAL_FRAMES);
     } else {
         game.phase = 'goal';
         game.timer = GOAL_FRAMES;
     }
+}
+
+// パックを seat の側に置き直し、wait フレームは当たらないようにする（2つのとき）
+function respawn(game, puck, seat, wait) {
+    const spot = serveSpot(seat);
+    Object.assign(puck, { x: spot.x, y: spot.y, vx: 0, vy: 0, wait });
+    const track = puck === game.puck ? game : puck;
+    track.half = seat;
+    track.halfFrames = 0;
+}
+
+// パックどうしの当たり（同じ重さ。向き合う速さを入れ替える）
+function collidePucks(game, a, b) {
+    if (a.wait > 0 || b.wait > 0) return;
+    const minD = R_PUCK * 2 * FP;
+    let dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const d2 = dx * dx + dy * dy;
+    if (d2 >= minD * minD) return;
+    let d = isqrt(d2);
+    if (d === 0) { d = 1; dx = 1; }
+    const push = Math.trunc((minD - d) / 2) + 1;
+    const px = Math.trunc(dx * push / d);
+    const py = Math.trunc(dy * push / d);
+    a.x -= px; a.y -= py;
+    b.x += px; b.y += py;
+    const vn = Math.trunc(((a.vx - b.vx) * dx + (a.vy - b.vy) * dy) / d);
+    if (vn <= 0) return;
+    const ix = Math.trunc(vn * dx / d);
+    const iy = Math.trunc(vn * dy / d);
+    a.vx -= ix; a.vy -= iy;
+    b.vx += ix; b.vy += iy;
+    emit(game, 'wall', pos(a));
 }
 
 // 1フレーム進める
@@ -162,67 +207,96 @@ export function step(game) {
         if (--game.timer <= 0) startServe(game, 1 - (game.lastScorer ?? 0));
         return;
     }
-    const puck = game.puck;
     const playing = game.phase === 'play';
     if (game.phase === 'serve' && --game.timer <= 0) {
         game.phase = 'play';
         emit(game, 'serve');
     }
-
-    // 摩擦（わずか）
-    if (playing) {
+    const pucks = pucksOf(game);
+    const active = [];
+    for (const puck of pucks) {
+        if (!playing) break;
+        if (puck.wait > 0) {
+            if (--puck.wait === 0) emit(game, 'serve');
+            continue;
+        }
+        active.push(puck);
+        // 摩擦（わずか）
         puck.vx -= Math.trunc(puck.vx / FRICTION_DIV) + sign(puck.vx);
         puck.vy -= Math.trunc(puck.vy / FRICTION_DIV) + sign(puck.vy);
         if (Math.abs(puck.vx) < 1) puck.vx = 0;
         if (Math.abs(puck.vy) < 1) puck.vy = 0;
     }
-    const minD = (R_PUCK + R_MALLET) * FP;
-    const rP = R_PUCK * FP;
-    const postD = (R_PUCK + POST_R) * FP;
     for (let k = 1; k <= SUBSTEPS; k++) {
         for (const m of game.mallets) {
             m.x = m.sx + Math.trunc((m.ex - m.sx) * k / SUBSTEPS);
             m.y = m.sy + Math.trunc((m.ey - m.sy) * k / SUBSTEPS);
         }
-        if (!playing) continue;
-        puck.x += Math.trunc(puck.vx / SUBSTEPS);
-        puck.y += Math.trunc(puck.vy / SUBSTEPS);
-        // マレット
-        game.mallets.forEach((m, seat) => {
-            if (bounceOff(puck, m.x, m.y, Math.trunc(m.vx), Math.trunc(m.vy), minD, MALLET_E)) {
-                capSpeed(puck);
-                if (game.lastHitFrame !== game.frame || game.lastHitSeat !== seat) emit(game, 'hit', { ...pos(puck), seat, power: Math.min(100, Math.round(Math.hypot(puck.vx, puck.vy) * 100 / MAX_PUCK)) });
-                game.lastHitFrame = game.frame;
-                game.lastHitSeat = seat;
-            }
-        });
-        // ゴールの柱
-        for (const px of [GOAL_L, GOAL_R]) {
-            for (const py of [0, H]) {
-                if (bounceOff(puck, px * FP, py * FP, 0, 0, postD, WALL_E)) emit(game, 'wall', pos(puck));
-            }
+        for (const puck of active) {
+            if (puck.wait > 0) continue; // この中で入ったパック
+            const scorer = movePuck(game, puck);
+            if (scorer === null) continue;
+            game.lastScorer = scorer;
+            score(game, scorer, puck);
+            if (game.phase !== 'play') return;
         }
-        // 左右の壁
-        if (puck.x < rP) { puck.x = rP; if (puck.vx < 0) { puck.vx = -Math.trunc(puck.vx * WALL_E / 100); emit(game, 'wall', pos(puck)); } }
-        if (puck.x > TW - rP) { puck.x = TW - rP; if (puck.vx > 0) { puck.vx = -Math.trunc(puck.vx * WALL_E / 100); emit(game, 'wall', pos(puck)); } }
-        // 上下の壁（ゴールの口はあく）
-        const inMouth = puck.x >= GOAL_L * FP && puck.x <= GOAL_R * FP;
-        if (!inMouth) {
-            if (puck.y < rP) { puck.y = rP; if (puck.vy < 0) { puck.vy = -Math.trunc(puck.vy * WALL_E / 100); emit(game, 'wall', pos(puck)); } }
-            if (puck.y > TH - rP) { puck.y = TH - rP; if (puck.vy > 0) { puck.vy = -Math.trunc(puck.vy * WALL_E / 100); emit(game, 'wall', pos(puck)); } }
+        if (active.length === 2) {
+            collidePucks(game, active[0], active[1]);
+            active.forEach(capSpeed);
         }
-        capSpeed(puck);
-        const limit = Math.trunc(rP / 2);
-        if (puck.y < -limit) { game.lastScorer = 0; score(game, 0); return; }
-        if (puck.y > TH + limit) { game.lastScorer = 1; score(game, 1); return; }
     }
     if (!playing) return;
     // 同じ側に長くとどまったら、その側の席の反則：相手のサーブ
-    const half = puck.y > TH / 2 ? 0 : 1;
-    if (half !== game.half) { game.half = half; game.halfFrames = 0; } else if (++game.halfFrames >= STALL_FRAMES) {
-        emit(game, 'stall', { seat: half });
-        startServe(game, 1 - half);
+    for (const puck of active) {
+        if (puck.wait > 0) continue;
+        const track = puck === game.puck ? game : puck;
+        const half = puck.y > TH / 2 ? 0 : 1;
+        if (half !== track.half) { track.half = half; track.halfFrames = 0; } else if (++track.halfFrames >= STALL_FRAMES) {
+            emit(game, 'stall', { seat: half });
+            if (game.puck2) respawn(game, puck, 1 - half, SERVE_FRAMES);
+            else startServe(game, 1 - half);
+        }
     }
+}
+
+// パックを1区切りぶん動かし、当たりを調べる。ゴールに入ったら、得点した席を返す
+function movePuck(game, puck) {
+    const minD = (R_PUCK + R_MALLET) * FP;
+    const rP = R_PUCK * FP;
+    const postD = (R_PUCK + POST_R) * FP;
+    puck.x += Math.trunc(puck.vx / SUBSTEPS);
+    puck.y += Math.trunc(puck.vy / SUBSTEPS);
+    // マレット
+    game.mallets.forEach((m, seat) => {
+        if (bounceOff(puck, m.x, m.y, Math.trunc(m.vx), Math.trunc(m.vy), minD, MALLET_E)) {
+            capSpeed(puck);
+            if (game.lastHitFrame !== game.frame || game.lastHitSeat !== seat) emit(game, 'hit', { ...pos(puck), seat, power: Math.min(100, Math.round(Math.hypot(puck.vx, puck.vy) * 100 / MAX_PUCK)) });
+            game.lastHitFrame = game.frame;
+            game.lastHitSeat = seat;
+        }
+    });
+    // ゴールの柱
+    const shifts = [0, 1].map(end => goalShift(game.frame, end, game.options.moving));
+    for (const end of [0, 1]) {
+        for (const px of [GOAL_L, GOAL_R]) {
+            if (bounceOff(puck, (px + shifts[end]) * FP, end * H * FP, 0, 0, postD, WALL_E)) emit(game, 'wall', pos(puck));
+        }
+    }
+    // 左右の壁
+    if (puck.x < rP) { puck.x = rP; if (puck.vx < 0) { puck.vx = -Math.trunc(puck.vx * WALL_E / 100); emit(game, 'wall', pos(puck)); } }
+    if (puck.x > TW - rP) { puck.x = TW - rP; if (puck.vx > 0) { puck.vx = -Math.trunc(puck.vx * WALL_E / 100); emit(game, 'wall', pos(puck)); } }
+    // 上下の壁（ゴールの口はあく）
+    const shift = shifts[puck.y > TH / 2 ? 1 : 0];
+    const inMouth = puck.x >= (GOAL_L + shift) * FP && puck.x <= (GOAL_R + shift) * FP;
+    if (!inMouth) {
+        if (puck.y < rP) { puck.y = rP; if (puck.vy < 0) { puck.vy = -Math.trunc(puck.vy * WALL_E / 100); emit(game, 'wall', pos(puck)); } }
+        if (puck.y > TH - rP) { puck.y = TH - rP; if (puck.vy > 0) { puck.vy = -Math.trunc(puck.vy * WALL_E / 100); emit(game, 'wall', pos(puck)); } }
+    }
+    capSpeed(puck);
+    const limit = Math.trunc(rP / 2);
+    if (puck.y < -limit) return 0;
+    if (puck.y > TH + limit) return 1;
+    return null;
 }
 
 // フレーム number まで進める（サーバーと画面の予測が使う）。進めた数を返す
@@ -248,7 +322,7 @@ export function snapshot(game) {
     return structuredClone({
         players: game.players, options: game.options, frame: game.frame, phase: game.phase, timer: game.timer,
         scores: game.scores, winner: game.winner, serveTo: game.serveTo, lastScorer: game.lastScorer ?? null,
-        puck: game.puck, half: game.half, halfFrames: game.halfFrames,
+        puck: game.puck, half: game.half, halfFrames: game.halfFrames, ...(game.puck2 && { puck2: game.puck2 }),
         mallets: game.mallets.map(m => ({ x: m.x, y: m.y, tx: m.tx, ty: m.ty, vx: m.vx, vy: m.vy })),
         eventSeq: game.eventSeq
     });
@@ -263,6 +337,7 @@ export function fromSnapshot(snap) {
         eventSeq: copy.eventSeq
     });
     game.mallets = copy.mallets;
+    if (copy.puck2) game.puck2 = copy.puck2;
     return game;
 }
 
