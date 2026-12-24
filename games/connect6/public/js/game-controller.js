@@ -117,7 +117,7 @@ class LocalGameController {
     // CPU の番なら、間を置いて1手打たせる。例外が出ても必ず次を予約する
     scheduleCpu() {
         this.cancelCpu();
-        if (!isCpuTurn(this.game)) return;
+        if (this.paused || !isCpuTurn(this.game)) return;
         if (this.stallGuard.stopped(this.game)) return;
         // 石が置かれる動きが終わってから打つ
         this.cpuWait = Motion.afterIdle(() => {
@@ -144,6 +144,17 @@ class LocalGameController {
 
     stop() {
         this.cancelCpu();
+    }
+
+    // 遊び方を開いている間は、CPU を止める（時計は clock-kit.js が止める）
+    pause() {
+        this.paused = true;
+        this.cancelCpu();
+    }
+
+    resume() {
+        this.paused = false;
+        this.scheduleCpu();
     }
 }
 

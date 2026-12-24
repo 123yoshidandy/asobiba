@@ -1,8 +1,8 @@
 /**
  * 画面（タイトル・ゲーム・終わり・遊び方）
  * 画面はビューだけを見て描く。操作は controller.send() に送る
- * - 盤は木目の色の盤（board-svg.js）。1回の手番は石2個（最初の1回だけ1個）。空きの交点を押すと1個目が半透明で置かれ、
- *   もう一度同じ場所を押すか、「1個目を取り消す」で取り消せる。別の交点を押して2個目を置くと、2個がまとめて確定する（controller.send の place）
+ * - 盤は木目の色の盤（board-svg.js）。1回の手番は石2個（最初の1回だけ1個）。空きの交点を押すと石が半透明で置かれ、
+ *   最後の石と同じ交点をもう一度押すと確定する（controller.send の place）。別の交点を押すと最後の石を移し、「取り消す」で置き直せる
  * - 直前の手の石に金の輪、6個並んだら勝ちの並びに金の太い輪。ヒントは金の枠と★
  */
 
@@ -28,6 +28,8 @@ import { FISCHER_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'connect6.settings';
 const RESULT_DELAY_MS = 1300;
+const CONFIRM_GUARD_MS = 450; // 置いた・構えた押下の二度押しで、そのまま確定しないように待つ
+const SWAP_LABEL = '色を入れ替える';
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -67,6 +69,9 @@ class UI {
         this.lastSeq = 0;
         this.review = createReview({ fields: ['board', 'current', 'lastMove', 'ply', 'winLine', 'need', 'pieces', 'swapped', 'canSwap', 'firstSeat'] });
         this.pending = -1;       // 置きかけの1個目（まだ確定していない）
+        this.second = -1;        // 置きかけの2個目
+        this.swapArmed = false;  // 「色を入れ替える」を1回押した
+        this.guardUntil = 0;     // これより前の、指やマウスの確定は受け付けない（performance.now の時刻）
         this.resultTimer = null;
         this.resultShown = false;
         $('#symbols').innerHTML = symbolsSvg();
@@ -159,7 +164,7 @@ class UI {
     beginGame(controller) {
         if (this.controller !== controller) this.controller?.stop();
         this.hintCmd = null;
-        this.pending = -1;
+        this.clearPending();
         this.resultTimer?.();
         this.resultTimer = null;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
@@ -187,7 +192,7 @@ class UI {
         this.controller?.stop();
         this.controller = null;
         this.hintCmd = null;
-        this.pending = -1;
+        this.clearPending();
         this.resultTimer?.();
         this.resultTimer = null;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
@@ -218,7 +223,7 @@ class UI {
             music.play('select');
             this.renderSetup();
         });
-        $('#swap-now').addEventListener('click', () => this.swapNow());
+        $('#swap-now').addEventListener('click', (event) => this.swapNow(event.detail));
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
@@ -246,7 +251,11 @@ class UI {
         $('#undo').addEventListener('click', () => this.undo());
         $('#cancel-pending').addEventListener('click', () => this.cancelPending());
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
-        $('#open-help-game').addEventListener('click', () => $('#help').showModal());
+        $('#open-help-game').addEventListener('click', () => {
+            this.controller?.pause?.(); // ローカル対戦だけ、読んでいる間は CPU と時計を止める
+            $('#help').showModal();
+        });
+        $('#help').addEventListener('close', () => this.controller?.resume?.());
         $('#hint').addEventListener('click', () => this.showHint());
         document.querySelectorAll('dialog').forEach(dialog => {
             dialog.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dialog.close()));
@@ -259,7 +268,7 @@ class UI {
         });
         $('#board').addEventListener('click', (event) => {
             const cell = event.target.closest('[data-sq]');
-            if (cell) this.onCell(Number(cell.dataset.sq));
+            if (cell) this.onCell(Number(cell.dataset.sq), event.detail);
         });
     }
 
@@ -275,7 +284,14 @@ class UI {
         return sideOfSeat(view.current, view.firstSeat ?? 0);
     }
 
-    onCell(sq) {
+    clearPending() {
+        this.pending = -1;
+        this.second = -1;
+        this.swapArmed = false;
+    }
+
+    // 1回押しで置きかけ、最後の石と同じ交点をもう一度押すと確定する。detail：click の回数（キーボードは 0）
+    onCell(sq, detail = 0) {
         if (!this.myTurn()) return;
         const view = this.view;
         if (view.board[sq] !== 0) {
@@ -283,42 +299,55 @@ class UI {
             this.toast('そこには石があります');
             return;
         }
-        // 置く石が1個の手番（最初の1個）は、押すとすぐ確定する
-        if (view.need === 1) {
+        const last = view.need === 1 ? this.pending : this.second;
+        if (sq === last) {
+            if (detail > 0 && performance.now() < this.guardUntil) return;
+            const sqs = view.need === 1 ? [this.pending] : [this.pending, this.second];
+            this.clearPending();
             this.hintCmd = null;
-            this.controller?.send({ type: 'place', sqs: [sq] });
+            this.controller?.send({ type: 'place', sqs });
             return;
         }
-        if (this.pending < 0) {
-            this.pending = sq;
+        // 1個目をもう一度押すと取り消す（2個目があれば、それが1個目になる）
+        if (view.need === 2 && sq === this.pending) {
+            if (this.second < 0) return this.cancelPending();
+            this.pending = this.second;
+            this.second = -1;
+            music.play('cancel');
+        } else {
+            if (view.need === 1 || this.pending < 0) this.pending = sq;
+            else this.second = sq;
+            this.guardUntil = performance.now() + CONFIRM_GUARD_MS;
             music.play('select');
-            this.renderBoard(view);
-            this.renderStatus(view);
-            return;
         }
-        // 同じ場所をもう一度押すと、1個目を取り消す
-        if (this.pending === sq) {
-            this.cancelPending();
-            return;
-        }
-        const sqs = [this.pending, sq];
-        this.pending = -1;
-        this.hintCmd = null;
-        this.controller?.send({ type: 'place', sqs });
+        this.swapArmed = false;
+        this.renderBoard(view);
+        this.renderStatus(view);
     }
 
-    // 色を入れ替える（スワップ）
-    swapNow() {
+    // 色を入れ替える（スワップ）。取り消せないので、2回押しで確定する
+    swapNow(detail = 0) {
         const v = this.view;
         if (!this.myTurn() || !v.canSwap) return;
-        this.pending = -1;
+        if (!this.swapArmed) {
+            this.clearPending();
+            this.swapArmed = true;
+            this.guardUntil = performance.now() + CONFIRM_GUARD_MS;
+            music.play('select');
+            this.toast('もう一度押すと入れ替えます');
+            this.renderBoard(v);
+            this.renderStatus(v);
+            return;
+        }
+        if (detail > 0 && performance.now() < this.guardUntil) return;
+        this.clearPending();
         this.hintCmd = null;
         this.controller?.send({ type: 'swap' });
     }
 
     cancelPending() {
         if (this.pending < 0) return;
-        this.pending = -1;
+        this.clearPending();
         music.play('cancel');
         if (this.view) {
             this.renderBoard(this.view);
@@ -327,7 +356,7 @@ class UI {
     }
 
     undo() {
-        this.pending = -1;
+        this.clearPending();
         if (!this.controller?.undo()) return;
         music.play('cancel');
         this.resultTimer?.();
@@ -394,12 +423,12 @@ class UI {
             ${pic('five')}
             ${pic('four')}
             <h3>操作</h3>
-            <p>空いている交点を押すと、1個目が半透明で置かれます。もう一度同じ場所を押すか、「1個目を取り消す」を押すと、取り消せます。別の交点を押して2個目を置くと、2個がまとめて確定します（最初の黒の1個は、押すとすぐ確定します）。直前の手の石には金の輪が、勝ちの並びには太い金の輪が付きます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの2個を教えます。CPU 戦では、黒と白のどちらを持つかを選べます。</p>
+            <p>空いている交点を押すと、1個目が半透明で置かれます。別の交点を押して2個目を置き、2個目と同じ交点をもう一度押すと、2個がまとめて確定します（確定の前に別の交点を押すと、2個目が移ります）。最初の黒の1個も、同じ交点をもう一度押して確定します。置き直すときは「取り消す」のボタンか、1個目の交点を押します。直前の手の石には金の輪が、勝ちの並びには太い金の輪が付きます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの2個を教えます。CPU 戦では、黒と白のどちらを持つかを選べます。</p>
             <p>終局のあとは、対局者の欄の両側の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
             <h3 data-tab="目隠し">目隠し</h3>
             <p>タイトル画面か、対局中の目のボタンで選びます。<b>直前だけ見える</b>は、直前の手の石だけが見えます。<b>相手を隠す</b>（CPU 戦だけ）は、自分の石は見えたまま、相手は直前の手だけが見えます。直前の手は2個とも見えます。終わると全部見えます。見え方だけの設定で、CPU は盤面を見て打ちます。オンライン対戦では使えません。</p>
             <h3 data-tab="スワップ">スワップ</h3>
-            <p>タイトル画面（オンラインはロビー）で「スワップ」を入れると、黒（先手）の最初の1個のあとに、白は<strong>そのまま2個置くか、「色を入れ替える」</strong>かを選べます。</p>
+            <p>タイトル画面（オンラインはロビー）で「スワップ」を入れると、黒（先手）の最初の1個のあとに、白は<strong>そのまま2個置くか、「色を入れ替える」</strong>かを選べます（ボタンを2回押すと入れ替わります）。</p>
             <p>入れ替えると、盤の石はそのままで、2人の色だけが入れ替わります。最初の黒の石を持つ人が黒になり、最初に打った人が白になって、次に2個置きます。先手が中央に置くと有利すぎるので、先手は強すぎない最初の1個を置くことになります。入れ替えられるのは、最初の1個のあと1回だけです。</p>
             <p>CPU は、後手のとき最初の黒の石が中央に近ければ入れ替えます。先手のときは、中央を避けて置きます。</p>
             <h3>CPU の強さ</h3>
@@ -415,7 +444,8 @@ class UI {
         this.view = view;
         this.review.record(view);
         // 置きかけの石は、自分の番で、まだ2個目が要るあいだだけ（手番が替わった・待ったなどで消す）
-        if (this.pending >= 0 && (!this.myTurn() || view.need < 2 || view.board[this.pending] !== 0)) this.pending = -1;
+        if (!this.myTurn() || [this.pending, this.second].some(sq => sq >= 0 && view.board[sq] !== 0)) this.clearPending();
+        if (!view.canSwap) this.swapArmed = false;
         this.playEvents(view, prev);
         this.renderPlayers(view);
         this.renderStatus(view);
@@ -482,16 +512,19 @@ class UI {
         if (view.over) text = '';
         else if (view.myTurn) {
             const who = this.hotseat(view) ? `${this.nameOf(view.current)}：` : '';
-            if (view.canSwap && this.pending < 0) text = `${who}2個置くか、「色を入れ替える」を選べます`;
+            if (this.second >= 0 || (view.need === 1 && this.pending >= 0)) text = `${who}もう一度押して決定`;
+            else if (view.canSwap && this.pending < 0) text = `${who}2個置くか色を交換`;
             else if (view.need === 1) text = `${who}最初の1個を置きます`;
             else if (this.pending >= 0) text = `${who}2個目を置きます`;
             else text = `${who}石を2個置きます（1個目）`;
         } else text = view.players[view.current].isCPU ? 'CPU が考えています' : `${this.nameOf(view.current)}の番です`;
         $('#status').textContent = text;
-        // 1個目を取り消すボタンは、置きかけのときだけ出す
+        // 取り消すボタンは、置きかけのときだけ出す
         $('#cancel-pending').hidden = !(view.myTurn && this.pending >= 0);
+        $('#cancel-pending').textContent = this.second >= 0 ? '2個とも取り消す' : '1個目を取り消す';
         // 色を入れ替えるボタンは、スワップで、黒の最初の1個の直後の白の番だけ出す
         $('#swap-now').hidden = !(view.myTurn && view.canSwap);
+        $('#swap-now').textContent = this.swapArmed ? 'もう一度押す' : SWAP_LABEL;
     }
 
     renderBoard(view) {
@@ -501,7 +534,7 @@ class UI {
         const blind = this.blindNow(view);
         const own = sideOfSeat(view.you ?? 0, view.firstSeat ?? 0);
         const latest = new Set(view.lastMove?.sqs ?? []);
-        const pending = mine && this.pending >= 0 ? [{ sq: this.pending, side }] : [];
+        const pending = mine ? [this.pending, this.second].filter(sq => sq >= 0).map(sq => ({ sq, side })) : [];
         const hint = mine && this.hintCmd?.type === 'place' ? this.hintCmd.sqs : [];
         $('#board').innerHTML = boardSvg({
             n: view.size,
