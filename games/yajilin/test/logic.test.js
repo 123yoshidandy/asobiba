@@ -124,6 +124,28 @@ describe('ヒントは、× を付ける手を示さない', () => {
     });
 });
 
+describe('ヒントの × の候補', () => {
+    it('理由のマスの辺で、盤にない × を一緒に渡し、文がそれを指すときは必ずある', () => {
+        for (const difficulty of ['easy', 'normal', 'hard']) {
+            const puzzle = yajilin.generate(7, difficulty);
+            const answer = yajilin.solve(puzzle).solution;
+            let state = yajilin.initialState(puzzle);
+            for (let i = 0; i < 400 && !yajilin.check(puzzle, state).solved; i++) {
+                const { input, cells, message } = yajilin.hint(puzzle, state);
+                const crosses = cells.filter(x => x.k === 'x');
+                expect(message).not.toContain('undefined');
+                expect(message.includes('色の ×')).toBe(crosses.length > 0);
+                crosses.forEach(({ i: edge }) => {
+                    expect(answer.edges[edge]).not.toBe(1);
+                    expect(state.edges[edge]).toBe(0);
+                });
+                state = yajilin.applyInput(puzzle, state, input);
+            }
+            expect(yajilin.check(puzzle, state).solved).toBe(true);
+        }
+    });
+});
+
 describe('輪が閉じたのに解けていないとき', () => {
     it('check：輪と理由を知らせる', () => {
         const puzzle = { width: 3, height: 3, clues: [[8, 0, 0]] };

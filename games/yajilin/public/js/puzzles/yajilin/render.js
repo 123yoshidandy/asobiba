@@ -5,7 +5,7 @@
  *   黒：マスを押すと、黒 → 白の点 → なし の順に変わる
  * ヒントのマス（矢印と数字）には、印も線も付けられない。指を離したときに1つの入力として送る
  * 輪が閉じたのに解けていないときは、盤の下に理由を一言出す（まちがった輪は赤くする）
- * ヒントの光らせるもの（highlight）は { k: 'c' | 'e', i } の配列（k が c ならマス、e なら辺の番号）
+ * ヒントの光らせるもの（highlight）は { k: 'c' | 'e' | 'x', i } の配列（k が c ならマス、e なら辺の番号、x なら理由にした × の候補の辺）
  */
 
 import { injectStyle, el, svg, observeSize, cellsBetween } from '../common/dom.js';
@@ -31,6 +31,8 @@ const CSS = `
 .yajilin .cross.preview { stroke: var(--accent); }
 .yajilin .hint-edge { stroke: var(--hint); stroke-linecap: round; opacity: .55; }
 .yajilin .hint-cell { fill: var(--hint); opacity: .4; }
+.yajilin .hint-cross-ring { fill: var(--cell-bg); stroke: var(--hint); stroke-dasharray: .09 .06; }
+.yajilin .hint-cross { fill: none; stroke: var(--hint); stroke-linecap: round; }
 .yajilin .edge.enter, .yajilin .cross.enter { animation: yajilin-edge-in calc(.18s * var(--motion-scale, 1)) ease-out; }
 @keyframes yajilin-edge-in { from { opacity: 0; } }
 .yajilin.solved .bg { stroke: var(--accent-strong); }
@@ -98,7 +100,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const hintLayer = svg('g');
     const cellLayer = svg('g');
     const markLayer = svg('g');
-    board.append(clueLayer, errLayer, hintLayer, cellLayer, markLayer);
+    const hintCrossLayer = svg('g'); // 黒マスとの境目でも隠れないように、いちばん上に描く
+    board.append(clueLayer, errLayer, hintLayer, cellLayer, markLayer, hintCrossLayer);
 
     const toolButton = (id, children) => el('button', { type: 'button', class: 'tool', 'aria-pressed': String(id === mode), 'data-tool': id }, children);
     const buttons = {
@@ -183,6 +186,17 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             }
             if (item?.k === 'c' && item.i >= 0 && item.i < geo.cellCount) return [cellRect(item.i, 'hint-cell recommended', 0.04)];
             return [];
+        }));
+        hintCrossLayer.replaceChildren(...(decoration.highlight ?? []).flatMap((item) => {
+            if (item?.k !== 'x' || !(item.i >= 0 && item.i < geo.edgeCount) || state.edges[item.i] !== EMPTY) return [];
+            const [x1, y1, x2, y2] = edgeXY(item.i);
+            const cx = (x1 + x2) / 2;
+            const cy = (y1 + y2) / 2;
+            const d = 0.11;
+            return [
+                svg('circle', { class: 'hint-cross-ring recommended', cx, cy, r: 0.2, 'stroke-width': 0.035 }),
+                svg('path', { class: 'hint-cross', d: `M${cx - d} ${cy - d}L${cx + d} ${cy + d}M${cx + d} ${cy - d}L${cx - d} ${cy + d}`, 'stroke-width': 0.075 })
+            ];
         }));
         root.classList.toggle('solved', Boolean(decoration.solved));
         prevShown = shown;
