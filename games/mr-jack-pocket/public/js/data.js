@@ -6,14 +6,14 @@
 // hourglasses はアリバイカードの砂時計の数。CROSS_SUSPECT は、無実と分かって裏返したときに十字路（壁なし）になるタイル
 export const SUSPECTS = [
     { key: 'lestrade', name: 'レストレード', hourglasses: 0, color: '#3d64a8' },
-    { key: 'stealthy', name: 'ミス・ステルシー', hourglasses: 1, color: '#3f8a52' },
-    { key: 'bert', name: 'ジェレミー・バート', hourglasses: 1, color: '#d9822b' },
-    { key: 'pizer', name: 'ジョン・パイザー', hourglasses: 1, color: '#e8e4da' },
-    { key: 'smith', name: 'ジョン・スミス', hourglasses: 1, color: '#d8b62e' },
-    { key: 'lane', name: 'ジョセフ・レーン', hourglasses: 1, color: '#8a8f96' },
+    { key: 'stealthy', name: 'ミス・ステルシー', short: 'ステルシー', hourglasses: 1, color: '#3f8a52' },
+    { key: 'bert', name: 'ジェレミー・バート', short: 'バート', hourglasses: 1, color: '#d9822b' },
+    { key: 'pizer', name: 'ジョン・パイザー', short: 'パイザー', hourglasses: 1, color: '#e8e4da' },
+    { key: 'smith', name: 'ジョン・スミス', short: 'スミス', hourglasses: 1, color: '#d8b62e' },
+    { key: 'lane', name: 'ジョセフ・レーン', short: 'レーン', hourglasses: 1, color: '#8a8f96' },
     { key: 'madame', name: 'マダム', hourglasses: 2, color: '#d06a9a' },
     { key: 'goodley', name: 'グッドリー', hourglasses: 0, color: '#26292d' },
-    { key: 'gull', name: 'ウィリアム・ガル', hourglasses: 1, color: '#7a55a8' }
+    { key: 'gull', name: 'ウィリアム・ガル', short: 'ガル', hourglasses: 1, color: '#7a55a8' }
 ];
 export const CROSS_SUSPECT = 'lane';
 
