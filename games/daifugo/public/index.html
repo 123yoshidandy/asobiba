@@ -38,6 +38,9 @@
                 <div class="row"><span class="row-label">人数</span>
                     <div class="segment" id="count" role="radiogroup" aria-label="人数"></div>
                 </div>
+                <div class="row" id="team-row"><span class="row-label">形式</span>
+                    <div class="segment" id="team" role="radiogroup" aria-label="対戦の形"></div>
+                </div>
                 <div class="row"><span class="row-label">CPU</span>
                     <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
                 </div>
@@ -85,6 +88,7 @@
     <!-- ラウンドの結果 -->
     <dialog id="round-result" class="sheet">
         <h2 id="round-title" tabindex="-1" autofocus></h2>
+        <p id="round-teams" class="team-line" hidden></p>
         <ol id="round-list" class="result-list"></ol>
         <p id="round-note" class="muted note"></p>
         <div class="buttons"><button id="next-round" class="btn primary">次へ</button></div>
@@ -93,6 +97,7 @@
     <!-- 最後の結果 -->
     <dialog id="result" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <p id="result-teams" class="team-line" hidden></p>
         <ol id="result-list" class="result-list"></ol>
         <div class="buttons">
             <button id="again" class="btn primary">もう一度</button>
@@ -141,6 +146,9 @@
             <div data-pic="bind"></div>
             <p><strong>スペ3返し</strong>：1枚のジョーカーには、スペードの3だけが勝てます。出すと場が流れます。</p>
             <p><strong>11バック</strong>：J を含む札を出すと、場が流れるまで強さが逆になります。</p>
+            <h3 data-tab="チーム">チーム戦</h3>
+            <p>4人のときは「チーム戦」を選べます。<strong>向かい合う2人</strong>が味方です（部屋では、入った順の1番目と3番目、2番目と4番目）。</p>
+            <p>順位や交換は個人戦と同じで、最後に2人の点を足して多いチームの2人とも勝ちです。味方の札を切ってもかまいません。</p>
             <h3>操作</h3>
             <p>札を押して選び、「出す」で出します。何枚でも選べます。今は出せない札は暗くなります。出さないときは「パス」を押します。出せる札がないときは、自動でパスします。</p>
             <p>電球のボタンで、おすすめの手が光ります。</p>

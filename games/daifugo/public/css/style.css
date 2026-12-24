@@ -215,6 +215,15 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .badge.b3 { color: #fff; background: #5b7fa6; }
 .badge.b4 { color: #fff; background: #3c4f7a; }
 
+/* チーム戦：味方の席は印と緑の枠。チームの点は場の上と結果の窓 */
+.seat.partner:not(.active) { border-color: #9be3b4; }
+.mate { flex: none; padding: 0 4px; border-radius: 5px; background: #9be3b4; color: #10321f; font-size: 10px; font-weight: 800; line-height: 15px; }
+.flag.team { color: #10321f; background: #9be3b4; }
+.team-line { display: flex; justify-content: center; gap: 10px; margin: 0; font-size: 14px; font-weight: 800; }
+.team-line span { display: flex; align-items: center; gap: 6px; padding: 2px 10px; border: 1px solid var(--panel-line); border-radius: 7px; background: var(--panel); }
+.team-line .ours { border-color: #9be3b4; }
+.team-line b { font-size: 18px; }
+
 /* 場 */
 .table {
     flex: 1;
@@ -229,7 +238,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     --cw: min(56px, calc(52cqh / 1.38), 17cqw);
     --ch: calc(var(--cw) * 1.38);
 }
-.flags { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 22px; }
+.flags { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 6px; min-height: 22px; }
 .flag { display: inline-flex; align-items: center; gap: 3px; padding: 0 9px; border-radius: 11px; font-size: 12.5px; font-weight: 800; line-height: 22px; white-space: nowrap; }
 .flag.rev { color: #fff; background: #c0392b; }
 .flag.jb { color: #fff; background: #2f6fb3; }
