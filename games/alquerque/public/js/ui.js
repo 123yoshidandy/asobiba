@@ -11,8 +11,10 @@ import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, pieceSvg } from './art.js';
 import { boardSvg } from './board-svg.js';
 import { pic } from './help-pictures.js';
+import Game from './game.js';
+import { createGameView, drawNotice } from './game-view.js';
+import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
 import { music } from './music.js';
-import { drawNotice } from './game-view.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
@@ -62,6 +64,8 @@ class UI {
         this.path = [];          // 選んだ駒がここまでたどった点（先頭が選んだ駒）
         this.resultTimer = null;
         this.resultShown = false;
+        // 終局のあとの見返し（盤と欄を描くのに使う、手で変わる項目）
+        this.review = createReview({ fields: ['board', 'current', 'lastMove', 'ply', 'pieces', 'captured'] });
         $('#symbols').innerHTML = symbolsSvg();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。2人で、足りない席は CPU
         this.online = new NetplayLobby({
@@ -155,6 +159,7 @@ class UI {
         this.view = null;
         this.anim = -1;
         this.resultShown = false;
+        this.review.reset();
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         this.lastSeq = this.controller.getView().events.at(-1)?.seq ?? 0;
@@ -240,6 +245,11 @@ class UI {
                 const box = dialog.getBoundingClientRect();
                 if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
             });
+        });
+        // 終局のあとの見返しの ‹ ›
+        $('#screen-game').addEventListener('click', (event) => {
+            const delta = reviewStepOf(event);
+            if (delta) this.stepReview(delta);
         });
         $('#board').addEventListener('click', (event) => {
             const cell = event.target.closest('[data-sq]');
@@ -397,6 +407,7 @@ class UI {
             ${pic('stuck')}
             <h3>操作</h3>
             <p>動かせる駒には金の点線の輪が付きます。駒を押すと選ばれ、進める点に印が出ます（赤い点は飛び越えて取る先）。その点を押すと動かします。<b>連続ジャンプは、着地の点を1つずつ押してたどります</b>（取った駒はその場で消えます）。最後の着地の点を押すと、1手が決まります。選んだ駒をもう一度押すと選びなおせます。直前の手は金の線で示し、取られた駒の点には×が出ます。上の帯の矢印で1手戻せます（待った。連続ジャンプの途中で押すと、選んだ駒の取り消しだけをします。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。CPU 戦では、黒と白のどちらを持つかを選べます。</p>
+            <p>終局のあとは、対局者の欄の両側の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい・ふつう・つよい の3つ。やさしいはほとんど思いつきで動かします。ふつうは、少し先を見て指します。つよいは、深く先を読んで、わなを仕掛けたり、見抜いたりします。ふつうは、ときどき見落とします。</p>`;
     }
@@ -410,6 +421,7 @@ class UI {
         this.view = view;
         // 選んだ駒が動かせなくなった（手番が替わった・待ったなど）ら、選びなおす
         if (this.path.length && (!this.myTurn() || !this.candidates().length)) this.path = [];
+        this.review.record(view);
         this.playEvents(view, prev);
         this.renderPlayers(view);
         this.renderStatus(view);
@@ -427,6 +439,23 @@ class UI {
                 this.showResult();
             }, RESULT_DELAY_MS);
         }
+        // 終局のあとの見返し
+        const review = this.review.status(view, !this.controller.isOnline);
+        paintReviewButtons($('#screen-game'), review);
+        if (review?.reviewing) $('#status').textContent = reviewLabel(review);
+    }
+
+    // delta 手進む（負なら戻る）。盤などの表示だけを変え、音や演出は出し直さない
+    stepReview(delta) {
+        const controller = this.controller;
+        if (!controller || !this.view?.over) return;
+        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null)));
+        // 見返し始めたら、結果の窓はあとから出さない
+        this.resultTimer?.();
+        this.resultTimer = null;
+        this.resultShown = true;
+        this.hintCmd = null;
+        this.render();
     }
 
     // 席の呼び名（CPU 戦は「あなた」「CPU」、2人で遊ぶときは「プレイヤー1」「プレイヤー2」）
@@ -435,6 +464,7 @@ class UI {
     }
 
     renderPlayers(view) {
+        view = this.review.apply(view);   // 見返しの間は、過去の局面
         const firstSeat = view.firstSeat ?? 0;
         // 席の順に並べる
         $('#players').innerHTML = [0, 1].map(seat => {
@@ -444,7 +474,8 @@ class UI {
             // オンラインでは、自分の欄がどれか分かるようにする（観戦は you が null）
             const mine = Boolean(this.controller?.isOnline) && view.you === seat;
             const side = sideOfSeat(seat, firstSeat);
-            const taken = `駒 ${view.pieces[seat]}個・取った ${view.captured[seat]}`;
+            // 終局のあとは ‹ › の分だけ欄が狭いので、短く書く
+            const taken = view.over ? `駒${view.pieces[seat]}・取${view.captured[seat]}` : `駒 ${view.pieces[seat]}個・取った ${view.captured[seat]}`;
             return `<div class="player ${active ? 'active' : ''} ${thinking ? 'thinking' : ''} ${won ? 'won' : ''}" data-seat="${seat}">
                 ${pieceSvg(side)}<span class="who"><span class="name">${mine ? 'あなた・' : ''}${escapeHtml(this.nameOf(seat))}</span><span class="goal">${SIDE_NAME[side]}・${taken}</span></span></div>`;
         }).join('');
@@ -469,6 +500,7 @@ class UI {
     }
 
     renderBoard(view) {
+        view = this.review.apply(view);   // 見返しの間は、過去の局面
         const mine = this.myTurn();
         const movable = mine && !this.path.length ? new Set(view.moves.map(m => m.from)) : null;
         const targets = mine && this.path.length ? this.nextPoints() : null;
