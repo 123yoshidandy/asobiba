@@ -456,6 +456,15 @@ dialog h2:focus-visible { outline: none; }
     .cell.flash .cell-in { animation: none; }
 }
 
+/* 札で進む遊び方：手元の6枚と、参加者の欄の残りの札 */
+.hand { display: flex; flex: 1; gap: 5px; min-width: 0; }
+.hand .card-btn { flex: 1 1 0; min-width: 0; height: 56px; border: none; border-radius: 9px; background: #fdf8ea; color: #2a2118; font-size: 24px; font-weight: 800; box-shadow: 0 3px 0 rgba(0, 0, 0, .4); cursor: pointer; }
+.hand .card-btn:disabled { opacity: .25; box-shadow: none; cursor: default; }
+.hand .card-btn.recommended { outline: 3px solid var(--accent); outline-offset: 1px; }
+.p-hand { grid-column: 1 / -1; display: flex; justify-content: center; gap: 5px; font-size: 11px; line-height: 1.2; }
+.p-hand i { font-style: normal; font-weight: 800; }
+.p-hand i.used { opacity: .25; text-decoration: line-through; }
+
 /* 高さに余裕のある画面では、駒とサイコロを大きく */
 @media (min-height: 700px) {
     .die { width: 70px; height: 70px; }

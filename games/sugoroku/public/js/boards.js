@@ -296,3 +296,9 @@ export function validateBoard(board) {
     });
     return problems;
 }
+
+// 進み方：さいころ（指定がなければこれ）か、1〜6の札を1枚ずつ使う
+export const MOVE_RULES = ['dice', 'cards'];
+export const MOVE_RULE_LABELS = { dice: 'さいころ', cards: '1〜6の札' };
+export const normalizeMove = (value) => (value === 'cards' ? 'cards' : 'dice');
+export const CARD_VALUES = [1, 2, 3, 4, 5, 6];

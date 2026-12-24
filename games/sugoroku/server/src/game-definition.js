@@ -4,13 +4,13 @@
  *
  * 部屋には参加者・シード・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
  * 双六には伏せる情報がないので、全員に同じビューを送る（先のサイコロの目が分かってしまうので、ビューにシードは入れない）
- * 2〜4人で、足りない席は CPU で埋められる。ロビーの設定：盤・ゴールの決まり・CPU の強さ
+ * 2〜4人で、足りない席は CPU で埋められる。ロビーの設定：盤・進み方・ゴールの決まり・CPU の強さ
  */
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, cpuActors, PROFILES, normalizeLevel } from '../../public/js/cpu-player.js';
-import { normalizeBoard, normalizeGoalRule } from '../../public/js/boards.js';
+import { normalizeBoard, normalizeGoalRule, normalizeMove } from '../../public/js/boards.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
 export default {
@@ -19,9 +19,10 @@ export default {
     allowCpu: true,
 
     settings: {
-        defaults: () => ({ board: 'tokaido', goalRule: 'bounce', level: 'normal' }),
+        defaults: () => ({ board: 'tokaido', move: 'dice', goalRule: 'bounce', level: 'normal' }),
         validate: (patch, current) => ({
             board: normalizeBoard(typeof patch?.board === 'string' ? patch.board : current.board),
+            move: normalizeMove(typeof patch?.move === 'string' ? patch.move : current.move),
             goalRule: normalizeGoalRule(typeof patch?.goalRule === 'string' ? patch.goalRule : current.goalRule),
             level: normalizeLevel(typeof patch?.level === 'string' ? patch.level : current.level)
         })
@@ -33,6 +34,7 @@ export default {
             seed: Math.floor(random() * 2 ** 32),
             firstSeat,
             board: settings?.board,
+            move: settings?.move,
             goalRule: settings?.goalRule
         });
         game.level = normalizeLevel(settings?.level);

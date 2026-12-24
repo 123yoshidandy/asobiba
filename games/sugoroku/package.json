@@ -12,6 +12,9 @@
   },
   "portal": {
     "original": "双六",
+    "variants": [
+      "1〜6の札で進む"
+    ],
     "aliases": ["すごろく"],
     "genres": [
       "ダイス"

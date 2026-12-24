@@ -7,7 +7,7 @@
  */
 
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
-import { BOARDS, BOARD_IDS, GOAL_RULES, GOAL_RULE_LABELS, normalizeBoard, normalizeGoalRule, describeOption } from './boards.js';
+import { BOARDS, BOARD_IDS, GOAL_RULES, GOAL_RULE_LABELS, normalizeBoard, normalizeGoalRule, describeOption, MOVE_RULES, MOVE_RULE_LABELS, normalizeMove, CARD_VALUES } from './boards.js';
 import { LEVELS, normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { loadRecords, bestOf } from './records.js';
@@ -41,13 +41,14 @@ const GOAL_SHORT = { bounce: '戻る', exact: 'ちょうど' };
 const GOAL_NOTE = { bounce: 'ゴールを越えたら、越えた分だけ戻る', exact: 'ゴールに足りない目しか進めない' };
 
 function loadSettings(key = SETTINGS_KEY) {
-    const fallback = { cpus: 1, level: 'normal', board: 'tokaido', goalRule: 'bounce' };
+    const fallback = { cpus: 1, level: 'normal', board: 'tokaido', move: 'dice', goalRule: 'bounce' };
     try {
         const saved = loadJson(key, {});
         return {
             cpus: Number.isInteger(saved.cpus) && saved.cpus >= MIN_CPUS && saved.cpus <= MAX_CPUS ? saved.cpus : fallback.cpus,
             level: normalizeLevel(saved.level),
             board: normalizeBoard(saved.board),
+            move: normalizeMove(saved.move),
             goalRule: normalizeGoalRule(saved.goalRule)
         };
     } catch {
@@ -87,6 +88,7 @@ export default class UI {
             maxPlayers: MAX_PLAYERS,
             settings: [
                 { key: 'board', label: '盤', options: BOARD_IDS.map(id => ({ value: id, label: BOARDS[id].title })) },
+                { key: 'move', label: '進み方', options: MOVE_RULES.map(id => ({ value: id, label: MOVE_RULE_LABELS[id] })) },
                 { key: 'goalRule', label: 'ゴール', options: GOAL_RULES.map(id => ({ value: id, label: GOAL_RULE_LABELS[id] })) },
                 { key: 'level', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) }
             ],
@@ -156,9 +158,9 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { cpus, level, board, goalRule } = this.settings;
+        const { cpus, level, board, move, goalRule } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, cpus).map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: { board, goalRule }, level });
+        this.startGame({ players, options: { board, goalRule, ...(move === 'cards' ? { move } : {}) }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -197,6 +199,10 @@ export default class UI {
         $('#board-pick').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-board]');
             if (button) this.changeSetting({ board: button.dataset.board });
+        });
+        $('#move-pick').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-move]');
+            if (button) this.changeSetting({ move: button.dataset.move });
         });
         $('#goal-pick').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-goal]');
@@ -251,11 +257,12 @@ export default class UI {
             if (!button || button.disabled || !this.myTurn() || this.busy) return;
             this.hintCommand = null;
             if (button.dataset.act === 'roll') this.controller?.send({ type: 'roll' });
+            else if (button.dataset.act === 'play') this.controller?.send({ type: 'play', value: Number(button.dataset.value) });
             else if (button.dataset.act === 'choose') this.controller?.send({ type: 'choose', index: Number(button.dataset.index) });
         });
         // サイコロの絵をタップしても振れる
         $('#die').addEventListener('click', () => {
-            if (this.myTurn() && this.view.phase === 'roll' && !this.busy) this.controller?.send({ type: 'roll' });
+            if (this.myTurn() && this.view.phase === 'roll' && this.view.move !== 'cards' && !this.busy) this.controller?.send({ type: 'roll' });
         });
 
         // 長押しでメニューが出ないようにする
@@ -268,6 +275,7 @@ export default class UI {
         const next = { ...this.settings, ...change };
         next.cpus = Math.min(MAX_CPUS, Math.max(MIN_CPUS, next.cpus));
         next.board = normalizeBoard(next.board);
+        next.move = normalizeMove(next.move);
         next.goalRule = normalizeGoalRule(next.goalRule);
         this.settings = next;
         saveSettings(next);
@@ -275,7 +283,7 @@ export default class UI {
     }
 
     renderSetup() {
-        const { cpus, level, board, goalRule } = this.settings;
+        const { cpus, level, board, move, goalRule } = this.settings;
         document.documentElement.dataset.theme = BOARDS[board].theme;
         $('#cpus-value').textContent = `CPU ${cpus}人`;
         $('#cpus-down').disabled = cpus <= MIN_CPUS;
@@ -284,9 +292,10 @@ export default class UI {
             `<button ${attr}="${key}" role="radio" aria-checked="${key === current}" class="${key === current ? 'on' : ''}"${title ? ` title="${title}"` : ''}>${label}</button>`).join('');
         $('#level').innerHTML = radio(Object.entries(LEVELS), level, 'data-level');
         $('#board-pick').innerHTML = radio(BOARD_IDS.map(id => [id, BOARDS[id].short]), board, 'data-board');
+        $('#move-pick').innerHTML = radio(MOVE_RULES.map(id => [id, MOVE_RULE_LABELS[id]]), move, 'data-move');
         $('#goal-pick').innerHTML = radio(GOAL_RULES.map(id => [id, GOAL_SHORT[id], GOAL_RULE_LABELS[id]]), goalRule, 'data-goal');
         $('#setup-note').textContent = `${BOARDS[board].blurb}。${GOAL_RULE_LABELS[goalRule]}：${GOAL_NOTE[goalRule]}`;
-        const records = loadRecords();
+        const records = loadRecords(move);
         $('#best-line').textContent = records.plays === 0 ? '' : `${records.wins}勝 / ${records.plays}回`;
     }
 
@@ -341,8 +350,15 @@ export default class UI {
         let mover = null;
         for (const e of events) {
             if (e.type === 'roll') {
-                this.rollDie(e.value);
-                this.later(0, () => music.play('dice'));
+                if (e.card) {
+                    this.later(0, () => {
+                        this.banner(`${name(e.seat)}：${e.value}の札`, '');
+                        music.play('place');
+                    });
+                } else {
+                    this.rollDie(e.value);
+                    this.later(0, () => music.play('dice'));
+                }
                 t += ROLL_MS;
             } else if (e.type === 'move') {
                 mover = e.seat;
@@ -519,13 +535,14 @@ export default class UI {
         this.hintCommand = command;
         this.render();
         if (command.type === 'roll') this.toast('おすすめ：サイコロを振る');
+        else if (command.type === 'play') this.toast(`おすすめ：${command.value}の札`);
         else this.toast(`おすすめ：「${this.choiceOptions()[command.index]?.label ?? ''}」`);
     }
 
     markHint() {
         const c = this.hintCommand;
         if (!c) return;
-        const selector = c.type === 'roll' ? '[data-act="roll"], #die' : `[data-act="choose"][data-index="${c.index}"]`;
+        const selector = c.type === 'roll' ? '[data-act="roll"], #die' : c.type === 'play' ? `[data-act="play"][data-value="${c.value}"]` : `[data-act="choose"][data-index="${c.index}"]`;
         document.querySelectorAll(selector).forEach(el => el.classList.add('recommended'));
     }
 
@@ -575,6 +592,7 @@ export default class UI {
                 <span class="p-name">${escapeHtml(p.name)}${p.skip > 0 ? `<i class="p-rest">休${p.skip > 1 ? p.skip : ''}</i>` : ''}</span>
                 <span class="p-left">${p.pos >= view.goal ? 'ゴール' : `あと${left}`}</span>
                 <span class="p-bar" aria-hidden="true"><i style="width:${pct}%"></i></span>
+                ${p.hand ? `<span class="p-hand" aria-label="残りの札 ${p.hand.join('・')}">${CARD_VALUES.map(v => `<i${p.hand.includes(v) ? '' : ' class="used"'}>${v}</i>`).join('')}</span>` : ''}
             </div>`;
         }).join('');
     }
@@ -614,10 +632,11 @@ export default class UI {
             const cell = BOARDS[normalizeBoard(view.board)].cells[view.choiceAt];
             return mine ? `${cell.name}：${cell.fx.say}。どちらにする？` : `${name}が、${cell.name}で選んでいます`;
         }
-        return mine ? 'サイコロを振ろう' : (this.lastLog ?? `${name}の番`);
+        return mine ? (view.move === 'cards' ? '使う札を選ぼう' : 'サイコロを振ろう') : (this.lastLog ?? `${name}の番`);
     }
 
     renderDie() {
+        $('#die').hidden = this.view.move === 'cards';
         $('#die').innerHTML = dieSvg(this.dieValue);
         const canRoll = this.myTurn() && this.view.phase === 'roll';
         $('#die').classList.toggle('ready', canRoll && !this.busy);
@@ -666,7 +685,10 @@ export default class UI {
         const view = this.view;
         let html = '';
         if (this.myTurn() && !this.busy) {
-            if (view.phase === 'roll') {
+            if (view.phase === 'roll' && view.move === 'cards') {
+                const { hand } = view.players[view.you];
+                html = `<div class="hand">${CARD_VALUES.map(v => `<button class="card-btn" data-act="play" data-value="${v}" aria-label="${v}の札${hand.includes(v) ? '' : '（使用済み）'}"${hand.includes(v) ? '' : ' disabled'}>${v}</button>`).join('')}</div>`;
+            } else if (view.phase === 'roll') {
                 html = '<button class="btn primary roll" data-act="roll"><span>サイコロを振る</span></button>';
             } else if (view.phase === 'choose') {
                 html = this.choiceOptions().map((opt, i) =>
@@ -717,11 +739,13 @@ export default class UI {
     }
 
     showRecords() {
-        const records = loadRecords();
+        const { move } = this.settings;
+        const records = loadRecords(move);
         const best = bestOf(records);
-        $('#records-summary').textContent = records.plays === 0
+        const which = move === 'cards' ? '1〜6の札：' : '';
+        $('#records-summary').textContent = which + (records.plays === 0
             ? 'まだ記録はありません'
-            : `${records.plays}回遊んで${records.wins}勝${best === null ? '' : `・最少 ${best}手番で勝ち`}`;
+            : `${records.plays}回遊んで${records.wins}勝${best === null ? '' : `・最少 ${best}手番で勝ち`}`);
         $('#records-list').innerHTML = records.top.map((r, i) => {
             const board = BOARDS[normalizeBoard(r.board)].short;
             const mode = `${board}・${GOAL_SHORT[normalizeGoalRule(r.goalRule)]}・CPU ${r.opponents}人・${LEVELS[normalizeLevel(r.level)]}`;

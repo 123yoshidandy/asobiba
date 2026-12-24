@@ -120,6 +120,7 @@ export default class LocalGameController {
                 turns: me.turns,
                 board: this.game.options.board,
                 goalRule: this.game.options.goalRule,
+                move: this.game.options.move,
                 opponents: this.game.players.length - 1,
                 level: this.level,
                 won: this.game.winners.includes(this.humanSeat)
