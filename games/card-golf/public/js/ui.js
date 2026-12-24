@@ -869,7 +869,8 @@ export default class UI {
             return `<li class="${view.winners.includes(seat) ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
                 <span class="r-place">${place}位</span>
                 <span class="r-name">${seat === you ? 'あなた' : escapeHtml(players[seat].name)}</span>
-                <span class="r-score"><span><b>${view.totals[seat]}</b>点</span><small>${holes}</small></span></li>`;
+                <span class="r-score"><span><b>${view.totals[seat]}</b>点</span></span>
+                <small class="r-holes">${holes}</small></li>`;
         }).join('');
         $('#result').showModal();
     }

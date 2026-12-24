@@ -259,8 +259,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     min-height: 0;
     container-type: size;
     display: grid;
-    grid-template-columns: repeat(3, var(--cw));
-    grid-template-rows: repeat(2, var(--ch));
+    /* 列と行は札の大きさに合わせる（ここで --cw を使うと、cqw が画面の幅で計算され、札より広くなる） */
+    grid-template-columns: repeat(3, auto);
+    grid-template-rows: repeat(2, auto);
     justify-content: center;
     align-content: center;
     gap: 8px;
@@ -310,6 +311,9 @@ dialog h2:focus-visible { outline: none; }
 .r-score { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; font-weight: 800; }
 .r-score b { font-size: 18px; }
 .r-score small { font-size: 11px; font-weight: 500; color: var(--muted); }
+/* ホールごとの点は下の段に出し、名前の幅を取らないようにする */
+#result-list li { flex-wrap: wrap; row-gap: 0; }
+.r-holes { flex-basis: 100%; text-align: right; font-size: 11px; color: var(--muted); }
 .log-list { gap: 2px; font-size: 13px; line-height: 1.6; }
 .log-list li { padding: 2px 6px; border-bottom: 1px solid rgba(255, 255, 255, .07); }
 
