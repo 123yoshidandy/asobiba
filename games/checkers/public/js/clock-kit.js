@@ -1,4 +1,4 @@
-// packages/clock 1.0.5 からコピーしたファイル。ここでは直さず、packages/clock で直してから同期する
+// packages/clock 1.0.6 からコピーしたファイル。ここでは直さず、packages/clock で直してから同期する
 /**
  * 持ち時間を、盤のゲームに足すための共通の部品（進行・コントローラー・オンラインの定義）
  * DOM に依存しない。元は packages/clock。各ゲームの public/js/ へ写して使う（scripts/sync.mjs）
