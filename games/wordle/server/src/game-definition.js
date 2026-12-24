@@ -36,7 +36,7 @@ export default {
             secret,
             length: boardWidth(settings.mode), // 答えの文字数は伏せ、短い答えは後ろを空白で埋める
             variant: settings.variant ?? 'standard',
-            maxRows: maxRows(settings.variant ?? 'standard'),
+            maxRows: maxRows(settings.variant ?? 'standard', settings.mode),
             round: 1,
             phase: 'playing',
             names: players.map(player => player.name),

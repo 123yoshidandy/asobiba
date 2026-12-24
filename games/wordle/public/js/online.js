@@ -9,7 +9,7 @@ import { getServerUrl } from './online-config.js';
 
 const NAME_STORAGE_KEY = 'wordle.name';
 const RESULT_PANEL_DELAY_MS = 3500; // 最後の行をめくって結果を見せてから、部屋の画面を開くまで
-const MODE_LABELS = { word: 'ことば', pokemon: 'ポケモン' }; // 一覧に出す、部屋の答えの種類
+const MODE_LABELS = { word: 'ことば', pokemon: 'ポケモン', jukugo: '熟語' }; // 一覧に出す、部屋の答えの種類
 const VARIANT_LABELS = { hardcore: 'ハードコア' }; // 一覧に出す、部屋の遊び方（ふつうは出さない）
 
 // 対戦の結果の文
@@ -204,6 +204,8 @@ export function setupOnline({ onView, onExit, showMessage }) {
             button.classList.toggle('active', button.dataset.onlineMode === lobby.settings.mode);
             button.disabled = !canChangeMode;
         });
+        const hardcore = document.querySelector('[data-online-variant="hardcore"]');
+        if (hardcore) hardcore.textContent = `ハードコア（${lobby.settings.mode === 'jukugo' ? 8 : 4}回）`; // 熟語は回数が違う
         document.querySelectorAll('[data-online-variant]').forEach(button => {
             button.classList.toggle('active', button.dataset.onlineVariant === (lobby.settings.variant ?? 'standard'));
             button.disabled = !canChangeMode;

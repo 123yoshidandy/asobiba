@@ -4,13 +4,14 @@
 
 import { ANSWER_WORDS } from './words.js';
 import { POKEMON_NAMES } from './pokemon-names.js';
+import { JUKUGO, KANJI_KEYS } from './jukugo.js';
 import { createRandom, hashSeed } from './random.js';
 
 // 同じシードなら同じ答えになる乱数（画面と対戦の側からも、ここから使う）
 export { createRandom };
 
 export const MAX_ROWS = 10;
-export const MODES = ['word', 'pokemon'];
+export const MODES = ['word', 'pokemon', 'jukugo']; // jukugo：漢字2字の熟語
 
 // 遊び方（モード＝答えの種類とは別の軸）。standard が従来のルール
 // daily：日付（JST）から答えが決まる、1日1回の問題　hardcore：4回まで　double・quad：2つ・4つの盤に同じ入力を使う（全部当てたら勝ち）
@@ -20,8 +21,8 @@ export const ONLINE_VARIANTS = ['standard', 'hardcore']; // 対戦の部屋で�
 export const VARIANT_ROWS = { standard: MAX_ROWS, daily: 6, hardcore: 4, double: 7, quad: 9, escape: 12 };
 
 // その遊び方で挑戦できる回数
-export function maxRows(variant) {
-    return VARIANT_ROWS[variant] ?? MAX_ROWS;
+export function maxRows(variant, mode) {
+    return (mode === 'jukugo' ? JUKUGO_ROWS[variant] : null) ?? VARIANT_ROWS[variant] ?? MAX_ROWS;
 }
 
 // 盤の数（ダブルは2つ、4つ同時は4つ）
@@ -30,6 +31,12 @@ export function boardCount(variant) {
 }
 
 const POKEMON_NAME_SET = new Set(POKEMON_NAMES);
+const KANJI_SET = new Set(KANJI_KEYS);
+
+// そのモードで選べる遊び方。熟語は、ふつうとハードコアだけ（色から分かることが少なく、複数の盤や逃げる答えは回数が足りない）
+export const variantsFor = (mode) => (mode === 'jukugo' ? ['standard', 'hardcore'] : PLAY_VARIANTS);
+// 熟語は2字しかなく手がかりが少ないので、回数を増やす
+const JUKUGO_ROWS = { standard: 14, hardcore: 8 };
 
 // ひらがな⇔カタカナの変換（1文字）
 export function toKatakana(ch) {
@@ -83,7 +90,7 @@ export function cycleVariant(ch) {
 // 空白：答えの文字数を伏せるため、短い答えの後ろをこの字で埋める。空白も当てる字の1つとして判定する
 export const BLANK = '_';
 
-const answerList = (mode) => (mode === 'pokemon' ? POKEMON_NAMES : ANSWER_WORDS);
+const answerList = (mode) => (mode === 'pokemon' ? POKEMON_NAMES : mode === 'jukugo' ? JUKUGO : ANSWER_WORDS);
 
 // マスの数（そのモードで一番長い答えの文字数）
 export function boardWidth(mode) {
@@ -165,6 +172,7 @@ export function checkGuess(mode, guess, length) {
     if (mode === 'pokemon') {
         return POKEMON_NAME_SET.has(word) ? null : '図鑑にない名前です';
     }
+    if (mode === 'jukugo') return [...word].every(ch => KANJI_SET.has(ch)) ? null : 'キーの漢字で入力してください';
     return /^[ぁ-ゖー]+$/.test(word) ? null : 'ひらがなで入力してください';
 }
 
@@ -213,7 +221,8 @@ export function gameResult(words, secret) {
 // 遊び方ごとの決着：すべての盤で答えを当てたら 'win'、回数を使い切ったら 'lose'、まだなら null（words は決定した単語の順、secrets は盤ごとの答え）
 export function variantResult(variant, words, secrets) {
     if (secrets.every(secret => words.includes(secret))) return 'win';
-    return words.length >= maxRows(variant) ? 'lose' : null;
+    const mode = KANJI_SET.has(secrets[0]?.[0]) ? 'jukugo' : undefined; // 回数は、熟語だけ違う
+    return words.length >= maxRows(variant, mode) ? 'lose' : null;
 }
 
 // 共有する結果の文（絵文字の升目）。盤が2つなら、盤ごとに升目を並べる。boards は盤ごとの [{ word, result }]（その盤で判定した行だけ）
@@ -232,6 +241,19 @@ export function shareText({ title, date, variant, boards, solved, url = '' }) {
     return lines.join('\n');
 }
 
+// word を入れたとき、残る候補の数の見込み（色の並びごとの組の大きさの二乗の和。当たりの組は数えない）
+function left(word, candidates) {
+    const sizes = new Map();
+    for (const answer of candidates) {
+        if (answer === word) continue;
+        const key = evaluateGuess(word, answer).join();
+        sizes.set(key, (sizes.get(key) ?? 0) + 1);
+    }
+    let sum = 0;
+    for (const n of sizes.values()) sum += n * n;
+    return sum;
+}
+
 // ヒント：これまでの答えと判定にすべて合う答えの候補から1つ選ぶ（guesses は [{ word, result }]）
 // 候補の中で多く出る字を多く含むものを選ぶ（同じなら一覧の順）。候補がなければ null
 export function suggest(mode, guesses) {
@@ -244,6 +266,8 @@ export function suggest(mode, guesses) {
     const count = {};
     candidates.forEach(c => new Set(c).forEach(ch => { count[ch] = (count[ch] ?? 0) + 1; }));
     const score = (c) => [...new Set(c)].reduce((sum, ch) => sum + count[ch], 0);
+    // 熟語は、入れたあとに残る候補が少なくなる語を選ぶ
+    if (mode === 'jukugo') return candidates.reduce((best, c) => (left(c, candidates) < left(best, candidates) ? c : best));
     return candidates.reduce((best, c) => (score(c) > score(best) ? c : best));
 }
 

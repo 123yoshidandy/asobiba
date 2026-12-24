@@ -3,7 +3,8 @@
  * 判定は logic.js、部屋と通信は online.js が行う
  */
 
-import { BLANK, MAX_ROWS, PLAY_VARIANTS, answerText, baseKana, boardCount, boardWidth, cycleVariant, dailySeed, evaluateGuess, joinAnswers, jstDate, maxRows, normalizeLetter, pickAnswers, secretsFor, shareText, strongerStatus, submitError, suggest, usesBlank, variantResult } from './logic.js';
+import { KANJI_KEYS } from './jukugo.js';
+import { BLANK, MAX_ROWS, MODES, PLAY_VARIANTS, variantsFor, answerText, baseKana, boardCount, boardWidth, cycleVariant, dailySeed, evaluateGuess, joinAnswers, jstDate, maxRows, normalizeLetter, pickAnswers, secretsFor, shareText, strongerStatus, submitError, suggest, usesBlank, variantResult } from './logic.js';
 import { resultMessage, setupOnline } from './online.js';
 import { music } from './music.js';
 import { recordResult } from './netplay/user-stats.js';
@@ -42,7 +43,7 @@ const VARIANT_INFO = {
     quad: { button: '4つ同時', name: '4つ同時', desc: '4つの盤を同時に。9回で全部当てよう' },
     escape: { button: '逃げる', name: '答えが逃げる', desc: '答えは予想に合わせて逃げ回る。12回で追いつめよう' }
 };
-const MODE_NAMES = { word: 'ことば', pokemon: 'ポケモン' };
+const MODE_NAMES = { word: 'ことば', pokemon: 'ポケモン', jukugo: '熟語' };
 
 // ゲームの状態
 const state = {
@@ -67,7 +68,8 @@ const state = {
 // 保存したモードを読み込む
 function loadMode() {
     try {
-        return localStorage.getItem(MODE_STORAGE_KEY) === 'pokemon' ? 'pokemon' : 'word';
+        const mode = localStorage.getItem(MODE_STORAGE_KEY);
+        return MODES.includes(mode) ? mode : 'word';
     } catch (e) {
         return 'word';
     }
@@ -135,10 +137,10 @@ function saveGame() {
 function loadGame() {
     try {
         const game = JSON.parse(localStorage.getItem(GAME_STORAGE_KEY));
-        if (!game || !['word', 'pokemon'].includes(game.mode) || !Number.isInteger(game.seed) || !Array.isArray(game.words)) return null;
+        if (!game || !MODES.includes(game.mode) || !Number.isInteger(game.seed) || !Array.isArray(game.words)) return null;
         const variant = game.variant ?? 'standard';
         if (!PLAY_VARIANTS.includes(variant) || variant === 'daily') return null;
-        return game.words.length > 0 && game.words.length < maxRows(variant) ? { ...game, variant } : null;
+        return game.words.length > 0 && game.words.length < maxRows(variant, game.mode) ? { ...game, variant } : null;
     } catch (e) {
         return null;
     }
@@ -421,17 +423,11 @@ function setupKeyboard() {
         return button;
     };
 
-    KEY_ROWS.flat().forEach(kana => {
-        if (!kana) {
-            addKey('spacer', null, '').tabIndex = -1;
-            return;
-        }
-        if (kana === BLANK) {
-            addKey('blank-key', BLANK, BLANK_ICON, '空白').title = '空白';
-            return;
-        }
-        // 元のひらがなを覚えておき、モードに合わせて表示を切り替える
-        addKey('', kana, kana).dataset.kana = kana;
+    // 50個の場所は、熟語モードでは漢字に使う（中身は updateKeyboardLabels が、モードに合わせて入れる）
+    KEY_ROWS.flat().forEach((kana, slot) => {
+        const button = addKey('', null, '');
+        button.dataset.slot = slot;
+        button.dataset.kana = kana;
     });
     addKey('action mod', 'MODIFIER', '゛゜小', '濁点・半濁点・小さい字');
     addKey('action backspace', 'BACKSPACE', BACKSPACE_ICON, '1文字消す');
@@ -455,15 +451,30 @@ function setupKeyboard() {
 
 // キーボードの文字をモードに合わせる
 function updateKeyboardLabels() {
-    document.querySelectorAll('#keyboard .key[data-kana]').forEach(key => {
-        const letter = normalizeLetter(state.mode, key.dataset.kana);
-        key.dataset.key = letter;
-        key.textContent = letter;
+    const kanji = state.mode === 'jukugo';
+    document.querySelectorAll('#keyboard .key[data-slot]').forEach(key => {
+        const { kana } = key.dataset;
+        const blank = !kanji && kana === BLANK;
+        const letter = kanji ? KANJI_KEYS[key.dataset.slot] : blank ? BLANK : kana && normalizeLetter(state.mode, kana);
+        // 空白のキーは、答えの文字数がそろっていないモードだけで使う（ほかでは空きにする）
+        const spacer = !letter || (blank && !usesBlank(state.mode));
+        key.classList.toggle('blank-key', blank);
+        key.classList.toggle('spacer', spacer);
+        key.tabIndex = spacer ? -1 : 0;
+        if (letter) key.dataset.key = letter;
+        else delete key.dataset.key;
+        if (blank) {
+            key.innerHTML = BLANK_ICON;
+            key.setAttribute('aria-label', '空白');
+            key.title = '空白';
+        } else {
+            key.textContent = letter;
+            key.removeAttribute('aria-label');
+            key.removeAttribute('title');
+        }
     });
-    // 空白のキーは、答えの文字数がそろっていないモードだけで使う（ほかでは空きにする）
-    const blankKey = document.querySelector('#keyboard .blank-key');
-    blankKey.classList.toggle('spacer', !usesBlank(state.mode));
-    blankKey.tabIndex = usesBlank(state.mode) ? 0 : -1;
+    // 漢字には、濁点などの切り替えがない
+    document.querySelector('#keyboard .key.mod').style.visibility = kanji ? 'hidden' : '';
 }
 
 // 直前の字を、濁音・半濁音・小さい字に切り替える（か→が→か、は→ば→ぱ→は）
@@ -625,7 +636,7 @@ function setupBoard(variant, seed) {
     state.seed = seed;
     state.secrets = secretsFor(state.mode, variant, seed);
     state.boards = boardCount(variant);
-    state.maxRows = maxRows(variant);
+    state.maxRows = maxRows(variant, state.mode);
     state.length = boardWidth(state.mode);
     state.solved = Array(state.boards).fill(false);
     state.words = [];
@@ -750,8 +761,20 @@ async function copyResult() {
     }
 }
 
+let swapped = null; // 熟語にして「ふつう」に替える前の遊び方（ほかのモードに戻したら、元に戻す）
+
 // モード（答えの種類）と遊び方に合わせて表示を切り替える
 function applyMode() {
+    // 熟語には毎日の1問がないので、選んでいればふつうにする（保存した選び方は変えない）
+    const allowed = variantsFor(state.mode);
+    if (!allowed.includes(state.variant)) {
+        swapped = state.variant;
+        state.variant = 'standard';
+    } else if (swapped && allowed.includes(swapped)) {
+        state.variant = swapped;
+        swapped = null;
+    }
+    document.querySelectorAll('.mode-button[data-variant]').forEach(button => button.classList.toggle('hidden', !allowed.includes(button.dataset.variant)));
     document.querySelectorAll('.mode-button[data-mode]').forEach(button => {
         button.classList.toggle('active', button.dataset.mode === state.mode);
     });
@@ -760,13 +783,18 @@ function applyMode() {
     });
 
     const width = boardWidth(state.mode);
-    const rows = maxRows(state.variant);
+    const rows = maxRows(state.variant, state.mode);
     const info = VARIANT_INFO[state.variant];
     document.getElementById('mode-label').textContent = [MODE_NAMES[state.mode], state.variant === 'standard' ? '' : info.name].filter(Boolean).join('・');
-    document.getElementById('variant-desc').textContent = info.desc;
+    // 熟語は回数が違う
+    document.getElementById('variant-desc').textContent = state.mode !== 'jukugo' ? info.desc
+        : state.variant === 'hardcore' ? `挑戦できるのは${rows}回だけ。ヒントもなし` : `漢字2字の熟語。${rows}回まで挑戦できます`;
     document.getElementById('rule-text').textContent = state.mode === 'pokemon'
         ? `ポケモンの名前をカタカナで当ててください。文字数は伏せてあり、${width}文字より短い名前は、後ろを空白で埋めた形が答えです。図鑑にある名前だけ入力できます。${rows}回まで挑戦できます。`
-        : `${width}文字のひらがなの単語を当ててください。${rows}回まで挑戦できます。`;
+        : state.mode === 'jukugo'
+            ? `漢字2字の熟語を当ててください。下のキーにある50字でできる、よく知られた熟語です。どの2字の組でも決定できます。${rows}回まで挑戦できます。`
+            : `${width}文字のひらがなの単語を当ててください。${rows}回まで挑戦できます。`;
+    document.body.classList.toggle('mode-jukugo', state.mode === 'jukugo');
     document.getElementById('blank-example').classList.toggle('hidden', !usesBlank(state.mode));
     document.body.classList.toggle('variant-daily', state.variant === 'daily');
     document.body.classList.toggle('no-hint', state.variant === 'daily' || state.variant === 'hardcore');
@@ -804,6 +832,7 @@ function setupModeToggle() {
         button.addEventListener('click', () => {
             disarm();
             state.variant = button.dataset.variant;
+            swapped = null;
             saveVariant(state.variant);
             applyMode();
         });
