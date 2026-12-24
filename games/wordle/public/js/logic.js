@@ -218,3 +218,8 @@ export function suggest(mode, guesses) {
     const score = (c) => [...new Set(c)].reduce((sum, ch) => sum + count[ch], 0);
     return candidates.reduce((best, c) => (score(c) > score(best) ? c : best));
 }
+
+// 決着したあとに見せる正解（ダブルは2つ。後ろの空白は外す）。決着していなければ空文字
+export function answerText(variant, words, secrets) {
+    return variantResult(variant, words, secrets) ? `正解：${secrets.map(trimBlanks).join(' と ')}` : '';
+}

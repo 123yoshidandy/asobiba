@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
     MAX_ROWS, MODES, PLAY_VARIANTS, boardCount, boardWidth, dailySeed, evaluateGuess, jstDate, maxRows, pickAnswer, pickAnswers, createRandom, shareText, variantResult
 } from '../public/js/logic.js';
+import { answerText } from '../public/js/logic.js';
 
 describe('遊び方ごとの回数・盤の数', () => {
     it('ふつうは従来の10回・1盤。ハードコアは4回、毎日の1問は6回、ダブルは7回・2盤', () => {
@@ -116,5 +117,13 @@ describe('共有する結果（shareText）', () => {
         expect(text.split('\n')).toEqual([
             'T D 2/7', '', '1つ目', '🟩🟩🟩🟩🟩', '', '2つ目', '⬛⬛⬛⬛⬛', '🟩🟩🟩🟩🟩', '', 'https://example.test/wordle/'
         ]);
+    });
+});
+
+describe('決着したあとの正解', () => {
+    it('決着前は空。決着したら、ダブルは2つとも出す', () => {
+        const secrets = ['さくらんぼ', 'あいうえお'];
+        expect(answerText('double', ['さくらんぼ'], secrets)).toBe('');
+        expect(answerText('double', ['さくらんぼ', 'あいうえお'], secrets)).toBe('正解：さくらんぼ と あいうえお');
     });
 });

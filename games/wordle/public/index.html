@@ -98,6 +98,7 @@
         <!-- 1人プレイではモードの名前、対戦中は相手の進み具合 -->
         <div class="subbar">
             <span id="mode-label" class="mode-label solo-only"></span>
+            <span id="answer" class="answer solo-only hidden" role="status"></span>
             <div id="opponents" class="hidden"></div>
         </div>
 
@@ -171,7 +172,7 @@
                 <p>ふつうとハードコアは、オンライン対戦の部屋でも選べます（毎日の1問とダブルは1人用だけです）。</p>
             </div>
             <p class="rule-note">対戦では、全員が1つずつ答えを出し、そろったらいっせいに結果を公開します。先に当てた人の勝ちです。</p>
-            <p class="rule-note">左上の家のボタンでタイトルに戻れます。途中のゲームは、タイトルの「続きから」で再開できます。</p>
+            <p class="rule-note">左上の家のボタンでタイトルに戻れます。途中のゲームは、タイトルの「続きから」で再開できます。途中のゲームをやめて新しく始めるには、「はじめる」や新しいゲームのボタンを2回押します。決着したあとは、盤の上に正解が出ます。</p>
         </div>
     </div>
 
@@ -225,6 +226,7 @@
                 <h2>今日の結果</h2>
                 <button id="result-close" type="button" class="close-x" aria-label="閉じる">×</button>
             </div>
+            <p id="result-answer" class="result-answer"></p>
             <pre id="share-text" class="share-text"></pre>
             <button id="share-copy" type="button" class="primary-button">結果をコピー</button>
             <p class="rule-note">次の1問は、日本時間の0時に変わります。</p>
