@@ -17,9 +17,9 @@ describe('オンライン対戦のゲームの定義', () => {
     });
 
     it('部屋の設定（枚数と CPU の強さ）を読み、知らない値は直す', () => {
-        expect(definition.settings.defaults()).toEqual({ count: 52, level: 'normal', triple: false });
-        expect(definition.settings.validate({ count: 24 }, { count: 52, level: 'normal' })).toEqual({ count: 24, level: 'normal', triple: false });
-        expect(definition.settings.validate({ count: 99, level: 'hard' }, { count: 40, level: 'easy' })).toEqual({ count: 52, level: 'strong', triple: false });
+        expect(definition.settings.defaults()).toEqual({ count: 52, level: 'normal', triple: false, swap: false });
+        expect(definition.settings.validate({ count: 24 }, { count: 52, level: 'normal' })).toEqual({ count: 24, level: 'normal', triple: false, swap: false });
+        expect(definition.settings.validate({ count: 99, level: 'hard' }, { count: 40, level: 'easy' })).toEqual({ count: 52, level: 'strong', triple: false, swap: false });
         const game = create();
         expect(game.cards.length).toBe(40);
         expect(game.level).toBe('strong');

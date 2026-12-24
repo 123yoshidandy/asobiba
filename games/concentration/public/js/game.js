@@ -17,8 +17,12 @@
  * - 同じ数字の3枚をめくると取れる。違う数字が出た時点で（2枚目でも）、伏せて次の人の番
  * - 各数字は3枚（♠♥♦）。枚数の設定 24・40・52・54 は、24（A〜8）・30（A〜10）・39（A〜K）・39 枚になる
  *
+ * 「入れ替え」（swap）
+ * - 3手ごとに、伏せた札2枚の場所が入れ替わる。どこが入れ替わったかは全員に見せる（中身は見せない）
+ *
  * 決めたこと
  * - 最初の手番は、シードから決める
+ * - 入れ替わる2枚は、シードと手数から決める（記録には残らず、再現すると同じになる）
  */
 
 import { createSeed, createRandom, shuffle } from './random.js';
@@ -30,6 +34,7 @@ export const DEFAULT_COUNT = 52;
 export const SUITS = ['S', 'H', 'D', 'C'];
 export const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q', 'K'];
 export const JOKERS = ['X1', 'X2'];
+export const SWAP_EVERY = 3;  // 「入れ替え」は、この手数ごと
 const MAX_LOGS = 60;
 // 画面に見せる出来事は、直近の分だけ持つ（前にめくられた札を、あとから読み返せないように）
 const MAX_EVENTS = 12;
@@ -57,7 +62,7 @@ export function deckFor(count, triple = false) {
 }
 
 export default class Game {
-    // players: [{ name, isCPU }]、options: { seed, count, triple }（triple がない古い保存は、2枚ずつ）
+    // players: [{ name, isCPU }]、options: { seed, count, triple, swap }（triple・swap がない古い保存は、2枚ずつ・入れ替えなし）
     constructor(players, options = {}) {
         if (!Array.isArray(players) || players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) {
             throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
@@ -65,7 +70,8 @@ export default class Game {
         const seed = (options.seed ?? createSeed()) >>> 0;
         const count = normalizeCount(options.count);
         const triple = !!options.triple;
-        this.options = { seed, count, ...(triple && { triple }) };
+        const swap = !!options.swap;
+        this.options = { seed, count, ...(triple && { triple }), ...(swap && { swap }) };
         this.size = triple ? 3 : 2;  // そろえる枚数
         const random = createRandom(seed);
         this.cards = shuffle(deckFor(count, triple), random); // 伏せた札の中身（ビューには出さない）
@@ -73,6 +79,7 @@ export default class Game {
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU,
             pairs: 0, cards: []
         }));
+        this.origin = this.cards.map((_, i) => i); // 位置ごとの、札がはじめにあった位置（入れ替えても札に付いていく）
         this.taken = this.cards.map(() => null); // 位置ごとの、取った人の席（まだ場にあれば null）
         this.open = [];              // この手番でめくった位置（そろえる枚数になるか、違う数字が出ると、すぐに結果が決まる）
         this.seen = [];              // めくられた位置を順に（CPU の記憶に使う。ビューには出さない）
@@ -145,11 +152,27 @@ export default class Game {
             this.emit({ type: 'match', seat, indexes, cards });
             this.log(`${player.name}が ${rankName(cards[0])} をそろえました`);
             if (this.remaining() === 0) this.endGame();
+            else this.maybeSwap();
             return true;
         }
         this.turn = (seat + 1) % this.players.length;
         this.emit({ type: 'miss', seat, indexes, cards, next: this.turn });
+        this.maybeSwap();
         return true;
+    }
+
+    // 3手ごとに、伏せた札2枚を入れ替える。めくられた順の記録（CPU の記憶のもと）も、札に付いて動かす
+    maybeSwap() {
+        if (!this.options.swap || this.turns % SWAP_EVERY !== 0) return;
+        const down = this.taken.flatMap((by, index) => (by === null ? [index] : []));
+        if (down.length < 2) return;
+        const random = createRandom((this.options.seed ^ Math.imul(this.turns, 0x9E3779B1)) >>> 0);
+        const [a, b] = shuffle(down, random).slice(0, 2).sort((x, y) => x - y);
+        [this.cards[a], this.cards[b]] = [this.cards[b], this.cards[a]];
+        [this.origin[a], this.origin[b]] = [this.origin[b], this.origin[a]];
+        this.seen = this.seen.map(i => (i === a ? b : i === b ? a : i));
+        this.emit({ type: 'swap', indexes: [a, b] });
+        this.log('伏せた札が2枚、入れ替わりました');
     }
 
     endGame() {

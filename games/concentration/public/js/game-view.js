@@ -13,6 +13,7 @@ export function createGameView(game, seat) {
         you: seat,
         ...game.publicState(),
         size: game.size, // そろえる枚数（2か3）
+        ...(game.options.swap && { swap: true }),
         winners: [...game.winners],
         logs: game.logs.slice(-LOGS_SHOWN),
         events: structuredClone(game.events)
