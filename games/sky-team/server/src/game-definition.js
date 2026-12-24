@@ -74,6 +74,9 @@ export default {
         progress: game => game.commands.length
     },
 
+    // 2人で協力するゲームなので、部屋を出た人の席は CPU が引き継ぐ
+    leaveEffect: 'cpu',
+
     // 対戦中に部屋を出た人の席は、CPU が代わりに置く（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
     // 切断は戻ってくるかもしれないので待つ
     onPlayerGone: cpuTakesOver()

@@ -164,7 +164,7 @@ class UI {
         if (!this.controller.isOnline) this.controller.scheduleCpu();
     }
 
-    // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
+    // オンライン対戦は、確かめてから部屋を出る（自分で出たら負け）
     goHome() {
         if (this.controller?.isOnline) return this.online.confirmLeave();
         this.showTitle();

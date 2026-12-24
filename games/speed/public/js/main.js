@@ -136,7 +136,7 @@ function beginGame(controller) {
 }
 
 function goHome() {
-    // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
+    // オンライン対戦は、確かめてから部屋を出る（自分で出たら負け）
     if (app.controller?.isOnline) return online.confirmLeave();
     app.controller?.stop();
     app.controller = null;

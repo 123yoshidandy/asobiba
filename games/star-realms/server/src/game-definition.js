@@ -59,6 +59,9 @@ export default {
         progress: (game) => game.commands.length
     },
 
-    // 対戦中に部屋を出た人の席は、CPU（ロビーで選んだ強さ）が代わりに続ける。切断は戻ってくるかもしれないので待つ
+    // 対戦中に自分で部屋を出たら負け（部屋の側で終える）
+    leaveEffect: 'lose',
+
+    // 切断したまま替えられた席は、CPU（ロビーで選んだ強さ）が代わりに続ける。切断は戻ってくるかもしれないので待つ
     onPlayerGone: level.takeover()
 };

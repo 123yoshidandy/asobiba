@@ -146,7 +146,7 @@ export default class UI {
                 this.showTitle();
             }
         });
-        // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
+        // オンライン対戦は、確かめてから部屋を出る（自分で出たら負け）
         $('home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle()));
         const help = $('help');
         $('open-help-title').addEventListener('click', () => help.showModal());

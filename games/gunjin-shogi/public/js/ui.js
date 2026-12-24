@@ -198,7 +198,7 @@ class UI {
         $('#result-board').addEventListener('click', () => $('#result').close());
         // 結果を閉じて盤を見たあとの戻り口
         $('#result-open').addEventListener('click', () => this.showResult());
-        // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
+        // オンライン対戦は、確かめてから部屋を出る（自分で出たら負け）
         $('#home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle()));
         $('#hint').addEventListener('click', () => this.showHint());
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());

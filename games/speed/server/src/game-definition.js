@@ -107,7 +107,10 @@ export default {
         if (!runUntil(game, elapsed(game, ctx.now()))) ctx.ignore();
     },
 
-    // 対戦中に部屋を出た人の席は、CPU が代わりに続ける（記録に残るのは操作なので、再現はずれない）
+    // 対戦中に自分で部屋を出たら負け（部屋の側で終える）
+    leaveEffect: 'lose',
+
+    // 切断したまま替えられた席は、CPU が代わりに続ける（記録に残るのは操作なので、再現はずれない）
     // 切断は戻ってくるかもしれないので待つ
     onPlayerGone: cpuTakesOver()
 };

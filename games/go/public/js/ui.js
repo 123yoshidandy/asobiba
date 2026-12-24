@@ -178,7 +178,7 @@ export default class UI {
         this.clockTimer = setInterval(() => this.updateClocks(), CLOCK_TICK_MS);
     }
 
-    // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
+    // オンライン対戦は、確かめてから部屋を出る（自分で出たら負け）
     goHome() {
         if (this.controller?.isOnline) return this.online.confirmLeave();
         this.showTitle();

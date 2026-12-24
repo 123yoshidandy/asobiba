@@ -259,7 +259,7 @@ class UI {
         });
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#result-board').addEventListener('click', () => $('#result').close());
-        // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
+        // オンライン対戦は、確かめてから部屋を出る（対戦では、自分で出たら負け）
         $('#home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle()));
         $('#undo').addEventListener('click', () => this.undo());
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
