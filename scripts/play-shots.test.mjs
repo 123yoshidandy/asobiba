@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, describeProblems, toastProblems, formatShots } from './play-shots-rules.mjs';
+import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots } from './play-shots-rules.mjs';
 
 const players = [{ isCPU: false }, { isCPU: true }];
 const turns = (n) => Array.from({ length: n }, (_, i) => ({ playerId: i % 2 }));
@@ -44,6 +44,13 @@ test('知らせが盤に重なるか、画面の外に出れば拾う', () => {
     assert.deepEqual(toastProblems({ toast: toast(84), board }, viewport), ['知らせが盤に重なる（縦 20px）']);
     assert.deepEqual(toastProblems({ toast: toast(200), board: null }, viewport), []);
     assert.deepEqual(toastProblems({ toast: toast(56, 200), board }, viewport), ['知らせが画面の外に出る']);
+});
+
+test('帯の絵だけのボタンのうち、ほかより細くつぶれたものを拾う', () => {
+    const icons = (...widths) => widths.map((width, i) => ({ label: `b${i}`, width }));
+    assert.deepEqual(squashedButtons(icons(26, 38, 38, 38)), ['b0']);
+    assert.deepEqual(squashedButtons(icons(34, 38, 38, 38)), []);
+    assert.deepEqual(squashedButtons(icons(20, 38)), []);
 });
 
 test('表では、区切りの記号と改行を消す', () => {

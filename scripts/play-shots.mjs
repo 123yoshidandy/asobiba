@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { gameConfig, resolveFile, startChrome, settle, call } from './layout-check.mjs';
 import { findSave, buildSave, titleSizes } from './end-check-rules.mjs';
 import { LEVELS, RESUME, FINAL, RESULT, NEXT_TEXT, STORAGE_EXPR, simulate, prepare, visibleExpr, clickExpr } from './end-check.mjs';
-import { RATIOS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, describeProblems, toastProblems, formatShots } from './play-shots-rules.mjs';
+import { RATIOS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots } from './play-shots-rules.mjs';
 import { listGames, publicDirOf } from './lib/games.mjs';
 import { startStaticServer } from './lib/static-server.mjs';
 
@@ -143,7 +143,7 @@ function measureScreen({ width, height }) {
     window.__shotTexts = elements;
 
     // 上の帯と番の表示：帯の文字の矩形（切り取る前）と、文字を切り取る要素を集める
-    const BARS = 'header, .bar, .topbar, #topbar';
+    const BARS = 'header, .header, .bar, .topbar, #topbar';
     const STATUS = '#status, .status, .turn-info, #turn-info, .turn-label';
     const roots = [...scope.querySelectorAll(`${BARS}, ${STATUS}`)];
     // 名前の欄は、わざと縮むので見ない。読み上げ用の小さい要素も除く
@@ -200,6 +200,7 @@ function measureScreen({ width, height }) {
         const { left, right, top, bottom } = b.getBoundingClientRect();
         return { left, right, top, bottom };
     });
+    const icons = barButtons.filter((b) => !b.textContent.trim() && b.querySelector('svg, img')).map((b) => ({ label: b.getAttribute('aria-label') || b.id, width: b.getBoundingClientRect().width }));
     const boxes = [];
     for (const el of new Set(roots.flatMap((root) => [root, ...root.querySelectorAll('*')]))) {
         if (el.closest('svg') || !visible(el) || skip(el) || el.clientWidth <= 1) continue;
@@ -216,7 +217,7 @@ function measureScreen({ width, height }) {
             left: el.getBoundingClientRect().left, textLeft: Math.min(...inner.map((t) => t.r.left))
         });
     }
-    return { scrollWidth: document.documentElement.scrollWidth, buttons, rects, barTexts, boxes, seenTexts, buttonRects };
+    return { scrollWidth: document.documentElement.scrollWidth, buttons, rects, barTexts, boxes, seenTexts, buttonRects, icons };
 }
 
 // 重なりの候補（overlapPairs の返り値）のうち、両方の文字が見えているものだけを true にする
@@ -336,10 +337,11 @@ async function shootGame(chrome, baseUrl, game, out) {
     const takeErrors = () => [...new Set(errors.splice(0))];
     const shoot = async (scene, name, note, found = []) => {
         await evaluate(call(settle, 3000));
-        const { rects, barTexts, boxes, seenTexts, buttonRects, ...measured } = await evaluate(call(measureScreen, size));
+        const { rects, barTexts, boxes, seenTexts, buttonRects, icons, ...measured } = await evaluate(call(measureScreen, size));
         measured.outside = barOutside(barTexts);
         measured.cut = cutTexts(boxes);
         measured.covered = barOverButtons(seenTexts, buttonRects);
+        measured.squashed = squashedButtons(icons);
         const pairs = overlapPairs(rects);
         const shown = pairs.length > 0 ? await evaluate(call(visiblePairs, pairs, size)) : [];
         measured.texts = overlapTexts(rects, pairs.filter((_, i) => shown[i]));
