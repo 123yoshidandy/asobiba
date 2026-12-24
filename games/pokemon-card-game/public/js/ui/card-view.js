@@ -5,12 +5,57 @@
 
 import { getCard, TYPE_NAMES, TRAINER_TYPE_NAMES, RULE_TEXTS } from '../card-data.js';
 import { CONDITION_NAMES } from '../game.js';
-import { MOTIF_ICONS, POKEMON_MOTIFS } from './motifs.js';
-import { TRAINER_ICONS_BY_MOTIF, TRAINER_MOTIFS } from './trainer-motifs.js';
 import { withOfficialArt } from './official-art.js';
 
+// 図柄の表（motifs.js・trainer-motifs.js）は大きいので、最初に絵を出すときに読みはじめる
+// 届く前に出した絵は、空の目印にしておき、届いたら中身を入れる
+let motifs = null;
+let loadingMotifs = null;
+
+function loadMotifs() {
+    loadingMotifs ??= Promise.all([import('./motifs.js'), import('./trainer-motifs.js')]).then(([pokemon, trainer]) => {
+        motifs = { ...pokemon, ...trainer };
+        fillMotifs();
+    }).catch(error => {
+        console.error(error);
+        showLoadError();
+    });
+    return loadingMotifs;
+}
+
+const needsMotifs = () => {
+    if (!motifs && typeof document !== 'undefined') loadMotifs();
+    return !motifs;
+};
+
+function fillMotifs() {
+    document.querySelectorAll('[data-pokemon-motif]').forEach(el => {
+        const icon = motifs.MOTIF_ICONS[motifs.POKEMON_MOTIFS[el.dataset.pokemonMotif]];
+        el.innerHTML = icon ?? EMBLEMS[el.dataset.type] ?? EMBLEMS.colorless;
+        if (!icon) el.classList.remove('motif');
+        el.removeAttribute('data-pokemon-motif');
+    });
+    document.querySelectorAll('[data-trainer-motif]').forEach(el => {
+        el.innerHTML = trainerIcon(el.dataset.trainerMotif, el.dataset.type);
+        el.removeAttribute('data-trainer-motif');
+    });
+}
+
+// 読み込めなかったとき：読み直すボタンを出す（失敗した import はブラウザが覚えるので、ページごと読み直す）
+function showLoadError() {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'カードの図柄を読み込めませんでした。もう一度読み込む';
+    button.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom));z-index:9999;width:max-content;max-width:92vw;padding:10px 14px;border:0;border-radius:8px;background:#14213d;color:#fff;font-size:13px';
+    button.addEventListener('click', () => location.reload());
+    document.body.append(button);
+}
+
 // トレーナーズの絵：役割ごとの図柄（trainer-motifs.js）。割り当てがなければ、種類の記号
-const trainerArt = card => TRAINER_ICONS_BY_MOTIF[TRAINER_MOTIFS[card.name]] ?? TRAINER_ICONS[card.trainerType];
+const trainerIcon = (name, type) => motifs.TRAINER_ICONS_BY_MOTIF[motifs.TRAINER_MOTIFS[name]] ?? TRAINER_ICONS[type];
+const trainerArt = card => (needsMotifs()
+    ? `<g data-trainer-motif="${escape(card.name)}" data-type="${card.trainerType}"></g>`
+    : trainerIcon(card.name, card.trainerType));
 
 // タイプの記号（24×24）
 const EMBLEMS = {
@@ -45,7 +90,8 @@ export function emblemSvg(type, className = 'emblem') {
 
 // ポケモンの絵：モチーフの動物・ものの図柄（motifs.js）。対応がなければタイプの記号
 export function pokemonArt(card, className = 'emblem') {
-    const icon = MOTIF_ICONS[POKEMON_MOTIFS[card.name]];
+    if (needsMotifs()) return `<svg class="${className} motif" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" data-pokemon-motif="${escape(card.name)}" data-type="${card.type}"></svg>`;
+    const icon = motifs.MOTIF_ICONS[motifs.POKEMON_MOTIFS[card.name]];
     if (!icon) return emblemSvg(card.type, className);
     return `<svg class="${className} motif" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">${icon}</svg>`;
 }
