@@ -18,6 +18,19 @@ const first = (controller) => {
 };
 
 describe('CPU 戦のコントローラー', () => {
+    it('pause（遊び方を開いている）の間は CPU が打たず、resume で再開する', () => {
+        vi.useFakeTimers();
+        const controller = new LocalGameController(vsCpu(0));
+        controller.send(first(controller));
+        controller.pause();
+        vi.advanceTimersByTime(10000);
+        expect(controller.game.commands).toHaveLength(1);
+        controller.resume();
+        vi.advanceTimersByTime(10000);
+        expect(controller.game.commands).toHaveLength(2);
+        controller.stop();
+    });
+
     it('CPU は間を置いて置き、人の番で止まる（最初の1個から）', () => {
         vi.useFakeTimers();
         const controller = new LocalGameController(vsCpu(0));
