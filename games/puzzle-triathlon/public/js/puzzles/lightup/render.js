@@ -1,7 +1,7 @@
 // games/lightup からコピーしたファイル。ここでは直さず、games/lightup で直してから同期する
 /**
  * ライトアップ（美術館）の画面
- * 白マスを押して離すと、明かり → ・ → 空 の順に変える。押したまま別のマスへなぞると、なぞった白マスに「・」を付ける
+ * 白マスを押して離すと、明かり → ・ → 空 の順に変える。押したまま別のマスへなぞる（押した位置から DRAG_REACH より動く）と、なぞった白マスに「・」を付ける
  * （始めのマスが「・」なら、なぞったマスの「・」を消す。明かりのマスはそのまま）。指を離したときに1つの入力として送る
  */
 
@@ -32,6 +32,7 @@ const CSS = `
 .lightup.solved .bulb { stroke: var(--accent-strong); }
 `;
 
+const DRAG_REACH = 0.4; // 押した位置からこれより動くまでは、なぞりにしない（マスの大きさを1として）
 const NEXT = { [EMPTY]: LIGHT, [LIGHT]: DOT, [DOT]: EMPTY };
 
 export function render(container, puzzle, initial, { onInput = () => {}, readOnly = false } = {}) {
@@ -40,7 +41,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const { numbered, around } = shapeOf(puzzle);
     let state = initial;
     let decoration = {};
-    let stroke = null; // 押している途中 { start, cells, value, moved }
+    let stroke = null; // 押している途中 { start, cells, value, moved, dragging, at }
 
     const root = el('div', { class: 'lightup' });
     const board = svg('svg', { viewBox: `0 0 ${w} ${h}`, role: 'img', 'aria-label': '盤面' });
@@ -136,7 +137,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         if (cell < 0 || grid[cell] !== WHITE) return;
         event.preventDefault();
         board.setPointerCapture?.(event.pointerId);
-        stroke = { start: cell, cells: [cell], value: state.cells[cell] === DOT ? EMPTY : DOT, moved: false, at: positionOf(event) };
+        stroke = { start: cell, cells: [cell], value: state.cells[cell] === DOT ? EMPTY : DOT, moved: false, dragging: false, at: positionOf(event) };
     });
     board.addEventListener('pointermove', (event) => {
         if (!stroke) return;
@@ -145,6 +146,9 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         let changed = false;
         for (const point of points.length ? points : [event]) {
             const at = positionOf(point);
+            // 動きが小さいうちは、隣のマスに入っても、始めのマスを押したままとする
+            if (!stroke.dragging && Math.hypot(at[0] - stroke.at[0], at[1] - stroke.at[1]) < DRAG_REACH) continue;
+            stroke.dragging = true;
             for (const [x, y] of cellsBetween(...stroke.at, ...at)) {
                 if (x < 0 || y < 0 || x >= w || y >= h) continue;
                 const cell = y * w + x;
