@@ -16,6 +16,7 @@ import { bestText, formatScore, normalizeStats, recordGame } from './stats.js';
 import { load, save } from './storage.js';
 import { music } from './music.js';
 import { SongClock, readyContext, scheduleClick } from './audio.js';
+import { sendResult } from './send-result.js';
 
 const COUNT_SECONDS = 3;
 const TAIL_SECONDS = 1.2;          // 曲の終わりから結果を出すまで
@@ -130,7 +131,7 @@ export default class UI {
         const token = this.token;
         const { song, level } = this.settings;
         const compiled = Sound.compileSong(Sound.library('beat-tap').songs[song]);
-        this.playing = { song, level, length: songSeconds(compiled) };
+        this.playing = { song, level, length: songSeconds(compiled), startedAt: Date.now() };
         this.state = createState(buildChart(compiled, level));
         this.phase = 'loading';
         this.flash = null;
@@ -181,6 +182,7 @@ export default class UI {
         const full = isFullCombo(state);
         const { best } = recordGame(this.stats, song, level, { score, combo: state.maxCombo, full });
         save('stats', this.stats);
+        sendResult(this.playing);
         const rank = rankOf(ratio(state));
         music.play(rank === 'C' ? 'lose' : 'win');
         $('result-title').textContent = full ? '全部つないだ！' : best ? '新記録！' : '曲の終わり';

@@ -17,6 +17,7 @@ import { normalizeStats, recordGame } from './stats.js';
 import { load, save, slot } from './storage.js';
 import { guardStart, notifyBrokenSave } from './safe-storage.js';
 import { music } from './music.js';
+import { sendResult } from './send-result.js';
 
 const VIEW_W = 340;            // 画面の横に入る世界の長さ
 const MIN_VIEW_H = 380;
@@ -239,6 +240,7 @@ export default class UI {
         if (!game?.over) return;
         const { best } = recordGame(this.stats, game);
         save('stats', this.stats);
+        sendResult(game);
         slot.clear();
         const loser = game.over.loser;
         let title = best ? '新記録！' : 'おしまい';

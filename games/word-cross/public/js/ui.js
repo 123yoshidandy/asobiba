@@ -13,6 +13,7 @@ import { renderHelpPictures } from './help-pictures.js';
 import { load, save, saveResume } from './storage.js';
 import { guardStart } from './safe-storage.js';
 import { music } from './music.js';
+import { sendResult } from './send-result.js';
 
 const $ = (id) => document.getElementById(id);
 const AUTOSAVE_SECONDS = 10;
@@ -143,6 +144,7 @@ export default class UI {
         const state = this.state;
         const { best } = recordSolve(this.stats, state);
         save('stats', this.stats);
+        sendResult(state);
         saveResume('save', null);
         music.play('win');
         this.resultTimer = setTimeout(() => {

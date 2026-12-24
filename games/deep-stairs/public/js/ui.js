@@ -16,6 +16,7 @@ import { bestText, normalizeStats, recordGame } from './stats.js';
 import { load, save, saveResume } from './storage.js';
 import { guardStart } from './safe-storage.js';
 import { music, playSong } from './music.js';
+import { sendResult } from './send-result.js';
 
 const WALK_MS = 110;
 const RESULT_DELAY_MS = 700;
@@ -117,6 +118,7 @@ export default class UI {
         const state = this.state;
         const { best } = recordGame(this.stats, state);
         save('stats', this.stats);
+        sendResult(state);
         saveResume('save', null);
         this.stopWalk();
         const clear = state.phase === 'clear';
