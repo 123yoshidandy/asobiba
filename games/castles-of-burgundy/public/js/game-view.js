@@ -19,6 +19,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
             estate: [...p.estate], dice: [...p.dice], used: [...p.used], track: p.track, stamp: p.stamp
         })),
         phase: game.phase,
+        phases: game.phases,
         round: game.round,
         white: game.white,
         roundGoods: [...game.roundGoods],
