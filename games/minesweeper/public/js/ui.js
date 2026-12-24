@@ -8,12 +8,12 @@
 
 import {
     createGame, applyCommand, replay, undo, minesLeft, LEVELS, LEVEL_IDS, normalizeLevel,
-    MARK_NONE, MARK_FLAG, MARK_QUESTION
+    MARK_NONE, MARK_FLAG, MARK_QUESTION, MARK_FLAG2, MARK_FLAG3, isFlag, totalMines, variantKey, variantLabel
 } from './game.js';
 import { layoutCandidates } from './solver.js';
 import { suggest, hintText, commandText } from './hint.js';
 import { jstDateKey, dateLabel, dailyBaseSeed, dailyStart, dailyResultId, dailyStatus, withDailyEntry } from './daily.js';
-import { normalizeStats, recordGame, recordDaily, dailyStreak, formatTime } from './stats.js';
+import { normalizeStats, recordGame, recordDaily, dailyStreak, formatTime, statsRow } from './stats.js';
 import { load, save } from './storage.js';
 import { cellView, boardHtml } from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
@@ -40,21 +40,24 @@ const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 const ZOOM_IN_ICON = '<svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5M8.5 11h5M11 8.5v5"/></svg>';
 const ZOOM_OUT_ICON = '<svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5M8.5 11h5"/></svg>';
 
-// 旗 → はてな（入れていれば）→ なし
-const nextMark = (mark, question) => (mark === MARK_NONE ? MARK_FLAG : mark === MARK_FLAG && question ? MARK_QUESTION : MARK_NONE);
+// 旗 → はてな（入れていれば）→ なし。1マスに複数の盤は、旗の 1 → 2 → 3 → はてな → なし
+const nextMark = (mark, question, multi) => {
+    const order = [MARK_NONE, ...(multi ? [MARK_FLAG, MARK_FLAG2, MARK_FLAG3] : [MARK_FLAG]), ...(question ? [MARK_QUESTION] : [])];
+    return order[(order.indexOf(mark) + 1) % order.length]; // 一覧にない印（はてなを切った後の ？）は、なしへ
+};
 
 // 自由に遊んだ対局の「もう一度」は、始めたときの設定で始める（タイトルの選びは変えない）
 function startSame(ui) {
     const used = load('start');
     if (!used) return ui.startFree();
-    return ui.startFree({ level: used.level, noGuess: used.noGuess });
+    return ui.startFree({ level: used.level, noGuess: used.noGuess, torus: used.torus === true, multi: used.multi === true });
 }
 
 export default class UI {
     constructor() {
         this.els = {
             title: $('screen-title'), game: $('screen-game'), field: $('field'), grid: $('grid'), busy: $('busy'), busyText: $('busy-text'),
-            level: $('level'), levelNote: $('level-note'), noguess: $('noguess'), start: $('start'), resume: $('resume'), daily: $('daily'), dailyNote: $('daily-note'), record: $('record'),
+            level: $('level'), levelNote: $('level-note'), torus: $('torus'), multi: $('multi'), variantNote: $('variant-note'), noguess: $('noguess'), start: $('start'), resume: $('resume'), daily: $('daily'), dailyNote: $('daily-note'), record: $('record'),
             modeLabel: $('mode-label'), minesLeft: $('mines-left'), time: $('time'),
             mode: $('mode'), modeText: $('mode-text'), undo: $('undo'), hint: $('hint'), zoom: $('zoom'), zoomText: $('zoom-text'), menu: $('menu'),
             menuDialog: $('menu-dialog'), log: $('log'), newGame: $('new-game'),
@@ -97,6 +100,8 @@ export default class UI {
         return {
             level: normalizeLevel(raw.level),
             noGuess: raw.noGuess !== false,
+            torus: raw.torus === true,
+            multi: raw.multi === true,
             question: raw.question === true,
             undo: raw.undo !== false,
             tapFlag: raw.tapFlag === true, // true のとき、タップで旗・ロングタップで開く
@@ -109,6 +114,13 @@ export default class UI {
     }
 
     // ---- 盤の部品 ----
+
+    // 盤の見出し（難しさと、盤の変え方）
+    boardLabel(game) {
+        const spec = LEVELS[game.level];
+        const variant = variantLabel(game);
+        return variant ? `${spec.label}・${variant}` : `${spec.label} ${spec.cols}×${spec.rows}`;
+    }
 
     // 難しさに合わせて、マスの要素を作り直す（同じ難しさなら使い回す）
     buildGrid(level) {
@@ -209,7 +221,7 @@ export default class UI {
         const won = game.status === 'won';
         for (let i = 0; i < game.cols * game.rows; i++) {
             const view = cellView({
-                open: game.opened[i] === 1, n: game.numbers?.[i] ?? 0, mark: game.marks[i], mine: game.mines?.[i] === 1,
+                open: game.opened[i] === 1, n: game.numbers?.[i] ?? 0, mark: game.marks[i], mine: game.mines?.[i] > 0, count: game.mines?.[i] ?? 0,
                 lost: over, won, boom: over && game.lost === i
             });
             const hintFlag = this.hint ? (i === this.hint.cell ? 'T' : this.hint.basis.includes(i) ? 'S' : '') : '';
@@ -262,10 +274,15 @@ export default class UI {
 
     refreshTitle() {
         this.disarm();
-        const { level, noGuess } = this.settings;
+        const { level, noGuess, torus, multi } = this.settings;
+        this.els.torus.setAttribute('aria-pressed', String(torus));
+        this.els.multi.setAttribute('aria-pressed', String(multi));
+        const notes = [torus && '左右・上下の端どうしがとなりになる', multi && '1マスに最大3個。数字は地雷の合計'].filter(Boolean);
+        this.els.variantNote.textContent = notes.join('。');
+        this.els.variantNote.hidden = !notes.length;
         this.els.level.querySelectorAll('button').forEach(button => button.setAttribute('aria-checked', String(button.dataset.level === level)));
         const spec = LEVELS[level];
-        this.els.levelNote.textContent = `${spec.cols}×${spec.rows}・地雷 ${spec.mines}`;
+        this.els.levelNote.textContent = `${spec.cols}×${spec.rows}・地雷 ${totalMines(level, multi)}`;
         this.els.noguess.setAttribute('aria-checked', String(noGuess));
         this.els.resume.hidden = !this.freeSave();
         this.els.start.className = this.els.resume.hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
@@ -273,8 +290,8 @@ export default class UI {
         const { status, entry } = dailyStatus(load('daily'), key, level);
         const note = { new: '', playing: '・途中', done: entry?.done ? `・済 ${formatTime(entry.done.ms)}` : '' }[status];
         this.els.dailyNote.textContent = `${dateLabel(key)}${note}`;
-        const row = this.stats.free[level];
-        const parts = [spec.label];
+        const row = statsRow(this.stats, level, variantKey(this.settings));
+        const parts = [[spec.label, variantLabel(this.settings)].filter(Boolean).join('・')];
         if (row.played) parts.push(`${row.won}勝（${row.played}回）`);
         if (row.bestMs) parts.push(`最短 ${formatTime(row.bestMs)}`);
         const streak = dailyStreak(this.stats, key);
@@ -291,14 +308,14 @@ export default class UI {
 
     // 運に頼らず解ける地雷の置き方を探す（1つ調べるたびに、ときどき描画へ戻る）。途中でやめたら null
     // 見つからなければ、最初の候補（solved: false）
-    async pickLayout(base, level, start, limit) {
+    async pickLayout(base, level, start, limit, rules = {}) {
         const token = ++this.pickToken;
         this.locked = true;
         const busyTimer = setTimeout(() => this.setBusy('盤を作っています…'), 150);
         let first = null;
         let picked = null;
         let count = 0;
-        for (const candidate of layoutCandidates(base, level, start)) {
+        for (const candidate of layoutCandidates(base, level, start, rules)) {
             first ??= candidate;
             if (candidate.solved) {
                 picked = candidate;
@@ -363,8 +380,8 @@ export default class UI {
         this.showGame();
         this.buildGrid(game.level);
         this.cellKeys.fill('');
-        const spec = LEVELS[game.level];
-        this.els.modeLabel.textContent = `オンライン・${spec.label} ${spec.cols}×${spec.rows}`;
+        this.els.modeLabel.textContent = `オンライン・${this.boardLabel(game)}`;
+        this.els.grid.classList.toggle('torus', game.torus);
         this.els.time.hidden = true; // 時間は、オンラインの帯に出る
         this.els.time.previousElementSibling.hidden = true;
         this.els.field.scrollTo(0, 0);
@@ -393,7 +410,7 @@ export default class UI {
         const moved = this.hasUnfinished();
         save('save', null);
         if (!moved) return;
-        recordGame(this.stats, raw.level, { won: false });
+        recordGame(this.stats, raw.level, { won: false, variant: variantKey(raw) });
         save('stats', this.stats);
         recordResult({ game: GAME, id: `${GAME}-${raw.seed}-${normalizeLevel(raw.level)}-a`, outcome: 'loss' });
     }
@@ -406,14 +423,14 @@ export default class UI {
         this.updateActions();
     }
 
-    startFree({ level = this.settings.level, seed = createSeed(), noGuess = this.settings.noGuess } = {}) {
-        save('start', { level, noGuess });
+    startFree({ level = this.settings.level, seed = createSeed(), noGuess = this.settings.noGuess, torus = this.settings.torus, multi = this.settings.multi } = {}) {
+        save('start', { level, noGuess, torus, multi });
         this.closeDialogs();
         this.cancelResult?.();
         this.stopTimer();
         this.abandonFreeSave();
         this.showGame();
-        this.begin({ mode: 'free', level: normalizeLevel(level), seed, noGuess, fixedStart: null, layout: null, elapsed: 0, hints: 0, undos: 0, booms: 0 }, []);
+        this.begin({ mode: 'free', level: normalizeLevel(level), seed, noGuess, torus, multi, fixedStart: null, layout: null, elapsed: 0, hints: 0, undos: 0, booms: 0 }, []);
     }
 
     resumeFree() {
@@ -421,7 +438,7 @@ export default class UI {
         if (!raw) return this.refreshTitle();
         this.showGame();
         this.begin({
-            mode: 'free', level: normalizeLevel(raw.level), seed: raw.seed, noGuess: raw.noGuess !== false, fixedStart: null, layout: null,
+            mode: 'free', level: normalizeLevel(raw.level), seed: raw.seed, noGuess: raw.noGuess !== false, torus: raw.torus === true, multi: raw.multi === true, fixedStart: null, layout: null,
             elapsed: Number(raw.elapsed) || 0, hints: Number(raw.hints) || 0, undos: Number(raw.undos) || 0, booms: Number(raw.booms) || 0
         }, raw.commands);
     }
@@ -438,7 +455,7 @@ export default class UI {
         this.cancelResult?.();
         this.hideBoard();
         this.showGame();
-        const base = { mode: 'daily', dailyKey: key, level, noGuess: true };
+        const base = { mode: 'daily', dailyKey: key, level, noGuess: true }; // 今日の問題は、いつもふつうの盤
         if (status === 'playing') {
             return this.begin({
                 ...base, seed: entry.seed, fixedStart: entry.start, layout: entry.layout,
@@ -464,22 +481,23 @@ export default class UI {
     }
 
     begin(session, commands) {
+        const board = { seed: session.seed, level: session.level, start: session.fixedStart, layout: session.layout, torus: session.torus, multi: session.multi };
         let game;
         try {
-            game = replay({ seed: session.seed, level: session.level, start: session.fixedStart, layout: session.layout, commands });
+            game = replay({ ...board, commands });
         } catch {
             // 保存が壊れていたら、同じ盤の最初から
-            game = createGame({ seed: session.seed, level: session.level, start: session.fixedStart, layout: session.layout });
+            game = createGame(board);
         }
         this.session = { ...session, done: game.status === 'won' || game.status === 'lost' };
         this.game = game;
         this.hint = null;
         this.buildGrid(game.level);
         this.cellKeys.fill('');
-        const spec = LEVELS[game.level];
         this.els.modeLabel.textContent = session.mode === 'daily'
-            ? `今日の問題 ${dateLabel(session.dailyKey)}・${spec.label}`
-            : `${spec.label} ${spec.cols}×${spec.rows}`;
+            ? `今日の問題 ${dateLabel(session.dailyKey)}・${LEVELS[game.level].label}`
+            : this.boardLabel(game);
+        this.els.grid.classList.toggle('torus', game.torus);
         this.els.field.scrollTo(0, 0);
         this.cell = 0;
         this.layout();
@@ -546,7 +564,7 @@ export default class UI {
             this.timerSince = performance.now();
         }
         if (s.mode === 'daily') this.saveDaily(s);
-        else if (this.game.commands.length) save('save', { seed: s.seed, level: s.level, noGuess: s.noGuess, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints, undos: s.undos, booms: s.booms });
+        else if (this.game.commands.length) save('save', { seed: s.seed, level: s.level, noGuess: s.noGuess, torus: s.torus, multi: s.multi, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints, undos: s.undos, booms: s.booms });
         else save('save', null);
     }
 
@@ -614,7 +632,7 @@ export default class UI {
         if (!game || this.locked) return;
         const command = { type: 'open', i };
         if (game.status === 'ready' && this.session.noGuess) {
-            const picked = await this.pickLayout(game.seed, game.level, i, FREE_LIMIT);
+            const picked = await this.pickLayout(game.seed, game.level, i, FREE_LIMIT, { torus: game.torus, multi: game.multi });
             if (!picked || this.game !== game) return;
             command.layout = picked.layout;
             if (!picked.solved) this.toast('この盤には、運に頼る場面があるかもしれません', 3600);
@@ -641,10 +659,10 @@ export default class UI {
             return;
         }
         if (intent === 'flag') {
-            this.play({ type: 'mark', i, mark: nextMark(game.marks[i], this.settings.question) });
+            this.play({ type: 'mark', i, mark: nextMark(game.marks[i], this.settings.question, game.multi) });
             return;
         }
-        if (game.marks[i] === MARK_FLAG) return this.shake(i); // 旗のマスは開かない
+        if (isFlag(game.marks[i])) return this.shake(i); // 旗のマスは開かない
         this.openCell(i);
     }
 
@@ -762,9 +780,9 @@ export default class UI {
                 recordResult({ game: GAME, id: `${dailyResultId(s.dailyKey, s.level)}-b${s.booms}`, outcome: 'loss' });
             }
         } else {
-            best = recordGame(this.stats, s.level, { won, ms, assisted });
+            best = recordGame(this.stats, s.level, { won, ms, assisted, variant: variantKey(s) });
             save('save', null);
-            recordResult({ game: GAME, id: `${GAME}-${s.seed}-${s.level}-${won ? 'w' : `l${s.booms}`}`, outcome: won ? 'win' : 'loss' });
+            recordResult({ game: GAME, id: `${GAME}-${s.seed}-${s.level}${variantKey(s) && `-${variantKey(s)}`}-${won ? 'w' : `l${s.booms}`}`, outcome: won ? 'win' : 'loss' });
         }
         save('stats', this.stats);
         music.play(won ? 'win' : 'lose');
@@ -777,16 +795,16 @@ export default class UI {
         const game = this.game;
         return {
             kind: game.status === 'won' ? 'won' : 'lost', daily: s.mode === 'daily' ? s.dailyKey : null, level: s.level,
-            ms: Math.round(s.elapsed), hints: s.hints, undos: s.undos, opened: game.openedCount, total: game.cols * game.rows - game.mineCount, best: {}
+            ms: Math.round(s.elapsed), hints: s.hints, undos: s.undos, opened: game.openedCount, total: game.safeTotal, variant: variantLabel(game), best: {}
         };
     }
 
-    showResult({ kind, daily, level, ms, hints, undos, opened, total, best }) {
+    showResult({ kind, daily, level, ms, hints, undos, opened, total, best, variant = '' }) {
         const { resultTitle, resultSub, resultList, resultBest, again, resultUndo, resultView, result } = this.els;
         const won = kind === 'won';
         resultTitle.textContent = won ? 'クリア！' : '地雷を踏みました';
         const streak = daily ? dailyStreak(this.stats, daily) : 0;
-        resultSub.textContent = `${daily ? `今日の問題 ${dateLabel(daily)}・` : ''}${LEVELS[level].label}${won && streak > 1 ? `・${streak}日連続` : ''}`;
+        resultSub.textContent = `${daily ? `今日の問題 ${dateLabel(daily)}・` : ''}${LEVELS[level].label}${variant && `・${variant}`}${won && streak > 1 ? `・${streak}日連続` : ''}`;
         const rows = [['タイム', formatTime(ms)], ['ヒント', hints ? `${hints}回` : 'なし'], ['元に戻す', undos ? `${undos}回` : 'なし']];
         if (!won && opened !== undefined) rows.splice(1, 0, ['開けたマス', `${opened} / ${total}`]);
         resultList.innerHTML = rows.map(([name, value]) => `<dt>${name}</dt><dd>${value}</dd>`).join('');
@@ -818,7 +836,7 @@ export default class UI {
         const s = this.session;
         const lines = [];
         if (this.game && s) {
-            const sim = createGame({ seed: s.seed, level: s.level, start: this.game.fixedStart, layout: this.game.layout });
+            const sim = createGame({ seed: s.seed, level: s.level, start: this.game.fixedStart, layout: this.game.layout, torus: this.game.torus, multi: this.game.multi });
             this.game.commands.forEach((command, n) => {
                 lines.push(`${n + 1}. ${commandText(sim, command, { flip: this.flipped })}`);
                 applyCommand(sim, command);
@@ -860,6 +878,14 @@ export default class UI {
             music.play('select');
             this.refreshTitle();
         });
+        for (const key of ['torus', 'multi']) {
+            els[key].addEventListener('click', () => {
+                this.settings[key] = !this.settings[key];
+                this.saveSettings();
+                music.play('select');
+                this.refreshTitle();
+            });
+        }
         els.noguess.addEventListener('click', () => {
             this.settings.noGuess = !this.settings.noGuess;
             this.saveSettings();

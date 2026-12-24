@@ -10,34 +10,35 @@
  * 打ち切りは時間ではなく、数え上げの手数（maxNodes）で決める。どの端末でも同じ盤が同じ答えになるので、今日の問題がだれにも同じ盤になる
  *
  * 局面の見え方（view）：{ cols, rows, mineCount, state }
- *   state[i]：-1 閉じている（旗や印は見ない）・0〜8 開いていて、となりの地雷の数
+ *   state[i]：-1 閉じている（旗や印は見ない）・0 以上 開いていて、となりの地雷の数
+ *   torus：端がつながる盤。multi：1マスに地雷が最大3個（閉じたマスは 0〜3 個のどれか）
  */
 
-import { neighborsOf, makeMines, countNumbers, mixSeed, LEVELS } from './game.js';
+import { neighborsOf, makeMines, countNumbers, mixSeed, LEVELS, MULTI_MAX } from './game.js';
 
 export const ENUM_MAX_NODES = 4000; // 1回の推理で、数え上げに使う手数の上限
-const UNKNOWN = 0;
-const MINE = 1;
-const SAFE = 2;
+const UNKNOWN = -1;
 
 /**
- * 確実に決まるマスを探す。返り値：{ safe: Map(マス → 理由), mines: Map(マス → 理由) }
+ * 確実に決まるマスを探す。返り値：{ safe: Map(マス → 理由), mines: Map(マス → 理由。value は地雷の数) }
  * 理由：{ rule: 'basic' | 'subset' | 'enum' | 'count', from: 根拠になった数字のマス（なければ -1） }
  * view に合わない（地雷の数が合わない）ときは、そのまま決められる分だけを返す
  */
 export function deduce(view, { maxNodes = ENUM_MAX_NODES, enumerate = true } = {}) {
-    const { cols, rows, mineCount, state } = view;
+    const { cols, rows, mineCount, state, torus = false, multi = false } = view;
+    const max = multi ? MULTI_MAX : 1; // 1マスの地雷の最大の数
     const n = cols * rows;
-    const nb = neighborsOf(cols, rows);
-    const known = new Uint8Array(n);
+    const nb = neighborsOf(cols, rows, torus);
+    const known = new Int8Array(n).fill(UNKNOWN); // 決まった地雷の数
     const safe = new Map();
     const mines = new Map();
     let changed = false;
 
-    const decide = (i, kind, rule, from) => {
-        if (known[i]) return;
-        known[i] = kind;
-        (kind === MINE ? mines : safe).set(i, { rule, from });
+    const decide = (i, value, rule, from) => {
+        if (known[i] !== UNKNOWN) return;
+        known[i] = value;
+        if (value) mines.set(i, { rule, from, value });
+        else safe.set(i, { rule, from });
         changed = true;
     };
 
@@ -57,16 +58,19 @@ export function deduce(view, { maxNodes = ENUM_MAX_NODES, enumerate = true } = {
     }
 
     const refresh = (con) => {
-        con.live = con.cells.filter(j => !known[j]);
-        con.rest = con.need - con.cells.filter(j => known[j] === MINE).length;
+        con.live = con.cells.filter(j => known[j] === UNKNOWN);
+        con.rest = con.need - con.cells.reduce((sum, j) => sum + Math.max(0, known[j]), 0);
     };
+
+    // count 個のマスに、合わせて rest 個の地雷：どれも同じ数に決まるなら、その数
+    const forcedValue = (rest, count) => (rest === 0 ? 0 : rest === max * count ? max : count === 1 ? rest : null);
 
     const basicPass = () => {
         for (const con of cons) {
             refresh(con);
             if (!con.live.length) continue;
-            if (con.rest === 0) for (const j of con.live) decide(j, SAFE, 'basic', con.from);
-            else if (con.rest === con.live.length) for (const j of con.live) decide(j, MINE, 'basic', con.from);
+            const value = forcedValue(con.rest, con.live.length);
+            if (value !== null) for (const j of con.live) decide(j, value, 'basic', con.from);
         }
     };
 
@@ -80,9 +84,8 @@ export function deduce(view, { maxNodes = ENUM_MAX_NODES, enumerate = true } = {
                 const inB = new Set(b.live);
                 if (!a.live.every(j => inB.has(j))) continue;
                 const diff = b.live.filter(j => !inA.has(j));
-                const diffNeed = b.rest - a.rest;
-                if (diffNeed === 0) for (const j of diff) decide(j, SAFE, 'subset', a.from);
-                else if (diffNeed === diff.length) for (const j of diff) decide(j, MINE, 'subset', a.from);
+                const value = forcedValue(b.rest - a.rest, diff.length);
+                if (value !== null) for (const j of diff) decide(j, value, 'subset', a.from);
             }
         }
     };
@@ -132,7 +135,8 @@ export function deduce(view, { maxNodes = ENUM_MAX_NODES, enumerate = true } = {
         const cellCons = order.map(() => []);
         conCells.forEach((cells, k) => cells.forEach(c => cellCons[c].push(k)));
         const assign = new Array(order.length).fill(0);
-        const mineIn = new Array(order.length).fill(0);
+        const low = new Array(order.length).fill(max);
+        const high = new Array(order.length).fill(0);
         let solutions = 0;
         let aborted = false;
 
@@ -144,15 +148,18 @@ export function deduce(view, { maxNodes = ENUM_MAX_NODES, enumerate = true } = {
             }
             if (pos === order.length) {
                 solutions++;
-                for (let c = 0; c < order.length; c++) mineIn[c] += assign[c];
+                for (let c = 0; c < order.length; c++) {
+                    if (assign[c] < low[c]) low[c] = assign[c];
+                    if (assign[c] > high[c]) high[c] = assign[c];
+                }
                 return;
             }
-            for (const value of [0, 1]) {
+            for (let value = 0; value <= max; value++) {
                 let ok = true;
                 for (const k of cellCons[pos]) {
                     left[k] -= value;
                     free[k]--;
-                    if (left[k] < 0 || left[k] > free[k]) ok = false;
+                    if (left[k] < 0 || left[k] > max * free[k]) ok = false;
                 }
                 if (ok) {
                     assign[pos] = value;
@@ -168,8 +175,7 @@ export function deduce(view, { maxNodes = ENUM_MAX_NODES, enumerate = true } = {
         walk(0);
         if (aborted || !solutions) return;
         order.forEach((cell, c) => {
-            if (mineIn[c] === 0) decide(cell, SAFE, 'enum', -1);
-            else if (mineIn[c] === solutions) decide(cell, MINE, 'enum', -1);
+            if (low[c] === high[c]) decide(cell, low[c], 'enum', -1);
         });
     };
 
@@ -178,14 +184,14 @@ export function deduce(view, { maxNodes = ENUM_MAX_NODES, enumerate = true } = {
         let found = 0;
         for (let i = 0; i < n; i++) {
             if (state[i] >= 0) continue;
-            if (known[i] === MINE) found++;
-            else if (known[i] === UNKNOWN) unknown++;
+            if (known[i] === UNKNOWN) unknown++;
+            else found += known[i];
         }
         const rest = mineCount - found;
         if (!unknown) return;
-        const kind = rest === 0 ? SAFE : rest === unknown ? MINE : null;
-        if (kind === null) return;
-        for (let i = 0; i < n; i++) if (state[i] < 0 && !known[i]) decide(i, kind, 'count', -1);
+        const value = forcedValue(rest, unknown);
+        if (value === null) return;
+        for (let i = 0; i < n; i++) if (state[i] < 0 && known[i] === UNKNOWN) decide(i, value, 'count', -1);
     };
 
     do {
@@ -204,21 +210,24 @@ export function viewOf(game) {
         cols: game.cols,
         rows: game.rows,
         mineCount: game.mineCount,
+        torus: game.torus,
+        multi: game.multi,
         state: game.opened.map((open, i) => (open ? game.numbers[i] : -1))
     };
 }
 
 /**
  * 最初に start を開いた盤を、論理だけで最後まで解けるか
- * mines：地雷の置き方（0・1 の配列）。返り値：{ solved, opened }
+ * mines：地雷の置き方（マスごとの地雷の数）。返り値：{ solved, opened }
  */
-export function solvesFrom(level, mines, start, { maxNodes = ENUM_MAX_NODES } = {}) {
-    const { cols, rows, mines: mineCount } = LEVELS[level];
-    const nb = neighborsOf(cols, rows);
-    const numbers = countNumbers(cols, rows, mines);
+export function solvesFrom(level, mines, start, { maxNodes = ENUM_MAX_NODES, torus = false, multi = false } = {}) {
+    const { cols, rows } = LEVELS[level];
+    const mineCount = mines.reduce((sum, m) => sum + m, 0);
+    const nb = neighborsOf(cols, rows, torus);
+    const numbers = countNumbers(cols, rows, mines, torus);
     const state = new Array(cols * rows).fill(-1);
     let opened = 0;
-    const total = cols * rows - mineCount;
+    const total = mines.filter(m => !m).length;
     const open = (from) => {
         const stack = [from];
         while (stack.length) {
@@ -230,7 +239,7 @@ export function solvesFrom(level, mines, start, { maxNodes = ENUM_MAX_NODES } = 
         }
     };
     open(start);
-    const view = { cols, rows, mineCount, state };
+    const view = { cols, rows, mineCount, state, torus, multi };
     while (opened < total) {
         const { safe } = deduce(view, { maxNodes });
         if (!safe.size) break;
@@ -243,18 +252,18 @@ export function solvesFrom(level, mines, start, { maxNodes = ENUM_MAX_NODES } = 
  * 運に頼らず解ける盤の候補を、順に作る（候補 k の地雷の置き方のシードは、k = 0 が base、k ≥ 1 が mixSeed(base, k)）
  * 1つ作るたびに { index, layout, solved } を返す。呼ぶ側が、解けた候補で止める・何個目で諦めるかを決める
  */
-export function* layoutCandidates(base, level, start, { maxNodes = ENUM_MAX_NODES } = {}) {
+export function* layoutCandidates(base, level, start, { maxNodes = ENUM_MAX_NODES, torus = false, multi = false } = {}) {
     for (let index = 0; ; index++) {
         const layout = index === 0 ? base >>> 0 : mixSeed(base, index);
-        const mines = makeMines(level, layout, start);
-        yield { index, layout, solved: solvesFrom(level, mines, start, { maxNodes }).solved };
+        const mines = makeMines(level, layout, start, { torus, multi });
+        yield { index, layout, solved: solvesFrom(level, mines, start, { maxNodes, torus, multi }).solved };
     }
 }
 
 // 候補を打ち切りの数まで調べ、最初に解けたものを返す。なければ最初の候補（solved: false）
-export function pickLayout(base, level, start, { limit = 200, maxNodes = ENUM_MAX_NODES } = {}) {
+export function pickLayout(base, level, start, { limit = 200, maxNodes = ENUM_MAX_NODES, torus = false, multi = false } = {}) {
     let first = null;
-    for (const candidate of layoutCandidates(base, level, start, { maxNodes })) {
+    for (const candidate of layoutCandidates(base, level, start, { maxNodes, torus, multi })) {
         first ??= candidate;
         if (candidate.solved) return candidate;
         if (candidate.index + 1 >= limit) return { ...first, solved: false };
