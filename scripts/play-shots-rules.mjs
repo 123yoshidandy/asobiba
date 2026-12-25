@@ -7,6 +7,11 @@ export const SCENES = ['title', 'help', 'lobby', 'first', 'screens', 'play'];
 
 // screens で撮る、そのゲームだけの画面。タイトルから順に click を押し、押すたびに撮る
 export const SCREENS = {
+    'pokemon-battle': [
+        { scene: 'ジムめぐりの一覧', name: 'gym', click: '#open-gym' },
+        { scene: 'ジムめぐり：相手の紹介', name: 'gym-foe', click: '[data-gym]' },
+        { scene: 'ジムめぐり：対戦', name: 'gym-battle', click: '#foe-start' }
+    ],
     'third-force': [
         { scene: '勝ち抜きの一覧', name: 'stages', click: '#open-stages' },
         { scene: '勝ち抜き：挑む前', name: 'stage-intro', click: '[data-stage]' },
