@@ -15,6 +15,7 @@
 import { ARMS, WIDTH, HEIGHT, OVERLAP, FIRE_RANGE, MAX_TICKS, START_LIFE, START_MONEY, INCOME, RAIDERS, canHit, BAND, bandsOf } from './arms.js';
 import { armOrders, decideSpawns } from './rules.js';
 import { createRandom, hashSeed } from './random.js';
+import { specOf } from './boost.js';
 
 // 対戦の結果が変わる直しをしたら上げる（古い記録は「この版では再現できない」と出す）
 export const ENGINE_VERSION = 1;
@@ -58,7 +59,7 @@ function viewArms(battle, side, of) {
 
 function spawn(battle, side, type, y, line) {
     const s = battle.sides[side];
-    const spec = ARMS[type];
+    const spec = specOf(type, battle.tactics[side].boost); // 兵器の強化（振っていなければ表の値）
     const x = side === 0 ? 0 : WIDTH;
     if (s.money < spec.cost) return false;
     if (s.arms.some((a) => Math.abs(a.x - x) <= OVERLAP && Math.abs(a.y - y) <= OVERLAP)) return false;
@@ -186,7 +187,7 @@ function attackArea(battle) {
             const arm = s.arms[i];
             if (!RAIDERS.includes(arm.type)) continue;
             if (side === 0 ? arm.x < WIDTH - 1 : arm.x > 1) continue;
-            battle.sides[1 - side].life -= arm.attack;
+            battle.sides[1 - side].life -= ARMS[arm.type].attack; // 陣地への攻撃は、強化で変えない
             s.stats.raids++;
             battle.events.push({ t: battle.time, side, kind: 'raid', type: arm.type });
             battle.blasts.push({ t: battle.time, x: arm.x, y: arm.y, side });

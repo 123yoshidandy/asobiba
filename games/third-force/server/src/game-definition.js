@@ -11,6 +11,7 @@
 import { runBattle, ENGINE_VERSION } from '../../public/js/battle.js';
 import { encodeTactic, decodeTactic } from '../../public/js/codec.js';
 import { BUILTIN, isKnownLevel, normalizeLevel } from '../../public/js/cpu-tactics.js';
+import { withoutBoost } from '../../public/js/boost.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
 const submittedCount = (game) => game.tactics.filter(Boolean).length;
@@ -34,7 +35,7 @@ function submit(game, seat, command, random) {
     if (!command || command.type !== 'submit' || typeof command.tactic !== 'string') return '操作が正しくありません';
     let code;
     try {
-        code = encodeTactic(decodeTactic(command.tactic)); // 正規化した形で持つ
+        code = encodeTactic(withoutBoost(decodeTactic(command.tactic))); // 正規化した形で持つ。オンラインは兵器の強化なし
     } catch (error) {
         return error.message;
     }

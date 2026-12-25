@@ -142,6 +142,15 @@ a.link { display: inline-flex; align-items: center; min-height: 44px; color: var
 .setting .segmented button { min-height: 36px; font-size: 13px; }
 .setting .select { min-height: 36px; font-size: 13px; }
 
+.boost-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 700; }
+.boost-head b { color: var(--accent); font-size: 18px; }
+.boosts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 10px; }
+.boost { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); }
+.boost > span { flex: 1; min-width: 0; white-space: nowrap; }
+.boost button { flex: none; width: 36px; height: 36px; padding: 0; border-radius: 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, .08); font-weight: 700; }
+.boost output { min-width: 1.2em; text-align: center; font-weight: 700; }
+.boost.on, .boost.on output { color: var(--accent); }
+
 .formation { padding: 10px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); margin-bottom: 10px; display: flex; flex-direction: column; gap: 6px; }
 .formation-head { display: flex; align-items: center; gap: 8px; font-weight: 700; }
 .formation-head span { flex: 1; }

@@ -1,5 +1,6 @@
 /**
  * 戦術（ルール）の形と評価
+ * 兵器の強化（boost。boost.js）は、点を振った戦術だけが持つ
  * 戦術は「出撃ルール」（上から順に、条件 → 行動。最大 12 行）と、兵種ごとの「兵器の動き」（8 枚のカード）と、「編成」（最大 4 つ）でできている
  * 評価はすべて自分から見た向き（自陣が左・x=0）で行う。対戦（battle.js）が B の視点を座標の反転で作って渡す
  *
@@ -7,6 +8,7 @@
  *   { name, rules: [{ on, when: [条件…], act: 行動, wait }], arms: { 兵種: { advance, keepFrom, keepDist, retreat: { empty, noTarget, lowLife } } }, formations: [[{ type, y }…]…] }
  */
 
+import { normalizeBoost } from './boost.js';
 import { ARMS, ARM_TYPES, WIDTH, HEIGHT, FIRE_RANGE, OVERLAP, TICKS_PER_SECOND, canHit, BAND, bandsOf } from './arms.js';
 
 export const MAX_RULES = 12;
@@ -145,7 +147,8 @@ export function normalizeTactic(input) {
     const armsIn = input.arms ?? {};
     if (!isObject(armsIn)) fail('兵器の動きの形が正しくありません');
     const arms = Object.fromEntries(ARM_TYPES.map((type) => [type, armsIn[type] ? normalizeArm(armsIn[type], type) : defaultArm(type)]));
-    return { name: name || '名前のない戦術', rules, arms, formations: normFormations };
+    const boost = normalizeBoost(input.boost);
+    return { name: name || '名前のない戦術', rules, arms, formations: normFormations, ...(boost ? { boost } : {}) };
 }
 
 // 「対象の高さ」を使う行に、対象を決める「脅威」の条件があるか（エディタの注意と、評価の既定に使う）

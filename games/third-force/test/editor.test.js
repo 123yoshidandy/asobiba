@@ -73,6 +73,16 @@ describe('戦術のエディタ', () => {
         expect(normalizeTactic(JSON.parse(JSON.stringify(saved)))).toEqual(saved);
     });
 
+    it('兵器の強化は合計6点まで振れて、全部戻せる', () => {
+        const up = (boost, stat) => body().click({ boost, stat, delta: '1' });
+        for (let i = 0; i < 4; i++) up('tank', 'life');
+        for (let i = 0; i < 3; i++) up('rocket', 'range');
+        up('infantry', 'speed');
+        expect(editor.normalized().boost).toEqual({ tank: { life: 3 }, rocket: { range: 3 } });
+        body().click({}, 'boost-reset');
+        expect('boost' in editor.normalized()).toBe(false);
+    });
+
     it('開いた戦術の元は変えず、名前と足した行を反映する', () => {
         const source = tactic();
         editor.open(source);

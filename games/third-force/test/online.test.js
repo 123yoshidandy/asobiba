@@ -48,6 +48,14 @@ describe('オンライン対戦（3rd Force）', () => {
         expect(hashBattle(local)).toBe(hashBattle(runBattle({ seed: view.battle.seed, tactics: [BUILTIN.offense, BUILTIN.random] })));
     });
 
+    it('オンラインでは、兵器の強化を外して持つ', async () => {
+        const server = createTestServer(definition);
+        const [a] = await server.createRoom(['あお', 'あか']);
+        await a.send('start');
+        await submit(a, { ...BUILTIN.sample, boost: { tank: { life: 3 } } });
+        expect(a.last('state').view.mine).toBe(encodeTactic(BUILTIN.sample));
+    });
+
     it('壊れた戦術・二度目の提出は断る', async () => {
         const server = createTestServer(definition);
         const [a] = await server.createRoom(['あお', 'あか']);

@@ -10,9 +10,11 @@ import {
     ACT_KINDS, UNITS, POSITIONS, ADVANCES, KEEP_FROM, KEEP_DISTS, LOW_LIFES, MAX_RULES, MAX_CONDS, MAX_FORMATIONS,
     MAX_FORMATION_SIZE, MAX_NAME_LENGTH, normalizeTactic
 } from './rules.js';
+import { BOOST_STATS, BOOST_MAX_LEVEL, BOOST_TOTAL } from './boost.js';
 import { ENGINE_VERSION } from './battle.js';
 
 const TACTIC_FORMAT = 1;
+const BOOSTED_FORMAT = 2; // 兵器の強化がある戦術だけ。中身は 1 のあとに [個数, (兵種, 項目, 段階)…]
 const RECORD_FORMAT = 1;
 const MAX_CODE_LENGTH = 1200;
 
@@ -64,7 +66,7 @@ function reader(bytes) {
 
 function tacticBytes(input) {
     const t = normalizeTactic(input);
-    const out = [TACTIC_FORMAT];
+    const out = [t.boost ? BOOSTED_FORMAT : TACTIC_FORMAT];
     const name = new TextEncoder().encode(t.name);
     out.push(name.length, ...name);
     out.push(t.rules.length);
@@ -94,11 +96,16 @@ function tacticBytes(input) {
         out.push(f.length);
         for (const e of f) out.push(index(ARM_TYPES, e.type), e.y);
     }
+    if (t.boost) {
+        const entries = Object.entries(t.boost).flatMap(([type, levels]) => Object.entries(levels).map(([stat, level]) => [index(ARM_TYPES, type), index(BOOST_STATS, stat), level]));
+        out.push(entries.length, ...entries.flat());
+    }
     return out;
 }
 
 function readTactic(r) {
-    if (r.byte() !== TACTIC_FORMAT) throw new Error('この版では読めない共有コードです');
+    const format = r.byte();
+    if (format !== TACTIC_FORMAT && format !== BOOSTED_FORMAT) throw new Error('この版では読めない共有コードです');
     const nameLength = r.upto(MAX_NAME_LENGTH * 4);
     const name = new TextDecoder('utf-8', { fatal: true }).decode(r.bytes(nameLength));
     const ruleCount = r.upto(MAX_RULES);
@@ -165,7 +172,17 @@ function readTactic(r) {
         }
         formations.push(f);
     }
-    return normalizeTactic({ name, rules, arms, formations });
+    let boost;
+    if (format === BOOSTED_FORMAT) {
+        boost = {};
+        const count = r.upto(BOOST_TOTAL);
+        for (let i = 0; i < count; i++) {
+            const type = r.pick(ARM_TYPES);
+            const stat = r.pick(BOOST_STATS);
+            (boost[type] ??= {})[stat] = r.upto(BOOST_MAX_LEVEL);
+        }
+    }
+    return normalizeTactic({ name, rules, arms, formations, boost });
 }
 
 export const encodeTactic = (tactic) => toBase64Url(tacticBytes(tactic));
