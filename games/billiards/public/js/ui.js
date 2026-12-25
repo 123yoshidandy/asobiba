@@ -10,10 +10,10 @@
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import * as Motion from './motion/motion.js';
 import { R, TABLE_W, TABLE_H, HEAD_SPOT, POCKETS, canPlaceCue, unit } from './physics.js';
-import { foulText, shotText, defaultCueSpot, normalizeVariant, GROUP_LABELS } from './game.js';
+import { foulText, shotText, defaultCueSpot, kitchenSpot, normalizeVariant, snookerName, snookerValue, GROUP_LABELS } from './game.js';
 import { normalizeLevel } from './cpu-player.js';
 import { createSeed } from './random.js';
-import { tableSvg, spinIconSvg, BALL_COLORS } from './art.js';
+import { tableSvg, spinIconSvg, BALL_COLORS, SNOOKER_COLORS } from './art.js';
 import { TableRenderer } from './render.js';
 import Playback from './playback.js';
 import { renderHelpPictures } from './help-pictures.js';
@@ -52,6 +52,13 @@ function chip(id) {
     return `<span class="chip${id > 8 ? ' stripe' : ''}" style="--c:${BALL_COLORS[id]}" aria-label="${id}番">${id}</span>`;
 }
 
+const TITLE_NAMES = { nine: 'NINE-BALL', eight: 'EIGHT-BALL', snooker: 'SNOOKER' };
+
+// スヌーカーのボールの札（赤は1点、色玉は点の数字）
+function snookerChip(id) {
+    return `<span class="chip" style="--c:${SNOOKER_COLORS[id]}" aria-label="${snookerName(id)}">${id >= 7 ? snookerValue(id) : ''}</span>`;
+}
+
 export default class UI {
     constructor() {
         this.settings = loadSettings();
@@ -85,7 +92,7 @@ export default class UI {
             minPlayers: 2,
             maxPlayers: 2,
             settings: [
-                { key: 'variant', label: 'ゲーム', options: [{ value: 'nine', label: 'ナインボール' }, { value: 'eight', label: 'エイトボール' }] },
+                { key: 'variant', label: 'ゲーム', options: [{ value: 'nine', label: 'ナインボール' }, { value: 'eight', label: 'エイトボール' }, { value: 'snooker', label: 'スヌーカー' }] },
                 { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }
             ],
             onStart: (controller) => this.beginGame(controller),
@@ -259,7 +266,7 @@ export default class UI {
         document.querySelectorAll('#level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === this.settings.level)));
         $('assist').checked = this.settings.assist;
         document.querySelectorAll('#variant button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.variant === this.settings.variant)));
-        $('variant-name').textContent = this.settings.variant === 'eight' ? 'EIGHT-BALL' : 'NINE-BALL';
+        $('variant-name').textContent = TITLE_NAMES[this.settings.variant];
     }
 
     startNew() {
@@ -412,7 +419,8 @@ export default class UI {
         if (!v) return;
         if (v.placement) {
             const cue = v.balls[0];
-            this.cuePos = v.placement === 'kitchen' ? { x: HEAD_SPOT.x, y: HEAD_SPOT.y } : (cue.out ? defaultCueSpot(v.balls) : { x: cue.x, y: cue.y });
+            if (v.variant === 'snooker') this.cuePos = kitchenSpot(v.balls);
+            else this.cuePos = v.placement === 'kitchen' ? { x: HEAD_SPOT.x, y: HEAD_SPOT.y } : (cue.out ? defaultCueSpot(v.balls) : { x: cue.x, y: cue.y });
             this.cueOk = true;
         } else {
             this.cuePos = null;
@@ -454,7 +462,7 @@ export default class UI {
         }
         // 印を付けるボール（エイトボールは、組が決まってから）
         const targets = v.variant === 'eight' && !this.group ? [] : v.targets;
-        const scene = { balls, aim: null, placing: null, targets, hint: null, time };
+        const scene = { balls, aim: null, placing: null, targets, hint: null, time, snooker: v.variant === 'snooker' };
         if (acting) {
             scene.aim = { dx: this.aim.dx, dy: this.aim.dy, power: this.power, spin: this.spin, stick: true, assist: this.settings.assist };
             scene.placing = v.placement;
@@ -474,6 +482,7 @@ export default class UI {
     renderScores() {
         const v = this.view;
         if (v.variant === 'eight') return this.renderEightScores();
+        if (v.variant === 'snooker') return this.renderSnookerScores();
         const cards = v.players.map(p => {
             const mine = p.id === v.seat;
             const turn = !v.over && v.current === p.id;
@@ -496,6 +505,28 @@ export default class UI {
             return `<div class="score eight${turn ? ' turn' : ''}${mine ? ' mine' : ''}"><span class="name-row"><span class="name">${escapeHtml(name)}</span><b class="group">${group}</b></span><span class="chips">${chips}</span></div>`;
         });
         $('scores').innerHTML = cards.join('');
+    }
+
+    // スヌーカー：名前と点。まん中に、次に当てる球
+    renderSnookerScores() {
+        const v = this.view;
+        const cards = v.players.map(p => {
+            const mine = p.id === v.seat;
+            const turn = !v.over && v.current === p.id;
+            const name = mine ? (currentUser() || 'あなた') : p.name;
+            return `<div class="score${turn ? ' turn' : ''}${mine ? ' mine' : ''}"><span class="name">${escapeHtml(name)}</span><b class="points">${p.score}点</b></div>`;
+        });
+        const on = v.onColour ? '<span class="next-label">色玉</span>' : v.targets.length ? snookerChip(v.targets[0]) : '';
+        const next = v.over ? '' : `<div class="next" aria-label="最初に当てるボール"><span class="next-label">次は</span>${on}</div>`;
+        $('scores').innerHTML = cards[0] + next + cards[1];
+    }
+
+    // スヌーカーの番の説明
+    snookerStatus(v) {
+        const head = v.placement === 'kitchen' ? '手球を、下の線より手前に置けます。' : '';
+        if (v.onColour) return `${head}色玉を1つ選んで、最初に当てます`;
+        const [first] = v.targets;
+        return first <= 6 ? `${head}赤に最初に当てます` : `${head}次は ${snookerName(first)}（${snookerValue(first)}点）です`;
     }
 
     renderTurn() {
@@ -536,6 +567,7 @@ export default class UI {
         if (v.over) status = '対局が終わりました';
         else if (this.play) status = 'ボールが動いています…';
         else if (!this.myTurn) status = `${this.nameOf(v.current)}が打っています…`;
+        else if (v.variant === 'snooker') status = this.snookerStatus(v);
         else if (v.variant === 'eight' && v.placement !== 'kitchen') {
             const group = this.group;
             const head = v.placement === 'free' ? 'ファウルのあと：手球を置けます。' : '';
@@ -678,7 +710,10 @@ export default class UI {
         }
         this.hint = { ball: detail.ball, pocket: detail.pocket, power: detail.power, spin: c.spin, seq: this.view.shotSeq };
         music.play('select');
-        if (detail.pocket !== null && detail.pocket !== undefined) {
+        if (this.view.variant === 'snooker') {
+            const where = detail.pocket === null || detail.pocket === undefined ? 'そっと当てます' : `${POCKET_NAME[detail.pocket]}のポケットへ落とします`;
+            this.toast(`おすすめ：${snookerName(detail.ball)}を、${where}（強さの目安 ${detail.power}）`);
+        } else if (detail.pocket !== null && detail.pocket !== undefined) {
             this.toast(`おすすめ：${detail.ball} 番を、${POCKET_NAME[detail.pocket]}のポケットへ（強さの目安 ${detail.power}）`);
         } else if (detail.ball === null) {
             this.toast(`おすすめ：三角の先頭へ強く打ちます（強さ ${detail.power}）`);
@@ -810,6 +845,15 @@ export default class UI {
         if (!v || $('screen-game').hidden) return;
         const mine = event.seat === v.seat;
         const who = mine ? 'あなた' : this.nameOf(event.seat);
+        if (event.variant === 'snooker') {
+            if (event.foul) {
+                this.callout(`ファウル：${foulText(event.foul, 'snooker')}。${mine ? '相手' : 'あなた'}に${event.penalty}点`, 'foul');
+                music.play(mine ? 'error' : 'notify');
+            } else if (event.points) {
+                this.callout(`${who}：${event.points}点`, 'pot');
+            }
+            return;
+        }
         if (event.foul) {
             this.callout(`ファウル：${foulText(event.foul, event.variant, event.group)}${event.respot ? `。${event.variant === 'eight' ? 8 : 9}番は台に戻しました` : ''}`, 'foul');
             music.play(mine ? 'error' : 'notify');
@@ -846,12 +890,14 @@ export default class UI {
         const eightText = v.eightLoss
             ? (won ? '相手が、8番を落とせないときに落としました' : '8番を落とせないときに落としました')
             : (won ? '自分の組を全部落として、8番を落としました' : '相手が自分の組を全部落として、8番を落としました');
-        $('result-detail').textContent = v.variant === 'eight'
+        $('result-detail').textContent = v.variant === 'snooker'
+            ? v.players.map(p => `${this.nameOf(p.id)} ${p.score}点`).join('・')
+            : v.variant === 'eight'
             ? `${eightText}（打数 ${mine.shots}・ファウル ${mine.fouls}）`
             : won
             ? `9番を落として勝ちました（打数 ${mine.shots}・ファウル ${mine.fouls}）`
             : `相手が9番を落としました（あなたの打数 ${mine.shots}・ファウル ${mine.fouls}、相手のファウル ${opp.fouls}）`;
-        if (v.seat === null) $('result-detail').textContent = v.players.map(p => `${p.name}：打数 ${p.shots}・ファウル ${p.fouls}`).join('、');
+        if (v.seat === null && v.variant !== 'snooker') $('result-detail').textContent = v.players.map(p => `${p.name}：打数 ${p.shots}・ファウル ${p.fouls}`).join('、');
         $('again').hidden = v.seat === null;
         $('result').showModal();
         this.showEndButtons(true);

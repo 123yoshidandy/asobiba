@@ -15,7 +15,7 @@ import {
     POCKETS, R, TABLE_W, TABLE_H, HEAD_SPOT, MIN_SPEED, MAX_SPEED, FRICTION_C1, FRICTION_C2,
     simulate, unit, canPlaceCue
 } from './physics.js';
-import { lowestBall, defaultCueSpot, judgeEight, eightTargets, groupOf } from './game.js';
+import { lowestBall, defaultCueSpot, judgeEight, eightTargets, groupOf, judgeSnooker, snookerTargets, snookerValue, kitchenSpot } from './game.js';
 import { createRandom } from './random.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
@@ -222,6 +222,7 @@ export function positionEase(balls, cue, target) {
 // 打つ人が当ててよいボール（group は打つ人の組。ナインボールは最小の番号だけ）
 function targetsOf(game, balls, group) {
     if (game.variant === 'eight') return eightTargets(balls, group);
+    if (game.variant === 'snooker') return snookerTargets(balls, game.state.onColour);
     const low = lowestBall(balls);
     return low === null ? [] : [low];
 }
@@ -236,6 +237,7 @@ const nearest = (balls, cue, ids) => [...ids].sort((a, b) => dist(cue.x, cue.y, 
 // 手球を置いて打てるとき、最も入れやすくなる場所（なければ既定の場所）
 function chooseCueSpot(game, kitchen) {
     const balls = game.state.balls;
+    if (game.variant === 'snooker') return snookerCueSpot(game);
     if (kitchen) return { x: HEAD_SPOT.x, y: HEAD_SPOT.y };
     let best = null;
     for (const low of targetsOf(game, balls, game.state.groups?.[game.state.current])) for (let p = 0; p < POCKETS.length; p++) {
@@ -252,6 +254,38 @@ function chooseCueSpot(game, kitchen) {
         }
     }
     return best && best.ease > 0 ? best.spot : defaultCueSpot(balls);
+}
+
+// スヌーカー：手前の線より下の、決まった何か所かから、いちばん入れやすい所
+function snookerCueSpot(game) {
+    const balls = game.state.balls;
+    const targets = targetsOf(game, balls, null);
+    let best = null;
+    for (const x of [30, 50, 74, 96]) {
+        for (const y of [196, 215]) {
+            if (!canPlaceCue(balls, x, y, { kitchen: true })) continue;
+            const spot = { x, y };
+            const ease = bestEase(withCue(balls, spot), spot, targets);
+            if (ease > 0 && (!best || ease > best.ease)) best = { spot, ease };
+        }
+    }
+    return best?.spot ?? kitchenSpot(balls);
+}
+
+// 入れられる線がないときに当てにいくボール：まっすぐ届くもの（なければ、いちばん近いもの）。当て所も少しずらして探す
+function openAim(balls, cue, targets) {
+    for (const id of nearest(balls, cue, targets)) {
+        const t = balls[id];
+        const base = unit(t.x - cue.x, t.y - cue.y);
+        if (!base) continue;
+        for (const off of [0, -0.7, 0.7]) {
+            const x = t.x - base.dy * off * 2 * R;
+            const y = t.y + base.dx * off * 2 * R;
+            if (clear(balls, [0, id], cue.x, cue.y, x, y)) return { x, y, id };
+        }
+    }
+    const id = nearest(balls, cue, targets)[0];
+    return { x: balls[id].x, y: balls[id].y, id };
 }
 
 // 手球を spot に置いたボールの並び
@@ -310,8 +344,9 @@ function decide(game, seat, profile, random) {
     // 手球の位置
     let cue = null;
     let cuePlace = null;
+    const snooker = game.variant === 'snooker';
     if (place === 'kitchen') {
-        cue = { x: HEAD_SPOT.x, y: HEAD_SPOT.y };
+        cue = snooker ? snookerCueSpot(game) : { x: HEAD_SPOT.x, y: HEAD_SPOT.y };
         cuePlace = cue;
     } else if (place === 'free' || balls0[0].out) {
         if (profile.mode === 'sloppy' && random && place === 'free') {
@@ -325,22 +360,25 @@ function decide(game, seat, profile, random) {
         cue = { x: balls0[0].x, y: balls0[0].y };
     }
     const balls = withCue(balls0, cue);
-    if (place === 'kitchen') return { command: breakCommand(game, profile, random ?? (() => 0.5), cue), meta: { ball: game.variant === 'eight' ? null : 1, pocket: null } };
+    if (place === 'kitchen' && !snooker) return { command: breakCommand(game, profile, random ?? (() => 0.5), cue), meta: { ball: game.variant === 'eight' ? null : 1, pocket: null } };
     if (!targets.length) return { command: safeCommand(balls, cue, 1, 30, 0, cuePlace, shaker), meta: { ball: null, pocket: null } };
 
     // 当ててよいボールの、入れられる線をやさしい順に（線がなければ、いちばん近いボール）
     const lines = targets.flatMap(id => pocketLines(balls, cue, balls[id]).map(line => ({ ...line, ball: id }))).sort((a, b) => a.difficulty - b.difficulty);
-    const low = lines[0]?.ball ?? nearest(balls, cue, targets)[0];
+    const open = snooker && !lines.length ? openAim(balls, cue, targets) : null;
+    const low = lines[0]?.ball ?? open?.id ?? nearest(balls, cue, targets)[0];
+    // スヌーカーでは、間に別の球があれば、当て所をずらして打つ
+    const aimed = open ? Object.assign(balls.map(b => ({ ...b })), { [low]: { ...balls[low], x: open.x, y: open.y } }) : balls;
 
     if (profile.mode === 'sloppy') {
         // 2割はふつうと同じ。あとは、最小のボールの方へ、大きくぶれて打つ
         if (random() < profile.normalRate && lines.length) return directFrom(lines[0], cuePlace, PROFILES.normal, random, lines[0].ball);
         const power = 25 + Math.floor(random() * 56);
-        return { command: safeCommand(balls, cue, low, power, 0, cuePlace, shaker), meta: { ball: low, pocket: null } };
+        return { command: safeCommand(aimed, cue, low, power, 0, cuePlace, shaker), meta: { ball: low, pocket: null } };
     }
     if (profile.mode === 'direct') {
         if (lines.length) return directFrom(lines[0], cuePlace, profile, random, lines[0].ball);
-        return { command: safeCommand(balls, cue, low, 30, 0, cuePlace, shaker), meta: { ball: low, pocket: null } };
+        return { command: safeCommand(aimed, cue, low, snooker ? 45 : 30, 0, cuePlace, shaker), meta: { ball: low, pocket: null } };
     }
     return search(game, seat, balls, cue, cuePlace, low, lines, shaker, targets, group);
 }
@@ -366,11 +404,12 @@ function search(game, seat, balls, cue, cuePlace, low, lines, shaker, targets, g
     };
     lines.slice(0, 5).forEach(line => addLine(line, [0, 1, -1], [-10, 12, 28], line.ball));
     // 9番を、最小のボールで押し込む組み合わせ
-    if (!eight && low !== 9 && !balls[9].out) {
+    const snooker = game.variant === 'snooker';
+    if (!eight && !snooker && low !== 9 && !balls[9].out) {
         comboLines(balls, cue, target, balls[9]).slice(0, 3).forEach(line => addLine(line, [0, 1, -1], [-10, 12, 28], 9));
     }
     // 入れられる線がなければ、最小のボールへ当てる（当て所を振る。クッションを経由する手も）。相手に打ちにくい所へ止める
-    if (!lines.length) for (const id of eight ? nearest(balls, cue, targets).slice(0, 3) : [low]) {
+    if (!lines.length) for (const id of eight || snooker ? nearest(balls, cue, targets).slice(0, 3) : [low]) {
         const t = balls[id];
         const aims = [];
         const base = unit(t.x - cue.x, t.y - cue.y);
@@ -391,7 +430,7 @@ function search(game, seat, balls, cue, cuePlace, low, lines, shaker, targets, g
     let best = null;
     for (const c of candidates) {
         const result = simulate(balls, { dx: c.dx, dy: c.dy, power: c.power, spin: c.spin });
-        const score = eight ? scoreEight(balls, result, group) : scoreResult(balls, result, low);
+        const score = snooker ? scoreSnooker(balls, result, game.state.onColour) : eight ? scoreEight(balls, result, group) : scoreResult(balls, result, low);
         if (!best || score > best.score) best = { c, score };
     }
     if (!best) return { command: safeCommand(balls, cue, low, 30, 0, cuePlace, shaker), meta: { ball: low, pocket: null } };
@@ -414,6 +453,19 @@ function scoreResult(balls0, result, low) {
     // 落とせなかった：相手が最小のボールを入れにくいほどよい
     const next = lowestBall(result.balls);
     return -5 - 150 * positionEase(result.balls, cueAfter, next);
+}
+
+// スヌーカーの、打った結果の良さ
+function scoreSnooker(balls0, result, onColour) {
+    const judged = judgeSnooker(balls0, onColour, result);
+    if (judged.foul) return -500 - 20 * judged.penalty;
+    const after = result.balls.map((b, id) => ({ id, ...b }));
+    for (const id of judged.respot) after[id].out = true; // 戻る場所は読まず、次の狙いから外すだけ
+    const next = snookerTargets(after, judged.onColour).filter(id => !after[id].out);
+    const ease = bestEase(after, result.balls[0], next);
+    if (judged.keep) return 200 + 20 * judged.points + 120 * ease;
+    // 落とせなかった：相手が入れにくく、当てた球の点が高いほどよい
+    return -5 - 150 * ease + snookerValue(result.firstContact);
 }
 
 // エイトボールの、打った結果の良さ

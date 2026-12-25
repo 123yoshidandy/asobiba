@@ -11,6 +11,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
     const s = game.state;
     const over = game.isOver();
     const eight = game.variant === 'eight';
+    const snooker = game.variant === 'snooker';
     return {
         seat,
         variant: game.variant,
@@ -20,11 +21,13 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         first: game.first,
         phase: over ? 'end' : (s.breakShot ? 'break' : 'play'),
         balls: s.balls.map(b => ({ id: b.id, x: b.x, y: b.y, out: b.out })),
-        lowest: eight ? null : lowestBall(s.balls),
+        lowest: eight || snooker ? null : lowestBall(s.balls),
+        ...(snooker ? { onColour: s.onColour } : {}),
         placement: game.placement,          // null・'kitchen'・'free'（手球を置ける条件）
         players: game.players.map(p => ({
             id: p.id, name: p.name, isCPU: p.isCPU,
             shots: s.shots[p.id], fouls: s.fouls[p.id], potted: s.potted[p.id].slice(),
+            ...(snooker ? { score: s.scores[p.id] } : {}),
             ...(eight ? { group: s.groups[p.id], left: s.groups[p.id] ? s.balls.filter(b => !b.out && groupOf(b.id) === s.groups[p.id]).map(b => b.id) : [] } : {})
         })),
         over,

@@ -107,7 +107,7 @@ export class TableRenderer {
         for (const b of scene.balls) {
             if (ringed.includes(b.id)) this.paintRing(ctx, b.x, b.y, R * 1.55, 'rgba(255, 244, 160, .75)', [2.2, 2.2]);
             if (scene.hint?.ball === b.id) this.paintHintRing(ctx, b, scene.time ?? 0);
-            drawBall(ctx, b.id, b.x, b.y, R * (b.scale ?? 1), { angle: upright, alpha: b.alpha ?? 1 });
+            drawBall(ctx, b.id, b.x, b.y, R * (b.scale ?? 1), { angle: upright, alpha: b.alpha ?? 1, snooker: scene.snooker });
         }
         if (scene.placing) {
             const cue = scene.balls.find(b => b.id === 0);

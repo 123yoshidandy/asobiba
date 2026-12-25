@@ -332,3 +332,4 @@ dialog h2:focus-visible { outline: none; }
 .btn.end-btn { flex: none; min-width: 0; height: 34px; padding: 0 8px; border-radius: 9px; font-size: 13px; white-space: nowrap; }
 .topbar:has(> .end-btn:not([hidden])) { gap: 4px; }
 .topbar:has(> .end-btn:not([hidden])) > #hint { display: none; }
+.score .points { font-size: 18px; line-height: 1.1; white-space: nowrap; }
