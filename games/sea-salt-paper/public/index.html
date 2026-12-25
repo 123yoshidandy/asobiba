@@ -76,7 +76,7 @@
     </main>
 
     <!-- カニ：捨て札の山の中から1枚 -->
-    <dialog id="crab" class="sheet">
+    <dialog id="crab" closedby="none" class="sheet">
         <h2 tabindex="-1" autofocus>捨て札から1枚</h2>
         <div id="crab-cards" class="sheet-cards"></div>
     </dialog>
@@ -100,7 +100,7 @@
         <div class="buttons"><button class="btn secondary" data-close>閉じる</button></div>
     </dialog>
 
-    <dialog id="round-result" class="sheet result">
+    <dialog id="round-result" closedby="none" class="sheet result">
         <h2 id="round-title" tabindex="-1" autofocus></h2>
         <p id="round-note" class="note"></p>
         <ol id="round-list" class="result-list"></ol>
@@ -108,7 +108,7 @@
     </dialog>
 
     <!-- 終わり -->
-    <dialog id="result" class="sheet result">
+    <dialog id="result" closedby="none" class="sheet result">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <p id="result-note" class="note"></p>
         <ol id="result-list" class="result-list"></ol>

@@ -10,6 +10,7 @@
 - viewport は `width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover`
 - Pointer Events に統一する。ドラッグは `setPointerCapture` を使う
 - **ゲームのキーボード操作は作らない。** 操作はタッチとマウスだけにし、遊び方や README にもキーの案内を書かない。文字の入力欄の Enter と、ブラウザが標準で持つ動き（Tab の移動、button を Enter・スペースで押す、dialog を Esc で閉じる）はそのまま使う
+- **閉じられると困る窓（結果・必ず選ぶもの・返事待ち）には、`index.html` の `<dialog>` に `closedby="none"` を付ける。** `cancel` を `preventDefault` するだけだと、Esc や Android の「戻る」を続けて2回押したときに閉じてしまう。対応していないブラウザのために、`cancel` の `preventDefault` も残す
 - CSS：
   - ゲームの画面は `touch-action: none`（スクロールさせる画面だけ `pan-y`）。`html` は `touch-action: pan-x pan-y`
   - `overscroll-behavior: none`（`html`・`body`）、スクロールする一覧は `contain`
@@ -51,7 +52,7 @@
 
 - **縦の配置は、CSS の `@media (orientation: portrait)` のブロックにまとめる。** 横の CSS と JS は変えない。縦だけで要る切り替え（拡大・タブなど）を足すときも、横では何もしない
 - **上から、操作のボタンの行、盤面、手札と操作の順に積む。** タッチで押せる大きさ（44px 以上）を保つ。カードや牌の文字が読める大きさを下限にし、足りないぶんは、横スクロール（手札・サプライ）か、拡大・移動（地図）で見せる
-- **大きな地図は、縦では、ピンチ・ドラッグ・＋/－/全体のボタンで見る形にする**（concordia・pandemic の `js/map-zoom.js`。SVG の viewBox を動かす。横では何もしない）
+- **大きな地図は、縦では、ピンチ・ドラッグ・＋/－/全体のボタンで見る形にする**（concordia・pandemic の `js/map-zoom.js`。元は `packages/ui-parts`。SVG の viewBox を動かす。横では何もしない）
 - **画面を回して描く方法（`body` を `rotate(90deg)` する）は使わない。** 座標の補正が要り、`<dialog>` は別に回す必要があり、回した要素の中では `touch-action: pan-y`・`pan-x` が効かないなど、壊れやすい
 - **端末の向きを固定する処理（`screen.orientation.lock`・`requestFullscreen`）は使わない。** 縦でも遊べるので要らない
 - 横専用にするゲームは、manifest の `orientation` を `landscape` にし、縦持ちのときは「スマホを横にしてください」の案内を出す（標準の `rotate`。`.rotate-hint`、`@media (orientation: portrait) and (pointer: coarse) and (max-width: 599px)`）。manifest の `orientation` は、ホーム画面から開いたときにしか効かないので、ブラウザで開いたときは、この案内が要る。今は manifest が `landscape` のゲームがなく、`rotate` はどのゲームでも n/a になる。同じく、`portrait` に固定したゲームの反対の向きは、検査で「参考」になる
