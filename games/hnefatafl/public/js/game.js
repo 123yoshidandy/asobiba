@@ -3,6 +3,7 @@
  * DOM に依存しないので、ブラウザ・テスト・オンライン対戦のサーバーのどこでも動く
  * 受け付けた操作を commands に記録し、Game.replay で同じゲームを再現できる（乱数は使わない）
  *
+ * options.unarmed：丸腰の王（王は取りに加わらない）。設定のない対局は、王も挟む役ができる
  * ルールは rules.js の冒頭に書いた。攻め手が先手。王が角に着けば守り手の勝ち、王を囲んで取れば攻め手の勝ち
  */
 
@@ -23,6 +24,7 @@ class Game {
         this.size = this.options.size;
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
         this.board = startBoard(this.size);
+        this.unarmed = options.unarmed === true;
         this.attackerSeat = options.firstSeat === 1 ? 1 : 0;
         this.current = this.attackerSeat;
         this.ply = 0;           // 動かした回数
@@ -58,7 +60,7 @@ class Game {
 
     // 今の手番の、動かせるすべての手 [{ from, to, capture }]
     moves() {
-        return this.isOver() ? [] : legalMoves(this.board, this.size, this.seatSide(this.current));
+        return this.isOver() ? [] : legalMoves(this.board, this.size, this.seatSide(this.current), this.unarmed);
     }
 
     counts() {
@@ -87,7 +89,7 @@ class Game {
         const side = this.seatSide(seat);
         const n = this.size;
         const piece = this.board[from];
-        const captured = capturesOf(this.board, n, from, to);
+        const captured = capturesOf(this.board, n, from, to, this.unarmed);
         this.board[from] = 0;
         this.board[to] = piece;
         captured.forEach(sq => { this.board[sq] = 0; });
@@ -106,7 +108,7 @@ class Game {
         // 次の手番の側に動かせる駒がなければ、その側の負け
         const next = otherSide(side);
         const nextSeat = 1 - seat;
-        if (!legalMoves(this.board, n, next).length) return this.finish(seat, 'stuck', -1);
+        if (!legalMoves(this.board, n, next, this.unarmed).length) return this.finish(seat, 'stuck', -1);
         // 引き分け
         const hash = positionHash(this.board, next);
         if (captured.length) this.repeats.clear();

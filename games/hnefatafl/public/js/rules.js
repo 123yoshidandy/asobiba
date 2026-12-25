@@ -9,6 +9,8 @@
  *       玉座が空いているとき、王以外もそこを通り抜けられる（止まれない）。角は盤の隅なので通り抜けるものはない
  * 取り（王以外の駒）：動かした駒と、同じ陣営の駒（王も数える）で、相手の駒を縦か横から挟むと取れる。自分から挟まれる場所へ入っても取られない
  *       空の玉座と角は、どちらの陣営にとっても敵のマスとして挟みに使える（王が玉座にいるときは、王が味方の駒として数えられる）
+ * 丸腰の王（unarmed。選べる決まり）：王は取りに加わらない。王が動いても何も取れず、味方が挟むときの相手側の駒にもならない
+ *       （角と空の玉座は、これまでどおり挟みに使える）。王の取られ方と勝ち負けは同じ
  * 王の取り：攻め手が動かした駒が王の隣に着き、王の上下左右の4つがすべて「攻め手の駒・空の玉座・角・盤の外」になったときだけ取れる。
  *       盤の端は壁として数える（端の王は3方向、角の隣は残りの方向を囲まれたとき）。王が自分から囲まれた場所に入っても取られない
  *       7×7（ブランドゥブ）だけは、玉座の外の王は、ほかの駒と同じく2方向の挟み（角・空の玉座も相手になる）で取れる。玉座の王は4方向
@@ -122,8 +124,9 @@ export function blockedReason(board, n, from, to) {
 }
 
 // 駒を from から to へ動かしたときに取れる相手の駒（マスの並び）。盤は変えない
-export function capturesOf(board, n, from, to) {
+export function capturesOf(board, n, from, to, unarmed = false) {
     const piece = board[from];
+    if (unarmed && piece === KING) return [];
     const side = sideOfPiece(piece);
     const throne = throneOf(n);
     const r = rowOf(to, n);
@@ -143,7 +146,7 @@ export function capturesOf(board, n, from, to) {
         const y = cellOf(yr, yc, n);
         // 動かす前のマス from は、動かした後は空き（挟む線上には来ないが、念のため）
         const w = y === from ? EMPTY : board[y];
-        const anvil = isOwn(w, side) || isCorner(y, n) || (y === throne && w === EMPTY);
+        const anvil = (isOwn(w, side) && !(unarmed && w === KING)) || isCorner(y, n) || (y === throne && w === EMPTY);
         if (anvil) out.push(x);
     }
     return out;
@@ -182,20 +185,20 @@ export function kingSquare(board) {
 }
 
 // side の動けるすべての手 [{ from, to, capture（取れる駒の数） }]
-export function legalMoves(board, n, side) {
+export function legalMoves(board, n, side, unarmed = false) {
     const list = [];
     for (let from = 0; from < board.length; from++) {
         if (!isOwn(board[from], side)) continue;
         for (const to of destinationsFrom(board, n, from)) {
-            list.push({ from, to, capture: capturesOf(board, n, from, to).length });
+            list.push({ from, to, capture: capturesOf(board, n, from, to, unarmed).length });
         }
     }
     return list;
 }
 
-export function movesFrom(board, n, side, from) {
+export function movesFrom(board, n, side, from, unarmed = false) {
     if (!isOwn(board[from], side)) return [];
-    return destinationsFrom(board, n, from).map(to => ({ from, to, capture: capturesOf(board, n, from, to).length }));
+    return destinationsFrom(board, n, from).map(to => ({ from, to, capture: capturesOf(board, n, from, to, unarmed).length }));
 }
 
 export function countPieces(board) {

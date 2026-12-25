@@ -40,7 +40,7 @@ export function think(view, level = 'normal') {
     const opt = LEVELS[level];
     const nodeLimit = opt.nodeLimit ? (view.size < 11 ? Math.round(opt.nodeLimit * 1.5) : opt.nodeLimit) : Infinity;
     const side = sideOf(view);
-    const result = analyze(view.board, view.size, side, { depth: opt.depth, exact: opt.exact ?? true, nodeLimit });
+    const result = analyze(view.board, view.size, side, { depth: opt.depth, exact: opt.exact ?? true, nodeLimit, unarmed: view.unarmed === true });
     // 同じ局面の繰り返し：すでに1回出た局面へ戻る手は少し減点。3回目になる手（引き分け）は 0 点（勝っていれば損、負けていれば得）
     const seen = new Map();
     (view.recent ?? []).forEach(h => seen.set(h, (seen.get(h) ?? 0) + 1));
@@ -48,7 +48,7 @@ export function think(view, level = 'normal') {
         const next = otherSide(side);
         result.scored.forEach(item => {
             if (Math.abs(item.score) > WIN / 2 && item.score > 0) return;
-            const hash = positionHash(boardAfter(view.board, view.size, item.from, item.to), next);
+            const hash = positionHash(boardAfter(view.board, view.size, item.from, item.to, view.unarmed === true), next);
             const count = seen.get(hash) ?? 0;
             if (count >= 2) item.score = 0;
             else if (count === 1) item.score -= 25;
@@ -72,7 +72,7 @@ export function chooseMove(view, level = 'normal') {
     if (!view.moves?.length) return null;
     if (level === 'easy' && random() >= opt.sensible) {
         // 読まずに、動かせる手から無作為に選ぶ。ただし1手で勝てる手があれば打つ
-        const { scored } = analyze(view.board, view.size, sideOf(view), { depth: 0, exact: false });
+        const { scored } = analyze(view.board, view.size, sideOf(view), { depth: 0, exact: false, unarmed: view.unarmed === true });
         const win = scored.find(s => s.score >= WIN);
         if (win) return { from: win.from, to: win.to };
         const m = view.moves[Math.floor(random() * view.moves.length)];

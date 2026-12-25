@@ -6,6 +6,7 @@
  * ネフタフルに隠す情報も乱数もない。攻め手が先手で、攻め手の席は create に渡される firstSeat（毎回ランダム）で決まる。待った（1手戻す）は、ローカルの対戦だけにする
  *
  * ロビーの設定 size：'11'（11×11。既定）・'9'（9×9）・'7'（7×7。ブランドゥブ）
+ * king：'armed'（王も取る。既定）・'unarmed'（丸腰の王。王は取りに加わらない）
  */
 
 import Game, { PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
@@ -16,12 +17,14 @@ import { levelSettings } from 'netplay-kit/server/level-settings.js';
 import { withClockDefinition, FISCHER_PRESETS } from '../../public/js/clock-kit.js';
 
 const SIZE_VALUES = ['11', '9', '7'];
+// 王の武器。設定がない古い部屋は、王も取る
+const kingOf = (value) => (value === 'unarmed' ? 'unarmed' : 'armed');
 
 // ロビーの設定（CPU の強さは levelSettings が足す）
 const level = levelSettings(normalizeLevel, {
     base: {
-        defaults: () => ({ size: '11' }),
-        validate: (patch, current) => ({ size: SIZE_VALUES.includes(String(patch?.size)) ? String(patch.size) : current?.size ?? '11' })
+        defaults: () => ({ size: '11', king: 'armed' }),
+        validate: (patch, current) => ({ size: SIZE_VALUES.includes(String(patch?.size)) ? String(patch.size) : current?.size ?? '11', king: kingOf(patch && Object.hasOwn(patch, 'king') ? patch.king : current?.king) })
     }
 });
 
@@ -36,7 +39,7 @@ const definition = {
     // 先手（攻め手）の席は beginMatch が決めた firstSeat（毎回ランダム）。席順は変えない
     create: ({ players, settings, firstSeat }) => new Game(
         level.players(players, settings),
-        { firstSeat: firstSeat ?? 0, size: normalizeSize(settings?.size) }
+        { firstSeat: firstSeat ?? 0, size: normalizeSize(settings?.size), ...(kingOf(settings?.king) === 'unarmed' ? { unarmed: true } : {}) }
     ),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する

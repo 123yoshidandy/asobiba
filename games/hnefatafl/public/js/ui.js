@@ -34,14 +34,15 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const reduceMotion = () => !Motion.enabled(); // 動きを減らす設定のとき
 
 function loadSettings(key = SETTINGS_KEY) {
-    const defaults = { mode: 'cpu', level: 'normal', color: 1, size: 11 };
+    const defaults = { mode: 'cpu', level: 'normal', color: 1, size: 11, king: 'armed' };
     try {
         const saved = loadJson(key, {});
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
             level: normalizeLevel(saved.level ?? defaults.level),
             color: [1, 2].includes(saved.color) ? saved.color : defaults.color,
-            size: normalizeSize(saved.size ?? defaults.size)
+            size: normalizeSize(saved.size ?? defaults.size),
+            king: saved.king === 'unarmed' ? 'unarmed' : defaults.king
         };
     } catch {
         return defaults;
@@ -79,7 +80,7 @@ class UI {
             cpuStepDelayMs: 700,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [clockSetting(FISCHER_PRESETS), { key: 'size', label: '盤の大きさ', options: [{ value: '11', label: '11×11' }, { value: '9', label: '9×9' }, { value: '7', label: '7×7' }] }, cpuLevelSetting()],
+            settings: [clockSetting(FISCHER_PRESETS), { key: 'size', label: '盤の大きさ', options: [{ value: '11', label: '11×11' }, { value: '9', label: '9×9' }, { value: '7', label: '7×7' }] }, { key: 'king', label: '王の武器', options: [{ value: 'armed', label: '王も取る' }, { value: 'unarmed', label: '王は取らない' }] }, cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -180,12 +181,12 @@ class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { mode, level, color, size } = this.settings;
+        const { mode, level, color, size, king } = this.settings;
         const players = mode === 'two'
             ? [{ name: 'プレイヤー1', isCPU: false }, { name: 'プレイヤー2', isCPU: false }]
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         if (mode === 'cpu' && color === 2) players.reverse();
-        this.startGame({ players, options: { startedAt: Date.now(), size } });
+        this.startGame({ players, options: { startedAt: Date.now(), size, ...(king === 'unarmed' ? { unarmed: true } : {}) } });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -227,6 +228,7 @@ class UI {
         pick('#cpu-level', 'level');
         pick('#color', 'color', Number);
         pick('#size', 'size', Number);
+        pick('#king', 'king');
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
@@ -341,12 +343,13 @@ class UI {
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
-        const { mode, level, color, size } = this.settings;
+        const { mode, level, color, size, king } = this.settings;
         const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
         mark('#mode', mode);
         mark('#cpu-level', level);
         mark('#color', color);
         mark('#size', size);
+        mark('#king', king);
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
     }
 
@@ -369,7 +372,7 @@ class UI {
             <p>どの駒も、<b>縦か横に、空いているマスをいくらでも</b>進めます（車のように。ほかの駒は飛び越せません）。<b>角</b>（四隅の金の星）と<b>玉座</b>（真ん中の十字）に止まれるのは、王だけです。玉座が空いているときは、王以外の駒もそこを通り抜けられます。</p>
             ${pic('move')}
             <h3>取り方</h3>
-            <p>相手の駒を、自分の2つの駒で<b>縦か横から挟む</b>と取れます（挟んだ駒を動かした手で取ります）。<b>自分から挟まれる場所に入っても取られません</b>。王は守り手の味方として、挟む役もできます（ただし、王自身は2つの駒では取られません）。</p>
+            <p>相手の駒を、自分の2つの駒で<b>縦か横から挟む</b>と取れます（挟んだ駒を動かした手で取ります）。<b>自分から挟まれる場所に入っても取られません</b>。王は守り手の味方として、挟む役もできます（ただし、王自身は2つの駒では取られません。7×7 の玉座の外は別です）。</p>
             ${pic('capture')}
             <p><b>空の玉座</b>と<b>角</b>は、どちらの陣営にとっても敵のマスです。駒をそれと自分の駒で挟めば、取れます。</p>
             ${pic('hostile')}
@@ -377,6 +380,8 @@ class UI {
             <p>王は、<b>上下左右の4か所すべて</b>が、攻め手の駒・空の玉座・角・盤の外（端）のどれかになったときに取られます（攻め手がその最後の1か所を埋めた手で決まります）。盤の端は壁として数えるので、端の王は3か所で、角のすぐ隣の王は残りの2か所で取れます。王自身が囲まれた場所に入っても取られません。<b>7×7では</b>、玉座の外の王は、ほかの駒と同じく2つで挟むと取れます（玉座の王は4か所すべて）。</p>
             ${pic('king')}
             <p>盾の壁や端の砦の決まりはありません。</p>
+            <p><b>丸腰の王</b>（くわしい設定・部屋の設定の「王は取らない」）では、王は取りに加わりません。王が動いても相手の駒は取れず、守り手が挟むときの相手側にもなれません。王の取られ方と勝ち方は同じです。攻め手に有利になるので、7×7 や、慣れていない人が攻め手を持つときに使います。</p>
+            ${pic('unarmed')}
             <h3>終わり</h3>
             <p>王が角に着けば守り手の勝ち、王を取れば攻め手の勝ちです。動かせる駒が1つもない側は負けです。同じ局面が3回出るか、300手に達したときは引き分けです。王が角へ向かう道が1本空いたら、攻め手はすぐにふさぎます。2本同時に空くと（二股）ふさぎきれません。</p>
             ${pic('win')}
@@ -402,6 +407,7 @@ class UI {
         this.review.record(view);
         this.playEvents(view, prev);
         this.renderPlayers(view);
+        $('#rule-note').textContent = view.unarmed ? '丸腰の王' : '';
         this.renderStatus(view);
         this.renderBoard(view);
         if ($('#log-dialog').open) this.renderLog();
