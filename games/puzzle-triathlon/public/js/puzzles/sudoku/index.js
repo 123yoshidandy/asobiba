@@ -3,7 +3,7 @@
  * 数独
  * 問題・状態・入力の形は logic.js の先頭。理屈だけで解ける問題だけを作るので、解は1つで、ヒントも理屈で決まるマスを示せる
  * やさしいは 6×6（2×3 のブロック）、ふつうとむずかしいは 9×9
- * 対角線・ジグソー・大小・矢印・温度計・桂馬・サンドイッチ・非連続の盤は、シードで決まる（logic.js の variantSeed。画面と部屋の設定の欄は variants）
+ * 対角線・ジグソー・大小・矢印・温度計・桂馬・サンドイッチ・非連続・ハイパー・XV・クロプキ・偶奇の盤は、シードで決まる（logic.js の variantSeed。画面と部屋の設定の欄は variants）
  */
 
 import { generate, countSolutions, geometry, filledGrid, variantSeed, variantOfSeed, candidatesOf, findPlacement, findHidden, nextElimination, applyStep, digitsOf, bitCount, restrict, hasExtra, extraClashes, layoutOf, LINKED, SPECS } from './logic.js';
@@ -29,6 +29,9 @@ const validPuzzle = (puzzle) => Number.isInteger(puzzle?.size) && Array.isArray(
     && (puzzle.variant !== 'greater' || Array.isArray(puzzle.signs))
     && (puzzle.variant !== 'arrow' || Array.isArray(puzzle.arrows))
     && (puzzle.variant !== 'thermo' || Array.isArray(puzzle.thermos))
+    && (puzzle.variant !== 'xv' || Array.isArray(puzzle.xv))
+    && (puzzle.variant !== 'kropki' || Array.isArray(puzzle.dots))
+    && (puzzle.variant !== 'parity' || (Array.isArray(puzzle.parity) && puzzle.parity.length === puzzle.givens.length))
     && (puzzle.variant !== 'sandwich' || [puzzle.sandwich?.rows, puzzle.sandwich?.cols].every(list => Array.isArray(list) && list.length === puzzle.size));
 const validState = (puzzle, state) => {
     const n = puzzle.givens.length;
@@ -50,8 +53,9 @@ const cellName = (puzzle, cell) => {
     return `${boardName(puzzle, board)}上から${Math.floor(at / puzzle.size) + 1}行目・左から${(at % puzzle.size) + 1}列目`;
 };
 const unitName = (puzzle, unit) => (unit.kind === 'row' ? `${boardName(puzzle, unit.board)}上から${unit.index + 1}行目` : unit.kind === 'col' ? `${boardName(puzzle, unit.board)}左から${unit.index + 1}列目`
+    : unit.kind === 'window' ? `${['左上', '右上', '左下', '右下'][unit.index]}の色の枠`
     : unit.kind === 'diag' ? `${unit.index ? '右上から左下' : '左上から右下'}の対角線` : puzzle.variant === 'jigsaw' ? 'この組' : puzzle.boards ? `${boardName(puzzle, unit.board)}このブロック` : 'このブロック');
-const blockName = (puzzle) => (puzzle.variant === 'jigsaw' ? '組' : puzzle.variant === 'diagonal' ? 'ブロック・対角線' : puzzle.variant === 'knight' ? 'ブロック・桂馬の位置' : 'ブロック');
+const blockName = (puzzle) => (puzzle.variant === 'jigsaw' ? '組' : puzzle.variant === 'diagonal' ? 'ブロック・対角線' : puzzle.variant === 'hyper' ? 'ブロック・色の枠' : puzzle.variant === 'knight' ? 'ブロック・桂馬の位置' : 'ブロック');
 const sizeLabel = (difficulty) => `${SPECS[difficulty].size}×${SPECS[difficulty].size}`;
 
 // 人が見つけやすい順：ブロックの「ここだけ」→ 行・列の「ここだけ」→ マスに入る数字が1つだけ
@@ -71,7 +75,7 @@ const placeName = (puzzle, unit) => {
 };
 
 // ヒントで、決まりのどれを使ったかの呼び名
-const extraMark = (puzzle) => (puzzle.signs ? '大小の印' : puzzle.thermos ? '温度計' : puzzle.arrows ? '矢印の合計' : puzzle.sandwich ? '盤の外の合計' : 'となりに1つ違いを置けない決まり');
+const extraMark = (puzzle) => (puzzle.signs ? '大小の印' : puzzle.thermos ? '温度計' : puzzle.arrows ? '矢印の合計' : puzzle.sandwich ? '盤の外の合計' : puzzle.xv ? 'V と X の印（印のない所も）' : puzzle.dots ? '白丸と黒丸（丸のない所も）' : puzzle.parity ? '丸（奇数）と四角（偶数）の印' : 'となりに1つ違いを置けない決まり');
 
 // 決まりを足した盤のヒント：印（矢印・外の数字）でしぼると決まるマス
 function extraStep(puzzle, geo, grid) {
@@ -143,16 +147,21 @@ const sudoku = {
         '桂馬：行・列・ブロックに加えて、将棋の桂馬やチェスのナイトのように「2マス進んで横に1マス」離れた2マス（8方向のどれでも）にも、同じ数字は入りません。',
         'サンドイッチ（盤の欄では「はさみ和」）：盤の左と上の数字は、その行・列で 1 と 9（6×6 は 1 と 6）の間にはさまれた数字を全部足した数です。1 と 9 がとなり合うときは 0 です。',
         '非連続：行・列・ブロックに加えて、たて・よこにとなり合うマスに、1つ違いの数字（3 と 4 など）は置けません（ななめはかまいません）。',
+        'ハイパー：行・列・ブロックに加えて、色の付いた4つの 3×3 の枠にも、1〜9 が1つずつ入ります（この盤は、やさしいでも 9×9 です）。',
+        'XV：たて・よこにとなり合う2マスの合計が 5 なら間に V、10 なら X の印があります。印は全部出ているので、印のないとなりどうしは、足して 5 にも 10 にもなりません。',
+        'クロプキ：となり合う2マスの数字が1つ違いなら間に白丸（中が白い丸）、片方がもう片方の2倍なら黒丸（塗った丸）があります。丸は全部出ているので、丸のないとなりどうしは、どちらでもありません。1 と 2 の間は、白丸と黒丸のどちらかです。',
+        '偶奇：丸の印があるマスには奇数（1・3・5・7・9）、四角の印があるマスには偶数（2・4・6・8）が入ります。印のないマスは、どちらも入ります。',
         '2面連結・4面連結：9×9 の盤が2つ・4つ、角のブロックを1つずつ共有してつながります。どの盤も、行・列・ブロックに 1〜9 が1つずつ。共有するブロック（色の付いた破線の枠）の数字は、両方の盤の行と列に効きます。盤は、上の小さな図か名前のボタンで切り替えます。'
     ],
     controls: 'マスを押して選び、下の数字のボタンで入れます。「メモ」にすると、候補の数字を小さく書いておけます。「候補を書く」で、メモのないマスに候補をまとめて書けます。「消す」で選んだマスを消します。',
     controlsShort: 'マスを選び、下の数字で入れる',
-    difficulties: { easy: sizeLabel('easy'), normal: sizeLabel('normal'), hard: `${sizeLabel('hard')}（数字が少なめ）` },
+    // ハイパーと連結の盤は、やさしいでも 9×9
+    difficulties: { easy: `${sizeLabel('easy')}（一部の盤は 9×9）`, normal: sizeLabel('normal'), hard: `${sizeLabel('hard')}（数字が少なめ）` },
     // CPU が1手（ヒント1つ分：数字1つ）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 2.5,
     variants: {
         label: '盤',
-        options: [{ id: 'standard', label: 'ふつう' }, { id: 'diagonal', label: '対角線' }, { id: 'jigsaw', label: 'ジグソー' }, { id: 'greater', label: '大小' }, { id: 'arrow', label: '矢印' }, { id: 'twin', label: '2面連結' }, { id: 'ring', label: '4面連結' }, { id: 'thermo', label: '温度計' }, { id: 'knight', label: '桂馬' }, { id: 'sandwich', label: 'はさみ和' }, { id: 'nonconsecutive', label: '非連続' }],
+        options: [{ id: 'standard', label: 'ふつう' }, { id: 'diagonal', label: '対角線' }, { id: 'jigsaw', label: 'ジグソー' }, { id: 'greater', label: '大小' }, { id: 'arrow', label: '矢印' }, { id: 'twin', label: '2面連結' }, { id: 'ring', label: '4面連結' }, { id: 'thermo', label: '温度計' }, { id: 'knight', label: '桂馬' }, { id: 'sandwich', label: 'はさみ和' }, { id: 'nonconsecutive', label: '非連続' }, { id: 'hyper', label: 'ハイパー' }, { id: 'xv', label: 'XV' }, { id: 'kropki', label: 'クロプキ' }, { id: 'parity', label: '偶奇' }],
         seed: variantSeed,
         of: variantOfSeed
     },
@@ -177,6 +186,8 @@ const sudoku = {
             const geo = geometry(puzzle);
             const grid = filledGrid(puzzle, state.values);
             const cand = candidatesOf(geo, grid);
+            // 偶奇の印に合わない数字は書かない
+            puzzle.parity?.forEach((mark, i) => { if (mark) cand[i] &= mark === 1 ? 0b1010101010 : 0b10101010100; });
             const notes = state.notes.map((note, i) => note || (grid[i] ? 0 : cand[i]));
             return notes.some((note, i) => note !== state.notes[i]) ? { values: state.values, notes } : state;
         }
