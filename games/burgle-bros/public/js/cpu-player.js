@@ -19,7 +19,13 @@ import {
 
 const INF = Infinity;
 // 手の選び方の重み（見つかったときの重さ・目標までの道のり・見つかる確率の数え方）
-export const TUNING = { w2: 30, w1: 80, goal: 1.2, all: 1, first: 0.25, hurry: 25, split: true };
+export const TUNING = { w2: 30, w1: 80, goal: 2.5, solo: 1.2, all: 0.5, first: 0.75, hurry: 25, split: true, mate: 1 };
+// 危ないまま手番が終わりそうなときに道具を使う見込みと、計画する行動の数の上限
+const TOOL_RISK = 0.4;
+const PLAN_DEPTH = 6;
+// この巡を過ぎたら、同じ動きのくり返しで終わらなくなるのを防ぐ（急ぐ重みを倍々にし、役割の分担をやめる）
+const LATE_ROUND = 60;
+const roundsOf = (v) => v.turnNo / Math.max(1, v.players.filter(q => !q.escaped).length);
 
 export function isCpuTurn(game) {
     return !game.isOver() && !!game.players[game.current]?.isCPU;
@@ -51,6 +57,9 @@ export function chooseCommand(v, seat) {
     const free = freeTool(ctx);
     if (free) return free;
     const plan = planTurn(ctx);
+    // アクションを使い切ると手番が終わるので、危ない並びなら先に道具で身を守る
+    if (plan.first && plan.risk >= TOOL_RISK && ctx.p.tools.includes('invisible') && !v.invisible.includes(seat)) return { type: 'tool', tool: 'invisible' };
+    if (plan.first && plan.risk >= TOOL_RISK && ctx.p.tools.includes('smoke') && v.turn.smoke !== ctx.f && ctx.first[ctx.p.cell] > 0) return { type: 'tool', tool: 'smoke' };
     if (plan.first) return plan.first;
     // 手番の終わりに見つかりそうなら、道具で身を守る
     if (ctx.risk(ctx.p.cell) >= 0.5) {
@@ -81,8 +90,11 @@ function makeContext(v, seat) {
     ctx.riskSet = (alarm = -1) => {
         if (!cache.has(alarm)) {
             const state = alarm < 0 ? v : withAlarm(v, f, alarm);
-            const first = guardRisk(state, f, 1);
-            const all = sameFloor > 1 ? guardRisk(state, f, sameFloor) : first;
+            // 煙幕を使った手番は、終わりの見張りが動かない
+            const smoked = v.turn.smoke === f;
+            const first = smoked ? Array(CELLS).fill(0) : guardRisk(state, f, 1);
+            const moves = smoked ? sameFloor - 1 : sameFloor;
+            const all = !smoked && moves <= 1 ? first : moves > 0 ? guardRisk(state, f, moves) : first;
             const certain = new Set(first.map((r, c) => (r >= 0.99 ? c : -1)).filter(c => c >= 0));
             cache.set(alarm, { first, all, certain });
         }
@@ -100,8 +112,8 @@ function withAlarm(v, f, cell) {
     return { ...v, floors: v.floors.map((fl, i) => (i === f ? { ...fl, tiles: fl.tiles.map((t, c) => (c === cell ? { ...t, alarm: true } : t)) } : fl)) };
 }
 
-function endRisk(ctx, cell, { certain, first, all }) {
-    const { v, f, seat } = ctx;
+function endRisk(ctx, cell, { certain, first, all }, seat = ctx.seat) {
+    const { v, f } = ctx;
     if (v.invisible.includes(seat)) return 0;
     let r = Math.min(1, TUNING.all * all[cell] + TUNING.first * first[cell]);
     const t = tileAt(v, f, cell);
@@ -109,6 +121,18 @@ function endRisk(ctx, cell, { certain, first, all }) {
     if (t.revealed && t.type === 'camera' && [...certain].some(c => c !== cell && tileAt(v, f, c).revealed && tileAt(v, f, c).type === 'camera')) r = 1;
     if (t.revealed && t.type === 'lavatory' && t.lav > 0) r *= 0.2;
     return r;
+}
+
+// この手番の終わりの見張りの動きで、同じ階の仲間が見つかる重さ
+function mateCost(ctx, floor, first, certain) {
+    const { v, seat } = ctx;
+    let sum = 0;
+    for (const q of v.players) {
+        if (q.id === seat || q.escaped || q.floor !== floor) continue;
+        const r = endRisk({ ...ctx, f: floor }, q.cell, { certain, first, all: first }, q.id) / (TUNING.all + TUNING.first);
+        sum += r * (q.stealth >= 2 ? TUNING.w2 : q.stealth === 1 ? TUNING.w1 : 200);
+    }
+    return TUNING.mate * sum;
 }
 
 // ---- 目標 ----
@@ -144,7 +168,8 @@ function chooseGoal(ctx) {
     const helper = v.players.some(q => q.id !== p.id && !q.escaped && q.floor === f && manhattan(q.cell, s) < manhattan(p.cell, s));
     if (helper && stairsWanted) return { kind: 'find', stand: -1, peekValue: unknownValue(4) };
     // 階段がわかっていて上の階の金庫も閉じていれば、先に上がって階を分ける（同じ階の見張りが動く回数が減る）
-    if (TUNING.split && helper && stairs >= 0 && f < top && v.floors.some((x, i) => i > f && !x.safe.cracked)) return { kind: 'up', stand: stairs, peekValue: unknownValue(0.3) };
+    // 仲間との近さは1歩ごとに入れ替わるので、長引いたら分けない（階段の前で行き来し続ける）
+    if (TUNING.split && roundsOf(v) <= LATE_ROUND && helper && stairs >= 0 && f < top && v.floors.some((x, i) => i > f && !x.safe.cracked)) return { kind: 'up', stand: stairs, peekValue: unknownValue(0.3) };
     return { kind: 'safe', stand: s, peekValue: unknownValue(other) };
 }
 
@@ -216,9 +241,12 @@ function planTurn(ctx) {
         toGoal = distancesTo(ctx, goal);
     }
     // 手番が進むほど急ぐ（安全を取り続けて進まないのを防ぐ）
-    const rounds = v.turnNo / Math.max(1, v.players.filter(q => !q.escaped).length);
+    const rounds = roundsOf(v);
     // 60巡を過ぎたら、20巡ごとに倍にして、いつかは必ず進む
-    const goalWeight = TUNING.goal * (1 + rounds / TUNING.hurry) * 2 ** (Math.max(0, rounds - 60) / 20);
+    const late = 2 ** (Math.max(0, rounds - LATE_ROUND) / 20);
+    const goalWeight = (v.players.length === 1 ? TUNING.solo : TUNING.goal) * (1 + rounds / TUNING.hurry) * late;
+    // 警報で見張りを同じ所へ呼び続けると、通り道が空かないまま終わらなくなるので、警報の損も同じ割合で増やす
+    const alarmCost = 6 * late;
     const fl = v.floors[f];
     const hacker = p.char === 'hacker';
     const needs = safeNeeds(v, f) ?? [];
@@ -232,8 +260,10 @@ function planTurn(ctx) {
         // 熱センサーで手番を終えると、その部屋で警報が鳴る
         const t = tileAt(v, f, cell);
         if (alarm < 0 && t.revealed && t.type === 'thermo') alarm = cell;
-        const score = value - ctx.weight * ctx.risk(cell, alarm) - goalWeight * toGoal[cell] - (alarm >= 0 ? 6 : 0);
-        if (score > best.score + 1e-9) best = { score, first };
+        const set = ctx.riskSet(alarm);
+        const risk = ctx.risk(cell, alarm);
+        const score = value - ctx.weight * risk - goalWeight * toGoal[cell] - (alarm >= 0 ? alarmCost : 0) - mateCost(ctx, f, set.first, set.certain);
+        if (score > best.score + 1e-9) best = { score, first, risk };
     };
     // 金庫を振ったときの見込み（新しく印の付く部屋の数と、開く確率）
     const crackValue = (dice) => {
@@ -247,7 +277,7 @@ function planTurn(ctx) {
 
     const dfs = (cell, left, value, peeked, dice, motion, hawkFree, first, depth, alarm) => {
         finish(cell, value, first, alarm);
-        if (left <= 0 || depth >= 6) return;
+        if (left <= 0 || depth >= PLAN_DEPTH) return;
         const here = tileAt(v, f, cell);
         // この手番で入った動体センサーから出ると、そこで警報
         const leaveAlarm = !hacker && motion.includes(cell) && v.hacks.motion === 0 ? cell : -1;
@@ -284,6 +314,13 @@ function planTurn(ctx) {
             if (cost > left) continue;
             dfs(n, left - cost, value - pen, peeked, dice, nextMotion, hawkFree, cmd, depth + 1, nextAlarm);
         }
+        // 仕掛け屋：となりの部屋の警報を鳴らして、見張りを引き寄せる
+        if (p.char === 'juicer' && alarm < 0) {
+            for (const n of guardNeighbors(v, f, cell)) {
+                if (tileAt(v, f, n).alarm || (ctx.g.active && ctx.g.cell === n)) continue;
+                dfs(cell, left - 1, value, peeked, dice, motion, hawkFree, first ?? { type: 'juice', to: idOf(f, n) }, depth + 1, n);
+            }
+        }
         // のぞく（今の部屋から）
         const peekCostNow = p.char === 'hawk' && hawkFree ? 0 : 1;
         if (peekCostNow <= left) {
@@ -318,7 +355,7 @@ function planTurn(ctx) {
         // 階段（ここで計画を終える）
         const leaveBy = (cmd, floor) => {
             const score = value + 60 - ctx.weight * upRisk(floor, cell, left) - (leaveAlarm >= 0 ? 3 : 0);
-            if (score > best.score) best = { score, first: first ?? cmd };
+            if (score > best.score) best = { score, first: first ?? cmd, risk: upRisk(floor, cell, left) };
         };
         if (here.revealed && here.type === 'stairs' && goal.kind === 'up' && f < topFloor(v)) leaveBy({ type: 'up' }, f + 1);
         if (goal.kind === 'down' && f > 0 && tileAt(v, f - 1, cell).revealed && tileAt(v, f - 1, cell).type === 'stairs') leaveBy({ type: 'down' }, f - 1);
