@@ -82,3 +82,17 @@ describe('オンライン対戦のゲームの定義', () => {
         expect(other.players[1].isCPU).toBe(false);
     });
 });
+
+describe('送る出来事', () => {
+    it('since がないときは全部、対戦の途中は新しい16件だけを送る', () => {
+        const players = Array.from({ length: 4 }, (_, i) => ({ name: `p${i}`, isCPU: true }));
+        let value = 7;
+        const random = () => (value = value * 16807 % 2147483647) / 2147483647;
+        const game = definition.create({ players, settings: definition.settings.defaults(), random, now: 0 });
+        for (let i = 0; i < 1000 && game.events.length < 30; i++) definition.cpu.step(game, { random, now: i });
+        const all = definition.view(game, 0, { since: null }).events;
+        expect(all.length).toBeGreaterThanOrEqual(30);
+        expect(definition.view(game, 0, { since: game.logTotal }).events).toEqual(all.slice(-16));
+        expect(definition.spectatorView(game, { since: game.logTotal }).events).toHaveLength(16);
+    });
+});

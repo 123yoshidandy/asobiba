@@ -1,4 +1,4 @@
-import Game, { sortHand } from '../public/js/game.js';
+import Game from '../public/js/game.js';
 
 export const players = (count = 4, cpu = false) => Array.from({ length: count }, (_, i) => ({ name: `P${i + 1}`, isCPU: cpu }));
 export const makeGame = (seed = 1, count = 4, rounds = 3) => new Game(players(count), { seed, rounds });
@@ -37,4 +37,3 @@ export const snapshot = (game) => JSON.stringify({
     logs: game.logs, events: game.events, commands: game.commands
 });
 
-export { sortHand };
