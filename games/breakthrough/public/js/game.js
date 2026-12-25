@@ -7,6 +7,8 @@
  * - n×n の盤（options.size：6 か 8。既定 8）。手前の2列に、橙と紫が n 個ずつ並んで始まる。橙が先手
  * - 駒は、前か斜め前に1マス動ける。前は空いているときだけ。斜め前は、空きなら動くだけ、相手の駒があれば取れる
  * - 桂馬跳び（options.knight。ナイトスルー）：駒は前向きの桂馬跳び（前2横1・前1横2）で動き、行き先の相手の駒を取る
+ * - 先後の入れ替え（options.swap。パイの決まり。既定はなし）：先手の1手目のあと、後手は打つかわりに色の入れ替えを選べる。
+ *   入れ替えると、選んだ人が橙（1手目の駒はそのまま）になり、次は元の先手（紫になる）が打つ
  * - 相手の最奥の列に、最初に駒を届けた方の勝ち。相手の駒を全部取っても勝ち。引き分けはない
  */
 
@@ -17,7 +19,7 @@ export const PLAYERS = 2;
 const MAX_LOGS = 500;
 const MAX_EVENTS = 150;
 
-export const COMMAND_FIELDS = { move: ['from', 'to'] };
+export const COMMAND_FIELDS = { move: ['from', 'to'], swap: [] };
 
 class Game {
     // players: [{ name, isCPU, cpuLevel }]（橙が先手。橙の席は options.firstSeat、既定は席0。options.size：盤の大きさ）
@@ -30,7 +32,8 @@ class Game {
         this.knight = options.knight === true;   // 桂馬跳び（設定のない対局は、ふつうの動き）
         this.orangeSeat = options.firstSeat === 1 ? 1 : 0;
         this.current = this.orangeSeat;
-        this.ply = 0;           // 動かした回数
+        this.ply = 0;           // 動かした回数（入れ替えは数えない）
+        this.swapped = false;   // 先後を入れ替えたか
         this.phase = 'play';
         this.winner = null;     // 勝った席
         this.winReason = null;  // 'goal'（最奥に届いた）・'wiped'（相手の駒がなくなった）
@@ -66,11 +69,26 @@ class Game {
         return countPieces(this.board);
     }
 
+    get swapEnabled() {
+        return this.options.swap === true;
+    }
+
+    canSwap(seat = this.current) {
+        return this.swapEnabled && !this.swapped && !this.isOver() && this.ply === 1 && seat === this.current;
+    }
+
     applyCommand(playerId, command) {
         this.lastError = null;
         if (this.isOver()) return this.fail('ゲームは終わっています');
         if (!this.actors().includes(playerId)) return this.fail('今はあなたの番ではありません');
         if (!command || typeof command !== 'object') return this.fail('操作が正しくありません');
+        if (command.type === 'swap') {
+            if (!this.swapEnabled) return this.fail('この対局は入れ替えなしです');
+            if (!this.canSwap(playerId)) return this.fail('入れ替えできるのは、先手の1手目のあとだけです');
+            this.swap(playerId);
+            this.commands.push({ playerId, command: { type: 'swap' } });
+            return true;
+        }
         if (command.type !== 'move') return this.fail('操作が正しくありません');
         const { from, to } = command;
         const cells = this.size * this.size;
@@ -82,6 +100,15 @@ class Game {
         this.move(playerId, move);
         this.commands.push({ playerId, command: { type: 'move', from, to } });
         return true;
+    }
+
+    // 色が入れ替わる。盤はそのままで、選んだ人が橙になる。次は元の先手（紫）が打つ
+    swap(seat) {
+        this.swapped = true;
+        this.orangeSeat = seat;
+        this.current = 1 - seat;
+        this.log(`${this.players[seat].name}：先後を入れ替える（2人の色が入れ替わる）`);
+        this.pushEvent({ type: 'swap', seat });
     }
 
     move(seat, { from, to, capture }) {

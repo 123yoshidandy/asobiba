@@ -36,7 +36,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const reduceMotion = () => !Motion.enabled(); // 動きを減らす設定のとき
 
 function loadSettings(key = SETTINGS_KEY) {
-    const defaults = { mode: 'cpu', level: 'normal', color: 1, size: 8, move: 'pawn' };
+    const defaults = { mode: 'cpu', level: 'normal', color: 1, size: 8, move: 'pawn', swap: 'off' };
     try {
         const saved = loadJson(key, {});
         return {
@@ -44,7 +44,8 @@ function loadSettings(key = SETTINGS_KEY) {
             level: normalizeLevel(saved.level ?? defaults.level),
             color: [1, 2].includes(saved.color) ? saved.color : defaults.color,
             size: normalizeSize(saved.size ?? defaults.size),
-            move: saved.move === 'knight' ? 'knight' : defaults.move
+            move: saved.move === 'knight' ? 'knight' : defaults.move,
+            swap: saved.swap === 'on' ? 'on' : defaults.swap
         };
     } catch {
         return defaults;
@@ -66,7 +67,7 @@ class UI {
         this.hintCmd = null;
         this.view = null;
         this.lastSeq = 0;
-        this.review = createReview({ fields: ['board', 'current', 'lastMove', 'ply', 'counts', 'winSq'] });
+        this.review = createReview({ fields: ['board', 'current', 'lastMove', 'ply', 'counts', 'winSq', 'orangeSeat', 'swapped', 'canSwap'] });
         this.anim = -1;          // 動かしたばかりの駒
         this.selected = -1;      // 選んでいる駒
         this.resultTimer = null;
@@ -89,7 +90,7 @@ class UI {
             cpuStepDelayMs: 700,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [clockSetting(FISCHER_PRESETS), { key: 'size', label: '盤の大きさ', options: [{ value: '8', label: '8×8' }, { value: '6', label: '6×6' }] }, { key: 'move', label: '駒の動き', options: [{ value: 'pawn', label: 'ふつう' }, { value: 'knight', label: '桂馬跳び' }] }, cpuLevelSetting()],
+            settings: [clockSetting(FISCHER_PRESETS), { key: 'size', label: '盤の大きさ', options: [{ value: '8', label: '8×8' }, { value: '6', label: '6×6' }] }, { key: 'move', label: '駒の動き', options: [{ value: 'pawn', label: 'ふつう' }, { value: 'knight', label: '桂馬跳び' }] }, { key: 'swap', label: '先後の入れ替え', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] }, cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -192,12 +193,12 @@ class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { mode, level, color, size, move } = this.settings;
+        const { mode, level, color, size, move, swap } = this.settings;
         const players = mode === 'two'
             ? [{ name: 'プレイヤー1', isCPU: false }, { name: 'プレイヤー2', isCPU: false }]
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         if (mode === 'cpu' && color === 2) players.reverse();
-        this.startGame({ players, options: { startedAt: Date.now(), size, ...(move === 'knight' ? { knight: true } : {}) } });
+        this.startGame({ players, options: { startedAt: Date.now(), size, ...(move === 'knight' ? { knight: true } : {}), ...(swap === 'on' ? { swap: true } : {}) } });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -242,6 +243,8 @@ class UI {
         pick('#color', 'color', Number);
         pick('#size', 'size', Number);
         pick('#move', 'move');
+        pick('#swap-rule', 'swap');
+        $('#swap').addEventListener('click', () => this.onSwap());
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
@@ -336,6 +339,14 @@ class UI {
         }
     }
 
+    // 先後の入れ替え（後手の1手目のときだけ）
+    onSwap() {
+        if (!this.myTurn() || !this.view.canSwap) return;
+        this.selected = -1;
+        this.hintCmd = null;
+        this.controller?.send({ type: 'swap' });
+    }
+
     undo() {
         this.selected = -1;
         if (!this.controller?.undo()) return;
@@ -348,13 +359,14 @@ class UI {
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
-        const { mode, level, color, size, move } = this.settings;
+        const { mode, level, color, size, move, swap } = this.settings;
         const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
         mark('#mode', mode);
         mark('#cpu-level', level);
         mark('#color', color);
         mark('#size', size);
         mark('#move', move);
+        mark('#swap-rule', swap);
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
     }
 
@@ -387,6 +399,9 @@ class UI {
             <h3>盤の大きさ</h3>
             <p>タイトルで、6×6（駒は12個ずつ。短い勝負）か8×8（駒は16個ずつ。じっくり）を選べます。</p>
             ${pic('size')}
+            <h3>先後の入れ替え</h3>
+            <p>くわしい設定（オンラインは部屋の設定）の「入れ替え」を「あり」にすると、<b>先手の1手目のあと、後手は「先後を入れ替える」</b>を選べます。入れ替えると、盤はそのままで<b>2人の色が入れ替わり</b>、次は元の先手（紫になる）が打ちます。先手は、入れ替えられても困らない、ほどほどの1手目を選びます。6×6 の桂馬跳びは先手が有利なので、この決まりがおすすめです。</p>
+            ${pic('swap')}
             <h3>操作</h3>
             <p>動かせる駒を押すと選ばれ、動かせるマスに点（取れるマスは赤い枠）が出ます。そのマスを押すと動かします。もう一度同じ駒を押すと、選びなおせます。最後の手は、動かす前と後のマスが色づいて見えます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。盤は、自分の駒が下になる向きで表示します。</p>
             <p>終局のあとは、対局者の欄の両側の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。見返している間は、下の欄の ◆ が、形勢が大きく動いた「分かれ目」です。「次の分かれ目へ」で飛ぶと、ほかによさそうだった手を盤に示します（読みは CPU と同じで、正しいとはかぎりません）。</p>
@@ -407,6 +422,7 @@ class UI {
         this.playEvents(view, prev);
         this.renderPlayers(view);
         $('#rule-note').textContent = view.knight ? '桂馬跳び' : '';
+        this.renderSwap(view);
         this.renderStatus(view);
         this.renderBoard(view);
         $('#undo').disabled = !view.canUndo;
@@ -503,6 +519,14 @@ class UI {
         }).join('');
     }
 
+    // 入れ替えのある対局だけ、ボタンの置き場を空ける（見えて押せるのは、後手の1手目のときだけ）
+    renderSwap(view) {
+        const show = Boolean(view.canSwap) && this.myTurn();
+        $('#swap').hidden = !view.swapEnabled;
+        $('#swap').classList.toggle('off', !show);
+        $('#swap').classList.toggle('recommended', show && this.hintCmd?.type === 'swap');
+    }
+
     renderStatus(view) {
         view = this.review.apply(view);   // 見返しの間は、過去の局面
         let text = '';
@@ -510,6 +534,9 @@ class UI {
             const mine = view.myTurn;
             if (mine) text = this.hotseat(view) ? `${this.nameOf(view.current)}の番です` : 'あなたの番です';
             else text = view.players[view.current].isCPU ? 'CPU が考えています' : `${this.nameOf(view.current)}の番です`;
+            if (mine && view.canSwap) text = '先後を入れ替えるか、駒を動かすか選びます';
+            else if (!mine && view.canSwap && view.players[view.current].isCPU) text = 'CPU が入れ替えるか考えています';
+            else if (mine && view.swapped && view.ply === 1) text = `色が入れ替わり、${this.hotseat(view) ? this.nameOf(view.current) : 'あなた'}は紫です`;
             if (mine && this.selected >= 0) text += '（動かす先を選びます）';
         }
         $('#status').textContent = text;
@@ -549,6 +576,11 @@ class UI {
         const fresh = view.events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = top || this.lastSeq;
         if (!prev || !fresh.length) return;
+        const swapEvent = fresh.find(e => e.type === 'swap');
+        if (swapEvent) {
+            music.play('notify');
+            this.toast(`${view.players[swapEvent.seat].name}が先後を入れ替えました`);
+        }
         const move = [...fresh].reverse().find(e => e.type === 'move');
         // 音：自分の手は「動かす・取る」、CPU の手のあとは自分の番（2人で遊ぶときは、どちらの手も自分の手）。終わったら勝ち負け
         const twoPlayers = this.hotseat(view);
@@ -600,7 +632,7 @@ class UI {
         this.hintCmd = command;
         music.play('select');
         this.render();
-        this.toast('おすすめの手に★を付けました');
+        this.toast(command.type === 'swap' ? 'おすすめ：先後を入れ替える' : 'おすすめの手に★を付けました');
     }
 
     toast(message) {

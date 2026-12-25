@@ -60,6 +60,10 @@
                             <button type="button" role="radio" data-value="pawn">ふつう</button>
                             <button type="button" role="radio" data-value="knight">桂馬跳び</button>
                         </div>
+                        <div id="swap-rule" class="segmented" role="radiogroup" aria-label="先後の入れ替え" data-default="入れ替えなし" data-name="">
+                            <button type="button" role="radio" data-value="off">入れ替えなし</button>
+                            <button type="button" role="radio" data-value="on">入れ替えあり</button>
+                        </div>
                     </div>
                 </details>
                 <div class="buttons">
@@ -92,6 +96,7 @@
                         <button type="button" class="rv-btn" data-review="1" aria-label="次の手を見る" hidden>›</button>
                     </div>
                     <p id="status" class="status" role="status" aria-live="polite"></p>
+                    <button id="swap" type="button" class="btn secondary swap-btn off" hidden>先後を入れ替える</button>
                 </div>
                 <div id="board" class="board"></div>
             </div>

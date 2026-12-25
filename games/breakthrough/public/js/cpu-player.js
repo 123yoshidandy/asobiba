@@ -7,6 +7,10 @@
  * - ふつう：2手読み（自分・相手）。評価に小さな迷いを足す。ただし見落としがある（よく点を使わず、負けが決まらない手から
  *   無作為に選ぶ。勝ちが読めたときは読みに任せる）
  * - つよい：深く読む（8×8 は5手、6×6 は6手。取る手だけは葉でさらに読む）。迷いなし
+ *
+ * 先後の入れ替えがある対局（swapEnabled）。偏りがあるのは 6×6 の桂馬跳びだけなので、そこだけ特別に扱う
+ * - 先手の1手目：勝率が五分に近い手（FAIR_FIRST）から選ぶ（やさしいは無作為）
+ * - 後手：先手がはっきり有利な1手目（SWAP_FIRST）なら入れ替える（やさしいは、気まぐれに半分）。ほかの盤と動きでは入れ替えない
  */
 
 import { createRandom } from './random.js';
@@ -45,6 +49,27 @@ export function think(view, level = 'normal') {
     return analyze(view.board, view.size, colorOf(view.current, view.orangeSeat ?? 0), { depth: depthFor(level, view.size, view.knight), exact: opt.exact ?? true, knight: view.knight === true });
 }
 
+// 6×6 の桂馬跳びの1手目 [動かす前, 後]（左半分。右半分は左右を折り返す）。
+// つよいどうし（最善に近い手をばらして各40局以上）の先手の勝率は、FAIR_FIRST が 44〜53%、SWAP_FIRST が 55〜75%
+export const FAIR_FIRST = [[24, 20], [25, 12], [31, 18], [30, 19]];
+export const SWAP_FIRST = [[26, 18], [26, 22], [32, 19], [25, 21]];
+const mirrored = (sq) => sq - (sq % 6) + (5 - (sq % 6));
+const inList = (list, { from, to }) => list.some(([f, t]) => (f === from && t === to) || (mirrored(f) === from && mirrored(t) === to));
+const unfairBoard = (view) => view.knight === true && view.size === 6;
+
+export function shouldSwap(view, level = 'normal', random = cpuRandom(view)) {
+    if (!view.canSwap || !unfairBoard(view) || !view.lastMove) return false;
+    if (normalizeLevel(level) === 'easy') return random() < 0.5;
+    return inList(SWAP_FIRST, view.lastMove);
+}
+
+// 入れ替えのある 6×6 の桂馬跳びの1手目（ふつう・つよい）
+function fairOpening(view, random) {
+    const list = view.moves.filter(m => inList(FAIR_FIRST, m));
+    const m = list[Math.floor(random() * list.length)];
+    return m ? { from: m.from, to: m.to } : null;
+}
+
 // 動かす手 { from, to }（なければ null）
 export function chooseMove(view, level = 'normal') {
     level = normalizeLevel(level);
@@ -57,6 +82,10 @@ export function chooseMove(view, level = 'normal') {
         return row === 0 || row === view.size - 1;
     });
     if (goalMove) return { from: goalMove.from, to: goalMove.to };
+    if (view.swapEnabled && view.ply === 0 && level !== 'easy' && unfairBoard(view)) {
+        const opening = fairOpening(view, random);
+        if (opening) return opening;
+    }
     if (level === 'easy' && random() >= opt.sensible) {
         // 読まずに、動かせる手から無作為に選ぶ
         const m = view.moves[Math.floor(random() * view.moves.length)];
@@ -86,6 +115,7 @@ export function chooseMove(view, level = 'normal') {
 }
 
 export function decide(view, level = 'normal') {
+    if (shouldSwap(view, level)) return { type: 'swap' };
     const move = chooseMove(view, level);
     return move ? { type: 'move', from: move.from, to: move.to } : null;
 }
