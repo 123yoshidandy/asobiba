@@ -44,8 +44,8 @@ npm run puzzles -w games/ubongo          # 問題のカード（public/js/puzzle
 - 問題はサーバーがシードから作ってビューで配る。ビューにシード・乱数・山札・CPU の予定の時刻は入れない
 - CPU が解く時刻・時間切れ・宝石を選ぶ期限（20秒）は、定義の `deadline` で扱う。端末はビューの `nextEventIn`・`pickAt` から期限を知って ping を送り、サーバーに締切を確かめてもらう
 - 対戦中に抜けた人の席は CPU が引き継ぐ。ヒントはオンラインでは出さない
-- 手元では web-games の直下で `npm run dev:online` を動かし、`http://localhost:<port>/games/ubongo/public/` などで開く。通し試験は `node scripts/online-e2e.mjs ubongo`
-- `public/js/online-config.js` の `DEPLOYED_SERVER_URL` は、サーバーをデプロイするまで空にしておく（公開したページでは「オンラインで遊ぶ」を出さない）
+- 手元ではリポジトリの直下で `npm run dev:online` を動かし、`http://localhost:<port>/games/ubongo/public/` などで開く。通し試験は `node scripts/online-e2e.mjs ubongo`
+- 接続先の URL は、サイトの直下の `online-url.js` に1か所だけ書く（`public/js/online-config.js` が読む）
 
 ## 決めたこと
 

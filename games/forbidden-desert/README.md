@@ -56,4 +56,4 @@ node packages/sound/scripts/sync.mjs forbidden-desert      # 音のエンジン�
 
 ## オンライン対戦
 
-web-games の1つのサーバーに `?game=forbidden-desert` でつなぐ。手元では web-games の直下で `npm run dev:online` を立て、画面を開く。入口とロビーは共通の `netplay-lobby.js`（公開の部屋だけ）。`public/js/online-config.js` の `DEPLOYED_SERVER_URL` は、デプロイしてから書く（空のあいだは公開したページで「オンラインで遊ぶ」を出さない）。オンラインでは、ヒントと待ったを出さない。
+web-games の1つのサーバーに `?game=forbidden-desert` でつなぐ。手元では web-games の直下で `npm run dev:online` を立て、画面を開く。入口とロビーは共通の `netplay-lobby.js`（公開の部屋だけ）。接続先の URL は、サイトの直下の `online-url.js` に1か所だけ書く（`public/js/online-config.js` が読む）。オンラインでは、ヒントと待ったを出さない。

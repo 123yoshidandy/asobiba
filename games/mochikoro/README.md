@@ -51,8 +51,8 @@ npm test -w games/mochikoro          # 種類の共通の検査・ロジック�
 npm run cpu-match -w games/mochikoro # CPU の強さと、ヒントで解けるかの確かめ
 npm run sw -w games/mochikoro        # sw.js の先読みの一覧を作り直す
 node scripts/build-pool.mjs 200     # games/mochikoro で。むずかしいの問題の組（pool.js）を作り直す（30秒ほど）。直したら npm run sw も
-node packages/puzzle-kit/scripts/sync.mjs mochikoro   # web-games の直下で。puzzle-kit を同期する（check で確かめる）
-npm run dev:online                  # web-games の直下で。手元のオンライン対戦のサーバー（ws://localhost:8787）
+node packages/puzzle-kit/scripts/sync.mjs mochikoro   # リポジトリの直下で。puzzle-kit を同期する（check で確かめる）
+npm run dev:online                  # リポジトリの直下で。手元のオンライン対戦のサーバー（ws://localhost:8787）
 ```
 
 画面は `public/` を静的に配れば動く（`python3 -m http.server` など。8080 は避ける）。`?play&difficulty=hard&seed=3` で、その問題のフリープレイがすぐ始まる。

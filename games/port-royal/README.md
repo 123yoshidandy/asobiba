@@ -107,7 +107,7 @@ netplay-kit の「サーバーがゲームを進める型」。2〜5人で、足
 
 - 手元で遊ぶ：web-games の直下で `npm run dev:online`（全ゲームのテスト用サーバー。ws://localhost:8787）を起動し、`public/` を localhost で開いて「オンラインで遊ぶ」
 - 入口とロビーの画面は、netplay-kit の `netplay-lobby.js`（`public/js/netplay/` の写し。ここでは直さない）
-- 接続先は `public/js/online-config.js`。`DEPLOYED_SERVER_URL` が空のあいだは、公開したページで「オンラインで遊ぶ」を出さない（web-games のサーバーをデプロイしたら書く）
+- 接続先の URL は、サイトの直下の `online-url.js` に1か所だけ書く（`public/js/online-config.js` が読む）
 - サーバーの入口は `server/src/handler.js`（`createHandler(定義, { keyPrefix: 'port-royal' })`。web-games の1つのスタックから `?game=port-royal` で呼ばれる）
 - テストは `test/online.test.js`（test-kit の `testOnline` で、部屋の作成・開始・終局まで・再接続・退出を確かめる）
 
@@ -132,7 +132,7 @@ npm test
 | `public/js/game-controller.js` | 人間1人と CPU のローカル対戦（途中経過の保存） |
 | `public/js/ui.js`・`art.js` | 画面・絵 |
 | `public/sw.js`・`manifest.webmanifest` | PWA（オフラインでも開ける） |
-| `server/src/game-definition.js` | オンライン対戦用のゲームの定義（netplay-kit の形。まだつないでいない） |
+| `server/src/game-definition.js` | オンライン対戦用のゲームの定義（netplay-kit の形） |
 | `server/src/handler.js`・`public/js/online-config.js`・`public/js/netplay/` | オンライン対戦のサーバーの入口・接続先・netplay-kit の写し |
 | `scripts/cpu-match.mjs` | CPU 同士の対戦と勝率 |
 

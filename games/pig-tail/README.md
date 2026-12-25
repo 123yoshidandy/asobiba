@@ -96,8 +96,8 @@ npm test
 netplay-kit の「サーバーがゲームを進める型」。2〜4人で、足りない席は CPU で埋められる。部屋の設定で、CPU の強さを選ぶ。対戦中に部屋を出た人の席は CPU が引き継ぐ。オンラインではヒントを出さない。
 
 - 各端末には、ビューだけを送る。輪の札は、めくるまで中身を送らない。シードも送らない
-- 手元で遊ぶ：web-games の直下で `npm run dev:online`（全ゲームのテスト用サーバー。ws://localhost:8787）を起動し、`public/` を localhost で開いて「オンラインで遊ぶ」
+- 手元で遊ぶ：リポジトリの直下で `npm run dev:online`（全ゲームのテスト用サーバー。ws://localhost:8787）を起動し、`public/` を localhost で開いて「オンラインで遊ぶ」
 - 入口とロビーの画面は、netplay-kit の `netplay-lobby.js`（`public/js/netplay/` の写し。ここでは直さない）
 - 接続先は `public/js/online-config.js`
-- サーバーの入口は `server/src/handler.js`（`createHandler(定義, { keyPrefix: 'pig-tail' })`。web-games の1つのスタックから `?game=pig-tail` で呼ばれる）
+- サーバーの入口は `server/src/handler.js`（`createHandler(定義, { keyPrefix: 'pig-tail' })`。リポジトリの1つのスタックから `?game=pig-tail` で呼ばれる）
 - テストは `test/online.test.js`（test-kit の `testOnline` で、部屋の作成・開始・終局まで・再接続・退出を確かめる）

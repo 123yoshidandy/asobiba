@@ -23,7 +23,7 @@
 | 標準 | 36枚 | 9枚 | 4 | 自分の色を1枚 | 影か千の顔（抵抗4） |
 | 悪夢 | 40枚 | 10枚 | 3 | なし | 夜喰らい（抵抗4・ダイスを奪う・呪いと気を奪う） |
 
-操作：盤のタイルを押すと動く。置き場を押すと幽霊を置く・除霊で祓う幽霊を選ぶ。札・タイル・僧を押すと説明が出る。ヒント（電球）はローカルで遊ぶときだけ出す。
+操作：盤のタイルを1回押すと行き先に選んで力の説明が出て、もう一度押すと動く。置き場を押すと幽霊を置く・除霊で祓う幽霊を選ぶ。札・タイル・僧を押すと説明が出る。ヒント（電球）はローカルで遊ぶときだけ出す。
 
 ### 原作から変えたところ
 
@@ -54,7 +54,7 @@ CPU だけの勝率（`npm run cpu-match -w games/ghost-stories`、または `no
 - ルール：`public/js/game.js`（DOM に依存しない。操作はすべて `applyCommand(seat, command)` を通して記録し、`Game.replay` で再現する。乱数はシード付き）。データは `public/js/data.js`
 - ビュー：`public/js/game-view.js`（幽霊の山の並びとシードは入れない）
 - 画面：`public/js/ui.js`・`art.js`（絵はすべて SVG）・`help.js`・`game-controller.js`（ローカル対戦と「続きから」）
-- オンライン対戦：`server/src/game-definition.js`（抜けた人の僧は CPU が引き継ぐ。`isCPU` は記録と一緒に保存する）・`server/src/handler.js`（`keyPrefix: 'ghost-stories'`）・`public/js/online-config.js`（`DEPLOYED_SERVER_URL` はデプロイ前なので空）
+- オンライン対戦：`server/src/game-definition.js`（抜けた人の僧は CPU が引き継ぐ。`isCPU` は記録と一緒に保存する）・`server/src/handler.js`（`keyPrefix: 'ghost-stories'`）・`public/js/online-config.js`（接続先の URL は、サイトの直下の `online-url.js` から読む）
 - 音：`public/js/sound/bgm.js`（曲「灯籠の夜」）。エンジンと共通の効果音は `node packages/sound/scripts/sync.mjs ghost-stories` で同期する
 
 ```bash

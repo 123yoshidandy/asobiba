@@ -6,7 +6,7 @@
 
 ## 遊び方
 
-- 人数はソロ・2〜4人（あなた＋CPU）。CPU の強さは「やさしい」「ふつう」から選ぶ
+- 人数はソロ・2〜4人（あなた＋CPU）。CPU の強さは「やさしい」「ふつう」「つよい」から選ぶ
 - 全員が同じ探索カードを、それぞれの地図（11×11、A 面：山5つ・廃墟6つ）に描く
   - カードの「形と地形の組」を1つ選び、回転・裏返しして空いたマスに描く。山や描いたマスには重ねられない
   - コインのついた形を描くとコインを1枚得る
@@ -99,7 +99,7 @@ netplay-kit の「サーバーがゲームを進める型」。2〜4人で、足
 
 - 手元で遊ぶ：web-games の直下で `npm run dev:online`（全ゲームのテスト用サーバー。ws://localhost:8787）を起動し、`public/` を localhost で開いて「オンラインで遊ぶ」
 - 入口とロビーの画面は、netplay-kit の `netplay-lobby.js`（`public/js/netplay/` の写し。ここでは直さない）
-- 接続先は `public/js/online-config.js`。`DEPLOYED_SERVER_URL` が空のあいだは、公開したページで「オンラインで遊ぶ」を出さない（web-games のサーバーをデプロイしたら書く）
+- 接続先の URL は、サイトの直下の `online-url.js` に1か所だけ書く（`public/js/online-config.js` が読む）
 - サーバーの入口は `server/src/handler.js`（`createHandler(定義, { keyPrefix: 'cartographers' })`。web-games の1つのスタックから `?game=cartographers` で呼ばれる）
 - ゲームの定義は `server/src/game-definition.js`（記録だけを保存して再現する。各席には、その席から見えるビューだけを送る）
 - テストは `test/online.test.js`（test-kit の `testOnline` で、部屋の作成・開始・終局まで・再接続・退出を確かめる）

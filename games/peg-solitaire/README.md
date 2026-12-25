@@ -57,7 +57,7 @@
 
 - netplay-kit の共通のロビー（公開の部屋）から遊ぶ。2〜4人（CPU を足せる）。同じ問題の組を全員で解く早解きレース
 - 定義は `server/src/game-definition.js`（中身は puzzle-kit の `public/js/race-definition.js`）。問題（はじめの駒の位置）だけを配り、シードは配らない。解いた盤は、サーバーが手の列から確かめる
-- `DEPLOYED_SERVER_URL` は、サーバーに載せてデプロイするまで空（そのあいだ、公開したページには「オンラインで遊ぶ」を出さない）
+- 公開したページの接続先は、サイトの直下の `online-url.js` に書く
 
 ## 開発
 

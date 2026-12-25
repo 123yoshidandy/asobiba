@@ -99,6 +99,6 @@ netplay-kit の「サーバーがゲームを進める型」。2人で、足り�
 - 基本モードの「進め方」は、端末ごとの設定（自動なら、各自の端末が間をおいて出す）
 - 手元で遊ぶ：web-games の直下で `npm run dev:online`（全ゲームのテスト用サーバー。ws://localhost:8787）を起動し、`public/` を localhost で開いて「オンラインで遊ぶ」
 - 入口とロビーの画面は、netplay-kit の `netplay-lobby.js`（`public/js/netplay/` の写し。ここでは直さない）
-- 接続先は `public/js/online-config.js`。`DEPLOYED_SERVER_URL` が空のあいだは、公開したページで「オンラインで遊ぶ」を出さない
+- 接続先の URL は、サイトの直下の `online-url.js` に1か所だけ書く（`public/js/online-config.js` が読む）
 - サーバーの入口は `server/src/handler.js`（`createHandler(定義, { keyPrefix: 'card-war' })`）
 - テストは `test/online.test.js`（test-kit の `testOnline`）

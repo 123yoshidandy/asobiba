@@ -70,7 +70,7 @@ node packages/sound/scripts/sync.mjs the-game      # 音のエンジンの同期
 - 2〜5人。ロビーで CPU を足せ、CPU の強さを選べる。部屋はすべて公開で、部屋番号は出さない（共通のロビー）
 - 対戦中に部屋を出た人の席は CPU が引き継ぐ（`isCPU` を保存するので、部屋を読み直しても CPU のまま）
 - オンラインでは、ヒントと待ったを出さない
-- 接続先は `public/js/online-config.js`。デプロイ前なので `DEPLOYED_SERVER_URL` は空（公開ページでは「オンラインで遊ぶ」を出さない）。手元では web-games の直下で `npm run dev:online`
+- 接続先の URL は、サイトの直下の `online-url.js` に1か所だけ書く（`public/js/online-config.js` が読む）。手元ではリポジトリの直下で `npm run dev:online`
 
 ## 決めたこと
 

@@ -73,7 +73,7 @@ node scripts/cpu-match.mjs 10000 normal,strong 40
 # 画面（http://localhost:8000/）
 python3 -m http.server 8000 --directory public
 
-# テスト（Vitest。web-games の直下で）
+# テスト（Vitest。リポジトリの直下で）
 npm test -w games/oicho-kabu
 ```
 
@@ -100,7 +100,7 @@ npm test -w games/oicho-kabu
 
 netplay-kit の「サーバーがゲームを進める型」。2〜6人で、足りない席は CPU で埋められる。CPU の強さ・回数は、ロビーでホストが決める。サーバーが札を配って進め、ほかの席の札は、全員が出し終えて開くまで各端末に送らない（山札の並びとシードも送らない）。子は同時に、そのあと親が選び、時間切れは自動で進む。対戦中に部屋を出た人の席は CPU が引き継ぐ。ヒントは、自分のビューだけから決めるので、オンラインでも使える。
 
-- 手元で遊ぶ：web-games の直下で `npm run dev:online`（全ゲームのテスト用サーバー。ws://localhost:8787）を起動し、`public/` を localhost で開いて「オンラインで遊ぶ」
+- 手元で遊ぶ：リポジトリの直下で `npm run dev:online`（全ゲームのテスト用サーバー。ws://localhost:8787）を起動し、`public/` を localhost で開いて「オンラインで遊ぶ」
 - 入口とロビーの画面は、netplay-kit の `netplay-lobby.js`（`public/js/netplay/` の写し。ここでは直さない）
 - 接続先は `public/js/online-config.js`
 - テストは `test/online.test.js`（test-kit の `testOnline` で、部屋の作成・開始・終局まで・再接続・退出を確かめる）と、`test/game-definition.test.js`（時間切れ・保存と読み込み）
