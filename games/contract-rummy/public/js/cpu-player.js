@@ -4,11 +4,11 @@
  */
 
 import { createRandom } from './random.js';
-import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
+import { CPU_LEVELS, CPU_LEVEL_LABELS, createNormalizeLevel } from './cpu-levels.js';
 import { analyze, findContracts } from './contract.js';
 import { SUITS, RANK_CHARS, isJoker, rankOf, cardPoints, jokerCount, layoffEnds, swapPlan } from './rules.js';
 
-export const LEVELS = Object.fromEntries(CPU_LEVELS.map(l => [l.id, l.name]));
+export const LEVELS = Object.fromEntries(CPU_LEVELS.map(id => [id, CPU_LEVEL_LABELS[id]]));
 export const normalizeLevel = createNormalizeLevel();
 export const PROFILES = { easy: { id: 'easy' }, normal: { id: 'normal' }, strong: { id: 'strong' } };
 

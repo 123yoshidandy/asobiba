@@ -7,9 +7,9 @@
 import { createRandom } from './random.js';
 import { DECK, BIDS, EXCUSE, CHIEN_SIZE, isTrump, isKing, isBout, suitOf, rankIndex, legalCards, discardable } from './rules.js';
 import { handStrength, chooseDiscard, basicPlay, stateFrom, playCard, playOut, simulateBid, knownVoids, deal } from './cpu-search.js';
-import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
+import { CPU_LEVELS, CPU_LEVEL_LABELS, createNormalizeLevel } from './cpu-levels.js';
 
-export const LEVELS = Object.fromEntries(CPU_LEVELS.map(l => [l.id, l.name]));
+export const LEVELS = Object.fromEntries(CPU_LEVELS.map(id => [id, CPU_LEVEL_LABELS[id]]));
 export const normalizeLevel = createNormalizeLevel();
 
 const BID_SAMPLES = 24;
