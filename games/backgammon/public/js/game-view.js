@@ -20,15 +20,18 @@ export function createGameView(game, seat, { since = 0 } = {}) {
             bar: s.board[p.id][BAR],
             off: s.board[p.id][OFF]
         })),
-        board: [s.board[0].slice(), s.board[1].slice()],
+        board: s.board.map(part => part.slice()),
         dice: s.dice ? s.dice.slice() : null,
         cube: { ...s.cube },
         crawford: s.crawford,
         canDouble: seat !== null && game.canDouble(seat),
         result: s.result ? { ...s.result } : null,
         gameNo: game.gameNo,
+        // 番の数と直前の番（終局のあとの見返し）
+        turnNo: game.turnCount,
+        lastTurn: game.lastTurn ? structuredClone(game.lastTurn) : null,
         // シードは入れない（そこから先のダイスの目が分かってしまうため）
-        options: { matchLength: game.options.matchLength, cube: game.options.cube, short: game.options.short === true, ...(game.options.nardi ? { nardi: true } : {}), ...(game.options.acey ? { acey: true } : {}) },
+        options: { matchLength: game.options.matchLength, cube: game.options.cube, short: game.options.short === true, ...(game.options.nardi ? { nardi: true } : {}), ...(game.options.acey ? { acey: true } : {}), ...(game.options.plakoto ? { plakoto: true } : {}) },
         over: game.isOver(),
         winner: game.winner,
         events: game.events.filter(e => e.seq > since).map(e => structuredClone(e)),

@@ -7,12 +7,15 @@
  * 手番：（キューブを使えれば）ダブルかロール → 動かす（1番分の歩をまとめて play で送る）→ 相手の番
  * ダブルできないときは、ロールを自動で行う。動かせる手がなければ、自動で相手の番になる
  *
+ * プラコト（options.plakoto）：打たずに押さえる。キューブはなく、元の駒を押さえたら2点（両方なら点なしで次のゲーム）
+ *
  * エイシー・ドゥーシー（options.acey）：ゾロ目は4つ全部使えたら、もう一度振る。1と2は両方使えたら、
  * 好きなゾロ目を選んで（choose）動かし、全部使えたら、もう一度振る。キューブはなく、1ゲームの勝ちは1点
  */
 
 import { createSeed, createRandom } from './random.js';
-import { createBoard, legalPlays, checkPlay, winKind, pipCount, cloneBoard, BAR, OFF, checkersOf, startOf, aceyStart, diceList } from './rules.js';
+import { createBoard, legalPlays, checkPlay, winKind, motherResult, pipCount, cloneBoard, BAR, OFF, checkersOf, startOf, aceyStart, diceList } from './rules.js';
+import { withClock } from './clock-kit.js';
 
 export const PLAYERS = 2;
 export const MATCH_LENGTHS = [1, 3, 5, 7];
@@ -22,8 +25,8 @@ export const COMMAND_FIELDS = { roll: [], double: [], take: [], drop: [], play: 
 export const isAceyDeucey = (dice) => !!dice && dice[0] + dice[1] === 3 && dice[0] !== dice[1];
 const MAX_EVENTS = 60;
 
-export default class Game {
-    // players: [{ name, isCPU }]、options: { seed, matchLength: 1・3・5・7（何点先取か）, cube: ダブリングキューブを使うか, short: 短い対局（駒8個）, nardi: ナルディ（ダブリングキューブは使わない） }
+class Game {
+    // players: [{ name, isCPU }]、options: { seed, matchLength: 1・3・5・7（何点先取か）, cube: ダブリングキューブを使うか, short: 短い対局（駒8個）, nardi: ナルディ（ダブリングキューブは使わない）, plakoto: プラコト（同じく使わない） }
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
         const seed = (options.seed ?? createSeed()) >>> 0;
@@ -31,9 +34,10 @@ export default class Game {
         // short は短い対局のときだけ持つ（ない保存は、ふつうの15個）
         const nardi = options.nardi === true;
         const acey = options.acey === true && !nardi;
+        const plakoto = options.plakoto === true && !nardi && !acey;
         this.options = {
-            seed, matchLength, cube: options.cube !== false && !nardi && !acey,
-            ...(options.short === true ? { short: true } : {}), ...(nardi ? { nardi } : {}), ...(acey ? { acey } : {})
+            seed, matchLength, cube: options.cube !== false && !nardi && !acey && !plakoto,
+            ...(options.short === true ? { short: true } : {}), ...(nardi ? { nardi } : {}), ...(acey ? { acey } : {}), ...(plakoto ? { plakoto } : {})
         };
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU }));
@@ -44,6 +48,9 @@ export default class Game {
         this.events = [];
         this.eventSeq = 0;
         this.lastError = null;
+        // 番の数と、直前の番（終局のあとの見返しに使う。動かせなかった番も数える）
+        this.turnCount = 0;
+        this.lastTurn = null;
         this.startGame(false);
     }
 
@@ -63,6 +70,7 @@ export default class Game {
 
     get winner() {
         if (!this.isOver()) return null;
+        if (this.timedOut != null) return 1 - this.timedOut; // 時間切れはマッチの負け
         return this.score[0] >= this.options.matchLength ? 0 : 1;
     }
 
@@ -154,10 +162,10 @@ export default class Game {
         this.gameNo++;
         // 誰かが初めてマッチの1点前に来た次のゲームは、キューブを使わない（クロフォード・ルール）
         const target = this.options.matchLength;
-        const crawford = target > 1 && !this.crawfordDone && this.score.some(v => v === target - 1);
+        const crawford = target > 1 && !this.options.plakoto && !this.crawfordDone && this.score.some(v => v === target - 1);
         if (crawford) this.crawfordDone = true;
         this.state = {
-            board: createBoard(this.initialLayout()),
+            board: createBoard(this.initialLayout(), this.options.plakoto),
             phase: 'move',
             turn: 0,
             dice: null,
@@ -183,7 +191,7 @@ export default class Game {
     }
 
     initialLayout() {
-        return this.options.acey ? aceyStart(this.options.short) : startOf(this.options.short, this.options.nardi);
+        return this.options.acey ? aceyStart(this.options.short) : startOf(this.options.short, this.options.nardi || this.options.plakoto);
     }
 
     // 1と2のあとに、好きなゾロ目を選ぶ
@@ -214,8 +222,16 @@ export default class Game {
         s.legalCache = null;
         if (this.legal().max === 0) {
             this.emit({ type: 'noMove', seat: s.turn, dice: s.dice.slice() });
+            this.recordTurn([]);
             this.nextTurn();
         }
+    }
+
+    // 1番が終わった盤とダイスを残す
+    recordTurn(moves) {
+        const s = this.state;
+        this.turnCount++;
+        this.lastTurn = { seat: s.turn, dice: s.dice.slice(), moves, board: cloneBoard(s.board), cube: { ...s.cube }, gameNo: this.gameNo };
     }
 
     doPlay(played) {
@@ -226,10 +242,16 @@ export default class Game {
         s.legalCache = null;
         s.lastPlay = { seat, moves: played.moves };
         this.emit({ type: 'play', seat, dice: s.dice.slice(), moves: played.moves, before });
+        this.recordTurn(played.moves);
+        const mother = motherResult(s.board);
         if (s.board[seat][OFF] === checkersOf(this.options.short)) {
             // エイシー・ドゥーシーは、ギャモンを数えない
             const kind = this.options.acey ? 1 : winKind(s.board, seat, this.options.nardi);
             this.endGame(seat, s.cube.value * kind, kind);
+        } else if (mother === 'draw') {
+            this.endGame(null, 0, 'draw');
+        } else if (mother !== null) {
+            this.endGame(mother, 2, 'mother');
         } else if (this.options.acey && played.moves.length === diceList(s.dice).length) {
             // 目を全部使えたときだけ、続きがある
             if (isAceyDeucey(s.dice)) {
@@ -261,6 +283,7 @@ export default class Game {
         if (this.legal().max === 0) {
             this.emit({ type: 'noMove', seat: s.turn, dice: s.dice.slice() });
             // 両者が続けて動けないことはルール上起きないが、念のため深いくり返しにしない
+            this.recordTurn([]);
             this.passes = (this.passes ?? 0) + 1;
             if (this.passes > 50) throw new Error('動けない番が続きました');
             this.nextTurn();
@@ -268,11 +291,11 @@ export default class Game {
         this.passes = 0;
     }
 
-    // kind：1 シングル・2 ギャモン・3 バックギャモン・0 ダブルを降りた
+    // kind：1 シングル・2 ギャモン・3 バックギャモン・0 ダブルを降りた・'mother'・'draw'（winner は null）
     endGame(winner, points, kind) {
         const s = this.state;
-        this.score[winner] += points;
-        const matchOver = this.score[winner] >= this.options.matchLength;
+        if (winner !== null) this.score[winner] += points;
+        const matchOver = winner !== null && this.score[winner] >= this.options.matchLength;
         s.result = { winner, points, kind, cube: s.cube.value };
         s.phase = matchOver ? 'over' : 'between';
         s.dice = null;
@@ -309,5 +332,13 @@ export default class Game {
         return game;
     }
 }
+
+// 持ち時間（options.clock。clock-kit.js）。マッチ全体で1つの持ち時間で、ゲームの間は止まる。時間切れはマッチの負け
+export default withClock(Game, {
+    finish: (game, winner) => {
+        game.state = { ...game.state, phase: 'over', dice: null, result: { winner, points: 0, kind: 'timeout', cube: game.state.cube.value } };
+    },
+    endEvent: (game) => ({ type: 'gameEnd', points: 0, kind: 'timeout', score: game.score.slice(), matchOver: true })
+});
 
 export { BAR, OFF };

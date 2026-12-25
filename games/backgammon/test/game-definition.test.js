@@ -50,8 +50,8 @@ describe('オンライン対戦のゲームの定義', () => {
 
     it('設定で CPU の強さ・何点先取か・キューブを受け取る。全員 CPU なら最後まで進む', () => {
         const current = definition.settings.defaults();
-        expect(current).toEqual({ level: 'normal', matchLength: 3, cube: true, short: false, nardi: false, acey: false });
-        expect(definition.settings.validate({ level: 'easy', matchLength: 7, cube: false }, current)).toEqual({ level: 'easy', matchLength: 7, cube: false, short: false, nardi: false, acey: false });
+        expect(current).toEqual({ level: 'normal', matchLength: 3, cube: true, short: false, nardi: false, acey: false, plakoto: false, clock: 'none' });
+        expect(definition.settings.validate({ level: 'easy', matchLength: 7, cube: false }, current)).toEqual({ level: 'easy', matchLength: 7, cube: false, short: false, nardi: false, acey: false, plakoto: false, clock: 'none' });
         expect(definition.settings.validate({ level: 'x', matchLength: 4, cube: 'no' }, current)).toEqual(current);
         const game = create({ level: 'easy', matchLength: 5, cube: false });
         expect(game.level).toBe('easy');

@@ -16,6 +16,11 @@
  * - バーの駒と同じ入り方（相手のインナーボードへ）。ただし、バーと違って、残っていても盤の駒を動かせる
  * - 打たれた駒はバーへ。バーの駒は、ふつうと同じで先に入れる
  *
+ * プラコト（盤に3つ目の配列 board[2] がある）：全部の駒を自分の 24（相手から見た 1）に積んで始め、向き合って進む。打たない
+ * - 相手の駒が1個だけのポイントに入ると、その駒を押さえる。押さえられた駒は、上の駒がいなくなるまで動けない
+ * - board[2][k]（k はプレイヤー0から見たポイント）：0 なら押さえなし、1 ならプレイヤー0の駒が、2 ならプレイヤー1の駒が押さえられている
+ * - 自分の 24 に残った最後の駒（元の駒）を押さえられると、相手の 24 に駒がなければ2点の負け。両方が押さえられたら引き分け
+ *
  * 1歩は [from, die]（どの駒を、どの目で動かすか）。ベアオフで目より大きく動かすときも、使った目で書く
  */
 
@@ -32,10 +37,28 @@ export const SHORT_CHECKERS = 8;
 export const SHORT_START = { 24: 2, 13: 2, 8: 2, 6: 2 };
 
 export const checkersOf = (short) => (short ? SHORT_CHECKERS : CHECKERS);
-export const startOf = (short, nardi = false) => (nardi ? { 24: checkersOf(short) } : short ? SHORT_START : START);
+// single：1か所に全部を積んで始める（ナルディとプラコト）
+export const startOf = (short, single = false) => (single ? { 24: checkersOf(short) } : short ? SHORT_START : START);
 
 // p のポイント i（1〜24）が、相手から見て何番か
 export const mirror = (i, nardi = false) => (nardi ? (i + 11) % 24 + 1 : 25 - i);
+
+// プレイヤー p のポイント i の、board[2] の添え字
+export const pinKey = (p, i) => (p === 0 ? i : 25 - i);
+// p の駒がポイント i で押さえられているか
+export const isPinned = (board, p, i) => board.length > 2 && i >= 1 && i <= 24 && board[2][pinKey(p, i)] === p + 1;
+// p の元の駒（24 に残った最後の駒）が押さえられているか
+export const motherPinned = (board, p) => isPinned(board, p, 24);
+
+// プラコトの元の駒による決着：勝った席・'draw'（両方）・null（まだ）
+export function motherResult(board) {
+    if (board.length <= 2) return null;
+    const pinned = [motherPinned(board, 0), motherPinned(board, 1)];
+    if (pinned[0] && pinned[1]) return 'draw';
+    // 相手の 24 に駒が残っている間は、相手の元の駒もまだ危ないので続ける
+    for (const p of [0, 1]) if (pinned[p] && board[1 - p][24] === 0) return 1 - p;
+    return null;
+}
 
 // ナルディの決まり。headFloor は、この番に頭へ残さないといけない駒の数（通った歩をなぞるだけなら -1）
 export const NARDI = { headFloor: -1 };
@@ -63,20 +86,20 @@ function traps(board, p, from, to) {
     return true;
 }
 
-export function createBoard(layout = START) {
+export function createBoard(layout = START, pins = false) {
     const side = () => {
         const a = new Array(layout[RESERVE] ? RESERVE + 1 : BAR + 1).fill(0);
         for (const [point, n] of Object.entries(layout)) a[Number(point)] = n;
         return a;
     };
-    return [side(), side()];
+    return pins ? [side(), side(), new Array(BAR + 1).fill(0)] : [side(), side()];
 }
 
 // エイシー・ドゥーシーの始め（全部が盤の外）
 export const aceyStart = (short) => ({ [RESERVE]: checkersOf(short) });
 
-export const cloneBoard = (board) => [board[0].slice(), board[1].slice()];
-export const boardKey = (board) => board[0].join(',') + '|' + board[1].join(',');
+export const cloneBoard = (board) => board.map(part => part.slice());
+export const boardKey = (board) => board.map(part => part.join(',')).join('|');
 
 // 全部の駒がインナーボード（1〜6）かベアオフ済み
 export function allHome(side) {
@@ -92,10 +115,17 @@ export function target(board, p, from, die, rule = null) {
     if (!(from >= 1 && from < me.length) || !(die >= 1 && die <= 6) || me[from] === 0) return -1;
     // バーに駒があれば、先に入れる
     if (me[BAR] > 0 && from !== BAR) return -1;
+    if (isPinned(board, p, from)) return -1;
     // まだ入れていない駒は、バーと同じ所から入る
     const to = (from === RESERVE ? BAR : from) - die;
     if (rule && from === 24 && me[24] <= rule.headFloor) return -1;
     if (to >= 1) {
+        if (!rule && board.length > 2) {
+            // プラコト：空き・自分がすでに押さえている所・押さえのない1個の所に入れる
+            const other = opp[25 - to];
+            const pin = board[2][pinKey(p, to)];
+            return !other || pin === 2 - p || (!pin && other === 1) ? to : -1;
+        }
         if (!rule) return opp[25 - to] >= 2 ? -1 : to;
         return opp[mirror(to, true)] > 0 || traps(board, p, from, to) ? -1 : to;
     }
@@ -115,8 +145,18 @@ export function applyStep(board, p, from, die, rule = null) {
     const opp = next[1 - p];
     me[from]--;
     let hit = false;
+    let pin = false;
+    const pins = next[2];
+    // 上の駒がいなくなったら、押さえた相手の駒は動けるようになる
+    if (pins && me[from] === 0 && pins[pinKey(p, from)] === 2 - p) pins[pinKey(p, from)] = 0;
     if (to === OFF) {
         me[OFF]++;
+    } else if (pins) {
+        if (opp[25 - to] === 1 && !pins[pinKey(p, to)]) {
+            pins[pinKey(p, to)] = 2 - p;
+            pin = true;
+        }
+        me[to]++;
     } else {
         if (!rule && opp[25 - to] === 1) {
             opp[25 - to] = 0;
@@ -125,7 +165,7 @@ export function applyStep(board, p, from, die, rule = null) {
         }
         me[to]++;
     }
-    return { board: next, to, hit };
+    return { board: next, to, hit, ...(pin ? { pin } : {}) };
 }
 
 // 振った目から、使う目の並び（ゾロ目は4回）
@@ -144,7 +184,7 @@ const without = (list, die) => {
 function explore(board, p, remaining, steps, maxFrom, out, rule, seen) {
     let moved = false;
     const acey = board[p].length > RESERVE; // バーより後ろの駒があるので、順は絞らず、調べた盤を飛ばす
-    const doubles = !rule && !acey && remaining.length > 1 && remaining.every(d => d === remaining[0]);
+    const doubles = !rule && !acey && board.length === 2 && remaining.length > 1 && remaining.every(d => d === remaining[0]);
     for (const die of distinct(remaining)) {
         const rest = without(remaining, die);
         for (let from = Math.min(board[p].length - 1, maxFrom); from >= 1; from--) {
@@ -173,7 +213,7 @@ export function legalPlays(board, p, dice, nardi = false) {
     const out = [];
     const rule = nardi ? turnRule(board, p, dice) : null;
     // ゾロ目でなければ、目を使う順で結果が変わるので、explore が両方の順を調べる
-    explore(board, p, list, [], RESERVE, out, rule, rule || board[p].length > RESERVE ? new Set() : null);
+    explore(board, p, list, [], RESERVE, out, rule, rule || board[p].length > RESERVE || board.length > 2 ? new Set() : null);
     const max = out.reduce((best, x) => Math.max(best, x.steps.length), 0);
     let plays = out.filter(x => x.steps.length === max);
     if (max === 1 && dice[0] !== dice[1]) {
@@ -237,7 +277,7 @@ export function playSteps(start, p, dice, steps, nardi = false) {
         if (!Number.isInteger(from) || !Number.isInteger(die) || !remaining.includes(die)) return null;
         if (target(board, p, from, die, rule) < 0) return null;
         const r = applyStep(board, p, from, die, rule);
-        moves.push({ from, to: r.to, die, hit: r.hit });
+        moves.push({ from, to: r.to, die, hit: r.hit, ...(r.pin ? { pin: true } : {}) });
         board = r.board;
         remaining = without(remaining, die);
     }
@@ -263,7 +303,7 @@ export function pipCount(side) {
 export function winKind(board, winner, nardi = false) {
     const loser = board[1 - winner];
     if (loser[OFF] > 0) return 1;
-    if (nardi) return 2;   // ナルディは2点まで
+    if (nardi || board.length > 2) return 2;   // ナルディとプラコトは2点まで
     if (loser[BAR] > 0) return 3;
     for (let i = 19; i <= 24; i++) if (loser[i] > 0) return 3;
     return 2;
@@ -279,6 +319,7 @@ export function hasContact(board, nardi = false) {
             return board[1 - p].some((n, j) => n > 0 && j >= 1 && j <= 24 && mirror(j, true) < rear);
         });
     }
+    if (board.length > 2 && board[2].some(Boolean)) return true;
     const back = (side) => {
         for (let i = side.length - 1; i >= 1; i--) if (side[i] > 0) return Math.min(i, BAR);
         return 0;
@@ -286,4 +327,4 @@ export function hasContact(board, nardi = false) {
     return back(board[0]) + back(board[1]) > 25;
 }
 
-export const KIND_NAMES = { 1: 'シングル', 2: 'ギャモン', 3: 'バックギャモン' };
+export const KIND_NAMES = { 1: 'シングル', 2: 'ギャモン', 3: 'バックギャモン', mother: '元の駒を押さえた', draw: '引き分け' };

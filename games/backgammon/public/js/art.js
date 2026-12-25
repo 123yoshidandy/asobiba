@@ -74,6 +74,16 @@ export function checkerXY(bottom, owner, i, index, count) {
     return [x, isTop(k) ? TOP + R + index * sp : BOTTOM - R - index * sp];
 }
 
+// プラコトの重なり：押さえられた駒はいちばん下、押さえた側の駒はその上。[下から何番目か, その点の駒の数]
+export function stackAt(board, owner, i, index, count) {
+    const pin = board.length > 2 && i >= 1 && i <= 24 ? board[2][owner === 0 ? i : 25 - i] : 0;
+    if (!pin) return [index, count];
+    return pin === owner + 1 ? [0, count + board[1 - owner][25 - i]] : [index + 1, count + 1];
+}
+
+// 盤の上の駒の中心の位置（押さえの重なりを含む）
+export const boardXY = (bottom, board, owner, i, index, count) => checkerXY(bottom, owner, i, ...stackAt(board, owner, i, index, count));
+
 // グラデーションの定義。隠れた画面（display: none）の中の定義は描かれないので、ページに大きさ0の SVG を置いて入れる
 export function addDefs() {
     const holder = el('svg', { width: 0, height: 0, 'aria-hidden': 'true', style: 'position: absolute; width: 0; height: 0' });
@@ -125,9 +135,10 @@ export function drawCheckers(layer, board, bottom, { hide = [] } = {}) {
                 continue;
             }
             for (let j = 0; j < n; j++) {
-                const [x, y] = checkerXY(bottom, owner, i, j, n);
+                const [x, y] = boardXY(bottom, board, owner, i, j, n);
                 if (i === 0) drawSlab(layer, owner, x, y);
-                else drawChecker(layer, owner, x, y, j === n - 1 && n > 5 && i !== 25 ? n : 0);
+                else drawChecker(layer, owner, x, y, j === n - 1 && stackAt(board, owner, i, j, n)[1] > 5 && n > 1 && i !== 25 ? n : 0);
+                if (board.length > 2 && i >= 1 && i <= 24 && board[2][owner === 0 ? i : 25 - i] === owner + 1) el('circle', { class: 'pin-mark', cx: x, cy: y, r: R - 3 }, layer);
             }
         }
     }

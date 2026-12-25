@@ -55,19 +55,21 @@
                         <button type="button" role="radio" data-cube="off">なし</button>
                     </div>
                 </div>
-                <details class="more-settings">
-                    <summary>くわしい設定<span id="more-note"></span></summary>
+                <details class="more-settings" data-move-clock>
+                    <summary>くわしい設定<span class="more-note"></span></summary>
+                    <!-- 持ち時間の選択（clock-ui.js が作る）は、more-settings.js がここに移す -->
                     <div class="more-body">
                         <div class="setup-row"><span class="setup-label">ルール</span>
-                            <div id="rule" class="segmented" role="radiogroup" aria-label="ルール">
+                            <div id="rule" class="segmented" role="radiogroup" aria-label="ルール" data-default="ふつう">
                                 <button type="button" role="radio" data-rule="standard">ふつう</button>
                                 <button type="button" role="radio" data-rule="nardi">ナルディ</button>
                                 <button type="button" role="radio" data-rule="acey">エイシー</button>
+                                <button type="button" role="radio" data-rule="plakoto">プラコト</button>
                             </div>
                         </div>
-                        <p id="nardi-note" class="nardi-note" hidden>ナルディとエイシー・ドゥーシーにはダブルがないので、キューブは選べません</p>
+                        <p id="nardi-note" class="nardi-note" hidden>ナルディ・エイシー・ドゥーシー・プラコトにはダブルがないので、キューブは選べません</p>
                         <div class="setup-row"><span class="setup-label">駒</span>
-                            <div id="checkers" class="segmented" role="radiogroup" aria-label="駒の数">
+                            <div id="checkers" class="segmented" role="radiogroup" aria-label="駒の数" data-default="15個">
                                 <button type="button" role="radio" data-short="off">15個</button>
                                 <button type="button" role="radio" data-short="on">8個（短い）</button>
                             </div>
@@ -130,7 +132,7 @@
 
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
-        <div class="help-body" data-help-tabs>
+        <div id="help-body" class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>自分の駒（15個）をすべて自分の<strong>インナーボード</strong>（右下の 1〜6）に集め、先に盤の外へ出し切った（ベアオフした）人がゲームに勝ちます。あなたは白で、24 から 1 へ向かって進みます。</p>
@@ -152,22 +154,27 @@
             <h3>ヒットとバー</h3>
             <p>駒が1個だけのポイント（<strong>ブロット</strong>）に止まると、相手の駒を打って<strong>バー</strong>（真ん中の帯）に送れます。バーに駒がある人は、先にそれを相手のインナーボードへ入れないと、ほかの駒を動かせません。</p>
             <div data-pic="hit"></div>
-            <h3>ベアオフ</h3>
+            <h3>ベアオフと点数</h3>
             <p>自分の駒がすべてインナーボードに入ったら、目の数のポイントから駒を外へ出せます。目より大きい数のポイントに駒がなければ、いちばん高いポイントの駒を出せます。</p>
             <div data-pic="bearoff"></div>
-            <h3>勝ちの点数</h3>
+            <p><strong>勝ちの点数</strong></p>
             <p>ふつうの勝ちは1点。負けた人が1個もベアオフしていなければ<strong>ギャモン</strong>で2点、さらにバーか勝った人のインナーボードに駒が残っていれば<strong>バックギャモン</strong>で3点です。</p>
             <h3 data-tab="ダブリング">ダブリングキューブとマッチ</h3>
             <p>決めた点数を先に取った人がマッチの勝ちです。自分の番のダイスを振る前に<strong>ダブル</strong>を提案できます。相手は<strong>受ける</strong>（ゲームの点が2倍になり、次にダブルできるのは受けた人）か、<strong>降りる</strong>（今の点で負け）を選びます。どちらかが初めてマッチの1点前になった次のゲームは、ダブルできません（クロフォード・ルール）。</p>
             <div data-pic="cube"></div>
             <p>投了、ジャコビー・ルール、ビーバー、自動のダブルはありません。1点先取ではキューブを使いません。</p>
-            <h3 data-tab="変わった形">ナルディとエイシー・ドゥーシー</h3>
+            <h3 data-tab="変わった形">ナルディ・エイシー・プラコト</h3>
             <p><strong>ナルディ</strong>：タイトルの「くわしい設定」（オンラインはロビー）の「ルール」で選べます。全部の駒を自分の 24（<strong>頭</strong>）に積んで始め、2人とも同じ向きに回ります。<strong>相手の駒が1個でもあるポイントには入れません</strong>。打つことも、バーもありません。</p>
             <p>頭から出せるのは、<strong>1回の番で1個</strong>です（最初の番が 3・3、4・4、6・6 なら2個）。相手の駒が1個も先にいないまま、<strong>6つ以上続けて塞ぐ</strong>ことはできません。点はふつうの勝ちが1点、相手が1個もベアオフしていなければ2点です。ダブリングキューブは使いません。</p>
             <p><strong>エイシー・ドゥーシー</strong>：15個（短い対局は8個）を全部、盤の外に持って始め、バーと同じように相手のインナーボードへ入れます。外に駒が残っていても、入れた駒は動かせます。打たれた駒はバーに戻り、先に入れ直します。</p>
             <p><strong>ゾロ目</strong>は4つ全部使えたら、もう一度振ります。<strong>1と2</strong>が出たら、1と2を両方動かしたあと、<strong>好きなゾロ目を選んで</strong>4回動かし、全部使えたら、さらにもう一度振ります。使い切れなければ、そこで相手の番です。ギャモンとキューブはなく、1ゲームの勝ちは1点です。</p>
+            <p><strong>プラコト</strong>：全部の駒を相手側のいちばん奥（自分の 24）に積んで始め、向き合って進みます。<strong>打つ代わりに押さえます</strong>。相手の駒が1個だけのポイントに入ると、その駒は、上の駒がいなくなるまで動けません。自分が押さえた所には駒を重ねられ、相手は入れません。バーはありません。</p>
+            <div data-pic="pin"></div>
+            <p>自分の 24 に残った最後の駒（<strong>元の駒</strong>）を押さえられると、相手の 24 に駒がなければ、その場で<strong>2点の負け</strong>です。両方の元の駒が押さえられたら引き分け（点なしで次のゲーム）。全部を先に上がった人の勝ちは1点、相手が1個も上がっていなければ2点です。キューブは使いません。</p>
             <h3>画面</h3>
             <p>動かせる駒の上の輪が光ります。駒を押すと、行き先に<strong>使う目の数</strong>が出るので、押して動かします。同じ行き先に2通りあるときは、途中で相手の駒を打たない順に動かします（打ちたいときは、途中の点を押して1つずつ）。動かせない駒を押すと理由が出ます。相手の欄には、直前の目と手（動かした人から見た点の番号）が残ります。「取り消し」でその番の動きを1つずつ戻し、「決定」で番を終えます。下の数字は<strong>ピップ数</strong>（ベアオフまでに要る目の合計）です。電球のボタンで、おすすめの手（動かす駒の点の番号と行き先）が出ます。一覧のボタンで、これまでの記録を見られます。</p>
+            <p>持ち時間は<strong>マッチ全体で1つ</strong>です（ゲームごとに戻りません）。ゲームの間は時計が止まります。時間切れは、点数にかかわらずマッチの負けです。ダブルの返事を考える間は、返事をする人の時計が減ります。</p>
+            <p>マッチが終わったあとは、下の ‹ › で<strong>1番ずつ見返せます</strong>。その番で振ったダイスと、動かした駒の印も出ます。</p>
         </div>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>
@@ -176,6 +183,7 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/more-settings.js"></script>
     <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

@@ -68,6 +68,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .checker.light .ck-body { stroke: #9b8a68; stroke-width: 1; }
 .checker.dark .ck-body { stroke: #1a0605; stroke-width: 1; }
 .ck-ring { fill: none; stroke-width: 1.5; }
+.pin-mark { fill: none; stroke: #ff5a4a; stroke-width: 2.5; stroke-dasharray: 5 3; pointer-events: none; }
 .checker.light .ck-ring { stroke: rgba(150, 125, 85, .55); }
 .checker.dark .ck-ring { stroke: rgba(255, 200, 180, .22); }
 .ck-count { font-size: 15px; font-weight: 800; text-anchor: middle; pointer-events: none; }
@@ -379,3 +380,18 @@ dialog h2:focus-visible { outline: none; }
 
 /* エイシー・ドゥーシー：ゾロ目を選ぶ6つのボタン */
 #actions .btn.choose { min-width: 0; padding-left: 0; padding-right: 0; flex: 1 1 0; max-width: 54px; }
+
+/* くわしい設定の持ち時間（選択は clock-ui.js が作る） */
+.more-settings { gap: 6px; }
+/* 持ち時間があるとき：相手の欄の2段目（直前の手）があっても、時計は右端の列に置く */
+#rival:has(.last-turn):has(> .game-clock) { grid-template-columns: auto minmax(0, 1fr) auto auto auto; grid-template-areas: "stone name pips points clock" "stone last last last last"; }
+#rival:has(.last-turn) > .game-clock { grid-area: clock; }
+.panel > .game-clock { margin-left: 0; }
+
+/* 終局のあと：操作の欄の両端に、見返しの ‹ › */
+.actions:has(.rv-btn) { gap: 8px; }
+@media (orientation: landscape) and (max-height: 500px) {
+    .actions:has(.rv-btn) { gap: 4px; }
+    .actions:has(.rv-btn) .rv-btn { width: 44px; }
+    .actions:has(.rv-btn) .btn { padding: 0 2px; font-size: 13px; }
+}

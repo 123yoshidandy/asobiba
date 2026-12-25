@@ -1,7 +1,7 @@
 /**
  * 遊び方の図：画面と同じ盤・駒・ダイス・キューブ（art.js）で盤全体を描き、viewBox で一部を切り取る
  * index.html の [data-pic] の中に描く（docs/help-pictures.md）
- *   場面：board / move / block / hit / bearoff / cube
+ *   場面：board / move / block / hit / pin / bearoff / cube
  */
 
 import * as art from './art.js';
@@ -23,11 +23,14 @@ function boardOf(white, dark) {
 }
 
 // 盤を描いて、view = [x, y, w, h] を幅 width で切り取る
-function boardPic({ white = {}, dark = {}, view, width, draw, cls = '' }) {
+function boardPic({ white = {}, dark = {}, pins = [], view, width, draw, cls = '' }) {
     const [, , w, h] = view;
     const svg = art.el('svg', { viewBox: view.join(' '), width, height: Math.round(width * h / w), class: `pic-board ${cls}`, 'aria-hidden': 'true' });
     art.drawBoard(svg);
-    art.drawCheckers(art.el('g', {}, svg), boardOf(white, dark), 0);
+    const board = boardOf(white, dark);
+    // pins：相手の駒を押さえている点（白から見た番号）
+    if (pins.length) board.push(Array.from({ length: 26 }, (_, i) => (pins.includes(i) ? 2 : 0)));
+    art.drawCheckers(art.el('g', {}, svg), board, 0);
     if (draw) draw(art.el('g', {}, svg));
     return svg.outerHTML;
 }
@@ -118,6 +121,15 @@ const SCENES = {
             }
         })}${caption(['ブロットに止まると、相手の駒は<b>バー</b>へ'])}</div>`;
     },
+
+    // プラコト：1個の相手の駒に重ねると、動けなくなる
+    pin: () => `<div class="pic pic-stack">${boardPic({
+        white: { 3: 1, 6: 2 },
+        dark: { 3: 1 },
+        pins: [3],
+        view: HOME,
+        width: 270
+    })}${caption(['下の駒は、上の駒がいなくなるまで<b>動けない</b>'])}</div>`,
 
     // ベアオフ：6の目で、6に駒がなければ一番高い4から出せる
     bearoff: () => `<div class="pic pic-stack">${boardPic({
