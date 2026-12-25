@@ -45,6 +45,9 @@
                     <button id="resume" type="button" class="primary" hidden>続きから</button>
                 </div>
                 <div class="buttons">
+                    <button id="open-stages" type="button" class="secondary">勝ち抜き</button>
+                </div>
+                <div class="buttons">
                     <button id="open-tactics" type="button" class="secondary">戦術を作る</button>
                     <button id="watch" type="button" class="tertiary">観戦</button>
                 </div>
@@ -73,6 +76,18 @@
             </div>
         </section>
 
+        <!-- 勝ち抜き（ひとり用）の相手の一覧 -->
+        <section id="screen-stages" class="screen" hidden>
+            <header class="topbar">
+                <button id="stages-back" type="button" class="icon-button" aria-label="タイトルへ" title="タイトルへ">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+                </button>
+                <h2 class="bar-title">勝ち抜き</h2>
+                <span id="stage-total" class="stage-total"></span>
+            </header>
+            <div class="scroll"><ol id="stage-list" class="stage-list"></ol></div>
+        </section>
+
         <!-- エディタ -->
         <section id="screen-editor" class="screen" hidden>
             <header class="topbar">
@@ -95,6 +110,7 @@
                 <button id="trial" type="button" class="secondary">試す</button>
                 <button id="hint" type="button" class="secondary">ヒント</button>
                 <button id="save-tactic" type="button" class="primary">保存</button>
+                <button id="challenge" type="button" class="primary" hidden>挑む</button>
             </footer>
         </section>
 
@@ -177,6 +193,31 @@
             <button id="share-battle" type="button" class="secondary">共有</button>
         </div>
         <button id="result-home" type="button" class="link">タイトルへ</button>
+    </dialog>
+
+    <!-- 勝ち抜き：挑む前の説明 -->
+    <dialog id="stage-dialog" class="dialog">
+        <h2 class="dialog-title" id="stage-title"></h2>
+        <p id="stage-quote" class="stage-quote"></p>
+        <p id="stage-hint" class="import-text"></p>
+        <ul id="stage-goals" class="stage-goals"></ul>
+        <div class="row"><label class="row-label" for="stage-tactic">戦術</label>
+            <select id="stage-tactic" class="select"></select>
+            <button id="stage-edit" type="button" class="tertiary small">直す</button>
+        </div>
+        <div class="buttons stage-actions">
+            <button id="stage-go" type="button" class="primary">挑む（3戦）</button>
+            <button id="stage-instant" type="button" class="secondary">結果だけ</button>
+        </div>
+        <button id="stage-close" type="button" class="link stage-link">閉じる</button>
+    </dialog>
+
+    <!-- 勝ち抜き：結果 -->
+    <dialog id="stage-result-dialog" class="dialog result-dialog">
+        <h2 id="stage-result-title" class="result-title"></h2>
+        <div id="stage-result-body"></div>
+        <div id="stage-result-buttons" class="buttons wrap"></div>
+        <button id="stage-result-list" type="button" class="link stage-link">相手の一覧へ</button>
     </dialog>
 
     <!-- 出撃ルールの1行 -->
