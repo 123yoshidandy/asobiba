@@ -35,8 +35,14 @@
  * 時間（オンライン対戦）：ベット・手の選択・次へ、には時間があり、切れたら自動で進む
  *   ベットは前回と同じ額、手はスタンド。端末から時刻は送らせず、サーバーが付けた t（始まりからの経過ミリ秒）を記録して再現する
  *
+ * 「スパニッシュ21」（options.spanish）
+ * - 10 の札（絵札は残す）を抜いた48枚の組で遊ぶ
+ * - プレイヤーの 21 は必ず勝ち。ブラックジャックは、親のブラックジャックと重なっても 3対2
+ * - 21 の特別な配当（ダブルした手にはない）：5枚で 3対2、6枚で 2対1、7枚以上で 3対1。6-7-8 と 7-7-7 は 3対2（同じマークなら 2対1、♠なら 3対1）
+ * - 親の札を表向きにする遊びとは組み合わせない
+ *
  * 公式のルールの揺れは、次のように決めた
- * - サレンダー・ダブルのあとのヒット・ブラックジャック以外の特別な払いは入れない
+ * - サレンダー・ダブルのあとのヒット・ブラックジャック以外の特別な払い（スパニッシュ21 を除く）は入れない
  * - シューは、残りが少なくなったら（カットカード）ラウンドの初めにシャッフルし直す
  */
 
@@ -56,6 +62,7 @@ export const TIME_LIMITS = { bet: 20000, play: 40000, result: 15000 };
 export const SUITS = ['S', 'H', 'D', 'C'];
 export const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q', 'K'];
 export const DECK = SUITS.flatMap(s => RANKS.map(r => r + s));
+export const SPANISH_DECK = DECK.filter(card => card[0] !== 'T');
 const MAX_LOGS = 200;
 const MAX_EVENTS = 80;
 // 操作の種類ごとに、記録する項目（timeup はサーバーだけが記録する）
@@ -96,6 +103,16 @@ export const betRange2 = (chips) => {
     const min = Math.max(1, half);
     return { min, max: Math.min(MAX_BET, chips - half), min2: half, two: true };
 };
+// スパニッシュ21 の 21 の配当（賭け1に対する払い）。当てはまらなければ null
+export function spanishBonus(cards) {
+    if (handValue(cards).total !== 21) return null;
+    const n = cards.length;
+    if (n >= 5) return { label: `${n >= 7 ? '7枚以上' : `${n}枚`}21`, pays: n >= 7 ? 3 : n === 6 ? 2 : 1.5 };
+    const ranks = cards.map(c => c[0]).sort().join('');
+    if (n !== 3 || (ranks !== '678' && ranks !== '777')) return null;
+    const suited = cards.every(c => suitOf(c) === suitOf(cards[0]));
+    return { label: ranks === '678' ? '6-7-8' : '7-7-7', pays: !suited ? 1.5 : suitOf(cards[0]) === 'S' ? 3 : 2 };
+}
 // 2人目の親の賭けと勝敗も含めた、手の増減
 export const handNet = (hand) => hand.net + (hand.net2 ?? 0);
 
@@ -111,7 +128,8 @@ export default class Game {
             soft17: options.soft17 === 'hit' ? 'hit' : 'stand',
             startChips: clampInt(options.startChips, START_CHIPS, MIN_BET, 1e12)
         };
-        if (options.exposed) this.options.exposed = true; // ないもの（古い保存）は、伏せ札のある遊び方
+        if (options.spanish) this.options.spanish = true; // ないもの（古い保存）は、52枚のふつうの遊び方
+        if (options.exposed && !options.spanish) this.options.exposed = true; // ないもの（古い保存）は、伏せ札のある遊び方
         if (options.dealers === 2) this.options.dealers = 2; // ないものは、親は1人
         if (options.level !== undefined) this.options.level = String(options.level); // CPU の強さ（オンライン対戦で、部屋の設定を残す）
         this.random = createRandom(seed);
@@ -401,9 +419,14 @@ export default class Game {
         return hand;
     }
 
+    // 1組の札
+    deckCards() {
+        return this.options.spanish ? SPANISH_DECK : DECK;
+    }
+
     newShoe() {
         const cards = [];
-        for (let i = 0; i < this.options.decks; i++) cards.push(...DECK);
+        for (let i = 0; i < this.options.decks; i++) cards.push(...this.deckCards());
         this.shoe = shuffle(cards, this.random);
         this.emit({ type: 'shuffle' });
         this.log('シューをシャッフルしました');
@@ -411,7 +434,7 @@ export default class Game {
 
     // シューの残りが、この枚数を下回ったら、ラウンドの初めにシャッフルし直す（カットカード）
     cutAt() {
-        const total = 52 * this.options.decks;
+        const total = this.deckCards().length * this.options.decks;
         return Math.min(total * 0.5, Math.max(total * 0.25, this.players.length * 6 + 12));
     }
 
@@ -551,15 +574,22 @@ export default class Game {
         const { total } = handValue(hand.cards);
         let outcome;
         let back;
+        const spanish = this.options.spanish === true;
+        let bonus = null;
         if (total > 21) {
             outcome = 'bust';
             back = 0;
         } else if (isNatural(hand)) {
-            outcome = dealerNatural ? 'push' : 'blackjack';
-            back = dealerNatural ? bet : bet * (exposed ? 2 : 2.5);
+            const tied = dealerNatural && !spanish;
+            outcome = tied ? 'push' : 'blackjack';
+            back = tied ? bet : bet * (exposed ? 2 : 2.5);
         } else if (dealerNatural) {
             outcome = 'lose';
             back = 0;
+        } else if (spanish && total === 21) {
+            bonus = hand.doubled ? null : spanishBonus(hand.cards);
+            outcome = 'win';
+            back = bet * (1 + (bonus?.pays ?? 1));
         } else if (dealer.total > 21 || total > dealer.total) {
             outcome = 'win';
             back = bet * 2;
@@ -571,7 +601,7 @@ export default class Game {
             back = 0;
         }
         // 3対2の払いで端数（0.5）が出たら、切り捨てる
-        return { outcome, back: Math.floor(back) };
+        return { outcome, back: Math.floor(back), ...(bonus && { bonus: bonus.label }) };
     }
 
     // 勝敗を決めて、チップを払う
@@ -584,18 +614,20 @@ export default class Game {
             hand.outcome = hand.bet > 0 ? first.outcome : null;
             hand.net = first.back - hand.bet;
             p.chips += first.back;
+            if (first.bonus && hand.bet > 0) hand.bonus = first.bonus;
             if (!this.two) return;
             const second = this.judge(hand, hand.bet2, this.dealer2);
             hand.outcome2 = hand.bet2 > 0 ? second.outcome : null;
             hand.net2 = second.back - hand.bet2;
             p.chips += second.back;
+            if (second.bonus && hand.bet2 > 0) hand.bonus = second.bonus;
         }));
         this.emit({ type: 'settle' });
         this.players.forEach(p => {
             const net = p.hands.reduce((sum, h) => sum + handNet(h), 0);
             const text = (h) => (this.two
                 ? [h.outcome, h.outcome2].map((o, i) => (o ? `親${i + 1}${OUTCOME_TEXT[o]}` : '')).filter(Boolean).join('／')
-                : OUTCOME_TEXT[h.outcome]);
+                : OUTCOME_TEXT[h.outcome]) + (h.bonus ? `（${h.bonus}の配当）` : '');
             this.log(`${p.name}：${p.hands.map(text).join('・')}（${net >= 0 ? '+' : ''}${net}）→ ${p.chips}`);
         });
         this.players.forEach(p => {
@@ -642,14 +674,14 @@ export default class Game {
         return {
             phase: this.phase,
             round: this.round,
-            rules: { decks: this.options.decks, rounds: this.options.rounds, soft17: this.options.soft17, startChips: this.options.startChips, ...(this.options.exposed && { exposed: true }), ...(this.two && { dealers: 2 }) },
+            rules: { decks: this.options.decks, rounds: this.options.rounds, soft17: this.options.soft17, startChips: this.options.startChips, ...(this.options.exposed && { exposed: true }), ...(this.options.spanish && { spanish: true }), ...(this.two && { dealers: 2 }) },
             shoeLeft: this.shoe.length,
             dealer: shown(this.dealer, this.dealerHidden),
             ...(this.two && { dealer2: shown(this.dealer2, this.dealer2Hidden) }),
             players: this.players.map(p => ({
                 id: p.id, name: p.name, isCPU: p.isCPU, chips: p.chips, status: p.status, ready: p.ready,
                 betPlaced: p.hands.length > 0,
-                hands: p.hands.map(h => ({ cards: [...h.cards], bet: h.bet, doubled: h.doubled, done: h.done, outcome: h.outcome, net: h.net, ...(this.two && { bet2: h.bet2, outcome2: h.outcome2, net2: h.net2 }) }))
+                hands: p.hands.map(h => ({ cards: [...h.cards], bet: h.bet, doubled: h.doubled, done: h.done, outcome: h.outcome, net: h.net, ...(h.bonus && { bonus: h.bonus }), ...(this.two && { bet2: h.bet2, outcome2: h.outcome2, net2: h.net2 }) }))
             }))
         };
     }

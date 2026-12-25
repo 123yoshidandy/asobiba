@@ -27,9 +27,12 @@ export default {
 
     // 部屋の設定：CPU の強さ・デッキ数・ラウンド数・ソフト17・親の札を表向き・親の人数（どれもロビーでホストが決める）
     settings: {
-        defaults: () => ({ level: 'normal', decks: '6', rounds: '20', soft17: 'stand', exposed: 'off', dealers: '1' }),
+        defaults: () => ({ level: 'normal', decks: '6', rounds: '20', soft17: 'stand', exposed: 'off', dealers: '1', spanish: 'off' }),
         validate: (patch, current) => {
             const next = { ...current, ...patch };
+            // スパニッシュ21 と、親の札を2枚見せるは、組み合わせない（あとから選んだ方を残す）
+            if (patch?.spanish === 'on') next.exposed = 'off';
+            else if (patch?.exposed === 'on') next.spanish = 'off';
             // 古い強さの名前（hard など）は読み替える
             return {
                 level: normalizeLevel(next.level),
@@ -37,7 +40,8 @@ export default {
                 rounds: String(pickNumber(next.rounds, ROUND_COUNTS, 20)),
                 soft17: SOFT17.includes(next.soft17) ? next.soft17 : 'stand',
                 exposed: next.exposed === 'on' ? 'on' : 'off',
-                dealers: next.dealers === '2' ? '2' : '1'
+                dealers: next.dealers === '2' ? '2' : '1',
+                spanish: next.spanish === 'on' ? 'on' : 'off'
             };
         }
     },
@@ -52,6 +56,7 @@ export default {
                 rounds: pickNumber(settings?.rounds, ROUND_COUNTS, 20),
                 soft17: SOFT17.includes(settings?.soft17) ? settings.soft17 : 'stand',
                 exposed: settings?.exposed === 'on',
+                spanish: settings?.spanish === 'on',
                 dealers: settings?.dealers === '2' ? 2 : 1,
                 startChips: START_CHIPS,
                 level: normalizeLevel(settings?.level)
