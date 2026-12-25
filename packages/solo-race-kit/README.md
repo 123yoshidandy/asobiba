@@ -22,8 +22,9 @@
 | `src/solo-race.js` | ロジック（DOM なし。サーバーの定義と画面が共有）。**adapter の形は、このファイルの先頭のコメント** |
 | `src/solo-race-definition.js` | `createSoloRaceDefinition({ GameError, adapter, maxPlayers })`：netplay-kit のゲームの定義を作る |
 | `src/solo-race-screen.js` | 画面の部品：`SoloRaceSession`（進め方。DOM なし）・`RaceHud`（残り時間と全員の結果の帯）・`showRaceResult`（順位の窓。選ばずに閉じたら「結果」のボタンで開き直せる） |
+| `src/race-log.js` | 時間つきの操作を1本の文字列にする記録（`createRaceLog`。差分送りのアクション用。DOM なし。サーバーも読む） |
 | `testing.js` | `testSoloRace({ definition, adapter })`：adapter の決まりと、オンラインの流れ（test-kit の `testOnline` と一緒に呼ぶ） |
-| `scripts/sync.mjs` | `src/` の3つを、ゲームの `public/js/solo-race/` に写す（`solo-race-kit.lock.json`） |
+| `scripts/sync.mjs` | `src/` の上の3つを、ゲームの `public/js/solo-race/` に写す（`solo-race-kit.lock.json`）。`race-log.js` は、`public/js/race-log.js` を持つゲーム（使い始めは空のファイルを置く）にだけ写す（`solo-race-log.lock.json`） |
 
 ## ゲームに入れる
 
