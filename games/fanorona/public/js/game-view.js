@@ -15,6 +15,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         board: [...game.board],
         current: game.current,
         whiteSeat: game.whiteSeat ?? 0,
+        ...(game.options.vela && { vela: true, velaActive: game.velaNow() }),
         phase: game.phase,
         ply: game.ply,
         steps: game.commands.length,

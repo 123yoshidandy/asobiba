@@ -6,7 +6,7 @@
  * - 連続して取る途中は、続けて取る先の点を押すか、「ここで止める」を押す
  */
 
-import { sideOfSeat, startBoard, MAX_TURNS, QUIET_LIMIT } from './rules.js';
+import { sideOfSeat, startBoard, MAX_TURNS, QUIET_LIMIT, BLACK, VELA_LEFT } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, sidePieceSvg, SIDE_NAME } from './art.js';
@@ -42,13 +42,14 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const reduceMotion = () => !Motion.enabled(); // 動きを減らす設定のとき
 
 function loadSettings(key = SETTINGS_KEY) {
-    const defaults = { mode: 'cpu', level: 'normal', color: 1 };
+    const defaults = { mode: 'cpu', level: 'normal', color: 1, vela: 'off' };
     try {
         const saved = loadJson(key, {});
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
             level: normalizeLevel(saved.level ?? defaults.level),
-            color: [1, 2].includes(saved.color) ? saved.color : defaults.color
+            color: [1, 2].includes(saved.color) ? saved.color : defaults.color,
+            vela: saved.vela === 'on' ? 'on' : 'off'
         };
     } catch {
         return defaults;
@@ -82,7 +83,8 @@ class UI {
             cpuStepDelayMs: 700,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [clockSetting(FISCHER_PRESETS), cpuLevelSetting()],
+            settings: [clockSetting(FISCHER_PRESETS), cpuLevelSetting(),
+                { key: 'vela', label: '決まり', options: [{ value: 'off', label: 'ふつう' }, { value: 'on', label: 'ヴェラ' }] }],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -176,12 +178,27 @@ class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { mode, level, color } = this.settings;
+        const { mode, level, color, vela } = this.settings;
         const players = mode === 'two'
             ? [{ name: 'プレイヤー1', isCPU: false }, { name: 'プレイヤー2', isCPU: false }]
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         if (mode === 'cpu' && color === 2) players.reverse();
-        this.startGame({ players, options: { startedAt: Date.now() } });
+        this.startGame({ players, options: { startedAt: Date.now(), ...(vela === 'on' && { vela: true }) } });
+    }
+
+    // 終わった対局から、ヴェラで再戦するときの、挑戦者（白・先手）の席。出せないときは null
+    // ふつうの対局のあとは負けた側。ヴェラで黒が勝ったら、同じ挑戦者がもう一度挑む
+    velaChallenger(view) {
+        if (this.controller?.isOnline || !view.over || view.winner === null) return null;
+        const loser = 1 - view.winner;
+        return view.vela && sideOfSeat(view.winner, view.whiteSeat ?? 0) !== BLACK ? null : loser;
+    }
+
+    velaRematch() {
+        const seat = this.view && this.velaChallenger(this.view);
+        if (seat === null || seat === undefined) return;
+        const { players } = this.controller.game.persist();
+        this.startGame({ players, options: { startedAt: Date.now(), vela: true, firstSeat: seat } });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -223,6 +240,7 @@ class UI {
         pick('#mode', 'mode');
         pick('#cpu-level', 'level');
         pick('#color', 'color', Number);
+        pick('#vela', 'vela');
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
@@ -241,6 +259,7 @@ class UI {
             this.playAgain();
         });
         $('#online-button').addEventListener('click', () => this.online.open());
+        $('#vela-again').addEventListener('click', () => this.velaRematch());
         $('#result-board').addEventListener('click', () => $('#result').close());
         // 盤の画面の「もう一度」は、結果の窓のボタンと同じ処理
         $('#again-board').addEventListener('click', () => $('#again').click());
@@ -348,7 +367,8 @@ class UI {
                 music.play('select');
             } else {
                 music.play('error');
-                this.toast(view.moves.some(m => m.kind !== 'paika') ? '取れる駒があるときは、取る動きをします' : 'その駒は、いまは動かせません');
+                const blocked = view.velaActive && this.turnSide(view) === BLACK ? '白が取れる形を残す手だけ指せます' : 'その駒は、いまは動かせません';
+                this.toast(view.moves.some(m => m.kind !== 'paika') ? '取れる駒があるときは、取る動きをします' : blocked);
                 return;
             }
             this.render();
@@ -375,11 +395,13 @@ class UI {
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
-        const { mode, level, color } = this.settings;
+        const { mode, level, color, vela } = this.settings;
         const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
         mark('#mode', mode);
         mark('#cpu-level', level);
         mark('#color', color);
+        mark('#vela', vela);
+        $('#vela-note').hidden = vela !== 'on';
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
     }
 
@@ -412,6 +434,7 @@ class UI {
             ${pic('chain')}
             <h3>勝ち負け</h3>
             <p>相手の駒を全部取れば勝ちです。取る手のないまま${QUIET_LIMIT}番（両者の合計）続くか、${MAX_TURNS}番に達すると<b>引き分け</b>です。取る手のない番の残りが${QUIET_WARN}番以下になると、盤の上の案内に出ます。</p>
+            <p><b>ヴェラ</b>は再戦の特別な決まりです（前に負けた側が白・先手）。黒の駒が${VELA_LEFT}個になるまで、白は必ず取りますが、<b>いちばん近い1個だけ</b>で、続けては取れません。黒は<b>取れず</b>、白が取れる形を残す動きだけを指します（指せなければ黒の負け）。黒が${VELA_LEFT}個になったら、ふつうの決まりに戻ります。タイトルの「くわしい設定」で選ぶか、対局のあとの「ヴェラで再戦」で遊びます。</p>
             <h3>操作</h3>
             <p>動かせる駒を押すと選ばれ、動かせる点に黒い点（取れる点は赤い輪）が出ます。その点を押すと動かします。接近と後退の両方で取れるときは、取り方のボタンが出ます（取られる駒は、接近が赤い輪・後退が青い輪）。ボタンのかわりに、輪の付いた駒を押しても選べます。続けて取れるときは、次の点を押すか「ここで止める」を押します。上の帯の矢印で、自分の直前の番を戻せます（待った。CPU 戦では、あなたの番とそのあとの CPU の番を戻します）。電球は、おすすめの手を教えます。</p>
             <p>終局のあとは、対局者の欄の両側の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
@@ -502,6 +525,7 @@ class UI {
             // 引き分けまでの残りは、下の行に出す。連続して取る途中の番は、取らない番に数えない
             const left = QUIET_LIMIT - view.quiet;
             if (!view.chain && left <= QUIET_WARN) text += `\n取らない番はあと${left}番で引き分け`;
+            else if (view.velaActive) text += `\nヴェラ：黒があと${view.pieces[BLACK - 1] - VELA_LEFT}個で通常に`;
         }
         $('#status').textContent = text;
     }
@@ -593,7 +617,10 @@ class UI {
         else if (v.winner === v.you) title = 'あなたの勝ち';
         else title = this.controller?.isOnline ? `${this.nameOf(v.winner)}の勝ち` : 'CPU の勝ち';
         $('#result-title').textContent = title;
-        $('#result-text').innerHTML = `<span class="score">${side ? sidePieceSvg(side) : ''}${END_TEXT[v.winReason] ?? ''}</span>`;
+        const challenger = this.velaChallenger(v);
+        $('#vela-again').hidden = challenger === null;
+        $('#vela-again').textContent = v.vela ? 'ヴェラにもう一度挑む' : 'ヴェラで再戦';
+        $('#result-text').innerHTML = `<span class="score">${side ? sidePieceSvg(side) : ''}${END_TEXT[v.winReason] ?? ''}${v.vela && side ? (side === BLACK ? '。ヴェラは残った' : '。ヴェラを食べた') : ''}</span>`;
         $('#result').showModal();
     }
 

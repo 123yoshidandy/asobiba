@@ -13,7 +13,7 @@
  * - 引き分け：取る手のないまま QUIET_LIMIT 番（両者の番を合わせて）続いたとき、または MAX_TURNS 番に達したとき
  */
 
-import { WHITE, BLACK, QUIET_LIMIT, MAX_TURNS, CELLS, sideOfSeat, otherSide, startBoard, openingSteps, captureSteps, applyStep, countPieces, coordName, visitedMask } from './rules.js';
+import { WHITE, BLACK, QUIET_LIMIT, MAX_TURNS, CELLS, sideOfSeat, otherSide, startBoard, openingSteps, captureSteps, applyStep, countPieces, coordName, visitedMask, velaActive, velaSteps, VELA_LEFT } from './rules.js';
 import { withClock } from './clock-kit.js';
 
 export const PLAYERS = 2;
@@ -68,7 +68,12 @@ class Game {
         if (this.isOver()) return [];
         const side = this.seatSide(this.current);
         if (this.chain) return captureSteps(this.board, this.chain.sq, side, visitedMask(this.chain.visited), this.chain.lastDir);
-        return openingSteps(this.board, side);
+        return this.velaNow() ? velaSteps(this.board, side) : openingSteps(this.board, side);
+    }
+
+    // ヴェラ（options.vela）の前半で、黒が取れない間か
+    velaNow() {
+        return velaActive(this.board, this.options.vela);
     }
 
     // 連続して取る途中で、ここで止められるか
@@ -106,6 +111,7 @@ class Game {
 
     play(seat, step) {
         const side = this.seatSide(seat);
+        const vela = this.velaNow();
         applyStep(this.board, step, side);
         if (!this.turnPath.length) this.turnPath.push(step.from);
         this.turnPath.push(step.to);
@@ -114,7 +120,8 @@ class Game {
         const how = step.kind === 'paika' ? '' : `（${KIND_NAME[step.kind]}で${step.caps.length}個取る）`;
         this.log(`${this.players[seat].name}：${coordName(step.from)}→${coordName(step.to)}${how}`);
         this.pushEvent({ type: 'move', seat, side, from: step.from, to: step.to, kind: step.kind, captured: [...step.caps] });
-        if (step.kind !== 'paika' && countPieces(this.board)[otherSide(side)] > 0) {
+        if (vela && !this.velaNow()) this.log(`黒が${VELA_LEFT}個になった。ここからはふつうの決まり`);
+        if (!vela && step.kind !== 'paika' && countPieces(this.board)[otherSide(side)] > 0) {
             const visited = this.chain ? [...this.chain.visited, step.to] : [step.from, step.to];
             if (captureSteps(this.board, step.to, side, visitedMask(visited), step.d).length) {
                 this.chain = { sq: step.to, visited, lastDir: step.d };

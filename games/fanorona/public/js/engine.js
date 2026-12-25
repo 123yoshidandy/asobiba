@@ -12,7 +12,7 @@
  * 読む量は深さと探索する節の数の上限で決まり、時間は使わない（端末の速さで手が変わらないように）
  */
 
-import { CELLS, WHITE, BLACK, rowOf, colOf, hasDiagonals, captureSteps, openingSteps, applyStep, undoStep, visitedMask } from './rules.js';
+import { CELLS, WHITE, BLACK, rowOf, colOf, hasDiagonals, captureSteps, openingSteps, applyStep, undoStep, visitedMask, velaActive, velaSteps } from './rules.js';
 
 export const WIN = 100000;
 const PIECE = 100;
@@ -30,7 +30,9 @@ const POS = Int8Array.from({ length: CELLS }, (_, sq) => {
  * chain（{ sq, visited, lastDir }）があれば、連続して取る途中から。その場合、steps が空の番（ここで止める）も含む。
  * 盤は一時的に書き換えるが、戻して返す。
  */
-export function enumerateTurns(board, side, chain = null) {
+export function enumerateTurns(board, side, chain = null, vela = false) {
+    // ヴェラの前半は、1番が1つの動き
+    if (!chain && velaActive(board, vela)) return velaSteps(board, side).map(st => ({ steps: [st], caps: st.caps.length }));
     const turns = [];
     const visited = new Uint8Array(CELLS);
     const prefix = [];
@@ -73,8 +75,9 @@ export function enumerateTurns(board, side, chain = null) {
 }
 
 class Search {
-    constructor(board, nodeLimit = Infinity) {
+    constructor(board, nodeLimit = Infinity, vela = false) {
         this.b = Int8Array.from(board);
+        this.vela = vela;
         this.nodes = 0;
         this.limit = nodeLimit;
         this.aborted = false;
@@ -83,7 +86,7 @@ class Search {
     }
 
     gen(side, chain = null) {
-        const turns = enumerateTurns(this.b, side, chain);
+        const turns = enumerateTurns(this.b, side, chain, this.vela);
         turns.sort((x, y) => y.caps - x.caps);
         return turns;
     }
@@ -144,8 +147,8 @@ class Search {
 // chain：連続して取る途中の状態（なければ null）
 // opt: depth（読む番の数）、exact（true なら、すべての番を同じ窓で読み、点を正確に出す）、
 //      nodeLimit（探索する節の数の上限。深さを 1 から増やしながら読み、上限を超えたら、最後に読み切れた深さの結果を返す）
-export function analyze(board, side, chain, { depth = 1, exact = true, nodeLimit = Infinity } = {}) {
-    const s = new Search(board, nodeLimit);
+export function analyze(board, side, chain, { depth = 1, exact = true, nodeLimit = Infinity, vela = false } = {}) {
+    const s = new Search(board, nodeLimit, vela);
     const rootTurns = s.gen(side, chain);
     let result = null;
     let order = null;

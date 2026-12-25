@@ -40,7 +40,7 @@ const moveCommand = (m) => ({ type: 'move', from: m.from, to: m.to, kind: m.kind
 export function think(view, level = 'normal') {
     level = normalizeLevel(level);
     const opt = LEVELS[level];
-    return analyze(view.board, sideOf(view), view.chain, { depth: opt.depth, exact: opt.exact ?? true, nodeLimit: opt.nodeLimit ?? Infinity });
+    return analyze(view.board, sideOf(view), view.chain, { depth: opt.depth, exact: opt.exact ?? true, nodeLimit: opt.nodeLimit ?? Infinity, vela: Boolean(view.vela) });
 }
 
 // 次の操作 { type: 'move', from, to, kind } か { type: 'stop' }（打てなければ null）

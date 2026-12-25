@@ -12,19 +12,43 @@ import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-playe
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
 import { withClockDefinition, FISCHER_PRESETS } from '../../public/js/clock-kit.js';
 
-const level = levelSettings(normalizeLevel);
+// ロビーの設定 vela（'off'・'on'。再戦の特別局。設定がない古い部屋は off）
+const velaOf = (settings) => (settings?.vela === 'on' ? 'on' : 'off');
+const level = levelSettings(normalizeLevel, {
+    base: {
+        defaults: () => ({ vela: 'off' }),
+        validate: (patch, current) => ({ ...current, vela: velaOf(patch && Object.hasOwn(patch, 'vela') ? patch : current) })
+    }
+});
 
 const definition = {
     minPlayers: PLAYERS,
     maxPlayers: PLAYERS,
     allowCpu: true,
 
-    // ロビーで CPU の強さを選ぶ
+    // ロビーで CPU の強さと、決まり（ふつう・ヴェラ）を選ぶ
     settings: level,
 
     // 部屋の CPU の強さは、ロビーで選ぶ。乱数は使わない
     // 先手（白）の席は beginMatch が決めた firstSeat（毎回ランダム）。席順は変えない
-    create: ({ players, settings, firstSeat }) => new Game(level.players(players, settings), { firstSeat: firstSeat ?? 0 }),
+    // ヴェラは、前の対戦の敗者（carry.challenger）が白
+    create: ({ players, settings, firstSeat, carry }) => {
+        const vela = velaOf(settings) === 'on';
+        const ids = players.map(p => p.id);
+        const challenger = vela && carry?.challenger !== undefined ? ids.indexOf(carry.challenger) : -1;
+        return new Game(level.players(players, settings), {
+            firstSeat: challenger >= 0 ? challenger : firstSeat ?? 0,
+            ...(vela && { vela: true }),
+            ...(ids.every(id => id !== undefined) && { ids }) // 次の対戦で敗者を見分けるための、参加者の id
+        });
+    },
+
+    // 次の対戦でヴェラに挑む人：ふつうの対局は敗者。ヴェラで黒が勝ったら同じ人、白が勝ったら解消。引き分けは変えない
+    carryOver: (game, carry) => {
+        if (!Number.isInteger(game.winner)) return carry ?? null;
+        if (game.options.vela && game.winner === game.whiteSeat) return null;
+        return { challenger: game.options.ids?.[1 - game.winner] };
+    },
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
     persist: (game) => game.persist(),

@@ -16,6 +16,11 @@
  *   ・続ける動きは、必ず取る動きでなければならない
  * 勝ち：相手の駒を全部取れば勝ち。動かせる手がなければ負け
  * 引き分け：取る手のないまま QUIET_LIMIT 番続いたとき、または MAX_TURNS 番に達したとき
+ *
+ * ヴェラ（再戦の特別局）：前の勝者が黒、前の敗者が白（先手）。黒の駒が VELA_LEFT 個になるまでは、
+ *   ・白は必ず取る動きをする。取れるのは、動いた駒にいちばん近い1個だけで、続けては取れない
+ *   ・黒は取れない（隣の空き点へ動くだけ）。ただし、白が取れる形を残す動きしか指せない（指せる動きがなければ黒の負け）
+ *   黒が VELA_LEFT 個になったら、そのあとはふつうの決まり
  */
 
 export const COLS = 9;
@@ -131,6 +136,28 @@ export function openingSteps(board, side) {
         if (board[from] === side) captureSteps(board, from, side, null, -1, list);
     }
     return list.length ? list : paikaSteps(board, side);
+}
+
+export const VELA_LEFT = 5;
+// ヴェラの前半（黒が取れない間）か
+export const velaActive = (board, vela) => Boolean(vela) && countPieces(board)[BLACK] > VELA_LEFT;
+
+// ヴェラの前半に指せる動き。盤は一時的に書き換えるが、戻して返す
+export function velaSteps(board, side) {
+    if (side === WHITE) {
+        const list = [];
+        for (let from = 0; from < CELLS; from++) {
+            if (board[from] === WHITE) captureSteps(board, from, WHITE, null, -1, list);
+        }
+        return list.map(step => ({ ...step, caps: step.caps.slice(0, 1) })); // caps の先頭が、いちばん近い駒
+    }
+    return paikaSteps(board, BLACK).filter(step => {
+        applyStep(board, step, BLACK);
+        let open = false;
+        for (let from = 0; from < CELLS && !open; from++) open = board[from] === WHITE && captureSteps(board, from, WHITE).length > 0;
+        undoStep(board, step, BLACK);
+        return open;
+    });
 }
 
 // 動きを盤に反映する（盤を書き換える）。戻すときは undoStep
