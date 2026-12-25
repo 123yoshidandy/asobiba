@@ -35,10 +35,13 @@
             <h1 data-title-size="l" class="logo">カナスタ</h1>
             <p class="subtitle">かなすた</p>
             <div class="setup">
+                <div class="row"><span class="row-label">ルール</span>
+                    <div class="segment" id="variant" role="radiogroup" aria-label="ルール"></div>
+                </div>
                 <div class="row"><span class="row-label">CPU</span>
                     <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
                 </div>
-                <div class="row"><span class="row-label">目標点</span>
+                <div class="row" id="target-row"><span class="row-label">目標点</span>
                     <div class="segment" id="target" role="radiogroup" aria-label="目標の点"></div>
                 </div>
                 <div class="buttons">
@@ -83,7 +86,7 @@
     </main>
 
     <!-- ハンドの結果 -->
-    <dialog id="round-result" class="sheet">
+    <dialog id="round-result" closedby="none" class="sheet">
         <h2 id="round-title" tabindex="-1" autofocus></h2>
         <ol id="round-list" class="result-list"></ol>
         <p id="round-note" class="muted note"></p>
@@ -91,7 +94,7 @@
     </dialog>
 
     <!-- 最後の結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <ol id="result-list" class="result-list"></ol>
         <div class="buttons">
@@ -144,8 +147,12 @@
             <h3 data-tab="操作">操作</h3>
             <p>手札の札を押して選びます（何枚でも）。取る前に札を選んでおくと、その札で山を取ります（選ばなければ、取れる組を自動で探し、出る札に点線の印を付けます）。どちらも、何を出すかを下に出します。組の見出しの（W2）は、ワイルドの枚数です。「組を出す」で、選んだ札を数字ごとに組にします。すでにある組に足すときは、札を選んでから、自分の組を押します（ワイルドだけを足すときも、組を押します）。</p>
             <p>手札の並びは「数字順・マーク順」から選べます。電球のボタンで、おすすめの手が光ります。</p>
+            <h3 data-tab="番">ハンド&フット</h3>
+            <p>「ルール」で選ぶ遊び方です。3組とジョーカー6枚を使い、手札11枚のほかに、伏せた<strong>フット</strong>11枚を持ちます。番の初めに<strong>2枚</strong>引き、手札をなくすとフットを手札にします（組に出しきれば、そのまま続けます）。</p>
+            <p>山は、上の札と同じ数字の本物を<strong>2枚</strong>持つときに、上から<strong>7枚まで</strong>取れます（上の札は、はじめの組の点に数えません）。凍結はありません。</p>
+            <p>上がるには、フットを使っていて、ワイルドなしとワイルド入りのカナスタが<strong>1つずつ</strong>必要です。4ラウンドの合計で勝ち負けを決め、はじめの組は順に50・90・120・150点です。赤の3は1枚100点だけで、残ったフットの札も引きます。</p>
             <h3 data-tab="操作">簡略化したこと</h3>
-            <p>引くのは1枚です。黒の3の組・隠したままの上がり・閉じたカナスタの区別はありません。最初の上札がワイルドか3のときは、めくり直します。山札がなくなったときは、山を取らずにラウンドを終えます。</p>
+            <p>引くのは1枚です（ハンド&フットは2枚）。黒の3の組・隠したままの上がり・閉じたカナスタの区別はありません。最初の上札がワイルドか3のときは、めくり直します。山札がなくなったときは、山を取らずにラウンドを終えます。</p>
         </div>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>

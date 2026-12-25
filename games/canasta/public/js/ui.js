@@ -9,7 +9,8 @@
 
 import {
     TARGET_CHOICES, MIN_PLAYERS, MAX_PLAYERS, OUT_BONUS, cardText, sortCards, normalizeTarget, isWild, isCanasta, isNaturalCanasta,
-    handPoints, autoGroups, evaluateMeld, pileProblem, pileTakeProblem, rankText, isBlack3, isFrozen, meldCounts
+    handPoints, autoGroups, evaluateMeld, pileProblem, pileTakeProblem, rankText, isBlack3, isFrozen, meldCounts,
+    VARIANTS, normalizeVariant, outProblem, HF_ROUNDS, HF_TAKE
 } from './game.js';
 import { LEVELS, normalizeLevel, suggest, findTake } from './cpu-player.js';
 import { music } from './music.js';
@@ -40,9 +41,9 @@ const without = (hand, cards) => hand.filter(c => !cards.includes(c));
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
-        return { level: normalizeLevel(saved.level), target: normalizeTarget(saved.target), sort: normalizeSort(saved.sort) };
+        return { level: normalizeLevel(saved.level), target: normalizeTarget(saved.target), sort: normalizeSort(saved.sort), variant: normalizeVariant(saved.variant) };
     } catch {
-        return { level: 'normal', target: normalizeTarget(), sort: 'rank' };
+        return { level: 'normal', target: normalizeTarget(), sort: 'rank', variant: 'canasta' };
     }
 }
 
@@ -76,7 +77,8 @@ export default class UI {
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
             settings: [
-                { key: 'target', label: '目標点', options: TARGET_CHOICES.map(n => ({ value: String(n), label: `${n}点` })) },
+                { key: 'variant', label: 'ルール', options: Object.entries(VARIANTS).map(([value, label]) => ({ value, label })) },
+                { key: 'target', label: '目標点（カナスタ）', options: TARGET_CHOICES.map(n => ({ value: String(n), label: `${n}点` })) },
                 { key: 'level', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) }
             ],
             onStart: (controller) => this.beginGame(controller),
@@ -159,10 +161,10 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { target, level } = this.settings;
+        const { target, level, variant } = this.settings;
         const cpuName = CPU_NAMES[0];
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, { name: cpuName, isCPU: true }];
-        this.startGame({ players, options: { target }, level });
+        this.startGame({ players, options: { target, ...(variant === 'handfoot' && { variant }) }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -195,6 +197,7 @@ export default class UI {
             saveSettings(this.settings);
             this.renderSetup();
         });
+        choose('#variant', 'data-variant', (b) => { this.settings.variant = normalizeVariant(b.dataset.variant); });
         choose('#level', 'data-level', (b) => { this.settings.level = normalizeLevel(b.dataset.level); });
         choose('#target', 'data-target', (b) => { this.settings.target = normalizeTarget(b.dataset.target); });
         guardStart($('#start'), peekSavedGame, () => this.newGame());
@@ -285,6 +288,8 @@ export default class UI {
         const segment = (attr, value, label, on) => `<button data-${attr}="${value}" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}">${label}</button>`;
         $('#level').innerHTML = Object.entries(LEVELS).map(([key, label]) => segment('level', key, label, key === s.level)).join('');
         $('#target').innerHTML = TARGET_CHOICES.map(n => segment('target', n, `${n}点`, n === s.target)).join('');
+        $('#variant').innerHTML = Object.entries(VARIANTS).map(([key, label]) => segment('variant', key, label, key === s.variant)).join('');
+        $('#target-row').hidden = s.variant === 'handfoot'; // ハンド&フットは4ラウンドで決まる
     }
 
     renderTitleArt() {
@@ -316,6 +321,16 @@ export default class UI {
 
     me() {
         return this.view.players[this.view.you];
+    }
+
+    // ハンド&フットの対局か
+    isHf() {
+        return this.view?.variant === 'handfoot';
+    }
+
+    // 手札が0・1枚になる出し方ができないときの理由（できれば null）
+    outError(melds, restCount) {
+        return outProblem({ melds, restCount, hf: this.isHf(), inFoot: this.me().inFoot });
     }
 
     // 選んでいる札（今の手札にあるものだけ）
@@ -357,8 +372,8 @@ export default class UI {
         if (grouped.error) return { error: grouped.error };
         const result = evaluateMeld({ hand: this.view.hand, melds: me.melds, minMeld: me.minMeld }, grouped.groups);
         if (!result.ok) return { error: result.error };
-        const rest = this.view.hand.length - result.used.length;
-        if (rest <= 1 && !result.melds.some(isCanasta)) return { error: 'カナスタがないと、手札を0枚・1枚にはできません' };
+        const out = this.outError(result.melds, this.view.hand.length - result.used.length);
+        if (out) return { error: out };
         return { groups: grouped.groups, result };
     }
 
@@ -377,16 +392,18 @@ export default class UI {
         const me = this.me();
         const top = view.discard.at(-1);
         const rank = rankText(top[0]);
-        const frozen = isFrozen(view.discard, me.melds);
+        const hf = this.isHf();
+        const frozen = !hf && isFrozen(view.discard, me.melds);
         const existing = me.melds.some(m => m.rank === top[0]);
         const same = view.hand.filter(c => !isWild(c) && c[0] === top[0]).length;
         const wild = view.hand.some(isWild);
+        if (hf && same < 2) return `手札に${rank}が2枚必要です`;
         if (frozen && existing) return '凍結中は、すでに組のある数字の札では山を取れません';
         if (frozen && same < 2) return `凍結中：手札に${rank}が2枚必要です`;
         if (!existing && same === 0) return `手札に${rank}がないので、山は取れません`;
         if (!existing && same === 1 && !wild) return `${rank}がもう1枚か、ワイルドが必要です`;
         if (me.melds.length === 0) return `はじめの組の${me.minMeld}点に届く出し方が見つかりません`;
-        if (!me.melds.some(isCanasta) && view.hand.length + view.discard.length <= 4) return 'カナスタがないと、手札を0枚・1枚にはできません';
+        if (!hf && !me.melds.some(isCanasta) && view.hand.length + view.discard.length <= 4) return 'カナスタがないと、手札を0枚・1枚にはできません';
         return '今の手札では取れません';
     }
 
@@ -395,7 +412,8 @@ export default class UI {
         const top = this.view.discard.at(-1);
         const count = plan.result.used.length;
         const wilds = plan.result.used.filter(isWild).length;
-        const head = `山（${this.view.discard.length}枚）を取って`;
+        const taken = this.isHf() ? Math.min(HF_TAKE, this.view.discard.length) : this.view.discard.length;
+        const head = `山（${taken}枚）を取って`;
         if (plan.groups.length > 3) return `${head}、${plan.auto ? '印の' : '選んだ'}${count}枚を出します（${wilds > 0 ? `ワイルド${wilds}・` : ''}${plan.result.points}点）`;
         const parts = plan.groups.map(g => {
             const w = g.cards.filter(isWild).length;
@@ -424,12 +442,14 @@ export default class UI {
             if (grouped.error) return { error: grouped.error };
             groups = grouped.groups;
         }
-        const problem = pileTakeProblem({ pile, melds: me.melds }, groups);
+        const hf = this.isHf();
+        const problem = pileTakeProblem({ pile, melds: me.melds, hf }, groups);
         if (problem) return { error: problem };
-        const result = evaluateMeld({ hand: view.hand, melds: me.melds, minMeld: me.minMeld, top }, groups);
+        const result = evaluateMeld({ hand: view.hand, melds: me.melds, minMeld: me.minMeld, top, hf }, groups);
         if (!result.ok) return { error: result.error };
-        const rest = view.hand.length - result.used.length + pile.length - 1;
-        if (rest <= 1 && !result.melds.some(isCanasta)) return { error: 'カナスタがないと、手札を0枚・1枚にはできません' };
+        const taken = hf ? Math.min(HF_TAKE, pile.length) : pile.length;
+        const out = this.outError(result.melds, view.hand.length - result.used.length + taken - 1);
+        if (out) return { error: out };
         return { groups, result, auto };
     }
 
@@ -458,7 +478,8 @@ export default class UI {
             if (!this.canMeld()) return undefined;
             const cards = this.selection();
             if (cards.length !== 1) return this.reject('捨てる札を1枚選びます');
-            if (this.view.hand.length === 1 && !this.me().melds.some(isCanasta)) return this.reject('カナスタがないと、上がれません');
+            const out = this.view.hand.length === 1 ? this.outError(this.me().melds, 0) : null;
+            if (out) return this.reject(this.isHf() ? out : 'カナスタがないと、上がれません');
             this.selected = new Set();
             return this.controller?.send({ type: 'discard', card: cards[0] });
         }
@@ -564,13 +585,17 @@ export default class UI {
         case 'draw': {
             const mine = event.seat === you;
             const from = rectOf($('#stock-btn .card')) ?? rectOf($('#stock-btn'));
-            const hand = mine && event.card ? [...this.display.hand, event.card] : this.display.hand;
+            // ハンド&フットは2枚引く（cards）
+            const drawn = mine ? (event.cards ?? (event.card ? [event.card] : [])) : [];
+            const hand = drawn.length > 0 ? [...this.display.hand, ...drawn] : this.display.hand;
             this.display = this.withState(event, { hand });
             this.fresh = this.fresh.filter(c => hand.includes(c));
             this.render();
-            if (mine && event.card) {
-                const target = $(`#hand .card[data-card="${event.card}"]`);
-                fly(cardHtml(event.card), from, rectOf(target), { hide: target, size: rectOf(target) });
+            if (drawn.length > 0) {
+                drawn.forEach(card => {
+                    const target = $(`#hand .card[data-card="${card}"]`);
+                    fly(cardHtml(card), from, rectOf(target), { hide: target, size: rectOf(target) });
+                });
             } else {
                 fly(backHtml(), from, rectOf(this.seatEl(event.seat)));
             }
@@ -600,6 +625,18 @@ export default class UI {
             fly(cardHtml(event.melded[0]), from, rectOf(target?.lastElementChild ?? target));
             if (became) this.banner('カナスタ！');
             return STEP_MS.meld;
+        }
+        case 'foot': {
+            const mine = event.seat === you;
+            this.display = this.withState(event, { hand: mine ? [...event.cards] : this.display.hand });
+            if (mine) {
+                this.selected = new Set();
+                this.fresh = [];
+            }
+            this.render();
+            if (mine) this.dealIn();
+            this.banner(`${this.nameOf(event.seat)}：フット！`);
+            return STEP_MS.takePile;
         }
         case 'discard': {
             const from = this.sourceRect(event.seat, event.card);
@@ -636,6 +673,7 @@ export default class UI {
         case 'draw': return event.seat === you ? music.play('draw') : undefined;
         case 'takePile': return music.play('capture');
         case 'meld': return music.play(event.seat === you ? 'place' : 'notify');
+        case 'foot': return music.play('shuffle');
         case 'discard': return event.seat === you ? music.play('place') : music.play('notify');
         case 'roundEnd': return event.out === null ? music.play('notify') : music.play(event.out === you ? 'gain' : 'notify');
         case 'end': return music.play(event.winners.includes(you) ? 'win' : 'lose');
@@ -737,7 +775,8 @@ export default class UI {
 
     renderTop() {
         const d = this.display;
-        $('#round-info').textContent = d.phase === 'end' ? '結果' : `R${d.round}・目標${d.target}点`;
+        const goal = d.variant === 'handfoot' ? `R${d.round}/${HF_ROUNDS}` : `R${d.round}・目標${d.target}点`;
+        $('#round-info').textContent = d.phase === 'end' ? '結果' : goal;
     }
 
     // 席の様子（考え中）
@@ -745,6 +784,12 @@ export default class UI {
         const d = this.display;
         const acting = d.phase !== 'end' && d.turn === p.id;
         return acting && p.id !== this.view.you ? '<span class="thinking" aria-label="考えています"><i></i><i></i><i></i></span>' : '';
+    }
+
+    // ハンド&フットの、伏せたフットの印
+    footHtml(p) {
+        if (this.display.variant !== 'handfoot') return '';
+        return `<span class="s-tag" title="フット（伏せた札）">${p.inFoot ? 'フット中' : `足${p.footCount}`}</span>`;
     }
 
     renderSeats() {
@@ -756,7 +801,7 @@ export default class UI {
         const dealer = d.dealer === p.id ? '<span class="s-tag" title="このラウンドの配る人">親</span>' : '';
         const red = p.red3.length > 0 ? `<span class="s-red" title="赤の3">赤3×${p.red3.length}</span>` : '';
         $('#seats').innerHTML = `<div class="seat ${active ? 'active' : ''}" data-seat="${p.id}">
-            <div class="s-line"><span class="s-name">${escapeHtml(p.name)}</span>${dealer}${red}${this.thinkingHtml(p)}<span class="s-score">${p.score}点</span></div>
+            <div class="s-line"><span class="s-name">${escapeHtml(p.name)}</span>${dealer}${this.footHtml(p)}${red}${this.thinkingHtml(p)}<span class="s-score">${p.score}点</span></div>
             <div class="opp-hand" aria-label="手札 ${p.count}枚">${backs}<span class="opp-count">${p.count}枚</span></div>
         </div>`;
     }
@@ -774,7 +819,7 @@ export default class UI {
         stock.className = `pile ${draw && d.stockCount > 0 ? 'tap' : draw ? 'no' : ''}`;
         stock.innerHTML = d.stockCount > 0 ? `${backHtml()}<span class="pile-count">${d.stockCount}</span>` : '';
         discard.className = `pile ${draw && !problem ? 'tap' : draw ? 'no' : ''}`;
-        const mark = top && problem && d.phase !== 'end' ? '<span class="pile-tag">止め</span>' : top && d.phase !== 'end' && (d.pileWild || me.melds.length === 0) ? '<span class="pile-tag frozen">凍結</span>' : '';
+        const mark = top && problem && d.phase !== 'end' ? '<span class="pile-tag">止め</span>' : top && d.phase !== 'end' && d.variant !== 'handfoot' && (d.pileWild || me.melds.length === 0) ? '<span class="pile-tag frozen">凍結</span>' : '';
         discard.innerHTML = top ? `${cardHtml(top)}<span class="pile-count">${d.pileCount}</span>${mark}` : '';
         let note = '';
         const turnName = d.turn === null ? '' : this.nameOf(d.turn);
@@ -784,7 +829,9 @@ export default class UI {
             else note = '組を出すか、1枚捨てて番を終えます';
         } else note = `<b>${escapeHtml(turnName)}</b>の番`;
         const need = me.melds.length === 0 && d.phase !== 'end' ? `<br>はじめの組：<b>${me.minMeld}点</b>以上` : '';
-        const out = d.phase !== 'end' && d.hand.length <= 5 && !me.melds.some(isCanasta) ? '<br>上がるにはカナスタが必要' : '';
+        const out = d.phase === 'end' || d.hand.length > 5 ? ''
+            : d.variant !== 'handfoot' ? (me.melds.some(isCanasta) ? '' : '<br>上がるにはカナスタが必要')
+                : me.inFoot && outProblem({ melds: me.melds, restCount: 0, hf: true, inFoot: true }) ? '<br>上がるには2種のカナスタが必要' : '';
         $('#field-note').innerHTML = note + need + out;
     }
 
@@ -821,7 +868,7 @@ export default class UI {
         const dealer = d.dealer === me.id ? '<span class="s-tag" title="このラウンドの配る人">親</span>' : '';
         const red = me.red3.length > 0 ? `<span class="s-red" title="赤の3">赤3×${me.red3.length}</span>` : '';
         $('#me').className = `me ${active ? 'active' : ''}`;
-        $('#me').innerHTML = `<span class="me-name">${escapeHtml(me.name)}</span>${dealer}${red}${picked}
+        $('#me').innerHTML = `<span class="me-name">${escapeHtml(me.name)}</span>${dealer}${this.footHtml(me)}${red}${picked}
             <button type="button" class="sort-btn" aria-label="手札の並び">${SORT_MODES[this.settings.sort]}</button>
             <span class="s-score">${me.score}点</span>`;
     }
@@ -894,7 +941,7 @@ export default class UI {
             }
             if (plan.error && sel.length > 0) cls = 'warn';
             html = `${label(text, cls)}<div class="act-buttons">
-                <button class="btn secondary" data-act="draw" ${view.stockCount > 0 ? '' : 'disabled'}>山札から引く</button>
+                <button class="btn secondary" data-act="draw" ${view.stockCount > 0 ? '' : 'disabled'}>${this.isHf() ? '2枚引く' : '山札から引く'}</button>
                 <button class="btn primary" data-act="take" ${plan.error ? 'disabled' : ''}>山を取る</button></div>`;
         } else if (this.canMeld()) {
             const sel = this.selection();

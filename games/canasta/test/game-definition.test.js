@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import definition from '../server/src/game-definition.js';
+import { runCpuStep, cpuActors } from '../public/js/cpu-player.js';
 import { createRandom } from '../public/js/random.js';
 import { suggest } from '../public/js/cpu-player.js';
 import { snapshot } from './helpers.js';
@@ -19,8 +20,8 @@ describe('オンライン対戦のゲームの定義', () => {
 
     it('設定の既定と検証：知らない値は断り、古い強さの名前は読み替える', () => {
         const defaults = definition.settings.defaults();
-        expect(defaults).toEqual({ target: '3000', level: 'normal' });
-        expect(definition.settings.validate({ level: 'hard', extra: 1 }, defaults)).toEqual({ target: '3000', level: 'strong' });
+        expect(defaults).toEqual({ variant: 'canasta', target: '3000', level: 'normal' });
+        expect(definition.settings.validate({ level: 'hard', extra: 1 }, defaults)).toEqual({ variant: 'canasta', target: '3000', level: 'strong' });
         expect(() => definition.settings.validate({ target: '70' }, defaults)).toThrow();
         expect(() => definition.settings.validate({ level: 3 }, defaults)).toThrow();
         const game = create({ ...defaults, target: '5000', level: 'strong' });
@@ -85,5 +86,17 @@ describe('オンライン対戦のゲームの定義', () => {
         const ctx = ctxFor(game, null, null);
         definition.onPlayerGone(ctx, { seat: 1, reason: 'disconnected' });
         expect(ctx.ignored).toBe(true);
+    });
+});
+
+describe('送る出来事', () => {
+    it('since がないときは全部、対戦の途中は新しい16件だけを送る', () => {
+        const players = Array.from({ length: 2 }, (_, i) => ({ name: `p${i}`, isCPU: true }));
+        const game = definition.create({ players, settings: definition.settings.defaults(), random: () => 0.3, now: 0 });
+        for (let i = 0; i < 200 && game.events.length < 30 && !game.isOver(); i++) runCpuStep(game, cpuActors(game)[0]);
+        const all = definition.view(game, 0, { since: null }).events;
+        expect(all.length).toBeGreaterThanOrEqual(30);
+        expect(definition.view(game, 0, { since: game.logTotal }).events).toEqual(all.slice(-16));
+        expect(definition.spectatorView(game, { since: game.logTotal }).events).toHaveLength(16);
     });
 });

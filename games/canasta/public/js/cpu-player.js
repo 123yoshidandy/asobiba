@@ -9,11 +9,13 @@
  * - strong（つよい）：ワイルドは、はじめの組・カナスタを完成させるとき・相手が上がりに近いときのためにとっておき、ナチュラルのカナスタを狙う。
  *   山は、中身の価値（枚数・ワイルド・使える札）を見て取る。相手が出した組の数字・相手が持っている札の数字・山の大きさを見て、渡して危ない札を捨てない。
  *   山が大きいときは、黒の3で止める。上がれるときは、手札の点が大きくならないうちに上がる
+ * - ハンド&フット：つよいは、ワイルドなしのカナスタになりそうな組にはワイルドを足さない。フットにいて上がれる形になったら、出せるだけ出す
  * - ヒントにも strong の決め方を使う（選んだ強さに左右されない）
  */
 
 import {
-    MELD_RANKS, MAX_WILDS, cardPoints, isWild, isBlack3, isCanasta, isJoker, meldCounts, minMeldFor, evaluateMeld, pileTakeProblem, isFrozen
+    MELD_RANKS, MAX_WILDS, HF_TAKE, cardPoints, isWild, isBlack3, isCanasta, isNaturalCanasta, isJoker, meldCounts, evaluateMeld, pileTakeProblem, isFrozen,
+    outProblem, hasBothBooks
 } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
@@ -77,6 +79,8 @@ function decide(view, random, profile) {
 
 const meOf = (view) => view.players[view.you];
 const opponentOf = (view) => view.players[1 - view.you];
+const isHf = (view) => view.variant === 'handfoot';
+const outOk = (view, melds, restCount) => !outProblem({ melds, restCount, hf: isHf(view), inFoot: meOf(view).inFoot });
 
 // 手札のナチュラルを、組にできる数字ごとにまとめる
 function naturalsByRank(hand) {
@@ -100,13 +104,22 @@ const wildOk = (naturals, wilds) => wilds < naturals && wilds <= MAX_WILDS;
  * ctx：{ hand, melds, minMeld, baseline（すでに出すと決めた札の点）, skip（組にしない数字）, near（相手が上がりに近い）}
  */
 function planGroups(ctx, profile) {
-    const { hand, melds, minMeld, baseline = 0, skip = null, near = false } = ctx;
+    const { hand, melds, minMeld, baseline = 0, skip = null, near = false, hf = false, inFoot = false } = ctx;
+    const careful = hf && profile.name === 'strong' && profile.careful !== false;
+    const ready = careful && inFoot && hasBothBooks(melds); // 上がれる形：出せるだけ出す
     const nat = naturalsByRank(hand);
     let wilds = wildsOf(hand);
     const groups = [];
     const used = new Set();
     const first = melds.length === 0;
-    const eager = profile.wilds === 'eager' || near;
+    const eager = profile.wilds === 'eager' || near || ready;
+    // ハンド&フットのつよいは、ワイルドなしの組を汚す前に、ほかにワイルドなしで育てる組があるかを見る
+    const mayDirty = (meld, naturals) => {
+        if (!careful || meldCounts(meld).wilds > 0) return true;
+        if (isCanasta(meld)) return false;
+        return melds.some(m => m !== meld && meldCounts(m).wilds === 0 && m.cards.length >= naturals);
+    };
+    const needDirty = careful && !melds.some(m => isCanasta(m) && !isNaturalCanasta(m));
     const take = (rank, cards) => {
         let g = groups.find(x => x.rank === rank);
         if (!g) {
@@ -130,8 +143,8 @@ function planGroups(ctx, profile) {
         const size = meld.cards.length + have.length;
         const missing = 7 - size;
         if (!isCanasta(meld) && missing > 0 && missing <= wilds.length && wildOk(naturals + have.length, w + missing)
-            && (profile.wilds === 'eager' || missing === 1 || near)) useWild(meld.rank, missing);
-        else if (isCanasta(meld) && eager && wilds.length > 0 && wildOk(naturals + have.length, w + 1) && near) useWild(meld.rank, 1);
+            && (profile.wilds === 'eager' || missing === 1 || near || ready || (needDirty && missing <= 3)) && mayDirty(meld, naturals + have.length)) useWild(meld.rank, missing);
+        else if (isCanasta(meld) && eager && wilds.length > 0 && wildOk(naturals + have.length, w + 1) && (near || ready) && mayDirty(meld, naturals)) useWild(meld.rank, 1);
     }
     // ②3枚以上そろった数字は、新しい組にする
     const fresh = [...nat.entries()].filter(([rank]) => !melds.some(m => m.rank === rank) && rank !== skip);
@@ -146,8 +159,10 @@ function planGroups(ctx, profile) {
         }
     };
     const enough = () => !first || groupPoints(groups) + baseline >= minMeld;
-    if (profile.pairs === 'eager' || near) addPairs();
-    else if (profile.pairs === 'smart' && !enough()) addPairs();
+    // ハンド&フットのつよいは、ペアにワイルドを足さない（ワイルドは、カナスタの仕上げに使う）
+    const pairMode = careful ? false : profile.pairs;
+    if (pairMode === 'eager' || near || ready) addPairs();
+    else if (pairMode === 'smart' && !enough()) addPairs();
     // ④はじめの組に点が足りなければ、出さない
     if (!enough()) return [];
     return groups.filter(g => g.cards.length > 0);
@@ -160,7 +175,7 @@ function checkedGroups(view, groups) {
     for (let i = 0; i < 12 && list.length > 0; i++) {
         const result = evaluateMeld({ hand: view.hand, melds: me.melds, minMeld: me.minMeld }, list);
         if (result.ok) {
-            if (view.hand.length - result.used.length > 1 || result.melds.some(isCanasta)) return list;
+            if (outOk(view, result.melds, view.hand.length - result.used.length)) return list;
             list = [...list].sort((x, y) => x.cards.length - y.cards.length).slice(1);
         } else if (/はじめの組/.test(result.error)) {
             return null;
@@ -181,12 +196,16 @@ function takeOptions(view) {
     const pile = view.discard;
     const top = pile.at(-1);
     if (top === undefined || MELD_RANKS.indexOf(top[0]) < 0) return [];
-    const frozen = isFrozen(pile, me.melds);
+    const hf = isHf(view);
+    const frozen = !hf && isFrozen(pile, me.melds);
     const same = view.hand.filter(c => !isWild(c) && c[0] === top[0]);
     const wilds = wildsOf(view.hand).reverse();    // 点の低いワイルドから
     const existing = me.melds.some(m => m.rank === top[0]);
     const list = [];
-    if (existing && !frozen) {
+    if (hf) {
+        if (same.length >= 2) list.push(same.slice(0, 2));
+        if (same.length > 2) list.push(same);
+    } else if (existing && !frozen) {
         list.push([]);
         if (same.length > 0) list.push(same);
     } else if (!existing) {
@@ -208,15 +227,16 @@ function takeCommand(view, profile, near) {
     for (const option of takeOptions(view)) {
         const rest = view.hand.filter(c => !option.cards.includes(c));
         const baseline = option.cards.reduce((sum, c) => sum + cardPoints(c), 0) + cardPoints(top);
-        const others = planGroups({ hand: rest, melds: me.melds, minMeld: me.minMeld, baseline, skip: top[0], near }, profile)
+        const hf = isHf(view);
+        const others = planGroups({ hand: rest, melds: me.melds, minMeld: me.minMeld, baseline: hf ? baseline - cardPoints(top) : baseline, skip: top[0], near, hf, inFoot: me.inFoot }, profile)
             .filter(g => g.rank !== top[0]);
         // はじめの組は、この1回の操作で点を満たす
         const groups = [option, ...(me.melds.length === 0 ? others : [])];
-        if (pileTakeProblem({ pile, melds: me.melds }, groups)) continue;
-        const result = evaluateMeld({ hand: view.hand, melds: me.melds, minMeld: me.minMeld, top }, groups);
+        if (pileTakeProblem({ pile, melds: me.melds, hf }, groups)) continue;
+        const result = evaluateMeld({ hand: view.hand, melds: me.melds, minMeld: me.minMeld, top, hf }, groups);
         if (!result.ok) continue;
-        const restCount = view.hand.length - result.used.length + pile.length - 1;
-        if (restCount <= 1 && !result.melds.some(isCanasta)) continue;
+        const restCount = view.hand.length - result.used.length + (hf ? Math.min(HF_TAKE, pile.length) : pile.length) - 1;
+        if (!outOk(view, result.melds, restCount)) continue;
         if (!best || result.points > best.points) best = { groups, points: result.points };
     }
     return best;
@@ -231,7 +251,7 @@ export function findTake(view) {
 // 山の価値（取って得か）
 function pileValue(view) {
     const me = meOf(view);
-    const pile = view.discard;
+    const pile = isHf(view) ? view.discard.slice(-HF_TAKE) : view.discard;
     const wilds = pile.filter(isWild).length;
     const natural = pile.filter(c => !isWild(c) && c[0] !== '3').length;
     const extends_ = me.melds.some(m => m.rank === pile.at(-1)[0]);
@@ -269,11 +289,11 @@ function chooseMeldOrDiscard(view, random, profile) {
     const opp = opponentOf(view);
     const near = profile.name === 'strong' && opp.count <= 5;
     if (profile.random) {
-        const plan = random() < 0.5 ? checkedGroups(view, planGroups({ hand: view.hand, melds: me.melds, minMeld: me.minMeld }, PROFILES.normal)) : null;
+        const plan = random() < 0.5 ? checkedGroups(view, planGroups({ hand: view.hand, melds: me.melds, minMeld: me.minMeld, hf: isHf(view), inFoot: me.inFoot }, PROFILES.normal)) : null;
         return plan ? { type: 'meld', groups: plan } : { type: 'discard', card: view.hand[Math.floor(random() * view.hand.length)] };
     }
     if (profile.meldChance === undefined || random() < profile.meldChance) {
-        const plan = checkedGroups(view, planGroups({ hand: view.hand, melds: me.melds, minMeld: me.minMeld, near }, profile));
+        const plan = checkedGroups(view, planGroups({ hand: view.hand, melds: me.melds, minMeld: me.minMeld, near, hf: isHf(view), inFoot: me.inFoot }, profile));
         if (plan && plan.length > 0) return { type: 'meld', groups: plan };
     }
     return { type: 'discard', card: pickDiscard(view, random, profile, near) };
@@ -290,6 +310,8 @@ function pickDiscard(view, random, profile, near) {
         if (blacks.length > 0 && random() < 0.4) return blacks[0];
         return hand[Math.floor(random() * hand.length)];
     }
+    // ハンド&フットは、山を取るのにナチュラル2枚が要るので、捨て札の危なさより、手札の整理を優先する
+    const style = isHf(view) && profile.discard === 'danger' ? profile.hfDiscard ?? 'points' : profile.discard;
     const rankCount = new Map();
     hand.forEach(c => rankCount.set(c[0], (rankCount.get(c[0]) ?? 0) + 1));
     const oppMeldRanks = new Set(opp.melds.map(m => m.rank));
@@ -304,10 +326,10 @@ function pickDiscard(view, random, profile, near) {
         else {
             const n = rankCount.get(card[0]) ?? 1;
             if (myMeldRanks.has(card[0])) keep += 60;
-            if (n >= 2) keep += 25 * (n - 1);
-            keep -= cardPoints(card) * (profile.discard === 'points' ? 1 : 0.6);
+            if (n >= 2) keep += (profile.pairWeight ?? 25) * (n - 1);
+            keep -= cardPoints(card) * (style === 'points' ? 1 : 0.6);
         }
-        if (profile.discard === 'danger' && !isWild(card) && !isBlack3(card)) {
+        if (style === 'danger' && !isWild(card) && !isBlack3(card)) {
             // 渡して危ない札：相手が出した組の数字（山が大きいほど危ない）・相手が持っている札の数字
             if (oppMeldRanks.has(card[0])) keep += 8 + 6 * Math.min(pileSize, 10);
             if (oppKnown.has(card[0])) keep += 14 + 2 * Math.min(pileSize, 10);
