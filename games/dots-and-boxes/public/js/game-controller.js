@@ -10,6 +10,7 @@ import { runCpuStep, isCpuTurn, PROFILES, suggest, normalizeLevel } from './cpu-
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
 import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
+import { withClockController } from './clock-kit.js';
 import { createCpuThread } from './cpu-thread.js';
 
 export const CPU_STEP_DELAY_MS = 600;   // CPU の手は、動きが見えるように間を置く（考える時間はこのあと）
@@ -24,7 +25,7 @@ export const loadSavedGame = () => saveSlot.load();
 export const peekSavedGame = () => saveSlot.peek();   // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
 export const clearSavedGame = () => saveSlot.clear();
 
-export default class LocalGameController {
+class LocalGameController {
     // CPU が進まないときに、次の予約をやめる
     stallGuard = createStallGuard();
     // CPU の読みは裏で行う（cpu-thread.js）
@@ -135,17 +136,22 @@ export default class LocalGameController {
         if (this.stallGuard.stopped(this.game)) return;
         // 線を引く動きが終わってから打つ
         this.cpuWait = Motion.afterIdle(() => {
-            const cancel = this.cpuThread.think({ saved: this.game.persist(), level: this.level }, (entry) => this.playCpu(entry));
+            const cancel = this.cpuThread.think({ saved: this.game.persist(), level: this.cpuLevel() }, (entry) => this.playCpu(entry));
             if (cancel) this.cpuWait = cancel;
             else this.playCpu(null);
         }, delay);
+    }
+
+    // 手番の CPU の強さ。持ち時間の残りが少ないときは「やさしい」（clock-kit.js が player.cpuLevel に入れる）
+    cpuLevel() {
+        return this.game.players[this.game.current]?.cpuLevel ?? this.level;
     }
 
     // CPU の手を打つ。entry は裏で決めた手（null なら、ここで読んで打つ）
     playCpu(entry) {
         const before = this.game.commands.length;
         try {
-            if (!entry || !this.game.applyCommand(entry.playerId, entry.command)) runCpuStep(this.game, this.game.current, PROFILES[this.level]);
+            if (!entry || !this.game.applyCommand(entry.playerId, entry.command)) runCpuStep(this.game, this.game.current, PROFILES[this.cpuLevel()]);
         } catch (error) {
             console.error(error);
         } finally {
@@ -180,3 +186,6 @@ export default class LocalGameController {
         this.scheduleCpu();
     }
 }
+
+// 持ち時間（時間切れのタイマーと、隠れている間の一時停止）は clock-kit.js
+export default withClockController(LocalGameController);

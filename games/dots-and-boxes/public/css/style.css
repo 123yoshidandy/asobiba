@@ -313,3 +313,17 @@ dialog h2:focus-visible { outline: none; }
 .topbar:has(> .end-btn:not([hidden])) { flex-wrap: wrap; height: auto; }
 .topbar:has(> .end-btn:not([hidden])) > .turn-info { order: 1; flex-basis: 100%; }
 .topbar > #end-result { margin-left: auto; }
+
+/* くわしい設定（持ち時間） */
+.more-settings { display: flex; flex-direction: column; align-items: center; gap: inherit; max-width: 100%; }
+.more-settings[hidden] { display: none; }
+.more-settings summary { display: block; max-width: 330px; margin: 0 auto; padding: 6px 12px; border-radius: 8px; color: var(--muted); font-size: 14px; font-weight: 800; line-height: 20px; text-align: center; cursor: pointer; }
+.more-settings summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+/* 持ち時間があるとき（2人）：欄の余白を詰めて、名前が入るようにする */
+.panel:has(> .game-clock) { gap: 4px; padding: 0 5px; }
+.panel > .game-clock { margin-left: 0; font-size: 13px; }
+
+/* 3〜4人のとき、持ち時間の欄の代わりに出す一言 */
+.clock-note { margin: 0; color: var(--muted); font-size: 13px; font-weight: 700; text-align: center; }
+.clock-note[hidden] { display: none; }

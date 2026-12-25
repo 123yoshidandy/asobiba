@@ -6,6 +6,7 @@
 
 import { createSeed, createRandom } from './random.js';
 import { createState, legalActions, applyAction, actionKey, edgeReason, completes, SIZES, PLAYER_COUNTS } from './rules.js';
+import { withClock } from './clock-kit.js';
 
 export { PLAYER_COUNTS, SIZES };
 // 操作の種類ごとに、記録する項目
@@ -16,7 +17,7 @@ const MAX_EVENTS = 80;
 // 盤の大きさの選択肢（画面の「小・中・大」）
 export const SIZE_LABELS = { 3: '小', 4: '中', 5: '大' };
 
-export default class Game {
+class Game {
     // players: [{ name, isCPU }]（2〜4人）、options: { seed, size, misere（逆ルール。既定は入れない）, shape（'triangle'＝三角の盤、'hex'＝六角の盤。四角の盤のときは入れない） }
     constructor(players, options = {}) {
         if (!PLAYER_COUNTS.includes(players.length)) throw new Error('2人から4人で遊びます');
@@ -108,6 +109,21 @@ export default class Game {
             }
         });
         return game;
+    }
+}
+
+// 持ち時間（options.clock。clock-kit.js）。時間切れは、手番の側の負け
+const ClockedGame = withClock(Game, {
+    finish: (game, winner) => {
+        game.state = { ...game.state, result: { winners: [winner], scores: [...game.state.scores] } };
+    },
+    endEvent: (game, winner) => ({ winners: [winner] })
+});
+
+// 時計は2人分なので、3人・4人の対局では持ち時間を使わない
+export default class TimedGame extends ClockedGame {
+    setClock(value) {
+        if (this.players.length === 2) super.setClock(value);
     }
 }
 

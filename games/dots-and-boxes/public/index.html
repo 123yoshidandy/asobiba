@@ -68,6 +68,12 @@
                         <button type="button" role="radio" data-level="strong">つよい</button>
                     </div>
                 </div>
+                <p id="clock-note" class="clock-note" hidden>持ち時間は2人のときだけ使えます</p>
+                <details id="more-settings" class="more-settings" data-move-clock>
+                    <summary>くわしい設定<span class="more-note"></span></summary>
+                    <!-- 持ち時間の選択（clock-ui.js が作る）は、more-settings.js がここに移す -->
+                    <div class="more-body"></div>
+                </details>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -132,10 +138,10 @@
 
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
-        <div class="help-body" data-help-tabs>
+        <div id="help-body" class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
-            <p>点と点を線でつないで、<strong>四角</strong>を完成させます。四角を<strong>いちばん多く</strong>取った人の勝ちです（同数なら同点）。2〜4人で遊べて、盤は小（3×3）・中（4×4）・大（5×5）から選べます。タイトル画面で「逆ルール」を選ぶと、勝ち負けが逆になります（下の「逆ルール」）。</p>
+            <p>点と点を線でつないで、<strong>四角</strong>を完成させます。四角を<strong>いちばん多く</strong>取った人の勝ちです（同数なら同点）。2〜4人で遊べて、盤は小（3×3）・中（4×4）・大（5×5）から選べます。持ち時間は、2人で遊ぶときだけ使えます。タイトル画面で「逆ルール」を選ぶと、勝ち負けが逆になります（下の「逆ルール」）。</p>
             <div data-pic="win"></div>
             <h3>手番</h3>
             <p>自分の番には、点と点の間の線を<strong>1本</strong>引きます。まだ引かれていない線なら、どれでも引けます。</p>
@@ -160,9 +166,9 @@
                 <li>引ける線がなくなると、だれかが四角を渡す（または取る）ことになります。ふつうのルールと逆で、<strong>長いチェーンを取らされる側が負け</strong>に近づきます</li>
                 <li>四角を取ると続けて引くので、取った人は次の線も引かなければなりません。取ったあとに、また四角を渡す線しか残っていないこともあります</li>
             </ul>
-            <h3>三角の盤</h3>
+            <h3>三角と六角の盤</h3>
             <p>タイトル画面の「形」（オンラインは部屋の「盤の形」）で<strong>三角</strong>を選ぶと、大きな三角を小さな三角に分けた盤で遊びます。線は横と斜めの3方向で、<strong>三角の3辺</strong>がそろうと1点をもらい、続けてもう1本引きます。大きさは、1辺が4・5・6の3つです。つながった三角（チェーン）の考え方は、四角の盤と同じです。</p>
-            <h3>六角の盤</h3>
+            <p><strong>六角の盤</strong></p>
             <p>「形」（オンラインは部屋の「盤の形」）で<strong>六角</strong>を選ぶと、六角のマスを敷いた盤で遊びます。<strong>六角の6辺</strong>がそろうと1点をもらい、続けてもう1本引きます。大きさは、1辺が2・3・4マス（マスは7・19・37個、線は30・72・132本）です。あと1本で取れる形（5辺）を相手に作らないようにするのは、四角の盤と同じです。</p>
             <h3>操作</h3>
             <p>引きたい線の近くを押すと、その線が光ります。指を動かして線を選び直し、離すと引きます（線から離れた場所で離すと、やめます）。取れる四角は金色の枠で示します。ヒントのボタンは、おすすめの線を光らせます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
@@ -175,6 +181,7 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/more-settings.js"></script>
     <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

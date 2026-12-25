@@ -229,10 +229,10 @@ describe('CPU（逆ルール）', () => {
 
 describe('オンラインの部屋の設定（逆ルール）', () => {
     it('既定はふつう。検査は standard・misere のどちらかで、知らない値は今の設定のまま', () => {
-        expect(definition.settings.defaults()).toEqual({ level: 'normal', size: 4, rule: 'standard', shape: 'square' });
+        expect(definition.settings.defaults()).toEqual({ level: 'normal', size: 4, rule: 'standard', shape: 'square', clock: 'none' });
         expect(definition.settings.validate({ rule: 'misere' }, { level: 'normal', size: 4, rule: 'standard' }).rule).toBe('misere');
         expect(definition.settings.validate({ rule: 'x' }, { level: 'normal', size: 4, rule: 'misere' }).rule).toBe('misere');
-        expect(definition.settings.validate({ level: 'easy' }, { level: 'normal', size: 4, rule: 'misere' })).toEqual({ level: 'easy', size: 4, rule: 'misere', shape: 'square' });
+        expect(definition.settings.validate({ level: 'easy' }, { level: 'normal', size: 4, rule: 'misere' })).toEqual({ level: 'easy', size: 4, rule: 'misere', shape: 'square', clock: 'none' });
         // 古い部屋（rule がない設定）は、ふつうのルール
         expect(definition.settings.validate({}, { level: 'normal', size: 4 }).rule).toBe('standard');
     });
