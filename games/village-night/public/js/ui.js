@@ -196,7 +196,10 @@ export default class UI {
             if (!el || el.disabled) return;
             if (el.dataset.end === 'result') return $('#result').showModal();
             if (el.dataset.end === 'again') return $('#again').click();
+            // 「名乗る」などの直後の2回目の押しは、同じ場所に出た発言のボタンに当たるので捨てる（キーボードは detail が 0）
+            if (el.dataset.cmd && event.detail > 0 && performance.now() - this.switchedAt < 400) return undefined;
             if (el.dataset.cmd) return this.send(JSON.parse(el.dataset.cmd));
+            if (el.dataset.tap.startsWith('kind-')) this.switchedAt = performance.now();
             Board.onTap(el, this.context());
             music.play('select');
             return this.render();
