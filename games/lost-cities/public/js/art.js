@@ -1,7 +1,7 @@
 /**
  * カードと探検の絵（自作の SVG と HTML）
  * 図柄は symbol としてページに一度だけ入れ、use で使い回す
- * 色だけでなく地形の図柄でも見分けられるようにする（黄：砂漠・青：海・白：雪山・緑：密林・赤：火山）
+ * 色だけでなく地形の図柄でも見分けられるようにする（黄：砂漠・青：海・白：雪山・緑：密林・赤：火山・紫：水晶の洞くつ）
  */
 
 import { CARDS, COLOR_NAMES } from './game.js';
@@ -12,6 +12,7 @@ const ICONS = {
     white: '<path d="M1.5 20 8.5 7l3.5 6 3-4.5 7.5 11.5z"/><path d="M8.5 7 6.3 11.1l2.2-1.1 1.6 1.4zM15 8.5l-1.5 2.3 1.5-.6 1.3.8z" fill="var(--snow, #fff)"/>',
     green: '<path d="M12 21v-8M12 13C8.5 13 5 10.5 4 5.5c4.5-.2 7.7 2.2 8 7.5zM12 13c.3-5.3 3.5-7.7 8-7.5-1 5-4.5 7.5-8 7.5z"/><path d="M12 21v-8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
     red: '<path d="M2 21 8 10h8l6 11z"/><path d="M10.5 10 12 7.5l1.5 2.5M12 2.5v2.5M8.6 4.3l1.4 1.9M15.4 4.3 14 6.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+    purple: '<path d="M12 2l4 6.5-2.3 12.5h-3.4L8 8.5z"/><path d="M4 8.5l4 4.5 1 8H6.5L3 13.5zM20 8.5l-4 4.5-1 8h2.5l3.5-7.5z"/>',
     wager: '<path d="M2.5 10.5 6 7l3 1.5 3-1.5 3 1.5 3-1.5 3.5 3.5-3 3.2-1.4-.8-2.3 2.6c-.6.6-1.5.6-2.1 0l-.4-.4-.6.6c-.6.6-1.5.6-2.1 0l-.5-.5-.4.3c-.6.5-1.5.5-2-.1L5.5 14z"/><path d="M9 8.5l-2.4 2.8c-.4.5.1 1.3.8 1.1l3.6-1.8 3.4 3.2" fill="none" stroke="var(--line, rgba(0,0,0,.35))" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>'
 };
 

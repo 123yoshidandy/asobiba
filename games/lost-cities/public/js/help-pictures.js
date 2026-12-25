@@ -1,7 +1,7 @@
 /**
  * 遊び方の図：画面と同じカード（cardHtml・cardBackHtml）と探検の札（chipHtml）で、小さな場面を描く（docs/help-pictures.md）
  * 遊び方は index.html に直書きなので、節の中の [data-pic] に renderHelpPictures(root) で中身を入れる
- *   場面：play / draw / order / wager / score / long / end
+ *   場面：play / draw / order / wager / score / long / sixth / end
  */
 
 import { cardHtml, cardBackHtml, chipHtml } from './art.js';
@@ -45,6 +45,9 @@ const SCENES = {
         const sum = 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9;
         return pic(`${exp(cards, { note: `${LONG_COUNT}枚以上` })}${caption([`（${sum} − ${EXPEDITION_COST}）× 1 + ${LONG_BONUS}`, `＝ <b>${expeditionScore(cards)}点</b>`])}`);
     },
+
+    // 6色目：紫の握手と数字
+    sixth: () => pic(`${card(id('purple', 0), '紫の握手')}${card(id('purple', 6), '紫の6')}${caption(['6色では、紫の12枚が加わる（全部で72枚）', '決まりは、ほかの色と同じ'])}`),
 
     // 終わり：山札の最後の1枚を引いたら、すぐ終わる
     end: () => pic(`${back('最後の1枚')}${arrow()}${caption(['山札の最後の1枚を引いたら、<b>すぐに</b>ラウンドが終わる'])}`)

@@ -5,6 +5,7 @@
  *
  * ルール
  * - カード60枚：5色（黄・青・白・緑・赤）×（2〜10 の数字9枚と、握手（賭け）3枚）
+ * - 6色目（options.sixth）：紫の12枚（数字9枚と握手3枚）を足した72枚で、探検と捨て場が6つになる。ほかの決まりは同じ
  * - 各自に8枚配る。手番には、1枚を出し（自分の探検に置くか、その色の捨て場に捨てる）、1枚を引く（山札か、捨て場の一番上）
  *   - 探検には、同じ色のカードを小さい順にしか置けない（同じ数はない）。握手は、その色の数字より前にだけ置ける
  *   - 今捨てたカードは、その手番には引けない
@@ -20,7 +21,11 @@
 import { createSeed, createRandom, shuffle } from './random.js';
 
 export const COLORS = ['yellow', 'blue', 'white', 'green', 'red'];
-export const COLOR_NAMES = { yellow: '黄', blue: '青', white: '白', green: '緑', red: '赤' };
+export const SIXTH_COLOR = 'purple';
+export const ALL_COLORS = [...COLORS, SIXTH_COLOR];
+export const COLOR_NAMES = { yellow: '黄', blue: '青', white: '白', green: '緑', red: '赤', purple: '紫' };
+// 対局（game）かビューで使う色。6色目がなければ5色
+export const colorsOf = (target) => (target?.options?.sixth || target?.sixth ? ALL_COLORS : COLORS);
 export const NUMBERS = [2, 3, 4, 5, 6, 7, 8, 9, 10];
 export const WAGERS = 3;
 export const HAND_SIZE = 8;
@@ -34,15 +39,15 @@ export const COMMAND_FIELDS = { play: ['card', 'to'], draw: ['from'] };
 const MAX_LOGS = 200;
 const MAX_EVENTS = 80;
 
-// カードは 0〜59 の番号。色ごとに、握手3枚（value 0）と 2〜10
-export const CARDS = COLORS.flatMap(color => [
+// カードは 0〜59 の番号。色ごとに、握手3枚（value 0）と 2〜10。紫（6色目）は、そのあとの 60〜71
+export const CARDS = ALL_COLORS.flatMap(color => [
     ...Array.from({ length: WAGERS }, () => ({ color, value: 0 })),
     ...NUMBERS.map(value => ({ color, value }))
 ])
     .map((card, id) => Object.freeze({ id, ...card }));
 
 export const cardName = (id) => `${COLOR_NAMES[CARDS[id].color]}${CARDS[id].value === 0 ? 'の握手' : CARDS[id].value}`;
-const sortCards = (cards) => cards.sort((a, b) => COLORS.indexOf(CARDS[a].color) - COLORS.indexOf(CARDS[b].color) || CARDS[a].value - CARDS[b].value || a - b);
+const sortCards = (cards) => cards.sort((a, b) => ALL_COLORS.indexOf(CARDS[a].color) - ALL_COLORS.indexOf(CARDS[b].color) || CARDS[a].value - CARDS[b].value || a - b);
 
 // 1つの探検の得点（カードの番号の配列）
 export function expeditionScore(cards) {
@@ -52,7 +57,7 @@ export function expeditionScore(cards) {
     return (sum - EXPEDITION_COST) * (wagers + 1) + (cards.length >= LONG_COUNT ? LONG_BONUS : 0);
 }
 
-export const totalScore = (expeditions) => COLORS.reduce((s, c) => s + expeditionScore(expeditions[c]), 0);
+export const totalScore = (expeditions) => Object.values(expeditions).reduce((s, cards) => s + expeditionScore(cards), 0);
 
 // その探検にカードを置けるか（小さい順。握手は数字より前）
 export function canPlace(expedition, id) {
@@ -64,19 +69,19 @@ export function canPlace(expedition, id) {
     return value > lastValue;
 }
 
-const emptyColors = () => Object.fromEntries(COLORS.map(c => [c, []]));
+const emptyColors = (colors) => Object.fromEntries(colors.map(c => [c, []]));
 
 export default class Game {
-    // players: [{ name, isCPU }]（2人）、options: { seed, rounds }
+    // players: [{ name, isCPU }]（2人）、options: { seed, rounds, sixth }
     constructor(players, options = {}) {
         if (players.length !== 2) throw new Error('ロストシティは2人で遊びます');
         const seed = (options.seed ?? createSeed()) >>> 0;
         const rounds = ROUND_OPTIONS.includes(options.rounds) ? options.rounds : DEFAULT_ROUNDS;
-        this.options = { seed, rounds };
+        this.options = { seed, rounds, ...(options.sixth === true && { sixth: true }) };
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU,
-            hand: [], expeditions: emptyColors(), total: 0
+            hand: [], expeditions: emptyColors(colorsOf(this)), total: 0
         }));
         this.round = 0;
         this.firstStarter = Math.floor(this.random() * 2);
@@ -148,7 +153,7 @@ export default class Game {
             if (this.deck.length === 0) return this.fail('山札がありません');
             card = this.deck.shift();
         } else {
-            if (!COLORS.includes(from)) return this.fail('引く場所が正しくありません');
+            if (!colorsOf(this).includes(from)) return this.fail('引く場所が正しくありません');
             const pile = this.discards[from];
             if (pile.length === 0) return this.fail('その捨て場は空です');
             if (pile.at(-1) === this.justDiscarded) return this.fail('今捨てたカードは引けません');
@@ -170,11 +175,12 @@ export default class Game {
 
     deal() {
         this.round++;
-        this.deck = shuffle(CARDS.map(c => c.id), this.random);
-        this.discards = emptyColors();
+        const colors = colorsOf(this);
+        this.deck = shuffle(CARDS.filter(c => colors.includes(c.color)).map(c => c.id), this.random);
+        this.discards = emptyColors(colors);
         this.players.forEach(p => {
             p.hand = sortCards(this.deck.splice(0, HAND_SIZE));
-            p.expeditions = emptyColors();
+            p.expeditions = emptyColors(colors);
         });
         this.starter = (this.firstStarter + this.round - 1) % 2;
         this.current = this.starter;
@@ -186,7 +192,7 @@ export default class Game {
 
     endRound() {
         const results = this.players.map(p => {
-            const scores = Object.fromEntries(COLORS.map(c => [c, expeditionScore(p.expeditions[c])]));
+            const scores = Object.fromEntries(colorsOf(this).map(c => [c, expeditionScore(p.expeditions[c])]));
             const score = Object.values(scores).reduce((s, v) => s + v, 0);
             p.total += score;
             return { seat: p.id, scores, score, total: p.total, expeditions: structuredClone(p.expeditions) };

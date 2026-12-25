@@ -8,6 +8,7 @@
     "cpu-match": "node scripts/cpu-match.mjs"
   },
   "portal": {
+    "variants": ["6色目の紫"],
     "original": "Lost Cities",
     "genres": [
       "カードゲーム"
