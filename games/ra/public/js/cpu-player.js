@@ -11,8 +11,8 @@
  *   ラーのトラックが終わりに近いときと、太陽駒が多く残っているときは、値段を下げる
  * - 手番：トラックの価値が高く、競りに勝てそうならラー宣言する。神があり、値打ちの高いタイルがあれば神で取る。ほかは引く
  * - 災害：失って困らないタイル（同じ種類の余り、組にならないモニュメント）から捨てる
- * つよい：ふつうと同じ見積もりを、係数を測って詰めたもので使う。2人は STRONG_TUNING（競りの中央の太陽駒を重く見て、ラー宣言を控えめにし、残すタイルを重く、見送ったときの相手の得も重く見る。2人でふつうに57%ほど勝つ）、
- *   3人以上は人数ごとの係数 STRONG_BY_COUNT（2人用の係数だと、ふつうより弱くなるので、測り直した）
+ * つよい：先読み（search.js）。手ごとに、時代の終わりまで両者を下の係数の判断で進めてみて、点の見込みの差が大きい手を選ぶ。
+ *   打ってみる中の自分の判断は、2人は STRONG_TUNING、3人以上は人数ごとの係数 STRONG_BY_COUNT。相手は、ふつうの判断をするとみなす
  * やさしい：ほとんど無作為。ほぼ引くだけで、ときどきラー宣言し、競りは当てずっぽうに入れる。1割だけ、ふつうの手を選ぶ
  */
 
@@ -20,6 +20,7 @@ import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { TILES, CIVS, MONUMENTS, DISASTER_TARGETS, POINTS, AUCTION_MAX } from './data.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
+import { searchCommand } from './search.js';
 
 export { CPU_LEVELS };
 
@@ -128,10 +129,25 @@ function sunPrice(view, me, sun) {
 export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ?? 'normal') {
     level = normalizeLevel(level);
     const view = createGameView(game, seat);
+    // 袋に残るタイルの内訳は、出たタイルを数えれば分かる公開の情報。先読みは内訳だけを使う（並びは使わない）
     const rand = cpuRandom(game, seat);
     const easy = level === 'easy' && rand() >= EASY_SENSIBLE;
+    if (level !== 'strong') return decideView(view, rand, TUNING, easy);
+    const tuning = strongTuning(view.players.length);
+    const first = decideView(view, rand, tuning);
+    if (!first || view.phase === 'disaster') return first;
+    return searchCommand(view, game.bag, rand, {
+        first,
+        // 相手は、ふつうの判断をするとみなす
+        policy: (next, random) => decideView(next, random, next.you === view.you ? tuning : TUNING),
+        tileValue: (tile) => tilesValue(view, view.you, [tile])
+    });
+}
+
+// 係数 tuning の手早い判断で、ビューから手を決める
+function decideView(view, rand, tuning, easy = false) {
     const prev = T;
-    T = level === 'strong' ? strongTuning(view.players.length) : TUNING;
+    T = tuning;
     try {
         switch (view.phase) {
             case 'play': return choosePlay(view, rand, easy);
