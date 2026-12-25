@@ -4,6 +4,7 @@
  * 最初の操作までは、時間が止まっている
  */
 
+import { sin, cos } from './det-math.js';
 import { nextRandom } from './random.js';
 import { STAGES } from './stages.js';
 
@@ -51,12 +52,12 @@ export function groundAt(stage, x) {
 
 export const padY = (stage) => groundAt(stage, STAGES[stage].pad[0]);
 // 風は、ゆっくり強くなったり弱くなったりする
-export const windAt = (state) => STAGES[state.stage].wind * (1 + 0.4 * Math.sin(state.frame / FPS * 1.6 + state.gust));
+export const windAt = (state) => STAGES[state.stage].wind * (1 + 0.4 * sin(state.frame / FPS * 1.6 + state.gust));
 
 // 船の点を、盤の座標に直す
 export function shipPoint(state, x, y) {
-    const c = Math.cos(state.a);
-    const s = Math.sin(state.a);
+    const c = cos(state.a);
+    const s = sin(state.a);
     return { x: state.x + x * c - y * s, y: state.y + x * s + y * c };
 }
 
@@ -118,8 +119,8 @@ export function step(state, emit) {
     else if (rule.level) state.a -= clamp(state.a, -rule.level * dt, rule.level * dt);
     if (state.input & 4 && state.fuel > 0) {
         state.fuel = Math.max(0, state.fuel - dt);
-        state.vx += Math.sin(state.a) * g * THRUST * dt;
-        state.vy -= Math.cos(state.a) * g * THRUST * dt;
+        state.vx += sin(state.a) * g * THRUST * dt;
+        state.vy -= cos(state.a) * g * THRUST * dt;
         if (state.fuel === 0) emit?.({ type: 'empty' });
     }
     state.vy += g * dt;

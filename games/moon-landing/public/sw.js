@@ -4,11 +4,13 @@
 const CACHE = 'moon-landing-v1';
 const PRECACHE = [
     './', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'favicon.png', 'apple-touch-icon.png', 'icon-192.png',
-    'icon-512.png', 'icon-maskable-512.png', 'css/style.css', 'js/asobiba-logo.svg', 'js/game.js',
+    'icon-512.png', 'icon-maskable-512.png', 'css/style.css', 'js/asobiba-logo.svg', 'js/det-math.js', 'js/game.js',
     'js/help-pictures.js', 'js/help-tabs/help-tabs.js', 'js/main.js', 'js/music.js', 'js/netplay/netplay-client.js',
-    'js/netplay/netplay-client.mjs', 'js/netplay/user-stats.js', 'js/pwa.js', 'js/pwa.mjs', 'js/random.js',
-    'js/render.js', 'js/safe-storage.js', 'js/scenes.js', 'js/send-result.js', 'js/shell.js', 'js/sound/bgm.js',
-    'js/sound/effects.js', 'js/sound/engine.js', 'js/sound/engine.mjs', 'js/stages.js', 'js/stats.js', 'js/storage.js',
-    'js/sw-core.js', 'js/ui.js'
+    'js/netplay/netplay-client.mjs', 'js/netplay/netplay-lobby.js', 'js/netplay/user-stats.js', 'js/online-config.js',
+    'js/online.js', 'js/pwa.js', 'js/pwa.mjs', 'js/race-adapter.js', 'js/race-log.js', 'js/race-ui.js', 'js/random.js',
+    'js/render.js', 'js/safe-storage.js', 'js/scenes.js', 'js/send-result.js', 'js/shell.js',
+    'js/solo-race/solo-race-definition.js', 'js/solo-race/solo-race-screen.js', 'js/solo-race/solo-race.js',
+    'js/sound/bgm.js', 'js/sound/effects.js', 'js/sound/engine.js', 'js/sound/engine.mjs', 'js/stages.js',
+    'js/stats.js', 'js/storage.js', 'js/sw-core.js', 'js/ui.js'
 ];
 importScripts('js/sw-core.js');
