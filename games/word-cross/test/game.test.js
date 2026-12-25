@@ -52,6 +52,8 @@ describe('保存と記録', () => {
         applyCommand(state, { type: 'hint', cell: openCell(state) });
         state.seconds = 42;
         expect(restore(JSON.parse(JSON.stringify(toSave(state))))).toEqual(state);
+        // 局の目印（成績の id）は、保存から戻しても変わらない
+        expect(restore(toSave({ ...state, startedAt: 123 })).startedAt).toBe(123);
         expect(restore(null)).toBeNull();
         expect(restore({ ...toSave(state), mode: 'x' })).toBeNull();
         expect(restore({ ...toSave(state), puzzle: { size: 10 } })).toBeNull();

@@ -18,8 +18,12 @@ describe('記録への送信', () => {
     it.each([
         [{}, 'win']
     ])('%o の結果は %s', (state, outcome) => {
-        expect(sendResult({ ...state, seed: 123 })).toBe(true);
-        expect(sendResult({ ...state, seed: 123 })).toBe(false); // 同じ局は1回だけ
-        expect(pendingResults()).toMatchObject([{ id: 'word-cross-123', game: 'word-cross', name: 'あお', outcome }]);
+        expect(sendResult({ ...state, startedAt: 123 })).toBe(true);
+        expect(sendResult({ ...state, startedAt: 123 })).toBe(false); // 同じ局は1回だけ
+        expect(sendResult({ ...state, startedAt: 456 })).toBe(true);  // 次の局は別に数える
+        expect(pendingResults()).toMatchObject([
+            { id: 'word-cross-123', game: 'word-cross', name: 'あお', outcome },
+            { id: 'word-cross-456', game: 'word-cross', name: 'あお', outcome }
+        ]);
     });
 });
