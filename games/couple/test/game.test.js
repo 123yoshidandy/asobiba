@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     createGame, applyCommand, commandError, legalCommands, isFree, undo, replay, pairCommand, freePairs, fieldCount, currentCard, freeIn, neighborsOf,
-    CARDS, CELLS, COLS, ROWS, FIELD_START, rankOf, mixSeed, seedFromText
+    CARDS, CELLS, COLS, ROWS, FIELD_START, rankOf, mixSeed
 } from '../public/js/game.js';
 import { makeGame, at } from './helpers.js';
 
