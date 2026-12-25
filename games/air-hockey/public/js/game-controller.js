@@ -10,7 +10,7 @@ import { createGame, step, advanceTo, applyCommand, fromSnapshot } from './game.
 import { FRAME_MS } from './table.js';
 
 const MAX_CATCHUP_MS = 100;       // 遅れを取り戻すのは、1回に 100ms ぶんまで（タブから戻ったときに一気に進まない）
-const SEND_INTERVAL_MS = 80;
+const SEND_INTERVAL_MS = 100;
 
 export class LocalController {
     // setup: { players, options, mode: 'cpu' | 'two' }
@@ -116,6 +116,11 @@ export class OnlinePredictor {
         clearTimeout(this.sendTimer);
         this.sendTimer = null;
         this.pending = null;
+    }
+
+    // 時刻合わせ。位置を送ればサーバーの時刻も進むので、送ったばかりなら省く（1通ごとに部屋の保存と配信が起きる）
+    ping(interval) {
+        if (Date.now() - this.lastSentAt >= interval) this.online.net?.ping?.();
     }
 
     pause() {}
