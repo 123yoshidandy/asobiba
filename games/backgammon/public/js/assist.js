@@ -2,7 +2,7 @@
  * 画面の手助け（行き先の選び方・動かせない理由・相手の直前の手）。画面にはよらない。ルールは rules.js
  */
 
-import { nextSteps, playSteps, applyStep, target, NARDI, BAR, OFF, RESERVE } from './rules.js';
+import { nextSteps, playSteps, applyStep, target, isPinned, NARDI, BAR, OFF, RESERVE } from './rules.js';
 
 // 選んだ駒の行き先：1歩と、同じ駒で目を続けて使う行き先。返り値は Map（行き先 → 歩の並び）
 // 同じ行き先への道が2つあるときは、歩が少ない・目の合計が小さい・途中で相手の駒を打たない順で選ぶ
@@ -42,6 +42,7 @@ export function stuckReason(start, p, dice, steps, from, legal) {
         return bigOnly ? '大きい目を使います' : null;
     }
     if (legal.max > 0 && steps.length >= legal.max) return '目は使い切りました。「決定」で番を終えます';
+    if (usable.length === 0 && isPinned(played.board, p, from)) return 'この駒は押さえられていて動かせません';
     if (usable.length === 0 && legal.rule && from === 24 && played.board[p][24] <= legal.rule.headFloor) return '頭（24）から出せる数を超えています';
     if (usable.length === 0) return played.board[p][BAR] > 0 && from !== BAR ? 'バーの駒を先に入れます' : 'この駒は動かせません';
     return dice[0] === dice[1] ? '目をできるだけ多く使う必要があります' : '両方の目を使う必要があります';
@@ -60,7 +61,7 @@ export function describeTurn(turn) {
     const point = (p) => (p === RESERVE ? '外' : p === BAR ? 'バー' : p <= OFF ? '上がり' : p);
     const counts = new Map();
     for (const m of turn.moves) {
-        const text = `${point(m.from)}→${point(m.to)}${m.hit ? '（ヒット）' : ''}`;
+        const text = `${point(m.from)}→${point(m.to)}${m.hit ? '（ヒット）' : ''}${m.pin ? '（押さえ）' : ''}`;
         counts.set(text, (counts.get(text) ?? 0) + 1);
     }
     const moves = [...counts].map(([text, n]) => (n > 1 ? `${text}×${n}` : text)).join('、');

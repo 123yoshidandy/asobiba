@@ -8,8 +8,8 @@
 
 import { normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
-import { createBoard, legalPlays, nextSteps, playSteps, applyStep, diceList, startOf, aceyStart, mirror, NARDI, KIND_NAMES } from './rules.js';
-import { MATCH_LENGTHS } from './game.js';
+import { createBoard, legalPlays, nextSteps, playSteps, applyStep, diceList, startOf, aceyStart, mirror, pipCount, NARDI, KIND_NAMES } from './rules.js';
+import Game, { MATCH_LENGTHS } from './game.js';
 import { destinations, stuckReason, foldRivalTurn, describeTurn, originsOf } from './assist.js';
 import * as art from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
@@ -19,6 +19,10 @@ import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
+import { withClockUI, clockSetting } from './clock-ui.js';
+import { FISCHER_PRESETS } from './clock-kit.js';
+import { createGameView } from './game-view.js';
+import { createReview, replayViews, reviewStepOf, reviewLabel, reviewButtonHtml } from './review-kit.js';
 
 const SETTINGS_KEY = 'backgammon.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
@@ -29,7 +33,7 @@ const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
 function loadSettings(key = SETTINGS_KEY) {
-    const fallback = { level: 'normal', matchLength: 3, cube: true, short: false, nardi: false, acey: false };
+    const fallback = { level: 'normal', matchLength: 3, cube: true, short: false, nardi: false, acey: false, plakoto: false };
     try {
         const s = loadJson(key, null);
         return {
@@ -38,7 +42,8 @@ function loadSettings(key = SETTINGS_KEY) {
             cube: s?.cube !== false,
             short: s?.short === true,
             nardi: s?.nardi === true,
-            acey: s?.acey === true && s?.nardi !== true
+            acey: s?.acey === true && s?.nardi !== true,
+            plakoto: s?.plakoto === true && s?.nardi !== true && s?.acey !== true
         };
     } catch {
         return fallback;
@@ -49,7 +54,7 @@ function saveSettings(settings) {
     saveJson(SETTINGS_KEY, settings);
 }
 
-export default class UI {
+class UI {
     constructor() {
         this.settings = loadSettings();
         this.controller = null;
@@ -61,6 +66,9 @@ export default class UI {
         this.selected = null;
         this.rivalTurn = null; // 相手の直前の手 { dice, moves, fresh }（assist.js）
         this.resultShownFor = 0;
+        // 終局のあとの見返し（番ごと。盤とダイスは lastTurn に入っている）
+        this.review = createReview({ fields: ['lastTurn', 'board', 'dice', 'turn', 'cube', 'gameNo', 'turnNo'], plyOf: (v) => v.turnNo });
+        this.reviewing = null; // 見返している局面のビュー（見返していなければ null）
         this.buildBoard();
         this.buildTitleArt();
         renderHelpPictures($('help'));
@@ -82,8 +90,10 @@ export default class UI {
                 { key: 'matchLength', label: 'マッチ（何点先取か）', options: [{ value: 1, label: '1点' }, { value: 3, label: '3点' }, { value: 5, label: '5点' }, { value: 7, label: '7点' }] },
                 { key: 'nardi', label: 'ルール', options: [{ value: false, label: 'バックギャモン' }, { value: true, label: 'ナルディ' }] },
                 { key: 'acey', label: 'エイシー・ドゥーシー', options: [{ value: false, label: 'なし' }, { value: true, label: 'あり' }] },
+                { key: 'plakoto', label: 'プラコト（押さえる遊び方）', options: [{ value: false, label: 'なし' }, { value: true, label: 'あり' }] },
                 { key: 'cube', label: 'キューブ（ナルディ等はなし）', options: [{ value: true, label: 'あり' }, { value: false, label: 'なし' }] },
-                { key: 'short', label: '駒の数', options: [{ value: false, label: '15個' }, { value: true, label: '8個（短い対局）' }] }
+                { key: 'short', label: '駒の数', options: [{ value: false, label: '15個' }, { value: true, label: '8個（短い対局）' }] },
+                clockSetting(FISCHER_PRESETS)
             ],
             onStart: (controller) => this.begin(controller),
             onUpdate: () => this.update(),
@@ -138,6 +148,7 @@ export default class UI {
         seg('rule', b => {
             this.settings.nardi = b.dataset.rule === 'nardi';
             this.settings.acey = b.dataset.rule === 'acey';
+            this.settings.plakoto = b.dataset.rule === 'plakoto';
         });
         guardStart($('start'), peekSavedGame, () => this.startNew());
         $('online-button').addEventListener('click', () => this.online.open());
@@ -192,6 +203,8 @@ export default class UI {
             if (hit) this.onPoint(Number(hit.dataset.point));
         });
         $('actions').addEventListener('click', e => {
+            const delta = reviewStepOf(e);
+            if (delta) return this.stepReview(delta);
             const b = e.target.closest('button');
             if (b && !b.disabled) this.onAction(b.dataset.action);
         });
@@ -219,21 +232,19 @@ export default class UI {
         document.querySelectorAll('#checkers button').forEach(b => b.setAttribute('aria-checked', String((b.dataset.short === 'on') === s.short)));
         // 1点勝負ではキューブに意味がないので、選べなくする
         document.querySelectorAll('#cube button').forEach(b => {
-            b.disabled = s.matchLength === 1 || s.nardi || s.acey;
+            b.disabled = s.matchLength === 1 || s.nardi || s.acey || s.plakoto;
             b.setAttribute('aria-checked', String(!b.disabled && (b.dataset.cube === 'on') === s.cube));
         });
-        const rule = s.nardi ? 'nardi' : s.acey ? 'acey' : 'standard';
+        const rule = s.nardi ? 'nardi' : s.acey ? 'acey' : s.plakoto ? 'plakoto' : 'standard';
         document.querySelectorAll('#rule button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.rule === rule)));
-        $('nardi-note').hidden = !(s.nardi || s.acey);
-        const picked = [s.nardi ? 'ナルディ' : s.acey ? 'エイシー' : '', s.short ? '8個' : ''].filter(Boolean).join('・');
-        $('more-note').textContent = picked ? `：${picked}` : '';
+        $('nardi-note').hidden = !(s.nardi || s.acey || s.plakoto);
     }
 
     startNew() {
         saveStartSettings(START_KEY, this.settings);
         clearSavedGame();
         const s = this.settings;
-        this.start({ players: [{ name: currentUser() || 'あなた' }, { name: 'CPU', isCPU: true }], options: { matchLength: s.matchLength, cube: s.cube, short: s.short, nardi: s.nardi, acey: s.acey }, level: s.level });
+        this.start({ players: [{ name: currentUser() || 'あなた' }, { name: 'CPU', isCPU: true }], options: { matchLength: s.matchLength, cube: s.cube, short: s.short, nardi: s.nardi, acey: s.acey, plakoto: s.plakoto }, level: s.level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -278,6 +289,8 @@ export default class UI {
         this.rivalTurn = view.events.reduce((turn, e) => foldRivalTurn(turn, e, view.seat), null);
         this.resultShownFor = view.result ? view.gameNo : 0;
         this.shown = { board: view.board, dice: view.dice, diceSeat: view.turn };
+        this.review.reset();
+        this.reviewing = null;
         $('screen-title').hidden = true;
         $('screen-game').hidden = false;
         this.sync();
@@ -298,6 +311,7 @@ export default class UI {
         if (!this.controller) return;
         const view = this.controller.getView();
         this.view = view;
+        this.record(view);
         this.queue.push(...view.events.filter(e => e.seq > this.seenSeq));
         this.seenSeq = view.eventSeq;
         if (!this.animating) Motion.track(this.playQueue(), 20000); // 出来事の再生が終わるまで CPU を待たせる
@@ -324,7 +338,7 @@ export default class UI {
         if (e.type !== 'play' || e.seat === me) this.rivalTurn = foldRivalTurn(this.rivalTurn, e, me);
         switch (e.type) {
         case 'newGame':
-            shown.board = createBoard(this.view.options.acey ? aceyStart(this.view.options.short) : startOf(this.view.options.short, this.view.options.nardi));
+            shown.board = createBoard(this.view.options.acey ? aceyStart(this.view.options.short) : startOf(this.view.options.short, this.view.options.nardi || this.view.options.plakoto), this.view.options.plakoto);
             shown.dice = null;
             this.draw();
             if (e.crawford) this.toast('このゲームはダブルできません（クロフォード）', 2400);
@@ -400,7 +414,7 @@ export default class UI {
     playSound(e) {
         const me = this.seat;
         const next = () => (this.queue.length === 0 && this.view.current === me && !this.view.result ? 'turn' : 'notify');
-        if (e.type === 'gameEnd') music.play(e.winner === me ? 'win' : 'lose');
+        if (e.type === 'gameEnd') music.play(e.winner === null ? 'notify' : e.winner === me ? 'win' : 'lose');
         else if (e.type === 'opening' || (e.type === 'roll' && e.seat === me)) music.play('dice');
         else if (e.type === 'noMove') music.play(e.seat === me ? 'notify' : next());
         else if (['play', 'double', 'take', 'drop'].includes(e.type) && e.seat !== me) music.play(next());
@@ -417,7 +431,9 @@ export default class UI {
         const before = this.shown.board;
         const { board: after, to, hit } = applyStep(before, owner, from, die, this.rule);
         const bottom = this.seat;
-        const fly = [{ owner, from, to, fromIndex: before[owner][from] - 1, fromCount: before[owner][from], toIndex: after[owner][to] - 1, toCount: after[owner][to] }];
+        const [fromIndex, fromCount] = art.stackAt(before, owner, from, before[owner][from] - 1, before[owner][from]);
+        const [toIndex, toCount] = art.stackAt(after, owner, to, after[owner][to] - 1, after[owner][to]);
+        const fly = [{ owner, from, to, fromIndex, fromCount, toIndex, toCount }];
         if (hit) {
             const o = 1 - owner;
             const p = 25 - to;
@@ -448,10 +464,31 @@ export default class UI {
         art.drawCheckers(this.layers.checkers, after, bottom);
     }
 
+    // 見返しに局面を積む（turnNo を持たない古いサーバーのビューは残さない）
+    record(view) {
+        if (view.turnNo !== undefined) this.review.record(view);
+    }
+
+    // delta 手進む（負なら戻る）。表示だけを変え、音や演出は出し直さない
+    stepReview(delta) {
+        const controller = this.controller;
+        if (!controller || !this.view?.over || this.animating) return;
+        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null)));
+        this.sync();
+    }
+
+    // 見返している局面の盤とダイス
+    reviewShown(frame) {
+        const t = frame.lastTurn;
+        return t ? { board: t.board, dice: t.dice, diceSeat: t.seat } : { board: frame.board, dice: frame.dice, diceSeat: frame.turn };
+    }
+
     // ビューに合わせて描く（動きの再生が終わったあと）
     sync() {
         const v = this.view;
-        this.shown = { board: v.board, dice: v.dice, diceSeat: v.turn };
+        this.record(v);
+        this.reviewing = this.review.status(v, false)?.reviewing ? this.review.apply(v) : null;
+        this.shown = this.reviewing ? this.reviewShown(this.reviewing) : { board: v.board, dice: v.dice, diceSeat: v.turn };
         this.prepareTurn();
         if (this.turn) this.shown.board = this.currentBoard();
         this.draw();
@@ -523,7 +560,7 @@ export default class UI {
             art.drawDice(L.dice, s.dice, used, s.diceSeat, bottom);
         }
         L.cube.replaceChildren();
-        if (this.view.options.cube && this.view.options.matchLength > 1) art.drawCube(L.cube, this.view.cube, bottom);
+        if (this.view.options.cube && this.view.options.matchLength > 1) art.drawCube(L.cube, this.reviewing ? (this.reviewing.lastTurn?.cube ?? this.reviewing.cube) : this.view.cube, bottom);
         this.drawMarks();
     }
 
@@ -536,11 +573,16 @@ export default class UI {
         const ringAt = (owner, i, cls) => {
             const n = board[owner][i];
             if (!n) return;
-            const [x, y] = art.checkerXY(bottom, owner, i, n - 1, n);
+            const [x, y] = art.boardXY(bottom, board, owner, i, n - 1, n);
             art.el('circle', { class: cls, cx: x, cy: y, r: art.R + 1 }, L.marks);
         };
+        // 見返し：その番で動かした駒の着いた点に輪を付ける
+        const reviewed = this.reviewing?.lastTurn;
+        if (reviewed) {
+            for (const p of new Set(reviewed.moves.map(m => m.to))) if (p > 0) ringAt(reviewed.seat, p, 'last-from');
+        }
         // 相手の直前の手：着いた駒の輪と、動き出した点の薄い印
-        if (!this.animating && this.rivalTurn?.fresh) {
+        if (!this.animating && !this.reviewing && this.rivalTurn?.fresh) {
             const rival = 1 - bottom;
             for (const p of new Set(this.rivalTurn.moves.map(m => m.to))) if (p > 0) ringAt(rival, p, 'last-from');
             for (const p of originsOf(this.rivalTurn)) {
@@ -549,7 +591,7 @@ export default class UI {
                 const owner = mine && board[bottom][mine] ? bottom : rival; // バー（25）は相手の駒だけ
                 const i = owner === bottom ? mine : p;
                 const n = board[owner][i];
-                const [x, y] = art.checkerXY(bottom, owner, i, n, n + 1);
+                const [x, y] = art.boardXY(bottom, board, owner, i, n, n + 1);
                 art.el('circle', { class: 'last-origin', cx: x, cy: y, r: art.R - 4 }, L.marks);
             }
         }
@@ -568,7 +610,7 @@ export default class UI {
             const after = playSteps(t.start, bottom, t.dice, [...t.steps, ...steps], !!this.rule).board;
             const n = after[bottom][to];
             if (to > 0) art.el('polygon', { class: 'dest', points: art.pointShape(to) }, L.dests);
-            const [x, y] = art.checkerXY(bottom, bottom, to, n - 1, n);
+            const [x, y] = art.boardXY(bottom, after, bottom, to, n - 1, n);
             art.drawTarget(L.marks, x, y, steps.map(([, d]) => d).join('+'));
         }
     }
@@ -579,24 +621,29 @@ export default class UI {
         const rival = v.players[1 - v.seat];
         const html = (p) => `<span class="stone ${p.id === 0 ? 'light' : 'dark'}"></span>
             <span class="name">${escapeHtml(this.nameOf(p.id))}</span>
-            <span class="pips">ピップ <b>${p.pips}</b></span>
+            <span class="pips">ピップ <b>${this.reviewing ? pipCount(this.shown.board[p.id]) : p.pips}</b></span>
             <span class="points"><b>${p.score}</b>点</span>`;
-        const last = this.rivalTurn ? `<span class="last-turn">${escapeHtml(describeTurn(this.rivalTurn))}</span>` : '';
+        const last = this.rivalTurn && !this.reviewing ? `<span class="last-turn">${escapeHtml(describeTurn(this.rivalTurn))}</span>` : '';
         $('rival').innerHTML = html(rival) + last;
         $('me').innerHTML = html(me);
+        // 持ち時間の時計は clock-ui.js がこの欄に足す（描き直すたびに、すぐ足し直す）
+        $('rival').dataset.seat = rival.id;
+        $('me').dataset.seat = me.id;
+        this.tickClocks?.();
         const turn = v.phase === 'between' || v.over ? null : v.current;
         $('rival').classList.toggle('active', turn === rival.id);
         $('me').classList.toggle('active', turn === me.id);
         const o = v.options;
-        $('match-info').textContent = (o.matchLength === 1 ? '1点勝負' : `${o.matchLength}点先取`) + (o.nardi ? '・ナルディ' : '') + (o.acey ? '・エイシー' : '') + (o.short ? '・短い' : '') + (v.crawford ? '・クロフォード' : '');
+        $('match-info').textContent = (o.matchLength === 1 ? '1点勝負' : `${o.matchLength}点先取`) + (o.nardi ? '・ナルディ' : '') + (o.acey ? '・エイシー' : '') + (o.plakoto ? '・プラコト' : '') + (o.short ? '・短い' : '') + (v.crawford ? '・クロフォード' : '');
     }
 
     renderTurnInfo() {
         const v = this.view;
         const me = this.seat;
         let text;
-        if (v.over) text = `${this.nameOf(v.winner)}の勝ち`;
-        else if (v.phase === 'between') text = `${this.nameOf(v.result.winner)}が${v.result.points}点`;
+        if (this.reviewing) text = reviewLabel(this.review.status(v));
+        else if (v.over) text = `${this.nameOf(v.winner)}の勝ち`;
+        else if (v.phase === 'between') text = v.result.winner === null ? '引き分け' : `${this.nameOf(v.result.winner)}が${v.result.points}点`;
         else if (v.phase === 'double') text = v.current === me ? `ダブルの提案（${v.cube.value * 2}点に）` : `${this.nameOf(v.current)}が考え中`;
         else if (v.current !== me) text = `${this.nameOf(v.current)}の番`;
         else if (v.phase === 'roll') text = 'ダブルかロール';
@@ -614,7 +661,11 @@ export default class UI {
         let html = '';
         if (!this.animating) {
             // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
-            if (v.over) html = button('result', '結果', 'secondary') + (this.controller?.lobby?.spectator ? '' : button('again', 'もう一度', 'primary'));
+            if (v.over) {
+                const review = this.review.status(v, !this.controller.isOnline);
+                const arrow = (delta) => (review ? reviewButtonHtml(delta, review) : '');
+                html = arrow(-1) + button('result', '結果', 'secondary') + (this.controller?.lobby?.spectator ? '' : button('again', 'もう一度', 'primary')) + arrow(1);
+            }
             else if (v.phase === 'between') html = button('next', '次のゲーム', 'primary');
             else if (v.phase === 'double' && v.current === me) html = button('drop', `降りる（−${v.cube.value}）`, 'danger') + button('take', `受ける（${v.cube.value * 2}点）`, 'primary');
             else if (v.phase === 'roll' && v.current === me) html = button('double', `ダブル（${v.cube.value * 2}）`, 'secondary', !v.canDouble) + button('roll', 'ロール', 'primary');
@@ -647,11 +698,13 @@ export default class UI {
             try {
                 for (const [from, die] of steps) {
                     await this.animateStep(this.seat, from, die);
-                    this.turn.steps.push([from, die]);
+                    this.turn?.steps.push([from, die]);
                 }
             } finally {
                 this.animating = false;
             }
+            // 動かしている間に時間切れなどで局面が進んだら、そちらを出す
+            if (this.queue.length || !this.turn) return Motion.track(this.playQueue(), 20000);
             this.afterLocalChange();
             return;
         }
@@ -715,11 +768,12 @@ export default class UI {
         const v = this.view;
         if (!v.result || $('screen-game').hidden) return;
         const r = v.result;
-        const loser = 1 - r.winner;
+        const drawn = r.winner === null;
+        const loser = drawn ? null : 1 - r.winner;
         const matchOver = v.over;
         const multi = v.options.matchLength > 1;
-        $('result-title').textContent = matchOver && multi ? `マッチは${this.nameOf(r.winner)}の勝ち` : `${this.nameOf(r.winner)}の勝ち`;
-        $('result-detail').textContent = r.kind === 0
+        $('result-title').textContent = drawn ? '引き分け' : matchOver && multi ? `マッチは${this.nameOf(r.winner)}の勝ち` : `${this.nameOf(r.winner)}の勝ち`;
+        $('result-detail').textContent = drawn ? '両方の元の駒が押さえられました（点は入りません）' : r.kind === 'mother' ? `${this.nameOf(loser)}の元の駒を押さえて ${r.points}点` : r.kind === 'timeout' ? `${this.nameOf(loser)}の時間切れ` : r.kind === 0
             ? `${this.nameOf(loser)}が降りました（${r.points}点）`
             : `${KIND_NAMES[r.kind]}${r.cube > 1 ? `・キューブ ${r.cube}` : ''}で ${r.points}点`;
         const me = v.players[v.seat];
@@ -763,11 +817,11 @@ export default class UI {
                 case 'roll': return `${who}：${e.dice[0]}・${e.dice[1]}`;
                 case 'noMove': return `${who}：動かせない`;
                 case 'choose': return `${who}：${e.dice[0]}のゾロ目を選ぶ`;
-                case 'play': return `${who}：${e.moves.map(m => `${point(m.from)}→${point(m.to)}${m.hit ? '（ヒット）' : ''}`).join('、')}`;
+                case 'play': return `${who}：${e.moves.map(m => `${point(m.from)}→${point(m.to)}${m.hit ? '（ヒット）' : ''}${m.pin ? '（押さえ）' : ''}`).join('、')}`;
                 case 'double': return `${who}：ダブル（${e.value}点に）`;
                 case 'take': return `${who}：受ける`;
                 case 'drop': return `${who}：降りる`;
-                case 'gameEnd': return `${escapeHtml(this.nameOf(e.winner))}が${e.points}点`;
+                case 'gameEnd': return e.kind === 'draw' ? '引き分け（両方の元の駒が押さえられた）' : e.kind === 'timeout' ? `${escapeHtml(this.nameOf(e.winner))}の勝ち（相手の時間切れ）` : `${escapeHtml(this.nameOf(e.winner))}が${e.points}点`;
                 default: return '';
             }
         };
@@ -785,3 +839,6 @@ export default class UI {
         this.toastTimer = setTimeout(() => t.classList.remove('show'), ms);
     }
 }
+
+// 持ち時間の選択・対局の時計・時間切れの表示・遊び方は clock-ui.js
+export default withClockUI(UI, { game: 'backgammon', seats: '#rival[data-seat], #me[data-seat]', notify: () => music.play('notify') });

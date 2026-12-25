@@ -7,16 +7,17 @@
  * - 競走（すれ違ったあと）は、ピップ数の差とベアオフの数だけで見る
  * - ダブル：評価から勝つ見込みを見積もり、ふつうは 68% 以上（勝ちすぎの見込みなら、ギャモンを狙って続ける）で提案し、25% 以上なら受ける
  * - つよい：評価の揺れがなく、上位の手は、相手の次の目（21通り）への最善の応手まで読んでから選ぶ
+ * - プラコトのふつうは、評価の揺れを大きくする（つよいとの差をつける）
  * - やさしい：通る手からでたらめに選ぶ。1割ほどだけ、ふつうの手を選ぶ。キューブもでたらめ
  */
 
-import { legalPlays, diceList, pipCount, hasContact, mirror, BAR, OFF, RESERVE } from './rules.js';
+import { legalPlays, diceList, pipCount, hasContact, mirror, motherResult, pinKey, BAR, OFF, RESERVE } from './rules.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
     easy: { random: true, sensible: 0.1 },
-    normal: { risk: 1.4, noise: 1, sloppy: 0, doubleAt: 0.68, takeAt: 0.25, cubeNoise: 0.02 },
+    normal: { risk: 1.4, noise: 1, plakotoNoise: 9, sloppy: 0, doubleAt: 0.68, takeAt: 0.25, cubeNoise: 0.02 },
     strong: { risk: 1.4, noise: 0, sloppy: 0, doubleAt: 0.68, takeAt: 0.25, cubeNoise: 0, lookahead: 5 },
     random: { random: true } // 通る手からでたらめに選ぶ（強さを測る比較用。選べる強さには出さない）
 };
@@ -95,7 +96,7 @@ function shape(side, oppSide) {
 }
 
 // 相手の次の目で、me のブロットが打たれるときの損の見込み（36通りの目ごとに、打たれる中で一番痛いブロットを数える）
-export function blotRisk(me, opp) {
+export function blotRisk(me, opp, hitCost = null) {
     const blots = [];
     for (let i = 1; i <= 24; i++) if (me[i] === 1) blots.push(i);
     if (!blots.length) return 0;
@@ -109,7 +110,7 @@ export function blotRisk(me, opp) {
     const blocked = (k) => k >= 1 && k <= 24 && me[k] >= 2;
     const oppHome = homePoints(opp);
     // 打たれると、そこまで進めたピップ数を失い、相手のインナーボードが固いほど入りにくい
-    const cost = (i) => (25 - i) + 8 + oppHome * 3;
+    const cost = hitCost ?? ((i) => (25 - i) + 8 + oppHome * 3);
     let total = 0;
     for (let a = 1; a <= 6; a++) {
         for (let b = 1; b <= 6; b++) {
@@ -164,14 +165,58 @@ function nardiShape(side, other) {
     return score;
 }
 
+// プラコト：押さえの値打ち（駒の持ち主から見た点 i。出発点に近いほど大きく、元の駒は特に大きい）
+const pinValue = (i) => 8 + i * 0.6 + (i === 24 ? 40 : 0);
+
+function plakotoShape(board, p) {
+    const me = board[p];
+    const rear = oppRear(board[1 - p]);
+    let score = -me[24] * 0.3;
+    let run = 0;
+    let best = 0;
+    for (let i = 1; i <= 24; i++) {
+        const n = me[i];
+        const pin = board[2][pinKey(p, i)];
+        if (pin === p + 1) score -= pinValue(i);
+        else if (pin) score += pinValue(25 - i) + (n >= 2 ? 2 : 0);
+        // 相手の駒がまだ通る所を塞いでいる
+        if ((n >= 2 || pin === 2 - p) && i > rear) {
+            score += POINT_VALUE[i] * 0.8;
+            run++;
+            best = Math.max(best, run);
+        } else {
+            run = 0;
+        }
+        if (n > 3 && i !== 24) score -= (n - 3) * 0.8;
+    }
+    if (best >= 3) score += (best - 2) ** 2 * 2;
+    return score;
+}
+
+// p の1個の駒が、相手の次の目で押さえられる見込みの損
+function pinRisk(board, p) {
+    const me = board[p].map((n, i) => {
+        const pin = i >= 1 && i <= 24 ? board[2][pinKey(p, i)] : 0;
+        return !pin ? n : pin === p + 1 ? 0 : Math.max(2, n);
+    });
+    const opp = board[1 - p].map((n, i) => (i >= 1 && i <= 24 && board[2][pinKey(1 - p, i)] === 2 - p ? 0 : n));
+    return blotRisk(me, opp, (i) => 8 + i * 0.6 + (i === 24 ? 25 : 0));
+}
+
 // 局面の値打ち（seat から見て）。onRoll：seat がこれから振る（ダブルの判断）か、相手が振る（動かしたあと）か
 export function evaluate(board, seat, { onRoll = false, risk = 1, nardi = false } = {}) {
     const me = board[seat];
     const opp = board[1 - seat];
     if (me[OFF] === checkerTotal(me)) return 1000;
     if (opp[OFF] === checkerTotal(opp)) return -1000;
+    const mother = motherResult(board);
+    if (mother !== null) return mother === 'draw' ? 0 : mother === seat ? 1000 : -1000;
     const pipDiff = pipCount(opp) - pipCount(me);
     if (!hasContact(board, nardi)) return pipDiff + (onRoll ? ON_ROLL : -ON_ROLL) + (me[OFF] - opp[OFF]) * 0.5;
+    if (board.length > 2) {
+        const value = pipDiff * 0.6 + plakotoShape(board, seat) - plakotoShape(board, 1 - seat);
+        return onRoll ? value + ON_ROLL + pinRisk(board, 1 - seat) * 0.5 : value - ON_ROLL - pinRisk(board, seat) * risk;
+    }
     if (nardi) return pipDiff * 0.6 + (onRoll ? ON_ROLL : -ON_ROLL) * 0.6 + nardiShape(me, opp) - nardiShape(opp, me);
     let score = pipDiff + shape(me, opp) - shape(opp, me);
     if (onRoll) score += ON_ROLL + blotRisk(opp, me) * 0.5;
@@ -277,7 +322,7 @@ export function chooseCpuCommand(game, seat = game.actors()[0], profile = PROFIL
     if (!plays.length) return null;
     if (rnd) return { type: 'play', steps: plays[Math.floor(random() * plays.length)].steps };
     const noisy = scorePlays(s.board, s.turn, s.dice, { ...profile, nardi: game.options.nardi })
-        .map(x => ({ ...x, score: x.score + (random() - 0.5) * 2 * (profile.noise ?? 0) }))
+        .map(x => ({ ...x, score: x.score + (random() - 0.5) * 2 * ((s.board.length > 2 ? profile.plakotoNoise : null) ?? profile.noise ?? 0) }))
         .sort((a, b) => b.score - a.score);
     if (random() < (profile.sloppy ?? 0)) {
         const top = noisy.slice(0, 3);
@@ -309,7 +354,7 @@ export function chooseDoubles(board, seat, profile = PROFILES.normal) {
 // ヒント：人の番に、CPU（ふつう）が選ぶ操作（盤はすべて見えている）。手は打たない
 export function suggest(game, seat) {
     if (game.isOver() || !game.actors().includes(seat) || game.state.phase === 'between') return null;
-    return chooseCpuCommand(game, seat, PROFILES.normal);
+    return chooseCpuCommand(game, seat, { ...PROFILES.normal, plakotoNoise: null });
 }
 
 // CPU の1手を進める。選んだ手が通らなければ、いちばん単純な手で進める（止まらないように）

@@ -4,25 +4,29 @@
  *
  * 部屋には参加者・シード・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する（ダイスもシードから決まる）
  * 各プレイヤーには、そのプレイヤーから見える状態（ビュー）を送る。バックギャモンには隠す情報がない
- * 2人で遊ぶ。CPU の強さ・何点先取か・キューブを使うか・短い対局（駒8個）・ナルディ・エイシー・ドゥーシーを部屋の設定に持つ
+ * 2人で遊ぶ。CPU の強さ・何点先取か・キューブを使うか・短い対局（駒8個）・ナルディ・エイシー・ドゥーシー・プラコトを部屋の設定に持つ
  */
 
 import Game, { PLAYERS, COMMAND_FIELDS, MATCH_LENGTHS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn, PROFILES, normalizeLevel } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
+import { withClockDefinition, FISCHER_PRESETS } from '../../public/js/clock-kit.js';
 
-export default {
+const definition = {
     minPlayers: PLAYERS,
     maxPlayers: PLAYERS,
     allowCpu: true,
 
     settings: {
-        defaults: () => ({ level: 'normal', matchLength: 3, cube: true, short: false, nardi: false, acey: false }),
+        defaults: () => ({ level: 'normal', matchLength: 3, cube: true, short: false, nardi: false, acey: false, plakoto: false }),
         validate: (patch, current) => {
-            // ナルディとエイシー・ドゥーシーは、後から選んだほうだけにする
-            const nardi = patch?.acey === true ? false : typeof patch?.nardi === 'boolean' ? patch.nardi : current.nardi === true;
-            const acey = !nardi && (typeof patch?.acey === 'boolean' ? patch.acey : current.acey === true);
+            // ナルディ・エイシー・ドゥーシー・プラコトは、後から選んだものだけにする
+            const picked = ['nardi', 'acey', 'plakoto'].find(key => patch?.[key] === true);
+            const on = (key) => (picked ? picked === key : typeof patch?.[key] === 'boolean' ? patch[key] : current[key] === true);
+            const nardi = on('nardi');
+            const acey = !nardi && on('acey');
+            const plakoto = !nardi && !acey && on('plakoto');
             return {
                 level: patch?.level != null ? normalizeLevel(patch.level) : current.level,
                 matchLength: MATCH_LENGTHS.includes(patch?.matchLength) ? patch.matchLength : current.matchLength,
@@ -31,14 +35,15 @@ export default {
                 short: typeof patch?.short === 'boolean' ? patch.short : current.short === true,
                 // ナルディ・エイシー・ドゥーシーではキューブを使わない（Game が外す。選んだキューブは残す）
                 nardi,
-                acey
+                acey,
+                plakoto
             };
         }
     },
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）。CPU の強さは記録とは別に持つ
     create: ({ players, random, settings }) => {
-        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), matchLength: settings?.matchLength, cube: settings?.cube, short: settings?.short, nardi: settings?.nardi, acey: settings?.acey });
+        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), matchLength: settings?.matchLength, cube: settings?.cube, short: settings?.short, nardi: settings?.nardi, acey: settings?.acey, plakoto: settings?.plakoto });
         game.level = normalizeLevel(settings?.level);
         return game;
     },
@@ -68,7 +73,8 @@ export default {
     // CPU の番なら進める（ゲームの間は、全員が CPU のときだけ CPU が次のゲームへ進める）
     cpu: {
         needsStep: (game) => isCpuTurn(game),
-        step: (game) => runCpuStep(game, game.actors()[0], PROFILES[normalizeLevel(game.level)]),
+        // 持ち時間の残りが少ないときは「やさしい」（clock-kit.js が player.cpuLevel に入れる）
+        step: (game) => runCpuStep(game, game.actors()[0], PROFILES[game.players[game.actors()[0]]?.cpuLevel ?? normalizeLevel(game.level)]),
         progress: (game) => game.commands.length
     },
 
@@ -79,3 +85,6 @@ export default {
     // 切断は戻ってくるかもしれないので待つ
     onPlayerGone: cpuTakesOver()
 };
+
+// ロビーの設定に持ち時間を足し、サーバーの時計で判定する（clock-kit.js）
+export default withClockDefinition(definition, FISCHER_PRESETS);

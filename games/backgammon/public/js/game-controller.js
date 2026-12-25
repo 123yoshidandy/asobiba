@@ -10,6 +10,7 @@ import { suggest, runCpuStep, isCpuTurn, PROFILES, normalizeLevel } from './cpu-
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
 import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
+import { withClockController } from './clock-kit.js';
 
 export const CPU_STEP_DELAY_MS = 650;   // CPU の手は、ダイスと動きが見えるように間を置く
 const BUSY_RETRY_MS = 150;              // 画面が駒を動かしている間は、CPU を待たせる
@@ -23,7 +24,7 @@ export const loadSavedGame = () => saveSlot.load();
 export const peekSavedGame = () => saveSlot.peek();   // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
 export const clearSavedGame = () => saveSlot.clear();
 
-export default class LocalGameController {
+class LocalGameController {
     // CPU が進まないときに、次の予約をやめる
     stallGuard = createStallGuard();
 
@@ -88,7 +89,8 @@ export default class LocalGameController {
             const before = this.game.commands.length;
             try {
                 const seat = this.game.actors()[0];
-                runCpuStep(this.game, seat, PROFILES[this.level]);
+                // 持ち時間の残りが少ないときは「やさしい」（clock-kit.js が player.cpuLevel に入れる）
+                runCpuStep(this.game, seat, PROFILES[this.game.players[seat]?.cpuLevel ?? this.level]);
             } catch (error) {
                 console.error(error);
             } finally {
@@ -123,3 +125,6 @@ export default class LocalGameController {
         this.scheduleCpu();
     }
 }
+
+// 持ち時間（時間切れのタイマーと、隠れている間の一時停止）は clock-kit.js
+export default withClockController(LocalGameController);
