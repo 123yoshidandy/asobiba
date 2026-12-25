@@ -5,7 +5,7 @@
  * 画面はビューだけを見て描く。オンライン対戦では、このビューをそのまま各端末に送る
  */
 
-import { LEVELS, TURN_EVENT_BY_KEY } from './cities.js';
+import { CITIES, LEVELS, TURN_EVENT_BY_KEY } from './cities.js';
 
 export function createGameView(game, seat, { since = 0, events = true } = {}) {
     return {
@@ -16,6 +16,13 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         levelName: LEVELS[game.options.level].name,
         randomEvents: game.options.events === 'random',
         turnEvent: game.turnEvent ? { key: game.turnEvent, name: TURN_EVENT_BY_KEY[game.turnEvent].name, text: TURN_EVENT_BY_KEY[game.turnEvent].text, good: TURN_EVENT_BY_KEY[game.turnEvent].good } : null,
+        // 強い株。まだ出ていないカードの中身は入れない
+        strain: game.options.strain === 'virulent' ? {
+            color: game.strainColor,
+            cards: [...game.strainSeen],
+            extraCure: game.strainHas('complex') && !game.cures[game.strainColor] ? game.strainColor : null,
+            held: CITIES.filter(c => game.isHeld(c.id)).map(c => c.id)
+        } : null,
         turnActions: game.turnActions,
         turnNo: game.turnNo,
         current: game.current,

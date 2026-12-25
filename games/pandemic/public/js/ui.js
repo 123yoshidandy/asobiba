@@ -6,9 +6,10 @@
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import {
-    CITIES, NEIGHBORS, COLOR_NAMES, ROLES, EVENTS, LEVELS, EVENT_MODES, INFECTION_RATES, MAX_OUTBREAKS, MAX_STATIONS, HAND_LIMIT,
+    CITIES, NEIGHBORS, COLOR_NAMES, ROLES, EVENTS, LEVELS, EVENT_MODES, INFECTION_RATES, STRAIN_MODES, STRAIN_BY_KEY, MAX_OUTBREAKS, MAX_STATIONS, HAND_LIMIT,
     isCityCard, isEventCard, eventOf, cardColor, cardName
 } from './cities.js';
+import { HELD_MESSAGE } from './game.js';
 import { mapSvg, miniMapSvg, shortestPath, pawnPositions, DISEASE_COLORS } from './map.js';
 import { applyMapZoom, initMapZoom, resetMapZoom } from './map-zoom.js';
 import { HELP_HTML } from './help.js';
@@ -79,10 +80,11 @@ function loadSettings(key = SETTINGS_KEY) {
             count: Number.isInteger(s.count) && s.count >= MIN_PLAYERS && s.count <= MAX_PLAYERS ? s.count : 2,
             level: Object.hasOwn(LEVELS, s.level) ? s.level : 'intro',
             events: s.events === 'random' ? 'random' : 'none',
+            strain: s.strain === 'virulent' ? 'virulent' : 'none',
             mode: s.mode === 'team' ? 'team' : 'all'
         };
     } catch {
-        return { count: 2, level: 'intro', events: 'none', mode: 'all' };
+        return { count: 2, level: 'intro', events: 'none', strain: 'none', mode: 'all' };
     }
 }
 
@@ -97,6 +99,8 @@ const cardHtml = (card, extra = '') => {
 };
 const cubeHtml = (color, n = 1) => `<span class="cube c${color}"></span>`.repeat(n);
 const pawnHtml = (role) => `<span class="pawn" style="--pc:${ROLE[role].color}"></span>`;
+
+const cureNeed = (v, player, color) => (player.role === 'scientist' ? 4 : 5) + (v.strain?.extraCure === color ? 1 : 0);
 
 // 次に2枚引くとき、伝染が出る見込み（山の分け方から分かる）
 export function epidemicOdds(view) {
@@ -144,7 +148,8 @@ export default class UI {
             maxPlayers: MAX_PLAYERS,
             settings: [
                 { key: 'level', label: '難易度（伝染の枚数）', options: [{ value: 'intro', label: '入門（4枚）' }, { value: 'standard', label: '標準（5枚）' }, { value: 'heroic', label: '英雄（6枚）' }] },
-                { key: 'events', label: '遊び方', options: [{ value: 'none', label: 'ふつう' }, { value: 'random', label: 'ランダムイベント' }] }
+                { key: 'events', label: '遊び方', options: [{ value: 'none', label: 'ふつう' }, { value: 'random', label: 'ランダムイベント' }] },
+                { key: 'strain', label: '病原体', options: Object.entries(STRAIN_MODES).map(([value, m]) => ({ value, label: m.name })) }
             ],
             onStart: (net) => this.beginGame(this.controller?.net === net ? this.controller : onlineAdapter(net)),
             onUpdate: () => this.update(),
@@ -178,6 +183,13 @@ export default class UI {
         seg('level', 'level');
         seg('events', 'events');
         seg('mode', 'mode');
+        // 「強い株」は1つのボタンで入り切り
+        $('strain').addEventListener('click', event => {
+            if (!event.target.closest('button')) return;
+            this.settings.strain = this.settings.strain === 'virulent' ? 'none' : 'virulent';
+            saveSettings(this.settings);
+            this.renderTitle();
+        });
         guardStart($('start'), peekSavedGame, () => this.start());
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
@@ -196,8 +208,11 @@ export default class UI {
         mark('count', 'count');
         mark('level', 'level');
         mark('events', 'events');
+        mark('strain', 'strain');
         mark('mode', 'mode');
-        $('setup-note').textContent = `伝染カード${LEVELS[this.settings.level].epidemics}枚・${EVENT_MODES[this.settings.events].text}`;
+        $('setup-note').textContent = `伝染カード${LEVELS[this.settings.level].epidemics}枚・${this.settings.strain === 'virulent'
+            ? `強い株（${STRAIN_MODES.virulent.text}）${this.settings.events === 'random' ? '・ランダムイベント' : ''}`
+            : EVENT_MODES[this.settings.events].text}`;
         $('resume').hidden = !peekSavedGame();
         $('start').className = $('resume').hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
         $('online-button').hidden = !this.online.available;
@@ -216,12 +231,12 @@ export default class UI {
 
     start() {
         saveStartSettings(START_KEY, this.settings);
-        const { count, level, events, mode } = this.settings;
+        const { count, level, events, strain, mode } = this.settings;
         const players = Array.from({ length: count }, (_, i) => (mode === 'team'
             ? { name: i === 0 ? 'あなた' : CPU_NAMES[i - 1], isCPU: i > 0 }
             : { name: `${i + 1}P`, isCPU: false }));
         clearSavedGame();
-        this.startWith({ players, options: { level, ...(events === 'random' ? { events } : {}) }, mode });
+        this.startWith({ players, options: { level, ...(events === 'random' ? { events } : {}), ...(strain === 'virulent' ? { strain } : {}) }, mode });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -304,7 +319,7 @@ export default class UI {
             const g = event.target.closest('[data-city]');
             if (g) this.tapCity(Number(g.dataset.city));
         });
-        initMapZoom($('map'), $('map-zoom'));
+        initMapZoom($('map'), $('map-zoom'), { maxZoom: 5, defaultZoom: 1.9 });
         $('team').addEventListener('click', event => {
             const row = event.target.closest('[data-seat]');
             if (!row) return;
@@ -524,7 +539,7 @@ export default class UI {
         const mover = this.mover ?? v.current;
         // 地図
         let reach = new Set();
-        if (this.isMyActions()) {
+        if (this.isMyActions() && !v.strain?.held.includes(v.players[mover].city)) {
             const from = v.players[mover].city;
             NEIGHBORS[from].forEach(c => reach.add(c));
             if (v.stations.includes(from)) v.stations.forEach(s => s !== from && reach.add(s));
@@ -538,7 +553,7 @@ export default class UI {
         const nextRate = INFECTION_RATES[Math.min(v.rateIndex + 1, INFECTION_RATES.length - 1)];
         $('rate').innerHTML = `<span class="mk">感染率</span><b>${v.rate}</b><small>→${nextRate}</small>`;
         // 治療薬の印：枠だけ＝まだ、塗り＝治療薬、✓＝根絶。中の数は残りの病原体の駒
-        $('cures').innerHTML = v.cures.map((c, color) => `<span class="vial c${color} s${c}${v.supply[color] <= 6 && c < 2 ? ' low' : ''}" title="${COLOR_NAMES[color]}：${['未発見', '治療薬', '根絶'][c]}・残り${v.supply[color]}個">${c === 2 ? '✓' : v.supply[color]}</span>`).join('');
+        $('cures').innerHTML = v.cures.map((c, color) => `<span class="vial c${color} s${c}${v.supply[color] <= 6 && c < 2 ? ' low' : ''}${v.strain?.color === color ? ' strain' : ''}" title="${v.strain?.color === color ? '強い株・' : ''}${COLOR_NAMES[color]}：${['未発見', '治療薬', '根絶'][c]}・残り${v.supply[color]}個">${c === 2 ? '✓' : v.supply[color]}</span>`).join('');
         $('player-deck').innerHTML = `<span class="mini-card pc"></span><b>${v.playerDeckCount}</b><small class="epi">${v.epidemicsDrawn}/${v.epidemicsTotal}</small>`;
         $('infection-deck').innerHTML = `<span class="mini-card ic"></span><b>${v.infectionDeckCount}</b>`;
         // 仲間
@@ -597,7 +612,7 @@ export default class UI {
         if (!fresh.length) return;
         this.newsFrom = v.logTotal;
         const el = $('news');
-        this.alerts = [...this.alerts, ...fresh.filter(l => /^(伝染！|アウトブレイク！)/.test(l.text))].slice(-4);
+        this.alerts = [...this.alerts, ...fresh.filter(l => /^(伝染！|アウトブレイク！|強い株)/.test(l.text))].slice(-4);
         const lines = [...this.alerts.filter(a => !fresh.slice(-3).some(l => l.n === a.n)), ...fresh.slice(-3)];
         el.innerHTML = lines.map(l => `<div class="${l.head ? 'head' : ''}">${escapeHtml(l.text)}</div>`).join('');
         el.classList.add('show');
@@ -680,7 +695,7 @@ export default class UI {
             case 'treat': return 'この都市に病原体はありません';
             case 'build': return atStation ? 'この都市には研究所があります' : 'この都市のカードがありません';
             case 'share': return v.players.some(p => p.id !== me.id && p.city === city) ? '渡せる・もらえるカードがありません（今いる都市のカードが要ります）' : '同じ都市に仲間がいません';
-            case 'cure': return atStation ? `治療薬には、同じ色の都市カードが${me.role === 'scientist' ? 4 : 5}枚要ります` : '治療薬は、研究所のある都市で作ります';
+            case 'cure': return atStation ? `治療薬には、同じ色の都市カードが${me.role === 'scientist' ? 4 : 5}枚要ります${v.strain?.extraCure != null ? `（${COLOR_NAMES[v.strain.extraCure]}は1枚多く）` : ''}` : '治療薬は、研究所のある都市で作ります';
         }
         if (me.role === 'ops') return v.opsMoveUsed ? 'この手番は、もう使いました' : atStation ? '捨てる都市カードがありません' : '研究所のある都市で使います';
         if (me.role === 'planner') return me.stored !== null ? '取っておけるイベントは1枚です' : '捨て札にイベントがありません';
@@ -689,8 +704,7 @@ export default class UI {
 
     cureColors(v) {
         const me = v.players[v.current];
-        const need = me.role === 'scientist' ? 4 : 5;
-        return [0, 1, 2, 3].filter(c => !v.cures[c] && me.hand.filter(x => isCityCard(x) && cardColor(x) === c).length >= need);
+        return [0, 1, 2, 3].filter(c => !v.cures[c] && me.hand.filter(x => isCityCard(x) && cardColor(x) === c).length >= cureNeed(v, me, c));
     }
 
     // ---- 地図 ----
@@ -732,7 +746,8 @@ export default class UI {
             const mover = this.mover ?? v.current;
             const pawn = v.players[mover];
             const from = pawn.city;
-            if (from !== city) {
+            const held = !!v.strain?.held.includes(from);
+            if (from !== city && !held) {
                 const path = shortestPath(v, from, city);
                 if (path && path.length <= v.actionsLeft) {
                     let at = from;
@@ -756,10 +771,12 @@ export default class UI {
         }
         const cubes = v.cubes[city].map((n, color) => (n ? `${cubeHtml(color, n)}` : '')).join('');
         const pawns = v.players.filter(p => p.city === city).map(p => `${pawnHtml(p.role)}${ROLE[p.role].name}`).join('　');
+        const mine = this.isMyActions() ? v.players[this.mover ?? v.current].city : null;
         const info = `<div class="city-info"><span class="dot c${c.color}"></span>${COLOR_NAMES[c.color]}の都市`
             + `${v.stations.includes(city) ? `<span class="tag">${ICONS.station}研究所</span>` : ''}`
             + `<div class="ci-row">${cubes || '病原体なし'}</div>${pawns ? `<div class="ci-row">${pawns}</div>` : ''}`
-            + `<div class="ci-row small">つながり：${NEIGHBORS[city].map(n => CITIES[n].name).join('・')}</div></div>`;
+            + `<div class="ci-row small">つながり：${NEIGHBORS[city].map(n => CITIES[n].name).join('・')}</div>`
+            + `${mine !== null && mine !== city && v.strain?.held.includes(mine) ? `<div class="ci-row small">${HELD_MESSAGE}</div>` : ''}</div>`;
         this.openSheet({ kind: 'city', title: c.name, html: info, items, close: '閉じる' });
     }
 
@@ -847,8 +864,8 @@ export default class UI {
     openCure() {
         const v = this.view;
         const me = v.players[v.current];
-        const need = me.role === 'scientist' ? 4 : 5;
         const colors = this.cureColors(v);
+        const need = cureNeed(v, me, colors[0]);
         if (colors.length === 1) {
             const cards = me.hand.filter(x => isCityCard(x) && cardColor(x) === colors[0]);
             if (cards.length === need) {
@@ -1010,10 +1027,20 @@ export default class UI {
               + v.known.slice(k).map((seg, i) => `<div class="seg"><small>${i === 0 && !order.length ? '次に出る' : 'その下'}（${seg.length}枚。順は分からない）</small>${byColor(seg)}</div>`).join('')
             : '<p class="sheet-sub">伝染のあと、捨て札が山の上に戻ります</p>';
         const html = `<p class="sheet-text">感染率 ${v.rate}・山 ${v.infectionDeckCount}枚${v.quiet ? '・次の感染はとばす' : ''}</p>`
+            + this.strainHtml(v)
             + `<h3>山の上にある都市</h3>${known}`
             + `<h3>捨て札（${v.infectionDiscard.length}枚）</h3><div class="chips">${byColor(v.infectionDiscard) || 'なし'}</div>`
             + (v.infectionRemoved.length ? `<h3>取り除いた</h3><div class="chips">${byColor(v.infectionRemoved)}</div>` : '');
         this.openSheet({ title: '感染カード', html, close: '閉じる' });
+    }
+
+    // 強い株の色と、出た効果
+    strainHtml(v) {
+        if (!v.strain) return '';
+        if (v.strain.color === null) return '<h3>強い株</h3><p class="sheet-sub">最初の伝染で、盤にいちばん多い色が強い株になります</p>';
+        const cards = v.strain.cards.map(key => STRAIN_BY_KEY[key])
+            .map(c => `<p class="sheet-text"><b>${c.name}</b>${c.keep ? '（続く）' : '（1回）'}：${c.text}</p>`).join('');
+        return `<h3>強い株：${COLOR_NAMES[v.strain.color]}</h3>${cards}`;
     }
 
     openPlayerDeck() {
@@ -1050,7 +1077,7 @@ export default class UI {
         this.openSheet({
             kind: 'result',
             title: v.result.won ? '勝利' : '敗北',
-            html: `<p class="sheet-text">${reasons[v.result.reason]}</p>${detail.map(d => `<p class="sheet-text">${d}</p>`).join('')}<p class="sheet-sub">${LEVELS[v.level].name}（伝染${v.epidemicsTotal}枚）${v.randomEvents ? '・ランダムイベント' : ''}・${v.players.length}人・${v.turnNo}手番目・治療薬 ${v.cures.filter(Boolean).length}色</p>`,
+            html: `<p class="sheet-text">${reasons[v.result.reason]}</p>${detail.map(d => `<p class="sheet-text">${d}</p>`).join('')}<p class="sheet-sub">${LEVELS[v.level].name}（伝染${v.epidemicsTotal}枚）${v.randomEvents ? '・ランダムイベント' : ''}${v.strain ? '・強い株' : ''}・${v.players.length}人・${v.turnNo}手番目・治療薬 ${v.cures.filter(Boolean).length}色</p>`,
             items: [
                 // オンラインは、ロビーを出し、ホストの「もう一度」で再戦する
                 { label: 'もう一度', primary: true, run: () => (this.controller?.isOnline ? this.online.rematch() : this.playAgain()) },

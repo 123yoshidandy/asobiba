@@ -167,6 +167,8 @@ export function shortestPath(view, from, to) {
     while (queue.length) {
         const c = queue.shift();
         if (c === to) break;
+        // 「政府の介入」で出られない都市は、通り抜けられない
+        if (view.strain?.held.includes(c)) continue;
         const next = [...NEIGHBORS[c]];
         if (view.stations.includes(c)) next.push(...view.stations.filter(s => s !== c));
         next.forEach(n => {

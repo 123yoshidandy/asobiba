@@ -1,14 +1,14 @@
 /**
  * CPU の仲間
- * - アクション：自分の残りのアクションを、ビーム探索（幅 W.beam）で並べて試し、評価が一番高い並びの先頭を打つ
+ * - アクション：自分の残りのアクションを、ビーム探索（幅 W.beam）で並べて試し、上位の並びは続く人の手番も試して、一番よい並びの先頭を打つ
  *   評価は、治療薬・根絶、病原体の危険度（これからの感染でめくられそうな都市ほど重い）、カードの価値（色ごとに集める人を決め、
- *   その人の進み具合と、ほかの人が渡しに会う距離で決める）、治療薬を作れる人と研究所の距離、研究所の数、駒と危ない都市の距離、などを足したもの
+ *   その人の進み具合と、ほかの人が渡しに会う距離・渡せたときの進み方で決める）、治療薬を作れる人と研究所の距離、研究所の数、駒と危ない都市の距離、などを足したもの
  * - 手札の上限では、評価が一番下がらないカードを捨てる。捨てると損が大きければ、代わりにイベントを使う
  * - 見てよい情報だけを使う：感染カードの捨て札、強化で山の上に戻った都市のまとまり、山の枚数、伝染の山の分け方。山の並びはのぞかない
  * - ゲームの乱数は使わない（記録の再現がずれないように）。同じ状態なら、いつも同じ手を打つ
  */
 
-import { CITIES, NEIGHBORS, DRIVE_DIST, isCityCard, isEventCard, eventOf, cardColor, HAND_LIMIT, MAX_STATIONS } from './cities.js';
+import { CITIES, NEIGHBORS, DRIVE_DIST, isCityCard, isEventCard, eventOf, cardColor, HAND_LIMIT, MAX_STATIONS, ACTIONS_PER_TURN } from './cities.js';
 
 const CUBE_WEIGHT = [0, 1, 4, 15];
 const plans = new WeakMap();   // ゲームごとに、決めた並びの残り（同じ手番の中で読み直さないため）
@@ -141,6 +141,7 @@ function context(game) {
     let scale = W.lateFrom ? Math.min(1, Math.max(W.lateMin, left / W.lateFrom)) : 1;
     if (game.outbreaks >= 6) scale = Math.max(scale, 1.4);
     const colorScale = game.supply.map(n => (n <= 6 ? W.lowSupply : 1));
+    if (game.strainColor !== null) colorScale[game.strainColor] *= W.strain;
     return { odds: infectionOdds(game), scale, colorScale };
 }
 
@@ -152,14 +153,15 @@ function stationDistances(g) {
 export const W = {
     cure: 12000, eradicate: 1500,
     // 病原体：これからの感染の見込み（近い回ほど重く）、3個の都市の隣も3個なら重く、駒が遠いと重く
-    cubeBase: 4, cubeOdds: 120, nearBase: 2, nearOdds: 10, chain: 1.6, horizonWeights: [0.3, 0.25, 0.25, 0.2],
+    cubeBase: 8, cubeOdds: 350, nearBase: 2, nearOdds: 10, chain: 1.6, horizonWeights: [0.4, 0.3, 0.15, 0.15],
     // 終盤（山札が lateFrom 枚より少ない）は病原体を軽く見て、治療薬を急ぐ。駒が6個以下の色は重く見る
-    lateFrom: 40, lateMin: 0.2, lowSupply: 2,
+    lateFrom: 40, lateMin: 0.2, lowSupply: 2, strain: 1.4,
     // カード：集める人の進み具合、渡しに会う距離、治療薬を作れる人と研究所の距離
-    best: 4000, readyExp: 2, ready: 2500, readyDist: 400, xfer: 600, xferBase: 150, meetRange: 4, extra: 30,
+    best: 10000, readyExp: 2, ready: 2500, readyDist: 400, xfer: 300, xferBase: 50, xferFrac: 0.3, meetRange: 4, extra: 30,
     eventCard: 700, eventExtra: 150, eventDump: 100, overLimit: 300, overSoon: 60,
     stations: [0, 0, 700, 1300, 1700, 1900, 2000], stationGap: 2,
-    beam: 8
+    // 読み：自分の手番の探索の幅と、続く人の手番も試す並びの数・幅・人数・混ぜる割合
+    beam: 12, follow: 6, followBeam: 4, followDepth: 3, followWeight: 0.5
 };
 
 // 治療薬に向けたカードの価値（色ごとに集める人を決める）
@@ -183,7 +185,7 @@ function cardEconomy(g, dS, dist) {
                 holder = p;
             }
         });
-        const need = holder.role === 'scientist' ? 4 : 5;
+        const need = g.needForCure(holder.id, color);
         const mine = counts[holder.id];
         const frac = Math.min(mine, need) / need;
         s += W.best * frac ** W.readyExp;
@@ -194,11 +196,16 @@ function cardEconomy(g, dS, dist) {
             o.hand.forEach(c => {
                 if (c >= CITIES.length || CITIES[c].color !== color) return;
                 const meet = o.role === 'researcher' ? dist(o.city, holder.city) : dist(o.city, c) + dist(holder.city, c);
-                offers.push(W.xferBase + W.xfer * W.meetRange / (W.meetRange + meet));
+                offers.push([W.xferBase + W.xfer * W.meetRange / (W.meetRange + meet), W.meetRange / (W.meetRange + meet)]);
             });
         });
-        offers.sort((a, b) => b - a);
-        offers.forEach((v, i) => { s += i < need - mine ? v : W.extra; });
+        offers.sort((a, b) => b[0] - a[0]);
+        offers.forEach(([v, near], i) => {
+            if (i >= need - mine) { s += W.extra; return; }
+            // 渡せたら進み具合がどれだけ上がるかに、会いやすさを掛けて足す
+            const gain = ((mine + i + 1) / need) ** W.readyExp - ((mine + i) / need) ** W.readyExp;
+            s += v + W.xferFrac * W.best * gain * near;
+        });
     }
     return s;
 }
@@ -293,7 +300,7 @@ function candidates(g, seat) {
     if (g.stations.includes(me.city)) {
         [0, 1, 2, 3].forEach(color => {
             const cards = me.hand.filter(c => isCityCard(c) && cardColor(c) === color);
-            const need = me.role === 'scientist' ? 4 : 5;
+            const need = g.needForCure(seat, color);
             if (!g.cures[color] && cards.length >= need) list.push({ type: 'cure', cards: cards.slice(0, need) });
         });
     }
@@ -333,6 +340,35 @@ function searchTurn(root, seat, actions, ctx, width) {
     return found.sort((x, y) => y.score - x.score);
 }
 
+// 上位の並びについて、続く人の手番も順に試し（間の引き・感染は読まない）、仲間とつながる並びを選ぶ
+// カードの受け渡しは、相手の手番でできることが多いので、自分の手番だけ見ると足りない
+function withFollow(found, seat, ctx) {
+    const count = found[0].g.players.length;
+    let pick = found[0];
+    let top = -Infinity;
+    for (const node of found.slice(0, W.follow)) {
+        let after = node.score;
+        let g = node.g;
+        for (let k = 1; k <= Math.min(W.followDepth, count - 1) && !g.isOver(); k++) {
+            const who = (seat + k) % count;
+            const sim = g.simClone();
+            sim.current = who;
+            sim.phase = sim.stage = 'actions';
+            sim.actionsLeft = ACTIONS_PER_TURN;
+            sim.opsMoveUsed = false;
+            const next = searchTurn(sim, who, ACTIONS_PER_TURN, ctx, W.followBeam)[0];
+            after = next.score;
+            g = next.g;
+        }
+        const score = (1 - W.followWeight) * node.score + W.followWeight * after;
+        if (score > top) {
+            top = score;
+            pick = node;
+        }
+    }
+    return pick;
+}
+
 function planAction(game, seat) {
     const cached = plans.get(game);
     if (cached && cached.at === game.commands.length && cached.seat === seat && cached.seq.length) {
@@ -341,7 +377,8 @@ function planAction(game, seat) {
         if (!game.commandError(seat, command)) return command;
     }
     const ctx = context(game);
-    const best = searchTurn(game.simClone(), seat, game.actionsLeft, ctx, W.beam)[0];
+    const found = searchTurn(game.simClone(), seat, game.actionsLeft, ctx, W.beam);
+    const best = withFollow(found, seat, ctx);
     if (!best.seq.length) return { type: 'pass' };
     const [first, ...rest] = best.seq;
     plans.set(game, { at: game.commands.length + 1, seat, seq: rest });
@@ -387,7 +424,7 @@ function freeEvent(game, seat) {
         }
         if (key === 'airlift') {
             const other = game.players.find(p => p.id !== seat && p.city !== me.city);
-            if (other) return { ...base, pawn: seat, to: other.city };
+            if (other && !game.isHeld(me.city)) return { ...base, pawn: seat, to: other.city };
         }
         if (key === 'forecast' && game.infectionDeck.length) return base;
     }
@@ -471,13 +508,13 @@ function wantedEvent(game, seats) {
         const me = game.players[game.current];
         const dS = stationDistances(game);
         const ready = [0, 1, 2, 3].some(color => !game.cures[color]
-            && me.hand.filter(c => isCityCard(c) && cardColor(c) === color).length >= game.needForCure(me.id));
+            && me.hand.filter(c => isCityCard(c) && cardColor(c) === color).length >= game.needForCure(me.id, color));
         const near = [0, 1, 2, 3].some(color => !game.cures[color]
-            && me.hand.filter(c => isCityCard(c) && cardColor(c) === color).length >= game.needForCure(me.id) - 1);
+            && me.hand.filter(c => isCityCard(c) && cardColor(c) === color).length >= game.needForCure(me.id, color) - 1);
         const g = holders.find(h => h.key === 'grant' && h.seat === me.id);
         if (g && near && dS[me.city] >= 3 && game.stations.length < MAX_STATIONS) return cmd(g, { city: me.city });
         const a = holders.find(h => h.key === 'airlift' && h.seat === me.id);
-        if (a && ready && dS[me.city] >= 3) {
+        if (a && ready && dS[me.city] >= 3 && !game.isHeld(me.city)) {
             const to = game.stations.reduce((b, s) => (DRIVE_DIST[me.city][s] < DRIVE_DIST[me.city][b] ? s : b), game.stations[0]);
             return cmd(a, { pawn: me.id, to });
         }

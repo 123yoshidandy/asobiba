@@ -10,7 +10,7 @@
 import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
-import { LEVELS, EVENT_MODES } from '../../public/js/cities.js';
+import { LEVELS, EVENT_MODES, STRAIN_MODES } from '../../public/js/cities.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
 export default {
@@ -18,19 +18,21 @@ export default {
     maxPlayers: MAX_PLAYERS,
     allowCpu: true,
 
-    // ロビーの設定：難易度（入門・標準・英雄 = intro・standard・heroic。伝染カードが4・5・6枚）と、遊び方（none・random = ふつう・ランダムイベント）
+    // ロビーの設定：難易度（入門・標準・英雄 = intro・standard・heroic。伝染カードが4・5・6枚）と、遊び方（none・random = ふつう・ランダムイベント）、強い株（none・virulent = なし・あり）
     settings: {
-        defaults: () => ({ level: 'standard', events: 'none' }),
+        defaults: () => ({ level: 'standard', events: 'none', strain: 'none' }),
         validate: (patch, current) => ({
             level: Object.hasOwn(LEVELS, patch?.level) ? patch.level : current.level,
-            events: Object.hasOwn(EVENT_MODES, patch?.events) ? patch.events : (current.events ?? 'none')
+            events: Object.hasOwn(EVENT_MODES, patch?.events) ? patch.events : (current.events ?? 'none'),
+            strain: Object.hasOwn(STRAIN_MODES, patch?.strain) ? patch.strain : (current.strain ?? 'none')
         })
     },
 
     create: ({ players, settings = {}, random }) => new Game(players, {
         seed: Math.floor(random() * 2 ** 32),
         level: Object.hasOwn(LEVELS, settings.level) ? settings.level : 'standard',
-        events: settings.events === 'random' ? 'random' : 'none'
+        events: settings.events === 'random' ? 'random' : 'none',
+        strain: settings.strain === 'virulent' ? 'virulent' : 'none'
     }),
 
     // 利用者ごとの記録：協力のゲームなので、全員が同じ結果（4色の治療薬がそろえば勝ち）

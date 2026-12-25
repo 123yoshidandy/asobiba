@@ -68,6 +68,18 @@ describe('CPU', () => {
         expect(game.players[1].hand).toContain(C('Atlanta'));
     });
 
+    it('仲間の手番で受け渡せるように、カードの都市へ先に移っておく', () => {
+        const game = new Game(players(2, true), { seed: 4, roles: ['ops', 'medic'] });
+        game.current = 0;
+        clearBoard(game);
+        setHand(game, 0, ['Chicago']);
+        setHand(game, 1, ['Paris', 'London', 'Madrid', 'Essen']);
+        game.players[0].city = C('Atlanta');
+        game.players[1].city = C('Montreal');
+        for (let i = 0; i < 4 && game.phase === 'actions'; i++) runCpuStep(game);
+        expect(game.players[0].city).toBe(C('Chicago'));
+    });
+
     it('次に出る都市が3個なら、その都市を治療しに行く', () => {
         const game = new Game(players(2, true), { seed: 4, roles: ['medic', 'scientist'] });
         game.current = 0;
