@@ -110,6 +110,15 @@ test('このリポジトリで packages/storage を変えたら、保存の部�
     assert.ok(selected.includes('packages/storage'));
 });
 
+test('このリポジトリで packages/ui-parts・packages/controller-kit を変えたら、写しを持つゲームも流す', () => {
+    for (const [pkg, file] of [['ui-parts', 'src/more-settings.js'], ['controller-kit', 'src/duel-game-controller.js']]) {
+        const withCopy = readdirSync(join(root, 'games')).filter((name) => existsSync(join(root, 'games', name, `${pkg}.lock.json`)));
+        assert.ok(withCopy.length > 0);
+        const selected = selectWorkspaces([`packages/${pkg}/${file}`]);
+        assert.deepEqual(withCopy.map((name) => `games/${name}`).filter((path) => !selected.includes(path)), []);
+    }
+});
+
 test('このリポジトリで packages/random を変えたら、乱数の写しを持つゲームも流す', () => {
     // パズルは、乱数の写しを puzzle-kit から受け取る（random.lock.json を持たない）。ほかの部品をたどって多めに選ばれる分は、数えない
     const withCopy = readdirSync(join(root, 'games')).filter((name) => ['random.lock.json', 'puzzle-kit.lock.json'].some((file) => existsSync(join(root, 'games', name, file))));
