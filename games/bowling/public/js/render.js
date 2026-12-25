@@ -10,7 +10,7 @@
  * 色だけで区別しない：倒れたピンは寝て描き、置かれていないピンの場所は輪で示す
  */
 
-import { LANE_W, LANE_L, GUTTER_W, PIT_Y, BALL_R, PIN_LAYOUT, STAND, LYING, ABSENT } from './physics.js';
+import { LANE_W, LANE_L, GUTTER_W, PIT_Y, BALL_R, KINDS, PIN_LAYOUT, STAND, LYING, ABSENT, NINE_LAYOUT, RED_PIN, layoutOf } from './physics.js';
 
 export const COLORS = {
     bg: '#0e1526',
@@ -143,7 +143,8 @@ function drawLane(ctx, W, H, project, cam) {
 // ピンを置く場所（置かれていないピンの場所は、輪で示す）
 function drawSpots(ctx, project, pins) {
     pins.forEach((pin, i) => {
-        const p = project(PIN_LAYOUT[i].x, PIN_LAYOUT[i].y);
+        const spot = (pins.length === NINE_LAYOUT.length ? NINE_LAYOUT : PIN_LAYOUT)[i];
+        const p = project(spot.x, spot.y);
         ctx.strokeStyle = 'rgba(60, 35, 10, 0.55)';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
@@ -155,20 +156,22 @@ function drawSpots(ctx, project, pins) {
 
 // 立っているピン（足元が px, py。k は 1m の幅の画面の長さ）
 const PIN_PROFILE = [[0, 0.045], [0.03, 0.055], [0.1, 0.058], [0.17, 0.045], [0.23, 0.028], [0.3, 0.03], [0.35, 0.034], [0.38, 0.026], [0.39, 0]];
-function drawStandingPin(ctx, px, py, k) {
+function drawStandingPin(ctx, px, py, k, candle, red = false) {
     const v = k * 0.95;
-    const left = PIN_PROFILE.map(([h, w]) => [px - w * k, py - h * v]);
-    const right = PIN_PROFILE.map(([h, w]) => [px + w * k, py - h * v]).reverse();
+    const profile = candle ? CANDLE_PROFILE : PIN_PROFILE;
+    const left = profile.map(([h, w]) => [px - w * k, py - h * v]);
+    const right = profile.map(([h, w]) => [px + w * k, py - h * v]).reverse();
     polygon(ctx, [...left, ...right]);
-    ctx.fillStyle = COLORS.pin;
+    ctx.fillStyle = red ? COLORS.stripe : COLORS.pin;
     ctx.fill();
     ctx.strokeStyle = COLORS.pinEdge;
     ctx.lineWidth = Math.max(1, k * 0.006);
     ctx.stroke();
-    // 首の赤い帯（2 本）
-    ctx.fillStyle = COLORS.stripe;
+    // 首の赤い帯（2 本）。赤いピンは白い帯
+    ctx.fillStyle = red ? COLORS.pin : COLORS.stripe;
     for (const [h0, h1] of [[0.2, 0.225], [0.245, 0.265]]) {
-        ctx.fillRect(px - 0.032 * k, py - h1 * v, 0.064 * k, (h1 - h0) * v);
+        const half = candle ? 0.034 : 0.032;
+        ctx.fillRect(px - half * k, py - h1 * v, half * 2 * k, (h1 - h0) * v);
     }
     // 足元の影
     ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
@@ -178,7 +181,7 @@ function drawStandingPin(ctx, px, py, k) {
 }
 
 // 倒れたピン：向き angle（床の上の向き）に寝かせる。奥行きは縮めて描く
-function drawLyingPin(ctx, px, py, k, angle) {
+function drawLyingPin(ctx, px, py, k, angle, candle, red = false) {
     const along = 0.19 * k;
     const dx = Math.cos(angle) * along;
     const dy = -Math.sin(angle) * along * 0.4;
@@ -186,26 +189,27 @@ function drawLyingPin(ctx, px, py, k, angle) {
     ctx.save();
     ctx.translate(px, py - 0.03 * k);
     ctx.rotate(screenAngle);
+    if (candle) ctx.scale(1, 0.72);
     ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
     ctx.beginPath();
     ctx.ellipse(0, 0.03 * k, 0.19 * k, 0.04 * k, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.beginPath();
     ctx.ellipse(0, 0, 0.19 * k, 0.05 * k, 0, 0, Math.PI * 2);
-    ctx.fillStyle = COLORS.pin;
+    ctx.fillStyle = red ? COLORS.stripe : COLORS.pin;
     ctx.fill();
     ctx.strokeStyle = COLORS.pinEdge;
     ctx.lineWidth = Math.max(1, k * 0.006);
     ctx.stroke();
-    ctx.fillStyle = COLORS.stripe;
+    ctx.fillStyle = red ? COLORS.pin : COLORS.stripe;
     ctx.fillRect(0.06 * k, -0.05 * k, 0.025 * k, 0.1 * k);
     ctx.fillRect(0.1 * k, -0.045 * k, 0.018 * k, 0.09 * k);
     ctx.restore();
 }
 
-function drawBall(ctx, ball, project) {
+function drawBall(ctx, ball, project, radius) {
     const p = project(ball.x, ball.y);
-    const r = BALL_R * p.k * 1.05;
+    const r = radius * p.k * 1.05;
     const cy = p.py - r * 0.95;
     ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
     ctx.beginPath();
@@ -281,20 +285,26 @@ export function drawScene(ctx, W, H, scene) {
     items.sort((a, b) => b.y - a.y);
     for (const item of items) {
         if (item.kind === 'ball') {
-            drawBall(ctx, item.ball, project);
+            drawBall(ctx, item.ball, project, scene.candle ? KINDS.candle.ballR : BALL_R);
         } else {
             const p = project(item.pin.x, item.pin.y);
-            if (item.pin.state === STAND) drawStandingPin(ctx, p.px, p.py, p.k);
-            else drawLyingPin(ctx, p.px, p.py, p.k, item.pin.angle);
+            const red = pins.length === NINE_LAYOUT.length && item.i === RED_PIN;
+            if (item.pin.state === STAND) drawStandingPin(ctx, p.px, p.py, p.k, scene.candle, red);
+            else drawLyingPin(ctx, p.px, p.py, p.k, item.pin.angle, scene.candle, red);
         }
     }
     ctx.restore();
 }
 
 // 立っているピン（ビット）から、置いたままの 10 本の場面を作る
-export function pinsFromMask(mask) {
-    return PIN_LAYOUT.map((spot, i) => ({ x: spot.x, y: spot.y, state: mask & (1 << i) ? STAND : ABSENT, angle: 0 }));
+export function pinsFromMask(mask, wood = [], kind = 'ten') {
+    const pins = layoutOf(kind).map((spot, i) => ({ x: spot.x, y: spot.y, state: mask & (1 << i) ? STAND : ABSENT, angle: 0 }));
+    for (const [i, x, y, angle] of wood) pins[i] = { x, y, angle, state: LYING };
+    return pins;
 }
+
+// キャンドルピン：上下が少し細い円柱
+const CANDLE_PROFILE = [[0, 0.02], [0.05, 0.027], [0.19, 0.036], [0.33, 0.027], [0.39, 0.018], [0.4, 0]];
 
 // 記録した 1 刻み（physics.js の recordThrow の frames[k]）の、ボールとピン。k が小数なら、前後の刻みの間
 export function sceneFromFrames(frames, k) {
@@ -304,7 +314,7 @@ export function sceneFromFrames(frames, k) {
     const a = frames[i];
     const b = frames[j];
     const ball = { x: lerp(a[0], b[0], u), y: lerp(a[1], b[1], u), gone: a[2] === 1 };
-    const pins = PIN_LAYOUT.map((_, n) => {
+    const pins = Array.from({ length: (a.length - 3) / 4 }, (_, n) => {
         const o = 3 + n * 4;
         const state = a[o + 2];
         // 同じ状態のあいだだけ、位置を補う（倒れた瞬間に飛ばない）

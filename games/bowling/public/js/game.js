@@ -6,14 +6,14 @@
  * 順番は、1 フレームずつ交代（自分が 1 フレーム投げ終えたら、次の人）
  */
 
-import { progress, scoreGame, patternProgress, scorePatternGame, FRAMES } from './scoring.js';
+import { progress, scoreGame, patternProgress, scorePatternGame, candleProgress, scoreCandleGame, nineProgress, scoreNineGame, NINE_PINS, RED_SCORE, FRAMES } from './scoring.js';
 import { patternMasks } from './patterns.js';
-import { simulateThrow, normalizeParams, ALL_STANDING, countOf } from './physics.js';
+import { simulateThrow, normalizeParams, ALL_STANDING, allOf, RED_PIN, countOf } from './physics.js';
 import { createSeed } from './random.js';
 
 export const MIN_PLAYERS = 1;
 export const MAX_PLAYERS = 4;
-export const MODES = ['standard', 'pattern']; // pattern：ピンの並びが変わる「1投勝負」
+export const MODES = ['standard', 'pattern', 'candlepin', 'ninepin']; // pattern：ピンの並びが変わる「1投勝負」、candlepin：小さい球で3投、ninepin：9本をひし形に
 export const normalizeMode = (mode) => (MODES.includes(mode) ? mode : 'standard');
 // 操作の種類ごとに、記録する項目
 export const COMMAND_FIELDS = { throw: ['x', 'angle', 'power', 'hook'] };
@@ -40,6 +40,7 @@ export default class Game {
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU }));
         this.rolls = this.players.map(() => []);   // 席ごとの、投球ごとに倒した本数
         this.standing = this.rackOf(0);            // 今、立っているピン（ビット）
+        this.wood = [];                            // キャンドルピン：レーンに残った倒れたピン [番号, x, y, 向き]
         this.state = { current: 0, result: null };
         this.commands = [];
         this.events = [];
@@ -74,16 +75,25 @@ export default class Game {
 
     // 席 seat の、次の 1 投の局面
     progressOf(seat) {
-        return this.patterns ? patternProgress(this.rolls[seat]) : progress(this.rolls[seat]);
+        if (this.patterns) return patternProgress(this.rolls[seat]);
+        if (this.mode === 'ninepin') return nineProgress(this.rolls[seat]);
+        return this.mode === 'candlepin' ? candleProgress(this.rolls[seat]) : progress(this.rolls[seat]);
     }
 
     scoreOf(seat) {
-        return this.patterns ? scorePatternGame(this.rolls[seat], this.patterns.map(countOf)) : scoreGame(this.rolls[seat]);
+        if (this.patterns) return scorePatternGame(this.rolls[seat], this.patterns.map(countOf));
+        if (this.mode === 'ninepin') return scoreNineGame(this.rolls[seat]);
+        return this.mode === 'candlepin' ? scoreCandleGame(this.rolls[seat]) : scoreGame(this.rolls[seat]);
+    }
+
+    // ピンを全部立てたときの印
+    get fullRack() {
+        return allOf(this.mode === 'ninepin' ? 'nine' : 'ten');
     }
 
     // frame の最初に置くピン
     rackOf(frame) {
-        return this.patterns ? this.patterns[frame] : ALL_STANDING;
+        return this.patterns ? this.patterns[frame] : this.fullRack;
     }
 
     // playerId のプレイヤーの操作を受け付ける。受け付けたら true、できなければ lastError に理由を入れて false（状態は変えない）
@@ -103,20 +113,35 @@ export default class Game {
         const before = this.progressOf(seat);
         const standing = this.standing;
         const noise = noiseFor(this.options.seed, this.commands.length);
-        const result = simulateThrow({ standing, params, noise });
+        const candle = this.mode === 'candlepin';
+        const wood = this.wood;
+        const nine = this.mode === 'ninepin';
+        const result = simulateThrow({ standing, params, noise, ...(candle ? { kind: 'candle', wood } : {}), ...(nine ? { kind: 'nine' } : {}) });
         this.commands.push({ playerId: seat, command: { type: 'throw', ...params } });
-        this.rolls[seat].push(result.count);
-        const strike = standing === ALL_STANDING && result.count === 10;
-        const spare = !strike && result.down === standing && standing !== ALL_STANDING;
+        // ナインピンは、赤いピンだけを残したら、そのフレームが 12 点になる分を記録する
+        const red = nine && (standing & ~result.down) === (1 << RED_PIN);
+        const points = red ? RED_SCORE - (NINE_PINS - countOf(standing)) : result.count;
+        this.rolls[seat].push(points);
+        const rackBall = before.rackBall ?? (before.fresh ? 0 : 1);
+        const ringer = red ? RED_SCORE : nine && result.down === standing ? NINE_PINS : 0;
+        const strike = !nine && rackBall === 0 && standing === ALL_STANDING && result.count === 10;
+        // キャンドルピンの 3 投目で倒しきっても、スペアではない
+        const spare = !nine && !strike && result.down === standing && (rackBall === 1 || (!candle && standing !== ALL_STANDING));
         this.emit({
             type: 'throw', seat, frame: before.frame, roll: before.roll, params, standing, noise,
             down: result.down, count: result.count, gutter: result.gutter, strike, spare,
-            ...(this.patterns ? { clear: result.down === standing } : {})
+            ...(this.patterns ? { clear: result.down === standing } : {}),
+            ...(candle ? { wood: wood.map(w => w.slice()) } : {}),
+            ...(nine ? { kind: 'nine', ringer } : {})
         });
         this.standing = standing & ~result.down;
         // 次の 1 投：ピンを立て直すか、番を移すか
         const after = this.progressOf(seat);
-        if (after.fresh && !this.patterns) this.standing = ALL_STANDING;
+        if (candle) this.wood = result.wood;
+        if (after.fresh && !this.patterns) {
+            this.standing = this.fullRack;
+            this.wood = [];
+        }
         if (after.done || after.roll === 0) this.passTurn(seat);
         return true;
     }
@@ -130,6 +155,7 @@ export default class Game {
             if (!next.done) {
                 this.state.current = seat;
                 this.standing = this.rackOf(next.frame);
+                this.wood = [];
                 return;
             }
         }
@@ -137,7 +163,8 @@ export default class Game {
         const best = Math.max(...totals);
         const winners = totals.flatMap((t, seat) => (t === best ? [seat] : []));
         this.state.result = { totals, winners };
-        this.standing = ALL_STANDING;
+        this.standing = this.fullRack;
+        this.wood = [];
         this.emit({ type: 'end', totals, winners });
     }
 
@@ -178,7 +205,7 @@ export function eventText(event, nameOf) {
         case 'throw': {
             const single = event.clear !== undefined; // 1投勝負
             const where = single ? `${event.frame + 1}投目` : `${event.frame + 1}フレーム${event.roll + 1}投目`;
-            const what = event.clear ? `全部倒した（${event.count}本）` : event.strike ? 'ストライク' : event.spare ? `スペア（${event.count}本）`
+            const what = event.ringer === 12 ? '赤いピンだけ残し（12点）' : event.ringer ? '9本全部' : event.clear ? `全部倒した（${event.count}本）` : event.strike ? 'ストライク' : event.spare ? `スペア（${event.count}本）`
                 : event.gutter ? 'ガター' : event.count === 0 ? '0本' : `${event.count}本`;
             return `${nameOf(event.seat)}　${where}　${what}`;
         }

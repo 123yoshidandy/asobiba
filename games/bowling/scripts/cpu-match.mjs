@@ -12,8 +12,8 @@ import { runCpuStep, cpuSeat, PROFILES } from '../public/js/cpu-player.js';
 
 export const MAX_STEPS = 200; // これを超えたら「長引いた」として数える（2人で 40 投ほど、4人でも 84 投まで）
 
-export function playMatch({ profiles, seed }) {
-    const game = new Game(profiles.map((p, i) => ({ name: `${p}${i}`, isCPU: true })), { seed });
+export function playMatch({ profiles, seed, mode }) {
+    const game = new Game(profiles.map((p, i) => ({ name: `${p}${i}`, isCPU: true })), { seed, mode });
     let steps = 0;
     let slowest = 0;
     while (!game.isOver() && steps < MAX_STEPS) {
@@ -26,7 +26,7 @@ export function playMatch({ profiles, seed }) {
     return { game, steps, slowest };
 }
 
-export function runMatches({ games, profiles, seedBase = 1 }) {
+export function runMatches({ games, profiles, seedBase = 1, mode }) {
     const n = profiles.length;
     // totals[i]：profiles[i] の得点の合計、wins[i]：profiles[i] の勝ち数（同点の勝ちも数える）
     const result = {
@@ -37,7 +37,7 @@ export function runMatches({ games, profiles, seedBase = 1 }) {
         const shift = i % n;
         // 席 s には profiles[(s + shift) % n] が座る
         const seated = profiles.map((_, s) => profiles[(s + shift) % n]);
-        const { game, steps, slowest } = playMatch({ profiles: seated, seed: seedBase + i });
+        const { game, steps, slowest } = playMatch({ profiles: seated, seed: seedBase + i, mode });
         result.slowest = Math.max(result.slowest, slowest);
         if (!game.isOver()) {
             if (steps >= MAX_STEPS) result.long++;
