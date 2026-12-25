@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.12.3 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.12.4 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * オンラインの早解きのロジック（サーバーのゲームの定義と、画面の表示で使う。DOM に触れない）
  *

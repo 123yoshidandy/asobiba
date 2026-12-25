@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.12.3 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.12.4 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * パズルのゲームの画面（タイトル・遊ぶ画面・結果・遊び方・記録・オンライン）。種類と名前はゲームの js/game.js から読む
  * 1人用の遊びは session.js の applyCommand に操作を通し、時間は止めていた間を数えない時計（clock）で付ける
@@ -864,6 +864,9 @@ function showSolved(index, finished) {
 }
 
 function showOverlay(text, sub = '') {
+    // 前の対局の待ち画面で出した「ほかの人の盤面を見る」を残さない（待ち画面では、このあと updateRivalsButtons が出し直す）
+    const rivalsButton = $('rivals-open-waiting');
+    if (rivalsButton) rivalsButton.hidden = true;
     $('overlay-text').textContent = text;
     $('overlay-sub').textContent = sub;
     const overlay = $('overlay');
