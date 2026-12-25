@@ -156,13 +156,13 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 .units, .fx { position: absolute; inset: 0; pointer-events: none; }
 .unit {
     position: absolute; left: 0; top: 0; width: calc(100% / 8); height: calc(100% / 10);
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 2px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 1px;
     pointer-events: auto; cursor: pointer; transition: transform calc(.28s * var(--motion-scale, 1)) ease;
 }
 .unit .ball {
-    display: flex; align-items: center; justify-content: center; width: 82%; aspect-ratio: 1; border-radius: 50%;
-    font-size: calc(var(--cell, 40px) * .27); font-weight: 900; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); letter-spacing: -.04em;
-    border: 3px solid var(--own); box-shadow: 0 2px 4px rgba(0, 0, 0, .35);
+    display: flex; align-items: center; justify-content: center; flex: none; width: 82%; aspect-ratio: 1; border-radius: 50%; white-space: nowrap; line-height: 1;
+    font-size: max(9px, calc(var(--cell, 40px) * .27)); font-weight: 900; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); letter-spacing: -.04em;
+    border: clamp(2px, calc(var(--cell, 40px) * .07), 3px) solid var(--own); box-shadow: 0 2px 4px rgba(0, 0, 0, .35);
 }
 .unit .hp { width: 82%; height: 4px; }
 .unit.foe .ball { border-color: var(--foe); }
@@ -377,9 +377,11 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 .cell.grass { background: repeating-linear-gradient(105deg, #2f7a34 0 3px, #3f9243 3px 7px); }
 .cell.water { background: repeating-linear-gradient(0deg, #2f6fc0 0 4px, #4a8edb 4px 8px); }
 .cell.high { background: linear-gradient(#c3a36a, #9d7f4c); box-shadow: inset 0 -3px 0 #6d5530; }
-.unit .mark { position: absolute; top: 0; padding: 0 1px; border-radius: 3px; font-size: 11px; line-height: 13px; font-style: normal; font-weight: 900; color: #fff; text-shadow: none; background: #222; border: 1px solid #fff; }
-.unit .mark.buff { right: 0; color: #ffe27a; }
-.unit .mark.st-brn, .unit .mark.st-par, .unit .mark.st-psn, .unit .mark.st-tox, .unit .mark.st-frz { left: 0; }
+/* 印は角に寄せ、印のあるコマの名前は下にずらす（名前を隠さない） */
+.unit:has(.mark) .ball { align-items: flex-end; padding-bottom: 8%; }
+.unit .mark { position: absolute; top: -3px; padding: 0 1px; border-radius: 3px; font-size: 11px; line-height: 13px; font-style: normal; font-weight: 900; color: #fff; text-shadow: none; background: #222; border: 1px solid #fff; }
+.unit .mark.buff { right: -2px; color: #ffe27a; }
+.unit .mark.st-brn, .unit .mark.st-par, .unit .mark.st-psn, .unit .mark.st-tox, .unit .mark.st-frz { left: -2px; }
 .mark.st-brn { background: #b63d17 !important; }
 .mark.st-par { background: #7a6200 !important; }
 .mark.st-psn, .mark.st-tox { background: #7b2a80 !important; }

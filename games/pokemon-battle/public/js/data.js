@@ -137,7 +137,7 @@ export const SPECIES = {
     metagross: { name: 'メタグロス', short: 'メタ', types: ['steel', 'psychic'], base: [80, 135, 130, 95, 90, 70], pool: ['meteormash', 'zenheadbutt', 'earthquake', 'thunderpunch'] },
     sylveon: { name: 'ニンフィア', short: 'ニン', types: ['fairy'], base: [95, 65, 65, 110, 130, 60], pool: ['moonblast', 'hypervoice', 'shadowball', 'dazzlinggleam'] },
     weavile: { name: 'マニューラ', short: 'マニ', types: ['dark', 'ice'], base: [70, 120, 65, 45, 85, 125], pool: ['iciclecrash', 'nightslash', 'brickbreak', 'icefang'] },
-    sceptile: { name: 'ジュカイン', short: 'ジュカ', types: ['grass'], base: [70, 85, 65, 105, 85, 120], pool: ['energyball', 'dragonpulse', 'leafblade', 'focusblast'] },
+    sceptile: { name: 'ジュカイン', short: 'ジュ', types: ['grass'], base: [70, 85, 65, 105, 85, 120], pool: ['energyball', 'dragonpulse', 'leafblade', 'focusblast'] },
     mimikyu: { name: 'ミミッキュ', short: 'ミミ', types: ['ghost', 'fairy'], base: [55, 90, 80, 50, 105, 96], pool: ['playrough', 'shadowclaw', 'zenheadbutt', 'brickbreak'] }
 };
 
