@@ -164,6 +164,8 @@ npm run cpu-match -w games/connect-four           # CPU どうしの勝率
 | `server/src/game-definition.js`・`handler.js` | オンライン対戦の定義と入口 |
 | `scripts/cpu-match.mjs` | CPU どうしの対戦と勝率・1手の時間 |
 
+引数の5番目に遊び方（`misere`・`pop`・`sides`・`coop`・`size=5x4` などをカンマ区切り）を足せる。どの遊び方でも、ふつうはやさしいに、つよいはふつうに勝ち越し、終わらない対局はなかった。
+
 共通部品の写し（`js/netplay/`・`js/sound/engine.*`・`js/motion/`・`js/help-tabs/`・`js/random.js`・`js/pwa.*`・`js/sw-core.js`）は直さず、各 packages で直してから同期する。
 
 ### テスト
