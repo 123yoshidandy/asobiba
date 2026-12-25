@@ -38,10 +38,6 @@ export default [
         caption: '同じ行（よこ）に 2 が2つあるので、だめです（数字が赤くなります）。'
     },
     {
-        ...board(['1.....', '4.....', '2.....', '5.....', '3.....', '......'], withRow(EMPTY_ROWS, 5, '1.....')), size: SIZE, rule: 1, verdict: 'ng', highlight: [0],
-        caption: '同じ列（たて）に 1 が2つあるので、だめです。'
-    },
-    {
         ...board(['123...', '45....', ...EMPTY_ROWS.slice(2)], withRow(EMPTY_ROWS, 1, '..1...')), size: SIZE, rule: 1, verdict: 'ng', highlight: [0],
         caption: '太線のブロックの中にも、同じ数字は入れられません。'
     },

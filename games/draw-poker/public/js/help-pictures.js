@@ -2,11 +2,11 @@
  * 遊び方の図：画面と同じトランプとチップ（art.js の cardHtml・chipHtml）で、小さな場面を描く（docs/help-pictures.md）
  * 遊び方は index.html に直書きなので、節の中の [data-pic] に renderHelpPictures(root) で中身を入れる
  * 役の名前・勝ち負け・金額は、ゲームの判定（evaluate）と定数（ANTE・BET_UNITS など）から出す
- *   場面：badugi / flow / high / low / bet / draw / showdown / tie / end
+ *   場面：badugi / flow / high / low / bet / draw / showdown / tie
  */
 
 import { cardHtml, backHtml, chipHtml } from './art.js';
-import { evaluate, sortCards, sortBadugi, ANTE, BET_UNITS, MAX_RAISES, MAX_DRAW, MAX_DRAW_WITH_ACE, START_CHIPS } from './game.js';
+import { evaluate, sortCards, sortBadugi, ANTE, BET_UNITS, MAX_RAISES, MAX_DRAW, MAX_DRAW_WITH_ACE } from './game.js';
 
 const pic = (body) => `<div class="pic">${body}</div>`;
 const note = (text) => (text ? `<span class="pic-note">${text}</span>` : '');
@@ -79,12 +79,6 @@ const SCENES = {
         const same = evaluate(a).score === evaluate(b).score;
         const pot = 80;
         return pic(`${item(hand(a))}${item(hand(b))}${caption([...(same ? ['<span class="pic-mark ok">同点</span> 役も数字も同じ'] : []), `ポット ${pot} は、${pot / 2} ずつに分ける`, '余りの1枚は、親の左隣に近い人へ'])}`);
-    },
-
-    // 終わり：決めた回数か、1人以外のチップが尽きたら
-    end: () => {
-        const standings = [['1位', 'あなた', START_CHIPS + 240], ['2位', 'CPU1', START_CHIPS - 40], ['3位', 'CPU2', START_CHIPS - 200]];
-        return pic(`<div class="pic-stack">${standings.map(([rank, name, n], i) => `<div class="pic-line"><b class="pic-rank ${i === 0 ? 'best' : ''}">${rank}</b>${name}${chips(n)}</div>`).join('')}</div>${caption([`最初は全員 ${START_CHIPS}枚`, '決めた回数のあと、チップの多い順が順位', '1人以外のチップが尽きたら、そこで終わり'])}`);
     }
 };
 
