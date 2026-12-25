@@ -10,6 +10,9 @@ import { fishSvg } from './fish-art.js';
 import { normalizeStats, recordCatch, recordGame, bestText } from './stats.js';
 import { load, save } from './storage.js';
 import { music } from './music.js';
+import { initVibrate, vibrate } from './vibrate.js';
+
+initVibrate('fishing-day.vibrate');
 
 const LOST = {
     snap: ['糸が切れた', '巻きすぎに注意。赤に入ったら「ゆるめる」'],
@@ -18,6 +21,9 @@ const LOST = {
     missed: ['合わせそこねた', '沈んだら、すぐ「合わせる」'],
     early: ['早すぎた', 'うきが沈むまで待とう']
 };
+
+// 画面が切り替わった直後の2回目の押しは、同じ場所に出た次のボタンに当たるので捨てる（キーボードは detail が 0）
+const tooSoon = (event, since) => event.detail > 0 && performance.now() - since < 400;
 
 export default class UI extends Shell {
     constructor() {
@@ -31,13 +37,17 @@ export default class UI extends Shell {
             b.type = 'button';
             b.className = 'spot';
             b.innerHTML = `<b>${spot.name}</b><small>${spot.note}</small>`;
-            b.addEventListener('click', () => this.command({ type: 'cast', spot: i }));
+            b.addEventListener('click', (e) => { if (!tooSoon(e, this.nextAt)) this.command({ type: 'cast', spot: i }); });
             $('spots').append(b);
         });
         this.press($('hook'), () => this.command({ type: 'hook' }));
         this.holdButton($('reel'), 'reel');
         this.holdButton($('loose'), 'loose');
-        $('next').addEventListener('click', () => this.command({ type: 'next' }));
+        $('next').addEventListener('click', (e) => {
+            if (tooSoon(e, this.resultAt)) return;
+            this.nextAt = performance.now();
+            this.command({ type: 'next' });
+        });
         for (const id of ['open-book', 'open-book-game']) {
             $(id).addEventListener('click', () => { if (id === 'open-book-game') this.holdGame(); this.showBook(); });
         }
@@ -120,7 +130,7 @@ export default class UI extends Shell {
             this.say('ちょんと揺れた');
         } else if (event.type === 'bite') {
             music.play('notify');
-            navigator.vibrate?.(120);
+            vibrate(120);
             this.say('沈んだ！合わせる');
         } else if (event.type === 'early') {
             music.play('cancel');
@@ -185,6 +195,7 @@ export default class UI extends Shell {
         const { kind, id, size, points } = this.state.result;
         const fish = fishOf(id);
         const got = kind === 'catch';
+        this.resultAt = performance.now();
         $('catch-art').innerHTML = got ? fishSvg(fish, { label: fish.name }) : '';
         $('catch-title').textContent = got ? `${fish.name} ${size}cm` : LOST[kind][0];
         $('catch-note').textContent = got ? `+${points} 点・${PATTERNS[fish.pattern]}${this.firstTime ? '・はじめて！' : ''}` : LOST[kind][1];

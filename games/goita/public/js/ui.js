@@ -178,11 +178,16 @@ export default class UI {
         });
         $('#actions').addEventListener('click', (event) => {
             const act = event.target.closest('button[data-act]')?.dataset.act;
+            // 打つ・手札を見るの直後の2回目の押しは、同じ場所に出た次の人のボタンに当たるので捨てる（キーボードは detail が 0）
+            if (event.detail > 0 && performance.now() - this.actedAt < 400) return;
             if (act === 'go') this.go();
             else if (act === 'pass') this.send({ type: 'pass' });
             else if (act === 'keep') this.send({ type: 'shi', redeal: false });
             else if (act === 'redeal') this.send({ type: 'shi', redeal: true });
-            else if (act === 'reveal') this.controller?.reveal();
+            else if (act === 'reveal') {
+                this.actedAt = performance.now();
+                this.controller?.reveal();
+            }
             else if (act === 'result') $('#result').showModal();
             else if (act === 'again') $('#again').click();
         });
@@ -238,6 +243,7 @@ export default class UI {
     send(command) {
         if (!this.myTurn()) return;
         this.sel = { first: null, attack: null };
+        this.actedAt = performance.now();
         this.controller?.send(command);
     }
 
@@ -451,6 +457,8 @@ export default class UI {
         $('#result-list').innerHTML = [winner, 1 - winner].map((team) => `<li class="${team === winner ? 'winner' : ''}">
             <span class="r-name">${[team, team + 2].map(s => escapeHtml(v.players[s].name)).join('・')}</span>
             <b class="r-score">${v.scores[team]}点</b></li>`).join('');
+        // 観戦している人には「もう一度」を出さない
+        $('#again').hidden = v.you === null && !v.hotseat;
         $('#result').showModal();
     }
 
