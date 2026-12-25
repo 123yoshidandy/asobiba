@@ -6,7 +6,8 @@
 
 import {
     SENTE, FU, KY, KE, GI, KI, KA, HI, OU, TO, NY, NK, NG, UM, RY,
-    typeOf, rowOf, colOf, fileOf, rankOf, moveFrom, moveTo, isDrop, dropType, isPromote, canPromoteType, inZone
+    typeOf, rowOf, colOf, fileOf, rankOf, moveFrom, moveTo, isDrop, dropType, isPromote, canPromoteType, inZone,
+    Position, HANDICAPS
 } from './rules.js';
 
 // 盤に描く1文字（後手の玉は「王」）
@@ -81,4 +82,70 @@ function relative(us, type, from, to, others) {
     // 左右だけでは分からないときは、同じ動きの駒の中の左右と、動きを合わせる
     const same = others.filter(f => vertical(f) === vertical(from));
     return `${side(same)}${vertical(from)}`;
+}
+
+// ---- 終局のあとにコピーする棋譜（KIF 形式。http://kakinoki.o.oo7.jp/kif_format.html） ----
+
+const KIF_LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
+
+// KIF で正しく書ける対局か：本将棋の平手と駒落ち。衝立・持ち駒なし・安南・王手勝ち・配置ランダム・小さい盤などは出さない
+export const canExport = (view) => Boolean(view?.over && view.variant === 'standard' && view.goal === 'standard'
+    && !view.fog && !view.noHand && !view.annan && view.layoutSeed === null
+    && view.logs.length && view.logs.length === view.logCount);   // オンラインで手順が途中からしかなければ出さない
+
+// ビューの棋譜の文字（logs）を、はじめの局面から1手ずつ指し手に戻して、KIF の行にする（戻せなければ null）
+function kifMoves(view) {
+    const pos = view.handicap ? Position.handicap(view.handicap, view.upper) : Position.initial();
+    const marks = sideMarks(view.upper);
+    // 駒落ちの上手は、盤の向こう側（後手の側）に書く。席0が上手なら、盤を半回転する
+    const at = (sq) => (view.upper === 0 ? 80 - sq : sq);
+    let prevTo = null;
+    const lines = [];
+    for (const [i, text] of view.logs.entries()) {
+        const m = pos.legalMoves().find(x => moveText(pos, x, prevTo, marks) === text);
+        if (m === undefined) return null;
+        const to = moveTo(m);
+        const place = to === prevTo ? '同　' : squareName(at(to));
+        let line;
+        if (isDrop(m)) {
+            line = `${place}${PIECE_NAME[dropType(m)]}打`;
+        } else {
+            const from = at(moveFrom(m));
+            line = `${place}${PIECE_NAME[typeOf(pos.board[moveFrom(m)])]}${isPromote(m) ? '成' : ''}(${fileOf(from)}${rankOf(from)})`;
+        }
+        pos.make(m);
+        prevTo = to;
+        lines.push(`${String(i + 1).padStart(4)} ${line}`);
+    }
+    return lines;
+}
+
+// view は先手後手の順（0：先手）。level は CPU の強さの id（分からなければ省く）。出せない対局は null
+export function kifText(view, { level = null } = {}) {
+    const moves = canExport(view) ? kifMoves(view) : null;
+    if (!moves) return null;
+    const names = sideNames(view.upper);
+    const player = (p) => (p.isCPU ? `CPU${KIF_LEVELS[level] ? `（${KIF_LEVELS[level]}）` : ''}` : 'プレイヤー');
+    // 駒落ちは下手を先に書く
+    const order = view.upper === null ? [0, 1] : [1 - view.upper, view.upper];
+    const lines = [
+        `手合割：${view.handicap ? HANDICAPS[view.handicap].label : '平手'}`,
+        ...order.map(side => `${names[side]}：${player(view.players[side])}`),
+        '手数----指手---------消費時間--',
+        ...moves
+    ];
+    const count = view.logs.length;
+    const { winner, reason } = view;
+    // 最後の行の語は、手番の側から見たもの。手番でない側の投了は書けないので、まとめの行だけにする
+    const toMove = (count + (view.upper ?? 0)) % 2;
+    const end = {
+        checkmate: '詰み',
+        resign: winner === toMove ? null : '投了',
+        timeout: '切れ負け',
+        repetition: '千日手',
+        'perpetual-check': winner === toMove ? '反則勝ち' : '反則負け'
+    }[reason];
+    if (end) lines.push(`${String(count + 1).padStart(4)} ${end}`);
+    lines.push(winner === null ? `まで${count}手で千日手` : `まで${count}手で${reason === 'timeout' ? '時間切れにより' : ''}${names[winner]}の勝ち`);
+    return `${lines.join('\n')}\n`;
 }

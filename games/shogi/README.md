@@ -3,6 +3,7 @@
 本将棋（平手・駒落ち）をブラウザで遊べる。スマホの縦持ち向けで、PC でも遊べる（幅の広い画面では、盤の右に棋譜を出す）。
 
 - CPU と対局（やさしい・ふつう・つよい。先手・後手を選べる）
+- 終局のあと、結果の窓の「棋譜をコピー」で [KIF 形式](http://kakinoki.o.oo7.jp/kif_format.html) の文字をコピーできる。出すのは、本将棋の平手と駒落ちだけ（衝立・持ち駒なし・安南・王手で勝ち・配置ランダム・ほかの盤は出さない）。形の決まりに従い「不成」は書かない
 - 2人で1台を使って対局
 - 詰将棋（1手・3手・5手詰、各20問）
 - 駒落ち（香落ち・角落ち・飛車落ち・二枚落ち・四枚落ち・六枚落ち）。CPU の強さとは別に選べる
@@ -255,6 +256,6 @@ netplay-kit の「サーバーがゲームを進める型」。2人で、相手�
 
 - 手元で遊ぶ：web-games の直下で `npm run dev:online`（全ゲームのテスト用サーバー。ws://localhost:8787）を起動し、`public/` を localhost で開いて「オンラインで遊ぶ」
 - 入口とロビーの画面は、netplay-kit の `netplay-lobby.js`（`public/js/netplay/` の写し。ここでは直さない）
-- 接続先は `public/js/online-config.js`。`DEPLOYED_SERVER_URL` が空のあいだは、公開したページで「オンラインで遊ぶ」を出さない（web-games のサーバーをデプロイしたら書く）
+- 接続先の URL は、サイトの直下の `online-url.js` に1か所だけ書く（`public/js/online-config.js` が読む）
 - サーバーの入口は `server/src/handler.js`（`createHandler(定義, { keyPrefix: 'shogi' })`。web-games の1つのスタックから `?game=shogi` で呼ばれる）
 - テストは `test/online.test.js`（test-kit の `testOnline` で、部屋の作成・開始・終局まで・再接続・退出を確かめる）
