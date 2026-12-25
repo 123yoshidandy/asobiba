@@ -41,7 +41,7 @@ export function bidValue(bid) {
 }
 
 // 宣言の強さの順。ミゼールは7の上・8の下、オープンミゼールは10ダイヤの上・10ハートの下
-export const bidRank = (bid) => (bid.kind === 'open' ? 490 : bidValue(bid));
+export const bidRank = (bid) => ({ misere: 230, open: 490 })[bid.kind] ?? bidValue(bid);
 
 export const bidText = (bid) => (bid.kind === 'misere' ? 'ミゼール' : bid.kind === 'open' ? 'オープンミゼール' : `${bid.tricks}${SUIT_MARKS[bid.suit]}`);
 
