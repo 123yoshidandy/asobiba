@@ -102,7 +102,7 @@
     </dialog>
 
     <!-- ラウンドの結果 -->
-    <dialog id="round-result" class="sheet">
+    <dialog id="round-result" closedby="none" class="sheet">
         <h2 id="round-title" tabindex="-1" autofocus></h2>
         <p id="round-sub" class="muted note"></p>
         <table id="round-table" class="score-table"></table>
@@ -110,7 +110,7 @@
     </dialog>
 
     <!-- 最後の結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <p id="result-sub" class="muted note"></p>
         <table id="result-table" class="score-table"></table>
@@ -151,7 +151,7 @@
             <p>道が金のゴールに届いたら金鉱掘りの勝ち。山札と全員の手札がなくなったら、お邪魔者の勝ちです。</p>
             <div data-pic="reach"></div>
             <h3>金塊</h3>
-            <p>金鉱掘りの勝ちなら、人数ぶんの金塊を、金にたどり着いた人から順に金鉱掘りが1枚ずつ取ります。お邪魔者の勝ちなら、お邪魔者がそれぞれ金塊をもらいます（1人なら4、2〜3人なら3、4人なら2）。3ラウンドの合計がいちばん多い人の勝ちです。</p>
+            <p>金鉱掘りの勝ちなら、人数ぶん（10人のときは9枚）の金塊を、金にたどり着いた人から順に金鉱掘りが1枚ずつ取ります。お邪魔者の勝ちなら、お邪魔者がそれぞれ金塊をもらいます（1人なら4、2〜3人なら3、4人なら2）。3ラウンドの合計がいちばん多い人の勝ちです。</p>
             <div data-pic="gold"></div>
             <h3>画面</h3>
             <p>盤面は指で動かし、2本指で拡大できます（＋・−・全体のボタンもあります）。手札を押すと、出せる場所が光ります。道は、押した場所にそのまま置けます。地図で見たゴールには印が残ります。上の記録のボタンで、だれが何をしたかを見られます。</p>

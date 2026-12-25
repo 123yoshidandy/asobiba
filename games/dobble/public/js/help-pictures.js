@@ -46,7 +46,7 @@ const SCENES = {
     end: () => {
         const taken = [['あなた', 21], ['Aさん', 18], ['Bさん', 15]];
         const max = Math.max(...taken.map(([, n]) => n));
-        return row(`<div class="pic-bars">${taken.map(([who, n]) => `<div class="pic-bar"><span class="pic-who">${who}</span><span class="pic-fill${n === max ? ' win' : ''}" style="width:${Math.round(n / max * 100)}%"></span><b>${n}枚</b>${n === max ? '<span class="pic-win">勝ち</span>' : ''}</div>`).join('')}</div>${note('山がなくなったら、取った枚数で決まる')}`);
+        return row(`<div class="pic-bars">${taken.map(([who, n]) => `<div class="pic-bar"><span class="pic-who">${who}</span><span class="pic-fill${n === max ? ' win' : ''}" style="width:${Math.round(n / max * 100)}%"></span><b>${n}枚</b>${n === max ? '<span class="pic-win">勝ち</span>' : ''}</div>`).join('')}</div>${note('山がなくなったら、点（ヒントを引いた枚数）で決まる')}`);
     }
 };
 

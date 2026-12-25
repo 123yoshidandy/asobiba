@@ -81,7 +81,7 @@
     </main>
 
     <!-- 配りの結果 -->
-    <dialog id="round-result" class="sheet">
+    <dialog id="round-result" closedby="none" class="sheet">
         <h2 id="round-title" tabindex="-1" autofocus></h2>
         <div id="round-summary" class="summary"></div>
         <ol id="round-list" class="result-list"></ol>
@@ -90,7 +90,7 @@
     </dialog>
 
     <!-- 最後の結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <div id="result-summary" class="summary" hidden></div>
         <ol id="result-list" class="result-list"></ol>
@@ -113,10 +113,10 @@
         <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
-            <p>向かい合う2人が組になり、4人で遊ぶトランプのゲームです。片方の組が「何トリック取るか」を宣言し、その通り取れれば点になります。決めた回数（4回か8回）の合計が多い組の勝ちです。</p>
+            <p>向かい合う2人が組になり、4人で遊ぶトランプのゲームです。片方の組が「何トリック取るか」を宣言し、その通り取れれば点になります。決めた回数（4回か8回）の合計が多い組の勝ちです（同点は引き分け）。</p>
             <div data-pic="end"></div>
             <h3 data-tab="宣言">点を数える</h3>
-            <p>13枚ずつ配ったら、全員が自分の手札の点を言います。<strong>A は4点、K は3点、Q は2点、J は1点</strong>です（全部で40点）。合計の多い組の、点の多い人が<strong>宣言者</strong>になります。20点ずつなら配り直しです。</p>
+            <p>13枚ずつ配ったら、全員が自分の手札の点を言います。<strong>A は4点、K は3点、Q は2点、J は1点</strong>です（全部で40点）。合計の多い組の、点の多い人が<strong>宣言者</strong>になります（組の2人が同じ点なら、親の左隣から時計回りで先の人）。20点ずつなら配り直しです。</p>
             <div data-pic="count"></div>
             <h3 data-tab="宣言">宣言する</h3>
             <p>宣言者の味方の手札（<strong>ダミー</strong>）を表にして全員に見せます。宣言者は2つの手を見て、<strong>切り札</strong>（またはなし）と、<strong>部分点</strong>か<strong>ゲーム</strong>かを決めます。部分点は7トリック、ゲームは切り札なしが9、ハート・スペードが10、ダイヤ・クラブが11トリックです。</p>

@@ -26,7 +26,7 @@ python3 -m http.server 8080 --directory public
 - 王国（指導者のいる地域）にタイルを置くと、同じ色の指導者の持ち主がその色の1点。いなければ王（黒）の持ち主がその色の1点
 - 内乱：同じ色の指導者がいる王国に指導者を置く。強さはとなりの神殿の数＋手札から出した赤
 - 外乱：タイルで2つの王国をつなぎ、両方に同じ色の指導者がいる。強さは自分の側の王国のその色のタイルの数＋手札から出した同じ色
-- 記念碑：同じ色の4枚の正方形。手番の終わりに、記念碑の色の指導者がその王国にいれば、その色の1点
+- 記念碑：同じ色の4枚の正方形。手番の終わりに、手番の人の指導者（記念碑の色）がその王国にいれば、その色の1点
 - 宝物：2つ以上ある王国に商人（緑）がいれば、持ち主が1つを残して取る
 - 終わり：盤の宝物が2つ以下になるか、手札を補充できない。4色のうちいちばん低い色の点で比べ（宝物は好きな色に足す）、同じなら次に低い色
 
@@ -151,7 +151,7 @@ netplay-kit の「サーバーがゲームを進める型」。2〜4人で、足
 
 - 手元で遊ぶ：web-games の直下で `npm run dev:online`（全ゲームのテスト用サーバー。ws://localhost:8787）を起動し、`public/` を localhost で開いて「オンラインで遊ぶ」
 - 入口とロビーの画面は、netplay-kit の `netplay-lobby.js`（`public/js/netplay/` の写し。ここでは直さない）
-- 接続先は `public/js/online-config.js`。`DEPLOYED_SERVER_URL` が空のあいだは、公開したページで「オンラインで遊ぶ」を出さない（web-games のサーバーをデプロイしたら書く）
+- 接続先の URL は、サイトの直下の `online-url.js` に1か所だけ書く（`public/js/online-config.js` が読む）
 - サーバーの入口は `server/src/handler.js`（`createHandler(定義, { keyPrefix: 'tigris-euphrates' })`。web-games の1つのスタックから `?game=tigris-euphrates` で呼ばれる）
 - ゲームの定義は `server/src/game-definition.js`（記録だけを保存して再現する。各席には、その席から見えるビューだけを送る）
 - テストは `test/online.test.js`（test-kit の `testOnline` で、部屋の作成・開始・終局まで・再接続・退出を確かめる）

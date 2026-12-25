@@ -84,7 +84,7 @@
     </dialog>
 
     <!-- 最後の結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <ol id="result-list" class="result-list"></ol>
         <p id="result-note" class="muted note"></p>
@@ -103,7 +103,7 @@
             <p>前半の競りで物件を買い、後半にそれを売って小切手に換えます。最後に<strong>小切手とコインの合計</strong>が一番多い人の勝ちです。</p>
             <h3>前半：競り</h3>
             <div class="help-pic" id="help-bid"></div>
-            <p>人数分の物件が並びます。手番の人は、今の最高額より多いコインを出して<strong>上げる</strong>か、<strong>降りる</strong>かを選びます。</p>
+            <p>人数分の物件が並びます。手番の人は、今の最高額より多いコイン（前に出した分も含めた合計）を出して<strong>上げる</strong>か、<strong>降りる</strong>かを選びます。</p>
             <div data-pic="raise"></div>
             <p>降りたら、残っている中で<strong>一番安い物件</strong>を取り、出したコインの<strong>半分</strong>（切り捨て）が戻ります。最後に残った人は一番高い物件を取り、出したコインを全部払います。その人が次の競りを始めます。</p>
             <div data-pic="pass"></div>

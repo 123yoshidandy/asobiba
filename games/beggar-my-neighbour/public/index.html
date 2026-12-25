@@ -76,7 +76,7 @@
     </main>
 
     <!-- 結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <p id="result-note" class="muted note"></p>
         <ol id="result-list" class="result-list"></ol>
@@ -115,7 +115,7 @@
             <h3>終わり</h3>
             <p>自分の番が来たのに手札がない人は、負けです（返す途中で札がなくなったときは、最後の絵札の人が場を取ります）。札を持つ人が1人になったら、その人の勝ちです。</p>
             <div data-pic="end"></div>
-            <p>同じ並びがぐるぐる回って決着がつかないときは、引き分けです。1000枚出しても決まらなければ、札の多い人の勝ちです。</p>
+            <p>同じ並びがぐるぐる回って決着がつかないときは、引き分けです。1000枚出しても決まらなければ、札の多い人の勝ちです（同じ枚数なら引き分け）。</p>
             <h3 data-tab="戦争と違い">戦争との違い</h3>
             <p>「戦争」は、2人が<strong>同時に</strong>1枚ずつ出して、強さを比べます。「ブタ」は、<strong>順番に</strong>1枚ずつ出し、強さは比べません。絵札で、相手に札を出させるのが勝負です。</p>
             <div data-pic="diff"></div>

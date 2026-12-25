@@ -66,7 +66,7 @@
     </main>
 
     <!-- 結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <p id="result-note" class="muted note"></p>
                 <div class="buttons">
@@ -88,14 +88,14 @@
         <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
-            <p>全員で協力して、1〜100の札を<strong>小さい順</strong>に出します。言葉も合図も使いません。</p>
+            <p>2〜4人の全員で協力して、1〜100の札を<strong>小さい順</strong>に出します。言葉も合図も使いません。</p>
             <div class="pic"><span class="num-card">7</span><span aria-hidden="true">→</span><span class="num-card">24</span><span aria-hidden="true">→</span><span class="num-card">58</span><span class="pic-note">番はありません。間合いで読みます</span></div>
             <h3>出し方</h3>
             <p>全員が<strong>準備OK</strong>を押すと始まります。いつでも、自分のいちばん小さい札を出せます。数が小さければ早く、大きければ待ってから。</p>
             <h3>ミス</h3>
             <p>出した札より小さい札がほかの人に残っていたら、ミスです。その札を捨ててライフが1減り、準備OKからやり直します。オンラインは、サーバーに先に届いた札から決まります。</p>
             <h3>段とライフ</h3>
-            <p>n段目はひとりn枚。5段か8段を越えれば勝ちです。ライフは人数と同じ数で、3段目と6段目を越えると1増えます。</p>
+            <p>n段目はひとりn枚。5段か8段を越えれば勝ちです。ライフがなくなると負けです。ライフは人数と同じ数で、3段目と6段目を越えると1増えます。</p>
             <h3>間合いのコツ</h3>
             <p>中央の点は、場が動いてから1秒ごとに光ります。CPU の仲間は、場の札との差1につき、約0.2秒待ちます。</p>
             <h3>ヒントと一時停止</h3>

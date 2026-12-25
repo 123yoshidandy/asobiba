@@ -83,7 +83,7 @@
     </main>
 
     <!-- ラウンドの結果 -->
-    <dialog id="round-result" class="sheet">
+    <dialog id="round-result" closedby="none" class="sheet">
         <h2 id="round-title" tabindex="-1" autofocus></h2>
         <div id="round-body" class="round-body"></div>
         <p id="round-score" class="round-score"></p>
@@ -92,7 +92,7 @@
     </dialog>
 
     <!-- 最後の結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <ol id="result-list" class="result-list"></ol>
         <div class="buttons">
@@ -144,7 +144,7 @@
             <p>札の枚数が一番多い人が3点、スペードの枚数が一番多い人が1点（どちらも、同数だとだれにも入りません）。<strong>大カシノ</strong>（ダイヤの10）が2点、<strong>小カシノ</strong>（スペードの2）が1点、A は1枚ごとに1点です。</p>
             <p>場の札を全部取っても、点は入りません（スイープはありません）。</p>
             <h3 data-tab="得点">終わり</h3>
-            <p>ラウンドの終わりに、目標の点に届いた人がいれば、ゲームが終わります。一番点が多い人の勝ちです。一番が同点なら、次のラウンドで決めます。</p>
+            <p>ラウンドの終わりに、目標の点に届いた人がいれば、ゲームが終わります。一番点が多い人の勝ちです。一番が同点なら、次のラウンドで決めます（12ラウンドで打ち切り、そのときも同点なら、その全員の勝ちです）。</p>
             <h3>操作</h3>
             <p>手札を押して選ぶと、取れる・組める場の札が光ります。場の札を押して選び、「取る」「組む」「置く」を押します。取れる組み合わせが1つで、組む手がないときは、場の札も選ばれた状態になります。ほかの人が直前に出した手は、自分が次に出すまで場の下に文で残ります。</p>
             <p>電球のボタンで、おすすめの手が光ります。</p>

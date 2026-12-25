@@ -66,7 +66,7 @@
     </main>
 
     <!-- 結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <p id="result-note" class="muted note"></p>
         <ol id="result-list" class="result-list"></ol>
@@ -89,7 +89,7 @@
         <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
-            <p>二つの答えのどちらかをこっそり選びます。開いたとき<strong>人数の少ないほう</strong>に入っていた人が点を取り、決まった問いの数が終わったときに点がいちばん多い人の勝ちです。</p>
+            <p>二つの答えのどちらかをこっそり選びます。開いたとき<strong>人数の少ないほう</strong>に入っていた人が点を取り、決まった問いの数（10問。6問・15問も選べます）が終わったときに点がいちばん多い人の勝ちです（同点は引き分け）。3〜8人で遊び、足りない席は CPU です。</p>
             <div data-pic="goal"></div>
             <h3>点</h3>
             <p>少数派の人は1点。<strong>最後の2問は2点</strong>です。同じ人数に分かれたときや、全員が同じ答えのときは、だれも点を取らず、<strong>次の問いに1点持ち越し</strong>ます。</p>

@@ -78,7 +78,7 @@
     </main>
 
     <!-- 1回の結果 -->
-    <dialog id="round-result" class="sheet">
+    <dialog id="round-result" closedby="none" class="sheet">
         <h2 id="round-title" tabindex="-1" autofocus></h2>
         <div id="round-summary" class="summary"></div>
         <ol id="round-list" class="result-list"></ol>
@@ -87,7 +87,7 @@
     </dialog>
 
     <!-- 最後の結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <ol id="result-list" class="result-list"></ol>
         <div class="buttons">
@@ -129,10 +129,10 @@
             <p>辺の列は、<strong>列ごと</strong>ほかの列の上に動かせます。動かす列の一番上の札（土台）が、動かし先の一番下の札に続けられるとき（色が違い、1つ小さい）に動かせます。動かして空いた辺には、新しい列を作れます。角の列（土台が K）は動かせません。</p>
             <div data-pic="join"></div>
             <h3>得点</h3>
-            <p>手札を出し切った人が、その回の勝ちです。<strong>ほかの人の残りの札の点数</strong>が、勝った人の得点になります（札の点数：A は1、2〜10 はその数、J は11、Q は12、K は13）。山札がなくなったあと、全員が続けて何も出せないと行き詰まりで終わり、残りの点数が一番少ない人が勝ちます（同点なら引き分け）。</p>
+            <p>手札を出し切った人が、その回の勝ちです。<strong>ほかの人の残りの札の点数</strong>が、勝った人の得点になります（札の点数：A は1、2〜10 はその数、J は11、Q は12、K は13）。山札がなくなったあと、全員が続けて何も出せないと行き詰まりで終わり、残りの点数が一番少ない人が勝ち、ほかの人との差の合計が得点になります（同点なら引き分け）。</p>
             <div data-pic="score"></div>
             <h3>操作</h3>
-            <p>手札の札を押して選ぶと、置ける列が光ります。光った列を押すと置けます（選んだ札をもう一度押しても、置ける列が1つだけならそこへ置きます）。列をつなぐときは、動かす辺の列を押して選び、光った列を押します。ヒント（電球）で、おすすめの手を見られます。</p>
+            <p>手札の札を押して選ぶと、置ける列が光ります。光った列を押すと置けます（選んだ札をもう一度押しても、置ける列が1つだけならそこへ置きます）。列をつなぐときは、動かす辺の列を押して選び、光った列を押します。ヒント（電球）で、おすすめの手を見られます（オンラインでは出ません）。</p>
         </div>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>

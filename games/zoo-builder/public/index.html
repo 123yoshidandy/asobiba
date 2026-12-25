@@ -66,7 +66,7 @@
     </main>
 
     <!-- 結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <p id="result-note" class="muted note"></p>
         <ol id="result-list" class="result-list"></ol>
@@ -89,11 +89,11 @@
         <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
-            <p>5×5の土地に柵で囲いを作り、動物と施設を置いて園を育てます。全員が決まった回数の番を終えたとき、<strong>点がいちばん多い人</strong>の勝ちです。</p>
+            <p>5×5の土地に柵で囲いを作り、動物と施設を置いて園を育てます。全員が決まった回数の番を終えたとき、<strong>点がいちばん多い人</strong>の勝ちです（同じなら引き分け）。</p>
             <h3>番にできること（どれか1つ）</h3>
             <p><strong>タイルを置く</strong>：市場の4枚から1枚取ります。動物は、空きのある囲いへ（ひとつの囲いには1種類だけ）。売店と木かげは更地へ置きます。</p>
             <p><strong>囲いを作る</strong>：形を選んで更地を囲います。要る柵の本数はマスに出ます。園の外周と、となりの囲いと共有する辺には柵が要りません。</p>
-            <p><strong>柵を集める</strong>：5本増えます（16本まで）。市場のいちばん古いタイルが入れ替わります。</p>
+            <p><strong>柵を集める</strong>：5本増えます（16本まで）。市場の先頭（左端）のタイルが流れ、最後に新しい1枚が入ります。</p>
             <h3>子が生まれる</h3>
             <p>ひとつの囲いが2匹になったとき、空きがあれば子が1匹生まれて1マス埋まります。</p>
             <div data-pic="baby"></div>

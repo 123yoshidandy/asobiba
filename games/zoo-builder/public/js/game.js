@@ -110,7 +110,7 @@ export default class Game {
     do_wood(seat) {
         const player = this.players[seat];
         player.fences = Math.min(WOOD_MAX, player.fences + WOOD);
-        // 市場が同じ顔ぶれのまま続かないように、いちばん古いタイルを流す
+        // 市場が同じ顔ぶれのまま続かないように、先頭のタイルを流す
         if (this.bag.length) {
             this.market.shift();
             this.market.push(this.bag.pop());

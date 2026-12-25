@@ -1005,7 +1005,7 @@ export default class UI {
         const rows = c.rewards.slice(0, count).map((_, i) => `<li>${rewardLine(c.rewards, i)}</li>`).join('');
         const strengths = v.players.map(p => `<li><span class="dot" style="--c:${COLORS[p.id]}"></span>${p.id === v.you ? escapeHtml(currentUser() || 'あなた') : escapeHtml(p.name)}：部隊${p.troopsIn}${p.hasRevealed ? `・剣${p.swords}` : ''} → 戦力 ${p.strength}${p.hasRevealed || !p.troopsIn ? '' : '（＋公開の剣）'}</li>`).join('');
         $('#detail-title').textContent = `紛争（レベル${c.level}）：${c.name}`;
-        $('#detail-body').innerHTML = `<h3>褒美</h3><ul class="plain">${rows}</ul><p class="muted">同点の1位は2位の褒美、同点の2位は3位の褒美。残りの紛争 ${v.conflictLeft}枚</p>
+        $('#detail-body').innerHTML = `<h3>褒美</h3><ul class="plain">${rows}</ul><p class="muted">同点の1位は2位の褒美、同点の2位は3位の褒美（3位の褒美があるのは4人のときだけ）。残りの紛争 ${v.conflictLeft}枚</p>
             <h3>戦力（部隊×2＋剣）</h3><ul class="plain">${strengths}</ul>`;
         $('#detail').showModal();
     }

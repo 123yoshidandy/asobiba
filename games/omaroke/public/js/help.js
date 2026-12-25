@@ -18,7 +18,7 @@ export function helpMarkup() {
         ${pic('roles')}
         <ul class="roles">
             <li>${icon('leader', 'help-icon')}<span><b>ジムリーダー</b>・${icon('trainer', 'help-icon')}<b>ジムトレーナー</b>：挑戦者とロケット団員を全員退場させる（トレーナーは退場していても勝つ）</span></li>
-            <li>${icon('challenger', 'help-icon')}<span><b>挑戦者</b>：ジムリーダーを退場させる</span></li>
+            <li>${icon('challenger', 'help-icon')}<span><b>挑戦者</b>：ジムリーダーを退場させる（そのときロケット団員だけが残っていれば、ロケット団員の勝ち）</span></li>
             <li>${icon('rocket', 'help-icon')}<span><b>ロケット団員</b>：ジムリーダー以外を退場させ、最後にジムリーダーを退場させる</span></li>
         </ul>
         <p>4 人は 1 人ずつ。5 人は挑戦者 2 人、6 人は挑戦者 3 人。ジムリーダーのポケモンは、5 人で HP +1、6 人で HP +2（玄人は 5 人以上で各 +1）。</p>

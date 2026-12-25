@@ -88,7 +88,7 @@
     </main>
 
     <!-- 局の結果 -->
-    <dialog id="round-result" class="sheet">
+    <dialog id="round-result" closedby="none" class="sheet">
         <h2 id="round-title" tabindex="-1" autofocus></h2>
         <p id="round-calc" class="calc"></p>
         <ol id="round-list" class="result-list"></ol>
@@ -97,7 +97,7 @@
     </dialog>
 
     <!-- 最後の結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <p id="result-calc" class="calc"></p>
         <ol id="result-list" class="result-list"></ol>
@@ -126,7 +126,7 @@
             <div data-pic="strength"></div>
             <h3 data-tab="配りと叫び">配りと叫び</h3>
             <p>54枚（ジョーカー2枚つき）から、1人17枚を配り、3枚を伏せて残します。</p>
-            <p>最初の人から順に1回ずつ、<strong>パス</strong>か、今より高い<strong>1〜3点</strong>を叫びます。いちばん高く叫んだ人が地主です。3点を叫んだら、そこで決まります。全員がパスしたら配り直します。</p>
+            <p>最初の人から順に1回ずつ、<strong>パス</strong>か、今より高い<strong>1〜3点</strong>を叫びます。いちばん高く叫んだ人が地主です。3点を叫んだら、そこで決まります。全員がパスしたら配り直します（2回配り直しても全員パスなら、最初の人が1点で地主になります）。</p>
             <div data-pic="bid"></div>
             <p>地主は、伏せていた3枚（全員に見せます）をもらい、20枚で最初に出します。</p>
             <div data-pic="roles"></div>

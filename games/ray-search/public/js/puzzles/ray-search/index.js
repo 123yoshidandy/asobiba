@@ -96,6 +96,7 @@ const raySearch = {
     controlsShort: '端で光線、マスで ● と ×',
     answerNote: '全部の端の結果に合う置き方は、1つだけの問題を出します。',
     hintTarget: '次に分かるマスか、打つとよい端',
+    noUndo: true, // 遊び方に、待った・やり直しの説明を出さない
     difficulties: { easy: '8×8・玉3個', normal: '8×8・玉4個', hard: '8×8・玉5個' },
     cpuSecondsPerStep: 9,
     examples,

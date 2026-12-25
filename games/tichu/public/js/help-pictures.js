@@ -44,7 +44,7 @@ const SCENES = {
     beat: () => row(`${group(cards([cardOf(JADE, 7), cardOf(SWORD, 7)]), '場')}${arrow}${group(cards([cardOf(PAGODA, 10), cardOf(STAR, 10)], 'pic-new'), '強いペア')}${group(cards([cardOf(JADE, J), cardOf(SWORD, J), cardOf(STAR, J)], 'pic-ng'), `${ng} 形が違う`)}`, 'pic-small'),
 
     // 爆弾：同じ数の4枚・同じ色の5枚以上の階段
-    bomb: () => row(`${group(cards([cardOf(JADE, 5), cardOf(SWORD, 5), cardOf(PAGODA, 5), cardOf(STAR, 5)]), '同じ数の4枚')}${group(cards([8, 9, 10, 11, 12].map(r => cardOf(PAGODA, r))), '同じ色の階段')}${caption(['番でなくても、どの組の上にも出せる'])}`, 'pic-small'),
+    bomb: () => row(`${group(cards([cardOf(JADE, 5), cardOf(SWORD, 5), cardOf(PAGODA, 5), cardOf(STAR, 5)]), '同じ数の4枚')}${group(cards([8, 9, 10, 11, 12].map(r => cardOf(PAGODA, r))), '同じ色の階段')}${caption(['番でなくても出せる（より強い爆弾には負ける）'])}`, 'pic-small'),
 
     // 札の点
     score: () => row(`${[cardOf(STAR, 5), cardOf(JADE, 10), cardOf(SWORD, K), DRAGON, PHOENIX].map(c => group(card(c), pts(c))).join('')}${caption(['ほかの札は0点'])}`)

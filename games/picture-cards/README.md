@@ -85,10 +85,10 @@ npm test
 
 ### オンライン対戦
 
-netplay-kit の「サーバーがゲームを進める型」。2〜4人で、足りない席は CPU で埋められる。部屋の設定は、CPU の強さだけ。対戦中に部屋を出た人の席は CPU が引き継ぐ。オンラインではヒントを出さない。宣言の自動／手動は、各自の端末の設定で決まる。
+netplay-kit の「サーバーがゲームを進める型」。2〜4人で、足りない席は CPU で埋められる。部屋の設定は、CPU の強さだけ。対戦中に部屋を出た人の席は CPU が引き継ぐ。オンラインではヒントを出さない。
 
-- 手元で遊ぶ：web-games の直下で `npm run dev:online`（全ゲームのテスト用サーバー。ws://localhost:8787）を起動し、`public/` を localhost で開いて「オンラインで遊ぶ」
+- 手元で遊ぶ：リポジトリの直下で `npm run dev:online`（全ゲームのテスト用サーバー。ws://localhost:8787）を起動し、`public/` を localhost で開いて「オンラインで遊ぶ」
 - 入口とロビーの画面は、netplay-kit の `netplay-lobby.js`（`public/js/netplay/` の写し。ここでは直さない）
-- 接続先は `public/js/online-config.js`。`DEPLOYED_SERVER_URL` は web-games の共通のサーバーのもの
-- サーバーの入口は `server/src/handler.js`（`createHandler(定義, { keyPrefix: 'picture-cards' })`。web-games の1つのスタックから `?game=picture-cards` で呼ばれる）
+- 接続先の URL は、サイトの直下の `online-url.js` に1か所だけ書く（`public/js/online-config.js` が読む）
+- サーバーの入口は `server/src/handler.js`（`createHandler(定義, { keyPrefix: 'picture-cards' })`。リポジトリの1つのスタックから `?game=picture-cards` で呼ばれる）
 - テストは `test/online.test.js`（test-kit の `testOnline` で、部屋の作成・開始・終局まで・再接続・退出を確かめる）

@@ -74,14 +74,14 @@
     </main>
 
     <!-- 1回ごとの結果 -->
-    <dialog id="round-result" class="sheet">
+    <dialog id="round-result" closedby="none" class="sheet">
         <h2 id="round-title" tabindex="-1" autofocus></h2>
         <div id="round-body" class="round-body"></div>
         <div class="buttons"><button id="next-round" class="btn primary">次へ</button></div>
     </dialog>
 
     <!-- 最後の結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <ol id="result-list" class="result-list"></ol>
         <div class="buttons">
@@ -121,7 +121,7 @@
             <h3 data-tab="上がり">上がる・続ける</h3>
             <p>役ができたら、<strong>上がる</strong>で点を得てその回を終えるか、<strong>続ける</strong>でさらに役を重ねるかを選びます。続けたあとは、役の点が増えたときにだけ、また選べます。続けているあいだに、ほかの人が先に上がると、その人の点が2倍になります。</p>
             <div data-pic="agari"></div>
-            <p>だれも上がらないまま全員の手札がなくなると、その回は流れ（全員0点）です。手札がなくなったときに役ができていれば、そのまま上がります。</p>
+            <p>だれも上がらないまま全員の手札がなくなると、その回は流れ（全員0点）です。最後の手札で役が増えたときは、そのまま上がります。</p>
             <h3 data-tab="役">役の一覧</h3>
             <p>役は全部で12種類です。光の役は、一番高いもの1つだけを数えます。ほかの役は、すべて足します。</p>
             <div data-pic="yaku"></div>
