@@ -12,7 +12,7 @@
  */
 
 import {
-    Position, WHITE, BLACK, PAWN, BISHOP, ROOK, QUEEN, KING,
+    Position, WHITE, BLACK, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING,
     moveTo, moveFrom, movePromo, moveFlag, FLAG_EP, findMove, encodeMove, isDrop, dropType, pieceOf, DROP_TYPES
 } from './rules.js';
 
@@ -161,8 +161,53 @@ function tableIndex(size, type, rel, file) {
     return (7 - row) * 8 + Math.round(file * 7 / (size - 1));
 }
 
+// 王の競走：王が進んだ段の点と、次の段で進める升の数
+const RACE_BONUS = [0, 70, 160, 270, 400, 560, 760, 1100];
+function raceScore(pos, color) {
+    const king = pos.kings[color];
+    const rank = king >> 4;
+    let open = 0;
+    if (rank < 7) {
+        for (const d of [15, 16, 17]) {
+            const to = king + d;
+            if (to & 0x88) continue;
+            const p = pos.board[to];
+            if (p && (p >> 3) === color) continue;
+            if (!pos.attacked(to, color ^ 1)) open++;
+        }
+    }
+    return RACE_BONUS[rank] + (rank < 7 ? (open ? open * 25 : -60) : 0);
+}
+
+function evaluateRace(pos) {
+    let score = raceScore(pos, WHITE) - raceScore(pos, BLACK);
+    for (let sq = 0; sq < 128; sq++) {
+        if (sq & 0x88) {
+            sq += 7;
+            continue;
+        }
+        const p = pos.board[sq];
+        const type = p & 7;
+        if (!p || type === KING) continue;
+        // 位置の点は、真ん中へ出る向き（ナイトとクイーンの表は上下で同じ）
+        const value = VALUE[type] * 0.6 + PST_MG[KNIGHT][(7 - (sq >> 4)) * 8 + (sq & 7)] / 4;
+        score += p < 8 ? value : -value;
+    }
+    score = Math.round(score) || 0;
+    return (pos.turn === WHITE ? score : -score) + 10;
+}
+
+// 王の競走の、手番の側から見た決着の点（決まっていなければ null）
+function raceMate(pos, ply) {
+    const result = pos.raceResult();
+    if (result === null) return null;
+    if (result === 'draw') return 0;
+    return result === pos.turn ? MATE - ply : -MATE + ply;
+}
+
 // 手番の側から見た点（センチポーン）
 export function evaluate(pos) {
+    if (pos.racing) return evaluateRace(pos);
     const size = pos.size;
     const b = pos.board;
     let mgW = 0; let mgB = 0; let egW = 0; let egB = 0;
@@ -333,7 +378,7 @@ class Searcher {
         this.abort = false;
         this.quiesceCap = MAX_PLY;   // 取り合いを読む深さの上限
         // 小さい盤は手が詰まりやすいので、手番を渡す読み（ヌルムーブ）はしない
-        this.nullMove = opt.nullMove !== false && pos.size === 8 && !pos.atomic && !pos.double;   // 爆発は、手番を渡すと読み違える（2手指しも使わない）
+        this.nullMove = opt.nullMove !== false && pos.size === 8 && !pos.atomic && !pos.double && !pos.racing;   // 爆発は、手番を渡すと読み違える（2手指しも使わない）
         // ここまでの局面の指紋（最後が今の局面）
         this.keyCount = 0;
         const start = Math.max(0, gameKeys.length - 512);
@@ -374,7 +419,7 @@ class Searcher {
     // 駒が足りない引き分け（勝ち方で変わる。game.js の deadMaterial と同じ）
     dead() {
         const pos = this.pos;
-        if (pos.goal === 'hill' || pos.drops) return false;
+        if (pos.goal === 'hill' || pos.drops || pos.racing) return false;
         return pos.goal === 'threecheck' || pos.atomic ? pos.bareKing() : pos.insufficientMaterial();
     }
 
@@ -444,6 +489,15 @@ class Searcher {
             if (pos.goalWinner() !== null) return -MATE + ply;
             if (pos.goal === 'hill' && canStepToHill(pos)) return MATE - ply - 1;
         }
+        if (pos.racing) {
+            const decided = raceMate(pos, ply);
+            if (decided !== null) return decided;
+            // 次の1手で着ける：黒の番なら勝ちか引き分け。白の番は、黒がすぐ追いつけないときだけ勝ち
+            if (pos.canReachGoal()) {
+                if (pos.turn === BLACK) return (pos.kings[WHITE] >> 4) === 7 ? 0 : MATE - ply - 1;
+                if ((pos.kings[BLACK] >> 4) < 6) return MATE - ply - 1;
+            }
+        }
         const stand = evaluate(pos);
         if (stand >= beta) return stand;
         if (stand > alpha) alpha = stand;
@@ -477,6 +531,10 @@ class Searcher {
         const pos = this.pos;
         if (ply > 0) {
             if (pos.goal && pos.goalWinner() !== null) return -MATE + ply;
+            if (pos.racing) {
+                const decided = raceMate(pos, ply);
+                if (decided !== null) return decided;
+            }
             if (pos.halfmove >= 100 || this.repeated() || this.dead()) return 0;
             // これより良い・悪いメイトはない
             const mateAlpha = Math.max(alpha, -MATE + ply);
@@ -646,8 +704,8 @@ export function search(pos, opt = {}, gameKeys = [[pos.hashLo, pos.hashHi]]) {
 }
 
 // 開始の局面と指した手（UCI）から、今の局面と、ここまでの局面の指紋を作る
-export function positionFrom(startFen, uciMoves, goal = null, drops = false, double = false) {
-    const pos = new Position(startFen, { goal: goal === 'standard' ? null : goal, drops, double });
+export function positionFrom(startFen, uciMoves, goal = null, drops = false, double = false, racing = false, progressive = false) {
+    const pos = new Position(startFen, { goal: goal === 'standard' ? null : goal, drops, double, racing, progressive });
     const keys = [[pos.hashLo, pos.hashHi]];
     for (const uci of uciMoves) {
         const m = findMove(pos.legalMoves(), uci.slice(0, 2), uci.slice(2, 4), uci.slice(4));

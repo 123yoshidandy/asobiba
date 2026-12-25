@@ -16,7 +16,7 @@ const DUCK_OPT = { maxDepth: 3, rootDucks: 4, nodeLimit: 30000 };
 const DECIDED = 100000;   // turning-points.js は、5万を超える点を勝ち負けが決まった手と見る
 
 // 調べるのに要る項目だけ取り出す（Worker に送る形）
-export const turningInfo = (view) => ({ startFen: view.startFen, uci: view.uci, goal: view.goal, fog: view.fog, drops: view.drops, double: view.double, variant: view.variant });
+export const turningInfo = (view) => ({ startFen: view.startFen, uci: view.uci, goal: view.goal, fog: view.fog, drops: view.drops, double: view.double, variant: view.variant, progressive: view.progressive });
 
 const spread = (score) => (score > MATE - 200 ? DECIDED + score : score < -MATE + 200 ? -DECIDED + score : score);
 
@@ -45,7 +45,7 @@ function fogScores(info, ply) {
 
 function scores(info, ply) {
     if (info.fog) return fogScores(info, ply);
-    const { pos, keys } = positionFrom(info.startFen, info.uci.slice(0, ply), info.goal, info.drops, info.double);
+    const { pos, keys } = positionFrom(info.startFen, info.uci.slice(0, ply), info.goal, info.drops, info.double, info.variant === 'racing', info.progressive);
     const legal = pos.legalMoves();
     const result = (info.goal === 'anti' ? antiSearch : search)(pos, OPT, keys);
     return { pos, legal, scored: result.scored };

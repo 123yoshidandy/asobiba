@@ -1,7 +1,7 @@
 /**
  * 遊び方の図：盤と同じ部品（升の .cell.light / .dark・駒の pieceSvg・動ける升の .dot / .ring・選んだ駒・直前の手・チェックの印）で、盤の一部の場面を描く
  * ui.js の renderHelp の文字列に ${pic('knight')} の形で入れる（docs/help-pictures.md）
- *   場面：mate / knight / pawn / castle / passant / promote
+ *   場面：mate / knight / pawn / castle / passant / promote / race / progressive
  */
 
 import { pieceSvg } from './art.js';
@@ -59,6 +59,23 @@ const SCENES = {
         arrow +
         labeled(board(['...', '..P', '...'], { last: [[1, 2], [2, 1]] }), '取った'))}${caption([
         '直後の1手だけ、通り過ぎた升へ斜めに進んで取れる'
+    ])}</div>`,
+
+    // 王の競走：王を8段目へ
+    race: () => `<div class="pic">${panel(
+        labeled(board(['...', '.K.', 'k..'], { sel: [[1, 1]], dot: [[0, 0], [0, 1], [0, 2]] }), '8段目をめざす') +
+        arrow +
+        labeled(board(['.K.', '...', 'k..'], { last: [[0, 1], [1, 1]] }), '先に着いた'))}${caption([
+        '王を先に<b>8段目</b>へ運んだら勝ち。王手はできない'
+    ])}</div>`,
+
+    // プログレッシブ：手番ごとに指す数が増える
+    progressive: () => `<div class="pic">${panel(
+        labeled(board(['...', '...', '.P.'], { sel: [[1, 2]], dot: [[1, 1], [1, 0]] }), '白は1手') +
+        arrow +
+        labeled(board(['n.n', '...', '...'], { sel: [[0, 0], [2, 0]], dot: [[1, 2]] }), '黒は2手'))}${caption([
+        '指す数が <b>1手・2手・3手…</b> と増える',
+        '王手をかけたら、そこで交代'
     ])}</div>`,
 
     // プロモーション：最後の段に着いたポーンは必ず成る

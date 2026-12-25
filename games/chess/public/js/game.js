@@ -25,6 +25,9 @@
  *   アンパッサンは、相手が直前の手番で2マス進めたポーンを、自分の手番の1回目にだけ取れる。2回目に指せる手がなければ引き分け（ステイルメイト）
  *   ふつうの勝ち方・霧なし・持ち駒なしだけ。履歴の turn は手番の番号（0 が白の最初）
  *
+ * - racing（王の競走）：専用の並び（rules.js の RACING_FEN）。王手になる手は指せず、王を先に8段目へ運んだほうが勝ち。ふつうの勝ち方の平手だけ
+ * - progressive（プログレッシブ）：手番ごとに指す数が1・2・3…と増える。王手をかけたら、そこで交代（残りの手はなくなる）。王手は1手目で逃れる
+ *   アンパッサンは手番の1回目だけ。10手番続けて駒を取らずポーンも動かなければ引き分け（50手・同一局面の決まりの代わり）。ふつうの勝ち方・霧なし・持ち駒なしだけ
  * - horde（ポーンの大軍）：白はキングとポーン32個、黒はふつうの軍（rules.js の HORDE_FEN）。大軍を持つ人は白の席（options.whiteSeat）。ふつうの勝ち方の平手だけ
  *
  * - duck（ダックチェス）：駒を指したら、同じ手番でアヒルを別の空いた升へ動かす（操作の duck。王を取る手では要らない）。アヒルの升には進めず、通り抜けられない（ナイトは飛び越える）
@@ -60,7 +63,7 @@
 import {
     Position, START_FEN, WHITE, chess960Fen, CHESS960_COUNT, findMove, toSan, moveToUci, moveFrom, moveTo, movePromo, moveFlag,
     FLAG_CASTLE, FLAG_EP, HANDICAPS, handicapFen, typeOf, colorOf, onBoard, LETTER, sqName, isSquareName, KNIGHT, BISHOP, KING,
-    isDrop, dropType, DROP_TYPES, SMALL_BOARDS, HORDE_FEN, sqOf
+    isDrop, dropType, DROP_TYPES, SMALL_BOARDS, HORDE_FEN, RACING_FEN, sqOf
 } from './rules.js';
 import { normalizeClock, createClockSides, limitOf, spend } from './clock.js';
 
@@ -93,7 +96,10 @@ export const REASONS = {
     fowled: '指せる手がなくなった',
     atomic: '王を爆発させた',
     antiNone: '駒がすべてなくなった',
-    antiStuck: '動けなくなった'
+    antiStuck: '動けなくなった',
+    racing: '王が8段目に到着',
+    racingDraw: '両方の王が8段目に到着',
+    quietSeries: '10手番、駒を取らずポーンも動かなかった'
 };
 
 // 勝ち方（タイトル画面とロビー）
@@ -111,7 +117,11 @@ export function ruleConflict({ goal = 'standard', fog = false, drops = false, ha
     if (variant === 'horde' && (goal !== 'standard' || fog || drops || (handicap && handicap !== 'none'))) {
         return 'ポーンの大軍は、数の釣り合いを決めた「ふつうの勝ち方・霧なし・持ち駒なし・平手」だけで遊べます';
     }
+    if (variant === 'racing' && (goal !== 'standard' || fog || drops || (handicap && handicap !== 'none'))) {
+        return '王の競走は王手も詰みもない専用の決まりなので、「ふつうの勝ち方・霧なし・持ち駒なし・平手」だけで遊べます';
+    }
     if (variant === 'marseillais' && (goal !== 'standard' || fog || drops)) return '2手指しは、「ふつうの勝ち方・霧なし・持ち駒なし」だけで遊べます';
+    if (variant === 'progressive' && (goal !== 'standard' || fog || drops)) return 'プログレッシブは、「ふつうの勝ち方・霧なし・持ち駒なし」だけで遊べます';
     if (variant === 'duck' && ((goal !== 'standard' && goal !== 'hill') || fog || drops)) return 'ダックチェスは王手がなく王を取って勝つので、勝ち方は「ふつう」か「王を中央へ」で、霧・持ち駒なしだけです';
     if (goal === 'hill' && Object.hasOwn(SMALL_BOARDS, variant)) return '小さい盤には中央の4マスがないので、「王を中央へ」は一緒に選べません';
     if (goal === 'anti') {
@@ -146,7 +156,9 @@ export const VARIANTS = {
     losalamos: { label: '6×6', name: '6×6', desc: '6×6の小さい盤。ビショップがなく、ポーンの2マス進みとキャスリングもない' },
     horde: { label: '大軍', name: 'ポーンの大軍', desc: '白はキングとポーン32個の大軍、黒はふつうの軍。持つ側は「手番」で選ぶ' },
     marseillais: { label: '2手指し', name: '2手指し', desc: '1手番に2回指す。白の最初は1回だけで、1回目で王手をかけたら交代' },
-    duck: { label: 'ダック', name: 'ダックチェス', desc: '指すたびにアヒルを空いた升へ動かして塞ぐ。王手はなく、王を取ったら勝ち' }
+    duck: { label: 'ダック', name: 'ダックチェス', desc: '指すたびにアヒルを空いた升へ動かして塞ぐ。王手はなく、王を取ったら勝ち' },
+    racing: { label: '王の競走', name: '王の競走', desc: '王を先に8段目へ運んだら勝ち。王手になる手は指せない。ポーンはない' },
+    progressive: { label: 'プログレッシブ', name: 'プログレッシブ', desc: '指す数が1手・2手・3手…と手番ごとに増える。王手をかけたら、そこで交代' }
 };
 
 // 遊び方を確かめてそろえる（ふつうは何も入れない）。チェス960 は並びの番号 startPos が要る
@@ -210,11 +222,15 @@ export default class Game {
         this.clock = this.clockConfig ? createClockSides(this.clockConfig) : null;
         this.turnStartedAt = null;  // 手番が始まった時刻（コントローラーとサーバーが入れる。記録には入れない）
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
-        const initial = this.variant === 'chess960' ? chess960Fen(play.startPos) : SMALL_BOARDS[this.variant]?.fen ?? (this.variant === 'horde' ? HORDE_FEN : START_FEN);
+        const initial = this.variant === 'chess960' ? chess960Fen(play.startPos) : SMALL_BOARDS[this.variant]?.fen ?? (this.variant === 'horde' ? HORDE_FEN : this.variant === 'racing' ? RACING_FEN : START_FEN);
         this.startFen = options.fen ?? (this.handicap ? handicapFen(initial, this.handicap, this.handicapSeat) : initial);
-        this.double = this.variant === 'marseillais';
+        this.progressive = this.variant === 'progressive';
+        this.double = this.variant === 'marseillais' || this.progressive;
+        this.quietTurns = 0;     // プログレッシブ：駒を取らずポーンも動かない手番が続いた数
+        this.turnQuiet = true;
         this.ducks = this.variant === 'duck';
-        this.pos = new Position(this.startFen, { goal: this.goal === 'standard' ? null : this.goal, fog: this.fog, drops: this.drops, double: this.double, ducks: this.ducks });
+        this.racing = this.variant === 'racing';
+        this.pos = new Position(this.startFen, { goal: this.goal === 'standard' ? null : this.goal, fog: this.fog, drops: this.drops, double: this.double, ducks: this.ducks, racing: this.racing, progressive: this.progressive });
         this.turnCount = 0;      // 終わった手番の数
         this.legal = this.pos.legalMoves();
         this.history = [];        // 指した手 { seat, san, uci, from, to, captured, promo }
@@ -373,14 +389,14 @@ export default class Game {
 
     // 時間切れのとき、相手（color）に勝つ手段が残っているか
     canWin(color) {
-        if (this.goal === 'hill' || this.goal === 'anti' || this.drops) return true;
+        if (this.goal === 'hill' || this.goal === 'anti' || this.drops || this.racing) return true;
         if (this.fog || this.ducks || this.goal === 'threecheck' || this.goal === 'atomic') return !this.pos.bareKing(color);
         return canMate(this.pos, color);
     }
 
     // 駒が足りず、どちらも勝てないか
     deadMaterial() {
-        if (this.goal === 'hill' || this.drops) return false;
+        if (this.goal === 'hill' || this.drops || this.racing) return false;
         if (this.goal === 'anti') return this.pos.deadBishops();
         if (this.fog || this.ducks || this.goal === 'threecheck' || this.goal === 'atomic') return this.pos.bareKing();
         return this.pos.insufficientMaterial();
@@ -537,7 +553,12 @@ export default class Game {
     afterMove(entry, white) {
         if (this.double) {
             entry.turn = this.turnCount;
-            if (this.pos.turn !== (white ? WHITE : 1 - WHITE)) this.turnCount++;
+            if (entry.captured || entry.piece === 'p') this.turnQuiet = false;
+            if (this.pos.turn !== (white ? WHITE : 1 - WHITE)) {
+                this.turnCount++;
+                this.quietTurns = this.turnQuiet ? this.quietTurns + 1 : 0;
+                this.turnQuiet = true;
+            }
         }
         this.pos.sp = 0;     // 指した手は戻さないので、戻すための記録をためない
         this.legal = this.pos.legalMoves();
@@ -561,6 +582,11 @@ export default class Game {
         const pos = this.pos;
         const last = this.history.at(-1);
         if ((this.fog || this.ducks) && last?.captured === 'k') return this.finish(last.seat, 'kingCapture');
+        if (this.racing) {
+            const race = pos.raceResult();
+            if (race === 'draw') return this.finish(null, 'racingDraw');
+            if (race !== null) return this.finish(this.seatOfColor(race), 'racing');
+        }
         const goal = pos.goalWinner();
         if (goal !== null) return this.finish(this.seatOfColor(goal), this.goal);
         if (!this.legal.length) {
@@ -572,6 +598,10 @@ export default class Game {
             return;
         }
         if (this.deadMaterial()) return this.finish(null, 'material');
+        if (this.progressive) {
+            if (this.quietTurns >= 10) this.finish(null, 'quietSeries');
+            return;
+        }
         if (pos.halfmove >= 100) return this.finish(null, 'fifty');
         const key = pos.repetitionKey(this.legal);
         if ((this.repetitions.get(key) ?? 0) >= 3) this.finish(null, 'repetition');

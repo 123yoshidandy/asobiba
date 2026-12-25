@@ -402,3 +402,8 @@ dialog h2:focus-visible { outline: none; }
 
 /* 黒い駒は暗い帯に沈むので、明るい縁を付ける。取った黒い駒は白（席0）の帯に、黒の王の印は席1の帯に出る */
 .side[data-seat="0"] .cap, .side[data-seat="1"] .who { filter: drop-shadow(0 0 1px #ecdab9) drop-shadow(0 0 1px #ecdab9); }
+
+/* 終局の窓の「棋譜をコピー」 */
+.record-copy { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
+.record-copy[hidden], .record-text[hidden] { display: none; }
+.record-text { align-self: stretch; margin: 0; max-height: 30dvh; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.5; text-align: left; -webkit-user-select: text; user-select: text; }
