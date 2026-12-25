@@ -97,6 +97,13 @@ export default class UI {
                 this.showTitle();
             }
         });
+        // ロビーの人数の表示と「CPU を追加」は、部屋の設定に合わせる（サーバーの maxPlayersFor と同じ）
+        Object.defineProperty(this.online, 'maxPlayers', {
+            get: () => {
+                const settings = this.online.controller?.lobby?.settings ?? {};
+                return settings.variant === 'german' ? DUEL_PLAYERS : PLAYERS;
+            }
+        });
         $('#symbols').innerHTML = symbolsSvg();
         this.bindStatic();
         this.renderTitleArt();

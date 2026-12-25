@@ -17,6 +17,7 @@ import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 export default {
     minPlayers: DUEL_PLAYERS,
     maxPlayers: PLAYERS,
+    maxPlayersFor: (settings) => (playersFor(normalizeVariant(settings.variant))),   // 部屋に入れる人数は、遊び方に合わせる
     allowCpu: true,
     rematch: 'host',
 

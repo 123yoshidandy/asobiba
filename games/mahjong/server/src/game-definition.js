@@ -30,6 +30,7 @@ const level = levelSettings(normalizeLevel, {
 export default {
     minPlayers: SEVENTEEN_PLAYERS,
     maxPlayers: PLAYER_COUNT,
+    maxPlayersFor: (settings) => (['2', '3'].includes(settings.count) ? Number(settings.count) : PLAYER_COUNT),   // 部屋に入れる人数は、人数の設定に合わせる
     allowCpu: true,
     // 2人なら17歩、3人なら3人打ち、4人なら4人打ち。設定で人数を決めたときは、そろえて始める
     canStart: (lobby) => {
