@@ -71,7 +71,11 @@
                             <button type="button" role="radio" data-value="capture">石取り</button>
                             <button type="button" role="radio" data-value="double">2手ずつ</button>
                             <button type="button" role="radio" data-value="torus">端つながり</button>
+                            <button type="button" role="radio" data-value="phantom">ファントム碁</button>
+                            <button type="button" role="radio" data-value="pair">ペア碁</button>
                         </div>
+                        <p id="phantom-note" class="variant-note" hidden>相手の石が見えません。9路・置き石なし（2人で対戦では選べません）</p>
+                        <p id="pair-note" class="variant-note" hidden>4人で2人1組。あなたと CPU の味方で打ちます。持ち時間なし（2人で対戦では選べません）</p>
                         <p id="torus-note" class="variant-note" hidden>端つながりは9路と13路だけ。隅がないので置き石もなしです</p>
                         <div class="steppers">
                             <div class="stepper" id="handicap" data-default="なし" data-name="置き石">

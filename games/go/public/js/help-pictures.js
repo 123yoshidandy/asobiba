@@ -1,7 +1,7 @@
 /**
  * 遊び方の図：盤と同じ部品（木目の #g-wood・石の #s-black / #s-white・コウの赤い四角）で、小さな盤の場面を描く
  * ui.js の renderHelp の文字列に ${pic('capture')} の形で入れる（docs/help-pictures.md）
- *   場面：capture / suicide / ko / score
+ *   場面：capture / suicide / ko / score / pair
  */
 
 // 小さな盤。rows の1文字が1点：X 黒・O 白・. 空き・A 黒（今打った石。金の輪）・x 打てない点（✕）・k コウで打てない点（赤い四角）・t 黒の地（小さな四角）
@@ -47,6 +47,12 @@ const SCENES = {
     ko: () => `<div class="pic">${panel(`${mini(['.XO.', 'XO.O', '.XO.'])}${arrow}${mini(['.XO.', 'XkAO', '.XO.'])}`)}${caption([
         '黒が白1子を取った直後、白は赤い四角に打てない',
         'ほかに1手打てば、取り返せる'
+    ])}</div>`,
+
+    // ペア碁：打つ順（黒1→白1→黒2→白2）
+    pair: () => `<div class="pic">${panel(['black', 'white', 'black', 'white'].map((color, i) => `<svg viewBox="0 0 1 1" style="width:34px;height:34px" aria-hidden="true"><use href="#s-${color}" x="0.05" y="0.05" width="0.9" height="0.9"/><text x="0.5" y="0.66" text-anchor="middle" font-size="0.46" font-weight="800" fill="${color === 'black' ? '#fff' : '#222'}">${i < 2 ? 1 : 2}</text></svg>`).join(arrow))}${caption([
+        '黒1 → 白1 → 黒2 → 白2 → 黒1 … の順に打つ',
+        '味方と<b>相談はしない</b>'
     ])}</div>`,
 
     // 点の数え方：地（囲んだ空き点）＋アゲハマ

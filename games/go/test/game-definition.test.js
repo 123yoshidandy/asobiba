@@ -16,7 +16,7 @@ describe('オンライン対戦のゲームの定義', () => {
     const create = (options = { size: 9 }) => definition.create({ players: [{ name: 'A' }, { name: 'B' }], options, random: createRandom(5) });
 
     it('2人用で、操作を受け付け、記録から同じ状態を再現できる（余計な項目は記録しない）', () => {
-        expect([definition.minPlayers, definition.maxPlayers]).toEqual([2, 2]);
+        expect([definition.minPlayers, definition.maxPlayers]).toEqual([2, 4]);   // 4人はペア碁
         const game = create();
         const ctx = ctxFor(game, 0, { type: 'move', sq: at(9, 2, 2), extra: 'x' });
         definition.actions.command(ctx);
