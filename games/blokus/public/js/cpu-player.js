@@ -10,7 +10,8 @@
  */
 
 import { createRandom } from './random.js';
-import { PIECES, SHARED, anchors, placedCells, legalMoves, sizeOf } from './game.js';
+import { SHARED, anchors, placedCells, legalMoves, sizeOf } from './game.js';
+import { pieceOf, triOfBoard, triReach, triGeometry } from './trigon.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export { CPU_LEVELS };
@@ -29,14 +30,21 @@ export const TUNE = {
     strong: { sample: 400, size: 4, gain: 1.2, mine: 0.3, block: 1.4, rolloutAt: 10, rolloutTop: 6, rollout: 1.5 }
 };
 
+// 三角の盤の重み（起点の数が四角の盤より多いので、小さくする）
+export const TRI_TUNE = {
+    hint: { sample: 240, size: 4, gain: 0.5, mine: 0.15, block: 0.6 },
+    normal: { sample: 240, size: 4, gain: 0.5, mine: 0.15, block: 0.6, noise: 14 },
+    strong: { sample: 240, size: 4, gain: 0.5, mine: 0.15, block: 0.6, rolloutAt: 9, rolloutTop: 6, rollout: 1.5 }
+};
+
 // 置いたあとの盤で、色ごとの起点の数を数える
-function anchorCount(board, color, first) {
-    return anchors(board, color, first).length;
+function anchorCount(board, color, first, starts) {
+    return anchors(board, color, first, starts).length;
 }
 
 // 自分の手だけを大きいピースから順に置き続けたとき、置けるマスの数（終盤の見積もり）
 export function rolloutSquares(board, color, pieces) {
-    const size = sizeOf(board);
+    const size = triOfBoard(board)?.width ?? sizeOf(board);
     const b = [...board];
     let rest = pieces.slice();
     let total = 0;
@@ -44,10 +52,10 @@ export function rolloutSquares(board, color, pieces) {
         const moves = legalMoves(b, color, rest, false);
         if (!moves.length) return total;
         let best = moves[0];
-        for (const m of moves) if (PIECES[m.piece].size > PIECES[best.piece].size) best = m;
+        for (const m of moves) if (pieceOf(m.piece).size > pieceOf(best.piece).size) best = m;
         placedCells(best.piece, best.orient, best.x, best.y).forEach(([x, y]) => { b[y * size + x] = color; });
         rest = rest.filter(p => p !== best.piece);
-        total += PIECES[best.piece].size;
+        total += pieceOf(best.piece).size;
     }
 }
 
@@ -67,7 +75,8 @@ function normalScore(game, color, move, before, enemyBefore, tune) {
     const center = (game.size - 1) / 2;
     const { friends, enemies } = sides(game, color);
     const shared = game.owners[color] === SHARED;
-    const size = PIECES[move.piece].size;
+    const size = pieceOf(move.piece).size;
+    const tri = game.trigon ? triGeometry(game.trigon) : null;
     const left = game.colors[color].pieces.length;
     let score = 0;
     if (!shared) {
@@ -75,16 +84,17 @@ function normalScore(game, color, move, before, enemyBefore, tune) {
         const mine = anchorCount(board, color, false);
         score += (mine - before) * tune.gain + mine * tune.mine;
         // 序盤は中央へ伸ばす
-        if (left > 14) {
-            const reach = Math.min(...cells.map(([x, y]) => Math.abs(x - center) + Math.abs(y - center)));
+        if (left > (tri ? 15 : 14)) {
+            const reach = tri ? Math.min(...cells.map(([x, y]) => triReach(tri, x, y))) * 1.6
+                : Math.min(...cells.map(([x, y]) => Math.abs(x - center) + Math.abs(y - center)));
             score -= reach * 0.8;
         }
         // 味方の色の角も塞がない
-        friends.filter(f => f !== color).forEach(f => { score -= Math.max(0, enemyBefore[f] - anchorCount(board, f, game.isFirst(f))) * 0.8; });
+        friends.filter(f => f !== color).forEach(f => { score -= Math.max(0, enemyBefore[f] - anchorCount(board, f, game.isFirst(f), game.startsFor(f))) * 0.8; });
         // 最後に1マスを残せると、上級の得点法で+5点
-        if (game.options.scoring === 'advanced' && move.piece === 'I1' && left > 1) score -= 3;
+        if (game.options.scoring === 'advanced' && (move.piece === 'I1' || move.piece === 't1') && left > 1) score -= 3;
     }
-    enemies.forEach(e => { score += Math.max(0, enemyBefore[e] - anchorCount(board, e, game.isFirst(e))) * (shared ? 2 : tune.block); });
+    enemies.forEach(e => { score += Math.max(0, enemyBefore[e] - anchorCount(board, e, game.isFirst(e), game.startsFor(e))) * (shared ? 2 : tune.block); });
     return score;
 }
 
@@ -102,11 +112,11 @@ export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ??
         if (random() >= EASY_SENSIBLE) return command(moves[Math.floor(random() * moves.length)]);
         level = 'normal';
     }
-    const tune = TUNE[hint ? 'hint' : level];
+    const tune = (game.trigon ? TRI_TUNE : TUNE)[hint ? 'hint' : level];
     // 大きいピースから、調べる数を絞る（同じ大きさの中では、並びを迷いでばらす）
-    const ranked = moves.map(m => ({ m, k: PIECES[m.piece].size * 10 + random() })).sort((a, b) => b.k - a.k).slice(0, tune.sample).map(x => x.m);
-    const before = anchorCount(game.board, color, game.isFirst(color));
-    const enemyBefore = game.colors.map((c, i) => (c.out ? 0 : anchorCount(game.board, i, game.isFirst(i))));
+    const ranked = moves.map(m => ({ m, k: pieceOf(m.piece).size * 10 + random() })).sort((a, b) => b.k - a.k).slice(0, tune.sample).map(x => x.m);
+    const before = anchorCount(game.board, color, game.isFirst(color), game.startsFor(color));
+    const enemyBefore = game.colors.map((c, i) => (c.out ? 0 : anchorCount(game.board, i, game.isFirst(i), game.startsFor(i))));
     let scored = ranked.map(m => ({ m, s: normalScore(game, color, m, before, enemyBefore, tune) + random() * (tune.noise || 0.01) }));
     // つよい：終盤は、上位の手のあとに自分のピースをどれだけ置けるかも見る
     const left = game.colors[color].pieces.length;
@@ -116,7 +126,7 @@ export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ??
             const board = [...game.board];
             placedCells(x.m.piece, x.m.orient, x.m.x, x.m.y).forEach(([cx, cy]) => { board[cy * game.size + cx] = color; });
             const pieces = game.colors[color].pieces.filter(p => p !== x.m.piece);
-            return { m: x.m, s: x.s + tune.rollout * (PIECES[x.m.piece].size + rolloutSquares(board, color, pieces)) };
+            return { m: x.m, s: x.s + tune.rollout * (pieceOf(x.m.piece).size + rolloutSquares(board, color, pieces)) };
         });
     }
     return command(scored.reduce((a, b) => (b.s > a.s ? b : a)).m);

@@ -16,7 +16,10 @@
       "アブストラクト"
     ],
     "minutes": 15,
-    "weight": 1
+    "weight": 1,
+    "variants": [
+      "三角の盤"
+    ]
   },
   "dependencies": {
     "netplay-kit": "*"

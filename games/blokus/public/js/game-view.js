@@ -14,6 +14,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         players: game.players.map((p, i) => ({ id: p.id, name: p.name, isCPU: p.isCPU, score: scores[i] })),
         board: [...game.board],
         size: game.size,
+        // 三角の盤だけ：1辺の長さと、まだ置いていない色の最初の駒が覆える開始点
+        ...(game.trigon ? { trigon: game.trigon, starts: game.colors.map((_, i) => game.startsFor(i)) } : {}),
         owners: [...game.owners],
         shared: SHARED,
         sharedNext: game.sharedNext,

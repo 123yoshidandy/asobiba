@@ -3,7 +3,7 @@
  * server/src/handler.js（AWS）と、web-games の npm run dev:online（手元のテスト用サーバー）が、この定義を使う
  *
  * 部屋には参加者・シード・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
- * 部屋の設定の盤 board（'standard'・'duo'＝14×14 の2人用。既定 'standard'）。'duo' は2人のときだけ始められる
+ * 部屋の設定の盤 board（'standard'・'duo'＝14×14 の2人用・'trigon'＝三角の盤。既定 'standard'）。'duo' は2人のときだけ始められる
  * ブロックスには隠す情報がない（盤と各色の残りのピースは全員に見える）。ビューはシードと CPU 用の値だけを除く
  */
 
@@ -12,7 +12,7 @@ import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
-const BOARDS = ['standard', 'duo'];
+const BOARDS = ['standard', 'duo', 'trigon'];
 const level = levelSettings(normalizeLevel, {
     base: {
         defaults: () => ({ board: 'standard' }),
@@ -23,6 +23,7 @@ const level = levelSettings(normalizeLevel, {
 export default {
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
+    maxPlayersFor: (settings) => (settings.board === 'duo' ? 2 : MAX_PLAYERS),   // 部屋に入れる人数は、盤に合わせる
     allowCpu: true,
 
     // ロビーで盤と CPU の強さを選ぶ
@@ -34,7 +35,7 @@ export default {
     // 部屋の CPU の強さは、ロビーで選ぶ
     create: ({ players, settings, random }) => new Game(
         level.players(players, settings),
-        { seed: Math.floor(random() * 2 ** 32), ...(settings?.board === 'duo' ? { board: 'duo' } : {}) }
+        { seed: Math.floor(random() * 2 ** 32), ...(settings?.board && settings.board !== 'standard' ? { board: settings.board } : {}) }
     ),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
