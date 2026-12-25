@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#232016">
+    <title>八郷合戦</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="八郷合戦">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <main id="app">
+        <section id="screen-title" class="screen">
+            <div class="title-bar">
+                <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><img class="portal-logo" src="js/asobiba-logo.svg" alt="" width="32" height="32"></a>
+                <div class="title-tools">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn feedback-link" href="../feedback/?game=region-majority" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+                </div>
+            </div>
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 data-title-size="l" class="logo">八郷合戦</h1>
+            <p class="subtitle">駒を送って郷を取る</p>
+            <div class="setup">
+                <div id="mode" class="segmented" role="radiogroup" aria-label="対戦">
+                    <button type="button" role="radio" data-value="cpu">CPU と対戦</button>
+                    <button type="button" role="radio" data-value="two">2人で対戦</button>
+                </div>
+                <div id="count" class="segmented" role="radiogroup" aria-label="人数">
+                    <button type="button" role="radio" data-value="2">2人</button>
+                    <button type="button" role="radio" data-value="3">3人</button>
+                    <button type="button" role="radio" data-value="4">4人</button>
+                </div>
+                <div id="level" class="segmented" role="radiogroup" aria-label="CPU の強さ">
+                    <button type="button" role="radio" data-value="easy">やさしい</button>
+                    <button type="button" role="radio" data-value="normal">ふつう</button>
+                    <button type="button" role="radio" data-value="strong">つよい</button>
+                </div>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn primary" hidden>続きから</button>
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+            </div>
+        </section>
+
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></button>
+                <span class="turn-info"></span>
+                <button id="result-open" type="button" class="btn secondary end-btn" hidden>結果</button>
+                <button type="button" id="hint" class="icon-btn" aria-label="ヒント" title="おすすめ"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>
+                <button type="button" id="open-log" class="icon-btn" aria-label="履歴" title="履歴"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r=".6" fill="currentColor"/><circle cx="4" cy="12" r=".6" fill="currentColor"/><circle cx="4" cy="18" r=".6" fill="currentColor"/></svg></button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=region-majority" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="scoreboard" class="scoreboard"></div>
+            <div class="weather"><span id="round"></span><span id="period"></span></div>
+            <div id="status" class="status" role="status" aria-live="polite"></div>
+            <div id="stage" class="stage">
+                <div id="map"></div>
+                <div id="callout" class="callout" role="status" aria-live="polite"></div>
+            </div>
+            <div class="controls">
+                <div id="chooser" class="chooser" hidden></div>
+                <div id="market" class="market"></div>
+                <div class="actions">
+                    <button type="button" id="redo" class="btn ghost">やり直す</button>
+                    <button type="button" id="ok" class="btn primary">決定</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <dialog id="log-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>履歴</h2>
+        <ol id="log" class="log-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <dialog id="score-dialog" class="sheet">
+        <h2 id="score-title" tabindex="-1" autofocus></h2>
+        <div id="score-table" class="result-board"></div>
+        <div class="buttons"><button class="btn primary close">続ける</button></div>
+    </dialog>
+
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <div id="result-board" class="result-board"></div>
+        <p id="result-detail" class="result-detail"></p>
+        <div class="buttons">
+            <button id="look" class="btn ghost">盤を見る</button>
+            <button id="again" class="btn primary">もう一度</button>
+        </div>
+        <div class="buttons"><button id="result-home" class="link">ホーム</button></div>
+    </dialog>
+
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>8つの郷に駒を送りこみ、郷ごとの人数の多さで点を取ります。<strong>3回の決算</strong>の合計がいちばん多い人の勝ちです。</p>
+            <div id="help-pic"></div>
+            <h3 data-tab="番">番でする事</h3>
+            <p>回の初めに、<strong>人数＋2枚</strong>の行動札が表になります。番の順に1枚取り、札の数まで駒を送って、効果を使います（使わなくてもかまいません）。</p>
+            <p>1回で送る先は、<strong>1つの郷とそのとなり</strong>の中だけです。次の回は、駒の数が少ない札を取った人から番になります。</p>
+            <h3 data-tab="札">行動札</h3>
+            <ul class="help-list">
+                <li><strong>大軍</strong>（駒4）・<strong>出陣</strong>（駒3）：送るだけ</li>
+                <li><strong>早馬</strong>（駒2）：自分の駒を2回、となりへ</li>
+                <li><strong>国替え</strong>（駒1）：自分の駒を4回、となりへ</li>
+                <li><strong>追い立て</strong>（駒2）：自分の駒がいる郷の相手の駒を、となりへ2回</li>
+                <li><strong>呼び戻し</strong>（駒2）：自分の駒がいる郷の相手の駒1つを、手元へ返す</li>
+                <li><strong>のぼり旗</strong>（駒2）：旗の郷では、次の決算で2人多く数える（駒があるとき）</li>
+                <li><strong>市を開く</strong>（駒1）：郷の次の決算の点を、1位＋3・2位＋1</li>
+                <li><strong>年貢</strong>（駒1）：自分が単独で首位の郷の、2位の点を今もらう</li>
+            </ul>
+            <h3 data-tab="決算">決算</h3>
+            <p>3回ごと（3・6・9回の終わり）に決算します。郷の下の数は、<strong>1位・2位・3位</strong>の点です。駒がない人は点がありません。</p>
+            <p>同じ人数の人は、占める順位のうち<strong>下の順位の点</strong>をもらいます（2人が並んで首位なら、どちらも2位の点）。旗と市は決算で消え、駒は残ります。</p>
+            <h3 data-tab="終わり">終わり</h3>
+            <p>3回目の決算で終わりです。点が同じなら、盤の駒が多い人の勝ちです。それも同じなら、勝ちを分け合います（全員が同じなら引き分け）。手元の駒は1人30で、始めに2つが1つの郷に置かれます。</p>
+            <p>電球は、おすすめの手を地図に置きます（端末の中の対戦だけ）。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
