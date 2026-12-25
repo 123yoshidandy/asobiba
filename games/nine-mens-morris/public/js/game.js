@@ -12,7 +12,9 @@
  * - 飛ぶ：盤の上の駒が3つになった人は、動かすときに、線に関係なくどの空き点へも飛べる
  * - 負け：駒（盤の上と手持ちの合計）が2つ以下になる、または自分の番で動かせる駒がなくなる
  *
- * 駒の数（options.men：6・12。ないときは 9。rules.js の morrisOf）。12 は、置き終えて盤が全部埋まったら引き分け
+ * 駒の数（options.men：6・10・12。ないときは 9。rules.js の morrisOf）。12 は、置き終えて盤が全部埋まったら引き分け
+ * 10（ラスカー・モリス）は、手持ちがある番でも、置くか、盤の駒を隣へ動かすかを選べる（飛ぶのは置き終えてから）。
+ * 引き分けの数え方は、置き終える前から始める（置いた番は数え直し。同じ局面は、手持ちの数も同じ場合）
  *
  * ルールにない点・画面の都合で決めた点（README にも書く）
  * - 引き分け：同じ局面が3回出たとき、または駒を取らないまま MAX_QUIET 手（両者の合計）続いたときは引き分け（終わらない試合を防ぐ）
@@ -104,10 +106,16 @@ class Game {
             result.remove = removableFor(this.board, other(color), this.morris);
         } else if (step === 'place') {
             result.place = emptyPoints(this.board, this.morris).map(pt => ({ pt, mill: closesMill(this.board, pt, color, null, this.morris) }));
+            if (this.morris.early) result.moves = this.slides(color);
         } else {
             result.moves = moveList(this.board, color, this.flying(seat), this.morris).map(m => ({ ...m, mill: closesMill(this.board, m.to, color, m.from, this.morris) }));
         }
         return result;
+    }
+
+    // 手持ちがある番に動かせる手（10 の駒だけ。飛べない）
+    slides(color) {
+        return moveList(this.board, color, false, this.morris).map(m => ({ ...m, mill: closesMill(this.board, m.to, color, m.from, this.morris) }));
     }
 
     applyCommand(playerId, command) {
@@ -126,7 +134,7 @@ class Game {
             record = { type: 'place', pt: command.pt };
             this.place(seat, color, command.pt);
         } else if (command.type === 'move') {
-            if (step !== 'move') return this.fail(step === 'remove' ? '先に、取る駒を選んでください' : 'まだ置く駒が残っています。駒を置いてください');
+            if (step !== 'move' && !(step === 'place' && this.morris.early)) return this.fail(step === 'remove' ? '先に、取る駒を選んでください' : 'まだ置く駒が残っています。駒を置いてください');
             const { from, to } = command;
             if (!isPt(from) || !isPt(to) || !this.morris.points.includes(to)) return this.fail('点が正しくありません');
             if (this.board[from] !== color) return this.fail('動かせるのは自分の駒だけです');
@@ -189,7 +197,7 @@ class Game {
 
     // 同じ局面を数えるときの値（盤と手番の席）
     positionKey(seat = this.current) {
-        return `${this.board.join('')}|${seat}`;
+        return `${this.board.join('')}|${seat}${this.morris.early ? `|${this.hand.join(',')}` : ''}`;
     }
 
     // 番を終える：勝ち負け・引き分けを調べて、相手の番にする
@@ -203,12 +211,14 @@ class Game {
         if (this.countsOf(foe).total <= 2) return this.finish(seat, 'pieces');
         this.current = foe;
         if (this.hand[0] === 0 && this.hand[1] === 0) this.phase = 'move';
-        if (this.phase === 'move') {
-            if (!captured) this.quiet++;
+        // 10 の駒は、置き終える前から動かせるので、引き分けを初めから数える
+        if (this.phase === 'move' || this.morris.early) {
+            if (this.lastMove.type === 'place') this.quiet = 0;
+            else if (!captured) this.quiet++;
             // 12 の駒は盤が埋まることがある。どちらも動けないので引き分け
             if (!emptyPoints(this.board, this.morris).length) return this.finish(null, 'full');
             const moves = moveList(this.board, this.seatColor(foe), this.flying(foe), this.morris);
-            if (!moves.length) return this.finish(seat, 'blocked');
+            if (!moves.length && this.hand[foe] === 0) return this.finish(seat, 'blocked');
             const key = this.positionKey(foe);
             const count = (this.seen.get(key) ?? 0) + 1;
             this.seen.set(key, count);

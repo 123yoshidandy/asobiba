@@ -35,7 +35,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         myTurn,
         // 引き分けの予告に使う。今の局面が出た回数と、引き分けまでの残りの手の数（取る駒を選ぶ途中は、番が終わっていないので数えない）
         repeat: game.mustRemove ? 0 : game.seen.get(game.positionKey()) ?? 0,
-        drawLeft: game.phase === 'move' && !game.mustRemove ? MAX_QUIET - game.quiet : null,
+        drawLeft: (game.phase === 'move' || game.morris.early) && !game.mustRemove ? MAX_QUIET - game.quiet : null,
         lastMove: game.lastMove ? { ...game.lastMove } : null,
         winner: game.winner,
         reason: game.reason,

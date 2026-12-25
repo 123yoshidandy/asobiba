@@ -95,7 +95,7 @@ class UI {
             cpuStepDelayMs: 750,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [clockSetting(FISCHER_PRESETS), { key: 'men', label: '駒の数', options: [{ value: '9', label: '9' }, { value: '6', label: '6' }, { value: '12', label: '12' }] }, cpuLevelSetting()],
+            settings: [clockSetting(FISCHER_PRESETS), { key: 'men', label: '駒の数', options: [{ value: '9', label: '9' }, { value: '6', label: '6' }, { value: '10', label: '10' }, { value: '12', label: '12' }] }, cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -300,9 +300,10 @@ class UI {
             if (remove.includes(pt)) return this.act({ type: 'remove', pt });
             return this.refuse(v.board[pt] === other(mine) && v.inMill[pt] ? 'ミルの中の駒は取れません' : '取る駒を選んでください');
         }
-        if (v.step === 'place') {
+        // 10 の駒は、置く番でも盤の駒を動かせる。駒を選んでいるときは行き先が先で、行き先でない空き点には置く
+        if (v.step === 'place' && !(moves.length && (v.board[pt] === mine || (this.selected !== null && moves.some(m => m.from === this.selected && m.to === pt))))) {
             if (place.some(m => m.pt === pt)) return this.act({ type: 'place', pt });
-            return this.refuse('そこには置けません');
+            return this.refuse(v.board[pt] && moves.length ? '動かせるのは自分の駒だけです' : 'そこには置けません');
         }
         // 動かす段階：選んだ駒の行き先なら動かす。自分の駒なら選び直す
         if (this.selected !== null && moves.some(m => m.from === this.selected && m.to === pt)) {
@@ -386,6 +387,8 @@ class UI {
             ${pic('blocked')}
             <h3 data-tab="駒の数">6の駒</h3>
             <p>タイトル画面（オンラインはロビー）の「駒の数」で選びます（はじめは9）。6の駒は、外と内の2つの正方形の盤です。ミルは正方形の辺の8本だけで、真ん中を結ぶ線は動くのに使います。駒が3つになっても<b>飛べません</b>。</p>
+            <h3 data-tab="駒の数">10の駒（ラスカー・モリス）</h3>
+            <p>盤は9の駒と同じで、各自10個です。手持ちがある番でも、<b>新しい駒を置く</b>か、<b>盤の自分の駒を隣の空き点へ動かす</b>かを選べます。動かすときは、駒を押してから行き先を押します。行き先でない空き点を押せば、そこに置きます（行き先の点に置きたいときは、選んだ駒をもう一度押して戻します）。飛べるのは、全部置いて盤の駒が3つになってからです。</p>
             <h3 data-tab="駒の数">12の駒</h3>
             <p>24点の盤に、角どうしを結ぶ<b>斜めの線</b>が4本加わります。斜めに3つ並んでもミルです。置き終えて盤が全部埋まったら、引き分けです。</p>
             <h3 data-tab="操作">操作</h3>
@@ -404,7 +407,7 @@ class UI {
         const prev = this.view;
         this.view = view;
         this.review.record(view);
-        if (!this.myTurn() || view.step !== 'move') this.selected = null;
+        if (!this.myTurn() || !view.legal.moves.length) this.selected = null;
         this.playEvents(view, prev);
         this.renderPlayers(view);
         this.renderGuide(view);
@@ -507,7 +510,8 @@ class UI {
         let text;
         if (this.myTurn()) {
             const fly = view.flying[view.current];
-            if (view.step === 'place') text = `駒を置いてください（手持ち ${view.hands[view.current]}）`;
+            if (view.step === 'place' && view.legal.moves.length) text = this.selected === null ? `置くか、駒を動かします（手持ち ${view.hands[view.current]}）` : '行き先を選んでください';
+            else if (view.step === 'place') text = `駒を置いてください（手持ち ${view.hands[view.current]}）`;
             else if (view.step === 'remove') text = 'ミル！取る駒を選んでください';
             else if (this.selected === null) text = fly ? '動かす駒を選んでください（どこへでも飛べます）' : '動かす駒を選んでください';
             else text = fly ? '行き先の点を選んでください（飛べます）' : '行き先の点を選んでください';
@@ -567,7 +571,7 @@ class UI {
                     style = ` style="--dx:${fx - tx};--dy:${fy - ty}"`;
                 }
                 inner += `<span class="piece ${cls.join(' ')}"${style}>${stoneSvg(s)}${lastPt === pt ? '<span class="last"></span>' : ''}</span>`;
-                if (myTurn && view.step === 'move' && s === mine && fromMill.has(pt)) classes.push(fromMill.get(pt) ? 'movable millable' : 'movable');
+                if (myTurn && view.step !== 'remove' && s === mine && fromMill.has(pt)) classes.push(fromMill.get(pt) ? 'movable millable' : 'movable');
                 if (pt === sel) classes.push('selected');
                 if (myTurn && view.step === 'remove') {
                     if (removeSet.has(pt)) {
@@ -590,10 +594,10 @@ class UI {
                 const isPlace = myTurn && view.step === 'place' && placeMill.has(pt);
                 const isDest = myTurn && dest.has(pt);
                 if (isPlace || isDest) {
-                    const mill = isPlace ? placeMill.get(pt) : dest.get(pt);
+                    const mill = isDest ? dest.get(pt) : placeMill.get(pt);
                     inner += `<span class="target${mill ? ' mill' : ''}"></span>`;
                     aria += mill ? '（置くとミル）' : '（動かせる）';
-                    if (isPlace) aria = aria.replace('（動かせる）', '（置ける）');
+                    if (!isDest) aria = aria.replace('（動かせる）', '（置ける）');
                 }
             }
             if (hintPts.has(pt)) {

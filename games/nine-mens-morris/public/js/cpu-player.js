@@ -67,19 +67,17 @@ function randomCommand(view, random) {
     const pick = (list) => list[Math.floor(random() * list.length)];
     const { place, moves, remove } = view.legal;
     if (view.step === 'remove') return remove.length ? { type: 'remove', pt: pick(remove) } : null;
-    if (view.step === 'place') {
-        const milling = place.filter(m => m.mill);
-        const m = pick(milling.length && random() < EASY_NOTICE ? milling : place);
-        return m ? { type: 'place', pt: m.pt } : null;
-    }
-    const milling = moves.filter(m => m.mill);
-    const m = pick(milling.length && random() < EASY_NOTICE ? milling : moves);
-    return m ? { type: 'move', from: m.from, to: m.to } : null;
+    // 置く番でも、10 の駒は動かす手がある
+    const list = [...(view.step === 'place' ? place : []), ...moves];
+    const milling = list.filter(m => m.mill);
+    const m = pick(milling.length && random() < EASY_NOTICE ? milling : list);
+    if (!m) return null;
+    return m.from === undefined ? { type: 'place', pt: m.pt } : { type: 'move', from: m.from, to: m.to };
 }
 
 // ミルを作れる手があるか（取る駒を選ぶ番は含まない）
 const canMill = (view) => view.step !== 'remove'
-    && (view.step === 'place' ? view.legal.place : view.legal.moves).some(m => m.mill);
+    && [...view.legal.place, ...view.legal.moves].some(m => m.mill);
 
 // その手（置く・動かす）のあと、相手がすぐミルを作れるか
 function leavesMill(view, code) {
