@@ -41,6 +41,9 @@
                 <div class="row"><span class="row-label">勝ち点</span>
                     <div class="segment" id="target" role="radiogroup" aria-label="目標の点"></div>
                 </div>
+                <div class="row"><span class="row-label">全員パス</span>
+                    <div class="segment" id="stick" role="radiogroup" aria-label="全員がパスしたときの親"></div>
+                </div>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -79,7 +82,7 @@
     </main>
 
     <!-- 配りの結果 -->
-    <dialog id="round-result" class="sheet">
+    <dialog id="round-result" closedby="none" class="sheet">
         <h2 id="round-title" tabindex="-1" autofocus></h2>
         <div id="round-summary" class="summary"></div>
         <ol id="round-list" class="result-list"></ol>
@@ -88,7 +91,7 @@
     </dialog>
 
     <!-- 最後の結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <div id="result-summary" class="summary" hidden></div>
         <ol id="result-list" class="result-list"></ol>
@@ -118,7 +121,7 @@
             <h3 data-tab="切り札">切り札を決める</h3>
             <p>親の左隣から順に、表向きの札のスートを<strong>切り札にする</strong>か、<strong>パス</strong>します。切り札にすると、親が表向きの札を手札に加え、いらない1枚を捨てます。</p>
             <div data-pic="order"></div>
-            <p>全員がパスしたら2周目です。表向きだった札のスート以外から、切り札を選べます。2周目も全員パスなら、親を替えて配り直します。</p>
+            <p>全員がパスしたら2周目です。表向きだった札のスート以外から、切り札を選べます。2周目も全員パスなら、親を替えて配り直します。設定の「全員パス」を<strong>指名する</strong>にすると、2周目の親はパスできず、必ず切り札を指名します（スティック・ザ・ディーラー）。</p>
             <div data-pic="second"></div>
             <h3 data-tab="切り札">ひとりで（ローンハンド）</h3>
             <p>切り札を決めるとき<strong>ひとりで</strong>を選ぶと、味方は降りて、1人で2人を相手にします。「ひとりで」はオン・オフの切り替えで、「切り札にする」かスートを押すと決まります。5トリックをすべて取れば4点です。</p>

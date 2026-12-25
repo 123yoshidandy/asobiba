@@ -23,7 +23,7 @@
  * 公式ルールにないので、次のように決めた
  * - 親が最初の親になる席は決めておく（1回目は席3。そのあとは時計回りに替わる）
  * - 親の味方がひとりでオーダーしたら、親は降りる。このとき、親は表向きの札を取らず、捨てもしない
- * - 2周目も全員パスなら、点は動かさずに配り直す（親だけが選ばされる「スティック・ザ・ディーラー」は使わない）
+ * - 2周目も全員パスなら、点は動かさずに配り直す。options.stick のとき（スティック・ザ・ディーラー）は、親がパスできず必ず指名する
  */
 
 import { createSeed, createRandom, shuffle } from './random.js';
@@ -104,6 +104,7 @@ export default class Game {
         const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed, target: normalizeTarget(options.target) };
         if (options.cpuLevel !== undefined) this.options.cpuLevel = options.cpuLevel;
+        if (options.stick === true) this.options.stick = true; // スティック・ザ・ディーラー（ないものは、配り直す）
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, hand: [], tricks: 0
@@ -189,9 +190,15 @@ export default class Game {
         return true;
     }
 
+    // 2周目の親で、パスできない（スティック・ザ・ディーラー）
+    mustCall(seat) {
+        return Boolean(this.options.stick) && this.phase === 'bid2' && seat === this.dealer;
+    }
+
     // { type: 'pass' }：宣言しない
     pass(seat) {
         if (seat !== this.turn) return this.fail('あなたの番ではありません');
+        if (this.mustCall(seat)) return this.fail('親は、切り札を指名してください');
         this.bids.push({ seat, action: 'pass' });
         this.emit({ type: 'bid', seat, action: 'pass' });
         this.log(`${this.players[seat].name}：パス`);
@@ -374,6 +381,7 @@ export default class Game {
             round: this.round,
             dealer: this.dealer,
             target: this.options.target,
+            ...(this.options.stick && { stick: true }),
             scores: [...this.scores],
             upcard: this.upcard,
             upState: this.upState,

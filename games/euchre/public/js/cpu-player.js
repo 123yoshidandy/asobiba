@@ -60,6 +60,7 @@ export function runCpuStep(game, seat, profile) {
         console.error(error);
     }
     if (command && game.applyCommand(seat, command)) return true;
+    if (game.mustCall(seat)) return game.applyCommand(seat, { type: 'call', suit: SUITS.find(s => s !== suitOf(game.upcard)) });
     if (game.phase === 'bid1' || game.phase === 'bid2') return game.applyCommand(seat, { type: 'pass' });
     if (game.phase === 'discard') return game.applyCommand(seat, { type: 'discard', card: game.legalFor(seat)[0] });
     return game.applyCommand(seat, { type: 'play', card: game.legalFor(seat)[0] });
@@ -98,11 +99,14 @@ export function decideBid(view, random, profile = PROFILES.normal) {
     const me = view.you;
     const upSuit = suitOf(view.upcard);
     const others = SUITS.filter(s => s !== upSuit);
+    // スティック・ザ・ディーラー：2周目の親は、必ず指名する
+    const forced = Boolean(view.stick) && view.phase === 'bid2' && view.dealer === me;
     if (profile.random) {
+        if (forced) return { type: 'call', suit: others[Math.floor(random() * others.length)], alone: random() < 0.05 };
         if (view.phase === 'bid1') return random() < 0.25 ? { type: 'order', alone: random() < 0.05 } : { type: 'pass' };
         return random() < 0.3 ? { type: 'call', suit: others[Math.floor(random() * others.length)], alone: random() < 0.05 } : { type: 'pass' };
     }
-    if (profile.samples) return searchBidDecision(view, random, profile, upSuit, others);
+    if (profile.samples) return searchBidDecision(view, random, profile, upSuit, others, forced);
     const noise = () => (random() * 2 - 1) * profile.bidNoise;
     if (view.phase === 'bid1') {
         let hand = view.hand;
@@ -119,12 +123,12 @@ export function decideBid(view, random, profile = PROFILES.normal) {
     }
     const best = others.map(suit => ({ suit, value: handValue(view.hand, suit) + noise() })).sort((a, b) => b.value - a.value)[0];
     const lastChance = view.dealer === me ? 0.2 : 0;
-    if (best.value + lastChance >= CALL_AT) return { type: 'call', suit: best.suit, alone: best.value >= ALONE_AT };
+    if (forced || best.value + lastChance >= CALL_AT) return { type: 'call', suit: best.suit, alone: best.value >= ALONE_AT };
     return { type: 'pass' };
 }
 
 // 「つよい」の宣言：切り札にしたときの組の点の平均で決める。ひとりのほうがよければ、ひとりで
-function searchBidDecision(view, random, profile, upSuit, others) {
+function searchBidDecision(view, random, profile, upSuit, others, forced = false) {
     const n = profile.samples;
     const options = view.phase === 'bid1' ? [upSuit] : others;
     let best = null;
@@ -136,7 +140,7 @@ function searchBidDecision(view, random, profile, upSuit, others) {
         if (!best || value > best.value) best = { suit, value, alone: useAlone };
     });
     const threshold = view.phase === 'bid1' ? profile.orderAt : profile.callAt;
-    if (best.value <= threshold) return { type: 'pass' };
+    if (!forced && best.value <= threshold) return { type: 'pass' };
     return view.phase === 'bid1' ? { type: 'order', alone: best.alone } : { type: 'call', suit: best.suit, alone: best.alone };
 }
 
