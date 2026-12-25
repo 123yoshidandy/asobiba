@@ -39,8 +39,9 @@ function evaluate(before, after) {
 const clampX = (x) => Math.max(-MAX_X, Math.min(MAX_X, Math.round(x)));
 
 // 候補を1つ試すたびに yield する。返り値：{ type: 'drop', x, r }
-export function* think(game, level = 'normal') {
-    const limit = LIMITS[level] ?? LIMITS.normal;
+// limits：試す量の上限（オンラインの CPU は、始めにまとめて打つので小さくする）
+export function* think(game, level = 'normal', limits = LIMITS) {
+    const limit = limits[level] ?? limits.normal;
     const random = createRandom((game.seed ^ Math.imul(game.log.length + 1, 0x9e3779b1)) >>> 0);
     const pick = (list) => list[Math.floor(random() * list.length)];
     if (!limit.tries) return { type: 'drop', x: clampX((random() - 0.5) * 170), r: Math.floor(random() * 24) };
@@ -77,8 +78,8 @@ export function* think(game, level = 'normal') {
     return { type: 'drop', x: clampX(best.x + jitter), r: best.r };
 }
 
-export function chooseMove(game, level = 'normal') {
-    const search = think(game, level);
+export function chooseMove(game, level = 'normal', limits = LIMITS) {
+    const search = think(game, level, limits);
     let next = search.next();
     while (!next.done) next = search.next();
     return next.value;

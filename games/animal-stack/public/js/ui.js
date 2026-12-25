@@ -73,6 +73,11 @@ export default class UI {
     }
 
     showTitle() {
+        // 対戦中の「ホーム」は、確認してから部屋を出る
+        if (this.race && this.onlineLeave) {
+            this.onlineLeave();
+            return;
+        }
         this.stopAll();
         this.game = null;
         this.showScreen('title');
@@ -213,7 +218,9 @@ export default class UI {
         const who = playerName(game, game.turn);
         if (!applyCommand(game, { type: 'drop', x: this.hold.x, r: this.hold.r })) return;
         // 落とした時点で保存する（落ちる途中で閉じても、置き直せない）
-        slot.save(game);
+        // 対戦は端末に残すだけにして、静まってから送る（落ちている途中で送ると、サーバーが先に結果を決める）
+        if (this.race) this.race.save();
+        else slot.save(game);
         this.addLog(`${game.log.length} 匹目：${who}が${ANIMALS[kind].name}を置いた`);
         this.drag = null;
         this.hinted = false;
@@ -226,6 +233,15 @@ export default class UI {
     settled() {
         const game = this.game;
         this.updateHud();
+        if (this.race) {
+            // 時間切れなどで、もう結果が決まっていれば送らない
+            if ((this.race.me()?.finishedAt ?? null) === null) this.race.changed();
+            if (game.over) {
+                music.play('error');
+                this.toast('落ちました。ほかの人を待っています');
+            } else this.startTurn();
+            return;
+        }
         if (game.over) {
             this.addLog(`${playerName(game, game.over.loser)}が落とした`);
             music.play('error');
@@ -237,7 +253,8 @@ export default class UI {
 
     finish() {
         const game = this.game;
-        if (!game?.over) return;
+        // 対戦の順位は online.js が出す（ひとりの記録には数えない）
+        if (this.race || !game?.over) return;
         const { best } = recordGame(this.stats, game);
         save('stats', this.stats);
         sendResult(game);
@@ -389,11 +406,46 @@ export default class UI {
         if (this.logLines.length > MAX_LOG) this.logLines.shift();
     }
 
+    // ---------- オンライン（同じ順番の動物で、たくさん積む） ----------
+    // this.race は solo-race-kit の SoloRaceSession、this.onlineLeave は online.js が渡す
+
+    beginOnline(game, race) {
+        this.race = race;
+        if (!this.fieldObserver && globalThis.ResizeObserver) {
+            this.fieldObserver = new ResizeObserver(() => { if (this.race) this.resize(); });
+            this.fieldObserver.observe($('field'));
+        }
+        $('pause').hidden = true;
+        $('hint').hidden = true;
+        this.enter(game);
+    }
+
+    endOnline() {
+        this.race = null;
+        $('pause').hidden = false;
+        $('hint').hidden = false;
+        this.showTitle();
+    }
+
+    // 画面に戻ったとき、落ちている途中なら続きを動かす
+    wake() {
+        if (this.game?.moving) this.kick();
+    }
+
+    toast(text) {
+        const el = $('toast');
+        el.textContent = text;
+        el.classList.add('show');
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => el.classList.remove('show'), 1600);
+    }
+
     // ---------- 指の操作 ----------
 
     canAct() {
         const game = this.game;
-        return Boolean(game) && !game.over && !game.moving && !this.paused && this.resumeLeft <= 0 && !this.isCpuTurn() && !document.querySelector('dialog[open]');
+        return Boolean(game) && !game.over && !game.moving && !this.paused && this.resumeLeft <= 0 && !this.isCpuTurn() && !document.querySelector('dialog[open]')
+            && (!this.race || this.race.canPlay());
     }
 
     moveHold(x) {
@@ -409,7 +461,7 @@ export default class UI {
     }
 
     hint() {
-        if (!this.canAct()) return;
+        if (this.race || !this.canAct()) return;
         const move = chooseMove(this.game, 'strong');
         this.hold = { x: move.x, r: move.r };
         this.hinted = true;
@@ -420,6 +472,12 @@ export default class UI {
     // ---------- 一時停止・ダイアログ ----------
 
     holdGame() {
+        // オンラインは止められない
+        if (this.race) {
+            this.drag = null;
+            this.race.save();
+            return false;
+        }
         if (!this.game || this.paused || $('screen-game').hidden || (this.game.over && !this.game.moving)) return false;
         this.paused = true;
         this.drag = null;
