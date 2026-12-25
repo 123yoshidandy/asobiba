@@ -15,6 +15,8 @@ import { effectText, moveNumbers, forecastText, conditionText, unitMarks } from 
 import { planAttack, rivalAttacks } from './game-view.js';
 import { normalizeLevel } from './cpu-player.js';
 import { loadTeam, saveTeam, defaultTeam } from './team.js';
+import { gymById, nextGym, isOpen, loadProgress, recordGym } from './gym.js';
+import { listHtml, foeHtml, resultHtml, gymLabel } from './gym-view.js';
 import { HELP_HTML } from './help.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -106,6 +108,8 @@ export default class UI {
         this.teamSent = false;
         this.teamSetupOpened = false;
         this.sheetKind = null;
+        this.foeId = null;       // 紹介を開いている相手（ジムめぐり）
+        this.teamReturn = null;  // 編成から戻る先（'foe' なら相手の紹介）
         ['home', 'open-help-game', 'open-log'].forEach(id => {
             $(id).innerHTML = ICONS[{ home: 'home', 'open-help-game': 'help', 'open-log': 'log' }[id]];
         });
@@ -131,6 +135,7 @@ export default class UI {
         });
         this.bindTitle();
         this.bindTeam();
+        this.bindGym();
         this.bindGame();
         // 動きの速さ：CSS の長さに倍率を渡し、タイトル画面に切り替えを出す
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
@@ -164,6 +169,7 @@ export default class UI {
         });
         $('open-team').addEventListener('click', () => {
             music.play('select');
+            this.teamReturn = null;
             this.showTeam();
         });
         $('open-help-title').addEventListener('click', () => this.openHelp());
@@ -172,14 +178,17 @@ export default class UI {
 
     renderTitle() {
         $('level').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.level === this.settings.level));
-        $('resume').hidden = !peekSavedGame();
+        const saved = peekSavedGame();
+        $('resume').hidden = !saved;
+        const gym = saved ? gymLabel(saved.options?.gym) : '';
+        $('resume').textContent = gym ? `続きから（${gym}）` : '続きから';
         $('start').className = $('resume').hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
         $('online-button').hidden = !this.online.available;
         $('team-preview').innerHTML = this.team.map(t => avatar(t.id)).join('');
     }
 
     showScreen(name) {
-        ['title', 'team', 'game'].forEach(s => { $(`screen-${s}`).hidden = s !== name; });
+        ['title', 'team', 'gym', 'foe', 'game'].forEach(s => { $(`screen-${s}`).hidden = s !== name; });
     }
 
     showTitle() {
@@ -204,8 +213,77 @@ export default class UI {
         });
     }
 
+    // ---- ジムめぐり ----
+
+    bindGym() {
+        $('open-gym').addEventListener('click', () => {
+            music.play('select');
+            this.showGyms();
+        });
+        $('gym-back').addEventListener('click', () => {
+            music.play('cancel');
+            this.showTitle();
+        });
+        $('gym-list').addEventListener('click', event => {
+            const row = event.target.closest('[data-gym]');
+            if (!row || row.disabled) return;
+            music.play('select');
+            this.showFoe(row.dataset.gym);
+        });
+        $('foe-back').addEventListener('click', () => {
+            music.play('cancel');
+            this.showGyms();
+        });
+        $('foe-team').addEventListener('click', () => {
+            music.play('select');
+            this.teamReturn = 'foe';
+            this.showTeam();
+        });
+        guardStart($('foe-start'), peekSavedGame, () => this.startGym(this.foeId));
+    }
+
+    // 対戦の画面から来ることもあるので、対戦は片づける
+    leaveGame() {
+        this.controller?.stop();
+        this.controller = null;
+        this.autoTimer?.();
+        this.resultTimer?.();
+        this.resultTimer = null;
+        this.closeSheet();
+    }
+
+    showGyms() {
+        this.leaveGame();
+        this.showScreen('gym');
+        $('gym-list').innerHTML = listHtml(loadProgress());
+    }
+
+    showFoe(id) {
+        if (!gymById(id) || !isOpen(id)) return this.showGyms();
+        this.leaveGame();
+        this.foeId = id;
+        this.showScreen('foe');
+        const g = gymById(id);
+        $('foe-name').textContent = `${g.rank} ${g.name}`;
+        $('foe-body').innerHTML = foeHtml(id, loadProgress());
+        $('foe-body').scrollTop = 0;
+    }
+
+    startGym(id) {
+        const g = gymById(id);
+        if (!g || !isOpen(id)) return this.showGyms();
+        clearSavedGame();
+        this.startWith({
+            players: [{ name: currentUser() || 'あなた', isCPU: false }, { name: g.name, isCPU: true }],
+            options: { seed: createSeed(), first: 0, level: g.level, rules: RULES_VERSION, map: g.map, gym: id },
+            team: this.team,
+            foeTeam: g.team
+        });
+    }
+
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
     playAgain() {
+        if (this.controller?.gym) return this.startGym(this.controller.gym);
         const used = loadStartSettings(START_KEY);
         if (!used) return this.start();
         const chosen = this.settings;
@@ -275,6 +353,7 @@ export default class UI {
             music.play('cancel');
             // オンラインの編成フェーズでは対戦を抜けず、対戦画面に戻る
             if (this.inOnlineSetup()) this.showScreen('game');
+            else if (this.teamReturn === 'foe') this.showFoe(this.foeId);
             else this.showTitle();
         });
         $('team-send').addEventListener('click', () => this.sendTeam());
@@ -513,6 +592,7 @@ export default class UI {
             // ローカル対戦の結果を、ログインしている人の記録に送る（オンライン対戦はサーバーが記録する）
             const outcome = v.result.winner === null ? 'draw' : v.result.winner === v.you ? 'win' : 'loss';
             if (!this.controller.isOnline) recordResult({ game: GAME, id: `${GAME}-${this.controller.seed}`, outcome });
+            if (this.controller.gym) recordGym(this.controller.gym, v.result, v.round);
             this.resultTimer = Motion.afterIdle(() => this.openResult(), 900);
         }
         this.scheduleAuto();
@@ -724,7 +804,7 @@ export default class UI {
         $('auto').setAttribute('aria-pressed', String(this.settings.auto));
         const me = this.you;
         const phaseText = v.result ? '決着' : v.phase === 'setup' ? '編成中' : v.current === me ? 'あなたのフェイズ' : `${escapeHtml(v.players[v.current].name)}のフェイズ`;
-        $('turn').innerHTML = `<b>${v.phase === 'setup' ? '準備' : `ターン ${v.round}/${v.maxRounds}`}</b><span class="phase ${v.current === me ? 'mine' : 'foe'}">${phaseText}</span>`;
+        $('turn').innerHTML = `<b>${v.phase === 'setup' ? '準備' : this.controller.gym ? `ターン ${v.round}（星は${gymById(this.controller.gym)?.turns}まで）` : `ターン ${v.round}/${v.maxRounds}`}</b><span class="phase ${v.current === me ? 'mine' : 'foe'}">${phaseText}</span>`;
         this.renderBoard();
         this.renderPanel();
     }
@@ -981,13 +1061,18 @@ export default class UI {
         const me = v.you ?? 0;
         const title = r.winner === null ? '引き分け' : r.winner === me ? 'あなたの勝ち！' : 'あなたの負け';
         const row = (seat) => `<div class="res-row ${seat === me ? 'own' : 'foe'}"><b>${escapeHtml(v.players[seat].name)}</b><span>${v.sides[seat].units.map(u => `<span class="mini${u.fainted ? ' out' : ''}" style="${typeBg(u.types)}">${u.short}</span>`).join('')}</span><small>残り ${r.left[seat]} 体・HP ${Math.round(r.scores[seat] / TEAM_SIZE * 100)}%</small></div>`;
+        // ジムめぐり：今回の星と、次の相手への道
+        const gym = this.controller?.isOnline ? null : this.controller?.gym;
+        const next = gym && r.winner === me ? nextGym(gym) : null;
         this.openSheet({
             kind: 'result',
-            title,
-            html: `<p class="sheet-text">${END_REASONS[r.reason]}（${v.round}ターン）</p>${row(me)}${row(1 - me)}`,
+            title: gym && r.winner === me ? '突破！' : title,
+            html: `<p class="sheet-text">${END_REASONS[r.reason]}（${v.round}ターン）</p>${gym ? resultHtml(gym, r, v.round) : ''}${row(me)}${row(1 - me)}`,
             items: [
+                ...(next ? [{ label: '次の相手', primary: true, run: () => this.showFoe(next.id) }] : []),
+                ...(gym ? [{ label: 'ジム一覧', run: () => this.showGyms() }] : []),
                 // オンラインは、ロビーを出し、ホストの「もう一度」で再戦する
-                { label: 'もう一度', primary: true, run: () => (this.controller?.isOnline ? this.online.rematch() : this.playAgain()) },
+                { label: 'もう一度', primary: !next, run: () => (this.controller?.isOnline ? this.online.rematch() : this.playAgain()) },
                 { label: 'ホーム', id: 'result-home', run: () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()) },
                 { label: '盤面を見る', run: () => this.closeSheet() }
             ]
