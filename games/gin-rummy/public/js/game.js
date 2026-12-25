@@ -170,7 +170,8 @@ export function bestArrangement(cards) {
     const key = keyOf(cards);
     let hit = arrangementCache.get(key);
     if (!hit) {
-        hit = searchArrangements(cards, false)[0];
+        // 並びをそろえて探す（同点の分け方が、先に呼んだときの札の順で変わらないように）
+        hit = searchArrangements(sortCards(cards, 'suit'), false)[0];
         if (arrangementCache.size >= CACHE_MAX) arrangementCache.clear();
         arrangementCache.set(key, hit);
     }
@@ -238,6 +239,8 @@ export const meldText = (meld) => (meld.type === 'set' ? `同じ数字（${rankL
 // オクラホマ：最初の上札の点がノックの上限（A はジンのみ）。上札がスペードのハンドは、点が2倍
 export const knockLimit = (upcard) => (rankOf(upcard) === 1 ? 0 : cardPoints(upcard));
 
+export const HOLLYWOOD_GAMES = 3;
+
 export default class Game {
     // players: [{ name, isCPU }]（2人）、options: { seed, target, cpuLevel }
     constructor(players, options = {}) {
@@ -247,10 +250,16 @@ export default class Game {
         // オンライン対戦の CPU の強さ（ルールには関わらない。保存して、読み込んだあとも同じ強さで続ける）
         if (typeof options.cpuLevel === 'string') this.options.cpuLevel = options.cpuLevel;
         if (options.oklahoma === true) this.options.oklahoma = true;
+        if (options.hollywood === true) this.options.hollywood = true;
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, hand: [], score: 0
         }));
+        // ハリウッド式：3本の勝負（games）と、各自が勝ったハンドの数
+        if (this.options.hollywood) {
+            this.games = Array.from({ length: HOLLYWOOD_GAMES }, () => ({ scores: [0, 0], winner: null }));
+            this.handsWon = [0, 0];
+        }
         this.round = 0;
         this.phase = 'draw';         // draw：引く（はじめは取るかパス） / discard：捨てる・ノック / layoff：レイオフ / end：終わり
         this.turn = 0;
@@ -501,25 +510,41 @@ export default class Game {
             return { melds: arranged.melds, deadwood: sortCards(arranged.deadwood), points: arranged.points };
         });
         if (winner !== null) this.players[winner].score += points;
+        // ハリウッド式：n 回目の勝ちは、1〜n 本目（最大3本）に入る。終わった勝負には足さない
+        const added = [];
+        if (winner !== null && this.options.hollywood) {
+            const count = Math.min(HOLLYWOOD_GAMES, ++this.handsWon[winner]);
+            this.games.slice(0, count).forEach((g, i) => {
+                if (g.winner !== null) return;
+                g.scores[winner] += points;
+                added.push(i);
+                if (g.scores[winner] >= this.options.target) g.winner = winner;
+            });
+        }
         const result = {
             type: 'roundEnd', round: this.round, kind, knocker, winner, points, knockDW, defDW, reveal,
             scores: this.players.map(p => p.score),
-            ...(winner !== null && this.multiplier() === 2 ? { doubled: true } : {})
+            ...(winner !== null && this.multiplier() === 2 ? { doubled: true } : {}),
+            ...(this.options.hollywood ? { games: structuredClone(this.games), added } : {})
         };
         this.emit(result);
         const text = { knock: 'ノック', gin: 'ジン', undercut: 'アンダーカット' }[kind];
         this.log(winner === null
             ? `第${this.round}ハンドは流れました`
             : `第${this.round}ハンド：${this.players[winner].name}が${text}で${points}点（デッドウッド ${knockDW}対${defDW}）`);
-        if (winner !== null && this.players[winner].score >= this.options.target) this.endGame();
+        const over = this.options.hollywood ? this.games.every(g => g.winner !== null)
+            : winner !== null && this.players[winner].score >= this.options.target;
+        if (over) this.endGame();
         else this.deal();
     }
 
     endGame() {
         this.phase = 'end';
-        const best = Math.max(...this.players.map(p => p.score));
-        this.winners = this.players.filter(p => p.score === best).map(p => p.id);
-        this.emit({ type: 'end', winners: [...this.winners], scores: this.players.map(p => p.score) });
+        // ハリウッド式は、取った勝負の数で決める
+        const value = (p) => (this.options.hollywood ? this.games.filter(g => g.winner === p.id).length : p.score);
+        const best = Math.max(...this.players.map(value));
+        this.winners = this.players.filter(p => value(p) === best).map(p => p.id);
+        this.emit({ type: 'end', winners: [...this.winners], scores: this.players.map(p => p.score), ...(this.options.hollywood ? { games: structuredClone(this.games) } : {}) });
         this.log(`${this.winners.map(id => this.players[id].name).join('と')}の勝ちです`);
     }
 
@@ -532,6 +557,7 @@ export default class Game {
             round: this.round,
             target: this.options.target,
             ...(this.options.oklahoma ? { knockMax: this.knockMax(), multiplier: this.multiplier() } : {}),
+            ...(this.options.hollywood ? { games: structuredClone(this.games) } : {}),
             turn: this.turn,
             dealer: this.dealer,
             offer: this.offer,
