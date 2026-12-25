@@ -4,7 +4,7 @@
  *
  * 部屋には参加者・シード・設定・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
  * 各プレイヤーには、そのプレイヤーから見える状態（ビュー）だけを送る。相手の手札・クリブの札・山札の中身は送らない
- * 部屋の設定で、目標の点（61・121）と CPU の強さを選ぶ
+ * 部屋の設定で、目標の点（61・121）・CPU の強さ・数え方（muggins：自分で申告する）を選ぶ
  */
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS, TARGET_CHOICES, DEFAULT_TARGET } from '../../public/js/game.js';
@@ -12,14 +12,16 @@ import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, cpuActors, normalizeLevel, PROFILES } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
-const defaults = () => ({ target: String(DEFAULT_TARGET), level: 'normal' });
+// leave：対戦中に自分で部屋を出た人の扱い（'lose'：出た人の負け / 'cpu'：CPU が引き継ぐ）。人数は、部屋に集まった2〜4人（4人は向かい合う2人が組）
+const defaults = () => ({ leave: 'lose', target: String(DEFAULT_TARGET), level: 'normal', muggins: 'off' });
 
 // 設定を確かめて、決まった形に直す（知らない項目は捨てる）
 function validate(patch, current) {
     const next = { ...defaults(), ...current, ...patch };
     if (!TARGET_CHOICES.map(String).includes(String(next.target))) throw new Error('目標の点が正しくありません');
     if (typeof next.level !== 'string') throw new Error('CPU の強さが正しくありません');
-    return { target: String(next.target), level: normalizeLevel(next.level) }; // 古い名前（hard など）は読み替える
+    // 古い名前（hard など）は読み替える
+    return { leave: next.leave === 'cpu' ? 'cpu' : 'lose', target: String(next.target), level: normalizeLevel(next.level), muggins: next.muggins === 'on' ? 'on' : 'off' };
 }
 
 const profileOf = (game) => PROFILES[normalizeLevel(game.options.cpuLevel)];
@@ -34,7 +36,7 @@ export default {
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
     create: ({ players, settings, random }) => {
         const s = validate({}, settings);
-        return new Game(players, { seed: Math.floor(random() * 2 ** 32), target: Number(s.target), cpuLevel: s.level });
+        return new Game(players, { seed: Math.floor(random() * 2 ** 32), target: Number(s.target), cpuLevel: s.level, muggins: s.muggins === 'on' });
     },
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
@@ -69,8 +71,8 @@ export default {
         progress: (game) => game.commands.length
     },
 
-    // 対戦中に自分で部屋を出たら負け（部屋の側で終える）
-    leaveEffect: 'lose',
+    // 対戦中に自分で部屋を出たら負け（部屋の側で終える）。部屋の設定で、CPU の引き継ぎも選べる（3〜4人向け）
+    leaveEffect: (settings) => (settings?.leave === 'cpu' ? 'cpu' : 'lose'),
 
     // 切断したまま替えられた席は、CPU が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
     // 切断は戻ってくるかもしれないので待つ

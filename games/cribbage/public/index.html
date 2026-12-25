@@ -35,6 +35,9 @@
             <h1 data-title-size="l" class="logo">クリベッジ</h1>
             <p class="subtitle">CRIBBAGE</p>
             <div class="setup">
+                <div class="row"><span class="row-label">人数</span>
+                    <div class="segment" id="players" role="radiogroup" aria-label="人数"></div>
+                </div>
                 <div class="row"><span class="row-label">あいて</span>
                     <div class="segment" id="opponent" role="radiogroup" aria-label="対戦相手"></div>
                 </div>
@@ -44,6 +47,12 @@
                 <div class="row"><span class="row-label">目標点</span>
                     <div class="segment" id="target" role="radiogroup" aria-label="目標の点"></div>
                 </div>
+                <details class="more-settings">
+                    <summary>くわしい設定</summary>
+                    <div class="row"><span class="row-label">数え方</span>
+                        <div class="segment" id="muggins" role="radiogroup" aria-label="ショウの点の数え方"></div>
+                    </div>
+                </details>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -85,7 +94,7 @@
     </main>
 
     <!-- 最後の結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <ol id="result-list" class="result-list"></ol>
         <p id="result-note" class="muted note"></p>
@@ -108,7 +117,7 @@
         <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
-            <p>2人で遊ぶ、トランプの点取りゲームです。札を出し合う「ペギング」と、手札を見せ合う「ショウ」で点を取り、得点盤のペグを先に<strong>121点</strong>まで進めた人の勝ちです（短く遊ぶなら61点）。点は、ゲームが自動で数えて、内訳を見せます。</p>
+            <p>2〜4人で遊ぶ、トランプの点取りゲームです。札を出し合う「ペギング」と、手札を見せ合う「ショウ」で点を取り、得点盤のペグを先に<strong>121点</strong>まで進めた人の勝ちです（短く遊ぶなら61点）。点は、ゲームが自動で数えて、内訳を見せます。</p>
             <div data-pic="board"></div>
             <p>ジョーカーなしの52枚を使います。札の点は、A が1・2〜10 はその数・J Q K が10です。</p>
             <h3 data-tab="流れ">1ハンドの流れ</h3>
@@ -134,9 +143,15 @@
             <div data-pic="show"></div>
             <div data-pic="show2"></div>
             <p>点が入った瞬間に、ペグを動かします。目標の点に着いた人が、その場で勝ちです（数える順番が大事なので、親でない人が少し有利です）。</p>
+            <h3 data-tab="数え方">自分で数える（マギンズ）</h3>
+            <p>「数え方」を<strong>自分で</strong>にすると、ショウの点を自分で数えて申告します（− ＋ ＋5 で合わせて「申告」）。少なく言うと、言った分だけが入り、<strong>数え落とした分は相手</strong>に入ります。多く言うと、正しい点だけが入り、超えた分が相手に入ります（相手は、3人なら左どなりの人、4人なら相手の組）。ペギングの点は、ゲームが数えます。</p>
+            <h3 data-tab="流れ">3人・4人</h3>
+            <p><strong>3人</strong>は1人ずつの勝負です。5枚ずつ配り、クリブにも1枚を直接配ります。各自1枚をクリブに出します。</p>
+            <p><strong>4人</strong>は向かい合う2人が組になり、点を合わせます。5枚ずつ配り、各自1枚をクリブに出します。</p>
+            <p>ペギングは親の左どなりから順に回り、出せない人は飛ばします。数えるのも左どなりから順で、親の手札が最後、そのあとクリブです。親は1ハンドごとに左へ移ります。</p>
             <h3>操作</h3>
             <p>クリブに出す2枚を押して選び、「クリブに出す」を押します。ペギングは、出す札を押して選び、「出す」を押します（出せない札は薄くなります）。数えたあとは「次へ」を押すと進みます。電球のボタンで、おすすめの手が光ります。</p>
-            <p>「あいて」を「2人（交代）」にすると、1台で2人が交代で遊べます。手札が見える人が変わるときは、端末を渡してから「手札を見る」を押します。</p>
+            <p>「あいて」を「（交代）」にすると、1台で全員が交代で遊べます。手札が見える人が変わるときは、端末を渡してから「手札を見る」を押します。</p>
         </div>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>

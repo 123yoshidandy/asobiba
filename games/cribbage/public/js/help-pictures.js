@@ -7,7 +7,7 @@
 
 import { cardHtml, backHtml } from './art.js';
 import { boardHtml, renderPegs, renderBoardNames } from './board.js';
-import { DEAL_SIZE, KEEP_SIZE, COUNT_LIMIT, KIND_TEXT, cardValue, pegPoints, scoreHand } from './game.js';
+import { dealSize, KEEP_SIZE, COUNT_LIMIT, KIND_TEXT, cardValue, pegPoints, scoreHand } from './game.js';
 
 const note = (text) => (text ? `<span class="pic-note">${text}</span>` : '');
 const row = (cards, { cls = '' } = {}) => `<span class="pic-row ${cls}">${cards.map(c => cardHtml(c, { cls: 'sm' })).join('')}</span>`;
@@ -56,9 +56,9 @@ const SCENES = {
     // 配り方：6枚から2枚をクリブに出して、手札は4枚
     deal: () => {
         const hand = ['3S', '5H', '5D', 'JC', 'KS', '8H'];
-        return pic(`${block(row(hand), `${DEAL_SIZE}枚が配られる`)}${arrow}${block(row(hand.slice(0, 4)), `手札 ${KEEP_SIZE}枚`)}${block(`<span class="pic-row">${backHtml('sm')}${backHtml('sm')}</span>`, 'クリブへ2枚')}${caption([
+        return pic(`${block(row(hand), `${dealSize(2)}枚が配られる`)}${arrow}${block(row(hand.slice(0, 4)), `手札 ${KEEP_SIZE}枚`)}${block(`<span class="pic-row">${backHtml('sm')}${backHtml('sm')}</span>`, 'クリブへ2枚')}${caption([
             'クリブは、親の得点になる（親が数える）',
-            '自分がクリブを数える親なら、相手に点が入りにくい札を。親でなければ、点が入りにくい札を渡す'
+            '親なら、クリブは自分の点。親でなければ相手の点なので、点になりにくい札を出す'
         ])}`);
     },
 
