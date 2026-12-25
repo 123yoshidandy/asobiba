@@ -7,10 +7,10 @@
  * 全員に送るビューには、石の位置と、投げの出来事（投げる前の石・投げ方・投げたあとの石）が入る。
  * 端末は、同じ物理で軌道をなぞり、最後はサーバーの結果に合わせる。
  * カーリングには隠れた情報も先の乱数もない（perfectInformation）。シードはビューに入れない
- * 2人で、足りない席は CPU で埋められる。ロビーの設定：CPU の強さ
+ * 2人で、足りない席は CPU で埋められる。ロビーの設定：遊び方（ふつう・ミックスダブルス）と CPU の強さ
  */
 
-import Game, { COMMAND_FIELDS, PLAYER_COUNT } from '../../public/js/game.js';
+import Game, { COMMAND_FIELDS, PLAYER_COUNT, normalizeMode } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn, PROFILES, normalizeLevel } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
@@ -23,17 +23,18 @@ export default {
     maxSpectators: 8,
     perfectInformation: true,
 
-    // 部屋の設定：CPU の強さ
+    // 部屋の設定：遊び方と CPU の強さ
     settings: {
-        defaults: () => ({ level: 'normal' }),
+        defaults: () => ({ level: 'normal', mode: 'standard' }),
         validate: (patch, current) => ({
-            level: typeof patch?.level === 'string' ? normalizeLevel(patch.level) : normalizeLevel(current.level)
+            level: typeof patch?.level === 'string' ? normalizeLevel(patch.level) : normalizeLevel(current.level),
+            mode: normalizeMode(patch?.mode ?? current.mode)
         })
     },
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）。CPU の強さは記録とは別に持つ
     create: ({ players, random, settings }) => {
-        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32) });
+        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), mode: settings?.mode });
         game.level = normalizeLevel(settings?.level);
         return game;
     },

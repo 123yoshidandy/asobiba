@@ -61,11 +61,11 @@ describe('オンライン対戦のゲームの定義', () => {
     });
 
     it('部屋の設定：CPU の強さ', () => {
-        expect(definition.settings.defaults()).toEqual({ level: 'normal' });
-        expect(definition.settings.validate({ level: 'easy' }, { level: 'normal' })).toEqual({ level: 'easy' });
+        expect(definition.settings.defaults()).toEqual({ level: 'normal', mode: 'standard' });
+        expect(definition.settings.validate({ level: 'easy' }, { level: 'normal' })).toEqual({ level: 'easy', mode: 'standard' });
         // 旧い id は読み替える。型の違う値は今の設定のまま
         expect(definition.settings.validate({ level: 'hard' }, { level: 'normal' }).level).toBe('strong');
-        expect(definition.settings.validate({ level: 5 }, { level: 'easy' })).toEqual({ level: 'easy' });
+        expect(definition.settings.validate({ level: 5 }, { level: 'easy' })).toEqual({ level: 'easy', mode: 'standard' });
         const game = create({ level: 'strong' });
         expect(game.level).toBe('strong');
         expect(definition.restore(JSON.parse(JSON.stringify(definition.persist(game)))).level).toBe('strong');

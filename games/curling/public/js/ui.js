@@ -12,7 +12,7 @@
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import * as Motion from './motion/motion.js';
 import { createSim, stepSim, isMoving, settle, sweepAt, resting, scoreEnd, STEP, MAX_STEPS, START_X, START_Y, SWEEP_BUDGET } from './physics.js';
-import { ENDS, eventText, outText } from './game.js';
+import { ENDS, eventText, outText, normalizeMode } from './game.js';
 import { normalizeLevel } from './cpu-player.js';
 import { makeLayout, drawScene, spinAngle, TEAM_NAMES } from './render.js';
 import { stoneIcon, titleArt } from './art.js';
@@ -46,9 +46,9 @@ const round3 = (v) => Math.round(v * 1000) / 1000;
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const s = loadJson(key, null);
-        return { level: normalizeLevel(s?.level) };
+        return { level: normalizeLevel(s?.level), mode: normalizeMode(s?.mode) };
     } catch {
-        return { level: 'normal' };
+        return { level: 'normal', mode: 'standard' };
     }
 }
 
@@ -106,6 +106,7 @@ export default class UI {
             minPlayers: 2,
             maxPlayers: 2,
             settings: [
+                { key: 'mode', label: '遊び方', options: [{ value: 'standard', label: 'ふつう' }, { value: 'doubles', label: 'ミックスダブルス' }] },
                 { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }
             ],
             onStart: (controller) => this.beginGame(controller),
@@ -127,6 +128,20 @@ export default class UI {
             this.settings.level = b.dataset.level;
             saveSettings(this.settings);
             this.renderSettings();
+        });
+        $('mode').addEventListener('click', e => {
+            const b = e.target.closest('button[data-mode]');
+            if (!b) return;
+            this.settings.mode = b.dataset.mode;
+            saveSettings(this.settings);
+            this.renderSettings();
+        });
+        $('setup-choice').addEventListener('click', e => {
+            const b = e.target.closest('button[data-power]');
+            if (!b || this.phase !== 'choose') return;
+            this.phase = 'idle';
+            music.play('select');
+            this.controller.send({ type: 'setup', power: b.dataset.power });
         });
         guardStart($('start'), peekSavedGame, () => this.startNew());
         $('resume').addEventListener('click', () => {
@@ -231,13 +246,14 @@ export default class UI {
     }
 
     renderSettings() {
+        document.querySelectorAll('#mode button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.mode === this.settings.mode)));
         document.querySelectorAll('#level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === this.settings.level)));
     }
 
     startNew() {
         saveStartSettings(START_KEY, this.settings);
         clearSavedGame();
-        this.start({ players: [{ name: currentUser() || 'あなた' }, { name: 'CPU', isCPU: true }], options: {}, level: this.settings.level });
+        this.start({ players: [{ name: currentUser() || 'あなた' }, { name: 'CPU', isCPU: true }], options: { mode: this.settings.mode }, level: this.settings.level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -330,6 +346,8 @@ export default class UI {
         this.toast(message);
         // 投げを送れなかった（断られた）ときは、見せていた石を戻して、決め直せるようにする
         if (this.phase === 'hold') this.recoverFromHold();
+        // 置き石の形を送れなかったときは、もう一度選べるようにする
+        else if (this.view?.choosing && this.phase === 'idle') this.settled();
     }
 
     // ---- 見せる順番（出来事の列） ----
@@ -347,6 +365,8 @@ export default class UI {
                 if (this.liveId !== null && e.id === this.liveId) { // 自分が見せた投げ：もう見せない
                     this.liveId = null;
                     this.phase = 'idle';
+                    // 手元では外へ出たまま見せていたので、元に戻したわけを知らせる
+                    if (e.outs.some(o => o.reason === 'protect')) this.toast(outText('protect'));
                     continue;
                 }
                 this.startReplay(e);
@@ -369,18 +389,24 @@ export default class UI {
             this.renderControls();
             return;
         }
+        const waiting = this.phase === 'choose' && v.choosing && v.current === v.seat;
         this.phase = 'idle';
         this.display = null;
         this.highlight = [];
         this.trail = [];
         this.renderBoard();
+        if (waiting) {
+            this.phase = 'choose';
+            this.refresh();
+            return;
+        }
         if (v.over) {
             this.refresh();
             this.finishGame();
             return;
         }
         if (v.current === v.seat) {
-            this.phase = 'aim';
+            this.phase = v.choosing ? 'choose' : 'aim';
             this.hintTarget = null;
             if (this.sawOther) music.play('turn');
         }
@@ -473,6 +499,7 @@ export default class UI {
         const shot = this.simShot;
         this.sim = null;
         if (thrownOut) this.toast(`${outText(thrownOut)}`);
+        else if (event?.outs.some(o => o.reason === 'protect')) this.toast(outText('protect'));
         if (mode === 'live') {
             // 自分の投げ：見せた結果の石を残し、投げ方（掃いた区間つき）を操作として送る
             this.display = final;
@@ -697,6 +724,8 @@ export default class UI {
         else if (this.phase === 'flight') text = '石が動いています。「スイープ」を押している間、掃きます';
         else if (this.phase === 'replay') text = `${this.nameOf(this.simEvent.seat)}の投げ`;
         else if (this.phase === 'banner') text = 'エンド終了';
+        else if (this.phase === 'choose') text = 'あなたは後攻です。置き石の形を選んでください';
+        else if (v.choosing && this.phase === 'idle') text = `${this.nameOf(v.current)}が置き石の形を選んでいます`;
         else if (this.phase === 'aim') text = `あなたの番（${TEAM_NAMES[v.seat]}・残り${v.players[v.seat].stonesLeft}個）：シートをドラッグして決め、「投げる」`;
         else text = `${v.current === null ? '' : this.nameOf(v.current)}の番です`;
         $('status').textContent = text;
@@ -709,6 +738,9 @@ export default class UI {
         const flight = this.phase === 'flight';
         // 観戦している人には、操作の欄を見せない（「早送り」は、投げの再生に使えるので残る）
         $('controls').style.visibility = this.view?.seat === null ? 'hidden' : '';
+        const choosing = this.phase === 'choose';
+        $('controls').classList.toggle('choosing', choosing);
+        $('setup-choice').hidden = !choosing;
         $('throw').disabled = !aiming;
         $('sweep').disabled = !flight;
         $('skip').style.visibility = flight || this.phase === 'replay' ? 'visible' : 'hidden'; // 場所を空けておく（操作の列が動かないように）
