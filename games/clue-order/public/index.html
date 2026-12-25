@@ -66,7 +66,7 @@
     </main>
 
     <!-- 結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <p id="result-note" class="muted note"></p>
                 <div class="buttons">
@@ -88,10 +88,10 @@
         <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
-            <p>全員で協力します。ひとりずつ1〜100の<strong>秘密の数</strong>が配られ、その大きさをお題の言葉で表して、小さい順に並べます。最後のお題まで<strong>ライフが残れば成功</strong>です。</p>
+            <p>全員で協力します。ひとりずつ1〜100の<strong>秘密の数</strong>が配られ、その大きさをお題の言葉で表して、小さい順に並べます。お題は5つで、最後まで<strong>ライフが残れば成功</strong>です。</p>
             <div class="pic"><span class="title-card"><b>6</b>あり</span><span aria-hidden="true">→</span><span class="title-card"><b>37</b>ねこ</span><span aria-hidden="true">→</span><span class="title-card"><b>88</b>ぞう</span><span class="pic-note">お題「生きものの大きさ」</span></div>
             <h3>言葉を言う</h3>
-            <p>順番に、自分の数に合う言葉を表から選びます。数は言えません。全員が人のとき（CPU がいないとき）は、自分で書くこともできます。</p>
+            <p>順番に、自分の数に合う言葉を表から選びます。数は言えません。全員が人のとき（CPU がいないとき）は、自分で書くこともできます（10文字まで。数字は使えません）。同じお題の中で、もう出た言葉は言えません。</p>
             <h3>並べる</h3>
             <p>言葉を言った順に、自分の言葉を列の好きな場所へ入れます。上が小さく、下が大きい並びです。入れた言葉は動かせません。</p>
             <div class="pic"><span class="title-card"><b>?</b>あり</span><span class="slot">ここ</span><span class="title-card"><b>?</b>ぞう</span><span class="pic-note">「ねこ」は間に入れる</span></div>
