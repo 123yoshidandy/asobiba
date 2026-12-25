@@ -6,7 +6,7 @@
  *   場面：goal / move / range / damage / rules
  */
 
-import { W, SPECIES, MOVES, TYPES, MAX_ROUNDS, DEFAULT_TEAM, DEFAULT_RULES, CONDITIONS, ACTIONS, statsOf, moveRangeOf } from './data.js';
+import { W, SPECIES, MOVES, TYPES, MAX_ROUNDS, DEFAULT_TEAM, DEFAULT_RULES2, CONDITIONS2, ACTIONS2, statsOf, moveRangeOf } from './data.js';
 import { reachable, dist } from './rules.js';
 import { calcDamage, ROLL_MIN, ROLL_MAX } from './damage.js';
 
@@ -88,18 +88,18 @@ const SCENES = {
         const move = 'flamethrower';
         const a = { stats: statsOf('charizard'), types: SPECIES.charizard.types };
         const d = { stats: statsOf('venusaur'), types: SPECIES.venusaur.types };
-        const lo = calcDamage(a, d, move, ROLL_MIN);
-        const hi = calcDamage(a, d, move, ROLL_MAX);
+        const lo = calcDamage(a, d, move, ROLL_MIN, 2);
+        const hi = calcDamage(a, d, move, ROLL_MAX, 2);
         const hp = d.stats.hp;
         return row(`<div class="pic-line">${avatar('charizard')}${arrow}<span class="pic-move"><span class="type" style="background:${TYPES[MOVES[move].type].color}">${TYPES[MOVES[move].type].name}</span>${MOVES[move].name}</span>${arrow}${avatar('venusaur')}</div>${caption([
-            `${typeChips(SPECIES.venusaur.types)} に ${TYPES[MOVES[move].type].name} ${arrow} <b>×${lo.eff}</b>（こうかばつぐん）`,
+            `${typeChips(SPECIES.venusaur.types)} に ${TYPES[MOVES[move].type].name} ${arrow} <b>×${lo.eff}</b>（こうかばつぐん）。ほのお技をほのおタイプが使うので、さらに1.5倍`,
             `特殊技なので とくこう ÷ とくぼう。ダメージ <b>${lo.damage}〜${hi.damage}</b>`,
             `HP ${hp} ${arrow} <span class="pic-hp">${hpBar((hp - hi.damage) / hp)}</span> 残り${hp - hi.damage}〜${hp - lo.damage}`
         ])}`, 'pic-stack');
     },
 
     // 戦術ルール：上から順に見て、最初に合った行動をする
-    rules: () => row(`<ol class="pic-rules">${DEFAULT_RULES.map((r, i) => `<li class="${i === 1 ? 'on' : i === 0 ? 'ng' : ''}"><span class="pic-no">${'①②③'[i]}</span>${CONDITIONS[r.cond]} ${arrow} ${ACTIONS[r.act]}${i === 0 ? '<span class="pic-mark">✕ 合わない</span>' : i === 1 ? '<span class="pic-mark">○ これをする</span>' : ''}</li>`).join('')}</ol>${caption([
+    rules: () => row(`<ol class="pic-rules">${DEFAULT_RULES2.map((r, i) => `<li class="${i === 1 ? 'on' : i === 0 ? 'ng' : ''}"><span class="pic-no">${'①②③'[i]}</span>${CONDITIONS2[r.cond]} ${arrow} ${ACTIONS2[r.act]}${i === 0 ? '<span class="pic-mark">✕ 合わない</span>' : i === 1 ? '<span class="pic-mark">○ これをする</span>' : ''}</li>`).join('')}</ol>${caption([
         'HPが多く、射程内に敵がいるとき：①は合わないので、②の行動をする'
     ])}`, 'pic-stack')
 };

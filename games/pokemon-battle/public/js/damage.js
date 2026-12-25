@@ -4,23 +4,42 @@
  * 物理技は こうげき÷ぼうぎょ、特殊技は とくこう÷とくぼう を使う。本家に寄せるときは、この関数だけを差し替える
  */
 
-import { MOVES, effectiveness } from './data.js';
+import { MOVES, STAB, GRASS_ACC, EFFECTS, effectiveness } from './data.js';
 
 export const ROLL_MIN = 0.85;
 export const ROLL_MAX = 1;
 const AVERAGE_ROLL = (ROLL_MIN + ROLL_MAX) / 2;
 
-// attacker・defender は { stats, types }。roll は 0.85〜1.0。当たれば最低1（相性が0倍なら0）
-export function calcDamage(attacker, defender, moveId, roll) {
+export const K1 = 0.4;
+export const K2 = 0.27; // 版2は、タイプ一致（1.5倍）と技が4つになるぶん、係数を下げる
+
+// 能力の段階（-6〜+6）の倍率
+export const stageRate = (n = 0) => (n >= 0 ? (2 + n) / 2 : 2 / (2 - n));
+
+// attacker・defender は { stats, types }（版2は stages・status も）。roll は 0.85〜1.0。当たれば最低1（相性が0倍か、補助の技なら0）
+export function calcDamage(attacker, defender, moveId, roll, ver = 1) {
     const move = MOVES[moveId];
     const eff = effectiveness(move.type, defender.types);
-    if (eff === 0) return { damage: 0, eff };
-    const [a, d] = move.cat === 'p' ? [attacker.stats.atk, defender.stats.def] : [attacker.stats.spa, defender.stats.spd];
-    const damage = Math.max(1, Math.floor(move.power * (a / d) * 0.4 * eff * roll));
+    if (eff === 0 || move.cat === 'st') return { damage: 0, eff };
+    const physical = move.cat === 'p';
+    let [a, d] = physical ? [attacker.stats.atk, defender.stats.def] : [attacker.stats.spa, defender.stats.spd];
+    let rate = K1;
+    if (ver >= 2) {
+        a *= stageRate(attacker.stages?.[physical ? 'atk' : 'spa']);
+        d *= stageRate(defender.stages?.[physical ? 'def' : 'spd']);
+        rate = K2 * (attacker.types.includes(move.type) ? STAB : 1) * (physical && attacker.status === 'brn' ? 0.5 : 1);
+    }
+    const damage = Math.max(1, Math.floor(move.power * (a / d) * rate * eff * roll));
     return { damage, eff };
 }
 
+// 命中率（%）。cover は相手が草むらにいるとき
+export function accuracy(moveId, ver = 1, cover = false) {
+    if (ver >= 2 && EFFECTS[moveId]?.sure) return 100;
+    return MOVES[moveId].acc * (ver >= 2 && cover ? GRASS_ACC : 1);
+}
+
 // 期待値（乱数の平均と命中率をかけたもの。CPU と戦術ルールの比較に使う）
-export function expectedDamage(attacker, defender, moveId) {
-    return calcDamage(attacker, defender, moveId, AVERAGE_ROLL).damage * MOVES[moveId].acc / 100;
+export function expectedDamage(attacker, defender, moveId, ver = 1, cover = false) {
+    return calcDamage(attacker, defender, moveId, AVERAGE_ROLL, ver).damage * accuracy(moveId, ver, cover) / 100;
 }

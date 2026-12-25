@@ -371,3 +371,27 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 
 /* 要望・不具合のリンクも、隣のボタンと同じ色にする（指定がないと、リンクの既定の青になる） */
 .feedback-link { color: inherit; }
+
+/* ---- 版2：地形・状態の印・技4つの欄 ---- */
+.cell { font-size: 11px; font-weight: 900; line-height: 1; padding: 1px; color: rgba(255, 255, 255, .95); text-shadow: 0 1px 2px #000; }
+.cell.grass { background: repeating-linear-gradient(105deg, #2f7a34 0 3px, #3f9243 3px 7px); }
+.cell.water { background: repeating-linear-gradient(0deg, #2f6fc0 0 4px, #4a8edb 4px 8px); }
+.cell.high { background: linear-gradient(#c3a36a, #9d7f4c); box-shadow: inset 0 -3px 0 #6d5530; }
+.unit .mark { position: absolute; top: 0; padding: 0 1px; border-radius: 3px; font-size: 11px; line-height: 13px; font-style: normal; font-weight: 900; color: #fff; text-shadow: none; background: #222; border: 1px solid #fff; }
+.unit .mark.buff { right: 0; color: #ffe27a; }
+.unit .mark.st-brn, .unit .mark.st-par, .unit .mark.st-psn, .unit .mark.st-tox, .unit .mark.st-frz { left: 0; }
+.mark.st-brn { background: #b63d17 !important; }
+.mark.st-par { background: #7a6200 !important; }
+.mark.st-psn, .mark.st-tox { background: #7b2a80 !important; }
+.mark.st-frz { background: #176a80 !important; }
+.ucond { margin: 2px 0 0; font-size: 11px; line-height: 1.35; color: #cfe1ff; }
+.forecast { margin: 0; font-size: 11px; line-height: 1.35; font-weight: 700; }
+.info { overflow-y: auto; touch-action: pan-y; }
+.mv { flex-wrap: wrap; }
+.act.use { background: linear-gradient(#fbe08f, var(--accent)); color: #2a1a00; }
+.panel.v2 { height: 208px; }
+.panel.v2 .status.aim { margin: 0; line-height: 1.35; }
+.panel.v2.picking .act.move { min-height: 40px; }
+.panel.v2.picking .act:not(.move) { min-height: 34px; }
+@media (min-height: 760px) { .panel.v2 { height: 220px; } }
+@media (orientation: landscape) and (max-height: 520px) { #screen-game .panel.v2 { height: auto; } }

@@ -5,12 +5,13 @@
  */
 
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
-import { MIN_PLAYERS, MAX_PLAYERS, END_REASONS, normalizeTeam } from './game.js';
+import { MIN_PLAYERS, MAX_PLAYERS, END_REASONS, normalizeTeam, downgradeTeam } from './game.js';
 import {
-    W, H, TYPES, MOVES, SPECIES, SPECIES_IDS, CONDITIONS, ACTIONS, MAX_RULES, MOVE_SLOTS, TEAM_SIZE,
-    statsOf, moveRangeOf
+    W, H, TYPES, MOVES, SPECIES, SPECIES_IDS, CONDITIONS2, ACTIONS2, MAX_RULES, MOVE_SLOTS2, TEAM_SIZE,
+    TERRAINS, RULES_VERSION, poolOf, statsOf, moveRangeOf
 } from './data.js';
-import { reachable, targetsFrom, key, dist } from './rules.js';
+import { reachable, targetsFrom, key, dist, rangeOf, movOf, terrainAt, forecast, isSelfMove, selfUsable, verOf } from './rules.js';
+import { effectText, moveNumbers, forecastText, conditionText, unitMarks } from './describe.js';
 import { planAttack, rivalAttacks } from './game-view.js';
 import { normalizeLevel } from './cpu-player.js';
 import { loadTeam, saveTeam, defaultTeam } from './team.js';
@@ -82,9 +83,11 @@ const hpBar = (u) => {
 };
 const moveLine = (moveId) => {
     const m = MOVES[moveId];
-    return `<span class="type" style="background:${TYPES[m.type].color}">${TYPES[m.type].name}</span><b>${m.name}</b><small>${m.cat === 'p' ? '物理' : '特殊'} 威力${m.power} 命中${m.acc} 射程${m.range}</small>`;
+    const cat = { p: '物理 ', s: '特殊 ', st: '' }[m.cat];
+    const effect = effectText(moveId);
+    return `<span class="type" style="background:${TYPES[m.type].color}">${TYPES[m.type].name}</span><b>${m.name}</b><small>${cat}${moveNumbers(moveId)}${effect ? `・${effect}` : ''}</small>`;
 };
-const rulesText = (rules) => (rules.length ? rules.map((r, i) => `${'①②③'[i]}${CONDITIONS[r.cond]}→${ACTIONS[r.act]}`).join(' ') : 'ルールなし（最も近い敵を攻撃）');
+const rulesText = (rules) => (rules.length ? rules.map((r, i) => `${'①②③'[i]}${CONDITIONS2[r.cond]}→${ACTIONS2[r.act]}`).join(' ') : 'ルールなし（最も近い敵を攻撃）');
 
 export default class UI {
     constructor() {
@@ -94,6 +97,7 @@ export default class UI {
         this.view = null;
         this.sel = null;         // 動かしているポケモン：{ unit, to: { x, y }, move: null|0|1, aim?: 攻撃の下書き }
         this.inspect = null;     // 見ているポケモン：{ seat, unit }
+        this.land = null;        // 見ている地形：'grass' | 'water' | 'high'
         this.hint = null;        // { key, command }
         this.autoOnce = false;   // 「全員おまかせ」：このフェイズだけ自動で動かす
         this.autoTimer = null;
@@ -195,7 +199,7 @@ export default class UI {
         const seed = createSeed();
         this.startWith({
             players: [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true }],
-            options: { seed, first: 0, level: this.settings.level },
+            options: { seed, first: 0, level: this.settings.level, rules: RULES_VERSION },
             team: this.team
         });
     }
@@ -206,7 +210,7 @@ export default class UI {
         if (!used) return this.start();
         const chosen = this.settings;
         const chosenTeam = this.team;
-        this.team = normalizeTeam(used.team) ?? chosenTeam;
+        this.team = normalizeTeam(used.team, RULES_VERSION) ?? chosenTeam;
         this.settings = { ...chosen, ...loadSettings(START_KEY), auto: chosen.auto };
         try {
             this.start();
@@ -254,6 +258,7 @@ export default class UI {
         this.hint = null;
         this.sel = null;
         this.inspect = null;
+        this.land = null;
         this.autoOnce = false;
         this.closeSheet();
         this.controller = controller;
@@ -296,7 +301,7 @@ export default class UI {
 
     // オンラインの編成フェーズ：編成画面で決めた編成を送る（保存した編成の自動送信はしない）
     sendTeam() {
-        const team = normalizeTeam(this.team);
+        const team = normalizeTeam(this.team, RULES_VERSION);
         if (!team) {
             music.play('error');
             this.toast('編成が正しくありません');
@@ -304,9 +309,14 @@ export default class UI {
         }
         this.team = team;
         saveTeam(team);
-        if (!this.send({ type: 'team', team })) return;
+        if (!this.send({ type: 'team', team: this.teamFor(team) })) return;
         this.teamSent = true;
         this.showScreen('game');
+    }
+
+    // 版1の対戦（前の版で作った部屋）には、技2つの形にして送る
+    teamFor(team) {
+        return this.view && verOf(this.view) < 2 ? downgradeTeam(team) : team;
     }
 
     renderTeam() {
@@ -332,17 +342,17 @@ export default class UI {
         const used = new Set(this.team.filter((_, i) => i !== e.slot).map(t => t.id));
         const sp = SPECIES[e.id];
         const species = SPECIES_IDS.map(id => `<button type="button" class="pick${id === e.id ? ' on' : ''}" data-species="${id}" ${used.has(id) ? 'disabled' : ''}>${avatar(id, 'small')}<span>${SPECIES[id].name}</span></button>`).join('');
-        const moves = sp.pool.map(m => `<button type="button" class="move-pick${e.moves.includes(m) ? ' on' : ''}" data-move="${m}">${moveLine(m)}</button>`).join('');
+        const moves = poolOf(e.id, RULES_VERSION).map(m => `<button type="button" class="move-pick${e.moves.includes(m) ? ' on' : ''}" data-move="${m}">${moveLine(m)}</button>`).join('');
         const select = (name, map, value, i, none) => `<select data-rule="${i}" data-field="${name}" aria-label="ルール${i + 1}の${name === 'cond' ? '条件' : '行動'}">${none ? '<option value="">（なし）</option>' : ''}${Object.entries(map).map(([k, v]) => `<option value="${k}"${k === value ? ' selected' : ''}>${v}</option>`).join('')}</select>`;
         const rules = Array.from({ length: MAX_RULES }, (_, i) => {
             const r = e.rules[i];
-            return `<div class="rule-row"><span class="rule-no">${'①②③'[i]}</span>${select('cond', CONDITIONS, r?.cond ?? '', i, true)}${r ? select('act', ACTIONS, r.act, i, false) : '<span class="rule-off">—</span>'}</div>`;
+            return `<div class="rule-row"><span class="rule-no">${'①②③'[i]}</span>${select('cond', CONDITIONS2, r?.cond ?? '', i, true)}${r ? select('act', ACTIONS2, r.act, i, false) : '<span class="rule-off">—</span>'}</div>`;
         }).join('');
         this.openSheet({
             kind: 'slot',
             title: `${slot1(e.slot)}：${sp.name}`,
             html: `<h3>ポケモン</h3><div class="species">${species}</div>
-                <h3>技（${MOVE_SLOTS}つ）</h3><div class="moves">${moves}</div>
+                <h3>技（${MOVE_SLOTS2}つ。外してから選ぶ）</h3><div class="moves">${moves}</div>
                 <h3>戦術ルール（上から順に評価）</h3><div class="rules">${rules}</div>`,
             items: [
                 { label: '決定', primary: true, run: () => this.commitSlot() },
@@ -356,13 +366,13 @@ export default class UI {
             if (sb && !sb.disabled) {
                 music.play('select');
                 e.id = sb.dataset.species;
-                e.moves = SPECIES[e.id].pool.slice(0, MOVE_SLOTS);
+                e.moves = [...SPECIES[e.id].set];
                 this.renderSlot();
             } else if (mb) {
                 music.play('select');
                 const m = mb.dataset.move;
                 if (e.moves.includes(m)) e.moves = e.moves.filter(x => x !== m);
-                else e.moves = [...e.moves, m].slice(-MOVE_SLOTS);
+                else e.moves = [...e.moves, m].slice(-MOVE_SLOTS2);
                 this.renderSlot();
             }
         };
@@ -383,13 +393,13 @@ export default class UI {
 
     commitSlot() {
         const e = this.edit;
-        if (e.moves.length !== MOVE_SLOTS) {
+        if (e.moves.length !== MOVE_SLOTS2) {
             music.play('error');
-            this.toast(`技を${MOVE_SLOTS}つ選んでください`);
+            this.toast(`技を${MOVE_SLOTS2}つ選んでください`);
             return;
         }
         const team = this.team.map((t, i) => (i === e.slot ? { id: e.id, moves: [...e.moves], rules: e.rules.map(r => ({ ...r })) } : t));
-        const ok = normalizeTeam(team);
+        const ok = normalizeTeam(team, RULES_VERSION);
         if (!ok) {
             music.play('error');
             this.toast('編成が正しくありません');
@@ -479,6 +489,7 @@ export default class UI {
         if (prev && (prev.logTotal !== v.logTotal || prev.current !== v.current)) {
             this.sel = null;
             this.hint = null;
+            this.land = null;
         }
         if (prev && prev.current !== v.current) this.autoOnce = false;
         // オンライン：編成の段階では、保存した編成をそのまま送らず、編成画面を開いて「決定」で送る
@@ -491,7 +502,7 @@ export default class UI {
                 }
             } else {
                 this.teamSent = true;
-                this.send({ type: 'team', team: this.team });
+                this.send({ type: 'team', team: this.teamFor(this.team) });
             }
         }
         this.render();
@@ -552,6 +563,7 @@ export default class UI {
         const hit = this.unitAt(x, y);
         if (!this.isMyTurn() || this.settings.auto || this.autoOnce) {
             if (hit) this.showInspect(hit);
+            else this.showLand(x, y);
             return;
         }
         const me = this.you;
@@ -569,6 +581,7 @@ export default class UI {
             }
             if (cells.has(key({ x, y })) && !(hit && hit.i === s.unit)) {
                 music.play('select');
+                // 行き先が変わると、届かない技の構えは解く
                 this.sel = { ...s, to: { x, y }, aim: null };
                 this.render();
                 return;
@@ -581,16 +594,23 @@ export default class UI {
         }
         if (hit && hit.seat === me && !hit.u.acted) this.select(hit.i);
         else if (hit) this.showInspect(hit);
-        else if (this.inspect) {
-            this.inspect = null;
-            this.render();
-        }
+        else this.showLand(x, y);
+    }
+
+    // 何もないマスを押した：地形があれば説明を出す
+    showLand(x, y) {
+        const land = terrainAt(this.view, { x, y });
+        if (!land && !this.inspect && !this.land) return;
+        this.inspect = null;
+        this.land = land;
+        this.render();
     }
 
     select(i) {
         const u = this.view.sides[this.you].units[i];
         music.play('select');
         this.inspect = null;
+        this.land = null;
         this.sel = { unit: i, to: { x: u.x, y: u.y }, move: null };
         this.render();
     }
@@ -647,10 +667,18 @@ export default class UI {
         if (act === 'move' && s) {
             music.play('select');
             const m = Number(data.move);
+            const unit = v.sides[this.you].units[s.unit];
+            if (isSelfMove(unit.moves[m]) && !selfUsable(v, unit, unit.moves[m])) {
+                music.play('error');
+                this.toast('まもるは続けて使えません');
+                return;
+            }
             this.sel = { ...s, move: s.move === m ? null : m, aim: null };
             this.render();
         } else if (act === 'wait' && s) {
             this.send({ type: 'act', unit: s.unit, to: s.to, move: null, target: null });
+        } else if (act === 'use' && s) {
+            this.send({ type: 'act', unit: s.unit, to: s.to, move: s.move, target: null });
         } else if (act === 'auto' && s) {
             this.send({ type: 'auto', unit: s.unit });
         } else if (act === 'cancel') {
@@ -720,9 +748,9 @@ export default class UI {
         if (s && v.sides) {
             for (const k of reachable(v, me, s.unit).keys()) reach.add(k);
             const u = v.sides[me].units[s.unit];
-            const ms = s.move === null ? [0, 1] : [s.move];
-            if (s.move !== null) {
-                const rg = MOVES[u.moves[s.move]].range;
+            const ms = s.move === null ? u.moves.map((id, m) => m).filter(m => MOVES[u.moves[m]].cat !== 'st') : [s.move];
+            if (s.move !== null && !isSelfMove(u.moves[s.move])) {
+                const rg = rangeOf(v, u.moves[s.move], s.to);
                 for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (dist({ x, y }, s.to) <= rg && dist({ x, y }, s.to) > 0) range.add(y * W + x);
             }
             ms.forEach(m => targetsFrom(v, me, s.unit, s.to, m).forEach(t => targetable.add(t)));
@@ -733,8 +761,10 @@ export default class UI {
             const k = p.y * W + p.x;
             el.dataset.cx = p.x;
             el.dataset.cy = p.y;
-            el.className = `cell${(p.x + p.y) % 2 ? ' alt' : ''}${blocks.has(k) ? ' block' : ''}${reach.has(k) ? ' reach' : ''}${range.has(k) ? ' range' : ''}`
+            const land = terrainAt(v, p);
+            el.className = `cell${(p.x + p.y) % 2 ? ' alt' : ''}${blocks.has(k) ? ' block' : ''}${land ? ` ${land}` : ''}${reach.has(k) ? ' reach' : ''}${range.has(k) ? ' range' : ''}`
                 + `${s && s.to.x === p.x && s.to.y === p.y ? ' dest' : ''}${hc?.to && hc.to.x === p.x && hc.to.y === p.y ? ' recommended' : ''}`;
+            el.textContent = land ? TERRAINS[land].mark : '';
         });
         const layer = board.querySelector('.units');
         if (!v.sides) {
@@ -762,17 +792,22 @@ export default class UI {
             if (hc && ((seat === me && hc.unit === i) || (seat !== me && hc.target === i))) cls.push('recommended');
             if (attacks.some(a => (seat === me ? a.target : a.unit) === i)) cls.push('rival-hit');
             el.className = cls.join(' ');
-            el.innerHTML = `<span class="ball" style="${typeBg(u.types)}">${u.short}</span>${hpBar(u)}`;
+            el.innerHTML = `<span class="ball" style="${typeBg(u.types)}">${u.short}</span>${hpBar(u)}${unitMarks(u)}`;
         }));
     }
 
     renderPanel() {
         const v = this.view;
         const me = this.you;
+        $('panel').classList.toggle('v2', verOf(v) >= 2);
         let info = '';
         let actions = '';
         const unitInfo = (u, own) => `<div class="unit-head">${avatar(u.id)}<div><div class="uname">${own ? '' : '<span class="foe-tag">相手</span>'}${u.name} ${typeChips(u.types)}${own && u.acted && this.isMyTurn() ? '<small class="acted">行動ずみ</small>' : ''}</div>`
-            + `<div class="uhp">${hpBar(u)}<span>${u.hp}/${u.maxHp}</span><small>移動${u.mov}</small></div></div></div>`;
+            + `<div class="uhp">${hpBar(u)}<span>${u.hp}/${u.maxHp}</span><small>移動${movOf(u)}</small></div></div></div>`;
+        const condition = (unit) => {
+            const list = conditionText(unit);
+            return list.length ? `<p class="ucond">${list.join('／')}</p>` : '';
+        };
         if (v.phase === 'setup') {
             if (this.controller.isOnline && !v.players[me]?.ready) {
                 info = '<p class="status">編成を決めてください</p>';
@@ -782,16 +817,34 @@ export default class UI {
             }
         } else if (this.sel && this.isMyTurn()) {
             const u = v.sides[me].units[this.sel.unit];
-            info = unitInfo(u, true);
             const aim = this.sel.aim;
-            if (aim) info += `<p class="status aim">${MOVES[u.moves[aim.move]].name} で ${v.sides[1 - me].units[aim.target].name}（HP ${v.sides[1 - me].units[aim.target].hp}）：予想 約${Math.round(aim.exp)}。もう一度押すと攻撃</p>`;
-            actions = u.moves.map((m, i) => `<button type="button" class="act move${this.sel.move === i ? ' on' : ''}" data-act="move" data-move="${i}" style="--tc:${TYPES[MOVES[m].type].color}"><b>${MOVES[m].name}</b><small>威力${MOVES[m].power} 命中${MOVES[m].acc} 射程${MOVES[m].range}</small></button>`).join('')
-                + '<button type="button" class="act" data-act="wait">待機</button><button type="button" class="act" data-act="auto">おまかせ</button><button type="button" class="act ghost" data-act="cancel">やめる</button>';
+            const chosen = this.sel.move === null ? null : u.moves[this.sel.move];
+            const self = chosen && isSelfMove(chosen);
+            if (aim) {
+                // 攻撃の前の見込み（このあいだは、自分の欄の代わりに出す。行き先から撃つ形で計算する）
+                const at = { ...v, sides: v.sides.map((side, seat) => (seat !== me ? side : { units: side.units.map((o, i) => (i === this.sel.unit ? { ...o, ...aim.to } : o)) })) };
+                const t = v.sides[1 - me].units[aim.target];
+                const moveId = u.moves[aim.move];
+                info = `<p class="status aim">${MOVES[moveId].name} → ${t.name}（HP ${t.hp}）。もう一度押すと決定</p>`
+                    + forecastText(moveId, forecast(at, me, this.sel.unit, aim.move, aim.target)).map(line => `<p class="forecast">${line}</p>`).join('');
+            } else if (self) {
+                info = unitInfo(u, true) + `<p class="status aim">${MOVES[chosen].name}：${effectText(chosen)}</p>`;
+            } else {
+                const land = terrainAt(v, this.sel.to);
+                info = unitInfo(u, true) + (chosen ? `<p class="ucond">${effectText(chosen) || '追加効果なし'}</p>` : condition(u))
+                    + (land ? `<p class="ucond">${TERRAINS[land].name}：${TERRAINS[land].text}</p>` : '');
+            }
+            actions = u.moves.map((m, i) => `<button type="button" class="act move${this.sel.move === i ? ' on' : ''}" data-act="move" data-move="${i}" style="--tc:${TYPES[MOVES[m].type].color}"><b>${MOVES[m].name}</b><small>${moveNumbers(m)}</small></button>`).join('')
+                + (self ? '<button type="button" class="act use" data-act="use">使う</button>' : '<button type="button" class="act" data-act="wait">待機</button>')
+                + '<button type="button" class="act" data-act="auto">おまかせ</button><button type="button" class="act ghost" data-act="cancel">やめる</button>';
         } else if (this.inspect) {
             const u = v.sides[this.inspect.seat].units[this.inspect.unit];
             const own = this.inspect.seat === me;
-            info = unitInfo(u, own) + `<div class="umoves">${u.moves.map(m => `<span class="mv">${moveLine(m)}</span>`).join('')}</div>`
+            info = unitInfo(u, own) + condition(u) + `<div class="umoves">${u.moves.map(m => `<span class="mv">${moveLine(m)}</span>`).join('')}</div>`
                 + (own && u.rules ? `<div class="urules">${escapeHtml(rulesText(u.rules))}</div>` : '');
+            if (this.isMyTurn() && !this.settings.auto && !this.autoOnce) actions = this.phaseButtons();
+        } else if (this.land) {
+            info = `<p class="status">${TERRAINS[this.land].name}</p><p class="ucond">${TERRAINS[this.land].text}</p>`;
             if (this.isMyTurn() && !this.settings.auto && !this.autoOnce) actions = this.phaseButtons();
         } else if (this.isMyTurn()) {
             const left = v.sides[me].units.filter(u => !u.fainted && !u.acted).length;
@@ -809,7 +862,7 @@ export default class UI {
         const attacks = v.phase === 'battle' ? rivalAttacks(v) : [];
         const recent = attacks.length ? `<ul class="rival">${attacks.map(a => `<li>${escapeHtml(a.text)}</li>`).join('')}</ul>`
             : last ? `<p class="last">${escapeHtml(last.text)}</p>` : '';
-        $('info').innerHTML = info + (!this.sel && !this.inspect ? recent : '');
+        $('info').innerHTML = info + (!this.sel && !this.inspect && !this.land ? recent : '');
         // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
         if (v.result) actions = `<button type="button" class="act" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button type="button" class="act" data-act="again">もう一度</button>'}`;
         // 押すものが入れ替わったら、少しの間だけ押し直しを受けない
@@ -829,17 +882,29 @@ export default class UI {
         const fx = $('board').querySelector('.fx');
         if (!fx) return;
         for (const e of v.events) {
-            if (e.type !== 'attack') continue;
-            const t = v.sides[1 - e.seat].units[e.target];
+            if (e.type === 'move') continue;
+            // 自分に使う技と、やけど・どく・反動は、そのポケモンの上に出す
+            const own = e.type !== 'attack';
+            const t = own ? v.sides[e.seat].units[e.unit] : v.sides[1 - e.seat].units[e.target];
             const p = this.screenPos(t.x, t.y);
             const el = document.createElement('div');
-            el.className = `pop${e.hit ? '' : ' miss'}${e.eff > 1 ? ' super' : ''}`;
+            const support = !own && MOVES[e.move].cat === 'st';
+            const miss = !own && (!e.hit || support);
+            el.className = `pop${miss ? ' miss' : ''}${!own && e.eff > 1 ? ' super' : ''}`;
             el.style.transform = `translate(${p.x * 100}%, ${p.y * 100}%)`;
-            el.innerHTML = `<b>${e.hit ? `-${e.damage}` : 'はずれ'}</b>${e.hit && e.eff !== 1 ? `<small>${e.eff === 0 ? 'こうかなし' : e.eff > 1 ? 'ばつぐん' : 'いまひとつ'}</small>` : ''}`;
+            let main;
+            let sub = '';
+            if (e.type === 'tick') main = `-${e.damage}`;
+            else if (e.type === 'self') main = e.heal !== undefined ? `+${e.heal}` : MOVES[e.move].protect ? 'まもる' : '↑';
+            else {
+                main = e.guarded ? 'まもった' : !e.hit ? 'はずれ' : support ? (e.status ? conditionText({ stages: {}, status: e.status })[0].split('（')[0] : '効かない') : `-${e.damage}`;
+                if (e.hit && !support && e.eff !== 1) sub = e.eff === 0 ? 'こうかなし' : e.eff > 1 ? 'ばつぐん' : 'いまひとつ';
+            }
+            el.innerHTML = `<b>${main}</b>${sub ? `<small>${sub}</small>` : ''}`;
             fx.appendChild(el);
             setTimeout(() => el.remove(), 1300); // 「動きを減らす」でも、ダメージは読めるだけ出す
             const target = $(`u-${1 - e.seat}-${e.target}`);
-            if (e.hit && target && !reduceMotion()) {
+            if (!own && !support && e.hit && target && !reduceMotion()) {
                 target.classList.remove('shake');
                 void target.offsetWidth;
                 target.classList.add('shake');
@@ -867,7 +932,7 @@ export default class UI {
         this.render();
         if (c.type === 'act') {
             const u = v.sides[this.you].units[c.unit];
-            const text = c.move === null ? `${u.name}を動かして待機` : `${u.name}の${MOVES[u.moves[c.move]].name}で${v.sides[1 - this.you].units[c.target].name}を攻撃`;
+            const text = c.move === null ? `${u.name}を動かして待機` : c.target === null ? `${u.name}の${MOVES[u.moves[c.move]].name}` : `${u.name}の${MOVES[u.moves[c.move]].name}で${v.sides[1 - this.you].units[c.target].name}を攻撃`;
             this.toast(`おすすめ：${text}`);
         } else {
             this.toast('おすすめ：フェイズを終える');

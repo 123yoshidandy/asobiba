@@ -9,6 +9,7 @@
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
+import { RULES_VERSION } from '../../public/js/data.js';
 import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
@@ -23,8 +24,9 @@ export default {
     // ロビーで CPU の強さを選ぶ
     settings: level,
 
+    // 新しい対戦は決まりの版2（版がない保存の部屋は、版1のまま再現する）
     // 先手とマップはシードで決める。部屋の CPU の強さは、ロビーで選ぶ
-    create: ({ players, settings, random }) => new Game(players, { seed: Math.floor(random() * 2 ** 32), level: level.of(settings) }),
+    create: ({ players, settings, random }) => new Game(players, { seed: Math.floor(random() * 2 ** 32), level: level.of(settings), rules: RULES_VERSION }),
 
     persist: (game) => game.persist(),
     restore: (saved) => Game.replay(saved.players, saved.options, saved.commands),

@@ -4,8 +4,8 @@
  * マスは { x, y }。距離は縦横の歩数（マンハッタン距離）
  */
 
-import { W, H, MOVES, LOW_HP } from './data.js';
-import { expectedDamage } from './damage.js';
+import { W, H, MOVES, LOW_HP, STATUSES, PARALYZE_SLOW } from './data.js';
+import { calcDamage, expectedDamage, accuracy, ROLL_MIN, ROLL_MAX } from './damage.js';
 
 export const dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 export const inside = (x, y) => x >= 0 && x < W && y >= 0 && y < H;
@@ -20,6 +20,74 @@ function blockSet(s) {
     return new Set(s.map.blocks.map(([x, y]) => y * W + x));
 }
 
+/* ---- 版2の判定（版1の局面には ver も地形も状態もないので、結果は変わらない） ---- */
+
+export const verOf = (s) => s.ver ?? 1;
+
+const has = (list, c) => !!list?.some(([x, y]) => x === c.x && y === c.y);
+export const terrainAt = (s, c) => ['grass', 'water', 'high'].find(t => has(s.map[t], c)) ?? null;
+
+// マス at から撃つときの射程（高台は、射程2以上の技が +1）
+export function rangeOf(s, moveId, at) {
+    const { range } = MOVES[moveId];
+    return range + (range >= 2 && has(s.map.high, at) ? 1 : 0);
+}
+
+export const movOf = (u) => (u.stages ? Math.max(1, u.mov + u.stages.spe - (u.status === 'par' ? PARALYZE_SLOW : 0)) : u.mov);
+
+export const isSelfMove = (moveId) => !!MOVES[moveId].self;
+export const isAttack = (moveId) => MOVES[moveId].cat !== 'st';
+// まもるは、続けて使えない
+export const selfUsable = (s, u, moveId) => isSelfMove(moveId) && !(MOVES[moveId].protect && u.protectRound > 0 && u.protectRound >= s.round - 1);
+
+// 状態異常がかからない相手か（でんじはは、じめんにも効かない）
+export function immuneTo(types, status, moveId = null) {
+    if (moveId === 'thunderwave' && types.includes('ground')) return true;
+    return STATUSES[status].immune.some(t => types.includes(t));
+}
+
+const needsSwim = (u) => !u.types.includes('water') && !u.types.includes('flying');
+
+// 水があるマップの移動：水に入るのは2歩分
+function reachableWet(s, u, blocks, foes, move) {
+    const water = new Set(s.map.water.map(([x, y]) => y * W + x));
+    const swim = needsSwim(u);
+    const seen = new Map([[key(u), { x: u.x, y: u.y, steps: 0 }]]);
+    const queue = [seen.get(key(u))];
+    while (queue.length) {
+        const c = queue.shift();
+        for (const [dx, dy] of DIRS) {
+            const x = c.x + dx;
+            const y = c.y + dy;
+            const k = y * W + x;
+            if (!inside(x, y) || blocks.has(k) || foes.has(k)) continue;
+            const steps = c.steps + (swim && water.has(k) ? 2 : 1);
+            if (steps > move || (seen.has(k) && seen.get(k).steps <= steps)) continue;
+            const next = { x, y, steps };
+            seen.set(k, next);
+            queue.push(next);
+        }
+    }
+    return seen;
+}
+
+// 攻撃の前に見せる見込み。low・high は当たったときのダメージ、acc は命中率
+export function forecast(s, seat, i, m, target) {
+    const ver = verOf(s);
+    const u = unitsOf(s, seat)[i];
+    const t = unitsOf(s, 1 - seat)[target];
+    const moveId = u.moves[m];
+    const low = calcDamage(u, t, moveId, ROLL_MIN, ver);
+    const high = calcDamage(u, t, moveId, ROLL_MAX, ver).damage;
+    return {
+        low: low.damage, high, eff: low.eff,
+        acc: Math.round(accuracy(moveId, ver, terrainAt(s, t) === 'grass')),
+        stab: ver >= 2 && isAttack(moveId) && u.types.includes(MOVES[moveId].type),
+        ko: !isAttack(moveId) ? null : low.damage >= t.hp ? 'sure' : high >= t.hp ? 'maybe' : null,
+        guarded: !!t.guard
+    };
+}
+
 // 動けるマス（自分のマスを含む）。味方は通り抜けられるが、止まれない。敵と岩は通れない
 // 戻り値：Map(key → { x, y, steps })
 export function reachable(s, seat, i) {
@@ -27,11 +95,17 @@ export function reachable(s, seat, i) {
     const blocks = blockSet(s);
     const foes = new Set(enemiesOf(s, seat).map(e => key(e.u)));
     const friends = new Set(unitsOf(s, seat).filter((f, j) => j !== i && alive(f)).map(key));
+    const move = movOf(u);
+    if (s.map.water?.length) {
+        const wet = reachableWet(s, u, blocks, foes, move);
+        for (const k of friends) wet.delete(k);
+        return wet;
+    }
     const seen = new Map([[key(u), { x: u.x, y: u.y, steps: 0 }]]);
     const queue = [{ x: u.x, y: u.y, steps: 0 }];
     while (queue.length) {
         const c = queue.shift();
-        if (c.steps >= u.mov) continue;
+        if (c.steps >= move) continue;
         for (const [dx, dy] of DIRS) {
             const x = c.x + dx;
             const y = c.y + dy;
@@ -47,8 +121,10 @@ export function reachable(s, seat, i) {
 }
 
 // 岩だけをよけた、あるマスから各マスへの歩数（ユニットは無視）。遠くの敵へ近づくときに使う
-export function distanceField(s, from) {
+// mover を渡すと、水に入る歩数を2と数える
+export function distanceField(s, from, mover = null) {
     const blocks = blockSet(s);
+    const water = new Set(mover && needsSwim(mover) ? (s.map.water ?? []).map(([x, y]) => y * W + x) : []);
     const d = new Array(W * H).fill(Infinity);
     d[key(from)] = 0;
     const queue = [from];
@@ -58,24 +134,30 @@ export function distanceField(s, from) {
             const x = c.x + dx;
             const y = c.y + dy;
             const k = y * W + x;
-            if (!inside(x, y) || blocks.has(k) || d[k] !== Infinity) continue;
-            d[k] = d[key(c)] + 1;
+            // 水を通る道は、先に見つけた道より短くなったら置き直す（逆向きにたどるので、重いのは出る側のマス）
+            const next = d[key(c)] + (water.has(key(c)) ? 2 : 1);
+            if (!inside(x, y) || blocks.has(k) || d[k] <= next) continue;
+            d[k] = next;
             queue.push({ x, y });
         }
     }
     return d;
 }
 
-// 攻撃の候補：動けるマス × 技 × 届く敵。exp は期待ダメージ
+// 相手に使う技の候補：動けるマス × 技 × 届く敵。exp は期待ダメージ（版2の補助の技は 0）
 export function attackOptions(s, seat, i, cells = reachable(s, seat, i)) {
+    const ver = verOf(s);
     const u = unitsOf(s, seat)[i];
     const foes = enemiesOf(s, seat);
     const options = [];
     for (const c of cells.values()) {
         u.moves.forEach((moveId, m) => {
+            if (isSelfMove(moveId)) return;
+            const range = rangeOf(s, moveId, c);
             for (const e of foes) {
-                if (dist(c, e.u) <= MOVES[moveId].range) {
-                    options.push({ to: { x: c.x, y: c.y }, steps: c.steps, move: m, target: e.i, exp: expectedDamage(u, e.u, moveId) });
+                if (dist(c, e.u) <= range) {
+                    const exp = e.u.guard ? 0 : expectedDamage(u, e.u, moveId, ver, ver >= 2 && has(s.map.grass, e.u));
+                    options.push({ to: { x: c.x, y: c.y }, steps: c.steps, move: m, target: e.i, exp });
                 }
             }
         });
@@ -86,7 +168,8 @@ export function attackOptions(s, seat, i, cells = reachable(s, seat, i)) {
 // 今いるマスから技 m で届く敵
 export function targetsFrom(s, seat, i, at, m) {
     const u = unitsOf(s, seat)[i];
-    return enemiesOf(s, seat).filter(e => dist(at, e.u) <= MOVES[u.moves[m]].range).map(e => e.i);
+    if (isSelfMove(u.moves[m])) return [];
+    return enemiesOf(s, seat).filter(e => dist(at, e.u) <= rangeOf(s, u.moves[m], at)).map(e => e.i);
 }
 
 // 条件を満たすか
@@ -94,6 +177,8 @@ export function conditionMet(s, seat, i, cond, options) {
     const u = unitsOf(s, seat)[i];
     if (cond === 'inRange') return options.length > 0;
     if (cond === 'lowHp') return u.hp <= u.maxHp * LOW_HP;
+    if (cond === 'canKo') return options.some(o => !unitsOf(s, 1 - seat)[o.target].guard && calcDamage(u, unitsOf(s, 1 - seat)[o.target], u.moves[o.move], ROLL_MIN, 2).damage >= unitsOf(s, 1 - seat)[o.target].hp);
+    if (cond === 'weakness') return options.some(o => calcDamage(u, unitsOf(s, 1 - seat)[o.target], u.moves[o.move], ROLL_MAX, 2).eff > 1);
     if (cond === 'adjacent') return enemiesOf(s, seat).some(e => dist(e.u, u) === 1);
     return cond === 'always';
 }
@@ -131,11 +216,40 @@ function approach(s, seat, i, t, cells) {
 
 const asCommand = (o) => ({ to: { ...o.to }, move: o.move, target: o.target });
 
+const useSelf = (u, m) => ({ to: { x: u.x, y: u.y }, move: m, target: null });
+
+// 版2の行動「回復かまもる」。できなければ null
+function planHeal(s, seat, i) {
+    const u = unitsOf(s, seat)[i];
+    const heal = u.moves.findIndex(id => MOVES[id].heal);
+    if (heal >= 0 && u.hp <= u.maxHp * 0.6) return useSelf(u, heal);
+    const guard = u.moves.findIndex(id => MOVES[id].protect && selfUsable(s, u, id));
+    const threatened = enemiesOf(s, seat).some(e => dist(e.u, u) <= movOf(e.u) + 2);
+    return guard >= 0 && threatened ? useSelf(u, guard) : null;
+}
+
+// 版2の行動「能力を上げるか状態異常にする」。できなければ null
+function planSupport(s, seat, i, all) {
+    const u = unitsOf(s, seat)[i];
+    const boost = u.moves.findIndex(id => MOVES[id].boost && Object.keys(MOVES[id].boost).every(k => u.stages[k] <= 0));
+    if (boost >= 0) return useSelf(u, boost);
+    const foes = unitsOf(s, 1 - seat);
+    const list = all.filter(o => {
+        const { status } = MOVES[u.moves[o.move]];
+        const t = foes[o.target];
+        return status && !t.status && !t.guard && !immuneTo(t.types, status, u.moves[o.move]);
+    });
+    return list.length ? asCommand(best(list, o => foes[o.target].hp, o => minFoeDist(s, seat, o.to))) : null;
+}
+
 // 行動 act を、操作 { to, move, target } にする（move・target が null なら待機）
-export function planAction(s, seat, i, act, cells = reachable(s, seat, i), options = attackOptions(s, seat, i, cells)) {
+export function planAction(s, seat, i, act, cells = reachable(s, seat, i), all = attackOptions(s, seat, i, cells)) {
     const u = unitsOf(s, seat)[i];
     const foes = enemiesOf(s, seat);
+    const options = all.filter(o => isAttack(u.moves[o.move]));
     if (act === 'wait' || foes.length === 0) return stay(u);
+    if (act === 'heal') return planHeal(s, seat, i) ?? planAction(s, seat, i, 'kite', cells, all);
+    if (act === 'support') return planSupport(s, seat, i, all) ?? planAction(s, seat, i, 'nearest', cells, all);
     if (act === 'kite') {
         if (options.length) return asCommand(best(options, o => minFoeDist(s, seat, o.to), o => o.exp));
         const c = best([...cells.values()].map(c => ({ ...c, to: c })), c => minFoeDist(s, seat, c));
@@ -164,9 +278,11 @@ export function planAction(s, seat, i, act, cells = reachable(s, seat, i), optio
 // 戦術ルールを上から評価し、最初に合ったルールの行動を返す。どれも合わなければ「最も近い敵を攻撃」
 export function planTactics(s, seat, i, rules = unitsOf(s, seat)[i].rules ?? []) {
     const cells = reachable(s, seat, i);
-    const options = attackOptions(s, seat, i, cells);
+    const all = attackOptions(s, seat, i, cells);
+    const moves = unitsOf(s, seat)[i].moves;
+    const options = all.filter(o => isAttack(moves[o.move]));
     const rule = rules.find(r => conditionMet(s, seat, i, r.cond, options));
-    return { ...planAction(s, seat, i, rule?.act ?? 'nearest', cells, options), rule: rule ? rules.indexOf(rule) : null };
+    return { ...planAction(s, seat, i, rule?.act ?? 'nearest', cells, all), rule: rule ? rules.indexOf(rule) : null };
 }
 
 // 決着の判定用：残りHPの割合の合計

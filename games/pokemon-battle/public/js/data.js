@@ -157,6 +157,7 @@ export function moveRangeOf(speciesId) {
 }
 
 // 戦術ルールの条件と行動
+// 版1の条件と行動（版2で足したものは下の CONDITIONS2・ACTIONS2）
 export const CONDITIONS = {
     inRange: '射程内に敵がいる',
     lowHp: '自分のHPが30%以下',
@@ -190,3 +191,134 @@ export const MAPS = [
 export function startCell(seat, i) {
     return seat === 0 ? { x: 1 + i, y: H - 1 } : { x: W - 2 - i, y: 0 };
 }
+
+/* ---- ここから決まりの版2（options.rules = 2）で使うもの。版1は上の内容だけで動く ---- */
+
+export const RULES_VERSION = 2;   // 新しく始める対戦の版
+export const MOVE_SLOTS2 = 4;
+export const STAB = 1.5;          // 技とポケモンのタイプが同じときの倍率
+export const GRASS_ACC = 0.75;    // 草むらにいる相手への命中の倍率
+export const PARALYZE_STUCK = 0.25;
+export const PARALYZE_SLOW = 2;
+export const THAW = 0.2;
+export const MAX_FROZEN = 3;      // こおりは、この回数めの自分のフェイズには必ずとける
+
+// 補助の技（cat は st）。self は自分に使う技。status は相手にかける状態異常、boost は能力の段階、heal は回復する割合
+Object.assign(MOVES, {
+    swordsdance: { name: 'つるぎのまい', type: 'normal', cat: 'st', acc: 100, range: 0, self: true, boost: { atk: 2 } },
+    nastyplot: { name: 'わるだくみ', type: 'dark', cat: 'st', acc: 100, range: 0, self: true, boost: { spa: 2 } },
+    calmmind: { name: 'めいそう', type: 'psychic', cat: 'st', acc: 100, range: 0, self: true, boost: { spa: 1, spd: 1 } },
+    bulkup: { name: 'ビルドアップ', type: 'fighting', cat: 'st', acc: 100, range: 0, self: true, boost: { atk: 1, def: 1 } },
+    curse: { name: 'のろい', type: 'ghost', cat: 'st', acc: 100, range: 0, self: true, boost: { atk: 1, def: 1 } },
+    irondefense: { name: 'てっぺき', type: 'steel', cat: 'st', acc: 100, range: 0, self: true, boost: { def: 2 } },
+    dragondance: { name: 'りゅうのまい', type: 'dragon', cat: 'st', acc: 100, range: 0, self: true, boost: { atk: 1, spe: 1 } },
+    recover: { name: 'じこさいせい', type: 'normal', cat: 'st', acc: 100, range: 0, self: true, heal: 0.5 },
+    roost: { name: 'はねやすめ', type: 'flying', cat: 'st', acc: 100, range: 0, self: true, heal: 0.5 },
+    synthesis: { name: 'こうごうせい', type: 'grass', cat: 'st', acc: 100, range: 0, self: true, heal: 0.5 },
+    protect: { name: 'まもる', type: 'normal', cat: 'st', acc: 100, range: 0, self: true, protect: true },
+    thunderwave: { name: 'でんじは', type: 'electric', cat: 'st', acc: 90, range: 3, status: 'par' },
+    toxic: { name: 'どくどく', type: 'poison', cat: 'st', acc: 90, range: 2, status: 'tox' },
+    willowisp: { name: 'おにび', type: 'fire', cat: 'st', acc: 85, range: 2, status: 'brn' }
+});
+
+// 版2の追加効果（実際の技の確率）。status・foe（相手の能力）・self（自分の能力）は chance %、recoil は与えたダメージの割合、sure は必ず当たる
+export const EFFECTS = {
+    bodyslam: { status: 'par', chance: 30 },
+    flamethrower: { status: 'brn', chance: 10 },
+    fireblast: { status: 'brn', chance: 10 },
+    firepunch: { status: 'brn', chance: 10 },
+    firefang: { status: 'brn', chance: 10 },
+    thunderbolt: { status: 'par', chance: 10 },
+    thunder: { status: 'par', chance: 30 },
+    thunderpunch: { status: 'par', chance: 10 },
+    wildcharge: { recoil: 0.25 },
+    energyball: { foe: { spd: -1 }, chance: 10 },
+    icebeam: { status: 'frz', chance: 10 },
+    blizzard: { status: 'frz', chance: 10 },
+    icepunch: { status: 'frz', chance: 10 },
+    icefang: { status: 'frz', chance: 10 },
+    aurasphere: { sure: true },
+    focusblast: { foe: { spd: -1 }, chance: 10 },
+    sludgebomb: { status: 'psn', chance: 30 },
+    earthpower: { foe: { spd: -1 }, chance: 10 },
+    psychic: { foe: { spd: -1 }, chance: 10 },
+    bugbuzz: { foe: { spd: -1 }, chance: 10 },
+    shadowball: { foe: { spd: -1 }, chance: 20 },
+    crunch: { foe: { def: -1 }, chance: 20 },
+    irontail: { foe: { def: -1 }, chance: 30 },
+    meteormash: { self: { atk: 1 }, chance: 20 },
+    flashcannon: { foe: { spd: -1 }, chance: 10 },
+    moonblast: { foe: { spa: -1 }, chance: 30 },
+    playrough: { foe: { atk: -1 }, chance: 10 }
+};
+
+export const STATUSES = {
+    brn: { name: 'やけど', mark: 'や', immune: ['fire'], text: '自分のフェイズの終わりにHPが1/12減り、物理技のダメージが半分' },
+    par: { name: 'まひ', mark: 'ま', immune: ['electric'], text: `移動力が${PARALYZE_SLOW}下がり、フェイズの始めに25%で動けない` },
+    psn: { name: 'どく', mark: 'ど', immune: ['poison', 'steel'], text: '自分のフェイズの終わりにHPが1/8減る' },
+    tox: { name: 'もうどく', mark: '猛', immune: ['poison', 'steel'], text: '自分のフェイズの終わりに、1/16、2/16…と増えながらHPが減る' },
+    frz: { name: 'こおり', mark: 'こ', immune: ['ice'], text: '動けない。フェイズの始めに20%でとける（3回めは必ず）。ほのお技を受けてもとける' }
+};
+export const STAGE_NAMES = { atk: 'こうげき', def: 'ぼうぎょ', spa: 'とくこう', spd: 'とくぼう', spe: '移動力' };
+
+export const TERRAINS = {
+    grass: { name: '草むら', mark: '草', text: 'ここにいるポケモンは、技が当たりにくい（命中×0.75）' },
+    water: { name: '水', mark: '水', text: 'みず・ひこう以外は、入るのに移動力を2使う' },
+    high: { name: '高台', mark: '高', text: 'ここから撃つと、射程2以上の技の射程が+1' }
+};
+
+// 版2で足せる補助の技と、最初の4つ
+const KIT = {
+    venusaur: [['toxic', 'synthesis'], ['energyball', 'sludgebomb', 'earthpower', 'synthesis']],
+    charizard: [['roost', 'willowisp'], ['flamethrower', 'airslash', 'fireblast', 'roost']],
+    blastoise: [['protect', 'toxic'], ['surf', 'icebeam', 'darkpulse', 'protect']],
+    pikachu: [['thunderwave', 'nastyplot'], ['thunderbolt', 'thunder', 'irontail', 'thunderwave']],
+    gengar: [['willowisp', 'nastyplot'], ['shadowball', 'sludgebomb', 'focusblast', 'willowisp']],
+    snorlax: [['curse', 'protect'], ['bodyslam', 'earthquake', 'crunch', 'curse']],
+    dragonite: [['dragondance', 'roost'], ['dragonclaw', 'earthquake', 'thunderpunch', 'dragondance']],
+    gyarados: [['dragondance', 'thunderwave'], ['waterfall', 'crunch', 'icefang', 'dragondance']],
+    lapras: [['toxic', 'protect'], ['surf', 'icebeam', 'thunder', 'toxic']],
+    alakazam: [['calmmind', 'recover'], ['psychic', 'shadowball', 'dazzlinggleam', 'recover']],
+    machamp: [['bulkup', 'protect'], ['crosschop', 'rockslide', 'thunderpunch', 'bulkup']],
+    golem: [['irondefense', 'toxic'], ['earthquake', 'stoneedge', 'firepunch', 'irondefense']],
+    arcanine: [['willowisp', 'protect'], ['flamethrower', 'crunch', 'wildcharge', 'willowisp']],
+    jolteon: [['thunderwave', 'protect'], ['thunderbolt', 'shadowball', 'bugbuzz', 'thunderwave']],
+    scizor: [['swordsdance', 'roost'], ['xscissor', 'ironhead', 'brickbreak', 'swordsdance']],
+    tyranitar: [['dragondance', 'thunderwave'], ['stoneedge', 'crunch', 'earthquake', 'dragondance']],
+    lucario: [['nastyplot', 'irondefense'], ['aurasphere', 'flashcannon', 'dragonpulse', 'nastyplot']],
+    garchomp: [['swordsdance', 'protect'], ['dragonclaw', 'earthquake', 'stoneedge', 'swordsdance']],
+    gardevoir: [['calmmind', 'willowisp'], ['psychic', 'moonblast', 'thunderbolt', 'calmmind']],
+    metagross: [['irondefense', 'protect'], ['meteormash', 'zenheadbutt', 'earthquake', 'protect']],
+    sylveon: [['calmmind', 'protect'], ['moonblast', 'hypervoice', 'shadowball', 'calmmind']],
+    weavile: [['swordsdance', 'protect'], ['iciclecrash', 'nightslash', 'brickbreak', 'swordsdance']],
+    sceptile: [['swordsdance', 'toxic'], ['energyball', 'dragonpulse', 'focusblast', 'toxic']],
+    mimikyu: [['swordsdance', 'willowisp'], ['playrough', 'shadowclaw', 'zenheadbutt', 'swordsdance']]
+};
+for (const [id, [support, set]] of Object.entries(KIT)) Object.assign(SPECIES[id], { support, set });
+
+// 版2で選べる技（版1の pool に、補助の技を足したもの）
+export const poolOf = (id, ver = 1) => (ver >= 2 ? [...SPECIES[id].pool, ...SPECIES[id].support] : SPECIES[id].pool);
+
+export const CONDITIONS2 = { ...CONDITIONS, canKo: 'たおせる敵が射程内', weakness: '弱点をつける敵が射程内' };
+export const ACTIONS2 = { ...ACTIONS, heal: '回復・まもる', support: '補助技を使う' };
+export const conditionsOf = (ver = 1) => (ver >= 2 ? CONDITIONS2 : CONDITIONS);
+export const actionsOf = (ver = 1) => (ver >= 2 ? ACTIONS2 : ACTIONS);
+export const DEFAULT_RULES2 = [
+    { cond: 'lowHp', act: 'heal' },
+    { cond: 'inRange', act: 'weakest' },
+    { cond: 'always', act: 'nearest' }
+];
+
+// 版2のマップ。半分だけを書き、点対称の残りを作る（両軍の条件をそろえる）
+const mirrored = (half = []) => half.flatMap(([x, y]) => [[x, y], [W - 1 - x, H - 1 - y]]);
+const map2 = (name, { rock, grass, water, high }) => ({ name, blocks: mirrored(rock), grass: mirrored(grass), water: mirrored(water), high: mirrored(high) });
+export const MAPS2 = [
+    map2('くさはら', { rock: [[2, 4], [6, 4]], grass: [[0, 3], [1, 3], [4, 4]] }),
+    map2('いわば', { rock: [[3, 3], [0, 4], [5, 4]], high: [[1, 4], [6, 3]] }),
+    map2('もり', { rock: [[1, 3], [3, 4], [6, 2]], grass: [[0, 4], [1, 4], [2, 5], [5, 3]] }),
+    map2('かわべ', { water: [[0, 4], [1, 4], [2, 4], [5, 4]], grass: [[3, 3], [6, 3]] }),
+    map2('みずうみ', { water: [[2, 4], [3, 4], [4, 4]], high: [[0, 3], [7, 3]] }),
+    map2('たかだい', { rock: [[1, 3], [6, 3]], grass: [[0, 5], [2, 3]], high: [[3, 4], [4, 4]] }),
+    map2('しつげん', { rock: [[4, 3]], grass: [[1, 4], [2, 4], [5, 3]], water: [[3, 3], [7, 4]] })
+];
+export const mapsOf = (ver = 1) => (ver >= 2 ? MAPS2 : MAPS);
