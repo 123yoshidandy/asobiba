@@ -19,6 +19,8 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
+import { withClockUI, clockSetting } from './clock-ui.js';
+import { FISCHER_PRESETS } from './clock-kit.js';
 
 const GAME = 'dots-and-boxes';
 
@@ -67,7 +69,7 @@ function segmentDistance(pt, { x1, y1, x2, y2 }) {
 
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export default class UI {
+class UI {
     constructor() {
         this.settings = loadSettings();
         this.controller = null;
@@ -99,7 +101,8 @@ export default class UI {
                 { key: 'size', label: '盤の大きさ', options: SIZES.map(n => ({ value: n, label: SIZE_LABELS[n] })) },
                 { key: 'shape', label: '盤の形', options: SHAPES.map(value => ({ value, label: SHAPE_NAMES[value] })) },
                 { key: 'rule', label: 'ルール', options: [{ value: 'standard', label: 'ふつう' }, { value: 'misere', label: '逆ルール' }] },
-                { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }
+                { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] },
+                { ...clockSetting(FISCHER_PRESETS), label: '持ち時間（2人のとき）' }
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
@@ -262,6 +265,8 @@ export default class UI {
         document.querySelectorAll('#shape button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.shape === this.settings.shape)));
         document.querySelectorAll('#rule button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.rule === this.settings.rule)));
         document.querySelectorAll('#level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === this.settings.level)));
+        $('more-settings').hidden = this.settings.count > 2; // 中身は持ち時間だけ（2人のときだけ使える）
+        $('clock-note').hidden = this.settings.count === 2;  // 隠した理由を代わりに出す
     }
 
     startNew() {
@@ -649,7 +654,9 @@ export default class UI {
         else title = mine ? '同点で1位' : `${v.winners.map(w => this.nameOf(w)).join('・')}の勝ち`;
         $('result-title').textContent = title;
         // 逆ルールは、四角が少ない順
-        $('result-note').hidden = !v.misere;
+        const timedOut = v.timedOut ?? null;
+        $('result-note').hidden = !v.misere && timedOut === null;
+        $('result-note').textContent = timedOut === null ? '四角が少ない人の勝ち' : `${this.nameOf(timedOut)}の時間切れ`;
         const ranked = [...v.players].sort((a, b) => (v.misere ? a.score - b.score : b.score - a.score) || a.id - b.id);
         $('result-scores').innerHTML = ranked.map(p => `<li class="${v.winners.includes(p.id) ? 'won' : ''}">${art.seatBadge(p.id)}<span class="name">${escapeHtml(this.nameOf(p.id))}</span><b class="score">${p.score}</b></li>`).join('');
         $('result').showModal();
@@ -664,3 +671,6 @@ export default class UI {
         this.toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
     }
 }
+
+// 持ち時間の選択・対局の時計・時間切れの表示・遊び方は clock-ui.js
+export default withClockUI(UI, { game: 'dots-and-boxes', notify: () => music.play('notify') });

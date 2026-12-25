@@ -12,12 +12,13 @@ import { SIZES, SHAPES } from '../../public/js/rules.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn, PROFILES, normalizeLevel } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
+import { withClockDefinition, FISCHER_PRESETS } from '../../public/js/clock-kit.js';
 
 const normalizeRule = (rule, fallback = 'standard') => (rule === 'misere' || rule === 'standard' ? rule : fallback);
 const normalizeShape = (shape, fallback = 'square') => (SHAPES.includes(shape) ? shape : fallback);
 const normalizeSize = (size, fallback = DEFAULT_SIZE) => (SIZES.includes(size) ? size : fallback);
 
-export default {
+const definition = {
     minPlayers: 2,
     maxPlayers: 4,
     allowCpu: true,
@@ -67,7 +68,8 @@ export default {
     // CPU の手番なら進める
     cpu: {
         needsStep: (game) => isCpuTurn(game),
-        step: (game) => runCpuStep(game, game.current, PROFILES[game.level ?? 'normal']),
+        // 持ち時間の残りが少ないときは「やさしい」（clock-kit.js が player.cpuLevel に入れる）
+        step: (game) => runCpuStep(game, game.current, PROFILES[game.players[game.current].cpuLevel ?? game.level ?? 'normal']),
         progress: (game) => game.commands.length
     },
 
@@ -75,3 +77,6 @@ export default {
     // 切断は戻ってくるかもしれないので待つ
     onPlayerGone: cpuTakesOver()
 };
+
+// ロビーの設定に持ち時間を足し、サーバーの時計で判定する（clock-kit.js）
+export default withClockDefinition(definition, FISCHER_PRESETS);
