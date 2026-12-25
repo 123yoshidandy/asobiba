@@ -45,7 +45,8 @@ const MARKS = {
     S: (ctx, s) => { ctx.moveTo(-s * .22, s * .22); ctx.lineTo(s * .22, -s * .22); },
     Z: (ctx, s) => { ctx.moveTo(-s * .22, -s * .22); ctx.lineTo(s * .22, s * .22); },
     J: (ctx, s) => { ctx.moveTo(-s * .16, -s * .2); ctx.lineTo(-s * .16, s * .2); ctx.moveTo(s * .16, -s * .2); ctx.lineTo(s * .16, s * .2); },
-    L: (ctx, s) => { ctx.moveTo(-s * .22, 0); ctx.lineTo(s * .22, 0); ctx.moveTo(0, -s * .22); ctx.lineTo(0, s * .22); }
+    L: (ctx, s) => { ctx.moveTo(-s * .22, 0); ctx.lineTo(s * .22, 0); ctx.moveTo(0, -s * .22); ctx.lineTo(0, s * .22); },
+    G: (ctx, s) => { ctx.moveTo(-s * .24, -s * .02); ctx.lineTo(s * .02, -s * .02); ctx.moveTo(-s * .02, s * .2); ctx.lineTo(s * .24, s * .2); }
 };
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -226,9 +227,10 @@ export function drawBoard(ctx, scene) {
     panel(ctx, holdX, boardY, SIDE, 3.2 * CELL, 'ホールド');
     if (scene.hold) drawMini(ctx, scene.hold, holdX + SIDE / 2, boardY + 2.05 * CELL, CELL * 0.6, { alpha: scene.holdUsed ? 0.35 : 1 });
     // 次
-    const nextHeight = (NEXT_COUNT * 2.3 + 0.9) * CELL;
+    const nextCount = scene.nextCount ?? NEXT_COUNT;   // 対戦は、下に相手の盤を置くので少なく出す
+    const nextHeight = (nextCount * 2.3 + 0.9) * CELL;
     panel(ctx, nextX, boardY, SIDE, nextHeight, 'つぎ');
-    (scene.next ?? []).slice(0, NEXT_COUNT).forEach((type, i) => {
+    (scene.next ?? []).slice(0, nextCount).forEach((type, i) => {
         const small = cols > COLS ? 0.8 : 1;   // 5 マスは、欄に収まるように小さく
         drawMini(ctx, type, nextX + SIDE / 2, boardY + (1.55 + i * 2.3) * CELL, CELL * (i === 0 ? 0.64 : 0.52) * small);
     });

@@ -5,12 +5,14 @@
  *   マラソン・2分アタックは得点が高いほど、40列ランは 40 列を消したタイム（フレーム。60 で 1 秒）が短いほどよい
  * 遊び方（5 マス・見えない）を変えたゲームは、variants['penta'・'invisible'・'penta-invisible'] に、同じ形で分けて残す（遊んだときだけ作る）
  * 協力は variants['coop-two'・'coop-cpu']（2人・CPU と）
+ * CPU との対戦は versus[強さ] に { played, won, lost }（遊んだときだけ作る。引き分けは played だけ）
  * 1ゲームは、終わりまで遊んだとき（出口がふさがれた・40 列を消した・2 分が経った。途中でやめたものは数えない）
  */
 
 import { FPS, SPRINT_LINES, variantKey } from './game.js';
 
 const VARIANT_KEYS = ['penta', 'invisible', 'penta-invisible', 'coop-two', 'coop-cpu'];
+const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 
 const count = (value) => (Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0);
 
@@ -28,6 +30,10 @@ export function normalizeStats(raw) {
     for (const key of VARIANT_KEYS) {
         const slot = raw.variants?.[key];
         if (slot && typeof slot === 'object') (stats.variants ??= {})[key] = normalizeModes(slot);
+    }
+    for (const level of Object.keys(LEVELS)) {
+        const slot = raw.versus?.[level];
+        if (slot && typeof slot === 'object') (stats.versus ??= {})[level] = { played: count(slot.played), won: count(slot.won), lost: count(slot.lost) };
     }
     return stats;
 }
@@ -48,6 +54,14 @@ function normalizeModes(raw) {
  * 40 列ランは、40 列を消したときだけタイムを残す（消せなかった回は回数だけ）。得点 0・消した列 0 のゲームは、最高を更新しない
  */
 export function recordGame(stats, result) {
+    if (result.versus) {
+        const slot = ((stats.versus ??= {})[result.versus] ??= { played: 0, won: 0, lost: 0 });
+        stats.played++;
+        slot.played++;
+        if (result.won) slot.won++;
+        else if (!result.draw) slot.lost++;
+        return { best: false };
+    }
     if (!stats[result.mode]) return { best: false };
     const key = variantKey(result);
     if (key) {
@@ -95,6 +109,10 @@ export function formatFrames(frames) {
 
 // モードごとの、タイトル画面の「最高」の一言
 export function bestText(stats, mode, flags = null) {
+    if (flags?.versus) {
+        const slot = stats.versus?.[flags.versus];
+        return slot ? `CPU（${LEVELS[flags.versus]}）に ${slot.won}勝 ${slot.lost}敗` : 'まだ遊んでいません';
+    }
     const key = variantKey(flags);
     const m = (key ? stats.variants?.[key] : stats)?.[mode];
     if (!m || !m.played) return 'まだ遊んでいません';
