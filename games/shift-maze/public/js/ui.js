@@ -186,10 +186,15 @@ export default class UI {
         $('#spare').addEventListener('click', () => this.rotate());
         $('#actions').addEventListener('click', (event) => {
             const act = event.target.closest('button[data-act]')?.dataset.act;
+            // 決定や「ねらいを見る」の直後の2回目の押しは、同じ場所に出た次のボタンに当たるので捨てる（キーボードは detail が 0）
+            if (event.detail > 0 && performance.now() - this.actedAt < 400) return;
             if (act === 'go') this.go();
             else if (act === 'rotate') this.rotate();
             else if (act === 'cancel') this.cancel();
-            else if (act === 'reveal') this.controller?.reveal();
+            else if (act === 'reveal') {
+                this.actedAt = performance.now();
+                this.controller?.reveal();
+            }
             else if (act === 'result') $('#result').showModal();
             else if (act === 'again') $('#again').click();
         });
@@ -257,6 +262,7 @@ export default class UI {
     go() {
         const { slot, rot, to } = this.sel;
         if (!this.myTurn() || slot === null || to === null) return;
+        this.actedAt = performance.now();
         this.controller?.send({ type: 'turn', slot, rot, to });
     }
 

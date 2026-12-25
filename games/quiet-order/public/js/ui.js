@@ -49,6 +49,10 @@ export default class UI extends Shell {
         });
         ['#open-help-game', '#open-log'].forEach(id => $(id).addEventListener('click', () => this.setPaused(true)));
         document.addEventListener('visibilitychange', () => { if (document.hidden) this.setPaused(true); });
+        // 「準備OK」や「出す」の直後の2回目の押しは、同じ場所に出た次の札の「出す」に当たるので捨てる（キーボードは detail が 0）
+        $('#actions').addEventListener('click', (event) => {
+            if (event.detail > 0 && performance.now() - this.sentAt < 400) event.stopPropagation();
+        }, true);
     }
 
     setPaused(paused) {
@@ -84,6 +88,7 @@ export default class UI extends Shell {
         if (el.dataset.tap === 'resume') return this.setPaused(false);
         if (!this.canAct()) return undefined;
         this.hint = null;
+        this.sentAt = performance.now();
         if (el.dataset.tap === 'ready') this.controller.send({ type: 'ready' });
         else if (el.dataset.tap === 'play') this.controller.send({ type: 'play', card: this.view.hand[0] });
         return undefined;

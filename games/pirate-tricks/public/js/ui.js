@@ -101,7 +101,9 @@ export default class UI extends TableUI {
         if (!this.canAct()) return;
         const target = event.target.closest('button');
         if (!target) return;
-        if (target.dataset.bid !== undefined) return this.controller.send({ type: 'bid', value: Number(target.dataset.bid) });
+        // 操作した直後の2回目の押しは、同じ場所に出た次のボタンに当たるので捨てる（キーボードは detail が 0）
+        if (event.detail > 0 && performance.now() - this.sentAt < 400) return;
+        if (target.dataset.bid !== undefined) return this.send({ type: 'bid', value: Number(target.dataset.bid) });
         if (target.dataset.act === 'play') return this.playSelected(target.dataset.as);
         const card = target.dataset.card;
         if (!card || this.view.phase !== 'play') return;
@@ -116,7 +118,12 @@ export default class UI extends TableUI {
         const card = this.sel;
         if (!card) return;
         this.sel = null;
-        this.controller.send(as ? { type: 'play', card, as } : { type: 'play', card });
+        this.send(as ? { type: 'play', card, as } : { type: 'play', card });
+    }
+
+    send(command) {
+        this.sentAt = performance.now();
+        this.controller.send(command);
     }
 
     applyHint(command) {

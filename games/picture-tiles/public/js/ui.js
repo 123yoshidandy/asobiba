@@ -109,8 +109,10 @@ export default class UI extends TableUI {
         const act = target.dataset.act;
         if (act === 'table') return $('#yaku').showModal();
         if (!this.canAct()) return;
+        // 操作した直後の2回目の押しは、同じ場所に出た次のボタンに当たるので捨てる（キーボードは detail が 0）
+        if (event.detail > 0 && performance.now() - this.sentAt < 400) return;
         if (act === 'discard') return this.discardSelected();
-        if (act) return this.controller.send({ type: act });
+        if (act) return this.send({ type: act });
         if (!target.dataset.tile || this.view.phase !== 'discard') return;
         const index = [...target.parentElement.children].indexOf(target);
         if (this.sel === index) return this.discardSelected();
@@ -123,7 +125,12 @@ export default class UI extends TableUI {
         const tile = this.view.hand[this.sel];
         if (tile === undefined) return;
         this.sel = null;
-        this.controller.send({ type: 'discard', tile });
+        this.send({ type: 'discard', tile });
+    }
+
+    send(command) {
+        this.sentAt = performance.now();
+        this.controller.send(command);
     }
 
     applyHint(command) {
