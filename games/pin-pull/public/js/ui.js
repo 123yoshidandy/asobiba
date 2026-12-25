@@ -134,6 +134,12 @@ export default class UI extends Shell {
 
     animating() { return Boolean(this.anim); }
 
+    // 玉が落ちている間に戻る・閉じると、結果がまだ記録されていないので、ここで記録する
+    persist() {
+        if (this.state && this.state.phase !== 'play') this.record();
+        else super.persist();
+    }
+
     tick() {
         if (!this.anim) return;
         this.anim.t += SPEED;
