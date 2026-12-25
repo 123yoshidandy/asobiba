@@ -26,6 +26,8 @@ import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
+import { recordText } from './notation.js';
+import { showRecordCopy } from './record-copy.js';
 import { withClockUI, clockSetting } from './clock-ui.js';
 import { FISCHER_PRESETS } from './clock-kit.js';
 
@@ -562,6 +564,7 @@ class UI {
             <p>置けるマスが光ります。押すと置きます。右上の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
             <p>相手が返した石には、次に自分が打つまで細い輪が付きます（目隠しのときは出ません）。パスした側の欄には、次の手まで「パス」と出ます。</p>
             <p>終わったあとは、右上の「もう一度」「結果」が使えます。石の数の欄の左右の矢印で、手順を1手ずつ見返せます。見返している間は、下の欄の ◆ が、形勢が大きく動いた「分かれ目」です。「次の分かれ目へ」で飛ぶと、ほかによさそうだった手を盤に示します（読みは CPU と同じで、正しいとはかぎりません）。</p>
+            <p>結果の窓の「棋譜をコピー」で、置いたマスの並びを文字でコピーできます（ふつうの最初の配置の盤で打った対局だけ）。</p>
             <h3 data-tab="特別な手">特別な手</h3>
             <p>タイトル画面（オンラインはロビー）の<b>特別な手</b>をオンにすると、始まるときに<b>札が1人1枚</b>配られます。札は盤の下に出て、相手にも見えます。<b>1局に1度だけ</b>、${CARD_FROM + 1}手目から、自分の番に「使う」を押してからマスを押します。使わなければ、ふつうのリバーシです。</p>
             <ul>${Object.values(CARDS).map(c => `<li><b>${c.name}</b>：${c.desc}</li>`).join('')}</ul>
@@ -773,6 +776,7 @@ class UI {
         $('#result-text').innerHTML = v.numbers
             ? `<span class="score">${stoneSvg(1)}${v.scores[bs]}点</span><span class="score">${stoneSvg(2)}${v.scores[1 - bs]}点</span><small>返した石の番号の合計</small>`
             : `<span class="score">${stoneSvg(1)}${black}</span><span class="score">${stoneSvg(2)}${white}</span>${v.three ? `<span class="score">${stoneSvg(4)}${red}</span>` : ''}${empty ? `<small>空き ${empty}（どちらも置けないので終わり）</small>` : ''}${v.misere ? '<small>ミゼール：少ない方が勝ち</small>' : ''}`;
+        showRecordCopy($('#record-copy'), recordText(v, { level: this.controller?.game?.players.find(p => p.isCPU)?.cpuLevel }));
         $('#result').showModal();
     }
 
