@@ -48,6 +48,7 @@ export function createCommandBattle({ seed, tactics, manual }) {
         }
         return { spawns, orders: armOrders({ own: mine, enemy }, own) };
     };
+    commander.boost = own.boost; // 兵器の強化は、指揮でも使う
     battle = createBattle({ seed, tactics: [commander, normalizeTactic(tactics[1])] });
     return battle;
 }

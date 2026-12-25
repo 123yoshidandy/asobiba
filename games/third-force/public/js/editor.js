@@ -17,6 +17,7 @@ import {
     WHO_NAMES, LIFE_WHO_NAMES, FORMATION_NAMES, CLASS_NAMES
 } from './rules-text.js';
 import { armSvg } from './art.js';
+import { BOOST_NAMES, BOOST_MAX_LEVEL, BOOST_TOTAL, boostStats, boostUsed, specOf } from './boost.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -79,9 +80,38 @@ export function createEditor({ onChange = () => {}, onSound = () => {} } = {}) {
 
     // ---------- 兵器の動き ----------
 
+    // 強化の点（兵器の動きの上に残りを出す）
+    function boostHead() {
+        const used = boostUsed(draft.boost);
+        return `<div class="boost-head"><span>強化の点　残り <b>${BOOST_TOTAL - used}</b>/${BOOST_TOTAL}</span>
+            <button type="button" class="tertiary small" id="boost-reset"${used ? '' : ' disabled'}>全部戻す</button></div>
+            <p class="note">兵種ごとの項目に、1つ${BOOST_MAX_LEVEL}段階まで振れます。勝ち抜きと指揮でも効きます（オンラインでは使えません）。</p>`;
+    }
+
+    function boostRows(type) {
+        const left = BOOST_TOTAL - boostUsed(draft.boost);
+        return `<div class="boosts">${boostStats(type).map((stat) => {
+            const level = draft.boost?.[type]?.[stat] ?? 0;
+            const button = (delta, label, off) => `<button type="button" data-boost="${type}" data-stat="${stat}" data-delta="${delta}" aria-label="${ARMS[type].name}の${BOOST_NAMES[stat]}を${label}"${off ? ' disabled' : ''}>${delta > 0 ? '＋' : '−'}</button>`;
+            return `<div class="boost${level ? ' on' : ''}"><span>${BOOST_NAMES[stat]}</span>${button(-1, '下げる', level <= 0)}
+                <output>${level}</output>${button(1, '上げる', level >= BOOST_MAX_LEVEL || left <= 0)}</div>`;
+        }).join('')}</div>`;
+    }
+
+    function changeBoost(type, stat, delta) {
+        const boost = structuredClone(draft.boost ?? {});
+        const level = (boost[type]?.[stat] ?? 0) + delta;
+        if (level < 0 || level > BOOST_MAX_LEVEL || boostUsed(boost) + delta > BOOST_TOTAL) return;
+        (boost[type] ??= {})[stat] = level;
+        if (!level) delete boost[type][stat];
+        if (!Object.keys(boost[type]).length) delete boost[type];
+        if (Object.keys(boost).length) draft.boost = boost;
+        else delete draft.boost;
+    }
+
     function renderArms() {
-        return ARM_TYPES.map((type) => {
-            const a = ARMS[type];
+        return boostHead() + ARM_TYPES.map((type) => {
+            const a = specOf(type, draft.boost);
             const card = draft.arms[type];
             const keepOptions = KEEP_FROM.map((k) => `<option value="${k}"${k === card.keepFrom ? ' selected' : ''}>${esc(armName(k))}</option>`).join('');
             const seg = (key, options, current, label) => `<div class="segmented" role="radiogroup">${options.map((v) =>
@@ -89,6 +119,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {} } = {}) {
             return `<div class="arm-card">
                 <div class="arm-head">${armSvg(type, 0, { size: 32 })}<b>${a.name}</b><span class="cost">${a.cost}</span></div>
                 <div class="arm-stats">体力 ${a.life}・攻撃 ${a.attack}・射程 ${a.range}・弾 ${a.bullets}・速さ ${a.speed}${a.onAir ? '・空' : ''}　${esc(a.note)}</div>
+                ${boostRows(type)}
                 <div class="setting"><span>進む先</span>${seg('advance', ADVANCES, card.advance, (v) => ADVANCE_NAMES[v])}</div>
                 <div class="setting"><span>間合い</span><select class="select" data-arm="${type}" data-key="keepFrom" aria-label="間合いを取る相手">${keepOptions}</select>
                     ${card.keepFrom === 'none' ? '' : seg('keepDist', KEEP_DISTS, card.keepDist, (v) => v)}</div>
@@ -290,6 +321,14 @@ export function createEditor({ onChange = () => {}, onSound = () => {} } = {}) {
         if (button.id === 'add-formation') {
             draft.formations.push([{ type: 'infantry', y: 40 }, { type: 'infantry', y: 60 }]);
             return finish('place');
+        }
+        if (button.id === 'boost-reset') {
+            delete draft.boost;
+            return finish('cancel');
+        }
+        if (d.boost) {
+            changeBoost(d.boost, d.stat, Number(d.delta));
+            return finish('select');
         }
         if (d.arm) {
             const card = draft.arms[d.arm];

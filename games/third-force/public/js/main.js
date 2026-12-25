@@ -26,6 +26,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
+import { withoutBoost } from './boost.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -710,7 +711,7 @@ function renderSubmit(view) {
 function submitOnline() {
     const tactic = tacticRef($('submit-tactic').value);
     if (!tactic || !onlineController) return;
-    if (onlineController.send({ type: 'submit', tactic: encodeTactic(tactic) }) !== false) music.play('place');
+    if (onlineController.send({ type: 'submit', tactic: encodeTactic(withoutBoost(tactic)) }) !== false) music.play('place');
 }
 
 // ---------- 勝ち抜き ----------
@@ -854,7 +855,9 @@ function setup() {
         const ref = settings.tactic;
         const own = rulesets.find((r) => r.id === ref);
         if (run.origin === 'online') online.leave();
-        openEditor(tactic, own && JSON.stringify(own.tactic) === JSON.stringify(tactic) ? own.id : null);
+        // オンラインの記録は強化を外してあるので、外して同じなら、保存してある戦術を開く
+        const same = own && JSON.stringify(run.origin === 'online' ? withoutBoost(own.tactic) : own.tactic) === JSON.stringify(tactic);
+        openEditor(same ? own.tactic : tactic, same ? own.id : null);
     });
     $('share-battle').addEventListener('click', () => openShare('この対戦を共有', `${baseUrl()}#b=${encodeRecord(run.record)}`));
     $('result-home').addEventListener('click', () => {
