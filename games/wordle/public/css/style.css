@@ -1065,7 +1065,7 @@ body.in-room .solo-only {
     font-size: 13px;
 }
 
-#online-rooms {
+.online-room-list {
     list-style: none;
     display: flex;
     flex-direction: column;
@@ -1074,12 +1074,12 @@ body.in-room .solo-only {
     overflow-y: auto;
 }
 
-#online-rooms .room-empty {
+.online-room-list .room-empty {
     padding: 8px 2px;
     color: var(--muted);
 }
 
-#online-rooms button {
+.online-room-list button {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -1094,7 +1094,7 @@ body.in-room .solo-only {
     text-align: left;
 }
 
-#online-rooms .room-meta {
+.online-room-list .room-meta {
     color: var(--muted);
     font-size: 13px;
     font-weight: 500;
@@ -1266,3 +1266,14 @@ body.no-hint #hint {
 :is(.tile, .key, .example-tile, .mini-tile, .title-tile):is(.correct, .present) { position: relative; }
 :is(.tile, .key, .example-tile, .mini-tile, .title-tile).correct::before { content: ''; position: absolute; left: 28%; right: 28%; bottom: 7%; height: max(2px, 7%); border-radius: 2px; background: rgba(255, 255, 255, .75); pointer-events: none; }
 :is(.tile, .key, .example-tile, .mini-tile, .title-tile).present::before { content: ''; position: absolute; left: 0; top: 0; width: 30%; height: 24%; clip-path: polygon(0 0, 100% 0, 0 100%); background: rgba(255, 255, 255, .75); pointer-events: none; }
+
+/* 観戦：全員の盤を2列で並べる。自分の盤・キーボード・相手の欄は出さない */
+#watch { display: none; }
+body.spectating #watch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-content: start; width: 100%; height: 100%; overflow-y: auto; }
+body.spectating #board, body.spectating #keyboard, body.spectating #opponents { display: none; }
+body.spectating #message { pointer-events: none; }
+.watch-player { display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-width: 0; padding: 6px; border-radius: 8px; background: var(--panel); border: 1px solid var(--panel-border); }
+.watch-player .mini-row { justify-content: center; }
+.watch-head { display: flex; justify-content: space-between; gap: 4px; min-width: 0; font-size: 13px; }
+.watch-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.watch-status { color: #8fd18a; white-space: nowrap; }

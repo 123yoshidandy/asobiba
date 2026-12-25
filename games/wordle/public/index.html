@@ -107,6 +107,7 @@
 
         <main id="board-area">
             <div id="board"></div>
+            <div id="watch" aria-label="観戦中の盤"></div>
             <div id="message" role="status" aria-live="polite"></div>
         </main>
 
@@ -177,7 +178,7 @@
                 <p>ふつうとハードコアは、オンライン対戦の部屋でも選べます（ほかの遊び方は1人用だけです）。</p>
             </div>
             <p class="rule-note">モードの「熟語」は、漢字2字の熟語を当てます。下のキーの50字でできる熟語が答えで、どの2字の組でも決定できます。回数はふつうが14回、ハードコアが8回で、ほかの遊び方はありません。</p>
-            <p class="rule-note">対戦では、全員が1つずつ答えを出し、そろったらいっせいに結果を公開します。先に当てた人の勝ちです。</p>
+            <p class="rule-note">対戦では、全員が1つずつ答えを出し、そろったらいっせいに結果を公開します。先に当てた人の勝ちです（同じ回に当てたら同着。10回、ハードコアは4回で誰も当てられなければ引き分け）。</p>
             <p class="rule-note">左上の家のボタンでタイトルに戻れます。途中のゲームは、タイトルの「続きから」で再開できます。途中のゲームをやめて新しく始めるには、「はじめる」や新しいゲームのボタンを2回押します。決着したあとは、盤の上に正解が出ます。</p>
         </div>
     </div>
@@ -199,7 +200,11 @@
                     <span>参加できる部屋</span>
                     <button id="online-refresh" type="button" class="secondary-button">一覧を更新</button>
                 </div>
-                <ul id="online-rooms"></ul>
+                <ul id="online-rooms" class="online-room-list"></ul>
+                <div id="online-watch" class="hidden">
+                    <div class="online-rooms-head"><span>観戦できる部屋</span></div>
+                    <ul id="online-watch-rooms" class="online-room-list"></ul>
+                </div>
             </div>
             <div id="online-room" class="hidden">
                 <div class="online-invite-row">

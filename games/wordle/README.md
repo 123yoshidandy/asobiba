@@ -1,11 +1,11 @@
 # 日本語Wordle
 
-## web-games での扱い
+## このリポジトリでの扱い
 
-このゲームは、ゲームの作品集 web-games の `games/wordle/` にあります（もとは単独のリポジトリ）。
+このゲームは、ゲームの作品集 asobiba の `games/wordle/` にあります（もとは単独のリポジトリ）。
 
-- コマンドは web-games の直下で実行する：`npm install`（直下で1回）、`npm test -w games/wordle`、`npm run dev:server -w games/wordle`
-- 部屋の仕組みのサーバー側は、web-games の `packages/netplay-kit/server/` を `netplay-kit/server/*.js` として import する（写しは持たない。esbuild で Lambda 用に1つにまとめる）
+- コマンドはリポジトリの直下で実行する：`npm install`（直下で1回）、`npm test -w games/wordle`、`npm run dev:server -w games/wordle`
+- 部屋の仕組みのサーバー側は、リポジトリの `packages/netplay-kit/server/` を `netplay-kit/server/*.js` として import する（写しは持たない。esbuild で Lambda 用に1つにまとめる）
 - 画面側の `public/js/netplay/` は netplay-kit の写し（ビルドの仕組みがないため）。直すときは netplay-kit で直し、直下で `node packages/netplay-kit/scripts/sync.mjs games/wordle` を実行する（`check` を付けると、手で直されていないかを確かめる）。版は `netplay-kit.lock.json`
 - 公開先は https://123yoshidandy.github.io/asobiba/wordle/。サーバーは全ゲームで1つにまとめたもので、main への push で自動デプロイする（`.github/workflows/deploy-server.yml`。[docs/server-merge.md](../../docs/server-merge.md)）
 - 下の説明のうち、リポジトリ単体のときの手順（`.github/workflows/`・GitHub Pages への公開など）は、もとのリポジトリでの話
@@ -28,6 +28,7 @@
 - オンライン対戦（2〜4人）：全員が同じ答えを当てる。毎ラウンド全員が1つずつ答えを出し、そろったらいっせいに全員の結果（文字と色）を公開する。そのラウンドで当てた人の勝ち（同じラウンドなら同着）、10ラウンドで誰も当てられなければ引き分け
   - 答えの判定はサーバーで行い、答えは決着するまで端末に送らない
   - 部屋はすべて公開で、参加できる部屋の一覧か招待URLで参加する（部屋番号は画面に出さない）。ことば／ポケモン／熟語はロビーでホストが選ぶ。対戦後は全員が「もう一度」を押すと再戦する
+  - 対戦中の部屋は、8人まで観戦できる（一覧の「観戦する」から）。決着するまで打った字と答えは送らず、全員の盤の色だけを2列で見る。決着すると文字も出る
   - 対戦の途中で「部屋を出る」を押すと、ゲーム内の窓で確かめる。対戦中に部屋を出た人は待たずに進める。通信が切れた人は戻るのを待ち、再読み込みすると同じ席に戻る
 - 10回までの推測チャンス（ふつう）
 - 遊び方（モード＝答えの種類とは別。選んだものは次に開いたときも残る。すべてシードから答えが決まり、保存・再現できる）
@@ -60,7 +61,7 @@
 ## 技術スタック
 
 - 画面：HTML / CSS / JavaScript（ES Modules、ビルドなし）
-- オンライン対戦：[netplay-kit](../../packages/netplay-kit) の共通部品（サーバー側は web-games の `packages/netplay-kit` を import し、画面側は `public/js/netplay/` にコピー。版は `netplay-kit.lock.json`）
+- オンライン対戦：[netplay-kit](../../packages/netplay-kit) の共通部品（サーバー側はリポジトリの `packages/netplay-kit` を import し、画面側は `public/js/netplay/` にコピー。版は `netplay-kit.lock.json`）
 - テスト：Vitest（Node 22）
 
 ## フォルダ構成
@@ -97,4 +98,4 @@ npm test
 
 本番のサーバーは、全ゲームで1つのスタック `web-games-online`（東京リージョン）です。main への push で `deploy-server.yml` が配備します（手元からは、直下の `npm run deploy:server`）。詳しくは [docs/server-merge.md](../../docs/server-merge.md)。
 
-netplay-kit を新しい版にするときは、web-games の直下で `node packages/netplay-kit/scripts/sync.mjs games/wordle` を実行します（画面側の写しが更新されます。サーバー側は import しているので、そのまま新しい版になります）。コピーしたファイルは直接直しません。
+netplay-kit を新しい版にするときは、リポジトリの直下で `node packages/netplay-kit/scripts/sync.mjs games/wordle` を実行します（画面側の写しが更新されます。サーバー側は import しているので、そのまま新しい版になります）。コピーしたファイルは直接直しません。

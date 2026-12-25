@@ -101,34 +101,41 @@ export function setupOnline({ onView, onExit, showMessage }) {
         list.replaceChildren(note('探しています…'));
         try {
             const rooms = await client().listRooms();
+            // 対戦中の部屋（観戦できるもの）も取る。取れなくても、入口は使える
+            const watchable = rooms.spectatable ? await client().listRooms({ spectate: true }).catch(() => []) : [];
             if (lobby) return; // 返事を待つ間に部屋に入った
+            el('online-watch').classList.toggle('hidden', watchable.length === 0);
+            el('online-watch-rooms').replaceChildren(...watchable.map(room => roomItem(room, true)));
             if (rooms.length === 0) {
                 list.replaceChildren(note('待っている部屋はありません'));
                 return;
             }
-            list.replaceChildren(...rooms.map(room => {
-                const item = document.createElement('li');
-                const button = document.createElement('button');
-                button.type = 'button';
-                const host = document.createElement('span');
-                host.textContent = `${room.hostName} の部屋`;
-                const meta = document.createElement('span');
-                meta.className = 'room-meta';
-                meta.textContent = [`${room.players}/${room.maxPlayers}人`, MODE_LABELS[room.settings?.mode], VARIANT_LABELS[room.settings?.variant]].filter(Boolean).join('・');
-                button.append(host, meta);
-                button.addEventListener('click', () => join(room.roomCode));
-                item.appendChild(button);
-                return item;
-            }));
+            list.replaceChildren(...rooms.map(room => roomItem(room, false)));
         } catch (e) {
             if (!lobby) list.replaceChildren(note(e.message));
         }
     }
 
+    // 一覧の1行。spectate なら観戦で入る
+    function roomItem(room, spectate) {
+        const item = document.createElement('li');
+        const button = document.createElement('button');
+        button.type = 'button';
+        const host = document.createElement('span');
+        host.textContent = spectate ? `${room.hostName} の部屋を観戦する` : `${room.hostName} の部屋`;
+        const meta = document.createElement('span');
+        meta.className = 'room-meta';
+        meta.textContent = [`${room.players}/${room.maxPlayers}人`, MODE_LABELS[room.settings?.mode], VARIANT_LABELS[room.settings?.variant]].filter(Boolean).join('・');
+        button.append(host, meta);
+        button.addEventListener('click', () => join(room.roomCode, spectate));
+        item.appendChild(button);
+        return item;
+    }
+
     // 一覧の部屋か、招待URLの部屋に入る。断られたら一覧を取り直す（サーバーの断りは error の知らせで出る）
-    async function join(roomCode) {
+    async function join(roomCode, spectate = false) {
         try {
-            await client().enterRoom(roomCode, playerName());
+            await client().enterRoom(roomCode, playerName(), { spectate });
         } catch (e) {
             if (e.fromServer) {
                 invitedCode = null;
@@ -213,10 +220,12 @@ export function setupOnline({ onView, onExit, showMessage }) {
         document.querySelectorAll('.online-mode').forEach(group => group.classList.toggle('hidden', status === 'playing'));
 
         const me = lobby.players.find(player => player.seat === net.seat);
+        const spectator = Boolean(lobby.spectator); // 観戦者は、開始・もう一度・ロビーへを出さない
         el('online-start').classList.toggle('hidden', !(isHost && status === 'lobby'));
-        el('online-ready').classList.toggle('hidden', status !== 'ended');
+        el('online-ready').classList.toggle('hidden', spectator || status !== 'ended');
         el('online-ready').textContent = me?.ready ? '取り消す' : 'もう一度';
-        el('online-back').classList.toggle('hidden', status !== 'ended');
+        el('online-back').classList.toggle('hidden', spectator || status !== 'ended');
+        el('online-leave').textContent = spectator ? '観戦をやめる' : '部屋を出る';
     }
 
     function setupButtons() {
@@ -265,7 +274,7 @@ export function setupOnline({ onView, onExit, showMessage }) {
         el('online-back').addEventListener('click', () => net.backToLobby());
         // 対戦の途中だけ、ゲーム内の窓で確かめる
         el('online-leave').addEventListener('click', () => {
-            if (lobby?.status === 'playing') el('leave-modal').classList.remove('hidden');
+            if (lobby?.status === 'playing' && !lobby.spectator) el('leave-modal').classList.remove('hidden');
             else leaveRoom();
         });
         el('online-leave-yes').addEventListener('click', () => {
