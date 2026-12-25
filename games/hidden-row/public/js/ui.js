@@ -114,6 +114,7 @@ export default class UI {
         this.pick = null;
         this.hint = null;
         this.seen = null;
+        this.lookedAt = null; // オンラインの再戦は同じコントローラーなので、前の対局の「盤を見る」を忘れる
         this.barKey = null;
         this.logLines = [];
         this.logSeen = 0;
@@ -217,6 +218,8 @@ export default class UI {
             const button = event.target.closest('button');
             if (!button || button.disabled) return;
             const { value, act, end } = button.dataset;
+            // 操作した直後の2回目の押しは、同じ場所に出た次のボタンに当たるので捨てる（キーボードは detail が 0）
+            if (event.detail > 0 && performance.now() - this.sentAt < 400) return;
             if (end === 'result') return $('#result').showModal();
             if (end === 'again') return $('#again').click();
             if (act === 'stop') return this.send({ type: 'stop' });
@@ -258,6 +261,7 @@ export default class UI {
         if (!this.canAct()) return;
         this.pick = null;
         this.hint = null;
+        this.sentAt = performance.now();
         this.controller.send(command);
     }
 
