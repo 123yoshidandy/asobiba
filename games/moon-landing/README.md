@@ -15,4 +15,4 @@
 - `public/js/game.js`：ルール（DOM に触れない。60分の1秒の固定の刻み。風の揺れは seed で決まる）。`stages.js`：面
 - `scripts/autopilot.mjs`：自動の操縦（面が降りられることの確かめ）
 - テスト：`npm test -w games/moon-landing`
-- オンライン対戦はない。CPU もいない
+- オンライン（2〜4人・CPU あり）：同じ面と風で、着陸で残した燃料を競う（墜落は0点）。制限は2分半。記録はサーバーが game.js で再生して確かめる（`public/js/race-adapter.js`・solo-race-kit）。ひとりの記録・途中の保存には数えない
