@@ -26,6 +26,13 @@
  *   2人が続けてパスしたら、死に石を決めずに、取った数の多いほうの勝ち（同じなら引き分け）
  * - 2手ずつ（options.double）：黒の最初の手番（置き碁では白の最初の手番）だけ1子、あとは1手番に2子。石取りとは組み合わせない
  *   手番の途中のパスは、残りを打たずに手番を終える（続けてのパスには数えない）。コウは、次の1子にだけ効く
+ * - ファントム碁（options.phantom）：相手の石が見えない。9路・置き石なし。見えない石があって打てない点（石がある・自殺手・コウ）を選ぶと、
+ *   審判がわけを知らせ、手番は移らずに打ち直す（記録に残す。分かった石は known、この手番に打てないと分かった点は refused）。
+ *   取られた点と数は2人に知らせる。死に石を決める段階からは盤を全部見せるので、対局再開はできない
+ *
+ * - ペア碁（options.pair）：4人。2人1組で、黒1→白1→黒2→白2 の順に打つ（パスも1回の番）。相談はしない。ほかの変わった遊び方・持ち時間とは組み合わせない
+ *   席 0〜3 のうち、偶数と奇数がそれぞれ組（sideOf）。current・agreed・lastMove.seat・result.winner は組（0か1）で持ち、記録の playerId だけが打った人の席
+ *   死に石の確定は組ごと。人のいる組は人が確定し、CPU だけの組は CPU が確定する。投了は組の負け
  *
  * 持ち時間（options.clock。clock.js）
  * - 時計が進むのは、打つ段階の手番の人だけ。死に石を決める段階では、どちらの時計も止める
@@ -42,6 +49,8 @@ import { ownership, boardSeed } from './engine.js';
 import { normalizeClock, createClockSides, limitOf, spend } from './clock.js';
 
 export const PLAYERS = 2;
+export const PAIR_PLAYERS = 4;   // ペア碁
+export const PLAYER_COUNTS = [2, 4];   // 入口のページの人数
 const MAX_LOGS = 800;
 const MAX_EVENTS = 150;
 const DEAD_PLAYOUTS = 400;
@@ -64,6 +73,9 @@ export const clockOption = (key) => (Object.hasOwn(CLOCK_PRESETS, key) ? CLOCK_P
 export const CAPTURE_GOALS = [1, 3, 5];
 export const CAPTURE_SIZE = 9;
 export const TORUS_SIZES = [9, 13];
+export const PHANTOM_SIZE = 9;
+const REFUSAL = { occupied: '相手の石があります', suicide: '自殺手は打てません', ko: 'コウなので、すぐには取り返せません' };
+export const refusalText = (reason) => REFUSAL[reason] ?? 'そこには打てません';
 export const VARIANTS = {
     normal: { label: 'ふつう', options: {} },
     onecolor: { label: '一色碁', options: { oneColor: true } },
@@ -71,7 +83,9 @@ export const VARIANTS = {
     capture3: { label: '石取り3子（9路）', options: { capture: 3, size: CAPTURE_SIZE, handicap: 0 } },
     capture5: { label: '石取り5子（9路）', options: { capture: 5, size: CAPTURE_SIZE, handicap: 0 } },
     double: { label: '2手ずつ', options: { double: true } },
-    torus: { label: '端つながり（9・13路）', options: { torus: true, handicap: 0 } }
+    pair: { label: 'ペア碁（4人）', options: { pair: true } },
+    torus: { label: '端つながり（9・13路）', options: { torus: true, handicap: 0 } },
+    phantom: { label: 'ファントム碁（9路）', options: { phantom: true, size: PHANTOM_SIZE, handicap: 0 } }
 };
 export const variantOptions = (key) => (Object.hasOwn(VARIANTS, key) ? VARIANTS[key].options : {});
 
@@ -91,7 +105,11 @@ export function normalizeOptions(options = {}) {
     const torus = options.torus === true;
     if (torus && !TORUS_SIZES.includes(size)) throw new Error('端つながりは9路と13路だけです');
     if (torus && handicap !== 0) throw new Error('端つながりは置き石なしです');
-    const variant = { ...(torus ? { torus: true } : {}), ...(capture ? { capture } : {}), ...(options.oneColor === true ? { oneColor: true } : {}), ...(double ? { double: true } : {}) };
+    const phantom = options.phantom === true;
+    if (phantom && (size !== PHANTOM_SIZE || handicap !== 0 || capture || double || torus || options.oneColor === true)) throw new Error('ファントム碁の設定が正しくありません');
+    const pair = options.pair === true;
+    if (pair && (phantom || torus || capture || double || clock || options.oneColor === true)) throw new Error('ペア碁はほかの遊び方や持ち時間と組み合わせられません');
+    const variant = { ...(pair ? { pair: true } : {}), ...(phantom ? { phantom: true } : {}), ...(torus ? { torus: true } : {}), ...(capture ? { capture } : {}), ...(options.oneColor === true ? { oneColor: true } : {}), ...(double ? { double: true } : {}) };
     const black = handicap === 0 && options.blackSeat === 1 ? { blackSeat: 1 } : {};
     return { size, komi: capture ? 0 : komi, handicap, ...variant, ...black, ...(clock ? { clock } : {}) };
 }
@@ -99,8 +117,10 @@ export function normalizeOptions(options = {}) {
 export default class Game {
     // players: [{ name, isCPU, cpuLevel }]。options: { size, komi, handicap, blackSeat（なければ席0が黒）, clock（なければ時計なし） }
     constructor(players, options = {}) {
-        if (players.length !== PLAYERS) throw new Error('2人で遊びます');
         this.options = normalizeOptions(options);
+        const count = this.options.pair ? PAIR_PLAYERS : PLAYERS;
+        if (players.length !== count) throw new Error(`${count}人で遊びます`);
+        if (this.options.pair) this.teamTurns = [0, 0];   // ペア碁：組ごとの、終わった番の数（次に打つ人が決まる）
         this.blackSeat = this.options.blackSeat ?? 0;
         this.clockConfig = this.options.clock ? { ...this.options.clock } : null;
         this.clock = this.clockConfig ? createClockSides(this.clockConfig) : null;
@@ -118,6 +138,8 @@ export default class Game {
         this.turn = 0;                                      // 終わった手番の数
         this.used = 0;                                      // この手番に打った石の数
         this.recent = [];                                   // 最後に石を打った手番の石
+        this.known = [[], []];                              // ファントム碁：席ごとに、打とうとして分かった相手の石の点
+        this.refused = [];                                  // ファントム碁：この手番に打てないと分かった点
         this.prisoners = { [BLACK]: 0, [WHITE]: 0 };       // 色ごとの、取った石の数
         this.moveNumber = 0;                                // 手数（パスも1手）
         this.passes = 0;                                    // 続けてのパスの数
@@ -138,9 +160,34 @@ export default class Game {
         return this.phase === 'end';
     }
 
-    // 席の石の色（BLACK・WHITE）
+    // 席の組（ペア碁でなければ、席そのもの）
+    sideOf(seat) {
+        return seat % 2;
+    }
+
+    // 組 side の人の席
+    membersOf(side) {
+        return this.players.map(p => p.id).filter(id => this.sideOf(id) === side);
+    }
+
+    // 組 side で次に打つ人の席
+    upOf(side) {
+        return this.options.pair ? side + 2 * (this.teamTurns[side] % 2) : side;
+    }
+
+    // 今打つ人の席
+    turnSeat() {
+        return this.upOf(this.current);
+    }
+
+    // 組の名前（棋譜・結果の表示）
+    sideName(side) {
+        return this.membersOf(side).map(id => this.players[id].name).join('・');
+    }
+
+    // 組の石の色（BLACK・WHITE）
     stoneOf(seat) {
-        return colorOf(seat ^ this.blackSeat);
+        return colorOf(this.sideOf(seat) ^ this.blackSeat);
     }
 
     get winner() {
@@ -148,9 +195,16 @@ export default class Game {
     }
 
     actors() {
-        if (this.phase === 'play') return [this.current];
-        if (this.phase === 'scoring') return [0, 1].filter(seat => !this.agreed[seat]);
-        return [];
+        if (this.phase === 'play') return [this.turnSeat()];
+        if (this.phase !== 'scoring') return [];
+        const waiting = [0, 1].filter(side => !this.agreed[side]);
+        if (!this.options.pair) return waiting;
+        // 人のいる組は人が確かめる（味方の CPU が先に確定しないように）
+        return waiting.flatMap(side => {
+            const members = this.membersOf(side);
+            const humans = members.filter(id => !this.players[id].isCPU);
+            return humans.length ? humans : members.slice(0, 1);
+        });
     }
 
     moves(seat = this.current) {
@@ -194,6 +248,7 @@ export default class Game {
         const ms = Math.max(0, Math.round(elapsed) || 0);
         if (ms < this.clockLimit()) return this.fail('まだ時間があります');
         const winner = 1 - seat;
+        this.actor = seat;
         this.clock[seat] = { main: 0, periods: 0 };
         this.commands.push({ playerId: seat, command: { type: 'timeout' }, ms });
         this.phase = 'end';
@@ -222,25 +277,35 @@ export default class Game {
     applyAction(playerId, command) {
         this.lastError = null;
         if (this.isOver()) return this.fail('対局は終わっています');
-        if (playerId !== 0 && playerId !== 1) return this.fail('席が正しくありません');
+        if (!Number.isInteger(playerId) || playerId < 0 || playerId >= this.players.length) return this.fail('席が正しくありません');
+        const side = this.sideOf(playerId);
+        this.actor = playerId;   // 記録の行に名前を出す人
         if (!command || typeof command !== 'object' || !Object.hasOwn(COMMAND_FIELDS, command.type)) return this.fail('操作が正しくありません');
         const { type } = command;
         if (type === 'resign') {
-            this.resign(playerId);
+            this.resign(side);
             return this.record(playerId, { type });
         }
         if (this.phase === 'play') {
-            if (playerId !== this.current) return this.fail('今はあなたの番ではありません');
+            if (playerId !== this.turnSeat()) return this.fail('今はあなたの番ではありません');
             if (type === 'pass') {
-                this.pass(playerId);
+                this.pass(side);
                 return this.record(playerId, { type });
             }
             if (type !== 'move') return this.fail('今は打つ番です');
             const { sq } = command;
             if (!Number.isInteger(sq) || sq < 0 || sq >= this.size * this.size) return this.fail('点が正しくありません');
-            const res = tryMove(this.board, this.size, sq, this.stoneOf(playerId), this.ko, this.options.torus);
+            const res = tryMove(this.board, this.size, sq, this.stoneOf(side), this.ko, this.options.torus);
+            if (this.options.phantom) {
+                if (this.board[sq] === this.stoneOf(playerId) || this.known[playerId].includes(sq)) return this.fail('そこには石があります');
+                if (this.refused.includes(sq)) return this.fail('そこには打てないと分かっています');
+                if (!res.ok) {
+                    this.refuse(playerId, sq, res.reason);
+                    return this.record(playerId, { type, sq });
+                }
+            }
             if (!res.ok) return this.fail(res.reason === 'ko' ? 'コウなので、すぐには取り返せません' : res.reason === 'suicide' ? '自殺手は打てません' : 'そこには石があります');
-            this.play(playerId, sq, res);
+            this.play(side, sq, res);
             return this.record(playerId, { type, sq });
         }
         // 死に石を決める段階
@@ -252,13 +317,14 @@ export default class Game {
             return this.record(playerId, { type, sq, dead });
         }
         if (type === 'resume') {
-            this.resume(playerId);
+            if (this.options.phantom) return this.fail('ファントム碁は、盤を見せたあとは再開できません');
+            this.resume(side);
             return this.record(playerId, { type });
         }
         if (type === 'confirm') {
-            if (this.agreed[playerId]) return this.fail('もう確定しています');
-            this.agreed[playerId] = true;
-            this.pushEvent({ type: 'confirm', seat: playerId });
+            if (this.agreed[side]) return this.fail('もう確定しています');
+            this.agreed[side] = true;
+            this.pushEvent({ type: 'confirm', seat: side });
             if (this.agreed.every(Boolean)) this.finish();
             return this.record(playerId, { type });
         }
@@ -275,8 +341,23 @@ export default class Game {
         return this.options.double && this.turn > 0 ? 2 : 1;
     }
 
+    // ファントム碁：打てなかった。手番は移らない
+    refuse(seat, sq, reason) {
+        this.refused.push(sq);
+        if (reason === 'occupied') this.known[seat].push(sq);
+        this.pushEvent({ type: 'bump', seat, sq, reason });
+    }
+
+    // ログに出す名前（ペア碁は、操作した人。組 side の人でなければ組の名前）
+    actorName(side) {
+        if (!this.options.pair) return this.players[side].name;
+        return this.sideOf(this.actor) === side ? this.players[this.actor].name : this.sideName(side);
+    }
+
     endTurn(seat) {
+        if (this.teamTurns) this.teamTurns[seat]++;
         this.turn++;
+        this.refused = [];
         this.used = 0;
         this.current = 1 - seat;
     }
@@ -284,6 +365,8 @@ export default class Game {
     play(seat, sq, res) {
         const color = this.stoneOf(seat);
         this.board = res.board;
+        // 取り上げられた石は、分かっていた石からも外す
+        if (res.captured.length) this.known = this.known.map(list => list.filter(p => res.board[p] !== EMPTY));
         const goesOn = this.used + 1 < this.quota();
         this.recent = this.used > 0 ? [...this.recent, sq] : [sq];
         // コウは相手の手を止める決まりなので、自分の2子目には効かせない
@@ -296,8 +379,9 @@ export default class Game {
         this.lastMove = { seat, sq, captured: [...res.captured] };
         if (goesOn) this.used++;
         else this.endTurn(seat);
-        this.log(`${this.moveNumber}. ${this.players[seat].name}：${sqName(sq, this.size)}${res.captured.length ? `（${res.captured.length}子を取る）` : ''}`);
-        this.pushEvent({ type: 'move', seat, sq, captured: [...res.captured] });
+        // 記録の行は2人とも読めるので、ファントム碁では点の名前を書かない
+        this.log(`${this.moveNumber}. ${this.actorName(seat)}：${this.options.phantom ? '打った' : sqName(sq, this.size)}${res.captured.length ? `（${res.captured.length}子を取る）` : ''}`);
+        this.pushEvent({ type: 'move', seat, sq, captured: [...res.captured], ...(this.options.pair ? { name: this.actorName(seat) } : {}) });
         if (this.options.capture && this.prisoners[color] >= this.options.capture) this.endWithoutScore(seat, 'capture');
     }
 
@@ -310,8 +394,8 @@ export default class Game {
         if (!midTurn) this.recent = [];
         this.lastMove = { seat, sq: -1, captured: [] };
         this.endTurn(seat);
-        this.log(`${this.moveNumber}. ${this.players[seat].name}：パス`);
-        this.pushEvent({ type: 'pass', seat });
+        this.log(`${this.moveNumber}. ${this.actorName(seat)}：パス`);
+        this.pushEvent({ type: 'pass', seat, ...(this.options.pair ? { name: this.actorName(seat) } : {}) });
         if (this.passes < 2) return;
         if (!this.options.capture) return this.enterScoring();
         const diff = this.prisoners[BLACK] - this.prisoners[WHITE];
@@ -349,7 +433,7 @@ export default class Game {
         this.passes = 0;
         this.dead = [];
         this.agreed = [false, false];
-        this.log(`${this.players[seat].name}：対局再開`);
+        this.log(`${this.actorName(seat)}：対局再開`);
         this.pushEvent({ type: 'resume', seat });
     }
 
@@ -366,7 +450,7 @@ export default class Game {
         const winner = 1 - seat;
         this.phase = 'end';
         this.result = { winner, reason: 'resign', score: null };
-        this.log(`${this.players[seat].name}：投了。${resultText(this)}`);
+        this.log(`${this.actorName(seat)}：投了。${resultText(this)}`);
         this.pushEvent({ type: 'end', winner, reason: 'resign' });
     }
 

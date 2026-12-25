@@ -6,6 +6,8 @@
  *   指を動かすと仮の石も動く。マスが大きいとき（9路、PC）は、押した点にすぐ打つ。マウスでは、打つ前に薄い石で位置を示す
  * - 打てない点（コウ・自殺手）を押したら、わけを短く知らせる。コウで取り返せない点には、四角の印を付ける
  * - 終局のあとは、死に石を押して直す。地を小さな四角で示し、点を下に出す
+ * - ファントム碁は、相手の石を出さない（ビューに入っていない）。打てなかった点には×を付け、わけと取られた数を知らせる。CPU 戦とオンラインだけ
+ * - ペア碁は、帯に組の2人の名前を並べて次に打つ人に下線を引き、状態の行にも次の人を出す。CPU 戦は人1人と CPU 3人
  * - 一色碁は、打っている間だけどちらの石も黒で描く（死に石を決める段階・終局・見返しは本当の色）
  * - 持ち時間があるときは、対局者の帯の右に残りの時間を出す。時計の数字だけを短い間隔で描き直す（残り10秒で色を変え、知らせの音を1回鳴らす）
  *   秒読みに入ったら、今の秒読みの残りと、残りの回数（「0:28×3」）を出す
@@ -19,10 +21,11 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
-import Game, { resultText, marginText, PLAYERS, CLOCK_PRESETS, VARIANTS, CAPTURE_GOALS, CAPTURE_SIZE, TORUS_SIZES, variantOptions } from './game.js';
+import Game, { resultText, marginText, PLAYERS, PAIR_PLAYERS, CLOCK_PRESETS, VARIANTS, CAPTURE_GOALS, CAPTURE_SIZE, TORUS_SIZES, PHANTOM_SIZE, variantOptions, refusalText } from './game.js';
 import { createGameView, scoringGuide, confirmCancelled } from './game-view.js';
 import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
 import { paintClocks } from './clock-ui.js';
+import { createTurningView } from './turning-feed.js';
 import { toSgf, sgfFileName } from './sgf.js';
 import * as Motion from './motion/motion.js';
 import { symbolsSvg, stoneSvg, boardBaseSvg, boardExtent, pointXY, stoneAt, wrapStones, MARGIN, TORUS_PAD } from './art.js';
@@ -45,6 +48,12 @@ const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const coarsePointer = () => window.matchMedia?.('(pointer: coarse)').matches;
 
+// 2人で1台では相手の石を隠せないのでファントム碁は、4人で打つペア碁も、ふつう にする
+const shownVariant = ({ mode, variant }) => ((variant === 'phantom' || variant === 'pair') && mode === 'two' ? 'normal' : variant);
+// ペア碁で、組 side の次に打つ人
+const upMember = (view, side) => view.pair.members[side][view.pair.up[side]];
+// ファントム碁の相手の手は、点が分からない（sq が null）
+const moveText = (last, size) => (last.sq === null ? 'どこか' : last.sq < 0 ? 'パス' : sqName(last.sq, size));
 const komiText = (komi) => (komi === 0 ? 'なし' : marginText(komi));
 const handicapText = (n) => (n === 0 ? 'なし' : `${n}子`);
 
@@ -62,7 +71,7 @@ function loadSettings(key = SETTINGS_KEY) {
             handicap,
             komi: KOMI_OPTIONS.includes(saved.komi) ? saved.komi : defaults.komi,
             clock: Object.hasOwn(CLOCK_PRESETS, saved.clock) ? saved.clock : defaults.clock,
-            variant: ['normal', 'onecolor', 'capture', 'double', 'torus'].includes(saved.variant) ? saved.variant : defaults.variant,
+            variant: ['normal', 'onecolor', 'capture', 'double', 'torus', 'phantom', 'pair'].includes(saved.variant) ? saved.variant : defaults.variant,
             goal: CAPTURE_GOALS.includes(saved.goal) ? saved.goal : defaults.goal
         };
     } catch {
@@ -80,7 +89,15 @@ export default class UI {
         this.controller = null;
         this.view = null;
         this.lastSeq = 0;
-        this.review = createReview({ fields: ['board', 'lastMove', 'moveNumber', 'prisoners', 'owner', 'score', 'dead', 'recent'], plyOf: view => view.moveNumber });
+        this.review = createReview({ fields: ['board', 'lastMove', 'moveNumber', 'prisoners', 'owner', 'score', 'dead', 'recent', 'placed'], plyOf: view => view.moveNumber });
+        // 分かれ目（終局のあとの見返し）
+        this.turning = createTurningView({
+            review: this.review,
+            root: () => $('#screen-game'),
+            fill: () => this.reviewFill(),
+            step: (delta) => this.stepReview(delta),
+            render: () => this.render()
+        });
         this.anim = null;          // 打った石と取った石の演出 { sq, captured, color }
         this.pending = null;       // 仮に置いた点
         this.hover = null;         // マウスの下の点
@@ -115,6 +132,10 @@ export default class UI {
                 this.controller = null;
                 this.showTitle();
             }
+        });
+        // ロビーの人数の表示と「CPU を追加」は、部屋の設定に合わせる（4人はペア碁だけ。サーバーの maxPlayersFor と同じ）
+        Object.defineProperty(this.online, 'maxPlayers', {
+            get: () => (this.online.controller?.lobby?.settings?.variant === 'pair' ? PAIR_PLAYERS : PLAYERS)
         });
         $('#symbols').innerHTML = symbolsSvg();
         this.bindStatic();
@@ -168,6 +189,7 @@ export default class UI {
         this.hint = null;
         this.view = null;
         this.review.reset();
+        this.turning.reset();
         this.anim = null;
         this.pending = null;
         this.hover = null;
@@ -190,12 +212,22 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { mode, level, color, size, handicap, komi, variant, goal } = this.settings;
-        const clock = CLOCK_PRESETS[this.settings.clock]?.clock ?? null;
+        const { mode, level, color, size, handicap, komi, goal } = this.settings;
+        const variant = shownVariant(this.settings);
+        const pair = variant === 'pair';
+        const clock = pair ? null : CLOCK_PRESETS[this.settings.clock]?.clock ?? null;
         const players = mode === 'two'
             ? [{ name: '黒', isCPU: false }, { name: '白', isCPU: false }]
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         if (mode === 'cpu' && color === 2) players.reverse();
+        if (pair) {
+            // 席は 黒1・白1・黒2・白2 の順。自分は黒か白の1人目、味方は2人先
+            const me = color === 2 ? 1 : 0;
+            let other = 0;
+            players.splice(0, players.length, ...[0, 1, 2, 3].map(seat => seat === me
+                ? { name: currentUser() || 'あなた', isCPU: false }
+                : { name: seat % 2 === me ? 'CPU味方' : `CPU${++other}`, isCPU: true, cpuLevel: level }));
+        }
         const rule = variantOptions(variant === 'capture' ? `capture${goal}` : variant);
         const options = { size, handicap, komi, ...rule };
         if (rule.torus && !TORUS_SIZES.includes(options.size)) options.size = TORUS_SIZES.at(-1);
@@ -218,6 +250,7 @@ export default class UI {
         this.controller?.stop();
         this.controller = null;
         this.review.reset();
+        this.turning.reset();
         clearInterval(this.clockTimer);
         this.clockTimer = null;
         this.cancelResult?.();
@@ -414,7 +447,9 @@ export default class UI {
     place(sq) {
         const v = this.view;
         if (!this.canPlay() || sq === null) return;
-        const res = tryMove(v.board, v.size, sq, v.toPlay, v.ko, v.options.torus);
+        // ファントム碁は見えない石があるので、手元では石のある点と、打てないと分かった点だけを断る
+        const res = v.options.phantom ? { ok: !v.board[sq] && !v.refused?.includes(sq) }
+            : tryMove(v.board, v.size, sq, v.toPlay, v.ko, v.options.torus);
         if (!res.ok) {
             music.play('error');
             if (res.reason === 'ko') this.toast('コウなので、すぐには取り返せません');
@@ -461,10 +496,12 @@ export default class UI {
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
-        const { mode, size, level, color, handicap, komi, clock, variant, goal } = this.settings;
+        const { mode, size, level, color, handicap, komi, clock, goal } = this.settings;
+        const variant = shownVariant(this.settings);
+        const phantom = variant === 'phantom';
         const capture = variant === 'capture';
         const torus = variant === 'torus';
-        const shownSize = torus && !TORUS_SIZES.includes(size) ? TORUS_SIZES.at(-1) : size;
+        const shownSize = phantom ? PHANTOM_SIZE : torus && !TORUS_SIZES.includes(size) ? TORUS_SIZES.at(-1) : size;
         if (!$('#clock').children.length) {
             $('#clock').innerHTML = CLOCK_OPTIONS.map(o => `<button type="button" role="radio" data-value="${o.value}">${o.label}</button>`).join('');
         }
@@ -472,11 +509,17 @@ export default class UI {
         mark('#mode', mode);
         mark('#size', shownSize);
         // 端つながりは 13路まで・置き石なし。選べないわけを盤の大きさの下に出す
-        document.querySelector('#size [data-value="19"]').disabled = torus;
+        document.querySelector('#size [data-value="19"]').disabled = torus || phantom;
+        document.querySelector('#size [data-value="13"]').disabled = phantom;
+        document.querySelector('#variant [data-value="phantom"]').disabled = mode === 'two';
+        document.querySelector('#variant [data-value="pair"]').disabled = mode === 'two';
+        $('#pair-note').hidden = variant !== 'pair';
+        document.querySelectorAll('#clock button').forEach(b => { b.disabled = variant === 'pair'; });
+        $('#phantom-note').hidden = !phantom;
         $('#torus-note').hidden = !torus;
         mark('#cpu-level', level);
         mark('#color', color);
-        mark('#clock', clock);
+        mark('#clock', variant === 'pair' ? 'none' : clock);
         mark('#variant', variant);
         mark('#goal', goal);
         // 石取りは 9路・置き石とコミなし。盤の大きさの場所に、取る数を出す
@@ -484,9 +527,9 @@ export default class UI {
         $('#goal').hidden = !capture;
         document.querySelectorAll('.steppers').forEach(el => el.classList.toggle('off', capture));
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
-        $('#handicap .value').textContent = handicapText(torus ? 0 : handicap);
-        $('#handicap [data-step="-1"]').disabled = torus || handicap === 0;
-        $('#handicap [data-step="1"]').disabled = torus || handicap >= MAX_HANDICAP[size];
+        $('#handicap .value').textContent = handicapText(torus || phantom ? 0 : handicap);
+        $('#handicap [data-step="-1"]').disabled = torus || phantom || handicap === 0;
+        $('#handicap [data-step="1"]').disabled = torus || phantom || handicap >= MAX_HANDICAP[size];
         $('#komi .value').textContent = komiText(komi);
         $('#komi [data-step="-1"]').disabled = komi === KOMI_OPTIONS[0];
         $('#komi [data-step="1"]').disabled = komi === KOMI_OPTIONS.at(-1);
@@ -527,15 +570,19 @@ export default class UI {
             <h3 data-tab="変わった遊び方">2手ずつ</h3>
             <p>1手番に石を2つずつ打ちます。先に打つ側の最初の手番だけは1つです（置き碁では、白の最初の手番が1つ）。</p>
             <p>手番の途中で「パス」を押すと、残りを打たずに相手の番になります。2人が手番をまるごと続けてパスしたら終局です。コウは、相手の次の1子にだけ効きます。</p>
+            <p><b>ペア碁</b>は4人で、2人1組です。黒の1人目 → 白の1人目 → 黒の2人目 → 白の2人目の順に1手ずつ打ちます（パスも1回の番）。相談はしません。帯の下線と下の「次：」が、次に打つ人です。CPU 戦では、あなたと CPU の味方が、CPU 2人の組と打ちます。死に石は組ごとに確定し、投了は組の負けです。ほかの変わった遊び方・持ち時間とは組み合わせません（置き石とコミは選べます）。</p>
+            ${pic('pair')}
             <p><b>端つながり</b>（9路・13路）は、盤の上の端と下の端、左の端と右の端がつながっています。隅も辺もないので、どの石のまわりも4点です。点線の内側が本当の盤で、外側の薄い部分は反対の端の続きです（薄いところを押しても打てます）。置き石はありません。</p>
+            <p><b>ファントム碁</b>（9路。CPU 戦とオンライン）は、相手の石が見えません。相手の石がある点や、自殺手・コウになる点を押すと、審判がわけを知らせ、番は移らないので打ち直します（分かった石は盤に出て、打てない点には×が付きます。相手には知らされません）。</p>
+            <p>石が取られたときは、取られた点と数が2人に分かります。2人が続けてパスすると盤を全部見せて、死に石を確かめます（対局再開はできません）。待った・置き石はありません。</p>
             <h3 data-tab="詰碁">詰碁</h3>
             <p>タイトル画面の「詰碁」から遊びます。黒を打って、壁に囲まれた中の死活を解く問題です。「黒先で取る」は白の石を取れる形（白が生きられない形）に、「黒先で生きる」は黒の石が取られない形にします。外側の壁の石は生きていて、取れません。</p>
             <p>最初の手の正解は1つだけです。あとの手は、結果が変わらない手ならどれでも正解です。白は、黒が受けなければならない手で応じます。黒がもう打たなくても決まった形になれば正解です。</p>
             <p>セキは、石が取られないので生きとして数えます。コウの取り合いで答えが変わる問題はありません。「1手戻す」でやり直し、「ヒント」は打つ点を示し、「答え」は決まるまで打って見せます（答えを見た回は、解けた印が付きません）。</p>
             <h3 data-tab="操作">操作</h3>
             <p>点を押すと打ちます。盤が小さく表示されるとき（スマホの13路・19路）は、押すと仮に置かれ、指を動かすと位置を直せます。もう一度押すか「ここに打つ」で打ちます。</p>
-            <p>上のボタン：待った（1手戻す。CPU 戦では CPU の手もいっしょに戻します）・棋譜の保存（SGF）・投了・遊び方。</p>
-            <p>終局のあとは、下のボタンの両側の ‹ › で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
+            <p>上のボタン：待った（1手戻す。CPU 戦では CPU の手もいっしょに戻します）・棋譜の保存（SGF）・投了・ヒント（電球。おすすめの手を示す）・遊び方。</p>
+            <p>終局のあとは、下のボタンの両側の ‹ › で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。9路では、見返している間に分かれ目の手も示します。</p>
             <h3 data-tab="操作">持ち時間</h3>
             <p>タイトル画面（オンラインはロビー）で選べます。<strong>切れ負け</strong>（3分・5分・10分）は、持ち時間を使い切ると負けです。<strong>5分+30秒×3</strong>・<strong>10分+30秒×3</strong>は秒読みつきで、持ち時間を使い切ったあとは1手30秒以内に打ちます。30秒を超えると秒読みが1回減り、3回とも使い切ると負けです（「0:28×3」は、今の秒読みの残りと残りの回数）。</p>
             <p>時計は、手番の人の分が減ります。死に石を決めている間は止まります。残り10秒で時計が赤くなり、音で知らせます。CPU 戦では、アプリを閉じている間は時計が止まります（オンラインでは止まりません）。</p>
@@ -559,17 +606,24 @@ export default class UI {
         if (this.pending !== null && view.board[this.pending] !== 0) this.pending = null;
         this.playEvents(view, prev);
         if (prev && !prev.over && view.over) this.recordLocalResult(view);
-        this.review.record(view);
+        // ファントム碁の打つ段階は見えない石があるので、端末の中の対局では積まない（終局のあとに全部を作り直す）
+        if (!view.options.phantom || view.phase !== 'play' || this.controller.isOnline) this.review.record(view);
         this.renderPlayers(this.review.apply(view));
         this.renderBoard();
         paintReviewButtons($('#screen-game'), this.reviewStatus());
         this.renderActions(view);
+        this.turning.update(view, this.reviewStatus());
         const hiddenColor = this.oneColorNow();
         $('#move-number').textContent = view.moveNumber ? `${view.moveNumber}手` : '';
         const online = Boolean(this.controller?.isOnline);
+        $('#resume-play').hidden = Boolean(view.options.phantom);
         // 待った・棋譜の保存・ヒントはローカル対戦だけ（オンラインのコントローラーはゲームの中身を持たない）
         ['#undo', '#sgf', '#hint', '#result-sgf'].forEach(sel => { $(sel).hidden = online; });
         if (hiddenColor) $('#sgf').hidden = true;   // 棋譜には本当の色が書かれる
+        if (view.options.phantom) {
+            $('#undo').hidden = true;
+            if (!view.over) $('#sgf').hidden = true;   // 棋譜には相手の打った点が書かれる
+        }
         $('#undo').disabled = !view.canUndo;
         $('#resign').disabled = view.over;
         if (!view.over) this.resultShown = false;
@@ -608,7 +662,7 @@ export default class UI {
         $('#players').innerHTML =[0, 1].map(seat => {
             const color = colorOf(seat);
             const active = !view.over && (view.phase === 'play' ? view.current === seat : !view.agreed[seat]);
-            const thinking = view.phase === 'play' && active && view.players[seat].isCPU;
+            const thinking = view.phase === 'play' && active && (view.pair ? upMember(view, seat).isCPU : view.players[seat].isCPU);
             const won = view.over && view.winner === seat;
             const name = named ? this.nameOf(seat) : COLOR_NAME[color];
             // 時計を出すときは帯が狭いので、コミは省く（タイトル画面と結果に出る）
@@ -619,9 +673,17 @@ export default class UI {
             const sub = `${mine ? 'あなた・' : ''}${count}${color === 2 && !goal && !view.clock && !mine ? `・コミ ${view.options.komi}` : ''}`;
             const clock = view.clock ? `<span class="clock" data-clock-seat="${seat}"></span>` : '';
             return `<div class="player ${active ? 'active' : ''} ${thinking ? 'thinking' : ''} ${won ? 'won' : ''}" data-seat="${seat}">
-                ${stoneSvg(color)}<span class="who"><span class="name">${escapeHtml(name)}</span><span class="sub">${sub}</span></span>${clock}</div>`;
+                ${stoneSvg(color)}<span class="who"><span class="name">${view.pair ? this.pairNames(view, seat) : escapeHtml(name)}</span><span class="sub">${sub}</span></span>${clock}</div>`;
         }).join('');
         this.updateClocks();
+    }
+
+    // ペア碁の帯の名前：打つ順に2人。次に打つ人に下線
+    pairNames(view, side) {
+        return view.pair.members[side].map((member, i) => {
+            const name = escapeHtml(member.name);
+            return !view.over && view.phase === 'play' && i === view.pair.up[side] ? `<span class="up">${name}</span>` : name;
+        }).join('・');
     }
 
     // ---- 持ち時間 ----
@@ -692,6 +754,12 @@ export default class UI {
             const [x, y] = pointXY(v.ko, size);
             parts.push(`<rect class="ko" x="${x - 0.22}" y="${y - 0.22}" width="0.44" height="0.44" stroke-width="0.07"/>`);
         }
+        // ファントム碁：この手番に打てないと分かった点
+        if (v.phase === 'play') (v.refused ?? []).forEach(sq => {
+            if (v.board[sq]) return;
+            const [x, y] = pointXY(sq, size);
+            parts.push(`<path class="refused" d="M${x - 0.18} ${y - 0.18}l0.36 0.36m0 -0.36l-0.36 0.36" stroke-width="0.08"/>`);
+        });
         // 仮に置いた石と十字の線／マウスの下の薄い石
         if (this.pending !== null) {
             const [x, y] = pointXY(this.pending, size);
@@ -701,7 +769,9 @@ export default class UI {
         } else if (this.hover !== null && v.board[this.hover] === 0) {
             parts.push(stoneAt(this.hover, size, shown(v.toPlay), 'ghost hover'));
         }
-        const hint = this.currentHint();
+        // 分かれ目の手の前の局面では、よさそうな手を盤に示す
+        const turn = this.view.over ? this.turning.markAt(v.moveNumber) : null;
+        const hint = turn ? { type: 'move', sq: turn.to } : this.currentHint();
         if (hint?.type === 'move') {
             const [x, y] = pointXY(hint.sq, size);
             parts.push(`<circle class="recommended" cx="${x}" cy="${y}" r="0.44" stroke-width="0.1"/>`);
@@ -725,7 +795,7 @@ export default class UI {
         const review = this.reviewStatus();
         if (review?.reviewing) {
             const last = v.lastMove;
-            el.innerHTML = `<span>${reviewLabel(review)}</span>${last ? `<span class="side">${stoneSvg(colorOf(last.seat))}<b>${last.sq < 0 ? 'パス' : sqName(last.sq, v.size)}</b></span>` : ''}`;
+            el.innerHTML = `<span>${reviewLabel(review)}</span>${last ? `<span class="side">${stoneSvg(colorOf(last.seat))}<b>${moveText(last, v.size)}</b></span>` : ''}`;
             return;
         }
         if (v.phase === 'scoring' || (v.over && v.score)) {
@@ -743,16 +813,22 @@ export default class UI {
             return;
         }
         const last = v.lastMove;
+        // ペア碁：次に打つ人
+        const next = v.pair ? `<span class="next-name">次：${v.myTurn ? 'あなた' : escapeHtml(upMember(v, v.current).name)}</span>` : '';
         if (!last) {
-            el.textContent = v.options.handicap ? `置き石 ${v.options.handicap}子` : v.turn ? '最初の手番は1子' : '';
+            if (v.pair && !v.options.handicap) {
+                el.innerHTML = next;
+                return;
+            }
+            el.textContent = v.options.handicap ? `置き石 ${v.options.handicap}子` : v.turn ? '最初の手番は1子' : v.options.phantom ? '相手の石は見えません' : '';
             return;
         }
         const color = colorOf(last.seat);
-        const what = last.sq < 0 ? 'パス' : sqName(last.sq, v.size);
+        const what = moveText(last, v.size);
         // パスが1回続いているときは、もう1回で終局になることを添える
         const passNote = v.passes === 1 ? '<span>続けてパスすると終局</span>' : '';
         const leftNote = v.turn?.used ? `<span>${COLOR_NAME[v.toPlay]}はあと${v.turn.left}子</span>` : '';
-        el.innerHTML = `<span class="side">${stoneSvg(color)}<b>${what}</b>${last.captured.length ? `<span>${last.captured.length}子取り</span>` : ''}</span>${leftNote}${passNote}`;
+        el.innerHTML = `<span class="side">${stoneSvg(color)}<b>${what}</b>${last.captured.length ? `<span>${last.captured.length}子取り</span>` : ''}</span>${leftNote}${passNote}${next}`;
     }
 
     renderActions(view) {
@@ -784,10 +860,21 @@ export default class UI {
         const pass = fresh.filter(e => e.type === 'pass').at(-1);
         // CPU 戦では、CPU のパスだけを知らせる（自分のパスは分かっている）
         const cpuGame = view.players.some(p => p.isCPU);
-        if (pass && view.phase === 'play' && (!cpuGame || view.players[pass.seat].isCPU)) this.toast(`${cpuGame ? this.nameOf(pass.seat) : COLOR_NAME[colorOf(pass.seat)]}はパス`);
+        if (view.pair) {
+            if (pass && view.phase === 'play') this.toast(`${pass.name}はパス`);
+        } else if (pass && view.phase === 'play' && (!cpuGame || view.players[pass.seat].isCPU)) this.toast(`${cpuGame ? this.nameOf(pass.seat) : COLOR_NAME[colorOf(pass.seat)]}はパス`);
+        if (view.options.phantom) this.phantomNotice(view, fresh);
         const resume = fresh.find(e => e.type === 'resume');
         if (resume) this.toast('対局再開');
         if (confirmCancelled(prev, view)) this.toast('死に石が変わりました。もう一度確定してください');
+    }
+
+    // ファントム碁の審判の知らせ：打てなかったわけと、取った・取られた数
+    phantomNotice(view, fresh) {
+        const bump = fresh.filter(e => e.type === 'bump' && e.seat === view.you).at(-1);
+        if (bump) return this.toast(refusalText(bump.reason));
+        const taken = fresh.filter(e => e.type === 'move' && e.captured.length).at(-1);
+        if (taken && view.phase === 'play') this.toast(taken.seat === view.you ? `相手の石を${taken.captured.length}子取りました` : `${taken.captured.length}子取られました`);
     }
 
     // 1つの更新に1つの音。人の手は置く・取る、CPU の手のあとに自分の番になったら turn
@@ -798,6 +885,7 @@ export default class UI {
             if (winner === null || winner === undefined) return music.play('notify');
             return music.play((!cpuGame && !this.controller?.isOnline) || winner === view.you ? 'win' : 'lose');
         }
+        if (fresh.some(e => e.type === 'bump' && e.seat === view.you)) return music.play('error');
         const last = fresh.filter(e => e.type === 'move' || e.type === 'pass').at(-1);
         if (last && view.players[last.seat]?.isCPU) return music.play(view.myTurn ? 'turn' : 'notify');
         if (last?.type === 'move') return music.play(last.captured?.length ? 'capture' : 'place');
@@ -817,7 +905,7 @@ export default class UI {
 
     showHint() {
         if (!this.canPlay() || this.controller?.isOnline) return;
-        const command = suggest(this.controller.game, this.view.you);
+        const command = suggest(this.controller.game, this.controller.game.actors()[0]);
         if (!command) return;
         music.play('select');
         this.hint = { at: this.controller.game.commands.length, command };
@@ -840,12 +928,18 @@ export default class UI {
     stepReview(delta) {
         const controller = this.controller;
         if (!controller || !this.view?.over) return;
-        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null)));
+        this.review.step(delta, this.reviewFill());
         // 見返し始めたら、結果の窓はあとから出さない
         this.cancelResult?.();
         this.cancelResult = null;
         this.resultShown = true;
         this.render();
+    }
+
+    // 「続きから」の対局の、はじめの方の局面を作り直す（端末の中の対局だけ）
+    reviewFill() {
+        const controller = this.controller;
+        return !controller || controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null, { reveal: true }));
     }
 
     // ---- ダイアログ ----
@@ -858,6 +952,8 @@ export default class UI {
         const online = Boolean(this.controller?.isOnline);
         const twoPlayers = !online && v.players.every(p => !p.isCPU);
         const title = r.winner === null ? (r.reason === 'passes' ? '引き分け' : '持碁')
+            // 観戦の人（you がない）には、どちらの組でもないので組の名前を出す
+            : v.pair ? (v.you === null ? `${this.nameOf(r.winner)}の勝ち` : r.winner === v.you ? 'あなたの組の勝ち' : '相手の組の勝ち')
             : twoPlayers ? `${COLOR_NAME[colorOf(r.winner)]}の勝ち`
                 : r.winner === v.you ? 'あなたの勝ち' : `${online ? this.nameOf(r.winner) : 'CPU '}の勝ち`;
         $('#result-title').textContent = title;

@@ -21,13 +21,16 @@ export function resultCode(result, blackSeat = 0) {
     return result.score ? `${side}+${Math.abs(result.score.diff)}` : `${side}+`;
 }
 
+// 組の名前（ペア碁は2人を並べる）
+const sideName = (game, side) => game.players.filter((_, id) => id % 2 === side).map(p => p.name).join('・');
+
 // game：Game（または同じ項目を持つもの）。date：'2026-11-25' の形（省略したら書かない）
 export function toSgf(game, { date } = {}) {
     const { size, komi, handicap } = game.options;
     const blackSeat = game.blackSeat ?? 0;
     const props = [
         'GM[1]', 'FF[4]', 'CA[UTF-8]', 'AP[go-web:1]', `SZ[${size}]`, `KM[${komi}]`, 'RU[Japanese]',
-        `PB[${escape(game.players[blackSeat].name)}]`, `PW[${escape(game.players[1 - blackSeat].name)}]`
+        `PB[${escape(sideName(game, blackSeat))}]`, `PW[${escape(sideName(game, 1 - blackSeat))}]`
     ];
     if (date) props.push(`DT[${date}]`);
     // SGF には端つながりの盤がないので、注記に残す
@@ -36,17 +39,29 @@ export function toSgf(game, { date } = {}) {
     const re = resultCode(game.result, blackSeat);
     if (re) props.push(`RE[${re}]`);
     const moves = [];
-    for (const { playerId, command } of game.commands) {
-        const side = playerId === blackSeat ? 'B' : 'W';
+    for (const { playerId, command } of playedCommands(game)) {
+        const side = playerId % 2 === blackSeat ? 'B' : 'W';   // ペア碁の席は、偶数と奇数が組
         if (command.type === 'move') moves.push(`;${side}[${point(command.sq, size)}]`);
         else if (command.type === 'pass') moves.push(`;${side}[]`);
     }
     return `(;${props.join('')}\n${moves.join('')})\n`;
 }
 
+// ファントム碁の記録には打てなかった操作も残るので、打ち直して、手数の増えた操作だけにする
+function playedCommands(game) {
+    if (!game.options.phantom) return game.commands;
+    const { players, options, commands } = game.persist();
+    const replay = game.constructor.replay(players, options, []);
+    return commands.filter(({ playerId, command, ms = 0 }) => {
+        const before = replay.moveNumber;
+        replay.applyCommand(playerId, command, ms);
+        return replay.moveNumber !== before;
+    });
+}
+
 // 保存するファイルの名前（例：go-19路-黒あなた-白CPU.sgf）
 export function sgfFileName(game) {
-    const blackFirst = game.blackSeat ? [game.players[1], game.players[0]] : game.players;
-    const names = blackFirst.map((p, i) => `${COLOR_NAME[i + 1]}${p.name}`).join('-');
+    const blackSeat = game.blackSeat ?? 0;
+    const names = [blackSeat, 1 - blackSeat].map((side, i) => `${COLOR_NAME[i + 1]}${sideName(game, side)}`).join('-');
     return `go-${game.options.size}路-${names}.sgf`.replace(/[\\/:*?"<>|\s]/g, '_');
 }

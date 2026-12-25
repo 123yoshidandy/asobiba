@@ -25,7 +25,7 @@ const FLAG_SLACK_MS = 5;      // 時間切れのタイマーを、ちょうど�
 const SAVE_KEY = 'go.save';
 
 const saveSlot = createSaveSlot(SAVE_KEY, {
-    validate: (saved) => Array.isArray(saved?.players) && saved.players.length === 2 && Array.isArray(saved.commands), replay: (saved) => Game.replay(saved.players, saved.options ?? {}, saved.commands)
+    validate: (saved) => Array.isArray(saved?.players) && saved.players.length === (saved.options?.pair ? 4 : 2) && Array.isArray(saved.commands), replay: (saved) => Game.replay(saved.players, saved.options ?? {}, saved.commands)
 });
 
 export const loadSavedGame = () => saveSlot.load();
@@ -93,7 +93,7 @@ export default class LocalGameController {
 
     viewSeat() {
         if (!this.twoPlayers) return this.humanSeats[0] ?? 0;
-        return this.game.phase === 'play' ? this.game.current : this.game.actors()[0] ?? this.game.current;
+        return this.game.phase === 'play' ? this.game.current : this.game.actors()[0] ?? this.game.current;   // 2人で1台は、ペア碁にはない
     }
 
     getView() {
@@ -110,9 +110,9 @@ export default class LocalGameController {
         const game = this.game;
         if (game.phase === 'play' || command.type === 'resign') {
             if (this.twoPlayers) return game.current;
-            return command.type === 'resign' ? this.humanSeats[0] : game.current;
+            return command.type === 'resign' ? this.humanSeats[0] : game.turnSeat();
         }
-        return this.humanSeats.find(seat => !game.agreed[seat]) ?? this.humanSeats[0];
+        return this.humanSeats.find(seat => !game.agreed[game.sideOf(seat)]) ?? this.humanSeats[0];
     }
 
     send(command) {
@@ -153,6 +153,7 @@ export default class LocalGameController {
     // 待ったで残す記録の長さ。戻せないなら null
     undoLength() {
         if (this.timeExpired()) return null; // 時間切れで終わった対局は戻せない
+        if (this.game.options.phantom) return null; // 戻すと、分かった石を覚えたまま打ち直せてしまう
         const commands = this.game.commands;
         for (let i = commands.length - 1; i >= 0; i--) {
             const { playerId, command } = commands[i];

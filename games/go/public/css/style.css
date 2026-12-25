@@ -146,6 +146,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .board.mine { cursor: pointer; }
 .board .last { fill: none; stroke: var(--red); }
 .board .ko { fill: none; stroke: var(--red); }
+.board .refused { fill: none; stroke: var(--red); }
 .board .wrap { opacity: .38; pointer-events: none; }
 .board .ghost { opacity: .55; pointer-events: none; }
 .board .ghost.hover { opacity: .4; }
@@ -361,4 +362,7 @@ dialog .link { align-self: center; padding: 2px 8px; }
 /* 遊び方のボタンは、狭い画面で折り返す */
 #variant { flex-wrap: wrap; justify-content: center; }
 .segmented button:disabled { opacity: .35; }
+/* ペア碁：次に打つ人の下線と、状態の行の名前（長いときは省略） */
+.player .name .up { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 2px; }
+.status .next-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .variant-note { max-width: 330px; margin: 0 auto; color: var(--muted); font-size: 12px; line-height: 1.5; text-align: center; }

@@ -1,6 +1,6 @@
 /**
  * CPU の判断（DOM に依存しない）
- * CPU は自分の席のビュー（盤・手番・コウ・アゲハマ。隠す情報はない）だけを見て決める
+ * CPU は自分の席のビュー（盤・手番・コウ・アゲハマ。ファントム碁では相手の石が入っていない）だけを見て決める
  * 乱数はゲームのものを使わず、盤から作ったシードを使う（同じ局面なら同じ手）
  *
  * 強さはプレイアウトの回数で決める（engine.js の MCTS）。盤が大きいほど1回が重いので、回数を減らす
@@ -9,13 +9,15 @@
  * - やさしい：ほとんど合法手からの無作為（読まない。自分の目は埋めない。打てる所がなければパス）。1割強だけ、プレイアウト 300回の読みで指す
  * - 旧い保存の強さ（expert・hard）は normalizeLevel で つよい に読み替える
  * - 死に石を決める段階では、人の指定にそのまま同意する（確定する）
+ * - ペア碁：味方も相手も1手ずつ、同じ読みで打つ（相談はしない）。人が味方の組の CPU は投了しない
  * - 2手ずつ：読み（engine.js）が、同じ色が続けて打つ順で進める。1子ずつ決める
  * - 石取り：勝ちになる取りはすぐ打つ。読みは、先に決めた数を取ったほうを勝ちとする。投了はしない
+ * - ファントム碁：見えない相手の石を数の分だけ無作為に置いた盤を何通りか作り、それぞれを読んで、点ごとの読みの回数を足して選ぶ。投了はしない
  * 持ち時間があるときは、残りの時間から1手に使う時間を決め（clock.js の cpuBudget）、読みをその時間で打ち切る（時間切れにならない）
  */
 
 import { search, boardSeed } from './engine.js';
-import { scoreJapanese, legalMoves, neighbors, tryMove } from './rules.js';
+import { scoreJapanese, legalMoves, neighbors, tryMove, WHITE } from './rules.js';
 import { createRandom } from './random.js';
 import { estimateDead } from './game.js';
 import { createGameView } from './game-view.js';
@@ -96,6 +98,62 @@ function winningCapture(view) {
     return sq ?? null;
 }
 
+// ファントム碁：読む盤の数と、1つの盤のプレイアウトの数
+const PHANTOM_READS = { normal: { samples: 4, playouts: 400 }, strong: { samples: 8, playouts: 700 } };
+const PHANTOM_PASS_MOVE = 0.6;    // 相手のパスを、黒がそのまま受けるようになる手数（盤の点の数との比）
+const PHANTOM_LAST_MOVE = 1.3;    // この手数からはパスする（盤の点の数との比）
+const PHANTOM_MAX_REFUSED = 12;   // 1手番に打てない点がこれだけ続いたらパスする
+
+// 見えている盤に、まだ分からない相手の石を無作為に置いた盤（取りや自殺手になる置き方はしない）
+function guessBoard(view, random) {
+    const { size, toPlay: color } = view;
+    const enemy = 3 - color;
+    let board = [...view.board];
+    let left = view.placed[enemy] - view.prisoners[color] - view.known.length;
+    const free = board.map((c, sq) => (c || view.refused.includes(sq) ? -1 : sq)).filter(sq => sq >= 0);
+    while (left > 0 && free.length) {
+        const [sq] = free.splice(Math.floor(random() * free.length), 1);
+        const res = tryMove(board, size, sq, enemy);
+        if (!res.ok || res.captured.length) continue;
+        board = res.board;
+        left--;
+    }
+    return board;
+}
+
+function decidePhantom(view, level) {
+    const { board, size, toPlay: color, refused } = view;
+    const points = size * size;
+    const pass = { type: 'pass' };
+    // 相手がパスしたら受ける（コミのある白はいつでも。黒は中盤から）
+    if (view.passes > 0 && (color === WHITE || view.moveNumber >= points * PHANTOM_PASS_MOVE)) return pass;
+    if (view.moveNumber >= points * PHANTOM_LAST_MOVE || refused.length >= PHANTOM_MAX_REFUSED) return pass;
+    const around = neighbors(size);
+    const open = board.map((c, sq) => sq).filter(sq => !board[sq] && !refused.includes(sq) && !around[sq].every(n => board[n] === color));
+    if (!open.length) return pass;
+    const seed = boardSeed(board, view.moveNumber * 17 + color + refused.length * 101) >>> 0;
+    const random = createRandom(seed);
+    const anywhere = () => ({ type: 'move', sq: open[Math.floor(random() * open.length)] });
+    const read = PHANTOM_READS[level];
+    if (!read) return anywhere();
+    const allowed = new Set(open);
+    const votes = new Map();
+    const maxMs = Math.max(10, Math.floor(thinkMs(view) / read.samples));
+    for (let i = 0; i < read.samples; i++) {
+        const guess = guessBoard(view, random);
+        const result = search({
+            board: guess, size, toPlay: color, ko: -1, komi: view.options.komi, placed: view.placed,
+            lastMove: -1, passes: 0, ply: view.moveNumber, goal: 0, captured: [0, view.prisoners[1], view.prisoners[2]], turn: null, torus: false
+        }, { playouts: read.playouts, seed: (seed + i * 7919) >>> 0, maxMs, allowPass: false });
+        for (const child of result.children) {
+            if (allowed.has(child.move)) votes.set(child.move, (votes.get(child.move) ?? 0) + child.n);
+        }
+    }
+    let best = null;
+    votes.forEach((n, sq) => { if (best === null || n > votes.get(best)) best = sq; });
+    return best === null ? anywhere() : { type: 'move', sq: best };
+}
+
 export function decide(view, level = 'normal') {
     level = normalizeLevel(level);
     if (view.over) return null;
@@ -104,6 +162,7 @@ export function decide(view, level = 'normal') {
     const color = view.toPlay;
     // 長すぎる対局は、パスで終わらせる（三コウなどで終わらない形の安全弁）
     if (view.moveNumber >= size * size * 2.5) return { type: 'pass' };
+    if (view.options.phantom) return decidePhantom(view, level);
     const capture = view.options.capture ?? 0;
     if (capture) {
         if (view.passes > 0 && view.prisoners[color] > view.prisoners[3 - color]) return { type: 'pass' };
@@ -117,7 +176,8 @@ export function decide(view, level = 'normal') {
         return sq === null ? { type: 'pass' } : { type: 'move', sq };
     }
     const result = think(view, level);
-    if (!capture && RESIGN_LEVELS.includes(level) && view.moveNumber > size * size * 0.4 && result.winrate < RESIGN_RATE) return { type: 'resign' };
+    const humanMate = view.pair && view.pair.members[view.you].some(member => !member.isCPU);
+    if (!capture && !humanMate && RESIGN_LEVELS.includes(level) && view.moveNumber > size * size * 0.4 && result.winrate < RESIGN_RATE) return { type: 'resign' };
     if (result.move < 0) return { type: 'pass' };
     // 相手がパスしたあと、パスしても形勢が変わらないならパスする
     if (!capture && view.passes > 0) {
@@ -152,7 +212,7 @@ export function applyDecision(game, seat, command, elapsed = 0) {
     return game.applyCommand(seat, game.phase === 'scoring' ? { type: 'confirm' } : { type: 'pass' }, elapsed);
 }
 
-// ヒント：人の手番に、CPU（ふつうの読み）が選ぶ手（打つ点かパス）を返す。盤は全員に見えているので、隠す情報はない
+// ヒント：人の手番に、CPU（ふつうの読み）が選ぶ手（打つ点かパス）を返す。その席のビューで読むので、隠れた石は使わない
 // 状態は変えず、ゲームの乱数も使わないので、記録の再現に影響しない
 export function suggest(game, seat) {
     if (game.phase !== 'play') return null;
