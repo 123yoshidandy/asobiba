@@ -11,8 +11,7 @@
  */
 
 import {
-    ROUND_CHOICES, MIN_PLAYERS, MAX_PLAYERS, analyzePlay, whyNot, legalPlays, shapeText, normalizeRounds, penaltyMultiplier,
-    sortCards, sortBySuit, cardText
+    ROUND_CHOICES, MIN_PLAYERS, MAX_PLAYERS, rulesFor, shapeText, shapeLabel, normalizeRounds, penaltyMultiplier, cardText
 } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
@@ -37,6 +36,7 @@ const BANNER_MS = 1000;
 const FIVE_KINDS = ['straight', 'flush', 'fullhouse', 'four', 'straightflush'];
 
 const $ = (selector) => document.querySelector(selector);
+const RULE_NAMES = { bigtwo: 'ビッグツー', tienlen: 'ティエンレン' };
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
 function loadSettings(key = SETTINGS_KEY) {
@@ -44,7 +44,8 @@ function loadSettings(key = SETTINGS_KEY) {
     return {
         count: PLAYER_CHOICES.includes(saved.count) ? saved.count : 4,
         level: normalizeLevel(saved.level),
-        rounds: normalizeRounds(saved.rounds)
+        rounds: normalizeRounds(saved.rounds),
+        rule: saved.rule === 'tienlen' ? 'tienlen' : 'bigtwo'
     };
 }
 
@@ -72,6 +73,7 @@ export default class UI {
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
             settings: [
+                { key: 'rule', label: 'ルール', options: Object.entries(RULE_NAMES).map(([value, label]) => ({ value, label })) },
                 { key: 'rounds', label: '局数', options: ROUND_CHOICES.map(n => ({ value: String(n), label: `${n}局` })) },
                 { key: 'level', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) }
             ],
@@ -157,10 +159,10 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { count, rounds, level } = this.settings;
+        const { count, rounds, level, rule } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }];
         for (let i = 1; i < count; i++) players.push({ name: `CPU${i}`, isCPU: true });
-        this.startGame({ players, options: { rounds }, level });
+        this.startGame({ players, options: { rounds, ...(rule === 'tienlen' ? { tienlen: true } : {}) }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -193,6 +195,7 @@ export default class UI {
             saveSettings(this.settings);
             this.renderSetup();
         });
+        choose('#rule', 'data-rule', (b) => { this.settings.rule = b.dataset.rule; });
         choose('#count', 'data-count', (b) => { this.settings.count = Number(b.dataset.count); });
         choose('#level', 'data-level', (b) => { this.settings.level = normalizeLevel(b.dataset.level); });
         choose('#rounds', 'data-rounds', (b) => { this.settings.rounds = normalizeRounds(b.dataset.rounds); });
@@ -289,6 +292,7 @@ export default class UI {
     renderSetup() {
         const s = this.settings;
         const segment = (attr, value, label, on) => `<button data-${attr}="${value}" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}">${label}</button>`;
+        $('#rule').innerHTML = Object.entries(RULE_NAMES).map(([key, label]) => segment('rule', key, label, key === s.rule)).join('');
         $('#count').innerHTML = PLAYER_CHOICES.map(n => segment('count', n, `${n}人`, n === s.count)).join('');
         $('#level').innerHTML = Object.entries(LEVELS).map(([key, label]) => segment('level', key, label, key === s.level)).join('');
         $('#rounds').innerHTML = ROUND_CHOICES.map(n => segment('rounds', n, `${n}局`, n === s.rounds)).join('');
@@ -314,7 +318,7 @@ export default class UI {
         if (this.legalOf !== this.view) {
             const view = this.view;
             const mine = view.phase === 'play' && view.turn === view.you;
-            const plays = mine ? legalPlays(view.hand, view.field, view.opening) : [];
+            const plays = mine ? rulesFor(view).legal(view.hand, view.field, view.opening) : [];
             this.legalOf = view;
             this.legalCache = { plays, usable: new Set(plays.flatMap(p => p.cards)) };
         }
@@ -329,9 +333,10 @@ export default class UI {
     pickCard(card) {
         if (!this.canPlay()) return;
         const i = this.picked.indexOf(card);
-        if (i < 0 && this.picked.length >= 5) {
+        const max = rulesFor(this.view).maxPick;
+        if (i < 0 && this.picked.length >= max) {
             music.play('error');
-            this.toast('一度に出せるのは5枚までです');
+            this.toast(`一度に出せるのは${max}枚までです`);
             return;
         }
         music.play(i >= 0 ? 'cancel' : 'select');
@@ -438,7 +443,7 @@ export default class UI {
                 const target = $(`#field .card[data-card="${c}"]`);
                 fly(cardHtml(c), from[i], rectOf(target), { delay: i * 40, hide: target, size: rectOf(target) });
             });
-            const big = event.shape === 'four' || event.shape === 'straightflush';
+            const big = ['four', 'straightflush', 'quad', 'pairrun'].includes(event.shape);
             if (big) this.banner(`${shapeText(event.state.field)}！`, 'rev');
             return STEP_MS.play + (big ? STEP_MS.fx : 0);
         }
@@ -574,7 +579,8 @@ export default class UI {
         if (d.phase !== 'play') return '';
         // 場の札を出した席の次から、続けてパスした数だけが「パス」
         const after = d.field ? (p.id - d.field.seat + d.players.length) % d.players.length : null;
-        if (after !== null && after > 0 && after <= d.passes) return '<span class="s-status pass">パス</span>';
+        const passed = d.tienlen ? d.passed.includes(p.id) : after !== null && after > 0 && after <= d.passes;
+        if (passed) return '<span class="s-status pass">パス</span>';
         if (d.turn === p.id && p.id !== this.view.you) return '<span class="thinking" aria-label="考えています"><i></i><i></i><i></i></span>';
         return '';
     }
@@ -637,7 +643,8 @@ export default class UI {
         if (!d) return;
         const playing = this.canPlay();
         const usable = playing ? this.legal().usable : null;
-        const hand = this.sort === 'suit' ? sortBySuit(d.hand) : sortCards(d.hand);
+        const rules = rulesFor(d);
+        const hand = this.sort === 'suit' ? rules.sortBySuit(d.hand) : rules.sort(d.hand);
         $('#sort').textContent = this.sort === 'suit' ? 'マーク順' : '数字順';
         $('#sort').setAttribute('aria-label', `並べ替え（今は${this.sort === 'suit' ? 'マーク順' : '数字順'}）`);
         $('#hand-count').textContent = hand.length > 0 ? `手札 ${hand.length}枚` : '';
@@ -670,12 +677,14 @@ export default class UI {
     // 選んだ札の様子：できた役と出せるか。まだ役になっていなければ、その札を含めて作れる役
     pickedText() {
         const view = this.view;
-        const play = analyzePlay(this.picked);
+        const rules = rulesFor(view);
+        const play = rules.analyze(this.picked);
         if (play) {
-            const why = whyNot(play, view.field, view.opening);
+            const why = rules.why(play, view.field, view.opening);
             return { ok: !why, html: `<span><span class="made">${shapeText(play)}</span>：${why ?? '出せます'}</span>` };
         }
-        const made = FIVE_KINDS.concat(['pair', 'triple']).filter(kind =>
+        const kinds = view.tienlen ? ['pair', 'triple', 'quad', 'run', 'pairrun'] : FIVE_KINDS.concat(['pair', 'triple']);
+        const made = kinds.filter(kind =>
             this.legal().plays.some(p => p.kind === kind && this.picked.every(c => p.cards.includes(c))));
         const names = made.map(kind => shapeText({ kind }));
         return { ok: false, html: names.length > 0 ? `<span>作れる役：${names.join('・')}</span>` : '<span>この札を含めて、今出せる役はありません</span>' };
@@ -694,7 +703,8 @@ export default class UI {
             let cls = 'muted';
             let ok = false;
             if (this.picked.length === 0) {
-                text = total === 0 ? '出せる札がありません。パスを押します' : view.field ? `${view.field.count}枚で出す札を選ぶ` : '1・2・3・5枚のどれかで出す';
+                const shape = view.field && (view.tienlen ? `${shapeLabel(view.field)}で出す札を選ぶ` : `${view.field.count}枚で出す札を選ぶ`);
+                text = total === 0 ? '出せる札がありません。パスを押します' : shape || (view.tienlen ? '1枚・同じ数字・階段・連続ペアで出す' : '1・2・3・5枚のどれかで出す');
             } else {
                 const state = this.pickedText();
                 ok = state.ok;
@@ -725,7 +735,7 @@ export default class UI {
 
     // 失点の倍率の札（10枚以上は2倍、13枚は3倍）
     multiplierTag(count) {
-        const m = penaltyMultiplier(count);
+        const m = this.view.tienlen ? 1 : penaltyMultiplier(count);
         return m > 1 ? `<span class="r-tag">${m}倍</span>` : '';
     }
 

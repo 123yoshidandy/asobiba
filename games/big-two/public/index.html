@@ -35,6 +35,9 @@
             <h1 data-title-size="l" class="logo">ビッグツー</h1>
             <p class="subtitle">大老二</p>
             <div class="setup">
+                <div class="row"><span class="row-label">ルール</span>
+                    <div class="segment" id="rule" role="radiogroup" aria-label="ルール"></div>
+                </div>
                 <div class="row"><span class="row-label">人数</span>
                     <div class="segment" id="count" role="radiogroup" aria-label="人数（CPU を含む）"></div>
                 </div>
@@ -83,7 +86,7 @@
     </main>
 
     <!-- 局の結果 -->
-    <dialog id="round-result" class="sheet">
+    <dialog id="round-result" closedby="none" class="sheet">
         <h2 id="round-title" tabindex="-1" autofocus></h2>
         <p id="round-calc" class="calc"></p>
         <ol id="round-list" class="result-list"></ol>
@@ -92,7 +95,7 @@
     </dialog>
 
     <!-- 最後の結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <p id="result-calc" class="calc"></p>
         <ol id="result-list" class="result-list"></ol>
@@ -133,8 +136,15 @@
             <p>だれかが出しきると、その局は終わりです。ほかの人は、<strong>残った枚数が失点</strong>になります。10枚以上は2倍、13枚（1枚も出せなかった）は3倍です。</p>
             <div data-pic="score"></div>
             <p>決めた局数が終わったとき、失点の合計が<strong>いちばん少ない人</strong>の勝ちです。</p>
+            <h3 data-tab="ティエンレン">ティエンレン</h3>
+            <p>始める前の「ルール」（オンラインはロビー）で選ぶ、ベトナムの遊び方です。数字の強さは同じで、<strong>マークは ♠ &lt; ♣ &lt; ♦ &lt; ♥</strong> です。</p>
+            <p>出せるのは、<strong>1枚・同じ数字の2〜4枚・階段</strong>（3枚以上の続き番号）・<strong>連続ペア</strong>（3組以上）。階段と連続ペアに 2 は入れません。場と同じ形・同じ枚数で、いちばん強い札が上回るものを出します。</p>
+            <div data-pic="tienShapes"></div>
+            <p><strong>2 を切る</strong>：2の1枚は、4枚そろいか3組の連続ペアで切れます。2のペアは4組、2の3枚は5組の連続ペアで切れます。</p>
+            <div data-pic="tienChop"></div>
+            <p><strong>パスした人は、場が流れるまで出せません</strong>（切る手も同じ）。1局目はいちばん弱い札（4人なら ♠3）を持つ人から、2局目からは前の局で上がった人から始めます。失点は残った枚数のままです（倍はありません）。</p>
             <h3 data-tab="操作">操作</h3>
-            <p>札を押して選びます（5枚まで）。下に、できた役と、出せないときは理由が出ます。今の場に使えない札は暗くなります。</p>
+            <p>札を押して選びます（ビッグツーは5枚まで）。下に、できた役と、出せないときは理由が出ます。今の場に使えない札は暗くなります。</p>
             <p>「候補」で、出せる組み合わせを弱いほうから順に選びます。「選び直し」で選びをやめ、「出す」で出します。手札の上のボタンで、数字順とマーク順を切り替えます。電球のボタンで、おすすめの手が光ります。</p>
         </div>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
