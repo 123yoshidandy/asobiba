@@ -10,7 +10,9 @@ export const SCREENS = {
     'pokemon-battle': [
         { scene: 'ジムめぐりの一覧', name: 'gym', click: '#open-gym' },
         { scene: 'ジムめぐり：相手の紹介', name: 'gym-foe', click: '[data-gym]' },
-        { scene: 'ジムめぐり：対戦', name: 'gym-battle', click: '#foe-start' }
+        { scene: 'ジムめぐり：対戦', name: 'gym-battle', click: '#foe-start' },
+        { scene: '編成', name: 'team', click: '#open-team', restart: true },
+        { scene: '編成：1匹を直す', name: 'team-slot', click: '#slots button' }
     ],
     'third-force': [
         { scene: '勝ち抜きの一覧', name: 'stages', click: '#open-stages' },
