@@ -286,3 +286,12 @@ dialog h2:focus-visible { outline: none; }
     .choices { position: absolute; left: 8px; bottom: 8px; width: 190px; }
     .formations { flex-wrap: wrap; justify-content: center; }
 }
+
+/* 引き分けの提案・投了 */
+.center { margin: 0; text-align: center; font-size: 15px; line-height: 1.6; }
+dialog.sheet.small { width: min(340px, calc(100% - 20px)); }
+/* ボタンが増えた分、狭い画面では帯を詰める */
+@media (max-width: 480px) {
+    .bar { gap: 4px; }
+    .bar .icon-btn { width: 34px; height: 34px; }
+}
