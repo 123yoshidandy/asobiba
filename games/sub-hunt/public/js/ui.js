@@ -104,6 +104,7 @@ export default class UI {
         this.controller = controller;
         this.selected = null;
         this.hint = null;
+        this.shown = null;      // 再戦は同じ controller で始まるので、結果を出した印を消す
         this.view = controller.getView();
         this.seen = { history: this.view.history.length, rounds: this.view.results.length, mine: false };
         $('#screen-title').hidden = true;
