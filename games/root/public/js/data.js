@@ -3,6 +3,11 @@
  * 地図の空き地の番号は、四隅が 1〜4（1 と 3、2 と 4 が対角）。座標は 950×810 の地図の上の位置
  */
 
+// 決まりの版。保存と部屋は「設定＋操作の記録」から作り直すので、決まりを直すと途中の対局が再現できなくなる
+// 版のない記録は版1（直す前の決まり）のまま最後まで遊べるようにする。結果が変わる直しは、版で分けて足すこと
+export const RULES = 2;
+export const isOldRules = (rules) => !(rules >= RULES);
+
 export const SUITS = ['fox', 'rabbit', 'mouse'];
 export const SUIT_NAMES = { fox: 'キツネ', rabbit: 'ウサギ', mouse: 'ネズミ', bird: '鳥' };
 
