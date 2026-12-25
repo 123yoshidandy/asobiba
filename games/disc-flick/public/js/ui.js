@@ -256,6 +256,8 @@ export default class UI {
         this.collectLog(fresh);
         if (view.over && !this.resultShown) this.recordLocalResult(view);
         this.queue.push(...fresh);
+        // つなぎ直しで打った操作が失われると、出来事が来ないまま待ち続けるので、打てる状態に戻す
+        if (this.phase === 'hold' && !fresh.length && this.controller.isOnline && !this.controller.awaitingResponse) this.phase = 'idle';
         if (this.lagging(view)) this.catchUp();
         else this.pump();
     }
