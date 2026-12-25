@@ -1,0 +1,35 @@
+{
+  "name": "guandan",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "playingCards": true,
+    "original": "掼蛋",
+    "aliases": [
+      "グワンダン",
+      "かんだん",
+      "Guandan",
+      "ぐわんだん",
+      "中国の大富豪"
+    ],
+    "genres": [
+      "カードゲーム"
+    ],
+    "minutes": [
+      10,
+      40
+    ],
+    "weight": 3
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  }
+}

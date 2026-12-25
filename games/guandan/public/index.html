@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#14564a">
+    <title>掼蛋（グワンダン）</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="グワンダン">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <div id="symbols"></div>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div class="title-bar">
+                <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><img class="portal-logo" src="js/asobiba-logo.svg" alt="" width="32" height="32"></a>
+                <div class="title-tools">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn feedback-link" href="../feedback/?game=guandan" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+                </div>
+            </div>
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 data-title-size="l" class="logo">掼蛋</h1>
+            <p class="subtitle">グワンダン</p>
+            <div class="setup">
+                <div class="row"><span class="row-label">CPU</span>
+                    <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
+                </div>
+                <div class="row"><span class="row-label">長さ</span>
+                    <div class="segment" id="length" role="radiogroup" aria-label="ゲームの長さ"></div>
+                </div>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn primary" hidden>続きから</button>
+                    <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+                </button>
+                <span id="round-info" class="round-info"></span>
+                <button type="button" id="hint" class="icon-btn" aria-label="ヒント" title="おすすめの手"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>
+                <button type="button" id="open-log" class="icon-btn" aria-label="履歴" title="履歴"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg></button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg>
+                </button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=guandan" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="levels" class="levels"></div>
+            <div id="seats" class="seats"></div>
+            <div id="table" class="table">
+                <div id="flags" class="flags"></div>
+                <div id="field" class="field"></div>
+                <div id="field-note" class="field-note"></div>
+                <div id="banner" class="banner" aria-live="polite"></div>
+            </div>
+            <div id="me" class="me"></div>
+            <div id="hand" class="hand"></div>
+            <div id="actions" class="actions"></div>
+        </section>
+    </main>
+
+    <!-- 回の結果 -->
+    <dialog id="round-result" closedby="none" class="sheet">
+        <h2 id="round-title" tabindex="-1" autofocus></h2>
+        <p id="round-calc" class="calc"></p>
+        <ol id="round-list" class="result-list"></ol>
+        <div class="buttons"><button id="next-round" class="btn primary">次へ</button></div>
+    </dialog>
+
+    <!-- 最後の結果 -->
+    <dialog id="result" closedby="none" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <p id="result-calc" class="calc"></p>
+        <ol id="result-list" class="result-list"></ol>
+        <div class="buttons">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-look" class="btn secondary">盤を見る</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- 履歴 -->
+    <dialog id="log-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>履歴</h2>
+        <ol id="log" class="log-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>4人で、向かい合う2人が<strong>組</strong>になって戦う、手札を出し切るトランプのゲームです。2組（108枚）を使い、1人27枚持ちます。勝った組の<strong>級</strong>が上がっていきます。オンラインでは、部屋に入った順の1人目と3人目、2人目と4人目が組です。</p>
+            <div data-pic="strength"></div>
+            <h3>級と万能札</h3>
+            <p>級は2から始まります。その回の級の数字の札は、A より強くなります（並びで使うときは元の数字の位置）。<strong>ハートの級札</strong>は万能札で、ジョーカー以外のどの札の代わりにもなります。</p>
+            <div data-pic="wild"></div>
+            <h3>出し方</h3>
+            <p>場と<strong>同じ形</strong>で、より強い札を出すかパスします。全員がパスしたら、最後に出した人から好きな形で始めます。出した人がもう上がっていれば、<strong>味方</strong>が引き継ぎます。</p>
+            <div data-pic="shapes"></div>
+            <div data-pic="runs"></div>
+            <h3>爆弾</h3>
+            <p>爆弾はどの形にも勝てます。強さは 4枚 &lt; 5枚 &lt; 同じマークの続き &lt; 6枚 &lt; … &lt; 10枚 &lt; ジョーカー4枚。同じ種類は数字で比べます。万能札で違う読み方ができるときは、強いほうに読みます。</p>
+            <div data-pic="bombs"></div>
+            <h3 data-tab="級上げ">級上げと勝ち</h3>
+            <p>最初に上がった人の組の勝ちです。味方が2番目なら<strong>3段</strong>、3番目なら<strong>2段</strong>、4番目なら<strong>1段</strong>上がり、次の回は勝った組の級で遊びます。</p>
+            <p>長さは3つです。<strong>4回</strong>は4回遊んで級が高い組の勝ち（同じなら最後に勝った組）。<strong>6級まで</strong>・<strong>Aまで</strong>は、目標の級で遊ぶ回に、味方が最下位にならずに勝てば勝ちです。回数の上限（30回・40回）になったら級の高い組の勝ちです。</p>
+            <div data-pic="levels"></div>
+            <h3 data-tab="貢ぎ">貢ぎ札</h3>
+            <p>2回目からは、配ったあとに、負けた人が万能札を除くいちばん強い札を勝った人に渡し、もらった人は<strong>10以下</strong>の札を1枚返します（10以下がなければ、いちばん弱い札）。1番と2番が同じ組なら負けた2人が、ほかは最下位の1人が貢ぎます。貢ぐ側の手札に大ジョーカーが2枚そろっていれば、貢ぎはなしです。</p>
+            <p>最初の回はくじで、2回目からは強い札を貢いだ人（貢ぎがなければ前の回の1番）が出し始めます。</p>
+            <div data-pic="tribute"></div>
+            <h3 data-tab="操作">操作</h3>
+            <p>同じ数字の札は縦に重なります。札を押して選び、「出す」を押します。「候補」は出せる組み合わせを弱いほうから順に選びます（先に札を選ぶと、それを含むものになります）。電球のボタンで、おすすめの手が光ります。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
