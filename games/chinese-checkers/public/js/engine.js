@@ -6,7 +6,7 @@
  * ジャンプ連鎖：駒は、飛べるだけ飛ぶ手が1手で打てる（rules.js の reachFrom）。次の手でどれだけ進めるか（連鎖のかけ橋が残るか）も評価に入れる
  */
 
-import { CELLS, CORNERS, NEIGHBOR, JUMP, CENTER, planeOf, legalMoves } from './rules.js';
+import { CELLS, CORNERS, NEIGHBOR, CENTER, planeOf, legalMoves, jumpTarget } from './rules.js';
 import { createRandom } from './random.js';
 
 // 角 c の先端の向き（盤の中心から、陣の先端の穴へ向かう単位ベクトル）
@@ -51,7 +51,7 @@ let markId = 0;
 const queue = new Int16Array(CELLS);
 
 // 席 seat（ゴールの前進量 along）が、いまの盤で打てる最も価値の高い手の価値（読みの中で、手を全部は作らずに速く出す）
-export function bestGain(board, seat, value) {
+export function bestGain(board, seat, value, long = false) {
     let best = -Infinity;
     for (let from = 0; from < CELLS; from++) {
         if (board[from] !== seat + 1) continue;
@@ -72,9 +72,8 @@ export function bestGain(board, seat, value) {
         for (let head = 0; head < tail; head++) {
             const at = queue[head];
             for (let d = 0; d < 6; d++) {
-                const over = NEIGHBOR[at][d];
-                const to = JUMP[at][d];
-                if (over < 0 || to < 0 || !board[over] || board[to] || mark[to] === markId) continue;
+                const to = jumpTarget(board, at, d, long);
+                if (to < 0 || mark[to] === markId) continue;
                 mark[to] = markId;
                 queue[tail++] = to;
                 const g = moveGain(value, from, to);
@@ -87,7 +86,7 @@ export function bestGain(board, seat, value) {
 }
 
 // 席 seat の手を、経路を作らずに数え上げる：[{ from, to, g }]（g は moveGain）
-export function enumMoves(board, seat, value) {
+export function enumMoves(board, seat, value, long = false) {
     const list = [];
     for (let from = 0; from < CELLS; from++) {
         if (board[from] !== seat + 1) continue;
@@ -104,9 +103,8 @@ export function enumMoves(board, seat, value) {
         for (let head = 0; head < tail; head++) {
             const at = queue[head];
             for (let d = 0; d < 6; d++) {
-                const over = NEIGHBOR[at][d];
-                const to = JUMP[at][d];
-                if (over < 0 || to < 0 || !board[over] || board[to] || mark[to] === markId) continue;
+                const to = jumpTarget(board, at, d, long);
+                if (to < 0 || mark[to] === markId) continue;
                 mark[to] = markId;
                 queue[tail++] = to;
                 list.push({ from, to, g: moveGain(value, from, to) });
@@ -118,17 +116,17 @@ export function enumMoves(board, seat, value) {
 }
 
 // 自分が続けて depth 手打つとき（相手の手は入れない）の、前進量の合計の最大。各段で、価値の高い手の上位 beam 個だけを先へ進める
-export function sequenceValue(board, seat, value, depth, beam, gamma = 1) {
+export function sequenceValue(board, seat, value, depth, beam, gamma = 1, long = false) {
     if (depth <= 0) return 0;
-    if (depth === 1) return gamma * Math.max(0, bestGain(board, seat, value));
-    const moves = enumMoves(board, seat, value);
+    if (depth === 1) return gamma * Math.max(0, bestGain(board, seat, value, long));
+    const moves = enumMoves(board, seat, value, long);
     if (!moves.length) return 0;
     moves.sort((a, b) => b.g - a.g);
     let best = -Infinity;
     for (let k = 0; k < Math.min(beam, moves.length); k++) {
         const m = moves[k];
         const after = applyMove(board, seat, m.from, m.to);
-        const v = gamma * (m.g + sequenceValue(after, seat, value, depth - 1, beam, gamma));
+        const v = gamma * (m.g + sequenceValue(after, seat, value, depth - 1, beam, gamma, long));
         if (v > best) best = v;
     }
     return best;
@@ -175,15 +173,16 @@ export function analyze(view, opt = {}) {
     const value = VALUE[view.players[seat].goal];
     const next = (seat + 1) % view.count;
     const nextValue = VALUE[view.players[next].goal];
-    const moves = legalMoves(board, seat);
+    const long = view.longJump === true;
+    const moves = legalMoves(board, seat, long);
     const shapes = recentShapes(board, seat, view.trail ?? []);
     return moves.map((m) => {
         const shape = shapes.hash ^ ZOBRIST[m.from] ^ ZOBRIST[m.to];
         let score = moveGain(value, m.from, m.to) - (shapes.seen.has(shape) ? REPEAT_PENALTY : 0);
         if (opt.depth > 1 || opt.reply) {
             const after = applyMove(board, seat, m.from, m.to);
-            if (opt.depth > 1) score += sequenceValue(after, seat, value, opt.depth - 1, opt.beam, opt.gamma ?? 1);
-            if (opt.reply && next !== seat) score -= opt.reply * Math.max(0, bestGain(after, next, nextValue));
+            if (opt.depth > 1) score += sequenceValue(after, seat, value, opt.depth - 1, opt.beam, opt.gamma ?? 1, long);
+            if (opt.reply && next !== seat) score -= opt.reply * Math.max(0, bestGain(after, next, nextValue, long));
         }
         return { ...m, score };
     });

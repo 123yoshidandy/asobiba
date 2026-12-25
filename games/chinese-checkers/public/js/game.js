@@ -9,6 +9,7 @@
  *   ・歩く：隣の空き穴へ1歩
  *   ・飛ぶ：隣の駒（だれの駒でもよい）を飛び越して、すぐ向こうの空き穴へ。着いた先から、続けて何度でも飛べる（途中で止まってもよい）。飛び越した駒は取らない
  *   歩いたあとに飛ぶことはできない
+ * - 長跳び（options.longJump）：飛ぶとき、同じ線の上の離れた駒も1個だけ対称に跳び越せる（間の穴は、駒の手前も向こうも同じ数だけ空き）
  * - 自分の10個の駒を、むかいの陣（ゴール）にすべて移したら勝ち。ゴールの穴がすべてふさがり、自分の駒がそのうち9個以上のときも勝ち（相手の駒が1つ居座っても、入れなくならないように）
  *   新しい対局（options.blockedWin）では、ゴールの穴がすべてふさがり、ほかの駒がどれも元の持ち主の陣に残っている駒で、自分の陣から駒を出し切っていれば、自分の駒が1個以上で勝ち
  * - 3人のときは、むかいの陣が空いている。パスはなく、動かせる駒がなければ、その番は飛ばす
@@ -33,6 +34,7 @@ export default class Game {
         this.count = players.length;
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
         this.board = initialBoard(this.count);
+        this.longJump = options.longJump === true;   // 長跳び（設定のない対局は、隣の駒だけ）
         const first = Number(options.firstSeat);
         this.current = Number.isInteger(first) && first >= 0 && first < this.count ? first : 0;
         this.ply = 0;           // 動かした回数
@@ -70,7 +72,7 @@ export default class Game {
 
     // 席 seat の、すべての手
     moves(seat = this.current) {
-        return this.isOver() ? [] : legalMoves(this.board, seat);
+        return this.isOver() ? [] : legalMoves(this.board, seat, this.longJump);
     }
 
     applyCommand(playerId, command) {
@@ -79,7 +81,7 @@ export default class Game {
         if (!this.actors().includes(playerId)) return this.fail('今はあなたの番ではありません');
         if (!command || typeof command !== 'object') return this.fail('操作が正しくありません');
         if (command.type === 'move') {
-            const check = checkPath(this.board, playerId, command.path);
+            const check = checkPath(this.board, playerId, command.path, this.longJump);
             if (!check.ok) return this.fail(check.reason);
             const path = [...command.path];
             this.move(playerId, path, check);
@@ -107,7 +109,7 @@ export default class Game {
     advance(seat) {
         for (let k = 1; k <= this.count; k++) {
             const next = (seat + k) % this.count;
-            if (legalMoves(this.board, next).length) {
+            if (legalMoves(this.board, next, this.longJump).length) {
                 this.current = next;
                 return;
             }

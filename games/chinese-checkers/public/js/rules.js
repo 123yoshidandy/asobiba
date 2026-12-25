@@ -97,11 +97,28 @@ export function stepDistance(a, b) {
     return dr + Math.max(0, (dx - dr) / 2);
 }
 
+// at から向き d に飛んで着く穴（飛べなければ -1）。出発の駒は、呼ぶ側で盤から外しておく
+// long（長跳び）：同じ線の上の離れた駒も、1個だけ、対称に跳び越える。駒までの空きと同じ数だけ、向こう側も空いていて、その先の穴に着く
+export function jumpTarget(board, at, d, long = false) {
+    let c = NEIGHBOR[at][d];
+    let gap = 1;   // at から跳び越す駒までの歩数
+    while (long && c >= 0 && !board[c]) {
+        c = NEIGHBOR[c][d];
+        gap++;
+    }
+    if (c < 0 || !board[c]) return -1;
+    for (let k = 0; k < gap; k++) {
+        c = NEIGHBOR[c][d];
+        if (c < 0 || board[c]) return -1;
+    }
+    return c;
+}
+
 // 駒の動き：from にある駒が1手で着ける穴と、そこまでの道すじ（穴の番号の並び。先頭は from）
 // - 歩く：隣の空きに1歩
 // - 飛ぶ：隣の駒（だれの駒でもよい）を飛び越えて、すぐ向こうの空きに着く。着いた先から続けて何度でも飛べる（飛び越した駒は取らない）
 // 歩いたあとに飛ぶことはできない。最短の道すじ（飛ぶ回数が最も少ない）を返す
-export function reachFrom(board, from) {
+export function reachFrom(board, from, long = false) {
     const owner = board[from];
     if (!owner) return [];
     const found = new Map();   // 着く穴 → 道すじ
@@ -115,9 +132,8 @@ export function reachFrom(board, from) {
     for (let head = 0; head < queue.length; head++) {
         const at = queue[head];
         for (let d = 0; d < 6; d++) {
-            const over = NEIGHBOR[at][d];
-            const to = JUMP[at][d];
-            if (over < 0 || to < 0 || !board[over] || board[to] || paths.has(to)) continue;
+            const to = jumpTarget(board, at, d, long);
+            if (to < 0 || paths.has(to)) continue;
             const path = [...paths.get(at), to];
             paths.set(to, path);
             queue.push(to);
@@ -136,10 +152,10 @@ export function piecesOf(board, seat) {
 }
 
 // 席 seat の、すべての手：[{ from, to, path, jump }]
-export function legalMoves(board, seat) {
+export function legalMoves(board, seat, long = false) {
     const moves = [];
     for (const from of piecesOf(board, seat)) {
-        for (const m of reachFrom(board, from)) moves.push({ from, ...m });
+        for (const m of reachFrom(board, from, long)) moves.push({ from, ...m });
     }
     return moves;
 }
@@ -149,7 +165,7 @@ export function legalMoves(board, seat) {
  * - 長さ2で隣の空きへ：歩く
  * - 長さ2以上で、どの区間も「隣の駒を飛び越えて、すぐ向こうの空きへ」：飛ぶ（同じ穴に2度は着かない）
  */
-export function checkPath(board, seat, path) {
+export function checkPath(board, seat, path, long = false) {
     if (!Array.isArray(path) || path.length < 2 || path.length > 60 || !path.every(i => Number.isInteger(i) && i >= 0 && i < CELLS)) {
         return { ok: false, reason: '道すじが正しくありません' };
     }
@@ -159,9 +175,17 @@ export function checkPath(board, seat, path) {
         return board[path[1]] ? { ok: false, reason: 'そこには駒があります' } : { ok: true, from, to: path[1], jump: false };
     }
     const seen = new Set([from]);
+    // 長跳びは、出発の駒を外した盤で、着く穴に飛べる向きがあるかを見る
+    const lifted = long ? Int8Array.from(board) : null;
+    if (lifted) lifted[from] = 0;
     for (let k = 1; k < path.length; k++) {
         const a = path[k - 1];
         const b = path[k];
+        if (lifted) {
+            if (seen.has(b) || !DIRS.some((_, d) => jumpTarget(lifted, a, d, true) === b)) return { ok: false, reason: '飛べない道すじです' };
+            seen.add(b);
+            continue;
+        }
         const d = JUMP[a].indexOf(b);
         if (d < 0) return { ok: false, reason: '飛べない道すじです' };
         const over = NEIGHBOR[a][d];

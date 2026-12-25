@@ -50,6 +50,10 @@
                     <button type="button" role="radio" data-value="4">4人</button>
                     <button type="button" role="radio" data-value="6">6人</button>
                 </div>
+                <div id="jump" class="segmented" role="radiogroup" aria-label="跳び方">
+                    <button type="button" role="radio" data-value="short">隣の駒を跳ぶ</button>
+                    <button type="button" role="radio" data-value="long">長跳び</button>
+                </div>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -63,7 +67,7 @@
         <section id="screen-game" class="screen" hidden>
             <header class="bar">
                 <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg></button>
-                <span class="spacer"></span>
+                <span class="spacer rule-note" id="rule-note"></span>
                 <button id="again-board" type="button" class="btn primary end-btn" hidden>もう一度</button>
                 <button id="result-open" type="button" class="btn secondary end-btn" hidden>結果</button>
                 <button id="undo" class="icon-btn" aria-label="待った" title="待った"><svg class="ico" aria-hidden="true"><use href="#i-undo"/></svg></button>

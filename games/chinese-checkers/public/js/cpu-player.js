@@ -48,7 +48,7 @@ export function chooseMove(view, level = 'normal') {
         opt = { noise: EASY_PUSH.noise }; // ふつうより迷う1手読み
     } else if (level === 'easy' && random() >= opt.sensible) {
         // 読まずに、駒をひとつ選び、その駒の行ける先のひとつへ
-        const moves = legalMoves(Int8Array.from(view.board), view.current);
+        const moves = legalMoves(Int8Array.from(view.board), view.current, view.longJump);
         if (!moves.length) return null;
         const from = moves[Math.floor(random() * moves.length)].from;
         const mine = moves.filter(m => m.from === from);

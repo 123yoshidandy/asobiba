@@ -38,13 +38,14 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const reduceMotion = () => !Motion.enabled(); // 動きを減らす設定のとき
 
 function loadSettings(key = SETTINGS_KEY) {
-    const defaults = { mode: 'cpu', level: 'normal', count: 2 };
+    const defaults = { mode: 'cpu', level: 'normal', count: 2, jump: 'short' };
     try {
         const saved = loadJson(key, {});
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
             level: normalizeLevel(saved.level ?? defaults.level),
-            count: COUNTS.includes(saved.count) ? saved.count : defaults.count
+            count: COUNTS.includes(saved.count) ? saved.count : defaults.count,
+            jump: saved.jump === 'long' ? 'long' : defaults.jump
         };
     } catch {
         return defaults;
@@ -80,7 +81,7 @@ export default class UI {
             cpuStepDelayMs: 650,
             minPlayers: 2,
             maxPlayers: 6,
-            settings: [cpuLevelSetting()],
+            settings: [{ key: 'jump', label: '跳び方', options: [{ value: 'short', label: '隣の駒だけ' }, { value: 'long', label: '長跳び' }] }, cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -173,11 +174,11 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { mode, level, count } = this.settings;
+        const { mode, level, count, jump } = this.settings;
         const players = mode === 'two'
             ? Array.from({ length: count }, (_, i) => ({ name: `プレイヤー${i + 1}`, isCPU: false }))
             : [{ name: currentUser() || 'あなた', isCPU: false }, ...Array.from({ length: count - 1 }, (_, i) => ({ name: count === 2 ? 'CPU' : `CPU${i + 1}`, isCPU: true, cpuLevel: level }))];
-        this.startGame({ players, options: { startedAt: Date.now(), blockedWin: true } });
+        this.startGame({ players, options: { startedAt: Date.now(), blockedWin: true, ...(jump === 'long' ? { longJump: true } : {}) } });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -218,6 +219,7 @@ export default class UI {
         pick('#mode', 'mode');
         pick('#cpu-level', 'level');
         pick('#count', 'count', Number);
+        pick('#jump', 'jump');
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
@@ -276,7 +278,7 @@ export default class UI {
 
     // 駒を選ぶ：着ける穴（歩く先・飛んで着く先）を求めて光らせる
     select(sq) {
-        const found = reachFrom(Int8Array.from(this.view.board), sq);
+        const found = reachFrom(Int8Array.from(this.view.board), sq, this.view.longJump);
         if (!found.length) {
             music.play('error');
             this.toast('この駒は動かせません');
@@ -339,11 +341,12 @@ export default class UI {
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
-        const { mode, level, count } = this.settings;
+        const { mode, level, count, jump } = this.settings;
         const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
         mark('#mode', mode);
         mark('#cpu-level', level);
         mark('#count', count);
+        mark('#jump', jump);
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
     }
 
@@ -369,6 +372,7 @@ export default class UI {
             <p>飛んで着いた先から、また飛べるなら、続けて何度でも飛べます（1回の番の中で）。途中の穴で止まってもかまいません。長い連続ジャンプは、一気に遠くまで進める大きな手です。</p>
             ${pic('chain')}
             <p>歩いたあとに飛ぶことはできません（歩くか、飛ぶかのどちらか）。</p>
+            <p><b>長跳び</b>（跳び方の設定）では、同じ直線の上なら、離れた駒も跳び越せます。跳び越す駒は1個だけで、駒までの空き穴と同じ数だけ向こうも空いていて、その先の穴に着きます（駒をはさんで対称）。隣の駒を飛ぶのも、今までどおりできます。連続ジャンプに、長い跳びと短い跳びを混ぜられます。</p>
             <h3>人数と陣</h3>
             <p>人数によって、使う陣が決まります。向かい合う陣が、たがいのゴールです。3人のときは、むかいの陣は空いています。</p>
             ${pic('camps')}
@@ -394,6 +398,7 @@ export default class UI {
         this.review.record(view);
         this.playEvents(view, prev);
         this.renderPlayers(view);
+        $('#rule-note').textContent = view.longJump ? '長跳び' : '';
         this.renderStatus(view);
         this.renderBoard(view);
         $('#undo').disabled = !view.canUndo;
