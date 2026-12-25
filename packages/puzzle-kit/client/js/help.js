@@ -20,8 +20,8 @@ export function helpHtml() {
         <h3>ルール</h3>
         ${type.rules.map((text, i) => `<p>${escape(text)}</p>${examplesHtml(type, i)}`).join('')}
         <h3>操作</h3>
-        <p>${escape(type.controls)}</p>
-        <p>盤の下の「待った」「やり直し」で、1手ずつ戻したり進めたりできます。「ここから試す」で今の盤に目印を付けると、仮に進めたあと「目印まで戻す」で一度に戻れます（戻したことは「待った」で取り消せます）。</p>
+        <p>${escape(type.controls)}</p>${type.noUndo ? '' : `
+        <p>盤の下の「待った」「やり直し」で、1手ずつ戻したり進めたりできます。「ここから試す」で今の盤に目印を付けると、仮に進めたあと「目印まで戻す」で一度に戻れます（戻したことは「待った」で取り消せます）。</p>`}
         <p class="sizes">${DIFFICULTIES.map(d => `${d.label} ${escape(type.difficulties[d.id])}`).join('・')}</p>
         <h3>遊び方の種類</h3>
         <ul>
