@@ -804,7 +804,7 @@ export default class UI {
         $('auto').setAttribute('aria-pressed', String(this.settings.auto));
         const me = this.you;
         const phaseText = v.result ? '決着' : v.phase === 'setup' ? '編成中' : v.current === me ? 'あなたのフェイズ' : `${escapeHtml(v.players[v.current].name)}のフェイズ`;
-        $('turn').innerHTML = `<b>${v.phase === 'setup' ? '準備' : this.controller.gym ? `ターン ${v.round}（星は${gymById(this.controller.gym)?.turns}まで）` : `ターン ${v.round}/${v.maxRounds}`}</b><span class="phase ${v.current === me ? 'mine' : 'foe'}">${phaseText}</span>`;
+        $('turn').innerHTML = `<b>${v.phase === 'setup' ? '準備' : this.controller.gym ? `ターン ${v.round}（★${gymById(this.controller.gym)?.turns}）` : `ターン ${v.round}/${v.maxRounds}`}</b><span class="phase ${v.current === me ? 'mine' : 'foe'}">${phaseText}</span>`;
         this.renderBoard();
         this.renderPanel();
     }
