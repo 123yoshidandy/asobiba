@@ -237,6 +237,16 @@ describe('切れている間のオンライン', () => {
         expect($('reset').textContent).toBe('最初から');
     });
 
+    it('前の対局の「ほかの人の盤面を見る」は、次の対局の開始前の数えに残らない', async () => {
+        const { view, controller } = await start();
+        $('rivals-open-waiting').hidden = false; // 完走の待ち画面で出たまま部屋を出た
+        const next = { ...view, startAt: Date.now() + 3000 };
+        spies.lobby.onStart({ ...controller, lobby: { matchId: 2 }, getView: () => next });
+        vi.advanceTimersByTime(250);
+        expect($('overlay').hidden).toBe(false);
+        expect($('rivals-open-waiting').hidden).toBe(true);
+    });
+
     it('途中の盤面を送ろうとせず、つながったら送る', async () => {
         const { net, sent } = await start();
         vi.advanceTimersByTime(3000);
