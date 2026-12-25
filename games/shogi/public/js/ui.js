@@ -11,7 +11,7 @@
 
 import { SIZE, FIVE, SENTE, GOTE, HAND_TYPES, PROMOTE, HANDICAPS, sideOf, typeOf, randomSetup, effectiveType, KYOTO_FLIP, KYOTO_BASE, OU } from './rules.js';
 import { createSeed } from './random.js';
-import { KAN, PIECE_NAME, PIECE_CHAR, pieceName, squareName, sideNames, sideMarks } from './notation.js';
+import { KAN, PIECE_NAME, PIECE_CHAR, pieceName, squareName, sideNames, sideMarks, kifText } from './notation.js';
 import { TORI } from './tori.js';
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_MOVE_MS, peekSavedGame } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -32,6 +32,7 @@ import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
+import { showRecordCopy } from './record-copy.js';
 
 const SETTINGS_KEY = 'shogi.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
@@ -696,6 +697,7 @@ export default class UI {
             <h3 data-tab="操作">操作</h3>
             <p>自分の駒を押すと、動ける升に点が付きます。点の升を押すと指します。持ち駒は、押してから打つ升を押します。相手の駒を押すと（相手の番はどの駒でも）、その駒の利きが紫で出ます。指せない升を押すと、理由を出します。成れるときは「成る／成らない」を選びます。上のボタンで、棋譜を見る・待った（CPU 戦ではあなたの手と CPU の手をまとめて戻す）・投了ができます。</p>
             <p>終局のあとは、下の持ち駒の帯の両端の ‹ › で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。見返している間は、評価が大きく動いた手（分かれ目）を ◆ で示し、その局面では一番の手を盤に出します。衝立将棋でも、終局のあとに調べます。</p>
+            <p>結果の窓の「棋譜をコピー」で、指した手順を KIF 形式の文字でコピーできます（本将棋の平手と駒落ちだけ）。</p>
             <h3 data-tab="設定">持ち時間</h3>
             <p>タイトル画面（オンラインはロビー）で選べます。<strong>切れ負け</strong>（3分・5分・10分）は、持ち時間を使い切ると負けです。<strong>3分+10秒</strong>・<strong>10分+30秒</strong>は、持ち時間を使い切ったあと、1手10秒・30秒の<strong>秒読み</strong>になります。秒読みの間に指せば、次の手もまた10秒・30秒から数えます。秒読みを超えると負けです。</p>
             <p>時計は手番の側の分が減ります。残り10秒で時計が赤くなり、音で知らせます。秒読みに入ると、時計に「秒読み」と出ます。CPU 戦では、アプリを閉じている間は時計が止まります（オンラインでは止まりません）。</p>
@@ -985,6 +987,7 @@ export default class UI {
             : v.reason === 'perpetual-check' ? `${names[loser]}の${reason}`
                 : reason;
         $('#result-text').innerHTML = `${escapeHtml(detail)}<small>まで${v.ply}手</small>`;
+        showRecordCopy($('#record-copy'), kifText(v, { level: this.controller?.game?.players.find(p => p.isCPU)?.cpuLevel }));
         $('#result').showModal();
     }
 
