@@ -117,6 +117,8 @@ export default class UI extends TableUI {
         if (!this.canAct()) return;
         const target = event.target.closest('button');
         if (!target) return;
+        // 操作した直後の2回目の押しは、同じ場所に出た次のボタンに当たるので捨てる（キーボードは detail が 0）
+        if (event.detail > 0 && performance.now() - this.sentAt < 400) return;
         const view = this.view;
         if (target.dataset.seat !== undefined) {
             const seat = Number(target.dataset.seat);
@@ -132,14 +134,19 @@ export default class UI extends TableUI {
         if (kind) {
             if (kind === 'trust' || kind === 'doubt') {
                 if (this.target === null) return this.error('先に、相手の席を押してください');
-                return this.controller.send({ type: 'say', kind, target: this.target });
+                return this.send({ type: 'say', kind, target: this.target });
             }
-            return this.controller.send({ type: 'say', kind });
+            return this.send({ type: 'say', kind });
         }
         const act = target.dataset.act;
-        if (act === 'team') return this.controller.send({ type: 'team', members: this.chosen });
-        if (act === 'approve' || act === 'reject') return this.controller.send({ type: 'vote', approve: act === 'approve' });
-        if (act === 'success' || act === 'fail') return this.controller.send({ type: 'mission', success: act === 'success' });
+        if (act === 'team') return this.send({ type: 'team', members: this.chosen });
+        if (act === 'approve' || act === 'reject') return this.send({ type: 'vote', approve: act === 'approve' });
+        if (act === 'success' || act === 'fail') return this.send({ type: 'mission', success: act === 'success' });
+    }
+
+    send(command) {
+        this.sentAt = performance.now();
+        this.controller.send(command);
     }
 
     applyHint(command) {

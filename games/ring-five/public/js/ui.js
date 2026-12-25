@@ -240,6 +240,8 @@ class UI {
             });
         });
         ['#board', '#tray'].forEach(selector => $(selector)?.addEventListener('click', (event) => {
+            // 輪を動かして5つ並ぶと、同じ点を押すだけでその輪を取り除くので、直後の2回目の押しは捨てる（キーボードは detail が 0）
+            if (event.detail > 0 && performance.now() - this.sentAt < 400) return;
             const target = event.target.closest('[data-act]');
             if (target) this.onBoard(target.dataset);
         }));
@@ -259,6 +261,7 @@ class UI {
         if (result.command) {
             this.hint = null;
             this.pick = null;
+            this.sentAt = performance.now();
             this.controller?.send(result.command);
             return;
         }
