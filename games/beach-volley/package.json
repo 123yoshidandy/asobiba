@@ -1,0 +1,35 @@
+{
+    "name": "beach-volley",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "test": "vitest run",
+        "test:watch": "vitest"
+    },
+    "portal": {
+        "original": "Beach Volleyball",
+        "aliases": [
+            "ビーチバレーボール",
+            "バレーボール",
+            "すなはま"
+        ],
+        "genres": [
+            "スポーツ"
+        ],
+        "players": [
+            1,
+            2
+        ],
+        "minutes": [
+            2,
+            5
+        ],
+        "weight": 1
+    },
+    "standards": {
+        "skip": {
+            "undo": "時間とともに進む遊びで、戻すと勝負にならない",
+            "hint": "動き続ける遊びで、おすすめの手を出す場面がない"
+        }
+    }
+}
