@@ -54,7 +54,7 @@ describe('進行', () => {
         expect(createGameView(game, spy).spies).toContain(spy);
         game.applyCommand(loyal, { type: 'mission', success: true });
         const after = createGameView(game, loyal);
-        expect(after.results[0]).toEqual({ team: game.team.length ? after.results[0].team : [], fails: 1, success: false });
+        expect(after.results[0]).toEqual({ team: [...members].sort((a, b) => a - b), fails: 1, success: false });
         expect(after.cards).toEqual([]);
         expect(JSON.stringify(createGameView(game, null))).not.toContain('seed');
     });
