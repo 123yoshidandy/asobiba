@@ -9,6 +9,7 @@
  *
  * 駒の数（men：9 が既定。6・12）で、使う点・線・ミルが変わる（morrisOf）。点の番号と名前は、どれも同じ
  *   6：外と内の2つの正方形（16点）。辺の真ん中どうしは線でつながるが、2点なのでミルにはならない。飛ぶ決まりはない
+ *   10（ラスカー・モリス）：盤は 9 と同じ。手持ちがある間も、置くか動かすかを選べる（early）
  *   12：24点に、角どうしを結ぶ斜めの線を4本足す（斜めもミルになる）
  * 判定の関数の最後の引数 v は morrisOf の値（省略すると 9）。NEIGHBORS・MILLS・PIECES は 9 のもの
  */
@@ -55,7 +56,7 @@ for (let ring = 0; ring < 3; ring++) {
 for (const j of [1, 3, 5, 7]) MILLS.push([j, 8 + j, 16 + j]);
 export const MILLS_AT = Array.from({ length: POINTS }, (_, pt) => MILLS.filter(m => m.includes(pt)));
 
-export const MEN = [6, 9, 12];
+export const MEN = [6, 9, 10, 12];
 export const normalizeMen = (men) => (MEN.includes(Number(men)) ? Number(men) : PIECES);
 
 const ALL = Array.from({ length: POINTS }, (_, pt) => pt);
@@ -89,6 +90,7 @@ const twelveMills = [...MILLS, ...[0, 2, 4, 6].map(j => [j, 8 + j, 16 + j])];
 const VARIANTS = {
     6: buildMorris(6, SIX_POINTS, sixNeighbors, sixMills, false),
     9: buildMorris(9, ALL, NEIGHBORS, MILLS, true),
+    10: { ...buildMorris(10, ALL, NEIGHBORS, MILLS, true), early: true },
     12: buildMorris(12, ALL, twelveNeighbors, twelveMills, true)
 };
 export const morrisOf = (men) => VARIANTS[normalizeMen(men)];

@@ -84,10 +84,12 @@ export function generate(b, h, color, out, v = NINE) {
         }
         out[n++] = (from * 24 + to) * 25 + NONE;
     };
-    if (h[color] > 0) {
+    const placing = h[color] > 0;
+    if (placing) {
         for (const pt of v.points) if (b[pt] === 0) add(NONE, pt, closes(b, pt, color, -1, v));
-    } else {
-        const flying = v.flying && countOf(b, color) === 3;
+    }
+    if (!placing || v.early) {
+        const flying = !placing && v.flying && countOf(b, color) === 3;
         for (let from = 0; from < 24; from++) {
             if (b[from] !== color) continue;
             if (flying) {
