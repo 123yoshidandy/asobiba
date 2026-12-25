@@ -8,7 +8,8 @@
  * - 獲得：カードの値（費用＋引く効果・前哨・廃棄の効果の上乗せ＋持っている同じ勢力の数）がいちばん高いものから、交易が続く限り買う
  * - 攻撃：とどめを刺せるなら権威へ。前哨は先に壊す。ほかの基地は、壊せて値打ちがあれば壊し、残りで権威を攻撃する
  * - 選ぶもの：権威が少なければ権威を、交易が足りそうなら交易を選ぶ。廃棄のエクスプローラーは、とどめのときと後半に使う
- * つよい：ふつうに加えて、廃棄の能力を早めに使い、耐久3以上の基地も壊し、交易の列の高いカードも廃棄して入れ替える
+ * つよい：獲得するカードを、交易・戦力・引く枚数・同盟・基地の耐久とゲームの進み具合から数にして選び、値の低いカードは取らない。
+ *         終盤は安い艦も廃棄して使う。数は CPU どうしの対戦で選んだ（STRONG）
  * やさしい：できる手（出す・買う・攻撃・終わる）から無作為に選ぶ。約15%だけ、ふつうと同じ手を打つ
  */
 
@@ -27,7 +28,7 @@ const WEAK = new Set(['scout', 'viper']);
 
 // ---- カードの値 ----
 
-function cardValue(key, view, strong = false) {
+function cardValue(key, view) {
     const c = CARDS[key];
     let v = c.cost;
     const all = [...c.primary, ...c.ally, ...c.scrap];
@@ -38,14 +39,51 @@ function cardValue(key, view, strong = false) {
     // 同じ勢力を集めると同盟の能力が出やすい
     const me = view.players[view.you];
     const owned = [...(me.hand ?? []), ...me.discard, ...me.inPlay, ...me.bases].filter(x => CARDS[x.key].faction === c.faction && c.faction !== 'none').length;
-    v += (strong ? 0.9 : 0.5) * Math.min(5, owned);
-    if (strong) {
-        // 出したときに入る数（交易・戦力・権威）も見る。ゲームが進むほど、買ったカードが回ってくる回数が減るので安いカードは見送る
-        const gain = c.primary.reduce((s, e) => s + (e.trade ?? 0) + (e.combat ?? 0) + (e.authority ?? 0) * 0.5, 0);
-        v += 0.35 * gain;
-        if (view.turnNumber >= 18 && c.cost <= 2) v -= 1;
-    }
+    v += 0.5 * Math.min(5, owned);
     if (key === 'explorer') v = view.turnNumber < 8 ? 1.6 : 0.8;
+    return v;
+}
+
+// ---- つよいの値 ----
+// 自分対自分の対戦で数を選んだ（README の表）
+
+export const STRONG = {
+    cost: 0.5, trade: 0.94, tradeLate: -0.4, combat: 0.6, combatLate: 0.4, authority: 0.33, draw: 2,
+    thin: 1.2, discard: 0.8, allyBase: 0.34, allyOwned: 0.16, owned: 0.3, defense: 0.35, outpost: 0.5, scrap: 0.15,
+    minBuy: 0, explorer: 2, explorerLate: -2.2, phaseTurns: 25,
+    breakBase: 4, explorerScrapTurn: 10, weakScrapTurn: 20, rowDeny: 6
+};
+
+// 効果の列の値。「どちらか」は高い方を取る
+function effectsValue(effects, w, phase) {
+    let v = 0;
+    for (const e of effects) {
+        if (e.trade) v += e.trade * (w.trade + w.tradeLate * phase);
+        if (e.combat) v += e.combat * (w.combat + w.combatLate * phase);
+        if (e.authority) v += e.authority * w.authority;
+        if (e.draw || e.drawIfBases || e.drawPerBlob || e.drawThenScrapHand) v += w.draw * (e.draw ?? 1);
+        if (e.scrapHandOrDiscard || e.brainWorld || e.drawThenScrapHand) v += w.thin * (1 - phase) * (e.scrapHandOrDiscard ?? 1.5);
+        if (e.recycle) v += w.draw * 0.5;
+        if (e.oppDiscard) v += w.discard * e.oppDiscard;
+        if (e.destroyBase || e.scrapRow) v += 0.5;
+        if (e.topdeckNext || e.freeShipTop || e.copyShip || e.allyAll || e.fleetHq) v += 1.5;
+        if (e.or) v += Math.max(...e.or.map(list => effectsValue(list, w, phase)));
+    }
+    return v;
+}
+
+function strongValue(key, view) {
+    const w = STRONG;
+    const phase = Math.min(1, view.turnNumber / w.phaseTurns);
+    if (key === 'explorer') return w.explorer + w.explorerLate * phase;
+    const c = CARDS[key];
+    const me = view.players[view.you];
+    const owned = Math.min(5, [...(me.hand ?? []), ...me.discard, ...me.inPlay, ...me.bases].filter(x => CARDS[x.key].faction === c.faction && c.faction !== 'none').length);
+    let v = w.cost * c.cost + effectsValue(c.primary, w, phase) + w.scrap * effectsValue(c.scrap, w, phase) + w.owned * owned;
+    v += effectsValue(c.ally, w, phase) * Math.min(1, w.allyBase + w.allyOwned * owned);
+    // 基地は捨て札を回らずに毎手番使える
+    if (c.type !== 'ship') v += w.defense * c.defense;
+    if (c.type === 'outpost') v += w.outpost;
     return v;
 }
 
@@ -81,7 +119,8 @@ function answerPrompt(view, level, rand) {
     if (pr.kind === 'recycle') return { type: 'choose', cards: pick(hand.filter(x => WEAK.has(x.key)), pr.max) };
     if (pr.kind === 'scrapRow') {
         const big = [...view.tradeRow].sort((a, b) => CARDS[b.key].cost - CARDS[a.key].cost)[0];
-        return { type: 'choose', cards: big && CARDS[big.key].cost >= 6 && CARDS[big.key].cost > view.turn.trade ? [big.id] : [] };
+        const min = level === 'strong' ? STRONG.rowDeny : 6;
+        return { type: 'choose', cards: big && CARDS[big.key].cost >= min && CARDS[big.key].cost > view.turn.trade ? [big.id] : [] };
     }
     if (pr.kind === 'destroyBase') {
         const best = [...opp.bases].sort((a, b) => CARDS[b.key].defense - CARDS[a.key].defense)[0];
@@ -94,7 +133,8 @@ function answerPrompt(view, level, rand) {
     }
     if (pr.kind === 'freeShip') {
         const ships = view.tradeRow.filter(x => CARDS[x.key].type === 'ship');
-        const best = [...ships].sort((a, b) => cardValue(b.key, view) - cardValue(a.key, view))[0];
+        const value = level === 'strong' ? strongValue : cardValue;
+        const best = [...ships].sort((a, b) => value(b.key, view) - value(a.key, view))[0];
         return { type: 'choose', cards: best ? [best.id] : [] };
     }
     return { type: 'choose', cards: [] };
@@ -175,9 +215,14 @@ export function chooseCommand(view, level = 'normal', rand = viewRandom(view)) {
             const x = scrappable.find(y => me.inPlay.some(z => z.id === y.id) && combatFrom(y) > 0);
             if (x) return { type: 'scrap', card: x.id };
         }
-        const late = view.turnNumber >= (level === 'strong' ? 10 : 14);
+        const late = view.turnNumber >= (level === 'strong' ? STRONG.explorerScrapTurn : 14);
         const explorer = me.inPlay.find(x => x.key === 'explorer');
         if (late && explorer) return { type: 'scrap', card: explorer.id };
+        // つよい：終盤は、安い艦や基地を廃棄して使い、デッキを薄くする
+        if (level === 'strong' && view.turnNumber >= STRONG.weakScrapTurn) {
+            const weak = scrappable.find(x => CARDS[x.key].cost <= 3 && CARDS[x.key].type === 'ship');
+            if (weak) return { type: 'scrap', card: weak.id };
+        }
     }
     // 3. 攻撃
     if (combat > 0) {
@@ -188,7 +233,7 @@ export function chooseCommand(view, level = 'normal', rand = viewRandom(view)) {
             if (o) return { type: 'attack', target: o.id };
         } else {
             const bases = breakable(opp.bases);
-            if (bases.length && CARDS[bases[0].key].defense >= (level === 'strong' ? 3 : 4)) return { type: 'attack', target: bases[0].id };
+            if (bases.length && CARDS[bases[0].key].defense >= (level === 'strong' ? STRONG.breakBase : 4)) return { type: 'attack', target: bases[0].id };
             return { type: 'attack', target: 'player' };
         }
     }
@@ -196,8 +241,10 @@ export function chooseCommand(view, level = 'normal', rand = viewRandom(view)) {
     const affordable = [...view.tradeRow.filter(x => CARDS[x.key].cost <= view.turn.trade).map(x => ({ id: x.id, key: x.key })),
         ...(view.explorers > 0 && view.turn.trade >= EXPLORER.cost ? [{ id: 'explorer', key: 'explorer' }] : [])];
     if (affordable.length) {
-        const best = affordable.sort((a, b) => cardValue(b.key, view, level === 'strong') - cardValue(a.key, view, level === 'strong'))[0];
-        return { type: 'buy', card: best.id };
+        const value = level === 'strong' ? strongValue : cardValue;
+        const best = affordable.sort((a, b) => value(b.key, view) - value(a.key, view))[0];
+        // つよい：値の低いカードは、デッキが重くなるので取らない
+        if (level !== 'strong' || value(best.key, view) > STRONG.minBuy) return { type: 'buy', card: best.id };
     }
     return { type: 'end' };
 }
