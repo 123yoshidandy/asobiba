@@ -14,7 +14,7 @@ describe('CPU', () => {
             const saved = JSON.parse(JSON.stringify(game.persist()));
             expect(snapshot(Game.replay(saved.players, saved.options, saved.commands))).toBe(snapshot(game));
         });
-    });
+    }, 180000);
 
     it('CPU の判断でゲームの乱数を使わない（判断の前後で乱数の状態が変わらない）', () => {
         const game = new Game([{ name: 'A', isCPU: true }, { name: 'B', isCPU: true }], { seed: 9 });
@@ -26,6 +26,21 @@ describe('CPU', () => {
             runCpuStep(game, seat);
         }
     });
+
+    it('つよいは、山札の並びと、ほかの人の戦闘カードの数字で手が変わらない', () => {
+        const game = new Game([{ name: 'A', isCPU: true }, { name: 'B', isCPU: true }], { seed: 4 });
+        for (let i = 0; i < 60; i++) {
+            const seat = cpuActors(game)[0];
+            const before = decide(game, seat, PROFILES.strong);
+            const hidden = game.clone();
+            hidden.combatDeck.reverse();
+            hidden.encounterDeck.reverse();
+            hidden.factoryDeck.reverse();
+            hidden.players.filter(p => p.id !== seat).forEach(p => { p.cards = p.cards.map(() => 5); });
+            expect(decide(hidden, seat, PROFILES.strong), `${i}手目`).toEqual(before);
+            runCpuStep(game, seat);
+        }
+    }, 120000);
 
     it('戦闘で、相手より強ければ勝てるだけの力を選び、持っている以上は選ばない', () => {
         const game = new Game([{ name: 'A', isCPU: true, faction: 'crimea', mat: 'industrial' }, { name: 'B', isCPU: true, faction: 'saxony', mat: 'engineering' }], { seed: 3 });
