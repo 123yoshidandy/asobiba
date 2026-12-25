@@ -76,6 +76,7 @@ export default class UI {
         this.endedAt = 0;
         this.outcome = null;
         this.sellArmed = 0;
+        this.builtAt = -Infinity;
         this.lastSounds = {};
         this.shown = {};
         this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -170,7 +171,8 @@ export default class UI {
 
     startGame(map = this.settings.map, level = this.settings.level) {
         saveResume('save', null);
-        this.enter(createGame(map, level));
+        // startedAt は成績の id（乱数の種がないので、局を見分ける目印。途中の保存にも残る）
+        this.enter({ ...createGame(map, level), startedAt: Date.now() });
         this.addLog(`${mapById(map).name}（${DIFFICULTY_LABELS[level]}）を始めた`);
     }
 
@@ -411,11 +413,14 @@ export default class UI {
         up.type = 'button';
         if (cost !== null) up.dataset.cost = cost;
         up.disabled = cost === null || state.gold < cost;
-        up.addEventListener('click', () => this.command({ type: 'upgrade', x: tower.x, y: tower.y }));
+        up.addEventListener('click', (event) => {
+            if (this.justBuilt(event)) return;
+            this.command({ type: 'upgrade', x: tower.x, y: tower.y });
+        });
         const armed = this.sellArmed > performance.now();
         const sell = el('button', `tool-btn wide sell${armed ? ' armed' : ''}`, armed ? `売る？ ● ${sellValue(tower)}` : `売る ● ${sellValue(tower)}`);
         sell.type = 'button';
-        sell.addEventListener('click', () => this.sell(tower));
+        sell.addEventListener('click', (event) => { if (!this.justBuilt(event)) this.sell(tower); });
         context.replaceChildren(info, up, sell);
     }
 
@@ -430,6 +435,11 @@ export default class UI {
             return;
         }
         this.command({ type: 'build', x: select.x, y: select.y, kind });
+    }
+
+    // 建てた直後の2回目の押しは、同じ場所に出た「強くする」「売る」に当たるので捨てる（キーボードは detail が 0）
+    justBuilt(event) {
+        return event.detail > 0 && performance.now() - this.builtAt < 400;
     }
 
     sell(tower) {
@@ -524,6 +534,7 @@ export default class UI {
         }
         const { type, x, y } = command;
         if (type === 'build') {
+            this.builtAt = performance.now();
             music.play('place');
             this.addLog(`${TOWERS[command.kind].name}を建てた`);
         } else if (type === 'upgrade') {
@@ -630,6 +641,8 @@ export default class UI {
             this.startGame(map, level);
         });
         $('result-home').addEventListener('click', () => this.showTitle());
+        // 結果の窓は Esc や「戻る」で閉じない（開き直すボタンがない）
+        $('result').addEventListener('cancel', (e) => e.preventDefault());
         $('wave-start').addEventListener('click', () => this.command({ type: 'start' }));
         $('speed').addEventListener('click', () => { this.setSetting('speed', this.settings.speed === 2 ? 1 : 2); music.play('select'); });
         $('pause').addEventListener('click', () => this.pause());

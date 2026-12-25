@@ -19,8 +19,12 @@ describe('記録への送信', () => {
         [{ phase: 'won' }, 'win'],
         [{ phase: 'lost' }, 'loss']
     ])('%o の結果は %s', (state, outcome) => {
-        expect(sendResult({ ...state, seed: 123 })).toBe(true);
-        expect(sendResult({ ...state, seed: 123 })).toBe(false); // 同じ局は1回だけ
-        expect(pendingResults()).toMatchObject([{ id: 'tower-road-123', game: 'tower-road', name: 'あお', outcome }]);
+        expect(sendResult({ ...state, startedAt: 123 })).toBe(true);
+        expect(sendResult({ ...state, startedAt: 123 })).toBe(false); // 同じ局は1回だけ
+        expect(sendResult({ ...state, startedAt: 456 })).toBe(true);  // 次の局は別に数える
+        expect(pendingResults()).toMatchObject([
+            { id: 'tower-road-123', game: 'tower-road', name: 'あお', outcome },
+            { id: 'tower-road-456', game: 'tower-road', name: 'あお', outcome }
+        ]);
     });
 });
