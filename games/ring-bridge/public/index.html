@@ -47,8 +47,9 @@
                     <button type="button" role="radio" data-value="1">先手（黒）</button>
                     <button type="button" role="radio" data-value="2">後手（白）</button>
                 </div>
-                <details class="more-settings">
+                <details class="more-settings" data-move-clock>
                     <summary>くわしい設定<span class="more-note"></span></summary>
+                    <!-- 持ち時間の選択（clock-ui.js が作る）は、more-settings.js がここに移す -->
                     <div class="more-body">
                         <div id="shape" class="segmented" role="radiogroup" aria-label="盤の大きさ" data-default="一辺5">
                             <button type="button" role="radio" data-value="5">一辺5</button>
