@@ -3,23 +3,28 @@
  * （CPU の強さは1つだけなので、デッキの強さの差と、止まらずに決着するかを確かめる）
  * 使い方: node scripts/cpu-match.mjs [1組あたりの試合数] [デッキのID（カンマ区切り、省くと全部）] [最初のシード]
  *   例: node scripts/cpu-match.mjs 4 dragapult,garchomp
+ * 調整した CPU と今の CPU を戦わせる: node scripts/cpu-match.mjs duel <調整値> [1組あたりの試合数] [デッキのID] [最初のシード]
+ *   例: node scripts/cpu-match.mjs duel reply=0.5,next=0.3 2
+ *   調整値は cpu-player.js の DEFAULT_TUNING。同じシード・同じ席で、CPU だけを入れ替えて2試合ずつ戦う（強さが同じなら、ちょうど50%になる）
  * 1組の試合は、先の席とあとの席を交互に入れ替える
  */
 
 import Game from '../public/js/game.js';
-import { runCpuStep } from '../public/js/cpu-player.js';
+import { runCpuStep, actingPlayerId, DEFAULT_TUNING } from '../public/js/cpu-player.js';
 import { DECKS, expandDeck } from '../public/js/decks.js';
+import { wilson } from './deck-search.mjs'; // 読み込むと、時間の安全弁も外れる（同じシードなら同じ結果になる）
 
 const MAX_STEPS = 5000;
 
-export function playMatch({ deckIds, seed }) {
+// tunings：席ごとの CPU の調整値（省くと今の CPU）
+export function playMatch({ deckIds, seed, tunings = [] }) {
     const players = deckIds.map(id => ({ name: id, isCPU: true }));
     const decks = deckIds.map(id => expandDeck(DECKS.find(deck => deck.id === id)));
     const game = new Game(players, { seed, decks });
     game.setup();
     let steps = 0;
     while (game.phase !== 'end' && steps < MAX_STEPS) {
-        if (!runCpuStep(game)) break; // 進まなかった
+        if (!runCpuStep(game, { tuning: tunings[actingPlayerId(game)] })) break; // 進まなかった
         steps++;
     }
     return game;
@@ -52,7 +57,57 @@ export function runMatches({ games, deckIds, seedBase = 1 }) {
     return result;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+export function parseTuning(text) {
+    const tuning = { ...DEFAULT_TUNING };
+    for (const part of text.split(',')) {
+        const [key, value] = part.split('=');
+        if (!(key in DEFAULT_TUNING) || !value || !Number.isFinite(Number(value))) throw new Error(`調整値 ${part} はわからない（${Object.keys(DEFAULT_TUNING).join('・')}）`);
+        tuning[key] = Number(value);
+    }
+    return tuning;
+}
+
+// 調整した CPU と今の CPU の対戦（同じデッキどうしもふくむ、すべての組）
+export function runDuel({ tuning, games, deckIds, seedBase = 1 }) {
+    const byDeck = Object.fromEntries(deckIds.map(id => [id, { wins: 0, played: 0 }]));
+    const total = { wins: 0, played: 0, stuck: 0, byDeck };
+    let seed = seedBase;
+    deckIds.forEach((a, i) => deckIds.slice(i).forEach(b => {
+        for (let k = 0; k < games; k++, seed++) {
+            const seats = k % 2 === 0 ? [a, b] : [b, a];
+            for (const me of [0, 1]) {
+                const game = playMatch({ deckIds: seats, seed, tunings: me === 0 ? [tuning, DEFAULT_TUNING] : [DEFAULT_TUNING, tuning] });
+                if (game.phase !== 'end') total.stuck++;
+                const score = game.phase !== 'end' || game.winner === 'draw' ? 0.5 : game.winner === me ? 1 : 0;
+                [total, byDeck[seats[me]]].forEach(count => {
+                    count.wins += score;
+                    count.played++;
+                });
+            }
+        }
+    }));
+    return total;
+}
+
+function duelMain([tuningText, gamesText, deckText, seedText]) {
+    const tuning = parseTuning(tuningText ?? '');
+    const deckIds = deckText ? deckText.split(',') : DECKS.map(deck => deck.id);
+    const unknown = deckIds.filter(id => !DECKS.some(deck => deck.id === id));
+    if (unknown.length) throw new Error(`デッキ ${unknown.join('・')} はない`);
+    const started = Date.now();
+    const r = runDuel({ tuning, games: Number(gamesText ?? 2), deckIds, seedBase: Number(seedText ?? 1) });
+    const percent = value => (value * 100).toFixed(1);
+    const [low, high] = wilson(r.wins, r.played);
+    console.log(`調整値 ${JSON.stringify(tuning)} の CPU の、今の CPU への勝率 ${percent(r.wins / r.played)}% [${percent(low)}–${percent(high)}%]（${r.played} 試合・進まなくなった ${r.stuck}・${Date.now() - started}ms）`);
+    deckIds.forEach(id => {
+        const s = r.byDeck[id];
+        console.log(`  ${DECKS.find(deck => deck.id === id).name}（${id}）を持ったとき ${percent(s.wins / s.played)}%（${s.played} 試合）`);
+    });
+}
+
+if (import.meta.url === `file://${process.argv[1]}` && process.argv[2] === 'duel') {
+    duelMain(process.argv.slice(3));
+} else if (import.meta.url === `file://${process.argv[1]}`) {
     const games = Number(process.argv[2] ?? 2);
     const deckIds = process.argv[3] ? process.argv[3].split(',') : DECKS.map(deck => deck.id);
     const unknown = deckIds.filter(id => !DECKS.some(deck => deck.id === id));

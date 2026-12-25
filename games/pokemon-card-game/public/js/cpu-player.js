@@ -26,6 +26,12 @@ const PRIZE = 1000;
 // 写さずに共有するもの（カードの定義）
 const SHARED = new WeakSet(Object.values(CARDS));
 
+// 局面の点数の調整値（0 なら、その見込みを数えない）。scripts/cpu-match.mjs の duel で、値を変えた CPU どうしを戦わせて選ぶ
+//   reply：次の相手の番に、バトルポケモンが受けるダメージ・きぜつの損の重み
+//   next：次の自分の番に使えそうなワザの見込みの重み
+export const DEFAULT_TUNING = Object.freeze({ reply: 0, next: 0 });
+let tuning = DEFAULT_TUNING;
+
 let simDepth = 0; // 写しの中で判断しているときは 1 以上（写しの中では、選択への答えを先読みしない）
 let budget = 0;
 let deadline = 0;
@@ -45,8 +51,17 @@ export function actingPlayerId(game) {
     return null;
 }
 
-// CPU を1手だけ進める。進めたら true
-export function runCpuStep(game) {
+// CPU を1手だけ進める。進めたら true（options.tuning：調整値を変えて測るとき）
+export function runCpuStep(game, options = {}) {
+    tuning = options.tuning ?? DEFAULT_TUNING;
+    try {
+        return cpuStep(game);
+    } finally {
+        tuning = DEFAULT_TUNING;
+    }
+}
+
+function cpuStep(game) {
     const playerId = actingPlayerId(game);
     if (playerId === null || !game.players[playerId].isCPU) return false;
     const command = safely(() => chooseCpuCommand(game, playerId));
@@ -318,7 +333,51 @@ function evaluate(sim, me) {
     score -= 4 * Math.min(other.hand.length, 8);
     if (player.deck.length < 8) score -= (8 - player.deck.length) * 60;
     if (player.deck.length === 0 && sim.current !== me) score -= WIN / 2;
+    if (tuning.reply || tuning.next) score += futureValue(sim, player, other);
     return score;
+}
+
+// 次の相手の番と、その次の自分の番の見込み（ダメージは見積もり。エネルギーは1枚つけられるものとして、確かさを割り引く）
+function futureValue(sim, player, other) {
+    if (!player.active || !other.active) return 0;
+    let score = 0;
+    let survive = 1; // バトルポケモンが、次の自分の番まで残る見込み
+    const threat = bestThreat(sim, other, player.active);
+    const hp = Math.max(1, remainingHp(sim, player.active));
+    const prizes = Math.max(1, sim.prizeValue(sim.topCard(player.active)));
+    if (threat.damage >= hp) {
+        survive = 1 - threat.chance;
+        // 最後のサイドを取られる・場にポケモンがいなくなるなら、負けになる
+        const loses = prizes >= other.prizes.length || player.bench.length === 0;
+        score -= tuning.reply * threat.chance * (loses ? 4 * PRIZE : prizes * PRIZE);
+    } else {
+        score -= tuning.reply * threat.chance * 220 * prizes * (threat.damage / hp);
+    }
+    const chance = bestThreat(sim, player, other.active, survive);
+    const targetHp = Math.max(1, remainingHp(sim, other.active));
+    const gain = Math.max(1, sim.prizeValue(sim.topCard(other.active)));
+    score += tuning.next * chance.chance * (chance.damage >= targetHp ? gain * PRIZE : 320 * gain * (chance.damage / targetHp));
+    return score;
+}
+
+// owner が次の自分の番に、target へ使えそうなワザのうち、見込み（ダメージ × 確かさ。きぜつさせられるなら上乗せ）の一番大きいもの
+//   activeChance：バトルポケモンが、その番に残っている見込み
+function bestThreat(sim, owner, target, activeChance = 1) {
+    const hp = Math.max(1, remainingHp(sim, target));
+    let best = { damage: 0, chance: 0, value: 0 };
+    for (const pokemon of sim.inPlay(owner)) {
+        const place = pokemon === owner.active ? activeChance : 0.6; // ベンチからは、入れ替えが要る
+        if (place <= 0) continue;
+        for (const attack of sim.attacksOf(pokemon)) {
+            const missing = missingEnergy(sim, pokemon, sim.attackCost(pokemon, attack));
+            if (missing > 1) continue;
+            const damage = estimateDamage(sim, owner, pokemon, attack, target);
+            const chance = place * (missing === 0 ? 1 : 0.7);
+            const value = chance * (damage >= hp ? 2 : damage / hp);
+            if (value > best.value) best = { damage, chance, value };
+        }
+    }
+    return best;
 }
 
 function conditionValue(game, pokemon) {
