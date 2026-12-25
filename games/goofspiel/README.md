@@ -64,4 +64,4 @@ node scripts/standards.mjs --check goofspiel
 node scripts/layout-check.mjs goofspiel --sizes all
 ```
 
-オンライン対戦の接続先は、サーバーをデプロイしたあと `public/js/online-config.js` の `DEPLOYED_SERVER_URL` に書く（空のあいだは、公開したページに「オンラインで遊ぶ」が出ない）。
+接続先の URL は、サイトの直下の `online-url.js` に1か所だけ書く（`public/js/online-config.js` が読む）。

@@ -43,7 +43,7 @@
 ## 開発
 
 ```bash
-npm test -w games/jigsaw      # web-games の直下から
+npm test -w games/jigsaw      # リポジトリの直下から
 ```
 
 - `public/js/game.js`：ルール（局面・`applyCommand`・`replay`・`undo`・場所の近さ）。DOM に触れない

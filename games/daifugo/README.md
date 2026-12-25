@@ -127,6 +127,6 @@ netplay-kit の「サーバーがゲームを進める型」。部屋の設定�
 
 - 手元で遊ぶ：web-games の直下で `npm run dev:online` を起動し、`public/` を localhost で開いて「オンラインで遊ぶ」
 - 入口とロビーの画面は、netplay-kit の `netplay-lobby.js`（`public/js/netplay/` の写し。ここでは直さない）
-- 接続先は `public/js/online-config.js`。`DEPLOYED_SERVER_URL` が空のあいだは、公開したページで「オンラインで遊ぶ」を出さない
+- 接続先の URL は、サイトの直下の `online-url.js` に1か所だけ書く（`public/js/online-config.js` が読む）
 - サーバーの入口は `server/src/handler.js`（`createHandler(定義, { keyPrefix: 'daifugo' })`）
 - テストは `test/online.test.js`（`testOnline` で、部屋の作成・開始・終局まで・再接続・退出を確かめる）

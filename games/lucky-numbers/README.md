@@ -2,7 +2,7 @@
 
 ボードゲーム「ラッキーナンバー」をブラウザで遊べるようにしたものです。CPU との対戦と、友人とのオンライン対戦ができます。
 
-**遊ぶ:** https://123yoshidandy.github.io/lucky-numbers/
+**遊ぶ:** https://123yoshidandy.github.io/asobiba/lucky-numbers/
 
 スマホでは、ブラウザのメニューから「ホーム画面に追加」すると、アプリのように全画面で開けます。一度開いたあとは、オフラインでも CPU と対戦できます。
 
