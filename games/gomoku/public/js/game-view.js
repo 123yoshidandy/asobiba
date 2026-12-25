@@ -93,6 +93,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         ...(game.variant === 'renju' ? { forbidden: forbiddenPoints(game) } : {}),
         // 置いた順の点（手順の表示と目隠しに使う）
         history: game.commands.filter(c => c.command.type === 'move').map(c => c.command.sq),
+        // 秩序と混沌：置いた順の石の色
+        ...(game.variant === 'order' ? { marks: game.commands.filter(c => c.command.type === 'move').map(c => c.command.stone) } : {}),
         // 持ち時間（時計なしは null）。startedAt は手番が始まった時刻（ローカルは端末の時刻、オンラインはサーバーの時刻）
         clock: clockView(game),
         result: game.result ? structuredClone(game.result) : null,

@@ -187,6 +187,10 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .actions { flex: none; height: 50px; }
 .action-row { display: flex; justify-content: center; gap: 12px; height: 100%; align-items: flex-start; }
 .action-row .btn { min-width: 140px; }
+/* 秩序と混沌：置く石の色 */
+.stone-pick { flex: none; height: 46px; }
+.stone-pick[hidden] { display: none; }
+.stone-pick button { display: flex; align-items: center; gap: 6px; }
 /* 終局のあとは両端に ‹ ›（見返し）。ボタンを縮めて1行に収める */
 #actions-end { gap: 8px; }
 #actions-end .btn { flex: 1 1 0; min-width: 0; max-width: 140px; padding: 0 6px; }
@@ -354,3 +358,8 @@ dialog .link { align-self: center; padding: 2px 8px; }
 
 /* 読み上げだけに伝える文 */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* 終局の窓の「棋譜をコピー」 */
+.record-copy { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
+.record-copy[hidden], .record-text[hidden] { display: none; }
+.record-text { align-self: stretch; margin: 0; max-height: 30dvh; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.5; text-align: left; -webkit-user-select: text; user-select: text; }

@@ -57,9 +57,29 @@ export function run(board, size, sq, dr, dc, color, { wrap = false, limit = size
     return n;
 }
 
+// カロ：sq の石を通る方向 (dr, dc) の並びが勝ちになるか
+// ちょうど5つは、両端を相手の石で止められていると勝ちにならない（盤の端と穴は、止めた数に入れない）。6つ以上は勝ち
+export function caroWins(board, size, sq, dr, dc, color, { wrap = false } = {}) {
+    const ahead = run(board, size, sq, dr, dc, color, { wrap });
+    const back = run(board, size, sq, -dr, -dc, color, { wrap, limit: size - 1 - ahead });
+    const length = back + ahead + 1;
+    if (length !== WIN_LENGTH) return length > WIN_LENGTH;
+    const stopped = (step) => {
+        let r = Math.floor(sq / size) + dr * step;
+        let c = (sq % size) + dc * step;
+        if (wrap) {
+            r = wrapped(r, size);
+            c = wrapped(c, size);
+        } else if (r < 0 || r >= size || c < 0 || c >= size) return false;
+        const stone = board[r * size + c];
+        return stone !== EMPTY && stone !== HOLE && stone !== color;
+    };
+    return !(stopped(ahead + 1) && stopped(-back - 1));
+}
+
 // sq の石を含む5つ以上の並び（石の番号の配列。いちばん長い並び）。なければ null
 // exact：ちょうど5つの並びだけ（連珠の黒。長連は勝ちにしない）
-export function winningLine(board, size, sq, { wrap = false, exact = false } = {}) {
+export function winningLine(board, size, sq, { wrap = false, exact = false, caro = false } = {}) {
     const color = board[sq];
     if (color !== BLACK && color !== WHITE && color !== RED) return null;
     let best = null;
@@ -68,6 +88,7 @@ export function winningLine(board, size, sq, { wrap = false, exact = false } = {
         const back = run(board, size, sq, -dr, -dc, color, { wrap, limit: size - 1 - ahead });
         if (back + ahead + 1 < WIN_LENGTH || (best && back + ahead + 1 <= best.length)) continue;
         if (exact && back + ahead + 1 !== WIN_LENGTH) continue;
+        if (caro && !caroWins(board, size, sq, dr, dc, color, { wrap })) continue;
         const r0 = Math.floor(sq / size) - back * dr;
         const c0 = (sq % size) - back * dc;
         best = Array.from({ length: back + ahead + 1 }, (_, i) => wrapped(r0 + i * dr, size) * size + wrapped(c0 + i * dc, size));
