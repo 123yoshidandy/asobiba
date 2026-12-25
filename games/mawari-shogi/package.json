@@ -1,0 +1,32 @@
+{
+  "name": "mawari-shogi",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "まわり将棋",
+    "aliases": ["回り将棋", "将棋すごろく"],
+    "genres": [
+      "ダイス"
+    ],
+    "minutes": 10,
+    "weight": 1
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "standards": {
+    "skip": {
+      "cpu-level": "自分の番にできるのは駒を振ることだけで、選ぶ場面がなく、強さの差を作れない",
+      "cpu-match": "CPU に選ぶ場面がなく、強さの段階を持たない",
+      "hint": "自分の番にできるのは駒を振ることだけで、すすめる手がない",
+      "undo": "出目がシードから決まるので、1手戻すと振り直せて有利になる"
+    }
+  }
+}
