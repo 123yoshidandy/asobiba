@@ -62,7 +62,7 @@ export function showHelp({ versus = false, onClose = () => {} } = {}) {
                     <li>連鎖や同時消しをすると、相手にお邪魔ブロックを送ります</li>
                     <li>送られてくるお邪魔ブロックは、降ってくる前に自分の連鎖や同時消しで打ち消せます</li>
                     <li>先にゲームオーバーになった方が負けです</li>
-                    <li>CPU対戦では、難易度でせり上がりの速さと CPU の強さが変わります</li>
+                    <li>CPU対戦では、難易度でせり上がりの速さと CPU の強さが変わります。つよいはパネルの色が1つ増えます</li>
                 </ul>
             </section>
             <button type="button" class="help-close" data-action="close">閉じる</button>

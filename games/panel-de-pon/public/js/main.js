@@ -1,5 +1,5 @@
 import {
-    initRenderer, render, setVersusVisible, setFieldVisible, renderOpponent, showVersusResult, hideVersusResult, setSoundToggle, showNetNotice
+    initRenderer, render, setVersusVisible, setFieldVisible, renderOpponent, renderWatchField, showVersusResult, hideVersusResult, setSoundToggle, showNetNotice
 } from './renderer.js';
 import { saveSettings } from './settings.js';
 import { initInput, pollInput } from './input.js';
@@ -10,7 +10,7 @@ import { createCpuMatch } from './cpu-match.js';
 import { createSeed } from './random.js';
 import { showTitle } from './title.js';
 import { showHelp, showConfirm, isHelpOpen } from './help.js';
-import { showOnlineEntry, showRoomList, isRoomListShown, getInvitedRoomCode, clearInvite, showLobby, setOnlineMessage, hideOnline } from './lobby.js';
+import { showOnlineEntry, showRoomList, isRoomListShown, getInvitedRoomCode, clearInvite, showLobby, showWatchList, showWatch, setOnlineMessage, hideOnline } from './lobby.js';
 import NetplayClient from './netplay/netplay-client.mjs';
 import { recordResult } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
@@ -65,6 +65,11 @@ let shownAbortable = false; // 部屋の画面に「対戦をやめる」を出�
 let countdown = 0; // 対戦開始までの残りフレーム数
 let opponentSnapshot = null; // 相手から届いたフィールドの様子
 let resultTitle = null; // 表示中の勝敗（'WIN' など）
+
+// 観戦
+let watchFields = []; // 観戦の画面の canvas（席の順）
+let watchSnapshots = [null, null]; // 席ごとに、届いたフィールドの様子
+let watchMatchId = null; // watchSnapshots がどの対戦のものか
 
 // ===== 共通 =====
 
@@ -320,7 +325,12 @@ async function findRooms() {
     showRoomList(null);
     try {
         const rooms = await net.listRooms();
-        if (scene === 'online' && isRoomListShown()) showRoomList(rooms);
+        // 対戦中の部屋（観戦できるもの）も取る。取れなくても、入口は使える
+        const watchable = rooms.spectatable ? await net.listRooms({ spectate: true }).catch(() => []) : [];
+        if (scene === 'online' && isRoomListShown()) {
+            showRoomList(rooms);
+            showWatchList(watchable);
+        }
     } catch (error) {
         if (scene === 'online' && isRoomListShown()) {
             showRoomList([]);
@@ -330,11 +340,11 @@ async function findRooms() {
 }
 
 // 一覧の部屋か、招待URLの部屋に入る。押すまでに始まった・満員になった・消えた部屋なら、一覧を取り直して理由を出す
-async function joinRoom(roomCode, name) {
+async function joinRoom(roomCode, name, spectate = false) {
     if (!net) return;
     setOnlineMessage('接続しています…');
     try {
-        await net.enterRoom(roomCode, name);
+        await net.enterRoom(roomCode, name, { spectate });
     } catch (error) {
         // 招待の部屋に入れなければ、URL から外して、ふだんの入口（一覧）に戻す
         if (error.fromServer && roomCode === getInvitedRoomCode()) {
@@ -371,6 +381,9 @@ function leaveOnline() {
     showNetNotice('');
     lastState = null;
     winsById = {};
+    watchFields = [];
+    watchSnapshots = [null, null];
+    watchMatchId = null;
     hideOnline();
     setVersusVisible(false);
     stopBgm();
@@ -381,7 +394,7 @@ function leaveOnline() {
 const abortable = () => lobby?.status === 'playing' && canAbort(lobby.players, mySeat(), net?.serverNow() ?? 0);
 
 function refreshAbort() {
-    if (!net || !lobby) return;
+    if (!net || !lobby || lobby.spectator) return;
     if (scene === 'versus') updateNetNotice();
     else if (scene === 'online' && lobby.status === 'playing' && abortable() !== shownAbortable) showRoom();
 }
@@ -417,8 +430,31 @@ function showRoom() {
     });
 }
 
+// 観戦の画面を出し直して、届いている盤を描く
+function showSpectating() {
+    const current = lastState?.matchId === lobby.matchId;
+    watchFields = showWatch({
+        lobby,
+        winsOf: (id) => winsById[id] ?? 0,
+        loser: current && lobby.status !== 'lobby' ? lastState.view.loser : null,
+        onLeave: leaveOnline
+    });
+    watchFields.forEach((field, seat) => renderWatchField(field, watchSnapshots[seat]));
+}
+
 function receiveLobby(received) {
     lobby = received;
+    // 観戦者は、観戦の画面を出すだけ（盤は進めない）
+    if (lobby.spectator) {
+        resuming = false;
+        connectionLost = false;
+        if (lobby.matchId !== watchMatchId) {
+            watchMatchId = lobby.matchId;
+            watchSnapshots = [null, null];
+        }
+        if (scene === 'online') showSpectating();
+        return;
+    }
     // つなぎ直したとき、すでに進んでいた対戦は途中から始めない（届く state で盤面を作り直さない）
     if (resuming) {
         resuming = false;
@@ -447,6 +483,10 @@ function receiveLobby(received) {
 function receiveState({ matchId: id, view }) {
     lastState = { matchId: id, view };
     view.ids.forEach((playerId, i) => { winsById[playerId] = view.wins[i]; });
+    if (lobby?.spectator) {
+        if (scene === 'online') showSpectating();
+        return;
+    }
     if (lobby?.status === 'playing' && view.loser === null && id !== matchId && id !== resumedMatchId) {
         startVersus(id, view.seed);
     } else if (view.loser !== null || lobby?.status === 'ended') {
@@ -603,7 +643,13 @@ function updateNetNotice() {
     showNetNotice(text, offer ? (abortArmed ? 'もう一度押すと中止' : '対戦をやめる（勝ち負けなし）') : '');
 }
 
-function receiveRelay({ kind, data }) {
+function receiveRelay({ kind, data, from }) {
+    if (lobby?.spectator) {
+        if (kind !== 'snapshot' || (from !== 0 && from !== 1)) return;
+        watchSnapshots[from] = data;
+        if (watchFields[from]) renderWatchField(watchFields[from], data);
+        return;
+    }
     if (scene !== 'versus' && scene !== 'versus-end') return;
     if (kind === 'attack' && scene === 'versus' && Array.isArray(data)) {
         receiveGarbage(data);

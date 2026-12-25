@@ -329,60 +329,72 @@ export function setVersusVisible(visible) {
 // 相手のフィールドを小さく描く。snapshot は相手から届いたフィールドの様子（game.js の getSnapshot）
 // info: { name, connected }
 export function renderOpponent(snapshot, info) {
-    const ratio = pixelRatio();
-    const size = opponentCanvas.width / ratio / WIDTH;
-    og.setTransform(ratio, 0, 0, ratio, 0, 0);
-    og.clearRect(0, 0, WIDTH * size, VIEW_ROWS * size);
-    if (snapshot) {
-        const raiseY = Math.floor(size * snapshot.raise);
-        for (let i = 0; i < WIDTH * HEIGHT; ++i) {
-            const c = snapshot.cells[i];
-            if (c === '.') continue;
-            drawMiniPanel(Number(c), (i % WIDTH) * size, Math.floor(i / WIDTH) * size - raiseY, size);
-        }
-        for (const [x, y, width, height, clearing] of snapshot.garbages) {
-            drawGarbage(og, size, x * size, y * size - raiseY, width, height, Boolean(clearing));
-        }
-        og.globalAlpha = 0.4;
-        for (let x = 0; x < WIDTH; ++x) {
-            drawMiniPanel(Number(snapshot.next[x]), x * size, HEIGHT * size - raiseY, size);
-        }
-        og.globalAlpha = 1;
-        drawNextRowTray(og, size);
-        // 小さい盤面でも何が起きているか分かるよう、連鎖の途中は連鎖数を大きく出す
-        if (snapshot.chain >= 2) drawOpponentChain(snapshot.chain, size);
-    }
+    drawSnapshot(og, opponentCanvas.width / pixelRatio() / WIDTH, snapshot);
     opponentLabel.textContent = `${info.name}${info.connected ? '' : '（切断中）'}`;
 }
 
-function drawOpponentChain(chain, size) {
+// 観戦の画面の盤を描く（大きさは CSS が決めるので、描くたびに合わせる）
+export function renderWatchField(target, snapshot) {
+    const ratio = pixelRatio();
+    const size = (target.clientWidth || 150) / WIDTH;
+    const width = Math.round(size * WIDTH * ratio);
+    const height = Math.round(size * VIEW_ROWS * ratio);
+    if (target.width !== width || target.height !== height) Object.assign(target, { width, height });
+    drawSnapshot(target.getContext('2d'), size, snapshot);
+}
+
+function drawSnapshot(context, size, snapshot) {
+    const ratio = pixelRatio();
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    context.clearRect(0, 0, WIDTH * size, VIEW_ROWS * size);
+    if (!snapshot) return;
+    const raiseY = Math.floor(size * snapshot.raise);
+    for (let i = 0; i < WIDTH * HEIGHT; ++i) {
+        const c = snapshot.cells[i];
+        if (c === '.') continue;
+        drawMiniPanel(context, Number(c), (i % WIDTH) * size, Math.floor(i / WIDTH) * size - raiseY, size);
+    }
+    for (const [x, y, width, height, clearing] of snapshot.garbages) {
+        drawGarbage(context, size, x * size, y * size - raiseY, width, height, Boolean(clearing));
+    }
+    context.globalAlpha = 0.4;
+    for (let x = 0; x < WIDTH; ++x) {
+        drawMiniPanel(context, Number(snapshot.next[x]), x * size, HEIGHT * size - raiseY, size);
+    }
+    context.globalAlpha = 1;
+    drawNextRowTray(context, size);
+    // 小さい盤面でも何が起きているか分かるよう、連鎖の途中は連鎖数を大きく出す
+    if (snapshot.chain >= 2) drawOpponentChain(context, snapshot.chain, size);
+}
+
+function drawOpponentChain(context, chain, size) {
     const w = WIDTH * size;
     const h = size * 1.6;
     const y = size * 1.5;
-    og.save();
-    og.fillStyle = CHAIN_COLOR;
-    og.strokeStyle = '#fff';
-    og.lineWidth = Math.max(1.5, size / 8);
-    og.beginPath();
-    og.roundRect(w * 0.1, y, w * 0.8, h, h / 2);
-    og.fill();
-    og.stroke();
-    og.fillStyle = '#fff';
-    og.font = `800 ${size * 0.95}px ${FONT}`;
-    og.textAlign = 'center';
-    og.textBaseline = 'middle';
-    og.fillText(`${chain}連鎖`, w / 2, y + h / 2 + size * 0.04);
-    og.restore();
+    context.save();
+    context.fillStyle = CHAIN_COLOR;
+    context.strokeStyle = '#fff';
+    context.lineWidth = Math.max(1.5, size / 8);
+    context.beginPath();
+    context.roundRect(w * 0.1, y, w * 0.8, h, h / 2);
+    context.fill();
+    context.stroke();
+    context.fillStyle = '#fff';
+    context.font = `800 ${size * 0.95}px ${FONT}`;
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillText(`${chain}連鎖`, w / 2, y + h / 2 + size * 0.04);
+    context.restore();
 }
 
 // 相手のフィールドの小さなパネル（濃い板に、記号の色の四角）
-function drawMiniPanel(color, px, py, size) {
+function drawMiniPanel(context, color, px, py, size) {
     const style = PANEL_STYLES[color];
     const inset = Math.max(0.5, size * 0.05);
-    og.fillStyle = style.base;
-    og.fillRect(px + inset, py + inset, size - inset * 2, size - inset * 2);
-    og.fillStyle = style.symbol;
-    og.fillRect(px + size * 0.28, py + size * 0.28, size * 0.44, size * 0.44);
+    context.fillStyle = style.base;
+    context.fillRect(px + inset, py + inset, size - inset * 2, size - inset * 2);
+    context.fillStyle = style.symbol;
+    context.fillRect(px + size * 0.28, py + size * 0.28, size * 0.44, size * 0.44);
 }
 
 // 対戦の勝敗を表示する。title は 'WIN' など、score は勝ち数の表示、note は「相手を待っています」などの一言。

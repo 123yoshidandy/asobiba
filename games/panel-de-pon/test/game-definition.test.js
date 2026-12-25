@@ -175,3 +175,20 @@ describe('ビューのシード', () => {
         }
     });
 });
+
+describe('観戦', () => {
+    it('観戦者には盤の様子だけが届き、シードと攻撃は届かない。操作は断られる', async () => {
+        const { server, a, b, matchId } = await startMatch();
+        const watcher = server.connect();
+        await watcher.send('join', { roomCode: a.last('joined').roomCode, name: '見る人', spectate: true });
+        expect(watcher.last('state').view).toEqual({ loser: null, wins: [0, 0], ids: a.last('state').view.ids });
+        await a.send('relay', { matchId, kind: 'attack', data: [{ width: 3, height: 1 }] });
+        await b.send('relay', { matchId, kind: 'snapshot', data: { cells: '..' } });
+        expect(watcher.all('relay').map(m => [m.kind, m.from])).toEqual([['snapshot', 1]]);
+        await watcher.send('lose', { matchId });
+        expect(watcher.last('error').code).toBe('spectator');
+        await b.send('lose', { matchId });
+        expect(watcher.last('state').view).toMatchObject({ loser: 1, wins: [1, 0] });
+        expect(JSON.stringify(watcher.messages)).not.toContain('seed');
+    });
+});
