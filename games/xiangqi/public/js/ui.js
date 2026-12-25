@@ -12,11 +12,16 @@ import Game, { moveError, pieceError } from './game.js';
 import { createSeed } from './random.js';
 import { createGameView } from './game-view.js';
 import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
+import { createTurningView } from './turning-feed.js';
+import { framesOf } from './turning-points.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, pieceSvg, SIDE_LABEL } from './art.js';
 import { boardSvg } from './board-svg.js';
 import { pic } from './help-pictures.js';
 import { music } from './music.js';
+import { bindDrawOffer, paintDrawOffer, drawStatus, announceDrawOffer } from './draw-offer-ui.js';
+import { recordText } from './notation.js';
+import { showRecordCopy } from './record-copy.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
@@ -62,6 +67,14 @@ class UI {
         this.view = null;
         this.lastSeq = 0;
         this.review = createReview({ fields: ['board', 'current', 'lastMove', 'ply', 'checkSq', 'hidden', 'captured'] });
+        // 分かれ目（終局のあとの見返し）
+        this.turning = createTurningView({
+            review: this.review,
+            root: () => $('#screen-game'),
+            fill: () => this.reviewFill(),
+            step: (delta) => this.stepReview(delta),
+            render: () => this.render()
+        });
         this.anim = -1;          // 動かしたばかりの駒
         this.selected = -1;      // 選んでいる駒
         this.resultTimer = null;
@@ -166,6 +179,7 @@ class UI {
         this.controller = controller;
         this.view = null;
         this.review.reset();
+        this.turning.reset();
         this.anim = -1;
         this.resultShown = false;
         $('#screen-title').hidden = true;
@@ -199,6 +213,7 @@ class UI {
 
     stopGame() {
         this.review.reset();
+        this.turning.reset();
         this.controller?.stop();
         this.controller = null;
         this.hintCmd = null;
@@ -249,13 +264,15 @@ class UI {
         // オンライン対戦は、確かめてから部屋を出る（自分で出たら負け）
         $('#home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle()));
         $('#undo').addEventListener('click', () => this.undo());
+        bindDrawOffer(this);
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
         $('#hint').addEventListener('click', () => this.showHint());
         document.querySelectorAll('dialog').forEach(dialog => {
             dialog.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dialog.close()));
             // 窓の中の余白では閉じない。外側（背景）を押したときだけ閉じる
-            dialog.addEventListener('click', event => {
+            // 引き分けの提案は、外を押しても閉じない（答えるまで待つ）
+            if (dialog.id !== 'draw-offer') dialog.addEventListener('click', event => {
                 if (event.target !== dialog) return;
                 const box = dialog.getBoundingClientRect();
                 if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
@@ -378,7 +395,9 @@ class UI {
             ${pic('check')}
             <p>王手を外せる手がなければ<b>詰み</b>で、負けです。王手でなくても、<b>動かせる手が1つもなければ負け</b>です。</p>
             <p><b>千日手</b>（同じ局面が3回出る）は引き分けです。ただし、片方だけが王手をかけ続けて繰り返したときは、王手をかけ続けた側の負けです（両方が王手をかけ続けたときは引き分け）。駒を取らないまま120手（双方60手）続いたときも、引き分けです。同じ局面が2回目になったときと、手数の上限が近いときは、案内で知らせます。</p>
-            <p>終局のあとは、対局者の欄の両側の ‹ › で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
+            <p>上の帯の旗で<b>投了</b>できます。自分の番には、丸に二本線のボタンで<b>引き分けを提案</b>できます。相手が「受ける」と引き分け、「断る」と対局が続きます（答えるまで手は指せません）。断られたら、自分が10手指すまで次の提案はできません。CPU は、序盤でなく、形勢が互角か CPU が不利なら受けます。</p>
+            <p>終局のあとは、対局者の欄の両側の ‹ › で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。また、見返している間は、形勢が大きく動いた手（分かれ目）を ◆ で示し、その局面ではよさそうな手を盤に出します（浅い読みなので目安です）。伏せ駒と、オンラインで途中からつないだときは、分かれ目を調べません。</p>
+            <p>終局の窓の「棋譜をコピー」で、座標（ICCS。例：H2-E2）の棋譜を写せます（伏せ駒は出しません）。</p>
             <h3>伏せ駒</h3>
             <p>「くわしい設定」で選びます。将のほかの15枚を<b>裏にして混ぜ</b>、ふつうの場所に置きます。裏の駒は、<b>置かれた場所の駒</b>として動き、動くと表になります。表になった仕と相は、九宮や河の制限がなくなります。裏の中身は、だれにも分かりません。裏のまま取られた駒の中身は、最後まで伏せたままです。</p>
             ${pic('jieqi')}
@@ -404,6 +423,7 @@ class UI {
         $('#undo').disabled = !view.canUndo;
         // ヒントと「一手戻す」はローカル対戦だけ
         $('#undo').hidden = Boolean(this.controller.isOnline);
+        paintDrawOffer(this, view);
         $('#hint').hidden = Boolean(this.controller.isOnline) || view.over;
         // 終局のあとは、使えなくなるヒントの代わりに「もう一度」「結果」を出す（結果を閉じて盤を見ても戻れる）
         $('#again-board').hidden = !view.over || Boolean(this.controller.lobby?.spectator);
@@ -419,13 +439,27 @@ class UI {
         const review = this.review.status(view, !this.controller.isOnline);
         paintReviewButtons($('#screen-game'), review);
         if (review?.reviewing) $('#status').textContent = reviewLabel(review);
+        this.updateTurning(view, review);
+    }
+
+    // 見返しで、はじめの方の局面を作り直す関数（オンラインはなし）
+    reviewFill() {
+        const controller = this.controller;
+        return !controller || controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null));
+    }
+
+    // 分かれ目の欄。オンラインで手順がそろっていないときは、出さない
+    updateTurning(view, review) {
+        const partial = view.over && review?.reviewing && this.controller.isOnline
+            && framesOf(this.review, view, null).length !== view.ply + 1;
+        this.turning.update(view, partial ? null : review);
     }
 
     // delta 手進む（負なら戻る）。盤などの表示だけを変え、音や演出は出し直さない
     stepReview(delta) {
         const controller = this.controller;
         if (!controller || !this.view?.over) return;
-        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null)));
+        this.review.step(delta, this.reviewFill());
         // 見返し始めたら、結果の窓はあとから出さない
         this.resultTimer?.();
         this.resultTimer = null;
@@ -472,6 +506,7 @@ class UI {
             if (mine && last?.capture) text += `　${last.hiddenCapture ? '伏せ駒' : pieceChar(last.capture)}を取られました`;
             if (last?.reveal) text += `　伏せ駒は${pieceChar(last.piece)}でした`;
             if (view.warning) text += `\n${view.warning}`;   // 下の行に出す
+            text = drawStatus(this, view) || text;
         }
         $('#status').textContent = text;
     }
@@ -483,7 +518,10 @@ class UI {
         const mine = this.myTurn();
         const movable = mine ? new Set(view.moves.map(m => m.from)) : null;
         const targets = mine && this.selected >= 0 ? this.targetsOf(this.selected) : null;
-        const hint = this.hintCmd?.type === 'move' && mine ? { from: this.hintCmd.from, to: this.hintCmd.to } : null;
+        // 分かれ目の手の前の局面では、よさそうな手を盤に示す
+        const turn = this.view?.over ? this.turning.markAt(view.ply) : null;
+        const hint = turn ? { from: turn.from, to: turn.to }
+            : this.hintCmd?.type === 'move' && mine ? { from: this.hintCmd.from, to: this.hintCmd.to } : null;
         // 詰まされた将（終局で、動ける手がなかった側の将）にも赤い輪を残す
         const matedSq = ended && view.endReason === 'mate' ? view.board.findIndex((p, i) => p === piece(KING, view.winner === view.redSeat ? BLACK : RED)) : -1;
         $('#board').innerHTML = boardSvg({
@@ -513,6 +551,7 @@ class UI {
         const fresh = view.events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = top || this.lastSeq;
         if (!prev || !fresh.length) return;
+        if (announceDrawOffer(this, view, fresh)) music.play('notify');
         const move = [...fresh].reverse().find(e => e.type === 'move');
         // 音：自分の手は「動かす・取る」、CPU の手のあとは自分の番（2人で遊ぶときは、どちらの手も自分の手）。終わったら勝ち負け
         const twoPlayers = this.hotseat(view);
@@ -554,10 +593,13 @@ class UI {
             stalemate: `${loser}に動かせる手がない`,
             perpetual: `${loser}が王手をかけ続けた反則`,
             repeat: '千日手（同じ局面が3回）',
-            norun: '駒を取らずに長く続いた'
+            norun: '駒を取らずに長く続いた',
+            resign: `${loser}の投了`,
+            agreement: '合意で引き分け'
         }[v.endReason] ?? '';
         $('#result-title').textContent = title;
         $('#result-text').innerHTML = `<span class="score">${draw ? '' : pieceSvg(piece(KING, winnerSide))}${why}</span>`;
+        showRecordCopy($('#record-copy'), recordText(v, { level: this.controller?.game?.players.find(p => p.isCPU)?.cpuLevel }));
         $('#result').showModal();
     }
 
