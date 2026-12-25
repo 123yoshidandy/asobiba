@@ -65,7 +65,7 @@ function collide(board, ball, emit) {
             if (tileAt(board, x, y) !== '#') continue;
             const dx = ball.x - Math.max(x, Math.min(x + 1, ball.x));
             const dy = ball.y - Math.max(y, Math.min(y + 1, ball.y));
-            const distance = Math.hypot(dx, dy);
+            const distance = Math.sqrt(dx * dx + dy * dy);
             if (distance >= BALL || distance === 0) continue;
             const nx = dx / distance;
             const ny = dy / distance;
@@ -80,7 +80,12 @@ function collide(board, ball, emit) {
     }
 }
 
-const near = (ball, x, y, reach) => Math.hypot(ball.x - x - 0.5, ball.y - y - 0.5) < reach;
+// 端末とサーバーで同じ結果になるように、距離は掛け算と平方根だけで求める
+const near = (ball, x, y, reach) => {
+    const dx = ball.x - x - 0.5;
+    const dy = ball.y - y - 0.5;
+    return Math.sqrt(dx * dx + dy * dy) < reach;
+};
 
 export function step(state, emit) {
     if (state.phase !== 'play') return;
@@ -93,7 +98,7 @@ export function step(state, emit) {
     const ball = state.ball;
     ball.vx = (ball.vx + state.tx / TILT_MAX * ACCEL / FPS) * DRAG;
     ball.vy = (ball.vy + state.ty / TILT_MAX * ACCEL / FPS) * DRAG;
-    const speed = Math.hypot(ball.vx, ball.vy);
+    const speed = Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy);
     if (speed > MAX_SPEED) {
         ball.vx *= MAX_SPEED / speed;
         ball.vy *= MAX_SPEED / speed;
