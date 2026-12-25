@@ -40,6 +40,11 @@
                     <button type="button" role="radio" data-value="normal">ふつう</button>
                     <button type="button" role="radio" data-value="strong">つよい</button>
                 </div>
+                <details class="more-settings" data-move-clock>
+                    <summary>くわしい設定<span class="more-note"></span></summary>
+                    <!-- 持ち時間の選択（clock-ui.js が作る）は、more-settings.js がここに移す -->
+                    <div class="more-body"></div>
+                </details>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -63,7 +68,11 @@
             </header>
             <div class="play-area">
                 <div class="side">
-                    <div id="players" class="players"></div>
+                    <div class="rv-row">
+                        <button type="button" class="rv-btn" data-review="-1" aria-label="前の手を見る" hidden>‹</button>
+                        <div id="players" class="players"></div>
+                        <button type="button" class="rv-btn" data-review="1" aria-label="次の手を見る" hidden>›</button>
+                    </div>
                     <div id="guide" class="guide" role="status" aria-live="polite"></div>
                 </div>
                 <div id="board" class="board" aria-label="盤"></div>
@@ -92,6 +101,7 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/more-settings.js"></script>
     <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>
