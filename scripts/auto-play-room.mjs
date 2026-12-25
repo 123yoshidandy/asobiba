@@ -10,6 +10,7 @@ import { registerHooks } from 'node:module';
 import { isDeepStrictEqual } from 'node:util';
 import { createTestServer, createSeededRandom } from 'netplay-kit/server/testing.js';
 import { createMovePicker } from '../packages/test-kit/picker.js';
+import { withFastForward } from '../packages/test-kit/fast-forward.js';
 
 const MAX_MOVES = 5000; // ここまで打って終わらなければ、終局しないとみなす
 const MAX_SAME = 40; // 続けてこの回数、局面が変わらなければ止まったとみなす
@@ -216,7 +217,7 @@ export async function playRoom(definition, { suggest = null, pick = null, own = 
     const fail = (reason) => ({ ...info, status: 'fail', reason });
     const skip = (reason) => ({ ...info, status: 'skip', reason });
     const random = createSeededRandom(seed ^ 0x9e3779b9);
-    const server = createTestServer(definition, { seed });
+    const server = createTestServer(withFastForward(definition), { seed }); // 時刻で進むゲームは、手に付けた早送りで進める
     const { moveFor, cpuPick, restore } = createMovePicker({ definition, suggest, pick });
     const start = performance.now();
     let last = null;
