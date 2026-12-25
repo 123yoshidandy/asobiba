@@ -6,6 +6,7 @@
 
 import { nextRandom } from './random.js';
 import { cpuShot } from './cpu-player.js';
+import { sin, cos, tan, hypot } from './det-math.js';
 
 export const FPS = 60;
 export const LEVELS = ['easy', 'normal', 'strong'];
@@ -39,17 +40,17 @@ export function spotOf(index) {
     const a = deg * Math.PI / 180;
     return {
         dist, deg,
-        x: dist * Math.sin(a), z: dist * Math.cos(a),
-        f: { x: -Math.sin(a), z: -Math.cos(a) },
-        r: { x: Math.cos(a), z: -Math.sin(a) }
+        x: dist * sin(a), z: dist * cos(a),
+        f: { x: -sin(a), z: -cos(a) },
+        r: { x: cos(a), z: -sin(a) }
     };
 }
 
 // 輪の真ん中へ届く速さと、そのときの強さ（0〜1）
 export function idealSpeed(to) {
     const dist = to + 0.05;     // 手前の輪に触れないよう、少し奥をねらう
-    const rise = dist * Math.tan(ELEVATION) - (RIM.y - RELEASE);
-    return Math.sqrt(GRAVITY * dist * dist / (2 * Math.cos(ELEVATION) ** 2 * rise));
+    const rise = dist * tan(ELEVATION) - (RIM.y - RELEASE);
+    return Math.sqrt(GRAVITY * dist * dist / (2 * cos(ELEVATION) * cos(ELEVATION) * rise));
 }
 export const idealPower = (index) => (idealSpeed(SPOTS[index][0]) - SPEED.min) / SPEED.range;
 
@@ -59,12 +60,12 @@ export function launch(index, power, aim, assist = 0) {
     const ideal = idealSpeed(s.dist);
     const v = ideal + (SPEED.min + clamp(power, 0, 1) * SPEED.range - ideal) * (1 - assist);
     const yaw = aim * (1 - assist);
-    const flat = v * Math.cos(ELEVATION);
+    const flat = v * cos(ELEVATION);
     return {
         x: s.x, y: RELEASE, z: s.z,
-        vx: flat * (s.f.x * Math.cos(yaw) + s.r.x * Math.sin(yaw)),
-        vy: v * Math.sin(ELEVATION),
-        vz: flat * (s.f.z * Math.cos(yaw) + s.r.z * Math.sin(yaw)),
+        vx: flat * (s.f.x * cos(yaw) + s.r.x * sin(yaw)),
+        vy: v * sin(ELEVATION),
+        vz: flat * (s.f.z * cos(yaw) + s.r.z * sin(yaw)),
         t: 0, touched: false, made: false, done: false
     };
 }
@@ -88,12 +89,12 @@ export function moveBall(ball) {
             ball.touched = true;
             events.push('board');
         }
-        const flat = Math.hypot(ball.x, ball.z);
+        const flat = hypot(ball.x, ball.z);
         if (flat > 1e-6) {
             const nx = ball.x - ball.x / flat * RIM.r;
             const ny = ball.y - RIM.y;
             const nz = ball.z - ball.z / flat * RIM.r;
-            const d = Math.hypot(nx, ny, nz);
+            const d = hypot(nx, ny, nz);
             const near = BALL + RIM.tube;
             if (d < near && d > 1e-6) {
                 const [ux, uy, uz] = [nx / d, ny / d, nz / d];
@@ -110,7 +111,7 @@ export function moveBall(ball) {
                 ball.z += uz * (near - d);
             }
         }
-        if (!ball.made && py >= RIM.y && ball.y < RIM.y && Math.hypot(ball.x, ball.z) < RIM.r - 0.03) {
+        if (!ball.made && py >= RIM.y && ball.y < RIM.y && hypot(ball.x, ball.z) < RIM.r - 0.03) {
             ball.made = true;
             // 網が勢いを止める
             ball.vx *= 0.2;
