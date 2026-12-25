@@ -16,7 +16,8 @@ import {
 } from './data.js';
 import {
     WORKERS_MAX, POWER_MAX, POPULARITY_MAX, hexOf, isBoard, isFighter, unitsAt, structureAt, workersOnBoard,
-    hasAbility, controllerOf, controlledHexes, resourceTotals, reachable, scoreOf, OBJECTIVES, STRUCTURE_BONUSES, terrainName
+    hasAbility, controllerOf, controlledHexes, resourceTotals, reachable, scoreOf, OBJECTIVES, STRUCTURE_BONUSES, terrainName,
+    RULES, isOldRules
 } from './rules.js';
 import { createSeed, nextRandom } from './random.js';
 
@@ -89,7 +90,8 @@ export default class Game {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? createSeed()) >>> 0;
         // short は短いときだけ持つ（ない古い保存は、ふつう）
-        this.options = { seed, ...(options.short === true ? { short: true } : {}) };
+        this.rules = options.rules ?? RULES;
+        this.options = { seed, ...(options.short === true ? { short: true } : {}), ...(isOldRules(this.rules) ? {} : { rules: this.rules }) };
         this.starsToEnd = this.options.short ? SHORT_STARS_TO_END : STARS_TO_END;
         this.rng = seed;
         this.setupPlayers = players.map(p => ({ name: String(p.name ?? ''), isCPU: !!p.isCPU, ...(p.faction ? { faction: p.faction } : {}), ...(p.mat ? { mat: p.mat } : {}) }));
@@ -356,9 +358,16 @@ export default class Game {
 
     afterCommand() {
         if (this.phase === 'end') return;
-        this.checkObjectives(this.turn);
+        const finished = () => this.players.find(p => p.starCount >= this.starsToEnd);
+        // 版1は、次の人の目標を先に公開していた
+        if (isOldRules(this.rules)) this.checkObjectives(this.turn);
         this.checkStars();
-        const winner = this.players.find(p => p.starCount >= this.starsToEnd);
+        // 終わりの星が置かれていたら、手番が移った次の人の目標は公開しない
+        if (!finished()) {
+            this.checkObjectives(this.turn);
+            this.checkStars();
+        }
+        const winner = finished();
         if (winner) this.endGame(`${winner.name}が${this.starsToEnd}つ目の星を置きました`);
         else if (this.turnCount >= MAX_TURNS) this.endGame('手番の上限に達しました');
     }
@@ -692,7 +701,8 @@ export default class Game {
             popularity = Math.min(W.popularity, workers);
             W.popularity -= popularity;
         }
-        if (choices[loser].power > 0) this.drawCard(loser);
+        // 負けても、力か戦闘カードを出していれば、戦闘カードを1枚もらう
+        if ((isOldRules(this.rules) ? choices[loser].power : total(loser)) > 0) this.drawCard(loser);
         this.log(`戦闘：${this.players[attacker].name} ${a}（力${choices[attacker].power}＋カード${choices[attacker].cards.join('+') || 0}）対 ${this.players[defender].name} ${d}（力${choices[defender].power}＋カード${choices[defender].cards.join('+') || 0}）。${W.name}の勝ち${star ? '（星）' : ''}`);
         if (popularity) this.log(`${W.name}は労働者を退かせたので、人気−${popularity}`);
         this.emit({
@@ -921,6 +931,7 @@ export default class Game {
     // ルールの関数に渡す形（rules.js の S）
     boardState() {
         return {
+            rules: this.rules,
             players: this.players.map(p => ({ ...p, cardCount: p.cards.length })),
             units: this.units, structures: this.structures, res: this.res, encounters: this.encounters
         };
@@ -986,7 +997,7 @@ export default class Game {
 
     // 操作の記録から同じゲームを作り直す
     static replay(players, options, commands) {
-        const game = new Game(players, options);
+        const game = new Game(players, { ...options, rules: options.rules ?? 1 });
         commands.forEach(({ playerId, command }, index) => {
             if (!game.applyCommand(playerId, command)) {
                 throw new Error(`操作 ${index} を再現できませんでした: ${game.lastError}`);

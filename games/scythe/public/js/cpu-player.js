@@ -7,13 +7,14 @@
  * 強さ
  *   easy：通る手からほぼ無作為に選ぶ（1手ごとに15%だけ、ふつうの手）。戦闘の力の使い方も当てずっぽう
  *   normal：上段の候補の上位3つと下段を組み合わせて比べる。勝てる見込みのある戦闘だけを仕掛ける
- *   strong：ふつうと同じ見積もりで、上段の候補を5つまで調べ、ゆらぎを小さくする
+ *   strong：上段の候補を5つまで調べ、ゆらぎを小さくする。評価に、いま終わったときの得点（人気の段で変わる）と人気・メック・募集を重く足し、
+ *           上位の区画は、次の自分の手番でどれだけ伸ばせるかも見る
  */
 
 import { MAP, FACTIONS, MATS, RESOURCES, BOTTOMS, TOP_UPGRADES, ONE_TIME, STRUCTURES, ENCOUNTER_CARDS, FACTORY_CARDS } from './data.js';
 import {
     WORKERS_MAX, hexOf, isBoard, isFighter, unitsAt, structureAt, workersOnBoard, hasAbility, controllerOf,
-    controlledHexes, resourceTotals, reachable, stepTargets, tierOf, structureBonusOf, territoryCount
+    controlledHexes, resourceTotals, reachable, stepTargets, tierOf, structureBonusOf, territoryCount, scoreOf as finalScoreOf
 } from './rules.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
@@ -21,7 +22,11 @@ export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つ�
 export const PROFILES = {
     easy: { name: 'easy', noise: 4, moveUnits: 1, lookahead: 1, careful: false, sensible: 0.15 }, // sensible：この確率でだけ、ふつうの手
     normal: { name: 'normal', noise: 0.6, moveUnits: 3, lookahead: 3, careful: true },
-    strong: { name: 'strong', noise: 0.1, moveUnits: 3, lookahead: 5, careful: true }
+    // bias：評価に足す重み。two：次の自分の手番の伸びを足す割合（上位 twoWidth の区画だけ、上段は twoLook 個まで調べる）
+    strong: {
+        name: 'strong', noise: 0.1, moveUnits: 3, lookahead: 5, careful: true,
+        bias: { score: 0.5, popularity: 0.8, mech: 2, recruit: 2 }, two: 0.6, twoWidth: 3, twoLook: 2
+    }
 };
 
 // 旧い強さの id（保存・部屋の設定に残っているもの）を今の3段階に直す
@@ -72,6 +77,9 @@ function charTargetValue(S, seat) {
     return Math.max(0, best);
 }
 
+// つよいの評価に足す重み（decide の間だけ入る。ふつう・やさしいは null）
+let bias = null;
+
 export function evaluate(S, seat) {
     const p = S.players[seat];
     const mat = MATS[p.mat];
@@ -117,6 +125,12 @@ export function evaluate(S, seat) {
     }).sort((a, b) => b - a);
     v += yields.slice(0, p.upgrades.top.includes('produce') ? 3 : 2).reduce((a, b) => a + b, 0) * 0.5;
     v += charTargetValue(S, seat) * 0.6;
+    if (bias) {
+        // いま終わったときの得点（金は上で数えた）を足し、人気の段で星・領地・資源の値が変わるのを見る
+        const total = finalScoreOf(S, seat, S.structureBonus ?? 0);
+        v += (total.total - p.coins) * bias.score;
+        v += p.popularity * bias.popularity + p.mechs.filter(Boolean).length * bias.mech + p.recruits.filter(Boolean).length * bias.recruit;
+    }
     return v;
 }
 
@@ -399,17 +413,53 @@ function planSection(game, seat, prof) {
 
 function chooseSection(game, seat, prof) {
     const p = game.players[seat];
-    let best = null;
+    const list = [];
     for (let index = 0; index <= 4; index++) {
         const g = apply(game, seat, [{ type: 'section', index }]);
         if (!g) continue;
         const plan = planSection(g, seat, prof);
         if (!plan) continue;
-        const value = plan.value + jitter(game, seat, index) * prof.noise;
-        if (!best || value > best.value) best = { index, value };
+        list.push({ index, g, plan, value: plan.value + jitter(game, seat, index) * prof.noise });
     }
     void p;
-    return best ? { type: 'section', index: best.index } : null;
+    list.sort((a, b) => b.value - a.value);
+    if (prof.two) {
+        list.slice(0, prof.twoWidth).forEach(item => { item.value += prof.two * nextGain(item.g, seat, item.plan, prof); });
+        list.length = Math.min(list.length, prof.twoWidth);
+        list.sort((a, b) => b.value - a.value);
+    }
+    return list.length ? { type: 'section', index: list[0].index } : null;
+}
+
+const UNKNOWN_CARD = 3;
+
+// plan を打ったあと、次の自分の手番でどれだけ伸ばせるか（ほかの人の手は読まない）
+function nextGain(game, seat, plan, prof) {
+    let g = apply(game, seat, [plan.top]);
+    if (g && !g.isOver() && g.step === 'bottom') {
+        const bottom = bestBottom(g, seat, prof);
+        g = bottom && apply(g, seat, [bottom.command]);
+    }
+    if (!g || g.isOver() || g.combat || g.encounter) return 0;
+    // 写しの上で引いた戦闘カードは山札の並びそのものなので、数字は平均に置きかえる（のぞかない）
+    const known = [...game.players[seat].cards];
+    g.players[seat].cards = g.players[seat].cards.map(card => {
+        const i = known.indexOf(card);
+        if (i < 0) return UNKNOWN_CARD;
+        known.splice(i, 1);
+        return card;
+    });
+    g.turn = seat;
+    g.step = 'choose';
+    g.section = null;
+    const now = evaluate(g, seat);
+    let best = now;
+    for (let index = 0; index <= 4; index++) {
+        const next = apply(g, seat, [{ type: 'section', index }]);
+        const follow = next && planSection(next, seat, { ...prof, lookahead: prof.twoLook });
+        if (follow) best = Math.max(best, follow.value);
+    }
+    return best - now;
 }
 
 // ---- 戦闘・遭遇・工場 ----
@@ -492,6 +542,15 @@ function randomDecide(game, seat) {
 }
 
 export function decide(game, seat, prof = PROFILES.normal) {
+    bias = prof.bias ?? null;
+    try {
+        return decideWith(game, seat, prof);
+    } finally {
+        bias = null;
+    }
+}
+
+function decideWith(game, seat, prof) {
     if (prof.sensible !== undefined) {
         if ((jitter(game, seat, 99) + 1) / 2 >= prof.sensible) return randomDecide(game, seat);
         prof = PROFILES.normal;

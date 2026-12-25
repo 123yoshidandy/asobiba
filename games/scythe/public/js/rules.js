@@ -10,6 +10,11 @@
 
 import { MAP, FACTIONS, RESOURCES, isRiver, TERRAINS } from './data.js';
 
+// 決まりの版。保存と部屋は「設定＋操作の記録」から作り直すので、決まりを直すと途中の対局が再現できなくなる
+// 版のない記録は版1（直す前の決まり）のまま最後まで遊べるようにする。結果が変わる直しは、版で分けて足すこと
+export const RULES = 2;
+export const isOldRules = (rules) => !(rules >= RULES);
+
 export const WORKERS_MAX = 8;
 export const POWER_MAX = 16;
 export const POPULARITY_MAX = 18;
@@ -187,7 +192,7 @@ export const OBJECTIVES = [
     { text: '人気が13以上で、力が10以上', test: (S, s) => S.players[s].popularity >= 13 && S.players[s].power >= 10 },
     { text: '戦闘カードを5枚以上持ち、力が8以上', test: (S, s) => S.players[s].cardCount >= 5 && S.players[s].power >= 8 },
     { text: '金を16以上持っている', test: (S, s) => S.players[s].coins >= 16 },
-    { text: '8つ以上の領地を支配している', test: (S, s) => territoryCount(S, s) >= 8 }
+    { text: '8つ以上の領地を支配している', test: (S, s) => (isOldRules(S.rules) ? territoryCount(S, s) : controlledHexes(S, s).length) >= 8 }
 ];
 
 export const terrainName = (hex) => TERRAINS[hexOf(hex).terrain].name;
