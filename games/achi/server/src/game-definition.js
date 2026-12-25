@@ -11,19 +11,28 @@ import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
-const level = levelSettings(normalizeLevel);
+// 駒の数。'4'（アチ。既定）・'3'（タパタン：各自3個、最初の1手は中央に置けない）。設定がない古い部屋は4個
+const piecesOf = (value) => (value === '3' ? '3' : '4');
+
+// ロビーの設定（CPU の強さは levelSettings が足す）
+const level = levelSettings(normalizeLevel, {
+    base: {
+        defaults: () => ({ pieces: '4' }),
+        validate: (patch, current) => ({ pieces: piecesOf(patch && Object.hasOwn(patch, 'pieces') ? String(patch.pieces) : current?.pieces) })
+    }
+});
 
 export default {
     minPlayers: PLAYERS,
     maxPlayers: PLAYERS,
     allowCpu: true,
 
-    // ロビーで CPU の強さを選ぶ
+    // ロビーで駒の数と CPU の強さを選ぶ
     settings: level,
 
     // 部屋の CPU の強さは、ロビーで選ぶ。乱数は使わない
     // 先手（白）の席は beginMatch が決めた firstSeat（毎回ランダム）。席順は変えない
-    create: ({ players, settings, firstSeat }) => new Game(level.players(players, settings), { firstSeat: firstSeat ?? 0 }),
+    create: ({ players, settings, firstSeat }) => new Game(level.players(players, settings), { firstSeat: firstSeat ?? 0, ...(piecesOf(settings?.pieces) === '3' ? { three: true } : {}) }),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
     persist: (game) => game.persist(),
