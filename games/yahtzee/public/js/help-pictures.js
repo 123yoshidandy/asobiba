@@ -1,11 +1,11 @@
 /**
  * 遊び方の図：画面と同じサイコロ（art.js の dieSvg と .die・.held・.keep-tag）で、小さな場面を描く
  * index.html の [data-pic] の中に描く（docs/help-pictures.md）
- *   場面：roll / score / upper / bonus / lower / joker
+ *   場面：roll / score / upper / bonus / lower / joker / maxi
  */
 
 import { dieSvg } from './art.js';
-import { scoreFor, CATEGORY_NAMES, UPPER, UPPER_BONUS_AT, UPPER_BONUS, YAHTZEE_BONUS, ROLLS } from './game.js';
+import { scoreFor, nameOf, CATEGORY_NAMES, UPPER, UPPER_BONUS_AT, UPPER_BONUS, YAHTZEE_BONUS, ROLLS } from './game.js';
 
 // サイコロ1個（held で「残す」の印を付ける。fresh で振り直した目に印）
 const die = (value, { held = false, fresh = false } = {}) =>
@@ -63,6 +63,12 @@ const SCENES = {
     lower: () => {
         const row = (values, category) => `<div class="pic-lrow">${dice(values)}<span>${CATEGORY_NAMES[category]}</span><b>${scoreFor(values, category)}点</b></div>`;
         return `<div class="pic">${panel(`<div class="pic-lower">${row([2, 2, 6, 6, 6], 'fullHouse')}${row([1, 2, 3, 4, 6], 'smallStraight')}${row([2, 3, 4, 5, 6], 'largeStraight')}${row([5, 5, 5, 5, 5], 'yahtzee')}</div>`)}</div>`;
+    },
+
+    // マキシ：サイコロ6個だけの役の例
+    maxi: () => {
+        const row = (values, category) => `<div class="pic-lrow">${dice(values)}<span>${nameOf(category, true)}</span><b>${scoreFor(values, category)}点</b></div>`;
+        return `<div class="pic">${panel(`<div class="pic-lower">${row([2, 2, 4, 4, 6, 6], 'threePairs')}${row([3, 3, 3, 5, 5, 5], 'villa')}${row([1, 2, 3, 4, 5, 6], 'fullStraight')}${row([4, 4, 4, 4, 4, 4], 'yahtzee')}</div>`)}${caption(['使わなかった振り直しは、次の手番からあとに使える'])}</div>`;
     },
 
     // ヤッツィーの欄に50点があるときのヤッツィー：ボーナス100点と、ジョーカー

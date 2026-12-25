@@ -27,6 +27,7 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
             ...(p.sheets && { sheets: p.sheets.map(s => ({ ...s })) }),
             yahtzeeBonus: p.yahtzeeBonus,
             ...(game.options.handoff && { handoffUsed: p.handoffUsed }),
+            ...(game.options.maxi && { saved: p.saved }),
             totals: totalsOf(p)
         })),
         turn: over ? null : game.turn,
@@ -34,11 +35,12 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         rounds: game.rounds,
         columns: game.columns,
         ...(game.options.inOrder && { inOrder: true }),
+        ...(game.options.maxi && { maxi: true }),
         ...(game.options.handoff && { handoff: true, take: game.canTake() ? [...game.lastDice] : null }), // take：手番の人がもらえる出目
         dice: [...game.dice],
         kept: [...game.kept],
         rollsLeft: game.rollsLeft,
-        rolls: ROLLS,
+        rolls: over ? ROLLS : game.turnRolls(),
         rolled,
         options: columnOptions[0],   // { 欄: { points, bonus } }（1列目）。振る前と終わったあとは空
         joker: jokers[0],

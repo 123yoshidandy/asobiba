@@ -2,7 +2,7 @@
  * 画面に出す短い理由（書けない欄を押したとき・ヒント）。画面にはよらない
  */
 
-import { UPPER, UPPER_BONUS_AT, CATEGORY_NAMES, faceOf, pointsFor, sheetsOf, nextInOrder } from './game.js';
+import { UPPER, faceOf, pointsFor, sheetsOf, nextInOrder, nameOf, isMaxiSheet, bonusAtOf } from './game.js';
 
 // 3列の view から、column の列だけを見た view を作る（1列ならそのまま）
 export function columnView(view, column) {
@@ -21,12 +21,12 @@ export function blockedReason(view, category) {
     const scores = view.players[view.you].scores;
     if (scores[category] !== null) return 'その欄は記入済みです';
     const next = view.inOrder ? nextInOrder(scores) : null;
-    if (next && next !== category) return `上から順：先に「${CATEGORY_NAMES[next]}」を埋めます`;
+    if (next && next !== category) return `上から順：先に「${nameOf(next, view.maxi)}」を埋めます`;
     if (!view.rolled) return '先に「振る」を押してください';
     if (!view.joker) return 'その欄には書けません';
     const upper = UPPER[view.dice[0] - 1];
     return view.options[upper]
-        ? `ジョーカー：上段の「${CATEGORY_NAMES[upper]}」に書きます`
+        ? `ジョーカー：上段の「${nameOf(upper)}」に書きます`
         : 'ジョーカー：下段の空いている欄に書きます';
 }
 
@@ -47,10 +47,11 @@ function scoreReason(scores, dice, category) {
     if (points === 0) return '捨てるならここ';
     if (UPPER.includes(category)) {
         const upper = UPPER.reduce((s, c) => s + (scores[c] ?? 0), 0);
-        return upper < UPPER_BONUS_AT && points >= 3 * faceOf(category) ? '上段ボーナスに近づく' : 'ほかに書くより損が少ない';
+        const maxi = isMaxiSheet(scores);
+        return upper < bonusAtOf(maxi) && points >= (maxi ? 4 : 3) * faceOf(category) ? '上段ボーナスに近づく' : 'ほかに書くより損が少ない';
     }
     if (category === 'chance') return '高い合計を点にする';
-    if (category === 'threeKind' || category === 'fourKind') return '合計が点になる';
+    if (['threeKind', 'fourKind', 'fiveKind', 'onePair', 'twoPairs'].includes(category)) return '合計が点になる';
     return '役がそろっている';
 }
 

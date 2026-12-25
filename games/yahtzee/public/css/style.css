@@ -439,6 +439,17 @@ dialog h2:focus-visible { outline: none; }
     .logo { font-size: 40px; }
 }
 
+/* マキシ（サイコロ6個・欄が20）：行を詰める。低い画面では得点表を上下に動かせる */
+.sheet-table.maxi { overflow-y: auto; touch-action: pan-y; }
+.sheet-table.maxi .srow { flex: 1 0 17px; }
+.sheet-table.maxi .srow.head { flex: 0 0 20px; }
+.sheet-table.maxi .srow .label { font-size: 12px; }
+.sheet-table.maxi .cell { font-size: 13px; }
+.sheet-table.maxi .die-face.mini { width: 13px; height: 13px; }
+.dice.six { gap: 6px; }
+.dice.six .die { width: min(52px, 13.6vw); height: min(52px, 13.6vw); }
+.roll-pips b { font-size: 11px; }
+
 /* ---- ゲーム一覧へのリンク ----
    タイトル画面だけに置く。ホーム画面に置いたアプリとして開いたときは、一覧へ移ると外のページになるので隠す */
 .portal-link { display: inline-flex; align-items: center; min-height: 44px; }
