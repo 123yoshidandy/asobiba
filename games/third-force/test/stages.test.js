@@ -1,0 +1,111 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { STAGES, STAR_LINES, judge, loadProgress, recordStage, isOpen, totalStars, PROGRESS_KEY } from '../public/js/stages.js';
+import { observe, summarize, report, MONEY_LEFT } from '../public/js/report.js';
+import { normalizeTactic, emptyTactic } from '../public/js/rules.js';
+import { decodeTactic, encodeTactic } from '../public/js/codec.js';
+import { runBattle } from '../public/js/battle.js';
+import { BUILTIN } from '../public/js/cpu-tactics.js';
+import { SOLUTIONS } from './stage-solutions.js';
+
+const data = new Map();
+globalThis.localStorage = {
+    getItem: (k) => data.get(k) ?? null,
+    setItem: (k, v) => data.set(k, String(v)),
+    removeItem: (k) => data.delete(k)
+};
+
+describe('勝ち抜きの相手', () => {
+    it('10〜12 人で、id とシードが重ならず、戦術はエディタで作れる形', () => {
+        expect(STAGES.length).toBeGreaterThanOrEqual(10);
+        expect(STAGES.length).toBeLessThanOrEqual(12);
+        expect(new Set(STAGES.map((s) => s.id)).size).toBe(STAGES.length);
+        expect(new Set(STAGES.flatMap((s) => s.seeds)).size).toBe(STAGES.length * 3);
+        for (const stage of STAGES) {
+            expect(normalizeTactic(stage.tactic)).toEqual(stage.tactic);
+            expect(decodeTactic(encodeTactic(stage.tactic))).toEqual(stage.tactic);
+            expect(stage.quote && stage.hint && stage.who).toBeTruthy();
+        }
+    });
+
+    it.each(STAGES.map((s) => [s.id, s]))('%s：3戦全勝して星3つを取れる戦術がある', (id, stage) => {
+        const tactic = decodeTactic(SOLUTIONS[id]);
+        expect(tactic.rules.length).toBeLessThanOrEqual(STAR_LINES);
+        const series = judge(stage, tactic);
+        expect(series.wins).toBe(3);
+        expect(series.stars).toBe(3);
+    });
+
+    it('1つの戦術の写しだけでは、全員は突破できない', () => {
+        const tactics = [...Object.values(SOLUTIONS).map(decodeTactic), ...Object.values(BUILTIN)];
+        for (const tactic of tactics) expect(STAGES.filter((s) => judge(s, tactic).cleared).length).toBeLessThan(STAGES.length);
+    }, 60000);
+});
+
+describe('突破の判定', () => {
+    it('同じ戦術なら同じ結果で、2勝で突破', () => {
+        const [stage] = STAGES;
+        const a = judge(stage, BUILTIN.sample);
+        expect(judge(stage, BUILTIN.sample)).toEqual(a);
+        expect(a.cleared).toBe(a.wins >= 2);
+        expect(a.games).toHaveLength(3);
+        expect(a.games[0].winner).toBe(runBattle({ seed: stage.seeds[0], tactics: [BUILTIN.sample, stage.tactic] }).winner);
+    });
+
+    it('何もしない戦術は突破できず、星もない', () => {
+        const idle = normalizeTactic({ ...emptyTactic(), rules: [] });
+        const series = judge(STAGES[0], idle);
+        expect(series.cleared).toBe(false);
+        expect(series.stars).toBe(0);
+    });
+});
+
+describe('進み具合の保存', () => {
+    beforeEach(() => data.clear());
+
+    it('壊れた値でも開ける', () => {
+        for (const text of ['{', 'null', '3', '[]', '{"stars":5}', '{"stars":{"wave":9,"nothing":1}}']) {
+            data.set(PROGRESS_KEY, text);
+            expect(loadProgress()).toEqual({});
+        }
+    });
+
+    it('突破すると次が開き、星は多い方を残す', () => {
+        let progress = loadProgress();
+        expect(isOpen(progress, 0)).toBe(true);
+        expect(isOpen(progress, 1)).toBe(false);
+        progress = recordStage(progress, STAGES[0].id, 0);
+        expect(isOpen(progress, 1)).toBe(false);
+        progress = recordStage(progress, STAGES[0].id, 3);
+        progress = recordStage(progress, STAGES[0].id, 1);
+        expect(isOpen(progress, 1)).toBe(true);
+        expect(isOpen(progress, 2)).toBe(false);
+        expect(loadProgress()).toEqual({ [STAGES[0].id]: 3 });
+        expect(totalStars(progress)).toBe(3);
+    });
+});
+
+describe('負けた理由のまとめ', () => {
+    const idle = normalizeTactic({ ...emptyTactic(), rules: [{ on: true, when: [{ k: 'money', op: 'ge', n: 20000 }], act: { k: 'save' }, wait: 0 }] });
+
+    it('攻撃された兵種・余ったお金・動かなかった行・相手の割合を出す', () => {
+        const { lines, mix } = report(STAGES[0], normalizeTactic({ ...emptyTactic(), rules: [] }));
+        expect(lines.join('\n')).toContain('陣地を攻撃された：歩兵');
+        expect(lines.join('\n')).toContain('歩兵も爆撃機も出していない');
+        expect(lines.join('\n')).toContain('お金が平均');
+        expect(mix).toEqual([{ type: 'infantry', percent: 100 }]);
+        expect(report(STAGES[0], idle).lines.join('\n')).toContain('一度も動かなかったルール：1行目');
+    });
+
+    it('倒した相手を数え、数える流し直しは対戦の結果を変えない', () => {
+        const stage = STAGES[2];
+        const tactics = [BUILTIN.random, stage.tactic];
+        const tally = observe({ seed: stage.seeds[0], tactics });
+        const battle = runBattle({ seed: stage.seeds[0], tactics });
+        expect(tally.winner).toBe(battle.winner);
+        const killed = Object.values(tally.killers).reduce((a, b) => a + b, 0);
+        expect(killed).toBeGreaterThan(0);
+        expect(killed).toBeLessThanOrEqual(battle.sides[0].stats.lost);
+        expect(summarize([tally], tactics[0]).lines.length).toBeGreaterThan(0);
+        expect(MONEY_LEFT).toBeGreaterThan(0);
+    });
+});

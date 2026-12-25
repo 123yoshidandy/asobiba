@@ -279,6 +279,33 @@ a.link { display: inline-flex; align-items: center; min-height: 44px; color: var
     *, *::before, *::after { transition: none !important; animation: none !important; }
 }
 
+/* ---------- 勝ち抜き ---------- */
+.stage-total { flex: none; min-width: 40px; text-align: right; color: var(--accent); font-weight: 700; font-size: 14px; }
+.stage-list { list-style: none; margin: 0 auto; padding: 0; max-width: 520px; display: flex; flex-direction: column; gap: 8px; }
+.stage-card { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 8px 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); text-align: left; }
+.stage-card.cleared { border-color: rgba(232, 176, 74, .6); }
+.stage-card .no { flex: none; width: 2em; height: 2em; display: grid; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, .12); font-size: 13px; font-weight: 700; }
+.stage-card .info { flex: 1; min-width: 0; }
+.stage-card .info b, .stage-card .info span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stage-card .info span { color: var(--muted); font-size: 12px; }
+.stars { flex: none; color: var(--accent); white-space: nowrap; letter-spacing: 1px; }
+.stars i { font-style: normal; color: rgba(255, 255, 255, .18); }
+.stage-quote { margin: 0 0 6px; font-weight: 700; font-size: 14px; }
+.stage-goals { list-style: none; margin: 8px 0 12px; padding: 0; font-size: 13px; color: var(--muted); }
+.stage-goals li.done { color: var(--accent); }
+.stage-actions { margin-top: 12px; }
+.stage-actions > button { flex: 1; }
+.stage-link { display: block; margin: 8px auto 0; }
+.stage-games { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.stage-games li { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.stage-games li > span { flex: 1; min-width: 0; font-weight: 700; }
+.stage-games li > span.won { color: var(--accent); }
+.stage-games li > span.lost { color: #ffb08a; }
+.stage-games small { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.stage-report { margin: 0; padding-left: 1.3em; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+.stage-mix { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 14px; font-size: 12px; }
+.stage-mix span { padding: 3px 8px; border-radius: 8px; background: rgba(226, 96, 79, .22); }
+
 /* title-bar（タイトル画面の上部バー。全ゲーム共通の書き方） */
 #screen-title:not([hidden]) { padding-top: 54px; }
 .title-bar { position: fixed; z-index: 30; top: calc(6px + env(safe-area-inset-top, 0px)); left: max(calc(8px + env(safe-area-inset-left, 0px)), calc(50vw - 320px)); right: max(calc(8px + env(safe-area-inset-right, 0px)), calc(50vw - 320px)); height: 44px; box-sizing: border-box; padding: 0 2px; border-radius: 12px; background: rgba(0, 0, 0, .25); display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; }
