@@ -18,4 +18,4 @@
 
 - `public/js/game.js`：ルールと球の動き（DOM に触れない。60分の1秒の固定の刻み）。`cpu-player.js`：CPU
 - テスト：`npm test -w games/hoop-shot`。強さの比べ：`node scripts/cpu-match.mjs 200 strong,normal`
-- オンライン対戦はない
+- オンライン（2〜4人・CPU あり）：同じ10か所で得点を競う。制限は3分。記録はサーバーが game.js で再生して確かめる（`public/js/race-adapter.js`・solo-race-kit）。ひとりの記録・途中の保存には数えない
