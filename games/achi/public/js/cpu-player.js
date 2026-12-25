@@ -36,7 +36,7 @@ export const isCpuTurn = (game) => !game.isOver() && game.players[game.current]?
 // ビューから、読みの部品に渡す局面を作る（白は先手の席、黒は後手の席）
 export function positionOf(view) {
     const white = view.firstSeat ?? 0;
-    return { board: view.board, color: view.current === white ? 1 : 2 };
+    return { board: view.board, color: view.current === white ? 1 : 2, three: view.three === true };
 }
 
 export function think(view, level = 'normal') {

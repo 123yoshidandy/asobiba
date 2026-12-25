@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { pic } from '../public/js/help-pictures.js';
 import { PIECES } from '../public/js/rules.js';
 
-const SCENES = ['board', 'place', 'win', 'step', 'link', 'blocked', 'draw'];
+const SCENES = ['board', 'place', 'win', 'step', 'link', 'blocked', 'draw', 'three'];
 const count = (html, text) => html.split(text).length - 1;
 
 describe('遊び方の図', () => {

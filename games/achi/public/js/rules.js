@@ -13,6 +13,8 @@
  *
  * 進め方：はじめは、交互に1つずつ、空き点へ駒を置く（各自4個。計8個）。置き終えたら、自分の駒を線に沿って隣の空き点へ1つ動かす
  * 局面の段階は、盤の上の駒の数で決まる（8個未満なら置く段階、8個なら動かす段階。駒は取られない）
+ *
+ * 駒3個の遊び方（three。タパタン）：各自3個（6個で置き終える）。先手の最初の1手は、中央に置けない。ほかは同じ
  */
 
 export const SIDE = 3;
@@ -23,6 +25,8 @@ export const WHITE = 1;
 export const BLACK = 2;
 export const PIECES = 4;            // 各自の駒の数
 export const TOTAL = PIECES * 2;    // 置き終えたときの、盤の上の駒の数
+export const PIECES_THREE = 3;      // 駒3個の遊び方の、各自の駒の数
+export const piecesOf = (three) => (three ? PIECES_THREE : PIECES);
 export const colorOf = (seat, firstSeat = 0) => (seat === firstSeat ? WHITE : BLACK);
 export const other = (color) => 3 - color;
 export const COLOR_NAME = { 1: '白', 2: '黒' };
@@ -63,17 +67,18 @@ export const countOn = (board, color) => board.reduce((n, s) => n + (s === color
 export const stonesOn = (board) => board.reduce((n, s) => n + (s ? 1 : 0), 0);
 
 // 局面の段階：place（置く）・move（動かす）
-export const phaseOf = (board) => (stonesOn(board) < TOTAL ? 'place' : 'move');
+export const phaseOf = (board, three = false) => (stonesOn(board) < piecesOf(three) * 2 ? 'place' : 'move');
 
 // color が3つ並べている並び（なければ null）
 export function lineOf(board, color) {
     return LINES.find(line => line.every(pt => board[pt] === color)) ?? null;
 }
 
-// 置ける点（置く段階の手）
-export function placeList(board) {
+// 置ける点（置く段階の手）。駒3個の遊び方では、盤が空のとき（先手の最初の1手）は中央を除く
+export function placeList(board, three = false) {
     const list = [];
-    for (let to = 0; to < CELLS; to++) if (board[to] === EMPTY) list.push(to);
+    const noCenter = three && stonesOn(board) === 0;
+    for (let to = 0; to < CELLS; to++) if (board[to] === EMPTY && !(noCenter && to === CENTER)) list.push(to);
     return list;
 }
 
@@ -87,8 +92,8 @@ export function moveList(board, color) {
     return list;
 }
 
-export const isLegalPlace = (board, to) => phaseOf(board) === 'place' && board[to] === EMPTY;
-export const isLegalMove = (board, color, from, to) => phaseOf(board) === 'move' && moveList(board, color).some(m => m.from === from && m.to === to);
+export const isLegalPlace = (board, to, three = false) => phaseOf(board, three) === 'place' && placeList(board, three).includes(to);
+export const isLegalMove = (board, color, from, to, three = false) => phaseOf(board, three) === 'move' && moveList(board, color).some(m => m.from === from && m.to === to);
 
 // ふたつの点が線でつながっているか
 export const adjacent = (a, b) => NEIGHBORS[a].includes(b);

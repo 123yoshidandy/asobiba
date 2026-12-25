@@ -2,11 +2,11 @@
  * 遊び方の図：盤と同じ部品（木の盤・点・駒・光る点）で、小さな盤の場面を描く
  * ui.js の renderHelp の文字列に ${pic('step')} の形で入れる（docs/help-pictures.md）
  * 図の中身（動ける先・並び・動かせるか）は、ゲームの判定（rules.js）から計算する
- *   場面：board / place / win / step / link / blocked / draw
+ *   場面：board / place / win / step / link / blocked / draw / three
  */
 
 import { miniBoard } from './art.js';
-import { ptOf, ptName, moveList, lineOf, NEIGHBORS, CELLS, PIECES, WHITE, BLACK } from './rules.js';
+import { ptOf, ptName, moveList, placeList, lineOf, NEIGHBORS, CELLS, PIECES, PIECES_THREE, WHITE, BLACK } from './rules.js';
 
 // { '1': 1, '5': 2, ... }（点の名前 → 色）を { 点の番号: 色 } と、盤の配列に直す
 const board = (named) => {
@@ -99,6 +99,16 @@ const SCENES = {
         return `<div class="pic">${panel(show(a))}${caption([
             '同じ局面（手番も同じ）が<b>3回</b>出たら、<b>引き分け</b>',
             'おたがいに動かせるだけで、並べられないときに起こる'
+        ])}</div>`;
+    },
+
+    // 駒3個の遊び方：最初の1手は中央以外
+    three: () => {
+        const empty = board({});
+        const open = Object.fromEntries(placeList(empty.cells, true).map(pt => [ptName(pt), 'target']));
+        return `<div class="pic">${panel(show(empty, open))}${caption([
+            `駒は各自<b>${PIECES_THREE}個</b>。6個を置き終えたら動かす`,
+            '先手の最初の1手は、<b>中央（5）に置けない</b>（光る点のどれかに置く）'
         ])}</div>`;
     }
 };

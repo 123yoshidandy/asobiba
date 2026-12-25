@@ -6,7 +6,7 @@
  * - 手順は、画面の上の案内文で知らせる
  */
 
-import { POSITIONS, CELLS, PIECES, colorOf, ptName } from './rules.js';
+import { POSITIONS, CELLS, PIECES, PIECES_THREE, piecesOf, colorOf, ptName } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, stoneSvg, boardSvg, ptPos, miniBoard, COLOR_NAME } from './art.js';
@@ -40,13 +40,14 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const reduceMotion = () => !Motion.enabled(); // 動きを減らす設定のとき
 
 function loadSettings(key = SETTINGS_KEY) {
-    const defaults = { mode: 'cpu', level: 'normal', color: 1 };
+    const defaults = { mode: 'cpu', level: 'normal', color: 1, pieces: PIECES };
     try {
         const saved = loadJson(key, {});
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
             level: normalizeLevel(saved.level ?? defaults.level),
-            color: [1, 2].includes(saved.color) ? saved.color : defaults.color
+            color: [1, 2].includes(saved.color) ? saved.color : defaults.color,
+            pieces: [PIECES, PIECES_THREE].includes(saved.pieces) ? saved.pieces : defaults.pieces
         };
     } catch {
         return defaults;
@@ -79,7 +80,7 @@ export default class UI {
             cpuStepDelayMs: 750,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [cpuLevelSetting()],
+            settings: [{ key: 'pieces', label: '駒の数', options: [{ value: String(PIECES), label: '4個（アチ）' }, { value: String(PIECES_THREE), label: '3個（タパタン）' }] }, cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -176,12 +177,12 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { mode, level, color } = this.settings;
+        const { mode, level, color, pieces } = this.settings;
         const players = mode === 'two'
             ? [{ name: '白', isCPU: false }, { name: '黒', isCPU: false }]
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         if (mode === 'cpu' && color === 2) players.reverse();
-        this.startGame({ players, options: { startedAt: Date.now() } });
+        this.startGame({ players, options: { startedAt: Date.now(), ...(pieces === PIECES_THREE ? { three: true } : {}) } });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -219,6 +220,7 @@ export default class UI {
         pick('#mode', 'mode');
         pick('#cpu-level', 'level');
         pick('#color', 'color', Number);
+        pick('#pieces', 'pieces', Number);
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
@@ -321,11 +323,14 @@ export default class UI {
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
-        const { mode, level, color } = this.settings;
+        const { mode, level, color, pieces } = this.settings;
         const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
         mark('#mode', mode);
         mark('#cpu-level', level);
         mark('#color', color);
+        mark('#pieces', pieces);
+        // くわしい設定をたたんだままでも、いつもと違う選びが分かるようにする
+        $('#more-note').textContent = pieces === PIECES_THREE ? '：駒3個' : '';
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
     }
 
@@ -342,7 +347,7 @@ export default class UI {
             <p>西アフリカ・ガーナに伝わる、3×3 の盤のゲームで、<b>自分の駒を3つ、一直線に並べた</b>ほうが勝ちです。盤には、縦3本・横3本の線の交点が9つあります。各自${PIECES}個の駒を持ちます。</p>
             ${pic('board')}
             <h3 data-tab="置く">置く</h3>
-            <p>白が先手です。はじめは、盤が空っぽです。交互に1つずつ、<b>空いている点に駒を置きます</b>。2人とも${PIECES}個、合わせて8個を置きます。置いたあとは、動かせません。</p>
+            <p>白が先手です。はじめは、盤が空っぽです。交互に1つずつ、<b>空いている点に駒を置きます</b>。2人とも${PIECES}個、合わせて8個を置きます。置き終えるまで、置いた駒は動かせません。</p>
             ${pic('place')}
             <h3 data-tab="置く">並べて勝つ</h3>
             <p>縦・横・斜めのどれでも、自分の駒を3つ並べたら、その場で勝ちです。置いている途中でも、動かしている途中でも同じです。斜めの線は、<b>四隅どうしを中央で結ぶ2本</b>だけです。</p>
@@ -366,7 +371,9 @@ export default class UI {
             <p>この盤は、完全に読むと<b>先手が必ず勝てる</b>ゲームです。つよいは、先手なら負けません。後手のときは、先手がまちがえるのを待って、できるだけ長く粘ります。</p>
             <h3 data-tab="勝ち">先手と後手</h3>
             <p>先手が勝てるのは、<b>はじめの1手を中央（5）に置いたとき</b>だけです。中央以外に置くと、後手が正しく打てば、先手が負けます。中央は、斜めを含む4本の並びに入る、いちばん強い点です。</p>
-            <p>先手で中央に置いたのに負けたときは、そのあとの手がまちがっています。中央に置いただけでは勝ちが決まらず、勝つには、あと10手ほど正しく打ち続ける必要があります。</p>`;
+            <p>先手で中央に置いたのに負けたときは、そのあとの手がまちがっています。中央に置いただけでは勝ちが決まらず、勝つには、あと10手ほど正しく打ち続ける必要があります。</p>
+            <p>先手の有利をなくしたいときは、くわしい設定（オンラインは部屋の設定）の「駒の数」で<b>3個（タパタン）</b>を選びます。各自${PIECES_THREE}個で、<b>先手の最初の1手は中央に置けません</b>。ほかの決まりは同じで、おたがいが正しく打てば引き分けになります。</p>
+            ${pic('three')}`;
     }
 
     // ---- ゲーム画面 ----
@@ -432,7 +439,7 @@ export default class UI {
             const color = colorOf(seat, view.firstSeat);
             const name = named ? `<span class="name">${mine ? 'あなた・' : ''}${escapeHtml(this.nameOf(seat))}</span>` : '';
             const on = view.board.filter(s => s === color).length;
-            const hand = view.step === 'place' ? `手持ち ${PIECES - on}` : `盤の上 ${on}`;
+            const hand = view.step === 'place' ? `手持ち ${piecesOf(view.three) - on}` : `盤の上 ${on}`;
             return `<div class="player ${active ? 'active' : ''} ${thinking ? 'thinking' : ''} ${won ? 'won' : ''}" data-seat="${seat}">
                 ${stoneSvg(color)}
                 <span class="detail"><span class="stock">${COLOR_NAME[color]}${seat === view.firstSeat ? '（先手）' : '（後手）'}</span><span class="stock hand">${hand}</span>${name}</span></div>`;
