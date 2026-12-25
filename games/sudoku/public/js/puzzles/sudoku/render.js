@@ -28,6 +28,13 @@ const CSS = `
 .sdk .thermo circle { fill: var(--ink-faint); }
 .sdk .thermo polyline { fill: none; stroke: var(--ink-faint); stroke-width: .26; stroke-linecap: round; stroke-linejoin: round; }
 .sdk .arrow { fill: none; stroke: var(--ink-faint); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.sdk .xv circle { fill: var(--cell-bg); opacity: .92; }
+.sdk .xv text { fill: var(--ink); font-weight: 800; }
+.sdk .dot { stroke-width: 1.5; }
+.sdk .dot.white { fill: #fff; stroke: #222; }
+.sdk .dot.black { fill: #111; stroke: #fff; stroke-width: 1; }
+.sdk .xv, .sdk .dot, .sdk .parity { pointer-events: none; }
+.sdk .parity { fill: var(--ink-faint); opacity: .3; }
 .sdk .clue { fill: var(--ink); font-weight: 700; }
 .sdk .given { fill: var(--ink); font-weight: 800; }
 .sdk .value { fill: var(--accent-strong); font-weight: 600; }
@@ -94,7 +101,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     // 動かない部分：背景・マス（選択やヒントの色）・罫線
     board.append(svg('rect', { class: 'bg', x: 0, y: 0, width: size, height: size }));
     const cellRects = Array.from({ length: n }, (_, i) => {
-        const onDiagonal = !layout && geo.unitsOf[i].some(u => geo.units[u].kind === 'diag');
+        const onDiagonal = !layout && geo.unitsOf[i].some(u => ['diag', 'window'].includes(geo.units[u].kind));
         const rect = svg('rect', { class: onDiagonal ? 'cell diag' : 'cell', x: i % size, y: Math.floor(i / size), width: 1, height: 1, 'vector-effect': 'non-scaling-stroke', 'data-cell': i });
         board.append(rect);
         return rect;
@@ -140,6 +147,26 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             svg('polyline', { class: 'arrow', points: points.join(' '), 'vector-effect': 'non-scaling-stroke' }),
             svg('polyline', { class: 'arrow', points: [barb(1), tip, barb(-1)].join(' '), 'vector-effect': 'non-scaling-stroke' })
         );
+    }
+    // 偶奇：丸は奇数、四角は偶数（数字の下に、形で描き分ける）
+    puzzle.parity?.forEach((mark, i) => {
+        if (!mark) return;
+        const [x, y] = center(i);
+        board.append(mark === 1 ? svg('circle', { class: 'parity odd', cx: x, cy: y, r: 0.4 })
+            : svg('rect', { class: 'parity even', x: x - 0.37, y: y - 0.37, width: 0.74, height: 0.74 }));
+    });
+    const between = (a, b) => [(center(a)[0] + center(b)[0]) / 2, (center(a)[1] + center(b)[1]) / 2];
+    for (const [a, b, mark] of puzzle.xv ?? []) {
+        const [x, y] = between(a, b);
+        const group = svg('g', { class: 'xv' });
+        const text = svg('text', { x, y: y + 0.01, 'font-size': 0.3 });
+        text.textContent = mark;
+        group.append(svg('circle', { cx: x, cy: y, r: 0.15 }), text);
+        board.append(group);
+    }
+    for (const [a, b, mark] of puzzle.dots ?? []) {
+        const [x, y] = between(a, b);
+        board.append(svg('circle', { class: `dot ${mark === 'w' ? 'white' : 'black'}`, cx: x, cy: y, r: 0.12, 'vector-effect': 'non-scaling-stroke' }));
     }
     // 大小の印：2マスの境に、小さい側へとがった「く」の字
     for (const [big, small] of puzzle.signs ?? []) {
