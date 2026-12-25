@@ -116,9 +116,11 @@ function selfValue(s, threats, u, m, c) {
         return gain < 0.3 ? 0 : gain * 80 - (risk >= 1 + gain ? 40 : risk * 10);
     }
     if (move.protect) return risk >= 0.8 ? 30 + Math.min(1.5, risk) * 10 : 0;
-    // 能力を上げるのは、まだ上げておらず、次にたおされそうになく、相手が近いとき
+    // 能力を上げるのは、まだ上げておらず、次にたおされそうになく、次の自分のフェイズに攻撃が届きそうなとき
+    // （上げた能力は1段階ずつ戻るので、届かないうちに積むと無駄になる）
     if (Object.keys(move.boost).some(k => u.stages[k] > 0) || risk >= 0.6 || u.hp < u.maxHp * 0.6) return 0;
-    const near = threats.some(({ e }) => dist(e.u, c) <= movOf(e.u) + 4);
+    const reach = movOf(u) + Math.max(0, ...u.moves.filter(isAttack).map(id => MOVES[id].range));
+    const near = threats.some(({ e }) => dist(e.u, c) <= reach);
     return near ? 24 - risk * 30 : 0;
 }
 
