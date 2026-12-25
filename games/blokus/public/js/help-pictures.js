@@ -1,8 +1,10 @@
 /**
  * 遊び方の図：盤と同じ色のマス（.c-blue などの --pc）で、盤の一部とピースの場面を描く
  * index.html の [data-pic] の中に描く（docs/help-pictures.md）
- *   場面：first / touch / others / score
+ *   場面：first / touch / others / score / trigon
  */
+
+import { trianglePoints } from './trigon.js';
 
 const COLOR = { B: 'blue', Y: 'yellow', R: 'red', G: 'green' };
 
@@ -17,6 +19,17 @@ function grid(rows, size = 18) {
         return `<rect class="c-${COLOR[ch]}" ${at} rx=".14"/>`;
     })).join('');
     return `<svg class="pic-grid" viewBox="0 0 ${w} ${h}" width="${w * size}" height="${h * size}" aria-hidden="true">${cells}</svg>`;
+}
+
+// 三角のマス。rows の1文字が1マス（(x + y) が偶数なら上向き）。B 置いてある駒・b 今置く駒・. 空き
+function triGrid(rows, half = 11) {
+    const h = +(rows.length * Math.sqrt(3)).toFixed(3);
+    const w = rows[0].length + 1;
+    const cells = rows.flatMap((row, y) => [...row].map((ch, x) => {
+        const cls = ch === '.' ? 'empty' : ch === 'b' ? 'c-blue pic-new' : 'c-blue';
+        return `<polygon class="${cls}" points="${trianglePoints(x, y, (x + y) % 2 === 0)}"/>`;
+    })).join('');
+    return `<svg class="pic-grid" viewBox="0 0 ${w} ${h}" width="${w * half}" height="${+(h * half).toFixed(1)}" aria-hidden="true">${cells}</svg>`;
 }
 
 const panel = (body) => `<div class="pic-panel">${body}</div>`;
@@ -43,6 +56,13 @@ const SCENES = {
     others: () => `<div class="pic">${panel(grid(['..Y...', 'BBYY..', 'B.bbb.', '....b.']))}${caption([
         'ほかの色（黄）とは、<b>辺で接してもよい</b>',
         '青どうしは角でつなぐ'
+    ])}</div>`,
+
+    // 三角の盤：頂点で接するのは○、辺で接するのは✕
+    trigon: () => `<div class="pic">${panel(
+        labeled(triGrid(['BBB....', '...bbb.']), '○ 頂点で接する', ' ok') +
+        labeled(triGrid(['BBB....', '..bbb..']), '✕ 辺で接する', ' ng'))}${caption([
+        '三角の盤では、同じ色とは<b>頂点で</b>接する'
     ])}</div>`,
 
     // 上級の得点：残り1マスにつき −1。全部置けたら +15、最後が1マスのピースならさらに +5

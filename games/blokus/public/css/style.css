@@ -433,3 +433,32 @@ dialog h2:focus-visible { outline: none; }
 .controls:has(.rv-btn:not([hidden])) { gap: 4px; }
 .controls:has(.rv-btn:not([hidden])) .status { min-width: 0; padding-left: 2px; padding-right: 2px; }
 .controls:has(.rv-btn:not([hidden])) .end-btn { padding: 0 8px; }
+
+/* ---- 三角の盤（SVG。1マスが1つの g） ---- */
+.board.tri { display: block; background: none; box-shadow: none; overflow: visible; border-radius: 0; }
+.board.tri svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.board.tri .cell { box-shadow: none; }
+.board.tri polygon { fill: var(--board); stroke: var(--board-line); stroke-width: .08; stroke-linejoin: round; }
+.board.tri circle { display: none; }
+.board.tri .off polygon { fill: none; stroke: none; }
+.board.tri .corner polygon { fill: #b4bac8; }
+.board.tri .hint circle { display: inline; fill: var(--hc); opacity: .75; }
+.board.tri .filled { background: none; }
+.board.tri .filled polygon { fill: var(--pc); stroke: rgba(0, 0, 0, .3); }
+.board.tri .last polygon { stroke: #fff; stroke-width: .16; }
+.board.tri .cell.drop { animation: tri-drop calc(.32s * var(--motion-scale, 1)) ease-out backwards; }
+@keyframes tri-drop { from { opacity: .2; } }
+.board.tri .cell.ghost { background: none; }
+.board.tri .ghost.ok polygon { fill: var(--gc); stroke: #fff; stroke-width: .18; }
+.board.tri .ghost.ng polygon { fill: color-mix(in srgb, var(--gc) 35%, transparent); stroke: #1d2333; stroke-width: .18; }
+.board.tri .ghost.ng.filled polygon { fill: color-mix(in srgb, var(--pc) 70%, #000); }
+.board.tri .off.ghost polygon { fill: color-mix(in srgb, var(--gc) 45%, transparent); stroke: #fff; stroke-width: .1; }
+/* 三角の盤の色ごとの印（色は四角の盤と同じ） */
+.board.tri .mk { display: none; pointer-events: none; }
+.board.tri .filled.c-yellow .mk-yellow { display: inline; fill: rgba(58, 44, 6, .55); }
+.board.tri .filled.c-red .mk-red { display: inline; fill: rgba(255, 255, 255, .7); }
+.board.tri .filled.c-green .mk-green { display: inline; fill: rgba(255, 255, 255, .75); }
+.piece-svg polygon { fill: var(--pc); stroke: rgba(0, 0, 0, .35); stroke-width: .07; stroke-linejoin: round; }
+.pic-grid polygon { fill: var(--pc); stroke: rgba(0, 0, 0, .3); stroke-width: .08; }
+.pic-grid polygon.empty { fill: rgba(255, 255, 255, .12); stroke: rgba(255, 255, 255, .3); }
+.pic-grid polygon.pic-new { stroke: var(--gold); stroke-width: .14; }

@@ -46,6 +46,7 @@
                     <div id="board-kind" class="segmented" role="radiogroup" aria-label="盤の大きさ">
                         <button type="button" role="radio" data-board="standard">20×20</button>
                         <button type="button" role="radio" data-board="duo">14×14（2人）</button>
+                        <button type="button" role="radio" data-board="trigon">三角</button>
                     </div>
                 </div>
                 <div class="row"><span class="label">人数</span>
@@ -150,6 +151,15 @@
             </ul>
             <h3>2人用の小さな盤</h3>
             <p>タイトル画面の「盤」で 14×14（オンラインはロビーの「盤」）を選ぶと、2人が1色ずつ（青・黄）で遊びます。最初のピースは、盤の中ほどにある2つの開始点のどちらかを覆います（先に置く青が選び、黄は残った方）。置き方と得点は同じです。</p>
+            <h3>三角の盤</h3>
+            <p>「盤」で三角を選ぶと、正三角形を1〜6個つないだ22個のピース（合わせて110マス）を、三角のマスの六角形の盤に置きます。回すは60度ずつです。</p>
+            <ul>
+                <li>最初のピースは、盤の6か所の開始点（色の濃いマス）のどれかを覆う</li>
+                <li>2個目からは、同じ色と<strong>頂点で</strong>接し、<strong>辺で</strong>は接しないように置く</li>
+                <li>2人：同じ人の2色は、向かい合う開始点から始める</li>
+                <li>3人：色は青・黄・赤の3色。ひと回り小さい盤を使い、開始点は1つおき</li>
+            </ul>
+            <div data-pic="trigon"></div>
             <h3>得点</h3>
             <ul>
                 <li>基本：残ったピースのマスの数が少ない人の勝ち</li>

@@ -6,6 +6,8 @@
  * ルール
  * - 2人用の小さな盤（options.board: 'duo'）：14×14、2人、1色ずつ（青・黄）。最初のピースは、決まった2つの開始点の
  *   どちらか（空いている方）を覆う。置き方・パス・得点は同じ
+ * - 三角の盤（options.board: 'trigon'）：駒は正三角形を1〜6個つないだ22個。盤は六角形（1辺9。3人は1辺8）。2〜4人で、3人は3色だけを使う。
+ *   最初の駒は開始点（6か所）を覆う。2人は同じ人の2色が向かい合う開始点、3人は1つおきの開始点。置き方と得点は同じ（角は頂点、辺は三角の辺）
  * - 20×20 の盤。4色（青・黄・赤・緑）が21個ずつのピース（1〜5マス、合わせて89マス）を持つ。青 → 黄 → 赤 → 緑の順に1個ずつ置く
  * - 各色の最初のピースは、その色の角のマスを覆う
  * - 2個目からは、同じ色のピースと角で1か所以上接し、同じ色とは辺で接しない。ほかの色とは辺で接してよい
@@ -23,6 +25,7 @@
 
 import { createSeed, createRandom } from './random.js';
 import { SIZE, COLORS, COLOR_NAMES, CORNERS, PIECES, PIECE_ORDER, ALL_BONUS, MONO_BONUS, DUO_SIZE, DUO_STARTS, sizeOf, startsOf } from './pieces.js';
+import { TRI_ORDER, pieceOf, triGeometry, triOfBoard, emptyTriBoard, triCanPlace, triProblem, triAnchors, triLegalMoves } from './trigon.js';
 
 export { SIZE, COLORS, COLOR_NAMES, CORNERS, PIECES, PIECE_ORDER, DUO_SIZE, DUO_STARTS, sizeOf, startsOf };
 
@@ -40,10 +43,13 @@ const EDGES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const inBoard = (x, y, size) => x >= 0 && y >= 0 && x < size && y < size;
 
 // ピースを置いたときのマス（盤の座標）
-export const placedCells = (piece, orient, x, y) => PIECES[piece].orientations[orient].map(([cx, cy]) => [x + cx, y + cy]);
+export const placedCells = (piece, orient, x, y) => pieceOf(piece).orientations[orient].map(([cx, cy]) => [x + cx, y + cy]);
 
 // その色がそのマスたちに置けるか（board：1辺の2乗の配列。空きは -1、ほかは色の番号）
-export function canPlaceCells(board, color, cells, first) {
+// starts は三角の盤だけで使う（その色の最初の駒が覆える開始点）
+export function canPlaceCells(board, color, cells, first, starts) {
+    const tri = triOfBoard(board);
+    if (tri) return triCanPlace(tri, board, color, cells, first, starts);
     const size = sizeOf(board);
     let corner = false;
     for (const [x, y] of cells) {
@@ -63,7 +69,9 @@ export function canPlaceCells(board, color, cells, first) {
 }
 
 // 置けない理由（置けるなら null）。canPlaceCells と同じ決まりで、画面に出す短い言葉を返す
-export function placeProblem(board, color, cells, first) {
+export function placeProblem(board, color, cells, first, starts) {
+    const tri = triOfBoard(board);
+    if (tri) return triProblem(tri, board, color, cells, first, starts);
     if (canPlaceCells(board, color, cells, first)) return null;
     const size = sizeOf(board);
     if (cells.some(([x, y]) => !inBoard(x, y, size) || board[y * size + x] !== -1)) return '重なっています';
@@ -72,7 +80,9 @@ export function placeProblem(board, color, cells, first) {
 }
 
 // その色が次に置ける起点のマス（最初は角、そのあとは同じ色と角で接し、辺では接しない空きマス）
-export function anchors(board, color, first) {
+export function anchors(board, color, first, starts) {
+    const tri = triOfBoard(board);
+    if (tri) return triAnchors(tri, board, color, first, starts);
     const size = sizeOf(board);
     if (first) return startsOf(size, color).filter(([x, y]) => board[y * size + x] === -1).map(([x, y]) => [x, y]);
     const out = [];
@@ -87,7 +97,9 @@ export function anchors(board, color, first) {
 }
 
 // 置ける手の一覧 [{ piece, orient, x, y }]。limit 個見つけたら止める
-export function legalMoves(board, color, pieces, first, { limit = Infinity, only = null } = {}) {
+export function legalMoves(board, color, pieces, first, { limit = Infinity, only = null, starts } = {}) {
+    const tri = triOfBoard(board);
+    if (tri) return triLegalMoves(tri, board, color, pieces, first, { limit, only, starts });
     const moves = [];
     const seen = new Set();
     const points = anchors(board, color, first);
@@ -113,10 +125,10 @@ export function legalMoves(board, color, pieces, first, { limit = Infinity, only
 }
 
 export default class Game {
-    // players: [{ name, isCPU, cpuLevel }]、options: { seed, startPlayer, scoring: 'basic' | 'advanced', board: 'duo'（小さな盤のときだけ） }
+    // players: [{ name, isCPU, cpuLevel }]、options: { seed, startPlayer, scoring: 'basic' | 'advanced', board: 'duo' | 'trigon'（20×20 では入れない） }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は2〜4人です');
-        if (options.board !== undefined && options.board !== 'duo') throw new Error('盤の指定が正しくありません');
+        if (options.board !== undefined && options.board !== 'duo' && options.board !== 'trigon') throw new Error('盤の指定が正しくありません');
         const duo = options.board === 'duo';
         if (duo && players.length !== 2) throw new Error('小さな盤は2人です');
         const seed = (options.seed ?? createSeed()) >>> 0;
@@ -129,21 +141,26 @@ export default class Game {
             seed,
             startPlayer: options.startPlayer ?? drawn,
             scoring: options.scoring === 'basic' ? 'basic' : 'advanced',
-            ...(duo ? { board: 'duo' } : {})
+            ...(options.board ? { board: options.board } : {})
         };
-        this.size = duo ? DUO_SIZE : SIZE;
         const n = players.length;
+        const side = options.board === 'trigon' ? (n === 3 ? 8 : 9) : null;
+        const geometry = side && triGeometry(side);
+        if (side) this.trigon = side;
+        this.size = geometry ? geometry.width : duo ? DUO_SIZE : SIZE;   // 盤の配列の1段の長さ
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
         // 色の持ち主（先手が青）
         const s = this.options.startPlayer;
         const seatAt = (k) => (s + k) % n;
         this.owners = duo ? [seatAt(0), seatAt(1)]
+            : side && n === 3 ? [seatAt(0), seatAt(1), seatAt(2)]
             : n === 4 ? [0, 1, 2, 3].map(seatAt)
             : n === 3 ? [seatAt(0), seatAt(1), seatAt(2), SHARED]
                 : [seatAt(0), seatAt(1), seatAt(0), seatAt(1)];
         this.sharedNext = s;        // 3人のとき、次に4色目を置く人
-        this.board = Array(this.size * this.size).fill(-1);
-        this.colors = COLORS.slice(0, duo ? 2 : 4).map(() => ({ pieces: [...PIECE_ORDER], out: false, last: null, placed: 0 }));
+        this.board = side ? emptyTriBoard(side) : Array(this.size * this.size).fill(-1);
+        this.colors = COLORS.slice(0, duo ? 2 : side && n === 3 ? 3 : 4).map(() => ({ pieces: [...(side ? TRI_ORDER : PIECE_ORDER)], out: false, last: null, placed: 0 }));
+        if (side) this.startAt = [];   // 色ごとの、最初の駒が覆った開始点の番号
         this.current = 0;           // 置く色
         this.turn = 1;
         this.phase = 'play';        // play / end
@@ -177,7 +194,26 @@ export default class Game {
 
     movesFor(color, opts) {
         const c = this.colors[color];
-        return legalMoves(this.board, color, c.pieces, c.placed === 0, opts);
+        return legalMoves(this.board, color, c.pieces, c.placed === 0, { ...opts, starts: this.startsFor(color) });
+    }
+
+    // 三角の盤で、その色の最初の駒が覆える開始点（ほかの盤は undefined）
+    startsFor(color) {
+        if (!this.trigon) return undefined;
+        if (this.colors[color].placed > 0) return [];
+        const points = triGeometry(this.trigon).starts;
+        const opposite = (k) => (k + 3) % 6;
+        const free = points.map((p, k) => k).filter(k => this.board[points[k][1] * this.size + points[k][0]] === -1);
+        const at = this.startAt;
+        let allowed = free;
+        if (this.players.length === 2) {
+            // 同じ人の2色は、向かい合う開始点
+            if (color >= 2 && at[color - 2] !== undefined) allowed = free.filter(k => k === opposite(at[color - 2]));
+            else if (color === 1 && at[0] !== undefined) allowed = free.filter(k => k !== opposite(at[0]));
+        } else if (this.players.length === 3 && at[0] !== undefined) {
+            allowed = free.filter(k => k % 2 === at[0] % 2);   // 1つおき
+        }
+        return allowed.map(k => [...points[k]]);
     }
 
     hasMove(color) {
@@ -202,12 +238,18 @@ export default class Game {
         const color = this.current;
         const c = this.colors[color];
         if (!c.pieces.includes(piece)) return this.fail('そのピースはもうありません');
-        if (![orient, x, y].every(Number.isInteger) || orient < 0 || orient > 7) return this.fail('置き方が正しくありません');
+        if (![orient, x, y].every(Number.isInteger) || orient < 0 || orient > (this.trigon ? 11 : 7)) return this.fail('置き方が正しくありません');
+        // 三角の盤は、駒の向き（▲▼）が合うマスにしか置けない
+        if (this.trigon && ((x + y + this.trigon) & 1) !== 1) return this.fail('置き方が正しくありません');
         const cells = placedCells(piece, orient, x, y);
-        if (!canPlaceCells(this.board, color, cells, c.placed === 0)) {
-            return this.fail(c.placed === 0 ? (this.size === DUO_SIZE ? '最初は開始点を覆います' : '最初は角のマスを覆います') : '同じ色と角で接し、辺では接しないように置きます');
+        const starts = this.startsFor(color);
+        if (!canPlaceCells(this.board, color, cells, c.placed === 0, starts)) {
+            return this.fail(c.placed === 0 ? (this.size === DUO_SIZE || this.trigon ? '最初は開始点を覆います' : '最初は角のマスを覆います') : '同じ色と角で接し、辺では接しないように置きます');
         }
         const seat = this.seatOf(color);
+        if (this.trigon && c.placed === 0) {
+            this.startAt[color] = triGeometry(this.trigon).starts.findIndex(([sx, sy]) => cells.some(([cx, cy]) => cx === sx && cy === sy));
+        }
         cells.forEach(([cx, cy]) => { this.board[cy * this.size + cx] = color; });
         c.pieces = c.pieces.filter(p => p !== piece);
         c.last = piece;
@@ -215,7 +257,7 @@ export default class Game {
         this.lastMove = { color, piece, orient, x, y, cells };
         if (this.owners[color] === SHARED) this.sharedNext = (this.sharedNext + 1) % this.players.length;
         this.emit({ type: 'place', color, seat, piece, cells });
-        this.log(`${this.players[seat].name}：${COLOR_NAMES[COLORS[color]]}に${PIECES[piece].size}マス`);
+        this.log(`${this.players[seat].name}：${COLOR_NAMES[COLORS[color]]}に${pieceOf(piece).size}マス`);
         this.advance();
         return true;
     }
@@ -240,14 +282,14 @@ export default class Game {
     }
 
     remaining(color) {
-        return this.colors[color].pieces.reduce((n, p) => n + PIECES[p].size, 0);
+        return this.colors[color].pieces.reduce((n, p) => n + pieceOf(p).size, 0);
     }
 
     // 色の点（上級の得点法）。基本の得点法では −残りのマス
     colorScore(color) {
         const c = this.colors[color];
         let score = -this.remaining(color);
-        if (this.options.scoring === 'advanced' && c.pieces.length === 0) score += ALL_BONUS + (c.last === 'I1' ? MONO_BONUS : 0);
+        if (this.options.scoring === 'advanced' && c.pieces.length === 0) score += ALL_BONUS + ((c.last === 'I1' || c.last === 't1') ? MONO_BONUS : 0);
         return score;
     }
 

@@ -7,6 +7,7 @@
  * - 盤の上で指を動かすと、影がその分だけ動く（指でピースが隠れないように、指の下ではなく動いた分だけ動かす）
  *   押しただけなら、押したマスに影の中心を寄せる
  * - 回す・裏返すで向きを変える（影の中心は動かさない）。置ける位置なら「✓」で置く
+ * - 三角の盤（view.trigon）は SVG で描く。駒は60度ずつ回り、影は向き（▲▼）が合うマスにだけ動く
  */
 
 import { SIZE, COLORS, COLOR_NAMES, PIECES, PIECE_ORDER, SHARED, DUO_SIZE, DUO_STARTS, canPlaceCells, placeProblem, placedCells, anchors, legalMoves, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
@@ -20,6 +21,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
+import { TRI_ORDER, pieceOf, triGeometry, trianglePoints, triMarks, triPieceSvg, rotateTri, flipTri } from './trigon.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
@@ -41,7 +43,7 @@ function loadSettings(key = SETTINGS_KEY) {
             count: [2, 3, 4].includes(saved.count) ? saved.count : 4,
             level: normalizeLevel(saved.level),
             scoring: ['basic', 'advanced'].includes(saved.scoring) ? saved.scoring : 'advanced',
-            board: saved.board === 'duo' ? 'duo' : 'standard'
+            board: ['duo', 'trigon'].includes(saved.board) ? saved.board : 'standard'
         };
     } catch {
         return { count: 4, level: 'normal', scoring: 'advanced', board: 'standard' };
@@ -54,6 +56,7 @@ function saveSettings(settings) {
 
 // ピースの小さな絵（SVG）
 export function pieceSvg(piece, orient = 0, color = 'blue', cell = 7) {
+    if (!PIECES[piece]) return triPieceSvg(piece, orient, color);
     const cells = PIECES[piece].orientations[orient];
     const w = Math.max(...cells.map(([x]) => x)) + 1;
     const h = Math.max(...cells.map(([, y]) => y)) + 1;
@@ -93,7 +96,7 @@ export default class UI {
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
             settings: [
-                { key: 'board', label: '盤', options: [{ value: 'standard', label: '20×20' }, { value: 'duo', label: '14×14（2人）' }] },
+                { key: 'board', label: '盤', options: [{ value: 'standard', label: '20×20' }, { value: 'duo', label: '14×14（2人）' }, { value: 'trigon', label: '三角' }] },
                 cpuLevelSetting()
             ],
             onStart: (controller) => this.begin(controller),
@@ -103,6 +106,13 @@ export default class UI {
                 this.toast(message);
             },
             onExit: () => this.showTitle()
+        });
+        // ロビーの人数の表示と「CPU を追加」は、部屋の設定に合わせる（サーバーの maxPlayersFor と同じ）
+        Object.defineProperty(this.online, 'maxPlayers', {
+            get: () => {
+                const settings = this.online.controller?.lobby?.settings ?? {};
+                return settings.board === 'duo' ? 2 : MAX_PLAYERS;
+            }
         });
         this.renderTitleArt();
         renderHelpPictures(document.getElementById('help'));
@@ -171,7 +181,7 @@ export default class UI {
         const count = board === 'duo' ? 2 : this.settings.count;
         const players = [{ name: currentUser() || 'あなた', isCPU: false },
             ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true, cpuLevel: level }))];
-        this.startGame({ players, options: { scoring, ...(board === 'duo' ? { board } : {}) } });
+        this.startGame({ players, options: { scoring, ...(board !== 'standard' ? { board } : {}) } });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -250,11 +260,11 @@ export default class UI {
         });
         $('#rotate').addEventListener('click', () => {
             music.play('select');
-            this.turnPiece(rotateOrient);
+            this.turnPiece(this.tri ? rotateTri : rotateOrient);
         });
         $('#flip').addEventListener('click', () => {
             music.play('select');
-            this.turnPiece(flipOrient);
+            this.turnPiece(this.tri ? flipTri : flipOrient);
         });
         $('#undo').addEventListener('click', () => this.undo());
         $('#hint').addEventListener('click', () => this.showHint());
@@ -300,9 +310,22 @@ export default class UI {
 
     // ---- 盤 ----
 
-    buildBoard(size) {
+    // side：三角の盤の1辺の長さ（ほかの盤は undefined）
+    buildBoard(size, side) {
         this.size = size;
+        this.tri = side ? triGeometry(side) : null;
         const board = $('#board');
+        board.classList.toggle('tri', !!this.tri);
+        if (this.tri) {
+            const g = this.tri;
+            const r = Math.sqrt(3);
+            board.innerHTML = `<svg viewBox="0 0 ${g.width + 1} ${+(g.height * r).toFixed(3)}">${Array.from({ length: g.length }, (_, i) => {
+                const x = i % g.width, y = Math.floor(i / g.width), up = g.isUp(x, y);
+                return `<g class="cell off"><polygon points="${trianglePoints(x, y, up)}"/><circle cx="${x + 1}" cy="${+((y + (up ? 0.67 : 0.33)) * r).toFixed(3)}" r=".32"/>${triMarks(x, y, up)}</g>`;
+            }).join('')}</svg>`;
+            this.cells = [...board.firstElementChild.children];
+            return;
+        }
         board.style.setProperty('--n', String(size));
         board.innerHTML = Array.from({ length: size * size }, (_, i) => `<div class="cell" data-i="${i}"></div>`).join('');
         this.cells = [...board.children];
@@ -310,6 +333,15 @@ export default class UI {
 
     layoutBoard() {
         const wrap = $('#board-wrap');
+        if (this.tri) {
+            // 六角形の横と縦（辺の半分を1とする）。外にはみ出す影が切れないように少し余らせる
+            const w = this.tri.width + 1;
+            const h = this.tri.height * Math.sqrt(3);
+            const half = Math.min((wrap.clientWidth - 4) / w, (wrap.clientHeight - 4) / h);
+            $('#board').style.width = `${w * half}px`;
+            $('#board').style.height = `${h * half}px`;
+            return;
+        }
         const size = Math.floor(Math.min(wrap.clientWidth, wrap.clientHeight) / this.size) * this.size;
         $('#board').style.width = `${size}px`;
         $('#board').style.height = `${size}px`;
@@ -318,6 +350,11 @@ export default class UI {
     // 指の位置から、盤のマス
     cellAt(clientX, clientY) {
         const r = $('#board').getBoundingClientRect();
+        if (this.tri) {
+            const ux = (clientX - r.left) / r.width * (this.tri.width + 1);
+            const y = Math.floor((clientY - r.top) / r.height * this.tri.height);
+            return [Math.floor(ux - 0.5), y];
+        }
         const unit = r.width / this.size;
         return [Math.floor((clientX - r.left) / unit), Math.floor((clientY - r.top) / unit)];
     }
@@ -332,12 +369,14 @@ export default class UI {
         board.addEventListener('pointermove', (event) => {
             const d = this.drag;
             if (!d || d.id !== event.pointerId || !this.selected) return;
-            const unit = board.getBoundingClientRect().width / this.size;
+            const rect = board.getBoundingClientRect();
+            const unit = rect.width / (this.tri ? this.tri.width + 1 : this.size);
+            const unitY = this.tri ? rect.height / this.tri.height : unit;
             const dx = event.clientX - d.sx;
             const dy = event.clientY - d.sy;
             if (Math.hypot(dx, dy) > TAP_PX) d.moved = true;
             if (!d.moved) return;
-            this.moveGhost(d.x + Math.round(dx / unit), d.y + Math.round(dy / unit));
+            this.moveGhost(d.x + Math.round(dx / unit), d.y + Math.round(dy / unitY));
         });
         const end = (event) => {
             const d = this.drag;
@@ -357,15 +396,20 @@ export default class UI {
     }
 
     shapeSize(sel = this.selected) {
-        const cells = PIECES[sel.piece].orientations[sel.orient];
+        const cells = pieceOf(sel.piece).orientations[sel.orient];
         return { w: Math.max(...cells.map(([x]) => x)) + 1, h: Math.max(...cells.map(([, y]) => y)) + 1 };
     }
 
     // 影を盤の内側に収めて動かす
     moveGhost(x, y) {
         const { w, h } = this.shapeSize();
+        const rows = this.tri ? this.tri.height : this.size;
         this.selected.x = Math.max(0, Math.min(this.size - w, x));
-        this.selected.y = Math.max(0, Math.min(this.size - h, y));
+        this.selected.y = Math.max(0, Math.min(rows - h, y));
+        // 三角の盤：向き（▲▼）が合うマスへ、横に1つずらす
+        if (this.tri && ((this.selected.x + this.selected.y + this.tri.side) & 1) !== 1) {
+            this.selected.x += this.selected.x + 1 <= this.size - w ? 1 : -1;
+        }
         this.renderBoard();
         this.renderControls();
     }
@@ -384,16 +428,16 @@ export default class UI {
         const orient = this.orients[piece] ?? 0;
         const color = v.current;
         // 置ける位置があれば、そこに影を出す（同じ向きを優先し、なければ置ける向きに変える）
-        const moves = legalMoves(v.board, color, [piece], v.colors[color].placed === 0, { only: [piece] });
-        const move = moves.find(m => PIECES[piece].orientations[m.orient].join() === PIECES[piece].orientations[orient].join()) ?? moves[0];
+        const moves = legalMoves(v.board, color, [piece], v.colors[color].placed === 0, { only: [piece], starts: v.starts?.[color] });
+        const { orientations } = pieceOf(piece);
+        const move = moves.find(m => orientations[m.orient].join() === orientations[orient].join()) ?? moves[0];
         if (move) {
-            if (PIECES[piece].orientations[move.orient].join() !== PIECES[piece].orientations[orient].join()) this.orients[piece] = move.orient;
+            if (orientations[move.orient].join() !== orientations[orient].join()) this.orients[piece] = move.orient;
             this.selected = { piece, orient: this.orients[piece] ?? orient, x: move.x, y: move.y };
         } else {
             this.selected = { piece, orient, x: 0, y: 0 };
             const { w, h } = this.shapeSize();
-            this.selected.x = Math.floor((this.size - w) / 2);
-            this.selected.y = Math.floor((this.size - h) / 2);
+            this.moveGhost(Math.floor((this.size - w) / 2), Math.floor(((this.tri?.height ?? this.size) - h) / 2));
         }
         this.renderBoard();
         this.renderTray();
@@ -420,13 +464,13 @@ export default class UI {
     ghostValid() {
         const v = this.view;
         if (!this.selected || !this.isMyTurn()) return false;
-        return canPlaceCells(v.board, v.current, this.ghostCells(), v.colors[v.current].placed === 0);
+        return canPlaceCells(v.board, v.current, this.ghostCells(), v.colors[v.current].placed === 0, v.starts?.[v.current]);
     }
 
     // 影の位置に置けない理由（置けるなら null）
     problem() {
         const v = this.view;
-        return placeProblem(v.board, v.current, this.ghostCells(), v.colors[v.current].placed === 0);
+        return placeProblem(v.board, v.current, this.ghostCells(), v.colors[v.current].placed === 0, v.starts?.[v.current]);
     }
 
     // ヒント：CPU（ふつう）が選ぶピースを、その向きと位置で選んだ状態にする
@@ -459,7 +503,7 @@ export default class UI {
         $('#hint').hidden = Boolean(this.controller.isOnline) || this.view.phase === 'end'; // ヒントはローカル対戦だけ
         $('#place').classList.remove('recommended');
         const v = this.view;
-        if ((v.size ?? SIZE) !== this.size) this.buildBoard(v.size ?? SIZE);
+        if ((v.size ?? SIZE) !== this.size) this.buildBoard(v.size ?? SIZE, v.trigon);
         // 自分の番でなくなったら、選んでいたピースを外す
         if (this.selected && (!this.isMyTurn() || !v.colors[v.current].pieces.includes(this.selected.piece))) this.selected = null;
         this.layoutBoard();
@@ -545,15 +589,18 @@ export default class UI {
         if (fresh.size) Motion.hold(330); // 置いたピースの現れる動き（CSS）が終わるまで CPU を待たせる
         const last = new Set((v.lastMove?.cells ?? []).map(([x, y]) => y * this.size + x));
         const hints = new Set();
-        if (this.isMyTurn()) anchors(v.board, v.current, v.colors[v.current].placed === 0).forEach(([x, y]) => hints.add(y * this.size + x));
-        const ghost = new Set(this.ghostCells().map(([x, y]) => y * this.size + x));
+        if (this.isMyTurn()) anchors(v.board, v.current, v.colors[v.current].placed === 0, v.starts?.[v.current]).forEach(([x, y]) => hints.add(y * this.size + x));
+        // 三角の盤は、盤の外にはみ出した影も出す（横にはみ出た番号が次の段に回らないように、範囲を見る）
+        const ghost = new Set(this.ghostCells().filter(([x, y]) => x >= 0 && y >= 0 && x < this.size).map(([x, y]) => y * this.size + x));
         const valid = this.ghostValid();
         const ghostColor = COLORS[v.current];
-        const corners = new Map(this.size === DUO_SIZE ? DUO_STARTS.map(([x, y]) => [y * DUO_SIZE + x, 'any'])
+        const corners = new Map(this.tri ? this.tri.starts.map(([x, y]) => [y * this.size + x, 'any'])
+            : this.size === DUO_SIZE ? DUO_STARTS.map(([x, y]) => [y * DUO_SIZE + x, 'any'])
             : [[0, 'blue'], [SIZE - 1, 'yellow'], [SIZE * SIZE - 1, 'red'], [SIZE * (SIZE - 1), 'green']]);
         v.board.forEach((color, i) => {
             const cls = ['cell'];
-            if (color >= 0) {
+            if (color === -2) cls.push('off');
+            else if (color >= 0) {
                 cls.push(`c-${COLORS[color]}`, 'filled');
                 if (last.has(i)) cls.push('last');
                 if (fresh.has(i)) cls.push('drop');
@@ -563,7 +610,7 @@ export default class UI {
             }
             if (ghost.has(i)) cls.push('ghost', `g-${ghostColor}`, valid ? 'ok' : 'ng');
             const className = cls.join(' ');
-            if (this.cells[i].className !== className) this.cells[i].className = className;
+            if (this.cells[i].getAttribute('class') !== className) this.cells[i].setAttribute('class', className);
         });
     }
 
@@ -597,12 +644,12 @@ export default class UI {
         const pieces = v.colors[color].pieces;
         tray.classList.toggle('waiting', !active);
         const first = v.colors[color].placed === 0;
-        this.setTray(PIECE_ORDER.map(p => {
+        this.setTray((v.trigon ? TRI_ORDER : PIECE_ORDER).map(p => {
             if (!pieces.includes(p)) return `<span class="tray-piece used">${pieceSvg(p, 0, name)}</span>`;
             const sel = this.selected?.piece === p;
             // 自分の番に、どこにも置けないピースは薄くする
-            const stuck = active && !legalMoves(v.board, color, [p], first, { limit: 1 }).length;
-            return `<button class="tray-piece ${sel ? 'selected' : ''} ${stuck ? 'stuck' : ''}" data-piece="${p}" aria-label="${PIECES[p].size}マスのピース${stuck ? '（置けません）' : ''}" ${active ? '' : 'disabled'}>${pieceSvg(p, sel ? this.selected.orient : (this.orients[p] ?? 0), name)}</button>`;
+            const stuck = active && !legalMoves(v.board, color, [p], first, { limit: 1, starts: v.starts?.[color] }).length;
+            return `<button class="tray-piece ${sel ? 'selected' : ''} ${stuck ? 'stuck' : ''}" data-piece="${p}" aria-label="${pieceOf(p).size}マスのピース${stuck ? '（置けません）' : ''}" ${active ? '' : 'disabled'}>${pieceSvg(p, sel ? this.selected.orient : (this.orients[p] ?? 0), name)}</button>`;
         }).join(''));
     }
 
