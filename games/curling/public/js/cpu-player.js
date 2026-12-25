@@ -11,7 +11,7 @@
  * - CPU はスイープをしない（簡略化）
  * - ヒントは強さによらず、つよいと同じ読み（ぶれなし）で選び、止まる位置の見込みを添える
  */
-import { runThrow, scoreEnd, distanceToTee, THROWS_PER_END, HOG_Y, TEE_X, TEE_Y, HOUSE_R } from './physics.js';
+import { runThrow, scoreEnd, distanceToTee, applyProtect, PROTECTED_THROWS, HOG_Y, TEE_X, TEE_Y, HOUSE_R } from './physics.js';
 import { createRandom } from './random.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
@@ -114,11 +114,13 @@ export function search(game, seat, mode = 'plan') {
     const stones = game.state.stones;
     const id = game.state.nextId;
     const thrownCount = game.state.thrown[0] + game.state.thrown[1];
-    const ctx = { seat, hammer: game.hammer, throwsAfter: THROWS_PER_END - thrownCount - 1 };
+    const ctx = { seat, hammer: game.hammer, throwsAfter: game.throwsPerTeam * 2 - thrownCount - 1 };
+    const protect = game.mode === 'doubles' && thrownCount < PROTECTED_THROWS;
     const evaluate = mode === 'draw' ? evalDraw : evalPlan;
     const trial = (aim, power, curl) => {
         const shot = { aim: round4(clamp(aim, -1, 1)), power: round4(clamp(power, 0, 1)), curl, sweeps: [] };
-        const result = runThrow(stones, shot, seat, id);
+        const raw = runThrow(stones, shot, seat, id);
+        const result = protect ? applyProtect(stones, raw, seat, id) : raw;
         return { shot, result, value: evaluate(result, ctx) };
     };
     const coarse = [];
@@ -163,10 +165,18 @@ function randomShot(random) {
     };
 }
 
+// パワープレーの判断（ミックスダブルス）：やさしいは使わない。ほかは、後半のエンドで大きく勝っていなければ使う
+function choosePower(game, seat, profile, random) {
+    const { end, totals } = game.state;
+    const use = profile !== PROFILES.easy && end >= 2 && totals[seat] - totals[1 - seat] <= 1;
+    return { type: 'setup', power: use ? (random() < 0.5 ? 'left' : 'right') : 'none' };
+}
+
 // 席の投げ方を決める
 export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
     if (!game.actors().includes(seat)) return null;
     const random = cpuRandom(game, seat);
+    if (game.choosing) return choosePower(game, seat, profile, random);
     if (profile.randomRate && random() < profile.randomRate) return randomShot(random);
     const best = search(game, seat, profile.mode);
     return perturb(best.shot, profile, random);
@@ -188,7 +198,7 @@ export function runCpuStep(game, profile = PROFILES.normal, seat = cpuSeat(game)
 // ヒント：自分の番に、おすすめの投げ（向き・強さ・カール）を返す。つよいと同じ読みで、強さによらない
 // target は、止まる位置の見込み（出てしまうなら null）。状態は変えず、ゲームの乱数も使わない
 export function suggest(game, seat) {
-    if (game.isOver() || !game.actors().includes(seat)) return null;
+    if (game.isOver() || game.choosing || !game.actors().includes(seat)) return null;
     const best = search(game, seat, 'plan');
     const t = best.result.thrown;
     return {

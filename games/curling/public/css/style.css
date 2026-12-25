@@ -324,3 +324,11 @@ dialog h2:focus-visible { outline: none; }
 #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { order: -1; box-sizing: border-box; flex: 0 0 auto; align-self: center; justify-self: center; grid-column: 1 / -1; width: 328px; max-width: 100%; min-height: 44px; }
 #screen-title :has(> :is(#resume, #resume-button, #continue):is(.primary, .btn-primary):not([hidden], .hidden)) > :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn, #start-round) { flex: 1 1 auto; align-self: auto; justify-self: stretch; grid-column: auto; width: auto; }
 @media (max-height: 500px) { #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { width: 200px; } }
+
+/* ミックスダブルス：置き石の形を選ぶ間は、投げる操作の代わりに出す */
+.setup-choice { display: flex; flex-direction: column; gap: 8px; }
+.setup-choice[hidden] { display: none; }
+.setup-choice .btn { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; min-width: 0; height: 52px; padding: 0 4px; font-size: 14px; line-height: 1.2; }
+.setup-choice small { font-size: 11px; opacity: .85; }
+.controls.choosing > :not(.setup-choice) { display: none; }
+@media (orientation: landscape) and (max-height: 520px) { .setup-choice { flex-direction: row; gap: 6px; } .setup-choice .btn { flex: 1; height: 46px; font-size: 13px; } }

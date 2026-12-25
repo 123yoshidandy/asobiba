@@ -29,6 +29,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         winner: game.winner,
         events: game.events.filter(e => e.seq > since).map(e => structuredClone(e)),
         eventSeq: game.eventSeq,
+        ...(game.mode === 'doubles' ? { mode: game.mode, choosing: game.choosing, powerPlays: [...s.powerPlays] } : {}),
         lastError: game.lastError
     };
 }

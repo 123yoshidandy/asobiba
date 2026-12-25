@@ -222,6 +222,32 @@ export function runThrow(stones, shot, seat, thrownId, { keepSim = false } = {})
 // 動いているすべての石の運動エネルギー（質量 1。テスト用）
 export const kineticEnergy = (sim) => sim.stones.reduce((sum, s) => sum + (s.out ? 0 : speedSq(s) / 2), 0);
 
+// ---- ミックスダブルス（置き石と、はじき出しの制限） ----
+
+export const DOUBLES_THROWS = 3;   // 1チームが投げる数（置き石 1 個と合わせて 4 個）
+export const PROTECTED_THROWS = 3; // エンドの最初の 3 投は、石を外へ出せない
+
+// エンドの初めに置く石。hammer は後攻の席。power は 'none' か、パワープレーの 'left'・'right'
+// ふつうは中心線に、後攻の石をボタンの後ろ（後ろの端が4フットの円の後ろに接する）、先攻の石をその手前（ガード）に置く。パワープレーは、両方を横へ寄せる
+export function placedStones(hammer, power, firstId) {
+    const side = power === 'left' ? -1 : power === 'right' ? 1 : 0;
+    return [
+        { id: firstId, seat: 1 - hammer, x: TEE_X + side * 0.8, y: 7 },
+        { id: firstId + 1, seat: hammer, x: TEE_X + side * 1.2, y: side ? TEE_Y - STONE_R : TEE_Y + RINGS[1] - STONE_R }
+    ];
+}
+
+// 制限の間に、ほかの石を外へ出したら、投げた石を取り除き、石を投げる前に戻す
+export function applyProtect(before, result, seat, thrownId) {
+    if (!result.outs.some(o => o.id !== thrownId)) return result;
+    return {
+        ...result,
+        stones: before.map(s => ({ id: s.id, seat: s.seat, x: s.x, y: s.y })),
+        outs: [{ id: thrownId, seat, reason: 'protect' }],
+        thrown: { ...result.thrown, out: 'protect' }
+    };
+}
+
 // ---- ハウスと得点 ----
 
 // ボタン（ハウスの中心）までの距離

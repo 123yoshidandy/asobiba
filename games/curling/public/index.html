@@ -34,6 +34,12 @@
             <h1 data-title-size="l" class="logo">カーリング</h1>
             <p class="subtitle">CURLING</p>
             <div class="setup">
+                <div class="setup-row"><span class="setup-label">遊び方</span>
+                    <div id="mode" class="segmented" role="radiogroup" aria-label="遊び方">
+                        <button type="button" role="radio" data-mode="standard">ふつう</button>
+                        <button type="button" role="radio" data-mode="doubles">ミックスダブルス</button>
+                    </div>
+                </div>
                 <div class="setup-row"><span class="setup-label">CPU</span>
                     <div id="level" class="segmented" role="radiogroup" aria-label="CPU の強さ">
                         <button type="button" role="radio" data-level="easy">やさしい</button>
@@ -78,6 +84,11 @@
                 <div id="callout" class="callout" role="status" aria-live="polite"></div>
             </div>
             <div id="controls" class="controls">
+                <div id="setup-choice" class="setup-choice" hidden>
+                    <button type="button" class="btn primary" data-power="none">ふつうに置く<small>中心線</small></button>
+                    <button type="button" class="btn secondary" data-power="left">パワープレー<small>左へ寄せる</small></button>
+                    <button type="button" class="btn secondary" data-power="right">パワープレー<small>右へ寄せる</small></button>
+                </div>
                 <div id="curl" class="segmented curl-switch" role="radiogroup" aria-label="カール（曲がる向き）">
                     <button type="button" role="radio" data-curl="in" aria-checked="true">時計回り<small>右へ曲がる</small></button>
                     <button type="button" role="radio" data-curl="out" aria-checked="false">反時計回り<small>左へ曲がる</small></button>
@@ -141,7 +152,7 @@
             <h3 data-tab="はじく">石に当てる</h3>
             <p>石どうしは、ぶつかると押し合って動きます。強く投げて相手の石に当てると、<strong>はじき出せます</strong>（テイクアウト）。ハウスの前に石を置いて、相手の石が通りにくくする使い方もあります（ガード）。</p>
             <div data-pic="takeout"></div>
-            <h3 data-tab="除外">石が除外される</h3>
+            <p><strong>石が除外される</strong></p>
             <p>次の石は、その場で取り除かれます。</p>
             <div data-pic="out"></div>
             <ul class="help-list">
@@ -154,12 +165,15 @@
             <div data-pic="score"></div>
             <p>ハウスの外の石は数えません。ハウスに石がなければ、そのエンドは得点なしです。</p>
             <p>フリーガードゾーンの決まりはありません（はじめの石からはじき出せます）。</p>
+            <h3 data-tab="ダブルス">ミックスダブルス</h3>
+            <p>タイトルの「遊び方」で選びます。各エンドの初めに石が1個ずつ置かれ（中心線の、手前のガードが先攻、ボタンの後ろが後攻）、1チーム<strong>3個</strong>ずつ投げます。<strong>最初の3投</strong>では、石を外へ出せません（出すと、投げた石を取り除いて元に戻します）。得点なしのエンドのあとは、ふつうと違って<strong>先攻と後攻が入れ替わります</strong>。</p>
+            <p><strong>パワープレー</strong>：後攻のときに<strong>1試合に1回</strong>だけ、置き石を左か右へ寄せて、大量点を狙えます（延長では使えません）。</p>
             <h3 data-tab="順番">順番とハンマー</h3>
             <p>先攻と後攻が交互に1個ずつ投げます。後攻の<strong>最後の1投</strong>を「ハンマー」といい、有利です。次のエンドは<strong>得点した側が先攻</strong>になります（得点しなかった側がハンマー）。得点なしのときは、同じ順です。</p>
             <div data-pic="order"></div>
             <h3 data-tab="勝ち負け">勝ち負け</h3>
             <p>4エンドが終わって、合計点が多い方の勝ちです。同点なら、どちらかが得点するまで<strong>延長エンド</strong>を続けます（最大2エンド。それでも同点なら引き分け）。</p>
-            <h3 data-tab="画面">画面の操作</h3>
+            <p><strong>画面の操作</strong></p>
             <ul class="help-list">
                 <li><strong>投げる</strong>：シートをドラッグして向きと強さを決め、「投げる」</li>
                 <li><strong>早送り</strong>：石の動きを待たずに、止まるところまで進めます</li>
