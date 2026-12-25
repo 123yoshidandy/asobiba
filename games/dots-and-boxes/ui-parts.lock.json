@@ -1,7 +1,8 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "dir": "public/js",
   "files": {
-    "public/js/cpu-thread.js": "145850b28486395b1fe393e8b6ed2d3a8c413c2aac29760eecce451d3e332f68"
+    "public/js/cpu-thread.js": "a4c015317e305cb6884fa48a39d473f81d69df6685b539e0644aa0bf3bc31ee9",
+    "public/js/more-settings.js": "9605415e72d79e5f55d06e71a0ff15f4cc173074cbe3ad20e0dc6223092ba478"
   }
 }

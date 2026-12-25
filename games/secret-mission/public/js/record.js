@@ -1,3 +1,4 @@
+// packages/ui-parts 0.2.0 からコピーしたファイル。ここでは直さず、packages/ui-parts で直してから同期する
 /**
  * 操作の記録と再現の土台（DOM に触れない）
  * ゲームは applyCommand(席, 操作) → handle(席, 操作) で受け付ける。handle は、断るときは状態を変えない

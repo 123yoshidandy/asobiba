@@ -1,8 +1,8 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "dir": "public/js",
   "files": {
-    "public/js/more-settings.js": "a85c92b3a34192f5513d623ddd1f15cfb0c592df15f36fd4d592ba1efd48175d",
-    "public/js/turning-points.js": "17bc86e4dcb25e33913e5a161000f05e1d7c0e87cfeedd32d24bc7318d9f320e"
+    "public/js/more-settings.js": "9605415e72d79e5f55d06e71a0ff15f4cc173074cbe3ad20e0dc6223092ba478",
+    "public/js/turning-points.js": "43dbcf5721024c27ad98fdd79654f585467e79fb952e9e01e23306a7b9fad1f3"
   }
 }

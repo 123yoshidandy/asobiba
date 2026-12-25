@@ -1,3 +1,4 @@
+// packages/ui-parts 0.2.0 からコピーしたファイル。ここでは直さず、packages/ui-parts で直してから同期する
 /**
  * 描き直しの前後の差を動かす（共通の部品 packages/motion の道具を、このゲームの画面に当てる）
  *
