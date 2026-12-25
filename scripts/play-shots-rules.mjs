@@ -20,7 +20,11 @@ export const SCREENS = {
         { scene: '指揮：対戦', name: 'command', click: '#command-start' },
         { scene: '戦術の一覧', name: 'tactics', click: '#open-tactics', restart: true },
         { scene: '戦術：出撃ルール', name: 'editor', click: '#new-tactic' },
-        { scene: '戦術：兵器の動きと強化', name: 'editor-arms', click: '#screen-editor [data-tab="arms"]' }
+        { scene: '戦術：兵器の動きと強化', name: 'editor-arms', click: '#screen-editor [data-tab="arms"]' },
+        { scene: '手ほどきの一覧', name: 'lessons', click: '#lesson-link', restart: true },
+        { scene: '手ほどき：直す画面', name: 'lesson-edit', click: '[data-lesson="save"]' },
+        { scene: '手ほどき：対戦', name: 'lesson-battle', click: '#lesson-try' },
+        { scene: '手ほどき：結果', name: 'lesson-result', click: '#skip' }
     ]
 };
 
