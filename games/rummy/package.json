@@ -9,6 +9,9 @@
   },
   "portal": {
     "playingCards": true,
+    "variants": [
+      "ラミー500"
+    ],
     "original": "ラミー",
     "genres": [
       "カードゲーム"

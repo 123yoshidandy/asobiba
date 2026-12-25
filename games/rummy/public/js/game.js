@@ -19,6 +19,13 @@
  * - 捨てたあとで山札がなくなったら、そのラウンドは終わり。手札の点がいちばん少ない人が、ほかの人との差の合計をもらう（いちばん少ない人が同点なら、点は動かない）
  * - 決めたラウンド数（1・3・5）を終えて、合計の点がいちばん多い人の勝ち（同点なら、同点の人みんなの勝ち）
  *
+ * 遊び方（options.rummy500）：ラミー500
+ * - 手札は、2人なら13枚、3〜4人なら7枚
+ * - 捨て札は、好きな札と、その上の札をまとめて取れる。2枚以上を取るときは、いちばん下の札を、すぐに組に使う（出すか、足す）。一番上の1枚だけなら、使わなくてよい（その札は、その番には捨てられない）
+ * - 自分が出した札・足した札の点が自分の点になり、手札に残った札の点を引く。札の点は 2〜10=その数・J Q K=10・A=15（A-2-3 と続くランの A は1）
+ * - 上がるか、山札がなくなって、だれかが捨て札を取らなくなったら、ラウンドの終わり。山札がないときは、取った札を必ず組に使う
+ * - 500点以上になった人がいて、一番が1人なら終わり（同点なら次のラウンド。100ラウンドで打ち切る）
+ *
  * 細かい所で決めたこと
  * - ジョーカーは使わない。捨て札は、一番上の1枚だけ取れる（何枚かまとめては取れない）
  * - 場の組には、出した人の名前を付けて見せるが、足すのは、だれでも、どの組にでもできる
@@ -38,7 +45,13 @@ export const DEFAULT_ROUNDS = 3;
 const MAX_LOGS = 400;
 const MAX_EVENTS = 150;
 // 操作の種類ごとに、記録する項目
-export const COMMAND_FIELDS = { draw: ['from'], meld: ['cards'], layoff: ['card', 'meld'], discard: ['card'] };
+export const COMMAND_FIELDS = { draw: ['from', 'card'], meld: ['cards'], layoff: ['card', 'meld'], discard: ['card'] };
+
+export const HAND_SIZES_500 = { 2: 13, 3: 7, 4: 7 };
+export const TARGET_500 = 500;
+const MAX_ROUNDS_500 = 100;
+// 組の分け方を探す節の上限（手札が多いとき。ラミー500 は捨て札をまとめて取れる）
+const ARRANGE_NODES = 4000;
 
 const SUIT_MARKS = { S: '♠', H: '♥', D: '♦', C: '♣' };
 
@@ -51,6 +64,10 @@ const isCard = (card) => typeof card === 'string' && DECK.includes(card);
 // 札の点（A=1、2〜10はその数、J・Q・K=10）
 export const cardPoints = (card) => Math.min(10, rankOf(card));
 export const handPoints = (cards) => cards.reduce((sum, c) => sum + cardPoints(c), 0);
+// ラミー500 の札の点（手札に残ったとき）と、場に置いたときの点（A-2-3 と続くランの A は1）
+export const points500 = (card) => (card[0] === 'A' ? 15 : cardPoints(card));
+export const handPoints500 = (cards) => cards.reduce((sum, c) => sum + points500(c), 0);
+export const laidPoints = (meld, card) => (card[0] === 'A' && meld.type === 'run' && meld.low === 1 ? 1 : points500(card));
 
 // 手札の並び：数字順（同じ数字はマークの順）か、マーク順（同じマークは数字の順）
 export function sortCards(cards, mode = 'rank') {
@@ -134,26 +151,30 @@ const arrangementCache = new Map();
 const CACHE_MAX = 20000;
 
 // 手札を組に分ける。残りの札の点が最も少ない分け方を探す
-function searchArrangement(cards) {
+function searchArrangement(cards, five) {
     const n = cards.length;
+    // 打ち切ることがあるときは、並びによって答えが変わらないように、そろえてから探す
+    const limit = five || n > 14 ? ARRANGE_NODES : Infinity;
+    if (limit !== Infinity) cards = [...cards].sort((a, b) => DECK.indexOf(a) - DECK.indexOf(b));
     const index = new Map(cards.map((c, i) => [c, i]));
-    const pts = cards.map(cardPoints);
+    const pts = cards.map(five ? points500 : cardPoints);
+    let nodes = 0;
     const byLow = Array.from({ length: n }, () => []);
     for (const meld of findMelds(cards)) {
         const ids = meld.map(c => index.get(c));
-        byLow[Math.min(...ids)].push({ mask: ids.reduce((m, i) => m | (1 << i), 0), meld });
+        byLow[Math.min(...ids)].push({ mask: ids.reduce((m, i) => m | (1n << BigInt(i)), 0n), meld });
     }
     let best = Infinity;
     let found = null;
     const chosen = [];
     const dfs = (i, used, dead) => {
-        if (dead >= best) return;
+        if (dead >= best || (++nodes > limit && found)) return;
         if (i === n) {
             best = dead;
             found = { melds: [...chosen], used };
             return;
         }
-        if (used & (1 << i)) return dfs(i + 1, used, dead);
+        if (used & (1n << BigInt(i))) return dfs(i + 1, used, dead);
         for (const { mask, meld } of byLow[i]) {
             if (mask & used) continue;
             chosen.push(meld);
@@ -162,18 +183,18 @@ function searchArrangement(cards) {
         }
         dfs(i + 1, used, dead + pts[i]);
     };
-    dfs(0, 0, 0);
-    return { melds: found.melds, deadwood: cards.filter((_, i) => !(found.used & (1 << i))), points: best };
+    dfs(0, 0n, 0);
+    return { melds: found.melds, deadwood: cards.filter((_, i) => !(found.used & (1n << BigInt(i)))), points: best };
 }
 
 const keyOf = (cards) => cards.map(c => DECK.indexOf(c)).sort((a, b) => a - b).join(',');
 
 // 手札を組に分ける：残りの札の点が最も少ない分け方 { melds: [[札]], deadwood: [札], points }（出せる組のヒントと CPU が使う）
-export function bestArrangement(cards) {
-    const key = keyOf(cards);
+export function bestArrangement(cards, five = false) {
+    const key = (five ? '5:' : '') + keyOf(cards);
     let hit = arrangementCache.get(key);
     if (!hit) {
-        hit = searchArrangement(cards);
+        hit = searchArrangement(cards, five);
         if (arrangementCache.size >= CACHE_MAX) arrangementCache.clear();
         arrangementCache.set(key, hit);
     }
@@ -203,6 +224,17 @@ export function layoffMoves(melds, hand) {
     return moves;
 }
 
+// 手札 hand と場 table で、札 card をすぐに使えるか（場の組に足せるか、手札の組に入る）
+export const usableNow = (card, hand, table) => table.some(m => canLayoff(m, card)) || findMelds(hand).some(m => m.includes(card));
+
+// ラミー500 で、捨て札のうち取れる札（その札と上の札をまとめて取る）。下の札から順
+export function takeableCards(pile, hand, table, stockCount) {
+    return pile.filter((card, i) => {
+        if (i === pile.length - 1 && stockCount > 0) return true;
+        return usableNow(card, [...hand, ...pile.slice(i)], table);
+    });
+}
+
 export const meldText = (meld) => (meld.type === 'set' ? `セット（${rankLabel(meld.cards[0])}）` : `ラン（${SUIT_MARKS[meld.suit]}${meld.cards.map(rankLabel).join('')}）`);
 
 /**
@@ -224,7 +256,8 @@ export default class Game {
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は2〜4人です');
         const seed = (options.seed ?? createSeed()) >>> 0;
-        this.options = { seed, rounds: normalizeRounds(options.rounds) };
+        this.options = { seed, rounds: normalizeRounds(options.rounds), ...(options.rummy500 ? { rummy500: true } : {}) };
+        this.five = !!options.rummy500;
         // オンライン対戦の CPU の強さ（ルールには関わらない。保存して、読み込んだあとも同じ強さで続ける）
         if (typeof options.cpuLevel === 'string') this.options.cpuLevel = options.cpuLevel;
         this.random = createRandom(seed);
@@ -238,6 +271,8 @@ export default class Game {
         this.stock = [];             // 山札（上は末尾）
         this.pile = [];              // 捨て札（一番上は末尾）
         this.taken = null;           // この番に捨て札から取った札
+        this.must = null;            // ラミー500：この番に、先に使わなければならない札
+        this.laid = [];              // ラミー500：このラウンドに場へ置いた札の点
         this.known = [];             // 捨て札から取って、まだ手札にある札（みんなが知っている）
         this.thrown = [];            // 各自がこのラウンドに捨てた札
         this.table = [];             // 場の組 { id, owner, type, … }
@@ -284,11 +319,19 @@ export default class Game {
     }
 
     // { type: 'draw', from: 'stock' | 'discard' }
-    draw(seat, { from }) {
+    draw(seat, { from, card: wanted }) {
         const player = this.players[seat];
+        if (this.five && from === 'pass') {
+            if (this.stock.length > 0) return this.fail('山札があるうちは、終えられません');
+            this.log(`${player.name}：捨て札を取りませんでした`);
+            this.finishRound(null);
+            return true;
+        }
+        if (this.five && from === 'discard') return this.takePile(seat, wanted ?? this.pile.at(-1));
         if (from === 'discard') {
             const top = this.pile.at(-1);
             if (top === undefined) return this.fail('捨て札がありません');
+            if (wanted !== undefined && wanted !== top) return this.fail('取れるのは、一番上の1枚だけです');
             this.pile.pop();
             player.hand = sortCards([...player.hand, top], 'suit');
             this.known[seat].push(top);
@@ -309,6 +352,25 @@ export default class Game {
         return true;
     }
 
+    // ラミー500：捨て札の card と、その上の札をまとめて取る
+    takePile(seat, card) {
+        const player = this.players[seat];
+        const at = this.pile.indexOf(card);
+        if (at < 0) return this.fail('その札は、捨て札にありません');
+        const cards = this.pile.slice(at);
+        const must = cards.length > 1 || this.stock.length === 0;
+        if (must && !usableNow(card, [...player.hand, ...cards], this.table)) return this.fail('その札は、すぐに組に使えません');
+        this.pile.length = at;
+        player.hand = sortCards([...player.hand, ...cards], 'suit');
+        this.known[seat].push(...cards);
+        this.taken = cards.length === 1 ? card : null;
+        this.must = must ? card : null;
+        this.phase = 'play';
+        this.emit({ type: 'draw', seat, from: 'discard', card, cards });
+        this.log(cards.length === 1 ? `${player.name}：捨て札の${cardText(card)}を取りました` : `${player.name}：捨て札を${cardText(card)}から${cards.length}枚取りました`);
+        return true;
+    }
+
     ownCard(seat, card) {
         return isCard(card) && this.players[seat].hand.includes(card);
     }
@@ -318,6 +380,11 @@ export default class Game {
         this.players[seat].hand = this.players[seat].hand.filter(c => c !== card);
         this.known[seat] = this.known[seat].filter(c => c !== card);
         if (this.taken === card) this.taken = null;
+        if (this.must === card) this.must = null;
+    }
+
+    mustFirst() {
+        return this.fail(`先に、拾った${cardText(this.must)}を使います`);
     }
 
     // { type: 'meld', cards: [札…] }：手札の3枚以上を、組として場に出す
@@ -326,6 +393,8 @@ export default class Game {
         if (!Array.isArray(cards) || !cards.every(c => this.ownCard(seat, c))) return this.fail('持っていない札です');
         const shape = meldShape(cards);
         if (!shape) return this.fail('その札は、組になりません');
+        if (this.must && !cards.includes(this.must)) return this.mustFirst();
+        if (this.five) this.laid[seat] += cards.reduce((sum, c) => sum + laidPoints(shape, c), 0);
         const meld = { id: `m${++this.meldSeq}`, owner: seat, ...shape };
         cards.forEach(c => this.release(seat, c));
         this.table.push(meld);
@@ -343,6 +412,8 @@ export default class Game {
         if (!meld) return this.fail('その組はありません');
         const next = layoffInto(meld, card);
         if (!next) return this.fail('その札は、その組には足せません');
+        if (this.must && card !== this.must) return this.mustFirst();
+        if (this.five) this.laid[seat] += laidPoints(next, card);
         Object.assign(meld, next);
         this.release(seat, card);
         this.emit({ type: 'layoff', seat, card, meldId, meld: structuredClone(meld) });
@@ -355,6 +426,7 @@ export default class Game {
     discard(seat, { card }) {
         const player = this.players[seat];
         if (!this.ownCard(seat, card)) return this.fail('持っていない札です');
+        if (this.must) return this.mustFirst();
         if (card === this.taken && player.hand.length > 1) return this.fail('取った捨て札は、その番には捨てられません');
         this.release(seat, card);
         this.pile.push(card);
@@ -362,7 +434,7 @@ export default class Game {
         this.emit({ type: 'discard', seat, card });
         this.log(`${player.name}：${cardText(card)}を捨てました`);
         if (player.hand.length === 0) this.finishOut(seat);
-        else if (this.stock.length === 0) this.finishRound(null);
+        else if (this.stock.length === 0 && !(this.five && this.nextCanTake(seat))) this.finishRound(null);
         else this.nextTurn(seat);
         return true;
     }
@@ -372,7 +444,9 @@ export default class Game {
     deal() {
         this.round++;
         const deck = shuffle([...DECK], this.random);
-        const size = HAND_SIZES[this.players.length];
+        const size = (this.five ? HAND_SIZES_500 : HAND_SIZES)[this.players.length];
+        this.laid = this.players.map(() => 0);
+        this.must = null;
         this.players.forEach(p => { p.hand = []; });
         for (let i = 0; i < size; i++) this.players.forEach(p => p.hand.push(deck.pop()));
         this.players.forEach(p => { p.hand = sortCards(p.hand, 'suit'); });
@@ -394,6 +468,12 @@ export default class Game {
         return this.players.map(p => [...p.hand]);
     }
 
+    // ラミー500：山札がないとき、次の人が捨て札を取って使えるか
+    nextCanTake(seat) {
+        const next = (seat + 1) % this.players.length;
+        return takeableCards(this.pile, this.players[next].hand, this.table, 0).length > 0;
+    }
+
     nextTurn(seat) {
         this.turn = (seat + 1) % this.players.length;
         this.phase = 'draw';
@@ -408,6 +488,7 @@ export default class Game {
 
     // ラウンドを終える：点を足し、決めた回数に着いていれば終わり、そうでなければ次のラウンドを配る
     finishRound(out) {
+        if (this.five) return this.finishRound500(out);
         const left = this.players.map(p => handPoints(p.hand));
         const score = scoreRound(left, out);
         if (score.winner !== null) this.players[score.winner].score += score.points;
@@ -422,6 +503,25 @@ export default class Game {
                 : `第${this.round}ラウンド：${who}が上がって${score.points}点`);
         if (this.round >= this.options.rounds) this.endGame();
         else this.deal();
+    }
+
+    // ラミー500：置いた札の点から、手札に残った札の点を引いて足す
+    finishRound500(out) {
+        const left = this.players.map(p => handPoints500(p.hand));
+        const laid = [...this.laid];
+        const deltas = laid.map((v, i) => v - left[i]);
+        this.players.forEach((p, i) => { p.score += deltas[i]; });
+        const scores = this.players.map(p => p.score);
+        this.emit({
+            type: 'roundEnd', round: this.round, kind: out === null ? 'stock' : 'out', out, winner: out, points: out === null ? 0 : deltas[out],
+            reveal: this.players.map(p => sortCards(p.hand, 'suit')), left, laid, deltas, scores
+        });
+        this.log(`第${this.round}ラウンド${out === null ? '（山札がなくなって終わり）' : `（${this.players[out].name}の上がり）`}：${this.players.map((p, i) => `${p.name}${deltas[i] >= 0 ? '+' : ''}${deltas[i]}`).join('・')}`);
+        const top = Math.max(...scores);
+        const done = top >= TARGET_500 && scores.filter(s => s === top).length === 1;
+        if (done || this.round >= MAX_ROUNDS_500) this.endGame();
+        else this.deal();
+        return true;
     }
 
     endGame() {
@@ -443,12 +543,14 @@ export default class Game {
             turn: this.phase === 'end' ? null : this.turn,
             starter: this.starter,
             taken: this.taken,
+            ...(this.five ? { rummy500: true, must: this.must } : {}),
             stockCount: this.stock.length,
             discard: [...this.pile],
             table: structuredClone(this.table),
             players: this.players.map(p => ({
                 id: p.id, name: p.name, isCPU: p.isCPU, count: p.hand.length, score: p.score,
-                known: [...(this.known[p.id] ?? [])], thrown: [...(this.thrown[p.id] ?? [])]
+                known: [...(this.known[p.id] ?? [])], thrown: [...(this.thrown[p.id] ?? [])],
+                ...(this.five ? { laid: this.laid[p.id] ?? 0 } : {})
             }))
         };
     }

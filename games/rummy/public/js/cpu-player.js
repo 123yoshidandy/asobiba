@@ -9,10 +9,11 @@
  *   ほかの人が捨て札から取った札から、その人の組を読んで、組になりそうな札を捨てない。
  *   捨て札は、山札から引くより見込みがよいときに取る。
  *   出来た組は、場に出すとほかの人に札を足す先を与えるので、上がれるとき・ほかの人の手札が少ないとき・山札が少ないときまで手に持つ
+ * - ラミー500（view.rummy500）は、置いた札が点になるので、決め方を分ける（chooseDraw500・choosePlay500）
  * - ヒントにも strong の決め方を使う（選んだ強さに左右されない。ただし、組は手に持たず、出せるときに出す手を勧める）
  */
 
-import { DECK, rankOf, suitOf, cardPoints, handPoints, bestArrangement, canLayoff, layoffInto, meldShape } from './game.js';
+import { DECK, rankOf, suitOf, cardPoints, handPoints, bestArrangement, canLayoff, layoffInto, meldShape, findMelds, takeableCards, points500, handPoints500 } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
@@ -62,7 +63,7 @@ export function runCpuStep(game, seat, profile) {
         console.error(error);
     }
     if (command && game.applyCommand(seat, command)) return true;
-    if (game.phase === 'draw') return game.applyCommand(seat, { type: 'draw', from: 'stock' });
+    if (game.phase === 'draw') return game.applyCommand(seat, { type: 'draw', from: game.stock.length > 0 ? 'stock' : 'pass' });
     const hand = game.players[seat].hand;
     return game.applyCommand(seat, { type: 'discard', card: hand.find(c => c !== game.taken) ?? hand[0] });
 }
@@ -70,6 +71,7 @@ export function runCpuStep(game, seat, profile) {
 // ---- 決め方 ----
 
 function decide(view, random, profile) {
+    if (view.rummy500) return view.phase === 'draw' ? chooseDraw500(view, random, profile) : choosePlay500(view, random, profile);
     return view.phase === 'draw' ? chooseDraw(view, random, profile) : choosePlay(view, random, profile);
 }
 
@@ -115,6 +117,103 @@ function unseenCards(view) {
 function quickAfter(hand, table) {
     const { loose, points } = plan(hand, table);
     return loose.length === 0 ? 0 : points - Math.max(...loose.map(cardPoints));
+}
+
+// ---- ラミー500 ----
+
+// 手札の値打ち：出せる組と足せる札の点から、残る札の点を引く（残る札は、組の見込みがあるので軽く数える）
+function worth500(hand, table) {
+    const arranged = bestArrangement(hand, true);
+    const melds = structuredClone(table);
+    arranged.melds.forEach((cards, i) => melds.push({ id: `n${i}`, ...meldShape(cards) }));
+    let loose = arranged.deadwood;
+    let gain = arranged.melds.reduce((sum, cards) => sum + handPoints500(cards), 0);
+    for (let again = true; again;) {
+        again = false;
+        for (const card of loose) {
+            const meld = melds.find(m => canLayoff(m, card));
+            if (!meld) continue;
+            Object.assign(meld, layoffInto(meld, card));
+            gain += points500(card);
+            loose = loose.filter(c => c !== card);
+            again = true;
+            break;
+        }
+    }
+    return gain - 0.6 * handPoints500(loose);
+}
+
+function chooseDraw500(view, random, profile) {
+    const stock = { type: 'draw', from: 'stock' };
+    const end = view.stockCount > 0 ? stock : { type: 'draw', from: 'pass' };
+    const pile = view.discard;
+    const take = (card) => ({ type: 'draw', from: 'discard', card });
+    const cards = takeableCards(pile, view.hand, view.table, view.stockCount);
+    if (profile.random) return cards.length > 0 && random() < 0.4 ? take(cards[Math.floor(random() * cards.length)]) : end;
+    const top = pile.at(-1);
+    if (profile.takeDiscard === 'meld') {
+        return cards.includes(top) && bestArrangement([...view.hand, top], true).melds.some(m => m.includes(top)) && random() < 0.5 ? take(top) : end;
+    }
+    const depth = profile.takeDiscard === 'used' ? 2 : 12;
+    const now = worth500(view.hand, view.table);
+    let best = null;
+    let bestGain = view.stockCount > 0 ? 4 : 0; // 山札を引く見込みより、これだけよいときに取る
+    for (const card of cards) {
+        const taking = pile.slice(pile.indexOf(card));
+        if (taking.length > depth) continue;
+        const gain = worth500([...view.hand, ...taking], view.table) - now;
+        if (gain > bestGain) {
+            bestGain = gain;
+            best = card;
+        }
+    }
+    return best === null ? end : take(best);
+}
+
+function choosePlay500(view, random, profile) {
+    const { hand, table, must } = view;
+    const layoffs = hand.flatMap(card => table.filter(m => canLayoff(m, card)).map(m => ({ type: 'layoff', card, meld: m.id })))
+        .sort((a, b) => points500(b.card) - points500(a.card));
+    const arranged = bestArrangement(hand, true).melds.sort((a, b) => handPoints500(b) - handPoints500(a));
+    if (must) {
+        const cards = arranged.find(m => m.includes(must)) ?? findMelds(hand).filter(m => m.includes(must)).sort((a, b) => b.length - a.length)[0];
+        return cards ? { type: 'meld', cards } : layoffs.find(m => m.card === must);
+    }
+    if (profile.random) {
+        if (arranged.length > 0 && random() < 0.6) return { type: 'meld', cards: arranged[0] };
+        if (layoffs.length > 0 && random() < 0.6) return layoffs[Math.floor(random() * layoffs.length)];
+    } else {
+        if (arranged.length > 0) return { type: 'meld', cards: arranged[0] };
+        if (profile.layoff && layoffs.length > 0) return layoffs[0];
+    }
+    const allowed = hand.filter(c => c !== view.taken || hand.length === 1);
+    return { type: 'discard', card: pickDiscard500(view, allowed, random, profile) };
+}
+
+function pickDiscard500(view, allowed, random, profile) {
+    const any = () => allowed[Math.floor(random() * allowed.length)];
+    if (profile.random) return any();
+    if (profile.discard === 'random') {
+        return random() < 0.3 ? [...allowed].sort((a, b) => points500(b) - points500(a))[0] : any();
+    }
+    if (profile.blunder && random() < profile.blunder) return any();
+    const scored = allowed.map(card => ({ card, value: points500(card) - 5 * links(card, view.hand) }));
+    scored.sort((a, b) => b.value - a.value);
+    if (profile.discard !== 'reading') return scored[0].card;
+    // つよい：捨てたあとに1枚引いたときの値打ちの平均と、相手に使われる損で選ぶ（手札が多いときは、候補を絞る）
+    const unseen = unseenCards(view);
+    const candidates = view.hand.length > 16 ? [] : scored.slice(0, 7);
+    if (candidates.length === 0) return scored[0].card;
+    const closing = Math.min(...opponents(view).map(p => p.count)) <= 3;
+    candidates.forEach(entry => {
+        const { card } = entry;
+        const rest = view.hand.filter(c => c !== card);
+        const expected = unseen.reduce((sum, c) => sum + worth500([...rest, c], view.table), 0) / Math.max(1, unseen.length);
+        const feeds = view.table.some(m => canLayoff(m, card)) ? points500(card) : 0;
+        entry.value = expected + (closing ? 0.8 : 0.1) * points500(card) - 1.5 * danger(view, card) - 0.7 * feeds;
+    });
+    candidates.sort((a, b) => b.value - a.value);
+    return candidates[0].card;
 }
 
 // ---- 引く ----
