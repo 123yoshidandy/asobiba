@@ -14,6 +14,7 @@ const DEFAULTS = {
     // 人間が足りないときの start は need_humans で断る（始まっている対局は、人間が1人になっても続く）
     minHumans: undefined,
     maxPlayers: 4,
+    maxPlayersFor: undefined,    // 部屋の設定で変わる人数の上限。(settings) => 人数（maxPlayers 以下。1.41.0）
     joinMidGame: false,          // 対戦中に新しい人が参加できるか（token での再接続は、これと関係なくいつでもできる）
     allowCpu: false,             // ロビーで CPU を足せるか
     rematch: 'host',             // 'host'：部屋を作った人が始める / 'ready'：全員が「もう1回」を押したら始まる
@@ -495,7 +496,7 @@ export class RoomService {
             return;
         }
         if (room.status === 'playing' && !definition.joinMidGame) throw new GameError('この部屋は対戦が始まっています', 'already_started');
-        if (this.activePlayers(room).length >= definition.maxPlayers) throw new GameError('この部屋は満員です', 'room_full');
+        if (this.activePlayers(room).length >= this.maxPlayersOf(definition, room)) throw new GameError('この部屋は満員です', 'room_full');
     }
 
     // 観戦者として入る（watcher があれば、その人として戻る）
@@ -643,7 +644,7 @@ export class RoomService {
             .filter(room => (room.gameName ?? legacyGameOfPk(room.pk)) === gameName)
             .filter(room => room.isPublic && room.status === status && room.expiresAt > nowSeconds)
             .filter(room => spectate ? watching(room) < definition.maxSpectators && definition.canSpectate?.(room.settings) !== false
-                : this.activePlayers(room).length < definition.maxPlayers)
+                : this.activePlayers(room).length < this.maxPlayersOf(definition, room))
             .filter(room => room.players.some(player => !player.isCPU && player.connectionId))
             .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
             .slice(0, PUBLIC_ROOMS_LIMIT)
@@ -651,7 +652,7 @@ export class RoomService {
                 roomCode: room.code,
                 hostName: room.players[this.hostSeat(room)]?.name ?? '',
                 players: this.activePlayers(room).length,
-                maxPlayers: definition.maxPlayers,
+                maxPlayers: this.maxPlayersOf(definition, room),
                 settings: definition.settings?.forLobby ? definition.settings.forLobby(room.settings) : room.settings,
                 createdAt: room.createdAt ?? null,
                 ...(spectate ? { spectators: watching(room), maxSpectators: definition.maxSpectators } : {})
@@ -709,7 +710,7 @@ export class RoomService {
         this.assertHost(room, seat);
         if (!definition.allowCpu) throw new GameError('CPU は使えません');
         if (room.status === 'playing') throw new GameError('対戦中は変更できません', 'already_started');
-        if (this.activePlayers(room).length >= definition.maxPlayers) throw new GameError('これ以上参加できません', 'room_full');
+        if (this.activePlayers(room).length >= this.maxPlayersOf(definition, room)) throw new GameError('これ以上参加できません', 'room_full');
         const cpuCount = room.players.filter(player => player.isCPU).length;
         room.players.push({ id: this.createPlayerId(), name: `CPU${cpuCount + 1}`, isCPU: true, token: null, connectionId: null });
         return withSave([]);
@@ -948,7 +949,8 @@ export class RoomService {
     markOpenListing(room) {
         const definition = this.defOf(room);
         const active = this.activePlayers(room);
-        const open = Boolean(room.isPublic) && room.status === 'lobby' && active.length < definition.maxPlayers
+        const maxPlayers = this.maxPlayersOf(definition, room);
+        const open = Boolean(room.isPublic) && room.status === 'lobby' && active.length < maxPlayers
             && room.players.some(player => !player.isCPU && !player.left && player.connectionId);
         if (!open) {
             delete room.openList;
@@ -958,7 +960,7 @@ export class RoomService {
         }
         room.openList = OPEN_LIST;
         room.openAt = room.createdAt ?? this.now();
-        room.lobbyEntry = { hostName: room.players[this.hostSeat(room)]?.name ?? '', players: active.length, maxPlayers: definition.maxPlayers };
+        room.lobbyEntry = { hostName: room.players[this.hostSeat(room)]?.name ?? '', players: active.length, maxPlayers };
     }
 
     // 知らせる側（記録）の失敗で、対戦の処理を止めない
@@ -1285,6 +1287,11 @@ export class RoomService {
     leaveEffectOf(definition, room) {
         const effect = typeof definition.leaveEffect === 'function' ? definition.leaveEffect(room.settings) : definition.leaveEffect;
         return effect ?? (definition.onPlayerGone ? 'cpu' : 'stop');
+    }
+
+    // この部屋に入れる人数（定義の maxPlayersFor。省略すると maxPlayers）
+    maxPlayersOf(definition, room) {
+        return definition.maxPlayersFor?.(room.settings) ?? definition.maxPlayers;
     }
 
     // 開始に必要な人間の数（定義の minHumans。省略すると 2。1人しか入れないゲームは 1）
