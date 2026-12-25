@@ -21,6 +21,7 @@ const MAX_SEED = 1000000;         // 問題番号の範囲（画面の「次の�
 export default {
     minPlayers: 2,
     maxPlayers: 4,
+    maxSpectators: 8,
     rematch: 'ready',             // 試合のあとは、全員が「もう一度」を押したら、同じ顔ぶれ・同じ勝ち数で次の試合を始める
     roomTtlSeconds: 24 * 60 * 60, // 部屋は最後の操作から1日で消える
 
@@ -45,6 +46,16 @@ export default {
 
     // 隠す情報はないので、全員に同じ状態を送る
     view: (game) => game,
+    // 観戦者には、試合が終わるまで問題番号（想定解まで作れる）を送らない
+    spectatorView: (game) => {
+        if (game.wins.some(wins => wins >= game.winsNeeded)) return game;
+        const hide = (round) => {
+            if (!round) return round;
+            const { seed, ...rest } = round;
+            return rest;
+        };
+        return { ...game, round: hide(game.round), next: hide(game.next) };
+    },
 
     actions: {
         solved: (ctx) => finishPuzzle(ctx, 'solved'),
