@@ -1,0 +1,38 @@
+{
+  "name": "corner-flick",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "Carrom",
+    "aliases": [
+      "カロム",
+      "はじき",
+      "指はじき",
+      "おはじき"
+    ],
+    "genres": [
+      "スポーツ"
+    ],
+    "minutes": [
+      5,
+      12
+    ],
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "undo": "指で打つ加減を競う対戦で、打ち直せると勝負にならない"
+    }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  }
+}
