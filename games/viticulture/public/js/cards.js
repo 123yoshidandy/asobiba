@@ -45,7 +45,7 @@ function orderReward(wines) {
 export const STRUCTURES = [
     { id: 'trellis', name: 'ブドウ棚', cost: 2, text: '棚の要るブドウ（ピノ・シラー・トレッビアーノ・カベルネ・シャルドネ）を植えられる' },
     { id: 'irrigation', name: '水路', cost: 3, text: '水の要るブドウ（メルロー・ソーヴィニヨン・ブラン・カベルネ・シャルドネ）を植えられる' },
-    { id: 'yoke', name: 'くびき', cost: 2, text: '自分だけの行動の場所。夏か冬に人を置いて、ブドウを1本抜くか、畑を1つ収穫する' },
+    { id: 'yoke', name: 'くびき', cost: 2, text: '自分だけの行動の場所。1年に1回、夏か冬に人を置いて、ブドウを1本抜くか、畑を1つ収穫する' },
     { id: 'windmill', name: '風車', cost: 5, text: 'ブドウを植えたとき1点（1年に1回まで）' },
     { id: 'cottage', name: '離れ', cost: 4, text: '秋に訪問者カードをもう1枚引く' },
     { id: 'tasting', name: '試飲室', cost: 6, text: '見学を受け入れたとき、ワインが1つ以上あれば1点（1年に1回まで）' },
@@ -305,6 +305,12 @@ export const FIELD_MAX = [5, 6, 7];
 export const START_WORKERS = 2;
 export const MAX_WORKERS = 6;      // 大きいワーカーを含めて6人まで
 export const HAND_LIMIT = 7;
+// 決まりの版。保存と部屋は「設定＋操作の記録」から作り直すので、決まりを直すと途中の対局が再現できなくなる
+// 版のない記録は版1（直す前の決まり）のまま最後まで遊べるようにする。結果が変わる直しは、版で分けて足すこと
+export const RULES = 2;
+export const isOldRules = (rules) => !(rules >= RULES);
+export const MIN_VP = -5;   // 点の表の下の端（これより下がる支払いはできない）
+export const MAX_VP = 25;   // 点の表の上の端
 export const MAX_RESIDUAL = 5;
 export const WIN_VP = 20;
 // 短縮（設定の「短い」）で終わる点
