@@ -30,7 +30,9 @@ const SHARED = new WeakSet(Object.values(CARDS));
 //   reply：次の相手の番に、バトルポケモンが受けるダメージ・きぜつの損の重み
 //   next：次の自分の番に使えそうなワザの見込みの重み
 //   pivot：1 なら、バトルポケモンにエネルギーをつけてにげ、ベンチのポケモンでワザを使う手も先読みする
-export const DEFAULT_TUNING = Object.freeze({ reply: 0, next: 0, pivot: 0 });
+//   energy：手札にエネルギーがなく、この番にまだつけていないとき、山札からエネルギーを探す優先度に足す値
+//   draw：山札を引くサポートを使う手札の枚数の上限に足す数
+export const DEFAULT_TUNING = Object.freeze({ reply: 0, next: 0, pivot: 0, energy: 0, draw: 0 });
 let tuning = DEFAULT_TUNING;
 
 let simDepth = 0; // 写しの中で判断しているときは 1 以上（写しの中では、選択への答えを先読みしない）
@@ -628,7 +630,7 @@ function chooseSupporter(ctx) {
     if (best && distinct.includes(best.uid)) return { type: 'playTrainer', uid: best.uid };
 
     const byName = name => distinct.find(uid => cardOf(uid).name === name);
-    const handSize = player.hand.length - 1;
+    const handSize = player.hand.length - 1 - tuning.draw;
     const tryUid = uid => (uid && drawIsSafe(ctx, { type: 'playTrainer', uid }) ? { type: 'playTrainer', uid } : null);
     const ordered = [];
     if (handSize <= 3) ordered.push(byName('ゼイユ'), byName('リーリエの決心'));
@@ -1149,7 +1151,7 @@ function needValue(game, player, card) {
     }
     if (card.kind === 'energy') {
         const energies = hand.filter(other => other.kind === 'energy').length;
-        return energies === 0 ? 80 : 30;
+        return energies === 0 ? 80 + (game.turnState.energyAttached ? 0 : tuning.energy) : 30;
     }
     if (card.trainerType === 'supporter') {
         const supporters = hand.filter(other => other.trainerType === 'supporter').length;
