@@ -26,3 +26,19 @@ describe('観戦', () => {
         expect(watching(0, true, 3)).toEqual([['pump'], 'replay', 3]);
     });
 });
+
+describe('打った操作が失われたとき', () => {
+    const updated = (awaitingResponse) => {
+        const ui = Object.assign(Object.create(UI.prototype), {
+            controller: { isOnline: true, awaitingResponse, getView: () => ({ seat: 0, over: false, events: [], eventSeq: 0 }) },
+            phase: 'hold', lastSeq: 0, queue: [], resultShown: false, collectLog() {}, settled() {}
+        });
+        ui.onControllerUpdate();
+        return ui.phase;
+    };
+
+    it('つなぎ直して出来事がなければ、打てる状態に戻す（返事を待つ間は戻さない）', () => {
+        expect(updated(false)).toBe('idle');
+        expect(updated(true)).toBe('hold');
+    });
+});
