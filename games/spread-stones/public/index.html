@@ -47,8 +47,9 @@
                     <button type="button" role="radio" data-value="1">先手（白）</button>
                     <button type="button" role="radio" data-value="2">後手（橙）</button>
                 </div>
-                <details class="more-settings">
+                <details class="more-settings" data-move-clock>
                     <summary>くわしい設定<span class="more-note"></span></summary>
+                    <!-- 持ち時間の選択（clock-ui.js が作る）は、more-settings.js がここに移す -->
                     <div class="more-body">
                         <div id="shape" class="segmented" role="radiogroup" aria-label="盤の形" data-default="穴なし">
                             <button type="button" role="radio" data-value="plain">穴なし</button>
@@ -81,7 +82,11 @@
             </header>
             <div class="play-area">
                 <div class="side">
-                    <div id="players" class="players"></div>
+                    <div class="rv-row">
+                        <button type="button" class="rv-btn" data-review="-1" aria-label="前の手を見る" hidden>‹</button>
+                        <div id="players" class="players"></div>
+                        <button type="button" class="rv-btn" data-review="1" aria-label="次の手を見る" hidden>›</button>
+                    </div>
                     <div id="guide" class="guide" role="status" aria-live="polite"></div>
                 </div>
                 <div class="stage">
