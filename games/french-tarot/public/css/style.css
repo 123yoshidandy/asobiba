@@ -441,7 +441,6 @@ dialog h2:focus-visible { outline: none; }
     .actions .act-label { min-height: 0; }
     .table { --cw: min(46px, calc(28cqh / 1.38), 12cqw); }
     .seat { width: 80px; }
-    .seat-top { left: calc(50% - 40px); }
     .actions { grid-area: actions; }
     .title-art { display: none; }
     .logo { margin: 0; }
@@ -520,12 +519,17 @@ dialog h2:focus-visible { outline: none; }
 .s-head .dealer, .me .dealer { margin-left: 0; }
 .seat .count { margin-left: auto; font-size: 12px; color: var(--muted); }
 .seat .s-sub { min-height: 18px; justify-content: flex-start; }
+/* 上の席は横長の2行にして、場の札（少し下げる）に点数と枚数が隠れないようにする */
+.seat-top { left: calc(50% - 92px); width: 184px; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; }
+.seat-top .s-sub:last-child { grid-column: 1 / -1; }
+.trick { top: calc(50% + 18px); }
 .status .trump-chip { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .act-label .nm { max-width: 6em; }
 .setup { gap: 9px; }
 .setup .row-label { width: 3em; text-align: right; }
 @media (min-height: 700px) { .hand .card { --cw: min(48px, calc((100cqw - (var(--per) - 1) * 3px) / var(--per))); --ch: min(68px, calc(var(--cw) * 1.45)); } .hand.rows-3 .card, .hand.rows-4 .card { --ch: 54px; } .hand { height: auto; } }
 @media (orientation: landscape) and (max-height: 500px) {
+    .seat-top { left: calc(50% - 80px); width: 160px; }
     .setup { gap: 5px; }
     .setup .segment button { height: 28px; }
     .hand { padding-top: 6px; min-height: 0; }
