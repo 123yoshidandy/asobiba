@@ -343,3 +343,8 @@ dialog h2:focus-visible { outline: none; }
 .board.gravity .disc.drop { z-index: 1; animation: fall calc(.3s * var(--motion-scale, 1)) cubic-bezier(.5, 0, .9, .6) backwards; }
 @keyframes fall { from { transform: translateY(calc(var(--fall, 1) * -116%)); } }
 .segmented button:disabled { opacity: .35; cursor: default; }
+
+/* 終局の窓の「棋譜をコピー」 */
+.record-copy { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
+.record-copy[hidden], .record-text[hidden] { display: none; }
+.record-text { align-self: stretch; margin: 0; max-height: 30dvh; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.5; text-align: left; -webkit-user-select: text; user-select: text; }
