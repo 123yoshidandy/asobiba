@@ -1,6 +1,6 @@
 /**
  * 絵（すべて自作の SVG）
- * 石は黒と白の丸い石。色だけで区別しないよう、黒は真ん中の点、白は内側の輪を入れる
+ * 石は黒と白の丸い石（4人の盤は赤と青も）。色だけで区別しないよう、黒は真ん中の点、白は内側の輪、赤は三角、青は四角を入れる
  * 石の絵は symbol として一度だけページに入れ、use で使い回す
  */
 
@@ -24,12 +24,25 @@ const STONES = {
     white: `<circle cx="50" cy="50" r="46" fill="url(#g-white)"/>
         <circle cx="50" cy="50" r="46" fill="none" stroke="#8f8571" stroke-width="3"/>
         <circle cx="50" cy="50" r="27" fill="none" stroke="#b9ad93" stroke-width="7"/>
-        <ellipse cx="36" cy="26" rx="14" ry="7" fill="#fff" fill-opacity=".7" transform="rotate(-28 36 26)"/>`
+        <ellipse cx="36" cy="26" rx="14" ry="7" fill="#fff" fill-opacity=".7" transform="rotate(-28 36 26)"/>`,
+    red: `<circle cx="50" cy="50" r="46" fill="url(#g-red)"/>
+        <circle cx="50" cy="50" r="46" fill="none" stroke="#4d0b06" stroke-width="3"/>
+        <path d="M50 30L68 62H32Z" fill="#ffd9d2"/>
+        <ellipse cx="36" cy="26" rx="14" ry="7" fill="#fff" fill-opacity=".4" transform="rotate(-28 36 26)"/>`,
+    blue: `<circle cx="50" cy="50" r="46" fill="url(#g-blue)"/>
+        <circle cx="50" cy="50" r="46" fill="none" stroke="#06214d" stroke-width="3"/>
+        <rect x="35" y="35" width="30" height="30" rx="3" fill="#d6e8ff"/>
+        <ellipse cx="36" cy="26" rx="14" ry="7" fill="#fff" fill-opacity=".4" transform="rotate(-28 36 26)"/>`
 };
+
+// 色の番号（1〜4）から、石の絵の名前
+export const STONE_KEYS = [null, 'black', 'white', 'red', 'blue'];
 
 const DEFS = `
     <radialGradient id="g-black" cx=".38" cy=".32" r=".85"><stop offset="0" stop-color="#5a5e78"/><stop offset=".5" stop-color="#23253a"/><stop offset="1" stop-color="#0a0b14"/></radialGradient>
     <radialGradient id="g-white" cx=".38" cy=".32" r=".85"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#f1e8d2"/><stop offset="1" stop-color="#cfc2a3"/></radialGradient>
+    <radialGradient id="g-red" cx=".38" cy=".32" r=".85"><stop offset="0" stop-color="#ff7a66"/><stop offset=".55" stop-color="#d32f1e"/><stop offset="1" stop-color="#7a140b"/></radialGradient>
+    <radialGradient id="g-blue" cx=".38" cy=".32" r=".85"><stop offset="0" stop-color="#6fb1ff"/><stop offset=".55" stop-color="#1f66d0"/><stop offset="1" stop-color="#0b316f"/></radialGradient>
     <linearGradient id="g-plate" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e2b273"/><stop offset="1" stop-color="#b9854a"/></linearGradient>
     <radialGradient id="g-hole" cx=".5" cy=".42" r=".6"><stop offset="0" stop-color="#6d4824"/><stop offset="1" stop-color="#8a6034"/></radialGradient>`;
 
@@ -41,7 +54,7 @@ export function symbolsSvg() {
 
 export const icon = (name) => `<svg class="ico" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 
-// 石1つ（color：1 黒・2 白）
-export const stoneSvg = (color, cls = '') => `<svg class="stone-art ${cls}" viewBox="0 0 100 100" aria-hidden="true"><use href="#d-${color === 1 ? 'black' : 'white'}"/></svg>`;
+// 石1つ（color：1 黒・2 白・3 赤・4 青）
+export const stoneSvg = (color, cls = '') => `<svg class="stone-art ${cls}" viewBox="0 0 100 100" aria-hidden="true"><use href="#d-${STONE_KEYS[color]}"/></svg>`;
 
-export const COLOR_NAME = { 1: '黒', 2: '白' };
+export const COLOR_NAME = { 1: '黒', 2: '白', 3: '赤', 4: '青' };

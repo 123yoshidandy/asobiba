@@ -10,8 +10,8 @@
 
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
-import { analyze, WIN, encodeMove } from './engine.js';
-import { colorOf, legalMoves, rotated, fiveMask, DIRS } from './rules.js';
+import { analyze, analyzeXl, xlThreats, WIN, encodeMove } from './engine.js';
+import { colorOf, colorBit, legalMoves, rotated, fiveMask, DIRS } from './rules.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export { CPU_LEVELS };
@@ -20,6 +20,12 @@ export const LEVELS = {
     // slip：読まずに、すぐには負けない手から無作為に選ぶ割合
     normal: { depth: 1, noise: 6, slip: 0.4 },
     strong: { depth: 4, rootLimit: 50, breadth: { 3: 16, 2: 11 }, noise: 0 }
+};
+// 4人の盤（engine.js の analyzeXl）。guard は、相手の次の勝ちまで調べる手の数
+export const XL_LEVELS = {
+    easy: { guard: 0, noise: 40, sensible: 0.12 },
+    normal: { guard: 0, noise: 6, slip: 0.3 },
+    strong: { guard: 120, noise: 0 }
 };
 // 旧い強さの id を今の3段階に読み替える。知らない id は ふつう
 export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong', master: 'strong' } });
@@ -32,9 +38,11 @@ const cpuRandom = (view) => {
 
 export const isCpuTurn = (game) => !game.isOver() && game.players[game.current]?.isCPU;
 
+const viewColor = (view) => colorOf(view.current, view.firstSeat ?? 0, view.players?.length ?? 2);
+
 export function think(view, level = 'normal') {
-    const opt = LEVELS[normalizeLevel(level)];
-    return analyze(view.board, colorOf(view.current, view.firstSeat ?? 0), opt);
+    const id = normalizeLevel(level);
+    return view.xl ? analyzeXl(view.board, viewColor(view), XL_LEVELS[id]) : analyze(view.board, viewColor(view), LEVELS[id]);
 }
 
 // sq に color を置いて quad を dir に回したあとの盤
@@ -44,22 +52,27 @@ const played = (board, color, { sq, quad, dir }) => {
     return rotated(next, quad, dir);
 };
 
-const allMoves = (squares) => squares.flatMap(sq => [0, 1, 2, 3].flatMap(quad => DIRS.map(dir => ({ sq, quad, dir }))));
+const quadsOf = (board) => (board.length === 81 ? 9 : 4);
+const allMoves = (squares, quads) => squares.flatMap(sq => Array.from({ length: quads }, (_, quad) => DIRS.map(dir => ({ sq, quad, dir }))).flat());
 
 // color が1手で勝てるか（自分の色だけが5つ並ぶ）
-const canWin = (board, color) => allMoves(legalMoves(board)).some(move => fiveMask(played(board, color, move)) === color);
+const canWin = (board, color) => board.length === 81
+    ? Boolean(xlThreats(Int8Array.from(board)) & colorBit(color))
+    : allMoves(legalMoves(board), quadsOf(board)).some(move => fiveMask(played(board, color, move)) === colorBit(color));
 
 // 見落とし：読まずに打つ手（読んで打つときは null）。1手で勝てるときは読み、打った直後に負ける手と、相手が次に勝てる手は選ばない
 function slipMove(view, squares, random) {
-    const color = colorOf(view.current, view.firstSeat ?? 0);
+    const color = viewColor(view);
     if (canWin(view.board, color)) return null;
-    const pool = allMoves(squares);
+    const count = view.players?.length ?? 2;
+    const next = color % count + 1;   // 次に打つ色
+    const pool = allMoves(squares, quadsOf(view.board));
     while (pool.length) {
         const [move] = pool.splice(Math.floor(random() * pool.length), 1);
         const board = played(view.board, color, move);
         const mask = fiveMask(board);
-        if (mask === 3 - color) continue;
-        if (mask || !canWin(board, 3 - color)) return move;
+        if (mask && !(mask & colorBit(color))) continue;
+        if (mask || !canWin(board, next)) return move;
     }
     return null;
 }
@@ -67,13 +80,13 @@ function slipMove(view, squares, random) {
 // 打つ手 { sq, quad, dir }（なければ null）
 export function chooseMove(view, level = 'normal') {
     level = normalizeLevel(level);
-    const opt = LEVELS[level];
+    const opt = (view.xl ? XL_LEVELS : LEVELS)[level];
     const random = cpuRandom(view);
     const moves = view.moves ?? legalMoves(view.board);
     if (!moves.length) return null;
     if (level === 'easy' && random() >= opt.sensible) {
         // 読まずに、空きマスと回し方を無作為に選ぶ
-        return { sq: moves[Math.floor(random() * moves.length)], quad: Math.floor(random() * 4), dir: DIRS[Math.floor(random() * 2)] };
+        return { sq: moves[Math.floor(random() * moves.length)], quad: Math.floor(random() * quadsOf(view.board)), dir: DIRS[Math.floor(random() * 2)] };
     }
     if (opt.slip && random() < opt.slip) {
         const move = slipMove(view, moves, random);

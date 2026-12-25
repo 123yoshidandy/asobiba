@@ -9,7 +9,7 @@
  *   読む量は深さと候補の数で決まり、時間は使わない（端末の速さで手が変わらないように）
  */
 
-import { CELLS, LINES, QUAD_CELLS, SOURCE } from './rules.js';
+import { CELLS, LINES, QUAD_CELLS, SOURCE, XL_CELLS, XL_LINES, XL_QUAD_CELLS, XL_PLAYERS, colorBit, fiveMask } from './rules.js';
 
 export const WIN = 100000;
 const WEIGHT = [0, 1, 8, 64, 400];
@@ -166,4 +166,99 @@ export function analyze(board, color, { depth = 1, breadth = { 3: 8, 2: 6 }, roo
         return { code, ...move, score: value };
     });
     return { scored, nodes: counter.nodes };
+}
+
+// ---- 4人の盤（9×9）----
+// 手は81マス×回す18通り。相手が3人いて深く読んでも当たらないので、1手読みに、相手の次の一手の勝ちを足して見る
+const XL_FLAT = Int8Array.from(XL_LINES.flat());
+const XL_CENTERS = XL_QUAD_CELLS.map(list => list[4]);
+const XL_ROTATIONS = XL_QUAD_CELLS.flatMap((cells, quad) => ['cw', 'ccw'].map(dir => ({ quad, dir, cells: Int8Array.from(cells), src: SRC[dir] })));
+
+function xlRotate(b, { cells, src }) {
+    for (let j = 0; j < 9; j++) tmp[j] = b[cells[src[j]]];
+    for (let j = 0; j < 9; j++) b[cells[j]] = tmp[j];
+}
+
+// color から見た静的な評価（相手の分は、3人の合計を引く）
+function xlEvaluate(b, color) {
+    let score = 0;
+    for (let k = 0; k < XL_FLAT.length; k += 5) {
+        let owner = 0;
+        let count = 0;
+        for (let j = 0; j < 5; j++) {
+            const v = b[XL_FLAT[k + j]];
+            if (v === 0) continue;
+            if (owner !== 0 && v !== owner) { count = 0; break; }
+            owner = v;
+            count++;
+        }
+        if (count === 0 || count > 4) continue;
+        score += owner === color ? WEIGHT[count] * 2 : -WEIGHT[count];
+    }
+    for (const sq of XL_CENTERS) if (b[sq] === color) score += CENTER_BONUS;
+    return score;
+}
+
+// この盤から1手（置いて回す）で5つ並べられる色の印。回したあとの盤に、4つ以上と空きだけの並びがあればよい
+export function xlThreats(b, scratch = new Int8Array(XL_CELLS)) {
+    let mask = 0;
+    for (const turn of XL_ROTATIONS) {
+        scratch.set(b);
+        xlRotate(scratch, turn);
+        for (let k = 0; k < XL_FLAT.length; k += 5) {
+            let owner = 0;
+            let count = 0;
+            let other = false;
+            for (let j = 0; j < 5; j++) {
+                const v = scratch[XL_FLAT[k + j]];
+                if (v === 0) continue;
+                if (owner === 0) owner = v;
+                if (v !== owner) { other = true; break; }
+                count++;
+            }
+            if (!other && count >= 4) mask |= colorBit(owner);
+        }
+    }
+    return mask;
+}
+
+// color の番の局面を読んで、候補の手の点を出す（analyze と同じ形）。guard は、相手の次の勝ちまで調べる手の数（0 なら調べない）
+export function analyzeXl(board, color, { guard = 0 } = {}) {
+    const b = Int8Array.from(board);
+    const next = new Int8Array(XL_CELLS);
+    const scored = [];
+    for (let sq = 0; sq < XL_CELLS; sq++) {
+        if (b[sq] !== 0) continue;
+        XL_ROTATIONS.forEach((turn, i) => {
+            next.set(b);
+            next[sq] = color;
+            xlRotate(next, turn);
+            const mask = fiveMask(next);
+            let score;
+            if (mask & colorBit(color)) score = mask === colorBit(color) ? WIN * 2 : WIN;   // ひとりの勝ちを先に
+            else if (mask) score = -WIN;
+            else score = xlEvaluate(next, color);
+            scored.push({ code: sq * 18 + i, sq, quad: turn.quad, dir: turn.dir, score });
+        });
+    }
+    scored.sort((x, y) => y.score - x.score || x.code - y.code);
+    let nodes = scored.length;
+    if (!guard || !scored.length || scored[0].score >= WIN) return { scored, nodes };
+    const scratch = new Int8Array(XL_CELLS);
+    const top = scored.slice(0, guard).filter(m => m.score > -WIN);
+    for (const move of top) {
+        next.set(b);
+        next[move.sq] = color;
+        xlRotate(next, XL_ROTATIONS[move.code % 18]);
+        const mask = xlThreats(next, scratch);
+        nodes++;
+        // 次に打つ人ほど重い。自分の次の勝ちの形は、少し足す
+        for (let turn = 1; turn < XL_PLAYERS; turn++) {
+            const other = (color - 1 + turn) % XL_PLAYERS + 1;
+            if (mask & colorBit(other)) move.score -= turn === 1 ? 20000 : 8000;
+        }
+        if (mask & colorBit(color)) move.score += 600;
+    }
+    // 調べた手だけを候補にする（調べていない手が、調べて減点された手を追い越さないように）
+    return { scored: top.length ? top.sort((x, y) => y.score - x.score || x.code - y.code) : scored.slice(0, 1), nodes };
 }

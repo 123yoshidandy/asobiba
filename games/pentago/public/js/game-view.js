@@ -23,6 +23,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         lastMove: game.lastMove ? { ...game.lastMove } : null,
         winner: game.winner,
         draw: !!game.draw,
+        // 4人の盤だけ：盤の種類と、勝った席の全部
+        ...(game.xl ? { xl: true, winners: [...game.winningSeats()] } : {}),
         winLines: game.winLines.map(l => ({ color: l.color, cells: [...l.cells] })),
         byRotation: game.wonByRotation(),
         over,

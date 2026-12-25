@@ -8,23 +8,43 @@
 
 import Game, { PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
+import { XL_PLAYERS } from '../../public/js/rules.js';
 import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
 import { withClockDefinition, FISCHER_PRESETS } from '../../public/js/clock-kit.js';
 
-const level = levelSettings(normalizeLevel);
+const BOARDS = ['standard', 'xl'];
+const level = levelSettings(normalizeLevel, {
+    base: {
+        defaults: () => ({ board: 'standard' }),
+        validate: (patch, current) => ({ board: BOARDS.includes(patch?.board) ? patch.board : current?.board ?? 'standard' })
+    }
+});
 
 const definition = {
     minPlayers: PLAYERS,
-    maxPlayers: PLAYERS,
+    maxPlayers: XL_PLAYERS,
     allowCpu: true,
+    // 部屋の人数は、盤の人数（2人か4人）にそろえて始める
+    canStart: (lobby) => {
+        const xl = lobby.settings?.board === 'xl';
+        const want = xl ? XL_PLAYERS : PLAYERS;
+        if (lobby.players.filter(p => !p.left).length !== want) {
+            return xl ? '4人の盤です。4人そろえてください（CPU も足せます）' : '2人の盤です。盤を4人にするか、2人にしてください';
+        }
+        if (xl && lobby.settings?.clock && lobby.settings.clock !== 'none') return '4人の盤は持ち時間なしです。持ち時間を「なし」にしてください';
+        return null;
+    },
 
     // ロビーで CPU の強さを選ぶ
     settings: level,
 
     // 部屋の CPU の強さは、ロビーで選ぶ。乱数は使わない
     // 先手（黒）の席は beginMatch が決めた firstSeat（毎回ランダム）。席順は変えない
-    create: ({ players, settings, firstSeat }) => new Game(level.players(players, settings), { firstSeat: firstSeat ?? 0 }),
+    create: ({ players, settings, firstSeat }) => new Game(level.players(players, settings), {
+        firstSeat: firstSeat ?? 0,
+        ...(settings?.board === 'xl' && players.length === XL_PLAYERS ? { xl: true } : {})
+    }),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
     persist: (game) => game.persist(),
@@ -51,7 +71,8 @@ const definition = {
     // 利用者ごとの記録に使う結果：勝った席か、引き分け（winner が席でなければ引き分け）
     result: (game) => {
         if (!game.isOver()) return null;
-        return Number.isInteger(game.winner) ? { winners: [game.winner] } : { draw: true };
+        const winners = game.winningSeats();
+        return winners.length ? { winners: [...winners] } : { draw: true };
     },
 
     cpu: {
@@ -61,7 +82,8 @@ const definition = {
     },
 
     // 対戦中に自分で部屋を出たら負け（部屋の側で終える）
-    leaveEffect: 'lose',
+    // 4人の盤は、抜けた席を CPU が引き継ぐ
+    leaveEffect: (settings) => (settings?.board === 'xl' ? 'cpu' : 'lose'),
 
     // 切断したまま替えられた席は、CPU（ロビーで選んだ強さ）が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
     // 切断は戻ってくるかもしれないので待つ
