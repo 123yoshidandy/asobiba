@@ -68,8 +68,32 @@ describe('同期', () => {
         expect(lockFiles()).toEqual(['public/js/animator.js']);
     });
 
+    it('どの部品でも、ゲーム独自の同じ名前のファイルは、配らず、上書きもしない', () => {
+        const own = 'export const own = true;\n';
+        for (const name of ['announce.js', 'vibrate.js', 'more-settings.js']) fs.writeFileSync(js(name), own);
+        fs.writeFileSync(js('round-recap.js'), '');
+        expect(main([repo, '--force'])).toBe(0);
+        expect(lockFiles()).toEqual(['public/js/round-recap.js']);
+        for (const name of ['announce.js', 'vibrate.js', 'more-settings.js']) expect(fs.readFileSync(js(name), 'utf8')).toBe(own);
+        expect(copyProblems(repo)).toEqual([]);
+    });
+
     it('部品を1つも持たないゲームには、何も置かない', () => {
         expect(main([repo])).toBe(2);
         expect(fs.existsSync(path.join(repo, 'ui-parts.lock.json'))).toBe(false);
+    });
+});
+
+describe('同じ名前のファイル', () => {
+    it('中身の違う record.js と cpu-worker.js は、配らず、上書きもしない', () => {
+        const own = 'export default class OwnRecord {}\n';
+        fs.writeFileSync(js('record.js'), own);
+        fs.writeFileSync(js('cpu-worker.js'), own);
+        expect(main([repo, '--force'])).toBe(2);
+        fs.writeFileSync(js('blind.js'), '');
+        expect(main([repo, '--force'])).toBe(0);
+        expect(lockFiles()).toEqual(['public/js/blind.js']);
+        expect(fs.readFileSync(js('record.js'), 'utf8')).toBe(own);
+        expect(fs.readFileSync(js('cpu-worker.js'), 'utf8')).toBe(own);
     });
 });
