@@ -31,6 +31,9 @@ jobs:
       # ゲームをまたいだ確認と、標準の必須の項目、共通の部品の写し（lock を持つ全部品。一覧は check-games.mjs の COPIED_PARTS）
       - name: Check games
         run: node scripts/check-games.mjs
+      # 画面とサーバーとテストの import の行き先と名前がある（なくなった export を import すると、ページ全体が開かなくなる）
+      - name: Check imports
+        run: node scripts/check-imports.mjs
       # 画面が読む view の項目が、そのゲームのビューにあるか（自分の席の項目の取り違えは失敗）
       - name: Check view keys
         run: node scripts/view-keys.mjs
