@@ -1633,46 +1633,49 @@ export default class Game {
     //   source：{ kind: 'ability' | 'tool' | 'energy' | 'stadium', player（持ち主）, pokemon（特性・どうぐ・エネルギーのついたポケモン。スタジアムは null）, card, inst }
     // フックの名前と使い方は cards/HOOKS.md にまとめてある
 
-    passiveSources({ abilities = true } = {}) {
+    //   name を渡すと、そのフックを持つものだけを並べる（持たないカードの、打ち消しの判定を省く）
+    passiveSources({ abilities = true, name = null } = {}) {
         const sources = [];
+        const wanted = hooks => Boolean(hooks) && (name === null || Boolean(hooks[name]));
         this.players.forEach(player => this.inPlay(player).forEach(pokemon => {
             const top = this.topCard(pokemon);
-            if (abilities && top.ability?.hooks && !this.abilitySuppressed(pokemon)) {
+            if (abilities && wanted(top.ability?.hooks) && !this.abilitySuppressed(pokemon)) {
                 sources.push({ kind: 'ability', hooks: top.ability.hooks, player, pokemon, card: top, inst: pokemon.cards[pokemon.cards.length - 1] });
             }
             // ワザで、場をはなれるまで持つことになった特性（エンシェントスター・スターサイファー）
-            if (abilities && pokemon.gained && !this.abilitySuppressed(pokemon)) {
-                sources.push({ kind: 'ability', hooks: top.attacks.find(attack => attack.name === pokemon.gained.attack).grants.hooks, player, pokemon, card: top, inst: pokemon.cards[pokemon.cards.length - 1] });
+            const gained = abilities && pokemon.gained ? top.attacks.find(attack => attack.name === pokemon.gained.attack).grants.hooks : null;
+            if (wanted(gained) && !this.abilitySuppressed(pokemon)) {
+                sources.push({ kind: 'ability', hooks: gained, player, pokemon, card: top, inst: pokemon.cards[pokemon.cards.length - 1] });
             }
             // ポケモンのどうぐ（特性で2枚以上つけられることがある）
             this.toolsOf(pokemon).forEach(inst => {
                 const card = this.cardOf(inst);
-                if (card.hooks && !this.toolSuppressed(pokemon, inst)) sources.push({ kind: 'tool', hooks: card.hooks, player, pokemon, card, inst });
+                if (wanted(card.hooks) && !this.toolSuppressed(pokemon, inst)) sources.push({ kind: 'tool', hooks: card.hooks, player, pokemon, card, inst });
             });
             pokemon.energies.forEach(inst => {
                 const card = this.cardOf(inst);
-                if (card.hooks && !(!card.basic && this.specialEnergyNullified())) sources.push({ kind: 'energy', hooks: card.hooks, player, pokemon, card, inst });
+                if (wanted(card.hooks) && !(!card.basic && this.specialEnergyNullified())) sources.push({ kind: 'energy', hooks: card.hooks, player, pokemon, card, inst });
             });
         }));
         if (this.stadium) {
             const card = this.cardOf(this.stadium.inst);
-            if (card.hooks) sources.push({ kind: 'stadium', hooks: card.hooks, player: this.players[this.stadium.owner], pokemon: null, card, inst: this.stadium.inst });
+            if (wanted(card.hooks)) sources.push({ kind: 'stadium', hooks: card.hooks, player: this.players[this.stadium.owner], pokemon: null, card, inst: this.stadium.inst });
         }
         // プレイヤーにかかる効果（サポートの「この番」「次の相手の番」など）にも、フックを持たせられる
         this.players.forEach(player => player.effects.forEach(effect => {
-            if (effect.hooks && effect.untilTurn >= this.turn) sources.push({ kind: 'effect', hooks: effect.hooks, player, pokemon: null, card: null, inst: null, effect });
+            if (wanted(effect.hooks) && effect.untilTurn >= this.turn) sources.push({ kind: 'effect', hooks: effect.hooks, player, pokemon: null, card: null, inst: null, effect });
         }));
         return sources;
     }
 
     // 数を足し合わせるフック（最大HP・にげるためのエネルギー・ダメージの増減など）
     hookSum(name, ...args) {
-        return this.passiveSources().reduce((sum, source) => sum + (source.hooks[name]?.(this, source, ...args) ?? 0), 0);
+        return this.passiveSources({ name }).reduce((sum, source) => sum + (source.hooks[name]?.(this, source, ...args) ?? 0), 0);
     }
 
     // どれか1つでも値を返せば、その値（止める理由の文字列・true など）
     hookAny(name, ...args) {
-        for (const source of this.passiveSources()) {
+        for (const source of this.passiveSources({ name })) {
             const result = source.hooks[name]?.(this, source, ...args);
             if (result) return result;
         }
@@ -1682,8 +1685,7 @@ export default class Game {
     // 起きたことを知らせるフック（ダメージを受けた・きぜつした・番の終わり など）
     hookAll(name, ...args) {
         // 起きたことに応じて働く効果は、そのカード（特性・どうぐ・エネルギー・スタジアム・プレイヤーにかかる効果）を出どころとして動かす
-        this.passiveSources().forEach(source => {
-            if (!source.hooks[name]) return;
+        this.passiveSources({ name }).forEach(source => {
             this.withSource({ player: source.player, kind: source.kind, card: source.card, pokemon: source.pokemon }, () => source.hooks[name](this, source, ...args));
         });
     }
@@ -1691,7 +1693,7 @@ export default class Game {
     // ベンチに出せるポケモンの数（スタジアムなどのフック benchLimit で増えることがある。重ならない）
     benchLimit(player) {
         // ベンチの数を変更する効果が重なったら、少ない数が優先される
-        const limits = this.passiveSources().map(source => source.hooks.benchLimit?.(this, source, player)).filter(Boolean);
+        const limits = this.passiveSources({ name: 'benchLimit' }).map(source => source.hooks.benchLimit?.(this, source, player)).filter(Boolean);
         return limits.length > 0 ? Math.min(...limits) : BENCH_SIZE;
     }
 
@@ -1702,7 +1704,7 @@ export default class Game {
 
     // そのポケモンにつけられるポケモンのどうぐの数（フック allowSecondTool なら2、toolLimit ならその数）
     toolLimit(pokemon) {
-        const limits = this.passiveSources().map(source => source.hooks.toolLimit?.(this, source, pokemon) ?? 0);
+        const limits = this.passiveSources({ name: 'toolLimit' }).map(source => source.hooks.toolLimit?.(this, source, pokemon) ?? 0);
         return Math.max(1, this.hookAny('allowSecondTool', pokemon) ? 2 : 1, ...limits);
     }
 
@@ -1765,7 +1767,7 @@ export default class Game {
 
     // 配列を集めるフック（ポケモンのタイプを増やす、など）
     hookCollect(name, ...args) {
-        return this.passiveSources().flatMap(source => source.hooks[name]?.(this, source, ...args) ?? []);
+        return this.passiveSources({ name }).flatMap(source => source.hooks[name]?.(this, source, ...args) ?? []);
     }
 
     // ポケモンが使えるワザ（カードのワザのあとに、どうぐ・特性などのフック extraAttacks が足すワザが続く。番号は操作の index）
@@ -1809,7 +1811,26 @@ export default class Game {
 
     baseAbilitySuppressed(pokemon) {
         if (this.hasEffect(pokemon, 'abilityLock')) return true;
-        return this.passiveSources({ abilities: false }).some(source => source.hooks.suppressAbility?.(this, source, pokemon));
+        // 効果の一覧（passiveSources）は作らず、フック suppressAbility を持つカードだけを見る（CPU の先読みで、何度も調べるため）
+        const suppresses = (hooks, source) => Boolean(hooks.suppressAbility(this, source, pokemon));
+        for (const player of this.players) {
+            for (const holder of this.inPlay(player)) {
+                for (const inst of this.toolsOf(holder)) {
+                    const card = this.cardOf(inst);
+                    if (card.hooks?.suppressAbility && !this.toolSuppressed(holder, inst) && suppresses(card.hooks, { kind: 'tool', hooks: card.hooks, player, pokemon: holder, card, inst })) return true;
+                }
+                for (const inst of holder.energies) {
+                    const card = this.cardOf(inst);
+                    if (card.hooks?.suppressAbility && !(!card.basic && this.specialEnergyNullified()) && suppresses(card.hooks, { kind: 'energy', hooks: card.hooks, player, pokemon: holder, card, inst })) return true;
+                }
+            }
+            for (const effect of player.effects) {
+                if (effect.hooks?.suppressAbility && effect.untilTurn >= this.turn && suppresses(effect.hooks, { kind: 'effect', hooks: effect.hooks, player, pokemon: null, card: null, inst: null, effect })) return true;
+            }
+        }
+        if (!this.stadium) return false;
+        const card = this.cardOf(this.stadium.inst);
+        return Boolean(card.hooks?.suppressAbility) && suppresses(card.hooks, { kind: 'stadium', hooks: card.hooks, player: this.players[this.stadium.owner], pokemon: null, card, inst: this.stadium.inst });
     }
 
     // 特殊エネルギーの効果がなくなっているか（スタジアムのカードの nullifiesSpecialEnergy。シンオウ神殿）
