@@ -6,6 +6,7 @@
  *   { type: 'input', bits }   押しているボタン（1 上げ・2 下げ）
  */
 
+import { sin, cos } from './det-math.js';
 import { createRandom } from './random.js';
 
 export const FPS = 60;
@@ -106,12 +107,12 @@ export function step(state, emit) {
     else if (turn) state.g += turn * fold.rate * dt;
     else state.g += (fold.trim - state.g) * fold.rate * dt;
     state.g = clamp(state.g, -1.2, 1.15);
-    state.v = clamp(state.v + (-9.8 * Math.sin(state.g) - fold.drag * state.v * state.v) * dt, 1.5, 24);
+    state.v = clamp(state.v + (-9.8 * sin(state.g) - fold.drag * state.v * state.v) * dt, 1.5, 24);
     const wind = windAt(state, state.x);
     const before = state.x;
-    state.x += Math.max(0.5, state.v * Math.cos(state.g) + wind.along) * dt;
+    state.x += Math.max(0.5, state.v * cos(state.g) + wind.along) * dt;
     const lift = state.h >= CEILING && wind.up > 0 ? 0 : wind.up;
-    state.h = Math.min(CEILING + 4, state.h + (state.v * Math.sin(state.g) - fold.sink + lift) * dt);
+    state.h = Math.min(CEILING + 4, state.h + (state.v * sin(state.g) - fold.sink + lift) * dt);
     const ring = ringAt(state, state.ring);
     if (before < ring.x && state.x >= ring.x) {
         const through = Math.abs(state.h - ring.h) <= ring.r;

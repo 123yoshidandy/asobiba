@@ -15,4 +15,4 @@
 - `public/js/game.js`：ルールと飛び方（DOM に触れない。60分の1秒の固定の刻み。風と輪は seed で決まる）
 - `scripts/autopilot.mjs`：自動の操縦（目標に届くことの確かめ）
 - テスト：`npm test -w games/paper-plane`
-- オンライン対戦はない。CPU もいない
+- オンライン（2〜4人・CPU あり）：同じ風と輪（折り方も共通）で、1回の飛行の点を競う。制限は2分半。記録はサーバーが game.js で再生して確かめる（`public/js/race-adapter.js`・solo-race-kit）。ひとりの記録・途中の保存には数えない
