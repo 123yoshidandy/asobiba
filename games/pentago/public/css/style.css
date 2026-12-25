@@ -278,3 +278,25 @@ dialog h2:focus-visible { outline: none; }
 
 /* 低い画面では絵を小さくして、開始ボタンまで収める */
 @media (max-height: 663px) and (orientation: portrait) { #title-art .pgboard { width: min(260px, 62vw, 27dvh); } }
+
+/* 4人の盤（9×9） */
+.rule-note { margin: 0; font-size: 13px; font-weight: 800; color: var(--gold-light); }
+#screen-title #color button[hidden] { display: none; }
+#screen-title.xl #color button { padding-left: 6px; padding-right: 6px; }
+#screen-title.xl .clock-setting, #screen-title.xl .order-note { display: none; }
+.board[data-turn="3"] { --ghost: #d32f1e; }
+.board[data-turn="4"] { --ghost: #1f66d0; }
+.xl-turn { flex: none; display: flex; align-items: center; justify-content: center; gap: 14px; }
+.xl-turn[hidden] { display: none; }
+.xl-turn.waiting { visibility: hidden; }
+.xl-quads { display: grid; grid-template-columns: repeat(3, 30px); gap: 3px; }
+.xl-quads button { width: 30px; height: 30px; padding: 0; border: 2px solid var(--gold); border-radius: 6px; background: #b9854a; cursor: pointer; }
+.xl-quads button[aria-pressed="true"] { background: var(--gold-light); box-shadow: 0 0 0 2px #3a2800 inset; }
+.xl-quads button.recommended { border-color: #fff; box-shadow: 0 0 8px 2px var(--gold-light); }
+.xl-dir { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 72px; padding: 10px 0; border: 2px solid var(--gold); border-radius: 12px; background: rgba(20, 18, 42, .92); color: var(--gold-light); font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; touch-action: none; }
+.xl-dir .ico { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.xl-dir:disabled { opacity: .4; cursor: default; }
+.xl-dir.recommended { background: #6b4f00; border-color: var(--gold-light); }
+@media (orientation: landscape) and (max-height: 520px) {
+    .xl-turn { flex-direction: column; gap: 8px; align-self: center; }
+}

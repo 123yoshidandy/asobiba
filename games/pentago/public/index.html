@@ -34,6 +34,7 @@
             <div class="title-art" id="title-art" aria-hidden="true"></div>
             <h1 data-title-size="l" class="logo">ペンタゴ</h1>
             <p class="subtitle">石を置いて、盤を回して、5つ並べる</p>
+            <p class="rule-note" id="rule-note" hidden>4人の盤（9×9）</p>
             <div class="setup">
                 <div id="mode" class="segmented" role="radiogroup" aria-label="対戦">
                     <button type="button" role="radio" data-value="cpu">CPU と対戦</button>
@@ -45,13 +46,20 @@
                     <button type="button" role="radio" data-value="strong">つよい</button>
                 </div>
                 <div id="color" class="segmented cpu-only" role="radiogroup" aria-label="あなたの石">
-                    <button type="button" role="radio" data-value="1"><svg class="stone-art" viewBox="0 0 100 100" aria-hidden="true"><use href="#d-black"/></svg>黒（先手）</button>
-                    <button type="button" role="radio" data-value="2"><svg class="stone-art" viewBox="0 0 100 100" aria-hidden="true"><use href="#d-white"/></svg>白（後手）</button>
+                    <button type="button" role="radio" data-value="1"><svg class="stone-art" viewBox="0 0 100 100" aria-hidden="true"><use href="#d-black"/></svg>黒<span class="order-note">（先手）</span></button>
+                    <button type="button" role="radio" data-value="2"><svg class="stone-art" viewBox="0 0 100 100" aria-hidden="true"><use href="#d-white"/></svg>白<span class="order-note">（後手）</span></button>
+                    <button type="button" role="radio" data-value="3" class="xl-only" hidden><svg class="stone-art" viewBox="0 0 100 100" aria-hidden="true"><use href="#d-red"/></svg>赤</button>
+                    <button type="button" role="radio" data-value="4" class="xl-only" hidden><svg class="stone-art" viewBox="0 0 100 100" aria-hidden="true"><use href="#d-blue"/></svg>青</button>
                 </div>
                 <details class="more-settings" data-move-clock>
                     <summary>くわしい設定<span class="more-note"></span></summary>
                     <!-- 持ち時間の選択（clock-ui.js が作る）は、more-settings.js がここに移す -->
-                    <div class="more-body"></div>
+                    <div class="more-body">
+                        <div id="size" class="segmented" role="radiogroup" aria-label="盤">
+                            <button type="button" role="radio" data-value="standard">2人（6×6）</button>
+                            <button type="button" role="radio" data-value="xl">4人（9×9）</button>
+                        </div>
+                    </div>
                 </details>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
@@ -85,6 +93,11 @@
                     <p id="status" class="status" role="status" aria-live="polite"></p>
                 </div>
                 <div id="board" class="board"></div>
+                <div id="xl-turn" class="xl-turn waiting" hidden>
+                    <div class="xl-quads" role="group" aria-label="回す小盤"><button type="button" data-pick="0" aria-pressed="false"></button><button type="button" data-pick="1" aria-pressed="false"></button><button type="button" data-pick="2" aria-pressed="false"></button><button type="button" data-pick="3" aria-pressed="false"></button><button type="button" data-pick="4" aria-pressed="false"></button><button type="button" data-pick="5" aria-pressed="false"></button><button type="button" data-pick="6" aria-pressed="false"></button><button type="button" data-pick="7" aria-pressed="false"></button><button type="button" data-pick="8" aria-pressed="false"></button></div>
+                    <button type="button" class="turn-btn xl-dir" data-dir="ccw" data-quad=""><svg class="ico" aria-hidden="true"><use href="#i-ccw"/></svg>左に</button>
+                    <button type="button" class="turn-btn xl-dir" data-dir="cw" data-quad=""><svg class="ico" aria-hidden="true"><use href="#i-cw"/></svg>右に</button>
+                </div>
             </div>
         </section>
     </main>

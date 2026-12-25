@@ -18,7 +18,7 @@ const CPU_MOVE_MS = 700;    // 前の手の石が置かれる動きが見える�
 const SAVE_KEY = 'pentago.save';
 
 const saveSlot = createSaveSlot(SAVE_KEY, {
-    validate: (saved) => Array.isArray(saved?.players) && saved.players.length === 2 && Array.isArray(saved.commands), replay: (saved) => Game.replay(saved.players, saved.options ?? {}, saved.commands)
+    validate: (saved) => Array.isArray(saved?.players) && saved.players.length === (saved.options?.xl === true ? 4 : 2) && Array.isArray(saved.commands), replay: (saved) => Game.replay(saved.players, saved.options ?? {}, saved.commands)
 });
 
 export const loadSavedGame = () => saveSlot.load();
@@ -46,7 +46,7 @@ class LocalGameController {
     }
 
     get twoPlayers() {
-        return this.humanSeats.length === 2;
+        return this.humanSeats.length >= 2;
     }
 
     viewSeat() {

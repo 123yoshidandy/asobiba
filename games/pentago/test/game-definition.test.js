@@ -14,8 +14,8 @@ const ctxFor = (game, seat, command) => {
 describe('オンライン対戦のゲームの定義', () => {
     const create = () => definition.create({ players: [{ name: 'A' }, { name: 'B' }], settings: {}, random: createRandom(5) });
 
-    it('2人用で、操作を受け付け、記録から同じ状態を再現できる（余計な項目は記録しない）', () => {
-        expect([definition.minPlayers, definition.maxPlayers]).toEqual([2, 2]);
+    it('2人の盤では、操作を受け付け、記録から同じ状態を再現できる（余計な項目は記録しない）', () => {
+        expect([definition.minPlayers, definition.maxPlayers]).toEqual([2, 4]);
         const game = create();
         const ctx = ctxFor(game, 0, { type: 'move', sq: 14, quad: 2, dir: 'ccw', extra: 'x' });
         definition.actions.command(ctx);

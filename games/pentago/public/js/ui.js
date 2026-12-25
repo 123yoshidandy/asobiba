@@ -7,14 +7,14 @@
  * - 5つ並んだら、並んだ石を金の輪で光らせて知らせる
  */
 
-import { BLACK, WHITE, QUAD_CELLS, colorOf, rotated, inverseDir, movedTo, fiveLines, QUAD_NAMES, DIR_NAMES } from './rules.js';
+import { BLACK, WHITE, colorOf, rotated, inverseDir, movedTo, fiveLines, sizeOf, quadCells, quadNames, DIR_NAMES } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
 import { normalizeLevel } from './cpu-player.js';
-import { symbolsSvg, stoneSvg, COLOR_NAME } from './art.js';
-import { boardSvg, centerOf } from './board-svg.js';
+import { symbolsSvg, stoneSvg, COLOR_NAME, STONE_KEYS } from './art.js';
+import { boardSvg, centerOf, turnLabel } from './board-svg.js';
 import { pic } from './help-pictures.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -37,13 +37,14 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const reduceMotion = () => !Motion.enabled(); // 動きを減らす設定のとき
 
 function loadSettings(key = SETTINGS_KEY) {
-    const defaults = { mode: 'cpu', level: 'normal', color: 1 };
+    const defaults = { mode: 'cpu', level: 'normal', color: 1, board: 'standard' };
     try {
         const saved = loadJson(key, {});
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
             level: normalizeLevel(saved.level ?? defaults.level),
-            color: [1, 2].includes(saved.color) ? saved.color : defaults.color
+            color: [1, 2, 3, 4].includes(saved.color) ? saved.color : defaults.color,
+            board: saved.board === 'xl' ? 'xl' : defaults.board
         };
     } catch {
         return defaults;
@@ -81,8 +82,12 @@ class UI {
             serverUrl: getServerUrl(),
             cpuStepDelayMs: 700,
             minPlayers: 2,
-            maxPlayers: 2,
-            settings: [clockSetting(FISCHER_PRESETS), cpuLevelSetting()],
+            maxPlayers: 4,
+            settings: [
+                { key: 'board', label: '盤', options: [{ value: 'standard', label: '2人（6×6）' }, { value: 'xl', label: '4人（9×9）' }] },
+                clockSetting(FISCHER_PRESETS),
+                cpuLevelSetting()
+            ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -157,8 +162,13 @@ class UI {
     recordLocalResult(view) {
         const controller = this.controller;
         if (!controller || controller.isOnline || this.hotseat(view) || !controller.game.options.startedAt) return;
-        const outcome = view.draw ? 'draw' : view.winner === view.you ? 'win' : 'loss';
+        const outcome = view.draw ? 'draw' : this.winnersOf(view).includes(view.you) ? 'win' : 'loss';
         recordResult({ game: GAME, id: `${GAME}-${controller.game.options.startedAt}`, outcome });
+    }
+
+    // 勝った席（4人の盤は、複数のこともある）
+    winnersOf(view) {
+        return view.winners ?? (view.winner === null ? [] : [view.winner]);
     }
 
     // 同じ端末で2人が交代で打つ遊び方か（オンラインは、それぞれの端末で自分の席だけを打つ）
@@ -179,6 +189,7 @@ class UI {
         if (this.controller !== controller) this.controller?.stop();
         this.hintCmd = null;
         this.pending = null;
+        this.pickedQuad = null;
         this.awaiting = false;
         this.clearBusy();
         this.resultTimer?.();
@@ -197,12 +208,16 @@ class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { mode, level, color } = this.settings;
-        const players = mode === 'two'
-            ? [{ name: 'プレイヤー1', isCPU: false }, { name: 'プレイヤー2', isCPU: false }]
-            : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
-        if (mode === 'cpu' && color === 2) players.reverse();
-        this.startGame({ players, options: { startedAt: Date.now() } });
+        const { mode, level, color, board } = this.settings;
+        const xl = board === 'xl';
+        const seats = xl ? [0, 1, 2, 3] : [0, 1];
+        const mine = color <= seats.length ? color - 1 : 0;   // あなたの色の席
+        const players = seats.map(seat => (mode === 'two'
+            ? { name: `プレイヤー${seat + 1}`, isCPU: false }
+            : seat === mine
+                ? { name: currentUser() || 'あなた', isCPU: false }
+                : { name: xl ? `CPU${seat < mine ? seat + 1 : seat}` : 'CPU', isCPU: true, cpuLevel: level }));
+        this.startGame({ players, options: { startedAt: Date.now(), ...(xl ? { xl } : {}) } });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -244,6 +259,7 @@ class UI {
         pick('#mode', 'mode');
         pick('#cpu-level', 'level');
         pick('#color', 'color', Number);
+        pick('#size', 'board');
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
@@ -282,7 +298,12 @@ class UI {
             });
         });
         const board = $('#board');
-        board.addEventListener('click', (event) => {
+        const xlTurn = $('#xl-turn');   // 4人の盤の、回す小盤と向き
+        const areas = [board, xlTurn];
+        const listen = (type, handler) => areas.forEach(area => area.addEventListener(type, handler));
+        listen('click', (event) => {
+            const pickQuad = event.target.closest('button[data-pick]');
+            if (pickQuad) return this.onPickQuad(Number(pickQuad.dataset.pick));
             const turn = event.target.closest('.turn-btn');
             // 押したまま指を外して離したときは、決めない（キーボードの click は detail が 0）
             if (turn && event.detail > 0 && this.tapCancelled) return;
@@ -294,15 +315,15 @@ class UI {
         const preview = (event, on) => {
             const turn = event.target.closest?.('.turn-btn');
             if (!turn) return;
-            board.querySelectorAll('.quad').forEach(q => q.classList.toggle('preview', on && q.dataset.quad === turn.dataset.quad));
+            board.querySelectorAll('.quad').forEach(q => q.classList.toggle('preview', on ? q.dataset.quad === turn.dataset.quad : Number(q.dataset.quad) === this.pickedQuad));
         };
-        board.addEventListener('pointerover', (event) => preview(event, true));
-        board.addEventListener('pointerout', (event) => preview(event, false));
-        board.addEventListener('focusin', (event) => preview(event, true));
-        board.addEventListener('focusout', (event) => preview(event, false));
+        listen('pointerover', (event) => preview(event, true));
+        listen('pointerout', (event) => preview(event, false));
+        listen('focusin', (event) => preview(event, true));
+        listen('focusout', (event) => preview(event, false));
         // 押している間だけ、回した先の石の並びを薄く見せる
         let pressed = null;
-        board.addEventListener('pointerdown', (event) => {
+        listen('pointerdown', (event) => {
             pressed = event.target.closest('.turn-btn');
             this.tapCancelled = false;
             if (pressed) this.showTurnPreview(Number(pressed.dataset.quad), pressed.dataset.dir);
@@ -334,6 +355,7 @@ class UI {
             return;
         }
         this.hintCmd = null;
+        this.pickedQuad = null;
         this.pending = this.pending === sq ? null : sq;
         music.play('select');
         this.render();
@@ -344,11 +366,12 @@ class UI {
         if (!svg || !this.myTurn() || this.pending === null) return;
         const view = this.view;
         const board = [...view.board];
-        board[this.pending] = colorOf(view.current, view.firstSeat ?? 0);
+        board[this.pending] = colorOf(view.current, view.firstSeat ?? 0, view.players.length);
         const after = rotated(board, quad, dir);
-        const stones = QUAD_CELLS[quad].filter(sq => after[sq]).map(sq => {
-            const [x, y] = centerOf(sq);
-            return `<use href="#d-${after[sq] === BLACK ? 'black' : 'white'}" x="${x - 0.4}" y="${y - 0.4}" width=".8" height=".8"/>`;
+        const size = sizeOf(board);
+        const stones = quadCells(size)[quad].filter(sq => after[sq]).map(sq => {
+            const [x, y] = centerOf(sq, size);
+            return `<use href="#d-${STONE_KEYS[after[sq]]}" x="${x - 0.4}" y="${y - 0.4}" width=".8" height=".8"/>`;
         }).join('');
         this.clearTurnPreview();
         svg.querySelector(`.quad[data-quad="${quad}"]`)?.classList.add('previewing');
@@ -360,11 +383,20 @@ class UI {
         $('#board .quad.previewing')?.classList.remove('previewing');
     }
 
+    // 4人の盤：回す小盤を選ぶ（向きのボタンで決まる）
+    onPickQuad(quad) {
+        if (!this.myTurn() || this.pending === null) return;
+        this.pickedQuad = quad;
+        music.play('select');
+        this.render();
+    }
+
     // (2) 回す小盤と向きを決めて、1手として送る
     onTurn(quad, dir) {
         if (!this.myTurn() || this.pending === null) return;
         const sq = this.pending;
         this.hintCmd = null;
+        this.pickedQuad = null;
         this.awaiting = true;
         this.sentSq = sq;
         const ok = this.controller?.send({ type: 'move', sq, quad, dir });
@@ -394,11 +426,19 @@ class UI {
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
-        const { mode, level, color } = this.settings;
+        const { mode, level, board } = this.settings;
+        const xl = board === 'xl';
+        const color = !xl && this.settings.color > 2 ? 1 : this.settings.color;
         const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
         mark('#mode', mode);
         mark('#cpu-level', level);
         mark('#color', color);
+        mark('#size', board);
+        $('#screen-title').classList.toggle('xl', xl);
+        $('#mode [data-value="two"]').textContent = xl ? '4人で対戦' : '2人で対戦';
+        document.querySelectorAll('.xl-only').forEach(el => { el.hidden = !xl; });
+        const note = $('#rule-note');
+        note.hidden = !xl;
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
     }
 
@@ -429,6 +469,8 @@ class UI {
             <h3>引き分け</h3>
             <p>回した結果、<b>両方に5つ並びができたら引き分け</b>です。盤が埋まって（36個）、誰も並んでいないときも引き分けです。</p>
             ${pic('both')}
+            <p><b>4人の盤（9×9）</b>：「くわしい設定」（オンラインはロビー）で<b>4人（9×9）</b>を選ぶと、小盤<b>9枚</b>の盤を、黒・白・赤・青の順に打ちます。足りない席は CPU です。</p>
+            <p>(1) 空いているマスに石を置き、(2) 盤の下で<b>回す小盤</b>（真ん中も選べます）と<b>向き</b>を選びます。回したあとに5つ並んだ人が勝ちで、同時に何人も並んだら、その全員が勝ちです。81個で盤が埋まって誰も並ばなければ引き分けです。持ち時間は使えません。</p>
             <h3>操作</h3>
             <p>最後に置いた石には白い点、最後に回した小盤には金の枠が付きます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。</p>
             <p>終局のあとは、対局者の欄の両側の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
@@ -456,6 +498,7 @@ class UI {
         this.renderPlayers(view);
         this.renderStatus(view);
         this.renderBoard(view);
+        this.renderXlTurn(view);
         $('#undo').disabled = !view.canUndo;
         $('#hint').disabled = false;
         // ヒントと「一手戻す」はローカル対戦だけ
@@ -498,15 +541,16 @@ class UI {
     renderPlayers(view) {
         view = this.review.apply(view);   // 見返しの間は、過去の局面
         const first = view.firstSeat ?? 0;
-        $('#players').innerHTML = [0, 1].map(seat => {
+        $('#players').innerHTML = view.players.map((_, seat) => {
             const active = !view.over && view.current === seat;
             const thinking = active && view.players[seat].isCPU;
-            const won = view.over && view.winner === seat;
+            const won = view.over && this.winnersOf(view).includes(seat);
             // オンラインでは、自分の欄がどれか分かるようにする（観戦は you が null）
             const mine = Boolean(this.controller?.isOnline) && view.you === seat;
-            const color = colorOf(seat, first);
+            const color = colorOf(seat, first, view.players.length);
+            const order = view.xl ? `（${color}番手）` : color === BLACK ? '（先手）' : '（後手）';
             return `<div class="player ${active ? 'active' : ''} ${thinking ? 'thinking' : ''} ${won ? 'won' : ''}" data-seat="${seat}">
-                ${stoneSvg(color)}<span class="who"><span class="name">${mine ? 'あなた・' : ''}${escapeHtml(this.nameOf(seat))}</span><span class="goal">${COLOR_NAME[color]}${color === BLACK ? '（先手）' : '（後手）'}</span></span></div>`;
+                ${stoneSvg(color)}<span class="who"><span class="name">${mine ? 'あなた・' : ''}${escapeHtml(this.nameOf(seat))}</span><span class="goal">${COLOR_NAME[color]}${order}</span></span></div>`;
         }).join('');
     }
 
@@ -518,7 +562,7 @@ class UI {
             const who = this.hotseat(view) ? `${this.nameOf(view.current)}：` : '';
             // 相手の回し方は、動きを見逃しても分かるように添える
             const last = view.lastMove;
-            const turned = last ? `（相手は${QUAD_NAMES[last.quad]}を${DIR_NAMES[last.dir]}）` : '';
+            const turned = last ? `（${view.xl ? '直前' : '相手'}は${quadNames(sizeOf(view.board))[last.quad]}を${DIR_NAMES[last.dir]}）` : '';
             if (mine) text = this.pending === null ? `${who}① 置くマスを選んでください${turned}` : `${who}② 回す小盤と向きを選んでください`;
             else text = view.players[view.current].isCPU ? 'CPU が考えています' : `${this.nameOf(view.current)}の番です`;
         }
@@ -532,8 +576,9 @@ class UI {
         const open = new Set(mine ? view.moves : []);
         const board = this.busyBoard ?? view.board;
         const hint = this.hintCmd && mine ? this.hintCmd : null;
-        const pendingColor = colorOf(view.current, view.firstSeat ?? 0);
+        const pendingColor = colorOf(view.current, view.firstSeat ?? 0, view.players.length);
         const lastMove = view.lastMove;
+        const size = sizeOf(board);
         $('#board').innerHTML = boardSvg({
             board,
             open,
@@ -541,13 +586,41 @@ class UI {
             arrows: mine && this.pending !== null,
             hintTurn: hint && hint.sq === this.pending ? hint : null,
             hint: hint ? hint.sq : -1,
-            lastCell: lastMove ? movedTo(lastMove.sq, lastMove.quad, lastMove.dir) : -1,
+            lastCell: lastMove ? movedTo(lastMove.sq, lastMove.quad, lastMove.dir, size) : -1,
             lastQuad: lastMove ? lastMove.quad : -1,
             winLines: view.winLines,
             className: open.size ? 'mine' : '',
             label: '盤'
         });
         $('#board').dataset.turn = String(pendingColor);
+        if (size > 6 && mine && this.pickedQuad !== null) $(`#board .quad[data-quad="${this.pickedQuad}"]`)?.classList.add('preview');
+    }
+
+    // 4人の盤の、回す小盤（3×3）と向きのボタン。置くマスを決めるまでは、場所だけ取って見せない（盤の大きさが変わらないように）
+    renderXlTurn(view) {
+        const panel = $('#xl-turn');
+        panel.hidden = !view.xl || view.over;
+        if (panel.hidden) return;
+        const mine = this.myTurn();
+        const ready = mine && this.pending !== null;
+        panel.classList.toggle('waiting', !ready);
+        const hint = this.hintCmd && ready && this.hintCmd.sq === this.pending ? this.hintCmd : null;
+        const quad = ready ? this.pickedQuad ?? null : null;
+        const names = quadNames(9);
+        panel.querySelectorAll('[data-pick]').forEach(button => {
+            const q = Number(button.dataset.pick);
+            button.setAttribute('aria-pressed', String(q === quad));
+            button.setAttribute('aria-label', `${names[q]}の小盤を選ぶ`);
+            button.classList.toggle('recommended', hint?.quad === q);
+            button.disabled = !ready;
+        });
+        panel.querySelectorAll('.turn-btn').forEach(button => {
+            const { dir } = button.dataset;
+            button.dataset.quad = String(quad ?? '');
+            button.disabled = quad === null;
+            button.classList.toggle('recommended', hint?.quad === quad && hint?.dir === dir);
+            button.setAttribute('aria-label', quad === null ? `先に小盤を選ぶ（${DIR_NAMES[dir]}）` : turnLabel(quad, dir, 9));
+        });
     }
 
     // ---- 出来事の演出 ----
@@ -569,7 +642,7 @@ class UI {
             music.play(ending ? 'place' : name);
         }
         if (ending) {
-            const result = view.draw ? 'draw' : twoPlayers || view.winner === view.you ? 'win' : 'lose';
+            const result = view.draw ? 'draw' : twoPlayers || this.winnersOf(view).includes(view.you) ? 'win' : 'lose';
             setTimeout(() => music.play(result === 'draw' ? 'notify' : result), 600 + (reduceMotion() ? 0 : TURN_MS));
             this.recordLocalResult(view);
         }
@@ -592,6 +665,8 @@ class UI {
         $('#hint').disabled = true;
         // 回す前の盤（石を置いただけの盤）：今の盤の、回した小盤を逆に回して戻す
         const before = rotated(view.board, move.quad, inverseDir(move.dir));
+        this.pickedQuad = null;
+        $('#xl-turn').classList.add('waiting');
         this.busyBoard = before;
         const skipPop = skip;
         const popMs = skipPop ? 0 : POP_MS;
@@ -631,7 +706,15 @@ class UI {
         if (!v || !v.over) return;
         this.resultShown = true;
         const twoPlayers = this.hotseat(v);
-        if (v.draw) {
+        if (v.xl && !v.draw) {
+            const winners = this.winnersOf(v);
+            const colors = winners.map(seat => colorOf(seat, v.firstSeat ?? 0, 4));
+            const names = winners.map(seat => this.nameOf(seat)).join('・');
+            $('#result-title').textContent = !twoPlayers && winners.includes(v.you)
+                ? (winners.length > 1 ? 'あなたも勝ち' : 'あなたの勝ち') : `${names}の勝ち`;
+            const why = winners.length > 1 ? '同時に5つ並びができた' : v.byRotation ? 'ほかの人の回した小盤で、5つ並びができた' : '5個の石が一列に並んだ';
+            $('#result-text').innerHTML = `<span class="score">${colors.map(c => stoneSvg(c)).join('')}${why}</span>`;
+        } else if (v.draw) {
             $('#result-title').textContent = '引き分け';
             const both = v.winLines.some(l => l.color === BLACK) && v.winLines.some(l => l.color === WHITE);
             $('#result-text').innerHTML = `<span class="score">${stoneSvg(BLACK)}${stoneSvg(WHITE)}${both ? '両方に5つ並びができた' : '盤が埋まった'}</span>`;
@@ -666,7 +749,9 @@ class UI {
         this.pending = command.sq;
         music.play('select');
         this.render();
-        this.toast(`おすすめ：${QUAD_NAMES[command.quad]}の小盤を${DIR_NAMES[command.dir]}に回す（光るボタン）`);
+        this.pickedQuad = this.view.xl ? command.quad : null;
+        this.render();
+        this.toast(`おすすめ：${quadNames(sizeOf(this.view.board))[command.quad]}の小盤を${DIR_NAMES[command.dir]}に回す（光るボタン）`);
     }
 
     toast(message) {
