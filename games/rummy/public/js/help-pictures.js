@@ -6,7 +6,7 @@
  */
 
 import { cardHtml, backHtml } from './art.js';
-import { HAND_SIZES, meldShape, layoffInto, scoreRound, handPoints, cardPoints } from './game.js';
+import { HAND_SIZES, points500, meldShape, layoffInto, scoreRound, handPoints, cardPoints } from './game.js';
 
 const note = (text) => (text ? `<span class="pic-note">${text}</span>` : '');
 const row = (cards, { cls = '' } = {}) => `<span class="pic-row ${cls}">${cards.map(c => cardHtml(c, { cls: 'sm' })).join('')}</span>`;
@@ -43,6 +43,9 @@ const SCENES = {
         };
         return pic(`${lay(run, '6S', 'ランの端に足せる', '')}${lay(run, '8S', '', '続いていない')}${lay(set, '7S', '4枚目になる', '')}${caption(['足せるのは、だれの組でもよい', '足した札の分だけ、手札が減る'])}`);
     },
+
+    // ラミー500：捨て札をまとめて取る
+    five: () => pic(`${block(row(['9C', '5H', 'KD', '2S']), '捨て札（右が上）')}${arrow}${block(row(['3H', '4H', '5H']), '♥5 と上の2枚を取り、♥5 をすぐ使う')}${caption([`A は${points500('AS')}点・J Q K は${points500('KS')}点・2〜10 はその数`])}`),
 
     // 点の数え方：上がった人が、ほかの人の残りをもらう
     score: () => {

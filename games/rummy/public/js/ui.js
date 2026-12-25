@@ -9,7 +9,7 @@
 
 import {
     ROUND_CHOICES, MIN_PLAYERS, MAX_PLAYERS, cardText, sortCards, bestArrangement, canLayoff, meldShape, meldText,
-    normalizeRounds, normalizeCount, handPoints, rankOf
+    normalizeRounds, normalizeCount, handPoints, rankOf, handPoints500, takeableCards, TARGET_500
 } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
@@ -27,6 +27,8 @@ const GAME = 'rummy';
 const SETTINGS_KEY = 'rummy.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
+const RULE_NAMES = { basic: 'ラミー', 500: 'ラミー500' };
+const normalizeRule = (rule) => (rule === '500' ? '500' : 'basic');
 const SORT_MODES = { meld: '組順', rank: '数字順', suit: 'マーク順' };
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 700, draw: 420, discard: 400, meld: 800, layoff: 520 };
@@ -40,9 +42,9 @@ const without = (hand, cards) => hand.filter(c => !cards.includes(c));
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
-        return { level: normalizeLevel(saved.level), rounds: normalizeRounds(saved.rounds), count: normalizeCount(saved.count), sort: normalizeSort(saved.sort) };
+        return { level: normalizeLevel(saved.level), rounds: normalizeRounds(saved.rounds), count: normalizeCount(saved.count), sort: normalizeSort(saved.sort), rule: normalizeRule(saved.rule) };
     } catch {
-        return { level: 'normal', rounds: normalizeRounds(), count: 2, sort: 'meld' };
+        return { level: 'normal', rounds: normalizeRounds(), count: 2, sort: 'meld', rule: 'basic' };
     }
 }
 
@@ -73,6 +75,7 @@ export default class UI {
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
             settings: [
+                { key: 'rule', label: 'ルール', options: [{ value: 'basic', label: RULE_NAMES.basic }, { value: '500', label: 'ラミー500（500点まで）' }] },
                 { key: 'rounds', label: 'ラウンド', options: ROUND_CHOICES.map(n => ({ value: String(n), label: `${n}回` })) },
                 { key: 'level', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) }
             ],
@@ -156,10 +159,10 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { rounds, level, count } = this.settings;
+        const { rounds, level, count, rule } = this.settings;
         const names = [...CPU_NAMES];
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...Array.from({ length: count - 1 }, (_, i) => ({ name: names[i], isCPU: true }))];
-        this.startGame({ players, options: { rounds }, level });
+        this.startGame({ players, options: { rounds, ...(rule === '500' ? { rummy500: true } : {}) }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -180,7 +183,7 @@ export default class UI {
         this.controller = null;
         clearTimeout(this.timer);
         this.timer = null;
-        ['#round-result', '#result', '#log-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
+        ['#round-result', '#result', '#log-dialog', '#pile-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
     // ---- 固定の部品 ----
@@ -193,6 +196,7 @@ export default class UI {
             saveSettings(this.settings);
             this.renderSetup();
         });
+        choose('#rule', 'data-rule', (b) => { this.settings.rule = normalizeRule(b.dataset.rule); });
         choose('#count', 'data-count', (b) => { this.settings.count = normalizeCount(b.dataset.count); });
         choose('#level', 'data-level', (b) => { this.settings.level = normalizeLevel(b.dataset.level); });
         choose('#rounds', 'data-rounds', (b) => { this.settings.rounds = normalizeRounds(b.dataset.rounds); });
@@ -255,7 +259,13 @@ export default class UI {
             if (chip) this.pickChip(chip.dataset.cards.split(','));
         });
         $('#stock-btn').addEventListener('click', () => this.drawFrom('stock'));
-        $('#discard-btn').addEventListener('click', () => this.drawFrom('discard'));
+        $('#discard-btn').addEventListener('click', () => (this.view?.rummy500 ? this.openPile() : this.drawFrom('discard')));
+        $('#pile-list').addEventListener('click', (event) => {
+            const card = event.target.closest('button[data-take]');
+            if (!card || card.disabled) return;
+            $('#pile-dialog').close();
+            this.drawFrom('discard', card.dataset.take);
+        });
         $('#melds').addEventListener('click', (event) => {
             const meld = event.target.closest('.meld[data-meld]');
             if (meld) this.tapMeld(meld.dataset.meld);
@@ -286,6 +296,8 @@ export default class UI {
         $('#count').innerHTML = [2, 3, 4].map(n => segment('count', n, `${n}人`, n === s.count)).join('');
         $('#level').innerHTML = Object.entries(LEVELS).map(([key, label]) => segment('level', key, label, key === s.level)).join('');
         $('#rounds').innerHTML = ROUND_CHOICES.map(n => segment('rounds', n, `${n}回`, n === s.rounds)).join('');
+        $('#rule').innerHTML = Object.entries(RULE_NAMES).map(([key, label]) => segment('rule', key, label, key === s.rule)).join('');
+        $('#rounds-row').hidden = s.rule === '500';
     }
 
     renderTitleArt() {
@@ -312,10 +324,33 @@ export default class UI {
         return this.mine() && this.view.phase === 'play';
     }
 
-    drawFrom(from) {
+    drawFrom(from, card) {
         if (!this.canDraw()) return;
         this.picked = [];
-        this.controller?.send({ type: 'draw', from });
+        this.controller?.send({ type: 'draw', from, ...(card ? { card } : {}) });
+    }
+
+    // ラミー500 で、いま捨て札から取れる札（下の札から順）
+    takeable() {
+        const view = this.view;
+        return this.canDraw() ? takeableCards(view.discard, view.hand, view.table, view.stockCount) : [];
+    }
+
+    // ラミー500：捨て札の山を並べて見せる。自分が取る番なら、札を押すと、その札と上の札をまとめて取る
+    openPile() {
+        const pile = this.display?.discard ?? [];
+        if (pile.length === 0) return;
+        const can = this.takeable();
+        if (this.canDraw() && pile.length === 1 && can.length === 1) return this.drawFrom('discard', pile[0]);
+        const hint = this.hint?.command;
+        $('#pile-list').innerHTML = pile.map((card, i) => {
+            const on = can.includes(card);
+            return `<button type="button" class="pile-card ${hint?.from === 'discard' && hint.card === card ? 'recommended' : ''}" data-take="${card}" aria-label="${cardText(card)}から${pile.length - i}枚取る" ${on ? '' : 'disabled'}>${cardHtml(card)}</button>`;
+        }).join('');
+        $('#pile-note').textContent = this.canDraw()
+            ? '最後の札が一番上です。押した札と、その後ろの札をまとめて取ります。2枚以上取るときは、押した札をすぐに組に使います'
+            : '最後の札が一番上です';
+        $('#pile-dialog').showModal();
     }
 
     pickCard(card) {
@@ -347,7 +382,8 @@ export default class UI {
 
     act(act) {
         if (act === 'draw-stock') return this.drawFrom('stock');
-        if (act === 'draw-discard') return this.drawFrom('discard');
+        if (act === 'draw-discard') return this.view.rummy500 ? this.openPile() : this.drawFrom('discard');
+        if (act === 'draw-pass') return this.drawFrom('pass');
         if (!this.canPlay()) return undefined;
         const cards = this.picked;
         if (act === 'meld') {
@@ -356,6 +392,7 @@ export default class UI {
             return this.controller?.send({ type: 'meld', cards });
         }
         if (cards.length !== 1) return this.reject('捨てる札を1枚選びます');
+        if (this.view.must) return this.reject(`先に、拾った${cardText(this.view.must)}を使います`);
         if (cards[0] === this.view.taken && this.view.hand.length > 1) return this.reject('取った捨て札は、その番には捨てられません');
         this.picked = [];
         return this.controller?.send({ type: 'discard', card: cards[0] });
@@ -464,9 +501,10 @@ export default class UI {
         case 'draw': {
             const mine = event.seat === you;
             const from = rectOf(event.from === 'stock' ? $('#stock-btn .card') : $('#discard-btn .card')) ?? rectOf(event.from === 'stock' ? $('#stock-btn') : $('#discard-btn'));
-            const hand = mine && event.card ? [...this.display.hand, event.card] : this.display.hand;
+            const got = event.cards ?? [event.card];
+            const hand = mine && event.card ? [...this.display.hand, ...got] : this.display.hand;
             this.display = this.withState(event, { hand });
-            this.fresh = mine && event.from === 'discard' ? [event.card] : [];
+            this.fresh = mine && event.from === 'discard' ? [...got] : [];
             this.render();
             const html = event.card ? cardHtml(event.card) : backHtml();
             if (mine) {
@@ -565,7 +603,7 @@ export default class UI {
         }
         const c = hint.command;
         if (c.type === 'draw') {
-            $(c.from === 'stock' ? '#stock-btn' : '#discard-btn')?.classList.add('recommended');
+            if (c.from !== 'pass') $(c.from === 'stock' ? '#stock-btn' : '#discard-btn')?.classList.add('recommended');
             $(`#actions [data-act="draw-${c.from}"]`)?.classList.add('recommended');
             return;
         }
@@ -639,7 +677,7 @@ export default class UI {
 
     renderTop() {
         const d = this.display;
-        $('#round-info').textContent = d.phase === 'end' ? '結果' : `ラウンド ${d.round}/${d.rounds}`;
+        $('#round-info').textContent = d.phase === 'end' ? '結果' : d.rummy500 ? `第${d.round}回・${TARGET_500}点` : `ラウンド ${d.round}/${d.rounds}`;
     }
 
     // 席の様子（考え中）
@@ -660,7 +698,7 @@ export default class UI {
             const active = d.phase !== 'end' && d.turn === p.id;
             const backs = Array.from({ length: Math.min(p.count, 11) }, () => backHtml()).join('');
             return `<div class="seat ${active ? 'active' : ''}" data-seat="${p.id}">
-                <div class="s-line"><span class="s-name">${escapeHtml(p.name)}</span>${this.thinkingHtml(p)}<span class="s-score">${p.score}点</span></div>
+                <div class="s-line"><span class="s-name">${escapeHtml(p.name)}</span>${this.thinkingHtml(p)}<span class="s-score">${p.score}点${d.rummy500 && p.laid ? `<small>場+${p.laid}</small>` : ''}</span></div>
                 <div class="opp-hand" aria-label="手札 ${p.count}枚">${backs}</div>
             </div>`;
         }).join('');
@@ -672,7 +710,7 @@ export default class UI {
         if (!d) return;
         const draw = this.canDraw();
         const top = d.discard.at(-1);
-        const takeable = draw && top !== undefined;
+        const takeable = draw && top !== undefined && (!d.rummy500 || this.takeable().length > 0);
         const stockable = draw && d.stockCount > 0;
         const stock = $('#stock-btn');
         const discard = $('#discard-btn');
@@ -680,12 +718,14 @@ export default class UI {
         stock.innerHTML = d.stockCount > 0 ? `${backHtml()}<span class="pile-count">${d.stockCount}</span>` : '';
         discard.className = `pile ${takeable ? 'tap' : draw ? 'no' : ''}`;
         discard.innerHTML = top ? `${cardHtml(top)}<span class="pile-count">${d.discard.length}</span>` : '';
+        if (d.rummy500) discard.classList.add('open');
         let note = '';
         const turnName = d.turn === null ? '' : this.nameOf(d.turn);
         if (d.phase === 'end') note = 'ゲーム終了';
         else if (d.turn === this.view.you) {
-            note = d.phase === 'draw' ? '山札か捨て札から、1枚取ります'
-                : d.stockCount === 0 ? '山札がなくなりました。捨てると、<b>この回は終わり</b>です'
+            note = d.phase === 'draw' ? (!d.rummy500 ? '山札か捨て札から、1枚取ります' : d.stockCount > 0 ? '山札か捨て札から取ります' : '山札がありません。捨て札を<b>組に使う</b>か、終えます')
+                : d.rummy500 && d.must ? `拾った<b>${cardText(d.must)}</b>を使います`
+                : d.stockCount === 0 && !d.rummy500 ? '山札がなくなりました。捨てると、<b>この回は終わり</b>です'
                     : '出す・足す、のあと、<b>1枚捨てて</b>番を終えます';
         } else note = `<b>${escapeHtml(turnName)}</b>の番`;
         $('#field-note').innerHTML = note;
@@ -711,7 +751,9 @@ export default class UI {
         const d = this.display;
         const me = d.players[this.view.you];
         const active = d.phase !== 'end' && d.turn === me.id;
-        const points = d.hand.length > 0 ? `<span class="s-dead" title="手札の点（上がれなかったとき、相手に取られる点）">手札 <b>${handPoints(d.hand)}</b>点</span>` : '';
+        const points = d.hand.length === 0 ? ''
+            : d.rummy500 ? `<span class="s-dead" title="場に置いた札の点と、手札の点（ラウンドの終わりに引く）">場+<b>${me.laid}</b> 手札−<b>${handPoints500(d.hand)}</b></span>`
+                : `<span class="s-dead" title="手札の点（上がれなかったとき、相手に取られる点）">手札 <b>${handPoints(d.hand)}</b>点</span>`;
         $('#me').className = `me ${active ? 'active' : ''}`;
         $('#me').innerHTML = `<span class="me-name">${escapeHtml(me.name)}</span>${points}
             <button type="button" class="sort-btn" aria-label="手札の並び">${SORT_MODES[this.settings.sort]}</button>
@@ -721,7 +763,7 @@ export default class UI {
     // 手札を並べる（組順は、組ごとに間をあける）。{ rows: [[札...]...], gaps: 間をあけて始める札, melded: 組に入っている札 }
     layoutHand(hand) {
         const mode = this.settings.sort;
-        const { melds, deadwood } = bestArrangement(hand);
+        const { melds, deadwood } = bestArrangement(hand, !!this.display.rummy500);
         const melded = new Set(melds.flat());
         let groups;
         if (mode === 'meld') {
@@ -736,6 +778,8 @@ export default class UI {
             const fit = bounds.filter(b => b <= 8 && cards.length - b <= 8);
             split = fit.length > 0 ? fit.sort((a, b) => Math.abs(a - cards.length / 2) - Math.abs(b - cards.length / 2))[0] : Math.ceil(cards.length / 2);
         }
+        // ラミー500 で手札がとても多いときは、8枚ずつの段にする
+        if (cards.length > 16) return { rows: Array.from({ length: Math.ceil(cards.length / 8) }, (_, i) => cards.slice(i * 8, i * 8 + 8)), gaps, melded };
         return { rows: split < cards.length ? [cards.slice(0, split), cards.slice(split)] : [cards], gaps, melded };
     }
 
@@ -750,7 +794,7 @@ export default class UI {
                 addable ? 'addable' : '', card === this.view.taken && acting && d.hand.length > 1 ? 'taken' : ''].join(' ');
             return cardHtml(card, { cls, attrs: acting ? 'role="button"' : '' });
         };
-        $('#hand').className = `hand ${acting ? 'playable' : ''}`;
+        $('#hand').className = `hand ${acting ? 'playable' : ''} ${rows.length > 2 ? 'many' : ''}`;
         $('#hand').innerHTML = rows.map(row => `<div class="hand-row">${row.map(cardOf).join('')}</div>`).join('');
     }
 
@@ -762,7 +806,7 @@ export default class UI {
             el.innerHTML = '';
             return;
         }
-        const { melds } = bestArrangement(this.display.hand);
+        const { melds } = bestArrangement(this.display.hand, !!this.display.rummy500);
         if (melds.length === 0) {
             el.innerHTML = '<span class="assist-none">いま出せる組はありません</span>';
             return;
@@ -793,9 +837,12 @@ export default class UI {
         const label = (text, cls = '') => `<span class="act-label ${cls}">${text}</span>`;
         // 取る番の案内と、ほかの人の番は、山札の横（field-note）にだけ出す
         if (this.canDraw()) {
-            html = `<div class="act-buttons">
-                <button class="btn secondary" data-act="draw-stock" ${view.stockCount > 0 ? '' : 'disabled'}>山札から引く</button>
-                <button class="btn primary" data-act="draw-discard" ${view.discard.length > 0 ? '' : 'disabled'}>捨て札を取る</button></div>`;
+            const left = view.rummy500 && view.stockCount === 0
+                ? '<button class="btn secondary" data-act="draw-pass">この回を終える</button>'
+                : `<button class="btn secondary" data-act="draw-stock" ${view.stockCount > 0 ? '' : 'disabled'}>山札から引く</button>`;
+            const takes = view.rummy500 ? this.takeable().length > 0 : view.discard.length > 0;
+            html = `<div class="act-buttons">${left}
+                <button class="btn primary" data-act="draw-discard" ${takes ? '' : 'disabled'}>捨て札を取る</button></div>`;
         } else if (this.canPlay()) {
             const picked = this.picked;
             const shape = picked.length >= 3 ? meldShape(picked) : null;
@@ -811,8 +858,12 @@ export default class UI {
                 text = stuck ? '取った捨て札は、その番には捨てられません' : addable ? `${cardText(picked[0])}：捨てるか、光る組に足します` : `${cardText(picked[0])}を捨てます`;
                 cls = stuck ? 'warn' : '';
             } else text = 'その札は、組になりません';
+            if (view.must && !shape) {
+                text = `拾った${cardText(view.must)}を、場に出すか組に足します`;
+                cls = 'warn';
+            }
             html = `${label(text, cls)}<div class="act-buttons">
-                <button class="btn secondary" data-act="discard" ${picked.length === 1 && !stuck ? '' : 'disabled'}>捨てる</button>
+                <button class="btn secondary" data-act="discard" ${picked.length === 1 && !stuck && !view.must ? '' : 'disabled'}>捨てる</button>
                 <button class="btn primary" data-act="meld" ${shape ? '' : 'disabled'}>場に出す</button></div>`;
         }
         $('#actions').innerHTML = html;
@@ -833,7 +884,28 @@ export default class UI {
         return cards.length > 0 ? `<span class="mini-hand">${sortCards(cards, 'suit').map(c => cardHtml(c)).join('')}</span>` : '';
     }
 
+    // ラミー500 のラウンドの結果：場に置いた札の点から、手札に残った札の点を引く
+    showRound500(event, last) {
+        const you = this.view.you;
+        const players = this.view.players;
+        const signed = (n) => (n >= 0 ? `+${n}` : `−${-n}`);
+        $('#round-title').textContent = event.out === null ? '山札がなくなって終わり' : `${this.nameOf(event.out)}の上がり`;
+        $('#round-list').innerHTML = players.map((p, seat) => {
+            const tag = seat === event.out ? '上がり' : '';
+            const delta = event.deltas[seat];
+            return `<li class="wrap ${seat === you ? 'mine' : ''} ${seat === event.out ? 'winner' : ''}">
+                <span class="r-name">${escapeHtml(this.nameOf(seat))}</span>${tag ? `<span class="r-tag">${tag}</span>` : ''}
+                <span class="${delta > 0 ? 'r-plus' : 'r-zero'}">${signed(delta)}</span>
+                <b class="r-score">${event.scores[seat]}</b>
+                <span class="r-sub">場の札 ${event.laid[seat]}点 − 手札 ${event.left[seat]}点</span>${this.miniHand(event.reveal[seat])}</li>`;
+        }).join('');
+        $('#round-note').textContent = `${TARGET_500}点以上で、いちばん多い人が勝ちです`;
+        $('#next-round').textContent = last ? '結果へ' : '次のラウンドへ';
+        $('#round-result').showModal();
+    }
+
     showRoundResult(event, last) {
+        if (event.deltas) return this.showRound500(event, last);
         const players = this.view.players;
         const you = this.view.you;
         const who = event.winner === null ? '' : event.winner === you ? 'あなた' : players[event.winner].name;

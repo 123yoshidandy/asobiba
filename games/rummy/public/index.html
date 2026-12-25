@@ -35,13 +35,16 @@
             <h1 data-title-size="l" class="logo">ラミー</h1>
             <p class="subtitle">らみー</p>
             <div class="setup">
+                <div class="row"><span class="row-label">ルール</span>
+                    <div class="segment" id="rule" role="radiogroup" aria-label="ルール"></div>
+                </div>
                 <div class="row"><span class="row-label">人数</span>
                     <div class="segment" id="count" role="radiogroup" aria-label="人数"></div>
                 </div>
                 <div class="row"><span class="row-label">CPU</span>
                     <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
                 </div>
-                <div class="row"><span class="row-label">ラウンド</span>
+                <div class="row" id="rounds-row"><span class="row-label">ラウンド</span>
                     <div class="segment" id="rounds" role="radiogroup" aria-label="ラウンド数"></div>
                 </div>
                 <div class="buttons">
@@ -86,7 +89,7 @@
     </main>
 
     <!-- ラウンドの結果 -->
-    <dialog id="round-result" class="sheet">
+    <dialog id="round-result" closedby="none" class="sheet">
         <h2 id="round-title" tabindex="-1" autofocus></h2>
         <ol id="round-list" class="result-list"></ol>
         <p id="round-note" class="muted note"></p>
@@ -94,7 +97,7 @@
     </dialog>
 
     <!-- 最後の結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <ol id="result-list" class="result-list"></ol>
         <div class="buttons">
@@ -108,6 +111,14 @@
     <dialog id="log-dialog" class="sheet">
         <h2 tabindex="-1" autofocus>履歴</h2>
         <ol id="log" class="log-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- ラミー500 の捨て札の山 -->
+    <dialog id="pile-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>捨て札</h2>
+        <p id="pile-note" class="muted note"></p>
+        <div id="pile-list" class="pile-list"></div>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>
 
@@ -133,6 +144,12 @@
             <p>出す・足すで手札がなくなったら、上がりです（最後の1枚を捨てて上がってもよい）。上がった人は、<strong>ほかの人の手札に残った札の点の合計</strong>をもらいます。札の点は、A は1点、2〜10 はその数、J・Q・K は10点です。</p>
             <div data-pic="score"></div>
             <p>山札がなくなったら、捨てたあとでそのラウンドは終わりです。残った手札の点が一番少ない人が、ほかの人との差の合計をもらいます（同点なら、点は動きません）。</p>
+            <h3 data-tab="ラミー500">ラミー500</h3>
+            <p>タイトルの「ルール」（オンラインはロビー）で選ぶ遊び方です。<strong>500点以上</strong>になるまでラウンドを続けます。</p>
+            <p>手札は、2人なら13枚、3〜4人なら7枚です。捨て札は、<strong>好きな札と、その上の札をまとめて</strong>取れます。2枚以上取るときは、いちばん下の札を、すぐに場に出すか組に足します。一番上の1枚だけなら、使わなくてもかまいません。</p>
+            <div data-pic="five"></div>
+            <p>点は、自分が出した札と足した札の合計から、<strong>手札に残った札の点を引いた</strong>ものです。2〜10 はその数、J・Q・K は10点、A は15点（A 2 3 と続くランの A は1点）。点はマイナスにもなります。</p>
+            <p>手札がなくなると上がりで、ラウンドが終わります。山札がなくなったあとは、捨て札を取って組に使える人が続け、使わなければそこで終わりです。500点以上で一番多い人が勝ちです（同点なら、もう1ラウンド）。</p>
             <h3>操作</h3>
             <p>最初に「山札から引く」か「捨て札を取る」を押します（山札と捨て札を直接押しても取れます）。次に、札を押して選びます。手札の下の「出せる組」には、いま出せる組が出るので、押すとその札がまとめて選ばれます。「場に出す」で、場に出せます。</p>
             <p>場に足せる札には「＋」が付きます。その札を選ぶと、足せる組が光るので、組を押して足します。捨てるときは、札を1枚選んで「捨てる」を押します。電球のボタンで、おすすめの手が光ります。</p>
