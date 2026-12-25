@@ -476,6 +476,7 @@ const STYLE = `
   background:rgba(10,14,20,.55);font-family:inherit;touch-action:manipulation;overscroll-behavior:contain;-webkit-tap-highlight-color:transparent}
 .netplay-lobby[hidden]{display:none}
 .netplay-lobby *{box-sizing:border-box}
+.np-spectating #again{display:none!important}
 .np-card{width:min(420px,100%);max-height:100%;overflow:auto;overscroll-behavior:contain;background:var(--np-bg,#fffdf8);color:var(--np-fg,#1f2328);
   border-radius:16px;padding:18px 18px 14px;box-shadow:0 12px 40px rgba(0,0,0,.35);font-size:16px;line-height:1.5}
 .np-title{margin:0 0 12px;font-size:20px;font-weight:700;text-align:center}
@@ -887,6 +888,7 @@ export class NetplayLobby {
         clearTimeout(this.removableTimer);
         const controller = this.controller;
         this.controller = null;
+        this.markSpectating(false);
         this.settleLobby();
         this.clearSlowSend();
         controller?.settle();
@@ -907,8 +909,14 @@ export class NetplayLobby {
         this.updateEnded();
     }
 
+    // 観戦中は、結果の窓の「もう一度」（#again）を隠す（再戦を始めるのは席のある人）
+    markSpectating(on) {
+        document.documentElement?.classList?.toggle('np-spectating', on);
+    }
+
     onLobby(lobby) {
         this.pending = null;
+        this.markSpectating(Boolean(lobby.spectator));
         this.settleLobby();
         this.callbacks.onLobby(lobby);
         if (this.mode === 'closed') return;

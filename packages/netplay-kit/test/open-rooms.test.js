@@ -65,6 +65,29 @@ describe('一覧に載せる印（markOpenListing）', () => {
     });
 });
 
+describe('設定で変わる人数の上限（maxPlayersFor）', () => {
+    const pairGame = {
+        ...smallGame,
+        maxPlayers: 4,
+        maxPlayersFor: (settings) => (settings.pair ? 4 : 2),
+        settings: { defaults: () => ({ pair: false }), validate: (patch, current) => ({ ...current, pair: patch.pair === true }) }
+    };
+
+    it('上限が2人の設定では、3人目と CPU を断り、一覧から外れる。4人の設定に変えると入れる', async () => {
+        const server = createTestServer(pairGame);
+        const [a] = await server.createRoom(['あお', 'みどり']);
+        const code = a.last('joined').roomCode;
+        expect(stored(server, code).openList).toBeUndefined();
+        await a.send('addCpu');
+        expect(a.last('error').code).toBe('room_full');
+
+        await a.send('setSettings', { settings: { pair: true } });
+        expect(stored(server, code).lobbyEntry).toMatchObject({ players: 2, maxPlayers: 4 });
+        await a.send('addCpu');
+        expect(stored(server, code).players).toHaveLength(3);
+    });
+});
+
 describe('保存先の listOpenRooms', () => {
     it('メモリ：全ゲームの載せる部屋を新しい順に返し、期限切れと頭のない部屋は除く', async () => {
         const shared = new MemoryStore();

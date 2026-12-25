@@ -1191,6 +1191,16 @@ describe('NetplayLobby：相手が部屋を出て決着した窓（leaveEffect: 
         expect(lobby.ended.hidden).toBe(true);
     });
 
+    it('観戦中だけ印を付け（結果の「もう一度」を隠す）、閉じたら外す', () => {
+        const toggle = vi.fn();
+        const { lobby, room } = setup({ seat: null, spectator: true });
+        document.documentElement = { classList: { toggle } };
+        lobby.onLobby(room);
+        expect(toggle).toHaveBeenLastCalledWith('np-spectating', true);
+        lobby.close();
+        expect(toggle).toHaveBeenLastCalledWith('np-spectating', false);
+    });
+
     it('ふつうに終わった対戦と、観戦者の「もう一度」は出さない', () => {
         const normal = setup({ forfeit: undefined });
         normal.lobby.updateEnded();
