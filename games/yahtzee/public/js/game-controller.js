@@ -126,7 +126,8 @@ export default class LocalGameController {
                 won: this.game.players.length > 1 && this.game.winners.includes(this.humanSeat),
                 triple: this.game.columns > 1,
                 inOrder: !!this.game.options.inOrder,
-                handoff: !!this.game.options.handoff
+                handoff: !!this.game.options.handoff,
+                maxi: !!this.game.options.maxi
             });
             this.listeners.onRecord?.(record);
         }

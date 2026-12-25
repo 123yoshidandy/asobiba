@@ -12,15 +12,20 @@ import { runCpuStep, cpuActors, normalizeLevel, PROFILES } from '../../public/js
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
-// CPU の強さ・得点表を3列にするか・上から順にするか・もらい目（設定がない古い部屋は、1列・自由な順・もらい目なし）
+// CPU の強さ・得点表を3列にするか・上から順にするか・もらい目・マキシ（設定がない古い部屋は、1列・自由な順・もらい目なし・5個）
 const level = levelSettings(normalizeLevel, {
     base: {
-        defaults: () => ({ triple: false, inOrder: false, handoff: false }),
-        validate: (patch, current) => ({
-            triple: typeof patch?.triple === 'boolean' ? patch.triple : Boolean(current.triple),
-            inOrder: typeof patch?.inOrder === 'boolean' ? patch.inOrder : Boolean(current.inOrder),
-            handoff: typeof patch?.handoff === 'boolean' ? patch.handoff : Boolean(current.handoff)
-        })
+        defaults: () => ({ triple: false, inOrder: false, handoff: false, maxi: false }),
+        validate: (patch, current) => {
+            const maxi = typeof patch?.maxi === 'boolean' ? patch.maxi : Boolean(current.maxi);
+            return {
+                maxi,
+                // マキシは1列だけ
+                triple: !maxi && (typeof patch?.triple === 'boolean' ? patch.triple : Boolean(current.triple)),
+                inOrder: typeof patch?.inOrder === 'boolean' ? patch.inOrder : Boolean(current.inOrder),
+                handoff: typeof patch?.handoff === 'boolean' ? patch.handoff : Boolean(current.handoff)
+            };
+        }
     }
 });
 
@@ -33,7 +38,7 @@ export default level.remember({
     settings: level,
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
-    create: ({ players, random, settings }) => new Game(players, { seed: Math.floor(random() * 2 ** 32), triple: Boolean(settings?.triple), inOrder: Boolean(settings?.inOrder), handoff: Boolean(settings?.handoff) }),
+    create: ({ players, random, settings }) => new Game(players, { seed: Math.floor(random() * 2 ** 32), triple: Boolean(settings?.triple), inOrder: Boolean(settings?.inOrder), handoff: Boolean(settings?.handoff), maxi: Boolean(settings?.maxi) }),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
     persist: (game) => game.persist(),

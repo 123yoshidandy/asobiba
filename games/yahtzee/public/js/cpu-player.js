@@ -10,10 +10,11 @@
  * - 3列では、欄の値に列の倍率を掛け、列と欄の組から一番よいものを選ぶ
  * - 上から順では、記入できる欄が列ごとに1つなので、その欄の点の期待値で残し方を選ぶ（ふつうは、残し方の見積もりに揺れを混ぜる）
  * - もらい目：もらった出目の見込みが、振るよりどれだけ良いかで決める。1局に1度なので、早いうちは大きく良いときだけもらう
+ * - マキシ（サイコロ6個）：同じ方法で、欄の目安だけ別に持つ。取っておいた振り直しを使うときは、SAVED_ROLL_COST 点の値打ちがあるものとして見る
  * - やさしい：1手ごとに 85% は「でたらめ」（残す目も書く欄も無作為）。残りの 15% だけ、期待値を計算せず、一番多い目（ストレートが見えたら続いた目）を残し、点数が一番高い欄に書く
  */
 
-import { CATEGORIES, UPPER, faceOf, pointsFor, legalCategories, countsOf, sheetsOf } from './game.js';
+import { UPPER, ROLLS, faceOf, pointsFor, legalCategories, countsOf, sheetsOf, isMaxiSheet, bonusAtOf, upperBonusOf } from './game.js';
 import { createRandom, hashSeed } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
@@ -26,10 +27,25 @@ export const BASELINE = {
 // つよいの目安：1人で遊んだ平均の点が高くなるように調整した値（1・2・3の目は、後に取っておく価値を高く見る）
 export const STRONG_BASELINE = { ...BASELINE, ones: 5.1, twos: 10.1, threes: 13.4, fours: 12.2, fives: 15.7, sixes: 17.4, threeKind: 21.7, fourKind: 13.1, fullHouse: 22.6, smallStraight: 29.5, largeStraight: 32.7, yahtzee: 16.9, chance: 22 };
 
+// マキシの目安（20の欄）。つよいは、自分で何局も遊んだ平均に寄せた値
+export const MAXI_BASELINE = {
+    ones: 2.4, twos: 6.3, threes: 10.3, fours: 14.5, fives: 18.5, sixes: 22.5,
+    onePair: 10.5, twoPairs: 17, threePairs: 9, threeKind: 13, fourKind: 12, fiveKind: 9,
+    smallStraight: 10, largeStraight: 13, fullStraight: 9, fullHouse: 19, villa: 8, tower: 9, chance: 27, yahtzee: 9
+};
+export const MAXI_STRONG_BASELINE = {
+    ones: 2.8, twos: 6.7, threes: 10.5, fours: 14.9, fives: 19.5, sixes: 23.6,
+    onePair: 10.6, twoPairs: 18.7, threePairs: 13.3, threeKind: 14.5, fourKind: 16.2, fiveKind: 7.6,
+    smallStraight: 11.2, largeStraight: 15.6, fullStraight: 10.4, fullHouse: 22, villa: 11.3, tower: 15.3, chance: 27.3, yahtzee: 19.5
+};
+// 取っておいた振り直し1回を使う値打ち（点）。残りの手番が少ないときは小さくする
+export const SAVED_ROLL_COST = 3;
+const MAX_PLANNED_ROLLS = 8;
+
 export const PROFILES = {
     easy: { greedy: true, noise: 6, randomRate: 0.85 },
     normal: { bonusWeight: 0.5, noise: 4 },
-    strong: { bonusWeight: 1.2, noise: 0, baseline: STRONG_BASELINE },
+    strong: { bonusWeight: 1.2, noise: 0, baseline: STRONG_BASELINE, maxiBaseline: MAXI_STRONG_BASELINE, maxiBonusWeight: 1.8 },
     random: { random: true } // でたらめに選ぶ（強さを測る比較用）
 };
 
@@ -59,6 +75,7 @@ export function stateOf(game, seat) {
         rollsLeft: game.rollsLeft,
         rolled: game.hasRolled(),
         ...(game.options.inOrder && { inOrder: true }),
+        ...(game.options.maxi && { saved: player.saved, later: game.rounds - game.round }), // later：このあとの自分の手番の数
         ...(game.canTake() && game.turn === seat && { take: [...game.lastDice], turnsLeft: game.rounds - game.round, turns: game.rounds })
     };
 }
@@ -83,7 +100,7 @@ export function runCpuStep(game, seat, profile) {
         console.error(error);
     }
     if (command && game.applyCommand(seat, command)) return true;
-    if (!game.hasRolled()) return game.applyCommand(seat, { type: 'roll', keep: [false, false, false, false, false] });
+    if (!game.hasRolled()) return game.applyCommand(seat, { type: 'roll', keep: game.dice.map(() => false) });
     const column = Array.from({ length: game.columns }, (_, i) => i).find(i => game.legal(i).length > 0) ?? 0;
     return game.applyCommand(seat, { type: 'score', category: game.legal(column)[0], column });
 }
@@ -108,30 +125,30 @@ function multisets(size) {
     return list;
 }
 
-const keyOf = (counts) => counts.reduce((key, n, face) => (face === 0 ? 0 : key * 6 + n), 0);
+const keyOf = (counts) => counts.reduce((key, n, face) => (face === 0 ? 0 : key * 7 + n), 0);
 const diceOf = (counts) => counts.flatMap((n, face) => Array(face === 0 ? 0 : n).fill(face));
-const FACTORIAL = [1, 1, 2, 6, 24, 120];
+const FACTORIAL = [1, 1, 2, 6, 24, 120, 720];
 
-let tables = null;
+const cache = new Map();
 
-// HANDS：5個の組（252）、KEEPS：残す組（0〜5個、462）とその振った結果（手の番号と確率）、subKeeps：手ごとに選べる残し方
-function getTables() {
-    if (tables) return tables;
-    const hands = multisets(5).map(counts => ({ counts, dice: diceOf(counts) }));
+// HANDS：n 個の組（5個は252、6個は462）、KEEPS：残す組（0〜n 個）とその振った結果（手の番号と確率）、subKeeps：手ごとに選べる残し方
+function getTables(n) {
+    if (cache.has(n)) return cache.get(n);
+    const hands = multisets(n).map(counts => ({ counts, dice: diceOf(counts) }));
     const handIndex = new Map(hands.map((h, i) => [keyOf(h.counts), i]));
     const keeps = [];
     const keepIndex = new Map();
-    for (let size = 0; size <= 5; size++) {
+    for (let size = 0; size <= n; size++) {
         multisets(size).forEach(counts => {
             keepIndex.set(keyOf(counts), keeps.length);
             keeps.push({ counts, size, outcomes: [] });
         });
     }
     keeps.forEach(keep => {
-        const rolled = 5 - keep.size;
+        const rolled = n - keep.size;
         multisets(rolled).forEach(roll => {
-            const ways = FACTORIAL[rolled] / roll.slice(1).reduce((p, n) => p * FACTORIAL[n], 1);
-            const hand = keep.counts.map((n, face) => n + roll[face]);
+            const ways = FACTORIAL[rolled] / roll.slice(1).reduce((p, c) => p * FACTORIAL[c], 1);
+            const hand = keep.counts.map((c, face) => c + roll[face]);
             keep.outcomes.push([handIndex.get(keyOf(hand)), ways / 6 ** rolled]);
         });
     });
@@ -143,14 +160,15 @@ function getTables() {
                 list.push(keepIndex.get(keyOf(counts)));
                 return;
             }
-            for (let n = 0; n <= hand.counts[face]; n++) {
-                counts[face] = n;
+            for (let c = 0; c <= hand.counts[face]; c++) {
+                counts[face] = c;
                 fill(face + 1);
             }
         })(1);
         return list;
     });
-    tables = { hands, handIndex, keeps, subKeeps, full: hands.map(h => keepIndex.get(keyOf(h.counts))) };
+    const tables = { hands, handIndex, keeps, subKeeps, full: hands.map(h => keepIndex.get(keyOf(h.counts))) };
+    cache.set(n, tables);
     return tables;
 }
 
@@ -159,11 +177,12 @@ function getTables() {
 const sigmoid = (x) => 1 / (1 + Math.exp(-x));
 
 // 上段ボーナスを取れる見込み（upper：上段の合計、openUpper：空いている上段の欄）
-export function bonusChance(upper, openUpper) {
-    if (upper >= 63) return 1;
+export function bonusChance(upper, openUpper, maxi = false) {
+    const need = bonusAtOf(maxi);
+    if (upper >= need) return 1;
     if (openUpper.length === 0) return 0;
-    const par = openUpper.reduce((s, c) => s + 3 * faceOf(c), 0);
-    const surplus = upper + par - 63;
+    const par = openUpper.reduce((s, c) => s + (maxi ? 4 : 3) * faceOf(c), 0);
+    const surplus = upper + par - need;
     return sigmoid((surplus + 1) / (2 + 2.2 * Math.sqrt(openUpper.length)));
 }
 
@@ -171,15 +190,18 @@ export function bonusChance(upper, openUpper) {
 function makeValuer(scores, profile, random, factor = 1) {
     const upper = UPPER.reduce((s, c) => s + (scores[c] ?? 0), 0);
     const openUpper = UPPER.filter(c => scores[c] === null);
-    const before = bonusChance(upper, openUpper);
+    const maxi = isMaxiSheet(scores);
+    const before = bonusChance(upper, openUpper, maxi);
+    const baseline = maxi ? (profile.maxiBaseline ?? MAXI_BASELINE) : (profile.baseline ?? BASELINE);
     // 揺れは欄ごとに1回だけ決める（同じ手番の中で、判断がぶれないように）
-    const jitter = Object.fromEntries(CATEGORIES.map(c => [c, profile.noise ? (random() * 2 - 1) * profile.noise : 0]));
+    const jitter = Object.fromEntries(Object.keys(scores).map(c => [c, profile.noise ? (random() * 2 - 1) * profile.noise : 0]));
     return (dice, category) => {
         const { points, bonus } = pointsFor(scores, dice, category);
-        let value = points - (profile.baseline ?? BASELINE)[category];
+        let value = points - baseline[category];
         if (profile.bonusWeight && UPPER.includes(category)) {
-            const after = bonusChance(upper + points, openUpper.filter(c => c !== category));
-            value += profile.bonusWeight * 35 * (after - before);
+            const after = bonusChance(upper + points, openUpper.filter(c => c !== category), maxi);
+            const weight = maxi ? (profile.maxiBonusWeight ?? profile.bonusWeight) : profile.bonusWeight;
+            value += weight * upperBonusOf(maxi) * (after - before);
         }
         return value * factor + bonus + jitter[category];
     };
@@ -224,7 +246,7 @@ function stateRandom(state) {
 
 // 期待値で、振り直すなら残し方を、振らないなら記入する欄を選ぶ
 export function planTurn(state, profile = PROFILES.strong, random = stateRandom(state)) {
-    const { hands, handIndex, keeps, subKeeps, full } = getTables();
+    const { hands, handIndex, keeps, subKeeps, full } = getTables(state.dice.length);
     const sheets = sheetsOf(state);
     const valuers = sheets.map((scores, i) => makeValuer(scores, profile, random, i + 1));
     const scoreNow = hands.map(h => bestCategory(sheets, h.dice, valuers, state.inOrder));
@@ -233,9 +255,14 @@ export function planTurn(state, profile = PROFILES.strong, random = stateRandom(
     // values[h]：手 h から、残りの振り直しを最善に使ったときの値
     let values = scoreNow.map(s => s.value);
     let expected = null;
-    for (let r = 1; r <= state.rollsLeft; r++) {
+    // 取っておいた分（saved）を使う振り直しは、値打ちを引く。全部残すのは、振らないので引かない
+    const saved = state.saved ?? 0;
+    const cost = SAVED_ROLL_COST * Math.min(1, (state.later ?? 0) / 4);
+    const offset = Math.max(0, state.rollsLeft - MAX_PLANNED_ROLLS);
+    for (let r = 1; r <= state.rollsLeft - offset; r++) {
         const prev = values;
-        expected = keeps.map(keep => keep.outcomes.reduce((s, [h, p]) => s + p * prev[h], 0));
+        const pay = r + offset <= saved ? cost : 0;
+        expected = keeps.map(keep => keep.outcomes.reduce((s, [h, p]) => s + p * prev[h], 0) - (keep.size < state.dice.length ? pay : 0));
         values = hands.map((_, h) => Math.max(...subKeeps[h].map(k => expected[k])));
     }
     // 上から順は欄の揺れが効かないので、揺れのある強さは残し方の見積もりを揺らす
@@ -261,7 +288,7 @@ export const TAKE_MARGIN = 26;
 
 // もらう値打ち：もらった出目から2回振り直せるときの見込み − 振って始めるときの見込み
 export function takeGain(state, profile = PROFILES.strong, random = stateRandom(state)) {
-    const { hands, handIndex, keeps, subKeeps } = getTables();
+    const { hands, handIndex, keeps, subKeeps } = getTables(state.take.length);
     const sheets = sheetsOf(state);
     const valuers = sheets.map((scores, i) => makeValuer(scores, profile, random, i + 1));
     let values = hands.map(h => bestCategory(sheets, h.dice, valuers, state.inOrder).value);
@@ -300,7 +327,7 @@ function greedyKeep(dice) {
     // 一番多い目（同じなら大きい目）を残す
     let face = 6;
     for (let f = 6; f >= 1; f--) if (counts[f] > counts[face]) face = f;
-    if (counts[face] === 5) return null;
+    if (counts[face] === dice.length) return null;
     return dice.map(d => d === face);
 }
 
@@ -324,7 +351,7 @@ function greedyCategory(sheets, dice, random, noise, inOrder) {
 export function decide(state, random, profile = PROFILES.normal) {
     if (!state.rolled) {
         if (state.take && wantsTake(state, random, profile)) return { type: 'take' };
-        return { type: 'roll', keep: [false, false, false, false, false] };
+        return { type: 'roll', keep: state.dice.map(() => false) };
     }
     if (profile.random || (profile.randomRate && random() < profile.randomRate)) {
         if (state.rollsLeft > 0 && random() < 0.5) {
