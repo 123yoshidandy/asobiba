@@ -1873,8 +1873,10 @@ class Game {
         this.log('ゲームが終了しました');
 
         // 結果をログに記録
-        scores.forEach((score, index) => {
-            this.log(`${index + 1}位: ${score.player.name} - ${score.points}点`);
+        scores.forEach((score) => {
+            // 点も手番の数も同じなら、同じ順位（勝ちを分け合う）
+            const rank = scores.findIndex(s => s.points === score.points && s.player.turnsTaken === score.player.turnsTaken) + 1;
+            this.log(`${rank}位: ${score.player.name} - ${score.points}点`);
         });
 
         // 勝者と結果を記録
