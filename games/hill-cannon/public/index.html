@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#14233a">
+    <title>丘ごえ砲台</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="丘ごえ砲台">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <main id="app">
+        <section id="screen-title" class="screen">
+            <div class="title-bar">
+                <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><img class="portal-logo" src="js/asobiba-logo.svg" alt="" width="32" height="32"></a>
+                <div class="title-tools">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn feedback-link" href="../feedback/?game=hill-cannon" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+                </div>
+            </div>
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 data-title-size="l" class="logo">丘ごえ砲台</h1>
+            <p class="subtitle">角度と力で撃ち合う</p>
+            <div class="setup">
+                <div id="mode" class="segmented" role="radiogroup" aria-label="対戦">
+                    <button type="button" role="radio" data-value="cpu">CPU と対戦</button>
+                    <button type="button" role="radio" data-value="two">2人で対戦</button>
+                </div>
+                <div id="count" class="segmented" role="radiogroup" aria-label="人数">
+                    <button type="button" role="radio" data-value="2">2人</button>
+                    <button type="button" role="radio" data-value="3">3人</button>
+                    <button type="button" role="radio" data-value="4">4人</button>
+                </div>
+                <div id="level" class="segmented" role="radiogroup" aria-label="CPU の強さ">
+                    <button type="button" role="radio" data-value="easy">やさしい</button>
+                    <button type="button" role="radio" data-value="normal">ふつう</button>
+                    <button type="button" role="radio" data-value="strong">つよい</button>
+                </div>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn primary" hidden>続きから</button>
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+            </div>
+        </section>
+
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></button>
+                <span class="turn-info"></span>
+                <button id="result-open" type="button" class="btn secondary end-btn" hidden>結果</button>
+                <button type="button" id="hint" class="icon-btn" aria-label="ヒント" title="おすすめ"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>
+                <button type="button" id="open-log" class="icon-btn" aria-label="履歴" title="履歴"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r=".6" fill="currentColor"/><circle cx="4" cy="12" r=".6" fill="currentColor"/><circle cx="4" cy="18" r=".6" fill="currentColor"/></svg></button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=hill-cannon" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="scoreboard" class="scoreboard"></div>
+            <div class="weather"><span id="round"></span><span id="wind"></span></div>
+            <div id="status" class="status" role="status" aria-live="polite"></div>
+            <div id="stage" class="stage">
+                <canvas id="field" aria-label="丘と砲台"></canvas>
+                <div id="callout" class="callout" role="status" aria-live="polite"></div>
+            </div>
+            <div class="controls">
+                <div class="control-row">
+                    <span class="meter-label">角度</span>
+                    <button type="button" id="angle-left" class="step" aria-label="左へ1度">◀</button>
+                    <input id="angle" type="range" min="5" max="175" step="1" value="90" aria-label="角度">
+                    <button type="button" id="angle-right" class="step" aria-label="右へ1度">▶</button>
+                    <span id="angle-text" class="meter-val"></span>
+                </div>
+                <div class="control-row">
+                    <span class="meter-label">力</span>
+                    <button type="button" id="power-down" class="step" aria-label="力を1下げる">−</button>
+                    <input id="power" type="range" min="10" max="100" step="1" value="50" aria-label="力">
+                    <button type="button" id="power-up" class="step" aria-label="力を1上げる">＋</button>
+                    <span id="power-text" class="meter-val"></span>
+                </div>
+                <div class="control-row fire-row">
+                    <div id="weapon" class="segmented" role="radiogroup" aria-label="弾">
+                        <button type="button" role="radio" data-value="normal">通常弾</button>
+                        <button type="button" role="radio" data-value="big">大玉</button>
+                    </div>
+                    <button type="button" id="fire" class="btn primary">撃つ</button>
+                    <button type="button" id="skip" class="btn ghost" hidden>早送り</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <dialog id="log-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>履歴</h2>
+        <ol id="log" class="log-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <div id="result-board" class="result-board"></div>
+        <p id="result-detail" class="result-detail"></p>
+        <div class="buttons">
+            <button id="look" class="btn ghost">盤を見る</button>
+            <button id="again" class="btn primary">もう一度</button>
+        </div>
+        <div class="buttons"><button id="result-home" class="link">ホーム</button></div>
+    </dialog>
+
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>丘の向こうの砲台を撃ち合い、<strong>最後まで残った人</strong>の勝ちです。体力は100、2〜4人で遊びます。</p>
+            <div id="help-pic"></div>
+            <h3 data-tab="撃ち方">撃ち方</h3>
+            <p><strong>角度</strong>と<strong>力</strong>を決めて「撃つ」を押します。下のつまみと矢印のほか、戦場を指でなぞっても決められます。飛ぶ道は表示されません。</p>
+            <p>前に撃った角度と力は残るので、落ちた場所を見て少しずつ直します。</p>
+            <h3 data-tab="風と弾">風と弾</h3>
+            <p><strong>風</strong>は、全員が1発ずつ撃つ「回」ごとに変わります。矢印の向きへ弾が流されます。</p>
+            <p>直撃は通常弾で40、大玉で55の傷です。離れるほど減ります。<strong>大玉</strong>は爆発が大きく、1人2発までです。自分の弾でも傷を受けます。</p>
+            <h3 data-tab="地形">地形</h3>
+            <p>当たった所は丸く<strong>削れます</strong>。足もとを削られて高く落ちた砲台も傷を受けます。</p>
+            <h3 data-tab="終わり">終わり</h3>
+            <p>体力が0になった砲台は脱落です。全員が12発撃っても決まらないときは、体力の多い人の勝ちです。全員が同時に倒れたら、撃った人のほかの勝ちです。</p>
+            <p>電球は、おすすめの角度と力をつまみに入れます（端末の中の対戦だけ）。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "version": "0.2.0",
+  "dir": "public/js",
+  "files": {
+    "public/js/base-ui.js": "6085229d9864d61b9a30b57307d585d36aefb1c3482d36b5924ea09a8a11cdb7",
+    "public/js/controller.js": "8fd12616ba30eb9f0f90938983ea84fd53baa6712f7f06382964d58c062c2731",
+    "public/js/core.js": "b7c96b5f8d05e0ad6a338d7763891758b321d12a6b7ddbcac5ef4c9bb6807f7b"
+  }
+}
