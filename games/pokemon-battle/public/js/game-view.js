@@ -5,13 +5,14 @@
  */
 
 import { MAX_ROUNDS } from './data.js';
-import { attackOptions, key } from './rules.js';
+import { attackOptions, key, isAttack } from './rules.js';
 
 const unitView = (u, own) => ({
     ...u,
     types: [...u.types],
     stats: { ...u.stats },
     moves: [...u.moves],
+    ...(u.stages ? { stages: { ...u.stages } } : {}),
     rules: own ? u.rules.map(r => ({ ...r })) : null
 });
 
@@ -24,7 +25,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         round: game.round,
         maxRounds: MAX_ROUNDS,
         actors: game.actors(),
-        map: { id: game.map.id, name: game.map.name, blocks: game.map.blocks.map(b => [...b]) },
+        ...(game.ver >= 2 ? { ver: game.ver } : {}),
+        map: structuredClone(game.map),
         players: game.players.map((p, i) => ({ name: p.name, isCPU: p.isCPU, ready: !!game.teams[i] })),
         sides: game.sides ? game.sides.map((side, s) => ({ units: side.units.map(u => unitView(u, s === seat)) })) : null,
         result: game.result ? { ...game.result, scores: [...game.result.scores], left: [...game.result.left] } : null,
@@ -49,7 +51,9 @@ export function rivalAttacks(view) {
 
 // 押した相手への攻撃の下書き { target, to, move, exp }。今の行き先から届けばそこから、届かなければ届くマスへ動く。届かなければ null
 export function planAttack(view, seat, sel, target) {
-    const moves = sel.move === null ? [0, 1] : [sel.move];
+    // 技を選んでいなければ、ダメージを与える技のうち、いちばん効くもの
+    const own = view.sides[seat].units[sel.unit].moves;
+    const moves = sel.move === null ? own.map((id, m) => m).filter(m => isAttack(own[m])) : [sel.move];
     const usable = (o) => o.target === target && moves.includes(o.move);
     const here = attackOptions(view, seat, sel.unit, new Map([[key(sel.to), { ...sel.to, steps: 0 }]])).filter(usable);
     const pick = here.sort((a, b) => b.exp - a.exp)[0]

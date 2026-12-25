@@ -19,4 +19,13 @@ describe('CPU の強さ', () => {
         expect(a.wins).toBeGreaterThan(a.losses * 2);
         expect(b.wins).toBeGreaterThan(b.losses);
     });
+
+    it('版2でも、つよいはふつうに6割以上勝ち、平均ターンが短すぎない', () => {
+        const r = runMatches({ a: 'strong', b: 'normal', games: 20, seedBase: 300, rules: 2 });
+        const even = runMatches({ a: 'strong', b: 'strong', games: 20, seedBase: 400, rules: 2 });
+        expect(r.stuck + even.stuck).toBe(0);
+        expect(r.wins).toBeGreaterThanOrEqual(12);
+        expect(even.rounds / 20).toBeGreaterThan(5);
+        expect(even.rounds / 20).toBeLessThan(11);
+    });
 });

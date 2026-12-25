@@ -1,0 +1,62 @@
+/**
+ * 技・状態・見込みを、画面に出す文にする（版2）
+ */
+
+import { MOVES, EFFECTS, STATUSES, STAGE_NAMES } from './data.js';
+
+const stageText = (boost) => Object.entries(boost).map(([k, n]) => `${STAGE_NAMES[k]}${n > 0 ? '+' : ''}${n}`).join('・');
+
+// 追加効果（なければ空）
+export function effectText(moveId) {
+    const move = MOVES[moveId];
+    if (move.boost) return `自分の${stageText(move.boost)}（毎ターン1ずつ戻る）`;
+    if (move.heal) return 'HPを半分回復';
+    if (move.protect) return '次の自分の番まで技を受けない（続けて使えない）';
+    if (move.status) return `相手を${STATUSES[move.status].name}にする`;
+    const e = EFFECTS[moveId];
+    if (!e) return '';
+    if (e.sure) return '必ず当たる';
+    if (e.recoil) return `反動：与えた量の1/${Math.round(1 / e.recoil)}`;
+    if (e.status) return `${e.chance}%で${STATUSES[e.status].name}`;
+    return e.self ? `${e.chance}%で自分の${stageText(e.self)}` : `${e.chance}%で相手の${stageText(e.foe)}`;
+}
+
+export const moveNumbers = (moveId) => {
+    const m = MOVES[moveId];
+    if (m.self) return '補助・自分に使う';
+    if (m.cat === 'st') return `補助 命中${m.acc} 射程${m.range}`;
+    return `威力${m.power} 命中${m.acc} 射程${m.range}`;
+};
+
+const effLabel = (eff) => (eff === 0 ? 'こうかなし' : eff > 1 ? `ばつぐん×${eff}` : eff < 1 ? `いまひとつ×${eff}` : '等倍');
+
+// 攻撃の前の見込み（rules.js の forecast）を、2行の文にする
+export function forecastText(moveId, f) {
+    if (f.guarded) return ['相手はまもっている（効かない）'];
+    if (MOVES[moveId].cat === 'st') return [`命中${f.acc}%`, effectText(moveId)];
+    const ko = f.ko === 'sure' ? '当たればたおせる' : f.ko === 'maybe' ? '乱数しだいでたおせる' : 'たおせない';
+    const first = [`予想 ${f.low}〜${f.high}`, `命中${f.acc}%`, effLabel(f.eff), ...(f.stab ? ['タイプ一致'] : [])].join('・');
+    const effect = EFFECTS[moveId]?.sure ? '' : effectText(moveId);
+    return [first, [ko, effect].filter(Boolean).join('・')];
+}
+
+// 状態・能力の段階・まもるの説明（版2のポケモン。なければ空の配列）
+export function conditionText(u) {
+    if (!u.stages) return [];
+    const list = [];
+    if (u.status) list.push(`${STATUSES[u.status].name}（${STATUSES[u.status].text}）`);
+    const stages = Object.entries(u.stages).filter(([, n]) => n !== 0);
+    if (stages.length) list.push(stageText(Object.fromEntries(stages)));
+    if (u.guard) list.push('まもっている');
+    if (u.stuck) list.push('このフェイズは動けない');
+    return list;
+}
+
+// 盤のコマに付ける小さな印（文字）
+export function unitMarks(u) {
+    if (!u.stages) return '';
+    const up = Object.values(u.stages).some(n => n > 0);
+    const down = Object.values(u.stages).some(n => n < 0);
+    return (u.status ? `<i class="mark st-${u.status}">${STATUSES[u.status].mark}</i>` : '')
+        + (up || down || u.guard ? `<i class="mark buff">${u.guard ? '守' : ''}${up ? '↑' : ''}${down ? '↓' : ''}</i>` : '');
+}
