@@ -4,6 +4,7 @@
 
 import UI from './ui.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
+import { renderHelpPictures } from './help-pictures.js';
 
 preventZoom();
 
@@ -14,3 +15,6 @@ ui.showTitle();
 window.__app = ui;
 
 registerServiceWorker();
+
+// 遊び方の図
+renderHelpPictures(document.getElementById('help'));

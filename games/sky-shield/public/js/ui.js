@@ -6,6 +6,9 @@ import * as rules from './game.js';
 import Shell, { $, fitCanvas, boardContext, artContext } from './shell.js';
 import { draw } from './render.js';
 import { music } from './music.js';
+import { initVibrate, vibrate, MISS } from './vibrate.js';
+
+initVibrate('sky-shield.vibrate');
 
 export default class UI extends Shell {
     constructor() {
@@ -42,9 +45,13 @@ export default class UI extends Shell {
 
     onEvent(event) {
         if (event.type === 'fire') music.play('select');
-        if (event.type === 'kill') music.play('capture');
+        if (event.type === 'kill') {
+            music.play('capture');
+            vibrate(10);
+        }
         if (event.type === 'house') {
             music.play('error');
+            vibrate(MISS);
             const text = `家がこわれました。残り ${this.state.houses.filter(Boolean).length} 軒`;
             this.message(text);
             this.addLog(text);

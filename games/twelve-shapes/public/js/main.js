@@ -12,6 +12,7 @@ import { guardStart, notifyBrokenSave } from './safe-storage.js';
 import { music } from './music.js';
 import { sendResult } from './send-result.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
+import { renderHelpPictures } from './help-pictures.js';
 
 const DRAG_PX = 8;
 
@@ -413,3 +414,6 @@ showTitle();
 // 確かめるときに、ページの外から状態を見られるようにする
 window.__app = app;
 registerServiceWorker();
+
+// 遊び方の図
+renderHelpPictures(document.getElementById('help'));

@@ -147,3 +147,13 @@ button.seat { font: inherit; color: inherit; text-align: left; cursor: pointer; 
 #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { order: -1; box-sizing: border-box; flex: 0 0 auto; align-self: center; justify-self: center; grid-column: 1 / -1; width: 328px; max-width: 100%; min-height: 44px; }
 #screen-title :has(> :is(#resume, #resume-button, #continue):is(.primary, .btn-primary):not([hidden], .hidden)) > :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn, #start-round) { flex: 1 1 auto; align-self: auto; justify-self: stretch; grid-column: auto; width: auto; }
 @media (max-height: 500px) { #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { width: 200px; } }
+
+/* ---- 遊び方の図（js/help-pictures.js） ---- */
+.fig { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 100%; margin: 6px 0 12px; }
+.fig-panel { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 8px; box-sizing: border-box; max-width: 100%; padding: 8px; border-radius: 10px; background: rgba(0, 0, 0, .28); }
+.fig-panel canvas { display: block; }
+.fig-nowrap { flex-wrap: nowrap; gap: 2px; }
+.fig-cap { max-width: 100%; font-size: 13px; line-height: 1.55; text-align: center; }
+.fig-group { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.fig-note { font-size: 11px; line-height: 1.4; text-align: center; }
+.fig .card { --cw: 56px; --ch: 72px; }

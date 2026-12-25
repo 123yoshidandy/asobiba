@@ -3,6 +3,7 @@
 import TableUI, { $, escapeHtml } from './table-ui.js';
 import { music } from './music.js';
 import { MIN_PLAYERS, MAX_PLAYERS, ROUNDS, SUITS, isNumber, suitOf, numberOf, cardName, winnerIndex } from './game.js';
+import { renderHelpPictures } from './help-pictures.js';
 
 const ICONS = {
     E: '<path d="M5 21V4M5 5h13l-3 4 3 4H5" fill="none" stroke="currentColor" stroke-width="2"/>',
@@ -25,6 +26,7 @@ export default class UI extends TableUI {
     constructor() {
         super({ title: 'ぴたり海賊団', min: MIN_PLAYERS, max: MAX_PLAYERS, defaultCount: 4 });
         $('#title-art').innerHTML = ['g14', 'P1', 'K', 'M1'].map(c => cardHtml(c)).join('');
+        renderHelpPictures($('#help'), cardHtml);
     }
 
     resetSelection() {

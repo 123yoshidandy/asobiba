@@ -3,6 +3,7 @@
 import TableUI, { $, escapeHtml } from './table-ui.js';
 import { music } from './music.js';
 import { MIN_PLAYERS, MAX_PLAYERS, COURSES, RIDERS, RIDER_NAMES, TIRED, valueOf } from './game.js';
+import { renderHelpPictures } from './help-pictures.js';
 
 const MARKS = { r: '粘', s: '瞬' };
 const cardHtml = (card, { cls = '', tag = 'div', attrs = '' } = {}) => `<${tag} class="card ${card === TIRED ? 'tired' : ''} ${cls}" ${tag === 'button' ? 'type="button"' : ''} ${attrs} aria-label="${card === TIRED ? '疲れの' : ''}${valueOf(card)}">
@@ -16,6 +17,7 @@ export default class UI extends TableUI {
             settings: [{ key: 'course', label: 'コース', default: 'plain', options: [['plain', '平原'], ['pass', '峠'], ['hills', '丘'], ['coast', '海'], ['summit', '山頂']] }]
         });
         $('#title-art').innerHTML = [3, 5, 9].map(c => cardHtml(c)).join('');
+        renderHelpPictures($('#help'));
     }
 
     resetSelection() {

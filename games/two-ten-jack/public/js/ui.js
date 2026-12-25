@@ -3,6 +3,7 @@
 import TableUI, { $, escapeHtml } from './table-ui.js';
 import { music } from './music.js';
 import { MIN_PLAYERS, MAX_PLAYERS, SUITS, SUIT_NAMES, SPEC, rankName, cardName, pointsOf, winnerIndex } from './game.js';
+import { renderHelpPictures } from './help-pictures.js';
 
 export function cardHtml(card, { cls = '', tag = 'div' } = {}) {
     const red = card[0] === 'H' || card[0] === 'D';
@@ -21,6 +22,7 @@ export default class UI extends TableUI {
             settings: [{ key: 'target', label: '勝負', default: '16', options: [['16', '16点'], ['31', '31点'], ['1', '1局']] }]
         });
         $('#title-art').innerHTML = ['H10', SPEC, 'C11', 'H2'].map(c => cardHtml(c)).join('');
+        renderHelpPictures($('#help'), cardHtml);
     }
 
     resetSelection() {

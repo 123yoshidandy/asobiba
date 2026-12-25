@@ -53,7 +53,7 @@
         </section>
     </main>
 
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <p id="result-note" class="note"></p>
         <ol id="result-list" class="result-list"></ol>
@@ -76,10 +76,12 @@
             <p>同じ絵の牌を<strong>3枚ずつ、3組</strong>そろえると「あがり」です。決めた局数を遊んで、点がいちばん多い人の勝ちです。</p>
             <h3>順番</h3>
             <p>手は9枚。自分の番に1枚引いて10枚になり、要らない1枚を捨てます。引いた1枚で3組そろったら「あがり」（ツモ）を押せます。ほかの人が捨てた牌で3組そろうときは「ロン」と言えます（見送ってもかまいません）。</p>
+            <div data-pic="win"></div>
             <h3>絵と仲間</h3>
             <p>絵は9種類で、3つの仲間に分かれます。くだもの（りんご・みかん・ぶどう）、のりもの（くるま・ふね・ひこうき）、いきもの（ねこ・さかな・ことり）。それぞれ9枚ずつで、そのうち1枚はキラキラ（★）です。</p>
             <h3>役と点</h3>
             <table class="yaku"><tbody><tr><th>そろった（3枚組×3）</th><td>20点</td></tr><tr><th>3つの仲間から1組ずつ</th><td>+30</td></tr><tr><th>同じ絵が2組</th><td>+40</td></tr><tr><th>3組とも同じ仲間（同じ絵あり）</th><td>+50</td></tr><tr><th>仲間の3種類を1組ずつ</th><td>+80</td></tr><tr><th>9枚とも同じ絵</th><td>+200</td></tr><tr><th>キラキラの牌 1枚ごと</th><td>+10</td></tr></tbody></table>
+            <div data-pic="yaku"></div>
             <h3>点のやりとり</h3>
             <p>ロンは、あがった人が点をもらい、捨てた人が同じ点を失います。ツモは、ほかの人が点を分けて失います。山がなくなったら、その局は引き分けです。</p>
             <h3>操作</h3>

@@ -155,6 +155,12 @@ export default class UI extends Shell {
         $('#hint').disabled = !this.canAct();
     }
 
+    // 観戦している人には「もう一度」を出さない
+    showResult() {
+        $('#again').hidden = this.view.you === null;
+        super.showResult();
+    }
+
     outcome(view) {
         if (view.winner === 'draw') return 'draw';
         return view.winner === view.you ? 'win' : 'loss';

@@ -6,6 +6,9 @@ import * as rules from './game.js';
 import Shell, { $, fitCanvas, boardContext, artContext } from './shell.js';
 import { draw, W, H } from './render.js';
 import { music } from './music.js';
+import { initVibrate, vibrate, HIT, MISS } from './vibrate.js';
+
+initVibrate('goldfish-scoop.vibrate');
 
 const LIFT_PX = 44;   // 指で隠れないように、紙を指より上に出す
 
@@ -72,10 +75,12 @@ export default class UI extends Shell {
         if (event.type === 'tear') {
             this.pointer = null;
             music.play('error');
+            vibrate(MISS);
             this.message(event.left ? `紙が破れました。残り ${event.left} 枚` : '紙が破れました');
         }
         if (event.type === 'lift' && event.kinds.length) {
             music.play('gain');
+            vibrate(HIT);
             const points = event.kinds.reduce((sum, kind) => sum + rules.KINDS[kind].points, 0);
             this.message(event.kinds.length === 1 ? `${rules.KINDS[event.kinds[0]].name}をすくった！ +${points}点` : `${event.kinds.length}匹すくった！ +${points}点`);
         }

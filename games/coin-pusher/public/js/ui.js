@@ -6,10 +6,12 @@ import * as rules from './game.js';
 import Shell, { $, fitCanvas, boardContext, artContext } from './shell.js';
 import { draw, drawItem } from './render.js';
 import { music } from './music.js';
+import { renderHelpPictures } from './help-pictures.js';
 
 export default class UI extends Shell {
     constructor() {
         super(rules);
+        renderHelpPictures(document.getElementById('help'));
         this.canvas = $('board');
         this.counts = true;
         this.bind();

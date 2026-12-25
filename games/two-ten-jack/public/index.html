@@ -53,7 +53,7 @@
         </section>
     </main>
 
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <p id="result-note" class="note"></p>
         <ol id="result-list" class="result-list"></ol>
@@ -76,8 +76,10 @@
             <p>52枚のトランプで1対1。取った札の点を合計して、先に<strong>16点</strong>（31点・1局にも変えられます）に届いた人の勝ちです。札を取るとプラスになることも、マイナスになることもあります。</p>
             <h3>点のある札</h3>
             <ul class="points"><li><b class="plus">ハートの2・10・J</b> 各+5点</li><li><b class="minus">クラブの2・10・J</b> 各−5点</li><li><b class="plus">スペードの2・10・J・A</b> 各+1点</li><li><b class="plus">ダイヤの6</b> +1点</li></ul>
+            <div data-pic="points"></div>
             <h3>出し方</h3>
             <p>6枚ずつ配り、残りは山札です。親でない人から先に出します。後の人は<strong>同じマークがあれば必ず出し</strong>、なければ<strong>切り札（ハート）があれば必ず出します</strong>。どちらもなければ何でも出せます。ハートがいちばん強く、次に最初のマークの強い順（A・K・Q…2）です。</p>
+            <div data-pic="follow"></div>
             <h3>山札</h3>
             <p>勝った人が先に1枚、負けた人が次に1枚引いて、勝った人が次を出します。山札がなくなっても出し方の決まりは同じで、手札がなくなるまで続けます。</p>
             <h3>スペードのA</h3>

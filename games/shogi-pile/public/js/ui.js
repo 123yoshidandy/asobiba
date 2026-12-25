@@ -8,6 +8,7 @@ import { KINDS, MAX_PATH } from './game.js';
 import { BOARD, R, TICK_MS, LIMIT, startDrag, stepDrag, encodePath, decodePath, distance } from './physics.js';
 import { CPU_OPTIONS } from './cpu-player.js';
 import { music } from './music.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { currentUser } from './netplay/user-stats.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 
@@ -47,6 +48,7 @@ export default class UI extends Shell {
         });
         const art = [['gin', 30, 62, -30], ['kyo', 82, 58, 25], ['ou', 55, 40, 4]].map(([kind, x, y, turn], id) => pieceSvg({ id, kind, x, y, turn })).join('');
         $('#title-art').innerHTML = `<svg viewBox="0 0 110 90" width="160" height="130" aria-hidden="true">${art}</svg>`;
+        renderHelpPictures($('#help'), pieceSvg);
         this.bindDrag();
     }
 

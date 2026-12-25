@@ -25,7 +25,7 @@ export function wobble(tower) {
 const blockRect = (x, y, w, grip, cls, dots) => `<rect class="wood g${grip} ${cls}" x="${x + 2}" y="${y + 2}" width="${w - 4}" height="${ROW - 4}" rx="8"/>${dots ? Array.from({ length: grip }, (_, i) => `<circle class="grip-dot" cx="${x + w / 2 + (i - (grip - 1) / 2) * 22}" cy="${y + ROW / 2}" r="7"/>`).join('') : ''}`;
 
 // axis 0：正面（左右 x が見える）、1：横（前後 y が見える）
-function towerSvg(view, axis, sel, ghost) {
+export function towerSvg(view, axis, sel, ghost) {
     const tower = view.tower;
     const rows = tower.length + (ghost ? 1 : 0);
     const height = rows * ROW + 26;

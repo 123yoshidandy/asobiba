@@ -282,3 +282,6 @@ dialog h2:focus-visible { outline: none; }
     .info { order: -1; }
     .pad { align-self: end; }
 }
+.pic-column { flex-direction: column; }
+.pic-group { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 100%; }
+.pic-note { font-size: 12px; line-height: 1.5; text-align: center; }
