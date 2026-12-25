@@ -336,6 +336,8 @@ export default class UI {
             const p = view.players[row.seat];
             return `<li class="${view.winners.includes(p.id) ? 'winner' : ''} ${p.id === view.you ? 'mine' : ''}"><span class="r-place">${row.place}位</span><span class="r-name">${escapeHtml(p.name)}</span><span class="r-card">${row.detail}</span></li>`;
         }).join('');
+        // 観戦している人には「もう一度」を出さない
+        $('#again').hidden = view.you === null;
         $('#result').showModal();
     }
 

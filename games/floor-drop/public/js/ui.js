@@ -423,6 +423,8 @@ class UI {
         const reason = v.reason === 'repeat' ? '同じ局面が3回出ました'
             : v.reason === 'limit' ? `${MAX_TURNS}番で決着がつきませんでした` : REASON_TEXT[v.reason] ?? '';
         $('#result-text').innerHTML = `<small>${reason}</small>`;
+        // 観戦している人には「もう一度」を出さない
+        $('#again').hidden = Boolean(this.controller?.lobby?.spectator);
         $('#result').showModal();
     }
 
