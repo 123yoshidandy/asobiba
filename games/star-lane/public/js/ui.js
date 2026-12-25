@@ -129,10 +129,11 @@ export default class UI {
 
     // ---------- 始まりと終わり ----------
 
-    startGame() {
+    // level を渡すのは「もう一度」「最初から」（今の回と同じ難しさ。続きからは、タイトルの選択と違うことがある）
+    startGame(level = this.level) {
         saveResume('save', null);
-        this.enter(createGame(createSeed(), this.level));
-        this.addLog(`${LEVEL_LABELS[this.level]}で出発した`);
+        this.enter(createGame(createSeed(), level));
+        this.addLog(`${LEVEL_LABELS[level]}で出発した`);
     }
 
     continueGame() {
@@ -468,7 +469,9 @@ export default class UI {
         document.querySelectorAll('.level-btn').forEach(b => b.addEventListener('click', () => this.setLevel(b.dataset.level)));
         guardStart($('start'), () => (this.savedGame() ? {} : null), () => this.startGame());
         $('resume').addEventListener('click', () => this.continueGame());
-        $('again').addEventListener('click', () => { $('result').close(); this.startGame(); });
+        $('again').addEventListener('click', () => { $('result').close(); this.startGame(this.state?.level); });
+        // 結果の窓は Esc や「戻る」で閉じない（開き直すボタンがない）
+        $('result').addEventListener('cancel', (e) => e.preventDefault());
         $('result-home').addEventListener('click', () => this.showTitle());
         $('pause').addEventListener('click', () => this.pause());
         $('resume-game').addEventListener('click', () => $('menu-dialog').close());
@@ -477,7 +480,7 @@ export default class UI {
             const action = this.menuAction;
             this.menuAction = null;
             if ($('screen-game').hidden) return;
-            if (action === 'new') this.startGame();
+            if (action === 'new') this.startGame(this.state?.level);
             else this.resume();
         });
         $('home').addEventListener('click', () => {
