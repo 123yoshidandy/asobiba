@@ -6,6 +6,7 @@
 import * as rules from './game.js';
 import Shell, { $, artContext } from './shell.js';
 import { music } from './music.js';
+import { saveResume } from './storage.js';
 
 export default class UI extends Shell {
     constructor() {
@@ -22,7 +23,11 @@ export default class UI extends Shell {
         $('undo').addEventListener('click', () => this.command({ type: 'undo' }));
         $('add').addEventListener('click', () => this.command({ type: 'add' }));
         $('hint').addEventListener('click', () => this.showHint());
-        $('give-up').addEventListener('click', () => this.command({ type: 'end' }));
+        // 「終える」が出ると「書き足す」が左へ寄り、二度押しが「終える」に当たるので、出た直後は受け付けない
+        $('give-up').addEventListener('click', (e) => {
+            if (e.detail > 0 && performance.now() - this.stuckAt < 400) return;
+            this.command({ type: 'end' });
+        });
         this.bind();
     }
 
@@ -126,6 +131,8 @@ export default class UI extends Shell {
         this.render();
         this.updateHud();
         this.persist();
+        // 1手もない所まで戻すと、土台の保存は書かず、戻す前の途中が残る。ここで書き直す
+        if (command.type === 'undo' && !state.log.length && !this.isOnline) saveResume('save', state);
         this.race?.changed();
         if (state.phase !== 'play') this.startLoop();
     }
@@ -170,7 +177,9 @@ export default class UI extends Shell {
         $('add').textContent = `書き足す（あと${state.adds}回）`;
         $('add').disabled = !rules.canAdd(state);
         $('undo').disabled = !state.log.length;
-        $('give-up').hidden = !stuck || this.isOnline;
+        const hidden = !stuck || this.isOnline;
+        if ($('give-up').hidden && !hidden) this.stuckAt = performance.now();
+        $('give-up').hidden = hidden;
         $('message').textContent = stuck ? (this.isOnline ? '手詰まりです' : '手詰まりです。戻すか、終えるかを選びます') : !rules.pairsOf(state.cells).length && state.phase === 'play' ? '組がありません。書き足しましょう' : '同じ数か、足して10の2つを消す';
     }
 
