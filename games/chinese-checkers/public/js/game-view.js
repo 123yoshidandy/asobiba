@@ -38,6 +38,7 @@ export function createGameView(game, seat, { since = 0, orient } = {}) {
         phase: game.phase,
         ply: game.ply,
         myTurn,
+        ...(game.longJump ? { longJump: true } : {}),
         lastMove: game.lastMove ? { seat: game.lastMove.seat, path: [...game.lastMove.path] } : null,
         // 最近の手（CPU が同じ動きの繰り返しを避けるために使う）
         trail: game.trail.map(t => ({ ...t })),

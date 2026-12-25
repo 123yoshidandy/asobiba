@@ -13,14 +13,21 @@ import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-playe
 import { validPlayerCount } from '../../public/js/rules.js';
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
-const level = levelSettings(normalizeLevel);
+// 跳び方（'short'・'long'＝長跳び）。設定がない古い部屋は short
+const jumpOf = (value) => (value === 'long' ? 'long' : 'short');
+const level = levelSettings(normalizeLevel, {
+    base: {
+        defaults: () => ({ jump: 'short' }),
+        validate: (patch, current) => ({ jump: jumpOf(patch && Object.hasOwn(patch, 'jump') ? patch.jump : current?.jump) })
+    }
+});
 
 export default {
     minPlayers: 2,
     maxPlayers: 6,
     allowCpu: true,
 
-    // ロビーで CPU の強さを選ぶ
+    // ロビーで CPU の強さと跳び方を選ぶ
     settings: level,
     perfectInformation: true,
 
@@ -31,7 +38,7 @@ export default {
     // 最初に動く席は beginMatch が決めた firstSeat（毎回ランダム）。席順は変えない
     create: ({ players, settings, firstSeat }) => new Game(
         level.players(players, settings),
-        { firstSeat: firstSeat ?? 0, blockedWin: true }
+        { firstSeat: firstSeat ?? 0, blockedWin: true, ...(jumpOf(settings?.jump) === 'long' ? { longJump: true } : {}) }
     ),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する

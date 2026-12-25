@@ -130,7 +130,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 
 #screen-title { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; }
 #title-art { padding: 8px 10px; border-radius: 14px; background: rgba(0, 0, 0, .28); box-shadow: inset 0 0 0 1px rgba(240, 198, 74, .16), 0 6px 18px rgba(0, 0, 0, .4); }
-#title-art .starboard { width: min(250px, 62vw, 36dvh); height: auto; }
+#title-art .starboard { width: min(250px, 62vw, 30dvh); height: auto; }
+.rule-note { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-left: 8px; color: var(--muted); font-size: 13px; }
 .logo { margin: 8px 0 0; color: var(--gold); font-weight: 800; font-size: min(36px, 8.6vw); letter-spacing: .08em; text-indent: .08em; white-space: nowrap; text-shadow: 0 3px 0 rgba(0, 0, 0, .5); }
 .subtitle { margin: -2px 0 8px; color: var(--muted); font-size: 15px; letter-spacing: .12em; text-indent: .12em; }
 .setup { display: flex; flex-direction: column; align-items: center; gap: 10px; }
