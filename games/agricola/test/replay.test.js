@@ -32,8 +32,8 @@ function playOut(n, seed, levels = ['normal', 'easy']) {
 }
 
 describe('記録からの再現', () => {
-    it('操作の記録から、最後の状態まで同じに作り直せる（1〜4人、JSON を通しても）', () => {
-        for (const n of [1, 2, 3, 4]) {
+    it('操作の記録から、最後の状態まで同じに作り直せる（1〜5人、JSON を通しても）', () => {
+        for (const n of [1, 2, 3, 4, 5]) {
             for (const seed of [1, 7]) {
                 const game = playOut(n, seed);
                 expect(game.isOver()).toBe(true);

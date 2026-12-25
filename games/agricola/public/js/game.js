@@ -1,5 +1,5 @@
 /**
- * アグリコラ（ファミリー版、1〜4人）の進行
+ * アグリコラ（ファミリー版、1〜5人）の進行
  * DOM に依存しないので、ブラウザ・テスト・オンライン対戦のサーバーのどこでも動く
  * 受け付けた操作を commands に記録し、Game.replay で同じゲームを再現できる（ラウンドカードの順はシードから決まる）
  *
@@ -27,7 +27,7 @@ import { cookRates, bakeFood, crafts } from './cooking.js';
 import { scoreBreakdown } from './scoring.js';
 
 export const MIN_PLAYERS = 1;
-export const MAX_PLAYERS = 4;
+export const MAX_PLAYERS = 5;
 const MAX_LOGS = 500;
 const MAX_EVENTS = 60;
 const HOUSE_NAME = { wood: '木の家', clay: 'レンガの家', stone: '石の家' };
@@ -45,7 +45,7 @@ const cellsOk = (list) => Array.isArray(list) && list.every(c => Number.isIntege
 export default class Game {
     // players: [{ name, isCPU, cpuLevel }]、options: { seed }
     constructor(players, options = {}) {
-        if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は1〜4人です');
+        if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は1〜5人です');
         const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         this.options = { seed };
@@ -270,6 +270,7 @@ export default class Game {
                 return hasAll(p.res, cost) ? null : `改築には${goodsText(cost)}が要ります`;
             }
             case 'family':
+                if (this.round < (SPACES[id].from ?? 1)) return `${SPACES[id].from}ラウンドから使えます`;
                 if (p.members >= MAX_FAMILY) return '家族は5人までです';
                 return farm.rooms.length > p.members ? null : '家族より多い部屋が要ります';
             case 'urgent': return p.members < MAX_FAMILY ? null : '家族は5人までです';
@@ -340,6 +341,46 @@ export default class Game {
                         say(goodsText(goods));
                     }
                 };
+            case 'accTake':
+                return {
+                    recorded: {},
+                    run: () => {
+                        const goods = { ...this.goods[id] };
+                        Object.entries(space.take).forEach(([k, v]) => { goods[k] = (goods[k] ?? 0) + v; });
+                        this.goods[id] = {};
+                        this.gain(p, goods);
+                        say(goodsText(goods));
+                    }
+                };
+            case 'beasts': {
+                const animal = command.res;
+                if (!ANIMALS.includes(animal)) return '動物を選んでください';
+                if (animal === 'cattle' && p.food < 1) return '牛には食料1が要ります';
+                const food = { sheep: 1, boar: 0, cattle: -1 }[animal];
+                return {
+                    recorded: { res: animal },
+                    run: () => {
+                        p.food += food;
+                        say(`${GOOD_NAME[animal]}1${food > 0 ? '・食料1' : food < 0 ? '、食料1を払う' : ''}`);
+                        this.addAnimals(p, { [animal]: 1 });
+                    }
+                };
+            }
+            case 'roomTravel': {
+                if (command.res === 'food') {
+                    return {
+                        recorded: { res: 'food' },
+                        run: () => {
+                            const goods = this.goods[id];
+                            this.goods[id] = {};
+                            this.gain(p, goods);
+                            say(goodsText(goods));
+                        }
+                    };
+                }
+                if (!Array.isArray(command.rooms) || command.rooms.length !== 1 || command.stables?.length) return '部屋を1つか、旅芸人の食料を選んでください';
+                return this.planBuild(p, { rooms: command.rooms }, say);
+            }
             case 'animal':
                 return {
                     recorded: {},
@@ -405,6 +446,7 @@ export default class Game {
             case 'urgent': {
                 if (p.members >= MAX_FAMILY) return '家族は5人までです';
                 if (space.kind === 'family' && farm.rooms.length <= p.members) return '家族より多い部屋が要ります';
+                if (this.round < (space.from ?? 1)) return `${space.from}ラウンドから使えます`;
                 return {
                     recorded: {},
                     run: () => {
