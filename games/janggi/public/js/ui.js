@@ -286,7 +286,7 @@ class UI {
                 this.render();
             } else this.controller?.send({ type: 'setup', formation: this.formation });
         });
-        $('#pass').addEventListener('click', () => this.pass());
+        $('#pass').addEventListener('click', (event) => this.pass(event));
         $('#board').addEventListener('click', (event) => {
             const cell = event.target.closest('[data-sq]');
             if (cell) this.onCell(Number(cell.dataset.sq));
@@ -350,10 +350,13 @@ class UI {
     }
 
     // 休む（向かい合いを受ける）。2回押しで決める
-    pass() {
+    pass(event) {
         if (!this.myTurn() || !this.view.canPass) return;
+        // 素早い二度押しは、確かめたことにしない
+        if (this.passArmed && event?.detail > 0 && performance.now() - this.passArmedAt < 400) return;
         if (!this.passArmed) {
             this.passArmed = true;
+            this.passArmedAt = performance.now();
             this.render();
             return;
         }

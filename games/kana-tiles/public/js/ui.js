@@ -81,12 +81,15 @@ export default class UI extends Shell {
         } else if (tap === 'swap') this.tapSwap();
         else if (tap === 'pass') {
             if (this.passing) {
+                // 素早い二度押しは、確かめたことにしない
+                if (performance.now() - this.passingAt < 400) return;
                 this.resetDraft();
                 this.controller.send({ type: 'pass' });
                 return;
             }
             this.resetDraft();
             this.passing = true;
+            this.passingAt = performance.now();
         }
         this.render();
     }

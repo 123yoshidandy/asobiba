@@ -205,6 +205,13 @@ export default class UI {
         const tap = (event) => {
             const el = event.target.closest('[data-cmd], [data-square], [data-swap], [data-end]');
             if (!el || el.disabled) return;
+            // 操作した直後に、同じ場所へ出た別のボタンを2回目の押しで押さないようにする。同じ操作のくり返しは通す（キーボードは detail が 0）
+            const key = el.dataset.cmd ?? el.dataset.end;
+            if (key !== undefined) {
+                if (event.detail > 0 && performance.now() - this.sentAt < 400 && key !== this.sentKey) return;
+                this.sentAt = performance.now();
+                this.sentKey = key;
+            }
             if (el.dataset.end === 'result') return $('#result').showModal();
             if (el.dataset.end === 'again') return $('#again').click();
             if (el.dataset.cmd) return this.send(JSON.parse(el.dataset.cmd));

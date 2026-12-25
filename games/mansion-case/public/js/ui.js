@@ -204,7 +204,7 @@ export default class UI {
             music.play('select');
             this.renderPick();
         });
-        $('#pick-ok').addEventListener('click', () => this.confirmPick());
+        $('#pick-ok').addEventListener('click', (event) => this.confirmPick(event));
         document.querySelectorAll('dialog').forEach(dialog => {
             dialog.querySelector('.close')?.addEventListener('click', () => dialog.close());
             if (dialog.id === 'result') {
@@ -217,6 +217,8 @@ export default class UI {
         const tap = (event) => {
             const el = event.target.closest('[data-cmd], [data-tap], [data-end], [data-open]');
             if (!el || el.disabled) return undefined;
+            // 操作した直後の2回目の押しは、同じ場所に出た次のボタンに当たるので捨てる（キーボードは detail が 0）
+            if ((el.dataset.cmd || el.dataset.end) && event.detail > 0 && performance.now() - this.sentAt < 400) return undefined;
             if (el.dataset.end === 'result') return $('#result').showModal();
             if (el.dataset.end === 'again') return $('#again').click();
             if (el.dataset.cmd) return this.send(JSON.parse(el.dataset.cmd));
@@ -270,16 +272,18 @@ export default class UI {
         $('#pick-ok').textContent = ask ? '尋ねる' : this.armed ? 'もう一度押すと決定' : 'これで答える';
     }
 
-    confirmPick() {
+    confirmPick(event) {
         const { suspect, tool, room } = this.draft;
         if (this.pickMode === 'ask') {
             $('#pick').close();
             this.send({ type: 'ask', room: this.sel.room, suspect, tool });
             return;
         }
-        // 取り消せないので、2回押しで決める
+        // 取り消せないので、2回押しで決める。素早い二度押しは、確かめたことにしない
+        if (this.armed && event?.detail > 0 && performance.now() - this.armedAt < 400) return;
         if (!this.armed) {
             this.armed = true;
+            this.armedAt = performance.now();
             this.renderPick();
             return;
         }
@@ -324,6 +328,7 @@ export default class UI {
         this.hint = null;
         this.sel = {};
         this.draft = {};
+        this.sentAt = performance.now();
         this.controller.send(command);
     }
 
