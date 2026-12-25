@@ -14,6 +14,7 @@
 
 import { createSeed, createRandom } from './random.js';
 import { CELLS, EACH, GOODS, GOOD, BAD, zoneOf, legalMoves, isValidSetup, cellName } from './rules.js';
+import { withClock } from './clock-kit.js';
 
 export const PLAYERS = 2;
 export const MAX_PLIES = 200;
@@ -24,7 +25,7 @@ export const COMMAND_FIELDS = { setup: ['good'], move: ['from', 'to'] };
 
 const TYPE_NAME = { [GOOD]: '良いおばけ', [BAD]: '悪いおばけ' };
 
-export default class Game {
+class Game {
     // players: [{ name, isCPU, cpuLevel }]（席0：下側、席1：上側）、options: { seed }
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
@@ -200,3 +201,6 @@ export default class Game {
         return game;
     }
 }
+
+// 持ち時間（options.clock。clock-kit.js）。並べる間は時計を動かさず、対戦の手番の側が時間切れなら負け
+export default withClock(Game, { setup: (game) => game.phase === 'setup' });

@@ -7,6 +7,9 @@
  */
 
 import { CELLS, SIDE, EACH, GOODS, GOOD, BAD, EXITS, zoneOf, cellName } from './rules.js';
+import Game from './game.js';
+import { createGameView } from './game-view.js';
+import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, ghostSvg, typeName, miniBoard } from './art.js';
@@ -18,6 +21,8 @@ import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
+import { withClockUI, clockSetting } from './clock-ui.js';
+import { FISCHER_PRESETS } from './clock-kit.js';
 
 const GAME = 'ghost-duel';
 
@@ -45,7 +50,7 @@ function loadSettings(key = SETTINGS_KEY) {
     }
 }
 
-export default class UI {
+class UI {
     constructor() {
         this.settings = loadSettings();
         this.controller = null;
@@ -57,6 +62,7 @@ export default class UI {
         this.anim = null;       // 直前に動いたおばけ { from, to }
         this.resultTimer = null;
         this.resultShown = false;
+        this.review = createReview({ fields: ['pieces', 'board', 'history', 'lost', 'ply', 'phase', 'current'] });   // 終局のあとの見返し
         $('#symbols').innerHTML = symbolsSvg();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。2人で、足りない席は CPU
         this.online = new NetplayLobby({
@@ -66,7 +72,7 @@ export default class UI {
             cpuStepDelayMs: 750,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [cpuLevelSetting()],
+            settings: [clockSetting(FISCHER_PRESETS), cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -137,6 +143,7 @@ export default class UI {
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
         this.view = null;
+        this.review.reset();
         this.anim = null;
         this.resultShown = false;
         $('#screen-title').hidden = true;
@@ -172,6 +179,7 @@ export default class UI {
     }
 
     stopGame() {
+        this.review.reset();
         this.controller?.stop();
         this.controller = null;
         this.clearTransient();
@@ -179,6 +187,10 @@ export default class UI {
     }
 
     bindStatic() {
+        $('#screen-game').addEventListener('click', (event) => {
+            const delta = reviewStepOf(event);
+            if (delta) this.stepReview(delta);
+        });
         $('#cpu-level').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-value]');
             if (!button) return;
@@ -317,10 +329,10 @@ export default class UI {
     renderHelp() {
         $('#help-body').innerHTML = `
             <h3 data-tab="目的">目的</h3>
-            <p>6×6 の盤で、2人がおばけを8体ずつ動かします。8体のうち4体は<b>良いおばけ</b>、4体は<b>悪いおばけ</b>。相手の良いおばけを全部取るか、自分の悪いおばけを全部取らせるか、良いおばけを出口から出せば勝ちです。相手には、どれがどちらか分かりません。</p>
+            <p>6×6 の盤で、2人がおばけを8体ずつ動かします。8体のうち4体は<b>良いおばけ</b>、4体は<b>悪いおばけ</b>。相手の良いおばけを全部取るか、自分の悪いおばけを全部取らせるか、良いおばけを出口から出せば勝ちです。相手には、どれがどちらか分かりません。終わったあとは、‹ › で1手ずつ見返せます（正体も開きます）。</p>
             ${pic('types')}
             <h3 data-tab="準備">並べる</h3>
-            <p>はじめに、手前の8体のうち、良いおばけにする4体を選びます。押すたびに、良いと悪いが入れ替わります。</p>
+            <p>はじめは8体とも悪いおばけです。押した4体が良いおばけになり、もう一度押すと悪いに戻ります。「おまかせ」でも選べます。持ち時間を選んでいても、並べる間は時計は動きません。</p>
             ${pic('setup')}
             <h3 data-tab="進め方">動かす</h3>
             ${pic('move')}
@@ -343,11 +355,16 @@ export default class UI {
         const prev = this.view;
         this.view = view;
         if (!this.myTurn()) this.selected = null;
+        this.review.record(view);
         this.playEvents(view, prev);
-        this.renderPlayers(view);
-        this.renderGuide(view);
-        this.renderBoard(view);
-        this.renderActions(view);
+        const shown = this.shownView(view);
+        this.renderPlayers(shown);
+        this.renderGuide(shown);
+        this.renderBoard(shown);
+        this.renderActions(shown);
+        const review = this.review.status(view, !this.controller.isOnline);
+        paintReviewButtons($('#screen-game'), review);
+        if (review?.reviewing) $('#guide').innerHTML = `<span class="msg">${reviewLabel(review)}</span>`;
         const canHint = !view.over && (view.myTurn || view.canSetup);
         $('#hint').hidden = Boolean(this.controller.isOnline) || view.over;
         $('#hint').disabled = !canHint;
@@ -360,6 +377,26 @@ export default class UI {
                 this.showResult();
             }, RESULT_DELAY_MS);
         }
+    }
+
+    // 見返しの間は、過去の局面。終局しているので、隠していた駒の種類は開いて見せる
+    shownView(view) {
+        const past = this.review.apply(view);
+        if (past === view) return view;
+        return { ...past, pieces: past.pieces.map(p => ({ ...p, type: view.pieces[p.id].type })) };
+    }
+
+    // delta 手進む（負なら戻る）。盤などの表示だけを変え、音や演出は出し直さない
+    stepReview(delta) {
+        const controller = this.controller;
+        if (!controller || !this.view?.over) return;
+        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null)));
+        // 見返し始めたら、結果の窓はあとから出さない
+        this.resultTimer?.();
+        this.resultTimer = null;
+        this.resultShown = true;
+        this.hint = null;
+        this.render();
     }
 
     // 下に見せる席（自分。観戦者は席0）
@@ -533,6 +570,8 @@ export default class UI {
         const winner = v.winner === null ? '' : escapeHtml(this.nameOf(v.winner));
         const loser = v.winner === null ? '' : escapeHtml(this.nameOf(1 - v.winner));
         $('#result-text').innerHTML = `<small>${(REASON_TEXT[v.reason] ?? (() => ''))(winner, loser)}</small>`;
+        // 観戦している人には「もう一度」を出さない
+        $('#again').hidden = Boolean(this.controller?.lobby?.spectator);
         $('#result').showModal();
     }
 
@@ -565,3 +604,6 @@ export default class UI {
         this.toastTimer = setTimeout(() => el.classList.remove('show'), 1600);
     }
 }
+
+// 持ち時間の選択・対局の時計・時間切れの表示・遊び方は clock-ui.js
+export default withClockUI(UI, { game: 'ghost-duel', notify: () => music.play('notify') });
