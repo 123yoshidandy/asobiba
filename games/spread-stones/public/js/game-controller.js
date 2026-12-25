@@ -11,6 +11,7 @@ import { runCpuStep, isCpuTurn, suggest } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
 import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
+import { withClockController } from './clock-kit.js';
 
 const CPU_MOVE_MS = 750;    // 前の手の動きが見えるように待つ
 const SAVE_KEY = 'spread-stones.save';
@@ -152,4 +153,5 @@ class LocalGameController {
     }
 }
 
-export default LocalGameController;
+// 持ち時間（時間切れのタイマーと、隠れている間の一時停止）は clock-kit.js
+export default withClockController(LocalGameController);
