@@ -18,16 +18,22 @@
  *   variant: 'sandwich'（サンドイッチ）：盤の外の数字は、その行・列の 1 と最大の数字（9。6×6 は 6）の間にある数字の合計。
  *            sandwich は { rows: [行ごとの合計], cols: [列ごとの合計] }
  *   variant: 'nonconsecutive'（非連続）：たて・よこにとなり合うマスに、1つ違いの数字を置かない
+ *   variant: 'hyper'（ハイパー）：色の付いた4つの 3×3 の枠にも、同じ数字が1つずつ。9×9 だけ（やさしいも 9×9）
+ *   variant: 'xv'（XV）：たて・よこにとなり合う2マスの合計が 5 なら V、10 なら X。xv は [マス, マス, 'V'|'X'] の一覧（印のない所は、5 にも 10 にもならない）
+ *   variant: 'kropki'（クロプキ）：となり合う2マスが1違いなら白丸、片方が他方の2倍なら黒丸。dots は [マス, マス, 'w'|'b'] の一覧（印のない所は、どちらでもない。1と2の間はどちらでもよい）
+ *   variant: 'parity'（偶奇）：parity はマスごとの印（0 なし・1 丸＝奇数・2 四角＝偶数）
  * どの種類を作るかはシードで決まる（variantSeed）。2^40 より小さいシードは、ふつうの問題
  */
 
 import { createRandom, shuffle, randomInt } from '../../random.js';
 
-export const VARIANTS = ['standard', 'diagonal', 'jigsaw', 'greater', 'arrow', 'twin', 'ring', 'thermo', 'knight', 'sandwich', 'nonconsecutive'];
+export const VARIANTS = ['standard', 'diagonal', 'jigsaw', 'greater', 'arrow', 'twin', 'ring', 'thermo', 'knight', 'sandwich', 'nonconsecutive', 'hyper', 'xv', 'kropki', 'parity'];
 // シードの置き場：ふだんの乱数のシード（2^32 未満）とは重ならない所。乱数に使うのは下の32ビットだけ
-const VARIANT_BASE = { diagonal: 2 ** 40, jigsaw: 2 ** 41, greater: 2 ** 42, arrow: 2 ** 43, twin: 2 ** 44, ring: 2 ** 45, thermo: 2 ** 46, knight: 2 ** 47, sandwich: 2 ** 48, nonconsecutive: 2 ** 49 };
+const VARIANT_BASE = { diagonal: 2 ** 40, jigsaw: 2 ** 41, greater: 2 ** 42, arrow: 2 ** 43, twin: 2 ** 44, ring: 2 ** 45, thermo: 2 ** 46, knight: 2 ** 47, sandwich: 2 ** 48, nonconsecutive: 2 ** 49, hyper: 2 ** 50,
+    // 2^53 からは整数を正しく持てないので、2^51 の中を 2^40 ずつに分ける
+    xv: 2 ** 51, kropki: 2 ** 51 + 2 ** 40, parity: 2 ** 51 + 2 ** 41 };
 export const variantSeed = (variant, seed) => (VARIANT_BASE[variant] ?? 0) + (seed >>> 0);
-export const variantOfSeed = (seed) => (seed >= VARIANT_BASE.nonconsecutive ? 'nonconsecutive' : seed >= VARIANT_BASE.sandwich ? 'sandwich' : seed >= VARIANT_BASE.knight ? 'knight' : seed >= VARIANT_BASE.thermo ? 'thermo' : seed >= VARIANT_BASE.ring ? 'ring' : seed >= VARIANT_BASE.twin ? 'twin' : seed >= VARIANT_BASE.arrow ? 'arrow' : seed >= VARIANT_BASE.greater ? 'greater' : seed >= VARIANT_BASE.jigsaw ? 'jigsaw' : seed >= VARIANT_BASE.diagonal ? 'diagonal' : 'standard');
+export const variantOfSeed = (seed) => (seed >= VARIANT_BASE.parity ? 'parity' : seed >= VARIANT_BASE.kropki ? 'kropki' : seed >= VARIANT_BASE.xv ? 'xv' : seed >= VARIANT_BASE.hyper ? 'hyper' : seed >= VARIANT_BASE.nonconsecutive ? 'nonconsecutive' : seed >= VARIANT_BASE.sandwich ? 'sandwich' : seed >= VARIANT_BASE.knight ? 'knight' : seed >= VARIANT_BASE.thermo ? 'thermo' : seed >= VARIANT_BASE.ring ? 'ring' : seed >= VARIANT_BASE.twin ? 'twin' : seed >= VARIANT_BASE.arrow ? 'arrow' : seed >= VARIANT_BASE.greater ? 'greater' : seed >= VARIANT_BASE.jigsaw ? 'jigsaw' : seed >= VARIANT_BASE.diagonal ? 'diagonal' : 'standard');
 
 // 難しさごとの大きさと作り方（level 1：一つに決まるマスを探すだけで解ける。level 2：候補をしぼる理屈も使う）
 export const SPECS = {
@@ -35,6 +41,15 @@ export const SPECS = {
     normal: { size: 9, boxWidth: 3, boxHeight: 3, level: 1, minGivens: 30 },
     hard: { size: 9, boxWidth: 3, boxHeight: 3, level: 2, minGivens: 0, needsLevel2: true }
 };
+
+// ハイパーは 9×9 だけ。やさしいは、最初の数字を多く残す
+const HYPER_SPECS = {
+    easy: { ...SPECS.normal, minGivens: 42 },
+    normal: SPECS.normal,
+    hard: SPECS.hard
+};
+// ハイパーの色の枠（左上の [行, 列]）。2〜4行目・6〜8行目と、2〜4列目・6〜8列目の重なり
+export const HYPER_WINDOWS = [[1, 1], [1, 5], [5, 1], [5, 5]];
 
 export const bitOf = (digit) => 1 << digit;
 export const bitCount = (mask) => {
@@ -127,6 +142,9 @@ export function geometry(puzzle) {
         units.push({ kind: 'diag', index: 0, cells: Array.from({ length: size }, (_, i) => i * size + i) });
         units.push({ kind: 'diag', index: 1, cells: Array.from({ length: size }, (_, i) => i * size + size - 1 - i) });
     }
+    if (variant === 'hyper') {
+        HYPER_WINDOWS.forEach(([top, left], index) => units.push({ kind: 'window', index, cells: Array.from({ length: 9 }, (_, i) => (top + Math.floor(i / 3)) * size + left + (i % 3)) }));
+    }
     const geo = finishGeometry(size, { n, units, boxOf });
     if (variant === 'knight') addKnight(geo);
     return remember(key, geo);
@@ -166,7 +184,42 @@ export const filledGrid = (puzzle, values) => puzzle.givens.map((g, i) => g || v
 
 const lowOf = (mask) => 31 - Math.clz32(mask & -mask);
 const highOf = (mask) => 31 - Math.clz32(mask);
-export const hasExtra = (puzzle) => Boolean(puzzle.signs || puzzle.arrows || puzzle.thermos || puzzle.sandwich || puzzle.variant === 'nonconsecutive');
+export const hasExtra = (puzzle) => Boolean(puzzle.signs || puzzle.arrows || puzzle.thermos || puzzle.sandwich || puzzle.xv || puzzle.dots || puzzle.parity || puzzle.variant === 'nonconsecutive');
+
+// XV・クロプキ：となり合う2マスの数字 d・e の関係（印の名前。印がなければ ''）
+const marksBetween = {
+    xv: (d, e) => (d + e === 5 ? ['V'] : d + e === 10 ? ['X'] : []),
+    kropki: (d, e) => [...(Math.abs(d - e) === 1 ? ['w'] : []), ...(d === 2 * e || e === 2 * d ? ['b'] : [])]
+};
+const PARITY_MASK = [-1, 0b1010101010, 0b10101010100]; // 印なし・奇数・偶数
+
+// となり合う2マスごとの [a, b, table]。table[d] は、片方が d のとき、もう片方に置ける数字
+const pairCache = new WeakMap();
+function markPairs(puzzle) {
+    const list = puzzle.xv ?? puzzle.dots;
+    if (!pairCache.has(list)) {
+        const rule = puzzle.xv ? marksBetween.xv : marksBetween.kropki;
+        const tables = new Map();
+        const tableOf = (mark) => {
+            if (!tables.has(mark)) {
+                const table = [0];
+                for (let d = 1; d <= puzzle.size; d++) {
+                    let mask = 0;
+                    for (let e = 1; e <= puzzle.size; e++) {
+                        const marks = rule(d, e);
+                        if (d !== e && (mark ? marks.includes(mark) : !marks.length)) mask |= bitOf(e);
+                    }
+                    table[d] = mask;
+                }
+                tables.set(mark, table);
+            }
+            return tables.get(mark);
+        };
+        const marks = new Map(list.map(([a, b, mark]) => [`${a},${b}`, mark]));
+        pairCache.set(list, sidePairs(puzzle.size).map(([a, b]) => [a, b, tableOf(marks.get(`${a},${b}`) ?? '')]));
+    }
+    return pairCache.get(list);
+}
 
 // たて・よこにとなり合う2マスの組
 const sideCache = new Map();
@@ -263,8 +316,24 @@ export function restrict(puzzle, geo, grid, cand) {
         changed = true;
         return true;
     };
+    if (puzzle.parity) puzzle.parity.forEach((mark, i) => keep(i, PARITY_MASK[mark]));
     for (let again = true; again;) {
         again = false;
+        if (puzzle.xv || puzzle.dots) {
+            // となりに、印に合う数字が残らない候補は消す
+            for (const [a, b, table] of markPairs(puzzle)) {
+                for (const [from, to] of [[a, b], [b, a]]) {
+                    if (grid[from]) continue;
+                    const other = maskOf(to);
+                    let left = 0;
+                    for (let mask = cand[from]; mask; mask &= mask - 1) {
+                        const d = lowOf(mask);
+                        if (other & table[d]) left |= bitOf(d);
+                    }
+                    if (keep(from, left)) again = true;
+                }
+            }
+        }
         for (const [big, small] of puzzle.signs ?? []) {
             const a = maskOf(big);
             const b = maskOf(small);
@@ -347,6 +416,10 @@ export function extraClashes(puzzle, grid) {
     if (puzzle.variant === 'nonconsecutive') {
         for (const [a, b] of sidePairs(puzzle.size)) if (grid[a] && grid[b] && Math.abs(grid[a] - grid[b]) === 1) clash.push(a, b);
     }
+    if (puzzle.xv || puzzle.dots) {
+        for (const [a, b, table] of markPairs(puzzle)) if (grid[a] && grid[b] && !(table[grid[a]] & bitOf(grid[b]))) clash.push(a, b);
+    }
+    puzzle.parity?.forEach((mark, i) => { if (grid[i] && !(PARITY_MASK[mark] & bitOf(grid[i]))) clash.push(i); });
     // サンドイッチは、両端と間が全部埋まった行（列）で合計を比べる
     for (const [cells, sum] of puzzle.sandwich ? sandwichLines(puzzle) : []) {
         const ends = [1, puzzle.size].map(d => cells.findIndex(cell => grid[cell] === d));
@@ -614,7 +687,7 @@ export function nextElimination(geo, grid, cand) {
 }
 
 // まとまりの中で、その数字が入るマスが1つだけの所を、kinds の順に探す
-export function findHidden(geo, grid, cand, kinds = ['box', 'row', 'col', 'diag']) {
+export function findHidden(geo, grid, cand, kinds = ['box', 'row', 'col', 'diag', 'window']) {
     for (const kind of kinds) {
         for (const unit of geo.units) {
             if (unit.kind !== kind) continue;
@@ -758,7 +831,8 @@ function thermosOf(geo, full, random) {
 }
 
 // 大小・矢印で最初から出す数字の下限（少なくしすぎると長くなり、多いと印が要らなくなる）
-const EXTRA_MIN_GIVENS = { greater: { easy: 0, normal: 18, hard: 0 }, arrow: { easy: 0, normal: 24, hard: 0 }, thermo: { easy: 0, normal: 16, hard: 0 }, sandwich: { easy: 0, normal: 24, hard: 0 }, nonconsecutive: { easy: 0, normal: 18, hard: 0 } };
+const EXTRA_MIN_GIVENS = { greater: { easy: 0, normal: 18, hard: 0 }, arrow: { easy: 0, normal: 24, hard: 0 }, thermo: { easy: 0, normal: 16, hard: 0 }, sandwich: { easy: 0, normal: 24, hard: 0 }, nonconsecutive: { easy: 0, normal: 18, hard: 0 },
+    xv: { easy: 10, normal: 24, hard: 0 }, kropki: { easy: 8, normal: 20, hard: 0 }, parity: { easy: 0, normal: 26, hard: 0 } };
 
 // 埋まった盤の、外の合計
 function sandwichOf(size, full) {
@@ -768,6 +842,27 @@ function sandwichOf(size, full) {
     };
     const at = Array.from({ length: size }, (_, i) => i);
     return { rows: at.map(r => sum(at.map(c => full[r * size + c]))), cols: at.map(c => sum(at.map(r => full[r * size + c]))) };
+}
+
+// 埋まった盤に合う XV の印・クロプキの丸（合う所は全部に付ける。1 と 2 の丸は、どちらかをでたらめに）
+function marksOf(rule, size, full, random) {
+    const marks = [];
+    for (const [a, b] of sidePairs(size)) {
+        const found = rule(full[a], full[b]);
+        if (found.length) marks.push([a, b, found[found.length > 1 ? randomInt(random, found.length) : 0]]);
+    }
+    return marks;
+}
+
+// 偶奇の印：盤の4割ほどのマスに、点対称の組で付ける
+function parityOf(full, random) {
+    const n = full.length;
+    const parity = new Array(n).fill(0);
+    const order = shuffle(Array.from({ length: Math.floor(n / 2) }, (_, i) => i), random);
+    for (const cell of order.slice(0, Math.round(n * 0.2))) {
+        for (const i of [cell, n - 1 - cell]) parity[i] = full[i] % 2 ? 1 : 2;
+    }
+    return parity;
 }
 
 // 非連続の埋まった盤。候補の少ないマスから埋め、行き詰まりは早めに戻る。節の数が limit を超えたらあきらめる（null）
@@ -809,6 +904,9 @@ function generateExtra(variant, difficulty, spec, random) {
     if (variant === 'nonconsecutive') while (!full) full = nonconsecutiveGrid(base, random);
     else full = fullGrid(base, random);
     const extra = variant === 'nonconsecutive' ? {}
+        : variant === 'xv' ? { xv: marksOf(marksBetween.xv, spec.size, full, random) }
+        : variant === 'kropki' ? { dots: marksOf(marksBetween.kropki, spec.size, full, random) }
+        : variant === 'parity' ? { parity: parityOf(full, random) }
         : variant === 'sandwich' ? { sandwich: sandwichOf(spec.size, full) }
             : variant === 'greater' ? { signs: signsOf(geo, full) }
         : variant === 'thermo' ? { thermos: thermosOf(geo, full, random) }
@@ -939,7 +1037,17 @@ export function generate(seed, difficulty = 'normal') {
     const random = createRandom(seed);
     const variant = variantOfSeed(seed);
     if (LINKED[variant]) return generateLinked(variant, difficulty, random);
+    if (['xv', 'kropki', 'parity'].includes(variant)) {
+        // むずかしいは、一つに決まるマスを探すだけでは解けない問題になるまで作り直す
+        let puzzle = null;
+        for (let attempt = 0; attempt < VARIANT_DIGS; attempt++) {
+            puzzle = generateExtra(variant, SPECS[difficulty] ? difficulty : 'normal', spec, random);
+            if (!spec.needsLevel2 || !solvableByLogic(puzzle, 1)) break;
+        }
+        return puzzle;
+    }
     if (['greater', 'arrow', 'thermo', 'sandwich', 'nonconsecutive'].includes(variant)) return generateExtra(variant, SPECS[difficulty] ? difficulty : 'normal', spec, random);
+    if (variant === 'hyper') return generateVariant(variant, HYPER_SPECS[difficulty] ?? HYPER_SPECS.normal, random);
     if (variant !== 'standard') return generateVariant(variant, spec, random);
     const base = { size: spec.size, boxWidth: spec.boxWidth, boxHeight: spec.boxHeight };
     let puzzle = null;
