@@ -422,6 +422,8 @@ class UI {
         $('#result-title').textContent = title;
         const reason = REASON_TEXT[v.reason] ?? '';
         $('#result-text').innerHTML = `<small>${reason}</small>`;
+        // 観戦している人には「もう一度」を出さない
+        $('#again').hidden = Boolean(this.controller?.lobby?.spectator);
         $('#result').showModal();
     }
 

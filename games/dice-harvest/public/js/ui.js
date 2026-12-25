@@ -109,6 +109,7 @@ export default class UI {
         else document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
         this.hint = null;
+        this.lookedAt = null;   // 前の対局で結果の窓を閉じた印を持ち越さない（再戦は同じコントローラー）
         this.seen = null;
         this.barKey = null;
         this.logLines = [];
@@ -437,6 +438,8 @@ export default class UI {
             if (!prev || prev.points !== p.points || prev.best !== p.best) place = i + 1;
             return `<li class="${view.winners.includes(p.id) ? 'winner' : ''} ${p.id === view.you ? 'mine' : ''}"><span class="r-place">${place}位</span><span class="r-name">${escapeHtml(p.name)}</span><span class="r-card">${p.points}点（${p.count}枚）</span></li>`;
         }).join('');
+        // 観戦している人には「もう一度」を出さない
+        $('#again').hidden = view.you === null;
         $('#result').showModal();
     }
 
