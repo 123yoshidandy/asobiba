@@ -6,7 +6,6 @@
 import { MIN_PLAYERS, MAX_PLAYERS, OPTIONS, ABSTAIN } from './game.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { createSeed } from './random.js';
@@ -204,16 +203,10 @@ export default class UI {
         this.startTalk(view);
         this.render();
         if (!before) return;
+        // 成績は、オンラインではサーバーが記録し、1台で回すときは誰の成績か決められないので、ここでは送らない
         if (view.phase === 'end' && before.phase !== 'end') {
             music.play(view.you === null || view.winners.includes(view.you) ? 'win' : 'lose');
-            if (this.controller.isOnline && view.you !== null) this.recordOnline(view);
         } else if (view.phase !== before.phase || view.round !== before.round) music.play('turn');
-    }
-
-    // 成績は、オンラインで本人が分かるときだけ残す
-    recordOnline(view) {
-        const id = `${GAME}-${Date.now()}`;
-        recordResult({ game: GAME, id, outcome: outcomeFromWinners(view.winners, view.you, view.players.length) });
     }
 
     // 話し合いの時計（目安。切れても進め方は変わらない）
