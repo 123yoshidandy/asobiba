@@ -74,7 +74,7 @@ export function renderTable(ctx) {
 }
 
 export function renderActions({ view, sel, hint, covered }) {
-    if (view.phase === 'reveal') return `<button type="button" class="btn primary ${hint?.type === 'next' ? 'recommended' : ''}" ${json({ type: 'next' })}>次のお題へ</button>`;
+    if (view.phase === 'reveal') return `<button type="button" class="btn primary ${hint?.type === 'next' ? 'recommended' : ''}" data-result-guard ${json({ type: 'next' })}>次のお題へ</button>`;
     if (covered) return '<span class="act-label">端末を渡してください</span>';
     if (view.phase === 'place') {
         return sel.pos === undefined ? '<span class="act-label">入れる場所を選んでください</span>'
