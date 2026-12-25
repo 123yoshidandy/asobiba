@@ -17,20 +17,25 @@
             "スポーツ"
         ],
         "players": [
-            1
+            1,
+            2
         ],
         "minutes": [
             2,
             6
         ],
-        "weight": 2
+        "weight": 2,
+        "variants": [
+            "ダブルス"
+        ]
     },
     "standards": {
         "skip": {
-            "online": "CPU との対戦だけを用意する（オンライン対戦は作らない）",
-            "game-definition": "オンライン対戦を持たない",
             "undo": "時間とともに進む遊びで、戻すと勝負にならない",
             "hint": "動き続ける遊びで、おすすめの手を出す場面がない"
         }
+    },
+    "dependencies": {
+        "netplay-kit": "*"
     }
 }
