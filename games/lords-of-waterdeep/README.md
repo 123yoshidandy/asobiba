@@ -74,13 +74,17 @@ node scripts/cpu-match.mjs 200 easy,normal
 
 置く番に操作の欄の電球（ヒント）を押すと、ふつうの CPU が選ぶ手を示す（置く場所を選んでおき「置く」を光らせる）。決めるダイアログにも電球があり、選ぶ資源・クエスト・建物などを光らせる。CPU と同じく、見えない山札は混ぜ直して試すので、山札の順はのぞかない。
 
+## はじめの案内
+
+この端末で遊んだことのない人の、CPU との最初の1局だけ、自分の番に「次に押す所」を出して光らせる（`public/js/first-steps.js`。段の中身は `first-steps-data.js`）。最初の5手で、置く場所と、出てきた決めごとの答えをおすすめの手から示す。ほかの手を打っても次の段へ進む。「案内を閉じる」でやめられ、遊び方の「はじめの案内をもう一度」で出し直せる。オンラインでは出さない。
+
 ## オンライン対戦
 
 netplay-kit の「サーバーがゲームを進める型」。2〜5人で、足りない席は CPU で埋められる。対戦中に部屋を出た人の席は CPU が引き継ぐ。オンラインではヒントを出さない。
 
 - 手元で遊ぶ：web-games の直下で `npm run dev:online`（全ゲームのテスト用サーバー。ws://localhost:8787）を起動し、`public/` を localhost で開いて「オンラインで遊ぶ」
 - 入口とロビーの画面は、netplay-kit の `netplay-lobby.js`（`public/js/netplay/` の写し。ここでは直さない）
-- 接続先は `public/js/online-config.js`。`DEPLOYED_SERVER_URL` が空のあいだは、公開したページで「オンラインで遊ぶ」を出さない（web-games のサーバーをデプロイしたら書く）
+- 接続先の URL は、サイトの直下の `online-url.js` に1か所だけ書く（`public/js/online-config.js` が読む）
 - サーバーの入口は `server/src/handler.js`（`createHandler(定義, { keyPrefix: 'lords-of-waterdeep' })`。web-games の1つのスタックから `?game=lords-of-waterdeep` で呼ばれる）
 - テストは `test/online.test.js`（test-kit の `testOnline` で、部屋の作成・開始・終局まで・再接続・退出を確かめる）
 
