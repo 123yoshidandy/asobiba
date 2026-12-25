@@ -1,0 +1,25 @@
+{
+  "name": "tandem-chess",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "Bughouse Chess",
+    "aliases": ["バグハウス", "2人1組のチェス"],
+    "genres": [
+      "アブストラクト"
+    ],
+    "minutes": 20,
+    "weight": 4
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}
