@@ -17,7 +17,10 @@ export const SCREENS = {
         { scene: '勝ち抜き：挑む前', name: 'stage-intro', click: '[data-stage]' },
         { scene: '勝ち抜き：結果', name: 'stage-result', click: '#stage-instant' },
         { scene: '指揮：始める前', name: 'command-setup', click: '#open-command', restart: true },
-        { scene: '指揮：対戦', name: 'command', click: '#command-start' }
+        { scene: '指揮：対戦', name: 'command', click: '#command-start' },
+        { scene: '戦術の一覧', name: 'tactics', click: '#open-tactics', restart: true },
+        { scene: '戦術：出撃ルール', name: 'editor', click: '#new-tactic' },
+        { scene: '戦術：兵器の動きと強化', name: 'editor-arms', click: '#screen-editor [data-tab="arms"]' }
     ]
 };
 
