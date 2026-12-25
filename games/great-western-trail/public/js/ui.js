@@ -732,7 +732,7 @@ export default class UI {
         if (t.mode !== 'aux') {
             actions.forEach((effect, index) => {
                 const used = t.used.includes(index);
-                const reason = used ? '使った' : startBlock(s, me, effect);
+                const reason = used ? (t.rebuilt ? '建て替えた番は使えない' : '使った') : startBlock(s, me, effect);
                 const ok = !reason;
                 if (ok) left++;
                 buttons.push(cmdButton({ type: 'local', index }, `${effectLabel(effect)}${reason ? `<small>${reason}</small>` : ''}`, 'local', !ok));

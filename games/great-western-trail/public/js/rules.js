@@ -44,10 +44,15 @@ function shuffleIn(s, array) {
     return array;
 }
 
+// 決まりの版。保存と部屋は「設定＋操作の記録」から作り直すので、決まりを直すと途中の対局が再現できなくなる
+// 版のない記録は版1（直す前の決まり）のまま最後まで遊べるようにする。結果が変わる直しは、版で分けて足すこと
+export const RULES = 2;
+export const isOldRules = (rules) => !(rules >= RULES);
+
 // ---- 準備 ----
-export function createState(setup, seed) {
+export function createState(setup, seed, rules = RULES) {
     const n = setup.length;
-    const s = { rng: seed >>> 0, n, round: 1 };
+    const s = { rng: seed >>> 0, n, round: 1, ...(isOldRules(rules) ? {} : { rules }) };
     s.spots = {};
     Object.keys(TRAIL).forEach(id => { if (['neutral', 'plot', 'hazard', 'teepee'].includes(TRAIL[id].kind)) s.spots[id] = null; });
     TRADE_SPOTS.forEach(id => { s.spots[id] = null; });
@@ -412,7 +417,9 @@ export function allowedDiscs(p, dark) {
 }
 function takeDisc(s, p, key, dark, out) {
     if (key === 'station') {
-        if (discsLeft(p).length > 0) fail('まだ円盤があります');
+        // 駅の円盤を使うのは、ボードから外せる円盤がないとき（残りが手札の上限だけで $5 払えないときも）
+        const left = isOldRules(s.rules) ? discsLeft(p).length > 0 : allowedDiscs(p, dark).some(k => k !== 'hand' || p.money >= 5);
+        if (left) fail('まだ円盤があります');
         const i = s.stations.findIndex(st => st.discs.includes(p.seat));
         if (i < 0) fail('置ける円盤がありません');
         s.stations[i].discs = s.stations[i].discs.filter(x => x !== p.seat);
@@ -427,7 +434,8 @@ function takeDisc(s, p, key, dark, out) {
 export function canTakeAnyDisc(s, p, dark, extraMoney = 0) {
     const list = allowedDiscs(p, dark).filter(k => k !== 'hand' || p.money + extraMoney >= 5);
     if (list.length > 0) return true;
-    return discsLeft(p).length === 0 && s.stations.some(st => st.discs.includes(p.seat));
+    if (isOldRules(s.rules) && discsLeft(p).length > 0) return false;
+    return s.stations.some(st => st.discs.includes(p.seat));
 }
 
 // ---- 効果を始める ----
@@ -711,6 +719,11 @@ export function placeBuilding(s, seat, tileN, spot, per, out) {
     pay(p, option.cost);
     p.buildings = p.buildings.filter(n => n !== tileN);
     s.spots[spot] = { t: 'building', owner: seat, n: tileN };
+    // 自分がいる建物を建て替えたときは、新しい建物のアクションをその場では使えない
+    if (!isOldRules(s.rules) && option.replace && spot === p.loc && s.turn.stage === 'act') {
+        s.turn.used = [...BUILDINGS[tileN].actions.keys(), BUILDINGS[tileN].actions.length];
+        s.turn.rebuilt = true; // 画面の理由の文だけに使う
+    }
     out.notes.push(option.replace ? `建物${option.replace}を建物${tileN}に建て替え（$${option.cost}）` : `建物${tileN}を建てた（$${option.cost}）`);
 }
 
@@ -1037,8 +1050,10 @@ function resolve(s, seat, item, c, out) {
             p.hand = [];
             p.discard.push(...hand);
             const cost = transportCost(p.engine, city.value);
+            // 運賃を先に払う（手札の上限の円盤の $5 は、払ったあとのお金で数える）。版1は円盤が先
+            if (!isOldRules(s.rules)) pay(p, cost);
             deliverTo(s, seat, city.id, c.disc, out);
-            pay(p, cost);
+            if (isOldRules(s.rules)) pay(p, cost);
             out.notes.push(`収入$${value}、${city.name}へ配達${cost ? `（運賃$${cost}）` : ''}`);
             return;
         }
@@ -1312,7 +1327,7 @@ export function choiceCandidates(s, seat, item) {
             const st = s.stations[item.station];
             if (p.money < STATIONS[item.station].cost) break;
             const discs = allowedDiscs(p, STATIONS[item.station].dark).filter(k => k !== 'hand' || p.money >= STATIONS[item.station].cost + 5);
-            const discList = discs.length > 0 ? discs : (discsLeft(p).length === 0 && s.stations.some(x => x.discs.includes(seat)) ? ['station'] : []);
+            const discList = discs.length > 0 ? discs : ((!isOldRules(s.rules) || discsLeft(p).length === 0) && s.stations.some(x => x.discs.includes(seat)) ? ['station'] : []);
             const masters = st.master ? [null, ...WORKER_TYPES.filter(w => p.workers[w] >= 2)] : [null];
             discList.forEach(disc => masters.forEach(master => list.push({ disc, master })));
             break;
@@ -1401,7 +1416,8 @@ export function choiceCandidates(s, seat, item) {
 function discChoices(s, p, dark, extraMoney) {
     const list = allowedDiscs(p, dark).filter(k => k !== 'hand' || p.money + extraMoney >= 5);
     if (list.length > 0) return list;
-    return discsLeft(p).length === 0 && s.stations.some(st => st.discs.includes(p.seat)) ? ['station'] : [];
+    if (isOldRules(s.rules) && discsLeft(p).length > 0) return [];
+    return s.stations.some(st => st.discs.includes(p.seat)) ? ['station'] : [];
 }
 
 // 品種と得点が同じカードは同じものとして1枚だけ残す（候補を減らす）
