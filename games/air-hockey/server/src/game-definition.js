@@ -7,7 +7,7 @@
  *   通信の遅れがあっても、パックとマレットの動きがなめらかで、ずれはサーバーの状態へ戻る
  * - 保存するのは、状態の写し（snapshot）と始まりの時刻・早送りの分だけ（操作の記録は、長い試合で大きくなるので持たない）
  * - 期限（deadline）は「次のフレームの時刻」。届いたメッセージ（端末が送る ping を含む）のたびに、今のフレームまで進める
- * - 端末が送れる操作は move だけ。advance（早送り・フレーム数）は、共通の試験が時計を進めずに打つために残している
+ * - 端末が送れる操作は move だけ。時刻はサーバーの時計だけで進める（試験の早送りは test-kit/fast-forward.js で足す）
  *   （画面は送らない。不正は防げない：友達どうしの対戦を想定）
  * ビューには、シード・CPU の乱数に使う値は入らない（CPU の動きは、画面側の予測ではシードなしの近似）
  */
@@ -16,7 +16,6 @@ import { createGame, step, advanceTo, applyCommand, snapshot, fromSnapshot, norm
 import { FRAME_MS } from '../../public/js/table.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
-const MAX_ADVANCE = 600;
 
 const frameAt = (game, now) => Math.max(0, Math.floor((now - game.startedAt) / FRAME_MS)) + game.skew;
 
@@ -28,6 +27,9 @@ export default {
     allowCpu: true,
     rematch: 'host',
     perfectInformation: true,
+    // 端末は、動かしている間に毎秒10回ほど位置を送る。既定の上限（毎秒10回）では、操作が捨てられることがある
+    messagesPerSecond: 20,
+    messagesBurst: 40,
 
     // events は「今回のメッセージで進めた分に起きたこと」で、保存には持たない（作り直すと空。つなぎ直した端末に、過ぎた演出は流さない）
     // 画面の音と波紋は端末側の予測から出し、反則の知らせはフレーム番号で1回だけにしている
@@ -74,8 +76,6 @@ export default {
             const command = message?.command;
             if (!command || command.type !== 'move') return reject('今はその操作はできません');
             if (game.phase === 'over') return reject('試合は終わっています');
-            const advance = Number(command.advance ?? 0);
-            if (advance > 0) game.skew += Math.min(MAX_ADVANCE, Math.floor(advance));
             advanceToNow(game, now());
             if (game.phase === 'over') return; // 進めている間に決着した（その操作は記録しない）
             if (!applyCommand(game, { type: 'move', seat, x: Number(command.x), y: Number(command.y) })) return reject('今はその操作はできません');

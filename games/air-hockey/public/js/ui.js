@@ -18,6 +18,9 @@ import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { loadJson, saveJson, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { createSeed } from './random.js';
+import { initVibrate, vibrate, MISS } from './vibrate.js';
+
+initVibrate('air-hockey.vibrate');
 
 const SETTINGS_KEY = 'air-hockey.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
@@ -200,7 +203,7 @@ export default class UI {
         this.stopGame();
         this.controller = new OnlinePredictor(controller);
         this.showGame();
-        this.pingTimer = setInterval(() => controller.net?.ping?.(), PING_MS);
+        this.pingTimer = setInterval(() => this.controller?.ping?.(PING_MS), PING_MS / 2);
     }
 
     onOnlineUpdate() {
@@ -359,6 +362,7 @@ export default class UI {
         this.lastFxFrame = Math.max(this.lastFxFrame, top);
         if (game.scores[0] + game.scores[1] > this.lastScores[0] + this.lastScores[1]) {
             music.play('goal');
+            vibrate(MISS);
             const seat = game.scores[0] > this.lastScores[0] ? 0 : 1;
             const goal = game.events.findLast(e => e.type === 'goal');
             this.addRing(goal?.x ?? game.puck.x / FP, goal?.y ?? game.puck.y / FP, COLORS.seat[seat], 60);
