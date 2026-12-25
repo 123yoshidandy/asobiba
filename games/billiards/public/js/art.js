@@ -28,6 +28,9 @@ export const BALL_COLORS = {
     14: '#1f8f52',
     15: '#8c2d2d'
 };
+// スヌーカー：赤は無地、色玉は点の数字（黄2・緑3・茶4・青5・桃6・黒7）を書く
+export const SNOOKER_COLORS = ['#f6f3ea', ...Array(6).fill('#c8102e'), '#f1c232', '#1f8f52', '#7a4a21', '#2a5cc8', '#f48fb1', '#1c1c1c'];
+
 export const CLOTH = '#1b7a55';
 export const CLOTH_DARK = '#12603f';
 export const WOOD = '#6b3f21';
@@ -37,7 +40,7 @@ export const WOOD_LIGHT = '#8a5530';
  * canvas にボールを描く
  * (x, y)・r は、今の変換の座標（盤の cm）。angle は、番号の文字を起こす回転（盤が横向きのとき -π/2）
  */
-export function drawBall(ctx, id, x, y, r, { angle = 0, alpha = 1, shadow = true } = {}) {
+export function drawBall(ctx, id, x, y, r, { angle = 0, alpha = 1, shadow = true, snooker = false } = {}) {
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.translate(x, y);
@@ -47,13 +50,14 @@ export function drawBall(ctx, id, x, y, r, { angle = 0, alpha = 1, shadow = true
         ctx.ellipse(r * 0.22, r * 0.3, r * 1.02, r * 0.98, 0, 0, Math.PI * 2);
         ctx.fill();
     }
-    const color = BALL_COLORS[id];
+    const color = snooker ? SNOOKER_COLORS[id] : BALL_COLORS[id];
+    const label = snooker ? (id >= 7 ? id - 5 : null) : id > 0 ? id : null;
     ctx.save();
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.clip();
     ctx.rotate(angle);
-    if (id > 8) {
+    if (id > 8 && !snooker) {
         // 縞：白地に、まん中に色の帯
         ctx.fillStyle = '#f6f3ea';
         ctx.fillRect(-r, -r, 2 * r, 2 * r);
@@ -64,7 +68,7 @@ export function drawBall(ctx, id, x, y, r, { angle = 0, alpha = 1, shadow = true
         ctx.fillRect(-r, -r, 2 * r, 2 * r);
     }
     ctx.restore();
-    if (id > 0) {
+    if (label !== null) {
         // 番号の白い丸と数字
         ctx.rotate(angle);
         ctx.fillStyle = '#fbfaf4';
@@ -75,7 +79,7 @@ export function drawBall(ctx, id, x, y, r, { angle = 0, alpha = 1, shadow = true
         ctx.font = `800 ${r * 0.78}px system-ui, -apple-system, 'Hiragino Sans', sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(String(id), 0, r * 0.04);
+        ctx.fillText(String(label), 0, r * 0.04);
         ctx.rotate(-angle);
     }
     // つや
