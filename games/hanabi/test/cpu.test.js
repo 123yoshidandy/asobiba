@@ -90,6 +90,41 @@ describe('CPU', () => {
         expect(chooseCommand(game)).toEqual({ type: 'clue', target: 1, kind: 'rank', value: 5 });
     });
 
+    it('指された札は、打ち終えた札ではないとみなして、出せる札だと分かる', () => {
+        const game = new Game([{ name: '人', isCPU: false }, { name: 'C', isCPU: true }], { seed: 7 });
+        game.current = 0;
+        game.fireworks = [1, 0, 0, 0, 0];
+        const hand = game.hands[1];
+        setCard(game, hand[0], 1, 1);
+        for (let i = 1; i < 5; i++) setCard(game, hand[i], 2, 4);
+        // 「1」は赤の1（打ち終えた）ではないので、出せる
+        game.applyCommand(0, { type: 'clue', target: 1, kind: 'rank', value: 1 });
+        expect(chooseCommand(game)).toEqual({ type: 'play', order: hand[0] });
+    });
+
+    it('次の人の大事な札が捨てられそうなら、自分の札を出すより先に止める', () => {
+        const game = new Game([{ name: 'C', isCPU: true }, { name: '人', isCPU: false }], { seed: 8 });
+        game.current = 0;
+        for (const order of game.hands[0]) {
+            game.knowledge[order] = { colors: 1, ranks: 1, clued: true }; // 出せると分かっている札がある
+        }
+        const hand = game.hands[1];
+        setCard(game, hand[0], 3, 5);
+        for (let i = 1; i < 5; i++) setCard(game, hand[i], 4, 4);
+        const command = chooseCommand(game);
+        expect(command).toEqual({ type: 'clue', target: 1, kind: 'rank', value: 5 });
+    });
+
+    it('CPU 同士の平均点が、標準ルールで 20点以上（3人、40試合）', () => {
+        let total = 0;
+        for (let seed = 1; seed <= 40; seed++) {
+            const game = new Game(CPUS(3), { seed: seed * 7 });
+            while (isCpuTurn(game)) runCpuStep(game);
+            total += game.score;
+        }
+        expect(total / 40).toBeGreaterThan(20);
+    });
+
     it('CPU 同士の平均点が 15点以上（2人、40試合）', () => {
         let total = 0;
         for (let seed = 1; seed <= 40; seed++) {
