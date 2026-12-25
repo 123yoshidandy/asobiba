@@ -51,6 +51,12 @@
                         <button type="button" role="radio" data-level="strong">つよい</button>
                     </div>
                 </div>
+                <div class="row">改革派
+                    <div id="reform" class="segmented" role="radiogroup" aria-label="改革派の拡張">
+                        <button type="button" role="radio" data-reform="off">なし</button>
+                        <button type="button" role="radio" data-reform="on">あり</button>
+                    </div>
+                </div>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -80,7 +86,7 @@
     <div id="fx" class="fx" aria-hidden="true"></div>
 
     <!-- 交換 -->
-    <dialog id="exchange" class="sheet">
+    <dialog id="exchange" closedby="none" class="sheet">
         <h2 tabindex="-1" autofocus>交換：残す札</h2>
         <div id="exchange-cards" class="pick-cards"></div>
         <p id="exchange-lost" class="exchange-lost"></p>
@@ -95,7 +101,7 @@
     </dialog>
 
     <!-- 終わり -->
-    <dialog id="result" class="sheet result">
+    <dialog id="result" closedby="none" class="sheet result">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <ol id="result-list" class="result-list"></ol>
         <div class="buttons">
@@ -129,6 +135,10 @@
             <h3>役割</h3>
             <ul class="help-roles" id="help-roles"></ul>
             <p>各役割は3枚ずつ。表になった札を数えると、嘘を見抜けることがあります。</p>
+            <h3>改革派の拡張</h3>
+            <p>全員が守旧派（守）か改革派（改）に分かれます。同じ派閥の人には、クー・暗殺・強奪ができず、援助もブロックできません。残った全員が同じ派閥になると、この制限はなくなります。</p>
+            <p>「改宗」は派閥を変えます（自分は1コイン、相手は2コイン）。払ったコインは国庫にたまります。ボタンを押してから相手を押すか、もう一度押すと自分です。</p>
+            <p>「横領」は「公爵を持っていない」と名乗って国庫を全部取ります。チャレンジされ、公爵があれば1枚失います。なければ手札を見せて引き直し、疑った人が1枚失います。</p>
         </div>
         <div class="buttons"><button class="btn secondary" data-close>閉じる</button></div>
     </dialog>

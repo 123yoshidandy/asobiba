@@ -23,13 +23,21 @@ export function createGameView(game, seat, { since = 0 } = {}) {
             cardCount: p.hand.length,
             hand: p.id === seat || game.phase === 'end' ? [...p.hand] : null,
             lost: [...p.lost],
-            alive: p.hand.length > 0
+            alive: p.hand.length > 0,
+            ...(game.reformation ? { faction: p.faction } : {})
         })),
+        // 改革派の拡張（国庫と、自分が狙える相手）
+        ...(game.reformation ? {
+            reformation: true,
+            reserve: game.reserve,
+            targets: seat !== null && game.phase === 'action' && game.current === seat
+                ? Object.fromEntries(game.legalActions(seat).filter(a => ACTIONS[a].target).map(a => [a, game.targets(seat, a)])) : {}
+        } : {}),
         deckCount: game.deck.length,
         current: game.current,
         turnNumber: game.turnNumber,
         phase: game.phase,
-        turn: t ? { actor: t.actor, action: t.action, target: t.target, blocker: t.blocker, blockRole: t.blockRole, claim: ACTIONS[t.action].claim } : null,
+        turn: t ? { actor: t.actor, action: t.action, target: t.target, blocker: t.blocker, blockRole: t.blockRole, claim: ACTIONS[t.action].claim, ...(ACTIONS[t.action].deny ? { deny: ACTIONS[t.action].deny } : {}) } : null,
         waiting: [...game.waiting],
         answering: game.actors(),   // 操作を待っている人（行動・答え・失う札・交換）
         loser: game.loser,
@@ -51,5 +59,6 @@ function sanitizeEvent(event, seat) {
         delete rest.card;
         delete rest.cards;
     }
+    // reveal の shown は、全員に見せる札
     return structuredClone(rest);
 }

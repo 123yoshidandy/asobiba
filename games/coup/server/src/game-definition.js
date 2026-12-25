@@ -14,21 +14,28 @@ import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
-const level = levelSettings(normalizeLevel);
+// ロビーの設定 reform（'off'・'on'。改革派の拡張。設定がない古い部屋は off）
+const reformOf = (settings) => (settings?.reform === 'on' ? 'on' : 'off');
+const level = levelSettings(normalizeLevel, {
+    base: {
+        defaults: () => ({ reform: 'off' }),
+        validate: (patch, current) => ({ ...current, reform: reformOf(patch && Object.hasOwn(patch, 'reform') ? patch : current) })
+    }
+});
 
 export default {
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     allowCpu: true,
 
-    // ロビーで CPU の強さを選ぶ
+    // ロビーで CPU の強さと、改革派の拡張を選ぶ
     settings: level,
 
     // シードと最初の番の人は、共通部品の乱数から作る（テストでは乱数を固定できる）
     // 部屋の CPU の強さは、ロビーで選ぶ
     create: ({ players, settings, random }) => new Game(
         level.players(players, settings),
-        { seed: Math.floor(random() * 2 ** 32) }
+        { seed: Math.floor(random() * 2 ** 32), ...(reformOf(settings) === 'on' ? { reformation: true } : {}) }
     ),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する

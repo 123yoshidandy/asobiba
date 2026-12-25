@@ -22,10 +22,17 @@
  * - 対象が途中で脱落したら（暗殺へのチャレンジに負けて最後の札を失った、など）、その行動は何も起きない
  * - 銀行のコインは尽きない
  * - 2人の変種（セットから1枚ずつ選ぶ準備）は入れていない
+ *
+ * 改革派の拡張（options.reformation）
+ * - 各自が守旧派（0）か改革派（1）に属する。最初の番の人が守旧派で、席の順に交互
+ * - 同じ派閥の人には、クー・暗殺・強奪ができず、援助を公爵でブロックできない。生きている全員が同じ派閥なら、この制限はなくなる
+ * - 改宗：自分は1コイン、相手は2コインを国庫に払い、派閥を変える。ブロックもチャレンジもできない
+ * - 横領：公爵を持っていないと名乗り、国庫を全部取る。チャレンジされて公爵があれば影響力を1つ失い、国庫は残る
+ *   なければ手札を見せて山に戻し、同じ枚数を引き直して、チャレンジした人が失う
  */
 
 import { createSeed, createRandom, shuffle } from './random.js';
-import { ROLES, ROLE_ORDER, COPIES, ACTIONS, STARTING_COINS, MUST_COUP } from './roles.js';
+import { ROLES, ROLE_ORDER, COPIES, ACTIONS, STARTING_COINS, MUST_COUP, FACTIONS, CONVERT_OTHER_COST } from './roles.js';
 
 export { ROLES, ROLE_ORDER, ACTIONS };
 
@@ -51,7 +58,7 @@ function takeFrom(list, items) {
 }
 
 export default class Game {
-    // players: [{ name, isCPU, cpuLevel }]、options: { seed, startPlayer }
+    // players: [{ name, isCPU, cpuLevel }]、options: { seed, startPlayer, reformation }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は2〜6人です');
         const seed = (options.seed ?? createSeed()) >>> 0;
@@ -60,7 +67,9 @@ export default class Game {
         const drawn = Math.floor(this.random() * players.length);
         // CPU の迷いに使う値（ビューには入れない。ゲームの乱数とは別に、CPU が自分で乱数を作るため）
         this.cpuSalt = Math.floor(this.random() * 2 ** 32) >>> 0;
-        this.options = { seed, startPlayer: options.startPlayer ?? drawn };
+        this.options = { seed, startPlayer: options.startPlayer ?? drawn, ...(options.reformation ? { reformation: true } : {}) };
+        this.reformation = !!options.reformation;
+        if (this.reformation) this.reserve = 0;
         this.deck = shuffle(ROLE_ORDER.flatMap(r => Array(COPIES).fill(r)), this.random);
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null,
@@ -68,6 +77,10 @@ export default class Game {
         }));
         this.players.forEach(p => { p.hand = [this.deck.shift(), this.deck.shift()]; });
         if (players.length === 2) this.players[this.options.startPlayer].coins = 1;
+        if (this.reformation) {
+            const n = players.length;
+            this.players.forEach(p => { p.faction = ((p.id - this.options.startPlayer + n) % n) % 2; });
+        }
         this.current = this.options.startPlayer;
         this.turnNumber = 1;
         this.phase = 'action';      // action：行動を選ぶ / challengeAction：行動へのチャレンジ / block：ブロック / challengeBlock：ブロックへのチャレンジ / lose：失う札を選ぶ / exchange：交換 / end
@@ -144,29 +157,46 @@ export default class Game {
     legalActions(seat) {
         const p = this.players[seat];
         if (p.coins >= MUST_COUP) return ['coup'];
-        return Object.keys(ACTIONS).filter(a => p.coins >= ACTIONS[a].cost);
+        return Object.keys(ACTIONS).filter(a => p.coins >= ACTIONS[a].cost
+            && (!ACTIONS[a].reform || this.reformation) && (a !== 'embezzle' || this.reserve > 0));
     }
 
-    targets(seat) {
-        return this.alive().filter(id => id !== seat);
+    // action の相手に選べる席。改宗は自分も選べる（相手は2コインいる）
+    targets(seat, action) {
+        if (action === 'convert') return this.players[seat].coins >= CONVERT_OTHER_COST ? this.alive() : [seat];
+        return this.alive().filter(id => id !== seat && this.opposes(seat, id));
+    }
+
+    // a が b を狙える（援助をブロックできる）か
+    opposes(a, b) {
+        if (!this.reformation || this.players[a].faction !== this.players[b].faction) return true;
+        return new Set(this.alive().map(id => this.players[id].faction)).size === 1;
     }
 
     declare(seat, { action, target }) {
         const info = Object.hasOwn(ACTIONS, action) ? ACTIONS[action] : null;
-        if (!info) return this.fail('その行動はありません');
+        if (!info || (info.reform && !this.reformation)) return this.fail('その行動はありません');
         const p = this.players[seat];
         if (p.coins >= MUST_COUP && action !== 'coup') return this.fail('10コイン以上なら、クーしかできません');
         if (p.coins < info.cost) return this.fail('コインが足りません');
+        if (action === 'embezzle' && !this.reserve) return this.fail('国庫にコインがありません');
+        let cost = info.cost;
         if (info.target) {
-            if (!this.targets(seat).includes(target)) return this.fail('その人は選べません');
+            if (!this.targets(seat, action).includes(target)) return this.fail('その人は選べません');
+            if (action === 'convert' && target !== seat) cost = CONVERT_OTHER_COST;
         } else if (target !== undefined && target !== null) {
             return this.fail('この行動は相手を選びません');
         }
-        p.coins -= info.cost;
-        this.turn = { actor: seat, action, target: info.target ? target : null, paid: info.cost, blocker: null, blockRole: null };
-        const to = info.target ? `${this.players[target].name}に` : '';
-        this.log(`${p.name}：${to}${info.name}${info.claim ? `（${ROLES[info.claim].name}）` : ''}`);
-        this.emit({ type: 'action', seat, action, target: this.turn.target, claim: info.claim });
+        p.coins -= cost;
+        if (action === 'convert') this.reserve += cost;
+        this.turn = { actor: seat, action, target: info.target ? target : null, paid: cost, blocker: null, blockRole: null };
+        const to = !info.target ? '' : target === seat ? '自分を' : `${this.players[target].name}${action === 'convert' ? 'を' : 'に'}`;
+        this.log(`${p.name}：${to}${info.name}${info.claim ? `（${ROLES[info.claim].name}）` : info.deny ? `（${ROLES[info.deny].name}はない）` : ''}`);
+        this.emit({ type: 'action', seat, action, target: this.turn.target, claim: info.claim, ...(action === 'convert' ? { cost } : {}) });
+        if (info.deny) {
+            this.claims[seat].push({ role: info.deny, turn: this.turnNumber, kind: 'deny', result: null });
+            return this.openWindow('challengeAction', this.alive().filter(id => id !== seat));
+        }
         if (info.claim) {
             this.claims[seat].push({ role: info.claim, turn: this.turnNumber, kind: 'action', result: null });
             return this.openWindow('challengeAction', this.alive().filter(id => id !== seat));
@@ -207,6 +237,7 @@ export default class Game {
         const c = this.players[claimant];
         const claim = this.claims[claimant].at(-1);
         this.waiting = [];
+        if (!onBlock && ACTIONS[t.action].deny) return this.challengeDeny(seat, claimant, ACTIONS[t.action].deny, claim);
         this.log(`${this.players[seat].name}が${c.name}の${ROLES[role].name}にチャレンジ`);
         if (c.hand.includes(role)) {
             // 本当だった：見せた札を山に戻して切り、引き直す。チャレンジした人が失う
@@ -234,6 +265,32 @@ export default class Game {
                 t.paid = 0;
                 this.next = 'end';
             }
+        }
+        this.processLosses();
+        return true;
+    }
+
+    // 「持っていない」という名乗りへのチャレンジ
+    challengeDeny(seat, claimant, role, claim) {
+        const c = this.players[claimant];
+        this.log(`${this.players[seat].name}が${c.name}の「${ROLES[role].name}はない」にチャレンジ`);
+        const lied = c.hand.includes(role);
+        claim.result = lied ? 'caught' : 'proven';
+        this.emit({ type: 'challenge', seat, claimant, role, success: lied, deny: true });
+        if (lied) {
+            this.log(`${c.name}は${ROLES[role].name}を持っていました`);
+            this.losses.push(claimant);
+            this.next = 'end';
+        } else {
+            const shown = [...c.hand];
+            this.emit({ type: 'reveal', seat: claimant, shown });
+            this.log(`${c.name}は手札（${shown.map(r => ROLES[r].name).join('・')}）を見せ、引き直しました`);
+            this.deck.push(...c.hand);
+            shuffle(this.deck, this.random);
+            c.hand = this.deck.splice(0, shown.length);
+            this.emit({ type: 'redraw', seat: claimant, cards: [...c.hand], visibleTo: [claimant] });
+            this.losses.push(seat);
+            this.next = 'resolve';
         }
         this.processLosses();
         return true;
@@ -267,7 +324,7 @@ export default class Game {
         if (step === 'block') {
             const targetOk = !info.target || this.isAlive(t.target);
             if (info.blockers.length && this.isAlive(t.actor) && targetOk) {
-                const waiting = info.anyone ? this.alive().filter(id => id !== t.actor) : [t.target];
+                const waiting = info.anyone ? this.alive().filter(id => id !== t.actor && this.opposes(id, t.actor)) : [t.target];
                 this.openWindow('block', waiting);
                 return;
             }
@@ -303,6 +360,20 @@ export default class Game {
                 this.losses.push(t.target);
                 this.next = 'end';
                 return this.processLosses();
+            case 'convert': {
+                const p = this.players[t.target];
+                p.faction = 1 - p.faction;
+                this.emit({ type: 'faction', seat: t.target, faction: p.faction });
+                this.log(`${p.name}が${FACTIONS[p.faction].name}になりました`);
+                break;
+            }
+            case 'embezzle': {
+                const amount = this.reserve;
+                this.reserve = 0;
+                this.gain(t.actor, amount);
+                this.log(`${actor.name}が国庫の${amount}コインを取りました`);
+                break;
+            }
             case 'exchange':
                 this.drawn = [this.deck.shift(), this.deck.shift()];
                 this.phase = 'exchange';
