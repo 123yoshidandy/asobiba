@@ -244,11 +244,13 @@ describe('記録からの再現', () => {
 
     it('どの強さの CPU 同士でも、いつも最後まで進む', () => {
         ['easy', 'normal', 'strong', 'random'].forEach(level => {
+            // つよいは1手が重いので、打ってみる回数を減らす
+            const profile = level === 'strong' ? { ...PROFILES.strong, rollouts: 100 } : PROFILES[level];
             for (let seed = 1; seed <= 30; seed++) {
                 const game = new Game(players(true), { seed });
                 let steps = 0;
                 while (!game.isOver() && steps < 5000) {
-                    expect(runCpuStep(game, cpuActors(game)[0], PROFILES[level]), game.lastError).toBe(true);
+                    expect(runCpuStep(game, cpuActors(game)[0], profile), game.lastError).toBe(true);
                     steps++;
                 }
                 expect(game.isOver(), `${level} ${seed}`).toBe(true);

@@ -4,25 +4,25 @@
  * - ゲームの乱数は使わない。判断の揺れには、シードと手数と席から作った別の乱数を使う（記録の再現がずれないように）
  *
  * 出す手の選び方（出せる手は、列と場の山の組）
- * - つよい：この番に出す順番（と、どこで止めるか）を全部読んで、出し終えたあとの形を点数で比べる（WEIGHTS）。
- *   出した枚数が多いほどよい。札の多い列から出すほどよい（次の札が表になって、選べる手が増える）。
- *   相手が次の番に続けて出せる枚数（相手の列の一番上は見えている）が少ないほどよい。自分が次の番に出せる見込みが高いほどよい
- *   （列の次の札は見えないので、読めない）。列を出し切れる手は必ず選ぶ
+ * - つよい：伏せた札（これまでに出た札を除いた残り）を何通りも仮に決め、手ごとに最後まで打ってみて、
+ *   勝ちがいちばん多い手を選ぶ（打ち方と打ち切りの道具は rollout.js）。打ってみる中の打ち方は「この番の出す順番と
+ *   止めどころを全部読み、出し終えた形を点数で比べる」。列を出し切れる手は必ず選ぶ
  * - ふつう：出せる手からでたらめに選び、出せる限り出す（途中で止めない）
  * - やさしい：札の少ない列から出し、1枚出したら止めることが多い（残りはほとんどでたらめ。ふつうの決め方は 5%）
  *
  * ヒントは、つよいの決め方で選ぶ（選んだ強さに左右されない）
  */
 
-import { adjacent } from './game.js';
+import { DECK, rankIndex } from './game.js';
 import { createGameView } from './game-view.js';
-import { createRandom } from './random.js';
+import { createRandom, shuffle } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
+import { WEIGHTS, chain, planTurn, playOut, playCard, endTurn, copyState } from './rollout.js';
 
 export const PROFILES = {
     easy: { sensible: 0.05, poor: 0.65 }, // 5% はふつう、65% は札の少ない列から出してすぐ止める、残りはでたらめ
     normal: { kind: 'normal' },
-    strong: { kind: 'strong' },
+    strong: { kind: 'strong', rollouts: 1500 }, // rollouts：最後まで打ってみる回数の上限
     random: { kind: 'random' } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
 
@@ -53,83 +53,82 @@ function cpuRandom(game, seat) {
     return createRandom(h);
 }
 
-const viewOf = (game, seat) => createGameView(game, seat, { since: game.logTotal, events: false });
+// events：つよいは、これまでに出た札を数えるので、イベントも見る
+const viewOf = (game, seat, events) => createGameView(game, seat, { since: game.logTotal, events });
 const pick = (list, random) => list[Math.floor(random() * list.length)];
 
-// つよいの点数の重み（cpu-match で比べて決めた）
-export const WEIGHTS = { play: 1, deny: 1.1, next: 0.3, unknown: 0.25, tall: 0.5 };
+export { WEIGHTS };
+
+const rank = (card) => (card === null ? -1 : rankIndex(card));
 
 // 列の一番上の札 tops（null は空か、次の札が見えない列）と場の山の一番上 piles から、続けて出せる最大の枚数
 // 出した列の次の札は見えないので、その先は数えない（1列から出せるのは1枚まで）
-export function maxChain(tops, piles) {
-    const memo = new Map();
-    const walk = (used, a, b) => {
-        const key = `${used}|${a}|${b}`;
-        if (memo.has(key)) return memo.get(key);
-        let best = 0;
-        tops.forEach((card, col) => {
-            if (card === null || used & (1 << col)) return;
-            const next = used | (1 << col);
-            if (adjacent(card, a)) best = Math.max(best, 1 + walk(next, card, b));
-            if (adjacent(card, b)) best = Math.max(best, 1 + walk(next, a, card));
-        });
-        memo.set(key, best);
-        return best;
-    };
-    return walk(0, piles[0], piles[1]);
+export const maxChain = (tops, piles) => chain(tops.map(rank), rank(piles[0]), rank(piles[1]));
+
+// まだ一度も表になっていない札の数字。列の一番上・場の山の札・これまでに出た札（イベント）のほかが、伏せてある
+function unseenRanks(view) {
+    const seen = new Set([
+        ...view.players.flatMap(p => p.cols.map(c => c.top)),
+        ...view.centers.map(c => c.top),
+        ...(view.events ?? []).flatMap(e => e.cards ?? (e.card ? [e.card] : []))
+    ]);
+    return DECK.filter(card => !seen.has(card)).map(rankIndex);
 }
 
-// 次の1手を、これから出す順番を全部読んで決める（見えない札は読まない）
-// 出し終えたときの点数：出した枚数 − 相手が次の番に続けて出せる枚数 + 自分が次の番に出せる見込み
-function planStrong(view, legal) {
-    const me = view.players[view.you];
-    const opp = view.players[1 - view.you];
-    const oppTops = opp.cols.map(c => c.top);
-    const canStop = view.played > 0;
-    const memo = new Map();
-    // 戻り値：{ value, move }（move が null なら、ここで止める）
-    const search = (tops, hidden, piles, len, gain, counts) => {
-        const key = `${tops.join()}|${piles.join()}|${len}|${gain}`;
-        if (memo.has(key)) return memo.get(key);
-        let best = null;
-        if (canStop || len > 0) {
-            const theirs = maxChain(oppTops, piles);
-            const mine = maxChain(tops, piles) + hidden * WEIGHTS.unknown;
-            best = { value: gain - WEIGHTS.deny * theirs + WEIGHTS.next * mine, move: null };
-        }
-        tops.forEach((card, col) => {
-            if (card === null) return;
-            [0, 1].forEach(pile => {
-                if (!adjacent(card, piles[pile])) return;
-                const nextTops = [...tops];
-                nextTops[col] = null;
-                const nextPiles = [...piles];
-                nextPiles[pile] = card;
-                const more = counts[col] > 1 ? 1 : 0;
-                // 札の多い列から出すと、次の札が表になって選べる手が増える
-                const nextGain = gain + WEIGHTS.play + WEIGHTS.tall * (2 * counts[col] - 1);
-                const nextCounts = [...counts];
-                nextCounts[col]--;
-                const done = nextCounts.every(n => n === 0);
-                const sub = done ? { value: 1e6 } : search(nextTops, hidden + more, nextPiles, len + 1, nextGain, nextCounts);
-                if (!best || sub.value > best.value) best = { value: sub.value, move: { col, pile } };
-            });
-        });
-        memo.set(key, best);
-        return best;
+// 伏せた札（列の下と山札）を仮に配った局面を作る
+function imagine(view, unseen, random) {
+    const pool = shuffle([...unseen], random);
+    let at = 0;
+    const next = () => pool[at++ % pool.length];
+    return {
+        cols: view.players.map(p => p.cols.map(c => {
+            if (c.count === 0) return [];
+            const stack = Array.from({ length: c.count - 1 }, next);
+            stack.push(rank(c.top));
+            return stack;
+        })),
+        draw: view.players.map(p => Array.from({ length: p.drawCount }, next)),
+        piles: view.centers.map(c => rank(c.top)),
+        turn: view.turn, played: view.played, passes: view.passes, winner: null
     };
+}
+
+// つよい：伏せた札を何通りも仮に決め、手（どの列をどの山に出すか・止めるか）ごとに最後まで打ってみて、
+// 勝ちがいちばん多い手を選ぶ。どの手も同じ配り方で比べる。rollouts：打ってみる回数の上限（0 なら、この番だけを読む）
+function decideStrong(view, legal, random, rollouts) {
+    const me = view.players[view.you];
+    const now = {
+        cols: view.players.map(p => p.cols.map(c => (c.count === 0 ? [] : [...Array(c.count - 1).fill(-1), rank(c.top)]))),
+        draw: [[], []], piles: view.centers.map(c => rank(c.top)), turn: view.turn, played: view.played, passes: view.passes, winner: null
+    };
+    const plan = planTurn(now);
+    const toCommand = (move) => (move ? { type: 'play', col: move.col, pile: move.pile } : { type: 'endTurn' });
     // 列を出し切る手は、必ず選ぶ
     const winning = legal.find(move => me.cols.every((c, i) => c.count === 0 || (i === move.col && c.count === 1)));
-    if (winning) return { move: winning };
-    const tops = me.cols.map(c => c.top);
-    const first = search(tops, 0, view.centers.map(c => c.top), 0, 0, me.cols.map(c => c.count));
-    return first;
-}
-
-function decideStrong(view, legal, random) {
-    const plan = planStrong(view, legal);
-    if (!plan.move) return { type: 'endTurn' };
-    return { type: 'play', col: plan.move.col, pile: plan.move.pile };
+    if (winning) return toCommand(winning);
+    // 同じ数字・同じ枚数の列から同じ山に出す手は、1つにまとめる（この番の読みで選んだ手を残す）
+    const same = (move) => (move ? `${rank(me.cols[move.col].top)},${me.cols[move.col].count},${move.pile}` : 'stop');
+    const moves = new Map();
+    if (view.played > 0) moves.set('stop', null);
+    legal.forEach(move => { if (!moves.has(same(move))) moves.set(same(move), move); });
+    moves.set(same(plan), plan);
+    const candidates = [...moves.values()];
+    if (candidates.length === 1) return toCommand(candidates[0]);
+    const unseen = unseenRanks(view);
+    // 同じ結果なら、この番の読みで選んだ手
+    const totals = candidates.map(move => (move === plan ? 0.5 : 0));
+    const deals = Math.floor(rollouts / candidates.length);
+    for (let d = 0; d < deals; d++) {
+        const dealt = imagine(view, unseen, random);
+        candidates.forEach((move, i) => {
+            const state = copyState(dealt);
+            if (move) playCard(state, move);
+            else endTurn(state);
+            const winner = playOut(state);
+            totals[i] += winner === view.you ? 1 : winner === 1 - view.you ? -1 : 0;
+        });
+    }
+    return toCommand(candidates[totals.indexOf(Math.max(...totals))]);
 }
 
 // ふつう：出せる手から選び、出せる限り出す（止めない）
@@ -158,7 +157,7 @@ export function decide(view, random, profile = PROFILES.normal) {
     const legal = view.playable;
     if (legal.length === 0) return { type: view.played > 0 ? 'endTurn' : 'pass' };
     const chosen = resolve(profile, random);
-    if (chosen.kind === 'strong') return decideStrong(view, legal, random);
+    if (chosen.kind === 'strong') return decideStrong(view, legal, random, chosen.rollouts);
     if (chosen.kind === 'poor') return decidePoor(view, legal);
     if (chosen.kind === 'normal') return decideNormal(view, legal, random);
     return decideRandom(view, legal, random);
@@ -168,7 +167,7 @@ export function decide(view, random, profile = PROFILES.normal) {
 
 // seat の CPU の手
 export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
-    return decide(viewOf(game, seat), cpuRandom(game, seat), profile);
+    return decide(viewOf(game, seat, profile.rollouts > 0), cpuRandom(game, seat), profile);
 }
 
 // seat の CPU に1手打たせる。手番でなければ何もしない
