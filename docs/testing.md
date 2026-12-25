@@ -11,6 +11,7 @@
 | 直下のスクリプトのテスト | 一覧のページ・標準の判定・画面の検査の判定・サーバーの束ね方など | `node --test "scripts/**/*.test.mjs"` |
 | 標準の確認 | 必須の項目が欠けていないか、宣言の誤り | `node scripts/standards.mjs --check <名前>`（省くと全ゲーム）。表の作り直しは `node scripts/standards.mjs` |
 | ゲームをまたぐ確認 | キャッシュ・保存の名前が重ならない、写しが元と同じ（netplay-kit は手直しがないかだけ）、入口の情報がそろう、標準の必須 | `node scripts/check-games.mjs`（`--skip-standards` で標準を省く） |
+| import の確認 | 画面（`public/` の HTML から届くファイル）・`game-definition.js`・テストの import の行き先があり、import した名前が相手の export にある | `node scripts/check-imports.mjs [ゲーム…]` |
 | 共通部品の写しの確認 | 手で直されていないか、元と同じか（netplay-kit は手直しだけを見て、版が古いだけなら通す。上の `check-games.mjs` が全部品を見る。部品ごとに見るなら） | `node packages/<部品>/scripts/sync.mjs check --all`（[architecture.md](architecture.md)） |
 | 画面の検査 | はみ出し・主要なボタン・開始・BGM・エラー | `node scripts/layout-check.mjs <名前>`（[mobile-and-layout.md](mobile-and-layout.md)） |
 | WebKit の検査 | iPhone の Safari に近い環境で、タイトルと遊び始め（はみ出し・画面の外のボタン・エラー・読み込み） | Actions だけ。`gh workflow run webkit-check.yml`（しぼるなら `-f games="hex go"`） |
