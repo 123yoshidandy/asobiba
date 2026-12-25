@@ -17,7 +17,11 @@ describe('強さ', () => {
     it('やさしい < ふつう < つよい（2人で対戦して、勝ちの割合で比べる）', () => {
         const games = 1500;
         const rate = (r) => r.wins[0] / r.finished;
-        const strongVsNormal = runMatches({ games, profiles: ['strong', 'normal'] });
+        // つよいは1手が重いので、打ってみる回数を減らし、試合数も少なくする
+        const full = PROFILES.strong.rollouts;
+        PROFILES.strong.rollouts = 300;
+        const strongVsNormal = runMatches({ games: 400, profiles: ['strong', 'normal'] });
+        PROFILES.strong.rollouts = full;
         const normalVsEasy = runMatches({ games, profiles: ['normal', 'easy'] });
         expect(strongVsNormal.stuck + normalVsEasy.stuck).toBe(0);
         expect(rate(strongVsNormal)).toBeGreaterThan(0.5);
@@ -38,6 +42,18 @@ describe('続けて出せる枚数', () => {
 });
 
 describe('CPU の決め方', () => {
+    it('つよいは、伏せた札をのぞかない（中身が違っても、同じ手になる）', () => {
+        const game = new Game(players(true), { seed: 11 });
+        const seat = game.turn;
+        const a = chooseCpuCommand(game, seat, PROFILES.strong);
+        // 伏せた札（列の下と山札）を、席をまたいで入れ替える
+        const [me, opp] = [game.players[seat], game.players[1 - seat]];
+        [me.draw, opp.draw] = [opp.draw, me.draw];
+        const [top, other] = [me.cols[4].at(-1), opp.cols[4].at(-1)];
+        [me.cols[4], opp.cols[4]] = [[...opp.cols[4].slice(0, -1), top], [...me.cols[4].slice(0, -1), other]];
+        expect(chooseCpuCommand(game, seat, PROFILES.strong)).toEqual(a);
+    });
+
     it('同じ局面では同じ手を選び、ゲームの状態を変えない', () => {
         const game = new Game(players(true), { seed: 9 });
         const before = snapshot(game);
