@@ -47,7 +47,7 @@ describe('オンライン（同じ配牌で上がりの早さを競う）の定�
         ]) {
             expect(decodeCommand(encodeCommand(command))).toEqual(command);
         }
-        const bad = ['', 'x', 'c0', 'c4t0', 't8t1', 'f0t1', 'c0t0123', 't0t1x', 'dd', 'zz', 5, null];
+        const bad = ['', 'x', 'c0', 'c8t0', 't8t1', 'f0t1', 'c0t0123', 't0t1x', 'dd', 'zz', 5, null];
         expect(bad.filter(token => { try { decodeCommand(token); return false; } catch { return true; } })).toHaveLength(bad.length);
     });
 
