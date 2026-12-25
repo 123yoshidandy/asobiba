@@ -5,6 +5,7 @@
  */
 
 import { createState, commandError, step, legalCommands, describe, COMMAND_FIELDS, BOARD_CHOICES, SWAP_CHOICES, REASON_TEXT } from './rules.js';
+import { withClock } from './clock-kit.js';
 
 export const PLAYERS = 2;
 const MAX_LOGS = 500;
@@ -128,4 +129,5 @@ class Game {
     }
 }
 
-export default Game;
+// 持ち時間（options.clock。clock-kit.js）。時間切れは、手番の側の負け
+export default withClock(Game);

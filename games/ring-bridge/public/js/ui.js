@@ -17,6 +17,8 @@ import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
+import { withClockUI, clockSetting } from './clock-ui.js';
+import { FISCHER_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'ring-bridge.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
@@ -61,6 +63,7 @@ class UI {
             settings: [
                 { key: 'board', label: '盤の大きさ', options: [{ value: '5', label: '一辺5' }, { value: '6', label: '一辺6' }] },
                 { key: 'swap', label: '交換の決まり', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] },
+                clockSetting(FISCHER_PRESETS),
                 cpuLevelSetting()
             ],
             onStart: (controller) => this.beginGame(controller),
@@ -447,4 +450,5 @@ class UI {
     }
 }
 
-export default UI;
+// 持ち時間の選択・対局の時計・時間切れの表示・遊び方は clock-ui.js
+export default withClockUI(UI, { game: 'ring-bridge', notify: () => music.play('notify') });
