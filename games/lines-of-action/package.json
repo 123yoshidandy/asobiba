@@ -25,6 +25,9 @@
       "アブストラクト"
     ],
     "minutes": 15,
-    "weight": 3
+    "weight": 3,
+    "variants": [
+      "交互の並び"
+    ]
   }
 }

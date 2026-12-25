@@ -34,13 +34,14 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const reduceMotion = () => !Motion.enabled(); // 動きを減らす設定のとき
 
 function loadSettings(key = SETTINGS_KEY) {
-    const defaults = { mode: 'cpu', level: 'normal', color: 1 };
+    const defaults = { mode: 'cpu', level: 'normal', color: 1, setup: 'normal' };
     try {
         const saved = loadJson(key, {});
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
             level: normalizeLevel(saved.level ?? defaults.level),
-            color: [1, 2].includes(saved.color) ? saved.color : defaults.color
+            color: [1, 2].includes(saved.color) ? saved.color : defaults.color,
+            setup: saved.setup === 'scrambled' ? 'scrambled' : defaults.setup
         };
     } catch {
         return defaults;
@@ -70,7 +71,7 @@ class UI {
         $('#symbols').innerHTML = symbolsSvg();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。2人で、足りない席は CPU
         this.online = new NetplayLobby({
-            settings: [clockSetting(FISCHER_PRESETS), cpuLevelSetting()],
+            settings: [clockSetting(FISCHER_PRESETS), { key: 'setup', label: '始めの並び', options: [{ value: 'normal', label: 'ふつう' }, { value: 'scrambled', label: '交互の並び' }] }, cpuLevelSetting()],
             title: 'ラインズ・オブ・アクション',
             game: GAME,
             serverUrl: getServerUrl(),
@@ -169,12 +170,12 @@ class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { mode, level, color } = this.settings;
+        const { mode, level, color, setup } = this.settings;
         const players = mode === 'two'
             ? [{ name: 'プレイヤー1', isCPU: false }, { name: 'プレイヤー2', isCPU: false }]
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         if (mode === 'cpu' && color === 2) players.reverse();
-        this.startGame({ players, options: { startedAt: Date.now() } });
+        this.startGame({ players, options: { startedAt: Date.now(), ...(setup === 'scrambled' ? { scrambled: true } : {}) } });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -215,6 +216,7 @@ class UI {
         pick('#mode', 'mode');
         pick('#cpu-level', 'level');
         pick('#color', 'color', Number);
+        pick('#setup', 'setup');
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
@@ -337,11 +339,12 @@ class UI {
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
-        const { mode, level, color } = this.settings;
+        const { mode, level, color, setup } = this.settings;
         const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
         mark('#mode', mode);
         mark('#cpu-level', level);
         mark('#color', color);
+        mark('#setup', setup);
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
     }
 
@@ -358,6 +361,7 @@ class UI {
             <h3>目的</h3>
             <p>8×8の盤で、12個ずつの駒を動かして、<b>自分の駒をすべて1つにつなげる</b>2人用のゲームです。縦・横・斜めに隣り合う駒はつながっていることになります。先に全部の駒がつながった側の勝ちです。黒（先手）が先に動かします。</p>
             ${pic('start')}
+            <p>くわしい設定の「始めの並び」を<b>交互の並び</b>（スクランブルドエッグ）にすると、同じ24マスに、黒と白が外周に沿って1個ずつ交互に並びます。最初から相手の駒と絡み合うので、序盤が短くなります。動きと勝ち方は同じです。</p>
             <h3>駒の動き</h3>
             <p>駒は縦・横・斜めの8方向に動きます。進むマス数は、<b>その駒を通る一直線の上にある駒の数</b>（自分の駒も相手の駒も、動かす駒自身も数えます）にぴったり等しくなります。</p>
             ${pic('count')}

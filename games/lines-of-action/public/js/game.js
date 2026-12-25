@@ -21,7 +21,7 @@ class Game {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
         this.options = { ...options };
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
-        this.board = startBoard();
+        this.board = startBoard(options.scrambled === true);
         this.firstSeat = options.firstSeat === 1 ? 1 : 0;
         this.current = this.firstSeat;
         this.captured = [0, 0];     // 席ごとに、これまでに取った枚数（表示用）
