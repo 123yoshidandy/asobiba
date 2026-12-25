@@ -420,7 +420,7 @@ export default class UI {
         const armed = this.sellArmed > performance.now();
         const sell = el('button', `tool-btn wide sell${armed ? ' armed' : ''}`, armed ? `売る？ ● ${sellValue(tower)}` : `売る ● ${sellValue(tower)}`);
         sell.type = 'button';
-        sell.addEventListener('click', (event) => { if (!this.justBuilt(event)) this.sell(tower); });
+        sell.addEventListener('click', (event) => { if (!this.justBuilt(event)) this.sell(tower, event); });
         context.replaceChildren(info, up, sell);
     }
 
@@ -442,8 +442,10 @@ export default class UI {
         return event.detail > 0 && performance.now() - this.builtAt < 400;
     }
 
-    sell(tower) {
+    sell(tower, event) {
         if (this.sellArmed > performance.now()) {
+            // 素早い二度押しは、確かめたことにしない
+            if (event?.detail > 0 && performance.now() - (this.sellArmed - SELL_CONFIRM_MS) < 400) return;
             this.sellArmed = 0;
             if (this.command({ type: 'sell', x: tower.x, y: tower.y })) {
                 this.select = null;
