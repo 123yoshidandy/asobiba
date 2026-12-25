@@ -1,7 +1,7 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "dir": "public/js",
   "files": {
-    "public/js/animator.js": "1ad7410b4a1d4e1e8e82a1549cf49aa51b736c84ed813d90498d70f9ad5aeb18"
+    "public/js/animator.js": "d62888845665184624868d729f717e2126386387897dfc55ce6f6a3ac533378e"
   }
 }

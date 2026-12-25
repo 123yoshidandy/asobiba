@@ -1,3 +1,4 @@
+// packages/ui-parts 0.2.0 からコピーしたファイル。ここでは直さず、packages/ui-parts で直してから同期する
 /**
  * CPU の手とヒントを、画面とは別のスレッドで決める（Web Worker）
  * 受け取る：{ id, saved（game.persist() の形）, hint（ヒントのときの席） }

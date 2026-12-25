@@ -1,3 +1,4 @@
+// packages/ui-parts 0.2.0 からコピーしたファイル。ここでは直さず、packages/ui-parts で直してから同期する
 // 画面の読み上げ。index.html の #announce（描き直さない欄）の中の文だけを入れ替える
 
 const WAIT_MS = 150;   // 同じ更新の知らせは、まとめて1回で読ませる

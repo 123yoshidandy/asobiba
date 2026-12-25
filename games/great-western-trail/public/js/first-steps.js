@@ -1,4 +1,4 @@
-// packages/ui-parts 0.1.0 からコピーしたファイル。ここでは直さず、packages/ui-parts で直してから同期する
+// packages/ui-parts 0.2.0 からコピーしたファイル。ここでは直さず、packages/ui-parts で直してから同期する
 /**
  * はじめての1局だけの案内。自分の番に「いまの場面」と「次に押す所」を出し、押す所を枠と印で示す
  * ゲームごとの違いは js/first-steps-data.js の値だけ

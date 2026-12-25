@@ -1,3 +1,4 @@
+// packages/ui-parts 0.2.0 からコピーしたファイル。ここでは直さず、packages/ui-parts で直してから同期する
 /**
  * 縦持ちのときの、地図の拡大・縮小と移動
  * 地図は横に広く、縦持ちの幅には全体を入れると文字が小さくなる。そこで、縦持ちのあいだだけ SVG の viewBox を動かして、
@@ -7,12 +8,12 @@
 
 const portrait = window.matchMedia('(orientation: portrait)');
 const MIN_ZOOM = 1;
-const MAX_ZOOM = 4;
-const DEFAULT_ZOOM = 1.7;
 const DRAG_SLOP = 8; // これ以上動いたら、押したのではなく動かしたとみなす（px）
 
-// 見ている範囲：zoom と、中心（SVG の座標）。center が null のあいだは、地図の真ん中
-const state = { zoom: DEFAULT_ZOOM, cx: null, cy: null };
+// ゲームごとの値（initMapZoom で受ける）。maxZoom は拡大の上限、defaultZoom は最初の拡大の度合い
+const config = { maxZoom: 4, defaultZoom: 1.7 };
+// 見ている範囲：zoom と、中心（SVG の座標）。null のあいだは、zoom は最初の度合い、中心は地図の真ん中
+const state = { zoom: null, cx: null, cy: null };
 
 const readBase = (svg) => {
     if (!svg.dataset.base) svg.dataset.base = svg.getAttribute('viewBox');
@@ -31,6 +32,7 @@ function apply(map) {
     }
     const rect = map.getBoundingClientRect();
     if (!rect.width || !rect.height) return 1;
+    state.zoom ??= config.defaultZoom;
     const w = base.w / state.zoom;
     const h = w * (rect.height / rect.width);
     const clamp = (center, size, lo, span) => (size >= span ? lo + span / 2 : Math.min(lo + span - size / 2, Math.max(lo + size / 2, center)));
@@ -40,12 +42,20 @@ function apply(map) {
     return w / rect.width;
 }
 
+// 対局を始めるときに呼ぶ（前の対局で見ていた場所を残さない）
+export function resetMapZoom() {
+    state.zoom = null;
+    state.cx = null;
+    state.cy = null;
+}
+
 // 描き直したあとに呼ぶ
 export function applyMapZoom(map) {
     apply(map);
 }
 
-export function initMapZoom(map, controls) {
+export function initMapZoom(map, controls, options = {}) {
+    Object.assign(config, options);
     const zoomBy = (factor, px = null, py = null) => {
         const svg = map.querySelector('svg');
         if (!svg || !portrait.matches) return;
@@ -56,7 +66,7 @@ export function initMapZoom(map, controls) {
         const fy = py === null ? rect.height / 2 : py - rect.top;
         const ux = state.cx + (fx - rect.width / 2) * before;
         const uy = state.cy + (fy - rect.height / 2) * before;
-        state.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, state.zoom * factor));
+        state.zoom = Math.min(config.maxZoom, Math.max(MIN_ZOOM, state.zoom * factor));
         const after = (readBase(svg).w / state.zoom) / rect.width;
         state.cx = ux - (fx - rect.width / 2) * after;
         state.cy = uy - (fy - rect.height / 2) * after;
@@ -85,9 +95,10 @@ export function initMapZoom(map, controls) {
         return Math.hypot(a.x - b.x, a.y - b.y);
     };
     map.addEventListener('pointerdown', e => {
+        // 横持ちでも数え直す（縦持ちで動かした分が残ると、最初のタップが止まる）
+        if (!portrait.matches || pointers.size === 0) moved = 0;
         if (!portrait.matches || (e.pointerType === 'mouse' && e.button !== 0)) return;
         pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        if (pointers.size === 1) moved = 0;
         last = pointers.size === 2 ? spread() : null;
     });
     map.addEventListener('pointermove', e => {
