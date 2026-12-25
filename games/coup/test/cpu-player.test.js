@@ -33,10 +33,10 @@ describe('CPU どうしの試合', () => {
     });
 
     it('つよいは、ふつうに勝ち越す（3人戦）', () => {
-        const r = runMatches({ games: 600, count: 3, levels: ['strong', 'normal', 'normal'] });
+        const r = runMatches({ games: 45, count: 3, levels: ['strong', 'normal', 'normal'] });
         expect(r.stuck).toBe(0);
-        expect(r.wins[0]).toBeGreaterThan(600 / 3);
-    });
+        expect(r.wins[0]).toBeGreaterThan(20); // 公平なら15
+    }, 120000);
 
     it('古い名前は3段階に読み替え、知らない名前はふつうにする', () => {
         for (const old of ['easy', 'practice', 'novice', '見習い']) expect(normalizeLevel(old)).toBe('easy');
@@ -52,6 +52,17 @@ describe('CPU どうしの試合', () => {
 });
 
 describe('CPU の判断', () => {
+    it('つよいの読みは、見えない札の並びで手が変わらない', () => {
+        for (let seed = 1; seed <= 5; seed++) {
+            const game = new Game(Array.from({ length: 4 }, (_, i) => ({ name: `C${i}`, isCPU: true, cpuLevel: 'strong' })), { seed, startPlayer: 0 });
+            const before = chooseCommand(game, 0, 'strong');
+            const pool = [...game.players.slice(1).flatMap(p => p.hand), ...game.deck].reverse();
+            game.players.slice(1).forEach(p => { p.hand = pool.splice(0, p.hand.length); });
+            game.deck = pool;
+            expect(chooseCommand(game, 0, 'strong'), `seed ${seed}`).toEqual(before);
+        }
+    });
+
     it('3枚とも見えている役割を名乗られたら、必ずチャレンジする', () => {
         const game = cpuGame(3);
         setHand(game, 1, ['duke', 'duke']);

@@ -52,7 +52,7 @@ export function animate(before, view, fresh) {
             // 払ったコインは場へ飛ぶ
             const target = $('#stage .st-action');
             const from = before.coins.get(e.seat);
-            if (from && target) Motion.fly(from, target, { content: coinHtml(ACTIONS[e.action].cost), size: { width: 26, height: 26 }, duration: COIN_MS, delay: index++ * 90, style: { fontSize: '12px' } });
+            if (from && target) Motion.fly(from, target, { content: coinHtml(e.cost ?? ACTIONS[e.action].cost), size: { width: 26, height: 26 }, duration: COIN_MS, delay: index++ * 90, style: { fontSize: '12px' } });
         } else if (e.type === 'lose') {
             const mine = e.seat === view.you;
             const cards = document.querySelectorAll(mine ? '#me .card.lost' : `#opponents [data-player="${e.seat}"] .card.lost`);

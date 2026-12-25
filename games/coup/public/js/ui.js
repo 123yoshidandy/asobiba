@@ -3,7 +3,7 @@
  * 画面はビューだけを見て描く。操作は controller.send() に送る
  */
 
-import { ROLES, ROLE_ORDER, ACTIONS, ACTION_ORDER } from './roles.js';
+import { ROLES, ROLE_ORDER, ACTIONS, ACTION_ORDER, REFORM_ACTION_ORDER, FACTIONS } from './roles.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { music } from './music.js';
@@ -35,10 +35,11 @@ function loadSettings(key = SETTINGS_KEY) {
         const saved = loadJson(key, {});
         return {
             count: [2, 3, 4, 5, 6].includes(saved.count) ? saved.count : 4,
-            level: normalizeLevel(saved.level)
+            level: normalizeLevel(saved.level),
+            reform: saved.reform === 'on' ? 'on' : 'off'
         };
     } catch {
-        return { count: 4, level: 'normal' };
+        return { count: 4, level: 'normal', reform: 'off' };
     }
 }
 
@@ -69,7 +70,10 @@ export default class UI {
             cpuStepDelayMs: 650,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [cpuLevelSetting()],
+            settings: [
+                { key: 'reform', label: '改革派の拡張', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] },
+                cpuLevelSetting()
+            ],
             onStart: (controller) => this.begin(controller),
             onUpdate: () => this.render(),
             onError: (message) => {
@@ -137,10 +141,10 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { count, level } = this.settings;
+        const { count, level, reform } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false },
             ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true, cpuLevel: level }))];
-        this.startGame({ players, options: {} });
+        this.startGame({ players, options: reform === 'on' ? { reformation: true } : {} });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -176,6 +180,13 @@ export default class UI {
             const button = event.target.closest('button[data-level]');
             if (!button) return;
             this.settings.level = button.dataset.level;
+            saveSettings(this.settings);
+            this.renderSetup();
+        });
+        $('#reform').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-reform]');
+            if (!button) return;
+            this.settings.reform = button.dataset.reform;
             saveSettings(this.settings);
             this.renderSetup();
         });
@@ -228,7 +239,7 @@ export default class UI {
             const tile = event.target.closest('[data-player]');
             if (!tile || !this.selecting) return;
             const target = Number(tile.dataset.player);
-            if (!this.view.players[target].alive) return;
+            if (!this.view.players[target].alive || !this.canPick(this.selecting, target)) return;
             const action = this.selecting;
             this.selecting = null;
             this.send({ type: 'action', action, target });
@@ -287,11 +298,12 @@ export default class UI {
         if (!c) return this.toast('自分の番になったら、おすすめを出せます');
         const v = this.view;
         const name = (seat) => v.players[seat].name;
+        const self = c.type === 'action' && c.action === 'convert' && c.target === v.you;
         if (c.type === 'action' && ACTIONS[c.action].target) this.selecting = c.action;
         this.hint = { key: v.events.at(-1)?.seq ?? 0, command: c };
         this.render();
         const text = {
-            action: () => (ACTIONS[c.action].target ? `${ACTIONS[c.action].name}（${name(c.target)}に）` : ACTIONS[c.action].name),
+            action: () => (self ? '自分を改宗' : ACTIONS[c.action].target ? `${ACTIONS[c.action].name}（${name(c.target)}に）` : ACTIONS[c.action].name),
             allow: () => '通す',
             challenge: () => 'チャレンジする',
             block: () => `${ROLES[c.role].name}でブロックする`,
@@ -306,7 +318,7 @@ export default class UI {
         if (!h || h.key !== (view.events.at(-1)?.seq ?? 0)) return;
         const c = h.command;
         const mark = (selector) => document.querySelector(selector)?.classList.add('recommended');
-        if (c.type === 'action') mark(ACTIONS[c.action].target ? `#opponents [data-player="${c.target}"]` : `#actions [data-action="${c.action}"]`);
+        if (c.type === 'action') mark(ACTIONS[c.action].target && !(c.action === 'convert' && c.target === view.you) ? `#opponents [data-player="${c.target}"]` : `#actions [data-action="${c.action}"]`);
         if (c.type === 'allow' || c.type === 'challenge') mark(`#actions [data-answer="${c.type}"]`);
         if (c.type === 'block') mark(`#actions [data-answer="block"][data-role="${c.role}"]`);
         if (c.type === 'lose') mark(`#me .card.pick[data-role="${c.role}"]`);
@@ -322,6 +334,11 @@ export default class UI {
         if (!this.myPrompt('action')) return;
         if (ACTIONS[action].target) {
             this.armed = null;
+            // 改宗は、ボタンをもう一度押すと自分
+            if (action === 'convert' && this.selecting === action) {
+                this.selecting = null;
+                return this.send({ type: 'action', action, target: this.view.you });
+            }
             this.selecting = this.selecting === action ? null : action;
             music.play(this.selecting ? 'select' : 'cancel');
             this.render();
@@ -329,6 +346,18 @@ export default class UI {
         }
         this.selecting = null;
         if (this.tapArm(action)) this.send({ type: 'action', action });
+    }
+
+    // action の相手に seat を選べるか（改革派の拡張では派閥で絞る）
+    canPick(action, seat) {
+        const list = this.view.targets?.[action];
+        return !list || list.includes(seat);
+    }
+
+    // 派閥の印（拡張を使わない対局では出さない）
+    factionTag(p) {
+        const f = FACTIONS[p.faction];
+        return f ? `<span class="faction f${p.faction}" title="${f.name}">${f.short}</span>` : '';
     }
 
     // 失う札が2種類あるときは2回押し。1枚だけ・同じ役割どうしなら、どれを押しても同じなので1回で決まる
@@ -359,6 +388,7 @@ export default class UI {
     renderSetup() {
         document.querySelectorAll('#player-count button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.count) === this.settings.count)));
         document.querySelectorAll('#cpu-level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === this.settings.level)));
+        document.querySelectorAll('#reform button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.reform === this.settings.reform)));
     }
 
     renderTitleArt() {
@@ -366,10 +396,10 @@ export default class UI {
     }
 
     renderHelp() {
-        $('#help-actions').innerHTML = ACTION_ORDER.map(key => {
+        $('#help-actions').innerHTML = REFORM_ACTION_ORDER.map(key => {
             const a = ACTIONS[key];
             const block = a.blockers.length ? `。${a.blockers.map(r => ROLES[r].name).join('か')}でブロックされる` : '';
-            return `<li><span class="ha-name"><strong>${a.name}</strong>${a.claim ? roleTag(a.claim) : ''}</span><span>${a.text}${block}</span></li>`;
+            return `<li><span class="ha-name"><strong>${a.name}</strong>${a.claim ? roleTag(a.claim) : ''}</span><span>${a.reform ? '（拡張）' : ''}${a.text}${block}</span></li>`;
         }).join('');
         $('#help-roles').innerHTML = ROLE_ORDER.map(role => `<li>${cardHtml(role, { cls: 'small' })}<div><strong>${ROLES[role].name}</strong><br>${ROLES[role].text}</div></li>`).join('');
         renderHelpPictures($('#help'));
@@ -390,7 +420,7 @@ export default class UI {
         $('#hint').hidden = Boolean(this.controller.isOnline); // ヒントはローカル対戦だけ
         if (view.phase !== 'action' || view.current !== view.you) this.selecting = null;
         if (this.armed && this.armed.key !== this.armKey(view)) this.armed = null;
-        $('#deck').innerHTML = `${backHtml('tiny')}<span>${view.deckCount}</span>`;
+        $('#deck').innerHTML = `${backHtml('tiny')}<span>${view.deckCount}</span>${view.reformation ? `<span class="reserve">国庫 ${view.reserve}</span>` : ''}`;
         this.renderOpponents(view);
         this.renderStage(view);
         this.renderMe(view);
@@ -425,14 +455,14 @@ export default class UI {
                 p.alive ? '' : 'out',
                 p.id === view.current && view.winner === null ? 'current' : '',
                 answering.has(p.id) && view.phase !== 'action' ? 'thinking' : '',
-                this.selecting && p.alive ? 'targetable' : '',
+                this.selecting && p.alive && this.canPick(this.selecting, p.id) ? 'targetable' : '',
                 t && t.target === p.id ? 'targeted' : ''
             ].join(' ');
             let say = '';
             if (t && t.blocker === p.id) say = `<span class="say">${roleTag(t.blockRole)}</span>`;
             else if (t && t.actor === p.id) say = t.claim ? `<span class="say">${roleTag(t.claim)}</span>` : `<span class="say plain">${ACTIONS[t.action].name}</span>`;
             return `<button class="opponent ${cls}" data-player="${p.id}">
-                <span class="op-head"><span class="op-name">${escapeHtml(p.name)}</span><span data-coins="${p.id}">${coinHtml(p.coins)}</span></span>
+                <span class="op-head">${this.factionTag(p)}<span class="op-name">${escapeHtml(p.name)}</span><span data-coins="${p.id}">${coinHtml(p.coins)}</span></span>
                 <span class="op-cards">${this.cardsHtml(p, 'mini')}</span>
                 ${say}
             </button>`;
@@ -451,7 +481,7 @@ export default class UI {
         let note = '';
         const me = view.you;
         if (view.winner !== null) note = '';
-        else if (view.phase === 'action') note = view.current === me ? (this.selecting ? '相手を選ぶ' : this.armed ? 'もう一度押すと決まります' : view.players[me].coins >= 10 ? '10コイン以上：クーのみ' : 'あなたの番') : `${name(view.current)}の番`;
+        else if (view.phase === 'action') note = view.current === me ? (this.selecting === 'convert' ? (view.targets.convert.length > 1 ? '相手（2コイン）か、もう一度で自分' : 'もう一度押すと自分を改宗') : this.selecting ? '相手を選ぶ' : this.armed ? 'もう一度押すと決まります' : view.players[me].coins >= 10 ? '10コイン以上：クーのみ' : 'あなたの番') : `${name(view.current)}の番`;
         else if (view.phase === 'lose') {
             const reason = this.loseReason(view);
             note = view.loser === me ? `${reason ? `${reason}、` : ''}${this.armed ? 'もう一度押すと失います' : '失う札を選ぶ'}` : `${name(view.loser)}が失う札を選んでいます`;
@@ -480,7 +510,7 @@ export default class UI {
         const losing = this.myPrompt('lose');
         const hand = me.hand.map(r => cardHtml(r, { cls: `big ${losing ? 'pick' : ''} ${losing && this.armed?.value === r ? 'armed' : ''}` })).join('');
         const lost = me.lost.map(r => cardHtml(r, { cls: 'big lost' })).join('');
-        $('#me').innerHTML = `<div class="my-cards">${hand}${lost}</div><div class="my-coins" data-coins="${me.id}">${coinHtml(me.coins, 'big')}</div>`;
+        $('#me').innerHTML = `<div class="my-cards">${hand}${lost}</div><div class="my-coins">${this.factionTag(me)}<span data-coins="${me.id}">${coinHtml(me.coins, 'big')}</span></div>`;
     }
 
     // 終局して結果の窓を閉じたあと（盤を見る）は、操作の欄に「結果」と「もう一度」を出す。出したら true
@@ -506,11 +536,12 @@ export default class UI {
         } else if (view.winner !== null || !me.alive) {
             html = '';
         } else if (this.myPrompt('action')) {
-            html = `<div class="act-grid">${ACTION_ORDER.map(key => {
+            const order = view.reformation ? REFORM_ACTION_ORDER : ACTION_ORDER;
+            html = `<div class="act-grid ${view.reformation ? 'reform' : ''}">${order.map(key => {
                 const a = ACTIONS[key];
                 const ok = view.legalActions.includes(key);
                 const armed = this.armed?.value === key;
-                const subs = armed ? ['もう一度押す'] : [a.claim ? ROLES[a.claim].name : '', a.cost ? `${a.cost}コイン` : ''].filter(Boolean);
+                const subs = armed ? ['もう一度押す'] : [a.claim ? ROLES[a.claim].name : '', a.deny ? '公爵なし' : '', key === 'convert' ? '1〜2' : a.cost ? `${a.cost}コイン` : ''].filter(Boolean);
                 const style = a.claim ? ` style="--rc:${ROLES[a.claim].color}"` : '';
                 return `<button class="act ${a.claim ? 'claim' : ''} ${this.selecting === key || armed ? 'selected' : ''}" data-action="${key}"${style} ${ok ? '' : 'disabled'}>
                     <span>${a.name}</span>${subs.map(s => `<small>${s}</small>`).join('')}</button>`;
@@ -641,13 +672,16 @@ export default class UI {
                 add(e.to, e.amount);
                 if (e.from !== null) add(e.from, -e.amount);
             }
-            if (e.type === 'action' && ACTIONS[e.action].cost) add(e.seat, -ACTIONS[e.action].cost);
+            if (e.type === 'action' && ACTIONS[e.action].cost) add(e.seat, -(e.cost ?? ACTIONS[e.action].cost));
             if (e.type === 'challenge') {
-                this.toast(e.success
+                this.toast(e.deny
+                    ? `${name(e.claimant)}は${ROLES[e.role].name}を${e.success ? '持っていた' : '持っていなかった'}`
+                    : e.success
                     ? `${name(e.claimant)}は${ROLES[e.role].name}を持っていなかった`
                     : `${name(e.claimant)}は${ROLES[e.role].name}を持っていた`);
             }
             if (e.type === 'redraw' && e.card && e.seat === view.you) this.toast(`${ROLES[e.card].name}を引き直した`);
+            if (e.type === 'redraw' && e.cards && e.seat === view.you) this.toast(`${e.cards.map(r => ROLES[r].name).join('・')}を引き直した`);
         });
         deltas.forEach((amount, seat) => { if (amount) this.floatText(seat, amount); });
         return fresh;

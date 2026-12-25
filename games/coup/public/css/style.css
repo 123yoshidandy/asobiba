@@ -366,6 +366,13 @@ button {
 .act.selected { box-shadow: 0 0 0 3px var(--gold), 0 3px 0 rgba(0, 0, 0, .45); }
 .act:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, .45); }
 .act:disabled { opacity: .3; cursor: default; }
+.act-grid.reform { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.act-grid.reform .act { min-width: 0; padding-left: 1px; padding-right: 1px; }
+.faction { flex: none; display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 4px; font-size: 11px; font-weight: 800; line-height: 1; color: #fff; }
+.faction.f0 { background: #8a6420; }
+.faction.f1 { background: #2a7a7a; }
+.reserve { white-space: nowrap; color: var(--gold); }
+.my-coins > [data-coins] { display: grid; }
 .answer { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .answer .btn { flex: 1 1 40%; min-width: 0; max-width: 220px; }
 
