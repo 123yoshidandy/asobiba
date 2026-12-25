@@ -24,6 +24,8 @@ export default class UI extends Shell {
         this.doubles = this.settings.doubles === true;
         this.bind();
         this.bindField();
+        // 結果の窓は Esc や「戻る」で閉じない（オンラインでは開き直すボタンがない）
+        $('result').addEventListener('cancel', (e) => e.preventDefault());
         this.online = new NetplayLobby({
             title: '卓球',
             game: GAME,

@@ -405,6 +405,8 @@ $('hint').addEventListener('click', hint);
 $('again').addEventListener('click', () => { app.level = app.game.level; app.stage = app.game.stage; startGame(); });
 $('next').addEventListener('click', () => { app.level = app.game.level; app.stage = app.game.stage + 1; startGame(); });
 $('result-home').addEventListener('click', showTitle);
+// 結果の窓は Esc や「戻る」で閉じない（開き直すボタンがない）
+$('result').addEventListener('cancel', (event) => event.preventDefault());
 for (const id of ['open-help-title', 'open-help-game']) $(id).addEventListener('click', () => openDialog($('help')));
 for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListener('click', (event) => { if (event.target.closest('.close')) dialog.close(); });
 new ResizeObserver(() => drawBoard()).observe($('field'));
