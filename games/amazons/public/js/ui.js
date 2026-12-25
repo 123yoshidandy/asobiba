@@ -12,6 +12,8 @@ import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } fro
 import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
+import { createTurningView } from './turning-feed.js';
+import { framesOf } from './turning-points.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, queenSvg, stuckSvg, COLOR_NAME, FLYING_ARROW } from './art.js';
 import { boardSvg, centerOf } from './board-svg.js';
@@ -65,6 +67,14 @@ class UI {
         this.view = null;
         this.lastSeq = 0;
         this.review = createReview({ fields: ['board', 'current', 'lastMove', 'ply', 'arrows'] });
+        // 分かれ目（終局のあとの見返し）
+        this.turning = createTurningView({
+            review: this.review,
+            root: () => $('#screen-game'),
+            fill: () => this.reviewFill(),
+            step: (delta) => this.stepReview(delta),
+            render: () => this.render()
+        });
         this.pending = null;     // 手の途中：{ from }（女王を選んだ）か { from, to }（動かす先を選んだ）。まだ送っていない
         this.awaiting = false;   // 矢の先を選んで、手を送ったところか（結果が来るまで、選んだ盤を見せ続ける）
         this.sent = null;
@@ -195,6 +205,7 @@ class UI {
         this.view = null;
         this.played = null;
         this.review.reset();
+        this.turning.reset();
         this.resultShown = false;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
@@ -226,6 +237,7 @@ class UI {
 
     stopGame() {
         this.review.reset();
+        this.turning.reset();
         this.controller?.stop();
         this.controller = null;
         this.hintCmd = null;
@@ -442,7 +454,7 @@ class UI {
             <p>画面の帯が「① 女王を選ぶ → ② 動かす先 → ③ 矢を撃つ」と案内します。(1) 自分の女王を押す（動かせる女王は輪で光ります）→ (2) 動かせるマス（金の点）を押す → (3) 矢の届くマス（赤い照準）を押すと、1手が決まります。選び直したいときは、「ひとつ戻る」を押すか、選んだ女王や動いた先をもう一度押します。</p>
             ${pic('tap')}
             <p>最後の手には、動かす前のマスに点線の枠、動いた先に金の輪、矢の落ちたマスに金の点が付きます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を★で教えます（★は手を送るまで残り、違う女王や動かす先を選ぶと消えます）。</p>
-            <p>終局のあとは、対局者の欄の両側の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
+            <p>終局のあとは、対局者の欄の両側の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。また、見返している間は、形勢が大きく動いた手（分かれ目）を ◆ で示し、その局面ではよさそうな手を盤に出します（浅い読みなので目安です）。オンラインで途中からつないだときは、分かれ目を調べません。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい・ふつう・つよい の3つ。やさしいはほとんど思いつきで動かします。ふつうは、1手先の盤で、自分が先に着けるマスが一番多くなる手を選びますが、ときどき見落とします。つよいは、領域（女王や王の動きで先に着けるマスの数）を見ながら、数手先まで読みます。</p>`;
     }
@@ -485,13 +497,27 @@ class UI {
         const review = this.review.status(view, !this.controller.isOnline);
         paintReviewButtons($('#screen-game'), review);
         if (review?.reviewing) $('#status').textContent = reviewLabel(review);
+        this.updateTurning(view, review);
+    }
+
+    // 見返しで、はじめの方の局面を作り直す関数（オンラインはなし）
+    reviewFill() {
+        const controller = this.controller;
+        return !controller || controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null));
+    }
+
+    // 分かれ目の欄。オンラインで手順がそろっていないときは、出さない
+    updateTurning(view, review) {
+        const partial = view.over && review?.reviewing && this.controller.isOnline
+            && framesOf(this.review, view, null).length !== view.ply + 1;
+        this.turning.update(view, partial ? null : review);
     }
 
     // delta 手進む（負なら戻る）。盤などの表示だけを変え、音や演出は出し直さない
     stepReview(delta) {
         const controller = this.controller;
         if (!controller || !this.view?.over) return;
-        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null)));
+        this.review.step(delta, this.reviewFill());
         // 見返し始めたら、結果の窓はあとから出さない
         this.resultTimer?.();
         this.resultTimer = null;
@@ -584,7 +610,9 @@ class UI {
             shots = new Set(arrowTargets(board, n, pending.from, pending.to));
             movable = new Set();
         }
-        const hint = this.hintCmd && mine ? this.hintCmd : null;
+        // 分かれ目の手の前の局面では、よさそうな手を盤に示す
+        const turn = this.view?.over ? this.turning.markAt(view.ply) : null;
+        const hint = turn ?? (this.hintCmd && mine ? this.hintCmd : null);
         $('#board').innerHTML = boardSvg({
             board, n, selected, pending, movable, targets, shots, hint,
             last: view.lastMove,
